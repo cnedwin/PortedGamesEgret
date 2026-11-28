@@ -20,9 +20,9 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 7 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 87.6 ms over 61 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 225.0 ms over 38 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
-| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.6 s to the first playable screen, 2.7 MB |
+| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.6 s to the first playable screen, 3.0 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
 | I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
 | I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
@@ -216,3 +216,13 @@ Single matched pair; controller mark includes input delivery. The candidate entr
 Both actual-device runs reached natural settlement with touch capture beyond the stick, multi-contact release and pause/resume; handset lease restored. The queue unit tests prove independent launches, overlapping async image work and per-item failure/retry, independent stage ownership. / 不改变画质、存档、内容、虚拟0.90钟与判定。
 
 Queue candidate: 250/250 Node, 21/21 unchanged browser acceptance, original screenshot thresholds retained (title 0.00%, choose 0.73%, fight 0.41% diff), pointer, native routed touch, error/retry and quality switching passed. Physical PC/Edge/RTX 5090 Laptop high 1280×800: 864 later intervals, p95 4.3 ms, max 4.3 ms, no >50 ms, clock 0.8992, natural settlement with lock/relock and pause. Fold7 profile above remains device-generated input, not human play or perception testing. / 完整征途、物理手柄、所有技能动作与真实扬声器、iOS/Safari仍未覆盖。
+
+## 2026-11-29 正式主干独立发布验收 · Official-main-only release acceptance
+
+Final release uses the official engine main `7643ea20735a7d4e314ee0d778e64a103c5a1e9c`. The game's queue and preview changes are included, **engine PR #587 remains a separate candidate and is not in this vendored revision**. The copied Gltf3D emission matches the official built file (excluding source-map trailer), and has no candidate bulk-copy path. / 正式版不带未合并引擎修复，单独验证游戏侧队列。此前候选引擎的 A/B 数据为引擎 PR 证据，不属于公开发布版指标。
+
+Actual Fold7, same high 873×325 CSS, Chrome158/Adreno830, traced: pointerup 14.058 ms with zero decoder stack samples; two separate outer decoder tasks 52.195 and 34.025 ms; one pre-HUD >50 ms LongTask (52.2 ms, LoAF 53.1/blocking 3). Pointerup start→HUD 336.211 ms, controller mark→HUD 810.3 ms (single runs, not a claimed causal total-load reduction). Later 552 intervals p95/max 16.7/16.7 ms, no >50 ms; clock 0.9033, four-second peak 99.5 ms. Natural settlement, multi-contact, leaving the joystick, pause/resume and lease restoration succeeded. / 同批队列不再把多个GLB叠到输入任务，单个解析仍超过50ms，待引擎正式优化。
+
+Separate entry/post-entry rAF intervals remain: 198.9 ms entry aligns with LoAF 203.9/blocking0, Play10.6 ms, World3D3.5+1 ms, main union29.59 ms and CrGpuMain WebGL56.61/35.82 ms; 99.5 ms early gap aligns with LoAF111.1/Play5 ms (backpressure), World1.8+2.2/main5.38 ms and service36.87/30.19 ms. Another independent upload/text LoAF101.2 includes Promise29+frame34.1 ms, World submit19.3 and 10.717 ms synchronous wait. These are different overlapping CPU/scheduling lanes, not GPU hardware durations or an established sole cause; keep #10 open. / 不宣称无长帧或所有性能缺口均修复。
+
+Final local release: 250/250 Node, 21/21 original browser acceptance and unchanged golden thresholds (title/choose 0%, fight 1.42% diff); pointer, routed touch, resource error/retry and quality switch all pass. Physical PC RTX5090 Laptop/Edge high 1280×800 normal route, 868 later intervals p95 4.3 ms / max 8.3 ms, >50 count0, clock 0.8992. Automatic SwiftShader F1 remains failed, 225.0 ms p95 over 38 frames; L1 1.6s / 3.0 MB, other measured items pass. Software renderer is not hardware; report actual missed target. / 未覆盖完整征途、所有技能动作、物理手柄、真实扬声器或iOS/Safari。

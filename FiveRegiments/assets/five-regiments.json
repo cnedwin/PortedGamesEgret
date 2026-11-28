@@ -204,6 +204,7 @@
     "vendor/engine/dist/ui/textFieldControl.js",
     "vendor/engine/dist/ui/theme.js",
     "vendor/engine/dist/ui/uiRoot.js",
+    "vendor/engine/dist/ui/uiRootBindings.js",
     "vendor/engine/dist/ui/uiRootDisplay.js",
     "vendor/engine/dist/ui/uiRootModel.js",
     "vendor/engine/dist/ui/virtualList.js",
@@ -258,6 +259,7 @@
     "vendor/engine/dist/web/playAudio.js",
     "vendor/engine/dist/web/playConfirm.js",
     "vendor/engine/dist/web/playMusic.js",
+    "vendor/engine/dist/web/playOverlap.js",
     "vendor/engine/dist/web/playSfx.js",
     "vendor/engine/dist/web/playText.js",
     "vendor/engine/dist/web/playTouch.js",
@@ -403,7 +405,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "cb65c5545fab2a11e313db48c530d3f3f2708f072a75896b08644ff7581338ab",
-  "outputSha256": "51e51fbaa35fb80066414cceb7aa39ed0fe8a89cae7a4d8af3a734d100dae55e",
-  "bytes": 1682924
+  "sourceSha256": "1a499589cd7609c5af9a98911bd8513b45d381f74273015c661fd5cd45b5f525",
+  "outputSha256": "5feb62dbfe5c056992e5d0335a58a01d864c006355fe9f23d51c7618d7de6bd8",
+  "bytes": 1682604
 }
