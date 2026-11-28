@@ -20,9 +20,9 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 7 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 241.6 ms over 31 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 87.6 ms over 61 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
-| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.9 s to the first playable screen, 4.0 MB |
+| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.6 s to the first playable screen, 2.7 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
 | I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
 | I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
@@ -193,3 +193,26 @@ Candidate game: 247/247 Node tests, 21/21 existing browser acceptance checks (or
 补充实体 PC 展示检验：真实 Edge、1280×800 高画质标题，间隔约 650 ms 的两次采样中，五个模型头部展示旋转改变 1.29°、4.88°、3.00°、1.35°、3.22°；减少动效对照 0–0.005°，均无页面错误。两组画面已留底。此项只验证展示动画实际运行，不是实战动作库验收。 / Physical PC preview samples confirm visible independent idle in normal motion and effectively static reduced motion, without errors.
 
 Latest-main integration candidate `b078372939362d0d7df98b976ea3f64fe05ae3b7` (engine PR #587, pending main merge at the time of measurement), official vendor and matching bundle: 247/247 Node, 21/21 browser acceptance, unchanged screenshot reference thresholds, pointer/touch/error/retry and quality-switch checks. Real PC/Edge/RTX 5090, high 1280×800: 871 later samples, p95 4.3 ms, max 8.3 ms, >50 ms zero, clock 0.9033; actual Fold7/Chrome 158/Adreno 830, high 873×325: 471 later samples, p95 16.7 ms, max 33.2 ms, >50 ms zero, clock 0.8973. Both reached natural settlement and pause/resume; Fold7 also passed capture outside the joystick and multi-contact release. Early mobile frames still reached 133.3 ms at entry and 115.9 ms after entry; the untraced run cannot attribute these to a subsystem. Hardware and concurrent host/software results are separate. / 新主干集成候选的真机与自动回归通过，实际首战仍有独立长帧，未宣称全部消除。
+
+Latest candidate automatic quality re-run after the competing local engine gate: software SwiftShader F1 still fails (87.6 ms p95 over 61 intervals; previous concurrent sample 241.6 ms/31). All other measured automatic checks pass, L1 1.6 s / 2.7 MB. This remains software-rendered, not RTX 5090 or Fold7. / 分开记录本机软件渲染失败，不把真机结果或本次变化作为软件性能达标。
+
+## 2026-11-29 首战解码任务切分 · First-stage decode task scheduling
+
+The latest integrated candidate (`f4b5b54fd36f8b2b7b4ac8f78b34b01b929b4218`, after Play audio module integration) was used for both Fold7 traces. The game prefetches the same character bytes, but its entrance had launched multiple resolved GLBs in a single microtask burst. The per-stage FIFO now gives each character decode a browser task; asynchronous images and downloads overlap, the same loading UI and resources complete before the real fight starts. Title/selection and map prop loading do not use this queue. No simulation or event timing change.
+
+| Same Fold7 route (real device, 873×325/high/WebGL2) | Before queue | With queue |
+| --- | ---: | ---: |
+| First pointerup dispatch | 70.352 ms | 6.796 ms |
+| Largest outer renderer-main task with GLB decoder | 70.549 ms | 47.151 ms (second 26.096 ms) |
+| Outer renderer-main tasks >50 ms before HUD | 1 | 0 |
+| Actual pointerup start → HUD | 591.90 ms | 521.95 ms |
+| Controller before-go mark → HUD | 1131.3 ms | 1046.7 ms |
+| Later p95 / max / >50 ms | 33.2 / 49.7 / 0 | 16.7 / 33.2 / 0 |
+| Four-second early peak interval | 66.3 ms | 116.1 ms |
+| Virtual time / elapsed time | 0.9018 | 0.8968 |
+
+Single matched pair; controller mark includes input delivery. The candidate entrance no longer places decoder samples in pointerup; two actual separate decode tasks have 161/277 and 91/149 copyElements stack samples. Maximum decoder-associated callback-arrival gap is 50.5 ms (previous 73.3), and an individual asset can still exceed budget on other hardware. This does not move a >50ms decoder task into a later fight frame, but it does not eliminate all frame gaps: 182.3 ms entry rAF aligns with LoAF 194.2 ms/blocking 0, multiple renderer-main tasks 52.17 ms total, CrGpuMain WebGL service spans 47.23/35.0 ms; another early 116.1 ms interval aligns with LoAF 121.7, Play 6.7 ms, World3D 1.8/1.0 ms, main 7.49 ms, service spans 43.64/24.03 ms. GPU service CPU spans overlap other lanes and are not hardware GPU completion. The initial resource upload/text stage also retains a separate LoAF; no new root cause established for that stage. / 仅确认同一批模型的同步任务切分有效，未把浏览器图形服务、合成和纹理上传停顿算成解析问题已解决。
+
+Both actual-device runs reached natural settlement with touch capture beyond the stick, multi-contact release and pause/resume; handset lease restored. The queue unit tests prove independent launches, overlapping async image work and per-item failure/retry, independent stage ownership. / 不改变画质、存档、内容、虚拟0.90钟与判定。
+
+Queue candidate: 250/250 Node, 21/21 unchanged browser acceptance, original screenshot thresholds retained (title 0.00%, choose 0.73%, fight 0.41% diff), pointer, native routed touch, error/retry and quality switching passed. Physical PC/Edge/RTX 5090 Laptop high 1280×800: 864 later intervals, p95 4.3 ms, max 4.3 ms, no >50 ms, clock 0.8992, natural settlement with lock/relock and pause. Fold7 profile above remains device-generated input, not human play or perception testing. / 完整征途、物理手柄、所有技能动作与真实扬声器、iOS/Safari仍未覆盖。

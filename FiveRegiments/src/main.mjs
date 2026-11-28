@@ -45,6 +45,7 @@ import { createContactAccent } from './view/contact-accent.mjs';
 import { advanceVirtualFrame } from './view/virtual-clock.mjs';
 import { applyLook, buildPlace, describePlace } from './view/stage.mjs';
 import { assetDownloads, startupSpan, startupTrace, titleAssetUrls } from './view/asset-downloads.mjs';
+import { createFigureDecodeQueue } from './view/figure-decode-queue.mjs';
 import { prepareTitlePrograms } from './view/title-programs.mjs';
 import { createFrameProfile } from './view/frame-profile.mjs';
 
@@ -221,15 +222,17 @@ async function main() {
     }
     return bytes[key];
   }
-  async function body(regiment, which = assetSet()) {
+  async function body(regiment, which = assetSet(), launchDecode) {
     const bytes = await bodyBytes(regiment, which);
-    const asset = await startupSpan('gltf-decode', regiment + '-' + which, () =>
+    const decodeBody = () => startupSpan('gltf-decode', regiment + '-' + which, () =>
       loadGltf3D(new Uint8Array(bytes), { decodeImage: decode }));
+    const asset = await (launchDecode ? launchDecode(decodeBody) : decodeBody());
     return { scene: asset.scene, dispose: () => asset.dispose() };
   }
-  function loadFigure(regiment, which) {
+  function loadFigure(regiment, which, launchDecode) {
     motions[regiment] ??= loadMotion(new URL(`../assets/motion/${regiment}`, import.meta.url));
-    return Promise.all([body(regiment, which), motions[regiment], REGIMENTS[regiment].horse ? body('horse', which) : null]);
+    return Promise.all([body(regiment, which, launchDecode), motions[regiment],
+      REGIMENTS[regiment].horse ? body('horse', which, launchDecode) : null]);
   }
   async function prepareTroopPrograms(template) {
     if (!renderer.preparePrograms) return;
@@ -245,11 +248,11 @@ async function main() {
     // The detached template has the real uniform shader variant without drawing troops early.
     await renderer.preparePrograms(requests).catch(error => console.warn('Troop program preparation failed.', error));
   }
-  async function loadTroopFigure(regiment) {
+  async function loadTroopFigure(regiment, launchDecode) {
     motions[regiment] ??= loadMotion(new URL(`../assets/motion/${regiment}`, import.meta.url));
     if (!troopTemplates.has(regiment)) {
       // Keep one low-detail body and uniform per regiment for this page. Each soldier gets its own bones.
-      troopTemplates.set(regiment, body(regiment, 'low').then(async (template) => {
+      const request = body(regiment, 'low', launchDecode).then(async (template) => {
         const disposeUniform = prepareTroopMaterials(template.scene, regiment);
         app.scope.use({
           dispose() {
@@ -259,7 +262,9 @@ async function main() {
         });
         await prepareTroopPrograms(template);
         return template;
-      }));
+      });
+      troopTemplates.set(regiment,request);
+      request.catch(()=>{if(troopTemplates.get(regiment)===request)troopTemplates.delete(regiment);});
     }
     const [template, motion] = await Promise.all([troopTemplates.get(regiment), motions[regiment]]);
     return [{ scene: cloneFigureScene(template.scene) }, motion, null];
@@ -481,11 +486,16 @@ async function main() {
     clearFight();
     const foes = st.units ?? st.foes.map(regiment => loadout(regiment));
     const roster = [run.loadout, ...foes];
+    // Only actual stage entry uses yielded figure starts. The title/selection
+    // and map props keep their own existing load policy and cached resources.
+    const launchDecode=createFigureDecodeQueue();
     let progress = 0;
     const arrived = (message) => screens.progress(++progress / 2, message);
     const [, bodies] = await Promise.all([
       enter(st.place).then(() => arrived(`${t('loadingMen')} · ${placeName(st.place)}`)),
-      Promise.all(roster.map(unit => unit.rank === 'troop' ? loadTroopFigure(unit.regiment) : loadFigure(unit.regiment))).then((loaded) => {
+      Promise.all(roster.map(unit => unit.rank === 'troop'
+        ? loadTroopFigure(unit.regiment,launchDecode)
+        : loadFigure(unit.regiment,undefined,launchDecode))).then((loaded) => {
         arrived();
         return loaded;
       })

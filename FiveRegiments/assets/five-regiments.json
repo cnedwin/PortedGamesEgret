@@ -29,6 +29,7 @@
     "src/view/effects.mjs",
     "src/view/environment-detail.mjs",
     "src/view/figure-body.mjs",
+    "src/view/figure-decode-queue.mjs",
     "src/view/figure.mjs",
     "src/view/footing.mjs",
     "src/view/frame-profile.mjs",
@@ -254,6 +255,7 @@
     "vendor/engine/dist/web/paragraph.js",
     "vendor/engine/dist/web/play.js",
     "vendor/engine/dist/web/playActivation.js",
+    "vendor/engine/dist/web/playAudio.js",
     "vendor/engine/dist/web/playConfirm.js",
     "vendor/engine/dist/web/playMusic.js",
     "vendor/engine/dist/web/playSfx.js",
@@ -401,7 +403,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "bf70e5fedacf689f843d763079d735c0cf8b428dfa6c5f7c9169620992403448",
-  "outputSha256": "7c7ebb7fa5b64d0c08228760e814dc5c57d2d29dd091be807ae25aa3f963f9df",
-  "bytes": 1681983
+  "sourceSha256": "cb65c5545fab2a11e313db48c530d3f3f2708f072a75896b08644ff7581338ab",
+  "outputSha256": "51e51fbaa35fb80066414cceb7aa39ed0fe8a89cae7a4d8af3a734d100dae55e",
+  "bytes": 1682924
 }
