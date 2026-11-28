@@ -353,7 +353,7 @@ async function boot() {
     showMapMarkers: () => !app.lab && !app.dialogOpen && !app.game?.asking && ['setup','play'].includes(app.screen),
     // Native same-clock 3D submission and contextual map-label pacing. Keep
     // independent diagnostic opt-outs for matched comparisons.
-    performanceOptions:{defer3d:params.get('perfDefer')!=='0',textBudget:params.get('perfText')!=='0',measure:params.get('perfMeasure')==='1',textBudgetWhen:()=>campaignMarkerTextContext(app),terrainWorker:params.get('perfTerrainWorker')!=='0',prepareGeometry:params.get('perfPrepareGeometry')!=='0'},
+    performanceOptions:{defer3d:params.get('perfDefer')!=='0',textBudget:params.get('perfText')!=='0',measure:params.get('perfMeasure')==='1',textBudgetWhen:()=>campaignMarkerTextContext(app),worldRenderWhen:()=>params.get('perfLab3D')==='0'||!app.lab,terrainWorker:params.get('perfTerrainWorker')!=='0',prepareGeometry:params.get('perfPrepareGeometry')!=='0'},
     quality: params.get('quality') ?? (app.settings.quality && app.settings.quality !== 'auto' ? app.settings.quality : undefined),
     tick: (seconds) => tick(seconds),
     onError: (cause) => console.error(cause),

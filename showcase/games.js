@@ -169,7 +169,7 @@ export const GAMES = [
     features: [
       {
         title: { zh: "流式六角地形", en: "Streamed hex terrain" },
-        description: { zh: "3600×2600 的天下按镜头远近流式加载高度块，Worker 计算采样，原生地形流和自定义着色器绘制地貌；快速移动时退休过期请求。", en: "A realm 3,600 by 2,600 streams terrain around the camera. A Worker computes samples, while the native terrain stream and custom shader draw the land; stale requests retire during rapid travel." },
+        description: { zh: "3600×2600 的天下按镜头远近流式加载高度块，Worker 计算采样，原生地形流逐块配置地貌并取消已退休的加载请求。", en: "A realm 3,600 by 2,600 streams terrain around the camera. A Worker computes samples; native terrain streams configure each tile and cancel retired load requests." },
         source: 'src/view3d/terrain.mjs',
       },
       {
@@ -189,7 +189,7 @@ export const GAMES = [
       },
       {
         title: { zh: "原生叠加界面与统一时钟", en: "Native overlay and shared clock" },
-        description: { zh: "play3dAttached 让天下图、全部原生管理与战场界面、演武及战报回放共用一个时钟；可交互名牌、横竖屏、语义树、原生回放滑条与按名称测试。", en: "play3dAttached shares a clock between the realm, all native management and battle interfaces, trials and replay, with interactive markers, responsive layout, semantics, range control and named tests." },
+        description: { zh: "play3dAttached 统一天下图和原生界面的时钟，原生 3D 标记支持互动与语义；演武与回放使用静态 Graphics 纹理烘焙，遮住天下图时停止隐藏的 3D 提交。", en: "play3dAttached shares a clock for the realm and native UI. Native 3D markers support interaction and semantics; trials and replay bake static Graphics textures and skip fully hidden 3D submissions." },
         source: 'src/view3d/native-host.mjs',
       },
     ],

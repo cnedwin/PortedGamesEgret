@@ -487,6 +487,10 @@ function bitmapRect(bitmap, material) {
 export function collectSharedFrameContent(stage) {
     return captureSharedContent(stage, bitmapCaptureState, liveTree, true);
 }
+/** Runtime-private Stage-owned detached capture; never forwarded from the runtime root. */
+export function collectDetachedSharedFrameContent(stage, root) {
+    return captureSharedContent(stage, bitmapCaptureState, liveTree, false, root);
+}
 /** The same capture with nothing kept read or written: every record is derived anew. Never forwarded by a package root. */
 export function collectFreshSharedFrameContent(stage) {
     return captureSharedContent(stage, bitmapCaptureState);
@@ -510,11 +514,20 @@ export function collectSubtreeSharedFrameContent(stage, target, candidate) {
  * walk: the rest of the tree is still admitted, because an admission refusal anywhere outranks it, and the
  * first refusal of visible content is reported only once the whole tree has been admitted.
  */
-function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = false) {
+function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = false, detachedRoot) {
     if (!isStageRoot(stage))
         throw new EgretError('FRAME_STAGE_INVALID');
     const engine = engineOf(stage);
     engine.assertOpen();
+    // A detached display capture is isolated from the Stage and its inherited state. Every admitted node still
+    // uses the genuine bound tree and the same capture quotas, including hidden descendants.
+    if (detachedRoot !== undefined) {
+        if (!isDisplayNode(detachedRoot) || isStageRoot(detachedRoot) || parentOf(detachedRoot) !== undefined)
+            throw new EgretError('FRAME_STAGE_INVALID');
+        assertLive(detachedRoot);
+        if (engineOf(detachedRoot) !== engine)
+            throw new EgretError('ENGINE_MISMATCH');
+    }
     // Captures are numbered from one; a node or a clip chain that no capture has reached holds zero.
     const capture = ++captures, budget = new CaptureBudget(capture);
     const commands = [], pages = [], regions = [];
@@ -1144,7 +1157,7 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
         }
         push(node, false, identity, 0, undefined, defaultMaterial, undefined, undefined, undefined);
     }
-    enter(stage, undefined, true, identity, 1, undefined, defaultMaterial);
+    enter(detachedRoot ?? stage, undefined, true, identity, 1, undefined, defaultMaterial);
     while (stack.length !== 0) {
         const cursor = stack[stack.length - 1];
         if (cursor.nextChild === cursor.children) {

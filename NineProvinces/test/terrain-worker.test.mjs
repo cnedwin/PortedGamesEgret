@@ -79,15 +79,6 @@ test('the default native ground shader retains the original key and same materia
  finally{base.dispose();medium.dispose();}
 });
 
-test('only requests outside the documented native tile retention are retired; late worker response does not poison the queue',async()=>{
- const pool=createTerrainSampler({WorkerClass:HeldWorker});try{
- const oldA=pool.request(1,1),oldB=pool.request(2,1),near=pool.request(20,15),retained=pool.request(21,15);
- const cancelled=pool.retain(20*TILE+32,15*TILE+32,36);
- assert.equal(cancelled,2);assert.equal(await oldA,undefined);assert.equal(await oldB,undefined);
- const w=HeldWorker.last;assert.equal(w.reply().tx,1);assert.equal(w.reply().tx,20);assert.deepEqual(await near,sampleTerrainTile(20,15));
- assert.equal(w.reply().tx,21);assert.deepEqual(await retained,sampleTerrainTile(21,15));assert(pool.usingWorker);assert.equal(pool.cancelled,2);
- }finally{pool.dispose();}
-});
 test('native TerrainStream rapid jump settles retired jobs before new nearest requests and never publishes old geometry',async()=>{
  const scene=new Scene3D(),land=createLand(scene,{quality:'low',samplerOptions:{WorkerClass:HeldWorker}});
  try{
@@ -98,4 +89,20 @@ test('native TerrainStream rapid jump settles retired jobs before new nearest re
   assert.equal(w.reply().tx,1);await new Promise(r=>setImmediate(r));assert.equal(land.stream.tiles.length,0);
   const msg=w.reply();await new Promise(r=>setImmediate(r));assert.equal(msg.tx,20);assert(land.stream.tileAt(targetX,targetZ));assert.equal(land.stream.tileAt(x,z),undefined);
  }finally{land.dispose();}
+});
+
+test('per-request native cancellation retires exactly the signaled worker jobs',async()=>{
+ const pool=createTerrainSampler({WorkerClass:HeldWorker});
+ const active=new AbortController(),queued=new AbortController(),kept=new AbortController(),early=new AbortController();
+ early.abort();
+ try{
+  const a=pool.request(1,1,active.signal),b=pool.request(2,1,queued.signal),c=pool.request(20,15,kept.signal);
+  const d=pool.request(3,3,early.signal);
+  active.abort();queued.abort();
+  assert.deepEqual(await Promise.race([Promise.all([a,b,d]),new Promise(resolve=>setTimeout(()=>resolve('timeout'),100))]),[undefined,undefined,undefined]);
+  assert.equal(pool.cancelled,2);
+  const w=HeldWorker.last;assert.equal(w.reply().tx,1);assert.equal(w.reply().tx,20);
+  assert.deepEqual(await c,sampleTerrainTile(20,15));assert.deepEqual(w.messages,[]);
+  kept.abort();assert.equal(pool.cancelled,2);
+ }finally{pool.dispose();}
 });
