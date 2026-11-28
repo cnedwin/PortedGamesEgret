@@ -1,5 +1,118 @@
 # 品质验收 · Quality — 九州烽烟 · Nine Provinces Ablaze
 
+## 正式主干专项最终验收 · Final merged-engine regression (2026-11-29)
+
+- 正式副本 `f990b1f785282c281fdacdb54db1b85e92d25c83`，引擎 PR [#579](https://github.com/cnedwin/Egret_rebuild/pull/579)、[#582](https://github.com/cnedwin/Egret_rebuild/pull/582)、[#583](https://github.com/cnedwin/Egret_rebuild/pull/583) 已合并；#583 的最终 [M0](https://github.com/cnedwin/Egret_rebuild/actions/runs/46184283110) Windows 四分片及全部必需检查通过。正式官方副本和已测 f02 候选 481 个文件仅 SOURCE.md 不同；123 个游戏运行时源文件和页面/样式字节一致。 / Actual main pin; verified merged PRs and final required CI. The official copy differs from tested f02 only in provenance across 481 files; all 123 game runtime files also match.
+- 正式工作树复测 Node 294/294；完整软件浏览器 56/56、真实键盘与模拟手柄 13/13、原生棋盘 8/8、通用验收 8/8、严格扫描 190 文件/59 引擎导入/0 findings；百年数值推演正常。9 屏幕同运行时代码：天下图 126/126、战场 54/54，无安全区或引擎警告，全部 9 配置接触表已复看，基线不刷新以掩盖差异。 / Final production worktree passes the full logic/browser/input/cache/ordinary and strict checks plus balance simulation. The byte-identical runtime passes 180 checkpoints across nine profiles, reviewed visually with no findings/warnings; no baseline refresh was used to conceal change.
+
+同条件最终正式版 A/B/B/A，旧为公开 `12885fef`，新为上述主干副本；本地 HTTP、无缓存、相同机位/画质，首次操作为实际点击到开局文字就绪。后续公网实测单独记录。 / Final controlled local A/B, not public CDN or GPU completion timing.
+
+| 测量 · Measurement | 旧 · Old, two runs | 新 · Final, two runs |
+|---|---:|---:|
+| SwiftShader 标题就绪 ms | 1971.9 / 2034.4 | 2020.1 / 2035.1 |
+| SwiftShader 首次点击 ms | 50.1 / 315.0 | 273.0 / 276.6 |
+| SwiftShader 洛阳 P95 ms | 41.7 / 41.7 | 41.7 / 45.8 |
+| RTX 5090 Laptop 标题就绪 ms | 4592.2 / 4631.4 | 4675.4 / 4611.1 |
+| RTX 首次点击 ms | 122.3 / 126.0 | 125.0 / 127.1 |
+| RTX 洛阳 P95 ms | 4.3 / 4.3 | 4.3 / 4.3 |
+| 演武配置就绪 ms · Trial configuration | 815.5 / 922.1 | 535.5 / 506.1 |
+| 演武首次棋盘就绪 ms · First board | 581.3 / 433.3 | 562.9 / 548.7 |
+| 演武总路线均值 ms · Mean combined readiness | 1376.1 | 1076.6 |
+| 演武稳态 RAF P95 ms | 50.1 / 50.1 | 4.2 / 4.3 |
+| 四秒隐藏 World3D 实际提交 | 100 / 100 | 0 / 0 |
+| 演武 >50 ms 间隔数 | 6 / 5 | 0 / 0 |
+
+- 首屏资源 442 项/5,422,145 B → 452 项/5,360,149 B；RTX 2D WebGL2 程序准备 1842.9–1901.0 ms → 1783.2–1897.7 ms（宿主 CPU 观测区间而非 GPU 时间）。可见天下图的纯软件 F1 仍不达 16.7 ms。正式软件第一次点击两次样本偏慢，旧版也有 315 ms 的慢样本；不宣称此阶段改善或所有场景消除长帧。相同真实显卡下稳态未退步，冷启动没有稳定显著提速。 / Full local transfer receipts, host program preparation, unchanged hardware p95 and software limitation. The software first-action samples vary, with a slow old run and two slower final runs; no universal improvement or absent long frames is claimed.
+- 可重复主要收益：独立演武/回放完全覆盖 3D 时撤掉隐藏 World3D 提交，保留原生 Play 动态画面和战斗时钟，返回立即恢复。总进入路线缩短约 22%，但初次 CPU 静态烘焙单项不是总较快；4.2–4.3 ms 为 RAF 间隔，不是 240 FPS 的 3D GPU 测量。原数据、数值、规则、存档、美术及声音未改动。 / The repeatable benefit is removing hidden scene submissions rather than speeding every visible 3D scene or each first bake. No simulation, data, save, art or audio changes.
+
+### 正式自动品质检查 · Final automatic quality checklist
+
+Windows Edge / SwiftShader; repository quality tool with its prescribed throttled startup (10/5 Mbps, 40 ms, CPU ×4). Actual result: 15/16 automatic pass; F1 below its 16.7ms standard. The six manual/device statuses remain distinct from the separate physical tests.
+
+| 编号 · Item | 结果 · Result | 实测 · Measured |
+|---|---|---|
+| T1 | 未运行 · not run |  |
+| T2 | 达标 · pass | 7 controls, all at least 44×44 |
+| T3 | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
+| F1 | 不达标 · fail | p95 37.6 ms over 112 frames |
+| F2 | 未运行 · not run |  |
+| L1 | 达标 · pass | 1.5 s to the first playable screen, 3.0 MB |
+| O1 | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
+| I1 | 达标 · pass | html lang "en", no Chinese in page text or names |
+| I2 | 未运行 · not run |  |
+| I3 | 达标 · pass | no page text cut off at 390 px in English |
+| A1 | 达标 · pass | Tab → "新的征程" (owned active descendant) |
+| A1m | 未运行 · not run |  |
+| A2 | 达标 · pass | 7 named controls, e.g. button "新的征程", button "读取", button "登录新武将" |
+| A3 | 达标 · pass | the code reads prefers-reduced-motion or offers a setting |
+| S1 | 达标 · pass | unreadable text; started without an uncaught error (keys: nine-provinces) |
+| S2 | 达标 · pass | a save from a newer version; started without an uncaught error (keys: nine-provinces) |
+| S3 | 达标 · pass | storage refused: started without an uncaught error |
+| S4 | 未运行 · not run |  |
+| E1 | 达标 · pass | 0 errors |
+| E2 | 达标 · pass | 1 files refused; no uncaught error; offers to try again |
+| E3 | 达标 · pass | no errors; the game or the engine loop watches visibility |
+| E4 | 未运行 · not run |  |
+
+此表是正式运行结果；物理 Fold7/RTX 专项见上方匹配流程，未覆盖长期战役、实际内屏、物理手柄、读屏和 iPhone/Safari 真机。 / This is the actual automated run. Physical matched routes are separately reported; long campaigns, inner display, physical controller, screen reader and actual iPhone/Safari were not covered by it.
+
+## 原生引擎接口专项回归（2026-11-29） · Native engine interface regression
+
+引擎候选：`17706693f0db2237bd631388676c43febec1acfb`，包含原生地形取消/逐地块选项、原生可交互投影标记及原生静态 Graphics 烘焙的三项变更。对照正式旧版 `12885fef`（引擎 `7fb371ac`）。本节的对照数据属于该完整候选代码；正式主干引擎副本及发布回归另记，不把候选当作线上。
+
+Engine candidate includes all three native changes; comparison is against published game `12885fef` (engine `7fb371ac`). Measurements refer to the complete candidate; the final main pin and deployed checks are recorded separately.
+
+### 同条件冷启动与固定洛阳机位 · Matched local cold starts and fixed Luoyang camera
+
+Windows Edge, fresh browser processes, 1280×800 CSS, device scale 1, reduce-motion, disabled HTTP cache/service worker/shader disk cache. Hardware: RTX 5090 Laptop ANGLE D3D11 high; software: ANGLE SwiftShader auto, 0.34 World3D resolution scale. Title readiness includes actual heading/button/subtitle text and actionable native button; the next action is a real mouse click followed by setup text readiness. Then reset to the fixed camera, settle 1.4 s, sample 4 s RAF. Same scene and quality policy across each comparison. No browser-emulated device is described as a physical handset.
+
+| 环境 · Host | 版本 · Revision | 标题就绪 ms · Title | 首次点击到开局文字就绪 ms · First action | 固定视图 P95 ms · Settled RAF P95 |
+|---|---|---|---|---|
+| SwiftShader (A/B/B/A repeat after other disk work ended) | 旧 · Old | 2603.3 / 2551.1 | 72.0 / 462.3 | 49.9 / 50.0 |
+| SwiftShader | 新 · Candidate | 2522.5 / 2558.2 | 76.3 / 62.2 | 50.1 / 54.1 |
+| RTX (A/B/B/A/A/B) | 旧 · Old | 7486.4 / 7218.0 / 7497.9 | 160.9 / 149.5 / 165.3 | 4.3 / 4.3 / 4.3 |
+| RTX | 新 · Candidate | 5870.5 / 7530.9 / 8218.0 | 161.5 / 157.8 / 189.1 | 4.3 / 4.3 / 4.3 |
+
+- 冷启动中位数未显示显著、可重复改善：软件约 2.58 → 2.54 s，RTX 7.49 → 7.53 s。RTX 引擎 2D WebGL2 着色程序准备观测区间：旧 3052.7–3746.5 ms，新 2451.7–3903.0 ms；这不是 GPU 执行时间。软件首次点击有单次旧版 462 ms 离群，不据此夸大收益。未发现把等待转移到开局的确定性证据；不把本地 HTTP 当公网 CDN。 / No consistent cold-start speedup. The RTX 2D WebGL2 startup preparation intervals are CPU-observed, not GPU timings. One old software first-click sample is an outlier; no causal gain or shifted delay is established. Local HTTP is not public CDN.
+- 真实显卡稳定 P95 4.3 ms，三组均无超过 50 ms 帧间隔；旧/新固定视图绘制均 93，SwiftShader 均 71，软件天下图仍未达到 F1 16.7 ms。 / Hardware settled p95 is stable with no >50 ms interval; matched draw counts agree. Visible software realm still misses F1.
+
+### 修复隔离依赖后的重复采样 · Repeat after consumer-isolation repair
+
+候选 `d085536aa6d04fb33d14facba933b0d7b65fb958`：原 static cache 在调用处懒加载实际几何准备，保留 clean-consumer 隔离；同步 Play 文字与声音模块重排。无其他本机清理负载、同 A/B/B/A 方法，资源缓冲扩到 3000，不把前后不同时间段的绝对耗时直接比较。
+
+| 环境 · Host | 版本 · Revision | 标题就绪 ms | 首次实际点击至文字就绪 ms | 固定洛阳 RAF P95 ms |
+|---|---|---|---|---|
+| SwiftShader auto | 旧 · Old | 2077.2 / 2042.2 | 54.3 / 50.1 | 41.7 / 41.7 |
+| SwiftShader | 新 · Candidate | 2088.6 / 2022.1 | 49.2 / 51.1 | 41.7 / 41.7 |
+| RTX high | 旧 · Old | 4749.9 / 4671.9 | 124.4 / 129.3 | 4.3 / 4.3 |
+| RTX | 新 · Candidate | 4848.7 / 4792.9 | 125.5 / 135.6 | 4.3 / 4.3 |
+
+- 完整本地资源记录旧 442 项 / 5,422,145 B，新 450 项 / 5,357,392 B；RTX 引擎 2D WebGL2 程序准备旧 1875.9–1901.7 ms，新 1894.3–1985.0 ms。最后一项资源完成时点包含分阶段请求，并不等同传输耗时或 CDN 首字节。软件与 RTX 稳态基本一致，冷启动及第一次点击没有显著、可重复改善或大量转移等待。F1 仍不达标。 / Full local resource records and the 2D program-preparation receipt separate resource observation from engine preparation; last response includes staged requests, not download-only or CDN TTFB. No material settled regression or confirmed cold-start acceleration; F1 remains below standard.
+- 演武相同四轮：旧配置 900.5/895.2 ms，棋盘 419.2/600.6 ms；新配置 608.8/607.0 ms，棋盘 514.8/571.0 ms，总路径缩短但首次棋盘单项不总是更快。四秒稳态旧 p95 50.1/50.1、后台 World3D 99/98 帧、新 p95 4.2/4.3、World 0/0；>50 ms 5/8 → 0/0，拒绝帧全为 0。 / Repeat matches the hidden-world benefit. Setup plus board readiness is shorter, while the individual first bake is not uniformly faster; no frame admission refusal.
+
+- Fold7 外屏同一正式严格候选 d085 三轮（与前文旧实机基线）：标题 1596.0/1644.7/1690.2 ms（均值 1643.6，旧 1676.3），首次实际触屏 53.2/50.5/36.0 ms（均值 46.6，旧 42.3），首次动作附近仍有 50–67 ms 长任务；固定地图 p95 16.6–16.7 ms、0 次 >50 ms，41 文件指纹、点标签、拖动、双指、8 项环境恢复全部通过。设备随后被其它验收持有，因此不重复候选静态演武；正式发布后单独回归。 / Physical same-route strict candidate: title nearly unchanged, mean first action 46.6 vs 42.3 ms; residual 50–67ms tasks nearby. Stable p95 16.6–16.7 and all three map/touch routes and fingerprint checks passed. The device was then leased by another QA; final published static trial is a separate check.
+
+- 严格候选集中功能：Node 294/294、原验收 56/56、静态缓存 8/8、官方普通 8/8、百年数值脚本成功运行。额外模拟手柄脚本最初失败：软件显式 medium 画质的真实观测中，B 键模拟 213 ms 按住期间 `navigator.getGamepads` 读取 0 次；相关引擎轮询实现与旧版按换行归一后逐字相同。只改验收注入，等待真实轮询观察到按压、业务产生预期动作并观察到释放（均有超时，未改游戏输入或降低断言）。复测 13/13，包括实际键盘流程、设备切换、模拟手柄 B 取消与状态保留，0 浏览器错误。仍不是物理手柄验收；低帧率宿主可能漏采短脉冲。 / Strict candidate full regression passed except an initially missed simulated controller pulse. A measured 213ms button hold produced zero navigator gamepad polls on explicit medium software rendering, while the normalized polling implementation matches the baseline. The test now requires an actual poll, observable game action and subsequent release poll within timeouts; no gameplay input change. Recheck 13/13, no browser errors; a physical controller was not tested.
+
+### 原生静态棋盘与遮住的 3D 场景 · Native static board and hidden World3D
+
+同一软件浏览器，演武破关部署，A/B/B/A。动态棋盘、战斗时钟、原生输入和回放均保留。旧版 Canvas 静态位图换成引擎 `textureFromStaticGraphics` 的一次性 CPU 烘焙结果及显式租约；只有独立的全屏棋盘覆盖 3D 时停止不可见渲染提交，回到天下图恢复提交。不能把原生 CPU 烘焙叫做 GPU 纹理生成或证明所有 3D 玩法变快。
+
+| 指标 · Measurement | 旧 · Old | 新 · Candidate |
+|---|---:|---:|
+| 首张棋盘就绪 ms · First board | 782.2 / 729.9 | 643.8 / 437.2 |
+| 四秒 RAF P95 ms | 58.4 / 62.5 | 4.2 / 4.2 |
+| 四秒后台 World3D 实际提交 · World frames | 86 / 87 | 0 / 0 |
+| 超过 50 ms 的间隔 · Intervals >50 ms | 19 / 23 | 0 / 0 |
+| 拒绝二维帧 · Refused 2D frames | 0 / 0 | 0 / 0 |
+
+- 单独引擎复现：308 格、20,068 源三角形直接提交遇到几何准备拒绝；原生静态烘焙后保留 32 个动态/UI 三角形。软件独立烘焙同一场景新接口 253.3 ms，原 Canvas 148.0 ms；两者稳态 p95 均 45.9 ms。最终演武明显改善来自不提交被完全遮挡的世界，而非孤立烘焙绝对加速。 / Isolated engine reproduction: direct 20,068 source triangles refused; baked graphics leave 32 dynamic/UI triangles. Native CPU bake 253.3 ms vs canvas 148.0 ms; isolated steady p95 both 45.9 ms. The large sandbox benefit is suppression of fully covered world submission, not proof that baking alone is faster.
+- 候选：Node 294/294；完整软件浏览器 56/56（战场参考差异 0.59%，不刷新基线）；新增棋盘流程 8/8（部署、转屏、真实战斗时钟、回放、返回、重新展示 3D）；实际 RTX 原生地图/战场标记 20/20 + 23/23。地形确定性对照 18/18 和精确边界 1/1，原/新高度/色彩/几何/着色输入 SHA-256 一致（78116fe77f328d435304a1176ecd20042171611176416ebd2aa25bb224d68062）。官方普通验收 8/8。 / Candidate: all 294 Node checks, 56 original browser assertions, 8 static-board route checks, 20 realm and 23 battle RTX marker checks, matched deterministic terrain checks and all 8 ordinary verification checks.
+- 官方多屏候选 9 配置（小屏、刘海、折叠、平板、桌面等）：天下图 126/126、战场 54/54，180 个检查点均无 finding 或 engine warning，已逐配置查看截图接触表及关键原图；真实手柄、读屏、iPhone、实际安全区硬件仍非该检查覆盖。 / Nine official profiles, 126 realm and 54 battle checkpoints passed with zero findings/engine warnings. The contact sheets and key original captures were reviewed; this is not real controller, reader, iPhone or physical notch evidence.
+- 实体 Galaxy Z Fold7 外屏 873×325（medium，三轮同路线，禁 HTTP 缓存）：旧标题 1767.0/1652.9/1609.1 ms，新 2325.6/1685.5/1575.4；实际触屏首次动作旧 37.7/41.5/47.6 ms，新 69.8/80.8/50.6 ms，后者偏慢，两轮有长任务，不声称具体归因为引擎。固定洛阳所有六样本 P95 16.7 ms，0 次 >50 ms；原生名牌、拖动、双指缩放及 Worker 加载通过；41 个文件指纹匹配。 / Physical Fold7 cover screen, same three-route comparison: title readiness varies; first action is slower in the candidate, with long tasks in two trials, not attributable to one engine subsystem. All settled camera samples p95 16.7 ms, no >50ms, map picking/pan/pinch/streaming passed, 41 file fingerprints matched.
+- Fold7 同候选另一真实触屏短路线：演武部署、开战（时钟 2.2→3.8 s）、暂停、转屏、回放播放及拖动、返回。1.6 秒窗口 World3D 提交 98→0（config/deploy/fight/replay）→97（返回界面）；棋盘和回放 groundReady、拒绝帧 0、43 文件指纹、0 错误，设备环境已恢复。未打完整沙盘胜负、未用折叠屏内屏或扬声器实听。 / Separate real short sandbox route: deployment, running clock, pause, rotation, replay play/seek and return; hidden world frame delta zero, return 97, 43 fingerprints, no errors or refused frames. Not a full sandbox outcome, inner-display test or speaker-listening test.
+- [原生地图和战场标记、棋盘与转屏截图 · Evidence](test/native-engine-gap-evidence/)。图像基线未为通过检查而修改；游戏数据、数值、AI、规则、美术、音频、存档格式不变。 / No baseline changed merely to pass a check; game data, balance, AI, rules, art, audio and save format are unchanged.
+
 ## 第五批引擎适配与性能 · Batch-five engine adaptation and performance (2026-11-29, candidate)
 
 这批沿用正式引擎 `7fb371acb8bab254cf1c49b9da0ac0eed0c06fb4`，在已发布第四批上逐项适配原生接口、输入易用性与实际性能。不是新引擎版本的差分，不改变数值/存档/现有玩法。以下独立实验和最终组合路线须分开。 / The pinned engine remains unchanged from published batch four. This batch adopts additional native interfaces, accessibility and measured performance improvements without altering game rules, balance or saves. Independent experiments and final combined acceptance are separate.

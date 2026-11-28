@@ -3,7 +3,7 @@
 import {createFrameLog} from './frame-timing-probe.mjs';
 
 /** Explicit option-off keeps immediate submission as the A/B control. */
-export function createRealmPerformanceMode({defer3d=false,textBudget=false,measure=false,probe=measure?createFrameLog(4096):null,textBudgetWhen=()=>false}={}){
+export function createRealmPerformanceMode({defer3d=false,textBudget=false,measure=false,probe=measure?createFrameLog(4096):null,textBudgetWhen=()=>false,worldRenderWhen=()=>true}={}){
  let session=null,attachedView=null,closed=false;
  const isLive=view=>view&&!view.isDisposed;
  const safeMark=(name,value)=>{try{probe?.mark?.(name,value);}catch{/* observations cannot alter simulation/presentation */}};
@@ -13,7 +13,7 @@ export function createRealmPerformanceMode({defer3d=false,textBudget=false,measu
    // Do not issue a second draw during that initial immediate frame.
    attachedView.deferRender=true;
  }return false;}
- function afterFrame(){if(!defer3d||closed)return false;const same=admitView();if(!same||!isLive(attachedView)||attachedView.paused)return false;return attachedView.drawPending();}
+ function afterFrame(){if(!defer3d||closed)return false;const same=admitView();if(!same||!isLive(attachedView)||attachedView.paused||!worldRenderWhen())return false;return attachedView.drawPending();}
  const playOptions={...(defer3d||probe?{afterFrame}:{}),...(probe?{onFrameTiming:probe.onPlay}:{}),...(textBudget?{textWorkBudgetMs:4,textWorkBudgetWhen:()=>!closed&&Boolean(textBudgetWhen())}:{})};
  // `deferRender` is intentionally omitted from the world constructor; the
  // borrowed view first participates in the native clock normally. `bind`
@@ -22,7 +22,7 @@ export function createRealmPerformanceMode({defer3d=false,textBudget=false,measu
  function bind(next){if(closed)return;session=next;admitView();safeMark('attached.session',{defer3d,textBudget,hasView:Boolean(attachedView)});}
  function dispose(){closed=true;session=null;attachedView=null;}
  return {playOptions,worldOptions,bind,dispose,mark:safeMark,
-   snapshot(game){const startup=game?.browser?.getStartupTiming?.();return {mode:{defer3d:Boolean(defer3d),textBudget:Boolean(textBudget),textBudgetActive:Boolean(textBudget&&!closed&&textBudgetWhen()),measured:Boolean(probe)},startup:startup??null,view:{attached:Boolean(isLive(attachedView)),deferred:Boolean(attachedView?.deferRender),paused:Boolean(attachedView?.paused)},frames:probe?.snapshot?.()??null};},clear(){probe?.clear?.();},get probe(){return probe}};
+   snapshot(game){const startup=game?.browser?.getStartupTiming?.();return {mode:{defer3d:Boolean(defer3d),textBudget:Boolean(textBudget),textBudgetActive:Boolean(textBudget&&!closed&&textBudgetWhen()),measured:Boolean(probe),worldRenderActive:!closed&&Boolean(worldRenderWhen())},startup:startup??null,view:{attached:Boolean(isLive(attachedView)),deferred:Boolean(attachedView?.deferRender),paused:Boolean(attachedView?.paused)},frames:probe?.snapshot?.()??null};},clear(){probe?.clear?.();},get probe(){return probe}};
 }
 
 /** Context-level policy for *new* native Canvas text jobs. A queued label

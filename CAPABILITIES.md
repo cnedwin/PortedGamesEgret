@@ -21,7 +21,7 @@ used or not; only each game's own code is read, not `vendor/`, tests or tools. T
 | `@egret/engine/web/text` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/webgl2` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/world3d` | 10 |  |  |  | [✔](FiveRegiments/src/main.mjs) | [✔](FPS/src/asset-models.mjs) |  | [✔](jelly-pandas/src/island.mjs) | [✔](JY/web/jyx2/home3d/native-exit-effect.mjs) |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/ambient.mjs) |  |  | [✔](Rally/src/grandstand.mjs) |  | [✔](SnowTemple/src/main.mjs) | [✔](StarBanner/src/view/stage.mjs) |  | [✔](TeaHorseRoad/src/art/font.mjs) | [✔](Wulin/src/view/arena-effects.mjs) |
-| `@egret/engine/webgl2/world3d` | 9 |  |  |  |  | [✔](FPS/src/main.mjs) |  | [✔](jelly-pandas/src/main.mjs) | [✔](JY/web/jyx2/scene/world3d-renderer.mjs) |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/native-host.mjs) |  |  | [✔](Rally/src/main.mjs) |  | [✔](SnowTemple/src/main.mjs) | [✔](StarBanner/src/ui/host.mjs) |  | [✔](TeaHorseRoad/src/audio/soundscape.mjs) | [✔](Wulin/src/view/stage.mjs) |
+| `@egret/engine/webgl2/world3d` | 9 |  |  |  |  | [✔](FPS/src/main.mjs) |  | [✔](jelly-pandas/src/main.mjs) | [✔](JY/web/jyx2/scene/world3d-renderer.mjs) |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/native-battle-markers.mjs) |  |  | [✔](Rally/src/main.mjs) |  | [✔](SnowTemple/src/main.mjs) | [✔](StarBanner/src/ui/host.mjs) |  | [✔](TeaHorseRoad/src/audio/soundscape.mjs) | [✔](Wulin/src/view/stage.mjs) |
 | `@egret/engine/webgpu/world3d` | 6 |  |  |  | [✔](FiveRegiments/src/main.mjs) | [✔](FPS/src/main.mjs) |  | [✔](jelly-pandas/src/main.mjs) |  |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/native-renderer.mjs) |  |  | [✔](Rally/src/main.mjs) |  |  |  |  |  | [✔](Wulin/src/view/stage.mjs) |
 | `@egret/engine/resources` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/web/resources` | 1 |  |  |  |  |  | [✔](InquestScrolls/src/view/type.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -63,7 +63,7 @@ used or not; only each game's own code is read, not `vendor/`, tests or tools. T
 | `@egret/spine` | 1 |  |  |  |  |  |  |  |  | [✔](LanternShadows/src/puppets.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/spine/web` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/contracts/resources` | 2 |  |  |  |  |  | [✔](InquestScrolls/src/view/type.mjs) |  |  | [✔](LanternShadows/src/puppets.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `@egret/runtime` | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  | [✔](NineProvinces/src/ui/native-lab-board.mjs) |  |  |  |  |  |  |  |  |  |
+| `@egret/runtime` | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  | [✔](NineProvinces/src/ui/native-board-art.mjs) |  |  |  |  |  |  |  |  |  |
 
 ## 关键 API · Key APIs
 

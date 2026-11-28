@@ -170,30 +170,34 @@ export function createLand(scene, { quality = 'medium', onTile, samplerOptions }
     viewDistance: quality === 'low' ? 200 : 280,
     loadsPerUpdate: 2,
     material,
-    terrain: {
-      chunkCells: 32,
-      levels: 3,
-      lodDistance: quality === 'low' ? 45 : 110,
-      skirtDepth: 1.5,
-      colorAt(height, slope, x, z, out) {
-        // `this` is the tile's terrain: its field finds the tile's colours, worked out when its heights were.
-        const tile = colours.get(this.field);
-        if (!tile) return;
-        const c = Math.round(x + TILE / 2),
-          r = Math.round(z + TILE / 2);
-        const i = r * COLUMNS + c,
-          k = i * 3;
-        // Steep faces turn to rock, which only the drawn slope knows.
-        const rock = Math.min(1, Math.max(0, (slope - 0.2) * 3.2)) * (tile[COLUMNS * COLUMNS * 3 + i] ?? 0);
-        out[0] = tile[k] + (ROCK[0] - tile[k]) * rock;
-        out[1] = tile[k + 1] + (ROCK[1] - tile[k + 1]) * rock;
-        out[2] = tile[k + 2] + (ROCK[2] - tile[k + 2]) * rock;
-      }
+    terrain(tx, tz, field) {
+      // The native per-tile options factory binds the tint once. No dependency
+      // on the terrain construction's JavaScript receiver in colorAt.
+      const tile = colours.get(field);
+      colours.delete(field);
+      return {
+        chunkCells: 32,
+        levels: 3,
+        lodDistance: quality === 'low' ? 45 : 110,
+        skirtDepth: 1.5,
+        colorAt(height, slope, x, z, out) {
+          if (!tile) return;
+          const c = Math.round(x + TILE / 2),
+            r = Math.round(z + TILE / 2);
+          const i = r * COLUMNS + c,
+            k = i * 3;
+          // Steep faces turn to rock, which only the drawn slope knows.
+          const rock = Math.min(1, Math.max(0, (slope - 0.2) * 3.2)) * (tile[COLUMNS * COLUMNS * 3 + i] ?? 0);
+          out[0] = tile[k] + (ROCK[0] - tile[k]) * rock;
+          out[1] = tile[k + 1] + (ROCK[1] - tile[k + 1]) * rock;
+          out[2] = tile[k + 2] + (ROCK[2] - tile[k + 2]) * rock;
+        }
+      };
     },
-    load(tx, tz) {
+    load(tx, tz, { signal }) {
       // Native TerrainStream3D accepts a Promise of its actual HeightField3D.
       // The unavailable-worker path is still synchronous, like the original.
-      const result=sampler.request(tx,tz);
+      const result=sampler.request(tx,tz,signal);
       return result&&typeof result.then==='function'?result.then(data=>fieldFromSamples(tx,tz,data)):fieldFromSamples(tx,tz,result);
     },
     onLoad(tile) {
@@ -225,7 +229,6 @@ export function createLand(scene, { quality = 'medium', onTile, samplerOptions }
     heightAt: (x, z) => stream.heightAt(x, z) ?? landAt(x, z, sample).height,
     update(x, z, reach) {
       stream.viewDistance = Math.min(290, reach);
-      sampler.retain(x,z,stream.viewDistance);
       stream.update(x, z);
     },
     /** The hex under the pointer and the chosen hex (centres, or null), and how strong the grid is. */

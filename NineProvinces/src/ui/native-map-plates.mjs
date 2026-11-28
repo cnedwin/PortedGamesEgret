@@ -1,7 +1,8 @@
 // Native realm nameplates retain the original seal, commander portrait,
 // garrison, ownership and selection information. One reusable native target
 // owns pointer activation and the same semantic action.
-import { createActionControl, registerScreenOccluder } from '@egret/engine/ui';
+import { registerScreenOccluder } from '@egret/engine/ui';
+import {Sprite} from '@egret/runtime';
 import { markerHitArea } from '../view3d/map-marker-math.mjs';
 import { plateExtent } from './native-map-plate-model.mjs';
 
@@ -29,19 +30,16 @@ export function portraitCache(game,limit=48,onWarning=console.warn){
 }
 
 function makeVisual(host,parent,type,portraits,activate){
-  const {game,semantics}=host,root=game.sprite(undefined,parent);root.touchChildren=false;root.visible=false;root.touchEnabled=false;
+  const {game}=host,root=game.scope.use(new Sprite());root.touchChildren=false;root.visible=false;root.touchEnabled=false;
   const name=game.text('',{layer:root,size:type==='relief'?16:type==='army'?12:13,bold:true,baseline:'middle',color:0xf2ede2,fontFamily:type==='relief'?'serif':'sans-serif'});
   const seal=type==='relief'?null:game.text('',{layer:root,size:13,bold:true,baseline:'middle',align:'center',color:0xffffff,fontFamily:'serif'});
   const troops=type==='army'?game.text('',{layer:root,size:11,baseline:'middle',color:0x9fc6ff}):null;
-  let current=null,data=null,visual=null,hit=null,control=null,semantic=null,portraitRef=null,portraitLease=null,portraitUrl='',portraitWanted=false,painted='',token=0;
+  let current=null,data=null,visual=null,hit=null,marker=null,bounds=null,origin=null,portraitRef=null,portraitLease=null,portraitUrl='',portraitWanted=false,painted='',token=0;
   // Verification only: the passive relief text has a real painted card but
   // deliberately takes no pointer input. The actual local face can still be
   // checked by the engine's screen report, distinct from an invisible holder.
   const occluder=type==='relief'?registerScreenOccluder(root,{name:()=>data?.name??'Relief label',rect:()=>visual??{x:0,y:0,width:0,height:0}}):null;
-  const go=()=>{if(current&&root.visible&&root.touchEnabled)activate(current);};
-  if(type!=='relief'){
-    control=createActionControl({input:game.browser.pointer,target:root,activation:'tap',onActivate:go});control.setEnabled(false);
-  }
+  const go=()=>{if(current&&root.visible&&marker?.visible)activate(current);};
   const measured=()=>({name:name.getBounds().width,troops:troops?.getBounds().width??0});
   const rect=()=>{
     const bounds=hit??visual;if(!bounds)return {x:0,y:0,width:0,height:0};
@@ -99,28 +97,29 @@ function makeVisual(host,parent,type,portraits,activate){
       if(data.share>0)g.beginFill(0x6aa7ee).drawRect(cardX+6,14,Math.max(2,cardW-12)*data.share,3).endFill();
     }
   }
-  return {root,get record(){return current;},get stageBounds(){return rect();},
+  return {root,get record(){return current;},get marker(){return marker;},get visible(){return Boolean(marker?.visible);},get origin(){return origin;},get stageBounds(){return bounds??rect();},
     async textReady(){const labels=[name,seal,troops].filter(x=>x&&x.visible&&String(x.text).length>0);const values=await Promise.allSettled(labels.map(x=>x.ready));return {count:labels.length,ready:values.filter(v=>v.status==='fulfilled').length,aborted:values.filter(v=>v.status==='rejected'&&v.reason?.name==='AbortError').length,failed:values.filter(v=>v.status==='rejected'&&v.reason?.name!=='AbortError').map(v=>String(v.reason))};},extent(next){return plateExtent(next,current?.entity===next.id?measured():{});},
     bind(record,next,wanted){
       if(current!==record){
         this.release();current=record;data=next;
-        if(type!=='relief')semantic=semantics.add({id:'realm-marker-'+record.id,role:'button',
-          describe:()=>({name:data?.name??record.id,bounds:rect(),hidden:!root.visible,disabled:!root.touchEnabled}),
-          onActivate:()=>{if(control.enabled){control.press();control.release();}}});
+        marker=parent.add(root,{target:record.target,offset:record.offset,maxDistance:record.maxDistance,area:'safe',
+          ...(type==='relief'?{}:{interaction:{id:'realm-marker-'+record.id,name:()=>data?.name??record.id,onActivate:go,minHitSize:44}})});
       }
       if(data?.key!==next.key||!painted){
         data=next;name.text=next.words;name.size=type==='relief'?16:type==='place'&&next.kind!=='city'?12:type==='army'?12:13;
         if(seal)seal.text=next.seal;if(troops)troops.text=next.troops;painted='';
       }else data=next;
       if(type==='army')changePortrait(next.portrait,wanted);
-      root.visible=true;root.touchEnabled=type!=='relief';control?.setEnabled(type!=='relief');paint();
+      root.visible=true;marker.setVisible(true);paint();
     },
-    place(point,scale){root.x=point.x;root.y=point.y;root.scaleX=root.scaleY=1/scale;},
+    prepare(point,scale){origin={...point};root.scaleX=root.scaleY=1/scale;const box=hit??visual;return game.toStage(point.x+(box.x+box.width/2)/scale,point.y+(box.y+box.height/2)/scale);},
+    placed(rect){bounds={...rect};},
+    retarget(target){marker?.retarget(target);},
     release(){
       if(!current)return;
-      if(!root.isDisposed){control?.setEnabled(false);root.touchEnabled=false;root.visible=false;root.graphics.clear();name.text='';if(seal)seal.text='';if(troops)troops.text='';}
-      semantic?.remove();semantic=null;painted='';portraitRef?.release();portraitRef=null;portraitLease=null;portraitUrl='';portraitWanted=false;token++;current=data=null;
-    },dispose(){this.release();occluder?.dispose();control?.dispose();root.dispose();}
+      marker?.dispose();marker=null;bounds=origin=null;
+      if(!root.isDisposed){root.visible=false;root.graphics.clear();name.text='';if(seal)seal.text='';if(troops)troops.text='';}painted='';portraitRef?.release();portraitRef=null;portraitLease=null;portraitUrl='';portraitWanted=false;token++;current=data=null;
+    },dispose(){this.release();occluder?.dispose();root.dispose();}
   };
 }
 

@@ -236,7 +236,7 @@ export const MATRIX = {
     },
     {
      "game": "NineProvinces",
-     "file": "NineProvinces/src/view3d/native-host.mjs"
+     "file": "NineProvinces/src/view3d/native-battle-markers.mjs"
     },
     {
      "game": "Rally",
@@ -1404,7 +1404,7 @@ export const MATRIX = {
    "games": [
     {
      "game": "NineProvinces",
-     "file": "NineProvinces/src/ui/native-lab-board.mjs"
+     "file": "NineProvinces/src/ui/native-board-art.mjs"
     }
    ]
   },
