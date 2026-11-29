@@ -75,7 +75,7 @@ export function createSnowBoot(host,{locale}={}){
       // Release the loading input surface while its existing painting fades.
       host.loading=false;layer.touchChildren=false;fading=.9;host.requestPublish();
     },
-    failure(message,{onRetry=()=>location.reload(),onContinue}={}){
+    failure(message,{onRetry,onContinue}={}){
       if(closed)return;host.loading=true;ended=false;fading=0;layer.alpha=1;layer.visible=true;layer.touchChildren=true;
       error={message:String(message??'')};handlers={onRetry,onContinue};
       if(host.retireScreensForFailure&&!retiring){

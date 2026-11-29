@@ -23,7 +23,9 @@ import { createHud } from './hud.mjs';
 import { createSnowUiHost } from './ui/host.mjs';
 import { createSnowBoot } from './ui/boot.mjs';
 import { createSnowLocale, normalizeLanguage } from './i18n.mjs';
-import { DEFAULT_KEYS, createInput } from './input.mjs';
+import { DEFAULT_KEYS } from './input.mjs';
+import { createSnowControls } from './web-input.mjs';
+import { openSnowPage } from './web-page.mjs';
 import { createLessons } from './lessons.mjs';
 import { openProgress, recordClear, recordStand } from './progress.mjs';
 import { openSave, snowSaveStorage } from './saves.mjs';
@@ -38,29 +40,22 @@ import { createSnowLook } from './view/look.mjs';
 import { createView } from './view/view.mjs';
 import { useFixedWorldResolution } from './view/canvas-policy.mjs';
 
-const params = new URLSearchParams(location.search),
-  canvas = document.querySelector('#stage'),
-  status = { frames: 0, error: null };
+const page = openSnowPage(), { params, canvas } = page, status = { frames: 0, error: null };
 let boot, uiHost, locale;
-document.querySelector('#game').addEventListener('contextmenu', (event) => event.preventDefault());
 
 function fail(cause) {
   status.error = cause;
   const message = /webgl/i.test(String(cause?.message ?? cause))
     ? (locale?.t('这台设备的浏览器不支持本游戏需要的 WebGL 2。请换一台较新的手机或电脑再试。', 'This browser does not support WebGL 2. Please try another device.') ?? '此浏览器不支持 WebGL 2。')
     : String(cause?.message ?? cause);
-  if (boot) boot.failure(message, { onRetry: () => location.reload() });
-  else {
-    const box = document.querySelector('#error');
-    box.hidden = false;
-    box.textContent = message;
-  }
+  if (boot) boot.failure(message, { onRetry: page.reload });
+  else page.startupError(message);
   console.error(cause);
 }
 
 // Choices and progress are kept by the engine's save store in the page's storage. Where the page has none
 // (a private window, a blocked site) they are kept in memory and last for this visit only.
-const storage = snowSaveStorage(),
+const storage = snowSaveStorage(page.existingStorage),
   settingsSave = openSave(storage, 'snow-temple-settings', { defaults: () => ({}) });
 function loadSettings() {
   const defaults = { quality: 'auto', models: 'auto', particles: 'some', sound: 'on', lang: 'zh', keys: { ...DEFAULT_KEYS } },
@@ -78,20 +73,20 @@ const LEVELS = {
 
 async function main() {
   const settings = loadSettings(),
-    coarse = matchMedia('(pointer: coarse)').matches,
+    coarse = page.coarse,
     level = LEVELS[settings.quality] ?? (coarse ? LEVELS.mid : LEVELS.high);
   locale = createSnowLocale(settings.lang);
   function syncLanguage() {
-    document.documentElement.lang = locale.lang === 'en' ? 'en' : 'zh-CN';
-    document.title = locale.t('风雪山神庙', 'Snow at the Mountain Temple');
-    canvas.setAttribute('aria-label', locale.t('风雪山神庙：俯视角动作游戏。', 'Snow at the Mountain Temple: top-down action game.'));
+    page.describePage(locale.t('风雪山神庙', 'Snow at the Mountain Temple'),
+      locale.t('风雪山神庙：俯视角动作游戏。', 'Snow at the Mountain Temple: top-down action game.'),
+      locale.lang === 'en' ? 'en' : 'zh-CN');
     uiHost?.syncLocale();
   }
   syncLanguage();
-  uiHost = await createSnowUiHost(canvas, { locale, onError: fail });
+  uiHost = await createSnowUiHost(canvas, { locale, page, onError: fail });
   boot = createSnowBoot(uiHost, { locale });
   // Startup diagnostics can inspect the admitted native retry before World3D exists.
-  window.__snowLoading = { ui: uiHost, status, get active() { return boot.active; } };
+  page.inspect('__snowLoading', { ui: uiHost, status, get active() { return boot.active; } });
   const progress = (k, note) => boot.progress(k, note);
 
   progress(0.2, '点灯');
@@ -135,9 +130,7 @@ async function main() {
       }
     }
   });
-  function onPageHide(event) {
-    if (event.persisted) return;
-    removeEventListener('pagehide', onPageHide);
+  page.onClose(() => {
     loop?.dispose();
     try {
       scope.dispose();
@@ -145,8 +138,7 @@ async function main() {
       void uiHost.dispose().catch(console.error);
       void engine.dispose().catch(console.error);
     }
-  }
-  addEventListener('pagehide', onPageHide);
+  });
 
   let stock;
   const loadStock = () => (stock ??= loadStockCharacters(undefined, roleLifetime.signal));
@@ -196,7 +188,7 @@ async function main() {
           }
           await renderer.preparePrograms(programs);
           // Give input and presentation a turn between role installations.
-          await new Promise(resolve => requestAnimationFrame(resolve));
+          await new Promise(page.nextFrame);
           signal.throwIfAborted();
           view.useCharacterBody(kind, parts);
           characterStatus.loaded.push(kind);
@@ -234,13 +226,8 @@ async function main() {
   progress(0.9, '请陆虞候入座');
   await new Promise((done) => setTimeout(done));
 
-  const input = createInput(canvas, settings.keys, {
-      // A focused native menu action owns its navigation/confirmation keys.
-      // A world-focused canvas continues to receive the original combat keys.
-      uiOwnsKey: event => event.target !== canvas && Boolean(uiHost.keyboard?.getSnapshot().focusedId) &&
-        /^(?:Space|Enter|Tab|Arrow(?:Up|Down|Left|Right))$/.test(event.code)
-    }),
-    audio = createAudio();
+  const input = createSnowControls(engine, scope, page, uiHost, settings.keys, fail),
+    audio = scope.use(createAudio());
   view.onFoley = (event) => audio.play(event);
   audio.setOn(settings.sound === 'on');
   // The pose the title is looked at in. Starting puts the player back at the chapter's entrance.
@@ -256,6 +243,7 @@ async function main() {
   const hud = await createHud(uiHost, input, settings, {
     locale,
     onSettings(next) {
+      input.syncBindings();
       saveSettings(next);
       audio.setOn(next.sound === 'on');
       locale.set(next.lang);
@@ -281,13 +269,13 @@ async function main() {
   // The engine's readout: frame time, this game's share of it, and what the renderer drew. The numbers are
   // gathered either way; they are shown with the state panel.
   let stats = createWorld3DStats(renderer);
-  input.on('any', (code, event) => {
-    if (hud.handleKey(code, event)) return;
-    if (code !== 'F3' || hud.settingsOpen() || Object.values(input.keys).includes(code)) return;
-    event?.preventDefault();
+  input.on('any', code => {
+    if (hud.handleKey(code)) return true;
+    if (code !== 'F3' || hud.settingsOpen() || Object.values(input.keys).includes(code)) return false;
     debug = !debug;
     stats.dispose();
     stats = createWorld3DStats(renderer);
+    return true;
   });
   const bot = params.has('auto') ? (await import('../test/bot.mjs')).createBot() : null;
 
@@ -388,7 +376,7 @@ async function main() {
     hud.clearHint();
     hud.veil(false);
     view.resetRound(game);
-    canvas.focus({ preventScroll: true });
+    page.focus(canvas);
     if (yard) hud.card('守草料场', '一拨接一拨，倒下为止', 1.8);
     else if (at) {
       jump(at);
@@ -583,7 +571,7 @@ async function main() {
   const resolutionPace = (max) => createDynamicResolution3D({
     min: Math.min(0.7, max), max, step: 0.25, lowFps: 42, highFps: 57, downAfter: 2.5, upAfter: 8
   });
-  const autoResolution = settings.quality === 'auto' && !useFixedWorldResolution(globalThis.navigator);
+  const autoResolution = settings.quality === 'auto' && !useFixedWorldResolution(page.browser);
   let scaleCap = displayScale(), ratio = scaleCap, pace = resolutionPace(scaleCap), slowFor = 0;
   function frame(dt) {
     stats.end();
@@ -600,7 +588,7 @@ async function main() {
       // Release the loading surface only once the native title is ready to operate.
       Promise.resolve(hud.ready()).then(() => boot.finish()).then(() => {
         if (params.has('auto') || params.get('at')) startGame();
-        if (loadExternal) requestAnimationFrame(startBackgroundCharacters);
+        if (loadExternal) page.nextFrame(startBackgroundCharacters);
       }).catch(fail);
     }
     dt = Math.min(dt, 0.1);
@@ -702,7 +690,7 @@ async function main() {
   }
   createWorld3DView(engine, scope, { renderer, scene, camera, autoResize: false, onUpdate: frame, onError: renderFailed });
   // For the console and for automated checks.
-  window.__snow = {
+  page.inspect('__snow', {
     get game() {
       return game;
     },
@@ -734,7 +722,7 @@ async function main() {
       }
       return false;
     }
-  };
+  });
   progress(1, shadowDiagnostic ? '起风 · 无阴影诊断' : '起风');
   loop = startWorld3DLoop(engine, renderFailed);
 }

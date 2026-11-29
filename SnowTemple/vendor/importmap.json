@@ -27,6 +27,8 @@
     "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
     "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
     "@egret/engine/input": "./vendor/engine/dist/input.js",
-    "@egret/engine/web/hover": "./vendor/engine/dist/web/hover.js"
+    "@egret/engine/web/hover": "./vendor/engine/dist/web/hover.js",
+    "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
+    "@egret/engine/web/pointer": "./vendor/engine/dist/web/pointer.js"
   }
 }

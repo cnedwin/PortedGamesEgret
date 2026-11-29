@@ -348,7 +348,12 @@ export const MATRIX = {
    "id": "@egret/engine/web/pointer",
    "kind": "entry",
    "label": "@egret/engine/web/pointer",
-   "games": []
+   "games": [
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/web-input.mjs"
+    }
+   ]
   },
   {
    "id": "@egret/engine/ui",
@@ -924,7 +929,7 @@ export const MATRIX = {
     },
     {
      "game": "SnowTemple",
-     "file": "SnowTemple/src/ui/combat-hud.mjs"
+     "file": "SnowTemple/src/saves.mjs"
     },
     {
      "game": "StarBanner",
@@ -1093,6 +1098,10 @@ export const MATRIX = {
     {
      "game": "SandScroll",
      "file": "SandScroll/src/audio/sound.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/audio.mjs"
     },
     {
      "game": "StarBanner",
@@ -1518,7 +1527,12 @@ export const MATRIX = {
    "id": "multi-touch",
    "kind": "api",
    "label": "多点触控 · Multi-touch (multi-touch)",
-   "games": []
+   "games": [
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/web-input.mjs"
+    }
+   ]
   }
  ]
 };
