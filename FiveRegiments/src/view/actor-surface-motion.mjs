@@ -1,11 +1,12 @@
-// Color-only acting layer for owned character surfaces. It changes no mesh, joint,
-// position, light, texture, contact, or gameplay clock. Shared troop materials are
+// Noncontact acting layer for owned character surfaces and an isolated decorative head pose. It changes no mesh,
+// body joint, position, light, texture, contact, or gameplay clock. Shared troop materials are
 // deliberately untouched; the rendered ornament layer is independent.
 const approach=(value,target,seconds,rate)=>target+(value-target)*Math.exp(-rate*seconds);
 const snap=value=>value<1e-4?0:value;
 export function createActorSurfaceMotion(materials,{owned=false}={}){
   const slots=owned?[...new Set(materials)].filter(m=>m?.color?.length>=3)
     .map(material=>({material,base:Float32Array.from(material.color)})):[];
+  const orientation=new Float64Array(4);
   let warm=0,cool=0,hold=0,appliedWarm=0,appliedCool=0,expressiveFrames=0,responseFrames=0;
   function apply(){
     if(warm===appliedWarm&&cool===appliedCool)return;
@@ -34,6 +35,17 @@ export function createActorSurfaceMotion(materials,{owned=false}={}){
       if(warm>0)expressiveFrames++;
       if(cool>0)responseFrames++;
       apply();
+    },
+    // A small stylized expression around the existing local display axis. No
+    // direction, force, targeting or authored contact data participates.
+    decorateHead(base){
+      if(warm===0&&cool===0)return base;
+      const half=(.035*warm-.045*cool)/2,s=Math.sin(half),c=Math.cos(half);
+      orientation[0]=base[0]*c+base[1]*s;
+      orientation[1]=base[1]*c-base[0]*s;
+      orientation[2]=base[2]*c+base[3]*s;
+      orientation[3]=base[3]*c-base[2]*s;
+      return orientation;
     },
     reset,
     snapshot:()=>({active:warm>0||cool>0,expressiveFrames,responseFrames})

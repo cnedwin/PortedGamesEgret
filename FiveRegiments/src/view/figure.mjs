@@ -910,7 +910,8 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
     if (!preview && man.alive && !man.mounted && !state.ride && !state.thrown && !man.draw && state.drawBlend < .01 && rig.bone('head')) {
       const authored = rig.world('head').r;
       const eased = decorativeHead.update(authored, dt, smoothNeutral ? undefined : .105);
-      if (eased !== authored) rig.setWorld('head', eased);
+      const expression = surfaceMotion.decorateHead(eased);
+      if (expression !== authored) rig.setWorld('head', expression);
     } else decorativeHead.reset();
     return { spin, floorLift };
   }

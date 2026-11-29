@@ -36,7 +36,7 @@ test('reduced motion, preview, unowned/shared material and independent instances
   assert.deepEqual([...a.color],base);x.update(.02,{expressive:false,enabled:true});assert.deepEqual([...a.color],base);
 });
 
-test('five actual character assets animate only their independently owned surface; all rig transforms and model state remain identical to the disabled layer',async t=>{
+test('five actual character assets animate only the owned surface and isolated head expression; other rig transforms and model state stay identical',async t=>{
   await import('../vendor/node-register.mjs');
   const { Scene3D, Mesh3D, loadGltf3D } = await import('@egret/engine/world3d');
   const { createFigure } = await import('../src/view/figure.mjs');
@@ -57,6 +57,7 @@ test('five actual character assets animate only their independently owned surfac
       const man=game.hero;Object.assign(man,{mounted:false,guard:false,draw:false,act:null,stun:0,face:0});
       const modelBefore=JSON.stringify({time:game.time,men:game.men});
       const base=[...active.m.material.color],geometry=active.m.geometry,texture=active.m.material.map;
+      let headMoved=false;
       active.figure.struck();still.figure.struck();
       for(let i=0;i<5;i++){
         active.figure.update(man,game,1/60);
@@ -64,16 +65,35 @@ test('five actual character assets animate only their independently owned surfac
         for(const name of motion.bones){
           const a=active.figure.rig.world(name),b=still.figure.rig.world(name);
           assert(same([...a.t],[...b.t]),id+' independent position');
-          assert(same([...a.r],[...b.r]),id+' independent orientation');
+          if(name==='head'){
+            const angle=2*Math.acos(Math.min(1,Math.abs(a.r.reduce((sum,v,i)=>sum+v*b.r[i],0)/(Math.hypot(...a.r)*Math.hypot(...b.r)))));
+            assert(angle<.05,id+' bounded decorative head orientation');headMoved||=angle>1e-4;
+          }else assert(same([...a.r],[...b.r]),id+' independent orientation');
         }
       }
+      assert(headMoved,id+' independent head expression');
       assert(!same([...active.m.material.color],base),id+' surface animated');
       assert.equal(active.figure.surfaceStats().responseFrames,5);assert.equal(still.figure.surfaceStats().responseFrames,0);
       assert(same([...still.m.material.color],base),id+' reduced unchanged');
       assert.strictEqual(active.m.geometry,geometry);assert.strictEqual(active.m.material.map,texture);
       assert.equal(JSON.stringify({time:game.time,men:game.men}),modelBefore);
       active.figure.update(man,game,1/60,{reducedMotion:true});assert(same([...active.m.material.color],base));
-      t.diagnostic(id+' actual independently owned GLB; rig/model untouched by display layer');
+      t.diagnostic(id+' actual owned GLB; independent head expression and untouched other rig/model data');
     }finally{active.figure.dispose();still.figure.dispose();}
   }
+});
+
+test('the optional stylized head expression is a bounded noncontact transform with exact rest and no timing dependence',()=>{
+  const m=material([1,1,1]), motion=createActorSurfaceMotion([m],{owned:true});
+  const a=[0,0,0,1], out=motion.decorateHead(a);
+  assert.strictEqual(out,a);
+  motion.update(.12,{expressive:true});const first=motion.decorateHead(a);
+  assert.notStrictEqual(first,a);assert.deepEqual(a,[0,0,0,1]);
+  assert(Math.abs(Math.hypot(...first)-1)<1e-8);
+  assert(2*Math.acos(Math.min(1,Math.abs(first[3])))<.05);
+  const held=[...first]; motion.update(0,{expressive:false}); assert.deepEqual([...motion.decorateHead(a)],held);
+  motion.notice();motion.update(.10,{expressive:false});const second=motion.decorateHead(a);
+  assert.notDeepEqual([...second],held);assert(2*Math.acos(Math.min(1,Math.abs(second[3])))<.05);
+  motion.update(2,{expressive:false});assert.strictEqual(motion.decorateHead(a),a);
+  motion.update(.12,{expressive:true});motion.update(.01,{enabled:false});assert.strictEqual(motion.decorateHead(a),a);
 });
