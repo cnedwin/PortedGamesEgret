@@ -20,7 +20,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 7 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 129.2 ms over 55 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 91.6 ms over 61 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
 | L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.6 s to the first playable screen, 2.7 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
@@ -304,3 +304,26 @@ The actual device screenshots confirm the separate character/ornament/no-overlap
 最小候选重新跑原浏览器主验收 21/21、指针锁定、触控、错误重试、画质切换，均通过；原基准图差异 0.00% / 0.00% / 1.46%，不修改基准。仓库严格检查、能力矩阵、重复段和展示站检查通过。/ All original browser and strict repository checks pass for the minimal candidate, with unchanged golden images.
 
 质量脚本的 SwiftShader F1 仍失败（129.2 ms p95/55 frames）；L1 1.6 s/2.7 MB。硬件样本另列，不把软件失败记作通过。/ Software F1 still fails; real-device timings are separate.
+
+### 授权风格化骨骼剪辑 · Licensed stylized skeletal clips
+
+本批基于作者发布的 KayKit Adventurers 1.0 CC0 动画，保留原授权、转换工具和源文件 SHA256；5 套目标资源、9 种原剪辑、15 个画质目标模型的绑骨名和静止旋转验证；新增目录共 394,232 B。18 个骨骼直接对应，4 个保留既有姿态；不使用源模型、根位移、源缩放或任何玩法数据。/ Five per-role converted libraries, nine authored clips, 15 LODs checked. Source license and fingerprints are preserved; no source mesh or root motion is distributed as game data.
+
+23 个技能展示槽显式绑定五种幻想演出原剪辑，反应槽四种卡通剪辑。在实战时采样并混合到角色的全身显示基底（坐姿保留原下肢），原有姿态约束继续处理。此实现不是 23 段独立逐招全身剪辑；事件提前结束、减少动效、骑乘转场及既有约束可中止或覆盖源姿态。未把这些动画用于判定或移动。/ All display slots have explicit mappings, but shared base-layer clips are not a complete per-skill full-body replacement. Existing constraints and gameplay are retained.
+
+单测 278/278，通过真实导入资源的 115 个（23×5）槽采样，上下身均有变化、根偏移不变；五个实际低档模型反应的旋转变化覆盖上下身；游戏状态不写入。三档骨架一致性通过。V8 精确覆盖独立 PC 正常对局：0 次标题采样 / 544 次实战成功采样，4 个实际动画文件 HTTP 200，无异常；此探针结果只用来证明真实采样，不当作性能样本。/ Node fixture coverage and actual match sampler execution are reported separately.
+
+第二次独立覆盖探针将同一次实际对局的 544 次采样区分为技能类 147、反应类 397；选择、采样和成功分支计数一致，不包含逐招实机全覆盖。/ A separate precise-coverage run confirmed 147 skill-category and 397 reaction-category samples, with one-to-one selection/application/success. It does not establish individual skill acceptance on hardware.
+
+| 最终无覆盖探针候选 · Physical devices without coverage probe | PC Edge RTX 5090 Laptop | Fold7 Chrome Adreno 830 |
+|---|---:|---:|
+| 高画质视窗 · High-quality viewport | 1280×800 | 411×813 |
+| 稳定段样本 · Later intervals | 837 | 571 |
+| p95 / max ms | 4.3 / 8.4 | 16.7 / 16.7 |
+| >50 ms | 0 | 0 |
+| 开场四秒最大间隔 · First four seconds max | 12.5 ms | 33.4 ms |
+| 操作和正常结算 · Functional route | pass | pass |
+
+键鼠/手机注入均为真实设备的浏览器操作，并非人工打完整战役或每个技能逐项实机。手机本轮为竖屏，不直接与上轮 873×325 样本作同构性能比较。保持唤醒、释放设备占用；Android 系统限制无法自动恢复之前的内部设置子页。/ Browser-driven input on physical devices, not human play ratings or exhaustive per-skill device acceptance. The phone's awake state and lease were restored; Android denied the return to a non-exported settings subpage.
+
+浏览器原主流程 21/21、指针锁定、触控、加载重试、画质切换均通过，新增 `node test/stylized-fallback-accept.mjs` 拦截所有可选动画资源为 HTTP 503 后可正常进入对局。未改截图基准（title 0.00%, choose 0.73%, fight 1.46% difference）。严格项目、能力矩阵、重复段、展示站检查通过。软件质量 F1 仍不通过：SwiftShader p95 91.6 ms /61 帧；L1 1.6 s /2.7 MB。/ All listed browser and repository checks pass; the software frame-time gate remains failing and is not treated as a hardware benchmark.

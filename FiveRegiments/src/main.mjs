@@ -29,6 +29,7 @@ import { createSound } from './audio.mjs';
 import { MARKS, openSave, recordRun, settingsOf } from './saves.mjs';
 import { setLanguage, getLanguage, t, say } from './i18n.mjs';
 import { loadMotion, skillTrailSegment, swingTrailActive } from './view/motion.mjs';
+import { createOptionalMotionLoader } from './view/stylized-cues.mjs';
 import { createFigure } from './view/figure.mjs';
 import { cloneFigureScene } from './view/figure-body.mjs';
 import { prepareTroopMaterials } from './view/troop-materials.mjs';
@@ -206,6 +207,9 @@ async function main() {
 
   // ---- characters ------------------------------------------------------------------------------------------
   const motions = {};
+  const loadStylizedMotion = createOptionalMotionLoader(
+    regiment=>loadMotion(new URL(`../assets/motion/stylized/${regiment}`,import.meta.url)),
+    (regiment,error)=>console.warn('Optional stylized animation unavailable:',regiment,error));
   const bytes = {};
   const troopTemplates = new Map();
   const decode = async ({ bytes: b, mimeType }) => createImageBitmap(new Blob([b], { type: mimeType }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -229,10 +233,11 @@ async function main() {
     const asset = await (launchDecode ? launchDecode(decodeBody) : decodeBody());
     return { scene: asset.scene, dispose: () => asset.dispose() };
   }
-  function loadFigure(regiment, which, launchDecode) {
+  function loadFigure(regiment, which, launchDecode, forMatch = false) {
     motions[regiment] ??= loadMotion(new URL(`../assets/motion/${regiment}`, import.meta.url));
     return Promise.all([body(regiment, which, launchDecode), motions[regiment],
-      REGIMENTS[regiment].horse ? body('horse', which, launchDecode) : null]);
+      REGIMENTS[regiment].horse ? body('horse', which, launchDecode) : null,
+      forMatch ? loadStylizedMotion(regiment) : null]);
   }
   async function prepareTroopPrograms(template) {
     if (!renderer.preparePrograms) return;
@@ -266,12 +271,12 @@ async function main() {
       troopTemplates.set(regiment,request);
       request.catch(()=>{if(troopTemplates.get(regiment)===request)troopTemplates.delete(regiment);});
     }
-    const [template, motion] = await Promise.all([troopTemplates.get(regiment), motions[regiment]]);
-    return [{ scene: cloneFigureScene(template.scene) }, motion, null];
+    const [template, motion, stylizedMotion] = await Promise.all([troopTemplates.get(regiment), motions[regiment], loadStylizedMotion(regiment)]);
+    return [{ scene: cloneFigureScene(template.scene) }, motion, null, stylizedMotion];
   }
   function figureFor(man, figureAssets, world = scene) {
-    const [b, motion, horseBody] = figureAssets;
-    const fig = createFigure({ regiment: man.regiment, body: b, motion, world, height: HEIGHT[man.regiment] * (man.rank === 'boss' ? 1.08 : 1) });
+    const [b, motion, horseBody, stylizedMotion] = figureAssets;
+    const fig = createFigure({ regiment: man.regiment, body: b, motion, world, stylizedMotion, height: HEIGHT[man.regiment] * (man.rank === 'boss' ? 1.08 : 1) });
     if (man.rank === 'troop') fig.holder.name = 'troop-figure-' + man.regiment;
     if (!horseBody) return fig;
     // A rider and his horse: the horse moves first, then he sits where its saddle is.
@@ -495,7 +500,7 @@ async function main() {
       enter(st.place).then(() => arrived(`${t('loadingMen')} · ${placeName(st.place)}`)),
       Promise.all(roster.map(unit => unit.rank === 'troop'
         ? loadTroopFigure(unit.regiment,launchDecode)
-        : loadFigure(unit.regiment,undefined,launchDecode))).then((loaded) => {
+        : loadFigure(unit.regiment,undefined,launchDecode,true))).then((loaded) => {
         arrived();
         return loaded;
       })

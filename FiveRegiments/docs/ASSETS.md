@@ -26,6 +26,8 @@ interface and sound are made in code.
 - 致谢原文 · Credit, as the database asks: *The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.*
 - 用到的片段（[`tools/assets/clips.json`](../tools/assets/clips.json)）：站立 140_06（第 536–666 帧）、走 02_01（60–124）、跑 16_35（18–66）、后退 111_01（52–130）、侧移 113_18（252–328，另一侧为镜像）。 · Clips used: idle 140_06, walk 02_01, run 16_35, back 111_01, side step 113_18 (mirrored for the other side).
 - 处理：[`tools/retarget.mjs`](../tools/retarget.mjs) 离线重定向到每个人物的骨架，输出 `assets/motion/<营>.json` 和 `.bin`。 · Retargeted offline by `tools/retarget.mjs` into `assets/motion/<regiment>.json` and `.bin`.
+- 幻想演出与卡通受击剪辑：Kay Lousberg 的 [KayKit Adventurers Character Pack 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0)，源为作者分发的 `Mage.glb`；[CC0 原授权](../assets/motion/stylized/LICENSE.txt)、来源与 SHA256 记录见 [SOURCE.json](../assets/motion/stylized/SOURCE.json)。 · Stylized fantasy display and cartoon reaction clips from KayKit Adventurers 1.0 by Kay Lousberg, used under CC0. The original license and source fingerprints are retained.
+- 使用 [import-stylized-motion.mjs](../tools/import-stylized-motion.mjs) 只转换经过选用的 9 个已制作剪辑，不分发源模型；保留 22 骨的目标索引，18 骨直接对应，未对应的保持原始姿态。位置与缩放通道不作为玩法数据。 · Only the selected authored animation tracks are converted into the compact per-role library; independent of game positions and rules.
 - 出手、格挡、踢、拉弓、技能、受击、倒地不是动作捕捉，是 `src/view/figure.mjs` 里按兵器写的姿态。 · Blows, guards, kicks, the bow, skills, hits and falls are not captured; they are poses written in `src/view/figure.mjs`.
 
 ## 天空与材质 · Skies and materials

@@ -1,0 +1,242 @@
+{
+  "bones": [
+    "pelvis",
+    "spine_01",
+    "spine_03",
+    "spine_05",
+    "neck_01",
+    "head",
+    "clavicle_l",
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l",
+    "clavicle_r",
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "thigh_l",
+    "calf_l",
+    "foot_l",
+    "ball_l",
+    "thigh_r",
+    "calf_r",
+    "foot_r",
+    "ball_r"
+  ],
+  "clips": [
+    {
+      "name": "Spellcast_Long",
+      "start": 0,
+      "frames": 77,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Spellcast_Raise",
+      "start": 77,
+      "frames": 64,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Spellcast_Shoot",
+      "start": 141,
+      "frames": 29,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Spellcasting",
+      "start": 170,
+      "frames": 21,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Hit_A",
+      "start": 191,
+      "frames": 21,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Hit_B",
+      "start": 212,
+      "frames": 27,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Death_A",
+      "start": 239,
+      "frames": 25,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Death_B",
+      "start": 264,
+      "frames": 80,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Cheer",
+      "start": 344,
+      "frames": 51,
+      "fps": 30,
+      "loop": false
+    }
+  ],
+  "quatBytes": 69520,
+  "hipBytes": 4740,
+  "rest": {
+    "pelvis": [
+      0.70629,
+      0,
+      -0.033968,
+      0.707107
+    ],
+    "spine_01": [
+      0.000577,
+      0.024019,
+      0.024019,
+      0.999423
+    ],
+    "spine_03": [
+      -0.002747,
+      0.052342,
+      0.052342,
+      0.997253
+    ],
+    "spine_05": [
+      -0.006754,
+      0.019708,
+      0.019106,
+      0.9996
+    ],
+    "neck_01": [
+      0.004466,
+      -0.140625,
+      -0.14269,
+      0.979716
+    ],
+    "head": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "clavicle_l": [
+      -0.762785,
+      0.112854,
+      0.004056,
+      0.636716
+    ],
+    "upperarm_l": [
+      0.05648,
+      0.004907,
+      -0.119353,
+      0.991232
+    ],
+    "lowerarm_l": [
+      0.071661,
+      0.001096,
+      -0.056184,
+      0.995845
+    ],
+    "hand_l": [
+      -0.030698,
+      -0.000869,
+      0.001868,
+      0.999527
+    ],
+    "clavicle_r": [
+      0.554456,
+      -0.606178,
+      -0.537216,
+      0.191116
+    ],
+    "upperarm_r": [
+      -0.139731,
+      0.437736,
+      0.040395,
+      0.88726
+    ],
+    "lowerarm_r": [
+      -0.069829,
+      -0.495598,
+      0.068281,
+      0.863043
+    ],
+    "hand_r": [
+      -0.043888,
+      -0.96641,
+      -0.005543,
+      0.253169
+    ],
+    "thigh_l": [
+      -0.99869,
+      -0.014551,
+      0.033466,
+      0.03586
+    ],
+    "calf_l": [
+      0.081956,
+      -0.085321,
+      0.090182,
+      0.988873
+    ],
+    "foot_l": [
+      0.228308,
+      0.317155,
+      -0.453657,
+      0.800927
+    ],
+    "ball_l": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "thigh_r": [
+      0.998999,
+      0.015497,
+      -0.032529,
+      0.026519
+    ],
+    "calf_r": [
+      -0.067289,
+      -0.112695,
+      0.108039,
+      0.985444
+    ],
+    "foot_r": [
+      0.102883,
+      0.588264,
+      -0.508769,
+      0.620093
+    ],
+    "ball_r": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "source": {
+    "file": "Mage.glb",
+    "license": "CC0-1.0",
+    "sourceSha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d",
+    "targetSha256": "b5de2ae5b207255930f698046f07ce5241e856afc13c7a0380cfd08c1d8421df",
+    "baseIndexSha256": "b768bac0bf14339e628b091a9a310a2f5960dd82d647f15e5ff330f4f51c0c8f",
+    "binSha256": "887c0317bdd07301b0b6c762df1d0d1d9017e77d4946f49f3d8feec315818c13",
+    "mappedBones": 18,
+    "pelvisRest": [
+      -4.65661287e-10,
+      0,
+      0.507174611
+    ],
+    "rootTranslation": "constant-target-rest"
+  }
+}

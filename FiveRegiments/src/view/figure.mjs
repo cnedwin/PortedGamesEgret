@@ -13,6 +13,7 @@ import { createPreviewIdleSampler } from './preview-idle.mjs';
 import { createLocomotionBlend, createGaitCadence, createClosedLocomotionSampler, GAIT_NAMES } from './locomotion-blend.mjs';
 import { createDecorativePoseTransition } from './decorative-pose-transition.mjs';
 import { createActorSurfaceMotion } from './actor-surface-motion.mjs';
+import { createStylizedCuePlayer, selectStylizedCue } from './stylized-cues.mjs';
 import { bowLoosePose, bowReleasePose } from './bow-release.mjs';
 import { ordinaryCuts } from './ordinary-poses.mjs';
 import { ARTS, SKILLS } from '../sim/regiments.mjs';
@@ -169,7 +170,7 @@ let stringMaterial;
  * A figure for one man: `body` is a loaded character (its scene and owned resources), `motion` the locomotion set
  * retargeted onto it. `world` is the parent node to put him under (the scene).
  */
-export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
+export function createFigure({ regiment, body, motion, world, height = 1.8, stylizedMotion = null }) {
   const holder = new Object3D();
   holder.name = 'figure-' + regiment;
   const inner = new Object3D();
@@ -383,6 +384,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
     gait = motion.pose(),
     layer = motion.pose();
   const locomotion = createLocomotionBlend();
+  const stylizedCues = stylizedMotion ? createStylizedCuePlayer(motion, stylizedMotion) : null;
   const neutralCadence = createGaitCadence(motion), sampleLocomotion = createClosedLocomotionSampler(motion);
   let previewIdle = null;
   const decorativeHead = createDecorativePoseTransition();
@@ -655,7 +657,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
     }
   }
 
-  function arrange(man, game, dt, contactTime, mountedContact, preview, previewTime) {
+  function arrange(man, game, dt, contactTime, mountedContact, preview, previewTime, reducedMotion) {
     // ---- locomotion ---------------------------------------------------------------------------------------
     const f = man.face;
     const vFwd = man.vx * Math.sin(f) + man.vz * Math.cos(f),
@@ -708,6 +710,12 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
         acc += w;
       }
       if (acc > 0) motion.blend(base, gait, moving);
+    }
+    // Play a licensed fantasy/cartoon full-body clip in the base display pose.
+    // The existing pose/attachment constraints below remain authoritative.
+    if (stylizedCues) {
+      const cue=selectStylizedCue(man,state,!preview&&!reducedMotion);
+      if(cue)stylizedCues.apply(base,cue);
     }
     animator.apply(base);
     rig.forget();
@@ -1076,7 +1084,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
       const anchorInRig = mountedContact && saddleRotation
         ? rig.toRig(qrot(qinv(saddleRotation), sub(mountedContact, saddleAt))) : null;
       let spin = 0, floorLift = 0;
-      if (state.fall < 1) ({ spin, floorLift } = arrange(man, game, dt, contactTime, anchorInRig, preview, previewTime));
+      if (state.fall < 1) ({ spin, floorLift } = arrange(man, game, dt, contactTime, anchorInRig, preview, previewTime, reducedMotion));
       const air = man.act?.air ?? 0;
       const fallTilt = 1.45 * ease((state.fall - 0.19) / 0.68) + 0.76 * ease(state.down);
       const landing = state.fall === 0 ? 0 : 0.045 * Math.sin(Math.PI * clamp((state.fall - 0.27) / 0.66, 0, 1));
