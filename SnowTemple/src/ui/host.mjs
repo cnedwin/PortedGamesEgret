@@ -6,6 +6,8 @@ import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { createUiTester } from '@egret/engine/ui/testing';
 
+const gameDirectory=new URL('../../',import.meta.url);
+
 export async function createSnowUiHost(worldCanvas,{locale,page,onError=console.error}={}){
   const semantics=createUiSemantics();
   let host,closed=false,dirty=true,keyStamp='';
@@ -38,6 +40,7 @@ export async function createSnowUiHost(worldCanvas,{locale,page,onError=console.
   const blurToScene=()=>{keyboard?.focus(undefined);page.focus(worldCanvas);requestPublish();};
   host={
     overlay,game,stage,scope,semantics,keyboard,pointer,hover,combatLayer,menuLayer,canvas:overlay.canvas,worldCanvas,
+    loadTexture:path=>game.loadTexture(new URL(path,gameDirectory).href),
     tester:createUiTester({semantics,update:publish}),
     setScreenStack(screens){host.tester=createUiTester({semantics,update:publish,screens});},
     metrics(){const screen=game.screen;return {screen,safe:screen.safe,scale:screen.scale,portrait:screen.height>screen.width,

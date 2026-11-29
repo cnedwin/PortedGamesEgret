@@ -1,5 +1,12 @@
 # 验收记录 · Quality
 
+## 2026-11-30 · 原生主界面与性能复测 · Native main interface and performance
+
+- 标题、载入进度、三个存档位、覆盖确认、职业和战斗面板使用同一 Play 画布。静止标题按需绘制。视口变化时原地更新相机和原生控件。场景纵深顺序稳定时省去重复调整显示列表。 · The native title, loading, saves, professions and combat HUD share the scene canvas. The settled title draws on demand, resize keeps the camera and UI in the same scene, and stable depth ordering makes no display-list edits.
+- 同一台 Mac 上的 Edge / SwiftShader WebGL2 使用 844×390 CSS px、DPR 1，每版三次新上下文交替运行。正常点击进入西岐，分别对已就绪的标题和城内取 1.6 秒样本。就绪时间中位数为 4.00 → 3.79 秒，标题 rAF p95 的中位数为 33.4 → 16.8 ms，标题的 WebGL 绘制命令中位数为 638 → 0。城内 rAF p95 为 33.4 → 33.4 ms。新 HUD 的合成纳入同一 WebGL 画布，旧 HUD 的 HTML 合成走浏览器。 · Three matched contexts per build. The settled title avoids WebGL draw calls, while the city frame interval stayed at 33.4 ms in this software browser sample.
+- iPhone 15 Pro Max、iOS 27.2.1、Safari 27.2、WebGL2。自动横屏到 932×366，通过 45 CSS px 高的存档位和原生职业确认进入西岐，真实触摸攻击并拖动摇杆，角色沿 X 轴移动 103.43 游戏单位。切回 430×775 竖屏后场景与画布身份保持。 · The physical iPhone checks native slot selection, profession confirmation, combat controls and an in-place turn back to portrait.
+- 在同台 iPhone 的横屏路径中，城内静置 4.2 秒样本的 rAF 中位数为 17 → 17 ms，p95 为 17 → 18 ms，各有约 252 帧。标题 p95 均为 17 ms。保存自动化证据后，先卸载游戏页面，再关闭 Safari 测试标签页，确认原方向已恢复。 · The sampled world cadence remained close to the previous version. The automation verified game unload, the test tab closure and orientation restoration.
+
 ## 2026-11-27 · 原生键控集合、段落密度 / Native collections and paragraph density
 
 - **版本 · Version:** 正式 Egret main `94bd70fb26b1f81794c9c6fbbb258c655fcd19df`；260 个运行文件与真机验收候选逐字节相同。规则、数值、存档及美术不变。 · Official vendor; the tested runtime matches byte for byte.

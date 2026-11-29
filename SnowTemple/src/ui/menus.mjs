@@ -5,7 +5,7 @@ import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { DEFAULT_KEYS,keyName } from '../input.mjs';
 import { BOONS } from '../rules/boons.mjs';
 import { TIERS,tierName } from '../rules/tiers.mjs';
-import { createSnowKit,guardMenuRelease,INK,rect,clamp,fontScript } from './kit.mjs';
+import { createSnowKit,INK,rect,clamp,fontScript } from './kit.mjs';
 import { createSnowStory } from './story.mjs';
 
 const DEED_NAMES={attack:'出枪',guard:'格挡（按住）',stars:'寒星',rain:'梨花枪雨',dodge:'闪避',glide:'踏雪（按住）',drink:'饮酒',
@@ -39,8 +39,9 @@ function title(ctx,k,entry,size,scope,container){
   const p=entry.progress,unlocked=p.open>1,marg=short?16:Math.max(18,Math.min(70,w*.07));
   // The old title also accepts a click on its painting. This background is behind the explicit named controls.
   const background=k.shape(rect(0,0,w,h));background.touchEnabled=true;background.touchChildren=false;
-  background.hitArea=rect(0,0,w,h);guardMenuRelease(scope,ctx.host.pointer,background);
-  const backgroundAction=scope.use(createActionControl({input:ctx.host.pointer,target:background,onActivate:()=>{if(ctx.startReady)ctx.start('chapter');}}));
+  background.hitArea=rect(0,0,w,h);
+  const backgroundAction=scope.use(createActionControl({input:ctx.host.pointer,target:background,activation:'releaseInside',
+    onActivate:()=>{if(ctx.startReady)ctx.start('chapter');}}));
   backgroundAction.setEnabled(ctx.startReady);
   // Native gradients preserve the original cinematic dark edges, without dimming the character.
   background.graphics.beginLinearGradientFill(0,0,w,0,[{offset:0,color:INK.ink,alpha:.83},
@@ -120,9 +121,12 @@ function drawSettings(ctx,k,entry,size,scope,container){
       onChange:value=>ctx.changeSetting(key,value)});
     y+=rowH+gap;
   }
-  const reloadW=Math.min(150,vw*.42);
-  body.label(ctx.t('画质、模型和粒子设置在重新载入后生效。'),rect(pad,y,vw-reloadW-12,52),{size:13,min:11,color:INK.dim});
-  body.button({id:'reload',text:ctx.t('重新载入'),box:rect(vw-reloadW-pad,y+2,reloadW,48),onActivate:()=>location.reload(),size:15});y+=62;
+  if(ctx.reload){
+    const reloadW=Math.min(150,vw*.42);
+    body.label(ctx.t('画质、模型和粒子设置在重新载入后生效。'),rect(pad,y,vw-reloadW-12,52),{size:13,min:11,color:INK.dim});
+    body.button({id:'reload',text:ctx.t('重新载入'),box:rect(vw-reloadW-pad,y+2,reloadW,48),onActivate:ctx.reload,size:15});
+    y+=62;
+  }
   body.label(ctx.t('按键'),rect(pad,y,vw-2*pad,30),{size:21,min:16,color:INK.gold,family:fontScript,role:'heading'});y+=33;
   for(const key of Object.keys(DEFAULT_KEYS)){
     const bindW=Math.max(92,Math.min(165,vw*.44)),name=ctx.t(DEED_NAMES[key]);
@@ -265,7 +269,7 @@ export function createSnowMenus(host,input,settings,handlers){
     const key=[preferred,entry.lastFocus,entry.primary].find(id=>entry.focusIds.has(id))??entry.primary;
     if(key){keyboard?.focus(key,{visible:entry.focusVisible??true});host.focus();host.requestPublish();}
   }
-  const ctx={host,input,settings,locale,t,get startReady(){return startReady;},get asking(){return asking;},
+  const ctx={host,input,settings,locale,t,reload:handlers.reload,get startReady(){return startReady;},get asking(){return asking;},
     start(way){if(startReady&&!settingsWanted&&titleWanted)handlers.onStart?.(way);},
     tier(delta){handlers.onTier?.(delta);},
     fullscreen(){handlers.onUiSound?.('select');host.toggleFullscreen?.();},
@@ -355,7 +359,7 @@ export function createSnowMenus(host,input,settings,handlers){
     if(entry.kind==='settings'){
       for(const key of Object.keys(DEFAULT_KEYS))ids.add(entry.id+'-body:key-'+key);
       for(const key of Object.keys(CHOICES))ids.add(entry.id+'-body:'+key);
-      ids.add(entry.id+'-body:reload');
+      if(ctx.reload)ids.add(entry.id+'-body:reload');
     }
     entry.focusIds=ids;
     if(!entry.registration)entry.registration=manager.register({id:entry.id,root:entry.root,kind:'modal',closeOnEscape:false,

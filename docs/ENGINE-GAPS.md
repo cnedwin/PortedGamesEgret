@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (22 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-24 个游戏、296 条笔记：未解决 80，部分解决 26，游戏侧绕过 18，已写入文档 42，已解决 130。
+24 个游戏、296 条笔记：未解决 79，部分解决 26，游戏侧绕过 18，已写入文档 42，已解决 131。
 
-296 notes from 24 games: 80 open, 26 partly resolved, 18 worked around in the game, 42 documented, 130 resolved.
+296 notes from 24 games: 79 open, 26 partly resolved, 18 worked around in the game, 42 documented, 131 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -18,7 +18,6 @@ Refresh the engine copy (the engine's `tools/vendor-game.mjs`), take the workaro
 |---|---|---|:-:|---|---|
 | LubanBridge#5 `web/input` 的鼠标输入只认左键 · The mouse input of `web/input` knows only the left button | `mouse-right-button` | resolved  |  | `src/view/build.mjs` | createGestures of @egret/engine/web/gestures tells a still press of the mouse's secondary button to onSecondaryTap, and no mouse press but one of the primary button makes a tap, double tap, long press, drag, swipe or pinch, so a right click no longer counts as a tap. The page's context menu is the game's to stop on its canvas; createMouseInput keeps its primary-button contract. |
 | Rally#6 原生按钮拖出后释放仍激活 · Native action activates on release outside | `action-control-outside-release` | resolved #545 | ✔ | `src/ui/race-touch.mjs`, `src/ui/kit.mjs` | createActionControl takes activation: 'releaseInside', which activates only when the captured contact ends inside the target's authored hitArea, or 'tap', which also needs the press to stay within tapTolerance. capturedRelease stays the documented default, so holds keep their contact. |
-| SnowTemple#6 菜单 ActionControl 越界松手仍激活 · Menu actions activate after releasing outside | `action-release-inside-policy` | resolved  | ✔ | `src/ui/kit.mjs` | Toggles and selection groups take activation and tapTolerance too, and hand them to the press of the switch or of each item: with 'releaseInside' a press released off its target neither flips a toggle nor selects an item. Keys, movement and scripted calls are unchanged. |
 
 ## 2. 两个以上游戏遇到的未解决缺口：在引擎里修 · Open faults that two or more games met: fix them in the engine
 
@@ -166,7 +165,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `af03b68` |
 | [Rally](../Rally/ENGINE-NOTES.md) | 7 | 4 | 0 | 0 | 2 | 1 | 1 | `af03b68` |
 | [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `af03b68` |
-| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 7 | 0 | 0 | 0 | 4 | 1 | `af03b68` |
+| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `af03b68` |
 | [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `af03b68` |
 | [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `af03b68` |
 | [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 7 | 1 | 0 | 7 | 18 | 0 | `af03b68` |

@@ -1,3 +1,5 @@
+import { browserSaveStorage, prefersReducedMotion, watchReducedMotion } from '@egret/engine/web/kit';
+
 // Browser capabilities that have to be invoked on the document hosting Egret.
 export function openSnowPage(page = document, browser = window) {
   const canvas = page.querySelector('#stage');
@@ -12,7 +14,9 @@ export function openSnowPage(page = document, browser = window) {
     coarse: browser.matchMedia('(pointer: coarse)').matches,
     touch: (browser.navigator.maxTouchPoints ?? 0) > 0,
     focus,
-    existingStorage: () => browser.localStorage,
+    saveStorage: () => snowSaveStorage(() => browser.localStorage),
+    motion: { current: prefersReducedMotion, watch: watchReducedMotion },
+    yieldTask: () => new Promise(done => browser.setTimeout(done)),
     reload: () => browser.location.reload(),
     nextFrame: callback => browser.requestAnimationFrame(callback),
     onClose(callback) {
@@ -49,4 +53,20 @@ export function openSnowPage(page = document, browser = window) {
     },
     inspect(name, value) { browser[name] = value; }
   };
+}
+
+/** Readable browser storage can still carry an older save when writes exceed quota. */
+export function snowSaveStorage(getStorage) {
+  const storage = browserSaveStorage();
+  if (storage.persistent || !getStorage) return storage;
+  try {
+    const readable = getStorage();
+    if (readable) {
+      readable.getItem('');
+      return readable;
+    }
+  } catch {
+    // The page cannot read local storage.
+  }
+  return storage;
 }

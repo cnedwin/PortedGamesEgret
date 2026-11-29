@@ -2,14 +2,15 @@
 import { createAssetRef, createAssetType } from '@egret/engine';
 import { Mesh3D, loadGltf3D } from '@egret/engine/world3d';
 import { BONES, YARD_BONES } from './rig.mjs';
+import { assetDeadline } from './asset-deadline.mjs';
 
-const PATH = new URL('../../assets/characters/', import.meta.url);
+const PATH = 'characters/';
 const ROLES = ['hero', 'lu', 'blade', 'shield', 'bow'];
 const LEVELS = ['high', 'mid', 'low'];
 const CHARACTER_BODY = createAssetType('snowtemple.character-body', (value) =>
   value !== null && typeof value === 'object' && ROLES.includes(value.kind) &&
   (typeof value.error === 'string' || (value.parts?.length > 0 && typeof value.dispose === 'function')));
-const registered = new WeakSet();
+const registered = new WeakMap();
 
 function bodyParts(root, palette) {
   const parts = [];
@@ -34,8 +35,8 @@ function bodyParts(root, palette) {
   return parts;
 }
 
-async function loadCharacter(kind, level, signal) {
-  const bitmaps = [];
+async function loadCharacter(assets, kind, level, signal) {
+  const images = [];
   let asset, abandoned = false;
   const dispose = () => {
     if (abandoned) return;
@@ -43,29 +44,26 @@ async function loadCharacter(kind, level, signal) {
     try {
       asset?.dispose();
     } finally {
-      for (const bitmap of bitmaps.splice(0)) bitmap.close();
+      for (const image of images.splice(0)) image.close?.();
     }
   };
   try {
     signal.throwIfAborted();
-    const response = await fetch(new URL(kind + '-' + level + '.glb', PATH), { signal });
-    if (!response.ok) throw Error('Character HTTP ' + response.status);
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const { status, bytes } = await assets.readBytes(PATH + kind + '-' + level + '.glb', { signal });
+    if (status < 200 || status >= 300) throw Error('Character HTTP ' + status);
     signal.throwIfAborted();
-    asset = await loadGltf3D(bytes, {
+    asset = await loadGltf3D(new Uint8Array(bytes), {
       decodeImage: async ({ bytes, mimeType }) => {
         signal.throwIfAborted();
         if (!bytes) throw Error('Character texture must be embedded');
-        const bitmap = await createImageBitmap(new Blob([bytes], { type: mimeType }), {
-          colorSpaceConversion: 'none', premultiplyAlpha: 'none'
-        });
+        const image = await assets.decodeImage(bytes, { mimeType, signal });
         if (abandoned || signal.aborted) {
-          bitmap.close();
+          image.close?.();
           signal.throwIfAborted();
           throw Error('Character asset already rejected');
         }
-        bitmaps.push(bitmap);
-        return bitmap;
+        images.push(image);
+        return image;
       }
     });
     signal.throwIfAborted();
@@ -78,24 +76,9 @@ async function loadCharacter(kind, level, signal) {
   }
 }
 
-function characterDeadline(parent, milliseconds) {
-  const controller = new AbortController();
-  const abort = () => controller.abort(parent.reason);
-  if (parent?.aborted) abort();
-  else parent?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(() => controller.abort(new DOMException('Character request timed out', 'TimeoutError')), milliseconds);
-  return {
-    signal: controller.signal,
-    dispose() {
-      clearTimeout(timer);
-      parent?.removeEventListener('abort', abort);
-    }
-  };
-}
-
-async function loadScopedCharacter(ref, context) {
+async function loadScopedCharacter(assets, ref, context) {
   const [, kind, level] = ref.id.split('/');
-  const deadline = characterDeadline(context.signal, 15000);
+  const deadline = assetDeadline(context.signal, 15000, 'Character request timed out');
   const { signal } = deadline;
   let interrupt;
   let body;
@@ -105,8 +88,8 @@ async function loadScopedCharacter(ref, context) {
       interrupt = () => reject(signal.reason);
       signal.addEventListener('abort', interrupt, { once: true });
     });
-    // A browser image decode cannot be interrupted. Its eventual bitmap is closed by loadCharacter.
-    body = await Promise.race([loadCharacter(kind, level, signal), cancelled]);
+    // Decoders may finish after cancellation. loadCharacter closes any late image.
+    body = await Promise.race([loadCharacter(assets, kind, level, signal), cancelled]);
     signal.throwIfAborted();
     return body;
   } catch (error) {
@@ -120,30 +103,34 @@ async function loadScopedCharacter(ref, context) {
   }
 }
 
-async function loadCharacterIndex(pageSignal) {
-  const deadline = characterDeadline(pageSignal, 8000);
+async function loadCharacterIndex(assets, pageSignal) {
+  const deadline = assetDeadline(pageSignal, 8000, 'Character request timed out');
   const { signal } = deadline;
   try {
     signal.throwIfAborted();
-    const response = await fetch(new URL('index.json', PATH), { signal });
-    if (!response.ok) throw Error('Character index HTTP ' + response.status);
-    const available = await response.json();
+    const { status, value } = await assets.readJson(PATH + 'index.json', { signal });
+    if (status < 200 || status >= 300) throw Error('Character index HTTP ' + status);
     signal.throwIfAborted();
-    return available;
+    return value;
   } finally {
     deadline.dispose();
   }
 }
 
 /** Start the bounded asset group for the optional bodies advertised at this detail. */
-export async function loadCharacterGroup(engine, roleScope, level, pageSignal, { requested = ROLES, available } = {}) {
+export async function loadCharacterGroup(assets, engine, roleScope, level, pageSignal, { requested = ROLES, available } = {}) {
   if (!LEVELS.includes(level)) throw Error('Unknown character detail: ' + level);
-  available ??= await loadCharacterIndex(pageSignal);
+  available ??= await loadCharacterIndex(assets, pageSignal);
   pageSignal?.throwIfAborted();
   const roles = ROLES.filter((kind) => requested.includes(kind) && Array.isArray(available?.[kind]) && available[kind].includes(level));
   if (!registered.has(engine.assets)) {
-    engine.assets.register(CHARACTER_BODY, { load: loadScopedCharacter, dispose: (body) => body.dispose?.() });
-    registered.add(engine.assets);
+    engine.assets.register(CHARACTER_BODY, {
+      load: (ref, context) => loadScopedCharacter(assets, ref, context),
+      dispose: (body) => body.dispose?.()
+    });
+    registered.set(engine.assets, assets);
+  } else if (registered.get(engine.assets) !== assets) {
+    throw Error('Character asset transport changed for this engine');
   }
   const refs = roles.map((kind) => createAssetRef(CHARACTER_BODY, 'snowtemple-character/' + kind + '/' + level));
   const group = engine.createAssetGroup(roleScope, refs, { concurrency: 2 });
@@ -158,12 +145,12 @@ export async function loadCharacterGroup(engine, roleScope, level, pageSignal, {
 }
 
 /** Resolve the opening body before the first scene, regardless of the speed of other roles. */
-export async function loadOpeningCharacter(engine, roleScope, level, pageSignal, timeoutMs = 6500) {
-  const deadline = characterDeadline(pageSignal, timeoutMs);
+export async function loadOpeningCharacter(assets, engine, roleScope, level, pageSignal, timeoutMs = 6500) {
+  const deadline = assetDeadline(pageSignal, timeoutMs, 'Character request timed out');
   let available;
   try {
-    available = await loadCharacterIndex(deadline.signal);
-    const { group } = await loadCharacterGroup(engine, roleScope, level, deadline.signal, { requested: ['hero'], available });
+    available = await loadCharacterIndex(assets, deadline.signal);
+    const { group } = await loadCharacterGroup(assets, engine, roleScope, level, deadline.signal, { requested: ['hero'], available });
     const [lease] = await group.ready;
     deadline.signal.throwIfAborted();
     return { available, hero: lease?.value ?? { error: 'Hero is missing from the character index' } };

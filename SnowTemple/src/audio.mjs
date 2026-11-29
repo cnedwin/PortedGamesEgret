@@ -1,89 +1,7 @@
 // The original score and Foley bank are rendered by tools/render-audio.mjs.
 import { encodeWav } from '@egret/engine/kit';
-import { createBrowserAudio } from '@egret/engine/web/audio';
-
-const FILES = new URL('../assets/audio/', import.meta.url);
-const DIALOGUE_TAKE = '20261117';
-const SCENES = {
-  title: ['title', 'wind'],
-  road: ['road', 'wind'],
-  yard: ['yard', 'embers'],
-  gate: ['road', 'temple'],
-  boss1: ['boss1', 'temple'],
-  boss2: ['boss2', 'temple'],
-  end: ['end', 'temple']
-};
-const DEEDS = {
-  swing: ['weapon-ready', 0.22],
-  guardUp: ['weapon-ready', 0.25],
-  deflect: ['deflect', 0.43, 2],
-  block: ['block', 0.64, 2],
-  parry: ['parry', 0.76, 3],
-  guardBreak: ['guard-break', 0.70, 3],
-  shieldBreak: ['shield-break', 0.62, 2],
-  postureBreak: ['posture-break', 0.75, 3],
-  interrupt: ['interrupt', 0.42, 2],
-  dodge: ['dodge', 0.42],
-  slip: ['slip', 0.58, 2],
-  glideStart: ['glide', 0.50],
-  fall: ['fall', 0.63, 3],
-  bodyLand: ['body-land', 0.67, 3],
-  riposte: ['riposte', 0.49, 2],
-  riposteHit: ['riposte-thrust', 0.43, 2],
-  starsStart: ['stars-ready', 0.44],
-  stars: ['stars', 0.52, 2],
-  starHit: ['star-hit', 0.36],
-  cutArrow: ['cut-arrow', 0.51, 2],
-  rain: ['rain', 0.55, 2],
-  burst: ['burst', 0.63, 2],
-  death: ['death', 0.34],
-  drinkStart: ['drink-start', 0.35],
-  drink: ['drink', 0.42],
-  rest: ['rest', 0.56],
-  revive: ['revive', 0.57, 2],
-  party: ['party', 0.53, 2],
-  alert: ['alert', 0.27],
-  rise: ['rise', 0.41]
-};
-const SWINGS = ['swing-short', 'swing-wide', 'swing-heavy'];
-const MIN_GAP = { alert: 0.18, dropLand: 0.075, pickup: 0.09, spear: 0.095, footstep: 0.095, starHit: 0.045 };
-const UI = { start: 0.58, open: 0.41, close: 0.40, select: 0.36, confirm: 0.58, back: 0.40 };
-
-function forEvent(event, alternate) {
-  switch (event.type) {
-    case 'slash': return [SWINGS[event.cut] ?? SWINGS[0], event.hit ? 0.29 : 0.47];
-    case 'hit':
-      if (event.source === 'riposte') return ['hit-riposte', 0.74, 3];
-      return event.heavy ? ['hit-heavy', 0.65, 2] : ['hit-light', 0.47, 2];
-    case 'hurt': return event.heavy ? ['hurt-heavy', 0.72, 3] : ['hurt-light', 0.60, 2];
-    case 'windup':
-      if (event.move?.unblockable) return ['warn-danger', 0.64, 3];
-      return event.kind === 'bow' ? ['warn-arrow', 0.36] : ['warn-guard', 0.32];
-    case 'strike':
-      if (event.move?.name === 'fire') return ['strike-fire', 0.60, 2];
-      if (event.move?.shape === 'disc') return ['strike-earth', 0.65, 2];
-      if (event.kind === 'bow') return ['strike-arrow', 0.44];
-      if (event.kind === 'shield') return ['strike-shield', 0.51];
-      return ['strike-blade', event.kind === 'lu' ? 0.59 : 0.45];
-    case 'dropLand':
-    case 'pickup': {
-      const kind = event.kind === 'page' ? 'paper' : ['coin', 'silver'].includes(event.kind) ? 'metal' : 'bottle';
-      return event.type === 'pickup' ? ['pick-' + kind, 0.42] : ['drop-' + kind, 0.26];
-    }
-    case 'spear': return ['spear-' + alternate, 0.31];
-    case 'footstep': return ['step-' + (event.surface === 'stone' ? 'stone' : 'snow') + '-' + alternate, 0.26];
-    case 'cine': return event.id === 'rage' ? ['rage', 0.76, 3] : null;
-    case 'stage': return event.stage === 'gate' ? ['gate', 0.64, 2] : null;
-    default: return DEEDS[event.type];
-  }
-}
-
+import { SCENES, UI, MIN_GAP, forEvent } from './audio-palette.mjs';
 const WAVE_HEADER = 44;
-
-async function fetchBytes(url) {
-  const response = await fetch(url);
-  return response.ok ? response.arrayBuffer() : null;
-}
 
 /** The Foley renderer packs mono PCM16 WAVs. Copy the requested cue verbatim for the mixer's whole-clip playback. */
 function cueWave(bank, rate, first, frames) {
@@ -104,41 +22,15 @@ function cueWave(bank, rate, first, frames) {
   return encodeWav([samples], rate);
 }
 
-function openMixer() {
-  try {
-    return createBrowserAudio({
-      volume: 0.87,
-      limiter: { threshold: -12, knee: 18, ratio: 4.2, attack: 0.008, release: 0.22 },
-      buses: [
-        { name: 'music', volume: 0.42 },
-        { name: 'ambience', volume: 0.22 },
-        { name: 'effects', volume: 0.83 },
-        { name: 'menu', volume: 0.64 },
-        { name: 'dialogue', volume: 0.96 }
-      ]
-    });
-  } catch (error) {
-    if (error.code !== 'AUDIO_HOST_UNAVAILABLE') throw error;
-    return null;
-  }
-}
-
-export function createAudio() {
-  // Install the engine's gesture handler before the title's first press. A locked mixer can queue loops,
-  // and ordinary cues wait until its native browser adapter reports an unlocked output.
-  const output = openMixer(), mixer = output?.mixer;
+export function createAudio({ output, readBytes, readJson, now = () => performance.now() / 1000 }) {
+  const mixer = output?.mixer;
   const tracks = new Map(), clips = new Map(), banks = new Map(), speechFiles = new Map();
   const voices = new Map(), lastPlayed = new Map();
   const channels = { music: {}, ambience: {} };
-  const now = () => performance.now() / 1000;
   let started = false, disposed = false, enabled = true, paused = false, mood = 'road', request = 0;
   let listenerX = 0, listenerZ = 0, offset = 0;
   let spoken, speechToken = 0, layoutRequest, pendingUi, duckedUntil = 0;
   const running = () => !disposed && mixer?.state === 'running';
-
-  function file(name) {
-    return new URL(name, FILES);
-  }
 
   async function decode(bytes) {
     if (!bytes || disposed) return null;
@@ -153,7 +45,7 @@ export function createAudio() {
   function track(name) {
     if (!tracks.has(name)) {
       const entry = { clip: null, users: 0 };
-      entry.ready = fetchBytes(file(name + '.wav')).then(decode, () => null).then((clip) => {
+      entry.ready = readBytes('audio/' + name + '.wav').then(decode, () => null).then((clip) => {
         entry.clip = clip;
         if (!clip && tracks.get(name) === entry) tracks.delete(name);
         return clip ? entry : null;
@@ -177,9 +69,7 @@ export function createAudio() {
     if (!mixer || !enabled || disposed) return;
     for (const id of ids) {
       if (speechFiles.has(id)) continue;
-      const url = new URL('../assets/dialogue/' + id + '.mp3', import.meta.url);
-      url.searchParams.set('take', DIALOGUE_TAKE);
-      const entry = { bytes: fetchBytes(url).catch(() => null), clip: null };
+      const entry = { bytes: readBytes('dialogue/' + id + '.mp3').catch(() => null), clip: null };
       speechFiles.set(id, entry);
       entry.bytes.then((bytes) => {
         if (!bytes && speechFiles.get(id) === entry) speechFiles.delete(id);
@@ -224,10 +114,8 @@ export function createAudio() {
 
   function prepareFoley(name) {
     if (banks.has(name)) return banks.get(name);
-    layoutRequest ??= fetch(file('cues.json'))
-      .then((response) => response.ok ? response.json() : null)
-      .catch(() => null);
-    const prepared = Promise.all([fetchBytes(file(name + '.wav')).catch(() => null), layoutRequest])
+    layoutRequest ??= readJson('audio/cues.json').catch(() => null);
+    const prepared = Promise.all([readBytes('audio/' + name + '.wav').catch(() => null), layoutRequest])
       .then(async ([bank, index]) => {
         if (!bank || !index?.sampleRate || !index?.cues) {
           if (!index) layoutRequest = null;

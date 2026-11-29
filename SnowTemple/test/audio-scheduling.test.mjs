@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import '../vendor/node-register.mjs';
 
-const { createAudio } = await import('../src/audio.mjs');
+const { createSnowWebAudio } = await import('../src/web-audio.mjs');
 const wavAssets = new URL('../assets/audio/', import.meta.url);
 
 function setupAudio(t, initialState = 'running') {
@@ -93,7 +93,7 @@ test('project audio plays one loop per bus and skips cues missed during mute or 
   const env = setupAudio(t);
   const { scheduled, requests } = env;
 
-  const audio = createAudio();
+  const audio = createSnowWebAudio();
   await audio.setMood('title');
   await audio.start();
   const { clock } = env;
@@ -187,7 +187,7 @@ test('project audio plays one loop per bus and skips cues missed during mute or 
 
 test('the engine owns gesture unlock and silences the same output when the page is hidden', async (t) => {
   const env = setupAudio(t, 'suspended');
-  const audio = createAudio();
+  const audio = createSnowWebAudio();
   await audio.setMood('title');
   await audio.start();
   const { clock } = env;

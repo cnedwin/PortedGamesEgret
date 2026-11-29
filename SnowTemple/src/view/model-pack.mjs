@@ -1,5 +1,6 @@
 // Stock characters occupy the prefix and scene geometry follows them in the same pack.
 const BODY_NAMES = new Set(['hero', 'blade', 'shield', 'bow', 'lu']);
+const PACK_VERSION = '2';
 
 function layout(index) {
   const entries = Object.entries(index).sort((a, b) => a[1].offset - b[1].offset);
@@ -16,25 +17,25 @@ function layout(index) {
   return scene > 0 && Number.isSafeInteger(total) ? { entries, scene, total } : null;
 }
 
-async function fullPack(url, signal) {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error('Model pack HTTP ' + response.status);
-  return { bin: await response.arrayBuffer(), offset: 0 };
+async function fullPack(assets, name, signal) {
+  signal?.throwIfAborted();
+  const { status, bytes } = await assets.readBytes(name, { signal, version: PACK_VERSION });
+  signal?.throwIfAborted();
+  if (status < 200 || status >= 300) throw new Error('Model pack HTTP ' + status);
+  return { bin: bytes, offset: 0 };
 }
 
-async function rangedPack(url, start, end, total, signal) {
+async function rangedPack(assets, name, start, end, total, signal) {
   try {
-    const response = await fetch(url, { signal, headers: { Range: 'bytes=' + start + '-' + end } });
-    if (response.status === 200) {
-      // A static host can ignore Range. Keep the full file from that first response.
-      const bin = await response.arrayBuffer();
-      if (bin.byteLength === total) return { bin, offset: 0 };
-    } else if (response.status === 206 &&
-      response.headers.get('Content-Range') === 'bytes ' + start + '-' + end + '/' + total) {
-      const bin = await response.arrayBuffer();
-      if (bin.byteLength === end - start + 1) return { bin, offset: start };
-    } else {
-      await response.body?.cancel();
+    signal?.throwIfAborted();
+    const { status, bytes, offset } = await assets.readBytes(name, {
+      signal, version: PACK_VERSION, range: { start, end, total }
+    });
+    signal?.throwIfAborted();
+    // Some hosts cannot seek. Keep a valid complete file from that first read.
+    if (status === 200 && bytes?.byteLength === total) return { bin: bytes, offset: 0 };
+    if (status === 206 && offset === start && bytes?.byteLength === end - start + 1) {
+      return { bin: bytes, offset };
     }
   } catch {
     signal?.throwIfAborted();
@@ -56,35 +57,35 @@ function missingBodyRanges(entries, skip) {
   return ranges;
 }
 
-async function loadScenePack(url, index, signal) {
+async function loadScenePack(assets, name, index, signal) {
   const ranges = layout(index);
-  const scene = ranges && await rangedPack(url, ranges.scene, ranges.total - 1, ranges.total, signal);
-  return { ranges, spans: [scene ?? await fullPack(url, signal)] };
+  const scene = ranges && await rangedPack(assets, name, ranges.scene, ranges.total - 1, ranges.total, signal);
+  return { ranges, spans: [scene ?? await fullPack(assets, name, signal)] };
 }
 
-export async function loadModelPack(level, base, replacementBodies, signal) {
-  const url = new URL('models-' + level + '.bin', base);
-  const indexUrl = new URL('models-' + level + '.json', base);
+export async function loadModelPack(assets, level, replacementBodies, signal) {
+  signal?.throwIfAborted();
+  const name = 'models-' + level;
   // The index and binary must both use the offsets from the split scene packs.
-  url.searchParams.set('v', '2');
-  indexUrl.searchParams.set('v', '2');
-  const manifest = fetch(indexUrl, { signal }).then((response) => {
-    if (!response.ok) throw new Error('Model index HTTP ' + response.status);
-    return response.json();
+  const filename = name + '.bin';
+  const manifest = assets.readJson(name + '.json', { signal, version: PACK_VERSION }).then(({ status, value }) => {
+    if (status < 200 || status >= 300) throw new Error('Model index HTTP ' + status);
+    return value;
   });
   // Start the scene transfer as soon as its offsets are known. External GLBs decode independently.
   const packed = replacementBodies
-    ? manifest.then((index) => loadScenePack(url, index, signal))
-    : fullPack(url, signal).then((span) => ({ spans: [span] }));
+    ? manifest.then((index) => loadScenePack(assets, filename, index, signal))
+    : fullPack(assets, filename, signal).then((span) => ({ spans: [span] }));
   const [index, candidates, { ranges, spans }] = await Promise.all([
     manifest, replacementBodies, packed
   ]);
+  signal?.throwIfAborted();
   const skip = new Set([...BODY_NAMES].filter((name) => candidates?.[name]?.length > 0));
   if (spans[0].offset !== 0) {
     for (const { start, end } of missingBodyRanges(ranges.entries, skip)) {
-      const part = await rangedPack(url, start, end, ranges.total, signal);
+      const part = await rangedPack(assets, filename, start, end, ranges.total, signal);
       if (!part || part.bin.byteLength === ranges.total) {
-        return { index, skip, spans: [part ?? await fullPack(url, signal)] };
+        return { index, skip, spans: [part ?? await fullPack(assets, filename, signal)] };
       }
       spans.push(part);
     }

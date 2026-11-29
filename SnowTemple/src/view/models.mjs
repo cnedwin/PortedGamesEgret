@@ -3,10 +3,11 @@
 import { Attribute3D, createGeometry3D } from '@egret/engine/world3d';
 import { hasPropSurface, propSurfaceGeometry } from './prop-surface.mjs';
 import { loadModelPack } from './model-pack.mjs';
+import { assetDeadline } from './asset-deadline.mjs';
 
 /** Read scene geometry and the stock body of any character unavailable as a GLB. */
-export async function loadModels(level = 'high', base = new URL('../../assets/', import.meta.url), replacementBodies, signal) {
-  const { index, skip, spans } = await loadModelPack(level, base, replacementBodies, signal);
+export async function loadModels(assets, level = 'high', replacementBodies, signal) {
+  const { index, skip, spans } = await loadModelPack(assets, level, replacementBodies, signal);
   const models = {};
   for (const [name, info] of Object.entries(index)) {
     if (skip.has(name)) continue;
@@ -53,8 +54,11 @@ export async function loadModels(level = 'high', base = new URL('../../assets/',
 }
 
 /** Shared stock bodies, needed only when an external character is unavailable. */
-export function loadStockCharacters(base, pageSignal) {
-  const deadline = AbortSignal.timeout(8000);
-  const signal = pageSignal ? AbortSignal.any([pageSignal, deadline]) : deadline;
-  return loadModels('stock-characters', base, undefined, signal);
+export async function loadStockCharacters(assets, pageSignal) {
+  const deadline = assetDeadline(pageSignal, 8000, 'Stock character request timed out');
+  try {
+    return await loadModels(assets, 'stock-characters', undefined, deadline.signal);
+  } finally {
+    deadline.dispose();
+  }
 }

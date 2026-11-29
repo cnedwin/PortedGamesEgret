@@ -1,6 +1,7 @@
 // Normal browser controls only. The diagnostic interface supplies detached observations and coordinate conversion.
 // 本脚本只通过页面按钮、键盘与鼠标操作，诊断接口仅用于读取状态与坐标。
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, launch, matchBaseline, openPage, report, serve } from '../../tools/lib/browser.mjs';
@@ -16,23 +17,41 @@ const inspect = () => page.evaluate(() => window.egretGame.inspect());
 const waitPhase = phase => page.waitForFunction(phase => window.egretGame?.inspect().ready
   && window.egretGame.inspect().phase === phase, phase, { timeout: 45000 });
 const uiSnapshot = () => page.evaluate(() => window.egretGame.ui());
+const mainSnapshot = (tab = page) => tab.evaluate(() => window.egretGame?.mainUi?.() ?? []);
 
-async function uiPart(id, condition = () => true) {
-  const node = () => uiSnapshot().then(parts => parts.find(part => part.id === id && condition(part)));
-  const deadline = Date.now() + 8000;
+async function waitPart(tab, snapshot, id, condition = () => true, timeout = 8000) {
+  const node = () => snapshot().then(parts => parts.find(part => part.id === id && condition(part)));
+  const deadline = Date.now() + timeout;
   for (let part = await node(); Date.now() < deadline; part = await node()) {
     if (part) return part;
-    await page.waitForTimeout(40);
+    await tab.waitForTimeout(40);
   }
   throw new Error('Native UI part was not ready: ' + id);
 }
 
-async function clickPart(id) {
-  const {bounds, disabled} = await uiPart(id, part => !part.inert && part.bounds.width > 0 && part.bounds.height > 0);
+const visible = part => !part.hidden && !part.inert && part.bounds.width > 0 && part.bounds.height > 0;
+const actionable = part => visible(part) && !part.disabled;
+const uiPart = (id, condition) => waitPart(page, uiSnapshot, id, condition);
+const mainPart = (id, condition, tab = page, timeout) =>
+  waitPart(tab, () => mainSnapshot(tab), id, condition, timeout);
+
+async function clickCanvasPart(tab, { id, bounds, disabled }) {
   assert(!disabled, 'Native control is disabled: ' + id);
-  assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 1280.5 && bounds.y + bounds.height <= 720.5,
+  const viewport = tab.viewportSize();
+  assert(bounds.x >= -.5 && bounds.y >= -.5
+    && bounds.x + bounds.width <= viewport.width + .5 && bounds.y + bounds.height <= viewport.height + .5,
     'Visible bounds should stay in the viewport: ' + id);
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await tab.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+}
+
+const clickPart = async id => clickCanvasPart(page, await uiPart(id, visible));
+const clickMain = async (id, tab = page) => clickCanvasPart(tab, await mainPart(id, actionable, tab));
+
+async function nativeBaseline(name, label) {
+  const update = process.argv.includes('--update');
+  assert(update || existsSync(resolve(gameDir, 'test', 'baseline', name + '.png')), 'Missing native screenshot baseline: ' + name);
+  const shot = await matchBaseline(page, gameDir, name, { update });
+  checks.push([shot.written || shot.passed, label + ' (' + (shot.share * 100).toFixed(2) + '% changed)']);
 }
 
 async function talkTo(id) {
@@ -60,29 +79,36 @@ async function verifyStartup() {
     await opening.goto(url, { waitUntil: 'domcontentloaded' });
     const arrivalDeadline = Date.now() + 25000;
     while (!delayed && Date.now() < arrivalDeadline) await opening.waitForTimeout(25);
-    await opening.waitForFunction(() => {
-      const bar = document.getElementById('boot-progress');
-      return bar?.hasAttribute('value') && bar.value < bar.max
-        && !document.getElementById('startup-loading').hidden
-        && document.getElementById('new-game').disabled;
-    }, null, { timeout: 25000 });
+    await mainPart('boot-progress', part => visible(part) && Number.isFinite(part.value) && part.value < 1, opening, 25000);
+    assert(!(await mainSnapshot(opening)).some(part => part.id === 'new-game' && actionable(part)));
     assert(delayed, 'A real art request was held before the title became playable');
-    checks.push([true, 'the cold title shows real work progress and disables Start while art is pending']);
+    checks.push([true, 'the cold native title shows real work progress and disables Start while art is pending']);
     release();
     await opening.waitForFunction(() => window.egretGame?.inspect().ready, null, { timeout: 45000 });
-    assert(await opening.locator('#startup-loading').isHidden());
-    assert(await opening.locator('#new-game').isEnabled());
+    await mainPart('new-game', actionable, opening);
+    assert(!(await mainSnapshot(opening)).some(part => part.id === 'boot-progress' && visible(part)));
     checks.push([true, 'startup progress disappears only after the game is ready']);
     await opening.unroute(resource);
     await opening.route(resource, route => route.abort('failed'));
     await opening.reload({ waitUntil: 'domcontentloaded' });
-    await opening.locator('#boot-retry').waitFor({ state: 'visible', timeout: 25000 });
-    assert(await opening.locator('#new-game').isDisabled());
+    await mainPart('boot-retry', actionable, opening, 25000);
+    assert(!(await mainSnapshot(opening)).some(part => part.id === 'new-game' && actionable(part)));
     await opening.unroute(resource);
+    await clickMain('boot-retry', opening);
+    await opening.waitForFunction(() => window.egretGame?.inspect().ready, null, { timeout: 45000 });
+    await mainPart('new-game', actionable, opening);
+    checks.push([true, 'failed art loads offer a native retry that returns to a playable title']);
+
+    const module = '**/src/main.mjs';
+    await opening.route(module, route => route.abort('failed'));
+    await opening.reload({ waitUntil: 'domcontentloaded' });
+    await opening.locator('#boot-retry').waitFor({ state: 'visible', timeout: 25000 });
+    await opening.unroute(module);
     await opening.locator('#boot-retry').click();
     await opening.waitForFunction(() => window.egretGame?.inspect().ready, null, { timeout: 45000 });
-    assert(await opening.locator('#startup-loading').isHidden());
-    checks.push([true, 'failed art loads offer a real retry that returns to a playable title']);
+    await mainPart('new-game', actionable, opening);
+    assert(await opening.locator('#boot-retry').isHidden());
+    checks.push([true, 'failure before the native host exists can still retry through the browser fallback']);
   } finally {
     release();
     await context.close();
@@ -95,19 +121,17 @@ try {
   await waitPhase('title');
   assert.equal((await inspect()).backend, 'webgl2');
   checks.push([true, 'the native Egret 2D game boots on WebGL2 with all assets local']);
-  const title = await matchBaseline(page, gameDir, 'title-desktop');
-  checks.push([title.written || title.passed, `title screenshot (${(title.share * 100).toFixed(2)}% changed)`]);
+  await nativeBaseline('native-title-desktop', 'native title screenshot');
 
-  await page.locator('#new-game').click();
-  const choices = page.locator('#profession-choices button');
-  assert.equal(await choices.count(), 3);
-  await choices.filter({hasText:'方士'}).click();
-  assert.equal(await page.locator('#profession-confirm').textContent(), '以方士启程');
+  await clickMain('new-game');
+  for (const profession of ['guard', 'ritualist', 'ranger']) await mainPart('profession-' + profession, actionable);
+  await clickMain('profession-ritualist');
+  await mainPart('profession-confirm', part => actionable(part) && /方士/.test(part.name));
   await page.keyboard.press('Escape');
-  assert(await page.locator('#profession-panel').isHidden());
-  assert(await page.locator('#continue-game').isHidden());
-  await page.locator('#new-game').click();
-  await page.locator('#profession-confirm').click();
+  await mainPart('new-game', actionable);
+  assert(!(await mainSnapshot()).some(part => part.id === 'continue-game' && actionable(part)));
+  await clickMain('new-game');
+  await clickMain('profession-confirm');
   await waitPhase('play');
   const initial = await inspect();
   assert.equal(initial.state.mapId, 'city');
@@ -120,8 +144,7 @@ try {
   });
   assert(backing.width >= Math.floor(backing.physicalWidth) - 2 && backing.height >= Math.floor(backing.physicalHeight) - 2);
   checks.push([true, 'the desktop map backing covers its physical display pixels instead of enlarging a low-resolution canvas']);
-  const city = await matchBaseline(page, gameDir, 'city-desktop');
-  checks.push([city.written || city.passed, `Xiqi screenshot (${(city.share * 100).toFixed(2)}% changed)`]);
+  await nativeBaseline('native-city-desktop', 'native Xiqi HUD screenshot');
 
   await page.locator('#stage').focus();
   await page.keyboard.down('KeyD');
@@ -134,12 +157,12 @@ try {
   checks.push([true, 'real keyboard input moves the character in both directions']);
 
   const elder = MAPS.city.npcs.find(npc => npc.id === 'elder');
-  await page.locator('#track').click();
+  await clickMain('track');
   await page.waitForFunction(({ x, y }) => {
     const hero = window.egretGame.inspect().state.hero;
     return Math.hypot(hero.x - x, hero.y - y) < 120;
   }, elder, { timeout: 10000 });
-  await page.locator('#track').click();
+  await clickMain('track');
   await page.waitForFunction(() => window.egretGame.inspect().state.quest.stage === 'hunt', null, { timeout: 10000 });
   assert((await inspect()).state.flags.artifactOwned);
   await waitPhase('dialogue');
@@ -152,18 +175,20 @@ try {
   checks.push([true, 'the visible quest route walks to Jiang Shang, then the nearby action accepts his quest and ring']);
   checks.push([true, 'two illustrated dialogue positions and dismissal work through normal controls']);
 
-  await page.locator('#artifact').click();
-  assert((await inspect()).state.artifact.cooldown > 0);
+  await clickMain('artifact');
+  await page.waitForFunction(() => window.egretGame.inspect().state.artifact.cooldown > 0);
   await page.waitForFunction(() => window.egretGame.inspect().state.artifact.phase === 'idle', null, { timeout: 6000 });
   checks.push([true, 'the visible artifact button launches the ring and it returns']);
 
   await page.locator('#stage').focus();
   await page.keyboard.press('KeyX');
-  await page.waitForFunction(() => window.egretGame.inspect().state.hero.classCooldown > 0);
-  assert((await inspect()).hud.history.some(event => event.type === 'classSkill' && event.skillId === 'shield-break'));
+  await page.waitForFunction(() => {
+    const { state, hud } = window.egretGame.inspect();
+    return state.hero.classCooldown > 0 && hud.history.some(event => event.type === 'classSkill' && event.skillId === 'shield-break');
+  });
   checks.push([true, 'X triggers the selected class skill and starts its cooldown']);
 
-  await page.locator('#inventory').click();
+  await clickMain('inventory');
   await waitPhase('inventory');
   await uiPart('bag-gear-starter-armor');
   await clickPart('bag-slot-weapon');
@@ -252,7 +277,7 @@ try {
   await waitPhase('play');
   checks.push([true, 'native smith recipe selection preserves resources while the forge is locked']);
 
-  await page.locator('#pause').click();
+  await clickMain('pause');
   await waitPhase('pause');
   const frozen = (await inspect()).state.time;
   await page.waitForTimeout(300);
@@ -264,7 +289,7 @@ try {
   await waitPhase('title');
   await page.reload();
   await waitPhase('title');
-  await page.locator('#continue-game').click();
+  await clickMain('continue-game');
   await waitPhase('play');
   const restored = await inspect();
   assert.equal(restored.state.quest.stage, 'hunt');
