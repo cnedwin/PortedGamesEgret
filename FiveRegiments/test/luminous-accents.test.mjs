@@ -4,6 +4,7 @@ import '../vendor/node-register.mjs';
 const [{Scene3D},{createEffects}]=await Promise.all([
   import('@egret/engine/world3d'),import('../src/view/effects.mjs')
 ]);
+const {createLuminousAccents}=await import('../src/view/luminous-accents.mjs');
 globalThis.OffscreenCanvas ??= class {
   getContext(){return {
     fillRect(){},beginPath(){},ellipse(){},fill(){},
@@ -88,4 +89,33 @@ test('presentation stats describe only the fixed decoration pool, never gameplay
   reduced=true;
   notify(fx,release());
   assert.deepEqual(fx.presentationStats(),{capacity:3,active:0,emitted:5,peak:3});
+});
+
+test('pooled ornamental transforms advance continuously by elapsed time without changing anchors or mesh resources',()=>{
+  for(const shape of ['halo','flare']){
+    const a=new Scene3D(),b=new Scene3D(),at=[2,1,-3],tint=[.8,.7,1];
+    const x=createLuminousAccents(a,{capacity:3,reducedMotion:()=>false}),y=createLuminousAccents(b,{capacity:3,reducedMotion:()=>false});
+    const initialNodes=[...a.children],materials=initialNodes.map(n=>n.material);
+    x.show(shape,at,tint,{size:.8,duration:.3,opacity:.64});
+    y.show(shape,at,tint,{size:.8,duration:.3,opacity:.64});
+    const [n]=visible(a),[m]=visible(b);
+    const origin=[...n.position],initialQ=[...n.quaternion],initialS=[...n.scale],geo=n.geometry,
+      pos=geo.getAttribute('position'),bytes=pos.data,version=pos.version,quat=n.quaternion,scale=n.scale;
+    x.update(0);
+    assert.deepEqual([...n.quaternion],initialQ);
+    assert.deepEqual([...n.scale],initialS);
+    for(let i=0;i<12;i++)x.update(1/60);
+    for(let i=0;i<6;i++)y.update(1/30);
+    assert(Math.abs(n.quaternion[1]-initialQ[1])>.04,'the stylized shape rotates visibly');
+    for(const prop of ['scale','quaternion'])for(let i=0;i<n[prop].length;i++)assert(Math.abs(n[prop][i]-m[prop][i])<1e-6);
+    assert(Math.abs(n.material.opacity-m.material.opacity)<1e-6);
+    assert.deepEqual([...n.position],origin);assert.deepEqual(origin,at);
+    assert.equal(n.geometry,geo);assert.equal(pos.data,bytes);assert.equal(pos.version,version);
+    assert.equal(n.quaternion,quat);assert.equal(n.scale,scale);
+    assert.equal(n.material,materials[initialNodes.indexOf(n)]);
+    assert.deepEqual(a.children,initialNodes);
+    for(let i=0;i<6;i++)x.update(1/60);
+    assert.equal(visible(a).length,0);
+    x.clear();assert.deepEqual(a.children,initialNodes);
+  }
 });

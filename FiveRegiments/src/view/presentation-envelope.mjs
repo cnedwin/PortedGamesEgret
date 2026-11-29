@@ -31,9 +31,21 @@ export function noticeOpacity(remaining){
   return Number.isFinite(remaining)?smooth(remaining/.18):0;
 }
 
-/** Decorative expand-and-fade only; neither radius nor timing represents a gameplay area. */
-export function decorativeEnergyEnvelope(elapsed,duration){
+/** A purely ornamental unfurl and turn within the existing expand-and-fade budget. */
+export function decorativeEnergyEnvelope(elapsed,duration,shape='halo',out={}){
   const t=Number.isFinite(elapsed)&&Number.isFinite(duration)&&duration>0
     ?saturate(elapsed/duration):1;
-  return {scale:.54+.60*(1-(1-t)**3),opacity:smooth(1-t)};
+  const scale=.54+.60*(1-(1-t)**3), opening=smooth(t/.75);
+  const halo=shape==='halo',settle=smooth(t),ornamentTilt=Math.sin(Math.PI*t)**2;
+  // Each axis is bounded by the old isotropic radius. No change to anchor,
+  // opacity or lifespan, and the transform starts/ends with continuous easing.
+  out.scale=scale;
+  out.scaleX=scale*(halo ? .68+.32*opening : 1);
+  out.scaleY=scale*(halo ? 1 : .60+.40*opening);
+  out.scaleZ=scale;
+  out.opacity=smooth(1-t);
+  out.yaw=settle===0 ? 0 : (halo ? .86 : -.76)*settle;
+  out.pitch=halo||t===1 ? 0 : .15*ornamentTilt;
+  out.roll=halo||t===1 ? 0 : .10*ornamentTilt;
+  return out;
 }

@@ -6,6 +6,7 @@ import { recoveryGuardWindow } from './sim/fight.mjs';
 import { t, say } from './i18n.mjs';
 import { noticeOpacity } from './view/presentation-envelope.mjs';
 import { FEEDBACK_LIFETIME, floatingFeedback, feedbackLook } from './view/hud-feedback.mjs';
+import { feedbackVisibleAt, placeFloatingFeedback, placedFeedbackFrame } from './view/feedback-layout.mjs';
 import { sceneBannerOpacity, sceneBannerOutline } from './view/scene-presentation.mjs';
 
 const C={ink:0x1e1812,edge:0xa98b51,gold:0xf4dca3,paper:0xf7eddb,muted:0xd5c5ae,hp:0xad3b31,st:0xceac59,horse:0x79a882,danger:0xff604a,good:0x87dfa5};
@@ -148,12 +149,38 @@ export function createHud(game,{touch=false,semantics}={}){
   const toast=tag(game,root,'feedback',300,26,'',{size:14}),hint=tag(game,root,'click-hint',300,35,'',{size:15}),objective=tag(game,panels,'objective',320,28,'',{size:13,color:C.gold});
   const pool=Array.from({length:24},()=>{
     const root=add(numbers,'floating-number'),back=add(root,'backdrop'),label=word(game,root,'',{size:19,bold:true,align:'center',baseline:'middle',color:C.gold});
-    visible(root,false);return {root,back,label,life:0,x:0,y:0};
+    visible(root,false);return {root,back,label,life:0,anchor:null,look:null,layout:null,serial:0,frame:{}};
   });
   for(const n of [tell.root,cover.root,banner,toast.root,hint.root,objective.root])visible(n,false);
   let currentHero=null,meShown=0,plateViews=[],slotViews=[],skillViews=[],bannerTimer=0,bannerDuration=0,toastTimer=0,kind='',layoutKey='';
+  let feedbackSafeKey='',feedbackSerial=0;
+  const sampleFeedback=n=>floatingFeedback(FEEDBACK_LIFETIME-n.life,!!reducedMotion?.matches);
+  function positionFeedback(n,shown){
+    visible(n.root,n.life>0&&!!n.layout);if(!n.root.visible)return;
+    const frame=placedFeedbackFrame(n.layout,shown,n.frame);
+    put(n.root,frame.x,frame.y);n.root.alpha=frame.alpha;n.root.scaleX=n.root.scaleY=frame.scale;
+  }
+  function feedbackPeers(n){return pool.filter(x=>x!==n&&x.life>0&&x.layout).map(x=>x.layout);}
+  function admitFeedback(n,m,shown){
+    if(!n.layout&&n.life>0&&feedbackVisibleAt(n.anchor,n.look,m.screen,shown))
+      n.layout=placeFloatingFeedback(n.anchor,n.look,m.safe,feedbackPeers(n));
+    positionFeedback(n,shown);
+  }
+  function reflowFeedback(m){
+    const a=m.safe,key=[a.left,a.top,a.width,a.height].join(':');
+    if(feedbackSafeKey===key)return;feedbackSafeKey=key;
+    const peers=[];
+    for(const n of pool.filter(item=>item.life>0).sort((x,y)=>x.serial-y.serial)){
+      const shown=sampleFeedback(n);
+      n.layout=n.layout||feedbackVisibleAt(n.anchor,n.look,m.screen,shown)
+        ?placeFloatingFeedback(n.anchor,n.look,a,peers):null;
+      if(n.layout)peers.push(n.layout);
+      positionFeedback(n,shown);
+    }
+  }
   function place(force=false){
     const m=cssLayer(game,root),a=m.safe,mid=a.left+a.width/2,k=[a.left,a.top,a.width,a.height,touch,currentHero?.horse?1:0].join(':');
+    reflowFeedback(m);
     if(!force&&layoutKey===k)return m;layoutKey=k;
     const short=a.height<440,portrait=a.height>a.width;
     const meHeight=currentHero?.horse?122:79;
@@ -334,10 +361,7 @@ export function createHud(game,{touch=false,semantics}={}){
     if(window){txt(cover.label,t(h.prev?.guard?'guardRecoveryRetry':'guardRecovery'));fit(cover.label,cover.w,13,10);}
     if(bannerTimer>0){bannerTimer=Math.max(0,bannerTimer-dt);banner.alpha=sceneBannerOpacity(bannerTimer,bannerDuration,!!reducedMotion?.matches);visible(banner,bannerTimer>0);}
     if(toastTimer>0){toastTimer=Math.max(0,toastTimer-dt);const alpha=noticeOpacity(toastTimer);if(toast.root.alpha!==alpha)toast.root.alpha=alpha;visible(toast.root,toastTimer>0);}
-    for(const n of pool)if(n.life>0){n.life=Math.max(0,n.life-dt);visible(n.root,n.life>0);if(n.life>0){
-      const shown=floatingFeedback(FEEDBACK_LIFETIME-n.life,!!reducedMotion?.matches);
-      put(n.root,n.x,n.y-shown.offset);n.root.alpha=shown.alpha;n.root.scaleX=n.root.scaleY=shown.scale;
-    }}
+    for(const n of pool)if(n.life>0){n.life=Math.max(0,n.life-dt);admitFeedback(n,m,sampleFeedback(n));}
   }
   const handles=[];
   if(semantics)for(const [id,node,label,value] of [['hp',hp.root,()=>t('health'),()=>currentHero?.hp],['st',st.root,()=>t('stamina'),()=>currentHero?.st]]){
@@ -349,9 +373,16 @@ export function createHud(game,{touch=false,semantics}={}){
     banner(value,sub='',seconds=2.2,type=''){kind=type;bannerTimer=bannerDuration=seconds;txt(bannerTitle,value);txt(bannerSub,sub);bannerTitle.color=kind==='lose'?C.danger:C.gold;banner.alpha=sceneBannerOpacity(seconds,seconds,!!reducedMotion?.matches);visible(banner,seconds>0);place(true);},
     hideBanner(){visible(banner,false);bannerTimer=bannerDuration=0;},
     toast(value,type=''){txt(toast.label,value);fit(toast.label,toast.w,14,10);toast.label.color=type==='bad'?C.danger:type==='good'?C.good:C.paper;toastTimer=.9;toast.root.alpha=1;visible(toast.root,true);},
-    number(at,value,type=''){if(!at)return;const n=pool.find(x=>x.life<=0)??pool.reduce((a,b)=>a.life<b.life?a:b),look=feedbackLook(type,value);n.x=at[0];n.y=at[1];n.life=FEEDBACK_LIFETIME;visible(n.root,true);txt(n.label,value);n.label.color=look.text;
-      setFont(n.label,Math.max(10,Math.min(look.size,(look.width-14)/Math.max(1,[...String(value)].length*.66))));feedbackPlate(n.back,look);put(n.label,0,look.height/2);put(n.root,n.x,n.y);
-      const shown=floatingFeedback(0,!!reducedMotion?.matches);n.root.alpha=shown.alpha;n.root.scaleX=n.root.scaleY=shown.scale;},
+    number(at,value,type=''){
+      if(!at)return;
+      const m=hudMetrics(game),look=feedbackLook(type,value);
+      reflowFeedback(m);
+      const n=pool.find(x=>x.life<=0)??pool.reduce((a,b)=>a.life<b.life?a:b);
+      n.anchor=[at[0],at[1]];n.look=look;n.life=FEEDBACK_LIFETIME;n.serial=++feedbackSerial;n.layout=null;
+      txt(n.label,value);n.label.color=look.text;
+      setFont(n.label,Math.max(10,Math.min(look.size,(look.width-14)/Math.max(1,[...String(value)].length*.66))));feedbackPlate(n.back,look);put(n.label,0,look.height/2);
+      admitFeedback(n,m,sampleFeedback(n));
+    },
     hint(value){txt(hint.label,value);fit(hint.label,hint.w,15,10);visible(hint.root,!!value);},
     snapshot(){return {visible:root.visible,skillCount:skillViews.length,slotCount:slotViews.length,compass:compass.visible,plates:plateViews.length};},
     touch,dispose(){stopResize();for(const h of handles)h.remove();root.dispose();}

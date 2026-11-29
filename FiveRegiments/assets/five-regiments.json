@@ -18,6 +18,7 @@
     "src/sim/road.mjs",
     "src/sim/terrain-navigation.mjs",
     "src/sim/terrain.mjs",
+    "src/view/actor-surface-motion.mjs",
     "src/view/asset-downloads.mjs",
     "src/view/bow-release.mjs",
     "src/view/camera.mjs",
@@ -28,6 +29,7 @@
     "src/view/effect-profiles.mjs",
     "src/view/effects.mjs",
     "src/view/environment-detail.mjs",
+    "src/view/feedback-layout.mjs",
     "src/view/figure-body.mjs",
     "src/view/figure-decode-queue.mjs",
     "src/view/figure.mjs",
@@ -405,7 +407,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "1a499589cd7609c5af9a98911bd8513b45d381f74273015c661fd5cd45b5f525",
-  "outputSha256": "5feb62dbfe5c056992e5d0335a58a01d864c006355fe9f23d51c7618d7de6bd8",
-  "bytes": 1682604
+  "sourceSha256": "584658aefebf4e78485f183b2c7a701b902c774ff03647830fb4181a4377257a",
+  "outputSha256": "8d1a5cb0dfd6f8b20e8cffbf8a44b6886b0e4650000b97ffd5508ff5406c1048",
+  "bytes": 1686843
 }
