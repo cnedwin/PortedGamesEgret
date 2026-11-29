@@ -30,9 +30,22 @@ The engine advances from `8e70dcb3` to `e15aabcf742ec7c82ba4a8e8c2de663137c18f71
 - `createUiRoot`、`createUiLayerManager` 与 `createUiScreenStack` 管理原生页面和模态。非可见操作不应进入当前语义树；语义名称映射到实际控件，不另绘 DOM 交互层。· Native root, layers and screen stack manage pages and modal controls; semantic names map to real controls rather than a separate DOM interface.
 - [i18n.mjs](src/i18n.mjs) 在显示层翻译对话、道具、等级、目标、事件、技能和菜单；支持设置切换及 `?lang=zh|en`。原始语音保留中文，英文使用字幕翻译；规则和存档仍保存原始 ID 与评等。· Translation is confined to the presentation layer. Chinese recordings are retained with English subtitles in English mode; rule identifiers and saved marks remain unchanged.
 
+## Android 和 iOS 打包 · Android and iOS packaging
+
+`index.html` 提供网页画布、无障碍投影所需的页面及 WebGL 启动失败提示。资源请求、图片解码、音频输出、存储和设备偏好通过网页宿主接入。原生包使用白鹭 Runtime SDK 的横屏入口、原生 3D 与 HUD、系统字体、触控路由、音频和应用存档。网页与原生入口读取相同的章节规则、对话、装备、进度和音效表。两个入口各自布局界面。 · The browser adapter supplies the page surface and platform services. The Runtime SDK supplies the native landscape scene and HUD, system fonts, touch routing, audio and app storage. Both entries use the same chapter rules, dialogue, equipment, progression and cue palette, with layouts fitted to each host.
+
+在 `SnowTemple` 目录，用带有此项目源码锁支持的白鹭 Runtime SDK、Node.js 和 JDK 17 准备两端共用的原生项目。 · In the game directory, prepare a single project for both platforms using the matching Runtime SDK, Node.js and JDK 17.
+
+```sh
+node tools/prepare-native.mjs "$EGRET_ENGINE" "$NATIVE_PROJECT"
+node "$EGRET_ENGINE/runtime-sdk/examples/snowtemple/check-full-project.mjs" "$NATIVE_PROJECT" .
+```
+
+iOS 通过 SDK 的 `runtime-sdk/ios/package-game.py` 导出签名 IPA。Android 通过同版本 V8 Player AAR 和 `runtime-sdk/android/player/create-app.mjs` 生成 Gradle 项目，再构建 APK 或 AAB。源码锁校验原始字节，在 Windows 上以 `core.autocrlf=false` 检出。修改打包输入后，运行 SDK 的 `lock-full-source.mjs` 重新生成 `native/source-lock.json`，审阅源码与指纹变更一并提交。 · Export the signed IPA with the iOS packager. Use the Android app generator with a V8 Player AAR from the same SDK, then build the APK or AAB with Gradle. The lock checks raw bytes. Check out with `core.autocrlf=false` on Windows. After changing packaged inputs, regenerate and review the source lock along with the source diff.
+
 ## 复跑 · Reproduce
 
-2026-11-29 完成底层收尾。键盘经 `bindBrowserInputActions` 交给白鹭动作状态，鼠标和笔使用原生 Pointer 和 Hover，触屏继续使用原生控件。菜单使用 Atlas Label 的实际字形边界，战斗用 `loadTexture` 与 BitmapText 共用 529 个中英文字形。音乐、环境、对白与音效由 `createBrowserAudio` 统一混音，沿用原素材。 · The November 29 pass routes keyboard actions, pointer contacts, hover, text and the existing audio assets through Egret. [输入](src/web-input.mjs) · [字形资料](assets/fonts/README.md) · [音频](src/audio.mjs)
+2026-11-29 完成底层收尾。键盘经 `bindBrowserInputActions` 交给白鹭动作状态，鼠标和笔使用原生 Pointer 和 Hover，触屏继续使用原生控件。菜单使用 Atlas Label 的实际字形边界，战斗用 `loadTexture` 与 BitmapText 共用 529 个中英文字形。音乐、环境、对白与音效由 `createBrowserAudio` 统一混音，沿用原素材。 · The November 29 pass routes keyboard actions, pointer contacts, hover, text and the existing audio assets through Egret. [输入](src/web-input.mjs) · [字形资料](assets/fonts/README.md) · [网页音频](src/web-audio.mjs) · [共享音效表](src/audio-palette.mjs)
 
 浏览器宿主 `web-page.mjs` 提供画布挂载、焦点、标题和语言等页面元数据、全屏、离开页面及 WebGL 无法启动时的提示。可写存档使用白鹭浏览器存储。浏览器拒绝写入时，会尝试读取用户原有存档。 · The browser shell handles document-level capabilities and access to readable legacy saves when writes are blocked. [浏览器宿主](src/web-page.mjs) · [存档](src/saves.mjs)
 

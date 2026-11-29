@@ -60,12 +60,12 @@ export function hitBounds(node){
 }
 const inside=(box,x,y)=>box&&x>=box.x&&x<box.x+box.width&&y>=box.y&&y<box.y+box.height;
 const whollyVisible=(box,clip)=>!clip||box.x>=clip.x-.1&&box.y>=clip.y-.1&&box.x+box.width<=clip.x+clip.width+.1&&box.y+box.height<=clip.y+clip.height+.1;
-// engine-note: native ActionControl still activates a routed end outside its hit area.
-// Its own terminal observer clears the press if this one end is not delivered.
-export function guardMenuRelease(scope,input,node,clip){
+// A scrolled row can become clipped after owning a press. Egret checks the
+// target's own bounds; the menu additionally checks its current viewport.
+function guardClippedRelease(scope,input,node,clip){
   const dispose=node.on(input.events.end,e=>{
     const {globalX:x,globalY:y}=e.payload;
-    const b=hitBounds(node),c=clip?.();if(!inside(b,x,y)||(c&&(!inside(c,x,y)||!whollyVisible(b,c))))e.stopImmediatePropagation();
+    const c=clip();if(c&&(!inside(c,x,y)||!whollyVisible(hitBounds(node),c)))e.stopImmediatePropagation();
   });
   scope.use({dispose});
 }
@@ -129,7 +129,9 @@ export function createSnowKit(host,parent,{scope=host.scope,prefix='snow-ui',sem
   }
   function face(box,container=parent){
     const node=shape(box,container);node.touchEnabled=true;node.touchChildren=false;
-    node.hitArea=rect(0,0,box.width,box.height);guardMenuRelease(scope,host.pointer,node,clip);return node;
+    node.hitArea=rect(0,0,box.width,box.height);
+    if(clip)guardClippedRelease(scope,host.pointer,node,clip);
+    return node;
   }
   function paint(node,box,{primary,chosen,hovered,held,focus,disabled}){
     const g=node.graphics;g.clear();
@@ -149,7 +151,8 @@ export function createSnowKit(host,parent,{scope=host.scope,prefix='snow-ui',sem
     const node=face(box,container),key=prefix+':'+id;let control,hover,keys;
     const refresh=()=>{paint(node,box,{primary,disabled,held:control?.pressed||keys?.pressed,hovered:hover?.hovered,
       focus:focusId()===key&&host.keyboard?.getSnapshot().focusVisible});host.requestPublish();};
-    control=own(createActionControl({input:host.pointer,target:node,onPressChange:refresh,onActivate:()=>{onActivate?.();host.requestPublish();}}));
+    control=own(createActionControl({input:host.pointer,target:node,activation:'releaseInside',onPressChange:refresh,
+      onActivate:()=>{onActivate?.();host.requestPublish();}}));
     if(host.hover)hover=own(createHoverControl({hover:host.hover,target:node,onHoverChange:refresh}));
     if(host.keyboard){own(host.keyboard.registerTarget({id:key,target:node,disabled}));keys=own(createControlKeys({
       keyboard:host.keyboard,target:node,kind:'action',control,onPressChange:refresh}));}
@@ -175,7 +178,8 @@ export function createSnowKit(host,parent,{scope=host.scope,prefix='snow-ui',sem
         focus:focusId()===key&&control?.selected===String(e.item.key)&&host.keyboard?.getSnapshot().focusVisible});
       host.requestPublish();
     };
-    control=own(createSelectionGroup({input:host.pointer,items:entries.map(e=>({key:String(e.item.key),target:e.node})),selected:String(value),
+    control=own(createSelectionGroup({input:host.pointer,activation:'releaseInside',
+      items:entries.map(e=>({key:String(e.item.key),target:e.node})),selected:String(value),
       onChange:next=>{refresh();onChange?.(next);}}));
     if(host.keyboard){own(host.keyboard.registerTarget({id:key,target:group}));own(createControlKeys({
       keyboard:host.keyboard,target:group,kind:'selection',control,orientation:'horizontal'}));}

@@ -45,13 +45,13 @@ written as in part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 - 建议 · Suggestion：对合法有限数值按浏览器可表示精度校验，而不是按双精度逐位相等判断；补 0.7、1.3 等合法描边、Canvas/OffscreenCanvas、不同像素比和 Unicode 文字的测试。 · Compare finite numeric browser state within its supported precision, not bit-identically; include fractional outlines, both canvas kinds, varying density and Unicode in regression coverage.
 - 状态 · Status：引擎 `e15aabcf` 中未解决，游戏采用受支持的描边精度。 · Open at engine `e15aabcf`; the game uses an admitted outline precision.
 
-### 6. 菜单 ActionControl 越界松手仍激活 · Menu actions activate after releasing outside — 未解决 / open
-<!-- engine-note: {"id": "SnowTemple#6", "status": "open", "topic": "action-release-inside-policy", "workaround": ["src/ui/kit.mjs"]} -->
+### 6. 菜单按钮越界松手 · Menu actions on release outside — 已解决 / resolved
+<!-- engine-note: {"id": "SnowTemple#6", "status": "resolved", "topic": "action-release-inside-policy", "workaround": []} -->
 
-- 现象 · What happens：在真实原生 `createPointerInput`、48×48 hitArea 的 Sprite 上创建 `createActionControl({input, target, onActivate})`，同一触点在 (10,10) 按下，移至 (10,90) 后终止；默认回调计数为 1，而菜单通常要求滑出取消。格挡、踏雪等持续按住动作则需要保留触点追踪，不应全局改变其语义。 · A genuine native pointer session beginning inside a 48×48 control and ending at (10,90) calls onActivate once. Menu taps need a release-inside option; held combat actions still require tracking beyond the boundary.
-- 游戏里 · In the game：菜单节点的原生 end 事件在实际目标或裁切框外停止传递给激活动作，原生终止观察者仍释放 press。最小原生测试中 guardedActivations=0、pressed=false；正常 press/release=1，toggle 和 selection 越界不误改。 · A native end listener suppresses only an outward activation, retaining the engine's terminal observer. The guarded reproduction yielded zero activations and no stuck press; an ordinary press/release still activates once.
-- 建议 · Suggestion：在 action/toggle/selection 控件中提供可选的 release-inside/tap cancellation policy（兼容原有 owner 终止语义），统一实际裁切区域与允许拖出继续持有的判定。 · Offer optional release-inside / tap cancellation with unchanged default owner delivery. Include clipped controls and independent held contacts in tests.
-- 状态 · Status：原生终止追踪正确，菜单激活策略仍需应用端组合。 · Terminal ownership works; menu activation policy is still composed in the game.
+- **现象 · What happens**。白鹭动作控件默认捕获触点，即使在按钮外松手也会派发给控件。连续攻防动作需要这种行为，菜单需要越界松手取消。 · Egret captures pointers by default. Held combat actions use capture and menu actions require release inside.
+- **游戏里 · In the game**。常规菜单动作和选项使用白鹭的 `activation: 'releaseInside'`。滚动行额外使用内容区的裁切范围。 · Buttons and selections use Egret's release-inside policy. Scrolled rows also respect clipping.
+- **建议 · Suggestion**。新菜单使用内置策略并保留滚动面板可见区判定。 · Use the built-in policy and account for viewport clipping on scrolled rows.
+- **状态 · Status**。专项测试覆盖正常松手、越界松手和裁切内外的列表行。 · Focused tests cover release inside, release outside and clipping of scrolled rows.
 
 ### 7. 3D 原生叠加层滚动控件缺少手指拖动内容 · Native 3D overlay scroll control lacks direct content panning — 未解决 / open
 <!-- engine-note: {"id": "SnowTemple#7", "status": "open", "topic": "overlay-scroll-content-pan", "workaround": ["src/ui/menus.mjs"]} -->
@@ -88,7 +88,7 @@ written as in part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 - **状态 · Status**：关键截图复测通过；固定尺寸可能提高 GPU 像素成本，尚未做真实 iPhone 性能及多 Safari 版本验证。 · Key visual checks pass; potential extra GPU pixel cost, physical iPhone performance and other Safari versions untested.
 
 ### 11. 浏览器存储探测会隐藏可读的旧档 · Write probe hides readable saves — 未解决，游戏侧绕过 / open, worked around
-<!-- engine-note: {"id":"SnowTemple#11","status":"open","topic":"browser-save-storage-readable-quota","workaround":["src/saves.mjs"]} -->
+<!-- engine-note: {"id":"SnowTemple#11","status":"open","topic":"browser-save-storage-readable-quota","workaround":["src/web-page.mjs"]} -->
 
 - **现象 · What happens**。引擎的 `browserSaveStorage()` 先尝试写入探测键。发生配额错误时，它切到内存，浏览器中的旧档可能依然可读。 · The native adapter switches to memory when the write probe hits quota. Older saves may still be readable.
 - **游戏里 · In the game**。优先使用白鹭浏览器存储。探测未获得持久存储时，保留仍可读的浏览器存档，并沿用已有的旧档迁移和写入失败处理。 · Keep readable existing saves when the native adapter cannot obtain writable storage.

@@ -1,18 +1,47 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../vendor/node-register.mjs';
+import { createSnowWebAssets } from '../src/web-assets.mjs';
 
 // The engine is found under the names the page uses: the vendored copy brings its own Node loader.
 const { loadModels, loadStockCharacters } = await import('../src/view/models.mjs');
+const { loadModelPack } = await import('../src/view/model-pack.mjs');
+
+test('a portable reader uses relative asset names and retains the stock suffix plan without browser fetch', async t => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('Model loading must use the supplied host'));
+  const requests = [];
+  const assets = {
+    async readJson(name, { version }) {
+      requests.push([name, version]);
+      return { status: 200, value: index };
+    },
+    async readBytes(name, { version, range }) {
+      requests.push([name, version, range]);
+      return {
+        status: 206,
+        bytes: stock.slice(range.start, range.end + 1).buffer,
+        offset: range.start
+      };
+    }
+  };
+  const result = await loadModelPack(assets, 'low', Promise.resolve(fullBodies));
+  assert.deepEqual(requests, [
+    ['models-low.json', '2'],
+    ['models-low.bin', '2', { start: 180, end: 207, total: 208 }]
+  ]);
+  assert.deepEqual([...result.skip], roles);
+  assert.equal(result.spans[0].offset, 180);
+  assert.equal(result.spans[0].bin.byteLength, 28);
+});
 
 test('shared fallback cancels both reads when the page closes', async t => {
   const reads = [];
-  t.mock.method(globalThis, 'fetch', (url, { signal }) => {
+  const assets = createSnowWebAssets({ fetch(url, { signal }) {
     reads.push(url.pathname);
     return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
-  });
+  } }, base);
   const page = new AbortController();
-  const failure = assert.rejects(loadStockCharacters(base, page.signal), { name: 'AbortError' });
+  const failure = assert.rejects(loadStockCharacters(assets, page.signal), { name: 'AbortError' });
   page.abort();
   await failure;
   assert.deepEqual(reads.map(path => path.split('/').pop()).sort(), [
@@ -30,9 +59,8 @@ const index = Object.fromEntries([...roles, 'spear'].map((name, i) => [name, {
 }]));
 
 async function withPack(scenario, { rangeSupport = true, manifest = index, breakStart, truncate } = {}) {
-  const realFetch = globalThis.fetch;
   const requests = [];
-  globalThis.fetch = async (url, options) => {
+  const assets = createSnowWebAssets({ async fetch(url, options) {
     if (url.pathname.endsWith('.json')) return Response.json(manifest);
     const range = options?.headers?.Range;
     requests.push(range ?? 'full');
@@ -43,18 +71,14 @@ async function withPack(scenario, { rangeSupport = true, manifest = index, break
     return new Response(stock.slice(start, end + (start === truncate ? 0 : 1)), {
       status: 206, headers: { 'Content-Range': `bytes ${first}-${last}/${stock.length}` }
     });
-  };
-  try {
-    await scenario(requests);
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+  } }, base);
+  await scenario(requests, assets);
 }
 
 test('stock scene begins transfer before external bodies have finished', async () => {
-  await withPack(async (requests) => {
+  await withPack(async (requests, assets) => {
     const external = Promise.withResolvers();
-    const models = loadModels('low', base, external.promise);
+    const models = loadModels(assets, 'low', external.promise);
     try {
       await new Promise(resolve => setImmediate(resolve));
       assert.deepEqual(requests, ['bytes=180-207']);
@@ -67,40 +91,40 @@ test('stock scene begins transfer before external bodies have finished', async (
 });
 
 test('missing adjacent external bodies refill only their contiguous stock span', async () => {
-  await withPack(async (requests) => {
-    const models = await loadModels('low', base, Promise.resolve({ hero: [{}], bow: [{}] }));
+  await withPack(async (requests, assets) => {
+    const models = await loadModels(assets, 'low', Promise.resolve({ hero: [{}], bow: [{}] }));
     assert.deepEqual(requests, ['bytes=180-207', 'bytes=36-107', 'bytes=144-179']);
     assert.deepEqual(Object.keys(models), ['blade', 'shield', 'lu', 'spear']);
   });
 });
 
 test('a host that ignores Range returns one reusable full download', async () => {
-  await withPack(async (requests) => {
-    const models = await loadModels('low', base, Promise.resolve({ hero: [{}], lu: [] }));
+  await withPack(async (requests, assets) => {
+    const models = await loadModels(assets, 'low', Promise.resolve({ hero: [{}], lu: [] }));
     assert.deepEqual(requests, ['bytes=180-207']);
     assert.deepEqual(Object.keys(models), ['blade', 'shield', 'bow', 'lu', 'spear']);
   }, { rangeSupport: false });
 });
 
 test('an explicitly stock run requests the full pack without waiting for character bodies', async () => {
-  await withPack(async (requests) => {
-    const models = await loadModels('low', base);
+  await withPack(async (requests, assets) => {
+    const models = await loadModels(assets, 'low');
     assert.deepEqual(requests, ['full']);
     assert.deepEqual(Object.keys(models), [...roles, 'spear']);
   });
 });
 
 test('rejected suffix recovers through exactly one full request', async () => {
-  await withPack(async (requests) => {
-    const models = await loadModels('low', base, Promise.resolve({ hero: [{}] }));
+  await withPack(async (requests, assets) => {
+    const models = await loadModels(assets, 'low', Promise.resolve({ hero: [{}] }));
     assert.deepEqual(requests, ['bytes=180-207', 'full']);
     assert.deepEqual(Object.keys(models), ['blade', 'shield', 'bow', 'lu', 'spear']);
   }, { breakStart: 180 });
 });
 
 test('truncated stock refill uses a single full fallback', async () => {
-  await withPack(async (requests) => {
-    const models = await loadModels('low', base, Promise.resolve({ hero: [{}], bow: [{}] }));
+  await withPack(async (requests, assets) => {
+    const models = await loadModels(assets, 'low', Promise.resolve({ hero: [{}], bow: [{}] }));
     assert.deepEqual(requests, ['bytes=180-207', 'bytes=36-107', 'full']);
     assert.deepEqual(Object.keys(models), ['blade', 'shield', 'lu', 'spear']);
   }, { truncate: 36 });
@@ -108,8 +132,8 @@ test('truncated stock refill uses a single full fallback', async () => {
 
 test('an out-of-order body layout disables speculation without changing valid external roles', async () => {
   const manifest = { ...index, lu: { ...index.spear, skinned: false }, spear: index.lu };
-  await withPack(async (requests) => {
-    const models = await loadModels('low', base, Promise.resolve(fullBodies));
+  await withPack(async (requests, assets) => {
+    const models = await loadModels(assets, 'low', Promise.resolve(fullBodies));
     assert.deepEqual(requests, ['full']);
     assert.deepEqual(Object.keys(models), ['spear']);
   }, { manifest });

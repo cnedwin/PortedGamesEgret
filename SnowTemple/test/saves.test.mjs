@@ -5,7 +5,8 @@ import '../vendor/node-register.mjs';
 
 const { createMemorySaveStorage } = await import('@egret/engine/kit');
 const { openProgress, recordClear, recordStand } = await import('../src/progress.mjs');
-const { openSave, snowSaveStorage } = await import('../src/saves.mjs');
+const { openSave } = await import('../src/saves.mjs');
+const { snowSaveStorage } = await import('../src/web-page.mjs');
 
 test('browser storage stays available for reads when writes exceed quota', () => {
   const legacy = { open: 3, tier: 2, marks: { 1: '乙' }, wave: 7 };

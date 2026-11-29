@@ -8,18 +8,28 @@ import { ready,press,target,wait,semanticReceipt,attachChapterObserver,bindKeybo
 
 const gameDir=resolve(dirname(fileURLToPath(import.meta.url)),'..'),gamePath=relative(ROOT,gameDir).split('\\').join('/');
 const server=await serve(),hardware=process.env.SNOW_HARDWARE==='1';
-async function launchSnow(){if(!hardware)return launch();if(!process.env.CHROMIUM_PATH)throw Error('SNOW_HARDWARE requires CHROMIUM_PATH');const {chromium}=await import('playwright');return chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--disable-software-rasterizer','--autoplay-policy=no-user-gesture-required']});}
+async function launchSnow(){
+ if(!hardware)return launch();
+ const {chromium}=await import('./screen-browser.mjs');
+ return chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+}
 const browser=await launchSnow(),checks=[],pages=[];
 const check=(ok,text)=>{checks.push([Boolean(ok),text]);console.error((ok?'ok':'not ok')+' - '+text);return Boolean(ok);};
 const need=(ok,text)=>{if(!check(ok,text))throw Error(text);};
 const url=server.url+gamePath+'/?seed=7&quality=low&models=low';
 const state=page=>page.evaluate(()=>{const q=__snow,g=q.game;return{time:g.time,x:g.hero.x,z:g.hero.z,stamina:g.hero.stamina,hp:g.hero.hp,stage:g.stage,phase:g.boss.phase,tier:g.tier,mode:g.mode,boons:g.boons.slice(),settingsOpen:q.hud.settingsOpen(),save:JSON.parse(localStorage.getItem('snow-temple-settings')??'null'),progress:JSON.parse(localStorage.getItem('snow-temple-progress')??'null')};});
 async function named(page,role,prefix){await ready(page);const receipt=await page.evaluate(semanticReceipt);const node=receipt.nodes.find(n=>n.role===role&&(n.name===prefix||n.name.startsWith(prefix))&&!n.disabled);if(!node)throw Error('Missing semantic '+role+':'+prefix);return role+':'+node.name;}
+async function settleViewport(page,size){
+ await wait(page,({width,height})=>{
+  const screen=__snow.ui.game.screen;
+  return innerWidth===width&&innerHeight===height&&Math.abs(screen.width*screen.scale-width)<2&&Math.abs(screen.height*screen.scale-height)<2;
+ },size,15000);
+}
 async function orientations(page,label,query){
- const originalSize=page.viewportSize();await page.setViewportSize({width:852,height:393});await wait(page,()=>__snow.ui.game.screen.width>__snow.ui.game.screen.height,null,15000);await ready(page,query);
+ const originalSize=page.viewportSize(),wide={width:852,height:393};await page.setViewportSize(wide);await settleViewport(page,wide);await ready(page,query);
  const before=await page.evaluate(()=>{const q=__snow,u=q.ui;window.__snowTestRotate=[q.game,u,u.game,u.overlay,u.semantics];return {time:q.game.time,stage:q.game.stage,tier:q.game.tier,phase:q.game.boss.phase,boons:q.game.boons,choice:q.game.choice?.options,progress:localStorage.getItem('snow-temple-progress'),focus:u.game.keyboard.getSnapshot().focusedId};});
- for(const v of [{width:393,height:852},{width:852,height:393}]){await page.setViewportSize(v);await wait(page,portrait=>{const s=__snow.ui.game.screen;return (s.height>s.width)===portrait},v.height>v.width,15000);await ready(page,query);const rotation=await page.evaluate(b=>{const q=__snow,u=q.ui,g=q.game,focus=u.game.keyboard.getSnapshot().focusedId;return {identity:window.__snowTestRotate.every((v,i)=>v===[g,u,u.game,u.overlay,u.semantics][i]),stage:g.stage===b.stage,tier:g.tier===b.tier,phase:g.boss.phase===b.phase,boons:JSON.stringify(g.boons)===JSON.stringify(b.boons),choice:JSON.stringify(g.choice?.options)===JSON.stringify(b.choice),progress:localStorage.getItem('snow-temple-progress')===b.progress,time:q.hud.settingsOpen()?g.time===b.time:g.time>=b.time,focus:focus===b.focus,beforeFocus:b.focus,afterFocus:focus,beforeTime:b.time,afterTime:g.time,settingsOpen:q.hud.settingsOpen()};},before);const unchanged=['identity','stage','tier','phase','boons','choice','progress','time','focus'].every(key=>rotation[key]);if(!unchanged)console.error('rotation diagnostic '+JSON.stringify(rotation));need(unchanged,label+' '+v.width+'×'+v.height+' retains overlay, semantics, focus and chapter state');}
- await page.setViewportSize(originalSize);await ready(page,query);
+ for(const v of [{width:393,height:852},wide]){await page.setViewportSize(v);await settleViewport(page,v);await ready(page,query);const rotation=await page.evaluate(b=>{const q=__snow,u=q.ui,g=q.game,focus=u.game.keyboard.getSnapshot().focusedId;return {identity:window.__snowTestRotate.every((v,i)=>v===[g,u,u.game,u.overlay,u.semantics][i]),stage:g.stage===b.stage,tier:g.tier===b.tier,phase:g.boss.phase===b.phase,boons:JSON.stringify(g.boons)===JSON.stringify(b.boons),choice:JSON.stringify(g.choice?.options)===JSON.stringify(b.choice),progress:localStorage.getItem('snow-temple-progress')===b.progress,time:q.hud.settingsOpen()?g.time===b.time:g.time>=b.time,focus:focus===b.focus,beforeFocus:b.focus,afterFocus:focus,beforeTime:b.time,afterTime:g.time,settingsOpen:q.hud.settingsOpen()};},before);const unchanged=['identity','stage','tier','phase','boons','choice','progress','time','focus'].every(key=>rotation[key]);if(!unchanged)console.error('rotation diagnostic '+JSON.stringify(rotation));need(unchanged,label+' '+v.width+'×'+v.height+' retains overlay, semantics, focus and chapter state');}
+ await page.setViewportSize(originalSize);await settleViewport(page,originalSize);await ready(page,query);
 }
 async function verifySettings(page,{rotate=false}={}){
  await press(page,'button:设置');await wait(page,()=>__snow.hud.settingsOpen(),null);const paused=await state(page);await page.keyboard.press('w');await page.waitForTimeout(240);const afterSpace=await state(page);
@@ -46,7 +56,7 @@ try{
  if(hardware){
   const input=bindKeyboardMouse(page);let settings=false,bag=false,lesson=false;
   try{
-   const result=await driveChapter(page,input,{firstLessonKeyboard:true,checkpoint:async name=>{if(name==='lesson'&&!lesson){lesson=true;const frozen=await state(page);await orientations(page,'manual choice',null);need((await state(page)).time===frozen.time,'open manual page pauses actual chapter');}},onState:async(s,input)=>{if(s.stage==='road'&&!s.staged&&s.cine<=0&&s.time>3.5&&!settings){settings=true;await input.clear();await verifySettings(page,{rotate:true});await orientations(page,'actual road','button:设置');}
+   const result=await driveChapter(page,input,{firstLessonKeyboard:true,maxGateRevives:2,checkpoint:async name=>{if(name==='lesson'&&!lesson){lesson=true;const frozen=await state(page);await orientations(page,'manual choice',null);need((await state(page)).time===frozen.time,'open manual page pauses actual chapter');}},onState:async(s,input)=>{if(s.stage==='road'&&!s.staged&&s.cine<=0&&s.time>3.5&&!settings){settings=true;await input.clear();await verifySettings(page,{rotate:true});await orientations(page,'actual road','button:设置');}
     if(s.stage==='road'&&!s.staged&&s.cine<=0&&s.time>4.1&&!bag){bag=true;await input.clear();await press(page,'button:行囊');const bagOpen=await page.evaluate(()=>__snow.hud.combat.snapshot().bag.open);need(bagOpen,'native bag opens from real control');await press(page,'button:行囊');need(await page.evaluate(()=>!__snow.hud.combat.snapshot().bag.open),'native bag closes normally');}}});
    need(result.state.stage==='done'&&['stage-yard','yard-second-party','stage-gate','stage-boss','boss-phase-2','win'].every(name=>result.milestones[name]),'legitimate full chapter completed through both Lu Qian stages without state injection');need(result.lessons[0]?.device==='keyboard','Digit selection applies actual first lesson through native dialog');
    await ready(page,'button:重战陆谦');await orientations(page,'results','button:重战陆谦');const prior=await state(page);need(prior.progress?.version===1&&prior.progress.data.open>=2&&Boolean(prior.progress.data.marks[1]),'normal victory persisted current version and opened next tier');

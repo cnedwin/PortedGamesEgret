@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import '../vendor/node-register.mjs';
+import { createSnowWebAssets } from '../src/web-assets.mjs';
 import { HERO, FOES } from '../src/rules/tune.mjs';
 import { HANDS } from '../src/view/rig.mjs';
 import { attackTiming, sampleCombat } from '../src/view/combat-motion.mjs';
@@ -9,15 +10,9 @@ import { attackTiming, sampleCombat } from '../src/view/combat-motion.mjs';
 // The engine is found under the names the page uses: the vendored copy brings its own Node loader.
 const { createFigure, heroPose, foePose, pose } = await import('../src/view/figures.mjs');
 const { loadModels, loadStockCharacters } = await import('../src/view/models.mjs');
-const fetchStock = globalThis.fetch;
-let models;
-try {
-  globalThis.fetch = async (url) => new Response(await readFile(url));
-  models = await loadModels('low');
-  Object.assign(models, await loadStockCharacters());
-} finally {
-  globalThis.fetch = fetchStock;
-}
+const assets = createSnowWebAssets({ fetch: async url => new Response(await readFile(url)) });
+const models = await loadModels(assets, 'low');
+Object.assign(models, await loadStockCharacters(assets));
 
 const dt = 1 / 120;
 const distance = (a, b) => Math.hypot(...a.map((value, axis) => value - b[axis]));

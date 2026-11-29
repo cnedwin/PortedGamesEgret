@@ -8,11 +8,11 @@ const font=parseBitmapFont({info:{face:'Snow Temple combat',size},common:{lineHe
   pages:['snow-combat.webp'],chars:glyphs.map(([id,x,y,width,height,xoffset,xadvance])=>({
     id,x,y,width,height,xoffset,yoffset:0,xadvance,page:0,
   }))});
-const pageUrl=new URL('../../assets/fonts/snow-combat.webp',import.meta.url).href;
+const pagePath='assets/fonts/snow-combat.webp';
 export const combatGlyphs=()=>glyphs.map(([id])=>String.fromCodePoint(id));
 
 export async function createCombatFont(host){
-  const page=await host.game.loadTexture(pageUrl),labels=[];
+  const page=await host.loadTexture(pagePath),labels=[];
   let changes=0;
   function label(parent,text='',color=0xe9eef5){
     const mesh=host.scope.use(createBitmapText({font,pages:[page],text:String(text),color,fallback:'?',kerning:false}));

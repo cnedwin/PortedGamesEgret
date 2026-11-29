@@ -1,3 +1,4 @@
+// Browser entry for the shared chapter, Egret UI and World3D.
 // Snow at the Mountain Temple: a top-down 3D action chapter from Water Margin. Lin Chong, spear in hand,
 // goes up through the burnt fodder yard to the Mountain God's temple, where Lu Qian is waiting.
 //
@@ -16,7 +17,7 @@
 import { createEngine } from '@egret/engine';
 import { Scene3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
 import { createDynamicResolution3D, createWebGL2Renderer3D, createWorld3DHost, createWorld3DStats, createWorld3DView, startWorld3DLoop } from '@egret/engine/webgl2/world3d';
-import { createAudio } from './audio.mjs';
+import { createSnowWebAudio } from './web-audio.mjs';
 import { DIALOGUE } from './dialogue.mjs';
 import { captureTempleLoadout, createTempleReplay } from './chapter.mjs';
 import { createHud } from './hud.mjs';
@@ -26,9 +27,10 @@ import { createSnowLocale, normalizeLanguage } from './i18n.mjs';
 import { DEFAULT_KEYS } from './input.mjs';
 import { createSnowControls } from './web-input.mjs';
 import { openSnowPage } from './web-page.mjs';
+import { createSnowWebAssets } from './web-assets.mjs';
 import { createLessons } from './lessons.mjs';
 import { openProgress, recordClear, recordStand } from './progress.mjs';
-import { openSave, snowSaveStorage } from './saves.mjs';
+import { openSave } from './saves.mjs';
 import { PLACES } from './rules/arena.mjs';
 import { begin, createGame, quiet, step } from './rules/game.mjs';
 import { TIERS, grade, tierName } from './rules/tiers.mjs';
@@ -41,6 +43,7 @@ import { createView } from './view/view.mjs';
 import { useFixedWorldResolution } from './view/canvas-policy.mjs';
 
 const page = openSnowPage(), { params, canvas } = page, status = { frames: 0, error: null };
+const assets = createSnowWebAssets();
 let boot, uiHost, locale;
 
 function fail(cause) {
@@ -55,7 +58,7 @@ function fail(cause) {
 
 // Choices and progress are kept by the engine's save store in the page's storage. Where the page has none
 // (a private window, a blocked site) they are kept in memory and last for this visit only.
-const storage = snowSaveStorage(page.existingStorage),
+const storage = page.saveStorage(),
   settingsSave = openSave(storage, 'snow-temple-settings', { defaults: () => ({}) });
 function loadSettings() {
   const defaults = { quality: 'auto', models: 'auto', particles: 'some', sound: 'on', lang: 'zh', keys: { ...DEFAULT_KEYS } },
@@ -109,7 +112,7 @@ async function main() {
   renderer.tiledLights = manyLights;
 
   progress(0.45, '栽松，铺雪');
-  await new Promise((done) => setTimeout(done));
+  await page.yieldTask();
   const amount = { few: 0.5, some: 1, many: 1.6 }[settings.particles] ?? 1,
     // Model detail is its own choice; left to itself, a phone takes the light set.
     detail = ['low', 'mid', 'high'].includes(params.get('models') ?? settings.models) ? (params.get('models') ?? settings.models) : coarse ? 'low' : 'high';
@@ -141,10 +144,15 @@ async function main() {
   });
 
   let stock;
-  const loadStock = () => (stock ??= loadStockCharacters(undefined, roleLifetime.signal));
-  const opening = loadExternal ? loadOpeningCharacter(engine, roleScope, detail, roleLifetime.signal) : Promise.resolve(null);
+  const loadStock = () => (stock ??= loadStockCharacters(assets, roleLifetime.signal));
+  const opening = loadExternal ? loadOpeningCharacter(assets, engine, roleScope, detail, roleLifetime.signal) : Promise.resolve(null);
   const firstStock = opening.then(first => first?.hero?.parts ? null : loadStock());
-  const [models, loadedAtlas, firstBody, stockBodies] = await Promise.all([loadModels(detail), loadPropAtlas(detail), opening, firstStock]);
+  const [models, loadedAtlas, firstBody, stockBodies] = await Promise.all([
+    loadModels(assets, detail, undefined, roleLifetime.signal),
+    loadPropAtlas(assets, detail, roleLifetime.signal),
+    opening,
+    firstStock
+  ]);
   roleLifetime.signal.throwIfAborted();
   const hero = firstBody?.hero;
   if (hero?.parts) characterStatus.loaded.push('hero');
@@ -164,7 +172,7 @@ async function main() {
     let values = new Map();
     let groupError;
     try {
-      const { group } = await loadCharacterGroup(engine, roleScope, detail, signal, {
+      const { group } = await loadCharacterGroup(assets, engine, roleScope, detail, signal, {
         requested,
         available: firstBody?.available
       });
@@ -224,10 +232,10 @@ async function main() {
     }
   }
   progress(0.9, '请陆虞候入座');
-  await new Promise((done) => setTimeout(done));
+  await page.yieldTask();
 
   const input = createSnowControls(engine, scope, page, uiHost, settings.keys, fail),
-    audio = scope.use(createAudio());
+    audio = scope.use(createSnowWebAudio());
   view.onFoley = (event) => audio.play(event);
   audio.setOn(settings.sound === 'on');
   // The pose the title is looked at in. Starting puts the player back at the chapter's entrance.
@@ -242,6 +250,8 @@ async function main() {
   let displayedLanguage = locale.lang;
   const hud = await createHud(uiHost, input, settings, {
     locale,
+    reload: page.reload,
+    motion: page.motion,
     onSettings(next) {
       input.syncBindings();
       saveSettings(next);

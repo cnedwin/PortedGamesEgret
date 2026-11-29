@@ -2,21 +2,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import '../vendor/node-register.mjs';
+import { createSnowWebAssets } from '../src/web-assets.mjs';
 import { FOES, HERO } from '../src/rules/tune.mjs';
 import { HANDS, YARD_BONES, YARD_GRIPS } from '../src/view/rig.mjs';
 
 // The engine is found under the names the page uses: the vendored copy brings its own Node loader.
 const { createFigure, foePose, heroPose, pose } = await import('../src/view/figures.mjs');
 const { loadModels, loadStockCharacters } = await import('../src/view/models.mjs');
-const realFetch = globalThis.fetch;
-let models;
-try {
-  globalThis.fetch = async (url) => new Response(await readFile(url));
-  models = await loadModels('low');
-  Object.assign(models, await loadStockCharacters());
-} finally {
-  globalThis.fetch = realFetch;
-}
+const assets = createSnowWebAssets({ fetch: async url => new Response(await readFile(url)) });
+const models = await loadModels(assets, 'low');
+Object.assign(models, await loadStockCharacters(assets));
 
 const DT = 1 / 60;
 const world = (node, point) => node.localToWorld([0, 0, 0], point);

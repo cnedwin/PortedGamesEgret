@@ -37,22 +37,23 @@ test('combat glyph page contains the complete bilingual vocabulary without per-v
     for(const ch of phrase)if(ch.codePointAt(0)>=32)assert.ok(glyphs.has(ch),'Missing glyph '+ch+' in '+phrase);
 });
 
-async function fixture(t){
+async function fixture(t, motion){
   const engine=await createEngine({host:{surface:{},start(){},stop(){},async close(){},setTimeout(){return()=>{};}}});
   const scope=engine.createScope(),combatLayer=scope.use(new DisplayObjectContainer());engine.stage.addChild(combatLayer);
   let screen={width:953,height:354,scale:44/48,safe:{x:0,y:0,width:953,height:354}},
     inputs={stick:[0,0],held:new Set(),edges:[]},layout,uploads=0;
   const semantics=createUiSemantics(),locale=createSnowLocale('zh'),pointer=createPointerInput({engine,scope,width:953,height:354,size:()=>screen,capacity:16}),
     keyboard=createKeyboardInput({engine,scope});
-  const host={scope,combatLayer,pointer,keyboard,semantics,game:{async loadTexture(url){
-    const page=await readFile(new URL(url));
+  const host={scope,combatLayer,pointer,keyboard,semantics,async loadTexture(path){
+    assert.equal(path,'assets/fonts/snow-combat.webp');
+    const page=await readFile(new URL('../'+path,import.meta.url));
     assert.equal(page.toString('ascii', 8,16),'WEBPVP8L');
     const {width,height}=COMBAT_PAGE;
     uploads++;const type=createAssetType('test-snow-hud-font',()=>true),
       value=createTexture(createImageData2D({width,height,pixels:new Uint8Array(width*height*4)}));
     engine.assets.register(type,{load:async()=>value,dispose:()=>value.dispose()});
     return scope.use(await engine.assets.acquire(createAssetRef(type,'glyphs')));
-  }},metrics:()=>({screen,safe:screen.safe,scale:screen.scale,touch:true,portrait:screen.height>screen.width}),
+  },metrics:()=>({screen,safe:screen.safe,scale:screen.scale,touch:true,portrait:screen.height>screen.width}),
     registerLayout(fn){layout=fn;return()=>{layout=undefined;};},requestPublish(){},
     addSemantic(def){const node=semantics.add(def);scope.use({dispose:()=>node.remove()});return node;}};
   const input={keys:{...DEFAULT_KEYS},hold(name,on){if(on){inputs.held.add(name);inputs.edges.push(name);}else inputs.held.delete(name);},setStick(x,y){inputs.stick=[x,y];}};
@@ -62,7 +63,7 @@ async function fixture(t){
   const end=(held,x,y)=>pointer.end(held,{globalX:x,globalY:y,buttons:0,timestamp:++time*10});
   const cancel=held=>pointer.cancel(held,'lostcapture');
   t.after(async()=>{await engine.dispose();semantics.dispose();});
-  const hud=await createCombatHud(host,input,{locale}),game=createGame(7),view={screen:(x,y,z)=>[.5,.5,.9]};
+  const hud=await createCombatHud(host,input,{locale,motion}),game=createGame(7),view={screen:(x,y,z)=>[.5,.5,.9]};
   return{engine,hud,game,view,host,locale,inputs,begin,move,end,cancel,get uploads(){return uploads;},resize(next){screen=next;layout();}};
 }
 
@@ -89,19 +90,16 @@ test('a late visibilitychange reset after native HUD scope teardown is harmless'
 });
 
 test('native HUD honors and watches the system reduced-motion preference',async t=>{
-  const original=globalThis.matchMedia;let listener;
-  globalThis.matchMedia=query=>{
-    assert.equal(query,'(prefers-reduced-motion: reduce)');
-    return {matches:true,addEventListener(type,fn){assert.equal(type,'change');listener=fn;},
-      removeEventListener(){listener=undefined;}};
-  };
-  t.after(()=>{if(original===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=original;});
-  const {hud,game,view}=await fixture(t);
+  let listener;
+  const motion={current:()=>true,watch(fn){listener=fn;return()=>{listener=undefined;};}};
+  const {hud,game,view,host}=await fixture(t,motion);
   hud.setVisible(true);hud.setInteractive(true);hud.update(game,view);
   assert.equal(hud.flyPickup('coin',0,.5,.5),false,'decorative flight omitted under reduced motion');
   assert.equal(typeof listener,'function');
-  listener({matches:false});
+  listener(false);
   assert.equal(hud.flyPickup('coin',0,.5,.5),true,'the native system preference changes without reloading');
+  host.scope.dispose();
+  assert.equal(listener,undefined,'leaving the HUD releases the host preference subscription');
 });
 
 test('production native stick and guard maintain separate contact owners, original analogue amplitude, cancel/reset and turn',async t=>{
