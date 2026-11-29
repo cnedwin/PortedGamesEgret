@@ -1,11 +1,10 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Model viewer</title>
+<link rel="icon" href="data:,">
 <!-- Looks at one sculpted model under plain light. ?m=hero&level=high&yaw=0.4&y=1.6&d=0.7  (name, level of detail, turn, height looked at, distance) -->
 <style>html,body{margin:0;height:100%;background:#20242c}canvas{width:100%;height:100%;display:block}</style>
-<script type="importmap">
-{"imports":{"@egret/engine":"../vendor/engine/dist/index.js","@egret/engine/world3d":"../vendor/engine/dist/rendering/world3d/index.js","@egret/engine/webgl2/world3d":"../vendor/engine/dist/web/world3d/index.js","@egret/runtime":"../vendor/runtime/dist/index.js","@egret/contracts":"../vendor/contracts/dist/index.js","@egret/contracts/resources":"../vendor/contracts/dist/resources/index.js"}}
-</script>
+<script src="../vendor/importmap.js"></script>
 <canvas id="stage"></canvas>
 <script type="module">
 import { createEngine } from '@egret/engine';
@@ -14,6 +13,7 @@ import { createWebGL2Renderer3D, createWorld3DHost, createWorld3DView, startWorl
 import { createFigure } from '../src/view/figures.mjs';
 import { loadModels, loadStockCharacters } from '../src/view/models.mjs';
 import { loadCharacterGroup } from '../src/view/characters.mjs';
+import { createSnowWebAssets } from '../src/web-assets.mjs';
 
 const q = new URLSearchParams(location.search),
   name = q.get('m') ?? 'hero',
@@ -26,10 +26,11 @@ const q = new URLSearchParams(location.search),
   level = q.get('level') ?? 'high';
 scope.use(renderer);
 const character = ['hero', 'blade', 'shield', 'bow', 'lu'].includes(name);
+const assets = createSnowWebAssets();
 const [models, external] = await Promise.all([
-  loadModels(level),
+  loadModels(assets, level),
   character && q.get('characters') !== 'original'
-    ? loadCharacterGroup(engine, scope, level, undefined, { requested: [name] })
+    ? loadCharacterGroup(assets, engine, scope, level, undefined, { requested: [name] })
       .then(async ({ group }) => (await group.ready)[0]?.value)
       .catch(error => ({ error: String(error?.message ?? error) }))
     : null
@@ -43,7 +44,7 @@ scene.addChild(key);
 // A figure stands in its sculpted pose; anything else is shown as it is.
 const body = external?.parts;
 if (character) {
-  if (!body) models[name] = (await loadStockCharacters())[name];
+  if (!body) models[name] = (await loadStockCharacters(assets))[name];
   window.characterPreview = { name, level, loaded: Boolean(body), failure: external?.error ?? null };
   scene.addChild(createFigure(name, models, level, body).root);
 }

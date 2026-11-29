@@ -2,7 +2,7 @@
 import { Bitmap, DisplayObjectContainer } from '@egret/engine';
 import { createSnowKit, INK, rect, clamp, fontScript } from './kit.mjs';
 
-const ART=new URL('../../assets/boot-snow-road.webp',import.meta.url).href;
+const ART='assets/boot-snow-road.webp';
 export function createSnowBoot(host,{locale}={}){
   const t=(zh,en)=>locale?.t(zh,en)??zh;
   const layer=host.scope.use(new DisplayObjectContainer());host.stage.addChild(layer);host.loading=true;
@@ -60,7 +60,7 @@ export function createSnowBoot(host,{locale}={}){
     if(fading>0){fading=Math.max(.0001,fading-dt);layer.alpha=clamp(fading/.9,0,1);
       if(fading<=.0001){ended=true;layer.visible=false;frame?.dispose();frame=null;host.requestPublish();}}
   });
-  const loading=host.game.loadTexture(ART).then(next=>{
+  const loading=host.loadTexture(ART).then(next=>{
     lease=next;if(!ended&&!closed)draw();
   }).catch(cause=>{
     // The progress UI still has an ink backing when the optional painting fails.

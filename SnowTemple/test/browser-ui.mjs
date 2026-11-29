@@ -156,7 +156,8 @@ export function bindKeyboardMouse(page){
   for(const key of held)if(!next.has(key)){await page.keyboard.up(key);held.delete(key);}for(const key of next)if(!held.has(key)){await page.keyboard.down(key);held.add(key);}
   if(command.aim?.screen&&(command.guard||command.pulse==='attack'||command.pulse==='stars')){const a=command.aim.screen;const point=[Math.min(size.width-20,Math.max(20,a[0]*size.width)),Math.min(size.height-80,Math.max(38,a[1]*size.height))];if(!aim||Math.hypot(point[0]-aim[0],point[1]-aim[1])>2){await page.mouse.move(...point);aim=point;}}
   if(guard!==command.guard){if(command.guard)await page.mouse.down({button:'right'});else await page.mouse.up({button:'right'});guard=command.guard;}
-  if(command.pulse==='attack'&&aim)await page.mouse.click(...aim);else if(pulseKeys[command.pulse])await page.keyboard.press(pulseKeys[command.pulse]);
+  // A zero-duration Playwright click can begin and end through the overlay between game ticks.
+  if(command.pulse==='attack'&&aim)await page.mouse.click(...aim,{delay:40});else if(pulseKeys[command.pulse])await page.keyboard.press(pulseKeys[command.pulse]);
  },async clear(){for(const key of held)await page.keyboard.up(key);held.clear();if(guard)await page.mouse.up({button:'right'});guard=false;}};
 }
 export async function selectLesson(page,state,index=0,device='mouse'){
@@ -165,14 +166,21 @@ export async function selectLesson(page,state,index=0,device='mouse'){
  assert(button,JSON.stringify({id,name,nodes}));if(device==='keyboard')await page.keyboard.press(String(index+1));else await press(page,button.role+':'+button.name,device);
  await wait(page,selected=>!__snow.game.choice&&__snow.game.boons.includes(selected),id,15000);return {id,name,control:button.name};
 }
-export async function driveChapter(page,input,{checkpoint=async()=>{},onStage=async()=>{},onState=async()=>{},deadlineMs=365000,firstLessonKeyboard=false}={}){
- const seen=new Set(),milestones={},history={riposte:false,touch:false},lessons=[],lastPulse={};let cursor=0,state,lastRecord=-10;
+export async function driveChapter(page,input,{checkpoint=async()=>{},onStage=async()=>{},onState=async()=>{},deadlineMs=365000,firstLessonKeyboard=false,maxGateRevives=0}={}){
+ const seen=new Set(),milestones={},history={riposte:false,touch:false},lessons=[],lastPulse={};let cursor=0,state,lastRecord=-10,gateRevives=0;
  const deadline=Date.now()+deadlineMs;while(Date.now()<deadline){state=await page.evaluate(readChapterState,cursor);cursor+=state.events.length;
    assert(!state.statusError,state.statusError);
    for(const event of state.events){const key=event.type==='stage'?(event.stage==='done'?'win':'stage-'+event.stage):event.type==='party'?'yard-second-party':event.type==='cine'?'cine-'+event.id:event.type;if(!milestones[key])milestones[key]=event;if(event.type==='riposteHit')history.riposte=true;}
    if(state.phase===2&&!milestones['boss-phase-2'])milestones['boss-phase-2']={t:state.time,hp:state.hp};
    if(state.stage==='done'){await input.clear();break;}
-   if(state.hero.state==='dead')throw Error('Chapter hero defeated before requested completion');
+   if(state.hero.state==='dead'){
+     assert(state.stage==='boss'&&state.checkpoint==='rest'&&gateRevives<maxGateRevives,'Chapter hero defeated before requested completion');
+     await input.clear();
+     await wait(page,start=>window.__snowTestEvents.slice(start).some(event=>event.type==='revive'&&event.stage==='gate')&&__snow.game.stage==='gate'&&__snow.game.hero.hp>0,cursor,Math.max(1,Math.min(30000,deadline-Date.now())));
+     gateRevives++;
+     console.log(JSON.stringify({gateRevives,fallTime:state.time,fallenPhase:state.phase}));
+     continue;
+   }
    if(state.choice?.length){await input.clear();if(!lessons.length)await checkpoint('lesson',state);const device=!lessons.length&&firstLessonKeyboard?'keyboard':'mouse';const choice=await selectLesson(page,state,lessons.length?1:0,device);lessons.push({time:state.time,stage:state.stage,device,...choice});continue;}
    const phase=state.cine>0?state.stage+'-cine':state.stage==='boss'?'boss-'+state.phase:state.stage;
    if(!seen.has(phase)){seen.add(phase);await onStage(phase,state);}

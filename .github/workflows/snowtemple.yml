@@ -1,0 +1,56 @@
+name: SnowTemple
+
+on:
+  pull_request:
+    paths:
+      - 'SnowTemple/**'
+      - '.github/workflows/snowtemple.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: SnowTemple
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: SnowTemple
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '26.7.0'
+      - name: Run game tests
+        run: node --test --test-concurrency=1 test/*.test.mjs
+      - name: Verify native source lock and bundled browser engine
+        run: |
+          python3 - <<'PY'
+          from hashlib import sha256
+          import json
+          from pathlib import Path
+
+          root = Path.cwd()
+          lock = json.loads(Path('native/source-lock.json').read_bytes())
+          assert lock['version'] == 1
+          for group in ('files', 'fullCampaign', 'playtest', 'audio'):
+              assert lock[group], group
+              for name, expected in lock[group].items():
+                  source = root / name
+                  assert source.resolve().relative_to(root).as_posix() == name, name
+                  assert sha256(source.read_bytes()).hexdigest() == expected, name
+
+          vendor = Path('vendor')
+          files = sorted(path.relative_to(vendor).as_posix() for path in vendor.rglob('*') if path.is_file())
+          identity = sha256()
+          for name in files:
+              path = vendor / name
+              assert path.resolve().relative_to(root / vendor).as_posix() == name, name
+              digest = sha256(path.read_bytes()).hexdigest()
+              identity.update(f'{name}\0{digest}\n'.encode())
+          assert lock['browserVendor'] == {'files': len(files), 'sha256': identity.hexdigest()}
+          print(f'Native source lock and {len(files)} browser engine files verified.')
+          PY

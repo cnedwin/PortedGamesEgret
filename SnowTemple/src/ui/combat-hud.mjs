@@ -2,7 +2,6 @@
 import { DisplayObjectContainer, Shape, Sprite } from '@egret/engine';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { createControlKeys } from '@egret/engine/ui';
-import { prefersReducedMotion, watchReducedMotion } from '@egret/engine/web/kit';
 import { DEEDS, keyName } from '../input.mjs';
 import { BOONS } from '../rules/boons.mjs';
 import { tierName } from '../rules/tiers.mjs';
@@ -34,7 +33,7 @@ export function combatPadLayout(safe,scale){
   }))};
 }
 
-export async function createCombatHud(host,input,{onUiSound=()=>{},locale}={}){
+export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion}={}){
   if(!locale)throw Error('Combat HUD requires its presentation locale');
   const scope=host.scope,root=host.combatLayer,font=await createCombatFont(host),t=(zh,en)=>locale.t(zh,en);
   const own=x=>scope.use(x),group=parent=>{const node=own(new DisplayObjectContainer());parent.addChild(node);return node;},
@@ -44,8 +43,8 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale}={}){
   let heroData={},bossData={},goalRaw='',goalUnder='',hintData,hintUntil=0,hurtAt=-99,bumpAt=-99,debugRaw='',debugLast=-99,
     bagOpen=false,bagRows=[],bagStamp='',bagPage=0,bagTotal=0,rowsOnPage=5;
   const padStates={};
-  // Respect the browser prefers-reduced-motion setting through the engine watcher.
-  let reducedMotion=prefersReducedMotion();scope.use({dispose:watchReducedMotion(value=>{reducedMotion=value;})});
+  let reducedMotion=Boolean(motion?.current());
+  if(motion)scope.use({dispose:motion.watch(value=>{reducedMotion=Boolean(value);})});
   const trKey=name=>t(keyName(input.keys[name]??''));
   const controlLive=()=>visible&&!staged&&interactive;
   function panel(parent,color=INK,alpha=.88,border=0x607087,radius=3){

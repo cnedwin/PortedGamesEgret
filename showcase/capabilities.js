@@ -933,7 +933,7 @@ export const MATRIX = {
     },
     {
      "game": "SnowTemple",
-     "file": "SnowTemple/src/saves.mjs"
+     "file": "SnowTemple/src/web-input.mjs"
     },
     {
      "game": "StarBanner",
@@ -1101,7 +1101,7 @@ export const MATRIX = {
     },
     {
      "game": "SnowTemple",
-     "file": "SnowTemple/src/audio.mjs"
+     "file": "SnowTemple/src/web-audio.mjs"
     },
     {
      "game": "StarBanner",
