@@ -299,7 +299,11 @@ export function createPointerRouter(options) {
                 catch (cause) {
                     throw new EgretError("POINTER_INPUT_SAMPLE", { cause });
                 }
-                if (!safeNonnegative(pointerId) || !["mouse", "touch", "pen"].includes(pointerType))
+                // WebIDL long IDs may be negative. -1 denotes an event without a pointing device.
+                if (!Number.isSafeInteger(pointerId) ||
+                    pointerId < -2147483648 ||
+                    pointerId === -1 ||
+                    !["mouse", "touch", "pen"].includes(pointerType))
                     throw new EgretError("POINTER_INPUT_SAMPLE");
                 if (hostIds.has(pointerId))
                     throw new EgretError("POINTER_INPUT_DUPLICATE");

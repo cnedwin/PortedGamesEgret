@@ -8,7 +8,7 @@ import { bitmapCaptureState, readBitmapImage } from './Bitmap.js';
 import { readMeshState } from './meshDisplayState.js';
 import { readMeshCaptureImage } from './meshCaptureSnapshot.js';
 import { assertTextFieldScope, readTextFieldState } from './textDisplayState.js';
-import { collectSubtreeSharedFrameContent } from './sharedFrameCapture.js';
+import { collectDetachedSharedFrameContent, collectSubtreeSharedFrameContent } from './sharedFrameCapture.js';
 const scopeState = Object.getOwnPropertyDescriptor(Scope.prototype, 'state').get;
 const inherited = ['structureRevision', 'transformRevision', 'appearanceRevision', 'bindingRevision'];
 const affected = [...inherited, 'contentRevision'];
@@ -105,6 +105,9 @@ export function createPreparedDisplayOperations(stage) {
             pending.delete(plan.target);
     }
     return Object.freeze({
+        captureDetached(root) {
+            return collectDetachedSharedFrameContent(stage, root);
+        },
         prepare(target, candidate) {
             engine.assertOpen();
             live(target);

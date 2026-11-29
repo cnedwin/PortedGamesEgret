@@ -71,6 +71,8 @@ const PAD_BUTTONS = Object.freeze([
     'r2',
     'select',
     'start',
+    'l3',
+    'r3',
     'up',
     'down',
     'left',
@@ -94,6 +96,11 @@ const SMOOTH = createSharedMaterial2D({ filter: 'linear', mipmapFilter: 'linear'
 const PIECES = 256;
 // Where the pointer of each game of `play` last went down, on its stage.
 const pressOrigins = new WeakMap();
+const readySessions = new WeakMap();
+/** Internal companion admission. A setup or restart remains pending through arrange and cleanup. */
+export function playSetupReady(game) {
+    return readySessions.get(game)?.() ?? false;
+}
 /**
  * Where the pointer of a game of `play` last went down, on its stage; undefined for a game `play` did not make. A
  * mouse can move on between a press and the next update, so what is found at that update is found where it went down.
@@ -119,6 +126,9 @@ export async function play(options) {
     const renderMode = options.renderMode ?? 'continuous';
     if (renderMode !== 'continuous' && renderMode !== 'on-demand')
         throw invalid("renderMode is 'continuous' or 'on-demand'");
+    const pageBatching = options.webgl2PageBatching;
+    if (pageBatching !== undefined && pageBatching !== 'single-page' && pageBatching !== 'multi-page')
+        throw invalid("webgl2PageBatching is 'single-page' or 'multi-page'");
     if (onError !== undefined && typeof onError !== 'function')
         throw invalid('onError is a function');
     if (onFrameTiming !== undefined && typeof onFrameTiming !== 'function')
@@ -231,6 +241,7 @@ export async function play(options) {
         ...(options.portrait === undefined ? {} : { portrait: options.portrait }),
         ...(options.insets === undefined ? {} : { insets: options.insets }),
         ...(options.backend === undefined ? {} : { backend: options.backend }),
+        ...(pageBatching === undefined ? {} : { webgl2PageBatching: pageBatching }),
         ...(options.textWorkBudgetMs === undefined ? {} : { textWorkBudgetMs: options.textWorkBudgetMs }),
         ...(options.textWorkBudgetWhen === undefined ? {} : { textWorkBudgetWhen: options.textWorkBudgetWhen }),
         pixelRatio: playDensity,
@@ -445,6 +456,7 @@ export async function play(options) {
         physicalKeys.clear();
         gameplayPadCodes.clear();
         padActive = false;
+        padSampled = false;
         pointerOwner = undefined;
         pointerKind = undefined;
         clearMouseButtons();
@@ -455,8 +467,10 @@ export async function play(options) {
     const pads = typeof globalThis.navigator?.getGamepads === 'function'
         ? scope.use(createBrowserGamepadInput({ optional: true }))
         : undefined;
+    let padSampled = false;
+    const currentPad = () => !disposed && padActive && padSampled && page.visibilityState !== 'hidden' ? pads?.input.pads[0] : undefined;
     const stick = (name) => {
-        const pad = pads?.input.pads[0];
+        const pad = currentPad();
         if (pad === undefined)
             return { x: 0, y: 0 };
         try {
@@ -471,6 +485,7 @@ export async function play(options) {
     let padActive = true, padIndex, padId;
     const activatePad = () => {
         padActive = true;
+        padSampled = false;
     };
     const releasePad = (name) => {
         const code = 'Pad:' + name;
@@ -478,6 +493,13 @@ export async function play(options) {
             wentDown.delete(code);
             cameUp.add(code);
         }
+    };
+    const retirePadSample = () => {
+        padSampled = false;
+        // Keep the hardware latch until the next successful sample sees a release; an uncertain
+        // input is not another press, and a UI-consumed button must not reenter gameplay.
+        for (const name of padDown)
+            releasePad(name);
     };
     // A consumed hardware press stays consumed until release, even if it resumed or restarted the game.
     const pollPadButtons = () => {
@@ -562,7 +584,8 @@ export async function play(options) {
             }
             return { x, y };
         },
-        look: () => stick('right')
+        look: () => stick('right'),
+        gamepad: currentPad
     };
     // The pointer: where it is, on the stage, and what changed since the last update.
     const point = {
@@ -1028,6 +1051,7 @@ export async function play(options) {
         [keyboardTarget, 'keyup', keyUp],
         [win, 'blur', letGo],
         [win, 'focus', activatePad],
+        [win, 'pagehide', retirePadSample],
         [surface, 'pointerdown', pointerDown],
         [win, 'pointermove', moved],
         [surface, 'wheel', turned],
@@ -1040,6 +1064,7 @@ export async function play(options) {
             'visibilitychange',
             () => {
                 if (page.hidden) {
+                    retirePadSample();
                     clearMouseButtons();
                     cancelPointerLock();
                 }
@@ -1055,7 +1080,18 @@ export async function play(options) {
             listening.push([target, type, invalidate]);
         listening.push([win, 'resize', invalidate], [page, 'visibilitychange', invalidate], [surface, 'webglcontextrestored', invalidate]);
         if (typeof ResizeObserver === 'function') {
-            resizeObserver = new ResizeObserver(invalidate);
+            // An observer's first notice tells the size the canvas already had, after the first frame may have been drawn
+            // at it. A draw is asked for when the size is another than the last one known; unknown, it is.
+            const box = typeof surface.getBoundingClientRect === 'function' ? surface.getBoundingClientRect() : undefined;
+            let knownWidth = box?.width ?? Number.NaN, knownHeight = box?.height ?? Number.NaN;
+            resizeObserver = new ResizeObserver(entries => {
+                const size = entries[entries.length - 1]?.contentRect;
+                if (size !== undefined && size.width === knownWidth && size.height === knownHeight)
+                    return;
+                knownWidth = size?.width ?? Number.NaN;
+                knownHeight = size?.height ?? Number.NaN;
+                invalidate();
+            });
             resizeObserver.observe(surface);
         }
     }
@@ -1218,13 +1254,17 @@ export async function play(options) {
             throw cause;
         }
         const version = generation;
-        let padSampled = pads !== undefined;
-        try {
-            pads?.poll();
-        }
-        catch {
-            // A browser read can fail. Do not route a stale sample from the last successful poll.
-            padSampled = false;
+        padSampled = false;
+        if (pads !== undefined && padActive && page.visibilityState !== 'hidden') {
+            try {
+                pads.poll();
+                padSampled = true;
+            }
+            catch {
+                // A failed browser read must not retain the analog face or gameplay button state.
+                pads.input.release();
+                retirePadSample();
+            }
         }
         if (padSampled)
             pollPadButtons();
@@ -2015,6 +2055,7 @@ export async function play(options) {
         }
     };
     pressOrigins.set(game, () => ({ x: point.fromX, y: point.fromY }));
+    readySessions.set(game, () => !disposed && setupRequest === undefined && api === game);
     cover.visible = false;
     // A menu or a box of words that the first `setup` awaits starts the frames, so it is seen and answered. Otherwise
     // they start when `setup` has finished, as they always have. The game's own steps, timers and tweens begin then.

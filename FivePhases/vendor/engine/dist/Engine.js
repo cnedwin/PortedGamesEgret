@@ -5,7 +5,7 @@ import { EgretError, createScope, createStage, createAssetManager, reportDiagnos
 import { createBitmapResourceSlotOwner } from './bitmapResourceSlot.js';
 import { createBitmapBindingOwner } from './bitmapBindingTicket.js';
 import { closeHost } from './closeHost.js';
-import { registerSharedFrame } from './internal/texturedFrameState.js';
+import { registerDetachedGraphicsCapture, registerSharedFrame } from './internal/texturedFrameState.js';
 import { createGameClockOwner } from './gameClock.js';
 import { createTweenOwner } from './tween.js';
 import { registerTextFieldEngine } from './internal/textFieldFactoryState.js';
@@ -42,6 +42,7 @@ function observeRejectedRenderResult(result) {
 /** One headless run. Construct with createEngine(), not directly. */
 export class Engine {
     #displaySubtreeTickets;
+    #captureDetachedContent;
     #contentLoaders = new Set();
     #gameClockOwner;
     #tweenOwner;
@@ -178,6 +179,12 @@ export class Engine {
             captureCleanup: this.#context.captureCleanup
         });
         this.stage = stage;
+        this.#captureDetachedContent = preparedDisplayOperations.captureDetached;
+        registerDetachedGraphicsCapture(this, (root, options) => {
+            if (root === undefined || root === null)
+                throw new EgretError('FRAME_STAGE_INVALID');
+            return this.executeSharedFrame(options, false, undefined, undefined, root);
+        });
         this.#displaySubtreeTickets = createDisplaySubtreeTickets({
             assertOpen: this.#context.assertOpen,
             isEngineScope: (scope) => this.#engineScopes.has(scope),
@@ -254,7 +261,7 @@ export class Engine {
         return this.executeSharedFrame(options, true);
     }
     /** Busy precedes all external reads; cleanup waits for the finally barrier. */
-    executeSharedFrame(options, render, candidate, displayCandidate) {
+    executeSharedFrame(options, render, candidate, displayCandidate, detachedRoot) {
         this.#context.assertOpen();
         if (this.frameBusy)
             throw new EgretError('FRAME_REENTRANT');
@@ -315,7 +322,11 @@ export class Engine {
                 (outputAlpha === 'opaque' && clearAlpha !== 1))
                 throw new EgretError('INVALID_FRAME_OPTIONS');
             this.#context.assertOpen();
-            const content = prepared === undefined ? collectSharedFrameContent(this.stage) : prepared.captureContent(this.stage);
+            const content = prepared === undefined
+                ? detachedRoot === undefined
+                    ? collectSharedFrameContent(this.stage)
+                    : this.#captureDetachedContent(detachedRoot)
+                : prepared.captureContent(this.stage);
             this.#context.assertOpen();
             prepared?.validate();
             if (!Number.isSafeInteger(this.nextFrameId) || this.nextFrameId <= 0)

@@ -1,5 +1,9 @@
 import { World3DError } from '../../rendering/world3d/core3D.js';
 import { TransformGizmo3D } from '../../rendering/world3d/Gizmo3D.js';
+// Pointer Events uses a signed WebIDL long. -1 marks events without a pointing device.
+function isPointerId(id) {
+    return Number.isInteger(id) && id >= -2147483648 && id <= 2147483647 && id !== -1;
+}
 /** Drags a transform gizmo with the mouse and touch to move, turn or scale an object. */
 export class TransformControls3D {
     camera;
@@ -9,7 +13,7 @@ export class TransformControls3D {
     #origin = new Float32Array(3);
     #direction = new Float32Array(3);
     #listeners;
-    #pointer = -1;
+    #pointer;
     #disposed = false;
     /**
      * A press that lands on a handle is kept from orbit, fly and follow controls
@@ -23,7 +27,8 @@ export class TransformControls3D {
         this.element = element;
         this.gizmo = new TransformGizmo3D(camera, options);
         const down = (event) => {
-            if (this.#pointer >= 0 ||
+            if (this.#pointer !== undefined ||
+                !isPointerId(event.pointerId) ||
                 event.button > 0 ||
                 !this.ray(event) ||
                 !this.gizmo.beginDrag(this.#origin, this.#direction))
@@ -34,19 +39,19 @@ export class TransformControls3D {
             event.preventDefault();
         };
         const move = (event) => {
-            if (!this.ray(event))
+            if (!isPointerId(event.pointerId) || !this.ray(event))
                 return;
             if (this.#pointer === event.pointerId) {
                 this.gizmo.drag(this.#origin, this.#direction);
                 event.stopImmediatePropagation();
             }
-            else if (this.#pointer < 0)
+            else if (this.#pointer === undefined)
                 this.gizmo.hover(this.#origin, this.#direction);
         };
         const up = (event) => {
-            if (this.#pointer !== event.pointerId)
+            if (this.#pointer === undefined || this.#pointer !== event.pointerId)
                 return;
-            this.#pointer = -1;
+            this.#pointer = undefined;
             this.element.releasePointerCapture?.(event.pointerId);
             if (event.type === 'pointercancel')
                 this.gizmo.cancelDrag();

@@ -136,7 +136,6 @@ export class World3DView {
         let updateFailureEnd;
         let outcome = 'failed';
         let report = true;
-        const deferredAtStart = this.#deferRender;
         this.#updating++;
         try {
             if (options.autoResize ?? true) {
@@ -147,6 +146,10 @@ export class World3DView {
                     this.camera.aspect = canvas.width / canvas.height;
             }
             options.onUpdate?.(deltaSeconds, elapsedSeconds);
+            if (this.#disposed || this.paused) {
+                report = false;
+                return;
+            }
             for (const mixer of this.mixers)
                 mixer.update(deltaSeconds);
             this.controls?.update(deltaSeconds);
@@ -156,7 +159,7 @@ export class World3DView {
                         object.update(deltaSeconds);
                 });
             }
-            if ((this.#deferRender || deferredAtStart) && (this.#disposed || this.paused)) {
+            if (this.#disposed || this.paused) {
                 report = false;
                 return;
             }

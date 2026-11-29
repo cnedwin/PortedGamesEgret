@@ -209,6 +209,7 @@
     "vendor/engine/dist/ui/uiRootBindings.js",
     "vendor/engine/dist/ui/uiRootDisplay.js",
     "vendor/engine/dist/ui/uiRootModel.js",
+    "vendor/engine/dist/ui/uiRootPreparation.js",
     "vendor/engine/dist/ui/virtualList.js",
     "vendor/engine/dist/web/BrowserAssetBundle.js",
     "vendor/engine/dist/web/BrowserAudio.js",
@@ -280,6 +281,7 @@
     "vendor/engine/dist/web/semantics.js",
     "vendor/engine/dist/web/sharedEffectShaders.js",
     "vendor/engine/dist/web/sharedHostDeferred.js",
+    "vendor/engine/dist/web/sharedLayerLedger2D.js",
     "vendor/engine/dist/web/sharedLayers2D.js",
     "vendor/engine/dist/web/sharedResourceDiagnostics.js",
     "vendor/engine/dist/web/sharedRetentionLedger.js",
@@ -410,7 +412,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "d20365f60c978e36fabe3071b2b99a5f0ad03de3db54cc1343a104c2d66901fe",
-  "outputSha256": "38bd33950b024f556d649ba2961b01fd86aeaa5ed611792e0700ef5b824475d2",
-  "bytes": 1698463
+  "sourceSha256": "6615f54d42f926029cb82b6029baa673c2683b173eab4197027075908bba41dc",
+  "outputSha256": "5ae42754b2663842178cfd37b12fbb2f070e441c984c3840257781ea8219ab73",
+  "bytes": 1701412
 }
