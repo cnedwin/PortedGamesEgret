@@ -271,7 +271,7 @@ async function main() {
   }
   function figureFor(man, figureAssets, world = scene) {
     const [b, motion, horseBody] = figureAssets;
-    const fig = createFigure({ regiment: man.regiment, body: b, motion, world, height: HEIGHT[man.regiment] * (man.rank === 'boss' ? 1.08 : 1), presentationProfile: params.has('presentation-profile') });
+    const fig = createFigure({ regiment: man.regiment, body: b, motion, world, height: HEIGHT[man.regiment] * (man.rank === 'boss' ? 1.08 : 1) });
     if (man.rank === 'troop') fig.holder.name = 'troop-figure-' + man.regiment;
     if (!horseBody) return fig;
     // A rider and his horse: the horse moves first, then he sits where its saddle is.
@@ -1078,14 +1078,6 @@ async function main() {
     ...(frameProfile ? {frameProfile: ()=>frameProfile.snapshot()} : {}),
     ...(params.has('presentation-profile') ? {
       presentationStats: () => fx.presentationStats(),
-      neutralMotionStats: () => {
-        const result={neutralFrames:0,movingFrames:0,stopBlendFrames:0};
-        for(const figure of figures.values()){
-          const counts=figure.neutralMotionStats();
-          if(counts) for(const key of Object.keys(result)) result[key]+=counts[key];
-        }
-        return result;
-      },
       actorSurfaceStats: () => {
         const result={active:0,expressiveFrames:0,responseFrames:0};
         for(const figure of figures.values()){

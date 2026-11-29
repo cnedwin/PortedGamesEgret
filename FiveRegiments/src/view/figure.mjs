@@ -169,7 +169,7 @@ let stringMaterial;
  * A figure for one man: `body` is a loaded character (its scene and owned resources), `motion` the locomotion set
  * retargeted onto it. `world` is the parent node to put him under (the scene).
  */
-export function createFigure({ regiment, body, motion, world, height = 1.8, presentationProfile = false }) {
+export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
   const holder = new Object3D();
   holder.name = 'figure-' + regiment;
   const inner = new Object3D();
@@ -383,7 +383,6 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, pres
     gait = motion.pose(),
     layer = motion.pose();
   const locomotion = createLocomotionBlend();
-  const neutralStats = presentationProfile ? {neutralFrames:0,movingFrames:0,stopBlendFrames:0} : null;
   const neutralCadence = createGaitCadence(motion), sampleLocomotion = createClosedLocomotionSampler(motion);
   let previewIdle = null;
   const decorativeHead = createDecorativePoseTransition();
@@ -684,11 +683,6 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, pres
     // Only the neutral moving presentation uses the smoothed, normalized cadence and
     // loop closure. The fixed title pose and all other presentation keep their original samples.
     const smoothNeutral = neutralLocomotion && !preview;
-    if (neutralStats && smoothNeutral && dt > 0) {
-      neutralStats.neutralFrames++;
-      if (movement > 0 && moving > 0) neutralStats.movingFrames++;
-      if (movement === 0 && moving > 0) neutralStats.stopBlendFrames++;
-    }
     if (smoothNeutral) state.phase = (state.phase + dt * neutralCadence(gaitBlend.weights, speed)) % 1;
     else {
       const natural = fwdW * (runW * 3.1 + (1 - runW) * 1.33) + backW * 0.9 + (leftW + rightW) * 1.1;
@@ -1048,7 +1042,6 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, pres
     held,
     rig,
     surfaceStats:()=>surfaceMotion.snapshot(),
-    neutralMotionStats:()=>neutralStats ? {...neutralStats} : null,
     /** Follow the man for one frame. */
     update(man, game, dt, { seat = null, contactTime = null, mountedContact = null, preview = false, previewTime, reducedMotion = false } = {}) {
       surfaceMotion.update(dt, { expressive: man.act?.kind === 'skill', enabled: !preview && !reducedMotion && man.alive });
