@@ -212,7 +212,8 @@ export async function createBrowserGame(options) {
                     ? { presentationResize: 'stable', ...(renderMode === 'on-demand' ? { preserveDrawingBuffer: true } : {}) }
                     : {}),
                 ...(options.measureSharedFrames === undefined ? {} : { measureSharedFrames: options.measureSharedFrames }),
-                ...(options.webgl2PageBatching === undefined ? {} : { pageBatching: options.webgl2PageBatching })
+                ...(options.webgl2PageBatching === undefined ? {} : { pageBatching: options.webgl2PageBatching }),
+                ...(options.staticLayers === true ? { prepareLayerPrograms: true } : {})
             });
         });
     const hostCreated = performance.now();
@@ -478,6 +479,7 @@ export async function createBrowserGame(options) {
             loadTexture: textures.loadTexture,
             textureFromPixels: (width, height, pixels) => leasePixels(width, height, pixels),
             textureFromCanvas: textures.textureFromCanvas,
+            textureFromStaticGraphics: textures.textureFromStaticGraphics,
             padHitArea(node, cssPixels = 44) {
                 if (node === null ||
                     typeof node !== 'object' ||

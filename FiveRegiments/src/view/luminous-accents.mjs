@@ -63,7 +63,7 @@ export function createLuminousAccents(scene,{capacity,reducedMotion}){
     mesh.renderOrder=5;
     mesh.visible=false;
     scene.addChild(mesh);
-    return {mesh,material,remaining:0,duration:0,size:1,opacity:0};
+    return {mesh,material,remaining:0,duration:0,size:1,opacity:0,shape:'halo',envelope:{}};
   });
   let emitted=0,peak=0;
   const activeCount=()=>slots.reduce((n,slot)=>n+(slot.mesh.visible?1:0),0);
@@ -73,19 +73,22 @@ export function createLuminousAccents(scene,{capacity,reducedMotion}){
       slot.mesh.visible=false;
     }
   };
+  const pose=(slot,elapsed)=>{
+    const value=decorativeEnergyEnvelope(elapsed,slot.duration,slot.shape,slot.envelope),scale=slot.size;
+    slot.mesh.setScale(value.scaleX*scale,value.scaleY*scale,value.scaleZ*scale);
+    slot.mesh.setRotation(value.pitch,value.yaw,value.roll);
+    slot.material.opacity=slot.opacity*value.opacity;
+  };
   return {
     show(shape,at,tint,{size=.72,duration=.29,opacity=shape==='halo'?.68:.84}={}){
       if(reducedMotion())return;
       const slot=slots.reduce((best,item)=>item.remaining<best.remaining?item:best);
-      Object.assign(slot,{remaining:duration,duration,size,opacity});
+      slot.remaining=duration;slot.duration=duration;slot.size=size;slot.opacity=opacity;slot.shape=shape;
       const {mesh,material}=slot;
       mesh.geometry=geometries[shape];
       mesh.setPosition(...at);
-      mesh.setRotation(0,0,0);
-      const scale=size*decorativeEnergyEnvelope(0,duration).scale;
-      mesh.setScale(scale,scale,scale);
-      material.color.set(tint.map(c=>.38+.62*c));
-      material.opacity=opacity;
+      for(let i=0;i<3;i++)material.color[i]=.38+.62*tint[i];
+      pose(slot,0);
       mesh.visible=true;
       emitted++;
       peak=Math.max(peak,activeCount());
@@ -94,13 +97,11 @@ export function createLuminousAccents(scene,{capacity,reducedMotion}){
       if(reducedMotion()){clear();return;}
       for(const slot of slots){
         if(slot.remaining<=0)continue;
-        slot.remaining=Math.max(0,slot.remaining-Math.max(0,dt));
+        slot.remaining=Math.max(0,slot.remaining-(Number.isFinite(dt)?Math.max(0,dt):0));
+        if(slot.remaining<=1e-12)slot.remaining=0;
         slot.mesh.visible=slot.remaining>0;
         if(!slot.mesh.visible)continue;
-        const envelope=decorativeEnergyEnvelope(slot.duration-slot.remaining,slot.duration);
-        const scale=slot.size*envelope.scale;
-        slot.mesh.setScale(scale,scale,scale);
-        slot.material.opacity=slot.opacity*envelope.opacity;
+        pose(slot,slot.duration-slot.remaining);
       }
     },
     clear,

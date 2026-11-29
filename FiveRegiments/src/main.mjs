@@ -967,7 +967,7 @@ async function main() {
       if (m === game.hero) cameraHero = shown;
       const cut = mountedContact.target(game, m);
       const contactTime = cut?.time ?? contactAccent.sample(m, dt);
-      f.update(shown, game, dt * k, { contactTime, mountedContact: cut?.point });
+      f.update(shown, game, dt * k, { contactTime, mountedContact: cut?.point, reducedMotion: fixedStep || reduceMotion.matches });
       // A sweep behind the outer half of a blade, only while a blow or a skill moves its point fast.
       const act = m.act,
         b = f.blade(),
@@ -1076,7 +1076,19 @@ async function main() {
   window.egretGame = {
     status, uiGame: ui, semantics, tester, hud, touch, input, startupTrace,
     ...(frameProfile ? {frameProfile: ()=>frameProfile.snapshot()} : {}),
-    ...(params.has('presentation-profile') ? { presentationStats: () => fx.presentationStats() } : {}),
+    ...(params.has('presentation-profile') ? {
+      presentationStats: () => fx.presentationStats(),
+      actorSurfaceStats: () => {
+        const result={active:0,expressiveFrames:0,responseFrames:0};
+        for(const figure of figures.values()){
+          const state=figure.surfaceStats();
+          result.active+=Number(state.active);
+          result.expressiveFrames+=state.expressiveFrames;
+          result.responseFrames+=state.responseFrames;
+        }
+        return result;
+      }
+    } : {}),
     get game() {
       return game;
     },

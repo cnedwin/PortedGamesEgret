@@ -12,6 +12,7 @@ import { createPreviewPosture } from './preview-posture.mjs';
 import { createPreviewIdleSampler } from './preview-idle.mjs';
 import { createLocomotionBlend, createGaitCadence, createClosedLocomotionSampler, GAIT_NAMES } from './locomotion-blend.mjs';
 import { createDecorativePoseTransition } from './decorative-pose-transition.mjs';
+import { createActorSurfaceMotion } from './actor-surface-motion.mjs';
 import { bowLoosePose, bowReleasePose } from './bow-release.mjs';
 import { ordinaryCuts } from './ordinary-poses.mjs';
 import { ARTS, SKILLS } from '../sim/regiments.mjs';
@@ -175,13 +176,16 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
   holder.addChild(inner);
   inner.addChild(body.scene);
   world.addChild(holder);
+  const surfaceMaterials = [];
   body.scene.traverse((n) => {
     if (n instanceof Mesh3D) {
       n.castShadow = true;
       n.receiveShadow = true;
       n.frustumCulled = false;
+      surfaceMaterials.push(...(Array.isArray(n.material) ? n.material : [n.material]));
     }
   });
+  const surfaceMotion = createActorSurfaceMotion(surfaceMaterials, { owned: typeof body.dispose === 'function' });
   const animator = createAnimator(body.scene, motion, { height });
   const s = animator.scale;
   inner.setScale(s, s, s);
@@ -906,7 +910,8 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
     if (!preview && man.alive && !man.mounted && !state.ride && !state.thrown && !man.draw && state.drawBlend < .01 && rig.bone('head')) {
       const authored = rig.world('head').r;
       const eased = decorativeHead.update(authored, dt, smoothNeutral ? undefined : .105);
-      if (eased !== authored) rig.setWorld('head', eased);
+      const expression = surfaceMotion.decorateHead(eased);
+      if (expression !== authored) rig.setWorld('head', expression);
     } else decorativeHead.reset();
     return { spin, floorLift };
   }
@@ -1036,8 +1041,10 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
     regiment,
     held,
     rig,
+    surfaceStats:()=>surfaceMotion.snapshot(),
     /** Follow the man for one frame. */
-    update(man, game, dt, { seat = null, contactTime = null, mountedContact = null, preview = false, previewTime } = {}) {
+    update(man, game, dt, { seat = null, contactTime = null, mountedContact = null, preview = false, previewTime, reducedMotion = false } = {}) {
+      surfaceMotion.update(dt, { expressive: man.act?.kind === 'skill', enabled: !preview && !reducedMotion && man.alive });
       if (!man.alive) {
         if (state.fall === 0 && state.impactBearing === null) state.impactBearing = man.face + Math.PI;
         state.fall = Math.min(1, state.fall + dt * 1.6);
@@ -1103,6 +1110,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
     },
     /** A blow landed on him: sway away from where it came from. */
     struck(heavy = 0, bearing, kind = 'hit') {
+      surfaceMotion.notice();
       state.impactAge = 0;
       state.impactPower = clamp(heavy, 0, 1);
       state.impactBearing = Number.isFinite(bearing) ? bearing : null;
@@ -1136,6 +1144,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8 }) {
       return [Array.from(base), Array.from(tip)];
     },
     dispose() {
+      surfaceMotion.reset();
       holder.removeFromParent();
       body.dispose?.();
     }
