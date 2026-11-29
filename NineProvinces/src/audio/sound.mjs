@@ -3,6 +3,7 @@
 import { encodeWav } from '@egret/engine/kit';
 import { createBrowserAudio } from '@egret/engine/web/audio';
 import { RATE, SOUNDS, CUE_PROFILE } from './synthesis.mjs';
+import { gameAssetUrl } from '../launch-paths.mjs';
 export { RATE, tone, SOUNDS } from './synthesis.mjs';
 
 const MIB = 1024 * 1024;
@@ -137,7 +138,7 @@ export async function createSound(scope, { sound = true, music = true, musicVolu
       controllers.add(controller);
       let bytes;
       try {
-        const response = await fetch(new URL(`../../assets/audio/${name}-score.mp3`, import.meta.url), { signal: controller.signal });
+        const response = await fetch(gameAssetUrl(`audio/${name}-score.mp3`), { signal: controller.signal });
         if (!response.ok) throw new Error(`Music ${name}: HTTP ${response.status}`);
         bytes = await response.arrayBuffer();
       } finally {

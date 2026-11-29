@@ -1,9 +1,10 @@
 // Render-only land network. Connections and centre-lines always come from the simulation.
-import { Mesh3D, createBoxGeometry3D, createCustomShader3D, createGeometry3D, createGeometryBuilder3D, createStandardMaterial3D, linearColor3D } from '@egret/engine/world3d';
+import { Mesh3D, Object3D, createBoxGeometry3D, createCustomShader3D, createGeometry3D, createGeometryBuilder3D, createStandardMaterial3D, linearColor3D } from '@egret/engine/world3d';
 import { ADJACENT, NODES } from '../data/map.mjs';
 import { FOOTPRINTS, landAt } from '../sim/land.mjs';
 import { HEX_H, HEX_W } from '../sim/hexgrid.mjs';
 import { along, routeLine } from '../sim/ways.mjs';
+import {spatialGeometryBatches} from './static-triangle-batches.mjs';
 export { along, routeLine };
 const SOIL = linearColor3D(0x846b49), VERGE = linearColor3D(0x7b7758), DECK = linearColor3D(0x806140);
 
@@ -199,7 +200,7 @@ function roadTiles(roads, gates) {
   return tiles.values();
 }
 
-export function createRoads(scene) {
+export function createRoads(scene,{spatialBatches=true,nearSpatialBatches=spatialBatches}={}) {
   const gates = new Map(), roads = [], spans = [];
   for (const link of landLinks()) {
     let line = routeLine(link.from, link.to).map((point) => point.slice());
@@ -209,58 +210,71 @@ export function createRoads(scene) {
     spans.push(...bridgeCrossings(points));
     roads.push({ ...link, points, width: 0.72 + Math.min(NODES[link.from].size, NODES[link.to].size) * 0.035 });
   }
-  const farGeometry = roadGeometry(roads, gates, true);
+  const farGeometries = spatialGeometryBatches(roadGeometry(roads, gates, true),spatialBatches,ROAD_TILE);
   const nearMaterial = createStandardMaterial3D({ vertexColors: true, roughness: 1, metallic: 0 });
   nearMaterial.shader = createCustomShader3D({ key: 'nine-road-ruts', glsl: TRACK_GLSL });
   const farMaterial = createStandardMaterial3D({ vertexColors: true, roughness: 1, metallic: 0 });
   nearMaterial.polygonOffset = farMaterial.polygonOffset = [-1, -2];
-  const mesh = new Mesh3D(farGeometry, farMaterial);
-  mesh.userData = { landscape: 'land-roads' };
-  mesh.receiveShadow = true;
-  mesh.pickable = false;
-  mesh.visible = false;
-  scene.addChild(mesh);
+  const farMeshes=farGeometries.map(geometry=>{
+    const regional=new Mesh3D(geometry,farMaterial);
+    regional.userData={landscape:'land-roads'};
+    regional.receiveShadow=true;regional.pickable=false;regional.visible=false;scene.addChild(regional);
+    return regional;
+  });
+  const farTriangles=farGeometries.reduce((n,g)=>n+g.drawCount/3,0);
   const nearMeshes = [];
   for (const tile of roadTiles(roads, gates)) {
     const geometry = roadGeometry(tile.roads, tile.gates, false);
     // Some land links contain a long ferry gap; a regional slice can therefore be entirely open water.
     if (!geometry) continue;
-    const regional = new Mesh3D(geometry, nearMaterial);
-    regional.userData = { landscape: 'land-roads-near' };
-    regional.receiveShadow = true;
-    regional.pickable = false;
-    scene.addChild(regional);
-    nearMeshes.push({ mesh: regional, x: tile.x, z: tile.z });
+    // The same 160-unit parent still owns application-level reach/LOD. Its
+    // already sampled source triangles are partitioned, not generated again.
+    const parts=spatialGeometryBatches(geometry,nearSpatialBatches,ROAD_TILE/2);
+    const meshes=parts.map(part=>{
+      const regional=new Mesh3D(part,nearMaterial);
+      regional.userData={landscape:'land-roads-near',tile:[tile.x,tile.z]};
+      regional.receiveShadow=true;regional.pickable=false;return regional;
+    });
+    const node=meshes.length===1?meshes[0]:new Object3D();
+    if(meshes.length>1)for(const mesh of meshes)node.addChild(mesh);
+    scene.addChild(node);
+    nearMeshes.push({node,x:tile.x,z:tile.z,batches:meshes.length,triangles:parts.reduce((n,g)=>n+g.drawCount/3,0)});
   }
-  const bridgeGeometry = bridgeStructure(spans);
-  const bridgeMesh = bridgeGeometry ? new Mesh3D(bridgeGeometry, farMaterial) : null;
-  if (bridgeMesh) { bridgeMesh.receiveShadow = true; bridgeMesh.pickable = false; scene.addChild(bridgeMesh); }
+  const bridgeGeometries=spatialGeometryBatches(bridgeStructure(spans),spatialBatches,ROAD_TILE);
+  const bridgeMeshes=bridgeGeometries.map(geometry=>{
+    const regional=new Mesh3D(geometry,farMaterial);
+    regional.userData={landscape:'land-bridges'};
+    regional.receiveShadow=true;regional.pickable=false;scene.addChild(regional);
+    return regional;
+  });
+  const bridgeTriangles=bridgeGeometries.reduce((n,g)=>n+g.drawCount/3,0);
   let near = true;
-  const fullDetailTriangles = nearMeshes.reduce((sum, entry) => sum + entry.mesh.geometry.drawCount / 3, 0);
-  const stats = { connections: roads.length, bridges: spans.length, junctions: [...gates.values()].filter((g) => g.connections > 1).length, detail: 'near', triangles: fullDetailTriangles, fullDetailTriangles, nearBatches: nearMeshes.length, visibleBatches: 0, switches: 0 };
+  const fullDetailTriangles=nearMeshes.reduce((sum,entry)=>sum+entry.triangles,0),
+    nearBatches=nearMeshes.reduce((sum,entry)=>sum+entry.batches,0);
+  const stats = { connections: roads.length, bridges: spans.length, junctions: [...gates.values()].filter((g) => g.connections > 1).length, detail: 'near', triangles: fullDetailTriangles, fullDetailTriangles, nearBatches, visibleBatches: 0, farBatches:farMeshes.length, bridgeBatches:bridgeMeshes.length, switches: 0 };
   return {
     stats,
-    mesh,
+    mesh:farMeshes[0],
     update(zoom, forceDetail = false, view = null) {
       const detailed = forceDetail || zoom < (near ? 150 : 120);
       if (detailed !== near) {
         near = detailed;
         stats.switches++;
+        for(const mesh of farMeshes)mesh.visible=!near;
+        for(const mesh of bridgeMeshes)mesh.visible=near;
       }
-      mesh.visible = !near;
-      stats.visibleBatches = near ? 0 : 1;
-      stats.triangles = near ? 0 : farGeometry.drawCount / 3;
+      stats.visibleBatches = near ? 0 : farMeshes.length;
+      stats.triangles = near ? 0 : farTriangles;
       const reach = Math.min(330, zoom * 1.2 + 90) + ROAD_TILE / 2;
       for (const entry of nearMeshes) {
-        entry.mesh.visible = near && (!view || (Math.abs(entry.x - view.x) < reach && Math.abs(entry.z - view.z) < reach));
-        if (entry.mesh.visible) {
-          stats.visibleBatches++;
-          stats.triangles += entry.mesh.geometry.drawCount / 3;
+        entry.node.visible=near&&(!view||(Math.abs(entry.x-view.x)<reach&&Math.abs(entry.z-view.z)<reach));
+        if(entry.node.visible){
+          stats.visibleBatches+=entry.batches;
+          stats.triangles+=entry.triangles;
         }
       }
-      if (bridgeMesh) bridgeMesh.visible = near;
       stats.detail = near ? 'near' : 'far';
-      if (near && bridgeGeometry) stats.triangles += bridgeGeometry.drawCount / 3;
+      if (near) stats.triangles += bridgeTriangles;
     }
   };
 }

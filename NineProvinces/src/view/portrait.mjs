@@ -1,6 +1,7 @@
 import { GENERALS } from '../data/generals.mjs';
+import { gameAssetUrl } from '../launch-paths.mjs';
 
-const artRoot = new URL('../../assets/portraits/', import.meta.url);
+const artRoot = gameAssetUrl('portraits/');
 const militia = [1, 3, 9, 13, 16, 22, 23];
 const officials = [0, 4, 5, 8, 10, 11, 12, 14];
 const women = [2, 18, 19, 20, 21];

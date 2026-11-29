@@ -7,7 +7,7 @@ import {createMapPlatePool} from '../ui/native-map-plates.mjs';
 import {placePlate,armyPlate,plateExtent} from '../ui/native-map-plate-model.mjs';
 import {placedRect,selectVisibleMarkers,markerHitArea,mapPlateHudDrop,inside,intersects} from './map-marker-math.mjs';
 
-export function createNativeMapMarkers(host,{camera,sceneCanvas,onNode,onArmy,onWarning}={}){
+export function createNativeMapMarkers(host,{camera,sceneCanvas,deferredPlacement=true,onNode,onArmy,onWarning}={}){
   const game=host.game,layer=createNativeScreenMarkers3D({game:game.browser,canvas:game.canvas,sceneCanvas,camera,parent:game.ui,semantics:host.semantics}),records=new Map();
   const pool=createMapPlatePool(host,layer,record=>{
     if(record.type==='place')onNode?.(record.entity);
@@ -76,6 +76,9 @@ export function createNativeMapMarkers(host,{camera,sceneCanvas,onNode,onArmy,on
       placements.set(record.visual.marker,{record,point:record.visual.prepare(origin,scale)});
     }
     const actual=[];
+    // Commit the final resolved anchor only. A safe-area-adjusted plate must
+    // not visit its raw position and then its unchanged final position on every
+    // idle world frame, which would invalidate the on-demand interface.
     layer.update(candidates=>{
       const byMarker=new Map(candidates.map(c=>[c.marker,c]));
       // Recheck the real native footprint: late atlas bounds can grow between
@@ -87,7 +90,7 @@ export function createNativeMapMarkers(host,{camera,sceneCanvas,onNode,onArmy,on
         if(!inside(safe,rect)||occluders.some(x=>intersects(x,rect))||actual.some(x=>intersects(x,rect))){candidate.hide();continue;}
         visual.placed(b);actual.push(rect);active++;
       }
-    });
+    },{deferredPlacement});
     for(const item of chosen)if(!item.record.visual?.visible)releaseVisual(item.record);
   }
   const api={

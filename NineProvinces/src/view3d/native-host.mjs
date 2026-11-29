@@ -42,7 +42,8 @@ export async function createRealmHost({canvas,owner,scene,camera,frame,onError,p
     session=await play3dAttached({parent,width:960,height:540,portrait:{width:540,height:960},fit:'expand',
       // The native label atlas shares the host's raster density. Keep the flat
       // interface crisp independently of the quality/resolution of the 3D map.
-      pixelRatio:2,uiScale:{min:44/48,max:1},backend:owner.backend,renderMode:'on-demand',audio:false,semantics,onError,...performanceMode.playOptions,
+      pixelRatio:2,uiScale:{min:44/48,max:1},backend:owner.backend,renderMode:'on-demand',audio:false,semantics,onError,
+      webgl2PageBatching:performanceOptions?.singlePage===false?'multi-page':'single-page',...performanceMode.playOptions,
       setup(g){
         game=g;
         background=g.sprite(undefined,g.ui);background.touchEnabled=true;background.touchChildren=false;

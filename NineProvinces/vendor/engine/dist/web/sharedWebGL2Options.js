@@ -24,7 +24,8 @@ const DEFAULTS = Object.freeze({
     blendSpace: 'linear',
     pageBatching: 'multi-page',
     preserveDrawingBuffer: false,
-    presentationResize: 'direct'
+    presentationResize: 'direct',
+    prepareLayerPrograms: false
 });
 const KEYS = [
     'canvas',
@@ -54,7 +55,8 @@ const KEYS = [
     'blendSpace',
     'pageBatching',
     'preserveDrawingBuffer',
-    'presentationResize'
+    'presentationResize',
+    'prepareLayerPrograms'
 ];
 function object(value) {
     return typeof value === 'object' && value !== null;
@@ -75,7 +77,10 @@ export function admitSharedWebGL2Options(input) {
     const configuration = {};
     for (const key of Object.keys(DEFAULTS)) {
         const value = captured[key] === undefined ? DEFAULTS[key] : captured[key];
-        if (key === 'enableReadback' || key === 'enableEffects' || key === 'preserveDrawingBuffer') {
+        if (key === 'enableReadback' ||
+            key === 'enableEffects' ||
+            key === 'preserveDrawingBuffer' ||
+            key === 'prepareLayerPrograms') {
             if (typeof value !== 'boolean')
                 throw new TypeError(key);
         }

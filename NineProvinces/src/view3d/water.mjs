@@ -6,6 +6,7 @@
 import { Mesh3D, createGeometry3D, createStandardMaterial3D, createWater3D, createWaterMaterial3D } from '@egret/engine/world3d';
 import { MAP } from '../data/map.mjs';
 import { LAKE_SHAPES, RIVER_LINES } from '../sim/land.mjs';
+import {spatialGeometryBatches} from './static-triangle-batches.mjs';
 
 function ribbon(line, stride = 1) {
   const samples = [];
@@ -69,7 +70,7 @@ function sheet(lake) {
 }
 
 /** The seas, rivers and lakes. Returns `update(seconds)`. */
-export function createWaters(scene, { quality = 'medium' } = {}) {
+export function createWaters(scene, { quality = 'medium', spatialBatches=true } = {}) {
   const fancy = quality !== 'low';
   const SEA = 0x376b76,
     RIVER = 0x527d72;
@@ -112,19 +113,34 @@ export function createWaters(scene, { quality = 'medium' } = {}) {
   const proxySeaGeometry = fancy ? createGeometry3D({ positions: new Float32Array([-halfW, 0, -halfD, halfW, 0, -halfD, -halfW, 0, halfD, halfW, 0, halfD]), normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), indices: [0, 2, 1, 1, 2, 3] }) : detailedSeaGeometry;
   let detailed = true;
   const stats = { detail: fancy ? 'near' : 'simple', triangles: 0, switches: 0 };
-  const meshes = [];
+  const rivers=[],lakes=[];
+  function riverBatches(geometry,material,name,visible){
+    return spatialGeometryBatches(geometry,spatialBatches,128).map(geometry=>{
+      const mesh=new Mesh3D(geometry,material);
+      mesh.userData={landscape:'river-ribbon',river:name};
+      mesh.receiveShadow=true;mesh.visible=visible;scene.addChild(mesh);
+      return mesh;
+    });
+  }
   for (const line of RIVER_LINES) {
-    const mesh = new Mesh3D(ribbon(line), riverMaterial);
-    mesh.receiveShadow = true;
-    scene.addChild(mesh);
-    meshes.push({ mesh, detailedGeometry: mesh.geometry, proxyGeometry: ribbon(line, 4) });
+    // Split the already sampled whole ribbon, so shared vertices, tangent
+    // directions and accumulated UV coordinates match the original exactly.
+    const near=riverBatches(ribbon(line),riverMaterial,line.name,true),
+      far=riverBatches(ribbon(line,4),simpleRiver,line.name,false);
+    rivers.push({near,far});
   }
   for (const lake of LAKE_SHAPES) {
     const mesh = new Mesh3D(sheet(lake), riverMaterial);
     mesh.receiveShadow = true;
     scene.addChild(mesh);
-    meshes.push({ mesh, detailedGeometry: mesh.geometry, proxyGeometry: mesh.geometry });
+    lakes.push(mesh);
   }
+  // These geometry sets are immutable. The counts are landscape diagnostics,
+  // not the renderer's per-frame culled draw count; calculate each once.
+  const count=meshes=>meshes.reduce((n,mesh)=>n+mesh.geometry.drawCount/3,0),
+    nearRiverTriangles=rivers.reduce((n,item)=>n+count(item.near),0),
+    farRiverTriangles=rivers.reduce((n,item)=>n+count(item.far),0),
+    lakeTriangles=count(lakes);
   return {
     sea,
     stats,
@@ -135,14 +151,14 @@ export function createWaters(scene, { quality = 'medium' } = {}) {
         stats.switches++;
         sea.geometry = near ? detailedSeaGeometry : proxySeaGeometry;
         sea.material = near ? detailedSeaMaterial : simpleSea;
-        for (const item of meshes) {
-          item.mesh.geometry = near ? item.detailedGeometry : item.proxyGeometry;
-          item.mesh.material = near ? riverMaterial : simpleRiver;
+        for(const item of rivers){
+          for(const mesh of item.near)mesh.visible=near;
+          for(const mesh of item.far)mesh.visible=!near;
         }
+        for(const mesh of lakes)mesh.material=near?riverMaterial:simpleRiver;
       }
       stats.detail = fancy ? (near ? 'near' : 'far') : (near ? 'simple-near' : 'simple-far');
-      stats.triangles = sea.geometry.drawCount / 3;
-      for (const { mesh } of meshes) stats.triangles += mesh.geometry.drawCount / 3;
+      stats.triangles=sea.geometry.drawCount/3+lakeTriangles+(near?nearRiverTriangles:farRiverTriangles);
       if (fancy) {
         sea.update(seconds);
         riverMaterial.shader.uniforms[0] += seconds;

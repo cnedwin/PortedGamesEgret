@@ -1,0 +1,2 @@
+// Generated ESM from NineProvinces and its vendored Egret sources. See vendor/LICENSE and vendor/NOTICE.
+import{a as t}from"./chunk-BJW2J53Q.mjs";var r=WeakMap.prototype.get,p=WeakMap.prototype.set,a=Reflect.apply,n=new WeakMap,o=new WeakMap;function s(e,c){a(p,o,[e,c])}t(s,"registerDetachedGraphicsCapture");function d(e){return a(r,o,[e])}t(d,"readDetachedGraphicsCapture");function h(e){a(p,n,[e,e])}t(h,"registerSharedFrame");function i(e){return a(r,n,[e])}t(i,"readOwnedSharedFrame");export{s as a,d as b,h as c,i as d};

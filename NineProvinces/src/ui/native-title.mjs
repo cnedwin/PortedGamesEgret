@@ -11,10 +11,11 @@ import { factionName, generalName, placeName } from '../view/names.mjs';
 import { portrait } from '../view/portrait.mjs';
 import { pair } from './text.mjs';
 import { createCampaignDraft, createOfficerDraft } from './native-title-model.mjs';
+import { gameAssetUrl } from '../launch-paths.mjs';
 
 const C={ink:0x18282d,slate:0x25393c,paper:0xf1e4c3,gold:0xcba567,muted:0xc4c6b6,selected:0x73532e,red:0x985043,edge:0x9b805a};
 const SKIN={panel:C.ink,panelAlpha:.95,text:C.paper,button:C.slate,buttonText:C.paper,disabled:0x566464,accent:C.gold,track:0x3b4847,radius:5,size:15,dim:.6};
-const art=(i,kind='panel')=>new URL(`../../assets/portraits/${kind}/type-${i}.webp`,import.meta.url).href;
+const art=(i,kind='panel')=>gameAssetUrl(`portraits/${kind}/type-${i}.webp`).href;
 const p=(zh,en)=>pair([zh,en]);
 // Native single-line label fontFamily is a literal family, not a CSS list.
 const titleFont=()=>getLanguage()==='en'?'Georgia':'KaiTi';

@@ -13,6 +13,7 @@ import { dirname, relative, resolve, join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ROOT, launch, matchBaseline, openPage, report, serve, until } from '../../tools/lib/browser.mjs';
+import { waitForCompleteTerrain } from './terrain-readiness.mjs';
 
 const GAME = resolve(dirname(fileURLToPath(import.meta.url)), '..'),
   path = relative(ROOT, GAME).split('\\').join('/');
@@ -88,14 +89,10 @@ try {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await until(page, () => window.egretGame?.ready && window.egretGame.screen === 'title');
-  // Wait for the title's streamed terrain to settle, including on software WebGL.
-  await until(page, async () => {
-    const { land: { stream }, app: { renderer } } = window.egretGame.app.map;
-    const count = stream.tiles.length, frame = renderer.info.frame;
-    if (!count || stream.pendingCount) return false;
-    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
-    return stream.tiles.length === count && !stream.pendingCount && renderer.info.frame >= frame + 2;
-  }, 30);
+  // Wait for the title's whole requested footprint, not a transient moment
+  // between bounded stream admissions. This is a screenshot-only gate; the
+  // production title and buttons do not wait for every surrounding tile.
+  await waitForCompleteTerrain(page);
   await capture(page,'title');
   const title = await matchBaseline(page, GAME, 'title', {update:process.argv.includes('--update-shell')||process.argv.includes('--update')});
   check(title.written || title.passed, `the title looks as its baseline (${(title.share * 100).toFixed(2)}% differs)`);
