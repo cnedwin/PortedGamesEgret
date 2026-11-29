@@ -1,5 +1,6 @@
 // Hands: keyboard and mouse, or a thumb-stick and buttons on glass. Whatever is used ends up as the
 // same small record the rules read each tick.
+import { createInputActions } from '@egret/engine/kit';
 import { quiet } from './rules/game.mjs';
 
 export const DEEDS = ['attack', 'guard', 'stars', 'rain', 'dodge', 'glide', 'drink'];
@@ -18,147 +19,130 @@ export function keyName(code) {
   return code;
 }
 
-export function createInput(canvas, keys, { uiOwnsKey = () => false } = {}) {
-  // Tab is used to reach the settings and title buttons. Recover older
-  // assignments without moving any other action to a different key.
-  const configurable = Object.keys(DEFAULT_KEYS);
-  const occupied = new Set(configurable.map(action => keys[action]));
-  for (const action of configurable) {
-    if (keys[action] !== 'Tab') continue;
-    const preferred = DEFAULT_KEYS[action];
-    const available = occupied.has(preferred) ? Object.values(DEFAULT_KEYS).find(code => !occupied.has(code)) : preferred;
-    keys[action] = available;
-    occupied.add(available);
+export function createInput(keys, { focusWorld = () => {}, hoverPoint = () => null } = {}) {
+  const occupied = new Set(Object.values(keys));
+  for (const name of Object.keys(DEFAULT_KEYS)) {
+    if (keys[name] !== 'Tab') continue;
+    const fallback = DEFAULT_KEYS[name];
+    keys[name] = occupied.has(fallback) ? Object.values(DEFAULT_KEYS).find(code => !occupied.has(code)) : fallback;
+    occupied.add(keys[name]);
   }
-  const keyboard = new Set(),
-    touch = new Set(),
-    canvasPointers = new Map(),
-    pressed = new Set(),
-    pointer = { x: 0.5, y: 0.5, seen: false },
-    stick = { x: 0, z: 0 },
-    listeners = { bag: () => {}, any: () => {}, reset: () => {} };
-  let asking = null, enabled = true;
 
-  const actionOf = (code) => code === 'Tab' ? undefined : Object.keys(keys).find((action) => keys[action] === code);
-  function held(action) {
-    if (keyboard.has(action) || touch.has(action)) return true;
-    for (const owner of canvasPointers.values()) {
-      for (const buttonAction of owner.buttons.values()) if (buttonAction === action) return true;
-    }
-    return false;
+  const buttons = new Map(), taps = new Set();
+  const pointer = { x: .5, y: .5, seen: false };
+  const stick = { x: 0, z: 0 };
+  const listeners = { bag: () => {}, any: () => false, reset: () => {} };
+  let enabled = true, asking = null, lastPoint = -Infinity;
+
+  const codes = Object.keys(DEFAULT_KEYS);
+  const arrows = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+  const bindingOf = code => !code ? null : code.startsWith('Mouse') ? 'Mouse:' + code.slice(5) : 'Key:' + code;
+  const shortcuts = ['F3', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'Numpad1', 'Numpad2', 'Numpad3'];
+  function layout() {
+    const assigned = new Set();
+    const entries = codes.map(name => {
+      const physical = [];
+      const code = keys[name];
+      if (code && code !== 'Tab' && !assigned.has(code)) {
+        physical.push(bindingOf(code));
+        assigned.add(code);
+      }
+      if (arrows[name] && !Object.values(keys).includes(arrows[name])) physical.push(bindingOf(arrows[name]));
+      return [name, { bindings: [...physical, 'Touch:' + name] }];
+    });
+    entries.push(['shortcut', { bindings: shortcuts.filter(code => !assigned.has(code)).map(bindingOf) }]);
+    return Object.fromEntries(entries);
   }
-  function press(code, event, owner) {
-    if (asking) {
-      const { commit, cancel } = asking;
-      asking = null;
-      // Let Tab move focus naturally from the row after leaving the prompt.
-      if (code === 'Tab') return void cancel?.(code);
-      event?.preventDefault();
-      if (code === 'Escape') cancel?.(code);
-      else commit(code);
-      return;
+  const actions = createInputActions(layout());
+  const unsubscribe = actions.subscribe((action, down) => {
+    if (enabled && down && action !== 'shortcut') {
+      taps.add(action);
+      if (action === 'bag') listeners.bag();
     }
-    if (!enabled) return;
-    const action = actionOf(code) ?? { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[code];
-    if (!action) return;
-    event?.preventDefault();
-    if (!held(action)) pressed.add(action);
-    if (owner) owner.buttons.set(event.button, action);
-    else keyboard.add(action);
-    if (action === 'bag') listeners.bag();
+  });
+
+  function capture(code) {
+    if (!asking) return false;
+    const { commit, cancel } = asking;
+    asking = null;
+    if (code === 'Tab' || code === 'Escape') cancel?.(code);
+    else commit(code);
+    return true;
   }
-  function release(code) {
-    const action = actionOf(code) ?? { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[code];
-    if (action) keyboard.delete(action);
-  }
-  addEventListener('keydown', (event) => {
-    // A settings rebind precedes the engine's menu shortcuts and never becomes
-    // a combat press. Tab remains native focus navigation.
-    if (asking) {
-      if (event.repeat) { event.preventDefault(); return; }
-      if (event.code !== 'Tab') event.stopImmediatePropagation?.();
-      press(event.code, event);
-      return;
-    }
-    if (event.defaultPrevented) return;
-    if (uiOwnsKey(event)) return;
-    if (event.repeat) return void (actionOf(event.code) && event.preventDefault());
-    listeners.any(event.code, event);
-    if (!event.defaultPrevented) press(event.code, event);
-  }, true);
-  // While the prompt is open, desktop mouse buttons can also be rebound.
-  // Native control activation is suppressed for that one press only.
-  addEventListener('pointerdown', (event) => {
-    if (!asking || !desktopPointer(event)) return;
-    event.stopImmediatePropagation?.();
-    press('Mouse' + event.button, event);
-  }, true);
-  addEventListener('keyup', (event) => release(event.code));
   function reset() {
-    keyboard.clear();
-    touch.clear();
-    canvasPointers.clear();
-    pressed.clear();
+    buttons.clear();
+    actions.releaseAll();
+    actions.endFrame();
+    taps.clear();
     stick.x = stick.z = 0;
     pointer.seen = false;
+    lastPoint = -Infinity;
     const interrupted = asking;
     asking = null;
     interrupted?.cancel?.('InputReset');
     listeners.reset();
   }
-  addEventListener('blur', reset);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
-  canvas.addEventListener('pointerdown', (event) => {
-    if (!desktopPointer(event) || event.defaultPrevented) return;
-    canvas.focus();
+  function aim(point) {
+    if (!point) return;
+    const now = point.timestamp ?? lastPoint;
+    if (now < lastPoint) return;
+    lastPoint = now;
+    pointer.x = point.globalX;
+    pointer.y = point.globalY;
     pointer.seen = true;
-    const owner = { type: event.pointerType, buttons: new Map() };
-    canvasPointers.set(event.pointerId, owner);
-    const code = 'Mouse' + event.button;
-    listeners.any(code, event);
-    press(code, event, owner);
-  });
-  // A chord only sends pointerup for the last button. Reconcile the actual
-  // button mask even if the pointer now lies over a dialog or toolbar.
-  function reconcilePointer(event, cancelled = false) {
-    const owner = canvasPointers.get(event.pointerId);
-    if (!owner || owner.type !== event.pointerType) return;
-    for (const [button, action] of owner.buttons) {
-      if (cancelled || !(event.buttons & BUTTON_MASK[button])) {
-        owner.buttons.delete(button);
-        if (cancelled && !held(action)) pressed.delete(action);
-      }
-    }
-    if (cancelled || !event.buttons) canvasPointers.delete(event.pointerId);
-    else return owner;
   }
-  addEventListener('pointerup', (event) => reconcilePointer(event), true);
-  addEventListener('pointercancel', (event) => reconcilePointer(event, true), true);
-  addEventListener('pointermove', (event) => {
-    if (!desktopPointer(event)) return;
-    const rect = canvas.getBoundingClientRect?.() ?? { left: 0, top: 0, width: canvas.clientWidth ?? globalThis.innerWidth, height: canvas.clientHeight ?? globalThis.innerHeight };
-    pointer.x = (event.clientX - rect.left) / Math.max(1, rect.width);
-    pointer.y = (event.clientY - rect.top) / Math.max(1, rect.height);
-    pointer.seen = true;
-    const owner = reconcilePointer(event);
-    if (owner && event.target === canvas && (event.buttons & BUTTON_MASK[event.button]) !== 0 && !owner.buttons.has(event.button)) {
-      press('Mouse' + event.button, event, owner);
+  function updateButtons(session, next, cancelled) {
+    const previous = buttons.get(session) ?? 0;
+    if (next) buttons.set(session, next);
+    else buttons.delete(session);
+    for (const [button, mask] of BUTTON_MASK.entries()) {
+      const binding = 'Mouse:' + button;
+      if ((previous & mask) && !(next & mask) && ![...buttons.values()].some(value => value & mask)) {
+        actions.release(binding);
+        if (cancelled) {
+          const action = codes.find(name => actions.bindingsOf(name).includes(binding));
+          if (action && !actions.pressed(action)) taps.delete(action);
+        }
+      }
+      if ((next & mask) && !(previous & mask)) actions.press(binding);
     }
-  });
+  }
+  function rebindPointer({ kind, contact }) {
+    if (kind !== 'begin' || !desktopPointer(contact.session) || !asking) return false;
+    const button = BUTTON_MASK.findIndex(mask => contact.buttons & mask);
+    return button >= 0 && capture('Mouse' + button);
+  }
 
   return {
     keys,
-    pointer,
+    get pointer() { aim(hoverPoint()); return pointer; },
+    keyboard: {
+      ...actions,
+      press(binding) {
+        const code = binding.slice(4);
+        if (!binding.startsWith('Key:') || capture(code) || listeners.any(code)) return;
+        if (enabled && code !== 'Tab') actions.press(binding);
+      },
+      releaseAll: reset
+    },
+    contact(event) {
+      const { kind, contact: p } = event, session = p.session;
+      if (!desktopPointer(session) || kind === 'tap' || rebindPointer(event)) return;
+      if (kind === 'begin') focusWorld();
+      if (kind !== 'cancel') aim(p);
+      if (enabled) updateButtons(session, ['end', 'cancel'].includes(kind) ? 0 : p.buttons, kind === 'cancel');
+    },
+    rebindPointer,
+    syncBindings() { actions.loadBindings({ version: 1, actions: layout() }); },
     reset,
+    dispose() { unsubscribe(); reset(); },
     setEnabled(on) {
       enabled = on;
       reset();
     },
     get asking() { return !!asking; },
     on: (name, call) => (listeners[name] = call),
-    /** Capture the next key or clear the prompt when the row is redrawn. */
     ask: (commit, cancel) => (asking = commit ? { commit, cancel } : null),
-    /** The stick and the buttons on glass feed the same state. */
     setStick(x, z) {
       if (!enabled) return;
       stick.x = x;
@@ -166,27 +150,24 @@ export function createInput(canvas, keys, { uiOwnsKey = () => false } = {}) {
     },
     hold(action, on) {
       if (!enabled) return;
-      if (on) {
-        if (!held(action)) pressed.add(action);
-        touch.add(action);
-      } else touch.delete(action);
+      if (on) actions.press('Touch:' + action);
+      else actions.release('Touch:' + action);
     },
-    /** What is asked for this tick. `aim` is the ground point under the mouse, if a mouse is in use. */
-    sample(hero, aim) {
+    sample(hero, target) {
       const input = quiet();
-      input.mx = (held('right') ? 1 : 0) - (held('left') ? 1 : 0) + stick.x;
-      input.mz = (held('down') ? 1 : 0) - (held('up') ? 1 : 0) + stick.z;
-      if (aim && pointer.seen) {
-        input.ax = aim[0] - hero.x;
-        input.az = aim[1] - hero.z;
+      input.mx = Number(actions.pressed('right')) - Number(actions.pressed('left')) + stick.x;
+      input.mz = Number(actions.pressed('down')) - Number(actions.pressed('up')) + stick.z;
+      if (target && pointer.seen) {
+        input.ax = target[0] - hero.x;
+        input.az = target[1] - hero.z;
       } else {
         input.ax = input.mx;
         input.az = input.mz;
       }
-      for (const action of DEEDS) input[action] = HELD.has(action) ? held(action) : pressed.has(action);
-      // The attack kept down gathers the heavy blow.
-      input.charge = held('attack');
-      pressed.clear();
+      for (const action of DEEDS) input[action] = HELD.has(action) ? actions.pressed(action) : taps.has(action);
+      input.charge = actions.pressed('attack');
+      taps.clear();
+      actions.endFrame();
       return input;
     }
   };

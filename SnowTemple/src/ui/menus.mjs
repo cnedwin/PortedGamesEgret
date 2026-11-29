@@ -31,7 +31,7 @@ function heading(ctx,k,value,box,size=28){
 }
 function buttonsToolbar(ctx,k,box,disabled=false){
   const [full,settings]=split(box,2,6);
-  k.button({id:'full',text:ctx.t(document.fullscreenElement?'退出全屏':'全屏'),box:full,size:15,disabled,onActivate:ctx.fullscreen});
+  k.button({id:'full',text:ctx.t(ctx.host.fullscreen?'退出全屏':'全屏'),box:full,size:15,disabled,onActivate:ctx.fullscreen});
   return k.button({id:'settings',text:ctx.t('设置'),box:settings,size:16,disabled,onActivate:ctx.openSettings}).id;
 }
 function title(ctx,k,entry,size,scope,container){
@@ -268,8 +268,7 @@ export function createSnowMenus(host,input,settings,handlers){
   const ctx={host,input,settings,locale,t,get startReady(){return startReady;},get asking(){return asking;},
     start(way){if(startReady&&!settingsWanted&&titleWanted)handlers.onStart?.(way);},
     tier(delta){handlers.onTier?.(delta);},
-    fullscreen(){handlers.onUiSound?.('select');if(document.fullscreenElement)void document.exitFullscreen?.().catch(()=>{});
-      else void document.documentElement.requestFullscreen?.().catch(()=>{});},
+    fullscreen(){handlers.onUiSound?.('select');host.toggleFullscreen?.();},
     openSettings,closeSettings,
     changeSetting(key,value){
       if(key==='lang'){settings.lang=value;locale?.set(value);host.syncLocale();}
@@ -340,7 +339,7 @@ export function createSnowMenus(host,input,settings,handlers){
       // The browser may suspend the input while the tab is hidden. Wait
       // for its native resume instead of forcing it active from the game.
       while(host.pointer.state==='suspended'&&!closed&&!entry.closed)
-        await new Promise(resolve=>requestAnimationFrame(resolve));
+        await new Promise(host.nextFrame);
       if(closed||entry.closed)return;
       if(host.pointer.contacts.length)host.pointer.cancelAll('suspended');
       entry.root=createUiRoot({id:entry.id,engine:game.engine,scope,viewport:size,density:1,tree,
@@ -407,8 +406,7 @@ export function createSnowMenus(host,input,settings,handlers){
     for(const entry of entries.values())await render(entry,true);
     manager.setViewport(host.metrics().safe);syncLayers();focus(active,previous);
   });});
-  let fullscreenChanged=()=>{drawCorner();if(titleWanted)menus.refresh();};
-  document.addEventListener('fullscreenchange',fullscreenChanged);
+  const stopFullscreen=host.onFullscreenChange?.(()=>{drawCorner();if(titleWanted)menus.refresh();});
   stack.onChange(()=>host.requestPublish());
   const menus={
     get staged(){return story.staged;},get asking(){return asking;},
@@ -444,7 +442,7 @@ export function createSnowMenus(host,input,settings,handlers){
     storySnapshot:()=>story.snapshot(),
     snapshot(){return menus.menuSnapshot();},
     async dispose(){
-      if(closed)return;closed=true;clearTimeout(settledPaint);host.retireScreensForFailure=undefined;stopLayout();document.removeEventListener('fullscreenchange',fullscreenChanged);
+      if(closed)return;closed=true;clearTimeout(settledPaint);host.retireScreensForFailure=undefined;stopLayout();stopFullscreen?.();
       input.ask();cornerScope?.dispose();story.dispose();await stack.dispose();manager.dispose();corner.dispose();
     }
   };

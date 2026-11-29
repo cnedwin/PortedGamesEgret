@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (22 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-24 个游戏、295 条笔记：未解决 79，部分解决 26，游戏侧绕过 18，已写入文档 42，已解决 130。
+24 个游戏、296 条笔记：未解决 80，部分解决 26，游戏侧绕过 18，已写入文档 42，已解决 130。
 
-295 notes from 24 games: 79 open, 26 partly resolved, 18 worked around in the game, 42 documented, 130 resolved.
+296 notes from 24 games: 80 open, 26 partly resolved, 18 worked around in the game, 42 documented, 130 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -50,6 +50,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `audio-custom-source-ducking-spatial-filter` | Wulin#3 声音混音与定位 · Audio mixing and localization | 部分解决 · partly |
 | `body-angle-degrees` | LubanBridge#2 刚体的 `angle` 是角度，文档和类型都没说 · A body's `angle` is in degrees, which neither the documents nor the types say | 未解决 · open |
 | `browser-game-css-fit-pixel-ratio` | FengshenChronicle#5 固定 DPR 与 CSS 放大后的画质 · Fixed DPR and CSS-upscaled field quality | 已在游戏侧绕过 · worked around |
+| `browser-save-storage-readable-quota` | SnowTemple#11 浏览器存储探测会隐藏可读的旧档 · Write probe hides readable saves | 未解决 · open |
 | `burst-layer` | OperaDrums#20 `game.burst` 没有图层 · `game.burst` has no layer | 未解决 · open |
 | `camera-zoom-clamp` | NineProvinces#4 相机缩放超出范围时抛错而不是夹住 · The camera throws instead of clamping a zoom out of range | 未解决 · open |
 | `decal-changes-material` | TeaHorseRoad#8 `createDecal3D` 改写传入的材质 · `createDecal3D` changes the material it is given | 未解决 · open |
@@ -165,7 +166,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `af03b68` |
 | [Rally](../Rally/ENGINE-NOTES.md) | 7 | 4 | 0 | 0 | 2 | 1 | 1 | `af03b68` |
 | [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `af03b68` |
-| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 10 | 6 | 0 | 0 | 0 | 4 | 1 | `af03b68` |
+| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 7 | 0 | 0 | 0 | 4 | 1 | `af03b68` |
 | [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `af03b68` |
 | [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `af03b68` |
 | [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 7 | 1 | 0 | 7 | 18 | 0 | `af03b68` |

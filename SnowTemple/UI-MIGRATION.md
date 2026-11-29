@@ -32,6 +32,10 @@ The engine advances from `8e70dcb3` to `e15aabcf742ec7c82ba4a8e8c2de663137c18f71
 
 ## 复跑 · Reproduce
 
+2026-11-29 完成底层收尾。键盘经 `bindBrowserInputActions` 交给白鹭动作状态，鼠标和笔使用原生 Pointer 和 Hover，触屏继续使用原生控件。菜单使用 Atlas Label 的实际字形边界，战斗用 `loadTexture` 与 BitmapText 共用 529 个中英文字形。音乐、环境、对白与音效由 `createBrowserAudio` 统一混音，沿用原素材。 · The November 29 pass routes keyboard actions, pointer contacts, hover, text and the existing audio assets through Egret. [输入](src/web-input.mjs) · [字形资料](assets/fonts/README.md) · [音频](src/audio.mjs)
+
+浏览器宿主 `web-page.mjs` 提供画布挂载、焦点、标题和语言等页面元数据、全屏、离开页面及 WebGL 无法启动时的提示。可写存档使用白鹭浏览器存储。浏览器拒绝写入时，会尝试读取用户原有存档。 · The browser shell handles document-level capabilities and access to readable legacy saves when writes are blocked. [浏览器宿主](src/web-page.mjs) · [存档](src/saves.mjs)
+
 在游戏目录运行 · In the game directory:
 
 ```sh

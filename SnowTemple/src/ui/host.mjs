@@ -6,7 +6,7 @@ import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { createUiTester } from '@egret/engine/ui/testing';
 
-export async function createSnowUiHost(worldCanvas,{locale,onError=console.error}={}){
+export async function createSnowUiHost(worldCanvas,{locale,page,onError=console.error}={}){
   const semantics=createUiSemantics();
   let host,closed=false,dirty=true,keyStamp='';
   const overlay=await createWorld3DOverlay(worldCanvas,{
@@ -34,16 +34,18 @@ export async function createSnowUiHost(worldCanvas,{locale,onError=console.error
     const item=semantics.add(definition);owner.use({dispose:()=>item.remove()});requestPublish();return item;
   }
   const register=(set,fn)=>{set.add(fn);return ()=>set.delete(fn);};
-  const focus=()=>overlay.canvas.focus({preventScroll:true});
-  const blurToScene=()=>{keyboard?.focus(undefined);worldCanvas.focus({preventScroll:true});requestPublish();};
+  const focus=()=>page.focus(overlay.canvas);
+  const blurToScene=()=>{keyboard?.focus(undefined);page.focus(worldCanvas);requestPublish();};
   host={
     overlay,game,stage,scope,semantics,keyboard,pointer,hover,combatLayer,menuLayer,canvas:overlay.canvas,worldCanvas,
     tester:createUiTester({semantics,update:publish}),
     setScreenStack(screens){host.tester=createUiTester({semantics,update:publish,screens});},
     metrics(){const screen=game.screen;return {screen,safe:screen.safe,scale:screen.scale,portrait:screen.height>screen.width,
-      touch:(navigator.maxTouchPoints??0)>0,unit:1,tap:48};},
+      touch:page.touch,unit:1,tap:48};},
     addSemantic,requestPublish,publish,track,focus,blurToScene,onError,
-    syncLocale(){const name=locale?.t('风雪山神庙','Snow at the Mountain Temple')??'风雪山神庙';overlay.canvas.setAttribute('aria-label',name);overlay.canvas.lang=locale?.lang==='en'?'en':'zh-CN';requestPublish();},
+    get fullscreen(){return page.fullscreen;},
+    toggleFullscreen:page.toggleFullscreen,onFullscreenChange:page.onFullscreenChange,nextFrame:page.nextFrame,
+    syncLocale(){const name=locale?.t('风雪山神庙','Snow at the Mountain Temple')??'风雪山神庙';page.describe(overlay.canvas,name,locale?.lang==='en'?'en':'zh-CN');requestPublish();},
     registerLayout:fn=>register(layouts,fn),
     registerPainter:fn=>register(painters,fn),
     registerUpdate:fn=>register(updates,fn),

@@ -254,3 +254,9 @@ Android 17、Chrome 157、WebGL2，873×325 CSS 横屏，DPR 2.625，实际 GL �
 | E4 | 切回后声音和计时正常 · Sound and timers right after coming back | 真机 · device | 未运行 · not run |  |
 
 自动项不达标 · Automatic items failing: T2, F1, I1, I3, E2。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
+
+## 2026-11-29 · 白鹭原生输入、文字和音频
+
+- Node 测试 115/115。Edge / Apple M4 Pro / ANGLE Metal 的完整浏览器验收 41/41，覆盖第一回、两阶段首领、重战、存档与读档、转屏、双触点和资源失败恢复。单独验证了键盘移动、右键格挡释放、改键保存后出枪及触屏中英文 HUD 切换。
+- iPhone 15 Pro Max / iOS 27.2.1 / Safari 27.2 真机从竖屏自动切至 932×366。使用真实负数触点 `-2128777034` 进入第一回，触点 `-2128777033` 拖动原生摇杆，角色移动 2.70 个世界单位。验收结束后恢复原方向。
+- 浏览器触屏音频验收确认开场前无音频源，启动后原开场音效、标题配乐和风声循环均由白鹭混音输出。混音波形通过浏览器采样验证。

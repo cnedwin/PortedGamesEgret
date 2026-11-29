@@ -208,6 +208,7 @@ python3 -m http.server 4180      # 模型查看器 · model viewer: /SnowTemple/
 - 雪地与湿青石色调过于接近、坡地远墙悬空、灯火过曝；调整原生 World3D 材质、地形贴合和光照，保留原有模型、关卡和渲染通道。战斗气血、气力、枪意补上具名标识，过场黑边不再遮挡 HUD，页面退出时迟到的输入清理不再访问已销毁的动作控件。 · Refined the existing materials, terrain-following wall, lighting, readable meters and cinematic compositing; late input cleanup no longer calls a disposed action control. Models, levels and rendering passes are unchanged.
 
 - 原 DOM 界面迁为原生 2D 层：标题、战斗 HUD、触屏、设置、枪谱、剧情和结算；新增中英文词表和设置项。原生加载失败页提供重试，角色模型的原有 fallback 保留。详见 [UI-MIGRATION.md](UI-MIGRATION.md)。 · The DOM interface is replaced by the engine's native overlay throughout, with bilingual text and language settings. A native startup failure view provides Retry while retaining the original role fallback.
+- 白鹭 7 接管键鼠和触点输入、文字排版及音频混音。设置依然支持改键、静音及中英切换，战斗文字共用一张原生位图字形图集。 · Egret 7 owns keyboard, mouse and touch routing, text layout and audio mixing. Key remapping, mute and both languages remain available. Combat text shares one native bitmap font atlas. [UI-MIGRATION.md](UI-MIGRATION.md)
 
 - 淡出的屋顶和松树、法阵、脚印、落枪等第一次出现时链接着色器卡顿：先是在加载时把隐藏网格画一帧（`43466ba`、`8e152a4`），引擎 `8b634fe` 之后改用 `renderer.preparePrograms`（`58554b3`）。现用普通弓弦、铜钱网格描述符与 `includeAutoInstancing: true` 准备自动实例化变体，同时保留透明淡出和自带 RGBA 实例颜色的足迹／落枪等请求（ENGINE-NOTES 第 1 条）。 · Late programs stalled on first use; first a hidden frame, then the engine's `preparePrograms`. The current descriptors use ordinary bowstrings and coins with `includeAutoInstancing: true`, preserving translucent fades and the effects' authored RGBA instance requests (item 1).
 - 湿石板倒影要在每次镜像绘制前后切换渲染器的色调映射：改为给镜像单独设色调映射（`58554b3`，ENGINE-NOTES 第 2 条）。 · The mirror switched the renderer's tone mapping around each draw; it now has its own (item 2).
@@ -230,6 +231,6 @@ python3 -m http.server 4180      # 模型查看器 · model viewer: /SnowTemple/
 
 引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `af03b682886e407a87964d663ba1aec5f21f50b3`，由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `af03b682886e407a87964d663ba1aec5f21f50b3`, copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `af03b682886e407a87964d663ba1aec5f21f50b3`, copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
 
-入口 · Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/web/semantics`, `@egret/engine/ui/testing`, `@egret/engine/input`, `@egret/engine/bitmapfont`, `@egret/engine/web/hover`.
+引擎入口的完整清单列在生成的来源文件里。 The generated source file lists the full set of engine entry points. [vendor/SOURCE.md](vendor/SOURCE.md)

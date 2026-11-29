@@ -8,22 +8,29 @@ export const INK={ink:0x0a0f18,panel:0x141d2b,line:0xaa894e,gold:0xe2b866,ivory:
 export const rect=(x,y,width,height)=>({x,y,width,height});
 export const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export const fontScript='Georgia',fontPlain='Arial';
-let measuring;
-function width(text,size,weight,family){
-  measuring??=(typeof OffscreenCanvas==='function'?new OffscreenCanvas(1,1):document.createElement('canvas')).getContext('2d');
-  if(!measuring)return text.length*size;
-  measuring.font=weight+' '+size+'px "'+family+'"';return measuring.measureText(text).width;
+// Estimate line breaks before rasterising. The actual Egret atlas bounds
+// below place and fit every drawn line, including fallback fonts and stroke.
+function width(text,size){
+  let em=0;
+  for(const char of text){
+    if(/\s/u.test(char))em+=.28;
+    else if(/[ilI1.,'!:;|]/u.test(char))em+=.31;
+    else if(/[MW@%&]/u.test(char))em+=.84;
+    else em+=char.codePointAt(0)>=0x2e80?1:.55;
+  }
+  return em*size;
 }
-function wrapWords(text,limit,size,weight,family,wrap){
+const wordParts=/\s+|[\u2e80-\u9fff\uff00-\uffef]|[^\s\u2e80-\u9fff\uff00-\uffef]+/gu;
+function wrapWords(text,limit,size,wrap){
   const lines=[];
   for(const paragraph of String(text).split('\n')){
-    if(!wrap||width(paragraph,size,weight,family)<=limit){lines.push(paragraph);continue;}
+    if(!wrap||width(paragraph,size)<=limit){lines.push(paragraph);continue;}
     let line='';
-    for(const token of paragraph.match(/\s+|[\u2e80-\u9fff\uff00-\uffef]|[^\s\u2e80-\u9fff\uff00-\uffef]+/gu)??[]){
-      if(width(line+token,size,weight,family)<=limit){line+=token;continue;}
+    for(const token of paragraph.match(wordParts)??[]){
+      if(width(line+token,size)<=limit){line+=token;continue;}
       if(line.trim())lines.push(line.trimEnd());line='';
       for(const char of Array.from(token.trimStart())){
-        if(line&&width(line+char,size,weight,family)>limit){lines.push(line);line='';}
+        if(line&&width(line+char,size)>limit){lines.push(line);line='';}
         line+=char;
       }
     }
@@ -31,14 +38,14 @@ function wrapWords(text,limit,size,weight,family,wrap){
   }
   return lines;
 }
-function fitText(text,box,fontSize,min,weight,family,wrap){
+function fitText(text,box,fontSize,min,wrap){
   let lines,height;
   for(let size=fontSize;size>=min;size--){
-    lines=wrapWords(text,Math.max(1,box.width),size,weight,family,wrap);height=size*1.22;
-    if(lines.length*height<=box.height+.5&&lines.every(line=>width(line,size,weight,family)<=box.width+.5))
+    lines=wrapWords(text,Math.max(1,box.width),size,wrap);height=size*1.22;
+    if(lines.length*height<=box.height+.5&&lines.every(line=>width(line,size)<=box.width+.5))
       return {lines,size,height};
   }
-  return {lines:wrapWords(text,Math.max(1,box.width),min,weight,family,wrap),size:min,height:min*1.22};
+  return {lines:wrapWords(text,Math.max(1,box.width),min,wrap),size:min,height:min*1.22};
 }
 function intersect(a,b){
   if(!b)return a;
@@ -90,19 +97,32 @@ export function createSnowKit(host,parent,{scope=host.scope,prefix='snow-ui',sem
     align='left',wrap=true,role='text',id,container=parent,strokeWidth=0,strokeColor:stroke=INK.ink}={}){
     text=String(text??'');if(family===fontScript&&locale?.lang!=='en')family='KaiTi';
     const node=own(new DisplayObjectContainer());node.x=box.x;node.y=box.y;container.addChild(node);
-    const fit=fitText(text,box,size,Math.min(size,min),weight,family,wrap);let live=true;
+    const fit=fitText(text,box,size,Math.min(size,min),wrap);let live=true;
     own({dispose(){live=false;}});
-    fit.lines.forEach((line,index)=>{
-      if(!line)return;
-      const task=host.game.createAtlasLabel({scope,text:line,fontFamily:family,fontSize:fit.size,fontWeight:weight,
-        lineHeight:fit.height,color,strokeWidth:Math.round(strokeWidth*2)/2,strokeColor:stroke,locale:locale?.lang==='en'?'en':'zh'}).then(async atlas=>{
-        if(!live)return;node.addChild(atlas.display);await atlas.ready;if(!live)return;
-        const b=atlas.bounds,dx=align==='center'?(box.width-b.width)/2:align==='right'?box.width-b.width:0;
-        atlas.display.x=dx-b.x;atlas.display.y=(box.height-fit.lines.length*fit.height)/2+index*fit.height+(fit.height-b.height)/2-b.y;
-        host.requestPublish();
-      }).catch(cause=>{if(live)throw cause;});
-      host.track(task);
+    const jobs=fit.lines.map(async line=>{
+      if(!line)return undefined;
+      const atlas=await host.game.createAtlasLabel({scope,text:line,fontFamily:family,fontSize:fit.size,fontWeight:weight,
+        lineHeight:fit.height,color,strokeWidth:Math.round(strokeWidth*2)/2,strokeColor:stroke,locale:locale?.lang==='en'?'en':'zh'});
+      await atlas.ready;
+      return atlas;
     });
+    if(fit.lines.some(Boolean))host.track(Promise.all(jobs).then(atlases=>{
+      if(!live)return;
+      const widest=Math.max(1,...atlases.map(atlas=>atlas?.bounds.width??0));
+      const row=Math.max(fit.height,...atlases.map(atlas=>atlas?.bounds.height??0));
+      const scale=Math.max(.001,Math.min(1,box.width/widest,box.height/(fit.lines.length*row)));
+      const top=(box.height-fit.lines.length*row*scale)/2;
+      atlases.forEach((atlas,index)=>{
+        if(!atlas)return;
+        const {bounds:b,display}=atlas,w=b.width*scale;
+        const dx=align==='center'?(box.width-w)/2:align==='right'?box.width-w:0;
+        display.scaleX=display.scaleY=scale;
+        display.x=dx-b.x*scale;
+        display.y=top+(index*row+(row-b.height)/2-b.y)*scale;
+        node.addChild(display);
+      });
+      host.requestPublish();
+    }).catch(cause=>{if(live)throw cause;}));
     if(role&&text.trim())host.addSemantic({id:id??prefix+':text-'+(++nextLabel),parent:semanticParent,role,
       describe:()=>{const b=intersect(semanticBoundsOf(node),clip?.());return {name:text,bounds:b,hidden:b.height<=0||b.width<=0};}},scope);
     return node;

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {COMBAT_PAGE} from '../src/ui/combat-glyphs.mjs';
 import {test} from 'node:test';
 import '../vendor/node-register.mjs';
 const {createEngine,createAssetType,createAssetRef,createTexture,createImageData2D,DisplayObjectContainer}
@@ -36,21 +38,17 @@ test('combat glyph page contains the complete bilingual vocabulary without per-v
 });
 
 async function fixture(t){
-  const original=globalThis.OffscreenCanvas;
-  // Measurements and pixels in this Node test are synthetic. The real engine
-  // still owns the texture lease, BitmapText nodes, hit testing and semantics.
-  globalThis.OffscreenCanvas=class{
-    constructor(width,height){this.width=width;this.height=height;}
-    getContext(){return{measureText(ch){return{width:/^[\x00-\x7f]$/.test(ch)?28:48,actualBoundingBoxLeft:0,actualBoundingBoxRight:30};},strokeText(){},fillText(){}};}
-  };
   const engine=await createEngine({host:{surface:{},start(){},stop(){},async close(){},setTimeout(){return()=>{};}}});
   const scope=engine.createScope(),combatLayer=scope.use(new DisplayObjectContainer());engine.stage.addChild(combatLayer);
   let screen={width:953,height:354,scale:44/48,safe:{x:0,y:0,width:953,height:354}},
     inputs={stick:[0,0],held:new Set(),edges:[]},layout,uploads=0;
   const semantics=createUiSemantics(),locale=createSnowLocale('zh'),pointer=createPointerInput({engine,scope,width:953,height:354,size:()=>screen,capacity:16}),
     keyboard=createKeyboardInput({engine,scope});
-  const host={scope,combatLayer,pointer,keyboard,semantics,game:{async textureFromCanvas(canvas){
-    uploads++;const type=createAssetType('test-snow-hud-font',()=>true),{width,height}=canvas,
+  const host={scope,combatLayer,pointer,keyboard,semantics,game:{async loadTexture(url){
+    const page=await readFile(new URL(url));
+    assert.equal(page.toString('ascii', 8,16),'WEBPVP8L');
+    const {width,height}=COMBAT_PAGE;
+    uploads++;const type=createAssetType('test-snow-hud-font',()=>true),
       value=createTexture(createImageData2D({width,height,pixels:new Uint8Array(width*height*4)}));
     engine.assets.register(type,{load:async()=>value,dispose:()=>value.dispose()});
     return scope.use(await engine.assets.acquire(createAssetRef(type,'glyphs')));
@@ -63,7 +61,7 @@ async function fixture(t){
   const move=(held,x,y)=>pointer.move(held,{globalX:x,globalY:y,buttons:1,timestamp:++time*10});
   const end=(held,x,y)=>pointer.end(held,{globalX:x,globalY:y,buttons:0,timestamp:++time*10});
   const cancel=held=>pointer.cancel(held,'lostcapture');
-  t.after(async()=>{await engine.dispose();semantics.dispose();if(original===undefined)delete globalThis.OffscreenCanvas;else globalThis.OffscreenCanvas=original;});
+  t.after(async()=>{await engine.dispose();semantics.dispose();});
   const hud=await createCombatHud(host,input,{locale}),game=createGame(7),view={screen:(x,y,z)=>[.5,.5,.9]};
   return{engine,hud,game,view,host,locale,inputs,begin,move,end,cancel,get uploads(){return uploads;},resize(next){screen=next;layout();}};
 }

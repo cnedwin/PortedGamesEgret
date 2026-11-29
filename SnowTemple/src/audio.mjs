@@ -1,4 +1,7 @@
 // The original score and Foley bank are rendered by tools/render-audio.mjs.
+import { encodeWav } from '@egret/engine/kit';
+import { createBrowserAudio } from '@egret/engine/web/audio';
+
 const FILES = new URL('../assets/audio/', import.meta.url);
 const DIALOGUE_TAKE = '20261117';
 const SCENES = {
@@ -75,51 +78,112 @@ function forEvent(event, alternate) {
   }
 }
 
-export function createAudio() {
-  const buffers = new Map();
-  const speechFiles = new Map();
-  const bankRequests = new Map();
-  const banks = new Map();
-  const channels = { music: {}, ambience: {} };
-  const voices = new Set();
-  const lastPlayed = new Map();
-  let context, master, music, ambience, fx, menu, dialogue;
-  let spoken, speechToken = 0;
-  let enabled = true, paused = false, mood = 'road', request = 0;
-  let listenerX = 0, listenerZ = 0, offset = 0;
-  let layoutRequest, layout, pendingUi, duckedUntil = 0;
+const WAVE_HEADER = 44;
 
-  function gain(value, downstream) {
-    const node = context.createGain();
-    node.gain.value = value;
-    node.connect(downstream);
-    return node;
+async function fetchBytes(url) {
+  const response = await fetch(url);
+  return response.ok ? response.arrayBuffer() : null;
+}
+
+/** The Foley renderer packs mono PCM16 WAVs. Copy the requested cue verbatim for the mixer's whole-clip playback. */
+function cueWave(bank, rate, first, frames) {
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(frames) || first < 0 || frames <= 0) return null;
+  const wav = new DataView(bank);
+  const offset = WAVE_HEADER + first * 2, length = frames * 2;
+  if (bank.byteLength < WAVE_HEADER || offset + length > bank.byteLength ||
+      wav.getUint32(0) !== 0x52494646 || wav.getUint32(8) !== 0x57415645 || wav.getUint32(36) !== 0x64617461 ||
+      wav.getUint32(16, true) !== 16 || wav.getUint16(20, true) !== 1 || wav.getUint16(22, true) !== 1 ||
+      wav.getUint32(24, true) !== rate || wav.getUint16(34, true) !== 16 ||
+      wav.getUint32(40, true) !== bank.byteLength - WAVE_HEADER) return null;
+  const samples = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) {
+    const sample = wav.getInt16(offset + i * 2, true);
+    // Invert the encoder's signed PCM scaling so the output preserves every sample.
+    samples[i] = sample / (sample < 0 ? 32768 : 32767);
+  }
+  return encodeWav([samples], rate);
+}
+
+function openMixer() {
+  try {
+    return createBrowserAudio({
+      volume: 0.87,
+      limiter: { threshold: -12, knee: 18, ratio: 4.2, attack: 0.008, release: 0.22 },
+      buses: [
+        { name: 'music', volume: 0.42 },
+        { name: 'ambience', volume: 0.22 },
+        { name: 'effects', volume: 0.83 },
+        { name: 'menu', volume: 0.64 },
+        { name: 'dialogue', volume: 0.96 }
+      ]
+    });
+  } catch (error) {
+    if (error.code !== 'AUDIO_HOST_UNAVAILABLE') throw error;
+    return null;
+  }
+}
+
+export function createAudio() {
+  // Install the engine's gesture handler before the title's first press. A locked mixer can queue loops,
+  // and ordinary cues wait until its native browser adapter reports an unlocked output.
+  const output = openMixer(), mixer = output?.mixer;
+  const tracks = new Map(), clips = new Map(), banks = new Map(), speechFiles = new Map();
+  const voices = new Map(), lastPlayed = new Map();
+  const channels = { music: {}, ambience: {} };
+  const now = () => performance.now() / 1000;
+  let started = false, disposed = false, enabled = true, paused = false, mood = 'road', request = 0;
+  let listenerX = 0, listenerZ = 0, offset = 0;
+  let spoken, speechToken = 0, layoutRequest, pendingUi, duckedUntil = 0;
+  const running = () => !disposed && mixer?.state === 'running';
+
+  function file(name) {
+    return new URL(name, FILES);
   }
 
-  async function load(name) {
-    if (!buffers.has(name)) {
-      const promise = fetch(new URL(name + '.wav', FILES))
-        .then((response) => response.ok ? response.arrayBuffer() : null)
-        .then((bytes) => bytes && context.decodeAudioData(bytes))
-        .catch(() => null);
-      buffers.set(name, promise);
-      promise.then((clip) => {
-        if (!clip && buffers.get(name) === promise) buffers.delete(name);
-      });
+  async function decode(bytes) {
+    if (!bytes || disposed) return null;
+    try {
+      return await mixer.decode(bytes);
+    } catch {
+      // File failure does not disable the other cues or the game.
+      return null;
     }
-    return buffers.get(name);
+  }
+
+  function track(name) {
+    if (!tracks.has(name)) {
+      const entry = { clip: null, users: 0 };
+      entry.ready = fetchBytes(file(name + '.wav')).then(decode, () => null).then((clip) => {
+        entry.clip = clip;
+        if (!clip && tracks.get(name) === entry) tracks.delete(name);
+        return clip ? entry : null;
+      });
+      tracks.set(name, entry);
+    }
+    return tracks.get(name).ready;
+  }
+
+  function releaseUnusedTracks() {
+    if (disposed) return;
+    const wanted = SCENES[mood];
+    for (const [name, entry] of tracks) {
+      if (wanted.includes(name) || entry.users || !entry.clip) continue;
+      entry.clip.release();
+      tracks.delete(name);
+    }
   }
 
   function prepareDialogue(...ids) {
-    if (!enabled) return;
+    if (!mixer || !enabled || disposed) return;
     for (const id of ids) {
       if (speechFiles.has(id)) continue;
       const url = new URL('../assets/dialogue/' + id + '.mp3', import.meta.url);
       url.searchParams.set('take', DIALOGUE_TAKE);
-      const request = fetch(url).then(response => response.ok ? response.arrayBuffer() : null).catch(() => null);
-      const file = { request, clip: null };
-      speechFiles.set(id, file);
-      request.then(bytes => { if (!bytes && speechFiles.get(id) === file) speechFiles.delete(id); });
+      const entry = { bytes: fetchBytes(url).catch(() => null), clip: null };
+      speechFiles.set(id, entry);
+      entry.bytes.then((bytes) => {
+        if (!bytes && speechFiles.get(id) === entry) speechFiles.delete(id);
+      });
     }
   }
 
@@ -133,141 +197,109 @@ export function createAudio() {
   }
 
   async function speak(id) {
-    if (!context || !enabled || paused) return false;
+    if (!started || !enabled || paused || !running()) return false;
     stopDialogue();
-    if (context.state !== 'running') return false;
-    const token = speechToken, scheduled = performance.now();
+    const token = speechToken, scheduled = now();
     prepareDialogue(id);
-    const file = speechFiles.get(id);
-    file.clip ??= file.request.then(bytes => bytes && context.decodeAudioData(bytes.slice(0))).catch(() => {
-      if (speechFiles.get(id) === file) speechFiles.delete(id);
-      return null;
+    const entry = speechFiles.get(id);
+    entry.clip ??= entry.bytes.then(decode).then((clip) => {
+      if (!clip && speechFiles.get(id) === entry) speechFiles.delete(id);
+      return clip;
     });
-    const clip = await file.clip;
-    // A suspended audio clock does not measure time elapsed in the scene.
-    if (!clip || token !== speechToken || !enabled || paused || context.state !== 'running' || performance.now() - scheduled > 550) return false;
-    const source = context.createBufferSource();
-    source.buffer = clip;
-    source.connect(dialogue);
-    source.onended = () => {
-      source.disconnect();
-      if (spoken === source) {
+    const clip = await entry.clip;
+    // Loading late must not play over the next line, even when the output clock stood still.
+    if (!clip || token !== speechToken || !enabled || paused || !running() || now() - scheduled > 0.55) return false;
+    const voice = mixer.play(clip, { bus: 'dialogue' });
+    if (voice.state === 'ended') return false;
+    spoken = voice;
+    mix();
+    voice.ended.then(() => {
+      if (spoken === voice) {
         spoken = null;
         mix();
       }
-    };
-    spoken = source;
-    mix();
-    source.start();
+    });
     return true;
   }
 
   function prepareFoley(name) {
-    if (bankRequests.has(name)) return bankRequests.get(name);
-    layoutRequest ??= fetch(new URL('cues.json', FILES))
+    if (banks.has(name)) return banks.get(name);
+    layoutRequest ??= fetch(file('cues.json'))
       .then((response) => response.ok ? response.json() : null)
       .catch(() => null);
-    const prepared = Promise.all([load(name), layoutRequest]).then(([clip, index]) => {
-      if (!clip || !index?.sampleRate || !index?.cues) {
-        bankRequests.delete(name);
-        if (!index) layoutRequest = null;
-        return;
-      }
-      layout = index;
-      banks.set(name, clip);
-      if (name === 'foley-intro') {
-        if (pendingUi && enabled && context.currentTime - pendingUi.at < 0.75) playUi(pendingUi.action);
-        pendingUi = null;
-      }
-    });
-    bankRequests.set(name, prepared);
+    const prepared = Promise.all([fetchBytes(file(name + '.wav')).catch(() => null), layoutRequest])
+      .then(async ([bank, index]) => {
+        if (!bank || !index?.sampleRate || !index?.cues) {
+          if (!index) layoutRequest = null;
+          return false;
+        }
+        const entries = Object.entries(index.cues).filter(([, cue]) => Array.isArray(cue) && cue[0] === name);
+        const results = await Promise.all(entries
+          .map(async ([cue, [, first, frames]]) => {
+            if (clips.has(cue)) return true;
+            const clip = await decode(cueWave(bank, index.sampleRate, first, frames));
+            if (!clip || disposed) return false;
+            clips.set(cue, clip);
+            return true;
+          }));
+        return results.length > 0 && results.every(Boolean);
+      }).then((allLoaded) => {
+        if (!allLoaded) banks.delete(name);
+        if (name === 'foley-intro') flushPendingUi();
+      });
+    banks.set(name, prepared);
     return prepared;
   }
 
-  function mix() {
-    if (!context) return;
-    const at = context.currentTime;
-    master.gain.setTargetAtTime(enabled ? 0.87 : 0, at, 0.045);
-    ambience.gain.setTargetAtTime(paused ? 0.065 : spoken ? 0.12 : 0.22, at, 0.16);
-    fx.gain.setTargetAtTime(paused ? 0.18 : spoken ? 0.53 : 0.83, at, 0.085);
-    music.gain.cancelScheduledValues(at);
-    music.gain.setTargetAtTime(paused ? 0.15 : spoken ? 0.14 : at < duckedUntil ? 0.19 : 0.42, at, 0.085);
-    if (!paused && !spoken && at < duckedUntil) music.gain.setTargetAtTime(0.42, duckedUntil, 0.18);
+  function mix(at = now()) {
+    if (!mixer || disposed) return;
+    const volume = (bus, target, fade) => {
+      if (bus.volume !== target) bus.setVolume(target, { fade });
+    };
+    const quiet = at < duckedUntil;
+    volume(mixer.master, enabled ? 0.87 : 0, 0.135);
+    volume(mixer.bus('ambience'), paused ? 0.065 : spoken ? 0.12 : 0.22, 0.48);
+    volume(mixer.bus('effects'), paused ? 0.18 : spoken ? 0.53 : 0.83, 0.255);
+    volume(mixer.bus('music'), paused ? 0.15 : spoken ? 0.14 : quiet ? 0.19 : 0.42, quiet || spoken || paused ? 0.255 : 0.54);
   }
 
-  function crossfade(channel, clip, name, destination, duration) {
-    if (!clip || channel.name === name) return;
-    const at = context.currentTime;
-    if (channel.source) {
-      channel.level.gain.cancelScheduledValues(at);
-      channel.level.gain.setTargetAtTime(0, at, duration * 0.24);
-      channel.source.stop(at + duration + 0.05);
-    }
-    const source = context.createBufferSource();
-    const level = gain(0, destination);
-    source.buffer = clip;
-    source.loop = name !== 'end';
-    source.connect(level);
-    level.gain.setTargetAtTime(1, at, duration * 0.20);
-    source.onended = () => {
-      source.disconnect();
-      level.disconnect();
-      if (channel.source === source) channel.source = null;
-    };
-    source.start(at);
-    Object.assign(channel, { source, level, name });
+  function crossfade(bus, entry, name, fade) {
+    const channel = channels[bus];
+    if (!entry || channel.name === name) return;
+    const loop = name !== 'end';
+    const next = bus === 'music'
+      ? mixer.playMusic(entry.clip, { bus, loop, fade })
+      : mixer.play(entry.clip, { bus, loop, fadeIn: fade, whileSilent: 'start' });
+    if (next.state === 'ended') return;
+    if (bus === 'ambience') channel.voice?.stop({ fade });
+    Object.assign(channel, { voice: next, name });
+    entry.users++;
+    next.ended.then(() => {
+      entry.users--;
+      releaseUnusedTracks();
+    });
   }
 
   async function playScene() {
-    if (!context || !enabled) return;
+    if (!mixer || !started || !enabled || disposed) return;
     const token = ++request;
     const battle = mood !== 'title' ? prepareFoley('foley') : null;
     const [piece, weather] = SCENES[mood];
-    const [score, atmosphere] = await Promise.all([load(piece), load(weather)]);
-    if (request !== token || !enabled) return;
-    crossfade(channels.music, score, piece, music, 0.62);
-    crossfade(channels.ambience, atmosphere, weather, ambience, 0.88);
-
-    // Keep the two current buffers and the Foley banks. Fading sources keep their buffers alive.
-    for (const name of buffers.keys()) {
-      if (name !== piece && name !== weather && !name.startsWith('foley')) buffers.delete(name);
+    const [score, atmosphere] = await Promise.all([track(piece), track(weather)]);
+    if (request === token && enabled && !disposed) {
+      crossfade('music', score, piece, 0.62);
+      crossfade('ambience', atmosphere, weather, 0.88);
+      // The title and quick UI bank take priority over the combat bank.
+      if (!battle) prepareFoley('foley');
     }
-    // On normal entry the title and the two-tap UI answer load ahead of the battle bank.
-    if (!battle) prepareFoley('foley');
+    releaseUnusedTracks();
     return battle;
   }
 
-  function resume() {
-    if (context.state === 'running') return Promise.resolve();
-    return context.resume().catch(() => {});
-  }
-
   function start() {
-    if (!context) {
-      const Audio = globalThis.window?.AudioContext ?? globalThis.window?.webkitAudioContext;
-      if (!Audio) return Promise.resolve();
-      try {
-        context = new Audio();
-        const compressor = context.createDynamicsCompressor();
-        compressor.threshold.value = -12;
-        compressor.knee.value = 18;
-        compressor.ratio.value = 4.2;
-        compressor.attack.value = 0.008;
-        compressor.release.value = 0.22;
-        compressor.connect(context.destination);
-        master = gain(enabled ? 0.87 : 0, compressor);
-        music = gain(0.42, master);
-        ambience = gain(0.22, master);
-        fx = gain(0.83, master);
-        menu = gain(0.64, master);
-        dialogue = gain(0.96, master);
-      } catch {
-        context = null;
-        return Promise.resolve();
-      }
-    }
-    // Resuming must begin synchronously in the click/touch handler. Asset decode can finish later.
-    return resume().then(() => enabled ? Promise.all([prepareFoley('foley-intro'), playScene()]) : undefined);
+    if (!mixer || disposed) return Promise.resolve();
+    started = true;
+    return enabled ? Promise.all([prepareFoley('foley-intro'), playScene()]) : Promise.resolve();
   }
 
   function setMood(next) {
@@ -285,7 +317,7 @@ export function createAudio() {
       pendingUi = null;
       return;
     }
-    if (context) return start();
+    if (started) return start();
   }
 
   function setPaused(value) {
@@ -295,94 +327,93 @@ export function createAudio() {
     mix();
   }
 
-  function release(voice) {
-    if (voice.released) return;
-    voice.released = true;
-    voices.delete(voice);
-    voice.source.disconnect();
-    voice.level.disconnect();
-    voice.pan?.disconnect();
-  }
-
   function oneShot(name, amount, priority, event, bus) {
-    if (!layout || !context || !enabled || context.state !== 'running') return;
-    const cue = layout.cues[name];
-    if (!cue) return;
-    const [bank, frame, length] = cue;
-    const buffer = banks.get(bank);
-    if (!buffer) return;
-    const at = context.currentTime;
+    const clip = clips.get(name);
+    if (!clip || !enabled || !running()) return;
+    for (const [voice] of voices) if (voice.state === 'ended') voices.delete(voice);
     if (voices.size >= 12) {
-      let replace;
-      for (const voice of voices) {
-        if (voice.priority < priority && (!replace || voice.priority < replace.priority)) replace = voice;
+      let replace, lowest = priority;
+      for (const [voice, tier] of voices) {
+        if (tier < lowest) {
+          replace = voice;
+          lowest = tier;
+        }
       }
       if (!replace) return;
-      replace.level.gain.setTargetAtTime(0, at, 0.009);
-      replace.source.stop(at + 0.025);
+      replace.stop({ fade: 0.025 });
       voices.delete(replace);
     }
-    const source = context.createBufferSource();
-    source.buffer = buffer;
     const positioned = Number.isFinite(event?.x) && Number.isFinite(event?.z);
     const dx = positioned ? event.x - listenerX : 0;
     const dz = positioned ? event.z - listenerZ : 0;
     const distance = Math.hypot(dx, dz);
     const attenuation = Math.max(priority >= 3 ? 0.61 : 0.25, 1 / Math.sqrt(1 + (distance / 7) ** 2));
-    const level = gain(amount * attenuation, bus);
-    let pan;
-    if (positioned && context.createStereoPanner) {
-      pan = context.createStereoPanner();
-      pan.pan.value = Math.max(-0.64, Math.min(0.64, dx / 18));
-      source.connect(pan).connect(level);
-    } else source.connect(level);
-    const duration = length / layout.sampleRate;
-    const voice = { source, level, pan, priority, until: at + duration + 0.01 };
-    source.onended = () => release(voice);
-    voices.add(voice);
-    source.start(at + 0.004, frame / layout.sampleRate, duration);
+    const pan = Math.max(-0.64, Math.min(0.64, dx / 18));
+    const voice = mixer.play(clip, { bus, volume: amount * attenuation, pan });
+    if (voice.state === 'ended') return;
+    voices.set(voice, priority);
+    voice.ended.then(() => voices.delete(voice));
     if (priority === 3) {
+      const at = now();
       duckedUntil = Math.max(duckedUntil, at + (name === 'warn-danger' ? 0.48 : 0.33));
-      mix();
+      mix(at);
     }
   }
 
   function play(event) {
-    if (!layout || !enabled || paused || context.state !== 'running') return;
-    const at = context.currentTime;
+    if (!enabled || paused || !running()) return;
+    const at = now();
     const gap = MIN_GAP[event.type] ?? 0;
     if (at - (lastPlayed.get(event.type) ?? -Infinity) < gap) return;
     const cue = forEvent(event, offset++ % 2 ? 'a' : 'b');
     if (!cue) return;
     if (gap) lastPlayed.set(event.type, at);
-    oneShot(cue[0], cue[1], cue[2] ?? 1, event, fx);
+    oneShot(cue[0], cue[1], cue[2] ?? 1, event, 'effects');
+  }
+
+  function flushPendingUi() {
+    if (!pendingUi) return;
+    const { action, at } = pendingUi;
+    if (!enabled || now() - at >= 0.75 || mixer.state === 'suspended') pendingUi = null;
+    else if (running() && clips.has('ui-' + action)) {
+      pendingUi = null;
+      oneShot('ui-' + action, UI[action], 4, null, 'menu');
+    }
   }
 
   function playUi(action) {
     const amount = UI[action];
-    if (!amount || !context || !enabled) return;
-    if (!banks.has('foley-intro')) {
-      pendingUi = { action, at: context.currentTime };
-      return;
-    }
-    if (context.state !== 'running') {
-      resume().then(() => oneShot('ui-' + action, amount, 4, null, menu));
-      return;
-    }
-    oneShot('ui-' + action, amount, 4, null, menu);
+    if (!amount || !started || !enabled || disposed || mixer.state === 'suspended') return;
+    if (running() && clips.has('ui-' + action)) oneShot('ui-' + action, amount, 4, null, 'menu');
+    else pendingUi = { action, at: now() };
   }
 
-  function update() {
-    if (!context) return;
-    for (const voice of voices) if (voice.until < context.currentTime) release(voice);
-  }
+  const unsubscribe = mixer?.subscribe(flushPendingUi);
 
   return {
-    start, setMood, setOn, setPaused, play, playUi, update, speak, stopDialogue, prepareDialogue,
-    gong: () => oneShot('gong', 0.53, 2, null, fx),
+    start, setMood, setOn, setPaused, play, playUi, speak, stopDialogue, prepareDialogue,
+    update() {
+      const at = now();
+      if (duckedUntil && at >= duckedUntil) {
+        duckedUntil = 0;
+        mix(at);
+      }
+    },
+    gong: () => oneShot('gong', 0.53, 2, null, 'effects'),
     setListener(x, z) {
       listenerX = x;
       listenerZ = z;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      unsubscribe?.();
+      request++;
+      speechToken++;
+      spoken = pendingUi = null;
+      for (const channel of Object.values(channels)) channel.voice = null;
+      for (const entries of [tracks, clips, banks, speechFiles, voices]) entries.clear();
+      output?.dispose();
     }
   };
 }

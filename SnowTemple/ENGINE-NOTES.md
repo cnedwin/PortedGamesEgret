@@ -86,3 +86,11 @@ written as in part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 - **绕过 · Workaround**：仅移动 Apple WebKit 不使用动态帧率降/升比例，固定该画质允许的 backing scale；其它平台仍使用正式 createDynamicResolution3D，窗口 resize 和固定档位不变。 · Keep the current quality's backing scale only on mobile Apple WebKit, preserving normal resizing, fixed tiers and the regular pacing API on other hosts.
 - **建议 · Proposal**：验证 canvas backing resize 后 WebKit 实际呈现，提供诊断及可恢复动态分辨率的修复。 · Validate actual browser presentation after canvas backing resize and supply a diagnostic and a fix that permits dynamic resolution.
 - **状态 · Status**：关键截图复测通过；固定尺寸可能提高 GPU 像素成本，尚未做真实 iPhone 性能及多 Safari 版本验证。 · Key visual checks pass; potential extra GPU pixel cost, physical iPhone performance and other Safari versions untested.
+
+### 11. 浏览器存储探测会隐藏可读的旧档 · Write probe hides readable saves — 未解决，游戏侧绕过 / open, worked around
+<!-- engine-note: {"id":"SnowTemple#11","status":"open","topic":"browser-save-storage-readable-quota","workaround":["src/saves.mjs"]} -->
+
+- **现象 · What happens**。引擎的 `browserSaveStorage()` 先尝试写入探测键。发生配额错误时，它切到内存，浏览器中的旧档可能依然可读。 · The native adapter switches to memory when the write probe hits quota. Older saves may still be readable.
+- **游戏里 · In the game**。优先使用白鹭浏览器存储。探测未获得持久存储时，保留仍可读的浏览器存档，并沿用已有的旧档迁移和写入失败处理。 · Keep readable existing saves when the native adapter cannot obtain writable storage.
+- **建议 · Suggestion**。独立探测读和写，向调用者报告持久写入失败，同时保留现有内容的读取能力。 · Detect read and write availability independently and retain readable persisted entries.
+- **状态 · Status**。`af03b682` 仍需此处理，单元测试覆盖拒绝写入时的旧档读取。 · Covered by the save regression tests at `af03b682`.

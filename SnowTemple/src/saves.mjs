@@ -1,20 +1,23 @@
 // The player's saves, kept through the engine's save store. Each carries a version, so a later build can
 // bring an older one up to date; one that cannot be read is set aside under "<key>.unread" rather than
 // lost; and a write the browser refuses never throws.
-import { createMemorySaveStorage, createSaveStore } from '@egret/engine/kit';
+import { createSaveStore } from '@egret/engine/kit';
+import { browserSaveStorage } from '@egret/engine/web/kit';
 
 /** Readable browser storage can still carry an older save when writes exceed quota. */
-export function snowSaveStorage(getStorage = () => globalThis.localStorage) {
+export function snowSaveStorage(getStorage) {
+  const storage = browserSaveStorage();
+  if (storage.persistent || !getStorage) return storage;
   try {
-    const storage = getStorage();
-    if (storage) {
-      storage.getItem('');
-      return storage;
+    const readable = getStorage();
+    if (readable) {
+      readable.getItem('');
+      return readable;
     }
   } catch {
     // The page cannot read local storage.
   }
-  return createMemorySaveStorage();
+  return storage;
 }
 
 /** Saves written before they carried a version were the bare data. Wrap such a one as version 1. */
