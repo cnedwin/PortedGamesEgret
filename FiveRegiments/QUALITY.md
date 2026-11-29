@@ -342,10 +342,30 @@ All 23 skill display slots now have different authored fantasy sources; five car
 | PC 反应资源 · Physical PC separate art review | Hit_A、Hit_B、Dizzy、Death_A、Death_B 5/5 有实际模型帧推进；零错误；独立预览而非对战胜负 |
 | 原浏览器验收 · Original browser acceptance | 21/21；指针验收初次超时、独立原样复跑通过；触控、错误重试、可选动画资源失败回退通过 |
 | 截图基准 · Unchanged screenshot baseline | title 0.00%, choose 0.00%, fight 0.44% |
-| 手机实机 · Physical Fold7 | 未跑本候选：ADB 设备列表为空；浏览器触屏验收不代替真机 |
+| 手机实机 · Physical Fold7 | 后续真机完整复验通过；见下节（初次 ADB 列表为空） |
 
 同一路线 PC Edge / RTX 5090 Laptop 1280×800 high，真实设备上自动键鼠操作、指针锁定/恢复、暂停与正常结算通过。873 个后半段样本 p95 4.3 ms、max 4.7 ms、>50 ms 0。23 项逐槽验收另外开启只统计展示来源与进度的 opt-in 诊断，不能当作性能数据；每槽一张截图不等于逐帧人工观感评价。完整待机循环及上下马复跑为独立功能检查。真实设备无授权连接时不把模拟触屏或前一版手机记录当作此候选通过。
 
-Physical PC matched-route timing: 873 later samples, p95 4.3 ms, max 4.7 ms, zero >50 ms. Browser-driven real-device input, not human play ratings. The per-slot diagnostic is opt-in and not used for the matched-route timing. The independent animation art review fixes the development preview's import map; it is not evidence of every response in a normal match. The Fold7 is not listed as an authorized connected device at this run; this is an outstanding release verification gate, not a pass.
+Physical PC matched-route timing: 873 later samples, p95 4.3 ms, max 4.7 ms, zero >50 ms. Browser-driven real-device input, not human play ratings. The per-slot diagnostic is opt-in and not used for the matched-route timing. The independent animation art review fixes the development preview's import map; it is not evidence of every response in a normal match. The phone was unavailable during the initial PC run; the subsequent physical Fold7 verification is recorded below.
 
 质量工具：软件 SwiftShader F1 仍未达标（p95 83.4 ms / 62 帧），L1 1.6 s / 2.7 MB；硬件结果单列。/ Software F1 remains failing while L1 passes; hardware measurements are reported separately. No graphics-quality reduction, altered rules, or updated golden images were used to pass checks.
+
+#### Fold7 实机补充验收 · Physical Fold7 follow-up
+
+同一候选游戏资源、无玩法、数值、判定或时钟改动。Samsung Galaxy Z Fold7 (SM-F966U1), Android Chrome, Adreno 830, WebGL2 high, 411×813 CSS px (DPR 2.625)。自动触控为真实设备的 CDP 注入，不是人工手感评分。原始本地证据含设备隐私，不收入仓库。
+
+| 项目 · Check | 结果 · Result |
+|---|---|
+| 常规完整对局、自然结算 · Normal round | 通过；摇杆越界、松手、多点释放、暂停与恢复，零浏览器错误 |
+| 23 个独立技能 · All 23 unique art sources | 23/23：首轮 21，余 2 保持同一阈值独立复跑通过；真实 UI 输入与独立来源早期 <0.15、晚期 >0.90；23 项均有实拍 |
+| 五种反应 · Five cartoon responses | 5/5 实机独立模型预览帧索引推进并截图；非五种都从实际对局自然触发 |
+| 骑乘 · Rider | 坐姿完整循环 1.000、下马 0.979、再上马 0.985；真实正常自由对决中上马状态确立、暂停恢复及自然结算，零运行/资源错误 |
+| 正常对局内反应 · Natural response observations | Hit_A、Death_A、Death_B、seat:Hit_A；各观察到 >0.98 进度；其它未自然出现的来源由独立模型预览和原 Node 骨架测试覆盖 |
+| 稳定段 · Later frame intervals | 524 samples, p95 16.7 ms, max 16.7 ms, >50 ms 0 |
+| 标题就绪 · Title ready | 1781 ms |
+
+首轮某些动作在其它常规事件期间提前停止。第 1、18 项分别补测到 0.995 和 0.995；第 18 项一次 ADB 调试命令超时，另一次自然状态中止。未改变游戏代码以通过；补测仅减少工具无关等待、保持原阈值和普通输入。一次测试端口占用后换新端口，不覆盖映射。初次骑乘路线因自然对局结束未证实重新上马；改用游戏现有自由对决后完整通过。坐姿、过渡和自然反应均来自真实模型展示，不能把独立预览当作完整逐类对战覆盖。设备已释放占用、撤销自己创建的映射并恢复原保持唤醒状态；首条路线未能恢复之前的内部活动页，随后各专项均归还。无正常操作导致的游戏代码缺陷需要修改。
+
+The normal physical-device round passed. The first all-slot run recorded 21/23 at the original source-progress gate; a separate read-only diagnostic run of the two residual slots completed both without gameplay changes. One ADB timeout and a listener collision were test-transport issues. Initial remount coverage was incomplete where the round ended; an ordinary free duel then observed a full seated cycle, dismount, successful remount, pause/resume, and natural settlement. All five response clips ran on actual hardware in a detached preview; natural match evidence is limited to the sources listed above. Game data and renderer code are unchanged from the previously tested commit.
+
+两条额外正常对局（开启来源诊断）分别观察到 Death_B 与 Death_A，均自然结算、无运行错误。不同角色、诊断开启，不与标准路线性能直接对照：后半段 p95 33.2 ms / 402 与 71 样本，均没有 >50 ms；另一角色开场四秒一次 82.9 ms，未归因。/ Two additional normal instrumented rounds observed both defeat variants and completed with no errors; later p95 33.2 ms, 402 and 71 samples, zero later >50 ms. One opening interval of 82.9 ms in the second role was not attributed; different role and instrumentation are not a matched timing comparison.
