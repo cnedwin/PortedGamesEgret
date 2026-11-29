@@ -6,6 +6,7 @@
 // things that glow, lamps, and snow or rain.
 import { EgretError } from '@egret/runtime';
 import { play } from '../play.js';
+import { playPressOrigin } from '../BrowserPlay.js';
 import { Object3D, Scene3D } from '../../rendering/world3d/Object3D.js';
 import { Mesh3D } from '../../rendering/world3d/Mesh3D.js';
 import { createPerspectiveCamera3D } from '../../rendering/world3d/Camera3D.js';
@@ -633,7 +634,9 @@ export async function createPlay3DSession(options, startFlat, attach) {
         throw invalid('update is a function');
     if (options.canvas !== undefined)
         throw invalid('play3d makes its own canvases');
-    let game, app, creatingApp, surface;
+    let game, 
+    // The flat game the 3D game is made from.
+    flatGame, app, creatingApp, surface;
     let clearing = false, closing = false, generation = 0;
     let disposal;
     const admit = () => {
@@ -865,7 +868,9 @@ export async function createPlay3DSession(options, startFlat, attach) {
         scene.updateWorldMatrices();
         // The picture covers what the window shows, which reaches past the design with fit 'expand'.
         const shown = flat.screen;
-        ray.setFromCamera(((flat.pointer.x - shown.x) / shown.width) * 2 - 1, 1 - ((flat.pointer.y - shown.y) / shown.height) * 2, eye);
+        // A mouse may have moved on since it went down: the ray goes where it was pressed, when the flat game tells it.
+        const at = (flatGame === undefined ? undefined : playPressOrigin(flatGame)) ?? flat.pointer;
+        ray.setFromCamera(((at.x - shown.x) / shown.width) * 2 - 1, 1 - ((at.y - shown.y) / shown.height) * 2, eye);
         let hits;
         try {
             hits = ray.intersect(scene);
@@ -1314,6 +1319,7 @@ export async function createPlay3DSession(options, startFlat, attach) {
                 // The app sets the camera's shape from the canvas before each frame it draws; the angle follows it there.
                 app?.show(scene, eye, { onUpdate: fitEye });
                 surface.show?.(scene, eye);
+                flatGame = given;
                 game = extend(given);
             }
             else

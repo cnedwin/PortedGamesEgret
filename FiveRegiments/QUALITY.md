@@ -20,7 +20,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 7 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 220.8 ms over 43 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 241.6 ms over 39 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
 | L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.6 s to the first playable screen, 2.7 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
@@ -236,3 +236,21 @@ Existing abstract halo/star motifs now unfurl, rotate and settle in the original
 Pre-integration actual-device observations on official engine 7643ea20 (not the final edition): Windows/Edge/RTX5090 Laptop physical route at 1280×800 high, 870 later frames p95 4.3/max 5.7 ms, no >50 ms, normal pointer lock/pause/settlement, 294 expressive and 1800 response display frames aggregated across actors. Fold7 SM-F966U1/Chrome158/Adreno830 physical route at 873×325 high, 530 later frames p95/max16.7 ms, no >50 ms, 158 expressive and 517 response display frames aggregated across actors, normal touch capture/multicontact/pause and settlement, lease restored. These browser/CDP input routes are physical device tests but not human subjective review. The final isolated decorative head expression was added after those local samples; final integrated runs are separate. / 先前本地真机确认角色材质和抽象纹样实际运行，头部细节的最终版将在正式引擎副本上复测。
 
 Local candidate: 262/262 Node tests (latest head refinement); 21 original browser acceptance and unchanged goldens, pointer/touch/error/retry passed before that refinement. Standalone software F1 still fails (220.8ms p95/43 frames), L1 1.6s/2.7 MB; other measured automatic items passed. These are not hardware timings. / 记录未达标的模拟软件指标。
+
+### 正式引擎集成最终验收 · Final official engine integration
+
+Official main `13170e3a0ab1d5620103354950f216e5d777d596`, with #587 merged on 2026-11-29; official vendor 355 files, GLB emitted source equals the engine build and includes the validated bulk-copy path. Same Fold7 high-quality entry route with the existing per-stage queue: previous official 52.195/34.025 ms independent GLB decoder tasks → 39.737/26.760 ms; >50 ms pre-HUD outer renderer-main tasks 1→0. Dispatch 16.285 ms (zero decoder samples); actual pointerup→HUD 374.704 ms, before-go control mark→HUD 1016.7 ms. One comparison each; no claim overall loading time improved. The 165.8 ms first-four-second maximum and other graphics-service/compositor/texture intervals remain; no single engine cause asserted. / #9 specific accessor case resolved; #10 independent graphics gap open.
+
+| Final physical device / 真机 | PC (Edge, RTX5090 Laptop) | Fold7 (Chrome158, Adreno830, official trace) |
+|---|---:|---:|
+| Resolution/quality | 1280×800 / high | 873×325 / high |
+| Later interval samples | 884 | 433 |
+| p95 / max ms | 4.3 / 4.4 | 16.7 / 16.7 |
+| >50 ms later intervals | 0 | 0 |
+| First-four-second virtual clock ratio | 0.8996 | 0.8826 (traced) |
+| Aggregate actual surface animation frames (expressive / response) | 269 / 1806 | 149 / 512 |
+| Normal route | pointer lock/recovery, pause, natural settlement | touches beyond stick, multi-contact, pause, natural settlement |
+
+The actual device screenshots confirm the separate character/ornament/no-overlapping-content presentation operates in match; the PC observed face-covering plate sample is now offset above the original center. This is not a complete human visual or every-skill study. Fold7 trace causes extra overhead; real public untraced route is separately checked. PC/Fold7 use actual physical hardware and browser-generated inputs. Phone lease restored.
+
+262/262 Node, 21/21 original headless acceptance including unchanged golden thresholds (title 0.00%, choose 0.73%, fight 0.44% diff), pointer/touch/error/retry/picture switching and strict project/check-showcase checks passed. No sim directory change. Current software SwiftShader quality F1 still fails, 241.6 ms p95/39 intervals; L1 1.6 s/2.7 MB, other measured automatic checks pass. Do not substitute simulated or CPU timings for hardware. Full campaign, all skill clips, physical gamepad, real speaker/auditory test and other browsers remain untested. / 原全身动作库未整体替换，未测范围如实保留。

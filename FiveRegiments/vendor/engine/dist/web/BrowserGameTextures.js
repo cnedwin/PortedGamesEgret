@@ -3,9 +3,11 @@
 // An image is fetched only when `loadTexture` asks for it, at most four at a time, and decoded by its bytes.
 import { EgretError } from '@egret/runtime';
 import { createAssetRef, createAssetType, createImageData2D, createTexture, isTexture } from '@egret/engine';
+import { admitStaticGraphicsTextureOptions, rasterizeStaticGraphics } from './staticGraphicsTexture.js';
 import { createBrowserTextureProvider } from './image.js';
 import { decodeBrowserImage, sniffBrowserImageFormat } from './BrowserImageTextures.js';
 import { createGameImageAdmission } from './GameImageAdmission.js';
+import { readDetachedGraphicsCapture } from '#egret-textured-frame-state';
 const invalid = () => new EgretError('BROWSER_GAME_OPTIONS_INVALID');
 const whole = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 const MAX_GAME_IMAGE_JOBS = 4;
@@ -121,6 +123,7 @@ export function createGameTextures(engine, scope) {
     // Textures painted in code: each call puts its texture under a key of its own, and its lease ends it.
     const paintedType = createAssetType('egret.browser-game.painted', isTexture), painted = new Map();
     let paintedCount = 0;
+    let staticGraphicsPending = false;
     engine.assets.register(paintedType, {
         async load(ref) {
             const texture = painted.get(ref.id);
@@ -190,6 +193,49 @@ export function createGameTextures(engine, scope) {
                 context.drawImage(source, 0, 0);
             }
             return leasePixels(width, height, context.getImageData(0, 0, width, height).data);
+        },
+        async textureFromStaticGraphics(root, options) {
+            if (staticGraphicsPending)
+                throw new EgretError('STATIC_GRAPHICS_PENDING');
+            staticGraphicsPending = true;
+            try {
+                const extent = admitStaticGraphicsTextureOptions(options);
+                const cancelled = () => scope.signal.aborted || extent.signal?.aborted === true;
+                if (cancelled())
+                    throw new EgretError('STATIC_GRAPHICS_CANCELED');
+                try {
+                    // An action can request preparation during the existing Play update. Capture after its stack returns.
+                    await Promise.resolve();
+                    if (cancelled())
+                        throw new EgretError('STATIC_GRAPHICS_CANCELED');
+                    const capture = readDetachedGraphicsCapture(engine);
+                    if (!capture)
+                        throw new EgretError('FRAME_STAGE_INVALID');
+                    const frame = capture(root, {
+                        width: extent.width,
+                        height: extent.height,
+                        clearAlpha: 0,
+                        outputAlpha: 'premultiplied'
+                    });
+                    const pixels = await rasterizeStaticGraphics(frame, extent, cancelled);
+                    if (cancelled())
+                        throw new EgretError('STATIC_GRAPHICS_CANCELED');
+                    const lease = await leasePixels(extent.pixelWidth, extent.pixelHeight, pixels);
+                    if (cancelled()) {
+                        lease.release();
+                        throw new EgretError('STATIC_GRAPHICS_CANCELED');
+                    }
+                    return lease;
+                }
+                catch (cause) {
+                    if (cancelled() && (!(cause instanceof EgretError) || cause.code !== 'STATIC_GRAPHICS_CANCELED'))
+                        throw new EgretError('STATIC_GRAPHICS_CANCELED', { cause });
+                    throw cause;
+                }
+            }
+            finally {
+                staticGraphicsPending = false;
+            }
         },
         close: () => images.close()
     };

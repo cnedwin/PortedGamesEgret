@@ -260,6 +260,7 @@
     "vendor/engine/dist/web/playActivation.js",
     "vendor/engine/dist/web/playAudio.js",
     "vendor/engine/dist/web/playConfirm.js",
+    "vendor/engine/dist/web/playDialogs.js",
     "vendor/engine/dist/web/playMusic.js",
     "vendor/engine/dist/web/playOverlap.js",
     "vendor/engine/dist/web/playSfx.js",
@@ -267,6 +268,7 @@
     "vendor/engine/dist/web/playTouch.js",
     "vendor/engine/dist/web/playView.js",
     "vendor/engine/dist/web/playViewParagraph.js",
+    "vendor/engine/dist/web/playViewParts.js",
     "vendor/engine/dist/web/playViewScroll.js",
     "vendor/engine/dist/web/playWidgets.js",
     "vendor/engine/dist/web/pointer.js",
@@ -286,6 +288,7 @@
     "vendor/engine/dist/web/sharedWebGL2Options.js",
     "vendor/engine/dist/web/sharedWebGL2Shaders.js",
     "vendor/engine/dist/web/sharedWebGPUOptions.js",
+    "vendor/engine/dist/web/staticGraphicsTexture.js",
     "vendor/engine/dist/web/text.js",
     "vendor/engine/dist/web/view.js",
     "vendor/engine/dist/web/viewParts.js",
@@ -407,7 +410,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "0134e8fe062e44c68b138b30f608f9669aeba7517d0608d6663230df1707ca82",
-  "outputSha256": "198a39081dfaf31f84fab5fe8af5fd31bfc4114dc7d15196d352d77b1e91ed60",
-  "bytes": 1687066
+  "sourceSha256": "f16e827a3a33fbd49e98bc41c7dec10b2ac02c8616198b3f63e7cb84d5131aa3",
+  "outputSha256": "959db75a08d1f4f36c23b5fbb04bb9b5593201ccf8be1a73b06fdcb5079abbef",
+  "bytes": 1698313
 }

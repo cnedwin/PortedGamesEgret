@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (22 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-24 个游戏、291 条笔记：未解决 79，部分解决 27，游戏侧绕过 18，已写入文档 42，已解决 125。
+24 个游戏、291 条笔记：未解决 79，部分解决 26，游戏侧绕过 18，已写入文档 42，已解决 126。
 
-291 notes from 24 games: 79 open, 27 partly resolved, 18 worked around in the game, 42 documented, 125 resolved.
+291 notes from 24 games: 79 open, 26 partly resolved, 18 worked around in the game, 42 documented, 126 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -137,7 +137,6 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `webkit-world3d-canvas-presentation` | TeaHorseRoad#32 WebKit 世界画布未呈现 · WebKit World3D canvas presentation | 未解决 · open |
 | `world3d-attached-interactive-markers` | NineProvinces#11 原生 World3D 投影标记不能直接接入附着式 Play，且没有交互选项 · Native World3D projected markers cannot attach directly to attached Play and have no interactive option | 部分解决 · partly |
 | `world3d-entry-graphics-service-gap` | FiveRegiments#10 首战独立图形服务与调度长间隔 · Independent entry graphics-service and scheduling gaps | 未解决 · open |
-| `world3d-gltf-accessor-copy-cost` | FiveRegiments#9 移动端 glTF accessor 同步复制耗时 · Mobile synchronous glTF accessor copying | 部分解决 · partly |
 | `world3d-native-marker-overlay-batching` | jelly-pandas#9 原生浮字触发整层界面提交 · Animated native markers wake the full overlay | 未解决 · open |
 | `world3d-overlay-frame-tail` | jelly-pandas#8 软件渲染下 3D 与原生叠加层的帧尾延迟 · Frame-tail latency with the native 3D overlay under software rendering | 部分解决 · partly |
 | `world3d-prepare-internal-passes` | FiveRegiments#8 World3D 预热入口尚不覆盖内置场景与后处理通道 · World3D preparation does not yet expose built-in scene and post passes | 未解决 · open |
@@ -150,7 +149,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `82561d6` |
 | [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `94bd70f` |
 | [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `82561d6` |
-| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 10 | 9 | 1 | 0 | 0 | 0 | 0 | `7643ea2` |
+| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 10 | 9 | 0 | 0 | 0 | 1 | 0 | `13170e3` |
 | [FPS](../FPS/ENGINE-NOTES.md) | 17 | 3 | 3 | 0 | 2 | 9 | 0 | `82561d6` |
 | [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `82561d6` |
 | [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 10 | 3 | 2 | 0 | 0 | 5 | 0 | `82561d6` |
