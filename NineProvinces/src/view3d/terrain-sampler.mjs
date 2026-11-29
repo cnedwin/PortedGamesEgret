@@ -1,4 +1,5 @@
 import { sampleTerrainTile } from './terrain-sampling.mjs';
+import { gameFileUrl } from '../launch-paths.mjs';
 
 /**
  * Bridge native terrain request cancellation to a bounded pool of workers.
@@ -45,7 +46,7 @@ export function createTerrainSampler({WorkerClass=globalThis.Worker,workers=1,li
   }
   if(WorkerClass)try{
     for(let i=0;i<workers;i++){
-      const worker=new WorkerClass(new URL('./terrain-worker.mjs',import.meta.url),{type:'module'}),p={worker,busy:null};pool.push(p);
+      const worker=new WorkerClass(gameFileUrl('src/view3d/terrain-worker.mjs'),{type:'module'}),p={worker,busy:null};pool.push(p);
       worker.addEventListener('message',({data})=>{
         if(retired||failed)return;
         const job=p.busy;

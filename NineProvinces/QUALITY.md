@@ -1,5 +1,81 @@
 # 品质验收 · Quality — 九州烽烟 · Nine Provinces Ablaze
 
+## 天下图及冷启动专项 · Realm rendering and cold startup (2026-11-29)
+
+固定已发布基线 `160cab4fe2591a7df1f630ed1206fbf9385dbb96`，引擎 `f990b1f7`。原生单页及交付 A/B 使用同一候选 `94808baf`；只改变诊断开关，无画质、玩法、数据、存档、素材或音频内容变化。 / The fixed public baseline and candidate are identified separately; each isolated A/B uses the same candidate and changes only its diagnostic switch. No gameplay, save, art or audio change is used to speed up the comparison.
+
+| 同条件测量 · Matched measurement | A 原路径 · Old path | B 新路径 · New path |
+|---|---:|---:|
+| RTX 5090 Laptop 原生 2D programPreparation，ms（raw，multi→single） | 1777 / 1910 | 356 / 362 |
+| RTX 标题就绪，ms | 4551 / 4729 | 3088 / 3183 |
+| RTX 实际首点击至配置，ms | 156 / 156 | 143 / 151 |
+| 50 ms 每响应延迟的本地 RTX 标题，ms（raw→ESM） | 9478 / 9450 | 4771 / 4731 |
+| 标题前完成资源（同本地，不含跨边界配乐） | 455 | 25 |
+| 同本地传输量，B | 5,394,591 | 2,165,845 |
+| Fold7 本机四轮 raw→ESM 标题，ms | 1654.2 / 1603.8 | 1409.5 / 1365.6 |
+| Fold7 首次实际 pointerup→配置文字，ms | 33.3 / 35.8 | 51.2 / 33.1 |
+| Fold7 固定机位/移动地图 P95，ms | ≤16.7 | ≤16.7 |
+| SwiftShader 固定洛阳原生三角形提交（435×272，两档空间分批均开启） | 85,408 | 34,534 |
+| 同机位原生颜色 pass GPU median，ms | 23.07 / 23.36 | 21.87 / 21.10 / 21.53 |
+| 同机位整帧 P95，ms | 37.6 / 37.5 | 37.5 / 37.6 / 37.5 |
+| 软件实际地图同路径鼠标拖动，目标位置三角形 | 83,566 | 38,149 |
+| 软件实际拖动窗口 P95，ms | 75.1 / 100.1 | 75.0 / 91.6 |
+
+- 独显实际 P95 4.3 ms 不变；本机固定延迟不是公网链路（HTTP 服务每响应延迟 50 ms，无人工带宽限制），手机本机 ADB loopback 未人工节流。Fold7 四次均有实际触点图、81 个文件指纹、地形 Worker 和 title/realm 配乐实际解码/转换、0 运行时或网络错误、8 个设备状态恢复；首击存在波动，不宣称同步提速。早期设备控制器 ADB snapshot 超时单独记录，后续四次独立成功。 / Real hardware steady P95 is unchanged. The fixed-response delay is local, not CDN timing. Fold7 actual touch, active terrain workers and decoded/transitioned music pass. No claim of faster first clicks or speaker listening.
+- 原生统计及 `measureFrame` 只抽样真实颜色 pass（每 12 次渲染一次，10–11 ready queries per window），不额外绘制或同步阻塞。道路全地图源几何不简化，241,792 个原近路三角形的完整属性字节及绕序多重集一致；桥河远道同样保真。相同软件像素预算的三角形下降59.6%，真实 color median 小幅改善，整帧仍高于标准。单独隐藏地面/自定义地面/环境/UI 的诊断均不用于交付，未降低质量档。 / Native opt-in GPU timers cover actual draw calls, not RAF or additional readback. Road/river/bridge attributes and triangle winding are retained exactly, with native culling of off-screen batches. Whole-frame software performance remains a limitation; no hidden-layer diagnostic is a shipped quality change.
+- 真实公网 PC 基线冷启动标题 5184/5056/11972 ms，Fold7 10726/1796/5724 ms；额外 Fold7 完整二级资源记录（4096 容量）title 5329 ms、452 请求、1,657,042 B gzip/H2 transfer；默认容量250条的早期样本不作图完整性判断。公网波动明显，不能将单次或一次均值当因果加速。 / Public baseline timings varied widely; a complete buffered-resource trial separates actual request counts from truncated observations.
+- 原截图首次候选失败（title 3.91%）：相同开关开/关均有 pending=0 但仅2块地形的错误截图门槛；等待完整60块 footprint 后旧版及候选均为0.40% 差异。后续再次复现，查明本机 Playwright 的 `waitForFunction(async...)` 先对 Promise 对象判断真值而不等待实际布尔值。验收专用 `waitForCompleteTerrain` 显式等待每次 page.evaluate 的结果，并用公开 tileSize/viewDistance/tileAt 验证完整请求范围；未改2%阈值、原截图基线或游戏启动路径。 / Both variants can fail at 3.91% when a screenshot captures the incomplete footprint; the 60-tile map matches to 0.40%. A subsequent recurrence revealed that this Playwright implementation treats an async predicate's Promise as truthy. The test-only awaited evaluation loop checks the actual footprint instead; no baseline, threshold, or player startup change.
+
+### 原生定位专项 · Native marker retention
+
+候选引擎 `87cf50717b59c5f87cacda3af2cb33c80cdbc2a3`，同一软件 browser、同全空间分批、固定 435×272、真实暂停战役和同一可见可点击地名，最终位置、相机和尺寸完全稳定。A/B/B/A 四轮仅切换正式 API 的 `deferredPlacement`，没有隐藏、冻结或跳过标记更新。 / Four matched trials at the identical software resolution and fixed campaign camera, one actual visible interactive marker. The only switch is the native option; all marker work and hit testing remain active.
+
+| 指标 · Measure | 即时定位 A · Immediate | 延后定位 B · Deferred |
+|---|---:|---:|
+| 4 sec native UI submitted | 62 / 61 | 0 / 0 |
+| Native UI backpressure | 5 / 6 | 0 / 0 |
+| Native UI retained | 0 / 0 | 116 / 118 |
+| RAF P95, ms | 91.7 / 91.7 | 37.6 / 37.5 |
+| RAF >50 ms | 61 / 60 | 0 / 0 |
+
+真实鼠标拖动 25.65 map units：两边都达到同一目的地、地图日期不变、无 runtime errors。移动中 UI 有真实提交，P95 有波动；不可把静止提速外推为整场60FPS。首次会话的动态分辨率切换窗单独保留，不纳入上述 matched 表。原游戏正式红测 36 世界帧/33 提交/0 retained → `test/realm-retention-accept.mjs` 真实绿测 36/36 retained/0 提交，位置不变、真实鼠标点击地名、0 错误（5/5）。 / Actual mouse dragging and the resulting map position still work. In-motion rendering and variable frame intervals are reported separately; windows containing dynamic resolution changes are not mixed into the stable measurement. The real red/green test retains the exact marker geometry and real pointer activation.
+
+- 实体 Fold7 候选 87cf（非正式公网）：Android17/Chrome158/Adreno830，平原地名实际82×44 CSS、安全区与顶部 HUD/小地图不重叠；同位置2.5秒 Play152 retained/0 submit、World153 frames、P95/max16.7 ms。点击地名打开城卡，真实拖动/双指后地名位移179.86px并正确重投影，移动窗口11/76次提交、双指另5次 backpressure；自然天下图5秒 P95/max16.7、0>50ms。南皮战场正常开始、暂停、实际转屏保留同 host/battle/clock，退出后从标题读回刘备184年/第30日/平原，存档一致。81/81实际文件校验、0错误、8/8设备状态恢复；title1432.6ms/首触54.4ms，邻近54/74ms长任务保留；真实 Worker/音乐解码正常，不声称已实听。 / The physical candidate test retains a visible interactive marker at the same geometry, redraws during real movement, and preserves the battle clock through actual rotation and campaign save/load. Device and runtime evidence is distinct from final public release.
+
+### 本轮正式发布候选验收 · Current merged-engine acceptance
+
+- 正式引擎 `80bd1ff2d75a49b7cf547ceb28fe376e8680b3c5`，两项引擎修复 [#598](https://github.com/cnedwin/Egret_rebuild/pull/598) 与 [#602](https://github.com/cnedwin/Egret_rebuild/pull/602) 已进入主干，最终严格 M0（[46213942811](https://github.com/cnedwin/Egret_rebuild/actions/runs/46213942811)、[46215179586](https://github.com/cnedwin/Egret_rebuild/actions/runs/46215179586)）均含 Windows 主检查和四分片、Linux/macOS。正式引擎与 ad5089 候选 Git 文件树一致；用官方工具重新生成 vendor 和 28 个 ESM chunk（18 个首屏预加载，2,311,027 B）。637 个源/运行/交付文件逐个 SHA-256 检查，只有 `vendor/SOURCE.md` 和 `bundle/manifest.json` 的版本来源改变，实际运行文件完全一致。 / Both engine fixes are merged, all required CI passed. The exact merged tree matches the tested candidate. The regenerated vendor and launch graph differ only in the provenance over the 637-file fingerprint.
+- 正式版本 Node 304/304、软件浏览器 56/56、保留渲染 5/5、原生键鼠与模拟标准手柄 13/13、原生静态棋盘 8/8、官方普通验收 8/8、严格扫描 227 文件/61 导入/0 findings；百年数值推演累计结果与组合候选完全一致。原标题、设置、战场截图差异 0.28% / 0.44% / 1.02%，不替换基线。 / Formal tests repeat the original gameplay, input, marker, board, ordinary and strict routes plus unchanged simulation outcomes; no screenshot baseline replacement.
+- 字节一致组合版九屏验收：天下图 126/126、战场 54/54，共 180 原图，0 failed/findings/engineWarnings；27 张不裁切联系图逐张复核。短横屏切语言后标题滚动位置、平板布阵下方滚动行部分可见，已对照旧截图确认原有行为；无新安全区或画面回归。这是浏览器尺寸覆盖，不是真机。 / Nine-profile matrix and visual review reveal no new layout or rendering regression. Two pre-existing scroll-viewport clips are retained; emulated screen sizes do not establish physical-device coverage.
+- 正式自动品质工具 `node tools/quality.mjs NineProvinces --no-write --json`（Windows 实际 Chromium/SwiftShader，无独显；原工具 10/5 Mbps、40 ms、CPU ×4）：14/16 自动通过，F1 41.7 ms over 109 frames，仍高于 16.7 ms；L1 5.0 s、2.2 MB，超过 3 s。组合候选 L1 5.1 s / F1 41.7 ms；均如实保留。此工具 `openPage` 默认等 load 后，才由 `settle` 启动计时；不能当成完整导航时间，原版本不同模块加载方式也会改变该计时边界。 / The stock quality checker still fails F1 and L1, with both candidate and merged measurements reported. Its settle clock starts after the default load navigation, not at navigation start; direct matched navigation evidence is separate.
+
+#### 完整导航与慢网 · Full navigation under the stock slow-network profile
+
+同一 Windows SwiftShader、390×844 触屏浏览器，禁用缓存、模拟 10/5 Mbps、40 ms、CPU ×4，同一明文配置、固定旧公开源码与正式新引擎源码（本地 HTTP；非公网实际网络），A/B/B/A 四次独立启动。计时从真实导航开头至标题三个关键文字完成，并实际点击新征程到配置文字就绪。 / Independent four-case cold navigations under the checklist's network/CPU profile, from navigation start instead of the post-load settle interval. Identical quality and route on the same software browser.
+
+| 指标 · Measure | A 旧 · Before | B 正式新 · After |
+|---|---:|---:|
+| 导航至标题，ms · Navigation to title text ready | 11644.2 / 12309.5 | 7136.6 / 7335.5 |
+| loadEventEnd，ms | 7429.0 / 7735.4 | 159.9 / 155.0 |
+| 标题前资源请求 · Ready resource requests | 452 / 452 | 25 / 25 |
+| 传输量（本机未压缩），B · Local transfer | 5,360,149 / 5,360,149 | 2,168,702 / 2,168,702 |
+| 实际首点击至配置，ms · First real click to setup text | 661.6 / 845.5 | 880.1 / 927.9 |
+| 此竖屏机位四秒 RAF P95，ms | 20.9 / 20.9 | 20.9 / 20.9 |
+
+完整首屏平均 11.98→7.24 s（约 -39.6%），但依然不达三秒目标；首击在降速软件环境平均增加约 0.15 s，不宣称该阶段提速。旧静态 import 令 browser load 较晚，新的动态入口令 load 提前，仓库 post-load 数字不能与全导航直接比较。未改共享验收器或指标阈值。四次无错误；本试验不等于实体手机或公网 CDN。 / Full cold navigation improves at the tested profile despite the later first-action samples, and is still slower than three seconds. The load event moves earlier with the dynamic entry, which explains why a post-load timing is not an end-to-end comparison. All measured first-action and steady results remain disclosed.
+
+#### 正式版实际 PC 同条件对照 · Formal PC hardware comparison
+
+Windows Edge RTX 5090 Laptop/ANGLE D3D11 1280×800、高档、禁用缓存，本地 HTTP 无人工限速，旧完整版本对正式 `80bd1ff2` 完整版本 A/B/B/A。 / Complete old-to-merged build, four independent local cold starts, same hardware/quality and real first click.
+
+| 指标 · Measure | 旧 · Before | 新 · After |
+|---|---:|---:|
+| 标题就绪 ms · Title ready | 4707.6 / 4732.7 | 3080.0 / 3239.5 |
+| 实际首点击就绪 ms · First click to setup | 140.0 / 153.2 | 203.1 / 214.2 |
+| 固定地图 4s RAF P95 ms | 4.3 / 4.2 | 4.3 / 4.3 |
+
+均无运行时错误、四窗口各960帧且无 >50ms 帧间隔；平均标题约 -33.1%，首次响应约慢62ms。没有声称首击加速或把 RAF 当作独立 GPU render time。 / The mean title time drops about 33.1%, while the first click is about 62 ms slower. The steady intervals do not represent isolated GPU draw timings; there are no runtime errors or >50 ms intervals in these four windows.
+
 ## 正式主干专项最终验收 · Final merged-engine regression (2026-11-29)
 
 - 正式副本 `f990b1f785282c281fdacdb54db1b85e92d25c83`，引擎 PR [#579](https://github.com/cnedwin/Egret_rebuild/pull/579)、[#582](https://github.com/cnedwin/Egret_rebuild/pull/582)、[#583](https://github.com/cnedwin/Egret_rebuild/pull/583) 已合并；#583 的最终 [M0](https://github.com/cnedwin/Egret_rebuild/actions/runs/46184283110) Windows 四分片及全部必需检查通过。正式官方副本和已测 f02 候选 481 个文件仅 SOURCE.md 不同；123 个游戏运行时源文件和页面/样式字节一致。 / Actual main pin; verified merged PRs and final required CI. The official copy differs from tested f02 only in provenance across 481 files; all 123 game runtime files also match.

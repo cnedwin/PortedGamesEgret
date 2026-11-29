@@ -55,9 +55,9 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
     territoryDirty = false;
   }
   rig.setGround((x, z) => Math.max(0, land.heightAt(x, z)));
-  const waters = createWaters(scene, { quality: app.quality });
+  const waters = createWaters(scene, { quality: app.quality, spatialBatches:performanceOptions?.spatialBatches!==false });
   const ambient = createAmbient(scene, { quality: app.quality });
-  const roads = createRoads(scene);
+  const roads = createRoads(scene,{spatialBatches:performanceOptions?.spatialBatches!==false,nearSpatialBatches:performanceOptions?.nearSpatialBatches!==false});
   const ownerColour = (id) => {
     const s = getState();
     const owner = s?.nodes[id]?.owner;
@@ -494,7 +494,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
     uiHost=await createRealmHost({canvas,uiParent,owner:app,scene,camera,frame,onError,performanceOptions});
     view.uiHost=uiHost;
     app.scope.use(land);app.scope.use(places);
-    mapMarkers=createNativeMapMarkers(uiHost,{camera,sceneCanvas:canvas,onNode:id=>on.tapNode?.(id),onArmy:id=>on.tapArmy?.(id)});
+    mapMarkers=createNativeMapMarkers(uiHost,{camera,sceneCanvas:canvas,deferredPlacement:performanceOptions?.markerPlacement!==false,onNode:id=>on.tapNode?.(id),onArmy:id=>on.tapArmy?.(id)});
     view.mapMarkers=mapMarkers;
     for(const n of Object.values(NODES)){
       const f=FOOTPRINTS[n.id];
