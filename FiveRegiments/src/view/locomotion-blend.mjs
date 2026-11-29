@@ -66,13 +66,13 @@ export function createClosedLocomotionSampler(motion){
 
 export function createLocomotionBlend(){
   const weights=new Float64Array(GAIT_NAMES.length),target=new Float64Array(GAIT_NAMES.length);
-  const out={weights,moving:0};let initialized=false;
+  const out={weights,moving:0};let initialized=false,wasOrdinary=false,settling=false,stopDriver=0;
   return {
     update(fwd,back,left,right,run,movement,dt,ordinary){
       target[0]=fwd*(1-run);target[1]=fwd*run;target[2]=back;target[3]=left;target[4]=right;
       const time=seconds(dt);
       if(!initialized||!ordinary){
-        initialized=true;weights.set(target);out.moving=movement;return out;
+        initialized=true;wasOrdinary=ordinary;settling=false;weights.set(target);out.moving=movement;return out;
       }
       // Keep the last direction during a stop so the standing pose eases out of the current stride.
       if(fwd+back+left+right>0&&time>0){
@@ -80,9 +80,22 @@ export function createLocomotionBlend(){
         for(let i=0;i<weights.length;i++)weights[i]+=(target[i]-weights[i])*mix;
       }
       // The root still follows the logical movement immediately. Only the amount of sampled gait fades.
-      const rate=movement>out.moving?20:22;
-      out.moving+=(movement-out.moving)*(1-Math.exp(-rate*time));
-      if(movement===0&&out.moving<1e-4)out.moving=0;
+      // A continuous ordinary stop uses two critically damped scalar stages: slower
+      // initial release, the same approximate 90% settling time, and no extra pose
+      // storage. Starts and the first frame after any bypass keep the former formula.
+      // No non-neutral pose is retained or blended by this display envelope.
+      if(wasOrdinary&&movement===0&&out.moving>0){
+        if(!settling){settling=true;stopDriver=out.moving;}
+        const q=22*1.7*time,e=Math.exp(-q);
+        out.moving=(out.moving+q*stopDriver)*e;
+        stopDriver*=e;
+      }else{
+        settling=false;
+        const rate=movement>out.moving?20:22;
+        out.moving+=(movement-out.moving)*(1-Math.exp(-rate*time));
+      }
+      wasOrdinary=true;
+      if(movement===0&&out.moving<1e-4){out.moving=0;settling=false;}
       return out;
     }
   };

@@ -188,7 +188,7 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 - 界面布局和按键按公开的按键表和沙盒战争类 PC 游戏的常见布局做，没有对着原作截图逐像素比对；手上没有截图可对，罗盘、名牌、物品栏的样式是自己画的。 · The panels and keys follow published key lists and the usual layout of sandbox-war PC games, not a pixel comparison with screenshots; the compass, nameplates and bar are drawn here.
 - 战马的骨骼里右后腿只有一节骨头，跑起来那条腿只能整条摆动、不能弯膝。马上不能跳、没有马上弓射。 · The horse's rig has a single bone for the right hind leg, so that leg swings without bending. No jumping on horseback, and no mounted archery.
 - 刀路只有四个方向；原作武器面板上的八个方向没有做全。 · Four lines of cut; the original's eight directions are not all made.
-- 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-11-29，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 241.6 ms over 39 frames）。
+- 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-11-29，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 129.2 ms over 55 frames）。
 
 ## 已解决 · Solved
 
@@ -215,7 +215,7 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 
 - 攻城、多人联机、捏脸、装备掉落和建造都没有做，这是一个单人对决 Demo；营寨、投石车、床弩只是场景。 · No sieges, online play, character making, loot or building: this is a single-player duelling demo; the camps and siege engines are scenery.
 - 马上弓射、马的跳跃、八方向刀路。 · Mounted archery, jumping on horseback, eight lines of cut.
-- 出手和技能的动作捕捉：目前只有移动是动作捕捉。 · Motion capture for blows and skills; only movement is captured now.
+- 出手、技能和受击的独立全身动画仍未完整重做；已有移动捕捉素材接入了连续的基础步态与待机衔接。 · Dedicated whole-body skill and reaction animation clips remain incomplete; existing captured locomotion uses continuous neutral gait/idle transitions.
 - 按自己的营调整征途顺序和难度；终局对真人的难度还要在真机上调。 · A road that adapts to the regiment chosen, and tuning the last fight against people on real machines.
 - 脚下贴地、受击方向的布娃娃式倒地。 · Planted feet and directional falls.
 

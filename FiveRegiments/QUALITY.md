@@ -20,7 +20,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 7 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 241.6 ms over 39 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 129.2 ms over 55 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
 | L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.6 s to the first playable screen, 2.7 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
@@ -254,3 +254,53 @@ Official main `13170e3a0ab1d5620103354950f216e5d777d596`, with #587 merged on 20
 The actual device screenshots confirm the separate character/ornament/no-overlapping-content presentation operates in match; the PC observed face-covering plate sample is now offset above the original center. This is not a complete human visual or every-skill study. Fold7 trace causes extra overhead; real public untraced route is separately checked. PC/Fold7 use actual physical hardware and browser-generated inputs. Phone lease restored.
 
 262/262 Node, 21/21 original headless acceptance including unchanged golden thresholds (title 0.00%, choose 0.73%, fight 0.44% diff), pointer/touch/error/retry/picture switching and strict project/check-showcase checks passed. No sim directory change. Current software SwiftShader quality F1 still fails, 241.6 ms p95/39 intervals; L1 1.6 s/2.7 MB, other measured automatic checks pass. Do not substitute simulated or CPU timings for hardware. Full campaign, all skill clips, physical gamepad, real speaker/auditory test and other browsers remain untested. / 原全身动作库未整体替换，未测范围如实保留。
+
+### 实战基础全身动画衔接 · In-match full-body locomotion transitions
+
+引擎仍为正式主干 `13170e3a`。本轮只改现有捕捉动作的普通移动至待机衔接，不调整技能、受击、判定、位置、数值或逻辑时钟。/ The official engine pin and simulation are unchanged. Only neutral captured locomotion-to-idle changes; the existing skill and reaction pose paths are not replaced.
+
+| 捕捉素材离线最大相邻骨骼角差 · Sampled maximum adjacent joint angle | 改前 · Before | 改后 · After |
+|---|---:|---:|
+| 停止首帧上身 · Upper body at first stop frame | 28.45° | 11.48° |
+| 停止首帧下身 · Lower body at first stop frame | 26.68° | 10.83° |
+| 过渡整段上身 · Upper body across stop | 28.45° | 21.78° |
+| 过渡整段下身 · Lower body across stop | 26.68° | 20.09° |
+
+五套捕捉素材、22 个骨骼；按不同步态及相位采样，停止衔接约保持原有落位时间，不新增动作文件。这些是离线姿态数值，不是真机用户感知评分。/ Five captured sets, 22 bones, multiple gaits and phases; settling duration is approximately retained, with no extra animation assets. These are pose-sample measurements, not a player-rated visual score.
+
+另一处次级步态权重渐入实验未纳入提交：完整候选附加指针回归连续三次超时，原发布包与停止衔接单独候选通过。未确定具体因果，不调整原测试或原有玩法来规避。/ A separate secondary gait weight experiment was withdrawn following three timeouts in the existing pointer acceptance of the combined candidate; the released bundle and isolated stop candidate passed. Causality is not established; the original acceptance is retained without weakening it.
+
+| 早期双改动候选，高画质本地真机 · Initial combined candidate only | PC Edge/RTX 5090 Laptop, 1280×800 | Fold7 Chrome/Adreno 830, 873×325 |
+|---|---:|---:|
+| 稳定段样本 · Later intervals | 864 | 344 |
+| p95 / max · ms | 4.3 / 6.1 | 16.7 / 16.7 |
+| >50 ms | 0 | 0 |
+| 开场四秒最大间隔 · First four seconds max | 12.5 ms | 82.8 ms |
+| 观察到的中立 / 移动 / 停止混合帧 · Aggregate neutral/moving/stop blend frames | 4028 / 1416 / 80 | 1157 / 347 / 0 |
+
+可选的 `presentation-profile=1` 计数器仅记录实际普通移动和停止混合的渲染帧；暂停期间计数不变。PC 键鼠与 Fold7 注入触点（有真实设备、非人工操作）均完成一局正常结算，0 控制台错误；手机越界及多点释放、暂停、继续正常，设备归还。Phone's original matched route did not exercise a stationary stop blend; do not interpret it as a complete animation acceptance. No full skill/reaction clip replacement is claimed. The browser's retained opening spike is not attributed to a particular engine subsystem by this sample.
+
+带诊断的停止衔接候选 PC 真机：891 个稳定段样本，p95 4.3 ms，max 8.3 ms，>50 ms 为 0；普通中立/移动/停止混合 3733/1413/58 帧，暂停时计数不变，正常结算，零控制台错误。/ Instrumented stop-only candidate on the same physical PC: 891 later intervals, p95 4.3 ms, max 8.3 ms, no >50 ms; aggregate 3733/1413/58 neutral/moving/stop frames, held while paused, natural settlement and no console error.
+
+带诊断候选单测 266/266；浏览器主验收 21/21、指针锁定、触屏多点、错误重试与画质切换通过；基准图未改（title 0.00%, choose 0.00%, fight 1.46% difference, original thresholds）。/ Instrumented candidate unit and original browser route tests passed with unchanged screenshot thresholds.
+
+带诊断候选 Fold7 专项（不同角色、起步后提前松手）：停止过渡观察值从 0 到 17 帧，实际画面运行；越界和多点释放正常。后续等待暂停界面超时，本专项只能作为动画采样和部分触屏证据，不能算完整一局通过；设备已归还。/ The instrumented phone stop-specific route observed 17 stop-blend frames and passed the joystick release checks but timed out waiting for the later pause screen. This is partial animation/input evidence only, not a complete round pass. The phone lease was restored.
+
+带诊断候选 Fold7 同路线完整复跑已通过：中立/移动/停止混合 938/303/28，越界、多点、暂停、恢复和结算通过，零控制台错误，设备归还。233 个后半段样本，p95 49.7 ms，max 82.9 ms，>50 ms 1；设备热状态 0→1，未证明因果。/ Instrumented phone matched route completes with 28 actual stop-blend frames and all functional checks, but the warmed device's later timing is worse (p95 49.7 ms, max 82.9 ms, one >50 ms). Thermal state increases 0→1. This result is not treated as a performance pass or a proven thermal cause.
+
+再测带诊断候选仍为 p95 49.7 ms（332 样本，max 49.8，热状态 0→0）。随后原发布包公开页/同源本地对照分别为 p95 33.3/33.2 ms、max 66.2/66.3 ms，各有 1 帧超过 50 ms。对齐共同逻辑时间段后差距仍存在；不认定设备发热或诊断代码为已证原因。故撤回仅用于验收的新增计数及其接线，最小发行候选仅保留普通停止插值函数、捕捉姿态回归测试、生成包和文档。
+
+| Fold7 同路线 · Matched Fold7 route | 已发布原包 / Original public | 原包本地 / Original local | 最小候选本地 / Minimal candidate local |
+|---|---:|---:|---:|
+| 后半段样本 / Later samples | 145 | 140 | 218 |
+| p95 / max ms | 33.3 / 66.2 | 33.2 / 66.3 | 33.3 / 66.3 |
+| >50 ms | 1 | 1 | 1 |
+| 玩家功能 / Functional route | 通过 / pass | 通过 / pass | 通过 / pass |
+
+最小候选 265/265 单测。手机真实画质 high、873×325，摇杆越界、多点释放、暂停恢复与正常结算通过；归还设备。对照未观察到明显新增降级，但绝对目标 33 ms 未严格达到，不以此前 16.7 ms 的不同样本为当前表现。/ The minimal candidate restores the measured matched-route cadence near its current controls, with one retained long interval. No statistical proof of cost attribution and no claim of an absolute 33 ms pass.
+
+最小候选 PC：Edge / RTX 5090 Laptop，高画质 1280×800；867 个后半段样本，p95 4.3 ms，max 4.5 ms，无 >50 ms，正常结算、指针锁定/恢复通过。/ Final minimal candidate on the physical PC: 867 later intervals, p95 4.3 ms, max 4.5 ms, no >50 ms, natural settlement and pointer-lock recovery.
+
+最小候选重新跑原浏览器主验收 21/21、指针锁定、触控、错误重试、画质切换，均通过；原基准图差异 0.00% / 0.00% / 1.46%，不修改基准。仓库严格检查、能力矩阵、重复段和展示站检查通过。/ All original browser and strict repository checks pass for the minimal candidate, with unchanged golden images.
+
+质量脚本的 SwiftShader F1 仍失败（129.2 ms p95/55 frames）；L1 1.6 s/2.7 MB。硬件样本另列，不把软件失败记作通过。/ Software F1 still fails; real-device timings are separate.
