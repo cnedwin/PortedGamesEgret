@@ -282,8 +282,8 @@ export const GAMES = [
     summary: { zh: '操纵玄甲、方士或游侠，打过四章与多阶段首领，刷取战利品并精锻行装。', en: 'Fight four chapters and multi-phase bosses as a Vanguard, Ritualist, or Ranger. Find rare loot and forge better gear.' },
     features: [
       {
-        title: { zh: "原生 2D 与 WebGL2", en: "Native 2D and WebGL2" },
-        description: { zh: "白鹭浏览器游戏统一帧循环和画布缩放，桌面与触屏都能玩。", en: "Egret’s browser game runs the loop and scales the canvas for desktop and touch." },
+        title: { zh: "同画布原生界面", en: "Native UI on the game canvas" },
+        description: { zh: "标题、存档、职业选择和战斗控件由白鹭 Play 绘制，与 2D 场景共享画布。转屏时原地重排，静止画面按需提交。", en: "Egret Play draws the title, saves, profession chooser and combat controls on the scene canvas. Rotation reflows it in place and settled screens draw on demand." },
         source: 'src/main.mjs',
       },
       {

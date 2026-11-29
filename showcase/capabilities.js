@@ -361,6 +361,10 @@ export const MATRIX = {
    "label": "@egret/engine/ui",
    "games": [
     {
+     "game": "FengshenChronicle",
+     "file": "FengshenChronicle/src/native-combat-hud.mjs"
+    },
+    {
      "game": "FiveRegiments",
      "file": "FiveRegiments/src/hud.mjs"
     },
@@ -448,7 +452,7 @@ export const MATRIX = {
    "games": [
     {
      "game": "FengshenChronicle",
-     "file": "FengshenChronicle/src/native-rpg-ui.mjs"
+     "file": "FengshenChronicle/src/main.mjs"
     },
     {
      "game": "FivePhases",
@@ -483,7 +487,7 @@ export const MATRIX = {
    "games": [
     {
      "game": "FengshenChronicle",
-     "file": "FengshenChronicle/src/native-rpg-ui.mjs"
+     "file": "FengshenChronicle/src/main.mjs"
     },
     {
      "game": "FivePhases",
@@ -955,10 +959,6 @@ export const MATRIX = {
    "label": "@egret/engine/web/game",
    "games": [
     {
-     "game": "FengshenChronicle",
-     "file": "FengshenChronicle/src/main.mjs"
-    },
-    {
      "game": "MechanismCity",
      "file": "MechanismCity/src/main.mjs"
     },
@@ -1124,7 +1124,7 @@ export const MATRIX = {
     },
     {
      "game": "FengshenChronicle",
-     "file": "FengshenChronicle/src/native-rpg-ui.mjs"
+     "file": "FengshenChronicle/src/main.mjs"
     },
     {
      "game": "FivePhases",
@@ -1282,7 +1282,7 @@ export const MATRIX = {
     },
     {
      "game": "FengshenChronicle",
-     "file": "FengshenChronicle/src/native-rpg-ui.mjs"
+     "file": "FengshenChronicle/src/main.mjs"
     },
     {
      "game": "FivePhases",

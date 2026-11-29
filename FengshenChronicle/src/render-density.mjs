@@ -10,6 +10,16 @@ export function worldPixelRatio(logical, css, dpr = 1) {
   return Math.max(1, Math.min(2.5, budget, Math.max(Math.min(device, 2), target)));
 }
 
+export function sharedWorldPixelRatio(logical, css, dpr = 1) {
+  // The same Play canvas survives a turn. Reserve room for the wider Safari
+  // viewport, including landscape browser chrome on modern phones.
+  const w = positive(css.width), h = positive(css.height);
+  const aspect = Math.max(2.9, w / h, h / w);
+  const widest = 540 * Math.ceil(540 * aspect);
+  const budget = Math.floor(Math.sqrt(3_500_000 / widest) * 100) / 100;
+  return Math.max(1, Math.min(worldPixelRatio(logical, css, dpr), budget));
+}
+
 export function rpgDensity(landscape, portrait, css, dpr = 1) {
   const base = css.width < css.height ? portrait : landscape;
   const fit = fitOf(base, css);

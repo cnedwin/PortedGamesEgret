@@ -19,6 +19,17 @@ const JADE_LIGHT = createSharedMaterial2D({ light: [.68, 1, .85, 1], blend: 'scr
 const TEAL_LIGHT = createSharedMaterial2D({ light: [.12, .86, 1, 1], dark: [.01, .18, .3], blend: 'screen' });
 const MARCH_BOOT = createSharedMaterial2D({ light: [1, .86, .65, 1], dark: [.045, .018, .005] });
 const FX_LIMIT = 76;
+
+// Keep non-depth decorations ahead of the sorted sprites. Working from the
+// back preserves the settled suffix, so a stable order writes no tree edges.
+export function commitDepthOrder(lane, depth) {
+  const first = lane.numChildren - depth.length;
+  for (let i = depth.length - 1; i >= 0; i--) {
+    const index = first + i, node = depth[i].node;
+    if (lane.getChildAt(index) !== node) lane.setChildIndex(node, index);
+  }
+}
+
 const FX_FALLBACKS = {
   'fx-cut': 'slash', 'fx-impact': 'impact', 'fx-spark': 'impact', 'fx-splinter': 'dust',
   'fx-brush': 'dust', 'fx-dust': 'dust', 'fx-ringtrail': 'ring', 'fx-ringreturn': 'ring',
@@ -919,7 +930,7 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     updateGatherables(state, depth);
     updateAmbient(dt, depth);
     depth.sort((a, b) => a.y - b.y || a.id.localeCompare(b.id));
-    for (const entry of depth) depthLane.setChildIndex(entry.node, depthLane.numChildren - 1);
+    commitDepthOrder(depthLane, depth);
     updateArtifact(state, dt);
     updateProjectiles(state);
     const elder = MAPS[activeMap].npcs.find(npc => npc.id === 'elder');
