@@ -9,7 +9,7 @@ import {useFixedWorldResolution,automaticWorldResolution} from './canvas-policy.
 export async function createRealmRenderer(canvas,{quality:requested}={}) {
   if(requested&&requested!=='auto'&&!Object.hasOwn(WORLD3D_QUALITY_PRESETS,requested))throw new World3DError('WORLD3D_INPUT_INVALID','quality');
   const automatic=!requested||requested==='auto';
-  const software=automatic&&isSoftwareRendered3D(canvas.ownerDocument);
+  const software=isSoftwareRendered3D(canvas.ownerDocument);
   let quality=automatic?pickWorld3DQuality({softwareRenderer:software}):requested;
   const preset=WORLD3D_QUALITY_PRESETS[quality],asked=pickWorld3DBackend();
   let backend='webgl2';
@@ -31,7 +31,7 @@ export async function createRealmRenderer(canvas,{quality:requested}={}) {
   apply();
   let host,close;
   return {
-    renderer,backend,fellBack:asked==='webgpu'&&backend==='webgl2',
+    renderer,backend,softwareRenderer:software,fellBack:asked==='webgpu'&&backend==='webgl2',
     get quality(){return quality;},get resolutionScale(){return resolution?.scale??1;},
     get engine(){return host?.game.engine;},get scope(){return host?.game.scope;},get view(){return host?.view;},
     setQuality(next){if(!Object.hasOwn(WORLD3D_QUALITY_PRESETS,next))throw new World3DError('WORLD3D_INPUT_INVALID','quality');quality=next;apply();resolution=makeResolution(false);},

@@ -1,9 +1,9 @@
-// 草木：每块地加载时，按 sim/land.mjs 的林地浓淡撒树——北方多松柏，南方多阔叶，高处是针叶林；每块地每种树一个
-// 实例网格，远了不画，画质低时树少一半。树避开水、路、城墙和陡崖。
+// 草木：每块地加载时，按 sim/land.mjs 的林地浓淡撒树——北方多松柏，南方多阔叶，高处是针叶林；每块地每种树原始实例组
+// 保留原距离/LOD；软件渲染细分原实例组，不改数量或颜色。树避开水、路、城墙和陡崖。
 // Trees: as each tile of land comes in, trees are scattered by the woodland of sim/land.mjs — pines and cypresses in the
-// north, broadleaves in the south, conifers on the heights; one instanced mesh per kind of tree per tile, not drawn when
-// far, and half as many at low quality. Trees keep off water, roads, walls and cliffs.
-import { InstancedMesh3D, createConeGeometry3D, createCylinderGeometry3D, createCustomShader3D, createGeometryBuilder3D, createIcosahedronGeometry3D, createStandardMaterial3D, mat4Compose, quatFromEuler } from '@egret/engine/world3d';
+// north, broadleaves in the south, conifers on the heights. The original per-kind tile instances retain their distance and LOD;
+// software rendering splits those batches without changing instance data. Trees keep off water, roads, walls and cliffs.
+import { InstancedMesh3D, Object3D, createConeGeometry3D, createCylinderGeometry3D, createCustomShader3D, createGeometryBuilder3D, createIcosahedronGeometry3D, createStandardMaterial3D, frustumIntersectsSphere, mat4Compose, quatFromEuler } from '@egret/engine/world3d';
 import { landAt, noise } from '../sim/land.mjs';
 import { TILE } from './terrain.mjs';
 
@@ -75,8 +75,86 @@ vec4 customFragment(vec4 color, vec3 wp, vec3 normal, vec2 uv) {
   return vec4(c, color.a);
 }`;
 
+// A tile/species still selects exactly the original mixed-order prefix. Split
+// just its instance stream into tighter native bounds, never resample trees
+// or thin each cell independently. The hidden source is also an exact native
+// witness for the original whole-batch distance rule, which excludes shadows
+// as well as colour draws. Its matrices never need a GPU upload.
+function spatialFlora(source, cellSize) {
+  const root = new Object3D(), cells = new Map(), batches = [];
+  root.userData = { ...source.userData, landscape: 'flora-group' };
+  for (let i = 0; i < source.capacity; i++) {
+    const o = i * 16, data = source.instanceMatrices;
+    const key = Math.floor(data[o + 12] / cellSize) + ',' + Math.floor(data[o + 14] / cellSize);
+    let indices = cells.get(key);
+    if (!indices) cells.set(key, indices = []);
+    indices.push(i);
+  }
+  // Keep the native source unchanged when there is no useful split.
+  if (cells.size <= 1) return null;
+  for (const indices of cells.values()) {
+    const mesh = new InstancedMesh3D(source.geometry, source.material, indices.length);
+    mesh.userData = { ...source.userData };
+    mesh.instanceColors = new Float32Array(indices.length * source.instanceColorSize);
+    for (let i = 0; i < indices.length; i++) {
+      const j = indices[i], c = source.instanceColorSize;
+      mesh.instanceMatrices.set(source.instanceMatrices.subarray(j * 16, j * 16 + 16), i * 16);
+      mesh.instanceColors.set(source.instanceColors.subarray(j * c, j * c + c), i * c);
+    }
+    mesh.instanceVersion++;
+    mesh.pickable = source.pickable;
+    mesh.receiveShadow = source.receiveShadow;
+    mesh.layers = source.layers;
+    mesh.renderOrder = source.renderOrder;
+    // Distance admission belongs to the original aggregate bounds below,
+    // not to the smaller cell bounds. The native renderer still culls each
+    // cell against its actual camera/light frusta.
+    mesh.cullDistance = Infinity;
+    batches.push({ mesh, indices });
+    root.addChild(mesh);
+  }
+  source.userData = { ...source.userData, landscape: 'flora-source' };
+  source.visible = false;
+  root.addChild(source);
+  let count = -1, geometry, casts;
+  return {
+    root,
+    sync() {
+      if (count === source.count && geometry === source.geometry && casts === source.castShadow) return false;
+      count = source.count;
+      geometry = source.geometry;
+      casts = source.castShadow;
+      for (const { mesh, indices } of batches) {
+        // The indices are in the original prefix order. Find its exact end
+        // within this cell without rewriting the static instance arrays.
+        let lo = 0, hi = indices.length;
+        while (lo < hi) {
+          const at = (lo + hi) >>> 1;
+          if (indices[at] < count) lo = at + 1;
+          else hi = at;
+        }
+        mesh.geometry = geometry;
+        mesh.count = lo;
+        mesh.visible = lo > 0;
+        mesh.castShadow = casts;
+      }
+      root.visible = count > 0;
+      return true;
+    },
+    cull(camera) {
+      if (!count) { root.visible = false; return; }
+      source.updateWorldMatrix();
+      const bounds = source.worldBoundingSphere, eye = camera.matrixWorld;
+      const inRange = bounds[3] < 0 || Math.hypot(bounds[0] - eye[12], bounds[1] - eye[13], bounds[2] - eye[14]) - bounds[3] <= source.cullDistance;
+      // The old distance check applies to both passes, but the view frustum
+      // cannot discard off-camera shadow casters. Leave those to the engine.
+      root.visible = inRange && (casts || !source.frustumCulled || bounds[3] < 0 || frustumIntersectsSphere(camera.frustum, bounds));
+    }
+  };
+}
+
 /** Woods on the tiles of `land`. Returns `onTile(tile, loaded)` for the stream to call. */
-export function createFlora(scene, { quality = 'medium' } = {}) {
+export function createFlora(scene, { quality = 'medium', spatialBatches = true, spatialCellSize = quality === 'low' ? 16 : 32 } = {}) {
   const kinds = [...(quality === 'low' ? [plainPine(), plainBroadleaf()] : [pine(), broadleaf()]), reeds()];
   const proxies = [distantTree(true), distantTree(false)];
   const material = createStandardMaterial3D({ vertexColors: true, roughness: 0.9, metallic: 0, flatShading: true });
@@ -85,6 +163,14 @@ export function createFlora(scene, { quality = 'medium' } = {}) {
   const reach = quality === 'low' ? 85 : quality === 'medium' ? 170 : 220;
   const byTile = new Map();
   const stats = { nearTiles: 0, farTiles: 0, trees: 0, reeds: 0, triangles: 0 };
+  // The spatial groups are retained scene nodes. Exact equality only: a
+  // stationary map does not need to write the same LODs or recull unchanged
+  // parents; any tile, LOD, camera, projection, or scene transform change
+  // admits the original work immediately.
+  let topologyDirty = true, cullDirty = true;
+  let lastX, lastZ, lastDistance, lastForce;
+  let cullValid = false, cullSceneVersion = -1;
+  const previousFrustum = new Float32Array(24), previousEye = new Float32Array(3);
   const enterDetail = quality === 'low' ? 83 : 118;
   const sample = {},
     m = new Float32Array(16),
@@ -137,14 +223,19 @@ export function createFlora(scene, { quality = 'medium' } = {}) {
       mesh.castShadow = kind !== 2 && quality !== 'low';
       mesh.receiveShadow = true;
       mesh.pickable = false;
-      scene.addChild(mesh);
-      meshes.push({ mesh, kind, count: n });
+      const spatial = spatialBatches ? spatialFlora(mesh, spatialCellSize) : null;
+      scene.addChild(spatial?.root ?? mesh);
+      meshes.push({ mesh, kind, count: n, spatial });
     });
     byTile.set(tile, { meshes, near: false, x: x0 + TILE / 2, z: z0 + TILE / 2 });
+    topologyDirty = cullDirty = true;
   }
   return {
     stats,
     update(view, forceDetail = false) {
+      if (spatialBatches && !topologyDirty && view.x === lastX && view.z === lastZ && view.d === lastDistance && forceDetail === lastForce) return;
+      topologyDirty = false;
+      lastX = view.x; lastZ = view.z; lastDistance = view.d; lastForce = forceDetail;
       stats.nearTiles = stats.farTiles = stats.trees = stats.reeds = stats.triangles = 0;
       for (const record of byTile.values()) {
         const metric = Math.hypot(record.x - view.x, record.z - view.z, view.d);
@@ -152,16 +243,35 @@ export function createFlora(scene, { quality = 'medium' } = {}) {
         record.near = near;
         if (near) stats.nearTiles++;
         else stats.farTiles++;
-        for (const { mesh, kind, count } of record.meshes) {
+        for (const { mesh, kind, count, spatial } of record.meshes) {
           mesh.geometry = near || kind === 2 ? kinds[kind] : proxies[kind];
           mesh.count = near ? count : kind === 2 ? 0 : Math.max(1, Math.floor(count * 0.36));
-          mesh.visible = mesh.count > 0;
           mesh.castShadow = near && kind !== 2 && quality !== 'low';
+          if (spatial) {
+            if (spatial.sync()) cullDirty = true;
+          }
+          else mesh.visible = mesh.count > 0;
           if (kind === 2) stats.reeds += mesh.count;
           else stats.trees += mesh.count;
           stats.triangles += mesh.count * mesh.geometry.drawCount / 3;
         }
       }
+    },
+    // Run after the final camera pose (including battle reframing). No
+    // second clock or approximate cull radius is introduced.
+    cull(camera) {
+      if (!spatialBatches) return;
+      camera.updateViewMatrices();
+      scene.updateWorldMatrix();
+      const eye = camera.matrixWorld, frustum = camera.frustum;
+      const same = cullValid && !cullDirty && scene.worldVersion === cullSceneVersion &&
+        eye[12] === previousEye[0] && eye[13] === previousEye[1] && eye[14] === previousEye[2] &&
+        frustum.every((value, i) => value === previousFrustum[i]);
+      if (same) return;
+      for (const record of byTile.values()) for (const { spatial } of record.meshes) spatial?.cull(camera);
+      previousEye[0] = eye[12]; previousEye[1] = eye[13]; previousEye[2] = eye[14];
+      previousFrustum.set(frustum);
+      cullSceneVersion = scene.worldVersion; cullValid = true; cullDirty = false;
     },
     setSeason(season) {
       material.shader.uniforms.set([1 + season.autumn * 1.25 + season.spring * 0.08, 1 - season.autumn * 0.24 + season.spring * 0.12, 1 - season.autumn * 0.58, season.winter]);
@@ -169,10 +279,11 @@ export function createFlora(scene, { quality = 'medium' } = {}) {
     onTile(tile, loaded) {
       if (loaded) plant(tile);
       else {
-        for (const { mesh } of byTile.get(tile)?.meshes ?? []) {
-          scene.removeChild(mesh);
+        for (const { mesh, spatial } of byTile.get(tile)?.meshes ?? []) {
+          scene.removeChild(spatial?.root ?? mesh);
         }
         byTile.delete(tile);
+        topologyDirty = cullDirty = true;
       }
     }
   };

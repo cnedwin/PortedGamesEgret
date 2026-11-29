@@ -11,3 +11,10 @@ export function automaticWorldResolution({software=false,automatic=false,fixed=f
   if(fixed)return null;
   return software&&automatic?{min:.34,max:.50,step:.08,lowFps:45,highFps:57,downAfter:.65,upAfter:6}:{};
 }
+
+/** Software rasterization benefits from finer native instance culling; on GPU
+ * paths extra draw calls can cost more than the saved triangles. Keep the
+ * original hardware batches by default (including mobile and WebGPU). */
+export function useSpatialFlora({softwareRenderer=false,backend,requested}={}) {
+  return typeof requested==='boolean'?requested:backend==='webgl2'&&softwareRenderer===true;
+}
