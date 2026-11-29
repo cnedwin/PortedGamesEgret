@@ -1,0 +1,262 @@
+{
+  "method": "One physical Safari WebDriver session. DeviceCtl changed the orientation and Safari supplied each pointer ID for a trusted touchscreen gesture.",
+  "baseline": {
+    "date": "2026-11-29T20:06:00.560433+08:00",
+    "device": "iPhone 15 Pro Max",
+    "ios": "27.2.1",
+    "browser": "Safari 27.2",
+    "engine": "82561d6338a805f0e0459a2d5d42a284f9385b30",
+    "seedSample": -2024516202,
+    "portrait": {
+      "visible": true,
+      "w": 430,
+      "landscape": false,
+      "visual": [
+        430,
+        775
+      ],
+      "h": 775
+    },
+    "landscape": {
+      "visible": true,
+      "w": 932,
+      "landscape": true,
+      "visual": [
+        932,
+        366
+      ],
+      "h": 366
+    },
+    "departure": {
+      "control": "出发 新的旅程",
+      "rawId": -2024516201,
+      "raw": [
+        {
+          "target": "CANVAS",
+          "x": 201,
+          "pointerType": "touch",
+          "id": -2024516201,
+          "y": 224,
+          "type": "pointerdown",
+          "overlay": true,
+          "trusted": true
+        },
+        {
+          "target": "CANVAS",
+          "x": 201,
+          "pointerType": "touch",
+          "id": -2024516201,
+          "y": 224,
+          "type": "pointerup",
+          "overlay": true,
+          "trusted": true
+        }
+      ],
+      "engine": [],
+      "durationMs": 110
+    },
+    "afterDeparture": {
+      "renderer": "WebGL2Renderer3D",
+      "state": "title",
+      "paused": false,
+      "distance": 30.002440095086182
+    }
+  },
+  "candidate": {
+    "date": "2026-11-29T20:07:16.472848+08:00",
+    "device": "iPhone 15 Pro Max",
+    "ios": "27.2.1",
+    "browser": "Safari 27.2",
+    "engine": "af03b682886e407a87964d663ba1aec5f21f50b3",
+    "portrait": {
+      "visible": true,
+      "w": 430,
+      "landscape": false,
+      "visual": [
+        430,
+        775
+      ],
+      "h": 775
+    },
+    "landscape": {
+      "visible": true,
+      "w": 932,
+      "landscape": true,
+      "visual": [
+        932,
+        366
+      ],
+      "h": 366
+    },
+    "departure": {
+      "control": "出发 新的旅程",
+      "rawId": -2024516200,
+      "raw": [
+        {
+          "target": "CANVAS",
+          "x": 201,
+          "pointerType": "touch",
+          "id": -2024516200,
+          "y": 224,
+          "type": "pointerdown",
+          "overlay": true,
+          "trusted": true
+        },
+        {
+          "target": "CANVAS",
+          "x": 201,
+          "pointerType": "touch",
+          "id": -2024516200,
+          "y": 224,
+          "type": "pointerup",
+          "overlay": true,
+          "trusted": true
+        }
+      ],
+      "engine": [
+        {
+          "reason": null,
+          "x": 329.09880229476295,
+          "id": null,
+          "delivered": null,
+          "hasTarget": true,
+          "y": 367.21311475409834,
+          "kind": "begin"
+        },
+        {
+          "reason": null,
+          "x": 329.09880229476295,
+          "id": null,
+          "delivered": true,
+          "hasTarget": true,
+          "y": 367.21311475409834,
+          "kind": "end"
+        }
+      ],
+      "durationMs": 110,
+      "state": "opening"
+    },
+    "skip": {
+      "control": "跳过开场",
+      "rawId": -2024516199,
+      "raw": [
+        {
+          "target": "CANVAS",
+          "x": 812,
+          "pointerType": "touch",
+          "id": -2024516199,
+          "y": 311,
+          "type": "pointerdown",
+          "overlay": true,
+          "trusted": true
+        },
+        {
+          "target": "CANVAS",
+          "x": 812,
+          "pointerType": "touch",
+          "id": -2024516199,
+          "y": 311,
+          "type": "pointerup",
+          "overlay": true,
+          "trusted": true
+        }
+      ],
+      "engine": [
+        {
+          "reason": null,
+          "x": 1330.7394907236555,
+          "id": null,
+          "delivered": null,
+          "hasTarget": true,
+          "y": 509.8360655737705,
+          "kind": "begin"
+        },
+        {
+          "reason": null,
+          "x": 1330.7394907236555,
+          "id": null,
+          "delivered": true,
+          "hasTarget": true,
+          "y": 509.8360655737705,
+          "kind": "end"
+        }
+      ],
+      "durationMs": 110,
+      "state": "drive"
+    },
+    "beforeThrottle": {
+      "renderer": "WebGL2Renderer3D",
+      "state": "drive",
+      "paused": false,
+      "distance": 29.985413659610607
+    },
+    "throttle": {
+      "control": "油门 Throttle",
+      "rawId": -2024516198,
+      "raw": [
+        {
+          "target": "CANVAS",
+          "x": 823,
+          "pointerType": "touch",
+          "id": -2024516198,
+          "y": 293,
+          "type": "pointerdown",
+          "overlay": true,
+          "trusted": true
+        },
+        {
+          "target": "CANVAS",
+          "x": 823,
+          "pointerType": "touch",
+          "id": -2024516198,
+          "y": 293,
+          "type": "pointerup",
+          "overlay": true,
+          "trusted": true
+        }
+      ],
+      "engine": [
+        {
+          "reason": null,
+          "x": 1348.7723018083,
+          "id": null,
+          "delivered": null,
+          "hasTarget": true,
+          "y": 480.327868852459,
+          "kind": "begin"
+        },
+        {
+          "reason": null,
+          "x": 1348.7723018083,
+          "id": null,
+          "delivered": true,
+          "hasTarget": true,
+          "y": 480.327868852459,
+          "kind": "end"
+        }
+      ],
+      "durationMs": 1350
+    },
+    "afterThrottle": {
+      "renderer": "WebGL2Renderer3D",
+      "state": "drive",
+      "paused": false,
+      "distance": 43.05765418298438
+    },
+    "advance": 13.072240523373772,
+    "restoredPortrait": {
+      "visible": true,
+      "w": 430,
+      "landscape": false,
+      "visual": [
+        430,
+        775
+      ],
+      "h": 775
+    }
+  },
+  "screenshot": {
+    "file": "iphone-safari-signed-touch.jpg",
+    "sha256": "66f5cd1a9388a9ad54ac8ed4bc3a7529d75e825004598c2c6e0232d5cc390160"
+  }
+}

@@ -128,3 +128,10 @@ node test/rotation.mjs <new-directory>
 - 初步候选实际触屏「出发」→「跳过开场」可到驾驶，但 3D 合成仍为空。Renderer 记录 208 帧、242 draw calls、276,526 triangles，另次实际 render 后读回中心 RGBA [187,152,111,255]，GL error 0；隐藏叠加层、CSS 图层提升和中档冷启动均无效。只改变引擎正式 `dynamicResolution: false` 后同一路线恢复实拍世界。最终仅移动 Apple WebKit（含 iPad 桌面模式）禁用自适应分辨率，低档实际画布 734×343，而此前降到 440×205。 · The single-option A/B isolates the dynamic resize path; the former lower backing resolution was associated with a blank composited canvas despite successful rendering.
 - 最终无插桩本地候选再次冷启动，标题与实际触屏两次后 3D 驾驶画面可见，道路/植被/茶货/货车/HUD 及五个触控按钮均存在，茶货 72/72，时速随模拟进程变化，JS、控制台、HTTP 错误均 0，Node 47/47 通过。保留三个画质档和非移动 WebKit 的动态分辨率；固定分辨率可能提高像素负担，未宣称真机帧率改善。 · Final uninstrumented screenshot and actual touch route confirm visible scene and functional HUD; fixed resolution can increase pixel cost, so no device performance claim is made.
 - 不是实体 iPhone 或 Safari 系统验收，未跑完全程、未测实体扬声器或移动 GPU。 · Physical iOS, full journey, speaker and device GPU remain unverified.
+
+## iPhone Safari 负数触点真机验收 · iPhone Safari signed touch (2026-11-29)
+
+- iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2。Mac 通过局域网提供同一游戏的原副本与候选副本，用 DeviceCtl 自动切换方向，Safari WebDriver 在实体设备发送触控。两轮都从竖屏 430×775 切至横屏 932×366。 A Mac served both copies on the local network. DeviceCtl rotated the physical device and Safari WebDriver sent touch gestures.
+- 旧副本 `82561d63` 在画布收到可信按下和抬起 `-2024516201`，引擎无触点记录，「出发」后仍在标题。 The old copy received a trusted down/up pair on the canvas and remained on the title screen.
+- 官方生成的 `af03b682` 副本在同一 Safari 会话通过三步。「出发」`-2024516200` 进入开场，「跳过开场」`-2024516199` 进入驾驶，长按油门 `-2024516198` 1.35 秒使路线坐标从 29.99 米推进至 43.06 米。引擎记录了三个触点的开始与释放，驾驶画面使用 WebGL2，完成后恢复竖屏。 The new copy entered the opening, entered driving, and advanced 13.07 m. Each signed touch produced a matching trusted down/up pair and a delivered release. Safari returned to portrait afterward.
+- 验收范围覆盖首段驾驶和方向切换。 The device check covers initial driving and orientation changes. [触点原始记录 · Raw touch receipt](test/evidence/iphone-safari-signed-touch.json) · [驾驶截图 · Driving capture](test/evidence/iphone-safari-signed-touch.jpg)
