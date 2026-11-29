@@ -46,3 +46,8 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 - A1m、S4：由本目录的 `test/accept.mjs` 在无头 Chromium 里覆盖——只用键盘走完标题、设置、一局和结算，存档改坏后标题显示提示并重新开始。没有由人另做，也没有用真读屏。 · Covered by this folder's acceptance script in headless Chromium: the whole path by keyboard, and the notice after a broken save. Not done again by a person, nor with a real screen reader.
 - T1、F2、E4、I2：未运行 · not run.
+
+## 负数触点回归 · Signed touch regression (2026-11-29)
+
+- Node v26.7.0 通过 14 项测试。更新到 `af03b682` 后，Edge 158 / SwiftShader 的浏览器验收通过 9 项，标题和设置截图相对既有基线的差异为 0.93% 和 0.31%，与更新前相同。引擎验收没有警告或失败请求。 · The engine refresh passed 14 Node tests and all nine browser checks, with the same title and settings baseline diffs as before.
+- Edge 模拟触屏将 `-1900002345` 送到画布上的「设置」。旧副本留在标题页，新副本捕获并释放同一个 ID 后打开设置。此项使用桌面浏览器合成触点。 · Synthetic touch in desktop Edge reproduced the dropped tap before the upgrade and opened Settings after it, preserving the signed ID through capture and release.

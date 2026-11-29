@@ -137,9 +137,9 @@ Raids follow population, rank and raid count. Defence and losses are decided by 
 
 ## 引擎副本 · Engine copy
 
-引擎副本使用白鹭主干 `82561d6338a805f0e0459a2d5d42a284f9385b30`。生成记录见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本使用白鹭主干 `af03b682886e407a87964d663ba1aec5f21f50b3`。生成记录见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy was generated from Egret main at `82561d6338a805f0e0459a2d5d42a284f9385b30`. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and resolved entries.
+The engine copy was generated from Egret main at `af03b682886e407a87964d663ba1aec5f21f50b3`. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and resolved entries.
 
 ```sh
 node tools/vendor-game.mjs <PeachCreek> @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics

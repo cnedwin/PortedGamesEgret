@@ -530,6 +530,10 @@ class GltfReader {
         if (cached)
             return cached;
         const attributes = primitive.attributes ?? fail('primitive attributes');
+        if (this.options.strictFourInfluences &&
+            (Object.keys(attributes).some(key => /^(?:JOINTS|WEIGHTS)_[1-9]\d*$/.test(key)) ||
+                (attributes.JOINTS_0 === undefined) !== (attributes.WEIGHTS_0 === undefined)))
+            throw new World3DError('WORLD3D_GLTF_UNSUPPORTED', 'expected one paired set of four joint influences');
         if (attributes.POSITION === undefined)
             fail('primitive without POSITION');
         const geometry = new Geometry3D();
@@ -958,10 +962,10 @@ async function unpack(data, options) {
     return { json, buffers };
 }
 /** A resource listener can fail after its own retirement. Retire the rest of the asset before reporting it. */
-function retireGltfResources(reader) {
+function retireGltfResources(resources) {
     const failures = [];
-    for (const resources of [reader.geometries, reader.materials, reader.textures]) {
-        for (const resource of resources) {
+    for (const group of [resources.geometries, resources.materials, resources.textures]) {
+        for (const resource of group) {
             try {
                 resource.dispose();
             }
@@ -974,6 +978,16 @@ function retireGltfResources(reader) {
         throw failures[0];
     if (failures.length > 1)
         throw new AggregateError(failures, 'glTF resource cleanup failed');
+}
+/** Keep resource ownership without retaining the input buffer, decoder and parser caches. */
+function makeGltfDisposer({ geometries, materials, textures }) {
+    let disposed = false;
+    return () => {
+        if (disposed)
+            return;
+        disposed = true;
+        retireGltfResources({ geometries, materials, textures });
+    };
 }
 /** Parse a glTF 2.0 asset from .glb bytes, .gltf JSON bytes or an already parsed JSON object. */
 export async function loadGltf3D(data, options = {}) {
@@ -995,7 +1009,6 @@ export async function loadGltf3D(data, options = {}) {
         throw new World3DError('WORLD3D_GLTF_INVALID', 'malformed asset', cause);
     }
     const scene = built.scenes[built.defaultScene] ?? built.scenes[0] ?? new Object3D();
-    let disposed = false;
     return Object.freeze({
         scene,
         scenes: Object.freeze(built.scenes),
@@ -1004,11 +1017,6 @@ export async function loadGltf3D(data, options = {}) {
         materials: Object.freeze(reader.materials),
         textures: Object.freeze(reader.textures),
         geometries: Object.freeze(reader.geometries),
-        dispose() {
-            if (disposed)
-                return;
-            disposed = true;
-            retireGltfResources(reader);
-        }
+        dispose: makeGltfDisposer(reader)
     });
 }

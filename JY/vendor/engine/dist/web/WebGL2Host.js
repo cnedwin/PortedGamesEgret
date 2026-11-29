@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { deferred } from './sharedHostDeferred.js';
+import { SharedLayerLedger2D } from './sharedLayerLedger2D.js';
 import { sharedEffectGLSL, walkSharedEffects2D, EFFECT_PASSES, EFFECT_UNIFORM_BYTES } from './sharedEffectShaders.js';
 import { SHARED_FRAME_PROFILE_2D } from '@egret/contracts';
 import { readOwnedSharedFrame } from '#egret-textured-frame-state';
@@ -18,7 +19,7 @@ import { createRetentionLedger } from './sharedRetentionLedger.js';
 import { addResourceTotal, createImagesHighWater, createPageCopyDiagnostics, createPendingHighWater, createResourceTotals, createReuseDiagnostics, createUnknownNativeDiagnostics, raiseImagesHighWater, raisePendingHighWater, sharedResourceStatus } from './sharedResourceDiagnostics.js';
 import { GLNativeSession, glFailure, isGLFailure } from './webgl2Native.js';
 import { sharedWebGL2VertexSource, sampledFragmentSource, sharedWebGL2SolidVertexSource, sharedWebGL2SolidFragment, sharedWebGL2ResolveVertexSource, sharedWebGL2ResolveFragment, sharedWebGL2BlendFactors } from './sharedWebGL2Shaders.js';
-import { MAX_LAYER_HANDLES, MAX_LAYER_EXTENT, MAX_LAYER_BYTES, createWebGL2LayerProgram, readWebGL2LayerEffect, readWebGL2LayerPlacement } from './webgl2LayerState.js';
+import { MAX_LAYER_HANDLES, sharedLayerBakeRefusal2D, createWebGL2LayerProgram, webGL2LayerProgramSources, readWebGL2LayerEffect, readWebGL2LayerPlacement } from './webgl2LayerState.js';
 const schedule = globalThis.setTimeout.bind(globalThis), cancel = globalThis.clearTimeout.bind(globalThis);
 const invoke = Reflect.apply;
 const clock = () => performance.now();
@@ -119,8 +120,7 @@ class SharedGLHost {
     records = new Set();
     settledHandles = new WeakSet();
     pages = new Map();
-    layers = new Map();
-    layerGarbage = new Set();
+    layers = new SharedLayerLedger2D();
     layerBytes = 0;
     layerProgram;
     layerEffectProgram;
@@ -449,8 +449,7 @@ class SharedGLHost {
         this.lossToken = this.token;
         const cause = this.note('WEBGL2_CONTEXT_LOST', undefined, 'context');
         this.native?.lose();
-        for (const slot of this.layers.values())
-            this.dropLayer(slot);
+        this.layers.dropAll();
         this.pool.invalidate();
         this.pages.clear();
         this.resourceReadyBytes = 0;
@@ -619,6 +618,12 @@ class SharedGLHost {
             // The faster UI policy omits this source altogether, including when asynchronous parallel compilation is available.
             if (this.options.pageBatching === 'multi-page')
                 sources.push([sharedWebGL2VertexSource, sampledFragmentSource(true, coded)]);
+            // Consumers which request kept layers opt in before the first draw, without expanding ordinary startup.
+            if (this.options.prepareLayerPrograms) {
+                sources.push(webGL2LayerProgramSources(false));
+                if (this.options.enableEffects)
+                    sources.push(webGL2LayerProgramSources(true));
+            }
             // Preserve the main branch's shared publication and generation gates. On unsupported browsers,
             // yield between programs; never defer work past host readiness.
             const prepared = native.preparePrograms(sources, () => new Promise(resolve => schedule(resolve, 8)));
@@ -664,6 +669,11 @@ class SharedGLHost {
                 gl.useProgram(null);
             }
             const pagedReady = clock();
+            if (this.options.prepareLayerPrograms) {
+                this.layerProgram = createWebGL2LayerProgram(native, false, await nextProgram());
+                if (this.options.enableEffects)
+                    this.layerEffectProgram = createWebGL2LayerProgram(native, true, await nextProgram());
+            }
             this.drawVAO = native.create('VertexArray').value;
             this.resolveVAO = native.create('VertexArray').value;
             native.check();
@@ -747,65 +757,41 @@ class SharedGLHost {
         this.active();
         if (this.busy)
             throw glFailure('WEBGL2_REENTRANT');
-        if (this.layers.size >= MAX_LAYER_HANDLES)
+        if (this.layers.slots.size >= MAX_LAYER_HANDLES)
             throw glFailure('WEBGL2_LAYER_BUDGET');
-        const slot = { ready: undefined, pending: undefined, wasReady: false, disposed: false };
+        const slot = this.layers.open();
         const host = this;
         const handle = Object.freeze({
             get state() {
-                if (slot.disposed || host.state === 'closing' || host.state === 'closed')
-                    return 'disposed';
-                if (host.state === 'active' && slot.ready?.owner.outcome === 'owned')
-                    return 'ready';
-                return slot.wasReady ? 'stale' : 'empty';
+                return host.layers.state(slot, host.state, revision => revision?.owner.outcome === 'owned');
             },
             update: (frame) => this.updateLayer(slot, frame),
             dispose: () => this.disposeLayer(handle, slot)
         });
-        this.layers.set(handle, slot);
+        this.layers.slots.set(handle, slot);
         return handle;
     }
     getSharedLayerStatus() {
-        let readyLayers = 0, pendingLayers = 0;
-        for (const slot of this.layers.values()) {
-            if (slot.ready?.owner.outcome === 'owned')
-                readyLayers++;
-            if (slot.pending)
-                pendingLayers++;
-        }
-        return Object.freeze({ readyLayers, pendingLayers, residentBytes: this.layerBytes });
+        return this.layers.status(revision => revision?.owner.outcome === 'owned', this.layerBytes);
     }
     renderSharedFrameWithLayers(frame, layers) {
         return this.renderOwned(frame, undefined, { placements: layers });
     }
     updateLayer(slot, frame) {
-        const done = deferred();
-        const write = { slot, done, submitted: false, revision: undefined };
-        try {
-            if (slot.disposed)
-                throw glFailure('WEBGL2_LAYER_DISPOSED');
-            this.active();
-            if (this.busy)
-                throw glFailure('WEBGL2_REENTRANT');
-            if (slot.pending)
-                throw glFailure('WEBGL2_LAYER_PENDING');
-            slot.pending = write;
-            this.renderOwned(frame, undefined, { write });
-        }
-        catch (cause) {
-            if (!write.submitted && slot.pending === write)
-                slot.pending = undefined;
-            done.reject(cause);
-        }
-        return done.promise;
+        return this.layers.write(slot, {
+            disposed: () => glFailure('WEBGL2_LAYER_DISPOSED'),
+            admit: () => {
+                this.active();
+                if (this.busy)
+                    throw glFailure('WEBGL2_REENTRANT');
+            },
+            pending: () => glFailure('WEBGL2_LAYER_PENDING'),
+            render: write => this.renderOwned(frame, undefined, { write })
+        });
     }
     disposeLayer(handle, slot) {
-        if (slot.disposed)
+        if (!this.layers.retire(handle, slot, () => glFailure('WEBGL2_LAYER_DISPOSED')))
             return;
-        slot.disposed = true;
-        this.layers.delete(handle);
-        slot.pending?.done.reject(glFailure('WEBGL2_LAYER_DISPOSED'));
-        this.dropLayer(slot);
         if (!this.busy) {
             this.busy = true;
             this.cpu = deferred();
@@ -821,18 +807,9 @@ class SharedGLHost {
             }
         }
     }
-    dropLayer(slot) {
-        const revision = slot.ready;
-        slot.ready = undefined;
-        if (revision) {
-            revision.retained = false;
-            if (revision.pins === 0)
-                this.layerGarbage.add(revision);
-        }
-    }
     sweepLayers() {
-        for (const revision of this.layerGarbage) {
-            this.layerGarbage.delete(revision);
+        for (const revision of this.layers.garbage) {
+            this.layers.garbage.delete(revision);
             this.layerBytes -= revision.owner.bytes;
             const native = revision.native;
             if (!native.cleanup(revision.owner)) {
@@ -864,7 +841,7 @@ class SharedGLHost {
             const { layer, x, y, width, height, effect } = item;
             const light = effect === undefined ? undefined : readWebGL2LayerEffect(this.options, effect, frameWidth, frameHeight);
             this.active();
-            const slot = this.layers.get(layer);
+            const slot = this.layers.slots.get(layer);
             if (!slot)
                 throw glFailure('WEBGL2_LAYER_INVALID');
             const revision = slot.ready;
@@ -879,7 +856,7 @@ class SharedGLHost {
     }
     finishLayerRecord(record) {
         for (const read of record.layerReads ?? [])
-            this.unpinLayer(read.revision);
+            this.layers.unpin(read.revision);
         const write = record.layerWrite;
         if (!write) {
             this.sweepLayers();
@@ -895,15 +872,11 @@ class SharedGLHost {
             failure = glFailure('WEBGL2_CLOSE_UNSAFE', record.native.cleanupFailure?.cause);
         if (!failure && revision?.owner.outcome !== 'owned')
             failure = glFailure('WEBGL2_RENDER_FAILED');
-        if (!failure && revision) {
-            // Publish after the completion proof. Readers of the old revision keep their own pins.
-            this.dropLayer(slot);
-            revision.retained = true;
-            slot.ready = revision;
-            slot.wasReady = true;
-        }
+        // Publish after the completion proof.
+        if (!failure && revision)
+            this.layers.publish(slot, revision);
         if (revision)
-            this.unpinLayer(revision);
+            this.layers.unpin(revision);
         this.sweepLayers();
         if (!failure && this.unsafe)
             failure = glFailure('WEBGL2_CLOSE_UNSAFE', record.native.cleanupFailure?.cause);
@@ -916,11 +889,6 @@ class SharedGLHost {
             write.done.reject(failure);
         else
             write.done.resolve();
-    }
-    unpinLayer(revision) {
-        revision.pins--;
-        if (revision.pins === 0 && !revision.retained)
-            this.layerGarbage.add(revision);
     }
     renderSharedFrame(input) {
         return this.renderOwned(input);
@@ -963,17 +931,9 @@ class SharedGLHost {
                     if (refusal)
                         throw glFailure(refusal === 'profile' ? 'WEBGL2_FRAME_PROFILE_UNSUPPORTED' : 'WEBGL2_FRAME_INVALID');
                     if (layerWrite) {
-                        if (frame.clearAlpha !== 0 ||
-                            !Number.isInteger(frame.width) ||
-                            !Number.isInteger(frame.height) ||
-                            frame.commands.some(command => command.kind === 'barrier'
-                                ? command.effect !== undefined
-                                : command.kind === 'mesh' || frame.materials[command.materialIndex]?.blend !== 'normal'))
-                            throw glFailure('WEBGL2_LAYER_INVALID');
-                        if (frame.width > MAX_LAYER_EXTENT ||
-                            frame.height > MAX_LAYER_EXTENT ||
-                            this.layerBytes + frame.width * frame.height * 4 > MAX_LAYER_BYTES)
-                            throw glFailure('WEBGL2_LAYER_BUDGET');
+                        const bake = sharedLayerBakeRefusal2D(frame, this.layerBytes);
+                        if (bake)
+                            throw glFailure(bake === 'invalid' ? 'WEBGL2_LAYER_INVALID' : 'WEBGL2_LAYER_BUDGET');
                     }
                     const backing = sharedBackingExtent2D(frame, options.pixelRatio, options.maxBackingPixels);
                     if (!backing)
@@ -2553,9 +2513,8 @@ class SharedGLHost {
         this.ready?.reject(failure);
         this.rejectUnbound(failure);
         this.revokeUploads(failure);
-        for (const slot of this.layers.values())
-            this.dropLayer(slot);
-        this.layers.clear();
+        this.layers.dropAll();
+        this.layers.slots.clear();
         const cpu = this.cpu.promise;
         void cpu.then(async () => {
             await Promise.allSettled([...this.records].map(record => record.done.promise));

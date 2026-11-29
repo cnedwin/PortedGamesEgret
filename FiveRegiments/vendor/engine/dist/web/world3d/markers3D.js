@@ -232,7 +232,7 @@ export function createNativeScreenMarkers3D(options) {
     const records = [], world = new Float32Array(3);
     const ids = new Set();
     const hitRecords = new Map();
-    let closed = false, stageRetires = false;
+    let closed = false, stageRetires = false, updateDepth = 0, deferredUpdate = false;
     function projectionFrame() {
         if (closed)
             return undefined;
@@ -349,7 +349,7 @@ export function createNativeScreenMarkers3D(options) {
                 holder.dispose();
                 throw cause;
             }
-            let target = marker.target, enabled = true, wantsAction = interaction !== undefined, onEdge = false, angle = 0, disposed = false;
+            let target = marker.target, enabled = true, wantsAction = interaction !== undefined, onEdge = false, angle = 0, disposed = false, placementRevision = 0;
             const point = { x: 0, y: 0, depth: 0, onScreen: false, inFront: false }, rawPoint = emptyPoint();
             const anchorX = anchor.x, anchorY = anchor.y, extentW = extent.width, extentH = extent.height;
             let hitRect = { ...EMPTY_RECT }, action, registration, keys, semantic, releaseGuard;
@@ -521,6 +521,7 @@ export function createNativeScreenMarkers3D(options) {
                     if (disposed)
                         throw markerInvalid('disposed overlay marker');
                     validateNativeTarget(next);
+                    placementRevision++;
                     awaitingPlacement = true;
                     cancelAction();
                     target = next;
@@ -528,6 +529,8 @@ export function createNativeScreenMarkers3D(options) {
                 setVisible(next) {
                     if (disposed || typeof next !== 'boolean')
                         throw markerInvalid('overlay marker visibility');
+                    if (enabled !== next)
+                        placementRevision++;
                     enabled = next;
                     if (!enabled)
                         hide();
@@ -563,28 +566,69 @@ export function createNativeScreenMarkers3D(options) {
                         holder.dispose();
                     }
                 },
-                update(projection, wantsCandidate) {
+                update(projection, wantsCandidate, batch) {
                     if (disposed)
                         return undefined;
                     if (holder.isDisposed || display.isDisposed || display.parent !== holder) {
                         entry.dispose();
                         return undefined;
                     }
-                    onEdge = false;
+                    // A deferred resolver sees this frame's projected geometry but does not
+                    // transiently change the actual display tree, input target or committed point.
+                    const revision = placementRevision, framePoint = batch ? { ...point } : point, projected = batch ? emptyPoint() : rawPoint;
+                    let plannedVisible = false, plannedOnEdge = false, plannedAngle = angle, applyFinal;
+                    const stillCurrent = () => !disposed &&
+                        placementRevision === revision &&
+                        !holder.isDisposed &&
+                        !display.isDisposed &&
+                        display.parent === holder &&
+                        holder.parent === root;
+                    const hideFrame = () => {
+                        if (batch)
+                            plannedVisible = false;
+                        else
+                            hide();
+                    };
+                    if (batch)
+                        batch.plans.push(() => {
+                            if (disposed)
+                                return undefined;
+                            if (holder.isDisposed || display.isDisposed || display.parent !== holder) {
+                                entry.dispose();
+                                return undefined;
+                            }
+                            if (!stillCurrent())
+                                return undefined;
+                            // Resolve dynamic action names before any final transforms are written.
+                            const name = plannedVisible && interaction ? currentName() : undefined;
+                            return () => {
+                                if (!stillCurrent())
+                                    return;
+                                onEdge = plannedOnEdge;
+                                angle = plannedAngle;
+                                Object.assign(point, framePoint);
+                                if (plannedVisible)
+                                    applyFinal?.(name);
+                                else
+                                    hide();
+                            };
+                        });
+                    else
+                        onEdge = false;
                     if (!enabled || !projection) {
-                        hide();
+                        hideFrame();
                         return undefined;
                     }
-                    projection.project(target, offset, rawPoint);
-                    point.x = rawPoint.x;
-                    point.y = rawPoint.y;
-                    point.depth = rawPoint.depth;
-                    point.inFront = rawPoint.inFront;
-                    point.onScreen = rawPoint.onScreen;
+                    projection.project(target, offset, projected);
+                    framePoint.x = projected.x;
+                    framePoint.y = projected.y;
+                    framePoint.depth = projected.depth;
+                    framePoint.inFront = projected.inFront;
+                    framePoint.onScreen = projected.onScreen;
                     const { scene, canvas, unitsX, unitsY } = projection;
-                    const rawX = rawPoint.x, rawY = rawPoint.y;
-                    if (!Number.isFinite(rawX) || !Number.isFinite(rawY) || rawPoint.distance > maxDistance) {
-                        hide();
+                    const rawX = projected.x, rawY = projected.y;
+                    if (!Number.isFinite(rawX) || !Number.isFinite(rawY) || projected.distance > maxDistance) {
+                        hideFrame();
                         return undefined;
                     }
                     const part = area === 'safe' ? projection.safe : projection.screen;
@@ -593,7 +637,7 @@ export function createNativeScreenMarkers3D(options) {
                     const drawnX = drawn.x + drawn.width * anchorX, drawnY = drawn.y + drawn.height * anchorY;
                     const left = part.x + margin.left * unitsX + width * anchorX, right = part.x + part.width - margin.right * unitsX - width * (1 - anchorX), top = part.y + margin.top * unitsY + height * anchorY, bottom = part.y + part.height - margin.bottom * unitsY - height * (1 - anchorY);
                     if (!(part.width > 0 && part.height > 0 && right >= left && bottom >= top)) {
-                        hide();
+                        hideFrame();
                         return undefined;
                     }
                     // The scene centre is not the centre of a cropped intersection. Convert the original scene projection instead.
@@ -601,22 +645,24 @@ export function createNativeScreenMarkers3D(options) {
                     let dx = (rawX - sceneCenterX) / unitsX, dy = (rawY - sceneCenterY) / unitsY;
                     if (Math.hypot(dx, dy) < 1e-6)
                         dy = 1;
-                    angle = Math.atan2(dy, dx);
+                    if (batch)
+                        plannedAngle = Math.atan2(dy, dx);
+                    else
+                        angle = Math.atan2(dy, dx);
                     let frameOpen = true;
                     const feasible = (x, y) => frameOpen &&
                         !disposed &&
                         enabled &&
+                        (!batch || stillCurrent()) &&
                         Number.isFinite(x) &&
                         Number.isFinite(y) &&
                         x >= left &&
                         x <= right &&
                         y >= top &&
                         y <= bottom &&
-                        (rawPoint.onScreen || clamp);
-                    // Frame-local candidate custom placement keeps the default area/footprint constraints and updates actual hit geometry.
-                    function place(x, y) {
-                        if (!feasible(x, y))
-                            return false;
+                        (projected.onScreen || clamp);
+                    // Apply a single admitted final placement to the native holder.
+                    function applyPlacement(x, y, preparedName) {
                         holder.x = x - drawnX;
                         holder.y = y - drawnY;
                         holder.visible = true;
@@ -632,41 +678,65 @@ export function createNativeScreenMarkers3D(options) {
                                 hitRect = hit;
                                 holder.hitArea = hit;
                             }
-                            const name = currentName();
+                            const name = preparedName ?? currentName();
                             if (holder.name !== name)
                                 holder.name = name;
                         }
                         admit();
+                    }
+                    // Frame-local overrides keep the exact original geometry constraints.
+                    function place(x, y) {
+                        if (!feasible(x, y))
+                            return false;
+                        if (batch) {
+                            framePoint.x = x;
+                            framePoint.y = y;
+                            plannedVisible = true;
+                            applyFinal = name => applyPlacement(x, y, name);
+                        }
+                        else
+                            applyPlacement(x, y);
                         return true;
                     }
-                    const inside = rawPoint.onScreen && feasible(rawX, rawY);
+                    const inside = projected.onScreen && feasible(rawX, rawY);
                     if (inside)
                         place(rawX, rawY);
                     else if (!clamp)
-                        hide();
+                        hideFrame();
                     else {
                         const cx = markerClamp(sceneCenterX, left, right), cy = markerClamp(sceneCenterY, top, bottom);
                         dx *= unitsX;
                         dy *= unitsY;
                         const sx = dx > 0 ? (right - cx) / dx : dx < 0 ? (left - cx) / dx : Infinity, sy = dy > 0 ? (bottom - cy) / dy : dy < 0 ? (top - cy) / dy : Infinity, k = Math.min(sx, sy);
-                        onEdge = true;
+                        if (batch)
+                            plannedOnEdge = true;
+                        else
+                            onEdge = true;
                         place(markerClamp(cx + dx * k, left, right), markerClamp(cy + dy * k, top, bottom));
                     }
                     if (!wantsCandidate)
                         return undefined;
                     const candidate = {
                         marker: entry,
-                        rawPoint,
+                        rawPoint: projected,
                         get rect() {
-                            return { x: point.x - width * anchorX, y: point.y - height * anchorY, width, height };
+                            return { x: framePoint.x - width * anchorX, y: framePoint.y - height * anchorY, width, height };
                         },
                         place,
                         hide: () => {
-                            if (frameOpen && !disposed)
-                                hide();
+                            if (frameOpen && !disposed && (!batch || stillCurrent()))
+                                hideFrame();
                         },
                         toFront: () => {
-                            if (frameOpen && !disposed && holder.parent === root)
+                            if (!frameOpen || disposed || holder.parent !== root)
+                                return;
+                            if (batch) {
+                                if (!stillCurrent())
+                                    return;
+                                batch.front.delete(holder);
+                                batch.front.set(holder, stillCurrent);
+                            }
+                            else
                                 root.setChildIndex(holder, root.numChildren - 1);
                         },
                         close: () => {
@@ -681,29 +751,84 @@ export function createNativeScreenMarkers3D(options) {
                 hitRecords.set(holder, entry);
             return entry;
         },
-        update(resolve) {
+        update(resolve, updateOptions) {
             if (closed)
                 return;
             if (resolve !== undefined && typeof resolve !== 'function')
                 throw markerInvalid('native marker resolver');
-            const origin = parentOrigin();
-            if (origin && !root.isDisposed) {
-                root.x = -origin.x;
-                root.y = -origin.y;
-            }
-            const frame = origin && !root.isDisposed ? projectionFrame() : undefined, candidates = [];
+            if (updateOptions !== undefined &&
+                (!updateOptions ||
+                    typeof updateOptions !== 'object' ||
+                    Array.isArray(updateOptions) ||
+                    (updateOptions.deferredPlacement !== undefined && typeof updateOptions.deferredPlacement !== 'boolean')))
+                throw markerInvalid('native marker update options');
+            const deferred = updateOptions?.deferredPlacement === true;
+            if (deferredUpdate || (deferred && updateDepth > 0))
+                throw markerInvalid('nested deferred marker update');
+            updateDepth++;
+            if (deferred)
+                deferredUpdate = true;
+            const batch = deferred ? { plans: [], front: new Map() } : undefined, candidates = [];
             try {
+                const origin = parentOrigin();
+                if (origin && !root.isDisposed && !batch) {
+                    root.x = -origin.x;
+                    root.y = -origin.y;
+                }
+                const frame = origin && !root.isDisposed ? projectionFrame() : undefined;
                 for (const record of [...records]) {
-                    const candidate = record.update(frame, resolve !== undefined);
+                    const candidate = record.update(frame, resolve !== undefined, batch);
                     if (candidate)
                         candidates.push(candidate);
                 }
                 if (frame && resolve)
                     resolve(candidates, frame);
+                if (batch && !closed && !root.isDisposed) {
+                    // The resolver is finished, even while we validate dynamic names.
+                    for (const candidate of candidates)
+                        candidate.close?.();
+                    // User-defined dynamic names must all be valid before committing placement.
+                    const commits = parentOrigin() ? batch.plans.map(prepare => prepare()) : [];
+                    if (closed || root.isDisposed)
+                        return;
+                    const latestOrigin = parentOrigin();
+                    if (!latestOrigin) {
+                        // An externally detached or no longer translation-only parent has no
+                        // valid native hit geometry, even if a resolver admitted a location.
+                        for (const record of [...records])
+                            record.update(undefined, false);
+                    }
+                    else {
+                        root.x = -latestOrigin.x;
+                        root.y = -latestOrigin.y;
+                        for (const commit of commits)
+                            commit?.();
+                        // Applying the requested raises in sequence can transiently reorder
+                        // an otherwise unchanged layer. Compute and write its final order only.
+                        if (!root.isDisposed && batch.front.size > 0) {
+                            const raised = [...batch.front]
+                                .filter(([holder, current]) => current() && holder.parent === root)
+                                .map(([holder]) => holder);
+                            const front = new Set(raised), order = [];
+                            for (let i = 0; i < root.numChildren; i++) {
+                                const child = root.getChildAt(i);
+                                if (child && !front.has(child))
+                                    order.push(child);
+                            }
+                            order.push(...raised);
+                            for (let i = 0; i < order.length; i++)
+                                if (root.getChildAt(i) !== order[i])
+                                    root.setChildIndex(order[i], i);
+                        }
+                    }
+                }
             }
             finally {
                 for (const candidate of candidates)
                     candidate.close?.();
+                updateDepth--;
+                if (deferred)
+                    deferredUpdate = false;
             }
         },
         dispose() {
