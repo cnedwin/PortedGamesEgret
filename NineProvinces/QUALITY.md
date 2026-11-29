@@ -1,5 +1,71 @@
 # 品质验收 · Quality — 九州烽烟 · Nine Provinces Ablaze
 
+## 天下图软件渲染剩余成本 · Remaining software-rendering cost (2026-11-29)
+
+已发布对照 `067087fddfe883f35d049dfcd1070ec3fb82d3d8` / 引擎 `80bd1ff2d75a49b7cf547ceb28fe376e8680b3c5`。固定已有画质档、镜头、地形与存档，以原生计时器抽样真实绘制，CPU 提交、GPU pass、RAF 间隔分开。以下零部件开关仅诊断，在每次 draw 后恢复，均不交付；各边际差异有遮挡交互，不可相加。 / Fixed published reference, same camera/quality and simulation. Native GPU timer samples actual rendering, not extra draws; CPU submission and browser frame intervals are distinct. Diagnostic visibility/feature switches are immediately restored and not shipped; marginal costs are not additive.
+
+| 自动低档，435×272 · Auto low, fixed pixel size | 实际三角 / 调用 · triangles/draws | 原生 color GPU median ms | RAF P95 ms |
+|---|---:|---:|---:|
+| 完整原版 · Complete reference | 35,110 / 70 | 21.13–23.10 | 37.5–37.6 (one 41.7) |
+| 暂时隐藏地形 · Diagnostic no terrain | 25,190 / 44 | 14.04 | 33.3 |
+| 暂时隐藏植被 · Diagnostic no flora | 20,526 / 50 | 15.09 | 29.3 |
+| 暂时关闭阴影 · Diagnostic no shadow | 35,110 / 70 | 21.78 | 38.0 |
+| 暂时仅停自定义地面着色 · No custom ground | 35,110 / 70 | 22.59 | 41.6 |
+| 暂时隐藏天空 · No sky | 35,110 / 69 | 21.73 | 37.6 |
+
+- 此低档本来没有 shadow/post/depth-prepass。CPU native median 0.6–0.8ms、颜色 CPU 约0.2ms，UI retained；瓶颈是软件栅格执行与剩余浏览器合成/调度，不是新的提交重复。地形、植被分别贡献可观察边际，不能把二者时长相加。 / Low quality already has no shadow/post/depth pass. CPU submission is small; terrain and vegetation have separate measured marginal costs. The software frame cadence is not identical to isolated GPU execution.
+- 独立中档（435×272 viewport，真实渲染261×163，三级级联保留）正常阴影中位45.94/53.98/50.38ms、深度预绘30.62/30.80/31.40ms、颜色50.70/61.32/54.17ms；暂停实时阴影仅供诊断，三阴影 pass 消失，整帧 P95 约150–163→91.7ms。关闭 post 的独立试验更慢且呈现路径不同，不当作收益。中档不是原低档基线。 / Separate medium-quality diagnostic retains three real cascades and reports all passes; neither disabling shadows nor disabling post is a production change. Native GPU median has three or four ready samples per window at this slow tier.
+- 实测无裁剪平面时移除 GLSL 无效循环的 A/B/B/A 只在 QA shaderSource hook（严格匹配唯一路径并证明 scene.clippingPlanes 为空），四张截图 SHA 完全相同、actual GPU 中位20–22ms重叠，未见值得新增着色变体的可靠收益。不改公共引擎 shader、默认行为或预热；目前无证据证明新的引擎缺陷。 / The tightly scoped zero-clipping diagnostic changes no production source and found no consistent sufficient benefit. No speculative engine PR or variant proliferation.
+
+### 原生植被实例按空间分组 · Native spatial flora batches
+
+候选验证每瓦片每物种仍使用原完整顺序、实例矩阵/颜色、近远模型、原全局 prefix 比例；低16单位、其他档32单位空间批次做原生视锥剔除。实际默认仅在引擎检测为软件 WebGL2 时启用；硬件（包括 WebGPU）保留原批次。原完整 native sphere 作为距离准入依据，不拿更小的子球做新的距离裁减；有阴影投射时整组不以主相机视锥拒绝，保留离屏有效 casters。已验证 public instance arrays/`instanceVersion`、`worldBoundingSphere`、`frustumIntersectsSphere`；不改美术或质量档。 / The tested candidate reorganizes existing instance data into 16-unit low-quality or 32-unit higher-quality spatial batches. The shipping default enables this only on engine-detected software WebGL2; GPU paths retain the original batches. Preserve original global prefix, model, instance transforms, colors, source distance gate, and all eligible shadow casters. Native frustum culling does the actual work. The full hidden source is a CPU-side exact bound witness, never an additional visible draw.
+
+| 同场景对照 · Matched scene | 原路径 · Old | 新 · Native groups |
+|---|---:|---:|
+| 低档 32 单位，total tris/draws | 35,110 / 70 | 26,842 / 78 |
+| 低档 32 单位 color GPU median ms (A/B/B/A, two windows each) | 21.52 / 21.29 / 20.74 / 21.78 | 17.91 / 18.67 / 18.19 / 17.32 |
+| 低档 32 vs16 total tris/draws | 26,842 / 78 | 23,918 / 88 |
+| 低档 16 color GPU median ms | 32-cell 18–20 approx | 17.19 / 17.07 / 17.37 / 17.59 |
+| 低档 16 RAF P95 ms | original 37.5–37.6 | 33.4 / 37.5 / 33.4 / 37.5 |
+| 中档 32，影图 tris | 665,691 | 605,647 |
+| 中档 32，depth-prepass GPU median ms | 31.25 / 30.91 | 23.03 / 23.27 |
+| 中档 32，color GPU median ms | 50.72 / 50.54 | 43.92 / 42.68 |
+| 中档 32，shadow GPU median ms | 45.12 / 46.20 | 44.20 / 42.89 |
+| 中档 32，RAF P95 ms | 145.8 / 149.9 | 129.2 / 133.3 |
+| 软件真实鼠标同路径拖图 (25.65 map units), end triangles | 38,149 | 24,601 |
+| 软件真实拖图 P95 ms | 75 / 75 | 62.6 / 66.7 |
+| 独显高档同路径 (1280×800) end triangles | 874,339 | 539,907 |
+| 独显高档 P95 ms，actual RTX | 4.3 / 4.3 | 4.3 / 4.3 |
+
+低档两轮四独立截图与 32/16 对照 SHA-256 完全一致 (`C2DEFF9E70AFC0E583FA965B0AC5E19F6EE2FAE1300E0869EFA1551B10A0D107`)；中档和RTX保留水波动态，实际画面对照城墙、草木、阴影无新差异，不宣称动态像素逐字节一致。低档隔离 color GPU 约21.3→17.3ms；native CPU约0.8→1.1–1.3ms，绘制调用增加是明确取舍。真实地图移动仍有长帧，但端点和游戏日相同、零错误；独显四窗无>50ms。 / Byte-identical fixed low-tier screenshots; animated water differs by time in the higher tiers, but visual comparison preserves geometry and shadows. Finer batches trade more draw calls and small CPU cost for fewer offscreen triangles. Active software movement still has long frames. No reduction in authored trees, shadows, density, LOD, geometry, vegetation materials or gameplay.
+
+### 真机隔离发现绘制调用 tradeoff · Actual device policy and exact retention
+
+实际 Fold7（SM-F966U1 Android17/Chrome158/Adreno830，外屏873×325、中档，同冻结候选完整 82 文件校验）发现硬件上三角形减少并不必然改善帧时间。第一次 A/B 固定洛阳提交446,933–447,145→407,217–407,429（三角 -39,716、draw123→158），原逻辑树23,425/芦苇153/566,936 triangles/73 地块一致，241 个 RAF P95/max 都16.7ms。实际拖动、双指、原生标记152 retained/0 submit及位移179.86px均正常。 / Physical matched A/B keeps exact logical flora and fixed map cadence; extra draw calls can nevertheless reduce the hardware budget in a dense battle.
+
+南皮暂停真实转横屏后，开启组的两次 P95 都33.2ms，关闭两次16.7ms；反向顺序复跑同一镜头 x2670.54678/z568.76452/d95.37162、同五部队27,100兵、同83近地块63,117树/1,140芦苇，B CPU native render median/P95 4.4/5.7ms vs A2.7/3.6，B draw169/478,761 tris vs A140/754,373，B 268 vs A297 回调/5sec。A 后测温度反而更高31.9→32.2°C（B30.9→31.1），不能归因于测试先后。一次 A reverse CDP target binding 拒绝在普通 reload，设备安全恢复并用独立 context 重跑成功；未把拒绝当作游戏错误。四次完整路线均实际点城、拖捏、战斗推进、暂停锁定、物理转屏、Continue 读回原存档，文件校验实际82/82，无运行错误。 / The paused landscape Nanpi difference reproduced in reversed order with matching positions and troops; the draw-call tradeoff is real, not just a software GPU extrapolation. A controller binding refusal is separately recorded, followed by a genuine successful retry.
+
+因此正式默认严格使用引擎 `isSoftwareRendered3D` 与 backend（无设备型号黑名单）选择软件 WebGL2 空间组，硬件路径保持原组/LOD；`perfFloraSpatial=0|1` 与 `perfFloraCell=16|32` 保留诊断。当前画质、规则、渲染分辨率策略不变。 / Shipping policy avoids the measured mobile regression rather than applying one spatial cutoff to every backend. The quality policy is unchanged.
+
+空间组静止时另外按完全相同的 view x/z/d/forceDetail、实际 eye/frustum 和 scene worldVersion 保留 LOD 与 whole-parent culling，任何新/退地块、LOD/投影/相机/scene 变动立即 invalidates。真实 Node 红测24帧192 geometry writes/168 parent culls→0/0，独立 native RenderList 对照移动、resize、scene 位移、near/far hysteresis、forceDetail、加载/卸载保持同一 opaque/caster tuple 和 stats。仅在软件空间组启用，画面/世界仍正常每帧绘制；没有冻结动效。 / Exact equality retention avoids repeated CPU work without freezing rendering. Invalidation is covered by real native render-list equivalence.
+
+**最终实际软件默认交叉复测。** 同候选软件 WebGL2 `softwareRenderer=true`，435×272 固定洛阳，A 显式关闭、B 默认不指定开关，A/B/B/A 四个独立 browser session、每次两个4.5秒窗口。A 35,110tri/70draw、color GPU median21.55/21.33/21.75/21.18ms、P95皆37.6；B 23,918tri/88draw、color18.20/17.89/17.65/17.62、P95 37.4/37.4/33.4/33.4ms。原生 submission median0.8–0.9→1.1–1.3，World update0.7→0.8–0.9；固定画面每组实际126–146间隔，四张截图同一SHA（C2DEFF…D107），未降低画质/分辨率、无任何运行错误。软件 native color 接近16.7ms 单 pass预算，整帧仍未达标。 / Final policy A/B compares the actual default software path with its explicit-off control. All four fixed screenshots retain exact bytes. GPU execution improves, while CPU submission increases slightly and the whole-frame cadence remains above 16.7ms.
+**最终真实移动和硬件默认。** 软件最终 A/B 仍同25.6502单位与435×272，P95 75→62.6ms，max100→83.3、>50ms 65→47，目标几何38,149→24,601，零错误。RTX5090 硬件高档最终默认与原版的四独立本地冷启 A/B/B/A 标题3072.0/3077.9→3119.0/3109.5ms，首击210.7/215.5→199.9/206.2，P95皆4.3，960间隔/窗口、0>50。真实同路径拖图 25.6602 单位，1280×800，默认与显式关闭均98 draws/874,339 tris、P95 4.3、max8.4/8.3 ms。没有硬件性能回退证据，未声称首屏加速。 / Final spatial software drag improves, while hardware runs use identical original batches, geometry, quality and actual controls. Local cold starts do not establish CDN timing.
+**软件限定后的实体默认路径验收。** Fold7 同中档、实际 WebGL2 `softwareRenderer=false`、URL 未指定诊断开关，83/83 文件精确校验，原生 123 draws/447,145 fixed-world tris 恢复，洛阳241个间隔 P95/max16.7ms。南皮同部队/镜头暂停时140 draws/754,373 tris，5秒301回调、P95/max16.7/41.4ms、0>50，native render CPU median/P95 2.5/3.4 ms、callback11.8/16.0ms，故实际回归恢复。标题1565.5ms、首次触摸48.7ms、之后63ms长任务保留，不声称冷启动改善。真实地图拖捏/名牌、转屏不重建宿主、返回 Continue 读回存档、音乐解码和地形 Worker、无浏览器/请求错误、8/8恢复，设备租约释放。 / The final hardware default was verified on the actual Fold7 without a diagnostic override, restoring the original batching and 16.7ms paused-battle p95. The known forced-path regression is resolved by the measured policy; startup and nearby long task remain honestly reported.
+新检出的 Windows Git CRLF guide 文件使 `node vendor/egret.mjs check . --strict --json` 与 verify 在实际扫描之前失败（`sequence-markers.txt: a card starts with a front matter line ---`）。旧正式80bd LF 官方 CLI 在当前候选 cwd 实际 strict 228 files/62 imports/0 findings，可进行浏览器验收，不手改 vendor；该真实工具缺陷独立修复，待正式主干副本复测。 / Fresh CRLF checkouts expose a genuine engine guide parser issue; the same-pin official LF CLI executes the current game checks as intermediate evidence. Final vendored validation will use the official merged fix.
+### 正式主干复测 · Official merged-engine rerun
+
+引擎工具修复 [#604](https://github.com/cnedwin/Egret_rebuild/pull/604) 正式主干 `e632968d0611f67f76a458c6f7b83279481e0b73`，[M0 46221066313](https://github.com/cnedwin/Egret_rebuild/actions/runs/46221066313) 全部必需检查及四 Windows 分片通过，23/23 相关测试，正式构建、真实 CRLF GD13/EC05 2/2。官方 tool 生成同17入口355文件，发布 ESM 28 chunks/18 preload/2,313,979 B、`main-U5U53LMA.mjs`。637 文件 canonical 对照，旧 Windows 工作树原始换行造成491 raw差异、15 canonical差异；含同期主干实际 Gltf3D 运行模块和关联 chunk/index，因此重新跑正式整套游戏验收，而不冒称运行文件完全相同。 / The official engine fix merged; regenerated copies include a contemporaneous native glTF runtime update, so the final production bundle is not simply byte-identical to the earlier candidate and must be retested. No hand modification of vendor.
+
+- 正式软件 A/B 同435×272、native `softwareRenderer=true`、原35,110/70调用 vs 23,918/88，color21.50/22.41→17.75/16.97ms，P95原41.6/37.6→33.4/33.4ms，CPU native0.8→1.3/1.1ms；两固定PNG SHA 完全同 C2DEFF…D107。这是正式引擎独立实际测量，不把颜色 pass 当完整帧。 / With the actual official engine, the same shader/render-size/software profile reproduces the exact image and reduced native color time.
+- 正式 RTX 高档两条真实拖图均25.6602 map units、1280×800、98 draws/874,339 tris、P95 4.3ms、max8.4、0>50、零错误，默认硬件不变。 / Actual hardware off/default retain exact original geometry and frame cadence.
+- 正式 Fold7 实体外屏中档默认（无 override），actual backend `webgl2`, `softwareRenderer=false`，83/83 delivered SHA，洛阳123draw/447,145 tris、241 RAF P95/max16.7；原 Nanpi 相同五部队/兵力/rig、暂停4.9秒，140draw/754,373 tris、300 callbacks /5s P95/max16.7/33.1，0>50，native render median/P95 2.6/3.3ms。实际标题1482ms、首触35.7ms、后续68ms长任务；marker152 retained、移动179.85px并正确提交、真实拖捏P95≤16.7、自然图302回调16.7；物理转横同宿主与时钟，Continue/autosave、Worker及音频解码/切换正常；0错误，8/8设备恢复，租约释放。 / The exact official pinned bundle again restores the measured hardware regression, with real phone controls, rotation, save/load and worker/music runtime checks. Only local pre-publish observation, not public timing or speaker listening.
+**正式完整验收（e632968d）**：310/310 Node、56/56完整 browser、5/5 marker retention、13/13 native input、8/8 native cache、strict 228 files/62 engine imports/0 findings、普通 verify 8/8且无 engineWarnings；九配置天下图126/126、战场54/54，共180/180 自动零 findings/warnings。原截图基线 title/settings/battle 0.28%/0.44%/1.02%，未刷新原图或阈值；百年规则推演累计 tally 完全一致。仓库能力矩阵59 rows/24 games、294 notes/24 games、standard/duplication/showcase检查通过；其他两个项目已有缺验收/基线记录，本轮不改。 / The exact merged vendor passes all specified logic, browser, input, cache, ordinary, strict, screen and balance tests. The original screenshot baselines remain unchanged; shared repository checks pass with unrelated existing omissions reported.
+
+正式 e632 实际180张截图由27张不裁切联系图全部目检，并按机型旧软件策略对照：4张文件逐字节相同、176张存在动态采样差异；实际城池、植被边缘、道路水面、战场布阵、HUD与安全区未见新回归。已有短横屏标题滚动和列表截行仍如原版；模拟屏幕不是物理设备。 / All formal screen captures were visually reviewed and compared with the previous policy; 4 files are byte-identical, the varying animated scenes are not claimed pixel-identical. No new visible regression found. Existing short-screen scrolling limits remain.
+
+正式自动质量工具 14/16（Windows Chromium/SwiftShader）：F1 33.4 ms over136，比原同工具41.7ms改善，仍不达16.7；L1 post-load 4.9s/2.2MB，仍超过3s（原工具不计完整导航）。未修改品质阈值，F1 与 L1 未达标独立保留。 / Stock automatic quality still reports two genuine unmet targets; do not infer all-frame60fps or a new cold-start gain. Full campaign, physical inner Fold display, iPhone/Safari, physical controller/reader and speaker listening not run.
 ## 天下图及冷启动专项 · Realm rendering and cold startup (2026-11-29)
 
 固定已发布基线 `160cab4fe2591a7df1f630ed1206fbf9385dbb96`，引擎 `f990b1f7`。原生单页及交付 A/B 使用同一候选 `94808baf`；只改变诊断开关，无画质、玩法、数据、存档、素材或音频内容变化。 / The fixed public baseline and candidate are identified separately; each isolated A/B uses the same candidate and changes only its diagnostic switch. No gameplay, save, art or audio change is used to speed up the comparison.

@@ -13,6 +13,7 @@ import { FOOTPRINTS } from '../sim/land.mjs';
 import { speedOf } from '../sim/military.mjs';
 import { createPlaces } from './cities.mjs';
 import { createFlora } from './flora.mjs';
+import { useSpatialFlora } from './canvas-policy.mjs';
 import { createRoads, along, routeLine } from './routes.mjs';
 import { createStage } from './stage.mjs';
 import { createRealmHost } from './native-host.mjs';
@@ -45,7 +46,7 @@ export function factionColour(state, id) {
 export async function createRealmView({ canvas, uiParent, getState, getPlayer=()=>getState()?.player, showMapMarkers=()=>true, on, tick, quality, onError, performanceOptions }) {
   const stage = await createStage(canvas, { quality, onError });
   const { app, scene, camera, rig } = stage;
-  const flora = createFlora(scene, { quality: app.quality });
+  const flora = createFlora(scene, { quality: app.quality, spatialBatches:useSpatialFlora({softwareRenderer:app.softwareRenderer,backend:app.backend,requested:performanceOptions?.floraSpatial}), spatialCellSize:performanceOptions?.floraCellSize });
   const land = createLand(scene, {quality:app.quality,onTile:flora.onTile,
     samplerOptions:performanceOptions?.terrainWorker===false?{WorkerClass:null}:undefined});
   let territoryVisible = false, territorySource = null, territoryDirty = false;
@@ -367,6 +368,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
       const grid = 0.56 * Math.min(1, Math.max(0, (138 - d) / 64));
       land.setHexes(hx && d < 120 ? hexCenter(hx[0], hx[1]) : null, null, grid);
     }
+    flora.cull(camera);
   }
   function paintRoute() {
     const key = route ? route.join('>') : '';

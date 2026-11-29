@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (22 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-24 个游戏、293 条笔记：未解决 79，部分解决 26，游戏侧绕过 18，已写入文档 42，已解决 128。
+24 个游戏、294 条笔记：未解决 79，部分解决 26，游戏侧绕过 18，已写入文档 42，已解决 129。
 
-293 notes from 24 games: 79 open, 26 partly resolved, 18 worked around in the game, 42 documented, 128 resolved.
+294 notes from 24 games: 79 open, 26 partly resolved, 18 worked around in the game, 42 documented, 129 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -160,7 +160,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `82561d6` |
 | [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `82561d6` |
 | [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `82561d6` |
-| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 15 | 4 | 3 | 0 | 1 | 7 | 0 | `80bd1ff` |
+| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `e632968` |
 | [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 15 | 1 | 1 | 3 | 4 | 0 | `82561d6` |
 | [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `82561d6` |
 | [Rally](../Rally/ENGINE-NOTES.md) | 7 | 4 | 0 | 0 | 2 | 1 | 1 | `82561d6` |
