@@ -1,0 +1,240 @@
+{
+  "source": "Motifect Fantasy & Magic Motion Pack v1.0",
+  "author": "Motifect AI",
+  "website": "https://motifect.io",
+  "archive": "Motifect_fantasy_and_magic_v1_0.zip",
+  "archiveSha256": "425a7955d90b555c5c9bd2313720396fcc2687af3312172f5c97246b3508f98d",
+  "licenseSha256": "77aaea06b7cc66c5209c85103c72c4f6eaee94e65e4027cfed2b787b152fb1c4",
+  "license": "Project use (personal/commercial); no standalone raw redistribution or resale. See original README in LICENSE.txt.",
+  "rootTranslation": "constant-target-rest",
+  "samplePolicy": "45 uniform samples over each source duration; all one-shot display clips; source Euler channel order retained.",
+  "note": "Only explicitly reviewed independently authored fantasy display and nonviolent mount display entries are imported. The raw archive, original BVH/FBX, all source translations and scales are excluded. This is retargeted project-local decorative orientation data, not a separate raw asset product or simulation trajectory. Source BVH zero Euler rest uses the same Y-up neutral coordinate convention as the target. Base index hashes use compact UTF-8 JSON.",
+  "clips": [
+    {
+      "name": "absorb_energy",
+      "entry": "BVH/absorb_energy.bvh",
+      "entrySha256": "1d5735fe325c2c7d5db87989e945bb4c2d098d01c622f74c1ec286390b838e83",
+      "originalFrames": 300,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 9.966567000000001,
+      "frames": 45
+    },
+    {
+      "name": "activate_rune_stomp",
+      "entry": "BVH/activate_rune_stomp.bvh",
+      "entrySha256": "8f0a520c34c311190b83c85558458e2d7a040bc60c2458213acfc0d26eb36827",
+      "originalFrames": 150,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 4.966617,
+      "frames": 45
+    },
+    {
+      "name": "cast_area_explosion",
+      "entry": "BVH/cast_area_explosion.bvh",
+      "entrySha256": "16755e0d32a8b881194f8a0cc88d709b7360c89e2de9aec12e4f4ca978db34b3",
+      "originalFrames": 180,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 5.966607000000001,
+      "frames": 45
+    },
+    {
+      "name": "cast_dark_summon",
+      "entry": "BVH/cast_dark_summon.bvh",
+      "entrySha256": "ca4813022f5368b14dbf801f638b98365cb7dac14dd21368e4bb85ab7a52f7f3",
+      "originalFrames": 300,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 9.966567000000001,
+      "frames": 45
+    },
+    {
+      "name": "cast_fireball",
+      "entry": "BVH/cast_fireball.bvh",
+      "entrySha256": "d49c07064e1a769233eb7bbecdb10cceb315c1acba15a6abce4b0644a66e4144",
+      "originalFrames": 150,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 4.966617,
+      "frames": 45
+    },
+    {
+      "name": "cast_heal_self",
+      "entry": "BVH/cast_heal_self.bvh",
+      "entrySha256": "db5029840c23ade9b6f396ac4ea89eea0f70c048d3fbdbc4fd4a8e0aa082c247",
+      "originalFrames": 300,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 9.966567000000001,
+      "frames": 45
+    },
+    {
+      "name": "cast_ice_spike",
+      "entry": "BVH/cast_ice_spike.bvh",
+      "entrySha256": "e51d9a579ecc0a0f73b3ecb9d71efe3147e5be4e556057af8b2d81129a3d53ba",
+      "originalFrames": 150,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 4.966617,
+      "frames": 45
+    },
+    {
+      "name": "cast_levitate_rising",
+      "entry": "BVH/cast_levitate_rising.bvh",
+      "entrySha256": "a72b5aa2e0416f5e6f4dad3af46b89f1bfafca2fccb84426ac556fb1263fff10",
+      "originalFrames": 210,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 6.966597,
+      "frames": 45
+    },
+    {
+      "name": "cast_lightning_bolt",
+      "entry": "BVH/cast_lightning_bolt.bvh",
+      "entrySha256": "9044e845c0f72a14ac06d3fcf06fd05263c39fffe1c6178a1e68ff5ae3877ec3",
+      "originalFrames": 150,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 4.966617,
+      "frames": 45
+    },
+    {
+      "name": "cast_shield_barrier",
+      "entry": "BVH/cast_shield_barrier.bvh",
+      "entrySha256": "dfb1c469c39d689c8898f3063530319e37b97eb1ab594234b2284f2f6a65f6b9",
+      "originalFrames": 180,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 5.966607000000001,
+      "frames": 45
+    },
+    {
+      "name": "cast_teleport_vanish",
+      "entry": "BVH/cast_teleport_vanish.bvh",
+      "entrySha256": "94a622b7c3a15813e4a3d8727d21dc135f5ef7529f373cdc2b2dbca5587a472c",
+      "originalFrames": 120,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 3.9666270000000003,
+      "frames": 45
+    },
+    {
+      "name": "cast_wind_blast",
+      "entry": "BVH/cast_wind_blast.bvh",
+      "entrySha256": "074ceb152a6c94a2480d68283f587eb4976a6b1506695d5feb6911205f785b0e",
+      "originalFrames": 150,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 4.966617,
+      "frames": 45
+    },
+    {
+      "name": "float_idle",
+      "entry": "BVH/float_idle.bvh",
+      "entrySha256": "fb0bae3d6e39725457957d42ff31230690ffc89bccf2b9483f56187d5534cad8",
+      "originalFrames": 300,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 9.966567000000001,
+      "frames": 45
+    },
+    {
+      "name": "glide_forward",
+      "entry": "BVH/glide_forward.bvh",
+      "entrySha256": "f5796a4bca062cdea2195b6e248b2dcaac276fdd0424a6e18568081362a72259",
+      "originalFrames": 300,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 9.966567000000001,
+      "frames": 45
+    },
+    {
+      "name": "power_charge_buildup",
+      "entry": "BVH/power_charge_buildup.bvh",
+      "entrySha256": "1fac68e819bcfa1ae73cfbcfcf1a9193832bbd58c35bf4d1834ff72d0d1c7bf8",
+      "originalFrames": 300,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 9.966567000000001,
+      "frames": 45
+    },
+    {
+      "name": "raise_dead_gesture",
+      "entry": "BVH/raise_dead_gesture.bvh",
+      "entrySha256": "4700e44e0ad2f6ba79d6a6216a4b1ea23f15cca9f543c36b1877c8c207552f0f",
+      "originalFrames": 300,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 9.966567000000001,
+      "frames": 45
+    },
+    {
+      "name": "ritual_dance_summon",
+      "entry": "BVH/ritual_dance_summon.bvh",
+      "entrySha256": "b09a33bbce687049d19940791e9054601eb9bc22691094b61b584ac3473159e7",
+      "originalFrames": 300,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 9.966567000000001,
+      "frames": 45
+    },
+    {
+      "name": "time_stop_pose",
+      "entry": "BVH/time_stop_pose.bvh",
+      "entrySha256": "6782679f8073ccf7f8497361acb49810acb0e04395fb8deda18d38047fa80f57",
+      "originalFrames": 210,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 6.966597,
+      "frames": 45
+    },
+    {
+      "name": "mount_horse_get_on",
+      "entry": "BVH/mount_horse_get_on.bvh",
+      "entrySha256": "fb9153085e2c3ff64300ebcb1a587245ed05ccf8f1eaf613f331bd90ebe0670c",
+      "originalFrames": 210,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 6.966597,
+      "frames": 45
+    },
+    {
+      "name": "mount_horse_get_off",
+      "entry": "BVH/mount_horse_get_off.bvh",
+      "entrySha256": "9a29094219dd5cb4bd20d080bf0c9c788961a9e9179c3f04eddebcdc8b976f5d",
+      "originalFrames": 210,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 6.966597,
+      "frames": 45
+    },
+    {
+      "name": "mount_horse_idle",
+      "entry": "BVH/mount_horse_idle.bvh",
+      "entrySha256": "bae9d1d24bd4ff8672492793e2e601af86f2a2e03e802c26e9c64b50ae2e1bfc",
+      "originalFrames": 300,
+      "originalFrameTime": 0.033333,
+      "originalDuration": 9.966567000000001,
+      "frames": 45
+    }
+  ],
+  "targets": [
+    {
+      "role": "yulin",
+      "sha256": "c934e221d134d12d99fc0ac77a87663361a07b51dfcfb200cad66650661b5dfa",
+      "indexSourceSha256": "341493ee658b9811d5cb0840cf8a09c46c28b59f5dc216e90dc3754802ddfad9",
+      "outputSha256": "3c2bb71bd09b5a8abfc87ae02761215fc0da32b4a118f778ae07cf06f6f699cd",
+      "bytes": 177660
+    },
+    {
+      "role": "tiger",
+      "sha256": "b5de2ae5b207255930f698046f07ce5241e856afc13c7a0380cfd08c1d8421df",
+      "indexSourceSha256": "164d03c591ed5c486c5fb2ea3666c1806e7c1d9f4839c1ff1014ed784c8d03b5",
+      "outputSha256": "d3801b67190215e0e70e0ae57008630766521a1a080c3e00fefcec61619dcba9",
+      "bytes": 177660
+    },
+    {
+      "role": "vanguard",
+      "sha256": "2109bada658953ef06c4d6f77dc7c47fd888e0260d2831bf0fea27beb191b68d",
+      "indexSourceSha256": "1bbb77cdfa7030fe522492b6157101565f93f334a7adaf81dac86f775ed0c278",
+      "outputSha256": "cc15f379b83f9efe9d5766a65dd34014a379b83b28032327286288d73fbf9a2e",
+      "bytes": 177660
+    },
+    {
+      "role": "plume",
+      "sha256": "1b82cd08c86fbb72124bdb179506eb44045592cccf2ae3324e84c156c892d1ed",
+      "indexSourceSha256": "1104c3f8f146dac61c199484ed47ae303190d4fb3ca4aee5adf9b1499b0fa062",
+      "outputSha256": "e77b2e06de42c637e16a38450098071fd60ce2466068cc89e06f1dc7b3406a7e",
+      "bytes": 177660
+    },
+    {
+      "role": "archer",
+      "sha256": "45530c90e6ef4047d8497d271a56d2c3725cb4c3db4c3d63841dd8bdaaadd16d",
+      "indexSourceSha256": "08038d88dac8d0c7a7c3679b068f40d44d3748002c54c3475346b8b387a13e7a",
+      "outputSha256": "5656d7b6661f8ab2bfaf3b40db11f1890a20fee2509137b7ae19d24d5875d2de",
+      "bytes": 177660
+    }
+  ]
+}

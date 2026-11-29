@@ -51,6 +51,7 @@
     "src/view/scene-presentation.mjs",
     "src/view/scratch-canvas.mjs",
     "src/view/stage.mjs",
+    "src/view/stylized-cues.mjs",
     "src/view/title-programs.mjs",
     "src/view/troop-materials.mjs",
     "src/view/virtual-clock.mjs",
@@ -412,7 +413,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "6615f54d42f926029cb82b6029baa673c2683b173eab4197027075908bba41dc",
-  "outputSha256": "5ae42754b2663842178cfd37b12fbb2f070e441c984c3840257781ea8219ab73",
-  "bytes": 1701412
+  "sourceSha256": "d2fbeb55fec69c844355a07d84b40bba3bf7c0e1d4659a3c04805099e19e0f5c",
+  "outputSha256": "a1bc483025227baafd6ea80ee2ce1f59686864ee7f00b30a88ac70fc411054c1",
+  "bytes": 1705672
 }

@@ -20,7 +20,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 7 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 129.2 ms over 55 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 83.4 ms over 62 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
 | L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.6 s to the first playable screen, 2.7 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
@@ -304,3 +304,68 @@ The actual device screenshots confirm the separate character/ornament/no-overlap
 最小候选重新跑原浏览器主验收 21/21、指针锁定、触控、错误重试、画质切换，均通过；原基准图差异 0.00% / 0.00% / 1.46%，不修改基准。仓库严格检查、能力矩阵、重复段和展示站检查通过。/ All original browser and strict repository checks pass for the minimal candidate, with unchanged golden images.
 
 质量脚本的 SwiftShader F1 仍失败（129.2 ms p95/55 frames）；L1 1.6 s/2.7 MB。硬件样本另列，不把软件失败记作通过。/ Software F1 still fails; real-device timings are separate.
+
+### 授权风格化骨骼剪辑 · Licensed stylized skeletal clips
+
+本批基于作者发布的 KayKit Adventurers 1.0 CC0 动画，保留原授权、转换工具和源文件 SHA256；5 套目标资源、9 种原剪辑、15 个画质目标模型的绑骨名和静止旋转验证；生成资源及来源记录共 394,758 B。18 个骨骼直接对应，4 个保留既有姿态；不使用源模型、根位移、源缩放或任何玩法数据。原许可字节不经 Git 换行转换，基准索引指纹统一使用紧凑 JSON。/ Five per-role converted libraries, nine authored clips, 15 LODs checked. Source license and fingerprints are preserved across checkout line endings; no source mesh or root motion is distributed as game data.
+
+23 个技能展示槽显式绑定五种幻想演出原剪辑，反应槽四种卡通剪辑。在实战时采样并混合到角色的全身显示基底（坐姿保留原下肢），原有姿态约束继续处理。此实现不是 23 段独立逐招全身剪辑；事件提前结束、减少动效、骑乘转场及既有约束可中止或覆盖源姿态。未把这些动画用于判定或移动。/ All display slots have explicit mappings, but shared base-layer clips are not a complete per-skill full-body replacement. Existing constraints and gameplay are retained.
+
+单测 278/278，通过真实导入资源的 115 个（23×5）槽采样，上下身均有变化、根偏移不变；五个实际低档模型反应的旋转变化覆盖上下身；游戏状态不写入。三档骨架一致性通过。V8 精确覆盖独立 PC 正常对局：0 次标题采样 / 544 次实战成功采样，4 个实际动画文件 HTTP 200，无异常；此探针结果只用来证明真实采样，不当作性能样本。/ Node fixture coverage and actual match sampler execution are reported separately.
+
+第二次独立覆盖探针将同一次实际对局的 544 次采样区分为技能类 147、反应类 397；选择、采样和成功分支计数一致，不包含逐招实机全覆盖。/ A separate precise-coverage run confirmed 147 skill-category and 397 reaction-category samples, with one-to-one selection/application/success. It does not establish individual skill acceptance on hardware.
+
+| 最终无覆盖探针候选 · Physical devices without coverage probe | PC Edge RTX 5090 Laptop | Fold7 Chrome Adreno 830 |
+|---|---:|---:|
+| 高画质视窗 · High-quality viewport | 1280×800 | 411×813 |
+| 稳定段样本 · Later intervals | 837 | 571 |
+| p95 / max ms | 4.3 / 8.4 | 16.7 / 16.7 |
+| >50 ms | 0 | 0 |
+| 开场四秒最大间隔 · First four seconds max | 12.5 ms | 33.4 ms |
+| 操作和正常结算 · Functional route | pass | pass |
+
+键鼠/手机注入均为真实设备的浏览器操作，并非人工打完整战役或每个技能逐项实机。手机本轮为竖屏，不直接与上轮 873×325 样本作同构性能比较。保持唤醒、释放设备占用；Android 系统限制无法自动恢复之前的内部设置子页。/ Browser-driven input on physical devices, not human play ratings or exhaustive per-skill device acceptance. The phone's awake state and lease were restored; Android denied the return to a non-exported settings subpage.
+
+浏览器原主流程 21/21、指针锁定、触控、加载重试、画质切换均通过，新增 `node test/stylized-fallback-accept.mjs` 拦截所有可选动画资源为 HTTP 503 后可正常进入对局。未改截图基准（title 0.00%, choose 0.73%, fight 1.46% difference）。严格项目、能力矩阵、重复段、展示站检查通过。软件质量 F1 仍不通过：SwiftShader p95 91.6 ms /61 帧；L1 1.6 s /2.7 MB。/ All listed browser and repository checks pass; the software frame-time gate remains failing and is not treated as a hardware benchmark.
+
+### 独立全身展示与骑乘剪辑 · Independent full-body display and seated clips
+
+本批将 23 个技能展示槽的共享来源替换为 23 个不同的授权幻想演出剪辑，五种卡通反应各用不同来源；五套角色骨架、三档模型适配。骑乘角色的资源包含 31 个独立编码的完整身体展示组合（23 技能、5 反应、坐姿待机、上下马）；它们由独立上身来源和授权坐姿下肢变化合成，并非 31 次单独录制。取消旧的静态下肢屏蔽，仍保留原坐骑定位、附着约束、技能判定和节奏。仅为风格化幻想造型，不涉及实际武器动作数据。三套新增动画目录合计 2,464,994 字节；源文件授权、指纹和确定性转换工具见 docs/ASSETS.md。授权不允许单独转售或分发原始文件的素材不将原始文件纳入仓库。
+
+All 23 skill display slots now have different authored fantasy sources; five cartoon response slots likewise have different sources. The 31 independently encoded seated compositions combine unique upper display art with animated seated lower-body art; they are not separately recorded seated takes. Original simulation, saddle constraints, timing, save format and engine pin 13170e3a are unchanged. The additional three asset folders total 2,464,994 bytes, including provenance and licensing. Motion is display-only.
+
+| 验收 · Verification | 实测结果 · Observed result |
+|---|---|
+| Node 单测 · Unit / real imported rig fixtures | 296/296；所有 23 槽实际模型及普通规则输入、31 座姿资源、反应与约束 |
+| PC 正常规则逐槽 · Physical PC natural inputs | 23/23，全部实际源进度从低于 0.15 到高于 0.90；23 张实拍，无控制台错误 |
+| PC 骑乘 · Physical PC rider | 正常上下马、重新上马、暂停恢复通过；独立再次复跑坐姿播放到 0.917 |
+| PC 反应资源 · Physical PC separate art review | Hit_A、Hit_B、Dizzy、Death_A、Death_B 5/5 有实际模型帧推进；零错误；独立预览而非对战胜负 |
+| 原浏览器验收 · Original browser acceptance | 21/21；指针验收初次超时、独立原样复跑通过；触控、错误重试、可选动画资源失败回退通过 |
+| 截图基准 · Unchanged screenshot baseline | title 0.00%, choose 0.00%, fight 0.44% |
+| 手机实机 · Physical Fold7 | 后续真机完整复验通过；见下节（初次 ADB 列表为空） |
+
+同一路线 PC Edge / RTX 5090 Laptop 1280×800 high，真实设备上自动键鼠操作、指针锁定/恢复、暂停与正常结算通过。873 个后半段样本 p95 4.3 ms、max 4.7 ms、>50 ms 0。23 项逐槽验收另外开启只统计展示来源与进度的 opt-in 诊断，不能当作性能数据；每槽一张截图不等于逐帧人工观感评价。完整待机循环及上下马复跑为独立功能检查。真实设备无授权连接时不把模拟触屏或前一版手机记录当作此候选通过。
+
+Physical PC matched-route timing: 873 later samples, p95 4.3 ms, max 4.7 ms, zero >50 ms. Browser-driven real-device input, not human play ratings. The per-slot diagnostic is opt-in and not used for the matched-route timing. The independent animation art review fixes the development preview's import map; it is not evidence of every response in a normal match. The phone was unavailable during the initial PC run; the subsequent physical Fold7 verification is recorded below.
+
+质量工具：软件 SwiftShader F1 仍未达标（p95 83.4 ms / 62 帧），L1 1.6 s / 2.7 MB；硬件结果单列。/ Software F1 remains failing while L1 passes; hardware measurements are reported separately. No graphics-quality reduction, altered rules, or updated golden images were used to pass checks.
+
+#### Fold7 实机补充验收 · Physical Fold7 follow-up
+
+同一候选游戏资源、无玩法、数值、判定或时钟改动。Samsung Galaxy Z Fold7 (SM-F966U1), Android Chrome, Adreno 830, WebGL2 high, 411×813 CSS px (DPR 2.625)。自动触控为真实设备的 CDP 注入，不是人工手感评分。原始本地证据含设备隐私，不收入仓库。
+
+| 项目 · Check | 结果 · Result |
+|---|---|
+| 常规完整对局、自然结算 · Normal round | 通过；摇杆越界、松手、多点释放、暂停与恢复，零浏览器错误 |
+| 23 个独立技能 · All 23 unique art sources | 23/23：首轮 21，余 2 保持同一阈值独立复跑通过；真实 UI 输入与独立来源早期 <0.15、晚期 >0.90；23 项均有实拍 |
+| 五种反应 · Five cartoon responses | 5/5 实机独立模型预览帧索引推进并截图；非五种都从实际对局自然触发 |
+| 骑乘 · Rider | 坐姿完整循环 1.000、下马 0.979、再上马 0.985；真实正常自由对决中上马状态确立、暂停恢复及自然结算，零运行/资源错误 |
+| 正常对局内反应 · Natural response observations | Hit_A、Death_A、Death_B、seat:Hit_A；各观察到 >0.98 进度；其它未自然出现的来源由独立模型预览和原 Node 骨架测试覆盖 |
+| 稳定段 · Later frame intervals | 524 samples, p95 16.7 ms, max 16.7 ms, >50 ms 0 |
+| 标题就绪 · Title ready | 1781 ms |
+
+首轮某些动作在其它常规事件期间提前停止。第 1、18 项分别补测到 0.995 和 0.995；第 18 项一次 ADB 调试命令超时，另一次自然状态中止。未改变游戏代码以通过；补测仅减少工具无关等待、保持原阈值和普通输入。一次测试端口占用后换新端口，不覆盖映射。初次骑乘路线因自然对局结束未证实重新上马；改用游戏现有自由对决后完整通过。坐姿、过渡和自然反应均来自真实模型展示，不能把独立预览当作完整逐类对战覆盖。设备已释放占用、撤销自己创建的映射并恢复原保持唤醒状态；首条路线未能恢复之前的内部活动页，随后各专项均归还。无正常操作导致的游戏代码缺陷需要修改。
+
+The normal physical-device round passed. The first all-slot run recorded 21/23 at the original source-progress gate; a separate read-only diagnostic run of the two residual slots completed both without gameplay changes. One ADB timeout and a listener collision were test-transport issues. Initial remount coverage was incomplete where the round ended; an ordinary free duel then observed a full seated cycle, dismount, successful remount, pause/resume, and natural settlement. All five response clips ran on actual hardware in a detached preview; natural match evidence is limited to the sources listed above. Game data and renderer code are unchanged from the previously tested commit.
+
+两条额外正常对局（开启来源诊断）分别观察到 Death_B 与 Death_A，均自然结算、无运行错误。不同角色、诊断开启，不与标准路线性能直接对照：后半段 p95 33.2 ms / 402 与 71 样本，均没有 >50 ms；另一角色开场四秒一次 82.9 ms，未归因。/ Two additional normal instrumented rounds observed both defeat variants and completed with no errors; later p95 33.2 ms, 402 and 71 samples, zero later >50 ms. One opening interval of 82.9 ms in the second role was not attributed; different role and instrumentation are not a matched timing comparison.

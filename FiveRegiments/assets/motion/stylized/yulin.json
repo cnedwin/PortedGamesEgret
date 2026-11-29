@@ -1,0 +1,242 @@
+{
+  "bones": [
+    "pelvis",
+    "spine_01",
+    "spine_03",
+    "spine_05",
+    "neck_01",
+    "head",
+    "clavicle_l",
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l",
+    "clavicle_r",
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "thigh_l",
+    "calf_l",
+    "foot_l",
+    "ball_l",
+    "thigh_r",
+    "calf_r",
+    "foot_r",
+    "ball_r"
+  ],
+  "clips": [
+    {
+      "name": "Spellcast_Long",
+      "start": 0,
+      "frames": 77,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Spellcast_Raise",
+      "start": 77,
+      "frames": 64,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Spellcast_Shoot",
+      "start": 141,
+      "frames": 29,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Spellcasting",
+      "start": 170,
+      "frames": 21,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Hit_A",
+      "start": 191,
+      "frames": 21,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Hit_B",
+      "start": 212,
+      "frames": 27,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Death_A",
+      "start": 239,
+      "frames": 25,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Death_B",
+      "start": 264,
+      "frames": 80,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "Cheer",
+      "start": 344,
+      "frames": 51,
+      "fps": 30,
+      "loop": false
+    }
+  ],
+  "quatBytes": 69520,
+  "hipBytes": 4740,
+  "rest": {
+    "pelvis": [
+      0.706362,
+      0,
+      -0.032436,
+      0.707107
+    ],
+    "spine_01": [
+      0.000526,
+      0.022936,
+      0.022936,
+      0.999474
+    ],
+    "spine_03": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "spine_05": [
+      -0.00008,
+      0.00896,
+      0.00896,
+      0.99992
+    ],
+    "neck_01": [
+      -0.006723,
+      -0.091024,
+      -0.091159,
+      0.991645
+    ],
+    "head": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "clavicle_l": [
+      -0.741555,
+      0.113376,
+      0.100104,
+      0.653622
+    ],
+    "upperarm_l": [
+      -0.014855,
+      0.008596,
+      -0.095827,
+      0.99525
+    ],
+    "lowerarm_l": [
+      0.115988,
+      0.003883,
+      -0.141448,
+      0.98312
+    ],
+    "hand_l": [
+      -0.000832,
+      0.000574,
+      0.017182,
+      0.999852
+    ],
+    "clavicle_r": [
+      0.379963,
+      -0.651339,
+      -0.644633,
+      0.12583
+    ],
+    "upperarm_r": [
+      -0.096017,
+      0.483193,
+      0.013574,
+      0.870127
+    ],
+    "lowerarm_r": [
+      -0.117027,
+      -0.414391,
+      0.147855,
+      0.89035
+    ],
+    "hand_r": [
+      0.00809,
+      -0.078885,
+      -0.032466,
+      0.996322
+    ],
+    "thigh_l": [
+      -0.997981,
+      -0.021661,
+      0.024144,
+      0.054606
+    ],
+    "calf_l": [
+      0.03727,
+      -0.056736,
+      0.063237,
+      0.995687
+    ],
+    "foot_l": [
+      0.225565,
+      0.320651,
+      -0.415556,
+      0.820741
+    ],
+    "ball_l": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "thigh_r": [
+      0.998038,
+      0.024143,
+      -0.021656,
+      0.053555
+    ],
+    "calf_r": [
+      -0.028585,
+      -0.075355,
+      0.067608,
+      0.994451
+    ],
+    "foot_r": [
+      0.11524,
+      0.523498,
+      -0.45857,
+      0.70879
+    ],
+    "ball_r": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "source": {
+    "file": "Mage.glb",
+    "license": "CC0-1.0",
+    "sourceSha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d",
+    "targetSha256": "c934e221d134d12d99fc0ac77a87663361a07b51dfcfb200cad66650661b5dfa",
+    "baseIndexSha256": "341493ee658b9811d5cb0840cf8a09c46c28b59f5dc216e90dc3754802ddfad9",
+    "binSha256": "a0b28e2314ad10f849f9620ed1fc9dba0d58b08b22ec155e5df03e83c21e8275",
+    "mappedBones": 18,
+    "pelvisRest": [
+      0,
+      -5.96046448e-8,
+      0.434322625
+    ],
+    "rootTranslation": "constant-target-rest"
+  }
+}

@@ -1,0 +1,721 @@
+{
+  "source": "Composed licensed authored display rotations; not physical animation or gameplay data",
+  "license": "Mixed source terms; use within this project, no standalone raw source redistribution",
+  "inputs": [
+    {
+      "name": "stylized",
+      "source": "../stylized/SOURCE.json",
+      "manifestSha256": "5e24fc981b8d36c5f1a00463055e7e4b10ef5f4f7629fc28d26bb459d964a7f4",
+      "license": "CC0-1.0",
+      "licenseFile": "LICENSE.txt",
+      "licenseSha256": "ae322141814056dda0deea7540d74c41d87aee1da319977cd1bd84ee5a923629"
+    },
+    {
+      "name": "independent",
+      "source": "../independent/SOURCE.json",
+      "manifestSha256": "c521434e4fc01b851f5ab0044223d8342b8c5ec743c4d50a3ddd80f1360efb6c",
+      "license": "Project use (personal/commercial); no standalone raw redistribution or resale. See original README in LICENSE.txt.",
+      "licenseFile": "LICENSE.txt",
+      "licenseSha256": "77aaea06b7cc66c5209c85103c72c4f6eaee94e65e4027cfed2b787b152fb1c4"
+    },
+    {
+      "name": "reaction-art",
+      "source": "../reaction-art/SOURCE.json",
+      "manifestSha256": "fd68fe803560309fb43af4a6d52a8d5e5f12b7f5c891142e330f41ae113f10b2",
+      "license": "CC0-1.0",
+      "licenseFile": "LICENSE-CC0.MD",
+      "licenseSha256": "52fec1c484df708c16b4c27b2bf0d7f0d3994105c57adc4b9e6f95bcfd9de65f"
+    }
+  ],
+  "maxLowerArtRadians": 0.2,
+  "clips": [
+    "seat:idle",
+    "seat:power_charge_buildup",
+    "seat:absorb_energy",
+    "seat:cast_shield_barrier",
+    "seat:ritual_dance_summon",
+    "seat:Spellcast_Raise",
+    "seat:Spellcast_Long",
+    "seat:Spellcasting",
+    "seat:cast_dark_summon",
+    "seat:activate_rune_stomp",
+    "seat:cast_wind_blast",
+    "seat:cast_levitate_rising",
+    "seat:glide_forward",
+    "seat:Cheer",
+    "seat:time_stop_pose",
+    "seat:cast_teleport_vanish",
+    "seat:cast_lightning_bolt",
+    "seat:cast_heal_self",
+    "seat:cast_ice_spike",
+    "seat:Spellcast_Shoot",
+    "seat:float_idle",
+    "seat:raise_dead_gesture",
+    "seat:cast_area_explosion",
+    "seat:cast_fireball",
+    "seat:Hit_A",
+    "seat:Hit_B",
+    "seat:Death_A",
+    "seat:Death_B",
+    "seat:Dizzy",
+    "seat:mount_horse_get_on",
+    "seat:mount_horse_get_off"
+  ],
+  "targets": [
+    {
+      "role": "yulin",
+      "bytes": 262824,
+      "outputSha256": "060d15587ae70b48edc0a2c664a917cd6b4d2d63c40c3c5c83df70010a9fce39",
+      "clipRotationHashes": [
+        {
+          "name": "seat:idle",
+          "outputSha256": "47511c8b9e78c44b5fb1f427af30476ae16608000947f8dd91814d16b3e9d946"
+        },
+        {
+          "name": "seat:power_charge_buildup",
+          "outputSha256": "4ae6903b7f08de356f850a0d76df196630b47ffd706c2a9b25b189fda0d29b9d"
+        },
+        {
+          "name": "seat:absorb_energy",
+          "outputSha256": "e4d9a0f4955b880317bc8ee0ed9a420be85888718e195d1240665ec023e2e143"
+        },
+        {
+          "name": "seat:cast_shield_barrier",
+          "outputSha256": "1f6951a4dbd62414c4119465c84361e527eb1298adf36b93eafb2280967a02c8"
+        },
+        {
+          "name": "seat:ritual_dance_summon",
+          "outputSha256": "04d32612b4d882936fae8a1bf3712678724870b1102c32a7319a803525dddaf0"
+        },
+        {
+          "name": "seat:Spellcast_Raise",
+          "outputSha256": "064f958be4de6ab6487cee94d7e1085b5cf938169e852cad51b6e9f0712ddae3"
+        },
+        {
+          "name": "seat:Spellcast_Long",
+          "outputSha256": "876609de02531ed7f9436341cefcceffb40f3da98daa876ed46e8cbfa8430724"
+        },
+        {
+          "name": "seat:Spellcasting",
+          "outputSha256": "4f32e5e96b35732a97a0cbf509c5b7618544899bc496f1f6fc55639b897114d5"
+        },
+        {
+          "name": "seat:cast_dark_summon",
+          "outputSha256": "71805ab1cd506ff0be79c4c2c31720e069e5eb344acb1656e1eba7aa38e49a16"
+        },
+        {
+          "name": "seat:activate_rune_stomp",
+          "outputSha256": "f8b3bb3909254040a02cd46745bb8c1cca2a8bb3395e7dc624f1eec83d9bc7ac"
+        },
+        {
+          "name": "seat:cast_wind_blast",
+          "outputSha256": "e80811cc10e37b7ae6aad67ba961dc93cc41c66cd58440c28d2da91d20f61638"
+        },
+        {
+          "name": "seat:cast_levitate_rising",
+          "outputSha256": "b3cfb2cec14211fdd39871a5c8ccabd24b93af5c08648c31a11280f17e6fda2f"
+        },
+        {
+          "name": "seat:glide_forward",
+          "outputSha256": "c70e7cd6e2744d7d0f73618ee2d58baaf781597f06266b6be519294a822d5ee8"
+        },
+        {
+          "name": "seat:Cheer",
+          "outputSha256": "1f0248e0542b1ff7cab9d7fb2ca4b25fb870af8c66239a36c707182abcf31e19"
+        },
+        {
+          "name": "seat:time_stop_pose",
+          "outputSha256": "b9112b3b7cf931786d51f48348777c3e6f6666c3732968c4236c3897c5eb8ad5"
+        },
+        {
+          "name": "seat:cast_teleport_vanish",
+          "outputSha256": "d4880600eb85cb588a937c99bbb5a5389a1ef9704595c8cdd64fedd0443017a2"
+        },
+        {
+          "name": "seat:cast_lightning_bolt",
+          "outputSha256": "c85f5a13d1acaa329398e85a88bd1085f7e9a595e0cc00db90b9eb6925eaeb00"
+        },
+        {
+          "name": "seat:cast_heal_self",
+          "outputSha256": "753fa868dc4fbc442a84d627225ee25e390eea1c0a5352978cbb68927b882717"
+        },
+        {
+          "name": "seat:cast_ice_spike",
+          "outputSha256": "3aa842c940aead83236211deb7b23b2582c75fd4a7873861476ecf3cc18966c5"
+        },
+        {
+          "name": "seat:Spellcast_Shoot",
+          "outputSha256": "86c00f36e0d2c9517407b77b6fe4231f83050bb1d08d711cfafd4fe25a802e00"
+        },
+        {
+          "name": "seat:float_idle",
+          "outputSha256": "74798c5532ba50215d22e85ee3ab5421497ae486a8c6a4de2e7f61cb346bf0ac"
+        },
+        {
+          "name": "seat:raise_dead_gesture",
+          "outputSha256": "03b05bd2de8089daf09b4d3d73a4030fb709637ba522d9fbcc33d721103e095c"
+        },
+        {
+          "name": "seat:cast_area_explosion",
+          "outputSha256": "7072a21b7ff440e082341b134c43580a1dc4fd3e8a200e675346f952f06e503b"
+        },
+        {
+          "name": "seat:cast_fireball",
+          "outputSha256": "9ea54160c151d03310e33876f0bba04db3b4bd839e2d85e96880a7a40189f600"
+        },
+        {
+          "name": "seat:Hit_A",
+          "outputSha256": "904fa90b7e1d99c9c79ff7c463a89dc3e6765b488925699c522b9c01e6d20c4e"
+        },
+        {
+          "name": "seat:Hit_B",
+          "outputSha256": "3d3336197e428ee8d857c27ca86cddc4cc6b79c21ddd4b1a43854e98255763c3"
+        },
+        {
+          "name": "seat:Death_A",
+          "outputSha256": "3196847adddf6f9e15d33e2e8ac5ed3c140527cb82241cdaa5eb7020f5617493"
+        },
+        {
+          "name": "seat:Death_B",
+          "outputSha256": "3f3de8a529bd58eafc4cbb3d450d57a8aa1ffb5bb4e3daf75ca9ce2d12bc0c01"
+        },
+        {
+          "name": "seat:Dizzy",
+          "outputSha256": "9b4197e45bf0957af1089909e63e7d7c297e75327c37c13b2b5fe9e392a2d89e"
+        },
+        {
+          "name": "seat:mount_horse_get_on",
+          "outputSha256": "62d1aba77021006a9ca04f254d7f5d6b67a4ad20011a7e23ad12b61eefc42631"
+        },
+        {
+          "name": "seat:mount_horse_get_off",
+          "outputSha256": "d4d7c83befcd710989efee847f83050939310b48de9973ca2ea1ee16ad383d4e"
+        }
+      ]
+    },
+    {
+      "role": "tiger",
+      "bytes": 262824,
+      "outputSha256": "db1ef8020551aca9aa42a72c31cb97ab19e38035932ff5fde4bbdb58975fcece",
+      "clipRotationHashes": [
+        {
+          "name": "seat:idle",
+          "outputSha256": "1db2cec764a27006299b351824279026303f5daf4dac132bd331d0f1bc568229"
+        },
+        {
+          "name": "seat:power_charge_buildup",
+          "outputSha256": "99db5aa4e3e106fb4268c18747e8c13037b53da0a0ea07d0c764d49688f6e6a7"
+        },
+        {
+          "name": "seat:absorb_energy",
+          "outputSha256": "b71c19b643a61d5569657dc1b53769c8a3e80b03e345de539c1471fb5c0447e4"
+        },
+        {
+          "name": "seat:cast_shield_barrier",
+          "outputSha256": "be1a7d72de487057089e78ff3cec6c4db17f790f8846488431f2c00cb481e0fe"
+        },
+        {
+          "name": "seat:ritual_dance_summon",
+          "outputSha256": "5ba6e7a1d2b7a7d9420a81b176a414f7660c575d90defa3ffada95ba8a1dd0ad"
+        },
+        {
+          "name": "seat:Spellcast_Raise",
+          "outputSha256": "e269e18f013e791644cd7895e3e4084e3d71cc3a3ed50a1756834e977a62f81e"
+        },
+        {
+          "name": "seat:Spellcast_Long",
+          "outputSha256": "3f177a2c61536a3e1108ec7712d18b8daa23b3881481749d806e879392368563"
+        },
+        {
+          "name": "seat:Spellcasting",
+          "outputSha256": "84b80c51dab09dfde368b72397642660b1539be75f20e31aba9bd3384e560394"
+        },
+        {
+          "name": "seat:cast_dark_summon",
+          "outputSha256": "875811eb8f24fbb460ed4c37dff5dcb80b132cc2649579f67a7386d68deb0f24"
+        },
+        {
+          "name": "seat:activate_rune_stomp",
+          "outputSha256": "fad564ccc9ad37f475e7d9249c02b0707341f3fba318d454440501a0f121f9af"
+        },
+        {
+          "name": "seat:cast_wind_blast",
+          "outputSha256": "2fc8d9d9cdafb8a0cc0bb4958cd2c0c7404065ccdaa7d5884c7cad5ea21be572"
+        },
+        {
+          "name": "seat:cast_levitate_rising",
+          "outputSha256": "8d0aaa0f774e8a20384fd47d82dceacd885940c2ed9c6cdf9b6221db15390f18"
+        },
+        {
+          "name": "seat:glide_forward",
+          "outputSha256": "9e812afa6d774ef68e0600a30abfc7cd5c2015d7eb8c4a0216175b9d5851aa13"
+        },
+        {
+          "name": "seat:Cheer",
+          "outputSha256": "6e7e871aed63aa8f24e34d881678c2110512c5080c6d1c817ee88a2a1444dfab"
+        },
+        {
+          "name": "seat:time_stop_pose",
+          "outputSha256": "003048e6d6efca2386f91c9c260ec601fea25360e1fc528756e7d1310e3e2c14"
+        },
+        {
+          "name": "seat:cast_teleport_vanish",
+          "outputSha256": "d5b756fe26e00e25a5ec83d42d036b61551019a2b4cd8d9a2d90d6bc786764f8"
+        },
+        {
+          "name": "seat:cast_lightning_bolt",
+          "outputSha256": "8e0e7348f840896e895d17c62af3436610f10efd1a5e2973a8d672abed62bad3"
+        },
+        {
+          "name": "seat:cast_heal_self",
+          "outputSha256": "7d4a4a2359da0d62838ea772a46a0a8b57cca17aedb8238a96f9d26c9e32a3bc"
+        },
+        {
+          "name": "seat:cast_ice_spike",
+          "outputSha256": "3df4b57ce735ccb4b071607cf9aaead2281cbd4f2d9e463e8ce9cacdca45f46f"
+        },
+        {
+          "name": "seat:Spellcast_Shoot",
+          "outputSha256": "d1041808aa4143d80bdd6276d481237b960b1e27d755c5d87ede877fa3937100"
+        },
+        {
+          "name": "seat:float_idle",
+          "outputSha256": "7b2099a8067bcc51515b4ea588f9170ac8d11e750eeea8a475973f7a23d546e2"
+        },
+        {
+          "name": "seat:raise_dead_gesture",
+          "outputSha256": "8d6940550aeb5e588f53e3079ab843539c967ce2c6c1918e57607616dde38601"
+        },
+        {
+          "name": "seat:cast_area_explosion",
+          "outputSha256": "a9b59aadb38e944da408973f4a74627b5615866696bb41209996ba067b20abfe"
+        },
+        {
+          "name": "seat:cast_fireball",
+          "outputSha256": "040cffc6401bec646c0ad52ae823ead7b60c9e0ff9fc023bd2ba0364f62b2746"
+        },
+        {
+          "name": "seat:Hit_A",
+          "outputSha256": "a82620efeac6c7e22e45f50144cb2168554b5faa7eee7e3d989831771ad8d59e"
+        },
+        {
+          "name": "seat:Hit_B",
+          "outputSha256": "88ab0dee7b6bd2fb0130322c6e9f25613944222c3337dbf7655f0b95efd97157"
+        },
+        {
+          "name": "seat:Death_A",
+          "outputSha256": "0036ff2a564fa9f16481b6ff352c6a866dd834ae054abca032fdee8135032c49"
+        },
+        {
+          "name": "seat:Death_B",
+          "outputSha256": "bb761a1d9d1d1b7b29bbae032cdcb6160687c0ba0583e73850279d5509f53ef7"
+        },
+        {
+          "name": "seat:Dizzy",
+          "outputSha256": "6085f4dda5cc18a23378ab26e3f292ad8453ac37ef240f1145d4936b72cba4e3"
+        },
+        {
+          "name": "seat:mount_horse_get_on",
+          "outputSha256": "75172ec09f9b700f1e4a81d81e1bfd033aad4f525644643b50623e99eeeafd41"
+        },
+        {
+          "name": "seat:mount_horse_get_off",
+          "outputSha256": "5ad83bbe1f963b668cb29508071d32e45bf30097f7638f617ac65e1f0e0c6b79"
+        }
+      ]
+    },
+    {
+      "role": "vanguard",
+      "bytes": 262824,
+      "outputSha256": "ae0ff09bc0935e8eaa5862e68b59d21a6e79a2ee967bcd57451de3094ffb3d76",
+      "clipRotationHashes": [
+        {
+          "name": "seat:idle",
+          "outputSha256": "ff3146d017bf375837a644514989e2a64df85c3bfee1d6be394d0690dfbcfa1a"
+        },
+        {
+          "name": "seat:power_charge_buildup",
+          "outputSha256": "b163e02172457ac88ac4d3591366f1275e2f0a74b0d0a19ca96dddbeeb4c36af"
+        },
+        {
+          "name": "seat:absorb_energy",
+          "outputSha256": "1b5e160b49ed78ad83bb479f665ba9b78c42e22bf7e3382f5f012833b6545c04"
+        },
+        {
+          "name": "seat:cast_shield_barrier",
+          "outputSha256": "f8f60872f8bc9479d46a56a696945887be5a7c38d1eade0b150b79e3a2490e98"
+        },
+        {
+          "name": "seat:ritual_dance_summon",
+          "outputSha256": "aac4025f3907b1e50fe3254f4671db61ada75c0a1005acfce4fd0f83aad9efd9"
+        },
+        {
+          "name": "seat:Spellcast_Raise",
+          "outputSha256": "61c28cc53beecc6955dc1b859822137e9dbf64da453332fcf49f6da2465d40ff"
+        },
+        {
+          "name": "seat:Spellcast_Long",
+          "outputSha256": "c114a5170c0ecc1192a16da677502e9f0e17098391ee4150636691b896bb0dbc"
+        },
+        {
+          "name": "seat:Spellcasting",
+          "outputSha256": "1711d10c618f61ff8f2977ca30cef2577ff25c1a437d66ce75b9614d0faf7318"
+        },
+        {
+          "name": "seat:cast_dark_summon",
+          "outputSha256": "56993c6f935922abe858063e8c6ae3e1770df996f95a622cb43ca314ad756cb2"
+        },
+        {
+          "name": "seat:activate_rune_stomp",
+          "outputSha256": "e13f59e6f1e78e991f14ab051c7b97f1bdf668ebcb6052a85cb164c224f697cd"
+        },
+        {
+          "name": "seat:cast_wind_blast",
+          "outputSha256": "021e2c504cd558d7f37ad63fd4ac4ed1e4971e5b234af40551762c9bca0d0705"
+        },
+        {
+          "name": "seat:cast_levitate_rising",
+          "outputSha256": "9acd6ddb4b25dc505b461195b352c322d76367fa387b613fce562bddee4fe69f"
+        },
+        {
+          "name": "seat:glide_forward",
+          "outputSha256": "b5ec4f777a112a9da5eeeab988446ee29332ad1b36a5ba5aa13600e3601840ca"
+        },
+        {
+          "name": "seat:Cheer",
+          "outputSha256": "c34d01819583234c563bb32b074f785ac38cb64e13d7403d5d136728f16bb6fe"
+        },
+        {
+          "name": "seat:time_stop_pose",
+          "outputSha256": "b634322c77214a99b9b8a4d4313004d02fead7dfe6702382e4ee847c6c151e94"
+        },
+        {
+          "name": "seat:cast_teleport_vanish",
+          "outputSha256": "9690446b9294a9eedf1ae277573089aaf14ea6fae505e10a8d277429179879dc"
+        },
+        {
+          "name": "seat:cast_lightning_bolt",
+          "outputSha256": "42aa90a4c6af74d26cf39334247f67a0a9a8c44ffdf422bfa1ce3540abe842b4"
+        },
+        {
+          "name": "seat:cast_heal_self",
+          "outputSha256": "6591e93fcf945d03f68723d57be2a0a506c334663f13ea022e0769fd0ac996b4"
+        },
+        {
+          "name": "seat:cast_ice_spike",
+          "outputSha256": "fbecd7b7a66fa61c39c2358cbdc337cece465f3686b4faab61dcf80ac17de3f4"
+        },
+        {
+          "name": "seat:Spellcast_Shoot",
+          "outputSha256": "7e5bc6da2c03f9e6725002266f424d861a2981fa122119873e9879941824bc39"
+        },
+        {
+          "name": "seat:float_idle",
+          "outputSha256": "fbf306385c90702b807b2008c562bfd6588331975e48f9ed814d0040095953c7"
+        },
+        {
+          "name": "seat:raise_dead_gesture",
+          "outputSha256": "db91c6d67b3400a1b3e1ef6ba59458f0d411d85d59c05a5a30aaaeb538807363"
+        },
+        {
+          "name": "seat:cast_area_explosion",
+          "outputSha256": "b3ec870e34d1a8a1b6c42a5c174d3dbf18068a77ee3ed546b7d39dbcdd829ea6"
+        },
+        {
+          "name": "seat:cast_fireball",
+          "outputSha256": "ea5dd933b66edb35cfee04982dfb5cd619916eb4ee261b2289b47d528bdca2c5"
+        },
+        {
+          "name": "seat:Hit_A",
+          "outputSha256": "56eeee73d891cdf28c479b4d4e15932480b1de00dbc2ae8ddf13497a9053787f"
+        },
+        {
+          "name": "seat:Hit_B",
+          "outputSha256": "077462ce9fff1cd46cbf91d1a68738080e0f5fed15eead3d80759b0904a864a9"
+        },
+        {
+          "name": "seat:Death_A",
+          "outputSha256": "480300d2ce8a97b0e3b54e2617dde0b70f2f352a53d6854c45e308dd1c652bb7"
+        },
+        {
+          "name": "seat:Death_B",
+          "outputSha256": "e07061171827bd91ea337a30b2bcfab114b49ba209bbdeee205ec0009419d8a2"
+        },
+        {
+          "name": "seat:Dizzy",
+          "outputSha256": "7ec8008741213e2310170e434c817dded16b85ac984696310f6b411a51b20e2d"
+        },
+        {
+          "name": "seat:mount_horse_get_on",
+          "outputSha256": "19a0ef57e5fc89d001a645d929067280b349d871d071a1f6d8058c04db1e8c28"
+        },
+        {
+          "name": "seat:mount_horse_get_off",
+          "outputSha256": "2035e9f9af45d633670f6f0f6693a535406c4e04ebff6bec4eb548f5ad397e38"
+        }
+      ]
+    },
+    {
+      "role": "plume",
+      "bytes": 262824,
+      "outputSha256": "7c3d3d5bc9b2dd453fdbb9adfe76e17ba4ae9f42b9601fdd44153180353a9aad",
+      "clipRotationHashes": [
+        {
+          "name": "seat:idle",
+          "outputSha256": "8ad9d20382f2aa9880dd46866296b9d69548dcd80a70468cff42817b71954867"
+        },
+        {
+          "name": "seat:power_charge_buildup",
+          "outputSha256": "821e7116f55045c6b327fd6758bdda3bf0207bc25d54a00130b9434aae08d4d9"
+        },
+        {
+          "name": "seat:absorb_energy",
+          "outputSha256": "2784b1ae6215cacbfa9ba28fb43683ce2e7bde4704e0a6edd843f7660b59d6c3"
+        },
+        {
+          "name": "seat:cast_shield_barrier",
+          "outputSha256": "b968dd929174feb2e85303805c6294b4243cd8be2d6045b622f67127c503d734"
+        },
+        {
+          "name": "seat:ritual_dance_summon",
+          "outputSha256": "eaef2ca0bd36f404c6df5d6444a4da7bae96e1f5a52eb7f5424c9b53359d7f5a"
+        },
+        {
+          "name": "seat:Spellcast_Raise",
+          "outputSha256": "c8ca5e28fe701fcf470a569dfca648e1d23b888a49b935658bf701292035bd02"
+        },
+        {
+          "name": "seat:Spellcast_Long",
+          "outputSha256": "74829cf39f7830ffbf3e04558175506fc559a9c07a161ed69999d74adb8ef352"
+        },
+        {
+          "name": "seat:Spellcasting",
+          "outputSha256": "c0a40549591e9a6f130259d2779f62ecf8251941735a5cfa18b1c44909181567"
+        },
+        {
+          "name": "seat:cast_dark_summon",
+          "outputSha256": "d82ba3f2fbf92462cd9375a4d5a596954ae25ff3d8679ce536c10eb90e18f868"
+        },
+        {
+          "name": "seat:activate_rune_stomp",
+          "outputSha256": "82b854d0bdc842c019f0a6e4fa4697307b41ad2e97940f40a9b9edffcc8edfe5"
+        },
+        {
+          "name": "seat:cast_wind_blast",
+          "outputSha256": "791097d5e6f9d2df767bc74adeeb06425bad3a0ad61681cbc11cc74cd2589b67"
+        },
+        {
+          "name": "seat:cast_levitate_rising",
+          "outputSha256": "2e6def9d61365a123ff88922a961c68673e1551daa203d13f673b5ead26a83f5"
+        },
+        {
+          "name": "seat:glide_forward",
+          "outputSha256": "54ab73ca0dafc2ea78fc7d64d0a9f7eddfe3c62df5d65f17cc34086a75b39bc4"
+        },
+        {
+          "name": "seat:Cheer",
+          "outputSha256": "e6809310e0d65274332ea1ba430017b5816dd396188e2a1d592f97f3db76d7ec"
+        },
+        {
+          "name": "seat:time_stop_pose",
+          "outputSha256": "31c0c10356695ff9f1cd8d5c430a93a17cc0c552589fbea1f0c297b3bb70dc6c"
+        },
+        {
+          "name": "seat:cast_teleport_vanish",
+          "outputSha256": "0a9ccc47b3d4ccc2c908e6b530d8e9ab21df5587b5a6b5f064060fe9c56f18ea"
+        },
+        {
+          "name": "seat:cast_lightning_bolt",
+          "outputSha256": "e7a90edd4155e66694837683bdd4c6571f301df6b3cdf6b69c4b974aefb71464"
+        },
+        {
+          "name": "seat:cast_heal_self",
+          "outputSha256": "22a86c65cbb70e1e7055134151531970d0643bcde10f288904761afb3c343964"
+        },
+        {
+          "name": "seat:cast_ice_spike",
+          "outputSha256": "cd18497a3a892b4038b7a1d35a4d2f750574c776519fd941c311e518c3ae08b6"
+        },
+        {
+          "name": "seat:Spellcast_Shoot",
+          "outputSha256": "dc784e5a08cc4c78acb64fd693938637419807650c29864487fb536225e7db85"
+        },
+        {
+          "name": "seat:float_idle",
+          "outputSha256": "a6249e1fef157d2cad70c5d6347f1ca9035d600c9db2364fd4aededa39cac280"
+        },
+        {
+          "name": "seat:raise_dead_gesture",
+          "outputSha256": "67bb4afadf00bffda2bb8e78162a278e51cdba798ade2306b4e18dde786ddbcc"
+        },
+        {
+          "name": "seat:cast_area_explosion",
+          "outputSha256": "26cd891ded8c79d67cc3004d8bc2e2915c19154af851b622ccfb8b5fa89f4f89"
+        },
+        {
+          "name": "seat:cast_fireball",
+          "outputSha256": "ed09595e598f80332ce41e04be42c6fc22076045d4015400f87a2f5da5c804c2"
+        },
+        {
+          "name": "seat:Hit_A",
+          "outputSha256": "67770eb9bd5d34eea0178fa92d26ba2a8fb9c97b79743639e6b41104504bdd53"
+        },
+        {
+          "name": "seat:Hit_B",
+          "outputSha256": "6201d286e8ffc42ab0a7bf3916807c9a75c8b5fd2eec116ae6e726f8007f985b"
+        },
+        {
+          "name": "seat:Death_A",
+          "outputSha256": "84769382908b0c0931ef6f8d4f44b5e3f569f1c02d3d5af0df3eb5473d61c514"
+        },
+        {
+          "name": "seat:Death_B",
+          "outputSha256": "f95c2c2abad3a60d0e52f171a95af2ead1c4aed7bb1dc2690cae33c277f9c249"
+        },
+        {
+          "name": "seat:Dizzy",
+          "outputSha256": "8c5f37b675fd5fbf4433d19db8ad8591ef0bc5fe7b25e1e2f2c373a7209efbc1"
+        },
+        {
+          "name": "seat:mount_horse_get_on",
+          "outputSha256": "afe4be05598c16469bdb61829ecdb00876d17ff5bf9aec590ae9454cd0b9ddb4"
+        },
+        {
+          "name": "seat:mount_horse_get_off",
+          "outputSha256": "7239d097576065d073ba88c123a80b97d698d0f615c7668e29f0ed0efdacdea6"
+        }
+      ]
+    },
+    {
+      "role": "archer",
+      "bytes": 262824,
+      "outputSha256": "5b8ede098277ca5de5b22f3e87fa706a8eb45be56cd859409117b697c3f07bf9",
+      "clipRotationHashes": [
+        {
+          "name": "seat:idle",
+          "outputSha256": "51d76512a204ebbaaae4676c23b709e925f3f62d3caece8bb35126a715190782"
+        },
+        {
+          "name": "seat:power_charge_buildup",
+          "outputSha256": "edd87a9929228cea51d09952a65ab84c74e4e9ee96e8289eb949d314dfe0a825"
+        },
+        {
+          "name": "seat:absorb_energy",
+          "outputSha256": "e7b790f175e426c2b6e0db4b03623253904f9e14f4ff47a47a83e2375fb4c460"
+        },
+        {
+          "name": "seat:cast_shield_barrier",
+          "outputSha256": "8ce5865763870bcad876b0a0603df9d68b1175ba72d43303e3145412150bf560"
+        },
+        {
+          "name": "seat:ritual_dance_summon",
+          "outputSha256": "847688688289ca3043eb4782ffc5eab6a37a363b2e36c783fea696d2d55bb810"
+        },
+        {
+          "name": "seat:Spellcast_Raise",
+          "outputSha256": "e692103f3c738a5aebe352a3ae24cc9951cd008c033d7023d458b4322d8df3b8"
+        },
+        {
+          "name": "seat:Spellcast_Long",
+          "outputSha256": "9359384a7da65cc03ca4da3eb0c265dd8fa5cff008b4c7d7473e56be4db3d357"
+        },
+        {
+          "name": "seat:Spellcasting",
+          "outputSha256": "8b3df8e9ca887075c1353925876aefcf96e54e21ce51b7f270cb5f8031bae0e8"
+        },
+        {
+          "name": "seat:cast_dark_summon",
+          "outputSha256": "104b51a4447ee4af1207a502cde8ec6006b6a1a54873efb9d067258f5fab589a"
+        },
+        {
+          "name": "seat:activate_rune_stomp",
+          "outputSha256": "332cc767e2369f08e6f47a8563379d6f4b6036bf91c582fcd708eab331ea3135"
+        },
+        {
+          "name": "seat:cast_wind_blast",
+          "outputSha256": "96bf43bd706a494a415926b80585ac1a580e1adafa3994103b7ca9ab182a7361"
+        },
+        {
+          "name": "seat:cast_levitate_rising",
+          "outputSha256": "ed280858988b87cfef05e3f5c547ac952b2c31420be7022c3aff4560fa164d78"
+        },
+        {
+          "name": "seat:glide_forward",
+          "outputSha256": "5ac187a2bc8056ecc2e57de60177a0c6e68ec4fa54454e173903d0642475fb90"
+        },
+        {
+          "name": "seat:Cheer",
+          "outputSha256": "0d9a5bde517e2d85d511f3e574fe803a52dda17617b30a4738cf9de2700a43eb"
+        },
+        {
+          "name": "seat:time_stop_pose",
+          "outputSha256": "f276c32391c2568283c8200c26e8a6137c7ff3775b7a09c32a06c5dd2fc79908"
+        },
+        {
+          "name": "seat:cast_teleport_vanish",
+          "outputSha256": "6a174d1864861480b6521196e4468a77867cd0c28a256098f12d1f8a51653dd1"
+        },
+        {
+          "name": "seat:cast_lightning_bolt",
+          "outputSha256": "3240841d18511bfff3454d231fbf920381bbe225f365d57e22a1f63ea0aea83d"
+        },
+        {
+          "name": "seat:cast_heal_self",
+          "outputSha256": "a0a3f4d4df91bb723ac71416f436b1c2fd7b83938f363d86f3d779c6ee7d7901"
+        },
+        {
+          "name": "seat:cast_ice_spike",
+          "outputSha256": "054734e5117e8eca20692d10abe97f9d396e0bc3183bc9aca0dba54676925bc2"
+        },
+        {
+          "name": "seat:Spellcast_Shoot",
+          "outputSha256": "f4abe0cc9c0cbfd009d47d36264bd66f8b06b54250914d329c8b32b3149524ab"
+        },
+        {
+          "name": "seat:float_idle",
+          "outputSha256": "d026f5472b8e28014da55fce1aecb5cf7933388610dfb949cb2e1a78ce7b28a5"
+        },
+        {
+          "name": "seat:raise_dead_gesture",
+          "outputSha256": "4e7a3d73d83c6116cf266621a5ec672f166d199c92d173c4b8352d168c61fd10"
+        },
+        {
+          "name": "seat:cast_area_explosion",
+          "outputSha256": "c7144360e7cf0b1c9cff107aed6b864babb4a3bfc8f1f39a848ee513011e22d0"
+        },
+        {
+          "name": "seat:cast_fireball",
+          "outputSha256": "3dfddecd1cd0c4d54565888fe5aa1915d0a4dc457a4d7e31aaf817ebcd671ffb"
+        },
+        {
+          "name": "seat:Hit_A",
+          "outputSha256": "6e2467158bc2ed6030084ce1f6a0e37f3104bb522d4c1fa8c061da90aab15096"
+        },
+        {
+          "name": "seat:Hit_B",
+          "outputSha256": "7c84903d796c03c1af7f1d5febedc6ae60fc8657ea39a9a8a2d6c0a943614076"
+        },
+        {
+          "name": "seat:Death_A",
+          "outputSha256": "514f09a837d92f3f866f68f978a3957758dd56f4b9b995e6772f8540ccbe004b"
+        },
+        {
+          "name": "seat:Death_B",
+          "outputSha256": "047b3bcac6fe17e90b489237854f15385524a4fa710a7ef720605c05090ca645"
+        },
+        {
+          "name": "seat:Dizzy",
+          "outputSha256": "15958b1206bb9c84e57d0651a9aa533467b96dddc13eba2de9eecc1700099fd0"
+        },
+        {
+          "name": "seat:mount_horse_get_on",
+          "outputSha256": "db075dcf308efd9aabc21e84c51c791772149824f224823dc796e396a7242a31"
+        },
+        {
+          "name": "seat:mount_horse_get_off",
+          "outputSha256": "41084d4e018a180ad2d14fafaf7514b6d80ee24d5c1a4e31bca94ceec28e455e"
+        }
+      ]
+    }
+  ]
+}
