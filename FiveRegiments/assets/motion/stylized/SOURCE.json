@@ -20,40 +20,40 @@
   "fps": 30,
   "rootTranslation": "constant-target-rest",
   "rootRotation": "not-imported",
-  "note": "Only reviewed authored stylized fantasy/display rotations were imported. Translation and scale tracks are omitted; unmatched target joints retain rest. These assets are decorative, not a gameplay trajectory.",
+  "note": "Only reviewed authored stylized fantasy/display rotations were imported. Translation and scale tracks are omitted; unmatched target joints retain rest. Base index hashes use compact UTF-8 JSON, independent of checkout line endings. These assets are decorative, not a gameplay trajectory.",
   "targets": [
     {
       "role": "yulin",
       "sha256": "c934e221d134d12d99fc0ac77a87663361a07b51dfcfb200cad66650661b5dfa",
-      "indexSourceSha256": "5e73329de1af4109396bd77620a57babab3dd9ab5da0cf3d5d0682b724aac07a",
+      "indexSourceSha256": "341493ee658b9811d5cb0840cf8a09c46c28b59f5dc216e90dc3754802ddfad9",
       "outputSha256": "a0b28e2314ad10f849f9620ed1fc9dba0d58b08b22ec155e5df03e83c21e8275",
       "bytes": 74260
     },
     {
       "role": "tiger",
       "sha256": "b5de2ae5b207255930f698046f07ce5241e856afc13c7a0380cfd08c1d8421df",
-      "indexSourceSha256": "b768bac0bf14339e628b091a9a310a2f5960dd82d647f15e5ff330f4f51c0c8f",
+      "indexSourceSha256": "164d03c591ed5c486c5fb2ea3666c1806e7c1d9f4839c1ff1014ed784c8d03b5",
       "outputSha256": "887c0317bdd07301b0b6c762df1d0d1d9017e77d4946f49f3d8feec315818c13",
       "bytes": 74260
     },
     {
       "role": "vanguard",
       "sha256": "2109bada658953ef06c4d6f77dc7c47fd888e0260d2831bf0fea27beb191b68d",
-      "indexSourceSha256": "75a806f7e4074bdd8df5e0e29cc3fec8bcc358ecdd40005ab7d6a961f2090ddf",
+      "indexSourceSha256": "1bbb77cdfa7030fe522492b6157101565f93f334a7adaf81dac86f775ed0c278",
       "outputSha256": "eced670d34aeb4c0d7df915b6e1e28962bb151f89554199cd41e1514fe743be0",
       "bytes": 74260
     },
     {
       "role": "plume",
       "sha256": "1b82cd08c86fbb72124bdb179506eb44045592cccf2ae3324e84c156c892d1ed",
-      "indexSourceSha256": "66e69f826291ee904aea487cc0c8fd086370409797dd4ba482518349e4dfa4db",
+      "indexSourceSha256": "1104c3f8f146dac61c199484ed47ae303190d4fb3ca4aee5adf9b1499b0fa062",
       "outputSha256": "2a521cf7c7670c0d40416ffcc300450d939aa553c31186f428b85078a72be639",
       "bytes": 74260
     },
     {
       "role": "archer",
       "sha256": "45530c90e6ef4047d8497d271a56d2c3725cb4c3db4c3d63841dd8bdaaadd16d",
-      "indexSourceSha256": "a412f28a41b68549a00010706c3018d816952a343a570812b6e502a45e26ac26",
+      "indexSourceSha256": "08038d88dac8d0c7a7c3679b068f40d44d3748002c54c3475346b8b387a13e7a",
       "outputSha256": "462312a23f53737346cff10a895a80e08a33b1371b5b08db9fbcbb884bd8a92e",
       "bytes": 74260
     }

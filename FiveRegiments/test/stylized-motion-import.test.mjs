@@ -41,6 +41,8 @@ test('all five generated libraries retain the original 22-bone order and indepen
   for(const role of roles){
     const base=json('assets/motion/'+role+'.json'),index=json('assets/motion/stylized/'+role+'.json');
     assert.deepEqual(index.bones,base.bones);assert.deepEqual(index.rest,base.rest);
+    // Git checkout line endings are not part of the motion-index content.
+    assert.equal(index.source.baseIndexSha256,hash(Buffer.from(JSON.stringify(base))));
     assert.equal(index.bones.length,22);
     assert.equal(index.bones.filter(name=>sourceBoneForTarget(name)!==null).length,18);
     const modelBytes=read('assets/characters/'+role+'-low.glb'),model=parseGlbJson(modelBytes);

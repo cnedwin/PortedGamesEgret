@@ -229,7 +229,7 @@
     "license": "CC0-1.0",
     "sourceSha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d",
     "targetSha256": "b5de2ae5b207255930f698046f07ce5241e856afc13c7a0380cfd08c1d8421df",
-    "baseIndexSha256": "b768bac0bf14339e628b091a9a310a2f5960dd82d647f15e5ff330f4f51c0c8f",
+    "baseIndexSha256": "164d03c591ed5c486c5fb2ea3666c1806e7c1d9f4839c1ff1014ed784c8d03b5",
     "binSha256": "887c0317bdd07301b0b6c762df1d0d1d9017e77d4946f49f3d8feec315818c13",
     "mappedBones": 18,
     "pelvisRest": [

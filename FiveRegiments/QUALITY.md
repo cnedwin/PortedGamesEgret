@@ -307,7 +307,7 @@ The actual device screenshots confirm the separate character/ornament/no-overlap
 
 ### 授权风格化骨骼剪辑 · Licensed stylized skeletal clips
 
-本批基于作者发布的 KayKit Adventurers 1.0 CC0 动画，保留原授权、转换工具和源文件 SHA256；5 套目标资源、9 种原剪辑、15 个画质目标模型的绑骨名和静止旋转验证；新增目录共 394,232 B。18 个骨骼直接对应，4 个保留既有姿态；不使用源模型、根位移、源缩放或任何玩法数据。/ Five per-role converted libraries, nine authored clips, 15 LODs checked. Source license and fingerprints are preserved; no source mesh or root motion is distributed as game data.
+本批基于作者发布的 KayKit Adventurers 1.0 CC0 动画，保留原授权、转换工具和源文件 SHA256；5 套目标资源、9 种原剪辑、15 个画质目标模型的绑骨名和静止旋转验证；生成资源及来源记录共 394,312 B。18 个骨骼直接对应，4 个保留既有姿态；不使用源模型、根位移、源缩放或任何玩法数据。原许可字节不经 Git 换行转换，基准索引指纹统一使用紧凑 JSON。/ Five per-role converted libraries, nine authored clips, 15 LODs checked. Source license and fingerprints are preserved across checkout line endings; no source mesh or root motion is distributed as game data.
 
 23 个技能展示槽显式绑定五种幻想演出原剪辑，反应槽四种卡通剪辑。在实战时采样并混合到角色的全身显示基底（坐姿保留原下肢），原有姿态约束继续处理。此实现不是 23 段独立逐招全身剪辑；事件提前结束、减少动效、骑乘转场及既有约束可中止或覆盖源姿态。未把这些动画用于判定或移动。/ All display slots have explicit mappings, but shared base-layer clips are not a complete per-skill full-body replacement. Existing constraints and gameplay are retained.
 

@@ -212,7 +212,7 @@ async function main(){
       const result=convertTarget(rotationGraph(parseGlbJson(targetBytes)),base,source);
       const index={bones:base.bones,clips:result.clips,quatBytes:result.quatBytes,hipBytes:result.hipBytes,rest:base.rest,
         source:{file:'Mage.glb',license:'CC0-1.0',sourceSha256:SOURCE_SHA,targetSha256:sha(targetBytes),
-          baseIndexSha256:sha(indexBytes),binSha256:sha(result.bin),mappedBones:result.mappedBones,pelvisRest:result.pelvis,
+          baseIndexSha256:sha(Buffer.from(JSON.stringify(base))),binSha256:sha(result.bin),mappedBones:result.mappedBones,pelvisRest:result.pelvis,
           rootTranslation:'constant-target-rest'}};
       produced.push({role,index,bin:result.bin});
     }
@@ -228,7 +228,7 @@ async function main(){
   const provenance={source:'KayKit: Adventurers Character Pack (1.0), Mage.glb',author:'Kay Lousberg',website:'https://www.kaylousberg.com/',
     license:'CC0-1.0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/',sourceSha256:SOURCE_SHA,licenseSha256:LICENSE_SHA,
     clips:STYLIZED_CLIPS,fps:FPS,rootTranslation:'constant-target-rest',rootRotation:'not-imported',
-    note:'Only reviewed authored stylized fantasy/display rotations were imported. Translation and scale tracks are omitted; unmatched target joints retain rest. These assets are decorative, not a gameplay trajectory.',
+    note:'Only reviewed authored stylized fantasy/display rotations were imported. Translation and scale tracks are omitted; unmatched target joints retain rest. Base index hashes use compact UTF-8 JSON, independent of checkout line endings. These assets are decorative, not a gameplay trajectory.',
     targets:produced.map(({role,index,bin})=>({role,sha256:index.source.targetSha256,indexSourceSha256:index.source.baseIndexSha256,outputSha256:sha(bin),bytes:bin.length}))};
   await writeFile(join(out,'SOURCE.json'),JSON.stringify(provenance,null,2)+'\n');
 }
