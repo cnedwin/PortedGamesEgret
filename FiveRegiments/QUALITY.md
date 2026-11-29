@@ -286,4 +286,6 @@ The actual device screenshots confirm the separate character/ornament/no-overlap
 
 最终版 Fold7 专项（不同角色、起步后提前松手）：停止过渡观察值从 0 到 17 帧，实际画面运行；越界和多点释放正常。后续等待暂停界面超时，本专项只能作为动画采样和部分触屏证据，不能算完整一局通过；设备已归还。/ The final phone stop-specific route observed 17 stop-blend frames and passed the joystick release checks but timed out waiting for the later pause screen. This is partial animation/input evidence only, not a complete round pass. The phone lease was restored.
 
+最终版 Fold7 同路线完整复跑已通过：中立/移动/停止混合 938/303/28，越界、多点、暂停、恢复和结算通过，零控制台错误，设备归还。233 个后半段样本，p95 49.7 ms，max 82.9 ms，>50 ms 1；设备热状态 0→1，未证明因果。/ Final phone matched route completes with 28 actual stop-blend frames and all functional checks, but the warmed device's later timing is worse (p95 49.7 ms, max 82.9 ms, one >50 ms). Thermal state increases 0→1. This result is not treated as a performance pass or a proven thermal cause.
+
 质量脚本的 SwiftShader F1 仍失败（129.2 ms p95/55 frames）；L1 1.6 s/2.7 MB。硬件样本另列，不把软件失败记作通过。/ Software F1 still fails; real-device timings are separate.
