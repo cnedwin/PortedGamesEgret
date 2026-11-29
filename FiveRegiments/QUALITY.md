@@ -369,3 +369,29 @@ Physical PC matched-route timing: 873 later samples, p95 4.3 ms, max 4.7 ms, zer
 The normal physical-device round passed. The first all-slot run recorded 21/23 at the original source-progress gate; a separate read-only diagnostic run of the two residual slots completed both without gameplay changes. One ADB timeout and a listener collision were test-transport issues. Initial remount coverage was incomplete where the round ended; an ordinary free duel then observed a full seated cycle, dismount, successful remount, pause/resume, and natural settlement. All five response clips ran on actual hardware in a detached preview; natural match evidence is limited to the sources listed above. Game data and renderer code are unchanged from the previously tested commit.
 
 两条额外正常对局（开启来源诊断）分别观察到 Death_B 与 Death_A，均自然结算、无运行错误。不同角色、诊断开启，不与标准路线性能直接对照：后半段 p95 33.2 ms / 402 与 71 样本，均没有 >50 ms；另一角色开场四秒一次 82.9 ms，未归因。/ Two additional normal instrumented rounds observed both defeat variants and completed with no errors; later p95 33.2 ms, 402 and 71 samples, zero later >50 ms. One opening interval of 82.9 ms in the second role was not attributed; different role and instrumentation are not a matched timing comparison.
+
+#### 实战反应补验与 Fold7 82.9 ms 开场追踪 · Live responses and opening pacing
+
+运行代码与 PR #328 已发布的版本一致（main 5a6ac05b，正式引擎副本 13170e3a）。真实 Fold7 Chrome 竖屏 411×813、DPR 2.625、high、Adreno 830。通过原生触屏界面正常开始对局，以已存在的只读来源诊断观察呈现，不写人物、敌方、血量、游戏规则、动画状态或判定。
+
+| 实战补验 · Normal match | 实际渲染采样 · Observed art samples |
+|---|---|
+| Dizzy | 45 样本，0.0297 → 0.997619 |
+| Hit_B | 31 样本，0.02988 → 0.98442 |
+| 结算 · Settlement | 正常，同一局完成，两类均有实际游戏视图和实体截屏；截屏为反应附近的画面，不保证具体瞬时相位 |
+| 错误与恢复 · Errors and restoration | 0 运行错误、0 HTTP 错误，恢复原唤醒设置并释放设备租约 |
+
+These are real handset normal-match observations with ordinary touch input and the existing opt-in display-source audit; they are not detached art previews. This completes the natural-match source coverage cumulatively with the previously observed Hit_A, Death_A, Death_B and seated Hit_A. Device input is automated, not human subjective animation ratings.
+
+**82.9 ms 复现 · Reproduction:** same Fold7, seed 3, high quality, normal title/character/loadout/stage menu. A new opening trace captured again an 82.9 ms rAF timestamp interval when the logic clock was about 1.67 s. No independent gameplay state changes. The preceding Play callback at page time 9225.2–9227.8 ms updated 2.5 ms, rendered 0 ms, and reported backpressure (2 pending frames); the next one at 9308.8–9320.1 ms updated 7.1 ms and rendered 4.1 ms. The World3D callback at 9308.8–9314.5 ms overlaps Play, so do not sum these lanes. LoAF 96.8 ms, blocking 0, 80.7 ms before render start. 453/557 sampled CPU entries in the affected window were idle; no observed glTF decoder stack or named main-thread sync wait in that window.
+
+精准关联同一游戏渲染进程和同一 Viz 显示帧的 swap request/ack：83.183 ms。收到 BeginFrame 后出现 DRAW_THROTTLED 未生产帧，下一 BeginFrame 紧随 ACK。页面所属 CrGpuMain 服务任务在 96.9 ms 实际回调间隙内合计约 80.397 ms（WebGL 74.049、WebGPU 6.348 ms）；连续 WebGL 服务段约 18.262/22.517/38.739 ms。实际后端通过另一次同配置读取确认为 World3D WebGL2、UI WebGPU；服务时间不等同 GPU 硬件时间。画布始终 822×1628，装饰计数为 0，已记录的资源准备阶段未与观察窗重叠。/ Identical-frame swap correlation and page-owned service slices establish compositor/swap pacing with a WebGL service backlog; not a specific slow shader, upload, hardware pass, or isolated engine defect. A reduced-motion trace again measured max 82.9 ms in the pace window and independently showed a nearby 91.186 ms swap ACK delay and DRAW_THROTTLED. Its later pause wait timed out; only the opening observation is used.
+
+| 同页正常对局对照 · Two normal rounds per backend | 4 秒 pace p95 / max (ms) | 首个活跃帧起 4 秒 max (ms) | 热状态 · thermal status |
+|---|---:|---:|---|
+| WebGL2 首次 · first | 16.7 / 82.9 (236) | 99.4 | 0→1 |
+| WebGL2 同页再入场 · second | 33.2 / 65.9 (162) | 232.2 | 1→1 |
+| WebGPU 首次 · first | 16.7 / 33.2 (240) | 132.6 | 1→1 |
+| WebGPU 同页再入场 · second | 16.7 / 16.7 (241) | 165.8 | 1→1 |
+
+四局均正常结算，0 运行/资源错误，实测后端确认为对应请求，未重载同页。温控和两种帧统计窗口不同，不能做因果归因或把较低 pace 最大值当作整个开场长帧消失。标准 WebGL2 追踪复跑后半段 206 个样本 p95/max 16.7 ms，无 >50 ms。正式默认画质与 WebGL2、原规则、数值、动画、存档和资源保持不动；未证实任何安全的 Demo 运行代码修复，避免把长帧搬到入场或降质。引擎能力反馈更新见 ENGINE-NOTES #10。 / All four controlled normal rounds completed. Sample sizes and thermal conditions limit backend or warm-start conclusions. No runtime workaround is warranted by these measurements; the engine note contains the precise follow-up request.
