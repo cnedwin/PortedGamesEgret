@@ -105,4 +105,7 @@ test('generated provenance is CC0, tied to exact source bytes and no translated 
   assert.equal(source.rootTranslation,'constant-target-rest');
   assert.equal(source.sourceSha256,'cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d');
   assert.equal(source.licenseSha256,hash(read('assets/motion/stylized/LICENSE.txt')));
+  assert.equal(source.sourceCommit,'672074b73ba276876a19e8816ecdc5241817ab47');
+  assert(source.sourceUrl.includes('/'+source.sourceCommit+'/'));
+  assert(source.originalLicenseUrl.includes('/'+source.sourceCommit+'/'));
 });

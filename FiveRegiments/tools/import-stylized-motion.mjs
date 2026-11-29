@@ -12,6 +12,8 @@ export const STYLIZED_CLIPS=Object.freeze([
 ]);
 const SOURCE_SHA='cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d';
 const LICENSE_SHA='ae322141814056dda0deea7540d74c41d87aee1da319977cd1bd84ee5a923629';
+const SOURCE_COMMIT='672074b73ba276876a19e8816ecdc5241817ab47';
+const SOURCE_ROOT='https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/'+SOURCE_COMMIT+'/';
 const ROLES=['yulin','tiger','vanguard','plume','archer'];
 const FPS=30;
 const NAME_MAP=Object.freeze({
@@ -227,6 +229,8 @@ async function main(){
   await writeFile(join(out,'LICENSE.txt'),licenseBytes);
   const provenance={source:'KayKit: Adventurers Character Pack (1.0), Mage.glb',author:'Kay Lousberg',website:'https://www.kaylousberg.com/',
     license:'CC0-1.0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/',sourceSha256:SOURCE_SHA,licenseSha256:LICENSE_SHA,
+    sourceCommit:SOURCE_COMMIT,sourceUrl:SOURCE_ROOT+'addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb',
+    originalLicenseUrl:SOURCE_ROOT+'LICENSE.txt',
     clips:STYLIZED_CLIPS,fps:FPS,rootTranslation:'constant-target-rest',rootRotation:'not-imported',
     note:'Only reviewed authored stylized fantasy/display rotations were imported. Translation and scale tracks are omitted; unmatched target joints retain rest. Base index hashes use compact UTF-8 JSON, independent of checkout line endings. These assets are decorative, not a gameplay trajectory.',
     targets:produced.map(({role,index,bin})=>({role,sha256:index.source.targetSha256,indexSourceSha256:index.source.baseIndexSha256,outputSha256:sha(bin),bytes:bin.length}))};
