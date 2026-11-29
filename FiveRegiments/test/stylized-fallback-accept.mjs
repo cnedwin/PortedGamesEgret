@@ -9,7 +9,7 @@ try{
   const press=async name=>{await page.waitForFunction(n=>egretGame?.tester?.exists(n),name,{timeout:30000});await page.evaluate(n=>egretGame.tester.press(n),name);};
   await screen('title');
   let refused=0;
-  await page.route(/\/assets\/motion\/stylized\/[^/]+\.(?:json|bin)(?:\?.*)?$/,route=>{
+  await page.route(/\/assets\/motion\/(?:stylized|independent|reaction-art|seated)\/[^/]+\.(?:json|bin)(?:\?.*)?$/,route=>{
     refused++;return route.fulfill({status:503,body:'optional-art fixture unavailable'});
   });
   await press('The road');await screen('choose');await press('Next');await screen('loadout');

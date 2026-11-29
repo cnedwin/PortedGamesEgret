@@ -170,7 +170,7 @@ let stringMaterial;
  * A figure for one man: `body` is a loaded character (its scene and owned resources), `motion` the locomotion set
  * retargeted onto it. `world` is the parent node to put him under (the scene).
  */
-export function createFigure({ regiment, body, motion, world, height = 1.8, stylizedMotion = null }) {
+export function createFigure({ regiment, body, motion, world, height = 1.8, stylizedMotion = null, onStylizedSample = null }) {
   const holder = new Object3D();
   holder.name = 'figure-' + regiment;
   const inner = new Object3D();
@@ -384,7 +384,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     gait = motion.pose(),
     layer = motion.pose();
   const locomotion = createLocomotionBlend();
-  const stylizedCues = stylizedMotion ? createStylizedCuePlayer(motion, stylizedMotion) : null;
+  const stylizedCues = stylizedMotion ? createStylizedCuePlayer(motion, stylizedMotion,onStylizedSample) : null;
   const neutralCadence = createGaitCadence(motion), sampleLocomotion = createClosedLocomotionSampler(motion);
   let previewIdle = null;
   const decorativeHead = createDecorativePoseTransition();
@@ -714,7 +714,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     // Play a licensed fantasy/cartoon full-body clip in the base display pose.
     // The existing pose/attachment constraints below remain authoritative.
     if (stylizedCues) {
-      const cue=selectStylizedCue(man,state,!preview&&!reducedMotion);
+      const cue=selectStylizedCue(man,state,!preview&&!reducedMotion,game.time);
       if(cue)stylizedCues.apply(base,cue);
     }
     animator.apply(base);

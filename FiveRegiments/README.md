@@ -127,7 +127,7 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 - 兵器（环首刀、汉剑、双手长斧、方天戟及两侧月牙和红缨、狩猎刀、角弓及弓弦、圆盾、箭）用代码按尺寸建模，钢刃双面、盾背有握把。 · The weapons, the fangtian ji with its two crescents and the long axe among them, are modelled in code to size.
 - 战马的步态用代码驱动：走是四拍、小跑是对角两拍、疾驰是旋转式，各有自己的落蹄顺序、步幅和摆幅，按马速混合；身体随步态起伏俯仰，头随之点动；受重击人立，被砍倒侧翻。骑手按马鞍的位置坐上去，大腿分开夹住马腹，上身朝鼠标方向扭转。 · The horse's gaits are driven in code: a four-beat walk, a two-beat trot and a rotary gallop, each with its own footfalls, stride and swing, blended by speed; the body rises and pitches over them and the head nods; it rears at a hard blow and goes down on its side when killed. The rider sits where the saddle is, legs astride, his chest turning toward where the mouse looks.
 - 站、走、跑、后退、侧移来自 CMU 动作捕捉库，用 `tools/retarget.mjs` 离线重定向到每个人物（对齐静止姿势的骨骼方向、去掉根部转向、截出循环段，侧移的另一边是镜像）。 · Standing, walking, running, backing off and side steps are CMU motion capture, retargeted offline onto each man by `tools/retarget.mjs`.
-- 实战的 23 个技能展示槽共享五种授权明确的幻想全身演出剪辑，另有四种卡通反应剪辑；`src/view/stylized-cues.mjs` 在角色的原有骨骼显示基底上采样并混合，由原有姿态约束继续处理。坐姿保留原下肢，减少动效与转场保留原表现；资产仅在进入对局时加载，缺失时回退。 · The 23 display slots share five licensed fantasy gesture motifs and four cartoon reaction clips. The imported full-body base is sampled and blended before existing pose constraints. The seated base preserves the existing leg channels. Reduced motion and unavailable optional assets retain the original presentation. See [asset credits](docs/ASSETS.md).
+- 实战的 23 个技能展示槽各自绑定不同的授权幻想全身剪辑，五类卡通反应也独立绑定。另有 31 个座姿分层合成片段（含闲置、上/下马）；下肢使用真实动画源的有界装饰旋转，不再以固定遮罩屏蔽。原有游戏姿态、附件和鞍座约束继续处理，源根位移不用于游戏。减少动效及可选资源缺失时回退；仅在对局加载，座姿库只给骑乘角色加载。 · Each of the 23 art slots selects a distinct licensed fantasy clip, with five distinct cartoon responses and 31 independently encoded seated compositions. The existing attachment, seat and game state constraints remain authoritative. Optional assets load for matches and retain the original fallback. See [asset credits](docs/ASSETS.md).
 - 左右劈、上劈和突刺按兵器使用独立姿态。蓄力保持蓄势，放手时腰身与手臂接续发力，重兵器有更明显的随势收招。近战站姿用脚掌作落地参考，双手兵器按实际掌心调整握点。 · Side cuts, overhead and thrust use per-weapon poses. A charge holds its wind-up until release, with torso-led motion and a longer follow-through for heavier weapons. Grounded poses reference the ball of the foot, and the second hand follows the weapon at its palm grip.
 - 刀风对齐出手时刻。格挡、弹刀、护甲命中和重击有各自的声画反馈，火花按当前帧的兵器与防守者位置绘制。 · Swing audio follows the release, and blocks, parries, armour hits and heavy blows have distinct cues. Contact effects use the current frame's weapon and defender positions.
 - 地面、夯土墙、木、瓦、宫墙、石板路、雪、竹墙用 Poly Haven 的 CC0 扫描材质（颜色、法线、AO/粗糙度/金属度三张），天空用 Poly Haven 的 CC0 HDRI 转成色调映射后的 JPEG 全景图，同时做环境光。 · Ground, walls, timber, tiles, flagstones, snow and bamboo are CC0 scanned materials from Poly Haven; the skies are CC0 HDRIs, tone-mapped to JPEG panoramas, which also light the scene.
@@ -189,7 +189,7 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 - 界面布局和按键按公开的按键表和沙盒战争类 PC 游戏的常见布局做，没有对着原作截图逐像素比对；手上没有截图可对，罗盘、名牌、物品栏的样式是自己画的。 · The panels and keys follow published key lists and the usual layout of sandbox-war PC games, not a pixel comparison with screenshots; the compass, nameplates and bar are drawn here.
 - 战马的骨骼里右后腿只有一节骨头，跑起来那条腿只能整条摆动、不能弯膝。马上不能跳、没有马上弓射。 · The horse's rig has a single bone for the right hind leg, so that leg swings without bending. No jumping on horseback, and no mounted archery.
 - 刀路只有四个方向；原作武器面板上的八个方向没有做全。 · Four lines of cut; the original's eight directions are not all made.
-- 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-11-29，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 91.6 ms over 61 frames）。
+- 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-11-29，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 83.4 ms over 62 frames）。
 
 ## 已解决 · Solved
 
@@ -216,7 +216,7 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 
 - 攻城、多人联机、捏脸、装备掉落和建造都没有做，这是一个单人对决 Demo；营寨、投石车、床弩只是场景。 · No sieges, online play, character making, loot or building: this is a single-player duelling demo; the camps and siege engines are scenery.
 - 马上弓射、马的跳跃、八方向刀路。 · Mounted archery, jumping on horseback, eight lines of cut.
-- 独立逐招全身动画仍未完整替换：已接入 23 个技能展示槽与卡通受击基底，使用共享剪辑而非 23 段专属捕捉；原姿态约束保留，骑乘没有独立全身新剪辑。 · Dedicated per-skill and reaction animation replacement remains incomplete; shared licensed display clips are now used as an animated base, not bespoke complete clips for every action.
+- 独立幻想演出是原动作的全身显示基底，并非实录兵器动作；骑乘变体由授权幻想源和有动作的座姿源离线组合，而非 31 段单独录制的骑马素材。原动作约束与减少动效路径保留。 · Licensed fantasy performances are the full-body display base; seated compositions combine authored sources rather than claim 31 separate rider recordings. They retain the original attachment constraints.
 - 按自己的营调整征途顺序和难度；终局对真人的难度还要在真机上调。 · A road that adapts to the regiment chosen, and tuning the last fight against people on real machines.
 - 脚下贴地、受击方向的布娃娃式倒地。 · Planted feet and directional falls.
 

@@ -1,0 +1,58 @@
+{
+  "source": "Mesh2Motion human add-on animations",
+  "author": "Scott Petrovic",
+  "website": "https://mesh2motion.org/",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sourceCommit": "2d3d1ff03247d9e7e830d1ae375653da4e2146e2",
+  "sourceUrl": "https://raw.githubusercontent.com/Mesh2Motion/mesh2motion-app/2d3d1ff03247d9e7e830d1ae375653da4e2146e2/static/animations/human-addon-animations.glb",
+  "originalLicenseUrl": "https://raw.githubusercontent.com/Mesh2Motion/mesh2motion-app/2d3d1ff03247d9e7e830d1ae375653da4e2146e2/LICENSE-CC0.MD",
+  "sourceSha256": "a0d64d555e0d492026b72d58bf8e16c5e86779295f9093e376dcc001915c2c95",
+  "licenseSha256": "52fec1c484df708c16b4c27b2bf0d7f0d3994105c57adc4b9e6f95bcfd9de65f",
+  "clips": [
+    "Dizzy"
+  ],
+  "fps": 24,
+  "sourceStartFrame": 1,
+  "sourceEndFrame": 58,
+  "rootTranslation": "constant-target-rest",
+  "rootRotation": "not-imported",
+  "note": "Only the independently authored generic cartoon emotion Dizzy is selected. Rotations are represented against neutral rig rest orientations; all source position and scale channels are discarded and unmatched target bones remain at rest. Source frame 1 begins at local time 0; the source grid is preserved. No other source motions or source GLB are distributed.",
+  "targets": [
+    {
+      "role": "yulin",
+      "sha256": "c934e221d134d12d99fc0ac77a87663361a07b51dfcfb200cad66650661b5dfa",
+      "indexSourceSha256": "341493ee658b9811d5cb0840cf8a09c46c28b59f5dc216e90dc3754802ddfad9",
+      "outputSha256": "b942a96ac5384bd106c8d3ffd94d8a5af542ece00285997daa094d42b36d4dd0",
+      "bytes": 10904
+    },
+    {
+      "role": "tiger",
+      "sha256": "b5de2ae5b207255930f698046f07ce5241e856afc13c7a0380cfd08c1d8421df",
+      "indexSourceSha256": "164d03c591ed5c486c5fb2ea3666c1806e7c1d9f4839c1ff1014ed784c8d03b5",
+      "outputSha256": "26fe03bd97626e18ed7b231d573caba74a099976b81268acc0c109213c0d94cb",
+      "bytes": 10904
+    },
+    {
+      "role": "vanguard",
+      "sha256": "2109bada658953ef06c4d6f77dc7c47fd888e0260d2831bf0fea27beb191b68d",
+      "indexSourceSha256": "1bbb77cdfa7030fe522492b6157101565f93f334a7adaf81dac86f775ed0c278",
+      "outputSha256": "25855c945b6be831abfab3cb1b5b4f8665ed0db44615c65c3506e3c76e3728f0",
+      "bytes": 10904
+    },
+    {
+      "role": "plume",
+      "sha256": "1b82cd08c86fbb72124bdb179506eb44045592cccf2ae3324e84c156c892d1ed",
+      "indexSourceSha256": "1104c3f8f146dac61c199484ed47ae303190d4fb3ca4aee5adf9b1499b0fa062",
+      "outputSha256": "3ca6abf13a7f1039673a2c08667d4a4261f3935aea8a3e7b56ef74e22294dd01",
+      "bytes": 10904
+    },
+    {
+      "role": "archer",
+      "sha256": "45530c90e6ef4047d8497d271a56d2c3725cb4c3db4c3d63841dd8bdaaadd16d",
+      "indexSourceSha256": "08038d88dac8d0c7a7c3679b068f40d44d3748002c54c3475346b8b387a13e7a",
+      "outputSha256": "364b0b569681a8768cddd90e8a58e38e6dcbe23db769c695196485bcab5736be",
+      "bytes": 10904
+    }
+  ]
+}

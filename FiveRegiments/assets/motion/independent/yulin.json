@@ -1,0 +1,324 @@
+{
+  "bones": [
+    "pelvis",
+    "spine_01",
+    "spine_03",
+    "spine_05",
+    "neck_01",
+    "head",
+    "clavicle_l",
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l",
+    "clavicle_r",
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "thigh_l",
+    "calf_l",
+    "foot_l",
+    "ball_l",
+    "thigh_r",
+    "calf_r",
+    "foot_r",
+    "ball_r"
+  ],
+  "clips": [
+    {
+      "name": "absorb_energy",
+      "start": 0,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "activate_rune_stomp",
+      "start": 45,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "cast_area_explosion",
+      "start": 90,
+      "frames": 45,
+      "fps": 7.37437541973185,
+      "loop": false
+    },
+    {
+      "name": "cast_dark_summon",
+      "start": 135,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "cast_fireball",
+      "start": 180,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "cast_heal_self",
+      "start": 225,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "cast_ice_spike",
+      "start": 270,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "cast_levitate_rising",
+      "start": 315,
+      "frames": 45,
+      "fps": 6.315852632210532,
+      "loop": false
+    },
+    {
+      "name": "cast_lightning_bolt",
+      "start": 360,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "cast_shield_barrier",
+      "start": 405,
+      "frames": 45,
+      "fps": 7.37437541973185,
+      "loop": false
+    },
+    {
+      "name": "cast_teleport_vanish",
+      "start": 450,
+      "frames": 45,
+      "fps": 11.092547900268917,
+      "loop": false
+    },
+    {
+      "name": "cast_wind_blast",
+      "start": 495,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "float_idle",
+      "start": 540,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "glide_forward",
+      "start": 585,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "power_charge_buildup",
+      "start": 630,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "raise_dead_gesture",
+      "start": 675,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "ritual_dance_summon",
+      "start": 720,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "time_stop_pose",
+      "start": 765,
+      "frames": 45,
+      "fps": 6.315852632210532,
+      "loop": false
+    },
+    {
+      "name": "mount_horse_get_on",
+      "start": 810,
+      "frames": 45,
+      "fps": 6.315852632210532,
+      "loop": false
+    },
+    {
+      "name": "mount_horse_get_off",
+      "start": 855,
+      "frames": 45,
+      "fps": 6.315852632210532,
+      "loop": false
+    },
+    {
+      "name": "mount_horse_idle",
+      "start": 900,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    }
+  ],
+  "quatBytes": 166320,
+  "hipBytes": 11340,
+  "rest": {
+    "pelvis": [
+      0.706362,
+      0,
+      -0.032436,
+      0.707107
+    ],
+    "spine_01": [
+      0.000526,
+      0.022936,
+      0.022936,
+      0.999474
+    ],
+    "spine_03": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "spine_05": [
+      -0.00008,
+      0.00896,
+      0.00896,
+      0.99992
+    ],
+    "neck_01": [
+      -0.006723,
+      -0.091024,
+      -0.091159,
+      0.991645
+    ],
+    "head": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "clavicle_l": [
+      -0.741555,
+      0.113376,
+      0.100104,
+      0.653622
+    ],
+    "upperarm_l": [
+      -0.014855,
+      0.008596,
+      -0.095827,
+      0.99525
+    ],
+    "lowerarm_l": [
+      0.115988,
+      0.003883,
+      -0.141448,
+      0.98312
+    ],
+    "hand_l": [
+      -0.000832,
+      0.000574,
+      0.017182,
+      0.999852
+    ],
+    "clavicle_r": [
+      0.379963,
+      -0.651339,
+      -0.644633,
+      0.12583
+    ],
+    "upperarm_r": [
+      -0.096017,
+      0.483193,
+      0.013574,
+      0.870127
+    ],
+    "lowerarm_r": [
+      -0.117027,
+      -0.414391,
+      0.147855,
+      0.89035
+    ],
+    "hand_r": [
+      0.00809,
+      -0.078885,
+      -0.032466,
+      0.996322
+    ],
+    "thigh_l": [
+      -0.997981,
+      -0.021661,
+      0.024144,
+      0.054606
+    ],
+    "calf_l": [
+      0.03727,
+      -0.056736,
+      0.063237,
+      0.995687
+    ],
+    "foot_l": [
+      0.225565,
+      0.320651,
+      -0.415556,
+      0.820741
+    ],
+    "ball_l": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "thigh_r": [
+      0.998038,
+      0.024143,
+      -0.021656,
+      0.053555
+    ],
+    "calf_r": [
+      -0.028585,
+      -0.075355,
+      0.067608,
+      0.994451
+    ],
+    "foot_r": [
+      0.11524,
+      0.523498,
+      -0.45857,
+      0.70879
+    ],
+    "ball_r": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "source": {
+    "archiveSha256": "425a7955d90b555c5c9bd2313720396fcc2687af3312172f5c97246b3508f98d",
+    "targetSha256": "c934e221d134d12d99fc0ac77a87663361a07b51dfcfb200cad66650661b5dfa",
+    "baseIndexSha256": "341493ee658b9811d5cb0840cf8a09c46c28b59f5dc216e90dc3754802ddfad9",
+    "binSha256": "3c2bb71bd09b5a8abfc87ae02761215fc0da32b4a118f778ae07cf06f6f699cd",
+    "mappedBones": 22,
+    "pelvisRest": [
+      0,
+      -5.96046448e-8,
+      0.434322625
+    ],
+    "rootTranslation": "constant-target-rest"
+  }
+}

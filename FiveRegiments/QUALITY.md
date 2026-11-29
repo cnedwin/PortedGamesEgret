@@ -20,7 +20,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 7 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 91.6 ms over 61 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 83.4 ms over 62 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
 | L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.6 s to the first playable screen, 2.7 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
@@ -327,3 +327,25 @@ The actual device screenshots confirm the separate character/ornament/no-overlap
 键鼠/手机注入均为真实设备的浏览器操作，并非人工打完整战役或每个技能逐项实机。手机本轮为竖屏，不直接与上轮 873×325 样本作同构性能比较。保持唤醒、释放设备占用；Android 系统限制无法自动恢复之前的内部设置子页。/ Browser-driven input on physical devices, not human play ratings or exhaustive per-skill device acceptance. The phone's awake state and lease were restored; Android denied the return to a non-exported settings subpage.
 
 浏览器原主流程 21/21、指针锁定、触控、加载重试、画质切换均通过，新增 `node test/stylized-fallback-accept.mjs` 拦截所有可选动画资源为 HTTP 503 后可正常进入对局。未改截图基准（title 0.00%, choose 0.73%, fight 1.46% difference）。严格项目、能力矩阵、重复段、展示站检查通过。软件质量 F1 仍不通过：SwiftShader p95 91.6 ms /61 帧；L1 1.6 s /2.7 MB。/ All listed browser and repository checks pass; the software frame-time gate remains failing and is not treated as a hardware benchmark.
+
+### 独立全身展示与骑乘剪辑 · Independent full-body display and seated clips
+
+本批将 23 个技能展示槽的共享来源替换为 23 个不同的授权幻想演出剪辑，五种卡通反应各用不同来源；五套角色骨架、三档模型适配。骑乘角色的资源包含 31 个独立编码的完整身体展示组合（23 技能、5 反应、坐姿待机、上下马）；它们由独立上身来源和授权坐姿下肢变化合成，并非 31 次单独录制。取消旧的静态下肢屏蔽，仍保留原坐骑定位、附着约束、技能判定和节奏。仅为风格化幻想造型，不涉及实际武器动作数据。三套新增动画目录合计 2,464,994 字节；源文件授权、指纹和确定性转换工具见 docs/ASSETS.md。授权不允许单独转售或分发原始文件的素材不将原始文件纳入仓库。
+
+All 23 skill display slots now have different authored fantasy sources; five cartoon response slots likewise have different sources. The 31 independently encoded seated compositions combine unique upper display art with animated seated lower-body art; they are not separately recorded seated takes. Original simulation, saddle constraints, timing, save format and engine pin 13170e3a are unchanged. The additional three asset folders total 2,464,994 bytes, including provenance and licensing. Motion is display-only.
+
+| 验收 · Verification | 实测结果 · Observed result |
+|---|---|
+| Node 单测 · Unit / real imported rig fixtures | 296/296；所有 23 槽实际模型及普通规则输入、31 座姿资源、反应与约束 |
+| PC 正常规则逐槽 · Physical PC natural inputs | 23/23，全部实际源进度从低于 0.15 到高于 0.90；23 张实拍，无控制台错误 |
+| PC 骑乘 · Physical PC rider | 正常上下马、重新上马、暂停恢复通过；独立再次复跑坐姿播放到 0.917 |
+| PC 反应资源 · Physical PC separate art review | Hit_A、Hit_B、Dizzy、Death_A、Death_B 5/5 有实际模型帧推进；零错误；独立预览而非对战胜负 |
+| 原浏览器验收 · Original browser acceptance | 21/21；指针验收初次超时、独立原样复跑通过；触控、错误重试、可选动画资源失败回退通过 |
+| 截图基准 · Unchanged screenshot baseline | title 0.00%, choose 0.00%, fight 0.44% |
+| 手机实机 · Physical Fold7 | 未跑本候选：ADB 设备列表为空；浏览器触屏验收不代替真机 |
+
+同一路线 PC Edge / RTX 5090 Laptop 1280×800 high，真实设备上自动键鼠操作、指针锁定/恢复、暂停与正常结算通过。873 个后半段样本 p95 4.3 ms、max 4.7 ms、>50 ms 0。23 项逐槽验收另外开启只统计展示来源与进度的 opt-in 诊断，不能当作性能数据；每槽一张截图不等于逐帧人工观感评价。完整待机循环及上下马复跑为独立功能检查。真实设备无授权连接时不把模拟触屏或前一版手机记录当作此候选通过。
+
+Physical PC matched-route timing: 873 later samples, p95 4.3 ms, max 4.7 ms, zero >50 ms. Browser-driven real-device input, not human play ratings. The per-slot diagnostic is opt-in and not used for the matched-route timing. The independent animation art review fixes the development preview's import map; it is not evidence of every response in a normal match. The Fold7 is not listed as an authorized connected device at this run; this is an outstanding release verification gate, not a pass.
+
+质量工具：软件 SwiftShader F1 仍未达标（p95 83.4 ms / 62 帧），L1 1.6 s / 2.7 MB；硬件结果单列。/ Software F1 remains failing while L1 passes; hardware measurements are reported separately. No graphics-quality reduction, altered rules, or updated golden images were used to pass checks.
