@@ -10,9 +10,11 @@
 // and in which file. Rows are capabilities, columns games, and each cell links the file that uses it, the file named in
 // the game's README capability table first. The full list of entries is the engine's package.json exports, used or not;
 // those fewer than two games use are listed again under "Gaps". `--check` fails when the files are out of date.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { ROOT, gameFolders, sectionsOf } from './check-standard.mjs';
+import { KEY_APIS, detectCapabilities, sourceScripts } from './capability-detection.mjs';
+export { KEY_APIS } from './capability-detection.mjs';
 
 const args = process.argv.slice(2);
 const check = args.includes('--check');
@@ -47,31 +49,6 @@ function engineEntries() {
   throw new Error('找不到引擎的 package.json，也没有 tools/engine-exports.json · no engine package.json and no cached list; pass --engine <path>.');
 }
 
-/** Key APIs to show as their own rows: a name, and how to find it in a file's text. */
-export const KEY_APIS = [
-  { id: 'createParticleEmitter', zh: '粒子发射器', en: 'Particle emitter', test: /\bcreateParticleEmitter\s*\(/ },
-  { id: 'addJoint', zh: '2D 物理关节', en: '2D physics joints', test: /\.addJoint\s*\(/ },
-  { id: 'createUiRoot', zh: '托管界面根节点', en: 'Managed UI root', test: /\bcreateUiRoot\s*\(/ },
-  { id: 'createBrowserVideo', zh: '网页视频', en: 'Browser video', test: /\bcreateBrowserVideo\s*\(/ },
-  { id: 'createTextInput', zh: '文字输入框', en: 'Text input', test: /\bcreate(?:Browser)?TextInput\s*\(/ },
-  { id: 'Spine', zh: 'Spine 骨骼动画', en: 'Spine skeletons', test: /from\s+'@egret\/spine[^']*'/ },
-  { id: 'multi-touch', zh: '多点触控', en: 'Multi-touch', test: /\b(?:createTouchStick|createTouchButton|createPlayTouch|createPointerInput|createBrowserPointerInput)\s*\(/ }
-];
-
-const SKIP = new Set(['vendor', 'node_modules', '.git', 'media', 'test', 'tests', 'tools', 'docs', 'assets']);
-
-/** Every script of a game outside vendor/ and its tests and tools. */
-function scripts(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('.')) continue;
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP.has(entry.name)) scripts(path, out);
-    } else if (/\.(?:m?js|html)$/.test(entry.name)) out.push(path);
-  }
-  return out.sort();
-}
-
 /** The files named in a README's capability table, by what the row names. */
 function readmeFiles(folder) {
   const file = join(ROOT, folder, 'README.md');
@@ -92,23 +69,24 @@ function readmeFiles(folder) {
 const posix = (path) => path.split('\\').join('/');
 
 /** What one game uses: capability id → the file (relative to the repository) that shows it. */
-function usesOf(folder, keys) {
-  const found = new Map();
-  for (const file of scripts(join(ROOT, folder))) {
+function usesOf(folder) {
+  const found = new Map(), evidence = new Map();
+  for (const file of sourceScripts(join(ROOT, folder))) {
     const text = readFileSync(file, 'utf8'),
       at = posix(relative(ROOT, file));
-    for (const [, entry] of text.matchAll(/(?:from\s+|import\s*\(\s*)'(@egret\/[^']+)'/g)) if (!found.has(entry)) found.set(entry, at);
-    for (const key of keys) if (!found.has(key.id) && key.test.test(text)) found.set(key.id, at);
+    const ids = detectCapabilities(text);
+    evidence.set(at, ids);
+    for (const id of ids) if (!found.has(id)) found.set(id, at);
   }
   // The README's own table names the file to read first, when it names one that exists.
   for (const row of readmeFiles(folder)) {
     const path = posix(join(folder, row.file));
-    if (!existsSync(join(ROOT, path))) continue;
+    if (!evidence.has(path)) continue;
     for (const id of found.keys()) {
       const short = id.replace('@egret/engine/', '').replace('@egret/', '');
       // A whole name only: `@egret/engine/webgl2` must not match inside `@egret/engine/webgl2/world3d`.
       const whole = (name) => new RegExp(`(^|[^\\w/@-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`).test(row.names);
-      if (whole(id) || (id.startsWith('@egret') && short.length > 3 && whole(short))) found.set(id, path);
+      if (evidence.get(path).has(id) && (whole(id) || (id.startsWith('@egret') && short.length > 3 && whole(short)))) found.set(id, path);
     }
   }
   return found;
@@ -117,7 +95,7 @@ function usesOf(folder, keys) {
 function build() {
   const { commit, entries } = engineEntries();
   const games = gameFolders().filter((folder) => !folder.startsWith('templates/'));
-  const uses = new Map(games.map((game) => [game, usesOf(game, KEY_APIS)]));
+  const uses = new Map(games.map((game) => [game, usesOf(game)]));
   const imported = new Set([...uses.values()].flatMap((map) => [...map.keys()].filter((key) => key.startsWith('@egret'))));
   const rows = [
     ...entries.map((id) => ({ id, kind: 'entry', label: '`' + id + '`' })),
@@ -142,12 +120,13 @@ function markdown({ commit, games, rows }) {
   return [
     '# 引擎能力矩阵 · Engine capability matrix',
     '',
-    '由 `node tools/capability-matrix.mjs` 生成，不要手改；`--check` 检查它是否过期。行是引擎能力，列是游戏，✔ 链接到用这项能力的文件（游戏 README 能力对照表写了文件的，用 README 写的）。入口的全列表取自引擎 `packages/engine/package.json` 的 `exports`' + (commit ? `（引擎提交 \`${commit.slice(0, 7)}\`）` : '') + '，没有游戏用到的也列出；只统计游戏自己的代码，不含 `vendor/`、测试和工具。',
+    '由 `node tools/capability-matrix.mjs` 生成，不要手改；`--check` 检查它是否过期。行是引擎能力，列是游戏，✔ 链接到检测到导入或调用的源码（README 能力对照表所列文件也包含对应证据时优先）。入口的全列表取自引擎 `packages/engine/package.json` 的 `exports`' + (commit ? `（引擎提交 \`${commit.slice(0, 7)}\`）` : '') + '，没有游戏用到的也列出；只统计游戏自己的源码，不含 `vendor/`、测试、工具和生成的构建包。统计是静态源码证据，不等同于运行时或真机验收。',
     '',
     'Made by `node tools/capability-matrix.mjs`; do not edit by hand, and `--check` says whether it is out of date. Rows are',
-    'engine capabilities and columns games; each ✔ links the file that uses it (the one named in the game\'s README',
-    'capability table, when it names one). The entries are the `exports` of the engine\'s `packages/engine/package.json`' + (commit ? ` (engine commit \`${commit.slice(0, 7)}\`)` : '') + ',',
-    'used or not; only each game\'s own code is read, not `vendor/`, tests or tools. The same table is on the showcase site',
+    'engine capabilities and columns games; each ✔ links source with a detected import or call (the README capability',
+    'table takes priority when that file contains the evidence). The entries are the `exports` of the engine\'s `packages/engine/package.json`' + (commit ? ` (engine commit \`${commit.slice(0, 7)}\`)` : '') + ',',
+    'used or not. Only game source is counted, not `vendor/`, tests, tools or generated bundles. Static source evidence is',
+    'not runtime or device acceptance. The same table is on the showcase site',
     '(`capabilities.html`).',
     '',
     '## 入口 · Entries',

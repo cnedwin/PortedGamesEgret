@@ -1,6 +1,6 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "aab331d617241c967e71c323775cb3006c6ea5a2",
+ "commit": "45d82ac7f8283b3fdbb4a9e71e11afc74f3a2246",
  "games": [
   "CanalWatch",
   "FengshenChronicle",
@@ -340,7 +340,7 @@ export const MATRIX = {
     },
     {
      "game": "TaiwanMahjong",
-     "file": "TaiwanMahjong/src/ui.mjs"
+     "file": "TaiwanMahjong/src/main.mjs"
     }
    ]
   },
@@ -826,7 +826,7 @@ export const MATRIX = {
     },
     {
      "game": "NightWardens",
-     "file": "NightWardens/tools/balance.mjs"
+     "file": "NightWardens/src/audio/sound.mjs"
     },
     {
      "game": "NineProvinces",
@@ -850,7 +850,7 @@ export const MATRIX = {
     },
     {
      "game": "SnowTemple",
-     "file": "SnowTemple/tools/balance.mjs"
+     "file": "SnowTemple/src/saves.mjs"
     },
     {
      "game": "StarBanner",
@@ -881,7 +881,7 @@ export const MATRIX = {
     },
     {
      "game": "FiveRegiments",
-     "file": "FiveRegiments/src/saves.mjs"
+     "file": "FiveRegiments/src/main.mjs"
     },
     {
      "game": "FPS",
@@ -913,7 +913,7 @@ export const MATRIX = {
     },
     {
      "game": "NineProvinces",
-     "file": "NineProvinces/src/saves.mjs"
+     "file": "NineProvinces/src/main.mjs"
     },
     {
      "game": "OperaDrums",
@@ -1023,7 +1023,7 @@ export const MATRIX = {
     },
     {
      "game": "TaiwanMahjong",
-     "file": "TaiwanMahjong/src/sound.mjs"
+     "file": "TaiwanMahjong/src/main.mjs"
     },
     {
      "game": "Wulin",
@@ -1065,7 +1065,7 @@ export const MATRIX = {
     },
     {
      "game": "JY",
-     "file": "JY/web/wav-effects.mjs"
+     "file": "JY/web/main.mjs"
     },
     {
      "game": "LanternShadows",
@@ -1318,7 +1318,7 @@ export const MATRIX = {
     },
     {
      "game": "LubanBridge",
-     "file": "LubanBridge/src/view/kit.mjs"
+     "file": "LubanBridge/src/main.mjs"
     },
     {
      "game": "MechanismCity",
@@ -1524,13 +1524,416 @@ export const MATRIX = {
    ]
   },
   {
-   "id": "multi-touch",
+   "id": "touch-input-factories",
    "kind": "api",
-   "label": "多点触控 · Multi-touch (multi-touch)",
+   "label": "触控与指针输入工厂 · Touch and pointer input factories (touch-input-factories)",
    "games": [
     {
      "game": "SnowTemple",
      "file": "SnowTemple/src/web-input.mjs"
+    }
+   ]
+  },
+  {
+   "id": "game.show",
+   "kind": "api",
+   "label": "数据描述式原生界面 · Declarative native UI (game.show)",
+   "games": [
+    {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/native-ui.mjs"
+    },
+    {
+     "game": "FengshenChronicle",
+     "file": "FengshenChronicle/src/native-rpg-ui.mjs"
+    },
+    {
+     "game": "FivePhases",
+     "file": "FivePhases/src/ui/hud.mjs"
+    },
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/screens.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/ui/hud.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/ui/native/battle-ui.mjs"
+    },
+    {
+     "game": "LanternShadows",
+     "file": "LanternShadows/src/native-ui.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/ui-layout.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/ui/native-battle-hud.mjs"
+    },
+    {
+     "game": "OperaDrums",
+     "file": "OperaDrums/src/ui/screens.mjs"
+    },
+    {
+     "game": "PeachCreek",
+     "file": "PeachCreek/src/ui.mjs"
+    },
+    {
+     "game": "TaiwanMahjong",
+     "file": "TaiwanMahjong/src/ui.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/ui/native-shell.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createUiScreenStack",
+   "kind": "api",
+   "label": "界面栈与模态 · UI screen stack and modals (createUiScreenStack)",
+   "games": [
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/screens.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/ui/menus.mjs"
+    },
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/ui/menus.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/ui/native/battle-ui.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/main.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/native-host.mjs"
+    },
+    {
+     "game": "OperaDrums",
+     "file": "OperaDrums/src/ui/screens.mjs"
+    },
+    {
+     "game": "PeachCreek",
+     "file": "PeachCreek/src/screens.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/ui/menus.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/ui/menus.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/screens.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/ui/native-shell.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createWorld3DOverlay",
+   "kind": "api",
+   "label": "原生 3D 界面叠加层 · Native World3D UI overlay (createWorld3DOverlay)",
+   "games": [
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/main.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/ui/host.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/ui/host.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/ui/host.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/main.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createScreenMarkers3D",
+   "kind": "api",
+   "label": "3D 场景屏幕标记 · World3D screen markers (createScreenMarkers3D)",
+   "games": [
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/ui/markers.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/view/scene-markers.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createMovementControl",
+   "kind": "api",
+   "label": "原生移动控件 · Native movement controls (createMovementControl)",
+   "games": [
+    {
+     "game": "FengshenChronicle",
+     "file": "FengshenChronicle/src/native-combat-hud.mjs"
+    },
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/hud.mjs"
+    },
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/ui/touch.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/ui/touch.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createControlKeys",
+   "kind": "api",
+   "label": "控件键盘与手柄导航 · Control key navigation (createControlKeys)",
+   "games": [
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/ui/menus.mjs"
+    },
+    {
+     "game": "MechanismCity",
+     "file": "MechanismCity/src/ui/kit.mjs"
+    },
+    {
+     "game": "NightWardens",
+     "file": "NightWardens/src/ui/kit.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/ui/kit.mjs"
+    },
+    {
+     "game": "SandScroll",
+     "file": "SandScroll/src/ui/kit.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/ui/kit.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/ui/kit.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/ui/kit.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createBrowserAudio",
+   "kind": "api",
+   "label": "浏览器音频宿主 · Browser audio host (createBrowserAudio)",
+   "games": [
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/audio.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/audio.mjs"
+    },
+    {
+     "game": "InquestScrolls",
+     "file": "InquestScrolls/src/audio/sound.mjs"
+    },
+    {
+     "game": "LanternShadows",
+     "file": "LanternShadows/src/sound.mjs"
+    },
+    {
+     "game": "LoveElective",
+     "file": "LoveElective/src/audio.mjs"
+    },
+    {
+     "game": "MechanismCity",
+     "file": "MechanismCity/src/audio/sound.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/sound.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/audio/sound.mjs"
+    },
+    {
+     "game": "OperaDrums",
+     "file": "OperaDrums/src/audio/sound.mjs"
+    },
+    {
+     "game": "PeachCreek",
+     "file": "PeachCreek/src/sound.mjs"
+    },
+    {
+     "game": "SandScroll",
+     "file": "SandScroll/src/audio/sound.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/web-audio.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/audio/sound.mjs"
+    }
+   ]
+  },
+  {
+   "id": "game.touchStick",
+   "kind": "api",
+   "label": "原生虚拟摇杆 · Native touch stick (game.touchStick)",
+   "games": [
+    {
+     "game": "FPS",
+     "file": "FPS/src/ui/touch.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/sea-stick.mjs"
+    }
+   ]
+  },
+  {
+   "id": "game.dragAndDrop",
+   "kind": "api",
+   "label": "原生拖放 · Native drag and drop (game.dragAndDrop)",
+   "games": [
+    {
+     "game": "InquestScrolls",
+     "file": "InquestScrolls/src/view/dossier.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/ui-market.mjs"
+    }
+   ]
+  },
+  {
+   "id": "game.gestures",
+   "kind": "api",
+   "label": "原生手势 · Native gestures (game.gestures)",
+   "games": [
+    {
+     "game": "InquestScrolls",
+     "file": "InquestScrolls/src/view/casebook.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/ui/native-lab-board.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/main.mjs"
+    }
+   ]
+  },
+  {
+   "id": "pinch-gesture",
+   "kind": "api",
+   "label": "原生双指缩放回调 · Native pinch callback (pinch-gesture)",
+   "games": [
+    {
+     "game": "InquestScrolls",
+     "file": "InquestScrolls/src/view/casebook.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/ui/native-lab-board.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/main.mjs"
+    }
+   ]
+  },
+  {
+   "id": "game.pin",
+   "kind": "api",
+   "label": "屏幕安全区锚定 · Screen-area pinning (game.pin)",
+   "games": [
+    {
+     "game": "FPS",
+     "file": "FPS/src/main.mjs"
+    },
+    {
+     "game": "TaiwanMahjong",
+     "file": "TaiwanMahjong/src/hud.mjs"
+    }
+   ]
+  },
+  {
+   "id": "onScreenChange",
+   "kind": "api",
+   "label": "屏幕变化响应 · Screen change response (onScreenChange)",
+   "games": [
+    {
+     "game": "FengshenChronicle",
+     "file": "FengshenChronicle/src/native-combat-hud.mjs"
+    },
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/hud.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/main.mjs"
+    },
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/hud.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/native-host.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/ui/host.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/ui/host.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/ui/host.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/main.mjs"
     }
    ]
   }
