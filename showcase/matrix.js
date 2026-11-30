@@ -15,7 +15,7 @@ const WORDS = {
     langButton: 'EN',
     langLabel: 'Switch to English',
     title: '引擎能力矩阵',
-    lead: '新白鹭引擎的每个入口和关键 API，在哪个游戏里用到、用在哪个文件。点格子里的标记打开那个文件。只统计游戏自己的代码，不含引擎副本、测试和工具。',
+    lead: '新白鹭引擎的入口和关键 API 在哪个游戏里用到、用在哪个文件。点格子里的标记查看源码证据。只统计游戏源码，不含引擎副本、测试、工具和生成的构建包；不等同于运行时或真机验收。',
     entries: '入口',
     apis: '关键 API',
     gaps: '缺口',
@@ -25,6 +25,7 @@ const WORDS = {
     none: '还没有游戏用到',
     used: (game, file) => `${game} 在 ${file} 里用到`,
     foot: '由 tools/capability-matrix.mjs 从游戏源码生成。',
+    summary: (games, total, used, gaps, commit) => `${games} 款游戏 · ${total} 项能力 · ${used} 项已有源码示例 · ${gaps} 项覆盖缺口${commit ? ` · 引擎入口基准 ${commit}` : ''}`,
     pageTitle: '引擎能力矩阵 · 新白鹭引擎游戏案例',
   },
   en: {
@@ -34,7 +35,7 @@ const WORDS = {
     langButton: '中文',
     langLabel: '切换到中文',
     title: 'Engine capability matrix',
-    lead: 'Every entry and key API of the new Egret engine, which game uses it and in which file. A mark opens that file. Only each game’s own code is counted, not its engine copy, tests or tools.',
+    lead: 'Egret engine entries and key APIs, with links to source evidence. Only game source is counted, not vendored engine code, tests, tools or generated bundles. This is not runtime or device acceptance.',
     entries: 'Entries',
     apis: 'Key APIs',
     gaps: 'Gaps',
@@ -44,6 +45,7 @@ const WORDS = {
     none: 'No game uses it yet',
     used: (game, file) => `${game} uses it in ${file}`,
     foot: 'Made from the games’ source by tools/capability-matrix.mjs.',
+    summary: (games, total, used, gaps, commit) => `${games} games · ${total} capabilities · ${used} with source examples · ${gaps} coverage gaps${commit ? ` · engine export baseline ${commit}` : ''}`,
     pageTitle: 'Engine capability matrix · Egret Rebuild Game Showcase',
   },
 };
@@ -94,6 +96,10 @@ function render() {
     if (typeof value === 'string') node.textContent = value;
   }
   const button = $('.lang');
+  $('[data-summary]').textContent = t.summary(MATRIX.games.length, MATRIX.rows.length,
+    MATRIX.rows.filter((row) => row.games.length > 0).length,
+    MATRIX.rows.filter((row) => row.kind !== 'other' && row.games.length < 2).length,
+    MATRIX.commit?.slice(0, 7));
   button.textContent = t.langButton;
   button.setAttribute('aria-label', t.langLabel);
   $('.brand').href = $('.catalog-link').href = `./?lang=${lang}`;
