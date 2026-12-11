@@ -460,13 +460,13 @@ export const GAMES = [
     portraitGallery: true,
     imageFocus: 'center 22%',
     scenes: [
-      { zh: "水亭门 · 左岸观倒影", en: "Shuiting Gate · Reflections on the river" },
-      { zh: "许国石坊 · 套印开路", en: "Xu Guo Memorial Arch · The printed path" },
-      { zh: "南孔书屋 · 暮色收卷", en: "Nankong Reading Hall · The final page at dusk" },
+      { zh: "水亭门 · 落笔成桥", en: "Shuiting Gate · A bridge painted into being" },
+      { zh: "徽州印坊 · 校准朱砂版", en: "Huizhou print studio · Registering the vermilion block" },
+      { zh: "许国石坊 · 三色套印后穿坊", en: "Xu Guo Memorial Arch · Crossing after the third impression" },
     ],
     zh: "墨印徽州", en: "Huizhou in Ink",
     genre: { zh: "彩墨探险", en: "Ink-wash adventure" },
-    summary: { zh: "陪修书人胡伯洋在水亭门画桥，走进徽州印坊，套印出通往许国石坊的路。", en: "Join book restorer Hu Boyang. Paint a bridge at Shuiting Gate and align two printing blocks to reveal the path to the Xu Guo Memorial Arch." },
+    summary: { zh: "跟修书人胡伯洋在水亭门画桥，到徽州套印开路，沿途收集六方风物印。研朱砂补印第三版，再去南孔书屋校勘残卷，解锁全彩合卷。", en: "Paint a bridge at Shuiting Gate with book restorer Hu Boyang, print a path through Huizhou and collect six seals along the way. Grind cinnabar for the third block and collate a manuscript at Nankong Reading Hall to unlock the full-colour ending." },
     features: [
       {
         title: { zh: "沿河倒影与湿石微光", en: "Reflections on water and wet stone" },
@@ -474,14 +474,14 @@ export const GAMES = [
         source: 'src/world.mjs',
       },
       {
+        title: { zh: "原生三色套印与风物印谱", en: "Native three-colour printing and seal album" },
+        description: { zh: "白鹭原生界面绘制分色图版、叠印重影和印谱。墨版与花青版叠印开路，朱砂版还可旋转和横移校准。", en: "Egret’s native UI draws the colour blocks, registration previews and seal album. The ink and indigo blocks open a path, and the optional vermilion block can be rotated and shifted into register." },
+        source: 'src/scroll-ui.mjs',
+      },
+      {
         title: { zh: "从行走到人物小像", en: "From walking to a close-up" },
         description: { zh: "打开游记，转动胡伯洋的小像。发带、衣摆与书匣跟随骨骼运动，近看和行走共用同一个角色模型。", en: "Turn Hu Boyang’s portrait in the journal. His sash, robe and book case move with the same skinned model you guide through the streets." },
         source: 'src/figures.mjs',
-      },
-      {
-        title: { zh: "许国石坊的石雕", en: "Stone carving at the arch" },
-        description: { zh: "双鸟花心、卷草和石狮由程序生成的网格雕出。走近石坊，可以看到梁上的浅浮雕和狮子的卷鬃。", en: "Procedural meshes form shallow reliefs of paired birds and scrolling vines. Walk closer to see the stone lions’ curling manes." },
-        source: 'src/stone-cut.mjs',
       },
       {
         title: { zh: "一笔画桥，双指变焦", en: "Draw a bridge or pinch to zoom" },
@@ -489,9 +489,9 @@ export const GAMES = [
         source: 'src/main.mjs',
       },
       {
-        title: { zh: "两次压印显出新路", en: "A path in two impressions" },
-        description: { zh: "用白鹭原生界面压下墨版，再转动花青版。对齐塔影与檐线，纸上的路就会出现在脚下。", en: "Use the Egret interface to press the ink block and rotate the indigo block. Match the pagoda and rooflines to bring the road off the paper and into the street." },
-        source: 'src/scroll-ui.mjs',
+        title: { zh: "三幕配乐与分轨混音", en: "Three district scores and audio mixing" },
+        description: { zh: "白鹭浏览器混音器分轨播放三幕立体声配乐、街巷环境声和刻印、脚步等拟音。换幕时配乐与环境声交叉淡化。", en: "Egret’s browser mixer separates the three stereo scores, street ambience and effects such as printing and footsteps. Music and ambience crossfade between districts." },
+        source: 'src/soundscape.mjs',
       },
     ],
   },
