@@ -10,9 +10,9 @@
     "minify": true,
     "keepNames": true
   },
-  "entry": "main-5YHAV657.mjs",
+  "entry": "main-CRYHXEOQ.mjs",
   "startupPreloads": [
-    "main-5YHAV657.mjs",
+    "main-CRYHXEOQ.mjs",
     "chunk-2PKRZAXY.mjs",
     "chunk-33NNLBXO.mjs",
     "chunk-45XEEWDJ.mjs",
@@ -33,7 +33,7 @@
     "chunk-F45VQM4L.mjs"
   ],
   "inputs": {
-    "index.html": "f64f681c5c2644546a4442ab751521b4a1ff45b9c340250d74a674c71c206fc7",
+    "index.html": "a8f77b8dc9307f8b5ec7af595de4cd4cd6ea22428ce90e29896eec859b8cba73",
     "src/asset-url.mjs": "6507b8239b7c243f95b36211159057a359c93e12d4036cc44cd94ce054beaff2",
     "src/audio/sound.mjs": "656f3c26b9167a182838ad83ed0af1fdef82b5c3c1397fbe0e310b93b806d10b",
     "src/audio/synth.mjs": "ad70799fdda71bff8fac676f670334c7ba20699a0dc3fd91878b821aedb17914",
@@ -43,7 +43,7 @@
     "src/main.mjs": "8e28de6c3527a5667f4e6b23460798f6542486867c603662016fdeade3f1686a",
     "src/play.mjs": "454bae7202001228595417f5ae442a3eae0d30272f1949cc66d4a5aa67bb36f7",
     "src/saves.mjs": "69a24839095aab0eb6e4002e2a3585c6b0d94e9c764f23ef29bfc2f219304e6a",
-    "src/screens.mjs": "0044c6033138c00eb0147fad4c07a3d42bd2597552f3bf3137e6a902b9cca022",
+    "src/screens.mjs": "dbb1a92345ab0498cf2874292b125576a4f121ebd2bb14c74107bc408e78fb9e",
     "src/sim/ai.mjs": "6136008153b85b843319140c7d49d31d17b49f97433bafab7c8b7492ddb746a5",
     "src/sim/campaign.mjs": "f649727304de2e1e6e39f5330bc471302915987d06971f1cbac139b08ad12fd8",
     "src/sim/commanders.mjs": "b58ece5415557a135e9fa572c681bc74154ff07a6a54cfff0f7bf2794835e9bd",
@@ -474,7 +474,7 @@
     "chunk-T26EONQJ.mjs": "3446dab258abd1eb3bb282bd62ea9346a117f97ecc7fd49e9628b5cc950545cc",
     "chunk-TAOSQGHF.mjs": "5ec77451dca753dd776b157f6fc2b2a9cc78ef43a7ba9bd53902bfb1e8e6e516",
     "chunk-WLMY4UFF.mjs": "2c825591cd5342f3e4352b9199d0b2ddaac318cb533e94db33189855e2d687a0",
-    "main-5YHAV657.mjs": "a22ba30ae19e551c40ed91591c5ef9a91919ab803bcfeb231422333b0cba4fed"
+    "main-CRYHXEOQ.mjs": "25eafd9269026ad8788b0004969b8f748096f82a9e9d2fecb9b8f779f6321c93"
   },
   "graph": {
     "chunk-TAOSQGHF.mjs": {
@@ -586,7 +586,7 @@
         }
       ]
     },
-    "main-5YHAV657.mjs": {
+    "main-CRYHXEOQ.mjs": {
       "entryPoint": "src/main.mjs",
       "imports": [
         {
