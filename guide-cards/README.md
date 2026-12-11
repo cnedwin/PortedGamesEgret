@@ -48,6 +48,8 @@ then run `node --test tests/guide.test.mjs` and `node tools/egret-guide.mjs "<qu
 
 | 引擎卡片 · Engine card | 来源游戏 · Game | 证据 · Evidence | 状态 · Status |
 |---|---|---|---|
+| gestures | OneScroll | [ENGINE-NOTES 1](../OneScroll/ENGINE-NOTES.md) · [拖动终点](../OneScroll/src/framing.mjs#L45)与[双指取消](../OneScroll/test/accept.mjs#L276)。在 iPhone 自动触摸中识别抬手回跳，在 Chromium 中验证第二指接管会清除预览。 · Detect a release that jumps back to the press on iPhone automation. Verify pinch cancellation in Chromium. | 待补证据 · proposed |
+| world3d-draw-cost | OneScroll | [ENGINE-NOTES 2](../OneScroll/ENGINE-NOTES.md) · [渡口倒影](../OneScroll/src/ink-light.mjs#L266)与[预绘次数测试](../OneScroll/test/ink-light.test.mjs#L36)。水面与湿石共用镜面，水纹逐帧更新，转身时及时刷新倒影。 · Water and paving share one mirror. Ripples animate between mirror passes and a turn refreshes the view. | 待补证据 · proposed |
 | choose-entry | TeaHorseRoad | ENGINE-NOTES 7：哪些 world3d 函数只在浏览器入口 · which world3d functions live only in the browser entry | 已提交引擎 PR |
 | world3d-draw-cost | TeaHorseRoad | ENGINE-NOTES 2：草木按地块远近切换，630 万 → 40 万三角形 · plants switched by distance per tile | 已提交引擎 PR |
 | synthesized-audio | MechanismCity | ENGINE-NOTES 16：Web Audio 后端 · the Web Audio backend | 已提交引擎 PR |
@@ -89,6 +91,7 @@ then run `node --test tests/guide.test.mjs` and `node tools/egret-guide.mjs "<qu
 
 | 游戏 · Game | 本次草稿 · Drafts this time | 说明 · Note |
 |---|---|---|
+| OneScroll | 2（2 条证据） | 手势与平面反射，待补入已有卡片 · proposed evidence for gestures and reflection cost |
 | MechanismCity | 4（3 张新卡含共用的 ui-callbacks，1 条证据） | |
 | TeaHorseRoad | 5（3 张新卡含共用的 ui-callbacks，2 条证据） | |
 | SnowTemple | 2（2 条证据，1 条进引擎） | |
