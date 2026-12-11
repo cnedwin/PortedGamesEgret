@@ -137,15 +137,19 @@ try {
 
   await page.touchscreen.tap(200, 709);
   await waitFor('Tap on 展开游记', () => window.__scrollReadout().mode === 'game');
-  await waitFor('The river ambience is playing', () => {
+  await waitFor('The river ambience and guqin-xiao score are playing', () => {
     const audio = window.__scrollReadout().audio;
-    return audio?.started && audio.ambience === 'river';
+    return audio?.started && audio.ambience === 'river' && audio.music === 'river';
   });
   await waitFor('Arrival glide completes', () => window.__scrollReadout().zoom > .999);
   await capture('01b-first-view.png');
   const quay = await readout();
   await page.touchscreen.tap(348,66);
   await waitFor('Open the journal',()=>window.__scrollReadout().journal);
+  await page.touchscreen.tap(254, 572);
+  await waitFor('Switch to the seal album tab', () => window.__scrollReadout().journalTab === 'seals');
+  await page.touchscreen.tap(254, 572);
+  await waitFor('Return to the travel notes tab', () => window.__scrollReadout().journalTab === 'notes');
   await capture('01bb-journal.png');
   await page.touchscreen.tap(145,572);
   await waitFor('Show the traveler',()=>window.__scrollReadout().portrait);
@@ -174,6 +178,21 @@ try {
   await checkZoom();
   await checkStick();
 
+  await hold(east, 'Walk to the eastern ferry stele', () => window.__scrollReadout().x > 3.2);
+  await hold(north, 'Approach the ferry stele', () => window.__scrollReadout().context === '拓古碑');
+  await tapAction();
+  await waitFor('Open the ferry stele rubbing panel', () => window.__scrollReadout().panel === 'stele');
+  await page.touchscreen.tap(184, 572);
+  await waitFor('Wet the paper on the stele', () => window.__scrollReadout().steleWet);
+  await page.touchscreen.tap(80, 572);
+  await page.touchscreen.tap(156, 572);
+  await page.touchscreen.tap(232, 572);
+  await waitFor('Rub all three inscription bands', () => window.__scrollReadout().steleRubbed);
+  await page.touchscreen.tap(200, 572);
+  await waitFor('Collect the stele rubbing seal', () => window.__scrollReadout().panel === null && window.__scrollReadout().seals.includes('stele'));
+  checks.push([true, 'Eastern ferry stele rubbing reveals all three bands and records the 古渡 seal']);
+  await hold(west, 'Return to the central pier', () => window.__scrollReadout().x < 0.25);
+
   const shore = await hold(north, 'Walk to the waterline', () => window.__scrollReadout().z < 1.62);
   assert.ok(shore.z >= 1.4);
   assert.equal(shore.context, '落笔');
@@ -186,9 +205,9 @@ try {
   await hold(north, 'Cross the bridge', () => window.__scrollReadout().context === '入徽州');
   await tapAction();
   await waitFor('Enter Huizhou', () => window.__scrollReadout().district === 'huizhou' && window.__scrollReadout().hasStamp);
-  await waitFor('Switch to workshop ambience and attach the detailed griddle model', () => {
+  await waitFor('Switch to workshop ambience, Huizhou pipa-dizi score and attach the detailed griddle model', () => {
     const state = window.__scrollReadout();
-    return state.audio?.district === 'huizhou' && state.audio.ambience === 'huizhou' && state.griddleReady;
+    return state.audio?.district === 'huizhou' && state.audio.ambience === 'huizhou' && state.audio.music === 'huizhou' && state.griddleReady;
   });
   checks.push([true, 'Soundscape switches from river to Huizhou via the real audio mixer; the griddle GLB is attached']);
 
@@ -243,22 +262,79 @@ try {
   assert.equal(aligned.printAttempts, 2);
   checks.push([true, 'Charcoal base and aligned colour are separate impressions; failed colour registration preserves the base and the route stays closed']);
 
+  // Fetch Huizhou cinnabar in the east lane, add the third woodblock pass, and study Xu Guo Arch.
+  await hold(['ArrowDown'], 'Step back from the print desk into the street', () => window.__scrollReadout().z > 0.6);
+  await hold(east, 'Walk to the east lane pigment counter', () => window.__scrollReadout().context === '访丹青铺');
+  await tapAction();
+  await waitFor('Open the pigment counter', () => window.__scrollReadout().panel === 'pigment');
+  await page.touchscreen.tap(156, 572);
+  await waitFor('Choose Huizhou cinnabar', () => window.__scrollReadout().pigmentChoice === 'cinnabar');
+  await page.touchscreen.tap(184, 572);
+  await waitFor('Grind cinnabar 1/3', () => window.__scrollReadout().pigmentGrind >= 1);
+  await page.touchscreen.tap(184, 572);
+  await waitFor('Grind cinnabar 2/3', () => window.__scrollReadout().pigmentGrind >= 2);
+  await page.touchscreen.tap(184, 572);
+  await waitFor('Cinnabar paste is ready', () => window.__scrollReadout().hasVermilion);
+  await page.touchscreen.tap(200, 572);
+  await waitFor('Leave the pigment shop with cinnabar', () => window.__scrollReadout().panel === null);
+
+  await hold(west, 'Return to the centre lane', () => window.__scrollReadout().x < 0.2);
+  await hold(north, 'Return to the print studio for the vermilion pass', () => window.__scrollReadout().context === '补印朱砂');
+  await tapAction();
+  await waitFor('Open the third vermilion woodblock', () => window.__scrollReadout().panel === 'print' && window.__scrollReadout().printPass === 'vermilion');
+  await page.touchscreen.tap(68, 572);
+  await page.touchscreen.tap(68, 572);
+  await page.touchscreen.tap(188, 572);
+  await page.touchscreen.tap(188, 572);
+  await waitFor('Align the vermilion block rotation and shift', () => window.__scrollReadout().vermilionTurn === 2 && window.__scrollReadout().vermilionShift === 0);
+  await page.touchscreen.tap(259, 572);
+  await waitFor('Complete the three-colour print', () => window.__scrollReadout().vermilionPrinted && window.__scrollReadout().panel === null);
+
+  await hold(west, 'Step over to the Xu Guo Arch viewpoint', () => window.__scrollReadout().x < -2.05);
+  await hold(north, 'Reach the stone arch study spot', () => window.__scrollReadout().context === '辨石坊纹');
+  await tapAction();
+  await waitFor('Open the stone arch study', () => window.__scrollReadout().panel === 'arch');
+  await page.touchscreen.tap(106, 572);
+  await waitFor('Identify the eight-pillar form', () => window.__scrollReadout().archStep === 1);
+  await page.touchscreen.tap(234, 572);
+  await waitFor('Identify the paired-bird frieze and lions', () => window.__scrollReadout().archStudied);
+  await page.touchscreen.tap(200, 572);
+  await waitFor('Close the stone arch study', () => window.__scrollReadout().panel === null);
+  await hold(east, 'Return to the printed route entrance', () => window.__scrollReadout().x > -0.2);
+  checks.push([true, 'Grinding cinnabar unlocks the third vermilion pass and the Xu Guo Arch study awards its seal']);
+
   await hold(north, 'Follow the printed route', () => window.__scrollReadout().context === '去南孔');
   await page.waitForTimeout(400);
   await capture('06-stone-arch.png');
   await tapAction();
   await waitFor('Enter the Nankong courtyard', () => window.__scrollReadout().district === 'temple');
+  await hold(west, 'Walk to the western study desk front', () => window.__scrollReadout().x < -2.35);
+  await hold(north, 'Approach the western writing desk', () => window.__scrollReadout().context === '校勘残卷');
+  await tapAction();
+  await waitFor('Open the manuscript collation desk', () => window.__scrollReadout().panel === 'collate');
+  await page.touchscreen.tap(156, 572);
+  await waitFor('Place the first slip (落墨)', () => window.__scrollReadout().collateStep === 1);
+  await page.touchscreen.tap(80, 572);
+  await waitFor('Place the second slip (饾版)', () => window.__scrollReadout().collateStep === 2);
+  await page.touchscreen.tap(232, 572);
+  await waitFor('Complete the manuscript collation', () => window.__scrollReadout().manuscriptCollated);
+  await page.touchscreen.tap(200, 572);
+  await waitFor('Close the collation desk', () => window.__scrollReadout().panel === null);
+  await hold(east, 'Return to the central courtyard axis', () => window.__scrollReadout().x > -0.2);
+
   await hold(north, 'Reach the book house', () => window.__scrollReadout().context === '收卷');
   await tapAction();
-  await waitFor('Open the ending choice', () => window.__scrollReadout().panel === 'ending');
-  await page.touchscreen.tap(117, 571);
-  await waitFor('Choose the ferryman ending', () => window.__scrollReadout().ending === 'boat');
+  await waitFor('Open the ending choice with masterpiece unlocked', () => window.__scrollReadout().panel === 'ending' && window.__scrollReadout().canMasterpiece);
+  await page.touchscreen.tap(200, 518);
+  const finished = await waitFor('Choose the combined Huizhou-Quzhou masterpiece ending', () => window.__scrollReadout().ending === 'scroll');
+  assert.ok(finished.album.seals.length >= 4);
+  assert.ok(finished.album.endings.includes('scroll'));
   await capture('07-ending.png');
-  await hold(['Enter'], 'Replay returns to the title', () => {
+  await hold(['Enter'], 'Replay returns to the title while keeping the cross-run album', () => {
     const state = window.__scrollReadout();
-    return state.mode === 'title' && state.district === 'river' && state.ending === null && !state.inked;
+    return state.mode === 'title' && state.district === 'river' && state.ending === null && !state.inked && state.album.endings.includes('scroll');
   });
-  checks.push([true, 'The printed route reaches the Nankong courtyard, and finishing can start a fresh scroll']);
+  checks.push([true, 'Collation and three-colour printing unlock the combined masterpiece ending and persist the cross-run seal album']);
 
   await page.touchscreen.tap(200,709);
   await waitFor('Begin again', () => window.__scrollReadout().mode==='game');

@@ -52,7 +52,8 @@ const ink = 0x172734, hair = 0x1d2c3b, silk = 0xffedbd, brass = 0xedb75b;
 const vermilion = 0xd53928, leather = 0x60382d, skin = 0xf6c09a;
 const sides = [-1, 1];
 const clamp = x => Math.max(0, Math.min(1, x));
-const costume = createLambertMaterial3D({ vertexColors: true, side: 'double', map: figuredSilk() });
+let heroCostume;
+const getCostume = () => (heroCostume ??= createLambertMaterial3D({ vertexColors: true, side: 'double', map: figuredSilk() }));
 const shade = (color, strength) => linearColor3D(color).map(value => value * strength);
 const add = (b, shape, color, position, scale, rotation) => b.add(shape, { color, position, scale, rotation });
 const oval = (b, ...args) => add(b, round, ...args);
@@ -960,7 +961,7 @@ function makeFigure(name, robe, trim, hero, carrying) {
     }
   }
   if (uv) geometry.setAttribute('uv', new Attribute3D(uv, 2));
-  const mesh = player.addChild(new Mesh3D(geometry, hero ? costume : cloth));
+  const mesh = player.addChild(new Mesh3D(geometry, hero ? getCostume() : cloth));
   mesh.name = name + ' costume';
   mesh.castShadow = hero;
   player.updateWorldMatrices();

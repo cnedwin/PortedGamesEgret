@@ -6,13 +6,15 @@
   <meta name="theme-color" content="#202b29">
   <title>墨印徽州</title>
   <link rel="icon" href="data:,">
+  <link rel="preload" as="image" href="./assets/art/shuitingmen-cover.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/art/huizhou-title.png" fetchpriority="high">
   <style>
     html, body { margin: 0; height: 100%; background: #202b29; }
     body { display: grid; place-items: center; overflow: hidden; }
     #game { position: relative; isolation: isolate; overflow: hidden; width: min(100vw, 50dvh); height: 100dvh; background: #d9c9aa; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     #game canvas:focus { outline: none; }
     #scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-    #loading { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: #2e3832; background: #e9ddc4; font: 500 17px/1.6 serif; z-index: 5; }
+    #loading { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: #2e3832; background: #e9ddc4 url("./assets/art/shuitingmen-cover.jpg") center / cover no-repeat; font: 600 17px/1.6 serif; z-index: 5; text-shadow: 0 1px 8px rgba(255, 249, 233, 0.95); }
     #loading[hidden] { display: none; }
     @media (orientation: portrait) { #game { width: 100vw; } }
   </style>
