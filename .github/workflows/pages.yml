@@ -1,0 +1,126 @@
+name: Publish GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/pages.yml'
+      - 'tools/pages-release*.mjs'
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Verify the current public revision without deploying
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PAGES_SITE: https://cnedwin.github.io/PortedGamesEgret/
+
+jobs:
+  package:
+    name: Verify and package showcase
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.stage.outputs.version }}
+      artifact: ${{ steps.stage.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Check publish tools and showcase
+        run: |
+          node --test tools/pages-release.test.mjs
+          node tools/check-showcase.mjs
+      - name: Prepare committed site and version record
+        id: stage
+        env:
+          SITE_DIR: ${{ runner.temp }}/ported-games-pages
+        run: |
+          commit=$(git rev-parse HEAD)
+          test "$commit" = "$GITHUB_SHA"
+          mkdir "$SITE_DIR"
+          git archive --format=tar HEAD | tar -xf - -C "$SITE_DIR"
+          if [[ -n "$(find "$SITE_DIR" -type l -print -quit)" ]]; then
+            echo "::error::The Pages archive contains a symbolic link."
+            exit 1
+          fi
+          node tools/pages-release.mjs stamp "$SITE_DIR" "$commit"
+          printf 'version=%s\n' "$(cat "$SITE_DIR/pages-version.json")" >> "$GITHUB_OUTPUT"
+          printf 'artifact=github-pages-%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          du -sb "$SITE_DIR"
+        shell: bash
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'cnedwin/PortedGamesEgret' && !inputs.verify_only
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          name: ${{ steps.stage.outputs.artifact }}
+          path: ${{ runner.temp }}/ported-games-pages
+          retention-days: 3
+
+  deploy:
+    name: Deploy and verify public revision
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'cnedwin/PortedGamesEgret'
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    concurrency:
+      group: ported-games-pages
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://cnedwin.github.io/PortedGamesEgret/
+    env:
+      PAGES_EXPECTED: ${{ needs.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tools/pages-release.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Check current main and Pages publishing source
+        id: gate
+        if: '!inputs.verify_only'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/pages-release.mjs gate
+      - name: Publish to GitHub Pages
+        id: first
+        if: steps.gate.outputs.deploy == 'true'
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.package.outputs.artifact }}
+          timeout: '600000'
+      - name: Check status before one retry
+        id: recovery
+        if: steps.first.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIRST_PAGE_URL: ${{ steps.first.outputs.page_url }}
+          FIRST_STARTED: ${{ steps.gate.outputs.started }}
+        run: node tools/pages-release.mjs recover
+      - name: Retry Pages deployment once
+        if: steps.recovery.outputs.decision == 'retry'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.package.outputs.artifact }}
+          timeout: '600000'
+      - name: Verify public commit and content
+        if: inputs.verify_only || steps.first.outcome == 'success' || steps.recovery.outputs.decision == 'verify' || steps.recovery.outputs.decision == 'retry'
+        run: node tools/pages-release.mjs verify
