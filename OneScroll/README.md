@@ -10,11 +10,11 @@ A portrait 3D ink-painting adventure and first playable slice. Recover paths wit
 
 在仓库根目录运行 `python3 -m http.server 8080`，打开 `http://localhost:8080/OneScroll/`。触屏左下拖动、右下互动、场景区双指捏合。键盘用方向键或 WASD 移动、E/Enter 互动、Q/R 缩放。套印时用左右键转版，Enter 压印。游记可用 J 打开，Esc 关掉。
 
-抬头看水亭门，向前走到系船石附近，沿水面向上划一笔或点「落笔」，桥板会从近岸逐段铺到对面。也可以先去左岸观倒影，把倒影笺收进游记，印坊的花青底稿会多一叶船，套版方向也随之改变。
+抬头看水亭门，向前走到系船石附近，沿水面向上划一笔或点「落笔」，桥板会从近岸逐段铺到对面。过桥前也可先去左岸观倒影（得【水影】印并改变花青底稿小舟），或赴右岸覆纸传拓古渡诗碑（得【古渡】印）。
 
-打开右上角的「游记」，点「胡伯洋小像」，点「近看」观察眉眼、耳廓和鬓发，点「全身」看交领、玉簪和书匣。左右滑动可转身。按「回到旅途」回到原地。键盘用 J、Enter 打开小像，用左右键转身，R 近看，Q 看全身，Esc 退出。
+打开右上角的「游记」，既可切换「风物印谱」查阅六方朱印与跨局收藏，也可点「胡伯洋小像」，点「近看」观察眉眼、耳廓和鬓发，点「全身」看交领、玉簪和书匣。左右滑动可转身。按「回到旅途」回到原地。键盘用 J 打开游记，Tab 或左右键切印谱，Enter 打开小像，R 近看，Q 看全身，Esc 退出。
 
-在徽州可去毛豆腐摊，亲手下锅、看边缘煎黄、翻面，再分给同行人。印桌先压墨版，再照城楼和塔影转动花青版。左右滑动转版，轻点纸面压印。错印会保留原本的墨线和错位的重影。两版对齐后，亲手走过显出的廊道，从许国石坊去南孔收卷。
+在徽州可去西巷毛豆腐摊，盯准琥珀金边火候翻面与起锅，双面皆中黄金区间可得【知味】印；去东巷丹青铺辨识辰砂并细研三次可得【丹青】印，解锁印坊第三块「朱砂点景版」；在许国石坊南畔辨明四面八柱与双鸟石狮可得【石坊】印。印桌先压墨版，再转正花青版开路；携辰砂时可继续旋转并微调水平游标套印朱砂版。最后在南孔书屋西案补齐三句残卷（得【校书】印），即可在堂前解锁「徽衢三家合卷」全彩珍藏落款与神品评定。
 
 ## 引擎能力对照表 · Engine capabilities
 
@@ -24,10 +24,10 @@ A portrait 3D ink-painting adventure and first playable slice. Recover paths wit
 | 蒙皮与骨骼、程序生成网格 | 角色动作、交领提花、徽派街巷、曲面瓦檐与石雕 | `src/figures.mjs`, `src/portrait-surface.mjs`, `src/traveler-motion.mjs`, `src/lanes.mjs`, `src/roof-tiles.mjs` |
 | PlanarReflection3D、材质和后处理 | 水波、倒影、湿石、飘叶和纸纹 | `src/ink-light.mjs`, `src/grove.mjs` |
 | `play3dAttached` | 一次 Play 时钟驱动 3D 和 2D 界面 | `src/main.mjs` |
-| `Sprite`、Graphics、Play Text | 标题、情境按钮、游记、对印图案 | `src/scroll-ui.mjs` |
+| `Sprite`、Graphics、Play Text | 标题、情境按钮、游记与风物印谱、三色饾版与四处风物互动 | `src/scroll-ui.mjs`, `src/scroll-prints.mjs` |
 | `touchStick`、`gestures` | 移动、双指缩放、画桥、滑动转版与查看人物 | `src/main.mjs` |
 | glTF/GLB 载入与作用域 | 加载详细铁鏊模型并控制资源寿命 | `src/scroll-assets.mjs` |
-| Egret 浏览器混音器 | 三地环境声和动作拟音 | `src/soundscape.mjs` |
+| Egret 浏览器混音器 | 三幕立体声国风配乐、三地环境声与五声泛音拟音分轨混音 | `src/soundscape.mjs`, `src/music-score.mjs` |
 | Play 与 World3D 计时回调 | 分区统计更新间隔、CPU 提交时间与实际绘制 | `src/scroll-profile.mjs` |
 
 ## 已验证 · Verified
@@ -36,19 +36,19 @@ A portrait 3D ink-painting adventure and first playable slice. Recover paths wit
 
 ## 已知问题 · Known issues
 
-地标根据公开资料做风格化建模。当前使用三地环境声和操作拟音，背景配乐未启用。模型与声音来源见 [素材说明](assets/README.md) 和 [声音说明](assets/audio/SOURCES.md)。真机录制期间有长帧，低端机和 iPhone 双指手势仍需单独验证。
+地标根据公开资料做风格化建模。三幕背景配乐、环境声与操作拟音均采用物理建模与模态共振合成，尚无真人实录器乐与角色配音。模型与声音来源见 [素材说明](assets/README.md) 和 [声音说明](assets/audio/SOURCES.md)。真机录制期间有长帧，低端机和 iPhone 双指手势仍需单独验证。
 
 ## 已解决 · Solved
 
-规则覆盖临水边界、桥梁开通前后的通行限制、错印重试与重开状态。规则在 Node 中独立运行。
+规则覆盖临水边界、桥梁开通前后的通行限制、古渡三段传拓、丹青辨矿研磨、三色套印旋转与水平精校、毛豆腐黄金火候、石坊考辨、残卷校勘与跨会话印谱存档。规则在 Node 中独立运行。
 
 ## 未完成 · Unfinished
 
-首章进度只在本次游玩期间保留，刷新页面或重游会回到起点。后续章节、跨会话存档、配音与原生打包尚未完成。
+单局场景进度在重游时回到起点，六方风物印谱、最高品第与落款图鉴通过浏览器本地存储跨会话保留。后续章节、配音与原生打包尚未完成。
 
 ## 目录结构 · Layout
 
-`index.html` 是试玩入口。`src/expedition.mjs` 是规则，`src/world.mjs` 和 `src/scroll-ui.mjs` 是场景及界面，`src/main.mjs` 接入引擎。`src/soundscape.mjs` 管声音，`src/scroll-profile.mjs` 管性能记录。`test/` 包含规则及竖屏验收。
+`index.html` 是试玩入口。`src/expedition.mjs` 是探索与互动规则，`src/scroll-album.mjs` 管理六印总谱存档，`src/world.mjs` 和 `src/scroll-ui.mjs` 是场景及界面，`src/main.mjs` 接入引擎。`src/soundscape.mjs` 与 `src/music-score.mjs` 管理三幕国风配乐及环境拟音混音，`src/scroll-profile.mjs` 管性能记录。`test/` 包含规则、印谱存档、配乐混音及竖屏验收。
 
 ## 引擎副本 · Engine copy
 

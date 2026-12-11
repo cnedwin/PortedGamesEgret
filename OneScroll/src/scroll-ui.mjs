@@ -1,27 +1,41 @@
 import { Sprite } from '@egret/engine';
 import { createGestures } from '@egret/engine/web/gestures';
 import { createDragTrace } from './framing.mjs';
-import { plateAngle, TRAVELER_NAME } from './expedition.mjs';
-import { INK, BLUE, PAPER, RED, GOLD, fill, line, oval, landscape, impression, skiff, griddle } from './scroll-prints.mjs';
+import { GOLDEN_MAX, GOLDEN_MIN, plateAngle, TRAVELER_NAME, vermilionAngle } from './expedition.mjs';
+import { SEALS } from './scroll-album.mjs';
+import {
+  INK, BLUE, VERMILION, PAPER, RED, GOLD,
+  fill, line, oval, landscape, impression, vermilionImpression, skiff, griddle,
+  steleBoard, pigmentBench, archStudyBoard, manuscriptBoard,
+} from './scroll-prints.mjs';
 
 export const WIDTH = 400;
 export const HEIGHT = 860;
 const SONG = 'Songti SC, Source Han Serif SC, Noto Serif CJK SC, serif';
 const SANS = 'PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif';
 const COOKING = {
-  raw: ['下锅', '摊主把铁鏊烧热，递来一碟毛豆腐。'],
-  first: ['翻面', '等豆腐边缘煎成金色，再轻轻翻面。'],
-  second: ['慢煎中', '再煎一面，让香气透出来。'],
-  ready: ['分一碟', '两面金黄，分给同行人尝一口。'],
+  raw: ['下锅', '摊主把铁鏊烧热，金琥珀区翻起即为虎皮金边。'],
+  first: ['翻面', '紧盯火候槽，指针入琥珀金区时趁热翻面。'],
+  second: ['趁鲜起锅', '第二面再入琥珀金区即可起锅，成双面虎皮。'],
+  ready: ['分一碟', '两面皆已煎熟，可分予同行或重煎追金边。'],
 };
 
 export function createScrollUI(game, actions) {
   function node(parent, x = 0, y = 0) {
-    const sprite = parent.addChild(game.scope.use(new Sprite()));
+    const sprite = game.scope.use(new Sprite());
+    if (parent) parent.addChild(sprite);
     sprite.x = x;
     sprite.y = y;
     sprite.graphics.smoothing = 0.72;
     return sprite;
+  }
+  function mount(parent, child, active) {
+    if (active) {
+      if (child.parent !== parent) parent.addChild(child);
+    } else if (child.parent === parent) {
+      parent.removeChild(child);
+    }
+    child.visible = Boolean(active);
   }
   function label(parent, words, x, y, size, color = INK, serif = true, align = 'center') {
     const text = game.text(words, {
@@ -40,175 +54,194 @@ export function createScrollUI(game, actions) {
   function seal(parent, x, y, words, size = 17) {
     const mark = node(parent, x, y);
     mark.rotation = -4;
-    const g = mark.graphics, h = words.length*size+6, w = size+6;
-    g.beginFill(RED,0.95).drawRoundRect(-w/2,-h/2,w,h,5).endFill();
-    g.lineStyle(0.65,PAPER,0.86).drawRoundRect(-w/2+1.7,-h/2+1.7,w-3.4,h-3.4,4).lineStyle(0);
-    for (const [i, char] of [...words].entries()) label(mark,char,0,(i-(words.length-1)/2)*size,size-1,PAPER);
+    const g = mark.graphics, h = words.length * size + 6, w = size + 6;
+    g.beginFill(RED, 0.95).drawRoundRect(-w / 2, -h / 2, w, h, 5).endFill();
+    g.lineStyle(0.65, PAPER, 0.86).drawRoundRect(-w / 2 + 1.7, -h / 2 + 1.7, w - 3.4, h - 3.4, 4).lineStyle(0);
+    for (const [i, char] of [...words].entries()) label(mark, char, 0, (i - (words.length - 1) / 2) * size, size - 1, PAPER);
     return mark;
   }
   function rule(g, x, y, length, color = GOLD) {
-    for (const sign of [-1,1]) {
-      line(g,color,0.65,0.78,x+sign*7,y,x+sign*length,y);
-      const cx = x+sign*(length+4);
-      fill(g,color,0.86,cx-2,y,cx,y-1.6,cx+2,y,cx,y+1.6);
+    for (const sign of [-1, 1]) {
+      line(g, color, 0.65, 0.78, x + sign * 7, y, x + sign * length, y);
+      const cx = x + sign * (length + 4);
+      fill(g, color, 0.86, cx - 2, y, cx, y - 1.6, cx + 2, y, cx, y + 1.6);
     }
-    fill(g,color,0.95,x-4,y,x,y-2.8,x+4,y,x,y+2.8);
+    fill(g, color, 0.95, x - 4, y, x, y - 2.8, x + 4, y, x, y + 2.8);
   }
   function button(parent, words, x, y, w, action, primary = false, h = 46) {
-    const face = tap(parent, x,y,w,Math.max(h,50),action);
+    const face = tap(parent, x, y, w, Math.max(h, 50), action);
     const g = face.graphics;
     const r = 8;
     const edge = (d) => {
-      const l = w/2-d, t = h/2-d;
-      return [-l+r,-t, l-r,-t, l,-t+r, l,t-r, l-r,t, -l+r,t, -l,t-r, -l,-t+r, -l+r,-t];
+      const l = w / 2 - d, t = h / 2 - d;
+      return [-l + r, -t, l - r, -t, l, -t + r, l, t - r, l - r, t, -l + r, t, -l, t - r, -l, -t + r, -l + r, -t];
     };
     if (primary) {
-      fill(g,0x712718,1,...edge(0));
-      fill(g,RED,1,...edge(1));
-      fill(g,0xd8573b,0.55,-w/2+2,-h/2+r,-w/2+r,-h/2+2,w/2-r,-h/2+2,w/2-2,-h/2+r,w/2-2,0,-w/2+2,4);
-    } else fill(g,PAPER,0.94,...edge(0));
-    line(g,primary ? 0xfad697 : GOLD,0.85,0.95,...edge(primary ? 3.25 : 0.5));
-    const text = label(face,words,0,-1,h > 50 ? 20 : w < 90 ? 16 : 17,primary ? PAPER : INK);
+      fill(g, 0x712718, 1, ...edge(0));
+      fill(g, RED, 1, ...edge(1));
+      fill(g, 0xd8573b, 0.55, -w / 2 + 2, -h / 2 + r, -w / 2 + r, -h / 2 + 2, w / 2 - r, -h / 2 + 2, w / 2 - 2, -h / 2 + r, w / 2 - 2, 0, -w / 2 + 2, 4);
+    } else fill(g, PAPER, 0.94, ...edge(0));
+    line(g, primary ? 0xfad697 : GOLD, 0.85, 0.95, ...edge(primary ? 3.25 : 0.5));
+    const text = label(face, words, 0, -1, h > 50 ? 20 : w < 70 ? 14.5 : w < 90 ? 16 : 17, primary ? PAPER : INK);
     return { face, text };
   }
   function medallion(g, r, primary = false) {
-    oval(g,0,2,r+1,r+1,0x102614,0.17);
-    oval(g,0,0,r,r,primary ? RED : PAPER,0.96);
+    oval(g, 0, 2, r + 1, r + 1, 0x102614, 0.17);
+    oval(g, 0, 0, r, r, primary ? RED : PAPER, 0.96);
     const color = primary ? 0xf6cf8c : GOLD;
-    g.lineStyle(0.8,color,0.84).drawCircle(0,0,r-3).lineStyle(0);
-    for (const a of [0,Math.PI]) {
-      g.lineStyle(1.3,color,0.83).drawArc(0,0,r-0.9,a-0.73,a+0.73).lineStyle(0);
+    g.lineStyle(0.8, color, 0.84).drawCircle(0, 0, r - 3).lineStyle(0);
+    for (const a of [0, Math.PI]) {
+      g.lineStyle(1.3, color, 0.83).drawArc(0, 0, r - 0.9, a - 0.73, a + 0.73).lineStyle(0);
     }
   }
 
   const title = node(game.ui), hud = node(game.ui), overlay = node(game.ui), mist = node(game.ui);
   const titleFade = node(title);
-  titleFade.graphics.beginLinearGradientFill(0,0,0,272,[
-    { offset: 0, color: PAPER },{ offset: 0.65,color: PAPER,alpha: 0.94 },{ offset: 1,color: PAPER,alpha: 0 },
-  ]).drawRect(0,0,WIDTH,276).endFill();
-  const titleBrush = node(title,192,108);
+  titleFade.graphics.beginLinearGradientFill(0, 0, 0, 272, [
+    { offset: 0, color: PAPER }, { offset: 0.65, color: PAPER, alpha: 0.94 }, { offset: 1, color: PAPER, alpha: 0 },
+  ]).drawRect(0, 0, WIDTH, 276).endFill();
+  const titleBrush = node(title, 192, 108);
   titleBrush.rotation = -2.3;
-  const alternate = label(titleBrush,'墨印徽州',0,0,66,INK);
-  const markUrl = new URL('../assets/art/huizhou-title.png',import.meta.url).href;
-  void game.image(markUrl,{layer:titleBrush,width:342}).then(()=>{
-    alternate.visible=false;
-  }).catch(error=>{
-    if (game.scope.state==='open') console.warn('Title lettering',error);
+  const alternate = label(titleBrush, '墨印徽州', 0, 0, 66, INK);
+  const markUrl = new URL('../assets/art/huizhou-title.png', import.meta.url).href;
+  void game.image(markUrl, { layer: titleBrush, width: 342 }).then(() => {
+    alternate.visible = false;
+  }).catch(error => {
+    if (game.scope.state === 'open') console.warn('Title lettering', error);
   });
-  seal(title,364,138,'入画',14);
-  const chapter = node(title,200,190);
-  for (const sign of [-1,1]) {
-    line(chapter.graphics,GOLD,0.75,0.89,sign*57,0,sign*103,0);
-    const x = sign*51;
-    fill(chapter.graphics,RED,1,x-3,0,x,-2.4,x+3,0,x,2.4);
+  seal(title, 364, 138, '入画', 14);
+  const chapter = node(title, 200, 190);
+  for (const sign of [-1, 1]) {
+    line(chapter.graphics, GOLD, 0.75, 0.89, sign * 57, 0, sign * 103, 0);
+    const x = sign * 51;
+    fill(chapter.graphics, RED, 1, x - 3, 0, x, -2.4, x + 3, 0, x, 2.4);
   }
-  label(chapter,'雨 后 开 卷',0,-1,17,0x714431);
-  const start = button(title,'展 开 游 记',200,709,190,actions.start,true,54);
-  for (const d of [-1,1]) {
-    const x = d*72;
-    line(start.face.graphics,0xffd799,1,0.94,x-5,0,x,-4,x+5,0,x,4,x-5,0);
-    oval(start.face.graphics,x,0,1.2,1.2,0xffd799);
+  label(chapter, '雨 后 开 卷', 0, -1, 17, 0x714431);
+  const start = button(title, '展 开 游 记', 200, 709, 190, actions.start, true, 54);
+  for (const d of [-1, 1]) {
+    const x = d * 72;
+    line(start.face.graphics, 0xffd799, 1, 0.94, x - 5, 0, x, -4, x + 5, 0, x, 4, x - 5, 0);
+    oval(start.face.graphics, x, 0, 1.2, 1.2, 0xffd799);
   }
-  const sound = tap(title,326,795,96,52,actions.sound);
-  sound.graphics.beginFill(PAPER,0.9).drawRoundRect(-41,-17,82,34,34).endFill();
-  const speaker = node(sound,-20,0);
-  fill(speaker.graphics,INK,1,-9,-3,-5,-3,0,-8,0,8,-5,3,-9,3);
+  const sound = tap(title, 326, 795, 96, 52, actions.sound);
+  sound.graphics.beginFill(PAPER, 0.9).drawRoundRect(-41, -17, 82, 34, 34).endFill();
+  const speaker = node(sound, -20, 0);
+  fill(speaker.graphics, INK, 1, -9, -3, -5, -3, 0, -8, 0, 8, -5, 3, -9, 3);
   const waves = node(speaker), muted = node(speaker);
-  for (const radius of [5,8.5]) waves.graphics.lineStyle(1.2,INK).drawArc(0,0,radius,-0.83,0.83).lineStyle(0);
-  line(muted.graphics,RED,1.6,1,3,-3,9,3);
-  line(muted.graphics,RED,1.6,1,9,-3,3,3);
-  const soundLabel = label(sound,'静音',13,-1,14,INK,false);
+  for (const radius of [5, 8.5]) waves.graphics.lineStyle(1.2, INK).drawArc(0, 0, radius, -0.83, 0.83).lineStyle(0);
+  line(muted.graphics, RED, 1.6, 1, 3, -3, 9, 3);
+  line(muted.graphics, RED, 1.6, 1, 9, -3, 3, 3);
+  const soundLabel = label(sound, '静音', 13, -1, 14, INK, false);
 
   // The scenery between the location and the small journal tab stays unobscured.
-  const place = node(hud,15,40);
+  const place = node(hud, 15, 40);
   const placeWash = place.graphics;
-  placeWash.beginLinearGradientFill(0,0,173,0,[
-    {offset:0,color:PAPER,alpha:0.98},{offset:0.71,color:PAPER,alpha:0.96},{offset:1,color:PAPER,alpha:0},
-  ]).drawRoundRect(0,0,176,47,7).endFill();
-  const chapterMarks = ['壹','贰','叁'].map(char => seal(place,19,23,char,18));
-  const district = label(place,'',38,22,18,INK,true,'left');
-  line(placeWash,GOLD,0.8,0.74,10,42,107,42);
-  const journal = tap(hud,348,66,70,66,actions.journal);
-  medallion(journal.graphics,29);
+  placeWash.beginLinearGradientFill(0, 0, 192, 0, [
+    { offset: 0, color: PAPER, alpha: 0.98 }, { offset: 0.72, color: PAPER, alpha: 0.96 }, { offset: 1, color: PAPER, alpha: 0 },
+  ]).drawRoundRect(0, 0, 196, 56, 7).endFill();
+  const chapterMarks = ['壹', '贰', '叁'].map(char => seal(place, 19, 24, char, 18));
+  const district = label(place, '', 38, 18, 18, INK, true, 'left');
+  const sealProgress = label(place, '', 38, 41, 12.5, 0x86502f, false, 'left');
+  line(placeWash, GOLD, 0.8, 0.74, 38, 30, 132, 30);
+  const journal = tap(hud, 348, 66, 70, 66, actions.journal);
+  medallion(journal.graphics, 29);
   const book = journal.graphics;
-  for (const side of [-1,1]) {
-    const x = side*13;
-    book.lineStyle(1.45,INK).moveTo(0,-14).curveTo(x*0.4,-18,x,-16).lineTo(x,-2)
-      .curveTo(x*0.4,-4,0,0).lineTo(0,-14).lineStyle(0);
-    for (let i=0;i<3;i++) line(book,INK,0.7,0.8,side*3,-12+i*3,side*10,-13+i*3);
+  for (const side of [-1, 1]) {
+    const x = side * 13;
+    book.lineStyle(1.45, INK).moveTo(0, -14).curveTo(x * 0.4, -18, x, -16).lineTo(x, -2)
+      .curveTo(x * 0.4, -4, 0, 0).lineTo(0, -14).lineStyle(0);
+    for (let i = 0; i < 3; i++) line(book, INK, 0.7, 0.8, side * 3, -12 + i * 3, side * 10, -13 + i * 3);
   }
-  fill(book,RED,1,5,-16,9,-16,9,-7,7,-9,5,-7);
-  label(journal,'游记',0,10,13);
+  fill(book, RED, 1, 5, -16, 9, -16, 9, -7, 7, -9, 5, -7);
+  label(journal, '游记', 0, 10, 13);
 
-  const prompt = node(hud,200,662);
+  const prompt = node(hud, 200, 662);
   const wash = prompt.graphics;
-  wash.beginLinearGradientFill(-157,0,157,0,[
-    {offset:0,color:PAPER,alpha:0},{offset:0.16,color:PAPER,alpha:0.93},
-    {offset:0.84,color:PAPER,alpha:0.93},{offset:1,color:PAPER,alpha:0},
-  ]).drawRect(-157,-20,314,40).endFill();
-  const hint = label(prompt,'',0,-2,16);
-  for (const side of [-1,1]) {
-    const x = side*113;
-    fill(wash,RED,1,x-3.8,0,x,-3.8,x+3.8,0,x,3.8);
-    line(wash,GOLD,0.75,0.9,x+side*7,0,x+side*24,0);
+  wash.beginLinearGradientFill(-168, 0, 168, 0, [
+    { offset: 0, color: PAPER, alpha: 0 }, { offset: 0.14, color: PAPER, alpha: 0.94 },
+    { offset: 0.86, color: PAPER, alpha: 0.94 }, { offset: 1, color: PAPER, alpha: 0 },
+  ]).drawRect(-168, -20, 336, 40).endFill();
+  const hint = label(prompt, '', 0, -2, 15.5);
+  for (const side of [-1, 1]) {
+    const x = side * 124;
+    fill(wash, RED, 1, x - 3.8, 0, x, -3.8, x + 3.8, 0, x, 3.8);
+    line(wash, GOLD, 0.75, 0.9, x + side * 7, 0, x + side * 22, 0);
   }
-  const stick = node(hud,82,747);
+  const stick = node(hud, 82, 747);
   const rim = stick.graphics;
-  oval(rim,0,0,42,42,0x133831,0.16);
-  rim.lineStyle(0.9,PAPER,0.86).drawCircle(0,0,42).lineStyle(0);
-  rim.lineStyle(1.1,PAPER,0.7,{dash:[2,4]}).drawCircle(0,0,35).lineStyle(0);
-  oval(rim,0,0,14,14,PAPER,0.76);
-  for (let i=0;i<4;i++) {
+  oval(rim, 0, 0, 42, 42, 0x133831, 0.16);
+  rim.lineStyle(0.9, PAPER, 0.86).drawCircle(0, 0, 42).lineStyle(0);
+  rim.lineStyle(1.1, PAPER, 0.7, { dash: [2, 4] }).drawCircle(0, 0, 35).lineStyle(0);
+  oval(rim, 0, 0, 14, 14, PAPER, 0.76);
+  for (let i = 0; i < 4; i++) {
     const arrow = node(stick);
-    arrow.rotation = 90*i;
-    line(arrow.graphics,PAPER,1.6,0.94,-4,-25,0,-29,4,-25);
+    arrow.rotation = 90 * i;
+    line(arrow.graphics, PAPER, 1.6, 0.94, -4, -25, 0, -29, 4, -25);
   }
-  const moveHelp = node(stick,0,62);
-  moveHelp.graphics.beginFill(PAPER,0.83).drawRoundRect(-39,-13,78,26,26).endFill();
-  label(moveHelp,'拖动行走',0,-1,13,INK,false);
-  const context = tap(hud,324,728,106,78,actions.act);
-  medallion(context.graphics,40,true);
-  const contextText = label(context,'落笔',0,-1,20,PAPER);
-  const zoom = node(hud,324,826);
-  for (const sign of [-1,1]) {
-    const control = tap(zoom,sign*28,0,50,52,() => actions.zoom(sign > 0 ? 1.2 : 0.83));
-    medallion(control.graphics,20);
-    line(control.graphics,INK,1.9,1,-7,0,7,0);
-    if (sign > 0) line(control.graphics,INK,1.9,1,0,-7,0,7);
+  const moveHelp = node(stick, 0, 62);
+  moveHelp.graphics.beginFill(PAPER, 0.83).drawRoundRect(-39, -13, 78, 26, 26).endFill();
+  label(moveHelp, '拖动行走', 0, -1, 13, INK, false);
+  const context = tap(hud, 324, 728, 106, 78, actions.act);
+  medallion(context.graphics, 40, true);
+  const contextText = label(context, '落笔', 0, -1, 20, PAPER);
+  const zoom = node(hud, 324, 826);
+  for (const sign of [-1, 1]) {
+    const control = tap(zoom, sign * 28, 0, 50, 52, () => actions.zoom(sign > 0 ? 1.2 : 0.83));
+    medallion(control.graphics, 20);
+    line(control.graphics, INK, 1.9, 1, -7, 0, 7, 0);
+    if (sign > 0) line(control.graphics, INK, 1.9, 1, 0, -7, 0, 7);
   }
 
-  const shade = tap(overlay,200,430,WIDTH*3,HEIGHT*2,() => {});
-  shade.graphics.beginFill(0x102725,0.56).drawRect(-600,-860,WIDTH*3,HEIGHT*2).endFill();
+  const shade = tap(overlay, 200, 430, WIDTH * 3, HEIGHT * 2, () => {});
+  shade.graphics.beginFill(0x102725, 0.56).drawRect(-600, -860, WIDTH * 3, HEIGHT * 2).endFill();
   const sheet = node(overlay);
   const paper = sheet.graphics;
-  paper.beginFill(0x1c241e,0.19).drawRoundRect(20,152,364,494,12).endFill();
-  paper.beginLinearGradientFill(0,144,0,636,[
-    {offset:0,color:0xe7d5af},{offset:0.06,color:0xfff9eb},{offset:0.81,color:0xfaf3df},{offset:1,color:0xf0e0bb},
-  ]).drawRoundRect(20,144,360,490,8).endFill();
-  paper.lineStyle(0.8,GOLD,0.76).drawRect(28,152,344,474).lineStyle(0);
-  for (const x of [28,372]) for (const y of [152,626]) {
-    const sx = x===28 ? 1 : -1, sy = y===152 ? 1 : -1;
-    line(paper,GOLD,1,0.83,x,y+sy*21,x+sx*7,y+sy*21,x+sx*7,y+sy*7,x+sx*21,y+sy*7,x+sx*21,y);
-    line(paper,GOLD,0.65,0.73,x+sx*11,y+sy*11,x+sx*11,y+sy*16,x+sx*16,y+sy*16,x+sx*16,y+sy*11,x+sx*11,y+sy*11);
+  paper.beginFill(0x1c241e, 0.19).drawRoundRect(20, 152, 364, 494, 12).endFill();
+  paper.beginLinearGradientFill(0, 144, 0, 636, [
+    { offset: 0, color: 0xe7d5af }, { offset: 0.06, color: 0xfff9eb }, { offset: 0.81, color: 0xfaf3df }, { offset: 1, color: 0xf0e0bb },
+  ]).drawRoundRect(20, 144, 360, 490, 8).endFill();
+  paper.lineStyle(0.8, GOLD, 0.76).drawRect(28, 152, 344, 474).lineStyle(0);
+  for (const x of [28, 372]) for (const y of [152, 626]) {
+    const sx = x === 28 ? 1 : -1, sy = y === 152 ? 1 : -1;
+    line(paper, GOLD, 1, 0.83, x, y + sy * 21, x + sx * 7, y + sy * 21, x + sx * 7, y + sy * 7, x + sx * 21, y + sy * 7, x + sx * 21, y);
+    line(paper, GOLD, 0.65, 0.73, x + sx * 11, y + sy * 11, x + sx * 11, y + sy * 16, x + sx * 16, y + sy * 16, x + sx * 16, y + sy * 11, x + sx * 11, y + sy * 11);
   }
-  const heading = label(sheet,'',200,191,29);
-  rule(paper,200,218,112);
-  const subtitle = label(sheet,'',200,243,15,0x86502f);
-  const picture = node(sheet,200,368);
+  const heading = label(sheet, '', 200, 191, 29);
+  rule(paper, 200, 218, 112);
+  const subtitle = label(sheet, '', 200, 243, 15, 0x86502f);
+
+  // Shared woodcut frame for printing, reflection and ending views.
+  const picture = node(sheet, 200, 364);
   const frame = picture.graphics;
-  frame.beginFill(0xfffae9).drawRect(-149,-101,298,202).endFill();
-  frame.lineStyle(0.68,GOLD,0.71).drawRect(-149,-101,298,202).lineStyle(0);
+  frame.beginFill(0xfffae9).drawRect(-149, -101, 298, 202).endFill();
+  frame.lineStyle(0.68, GOLD, 0.71).drawRect(-149, -101, 298, 202).lineStyle(0);
   landscape(frame);
   const key = node(picture), ghost = node(picture), plate = node(picture);
-  impression(key.graphics,INK);
-  impression(ghost.graphics,BLUE,true);
-  impression(plate.graphics,BLUE,true);
+  const vermilionGhost = node(picture), vermilionPlate = node(picture);
+  impression(key.graphics, INK);
+  impression(ghost.graphics, BLUE, true);
+  impression(plate.graphics, BLUE, true);
+  vermilionImpression(vermilionGhost.graphics, VERMILION);
+  vermilionImpression(vermilionPlate.graphics, VERMILION);
   const boatSketch = node(picture);
   skiff(boatSketch.graphics);
-  const signed = seal(picture,123,68,'水影',13);
-  const firstProof = seal(picture,-122,-66,'初拓',14);
+  const signed = seal(picture, 123, 68, '水影', 13);
+  const firstProof = seal(picture, -122, -66, '初拓', 14);
+  const threeColourSeal = seal(picture, 123, -66, '饾版', 14);
   const colourSkiff = node(plate);
-  skiff(colourSkiff.graphics,BLUE);
+  skiff(colourSkiff.graphics, BLUE);
+
+  // Five-step horizontal registration ruler for the third cinnabar plate.
+  const shiftScale = node(sheet, 200, 476);
+  line(shiftScale.graphics, GOLD, 1, 0.82, -56, 0, 56, 0);
+  for (let step = -2; step <= 2; step++) {
+    const sx = step * 26;
+    if (step === 0) fill(shiftScale.graphics, GOLD, 0.96, -4, 0, 0, -5, 4, 0, 0, 5);
+    else line(shiftScale.graphics, GOLD, 1.1, 0.85, sx, -4, sx, 4);
+  }
+  const shiftCursor = node(shiftScale);
+  fill(shiftCursor.graphics, VERMILION, 0.96, -5, -7, 5, -7, 0, 1);
+
   // One recognizer owns both interactions. A drag, a pinch or a cancelled
   // contact must never fire the tap that makes an impression.
   const paperTouch = node(picture);
@@ -222,149 +255,509 @@ export function createScrollUI(game, actions) {
     onDrag(raw) {
       const { phase, totalX, totalY } = tracePlate(raw);
       const horizontal = Math.abs(totalX) > Math.abs(totalY);
-      const canTurn = overlay.visible && paperTouch.visible && plate.visible && horizontal;
+      const rotatable = plate.visible || vermilionPlate.visible;
+      const canTurn = overlay.visible && paperTouch.visible && rotatable && horizontal;
       const released = phase === 'end' || phase === 'cancel';
       previewAngle = canTurn && !released ? Math.max(-75, Math.min(75, totalX)) : 0;
       if (phase === 'end' && canTurn && Math.abs(totalX) >= 28) actions.rotate(Math.sign(totalX));
     },
   });
-  const note = label(sheet,'',200,498,15,INK,false);
-  const footnote = label(sheet,'',200,523,13,0x855233,false);
-  const keyPress = button(sheet,'压墨版',190,572,155,actions.press,true);
-  const left = button(sheet,'逆转',80,572,66,() => actions.rotate(-1));
-  const right = button(sheet,'顺转',156,572,66,() => actions.rotate(1));
-  const press = button(sheet,'压色版',238,572,83,actions.press,true);
-  const back = button(sheet,'返回',323,572,62,actions.back);
-  const collect = button(sheet,'收入游记',200,572,156,actions.back,true);
+
+  // New interactive vignette boards.
+  const steleGroup = node(sheet);
+  const updateStele = steleBoard(node, label, steleGroup);
+  const steleSeal = seal(steleGroup, 314, 424, '古渡', 14);
+  [-33, 6, 43].forEach((offsetY, index) => {
+    tap(steleGroup, 200, 364 + offsetY, 150, 34, () => actions.stele(index));
+  });
+
+  const pigmentGroup = node(sheet);
+  const updatePigment = pigmentBench(node, label, pigmentGroup);
+  const pigmentSeal = seal(pigmentGroup, 322, 424, '丹青', 14);
+  tap(pigmentGroup, 108, 322, 74, 56, () => actions.pigment('azurite'));
+  tap(pigmentGroup, 200, 312, 74, 56, () => actions.pigment('cinnabar'));
+  tap(pigmentGroup, 292, 322, 74, 56, () => actions.pigment('gamboge'));
+  tap(pigmentGroup, 200, 402, 116, 56, actions.grind);
+
+  const archGroup = node(sheet);
+  const updateArch = archStudyBoard(node, label, archGroup);
+  const archSeal = seal(archGroup, 322, 424, '石坊', 14);
+
+  const collateGroup = node(sheet);
+  const updateCollate = manuscriptBoard(node, label, collateGroup);
+  const collateSeal = seal(collateGroup, 322, 424, '校书', 14);
+
+  const note = label(sheet, '', 200, 502, 14.5, INK, false);
+  const footnote = label(sheet, '', 200, 526, 12.5, 0x855233, false);
+
+  // Printing buttons
+  const keyPress = button(sheet, '压墨版', 190, 572, 155, actions.press, true);
+  const left = button(sheet, '逆转', 80, 572, 66, () => actions.rotate(-1));
+  const right = button(sheet, '顺转', 156, 572, 66, () => actions.rotate(1));
+  const press = button(sheet, '压色版', 238, 572, 83, actions.press, true);
+
+  const vermTurn = button(sheet, '转版', 68, 572, 58, () => actions.rotate(1));
+  const vermLeft = button(sheet, '左移', 130, 572, 54, () => actions.shift(-1));
+  const vermRight = button(sheet, '右移', 188, 572, 54, () => actions.shift(1));
+  const vermPress = button(sheet, '压朱砂', 259, 572, 76, actions.press, true);
+
+  const back = button(sheet, '返回', 329, 572, 56, actions.back);
+  const collect = button(sheet, '收入游记', 200, 572, 156, actions.back, true);
+
+  // Stele buttons
+  const steleWetBtn = button(sheet, '覆纸润水', 184, 572, 156, () => actions.stele(), true);
+  const stelePartBtns = [
+    button(sheet, '拓碑额', 80, 572, 68, () => actions.stele(0), true),
+    button(sheet, '拓诗句', 156, 572, 68, () => actions.stele(1), true),
+    button(sheet, '拓题记', 232, 572, 68, () => actions.stele(2), true),
+  ];
+
+  // Pigment buttons
+  const pigmentPickBtns = [
+    button(sheet, '取石青', 80, 572, 68, () => actions.pigment('azurite')),
+    button(sheet, '取辰砂', 156, 572, 68, () => actions.pigment('cinnabar'), true),
+    button(sheet, '取藤黄', 232, 572, 68, () => actions.pigment('gamboge')),
+  ];
+  const pigmentGrindBtn = button(sheet, '顺研辰砂', 184, 572, 156, actions.grind, true);
+
+  // Arch buttons
+  const archLeftBtn = button(sheet, '四面八柱', 106, 572, 118, () => actions.arch(0), true);
+  const archRightBtn = button(sheet, '单面四柱', 234, 572, 118, () => actions.arch(1));
+
+  // Collate buttons
+  const collateBtns = [
+    button(sheet, '饾版', 80, 572, 68, () => actions.slip('block'), true),
+    button(sheet, '落墨', 156, 572, 68, () => actions.slip('ink'), true),
+    button(sheet, '银杏', 232, 572, 68, () => actions.slip('ginkgo'), true),
+  ];
+
+  // Tofu cooking dish with golden heat window
   const dish = node(sheet);
-  const cook = griddle(node,dish);
-  const track = node(dish,91,464);
-  track.graphics.beginFill(0xd9c8a9).drawRoundRect(0,0,218,5,5).endFill();
+  const cook = griddle(node, dish);
+  const tofuSeal = seal(dish, 316, 314, '知味', 14);
+  const track = node(dish, 91, 464);
+  track.graphics.beginFill(0xd9c8a9).drawRoundRect(0, 0, 218, 7, 5).endFill();
+  const goldenStart = 218 * GOLDEN_MIN;
+  const goldenWidth = 218 * (GOLDEN_MAX - GOLDEN_MIN);
+  track.graphics.beginFill(0xe8a838, 0.85).drawRoundRect(goldenStart, -1.5, goldenWidth, 10, 3).endFill();
+  track.graphics.lineStyle(0.9, RED, 0.8).drawRoundRect(goldenStart, -1.5, goldenWidth, 10, 3).lineStyle(0);
   const progress = node(track);
-  progress.graphics.beginFill(0xb05628).drawRoundRect(0,0,218,5,5).endFill();
-  const food = button(dish,'下锅',187,572,157,actions.food,true);
-  const boat = button(sheet,'渡工的口述',116,572,140,() => actions.end('boat'),true);
-  const artist = button(sheet,'刻版匠的底稿',283,572,144,() => actions.end('artist'));
-  const again = button(sheet,'重游画卷',200,572,160,actions.restart,true);
+  progress.graphics.beginFill(0xb05628).drawRoundRect(0, 0, 218, 7, 5).endFill();
+  const goldenTag = label(dish, '金边区', 91 + goldenStart + goldenWidth / 2, 450, 11, 0x99421f, false);
+  const foodRetry = button(dish, '重煎', 82, 572, 68, actions.retryFood);
+  const food = button(dish, '下锅', 187, 572, 157, actions.food, true);
+
+  // Ending & completion buttons
+  const masterpiece = button(sheet, '徽衢三家合卷 · 珍藏全本', 200, 518, 244, () => actions.end('scroll'), true, 42);
+  const boat = button(sheet, '渡工的口述', 116, 572, 140, () => actions.end('boat'), true);
+  const artist = button(sheet, '刻版匠的底稿', 283, 572, 144, () => actions.end('artist'));
+  const again = button(sheet, '重游画卷', 200, 572, 160, actions.restart, true);
+
+  // Travel journal & seal album tabs
   const journalRows = node(sheet);
-  button(journalRows,`${TRAVELER_NAME}小像`,145,572,148,actions.portrait,true);
+  const journalPortalBtn = button(journalRows, `${TRAVELER_NAME}小像`, 145, 572, 136, actions.portrait, true);
+  const journalTabBtn = button(sheet, '风物印谱', 254, 572, 78, actions.journalTab);
+
+  const sealAlbum = node(sheet);
+  const sealCards = SEALS.map((entry, idx) => {
+    const col = idx % 2, row = Math.floor(idx / 2);
+    const cx = col === 0 ? 114 : 286;
+    const cy = 298 + row * 74;
+    const card = node(sealAlbum, cx, cy);
+    card.graphics.beginFill(0xfffcf2, 0.92).drawRoundRect(-78, -30, 156, 60, 6).endFill();
+    card.graphics.lineStyle(0.75, GOLD, 0.72).drawRoundRect(-78, -30, 156, 60, 6).lineStyle(0);
+    const emptyBox = node(card, -54, 0);
+    emptyBox.graphics.lineStyle(0.9, GOLD, 0.75, { dash: [3, 3] }).drawRoundRect(-11, -21, 22, 42, 4).lineStyle(0);
+    const stamped = seal(card, -54, 0, entry.seal, 13);
+    const cardTitle = label(card, entry.title, -34, -10, 14.5, INK, true, 'left');
+    const cardState = label(card, '', -34, 11, 11.5, 0x6c5a49, false, 'left');
+    return { entry, emptyBox, stamped, cardTitle, cardState };
+  });
+
   const portrait = node(game.ui);
-  const head = node(portrait,200,66);
-  head.graphics.beginLinearGradientFill(-145,0,145,0,[
-    {offset:0,color:PAPER,alpha:0},{offset:.25,color:PAPER,alpha:.96},
-    {offset:.75,color:PAPER,alpha:.96},{offset:1,color:PAPER,alpha:0},
-  ]).drawRect(-145,-31,290,62).endFill();
-  label(head,[...TRAVELER_NAME].join(' '),-9,-6,24);
-  seal(head,53,-7,'修书',11);
-  label(head,'一管笔，半匣书，行过江南。',0,17,13,0x704933);
-  const lens=tap(portrait,354,66,65,66,actions.portraitZoom);
-  medallion(lens.graphics,27);
-  lens.graphics.lineStyle(1.65,INK).drawCircle(-2,-9,6.4).lineStyle(0);
-  line(lens.graphics,INK,2,1,3,-4,9,2);
-  line(lens.graphics,INK,.95,1,-5,-9,1,-9);
-  const lensPlus=node(lens);
-  line(lensPlus.graphics,INK,.95,1,-2,-12,-2,-6);
-  const lensLabel=label(lens,'近看',0,11,13);
-  button(portrait,'回到旅途',200,791,146,actions.back,true);
-  const spin = node(portrait,200,733);
-  spin.graphics.beginFill(0x1d3334,.75).drawRoundRect(-68,-14,136,28,28).endFill();
-  label(spin,'‹   左右滑动转身   ›',0,-1,14,PAPER,false);
+  const head = node(portrait, 200, 66);
+  head.graphics.beginLinearGradientFill(-145, 0, 145, 0, [
+    { offset: 0, color: PAPER, alpha: 0 }, { offset: .25, color: PAPER, alpha: .96 },
+    { offset: .75, color: PAPER, alpha: .96 }, { offset: 1, color: PAPER, alpha: 0 },
+  ]).drawRect(-145, -31, 290, 62).endFill();
+  label(head, [...TRAVELER_NAME].join(' '), -9, -6, 24);
+  seal(head, 53, -7, '修书', 11);
+  label(head, '一管笔，半匣书，行过江南。', 0, 17, 13, 0x704933);
+  const lens = tap(portrait, 354, 66, 65, 66, actions.portraitZoom);
+  medallion(lens.graphics, 27);
+  lens.graphics.lineStyle(1.65, INK).drawCircle(-2, -9, 6.4).lineStyle(0);
+  line(lens.graphics, INK, 2, 1, 3, -4, 9, 2);
+  line(lens.graphics, INK, .95, 1, -5, -9, 1, -9);
+  const lensPlus = node(lens);
+  line(lensPlus.graphics, INK, .95, 1, -2, -12, -2, -6);
+  const lensLabel = label(lens, '近看', 0, 11, 13);
+  button(portrait, '回到旅途', 200, 791, 146, actions.back, true);
+  const spin = node(portrait, 200, 733);
+  spin.graphics.beginFill(0x1d3334, .75).drawRoundRect(-68, -14, 136, 28, 28).endFill();
+  label(spin, '‹   左右滑动转身   ›', 0, -1, 14, PAPER, false);
   portrait.visible = false;
-  const records = Array.from({length:4}, (_,i) => {
-    const y = 283+i*62;
-    const mark = node(journalRows,65,y+6);
-    mark.graphics.lineStyle(1.1,GOLD).drawCircle(0,0,9).lineStyle(0);
+
+  const records = Array.from({ length: 4 }, (_, i) => {
+    const y = 283 + i * 60;
+    const mark = node(journalRows, 58, y + 6);
+    mark.graphics.lineStyle(1.1, GOLD).drawCircle(0, 0, 9).lineStyle(0);
     const dot = node(mark);
-    oval(dot.graphics,0,0,5.5,5.5,RED);
-    if (i < 3) line(journalRows.graphics,GOLD,0.85,0.68,65,y+16,65,y+58);
-    const name = label(journalRows,'',90,y-4,18,INK,true,'left');
-    const memo = label(journalRows,'',90,y+19,14,0x5e6453,false,'left');
+    oval(dot.graphics, 0, 0, 5.5, 5.5, RED);
+    if (i < 3) line(journalRows.graphics, GOLD, 0.85, 0.68, 58, y + 16, 58, y + 56);
+    const name = label(journalRows, '', 82, y - 4, 17.5, INK, true, 'left');
+    const memo = label(journalRows, '', 82, y + 19, 13.5, 0x5e6453, false, 'left');
     return { dot, name, memo };
   });
   const story = node(sheet);
-  const lines = [419,449,479,509].map(y => label(story,'',200,y,16));
-  mist.graphics.beginFill(0xfff4d9).drawRect(-400,-430,WIDTH*3,HEIGHT*2).endFill();
+  const lines = [408, 434, 460, 486].map(y => label(story, '', 200, y, 15.5));
+  mist.graphics.beginFill(0xfff4d9).drawRect(-400, -430, WIDTH * 3, HEIGHT * 2).endFill();
+
+  function showBtn(btn, active, host = sheet) {
+    mount(host, btn.face, active);
+  }
+  function hideInteractiveControls() {
+    for (const btn of [
+      keyPress, left, right, press, vermTurn, vermLeft, vermRight, vermPress,
+      steleWetBtn, ...stelePartBtns, ...pigmentPickBtns, pigmentGrindBtn,
+      archLeftBtn, archRightBtn, ...collateBtns,
+      masterpiece, boat, artist, again, journalTabBtn, back, collect,
+    ]) showBtn(btn, false);
+    showBtn(foodRetry, false, dish);
+    showBtn(journalPortalBtn, false, journalRows);
+    mount(sheet, shiftScale, false);
+    mount(sheet, picture, false);
+    mount(sheet, steleGroup, false);
+    mount(sheet, pigmentGroup, false);
+    mount(sheet, archGroup, false);
+    mount(sheet, collateGroup, false);
+    mount(sheet, dish, false);
+    mount(sheet, journalRows, false);
+    mount(sheet, sealAlbum, false);
+    mount(sheet, story, false);
+  }
 
   function drawPanel(view) {
+    hideInteractiveControls();
     const { panel, observed } = view;
-    const printing = panel === 'print', colour = printing && view.printPass === 'color';
+    const printing = panel === 'print';
+    const colour = printing && view.printPass === 'color';
+    const vermilion = printing && view.printPass === 'vermilion';
     const cooking = panel === 'food', reading = panel === 'journal';
     const reflection = panel === 'reflection', ending = panel === 'ending', complete = panel === 'complete';
-    const misprint = colour && view.printFeedback === 'misaligned';
+    const stele = panel === 'stele', pigment = panel === 'pigment', arch = panel === 'arch', collate = panel === 'collate';
+    const misprint = (colour && view.printFeedback === 'misaligned') || (vermilion && view.printFeedback === 'vermilion-misaligned');
     const turn = plateAngle(view.turn, observed);
-    picture.visible = printing || reflection || ending || complete;
-    picture.y = ending || complete ? 327 : 368;
-    picture.scaleX = picture.scaleY = ending || complete ? 0.76 : 1;
-    key.alpha = printing && !colour ? 0.49 : 1;
-    ghost.visible = colour && Number.isInteger(view.offsetTurn);
-    ghost.rotation = ghost.visible ? plateAngle(view.offsetTurn,observed) : 0;
+    const vermTurnDeg = vermilionAngle(view.vermilionTurn);
+
+    const showPicture = printing || reflection || ending || complete;
+    mount(sheet, picture, showPicture);
+    picture.y = ending || complete ? 320 : 364;
+    picture.scaleX = picture.scaleY = ending || complete ? 0.74 : 1;
+    key.alpha = printing && view.printPass === 'key' ? 0.49 : 1;
+    mount(picture, ghost, colour && Number.isInteger(view.offsetTurn));
+    ghost.rotation = ghost.visible ? plateAngle(view.offsetTurn, observed) : 0;
     ghost.alpha = misprint ? 0.42 : 0.13;
-    plate.visible = colour || complete || reflection;
-    paperTouch.visible = printing;
-    if (!colour) previewAngle = 0;
+
+    mount(picture, plate, colour || vermilion || complete || reflection);
+    if (!colour && !vermilion) previewAngle = 0;
     plate.rotation = colour ? turn + previewAngle : 0;
-    plate.alpha = colour ? 0.77 : 0.47;
-    boatSketch.visible = Boolean(observed) || (complete && view.ending === 'boat');
-    colourSkiff.visible = Boolean(observed) && colour;
+    plate.alpha = colour ? 0.77 : (vermilion || complete ? 0.68 : 0.47);
+
+    mount(picture, vermilionGhost, vermilion && Boolean(view.vermilionOffset));
+    if (vermilionGhost.visible) {
+      vermilionGhost.rotation = vermilionAngle(view.vermilionOffset.turn);
+      vermilionGhost.x = view.vermilionOffset.shift * 14;
+      vermilionGhost.alpha = 0.34;
+    }
+    mount(picture, vermilionPlate, vermilion || ((ending || complete) && view.vermilionPrinted));
+    vermilionPlate.rotation = vermilion ? vermTurnDeg + previewAngle : 0;
+    vermilionPlate.x = vermilion ? view.vermilionShift * 14 : 0;
+    vermilionPlate.alpha = vermilion ? 0.84 : 0.9;
+    if (showPicture && paperTouch.parent === picture) picture.addChild(paperTouch);
+
+    paperTouch.visible = printing;
+    boatSketch.visible = Boolean(observed) || (complete && (view.ending === 'boat' || view.ending === 'scroll'));
+    colourSkiff.visible = Boolean(observed) && (colour || vermilion || complete);
     signed.visible = Boolean(observed);
     firstProof.visible = complete && view.printAttempts === 1;
-    keyPress.face.visible = printing && !colour;
-    left.face.visible = right.face.visible = press.face.visible = colour;
-    dish.visible = cooking;
-    journalRows.visible = reading;
-    story.visible = ending || complete;
-    boat.face.visible = artist.face.visible = ending;
-    again.face.visible = complete;
-    back.face.visible = reading || printing || cooking;
-    collect.face.visible = reflection;
+    threeColourSeal.visible = (ending || complete) && Boolean(view.vermilionPrinted);
+
     note.visible = !ending && !complete && !reading;
-    note.color = misprint ? RED : INK;
-    // Play rasterizes each new string asynchronously. Choose the final copy
-    // before assigning it so that one frame cannot cancel its own text.
+    note.color = misprint || String(view.steleFeedback ?? '').startsWith('already')
+      || String(view.pigmentFeedback ?? '').startsWith('wrong')
+      || String(view.archFeedback ?? '').startsWith('wrong')
+      || view.collateFeedback === 'wrong-slip'
+      || view.foodFeedback === 'too-soon' ? RED : INK;
+
     let titleText = view.heading, subText = '', smallText = '';
+
     if (printing) {
-      titleText = '两色套印';
-      subText = !colour ? '壹  ·  墨版勾形' : observed ? '贰  ·  水影花青版' : '贰  ·  花青设色';
-      note.text = !colour ? '先压墨版，留下水亭门与天王塔的轮廓。'
-        : !misprint ? '转动花青版，让楼檐和塔影贴合墨线。'
-        : turn === 180 ? '塔影与城门错了位，水路也断开了。' : '檐线留下了重影，花青还没套准。';
-      smallText = !colour ? '轻点画纸，压下墨版' : misprint ? '底稿已保留，横划转版后再试' : '左右轻划转版，轻点画纸压印';
+      titleText = view.hasVermilion ? '饾版套印' : '两色套印';
+      if (view.printPass === 'key') {
+        subText = '壹  ·  墨版勾形';
+        note.text = '先压墨版，留下水亭门与天王塔的轮廓。';
+        smallText = '轻点画纸，压下墨版';
+        showBtn(keyPress, true);
+      } else if (colour) {
+        subText = observed ? '贰  ·  水影花青版' : '贰  ·  花青设色';
+        note.text = !misprint ? '转动花青版，让楼檐和塔影贴合墨线。'
+          : turn === 180 ? '塔影与城门错了位，水路也断开了。' : '檐线留下了重影，花青还没套准。';
+        smallText = misprint ? '底稿已保留，横划转版后再试' : '左右轻划转版，轻点画纸压印';
+        showBtn(left, true);
+        showBtn(right, true);
+        showBtn(press, true);
+      } else {
+        subText = '叁  ·  朱砂点景版';
+        mount(sheet, shiftScale, true);
+        shiftCursor.x = view.vermilionShift * 26;
+        if (!misprint) {
+          note.text = '转正版向并微移游标，让晓日、檐灯与塔刹合缝。';
+        } else if (vermTurnDeg !== 0) {
+          note.text = '朱砂版朝向尚反，先转正日轮与丹枫方位。';
+        } else {
+          note.text = view.vermilionShift < 0 ? '朱砂略偏左，向右微调使晓日入圈。' : '朱砂略偏右，向左微调使晓日入圈。';
+        }
+        smallText = `水平校准：${view.vermilionShift === 0 ? '正中合位' : (view.vermilionShift > 0 ? `偏右 ${view.vermilionShift} 格` : `偏左 ${-view.vermilionShift} 格`)}`;
+        showBtn(vermTurn, true);
+        showBtn(vermLeft, true);
+        showBtn(vermRight, true);
+        showBtn(vermPress, true);
+      }
+      showBtn(back, true);
     } else if (reflection) {
       titleText = '水中一景';
       subText = '信安湖  ·  倒影笺';
       note.text = '笺上水亭门居左，右上是天王塔影。';
-      smallText = '记下这叶小舟，到印坊试试水影版。';
+      smallText = '已得【水影】印，印坊底稿添一叶扁舟。';
+      collect.text.text = '收入游记';
+      showBtn(collect, true);
+    } else if (stele) {
+      titleText = '古渡传拓';
+      subText = '信安湖  ·  水亭渡碑';
+      mount(sheet, steleGroup, true);
+      updateStele(view.steleWet, view.steleParts);
+      steleSeal.visible = Boolean(view.steleRubbed);
+      if (!view.steleWet) {
+        note.text = '古碑刻着徽衢水路旧诗，先覆上宣纸润水贴合。';
+        smallText = '轻点碑面或按「覆纸润水」开始传拓';
+        showBtn(steleWetBtn, true);
+        showBtn(back, true);
+      } else if (!view.steleRubbed) {
+        const doneCount = view.steleParts.filter(Boolean).length;
+        note.text = view.steleFeedback === 'already-rubbed'
+          ? '此处字口已拓清，请扑打其余碑段。'
+          : `用墨扑依次轻拓三段碑文（已拓 ${doneCount}/3）。`;
+        smallText = '碑文末句“晓日映朱枫”，恰是印坊朱砂点景之法';
+        stelePartBtns.forEach((btn, i) => {
+          showBtn(btn, true);
+          btn.face.alpha = view.steleParts[i] ? 0.45 : 1;
+        });
+        showBtn(back, true);
+      } else {
+        note.text = '乌金拓片字口清朗：“水亭望徽道，一棹入烟岚”。';
+        smallText = '已收录【古渡】朱印入谱';
+        collect.text.text = '收拓入卷';
+        showBtn(collect, true);
+      }
+    } else if (pigment) {
+      titleText = '研朱调色';
+      subText = '徽州  ·  东巷丹青铺';
+      mount(sheet, pigmentGroup, true);
+      updatePigment(view.pigmentChoice, view.pigmentGrind);
+      pigmentSeal.visible = Boolean(view.hasVermilion);
+      if (view.pigmentChoice !== 'cinnabar') {
+        note.text = view.pigmentFeedback === 'wrong-azurite' ? '石青色冷宜染江水，套印晓日朱灯当选辰砂。'
+          : view.pigmentFeedback === 'wrong-gamboge' ? '藤黄色明偏黄，印坊点景正红需取徽州辰砂。'
+          : '掌柜摆出三碟矿色，请辨认用于点染晓日丹枫的正红矿砂。';
+        smallText = '点选案上矿碟或下方按钮择色';
+        for (const btn of pigmentPickBtns) showBtn(btn, true);
+        showBtn(back, true);
+      } else if (!view.hasVermilion) {
+        note.text = `辰砂已入乳钵，顺势细研使朱色匀润（${view.pigmentGrind}/3）。`;
+        smallText = '轻点乳钵或「顺研辰砂」研磨成泥';
+        showBtn(pigmentGrindBtn, true);
+        showBtn(back, true);
+      } else {
+        note.text = '朱砂细腻生光，回印坊即可加印第三块朱砂点景版！';
+        smallText = '已收录【丹青】朱印，解锁印坊三色套印';
+        collect.text.text = '携朱砂归';
+        showBtn(collect, true);
+      }
+    } else if (arch) {
+      titleText = '石坊辨纹';
+      subText = '歙县  ·  许国石坊';
+      mount(sheet, archGroup, true);
+      updateArch(view.archStep);
+      archSeal.visible = Boolean(view.archStudied);
+      if (view.archStep === 0) {
+        note.text = view.archFeedback === 'wrong-pillars'
+          ? '再仰观石坊进深：南北各四柱、东西横坊合围成井。'
+          : '仰观眼前石坊，其柱列与坊面是何罕见形制？';
+        smallText = '辨考实景形制（壹 / 贰）';
+        archLeftBtn.text.text = '四面八柱';
+        archRightBtn.text.text = '单面四柱';
+        showBtn(archLeftBtn, true);
+        showBtn(archRightBtn, true);
+        showBtn(back, true);
+      } else if (!view.archStudied) {
+        note.text = view.archFeedback === 'wrong-carving'
+          ? '细看柱脚镇石有卷鬃狮首，额枋浅浮雕为双鸟相向。'
+          : '八脚牌楼已明！再察横梁花心与柱础守卫各刻何物？';
+        smallText = '辨考石雕纹饰（贰 / 贰）';
+        archLeftBtn.text.text = '仙鹤镇犀';
+        archRightBtn.text.text = '双鸟石狮';
+        showBtn(archLeftBtn, true);
+        showBtn(archRightBtn, true);
+        showBtn(back, true);
+      } else {
+        note.text = '四面八柱合围成井，双鸟花心与卷鬃石狮皆已入画。';
+        smallText = '已收录【石坊】朱印入谱';
+        collect.text.text = '记入画稿';
+        showBtn(collect, true);
+      }
+    } else if (collate) {
+      titleText = '南孔校书';
+      subText = '书屋西案  ·  补缀残页';
+      mount(sheet, collateGroup, true);
+      updateCollate(view.collateStep);
+      collateSeal.visible = Boolean(view.manuscriptCollated);
+      if (!view.manuscriptCollated) {
+        const prompts = [
+          '首句追忆信安湖渡口开路之举，当补何词？',
+          '次句记述徽州印坊分版设色之艺，当补何词？',
+          '末句描绘南孔庭院秋夜落叶之景，当补何词？',
+        ];
+        note.text = view.collateFeedback === 'wrong-slip'
+          ? '词意与本段行旅未合，回想一路见闻再择一签。'
+          : prompts[view.collateStep];
+        smallText = `点选下方竹纸词签补入朱框（${view.collateStep}/3）`;
+        const used = new Set(['ink', 'block', 'ginkgo'].slice(0, view.collateStep));
+        const ids = ['block', 'ink', 'ginkgo'];
+        collateBtns.forEach((btn, i) => {
+          showBtn(btn, true);
+          btn.face.alpha = used.has(ids[i]) ? 0.42 : 1;
+        });
+        showBtn(back, true);
+      } else {
+        note.text = '三句残文严丝合缝，陆青禾拂纸颔首，请往堂前收卷。';
+        smallText = '已收录【校书】朱印，若兼备三色套印可成三家合卷';
+        collect.text.text = '合卷归案';
+        showBtn(collect, true);
+      }
     } else if (cooking) {
       const stage = view.foodStage, amount = view.foodProgress;
+      const inGolden = (stage === 'first' || stage === 'second') && amount >= GOLDEN_MIN && amount <= GOLDEN_MAX;
       titleText = '煎毛豆腐';
       subText = '徽州  ·  巷口小摊';
-      cook(stage,amount);
+      mount(sheet, dish, true);
+      cook(stage, amount, inGolden);
+      tofuSeal.visible = Boolean(view.foodFirstGolden && (inGolden || view.foodPerfect));
       track.visible = stage !== 'raw';
+      goldenTag.visible = stage !== 'raw';
       progress.scaleX = amount;
-      food.text.text = COOKING[stage][0];
-      food.face.alpha = stage === 'second' ? 0.53 : 1;
-      note.text = view.foodFeedback === 'too-soon' ? '火候还早，等边缘泛金再翻。'
-        : view.foodFeedback === 'flip-ready' ? '这一面泛金了，可以翻面。' : COOKING[stage][1];
+      if (stage === 'ready' && !view.foodPerfect) {
+        showBtn(foodRetry, true, dish);
+        food.face.x = 204;
+      } else {
+        food.face.x = 187;
+      }
+      food.text.text = inGolden ? (stage === 'first' ? '金边翻面' : '金边起锅') : COOKING[stage][0];
+      food.face.alpha = stage === 'second' && amount < GOLDEN_MIN ? 0.58 : 1;
+      showBtn(food, true, dish);
+      showBtn(back, true);
+      note.text = view.foodFeedback === 'too-soon' ? '火候尚早，等指针入琥珀金边区再动铲。'
+        : view.foodFeedback === 'golden-flip' ? '正值虎皮金边好火候，快趁热翻面！'
+        : view.foodFeedback === 'golden-serve' ? '双面泛起虎皮金光，趁鲜起锅即得【知味】印！'
+        : view.foodFeedback === 'first-golden' ? '第一面已得虎皮金边！再盯准第二面金区起锅。'
+        : view.foodFeedback === 'flip-ready' ? '这一面熟透了，可以翻面。'
+        : stage === 'ready' ? '家常熟度已成，可分予同行，或点「重煎」挑战双面金边。'
+        : COOKING[stage][1];
+      smallText = view.foodFirstGolden ? '首面品相：虎皮金边' : (stage === 'raw' ? '双面皆在金边区翻起可获【知味】朱印' : '紧盯火候槽上的金边区间');
     } else if (reading) {
-      titleText = '行旅手记';
-      subText = observed ? '已收录  ·  信安湖倒影笺' : '墨 印 徽 州';
-      const entries = [
-        ['衢州 · 水亭门',observed ? '收下倒影笺，记住了水面的小舟。' : view.inked ? '一笔落下，旧栈桥在水面铺开。' : '沿岸向左走，找一页倒影笺。', view.inked || observed],
-        ['徽州 · 印坊',view.printed ? '两色套准，花青小路通向石坊。' : '先印墨线，再叠上花青色版。',view.printed],
-        ['徽州 · 巷口小摊',view.foodShared ? '分了一碟金黄的毛豆腐。' : '进巷往左，摊主正生火热锅。',view.foodShared],
-        ['衢州 · 南孔书屋','带着补好的末页，给故事落款。',view.district.includes('南孔')],
-      ];
-      records.forEach(({ name,memo,dot },i) => {
-        name.text = entries[i][0];
-        memo.text = entries[i][1];
-        dot.visible = Boolean(entries[i][2]);
-      });
-      smallText = '地标取材于实景，画中道路与人物为虚构。';
+      const showSeals = view.journalTab === 'seals';
+      showBtn(journalTabBtn, true);
+      showBtn(back, true);
+      journalTabBtn.text.text = showSeals ? '行旅纪事' : '风物印谱';
+      if (showSeals) {
+        titleText = '风物印谱';
+        subText = `本卷已集 ${view.seals.length}/6 印  ·  总谱 ${view.album.seals.length}/6 印`;
+        mount(sheet, sealAlbum, true);
+        const currentSet = new Set(view.seals);
+        const albumSet = new Set(view.album.seals);
+        for (const card of sealCards) {
+          const hasNow = currentSet.has(card.entry.id);
+          const hasEver = hasNow || albumSet.has(card.entry.id);
+          card.stamped.visible = hasEver;
+          card.emptyBox.visible = !hasEver;
+          card.stamped.alpha = hasNow ? 1 : 0.62;
+          card.cardState.color = hasNow ? RED : (hasEver ? 0x3b675e : 0x7b6a58);
+          card.cardState.text = hasNow ? '今卷已录' : (hasEver ? '旧谱已藏' : card.entry.clue.slice(0, 8));
+        }
+        const rankText = view.album.bestRank ? `最高品第：${view.album.bestRank}` : '尚待收卷评定品第';
+        smallText = `累计解锁落款 ${view.album.endings.length}/3 种 · ${rankText}`;
+      } else {
+        titleText = '行旅手记';
+        subText = `本卷风物印 ${view.seals.length}/6  ·  ${view.vermilionPrinted ? '三色饾版已成' : (observed ? '已录信安倒影' : '墨 印 徽 州')}`;
+        mount(sheet, journalRows, true);
+        showBtn(journalPortalBtn, true, journalRows);
+        const entries = [
+          [
+            '衢州 · 水亭门',
+            view.steleRubbed && observed ? '左收倒影笺，右拓古渡碑，栈桥横波。'
+              : observed ? '收下倒影笺；右岸尚有一通古渡诗碑。'
+              : view.steleRubbed ? '拓下古渡诗碑；左岸尚可临水观倒影。'
+              : view.inked ? '旧栈桥已铺开；两岸可寻倒影与古碑。' : '左岸观倒影，右岸拓古碑，中渡落笔。',
+            view.inked || observed || view.steleRubbed,
+          ],
+          [
+            '徽州 · 印坊与丹青',
+            view.vermilionPrinted ? '墨骨、花青与辰砂三版合璧，彩墨生辉。'
+              : view.printed ? (view.hasVermilion ? '辰砂已备，可回印桌补印第三色朱砂版。' : '两色已通；东巷丹青铺可寻辰砂补第三色。')
+              : view.hasVermilion ? '已携徽州辰砂，赴印桌可成三色饾版。' : '印坊套印开路；东巷丹青铺可研辰砂。',
+            view.printed || view.hasVermilion,
+          ],
+          [
+            '徽州 · 街巷与石坊',
+            view.foodPerfect && view.archStudied ? '尝过虎皮毛豆腐，亦辨明八脚许国石坊。'
+              : view.archStudied ? '辨明八脚石坊雕纹；西巷小摊正煎毛豆腐。'
+              : view.foodShared ? (view.foodPerfect ? '虎皮毛豆腐知味；石坊南畔可细辨雕纹。' : '分食毛豆腐；石坊南畔可辨八柱雕纹。')
+              : '西巷煎虎皮毛豆腐，北渠畔仰观许国石坊。',
+            view.foodShared || view.archStudied,
+          ],
+          [
+            '衢州 · 南孔书屋',
+            view.manuscriptCollated ? '西案残页三句已校勘合拢，可赴堂前收卷。' : '西案有洇湿残卷待校勘，堂前可收卷落款。',
+            view.manuscriptCollated || view.district.includes('南孔'),
+          ],
+        ];
+        records.forEach(({ name, memo, dot }, i) => {
+          name.text = entries[i][0];
+          memo.text = entries[i][1];
+          dot.visible = Boolean(entries[i][2]);
+        });
+        smallText = '点「风物印谱」查阅六方朱印与跨局收藏进度。';
+      }
     } else if (ending || complete) {
-      if (complete) subText = '墨印徽州  ·  卷末';
-      titleText = complete ? (view.ending === 'artist' ? '刻版匠留稿' : '渡工留记') : '南孔夜读';
-      for (const [i,text] of lines.entries()) {
-        text.y = (complete ? 449 : 419) + 30*i;
+      mount(sheet, story, true);
+      if (complete) {
+        subText = `${view.evaluation.title}  ·  本卷 ${view.seals.length}/6 印`;
+        titleText = view.ending === 'scroll' ? '徽衢合卷'
+          : view.ending === 'artist' ? '刻版匠留稿' : '渡工留记';
+        showBtn(again, true);
+        smallText = `总谱累计 ${view.album.seals.length}/6 印 · 落款 ${view.album.endings.length}/3 种`;
+      } else {
+        titleText = '南孔夜读';
+        subText = view.canMasterpiece ? '三色饾版与残卷皆备 · 可成三家合卷' : `已集风物印 ${view.seals.length}/6`;
+        showBtn(boat, true);
+        showBtn(artist, true);
+        showBtn(masterpiece, Boolean(view.canMasterpiece));
+        if (!view.canMasterpiece) {
+          smallText = '若集辰砂印齐三色并校勘西案残卷，可解锁珍藏合卷';
+        }
+      }
+      for (const [i, text] of lines.entries()) {
+        const base = complete ? 444 : (view.canMasterpiece ? 404 : 419);
+        text.y = base + (view.canMasterpiece && !complete ? 24 : 28) * i;
         text.text = view.lines[i] ?? '';
       }
     }
@@ -374,31 +767,44 @@ export function createScrollUI(game, actions) {
   }
 
   function draw(view) {
-    title.visible = view.mode === 'title';
+    const showTitle = view.mode === 'title';
+    const showPortrait = view.panel === 'portrait';
+    const showHud = view.mode === 'game' && !view.panel;
+    const showOverlay = Boolean(view.panel) && !showPortrait;
+    const showMist = view.transition > 0.015;
+    mount(game.ui, title, showTitle);
     titleFade.visible = !view.coverReady;
     waves.visible = !view.muted;
     muted.visible = view.muted;
     soundLabel.text = view.muted ? '开声' : '静音';
-    hud.visible = view.mode === 'game' && !view.panel;
-    portrait.visible = view.panel === 'portrait';
+    mount(game.ui, hud, showHud);
+    mount(game.ui, overlay, showOverlay);
+    mount(game.ui, portrait, showPortrait);
     if (portrait.visible) {
       lensLabel.text = view.closePortrait ? '全身' : '近看';
       lensPlus.visible = !view.closePortrait;
     }
-    overlay.visible = Boolean(view.panel) && !portrait.visible;
     if (hud.visible) {
       const section = view.district.includes('南孔') ? 2 : view.district.includes('徽州') ? 1 : 0;
-      chapterMarks.forEach((mark,i) => { mark.visible = i === section; });
-      district.text = view.district.replaceAll(' ','');
-      const nearShore = section === 0 && !view.observed && !view.inked && view.z > 3;
-      const nearStall = section === 1 && !view.foodShared && view.z > 1.3;
-      hint.text = view.context === '观倒影' ? '岸边有一页倒影笺'
-        : view.context === '落笔' ? '沿水面向上划，补一座桥'
-        : view.context === '套印' ? '印坊到了，试试两色套印'
-        : view.context === '尝毛豆腐' ? '火正旺，来煎一碟毛豆腐'
-        : section === 1 && view.printed && view.z > -5 ? (view.printAttempts === 1 ? '一印即合 · 穿过石坊' : '两版已合 · 穿过石坊')
-        : nearShore ? '走近系船石 · 左岸可观景'
-        : nearStall ? '前往印坊 · 左巷有毛豆腐' : view.hint;
+      chapterMarks.forEach((mark, i) => { mark.visible = i === section; });
+      district.text = view.district.replaceAll(' ', '');
+      sealProgress.text = `风物印 ${view.seals.length}/6${view.vermilionPrinted ? ' · 三色全' : (view.hasVermilion ? ' · 携辰砂' : '')}`;
+      const nearShore = section === 0 && (!view.observed || !view.steleRubbed) && !view.inked && view.z > 3;
+      const nearStall = section === 1 && (!view.foodShared || !view.hasVermilion) && view.z > 1.3;
+      hint.text = view.context === '观倒影' ? '左岸临水，收录一页信安倒影笺'
+        : view.context === '拓古碑' ? '右岸古渡诗碑，可覆纸传拓乌金帖'
+        : view.context === '落笔' ? '沿水面向上划一笔，补一座旧栈桥'
+        : view.context === '套印' ? (view.hasVermilion ? '辰砂已备，可印三色饾版开路' : '印坊到了，先试两色套印开路')
+        : view.context === '补印朱砂' ? '携辰砂再上印桌，补齐第三色点景版'
+        : view.context === '访丹青铺' ? '东巷丹青铺，辨选辰砂细研朱泥'
+        : view.context === '辨石坊纹' ? '仰观许国石坊，考辨八柱与雕纹'
+        : view.context === '尝毛豆腐' ? '铁鏊正热，盯准琥珀金区煎虎皮豆腐'
+        : view.context === '校勘残卷' ? '西案摊着洇湿末页，择签校勘三句'
+        : section === 1 && view.printed && view.hasVermilion && !view.vermilionPrinted ? '已携辰砂 · 回印坊可补印朱砂版'
+        : section === 1 && view.printed && view.z > -5 ? (!view.archStudied ? '左前石坊可辨纹 · 穿坊往南孔' : '彩墨路通 · 穿过石坊往南孔')
+        : section === 2 && !view.manuscriptCollated ? '西案可校勘残卷 · 堂前收卷落款'
+        : nearShore ? '左岸观影 · 右岸拓碑 · 中渡落笔'
+        : nearStall ? '西巷毛豆腐 · 东巷寻辰砂 · 中路印坊' : view.hint;
       stick.visible = !view.moving;
       context.visible = Boolean(view.context);
       contextText.text = view.context;
@@ -406,10 +812,15 @@ export function createScrollUI(game, actions) {
     }
     if (overlay.visible) drawPanel(view);
     else previewAngle = 0;
-    mist.visible = view.transition > 0.015;
+    mount(game.ui, mist, showMist);
+    if (showMist) game.ui.addChild(mist);
     mist.alpha = view.transition;
   }
   // Play may submit a frame between setup and the first update.
-  overlay.visible = hud.visible = mist.visible = false;
+  hideInteractiveControls();
+  mount(game.ui, hud, false);
+  mount(game.ui, overlay, false);
+  mount(game.ui, portrait, false);
+  mount(game.ui, mist, false);
   return { draw, get letteringReady() { return !alternate.visible; } };
 }

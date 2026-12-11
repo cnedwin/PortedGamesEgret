@@ -660,7 +660,14 @@ function riverDistrict(parent, terrain, textures) {
   lantern(hull,1.14,.92,.153,0xec6432,.22);
   const boat=mesh(district,hull.build(),lit,'Awning boat');
   boat.setRotation(.02,-1.26,.014);
+  // Ancient ferry poem stele on the eastern embankment.
+  slab(city,0x6d736b,4.45,.11,2.05,.76,.22,.54);
+  slab(city,0x939689,4.45,.24,2.05,.66,.07,.46);
+  slab(city,0x5a635d,4.45,.88,2.05,.52,1.24,.18);
+  blob(city,0x646d66,4.45,1.50,2.05,.52,.26,.18);
+  slab(city,0x3f4945,4.45,.92,2.145,.38,.92,.02);
   mark(city,-3.8,2.6,0xfbc96e);
+  mark(city,3.8,2.6,0xe8b86b);
   mark(city,0,2.8,0xf7ce7f);
   mark(city,0,-10.8,0xdd8443);
   mesh(district,city.build(),lit,'Embankments, mooring ropes and river houses');
@@ -774,14 +781,24 @@ function carving(frame,x,y,z,w,h,angle=0) {
   frame.add(flowerPanel(w,h), {position:[x,y,z],rotation:[0,angle,0],keepColors:true});
 }
 
-const guardian = guardianStone(), farGuardian = guardianStone(true), knee = carvedSpandrel();
+let cachedCarvings;
+function archCarvings() {
+  cachedCarvings ??= {
+    guardian: guardianStone(),
+    farGuardian: guardianStone(true),
+    knee: carvedSpandrel(),
+  };
+  return cachedCarvings;
+}
 function stoneGuardian(frame,x,z,angle) {
+  const { guardian, farGuardian } = archCarvings();
   slab(frame,0x546865,x,-.105,z,.405,.67,.451,angle);
   slab(frame,0xb2ad93,x,.278,z,.451,.11,.585,angle);
   frame.add(angle===0 ? guardian : farGuardian,{position:[x,0,z],rotation:[0,angle,0],keepColors:true});
 }
 
 function stoneColumn(frame,x,z,outer) {
+  const { knee } = archCarvings();
   const height=outer ? 3.43 : 4.86;
   slab(frame,0x455d59,x,-.179,z,.513,.462,.513);
   for(const [y,size,h,col] of [[.16,.50,.32,0x637770],[.365,.44,.12,0xbdb99e],[.483,.38,.14,0x878e7f]]) {
@@ -964,7 +981,20 @@ function huizhouDistrict(parent, terrain, textures) {
   const fallbackGriddle = mesh(cookware, stove.build(), lit, 'fallback griddle');
   dressLane(district,textures.cloth);
   const workshopCloth = workshop(district, 0.44, -3.04, textures.cloth);
+  // Mineral pigment counter outside the east shop and a sketch stone facing Xu Guo Arch.
+  slab(street, darkWood, 4.18, 0.42, 0.72, 0.62, 0.78, 1.16);
+  slab(street, 0x8f664a, 4.18, 0.84, 0.72, 0.70, 0.08, 1.26);
+  for (const [dz, pigmentTone] of [[-0.34, 0x266c7a], [0, 0xc63f2b], [0.34, 0xc98b2e]]) {
+    pillar(street, 0xf4efe2, 4.08, 0.90, 0.72 + dz, 0.19, 0.04);
+    pillar(street, pigmentTone, 4.08, 0.925, 0.72 + dz, 0.13, 0.025);
+  }
+  pillar(street, 0xe3e7e2, 4.28, 0.92, 0.72, 0.22, 0.08);
+  slab(street, 0x6b7873, -3.15, 0.34, -6.55, 0.52, 0.68, 0.44);
+  slab(street, 0xa5a491, -3.15, 0.70, -6.55, 0.60, 0.07, 0.50);
+  slab(street, 0xf6ebd2, -3.15, 0.742, -6.55, 0.42, 0.015, 0.32, 0.08);
   mark(street, -4, 3, 0xae7552);
+  mark(street, 3.3, 0.8, 0xc95438);
+  mark(street, -2.3, -6.2, 0x678a82);
   mark(street, 0, -3, 0x537f78);
   mark(street, 0, -11, 0x9b724a);
   mesh(district, street.build(), lit, 'stepped gables, food stall and print bench');
@@ -1176,6 +1206,7 @@ function templeDistrict(parent, terrain, textures) {
     createUnlitMaterial3D({ vertexColors: true, color: [1.43, 1.18, .88] }), 'Oiled paper lamps and silk lattice windows');
   lanterns.castShadow = false;
   lanterns.material.shader=windowLight();
+  mark(court, -2.7, -2.1, 0xc8934b);
   mark(court, 0, -3, 0xb88649);
   mesh(district, court.build(), lit, 'ginkgo courtyard and academy axis');
   return { district, breeze, lamps:lanterns.material.shader.uniforms };
@@ -1196,7 +1227,7 @@ function brushBird(parent, i) {
   return { bird, left, right };
 }
 
-export function createScrollWorld(textures = {}) {
+export function createScrollWorld(textures = {}, { deferInactive = false } = {}) {
   const scene = new Scene3D();
   const terrain = createLandscape(scene, textures);
   const ambient=scene.addChild(createAmbientLight3D({color:0xffe1bd}));
@@ -1219,42 +1250,104 @@ export function createScrollWorld(textures = {}) {
   camera.setPosition(9, 17.5, 21);
   camera.lookAt(0, 0, 4.6);
   const world = group(scene, 'painted scroll');
-  const river = riverDistrict(world, terrain, textures), huizhou = huizhouDistrict(world, terrain, textures), temple = templeDistrict(world, terrain, textures);
-  const districts = new Map([['river', river.district], ['huizhou', huizhou.district], ['temple', temple.district]]);
-  const breezes = new Map([river,huizhou,temple].map(area=>[area.district,area.breeze]));
-  const birds = Array.from({ length: 4 }, (_, i) => brushBird(river.district, i));
-  const walkers = new Map([
-    [river.district, [marketWalk(river.district, 'river resident', {
-      x: 2.41, z: 3.22, width: .87, length: .58, pace: 0.53, phase: 0, robe: 0x607960, collar: 0x9b9b74
-    }),marketWalk(river.district,'ferryman',{x:-2.8,z:3.36,width:.88,length:.45,pace:.48,phase:1.0,robe:0x597176,collar:0xc5975d,carrying:true})]],
-    [huizhou.district, [
-      marketWalk(huizhou.district,'tea apprentice',{
-        x:-1.72,z:1.48,width:.78,length:1.6,pace:.64,phase:.25,robe:0xb26b42,collar:0xe6bb83,carrying:true
-      }),
-      marketWalk(huizhou.district, 'street neighbor', {
-        x: 3.40, z: 4.0, width: 1.15, length: 1.85, pace: 0.52, phase: 1.3, robe: 0x596d73, collar: 0xc0a77a
-      }),
-      marketWalk(huizhou.district, 'paper courier', {
-        x: -2.8, z: -2.24, width: 0.78, length: 2.23, pace: 0.49, phase: 4, robe: 0x8c6252, collar: 0xcfa479, carrying: true
-      })
-    ]],
-    [temple.district, [marketWalk(temple.district, 'night reader', {
-      x: 2.85, z: 1.9, width: 0.9, length: 1.8, pace: 0.46, phase: 0.55, robe: 0x7f784c, collar: 0xbba57b, carrying: true
-    })]]
-  ]);
-  passerby(huizhou.district, 'food vendor', -5.32, 4.14, Math.PI * .83, 0x536d68, 0xb1a075);
-  passerby(huizhou.district, 'printmaker', 1.15, -3.85, 0.1, 0x65778a, 0xa9997f);
-  passerby(temple.district, 'academy keeper', -2.7, -4.65, 0.65, 0x686850, 0xb9a279);
+  const districts = new Map();
+  const breezes = new Map();
+  const walkers = new Map();
+  let river, huizhou, temple, birds = [];
+  let active, clock = 0, latestPrintProgress = 0, pendingFoodProp = null;
+
+  function applyFoodProp(node) {
+    for (const child of huizhou.cookware.children.slice()) {
+      if (child !== huizhou.fallbackGriddle) huizhou.cookware.removeChild(child);
+    }
+    huizhou.cookware.addChild(node);
+    huizhou.fallbackGriddle.visible = false;
+  }
+
+  function ensureDistrict(name) {
+    if (districts.has(name)) return districts.get(name);
+    if (name === 'river') {
+      river = riverDistrict(world, terrain, textures);
+      birds = Array.from({ length: 4 }, (_, i) => brushBird(river.district, i));
+      districts.set('river', river.district);
+      breezes.set(river.district, river.breeze);
+      walkers.set(river.district, [
+        marketWalk(river.district, 'river resident', {
+          x: 2.41, z: 3.22, width: .87, length: .58, pace: 0.53, phase: 0, robe: 0x607960, collar: 0x9b9b74
+        }),
+        marketWalk(river.district, 'ferryman', {
+          x: -2.8, z: 3.36, width: .88, length: .45, pace: .48, phase: 1.0, robe: 0x597176, collar: 0xc5975d, carrying: true
+        }),
+      ]);
+      river.district.visible = active === river.district;
+      return river.district;
+    }
+    if (name === 'huizhou') {
+      huizhou = huizhouDistrict(world, terrain, textures);
+      districts.set('huizhou', huizhou.district);
+      breezes.set(huizhou.district, huizhou.breeze);
+      walkers.set(huizhou.district, [
+        marketWalk(huizhou.district, 'tea apprentice', {
+          x: -1.72, z: 1.48, width: .78, length: 1.6, pace: .64, phase: .25, robe: 0xb26b42, collar: 0xe6bb83, carrying: true
+        }),
+        marketWalk(huizhou.district, 'street neighbor', {
+          x: 3.40, z: 4.0, width: 1.15, length: 1.85, pace: 0.52, phase: 1.3, robe: 0x596d73, collar: 0xc0a77a
+        }),
+        marketWalk(huizhou.district, 'paper courier', {
+          x: -2.8, z: -2.24, width: 0.78, length: 2.23, pace: 0.49, phase: 4, robe: 0x8c6252, collar: 0xcfa479, carrying: true
+        }),
+      ]);
+      passerby(huizhou.district, 'food vendor', -5.32, 4.14, Math.PI * .83, 0x536d68, 0xb1a075);
+      passerby(huizhou.district, 'pigment keeper', 4.35, 1.48, -Math.PI * .42, 0x3b585e, 0xd4ad76);
+      passerby(huizhou.district, 'stone scholar', -3.35, -5.85, Math.PI * .88, 0x5c6863, 0xc3b08a);
+      passerby(huizhou.district, 'printmaker', 1.15, -3.85, 0.1, 0x65778a, 0xa9997f);
+      huizhou.printRoute(latestPrintProgress);
+      if (pendingFoodProp) {
+        applyFoodProp(pendingFoodProp);
+        pendingFoodProp = null;
+      }
+      huizhou.district.visible = active === huizhou.district;
+      return huizhou.district;
+    }
+    if (name === 'temple') {
+      temple = templeDistrict(world, terrain, textures);
+      districts.set('temple', temple.district);
+      breezes.set(temple.district, temple.breeze);
+      walkers.set(temple.district, [
+        marketWalk(temple.district, 'night reader', {
+          x: 2.85, z: 1.9, width: 0.9, length: 1.8, pace: 0.46, phase: 0.55, robe: 0x7f784c, collar: 0xbba57b, carrying: true
+        }),
+      ]);
+      passerby(temple.district, 'academy keeper', -2.7, -4.65, 0.65, 0x686850, 0xb9a279);
+      temple.district.visible = active === temple.district;
+      return temple.district;
+    }
+    throw new RangeError('Unknown scroll district: ' + name);
+  }
+
+  ensureDistrict('river');
+  if (!deferInactive) {
+    ensureDistrict('huizhou');
+    ensureDistrict('temple');
+  }
   const figure = traveler(world);
-  let active, clock = 0;
 
   function showDistrict(name) {
-    const selected = districts.get(name);
-    if (!selected) throw new RangeError('Unknown scroll district: ' + name);
+    const selected = ensureDistrict(name);
     if (active) active.visible = false;
     for (const district of districts.values()) district.visible = district === selected;
     active = selected;
     setLighting(name);
+  }
+
+  function warmNextDistrict() {
+    for (const name of ['huizhou', 'temple']) {
+      if (!districts.has(name)) {
+        ensureDistrict(name);
+        return true;
+      }
+    }
+    return false;
   }
 
   function update(dt, state) {
@@ -1262,14 +1355,14 @@ export function createScrollWorld(textures = {}) {
     const elapsed = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 0));
     clock += elapsed;
     breezes.get(active)?.(clock);
-    if (active === temple.district) temple.lamps[0]=clock;
+    if (temple && active === temple.district) temple.lamps[0]=clock;
     animateTraveler(figure, elapsed, state);
-    if(active===temple.district && Math.abs(x)<2.2 && z < -7.06) {
+    if(temple && active===temple.district && Math.abs(x)<2.2 && z < -7.06) {
       figure.player.setPosition(x,Math.min(.56,(-z-7.06)*.518),z);
     }
-    if (active === huizhou.district) huizhou.workshopCloth.setRotation(Math.sin(clock*.99)*.039,0,0);
+    if (huizhou && active === huizhou.district) huizhou.workshopCloth.setRotation(Math.sin(clock*.99)*.039,0,0);
     for (const walk of walkers.get(active) ?? []) walk(clock, elapsed, x, z);
-    if (active === river.district) {
+    if (river && active === river.district) {
       river.boat.setPosition(1.99+Math.sin(clock*.34)*.11,-.265+Math.sin(clock*1.29)*.028,-3.15);
       for (let i = 0; i < birds.length; i++) {
         const { bird, left, right } = birds[i];
@@ -1288,13 +1381,21 @@ export function createScrollWorld(textures = {}) {
   update(0, { x: 0, z: 6, angle: Math.PI, moving: false });
   function attachFoodProp(node) {
     if (!(node instanceof Object3D)) throw new TypeError('Food prop must be an Egret 3D object');
-    for (const child of huizhou.cookware.children.slice()) {
-      if (child !== huizhou.fallbackGriddle) huizhou.cookware.removeChild(child);
+    if (!huizhou) {
+      pendingFoodProp = node;
+      return;
     }
-    huizhou.cookware.addChild(node);
-    huizhou.fallbackGriddle.visible = false;
+    applyFoodProp(node);
   }
 
-  return { scene, camera, showDistrict, update, dispose: terrain.dispose,
-    reflect: (renderer, state, stroke) => terrain.reflect(renderer, camera, state, clock, stroke), bridge: river.bridge, printRoute: huizhou.printRoute, attachFoodProp };
+  return {
+    scene, camera, showDistrict, warmNextDistrict, update, dispose: terrain.dispose,
+    reflect: (renderer, state, stroke) => terrain.reflect(renderer, camera, state, clock, stroke),
+    bridge: progress => river.bridge(progress),
+    printRoute: progress => {
+      latestPrintProgress = progress;
+      huizhou?.printRoute(progress);
+    },
+    attachFoodProp,
+  };
 }
