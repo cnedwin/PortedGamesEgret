@@ -14,6 +14,17 @@ The showcase reads its catalog from `showcase/games.js`. Add an entry with Chine
 
 提交前运行 `npm run check:showcase` 检查案例、源码路径、能力矩阵和图片。 Run `npm run check:showcase` to verify the catalog, source paths, matrix and images.
 
+
+## 公开站发布 · Public Pages releases
+
+「Publish GitHub Pages」工作流在 `main` 更新时打包该次提交的文件。发布包内的 [pages-version.json](https://cnedwin.github.io/PortedGamesEgret/pages-version.json) 记录完整提交号及关键页面和数据的 SHA-256。工作流从公开网址核对这两项，核对结果见 Actions 运行摘要。
+
+The **Publish GitHub Pages** workflow packages the committed tree when `main` changes. Its [public release record](https://cnedwin.github.io/PortedGamesEgret/pages-version.json) identifies the commit and gives SHA-256 hashes for the key pages and catalog data. The workflow verifies both against the public site and records the result in the run summary.
+
+各次部署串行。首次部署超时后，工作流先确认目标仍是 `main` 最新版本，以及上次部署已取消或失败，再最多重试一次。部署已经成功时，公开核对会等候缓存更新。若公开核对用尽十分钟，运行会显示失败。只需复查已经完成的部署时，在 Actions 运行界面开启 `verify_only`，或用 `gh workflow run pages.yml --ref main -f verify_only=true`。需要重新发布时关闭该选项。
+
+Deployments run in sequence. After a timeout the workflow confirms that the commit is still at the tip of `main` and that the previous deployment has stopped before allowing one retry. On success, public verification waits for caches to catch up. The run fails if it cannot verify public content within ten minutes. Set `verify_only` in Actions or run `gh workflow run pages.yml --ref main -f verify_only=true` to recheck a completed deployment. Leave it off for a new deployment.
+
 ## 工程标准 · Game project standard
 
 每个游戏目录按 [docs/GAME-STANDARD.md](docs/GAME-STANDARD.md) 组织：README 的九节、ENGINE-NOTES、QUALITY、Node 测试、浏览器验收和截图基线、引擎副本。新游戏用 `npm run create -- <目录名> --title "中文名 · English name"` 从模板开始；`node tools/check-standard.mjs` 检查全部游戏，现状见 [docs/STANDARD-STATUS.md](docs/STANDARD-STATUS.md)。
