@@ -4,46 +4,6 @@ export const FEATURED_ID = 'snow';
 
 export const GAMES = [
   {
-    id: 'huizhou', folder: 'OneScroll', kind: '3d',
-    portraitGallery: true,
-    imageFocus: 'center 22%',
-    scenes: [
-      { zh: "水亭门 · 左岸观倒影", en: "Shuiting Gate · Reflections on the river" },
-      { zh: "许国石坊 · 套印开路", en: "Xu Guo Memorial Arch · The printed path" },
-      { zh: "南孔书屋 · 暮色收卷", en: "Nankong Reading Hall · The final page at dusk" },
-    ],
-    zh: "墨印徽州", en: "Huizhou in Ink",
-    genre: { zh: "彩墨探险", en: "Ink-wash adventure" },
-    summary: { zh: "陪修书人胡伯洋在水亭门画桥，走进徽州印坊，套印出通往许国石坊的路。", en: "Join book restorer Hu Boyang. Paint a bridge at Shuiting Gate and align two printing blocks to reveal the path to the Xu Guo Memorial Arch." },
-    features: [
-      {
-        title: { zh: "沿河倒影与湿石微光", en: "Reflections on water and wet stone" },
-        description: { zh: "平面反射映出城门与塔影。河面随水波扰动，湿石上只留下淡淡的反光。", en: "A planar reflection catches the gate and pagoda. Ripples break up the image on the river, while wet stone carries a softer glint." },
-        source: 'src/world.mjs',
-      },
-      {
-        title: { zh: "从行走到人物小像", en: "From walking to a close-up" },
-        description: { zh: "打开游记，转动胡伯洋的小像。发带、衣摆与书匣跟随骨骼运动，近看和行走共用同一个角色模型。", en: "Turn Hu Boyang’s portrait in the journal. His sash, robe and book case move with the same skinned model you guide through the streets." },
-        source: 'src/figures.mjs',
-      },
-      {
-        title: { zh: "许国石坊的石雕", en: "Stone carving at the arch" },
-        description: { zh: "双鸟花心、卷草和石狮由程序生成的网格雕出。走近石坊，可以看到梁上的浅浮雕和狮子的卷鬃。", en: "Procedural meshes form shallow reliefs of paired birds and scrolling vines. Walk closer to see the stone lions’ curling manes." },
-        source: 'src/stone-cut.mjs',
-      },
-      {
-        title: { zh: "一笔画桥，双指变焦", en: "Draw a bridge or pinch to zoom" },
-        description: { zh: "在河面向上划一笔，松手后桥板逐段铺开。第二根手指落下时取消笔迹预览，接管镜头缩放。", en: "Draw upward over the river and release to lay the planks. A second touch cancels the stroke preview and takes over the zoom." },
-        source: 'src/main.mjs',
-      },
-      {
-        title: { zh: "两次压印显出新路", en: "A path in two impressions" },
-        description: { zh: "用白鹭原生界面压下墨版，再转动花青版。对齐塔影与檐线，纸上的路就会出现在脚下。", en: "Use the Egret interface to press the ink block and rotate the indigo block. Match the pagoda and rooflines to bring the road off the paper and into the street." },
-        source: 'src/scroll-ui.mjs',
-      },
-    ],
-  },
-  {
     id: 'fps', folder: 'FPS', kind: '3d',
     scenes: [
       { zh: "青岚水电站 · 堆场交锋", en: "Qinglan station · Cargo yard encounter" },
@@ -492,6 +452,46 @@ export const GAMES = [
         title: { zh: "原生 UI 与触点会话", en: "Native UI and pointer sessions" },
         description: { zh: "戏单、战斗 HUD、暂停和结算画在同一块白鹭画布上，双指触控各管各的触点，横竖屏都适配。", en: "The playbill, combat HUD, pause and results share the Egret canvas, two-finger touch keeps separate contacts, and both orientations fit." },
         source: 'src/native-ui.mjs',
+      },
+    ],
+  },
+  {
+    id: 'huizhou', folder: 'OneScroll', kind: '3d',
+    portraitGallery: true,
+    imageFocus: 'center 22%',
+    scenes: [
+      { zh: "水亭门 · 左岸观倒影", en: "Shuiting Gate · Reflections on the river" },
+      { zh: "许国石坊 · 套印开路", en: "Xu Guo Memorial Arch · The printed path" },
+      { zh: "南孔书屋 · 暮色收卷", en: "Nankong Reading Hall · The final page at dusk" },
+    ],
+    zh: "墨印徽州", en: "Huizhou in Ink",
+    genre: { zh: "彩墨探险", en: "Ink-wash adventure" },
+    summary: { zh: "陪修书人胡伯洋在水亭门画桥，走进徽州印坊，套印出通往许国石坊的路。", en: "Join book restorer Hu Boyang. Paint a bridge at Shuiting Gate and align two printing blocks to reveal the path to the Xu Guo Memorial Arch." },
+    features: [
+      {
+        title: { zh: "沿河倒影与湿石微光", en: "Reflections on water and wet stone" },
+        description: { zh: "平面反射映出城门与塔影。河面随水波扰动，湿石上只留下淡淡的反光。", en: "A planar reflection catches the gate and pagoda. Ripples break up the image on the river, while wet stone carries a softer glint." },
+        source: 'src/world.mjs',
+      },
+      {
+        title: { zh: "从行走到人物小像", en: "From walking to a close-up" },
+        description: { zh: "打开游记，转动胡伯洋的小像。发带、衣摆与书匣跟随骨骼运动，近看和行走共用同一个角色模型。", en: "Turn Hu Boyang’s portrait in the journal. His sash, robe and book case move with the same skinned model you guide through the streets." },
+        source: 'src/figures.mjs',
+      },
+      {
+        title: { zh: "许国石坊的石雕", en: "Stone carving at the arch" },
+        description: { zh: "双鸟花心、卷草和石狮由程序生成的网格雕出。走近石坊，可以看到梁上的浅浮雕和狮子的卷鬃。", en: "Procedural meshes form shallow reliefs of paired birds and scrolling vines. Walk closer to see the stone lions’ curling manes." },
+        source: 'src/stone-cut.mjs',
+      },
+      {
+        title: { zh: "一笔画桥，双指变焦", en: "Draw a bridge or pinch to zoom" },
+        description: { zh: "在河面向上划一笔，松手后桥板逐段铺开。第二根手指落下时取消笔迹预览，接管镜头缩放。", en: "Draw upward over the river and release to lay the planks. A second touch cancels the stroke preview and takes over the zoom." },
+        source: 'src/main.mjs',
+      },
+      {
+        title: { zh: "两次压印显出新路", en: "A path in two impressions" },
+        description: { zh: "用白鹭原生界面压下墨版，再转动花青版。对齐塔影与檐线，纸上的路就会出现在脚下。", en: "Use the Egret interface to press the ink block and rotate the indigo block. Match the pagoda and rooflines to bring the road off the paper and into the street." },
+        source: 'src/scroll-ui.mjs',
       },
     ],
   },
