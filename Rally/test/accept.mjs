@@ -18,33 +18,57 @@ const read=page=>page.evaluate(()=>{const r=window.__rally.race,h=r.human;return
 async function dragOutside(page,name){const at=await target(page,name);if(!at)throw Error('Named drag target unavailable: '+name);const v=page.viewportSize(),x=at.x<v.width/2?v.width-3:3,y=at.y<v.height/2?v.height-3:3;await page.mouse.move(at.x,at.y);await page.mouse.down();await page.mouse.move(x,y,{steps:5});await page.mouse.up();await page.waitForTimeout(160);}
 const focusName=async page=>(await nodes(page)).find(n=>n.focused)?.name;
 async function padPress(page,index){await page.evaluate(i=>Object.assign(window.__rallyTestPad.buttons[i],{pressed:true,value:1}),index);await page.waitForTimeout(150);await page.evaluate(i=>Object.assign(window.__rallyTestPad.buttons[i],{pressed:false,value:0}),index);await page.waitForTimeout(150);}
+// Semantic readiness can precede the matching 3D frame. Step the browser clock only for
+// the animated menu snapshots so GPU speed cannot pick a different camera or previous kart.
+async function firstMenuFrame(page){
+ const deadline=Date.now()+180000;
+ while(Date.now()<deadline){
+   await page.clock.fastForward(32);
+   const state=await page.evaluate(()=>({frames:window.__rally?.frames,error:window.__rally?.error}));
+   if(state.error)throw Error(state.error);
+   if(state.frames>0){await page.clock.runFor(96);return;}
+   await page.waitForTimeout(12);
+ }
+ throw Error('No 3D menu frame within the startup deadline');
+}
+async function resizeAndWait(page,viewport,query){
+ await page.setViewportSize(viewport);
+ await page.waitForFunction(({width,height})=>{
+   const ui=window.__rally.ui,rect=ui.overlay.canvas.getBoundingClientRect();
+   return ui.game.screen.orientation===(width>height?'landscape':'portrait')&&
+     Math.abs(rect.width-width)<1.5&&Math.abs(rect.height-height)<1.5;
+ },viewport,{timeout:30000});
+ await ready(page,query);
+}
 // Check the actual native overlay, semantic tree and race identity through a
 // viewport-only rotation. No scene or save state is reloaded or injected.
 async function rotateWithoutLoss(page,mode,query){
- const viewport=page.viewportSize();await page.setViewportSize({width:852,height:393});await ready(page,query);const original=await page.evaluate(()=>{const q=__rally,u=q.ui;window.__rallyTestRotation=[u,u.game,u.overlay,u.semantics,q.race];return{mode:q.mode,settings:JSON.stringify(q.settings),focus:u.keyboard.getSnapshot().focusedId,time:q.race.time,lap:q.race.human?.lap,finished:q.race.human?.finished,finishTime:q.race.human?.finishTime};});
- for(const next of [{width:393,height:852},{width:852,height:393}]){await page.setViewportSize(next);await ready(page,query);need(await page.evaluate(before=>{const q=__rally,u=q.ui,h=q.race.human;return window.__rallyTestRotation.every((v,i)=>v===[u,u.game,u.overlay,u.semantics,q.race][i])&&q.mode===before.mode&&JSON.stringify(q.settings)===before.settings&&u.keyboard.getSnapshot().focusedId===before.focus&&(before.mode==='race'?q.race.time>=before.time:(before.mode==='paused'||before.mode==='results')?q.race.time===before.time:true)&&(before.mode==='race'?h?.lap>=before.lap:h?.lap===before.lap)&&h?.finished===before.finished&&h?.finishTime===before.finishTime;},original),`${mode} rotation ${next.width}×${next.height} preserves overlay, focus and actual current state`);}
- await page.setViewportSize(viewport);await ready(page,query);
+ const viewport=page.viewportSize();await resizeAndWait(page,{width:852,height:393},query);const original=await page.evaluate(()=>{const q=__rally,u=q.ui;window.__rallyTestRotation=[u,u.game,u.overlay,u.semantics,q.race];return{mode:q.mode,settings:JSON.stringify(q.settings),focus:u.keyboard.getSnapshot().focusedId,time:q.race.time,lap:q.race.human?.lap,finished:q.race.human?.finished,finishTime:q.race.human?.finishTime};});
+ for(const next of [{width:393,height:852},{width:852,height:393}]){await resizeAndWait(page,next,query);need(await page.evaluate(before=>{const q=__rally,u=q.ui,h=q.race.human;return window.__rallyTestRotation.every((v,i)=>v===[u,u.game,u.overlay,u.semantics,q.race][i])&&q.mode===before.mode&&JSON.stringify(q.settings)===before.settings&&u.keyboard.getSnapshot().focusedId===before.focus&&(before.mode==='race'?q.race.time>=before.time:(before.mode==='paused'||before.mode==='results')?q.race.time===before.time:true)&&(before.mode==='race'?h?.lap>=before.lap:h?.lap===before.lap)&&h?.finished===before.finished&&h?.finishTime===before.finishTime;},original),`${mode} rotation ${next.width}×${next.height} preserves overlay, focus and actual current state`);}
+ await resizeAndWait(page,viewport,query);
 }
 try{
  const page=await openPage(browser,url,{width:1024,height:600,before:async page=>{
+   const time=Date.UTC(2026,0,1);await page.clock.install({time});await page.clock.pauseAt(time+1000);
    await page.addInitScript(testRandom);
    await page.addInitScript(()=>{
      localStorage.setItem('jinxiu-rally',JSON.stringify({racer:2,klass:2,laps:5,quality:'low',lang:'zh',muted:true}));
      const buttons=Array.from({length:17},()=>({pressed:false,value:0,touched:false})),pad={index:0,id:'Rally acceptance standard pad',mapping:'standard',connected:true,axes:[0,0,0,0],buttons};
      Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});window.__rallyTestPad=pad;
    });
- }});pages.push(page);await ready(page,'button:开始');const gpu=await page.evaluate(()=>{const gl=document.querySelector('#stage').getContext('webgl2'),ext=gl?.getExtension('WEBGL_debug_renderer_info');return gl?.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER);});need(typeof gpu==='string'&&(hardware?!/SwiftShader|Software/i.test(gpu):/SwiftShader/i.test(gpu)),`observed renderer: ${gpu}`);const saved=await settings(page);need(saved.racer===2&&saved.klass===2&&saved.laps===5&&saved.muted,'existing settings retain racer, class, lap count and mute');
+ }});pages.push(page);await firstMenuFrame(page);await ready(page,'button:开始');const gpu=await page.evaluate(()=>{const gl=document.querySelector('#stage').getContext('webgl2'),ext=gl?.getExtension('WEBGL_debug_renderer_info');return gl?.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER);});need(typeof gpu==='string'&&(hardware?!/SwiftShader|Software/i.test(gpu):/SwiftShader/i.test(gpu)),`observed renderer: ${gpu}`);const saved=await settings(page);need(saved.racer===2&&saved.klass===2&&saved.laps===5&&saved.muted,'existing settings retain racer, class, lap count and mute');
  need((await nativeState(page)).actualOverlay&&await page.evaluate(()=>!document.querySelector('#ui .title,#ui .screen')),'native overlay title (no former DOM screen)');
  await baseline(page,'native-title');
  await dragOutside(page,'开始');need((await nativeState(page)).mode==='title','drag-release outside Start does not activate it');await dragOutside(page,'声音');need((await settings(page)).muted,'drag-release outside Sound does not toggle it');
- const beforeStatic=await nativeState(page);await page.waitForTimeout(500);const afterStatic=await nativeState(page);need(afterStatic.frames>beforeStatic.frames&&afterStatic.overlay.steps>beforeStatic.overlay.steps,'World3D and overlay updates keep running at the title');
+ const beforeStatic=await nativeState(page);await page.clock.runFor(500);const afterStatic=await nativeState(page);need(afterStatic.frames>beforeStatic.frames&&afterStatic.overlay.steps>beforeStatic.overlay.steps,'World3D and overlay updates keep running at the title');
  await press(page,'声音');need(!(await settings(page)).muted,'sound switch toggles retained setting');
  await press(page,'画质: 低');need((await settings(page)).quality==='high','quality switch cycles to high');await press(page,'画质: 高');await press(page,'画质: 中');need((await settings(page)).quality==='low'&&(await settings(page)).data.quality==='low','quality cycle returns to baseline low and persists');
  await press(page,'English');await ready(page,'button:Start');need(await page.evaluate(()=>document.documentElement.lang==='en'),'English title is native and relabelled');await press(page,'中文');await ready(page,'button:开始');
  await press(page,'开始');await awaitMode(page,'select');const racers=(await nodes(page)).filter(n=>n.role==='radio'&&!n.inert);need(racers.some(n=>n.name==='熊猫 · 团团')&&racers.some(n=>n.name==='5'),'native racer and lap-selection radio controls');
  need(racers.some(n=>n.name==='美猴王 · 小圣'&&n.focused),'selected former-save racer receives initial focus');await press(page,'返回');await awaitMode(page,'title');need((await nodes(page)).some(n=>n.name==='开始'&&n.focused),'Back restores title Start focus');await press(page,'开始');await awaitMode(page,'select');
  await dragOutside(page,'熊猫 · 团团');need((await settings(page)).racer===2,'drag-release outside a racer does not select it');
- await press(page,'熊猫 · 团团');await press(page,'策马奔腾');await press(page,'1');const choices=await settings(page);need(choices.racer===1&&choices.klass===1&&choices.laps===1&&choices.data.racer===1&&choices.data.laps===1,'real choice is applied and stored');await baseline(page,'native-select');
+ await press(page,'熊猫 · 团团');await press(page,'策马奔腾');await press(page,'1');const choices=await settings(page);need(choices.racer===1&&choices.klass===1&&choices.laps===1&&choices.data.racer===1&&choices.data.laps===1,'real choice is applied and stored');
+ await page.clock.runFor(320);await baseline(page,'native-select');await page.clock.resume();
  await press(page,'出发！');await awaitMode(page,'race',180,'race');need(await page.evaluate(()=>__rally.race.human.racer===1&&__rally.race.laps===1),'selected Panda and one lap start normally');
  await page.keyboard.down('w');await until(page,()=>__rally.race.human.speed>12,180);await page.keyboard.up('w');await page.keyboard.press('Escape');await awaitMode(page,'paused');const now=await read(page);await page.waitForTimeout(450);need((await read(page)).time===now.time,'keyboard Escape pauses the actual race clock');await baseline(page,'native-pause');
  const locale=await raceLocaleRoundTrip(page);if(!locale.passed)console.error(JSON.stringify(locale));need(locale.passed,'Pause language change updates live HUD, native semantic controls and text without losing the race');

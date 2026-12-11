@@ -2,7 +2,7 @@
 // Light nodes. Directional and spot lights shine along their local negative
 // Z axis, matching cameras and glTF punctual lights. Colors are linear RGB.
 import { setColor3D } from './Material3D.js';
-import { Object3D } from './Object3D.js';
+import { Object3D, cloneSubtree3D } from './Object3D.js';
 /** The most directional, point, tiled point and spot lights a scene lights, and the most shadows. */
 export const LIGHT3D_LIMITS = Object.freeze({
     maxDirectional: 4,
@@ -23,7 +23,7 @@ export class Light3D extends Object3D {
     angle = Math.PI / 4;
     penumbra = 0.1;
     shadow = {
-        mapSize: 1024,
+        mapSize: 0,
         bias: 0.0005,
         normalBias: 0.02,
         near: 0.1,
@@ -40,12 +40,14 @@ export class Light3D extends Object3D {
         this.castShadow = false;
     }
     clone(recursive = true) {
-        const copy = new Light3D(this.lightType);
-        copy.copyFrom(this);
-        if (recursive)
-            for (const child of this.children)
-                copy.addChild(child.clone(true));
-        return copy;
+        return cloneSubtree3D(() => {
+            const copy = new Light3D(this.lightType);
+            copy.copyFrom(this);
+            if (recursive)
+                for (const child of this.children)
+                    copy.addChild(child.clone(true));
+            return copy;
+        });
     }
     copyFrom(source) {
         super.copyFrom(source);

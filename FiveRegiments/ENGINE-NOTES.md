@@ -1,8 +1,8 @@
 # 引擎笔记 · Engine notes
 
-开发《帝国竞技场》时发现的新白鹭引擎（当前正式副本 `af03b682`；历史笔记保留原测版本）的缺陷与建议，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。
+开发《帝国竞技场》时发现的新白鹭引擎（当前正式副本 `34e9fa83`；历史笔记保留原测版本）的缺陷与建议，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。
 
-The faults found in the new Egret engine (current official pin `af03b682`; earlier notes retain their measured revisions) while making Imperial Arena, and suggestions, written as in
+The faults found in the new Egret engine (current official pin `34e9fa83`; earlier notes retain their measured revisions) while making Imperial Arena, and suggestions, written as in
 part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 
 以下历史记录包含在引擎副本 `212972678e633b1f3667f345d0646b0fba907ee1` 上取得的证据。 The historical entries below include evidence collected with engine copy `212972678e633b1f3667f345d0646b0fba907ee1`.

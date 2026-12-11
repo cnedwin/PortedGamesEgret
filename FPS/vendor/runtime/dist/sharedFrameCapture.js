@@ -7,7 +7,7 @@ import { readBitmapState as bitmapCaptureState } from './bitmapDisplayState.js';
 import { readBitmapImage, readBitmapSource } from './bitmapImage.js';
 import { readMeshState } from './meshDisplayState.js';
 import { SHAPE_PAGE, SHAPE_REGION, resolveShape, shapeMaskImage } from './graphicsShape.js';
-import { readMeshCaptureImage } from './meshCaptureSnapshot.js';
+import { readMeshCaptureImage, readMeshCaptureSource } from './meshCaptureSnapshot.js';
 import { assertTextFieldScope, readTextFieldState } from './textDisplayState.js';
 import { EgretError } from './EgretError.js';
 function nodeCapture() {
@@ -37,6 +37,9 @@ function nodeCapture() {
         regionOf: undefined,
         region: undefined,
         regionHash: 0,
+        mesh: undefined,
+        meshRegion: undefined,
+        meshRegionHash: 0,
         commands: [],
         restChanges: -1,
         restParentAlpha: 0,
@@ -73,6 +76,28 @@ function shapeFillMaterial(base, repeat) {
         filter: base.filter,
         addressU: address,
         addressV: address,
+        minFilter: base.minFilter,
+        magFilter: base.magFilter,
+        mipmapFilter: base.mipmapFilter
+    }));
+}
+// The material of a shape's fill of a part of an atlas: the node's own, sampling the part as its region, which repeats
+// with the period of its untrimmed size or is held at its edge. A page-domain node material keeps bounded isolation.
+const regionFillMaterials = new WeakMap();
+function regionFillMaterial(base, repeat) {
+    let pair = regionFillMaterials.get(base);
+    if (pair === undefined)
+        regionFillMaterials.set(base, (pair = [undefined, undefined]));
+    const address = repeat ? 'repeat' : 'clamp-to-edge';
+    return (pair[repeat ? 0 : 1] ??= createSharedMaterial2D({
+        light: base.light,
+        dark: base.dark,
+        blend: base.blend,
+        samplingDomain: 'region',
+        filter: base.filter,
+        addressU: address,
+        addressV: address,
+        regionIsolation: base.samplingDomain === 'region' ? base.regionIsolation : 'bounded',
         minFilter: base.minFilter,
         magFilter: base.magFilter,
         mipmapFilter: base.mipmapFilter
@@ -334,25 +359,37 @@ function clippedImage(matrix, rect, clips) {
         (Math.max(clip.left, draw.left) > Math.min(clip.right, draw.right) ||
             Math.max(clip.top, draw.top) > Math.min(clip.bottom, draw.bottom)));
 }
+// Authentic SharedGeometry2D positions are f32-roundtrip numbers (|x|, |y| <= 3.4028235e38).
+// Under any finite matrix whose entries lie within 1e100, |a*x + c*y + tx| < 1e139 << Number.MAX_VALUE,
+// so every transformed vertex is guaranteed finite without scanning indices.
+const SAFE_SHARED_MATRIX_ENTRY = 1e100;
+const copySharedGeometry = isSharedGeometry2D[Symbol.for('egret.contracts.sharedGeometry2D.copy')];
 function referencedTuples(matrix, geometry) {
+    const { a, b, c, d, tx, ty } = matrix;
     const shared = isSharedGeometry2D(geometry);
-    for (let offset = 0; offset < geometry.indexCount; offset++) {
-        const index = geometry.indices[offset];
-        point(matrix, geometry.positions[2 * index], geometry.positions[2 * index + 1]);
-        const u = geometry.uvs[2 * index], v = geometry.uvs[2 * index + 1];
-        if (!finite(u) || !finite(v))
-            throw new EgretError('FRAME_TRANSFORM_INVALID');
-        for (let component = 0; component < 4; component++) {
-            const value = geometry.lightColors[4 * index + component];
-            if (!finite(value) || value < 0 || value > 1)
-                throw new EgretError('FRAME_TRANSFORM_INVALID');
-        }
-        if (shared)
-            for (let component = 0; component < 3; component++) {
-                const value = geometry.darkColors[3 * index + component];
-                if (!finite(value) || value < 0 || value > 1)
-                    throw new EgretError('FRAME_TRANSFORM_INVALID');
+    if (shared &&
+        Math.abs(a) <= SAFE_SHARED_MATRIX_ENTRY &&
+        Math.abs(b) <= SAFE_SHARED_MATRIX_ENTRY &&
+        Math.abs(c) <= SAFE_SHARED_MATRIX_ENTRY &&
+        Math.abs(d) <= SAFE_SHARED_MATRIX_ENTRY &&
+        Math.abs(tx) <= SAFE_SHARED_MATRIX_ENTRY &&
+        Math.abs(ty) <= SAFE_SHARED_MATRIX_ENTRY)
+        return;
+    const count = geometry.indexCount;
+    if (shared && copySharedGeometry !== undefined) {
+        const positions = new Float32Array(geometry.vertexCount * 2), indices = new Uint16Array(count);
+        if (copySharedGeometry(geometry, { positions, indices })) {
+            for (let offset = 0; offset < count; offset++) {
+                const p = 2 * indices[offset];
+                point(matrix, positions[p], positions[p + 1]);
             }
+            return;
+        }
+    }
+    const positions = geometry.positions, indices = geometry.indices;
+    for (let offset = 0; offset < count; offset++) {
+        const p = 2 * indices[offset];
+        point(matrix, positions[p], positions[p + 1]);
     }
     // GPU page-q and periodic precision admission belongs to Host preparation.
 }
@@ -662,7 +699,7 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
         const explicit = state.renderBoundary === 'isolate' ? open('explicit-enter') : undefined;
         const alpha = parentAlpha * state.alpha;
         // A node that is some node's shape mask is not drawn itself, as Egret hid a mask.
-        if (!state.visible || state.maskUses > 0 || state.alpha === 0 || alpha === 0) {
+        if (!state.visible || state.maskUsers !== undefined || state.alpha === 0 || alpha === 0) {
             close(explicit, undefined);
             return false;
         }
@@ -851,7 +888,7 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
             }
         }
         if (mesh !== undefined)
-            meshCommand(mesh, matrix, alpha, clips, material);
+            given = meshCommand(mesh, matrix, alpha, clips, material, kept, given);
         if (text !== undefined)
             textCommand(text, matrix, alpha, clips, material);
         // A node that gave draws alone may rest in the next frame: this is everything those draws were derived from.
@@ -1010,15 +1047,27 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
     function shapeCommands(shape, matrix, alpha, clips, material) {
         for (const part of shape.parts) {
             // A node's shapes are geometries of coloured triangles in the place of its rectangles, each over the one white
-            // pixel or over the image it is filled with. An image is sampled as a whole page, repeating or held at its edge.
+            // pixel or over the image it is filled with. An image is sampled as a whole page, or a part of an atlas as its
+            // region, repeating or held at its edge.
             const occurrenceId = nextOccurrence++, fill = part.bitmap;
             referencedTuples(matrix, part.geometry);
             let image = SHAPE_PAGE, region = SHAPE_REGION, drawn = material;
             if (fill !== undefined) {
-                const snapshot = readMeshCaptureImage({ lease: fill.lease });
+                const snapshot = readMeshCaptureImage({ lease: fill.lease }), rect = snapshot.sourceRect;
                 image = snapshot.image;
-                region = plainRegion(snapshot.sourceRect);
-                drawn = shapeFillMaterial(material, fill.repeat);
+                // A part of an atlas is sampled as its region, which repeats by itself; a whole image as its page.
+                if (snapshot.viewRegion !== null ||
+                    rect.x !== 0 ||
+                    rect.y !== 0 ||
+                    rect.width !== image.width ||
+                    rect.height !== image.height) {
+                    region = snapshot.viewRegion ?? plainRegion(rect);
+                    drawn = regionFillMaterial(material, fill.repeat);
+                }
+                else {
+                    region = plainRegion(rect);
+                    drawn = shapeFillMaterial(material, fill.repeat);
+                }
             }
             budget.source(image);
             const sharedRegionIndex = regionIndex(image, region), sharedGeometryIndex = geometryIndex(part.geometry);
@@ -1037,30 +1086,62 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
         }
     }
     /** The command of a node's mesh, or an empty occurrence when it has no triangles. */
-    function meshCommand(mesh, matrix, alpha, clips, material) {
-        const occurrenceId = nextOccurrence++, snapshot = readMeshCaptureImage(mesh);
+    function meshCommand(mesh, matrix, alpha, clips, material, kept, given) {
+        const occurrenceId = nextOccurrence++, image = readMeshCaptureSource(mesh);
         if (mesh.regionOnly && material.samplingDomain !== 'region')
             throw new EgretError('SHARED_MATERIAL_UNSUPPORTED');
         referencedTuples(matrix, mesh.geometry);
-        budget.source(snapshot.image);
-        if (mesh.geometry.indexCount === 0)
+        budget.source(image);
+        if (mesh.geometry.indexCount === 0) {
             empty(occurrenceId);
+            return given;
+        }
+        let region, hash;
+        if (kept !== undefined && kept.mesh === mesh && kept.meshRegion !== undefined) {
+            region = kept.meshRegion;
+            hash = kept.meshRegionHash;
+        }
         else {
-            const sharedRegionIndex = regionIndex(snapshot.image, mesh.viewRegion ?? plainRegion(mesh.sourceRect));
-            const sharedGeometryIndex = geometryIndex(mesh.geometry);
-            budget.emission(clips, false);
-            commands.push(freeze({
+            region = mesh.viewRegion ?? plainRegion(mesh.sourceRect);
+            hash = regionHash(region);
+            if (kept !== undefined) {
+                kept.mesh = mesh;
+                kept.meshRegion = region;
+                kept.meshRegionHash = hash;
+            }
+        }
+        const sharedRegionIndex = regionIndex(image, region, hash);
+        const sharedGeometryIndex = geometryIndex(mesh.geometry);
+        budget.emission(clips, false);
+        const material2 = materialIndex(material), flat = flattenClips(clips), last = kept?.commands[given];
+        if (last !== undefined &&
+            last.kind === 'mesh' &&
+            last.ordinal === commands.length &&
+            last.occurrenceId === occurrenceId &&
+            last.materialIndex === material2 &&
+            last.matrix === matrix &&
+            is(last.opacity, alpha) &&
+            last.clips === flat &&
+            last.regionIndex === sharedRegionIndex &&
+            last.geometryIndex === sharedGeometryIndex)
+            commands.push(last);
+        else {
+            const command = freeze({
                 kind: 'mesh',
                 ordinal: commands.length,
                 occurrenceId,
-                materialIndex: materialIndex(material),
+                materialIndex: material2,
                 matrix,
                 opacity: alpha,
-                clips: flattenClips(clips),
+                clips: flat,
                 regionIndex: sharedRegionIndex,
                 geometryIndex: sharedGeometryIndex
-            }));
+            });
+            commands.push(command);
+            if (kept !== undefined)
+                kept.commands[given] = command;
         }
+        return given + 1;
     }
     /** The command of a text field's committed raster, or an empty occurrence when it has none to show. */
     function textCommand(text, matrix, alpha, clips, material) {
@@ -1100,8 +1181,8 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
      * of the image its lease now names, at their places yet, when its lease cannot be read, or when the charges
      * of its draws do not fit: nothing has then been done, and the node is drawn as if it had not rested.
      */
-    function rest(node, kept) {
-        const count = kept.restCount, clips = kept.restClips;
+    function rest(node, kept, exactPlace) {
+        const firstOrdinal = commands.length, firstOccurrence = nextOccurrence, count = kept.restCount, clips = kept.restClips;
         if (count !== 0) {
             if (materials[kept.restMaterialIndex] !== kept.restTableMaterial)
                 return false;
@@ -1124,9 +1205,30 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
             if (!budget.draws(count, clips))
                 return false;
             const given = kept.commands;
-            for (let index = 0; index < count; index++)
-                commands.push(given[index]);
-            nextOccurrence += count;
+            if (exactPlace) {
+                for (let index = 0; index < count; index++)
+                    commands.push(given[index]);
+                nextOccurrence += count;
+            }
+            else {
+                // Reindex in place when an earlier node added or removed draws without moving the region/material tables.
+                for (let index = 0; index < count; index++) {
+                    const previous = given[index];
+                    const reindexed = freeze({
+                        ...previous,
+                        ordinal: commands.length,
+                        occurrenceId: nextOccurrence++
+                    });
+                    commands.push(reindexed);
+                    given[index] = reindexed;
+                }
+                kept.restOrdinal = firstOrdinal;
+                kept.restOccurrence = firstOccurrence;
+            }
+        }
+        else if (!exactPlace) {
+            kept.restOrdinal = firstOrdinal;
+            kept.restOccurrence = firstOccurrence;
         }
         if (!kept.restChildless)
             push(node, true, kept.matrix, kept.restAlpha, clips, kept.restMaterial, undefined, undefined, undefined);
@@ -1145,12 +1247,11 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
             kept.parentMatrix === parentMatrix &&
             is(kept.restParentAlpha, parentAlpha) &&
             kept.restClips === inheritedClips &&
-            kept.restInherited === inheritedMaterial &&
-            kept.restOrdinal === commands.length &&
-            kept.restOccurrence === nextOccurrence;
+            kept.restInherited === inheritedMaterial;
         if (resting) {
             budget.authoring(kept.restUnits);
-            if (rest(node, kept))
+            const exactPlace = kept.restOrdinal === commands.length && kept.restOccurrence === nextOccurrence;
+            if (rest(node, kept, exactPlace))
                 return;
         }
         const primitives = state.primitives, primitiveCount = primitives.length;

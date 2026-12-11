@@ -50,20 +50,24 @@ function runs(value, source) {
             !boundary(start) ||
             !boundary(end))
             throw new EgretError('PARAGRAPH_REQUEST_INVALID');
-        const familyInput = row.fontFamilies, sizeInput = row.fontSize, colorInput = row.fillColor;
-        if (familyInput === undefined && sizeInput === undefined && colorInput === undefined)
+        const familyInput = row.fontFamilies, sizeInput = row.fontSize, colorInput = row.fillColor, hrefInput = row.href;
+        if (familyInput === undefined && sizeInput === undefined && colorInput === undefined && hrefInput === undefined)
             throw new EgretError('PARAGRAPH_REQUEST_INVALID');
         const fontFamilies = familyInput === undefined ? undefined : families(familyInput);
         const fontSize = sizeInput === undefined ? undefined : number(sizeInput, 1, 512);
         const fillColor = colorInput === undefined ? undefined : number(colorInput, 0, 0xffffff);
         if (fillColor !== undefined && !Number.isInteger(fillColor))
             throw new EgretError('PARAGRAPH_REQUEST_INVALID');
+        const href = hrefInput === undefined ? undefined : text(hrefInput, 2048);
+        if (href !== undefined && /[\u0000-\u001f\u007f]/u.test(href))
+            throw new EgretError('PARAGRAPH_REQUEST_INVALID');
         result.push(Object.freeze({
             start,
             end,
             ...(fontFamilies === undefined ? {} : { fontFamilies }),
             ...(fontSize === undefined ? {} : { fontSize }),
-            ...(fillColor === undefined ? {} : { fillColor })
+            ...(fillColor === undefined ? {} : { fillColor }),
+            ...(href === undefined ? {} : { href })
         }));
         previous = end;
     }
@@ -110,6 +114,7 @@ export function snapshotParagraphRequest(input) {
     const styled = runs(input.runs, source);
     const authoredFontSet = input.fontSet;
     const fontSet = authoredFontSet === undefined ? undefined : text(authoredFontSet, 256);
+    const shadow = textShadow(input.shadow);
     return Object.freeze({
         ...(fontSet === undefined ? {} : { fontSet }),
         text: source,
@@ -124,7 +129,55 @@ export function snapshotParagraphRequest(input) {
         ...(textAlign === undefined ? {} : { textAlign }),
         ...(maxLines === undefined ? {} : { maxLines }),
         ...(textGeometry ? { textGeometry: true } : {}),
-        ...(styled === undefined ? {} : { runs: styled })
+        ...(styled === undefined ? {} : { runs: styled }),
+        ...(shadow === undefined ? {} : { shadow })
+    });
+}
+/**
+ * A shadow with every default filled in, so that equal shadows key alike; undefined for none, and for one of alpha 0,
+ * which draws nothing. The bounds are a text raster's: each field is read once.
+ */
+function textShadow(value) {
+    if (value === undefined)
+        return undefined;
+    if (value === null || typeof value !== 'object' || Array.isArray(value))
+        throw new EgretError('PARAGRAPH_REQUEST_INVALID');
+    const record = value;
+    const colorInput = record.color, alphaInput = record.alpha, xInput = record.offsetX, yInput = record.offsetY, blurInput = record.blur;
+    const color = number(colorInput, 0, 0xffffff);
+    if (!Number.isInteger(color))
+        throw new EgretError('PARAGRAPH_REQUEST_INVALID');
+    const alpha = alphaInput === undefined ? 1 : number(alphaInput, 0, 1), offsetX = xInput === undefined ? 0 : number(xInput, -512, 512), offsetY = yInput === undefined ? 0 : number(yInput, -512, 512), blur = blurInput === undefined ? 0 : number(blurInput, 0, 128);
+    return alpha === 0 ? undefined : Object.freeze({ color, alpha, offsetX, offsetY, blur });
+}
+/**
+ * What a provider is asked to draw: the request without its links. An href changes no pixel, so it is not part of the
+ * cache key; a run that is only a link is left out. A request with a link has text geometry, from which its boxes are
+ * found.
+ */
+export function rasterParagraphRequest(request) {
+    const authored = request.runs;
+    if (authored === undefined || !authored.some(run => run.href !== undefined))
+        return request;
+    const styled = [];
+    for (const run of authored) {
+        if (run.href === undefined)
+            styled.push(run);
+        else if (run.fontFamilies !== undefined || run.fontSize !== undefined || run.fillColor !== undefined)
+            styled.push(Object.freeze({
+                start: run.start,
+                end: run.end,
+                ...(run.fontFamilies === undefined ? {} : { fontFamilies: run.fontFamilies }),
+                ...(run.fontSize === undefined ? {} : { fontSize: run.fontSize }),
+                ...(run.fillColor === undefined ? {} : { fillColor: run.fillColor })
+            }));
+    }
+    const { runs: _links, shadow, ...rest } = request;
+    return Object.freeze({
+        ...rest,
+        textGeometry: true,
+        ...(styled.length === 0 ? {} : { runs: Object.freeze(styled) }),
+        ...(shadow === undefined ? {} : { shadow })
     });
 }
 /** Own public metrics; provider memory or mutable arrays never become committed UI state. */
@@ -176,11 +229,15 @@ export function snapshotParagraphRaster(value, request) {
         if (image !== undefined && !isImageData2D(image))
             throw new Error('Invalid paragraph image');
         const offsetX = number(value.offsetX, -1048576, 1048576), offsetY = number(value.offsetY, -1048576, 1048576);
+        // A provider may draw lower than asked to fit its image limits, never higher.
+        const drawn = value.density;
+        const density = drawn === undefined ? request.density : number(drawn, Number.MIN_VALUE, request.density);
         return Object.freeze({
             metrics: owned,
             image,
             offsetX,
             offsetY,
+            density,
             ...(request.textGeometry ? { geometry: value.geometry } : {})
         });
     }

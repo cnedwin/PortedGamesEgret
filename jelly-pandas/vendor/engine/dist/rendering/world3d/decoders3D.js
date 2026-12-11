@@ -84,7 +84,8 @@ const BASIS_TARGETS = Object.freeze({
 /**
  * Turn an initialized Basis Universal transcoder module into the
  * `transcodeKtx2` option. `supports` reports which compressed formats the
- * device can sample (pass `format => renderer.supportsCompressedFormat(format)`);
+ * device can sample in the file's colour space (pass
+ * `(format, colorSpace) => renderer.supportsCompressedFormat(format, colorSpace)`);
  * the best available one is chosen, with plain RGBA as the fallback.
  */
 export function createBasisTranscoder3D(basis, supports) {
@@ -101,18 +102,19 @@ export function createBasisTranscoder3D(basis, supports) {
             if (!call(file, 'isValid'))
                 throw new World3DError('WORLD3D_INPUT_INVALID', 'ktx2: the transcoder rejected the file');
             const alpha = call(file, 'getHasAlpha') === true || call(file, 'getHasAlpha') === 1, uastc = call(file, 'isUASTC') === true || call(file, 'isUASTC') === 1;
-            // High-quality UASTC maps best onto ASTC and BC7; ETC1S is cheapest to turn into ETC.
-            const opaqueEtc = 'etc2-rgb8', order = uastc
-                ? ['astc-4x4', 'bc7', alpha ? 'etc2-rgba8' : opaqueEtc, alpha ? 'bc3' : 'bc1']
-                : [alpha ? 'etc2-rgba8' : opaqueEtc, 'bc7', 'astc-4x4', alpha ? 'bc3' : 'bc1'];
-            const format = order.find(candidate => supports(candidate)), target = BASIS_TARGETS[format ?? 'rgba8'];
-            if (!call(file, 'startTranscoding'))
-                throw new World3DError('WORLD3D_INPUT_INVALID', 'ktx2: transcoding could not start');
-            // The transfer function byte of the data format descriptor says whether colors are sRGB.
+            // The transfer function byte of the data format descriptor says whether colors are sRGB. A device may
+            // offer a format for linear data only, so the choice below asks for the file's own colour space.
             const view = new DataView(info.file.buffer, info.file.byteOffset, info.file.byteLength), descriptor = view.getUint32(48, true);
             const colorSpace = descriptor > 0 && descriptor + 15 <= info.file.byteLength && info.file[descriptor + 14] === 2
                 ? 'srgb'
                 : 'linear';
+            // High-quality UASTC maps best onto ASTC and BC7; ETC1S is cheapest to turn into ETC.
+            const opaqueEtc = 'etc2-rgb8', order = uastc
+                ? ['astc-4x4', 'bc7', alpha ? 'etc2-rgba8' : opaqueEtc, alpha ? 'bc3' : 'bc1']
+                : [alpha ? 'etc2-rgba8' : opaqueEtc, 'bc7', 'astc-4x4', alpha ? 'bc3' : 'bc1'];
+            const format = order.find(candidate => supports(candidate, colorSpace)), target = BASIS_TARGETS[format ?? 'rgba8'];
+            if (!call(file, 'startTranscoding'))
+                throw new World3DError('WORLD3D_INPUT_INVALID', 'ktx2: transcoding could not start');
             const levels = [];
             for (let level = 0; level < (format ? info.levelCount : 1); level++) {
                 const size = call(file, 'getImageTranscodedSizeInBytes', level, 0, 0, target), pixels = new Uint8Array(size);

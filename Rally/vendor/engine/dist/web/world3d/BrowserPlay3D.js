@@ -6,7 +6,7 @@
 // things that glow, lamps, and snow or rain.
 import { EgretError } from '@egret/runtime';
 import { play } from '../play.js';
-import { playPressOrigin, playSetupReady } from '../BrowserPlay.js';
+import { playPressOrigin, playSetupReady } from '../play/BrowserPlay.js';
 import { Object3D, Scene3D } from '../../rendering/world3d/Object3D.js';
 import { Mesh3D } from '../../rendering/world3d/Mesh3D.js';
 import { Camera3D, createPerspectiveCamera3D } from '../../rendering/world3d/Camera3D.js';
@@ -389,6 +389,27 @@ export const PLAY_LOOKS_3D = Object.freeze({
         fog: 0.025
     }
 });
+/** The thickest fog a look takes. At 1 a thing five units away is all but hidden; the looks given go to 0.06. */
+const THICKEST_FOG_3D = 1;
+/**
+ * The look a name or an object stands for. A look the world could not be shown by is refused with
+ * `PLAY_OPTIONS_INVALID` instead: a strength given a colour, as `light: 0x2a3550`, would light the world white, and a
+ * colour given as the thickness of the fog, as `fog: 0x233d56` where other engines take the fog's colour, would hide
+ * the whole world behind the background.
+ */
+export function chosenLook3D(given) {
+    const chosen = typeof given === 'string' ? PLAY_LOOKS_3D[given] : given;
+    if (chosen === undefined || chosen === null || typeof chosen !== 'object')
+        throw invalid("look is 'day', 'dusk', 'night', 'fog' or 'snow', or { background, sky, ground, sun, fog }");
+    for (const key of ['light', 'sunIntensity'])
+        if (chosen[key] !== undefined && !(finite(chosen[key]) && chosen[key] >= 0 && chosen[key] <= 16))
+            throw invalid(key +
+                ' is how strong the light is, 0 to 16 (night 0.22, day 0.9); its colour is ' +
+                (key === 'light' ? 'sky' : 'sun'));
+    if (chosen.fog !== undefined && !(finite(chosen.fog) && chosen.fog >= 0 && chosen.fog <= THICKEST_FOG_3D))
+        throw invalid('fog is how thick the air is, 0 to ' + THICKEST_FOG_3D + ' (a haze 0.02, a fog 0.06); its colour is background');
+    return chosen;
+}
 // This companion owns the view subscription only. A renderer may be reused after its old view retires, but
 // one cannot be attached to two live companion sessions; the caller must also stop any independently run loop.
 const attachedRenderers = new WeakMap();
@@ -759,16 +780,8 @@ export async function createPlay3DSession(options, startFlat, attach) {
     // The side the sun shines from; a look changes it.
     const sunFrom = [8, 16, 10];
     const look = (given) => {
-        const chosen = typeof given === 'string' ? PLAY_LOOKS_3D[given] : given;
-        if (chosen === undefined || chosen === null || typeof chosen !== 'object')
-            throw invalid("look is 'day', 'dusk', 'night', 'fog' or 'snow', or { background, sky, ground, sun, fog }");
+        const chosen = chosenLook3D(given);
         const hex = (value) => Number.isInteger(value) && value >= 0 && value <= 0xffffff;
-        // A strength given a colour, as 0x2a3550 for `light`, would light the world white: it is refused instead.
-        for (const key of ['light', 'sunIntensity'])
-            if (chosen[key] !== undefined && !(finite(chosen[key]) && chosen[key] >= 0 && chosen[key] <= 16))
-                throw invalid(key +
-                    ' is how strong the light is, 0 to 16 (night 0.22, day 0.9); its colour is ' +
-                    (key === 'light' ? 'sky' : 'sun'));
         if (hex(chosen.background)) {
             scene.background = linearColor3D(chosen.background);
             if (scene.fog !== undefined)
@@ -947,7 +960,21 @@ export async function createPlay3DSession(options, startFlat, attach) {
             aim[0] = aim[1] = aim[2] = 0;
             shakeLeft = 0;
             shaken[0] = shaken[1] = shaken[2] = 0;
-            cleanUp([...leaving.map(thing => () => thing.leave()), ...unlit.map(lamp => () => lamp.leave())]);
+            cleanUp([
+                ...leaving.map(thing => () => thing.leave()),
+                ...unlit.map(lamp => () => lamp.leave()),
+                // What the game added to the scene itself (a terrain, water, trails, particles, its own lights) goes with the
+                // round, as everything in the world of a 2D game does. The camera, the light of the day, the weather and the
+                // pieces of a burst stay. It is taken out, not disposed: its geometry and materials are the game's to reuse.
+                () => {
+                    const kept = new Set([eye, sky, sun, ...pieces.map(piece => piece.thing.node)]);
+                    if (falling !== undefined)
+                        kept.add(falling);
+                    for (const node of [...scene.children])
+                        if (!kept.has(node))
+                            scene.removeChild(node);
+                }
+            ]);
         }
         finally {
             clearing = false;

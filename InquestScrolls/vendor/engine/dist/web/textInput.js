@@ -1,2 +1,2 @@
 // SPDX-License-Identifier: Apache-2.0
-export { createBrowserTextInput } from './BrowserTextInput.js';
+export { createBrowserTextInput } from './text/BrowserTextInput.js';

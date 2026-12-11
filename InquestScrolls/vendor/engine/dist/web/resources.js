@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { requireManifestByteSource } from './ManifestByteSource.js';
-import { createManifestPngTextureProvider } from './BrowserTextureProvider.js';
+import { requireManifestByteSource } from './resources/ManifestByteSource.js';
+import { createManifestPngTextureProvider } from './resources/BrowserTextureProvider.js';
 import { EgretError } from '@egret/runtime';
 import { createContentLoader } from '@egret/engine/resources';
-import { createManifestByteSource } from './ManifestByteSource.js';
-export { createManifestByteSource } from './ManifestByteSource.js';
+import { createManifestByteSource } from './resources/ManifestByteSource.js';
+export { createManifestByteSource } from './resources/ManifestByteSource.js';
 /** Source authentication precedes every caller-controlled options read. */
 export function createManifestTextureProvider(source, options) {
     const owner = requireManifestByteSource(source);
@@ -92,4 +92,4 @@ export function createManifestContentLoader(engine, manifest, options) {
     });
     return facade;
 }
-export { createManifestFontContentLoader } from './ManifestFontContentLoader.js';
+export { createManifestFontContentLoader } from './resources/ManifestFontContentLoader.js';

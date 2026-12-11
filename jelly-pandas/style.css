@@ -3,6 +3,8 @@
 html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
 body{position:relative;user-select:none;-webkit-user-select:none}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;z-index:0}
+/* Keep the keyboard focus ring visible against the dark overlay on every platform. */
+.egret-world3d-overlay:focus-visible{outline:1px solid #fff;outline-offset:-1px}
 /* Only used if the engine itself could not be opened; once it exists, Retry is native UI. */
 #error{position:fixed;inset:0;display:grid;place-items:center;padding:28px;z-index:9;background:#241637;color:#fff6e4;text-align:center}
 #error[hidden]{display:none}

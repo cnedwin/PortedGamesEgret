@@ -81,7 +81,7 @@ test('a locked early realm is explorable but exposes no settlement or warfare or
 
 test('all stationary pages compile to engine-valid responsive variants', async()=>{
   const {compile,SKIN}=await import('../src/ui/native-kit.mjs');
-  const {checkView,planView}=await import('../vendor/engine/dist/web/view.js');
+  const {checkView,planView}=await import('@egret/engine/ui/view');
   const ctx=context();
   for(const page of ['seat','disciples','arts','world','battle','chronicle','saves','title','prologue','sects','legacy']){
     ctx.ui.page=page;
@@ -100,7 +100,7 @@ test('all stationary pages compile to engine-valid responsive variants', async()
 
 test('every paged sub-screen and active battle keep the same semantic names on rotation',async()=>{
   const {compile,SKIN}=await import('../src/ui/native-kit.mjs');
-  const {checkView,planView}=await import('../vendor/engine/dist/web/view.js');
+  const {checkView,planView}=await import('@egret/engine/ui/view');
   const {createBattle}=await import('../src/core/battle.mjs');
   const ctx=context();
   const cases=[
@@ -190,7 +190,7 @@ test('dynamic English summaries preserve actual date, requirement and rewards',a
 // the fixed scene tools must never be covered by the right command card.
 test('notched landscape leaves scene tools clear of the command card', async () => {
   const {compile,SKIN}=await import('../src/ui/native-kit.mjs');
-  const {planView}=await import('../vendor/engine/dist/web/view.js');
+  const {planView}=await import('@egret/engine/ui/view');
   for(const [width,height,inset,form] of [[852,393,59,'phone'],[873,325,0,'phone'],[1024,768,0,'tablet']]){
     for(const partial of [{page:'seat',seatTab:'recruit'},{page:'world',map3d:true},{page:'world',map3d:false}]){
       const ctx=context(partial.page); Object.assign(ctx.ui,partial);

@@ -229,10 +229,10 @@ tally {"siegeWon":580,"ratio":12790.834146808944,"taken":692,"takenNeutral":55,"
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `af03b682886e407a87964d663ba1aec5f21f50b3`，由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口：`@egret/engine`、`@egret/engine/web/kit`、`@egret/engine/kit`、`@egret/engine/audio`、`@egret/engine/web/audio`、`@egret/engine/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/play`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/ui/testing`、`@egret/engine/web/semantics`、`@egret/engine/web/gestures`、`@egret/engine/paragraph`、`@egret/engine/web/paragraph`、`@egret/engine/web/view`（原生布局测试）。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `34e9fa8378aec88e5e8ca83a875cad48564562c9`（v7.2.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口：`@egret/engine`、`@egret/engine/web/kit`、`@egret/engine/kit`、`@egret/engine/audio`、`@egret/engine/web/audio`、`@egret/engine/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/play`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/ui/testing`、`@egret/engine/web/semantics`、`@egret/engine/web/gestures`、`@egret/engine/paragraph`、`@egret/engine/web/paragraph`、`@egret/engine/web/view`（原生布局测试）。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`af03b682886e407a87964d663ba1aec5f21f50b3`, copied by the engine's `tools/vendor-game.mjs`; see
+`34e9fa8378aec88e5e8ca83a875cad48564562c9` (v7.2.1), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md). Entries used are listed above.
 
 ```sh

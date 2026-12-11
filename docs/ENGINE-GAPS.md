@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (22 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-25 个游戏、298 条笔记：未解决 79，部分解决 26，游戏侧绕过 19，已写入文档 43，已解决 131。
+25 个游戏、298 条笔记：未解决 77，部分解决 26，游戏侧绕过 19，已写入文档 43，已解决 133。
 
-298 notes from 25 games: 79 open, 26 partly resolved, 19 worked around in the game, 43 documented, 131 resolved.
+298 notes from 25 games: 77 open, 26 partly resolved, 19 worked around in the game, 43 documented, 133 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -14,10 +14,7 @@ Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games
 
 Refresh the engine copy (the engine's `tools/vendor-game.mjs`), take the workaround out, check the game again, then change the note's status. "In the copy" means the game's present copy already has the fix; `node vendor/egret.mjs notes` in the game's folder lists these too.
 
-| 笔记 · Note | Topic | 引擎 · Engine | 副本里有 · In the copy | 绕过代码 · Workaround | 引擎做了什么 · What the engine did |
-|---|---|---|:-:|---|---|
-| LubanBridge#5 `web/input` 的鼠标输入只认左键 · The mouse input of `web/input` knows only the left button | `mouse-right-button` | resolved  |  | `src/view/build.mjs` | createGestures of @egret/engine/web/gestures tells a still press of the mouse's secondary button to onSecondaryTap, and no mouse press but one of the primary button makes a tap, double tap, long press, drag, swipe or pinch, so a right click no longer counts as a tap. The page's context menu is the game's to stop on its canvas; createMouseInput keeps its primary-button contract. |
-| Rally#6 原生按钮拖出后释放仍激活 · Native action activates on release outside | `action-control-outside-release` | resolved #545 | ✔ | `src/ui/race-touch.mjs`, `src/ui/kit.mjs` | createActionControl takes activation: 'releaseInside', which activates only when the captured contact ends inside the target's authored hitArea, or 'tap', which also needs the press to stay within tapTolerance. capturedRelease stays the documented default, so holds keep their contact. |
+（没有 · None）
 
 ## 2. 两个以上游戏遇到的未解决缺口：在引擎里修 · Open faults that two or more games met: fix them in the engine
 
@@ -147,28 +144,28 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 
 | 游戏 · Game | 笔记 · Notes | 未解决 · Open | 部分 · Partly | 绕过 · Worked around | 文档 · Documented | 已解决 · Resolved | 引擎已解决待去掉 · To take out | 引擎副本 · Engine pin |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
-| [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `af03b68` |
-| [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `af03b68` |
-| [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `af03b68` |
-| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 10 | 9 | 0 | 0 | 0 | 1 | 0 | `af03b68` |
-| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 3 | 3 | 0 | 2 | 9 | 0 | `af03b68` |
-| [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `af03b68` |
-| [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 10 | 3 | 2 | 0 | 0 | 5 | 0 | `af03b68` |
-| [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `af03b68` |
-| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 13 | 2 | 1 | 3 | 2 | 5 | 0 | `af03b68` |
-| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `af03b68` |
-| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 6 | 4 | 0 | 1 | 1 | 0 | 1 | `af03b68` |
-| [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `af03b68` |
-| [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `af03b68` |
-| [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `af03b68` |
-| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `af03b68` |
+| [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `34e9fa8` |
+| [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `34e9fa8` |
+| [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `34e9fa8` |
+| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 10 | 9 | 0 | 0 | 0 | 1 | 0 | `34e9fa8` |
+| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 3 | 3 | 0 | 2 | 9 | 0 | `34e9fa8` |
+| [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `34e9fa8` |
+| [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 10 | 3 | 2 | 0 | 0 | 5 | 0 | `34e9fa8` |
+| [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `34e9fa8` |
+| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 13 | 2 | 1 | 3 | 2 | 5 | 0 | `34e9fa8` |
+| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `34e9fa8` |
+| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 6 | 3 | 0 | 1 | 1 | 1 | 0 | `34e9fa8` |
+| [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `34e9fa8` |
+| [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `34e9fa8` |
+| [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `34e9fa8` |
+| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `34e9fa8` |
 | [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `34e9fa8` |
-| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 15 | 1 | 1 | 3 | 4 | 0 | `af03b68` |
-| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `af03b68` |
-| [Rally](../Rally/ENGINE-NOTES.md) | 7 | 4 | 0 | 0 | 2 | 1 | 1 | `af03b68` |
-| [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `af03b68` |
-| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `af03b68` |
-| [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `af03b68` |
-| [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `af03b68` |
-| [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 7 | 1 | 0 | 7 | 18 | 0 | `af03b68` |
-| [Wulin](../Wulin/ENGINE-NOTES.md) | 13 | 3 | 3 | 0 | 0 | 7 | 0 | `af03b68` |
+| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 15 | 1 | 1 | 3 | 4 | 0 | `34e9fa8` |
+| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `34e9fa8` |
+| [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `34e9fa8` |
+| [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `34e9fa8` |
+| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `34e9fa8` |
+| [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `34e9fa8` |
+| [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `34e9fa8` |
+| [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 7 | 1 | 0 | 7 | 18 | 0 | `34e9fa8` |
+| [Wulin](../Wulin/ENGINE-NOTES.md) | 13 | 3 | 3 | 0 | 0 | 7 | 0 | `34e9fa8` |

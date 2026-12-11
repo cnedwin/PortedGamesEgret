@@ -180,7 +180,7 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 
 - 湖面倒影每三帧才更新一次，快速转弯时倒影会略微滞后。 · The lake's reflection updates every third frame, so it lags a little in fast turns.
 - 2026-11-27 自动品质验收更新（[QUALITY.md](QUALITY.md)）：15/16 通过，仅 F1 在 SwiftShader 软件渲染下为 p95 1509.8 ms（13帧；3D 赛道的无显卡耗时），不可作为真机帧率。PC RTX 5090 同引擎旧/新 UI 的整圈 p95 都为 4.3 ms。 · Automated quality: 15/16; F1 remains 1509.8 ms (13 frames) in SwiftShader software rendering, not physical GPU performance; on the RTX 5090 PC, the old and native UI each measured 4.3 ms p95 during a full lap.
-- 原生一次性控件拖出后松手的激活策略、按钮语义按住状态（[ENGINE-NOTES](ENGINE-NOTES.md) 5–6）。 · Release-outside activation policy and semantic held-button state (items 5–6).
+- 按钮语义的按住状态（[引擎笔记第 5 条](ENGINE-NOTES.md)）。 · Semantic held-button state ([engine note 5](ENGINE-NOTES.md)).
 
 ## 已解决 · Solved
 
@@ -216,9 +216,9 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 
 ## 引擎副本 · Engine copy
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `af03b682886e407a87964d663ba1aec5f21f50b3`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `34e9fa8378aec88e5e8ca83a875cad48564562c9`（v7.2.1），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `af03b682886e407a87964d663ba1aec5f21f50b3`; see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `34e9fa8378aec88e5e8ca83a875cad48564562c9` (v7.2.1); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
 
 官方生成命令（从引擎 8ef4cf3a 的检出目录运行，入口以 SOURCE.md 为准）：
 

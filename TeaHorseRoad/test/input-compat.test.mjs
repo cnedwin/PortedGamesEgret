@@ -5,7 +5,7 @@ import '../vendor/node-register.mjs';
 const { createDriveInput } = await import('../src/play/input.mjs');
 const { createEngine, Sprite } = await import('@egret/engine');
 const { createActionControl } = await import('@egret/engine/ui');
-const { createBrowserPointerInput } = await import('../vendor/engine/dist/web/BrowserPointerInput.js');
+const { createBrowserPointerInput } = await import('../vendor/engine/dist/web/pointer.js');
 
 function browserWithNavigator(navigator = {}) {
   const eventTarget = new EventTarget();

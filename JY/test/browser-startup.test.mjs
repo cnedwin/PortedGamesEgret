@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { access, readFile } from 'node:fs/promises';
+import { access, readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
+import { basename } from 'node:path';
 import { makeGameImports, musicPackages, shippedGameFile } from '../src/browser-imports.mjs';
 import { startupModules } from '../src/browser-startup-modules.mjs';
 
@@ -43,5 +44,30 @@ test('hosted and local launchers resolve the generated engine closure and music 
   for (const [specifier, file] of Object.entries(map.imports)) {
     assert.equal(imports[specifier], file.slice(2));
     await access(new URL('../' + imports[specifier], import.meta.url));
+  }
+});
+
+test('the hosted engine identity hashes all three shipped renderer modules', async () => {
+  const { createPackFetch } = await import('../browser/pack-api.mjs');
+  const { createHash } = await import('node:crypto');
+  const serve = await createPackFetch(
+    { paths: [], read: async () => undefined },
+    { config: {}, roles: [{}], scenes: [] },
+    async url => new Response(await readFile(url))
+  );
+  const response = await serve('/api/engine');
+  assert.equal(response.status, 200);
+  const identity = await response.json();
+  const source = await readFile(new URL('../vendor/SOURCE.md', import.meta.url), 'utf8');
+  assert.equal(identity.revision, source.match(/[a-f0-9]{40}/)[0]);
+  const root = new URL('../vendor/engine/dist/', import.meta.url);
+  const modules = await readdir(root, { recursive: true });
+  for (const [key, file] of Object.entries({
+    webgl2HostSha256: 'WebGL2Host.js', world3dGltfSha256: 'Gltf3D.js', world3dRendererSha256: 'WebGL2Renderer3D.js',
+  })) {
+    const matches = modules.filter(path => basename(path) === file);
+    assert.equal(matches.length, 1, file);
+    const bytes = await readFile(new URL(matches[0], root));
+    assert.equal(identity[key], createHash('sha256').update(bytes).digest('hex'));
   }
 });

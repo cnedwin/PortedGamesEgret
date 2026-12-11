@@ -165,8 +165,8 @@ The tests check the road (its length, grades, the order of stations and ambushes
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `af03b682886e407a87964d663ba1aec5f21f50b3`，包含 Safari 负数触点修复。引擎仓库的 `tools/vendor-game.mjs` 生成副本，来源和入口见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `34e9fa8378aec88e5e8ca83a875cad48564562c9`（v7.2.1），包含 Safari 负数触点修复。引擎仓库的 `tools/vendor-game.mjs` 生成副本，来源和入口见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The copy includes the signed Safari pointer fix in [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `af03b682886e407a87964d663ba1aec5f21f50b3`. The engine's `tools/vendor-game.mjs` generates the copy. [Engine source and entry points](vendor/SOURCE.md)
+The copy includes the signed Safari pointer fix in [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `34e9fa8378aec88e5e8ca83a875cad48564562c9` (v7.2.1). The engine's `tools/vendor-game.mjs` generates the copy. [Engine source and entry points](vendor/SOURCE.md)
 
 入口 · Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/webgpu/world3d`, `@egret/engine/bitmapfont`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/web/semantics`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/web/game`, `@egret/engine/web/video`, `@egret/engine/web/gamepad`, `@egret/engine/input/gamepad`, `@egret/engine/text`, `@egret/engine/web/text`.

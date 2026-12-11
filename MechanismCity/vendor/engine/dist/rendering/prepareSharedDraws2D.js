@@ -1,10 +1,63 @@
 import { isImageData2D, isSharedGeometry2D, isSharedMaterial2D, isTexturedGeometry2D } from '@egret/contracts';
-import { prepareEffects2D } from './sharedEffects2D.js';
+import { fitEffectTargets2D, prepareEffects2D } from './sharedEffects2D.js';
 import { Preparation, coordinate, clipPolygon2D, finishPolygonWinding2D } from './prepareRectangles2D.js';
 import { TexturedPreparationBudget2D } from './texturedPreparationBudget2D.js';
 import { noteOwnedPreparationFailure } from './ownedPreparationFailure2D.js';
 import { decodeSharedSRGBByte, sharedBlendSpace2D, sharedPageChainBytes2D, sharedPageLevels2D } from './sharedColor2D.js';
 import { expandSharedContainedQuad2D, writeSharedContainedQuad2D } from './sharedContainedQuad2D.js';
+const copySharedGeometry = isSharedGeometry2D[Symbol.for('egret.contracts.sharedGeometry2D.copy')];
+// Synchronous mesh preparation scratch; capped at 4,096 retained vertices (180 KiB) + 12,288 indices (24 KiB).
+const MAX_RETAINED_MESH_VERTICES = 4096;
+const MAX_RETAINED_MESH_INDICES = 12288;
+let sharedMeshVertices = {
+    capacity: 0,
+    positions: new Float32Array(0),
+    uvs: new Float32Array(0),
+    lightColors: new Float32Array(0),
+    darkColors: new Float32Array(0)
+};
+let sharedMeshIndices = new Uint16Array(0);
+function scratchSharedMesh(vertexCount, indexCount) {
+    let vertices = sharedMeshVertices;
+    if (vertexCount > vertices.capacity) {
+        if (vertexCount <= MAX_RETAINED_MESH_VERTICES) {
+            const capacity = Math.min(MAX_RETAINED_MESH_VERTICES, Math.max(64, 1 << (32 - Math.clz32(vertexCount - 1))));
+            vertices = sharedMeshVertices = {
+                capacity,
+                positions: new Float32Array(capacity * 2),
+                uvs: new Float32Array(capacity * 2),
+                lightColors: new Float32Array(capacity * 4),
+                darkColors: new Float32Array(capacity * 3)
+            };
+        }
+        else {
+            vertices = {
+                capacity: vertexCount,
+                positions: new Float32Array(vertexCount * 2),
+                uvs: new Float32Array(vertexCount * 2),
+                lightColors: new Float32Array(vertexCount * 4),
+                darkColors: new Float32Array(vertexCount * 3)
+            };
+        }
+    }
+    let indices = sharedMeshIndices;
+    if (indexCount > indices.length) {
+        if (indexCount <= MAX_RETAINED_MESH_INDICES) {
+            const capacity = Math.min(MAX_RETAINED_MESH_INDICES, Math.max(192, 1 << (32 - Math.clz32(indexCount - 1))));
+            indices = sharedMeshIndices = new Uint16Array(capacity);
+        }
+        else {
+            indices = new Uint16Array(indexCount);
+        }
+    }
+    return {
+        positions: vertices.positions,
+        uvs: vertices.uvs,
+        lightColors: vertices.lightColors,
+        darkColors: vertices.darkColors,
+        indices
+    };
+}
 export class SharedPreparationError extends Error {
     reason;
     constructor(reason) {
@@ -76,8 +129,8 @@ export function sharedUVDomain(draw, frame) {
     const region = draw.region, page = frame.pages[draw.pageIndex].source, material = draw.material;
     const width = material.samplingDomain === 'page' ? page.width : region.logicalWidth;
     const height = material.samplingDomain === 'page' ? page.height : region.logicalHeight;
-    const periodic = material.samplingDomain === 'page' &&
-        (material.addressU !== 'clamp-to-edge' || material.addressV !== 'clamp-to-edge');
+    // A page or a region that repeats is placed by the fraction of a coordinate, which holds to fewer texels.
+    const periodic = material.addressU !== 'clamp-to-edge' || material.addressV !== 'clamp-to-edge';
     return { width, height, limit: periodic ? 8192 : 1048576 };
 }
 /** Check one corner using the resolved draw domain and f32 preparation without clamping or wrapping authored UVs. */
@@ -740,25 +793,40 @@ function prepareSharedGeometry(frame, width, height, options, retention, engineO
             uvDomain = sharedUVDomain({ region, material, pageIndex }, frame);
             if (command.kind === 'mesh') {
                 const g = frame.geometries[command.geometryIndex], shared = isSharedGeometry2D(g);
+                let indices, positions, uvs, lightColors, darkColors;
+                const target = shared && copySharedGeometry !== undefined ? scratchSharedMesh(g.vertexCount, g.indexCount) : undefined;
+                if (target !== undefined && copySharedGeometry(g, target)) {
+                    indices = target.indices;
+                    positions = target.positions;
+                    uvs = target.uvs;
+                    lightColors = target.lightColors;
+                    darkColors = target.darkColors;
+                }
+                else {
+                    indices = g.indices;
+                    positions = g.positions;
+                    uvs = g.uvs;
+                    lightColors = g.lightColors;
+                    darkColors = shared ? g.darkColors : undefined;
+                }
+                const vertex = (n) => {
+                    const p = 2 * n, c = 4 * n, d = 3 * n;
+                    return {
+                        x: coordinate(positions[p]),
+                        y: coordinate(positions[p + 1]),
+                        u: uv(uvs[p]),
+                        v: uv(uvs[p + 1]),
+                        r: unit(lightColors[c]),
+                        g: unit(lightColors[c + 1]),
+                        b: unit(lightColors[c + 2]),
+                        a: unit(lightColors[c + 3]),
+                        dr: darkColors !== undefined ? unit(darkColors[d]) : 0,
+                        dg: darkColors !== undefined ? unit(darkColors[d + 1]) : 0,
+                        db: darkColors !== undefined ? unit(darkColors[d + 2]) : 0
+                    };
+                };
                 for (let i = 0; i < g.indexCount; i += 3) {
-                    const points = [];
-                    for (let k = 0; k < 3; k++) {
-                        const n = g.indices[i + k], p = 2 * n, c = 4 * n, d = 3 * n;
-                        points.push({
-                            x: coordinate(g.positions[p]),
-                            y: coordinate(g.positions[p + 1]),
-                            u: uv(g.uvs[p]),
-                            v: uv(g.uvs[p + 1]),
-                            r: unit(g.lightColors[c]),
-                            g: unit(g.lightColors[c + 1]),
-                            b: unit(g.lightColors[c + 2]),
-                            a: unit(g.lightColors[c + 3]),
-                            dr: shared ? unit(g.darkColors[d]) : 0,
-                            dg: shared ? unit(g.darkColors[d + 1]) : 0,
-                            db: shared ? unit(g.darkColors[d + 2]) : 0
-                        });
-                    }
-                    accept(points);
+                    accept([vertex(indices[i]), vertex(indices[i + 1]), vertex(indices[i + 2])]);
                 }
             }
             else {
@@ -841,7 +909,7 @@ function prepareSharedGeometry(frame, width, height, options, retention, engineO
     retention?.commit();
     // The region table is uploaded with the frame: 48 bytes for each of its regions.
     return {
-        effects,
+        effects: fitEffectTargets2D(effects, entries, width, height),
         frame,
         width,
         height,

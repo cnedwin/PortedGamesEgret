@@ -7,7 +7,7 @@ import { createTexture, isTexture } from '../Texture.js';
 import { beginParagraphCacheCreation, commitParagraphCacheLifetime, requireAssetManagerOwner } from '../assetManagerOwnerState.js';
 import { commitBinding } from '../ownership.js';
 import { createParagraphNode } from './Paragraph.js';
-import { snapshotParagraphRequest, snapshotParagraphRaster } from './request.js';
+import { rasterParagraphRequest, snapshotParagraphRequest, snapshotParagraphRaster } from './request.js';
 import { snapshotParagraphTextGeometry } from './geometry.js';
 const states = new WeakMap();
 // Preserve the small default for ordinary games. Rich, materialized management
@@ -108,7 +108,8 @@ function checkFontSet(s, request) {
 async function acquire(input, options = {}) {
     const s = stateOf(this);
     live(s);
-    const request = snapshotParagraphRequest(input), signal = options.signal;
+    // The provider draws, and the key names, the request without its links.
+    const request = rasterParagraphRequest(snapshotParagraphRequest(input)), signal = options.signal;
     live(s);
     if (signal?.aborted)
         throw new EgretError('PARAGRAPH_CANCELLED', { cause: signal.reason });
@@ -116,7 +117,8 @@ async function acquire(input, options = {}) {
     if ((request.textAlign !== undefined && !s.supportsTextAlign) ||
         (request.maxLines !== undefined && !s.supportsMaxLines) ||
         (request.textGeometry && !s.supportsTextGeometry) ||
-        (request.runs !== undefined && !s.supportsStyledRuns))
+        (request.runs !== undefined && !s.supportsStyledRuns) ||
+        (request.shadow !== undefined && !s.supportsShadow))
         throw new EgretError('PARAGRAPH_FEATURE_UNSUPPORTED');
     checkFontSet(s, request);
     if (s.slots.reduce((total, slot) => total + slot.callers, 0) >= 256)
@@ -214,13 +216,14 @@ export function createParagraphCache(assets, options) {
         if (capabilities !== undefined &&
             (capabilities === null || typeof capabilities !== 'object' || Array.isArray(capabilities)))
             throw new EgretError('PARAGRAPH_PROVIDER_INVALID');
-        const textAlign = capabilities?.textAlign, maxLines = capabilities?.maxLines, textGeometry = capabilities?.textGeometry, styledRuns = capabilities?.styledRuns;
+        const textAlign = capabilities?.textAlign, maxLines = capabilities?.maxLines, textGeometry = capabilities?.textGeometry, styledRuns = capabilities?.styledRuns, shadow = capabilities?.shadow;
         if ((textAlign !== undefined && typeof textAlign !== 'boolean') ||
             (maxLines !== undefined && typeof maxLines !== 'boolean') ||
             (textGeometry !== undefined && typeof textGeometry !== 'boolean') ||
-            (styledRuns !== undefined && typeof styledRuns !== 'boolean'))
+            (styledRuns !== undefined && typeof styledRuns !== 'boolean') ||
+            (shadow !== undefined && typeof shadow !== 'boolean'))
             throw new EgretError('PARAGRAPH_PROVIDER_INVALID');
-        const supportsTextAlign = textAlign === true, supportsMaxLines = maxLines === true, supportsTextGeometry = textGeometry === true, supportsStyledRuns = styledRuns === true;
+        const supportsTextAlign = textAlign === true, supportsMaxLines = maxLines === true, supportsTextGeometry = textGeometry === true, supportsStyledRuns = styledRuns === true, supportsShadow = shadow === true;
         const fontSets = capabilities?.fontSets, hasFontSet = fontSets === true ? provider.hasFontSet : undefined;
         if ((fontSets !== undefined && typeof fontSets !== 'boolean') ||
             (fontSets === true && typeof hasFontSet !== 'function'))
@@ -250,6 +253,7 @@ export function createParagraphCache(assets, options) {
             supportsMaxLines,
             supportsTextGeometry,
             supportsStyledRuns,
+            supportsShadow,
             maxGeometryBytes,
             geometryBytes: 0,
             slots,
@@ -306,7 +310,12 @@ export function createParagraphCache(assets, options) {
                             : undefined;
                         const geometryBytes = geometry?.storageBytes ?? 0;
                         const bytes = image.width * image.height * 4;
+                        const density = prepared.density ?? request.density;
                         evictFor(s, bytes, geometryBytes, slot);
+                        // An image drawn at a lower density than requested is told; the check below observes any close an
+                        // observer makes.
+                        if (prepared.image !== undefined && density !== request.density)
+                            owner.context.report({ code: 'PARAGRAPH_DENSITY_REDUCED', phase: 'assets', severity: 'warning' });
                         live(s);
                         if (context.signal.aborted || slot.key !== key)
                             throw new EgretError('PARAGRAPH_CANCELLED');
@@ -318,7 +327,7 @@ export function createParagraphCache(assets, options) {
                                 metrics: prepared.metrics,
                                 offsetX: prepared.offsetX,
                                 offsetY: prepared.offsetY,
-                                density: request.density,
+                                density,
                                 ...(geometry ? { geometry } : {})
                             })
                         };

@@ -5,7 +5,7 @@
 // with outward normals, like the basic primitives.
 import { World3DError, requireCount3D, requireFinite3D, requirePositive3D } from './core3D.js';
 import { Curve3D, Shape3D, signedArea2D, triangulateShape3D } from './Curves3D.js';
-import { Attribute3D, Geometry3D, createGeometry3D } from './Geometry3D.js';
+import { Attribute3D, Geometry3D, createGeometry3D, createIndexArray3D } from './Geometry3D.js';
 import { mat3NormalFromMat4 } from './math3D.js';
 const MAX_SEGMENTS = 2048;
 function count(value, fallback, min, field) {
@@ -515,11 +515,7 @@ export function mergeGeometries3D(geometries, useGroups = false) {
         out.setAttribute(name, new Attribute3D(data, model.itemSize, model.normalized));
     }
     let vertexOffset = 0, drawOffset = 0;
-    const index = first.index
-        ? vertexTotal > 65535
-            ? new Uint32Array(indexTotal)
-            : new Uint16Array(indexTotal)
-        : undefined;
+    const index = first.index ? createIndexArray3D(vertexTotal, indexTotal) : undefined;
     for (const geometry of geometries) {
         const vertices = geometry.getAttribute('position').count, source = geometry.index?.data, drawCount = source ? source.length : vertices;
         if (index && source)
@@ -566,7 +562,7 @@ export function mergeVertices3D(geometry, tolerance = 1e-4) {
         });
         out.setAttribute(name, new Attribute3D(data, size, attribute.normalized));
     }
-    const index = kept.length > 65535 ? new Uint32Array(total) : new Uint16Array(total);
+    const index = createIndexArray3D(kept.length, total);
     for (let i = 0; i < total; i++)
         index[i] = remap[source ? source[i] : i];
     out.setIndex(index);

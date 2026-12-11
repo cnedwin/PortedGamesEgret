@@ -1,5 +1,11 @@
 export const musicPackages = ['spessasynth_lib', 'spessasynth_core', 'fflate', 'stb-vorbis'];
 export const enginePackages = ['engine', 'runtime', 'contracts', 'robust-predicates'];
+// Both /api/engine implementations fingerprint the same shipped renderer files.
+export const engineIdentityFiles = {
+  webgl2HostSha256: 'engine/dist/web/webgl2/WebGL2Host.js',
+  world3dGltfSha256: 'engine/dist/rendering/world3d/Gltf3D.js',
+  world3dRendererSha256: 'engine/dist/web/world3d/WebGL2Renderer3D.js',
+};
 const rules = new Set(['cifa-opening', 'cifa-trainer', 'cifa-recruit', 'cifa-game',
   'game-events', 'kys-navigation', 'classic-battle', 'battle-progression'].map(name => name + '.mjs'));
 

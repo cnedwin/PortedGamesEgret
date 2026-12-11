@@ -15,7 +15,8 @@ async function setup(t, enabled = true) {
   const scope = engine.createScope();
   const pointer = createPointerInput({ engine, scope, width: 360, height: 100, capacity: 8 });
   const buttons = {}, targets = {}, locations = {}, commands = [];
-  const host = { pointer, scope, metrics: () => ({ scale: 1 }) };
+  const metrics = { scale: 1 };
+  const host = { pointer, scope, metrics: () => metrics };
   for (const [index, name] of ['left', 'right', 'drift', 'brake', 'item', 'pause'].entries()) {
     const target = scope.use(new DisplayObjectContainer());
     target.x = index * 60;
@@ -47,7 +48,7 @@ async function setup(t, enabled = true) {
     browser.dispatchEvent(event);
   };
   t.after(async () => { input.dispose(); pointer.dispose(); await engine.dispose(); });
-  return { input, buttons, targets, setEnabled, browser, page, devices, begin, move, end, cancel, locations, commands, key };
+  return { input, buttons, targets, setEnabled, browser, page, devices, begin, move, end, cancel, locations, commands, key, metrics };
 }
 
 test('native Drift stays with its owner outside the control while Left holds separately', async t => {
@@ -137,13 +138,17 @@ test('second-finger pause activates on deliberate release while steering remains
 });
 
 test('native pause rejects canceled, outside and swiped contacts', async t => {
-  const { begin, end, move, cancel, locations, commands } = await setup(t);
+  const { begin, end, move, cancel, locations, commands, metrics } = await setup(t);
   cancel(begin('pause', 1));
   end(begin('pause', 2, 301), 299, 24);
   const swipe = begin('pause', 3);
   move(swipe, locations.pause - 20, 24); end(swipe, locations.pause, 24);
   assert.deepEqual(commands, []);
-  end(begin('pause', 4), locations.pause, 24);
+  // After a resize, the same control still accepts 12 CSS pixels of travel and rejects more.
+  metrics.scale = 2;
+  end(begin('pause', 4), locations.pause + 7, 24);
+  assert.deepEqual(commands, []);
+  end(begin('pause', 5), locations.pause + 6, 24);
   assert.deepEqual(commands, ['pause']);
 });
 

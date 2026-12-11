@@ -3,6 +3,7 @@
 // or an opaque host image (ImageBitmap, canvas, video) that only a backend
 // interprets, which keeps this module DOM-free.
 import { Resource3D, World3DError, requireCount3D } from './core3D.js';
+import { cubeFaceDirection3D } from './cubeFace3D.js';
 /** The largest texture edge and size. */
 export const TEXTURE3D_LIMITS = Object.freeze({ maxEdge: 8192, maxBytes: 268435456 });
 /** Bytes per 4x4 block of each compressed format. */
@@ -33,8 +34,13 @@ function checkSource(source) {
         if (block === undefined)
             throw new World3DError('WORLD3D_INPUT_INVALID', 'compressed format');
         let width = requireCount3D(source.width, 'texture width', TEXTURE3D_LIMITS.maxEdge), height = requireCount3D(source.height, 'texture height', TEXTURE3D_LIMITS.maxEdge);
-        if (width === 0 || height === 0 || source.levels.length === 0 || source.levels.length > 14)
+        // A chain ends at its 1x1 level: a texture has no level past it on any device.
+        if (width === 0 ||
+            height === 0 ||
+            source.levels.length === 0 ||
+            source.levels.length > 1 + Math.floor(Math.log2(Math.max(width, height))))
             throw new World3DError('WORLD3D_INPUT_INVALID', 'compressed levels');
+        // Every level stores whole 4x4 blocks, so a level of 2x2 or 1x1 texels still holds one block.
         for (const level of source.levels) {
             if (!(level instanceof Uint8Array) || level.byteLength !== Math.ceil(width / 4) * Math.ceil(height / 4) * block)
                 throw new World3DError('WORLD3D_INPUT_INVALID', 'compressed level size');
@@ -217,6 +223,7 @@ export function createGradientCubeTexture3D(zenith, horizon, ground, size = 32) 
         horizon = bytes(horizon);
         ground = bytes(ground);
     }
+    const direction = [0, 0, 0];
     const faces = [];
     for (let face = 0; face < 6; face++) {
         const data = new Uint8Array(edge * edge * 4);
@@ -224,37 +231,8 @@ export function createGradientCubeTexture3D(zenith, horizon, ground, size = 32) 
             for (let x = 0; x < edge; x++) {
                 // Texel center on the cube surface, following the OpenGL cube-map face layout.
                 const s = ((x + 0.5) / edge) * 2 - 1, t = ((y + 0.5) / edge) * 2 - 1;
-                let dx = 0, dy = 0, dz = 0;
-                if (face === 0) {
-                    dx = 1;
-                    dy = -t;
-                    dz = -s;
-                }
-                else if (face === 1) {
-                    dx = -1;
-                    dy = -t;
-                    dz = s;
-                }
-                else if (face === 2) {
-                    dx = s;
-                    dy = 1;
-                    dz = t;
-                }
-                else if (face === 3) {
-                    dx = s;
-                    dy = -1;
-                    dz = -t;
-                }
-                else if (face === 4) {
-                    dx = s;
-                    dy = -t;
-                    dz = 1;
-                }
-                else {
-                    dx = -s;
-                    dy = -t;
-                    dz = -1;
-                }
+                cubeFaceDirection3D(face, s, t, direction);
+                const [dx, dy, dz] = direction;
                 const up = dy / Math.hypot(dx, dy, dz), from = up >= 0 ? horizon : ground, to = up >= 0 ? zenith : ground;
                 const k = up >= 0 ? Math.pow(up, 0.6) : Math.min(1, -up * 4), o = (y * edge + x) * 4;
                 const base = up >= 0 ? from : horizon;

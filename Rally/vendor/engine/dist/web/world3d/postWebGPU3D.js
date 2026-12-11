@@ -14,6 +14,7 @@ const SHADERS = {
     dof: POST_DOF_WGSL_3D
 };
 export class PostChainWebGPU3D {
+    metrics;
     /** Half-float scene target the renderer draws into before run(). */
     scene = new RenderTarget3D(1, 1, { format: 'rgba16f', depthTexture: true, name: 'world3d.post.scene' });
     /** Target and flat white material for the outline mask. */
@@ -25,6 +26,7 @@ export class PostChainWebGPU3D {
         return material;
     })();
     #device;
+    #memory;
     #layout;
     #pipelineLayout;
     #sampler;
@@ -50,7 +52,9 @@ export class PostChainWebGPU3D {
     #custom;
     #width = 1;
     #height = 1;
-    constructor(device) {
+    constructor(device, memory, metrics) {
+        this.metrics = metrics;
+        this.#memory = memory;
         this.#device = device;
         this.#layout = device.createBindGroupLayout({
             entries: [
@@ -70,11 +74,15 @@ export class PostChainWebGPU3D {
             addressModeU: 'clamp-to-edge',
             addressModeV: 'clamp-to-edge'
         });
-        this.#black = device.createTexture({ size: [1, 1], format: LDR, usage: TEXTURE_BINDING | TEXTURE_COPY_DST });
+        this.#black = this.#memory.texture(device, 'post', {
+            size: [1, 1],
+            format: LDR,
+            usage: TEXTURE_BINDING | TEXTURE_COPY_DST
+        });
         device.queue.writeTexture({ texture: this.#black }, new Uint8Array(4), {}, [1, 1]);
         this.#blackView = this.#black.createView();
         // Stands in when the scene target has no readable depth; it reads as the near plane and is never used for effects.
-        this.#noDepth = device.createTexture({
+        this.#noDepth = this.#memory.texture(device, 'post', {
             size: [1, 1],
             format: 'depth24plus',
             usage: TEXTURE_BINDING | RENDER_ATTACHMENT
@@ -84,13 +92,17 @@ export class PostChainWebGPU3D {
     surface(existing, width, height, format) {
         if (existing && existing.width === width && existing.height === height)
             return existing;
-        existing?.texture.destroy();
-        const texture = this.#device.createTexture({
-            size: [width, height],
-            format,
-            usage: RENDER_ATTACHMENT | TEXTURE_BINDING
+        // A failed resize must leave the cached view usable at its original size.
+        const next = this.#memory.prepare(() => {
+            const texture = this.#memory.texture(this.#device, 'post', {
+                size: [width, height],
+                format,
+                usage: RENDER_ATTACHMENT | TEXTURE_BINDING
+            });
+            return { texture, view: texture.createView(), width, height };
         });
-        return { texture, view: texture.createView(), width, height };
+        this.#memory.destroy(existing?.texture);
+        return next;
     }
     pipeline(name, format, additive) {
         // The composite source depends on the application's hook, so its module is keyed by the hook.
@@ -119,13 +131,13 @@ export class PostChainWebGPU3D {
         this.#pipelines.set(key, pipeline);
         return pipeline;
     }
-    pass(encoder, pipeline, source, bloom, output, load, a, b) {
+    pass(encoder, pipeline, source, bloom, output, load, a, b, stage, width = this.#width, height = this.#height) {
         const device = this.#device;
         // Each pass in a frame owns one small uniform buffer, since all writes land before the encoder runs.
         let slot = this.#slots[this.#slot];
         if (!slot)
             slot = this.#slots[this.#slot] = {
-                buffer: device.createBuffer({ size: this.#params.byteLength, usage: UNIFORM | COPY_DST }),
+                buffer: this.#memory.buffer(device, 'post', { size: this.#params.byteLength, usage: UNIFORM | COPY_DST }),
                 group: undefined,
                 source: undefined,
                 bloom: undefined,
@@ -164,13 +176,15 @@ export class PostChainWebGPU3D {
             slot.ao = aoInput;
             slot.mask = mask;
         }
-        const pass = encoder.beginRenderPass({
-            colorAttachments: [{ view: output, loadOp: load ? 'load' : 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }]
-        });
+        const pass = this.metrics.begin(encoder, {
+            colorAttachments: [
+                { view: output, loadOp: load ? 'load' : 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }
+            ]
+        }, 'postprocess', width, height, stage);
         pass.setPipeline(pipeline);
         pass.setBindGroup(0, slot.group);
         pass.draw(3);
-        pass.end();
+        this.metrics.end(pass, true);
     }
     /**
      * Process `sceneView` into `output`. `outputEncodes` is true when the
@@ -189,13 +203,13 @@ export class PostChainWebGPU3D {
         const black = this.#blackView;
         if (settings.ssao && depthView && settings.ssaoIntensity > 0) {
             const ao = (this.#ao = this.surface(this.#ao, width, height, LDR));
-            this.pass(encoder, this.pipeline('ssao', LDR, false), sceneView, black, ao.view, false, [Math.max(settings.ssaoRadius, 0.001), settings.ssaoIntensity, settings.ssaoBias, 0], [0, 0, 0, 0]);
+            this.pass(encoder, this.pipeline('ssao', LDR, false), sceneView, black, ao.view, false, [Math.max(settings.ssaoRadius, 0.001), settings.ssaoIntensity, settings.ssaoBias, 0], [0, 0, 0, 0], 'ssao');
             this.#aoView = ao.view;
         }
         if (settings.dof && depthView && settings.dofRadius > 0) {
             // Everything after this reads the blurred image as the scene.
             const dof = (this.#dof = this.surface(this.#dof, width, height, HDR));
-            this.pass(encoder, this.pipeline('dof', HDR, false), sceneView, black, dof.view, false, [settings.dofFocus, Math.max(settings.dofRange, 0.001), settings.dofRadius, 0], [0, 0, 0, 0]);
+            this.pass(encoder, this.pipeline('dof', HDR, false), sceneView, black, dof.view, false, [settings.dofFocus, Math.max(settings.dofRange, 0.001), settings.dofRadius, 0], [0, 0, 0, 0], 'dof');
             sceneView = dof.view;
         }
         const levels = bloomLevelCount3D(settings, width, height);
@@ -207,12 +221,12 @@ export class PostChainWebGPU3D {
                 w = Math.max(w >> 1, 1);
                 h = Math.max(h >> 1, 1);
                 const level = (this.#levels[i] = this.surface(this.#levels[i], w, h, HDR));
-                this.pass(encoder, down, source, black, level.view, false, [1 / sourceWidth, 1 / sourceHeight, settings.bloomThreshold, Math.min(Math.max(settings.bloomKnee, 0), 1)], [i === 0 ? 1 : 0, 0, 0, 0]);
+                this.pass(encoder, down, source, black, level.view, false, [1 / sourceWidth, 1 / sourceHeight, settings.bloomThreshold, Math.min(Math.max(settings.bloomKnee, 0), 1)], [i === 0 ? 1 : 0, 0, 0, 0], 'bloom-down', w, h);
                 source = level.view;
             }
             for (let i = levels - 1; i > 0; i--) {
                 const from = this.#levels[i], to = this.#levels[i - 1];
-                this.pass(encoder, up, from.view, black, to.view, true, [1 / from.width, 1 / from.height, 0, 0], [0, 0, 0, 0]);
+                this.pass(encoder, up, from.view, black, to.view, true, [1 / from.width, 1 / from.height, 0, 0], [0, 0, 0, 0], 'bloom-up', to.width, to.height);
             }
         }
         // The hook needs depth; without a depth texture it is left out rather than reading garbage.
@@ -221,25 +235,25 @@ export class PostChainWebGPU3D {
         if (settings.fxaa) {
             const ldr = (this.#ldr = this.surface(this.#ldr, width, height, LDR));
             writeCompositeParams3D(p, settings, levels, toneMapping, true);
-            this.pass(encoder, this.pipeline('composite', LDR, false), sceneView, bloom, ldr.view, false, [...p.subarray(0, 4)], [...p.subarray(4, 8)]);
-            this.pass(encoder, this.pipeline('fxaa', outputFormat, false), ldr.view, black, output, false, [1 / width, 1 / height, outputEncodes ? 1 : 0, 0], [0, 0, 0, 0]);
+            this.pass(encoder, this.pipeline('composite', LDR, false), sceneView, bloom, ldr.view, false, [...p.subarray(0, 4)], [...p.subarray(4, 8)], 'composite');
+            this.pass(encoder, this.pipeline('fxaa', outputFormat, false), ldr.view, black, output, false, [1 / width, 1 / height, outputEncodes ? 1 : 0, 0], [0, 0, 0, 0], 'fxaa');
         }
         else {
             writeCompositeParams3D(p, settings, levels, toneMapping, !outputEncodes);
-            this.pass(encoder, this.pipeline('composite', outputFormat, false), sceneView, bloom, output, false, [...p.subarray(0, 4)], [...p.subarray(4, 8)]);
+            this.pass(encoder, this.pipeline('composite', outputFormat, false), sceneView, bloom, output, false, [...p.subarray(0, 4)], [...p.subarray(4, 8)], 'composite');
         }
         return this.#slot;
     }
     dispose() {
         for (const surface of this.#levels)
-            surface.texture.destroy();
-        this.#ldr?.texture.destroy();
-        this.#ao?.texture.destroy();
-        this.#dof?.texture.destroy();
-        this.#noDepth.destroy();
+            this.#memory.destroy(surface.texture);
+        this.#memory.destroy(this.#ldr?.texture);
+        this.#memory.destroy(this.#ao?.texture);
+        this.#memory.destroy(this.#dof?.texture);
+        this.#memory.destroy(this.#noDepth);
         for (const slot of this.#slots)
-            slot.buffer.destroy();
-        this.#black.destroy();
+            this.#memory.destroy(slot.buffer);
+        this.#memory.destroy(this.#black);
         this.#levels.length = 0;
         this.#slots.length = 0;
         this.#ldr = undefined;

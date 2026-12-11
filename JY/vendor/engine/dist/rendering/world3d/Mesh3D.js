@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Renderable nodes: meshes with optional skinning, morphing and instancing,
 // plus bones, skeletons and camera-facing sprites.
-import { World3DError, requireCount3D } from './core3D.js';
+import { World3DError, requireCount3D, shareResource3D } from './core3D.js';
 import { Geometry3D } from './Geometry3D.js';
 import { Material3D, createSpriteMaterial3D } from './Material3D.js';
 import { box3Empty, box3ExpandByPoint, mat4Compose, mat4Copy, mat4Identity, mat4Invert, mat4Multiply, sphereFromBox, sphereTransform } from './math3D.js';
-import { Object3D } from './Object3D.js';
+import { Object3D, afterClone3D, cloneSubtree3D } from './Object3D.js';
 import { createQuadGeometry3D } from './primitives3D.js';
 /** The most bones, instances and materials a mesh has. */
 export const MESH3D_LIMITS = Object.freeze({ maxBones: 1024, maxInstances: 1048576, maxMaterials: 64 });
@@ -71,6 +71,11 @@ export class Mesh3D extends Object3D {
     geometry;
     /** false leaves the mesh out of ray picking, as for effects whose drawn shape is not their geometry. */
     pickable = true;
+    /**
+     * The render-list build that last drew this mesh, in a view or into a shadow map, counted as `RenderList3D.builds`
+     * counts; 0 before it is first drawn. Render lists and shadow plans write it; a copy starts again at 0.
+     */
+    lastDrawnBuild = 0;
     /** One material, or one per geometry group addressed by materialIndex. */
     material;
     /** Weight per geometry morph target; resized automatically to the target count. */
@@ -179,22 +184,63 @@ export class Mesh3D extends Object3D {
         return this.#worldSphere;
     }
     clone(recursive = true) {
-        const copy = new Mesh3D(this.geometry, this.material);
-        copy.copyFrom(this);
-        if (recursive)
-            for (const child of this.children)
-                copy.addChild(child.clone(true));
-        return copy;
+        return cloneSubtree3D(() => {
+            const copy = new Mesh3D(this.geometry, this.material);
+            copy.copyFrom(this);
+            if (recursive)
+                for (const child of this.children)
+                    copy.addChild(child.clone(true));
+            return copy;
+        });
     }
     copyFrom(source) {
         super.copyFrom(source);
         this.morphWeights = source.morphWeights.slice();
-        this.skeleton = source.skeleton;
+        const skeleton = (this.skeleton = source.skeleton);
         this.bindMatrix.set(source.bindMatrix);
+        // Skinned vertices follow the bones, not this node: bones copied in the same clone must drive the copy.
+        if (skeleton)
+            afterClone3D(copies => {
+                if (this.skeleton === skeleton)
+                    this.skeleton = copiedSkeleton(skeleton, copies);
+            });
     }
 }
+// The skeleton each source skeleton became in one clone, kept per clone so meshes that shared one still do.
+const copiedSkeletons = new WeakMap();
+/** A skeleton on the copies of the bones a clone copied; the source skeleton itself when it copied none. */
+function copiedSkeleton(skeleton, copies) {
+    let made = copiedSkeletons.get(copies);
+    if (!made)
+        copiedSkeletons.set(copies, (made = new Map()));
+    let copy = made.get(skeleton);
+    if (!copy) {
+        let moved = false;
+        const bones = skeleton.bones.map(bone => {
+            const copied = copies.get(bone);
+            if (copied)
+                moved = true;
+            return copied ?? bone;
+        });
+        // The bind data stays shared, as geometry is; the bone list and its matrices belong to the copy.
+        copy = moved ? new Skeleton3D(bones, skeleton.inverseBindMatrices) : skeleton;
+        made.set(skeleton, copy);
+    }
+    return copy;
+}
 const scratchScale = new Float32Array(3);
+const EDIT_LIMIT = 64;
 const readInstanceStreamRevisions = Symbol('instanceStreamRevisions3D');
+/** Changed fields since the two uploaded revisions, or undefined when a full refresh is needed. */
+export function instanceEdits3D(revisions, matrices, colors) {
+    const previous = matrices + colors, current = revisions.matrices + revisions.colors;
+    if (previous < revisions.bulk || current - previous > EDIT_LIMIT)
+        return;
+    const fields = new Set();
+    for (let i = previous + 1; i <= current; i++)
+        fields.add(revisions.edits[i % EDIT_LIMIT]);
+    return fields;
+}
 /** Reconcile legacy bulk edits before a renderer checks either instance stream. */
 export function instanceStreamRevisions3D(mesh) {
     return mesh[readInstanceStreamRevisions]();
@@ -212,7 +258,7 @@ export class InstancedMesh3D extends Mesh3D {
     instanceColorSize;
     /** Bump after editing instance arrays directly. */
     instanceVersion = 1;
-    #streamRevisions = { observed: 1, matrices: 1, colors: 1 };
+    #streamRevisions = { observed: 1, matrices: 1, colors: 1, edits: [], bulk: 2 };
     /** Multiplies each instance's bounding radius, for instances that move beyond the geometry, such as animated ones. */
     boundsScale = 1;
     #boundsVersion = 0;
@@ -239,14 +285,14 @@ export class InstancedMesh3D extends Mesh3D {
             throw new World3DError('WORLD3D_INPUT_INVALID', 'instance index');
         for (let i = 0; i < 16; i++)
             this.instanceMatrices[index * 16 + i] = matrix[i];
-        this.touchInstanceStream('matrices');
+        this.touchInstanceStream('matrices', index);
     }
     setTransformAt(index, position, quaternion = [0, 0, 0, 1], scale = 1) {
         if (!Number.isSafeInteger(index) || index < 0 || index >= this.capacity)
             throw new World3DError('WORLD3D_INPUT_INVALID', 'instance index');
         const s = typeof scale === 'number' ? ((scratchScale[0] = scratchScale[1] = scratchScale[2] = scale), scratchScale) : scale;
         mat4Compose(this.instanceMatrices.subarray(index * 16, index * 16 + 16), position, quaternion, s);
-        this.touchInstanceStream('matrices');
+        this.touchInstanceStream('matrices', index);
     }
     setColorAt(index, r, g, b, a = 1) {
         if (!Number.isSafeInteger(index) || index < 0 || index >= this.capacity)
@@ -257,7 +303,7 @@ export class InstancedMesh3D extends Mesh3D {
         colors[index * size + 2] = b;
         if (size === 4)
             colors[index * size + 3] = a;
-        this.touchInstanceStream('colors');
+        this.touchInstanceStream('colors', index);
     }
     [readInstanceStreamRevisions]() {
         const revisions = this.#streamRevisions;
@@ -265,14 +311,17 @@ export class InstancedMesh3D extends Mesh3D {
             revisions.observed = this.instanceVersion;
             revisions.matrices++;
             revisions.colors++;
+            revisions.bulk = revisions.matrices + revisions.colors;
         }
         return revisions;
     }
-    touchInstanceStream(stream) {
+    touchInstanceStream(stream, index) {
         // A raw write can precede a narrow setter before either stream reaches a renderer.
         const revisions = this[readInstanceStreamRevisions]();
         revisions.observed = ++this.instanceVersion;
         revisions[stream]++;
+        // One revision per setter. A raw revision advances both streams and invalidates earlier sparse history.
+        revisions.edits[(revisions.matrices + revisions.colors) % EDIT_LIMIT] = index * 2 + (stream === 'colors' ? 1 : 0);
     }
     /** Sphere enclosing every instance, in world space. */
     get worldBoundingSphere() {
@@ -315,7 +364,7 @@ let sharedQuad;
 /** Camera-facing textured quad. Scale the node to size it; all sprites share one quad geometry. */
 export class Sprite3D extends Mesh3D {
     constructor(material = createSpriteMaterial3D()) {
-        super((sharedQuad ??= createQuadGeometry3D()), material);
+        super((sharedQuad ??= shareResource3D(createQuadGeometry3D())), material);
         this.castShadow = false;
         this.receiveShadow = false;
     }

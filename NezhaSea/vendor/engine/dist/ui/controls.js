@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { EgretError } from '@egret/runtime';
 import { trackScreenControl } from '../internal/uiControlReportState.js';
+import { onContactClaim } from './contactClaims.js';
 const ZERO = Object.freeze({ x: 0, y: 0 });
 function finite(value) {
     return typeof value === 'number' && Number.isFinite(value);
@@ -321,6 +322,14 @@ export function createSelectionItemAction(options, reportEnabled) {
             setPressed(false);
         }
     });
+    // A scroll view that pans its content with this contact has taken it: the press ends here, and its release
+    // activates nothing.
+    const releaseClaimed = onContactClaim(input, session => {
+        if (closed || candidate === undefined || session !== candidate.session)
+            return;
+        candidate = undefined;
+        setPressed(false);
+    });
     const untrack = trackScreenControl(input, target, 'action', () => enabled && !closed && reportEnabled());
     return Object.freeze({
         get pressed() {
@@ -378,6 +387,7 @@ export function createSelectionItemAction(options, reportEnabled) {
             }
             finally {
                 observeTerminal();
+                releaseClaimed();
                 for (const unsubscribe of subscriptions) {
                     try {
                         unsubscribe();

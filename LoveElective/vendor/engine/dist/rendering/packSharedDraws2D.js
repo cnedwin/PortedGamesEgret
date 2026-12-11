@@ -86,7 +86,7 @@ function mipReach(draw, frame) {
 /** Writes the block of one draw at float index `f` of a buffer seen as floats and as words. Every word it does not write is zero. */
 function writeBlock(floats, words, f, width, height, draw, frame) {
     // Float and word indices of this draw's block: twelve floats, then twenty words from byte 48.
-    // The block holds what is the same for a whole batch. The third float, once the opacity, stays zero: the
+    // The block holds what is the same for a whole batch. The viewport origin starts at zero. The
     // opacity is in each vertex. Of the first eleven words, once the region, the first eight name the pages
     // of the texture units and the next three stay zero: the region is in the region table.
     const w = f + 12, material = draw.material, light = material.light, dark = material.dark;
@@ -148,7 +148,7 @@ const BLOCKS = 32;
  * A kept draw that rested, whose record preparation gave again, is packed once and its packed record kept:
  * the next frame is given that record, while the draw goes on resting, for the charges alone.
  */
-export function packSharedDraws2D(prepared) {
+export function packSharedDraws2D(prepared, localProjection = true) {
     // The vertex rows packed in one call share one allocation; each draw's `data` is a view of its own range,
     // with the same length and bytes as a separate array. A kept packed record has rows of its own.
     const result = [], frame = prepared.frame, budget = prepared.budget;
@@ -389,5 +389,38 @@ export function packSharedDraws2D(prepared) {
         };
         result.push(fresh);
     }
+    if (localProjection && prepared.effects.depth)
+        projectEffectDraws(result, prepared.effects.groups);
     return result;
+}
+/** Project after retention lookup. Moving a sibling can change the local origin of an otherwise unchanged batch. */
+function projectEffectDraws(entries, groups) {
+    const stack = [];
+    let next = 0;
+    let previous;
+    let projected;
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        const group = stack[stack.length - 1];
+        if ('barrier' in entry) {
+            if (groups[next]?.enter === entry.ordinal)
+                stack.push(groups[next++]);
+            else if (group?.exit === entry.ordinal)
+                stack.pop();
+            previous = undefined;
+        }
+        else if (group) {
+            if (entry.uniform !== previous) {
+                previous = entry.uniform;
+                projected = previous.slice();
+                const view = new Float32Array(projected.buffer, 0, 4);
+                const { x, y, width, height } = group.rect;
+                view[0] = width;
+                view[1] = height;
+                view[2] = x;
+                view[3] = y;
+            }
+            entries[i] = { ...entry, uniform: projected };
+        }
+    }
 }

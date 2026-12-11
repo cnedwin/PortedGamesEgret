@@ -83,6 +83,12 @@ try {
       b = v.pagePoint(m[2], m[3]);
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   });
+  await page.mouse.move(mid.x, mid.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(mid.x + 40, mid.y + 25, { steps: 4 });
+  await page.mouse.up({ button: 'right' });
+  const afterDrag = await page.evaluate(() => window.egretGame.view.design.members.length);
+  check(afterDrag === laid, 'a secondary drag does not remove a member');
   await page.mouse.click(mid.x, mid.y, { button: 'right' });
   await page.waitForTimeout(200);
   check((await page.evaluate(() => window.egretGame.view.design.members.length)) === laid - 1, 'a right click takes a member down');

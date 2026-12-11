@@ -8,7 +8,7 @@ import { decodeMeshopt3D } from './Meshopt3D.js';
 import { AnimationClip3D } from './Animation3D.js';
 import { Camera3D } from './Camera3D.js';
 import { World3DError, requireCount3D } from './core3D.js';
-import { Attribute3D, Geometry3D } from './Geometry3D.js';
+import { Attribute3D, Geometry3D, toIndexArray3D } from './Geometry3D.js';
 import { Light3D } from './Light3D.js';
 import { Material3D } from './Material3D.js';
 import { Bone3D, InstancedMesh3D, MESH3D_LIMITS, Mesh3D, Skeleton3D } from './Mesh3D.js';
@@ -563,10 +563,12 @@ class GltfReader {
         let indices;
         if (primitive.indices !== undefined) {
             const array = this.accessor(primitive.indices).array;
-            indices = array instanceof Uint32Array || array instanceof Uint16Array ? array : Uint16Array.from(array);
-            for (let i = 0; i < indices.length; i++)
-                if (indices[i] >= vertexCount)
+            for (let i = 0; i < array.length; i++)
+                if (array[i] >= vertexCount)
                     fail('index out of range');
+            // 32-bit indices are kept. 16-bit ones take 32 bits once the primitive has more than 65535 vertices, so that an
+            // index of 65535 names a vertex rather than the 16-bit restart value; bytes take 16 bits or 32 the same way.
+            indices = array instanceof Uint32Array ? array : toIndexArray3D(array, vertexCount);
         }
         const mode = primitive.mode ?? 4;
         const topologies = {
@@ -583,7 +585,8 @@ class GltfReader {
             // Rewrite loops, strips and fans as plain lists the renderer understands.
             const source = indices ?? Uint32Array.from({ length: vertexCount }, (_, i) => i), out = [];
             if (mode === 2) {
-                out.push(...source);
+                for (let i = 0; i < source.length; i++)
+                    out.push(source[i]);
                 if (source.length)
                     out.push(source[0]);
             }
@@ -596,7 +599,7 @@ class GltfReader {
                     else
                         out.push(source[i - 1], source[i - 2], source[i]);
                 }
-            indices = vertexCount > 65535 ? Uint32Array.from(out) : Uint16Array.from(out);
+            indices = toIndexArray3D(out, vertexCount);
         }
         if (indices)
             geometry.setIndex(indices);

@@ -3,12 +3,9 @@
 // semantic revision and a sink callback, NOT a prepared mesh candidate.
 import fs from 'node:fs';
 import path from 'node:path';
-import {transformSource as baseTransform} from './engine-instrument.mjs';
+import {targets,profileTarget,transformSource as baseTransform} from './engine-instrument.mjs';
 
-const known=[
-  'vendor/engine/dist/web/BrowserFrameLoop.js','vendor/engine/dist/web/BrowserPlay.js',
-  'vendor/engine/dist/web/BrowserSemantics.js','vendor/engine/dist/Engine.js',
-  'vendor/engine/dist/web/WebGL2Host.js','src/main.mjs',
+const known=[...targets,
   'vendor/spine/dist/instance.js','vendor/spine/dist/display.js'
 ];
 function one(s,a,b) {
@@ -71,11 +68,18 @@ const __lanternSpineQA=globalThis.__lanternSpineQA ??= (()=>{
 `;
 
 function deepLoop(s){
-  s=one(s,"    if (state !== 'running')\n            return;\n        try {","    if (state !== 'running')\n            return;\n        __lanternSpineQA.begin(host===undefined?null:host.getStatus().pendingFrames,limit);\n        try {");
-  s=one(s,'const __lpPending=host===undefined?undefined:host.getStatus().pendingFrames;','const __lpPending=host===undefined?undefined:host.getStatus().pendingFrames;\n                if(__lanternSpineQA.current)__lanternSpineQA.current.pendingAfter=__lpPending??null;');
-  s=one(s,'globalThis.__lanternDenseProfile?.backpressure?.({pendingFrames:__lpPending,limit});','__lanternSpineQA.skipped("pending",__lpPending);\n                    globalThis.__lanternDenseProfile?.backpressure?.({pendingFrames:__lpPending,limit});');
-  s=one(s,"__lpMeasure(\"engine.frame.render\",()=>engine.renderSharedFrame(typeof frame === 'function' ? frame() : frame));","__lanternSpineQA.beforeRender();\n                        __lpMeasure(\"engine.frame.render\",()=>engine.renderSharedFrame(typeof frame === 'function' ? frame() : frame));\n                        __lanternSpineQA.submitted();");
-  s=one(s,'if (host !== undefined || !backpressure(error))\n                            throw error;\n                        skipped++;','if (host !== undefined || !backpressure(error))\n                            throw error;\n                        __lanternSpineQA.skipped("host-backpressure",null);\n                        skipped++;');
+  const modern=s.includes('engine.renderSharedFrame(optionsForFrame)');
+  const running="    if (state !== 'running')\n            return;";
+  s=one(s,running,running+"\n        __lanternSpineQA.begin(host===undefined?null:host.getStatus().pendingFrames,limit);");
+  const pending=modern?'pending':'__lpPending';
+  const status=modern?'observedPending = pending;':'const __lpPending=host===undefined?undefined:host.getStatus().pendingFrames;';
+  s=one(s,status,status+'\n                if(__lanternSpineQA.current)__lanternSpineQA.current.pendingAfter='+pending+'??null;');
+  const report='globalThis.__lanternDenseProfile?.backpressure?.({pendingFrames:'+pending+',limit});';
+  s=one(s,report,'__lanternSpineQA.skipped("pending",'+pending+');\n                    '+report);
+  const render='__lpMeasure("engine.frame.render",()=>engine.renderSharedFrame('+(modern?'optionsForFrame':"typeof frame === 'function' ? frame() : frame")+'));';
+  s=one(s,render,"__lanternSpineQA.beforeRender();\n                        "+render+"\n                        __lanternSpineQA.submitted();");
+  const refusal=modern?'if (host === undefined && backpressure(error)) {':'if (host !== undefined || !backpressure(error))\n                            throw error;';
+  s=one(s,refusal,refusal+'\n                        __lanternSpineQA.skipped("host-backpressure",null);');
   s=one(s,'}finally{if(__lpT_engine_frame_cpu!==undefined)__lpP_engine_frame_cpu?.end(__lpT_engine_frame_cpu);}','}finally{__lanternSpineQA.end();if(__lpT_engine_frame_cpu!==undefined)__lpP_engine_frame_cpu?.end(__lpT_engine_frame_cpu);}');
   return setup+s;
 }
@@ -86,7 +90,8 @@ function deepInstance(s){
   s=s.replace(/\banimation\.update\(([^;\n]*)\);/g,(_,arg)=>measure('spine.animation.update','animation.update('+arg+')')+';');
   s=s.replace(/\banimation\.apply\(current\);/g,()=>measure('spine.animation.apply','animation.apply(current)')+';');
   s=s.replace(/\bcurrent\.updateWorldTransform\(([^;\n]*)\);/g,(_,arg)=>measure('spine.physics.solve','current.updateWorldTransform('+arg+')')+';');
-  s=one(s,'function publish() {','function publish() { return __spineTime("spine.semantic.publish",()=>{');
+  const publish=s.includes('function publish(prev) {')?'function publish(prev) {':'function publish() {';
+  s=one(s,publish,publish+' return __spineTime("spine.semantic.publish",()=>{');
   s=one(s,'\n    }\n    let committed = publish();','\n    });}\n    let committed = publish();');
   s=one(s,'let drawSink;','let drawSink, __spinePublishedRevision=-1;');
   s=one(s,'const delivered = committed.events;','const delivered = committed.events;\n        globalThis.__lanternSpineQA?.deliver(committed);');
@@ -126,8 +131,9 @@ function deepInstance(s){
 }
 
 function deepDisplay(s){
-  s=one(s,'const next = copySpineDraws(renderer.render(skeleton, false, undefined, 2), port.asset, limits, materials);',
-    'const extracted=__spineTime("spine.display.extract",()=>renderer.render(skeleton, false, undefined, 2));\n            const next=__spineTime("spine.display.copy",()=>copySpineDraws(extracted, port.asset, limits, materials));');
+  const args='port.asset, limits, materials'+(s.includes('materials, scratch, rows);')?', scratch, rows':s.includes('materials, scratch);')?', scratch':'');
+  s=one(s,'const next = copySpineDraws(renderer.render(skeleton, false, undefined, 2), '+args+');',
+    'const extracted=__spineTime("spine.display.extract",()=>renderer.render(skeleton, false, undefined, 2));\n            const next=__spineTime("spine.display.copy",()=>copySpineDraws(extracted, '+args+'));');
   s=one(s,'const prepared = reuse ? next.map((row, i) => bindings[i].prepare(row.lease, row.geometry)) : [];',
     'const prepared = reuse ? __spineTime("spine.mesh.prepare",()=>next.map((row, i) => bindings[i].prepare(row.lease, row.geometry))) : [];');
   s=one(s,'for (const row of next) {\n                        const binding',
@@ -139,7 +145,7 @@ function deepDisplay(s){
 
 export function transformSource(relative,input,{compact=false}={}){
   let s=baseTransform(relative,input,{compact,backpressure:true});
-  if(relative===known[0])s=deepLoop(s);
+  if(profileTarget(relative)===known[0])s=deepLoop(s);
   else if(relative===known[5]){
     // The engine clock subtracts adjacent accumulated seconds; startup-dependent
     // rounding around 1/60 can alter the fixed-step/Spine segment count. Keep
@@ -158,7 +164,7 @@ export function instrumentEnginePlugin({root,compact=false}){
   return {name:'lantern-isolated-spine-backpressure-profiler',setup(build){
     build.onLoad({filter:/\.(js|mjs)$/},args=>{
       const rel=path.relative(absolute,args.path).replaceAll('\\','/');
-      if(!known.includes(rel))return;
+      if(!known.includes(profileTarget(rel)))return;
       return {contents:transformSource(rel,fs.readFileSync(args.path,'utf8'),{compact}),loader:'js',resolveDir:path.dirname(args.path)};
     });
   }};

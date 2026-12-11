@@ -61,6 +61,14 @@ struct Frame {
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 `;
+// What a fragment hook may read besides its arguments and the material, as the color pass declares it; a depth pass
+// has no image of the scene, so the scene counts as far away.
+const DEPTH_HOOK = /* wgsl */ `
+const PI = 3.141592653589793;
+var<private> sceneDistance: f32 = 1.0e9;
+var<private> surfaceDistance: f32 = 0.0;
+var<private> surfacePixel: vec2f = vec2f(0.0);
+`;
 const SHARED = /* wgsl */ `
 struct Material {
     color: vec4f,
@@ -291,7 +299,12 @@ fn vertexMain(input: VertexInput) -> VertexOutput {
     output.normal = normalMatrix * normal;
     let uv = vec3f(${f.uv ? 'input.uv' : 'vec2f(0.0)'}, 1.0);
     output.uv = vec2f(dot(material.uvRow0.xyz, uv), dot(material.uvRow1.xyz, uv));
-    output.tangent = ${f.tangent ? 'vec4f(mat3x3f(model[0].xyz, model[1].xyz, model[2].xyz) * input.tangent.xyz, input.tangent.w)' : 'vec4f(1.0, 0.0, 0.0, 1.0)'};
+    ${f.tangent
+        ? /* wgsl */ `// A model matrix that mirrors turns the surface over, and with it the bitangent the fragment stage builds from the
+    // normal and the tangent: the handedness is turned too.
+    let tangentBasis = mat3x3f(model[0].xyz, model[1].xyz, model[2].xyz);
+    output.tangent = vec4f(tangentBasis * input.tangent.xyz, select(1.0, -1.0, input.tangent.w < 0.0) * select(1.0, -1.0, determinant(tangentBasis) < 0.0));`
+        : 'output.tangent = vec4f(1.0, 0.0, 0.0, 1.0);'}
     output.color = ${f.vertexColor ? 'input.color' : 'vec4f(1.0)'};
     output.uv1 = ${f.uv1 ? 'input.uv1' : 'vec2f(0.0)'};
     ${f.instanceColor ? 'output.color *= input.instanceColor;' : ''}
@@ -312,9 +325,11 @@ function fragmentSource(f) {
         return /* wgsl */ `
 @fragment
 fn fragmentMain(input: VertexOutput) {
+    ${f.customWgsl !== undefined ? 'surfacePixel = input.clip.xy;' : ''}
     var base = material.color * input.color;
     ${f.map ? 'base *= textureSample(mapTexture, mapSampler, input.uv);' : ''}
     ${f.alphaMask ? 'if (base.a < material.params.x) { discard; }' : ''}
+    ${f.customWgsl !== undefined ? "// The hook runs for its discard, given the unlit color; a blended surface keeps the hook's alpha.\n    base.a = customFragment(base, input.worldPosition, normalize(input.normal), input.uv).a;" : ''}
     ${f.alphaBlend ? 'if (base.a < 0.5) { discard; }' : ''}
 }
 `;
@@ -377,8 +392,11 @@ fn shadowFactor(slot: i32, worldPosition: vec3f, normal: vec3f) -> f32 {
     let rect = frame.shadowRect[slot];
     let depth = ndc.z - params.x;
     let corner = rect.xy + rect.zw;
-    let lower = min(rect.xy, corner) + params.z;
-    let upper = max(rect.xy, corner) - params.z;
+    // Comparison filtering reads the 2x2 texels around a tap, so taps keep half a texel inside the tile even
+    // when the filter radius is smaller; nearer the edge they would read the neighbouring light's depth.
+    let margin = max(vec2f(params.z), 0.5 / vec2f(textureDimensions(shadowMap)));
+    let lower = min(rect.xy, corner) + margin;
+    let upper = max(rect.xy, corner) - margin;
     var lit = 0.0;
     // 3x3 taps on top of hardware comparison filtering.
     for (var y = -1; y <= 1; y++) {
@@ -405,7 +423,10 @@ fn volumeShadow(first: i32, at: vec3f, cascaded: bool) -> f32 {
     let ndc = clip.xyz / clip.w * 0.5 + 0.5;
     if (any(ndc < vec3f(0.0)) || any(ndc > vec3f(1.0))) { return 1.0; }
     let rect = frame.shadowRect[slot];
-    return textureSampleCompareLevel(shadowMap, shadowSampler, rect.xy + ndc.xy * rect.zw, ndc.z - frame.shadowParams[slot].x);
+    let corner = rect.xy + rect.zw;
+    let margin = 0.5 / vec2f(textureDimensions(shadowMap));
+    let uv = clamp(rect.xy + ndc.xy * rect.zw, min(rect.xy, corner) + margin, max(rect.xy, corner) - margin);
+    return textureSampleCompareLevel(shadowMap, shadowSampler, uv, ndc.z - frame.shadowParams[slot].x);
 }
 fn pointShadowFactor(slot: i32, fromLight: vec3f, worldPosition: vec3f, normal: vec3f) -> f32 {
     // Faces of the tetrahedron the four maps were rendered through.
@@ -514,7 +535,14 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
     let matcapView = normalize((frame.view * vec4f(matcapNormal, 0.0)).xyz);
     let matcapSample = textureSampleLevel(emissiveTexture, emissiveSampler, matcapView.xy * 0.5 + 0.5, 0.0).rgb;`
         : ''}
-    ${f.alphaMask ? 'if (base.a < material.params.x) { discard; }' : ''}
+    ${f.alphaToCoverage
+        ? /* wgsl */ `
+    // The cut is spread over about a pixel, and the multisampled pass covers that share of the pixel's samples.
+    let alphaCoverage = clamp((base.a - material.params.x) / max(fwidth(base.a), 0.0001) + 0.5, 0.0, 1.0);
+    if (alphaCoverage <= 0.0) { discard; }`
+        : f.alphaMask
+            ? 'if (base.a < material.params.x) { discard; }'
+            : ''}
     for (var plane = 0; plane < i32(frame.clipInfo.x); plane++) {
         if (dot(input.worldPosition, frame.clipPlanes[plane].xyz) + frame.clipPlanes[plane].w < 0.0) { discard; }
     }
@@ -532,8 +560,14 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
     mapped = vec3f(mapped.xy * material.surface.z, mapped.z);
     ${f.tangent
                 ? /* wgsl */ `
-    let t = normalize(input.tangent.xyz);
-    let b = cross(n, t) * input.tangent.w;`
+    // The frame is built on the side the tangents were made for: the tangent is made perpendicular to that side's
+    // normal, and the bitangent follows the handedness. Seen from behind, the whole mapped normal is turned round, as the
+    // derived frame gives it.
+    let facing = ${f.flatShading || !f.normal || f.doubleSided ? 'select(-1.0, 1.0, frontFacing)' : '1.0'};
+    let front = n * facing;
+    let t = normalize(input.tangent.xyz - front * dot(front, input.tangent.xyz));
+    let b = cross(front, t) * select(1.0, -1.0, input.tangent.w < 0.0);
+    n = normalize(mat3x3f(t, b, front) * mapped) * facing;`
                 : /* wgsl */ `
     // Derive a cotangent frame from screen-space derivatives. Framebuffer Y
     // points down in WebGPU, so the Y derivatives are negated first.
@@ -543,8 +577,8 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
     var b = dp2perp * duvx.y - dp1perp * duvy.y;
     let invmax = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
     t *= invmax;
-    b *= invmax;`}
-    n = normalize(mat3x3f(t, b, n) * mapped);`
+    b *= invmax;
+    n = normalize(mat3x3f(t, b, n) * mapped);`}`
             : ''}
     ${f.customNormalWgsl !== undefined ? 'n = normalize(customNormal(n, input.worldPosition, ' + (f.uv ? 'input.uv' : 'vec2f(0.0)') + '));' : ''}
     s.normal = n;
@@ -603,12 +637,15 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
     ${f.environment ? 'irradiance += textureSampleLevel(environmentMap, environmentSampler, s.normal, frame.output.y).rgb * frame.output.x * material.params.y;' : ''}
     ${f.lightMap ? 'irradiance += lightSample * material.extra.x;' : ''}
     color = diffuseAlbedo * irradiance * occlusion;
-    ${f.environment && f.shading === 'standard' && !f.reflectionMap
+    ${f.shading === 'standard' && !f.reflectionMap
             ? /* wgsl */ `
     {
         let reflected = reflect(-s.view, s.normal);
         let nv = max(dot(s.normal, s.view), 0.0);
-        let prefiltered = textureSampleLevel(environmentMap, environmentSampler, reflected, s.roughness * frame.output.y).rgb * frame.output.x * material.params.y;
+        ${f.environment
+                ? 'let prefiltered = textureSampleLevel(environmentMap, environmentSampler, reflected, s.roughness * frame.output.y).rgb * frame.output.x * material.params.y;'
+                : // The ambient and hemisphere light stand in for a missing environment map, so metals do not go black.
+                    'let prefiltered = (frame.ambient.rgb + mix(frame.hemisphereGround.rgb, frame.hemisphereSky.rgb, reflected.y * 0.5 + 0.5)) * material.params.y;'}
         // Analytic approximation of the split-sum environment BRDF.
         let r = s.roughness * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04);
         let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
@@ -697,13 +734,13 @@ fn fragmentMain(input: VertexOutput, @builtin(front_facing) frontFacing: bool) -
     ${f.reflectionMap ? 'color += mirrored * mirrorClear;' : ''}
     ${f.linearOutput ? 'color = max(color, vec3f(0.0));' : 'color = encodeSrgb(color);'}
     ${f.premultipliedAlpha ? 'color *= base.a;' : ''}
-    return vec4f(color, ${f.alphaBlend ? 'base.a' : '1.0'});
+    return vec4f(color, ${f.alphaBlend ? 'base.a' : f.alphaToCoverage ? 'alphaCoverage' : '1.0'});
 }
 `;
 }
 /** Assemble the complete WGSL module for one material variant. */
 export function buildMaterialWgsl3D(features) {
-    return ((features.depthOnly ? DEPTH_FRAME : FRAME) +
+    return ((features.depthOnly ? DEPTH_FRAME + (features.customWgsl !== undefined ? DEPTH_HOOK : '') : FRAME) +
         SHARED +
         (features.customVertexWgsl ?? '') +
         '\n' +
@@ -776,5 +813,21 @@ fn vertexMain(@builtin(vertex_index) index: u32) -> MipOutput {
 @fragment
 fn fragmentMain(input: MipOutput) -> @location(0) vec4f {
     return textureSample(source, sourceSampler, input.uv);
+}
+`;
+/**
+ * Copies the first sample of a multisampled depth image into a single-sampled depth attachment, which WebGPU cannot
+ * resolve by itself, so passes that read scene depth see the multisampled picture's depth.
+ */
+export const DEPTH_RESOLVE_WGSL_3D = /* wgsl */ `
+@group(0) @binding(0) var source: texture_depth_multisampled_2d;
+@vertex
+fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+    let corner = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
+    return vec4f(corner * 2.0 - 1.0, 0.0, 1.0);
+}
+@fragment
+fn fragmentMain(@builtin(position) at: vec4f) -> @builtin(frag_depth) f32 {
+    return textureLoad(source, vec2i(at.xy), 0);
 }
 `;

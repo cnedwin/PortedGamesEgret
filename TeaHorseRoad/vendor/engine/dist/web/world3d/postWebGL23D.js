@@ -19,7 +19,6 @@ export class PostChainWebGL23D {
     })();
     #gl;
     #resources;
-    #float;
     #levels = [];
     #ldr;
     #ao;
@@ -33,7 +32,6 @@ export class PostChainWebGL23D {
     constructor(gl, resources) {
         this.#gl = gl;
         this.#resources = resources;
-        this.#float = resources.floatTargets;
     }
     surface(existing, width, height, float) {
         const gl = this.#gl;
@@ -124,7 +122,7 @@ export class PostChainWebGL23D {
         }
         if (settings.dof && depthTexture !== undefined && settings.dofRadius > 0) {
             // Everything after this reads the blurred image as the scene.
-            const dof = (this.#dof = this.surface(this.#dof, width, height, this.#float));
+            const dof = (this.#dof = this.surface(this.#dof, width, height, this.#resources.floatTargets));
             const program = resources.program('post/dof', () => ({
                 vertex: POST_VERTEX_GLSL_3D,
                 fragment: POST_DOF_GLSL_3D
@@ -142,7 +140,7 @@ export class PostChainWebGL23D {
                 const sourceWidth = w, sourceHeight = h;
                 w = Math.max(w >> 1, 1);
                 h = Math.max(h >> 1, 1);
-                const level = (this.#levels[i] = this.surface(this.#levels[i], w, h, this.#float));
+                const level = (this.#levels[i] = this.surface(this.#levels[i], w, h, this.#resources.floatTargets));
                 this.pass(down, source, level.framebuffer, w, h, [1 / sourceWidth, 1 / sourceHeight, settings.bloomThreshold, Math.min(Math.max(settings.bloomKnee, 0), 1)], [i === 0 ? 1 : 0, 0, 0, 0]);
                 source = level.texture;
                 draws++;

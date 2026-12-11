@@ -10,3 +10,4 @@ export { createRangeControl } from './rangeControl.js';
 export { createControlKeys } from './controlKeys.js';
 export { createUiLayerManager } from './layers.js';
 export { createUiScreenStack } from './screenStack.js';
+export { gameViewRuntime } from './gameViewRuntime.js';

@@ -38,7 +38,7 @@ test('market layouts retain a fixed bottom action bar and accessible two-page or
 });
 
 const { createMarketUi } = await import('../src/ui-market.mjs');
-const { checkView, planView } = await import('../vendor/engine/dist/web/view.js');
+const { checkView, planView } = await import('@egret/engine/ui/view');
 const rules = await import('../src/sim/world.mjs');
 const { setLanguage } = await import('../src/i18n.mjs');
 

@@ -396,10 +396,8 @@ export async function buildScreen(app, layer, levelId) {
     return true;
   }
   /** A tap at a stage point, in the current mode. */
-  let rightAt = -1;
   function tapAt(sx, sy) {
-    // The right button takes down; its press is no tap.
-    if (running || result || game.time - rightAt < 0.4) return;
+    if (running || result) return;
     const m = toWorld(sx, sy),
       p = snap(m);
     if (mode === 'erase') return void (eraseAt(m) || sound.play('deny'));
@@ -432,6 +430,9 @@ export async function buildScreen(app, layer, levelId) {
         input: game.browser.pointer,
         target: pad,
         onTap: (at) => tapAt(at.x, at.y),
+        onSecondaryTap: (at) => {
+          if (!running && !result) eraseAt(toWorld(at.x, at.y));
+        },
         onDoubleTap: () => {
           fit();
           game.invalidate?.();
@@ -510,17 +511,8 @@ export async function buildScreen(app, layer, levelId) {
       console.warn('hover', cause);
     }
     const contextMenu = (e) => e.preventDefault();
-    const rightDown = (e) => {
-      if (e.button !== 2 || running) return;
-      rightAt = game.time;
-      const r = game.canvas.getBoundingClientRect(),
-        sx = ((e.clientX - r.left) / r.width) * game.width,
-        sy = ((e.clientY - r.top) / r.height) * game.height;
-      eraseAt(toWorld(sx, sy));
-    };
     game.canvas.addEventListener('contextmenu', contextMenu);
-    game.canvas.addEventListener('pointerdown', rightDown);
-    scope.use({ dispose: () => (game.canvas.removeEventListener('contextmenu', contextMenu), game.canvas.removeEventListener('pointerdown', rightDown)) });
+    scope.use({ dispose: () => game.canvas.removeEventListener('contextmenu', contextMenu) });
   }
   let hovered = -1;
   function hoverMember(i) {
