@@ -177,7 +177,7 @@ test("pictures are read by the game's own reader, which every browser allows", (
     const text = read(file).toString();
     assert.ok(!/\bloadTexture\(|@egret\/spine\/web|createManifestSpineContentLoader/.test(text), file);
   }
-  assert.ok(!fs.existsSync(path.join(ROOT, 'vendor/engine/dist/web/BrowserTextureProvider.js')) || !read('src/main.mjs').toString().includes('game.loadTexture'));
+  assert.ok(!read('src/main.mjs').toString().includes('game.loadTexture'));
 });
 
 test("the soldiers' blows are as long as the rules say, and strike when the rules say", () => {

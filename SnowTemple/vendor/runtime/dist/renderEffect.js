@@ -1,7 +1,7 @@
 import { readBitmapState as bitmapCaptureState } from './bitmapDisplayState.js';
 import { assertLive, isDisplayNode } from './displayTreeState.js';
 import { engineOf } from './ownership.js';
-import { assertVisualMutable, copyRect, visualOf, recordVisualChange, VISUAL_APPEARANCE } from './displayVisualState.js';
+import { assertVisualMutable, copyRect, visualOf, recordVisualChange, releaseShapeMask, takeShapeMask, VISUAL_APPEARANCE } from './displayVisualState.js';
 import { EgretError } from './EgretError.js';
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 const between = (value, low, high) => finite(value) && value >= low && value <= high;
@@ -89,20 +89,19 @@ export function setRenderEffect(node, input) {
             ...(outline === undefined ? {} : { outline })
         });
     }
-    // Descriptor reads may execute application getters; publish only after life recheck.
+    // Descriptor reads may execute application getters; publish only after life recheck. A live node never holds a
+    // disposed shape mask: disposing a mask takes it out of every effect that holds it.
     assertVisualMutable(node);
     const state = visualOf(node), before = state.renderEffect?.shapeMask, after = value?.shapeMask;
+    if (after !== undefined)
+        assertLive(after);
     state.renderEffect = value;
     recordVisualChange(node, VISUAL_APPEARANCE);
     // A node that becomes a mask stops being drawn; one no longer a mask of anything is drawn again.
     if (before !== after) {
-        if (before !== undefined && !before.isDisposed) {
-            visualOf(before).maskUses--;
-            recordVisualChange(before, VISUAL_APPEARANCE);
-        }
-        if (after !== undefined) {
-            visualOf(after).maskUses++;
-            recordVisualChange(after, VISUAL_APPEARANCE);
-        }
+        if (before !== undefined)
+            releaseShapeMask(before, node);
+        if (after !== undefined)
+            takeShapeMask(after, node);
     }
 }

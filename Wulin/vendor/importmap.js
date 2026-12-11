@@ -6,16 +6,16 @@ const imports = {
   "@egret/engine": "./engine/dist/index.js",
   "@egret/engine/world3d": "./engine/dist/rendering/world3d/index.js",
   "@egret/runtime/ui": "./runtime/dist/ui/index.js",
+  "@egret/runtime/paragraph": "./runtime/dist/paragraph/index.js",
   "@egret/engine/ui": "./engine/dist/ui/index.js",
   "robust-predicates": "./robust-predicates/index.js",
   "#egret-textured-frame-state": "./engine/dist/internal/texturedFrameState.js",
   "@egret/runtime/text": "./runtime/dist/text/index.js",
   "@egret/engine/text": "./engine/dist/text.js",
   "@egret/runtime/input": "./runtime/dist/input/index.js",
-  "#egret-pointer-input": "./engine/dist/pointerInput.js",
-  "#egret-keyboard-input": "./engine/dist/keyboardInput.js",
+  "#egret-pointer-input": "./engine/dist/input/pointerInput.js",
+  "#egret-keyboard-input": "./engine/dist/input/keyboardInput.js",
   "@egret/engine/input/hover": "./engine/dist/hover.js",
-  "@egret/runtime/paragraph": "./runtime/dist/paragraph/index.js",
   "@egret/engine/paragraph": "./engine/dist/paragraph.js",
   "@egret/engine/bitmapfont": "./engine/dist/bitmapfont.js",
   "@egret/engine/kit": "./engine/dist/kit.js",
@@ -29,7 +29,8 @@ const imports = {
   "@egret/engine/web/semantics": "./engine/dist/web/semantics.js",
   "@egret/engine/ui/testing": "./engine/dist/ui/testing.js",
   "@egret/engine/web/paragraph": "./engine/dist/web/paragraph.js",
-  "@egret/engine/web/audio": "./engine/dist/web/audio.js"
+  "@egret/engine/web/audio": "./engine/dist/web/audio.js",
+  "@egret/engine/ui/view": "./engine/dist/ui/gameView.js"
 };
 const base = document.currentScript.src;
 for (const name of Object.keys(imports)) imports[name] = new URL(imports[name], base).href;

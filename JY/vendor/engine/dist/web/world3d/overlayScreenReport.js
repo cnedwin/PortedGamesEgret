@@ -1,5 +1,5 @@
-import { screenSemanticsFor } from '../screenControlReportState.js';
-import { collectNativeScreenControls, screenIntersection, usefulScreenRect } from '../screenControlGeometry.js';
+import { screenSemanticsFor } from '../screen/screenControlReportState.js';
+import { collectNativeScreenControls, screenIntersection, usefulScreenRect } from '../screen/screenControlGeometry.js';
 const tool = () => globalThis.__egretAgent;
 function asRect(box) {
     return { x: box.left, y: box.top, width: box.width, height: box.height };

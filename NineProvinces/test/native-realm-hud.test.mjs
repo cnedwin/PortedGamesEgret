@@ -53,3 +53,40 @@ test('own army sheet keeps map command and adds a genuine named native list open
   spec.bind['army-destination-list'].tap();assert.equal(picked,issued.army);assert.equal(fixture.mode,null);
   spec.bind['army-march'].tap();assert.deepEqual(fixture.mode,{kind:'march',army:issued.army});
 });
+
+test('the new army sheet does not inherit a city action or its scroll offset', async () => {
+  const { createNativeRealmHud } = await import('../src/ui/native-realm-hud.mjs');
+  const state = createGame({ seed: 184, faction: 'liubei', branch: 'free' });
+  const fixture = { ...app, state, screen: 'play', sel: { node: 'pingyuan' }, dialogOpen: false };
+  const game = { show(description, { bind }) {
+    const parts = namedParts(description);
+    return {
+      bind, offset: 0, show() {}, close() {},
+      scroll() { return { offset: this.offset, scrollTo: value => { this.offset = value; } }; },
+      focus(name) { assert(parts.has(name), 'stale focus: ' + name); this.focused = name; },
+    };
+  } };
+  const hud = createNativeRealmHud(fixture, {
+    game, addLayout: () => () => {},
+    metrics: () => ({ scale: 1, uiScale: 1, safe: { width: 390, height: 844 }, portrait: true }),
+  });
+  hud.refresh();
+  await Promise.resolve();
+  hud.view.bind['realm-tab-orders'].tap();
+  await Promise.resolve();
+  hud.view.focus('muster');
+  hud.view.offset = 60;
+  hud.refresh(true);
+  await Promise.resolve();
+  assert.equal(hud.view.focused, 'muster');
+  assert.equal(hud.view.offset, 60);
+  const issued = muster(state, state.player, 'pingyuan', { commander: 'liubei', troops: 1000 });
+  assert(issued.ok);
+  fixture.sel = { army: issued.army };
+  hud.refresh();
+  await Promise.resolve();
+  assert(hud.view.bind['army-march']);
+  assert.equal(hud.view.focused, undefined);
+  assert.equal(hud.view.offset, 0);
+  hud.close();
+});

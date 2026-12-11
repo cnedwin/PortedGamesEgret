@@ -6,6 +6,7 @@
   "scripts": {
     "create": "node tools/create-game.mjs",
     "check": "node tools/check-standard.mjs",
+    "check:engines": "node tools/check-engine-copies.mjs",
     "check:showcase": "node tools/check-showcase.mjs",
     "notes": "node tools/engine-notes.mjs",
     "duplication": "node tools/duplication.mjs",

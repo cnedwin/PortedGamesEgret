@@ -59,18 +59,6 @@ function round(graphics,w,h,fill,alpha,border,radius=8){
   if(border!==undefined)graphics.lineStyle(1,border,1).drawRoundRect(.5,.5,Math.max(1,w-1),Math.max(1,h-1),radius*2);
 }
 
-// engine-note Rally#6: ActionControl currently activates even when its routed end is
-// outside the hit area; ToggleControl and SelectionGroup share that implementation.
-// Suppressing only the outside end lets the native terminal observer release the
-// original contact without activation; keyboard/semantic calls are not routed here.
-export function guardReleaseInside(scope,input,node){
-  const dispose=node.on(input.events.end,event=>{
-    const {globalX,globalY}=event.payload,r=node.hitArea,point=node.globalToLocal(globalX,globalY);
-    if(!r||!point||point.x<r.x||point.x>=r.x+r.width||point.y<r.y||point.y>=r.y+r.height)
-      event.stopImmediatePropagation();
-  });
-  scope.use({dispose});
-}
 export function createRallyKit(host,parent,{scope=host.scope,prefix='rally-ui',semanticParent,lang='zh'}={}){
   const T=RALLY_THEME,focusId=()=>host.keyboard?.getSnapshot().focusedId;
   let nextLabel=0;
@@ -111,7 +99,7 @@ export function createRallyKit(host,parent,{scope=host.scope,prefix='rally-ui',s
   }
   function face(rect,inside=parent){
     const node=shape(rect,inside);node.touchEnabled=true;node.touchChildren=false;
-    node.hitArea={x:0,y:0,width:rect.width,height:rect.height};guardReleaseInside(scope,host.pointer,node);return node;
+    node.hitArea={x:0,y:0,width:rect.width,height:rect.height};return node;
   }
   function paintFace(node,rect,{primary=false,chosen=false,held=false,hovered=false,focused=false,disabled=false}={}){
     const fill=disabled?0x29333a:held?T.coral:chosen||primary?T.gold:hovered?T.jadeLight:T.jade;
@@ -124,7 +112,7 @@ export function createRallyKit(host,parent,{scope=host.scope,prefix='rally-ui',s
     let control,hover,keys;
     const paint=()=>{paintFace(node,rect,{primary,disabled,held:control?.pressed||keys?.pressed,hovered:hover?.hovered,
       focused:focusId()===key&&host.keyboard?.getSnapshot().focusVisible});host.requestPublish();};
-    control=own(createActionControl({input:host.pointer,target:node,onActivate:()=>{onActivate?.();host.requestPublish();},onPressChange:paint}));
+    control=own(createActionControl({input:host.pointer,activation:'releaseInside',target:node,onActivate:()=>{onActivate?.();host.requestPublish();},onPressChange:paint}));
     if(host.hover)hover=own(createHoverControl({hover:host.hover,target:node,onHoverChange:paint}));
     if(host.keyboard){
       own(host.keyboard.registerTarget({id:key,target:node,disabled}));
@@ -141,7 +129,7 @@ export function createRallyKit(host,parent,{scope=host.scope,prefix='rally-ui',s
     const node=face(rect),key=`${prefix}:${id}`;let control,hover,keys;
     const paint=()=>{paintFace(node,rect,{chosen:control?.checked,held:control?.pressed||keys?.pressed,
       hovered:hover?.hovered,focused:focusId()===key&&host.keyboard?.getSnapshot().focusVisible});host.requestPublish();};
-    control=own(createToggleControl({input:host.pointer,target:node,checked,onChange:value=>{paint();onChange?.(value);},onPressChange:paint}));
+    control=own(createToggleControl({input:host.pointer,activation:'releaseInside',target:node,checked,onChange:value=>{paint();onChange?.(value);},onPressChange:paint}));
     if(host.hover)hover=own(createHoverControl({hover:host.hover,target:node,onHoverChange:paint}));
     if(host.keyboard){
       own(host.keyboard.registerTarget({id:key,target:node}));
@@ -165,7 +153,7 @@ export function createRallyKit(host,parent,{scope=host.scope,prefix='rally-ui',s
       }
       host.requestPublish();
     };
-    control=own(createSelectionGroup({input:host.pointer,items:faces.map(({item,node})=>({key:String(item.key),target:node})),
+    control=own(createSelectionGroup({input:host.pointer,activation:'releaseInside',items:faces.map(({item,node})=>({key:String(item.key),target:node})),
       selected:String(selected),onChange:value=>{paint();onChange?.(value);}}));
     if(host.keyboard){
       own(host.keyboard.registerTarget({id:key,target:groupNode}));

@@ -22,16 +22,16 @@
       "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
       "@egret/engine/world3d": "./vendor/engine/dist/rendering/world3d/index.js",
       "@egret/runtime/ui": "./vendor/runtime/dist/ui/index.js",
+      "@egret/runtime/paragraph": "./vendor/runtime/dist/paragraph/index.js",
       "@egret/engine/ui": "./vendor/engine/dist/ui/index.js",
       "robust-predicates": "./vendor/robust-predicates/index.js",
       "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
       "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
       "@egret/engine/text": "./vendor/engine/dist/text.js",
       "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
-      "#egret-pointer-input": "./vendor/engine/dist/pointerInput.js",
-      "#egret-keyboard-input": "./vendor/engine/dist/keyboardInput.js",
+      "#egret-pointer-input": "./vendor/engine/dist/input/pointerInput.js",
+      "#egret-keyboard-input": "./vendor/engine/dist/input/keyboardInput.js",
       "@egret/engine/input/hover": "./vendor/engine/dist/hover.js",
-      "@egret/runtime/paragraph": "./vendor/runtime/dist/paragraph/index.js",
       "@egret/engine/paragraph": "./vendor/engine/dist/paragraph.js",
       "@egret/engine/bitmapfont": "./vendor/engine/dist/bitmapfont.js",
       "@egret/engine/input/gamepad": "./vendor/engine/dist/gamepad.js",
@@ -50,7 +50,7 @@
   <!-- launch-preload:start -->
   <script>
     if (new URLSearchParams(location.search).get('raw') !== '1') {
-      for (const file of ["main-KA5BIDIT.mjs","chunk-2GASVLOV.mjs","chunk-44PQBQUA.mjs","chunk-5MOJIQ4Y.mjs","chunk-6HTCTL46.mjs","chunk-BJW2J53Q.mjs","chunk-DFCUFLPM.mjs","chunk-EKWWJKBM.mjs","chunk-I46JPMUV.mjs","chunk-I5T2KJMP.mjs","chunk-IUNZJQY4.mjs","chunk-K64XOTJQ.mjs","chunk-PFGHZWPX.mjs","chunk-T6AUJ5OG.mjs","chunk-TKHQP3I4.mjs","chunk-TWU4365W.mjs","chunk-WS2MSIEX.mjs","chunk-XE4APXDQ.mjs"]) {
+      for (const file of ["main-KVATABVZ.mjs","chunk-3MFTYMUK.mjs","chunk-5R67IFFQ.mjs","chunk-BJW2J53Q.mjs","chunk-ETEMDU7N.mjs","chunk-HCPXLXT7.mjs","chunk-ITT53QMM.mjs","chunk-JL4NW6BB.mjs","chunk-KN2E6377.mjs","chunk-KZN4NURF.mjs","chunk-LLUEQ4UQ.mjs","chunk-MOJZ5SKW.mjs","chunk-O57HEKER.mjs","chunk-PHWJQRHN.mjs","chunk-QXD34HOS.mjs","chunk-RDXZMABI.mjs","chunk-RL23C3XK.mjs","chunk-VAABLAOW.mjs","chunk-XE4APXDQ.mjs"]) {
         const link = document.createElement('link');
         link.rel = 'modulepreload'; link.href = './bundle/' + file; document.head.append(link);
       }
@@ -68,7 +68,7 @@
   <script type="module">
     try {
       if (new URLSearchParams(location.search).get('raw') === '1') await import('./src/main.mjs');
-      else await import('./bundle/main-KA5BIDIT.mjs');
+      else await import('./bundle/main-KVATABVZ.mjs');
     } catch (error) {
       const loading = document.querySelector('#loading');
       if (loading) loading.textContent = '游戏加载失败，请刷新重试。 · Could not load the game; reload to retry.';

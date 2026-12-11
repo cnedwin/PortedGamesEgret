@@ -1,5 +1,5 @@
 {
-  "commit": "45d82ac7f8283b3fdbb4a9e71e11afc74f3a2246",
+  "commit": "34e9fa8378aec88e5e8ca83a875cad48564562c9",
   "entries": [
     "@egret/engine",
     "@egret/engine/webgpu",
@@ -16,6 +16,8 @@
     "@egret/engine/web/resources",
     "@egret/engine/input",
     "@egret/engine/web/gestures",
+    "@egret/engine/ui/view-session",
+    "@egret/engine/ui/view",
     "@egret/engine/web/view",
     "@egret/engine/web/pointer",
     "@egret/engine/ui",

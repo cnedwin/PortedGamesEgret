@@ -3,14 +3,21 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { register } from 'node:module';
 import { test } from 'node:test';
+import { triangleCorners } from './geometry-attributes.mjs';
 
 register('../tools/egret-resolve.mjs', import.meta.url);
 const { createGeometry3D, createStandardMaterial3D, Texture3D, Object3D, Mesh3D, loadGltf3D } = await import('@egret/engine/world3d');
 const { describeModel } = await import('../src/asset-models.mjs');
 const { cropSceneModel, repeatSceneModel } = await import('../src/scene-modules.mjs');
 
-// Attribute and index fingerprints intentionally retain raw order and bytes, including tangents.
+// The surface fingerprints come from main at eba554c7, before the engine upgrade.
+// Egret 7.2.1 rounds face tangents to Float32 and splits mirrored UV seams.
+// Keep a second, exact fingerprint of 7.2.1's buffer order, indices and tangents.
 function digest(model, source) {
+  return { surface: fingerprint(model, source, true), buffers: fingerprint(model, source, false) };
+}
+
+function fingerprint(model, source, surface) {
   const hash = createHash('sha256');
   function bytes(view) {
     hash.update(view.constructor.name + ':' + view.length + ':');
@@ -21,10 +28,11 @@ function digest(model, source) {
     assert(source.meshes.some(original => original.material === part.material));
     bytes(part.matrix);
     for (const [name, attr] of part.geometry.attributes) {
+      if (surface && name === 'tangent') continue;
       hash.update(name + ':');
-      bytes(attr.data);
+      bytes(surface ? triangleCorners(attr, part.geometry.index.data) : attr.data);
     }
-    bytes(part.geometry.index.data);
+    if (!surface) bytes(part.geometry.index.data);
   }
   return hash.digest('hex');
 }
@@ -51,14 +59,31 @@ const fixtures = [
 test('clipped and repeated geometry preserves byte order in interior, exterior, mixed and boundary cases', () => {
   const model = source();
   const actual = Object.fromEntries(fixtures.map(([name, run]) => [name, digest(run(model), model)]));
-  // Captured before the allocation optimization; boundary equality and order must not change.
   assert.deepEqual(actual, {
-    inside:'2381fdfea7c4419c144c2be8597e94866861dbca8bbdf49637f704d39bd53e7c',
-    outside:'627818f966d4f7475b8fe81ce925b4bd4567b859fdb5e5c35b79959e582f4163',
-    mixed:'6be119286a515626a1a04492826a3dab375fc18851029abbb5fc09f43ce46802',
-    boundary:'281e4bb104ea6f4d254f62883e58fbdaa0227906b4c0024b17c0b62143d28e45',
-    nonfinite:'2381fdfea7c4419c144c2be8597e94866861dbca8bbdf49637f704d39bd53e7c',
-    repeat:'9cb1be5ae859c2bf59c889a575f51d17014d370fe1882e967b252850e0adba1d'
+    inside: {
+      surface: 'e3f551cf7f5424931b6c2528d3dc462230a5e59b40b0c098efb3dfad68d9bc8c',
+      buffers: 'd71e969e158323c093fe8e0c94fa39b099d46efa5184cda53ca2097abe42a7ec'
+    },
+    outside: {
+      surface: '627818f966d4f7475b8fe81ce925b4bd4567b859fdb5e5c35b79959e582f4163',
+      buffers: '627818f966d4f7475b8fe81ce925b4bd4567b859fdb5e5c35b79959e582f4163'
+    },
+    mixed: {
+      surface: 'f7612c7f735668927b47ce0776e639e64742129e17c6656748ae5e730793596f',
+      buffers: '765028d3232d1a6b0cb8179055e91d0f6e003e04c4b79370ea2c5bca02e50257'
+    },
+    boundary: {
+      surface: '08330f741cdb27da46828a521fbca562a756c53d52b9c1fcabe3311f588353f4',
+      buffers: 'bde673f4b758b304e411e028baf2bc2a9d29caf6b1e3f9bf1ee31b694fa80eb0'
+    },
+    nonfinite: {
+      surface: 'e3f551cf7f5424931b6c2528d3dc462230a5e59b40b0c098efb3dfad68d9bc8c',
+      buffers: 'd71e969e158323c093fe8e0c94fa39b099d46efa5184cda53ca2097abe42a7ec'
+    },
+    repeat: {
+      surface: '13fe5d7e7137fbfce1c124a85324d9054cff5f409e570d3ef19629b9b76e0112',
+      buffers: '9cb1be5ae859c2bf59c889a575f51d17014d370fe1882e967b252850e0adba1d'
+    }
   });
 });
 
@@ -100,7 +125,10 @@ test('shared indexed vertices keep exact transformed attributes and are transfor
   let result;
   try { result=cropSceneModel(model,[-0.7,-0.65,-1.1,1.3,0.45,1.5]); }
   finally { Float32Array.prototype.set=original; }
-  assert.equal(digest(result,model),'9651d19c940cd44fb8b904c7bf9864b6e1490e89032f796963a5579514609aa6');
+  assert.deepEqual(digest(result, model), {
+    surface: '56c35216771e66e71f494d04cda831dce6cbc3633bc3e1faf93b844f6eb2b46b',
+    buffers: '8a232ee9175bbc7cc851d36dfb994b014a7306381a66eb94c50aee49e48b46a5'
+  });
   assert.equal(transforms,new Set(part.geometry.index.data).size,'a repeated index reuses its converted position, normal and UV');
 });
 
@@ -121,9 +149,26 @@ test('authored scene module crops retain exact geometry and original PBR materia
     for (const part of [...expanded.meshes, ...cropped.meshes]) part.geometry.dispose();
     asset.dispose();
   }
-  // Captured from the pre-optimization implementation at the same engine pin.
   assert.deepEqual(actual, {
-    container:{repeat:'a221c8591fae6961b7a33e869946edbcf93ca67340001bfc6dbc5f7291e697c0',crop:'cb2954e4aeb4db4774d3b58ae0e7fb883138cfce91dc06a426a58c0281aebd3e'},
-    plant:{repeat:'15d7147c5377b8145020fb819b70f206f69bd294f1d0eaa50de15e23e6062024',crop:'a89a63cdf517391821d1eef11900521a45bebb1b5b828c7ed3b161fffa72c5fe'}
+    container: {
+      repeat: {
+        surface: 'e372a7f30449826d732b7b895aa3dfbf179cb1f2e3edeaa90a55ac0f3627654b',
+        buffers: '6a9e4d00b8aea396d9e7572b82fcdff8f2e0ef7face8a89c72fea5676da88183'
+      },
+      crop: {
+        surface: 'eaa740201281700cdcf7867950614fdcd1f0046f3cf702e15d9bc3fe0b57c3e2',
+        buffers: 'a043d64bcc5064a54753ec52d7be86d5836c22ba1bf261f894623163c2d1ff99'
+      }
+    },
+    plant: {
+      repeat: {
+        surface: 'e2ccf1791e1978a8439937e87987b20655a8e4707a3638dd9c212d802d90c339',
+        buffers: 'ccb02bfe70deba00fb7feb026b79c171c42a662b9538e87ad39cdbc2e5d84efc'
+      },
+      crop: {
+        surface: '186e782acc7997a9a31fe5a0435694269bb187dd0f71d407c3b97f1705d7cb5c',
+        buffers: 'b968ed210a79f798acae32e358187fd82c75b5282ed6321500d86af47bbf5517'
+      }
+    }
   });
 });

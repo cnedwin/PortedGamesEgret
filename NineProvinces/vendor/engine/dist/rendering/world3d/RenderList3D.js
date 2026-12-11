@@ -7,6 +7,7 @@
 // that share a geometry and a material are handed to the backend as one
 // instanced draw.
 import { worldRenderSphere3D } from './AnimationTexture3D.js';
+import { nextRenderBuild3D, renderBuilds3D } from './core3D.js';
 import { Lod3D, ScreenLayer3D } from './helpers3D.js';
 import { LIGHT3D_LIMITS, Light3D } from './Light3D.js';
 import { frustumIntersectsSphere } from './math3D.js';
@@ -21,10 +22,17 @@ function compareOpaque(a, b) {
         a.depth - b.depth);
 }
 function compareTransparent(a, b) {
-    return a.mesh.renderOrder - b.mesh.renderOrder || b.depth - a.depth || a.mesh.id - b.mesh.id;
+    // The parts of one mesh share its depth and id; their first index orders them, whatever order the groups were added in.
+    return a.mesh.renderOrder - b.mesh.renderOrder || b.depth - a.depth || a.mesh.id - b.mesh.id || a.start - b.start;
 }
 /** Internal stand-in for ordinary draws. Its instance matrices are the original world transforms. */
 export class AutoBatchMesh3D extends InstancedMesh3D {
+}
+/** Point a pooled record at nothing; it is filled again before it is next read. */
+function forget(item) {
+    item.mesh = undefined;
+    item.geometry = undefined;
+    item.material = undefined;
 }
 function opaqueMaterial(material) {
     return !(material.isTransparent || material.transmission > 0);
@@ -85,14 +93,48 @@ export class RenderList3D {
     #spotFound = [];
     #scores = [];
     #used = 0;
+    // Pool records and batch items up to these counts may still hold meshes from an earlier build.
+    #held = 0;
+    #batchHeld = 0;
+    // The members each shadow-casting stand-in of this build draws for.
+    #casterMembers = new Map();
     #frame = 0;
+    #build = 0;
+    #choosesLevels = true;
+    /**
+     * How many times render lists have been built, counting every list, so a mesh's stamp compares across renderers.
+     * Each build takes the next number; see `Mesh3D.lastDrawnBuild`.
+     */
+    static get builds() {
+        return renderBuilds3D();
+    }
     /** Monotonic frame id, used to update each skeleton once per frame. */
     get frame() {
         return this.#frame;
     }
+    /** The number `RenderList3D.builds` gave this list's latest build, 0 before the first. */
+    get lastBuild() {
+        return this.#build;
+    }
+    /**
+     * Record that this build drew `mesh`, as a shadow pass does for each caster it draws. A stand-in that draws many
+     * meshes as one records each of them.
+     */
+    stampDrawn(mesh) {
+        const members = this.#casterMembers.get(mesh);
+        if (!members)
+            mesh.lastDrawnBuild = this.#build;
+        else
+            for (let i = 0; i < members.length; i++)
+                members[i].lastDrawnBuild = this.#build;
+    }
     build(scene, camera, filter) {
         this.#override = scene.overrideMaterial && !scene.overrideMaterial.isDisposed ? scene.overrideMaterial : undefined;
         this.#frame++;
+        this.#build = nextRenderBuild3D();
+        // A reflection, or a camera that leaves the choice to another, draws its own levels without choosing them.
+        this.#choosesLevels = filter === undefined && camera.choosesLevels;
+        this.#casterMembers.clear();
         this.#used = 0;
         this.#same = true;
         this.#batchItemsUsed = 0;
@@ -123,8 +165,27 @@ export class RenderList3D {
         this.transparent.sort(compareTransparent);
         this.fold();
         this.groupCasters();
+        this.release();
         if (this.#frame % 256 === 0)
             this.retire();
+    }
+    /**
+     * Let go of what earlier builds held and this one does not: pooled records keep their objects, so a steady scene
+     * allocates nothing, but no longer point at meshes, geometries and materials that may have left the scene.
+     */
+    release() {
+        const pool = this.#pool, items = this.#batchItems;
+        for (let i = this.#used; i < this.#held; i++)
+            forget(pool[i]);
+        for (let i = this.#batchItemsUsed; i < this.#batchHeld; i++)
+            forget(items[i]);
+        this.#held = this.#used;
+        this.#batchHeld = this.#batchItemsUsed;
+        this.#members.length = 0;
+        // Without folding, the caster groups are not refilled; empty them here instead.
+        if (!(this.autoInstanceThreshold > 1))
+            for (const list of this.#casterGroups.values())
+                list.length = 0;
     }
     /** Copy the sorted opaque items out, replacing each long enough run of like meshes with one instanced item. */
     fold() {
@@ -256,6 +317,7 @@ export class RenderList3D {
             }
             const batch = this.batch(list[0].geometry, list[0].material, 2, list.length, k => list[k]);
             batch.mesh.castShadow = true;
+            this.#casterMembers.set(batch.mesh, list);
             out.push(batch.mesh);
         }
     }
@@ -320,12 +382,24 @@ export class RenderList3D {
             if (list.length === 0)
                 this.#casterGroups.delete(key);
     }
-    visit(object, camera, layerMask, hidden) {
-        if (!object.visible || hidden?.includes(object))
+    visit(object, camera, layerMask, hidden, shown = object.visible) {
+        if (!shown || hidden?.includes(object))
             return;
         if (object instanceof Lod3D) {
             const eye = camera.matrixWorld;
-            object.select(eye[12], eye[13], eye[14]);
+            if (this.#choosesLevels)
+                object.select(eye[12], eye[13], eye[14], camera);
+            else {
+                // Draw the level that suits this camera and leave the levels' visibility as the choosing camera set it.
+                const levels = object.levels, chosen = levels[object.levelFor(eye[12], eye[13], eye[14], camera)]?.object;
+                for (const child of object.children) {
+                    if (child === chosen)
+                        this.visit(child, camera, layerMask, hidden, true);
+                    else if (!levels.some(level => level.object === child))
+                        this.visit(child, camera, layerMask, hidden);
+                }
+                return;
+            }
         }
         if (object.kind === 'mesh')
             this.addMesh(object, camera, layerMask);
@@ -364,10 +438,11 @@ export class RenderList3D {
         }
     }
     /**
-     * Keeps at most `limit` of the lights found, the ones that matter most to the camera: a light whose range
-     * reaches the camera before one that does not, then the brightest at the camera's distance. A light that
-     * casts a shadow counts as reaching. Kept lights stay in scene order, so a frame with no more lights than
-     * the limit is unchanged.
+     * Keeps at most `limit` of the lights found, the ones that matter most to the camera: a light that reaches
+     * what the camera sees before one that does not, then the brightest at the camera's distance. A point light
+     * reaches when its range takes in the camera; a spot light when its lit cone, cut off at its range, meets the
+     * camera's frustum. A light that casts a shadow, or has no range, counts as reaching. Kept lights stay in scene
+     * order, so a frame with no more lights than the limit is unchanged.
      */
     keepLights(found, kept, limit, camera, rest) {
         if (found.length <= limit) {
@@ -378,7 +453,9 @@ export class RenderList3D {
         const eye = camera.matrixWorld, scores = this.#scores;
         scores.length = found.length;
         for (let i = 0; i < found.length; i++) {
-            const light = found[i], m = light.matrixWorld, dx = m[12] - eye[12], dy = m[13] - eye[13], dz = m[14] - eye[14], distanceSq = dx * dx + dy * dy + dz * dz, c = light.color, brightness = light.intensity * Math.max(c[0], c[1], c[2]), reaches = light.castShadow || light.range <= 0 || distanceSq <= light.range * light.range;
+            const light = found[i], m = light.matrixWorld, dx = m[12] - eye[12], dy = m[13] - eye[13], dz = m[14] - eye[14], distanceSq = dx * dx + dy * dy + dz * dz, c = light.color, brightness = light.intensity * Math.max(c[0], c[1], c[2]), reaches = light.castShadow ||
+                light.range <= 0 ||
+                (light.lightType === 'spot' ? this.coneMeetsView(light, camera) : distanceSq <= light.range * light.range);
             // Reaching lights score above every other; within each group, brightness falls off with distance squared.
             scores[i] = (reaches ? 1 : 0) + Math.min(0.999999, brightness / (1 + distanceSq) / (1 + brightness));
         }
@@ -407,6 +484,24 @@ export class RenderList3D {
             }
         }
         this.stats.lightsDropped += found.length - limit - (rest?.length ?? 0);
+    }
+    #coneSphere = new Float32Array(4);
+    /**
+     * Whether a spot light's lit cone, cut off at its range, can light anything in the camera's frustum: the smallest
+     * sphere around the cone is tested against the frustum's planes. The sphere is a little larger than the cone, so a
+     * cone that only grazes the frustum may count as meeting it, never the other way.
+     */
+    coneMeetsView(light, camera) {
+        const m = light.matrixWorld, range = light.range, 
+        // Lights shine along their local negative Z axis; the cone's half angle is clamped as the frame block clamps it.
+        length = Math.hypot(m[8], m[9], m[10]) || 1, half = Math.min(Math.max(light.angle, 0.001), Math.PI / 2), cos = Math.cos(half);
+        // A narrow cone fits a sphere through its apex and rim; a wide one, the sphere around its rim's circle.
+        const along = half <= Math.PI / 4 ? range / (2 * cos) : range * cos, radius = half <= Math.PI / 4 ? along : range * Math.sin(half), sphere = this.#coneSphere;
+        sphere[0] = m[12] - (m[8] / length) * along;
+        sphere[1] = m[13] - (m[9] / length) * along;
+        sphere[2] = m[14] - (m[10] / length) * along;
+        sphere[3] = radius;
+        return frustumIntersectsSphere(camera.frustum, sphere);
     }
     addMesh(mesh, camera, layerMask) {
         // Meshes that build their geometry on demand (batches, camera-facing lines) do it here.
@@ -439,6 +534,7 @@ export class RenderList3D {
             this.stats.culled++;
             return;
         }
+        mesh.lastDrawnBuild = this.#build;
         // Use the batch origin when no posed bound is available.
         const sortOrigin = sphere ?? mesh.matrixWorld, offset = sphere ? 0 : 12;
         const view = camera.viewMatrix;
@@ -500,11 +596,12 @@ export class RenderList3D {
     /** Drop pooled references so retired scene content can be collected. */
     clear() {
         this.#pool = [];
-        this.#used = 0;
+        this.#used = this.#held = this.#batchHeld = this.#batchItemsUsed = 0;
         this.#lastUsed = -1;
-        this.#sorted.length = this.#casters.length = this.#batchItems.length = 0;
+        this.#sorted.length = this.#casters.length = this.#batchItems.length = this.#members.length = 0;
         this.#batches.clear();
         this.#casterGroups.clear();
+        this.#casterMembers.clear();
         this.opaque.length = this.transparent.length = this.shadowCasters.length = 0;
         this.directionalLights.length = this.pointLights.length = this.spotLights.length = 0;
         this.tiledPointLights.length = 0;

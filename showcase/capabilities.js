@@ -1,6 +1,6 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "45d82ac7f8283b3fdbb4a9e71e11afc74f3a2246",
+ "commit": "34e9fa8378aec88e5e8ca83a875cad48564562c9",
  "games": [
   "CanalWatch",
   "FengshenChronicle",
@@ -345,6 +345,18 @@ export const MATRIX = {
      "file": "OneScroll/src/scroll-ui.mjs"
     }
    ]
+  },
+  {
+   "id": "@egret/engine/ui/view-session",
+   "kind": "entry",
+   "label": "@egret/engine/ui/view-session",
+   "games": []
+  },
+  {
+   "id": "@egret/engine/ui/view",
+   "kind": "entry",
+   "label": "@egret/engine/ui/view",
+   "games": []
   },
   {
    "id": "@egret/engine/web/view",

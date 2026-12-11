@@ -148,20 +148,27 @@ function sheetLayout(host){
 export function createNativeRealmHud(app,host) {
   const {game}=host;let toasts=[],side=null,journal=null,tip=null,section='overview',lastSel='',sideKey='',logKey='',tipKey='',gutter=sheetLayout(host);
   function closeSide(){side?.close();side=null;lastSel='';section='overview';sideKey='';}
-  function redrawSide(force=false) {
+  function redrawSide(force=false, requestedFocus) {
     if(!app.state||app.screen!=='play'||app.lab||!app.sel){closeSide();return;} if(app.dialogOpen){side?.hide();return;} side?.show();
-    gutter=sheetLayout(host); const key=app.sel.node??app.sel.army;if(key!==lastSel){section='overview';lastSel=key;}
-    const sel=app.sel,st=app.state,stamp=JSON.stringify([key,section,getLanguage(),st.day,sel.node?st.nodes[key]:st.armies[key],app.mode?.kind,st.factions[st.player].coin,app.dialogOpen,gutter]);
+    gutter=sheetLayout(host);
+    const key=app.sel.node??app.sel.army, identity=app.sel.node?'city:'+key:'army:'+key;
+    const sameSelection=identity===lastSel;
+    if(!sameSelection){section='overview';lastSel=identity;}
+    const sel=app.sel,st=app.state,stamp=JSON.stringify([identity,section,getLanguage(),st.day,sel.node?st.nodes[key]:st.armies[key],app.mode?.kind,st.factions[st.player].coin,app.dialogOpen,gutter]);
     if(!force&&sideKey===stamp)return;
-    const focus=side?.focused,offset=side?.scroll('realm-body')?.offset??0;
+    // A newly mustered army has different actions and its own scroll position.
+    const focus=sameSelection?(requestedFocus??side?.focused):null;
+    const offset=sameSelection?(side?.scroll('realm-body')?.offset??0):0;
     const built=buildRealmSheet(app,section,gutter,selectTab);
     side?.close();side=game.show(built.description,{bind:built.bind,paragraphCache:host.paragraphCache,gamepad:true});
     if(offset)try{side.scroll('realm-body').scrollTo(offset)}catch{}
-    if(focus)side.focus(focus);sideKey=stamp;
+    if(focus && Object.hasOwn(built.bind,focus))side.focus(focus);
+    sideKey=stamp;
   }
   function selectTab(next){
     if(section===next)return;
-    section=next;queueMicrotask(()=>{redrawSide(true);side?.focus('realm-tab-'+next);});
+    section=next;
+    queueMicrotask(()=>redrawSide(true,'realm-tab-'+next));
   }
   function stepTab(direction){
     const focused=side?.focused;

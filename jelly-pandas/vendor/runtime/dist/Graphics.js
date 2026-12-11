@@ -235,10 +235,13 @@ export class Graphics {
         return this;
     }
     /**
-     * A fill of an image. `lease` is the lease of a texture that is a whole image, not a part of an atlas. `matrix`
-     * places the image in the node: its pixel (x, y) is drawn at `a·x + c·y + tx`, `b·x + d·y + ty`; without it a pixel
-     * is one unit and the image starts at the node's origin. The image repeats unless `repeat` is false, and then its
-     * edge pixels go on outwards. Keep the lease for as long as the drawing is shown.
+     * A fill of an image. `lease` is the lease of a texture: a whole image, or a part of an atlas, as a crop or a view
+     * with trimmed margins. `matrix` places the image in the node: its pixel (x, y) is drawn at `a·x + c·y + tx`,
+     * `b·x + d·y + ty`; without it a pixel is one unit and the image starts at the node's origin. The image repeats unless
+     * `repeat` is false, and then its edge pixels go on outwards. A part of an atlas repeats with the period of its
+     * untrimmed size, so its trimmed margins are transparent in every tile, and nothing of the atlas around it shows;
+     * held at its edge, it goes on outwards as its untrimmed edge, transparent where a margin was trimmed. Keep the lease
+     * for as long as the drawing is shown.
      */
     beginBitmapFill(lease, matrix, repeat = true) {
         assertVisualMutable(this.owner);
@@ -247,10 +250,9 @@ export class Graphics {
         const texture = readAssetLeaseValue(lease);
         if (!isTexture(texture))
             throw invalid();
-        const snapshot = readTextureSnapshot(texture), width = snapshot.image.width, height = snapshot.image.height, rect = snapshot.sourceRect;
-        // A part of an atlas cannot repeat by itself: the image around it would show.
-        if (snapshot.viewRegion !== null || rect.x !== 0 || rect.y !== 0 || rect.width !== width || rect.height !== height)
-            throw invalid();
+        const snapshot = readTextureSnapshot(texture), rect = snapshot.sourceRect;
+        // One tile is the image's untrimmed size: a whole image, a crop, or a view's logical region.
+        const width = snapshot.viewRegion?.logicalWidth ?? rect.width, height = snapshot.viewRegion?.logicalHeight ?? rect.height;
         const m = matrix ?? { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
         if (typeof m !== "object" || m === null)
             throw invalid();

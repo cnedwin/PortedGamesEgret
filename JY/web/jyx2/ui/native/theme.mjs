@@ -16,6 +16,7 @@ export const metrics = Object.freeze({target: 76, pad: 12, gap: 7});
 // the screen fit. Limit device density to 2 to bound the UI's render target.
 const density=Math.min(2,Math.max(1,Number(globalThis.devicePixelRatio)||1));
 export const recommendedPlay = Object.freeze({
+  fontFamily: 'Times New Roman, sans-serif',
   width: 960, height: 540, portrait: Object.freeze({width:540,height:960}),
   fit:'expand', uiScale:Object.freeze({min:0.8,max:1.12}), pixelRatio:density, renderMode:'on-demand'
 });

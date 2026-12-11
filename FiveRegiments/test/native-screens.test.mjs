@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import '../vendor/node-register.mjs';
 import {setLanguage,t} from '../src/i18n.mjs';
 const {createScreens}=await import('../src/screens.mjs');
-const {checkView,planView}=await import('../vendor/engine/dist/web/view.js');
+const {checkView,planView}=await import('@egret/engine/ui/view');
 
 function harness(width=852,height=393,onError){
   let mounted=null,onScreenChange=null,keys=new Set();

@@ -1,3 +1,4 @@
+import { engineIdentityFiles } from '../src/browser-imports.mjs';
 import { readTextureOffsets } from '../src/kys-texture-offsets.mjs';
 import { isBattleParty, packMap } from './pack-data.mjs';
 import { createBrowserNativeSaveCodec } from './pack-native-save.mjs';
@@ -130,14 +131,9 @@ async function publishedImage(transport, directory, id) {
 }
 
 async function engineIdentity(transport) {
-  const urls = {
-    webgl2HostSha256: 'engine/dist/web/WebGL2Host.js',
-    world3dGltfSha256: 'engine/dist/rendering/world3d/Gltf3D.js',
-    world3dRendererSha256: 'engine/dist/web/world3d/WebGL2Renderer3D.js',
-  };
   const source = await transport(new URL('../vendor/SOURCE.md', import.meta.url));
   const revision = source.ok ? (await source.text()).match(/\b[0-9a-f]{40}\b/i)?.[0] ?? null : null;
-  const hashes = await Promise.all(Object.entries(urls).map(async ([key, path]) => {
+  const hashes = await Promise.all(Object.entries(engineIdentityFiles).map(async ([key, path]) => {
     const response = await transport(new URL('../vendor/' + path, import.meta.url));
     if (!response.ok) return [key, null];
     const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());

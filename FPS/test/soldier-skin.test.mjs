@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { register } from 'node:module';
 import { test } from 'node:test';
+import { triangleCorners } from './geometry-attributes.mjs';
 
 register('../tools/egret-resolve.mjs', import.meta.url);
 const { loadGltf3D, createPhysicsWorld3D } = await import('@egret/engine/world3d');
@@ -15,23 +16,55 @@ async function model(kind) {
   return describeModel(asset.scene, { yaw: Math.PI, parts: {} });
 }
 
-test('continuous soldier skin preserves source surfaces, UVs and shared PBR data', async () => {
+// A mirrored UV seam can make Egret replace every attribute as it computes
+// tangents. Capture the engine's returned palette and the original draw order
+// separately, so re-inferring weights or changing even one corner still fails.
+function trackSkin(t, geometry) {
+  const palette = () => [geometry.getAttribute('joints'), geometry.getAttribute('weights')];
+  let [joints, weights] = palette();
+  assert.ok(joints && weights, 'production characters include the visually reviewed offline skin');
+  const vertexCount = geometry.vertexCount, indices = geometry.index.data.slice();
+  const source = new Map();
+  for (const [name, { data, itemSize }] of geometry.attributes) {
+    source.set(name, { data: data.slice(), itemSize });
+  }
+  const computeTangents = geometry.computeTangents;
+  t.mock.method(geometry, 'computeTangents', function (...args) {
+    assert.equal(this.getAttribute('joints'), joints);
+    assert.equal(this.getAttribute('weights'), weights);
+    const result = computeTangents.apply(this, args);
+    [joints, weights] = palette();
+    return result;
+  });
+  return () => {
+    assert.equal(geometry.getAttribute('joints'), joints, 'boot reuses the baked palette indices');
+    assert.equal(geometry.getAttribute('weights'), weights, 'boot does not infer character weights on the phone');
+    const drawn = geometry.index.data, tangents = geometry.getAttribute('tangent').data;
+    assert.equal(drawn.length, indices.length);
+    for (let i = 0; i < drawn.length; i++) {
+      if (drawn[i] === indices[i]) continue;
+      assert.ok(drawn[i] >= vertexCount, 'only a new seam vertex may replace an original index');
+      assert.equal(tangents[4 * indices[i] + 3], 1);
+      assert.equal(tangents[4 * drawn[i] + 3], -1);
+    }
+    for (const [name, original] of source) {
+      const attr = geometry.getAttribute(name);
+      assert.deepEqual(attr.data.subarray(0, original.data.length), original.data, name + ' source vertices');
+      assert.deepEqual(triangleCorners(attr, drawn), triangleCorners(original, indices), name + ' in triangle order');
+    }
+  };
+}
+
+test('continuous soldier skin preserves source surfaces, UVs and shared PBR data', async t => {
   for (const kind of ['rifle', 'rush', 'heavy']) {
     const original = await model(kind), first = original.meshes[0];
-    const position = first.geometry.getAttribute('position'), uv = first.geometry.getAttribute('uv'), indices = first.geometry.index;
-    const bakedJoints=first.geometry.getAttribute('joints'),bakedWeights=first.geometry.getAttribute('weights');
-    assert.ok(bakedJoints && bakedWeights, 'production characters include the visually reviewed offline skin');
-    const positions = position.data.slice(), uvs = uv.data.slice(), triangles = indices.data.slice();
+    const checks = original.meshes.map(({ geometry }) => trackSkin(t, geometry));
     const prepared = prepareSoldierSkin(original, kind);
     assert.equal(prepareSoldierSkin(original, kind), prepared, 'weights are prepared once per loaded role');
     assert.equal(prepared.pieces.length, original.meshes.length);
     assert.equal(prepared.pieces[0].geometry, first.geometry);
     assert.equal(prepared.pieces[0].material, first.material);
-    assert.equal(first.geometry.getAttribute('joints'),bakedJoints,'boot reuses the baked palette indices');
-    assert.equal(first.geometry.getAttribute('weights'),bakedWeights,'boot does not infer character weights on the phone');
-    assert.deepEqual(position.data, positions);
-    assert.deepEqual(uv.data, uvs);
-    assert.deepEqual(indices.data, triangles, 'no triangles are cut or reassigned to independent limbs');
+    for (const check of checks) check();
     assert.ok(first.geometry.getAttribute('tangent'), 'normal mapped source retains a UV tangent basis');
     for (const piece of prepared.pieces) {
       const joints = piece.geometry.getAttribute('joints').data, weights = piece.geometry.getAttribute('weights').data;

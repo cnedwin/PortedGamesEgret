@@ -32,7 +32,11 @@ export class PlanarReflection3D {
     layerMask = 0xffffffff;
     /** false leaves shadows out of the mirror image, which saves the shadow passes for it. */
     shadows = true;
-    /** Override tone mapping in the mirror only. Undefined inherits the renderer's setting. */
+    /**
+     * Override tone mapping in the mirror only. Undefined inherits the renderer's setting; while the renderer
+     * post-processes, the mirror is then drawn without the curve, which the main view's chain applies once. A curve set
+     * here is applied in the mirror whatever the renderer does, and with post-processing the chain applies its own on top.
+     */
     toneMapping = undefined;
     #calls = 0;
     #drawn;
@@ -146,8 +150,10 @@ export class PlanarReflection3D {
         this.camera.layerMask = pass.layerMask;
         if (pass.toneMapping !== undefined && !renderer.renderReflectionPass)
             throw new World3DError('WORLD3D_INPUT_INVALID', 'reflection tone mapping requires a pass-aware renderer');
+        // The curve the mirror is drawn with, as a pass-aware renderer chooses it, so a change draws the image again.
         const inheritedTone = 'toneMapping' in renderer ? renderer.toneMapping : undefined;
-        const toneMapping = pass.toneMapping ?? (typeof inheritedTone === 'string' ? inheritedTone : undefined);
+        const chained = renderer.renderReflectionPass !== undefined && renderer.postProcess?.enabled === true;
+        const toneMapping = pass.toneMapping ?? (chained ? 'none' : typeof inheritedTone === 'string' ? inheritedTone : undefined);
         const shadows = pass.shadows && renderer.shadowsEnabled !== false;
         const scheduled = this.#calls === 0;
         this.#calls = (this.#calls + 1) % interval;
@@ -383,6 +389,19 @@ fn customFragment(color: vec4f, worldPosition: vec3f, normal: vec3f, uv: vec2f) 
     return vec4f(mix(lit, vec3f(0.92), foam), 1.0 - foam);
 }
 `;
+/** True only for the unmodified first-party water shader source. The native
+ * renderer uses a separate typed path; a matching key by itself has no authority. */
+export function isBuiltinWaterMaterial3D(material) {
+    const shader = material.shader;
+    return (shader !== undefined &&
+        shader.key === 'world3d-water' &&
+        shader.glslVertex === GLSL_VERTEX &&
+        shader.wgslVertex === WGSL_VERTEX &&
+        shader.glslNormal === GLSL_NORMAL &&
+        shader.wgslNormal === WGSL_NORMAL &&
+        shader.glsl === GLSL_FRAGMENT &&
+        shader.wgsl === WGSL_FRAGMENT);
+}
 // A scene has one fog slot; another water node waits until its owner releases it.
 const underwaterFogOwners = new WeakMap();
 /**

@@ -1,8 +1,8 @@
 # 引擎笔记 · Engine notes
 
-本游戏使用的新白鹭引擎版本为 `af03b682`。以下记录引擎适配和仍保留的项目处理，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。
+本游戏使用的新白鹭引擎版本为 `34e9fa83`。以下记录引擎适配和仍保留的项目处理，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。
 
-This game uses Egret Rebuild `af03b682`. The integration notes and remaining game-side handling use the format in part 3 of
+This game uses Egret Rebuild `34e9fa83`. The integration notes and remaining game-side handling use the format in part 3 of
 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 
 2026-11-29：按正式工具生成最新副本 `212972678e633b1f3667f345d0646b0fba907ee1`（包含 WebKit 稳定呈现及共享帧诊断改进），仍使用现有底层宿主。第三批已换原生 Play 2D 宿主，原 3D 渲染器独立拥有上下文。JY#1 手写栅格队列已换引擎固定字形与图集标签；JY#2 对真实几何增加原生分批准备，程序替身仍保留；JY#3 原生游戏标签已兼容。 · Native Play now owns the 2D host and clock while the scene renderers keep their own contexts. The legacy queue is replaced with engine fixed glyphs and atlas labels; real geometry is prepared separately from the shader-only stand-in.

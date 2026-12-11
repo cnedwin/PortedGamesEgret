@@ -298,6 +298,8 @@ export function serializeScene3D(root, options = {}) {
         }
         else if (object instanceof Light3D) {
             entry['type'] = 'light';
+            // The tile edge has its own field: `shadow.mapSize` in documents of earlier engines was never read.
+            const { mapSize, ...shadow } = object.shadow;
             Object.assign(entry, {
                 lightType: object.lightType,
                 color: [...object.color],
@@ -306,7 +308,8 @@ export function serializeScene3D(root, options = {}) {
                 range: object.range,
                 angle: object.angle,
                 penumbra: object.penumbra,
-                shadow: { ...object.shadow }
+                shadow,
+                shadowMapSize: mapSize
             });
         }
         else if (object instanceof Mesh3D) {
@@ -334,8 +337,15 @@ export function serializeScene3D(root, options = {}) {
             entry['type'] = 'lod';
         for (const child of object.children)
             visit(child, id);
-        if (object instanceof Lod3D)
-            entry['levels'] = object.levels.map(level => ({ node: nodeIds.get(level.object), distance: level.distance }));
+        if (object instanceof Lod3D) {
+            entry['levels'] = object.levels.map(level => level.screenSize === undefined
+                ? { node: nodeIds.get(level.object), distance: level.distance }
+                : { node: nodeIds.get(level.object), distance: level.distance, screenSize: level.screenSize });
+            if (object.radius !== undefined)
+                entry['radius'] = object.radius;
+            if (object.hysteresis !== undefined)
+                entry['hysteresis'] = object.hysteresis;
+        }
     };
     visit(root, undefined);
     for (const { node, skeleton } of pendingSkins) {
@@ -522,6 +532,9 @@ export function deserializeScene3D(saved, options = {}) {
                     light.angle = entry['angle'];
                     light.penumbra = entry['penumbra'];
                     Object.assign(light.shadow, entry['shadow']);
+                    // A document written before renderers read the tile edge stores 1024 in `shadow.mapSize`, which drew the
+                    // whole quarter: such a light keeps the automatic tile it was drawn with.
+                    light.shadow.mapSize = typeof entry['shadowMapSize'] === 'number' ? entry['shadowMapSize'] : 0;
                     node = light;
                     break;
                 }
@@ -586,9 +599,17 @@ export function deserializeScene3D(saved, options = {}) {
         });
         doc['nodes'].forEach((entry, index) => {
             const node = nodes[index];
-            if (node instanceof Lod3D)
+            if (node instanceof Lod3D) {
                 for (const level of (entry['levels'] ?? []))
-                    node.addLevel(pick(nodes, level['node'], 'lod level'), level['distance']);
+                    if (level['screenSize'] === undefined)
+                        node.addLevel(pick(nodes, level['node'], 'lod level'), level['distance']);
+                    else
+                        node.addScreenLevel(pick(nodes, level['node'], 'lod level'), level['screenSize']);
+                if (typeof entry['radius'] === 'number')
+                    node.radius = entry['radius'];
+                if (typeof entry['hysteresis'] === 'number')
+                    node.hysteresis = entry['hysteresis'];
+            }
         });
         const root = pick(nodes, doc['root'], 'root');
         root.updateWorldMatrices();

@@ -200,6 +200,11 @@ async function narrowTouch(page) {
   await wait(page, () => matchMedia('(orientation: landscape)').matches);
   await page.setViewportSize({width:411,height:813});
   await wait(page, () => matchMedia('(orientation: portrait)').matches);
+  // CSS can rotate one frame before the engine publishes the new title layout.
+  await wait(page, () => {
+    const canvas = document.querySelector('#stage');
+    return canvas.height > canvas.width && __lantern.ui.rect('start')?.x < innerWidth / 2;
+  });
   await waitRect(page, 'start');
   const rotated = await page.evaluate(() => {
     const r = __lantern.ui.rect('start'), centerX=r.x+r.width/2, centerY=r.y+r.height/2;

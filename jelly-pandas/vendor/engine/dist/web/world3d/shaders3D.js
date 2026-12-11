@@ -286,7 +286,13 @@ void main() {
     vNormal = normalMatrix * normal;
     vUv = (uUvTransform * vec3(aUv, 1.0)).xy;
     vUv1 = aUv1;
-    vTangent = vec4(mat3(model) * aTangent.xyz, aTangent.w);
+    #ifdef USE_TANGENT
+    // A model matrix that mirrors turns the surface over, and with it the bitangent the fragment stage builds from the
+    // normal and the tangent: the handedness is turned too.
+    vTangent = vec4(mat3(model) * aTangent.xyz, (aTangent.w < 0.0 ? -1.0 : 1.0) * (determinant(mat3(model)) < 0.0 ? -1.0 : 1.0));
+    #else
+    vTangent = vec4(1.0, 0.0, 0.0, 1.0);
+    #endif
     vColor = vec4(1.0);
     #ifdef USE_VERTEX_COLOR
     vColor = aColor;
@@ -362,22 +368,34 @@ out vec4 outColor;
 
 const float PI = 3.141592653589793;
 
-#ifndef DEPTH_ONLY
+// A depth pass compiles these too when it runs a fragment hook, so that the hook finds what the color pass gives it.
+#if !defined(DEPTH_ONLY) || defined(CUSTOM_FRAGMENT)
 vec3 surfaceNormal() {
     #if defined(FLAT_SHADED) || !defined(USE_NORMAL)
+    // This normal faces the viewer: from behind, the side the tangents were made for is the other one.
     vec3 n = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
+    float facing = gl_FrontFacing ? 1.0 : -1.0;
     #else
     vec3 n = normalize(vNormal);
+    float facing = 1.0;
     #ifdef DOUBLE_SIDED
-    if (!gl_FrontFacing) n = -n;
+    if (!gl_FrontFacing) {
+        n = -n;
+        facing = -1.0;
+    }
     #endif
     #endif
     #ifdef USE_NORMAL_MAP
     vec3 mapped = texture(uNormalMap, vUv).xyz * 2.0 - 1.0;
     mapped.xy *= uSurface.z;
     #ifdef USE_TANGENT
-    vec3 t = normalize(vTangent.xyz);
-    vec3 b = cross(n, t) * vTangent.w;
+    // The frame is built on the side the tangents were made for: the tangent is made perpendicular to that side's
+    // normal, and the bitangent follows the handedness. Seen from behind, the whole mapped normal is turned round, as the
+    // derived frame gives it.
+    vec3 front = n * facing;
+    vec3 t = normalize(vTangent.xyz - front * dot(front, vTangent.xyz));
+    vec3 b = cross(front, t) * (vTangent.w < 0.0 ? -1.0 : 1.0);
+    n = normalize(mat3(t, b, front) * mapped) * facing;
     #else
     // Derive a cotangent frame from screen-space derivatives.
     vec3 dp1 = dFdx(vWorldPosition), dp2 = dFdy(vWorldPosition);
@@ -387,8 +405,8 @@ vec3 surfaceNormal() {
     vec3 b = dp2perp * duv1.y + dp1perp * duv2.y;
     float invmax = inversesqrt(max(dot(t, t), dot(b, b)));
     t *= invmax; b *= invmax;
-    #endif
     n = normalize(mat3(t, b, n) * mapped);
+    #endif
     #endif
     return n;
 }
@@ -401,7 +419,10 @@ float shadowFactor(int slot, vec3 at, vec3 normal) {
     if (clip.w <= 0.0 || any(lessThan(ndc, vec3(0.0))) || any(greaterThan(ndc, vec3(1.0)))) return 1.0;
     vec4 rect = uShadowRect[slot];
     float depth = ndc.z - params.x;
-    vec2 lower = rect.xy + params.z, upper = rect.xy + rect.zw - params.z;
+    // Comparison filtering reads the 2x2 texels around a tap, so taps keep half a texel inside the tile even
+    // when the filter radius is smaller; nearer the edge they would read the neighbouring light's depth.
+    vec2 margin = max(vec2(params.z), 0.5 / vec2(textureSize(uShadowMap, 0)));
+    vec2 lower = rect.xy + margin, upper = rect.xy + rect.zw - margin;
     float lit = 0.0;
     // 3x3 taps on top of hardware 2x2 comparison filtering.
     for (int y = -1; y <= 1; y++) {
@@ -434,7 +455,9 @@ float volumeShadow(int slot, vec3 at, bool cascaded) {
     vec3 ndc = clip.xyz / clip.w * 0.5 + 0.5;
     if (clip.w <= 0.0 || any(lessThan(ndc, vec3(0.0))) || any(greaterThan(ndc, vec3(1.0)))) return 1.0;
     vec4 rect = uShadowRect[slot];
-    return texture(uShadowMap, vec3(rect.xy + ndc.xy * rect.zw, ndc.z - uShadowParams[slot].x));
+    vec2 margin = 0.5 / vec2(textureSize(uShadowMap, 0));
+    vec2 uv = clamp(rect.xy + ndc.xy * rect.zw, rect.xy + margin, rect.xy + rect.zw - margin);
+    return texture(uShadowMap, vec3(uv, ndc.z - uShadowParams[slot].x));
 }
 float pointShadowFactor(int slot, vec3 fromLight, vec3 at, vec3 normal) {
     // Faces of the tetrahedron the four maps were rendered through.
@@ -545,7 +568,7 @@ void main() {
     #ifndef DEPTH_ONLY
     for (int i = 0; i < int(uClipInfo.x); i++) if (dot(vWorldPosition, uClipPlanes[i].xyz) + uClipPlanes[i].w < 0.0) discard;
     #endif
-    #ifndef DEPTH_ONLY
+    #if !defined(DEPTH_ONLY) || defined(CUSTOM_FRAGMENT)
     surfacePixel = gl_FragCoord.xy;
     #endif
     vec4 base = uColor * vColor;
@@ -582,10 +605,18 @@ void main() {
     #ifdef POINTS
     if (length(gl_PointCoord - 0.5) > 0.5) discard;
     #endif
-    #ifdef ALPHA_MASK
+    #if defined(ALPHA_MASK) && defined(ALPHA_TO_COVERAGE)
+    // The cut is spread over about a pixel, and the multisampled pass covers that share of the pixel's samples.
+    float alphaCoverage = clamp((base.a - uAlphaCutoff) / max(fwidth(base.a), 0.0001) + 0.5, 0.0, 1.0);
+    if (alphaCoverage <= 0.0) discard;
+    #elif defined(ALPHA_MASK)
     if (base.a < uAlphaCutoff) discard;
     #endif
     #ifdef DEPTH_ONLY
+    #ifdef CUSTOM_FRAGMENT
+    // The hook runs for its discard, given the unlit color; a blended surface keeps the hook's alpha.
+    base.a = customFragment(base, vWorldPosition, normalize(vNormal), vUv).a;
+    #endif
     #ifdef ALPHA_BLEND
     if (base.a < 0.5) discard;
     #endif
@@ -680,11 +711,16 @@ void main() {
     #endif
     #endif
     color = diffuseAlbedo * irradiance * occlusion;
-    #if defined(USE_ENVIRONMENT) && defined(SHADING_STANDARD) && !defined(USE_REFLECTION_MAP)
+    #if defined(SHADING_STANDARD) && !defined(USE_REFLECTION_MAP)
     {
         vec3 reflected = reflect(-s.view, s.normal);
         float nv = max(dot(s.normal, s.view), 0.0);
+        #ifdef USE_ENVIRONMENT
         vec3 prefiltered = textureLod(uEnvironment, reflected, s.roughness * uOutput.y).rgb * uOutput.x * uEnvironmentScale;
+        #else
+        // The ambient and hemisphere light stand in for a missing environment map, so metals do not go black.
+        vec3 prefiltered = (uAmbient.rgb + mix(uHemisphereGround.rgb, uHemisphereSky.rgb, reflected.y * 0.5 + 0.5)) * uEnvironmentScale;
+        #endif
         // Analytic approximation of the split-sum environment BRDF.
         vec4 r = s.roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
         float a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
@@ -802,6 +838,8 @@ void main() {
     color *= base.a;
     #endif
     outColor = vec4(color, base.a);
+    #elif defined(ALPHA_TO_COVERAGE)
+    outColor = vec4(color, alphaCoverage);
     #else
     outColor = vec4(color, 1.0);
     #endif

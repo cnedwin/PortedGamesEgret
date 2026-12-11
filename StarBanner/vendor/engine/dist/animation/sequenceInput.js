@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { EgretError } from '@egret/runtime';
+import { requireCullView } from './sequenceCull.js';
 /** Wrap only caller operations, so a deliberately thrown EgretError remains the cause. */
 function external(code, read) {
     try {
@@ -33,10 +34,15 @@ export function admitRate(value) {
 /** Copy only bounded scalar descriptors, including one array-length observation. */
 export function captureOptions(value, duration, durationKnown = true) {
     const code = 'ANIMATION_OPTIONS_INVALID';
-    const input = fields(value, ['profile', 'rate', 'totalPlays', 'markers', 'onEvent'], code);
+    const input = fields(value, ['profile', 'rate', 'totalPlays', 'markers', 'onEvent', 'range', 'cull'], code);
     const profile = own(input, 'profile', code), rawRate = own(input, 'rate', code);
     const rawPlays = own(input, 'totalPlays', code), rawMarkers = own(input, 'markers', code);
     const listener = own(input, 'onEvent', code);
+    const range = captureRange(own(input, 'range', code), code);
+    // Only a genuine view culls; it is kept by identity, so that a change to it reaches every controller that uses it.
+    const cull = own(input, 'cull', code);
+    if (cull !== undefined)
+        requireCullView(cull);
     if (profile !== 'egret.sequence-control/1')
         throw new EgretError(code);
     let rate;
@@ -91,8 +97,28 @@ export function captureOptions(value, duration, durationKnown = true) {
         rate,
         totalPlays,
         markers: Object.freeze(markers),
-        listener: listener
+        listener: listener,
+        range,
+        cull
     });
+}
+/** Copy a range's two edges once: a frame index, a nonnegative safe integer, or a marker id to find later. */
+function captureRange(value, code) {
+    if (value === undefined)
+        return undefined;
+    const input = fields(value, ['start', 'end'], code);
+    const start = own(input, 'start', code), end = own(input, 'end', code);
+    for (const edge of [start, end])
+        if (edge !== undefined &&
+            typeof edge !== 'string' &&
+            (typeof edge !== 'number' || !Number.isSafeInteger(edge) || edge < 0))
+            throw new EgretError(code);
+    const edges = {};
+    if (start !== undefined)
+        edges.start = start === 0 ? 0 : start;
+    if (end !== undefined)
+        edges.end = end === 0 ? 0 : end;
+    return Object.freeze(edges);
 }
 export function captureSeek(value) {
     const code = 'ANIMATION_SEEK_INVALID';

@@ -5,7 +5,7 @@ import { assertLive, isTerminated, terminateNode } from "./displayTreeState.js";
 import { EgretError } from "./EgretError.js";
 import { readMeshState, writeMeshState } from "./meshDisplayState.js";
 import { claimOwner, commitBinding, engineOf } from "./ownership.js";
-import { isTexture, readTextureSnapshot } from "./Texture.js";
+import { isTexture, readTextureImage, readTextureSnapshot } from "./Texture.js";
 const mutations = new WeakSet();
 const identities = new WeakSet();
 const hasIdentity = identities.has.bind(identities);
@@ -24,6 +24,12 @@ function readMeshTexture(lease) {
     if (!isTexture(value))
         throw new EgretError("MESH_TEXTURE_INVALID");
     return readTextureSnapshot(value);
+}
+function readMeshLiveTexture(lease) {
+    const value = readAssetLeaseValue(lease);
+    if (!isTexture(value))
+        throw new EgretError("MESH_TEXTURE_INVALID");
+    readTextureImage(value);
 }
 /** Identity, display lifetime and Engine lifetime precede the mutation guard. */
 function beginMutation(node) {
@@ -111,7 +117,14 @@ export class Mesh2D extends DisplayObject {
                 if (engineOf(lease) !== engine)
                     throw new EgretError("ENGINE_MISMATCH");
                 const snapshot = readMeshTexture(lease), previous = readMeshState(node);
-                const next = contentState(lease, geometry, snapshot.sourceRect, snapshot.viewRegion);
+                const next = previous !== undefined &&
+                    previous.lease === lease &&
+                    previous.geometry === geometry &&
+                    previous.sourceRect === snapshot.sourceRect &&
+                    previous.viewRegion === snapshot.viewRegion &&
+                    previous.regionOnly === false
+                    ? previous
+                    : contentState(lease, geometry, snapshot.sourceRect, snapshot.viewRegion);
                 let settled = false;
                 return Object.freeze({
                     abort() {
@@ -122,7 +135,7 @@ export class Mesh2D extends DisplayObject {
                         if (settled || readMeshState(node) !== previous)
                             throw new EgretError("MESH_BINDING_STALE");
                         // These identity/entitlement reads and publication invoke no caller code.
-                        readMeshTexture(lease);
+                        readMeshLiveTexture(lease);
                         settled = true;
                         writeMeshState(node, next);
                     }

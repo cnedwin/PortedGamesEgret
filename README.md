@@ -1,8 +1,8 @@
 # PortedGamesEgret
 
-基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild)开发的网页游戏 Demo 集合。每个游戏位于自己的目录，独立运行和维护。 [进入展示站](https://cnedwin.github.io/PortedGamesEgret/)
+展示站的 25 款游戏均使用[白鹭引擎 7.2.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.1)。每个游戏位于自己的目录，独立运行和维护。 [进入展示站](https://cnedwin.github.io/PortedGamesEgret/)
 
-A collection of browser game demos built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
+All 25 games in the showcase run on [Egret Rebuild 7.2.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.1). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
 
 Start a management game by placing the first house in a riverside village. [Play the starter](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [Create your own](docs/en/management-first-playable.md) · [Compare two unpolished drafts](docs/en/management-first-draft-study.md)
 
@@ -161,6 +161,16 @@ An independently developed Song-dynasty detective deduction demo built with Egre
 一款基于新白鹭引擎独立开发的 2D 物理造桥解谜游戏 Demo。取自民间“赵州桥，鲁班修”的传说：你是鲁班门下的匠人，走遍江南、赵州、蜀道、潮州和侗乡，在网格上搭木梁、竹架、石拱、悬索和浮桥，让挑夫、花轿、马车和运石车过河。点“试通”后桥身按真实受力弯曲、变色，太吃力的杆件会拉断、压坏、掉进河里；每根杆件的力由小步长的位置约束直接算出，车轮、碎木和桥面刚体交给引擎的 2D 物理。五章二十五关，每章最后重建一座名桥（赵州桥、泸定桥、广济桥、程阳风雨桥），三枚印章（过桥、省钱、无损），另有不限预算的沙盒。原创青绿水彩封面与五章远景、透明树木结合引擎实时结构绘制，配乐与材料拟音由代码原创合成。中英文，横屏竖屏，鼠标、触屏、键盘、手柄都能玩，也能导出为微信小游戏。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/LubanBridge/) · [说明与开发](LubanBridge/README.md)
 
 An independently developed 2D physics bridge-building puzzle demo built with Egret Rebuild. It takes the folk saying that the carpenter Lu Ban built the Zhaozhou Bridge: you are one of his apprentices, travelling through Jiangnan, Zhaozhou, the Shu Road, Chaozhou and Dong country, laying timber beams, bamboo frames, stone arches, suspension cables and pontoon bridges on a grid so that porters, a bridal sedan, horse carts and a stone wagon can cross. On Test the bridge bends and colours with its real loads, and a member that works too hard tears or crushes and falls into the river; each member's force comes straight out of small-step position constraints, and the wheels, debris and deck bodies are the engine's 2D physics. Five chapters of five levels, each ending with a famous bridge built again (Zhaozhou, Luding, Guangji, Chengyang), three seals (across, thrift, unbroken), and a sandbox without a budget. Original watercolor cover, five regional plates and transparent trees complement real-time structural drawing. The original music and material foley are synthesized in code. Chinese and English, wide and tall, mouse, touch, keyboard and gamepad, and an export as a WeChat mini game. [Play online](https://cnedwin.github.io/PortedGamesEgret/LubanBridge/) · [Guide and development](LubanBridge/README.md)
+
+## 引擎版本核对 · Engine verification
+
+`npm run check:engines` 逐款核对网页导入映射、本地引擎模块及预构建包。整库升级时，附加目标提交号可找出仍在使用旧版本的游戏。
+
+Run `npm run check:engines` to verify each page’s import map, local modules and prebuilt launch bundles. To check a coordinated release, pass the full engine commit. For 7.2.1, run
+
+```sh
+npm run check:engines -- --commit 34e9fa8378aec88e5e8ca83a875cad48564562c9
+```
 
 ## 参与维护 · Contributing
 

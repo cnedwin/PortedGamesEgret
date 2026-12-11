@@ -14,6 +14,36 @@ const UP = new Float32Array([0, 1, 0]);
 const scratchMatrix = new Float32Array(16);
 const scratchVector = new Float32Array(3);
 const scratchQuat = new Float32Array(4);
+// The clone of a subtree in progress, from the outermost clone() until it returns: each copied node by its
+// source, and the work the copies left for when the whole subtree exists.
+let cloneCopies;
+let cloneFinish = [];
+/**
+ * Run `make`, which copies one node and clones its children, as part of one clone of a subtree. The outermost
+ * call pairs every source node with its copy and, once the whole copy exists, runs the work queued with
+ * afterClone3D, so that references between nodes of the subtree, such as a skinned mesh's bones, can move to
+ * the copies. Every clone() of the engine's nodes that copies children runs through it.
+ */
+export function cloneSubtree3D(make) {
+    if (cloneCopies)
+        return make();
+    const copies = (cloneCopies = new Map()), finish = (cloneFinish = []);
+    try {
+        const copy = make();
+        for (const run of finish)
+            run(copies);
+        return copy;
+    }
+    finally {
+        cloneCopies = undefined;
+        cloneFinish = [];
+    }
+}
+/** Queue work for when the subtree being cloned exists in full; outside a clone nothing is queued. */
+export function afterClone3D(run) {
+    if (cloneCopies)
+        cloneFinish.push(run);
+}
 /** A node of a 3D scene: its children, place, rotation and scale, and calls that move and find nodes. */
 export class Object3D {
     id = allocateId3D();
@@ -265,18 +295,22 @@ export class Object3D {
         return vec3TransformMat4(out, point, scratchMatrix);
     }
     /**
-     * Copy this node and its subtree. Geometries, materials and skeleton data
-     * are shared by reference; subclasses override copyFrom for their state.
+     * Copy this node and its subtree. Geometries, materials and bind data are
+     * shared by reference; subclasses override copyFrom for their state. A
+     * skinned mesh whose bones are copied with it moves on the copied bones.
      */
     clone(recursive = true) {
-        const copy = new this.constructor();
-        copy.copyFrom(this);
-        if (recursive)
-            for (const child of this.#children)
-                copy.addChild(child.clone(true));
-        return copy;
+        return cloneSubtree3D(() => {
+            const copy = new this.constructor();
+            copy.copyFrom(this);
+            if (recursive)
+                for (const child of this.#children)
+                    copy.addChild(child.clone(true));
+            return copy;
+        });
     }
     copyFrom(source) {
+        cloneCopies?.set(source, this);
         this.name = source.name;
         this.position.set(source.position);
         this.quaternion.set(source.quaternion);

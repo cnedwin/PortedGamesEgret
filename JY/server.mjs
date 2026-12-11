@@ -10,7 +10,7 @@ import { openGameData, packMap } from './tools/game-data.mjs';
 import { isBattleParty, openBattleData } from './tools/battle-data.mjs';
 import { createNativeSaveCodec } from './tools/native-save.mjs';
 import { tar } from './tools/archiver.mjs';
-import { enginePackages, makeGameImports, musicPackages } from './src/browser-imports.mjs';
+import { engineIdentityFiles, enginePackages, makeGameImports, musicPackages } from './src/browser-imports.mjs';
 
 const exec = promisify(execFile);
 const portRoot = fileURLToPath(new URL('.', import.meta.url));
@@ -125,12 +125,14 @@ const manifests = generatedImports ? JSON.parse(generatedImports) : await Promis
 const imports = makeGameImports(manifests, (folder, name) => `/vendor/${folder}/${name}`, name => `/music-lib/${name}/index.js`);
 
 const engineSource = await readOptional(join(vendorRoot, 'SOURCE.md'), 'utf8');
-const world3dGltf = await readOptional(join(vendorRoot, 'engine', 'dist', 'rendering', 'world3d', 'Gltf3D.js'));
-const world3dRenderer = await readOptional(join(vendorRoot, 'engine', 'dist', 'web', 'world3d', 'WebGL2Renderer3D.js'));
+const world3dGltf = await readOptional(join(vendorRoot, engineIdentityFiles.world3dGltfSha256));
+const world3dRenderer = await readOptional(join(vendorRoot, engineIdentityFiles.world3dRendererSha256));
+// A full build supplied to the local server can still use the pre-7.2.1 layout.
+const webgl2Host = await readOptional(join(vendorRoot, engineIdentityFiles.webgl2HostSha256))
+  ?? await readFile(join(vendorRoot, 'engine', 'dist', 'web', 'WebGL2Host.js'));
 const engineIdentity = {
   revision: engineSource?.match(/\b[0-9a-f]{40}\b/i)?.[0] ?? null,
-  webgl2HostSha256: createHash('sha256')
-    .update(await readFile(join(vendorRoot, 'engine', 'dist', 'web', 'WebGL2Host.js'))).digest('hex'),
+  webgl2HostSha256: createHash('sha256').update(webgl2Host).digest('hex'),
   world3d: Object.hasOwn(imports, '@egret/engine/webgl2/world3d'),
   world3dGltfSha256: world3dGltf ? createHash('sha256').update(world3dGltf).digest('hex') : null,
   world3dRendererSha256: world3dRenderer ? createHash('sha256').update(world3dRenderer).digest('hex') : null,

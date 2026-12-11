@@ -1,2 +1,2 @@
 // Optional browser pointer entry keeps native input out of the default Engine graph.
-export { createBrowserPointerInput } from './BrowserPointerInput.js';
+export { createBrowserPointerInput } from './input/BrowserPointerInput.js';

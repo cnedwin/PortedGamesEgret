@@ -58,7 +58,10 @@ visit(entry);
 // These dynamic imports are needed by the existing WebGL2/attached Play title,
 // not by a later action. Preload them alongside the main graph (never execute
 // them early); WebGPU is selected separately and remains conditional.
-for(const path of ['vendor/engine/dist/web/webgl2.js','vendor/engine/dist/web/text.js','vendor/engine/dist/web/CanvasTextRasterProvider.js','vendor/engine/dist/web/world3d/WebGL2Renderer3D.js'])visit(entryFor(path));
+for(const path of ['vendor/engine/dist/web/webgl2.js','vendor/engine/dist/web/text.js','vendor/engine/dist/web/world3d/WebGL2Renderer3D.js']){
+  const module=entryFor(path);if(!module)throw Error('Missing launch preload '+path);
+  visit(module);
+}
 const preload=[entry,...[...startup].filter(name=>name!==entry).sort()];
 let html=canonical(source('index.html')).toString();
 function block(id,contents){const begin=`  <!-- launch-${id}:start -->`,end=`  <!-- launch-${id}:end -->`,a=html.indexOf(begin),b=html.indexOf(end);if(a<0||b<a||html.indexOf(begin,a+1)!==-1||html.indexOf(end,b+1)!==-1)throw Error('Missing or duplicate launch block '+id);html=html.slice(0,a+begin.length)+'\n'+contents+'\n'+html.slice(b);}

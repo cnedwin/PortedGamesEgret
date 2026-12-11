@@ -1,5 +1,5 @@
 /** Explicit host-injected CPU paragraph adapter; importing performs no I/O. */
-export { createCanvasKitParagraphProvider } from './CanvasKitParagraphProvider.js';
-export { createCanvasKitFontSetProvider } from './CanvasKitFontSetProvider.js';
-export { createCanvasParagraphProvider } from './CanvasParagraphProvider.js';
-export { chooseParagraphProvider } from './ParagraphProviderChoice.js';
+export { createCanvasKitParagraphProvider } from './paragraph/CanvasKitParagraphProvider.js';
+export { createCanvasKitFontSetProvider } from './paragraph/CanvasKitFontSetProvider.js';
+export { createCanvasParagraphProvider } from './paragraph/CanvasParagraphProvider.js';
+export { chooseParagraphProvider } from './paragraph/ParagraphProviderChoice.js';

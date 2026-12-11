@@ -84,7 +84,8 @@ test('the first-use road shader keys are linked before any view draws', async ()
 
   await prepareRoadPrograms(renderer, scene, camera, waters);
 
-  const mirror = 'TONE_MAPPED LINEAR_OUTPUT';
+  // Egret 7.2.1 keeps the mirror linear so the main post-process tone maps the combined frame once.
+  const mirror = 'LINEAR_OUTPUT';
   const standardMirror = 'USE_ENVIRONMENT ' + mirror;
   const waterFeatures = ' USE_TRANSMISSION USE_REFLECTION_MAP CUSTOM_FRAGMENT CUSTOM_VERTEX CUSTOM_NORMAL|world3d-water';
   const roadColor = (shadows) => [
@@ -143,7 +144,7 @@ test('the first-use road shader keys are linked before any view draws', async ()
     'SHADING_STANDARD USE_NORMAL USE_SOFT_DEPTH DOUBLE_SIDED USE_ENVIRONMENT LINEAR_OUTPUT' +
       waterFeatures.replace(' USE_REFLECTION_MAP', ''),
   ]));
-  // The near shadowed variants were new; the unlit variants and the far backdrop were already ready.
-  assert.equal(linked - previousLinks, 12);
+  // The linear mirror already prepared the unshadowed road. Only water without a reflection map is new.
+  assert.equal(linked - previousLinks, 1);
   assert.deepEqual(scene.children, lowChildren);
 });

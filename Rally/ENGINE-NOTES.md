@@ -45,13 +45,14 @@ written as in part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 - **建议 · Suggestion**：提供可选的原生按下状态及浏览器投影。验收：按住、释放、取消时语义树状态和实际控制一致，不改变单次 activate 或现有按钮表现，读屏不持续播报帧更新。 · Expose an optional pressed/held state and browser projection. Acceptance: the semantic state follows press, release and cancel without changing activation behavior or existing button states; no announcement on every frame.
 - **状态 · Status**：未解决，未修改引擎副本。 · Open; the engine copy is unchanged.
 
-### 6. 原生按钮拖出后释放仍激活 · Native action activates on release outside — 未解决 / open
-<!-- engine-note: {"id": "Rally#6", "status": "open", "topic": "action-control-outside-release", "workaround": ["src/ui/race-touch.mjs", "src/ui/kit.mjs"]} -->
+### 6. 原生按钮拖出后释放仍激活 · Native action activates on release outside — 已在 `34e9fa83` 解决 / resolved in `34e9fa83`
+<!-- engine-note: {"id": "Rally#6", "status": "resolved", "topic": "action-control-outside-release"} -->
 
 - **现象 · What happens**：引擎 `8ef4cf3a` 中，48×48 的原生按钮在 (10, 10) 按下，移动到 (90, 90) 后释放，`createActionControl` 仍调用一次 `onActivate`。无需 DOM 或游戏，执行 `node test/engine-gaps.mjs` 第二行实测 `{"activated":1,"pressed":false}`。 · On `8ef4cf3a`, press a 48×48 native button at (10, 10), move to (90, 90), and release; the action fires once. The second receipt from the headless reproduction shows one activation and a released press.
 - **游戏里 · In the game**：驾驶的长按有意保留原触点归属，但菜单的一次性按钮要求释放仍在实际命中区，暂停额外检查触控滑动阈值；使用原生 pointer 路由与 ActionControl，未添加浏览器游戏按钮。 · Driving holds intentionally retain the originating contact. Discrete menu actions require a release inside the hit area; Pause also checks touch slop, using native pointer routing and ActionControl without browser game controls.
 - **建议 · Suggestion**：保持独立长按/释放，提供一次性激活的可选 release-inside / tap-slop 策略，且默认行为和文档一致。验收：滑出释放、取消和失焦不触发；内部点击、键盘、语义 activate 正常，驾驶长按仍不丢。 · Retain independent held state while offering an activation policy for release-inside/tap-slop, with documented defaults. Acceptance: outside release, cancel and blur do not activate; inside click, keyboard and semantic activate still do; driving holds are unaffected.
-- **状态 · Status**：未解决，游戏使用原生部件保留交互语义。 · Open; the game preserves behavior with native components.
+- **状态 · Status**：白鹭 7.2.1（`34e9fa83`）提供可选的 `activation: 'releaseInside'`。菜单按钮、开关、单选组和暂停均已采用，移除了拦截释放事件的绕过逻辑。暂停随当前画面缩放换算 12 CSS 像素的滑动阈值，驾驶长按保留 `capturedRelease`。 · Egret 7.2.1 adds `releaseInside`. Menu actions, toggles, radio groups and Pause now use it. Pause checks 12 CSS pixels at the current screen scale. Driving holds keep `capturedRelease`.
+- **复核 · Verification**：`node test/engine-gaps.mjs` 第二、三行分别显示默认行为触发一次、菜单策略触发零次。`node --test test/menu-release.test.mjs test/input.test.mjs` 覆盖移出释放、移回点击、取消、语义操作、转屏缩放后的暂停阈值和独立多指长按。 · The same drag activates once by default and zero times with the menu policy. The input tests cover outside releases, re-entry, cancellation, semantic actions, scaled pause tolerance and independent holds.
 
 ### 7. WebKit 按需绘制的首屏可见性 · WebKit on-demand first-frame presentation — 未解决 / open
 <!-- engine-note: {"id":"Rally#7","status":"open","topic":"webkit-on-demand-first-presentation","workaround":["src/ui/host.mjs"]} -->

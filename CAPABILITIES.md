@@ -1,10 +1,10 @@
 # 引擎能力矩阵 · Engine capability matrix
 
-由 `node tools/capability-matrix.mjs` 生成，不要手改；`--check` 检查它是否过期。行是引擎能力，列是游戏，✔ 链接到检测到导入或调用的源码（README 能力对照表所列文件也包含对应证据时优先）。入口的全列表取自引擎 `packages/engine/package.json` 的 `exports`（引擎提交 `45d82ac`），没有游戏用到的也列出；只统计游戏自己的源码，不含 `vendor/`、测试、工具和生成的构建包。统计是静态源码证据，不等同于运行时或真机验收。
+由 `node tools/capability-matrix.mjs` 生成，不要手改；`--check` 检查它是否过期。行是引擎能力，列是游戏，✔ 链接到检测到导入或调用的源码（README 能力对照表所列文件也包含对应证据时优先）。入口的全列表取自引擎 `packages/engine/package.json` 的 `exports`（引擎提交 `34e9fa8`），没有游戏用到的也列出；只统计游戏自己的源码，不含 `vendor/`、测试、工具和生成的构建包。统计是静态源码证据，不等同于运行时或真机验收。
 
 Made by `node tools/capability-matrix.mjs`; do not edit by hand, and `--check` says whether it is out of date. Rows are
 engine capabilities and columns games; each ✔ links source with a detected import or call (the README capability
-table takes priority when that file contains the evidence). The entries are the `exports` of the engine's `packages/engine/package.json` (engine commit `45d82ac`),
+table takes priority when that file contains the evidence). The entries are the `exports` of the engine's `packages/engine/package.json` (engine commit `34e9fa8`),
 used or not. Only game source is counted, not `vendor/`, tests, tools or generated bundles. Static source evidence is
 not runtime or device acceptance. The same table is on the showcase site
 (`capabilities.html`).
@@ -28,6 +28,8 @@ not runtime or device acceptance. The same table is on the showcase site
 | `@egret/engine/web/resources` | 1 |  |  |  |  |  | [✔](InquestScrolls/src/view/type.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/input` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/web/gestures` | 3 |  |  |  |  |  |  |  |  |  |  | [✔](LubanBridge/src/view/build.mjs) |  |  |  | [✔](NineProvinces/src/view3d/realm.mjs) | [✔](OneScroll/src/scroll-ui.mjs) |  |  |  |  |  |  |  |  |  |
+| `@egret/engine/ui/view-session` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `@egret/engine/ui/view` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/web/view` | 2 |  |  |  |  |  |  |  |  |  |  | [✔](LubanBridge/src/view/screens.mjs) |  |  |  |  |  |  |  |  |  |  |  | [✔](TaiwanMahjong/src/main.mjs) |  |  |
 | `@egret/engine/web/pointer` | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | [✔](SnowTemple/src/web-input.mjs) |  |  |  |  |
 | `@egret/engine/ui` | 18 |  | [✔](FengshenChronicle/src/native-combat-hud.mjs) |  | [✔](FiveRegiments/src/hud.mjs) | [✔](FPS/src/ui/hud.mjs) |  | [✔](jelly-pandas/src/ui/menus.mjs) | [✔](JY/web/jyx2/ui/dialogue-journal.mjs) |  | [✔](LoveElective/src/engine/ui.mjs) |  | [✔](MechanismCity/src/screens.mjs) | [✔](NezhaSea/src/main.mjs) | [✔](NightWardens/src/screens.mjs) | [✔](NineProvinces/src/ui/native-battle-replay.mjs) |  | [✔](OperaDrums/src/ui/screens.mjs) | [✔](PeachCreek/src/main.mjs) | [✔](Rally/src/ui/kit.mjs) | [✔](SandScroll/src/ui/kit.mjs) | [✔](SnowTemple/src/ui/combat-hud.mjs) | [✔](StarBanner/src/ui/kit.mjs) |  | [✔](TeaHorseRoad/src/ui/card.mjs) | [✔](Wulin/src/ui/native-shell.mjs) |
@@ -108,6 +110,8 @@ Capabilities fewer than two games use: one example at most. A new game is a good
 | `@egret/engine/resources` | 无 · none |
 | `@egret/engine/web/resources` | [InquestScrolls](InquestScrolls/src/view/type.mjs) |
 | `@egret/engine/input` | 无 · none |
+| `@egret/engine/ui/view-session` | 无 · none |
+| `@egret/engine/ui/view` | 无 · none |
 | `@egret/engine/web/pointer` | [SnowTemple](SnowTemple/src/web-input.mjs) |
 | `@egret/engine/animation` | [NightWardens](NightWardens/src/view/field.mjs) |
 | `@egret/engine/web/keyboard` | 无 · none |

@@ -12,8 +12,8 @@ export const MAP = {
   "@egret/runtime/text": "./runtime/dist/text/index.js",
   "@egret/engine/text": "./engine/dist/text.js",
   "@egret/runtime/input": "./runtime/dist/input/index.js",
-  "#egret-pointer-input": "./engine/dist/pointerInput.js",
-  "#egret-keyboard-input": "./engine/dist/keyboardInput.js",
+  "#egret-pointer-input": "./engine/dist/input/pointerInput.js",
+  "#egret-keyboard-input": "./engine/dist/input/keyboardInput.js",
   "@egret/engine/input/hover": "./engine/dist/hover.js",
   "@egret/runtime/paragraph": "./runtime/dist/paragraph/index.js",
   "@egret/engine/paragraph": "./engine/dist/paragraph.js",
@@ -25,7 +25,8 @@ export const MAP = {
   "@egret/engine/web/kit": "./engine/dist/web/kit.js",
   "@egret/engine/ui/semantics": "./engine/dist/semantics.js",
   "@egret/engine/ui/testing": "./engine/dist/ui/testing.js",
-  "@egret/engine/web/semantics": "./engine/dist/web/semantics.js"
+  "@egret/engine/web/semantics": "./engine/dist/web/semantics.js",
+  "@egret/engine/ui/view": "./engine/dist/ui/gameView.js"
 };
 export function resolve(specifier, context, next) {
   const file = MAP[specifier];

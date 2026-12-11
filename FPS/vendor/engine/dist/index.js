@@ -1,12 +1,13 @@
-export { Engine } from './Engine.js';
-export { createEngine } from './createEngine.js';
-export { createEngineForProfile } from './createEngineForProfile.js';
-export { animate } from './motion.js';
+export { Engine } from './core/Engine.js';
+export { createEngine } from './core/createEngine.js';
+export { createEngineForProfile } from './core/createEngineForProfile.js';
+export { animate } from './time/motion.js';
 export { describeErrorCode, setErrorLanguage, getErrorLanguage } from '@egret/runtime';
 export { CancellationController, EgretError, Event, createEventType, EventDispatcher, DisplayObject, DisplayObjectContainer, Scope, Stage } from '@egret/runtime';
 export { AssetManager, AssetLease, createAssetType, createAssetRef } from '@egret/runtime';
 export { Sprite, Graphics, Shape, Point, Rectangle, Matrix } from '@egret/runtime';
-export { createTimer, after } from './timer.js';
+export { createTimer, after } from './time/timer.js';
+export { gameDragRuntime } from './input/gameDragDrop.js';
 export { IMAGE_LIMITS_2D, createImageData2D, isImageData2D, copyImageData2DPixels } from '@egret/contracts';
 export { createTexturedGeometry2D, isTexturedGeometry2D } from '@egret/contracts';
 export { createSharedMaterial2D, createSharedGeometry2D } from '@egret/contracts';
