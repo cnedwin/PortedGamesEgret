@@ -248,6 +248,11 @@ try {
     const url=new URL(request.url,server.url);
     if(url.origin!==new URL(server.url).origin){response.writeHead(400).end();return;}
     const upstream=httpRequest(url,{method:request.method,headers:request.headers},source=>{
+      // Match Pages for public artwork only. The test server's no-store response
+      // can report ERR_ABORTED after Chromium reads every byte through the worker.
+      if(request.method==='GET' && source.statusCode===200 && url.pathname.startsWith('/JY/web/title-art/')){
+        source.headers['cache-control']='max-age=600';
+      }
       response.writeHead(source.statusCode??500,source.headers);source.pipe(response);
     });
     upstream.on('error',()=>{if(!response.headersSent)response.writeHead(502);response.end();});
