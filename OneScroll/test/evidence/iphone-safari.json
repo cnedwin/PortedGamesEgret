@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-11",
+  "deviceModel": "iPhone 15 Pro Max",
+  "iOS": "27.2.1",
+  "safariVersion": "27.2",
+  "orientationBefore": "portrait",
+  "viewport": [
+    430,
+    775,
+    3
+  ],
+  "hardwareInput": "SafariDriver trusted touch with signed pointer identifiers",
+  "walkZ": [
+    6,
+    1.4252381553690254
+  ],
+  "bridgeProgress": 1,
+  "framePacing": {
+    "kind": "Play update delta, not GPU duration",
+    "samples": 109,
+    "p50Ms": 17,
+    "p95Ms": 17,
+    "maxMs": 100,
+    "drawCalls": 17
+  },
+  "cleanup": {
+    "blankTabDryRun": true,
+    "tabAbsent": true,
+    "onlyCreatedTabClosed": true,
+    "sessionInvalidated": true,
+    "orientationRestored": true
+  },
+  "resourceErrorCount": 0,
+  "pass": true
+}
