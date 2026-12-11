@@ -1,0 +1,60 @@
+{
+  "blankTabDryRun": true,
+  "recordingStopped": true,
+  "tabAbsent": true,
+  "onlyCreatedTabClosed": true,
+  "sessionInvalidated": true,
+  "orientationRestored": true,
+  "temporaryAppsOrRunnersInstalled": false,
+  "originalOrientation": "portrait",
+  "earlierRuns": [
+    {
+      "start": "2026-12-11T22:01:00.622727+08:00",
+      "passed": false,
+      "cleanup": {
+        "blankTabDryRun": true,
+        "recordingStopped": true,
+        "tabAbsent": true,
+        "onlyCreatedTabClosed": true,
+        "sessionInvalidated": true,
+        "orientationRestored": true
+      }
+    },
+    {
+      "start": "2026-12-11T22:07:10.773380+08:00",
+      "passed": true,
+      "cleanup": {
+        "blankTabDryRun": true,
+        "recordingStopped": true,
+        "tabAbsent": true,
+        "onlyCreatedTabClosed": true,
+        "sessionInvalidated": true,
+        "orientationRestored": true
+      }
+    },
+    {
+      "start": "2026-12-11T22:16:02.395013+08:00",
+      "passed": true,
+      "cleanup": {
+        "blankTabDryRun": true,
+        "recordingStopped": true,
+        "tabAbsent": true,
+        "onlyCreatedTabClosed": true,
+        "sessionInvalidated": true,
+        "orientationRestored": true
+      }
+    },
+    {
+      "start": "2026-12-11T22:18:05.193147+08:00",
+      "passed": true,
+      "cleanup": {
+        "blankTabDryRun": true,
+        "recordingStopped": true,
+        "tabAbsent": true,
+        "onlyCreatedTabClosed": true,
+        "sessionInvalidated": true,
+        "orientationRestored": true
+      }
+    }
+  ]
+}

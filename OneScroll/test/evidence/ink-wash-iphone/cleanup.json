@@ -1,0 +1,21 @@
+{
+  "blankTabDryRun": true,
+  "recordingStopped": true,
+  "tabAbsent": true,
+  "onlyCreatedTabClosed": true,
+  "sessionInvalidated": true,
+  "orientationRestored": true,
+  "originalOrientation": "portrait",
+  "temporaryAppsOrRunnersInstalled": false,
+  "earlierRuns": [
+    {
+      "start": "2026-12-11T22:41:37.052696+08:00",
+      "blankTabDryRun": true,
+      "recordingStopped": true,
+      "tabAbsent": true,
+      "onlyCreatedTabClosed": true,
+      "sessionInvalidated": true,
+      "orientationRestored": true
+    }
+  ]
+}

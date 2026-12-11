@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (22 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-24 个游戏、296 条笔记：未解决 79，部分解决 26，游戏侧绕过 18，已写入文档 42，已解决 131。
+25 个游戏、298 条笔记：未解决 79，部分解决 26，游戏侧绕过 19，已写入文档 43，已解决 131。
 
-296 notes from 24 games: 79 open, 26 partly resolved, 18 worked around in the game, 42 documented, 131 resolved.
+298 notes from 25 games: 79 open, 26 partly resolved, 19 worked around in the game, 43 documented, 131 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -98,6 +98,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `prepare-programs-meshes` | JY#2 预编译着色器要求给出已经存在的网格 · Preparing programs needs meshes that already exist | 未解决 · open |
 | `radial-gradient-triangles` | MechanismCity#6 径向渐变的三角形很多 · Radial gradients cost many triangles | 未解决 · open |
 | `rapid-label-raster-supersession` | CanalWatch#8 快速变化文字的空白期 · Blank intervals in rapidly changing labels | 已在游戏侧绕过 · worked around |
+| `safari-drag-release-coordinates` | OneScroll#1 抬手坐标回到按下点 · A drag ends at the press coordinates | 已在游戏侧绕过 · worked around |
 | `save-update-return` | PeachCreek#6 存档更新与预制绘图对象 · Save updates and convenience drawing objects | 部分解决 · partly |
 | `screen-verifier-state-coverage` | TaiwanMahjong#12 多螢幕 CLI 只能檢查啟動狀態 · Multi-screen CLI is limited to the launch state | 未解决 · open |
 | `secondary-pointer-drag` | Wulin#7 次要鼠标键的镜头拖动 · Secondary-button camera drag | 未解决 · open |
@@ -161,6 +162,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `af03b68` |
 | [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `af03b68` |
 | [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `af03b68` |
+| [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `34e9fa8` |
 | [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 15 | 1 | 1 | 3 | 4 | 0 | `af03b68` |
 | [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `af03b68` |
 | [Rally](../Rally/ENGINE-NOTES.md) | 7 | 4 | 0 | 0 | 2 | 1 | 1 | `af03b68` |

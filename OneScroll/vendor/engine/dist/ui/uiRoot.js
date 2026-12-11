@@ -1,0 +1,949 @@
+// SPDX-License-Identifier: Apache-2.0
+import { requireUiTheme, sameThemeMetrics, applyUiTheme } from './theme.js';
+import { EgretError, DisplayObject } from '@egret/runtime';
+import { captureUiLayout, planUiLayout, createUiDisplayOperations } from '@egret/runtime/ui';
+import { requireUiEngine } from '../internal/uiFactoryState.js';
+import { registerUiRoot } from '../internal/uiRootState.js';
+import { captureSource } from './virtualList.js';
+import { createUiKeyboardFocus } from './keyboardFocus.js';
+import { captureUiTree } from './leafContent.js';
+import { withoutSources, preparationError, fail, failBusy, next, number, viewport, origin } from './uiRootModel.js';
+import { createUiRootBindings } from './uiRootBindings.js';
+import { createUiRootPreparation } from './uiRootPreparation.js';
+import { createUiRootCommit } from './uiRootCommit.js';
+import { createUiRootList } from './uiRootList.js';
+const freeze = Object.freeze;
+/** One owned transaction domain over the genuine display and input authorities. */
+export function createUiRoot(options) {
+    const port = requireUiEngine(options.engine);
+    port.assertOpen();
+    // A root may be made from a button's callback, while input is delivered: making it changes nothing on the stage,
+    // which its first commit does, and its first prepare waits until the delivery is over.
+    port.assertNotDrawing();
+    const owner = port.scope(options.scope);
+    owner.assertOpen();
+    const display = port.display(createUiDisplayOperations);
+    display.assertStage();
+    const id = options.id;
+    if (typeof id !== 'string' || id.length === 0 || id.length > 128)
+        fail('UI_VALUE_INVALID');
+    let size = viewport(options.viewport), density = number(options.density, Number.MIN_VALUE, 8), position = origin(options.origin ?? {
+        x: 0,
+        y: 0
+    }, size);
+    const capturedTree = captureUiTree(options.tree);
+    let theme = options.theme;
+    requireUiTheme(theme);
+    let authoredTree = capturedTree.tree, themeBindings = capturedTree.themes;
+    let tree = applyUiTheme(authoredTree, themeBindings, theme), leafContents = capturedTree.contents;
+    const initialNodes = [...tree.nodes.values()];
+    const listNodes = initialNodes.filter(n => n.kind === 'virtualList');
+    if (listNodes.length > 1)
+        fail('UI_LIMIT');
+    const listId = listNodes[0]?.id;
+    let source = listNodes[0] === undefined ? undefined : captureSource(listNodes[0].source);
+    let explicitScroll = listNodes[0] === undefined
+        ? undefined
+        : number(listNodes[0].initialScrollOffset ?? 0, -Number.MAX_VALUE, Number.MAX_VALUE);
+    let revealIntent;
+    tree = withoutSources(tree);
+    authoredTree = withoutSources(authoredTree);
+    const emptyTree = captureUiLayout({
+        id,
+        kind: 'leaf',
+        explicitWidth: 1,
+        explicitHeight: 1
+    });
+    const overscan = number(options.limits?.overscan ?? 2, 0, 32), residentCap = number(options.limits?.residentCap ?? 128, 1, 2048), retainedCap = number(options.limits?.retainedCap ?? 2, 0, 8);
+    if (!Number.isInteger(overscan) || !Number.isInteger(residentCap) || !Number.isInteger(retainedCap))
+        fail('UI_VALUE_INVALID');
+    const callback = options.onRowPointer;
+    if (callback !== undefined && typeof callback !== 'function')
+        fail('UI_VALUE_INVALID');
+    let inputIdentity = options.input, input = inputIdentity === undefined ? undefined : port.requireInput(inputIdentity);
+    function validateNewInput(value) {
+        if (value !== undefined && (value.state() !== 'active' || value.activeContacts() !== 0))
+            fail('UI_INPUT_BUSY');
+    }
+    validateNewInput(input);
+    const keyboardOptions = options.keyboard;
+    const keyboardIdentity = keyboardOptions === undefined ? undefined : port.requireKeyboard(keyboardOptions.input);
+    const keyboard = keyboardIdentity === undefined
+        ? undefined
+        : createUiKeyboardFocus(keyboardIdentity, keyboardOptions.idPrefix, keyboardOptions.tabStop);
+    let layerVisible = true, layerPointer = true, layerKeyboard = true, layerGeneration = 0, layerOwned = false;
+    let layerOrigin;
+    keyboard?.validate(source?.byKey.keys() ?? []);
+    let committedTheme, paintThemeOnly = false, paintCommitted = false, layoutPasses = 0;
+    function layout(...args) {
+        layoutPasses = next(layoutPasses);
+        return planUiLayout(...args);
+    }
+    let closed = false, desired = 1, committed = 0, inputGeneration = 0, busy = false, committing = false;
+    let closeEditorRoot = () => [];
+    let cancelFlight, preparedWindow, plan, committedTree, committedIndex, committedSource;
+    let bindings = new Map(), shells = new Map(), pool = [], fills = [];
+    let leafBindings = new Map();
+    const retentions = new Map(), dirty = new Map(), heightUpdates = new Map(), admissions = new Set();
+    // Native editors retain row identity while permitting authenticated readonly re-publication.
+    // Public focus/composition retention continues to lock binding content and metrics.
+    const editorRetentions = new Set();
+    const bindingLocked = (key) => [...(retentions.get(key) ?? [])].some(token => !editorRetentions.has(token));
+    const tokens = new WeakMap();
+    const candidates = new Set();
+    const candidateEntries = new Map();
+    let retentionCount = 0;
+    let unsubscribeClose = () => { };
+    const rootWrapper = display.createWrapper(owner.scope);
+    const listWrapper = listId === undefined ? undefined : display.createWrapper(owner.scope);
+    // The rows and leaves this root binds, made and retired by their own module.
+    const rootBindings = createUiRootBindings({
+        port,
+        display,
+        residentCap,
+        listId,
+        callback,
+        closed: () => closed,
+        desired: () => desired,
+        committed: () => committed,
+        density: () => density,
+        input: () => input,
+        bindings: () => bindings,
+        leafBindings: () => leafBindings,
+        committedIndex: () => committedIndex,
+        rows: () => snapshot.rows,
+        check: revision => check(revision)
+    });
+    const { allBindings, allLeafBindings, retire, subscriptions, compatible, makeBinding, retireLeaf, makeLeafBinding } = rootBindings;
+    function counters(rows = [], index = committedIndex) {
+        const listBox = plan?.boxes.find(box => box.id === listId);
+        const range = index === undefined || listBox === undefined
+            ? undefined
+            : index.range(snapshot.scrollOffset, listBox.innerHeight, overscan);
+        const overscanOnly = range === undefined
+            ? 0
+            : rows.filter(row => !row.visible && row.index >= range.start && row.index < range.end).length;
+        return freeze({
+            layoutPasses,
+            recordCount: index?.size ?? 0,
+            heightIndexEntries: index?.size ?? 0,
+            heightIndexBytes: index?.logicalBytes ?? 0,
+            measuredRecordCount: index?.measuredCount ?? 0,
+            liveShells: shells.size + pool.length,
+            visibleRows: rows.filter(r => r.visible).length,
+            overscanOnlyRows: overscanOnly,
+            retainedOnlyRows: rows.filter(r => !r.visible).length - overscanOnly,
+            freeShells: pool.length,
+            activeBindings: bindings.size,
+            stagedBindings: [...allBindings].filter(b => !b.terminal && bindings.get(b.key) !== b).length,
+            unsettledBindCalls: rootBindings.outstanding,
+            measurementCalls: paintCommitted ? 0 : (plan?.measurementCalls ?? 0),
+            reusedMeasurements: paintCommitted ? 0 : (plan?.reusedMeasurements ?? 0),
+            bindTotal: rootBindings.bindTotal,
+            unbindTotal: rootBindings.unbindTotal,
+            resourceDemands: undefined,
+            resourceLeases: undefined
+        });
+    }
+    let snapshot = freeze({
+        theme: undefined,
+        id: listId ?? id,
+        rootId: id,
+        committedRevision: 0,
+        desiredRevision: desired,
+        origin: position,
+        viewport: size,
+        density,
+        boxes: freeze([]),
+        rows: freeze([]),
+        scrollOffset: 0,
+        scrollExtent: 0,
+        anchor: undefined,
+        counters: counters()
+    });
+    function open() {
+        if (closed)
+            fail('UI_CLOSED');
+        port.assertOpen();
+        owner.assertOpen();
+    }
+    function admit(name, action) {
+        open();
+        if (admissions.has(name))
+            fail('UI_BUSY');
+        admissions.add(name);
+        try {
+            return action();
+        }
+        finally {
+            admissions.delete(name);
+        }
+    }
+    function discardWindow(errors, reason = 'cancel') {
+        if (preparedWindow === undefined)
+            return;
+        const previous = preparedWindow;
+        preparedWindow = undefined;
+        const retiring = [...previous.bindings.values()];
+        // Ignored provider promises may retain this small settlement object. Clear
+        // full data/index/layout references before any terminal user callback.
+        previous.bindings.clear();
+        const retiringLeaves = [...previous.leafBindings.values()];
+        previous.leafBindings.clear();
+        previous.heights.clear();
+        previous.source = undefined;
+        previous.index = undefined;
+        previous.plan = undefined;
+        previous.box = undefined;
+        for (const leaf of retiringLeaves)
+            if (leafBindings.get(leaf.id) !== leaf)
+                retireLeaf(leaf, errors ?? previous.cleanupErrors);
+        for (const binding of retiring) {
+            if (bindings.get(binding.key) !== binding)
+                retire(binding, reason, errors ?? previous.cleanupErrors);
+        }
+    }
+    // Supersession accepts intent first, retires all staging, then reports direct
+    // cleanup failures. The prior committed geometry is never partially changed.
+    function change(onlyTheme = false) {
+        paintThemeOnly = onlyTheme && (desired === committed || paintThemeOnly) && sameThemeMetrics(committedTheme, theme);
+        desired = next(desired);
+        const errors = preparedWindow?.cleanupErrors ?? [];
+        cancelFlight?.(new EgretError('UI_STALE'));
+        for (const candidate of [...candidates])
+            clearCandidate(candidate, errors);
+        discardWindow(errors);
+        if (errors.length !== 0)
+            throw new EgretError('UI_CLEANUP_FAILED', {
+                cause: errors[0],
+                cleanupErrors: errors.slice(1)
+            });
+    }
+    function check(revision) {
+        open();
+        if (desired !== revision)
+            fail('UI_STALE');
+    }
+    function sync(errors) {
+        if (input !== undefined) {
+            try {
+                if (input.state() !== 'active')
+                    fail('UI_INPUT_CLOSED');
+                input.sync();
+            }
+            catch (e) {
+                errors.push(e);
+            }
+        }
+    }
+    // The preparation of a revision, made in its own module; it reads the root's state when it needs it.
+    const prepareWork = createUiRootPreparation({
+        port,
+        display,
+        id,
+        listId,
+        overscan,
+        residentCap,
+        retainedCap,
+        rootWrapper,
+        listWrapper,
+        retentions,
+        heightUpdates,
+        dirty,
+        bindingLocked,
+        desired: () => desired,
+        committed: () => committed,
+        preparedWindow: () => preparedWindow,
+        setPreparedWindow: w => {
+            preparedWindow = w;
+        },
+        theme: () => theme,
+        paintThemeOnly: () => paintThemeOnly,
+        tree: () => tree,
+        leafContents: () => leafContents,
+        source: () => source,
+        size: () => size,
+        density: () => density,
+        position: () => position,
+        explicitScroll: () => explicitScroll,
+        revealIntent: () => revealIntent,
+        plan: () => plan,
+        committedTheme: () => committedTheme,
+        committedSource: () => committedSource,
+        committedIndex: () => committedIndex,
+        snapshot: () => snapshot,
+        bindings: () => bindings,
+        leafBindings: () => leafBindings,
+        pool: () => pool,
+        shells: () => shells,
+        fills: () => fills,
+        layerOrigin: () => layerOrigin,
+        layerVisible: () => layerVisible,
+        layerPointer: () => layerPointer,
+        inputGeneration: () => inputGeneration,
+        layerGeneration: () => layerGeneration,
+        layout,
+        check,
+        token,
+        discardWindow,
+        counters,
+        compatible,
+        makeBinding,
+        makeLeafBinding
+    });
+    // The commit of a prepared revision, made in its own module; it reads the root's state when it needs it.
+    const commitPreparation = createUiRootCommit({
+        port,
+        display,
+        keyboard,
+        tokens,
+        candidates,
+        candidateEntries,
+        closed: () => closed,
+        busy: () => busy,
+        committing: () => committing,
+        setCommitting: value => {
+            committing = value;
+        },
+        desired: () => desired,
+        committed: () => committed,
+        inputGeneration: () => inputGeneration,
+        layerGeneration: () => layerGeneration,
+        leafBindings: () => leafBindings,
+        clearCandidate,
+        result,
+        publish,
+        sync,
+        retire,
+        retireLeaf
+    });
+    // A committed candidate becomes the root's state: its rows, shells, bindings, layout and snapshot, at the revision
+    // that was wanted, with nothing waiting. Nothing here calls a callback.
+    function publish(c) {
+        pool = c.nextPool;
+        bindings = c.bindings;
+        shells = c.shells;
+        fills = c.fillScopes;
+        leafBindings = c.preparedWindow.leafBindings;
+        committed = desired;
+        committedTree = tree;
+        committedIndex = c.preparedWindow.index;
+        committedSource = c.preparedWindow.source;
+        plan = c.preparedWindow.plan;
+        snapshot = c.snapshot;
+        committedTheme = c.preparedWindow.theme;
+        paintCommitted = c.preparedWindow.paintOnly;
+        paintThemeOnly = false;
+        preparedWindow = undefined;
+        explicitScroll = undefined;
+        revealIntent = undefined;
+        heightUpdates.clear();
+        dirty.clear();
+    }
+    function token(status, candidate) {
+        const result = freeze({
+            status,
+            desiredRevision: desired,
+            baseCommittedRevision: committed
+        });
+        const entry = {
+            used: false,
+            ...(candidate === undefined
+                ? {}
+                : {
+                    candidate
+                })
+        };
+        tokens.set(result, entry);
+        if (candidate !== undefined) {
+            candidates.add(candidate);
+            candidateEntries.set(candidate, entry);
+        }
+        return result;
+    }
+    function clearCandidate(candidate, errors = []) {
+        if (!candidates.delete(candidate))
+            return;
+        const entry = candidateEntries.get(candidate);
+        if (entry !== undefined) {
+            entry.retired = true;
+            delete entry.candidate;
+        }
+        candidateEntries.delete(candidate);
+        for (const shell of candidate.freshShells) {
+            try {
+                shell.scope.dispose();
+            }
+            catch (cause) {
+                errors.push(cause);
+            }
+        }
+        for (const scope of candidate.fillScopes) {
+            try {
+                scope.dispose();
+            }
+            catch (cause) {
+                errors.push(cause);
+            }
+        }
+    }
+    function retainRow(key, reason, editor = false) {
+        return admit('retain', () => {
+            if (reason !== 'focus' && reason !== 'composition')
+                fail('UI_VALUE_INVALID');
+            if (!bindings.has(key))
+                fail('UI_ROW_NOT_REALIZED');
+            if (retentionCount >= 16)
+                fail('UI_LIMIT');
+            const identity = {}, set = retentions.get(key) ?? new Set();
+            set.add(identity);
+            if (editor)
+                editorRetentions.add(identity);
+            retentions.set(key, set);
+            retentionCount++;
+            change();
+            let released = false;
+            return freeze({
+                release() {
+                    if (released)
+                        return;
+                    released = true;
+                    if (closed)
+                        return;
+                    set.delete(identity);
+                    editorRetentions.delete(identity);
+                    retentionCount--;
+                    if (set.size === 0)
+                        retentions.delete(key);
+                    change();
+                }
+            });
+        });
+    }
+    // The handle of the root's virtual list, made in its own module; it reads and sets the list's state through the root.
+    const handle = createUiRootList({
+        target: listWrapper,
+        keyboard,
+        retentions,
+        heightUpdates,
+        bindingLocked,
+        desired: () => desired,
+        committed: () => committed,
+        snapshot: () => snapshot,
+        bindings: () => bindings,
+        source: () => source,
+        setListSource: value => {
+            source = value;
+        },
+        revealIntent: () => revealIntent,
+        setRevealIntent: value => {
+            revealIntent = value;
+        },
+        explicitScroll: () => explicitScroll,
+        setExplicitScroll: value => {
+            explicitScroll = value;
+        },
+        admit,
+        open,
+        check,
+        change,
+        retainRow,
+        currentSnapshot: () => api.snapshot()
+    });
+    const api = {
+        id,
+        get state() {
+            return closed ? 'closed' : 'open';
+        },
+        setViewport(value, newDensity) {
+            admit('viewport', () => {
+                const revision = desired, newSize = viewport(value), d = number(newDensity, Number.MIN_VALUE, 8);
+                origin(position, newSize);
+                check(revision);
+                if (newSize.width === size.width && newSize.height === size.height && d === density)
+                    return;
+                for (const key of retentions.keys())
+                    if (bindingLocked(key) && (d !== density || newSize.width !== size.width))
+                        fail('UI_ROW_RETAINED');
+                size = newSize;
+                density = d;
+                change();
+            });
+        },
+        setOrigin(value) {
+            admit('origin', () => {
+                const revision = desired, p = origin(value, size);
+                check(revision);
+                if (p.x === position.x && p.y === position.y)
+                    return;
+                position = p;
+                change();
+            });
+        },
+        setTree(value, options) {
+            admit('tree', () => {
+                const revision = desired;
+                if (options !== undefined &&
+                    (options === null ||
+                        typeof options !== 'object' ||
+                        Reflect.ownKeys(options).some(key => key !== 'responsive')))
+                    fail('UI_VALUE_INVALID');
+                const responsive = options?.responsive;
+                if (responsive !== undefined && typeof responsive !== 'boolean')
+                    fail('UI_VALUE_INVALID');
+                const captured = captureUiTree(value), t = applyUiTheme(captured.tree, captured.themes, theme);
+                check(revision);
+                if (responsive) {
+                    // The single list's wrapper, row bindings, editor and retention identities never change.
+                    const nextList = [...t.nodes.values()].find(node => node.kind === 'virtualList');
+                    if (nextList?.id !== listId)
+                        fail('UI_TREE_SHAPE');
+                }
+                else if (t.nodes.size !== tree.nodes.size ||
+                    [...t.nodes].some(([key, node]) => tree.nodes.get(key)?.kind !== node.kind))
+                    fail('UI_TREE_SHAPE');
+                const list = listId === undefined ? undefined : t.nodes.get(listId), s = list === undefined ? undefined : captureSource(list.source);
+                keyboard?.validate(s?.byKey.keys() ?? []);
+                if (s !== undefined &&
+                    source !== undefined &&
+                    s.revision <= source.revision &&
+                    (s.revision !== source.revision ||
+                        s.identity !== source.identity ||
+                        s.bind !== source.bind ||
+                        s.unbind !== source.unbind ||
+                        s.records.length !== source.records.length ||
+                        s.records.some((record, index) => {
+                            const old = source.records[index];
+                            return (record.key !== old.key ||
+                                record.contentVersion !== old.contentVersion ||
+                                record.estimatedHeight !== old.estimatedHeight ||
+                                record.value !== old.value);
+                        })))
+                    fail('UI_SOURCE_REVISION');
+                check(revision);
+                for (const key of retentions.keys())
+                    if (!s?.byKey.has(key) ||
+                        (bindingLocked(key) && s?.byKey.get(key)?.contentVersion !== bindings.get(key)?.version))
+                        fail('UI_ROW_RETAINED');
+                for (const [name, content] of captured.contents) {
+                    const previous = leafContents.get(name);
+                    if (previous?.identity === content.identity &&
+                        (content.revision < previous.revision ||
+                            (content.revision === previous.revision &&
+                                (content.prepare !== previous.prepare || content.onAttach !== previous.onAttach))))
+                        fail('UI_SOURCE_REVISION');
+                }
+                authoredTree = withoutSources(captured.tree);
+                themeBindings = captured.themes;
+                tree = withoutSources(t);
+                leafContents = captured.contents;
+                // Pending invalidations of deleted ordinary nodes cannot reach the new planner.
+                for (const name of dirty.keys())
+                    if (!t.nodes.has(name))
+                        dirty.delete(name);
+                if (s !== undefined) {
+                    if (s.identity !== source?.identity || s.revision !== source?.revision)
+                        revealIntent = undefined;
+                    source = s;
+                }
+                change();
+            });
+        },
+        setTheme(value) {
+            admit('theme', () => {
+                requireUiTheme(value);
+                if (value === theme)
+                    return;
+                // Explicit focus/composition retention forbids replacing its live content.
+                for (const key of retentions.keys())
+                    if (bindingLocked(key) && bindings.get(key)?.theme !== value)
+                        fail('UI_ROW_RETAINED');
+                const resolved = applyUiTheme(authoredTree, themeBindings, value);
+                theme = value;
+                tree = resolved;
+                change(true);
+            });
+        },
+        setInput(value) {
+            if (layerOwned && value !== inputIdentity)
+                fail('UI_LAYER_INPUT_MISMATCH');
+            admit('input', () => {
+                if (value === inputIdentity)
+                    return;
+                if (busy || committing)
+                    failBusy(busy);
+                port.assertIdle();
+                display.assertStage();
+                if (input !== undefined && input.state() !== 'closed' && input.activeContacts() !== 0)
+                    fail('UI_INPUT_BUSY');
+                const revision = desired, association = inputGeneration, oldInput = input;
+                const bridge = value === undefined ? undefined : port.requireInput(value);
+                validateNewInput(bridge);
+                const staged = new Map();
+                try {
+                    for (const b of allBindings)
+                        staged.set(b, subscriptions(b, bridge));
+                    port.assertIdle();
+                    display.assertStage();
+                    check(revision);
+                    if (inputGeneration !== association || input !== oldInput)
+                        fail('UI_STALE');
+                    if (oldInput !== undefined && oldInput.state() !== 'closed' && oldInput.activeContacts() !== 0)
+                        fail('UI_INPUT_BUSY');
+                    validateNewInput(bridge);
+                }
+                catch (e) {
+                    for (const list of staged.values())
+                        for (const remove of list)
+                            remove();
+                    throw e;
+                }
+                for (const [b, list] of staged) {
+                    for (const remove of b.subscriptions)
+                        remove();
+                    b.subscriptions = list;
+                }
+                inputIdentity = value;
+                input = bridge;
+                inputGeneration = next(inputGeneration);
+            });
+        },
+        list(key) {
+            open();
+            if (key !== listId)
+                fail('UI_LIST_NOT_FOUND');
+            return handle;
+        },
+        invalidate(key, kind) {
+            admit('invalidate', () => {
+                if (!tree.nodes.has(key) || !['measure', 'arrange', 'paint', 'interaction', 'semantic'].includes(kind))
+                    fail('UI_VALUE_INVALID');
+                const rank = { measure: 4, arrange: 3, paint: 2, interaction: 1, semantic: 0 };
+                const previous = dirty.get(key);
+                if (previous === undefined || rank[kind] > rank[previous])
+                    dirty.set(key, kind);
+                change();
+            });
+        },
+        async prepare() {
+            open();
+            // Asked for while input is delivered or a frame drawn, as from a button's callback: it starts once that is over,
+            // and holds its place meanwhile, so a prepare asked for after it is the one that is busy.
+            if (!port.isIdle()) {
+                if (busy || committing)
+                    failBusy(busy);
+                busy = true;
+                try {
+                    await Promise.resolve();
+                }
+                finally {
+                    busy = false;
+                }
+                open();
+            }
+            port.assertIdle();
+            if (busy || committing)
+                failBusy(busy);
+            for (const c of [...candidates])
+                clearCandidate(c);
+            busy = true;
+            const revision = desired;
+            let rejectCancellation = () => { };
+            const canceled = new Promise((_, reject) => {
+                rejectCancellation = reject;
+            });
+            cancelFlight = rejectCancellation;
+            let flightWindow;
+            try {
+                const operation = prepareWork(revision);
+                flightWindow = preparedWindow;
+                return await Promise.race([operation, canceled]);
+            }
+            catch (e) {
+                const cleanupErrors = flightWindow?.cleanupErrors ?? [];
+                if (desired === revision)
+                    discardWindow(cleanupErrors);
+                throw preparationError(e, cleanupErrors);
+            }
+            finally {
+                if (cancelFlight === rejectCancellation)
+                    cancelFlight = undefined;
+                busy = false;
+            }
+        },
+        commit(preparation) {
+            return commitPreparation(preparation);
+        },
+        snapshot() {
+            return freeze({
+                ...snapshot,
+                ...(layerOrigin === undefined ? {} : { origin: layerOrigin, layerRevision: layerGeneration }),
+                desiredRevision: desired,
+                counters: counters(snapshot.rows)
+            });
+        },
+        dispose() {
+            if (closed)
+                return;
+            closed = true;
+            owner.remove(onOwnerAbort);
+            const errors = preparedWindow?.cleanupErrors ?? [];
+            errors.push(...closeEditorRoot());
+            cancelFlight?.(new EgretError('UI_CLOSED'));
+            for (const candidate of [...candidates])
+                clearCandidate(candidate, errors);
+            try {
+                keyboard?.dispose();
+            }
+            catch (cause) {
+                errors.push(cause);
+            }
+            try {
+                display.detach(rootWrapper);
+            }
+            catch (e) {
+                errors.push(e);
+            }
+            if (input?.state() === 'active')
+                sync(errors);
+            discardWindow(errors, 'dispose');
+            for (const leaf of [...allLeafBindings])
+                retireLeaf(leaf, errors);
+            leafBindings.clear();
+            for (const b of [...allBindings])
+                retire(b, 'dispose', errors);
+            for (const s of [...shells.values(), ...pool]) {
+                try {
+                    s.scope.dispose();
+                }
+                catch (e) {
+                    errors.push(e);
+                }
+            }
+            for (const s of fills) {
+                try {
+                    s.dispose();
+                }
+                catch (e) {
+                    errors.push(e);
+                }
+            }
+            try {
+                if (listWrapper !== undefined)
+                    display.disposeWrapper(listWrapper);
+                display.disposeWrapper(rootWrapper);
+            }
+            catch (e) {
+                errors.push(e);
+            }
+            bindings.clear();
+            shells.clear();
+            pool = [];
+            fills = [];
+            preparedWindow = undefined;
+            retentions.clear();
+            editorRetentions.clear();
+            retentionCount = 0;
+            heightUpdates.clear();
+            dirty.clear();
+            source = undefined;
+            revealIntent = undefined;
+            committedSource = undefined;
+            committedIndex = undefined;
+            plan = undefined;
+            committedTree = undefined;
+            tree = emptyTree;
+            authoredTree = emptyTree;
+            themeBindings = new Map();
+            theme = undefined;
+            committedTheme = undefined;
+            leafContents = new Map();
+            input = undefined;
+            inputIdentity = undefined;
+            unsubscribeClose();
+            snapshot = freeze({
+                ...snapshot,
+                theme: undefined,
+                rows: freeze([]),
+                boxes: freeze([]),
+                scrollExtent: 0,
+                scrollOffset: 0,
+                anchor: undefined,
+                counters: counters()
+            });
+            if (errors.length !== 0)
+                throw new EgretError('UI_CLEANUP_FAILED', {
+                    cause: errors[0],
+                    cleanupErrors: errors.slice(1)
+                });
+        }
+    };
+    // Layer publication has its own epoch: pending content can finish without resurrecting an old overlay.
+    function presentLayer(value) {
+        open();
+        port.assertIdle();
+        if (committing)
+            failBusy(false);
+        const p = origin({ x: value.x, y: value.y }, snapshot.viewport);
+        display.presentRoot(rootWrapper, {
+            x: p.x,
+            y: p.y,
+            visible: value.visible,
+            interactive: value.pointerEnabled,
+            ...(value.index === undefined ? {} : { index: value.index })
+        });
+        layerVisible = value.visible;
+        layerPointer = value.pointerEnabled;
+        layerKeyboard = value.keyboardEnabled;
+        layerOrigin = p;
+        layerGeneration = next(layerGeneration);
+    }
+    // Revoke only the layer presentation domain. This must also work during routed callbacks and Scope close.
+    function releaseLayer(visible) {
+        layerOrigin = undefined;
+        layerVisible = visible;
+        layerPointer = visible;
+        layerKeyboard = visible;
+        layerGeneration = next(layerGeneration);
+        if (!closed)
+            display.releaseRoot(rootWrapper, { x: snapshot.origin.x, y: snapshot.origin.y, visible });
+    }
+    const rootVisible = Object.getOwnPropertyDescriptor(DisplayObject.prototype, 'visible').get;
+    const rootParent = Object.getOwnPropertyDescriptor(DisplayObject.prototype, 'parent').get;
+    function anchor(target) {
+        if (closed || committed === 0)
+            return undefined;
+        let box, content;
+        if (target.kind === 'row') {
+            if (target.listId !== listId)
+                return undefined;
+            const row = snapshot.rows.find(r => r.key === target.key && r.visible);
+            if (!row)
+                return undefined;
+            box = row.box;
+            content = bindings.get(target.key)?.content;
+        }
+        else {
+            if (committedTree?.nodes.get(target.id)?.kind !== 'leaf')
+                return undefined;
+            box = snapshot.boxes.find(b => b.id === target.id);
+            content = leafBindings.get(target.id)?.content;
+        }
+        if (!box)
+            return undefined;
+        if (content) {
+            let node = content, count = 0;
+            while (node !== undefined && node !== rootWrapper) {
+                if (++count > 64 || Reflect.apply(rootVisible, node, []) !== true)
+                    return undefined;
+                node = Reflect.apply(rootParent, node, []);
+            }
+            if (node !== rootWrapper)
+                return undefined;
+        }
+        let left = Math.max(0, box.x), top = Math.max(0, box.y), right = Math.min(snapshot.viewport.width, box.x + box.width), bottom = Math.min(snapshot.viewport.height, box.y + box.height);
+        if (target.kind === 'row') {
+            const list = snapshot.boxes.find(b => b.id === listId);
+            if (!list)
+                return undefined;
+            left = Math.max(left, list.innerX);
+            top = Math.max(top, list.innerY);
+            right = Math.min(right, list.innerX + list.innerWidth);
+            bottom = Math.min(bottom, list.innerY + list.innerHeight);
+        }
+        if (right <= left || bottom <= top)
+            return undefined;
+        return freeze({ x: left, y: top, width: right - left, height: bottom - top });
+    }
+    function onOwnerAbort() {
+        api.dispose();
+    }
+    function result(kind, errors) {
+        return freeze({
+            kind,
+            revision: committed,
+            postCommitErrors: freeze(errors)
+        });
+    }
+    try {
+        const placeholder = display.prepare(rootWrapper, [
+            {
+                wrapper: rootWrapper,
+                x: position.x,
+                y: position.y,
+                clipRect: {
+                    x: 0,
+                    y: 0,
+                    width: size.width,
+                    height: size.height
+                },
+                children: [],
+                touchEnabled: false,
+                touchChildren: false
+            }
+        ]);
+        port.assertNotDrawing();
+        // The placeholder is drawn into the root's own wrapper, which is on no stage until it is anchored.
+        display.commit(placeholder);
+        owner.use({
+            dispose: () => api.dispose()
+        });
+        owner.add(onOwnerAbort);
+        unsubscribeClose = port.onClose(() => api.dispose());
+        owner.assertOpen();
+        closeEditorRoot = registerUiRoot(api, options.engine, freeze({
+            wrapper: rootWrapper,
+            state: () => (closed ? 'closed' : 'open'),
+            snapshot: () => api.snapshot(),
+            layerState: () => freeze({
+                snapshot,
+                ready: !closed && !busy && !committing && candidates.size === 0 && desired === committed && committed > 0,
+                mutable: !closed && !committing,
+                lifetimeOpen: !closed && !owner.signal.aborted && !port.terminal(),
+                visible: layerVisible,
+                pointerEnabled: layerPointer,
+                keyboardEnabled: layerKeyboard,
+                input: inputIdentity,
+                keyboard: keyboardIdentity
+            }),
+            presentLayer,
+            releaseLayer,
+            layerOwnership: (active) => {
+                layerOwned = active;
+            },
+            anchor,
+            lookup(target) {
+                if (closed)
+                    return undefined;
+                if (target.kind === 'leaf') {
+                    const leaf = leafBindings.get(target.id);
+                    return leaf?.content === undefined ? undefined : freeze({ content: leaf.content, visible: true });
+                }
+                if (target.listId !== listId)
+                    return undefined;
+                const row = snapshot.rows.find(row => row.key === target.key), binding = bindings.get(target.key);
+                return row === undefined || binding?.content === undefined
+                    ? undefined
+                    : freeze({
+                        content: binding.content,
+                        visible: row.visible,
+                        bindingGeneration: row.bindingGeneration,
+                        contentVersion: row.contentVersion
+                    });
+            },
+            retain(id, key) {
+                if (id !== listId)
+                    fail('UI_UNKNOWN_LIST');
+                return retainRow(key, 'focus', true);
+            }
+        }));
+        return freeze(api);
+    }
+    catch (e) {
+        try {
+            api.dispose();
+        }
+        catch { }
+        throw e;
+    }
+}

@@ -8,6 +8,12 @@ Start a management game by placing the first house in a riverside village. [Play
 
 经营游戏可从河畔村落的第一栋房子起步。[试玩样板](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [中文创作指引](docs/Cns/management-first-playable.md) · [两份首稿对照](docs/Cns/management-first-draft-study.md)
 
+## Huizhou in Ink · 墨印徽州
+
+白鹭 7.2.1 竖屏 3D 彩墨探险。跟随修书人胡伯洋在衢州水亭门落笔画桥，到徽州摊前煎一碟毛豆腐，再用墨版和花青版套印出通往许国石坊的路。去南孔书屋收卷时，你会把谁的故事留在末页？[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [操作说明](OneScroll/README.md)
+
+A portrait 3D adventure in ink and colour, built with Egret 7.2.1. Join book restorer Hu Boyang at Quzhou’s Shuiting Gate, paint a bridge, fry a plate of Huizhou hairy tofu and align two woodblocks to reveal the path to the Xu Guo Memorial Arch. At Nankong Reading Hall, choose whose story fills the final page. [Play online](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/huizhou) · [Guide](OneScroll/README.md)
+
 ## Fengshen Chronicle · 封神 · 西岐战纪
 
 以《封神演义》为灵感的原生白鹭 2D 网页动作 RPG。选玄甲、方士或游侠，从西岐查明岐山古道、铜关与丹霞渡的异变，攻入朝歌外城。三家商铺随等级开放基础行装，稀有战利品来自战斗，铁铺能用旧装备合成带随机词条的精锻装。支持键鼠、触屏和浏览器本地存档。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/FengshenChronicle/) · [操作说明](FengshenChronicle/README.md)

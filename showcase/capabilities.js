@@ -17,6 +17,7 @@ export const MATRIX = {
   "NezhaSea",
   "NightWardens",
   "NineProvinces",
+  "OneScroll",
   "OperaDrums",
   "PeachCreek",
   "Rally",
@@ -84,6 +85,10 @@ export const MATRIX = {
     {
      "game": "NineProvinces",
      "file": "NineProvinces/src/ui/native-minimap.mjs"
+    },
+    {
+     "game": "OneScroll",
+     "file": "OneScroll/src/main.mjs"
     },
     {
      "game": "PeachCreek",
@@ -196,6 +201,10 @@ export const MATRIX = {
      "file": "NineProvinces/src/view3d/ambient.mjs"
     },
     {
+     "game": "OneScroll",
+     "file": "OneScroll/src/figures.mjs"
+    },
+    {
      "game": "Rally",
      "file": "Rally/src/grandstand.mjs"
     },
@@ -237,6 +246,10 @@ export const MATRIX = {
     {
      "game": "NineProvinces",
      "file": "NineProvinces/src/view3d/native-battle-markers.mjs"
+    },
+    {
+     "game": "OneScroll",
+     "file": "OneScroll/src/main.mjs"
     },
     {
      "game": "Rally",
@@ -326,6 +339,10 @@ export const MATRIX = {
     {
      "game": "NineProvinces",
      "file": "NineProvinces/src/view3d/realm.mjs"
+    },
+    {
+     "game": "OneScroll",
+     "file": "OneScroll/src/scroll-ui.mjs"
     }
    ]
   },
@@ -1092,6 +1109,10 @@ export const MATRIX = {
      "file": "NineProvinces/src/audio/sound.mjs"
     },
     {
+     "game": "OneScroll",
+     "file": "OneScroll/src/soundscape.mjs"
+    },
+    {
      "game": "OperaDrums",
      "file": "OperaDrums/src/audio/sound.mjs"
     },
@@ -1790,6 +1811,10 @@ export const MATRIX = {
      "file": "NineProvinces/src/audio/sound.mjs"
     },
     {
+     "game": "OneScroll",
+     "file": "OneScroll/src/soundscape.mjs"
+    },
+    {
      "game": "OperaDrums",
      "file": "OperaDrums/src/audio/sound.mjs"
     },
@@ -1823,6 +1848,10 @@ export const MATRIX = {
     {
      "game": "NezhaSea",
      "file": "NezhaSea/src/sea-stick.mjs"
+    },
+    {
+     "game": "OneScroll",
+     "file": "OneScroll/src/main.mjs"
     }
    ]
   },
@@ -1855,6 +1884,10 @@ export const MATRIX = {
      "file": "NineProvinces/src/ui/native-lab-board.mjs"
     },
     {
+     "game": "OneScroll",
+     "file": "OneScroll/src/main.mjs"
+    },
+    {
      "game": "Wulin",
      "file": "Wulin/src/main.mjs"
     }
@@ -1872,6 +1905,10 @@ export const MATRIX = {
     {
      "game": "NineProvinces",
      "file": "NineProvinces/src/ui/native-lab-board.mjs"
+    },
+    {
+     "game": "OneScroll",
+     "file": "OneScroll/src/main.mjs"
     },
     {
      "game": "Wulin",
