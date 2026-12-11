@@ -10,9 +10,9 @@ Start a management game by placing the first house in a riverside village. [Play
 
 ## Huizhou in Ink · 墨印徽州
 
-白鹭 7.2.1 竖屏 3D 彩墨探险。跟随修书人胡伯洋在衢州水亭门落笔画桥，到徽州摊前煎一碟毛豆腐，再用墨版和花青版套印出通往许国石坊的路。去南孔书屋收卷时，你会把谁的故事留在末页？[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [操作说明](OneScroll/README.md)
+白鹭 7.2.1 竖屏 3D 彩墨探险。跟随修书人胡伯洋在水亭门画桥，到徽州印坊对齐墨版与花青版开路。沿途拓古碑、研朱砂、煎毛豆腐，收集六方风物印。补印朱砂版并在南孔书屋校勘残卷，可解锁全彩合卷结局。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [操作说明](OneScroll/README.md)
 
-A portrait 3D adventure in ink and colour, built with Egret 7.2.1. Join book restorer Hu Boyang at Quzhou’s Shuiting Gate, paint a bridge, fry a plate of Huizhou hairy tofu and align two woodblocks to reveal the path to the Xu Guo Memorial Arch. At Nankong Reading Hall, choose whose story fills the final page. [Play online](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/huizhou) · [Guide](OneScroll/README.md)
+A portrait 3D adventure in ink and colour, built with Egret 7.2.1. Join book restorer Hu Boyang, paint a bridge at Shuiting Gate and register two woodblocks to reveal a path through Huizhou. Take a rubbing, grind cinnabar and fry hairy tofu as you collect six seals. Print the optional vermilion block and restore a manuscript at Nankong Reading Hall to unlock the full-colour ending. [Play online](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/huizhou) · [Guide](OneScroll/README.md)
 
 ## Fengshen Chronicle · 封神 · 西岐战纪
 

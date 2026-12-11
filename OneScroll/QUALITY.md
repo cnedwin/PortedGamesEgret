@@ -5,6 +5,14 @@
 - `node --test test/*.test.mjs` 覆盖移动、边界、路线显现、错印重试、收卷和引擎版本。
 - `node test/accept.mjs` 从实际 HTTP 入口跑竖屏完整路线，在减少动态效果下对照[封面](test/baseline/01-title.png)与[人物近景](test/baseline/01ca-face.png)。画面确认变更后可用 `node test/accept.mjs --update` 更新基线。浏览器采样和真机测量分开记录。
 
+## 2026-12-12 · 风物印谱与三色套印 · Seal album and three-colour print
+
+游戏版本 `0dffc0b`（#338），白鹭 7.2.1 / WebGL2。Node 84 项通过。Windows 上以 Edge Chromium 无头模式和 SwiftShader、400 × 860 CSS 像素的触屏视口跑过 16 项浏览器检查。覆盖古碑传拓、煎豆腐、三色套印、石坊考辨、残卷校勘、全彩合卷、重开后保留印谱和配乐场景切换。封面和人物近景原有截图基线均通过，HTTP 与控制台错误为 0。
+
+At game revision `0dffc0b` (#338), 84 Node tests and 16 headless Edge Chromium checks passed. The run used Egret 7.2.1 / WebGL2 with SwiftShader in an emulated 400 × 860 touch viewport on Windows. It covered the new activities, the full-colour ending, album retention after restart, district audio switching and both existing image baselines, with no HTTP or console errors. This run did not measure hardware performance or listen to the mix on a phone.
+
+本轮为软件渲染和模拟触屏，未重新测量手机性能或实听混音。400 × 860 视口的全彩合卷结局中，画卷顶边遮住了部分品第行文字。下方真机记录对应此前版本。 / In this viewport, the top of the final artwork partly covers the line that reports the ending grade. The hardware records below apply to earlier revisions.
+
 ## 2026-12-11 · 胡伯洋小像与地标精修
 
 白鹭 7.2.1，WebGL2。75 项 Node 测试和 15 项 Chromium 检查通过，引擎检查零错误、零警告。浏览器以 400 × 860 的触屏窗口验证近看、全身切换、转身返回、双指缩放和双指取消画桥。SwiftShader 用于核对功能，性能另见[浏览器采样](test/evidence/ink-wash-browser/profile.json)。
