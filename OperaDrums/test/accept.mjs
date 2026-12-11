@@ -89,6 +89,21 @@ try {
   const names = (await shown()).join('|');
   check(!/[\u3400-\u9fff]/.test(names) && /Swift Wind/.test(names), `in English every part reads in English: ${names.slice(0, 120)}…`);
 
+  // The title cards use the same generic family for line fitting and rendering.
+  const actFits = await state(async () => {
+    const { fitSize, widthOf } = await import('./src/ui/wrap.mjs');
+    const { game, app } = window.operaDrums;
+    const name = app.chosenAct.en, ctx = document.createElement('canvas').getContext('2d');
+    return [560, 504].every((program) => {
+      const room = (program - 20) / 3 - 14;
+      const size = fitSize([name], room, 21, { bold: true, min: 12 });
+      ctx.font = `normal 700 ${size}px ${game.fontFamily}`;
+      const drawn = ctx.measureText(name).width;
+      return drawn <= room && Math.abs(widthOf(name, size, { bold: true }) - drawn) < 0.1;
+    });
+  });
+  check(actFits, 'the English act fits its landscape and portrait cards in the engine font');
+
   // A song: Swift Wind on easy, from the keyboard.
   check(await tabTo(/^Swift Wind$/), 'Tab reaches Swift Wind');
   await page.keyboard.press('Enter');

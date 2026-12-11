@@ -271,9 +271,14 @@ async function checkNativeRulesScroll(tall) {
       await dispatch('touchMove', point);
       await frame(page);
     }
+    // This checks a precise drag, not a fling. Hold still beyond Egret's 100 ms release sample window.
+    const held = await offset();
+    await page.waitForTimeout(150);
     await dispatch('touchEnd');
     await frame(page);
-    return { ...plan, after: await offset() };
+    const after = await offset();
+    check(Math.abs(after - held) <= 4, label + ' release after a stationary hold preserves the drag offset');
+    return { ...plan, after };
   }
   if (!tall) {
     const point = await state(page, () => window.mahjong.ui.point('rulesScroll'));

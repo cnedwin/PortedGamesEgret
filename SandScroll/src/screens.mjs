@@ -113,6 +113,12 @@ export async function titleScreen(app) {
       g.fillStyle = colour;
       g.textAlign = 'center';
       g.textBaseline = 'top';
+      if (family === KAI && getLanguage() === 'zh') {
+        // Kai faces have different top bearings. Centre the painted strokes inside the line.
+        const { actualBoundingBoxAscent, actualBoundingBoxDescent } = g.measureText(words);
+        const offset = (size + actualBoundingBoxAscent - actualBoundingBoxDescent) / 2;
+        if (Number.isFinite(offset)) y += offset;
+      }
       g.fillText(words, x, y);
     };
     text(t('title'), centre, tall ? 52 : 60, tall ? 82 : 77, '#f6dc9f', KAI, 700);

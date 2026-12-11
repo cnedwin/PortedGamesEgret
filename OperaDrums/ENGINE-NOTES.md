@@ -187,13 +187,11 @@ This integration vendors official main `94bd70fb26b1f81794c9c6fbbb258c655fcd19df
 - 建议：没有 `label` 的面板发布成没有名字的组（或者只作为容器，不进语义树），而不是拿部件名当名字；或者在开发时对这种组给出警告。 · Suggestion: publish a panel without a `label` as a group with no name, or as a plain container left out of the tree, instead of using the part's name; or warn about it while developing.
 - 状态：未解决 · Open.
 
-### 22. 引擎要的字体是带引号的 `"sans-serif"` · The engine asks for `"sans-serif"` in quotes — 未解决 / open
-<!-- engine-note: {"id": "OperaDrums#22", "status": "open", "topic": "text-font-quoted-generic", "workaround": ["src/ui/wrap.mjs"]} -->
+### 22. 通用字体族被加上引号 · Quoted generic font families — 已在 7.2.1 解决 / resolved in 7.2.1
+<!-- engine-note: {"id": "OperaDrums#22", "status": "resolved", "topic": "text-font-quoted-generic"} -->
 
 - 现象：浏览器游戏的 `createLabel` 和 `createAtlasLabel`（`game.text` 和数据界面的字都走后者）默认 `fontFamily: 'sans-serif'`，交给画布文字提供者，提供者为了只给一个字体名，把它写成 `"sans-serif"`（带引号）。按 CSS 的规则，带引号的通用字体名是一个叫这个名字的具体字体，不是通用的无衬线字体族；找不到时用浏览器的默认字体。在无头 Chromium 里量同一句英文，16 px 下 `sans-serif` 是 492.7 px、`"sans-serif"` 是 519.3 px，所以游戏按通用字体族量好、折好的行，引擎画出来会宽出约 5%，超出面板边。默认字体是衬线字（桌面浏览器常见的设置）的电脑上，界面字可能整体画成衬线字；这一点没有在真机上看过。 · What happens: a browser game's `createLabel` and `createAtlasLabel` (which `game.text` and the views' words use) default to `fontFamily: 'sans-serif'` and hand it to the canvas text provider, which writes it as `"sans-serif"` in quotes so as to name one family. By the CSS rules a quoted generic name is a family called that, not the generic sans-serif family, and the browser's default font stands in when there is none. Headless Chromium measured one English sentence at 16 px as 492.7 px in `sans-serif` and 519.3 px in `"sans-serif"`, so lines a game measures and breaks in the generic family come out about 5% wider and cross the panel's edge. Where the default font is a serif (a common desktop setting) the interface may be drawn in a serif; that was not seen on a real machine.
-- 绕过办法：`src/ui/wrap.mjs` 量字时也写带引号的 `"sans-serif"`，和引擎画出来的一致。 · Workaround: `src/ui/wrap.mjs` measures in `"sans-serif"` with the quotes too, as the engine draws.
-- 建议：通用字体族（`sans-serif`、`serif`、`monospace`、`system-ui` 等）不加引号；再给游戏一个量字的函数（`game.measureText(text, { size, bold })`），用和画字同一套字体。 · Suggestion: leave the generic families (`sans-serif`, `serif`, `monospace`, `system-ui` and the like) unquoted, and give games a measure (`game.measureText(text, { size, bold })`) in the font the engine draws with.
-- 状态：未解决 · Open.
+- 旧版的 `src/ui/wrap.mjs` 量字时也给字体名加引号。7.2.1 的 `CanvasTextRasterProvider` 已保留 CSS 通用字体族，游戏同步去掉量字时的引号。`test/accept.mjs` 用引擎当前字体复核横竖屏的英文戏名宽度。 · The old layout helper mirrored the quoted name. Egret 7.2.1 preserves generic CSS families in `CanvasTextRasterProvider`, so the game now measures unquoted sans-serif. The browser acceptance test checks that the English act name fits both card widths in the engine's current font.
 
 ### 23. 放不下的字不缩小，多行字只能整块居中 · Words that do not fit are not shrunk, and lines are centred only as a block — 未解决 / open
 <!-- engine-note: {"id": "OperaDrums#23", "status": "open", "topic": "view-text-fit", "workaround": ["src/ui/wrap.mjs", "src/ui/screens.mjs"]} -->

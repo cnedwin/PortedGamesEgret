@@ -41,13 +41,18 @@ try {
   // Enter on the focused first night starts it.
   await page.keyboard.press('Enter');
   await screenIs('play');
+  // Long frame gaps can be discarded. Time actions by the running game clock on slow renderers too.
+  const playFor = async seconds => {
+    const start = await page.evaluate(() => window.egretGame.view.world.time);
+    await page.waitForFunction(target => window.egretGame.view.world.time >= target, start + seconds, { timeout: 15000 });
+  };
   const startX = await page.evaluate(() => window.egretGame.view.world.turret.x);
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(700);
-  await page.keyboard.up('ArrowRight');
+  try { await playFor(0.7); }
+  finally { await page.keyboard.up('ArrowRight'); }
   const movedX = await page.evaluate(() => window.egretGame.view.world.turret.x);
   check(movedX > startX + 40, `the right arrow moves the crossbow (${startX.toFixed(0)} → ${movedX.toFixed(0)})`);
-  await page.waitForTimeout(3500);
+  await playFor(3.5);
   const early = await page.evaluate(() => ({ ...window.egretGame.view.world.stats }));
   check(early.shots >= 3 && early.kills > 0, `the crossbow fires and kills on its own (${early.shots} shots, ${early.kills} kills)`);
 
@@ -55,8 +60,8 @@ try {
   const box = await page.locator('#stage').boundingBox();
   await page.mouse.move(box.x + box.width * 0.15, box.y + box.height * 0.6);
   await page.mouse.down();
-  await page.waitForTimeout(1200);
-  await page.mouse.up();
+  try { await playFor(1.2); }
+  finally { await page.mouse.up(); }
   const ledX = await page.evaluate(() => window.egretGame.view.world.turret.x);
   check(ledX < 120, `a press on the road leads the crossbow there (${ledX.toFixed(0)})`);
 
@@ -82,7 +87,7 @@ try {
   check((await page.evaluate((id) => window.egretGame.view.world.wards[id], offered[1])) >= 1, `"2" takes the second ward offered (${offered[1]})`);
 
   // The thunder talisman, when full, strikes on Space.
-  await page.waitForTimeout(400);
+  await playFor(0.4); // The choice dialog suppresses shortcuts for 0.3 game seconds.
   await page.evaluate(() => (window.egretGame.view.world.thunder = 1));
   await page.keyboard.press('Space');
   await until(page, () => window.egretGame.view.world.stats.thunders === 1);
@@ -214,6 +219,25 @@ try {
   await page.keyboard.press('Digit1');
   await page.waitForFunction((time) => window.egretGame.view?.world?.time > time + 0.1, afterWarden, { timeout: 4000 });
   check(true, 'the rendered warden can fall, open a ward choice, and resume the night');
+
+  // A render-only frame ends the input edge before the next 1/60-second simulation step.
+  await page.evaluate(() => window.egretGame.app.go('play', { night: 1 }));
+  await screenIs('play');
+  const samples = await page.evaluate(() => {
+    const { app, view } = window.egretGame, { world } = view;
+    world.thunder = 1;
+    app.actions.press('Key:Space');
+    view.update(0);
+    app.actions.release('Key:Space');
+    app.actions.endFrame();
+    const before = world.stats.thunders;
+    view.update(1 / 60);
+    const after = world.stats.thunders;
+    world.thunder = 1;
+    view.update(1 / 60);
+    return [before, after, world.stats.thunders];
+  });
+  check(samples.join() === '0,1,1', 'one input between simulation steps acts exactly once on the next step');
 } catch (error) {
   check(false, `the walk stopped: ${error.message.split('\n')[0]}`);
 } finally {
