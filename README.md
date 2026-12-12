@@ -4,6 +4,10 @@
 
 All 25 games in the showcase run on [Egret Rebuild 7.2.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.1). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
 
+首次克隆仓库或拉取引擎更新后，在仓库根目录运行 `node tools/engine-files.mjs hydrate`，从仓库中的共享快照还原各游戏的引擎文件。之后按各游戏的 README 启动本地试玩。
+
+After cloning or pulling an engine update, run `node tools/engine-files.mjs hydrate` at the repository root to restore each game's engine files from the shared snapshot. Then follow the game's README to run it locally.
+
 Start a management game by placing the first house in a riverside village. [Play the starter](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [Create your own](docs/en/management-first-playable.md) · [Compare two unpolished drafts](docs/en/management-first-draft-study.md)
 
 经营游戏可从河畔村落的第一栋房子起步。[试玩样板](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [中文创作指引](docs/Cns/management-first-playable.md) · [两份首稿对照](docs/Cns/management-first-draft-study.md)

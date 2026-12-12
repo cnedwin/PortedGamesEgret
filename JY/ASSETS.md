@@ -20,3 +20,17 @@ Zhang Sanfeng uses the original runtime artwork during exploration and the JYX2 
 
 - [浏览器 SQLite · sql.js](third-party/sql.js/LICENSE)
 - [浏览器解压 · 7-Zip WebAssembly](browser/vendor/sevenzip-wasm/)
+
+## GLB 贴图去重 · GLB texture deduplication
+
+使用 [同一 GLB 内的无损去重工具](tools/optimize-home-glb.mjs) 处理 `web/jyx2/` 中的 `inn3d/scene.glb`、`scene/heluo-scene.glb`、`scene/submap-kit.glb`、`scene/world-scenery-detail.glb` 和 `scene/world-scenery.glb`。文件路径、逻辑缓冲视图的字节和材质外观均保持一致。
+
+The [lossless GLB optimizer](tools/optimize-home-glb.mjs) shares identical embedded texture bytes within each of the five scenes. File paths, logical buffer-view bytes and material appearance are preserved. Run the following from the repository root. Replace the path to check each of the other four models.
+
+```sh
+model=JY/web/jyx2/inn3d/scene.glb
+original=$(mktemp)
+git show "2e2088f5:$model" > "$original"
+node JY/tools/optimize-home-glb.mjs "$original" "$model" --check
+unlink "$original"
+```

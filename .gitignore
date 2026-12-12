@@ -2,3 +2,4 @@
 .feel/
 node_modules/
 **/test/baseline/diff/
+/*/.egret-restored.json

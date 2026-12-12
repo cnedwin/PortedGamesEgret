@@ -29,6 +29,16 @@ Test captures and baselines remain in Git for review and regression testing. Pag
 
 Deployments run in sequence. After a timeout the workflow confirms that the commit is still at the tip of `main` and that the previous deployment has stopped before allowing one retry. On success, public verification waits for caches to catch up. The run fails if it cannot verify public content within ten minutes. Set `verify_only` in Actions or run `gh workflow run pages.yml --ref main -f verify_only=true` to recheck a completed deployment. Leave it off for a new deployment.
 
+## 还原游戏引擎 · Restore game engines
+
+从仓库根目录运行 `node tools/engine-files.mjs hydrate` 即可离线还原所有游戏使用的引擎文件。`npm install` 会自动执行这一步。用 `--game SnowTemple` 可只还原一个游戏。还原后可按原来的命令启动游戏或将整个游戏目录拷到独立的服务器。
+
+Run `node tools/engine-files.mjs hydrate` from the repository root to restore the pinned engine files offline. `npm install` does this automatically. Pass `--game SnowTemple` to restore a single game. After restoring, use the game's regular commands or copy its directory to a separate server.
+
+发布流程在上传前还原并检查游戏的实际引擎文件。更新引擎版本和记录每个游戏需要的文件见[工程标准](docs/GAME-STANDARD.md#4-引擎副本--the-engine-copy)。
+
+The Pages workflow restores and checks the game-local engine files before uploading. The [game standard](docs/GAME-STANDARD.md#4-引擎副本--the-engine-copy) covers recording an engine update.
+
 ## 工程标准 · Game project standard
 
 每个游戏目录按 [docs/GAME-STANDARD.md](docs/GAME-STANDARD.md) 组织：README 的九节、ENGINE-NOTES、QUALITY、Node 测试、浏览器验收和截图基线、引擎副本。新游戏用 `npm run create -- <目录名> --title "中文名 · English name"` 从模板开始；`node tools/check-standard.mjs` 检查全部游戏，现状见 [docs/STANDARD-STATUS.md](docs/STANDARD-STATUS.md)。

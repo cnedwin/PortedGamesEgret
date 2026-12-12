@@ -6,6 +6,8 @@
   "scripts": {
     "create": "node tools/create-game.mjs",
     "check": "node tools/check-standard.mjs",
+    "restore:engines": "node tools/engine-files.mjs hydrate",
+    "postinstall": "npm run restore:engines",
     "check:engines": "node tools/check-engine-copies.mjs",
     "check:showcase": "node tools/check-showcase.mjs",
     "notes": "node tools/engine-notes.mjs",
