@@ -100,9 +100,9 @@ After opening Zhuyin’s chest for the first time, choose **Realms → Realm Mar
 
 ### 首章路线与四职业试炼 · First chapter and hero trials
 
-**先试职业，再决定是否启程。** 在选角页预览任一执印者，点「试炼 · Lv.45」即可任选该角色的四条二转路线。每场使用独立的固定配置，开局战意已满。演武可用药，夺印禁用药水。退出试炼会回到刚才的选择，保留原主角和主线进度。
+**主线和试玩分开。** 四位执印者各有一个存档。新角色点「主线启程 · Lv.1」，已有进度的角色会显示实际等级。点「转职试玩」可任选该角色的四条二转路线，用临时 45 级配置开战，开局战意已满。演武可用药，夺印禁用药水。退出试炼会回到刚才的选择，保留原主角和主线进度。
 
-**Try a hero before starting a journey.** Open Heroes and choose Try paths to test any of that hero’s four final paths at level 45. Both modes use a separate loadout with full valor. Practice allows potions. Medal runs disable them. Leaving takes you back to your selection without switching campaigns.
+**Story and trials.** Each hero has a separate save. Story shows level 1 for a new hero and the saved level for a returning hero. Choose Try paths to test one of four final paths with a temporary level 45 loadout and full valor. Practice allows potions. Medal runs disable them. Leaving takes you back to your selection without switching campaigns.
 
 **还雷试炼**　标题页选「还雷试炼」，挑选一条 45 级二转路线，无药挑战四阶段的夔。首招落雷前按闪避，脚下会出现青圈。留在圈内，在 0.75 秒内按变成「还雷」的连击键。近身把 18 点雷伤附在反击上，距离较远时通过雷池导回 42 点雷伤，每次只结算一种。
 
@@ -239,6 +239,10 @@ In the satchel, select Refine on one of the three charms below to preview its ne
 | 缩放 · Zoom | 滚轮或 Q / R · Wheel or Q / R | — | 场景空白处双指缩放，或在右侧空白处单指上下滑动 · Pinch or drag vertically on the empty right side |
 | 暂停或返回 · Pause or back | Esc | Start | 点暂停或返回 · Tap pause or back |
 
+左下方拖动时可以换手，第二根手指拖开后接管摇杆。双指缩放结束时，留在摇杆区域的手指可继续拖动。短暂等待附近敌人加载时，保持按住即可在加载后继续走，松开则停下。
+
+Drag a second thumb in the lower left to take over movement. If your left thumb started a pinch in the stick area, keep it down and drag to walk again. Hold through a short enemy loading pause to keep moving, or lift to stop.
+
 夔蓄力时，肩鼓的纹路会亮起。留意地面预警的边缘。闪避时从危险区撤出也能触发精准反击。选择驭雷后，可以在雷印生效时用职业技能命中夔，打断正在扩张的雷环。
 
 Kui’s shoulder drums glow as it gathers power. Watch the edges of the ground warnings. Dodging out of danger just before impact also earns a counter. With Wield and an active mark, hit Kui with your skill to break its expanding rings.
@@ -271,6 +275,7 @@ node vendor/egret.mjs check
 node test/accept.mjs
 node test/realms.mjs
 node test/origins.mjs
+node test/ranger-touch.mjs
 node test/trial-roster.mjs
 node test/sim-storm.mjs
 node test/conquest.mjs
@@ -374,9 +379,9 @@ Check the character ID, existing models and task receipts before requesting new 
 
 ## 已验证 · Verified
 
-本轮 323 项 Node 测试通过。Edge Metal 验证了十章主线、十条猎线、观景、加载失败后重试和离线读档。iPhone 15 Pro Max 在 Safari 跑通十章并完成青丘逐猎首战。手动操作与脚本输入的覆盖范围、帧时间和前版记录见 [QUALITY.md](QUALITY.md)。
+本轮 330 项 Node 测试通过。iPhone 15 Pro Max 的 Edge 实测武卒、游侠新主线均为 1 级，游侠可换手、缩放后继续移动，加载后可边走边放技能。此前 Edge Metal 验证了十章主线、十条猎线、观景、加载失败后重试和离线读档。iPhone 15 Pro Max 在 Safari 跑通十章并完成青丘逐猎首战。手动操作与脚本输入的覆盖范围、帧时间和前版记录见 [QUALITY.md](QUALITY.md)。
 
-All 323 Node tests passed. Edge Metal covered ten chapters, ten hunt routes, scenic view, loading recovery and offline restores. Safari on an iPhone 15 Pro Max cleared all ten chapters and the first fight on the Qingqiu route. See [QUALITY.md](QUALITY.md) for scripted input, frame timings and earlier results.
+All 330 Node tests passed. On an iPhone 15 Pro Max in Edge, both Vanguard and Ranger started at level 1. The Ranger could switch thumbs, move after zooming and cast while moving after an asset wait. Earlier Edge Metal tests covered ten chapters, ten hunt routes, scenic view, loading recovery and offline restores. Safari on an iPhone 15 Pro Max cleared all ten chapters and the first fight on the Qingqiu route. See [QUALITY.md](QUALITY.md) for scripted input, frame timings and earlier results.
 
 ### 早期版本记录 · Earlier builds
 
