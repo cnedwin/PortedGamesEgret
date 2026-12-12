@@ -1,12 +1,12 @@
 # 引擎缺口总账 · Engine gaps ledger
 
-由 `node tools/engine-notes.mjs --write` 从各游戏的 ENGINE-NOTES 生成，不要手改；`--check` 检查它是否过期。引擎已解决的清单抄自引擎仓库的 `guide/resolved.json`，见 [engine-resolved.json](engine-resolved.json)（22 条）。笔记格式见 [GAME-STANDARD.md](GAME-STANDARD.md) 第 3 节。
+由 `node tools/engine-notes.mjs --write` 从各游戏的 ENGINE-NOTES 生成，不要手改；`--check` 检查它是否过期。引擎已解决的清单抄自引擎仓库的 `guide/resolved.json`，见 [engine-resolved.json](engine-resolved.json)（25 条）。笔记格式见 [GAME-STANDARD.md](GAME-STANDARD.md) 第 3 节。
 
-Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (22 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
+Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-26 个游戏、298 条笔记：未解决 76，部分解决 26，游戏侧绕过 19，已写入文档 43，已解决 134。
+26 个游戏、302 条笔记：未解决 77，部分解决 26，游戏侧绕过 19，已写入文档 43，已解决 137。
 
-298 notes from 26 games: 76 open, 26 partly resolved, 19 worked around in the game, 43 documented, 134 resolved.
+302 notes from 26 games: 77 open, 26 partly resolved, 19 worked around in the game, 43 documented, 137 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -43,6 +43,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | Topic | 笔记 · Note | 状态 · Status |
 |---|---|---|
 | `animation-retarget-rigs` | FiveRegiments#4 `retargetAnimationClip3D` 不处理朝向不同的骨架，也不能截段、去根转、镜像 · `retargetAnimationClip3D` takes no account of rigs facing different ways, and cannot cut, still the root or mirror | 未解决 · open |
+| `atlas-label-leaf-ownership` | jelly-pandas#11 菜单图集文字的位图缺少叶节点归属 · Missing leaf ownership for atlas text | 未解决 · open |
 | `audio-custom-source-ducking-spatial-filter` | Wulin#3 声音混音与定位 · Audio mixing and localization | 部分解决 · partly |
 | `body-angle-degrees` | LubanBridge#2 刚体的 `angle` 是角度，文档和类型都没说 · A body's `angle` is in degrees, which neither the documents nor the types say | 未解决 · open |
 | `browser-game-css-fit-pixel-ratio` | FengshenChronicle#5 固定 DPR 与 CSS 放大后的画质 · Fixed DPR and CSS-upscaled field quality | 已在游戏侧绕过 · worked around |
@@ -143,29 +144,29 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 
 | 游戏 · Game | 笔记 · Notes | 未解决 · Open | 部分 · Partly | 绕过 · Worked around | 文档 · Documented | 已解决 · Resolved | 引擎已解决待去掉 · To take out | 引擎副本 · Engine pin |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
-| [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `34e9fa8` |
-| [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `34e9fa8` |
-| [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `34e9fa8` |
-| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 10 | 9 | 0 | 0 | 0 | 1 | 0 | `34e9fa8` |
-| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 3 | 3 | 0 | 2 | 9 | 0 | `34e9fa8` |
-| [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `34e9fa8` |
-| [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 10 | 3 | 2 | 0 | 0 | 5 | 0 | `34e9fa8` |
-| [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `34e9fa8` |
-| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 13 | 2 | 1 | 3 | 2 | 5 | 0 | `34e9fa8` |
-| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `34e9fa8` |
-| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 6 | 3 | 0 | 1 | 1 | 1 | 0 | `34e9fa8` |
-| [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `34e9fa8` |
-| [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `34e9fa8` |
-| [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `34e9fa8` |
-| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `34e9fa8` |
-| [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `34e9fa8` |
-| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 14 | 1 | 1 | 3 | 5 | 0 | `34e9fa8` |
-| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `34e9fa8` |
-| [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `34e9fa8` |
-| [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `34e9fa8` |
-| [Shanhai](../Shanhai/ENGINE-NOTES.md) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | `a435f71` |
-| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `34e9fa8` |
-| [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `34e9fa8` |
-| [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `34e9fa8` |
-| [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 7 | 1 | 0 | 7 | 18 | 0 | `34e9fa8` |
-| [Wulin](../Wulin/ENGINE-NOTES.md) | 13 | 3 | 3 | 0 | 0 | 7 | 0 | `34e9fa8` |
+| [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `cd18d28` |
+| [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `cd18d28` |
+| [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `cd18d28` |
+| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 10 | 9 | 0 | 0 | 0 | 1 | 0 | `cd18d28` |
+| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 3 | 3 | 0 | 2 | 9 | 0 | `cd18d28` |
+| [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `cd18d28` |
+| [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `cd18d28` |
+| [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `cd18d28` |
+| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 13 | 2 | 1 | 3 | 2 | 5 | 0 | `cd18d28` |
+| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `cd18d28` |
+| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 6 | 3 | 0 | 1 | 1 | 1 | 0 | `cd18d28` |
+| [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `cd18d28` |
+| [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `cd18d28` |
+| [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `cd18d28` |
+| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `cd18d28` |
+| [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `cd18d28` |
+| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 14 | 1 | 1 | 3 | 5 | 0 | `cd18d28` |
+| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `cd18d28` |
+| [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `cd18d28` |
+| [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `cd18d28` |
+| [Shanhai](../Shanhai/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 0 | 3 | 0 | `cd18d28` |
+| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `cd18d28` |
+| [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `cd18d28` |
+| [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `cd18d28` |
+| [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 7 | 1 | 0 | 7 | 18 | 0 | `cd18d28` |
+| [Wulin](../Wulin/ENGINE-NOTES.md) | 13 | 3 | 3 | 0 | 0 | 7 | 0 | `cd18d28` |

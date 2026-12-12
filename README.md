@@ -1,8 +1,8 @@
 # PortedGamesEgret
 
-展示站收录 26 款游戏。《山海·夺天》使用[白鹭引擎 7.2.2](https://github.com/cnedwin/Egret_rebuild/commit/50429a7480601f0b8e8749a25340034b2f8f5dcc)，其余 25 款使用[白鹭引擎 7.2.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.1)。每款游戏都在自己的目录中独立运行和维护。[进入展示站](https://cnedwin.github.io/PortedGamesEgret/)
+展示站的 26 款游戏均使用[白鹭引擎 7.2.4](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.4)（提交 [`cd18d281`](https://github.com/cnedwin/Egret_rebuild/commit/cd18d281cc5167af27f341c060a6b001edb7a5da)）。每款游戏都在自己的目录中独立运行和维护。[进入展示站](https://cnedwin.github.io/PortedGamesEgret/)
 
-The showcase features 26 games. *Shanhai — The Stolen Heavens* uses [Egret Rebuild 7.2.2](https://github.com/cnedwin/Egret_rebuild/commit/50429a7480601f0b8e8749a25340034b2f8f5dcc) and the other 25 use [Egret Rebuild 7.2.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.1). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
+All 26 games in the showcase use [Egret Rebuild 7.2.4](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.4) (commit [`cd18d281`](https://github.com/cnedwin/Egret_rebuild/commit/cd18d281cc5167af27f341c060a6b001edb7a5da)). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
 
 首次克隆仓库或拉取引擎更新后，在仓库根目录运行 `node tools/engine-files.mjs hydrate`，从仓库中的共享快照还原各游戏的引擎文件。之后按各游戏的 README 启动本地试玩。
 
@@ -14,15 +14,15 @@ Start a management game by placing the first house in a riverside village. [Play
 
 ## Shanhai — The Stolen Heavens · 山海·夺天
 
-白鹭 7.2.2 单人 3D 动作 RPG。选武卒、游侠、方士或巫祝，各自存档，沿两次转职走向 16 种专精。从流波雷渊闯到钟山永夜，借骨桩挡住穷奇的冲锋，在九宫落星中寻找生门。十章共 30 名守卫、10 位首领。在选角页试用全部二转路线。追踪秘藏，锻造六品武备，通关后重访十域收集 30 枚征印。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) · [操作说明](Shanhai/README.md)
+白鹭 7.2.4 单人 3D 动作 RPG。选武卒、游侠、方士或巫祝，各自存档，沿两次转职走向 16 种专精。从流波雷渊闯到钟山永夜，借骨桩挡住穷奇的冲锋，在九宫落星中寻找生门。十章共 30 名守卫、10 位首领。在选角页试用全部二转路线。追踪秘藏，锻造六品武备，通关后重访十域收集 30 枚征印。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) · [操作说明](Shanhai/README.md)
 
-A single-player 3D action RPG built with Egret 7.2.2. Vanguard, Ranger, Arcanist and Spirit Caller each have a separate save and four final paths. Face 30 guardians and 10 bosses across ten realms. Lure Qiongqi into a bone pillar and dodge falling stars at the Nine Gates. Try all final paths before choosing a hero. Hunt for hidden caches, forge six grades of gear and revisit the ten realms for 30 marks after the final clear. [Play online](https://cnedwin.github.io/PortedGamesEgret/Shanhai/?lang=en) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/shanhai) · [Guide](Shanhai/README.md)
+A single-player 3D action RPG built with Egret 7.2.4. Vanguard, Ranger, Arcanist and Spirit Caller each have a separate save and four final paths. Face 30 guardians and 10 bosses across ten realms. Lure Qiongqi into a bone pillar and dodge falling stars at the Nine Gates. Try all final paths before choosing a hero. Hunt for hidden caches, forge six grades of gear and revisit the ten realms for 30 marks after the final clear. [Play online](https://cnedwin.github.io/PortedGamesEgret/Shanhai/?lang=en) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/shanhai) · [Guide](Shanhai/README.md)
 
 ## Huizhou in Ink · 墨印徽州
 
-白鹭 7.2.1 竖屏 3D 彩墨探险。跟随修书人胡伯洋在水亭门画桥，到徽州印坊对齐墨版与花青版开路。沿途拓古碑、研朱砂、煎毛豆腐，收集六方风物印。补印朱砂版并在南孔书屋校勘残卷，可解锁全彩合卷结局。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [操作说明](OneScroll/README.md)
+白鹭 7.2.4 竖屏 3D 彩墨探险。跟随修书人胡伯洋在水亭门画桥，到徽州印坊对齐墨版与花青版开路。沿途拓古碑、研朱砂、煎毛豆腐，收集六方风物印。补印朱砂版并在南孔书屋校勘残卷，可解锁全彩合卷结局。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [操作说明](OneScroll/README.md)
 
-A portrait 3D adventure in ink and colour, built with Egret 7.2.1. Join book restorer Hu Boyang, paint a bridge at Shuiting Gate and register two woodblocks to reveal a path through Huizhou. Take a rubbing, grind cinnabar and fry hairy tofu as you collect six seals. Print the optional vermilion block and restore a manuscript at Nankong Reading Hall to unlock the full-colour ending. [Play online](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/huizhou) · [Guide](OneScroll/README.md)
+A portrait 3D adventure in ink and colour, built with Egret 7.2.4. Join book restorer Hu Boyang, paint a bridge at Shuiting Gate and register two woodblocks to reveal a path through Huizhou. Take a rubbing, grind cinnabar and fry hairy tofu as you collect six seals. Print the optional vermilion block and restore a manuscript at Nankong Reading Hall to unlock the full-colour ending. [Play online](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/huizhou) · [Guide](OneScroll/README.md)
 
 ## Fengshen Chronicle · 封神 · 西岐战纪
 

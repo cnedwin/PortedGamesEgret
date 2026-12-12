@@ -8,7 +8,7 @@ const LANG_KEY = 'egret-demos-lang';
 const WORDS = {
   zh: {
     brand: '白鹭游戏案例', heroEngine: '新白鹭引擎', heroCases: '游戏案例',
-    heroLead: '浏览可直接试玩的游戏，查看实机画面和背后的引擎实现。',
+    heroLead: '试玩基于白鹭引擎 7.2.4 开发的 2D 与 3D 游戏，查看实机画面和源码。',
     matrix: '能力矩阵', engine: '引擎源码', repo: '游戏源码', admin: '展示站管理', browse: '浏览游戏',
     all: '全部游戏', full: '全部', '3d': '3D', '2d': '2D',
     count: (count) => `${count} 款游戏`, filterLabel: '按渲染类型筛选', featured: '精选案例',
@@ -23,7 +23,7 @@ const WORDS = {
   },
   en: {
     brand: 'Egret Showcase', heroEngine: 'Egret Rebuild', heroCases: 'Game Showcase',
-    heroLead: 'Play the demos, see them in action and explore how they use the engine.',
+    heroLead: 'Play 2D and 3D games built with Egret 7.2.4, see gameplay screenshots and explore the code.',
     matrix: 'Capability matrix', engine: 'Engine source', repo: 'Game source', admin: 'Showcase admin', browse: 'Browse games',
     all: 'All games', full: 'All', '3d': '3D', '2d': '2D',
     count: (count) => `${count} games`, filterLabel: 'Filter by rendering type', featured: 'Featured case',

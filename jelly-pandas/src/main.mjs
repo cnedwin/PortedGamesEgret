@@ -58,9 +58,11 @@ globalThis.egretGame=Object.freeze({
 
 let nativeFailure;
 function fail(cause) {
+  // If preparing the recovery UI itself failed, do not enqueue the same page again.
+  const recover=status.mode==='error'?undefined:nativeFailure;
   status.error=String(cause?.stack??cause);
   status.mode='error';
-  if(nativeFailure){try{nativeFailure(cause);return;}catch(secondary){status.error+='\n'+String(secondary?.stack??secondary);}}
+  if(recover){try{recover(cause);return;}catch(secondary){status.error+='\n'+String(secondary?.stack??secondary);}}
   const box=document.querySelector('#error');
   box.textContent=document.documentElement.lang.startsWith('zh')?'加载失败。请重新加载页面重试。':'Loading failed. Reload the page to retry.';
   box.hidden=false;

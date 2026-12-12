@@ -216,9 +216,9 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 
 ## 引擎副本 · Engine copy
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `34e9fa8378aec88e5e8ca83a875cad48564562c9`（v7.2.1），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `cd18d281cc5167af27f341c060a6b001edb7a5da`（v7.2.4），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `34e9fa8378aec88e5e8ca83a875cad48564562c9` (v7.2.1); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `cd18d281cc5167af27f341c060a6b001edb7a5da` (v7.2.4); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
 
 官方生成命令（从引擎 8ef4cf3a 的检出目录运行，入口以 SOURCE.md 为准）：
 

@@ -449,6 +449,7 @@
     "vendor/engine/dist/rendering/world3d/Rig3D.js",
     "vendor/engine/dist/rendering/world3d/SdfLod3D.js",
     "vendor/engine/dist/rendering/world3d/SurfaceMaterial3D.js",
+    "vendor/engine/dist/rendering/world3d/FootIK3D.js",
     "vendor/engine/dist/rendering/world3d/Retarget3D.js",
     "vendor/engine/dist/rendering/world3d/ShadowPlan3D.js",
     "vendor/engine/dist/web/world3d/index.js",
@@ -482,6 +483,8 @@
     "vendor/engine/dist/web/world3d/markers3D.js",
     "vendor/engine/dist/web/world3d/stats3D.js",
     "vendor/engine/dist/web/world3d/overlay3D.js",
+    "vendor/engine/dist/web/world3d/regionStream3D.js",
+    "vendor/engine/dist/web/world3d/frameTrace3D.js",
     "vendor/engine/dist/web/world3d/overlayScreenReport.js"
   ]
 }

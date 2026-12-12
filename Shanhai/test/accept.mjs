@@ -52,6 +52,15 @@ try{
  await snap('02-play');
  await page.keyboard.down('j');await page.waitForTimeout(1630);await page.keyboard.up('j');
  await snap('03-fight');
+ const timing=await page.evaluate(()=>liubo.lastFrame());
+ receipts.at(-1).frameTiming=timing;
+ assert.ok(Number.isFinite(timing.sceneSubmit)&&Number.isFinite(timing.overlaySubmit),'3D and HUD timings');
+ assert.ok(timing.callbackStart<=timing.sceneStart&&timing.sceneStart<=timing.time&&timing.end<=timing.callbackEnd,
+   '3D clock, game update and HUD belong to one browser frame');
+ const prep=timing.preparation;
+ assert.ok(prep?.batches>0&&prep.cacheHits+prep.cacheMisses>0,'HUD preparation counters');
+ assert.equal(prep.cacheMisses,prep.cacheMissAbsent+prep.cacheMissTransform+prep.cacheMissClip+
+   prep.cacheMissChanged+prep.cacheMissDynamic+prep.cacheMissBudget);
  const cdp=await page.context().newCDPSession(page);
  const pair=d=>[-d,d].map((x,i)=>({x:680+x,y:320,id:i+1}));
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pair(56)});

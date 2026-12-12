@@ -21,6 +21,8 @@ test('the launch build matches the pinned engine and all source files',async()=>
   assert.deepEqual(gunzipSync(packed),data);
   assert.equal(data.byteLength,manifest.bytes);
   assert.equal(createHash('sha256').update(data).digest('hex'),manifest.sha256);
+  const page=String(await file('index.html'));
+  for(const ext of ['gz','mjs'])assert.ok(page.includes("'./bundle/chapter."+ext+"?v="+manifest.sha256.slice(0,12)+"'"),'Stale '+ext+' cache key');
 });
 test('the mobile GLB contains a full skinned hero and embedded PBR maps',async()=>{
  const bytes=await file('assets/wuzu.glb');

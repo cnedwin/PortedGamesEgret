@@ -135,6 +135,22 @@ async function refusedAsset(resource='roster'){
   await pg.context().close();
 }
 
+async function failedRecovery(){
+  // Both the title and the native recovery page need the paragraph renderer.
+  // A broken module must leave a usable reload notice, not an endless menu rebuild.
+  let failed=false;
+  const pg=await makePage('en',{width:844,height:390,before:page=>
+    page.route('**/browserGameParagraph.js',route=>{
+      failed=true;
+      return route.fulfill({contentType:'text/javascript',body:'throw new Error("paragraph renderer unavailable")'});
+    })});
+  try {
+    await pg.waitForSelector('#error:not([hidden])',{timeout:12000});
+    check(failed&&await pg.evaluate(()=>window.egretGame.ready&&window.__jellyPandas.mode==='error'&&
+      document.querySelector('#error').textContent.includes('Reload')),'a broken native recovery menu falls back to the reload notice');
+  } finally {await pg.context().close();}
+}
+
 try {
   await keyboardSemantics();
   const pg=await makePage('zh',{width:844,height:390}),p=driver(pg,{capture:true});
@@ -149,6 +165,7 @@ try {
   await saveCompatibility();
   await refusedAsset();
   await refusedAsset('glyph');
+  await failedRecovery();
 }catch(error){checks.push([false,error.stack??String(error)]);}
 finally{
   const problems=pages.flatMap(p=>p.problems??[]);

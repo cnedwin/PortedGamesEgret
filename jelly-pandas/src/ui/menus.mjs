@@ -132,6 +132,9 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
       // with small 600-weight Chinese descriptions; headings remain bold.
       fontSize:Math.max(8,line.size),fontWeight:line.bold?800:zh()?400:600,color:line.color,locale:locale.lang});
     await label.ready;
+    // 7.2.4 scopes the atlas sprite but not its raster children. Each menu
+    // line is immutable, so the leaf can own the finished display tree.
+    for(let i=0;i<label.display.numChildren;i++)scope.use(label.display.getChildAt(i));
     const bounds=label.bounds;
     const scale=Math.min(1,line.w/Math.max(1,bounds.width),line.h/Math.max(1,bounds.height));
     label.display.scaleX=label.display.scaleY=scale;
