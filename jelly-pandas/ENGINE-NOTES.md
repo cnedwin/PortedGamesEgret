@@ -87,3 +87,10 @@ written as in part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 - **游戏里的处理 / Workaround**：[src/ui/menus.mjs](src/ui/menus.mjs)：每次静态菜单布局提交后合并为一笔 250 ms invalidate，关闭页面取消。 · Coalesce a single 250 ms invalidate after each committed static menu, cancelled at screen close. 实拍首屏与触屏后画面正常，不强制连续重绘。 · Inspected title and subsequent touch screen both render correctly, without a continuous redraw loop.
 - **建议 / Proposal**：引擎异步资源就绪后保证最后接收帧正常交给合成器；测试静止首屏不点击即呈现，且呈现后不再连续提交。 · Ensure the last accepted asynchronously populated frame is presented; verify an untouched static page becomes visible and then stays on demand.
 - **状态 / Status**：对 Windows WebKit 已验证有限补帧绕过，未验证实体 iPhone。 · Bounded workaround verified on Windows WebKit; physical iOS remains unverified.
+
+### 11. 菜单图集文字的位图缺少叶节点归属 · Missing leaf ownership for atlas text — 未解决 / open
+<!-- engine-note: {"id":"jelly-pandas#11","status":"open","topic":"atlas-label-leaf-ownership","workaround":["src/ui/menus.mjs","src/main.mjs"]} -->
+
+- **现象 / Observation**：白鹭 7.2.4 中，托管菜单用 `createAtlasLabel({scope})` 构建标题。文字精灵属于该作用域，内部位图未登记，提交 `menu-title-logo` 时出现 `UI_CONTENT_INVALID`。错误页曾复用相同路径，反复打开直至页面失去响应。 · The 7.2.4 atlas sprite belongs to the leaf scope but its bitmap does not. The title fails validation and retrying the same menu to show the error can stall startup.
+- **游戏里的处理 / Workaround**：仅在不可变菜单文字完成绘制后，把位图登记到叶节点的作用域。错误页本身失败时终止重试并显示已有的重载提示。 · Register the finished children of immutable menu lines with the leaf scope. If recovery fails, use the existing reload message once.
+- **建议 / Proposal**：引擎应为当前位图保留作用域归属，替换或释放时移除旧登记。用托管叶节点覆盖首次提交、换字和销毁。 · Keep ownership while a bitmap is live, release the old registration on replacement, and test initial commit, text changes and disposal in a managed leaf.
