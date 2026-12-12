@@ -22,6 +22,7 @@ export const MATRIX = {
   "PeachCreek",
   "Rally",
   "SandScroll",
+  "Shanhai",
   "SnowTemple",
   "StarBanner",
   "TaiwanMahjong",
@@ -101,6 +102,10 @@ export const MATRIX = {
     {
      "game": "SandScroll",
      "file": "SandScroll/src/screens.mjs"
+    },
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/ui/accessibility.mjs"
     },
     {
      "game": "SnowTemple",
@@ -209,6 +214,10 @@ export const MATRIX = {
      "file": "Rally/src/grandstand.mjs"
     },
     {
+     "game": "Shanhai",
+     "file": "Shanhai/src/actors.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/main.mjs"
     },
@@ -254,6 +263,10 @@ export const MATRIX = {
     {
      "game": "Rally",
      "file": "Rally/src/main.mjs"
+    },
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/actors/wuzu.mjs"
     },
     {
      "game": "SnowTemple",
@@ -757,6 +770,10 @@ export const MATRIX = {
      "file": "Rally/src/ui/race-font.mjs"
     },
     {
+     "game": "Shanhai",
+     "file": "Shanhai/src/ui/numbers.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/ui/combat-font.mjs"
     },
@@ -961,6 +978,10 @@ export const MATRIX = {
      "file": "SandScroll/src/main.mjs"
     },
     {
+     "game": "Shanhai",
+     "file": "Shanhai/src/main.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/web-input.mjs"
     },
@@ -1133,6 +1154,10 @@ export const MATRIX = {
      "file": "SandScroll/src/audio/sound.mjs"
     },
     {
+     "game": "Shanhai",
+     "file": "Shanhai/src/audio/sound.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/web-audio.mjs"
     },
@@ -1226,6 +1251,10 @@ export const MATRIX = {
     {
      "game": "SandScroll",
      "file": "SandScroll/src/main.mjs"
+    },
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/ui/accessibility.mjs"
     },
     {
      "game": "SnowTemple",
@@ -1384,6 +1413,10 @@ export const MATRIX = {
     {
      "game": "SandScroll",
      "file": "SandScroll/src/main.mjs"
+    },
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/ui/accessibility.mjs"
     },
     {
      "game": "SnowTemple",
@@ -1837,6 +1870,10 @@ export const MATRIX = {
     {
      "game": "SandScroll",
      "file": "SandScroll/src/audio/sound.mjs"
+    },
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/audio/sound.mjs"
     },
     {
      "game": "SnowTemple",

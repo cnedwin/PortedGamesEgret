@@ -21,9 +21,19 @@ The showcase reads its catalog from `showcase/games.js`. Add an entry with Chine
 
 The **Publish GitHub Pages** workflow packages the committed tree when `main` changes. Its [public release record](https://cnedwin.github.io/PortedGamesEgret/pages-version.json) identifies the commit and gives SHA-256 hashes for the key pages and catalog data. The workflow verifies both against the public site and records the result in the run summary.
 
-仓库保留当前验收截图和回归基线。新版验收取代旧记录后，清理过时截图和临时图表，保留仍有参考价值的测试结论。Pages 打包跳过 [发布脚本](tools/pages-release.mjs) 列出的截图目录中的 PNG、JPEG 和 WebP 图片。游戏和展示站使用的图片放在各自的素材目录。工作流在上传前检查打包后的试玩入口，并在运行摘要记录未压缩文件字节数和距 1 GB 上限的剩余空间。
+Pages 打包跳过[发布脚本](tools/pages-release.mjs)列出的测试截图、动图与视频。游戏、展示站和文档使用的媒体放在各自的素材目录。工作流在上传前检查打包后的试玩入口，并在运行摘要记录未压缩文件字节数和距 1 GB 上限的剩余空间。
 
-Keep current test captures and regression baselines in Git. When new acceptance results supersede an old run, remove its outdated captures and temporary comparison sheets and keep any findings that still matter. Pages packaging omits PNG, JPEG and WebP files in the capture directories listed by the [release script](tools/pages-release.mjs). Keep game and showcase images in their asset directories. Before upload, the workflow checks the packaged showcase entries and reports the uncompressed size and remaining space under the 1 GB limit.
+Pages omits test images, animations and videos in the capture directories listed by the [release script](tools/pages-release.mjs). Keep playable media, showcase images and documentation assets in their own directories. Before upload, the workflow checks the packaged showcase entries and reports the uncompressed size and remaining space under the 1 GB limit.
+
+### 测试媒体保留期 · Test media retention
+
+每款游戏单独计数。截图或录屏最后一次合入后，该游戏又有至少 **3 个**更新内容的 PR 合入 `origin/main`，即可清理这批旧媒体。沿主分支第一父线识别 GitHub 合并及压缩合并，同一 PR 改多处只算一次。计算范围包括游戏的 `src/`、`assets/`、`web/`、`media/`、`data/`、`index.html` 和 `style.css`。其他游戏、文档、测试、引擎副本整理和开发分支上的提交不计入。
+
+在含最新 `origin/main` 的完整检出中运行 `node tools/prune-evidence.mjs` 预览。核对候选文件、后续 PR 和文档后，运行 `node tools/prune-evidence.mjs --apply`。只清理发布脚本已列出的测试证据和对比目录。保留回归基线、测试夹具、JSON 结论、代码依赖和本地改动。Markdown 引用改指向对应合并时的 GitHub 快照。提交前检查 `git diff`，工具不会暂存、提交或重写历史。
+
+Count releases per game. A test capture becomes eligible after **three later content PRs** for that game land on the first-parent history of `origin/main`. Each GitHub merge or squash merge counts once, starting after the last replacement of the file. The content paths are listed above. Documentation, tests, engine-copy housekeeping, development commits and other games do not advance the count.
+
+Use a full checkout containing the current `origin/main`. Preview with `node tools/prune-evidence.mjs`, review the files and PRs, then run `node tools/prune-evidence.mjs --apply`. The tool limits removal to known evidence and comparison directories. It preserves regression baselines, fixtures, JSON findings, code dependencies and local edits. Markdown links point to the merged snapshots on GitHub. Check `git diff` before committing. The tool leaves the index and history alone.
 
 各次部署串行。首次部署超时后，工作流先确认目标仍是 `main` 最新版本，以及上次部署已取消或失败，再最多重试一次。部署已经成功时，公开核对会等候缓存更新。若公开核对用尽十分钟，运行会显示失败。只需复查已经完成的部署时，在 Actions 运行界面开启 `verify_only`，或用 `gh workflow run pages.yml --ref main -f verify_only=true`。需要重新发布时关闭该选项。
 

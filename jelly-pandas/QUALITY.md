@@ -158,7 +158,7 @@ PC 高、中两档 p95 6.1 ms。硬件计时是浏览器接受帧，不是 GPU �
 
 设备上画质版 p95 增加 1.5 ms，另见一次 33.2 ms RAF 间隔，不能假定实际显示无抖动；本次实测无 >50 ms，引擎与浏览器时序需继续分开观测。 · The bounded visual sample adds a small accepted-frame tail increment and one RAF gap; no >50 ms, no unproven attribution.
 
-[实体机新版画面](test/evidence/fold7-visual-stage.jpg) · [脱敏实测 JSON](test/evidence/sanitized-quality-summary.json)。
+[实体机新版画面](https://github.com/cnedwin/PortedGamesEgret/blob/b8c410b6ab7108d2852b83cb9261cff3f1d17c42/jelly-pandas/test/evidence/fold7-visual-stage.jpg) · [脱敏实测 JSON](test/evidence/sanitized-quality-summary.json)。
 
 额外 WebGPU PC 启动回归：Chrome 157 硬件 adapter NVIDIA Blackwell，非 fallback；高画质标题→开始→W 移动 5.13 m→暂停，0 errors，221 帧观察点。未跑 WebGPU 整局或性能对照。 · Actual hardware WebGPU smoke on a non-fallback NVIDIA Blackwell adapter, title/play/movement/pause passed; no full run or WebGPU performance qualification.
 
@@ -166,7 +166,7 @@ PC 高、中两档 p95 6.1 ms。硬件计时是浏览器接受帧，不是 GPU �
 
 - 完整浏览器候选流程 161/161，0 problems；基本官方 verify 七项通过，无运行时错误。 · Full candidate browser route and seven official checks pass.
 - `node test/visual-accept.mjs`：40/40，0 problems。实际滚动拖尾→暂停重开/回标题，旧池清空；正常战斗道具仍可见，标题专用隐藏及贴地位置通过。375×667 标题、768×1024 和 884×1104 首领状态栏实际 Bounds 无面积相交，两种规格均有以原规则驱动、半径 7.5 的首领跳击原生预警网格。 · Real lifecycle, preview, portrait Boss/party separation and rule-driven warning geometry checks.
-- [瞬态演出生命周期](test/evidence/quality-lifecycle.jpg)。九屏 UI 全路线基线保留在上一提交；画质提交只改变世界美术、角色/预览和非交互的竖屏 HUD 间距，对受影响的规格定向回归。 · Preserve all nine migration routes and recheck layouts affected by the separate visual pass.
+- [瞬态演出生命周期](https://github.com/cnedwin/PortedGamesEgret/blob/b8c410b6ab7108d2852b83cb9261cff3f1d17c42/jelly-pandas/test/evidence/quality-lifecycle.jpg)。九屏 UI 全路线基线保留在上一提交；画质提交只改变世界美术、角色/预览和非交互的竖屏 HUD 间距，对受影响的规格定向回归。 · Preserve all nine migration routes and recheck layouts affected by the separate visual pass.
 - 新美术导致截图内容有意变化。视觉对照确认角色、岛屿及道具都正确后，单独更新 `test/baseline/title.png` 和 `end.png`（原 UI 阶段基线仍在 `9f7de9ed`）。最终默认 `node test/accept.mjs` 163/163，标题差异 0.09%、结算 0.13%，原 2% 门槛不变。 · Intentional art changes reviewed before adopting two new goldens; final unchanged-threshold repeat passed all 163 assertions.
 - 最终硬件版静止标题、暂停、选卡、结算各采 30 个世界帧（`JELLY_PERF_STATIC=title|pause|cards|end`），四组均只有 3D stage GL 调用，原生 2D 的绘制、buffer 与纹理调用为 **0**。 · All four settled screens retain the UI frame for 30 world frames each on hardware, with zero overlay GL submissions.
 ## 2026-11-28 原生接口后续适配 · Native API follow-up (#545)

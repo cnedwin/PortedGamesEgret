@@ -1,8 +1,8 @@
 # PortedGamesEgret
 
-展示站的 25 款游戏均使用[白鹭引擎 7.2.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.1)。每个游戏位于自己的目录，独立运行和维护。 [进入展示站](https://cnedwin.github.io/PortedGamesEgret/)
+展示站收录 26 款游戏。《山海·夺天》使用[白鹭引擎 7.2.2](https://github.com/cnedwin/Egret_rebuild/commit/50429a7480601f0b8e8749a25340034b2f8f5dcc)，其余 25 款使用[白鹭引擎 7.2.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.1)。每款游戏都在自己的目录中独立运行和维护。[进入展示站](https://cnedwin.github.io/PortedGamesEgret/)
 
-All 25 games in the showcase run on [Egret Rebuild 7.2.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.1). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
+The showcase features 26 games. *Shanhai — The Stolen Heavens* uses [Egret Rebuild 7.2.2](https://github.com/cnedwin/Egret_rebuild/commit/50429a7480601f0b8e8749a25340034b2f8f5dcc) and the other 25 use [Egret Rebuild 7.2.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.1). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
 
 首次克隆仓库或拉取引擎更新后，在仓库根目录运行 `node tools/engine-files.mjs hydrate`，从仓库中的共享快照还原各游戏的引擎文件。之后按各游戏的 README 启动本地试玩。
 
@@ -11,6 +11,12 @@ After cloning or pulling an engine update, run `node tools/engine-files.mjs hydr
 Start a management game by placing the first house in a riverside village. [Play the starter](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [Create your own](docs/en/management-first-playable.md) · [Compare two unpolished drafts](docs/en/management-first-draft-study.md)
 
 经营游戏可从河畔村落的第一栋房子起步。[试玩样板](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [中文创作指引](docs/Cns/management-first-playable.md) · [两份首稿对照](docs/Cns/management-first-draft-study.md)
+
+## Shanhai — The Stolen Heavens · 山海·夺天
+
+白鹭 7.2.2 单人 3D 动作 RPG。选武卒、游侠、方士或巫祝，各自存档，沿两次转职走向 16 种专精。从流波雷渊闯到钟山永夜，借骨桩挡住穷奇的冲锋，在九宫落星中寻找生门。十章共 30 名守卫、10 位首领。在选角页试用全部二转路线。追踪秘藏，锻造六品武备，通关后重访十域收集 30 枚征印。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) · [操作说明](Shanhai/README.md)
+
+A single-player 3D action RPG built with Egret 7.2.2. Vanguard, Ranger, Arcanist and Spirit Caller each have a separate save and four final paths. Face 30 guardians and 10 bosses across ten realms. Lure Qiongqi into a bone pillar and dodge falling stars at the Nine Gates. Try all final paths before choosing a hero. Hunt for hidden caches, forge six grades of gear and revisit the ten realms for 30 marks after the final clear. [Play online](https://cnedwin.github.io/PortedGamesEgret/Shanhai/?lang=en) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/shanhai) · [Guide](Shanhai/README.md)
 
 ## Huizhou in Ink · 墨印徽州
 
@@ -168,13 +174,9 @@ An independently developed 2D physics bridge-building puzzle demo built with Egr
 
 ## 引擎版本核对 · Engine verification
 
-`npm run check:engines` 逐款核对网页导入映射、本地引擎模块及预构建包。整库升级时，附加目标提交号可找出仍在使用旧版本的游戏。
+`npm run check:engines` 逐款核对网页导入映射、本地引擎模块及预构建包，并列出各引擎版本。仅在要求整库统一版本时追加 `-- --commit <完整提交号>`。
 
-Run `npm run check:engines` to verify each page’s import map, local modules and prebuilt launch bundles. To check a coordinated release, pass the full engine commit. For 7.2.1, run
-
-```sh
-npm run check:engines -- --commit 34e9fa8378aec88e5e8ca83a875cad48564562c9
-```
+Run `npm run check:engines` to verify each page’s import map, local modules and prebuilt launch bundles and list the engine revisions. Append `-- --commit <full SHA>` only when all games should use the same revision.
 
 ## 参与维护 · Contributing
 

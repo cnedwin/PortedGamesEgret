@@ -24,12 +24,16 @@ test('the Pages archive omits test captures and keeps playable assets and script
   const included = [
     'SnowTemple/index.html', 'SnowTemple/engine-files.json', 'SnowTemple/assets/title.webp', 'SnowTemple/test/bot.mjs',
     'SnowTemple/test/evidence/metrics.json', 'SnowTemple/test/fixtures/sample.png',
+    'SnowTemple/test/fixtures/sample.mp4', 'TeaHorseRoad/media/ending.mp4',
+    'MechanismCity/media/intro.webm', 'docs/first-creation-study/A.mp4',
     'showcase/media/snowtemple/cover.webp',
     'JY/data/jy-original.7z',
   ];
   const excluded = [
     'SnowTemple/test/baseline/title.png', 'SnowTemple/test/evidence/device.jpg',
     'Other/test/visual-comparison/detail.webp', 'Other/test/native-battle-evidence/battle.jpeg',
+    'Other/test/evidence/safari/recording.MOV', 'Other/test/evidence/gesture.gif',
+    'Other/test/visual-comparison/replay.webm', 'Other/test/native-shell-evidence/launch.mp4',
     'shared/egret/revision/engine/dist/host.js',
   ];
   for (const path of [...included, ...excluded]) {
