@@ -263,7 +263,8 @@ export function createHud(game){
     if(rank)for(let j=0;j<rank;j++)diamond(g,x+(j-(rank-1)/2)*12,y+33,4.6,metals[rank]);
     const lv=levelOf(prof);
     const available=canAdvance(prof);
-    label('hero',jobName(job,en,origin)+'    Lv.'+lv+(available?'    ◆ '+tr('available'):''),x+39,16,en?14:16,available?cyan:hue,{align:'left'});
+    const rankText=(s.trial?tr('temporaryLevel'):'Lv.')+lv;
+    label('hero',jobName(job,en,origin)+'   '+rankText+(available?'    ◆ '+tr('available'):''),x+39,16,en?14:16,available?cyan:hue,{align:'left'});
     if(available){band(g,x,y,38,cyan,.86,1.8);diamond(g,x+24,y-26,6,cyan)}
     if(!s.trial)area('path',x+100,y,280,88);
     if(s.hunt)huntHud(s,en,g,soft,w);
@@ -659,7 +660,7 @@ export function createHud(game){
         area('choice'+i,x,cy,width-80,79);
       });
     }else if(mode==='trialWin'||mode==='trialLoss'){
-      label('trial-class',jobName(s.profile.job,en,origin)+'     ·     Lv.45',x,y-88,26,pathColor(s.profile.job,origin));
+      label('trial-class',jobName(s.profile.job,en,origin)+'   ·   '+tr('temporaryLevel')+levelOf(s.profile),x,y-88,26,pathColor(s.profile.job,origin));
       label('trial-score',tr('trialTime')+'  '+s.time.toFixed(2)+' s      /      '+tr('trialHp')+'  '+s.player.hp,x,y-32,20,pale);
       label('trial-counter',tr('ripostes')+'  '+s.ripostes+'     /     '+tr('best')+'  × '+s.maxChain,x,y+7,20,gold);
       if(s.challenge){

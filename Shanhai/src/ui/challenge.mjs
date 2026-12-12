@@ -46,7 +46,7 @@ export function challenge(vm,{g,w,h,button,label,area,orb}){
     if(record)label('duel-time'+j,(record.tick/60).toFixed(2)+' s',ax,ay+90,15,dim);
     area('job'+j,ax,ay+12,step-5,205);
   }
-  label('duel-combo','Lv.45    ·    '+trialFocus(origin,id,en),x,y+84,en&&narrow?18:22,pathColor(id,origin));
+  label('duel-combo',trialFocus(origin,id,en),x,y+84,en&&narrow?18:22,pathColor(id,origin));
   line(g,gold,1,.32,x-width*.44,y+110,x+width*.44,y+110);
   label('duel-tip',tr('trialLesson'),x,y+137,en?17:20,cyan);
   label('duel-rating',tr('trialGrades'),x,y+174,18,pale);
