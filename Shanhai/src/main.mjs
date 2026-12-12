@@ -601,7 +601,13 @@ async function run(){
       awardState=award(shared,s);
       trophies=medals(shared,expedition.origin);
     }
-    if(mode!==lastPanel){input.reset();sim.reset();if(!title)checkpoint();lastPanel=mode}
+    if(mode!==lastPanel){
+      if(mode==='stream'||lastPanel==='stream'&&playing())input.stream(mode==='stream');
+      else input.reset();
+      sim.reset();
+      if(!title)checkpoint();
+      lastPanel=mode;
+    }
     if(!expedition&&playing()&&(saveDue-=dt)<=0)checkpoint();
     flash=Math.max(0,flash-dt*1.6);
     tipTime-=dt;

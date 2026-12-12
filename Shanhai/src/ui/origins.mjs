@@ -1,3 +1,4 @@
+import {words} from '../i18n.mjs';
 import {ORIGINS} from '../sim/progression.mjs';
 import {circle,diamond,gold,ink,line,pale,poly,ring,dim,plaque} from './ornament.mjs';
 
@@ -26,13 +27,14 @@ export function originRevision(vm){
   return [vm.originPreview,!!vm.originLoading,!!vm.originError,slots].join('|');
 }
 function slotText(slot,en){
-  if(!slot)return en?'New journey':'初入山海';
+  if(!slot)return en?'Lv.1 · New':'Lv.1 · 初入山海';
   return 'Lv.'+slot.level+' · '+(en?'Ch. '+slot.chapter:'第 '+slot.chapter+' 章');
 }
 export function originAction(vm,en){
   if(vm.originLoading)return en?'Loading…':'载入中…';
   if(vm.originError)return en?'Retry':'重新载入';
-  return vm.originSlots?.[vm.originPreview]?(en?'Continue':'继续旅程'):(en?'Begin journey':'启程');
+  const slot=vm.originSlots?.[vm.originPreview];
+  return (en?'Story':slot?'主线续行':'主线启程')+' · Lv.'+(slot?.level??1);
 }
 export function originSpeech(vm,id,en){
   const o=ORIGINS[id],slot=vm.originSlots?.[id];
@@ -143,7 +145,7 @@ export function drawOrigins(vm,{g,w,h,en,label,button,orb,area}){
     if(vm.originError)label('origin-failed',en?'Could not load this hero':'角色载入失败',bx,by-58,18,0xffb196);
     if(!vm.originError){
       const trialW=portrait?181:wide?246:193;
-      button('tryOrigin'+pick,en?'Try paths · Lv.45':'试炼  ·  Lv.45',bx-bw/2-16-trialW/2,by,trialW,false,65);
+      button('tryOrigin'+pick,words('trialSelect',en),bx-bw/2-16-trialW/2,by,trialW,false,65);
     }
     button(vm.originError?'retryOrigin':'selectOrigin'+pick,originAction(vm,en),bx,by,bw,true,65);
   }
