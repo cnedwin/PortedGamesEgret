@@ -1,1 +1,8 @@
 media/frames/
+
+# Local engine files restored from the shared snapshot.
+/vendor/contracts/
+/vendor/egret/
+/vendor/engine/
+/vendor/robust-predicates/
+/vendor/runtime/

@@ -109,10 +109,9 @@ The line under each heading is one header for programs, which a rendered page do
 node tools/vendor-game.mjs ../PortedGamesEgret/<目录 · folder> @egret/engine @egret/engine/ui ...
 ```
 
-生成后把 `vendor/importmap.json` 贴进 `index.html` 的 import map。`vendor/` 只由这个工具改，游戏不手改引擎副本；引擎的问题写进 ENGINE-NOTES。
+生成后把 `vendor/importmap.json` 贴进 `index.html` 的 import map。回到案例仓库根目录运行 `node tools/engine-files.mjs record <目录>`，登记该游戏需要的引擎文件。提交更新后的 `engine-files.json`、共享快照和游戏入口。其他游戏继续使用各自清单里的引擎提交。引擎的问题写进 ENGINE-NOTES。
 
-Then paste `vendor/importmap.json` into the import map of `index.html`. `vendor/` is changed only by that tool; a game
-never edits its engine copy by hand, and writes the engine's faults into ENGINE-NOTES instead.
+Update the page's import map from `vendor/importmap.json`. Then run `node tools/engine-files.mjs record <folder>` at the gallery repository root to record the files the game uses. Commit the updated `engine-files.json`, shared snapshot and game entry. Each game keeps the upstream revision named in its own manifest. Report engine issues in ENGINE-NOTES.
 
 引擎副本带着 `vendor/egret.mjs`：在游戏目录里，`node vendor/egret.mjs guide <问题>` 查引擎指南，`list genre` 列出各类游戏的配方，`check` 查引擎名字和常见误用，`verify` 在无头浏览器里运行游戏并列出引擎告警，`notes` 说明引擎修好了哪些笔记。
 

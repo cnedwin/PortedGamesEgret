@@ -53,8 +53,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -78,8 +77,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -109,8 +107,7 @@
             "shown": 0.72
           }
         ],
-        "engineWarnings": [],
-        "contactSheet": "baseline-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -134,8 +131,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -159,8 +155,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -190,8 +185,7 @@
             "shown": 0.6
           }
         ],
-        "engineWarnings": [],
-        "contactSheet": "baseline-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -215,8 +209,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -246,8 +239,7 @@
             "shown": 0.32
           }
         ],
-        "engineWarnings": [],
-        "contactSheet": "baseline-title.jpg"
+        "engineWarnings": []
       }
     ],
     "battle": [
@@ -273,8 +265,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -298,8 +289,7 @@
           "height": 699
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -329,8 +319,7 @@
             "shown": 0.26
           }
         ],
-        "engineWarnings": [],
-        "contactSheet": "baseline-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -354,8 +343,7 @@
           "height": 640
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -379,8 +367,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -410,8 +397,7 @@
             "shown": 0.42
           }
         ],
-        "engineWarnings": [],
-        "contactSheet": "baseline-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -441,8 +427,7 @@
             "shown": 0.7
           }
         ],
-        "engineWarnings": [],
-        "contactSheet": "baseline-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -472,8 +457,7 @@
             "shown": 0.32
           }
         ],
-        "engineWarnings": [],
-        "contactSheet": "baseline-battle.jpg"
+        "engineWarnings": []
       }
     ],
     "shop": [
@@ -499,8 +483,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -524,8 +507,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -549,8 +531,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -574,8 +555,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -599,8 +579,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -624,8 +603,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -649,8 +627,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -674,8 +651,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-shop.jpg"
+        "engineWarnings": []
       }
     ],
     "confirm": [
@@ -701,8 +677,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -726,8 +701,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -751,8 +725,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -776,8 +749,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -801,8 +773,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -826,8 +797,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -851,8 +821,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -876,8 +845,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-confirm.jpg"
+        "engineWarnings": []
       }
     ],
     "pause": [
@@ -903,8 +871,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -928,8 +895,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -953,8 +919,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -978,8 +943,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -1003,8 +967,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -1028,8 +991,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -1053,8 +1015,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -1078,8 +1039,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "baseline-pause.jpg"
+        "engineWarnings": []
       }
     ]
   },
@@ -1107,8 +1067,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -1132,8 +1091,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -1157,8 +1115,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -1182,8 +1139,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -1207,8 +1163,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -1232,8 +1187,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -1257,8 +1211,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -1282,8 +1235,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-title.jpg"
+        "engineWarnings": []
       }
     ],
     "battle": [
@@ -1309,8 +1261,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -1334,8 +1285,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -1359,8 +1309,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -1384,8 +1333,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -1409,8 +1357,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -1434,8 +1381,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -1459,8 +1405,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -1484,8 +1429,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-battle.jpg"
+        "engineWarnings": []
       }
     ],
     "shop": [
@@ -1511,8 +1455,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -1536,8 +1479,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -1561,8 +1503,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -1586,8 +1527,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -1611,8 +1551,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -1636,8 +1575,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -1661,8 +1599,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -1686,8 +1623,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-shop.jpg"
+        "engineWarnings": []
       }
     ],
     "confirm": [
@@ -1713,8 +1649,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -1738,8 +1673,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -1763,8 +1697,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -1788,8 +1721,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -1813,8 +1745,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -1838,8 +1769,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -1863,8 +1793,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -1888,8 +1817,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-confirm.jpg"
+        "engineWarnings": []
       }
     ],
     "pause": [
@@ -1915,8 +1843,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -1940,8 +1867,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -1965,8 +1891,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -1990,8 +1915,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -2015,8 +1939,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -2040,8 +1963,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -2065,8 +1987,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -2090,8 +2011,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "zh-pause.jpg"
+        "engineWarnings": []
       }
     ]
   },
@@ -2119,8 +2039,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -2144,8 +2063,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -2169,8 +2087,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -2194,8 +2111,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -2219,8 +2135,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -2244,8 +2159,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -2269,8 +2183,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-title.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -2294,8 +2207,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-title.jpg"
+        "engineWarnings": []
       }
     ],
     "battle": [
@@ -2321,8 +2233,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -2346,8 +2257,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -2371,8 +2281,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -2396,8 +2305,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -2421,8 +2329,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -2446,8 +2353,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -2471,8 +2377,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-battle.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -2496,8 +2401,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-battle.jpg"
+        "engineWarnings": []
       }
     ],
     "shop": [
@@ -2523,8 +2427,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -2548,8 +2451,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -2573,8 +2475,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -2598,8 +2499,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -2623,8 +2523,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -2648,8 +2547,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -2673,8 +2571,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-shop.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -2698,8 +2595,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-shop.jpg"
+        "engineWarnings": []
       }
     ],
     "confirm": [
@@ -2725,8 +2621,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -2750,8 +2645,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -2775,8 +2669,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -2800,8 +2693,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -2825,8 +2717,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -2850,8 +2741,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -2875,8 +2765,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-confirm.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -2900,8 +2789,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-confirm.jpg"
+        "engineWarnings": []
       }
     ],
     "pause": [
@@ -2927,8 +2815,7 @@
           "height": 667
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch",
@@ -2952,8 +2839,7 @@
           "height": 759
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-notch-wide",
@@ -2977,8 +2863,7 @@
           "height": 372
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "phone-tall",
@@ -3002,8 +2887,7 @@
           "height": 776
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet",
@@ -3027,8 +2911,7 @@
           "height": 1024
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "tablet-wide",
@@ -3052,8 +2935,7 @@
           "height": 768
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "foldable",
@@ -3077,8 +2959,7 @@
           "height": 1104
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-pause.jpg"
+        "engineWarnings": []
       },
       {
         "name": "desktop",
@@ -3102,8 +2983,7 @@
           "height": 1080
         },
         "findings": [],
-        "engineWarnings": [],
-        "contactSheet": "en-pause.jpg"
+        "engineWarnings": []
       }
     ]
   },

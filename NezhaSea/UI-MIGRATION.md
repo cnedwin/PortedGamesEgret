@@ -16,7 +16,7 @@ At `95897d78`, the engine owns market text, keyboard and gamepad focus, paused p
 
 最新副本为 0728eccc，改用 view.focus 指定重建视图的焦点，使用可复现的首屏模块包；保持规则与旧档。三种主角形态的待机/滑行透明画集已更新。WebGPU 预热交给正常帧循环而非独立提交。 · The latest copy is 0728eccc, with native focus, a reproducible startup bundle and updated battle sprites. Warm-up uses the normal frame loop.
 
-以下元素对照、截图和物理行数记录初次迁移。当前版本的验证见 [QUALITY.md](QUALITY.md)。 · The mapping, screenshot matrices and line counts below document the first migration. See the quality report for the current build.
+以下元素对照和物理行数记录初次迁移。当前版本的验证见 [QUALITY.md](QUALITY.md)。 · The mapping and line counts below document the first migration. See the quality report for the current build.
 
 ## 旧元素与新实现 · Element mapping
 
@@ -45,18 +45,9 @@ At `95897d78`, the engine owns market text, keyboard and gamepad focus, paused p
 
 界面分组及返回由引擎屏幕栈处理；画布的 Tab、Enter、Space 及焦点框基于引擎语义树。Battle entry keeps the original 540 × 960 simulation space and limits canvas width to the battlefield while playing. Menus use the expanded canvas.
 
-## 画面对照 · Side by side
+## 布局验收 · Layout review
 
-每张图按同一视口和语言排列，左为旧版，右为新版。宽屏集市同屏展示货架与法宝，窄屏分别截图。结果使用固定的测试局面。 · Each sheet puts the old view on the left and the new view on the right at the same size and locale. The wide market shows both sections. The compact market has separate shots for each tab. Results use fixed test scenarios.
-
-| 尺寸 · Viewport | 简体中文 | English |
-|---|---|---|
-| 1280 × 800 | [对照](test/visual-comparison/1280x800-zh.webp) | [Comparison](test/visual-comparison/1280x800-en.webp) |
-| 390 × 844 | [对照](test/visual-comparison/390x844-zh.webp) | [Comparison](test/visual-comparison/390x844-en.webp) |
-| 844 × 390 | [对照](test/visual-comparison/844x390-zh.webp) | [Comparison](test/visual-comparison/844x390-en.webp) |
-| 768 × 1024 | [对照](test/visual-comparison/768x1024-zh.webp) | [Comparison](test/visual-comparison/768x1024-en.webp) |
-
-[标准基线的标题和结算对照 · Reviewed title and result baselines](test/visual-comparison/stock-acceptance-540x960.webp)。标题布局保留原有背景和三张立绘。首领提示与集市保留原有层级和快捷入口。短横屏标题的难度选择可以直接点到。英文的「中文」按钮沿用目标语言自己的名称。
+初版迁移检查了 1280×800、390×844、844×390、768×1024 的中英文界面。标题保留原有背景和三张立绘。首领提示和集市保留原有层级和快捷入口，短横屏可以直接选择难度，语言按钮显示目标语言的名称。 · The first migration covered Chinese and English at 1280×800, 390×844, 844×390 and 768×1024. Its title retained the original backdrop and portraits. The boss notice and market retained their layering and shortcuts, the difficulty buttons worked in short landscape, and the language button used the destination language name.
 
 ## 引擎反馈优先级 · Engine feedback priorities
 

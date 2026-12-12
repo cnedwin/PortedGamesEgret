@@ -22,7 +22,7 @@ async function site(t) {
 test('the Pages archive omits test captures and keeps playable assets and scripts', async t => {
   const root = await site(t);
   const included = [
-    'SnowTemple/index.html', 'SnowTemple/assets/title.webp', 'SnowTemple/test/bot.mjs',
+    'SnowTemple/index.html', 'SnowTemple/engine-files.json', 'SnowTemple/assets/title.webp', 'SnowTemple/test/bot.mjs',
     'SnowTemple/test/evidence/metrics.json', 'SnowTemple/test/fixtures/sample.png',
     'showcase/media/snowtemple/cover.webp',
     'JY/data/jy-original.7z',
@@ -30,6 +30,7 @@ test('the Pages archive omits test captures and keeps playable assets and script
   const excluded = [
     'SnowTemple/test/baseline/title.png', 'SnowTemple/test/evidence/device.jpg',
     'Other/test/visual-comparison/detail.webp', 'Other/test/native-battle-evidence/battle.jpeg',
+    'shared/egret/revision/engine/dist/host.js',
   ];
   for (const path of [...included, ...excluded]) {
     await mkdir(dirname(join(root, path)), { recursive: true });

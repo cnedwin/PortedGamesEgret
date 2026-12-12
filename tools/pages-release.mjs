@@ -43,7 +43,8 @@ export function siteArchiveArgs(commit) {
   // Preserve other test paths because browsers can load test scripts and fixtures.
   const captures = TEST_CAPTURE_DIRECTORIES.flatMap(directory =>
     ['png', 'jpg', 'jpeg', 'webp'].map(ext => `:(exclude,glob)**/test/${directory}/**/*.${ext}`));
-  return ['archive', '--format=tar', commit, '--', '.', ...captures];
+  // The workflow restores the game-local files from the checked-out snapshot.
+  return ['archive', '--format=tar', commit, '--', '.', ':(exclude,glob)shared/egret/**', ...captures];
 }
 
 export async function checkSiteSize(directory, limit = PAGES_LIMIT_BYTES) {

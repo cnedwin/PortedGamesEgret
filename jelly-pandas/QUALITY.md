@@ -85,7 +85,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 - `node vendor/egret.mjs verify --playwright <installed-Chrome-adapter>`：7/7，通过且无 engine warnings。 · All seven basic official browser checks passed; no warnings.
 - `node test/accept.mjs`：161/161，0 未预期错误。已核对标题设置、八只角色和队伍、移动/暂停/恢复、3 次重抽至禁用焦点切换、第一首领、正常规则胜败、旧档和资源失败后重载。相同种子完整胜局结果为 923.7833 秒、62 级、22940 击杀、116.09 HP。 · Full browser acceptance passed, including all rerolls, normal-rule first boss and reproducible victory/defeat, saves, asset failure and reload.
 - 四种状态（标题、战斗、选卡、暂停）横→竖→横，保留同一 overlay、game、projection、sim 身份及暂停/选卡状态；桌面暂停退出锁定，点空白场景再次锁定。 · Live resize retains identities, selection and paused progress; a blank-scene click restores pointer lock.
-- 首次建立的标题与结算截图基线经过肉眼检查，再跑快照差异 0.69% / 0.06%（原阈值 2%），不覆盖未审查的快照；[前后对照](test/evidence/old-native-844.jpg)。标题复跑偶有旧局拖尾形成的细三角形，已定位为 `view.attach` 的瞬态资源生命周期问题，将在独立画质升级中修复（此处保留 UI 迁移证据）。 · Reviewed first goldens, then matched both; a stale visual trail on title re-entry was identified and is separate from hit geometry.
+- 首次建立的标题与结算截图基线经过肉眼检查，再跑快照差异 0.69% / 0.06%（原阈值 2%），不覆盖未审查的快照。标题复跑偶有旧局拖尾形成的细三角形，已定位为 `view.attach` 的瞬态资源生命周期问题，将在独立画质升级中修复。 · Reviewed first goldens, then matched both; a stale visual trail on title re-entry was identified and is separate from hit geometry.
 - 有一轮软件合成下 3D 底图截到未呈现帧，随后真实 3D 渲染及稳定截图正常；不归因为硬件绘制缺陷。 · Isolated software composite captures occasionally missed the presented world frame; no hardware cause established.
 - 非交互 HUD 视觉核对另外发现 768×1024 与 884×1104 的首领条和队友卡片相碰；九屏的原生命中边界仍全部合格，视觉修复放在下一独立提交。 · A non-interactive Boss/party-bar overlap was seen on the portrait tablet and expanded foldable; the native hit checks still pass. The visual correction is tracked separately.
 
@@ -119,7 +119,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 单次实体机样本的实际 RAF 稳定；接受帧 p95 增加 8.6 ms，仍低于 33 ms 移动目标。本机样本不能归因 GPU 或泛化为其他手机；电池温度均 31.2°C。 · RAF stayed stable while accepted-frame p95 increased by 8.6 ms, still below 33 ms in this bounded run. No causal GPU assertion. Same observed battery temperature.
 
-[实体机流程图](test/evidence/fold7-native-route.jpg) · [实体机同场景对照](test/evidence/fold7-native-ab.jpg) · [已脱敏的测量摘要](test/evidence/sanitized-summary.json)。测试后所有自有标签、转发、租约释放并恢复设备状态。 · Scoped evidence and successful device cleanup/restoration.
+[已脱敏的测量摘要](test/evidence/sanitized-summary.json)。测试后所有自有标签、转发、租约释放并恢复设备状态。 · Scoped evidence and successful device cleanup/restoration.
 
 ## 独立画质升级 · Separate quality upgrade
 
@@ -131,7 +131,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 - **生命周期 · Lifecycle**：重开/返回标题立即清空拖尾、波纹、粒子池和命中停顿；仅标题隐藏前方遮挡角色的道具，渲染角色贴地而不改模拟状态。 · Clear transient effects on attach; preview-only prop visibility and ground placement, no physics mutation.
 - 新增角色、地形与场景专项测试，最终 Node **44/44**。通用质量复测 T2/I1/E2、S1–S3 等通过；软件 F1 仍失败（本轮 370.8 ms p95，不以此作为硬件数据）。 · 44 Node checks, generic checks except software F1 pass.
 
-[RTX 5090 高画质实拍前后对照](test/evidence/art-hardware-before-after.jpg)（同一初始种子/视角/画质，预警截图捕捉相近的真实起手，异步帧位置存在微小差别）。 · Actual high-quality hardware screenshots of matching scene/seed, with small timing differences in natural warning animation.
+RTX 5090 高画质实拍核对沿用同一初始种子、视角与画质。预警画面取自相近的真实起手，异步帧位置存在微小差别。 · Actual high-quality hardware screenshots of matching scene/seed, with small timing differences in natural warning animation.
 
 ### 画质升级性能 · Quality performance
 
@@ -158,7 +158,7 @@ PC 高、中两档 p95 6.1 ms。硬件计时是浏览器接受帧，不是 GPU �
 
 设备上画质版 p95 增加 1.5 ms，另见一次 33.2 ms RAF 间隔，不能假定实际显示无抖动；本次实测无 >50 ms，引擎与浏览器时序需继续分开观测。 · The bounded visual sample adds a small accepted-frame tail increment and one RAF gap; no >50 ms, no unproven attribution.
 
-[实体机新版画面](test/evidence/fold7-visual-stage.jpg) · [实体机升级前后](test/evidence/fold7-visual-dense-ab.jpg) · [脱敏实测 JSON](test/evidence/sanitized-quality-summary.json)。
+[实体机新版画面](test/evidence/fold7-visual-stage.jpg) · [脱敏实测 JSON](test/evidence/sanitized-quality-summary.json)。
 
 额外 WebGPU PC 启动回归：Chrome 157 硬件 adapter NVIDIA Blackwell，非 fallback；高画质标题→开始→W 移动 5.13 m→暂停，0 errors，221 帧观察点。未跑 WebGPU 整局或性能对照。 · Actual hardware WebGPU smoke on a non-fallback NVIDIA Blackwell adapter, title/play/movement/pause passed; no full run or WebGPU performance qualification.
 
@@ -166,7 +166,7 @@ PC 高、中两档 p95 6.1 ms。硬件计时是浏览器接受帧，不是 GPU �
 
 - 完整浏览器候选流程 161/161，0 problems；基本官方 verify 七项通过，无运行时错误。 · Full candidate browser route and seven official checks pass.
 - `node test/visual-accept.mjs`：40/40，0 problems。实际滚动拖尾→暂停重开/回标题，旧池清空；正常战斗道具仍可见，标题专用隐藏及贴地位置通过。375×667 标题、768×1024 和 884×1104 首领状态栏实际 Bounds 无面积相交，两种规格均有以原规则驱动、半径 7.5 的首领跳击原生预警网格。 · Real lifecycle, preview, portrait Boss/party separation and rule-driven warning geometry checks.
-- [小手机/平板/折叠屏修复前后](test/evidence/quality-portrait-hud.jpg) · [瞬态演出生命周期](test/evidence/quality-lifecycle.jpg) · [完整横屏迁移/美术对照](test/evidence/quality-before-after-844.jpg)。九屏 UI 全路线基线保留在上一提交；画质提交只改变世界美术、角色/预览和非交互的竖屏 HUD 间距，对受影响的规格定向回归。 · Preserve all nine migration routes and recheck layouts affected by the separate visual pass.
+- [瞬态演出生命周期](test/evidence/quality-lifecycle.jpg)。九屏 UI 全路线基线保留在上一提交；画质提交只改变世界美术、角色/预览和非交互的竖屏 HUD 间距，对受影响的规格定向回归。 · Preserve all nine migration routes and recheck layouts affected by the separate visual pass.
 - 新美术导致截图内容有意变化。视觉对照确认角色、岛屿及道具都正确后，单独更新 `test/baseline/title.png` 和 `end.png`（原 UI 阶段基线仍在 `9f7de9ed`）。最终默认 `node test/accept.mjs` 163/163，标题差异 0.09%、结算 0.13%，原 2% 门槛不变。 · Intentional art changes reviewed before adopting two new goldens; final unchanged-threshold repeat passed all 163 assertions.
 - 最终硬件版静止标题、暂停、选卡、结算各采 30 个世界帧（`JELLY_PERF_STATIC=title|pause|cards|end`），四组均只有 3D stage GL 调用，原生 2D 的绘制、buffer 与纹理调用为 **0**。 · All four settled screens retain the UI frame for 30 world frames each on hardware, with zero overlay GL submissions.
 ## 2026-11-28 原生接口后续适配 · Native API follow-up (#545)

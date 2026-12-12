@@ -7,6 +7,9 @@ on:
     paths:
       - '.github/workflows/pages.yml'
       - 'tools/pages-release*.mjs'
+      - 'tools/engine-files*.mjs'
+      - 'shared/egret/**'
+      - '*/engine-files.json'
   workflow_dispatch:
     inputs:
       verify_only:
@@ -36,7 +39,7 @@ jobs:
         with:
           node-version: '24'
       - name: Check publish tools
-        run: node --test tools/pages-release.test.mjs
+        run: node --test tools/pages-release.test.mjs tools/engine-files.test.mjs
       - name: Prepare committed site and version record
         id: stage
         env:
@@ -47,11 +50,13 @@ jobs:
           test "$commit" = "$GITHUB_SHA"
           mkdir "$SITE_DIR"
           node tools/pages-release.mjs archive "$commit" | tar -xf - -C "$SITE_DIR"
+          node tools/engine-files.mjs hydrate --root "$SITE_DIR" --source "$GITHUB_WORKSPACE"
           if [[ -n "$(find "$SITE_DIR" -type l -print -quit)" ]]; then
             echo "::error::The Pages archive contains a symbolic link."
             exit 1
           fi
           node "$SITE_DIR/tools/check-showcase.mjs"
+          node "$SITE_DIR/tools/check-engine-copies.mjs"
           node tools/pages-release.mjs stamp "$SITE_DIR" "$commit"
           node tools/pages-release.mjs check-size "$SITE_DIR"
           printf 'version=%s\n' "$(cat "$SITE_DIR/pages-version.json")" >> "$GITHUB_OUTPUT"

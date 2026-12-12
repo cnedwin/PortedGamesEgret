@@ -5,6 +5,8 @@ on:
     paths:
       - 'SnowTemple/**'
       - '.github/workflows/snowtemple.yml'
+      - 'tools/engine-files.mjs'
+      - 'shared/egret/**'
 
 permissions:
   contents: read
@@ -19,11 +21,19 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          sparse-checkout: SnowTemple
+          sparse-checkout: |
+            /SnowTemple/
+            /shared/egret/
+            /tools/engine-files.mjs
+            /package.json
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '26.7.0'
+      - name: Restore the pinned engine
+        working-directory: .
+        run: node tools/engine-files.mjs hydrate --game SnowTemple
       - name: Run game tests
         run: node --test --test-concurrency=1 test/*.test.mjs
       - name: Verify native source lock and bundled browser engine
