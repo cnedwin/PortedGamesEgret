@@ -35,27 +35,27 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - name: Check publish tools and showcase
-        run: |
-          node --test tools/pages-release.test.mjs
-          node tools/check-showcase.mjs
+      - name: Check publish tools
+        run: node --test tools/pages-release.test.mjs
       - name: Prepare committed site and version record
         id: stage
         env:
           SITE_DIR: ${{ runner.temp }}/ported-games-pages
         run: |
+          set -o pipefail
           commit=$(git rev-parse HEAD)
           test "$commit" = "$GITHUB_SHA"
           mkdir "$SITE_DIR"
-          git archive --format=tar HEAD | tar -xf - -C "$SITE_DIR"
+          node tools/pages-release.mjs archive "$commit" | tar -xf - -C "$SITE_DIR"
           if [[ -n "$(find "$SITE_DIR" -type l -print -quit)" ]]; then
             echo "::error::The Pages archive contains a symbolic link."
             exit 1
           fi
+          node "$SITE_DIR/tools/check-showcase.mjs"
           node tools/pages-release.mjs stamp "$SITE_DIR" "$commit"
+          node tools/pages-release.mjs check-size "$SITE_DIR"
           printf 'version=%s\n' "$(cat "$SITE_DIR/pages-version.json")" >> "$GITHUB_OUTPUT"
           printf 'artifact=github-pages-%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-          du -sb "$SITE_DIR"
         shell: bash
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'cnedwin/PortedGamesEgret' && !inputs.verify_only

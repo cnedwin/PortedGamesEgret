@@ -166,7 +166,6 @@ def encode(ffmpeg, render, output):
         process.stdin.close()
         if process.wait():
             raise SystemExit("FFmpeg could not encode the opening film.")
-    render(19.8).save(output / "intro-poster.jpg", quality=88, optimize=True)
 
 
 def main():
@@ -183,7 +182,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=MEDIA) as temporary:
         output = Path(temporary)
         encode(ffmpeg, render, output)
-        for name in ("intro.mp4", "intro.webm", "intro-poster.jpg"):
+        for name in ("intro.mp4", "intro.webm"):
             destination = MEDIA / name
             (output / name).replace(destination)
             print(f"{name}: {destination.stat().st_size // 1024} KiB")

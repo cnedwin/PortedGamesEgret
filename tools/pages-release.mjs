@@ -1,5 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,18 @@ export const VERIFIED_FILES = [
 ];
 
 const DEPLOY_TIMEOUT = 600_000;
+const PAGES_LIMIT_BYTES = 1_000_000_000;
+const TEST_CAPTURE_DIRECTORIES = [
+  'baseline',
+  'engine-refresh-7fb371ac',
+  'evidence',
+  'native-battle-evidence',
+  'native-engine-gap-evidence',
+  'native-performance-evidence',
+  'native-realm-evidence',
+  'native-shell-evidence',
+  'visual-comparison',
+];
 const CANCELLABLE = new Set(['', 'deployment_queued', 'deployment_in_progress', 'syncing_files', 'updating_status']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -23,6 +36,23 @@ function checkCommit(commit) {
   if (typeof commit !== 'string' || !/^[0-9a-f]{40}$/.test(commit)) {
     throw new Error('A full commit SHA is required');
   }
+}
+
+export function siteArchiveArgs(commit) {
+  checkCommit(commit);
+  // Preserve other test paths because browsers can load test scripts and fixtures.
+  const captures = TEST_CAPTURE_DIRECTORIES.flatMap(directory =>
+    ['png', 'jpg', 'jpeg', 'webp'].map(ext => `:(exclude,glob)**/test/${directory}/**/*.${ext}`));
+  return ['archive', '--format=tar', commit, '--', '.', ...captures];
+}
+
+export async function checkSiteSize(directory, limit = PAGES_LIMIT_BYTES) {
+  let bytes = 0;
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) bytes += (await stat(join(entry.parentPath, entry.name))).size;
+  }
+  if (bytes > limit) throw new Error(`Pages content is ${bytes} bytes, exceeding the limit of ${limit} bytes`);
+  return bytes;
 }
 
 export async function createRelease(directory, commit) {
@@ -188,8 +218,22 @@ async function waitForPublic(site, expected) {
 
 async function main() {
   const [command, directory, revision] = process.argv.slice(2);
+  if (command === 'archive') {
+    const result = spawnSync('git', siteArchiveArgs(directory), { stdio: ['ignore', 'inherit', 'inherit'] });
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw new Error('Could not create the Pages archive');
+    return;
+  }
   if (command === 'stamp') {
     console.log(JSON.stringify(await createRelease(directory, revision)));
+    return;
+  }
+  if (command === 'check-size') {
+    const bytes = await checkSiteSize(directory);
+    const note = `Pages payload: ${bytes.toLocaleString('en-US')} bytes (${(bytes / 2 ** 20).toFixed(2)} MiB). ` +
+      `${(PAGES_LIMIT_BYTES - bytes).toLocaleString('en-US')} bytes remaining before the 1 GB limit.\n`;
+    console.log(note.trim());
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, note);
     return;
   }
   const expected = JSON.parse(process.env.PAGES_EXPECTED);
@@ -200,7 +244,7 @@ async function main() {
   if (command === 'gate') await gate(expected.commit);
   else if (command === 'recover') await recover(process.env.PAGES_SITE, expected);
   else if (command === 'verify') await waitForPublic(process.env.PAGES_SITE, expected);
-  else throw new Error('Expected stamp, gate, recover or verify');
+  else throw new Error('Expected archive, stamp, check-size, gate, recover or verify');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

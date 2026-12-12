@@ -21,6 +21,10 @@ The showcase reads its catalog from `showcase/games.js`. Add an entry with Chine
 
 The **Publish GitHub Pages** workflow packages the committed tree when `main` changes. Its [public release record](https://cnedwin.github.io/PortedGamesEgret/pages-version.json) identifies the commit and gives SHA-256 hashes for the key pages and catalog data. The workflow verifies both against the public site and records the result in the run summary.
 
+测试截图与基线图保留在 Git 托管的验收资料里。Pages 打包跳过 [发布脚本](tools/pages-release.mjs) 列出的截图目录中的 PNG、JPEG 和 WebP 图片。游戏和展示站使用的图片放在各自的素材目录。工作流在上传前检查打包后的试玩入口，并在运行摘要记录未压缩文件字节数和距 1 GB 上限的剩余空间。
+
+Test captures and baselines remain in Git for review and regression testing. Pages packaging omits PNG, JPEG and WebP files in the capture directories listed by the [release script](tools/pages-release.mjs). Keep game and showcase images in their asset directories. Before upload, the workflow checks the packaged showcase entries and reports the uncompressed size and remaining space under the 1 GB limit.
+
 各次部署串行。首次部署超时后，工作流先确认目标仍是 `main` 最新版本，以及上次部署已取消或失败，再最多重试一次。部署已经成功时，公开核对会等候缓存更新。若公开核对用尽十分钟，运行会显示失败。只需复查已经完成的部署时，在 Actions 运行界面开启 `verify_only`，或用 `gh workflow run pages.yml --ref main -f verify_only=true`。需要重新发布时关闭该选项。
 
 Deployments run in sequence. After a timeout the workflow confirms that the commit is still at the tip of `main` and that the previous deployment has stopped before allowing one retry. On success, public verification waits for caches to catch up. The run fails if it cannot verify public content within ten minutes. Set `verify_only` in Actions or run `gh workflow run pages.yml --ref main -f verify_only=true` to recheck a completed deployment. Leave it off for a new deployment.
