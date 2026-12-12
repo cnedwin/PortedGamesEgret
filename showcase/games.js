@@ -4,6 +4,44 @@ export const FEATURED_ID = 'snow';
 
 export const GAMES = [
   {
+    id: 'shanhai', folder: 'Shanhai', kind: '3d',
+    scenes: [
+      { zh: "流波雷渊 · 武卒与月下楼阁", en: "Tidal Thunder · The warrior and the moonlit pavilions" },
+      { zh: "鹿吴沉窟 · 蛊雕涟漪伏击", en: "Sunken Caves · Gudiao’s ripple ambush" },
+      { zh: "青丘幻宫 · 辨认九尾狐的倒影", en: "Palace of Mirrors · Find the Fox’s reflection" },
+    ],
+    zh: "山海·夺天", en: "Shanhai — The Stolen Heavens",
+    genre: { zh: "神话动作 RPG", en: "Mythic action RPG" },
+    summary: { zh: "武卒、游侠、方士、巫祝各自存档，两次转职可走出 16 条路线。引雷反击夔，诱穷奇撞断骨桩，闯过十域见烛阴。", en: "Four heroes, separate saves and 16 final paths. Return Kui’s lightning, lure Qiongqi into a pillar and face Zhuyin in the tenth realm." },
+    features: [
+      {
+        title: { zh: "四位执印者", en: "Four heroes" },
+        description: { zh: "选角时可直接试用 16 种二转职业，带药演武或无药夺印。四份主线存档彼此独立，退出试炼即可回到原来的选择。", en: "Try 16 final paths before choosing a hero. Practice with potions or earn medals without them. Each hero keeps a separate campaign." },
+        source: 'src/origins.mjs',
+      },
+      {
+        title: { zh: "蛊雕振翼与九尾分影", en: "Wings and nine tails" },
+        description: { zh: "专属异兽在玩家接近时载入骨骼模型。蛊雕收翼潜袭，九尾狐展开尾扇，动作跟随战斗预警。", en: "Rigged beasts load on approach. Gudiao folds its wings for a dive and the Fox fans its tails in time with the attack warnings." },
+        source: 'src/actors/flight.mjs',
+      },
+      {
+        title: { zh: "从流波到钟山", en: "Ten realms" },
+        description: { zh: "十章各有 21 个区域。场景从近处开始构建，换章时释放旧场景和灯光。青丘的三座幻桥只有虚影，舆图只引导玩家走实路。", en: "Each chapter has 21 areas. Nearby terrain builds first. Changing realms releases the previous scene and lights. The map avoids three illusion bridges in the Palace of Mirrors." },
+        source: 'src/environment.mjs',
+      },
+      {
+        title: { zh: "九宫落星与昼夜龙息", en: "Starfall and dragon breath" },
+        description: { zh: "地面预警按招式分批绘制。陆吾落星时循九宫次序找生门，迎战烛阴时留意白昼扩散的热浪和夜里收拢的寒霜。", en: "Batched ground warnings reveal a safe square as Luwu calls down stars. Watch Zhuyin’s heat spread by day and frost close in at night." },
+        source: 'src/actors/signals.mjs',
+      },
+      {
+        title: { zh: "山海录与十域征印", en: "Bestiary and Realm Marks" },
+        description: { zh: "击败守卫和首领，解锁 40 枚兽印与对应战法。通关后可重访十章，在三重难度下挑战零阵亡与精准反击，争取集齐 30 枚征印。", en: "Collect 40 seals to reveal enemy tactics. Revisit each realm for 30 marks, including a Depth III clear with three counters and no deaths." },
+        source: 'src/ui/conquest.mjs',
+      },
+    ],
+  },
+  {
     id: 'fps', folder: 'FPS', kind: '3d',
     scenes: [
       { zh: "青岚水电站 · 堆场交锋", en: "Qinglan station · Cargo yard encounter" },

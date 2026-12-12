@@ -18,7 +18,7 @@ export const VERIFIED_FILES = [
 
 const DEPLOY_TIMEOUT = 600_000;
 const PAGES_LIMIT_BYTES = 1_000_000_000;
-const TEST_CAPTURE_DIRECTORIES = [
+export const TEST_CAPTURE_DIRECTORIES = [
   'baseline',
   'engine-refresh-7fb371ac',
   'evidence',
@@ -28,6 +28,9 @@ const TEST_CAPTURE_DIRECTORIES = [
   'native-realm-evidence',
   'native-shell-evidence',
   'visual-comparison',
+];
+export const TEST_CAPTURE_EXTENSIONS = [
+  'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'mp4', 'webm', 'mov', 'm4v',
 ];
 const CANCELLABLE = new Set(['', 'deployment_queued', 'deployment_in_progress', 'syncing_files', 'updating_status']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -42,7 +45,7 @@ export function siteArchiveArgs(commit) {
   checkCommit(commit);
   // Preserve other test paths because browsers can load test scripts and fixtures.
   const captures = TEST_CAPTURE_DIRECTORIES.flatMap(directory =>
-    ['png', 'jpg', 'jpeg', 'webp'].map(ext => `:(exclude,glob)**/test/${directory}/**/*.${ext}`));
+    TEST_CAPTURE_EXTENSIONS.map(ext => `:(exclude,glob,icase)**/test/${directory}/**/*.${ext}`));
   // The workflow restores the game-local files from the checked-out snapshot.
   return ['archive', '--format=tar', commit, '--', '.', ':(exclude,glob)shared/egret/**', ...captures];
 }

@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (22 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-25 个游戏、298 条笔记：未解决 76，部分解决 26，游戏侧绕过 19，已写入文档 43，已解决 134。
+26 个游戏、298 条笔记：未解决 76，部分解决 26，游戏侧绕过 19，已写入文档 43，已解决 134。
 
-298 notes from 25 games: 76 open, 26 partly resolved, 19 worked around in the game, 43 documented, 134 resolved.
+298 notes from 26 games: 76 open, 26 partly resolved, 19 worked around in the game, 43 documented, 134 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -163,6 +163,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `34e9fa8` |
 | [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `34e9fa8` |
 | [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `34e9fa8` |
+| [Shanhai](../Shanhai/ENGINE-NOTES.md) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | `a435f71` |
 | [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `34e9fa8` |
 | [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `34e9fa8` |
 | [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `34e9fa8` |

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081720">
+<title>山海·夺天 | 流波雷渊 · Shanhai</title>
+<link rel="icon" href="data:,">
+<script id="transport">
+// Begin both large transfers before waiting for the stylesheet. The file://
+// edition strips this block because all of its resources are embedded.
+window.egretGame={};
+if(typeof DecompressionStream==='function'&&!new URLSearchParams(location.search).has('source')){
+  const abort=new AbortController();
+  const timer=setTimeout(()=>abort.abort(),20000);
+  window.egretGame.stopTimer=()=>clearTimeout(timer);
+  window.egretGame.chapter=fetch('./bundle/chapter.gz',{priority:'high',signal:abort.signal}).catch(()=>null);
+}
+// Safari can download a large, in-flight fetch preload a second time. Start
+// exactly one request in parallel with the module and hand it to Egret once.
+let heroIndex=0;
+try{
+  const key=localStorage.getItem('shanhai.active-origin.v1');
+  if(/^[1-3]$/.test(key))heroIndex=Number(key);
+}catch{}
+window.egretGame.heroIndex=heroIndex;
+// Keep the initial GLB in the browser's native blob transport. Progress
+// events report wire bytes without a second reader or a JavaScript copy.
+const transfer=window.egretGame.transfer={loaded:0,total:0,done:false};
+window.egretGame.warrior=new Promise(resolve=>{
+  window.egretGame.receivingHero=true;
+  const request=new XMLHttpRequest(),limit=3*1024*1024;
+  const file=['./assets/wuzu.glb','./assets/heroes/youxia.glb','./assets/heroes/fangshi.glb','./assets/heroes/wuzhu.glb'][heroIndex];
+  function settle(result){
+    delete window.egretGame.receivingHero;
+    resolve(result);
+  }
+  request.onload=()=>{
+    const blob=request.response;
+    if(request.status<200||request.status>=300)return settle({error:Error('Warrior HTTP '+request.status)});
+    if(!blob?.size||blob.size>limit)return settle({error:Error('Invalid warrior asset')});
+    transfer.done=true;
+    transfer.paint?.();
+    settle({blob});
+  };
+  request.onprogress=e=>{
+    if(e.loaded>limit||e.lengthComputable&&e.total>limit){request.abort();return}
+    transfer.total=e.lengthComputable?e.total:0;
+    transfer.loaded=e.loaded;
+    transfer.paint?.();
+  };
+  request.onabort=request.onerror=request.ontimeout=e=>settle({error:Error('Warrior '+e.type)});
+  try{
+    request.open('GET',file);
+    request.responseType='blob';
+    request.timeout=30000;
+    request.send();
+  }catch(error){settle({error})}
+});
+</script>
+<link rel="stylesheet" href="./style.css">
+<link rel="preload" href="./assets/title.ttf" as="font" type="font/ttf" crossorigin>
+<script type="importmap">
+{
+  "imports": {
+    "@egret/contracts": "./vendor/contracts/dist/index.js",
+    "@egret/runtime": "./vendor/runtime/dist/index.js",
+    "@egret/contracts/resources": "./vendor/contracts/dist/resources/index.js",
+    "@egret/engine": "./vendor/engine/dist/index.js",
+    "@egret/runtime/ui": "./vendor/runtime/dist/ui/index.js",
+    "@egret/runtime/paragraph": "./vendor/runtime/dist/paragraph/index.js",
+    "@egret/engine/ui": "./vendor/engine/dist/ui/index.js",
+    "@egret/engine/ui/semantics": "./vendor/engine/dist/semantics.js",
+    "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
+    "@egret/engine/kit": "./vendor/engine/dist/kit.js",
+    "@egret/engine/web/kit": "./vendor/engine/dist/web/kit.js",
+    "robust-predicates": "./vendor/robust-predicates/index.js",
+    "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+    "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
+    "@egret/engine/text": "./vendor/engine/dist/text.js",
+    "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
+    "#egret-pointer-input": "./vendor/engine/dist/input/pointerInput.js",
+    "#egret-keyboard-input": "./vendor/engine/dist/input/keyboardInput.js",
+    "@egret/engine/input/hover": "./vendor/engine/dist/hover.js",
+    "@egret/engine/paragraph": "./vendor/engine/dist/paragraph.js",
+    "@egret/engine/bitmapfont": "./vendor/engine/dist/bitmapfont.js",
+    "@egret/engine/web/game": "./vendor/engine/dist/web/game.js",
+    "@egret/engine/audio": "./vendor/engine/dist/audio.js",
+    "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
+    "@egret/engine/web/text": "./vendor/engine/dist/web/text.js",
+    "@egret/engine/world3d": "./vendor/engine/dist/rendering/world3d/index.js",
+    "@egret/engine/input/gamepad": "./vendor/engine/dist/gamepad.js",
+    "@egret/engine/webgl2/world3d": "./vendor/engine/dist/web/world3d/index.js",
+    "@egret/engine/play": "./vendor/engine/dist/web/play.js",
+    "@egret/engine/web/gestures": "./vendor/engine/dist/web/gestures.js",
+    "@egret/engine/input": "./vendor/engine/dist/input.js"
+  }
+}
+</script>
+</head>
+<body>
+<main id="game" aria-label="山海·夺天">
+<canvas id="world"></canvas>
+<div id="boot" role="status">
+<svg viewBox="0 0 1440 810" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#43636e"/><stop offset="1" stop-color="#0b1a24"/>
+    </linearGradient>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#7ebbc2" stop-opacity=".03"/><stop offset=".52" stop-color="#5c949b" stop-opacity=".31"/><stop offset="1" stop-color="#05111b" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#ridge)" opacity=".54" d="M0 270 90 305 111 332 135 323 194 364 218 354 225 367 314 387 363 465 433 449 524 539 635 585 738 607 863 539 930 525 982 471 1010 480 1083 395 1109 400 1134 357 1190 351 1252 260 1264 269 1302 226 1374 301 1440 328V810H0Z"/>
+  <path fill="url(#mist)" d="M0 315Q460 615 704 555T1440 286V715H0Z"/>
+  <path fill="#091b24" d="M0 406 37 435 95 416 141 452 192 440 215 464 368 496 441 545 478 542 489 561 549 563 571 588 593 588 634 611H0ZM1440 395 1341 465 1295 433 1160 498 1120 492 1083 515 1068 510 970 573 916 575 889 599 780 618H1440Z"/>
+  <g fill="none" stroke="#cdb383" opacity=".44">
+    <circle cx="720" cy="361" r="161"/><circle cx="720" cy="361" r="152" stroke-dasharray="1 7"/>
+    <path d="M720 185v31m0 290v31M548 361h34m276 0h34M713 200l7-7 7 7-7 7zM713 522l7-7 7 7-7 7z"/>
+  </g>
+  <path fill="none" stroke="#759b9d" opacity=".37" d="M0 625H1440M385 639h452m21 0h213m-670 15h69m-44 19h208m40-17h291m-58 17h76m-425 20h118m111 6h166m-392 30h135"/>
+  <path fill="#030e16" d="M0 552 113 591 197 603 251 664 355 685 421 713 486 720 549 766 673 810H0ZM1440 502 1348 571 1317 566 1244 612 1213 608 1190 636 1071 683 964 721 946 742 836 776 801 810H1440Z"/>
+</svg>
+<span>流波雷渊</span>
+<small id="progress" aria-live="off"></small>
+</div>
+</main>
+<script>
+const loader=document.getElementById('boot');
+if(new URLSearchParams(location.search).get('lang')==='en'){
+  document.documentElement.lang='en';
+  loader.querySelector('span').textContent='TIDAL THUNDER';
+}
+window.egretGame={...window.egretGame,get ready(){return loader.hidden}};
+if(window.egretGame.transfer){
+  const t=window.egretGame.transfer,meter=document.getElementById('progress');
+  const en=document.documentElement.lang==='en';
+  t.paint=()=>{
+    const ratio=t.total>0&&t.loaded<=t.total?t.loaded/t.total:null;
+    const label=en?'Loading hero':'载入角色';
+    meter.textContent=t.done?(en?'Preparing the scene':'布置场景'):
+      label+'  '+(ratio==null?(t.loaded/1048576).toFixed(1)+' MiB':Math.floor(100*ratio)+'%');
+    if(t.done||ratio!==null)loader.style.setProperty('--loaded',t.done?1:ratio);
+  };
+  t.paint();
+}
+window.retryChapter=function(error){
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=new URLSearchParams(location.search).get('lang')==='en'?'Loading failed · Retry':'载入失败 · 点此重试';
+  button.addEventListener('click',()=>location.reload());
+  loader.replaceChildren(button);
+  loader.hidden=false;
+  button.focus();
+  console.error(error);
+};
+</script>
+<script type="module">
+async function enter(){
+  if(new URLSearchParams(location.search).has('source'))return import('./src/main.mjs');
+  if(typeof DecompressionStream==='function'){
+    let url;
+    try{
+      const data=await window.egretGame.chapter;
+      delete window.egretGame.chapter;
+      if(!data?.ok||!data.body)throw Error('Compressed entry unavailable');
+      const stream=data.body.pipeThrough(new DecompressionStream('gzip'));
+      const bytes=await new Response(stream).arrayBuffer();
+      url=URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}));
+      return await import(url);
+    }catch(error){
+      // A runtime exception must not start a second renderer.
+      if(url&&error.name!=='TypeError'&&error.name!=='SyntaxError')throw error;
+    }finally{
+      window.egretGame.stopTimer?.();
+      delete window.egretGame.stopTimer;
+      if(url)URL.revokeObjectURL(url);
+    }
+  }
+  return import('./bundle/chapter.mjs');
+}
+enter().catch(window.retryChapter);
+</script>
+</body>
+</html>
