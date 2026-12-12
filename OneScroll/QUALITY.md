@@ -44,7 +44,7 @@ At game revision `0dffc0b` (#338), 84 Node tests and 16 headless Edge Chromium c
 
 白鹭 7.2.1，WebGL2。35 项 Node 测试通过，引擎检查零错误、零警告。Chromium 触屏窗口 400 × 860，SwiftShader 软件渲染下通过 12 项流程检查。封面题签实际加载、封面下方的 World3D 暂停、人物小像转身与返回、双指缩放、双指取消画桥、错印重试、收卷重开均通过。软件渲染只作为功能回归，另存 [浏览器采样](test/evidence/huizhou-browser/profile.json)。
 
-[题签](test/evidence/huizhou-browser/01-title.png) · [落笔预览](test/evidence/huizhou-browser/08-ink-preview.png) · [印坊街口](test/evidence/huizhou-browser/04-workshop.png) · [错版](test/evidence/huizhou-browser/05-offset-print.png) · [石坊](test/evidence/huizhou-browser/06-stone-arch.png)
+[题签](https://github.com/cnedwin/PortedGamesEgret/blob/05fa233b90bcdb6daf2e23f5b11c0bce537a1ace/OneScroll/test/evidence/huizhou-browser/01-title.png) · [落笔预览](test/evidence/huizhou-browser/08-ink-preview.png) · [印坊街口](test/evidence/huizhou-browser/04-workshop.png) · [错版](test/evidence/huizhou-browser/05-offset-print.png) · [石坊](test/evidence/huizhou-browser/06-stone-arch.png)
 
 ### iPhone 15 Pro Max
 

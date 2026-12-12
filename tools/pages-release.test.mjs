@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { createRelease, recoverDeployment, verifyRelease, VERSION_FILE, VERIFIED_FILES } from './pages-release.mjs';
+import {
+  checkSiteSize, createRelease, recoverDeployment, siteArchiveArgs, verifyRelease, VERSION_FILE, VERIFIED_FILES,
+} from './pages-release.mjs';
 
 const commit = 'a'.repeat(40);
 const publicUrl = 'https://cnedwin.github.io/PortedGamesEgret/';
@@ -15,6 +18,44 @@ async function site(t) {
   for (const path of VERIFIED_FILES) await writeFile(join(root, path), 'checked ' + path);
   return root;
 }
+
+test('the Pages archive omits test captures and keeps playable assets and scripts', async t => {
+  const root = await site(t);
+  const included = [
+    'SnowTemple/index.html', 'SnowTemple/assets/title.webp', 'SnowTemple/test/bot.mjs',
+    'SnowTemple/test/evidence/metrics.json', 'SnowTemple/test/fixtures/sample.png',
+    'showcase/media/snowtemple/cover.webp',
+    'JY/data/jy-original.7z',
+  ];
+  const excluded = [
+    'SnowTemple/test/baseline/title.png', 'SnowTemple/test/evidence/device.jpg',
+    'Other/test/visual-comparison/detail.webp', 'Other/test/native-battle-evidence/battle.jpeg',
+  ];
+  for (const path of [...included, ...excluded]) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), path);
+  }
+  const git = (...args) => execFileSync('git', args, { cwd: root });
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+    '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fixture');
+  const sha = git('rev-parse', 'HEAD').toString().trim();
+  const archive = git(...siteArchiveArgs(sha));
+  const contents = new Set(execFileSync('tar', ['-tf', '-'], { input: archive }).toString().trim().split('\n'));
+  for (const path of included) assert.ok(contents.has(path), path);
+  for (const path of excluded) assert.ok(!contents.has(path), path);
+});
+
+test('the Pages limit checks the total file bytes in the staged archive', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'egret-pages-size-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'game'));
+  await writeFile(join(root, 'index.html'), 'abc');
+  await writeFile(join(root, 'game', 'model.bin'), Buffer.alloc(5));
+  assert.equal(await checkSiteSize(root, 8), 8);
+  await assert.rejects(checkSiteSize(root, 7), /8 bytes.*7 bytes/);
+});
 
 test('the staged manifest binds a full commit to actual public bytes', async t => {
   const root = await site(t);
