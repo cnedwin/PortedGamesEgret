@@ -39,7 +39,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 Windows Edge / RTX 5090 Laptop / ANGLE D3D11，高画质高模型、1280×800、seed 7，同构图标题、开场、雪路、草料场、登场、首领预警和转阶段：后两类对照采用原有诊断入口，非自然完整游玩；另有正式正常路线 41/41，含原生设置、语言、真实完整胜利、枪谱、重战、倒地复起、读档、守草料场败局及故意拒绝资源后的重试。Node 112/112。SwiftShader 8/8；因画面有意改动，目视核查并重拍唯一 `native-title.png`，第二次复跑差异 0.61%。 · Seven RTX hardware visual captures, with existing diagnostic entrances for boss/rage; separate 41/41 real hardware input acceptance covers the legitimate full chapter and recovery. Node 112/112; SwiftShader opening smoke 8/8; intentional appearance change reviewed before recapturing the native title reference, then 0.61% pixel difference on repeat.
 
-实拍对照 · [PC shots](test/evidence/pc-winter-polish-before-after.jpg) · [PC receipt](test/evidence/pc-winter-polish-receipt.json).
+实拍记录 · [PC receipt](test/evidence/pc-winter-polish-receipt.json).
 
 官方多屏 `verify --screens` 复跑 9 个尺寸 × 标题、设置、开场、雪路、行囊，45/45 零错误零警告（[summary](test/evidence/winter-polish-screen-summary.json)）。RTX 硬件浏览器模拟尺寸和切口，非九台实机；逐张目视复核，安全区内的交互保持可用。极窄竖屏开场的 3D 电影式构图仍可能裁掉角色一侧，属于构图改进点而非控件布局错误。 · Official screen verifier: nine emulated profiles, five states, 45/45 with no warnings or errors. Reviewed screenshots, with narrow portrait cinematic framing still occasionally clipping the side of a character; no control safe-area failure.
 
@@ -57,7 +57,7 @@ Windows Edge / RTX 5090 Laptop / ANGLE D3D11，高画质高模型、1280×800、
 
 长帧峰值 149.3→132.7 ms，超过 50 ms 共 38→31 次（样本时长不同，不证明优化归因）；首次 3D 帧 946.6→1139.7 ms（单次、非公网冷启动，保留该劣化观察，不能推断趋势）。主观画面：新版雪和石层次清晰、暖灯仍清楚，状态文字可读；低模型边缘仍有像素阶梯。未测：内屏、iOS、其他手机、真实人手操作和扬声器主观听感；未测独立 GPU 执行时间。 · Rare long frames remain; counts differ in duration and cannot establish a gain. One local first-3D sample is slower; it is not a network or controlled multi-run startup benchmark. Close-up low-tier edge aliasing remains. No inner-screen, iOS, other handset, human dexterity, speaker listening, or isolated GPU timing measurement in this round.
 
-[手机场景 · Phone scenes](test/evidence/quality-fold7-scenes-before-after.jpg) · [战斗 · Combat](test/evidence/quality-fold7-battle-before-after.jpg) · [结算 · Ending](test/evidence/quality-fold7-ending-before-after.jpg) · [实测收据 · Receipt](test/evidence/quality-physical-fold7-quality-comparison.json).
+[实测收据 · Receipt](test/evidence/quality-physical-fold7-quality-comparison.json).
 
 ## 2026-11-27：原生 UI · Native UI acceptance
 
@@ -79,7 +79,7 @@ Windows Edge / RTX 5090 Laptop / ANGLE D3D11，高画质高模型、1280×800、
 | 884×1104 foldable | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 | 1920×1080 | 0/0 | 0/0 | 0/0 | 0/0 | 0/0 |
 
-E/W = verifier errors/warnings。实测表及截图 · Receipt and inspected contact sheets: [summary](test/evidence/native-screen-summary.json), [title](test/evidence/screens-title.jpg), [settings](test/evidence/screens-settings.jpg), [road](test/evidence/screens-road.jpg)。
+E/W = verifier errors/warnings。[实测汇总 · Verification summary](test/evidence/native-screen-summary.json)。
 
 ### PC 实机 · Physical PC
 
@@ -87,7 +87,7 @@ Windows Edge 158，RTX 5090 Laptop，ANGLE D3D11，1280×800，高画质／高�
 
 首胜前相同 view-update 采样，旧 DOM → 原生 P95（ms）：雪路 4.3→4.4，草料场 4.5→5.3，山门 4.5→5.3，首领一段 7.8→5.4，二段 7.5→7.6。标题就绪 4.144→4.303 s，旧就绪为帧计数、新为语义可操作，非完全相同测点；标题 529 个叠加层更新零提交，静止设置 531 个更新零提交，两段均零纹理上传。结算进入时仍有过场黑边淡出。非严格可归因的 GPU 定时，实际操作、截图取样有差异。 · P95 from comparable first-win World3D view-update observations shown above; title-ready definitions differ. Idle title and settings submit zero overlay frames and no uploads across 529 and 531 steps respectively. Result arrival has the letterbox transition. These are browser observations, not GPU timer results.
 
-[PC comparison](test/evidence/pc-native-menu-before-after.jpg) · [PC receipt](test/evidence/physical-pc-receipt.json)。
+[PC receipt](test/evidence/physical-pc-receipt.json)。
 
 最终正式硬件浏览器验收 `SNOW_HARDWARE=1` 41/41 通过（首次设置 resize 的复合断言失败，增加诊断后同运行时代码完整重跑通过）。正常完整章节，包括设置/雪路/枪谱/结算横竖往返、语言、改键 Esc/Tab、真实重战倒地复起、旧档刷新、独立守草料场败局返回。真实硬件浏览器中的模拟双触点越界和取消也通过；拒绝 optional hero GLB（HTTP503）保留原 fallback，拒绝必需 scene pack（HTTP503）显示具名原生 Retry，真实点击重新加载，五个角色恢复，正常流程零错误。 · The final hardware acceptance passed all 41 checks. The first composite resize assertion failed; a retry with diagnostics and unchanged runtime passed the entire route. The actual PC scene, rotations, inputs, victory/revival/save and genuine yard loss pass. The PC browser's two-contact emulation is not a mobile device. Real intentional HTTP503 responses separately verify the optional hero fallback, required scene-pack Retry, fresh reload and five recovered roles.
 
@@ -124,7 +124,7 @@ Galaxy Z Fold7 Android 17 Chrome 157，外屏横放873×325及竖放411×813 CSS
 
 新标题叠加层 485 次更新/0 次提交，草料场 544 次更新/340 次提交；初始电池温度 32.1°C，相同；结束 32.1/32.3°C（非 GPU 温度）。此较短同场低开销对照不支持把整章较大的 P95 差异直接归结为原生 UI；仍有小幅 view 回调间隔开销，保留原生绘制清晰度。未做同条件完整首领战 A/B 或 GPU fence 测定。 · The native title has 485 updates and zero submissions; the yard has 544 updates and 340 submissions. Identical starting battery temperature, ending 32.1/32.3°C; not a GPU sensor. This smaller controlled test does not establish the native UI as the entire cause of larger full-run differences. Modest callback-phase jitter remains; visual density is retained. A matched complete boss fight and GPU fence measurement remain untested.
 
-[Fold7 comparison](test/evidence/fold7-native-before-after.jpg) · [portrait](test/evidence/fold7-native-portrait.jpg) · [device receipt](test/evidence/physical-fold7-receipt.json) · [low-overhead A/B](test/evidence/physical-fold7-cadence-ab.json)。
+[device receipt](test/evidence/physical-fold7-receipt.json) · [low-overhead A/B](test/evidence/physical-fold7-cadence-ab.json)。
 
 启动图由旧页面 `as=image` 预加载改为匹配原生纹理 fetch 的 `as=fetch crossorigin=anonymous`。同一台 PC 两次新浏览器上下文：原版迁移候选出现 image+fetch 两个请求通知及一次未使用 preload 警告；新声明仅一个请求、零该警告，原图编码47,538 B，标题正常、无游戏错误。请求通知数不等于两次完整网络字节。 · Match the native loader's fetch preload instead of the old image preload. In two fresh contexts the previous candidate emitted image and fetch request events plus the unused-preload warning; the corrected declaration produces one request and no warning, identical 47,538-byte content, healthy title. Request events do not prove two full transfers.
 

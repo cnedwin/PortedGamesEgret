@@ -272,8 +272,6 @@ Windows Chromium / ANGLE SwiftShader Vulkan，1280×800 CSS px，自动质量选
 
 自动软件专用预算由 `createDynamicResolution3D` 管理，低档 3D 的范围 0.34…0.50，原生输入及 UI 纹理仍保持 2 倍密度；实际硬件或明确手动选择质量继续使用既有动态范围。截图显示纯软件专用 3D 地形/城池细节确实更柔、更低分辨率，不是等视觉质量的性能优化，不降低正常硬件效果。候选试验的同预算可选地面 shader guard 为 p95 41.7 ms、112 个间隔，未见可确认收益，因此保留原着色程序。**F1 桌面软件 p95≤16.7 ms 仍未通过**；不能把软件数字当真机 GPU 数据或用早期不同条件基线宣称消除卡顿。 / Only automatically selected software rendering receives a tighter native dynamic-resolution range; native UI remains density 2. The screenshots show intentionally softer 3D scenery on software, not an equal-visual-quality optimization. Hardware and explicit quality selections retain their ordinary range. The small guarded shader variant yielded 41.7 ms p95 with 112 intervals, no proven benefit, so the original shader remains. **The 16.7 ms software F1 requirement still fails.** This is neither hardware GPU performance nor a universal elimination of stutter.
 
-对照图：[软件标题改前 · Before](test/native-performance-evidence/software-title-before.jpg) · [自动软件预算 · Automatic budget](test/native-performance-evidence/software-title-automatic.jpg)，均保留 1280×800 原始截图尺寸。 / Original-size visual review copies.
-
 ### 同一 Play 时钟与原生文字调度 · Same-clock host and native text pacing
 
 六次独立本地冷启动实际 Windows Edge / ANGLE D3D11 NVIDIA RTX 5090 Laptop GPU，高画质 1280×720，固定 reduced-motion、关闭网络/磁盘着色器缓存及 Service Worker；每次相同源文件指纹、同引擎。独立排除地形 Worker/首城准备以隔离宿主。A 立即提交、无文字预算；B 原生 `afterFrame + deferRender`、无文字预算；C **立即提交**、仅实际上下文 4 ms 文字预算。并非 C 同时启用两项。 / Six fresh real-hardware browser processes; identical measured source and explicit high quality. Terrain worker and city preparation are disabled for isolation. A immediate/none, B native deferred/none, C **immediate with text pacing only**. Final combined defaults are a separate candidate.
@@ -290,8 +288,6 @@ Windows Chromium / ANGLE SwiftShader Vulkan，1280×800 CSS px，自动质量选
 平原、洛阳、稳态标题和南皮布阵各约三秒，共 24 窗口：p95 均 4.2–4.3 ms、最大 25.0 ms、0 个 >50 ms；每窗口约 650–724 次已接受 World3D 帧。实际 RTX 路线每回调最多一次 3D 绘制，未自然出现可合并的追帧；B 的 updateMs 降低体现渲染 CPU 工作转入 afterFrameMs，不是 GPU 加速。每次 A/B/C 只抓到两个地图文字（城名/印章），2/2 均安装、无中止，无高密度标牌提速证据。冷启动数字含清除缓存/着色程序准备且只有两次各模式，不宣称显著的标题优化或和公开 CDN 数据直接比较。 / Across 24 ~3 s windows, p95 remained 4.2–4.3 ms, max25.0, no >50 ms. This hardware did not naturally need multiple catch-up World3D draws in one browser turn. Render work moving from update into afterFrame is not GPU speedup. Only two captured marker text revisions per trial reached 2/2; no dense-label workload proof. Cold times with disabled disk/cache and two trials per mode are not directly comparable to public-network or warm measurements. Actual GPU execution/presentation were not measured.
 
 原生 `onFrameTiming` 两个观察者记录 CPU 阶段，共用 performance time origin，不能相加重叠的 Play/World3D 开销。独立受控时钟试验确认多次更新合并一次提交并保留首个/暂停/取消语义。候选最后选择启用同一时钟的 2D-first 与仅空闲天下图 4 ms 原生文字预算；标题/开局/模态/选中城池/战场及演武均禁用该文字预算，保留独立关闭开关。组合默认值另作完整设备回归。 / Independent native timing callbacks observe overlapping CPU phases; do not sum their totals. A controlled-clock fixture verified coalescing and first-frame/pause/cancellation. Candidate combined policy uses 2D-first and contextual native text pacing only on idle realm, with title/setup/modal/selection/battle/trial excluded; both have independent opt-outs. Final combined device route is separate.
-
-实际显卡截图：[A 即时标题 · Immediate](test/native-performance-evidence/pc-host-immediate-title.jpg) · [B 延迟同钟 · Deferred](test/native-performance-evidence/pc-host-defer-title.jpg)；[A 平原字牌 · Baseline label](test/native-performance-evidence/pc-label-before.jpg) · [C 仅文字调度 · Text pacing](test/native-performance-evidence/pc-label-budget.jpg)。动态水面可有差异，未声称逐像素相同。 / Matched hardware review screenshots, not pixel identity evidence.
 
 ### 原生文字与键盘 · Native text and keyboard
 
@@ -323,14 +319,14 @@ Windows 实际 Edge / RTX 5090 Laptop / ANGLE D3D11，显式 low、1280×800、�
 
 Worker 并非所有地点都更快：首个详细地区地形就绪反而延后，襄阳短窗由 66.0→13.8/13.7 ms，初始完整地形仍约 4.7–4.8 秒。与 B 相比 C 首次详细城池出现延后洛阳 20.0 ms、襄阳 8.8 ms（原代理始终可见）；样本没有证明缓存准备带来额外 p95 收益，保留其作为可独立关闭的引擎能力演示。早期不同宿主默认的过期队列曾为 114.5–159.4 ms，终版短至 65.7–68.7 ms，不能把非同条件数字写成因果加速。着色程序 `preparePrograms` 仅做过草案验证，没有在生产启用或把等待移到点开始之后。 / Worker improves some synchronous spikes, not every location; initial complete terrain stays near 4.7–4.8 s. Native city preparation keeps the existing proxy but adds ~20.0/8.8 ms before detail at the two targets. One sample does not establish an additional p95 gain, so it remains an independently disableable demonstration of the supported API. Preliminary backlog runs used different host defaults and are not a causal comparison. No production program prewarm or wait shifted to game entry.
 
-同机位实际画面：洛阳 [A 同步采样 · Sync](test/native-performance-evidence/pc-terrain-sync.jpg) · [C Worker/几何准备 · Worker/preparation](test/native-performance-evidence/pc-terrain-worker-prepared.jpg)，襄阳 [A 同步 · Sync](test/native-performance-evidence/pc-xiangyang-sync.jpg) · [C Worker/准备 · Worker/preparation](test/native-performance-evidence/pc-xiangyang-worker-prepared.jpg)。地形采样/原生几何指纹一致，不把动态整帧画面声称为像素一致。 / Matched-camera actual PC images; deterministic sampled/mesh fingerprints are equal, not a whole-frame equality claim.
+同机位测试中，地形采样与原生几何指纹一致。动态帧可有像素差异。 / Terrain sample and mesh fingerprints matched at the fixed PC camera. Dynamic frames can differ.
 
 ### 最短横屏定位与实体手机 · Short-landscape Locate and physical Fold7 (interim)
 
 - 实际 PC RTX 873×325 窗口专项 **6/6**，定位后原选中单位可见，暂停时间、单位、选择及 HUD 触控范围不变；无错误。不是实体旋转。 / Actual PC viewport regression **6/6** confirms the selected unit remains visible after Locate, preserving paused time and original selection. Not a handset rotation test.
 - 三星 Galaxy Z Fold7 实体外屏，Android 17 / Chrome158 / Adreno830，中画质，实际 873×325／411×813 CSS px，中画质，36 个候选文件指纹、8 项恢复、零错误。第四批公开同路线是 5→3→定位 0→俯视 3 个名牌；第五批本地此候选 5→3→定位 3（选中完整名牌、仍原镜头距离 45）→俯视 3。实际野战回放拖到 6.061/7.9 并读战报，短横屏绘制棋盘仍约 200 CSS px，缩放行需滚动。 / Physical Fold7 cover-screen candidate passes all 36 tested hashes/eight restoration receipts and no errors. Published B4 yielded 5→3→Locate0→Overview3 plates; B5 local yields 5→3→Locate3 including the selected full plate at the same original camera distance 45→Overview3. Touch replay seek/report still work, while short-landscape replay board sizing remains a limitation.
 - 此候选为最后地形过期队列修改前的真机快照，约 5 秒三窗（标题/进行中南皮/暂停野战）n=302/302/303，p95/max 均 16.7 ms、无 >50；本地单次就绪 1.924 s 不与旧公开 11.651 s 归为同网络对照。最终原始软件功能路线后来单独通过；没有重跑完整 390 秒南皮或完成整场野战。 / This handset route predates the final terrain-retirement changes. Three ~5 s browser RAF samples have n=302/302/303 and p95/max 16.7 ms, none >50. Its local 1.924 s title is not directly comparable with the published 11.651 s network run. Final software functional acceptance followed separately; neither full Nanpi nor a full field battle was repeated here.
-- 手机对照（实际外屏）：[B4 公开定位 · Before](test/native-performance-evidence/fold7-public-b4-locate.jpg) · [B5 定位可见 · After](test/native-performance-evidence/fold7-b5-locate.jpg) · [野战回放 · Replay](test/native-performance-evidence/fold7-b5-replay.jpg)。 / Physical screenshots, contrasting real public B4 and local B5 Locate; the replay viewport remains compact.
+- [实体外屏野战回放 · Physical cover-screen replay](test/native-performance-evidence/fold7-b5-replay.jpg)。
 - 最后地形版本后另一次 Fold7 英文重点路径：39 个实际文件指纹、8 项环境恢复、零报错；实际横竖切换保留同一宿主。英文标题真实 canvas `aria-label` 本地化，极短横屏 `Campaign paused` 两行清楚、Dismiss 69.67×44 CSS px；归城/关闭城务后原平原名牌由不可见恢复 138×44 CSS px（安全区顶栏下），实际点名牌和单独点 3D 城池均选择原地点。先前设备地形路线的过期 Worker 任务 0→8→15、真实 ready/pending=0 与本次最后名牌修正是两次独立记录，不合称同一个成功路径；最后资源失败处理在软件浏览器独立通过，未在该设备重新实测。 / A separate physical English follow-up after terrain changes matched 39 loaded fingerprints, eight restoration checks and zero errors, retaining the live host on rotation. The canvas name is localized, two-line coach fits and its actual Dismiss measures 69.67×44 CSS px. Returning home restores the previously absent Pingyuan plate (138×44 CSS px below the top bar); actual native plate and separate 3D city taps select the same place. Earlier worker-retirement and later marker-fix receipts remain separate, not one fabricated complete route. Final asset-failure recovery passes separately in the software browser, not again on the handset.
 
 [实体 Fold7 英文提示 · English coach](test/native-performance-evidence/fold7-english-coach.jpg) · [实体 Fold7 平原名牌 · Home nameplate](test/native-performance-evidence/fold7-home-nameplate.jpg)。两张来自后期 39 指纹的同一重点路线，不是早期 36 指纹路线。 / Both are from the later 39-fingerprint focused route, not the earlier 36-fingerprint run.
@@ -430,18 +426,9 @@ Worker 并非所有地点都更快：首个详细地区地形就绪反而延后�
 | 南皮演武 · Nanpi trial | 301 | 16.7 / 33.2 | 0 |
 | 野战演武（暂停） · Field trial (paused) | 303 | 16.7 / 16.7 | 0 |
 
-### 实际画面 · Evidence captures
+### 画面检查 · Visual checks
 
-以下 JPEG 为原始截图同尺寸审阅副本，无裁剪。各路线与候选时点分开： / All JPEG review copies retain the original capture dimensions, uncropped; each comes from its identified route and candidate revision.
-
-| 证据 · Evidence | 原图路径对应 · Capture |
-|---|---|
-| 软件固定战场参考与新版 · Software battle reference/native | [旧版 · Before](test/native-battle-evidence/software-before-battle.jpg) · [最终新版 · Final native](test/native-battle-evidence/software-native-battle.jpg) |
-| 实际 PC 标牌与反馈 · Hardware plates and feedback | [布阵 · Deployment](test/native-battle-evidence/pc-native-deploy.jpg) · [实战反馈 · Live feedback](test/native-battle-evidence/pc-live-effects.jpg) |
-| 实际 PC 英文竖屏配置（非手机） · PC English portrait emulation | [英文布阵 · English deployment](test/native-battle-evidence/pc-en-portrait-emulation.jpg) |
-| 软件正常演武 · Software sandbox R4 | [结算 · Result](test/native-battle-evidence/software-sandbox-result.jpg) · [战报 · Report](test/native-battle-evidence/software-sandbox-report.jpg) · [回放 · Replay](test/native-battle-evidence/software-sandbox-replay.jpg) |
-| 实体 Fold7 外屏 · Physical Fold7 cover display | [南皮竖屏布阵 · Nanpi portrait](test/native-battle-evidence/fold7-nanpi-deploy.jpg) · [南皮结算 · Result](test/native-battle-evidence/fold7-nanpi-result.jpg) · [南皮拖动回放 · Replay seek](test/native-battle-evidence/fold7-nanpi-replay.jpg) · [野战竖屏布阵 · Field deployment](test/native-battle-evidence/fold7-sandbox-deploy.jpg) |
-| 最后实体 Fold7 R2 专项 · Final targeted physical route | [转屏自动取景 · Auto-frame](test/native-battle-evidence/fold7-final-rotated.jpg) · [定位遮挡限制 · Locate limitation](test/native-battle-evidence/fold7-final-locate-limited.jpg) · [野战回放 · Field replay](test/native-battle-evidence/fold7-final-field-replay.jpg) |
+新旧战场参考、原生布阵、名牌、战报及回放均已在各自配置中复核。Fold7 外屏另检查了南皮演武、转屏自动取景和定位遮挡。 · The matched battle views, native deployment, nameplates, reports and replays were reviewed under each recorded profile. The physical Fold7 cover-screen route also covered Nanpi, rotation framing and locate occlusion.
 
 ## 原生界面第三批 · Native interface batch three (2026-11-28–29)
 
@@ -484,19 +471,9 @@ Worker 并非所有地点都更快：首个详细地区地形就绪反而延后�
 - 126 张检查点原图均已通过独立汇总视觉复看（18 张适配缩放、未裁剪接触表）。所有屏幕未见操作按钮或固定底栏进入模拟刘海遮挡区；首月提示、城池与小地图各占独立区域。极短横屏 873×325 的科技树节点与武将列表要向下滚动才能见到，出征先显示第一位武将；固定返回/取消/出征仍可见。第二批遗留 873×325 标题语言切换时的滚动位置可裁掉部分第一个入口；桌面/平板英文标题尾注位于初始滚动视口之外。短剧情和记录模态仍有较多空白。这些是实际看图所得的体验限制，不是自动布局失效。 / All 126 checkpoint images were visually reviewed via 18 uncropped fit-only contact sheets. No actionable controls or fixed footers intruded into simulated notches; the coach, city sheet and minimap occupy separate regions. The shortest landscape view (873×325) requires scrolling to reach invention and officer rows and initially exposes only the top muster officer; fixed Back/Cancel/Muster controls remain visible. The batch-two language-switch title clipping remains in that viewport, English title attribution lies below the initial desktop/tablet viewport, and short story/chronicle dialogs contain excess blank space. These are observed UX caveats, distinct from layout-verifier failures.
 - 18 张实体 Fold7 画面复看确认首月引导、选择城市与四类城务标签、三类原生长列表滚动；近看部分小字号仍有轻微光栅阶梯。 / Review of all 18 physical-device captures corroborates the guide, picked city, four city tabs and three long-list scroll paths; some small native glyph edges remain visibly stepped at close inspection.
 
-### 实际画面 · Actual captures
+### 画面检查 · Visual checks
 
-下表来自本地候选的 Windows 硬件浏览器测试。JPEG 是未经缩放或裁剪的审阅副本；PC 竖屏图来自窗口配置，**不是 Fold7 真机**。 / These JPEG review copies retain the original screenshot dimensions and are not pixel-assertion references. The PC portrait example is a viewport configuration, **not a physical Fold7**.
-
-| 对话框路线 R4 · Dialog route | 地图路线 R1 · Map route |
-|---|---|
-| [桃园结义 · Story](test/native-realm-evidence/pc-story.jpg) | [原生城池面板/名牌 · City sheet/plate](test/native-realm-evidence/pc-city-marker.jpg) |
-| [名册搜索 · Roster search](test/native-realm-evidence/pc-officer-search.jpg) | [出征选择 · Muster](test/native-realm-evidence/pc-muster.jpg) |
-| [武将详情 · Dossier](test/native-realm-evidence/pc-officer-dossier.jpg) | [原生军团面板/名牌 · Army sheet/plate](test/native-realm-evidence/pc-army-marker.jpg) |
-| [科技树 · Invention graph](test/native-realm-evidence/pc-tech-tree.jpg) | [PC 竖屏配置 · PC portrait emulation](test/native-realm-evidence/pc-portrait-emulation.jpg) |
-| [演义树 · Tale graph](test/native-realm-evidence/pc-tale-tree.jpg) | — |
-
-实体 Fold7 外屏（原图 1080×2283 px，竖屏 411×813 CSS px）：[首月引导 · Coach](test/native-realm-evidence/fold7-first-month.jpg)、[城务政令 · City orders](test/native-realm-evidence/fold7-city-orders.jpg)、[科技树滚动 · Scrolled inventions](test/native-realm-evidence/fold7-tech-scrolled.jpg)、[手势后地图 · Map after gestures](test/native-realm-evidence/fold7-map-portrait.jpg)。 / Physical Fold7 cover-display screenshots, kept at the original physical dimensions; these four are actual device captures rather than the PC emulated portrait example above.
+Windows 硬件浏览器核对了对话框与地图路线，包括城池与军团名牌、出征选择及竖屏窗口配置。实体 Fold7 外屏在 411×813 CSS 像素竖屏下另核对首月引导、城务政令、科技树滚动和地图手势。 · The PC browser covered dialogs, map markers, muster and portrait viewport emulation. The physical Fold7 cover display separately covered the coach, city orders, invention scrolling and map gestures in portrait.
 
 目前没有第三批同机位性能对照、公开端完整实机复测、实体内屏/完整手机战役或长时间高负载结论。官方多屏 R2 和实体外屏路线早于最后一次原生确认/通知/提示微调；其后另有最终软件 R5 54/54 和 PC 隔离确认 4/4，但尚未在同一手机或全部配置重复最后变更。第二批的性能和真机数据仍单独保留，不挪用为第三批结果。 / Batch-three matched performance, full public-device retest, physical inner display/full mobile campaign and sustained high-load results remain unmeasured. The official screen matrix and physical-device route precede the last confirmation/badge/hint polish. Final software R5 (54/54) and isolated PC confirmation (4/4) followed, but the last changes have not been repeated across all profiles or on the same phone. Batch-two figures below remain separate evidence.
 
@@ -520,11 +497,7 @@ Worker 并非所有地点都更快：首个详细地区地形就绪反而延后�
 
 各样本 p50 为 4.2 ms，>50 ms 的间隔均为 0，零浏览器错误。**冷启动仍需优化**：旧标题 ready 1,667.2 ms → 新版 title ready 且原生按钮可用 3,003.4 ms；进入天下图 ready 847.8 → 997.5 ms。各一次；新标题多一道实际原生控件就绪检查，未归因网络、资源、UI 或 GPU，不以此判断稳态改善或引擎回退。 / Both versions have 4.2 ms p50, zero >50 ms intervals and zero browser errors in the settled samples. Single cold runs show the additional title readiness wait (1,667.2 → 3,003.4 ms) and realm readiness (847.8 → 997.5 ms); the native title additionally awaits its real button. Further phase attribution is needed.
 
-| PC 实际截图 · PC hardware images | 旧界面 · Before | 原生界面 · Native |
-|---|---|---|
-| 标题 · Title | [before](test/native-shell-evidence/pc-before-title.jpg) | [native](test/native-shell-evidence/pc-native-title.jpg) |
-| 平原 · Pingyuan | [before](test/native-shell-evidence/pc-before-pingyuan.jpg) | [native](test/native-shell-evidence/pc-native-pingyuan.jpg) |
-| 南皮演武 · Nanpi deployment | [before](test/native-shell-evidence/pc-before-nanpi-deploy.jpg) | [native](test/native-shell-evidence/pc-native-nanpi-deploy.jpg) |
+标题、平原和南皮演武均复核了两版的 PC 实拍画面。 · PC captures of the title, Pingyuan and Nanpi deployment were reviewed for both revisions.
 
 ### 三星实机 · Physical Galaxy Z Fold7
 
@@ -541,7 +514,7 @@ Worker 并非所有地点都更快：首个详细地区地形就绪反而延后�
 
 上述均为浏览器帧间隔，约 60 Hz，并非 GPU 耗时或高负载战斗。B2 本地冷启动 2,252 ms（另两次 2,083/3,468），B1 公开 CDN 6,348/7,126 ms；网络和传输不同，不作为提速证据。 / These are browser frame intervals, not GPU times or high-load fights. B2 local cold starts and B1 public CDN cold starts are different transports and not evidence of speedup.
 
-实际截图 · Physical images: [设置竖屏 / portrait settings](test/native-shell-evidence/fold7-settings-portrait.jpg) · [开局竖屏 / campaign setup](test/native-shell-evidence/fold7-campaign-portrait.jpg) · [首月提示滚动 / scrolled guide](test/native-shell-evidence/fold7-first-month-scrolled.jpg) · [地图竖屏 / portrait map](test/native-shell-evidence/fold7-map-portrait.jpg). 功能路线截图 · Browser route images: [武将登录 / registered officer](test/native-shell-evidence/registered-officer.jpg) · [自建势力 / custom founding](test/native-shell-evidence/custom-founding.jpg).
+实体机复核了竖屏设置、开局、首月引导滚动与地图。浏览器另复核了武将登录和自建势力。 · Physical-device checks covered portrait settings, setup, coach scrolling and the map. Browser checks separately covered officer registration and custom-banner setup.
 
 **限制 · Limits:** 原生文字边缘在外屏仍略有阶梯，短横屏首月提示与旧城池面板边缘仍小幅重叠（可关闭提示）；其余城池/剧情/战斗等业务 UI 暂留旧版。未测试物理 Fold7 内屏、手机英文切换、完整手机战役、长时间密集战斗、人的扬声器主观听感或实体 iPhone。本节是候选的本地验收，不代替 GitHub Pages 发布后验证。 / Mild native text stair-stepping and a small guide/legacy-city overlap remain. The inner display, physical iPhone, mobile English switch, full mobile campaign, sustained battle load and human speaker listening were not covered. This is local candidate acceptance, not post-deployment verification.
 
@@ -563,13 +536,13 @@ Worker 并非所有地点都更快：首个详细地区地形就绪反而延后�
 
 | 同显卡旧版/新版截图 · Hardware before/after | 任一 RGB 通道差 >40 的像素比例 · Changed pixels |
 |---|---:|
-| [标题 before](test/engine-refresh-7fb371ac/before-title.jpg) · [after](test/engine-refresh-7fb371ac/after-title.jpg) | 0.00857% |
-| [设置 before](test/engine-refresh-7fb371ac/before-settings.jpg) · [after](test/engine-refresh-7fb371ac/after-settings.jpg) | 0.00011% |
-| [城池 before](test/engine-refresh-7fb371ac/before-world-city.jpg) · [after](test/engine-refresh-7fb371ac/after-world-city.jpg) | 0.00553% |
-| [战场 before](test/engine-refresh-7fb371ac/before-battle.jpg) · [after](test/engine-refresh-7fb371ac/after-battle.jpg) | 0.05024% |
-| [竖屏 PC 模拟 before](test/engine-refresh-7fb371ac/before-portrait-city-emulation.jpg) · [after](test/engine-refresh-7fb371ac/after-portrait-city-emulation.jpg) | 0.0000% |
+| 标题 · Title | 0.00857% |
+| 设置 · Settings | 0.00011% |
+| 城池 · City | 0.00553% |
+| 战场 · Battle | 0.05024% |
+| 竖屏 PC 模拟 · Portrait emulation | 0.0000% |
 
-对比在未压缩的原始 PNG 上完成；链接为审阅用 JPEG，不是正式截图断言基线。 / Pixel checks use the original uncompressed PNGs; linked JPEG copies are for inspection, not the assertion baselines.
+对比使用当时未压缩的原始 PNG。 / Pixel checks used the original uncompressed PNG captures.
 未运行：实体手机/平板（本批）、Safari/Firefox/读屏/真手柄、多屏 UI 用例、完整真人战役。 / Not run for this batch: physical phone/tablet, Safari/Firefox, screen reader, physical controller, full multi-screen UI cases, complete human campaign.
 
 ## iPhone 配置的 World3D 首场景追加验收 · WebKit first-world-scene check

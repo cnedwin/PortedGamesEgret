@@ -44,8 +44,6 @@ At game revision `0dffc0b` (#338), 84 Node tests and 16 headless Edge Chromium c
 
 白鹭 7.2.1，WebGL2。35 项 Node 测试通过，引擎检查零错误、零警告。Chromium 触屏窗口 400 × 860，SwiftShader 软件渲染下通过 12 项流程检查。封面题签实际加载、封面下方的 World3D 暂停、人物小像转身与返回、双指缩放、双指取消画桥、错印重试、收卷重开均通过。软件渲染只作为功能回归，另存 [浏览器采样](test/evidence/huizhou-browser/profile.json)。
 
-[题签](https://github.com/cnedwin/PortedGamesEgret/blob/05fa233b90bcdb6daf2e23f5b11c0bce537a1ace/OneScroll/test/evidence/huizhou-browser/01-title.png) · [落笔预览](test/evidence/huizhou-browser/08-ink-preview.png) · [印坊街口](test/evidence/huizhou-browser/04-workshop.png) · [错版](test/evidence/huizhou-browser/05-offset-print.png) · [石坊](test/evidence/huizhou-browser/06-stone-arch.png)
-
 ### iPhone 15 Pro Max
 
 在 iOS 27.2.1 Safari 竖屏 430 × 775 下，以系统触摸自动化走完 31 个检查点，含小像旋转、拾倒影笺、手绘栈桥、过桥、毛豆腐翻面分享、错印、滑动转版、套印开路、穿过石坊和渡工落款。36 组操作记录均有可信的负数触点 ID。没有资源请求错误。真机用加减按钮缩放。双指由 Chromium 模拟触屏验证，真机双指仍待单独验证。
@@ -61,8 +59,6 @@ At game revision `0dffc0b` (#338), 84 Node tests and 16 headless Edge Chromium c
 
 录制、截图和切换场景期间存在长帧。表中间隔来自 Play 帧时钟，不能据此声称全程稳定 60 帧。World3D 提交计时仅覆盖主渲染调用，不含独立镜面预绘和 GPU 完成时间。静态题签加载后暂停被遮挡的 3D 视图，开始页读数单列于原始数据。
 
-[真机封面](test/evidence/huizhou-iphone/01a-title.jpg) · [人物](test/evidence/huizhou-iphone/01p-portrait.jpg) · [水亭门](test/evidence/huizhou-iphone/02-bridge.jpg) · [许国石坊与印坊](test/evidence/huizhou-iphone/03b-workshop.jpg) · [书屋](test/evidence/huizhou-iphone/04e-temple.jpg) · [收卷](test/evidence/huizhou-iphone/05-ending.jpg)
-
 [真机性能](test/evidence/huizhou-iphone/profile.json) · [流程与视频校验值](test/evidence/huizhou-iphone/receipt.json) · [手机清理凭据](test/evidence/huizhou-iphone/cleanup.json)
 
 ## 后续验证
@@ -77,20 +73,18 @@ At game revision `0dffc0b` (#338), 84 Node tests and 16 headless Edge Chromium c
 
 - Chromium / SwiftShader，400×860 CSS 像素，设备模拟触屏。标题启动、浮动摇杆移动与松手归零、双指缩放、落笔成桥、过桥进徽州、毛豆腐摊、错印并重试、南孔收卷重开均通过。HTTP 与控制台错误为 0。
 - 847 个游戏更新间隔，中位数 16.7 ms，P95 16.8 ms。这组数字来自该次浏览器录制，可用于同环境回归对照。
-- 运行截图 [开始页](test/evidence/01-title.png) · [开桥](test/evidence/02-bridge.png) · [套印错位](test/evidence/03-offset-print.png) · [收卷](test/evidence/04-ending.png)
 
 ### 2026-12-11 · iPhone Safari
 
 - iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2，竖屏 430×775 CSS 像素。真机自动点选「展开游记」，浮动摇杆走至岸边，再点「落笔」。三次操作都经系统产生可信触摸，记录到 Safari 的负数触点，桥完整展开。零 HTTP 资源错误。
 - 落笔后的 109 个游戏更新间隔，中位数与 P95 均为 17 ms，最大 100 ms，记录 17 次 World3D 绘制调用。这是第一段场景的短采样。
 - 真机验收覆盖开场、移动和开桥，双指缩放与其余章节由浏览器验收覆盖。测试页已关闭，经标签页清单复核。原有页面和原本竖屏方向保留。
-- [开桥截图](test/evidence/iphone-safari-bridge.png) · [验收与清理记录](test/evidence/iphone-safari.json)
+- [验收与清理记录](test/evidence/iphone-safari.json)
 
 ### 2026-12-11 · 参赛首章浏览器复验
 
 - Chromium / SwiftShader，400×860 CSS 像素，模拟触屏。10 项端到端检查通过，9 项 Node 测试通过。封绘、详细铁鏊模型、浮动摇杆、双指缩放、分区声音、煎豆腐、两色套印、南孔收卷与重新开始均覆盖，HTTP 与控制台错误为 0。
 - [分区性能数据](test/evidence/contest-browser/profile.json) 同时记录 Play 帧间隔和 World3D CPU 提交时间。软件渲染结果可作为同环境回归基准。它们与 GPU 计时及真机结果分列。
-- [封面](test/evidence/contest-browser/01-title.png) · [水亭门](test/evidence/contest-browser/02-bridge.png) · [印坊](test/evidence/contest-browser/04-workshop.png) · [套印](test/evidence/contest-browser/05-offset-print.png) · [许国石坊](test/evidence/contest-browser/06-stone-arch.png)
 
 ### 2026-12-11 · 参赛首章 iPhone 录屏验收
 
