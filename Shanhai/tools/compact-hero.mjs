@@ -50,10 +50,7 @@ function repack(bytes,encoder){
     let chunk=bin.subarray(offset,offset+source.byteLength);
     assert.equal(chunk.length,source.byteLength);
     if(spec){
-      // Node Buffer.slice aliases its source. Use Uint8Array semantics so
-      // the decoder's working tail cannot modify the compressed file.
-      const stream=new Uint8Array(chunk.buffer,chunk.byteOffset,chunk.length);
-      chunk=decodeMeshopt3D(stream,spec.count,spec.byteStride,spec.mode,spec.filter);
+      chunk=decodeMeshopt3D(chunk,spec.count,spec.byteStride,spec.mode,spec.filter);
       assert.equal(chunk.length,view.byteLength);
       delete view.extensions;
     }

@@ -4,7 +4,7 @@ export const SAMPLE_RATE = 22050;
 const TAU = 2 * Math.PI;
 const SCORE_PHASES = ['ready', 'battle', 'boss'];
 const host = typeof document === 'undefined' ? null : await Promise.all([
-  import('../vendor/engine/dist/web/audio.js'),
+  import('@egret/engine/web/audio'),
   import('@egret/engine/kit')
 ]).then(([audio, kit]) => ({ createAudio: audio.createBrowserAudio, encode: kit.encodeWav }));
 

@@ -151,6 +151,7 @@ export const startupModules = [
   "vendor/engine/dist/web/play/playWidgets.js",
   "vendor/engine/dist/web/play/playSfx.js",
   "vendor/engine/dist/web/play/playMusic.js",
+  "vendor/engine/dist/web/play/playTouchPad.js",
   "play/jyx2/ui/native/screens.mjs",
   "vendor/engine/dist/web/kit.js",
   "vendor/contracts/dist/resources/index.js",

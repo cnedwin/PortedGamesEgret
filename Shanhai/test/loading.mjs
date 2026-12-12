@@ -53,7 +53,7 @@ try{
   await page.evaluate(()=>localStorage.clear());
   await page.unroute('**/creatures/grunt.glb');
   await page.route('**/creatures/grunt.glb',r=>r.abort('failed'));
-  await page.route('**/bundle/chapter.gz',r=>r.abort('failed'));
+  await page.route(/\/bundle\/chapter\.gz(?:\?.*)?$/,r=>r.abort('failed'));
   await page.reload();
   await page.waitForFunction(()=>window.liubo?.read().buttons.retryModels);
   await page.keyboard.press('Enter');

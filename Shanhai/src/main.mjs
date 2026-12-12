@@ -554,7 +554,7 @@ async function run(){
     return false;
   }
   const frameTimes=[],slow=[];
-  let profile=null;
+  let profile=null,sceneTiming=null;
   let driver=null,last=0,frames=0;
   const project=(x,z,y)=>{
     const loc=eye.project(x,z,y);
@@ -679,16 +679,24 @@ async function run(){
         read(){return {ready,title,startUp,active,lens:view.lens,finale,route,records,hunt:s.hunt,...fitting.status,originSlots,entry,volume,conquestReward:s.lastReward?.conquest,trail:s.trail,target:s.target,nextRoom:s.nextRoom,chapter:s.chapter??1,trial:!!expedition,challenge:!!s.challenge,rank:s.rank,returns:s.returns,trophies,awardState,environment:environment.info(),skyReady:environment.sky.ready,creatures:library.info(),panel:panel(),mode:s.mode,phase:s.phase,kills:s.kills,maxChain:s.maxChain,ripostes:s.ripostes,actionTick:s.actionTick,room:s.room,tick:s.tick,player:s.player,
           keys:s.keys,level:levelOf(s.profile),profile:s.profile,runes:s.runes??null,shop,seen:s.seen,power:s.power,depth:s.depth??1,blessing:s.blessing,zoom:eye.zoom,warning:warn,
           buttons:Object.fromEntries(hud.buttons.map(b=>[b.id,hud.page(b)])),contacts:input.touches(),locator:hud.locator,cover:actors.cover,framing:eye.framing,audio:audio.info(),frames,draws:renderer.info.drawCalls,triangles:renderer.info.triangles,low}},
+        lastFrame(){return profile&&{...profile}},
         slowFrames(){return slow.splice(0)},
         timings(){return frameTimes.splice(0)}
       };
     },
+    ...(verify?{measureSharedFrames:true}:{}),
     onFrameTiming:verify?sample=>{
-      if(profile)Object.assign(profile,{overlaySubmit:sample.renderMs,callbackEnd:sample.callbackEndMs,pending:sample.pendingFrames});
+      if(profile)Object.assign(profile,sceneTiming,{overlaySubmit:sample.renderMs,callbackStart:sample.callbackStartMs,
+        callbackEnd:sample.callbackEndMs,pending:sample.pendingFrames,preparation:sample.preparation});
+      sceneTiming=null;
     }:undefined,
     world:()=>({renderer,scene,camera,maxPixelRatio:low?1.1:1.62,updateParticles:false,
       onFrameTiming:verify?sample=>{
-        if(profile)Object.assign(profile,{sceneSubmit:sample.renderMs,sceneUpdate:sample.updateMs});
+        // Play advances the 3D clock before update() starts the current profile.
+        // Group all clock steps with the HUD submitted in that same browser frame.
+        sceneTiming??={sceneStart:sample.callbackStartMs,sceneSubmit:0,sceneUpdate:0};
+        sceneTiming.sceneSubmit+=sample.renderMs;
+        sceneTiming.sceneUpdate+=sample.updateMs;
       }:undefined}),
     update
   });

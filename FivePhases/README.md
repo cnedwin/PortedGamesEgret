@@ -182,6 +182,6 @@ The playable UI is drawn through a single native Egret canvas. The original cove
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `34e9fa8378aec88e5e8ca83a875cad48564562c9`（v7.2.1），由引擎仓库的 `tools/vendor-game.mjs` 复制（入口为 Play、原生 UI、语义树、段落及相关浏览器模块），见 [vendor/SOURCE.md](vendor/SOURCE.md)。2026-11-21 之前的副本没有记录提交号，早于引擎 `66f7c59`。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cd18d281cc5167af27f341c060a6b001edb7a5da`（v7.2.4），由引擎仓库的 `tools/vendor-game.mjs` 复制（入口为 Play、原生 UI、语义树、段落及相关浏览器模块），见 [vendor/SOURCE.md](vendor/SOURCE.md)。2026-11-21 之前的副本没有记录提交号，早于引擎 `66f7c59`。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `34e9fa8378aec88e5e8ca83a875cad48564562c9` (v7.2.1), copied by the engine's `tools/vendor-game.mjs` (Play, UI, semantics, paragraph and related browser entries); see [vendor/SOURCE.md](vendor/SOURCE.md). The copy before 2026-11-21 had no recorded commit and predated engine `66f7c59`.
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cd18d281cc5167af27f341c060a6b001edb7a5da` (v7.2.4), copied by the engine's `tools/vendor-game.mjs` (Play, UI, semantics, paragraph and related browser entries); see [vendor/SOURCE.md](vendor/SOURCE.md). The copy before 2026-11-21 had no recorded commit and predated engine `66f7c59`.

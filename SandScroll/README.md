@@ -151,7 +151,7 @@ Every 20,000 points earn a firecracker, which blows away a circle of sand when s
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 `34e9fa8378aec88e5e8ca83a875cad48564562c9`（v7.2.1，见 `vendor/SOURCE.md`）。 · Engine commit `34e9fa8` (see `vendor/SOURCE.md`).
+- 引擎提交 `cd18d281cc5167af27f341c060a6b001edb7a5da`（v7.2.4，见 `vendor/SOURCE.md`）。 · Engine commit `34e9fa8` (see `vendor/SOURCE.md`).
 - 生成命令（在引擎仓库里）· Made with, in the engine repository:
 
 ```sh

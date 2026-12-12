@@ -1,5 +1,5 @@
 {
-  "revision": "34e9fa8378aec88e5e8ca83a875cad48564562c9",
+  "revision": "cd18d281cc5167af27f341c060a6b001edb7a5da",
   "files": [
     "contracts/dist/ImageData2D.js",
     "contracts/dist/SharedGeometry2D.js",
@@ -203,6 +203,7 @@
     "engine/dist/rendering/world3d/Decal3D.js",
     "engine/dist/rendering/world3d/Dispose3D.js",
     "engine/dist/rendering/world3d/Export3D.js",
+    "engine/dist/rendering/world3d/FootIK3D.js",
     "engine/dist/rendering/world3d/Geometry3D.js",
     "engine/dist/rendering/world3d/GeometryBuilder3D.js",
     "engine/dist/rendering/world3d/Gizmo3D.js",
@@ -336,6 +337,7 @@
     "engine/dist/web/play/playSfx.js",
     "engine/dist/web/play/playText.js",
     "engine/dist/web/play/playTouch.js",
+    "engine/dist/web/play/playTouchPad.js",
     "engine/dist/web/play/playView.js",
     "engine/dist/web/play/playViewParagraph.js",
     "engine/dist/web/play/playWidgets.js",
@@ -393,6 +395,7 @@
     "engine/dist/web/world3d/atmosphere3D.js",
     "engine/dist/web/world3d/canvasFont3D.js",
     "engine/dist/web/world3d/frame3D.js",
+    "engine/dist/web/world3d/frameTrace3D.js",
     "engine/dist/web/world3d/gpuResources3D.js",
     "engine/dist/web/world3d/host3D.js",
     "engine/dist/web/world3d/index.js",
@@ -406,6 +409,7 @@
     "engine/dist/web/world3d/postWebGL23D.js",
     "engine/dist/web/world3d/postWebGPU3D.js",
     "engine/dist/web/world3d/probe3D.js",
+    "engine/dist/web/world3d/regionStream3D.js",
     "engine/dist/web/world3d/shaders3D.js",
     "engine/dist/web/world3d/shared3D.js",
     "engine/dist/web/world3d/stats3D.js",

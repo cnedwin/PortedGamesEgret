@@ -137,6 +137,7 @@
     "vendor/engine/dist/rendering/world3d/Decal3D.js",
     "vendor/engine/dist/rendering/world3d/Dispose3D.js",
     "vendor/engine/dist/rendering/world3d/Export3D.js",
+    "vendor/engine/dist/rendering/world3d/FootIK3D.js",
     "vendor/engine/dist/rendering/world3d/Geometry3D.js",
     "vendor/engine/dist/rendering/world3d/GeometryBuilder3D.js",
     "vendor/engine/dist/rendering/world3d/Gizmo3D.js",
@@ -279,6 +280,7 @@
     "vendor/engine/dist/web/play/playSfx.js",
     "vendor/engine/dist/web/play/playText.js",
     "vendor/engine/dist/web/play/playTouch.js",
+    "vendor/engine/dist/web/play/playTouchPad.js",
     "vendor/engine/dist/web/play/playView.js",
     "vendor/engine/dist/web/play/playViewParagraph.js",
     "vendor/engine/dist/web/play/playWidgets.js",
@@ -337,6 +339,7 @@
     "vendor/engine/dist/web/world3d/atmosphere3D.js",
     "vendor/engine/dist/web/world3d/canvasFont3D.js",
     "vendor/engine/dist/web/world3d/frame3D.js",
+    "vendor/engine/dist/web/world3d/frameTrace3D.js",
     "vendor/engine/dist/web/world3d/gpuResources3D.js",
     "vendor/engine/dist/web/world3d/host3D.js",
     "vendor/engine/dist/web/world3d/loaders3D.js",
@@ -349,6 +352,7 @@
     "vendor/engine/dist/web/world3d/postWebGL23D.js",
     "vendor/engine/dist/web/world3d/postWebGPU3D.js",
     "vendor/engine/dist/web/world3d/probe3D.js",
+    "vendor/engine/dist/web/world3d/regionStream3D.js",
     "vendor/engine/dist/web/world3d/shaders3D.js",
     "vendor/engine/dist/web/world3d/shared3D.js",
     "vendor/engine/dist/web/world3d/stats3D.js",
@@ -436,7 +440,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "b9dda38ed7b0922c2b37a52fed9230c4d76e1020a6df9dcc1fef34f798b5f0a9",
-  "outputSha256": "067f6d42deb772b6429644b1e8ba1812c9d9db2cb488b3a6fa8ebca112036a9d",
-  "bytes": 1819823
+  "sourceSha256": "78e23571688aaa0645b05e5449099f40272b19bb08b797356dcef43eb395748b",
+  "outputSha256": "4865346f213ce09d48621d9baba6f7e143261cce1d8cf1665640480197274737",
+  "bytes": 1822286
 }

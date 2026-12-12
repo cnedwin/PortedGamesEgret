@@ -33,6 +33,14 @@ const alternate={name:'lazy-webgpu',setup(build){
 const build=await esbuild.build({...options,define:{INLINE_MODELS:'false'},plugins:[alternate,...options.plugins]});
 const script=build.outputFiles[0].contents;
 const hash=data=>createHash('sha256').update(data).digest('hex');
+// The normal module and its gzip transport deliver identical JS. Keep both cache keys
+// tied to those bytes, even if only the gzip encoder changes between builds.
+const sha256=hash(script),version=sha256.slice(0,12);
+const html=await readFile('index.html','utf8');
+const page=html.replace(/\.\/bundle\/chapter\.(gz|mjs)(?:\?v=[a-f0-9]+)?(?=')/g,
+  (_,ext)=>'./bundle/chapter.'+ext+'?v='+version);
+for(const ext of ['gz','mjs'])if(!page.includes('./bundle/chapter.'+ext+'?v='+version+"'"))
+  throw Error('Missing launch entry for '+ext);
 const creatureIds=[...species,...collectibleIds];
 const beasts=creatureIds.map(k=>'assets/creatures/'+k+'.glb');
 const inputs=Object.keys(build.metafile.inputs).concat([...beasts,...HERO_FILES,'assets/title.ttf','assets/realms.webp','vendor/importmap.json']).sort();
@@ -46,8 +54,9 @@ const packed=gzipSync(script,{level:9});
 await writeFile('bundle/chapter.gz',packed);
 await writeFile('bundle/manifest.json',JSON.stringify({
   engine:(await readFile('vendor/SOURCE.md','utf8')).match(/commit .([a-f0-9]{40})/)[1],
-  esbuild:esbuild.version,bytes:script.length,packedBytes:packed.byteLength,sha256:hash(script),sources:digest.digest('hex'),inputs
+  esbuild:esbuild.version,bytes:script.length,packedBytes:packed.byteLength,sha256,sources:digest.digest('hex'),inputs
 },null,2)+'\n');
+if(page!==html)await writeFile('index.html',page);
 console.log('Bundled',inputs.length,'inputs into',script.length,'bytes');
 const target=process.argv.find(s=>s.startsWith('--standalone='))?.slice(13);
 if(target){

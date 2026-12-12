@@ -1,5 +1,5 @@
 // Independently mix the score and the action. Music transitions use the engine's own crossfade.
-import { createBrowserAudio } from '../vendor/engine/dist/web/audio.js';
+import { createBrowserAudio } from '@egret/engine/web/audio';
 import { renderWavs } from './audio-synth.mjs';
 
 const MOODS = { title: .66, battle: .65, boss: .64, market: .62 };

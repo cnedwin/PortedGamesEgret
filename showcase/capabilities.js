@@ -1,6 +1,6 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "34e9fa8378aec88e5e8ca83a875cad48564562c9",
+ "commit": "cd18d281cc5167af27f341c060a6b001edb7a5da",
  "games": [
   "CanalWatch",
   "FengshenChronicle",
@@ -1102,6 +1102,10 @@ export const MATRIX = {
    "label": "@egret/engine/web/audio",
    "games": [
     {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/sound.mjs"
+    },
+    {
      "game": "FiveRegiments",
      "file": "FiveRegiments/src/audio.mjs"
     },
@@ -1134,6 +1138,10 @@ export const MATRIX = {
      "file": "MechanismCity/src/audio/sound.mjs"
     },
     {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/sound.mjs"
+    },
+    {
      "game": "NightWardens",
      "file": "NightWardens/src/audio/sound.mjs"
     },
@@ -1148,6 +1156,10 @@ export const MATRIX = {
     {
      "game": "OperaDrums",
      "file": "OperaDrums/src/audio/sound.mjs"
+    },
+    {
+     "game": "PeachCreek",
+     "file": "PeachCreek/src/sound.mjs"
     },
     {
      "game": "SandScroll",
