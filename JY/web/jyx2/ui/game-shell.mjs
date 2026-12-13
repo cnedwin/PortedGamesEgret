@@ -6,7 +6,7 @@ import { describeSaveSlot } from '../../save-info.mjs';
 import { createRpgFrontEnd } from './native/front-end.mjs';
 import { createShellWords } from './native/words.mjs';
 import { createRuntimeWords } from './native/runtime-words.mjs';
-import { palette, recommendedPlay } from './native/theme.mjs';
+import { palette, recommendedPlay, refitDecorations } from './native/theme.mjs';
 import { readPreferences, writePreferences, visualStyles, visualOptions } from './native/preferences.mjs';
 import { titleBranding, titleHelpSections, titleArt } from './native/branding.mjs';
 
@@ -57,7 +57,7 @@ export async function showTitle({initial,baseline,autoSave,save,saveError,prefer
   const semantics=createUiSemantics();
   let projection;
   const game=await play({...recommendedPlay,parent:holder,background:palette.night,audio:false,semantics,
-    arrange(g){projection?.sync({width:g.screen.width,height:g.screen.height})}
+    arrange(g){refitDecorations(g);projection?.sync({width:g.screen.width,height:g.screen.height})}
   });
   projection=createBrowserSemantics({semantics,canvas:game.canvas,width:game.screen.width,height:game.screen.height,label:titleBranding.name[words.language]});
   const needsRecovery=saveError?.code==='SAVE_INCOMPATIBLE';

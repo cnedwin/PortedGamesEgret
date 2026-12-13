@@ -1,7 +1,8 @@
+import '../vendor/node-register.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { routePoints, navigationWords } from '../web/jyx2/ui/world-navigation.mjs';
-import { createMapHud } from '../web/jyx2/ui/native/map-hud.mjs';
+const {routePoints,navigationWords}=await import('../web/jyx2/ui/world-navigation.mjs');
+const {createMapHud}=await import('../web/jyx2/ui/native/map-hud.mjs');
 
 test('route normalization is relative to native expansive screen, clips discontinuities and caps steps',()=>{
  const steps=Array.from({length:30},(_,x)=>({x:x+1,y:1}));

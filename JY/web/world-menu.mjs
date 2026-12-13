@@ -149,7 +149,7 @@ export async function showWorldMenu({ menu, signal, game, catalog, actions, bagO
         ...option(`${name} × ${count}`, id, { itemId: id }, menu.itemIconUrl?.(id) ?? `/art/item/${id}.png`),
         title: name, detail: itemTypes[type] ? tr(itemTypes[type]) : undefined, trailing: `× ${count}`, itemType: type, description,
       };
-    }), { variant: 'inventory' });
+    }), { variant: 'inventory', inspect: true });
   if (id === undefined) return;
   const item = catalog.items[id];
   if (item.type === 0) return actions.useQuestItem(id);

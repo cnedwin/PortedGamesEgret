@@ -9,7 +9,7 @@ const row=(children,extra={})=>panel(children,{layout:'row',height:b,gap:8,align
 const column=(children,extra={})=>panel(children,{layout:'column',gap:6,align:'stretch',...extra});
 const ornament=(height=2)=>({type:'panel',semantic:false,height,width:W,color:C.gold,alpha:0.75,children:[]});
 const profiles=Object.freeze({
-  root:{upright:false,tablet:false,titleSize:45,titleMenu:422,dialogW:'94%'},
+  root:{upright:false,tablet:false,titleSize:45,titleMenu:422,dialogW:'83%'},
   portrait:{upright:true,tablet:false,titleSize:46,titleMenu:'88%',dialogW:'96%'},
   tablet:{upright:false,tablet:true,titleSize:64,titleMenu:432,dialogW:620},
   tabletPortrait:{upright:true,tablet:true,titleSize:64,titleMenu:'84%',dialogW:'78%'}
@@ -42,7 +42,7 @@ function titleStory(words,p,branding={}) {
   const title=localized(branding.name,words,words.text('title.name'));
   const kicker=localized(branding.kicker,words,words.text('title.kicker'));
   const subtitle=localized(branding.subtitle,words,words.text('title.subtitle'));
-  const size=p.upright?144:112;
+  const size=p.upright?144:p.tablet?116:104;
   return column([
     row([ornament(1),label('title-kicker',kicker,26,{width:245,align:'center',color:C.gold,size:16}),
       ornament(1)],{align:'center',height:26}),
@@ -57,48 +57,51 @@ function titleStory(words,p,branding={}) {
 export function buildTitle({words,art,branding,showPreparation=true}={}) {
   const t=k=>words.text(k);
   return variant(localized(branding?.name,words,t('title.name')),p=>{
-    const control=(name,key,options={})=>button(name,t(key),{
-      border:{color:C.line,width:1},size:17,...options
+    // Separate the journey itself from the three small tools. The painted
+    // traveller stays in the open centre even on a short landscape screen.
+    const tool=(name,key)=>panel([
+      label(name+'-caption',t(key),24,{anchor:'bottom',y:4,align:'center',
+        fontFamily:displayFont,size:16,color:C.cream,semantic:false})
+    ],{name,role:'button',label:t(key),height:86,width:p.upright?108:106});
+    const tools=panel([
+      showPreparation?tool('data','title.data'):tool('load','title.load'),
+      tool('settings','title.settings'),tool('help','title.help')
+    ],p.upright?{name:'tools',layout:'row',justify:'center',gap:8,height:86,anchor:'bottom',y:12}
+      :{name:'tools',layout:'column',justify:'center',gap:12,width:106,height:298,anchor:'right',x:22});
+    const action=(name,key,primary)=>button(name,t(key),{
+      size:primary?25:21,fontWeight:600,color:primary?C.red:C.deep,textColor:primary?C.cream:C.gold
     });
-    const status=label('data-status',showPreparation?t('prep.checking'):'',25,
+    const status=label('data-status',showPreparation?t('prep.checking'):'',26,
       {size:16,align:'center',color:C.cream});
-    const utilities=row([
-      showPreparation?control('data','title.data'):control('load','title.load'),
-      control('settings','title.settings'),control('help','title.help')
-    ]);
     const menu=showPreparation?column([
-      status,
-      {type:'bar',name:'data-progress',width:W,height:5,value:0,color:C.gold,label:t('prep.progress')},
-      panel([control('retry','action.retry',{color:C.red,size:21}),
-        control('cancel','action.cancel',{color:C.deep})],{height:b}),
-      utilities
-    ],{height:203,gap:7}):column([
-      row([ornament(1),label('menu-title',t('title.menu'),24,{width:144,align:'center',color:C.gold,size:16}),
-        ornament(1)],{align:'center',height:24}),
-      row([control('new','title.new',{color:C.red,size:22,border:{color:C.gold,width:1.5}}),
-        control('continue','title.continue',{color:C.jadeActive,size:20})]),
-      utilities,status
-    ],{height:216,gap:5});
+      status,{type:'bar',name:'data-progress',width:W,height:5,value:0,color:C.gold,label:t('prep.progress')},
+      {type:'space',height:5},panel([action('retry','action.retry',true),action('cancel','action.cancel',false)],{height:b})
+    ],{width:292,align:'center',height:139,gap:7}):column([
+      action('new','title.new',true),action('continue','title.continue',false),status
+    ],{width:306,height:192,gap:7});
     return panel([
       ...(art?[panel([],{name:'title-art-holder',semantic:false})]:[]),
       panel([],{name:'title-wash',semantic:false}),
-      column([titleStory(words,p,branding),...(p.upright?[{type:'space',height:H}]:[]),menu],{
+      tools,
+      column([titleStory(words,p,branding),...(p.upright?[{type:'space',height:H}]:[]),menu,
+        ...(p.upright?[{type:'space',height:110}]:[])],{
         anchor:p.upright?'center':'left',x:p.upright?0:p.tablet?64:46,width:p.titleMenu,
-        height:p.upright?'93%':H,justify:'center',gap:p.upright?0:14
+        height:p.upright?'93%':H,justify:'center',align:'center',gap:p.upright?0:p.tablet?18:9
       })
     ]);
   });
 }
 
-const dialogBody=(name,children)=>column(children,{name,scroll:'vertical',height:H,padding:6,gap:9,card:true,color:C.night});
+const dialogBody=(name,children)=>column(children,{name,scroll:'vertical',height:H,padding:8,gap:9});
 function dialog(words,heading,build,foot,builtOptions={}) {
   const t=k=>words.text(k);
+  const compact=heading==='settings.heading'||heading==='confirm.heading';
   return variant(t(heading),p=>column([
-    label('dialog-heading',t(heading),p.upright?42:32,{size:p.tablet?28:25,fontFamily:displayFont,bold:true,color:C.gold,align:'center'}),
-    ornament(),
+    row([ornament(1),label('dialog-heading',t(heading),40,{width:'55%',size:p.tablet?28:24,
+      fontFamily:displayFont,bold:true,color:C.gold,align:'center'}),ornament(1)],{height:40,align:'center',gap:16}),
     build(p),
     row(foot(p),{height:b})
-  ],{anchor:'center',width:p.dialogW,height:p.upright?'94%':'96%',padding:p.upright?12:8,gap:p.upright?8:5,card:true,color:C.deep,border:{color:C.line,width:1.5}}),{modal:true,...builtOptions});
+  ],{name:'front-page',anchor:'center',width:p.dialogW,height:compact&&p.upright?570:compact&&p.tablet?456:p.upright?'94%':'96%',padding:p.upright?15:11,gap:p.upright?8:5,card:true,color:C.deep}),{modal:true,...builtOptions});
 }
 export const DEFAULT_VISUAL_OPTIONS=Object.freeze([
   Object.freeze({id:'high',key:'settings.visual.high'}),
@@ -118,19 +121,21 @@ export const optionWords=(option,words)=>option.key?words.text(option.key):local
 export function buildSettings({words,visualOptions=DEFAULT_VISUAL_OPTIONS}={}) {
   const t=k=>words.text(k), options=normalizeVisualOptions(visualOptions);
   return dialog(words,'settings.heading',p=>{
-    const audio={type:'toggle',name:'sound',text:t('settings.sound'),width:W,height:b,checked:true,size:19};
-    const languageHeading=label('language-heading',t('settings.language'),27,{color:C.gold,bold:true});
-    const languages=row([button('language-zh',t('settings.zh'),{size:17}),button('language-en',t('settings.en'),{size:17})]);
+    const short=!p.tablet&&!p.upright;
+    const h=short?66:b;
+    const audio={type:'toggle',name:'sound',text:t('settings.sound'),width:W,height:h,checked:true,size:19};
+    const languageHeading=label('language-heading',t('settings.language'),short?22:27,{color:C.gold,bold:true});
+    const languages=row([button('language-zh',t('settings.zh'),{size:17,height:h}),button('language-en',t('settings.en'),{size:17,height:h})],{height:h});
     // A short landscape screen needs both audio and language within arm's reach,
     // rather than putting the language buttons beneath a clipped scrolling list.
-    return dialogBody('settings-body',[
-      label('visual-heading',t('settings.visual'),27,{color:C.gold,bold:true,size:19}),
-      row(options.map(option=>button(option.name,optionWords(option,words),{size:p.upright?15:19}))),
+    return {...dialogBody('settings-body',[
+      label('visual-heading',t('settings.visual'),short?23:27,{color:C.gold,bold:true,size:19}),
+      row(options.map(option=>button(option.name,optionWords(option,words),{size:p.upright?15:19,height:h})),{height:h}),
       ...(p.upright?[audio,languageHeading,languages]:[row([
-        column([audio],{width:'40%',justify:'end'}),column([languageHeading,languages],{width:W})
-      ],{height:110,gap:12})]),
-      label('settings-status','',25,{size:15,color:C.muted})
-    ]);
+        column([audio],{width:'40%',justify:'end'}),column([languageHeading,languages],{width:W,gap:short?3:6})
+      ],{height:short?91:110,gap:12})]),
+      label('settings-status','',23,{size:15,color:C.muted})
+    ]),...(short?{gap:4,padding:3}:{})};
   },()=>[button('back',t('action.back'),{color:C.card}),button('apply',t('action.apply'),{color:C.red})]);
 }
 

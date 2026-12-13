@@ -1,4 +1,4 @@
-import { palette as C, skin } from './native/theme.mjs';
+import { palette as C, skin, displayFont, finishView } from './native/theme.mjs';
 
 const valid=p=>Array.isArray(p)&&p.length>=2&&p.every(value=>Number.isFinite(value)&&value>=0&&value<=1);
 /** 3D projection is in normalized viewport coordinates; map to Play's actual shown screen. */
@@ -12,16 +12,17 @@ export function navigationWords(state,message,language) {
  return ({walking:'Following route · tap to reroute',cancelled:'Route cancelled',unreachable:'Choose a reachable tile or landmark',arrived:'Arrived'})[state]??message;
 }
 function description(upright) {
- return {type:'panel',width:'fill',height:'fill',children:[{type:'panel',name:'route-card',layout:'row',anchor:'top',width:upright?'94%':'35%',height:upright?82:62,y:upright?126:7,padding:3,gap:4,color:C.night,alpha:.94,border:{width:1,color:C.line},children:[
-  {type:'panel',width:'fill',height:'fill',layout:'column',gap:3,padding:4,children:[{type:'text',name:'route-destination',text:'',height:25,width:'fill',size:18,bold:true,color:C.gold},{type:'text',name:'route-status',text:'',height:25,width:'fill',size:15,color:C.muted}]},
-  {type:'button',name:'route-cancel',text:'取消尋路',width:108,height:56,color:C.redDim,textColor:C.cream,size:18}
+ return {type:'panel',width:'fill',height:'fill',children:[{type:'panel',name:'route-card',layout:'row',anchor:'top',width:upright?'94%':'40%',height:62,y:upright?68:9,padding:4,gap:6,color:C.night,alpha:.94,border:{width:1,color:C.line},children:[
+  {type:'panel',width:'fill',height:'fill',layout:'column',gap:0,padding:2,children:[{type:'text',name:'route-destination',text:'',height:25,width:'fill',size:16,fontFamily:displayFont,bold:true,color:C.gold},{type:'text',name:'route-status',text:'',height:25,width:'fill',size:13,color:C.muted}]},
+  {type:'button',name:'route-cancel',text:'取消尋路',width:96,height:54,color:C.redDim,textColor:C.cream,fontFamily:displayFont,size:14}
  ]}]};
 }
 export function createWorldNavigation(game,{cancel,signal,language=()=> 'zh'}={}) {
  const guide=game.sprite(undefined,game.effects);
  guide.visible=false;
  let state='',name='',message='',timer,visible=false,drawn='',closed=false,localized=false;
- const view=game.show({label:'Travel route',area:'safe',skin,root:description(false),portrait:description(true),tablet:description(false),tabletPortrait:description(true)}, {bind:{
+ const ui={label:'Travel route',area:'safe',skin,root:description(false),portrait:description(true),tablet:description(false),tabletPortrait:description(true)};
+ const view=game.show(ui, {built:v=>finishView(v,ui),bind:{
   'route-card':{visible:()=>visible},'route-destination':{text:()=>name},'route-status':{text:()=>localized?message:navigationWords(state,message,language())},
   'route-cancel':{visible:()=>state==='walking',disabled:()=>state!=='walking',text:()=>language()==='en'?'Cancel route':'取消尋路',tap:()=>cancel?.()}
  }});

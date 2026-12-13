@@ -1,7 +1,7 @@
 // Standalone native menu controller. Data, settings and gameplay remain with the host.
 import {Bitmap} from '@egret/engine';
 import {createUiScreenStack} from '@egret/engine/ui';
-import {palette} from './theme.mjs';
+import {palette,finishView,drawIcon,layerBehind,fitDecoration,preparePaintings} from './theme.mjs';
 import {createShellWords,localized} from './words.mjs';
 import {
   buildTitle,buildSettings,buildHelp,buildSaves,buildConfirm,preparationPolicy,preparationStatus,preparationRatio,
@@ -19,6 +19,7 @@ export function createRpgFrontEnd(game,{
   state=()=>({}),actions={},words=createShellWords(),art,artAspect=1.5,onArtworkError=()=>{},branding={},showPreparation=true,confirmCopy,
   visualOptions=DEFAULT_VISUAL_OPTIONS,helpSections=DEFAULT_HELP,onError=()=>{},idPrefix='front'
 }={}) {
+  preparePaintings(game);
   const read=()=>((typeof state==='function'?state():state)??{});
   const options=normalizeVisualOptions(visualOptions);
   const views=new Map();
@@ -58,35 +59,42 @@ export function createRpgFrontEnd(game,{
     const layer=view.get('title-art-holder');
     if(artLayers.has(layer))return;
     artLayers.add(layer);
-    const {width,height}=view.rect('title-art-holder');
-    const upright=height>width;
-    // Place the painted ridge, the sun and the traveller within the safe frame.
-    // The native viewport clips the shoulders of the painting on tall screens.
-    const fittedWidth=Math.max(width,(upright?height*.78:height)*artAspect);
-    const y=upright?height*.36:height/2;
-    const x=upright?width*.57-fittedWidth*.16:width/2;
-    const g=view.get('title-wash').graphics;
-    const stop=(offset,alpha)=>({offset,alpha,color:palette.night});
-    const wash= upright
-      ? g.beginLinearGradientFill(0,0,0,height,[stop(0,.9),stop(.28,.12),stop(.48,0),stop(.68,.92),stop(1,1)])
-      : g.beginLinearGradientFill(0,0,width,0,[stop(0,.91),stop(.29,.64),stop(.56,.08),stop(.74,0),stop(1,.10)]);
-    wash.drawRect(0,0,width,height).endFill();
-    // Paired fine corner strokes frame the painting without another full-screen bitmap.
-    for(const left of [true,false])for(const top of [true,false]){
-      const x=left?13:width-14,y=top?13:height-14;
-      g.beginFill(palette.gold,.65).drawRect(left?x:x-41,y,42,1).drawRect(x,top?y:y-41,1,42).endFill();
-      g.beginFill(palette.gold,.85).drawRect(x+(left?4:-7),y+(top?4:-7),4,4).endFill();
-    }
+    let picture,place;
+    fitDecoration(view,'title-wash',(g,width,height)=>{
+      const upright=height>width;
+      // Place the painted ridge, the sun and the traveller within the safe frame.
+      // The native viewport clips the shoulders of the painting on tall screens.
+      const scale=width/game.safe.width, fullWidth=game.screen.width*scale,fullHeight=game.screen.height*scale;
+      const left=(game.screen.x-game.safe.x)*scale, top=(game.screen.y-game.safe.y)*scale;
+      const fittedWidth=Math.max(fullWidth,(upright?fullHeight*.78:fullHeight)*artAspect);
+      const y=upright?height*.36:height/2;
+      const x=upright?width*.57-fittedWidth*.16:width/2;
+      place=picture=>{
+        picture.scaleX=picture.scaleY=fittedWidth/picture.naturalWidth;
+        picture.x=x-fittedWidth/2;
+        picture.y=y-picture.naturalHeight*picture.scaleY/2;
+      };
+      if(picture)place(picture);
+      const stop=(offset,alpha)=>({offset,alpha,color:palette.night});
+      const wash= upright
+        ? g.beginLinearGradientFill(0,0,0,height,[stop(0,.9),stop(.28,.12),stop(.48,0),stop(.68,.92),stop(1,1)])
+        : g.beginLinearGradientFill(0,0,width,0,[stop(0,.91),stop(.29,.64),stop(.56,.08),stop(.74,0),stop(.87,.18),stop(1,.64)]);
+      wash.drawRect(left,top,fullWidth,fullHeight).endFill();
+      // Paired fine corner strokes frame the painting without another full-screen bitmap.
+      for(const left of [true,false])for(const top of [true,false]){
+        const x=left?13:width-14,y=top?13:height-14;
+        g.beginFill(palette.gold,.65).drawRect(left?x:x-41,y,42,1).drawRect(x,top?y:y-41,1,42).endFill();
+        g.beginFill(palette.gold,.85).drawRect(x+(left?4:-7),y+(top?4:-7),4,4).endFill();
+      }
+    });
     // Both images are optional. Only replace live text once the brushwork is ready.
     const failure=error=>{
       if(!layer.isDisposed&&!disposed){try{onArtworkError(error)}catch{/* optional diagnostic */}}
     };
     void game.browser.loadTexture(art).then(lease=>{
       if(layer.isDisposed||disposed)return;
-      const picture=new Bitmap(lease);
-      picture.scaleX=picture.scaleY=fittedWidth/picture.naturalWidth;
-      picture.x=x-fittedWidth/2;
-      picture.y=y-picture.naturalHeight*picture.scaleY/2;
+      picture=new Bitmap(lease);
+      place(picture);
       layer.addChild(picture);
       game.invalidate?.();
     }).catch(failure);
@@ -104,7 +112,26 @@ export function createRpgFrontEnd(game,{
   function viewFor(name,description,bind,initialFocus){
     const view=game.show(description,{
       state:read,bind,gamepad:true,...(description.modal?{initialFocus,dismiss}:{}),
-      ...(name==='title'&&art?{built:installArt}:{})
+      built(v){
+        finishView(v,description);
+        if(name==='title'){
+          installArt(v);
+          for(const [key,icon] of [[showPreparation?'data':'load',showPreparation?'archive':'book-marked'],['settings','settings'],['help','book-open']]){
+            const stop=(offset,alpha)=>({offset,alpha,color:palette.night});
+            const node=v.get(key),{width}=v.rect(key);
+            const g=layerBehind(node).graphics, cx=width/2;
+            g.beginFill(palette.night,.78).drawCircle(cx,28,26).endFill()
+              .lineStyle(1.15,palette.gold,.9).drawCircle(cx,28,25.5).lineStyle()
+              .lineStyle(.7,palette.gold,.47).drawCircle(cx,28,22).lineStyle();
+            drawIcon(g,icon,cx,28,24,palette.gold,1.65);
+            g.beginLinearGradientFill(0,0,width,0,[stop(0,0),stop(.17,.76),stop(.83,.76),stop(1,0)])
+              .drawRect(0,57,width,25).endFill();
+          }
+        }else{
+          fitDecoration(v,'front-page',(g,width,height)=>g.lineStyle(1,palette.line,.94)
+            .drawRoundRect(4,4,width-8,height-8,8).lineStyle());
+        }
+      }
     });
     views.set(name,view);
     const handle={
@@ -142,7 +169,6 @@ export function createRpgFrontEnd(game,{
         'title-kicker':{text:()=>localized(branding.kicker,words,t('title.kicker'))},
         'title-name':{text:()=>localized(branding.name,words,t('title.name'))},
         'title-subtitle':{text:()=>localized(branding.subtitle,words,t('title.subtitle'))},
-        'menu-title':tx('title.menu'),
         continue:{...tx('title.continue'),disabled:()=>!ready()||!read().canContinue||titleBusy||!available('continueGame'),tap:task('continueGame')},
         new:{...tx('title.new'),disabled:()=>!ready()||titleBusy||!available('newGame'),
           tap:()=>{
@@ -163,8 +189,14 @@ export function createRpgFrontEnd(game,{
       };
       if(showPreparation)for(const key of ['menu-title','new','continue','load'])delete bind[key];
       if(!showPreparation)for(const key of ['data-progress','data','retry','cancel'])delete bind[key];
+      for (const name of ['settings','help',showPreparation?'data':'load']) {
+        const label=bind[name].text;
+        delete bind[name].text;
+        bind[name].label=label;
+        bind[name+'-caption']={text:label};
+      }
       const {view,handle}=viewFor('title',buildTitle({words,art,branding,showPreparation}),bind);
-      view.focus(showPreparation?'settings':ready()&&read().canContinue&&available('continueGame')?'continue':ready()&&available('newGame')?'new':'settings');
+      if(!showPreparation && !globalThis.matchMedia?.('(pointer: coarse)').matches) view.focus(ready()&&read().canContinue&&available('continueGame')?'continue':ready()&&available('newGame')?'new':'settings');
       return handle;
     }
   };

@@ -2,14 +2,14 @@
 // progression and persistence; this adapter displays its supplied copy only.
 import {createUiScreenStack} from '@egret/engine/ui';
 import {palette as C,skin,metrics,displayFont} from './theme.mjs';
-import {battleWords} from './battle-ui.mjs';
+import {battleWords,finishBattlePaper} from './battle-ui.mjs';
 
 const string=value=>value===undefined||value===null?'':String(value);
 function linesOf(text,width=16.5){
   const lines=[];
   for(const source of string(text).split(/\r?\n/u)){
     let line='',units=0;
-    const tokens=source.match(/[a-z0-9][a-z0-9'_-]*|\s+|./giu)??[];
+    const tokens=source.match(/[a-z0-9][a-z0-9'_-]*|\p{Script=Han}{2,8}(?=[;:,.!?])|\s+|./giu)??[];
     const count=token=>Array.from(token).reduce((sum,char)=>sum+(/[\x20-\x7e]/u.test(char)?0.55:1),0);
     for(const token of tokens){
       const chunks=count(token)>width?Array.from(token):[token];
@@ -45,26 +45,26 @@ function resultRows(result,upright){
   // so keep only the parent named in the shared view contract.
   const lines=result.entries.flatMap(entry=>linesOf(entry,upright?15:26));
   return [
-    ...lines.map(line=>text(undefined,line,{height:28,align:'center',color:C.gold,bold:true})),
+    ...lines.map(line=>text(undefined,line,{height:29,align:'center',fontFamily:displayFont,size:20,color:C.ink,bold:true})),
     ...(lines.length&&result.detail?[panel([],{semantic:false,height:1,color:C.line})]:[]),
-    ...linesOf(result.detail,upright?17:31).map(line=>text(undefined,line,
-      {height:23,color:C.muted,size:16,align:'center'}))
+    ...linesOf(result.detail,upright?16:27).map(line=>text(undefined,line,
+      {height:22,color:C.paleInk,size:15,align:'center'}))
   ];
 }
 export function buildBattleResult(W=battleWords(),result=normalizeResultCopy({},W)){
   // A short receipt should leave the battlefield visible in portrait. Large
   // parties and crafting lists can still scroll without hiding Continue.
-  const receiptHeight=Math.min(510,Math.max(340,214+30*(result.lines.length+result.detailLines.length)));
+  const receiptHeight=Math.min(484,Math.max(330,218+27*(result.lines.length+result.detailLines.length)));
   const build=profile=>col([
-    text('result-title',result.title,{height:47,size:profile.upright?31:34,fontFamily:displayFont,align:'center',bold:true,
-      color:result.won===false?0xe2a48f:C.gold}),
-    panel([],{semantic:false,width:F,height:2,color:C.gold}),
-    col(resultRows(result,profile.upright),{name:'result-scroll',scroll:'vertical',card:true,color:C.night,height:F,padding:8,gap:5}),
-    {type:'button',name:'continue',text:W.continue,width:F,height:B,color:C.red,textColor:C.cream,fontFamily:displayFont,size:20}
-  ],{anchor:'center',width:profile.width,height:profile.upright?receiptHeight:'94%',padding:12,card:true,color:C.deep,border:{color:C.line,width:1.5}});
+    text('result-title',result.title,{height:51,size:profile.upright?32:35,fontFamily:displayFont,align:'center',bold:true,
+      color:result.won===false?C.red:C.jade}),
+    panel([],{semantic:false,width:'54%',height:1,color:C.line,alpha:.85}),
+    col(resultRows(result,profile.upright),{name:'result-scroll',scroll:'vertical',height:F,padding:6,gap:3}),
+    {type:'button',name:'continue',text:W.continue,width:208,height:B,color:C.red,textColor:C.cream,fontFamily:displayFont,size:20}
+  ],{name:'battle-paper',anchor:'center',width:profile.width,height:profile.height,padding:19,gap:5,align:'center',color:C.paper,alpha:1});
   return {label:result.title,area:'safe',skin,modal:true,
-    root:build({width:'80%',upright:false}),portrait:build({width:'96%',upright:true}),
-    tablet:build({width:690,upright:false}),tabletPortrait:build({width:'82%',upright:true})};
+    root:build({width:'74%',height:'93%'}),portrait:build({width:'94%',height:receiptHeight,upright:true}),
+    tablet:build({width:592,height:'78%'}),tabletPortrait:build({width:'86%',height:receiptHeight,upright:true})};
 }
 
 export function createBattleResultUi(game,{
@@ -105,9 +105,10 @@ export function createBattleResultUi(game,{
       open(context){
         op.context=context;
         if(op.closing||disposed){context.close(false);return}
-        const view=game.show(buildBattleResult(W,op.copy),{
+        const description=buildBattleResult(W,op.copy);
+        const view=game.show(description,{built:panel=>finishBattlePaper(panel,description),
           state:()=>op.copy,gamepad:true,initialFocus:'continue',dismiss:()=>{},bind:{
-            'result-title':{text:()=>op.copy.title,color:()=>op.copy.won===false?0xe2a48f:C.gold},
+            'result-title':{text:()=>op.copy.title,color:()=>op.copy.won===false?C.red:C.jade},
             continue:{text:()=>words().continue,tap:()=>settle(op,true)}
           }
         });

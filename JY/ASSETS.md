@@ -9,6 +9,8 @@ This project pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. The
 - [角色动画 · Character animation](web/jyx2/actors/SOURCE.md) · [剧情角色 · Story models](web/jyx2/actors/story-models.json) · [战斗角色 · Battle models](web/jyx2/actors/battle-model-sources.json)
 - [主選單書法題字 · Title lettering](web/title-art/hero-script.png) · 为本次原生标题界面生成的透明金色书法字样，768 × 256。字样无法载入时由白鹭文字组件显示片名。 · Original generated calligraphy for the native title, with live text as fallback.
 - [主選單山水插畫 · Title-screen landscape](web/title-art/wuxia-dawn.webp) · 为本 Demo 生成的原创武侠场景 · Original generated wuxia landscape for this demo.
+- [青绿山水 · Jade peaks](web/title-art/jade-peaks.webp) 与 [朱漆云纹 · Cinnabar lacquer](web/title-art/cinnabar.webp) 为本项目用 ImageGen 生成的原创界面纹理。白鹭单独绘制文字和边框。 · Original generated interface artwork. Egret draws text and borders separately.
+- [操作图标 · Control icons](web/jyx2/ui/native/control-icons.mjs) 由 Lucide 0.468.0 的矢量路径转换，保留 [许可和署名 · License and credits](licenses/LUCIDE.txt)。 · Adapted from the vector paths in Lucide 0.468.0.
 - [界面 · UI artwork](web/jyx2/ui/SOURCE.md) · [立绘 · Portraits](web/portraits/SOURCE.md)
 - [大地图 · World assets](web/jyx2/scene/WORLD-SOURCE.md) · [战场 · Battle assets](web/jyx2/scene/BATTLE-SOURCE.md) · [剧情道具 · Story props](web/jyx2/scene/STORY-PROPS-SOURCE.md)
 - [白鹭运行库 · Egret runtime license](vendor/LICENSE) · [运行库声明 · Runtime notices](vendor/NOTICE)
