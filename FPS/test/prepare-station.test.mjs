@@ -53,3 +53,26 @@ test('station survives backgrounding and page cache, then cancels work and close
   hide(false);
   assert.deepEqual(events,['abort','dispose']);
 });
+
+test('final exit retires scene arrays only after Play closes, even when meshes share storage',async()=>{
+  const {bindStationLifetime}=await import('../src/prepare-station.mjs');
+  const target=new EventTarget(),job=new AbortController();
+  const pos=new Float32Array(8192),idx=new Uint16Array(8192),tex=new Uint8Array(16384);
+  const tiny=new Uint8Array(16),foreign=new ArrayBuffer(32768);
+  const node={geometry:{attributes:new Map([['position',{data:pos}],['uv',{data:tiny}]]),index:{data:idx}},
+    material:{normalMap:{source:{data:tex}}}};
+  const scene={traverse:visit=>{visit(node);visit(node);}};
+  let wake,lost=0;
+  const game={scope:{state:'open'},dispose:()=>new Promise(resolve=>{wake=()=>{game.scope.state='closed';resolve();};})};
+  const renderer={context:{getExtension:name=>name==='WEBGL_lose_context'?{loseContext:()=>lost++}:undefined}};
+  bindStationLifetime(target,game,job,{scene,renderer});
+  target.dispatchEvent(Object.assign(new Event('pagehide'),{persisted:true}));
+  assert.equal(job.signal.aborted,false);
+  target.dispatchEvent(new Event('pagehide'));
+  assert(pos.length&&idx.length&&tex.length);
+  assert.equal(lost,0);
+  wake();await Promise.resolve();
+  assert.deepEqual([pos.byteLength,idx.byteLength,tex.byteLength,lost],[0,0,0,1]);
+  assert.equal(tiny.byteLength,16);
+  assert.equal(foreign.byteLength,32768);
+});

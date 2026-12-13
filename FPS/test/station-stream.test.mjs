@@ -52,3 +52,17 @@ test('blob lifetime ends on both success and failed engine decode',async()=>{
     await assert.rejects(fetch(objectUrl));
   }
 });
+
+test('a transient 503 retries the affected GLB once while a missing file fails directly',async()=>{
+  let calls=0;
+  const send=createArtTransport({files,decode,request:async()=>++calls===1?
+    new Response(null,{status:503,headers:{'Retry-After':'0'}}):new Response(fixture)});
+  assert.deepEqual(await send(url,opts),fixture);
+  assert.equal(calls,2);
+  for (const code of [404,503]){
+    calls=0;
+    const fail=createArtTransport({files,decode,request:async()=>{calls++;return new Response(null,{status:code,headers:{'Retry-After':'0'}});}});
+    await assert.rejects(fail(url,opts),new RegExp('HTTP '+code));
+    assert.equal(calls,code===404?1:2);
+  }
+});
