@@ -11,7 +11,7 @@ export const submapVariation = (x, y, id) => ((Math.imul(x + 7, 1597334677) ^ Ma
 const floorStyle = {
   grass: ['grass', 0x7d9a62, 5.5], dirt: ['grass', 0xba966b, 4.9], sand: ['rock', 0xdac096, 5.5],
   stone: ['paving', 0xc5c0af, 2.35], wood: ['wood', 0xc1a181, 3.2], carpet: ['wood', 0xb76c57, 3.4],
-  snow: ['rock', 0xe4efed, 7.3], cave: ['paving', 0xa59583, 2.8],
+  snow: ['rock', 0xb4cce2, 5.6], cave: ['paving', 0xa59583, 2.8],
   water: ['water', 0x6d9d9a, 4.2], swamp: ['water', 0x97936c, 4.2],
 };
 const outdoor = ['grass', 'dirt', 'sand', 'snow'];
@@ -31,7 +31,7 @@ export function createNativeSubmapTerrain(textures) {
     const material = createStandardMaterial3D({ vertexColors: true, roughness: texture === 'water' ? .50 : .91,
       ...(outside ? { emissiveMap: textures[texture] } : { map: textures[texture] }) });
     if (outside) material.shader = createCustomShader3D({ key: 'kys-submap-ground-grain', glsl: grainShader,
-      uniforms: [kind === 'snow' ? .10 : .31] });
+      uniforms: [kind === 'snow' ? .65 : .58] });
     return [kind, { material, color: colorFromHex(new Float32Array(3), hex), repeat }];
   }));
 
@@ -84,18 +84,23 @@ export function createNativeSubmapTerrain(textures) {
       const grass = styles.get('grass').color, dirt = styles.get('dirt').color;
       for (const [x, y, yWorld, id] of cells) {
         const next = positions.length / 3;
-        const intensity = outdoor.includes(kind) ? 1 : .94 + submapVariation(x, y, id) * .10;
+        const natural = outdoor.includes(kind);
+        const intensity = natural ? 1 : .94 + submapVariation(x, y, id) * .10;
         for (const [dx, dz] of corners) {
-          positions.push(x + dx, yWorld, y + dz);
+          // Share a corner value across adjacent natural tiles. A continuous
+          // wash and fine grain break up the grid without more texture taps.
+          const u = x + dx, v = y + dz;
+          positions.push(u, yWorld, v);
+          const light = natural ? .92 + .09 * Math.sin(u * .63 + v * .52) * Math.sin(v * .39 - u * .18)
+            + .075 * (submapVariation(u + .5, v + .5, 0) - .5) : intensity;
           if (blend) {
             const corner = (y + dz + .5) * (width + 1) + x + dx + .5;
             const amount = groundBlend[corner];
-            const light = .95 + .045 * Math.sin(x * .63 + y * .52) * Math.sin(y * .39 - x * .18);
             uvs.push((x + dx) / 5.5, (y + dz) / 5.5);
             for (let i = 0; i < 3; i++) colors.push((grass[i] * (1 - amount) + dirt[i] * amount) * light);
           } else {
             uvs.push((x + dx) / repeat, (y + dz) / repeat);
-            colors.push(color[0] * intensity, color[1] * intensity, color[2] * intensity);
+            colors.push(color[0] * light, color[1] * light, color[2] * light);
           }
         }
         indices.push(next, next + 3, next + 1, next + 1, next + 3, next + 2);

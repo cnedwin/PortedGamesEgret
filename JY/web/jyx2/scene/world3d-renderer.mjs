@@ -17,3 +17,12 @@ export function createWorldRenderer(options) {
   if (/ANGLE .*RTX 5090 Laptop GPU \(0x00002C58\) Direct3D11\b/i.test(adapter)) renderer.shadowsEnabled = false;
   return renderer;
 }
+
+// iOS retains the first presented canvas even after an internal resize. Pick
+// the target before drawing, and keep a single size through camera movement.
+// The budget fits a 932 × 320 Safari viewport at 3× without scaling tablets
+// or desktops up to an unbounded number of pixels.
+export function phoneSceneRatio(width, height, dpr = globalThis.devicePixelRatio, budget = 2_800_000) {
+  if (!(width > 0 && height > 0 && dpr > 2) || Math.min(width, height) > 540) return 0;
+  return Math.min(dpr, 3, Math.sqrt(budget / (width * height)), 3200 / Math.max(width, height));
+}

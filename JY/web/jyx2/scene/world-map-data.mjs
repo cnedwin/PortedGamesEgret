@@ -5,6 +5,19 @@ const gritArt = id => id >= 105 && id <= 153 || id === 32 || id === 393;
 const snowArt = id => id === 394 || id === 471;
 export const worldMist = Object.freeze({ color: 0xaababb, near: 26, far: 65 });
 
+// The 4×4 window always covers two chunks behind the hero and at least
+// one ahead. Anchor the haze to the player instead of the changing grid.
+// Terrain and scenery use the same falloff, including at the sides of a
+// wide display. On dense phones, the overview also adds low-lying mist here.
+export const worldHaze = `vec3 landscape(vec3 color, vec3 world) {
+  vec4 region = uCustom[2];
+  vec2 delta = world.xz - region.xy;
+  vec2 span = max(delta, -.5 * delta) * region.z;
+  float veil = smoothstep(.81, .995, max(span.x, span.y));
+  float low = (1.0 - smoothstep(0.0, 9.0, world.y)) * region.w;
+  return mix(color, uCustom[3].rgb, mix(low, 1.0, veil));
+}`;
+
 export function createWorldTerrainData(world) {
   const { width, height, layers } = world;
   const length = width * height;

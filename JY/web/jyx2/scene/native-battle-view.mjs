@@ -5,7 +5,7 @@ import {
   setColor3D, vec3Cross, vec3Dot, vec3Normalize,
 } from '@egret/engine/world3d';
 import { loadGltfFromUrl3D, loadTexture3D } from '@egret/engine/webgl2/world3d';
-import { createWorldRenderer } from './world3d-renderer.mjs';
+import { createWorldRenderer, phoneSceneRatio } from './world3d-renderer.mjs';
 import { prepareBattleResources } from './prepare-battle-resources.mjs';
 import { createBattleSpriteMaterial, createNativeBattleSprites } from './native-battle-sprites.mjs';
 import { createBattleCharacterArt } from './native-battle-character-art.mjs';
@@ -19,8 +19,7 @@ const headings = [Math.PI, Math.PI / 2, -Math.PI / 2, 0];
 const forward = [[0, -1], [1, 0], [-1, 0], [0, 1]];
 const cameraRise = Math.sqrt(2 / 3) * 40;
 const sunOffset = [-19, 25, -13];
-const shadowExtent = 23, shadowResolution = 1024;
-const shadowTexel = shadowExtent * 2 / shadowResolution;
+const shadowExtent = 23;
 const shadowRight = new Float32Array(3), shadowUp = new Float32Array(3);
 vec3Normalize(shadowRight, vec3Cross(shadowRight, [0, 1, 0], sunOffset));
 vec3Normalize(shadowUp, vec3Cross(shadowUp, sunOffset, shadowRight));
@@ -228,11 +227,27 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
     const marker = flatMesh(scene, markerGeometry, own(createUnlitMaterial3D({ color: 0xf0cb80, side: 'double',
       alphaMode: 'blend', depthWrite: false, opacity: .88 })), 2);
     const impactGeometry = own(createRingGeometry3D({ innerRadius: .63, outerRadius: .76, thetaSegments: 32 }));
+    const shadowAtlasSize = outdoor ? 2048 : 1024;
+    const shadowTexel = shadowExtent * 2 / (shadowAtlasSize / 2);
     renderer = createWorldRenderer({ canvas, antialias: true, toneMapping: 'none', shadows: true,
-      // World3D gives each shadow one quadrant of the atlas.
-      shadowAtlasSize: outdoor ? shadowResolution * 2 : shadowResolution,
+      shadowAtlasSize,
       onContextLost() { lost = true; }, onContextRestored() { lost = false; } });
-    renderer.setSize(width, height, Math.min(2, Math.max(1.5, devicePixelRatio)));
+    // The battle is letterboxed inside the exploration viewport. Size only
+    // that board, with headroom for the hidden map still resident on the GPU.
+    let previousWidth, previousHeight;
+    function resize() {
+      const w = overlay.clientWidth, h = overlay.clientHeight;
+      if (w === previousWidth && h === previousHeight) return;
+      previousWidth = w;
+      previousHeight = h;
+      const fit = Math.min(w / width, h / height);
+      const phone = phoneSceneRatio(width * fit, height * fit, devicePixelRatio, 1_700_000);
+      const ratio = phone ? fit * phone : Math.min(2, Math.max(1.5, devicePixelRatio));
+      const rw = Math.max(1, Math.round(width * ratio)), rh = Math.max(1, Math.round(height * ratio));
+      renderer.setSize(rw, rh);
+      canvas.dataset.renderSize = rw + 'x' + rh;
+    }
+    resize();
     viewport.insertBefore(canvas, overlay);
 
     function ensureActor(index, role) {
@@ -276,6 +291,7 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
 
     function draw(state, x, y, zoom, frames = []) {
       if (lost || disposed) return;
+      resize();
       if (!active) {
         active = true;
         canvas.hidden = false;

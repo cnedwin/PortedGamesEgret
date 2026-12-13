@@ -61,3 +61,31 @@ test('a diagonal move covers the incoming corner and abandons interrupted rows o
   assert.equal(calls.length, stop);
   assert.equal(stream.pixels(48, 48), undefined);
 });
+
+test('an idle display tick cannot evict the prepared strip just before a crossing', async t => {
+  const { stream, advance, calls } = fixture(t);
+  await advance(358, 233, 1);
+  for (let i = 0; i < 40; i++) { stream.pump(); await turn(); }
+  assert.equal(calls.length, 4 * Math.ceil(edge / 48));
+  const slab = Array.from({ length: 4 }, (_, j) => stream.pixels(384, (7 + j) * chunkSize));
+  assert.ok(slab.every(data => data?.every(v => v === 17)));
+  const departed = slab.map((_, j) => new Uint8Array(edge * edge * 4).fill(20 + j));
+  departed.forEach((data, j) => stream.retire(288, (7 + j) * chunkSize, data));
+  await advance(361, 233);
+  await advance(360, 233, 40);
+  assert.equal(calls.length, 4 * Math.ceil(edge / 48), 'returning does not repaint retired pixels');
+  for (const [j, data] of departed.entries()) {
+    assert.equal(stream.pixels(288, (7 + j) * chunkSize), data);
+    assert.equal(stream.pixels(288, (7 + j) * chunkSize), undefined);
+  }
+});
+
+test('only the last strip remains in memory and disposal releases every spare', t => {
+  const { stream } = fixture(t);
+  for (let i = 0; i < 5; i++) stream.retire(i * chunkSize, 0, Uint8Array.of(i));
+  assert.equal(stream.pixels(0, 0), undefined);
+  assert.deepEqual(stream.pixels(chunkSize, 0), Uint8Array.of(1));
+  stream.dispose();
+  assert.equal(stream.pixels(4 * chunkSize, 0), undefined);
+  assert.throws(() => createTerrainStream(edge, () => {}, 0), RangeError);
+});

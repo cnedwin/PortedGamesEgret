@@ -1,5 +1,23 @@
 # 品质验收 · Quality — JY · 金庸群侠传致敬 Demo
 
+## 2026-12-13 高像素密度手机实测 · Egret 7.2.5
+
+iPhone 15 Pro Max，横屏 Safari，932 × 320 CSS 像素，DPR 3。对照版本为 `dab0f261`。在独立测试页加载正式场景模块和原始资源，按相同坐标静止、行走、折返，再停稳或切远景。室内统计每次绘制的显示回调间隔，大地图和子地图根据白鹭帧号变化计数。结果限于这段场景测试，完整游戏还会处理 UI、剧情和触控。
+
+| 场景 | 旧版 3D 尺寸 | 新版 3D 尺寸 | 移动平均 FPS，旧 → 新 |
+| --- | --- | --- | --- |
+| 小虾米居 | 1920 × 659 | 2508 × 861 | 60.0 → 60.0 |
+| 客栈（61） | 1920 × 659 | 2508 × 861 | 60.0 → 60.0 |
+| 大地图，横跨 x = 360 后折返 | 1864 × 640 | 2796 × 960 | 17.5 → 29.8 |
+| 云鹤崖（2） | 1491 × 512 | 2796 × 960 | 30.0 → 30.0 |
+
+- 小屋直接推至 2796 × 960 并沿用原后处理，移动约 43.7 FPS。最终方案把接触阴影合进泛光合成，保留动态投影，避免高密度下全屏 FXAA 对细线的再次平滑。客栈和小屋移动帧间隔 P95 均为 17 毫秒。
+- 大地图保持 16 块活动地表，预绘改为每片 16 行。保留最近离开的 4 块 RGBA 数据约 1.30 MiB，GPU 资源随退出窗口释放。折返期间帧间隔 P95 为 34 毫秒，出现一次 46 毫秒的长帧。高密度手机首次拉远继续用同一个帧缓冲，测得 30 FPS。
+- 在独立局域网地址交替加载小屋，新旧各三次，计时至提交第一帧后两次显示回调。中位数从 2034 到 2012 毫秒。该测量不包括首次导入完整游戏数据。没有新增图片、模型或模块请求。按文件 gzip 估算，小屋涉及的四份脚本合计增加约 3.7 KiB。
+- Edge Metal 仿 iPhone DPR 3 走完开场、河洛客栈、南贤居、战斗与转屏。战斗棋盘单独适配黑边内的可视区域，横屏 1707 × 960。iOS 稳定画布可能在转屏后保留初始 backing，核对时区分 CSS 尺寸、画布和 `data-render-size`。这些转屏结果来自桌面仿真。
+
+On an iPhone 15 Pro Max, isolated Safari scene runs kept the two interiors at 60 FPS and the world crossing at 29.8 FPS. The median home scene startup time across three loads per version was 2.034 s before and 2.012 s after. These samples exclude the full game import. Combat and rotation coverage used a separate touch-enabled Edge Metal profile.
+
 ## 2026-12-13 原生界面与实景 · Egret 7.2.5
 
 - 资料准备、重试、取消、设置和帮助保留在载入阶段。游戏开始、继续及读档仅在运行数据校验完成后的标题页出现。用户已有数据和存档格式不变。

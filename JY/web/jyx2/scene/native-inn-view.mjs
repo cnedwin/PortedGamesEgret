@@ -3,8 +3,8 @@ import {
   createAmbientLight3D, createCustomShader3D, createDirectionalLight3D, createGeometry3D, createPerspectiveCamera3D,
   mat4Compose, mat4Invert, mat4Multiply, vec3TransformDirection, vec3TransformMat4,
 } from '@egret/engine/world3d';
-import { loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
-import { createWorldRenderer } from './world3d-renderer.mjs';
+import { createCustomPost3D, loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
+import { createWorldRenderer, phoneSceneRatio } from './world3d-renderer.mjs';
 import { cloneNativeSceneActor } from './native-scene-actor.mjs';
 import { readNativeSceneSpec } from './home.mjs';
 import { createRoomDetails } from './native-room-details.mjs';
@@ -108,6 +108,24 @@ function configurePost(renderer, settings = {}) {
     ssaoIntensity: settings.occlusionStrength ?? .47, fxaa: true,
     bloom: intensity > 0, bloomThreshold: settings.threshold ?? .72, bloomKnee: settings.softKnee ?? .584,
     bloomIntensity: 2 ** (intensity / 10) - 1, bloomLevels: 4 });
+}
+
+// Fold contact shading into World3D's bloom composite at high phone densities.
+// Opposite taps cancel the slope of a flat floor. Ignore depth discontinuities
+// beyond a chair leg so foreground silhouettes don't leave dark haloes.
+function roomContacts() {
+  return createCustomPost3D({ key: 'jy-room-contacts', glsl: `
+float recess(float center, vec2 uv, vec2 stepUV) {
+  vec2 difference = center - vec2(sceneDepth(uv + stepUV), sceneDepth(uv - stepUV));
+  vec2 reach = 1.0 - smoothstep(vec2(.28), vec2(.9), abs(difference));
+  return clamp(dot(difference, reach) * 3.5 - .06, 0.0, 1.0);
+}
+vec3 customPost(vec3 color, vec2 uv) {
+  float z = sceneDepth(uv);
+  vec2 offset = uPostCustom[0].xy;
+  float corners = recess(z, uv, vec2(offset.x, 0.0)) + recess(z, uv, vec2(0.0, offset.y));
+  return color * (1.0 - .105 * corners);
+}` });
 }
 
 function sceneMatrix(layout) {
@@ -365,19 +383,30 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
   }
 
   function resize() {
-    const viewportAspect = overlay.clientHeight && overlay.clientWidth ? overlay.clientWidth / overlay.clientHeight : width / height;
+    const cssWidth = overlay.clientWidth, cssHeight = overlay.clientHeight;
+    const viewportAspect = cssHeight && cssWidth ? cssWidth / cssHeight : width / height;
+    const ratio = phoneSceneRatio(cssWidth, cssHeight, globalThis.devicePixelRatio, 2_160_000);
     const wideWidth = viewport.clientWidth >= 760 ? 1920 : 1280;
     // Preserve the landscape pixel budget when the portrait view gets taller.
     const tall = viewportAspect < 1.6;
     const pixelScale = tall ? Math.sqrt(Math.min(1, viewportAspect / (width / height))) : 1;
-    const widthLimit = pixelScale < 1 ? overlay.clientWidth * (globalThis.devicePixelRatio || 1) : wideWidth;
-    const w = Math.max(1, Math.round(Math.min(wideWidth * pixelScale, widthLimit)));
-    const h = Math.max(1, Math.round(w / viewportAspect));
+    const widthLimit = pixelScale < 1 ? cssWidth * (globalThis.devicePixelRatio || 1) : wideWidth;
+    const w = Math.max(1, Math.round(ratio ? cssWidth * ratio : Math.min(wideWidth * pixelScale, widthLimit)));
+    const h = Math.max(1, Math.round(ratio ? cssHeight * ratio : w / viewportAspect));
     const size = w + 'x' + h;
     if (previousSize === size) return;
     previousSize = size;
     renderer.setSize(w, h);
-    const aspect = w / h;
+    canvas.dataset.renderSize = size;
+    const post = renderer.postProcess;
+    if (post) {
+      post.ssao = post.fxaa = !ratio;
+      post.custom = ratio ? (post.custom ?? roomContacts()) : undefined;
+      if (post.custom) post.custom.uniforms.set([4 / w, 4 / h]);
+      canvas.dataset.fxaa = String(post.fxaa);
+      canvas.dataset.occlusion = ratio ? 'contacts' : 'ssao';
+    }
+    const aspect = ratio ? viewportAspect : w / h;
     if (aspect !== previousAspect) {
       previousAspect = camera.aspect = aspect;
       if (tall) camera.fov = 2 * Math.atan(Math.tan(wideFov * Math.PI / 360) * (width / height) / aspect) * 180 / Math.PI;

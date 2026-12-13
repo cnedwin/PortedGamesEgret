@@ -3,12 +3,13 @@ import {
   createHemisphereLight3D, createPerspectiveCamera3D, createSprite3D, vec3TransformMat4,
 } from '@egret/engine/world3d';
 import { createAtmosphere3D, loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
-import { createWorldRenderer } from './world3d-renderer.mjs';
+import { createWorldRenderer, phoneSceneRatio } from './world3d-renderer.mjs';
 import { createWorldTerrainData, worldMist } from './world-map-data.mjs';
 import { chunkSize } from './world-terrain-stream.mjs';
 import { createNativeWorldTerrain } from './native-world-terrain.mjs';
 import { createNativeWorldScenery } from './native-world-scenery.mjs';
 import { createNativeWorldShip, worldHeadings } from './native-world-ship.mjs';
+import { shadeSceneHero } from './native-scene-actor.mjs';
 import { createWorldCanvasTexture } from './native-world-canvas-texture.mjs';
 import { palette as uiColor, skin as uiSkin } from '../ui/native/theme.mjs';
 
@@ -25,27 +26,30 @@ function createMarker(name) {
   const context = canvas.getContext('2d');
   const font = '600 26px "Microsoft JhengHei", "Noto Serif CJK TC", serif';
   context.font = font;
-  canvas.width = Math.ceil(context.measureText(name).width + 44);
-  canvas.height = 51;
+  const width = Math.ceil(context.measureText(name).width + 44), height = 51;
+  const density = globalThis.devicePixelRatio > 2 ? 2 : 1;
+  canvas.width = width * density;
+  canvas.height = height * density;
+  context.scale(density, density);
   context.font = font;
   context.fillStyle = '#192c24';
   context.strokeStyle = '#d9c697';
   context.lineWidth = 1.3;
   context.beginPath();
-  context.roundRect(2, 2, canvas.width - 4, 39, 7);
-  context.moveTo(canvas.width / 2 - 5, 41);
-  context.lineTo(canvas.width / 2, 48);
-  context.lineTo(canvas.width / 2 + 5, 41);
+  context.roundRect(2, 2, width - 4, 39, 7);
+  context.moveTo(width / 2 - 5, 41);
+  context.lineTo(width / 2, 48);
+  context.lineTo(width / 2 + 5, 41);
   context.closePath();
   context.fill();
   context.stroke();
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillStyle = '#f2e7c4';
-  context.fillText(name, canvas.width / 2, 23);
+  context.fillText(name, width / 2, 23);
   const texture = createWorldCanvasTexture(canvas);
   const sprite = createSprite3D({ map: texture, depthTest: false, depthWrite: false, fog: false, alphaMode: 'blend' });
-  sprite.setScale(canvas.width * .026, canvas.height * .026, 1);
+  sprite.setScale(width * .026, height * .026, 1);
   sprite.castShadow = false;
   sprite.renderOrder = 4;
   sprite.visible = false;
@@ -86,6 +90,7 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
   Object.assign(sun.shadow, { extent: shadowSpan / 2, near: .5, far: 90, bias: .0004, normalBias: .018, radius: 1.9 });
 
   const hero = scene.addChild(new Object3D());
+  heroAsset.scene.traverse(shadeSceneHero);
   hero.addChild(heroAsset.scene);
   const mixer = new AnimationMixer3D(heroAsset.scene);
   const actions = new Map(heroAsset.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
@@ -95,9 +100,8 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     const point = place.worldEntrances.find(([x, y]) => (x || y) && x >= 0 && x < data.width && y >= 0 && y < data.height);
     if (!point) return [];
     const [x, y] = point;
-    const sprite = scene.addChild(createMarker(place.name));
     const anchor = [x, data.heightAt(x, y) + ([1, 61, 70].includes(place.id) ? 4.35 : 3.45), y];
-    return [{ place, x, y, sprite, anchor, hit: {} }];
+    return [{ place, x, y, sprite: undefined, anchor, hit: {} }];
   });
   const scenery = createNativeWorldScenery(world, data, library.scene);
   const vessel = createNativeWorldShip(shipAsset.scene);
@@ -109,6 +113,7 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
   const projected = new Float32Array(3), cameraSpace = new Float32Array(3);
   const chunks = new Map();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const haze = new Float32Array([0, 0, 1 / chunkSize, 0, ...mistColor]);
   let distant = false, range = 1, overview;
   function cameraControl(upright) {
     return { type: 'panel', width: 'fill', height: 'fill', children: [
@@ -145,11 +150,8 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     if (column === centerX && row === centerY) return;
     centerX = column;
     centerY = row;
-    for (const [key, entry] of chunks) {
-      if (entry.i >= column - 2 && entry.i <= column + 1 && entry.j >= row - 2 && entry.j <= row + 1) continue;
-      removeChunk(entry);
-      chunks.delete(key);
-    }
+    // Consume any cached return strip before retiring the outgoing one.
+    // New GPU uploads happen at render time, after the old meshes are gone.
     for (let j = row - 2; j <= row + 1; j++) for (let i = column - 2; i <= column + 1; i++) {
       const key = `${i},${j}`;
       if (chunks.has(key)) continue;
@@ -159,6 +161,11 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
       chunks.set(key, { land, props, i, j });
       scene.addChild(land.mesh);
       scene.addChild(props.root);
+    }
+    for (const [key, entry] of chunks) {
+      if (entry.i >= column - 2 && entry.i <= column + 1 && entry.j >= row - 2 && entry.j <= row + 1) continue;
+      removeChunk(entry);
+      chunks.delete(key);
     }
     const props = [...chunks.values()].map(entry => entry.props);
     canvas.dataset.chunks = String(chunks.size);
@@ -183,14 +190,17 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     const view = camera.viewMatrix;
     const horizontal = camera.projectionMatrix[0], vertical = camera.projectionMatrix[5];
     const marginX = 16 / Math.max(1, viewportWidth), marginY = 16 / Math.max(1, viewportHeight);
-    for (const { x: lx, y: ly, place, sprite, anchor, hit } of landmarks) {
-      sprite.visible = false;
+    for (const landmark of landmarks) {
+      const { x: lx, y: ly, place, anchor, hit } = landmark;
+      if (landmark.sprite) landmark.sprite.visible = false;
       const distance = Math.hypot(lx - x, ly - y);
       if (distance >= 20 || !canEnter(place)) continue;
       vec3TransformMat4(cameraSpace, anchor, view);
       const depth = -cameraSpace[2];
       if (depth <= camera.near || depth >= camera.far) continue;
       const sx = cameraSpace[0] * horizontal / depth, sy = cameraSpace[1] * vertical / depth;
+      // Only rasterise a high-density nameplate when it enters the nearby set.
+      const sprite = landmark.sprite ??= scene.addChild(createMarker(place.name));
       const halfWidth = sprite.scale[0] * horizontal / (depth * 2);
       const halfHeight = sprite.scale[1] * vertical / (depth * 2);
       const limitX = 1 - halfWidth - marginX, limitY = 1 - halfHeight - marginY;
@@ -216,17 +226,23 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     // A taller view changes the camera aspect while keeping the landscape pixel budget.
     const aspect = Math.max(1, bounds.width) / Math.max(1, bounds.height);
     const pixelScale = aspect < 1.6 ? Math.sqrt(aspect / (16 / 9)) : 1;
-    const ratio = Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * pixelScale;
+    const phone = phoneSceneRatio(bounds.width, bounds.height);
+    const ratio = phone || Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * pixelScale;
     const nextWidth = Math.max(1, Math.round(bounds.width * ratio));
     const nextHeight = Math.max(1, Math.round(bounds.height * ratio));
     if (nextWidth !== width || nextHeight !== height) {
       width = nextWidth;
       height = nextHeight;
       renderer.setSize(width, height);
-      camera.aspect = width / height;
+      canvas.dataset.renderSize = width + 'x' + height;
+      camera.aspect = phone ? aspect : width / height;
       camera.fov = aspect < 1.6 ? 2 * Math.atan(Math.tan(39 * Math.PI / 360) * (16 / 9) / camera.aspect) * 180 / Math.PI : 39;
       camera.updateProjectionMatrix();
-    } else if (elapsedMs - lastDraw < 30) return;
+    } else if (elapsedMs - lastDraw < 30) {
+      // Use otherwise idle display ticks to prepare the next strip in small slices.
+      terrain.pump();
+      return;
+    }
     const delta = Number.isFinite(lastDraw) ? Math.max(0, Math.min(.1, (elapsedMs - lastDraw) / 1000)) : 0;
     lastDraw = elapsedMs;
     trackChunks(x, y);
@@ -248,16 +264,19 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     mixer.update(delta);
     placeLandmarks(x, y, bounds.width, bounds.height);
     const time = reducedMotion.matches ? 0 : elapsedMs / 1000;
-    terrain.tick(time);
-    scenery.tick(time);
-    // Height haze is reserved for the overview; the close travel camera keeps the direct path.
+    // Dense phones keep the same direct program and framebuffer when
+    // zooming. Blend the height haze with the camera's travel instead of
+    // allocating a second full-screen post chain on the first tap.
+    haze[0] = x;
+    haze[1] = y;
+    haze[3] = phone ? (range - 1) * .15 : 0;
+    terrain.tick(time, haze);
+    scenery.tick(time, haze);
     const post = renderer.postProcess;
-    if (post.enabled !== distant) {
-      post.enabled = distant;
-      post.custom = distant ? overviewMist.post : undefined;
-      scene.fog = distant ? overviewFog : nearFog;
-    }
-    if (distant) overviewMist.update(camera);
+    post.enabled = distant && !phone;
+    post.custom = post.enabled ? overviewMist.post : undefined;
+    scene.fog = distant ? overviewFog : nearFog;
+    if (post.enabled) overviewMist.update(camera);
     renderer.render(scene, camera);
     terrain.prefetch(x, y);
     canvas.dataset.haze = distant ? 'height' : 'linear';
@@ -284,7 +303,7 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     let marker;
     for (const landmark of landmarks) {
       const { sprite, hit } = landmark;
-      if (!sprite.visible) continue;
+      if (!sprite?.visible) continue;
       if (Math.abs(nx - hit.x) <= hit.halfWidth && Math.abs(ny - hit.y) <= hit.halfHeight
         && (!marker || hit.depth < marker.hit.depth)) marker = landmark;
     }
@@ -316,7 +335,7 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     overview?.close();
     for (const entry of chunks.values()) removeChunk(entry);
     chunks.clear();
-    for (const { sprite } of landmarks) { sprite.material.map.dispose(); sprite.material.dispose(); }
+    for (const { sprite } of landmarks) if (sprite) { sprite.material.map.dispose(); sprite.material.dispose(); }
     terrain.dispose();
     scenery.dispose();
     vessel.dispose();

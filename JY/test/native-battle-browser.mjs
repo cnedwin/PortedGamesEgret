@@ -122,11 +122,17 @@ async function verifyBattleViewport(page,p,{out,stamp,check},sizes,{prefix='batt
  const original=page.viewportSize();
  const owner=await page.evaluateHandle(()=>globalThis.__jyNativeQa?.host);
  const canvas=await page.evaluateHandle(()=>globalThis.__jyNativeQa?.game?.canvas);
+ async function resize(size){
+   await page.setViewportSize(size);
+   await page.waitForFunction(({width,height})=>{
+     const rect=globalThis.__jyNativeQa?.game?.canvas?.getBoundingClientRect();
+     return rect&&Math.abs(rect.width-width)<3&&Math.abs(rect.height-height)<3;
+   },size,{timeout:15000});
+   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+ }
  try{
    for(const size of sizes){
-     await page.setViewportSize(size);
-     await page.waitForFunction(({width,height})=>{const r=globalThis.__jyNativeQa?.game?.canvas?.getBoundingClientRect();return r&&Math.abs(r.width-width)<3&&Math.abs(r.height-height)<3},size,{timeout:15000});
-     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+     await resize(size);
      const same=await page.evaluate(([owner,canvas])=>globalThis.__jyNativeQa?.host===owner&&globalThis.__jyNativeQa?.game?.canvas===canvas,[owner,canvas]);
      const geometry=await page.evaluate(()=>{
        const q=globalThis.__jyNativeQa,g=q.game;q.semantics.publish();
@@ -151,7 +157,11 @@ async function verifyBattleViewport(page,p,{out,stamp,check},sizes,{prefix='batt
      }
      await p.shot('native-'+tag);stamp('native-'+tag,{same,geometry,selection:state.battleCommandMode});
    }
- }finally{if(original)await page.setViewportSize(original);await owner.dispose();await canvas.dispose();}
+ }finally{
+   // The following tap must use the restored stage, including on DPR 3.
+   try{if(original)await resize(original);}
+   finally{await owner.dispose();await canvas.dispose();}
+ }
 }
 
 /** Call at the end of the actual completed opening, BEFORE the travel helper

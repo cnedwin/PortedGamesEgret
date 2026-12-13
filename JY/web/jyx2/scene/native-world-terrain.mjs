@@ -1,5 +1,5 @@
 import { Attribute3D, Geometry3D, Mesh3D, Texture3D, createCustomShader3D, createStandardMaterial3D } from '@egret/engine/world3d';
-import { createWorldPathPixels } from './world-map-data.mjs';
+import { createWorldPathPixels, worldHaze } from './world-map-data.mjs';
 import { chunkSize, createTerrainStream } from './world-terrain-stream.mjs';
 
 const density = 12;
@@ -11,18 +11,11 @@ const linear = Uint8Array.from({ length: 256 }, (_, i) => Math.round(255 *
   (i <= 10 ? i / 3294.6 : ((i / 255 + .055) / 1.055) ** 2.4)));
 const encoded = Uint8Array.from({ length: 4097 }, (_, i) => Math.round(255 *
   (i / 4096 <= .0031308 ? i / 4096 * 12.92 : 1.055 * (i / 4096) ** (1 / 2.4) - .055)));
-const palette = [
-  [.075, .136, .047], [.229, .314, .120],
-  [.100, .044, .013], [.265, .144, .043],
-  [.360, .280, .136], [.543, .436, .229],
-  [.435, .488, .467], [.726, .768, .708],
-  [.24, .156, .082], [.495, .359, .179],
-];
-
-const shoreFragment = `vec4 customFragment(vec4 lit, vec3 world, vec3 normal, vec2 uv) {
+const shoreFragment = worldHaze + `
+vec4 customFragment(vec4 lit, vec3 world, vec3 normal, vec2 uv) {
   float edge = lit.a;
   float shore = smoothstep(.21, .70, edge);
-  if (shore < .0001) return vec4(lit.rgb, 1.0);
+  if (shore < .0001) return vec4(landscape(lit.rgb, world), 1.0);
   float wash = smoothstep(.20, .41, edge) * (1.0 - smoothstep(.53, .73, edge));
   vec2 tile = world.xz;
   float time = uCustom[0].x;
@@ -35,7 +28,7 @@ const shoreFragment = `vec4 customFragment(vec4 lit, vec3 world, vec3 normal, ve
   water += vec3(.11, .15, .15) * glint * (.25 + wash * .64);
   water += vec3(.095, .105, .071) * wash * smoothstep(.64, .92, ripple);
   vec3 sand = mix(lit.rgb, vec3(.252, .209, .115), wash * .64);
-  return vec4(mix(sand, water * .93, shore), 1.0);
+  return vec4(landscape(mix(sand, water * .93, shore), world), 1.0);
 }`;
 
 async function loadGrain(name) {
@@ -56,66 +49,101 @@ async function loadGrain(name) {
 const grainIndex = value => Math.floor(value * 64) & 63;
 const bounded = (value, size) => Math.max(0, Math.min(value, size - 1));
 
-// At most one chunk is painted at a time. Cache the x-dependent samples for
-// the full column, including its gutter and the overlap with neighbouring tiles.
-function terrainColumns() {
-  const x = new Float64Array(edge), fx = new Float64Array(edge);
+// Cache horizontal interpolation and its vertical delta for the twelve
+// scanlines crossing a map row. Keep double precision across strip boundaries.
+export function terrainColumns() {
+  const fx = new Float64Array(edge), phaseX = new Float64Array(edge), phaseY = new Float64Array(edge);
   const col = new Uint16Array(edge), nextCol = new Uint16Array(edge), pathX = new Uint16Array(edge);
   const grassX = new Uint8Array(edge), stoneX = new Uint8Array(edge), roadX = new Uint8Array(edge);
-  let previous;
-  return {x, fx, col, nextCol, pathX, grassX, stoneX, roadX,
+  const bands = new Float64Array(edge * 8);
+  let previous, sampledRow;
+  return {phaseX, phaseY, pathX, grassX, stoneX, roadX, bands,
     prepare(left, width, pathWidth) {
       if (left === previous) return;
       previous = left;
+      sampledRow = undefined;
       for (let i = 0; i < edge; i++) {
         const u = left + (i + .5 - gutter) / density, ix = Math.floor(u);
-        x[i] = u;
+        phaseX[i] = u * .31;
+        phaseY[i] = u * .19;
         fx[i] = u - ix;
-        col[i] = bounded(ix, width);
-        nextCol[i] = bounded(ix + 1, width);
-        pathX[i] = bounded(Math.floor((u + .5) * 4), pathWidth);
+        col[i] = bounded(ix, width) * 4;
+        nextCol[i] = bounded(ix + 1, width) * 4;
+        pathX[i] = bounded(Math.floor((u + .5) * 4), pathWidth) * 4;
         grassX[i] = grainIndex(u * .45);
         stoneX[i] = grainIndex(u * .36);
         roadX[i] = grainIndex(u * .76);
       }
     },
+    sample(iy, { width, height, biomes }) {
+      if (sampledRow === iy) return;
+      sampledRow = iy;
+      const row = bounded(iy, height) * width * 4;
+      const next = bounded(iy + 1, height) * width * 4;
+      for (let i = 0; i < edge; i++) {
+        const a = col[i], b = nextCol[i], fraction = fx[i];
+        for (let k = 0; k < 4; k++) {
+          const lo = mix(biomes[row+a+k], biomes[row+b+k], fraction);
+          const hi = mix(biomes[next+a+k], biomes[next+b+k], fraction);
+          bands[i*8+k] = lo;
+          bands[i*8+k+4] = hi-lo;
+        }
+      }
+    },
   };
 }
 
-function paintTerrain(data, path, grain, columns, bytes, left, top, start, end) {
+export function paintTerrain(data, path, grain, columns, bytes, left, top, start, end) {
   const [grass, stone, road] = grain;
+  const { bands, pathX, grassX, stoneX, roadX, phaseX, phaseY } = columns;
+  const routes = path.data;
   columns.prepare(left, data.width, path.width);
   for (let py = start, pixel = start * edge * 4; py < end; py++) {
     const y = top + (py + .5 - gutter) / density;
     const iy = Math.floor(y), fy = y - iy;
-    const row = bounded(iy, data.height) * data.width;
-    const nextRow = bounded(iy + 1, data.height) * data.width;
-    const pathY = bounded(Math.floor((y + .5) * 4), path.height) * path.width;
+    columns.sample(iy, data);
+    const pathY = bounded(Math.floor((y + .5) * 4), path.height) * path.width * 4;
     const grassY = grainIndex(y * .45) * 64, stoneY = grainIndex(y * .36) * 64, roadY = grainIndex(y * .76) * 64;
-    for (let px = 0; px < edge; px++, pixel += 4) {
-      const x = columns.x[px], fx = columns.fx[px];
-      const col = columns.col[px], nextCol = columns.nextCol[px];
-      const a = (row + col) * 4, b = (row + nextCol) * 4;
-      const c = (nextRow + col) * 4, d = (nextRow + nextCol) * 4;
-      const biomes = data.biomes;
-      const biome = channel => mix(mix(biomes[a + channel], biomes[b + channel], fx),
-        mix(biomes[c + channel], biomes[d + channel], fx), fy);
-      const grit = biome(1) / 255, soil = biome(2) / 255, snow = biome(3) / 255;
-      const pathX = columns.pathX[px];
-      const route = path.data[(pathY + pathX) * 4] / 255 * .88;
-      const cloud = Math.sin(x * .31 + y * .21) * Math.sin(y * .29 - x * .19);
-      const g = grass[grassY + columns.grassX[px]], rock = stone[stoneY + columns.stoneX[px]];
+    const phaseA = y * .21, phaseB = y * .29;
+    for (let px = 0, i = 0; px < edge; px++, i += 8, pixel += 4) {
+      const grit = bands[i+1] + bands[i+5] * fy;
+      const soil = (bands[i+2] + bands[i+6] * fy) / 255;
+      const snow = bands[i+3] + bands[i+7] * fy;
+      const cloud = Math.sin(phaseX[px] + phaseA) * Math.sin(phaseB - phaseY[px]);
+      const g = grass[grassY + grassX[px]];
       const lush = clamp(g * 1.45 + cloud * .28), dirt = clamp(g * 1.18 + cloud * .18);
-      const trail = .40 + road[roadY + columns.roadX[px]] * .56;
-      for (let channel = 0; channel < 3; channel++) {
-        const a = mix(palette[0][channel], palette[1][channel], lush);
-        const b = mix(palette[2][channel], palette[3][channel], dirt);
-        const c = mix(palette[4][channel], palette[5][channel], rock);
-        const d = mix(palette[6][channel], palette[7][channel], rock);
-        const e = mix(palette[8][channel], palette[9][channel], trail);
-        bytes[pixel + channel] = encoded[Math.round(clamp(mix(mix(mix(mix(a, b, soil), c, grit), d, snow), e, route)) * 4096)];
+      let r = mix(mix(.075, .229, lush), mix(.100, .265, dirt), soil);
+      let green = mix(mix(.136, .314, lush), mix(.044, .144, dirt), soil);
+      let b = mix(mix(.047, .120, lush), mix(.013, .043, dirt), soil);
+      // Only fetch the extra texture and shade its layer where it contributes.
+      if (grit || snow) {
+        const rock = stone[stoneY + stoneX[px]];
+        if (grit) {
+          const weight = grit / 255;
+          r = mix(r, mix(.360, .543, rock), weight);
+          green = mix(green, mix(.280, .436, rock), weight);
+          b = mix(b, mix(.136, .229, rock), weight);
+        }
+        if (snow) {
+          const weight = snow / 255;
+          r = mix(r, mix(.435, .726, rock), weight);
+          green = mix(green, mix(.488, .768, rock), weight);
+          b = mix(b, mix(.467, .708, rock), weight);
+        }
       }
-      bytes[pixel + 3] = Math.round(biome(0));
+      const route = routes[pathY + pathX[px]];
+      if (route) {
+        const trail = .40 + road[roadY + roadX[px]] * .56;
+        const weight = route / 255 * .88;
+        r = mix(r, mix(.240, .495, trail), weight);
+        green = mix(green, mix(.156, .359, trail), weight);
+        b = mix(b, mix(.082, .179, trail), weight);
+      }
+      // Each palette channel and blend weight is bounded to [0,1].
+      bytes[pixel] = encoded[Math.round(r * 4096)];
+      bytes[pixel + 1] = encoded[Math.round(green * 4096)];
+      bytes[pixel + 2] = encoded[Math.round(b * 4096)];
+      bytes[pixel + 3] = Math.round(bands[i] + bands[i+4] * fy);
     }
   }
 }
@@ -143,7 +171,7 @@ export async function createNativeWorldTerrain(data) {
 
   const columns = terrainColumns();
   const paint = (...args) => paintTerrain(data, path, grain, columns, ...args);
-  const stream = createTerrainStream(edge, paint);
+  const stream = createTerrainStream(edge, paint, 16);
 
   function chunk(left, top) {
     let bytes = stream.pixels(left, top);
@@ -179,7 +207,16 @@ export async function createNativeWorldTerrain(data) {
     material.touch();
     const mesh = new Mesh3D(geometry, material);
     mesh.castShadow = false;
-    return { mesh, dispose() { geometry.dispose(); material.dispose(); texture.dispose(); } };
+    return { mesh, dispose() {
+      stream.retire(left, top, bytes);
+      geometry.dispose();
+      material.dispose();
+      texture.dispose();
+    } };
   }
-  return { chunk, prefetch: stream.update, dispose: stream.dispose, tick(time) { shader.uniforms[0] = time; } };
+  return { chunk, prefetch: stream.update, pump: stream.pump, dispose: stream.dispose,
+    tick(time, haze) {
+      shader.uniforms[0] = time;
+      shader.uniforms.set(haze, 8);
+    } };
 }
