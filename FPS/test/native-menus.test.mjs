@@ -413,3 +413,35 @@ test('native loading count and status have separate bounds in both orientations'
     }
   }
 });
+
+test('the briefing enables help and settings during streaming and preserves the panel on readiness',async()=>{
+  const {createMenus}=await menus();
+  const doc={addEventListener(){},removeEventListener(){}};
+  const opened=[],commands=[];
+  const play={browser:{pointer:{cancelAll(){}}},show(description,options){
+    const ref={description,options,focused:options.initialFocus,show(){},hide(){},refresh(){},close(){}};
+    opened.push(ref);return ref;
+  }};
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,10));
+  const menu=createMenus(play,{ownerDocument:doc},settings(),{...actions,deploy:()=>commands.push('deploy')});
+  try{
+    menu.setBriefing(0,12);await settle();
+    const {bind,state}=opened[0].options;
+    assert.ok(bind.deploy.disabled(state));
+    assert.match(bind.deploy.text(state),/12%/);
+    bind.deploy.tap(state);assert.equal(commands.length,0);
+    bind.settings.tap(state);await settle();
+    assert.equal(menu.snapshot().panel,'settings');
+    menu.setBriefing(1,83);
+    assert.equal(bind.stationLoad.value(state),.83);
+    menu.show('title');await settle();
+    assert.equal(menu.snapshot().panel,'settings');
+    assert.equal(menu.snapshot().screens.active,'fps-panel');
+    assert.equal(menu.snapshot().boot,false);
+    assert.equal(opened.length,2);
+    menu.handleBack();await settle();
+    assert.equal(bind.deploy.disabled(state),false);
+    assert.equal(bind.deploy.text(state),'部署');
+    bind.deploy.tap(state);assert.deepEqual(commands,['deploy']);
+  }finally{await menu.dispose();}
+});

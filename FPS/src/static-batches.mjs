@@ -1,4 +1,4 @@
-import { box3Transform, frustumIntersectsBox } from '@egret/engine/world3d';
+import { InstancedMesh3D, box3Transform, frustumIntersectsBox } from '@egret/engine/world3d';
 
 // Leave a margin on both sides of every edge for depth and transform rounding.
 const PAD = 0.025;
@@ -37,6 +37,33 @@ function covered(box, eye, near, walls) {
   return false;
 }
 
+// The culler owns immutable placement IDs. Use those IDs for detail selection
+// so clipping an instance cannot transfer its hysteresis to another placement.
+const streams = new WeakMap();
+export function splitStationInstances(mesh, geometry, prepare, isFar) {
+  const stream = streams.get(mesh);
+  if (!stream || mesh.capacity < 2) return;
+  const far = new InstancedMesh3D(geometry, mesh.material, mesh.capacity);
+  far.name = mesh.name + ' / distant';
+  far.castShadow = false;
+  far.receiveShadow = mesh.receiveShadow;
+  far.pickable = false;
+  far.count = far.layers = 0;
+  mesh.addChild(far);
+  stream.split = { far, prepare, isFar, order: new Int32Array(mesh.capacity).fill(-1) };
+  return () => {
+    stream.split = undefined;
+    mesh.removeChild(far);
+  };
+}
+
+function place(node, order, target, source, matrices) {
+  if (order[target] === source) return false;
+  order[target] = source;
+  for (let k = 0; k < 16; k++) node.instanceMatrices[16 * target + k] = matrices[16 * source + k];
+  return true;
+}
+
 /** Immutable world-space placements of station props. One batch can straddle
  * the view even when only a single placement is in the picture. */
 export function cullStationBatches(nodes, boxes) {
@@ -60,23 +87,29 @@ export function cullStationBatches(nodes, boxes) {
     if (proxy) proxy.beforeRender = undefined;
     mesh.instanceMatrices = matrices.slice();
     const order = Int32Array.from(bounds, (_, i) => i);
+    const stream = { split: undefined };
+    streams.set(mesh, stream);
     mesh.beforeRender = camera => {
       // Oblique mirror projections still cull against their own frustum.
       // For a normal camera, exclude walls inside the sphere containing its near plane.
       const p = camera.projectionMatrix;
       const near = camera.projectionKind === 'perspective' && !camera.customProjection
         ? camera.near * Math.sqrt(1 + 1 / (p[0] * p[0]) + 1 / (p[5] * p[5])) : Infinity;
-      let count = 0, changed = false;
+      const { split } = stream;
+      split?.prepare(camera);
+      let count = 0, changed = false, distant = 0, farChanged = false;
       for (let i = 0; i < bounds.length; i++) {
         const box = bounds[i];
         if (!frustumIntersectsBox(camera.frustum, box) ||
             (near < Infinity && covered(box, camera.matrixWorld, near, walls))) continue;
-        if (order[count] !== i) {
-          order[count] = i;
-          for (let k = 0; k < 16; k++) mesh.instanceMatrices[16 * count + k] = matrices[16 * i + k];
-          changed = true;
-        }
-        count++;
+        if (split?.isFar(matrices, i)) {
+          if (place(split.far, split.order, distant++, i, matrices)) farChanged = true;
+        } else if (place(mesh, order, count++, i, matrices)) changed = true;
+      }
+      if (split) {
+        if (farChanged) split.far.instanceVersion++;
+        split.far.count = distant;
+        split.far.layers = distant ? layers : 0;
       }
       if (changed) mesh.instanceVersion++;
       mesh.count = count;

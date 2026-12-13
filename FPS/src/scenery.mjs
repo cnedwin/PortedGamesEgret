@@ -3,6 +3,7 @@
 // costs only a few draw calls.
 import { Mesh3D, createGeometry3D, createStandardMaterial3D, createUnlitMaterial3D } from '@egret/engine/world3d';
 import { batchModels } from './asset-models.mjs?v=20261128-tripo-scene';
+import { ROOM_ROLES, createRoomStaging, roomBoxSlots, drawRoomBox } from './station-rooms.mjs';
 import { cropSceneModel, mergeSceneReliefs, repeatSceneModel } from './scene-modules.mjs';
 import { createBuilder, rgb } from './build.mjs';
 import { BOUNDS, BOXES, PLACES } from './level.mjs';
@@ -16,8 +17,8 @@ const WHITE = [1, 1, 1];
 const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const BOX_MODELS = new Set([
   'dam-step', 'compound', 'booth', 'barrier', 'sandbag', 'container', 'crate', 'canopy',
-  'post', 'roof', 'generator', 'console', 'pipe-rack', 'cabinet', 'server',
-  'desk', 'sofa', 'transformer', 'leg', 'tank', 'barrel', 'pallet', 'tyres', 'reel', 'forklift',
+  'post', 'roof', 'generator', 'cabinet', 'server',
+  'transformer', 'leg', 'tank', 'barrel', 'pallet', 'tyres', 'reel', 'forklift',
   'penstock', 'tower',
 ]);
 const FACADES = {
@@ -33,7 +34,8 @@ export function buildScenery(scene, surfaces, models = {}) {
   return next.value;
 }
 
-export function* scenerySteps(scene, surfaces, models = {}) {
+export function* scenerySteps(scene, surfaces, models = {}, rooms) {
+  const staged = rooms && createRoomStaging(scene, rooms);
   // One builder per surface; `plain` has no texture and `glow` is not lit.
   const groups = {};
   for (const name of [...Object.keys(surfaces), 'plain', 'glow']) groups[name] = createBuilder();
@@ -179,13 +181,13 @@ export function* scenerySteps(scene, surfaces, models = {}) {
         { ...repeated('crate', 1, b.h, scale), fit: 'height' });
       continue;
     }
-    if (models.console && b.kind === 'console') {
-      const bounds = models.console.bounds, unit = (bounds[3] - bounds[0]) * b.h / (bounds[4] - bounds[1]);
-      const count = Math.max(1, Math.floor(b.w / unit));
-      for (let index = 0; index < count; index++) {
-        const x = count === 1 ? b.x : b.x - (b.w - unit) / 2 + index * (b.w - unit) / (count - 1);
-        placeModel('console', [x, b.y - b.h / 2, b.z], unit, b.h, b.d, 0, { fit: 'height' });
-      }
+    if (ROOM_ROLES.includes(b.kind)) {
+      if (models[b.kind]) {
+        placementModels[b.kind] = models[b.kind];
+        (placements[b.kind] ??= []).push(...roomBoxSlots(b, models[b.kind]));
+      } else if (staged) {
+        staged.add(b.kind, model => roomBoxSlots(b, model), builders => drawRoomBox(b, builders, true));
+      } else drawRoomBox(b, groups);
       continue;
     }
     if (models.canopy && b.kind === 'canopy') {
@@ -202,7 +204,7 @@ export function* scenerySteps(scene, surfaces, models = {}) {
       if (b.kind === 'container') {
         yaw = b.along === 'x' ? -Math.PI / 2 : Math.PI;
         if (b.along === 'x') [w, d] = [d, w];
-      } else if (['barrier', 'sandbag', 'compound', 'cabinet', 'desk'].includes(b.kind) && d > w) {
+      } else if (['barrier', 'sandbag', 'compound', 'cabinet'].includes(b.kind) && d > w) {
         [w, d] = [d, w];
         yaw = Math.PI / 2;
       }
@@ -442,21 +444,6 @@ export function* scenerySteps(scene, surfaces, models = {}) {
         metal.cylinder(b.x, 2.45, b.z, 0.75, 0.9, { tile: 2, tint: rgb(0x5f6b70), sides: 16 });
         plain.cylinder(b.x, 3.9, b.z, 0.12, 2, { tint: DARK, sides: 8 });
         break;
-      case 'console':
-        metal.box(b.x, b.y, b.z, b.w, b.h, b.d, { tile: 2, tint: rgb(0x7a8488) });
-        for (let i = -2; i <= 2; i++)
-          if (i !== 0)
-            glow.box(b.x + i * 0.9, 1.5, b.z + 0.1, 0.7, 0.45, 0.04, { tint: i % 2 ? [0.02, 0.09, 0.12] : [0.02, 0.08, 0.04] });
-        break;
-      case 'pipe-rack':
-        for (const [dy, r] of [
-          [0.5, 0.22],
-          [1.1, 0.16],
-          [1.7, 0.22],
-        ])
-          metal.cylinder(b.x, dy, b.z, r, b.d, { axis: 'z', sides: 10, tile: 1.5, tint: rgb(0x8a6a2c) });
-        for (const dz of [-1.2, 1.2]) plain.box(b.x, 1.1, b.z + dz, b.w, 2.2, 0.1, { tint: DARK });
-        break;
       case 'cabinet':
         metal.box(b.x, b.y, b.z, b.w, b.h, b.d, { tile: 1.6, tint: rgb(0x6f7d74) });
         break;
@@ -476,15 +463,6 @@ export function* scenerySteps(scene, surfaces, models = {}) {
             glow.box(b.x - b.w / 2 - 0.01, 0.4 + row * 0.28, b.z + col * 0.32, 0.02, 0.03, 0.12, {
               tint: (row + col) % 3 ? [0.1, 0.7, 0.3] : [0.8, 0.5, 0.1],
             });
-        break;
-      case 'desk':
-        wood.box(b.x, top - 0.03, b.z, b.w, 0.06, b.d, { tile: 1.4, tint: shade(WHITE, 0.8) });
-        plain.box(b.x, (top - 0.06) / 2, b.z, b.w - 0.1, top - 0.06, b.d - 0.1, { tint: rgb(0x3a3d40) });
-        glow.box(b.x, top + 0.2, b.z, b.w > b.d ? 0.5 : 0.03, 0.3, b.w > b.d ? 0.03 : 0.5, { tint: [0.1, 0.25, 0.35] });
-        break;
-      case 'sofa':
-        plain.box(b.x, 0.25, b.z, b.w, 0.5, b.d, { tint: rgb(0x55402f) });
-        plain.box(b.x, 0.6, b.z + b.d / 2 - 0.12, b.w, 0.5, 0.24, { tint: rgb(0x4a3828) });
         break;
       case 'post':
       case 'leg':
@@ -724,12 +702,11 @@ export function* scenerySteps(scene, surfaces, models = {}) {
 
   // ---- inside the powerhouse: hazard lines, gauges, a workbench, lockers ---------------------
   // Each decorative model is grounded and fitted uniformly in the original art
-  // footprint. Use no stretched axes; only the old model-less diagnostic can
-  // reach the procedural fallback below. Repeated furniture shares geometry.
-  const roomProp = (role, placements) => {
-    if (!models[role]) return false;
-    batchModels(scene, models[role], placements);
-    return true;
+  // footprint. Keep the same placements for both eager and late model loads.
+  const roomProp = (role, placements, draw) => {
+    if (models[role]) batchModels(scene, models[role], placements);
+    else if (staged && ROOM_ROLES.includes(role)) staged.add(role, () => placements, draw);
+    else draw(groups);
   };
   const roomSlot = (x, y, z, width, height, depth, yaw = 0) => ({
     at: [x, y, z], slot: [-width / 2, 0, -depth / 2, width / 2, height, depth / 2], yaw,
@@ -753,23 +730,23 @@ export function* scenerySteps(scene, surfaces, models = {}) {
       glow.box(gx + 1.05 + i * 0.15, 1.3, -14.74, 0.05, 0.05, 0.01, { tint: lamp });
     plain.cylinder(gx + 1.2, 1.05, -14.74, 0.09, 0.02, { axis: 'z', tint: rgb(0xd8d4c8), sides: 12 });
   }
-  if (!roomProp('workbench', [roomSlot(13.6, 0.008, -9.3, 2.6, 1.18, 0.8, Math.PI)])) {
+  roomProp('workbench', [roomSlot(13.6, 0.008, -9.3, 2.6, 1.18, 0.8, Math.PI)], ({ wood, plain, metal }) => {
     wood.box(13.6, 0.86, -9.3, 2.6, 0.08, 0.8, { tile: 1.2, tint: shade(WHITE, 0.75) });
     for (const lx of [-1.2, 1.2])
       for (const lz of [-0.3, 0.3]) plain.box(13.6 + lx, 0.41, -9.3 + lz, 0.07, 0.82, 0.07, { tint: DARK });
     metal.box(13.2, 1.02, -9.3, 0.5, 0.24, 0.3, { tile: 0.6, tint: rgb(0x8a2a20) });
     plain.cylinder(14.3, 0.98, -9.25, 0.07, 0.16, { tint: rgb(0x2f5d7c), sides: 8 });
-  }
+  });
   const lockerSites = Array.from({ length: 5 }, (_, i) => -9.6 - i * 0.62);
   // The authored lockers are deeper than the old flat placeholder boxes;
   // reserve a realistic cosmetic depth while retaining their centers and width spacing.
-  if (!roomProp('worker-locker', lockerSites.map(z => roomSlot(-7.35, 0.008, z, 0.58, 1.75, 0.71, Math.PI / 2)))) {
+  roomProp('worker-locker', lockerSites.map(z => roomSlot(-7.35, 0.008, z, 0.58, 1.75, 0.71, Math.PI / 2)), ({ metal, plain }) => {
     for (const z of lockerSites) {
       metal.box(-7.35, 1, z, 0.5, 2, 0.58, { tile: 1.2, tint: rgb(0x55686f) });
       plain.box(-7.09, 1.5, z, 0.02, 0.3, 0.3, { tint: rgb(0x2a3338) });
       plain.box(-7.09, 1.0, z + 0.18, 0.03, 0.08, 0.02, { tint: STEEL });
     }
-  }
+  });
   // Pipes along the back wall with valve wheels.
   for (const [py, radius, tintHex] of [
     [3.2, 0.16, 0x8a6a2c],
@@ -788,20 +765,20 @@ export function* scenerySteps(scene, surfaces, models = {}) {
     [26, -5.6, true],
     [33.6, -4, false],
   ];
-  if (!roomProp('desktop-set', desktopSites.map(([x, z, alongX]) =>
-    roomSlot(x, 0.79, z, 1.4, 0.56, 0.68, alongX ? 0 : x < 30 ? Math.PI / 2 : -Math.PI / 2)))) {
+  roomProp('desktop-set', desktopSites.map(([x, z, alongX]) =>
+    roomSlot(x, 0.79, z, 1.4, 0.56, 0.68, alongX ? 0 : x < 30 ? Math.PI / 2 : -Math.PI / 2)), ({ plain }) => {
     for (const [x, z, alongX] of desktopSites) {
       plain.box(x, 0.98, z, alongX ? 0.5 : 0.04, 0.32, alongX ? 0.04 : 0.5, { tint: rgb(0x16181a) });
       plain.box(x, 0.8, z, 0.1, 0.06, 0.1, { tint: rgb(0x16181a) });
       plain.box(x + (alongX ? 0.45 : 0.25), 0.8, z + (alongX ? 0.25 : 0.45), 0.3, 0.02, 0.22, { tint: rgb(0xd8d4c8), yaw: 0.3 });
       plain.cylinder(x - (alongX ? 0.5 : 0.2), 0.83, z - (alongX ? 0.2 : 0.5), 0.04, 0.1, { tint: rgb(0xb3302c), sides: 8 });
     }
-  }
+  });
   const shelfSites = [
     [35.55, -11.5],
     [35.55, -13.5],
   ];
-  if (!roomProp('archive-shelf', shelfSites.map(([x, z]) => roomSlot(x, 0.008, z, 1.6, 1.95, 0.54, -Math.PI / 2)))) {
+  roomProp('archive-shelf', shelfSites.map(([x, z]) => roomSlot(x, 0.008, z, 1.6, 1.95, 0.54, -Math.PI / 2)), ({ wood, plain }) => {
     for (const [x, z] of shelfSites) {
       for (const y of [0.3, 0.8, 1.3, 1.8]) wood.box(x, y, z, 0.4, 0.04, 1.6, { tile: 1, tint: shade(WHITE, 0.7) });
       for (const dz of [-0.8, 0.8]) plain.box(x, 0.95, z + dz, 0.4, 1.9, 0.04, { tint: rgb(0x3a3d40) });
@@ -810,12 +787,12 @@ export function* scenerySteps(scene, surfaces, models = {}) {
           tint: [rgb(0x4a5a7a), rgb(0x7a4a3a), rgb(0x6a6a5a)][i % 3],
         });
     }
-  }
+  });
   // Two bunks along the south room's east wall.
   const bunkSites = [-7.2, -0.2];
   // Full-height, uniformly scaled beds have a little more visual depth than
   // the primitive slabs. They stay centered at the original decorative sites.
-  if (!roomProp('bunk-bed', bunkSites.map(z => roomSlot(35.1, 0.008, z, 1.85, 1.65, 1.22, -Math.PI / 2)))) {
+  roomProp('bunk-bed', bunkSites.map(z => roomSlot(35.1, 0.008, z, 1.85, 1.65, 1.22, -Math.PI / 2)), ({ plain }) => {
     for (const z of bunkSites) {
       for (const y of [0.4, 1.4]) {
         plain.box(35.1, y, z, 0.9, 0.08, 1.9, { tint: rgb(0x3a3d40) });
@@ -825,7 +802,7 @@ export function* scenerySteps(scene, surfaces, models = {}) {
       for (const dz of [-0.92, 0.92])
         for (const dx of [-0.42, 0.42]) plain.box(35.1 + dx, 0.95, z + dz, 0.05, 1.9, 0.05, { tint: rgb(0x3a3d40) });
     }
-  }
+  });
 
   // The same authored tree sites, now shaded from shared native bark and leaf-spray models.
   buildVegetation(scene, models);
@@ -920,6 +897,7 @@ export function* scenerySteps(scene, surfaces, models = {}) {
       tangents: false,
     },
   );
+  staged?.finish(meshes.plain.material);
   add(glow, createUnlitMaterial3D({ color: 0xffffff, vertexColors: true, toneMapped: false }), {
     shadows: false,
     tangents: false,

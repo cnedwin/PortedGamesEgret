@@ -80,15 +80,17 @@ export function describeModel(scene, { yaw = 0, pitch = 0, parts = {} } = {}) {
   return { bounds, meshes, parts: sections };
 }
 
-/** Production waits for the complete art set. Optional callers may inspect partial failures. */
+/** Required art opens the station. Late scenery has independent fallbacks and
+ * a separate timeout. A shared file is fetched once, always at the earlier stage. */
 export async function loadModels(loadGltf, {
-  strict = false, timeoutMs = 90000, onProgress = () => {},
+  strict = false, timeoutMs = 90000, onProgress = () => {}, onPlan = () => {},
+  deferRoles = [], concurrency = 6,
   revision = new URL(import.meta.url).searchParams.get('v'),
 } = {}) {
-  const models = {}, failures = {}, assets = new Map(), acquired = [];
-  let disposed = false;
+  const models = {}, failures = {}, acquired = [];
+  const lifetime = new AbortController();
   const bundle = { models, failures, dispose() {
-    disposed = true;
+    lifetime.abort();
     for (const asset of acquired.splice(0)) asset.dispose();
   } };
   const fail = () => {
@@ -98,64 +100,106 @@ export async function loadModels(loadGltf, {
     error.failures = { ...failures };
     throw error;
   };
-  const signal = AbortSignal.timeout(timeoutMs);
-  const deadline = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+  function phase(){
+    // Support WebKit versions that provide timeout() without AbortSignal.any().
+    const wave = new AbortController();
+    const {signal} = wave;
+    const cancel = event => wave.abort(event.target.reason);
+    lifetime.signal.addEventListener('abort',cancel,{once:true});
+    AbortSignal.timeout(timeoutMs).addEventListener('abort',cancel,{once:true});
+    const deadline = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), {once:true}));
+    // Empty waves and a dispose after success may outlive the last request.
+    deadline.catch(()=>{});
+    return {signal,deadline};
+  }
+  const first=phase();
   let manifest;
   try {
     const manifestUrl = new URL('index.json', DIRECTORY);
     if (revision) manifestUrl.searchParams.set('v', revision);
-    const response = await Promise.race([fetch(manifestUrl, { signal, cache: 'reload' }), deadline]);
+    const response = await Promise.race([fetch(manifestUrl, { signal:first.signal, cache:'reload' }), first.deadline]);
     if (!response.ok) throw Error('Visual model index HTTP ' + response.status);
-    manifest = await Promise.race([response.json(), deadline]);
+    manifest = await Promise.race([response.json(), first.deadline]);
     if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw Error('Invalid visual model index');
   } catch (cause) {
     failures.manifest = String(cause?.message ?? cause);
     if (strict) fail();
     return bundle;
   }
-  const roles = ROLES.filter(role => Object.hasOwn(manifest, role));
-  if (strict) {
-    for (const role of ROLES) if (!Object.hasOwn(manifest, role)) failures[role] = 'Required game art is missing from the index';
-    if (Object.keys(failures).length) fail();
-  }
-  if (!roles.length) {
-    failures.manifest = 'The visual model index is empty';
-    if (strict) fail();
-    return bundle;
-  }
-  let complete = 0;
-  onProgress({ complete, total: roles.length });
-  await Promise.all(roles.map(async role => {
-    try {
-      const spec = manifest[role], file = spec?.file;
-      if (typeof file !== 'string' || !/^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9_-]+)*\.glb$/i.test(file)) throw Error('Invalid GLB filename');
-      if (!assets.has(file)) {
-        const url = new URL(file, DIRECTORY);
-        if (revision) url.searchParams.set('v', revision);
-        assets.set(file, loadGltf(url, { signal, maxBytes: 24 * 1024 * 1024 }).then(asset => {
-          if (signal.aborted || disposed) {
-            asset.dispose();
-            throw signal.reason ?? new Error('Model load disposed');
-          }
-          acquired.push(asset);
-          return asset;
-        }));
-      }
-      const asset = await Promise.race([assets.get(file), deadline]);
-      const model = describeModel(asset.scene, spec);
-      for (const [name, section] of Object.entries(model.parts)) section.name = role + '/' + name;
-      models[role] = { ...model, name: role };
-    } catch (cause) {
-      failures[role] = String(cause?.message ?? cause);
-    } finally {
-      complete++;
-      onProgress({ complete, total: roles.length, role });
+  const groups = new Map();
+  for (const role of ROLES) {
+    if (!Object.hasOwn(manifest,role)) {
+      if (strict) failures[role] = 'Required game art is missing from the index';
+      continue;
     }
-  }));
+    const file=manifest[role]?.file;
+    if (typeof file !== 'string' || !/^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9_-]+)*\.glb$/i.test(file)) {
+      failures[role]='Invalid GLB filename';
+      continue;
+    }
+    if (!groups.has(file)) groups.set(file,[]);
+    groups.get(file).push(role);
+  }
+  if(!groups.size)failures.manifest='The visual model index is empty';
+  if(strict&&Object.keys(failures).length)fail();
+
+  const later=new Set(deferRoles),start=[],background=[];
+  for (const [file,roles] of groups) {
+    (roles.every(r=>later.has(r))?background:start).push({file,roles});
+  }
+  const total=start.reduce((n,item)=>n+item.roles.length,0);
+  onPlan({start,background});
+  let complete=0;
+  onProgress({complete,total});
+  async function run(jobs,limit,{signal,deadline},onReady) {
+    let cursor=0;
+    async function worker() {
+      while(cursor<jobs.length){
+        const {file,roles}=jobs[cursor++];
+        if(signal.aborted){
+          for(const role of roles)failures[role]=String(signal.reason);
+          continue;
+        }
+        const url=new URL(file,DIRECTORY);
+        if(revision)url.searchParams.set('v',revision);
+        let asset;
+        try{
+          const pending=loadGltf(url,{signal,maxBytes:24*1024*1024}).then(value=>{
+            if(signal.aborted){value.dispose();throw signal.reason;}
+            acquired.push(value);
+            return value;
+          });
+          asset=await Promise.race([pending,deadline]);
+        }catch(cause){
+          for(const role of roles)failures[role]=String(cause?.message??cause);
+        }
+        for(const role of roles){
+          try{
+            if(!asset)continue;
+            const model=describeModel(asset.scene,manifest[role]);
+            for (const [name,section] of Object.entries(model.parts)) section.name=role+'/'+name;
+            models[role]={...model,name:role};
+            if(onReady)await onReady(models[role]);
+          }catch(cause){
+            delete models[role];
+            failures[role]=String(cause?.message??cause);
+          }finally{
+            if(!onReady)onProgress({complete:++complete,total,role});
+          }
+        }
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(jobs.length,Math.max(1,limit|0))},worker));
+  }
+  await run(start,concurrency,first);
   if (strict && Object.keys(failures).length) fail();
+  let pending;
+  if(background.length)bundle.loadDeferred=(onReady=()=>{})=>{
+    if(lifetime.signal.aborted)return Promise.resolve();
+    return pending??=run(background,2,phase(),onReady);
+  };
   return bundle;
 }
-
 /** Match a precomputed index stream to this exact assembled layout, including clipped panel variants. */
 export function stationLayoutHash(geometry) {
   const xyz = geometry.getAttribute('position').data;

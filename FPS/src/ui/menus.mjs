@@ -128,9 +128,15 @@ export function buildMenuView(kind, state, actions) {
   function title(variant) {
     const compact=variant==='landscape', upright=variant==='portrait'||variant==='tabletPortrait';
     const w=variant==='portrait'?'96%':variant==='tabletPortrait'?464:compact?412:440;
-    const primary=act('deploy',t('deploy'),()=>actions.deploy(),{
+    const primary=act('deploy',s=>{
+      if(!s.briefing)return t('deploy')(s);
+      const {phase,loaded}=s.briefing;
+      const label=local(s,['载入场景','搭建场景','准备光影','上传资源'][phase],
+        ['Loading station','Building scene','Preparing lighting','Finalizing'][phase]);
+      return label+'  ·  '+loaded+'%';
+    },s=>{if(!s.briefing)actions.deploy();},{
       height:compact?52:56,size:19,color:C.mint,textColor:0x09251f,border:{color:0x91f6c9,width:1}
-    });
+    },{disabled:s=>Boolean(s.briefing),color:s=>s.briefing?0xc0d9ce:C.mint});
     const secondary=[
       act('settings',t('settings'),()=>actions.openPanel('settings')),
       act('controls',t('controls'),()=>actions.openPanel('controls'))
@@ -139,7 +145,9 @@ export function buildMenuView(kind, state, actions) {
     // uses both columns for its actions; fullscreen stays in Settings.
     if(!state.touch)secondary.push({...full('fullscreen',true),size:13});
     const strip=(width,color)=>({type:'panel',width,height:3,color});
-    const rule=row([strip(48,C.mint),strip('fill',C.border),strip(8,C.amber)],3,{gap:5});
+    const rule=row([strip(48,C.mint),{type:'bar',name:'stationLoad',height:3,width:'fill',
+      label:local(state,'载入进度','Loading progress'),color:C.mint},strip(8,C.amber)],3,{gap:5});
+    bind.stationLoad={value:s=>s.briefing?s.briefing.loaded/100:1};
     const header=row([
       tx('eyebrow',t('eyebrow'),18,13,{width:'41%',color:C.mint,bold:true}),
       tx('place',t('place'),18,13,{color:C.muted,align:'right'})
@@ -493,6 +501,7 @@ export function createMenus(play, gameArea, settings, actions) {
   const doc=gameArea.ownerDocument ?? globalThis.document;
   const state={mode:'title',settings,panel:null,settingsPage:'display',bagTab:'weapons',mouseStatus:null,touch:false,dead:null,debrief:null,bag:null,
     boot:null,error:null,full:{available:false,active:false,busy:false,failed:false}};
+  let closeLandscape;
   let closed=false,bagOpen=false,queue=Promise.resolve(),lastBagKey='',lastFullKey='',views=new Map(),locale=settings.lang,restorePending;
   const stack=createUiScreenStack({onError:error=>actions.onError?.(error)});
   const nativeActions={...actions,openPanel,closePanel,toggleFullscreen,setLanguage,closeBag:requestCloseBag,
@@ -562,8 +571,23 @@ export function createMenus(play, gameArea, settings, actions) {
     }
     if(restore.name)view.focus(restore.name);
   });
+  function releaseBriefing(){
+    if(!state.briefing)return;
+    state.briefing=null;
+    closeLandscape?.();
+    closeLandscape=undefined;
+  }
   function show(mode) {
     if(!['title','pause','dead','debrief','none'].includes(mode))throw new TypeError('Invalid FPS menu mode '+mode);
+    if(state.briefing&&mode==='title'){
+      // No rebuild here. Preserve a settings/help panel opened during download,
+      // including its scroll position, language and current focus.
+      releaseBriefing();
+      views.get('title')?.refresh();
+      play.invalidate?.();
+      return;
+    }
+    releaseBriefing();
     state.mode=mode;state.panel=null;bagOpen=false;state.boot=null;state.error=null;
     lastBagKey='';next(()=>rebuild());
   }
@@ -647,13 +671,21 @@ export function createMenus(play, gameArea, settings, actions) {
     setTouch(on){if(state.touch!==Boolean(on)){state.touch=Boolean(on);sync();}},
     get bagOpen(){return bagOpen;},
     handleBack(){if(closePanel())return true;return requestCloseBag();},
+    setBriefing(phase,loaded){
+      const first=!state.briefing;
+      state.briefing={phase,loaded};
+      if(first){
+        closeLandscape=openBootLandscape(play);
+        next(()=>rebuild());
+      }else views.get('title')?.refresh();
+    },
     setBoot({message,loaded=0,total=0}){const was=Boolean(state.boot);state.boot={message,loaded,total};
       if(was)views.get('boot')?.refresh();else next(()=>rebuild());},
     hideBoot(){if(state.boot){state.boot=null;next(()=>rebuild());}},
-    setError(message){state.error=String(message);state.boot=null;next(()=>rebuild());},
+    setError(message){releaseBriefing();state.error=String(message);state.boot=null;next(()=>rebuild());},
     snapshot(){return {mode:state.mode,panel:state.panel,settingsPage:state.settingsPage,bagTab:state.bagTab,mouseStatus:state.mouseStatus,bagOpen,
-      boot:Boolean(state.boot),error:state.error,fullscreen:{...state.full},screens:stack.snapshot()};},
-    async dispose(){if(closed)return;closed=true;doc.removeEventListener('fullscreenchange',changeFullscreen);
+      boot:Boolean(state.boot||state.briefing),briefing:state.briefing&&{...state.briefing},error:state.error,fullscreen:{...state.full},screens:stack.snapshot()};},
+    async dispose(){if(closed)return;closed=true;releaseBriefing();doc.removeEventListener('fullscreenchange',changeFullscreen);
       clearTimeout(presentAgain);cancelContacts();stopObserve();await stack.dispose();},
   };
 }

@@ -8,19 +8,19 @@ Each complete figure and weapon uses one uniform scale across its visual parts. 
 
 Hard-surface preparation in this batch limits geometric simplification error to 0.003. Face counts vary with the shape. Check native PBR close views and face/normal agreement when replacing these assets; intact UVs alone do not prove that the shape survived reduction.
 
-Detailed visible meshes remain intact in both the main view and wet-ground reflections. Rigid models cast source-fitted depth silhouettes shared through native shadow passes; continuous character skins keep their original shadows. The depth silhouettes follow the same pivots and instance matrices, use no colour textures and stay out of camera and mirror layers. `?modelShadows=full` selects full caster geometry for diagnostic comparison.
+Near surfaces retain the original meshes in the main view. Distant instances and wet-ground reflections can reuse positions, UVs and PBR materials with lighter triangle indices. Rigid models cast source-fitted depth silhouettes shared through native shadow passes; continuous character skins keep their original shadows. The depth silhouettes follow the same pivots and instance matrices, use no colour textures and stay out of camera and mirror layers. `?modelShadows=full` selects full caster geometry for diagnostic comparison.
 
 The generated art is separate from the engine runtime's Apache-2.0 license. Distribution of these model files is subject to the applicable Tripo account and output terms. No third-party game models are included in this directory.
 
 Original high-resolution exports and preparation intermediates are retained outside the game directory. Only the prepared GLBs are requested by the game.
 
-The normal game waits for every required visual role before displaying its title. A failed or incomplete download shows a retry message rather than silently mixing in the previous procedural appearance. Application modules, the manifest and the GLBs share an explicit release query version. The separate `?art=original` developer benchmark intentionally uses procedural art and is not a loading fallback.
+The native briefing is usable immediately. Deployment waits for the 33 files for the initial scene. Seven interior files and the extraction vehicle stream after it opens. Failed optional downloads leave the procedural silhouettes in place. A failed or incomplete required download shows a retry message rather than silently mixing in the previous procedural appearance. The application bundle has a content fingerprint. The model index and GLB URLs use the art revision. The persistent cache verifies individual SHA-256 digests before reuse. The separate `?art=original` developer benchmark intentionally uses procedural art and is not a loading fallback.
 
 ## Environment art · 场景美术（2026-11-28）
 
-The seven environment GLBs are project-authored Tripo v3.1 outputs: broadleaf oak, fir, bunk bed, archive shelving, workbench, desktop accessories and worker locker. Original near geometry and embedded PBR material channels are retained; textures are locally resized (base ≤ 1024, normal ≤ 768, ORM ≤ 512); oak/fir base-colour maps are separately graded to a muted wet-woodland palette with the original alpha and other binary channels unchanged. The 45 far tree instances use three masked planes baked from the **same Tripo model** in `TreeFar`; the eight playable-area tree instances use the full `TreeNear` geometry. Both share a grounded frame. The source roles are required in the normal game; only the explicit original-art diagnostic uses the previous procedural trees. The seven assets now total 8,451,188 bytes versus 56,101,880 raw bytes (84.9% size reduction), with no external texture fetches. See [scene-art-provenance.json](scene-art-provenance.json) for generation/task IDs, geometry, dimensions, texture and binary hashes.
+The seven environment GLBs are project-authored Tripo v3.1 outputs: broadleaf oak, fir, bunk bed, archive shelving, workbench, desktop accessories and worker locker. Original near geometry and embedded PBR material channels are retained; textures are locally resized (base ≤ 1024, normal ≤ 768, ORM ≤ 512); oak/fir base-colour maps are separately graded to a muted wet-woodland palette with the original alpha and other binary channels unchanged. The 45 far tree instances use three masked planes baked from the **same Tripo model** in `TreeFar`; the eight playable-area tree instances use the full `TreeNear` geometry. Both share a grounded frame. Trees and bunks are required at startup. The remaining interior props stream later. The seven assets now total 8,451,188 bytes versus 56,101,880 raw bytes (84.9% size reduction), with no external texture fetches. See [scene-art-provenance.json](scene-art-provenance.json) for generation/task IDs, geometry, dimensions, texture and binary hashes.
 
-本组七项为项目自制 Tripo v3.1 模型：阔叶树、杉树、双层床、档案架、工作台、桌面电脑组合及储物柜。近景几何保持原生成数据，PBR 三类贴图本地压缩；树木仅对底色贴图做自然色调调整，原透明度、几何、法线及 ORM 数据保持不变。近处八棵用完整模型，外侧四十五棵用同一模型烘焙的近似轮廓，保留原位置、尺寸、投影及反射。七个发布 GLB 共 8,451,188 字节，约比 56,101,880 字节原导出减少 84.9%，所有贴图内嵌。正常启动必须完整加载新美术，失败进入重试，不暗中显示旧程序化模型。本组使用适用的 Tripo 输出授权，独立于引擎许可；具体生成来源与校验见上述 JSON。
+本组七项为项目自制 Tripo v3.1 模型：阔叶树、杉树、双层床、档案架、工作台、桌面电脑组合及储物柜。近景几何保持原生成数据，PBR 三类贴图本地压缩；树木仅对底色贴图做自然色调调整，原透明度、几何、法线及 ORM 数据保持不变。近处八棵用完整模型，外侧四十五棵用同一模型烘焙的近似轮廓，保留原位置、尺寸、投影及反射。七个发布 GLB 共 8,451,188 字节，约比 56,101,880 字节原导出减少 84.9%，所有贴图内嵌。树木与床铺在部署前加载，首批资源失败可重试。其余室内物件在后台加载，等待时保留简化外形和碰撞。本组使用适用的 Tripo 输出授权，独立于引擎许可；具体生成来源与校验见上述 JSON。
 
 ## Lossless transport · 无损传输
 
@@ -37,12 +37,12 @@ node --test test/asset-models.test.mjs
 
 ## Distant station detail · 远景静态物体
 
-[`../station.lod`](../station.lod) contains only alternate triangle indices for 27 assembled layouts across 22 static scene names. The 2,086,910-byte pack reuses the installed vertex attributes, UVs and materials. Every index stream is checked against the shape of the final in-game geometry, including cropped and repeated panels. An unavailable pack or an unrecognised layout leaves the complete geometry in use. The pack does not replace characters, animated objects or gameplay geometry.
+[`../station.lod`](../station.lod) contains only alternate triangle indices for 32 assembled layouts across 26 scene names. The 2,471,270-byte pack reuses the installed vertex attributes, UVs and materials. Every index stream is checked against the shape of the final in-game geometry, including cropped and repeated panels. An unavailable pack or an unrecognised layout leaves the complete geometry in use. The pack does not replace characters, animated objects or gameplay geometry.
 
 Rebuild from `FPS` with the following offline dependencies in a separate module directory. The game and its tests only use the vendored Egret decoder.
 
 ```sh
-npm install --prefix /tmp/station-tools meshoptimizer@0.24.0 three@0.176.0 three-mesh-bvh@0.9.1
+npm install --prefix /tmp/station-tools meshoptimizer@1.0.1 three@0.176.0 three-mesh-bvh@0.9.1
 NODE_PATH=/tmp/station-tools/node_modules node tools/station-lod.mjs
 node --test test/station-lod.test.mjs
 ```
@@ -51,4 +51,4 @@ The offline tool locks panel borders, preserves UV splits and weights normal and
 
 The file begins with `CLD1`, a little-endian unsigned 32-bit JSON length, the space-padded UTF-8 JSON directory and then contiguous Meshopt triangle streams. Offsets refer to the start of those streams. The layout hash covers the original position and index arrays. Regenerate the pack whenever source mesh layouts or the station assembly change.
 
-远景包仅含 27 种组装后静态布局的三角索引，共 2,086,910 字节。近景保留完整模型，远景复用同一组顶点、UV 和材质。离线简化保留裁切边界，按正反方向采样表面距离并留出 20% 余量。运行时按投影误差决定是否切换。加载失败或布局校验不符时继续使用完整模型。修改场景拼接或网格布局后请重新生成该包。
+远景包仅含 32 种组装后布局的三角索引，共 2,471,270 字节。近景保留完整模型，远景复用同一组顶点、UV 和材质。离线简化保留裁切边界，按正反方向采样表面距离并留出 20% 余量。运行时按投影误差决定是否切换。加载失败或布局校验不符时继续使用完整模型。修改场景拼接或网格布局后请重新生成该包。
