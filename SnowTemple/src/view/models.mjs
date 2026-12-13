@@ -9,11 +9,20 @@ import { assetDeadline } from './asset-deadline.mjs';
 const linearColor = Float32Array.from({ length: 256 }, (_, value) => Math.pow(value / 255, 2.2));
 
 /** Read scene geometry and the stock body of any character unavailable as a GLB. */
-export async function loadModels(assets, level = 'high', replacementBodies, signal) {
+export async function loadModels(assets, level = 'high', replacementBodies, signal, { mark, yieldTask } = {}) {
+  mark?.('scene.request');
   const { index, skip, spans } = await loadModelPack(assets, level, replacementBodies, signal);
+  mark?.('scene.unpack.begin');
   const models = {};
+  const sliceMs = 8;
+  let deadline = yieldTask && performance.now() + sliceMs;
   for (const [name, info] of Object.entries(index)) {
     if (skip.has(name)) continue;
+    if (yieldTask && performance.now() >= deadline) {
+      await yieldTask();
+      signal?.throwIfAborted();
+      deadline = performance.now() + sliceMs;
+    }
     const { bin, offset } = spans.find(({ bin, offset }) =>
       info.offset >= offset && info.offset + info.bytes <= offset + bin.byteLength);
     const n = info.count;
@@ -53,6 +62,7 @@ export async function loadModels(assets, level = 'high', replacementBodies, sign
     }
     models[name] = geometry;
   }
+  mark?.('scene.unpack.end');
   return models;
 }
 
