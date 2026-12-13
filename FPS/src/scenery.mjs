@@ -83,6 +83,9 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
     const template = repeated(wall.kind, 0, length, scale).model, bounds = template.bounds;
     const clipped = cropSceneModel(template, [centre - segment / 2, bounds[1] + base, bounds[2],
       centre + segment / 2, bounds[1] + base + wall.h, bounds[5]]);
+    // Tangent generation splits seams. Preserve the resulting indices but
+    // drop the temporary tangent channel before assembling the final facade.
+    for (const part of clipped.meshes) part.geometry.removeAttribute('tangent');
     (facades[wall.kind] ??= []).push({ model: clipped, origin: [centre, 0, bounds[2]], at, yaw, depth: 0.14 / (bounds[5] - bounds[2]) });
   };
 
@@ -533,6 +536,8 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
     }
   }
 
+  // All cuts are complete. Placed models keep their own references.
+  modules.clear();
   const groupsToBuild = Object.keys(placements).length + Object.keys(facades).length;
   let assembled = 0;
   for (const [role, instances] of Object.entries(placements)) {
@@ -551,6 +556,7 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
   for (const [role, pieces] of Object.entries(facades)) {
     yield .75 + .2 * assembled++ / groupsToBuild;
     const facade = mergeSceneReliefs(models[role].name, pieces);
+    pieces.length = 0;
     batchModels(scene, facade, [{ slot: facade.bounds, at: [0, 0, 0] }], { shadow: false });
   }
 

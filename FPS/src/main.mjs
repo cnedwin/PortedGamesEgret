@@ -443,7 +443,7 @@ try{
       }
     }
   });
-  bindStationLifetime(window,session.game,stationJob);
+  bindStationLifetime(window,session.game,stationJob,status);
   const options=await setup(session.game);
   if(options&&!stationJob.signal.aborted&&!status.error)worldView=session.setWorld(options);
   Object.defineProperty(status,'worldView',{enumerable:true,get:()=>session.view});

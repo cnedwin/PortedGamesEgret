@@ -34,6 +34,24 @@ async function download(response,size,progress){
   return data;
 }
 
+// A temporary Pages outage should not force another whole-station download.
+// Retry a single GET only, within the existing phase deadline.
+async function fetchModel(request,url,signal){
+  const response=await request(url,{signal});
+  if(![502,503,504].includes(response.status))return response;
+  const retry=response.headers?.get('Retry-After');
+  const ms=retry==null?600:Number(retry)*1000;
+  if(!Number.isFinite(ms)||ms<0||ms>3000)return response;
+  await response.body?.cancel().catch(()=>{});
+  if(signal.aborted)throw signal.reason;
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{signal.removeEventListener('abort',cancel);resolve();},ms);
+    function cancel(){clearTimeout(timer);reject(signal.reason);}
+    signal.addEventListener('abort',cancel,{once:true});
+  });
+  return request(url,{signal});
+}
+
 export function createArtTransport({files,decode,cache,progress=()=>{},request=fetch}){
   // Insecure LAN previews lack SubtleCrypto. Never reuse persistent bytes
   // there. Storage refusal or a full cache must also leave the game playable.
@@ -61,7 +79,7 @@ export function createArtTransport({files,decode,cache,progress=()=>{},request=f
       progress(name,size);
     }else{
       stats.downloads++;
-      const response=await request(url,{signal});
+      const response=await fetchModel(request,url,signal);
       data=await download(response,size,n=>progress(name,n));
       if(verify&&await digest(data)!==sha)throw Error('Invalid model digest '+name);
       if(signal.aborted)throw signal.reason;

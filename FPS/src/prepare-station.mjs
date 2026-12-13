@@ -50,15 +50,52 @@ export async function assemble(steps,advance,onProgress,now=()=>performance.now(
   }
 }
 
+// Play disposes renderer objects, but the old document can still retain
+// CPU-side typed arrays while Safari builds the replacement scene. Snapshot
+// only this standalone station's own mesh and pixel buffers, never the cache.
+function retiringStation({scene,renderer}){
+  const buffers=new Set();
+  function collect(array){
+    const buffer=array?.buffer;
+    if(buffer instanceof ArrayBuffer&&buffer.byteLength>=8192)buffers.add(buffer);
+  }
+  function materialMaps(material){
+    for(const key of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap'])
+      collect(material?.[key]?.source?.data);
+  }
+  scene?.traverse(node=>{
+    if(!node.geometry?.attributes)return;
+    for(const attr of node.geometry.attributes.values())collect(attr.data);
+    collect(node.geometry.index?.data);
+    if(Array.isArray(node.material))node.material.forEach(materialMaps);
+    else materialMaps(node.material);
+  });
+  return ()=>{
+    // Never detach arrays while the renderer could still access them.
+    // Older engines and non-transferable storage fall back to normal GC.
+    for(const buffer of buffers){
+      try{buffer.transfer?.(0);}catch{/* non-transferable backing store */}
+    }
+    buffers.clear();
+    const gl=renderer?.context;
+    gl?.getExtension?.('WEBGL_lose_context')?.loseContext();
+  };
+}
+
 // A reload can start a second renderer while the old document is still alive.
 // Play owns the scene, models and renderer via its scope. A cached document
 // keeps that same scope when the user navigates back.
-export function bindStationLifetime(target,game,job){
+export function bindStationLifetime(target,game,job,station={}){
   function leave(event){
     if(event.persisted)return;
     target.removeEventListener('pagehide',leave);
+    const release=retiringStation(station);
     job.abort();
-    void game.dispose().catch(error=>console.warn('Station cleanup failed',error));
+    const closing=game.dispose();
+    // pagehide is the last synchronous turn in a discarded document.
+    const closed=game.scope?.state==='closed';
+    if(closed)release();
+    void closing.then(()=>{if(!closed)release();}).catch(error=>console.warn('Station cleanup failed',error));
   }
   target.addEventListener('pagehide',leave);
 }

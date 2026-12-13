@@ -1,5 +1,15 @@
 # 品质验收 · Quality — Operation Cutoff · 断流行动
 
+## iPhone 原地刷新和资源回收 · Safari reload（2026-12-13）
+
+在 iPhone 15 Pro Max、Safari、横屏高画质的线上包 `1c13c416` 中，部署、移动并打开背包后刷新。新文档约 4.54 秒允许部署，随后测试标签消失。设备日志中对应 WebContent 进程出现 `exceeded mem limit: ActiveHard 2048 MB (fatal)` 和 `per-process-limit`。这是本次设备和会话的观察值。它能解释这个刷新样本，不足以解释全部帧率波动或其他设备的行为。
+
+- 仅在不保留文档的 pagehide 上，先取消任务并关闭 Play。场景关闭后，再将游戏自有的网格及像素缓冲按底层存储去重，可转移的大块内存立即归还，其他数据由浏览器回收。保留页面时不销毁。诊断样本释放 355 块，共 257,876,588 字节，刷新 4.18 秒允许部署，41 个模型缓存命中。诊断样本不是整局压力测试。
+- 建筑拼接保留切线拆点和最终网格，提前丢弃只用于拼接的临时切线和模板。临时 HTTP 502、503、504 按单个模型最多重试一次，受原加载超时限制。404、校验失败或已取消任务不重试。
+- 166 项测试覆盖终止前后资源顺序、共享缓冲、浏览器保留页面、取消和重试边界。
+
+The device log confirmed a WebContent per-process memory termination during one in-place reload. Final page exit releases large scene buffers after Play has closed. A page retained by the browser keeps its scene. These checks do not establish a universal Safari memory limit.
+
 ## 湿地倒影的顶点缓冲 · Mirror vertex storage（2026-12-13）
 
 白鹭 7.2.4 的 WebGL2 后端按几何体分配顶点缓冲。仅共享 JavaScript 顶点属性、替换索引时，倒影仍会上传一份完整属性。现在按相同的顶点选择顺序紧凑存放各通道，保留归一化方式、原始三角形、UV 和法线。额外两个不参与绘制的角点保持原包围盒和剔除范围不变。
