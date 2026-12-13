@@ -181,3 +181,119 @@ test('portrait preview preserves the stamina cost and poison warning for a doubl
   assert.match(bindings['target-vitals-secondary'].text(),/體−6/);
   assert.equal(bindings['turn-state'].text(),'中毒 3 · 武學落點');
 });
+
+test('compact battle wings leave a live terrain corridor and keep both command pages inside the safe area',()=>{
+  // The play host expresses safe bounds in UI units. Include a narrow phone
+  // and the effective dimensions after Egret applies its tablet scale.
+  const shapes=[[932,320],[873,325],[640,360],[320,568],[360,780],[548,731],[914,571]];
+  for(const language of ['en','zh']){
+    const description=buildBattleHud(battleWords(language),{compact:true});
+    for(const [width,height] of shapes){
+      const upright=height>width,area={x:9,y:17,width,height};
+      const frame={orientation:upright?'portrait':'landscape',form:Math.min(width,height)>500?'tablet':'phone',
+        safe:area,screen:{x:0,y:0,width:width+18,height:height+34}};
+      const plan=planView(description,frame);
+      const primary=['KeyM','KeyI','KeyB','Tab','more','Enter'];
+      const primaryRects=primary.map(name=>safely(plan,name,44));
+      const panelRects=['actor-card','target-card','encounter-context','compact-skill'].map(name=>safely(plan,name,1));
+      noOverlap([...primaryRects,...panelRects,...['KeyW','KeyA','KeyS','KeyD','cancel-preview'].map(name=>safely(plan,name,44))]);
+      noOverlap([...primaryRects,...['KeyQ','KeyF','KeyT','KeyV','KeyL','KeyR','Escape'].map(name=>safely(plan,name,44))]);
+      if(!upright){
+        const left=safely(plan,'command-rail',44),right=safely(plan,'settings-rail',44);
+        assert.ok(left.x+left.width<area.x+width/2&&right.x>area.x+width/2);
+      }
+    }
+  }
+});
+
+test('battle input ignores the painted wings while leaving the open terrain between them tappable',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  const area={x:0,y:0,width:932,height:320},frame={safe:area,screen:area,orientation:'landscape',form:'phone'};
+  let bindings;
+  const game={orientation:'landscape',screen:area,show(description,{bind}){
+    bindings=bind;
+    const plan=planView(description,frame);
+    return {variant:plan.variant,close(){},refresh(){},visibleRect(name){
+      return bind[name]?.visible?.()===false?undefined:plan.parts[plan.names.get(name)].rect;
+    }};
+  }};
+  const ui=createBattleControls(game,{layout:'compact',getState:()=>state({selection:{type:'magic'}}),
+    getModel:()=>({listActions:()=>['magic','move']}),press(){},
+    getContext:()=>({title:'Arena',status:'Round 1 · Remaining enemies 3/12'}),
+    getPreview:()=>({name:'降龍十八掌',type:'magic',targets:[target],strikes:2,stamina:4})});
+  t.after(()=>ui.dispose());
+  assert.equal(ui.ownsPoint({x:465,y:296}),false);
+  assert.equal(ui.ownsPoint({x:90,y:296}),true);
+  assert.equal(ui.ownsPoint({x:761,y:296}),true);
+  assert.equal(ui.ownsPoint({x:32,y:21}),true);
+  assert.match(bindings['encounter-status'].text(),/3\/12$/);
+  assert.match(bindings['target-name'].text(),/×2$/);
+  const lines=['encounter-hint','encounter-hint-end'].map(k=>bindings[k].text());
+  assert.ok(lines.every(line=>line.length>1&&!/^[。，]/u.test(line)));
+  assert.equal(lines.join(''),'點「出招」執行，或取消後重新選擇。');
+  assert.equal(bindings['cancel-preview'].visible(),true);
+  bindings.more.tap();
+  assert.equal(bindings['cancel-preview'].visible(),false);
+  assert.equal(bindings['battle-dpad'].visible(),false);
+  assert.equal(bindings['skill-strip'].visible(),true);
+  assert.equal(bindings['extra-rail'].visible(),true);
+});
+
+test('settlement keeps the town name intact and Continue pinned outside a long scrolling reward list',()=>{
+  const result=normalizeResultCopy({won:true,entries:Array.from({length:25},(_,n)=>'XP +'+n),
+    detail:'Continue to return to 小蝦米居; this victory will be recorded and saved automatically.'},words);
+  const desc=buildBattleResult(words,result);
+  const rows=desc.portrait.children.find(p=>p.name==='result-scroll');
+  assert.equal(rows.scroll,'vertical');
+  assert.ok(rows.children.some(part=>part.text?.includes('小蝦米居;')));
+  for(const [width,height] of [[932,320],[320,568]]){
+    const area={x:0,y:0,width,height};
+    const plan=planView(desc,{orientation:width>height?'landscape':'portrait',form:'phone',screen:area,safe:area});
+    noOverlap([safely(plan,'result-scroll',44),safely(plan,'continue')]);
+  }
+});
+
+test('a sole move destination keeps confirmation live without pointing into blocked cells',()=>{
+  const cells=[{x:2,y:4}];
+  const project=(type,preview,context)=>projectBattleUi({
+    state:state({selection:{type,cells}}),preview,context,actions:['move','magic','dart']
+  },words);
+  const selected=project('move',{type:'move',path:cells,stamina:2});
+  assert.equal(selected.commands.Enter.enabled,true);
+  assert.equal(selected.commands.Escape.enabled,true);
+  assert.equal(project('move',null,{invalid:true}).commands.Enter.enabled,false);
+  for(const code of ['KeyW','KeyA','KeyS','KeyD']){
+    assert.equal(selected.commands[code].enabled,false);
+    assert.equal(project('magic').commands[code].enabled,true);
+    assert.equal(project('dart').commands[code].enabled,true);
+  }
+});
+
+test('a change of turn, preview or destination count updates native button emphasis and input together',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  const cells=[{x:2,y:4}],live=state({selection:{type:'move',cells}});
+  const views=new Map(),commands=[];
+  const get=name=>{if(!views.has(name))views.set(name,{});return views.get(name)};
+  const game={orientation:'landscape',screen:{width:932},show(){return{get,refresh(){},close(){}}}};
+  let preview;
+  const ui=createBattleControls(game,{layout:'compact',getState:()=>live,getPreview:()=>preview,
+    getModel:()=>({listActions:()=>['move','magic']}),press:code=>commands.push(code)});
+  t.after(()=>ui.dispose());
+  assert.ok(get('Enter').alpha<1&&get('KeyW').alpha<1);
+  assert.equal(ui.emit('Enter'),false);
+  assert.equal(ui.emit('KeyW'),false);
+  preview={type:'move',path:[cells[0]],stamina:2};
+  ui.update();
+  assert.equal(get('Enter').alpha,1);
+  assert.equal(ui.emit('Enter'),true);
+  cells.push({x:2,y:5});
+  ui.update();
+  assert.equal(get('KeyW').alpha,1);
+  assert.equal(ui.emit('KeyW'),true);
+  live.canAct=false;
+  ui.update();
+  assert.ok(get('KeyM').alpha<1&&get('Enter').alpha<1&&get('KeyW').alpha<1);
+  assert.equal(get('Tab').alpha,1);
+  assert.equal(ui.emit('KeyW'),false);
+  assert.deepEqual(commands,['Enter','KeyW']);
+});

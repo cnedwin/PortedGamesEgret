@@ -14,6 +14,14 @@ Use HTTPS or localhost. The native preparation screen offers settings and help w
 
 [原项目的 4in1 资源说明 · Original 4in1 resource information](https://github.com/scarsty/kys-cpp#readme)
 
+## 探索与操作 · Travel and controls
+
+- 标题左侧开始或继续旅程，读档、设定和指南独立排列。横屏时按住左下罗盘的箭头移动，也可直接点地面寻路。右下方可对话、开行囊或呼出江湖选单。
+- 在对白里点「回看」翻阅手卷。在江湖行囊里点选物品查看说明，再点同一件或按「使用」。战斗道具仍可直接选择。
+- 触屏战斗只有一个可走格时会自动预览该格，按确认才会移动。取消可重新选指令。
+
+Hold an arrow on the compass to walk or tap terrain to navigate. The lower-right controls open dialogue, the inventory and the travel menu. Review past lines on the scroll. Tap an inventory item once to inspect it, then tap it again or press Use. In battle, item selection stays immediate. A sole legal movement tile previews automatically and still needs confirmation.
+
 ## 运行与开发 · Run and develop
 
 游戏使用白鹭原生 World3D 和 WebGL2。角色移动、剧情事件、战斗和存档使用同一套游戏状态。项目内的 `web/` 是浏览器客户端，`src/` 是游戏规则，`tools/` 负责本地资源读取和启动。

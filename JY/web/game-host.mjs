@@ -1,5 +1,6 @@
 // Original common host adapter for a Play-owned 2D canvas and caller-owned 3D presenters.
 // A presentation receipt is an accepted 2D submission followed by Host idle, not a GPU fence.
+import { refitDecorations, preparePaintings } from './jyx2/ui/native/theme.mjs';
 import { play } from '@egret/engine/play';
 
 const HOOKS=['update','beforeRender','afterFrame','onScreenChange','onActivate','onDeactivate','dispose'];
@@ -204,6 +205,7 @@ export async function createGameHost(options,{startPlay=play}={}){
   }
   function arrange(){
     if(!liveState(state)||!game)return;
+    refitDecorations(game);
     invoke(active,'onScreenChange');
     synchronous(onScreenChange,'onScreenChange',game.screen,host);
     for(const row of [...screenListeners])if(screenListeners.has(row))synchronous(row.listener,'screen listener',game.screen,host);
@@ -304,6 +306,7 @@ export async function createGameHost(options,{startPlay=play}={}){
       ...playOptions,
       async setup(g){
         game=g;
+        preparePaintings(game);
         // If the underlying Play is closed externally, its own scope cannot leave
         // independent presenters or pending receipts alive.
         g.scope.use({dispose(){

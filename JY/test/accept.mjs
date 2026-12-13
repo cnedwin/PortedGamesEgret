@@ -249,9 +249,10 @@ try {
     if(url.origin!==new URL(server.url).origin){response.writeHead(400).end();return;}
     const upstream=httpRequest(url,{method:request.method,headers:request.headers},source=>{
       // Match Pages' public asset headers. Chromium 153 can report ERR_ABORTED
-      // for the local no-store stream after the complete 7z was verified and
-      // imported. Keep the failure/cancel fixtures and private saves uncached.
-      const publicAsset=url.pathname.startsWith('/JY/web/title-art/') || url.pathname==='/JY/data/jy-original.7z';
+      // for local no-store streams even after the 7z imports or the complete
+      // scene renders. Keep failure/cancel fixtures and private saves uncached.
+      const publicAsset=url.pathname.startsWith('/JY/web/title-art/') || url.pathname==='/JY/data/jy-original.7z' ||
+        url.pathname==='/JY/web/jyx2/home3d/scene.glb';
       if(request.method==='GET' && source.statusCode===200 && publicAsset){
         source.headers['cache-control']='max-age=600';
       }

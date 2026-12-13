@@ -11,7 +11,7 @@ import { createNativeWorldScenery } from './native-world-scenery.mjs';
 import { createNativeWorldShip, worldHeadings } from './native-world-ship.mjs';
 import { shadeSceneHero } from './native-scene-actor.mjs';
 import { createWorldCanvasTexture } from './native-world-canvas-texture.mjs';
-import { palette as uiColor, skin as uiSkin } from '../ui/native/theme.mjs';
+import { palette as uiColor, skin as uiSkin, drawIcon, layerBehind, displayFont } from '../ui/native/theme.mjs';
 
 const shadowSpan = 44;
 const normalize = value => { const length = Math.hypot(...value); return value.map(v => v / length); };
@@ -115,25 +115,37 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const haze = new Float32Array([0, 0, 1 / chunkSize, 0, ...mistColor]);
   let distant = false, range = 1, overview;
-  function cameraControl(upright) {
+  const cameraLabel = () => language() === 'en' ? (distant ? 'Closer view' : 'Wider view') : (distant ? '拉近鏡頭' : '拉遠鏡頭');
+  function cameraControl() {
     return { type: 'panel', width: 'fill', height: 'fill', children: [
-      { type: 'panel', anchor: 'top-right', x: 7, y: upright ? 60 : 7,
-        width: 165, height: 58, padding: 3, color: uiColor.night, alpha: .91,
-        border: { color: uiColor.line, width: 1 }, children: [
-          { type: 'toggle', name: 'camera-range', width: 'fill', height: 52,
-            text: '', size: 16, checked: false }
+      { type: 'panel', name: 'camera-range', role: 'button', label: cameraLabel(),
+        anchor: 'top-right', x: 10, y: 9, width: 142, height: 50, children: [
+          { type: 'text', name: 'camera-caption', semantic: false, anchor:'right', x: 6,
+            width: 98, height: 26, text: cameraLabel(), fontFamily: displayFont, align: 'center', color: uiColor.cream, size: 15 }
         ] }
     ] };
   }
   function installOverview() {
     if (!uiGame) return;
+    let icon;
+    function paintRange() {
+      icon.clear();
+      icon.beginFill(uiColor.night,.85).drawRoundRect(0,0,142,50,10).endFill()
+        .lineStyle(.9,uiColor.gold,.75).drawRoundRect(.5,.5,141,49,9).lineStyle();
+      drawIcon(icon, distant ? 'shrink' : 'expand', 23, 25, 21, uiColor.gold, 1.75);
+    }
     overview = uiGame.show({ label: language() === 'en' ? 'World camera' : '江湖鏡頭', area: 'safe', skin: uiSkin,
-      root: cameraControl(false), portrait: cameraControl(true), tablet: cameraControl(false), tabletPortrait: cameraControl(true) }, {
-      bind: { 'camera-range': {
-        text: () => language() === 'en' ? (distant ? 'Closer view' : 'Wider view') : (distant ? '拉近鏡頭' : '拉遠鏡頭'),
-        checked: () => distant,
-        tap() { distant = !distant; overview?.refresh(); uiGame.invalidate(); },
-      } }
+      root: cameraControl() }, {
+      built(view) {
+        icon = layerBehind(view.get('camera-range')).graphics;
+        paintRange();
+      },
+      bind: {
+        'camera-caption': { text: cameraLabel },
+        'camera-range': { label: cameraLabel,
+          tap() { distant = !distant; paintRange(); overview?.refresh(); uiGame.invalidate(); }
+        }
+      }
     });
   }
   let renderer, centerX, centerY, width, height, visible = true, lost = false, disposed = false;

@@ -235,7 +235,7 @@ export const GAMES = [
   {
     id: 'jy', folder: 'JY', kind: '3d',
     scenes: [
-      { zh: "江湖行旅 · 山水题字与原生菜单", en: "A journey through the hills · Native title screen" },
+      { zh: "江湖行旅 · 山水题字与朱漆云纹", en: "A landscape of ink and cinnabar · Native title screen" },
       { zh: "小虾米居 · 序章对白", en: "Xiaoxiami’s house · Prologue dialogue" },
       { zh: "回合战斗 · 移动路线与体力消耗", en: "Turn-based battle · Move preview and stamina cost" },
     ],
@@ -245,7 +245,7 @@ export const GAMES = [
     features: [
       {
         title: { zh: "原生数据界面与屏幕栈", en: "Native data views and screen stack" },
-        description: { zh: "原生标题、设置、存档、行囊、剧情对白、探索与战斗指令使用数据界面、安全区、模态屏幕栈及具名语义；资料后台验证。", en: "Title, settings, saves, inventory, dialogue, travel and battle controls use native data views, safe-area layouts, modal screen stacks and named semantics while data is prepared in the background." },
+        description: { zh: "青绿山水、朱漆云纹与矢量图标由白鹭原生界面绘制。按住罗盘行走，翻卷回看对白，在行囊里预览物品后再使用。", en: "Egret combines painted landscapes, lacquer textures and vector icons in native views. Hold the compass to travel, open the scroll to review dialogue and inspect inventory items before use." },
         source: 'web/jyx2/ui/native/front-end.mjs',
       },
       {

@@ -1,7 +1,8 @@
 // Generic native RPG choice, inventory and team UI. The caller owns every
 // record, action, result, translation, image and gameplay constraint.
 import {createUiScreenStack} from '@egret/engine/ui';
-import {palette as C,skin,metrics,displayFont} from './theme.mjs';
+import {Bitmap,createTexture,createAssetType,createAssetRef,isTexture} from '@egret/engine';
+import {palette as C,skin,displayFont,finishView,fitDecoration,layerBehind,drawIcon} from './theme.mjs';
 
 const COPY={
   en:{all:'All',filter:'Categories',category:'Category',back:'Back',previous:'Previous',next:'Next',
@@ -103,90 +104,131 @@ export function createTeamSelection(rows,{initial=[],minimum=1}={}) {
   };
 }
 
-const F='fill',B=metrics.target;
+const F='fill', B=48;
 const panel=(children,opts={})=>({type:'panel',width:F,height:F,children,...opts});
-const col=(children,opts={})=>panel(children,{layout:'column',gap:6,align:'stretch',...opts});
-const line=(children,opts={})=>panel(children,{layout:'row',height:B,gap:8,align:'stretch',...opts});
-const text=(name,value,opts={})=>({type:'text',...(name?{name}:{semantic:false}),text:value,width:F,height:29,
-  color:C.cream,size:18,align:'left',...opts});
-const button=(name,value,opts={})=>({type:'button',name,text:value,width:F,height:B,size:18,
-  color:C.jade,textColor:C.cream,fontFamily:displayFont,border:{color:C.line,width:1},...opts});
+const col=(children,opts={})=>panel(children,{layout:'column',gap:5,align:'stretch',...opts});
+const line=(children,opts={})=>panel(children,{layout:'row',height:B,gap:6,align:'stretch',...opts});
+const text=(name,value,opts={})=>({type:'text',...(name?{name}:{semantic:false}),text:value,width:F,height:24,
+  color:C.cream,size:16,align:'left',...opts});
+const button=(name,value,opts={})=>({type:'button',name,text:value,width:F,height:B,size:16,
+  color:C.jade,textColor:C.cream,fontFamily:displayFont,...opts});
+const mark=(name,size)=>panel([],{name,semantic:false,width:size,height:size});
+const rule=()=>panel([],{height:1,color:C.line,alpha:.56,semantic:false});
+const actionGlyphs={bag:'backpack',party:'users-round',history:'history',save:'save',load:'book-open',
+  import:'bookmark',export:'scroll-text',new:'sparkles',title:'log-out',leave:'log-out'};
+const sectionGlyphs={world:'scroll-text',inventory:'backpack',roster:'users-round',team:'users-round',member:'user-round'};
+const itemGlyphs=['package','shield','book-open','leaf','sparkles'];
 
-function rowCard(row,columns) {
-  const budget=columns>1?8:row.image?18:22;
-  const short=trim(row.title||row.label,budget);
-  const body=col([
-    text(undefined,short,{height:30,size:columns>1?18:21,bold:true}),
-    text(undefined,trim(collect(row,['detail','trailing'])||row.description,columns>1?8.5:Math.round(budget*1.15)),{
-      color:C.muted,size:15,height:27
-    })
-  ],{gap:3,height:F,justify:'center'});
-  const image=row.image?[panel([],{name:'choice-icon-'+row.rowIndex,semantic:false,width:58,height:58,color:C.card,card:true})]:[];
-  return panel([...image,body],{
-    name:row.name,role:'button',label:row.label||row.title,
-    layout:'row',height:82,width:F,card:true,color:row.disabled?C.card:C.jade,
-    padding:8,gap:9,align:'center',border:{color:C.line,width:1}
+// All ornament is native vector ink and changes only with the panel size.
+function paperBamboo(g,w,h){
+  const x=w-24,y=h-4;
+  g.lineStyle(1.1,C.paleInk,.13).moveTo(x-11,y).lineTo(x,y-31).lineTo(x+7,y-65)
+    .moveTo(x-5,y-17).lineTo(x-40,y-37).moveTo(x+4,y-51).lineTo(x-17,y-68).lineStyle();
+  for(const [a,b,dx,dy] of [[-20,-26,-41,1],[-23,-27,-31,-25],[-34,-33,-41,-6],
+    [0,-31,18,-4],[0,-31,-13,-31],[5,-52,12,-27],[-10,-62,-30,-12],[-10,-62,-17,-29]]){
+    g.beginFill(C.paleInk,.10).moveTo(x+a,y+b)
+      .lineTo(x+a+dx*.34-dy*.09,y+b+dy*.34+dx*.09).lineTo(x+a+dx,y+b+dy)
+      .lineTo(x+a+dx*.4+dy*.06,y+b+dy*.4-dx*.06).endFill();
+  }
+}
+function rowCard(row,columns,mode,upright) {
+  const action=row.dataset?.worldAction;
+  const number=row.rowIndex, name='choice-icon-'+number;
+  const title=row.title||row.label;
+  const small=columns>1, hasImage=Boolean(action||row.image);
+  const compact=upright&&small;
+  const emblem=mode==='member'&&!action?(row.trailing?'book-open':'shield'):undefined;
+  const caption=mode==='inventory'?row.trailing||row.detail:collect(row,['detail','trailing'])||row.description;
+  const titleBudget=action?19:compact?5.6:small?10:25;
+  const titleText=trim(title,titleBudget);
+  const label=text(undefined,titleText.endsWith('…')?trim(title,titleBudget-1):titleText,{
+    fontFamily:displayFont,size:action?17:compact?15:small?17:18,bold:true,height:caption?21:28,
+    color:row.disabled?C.muted:C.cream
+  });
+  const captionLines=mode==='member'&&upright?wrap(caption,17,3):[trim(caption,small?14:35)];
+  const body=col([label,...(caption?captionLines.map(line=>text(undefined,line,{
+    color:mode==='inventory'?C.gold:C.muted,size:small?13:14,height:18
+  })):[])],{gap:1,height:F,justify:'center'});
+  return panel([
+    ...(hasImage||emblem?[mark(name,row.portrait?51:action||emblem?32:41)]:[]),body,
+    ...(action?[mark('action-end-'+number,17)]:[]),
+    ...(mode==='team'?[text('picked-'+number,'',{semantic:false,width:17,height:24,size:17,color:C.gold})]:[])
+  ],{
+    name:row.name,role:'button',label:row.label||row.title,layout:'row',height:F,width:F,
+    color:C.deep,padding:5,gap:6,align:'center'
   });
 }
-export function buildChoiceRows(rows,columns,labels) {
-  if(!rows.length)return [text('empty-choice-list',labels.empty,{height:76,color:C.muted,align:'center'})];
-  const groups=[];
+export function buildChoiceRows(rows,columns,labels,mode='choice',upright=false) {
+  if(!rows.length)return [text('empty-choice-list',labels.empty,{height:58,color:C.muted,align:'center'})];
+  // Row names must survive both resize and replaceChildren. Portrait
+  // stacks the same pair vertically without changing collection identity.
+  const groups=[],stacked=upright&&(mode==='team'||mode==='roster');
   for(let i=0;i<rows.length;i+=columns){
-    const members=rows.slice(i,i+columns).map(row=>rowCard(row,columns));
-    while(members.length<columns)members.push({type:'space',width:F,height:B});
-    groups.push(line(members,{name:'choice-group-'+rows[i].rowIndex,label:labels.choices,height:82}));
+    const members=rows.slice(i,i+columns).map(row=>rowCard(row,stacked?1:columns,mode,upright));
+    while(!stacked&&members.length<columns)members.push({type:'space',width:F,height:F});
+    groups.push((stacked?col:line)(members,{name:'choice-group-'+rows[i].rowIndex,label:labels.choices,
+      height:stacked?members.length*68-5:mode==='world'?50:mode==='team'||mode==='roster'?63:
+        mode==='member'&&upright&&rows[i].detail?94:56,gap:5}));
   }
   return groups;
 }
+
 export function buildChoiceDescription({
   labels,title,detail='',mode='choice',columns=1,rows=[],filters=[],page=0,pages=1,
   showBack=true,memberImage,pageControls=false
 }) {
-  const heading=str(title);
-  const rowGroups=buildChoiceRows(rows,columns,labels);
-  const tabRow=filters.length?line(filters.map(filter=>button(filter.name,trim(filter.label,9),{
-    role:'tab',selected:false,size:16
-  })),{name:'choice-filters',role:'tablist',label:labels.filter,gap:5}):undefined;
+  const heading=str(title), world=mode==='world', inventory=mode==='inventory', team=mode==='team';
+
+  const paged=pageControls||pages>1;
   const variants={
-    root:{upright:false,wide:true,width:'94%',height:'96%'},
-    portrait:{upright:true,wide:false,width:'98%',height:'96%'},
-    tablet:{upright:false,wide:true,width:800,height:'94%'},
-    tabletPortrait:{upright:true,wide:false,width:'90%',height:'94%'}
+    root:{width:'95%',height:'95%'},
+    portrait:{upright:true,width:'97%',height:'94%'},
+    tablet:{width:'88%',height:'84%'},
+    tabletPortrait:{upright:true,width:'91%',height:'86%'}
   };
   function build(profile){
+    const {upright}=profile;
+    const rowGroups=buildChoiceRows(rows,columns,labels,mode,upright);
     const actions=[];
-    if(pageControls||pages>1){
-      actions.push(button('page-prev',labels.previous,{color:C.card,size:16}),
-        button('page-next',labels.next,{color:C.card,size:16}));
+    if(paged){
+      actions.push(button('page-prev',labels.previous,{color:C.card,size:14}),
+        text('page-status',labels.page+' '+(page+1)+' / '+pages,{height:B,size:14,width:84,color:C.gold,align:'center'}),
+        button('page-next',labels.next,{color:C.card,size:14}));
     }
-    if(mode==='team')actions.push(button('team-all',labels.allTeam,{color:C.card,size:16}),button('team-confirm',labels.confirm,{color:C.red,size:17}));
-    if(mode==='inventory')actions.push(button('use-focused',labels.use,{color:C.red}));
-    if(showBack)actions.push(button('back',labels.back,{color:C.card}));
-    // The host may suppress explicit Back (e.g. a two-way decision); native
-    // Escape/dismiss remains available only if the request says so.
     const header=col([
-      text('choice-title',trim(heading,profile.upright?22:40),{height:34,size:profile.upright?25:27,fontFamily:displayFont,color:C.gold,bold:true}),
-      ...(detail?[text('choice-detail',trim(detail,profile.upright?26:48),{height:29,color:C.muted,size:17})]:[])
-    ],{height:detail?68:34,justify:'center'});
-    const summary=memberImage?line([
-      panel([],{name:'member-image-holder',semantic:false,width:54,height:54,card:true,color:C.card}),header
-    ],{height:detail?70:60}):header;
-    const list=col(rowGroups,{name:'choice-list',scroll:'vertical',height:F,card:true,color:C.night,padding:5,gap:6});
-    const details=mode==='inventory'?col([
-      text('item-focus-name','',{height:30,size:19,fontFamily:displayFont,color:C.gold,bold:true}),
-      ...Array.from({length:6},(_,index)=>text('item-focus-line-'+index,'',{height:23,size:15,color:C.muted}))
-    ],{name:'item-focus-detail',label:labels.inventory,scroll:'vertical',width:profile.upright?F:'30%',
-      height:profile.upright?145:F,padding:8,gap:3,card:true,color:C.card}):undefined;
-    const content=details?(profile.upright?col([list,details],{height:F,gap:5}):line([list,details],{height:F,gap:8})):list;
-    return col([
-      summary,
-      ...(tabRow?[tabRow]:[]),
-      ...(pageControls||pages>1?[text('page-status',labels.page+' '+(page+1)+' / '+pages,{color:C.muted,size:16,height:23})]:[]),
-      content,
-      ...(mode==='team'?[text('team-count','',{height:22,color:C.gold,size:16})]:[]),
-      ...(actions.length?[line(actions,{gap:6})]:[])
-    ],{anchor:'center',width:profile.width,height:profile.height,card:true,color:C.deep,padding:profile.upright?8:10,
-      gap:5,border:{color:C.line,width:1}});
+      text('choice-title',trim(heading,upright?12:30),{height:27,size:21,fontFamily:displayFont,color:C.gold,bold:true}),
+      ...(detail?[text('choice-detail',trim(detail,upright?22:42),{height:19,color:C.muted,size:14})]:[])
+    ],{height:B,gap:0,justify:'center'});
+    const summary=line([
+      mark(memberImage?'member-image-holder':'section-icon',memberImage?44:33),header,
+      ...(team?[text('team-count','',{height:B,width:upright?101:140,color:C.gold,size:15,align:'center'})]:[]),
+      ...(showBack?[button('back',labels.back,{width:labels.back.length>6?114:79,color:C.card,size:15})]:[])
+    ],{height:B,gap:6,align:'center'});
+    const list=col(rowGroups,{name:'choice-list',scroll:'vertical',height:F,color:C.night,padding:3,gap:3});
+    const tabs=filters.length?line(filters.map(filter=>button(filter.name,trim(filter.label,upright?5:8),{
+      role:'tab',selected:false,size:upright?(filter.label.length>7?11:12):14
+    })),{name:'choice-filters',role:'tablist',label:labels.filter,gap:3}):undefined;
+    const rowsPane=col([...(tabs?[tabs]:[]),list,...(actions.length?[line(actions)]:[])],{gap:5});
+    const inspector=inventory?col([
+      col([col([
+        line([mark('item-seal',30),text('item-focus-name','',{height:30,size:19,fontFamily:displayFont,color:C.ink,bold:true})],
+          {height:30,align:'center'}),
+        text('item-focus-meta','',{height:20,size:14,color:C.redDim,bold:true}),rule(),
+        ...Array.from({length:6},(_,index)=>text('item-focus-line-'+index,'',{height:20,size:14,color:C.ink}))
+      ],{name:'item-focus-detail',label:labels.inventory,scroll:'vertical',padding:10,gap:3})],{name:'item-sheet',label:labels.inventory,color:C.paper,alpha:1}),
+      button('use-focused',labels.use,{color:C.red,size:18})
+    ],{width:upright?F:'34%',height:upright?207:F,gap:5}):undefined;
+    const content=inventory?(upright?col([rowsPane,inspector]):line([rowsPane,inspector],{height:F,gap:10})):rowsPane;
+    const footer=team?[line([button('team-all',labels.allTeam,{color:C.card,size:15}),
+      button('team-confirm',labels.confirm,{color:C.red,size:16})])]:[];
+    const simple=mode==='choice'&&rowGroups.length<=2&&!paged;
+    return col([summary,rule(),content,...footer],{
+      name:'choice-shell',label:heading,anchor:world&&!upright?'right':'center',x:world&&!upright?8:0,
+      width:upright?profile.width:world?324:simple?470:mode==='member'?'78%':profile.width,
+      height:simple?Math.min(256,99+rowGroups.length*62):
+        upright&&world?572:upright&&!paged&&(team||mode==='roster'||mode==='member')&&rows.length<=6?
+          Math.max(226,100+(team?55:0)+rowGroups.reduce((sum,row)=>sum+row.height+3,0)):profile.height,
+      color:C.deep,alpha:.99,padding:upright?8:9,gap:6,border:{color:C.line,width:1}});
   }
   return {label:heading,area:'safe',skin,modal:true,
     ...Object.fromEntries(Object.entries(variants).map(([name,profile])=>[name,build(profile)]))};
@@ -199,6 +241,21 @@ export function createChoiceMenu(game,{
 }={}) {
   const stack=injectedStack??createUiScreenStack({onError});
   let current,sequence=0;
+  // Portrait leases belong to the map. The item atlas belongs to this
+  // page of the menu and is retired when the page or menu closes.
+  const itemSources=new Map();
+  let artSource,itemType;
+  function setArtSource(source){
+    artSource=source;
+    itemType=createAssetType('native-choice-items',isTexture);
+    game.engine.assets.register(itemType,{
+      async load(ref){
+        const {image,region}=itemSources.get(ref.id);
+        return createTexture(image,region);
+      },
+      dispose(texture){texture.dispose()}
+    });
+  }
   const imageQueue=[];
   let imageJobs=0;
   const report=error=>{try{onError(error)}catch{/* Diagnostics do not settle gameplay promises. */}};
@@ -220,7 +277,7 @@ export function createChoiceMenu(game,{
             const picture=await game.image(src,{layer:task.layer,x:task.width/2,y:task.height/2,width:task.width});
             if(op.closed||task.layer.isDisposed)return;
             const factor=Math.min(1,task.height/(picture.height||task.height));
-            picture.scaleX=factor;picture.scaleY=factor;
+            picture.scaleX=factor;picture.scaleY=factor;task.placeholder.visible=false;
             game.invalidate?.();return;
           }catch{/* Keep the native placeholder if both optional sources fail. */}
         }
@@ -241,29 +298,99 @@ export function createChoiceMenu(game,{
       canCancel:options.canCancel!==false,keys:new Set(),view:undefined,closed:false,aborted:false};
     const pageControls=rows.length>op.size;
     const showBack=!rows.length||options.showBack!==false||options.returnOption===true;
-    const window=()=>choicePage(op.rows,{filter:op.filters[op.filterIndex],page:op.page,size:op.size});
-    // Optional art must never stop Play if a host URL is missing, corrupted or
-    // unsuitable for the strict texture decoder. Use the public rejecting
-    // game.image API instead of a required declarative image; pace loads so
-    // large filtered pages cannot exhaust the engine's pending-image budget.
+    let cachedPage, cachedFilter;
+    const window=()=>{
+      if(!cachedPage||cachedPage.page!==op.page||cachedFilter!==op.filterIndex){
+        cachedFilter=op.filterIndex;
+        cachedPage=choicePage(op.rows,{filter:op.filters[op.filterIndex],page:op.page,size:op.size});
+      }
+      return cachedPage;
+    };
+    const upright=(view=op.view)=>['portrait','tabletPortrait'].includes(view?.variant);
+    const rowColumns=()=>upright()&&(team||mode==='roster')?1:columns;
     const loadedLayers=new WeakSet();
-    function queueImage(view,name,src,fallback){
-      if(!src||op.closed)return;
+    let description, itemScope, itemArt;
+    function releaseItems(){
+      itemScope?.dispose();
+      itemScope=undefined;itemArt=undefined;
+    }
+    function prepareItems(records){
+      if(!artSource||itemArt)return;
+      const ids=[...new Set(records.map(r=>r.dataset?.itemId??r.dataset?.shopItem).filter(Number.isInteger))];
+      if(!ids.length)return;
+      const owner=itemScope=game.engine.createScope();
+      itemArt=artSource.loadItems(ids).then(async atlas=>{
+        if(op.closed||owner!==itemScope)return;
+        const refs=ids.map(id=>createAssetRef(itemType,'item:'+id));
+        ids.forEach((id,i)=>itemSources.set(refs[i].id,atlas.get(id)));
+        try{
+          const leases=await game.engine.createAssetGroup(owner,refs).ready;
+          return new Map(ids.map((id,i)=>[id,leases[i]]));
+        }finally{
+          ids.forEach((id,i)=>{if(itemSources.get(refs[i].id)===atlas.get(id))itemSources.delete(refs[i].id)});
+        }
+      }).catch(()=>undefined);
+    }
+    function art(view,name,glyph,row,color=C.gold){
       const layer=view.get(name);
       if(loadedLayers.has(layer))return;
       loadedLayers.add(layer);
       const {width,height}=view.rect(name);
       if(!(width>0&&height>0))return;
+      const placeholder=layerBehind(layer),g=placeholder.graphics;
+      const size=Math.min(width,height);
+      if(row?.image)g.beginFill(C.night,.82).drawRoundRect(0,0,width,height,7).endFill();
+      drawIcon(g,glyph,width/2,height/2,size*.73,color);
+      if(!row?.image||op.closed)return;
       layer.clipRect={x:0,y:0,width,height};
-      imageQueue.push({op,layer,width,height,src,fallback});
+      const itemId=row.dataset?.itemId??row.dataset?.shopItem;
+      const source=Number.isInteger(itemId)?itemArt?.then(map=>map?.get(itemId)):
+        row.headId!==undefined?artSource?.loadPortrait(row.headId):undefined;
+      if(source){
+        void source.then(lease=>{
+          if(!lease||op.closed||layer.isDisposed)return;
+          const picture=new Bitmap(lease);
+          const factor=Math.min(width/picture.naturalWidth,height/picture.naturalHeight);
+          picture.scaleX=picture.scaleY=factor;
+          picture.x=(width-picture.naturalWidth*factor)/2;
+          picture.y=(height-picture.naturalHeight*factor)/2;
+          picture.touchEnabled=false;
+          layer.addChild(picture);
+          placeholder.visible=false;game.invalidate?.();
+        }).catch(()=>{/* The category emblem stays visible if optional art is unavailable. */});
+      }else imageQueue.push({op,layer,width,height,src:row.image,fallback:row.fallbackImage,placeholder});
+    }
+    // replaceChildren supplies the same rows to each layout variant. Rebuild
+    // only those dynamic rows on rotation, retaining the current texture leases.
+    let replacedPortrait;
+    function replaceRows(view){
+      const page=window();
+      replacedPortrait=upright(view);
+      view.replaceChildren('choice-list',buildChoiceRows(page.rows,columns,L,mode,replacedPortrait),binds(page));
     }
     function buildImages(view){
-      for(const row of window().rows)if(row.image)queueImage(view,'choice-icon-'+row.rowIndex,row.image,row.fallbackImage);
-      const memberImage=options.member?.headId!==undefined?portraitUrl(options.member.headId):undefined;
-      if(memberImage)queueImage(view,'member-image-holder',memberImage,options.member.fallbackIcon);
+      if(replacedPortrait!==undefined&&replacedPortrait!==upright(view))replaceRows(view);
+      finishView(view,description);
+      const records=window().rows;
+      prepareItems(records);
+      for(const row of records){
+        const action=row.dataset?.worldAction;
+        if(action||row.image)art(view,'choice-icon-'+row.rowIndex,
+          actionGlyphs[action]??(row.portrait?'user-round':itemGlyphs[row.itemType]??'package'),row);
+        else if(mode==='member')art(view,'choice-icon-'+row.rowIndex,row.trailing?'book-open':'shield');
+        if(action)art(view,'action-end-'+row.rowIndex,'chevron-right',undefined,C.line);
+      }
+      const headId=options.member?.headId;
+      const image=headId!==undefined?portraitUrl(headId):undefined;
+      if(image)art(view,'member-image-holder','user-round',{headId,image,fallbackImage:options.member.fallbackIcon});
+      else art(view,'section-icon',sectionGlyphs[mode]??'bookmark');
+      if(mode==='inventory'){
+        art(view,'item-seal','bookmark',undefined,C.red);
+        fitDecoration(view,'item-sheet',paperBamboo);
+      }
       pumpImages();
     }
-    let lastFocused;
+    let lastFocused,inspected;
     function chosenRow(){
       const page=window().rows;
       const focused=page.find(row=>row.name===op.view?.focused&&!row.disabled);
@@ -275,25 +402,34 @@ export function createChoiceMenu(game,{
       if(op.context)op.context.close(value);
       else void stack.close(op.screen,value).catch(report);
     }
-    function select(row){
+    function select(row,confirm=false){
       if(op.closed||row.disabled)return;
       if(team){team.toggle(row);op.view.refresh();game.invalidate?.()}
-      else answer(row.value);
+      else if(options.inspect&&!confirm&&inspected!==row){
+        inspected=lastFocused=row;
+        op.view.focus(row.name);
+        op.view.scroll('item-focus-detail').scrollTo(0);
+        op.view.refresh();game.invalidate?.();
+      }else answer(row.value);
     }
     function binds(page){
-      return Object.fromEntries(page.rows.map(row=>[row.name,{
+      return Object.fromEntries(page.rows.flatMap(row=>[[row.name,{
         label:()=>[row.label||row.title||L.unnamed,team?.has(row)?L.selected:''].filter(Boolean).join(' · '),
         disabled:()=>row.disabled||op.closed,
-        color:()=>row.disabled?C.card:team?.has(row)?C.jadeActive:C.jade,
+        color:()=>row.disabled?C.disabled:team?.has(row)?C.jadeActive:
+          mode==='inventory'&&chosenRow()===row?C.jade:row.rowIndex%2?C.deep:C.card,
         tap:()=>select(row)
-      }]));
+      }],...(team?[['picked-'+row.rowIndex,{text:()=>team.has(row)?'✓':''}]]:[])]));
     }
     function refreshRows(){
       if(!op.view||op.closed)return;
       const page=window();op.page=page.page;lastFocused=page.rows.find(row=>!row.disabled);
-      op.view.replaceChildren('choice-list',buildChoiceRows(page.rows,columns,L),binds(page));
+      replaceRows(op.view);
+      releaseItems();
       buildImages(op.view);
       op.view.scroll('choice-list').scrollTo(0);
+      if(mode==='inventory')op.view.scroll('item-focus-detail').scrollTo(0);
+      inspected=undefined;
       if(lastFocused)op.view.focus(lastFocused.name);
       op.view.refresh();game.invalidate?.();
     }
@@ -318,9 +454,11 @@ export function createChoiceMenu(game,{
       if(showBack&&op.canCancel)order.push('back');
       if(!order.length)return;
       const index=order.indexOf(op.view.focused);
-      const step=code==='ArrowLeft'?-1:code==='ArrowRight'?1:code==='ArrowUp'?-columns:columns;
+      const step=code==='ArrowLeft'?-1:code==='ArrowRight'?1:code==='ArrowUp'?-rowColumns():rowColumns();
       const next=index<0?0:Math.max(0,Math.min(order.length-1,index+step));
-      op.view.focus(order[next]);game.invalidate?.();
+      op.view.focus(order[next]);
+      if(mode==='inventory'){op.view.scroll('item-focus-detail').scrollTo(0);op.view.refresh()}
+      game.invalidate?.();
     }
     op.changeFilter=changeFilter;op.changePage=changePage;op.answer=answer;
     op.moveFocus=moveFocus;
@@ -347,17 +485,26 @@ export function createChoiceMenu(game,{
         }
         if(mode==='inventory'){
           bind['use-focused']={
-            disabled:()=>!chosenRow(),tap:()=>{const row=chosenRow();if(row)select(row)}
+            disabled:()=>!chosenRow(),tap:()=>{const row=chosenRow();if(row)select(row,true)}
           };
-          const detailText=()=>{const row=chosenRow();return row?collect(row,['detail','trailing','description']):L.empty};
+          const detailText=()=>chosenRow()?.description??'';
+          bind['item-focus-meta']={text:()=>{const row=chosenRow();return row?collect(row,['detail','trailing']):''}};
           bind['item-focus-detail']={label:()=>[chosenRow()?.label,detailText()].filter(Boolean).join(' · ')};
           bind['item-focus-name']={text:()=>trim(chosenRow()?.title??chosenRow()?.label??L.empty,13)};
+          let wrapped,previousText,previousBudget;
+          const lines=()=>{
+            const value=detailText(),budget=upright()?18:16;
+            if(previousText!==value||previousBudget!==budget){
+              previousText=value;previousBudget=budget;wrapped=wrap(value,budget);
+            }
+            return wrapped;
+          };
           for(let index=0;index<6;index++)bind['item-focus-line-'+index]={
-            text:()=>wrap(detailText(),['portrait','tabletPortrait'].includes(op.view?.variant)?32:17)[index]??''
+            text:()=>lines()[index]??''
           };
         }
         if(showBack)bind.back={tap:()=>answer(undefined),disabled:()=>!op.canCancel};
-        const desc=buildChoiceDescription({labels:L,title:options.heading??title,detail:options.detail,mode,columns,
+        const desc=description=buildChoiceDescription({labels:L,title:options.heading??title,detail:options.detail,mode,columns,
           rows:page.rows,filters,page:page.page,pages:page.pages,showBack,memberImage:options.member?.headId!==undefined?
             portraitUrl(options.member.headId):undefined,pageControls});
         const initialFocus=page.rows.find(row=>!row.disabled)?.name??(filters[0]?.name)??(showBack?'back':undefined);
@@ -375,7 +522,7 @@ export function createChoiceMenu(game,{
       if(op.aborted||signal?.aborted)throw op.reason??signal.reason;
       return result;
     }).finally(()=>{
-      op.closed=true;signal?.removeEventListener('abort',abort);
+      op.closed=true;releaseItems();signal?.removeEventListener('abort',abort);
       if(current===op)setActive(undefined);
     });
   }
@@ -443,7 +590,7 @@ export function createChoiceMenu(game,{
     return true;
   }
   return {
-    stack,choose,askJoin,chooseTeam,showItems,close,handleKey,portraitUrl,itemIconUrl,
+    stack,choose,askJoin,chooseTeam,showItems,close,handleKey,portraitUrl,itemIconUrl,setArtSource,
     get active(){return Boolean(current)},getView:()=>current?.view,
     async dispose(){close();if(!injectedStack)await stack.dispose()}
   };

@@ -124,6 +124,7 @@ export const startupModules = [
   "vendor/engine/dist/gamepad.js",
   "vendor/engine/dist/audio.js",
   "vendor/engine/dist/web/screen/screenControlReportState.js",
+  "play/jyx2/ui/native/control-icons.mjs",
   "play/jyx2/ui/native/choice-menu.mjs",
   "vendor/engine/dist/ui/uiRoot.js",
   "vendor/engine/dist/internal/uiControlReportState.js",

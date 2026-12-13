@@ -724,6 +724,7 @@ async function openMap(game, destination, takePreparedHome) {
   const menu = createBattleMenu(nativeHost.game, canvas, { portraitUrl: id => `/art/${portraitGroup}/${id}.png`, itemIconUrl,
     visualStyle: () => game.visualStyle, language: () => game.language,
     onActiveChange(active) { if (active) { held = undefined; pointerWalk = undefined; } } });
+  menu.setArtSource({ loadPortrait, loadItems: ids => loadArt(itemGroup, ids, false, 512) });
   const music = createBattleMusic(game.sound);
   let musicClosed = false;
   function closeMusic() {
@@ -1679,7 +1680,10 @@ async function openMap(game, destination, takePreparedHome) {
         .map(role => role.x + ',' + role.y));
       const cell = (selection?.type === 'magic' || selection?.type === 'dart' || selection?.type === 'poison')
         ? cells.find(cell => enemies.has(cell.x + ',' + cell.y)) ?? cells[0] : cells[0];
-      setBattleCursor(cell, !touchExploration.matches || !needsBattleConfirmation(selection?.type, true));
+      // A sole reachable tile cannot be selected by shifting the cursor.
+      // Preview it, keeping explicit confirmation in the player's hands.
+      const soleMove = selection?.type === 'move' && cells.length === 1;
+      setBattleCursor(cell, soleMove || !touchExploration.matches || !needsBattleConfirmation(selection?.type, true));
       if (selection) canvas.dataset.battleCommandMode = selection.type;
       else delete canvas.dataset.battleCommandMode;
     }

@@ -81,3 +81,20 @@ test('native title fits the presentation pixels without an unbounded phone targe
   assert.equal(titleDensity(600,330,1),1);
   assert.equal(titleDensity(3840,2160,2),2);
 });
+
+test('short Safari landscape keeps audio and language controls above the fixed footer',async()=>{
+  const {planView}=await import('@egret/engine/web/view');
+  const {buildSettings}=await import('../web/jyx2/ui/native/screens.mjs');
+  for(const language of ['zh','en']){
+    const words=createShellWords({language});
+    const area={x:79,y:0,width:1007.5,height:373.75};
+    const v=planView(buildSettings({words}),{orientation:'landscape',form:'phone',screen:area,safe:area});
+    const rect=name=>v.parts[v.names.get(name)].rect;
+    const body=rect('settings-body');
+    for(const name of ['language-zh','language-en','sound']){
+      const r=rect(name);
+      assert.ok(r.height*.8>=44);
+      assert.ok(r.y+r.height<=body.y+body.height,JSON.stringify({r,body}));
+    }
+  }
+});

@@ -3,7 +3,7 @@ import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { createRpgFrontEnd } from '../web/jyx2/ui/native/front-end.mjs';
 import { createShellWords } from '../web/jyx2/ui/native/words.mjs';
-import { palette, skin, recommendedPlay } from '../web/jyx2/ui/native/theme.mjs';
+import { palette, skin, recommendedPlay, refitDecorations, finishView, displayFont } from '../web/jyx2/ui/native/theme.mjs';
 import { titleBranding as branding, titleHelpSections, titleArt } from "../web/jyx2/ui/native/branding.mjs";
 import { readPreferences, writePreferences, visualOptions } from '../web/jyx2/ui/native/preferences.mjs';
 import { downloadHostedPack, findHostedPack } from './hosted-pack.mjs';
@@ -153,17 +153,19 @@ function dataScreen() {
   const heading = tr('遊戲資料', 'Game data');
   return {
     id: 'boot-data', layer: 'modal', open(context) {
-      const button = (name, text, color = palette.jade) => ({ type: 'button', name, text, color, width: 'fill', height: 76, size: 20 });
+      const button = (name, text, color = palette.jade) => ({ type: 'button', name, text, color, width: 'fill', height: 76, size: 20, fontFamily:displayFont });
       const children = [
         { type: 'text', text: heading, width: 'fill', height: 42, bold: true, color: palette.gold, size: 25 },
         { type: 'text', name: 'message', text: tr('選擇合法持有的資料檔案。', 'Select a game data file you are entitled to use.'), width: 'fill', height: 64, size: 18 },
-        button('archive', tr('選擇資料壓縮包', 'Choose data archive')),
+        button('archive', tr('選擇資料壓縮包', 'Choose data archive'),palette.red),
         ...('webkitdirectory' in folder ? [button('folder', tr('選擇資料資料夾', 'Choose data folder'))] : []),
         button('back', tr('返回', 'Back'), palette.card)
       ];
-      const view = game.show({ label: heading, modal: true, area: 'safe', skin,
-        root: { type: 'panel', anchor: 'center', width: '90%', height: 'fill', layout: 'column',
-          padding: 18, gap: 10, card: true, children } }, {
+      const description = { label: heading, modal: true, area: 'safe', skin,
+        root: { type: 'panel', name:'data-page', anchor: 'center', width: '90%', height: 396, layout: 'column',
+          padding: 15, gap: 8, card: true, children } };
+      const view = game.show(description, {
+        built(v) { finishView(v,description); },
         state: () => controller.state, gamepad: true, initialFocus: 'back', dismiss: () => context.close(), bind: {
           message: { text: () => dataError || tr('選擇合法持有的資料檔案。', 'Select a game data file you are entitled to use.') },
           archive: { tap: () => selectLocal(archive, context) },
@@ -177,7 +179,7 @@ function dataScreen() {
 }
 
 async function boot() {
-  game = await play({ ...recommendedPlay, parent: holder, background: palette.night, audio: false, semantics,
+  game = await play({ ...recommendedPlay, arrange:refitDecorations, parent: holder, background: palette.night, audio: false, semantics,
     onFrameTiming(sample) {
       if (!titleTextReady || titleReady || checkingFrame || sample.outcome !== 'submitted') return;
       checkingFrame = true;
