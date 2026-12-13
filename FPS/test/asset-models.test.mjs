@@ -332,3 +332,21 @@ test('a stalled initial request times out even on browsers without AbortSignal.a
   assert.ok(signal.aborted);
   assert.equal(signal.reason.name,'TimeoutError');
 });
+
+test('leaving while first art is decoding aborts the request and releases late results once',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({sofa:{file:'sofa.glb'}})}));
+  const owner=new AbortController();
+  let finish,freed=0,request;
+  const started=Promise.withResolvers();
+  const loading=loadModels((url,opts)=>new Promise(resolve=>{
+    request=opts.signal;finish=resolve;started.resolve();
+  }),{signal:owner.signal});
+  await started.promise;
+  owner.abort();
+  assert.equal(request.aborted,true);
+  finish({scene:source(),dispose(){freed++;}});
+  const art=await loading;
+  assert.deepEqual(art.models,{});
+  art.dispose();
+  assert.equal(freed,1);
+});

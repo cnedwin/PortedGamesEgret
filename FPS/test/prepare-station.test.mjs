@@ -37,3 +37,19 @@ test('development mode and already closed jobs use synchronous surface fallback'
   job.abort();
   assert.equal(await prepareSurfaces(job.signal),undefined);
 });
+
+test('station survives backgrounding and page cache, then cancels work and closes Play on final exit',async()=>{
+  const {bindStationLifetime}=await import('../src/prepare-station.mjs');
+  const target=new EventTarget(),job=new AbortController(),events=[];
+  const game={dispose:async()=>{events.push('dispose');}};
+  job.signal.addEventListener('abort',()=>events.push('abort'));
+  bindStationLifetime(target,game,job);
+  const hide=persisted=>target.dispatchEvent(Object.assign(new Event('pagehide'),{persisted}));
+  target.dispatchEvent(new Event('visibilitychange'));
+  hide(true);
+  target.dispatchEvent(new Event('pageshow'));
+  assert.deepEqual(events,[]);
+  hide(false);
+  hide(false);
+  assert.deepEqual(events,['abort','dispose']);
+});

@@ -18,7 +18,7 @@ import { loadSettings, saveSettings } from './native-settings.mjs';
 import { createMenus } from './ui/menus.mjs';
 import { createCombatHud } from './ui/hud.mjs';
 import { createTouchControls } from './ui/touch.mjs';
-import {assemble,prepareSurfaces} from './prepare-station.mjs';
+import {assemble,bindStationLifetime,prepareSurfaces} from './prepare-station.mjs';
 import {deferModelShadows,prepareModelShadows} from './model-shadows.mjs';
 import { viewSteps } from './view.mjs?v=20261128-tripo-scene';
 
@@ -32,15 +32,15 @@ const reduced=()=>settings.reducedMotion==='reduce'||(settings.reducedMotion!=='
 function pageLanguage(){document.documentElement.lang=chinese()?'zh-CN':'en';document.title=chinese()?'断流行动 / Operation Cutoff':'Operation Cutoff / 断流行动';}
 pageLanguage();
 let menus,combatHud,input,touchControls,worldView,updatePaused;
-const surfaceJob=new AbortController();
-const surfacesReady=prepareSurfaces(surfaceJob.signal);
+const stationJob=new AbortController();
+const surfacesReady=prepareSurfaces(stationJob.signal);
 const backend=await (useWebGPU?import('@egret/engine/webgpu/world3d'):import('@egret/engine/webgl2/world3d'));
 status.boot.backend=performance.now();
 // The presentation can already accept settings and input help. Only enable
 // deployment after the first view has actually been assembled and uploaded.
 let lastProgress=-Infinity;
 function showProgress(phase,fraction=0) {
-  if(!menus||status.mode!=='boot')return;
+  if(stationJob.signal.aborted||!menus||status.mode!=='boot')return;
   const {complete=0,total=0,bytes=0,size=0}=status.assetProgress??{};
   if(((phase===0&&complete!==total)||(phase===1&&fraction>0))&&performance.now()-lastProgress<120)return;
   lastProgress=performance.now();
@@ -63,7 +63,7 @@ function loadStationArt(){
   });
   status.transport=transport.stats;
   return loadModels(transport,{
-    strict:true,revision:ART_REVISION,
+    strict:true,revision:ART_REVISION,signal:stationJob.signal,
     deferRoles:staged?[...ROOM_ROLES,'helicopter']:[],
     onPlan({start,background}){
       for(const {file} of start){
@@ -83,8 +83,8 @@ function fail(cause){
   const message=cause?.code==='MODEL_LOAD_FAILED'
     ? (chinese()?'美术资源加载未完成，请检查网络后重试。':'Game art could not finish loading. Check your connection and retry.')
     : (chinese()?'出错了：':'Error: ')+(cause?.message??cause);
-  if(status.error)return;
-  surfaceJob.abort();
+  if(status.error||stationJob.signal.aborted)return;
+  stationJob.abort();
   status.error=[cause?.code,cause?.message,cause?.stack??cause].filter(Boolean).join('\n');status.mode='error';
   if(cause?.code==='MODEL_LOAD_FAILED')status.models={loaded:[],failures:cause.failures};
   input?.setEnabled(false);input?.release();if(worldView)worldView.paused=true;
@@ -156,8 +156,11 @@ async function setup(p){
     const rendererReady=useWebGPU
       ? backend.createWebGPURenderer3D({canvas,antialias:true,toneMapping:'aces',onDeviceLost:message=>fail(message||'device lost')})
       : Promise.resolve(backend.createWebGL2Renderer3D({canvas,antialias:true,toneMapping:'aces'}));
-    renderer=await rendererReady;scope.use(renderer);
+    renderer=await rendererReady;
+    if(stationJob.signal.aborted){renderer.dispose();return;}
+    scope.use(renderer);
     const art=await modelsReady;
+    if(stationJob.signal.aborted)return;
     status.boot.assets=performance.now();
     if(art.error)throw art.error;
     if(art.bundle)scope.use(art.bundle);
@@ -177,16 +180,17 @@ async function setup(p){
     status.boot.worker=!!preparedArt;
     // Present the asset milestone before starting the heavier construction steps.
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(stationJob.signal.aborted)return;
     status.boot.sceneStart=performance.now();
     const advance=settings.quality==='low'||params.get('shadows')==='0' ? deferModelShadows : next=>next();
     view=await assemble(viewSteps(scene,camera,{fov:settings.fov,models,rooms,art:preparedArt}),
       advance,progress=>{
-        if(status.error||scope.state!=='open')throw Error('Station setup cancelled');
+        if(stationJob.signal.aborted||scope.state!=='open')throw Error('Station setup cancelled');
         showProgress(1,progress);
       });
     status.view=view;
     status.boot.sceneEnd=performance.now();
-    const active=()=>scope.state==='open'&&!status.error;
+    const active=()=>scope.state==='open'&&!stationJob.signal.aborted&&!status.error;
     const installDetail=(batches,objects)=>{
       if(!batches.length)return;
       // Snapshot the initial batches before late meshes join view.stationBatches.
@@ -393,12 +397,14 @@ async function setup(p){
     stats.measure=options=>renderer.measureFrame?.(()=>{view.renderReflection(renderer);renderer.render(scene,camera);},options);
     showProgress(2);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(!active())return;
     const pixelRatio=Math.min(typeof devicePixelRatio==='number'?devicePixelRatio:1,Number(params.get('ratio'))||1.5);
     renderer.resizeToDisplaySize(pixelRatio);if(canvas.height>0)camera.aspect=canvas.width/canvas.height;
     status.warmup={startedAt:performance.now()};performance.mark('fps.boot.first-view.start');
     status.warmup.prepared=await view.prepare(renderer);
     showProgress(3);
     await new Promise(resolve=>requestAnimationFrame(resolve));
+    if(!active())return;
     // Native preparation compiles variants; the bounded initial draw still uploads the existing mesh/texture data.
     Object.assign(status.warmup,view.warm(renderer,game),{finishedAt:performance.now()});
     performance.mark('fps.boot.first-view.end');
@@ -437,7 +443,8 @@ try{
       }
     }
   });
+  bindStationLifetime(window,session.game,stationJob);
   const options=await setup(session.game);
-  if(options&&!status.error)worldView=session.setWorld(options);
+  if(options&&!stationJob.signal.aborted&&!status.error)worldView=session.setWorld(options);
   Object.defineProperty(status,'worldView',{enumerable:true,get:()=>session.view});
 }catch(cause){fail(cause);}
