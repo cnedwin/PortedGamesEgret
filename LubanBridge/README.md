@@ -100,9 +100,9 @@ The original 48-second stereo score alternates plucked guqin and a xiao-like mel
 
 ## 引擎副本 · Engine copy
 
-引擎提交 `cd18d281cc5167af27f341c060a6b001edb7a5da`（v7.2.4，见 `vendor/SOURCE.md`），在引擎仓库用 `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <入口…>` 生成。用到的入口：`@egret/engine`、`play`、`kit`、`web/kit`、`ui/semantics`、`web/semantics`、`physics2d`、`web/gestures`、`web/hover`、`web/screen`、`web/view`、`ui/testing`、`audio`、`web/audio`。
+引擎提交 `621de6912fe15ab8b1f11d34c89b8bc71210e73e`（v7.2.5，见 `vendor/SOURCE.md`），在引擎仓库用 `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <入口…>` 生成。用到的入口：`@egret/engine`、`play`、`kit`、`web/kit`、`ui/semantics`、`web/semantics`、`physics2d`、`web/gestures`、`web/hover`、`web/screen`、`web/view`、`ui/testing`、`audio`、`web/audio`。
 
-Engine commit `cd18d281cc5167af27f341c060a6b001edb7a5da` (v7.2.4, see `vendor/SOURCE.md`), made in the engine repository with `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <entries…>`. Entries used: `@egret/engine`, `play`, `kit`, `web/kit`, `ui/semantics`, `web/semantics`, `physics2d`, `web/gestures`, `web/hover`, `web/screen`, `web/view`, `ui/testing`, `audio`, `web/audio`.
+Engine commit `621de6912fe15ab8b1f11d34c89b8bc71210e73e` (v7.2.5, see `vendor/SOURCE.md`), made in the engine repository with `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <entries…>`. Entries used: `@egret/engine`, `play`, `kit`, `web/kit`, `ui/semantics`, `web/semantics`, `physics2d`, `web/gestures`, `web/hover`, `web/screen`, `web/view`, `ui/testing`, `audio`, `web/audio`.
 
 ## 开发 · Development
 

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "engine": "cd18d281cc5167af27f341c060a6b001edb7a5da",
+  "engine": "621de6912fe15ab8b1f11d34c89b8bc71210e73e",
   "esbuild": "0.28.2",
   "buildOptions": {
     "format": "esm",
@@ -10,12 +10,13 @@
     "minify": true,
     "keepNames": true
   },
-  "entry": "main-PDTPIWAY.mjs",
+  "entry": "main-ETH2GVJV.mjs",
   "startupPreloads": [
-    "main-PDTPIWAY.mjs",
+    "main-ETH2GVJV.mjs",
     "chunk-2PKRZAXY.mjs",
     "chunk-33NNLBXO.mjs",
     "chunk-6FXZQQB3.mjs",
+    "chunk-AYPOBQFR.mjs",
     "chunk-B3A7JAAO.mjs",
     "chunk-BAMZTYZM.mjs",
     "chunk-BCS2ESHY.mjs",
@@ -23,17 +24,16 @@
     "chunk-DHXV3HJQ.mjs",
     "chunk-FHGLQ6HF.mjs",
     "chunk-FXWLIFTN.mjs",
-    "chunk-MRPGGRFR.mjs",
+    "chunk-L27O6SDO.mjs",
+    "chunk-OR53URII.mjs",
     "chunk-TAOSQGHF.mjs",
-    "chunk-WLMY4UFF.mjs",
-    "chunk-WXJD3U7S.mjs",
-    "chunk-Z3U34QSO.mjs"
+    "chunk-WLMY4UFF.mjs"
   ],
   "webgpuPreloads": [
-    "chunk-64E2JFJE.mjs"
+    "chunk-25ZZ5INI.mjs"
   ],
   "inputs": {
-    "index.html": "3090e5201160f0e14e51fb20452b1236fc3da857e8ed92644171fe9eaf795989",
+    "index.html": "feaba685203374e626b137acb036b2ba4cefdf98288b184533c92bea7345506c",
     "src/asset-url.mjs": "6507b8239b7c243f95b36211159057a359c93e12d4036cc44cd94ce054beaff2",
     "src/audio/sound.mjs": "656f3c26b9167a182838ad83ed0af1fdef82b5c3c1397fbe0e310b93b806d10b",
     "src/audio/synth.mjs": "ad70799fdda71bff8fac676f670334c7ba20699a0dc3fd91878b821aedb17914",
@@ -71,7 +71,7 @@
     "tools/launch-bundle/build.mjs": "d1dcd03843c960236dc23904cc40ee812b6131e9b431112063a97c41ab732438",
     "tools/launch-bundle/package-lock.json": "ad2c23787771efa993555f001f7432fce2555880f195e1c54080d2cbedd91ddb",
     "tools/launch-bundle/package.json": "a1bab7a9f48e2a3bf333dc0da4c0ee4c8e8d841e40094302d50aedd43a8d8f65",
-    "vendor/SOURCE.md": "34168a6e8a00b517f0d12c61b475fce609a47cb2e7a45daa1e710b35234e9536",
+    "vendor/SOURCE.md": "17bef9bf2fbcdd8e17caa111eebb4bb3fb7d7a2fb85296a0d5fafad141deb169",
     "vendor/contracts/dist/ImageData2D.js": "55a68c8aa6201fda1d20d5fc80542d149002552e46fe4a9dcc4db24e94f9f787",
     "vendor/contracts/dist/SharedGeometry2D.js": "1bc39c89713b723faeb3989e12e53efecd74bef32550980a74a315b3f6efce08",
     "vendor/contracts/dist/SharedMaterial2D.js": "9dbd2d61cbd6de6a7a3e66fedc52efd2e91922b8f0851970257f9eff6c576323",
@@ -157,17 +157,17 @@
     "vendor/engine/dist/rendering/world3d/Geometry3D.js": "9221f868e38560650775b38328109eabb2d065941e31af21592f2c93e2ae0050",
     "vendor/engine/dist/rendering/world3d/GeometryBuilder3D.js": "4309492751c36acf6741a6742ad6dc988a42feb986378041acdd7da8f9cdfa82",
     "vendor/engine/dist/rendering/world3d/Gizmo3D.js": "f995f729f5e60f20e3489d532c12aaffd553fc9b38f0e1b4af8414f7e28ee5ae",
-    "vendor/engine/dist/rendering/world3d/Gltf3D.js": "5d0beb96960ab59c07158c01c09a2398c35a1c6a8d93d4819bec8db73bc7010c",
+    "vendor/engine/dist/rendering/world3d/Gltf3D.js": "6ec8113b557c8f0a6c42f4243b28083900804d619b6ed5f4c3add70b9686a9f6",
     "vendor/engine/dist/rendering/world3d/GpuParticles3D.js": "e6245b40e7feb1dac158c67618c87eb7b632941387412ab49bf04d5b24041d07",
     "vendor/engine/dist/rendering/world3d/Hdr3D.js": "6f5abc452ca9bffeb769cc311742eec1369428a61a61345eb140eb6742532265",
     "vendor/engine/dist/rendering/world3d/Jelly3D.js": "8b80f09282169650b01e98f1977f35a776b667afa0aba15ba2b892e0bfc3b19d",
-    "vendor/engine/dist/rendering/world3d/Ktx23D.js": "c52341e16028c91f1725a452b761b29498f8a5260f35cebe3b55a15d6e5ec6d8",
+    "vendor/engine/dist/rendering/world3d/Ktx23D.js": "d27b163481612b45ca37c0f0a1952043fb11555e474a62f43e1dcb1a074f3742",
     "vendor/engine/dist/rendering/world3d/Light3D.js": "862dfd95b5b26c3693d552bad2668ba2de694aad082d6289081b5e66a5c68392",
     "vendor/engine/dist/rendering/world3d/Material3D.js": "8f154acd1ac970adf1e66c8fcee424a84932bb60438b23f5a00d93b0b062b08f",
     "vendor/engine/dist/rendering/world3d/Mesh3D.js": "5685448336ecdc0bb4467d46881c35d1dc283d0eb1e9be601358541d88a6d270",
     "vendor/engine/dist/rendering/world3d/Meshopt3D.js": "4de4601c9fb1819148942b8870016b31d0c89937f3ea94e6ec11da4e7ba8ac20",
     "vendor/engine/dist/rendering/world3d/Navigation3D.js": "c0346d5eaa0c76173f52f01046afe3f9f835392a1cade271e78cc4e7c588c060",
-    "vendor/engine/dist/rendering/world3d/Object3D.js": "18662776cb7d02aee48de55898197d73cd2a88d9fbeaefafb2970688e16d77b0",
+    "vendor/engine/dist/rendering/world3d/Object3D.js": "5b4b7d426f7a90286420dae7cc1e58f0d9410b2a3299ccbf8d839ca460d28312",
     "vendor/engine/dist/rendering/world3d/Particles3D.js": "20725a01d4ef0d20d8df520f76edaac4359f9564da33429b43dab1f378e66d1d",
     "vendor/engine/dist/rendering/world3d/Physics3D.js": "fec2a3fff9b882add47c28ef9fac7e296ca39ca40f2397d85578f9efd0027dfa",
     "vendor/engine/dist/rendering/world3d/PhysicsHull3D.js": "cb4211a33c5f83d9d0aaa63ad26f1ca9ba28ff1070cf6ae8d01e81b00b2bcc2d",
@@ -176,29 +176,30 @@
     "vendor/engine/dist/rendering/world3d/PhysicsRemote3D.js": "a700091189631cd646a86e4415cb95ba2a3ba1b0514c7c6dafccab98117801ee",
     "vendor/engine/dist/rendering/world3d/Ragdoll3D.js": "d14955887f233c4942ff94d3a76b6a096c8aa003a9aef640dcdb1bc83b76ccb4",
     "vendor/engine/dist/rendering/world3d/Raycast3D.js": "856dcfe29c0c5b3282e6fb8df89e970a5b3aca9585340b8c63daf0b8a0b0d359",
-    "vendor/engine/dist/rendering/world3d/RenderList3D.js": "ca3dc115de005ba71d01ac5b4d9e51e2a1b372b69ede6b36fa478310ca4452dc",
+    "vendor/engine/dist/rendering/world3d/RenderList3D.js": "9dea4187f0cbb10b13500f10f5b7f93c9eb769687a1f3901dab8249e7b472f4f",
     "vendor/engine/dist/rendering/world3d/Retarget3D.js": "bb1862181407c04776b08a18675b7d93ea86d50f2ef6934b53dcaa4e29544f8a",
     "vendor/engine/dist/rendering/world3d/Rig3D.js": "b419491ecd7e46c3cb344bc4a0b91268e31de46b568384ef06de61b52c75d0e8",
     "vendor/engine/dist/rendering/world3d/Sdf3D.js": "bf96d50bf7c8c6712354b91d7d5c4f0f99a714d45b798fd4190a79f3b20aaac1",
     "vendor/engine/dist/rendering/world3d/SdfLod3D.js": "6520bd6807ae97e69d9b1e65cd09b2620bf5d19f6a05bb53fd2b9c36e31ad2fe",
     "vendor/engine/dist/rendering/world3d/Serialize3D.js": "20f1363fa6de7755c523eda3bac84a2f7d200929af503a7aef193626562aef4b",
-    "vendor/engine/dist/rendering/world3d/ShadowPlan3D.js": "7aea3a2e756ca7561a5c5d02e3d17d492afa4e7bf84e660ce4c0a29910c5a571",
+    "vendor/engine/dist/rendering/world3d/ShadowPlan3D.js": "efa456a5359ead2863c371873fe5504f279c804a9ac4a50183f0933211ae3fe3",
     "vendor/engine/dist/rendering/world3d/Simplify3D.js": "5d8357b18dd529c7f728e5586809e65a9513eda441092ee6c9b9ca09ecd2c270",
     "vendor/engine/dist/rendering/world3d/StateMachine3D.js": "82841281cc612ad4f38216b3b3d786d5ea006ff3621bcdef8ebb845a12dd37e0",
     "vendor/engine/dist/rendering/world3d/SurfaceMaterial3D.js": "95a2fbaa67a2598eb6e860ed4b58086c93e140d2bf1a6c26030dd749e2c5e2fa",
-    "vendor/engine/dist/rendering/world3d/Terrain3D.js": "90575dd2744ca03f4af1f513ba02012416c66871da9ec29cb9b3340119c980ac",
+    "vendor/engine/dist/rendering/world3d/Terrain3D.js": "6eae17ca8c1cf00dae2b5f9794e78cea4487b112ef0cd18022e8f72675ff830b",
     "vendor/engine/dist/rendering/world3d/Text3D.js": "8e742db7741a2cbed3d45ca2b1670ed856ef13c264fa21150e31f72c8a74992b",
     "vendor/engine/dist/rendering/world3d/Texture3D.js": "7d7b77469ce2ce89d06dd7e7b095d45c9d00bac0c5590438af0c12c47a4b9f6d",
     "vendor/engine/dist/rendering/world3d/Trail3D.js": "fa6ba9bc6e2b05e3324930b981b309974766ae61c0f2e4a5e9962fe4a6008594",
     "vendor/engine/dist/rendering/world3d/Vehicle3D.js": "2eccd2f37d27e1fc577bdfa2828ba8177eb19f7a76a453e593cc44845d713f25",
     "vendor/engine/dist/rendering/world3d/VolumetricFog3D.js": "67e5cf3f32fc21565bb2375f72430955e35ad28151d98e9f7255c7630a20a3c8",
-    "vendor/engine/dist/rendering/world3d/Water3D.js": "7fbc2c91605b1cd3b37113f37d9080a6d8a6d94bb9d4d8c27df2060378b4b5ca",
+    "vendor/engine/dist/rendering/world3d/Water3D.js": "1d15afb51939080d4446d76e5cb22c3b435819c08592c90e4386562e9bb6a88f",
     "vendor/engine/dist/rendering/world3d/core3D.js": "eb2d9b3df4be642b4a11e1d681efdc7cd0dcfcaf7cdb7edc1ebc0d408a246ba8",
     "vendor/engine/dist/rendering/world3d/cubeFace3D.js": "999ac7c580fdc13d09d4025d38ed7fa5a5edce08a90c2d8809829aa0ea0191a9",
     "vendor/engine/dist/rendering/world3d/debug3D.js": "ba5c2d304215b4872856ed92bd016bff2d4505c00f3fa8ea0566ba600320801c",
-    "vendor/engine/dist/rendering/world3d/decoders3D.js": "54da0535dc704b99f21c04b50075be5d9a7066fd92e8021d487e87fa420f7d0d",
+    "vendor/engine/dist/rendering/world3d/decoders3D.js": "47aa3a097786cb0a1a19ef4577313f078d5ed1a79fd48b48e0a306e98ae16642",
+    "vendor/engine/dist/rendering/world3d/detail3D.js": "7ff7a0ef727c985b96e471666e74c578f9ddf091425e6f98c77e85ab234b5785",
     "vendor/engine/dist/rendering/world3d/geometries3D.js": "107cdf83e39e0c5b98389936439906bedb8ae8bd4b0ab9c59e06bc21cba0569a",
-    "vendor/engine/dist/rendering/world3d/helpers3D.js": "277b895051267352881decc831924c5694a7c0bfc36f3ad7f79a207f6a8b7568",
+    "vendor/engine/dist/rendering/world3d/helpers3D.js": "4ec95f15f56c72d1097df91374601bd1c5b03c43a15bd65d9674404e22c0deab",
     "vendor/engine/dist/rendering/world3d/index.js": "214d8e8217018fab9de73f2bbf8db37f23bfc6a7acb6e4d5840499a6a625bb57",
     "vendor/engine/dist/rendering/world3d/math3D.js": "5431627fd73aea9882f78d10d6e5784806a1c786b794a2b4bac72406bf3fab1a",
     "vendor/engine/dist/rendering/world3d/primitives3D.js": "353fbdd45cb9468c1ba430f56d436c5af79436217c612ae6dd5d12cb751ad032",
@@ -337,24 +338,26 @@
     "vendor/engine/dist/web/webgpu/webgpuSharedPass.js": "685e00a51fee459413231c242447a403f38ae2a30cb38527838ab5d84007f08e",
     "vendor/engine/dist/web/webgpu/webgpuSharedResolvePass.js": "9c472a306bae225474ad1a77038e88f8b242053f34d7924107f81c98543b9b1b",
     "vendor/engine/dist/web/world3d/Audio3D.js": "88d43263be08888dff837c436b5e1208024be6025d76cec49376f27fb45e4ab4",
-    "vendor/engine/dist/web/world3d/BrowserPlay3D.js": "ca0d4b2ecb556ab76f3738d9ebaaf1dcac2f05888705b901d1ad0ca9ca71c204",
+    "vendor/engine/dist/web/world3d/BrowserPlay3D.js": "8c41798e7fbec5b1d9acd56e1196a92896e54de37f38c8eb16b7e4426df9084c",
     "vendor/engine/dist/web/world3d/FlyControls3D.js": "3ff76332553183332d818c0a73d260fdb811ebe14dd2e1bec3f60953573edd9a",
     "vendor/engine/dist/web/world3d/FollowControls3D.js": "cfaf9e9856b74d3ca689b579ea1e3154563a6ad92df80f6523156c3375a8efc7",
     "vendor/engine/dist/web/world3d/OrbitControls3D.js": "fbc6a19316b74c7b69611929eb7934de830602e7502386e22d346d5952accb83",
     "vendor/engine/dist/web/world3d/TransformControls3D.js": "e763b13c2e4accde78131cc39c9d8894be00ff0d8a953eda554cccf7f4ed5571",
-    "vendor/engine/dist/web/world3d/WebGL2Renderer3D.js": "9cc32386a479dd60907e6dce0aaa12862e036426b6fc93ad75db7a3ca97dad72",
-    "vendor/engine/dist/web/world3d/WebGPURenderer3D.js": "d0d674f13e3872ace8dec1a5358735ed3991ea05348e5f40108ff58c41c03550",
-    "vendor/engine/dist/web/world3d/World3DView.js": "4c64a8170381c906a66430c8b9c482b03afbb7a393928d32fbfc662ade1d6d4e",
-    "vendor/engine/dist/web/world3d/app3D.js": "59b838716db901fb8d64f7fbfe5b612611be201d0f5ed7b8dcdb4cfeb9d69b17",
-    "vendor/engine/dist/web/world3d/assets3D.js": "69466869e7ce602da48076cea7f7d18b47b01e49fd3c7b5dc7c146d15c274de2",
+    "vendor/engine/dist/web/world3d/WebGL2Renderer3D.js": "686f0c435f729c6c2ff35926fed429a95c74e7b283dd1d9c86bdbbfb40de6180",
+    "vendor/engine/dist/web/world3d/WebGPURenderer3D.js": "279985ed5c68f45a84f752d9184ca97ba2b04826934f9345bb66bf68720704b1",
+    "vendor/engine/dist/web/world3d/World3DView.js": "ed86205a44e28ef2a2861ceca102915e3afbac303e00b72e73c0b30c80243c5f",
+    "vendor/engine/dist/web/world3d/adaptiveFrame3D.js": "840c8041a45db96d2396f95946fb395a157169020f885f8169955f939b2cfe50",
+    "vendor/engine/dist/web/world3d/adaptiveQuality3D.js": "4a453ab092d09478937bf88b4a407ff24a91acfef8bd41a81411a9b1af539054",
+    "vendor/engine/dist/web/world3d/app3D.js": "d1bcd800301e558cc4a7282a2200b375d399c99b021adbdf4b597afa4a6e539f",
+    "vendor/engine/dist/web/world3d/assets3D.js": "91661cda2583cc8d9cf7ed212eb38bcb898d50e04c7ad1b13b96418a5959e48b",
     "vendor/engine/dist/web/world3d/atmosphere3D.js": "a55383d33c4a1bb48f2cf997539e07ea5f7e1bea9a1d9775bf0652c491ee4d64",
     "vendor/engine/dist/web/world3d/canvasFont3D.js": "cbe0c8f43902d34eb9b32384d72fac6f5552974c1d1f3b8e99f8c128ae369ae6",
-    "vendor/engine/dist/web/world3d/frame3D.js": "fba9dabe8639fa21f686648b8bb1d9063c791947548d695f50837f44af8596dd",
-    "vendor/engine/dist/web/world3d/frameTrace3D.js": "45816b95abd9be853f8db8da1a0f4ed8bf354cadc161d1923f47501c04c27743",
-    "vendor/engine/dist/web/world3d/gpuResources3D.js": "0759bd63aa8b6299a501746174a633b64698bd504276301a8c436784ef5f3c72",
+    "vendor/engine/dist/web/world3d/frame3D.js": "a9690b37e52eec6407f7cd8df14220fc7ad17dffcc4426d277fb38960c3ecb22",
+    "vendor/engine/dist/web/world3d/frameTrace3D.js": "7bed96320865d226165c48edb2e4dbe73dc76e41fdc212ee7db60abb84e0f3a6",
+    "vendor/engine/dist/web/world3d/gpuResources3D.js": "e37dad6176a0da0eaaf7563e56e071a8bcb0805910855c77eb8b32cde7b54975",
     "vendor/engine/dist/web/world3d/host3D.js": "cc1da77f54effa5b1e0b4bf064bf53c971c0683f965239c63cae2c671c2dbd25",
     "vendor/engine/dist/web/world3d/index.js": "637eab551813e040dc864a1ad455de32cbf886df66d98e9d851e9eb25262137f",
-    "vendor/engine/dist/web/world3d/loaders3D.js": "d0c0f5fd89d49695d13adddafac0e975e3147205db2ccff1542276d9944b9da5",
+    "vendor/engine/dist/web/world3d/loaders3D.js": "27602501c00c4278b6e40d2853bfb7651439079b8ada0f6e966ae442f257be8a",
     "vendor/engine/dist/web/world3d/markers3D.js": "fb4affbedc399af50e493881854f5b071882b3dbb4f8ee99a1edfcea27b0ecf0",
     "vendor/engine/dist/web/world3d/materialWebGL23D.js": "ee0b5b93f918dab7f8bc0fcbf641150df10912ffddd4289f0aa0254f422cbc80",
     "vendor/engine/dist/web/world3d/overlay3D.js": "71fcf5b56bef1681559f71404e61a48711dd5e15acb4169276ee165a083fbc9d",
@@ -363,11 +366,12 @@
     "vendor/engine/dist/web/world3d/post3D.js": "661beaa59fe650bfed469172c62cfa5559807370b6c5bc3554c15cd90c17f17e",
     "vendor/engine/dist/web/world3d/postWebGL23D.js": "84c6e65b8a2ce3994038da0e9754102e19425972ff8a5a7bcd365bebb152ea49",
     "vendor/engine/dist/web/world3d/postWebGPU3D.js": "5450fecd423ece88dc3e35d56531ca6ddc845b1dfdcecbb6b4c5eb784d853cfa",
-    "vendor/engine/dist/web/world3d/probe3D.js": "6fe4d0ad3a4da8f04aa6f16fa832a4a5323508ac26457de820298c5a2dd1512c",
-    "vendor/engine/dist/web/world3d/regionStream3D.js": "9b2bcb9c3ea485dd9553c3b389bb7fd56df254d410cc2df765a9b12896da0c7b",
+    "vendor/engine/dist/web/world3d/probe3D.js": "d7b71be338b67e533141c9f3ba8e1a276299116e71f9a02862e19e5be4a38905",
+    "vendor/engine/dist/web/world3d/regionStream3D.js": "f506d45ed14cc337d3de9fc53f4b4b2cde0da9c583b46facff6f5a08c0c5afe9",
     "vendor/engine/dist/web/world3d/shaders3D.js": "b32aaabb27659e195176ac348aecb7987bb93ec6ca36a0fb91229c0df11f585b",
     "vendor/engine/dist/web/world3d/shared3D.js": "a0ec9bcacf4ae974c362ed64a1405b3d81daea9e9acbe272e603ee3ac355055e",
     "vendor/engine/dist/web/world3d/stats3D.js": "11b4a1419cf5cdd54fa94dfde7afed9db7a564176071340678cec680461b677e",
+    "vendor/engine/dist/web/world3d/textureResidency3D.js": "43ee5208ddf7e480310559d41b73a24b28501fc9f8af343aa8b21fee749eb696",
     "vendor/engine/dist/web/world3d/webGL2FrameMetrics3D.js": "b9c42c4ae330cc8a3f81a3897abc87c6268c275546089c6e578cfcd90d5f6817",
     "vendor/engine/dist/web/world3d/webGPUFrameMetrics3D.js": "71c584276a93600310414ffd125c66289a9dffb2180ad143a70ac12e0ab2492c",
     "vendor/engine/dist/web/world3d/webgpuMemory3D.js": "cd7581be05f77f45c123dc10a04b46612abf63b51b7fac4cedfbc370fad6dbff",
@@ -453,12 +457,13 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2"
   },
   "outputs": {
+    "chunk-25ZZ5INI.mjs": "802878958578fb67d3a0f13d5199cea3ffc2a2a238d93fba4be7584b679eb711",
     "chunk-2AIDOMPI.mjs": "00e9176a24216700d0d28d8f29e213c643cd9e233066656e00d74254dcf6904f",
     "chunk-2PKRZAXY.mjs": "ad3a30cc1c12489998d5bd5cdaf40962a6bde75fdb383a6ac489ad431cbf1219",
     "chunk-33NNLBXO.mjs": "e01d7ca81750d5572fa341199dd64e359aead638747d957b13da54a1df3894a6",
     "chunk-3DO5U6NJ.mjs": "25a82514a93b13b4c4308fadb0d1bf592d279ef7e33e8222e1e29759502ff2ff",
-    "chunk-64E2JFJE.mjs": "75a7da354a36623de90cce12ad1aa9d8398a5f3f1a279d04e80546a1e2cd2ff1",
     "chunk-6FXZQQB3.mjs": "979d9a8ec27ca5441d54120d57ae30a4c7dd959ac56028d8a0e5094eae66ffe2",
+    "chunk-AYPOBQFR.mjs": "2bf116eae38abf1856c4084195aaa599cc3a68b9ea2b1f52c73863fbf3ed40dc",
     "chunk-B3A7JAAO.mjs": "ef29f1d5ff4aae10900f8d175c6316f2c17c905feee63b73557364742436725b",
     "chunk-BAMZTYZM.mjs": "fa6b4d3a61ef2981cdacf61863cf332c2d28ea49e196f362ad43f868ec6d5902",
     "chunk-BCS2ESHY.mjs": "e5849d0dd5498dce4e3f86be7267a0287f2b82f283131c72ebb35f12477d73a6",
@@ -466,19 +471,18 @@
     "chunk-DHXV3HJQ.mjs": "77c5f105974a96938059dd0f1b7021884425109c372ddc8eb3b61a772e6e89fa",
     "chunk-FHGLQ6HF.mjs": "72392e4ff15558030b9b5563a40cebf61b3062f06f4cbc7356731a2083549dbd",
     "chunk-FXWLIFTN.mjs": "a57b6e73234857cf3ff2813f174e1eb57276d779e855a6a05cd2fe269d5e928b",
+    "chunk-L27O6SDO.mjs": "90faab66efda244580c9feb953c8c90abf924eeb9c1921f7b182a68b1db8e086",
     "chunk-LFEXSRDR.mjs": "3d44c6da1962ebd867a603010cef862f400710f509b0a16f0d22ad899432086f",
     "chunk-MKQ42JWM.mjs": "08e23a25c9cdfb8491c5d47eba98b52855be1b069271b72f359e88d4928bdd1b",
-    "chunk-MRPGGRFR.mjs": "d11e013fd2010ec9b66d9e402eac058d97a94e58ecb74994ff0da79730ea69db",
     "chunk-ODLT6JZ5.mjs": "e0d525e61da938678e04fe4afd2676779afe1ff4652d4dc4d1e636ec9832a731",
+    "chunk-OR53URII.mjs": "7efd1f1234dc23f8ea353ad5777cd5136e1d557c9b47b11d2301dca63b32e80e",
     "chunk-ORU7WGBO.mjs": "0b63a84fa1f5996a6dbaa4e2f01152771e5234de9df1bb2df13a1aeb17e68e7c",
     "chunk-REAUJUOE.mjs": "bb72473815ddab28707973a27aab6ed5d6de8c3b90b6aecdeec3a4149ac5f194",
     "chunk-SUPYVCFH.mjs": "e09dd4edaccbb7870aabc149aea0b7646896e5bc3574046800233add862fc05a",
     "chunk-T26EONQJ.mjs": "3446dab258abd1eb3bb282bd62ea9346a117f97ecc7fd49e9628b5cc950545cc",
     "chunk-TAOSQGHF.mjs": "5ec77451dca753dd776b157f6fc2b2a9cc78ef43a7ba9bd53902bfb1e8e6e516",
     "chunk-WLMY4UFF.mjs": "2c825591cd5342f3e4352b9199d0b2ddaac318cb533e94db33189855e2d687a0",
-    "chunk-WXJD3U7S.mjs": "603291d86535c0b329881ab6fec54dd983ece6800a890ba1b6197a429bfb1058",
-    "chunk-Z3U34QSO.mjs": "8bfe3ab527ec50255789de1018e8ae993c158fd3b23786dbddefba23a1a8b095",
-    "main-PDTPIWAY.mjs": "0046c14bcc16e8b15c572667556a38baec62baef245678e3d4546615cd11e343"
+    "main-ETH2GVJV.mjs": "649da717e328ff0a7c2834b8a2e9d376afc9436cf8e4062d46068f176575e191"
   },
   "graph": {
     "chunk-TAOSQGHF.mjs": {
@@ -590,7 +594,7 @@
         }
       ]
     },
-    "main-PDTPIWAY.mjs": {
+    "main-ETH2GVJV.mjs": {
       "entryPoint": "src/main.mjs",
       "imports": [
         {
@@ -598,11 +602,11 @@
           "kind": "import-statement"
         },
         {
-          "path": "chunk-Z3U34QSO.mjs",
+          "path": "chunk-L27O6SDO.mjs",
           "kind": "import-statement"
         },
         {
-          "path": "chunk-MRPGGRFR.mjs",
+          "path": "chunk-AYPOBQFR.mjs",
           "kind": "import-statement"
         },
         {
@@ -634,11 +638,11 @@
           "kind": "import-statement"
         },
         {
-          "path": "chunk-64E2JFJE.mjs",
+          "path": "chunk-25ZZ5INI.mjs",
           "kind": "dynamic-import"
         },
         {
-          "path": "chunk-WXJD3U7S.mjs",
+          "path": "chunk-OR53URII.mjs",
           "kind": "dynamic-import"
         },
         {
@@ -684,15 +688,15 @@
         }
       ]
     },
-    "chunk-WXJD3U7S.mjs": {
+    "chunk-OR53URII.mjs": {
       "entryPoint": "vendor/engine/dist/web/world3d/WebGL2Renderer3D.js",
       "imports": [
         {
-          "path": "chunk-Z3U34QSO.mjs",
+          "path": "chunk-L27O6SDO.mjs",
           "kind": "import-statement"
         },
         {
-          "path": "chunk-MRPGGRFR.mjs",
+          "path": "chunk-AYPOBQFR.mjs",
           "kind": "import-statement"
         },
         {
@@ -701,11 +705,11 @@
         }
       ]
     },
-    "chunk-Z3U34QSO.mjs": {
+    "chunk-L27O6SDO.mjs": {
       "entryPoint": null,
       "imports": [
         {
-          "path": "chunk-MRPGGRFR.mjs",
+          "path": "chunk-AYPOBQFR.mjs",
           "kind": "import-statement"
         },
         {
@@ -714,11 +718,11 @@
         }
       ]
     },
-    "chunk-64E2JFJE.mjs": {
+    "chunk-25ZZ5INI.mjs": {
       "entryPoint": "vendor/engine/dist/web/world3d/WebGPURenderer3D.js",
       "imports": [
         {
-          "path": "chunk-MRPGGRFR.mjs",
+          "path": "chunk-AYPOBQFR.mjs",
           "kind": "import-statement"
         },
         {
@@ -727,7 +731,7 @@
         }
       ]
     },
-    "chunk-MRPGGRFR.mjs": {
+    "chunk-AYPOBQFR.mjs": {
       "entryPoint": null,
       "imports": [
         {

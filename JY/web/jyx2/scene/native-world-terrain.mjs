@@ -1,8 +1,10 @@
-import { Mesh3D, Texture3D, createCustomShader3D, createGeometry3D, createStandardMaterial3D } from '@egret/engine/world3d';
+import { Attribute3D, Geometry3D, Mesh3D, Texture3D, createCustomShader3D, createStandardMaterial3D } from '@egret/engine/world3d';
 import { createWorldPathPixels } from './world-map-data.mjs';
+import { chunkSize, createTerrainStream } from './world-terrain-stream.mjs';
 
 const density = 12;
 const gutter = 2;
+const edge = chunkSize * density + gutter * 2;
 const clamp = value => Math.max(0, Math.min(1, value));
 const mix = (a, b, t) => a + (b - a) * t;
 const linear = Uint8Array.from({ length: 256 }, (_, i) => Math.round(255 *
@@ -47,42 +49,64 @@ async function loadGrain(name) {
   context.drawImage(bitmap, 0, 0, size, size);
   bitmap.close();
   const rgba = context.getImageData(0, 0, size, size).data;
-  const values = Float32Array.from({ length: size * size }, (_, i) =>
+  return Float32Array.from({ length: size * size }, (_, i) =>
     (.30 * linear[rgba[i * 4]] + .59 * linear[rgba[i * 4 + 1]] + .11 * linear[rgba[i * 4 + 2]]) / 255);
-  return (x, y) => {
-    const i = Math.floor(x * size) & 63, j = Math.floor(y * size) & 63;
-    return values[j * size + i];
+}
+
+const grainIndex = value => Math.floor(value * 64) & 63;
+const bounded = (value, size) => Math.max(0, Math.min(value, size - 1));
+
+// At most one chunk is painted at a time. Cache the x-dependent samples for
+// the full column, including its gutter and the overlap with neighbouring tiles.
+function terrainColumns() {
+  const x = new Float64Array(edge), fx = new Float64Array(edge);
+  const col = new Uint16Array(edge), nextCol = new Uint16Array(edge), pathX = new Uint16Array(edge);
+  const grassX = new Uint8Array(edge), stoneX = new Uint8Array(edge), roadX = new Uint8Array(edge);
+  let previous;
+  return {x, fx, col, nextCol, pathX, grassX, stoneX, roadX,
+    prepare(left, width, pathWidth) {
+      if (left === previous) return;
+      previous = left;
+      for (let i = 0; i < edge; i++) {
+        const u = left + (i + .5 - gutter) / density, ix = Math.floor(u);
+        x[i] = u;
+        fx[i] = u - ix;
+        col[i] = bounded(ix, width);
+        nextCol[i] = bounded(ix + 1, width);
+        pathX[i] = bounded(Math.floor((u + .5) * 4), pathWidth);
+        grassX[i] = grainIndex(u * .45);
+        stoneX[i] = grainIndex(u * .36);
+        roadX[i] = grainIndex(u * .76);
+      }
+    },
   };
 }
 
-function terrainTexture(data, path, grain, left, top, width, height) {
-  const pixelsWide = width * density + gutter * 2;
-  const pixelsHigh = height * density + gutter * 2;
-  const bytes = new Uint8Array(pixelsWide * pixelsHigh * 4);
+function paintTerrain(data, path, grain, columns, bytes, left, top, start, end) {
   const [grass, stone, road] = grain;
-  const bounded = (value, size) => Math.max(0, Math.min(value, size - 1));
-  for (let py = 0, pixel = 0; py < pixelsHigh; py++) {
+  columns.prepare(left, data.width, path.width);
+  for (let py = start, pixel = start * edge * 4; py < end; py++) {
     const y = top + (py + .5 - gutter) / density;
     const iy = Math.floor(y), fy = y - iy;
     const row = bounded(iy, data.height) * data.width;
     const nextRow = bounded(iy + 1, data.height) * data.width;
     const pathY = bounded(Math.floor((y + .5) * 4), path.height) * path.width;
-    for (let px = 0; px < pixelsWide; px++, pixel += 4) {
-      const x = left + (px + .5 - gutter) / density;
-      const ix = Math.floor(x), fx = x - ix;
-      const col = bounded(ix, data.width), nextCol = bounded(ix + 1, data.width);
+    const grassY = grainIndex(y * .45) * 64, stoneY = grainIndex(y * .36) * 64, roadY = grainIndex(y * .76) * 64;
+    for (let px = 0; px < edge; px++, pixel += 4) {
+      const x = columns.x[px], fx = columns.fx[px];
+      const col = columns.col[px], nextCol = columns.nextCol[px];
       const a = (row + col) * 4, b = (row + nextCol) * 4;
       const c = (nextRow + col) * 4, d = (nextRow + nextCol) * 4;
       const biomes = data.biomes;
       const biome = channel => mix(mix(biomes[a + channel], biomes[b + channel], fx),
         mix(biomes[c + channel], biomes[d + channel], fx), fy);
       const grit = biome(1) / 255, soil = biome(2) / 255, snow = biome(3) / 255;
-      const pathX = bounded(Math.floor((x + .5) * 4), path.width);
+      const pathX = columns.pathX[px];
       const route = path.data[(pathY + pathX) * 4] / 255 * .88;
       const cloud = Math.sin(x * .31 + y * .21) * Math.sin(y * .29 - x * .19);
-      const g = grass(x * .45, y * .45), rock = stone(x * .36, y * .36);
+      const g = grass[grassY + columns.grassX[px]], rock = stone[stoneY + columns.stoneX[px]];
       const lush = clamp(g * 1.45 + cloud * .28), dirt = clamp(g * 1.18 + cloud * .18);
-      const trail = .40 + road(x * .76, y * .76) * .56;
+      const trail = .40 + road[roadY + columns.roadX[px]] * .56;
       for (let channel = 0; channel < 3; channel++) {
         const a = mix(palette[0][channel], palette[1][channel], lush);
         const b = mix(palette[2][channel], palette[3][channel], dirt);
@@ -94,9 +118,21 @@ function terrainTexture(data, path, grain, left, top, width, height) {
       bytes[pixel + 3] = Math.round(biome(0));
     }
   }
-  return new Texture3D({ width: pixelsWide, height: pixelsHigh, data: bytes }, {
-    colorSpace: 'srgb', wrapS: 'clamp', wrapT: 'clamp', mipmaps: true, anisotropy: 4,
-  });
+}
+
+// All 24 × 24 chunks share immutable UVs by attribute identity. Positions
+// and normals remain private so recycling a chunk cannot affect a neighbour.
+const stride = chunkSize + 1;
+const vertices = stride * stride;
+const uv = new Attribute3D(new Float32Array(vertices * 2), 2);
+const indices = new Uint16Array(chunkSize * chunkSize * 6);
+for (let y = 0; y <= chunkSize; y++) for (let x = 0; x <= chunkSize; x++) {
+  const a = y * stride + x;
+  uv.data[a * 2] = (x * density + gutter) / edge;
+  uv.data[a * 2 + 1] = (y * density + gutter) / edge;
+  if (x !== chunkSize && y !== chunkSize) {
+    indices.set([a, a + stride + 1, a + 1, a, a + stride, a + stride + 1], (y * chunkSize + x) * 6);
+  }
 }
 
 export async function createNativeWorldTerrain(data) {
@@ -105,23 +141,39 @@ export async function createNativeWorldTerrain(data) {
   const shader = createCustomShader3D({ key: 'kys-world-shore', glsl: shoreFragment });
   const { heightAt } = data;
 
-  function chunk(left, top, right, bottom) {
-    const width = right - left, height = bottom - top;
-    const texture = terrainTexture(data, path, grain, left, top, width, height);
-    const positions = [], normals = [], uvs = [], indices = [];
-    const stride = width + 1;
-    for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
-      positions.push(x, heightAt(x, y), y);
+  const columns = terrainColumns();
+  const paint = (...args) => paintTerrain(data, path, grain, columns, ...args);
+  const stream = createTerrainStream(edge, paint);
+
+  function chunk(left, top) {
+    let bytes = stream.pixels(left, top);
+    // Initial draw, teleport or a late prefetch must render completely on
+    // this frame. No blank tiles, reduced resolution or wait for queued work.
+    if (!bytes) {
+      bytes = new Uint8Array(edge * edge * 4);
+      paint(bytes, left, top, 0, edge);
+    }
+    const texture = new Texture3D({ width: edge, height: edge, data: bytes }, {
+      colorSpace: 'srgb', wrapS: 'clamp', wrapT: 'clamp', mipmaps: true, anisotropy: 4,
+    });
+    const positions = new Float32Array(vertices * 3), normals = new Float32Array(vertices * 3);
+    let v = 0;
+    for (let y = top; y <= top + chunkSize; y++) for (let x = left; x <= left + chunkSize; x++) {
       const sx = heightAt(x - 1, y) - heightAt(x + 1, y), sy = heightAt(x, y - 1) - heightAt(x, y + 1);
       const norm = Math.hypot(sx, 2, sy);
-      normals.push(sx / norm, 2 / norm, sy / norm);
-      uvs.push(((x - left) * density + gutter) / (width * density + gutter * 2),
-        ((y - top) * density + gutter) / (height * density + gutter * 2));
-      if (x === right || y === bottom) continue;
-      const a = (y - top) * stride + x - left;
-      indices.push(a, a + stride + 1, a + 1, a, a + stride, a + stride + 1);
+      positions[v] = x;
+      positions[v + 1] = heightAt(x, y);
+      positions[v + 2] = y;
+      normals[v] = sx / norm;
+      normals[v + 1] = 2 / norm;
+      normals[v + 2] = sy / norm;
+      v += 3;
     }
-    const geometry = createGeometry3D({ positions, normals, uvs, indices });
+    const geometry = new Geometry3D()
+      .setAttribute('position', new Attribute3D(positions, 3))
+      .setAttribute('normal', new Attribute3D(normals, 3))
+      .setAttribute('uv', uv)
+      .setIndex(indices);
     const material = createStandardMaterial3D({ map: texture, metallic: 0, roughness: 1 });
     material.shader = shader;
     material.touch();
@@ -129,5 +181,5 @@ export async function createNativeWorldTerrain(data) {
     mesh.castShadow = false;
     return { mesh, dispose() { geometry.dispose(); material.dispose(); texture.dispose(); } };
   }
-  return { chunk, tick(time) { shader.uniforms[0] = time; } };
+  return { chunk, prefetch: stream.update, dispose: stream.dispose, tick(time) { shader.uniforms[0] = time; } };
 }

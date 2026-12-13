@@ -235,13 +235,13 @@ export const GAMES = [
   {
     id: 'jy', folder: 'JY', kind: '3d',
     scenes: [
-      { zh: "3D 江湖地图 · 河洛客栈外乘船寻路", en: "3D world map · Sailing near Heluo Inn" },
+      { zh: "江湖行旅 · 山水题字与原生菜单", en: "A journey through the hills · Native title screen" },
       { zh: "小虾米居 · 序章对白", en: "Xiaoxiami’s house · Prologue dialogue" },
-      { zh: "密集战斗 · 移动格预览", en: "Crowded battle · Movement grid preview" },
+      { zh: "回合战斗 · 移动路线与体力消耗", en: "Turn-based battle · Move preview and stamina cost" },
     ],
     zh: "金庸群侠传", en: "A Tribute to Heroes of Jin Yong",
     genre: { zh: "武侠角色扮演", en: "Wuxia role-playing" },
-    summary: { zh: "走江湖、访客栈、招募同伴，体验经典回合制战斗。向《金庸群侠传》、智冠公司与金庸先生致敬。", en: "Explore inns, recruit companions and fight classic turn-based battles. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong." },
+    summary: { zh: "从小虾米居出发，访客栈、招募同伴，预判落点和消耗，再确认回合行动。向《金庸群侠传》、智冠公司与金庸先生致敬。", en: "Start at Xiaoxiami’s house, meet companions at the inn and preview the cost and reach of each turn. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong." },
     features: [
       {
         title: { zh: "原生数据界面与屏幕栈", en: "Native data views and screen stack" },
@@ -250,7 +250,7 @@ export const GAMES = [
       },
       {
         title: { zh: "三维场景与模型加载", en: "3D scenes and model loading" },
-        description: { zh: "大地图、客栈和战场的模型与贴图由引擎载入，大地图远景加上随高度变化的雾。", en: "Models and textures for the world map, inns and battlefields load through the engine, with height haze over the distant map." },
+        description: { zh: "大地图按帧预绘相邻地块。居所和客栈合批绘制静态陈设，提示附近可互动的人物与箱柜。", en: "Nearby terrain prepares across frames. Home and inn props draw in batches, with markers for nearby people and containers." },
         source: 'web/jyx2/scene/native-inn-view.mjs',
       },
       {

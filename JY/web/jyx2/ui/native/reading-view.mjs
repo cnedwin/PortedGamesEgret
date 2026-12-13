@@ -1,7 +1,7 @@
 // Native reading controls shared by live messages and review lists. The caller
 // supplies every word and portrait; this module owns only presentation.
 import { Bitmap } from '@egret/engine';
-import { palette as C, skin, metrics } from './theme.mjs';
+import { palette as C, skin, metrics, displayFont } from './theme.mjs';
 
 export const readingLabels = language => (language === 'en' ? {
   dialogue:'Dialogue', continue:'Continue', history:'Review dialogue', skipRead:'Skip read dialogue',
@@ -17,7 +17,7 @@ export const row = (children, options = {}) => panel(children, {layout:'row', ga
 export const label = (name, text, options = {}) => ({type:'text', name, text, width:fill, height:28,
   align:'left', size:18, color:C.cream, ...options});
 export const button = (name, text, options = {}) => ({type:'button', name, text, width:fill,
-  height:metrics.target, size:18, color:C.jade, textColor:C.cream, ...options});
+  height:metrics.target, size:18, fontFamily:displayFont, color:C.jade, textColor:C.cream, ...options});
 export const scrollBody = name => column([], {name, scroll:'vertical', height:fill, gap:6,
   color:C.night, card:true, padding:6});
 
@@ -48,7 +48,7 @@ export function createReadingRows({game,scope,body='reading-body',rows,language=
     const job=(async()=>{
       const visuals=await Promise.all(source.map(async entry=>{
         const paragraph=await game.browser.createParagraphLabel({scope:child,text:entry.body,width,
-          fontFamily:'Microsoft YaHei',fontSize,lineHeight,locale:language()==='en'?'en':'zh-TW',color:C.cream});
+          fontFamily:language()==='en'?'Georgia':'PingFang TC',fontSize,lineHeight,locale:language()==='en'?'en':'zh-TW',color:C.cream});
         await paragraph.ready;
         return {entry,paragraph};
       }));

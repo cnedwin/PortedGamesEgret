@@ -111,7 +111,7 @@ export async function checkpoint(player,name) {
   return observation;
 }
 
-async function holdThrottle(player) {
+export async function holdThrottle(player) {
   const before = await player.read(() => {
     const {convoy}=window.teaHorseRoad;
     return {s:convoy.lead.s,p:Array.from(convoy.lead.chassis.position)};
@@ -126,8 +126,14 @@ async function holdThrottle(player) {
     } else await player.hold('w');
     await waitFor(player,before=>{
       const l=window.teaHorseRoad.convoy.lead;
-      return l.s>before.s+.2 || Math.hypot(l.chassis.position[0]-before.p[0],l.chassis.position[2]-before.p[2])>.3;
+      return l.vehicle.throttle>.1 && l.s>before.s+.2 &&
+        Math.hypot(l.chassis.position[0]-before.p[0],l.chassis.position[2]-before.p[2])>.2;
     },before,'real throttle input advances vehicle',45000);
+    return await player.read(before=>{
+      const l=window.teaHorseRoad.convoy.lead;
+      return {throttle:l.vehicle.throttle,progress:l.s-before.s,
+        distance:Math.hypot(l.chassis.position[0]-before.p[0],l.chassis.position[2]-before.p[2])};
+    },before);
   } finally {
     if(cdp) {
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});

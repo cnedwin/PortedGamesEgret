@@ -1,8 +1,8 @@
 # PortedGamesEgret
 
-展示站的 26 款游戏均使用[白鹭引擎 7.2.4](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.4)（提交 [`cd18d281`](https://github.com/cnedwin/Egret_rebuild/commit/cd18d281cc5167af27f341c060a6b001edb7a5da)）。每款游戏都在自己的目录中独立运行和维护。[进入展示站](https://cnedwin.github.io/PortedGamesEgret/)
+展示站的 26 款游戏均使用[白鹭引擎 7.2.5](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.5)（提交 [`621de691`](https://github.com/cnedwin/Egret_rebuild/commit/621de6912fe15ab8b1f11d34c89b8bc71210e73e)）。每款游戏都在自己的目录中独立运行和维护。[进入展示站](https://cnedwin.github.io/PortedGamesEgret/)
 
-All 26 games in the showcase use [Egret Rebuild 7.2.4](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.4) (commit [`cd18d281`](https://github.com/cnedwin/Egret_rebuild/commit/cd18d281cc5167af27f341c060a6b001edb7a5da)). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
+All 26 games in the showcase use [Egret Rebuild 7.2.5](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.5) (commit [`621de691`](https://github.com/cnedwin/Egret_rebuild/commit/621de6912fe15ab8b1f11d34c89b8bc71210e73e)). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
 
 首次克隆仓库或拉取引擎更新后，在仓库根目录运行 `node tools/engine-files.mjs hydrate`，从仓库中的共享快照还原各游戏的引擎文件。之后按各游戏的 README 启动本地试玩。
 
@@ -14,15 +14,15 @@ Start a management game by placing the first house in a riverside village. [Play
 
 ## Shanhai — The Stolen Heavens · 山海·夺天
 
-白鹭 7.2.4 单人 3D 动作 RPG。选武卒、游侠、方士或巫祝，各自存档，沿两次转职走向 16 种专精。从流波雷渊闯到钟山永夜，借骨桩挡住穷奇的冲锋，在九宫落星中寻找生门。十章共 30 名守卫、10 位首领。在选角页试用全部二转路线。追踪秘藏，锻造六品武备，通关后重访十域收集 30 枚征印。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) · [操作说明](Shanhai/README.md)
+白鹭 7.2.5 单人 3D 动作 RPG。选武卒、游侠、方士或巫祝，各自存档，沿两次转职走向 16 种专精。从流波雷渊闯到钟山永夜，借骨桩挡住穷奇的冲锋，在九宫落星中寻找生门。十章共 30 名守卫、10 位首领。在选角页试用全部二转路线。追踪秘藏，锻造六品武备，通关后重访十域收集 30 枚征印。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) · [操作说明](Shanhai/README.md)
 
-A single-player 3D action RPG built with Egret 7.2.4. Vanguard, Ranger, Arcanist and Spirit Caller each have a separate save and four final paths. Face 30 guardians and 10 bosses across ten realms. Lure Qiongqi into a bone pillar and dodge falling stars at the Nine Gates. Try all final paths before choosing a hero. Hunt for hidden caches, forge six grades of gear and revisit the ten realms for 30 marks after the final clear. [Play online](https://cnedwin.github.io/PortedGamesEgret/Shanhai/?lang=en) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/shanhai) · [Guide](Shanhai/README.md)
+A single-player 3D action RPG built with Egret 7.2.5. Vanguard, Ranger, Arcanist and Spirit Caller each have a separate save and four final paths. Face 30 guardians and 10 bosses across ten realms. Lure Qiongqi into a bone pillar and dodge falling stars at the Nine Gates. Try all final paths before choosing a hero. Hunt for hidden caches, forge six grades of gear and revisit the ten realms for 30 marks after the final clear. [Play online](https://cnedwin.github.io/PortedGamesEgret/Shanhai/?lang=en) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/shanhai) · [Guide](Shanhai/README.md)
 
 ## Huizhou in Ink · 墨印徽州
 
-白鹭 7.2.4 竖屏 3D 彩墨探险。跟随修书人胡伯洋在水亭门画桥，到徽州印坊对齐墨版与花青版开路。沿途拓古碑、研朱砂、煎毛豆腐，收集六方风物印。补印朱砂版并在南孔书屋校勘残卷，可解锁全彩合卷结局。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [操作说明](OneScroll/README.md)
+白鹭 7.2.5 竖屏 3D 彩墨探险。跟随修书人胡伯洋在水亭门画桥，到徽州印坊对齐墨版与花青版开路。沿途拓古碑、研朱砂、煎毛豆腐，收集六方风物印。补印朱砂版并在南孔书屋校勘残卷，可解锁全彩合卷结局。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [操作说明](OneScroll/README.md)
 
-A portrait 3D adventure in ink and colour, built with Egret 7.2.4. Join book restorer Hu Boyang, paint a bridge at Shuiting Gate and register two woodblocks to reveal a path through Huizhou. Take a rubbing, grind cinnabar and fry hairy tofu as you collect six seals. Print the optional vermilion block and restore a manuscript at Nankong Reading Hall to unlock the full-colour ending. [Play online](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/huizhou) · [Guide](OneScroll/README.md)
+A portrait 3D adventure in ink and colour, built with Egret 7.2.5. Join book restorer Hu Boyang, paint a bridge at Shuiting Gate and register two woodblocks to reveal a path through Huizhou. Take a rubbing, grind cinnabar and fry hairy tofu as you collect six seals. Print the optional vermilion block and restore a manuscript at Nankong Reading Hall to unlock the full-colour ending. [Play online](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/huizhou) · [Guide](OneScroll/README.md)
 
 ## Fengshen Chronicle · 封神 · 西岐战纪
 
@@ -32,9 +32,9 @@ An original browser action RPG inspired by *Investiture of the Gods*, built with
 
 ## JY · 金庸群侠传致敬 Demo
 
-一款使用新白鹭引擎独立开发的武侠网页游戏 Demo。玩家可以探索江湖、与人物交谈、招募队友并组队出战。作品向《金庸群侠传》、智冠公司与金庸先生致敬。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/) · [完整版使用说明](JY/README.md)
+武侠角色扮演 Demo。由白鹭原生界面呈现山水题字、行囊与剧情对白。从小虾米居走入江湖，在客栈招募同伴，预览移动和武学消耗后再出招。作品向《金庸群侠传》、智冠公司与金庸先生致敬。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/) · [完整版使用说明](JY/README.md)
 
-An independently developed wuxia browser game demo built with Egret Rebuild. Explore the martial world, meet its characters, recruit companions, and take your party into battle. This demo pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/) · [Full game guide](JY/README.md)
+A wuxia RPG with a native Egret title, inventory and dialogue. Leave Xiaoxiami’s house, recruit companions and preview movement and skill costs before committing to a turn. This demo pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/) · [Full game guide](JY/README.md)
 
 打开试玩页即可进入经典回合制完整版，首次启动自动加载已获授权的原版运行数据。
 

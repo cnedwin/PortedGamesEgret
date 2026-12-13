@@ -1,14 +1,15 @@
 # 引擎笔记 · Engine notes
 
-本游戏使用的新白鹭引擎版本为 `cd18d281`。以下记录引擎适配和仍保留的项目处理，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。
+本游戏使用的新白鹭引擎版本为 `621de691`。以下记录引擎适配和仍保留的项目处理，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。
 
-This game uses Egret Rebuild `cd18d281`. The integration notes and remaining game-side handling use the format in part 3 of
+This game uses Egret Rebuild `621de691`. The integration notes and remaining game-side handling use the format in part 3 of
 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 
 2026-11-29：按正式工具生成最新副本 `212972678e633b1f3667f345d0646b0fba907ee1`（包含 WebKit 稳定呈现及共享帧诊断改进），仍使用现有底层宿主。第三批已换原生 Play 2D 宿主，原 3D 渲染器独立拥有上下文。JY#1 手写栅格队列已换引擎固定字形与图集标签；JY#2 对真实几何增加原生分批准备，程序替身仍保留；JY#3 原生游戏标签已兼容。 · Native Play now owns the 2D host and clock while the scene renderers keep their own contexts. The legacy queue is replaced with engine fixed glyphs and atlas labels; real geometry is prepared separately from the shader-only stand-in.
 
 ## 已交给引擎 · Moved to the engine
 
+- **大地图地形 · World terrain** `createRegionStream3D` 按行调度前方地块的颜色计算。最多暂存九块 292 × 292 RGBA 数据，进入视野后才创建 GPU 纹理。各地块复用同一个 UV 属性，由渲染器管理共享缓冲。 · The stream paints up to nine incoming CPU tiles in slices. Only visible chunks get GPU textures, and the renderer shares the immutable UV attribute.
 - **手柄采样 · Controller sampling**：`createBrowserGamepadInput` 负责发现手柄和读取标准按键、摇杆。JY 保留模式键位、回中后再生效和战斗斜向输入。 · The engine reads standard controller buttons and axes. JY retains the per-mode bindings, release-to-rearm behavior, and battle diagonals.
 - **大地图 Canvas 贴图 · World-map canvas textures**：地标和船尾浪花直接用 `Texture3D` 上传 Canvas。引擎负责翻转方向，项目移除了从 Canvas 取像素和逐行复制。 · Markers and the boat wake upload canvas sources through `Texture3D`, which handles orientation.
 - **剧情与战斗 WAV · Story and battle WAV cues**：通过 `createBrowserAudio` 播放。开场和战斗加载时预解码少量首发音效，同一 WAV 重播时停止前一声。战斗重开或离场时清理该场的排队和正在播放的音效。 · Opening and battle loading warm a small set of clips. Replaying a WAV stops its previous instance. A restart or scene exit cancels pending and playing cues.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { test } from 'node:test';
-import { findHostedPack } from '../browser/hosted-pack.mjs';
+import { findHostedPack, downloadHostedPack } from '../browser/hosted-pack.mjs';
 
 function pendingFetch(t) {
   let observed;
@@ -61,4 +61,26 @@ test('already cancelled caller cannot start a new manifest fetch',async t=>{
   let calls=0;t.mock.method(globalThis,'fetch',()=>{calls++;throw Error('unexpected native fetch');});
   await assert.rejects(findHostedPack(parent.signal),error=>error===reason);
   assert.equal(calls,0);
+});
+
+
+test('archive progress tracks visible percentage and still verifies every byte', async t => {
+  const previous = globalThis.fetch;
+  t.after(() => { globalThis.fetch = previous; });
+  globalThis.fetch = async () => new Response(new ReadableStream({
+    start(stream) {
+      for (let i=0; i<1000; i++) stream.enqueue(Uint8Array.of(i % 256));
+      stream.close();
+    }
+  }));
+  const events=[];
+  const options={onProgress: ({done})=>events.push(done)};
+  const pack=await downloadHostedPack({bytes:1000}, options);
+  assert.equal(pack.size,1000);
+  assert.equal(events.length,101);
+  assert.equal(events[0],0);
+  assert.equal(events.at(-1),1000);
+  assert.equal(new Uint8Array(await pack.arrayBuffer())[999],999%256);
+  await assert.rejects(downloadHostedPack({bytes:1001},options),/不完整/);
+  await assert.rejects(downloadHostedPack({bytes:999},options),/不符/);
 });

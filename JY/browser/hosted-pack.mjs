@@ -47,7 +47,9 @@ export async function downloadHostedPack({ url, bytes }, { signal, onProgress })
 
   const reader = response.body.getReader();
   const chunks = [];
-  let received = 0;
+  // The progress label only displays whole percentages. Avoid rebuilding
+  // every visible native screen for each stream chunk on a fast connection.
+  let received = 0, percent = 0;
   try {
     while (true) {
       const { value, done } = await reader.read();
@@ -55,7 +57,11 @@ export async function downloadHostedPack({ url, bytes }, { signal, onProgress })
       received += value.byteLength;
       if (received > bytes) throw Error('下载的文件大小与游戏数据配置不符。');
       chunks.push(value);
-      onProgress({ phase: 'downloading', done: received, total: bytes });
+      const next = Math.floor(received / bytes * 100);
+      if (next !== percent) {
+        percent = next;
+        onProgress({ phase: 'downloading', done: received, total: bytes });
+      }
     }
   } catch (error) {
     await reader.cancel().catch(() => {});

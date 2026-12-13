@@ -1,5 +1,23 @@
 # 品质验收 · Quality — JY · 金庸群侠传致敬 Demo
 
+## 2026-12-13 原生界面与实景 · Egret 7.2.5
+
+- 资料准备、重试、取消、设置和帮助保留在载入阶段。游戏开始、继续及读档仅在运行数据校验完成后的标题页出现。用户已有数据和存档格式不变。
+- 标题直接读取原画 WebP，从 960 × 640 的 1,257,333 字节转码图换回 1536 × 1024 的 290,492 字节原图，另有 221,770 字节题字。Edge 159，Apple M4 Pro，1152 × 792、DPR 1 的原生标题画布从 960 × 660 提高到 1152 × 792。手机标题像素比上限仍为 2。
+- 浏览器端流式读取逐块检查字节数，按可见百分比通知 UI。1000 个单字节块测试包含首尾共通知 101 次，截断和超长仍报错。Edge 在隔离站点完整读取 37,440,245 字节的资料包。Chromium 153 对开发服务器的 no-store 响应曾报告取消，验收代理按公开站点的静态文件响应头复测。游戏中的下载策略、私有数据和错误断言保持原样。
+- 小虾米居和客栈共七个机位对照。静态摆设和附近交互标记每帧增加两次绘制，不加贴图或阴影投射。指示中心命中原事件格。剧情正文按可用宽度换行，语音、回看和已读标记沿用原分页。
+- Edge Metal 在第 58 场用实际重新挑战分别验证移动预览、武学确认、物品消耗和休息。自动结束后走战败结算，重载同一存档修订成功。胜利布局单独以测试数据检查。稳定预览控制器的隔离测试每次更新中位数从 12.52 降至 0.25 微秒。该数据仅覆盖界面更新。
+
+The title uses the source WebP and a transparent calligraphic mark. Native loading controls, dialogue, travel markers and turn previews were exercised separately. The Edge Metal battle reached a defeat and a successful save reload. The victory layout used sample data. CPU timings cover the preview controller only.
+
+## 大地图换块（2026-12-13） · World terrain streaming
+
+- 在 Apple M4 Pro 的 Edge 159（ANGLE Metal）上对照 7.2.4 与 7.2.5 加本次地形优化。直接调用 `createNativeWorldView`，加载原始五层地图，固定 y = 233，让镜头往返穿过 x = 360 四次。视口 932 × 375，DPR 1.5，未叠加地名和操作界面。
+- 四次换块的 `trackChunks` 主线程耗时从 21.4 / 19.4 / 21.1 / 20.9 ms 降至 1.1 / 1.0 / 0.7 / 0.7 ms。每帧最多预绘 48 行，本轮预绘峰值 0.9 ms。首次进入和预绘赶不上时仍同步生成完整地形。
+- 261 帧的绘制调用数和三角形数逐帧相同，25 组画面 PNG 哈希和拾取坐标完全一致。仅测该路线的地块切换，不代表全局帧率或手机实测结果。
+
+Edge 159 on Apple M4 Pro (ANGLE Metal), comparing 7.2.4 with the optimized game on 7.2.5. A scripted camera crossed x = 360 four times at y = 233 in the original five-layer world, without labels or controls. Chunk management took 19.4–21.4 ms before and 0.7–1.1 ms after. Prefetch peaked at 0.9 ms per frame. Draw calls and triangle counts matched across 261 frames, as did 25 PNG hashes and picks. These are desktop CPU timings for this route only.
+
 ## iPhone 配置 WebKit 启动回归（2026-11-28） · WebKit startup compatibility
 
 Windows 上的 Playwright WebKit 26.6，iPhone 15 Pro 设备配置，竖屏 393 × 659 CSS px，独立的新浏览器上下文；不是 iPhone 真机或 iOS Safari 本体。改造前测试公开 Pages，改造后测试候选工作树的本地 HTTP 服务。

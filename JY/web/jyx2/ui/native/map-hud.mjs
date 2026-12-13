@@ -1,9 +1,15 @@
-import { palette as C, skin } from './theme.mjs';
+import { palette as C, skin, displayFont } from './theme.mjs';
 
 const text=(name,size,extra={})=>({type:'text',name,text:'',width:'fill',height:size+8,size,color:C.cream,align:'left',...extra});
-const card=(name,children,extra={})=>({type:'panel',name,width:'fill',height:76,layout:'column',padding:7,gap:2,color:C.night,alpha:.91,border:{color:C.line,width:1},children,...extra});
+const card=(name,children,extra={})=>({type:'panel',name,width:'fill',height:76,layout:'column',padding:7,gap:2,color:C.night,alpha:.84,border:{color:C.line,width:1},children,...extra});
 const layout=(upright,tablet=false)=>({type:'panel',width:'fill',height:'fill',children:[
- card('scene-card',[text('scene-location',tablet?20:16,{bold:true,color:C.gold,height:tablet?25:20}),text('coordinates',tablet?17:14,{color:C.muted,height:tablet?22:18})],{anchor:'top-left',x:7,y:7,width:upright?'70%':tablet?245:200,height:tablet?56:47,padding:4,gap:1}),
+ card('scene-card',[
+   {type:'panel',width:4,height:'fill',semantic:false,color:C.red,children:[]},
+   {type:'panel',layout:'column',width:'fill',height:'fill',gap:1,children:[
+     text('scene-location',tablet?20:16,{fontFamily:displayFont,bold:true,color:C.gold,height:tablet?25:20}),
+     text('coordinates',tablet?16:14,{color:C.muted,height:tablet?22:18})
+   ]}
+ ],{anchor:'top-left',x:7,y:7,width:upright?'70%':tablet?245:200,height:tablet?56:47,padding:4,layout:'row',gap:7}),
  card('notice-card',[text('scene-notice',20,{align:'center'})],{anchor:'top',y:85,width:upright?'94%':'80%',height:48,padding:5}),
  // Instruction and event marker remain one compact safe-area strip.
  card('context-card',[text('scene-hint',18),text('scene-event',16,{color:C.gold})],{anchor:'bottom',y:8,width:upright?'94%':'82%',height:62,padding:5})

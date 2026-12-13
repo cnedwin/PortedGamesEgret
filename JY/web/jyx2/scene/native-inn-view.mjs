@@ -7,6 +7,7 @@ import { loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
 import { createWorldRenderer } from './world3d-renderer.mjs';
 import { cloneNativeSceneActor } from './native-scene-actor.mjs';
 import { readNativeSceneSpec } from './home.mjs';
+import { createRoomDetails } from './native-room-details.mjs';
 
 const actorsDirectory = '/jyx2/inn3d-actors/';
 const headings = [Math.PI, Math.PI / 2, -Math.PI / 2, 0];
@@ -225,15 +226,17 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
   const scene = new Scene3D();
   scene.background = linear([.55, .61, .62]);
   scene.addChild(environment.scene);
+  const room = sceneId === 70 || sceneId === 61;
+  let details;
   const { ambientScale = .7, keyScale = 1.05, fillScale = .48 } = spec.lightBalance ?? {};
   // World3D's direct and ambient diffuse lighting is already normalized.
   const ambient = spec.ambient ?? {};
-  scene.addChild(createAmbientLight3D({ color: linear(ambient.sky ?? ambient.color ?? [.212, .227, .259]),
+  scene.addChild(createAmbientLight3D({ color: linear(room ? [.28, .346, .41] : ambient.sky ?? ambient.color ?? [.212, .227, .259]),
     intensity: (ambient.intensity ?? 1) * ambientScale }));
   for (const settings of spec.lights ?? []) {
     const castShadow = settings.castShadow ?? (typeof settings.shadows === 'boolean' ? settings.shadows : Boolean(settings.shadows?.type));
-    const light = scene.addChild(createDirectionalLight3D({ color: linear(settings.color),
-      intensity: settings.intensity * (castShadow ? keyScale : fillScale), castShadow }));
+    const light = scene.addChild(createDirectionalLight3D({ color: linear(room && !castShadow ? [.70, .825, 1] : settings.color),
+      intensity: settings.intensity * (castShadow ? keyScale : fillScale) * (room ? (castShadow ? 1.11 : 1.1) : 1), castShadow }));
     const focus = spec.lightFocus ?? [29, spec.groundY ?? 0, 32];
     const direction = settings.direction ?? settings.towards;
     light.setPosition(...focus.map((value, i) => value + direction[i] * 44)).lookAt(...focus);
@@ -249,10 +252,21 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
   const correction = orientCamera(camera, spec, transform);
   const customProjection = 'customProjection' in camera ? matrix() : undefined;
   const surfaces = [];
+  const painted = new Set();
   let instancedMeshes = 0, instances = 0, environmentMeshes = 0, terrain;
   environment.scene.traverse(node => {
     if (!(node instanceof Mesh3D)) return;
     environmentMeshes++;
+    // Grade shared glTF materials exactly once, before wind variants clone them.
+    const surface = node.material;
+    if (room && !Array.isArray(surface) && !painted.has(surface)) {
+      painted.add(surface);
+      const tint = /Grass|Tree|Terrain/i.test(surface.name) ? [.66, .975, 1.09]
+        : /Ground|foundation/i.test(surface.name) ? [.79, .9, 1.05]
+        : /Wall_23/i.test(surface.name) ? [.92, .79, .62]
+        : /Desk|Chair|Sark|Box|Guitai/i.test(surface.name) ? [1.22, .93, .67] : undefined;
+      if (tint) for (let i = 0; i < 3; i++) surface.color[i] *= tint[i];
+    }
     if (node instanceof InstancedMesh3D) { instancedMeshes++; instances += node.count; }
     if (groundName.test(node.name) || groundName.test(node.parent?.name ?? '')) surfaces.push(node);
     if (!terrain && /terrain/i.test(node.name + node.parent?.name)) terrain = node;
@@ -328,6 +342,7 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     const [dx, dz] = person.visualOffset ?? [0, 0];
     const anchor = person.anchor && spec.anchors?.[person.anchor]?.position;
     root.setPosition(...(appearance.position ?? anchor ?? [person.x + dx, groundHeight(person.x, person.y), person.y + dz]));
+    if (person.interactive) details?.offer(person, root.position, person.anchor === 'doll' ? 1.25 : person.pose === 'sit' ? 1.94 : 2.18);
     root.setRotation(0, appearance.yaw ?? person.yaw ?? headings[person.direction] ?? 0, 0);
     const scale = appearance.scale ?? 1;
     if (typeof scale === 'number') root.setScale(scale, scale, scale);
@@ -394,10 +409,11 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     mat4Compose(matrix(), [0, 0, 0], follow.rotation, unitScale).subarray(8, 11), transform);
   const dialogueYaw = dialogueForward && Math.atan2(dialogueForward[0], dialogueForward[2]);
 
-  function applyFrame({ x, y, direction, moving, hidden, people = [], props, elapsedMs, opacity = 1, cameraFocus, stageEvent, heroAnimation }, delta) {
+  function applyFrame({ x, y, direction, moving, hidden, people = [], props, elapsedMs, opacity = 1, cameraFocus, stageEvent, heroAnimation, animateEvents }, delta) {
     resize();
     canvas.style.opacity = opacity;
-    const openedSlots = interactiveProps?.update(props ?? []);
+    details?.begin(x, y, animateEvents === true && !hidden && stageEvent == null);
+    const openedSlots = interactiveProps?.update(props ?? [], details);
     canvas.dataset.openedProps = Array.isArray(openedSlots) ? openedSlots.join(',') : '';
     for (const record of actors.values()) record.root.visible = false;
     if (!hidden) {
@@ -411,6 +427,7 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     for (const person of people) updateActor(person, delta);
     const fx = cameraFocus?.x ?? x, fy = cameraFocus?.y ?? y;
     camera.setPosition(fx + offset[0], groundHeight(fx, fy) + lookHeight + offset[1], fy + offset[2]);
+    details?.align(camera);
     exitEffect?.update(elapsedMs, camera);
     wind?.update(elapsedMs);
   }
@@ -476,6 +493,8 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
   function pick(u, v) {
     if (!drawn || !visible) return;
     const nx = u * 2 - 1, ny = 1 - v * 2;
+    const indicated = details?.pick(camera, nx, ny);
+    if (indicated) return indicated;
     const foot = vector(), center = vector();
     for (const { person, root, clip } of actors.values()) {
       if (!root.visible || !person.interactive) continue;
@@ -504,6 +523,7 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     disposed = true;
     renderer?.dispose();
     wind?.dispose();
+    details?.dispose();
     interactiveProps?.dispose?.();
     for (const variants of tints.values()) for (const material of variants.values()) material.dispose();
     terrainExtension?.geometry.dispose();
@@ -516,6 +536,7 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     if (requireInstancing && !instances) throw Error(`Scene ${sceneId} glTF must include native GPU instances.`);
     renderer = createWorldRenderer({ canvas, shadowAtlasSize: 4096, toneMapping: 'none',
       onContextLost() { lost = true; }, onContextRestored() { lost = false; } });
+    details = createRoomDetails(scene, sceneId);
     interactiveProps = prepareProps?.(environment, spec);
     canvas.dataset.interactiveProps = String(interactiveProps?.slots.length ?? 0);
     if (exitEffect) scene.addChild(exitEffect.node);
@@ -524,6 +545,8 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     canvas.dataset.exitEffect = String(Boolean(exitEffect));
     wind = prepareWind(environment.scene);
     configurePost(renderer, spec.postEffects);
+    if (room && renderer.postProcess) Object.assign(renderer.postProcess,
+      { contrast: 1.035, saturation: 1.04, vignette: .16, ssaoIntensity: .58 });
     canvas.dataset.vegetationMeshes = String(wind?.meshes ?? 0);
     canvas.dataset.vegetationInstances = String(wind?.instances ?? 0);
     canvas.dataset.bloom = String(Boolean(renderer.postProcess?.enabled && renderer.postProcess.bloom));

@@ -15,7 +15,7 @@ function prepareProps(environment, spec) {
   const props = new Map();
   const nodes = new Map();
   environment.scene.traverse(node => { if (!nodes.has(node.name)) nodes.set(node.name, node); });
-  for (const { slot, node, lid, openAxis, openAngle } of spec.props ?? []) {
+  for (const { slot, node, lid, openAxis, openAngle, position } of spec.props ?? []) {
     const object = nodes.get(node);
     const hinge = nodes.get(lid);
     const axis = axes[openAxis];
@@ -23,12 +23,12 @@ function prepareProps(environment, spec) {
     const closed = hinge.quaternion.slice();
     const rotation = quatFromAxisAngle(new Float32Array(4), axis, openAngle);
     const opened = quatMultiply(new Float32Array(4), closed, rotation);
-    props.set(slot, { object, hinge, closed, opened });
+    props.set(slot, { object, hinge, closed, opened, position });
   }
 
   return {
     slots: [...props.keys()],
-    update(events = []) {
+    update(events = [], details) {
       const openedSlots = [];
       for (const entry of events) {
         const prop = props.get(entry.slot);
@@ -41,6 +41,7 @@ function prepareProps(environment, spec) {
           prop.open = open;
         }
         if (open && prop.object.visible) openedSlots.push(entry.slot);
+        if (entry.event1 > 0 && prop.object.visible) details?.offer(entry, prop.position, 1.36);
       }
       return openedSlots;
     },

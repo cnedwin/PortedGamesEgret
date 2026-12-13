@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "esbuild": "0.28.2",
-  "engine": "cd18d281cc5167af27f341c060a6b001edb7a5da",
+  "engine": "621de6912fe15ab8b1f11d34c89b8bc71210e73e",
   "inputs": {
     "index.html": "b9edca465041970dabe1a188c027b56cec776f4775e24989563062ede71c1076",
     "src/actor-art.mjs": "0a5925269d864f59ac996f28bdcc89e60893fb03cf342d87a33615f19081726d",
@@ -24,7 +24,7 @@
     "tools/launch-bundle/build.mjs": "bd76a66c06262e9647d8e7a4fa19d73b00e6b8adac1a3c5c7ef81f3ccf3165d4",
     "tools/launch-bundle/package-lock.json": "af670548862ddd042e4c186d387227ec45228cd9b16d3e255c501b7bfcf7ab3a",
     "tools/launch-bundle/package.json": "228d39133454cf16999d9a3165a9b89f2c77c96bcd361b3a613535c9aae0693d",
-    "vendor/SOURCE.md": "94ca2fe17cb79c090785eb88a1a6148b95afb5b4563d878123920bdc07c8fad8",
+    "vendor/SOURCE.md": "e9112395e64ee2b0e3bb40e0738cf6004bc7b52239e623aaeb7658af534d96e1",
     "vendor/contracts/dist/ImageData2D.js": "55a68c8aa6201fda1d20d5fc80542d149002552e46fe4a9dcc4db24e94f9f787",
     "vendor/contracts/dist/SharedGeometry2D.js": "1bc39c89713b723faeb3989e12e53efecd74bef32550980a74a315b3f6efce08",
     "vendor/contracts/dist/SharedMaterial2D.js": "9dbd2d61cbd6de6a7a3e66fedc52efd2e91922b8f0851970257f9eff6c576323",

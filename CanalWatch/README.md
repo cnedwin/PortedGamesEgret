@@ -158,10 +158,10 @@ node tools/balance.mjs 12
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cd18d281cc5167af27f341c060a6b001edb7a5da`（v7.2.4），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口详见 SOURCE.md；包括 play、kit、UI、语义及浏览器语义投影。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `621de6912fe15ab8b1f11d34c89b8bc71210e73e`（v7.2.5），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口详见 SOURCE.md；包括 play、kit、UI、语义及浏览器语义投影。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`cd18d281cc5167af27f341c060a6b001edb7a5da` (v7.2.4), copied by the engine's `tools/vendor-game.mjs`; see
+`621de6912fe15ab8b1f11d34c89b8bc71210e73e` (v7.2.5), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md). Entries used include the play, kit, UI, semantics and browser semantics packages; see the exact list in SOURCE.md.
 
 ```sh

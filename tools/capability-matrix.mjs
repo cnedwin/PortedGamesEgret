@@ -10,6 +10,7 @@
 // and in which file. Rows are capabilities, columns games, and each cell links the file that uses it, the file named in
 // the game's README capability table first. The full list of entries is the engine's package.json exports, used or not;
 // those fewer than two games use are listed again under "Gaps". `--check` fails when the files are out of date.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { ROOT, gameFolders, sectionsOf } from './check-standard.mjs';
@@ -36,8 +37,12 @@ function engineEntries() {
     if (existsSync(spine)) entries.push(...Object.keys(JSON.parse(readFileSync(spine, 'utf8')).exports ?? { '.': 0 }).map((key) => (key === '.' ? '@egret/spine' : '@egret/spine/' + key.slice(2))));
     let commit = null;
     try {
-      const head = readFileSync(join(root, '.git', 'HEAD'), 'utf8').trim();
-      commit = head.startsWith('ref: ') ? readFileSync(join(root, '.git', head.slice(5)), 'utf8').trim() : head;
+      // A linked worktree has a .git file. Let Git resolve it and any packed refs.
+      if (existsSync(join(root, '.git'))) {
+        commit = execFileSync('git', ['-C', root, 'rev-parse', '--verify', 'HEAD'], {
+          encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']
+        }).trim();
+      }
     } catch {
       commit = null;
     }

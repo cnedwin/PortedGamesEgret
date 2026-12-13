@@ -1,6 +1,6 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "cd18d281cc5167af27f341c060a6b001edb7a5da",
+ "commit": "621de6912fe15ab8b1f11d34c89b8bc71210e73e",
  "games": [
   "CanalWatch",
   "FengshenChronicle",
@@ -254,7 +254,7 @@ export const MATRIX = {
     },
     {
      "game": "JY",
-     "file": "JY/web/jyx2/scene/world3d-renderer.mjs"
+     "file": "JY/web/jyx2/scene/world-terrain-stream.mjs"
     },
     {
      "game": "NineProvinces",

@@ -5,13 +5,13 @@ import {
 import { createAtmosphere3D, loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
 import { createWorldRenderer } from './world3d-renderer.mjs';
 import { createWorldTerrainData, worldMist } from './world-map-data.mjs';
+import { chunkSize } from './world-terrain-stream.mjs';
 import { createNativeWorldTerrain } from './native-world-terrain.mjs';
 import { createNativeWorldScenery } from './native-world-scenery.mjs';
 import { createNativeWorldShip, worldHeadings } from './native-world-ship.mjs';
 import { createWorldCanvasTexture } from './native-world-canvas-texture.mjs';
 import { palette as uiColor, skin as uiSkin } from '../ui/native/theme.mjs';
 
-const chunkSize = 24;
 const shadowSpan = 44;
 const normalize = value => { const length = Math.hypot(...value); return value.map(v => v / length); };
 const cross = ([ax, ay, az], [bx, by, bz]) => [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
@@ -65,6 +65,7 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
   const failure = loaded.find(result => result.status === 'rejected');
   if (failure) {
     for (const asset of assets) asset.dispose();
+    terrain?.dispose();
     throw failure.reason;
   }
 
@@ -153,7 +154,7 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
       const key = `${i},${j}`;
       if (chunks.has(key)) continue;
       const left = i * chunkSize, top = j * chunkSize, right = left + chunkSize, bottom = top + chunkSize;
-      const land = terrain.chunk(left, top, right, bottom);
+      const land = terrain.chunk(left, top);
       const props = scenery.chunk(left, top, right, bottom);
       chunks.set(key, { land, props, i, j });
       scene.addChild(land.mesh);
@@ -258,6 +259,7 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     }
     if (distant) overviewMist.update(camera);
     renderer.render(scene, camera);
+    terrain.prefetch(x, y);
     canvas.dataset.haze = distant ? 'height' : 'linear';
     canvas.dataset.sceneReady = 'true';
     canvas.dataset.sailing = String(Boolean(sailing));
@@ -315,6 +317,7 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     for (const entry of chunks.values()) removeChunk(entry);
     chunks.clear();
     for (const { sprite } of landmarks) { sprite.material.map.dispose(); sprite.material.dispose(); }
+    terrain.dispose();
     scenery.dispose();
     vessel.dispose();
     for (const asset of assets) asset.dispose();

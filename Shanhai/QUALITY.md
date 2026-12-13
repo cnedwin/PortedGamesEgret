@@ -5,6 +5,16 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Shanhai`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
+## 白鹭 7.2.5 场景专项 · Terrain comparison · 2026-12-13
+
+Apple M4 Pro 上使用 Edge、ANGLE Metal 和 WebGL 2，对比 7.2.4 与本版。固定种子 722，画布 932 × 320，开启阴影、泛光和 FXAA。对照只绘制场景，另用完整游戏检查首章流程。
+
+- 标题停留 45 次更新后，首章已建区域从 21 个减至 7 个，几何数组从 28,926,306 减至 15,227,364 字节。十章各自出生点停留 45 次更新后，几何数组合计从 84,476,322 减至 47,161,824 字节，减少 44.2%。按属性和索引对象去重，十章分开载入。
+- 41 个机位的绘制次数和三角形数完全一致，40 帧 RGBA 逐字节相同，第四章第 8 号区域只有一个像素差一个色阶。WebGL 错误为零。渲染器 `geometryMemory.sharedVertexBytes` 最高为 322,576 字节。
+- Node 333 项通过，白鹭静态检查零错误、零警告，Edge 的 `verify` 引擎警告为零。限速下正常 gzip 和故意损坏 gzip 后回退到模块两条加载路径均通过。Edge 首章实跑覆盖标题、入场、战斗、缩放、地图、行囊、击败夔和恢复存档。本轮未测手机。
+
+In 41 terrain views, draw and triangle counts matched. One pixel differed by one level across all views. Unique geometry array bytes fell by 44.2% across ten separate spawn scenes. These measurements cover terrain storage only. Phone FPS and peak process memory remain unmeasured in this pass.
+
 ## 测量环境 · Where it was measured
 
 - 日期 · Date: 2026-12-12

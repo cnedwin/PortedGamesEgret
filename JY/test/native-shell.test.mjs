@@ -51,3 +51,33 @@ test('save-row stable identity and localized names cannot make bad slots actiona
   assert.equal(bad.eligible,false);
   assert.throws(()=>normalizeSlots([{id:4},{id:'4'}]),/slot/i);
 });
+
+
+test('the installer offers recovery and settings, the runtime owns journey controls',()=>{
+  const words=createShellWords({language:'zh'});
+  for(const showPreparation of [true,false]){
+    const desc=buildTitle({words,art:'painting',showPreparation});
+    for(const profile of ['root','portrait','tablet','tabletPortrait']){
+      const names=new Set();
+      function walk(part){
+        if(part.name)names.add(part.name);
+        for(const child of part.children??[])walk(child);
+      }
+      walk(desc[profile]);
+      for(const name of ['data','data-status','data-progress','retry','cancel']){
+        assert.equal(names.has(name),name==='data-status'||showPreparation,name);
+      }
+      for(const name of ['new','continue','load'])assert.equal(names.has(name),!showPreparation,name);
+      for(const name of ['settings','help','title-name','title-script','title-art-holder'])assert.ok(names.has(name),name);
+    }
+  }
+});
+
+test('native title fits the presentation pixels without an unbounded phone target',async()=>{
+  const {titleDensity}=await import('../web/jyx2/ui/native/theme.mjs');
+  assert.equal(titleDensity(1152,792,1),1.2);
+  assert.equal(titleDensity(792,1152,1),1.2);
+  assert.equal(titleDensity(932,430,3),2);
+  assert.equal(titleDensity(600,330,1),1);
+  assert.equal(titleDensity(3840,2160,2),2);
+});

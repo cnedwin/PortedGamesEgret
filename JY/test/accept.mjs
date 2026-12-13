@@ -248,9 +248,11 @@ try {
     const url=new URL(request.url,server.url);
     if(url.origin!==new URL(server.url).origin){response.writeHead(400).end();return;}
     const upstream=httpRequest(url,{method:request.method,headers:request.headers},source=>{
-      // Match Pages for public artwork only. The test server's no-store response
-      // can report ERR_ABORTED after Chromium reads every byte through the worker.
-      if(request.method==='GET' && source.statusCode===200 && url.pathname.startsWith('/JY/web/title-art/')){
+      // Match Pages' public asset headers. Chromium 153 can report ERR_ABORTED
+      // for the local no-store stream after the complete 7z was verified and
+      // imported. Keep the failure/cancel fixtures and private saves uncached.
+      const publicAsset=url.pathname.startsWith('/JY/web/title-art/') || url.pathname==='/JY/data/jy-original.7z';
+      if(request.method==='GET' && source.statusCode===200 && publicAsset){
         source.headers['cache-control']='max-age=600';
       }
       response.writeHead(source.statusCode??500,source.headers);source.pipe(response);
@@ -308,7 +310,8 @@ try {
   stamp('native-root-title-ready',{ms:Math.round(performance.now()-rootAt),info:await invoke('info')});
   await phase('error');
   await waitEnabled('重試');
-  check((await invoke('state','開始新旅程')).disabled,'new journey disabled until data is ready');
+  check(!(await invoke('exists','開始新旅程')) && !(await invoke('exists','繼續旅程')),
+    'journey actions are absent while game data is unavailable');
   stamp('deliberate-data-503',{faults:receipt.plannedFaults.length});
   for(const size of sizes){
     await resize(size);await capture('root-title-zh-'+size.name,['設定','遊戲資料','重試']);

@@ -234,7 +234,9 @@ async function setup(p){
         attach(renderer.shadowsEnabled?build():deferModelShadows(build));
       };
       status.stream.start=performance.now();
-      const stream=(jobs,load,signal)=>streamRooms(jobs,load,signal,slots,status.stream);
+      const stream=(jobs,load,signal)=>streamRooms(jobs,load,signal,slots,status.stream,{
+        residency:()=>renderer.info.textureResidency,
+      });
       void art.bundle.loadDeferred(mount,stream).then(()=>{
         if(!active())return;
         status.stream.done=true;

@@ -1,10 +1,10 @@
 # 引擎能力矩阵 · Engine capability matrix
 
-由 `node tools/capability-matrix.mjs` 生成，不要手改；`--check` 检查它是否过期。行是引擎能力，列是游戏，✔ 链接到检测到导入或调用的源码（README 能力对照表所列文件也包含对应证据时优先）。入口的全列表取自引擎 `packages/engine/package.json` 的 `exports`（引擎提交 `cd18d28`），没有游戏用到的也列出；只统计游戏自己的源码，不含 `vendor/`、测试、工具和生成的构建包。统计是静态源码证据，不等同于运行时或真机验收。
+由 `node tools/capability-matrix.mjs` 生成，不要手改；`--check` 检查它是否过期。行是引擎能力，列是游戏，✔ 链接到检测到导入或调用的源码（README 能力对照表所列文件也包含对应证据时优先）。入口的全列表取自引擎 `packages/engine/package.json` 的 `exports`（引擎提交 `621de69`），没有游戏用到的也列出；只统计游戏自己的源码，不含 `vendor/`、测试、工具和生成的构建包。统计是静态源码证据，不等同于运行时或真机验收。
 
 Made by `node tools/capability-matrix.mjs`; do not edit by hand, and `--check` says whether it is out of date. Rows are
 engine capabilities and columns games; each ✔ links source with a detected import or call (the README capability
-table takes priority when that file contains the evidence). The entries are the `exports` of the engine's `packages/engine/package.json` (engine commit `cd18d28`),
+table takes priority when that file contains the evidence). The entries are the `exports` of the engine's `packages/engine/package.json` (engine commit `621de69`),
 used or not. Only game source is counted, not `vendor/`, tests, tools or generated bundles. Static source evidence is
 not runtime or device acceptance. The same table is on the showcase site
 (`capabilities.html`).
@@ -22,7 +22,7 @@ not runtime or device acceptance. The same table is on the showcase site
 | `@egret/engine/web/text` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/webgl2` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/world3d` | 12 |  |  |  | [✔](FiveRegiments/src/main.mjs) | [✔](FPS/src/asset-models.mjs) |  | [✔](jelly-pandas/src/island.mjs) | [✔](JY/web/jyx2/home3d/native-exit-effect.mjs) |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/ambient.mjs) | [✔](OneScroll/src/figures.mjs) |  |  | [✔](Rally/src/grandstand.mjs) |  | [✔](Shanhai/src/actors.mjs) | [✔](SnowTemple/src/main.mjs) | [✔](StarBanner/src/view/stage.mjs) |  | [✔](TeaHorseRoad/src/art/font.mjs) | [✔](Wulin/src/view/arena-effects.mjs) |
-| `@egret/engine/webgl2/world3d` | 11 |  |  |  |  | [✔](FPS/src/main.mjs) |  | [✔](jelly-pandas/src/main.mjs) | [✔](JY/web/jyx2/scene/world3d-renderer.mjs) |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/native-battle-markers.mjs) | [✔](OneScroll/src/main.mjs) |  |  | [✔](Rally/src/main.mjs) |  | [✔](Shanhai/src/actors/wuzu.mjs) | [✔](SnowTemple/src/main.mjs) | [✔](StarBanner/src/ui/host.mjs) |  | [✔](TeaHorseRoad/src/audio/soundscape.mjs) | [✔](Wulin/src/view/stage.mjs) |
+| `@egret/engine/webgl2/world3d` | 11 |  |  |  |  | [✔](FPS/src/main.mjs) |  | [✔](jelly-pandas/src/main.mjs) | [✔](JY/web/jyx2/scene/world-terrain-stream.mjs) |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/native-battle-markers.mjs) | [✔](OneScroll/src/main.mjs) |  |  | [✔](Rally/src/main.mjs) |  | [✔](Shanhai/src/actors/wuzu.mjs) | [✔](SnowTemple/src/main.mjs) | [✔](StarBanner/src/ui/host.mjs) |  | [✔](TeaHorseRoad/src/audio/soundscape.mjs) | [✔](Wulin/src/view/stage.mjs) |
 | `@egret/engine/webgpu/world3d` | 6 |  |  |  | [✔](FiveRegiments/src/main.mjs) | [✔](FPS/src/main.mjs) |  | [✔](jelly-pandas/src/main.mjs) |  |  |  |  |  |  |  | [✔](NineProvinces/src/view3d/native-renderer.mjs) |  |  |  | [✔](Rally/src/main.mjs) |  |  |  |  |  |  | [✔](Wulin/src/view/stage.mjs) |
 | `@egret/engine/resources` | 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `@egret/engine/web/resources` | 1 |  |  |  |  |  | [✔](InquestScrolls/src/view/type.mjs) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |

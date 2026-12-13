@@ -15,10 +15,10 @@ import {
   createHemisphereLight3D,
   createPlaneGeometry3D,
   createPointLight3D,
-  createStandardMaterial3D,
-  loadGltf3D
+  createStandardMaterial3D
 } from '@egret/engine/world3d';
 
+import { createPropCache, decodeModel } from './model-assets.mjs';
 import { createScratchCanvas } from './scratch-canvas.mjs';
 import { groundDetail, roadTints } from './environment-detail.mjs';
 import { assetDownloads, startupSpan } from './asset-downloads.mjs';
@@ -334,8 +334,6 @@ const LAYOUT = {
   ]
 };
 
-const decode = async ({ bytes, mimeType }) => createImageBitmap(new Blob([bytes], { type: mimeType }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-
 async function image(url) {
   const response = await assetDownloads.read(url);
   if (!response.ok) throw Error('Image HTTP ' + response.status);
@@ -397,11 +395,12 @@ async function scanned(name, repeat, extra = {}) {
     t.repeat[1] = repeat;
     return t;
   };
+  const packed = tex(arm, 'linear');
   const material = createStandardMaterial3D({
     map: tex(diff, 'srgb'),
     normalMap: tex(nor, 'linear'),
-    metallicRoughnessMap: tex(arm, 'linear'),
-    occlusionMap: tex(arm, 'linear'),
+    metallicRoughnessMap: packed,
+    occlusionMap: packed,
     roughness: 1,
     metallic: 1,
     ...extra
@@ -423,41 +422,38 @@ function environmentGround(root, name, radius, quality, scannedGround, owned) {
 }
 
 /** Load generated props on demand, normalised so that each stands on y = 0 at its middle. */
-const propCache = new Map();
-async function prop(name, set) {
-  const key = name + set;
-  if (!propCache.has(key))
-    propCache.set(
-      key,
-      (async () => {
-        const url = new URL(`props/${name}-${set}.glb`, ASSETS);
-          const response = await assetDownloads.read(url);
-          if (!response.ok) throw Error('Prop HTTP ' + response.status + ': ' + name);
-          const asset = await startupSpan('gltf-decode', url, () => loadGltf3D(new Uint8Array(response.bytes), { decodeImage: decode }));
-        const root = asset.scene;
-        root.updateWorldMatrices(true);
-        // Bounds over every mesh in its world (node) frame.
-        const min = [Infinity, Infinity, Infinity],
-          max = [-Infinity, -Infinity, -Infinity];
-        root.traverse((n) => {
-          if (!(n instanceof Mesh3D)) return;
-          const b = n.geometry.boundingBox,
-            m = n.matrixWorld;
-          for (let i = 0; i < 8; i++) {
-            const p = [i & 1 ? b[3] : b[0], i & 2 ? b[4] : b[1], i & 4 ? b[5] : b[2]];
-            for (let k = 0; k < 3; k++) {
-              const v = m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k];
-              min[k] = Math.min(min[k], v);
-              max[k] = Math.max(max[k], v);
-            }
-          }
-          n.castShadow = true;
-          n.receiveShadow = true;
-        });
-        return { root, min, max, asset };
-      })()
-    );
-  return propCache.get(key);
+const acquireProp = createPropCache();
+async function prop(name, set, launchDecode, previewUploads) {
+  const url = new URL(`props/${name}-${set}.glb`, ASSETS);
+  const response = await assetDownloads.read(url);
+  if (!response.ok) throw Error('Prop HTTP ' + response.status + ': ' + name);
+  // These three opaque props are entirely behind or outside the fixed
+  // county menu shots. Keep their shadow geometry in the scene.
+  const hidden = Boolean(previewUploads && ['gatehouse', 'stable', 'haycart'].includes(name));
+  const start = () => startupSpan('gltf-decode', url, () =>
+    decodeModel(response.bytes, createImageBitmap, previewUploads, hidden));
+  const asset = await (launchDecode ? launchDecode(start) : start());
+  const root = asset.scene;
+  root.updateWorldMatrices(true);
+  // Bounds over every mesh in its world (node) frame.
+  const min = [Infinity, Infinity, Infinity],
+    max = [-Infinity, -Infinity, -Infinity];
+  root.traverse((n) => {
+    if (!(n instanceof Mesh3D)) return;
+    const b = n.geometry.boundingBox,
+      m = n.matrixWorld;
+    for (let i = 0; i < 8; i++) {
+      const p = [i & 1 ? b[3] : b[0], i & 2 ? b[4] : b[1], i & 4 ? b[5] : b[2]];
+      for (let k = 0; k < 3; k++) {
+        const v = m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k];
+        min[k] = Math.min(min[k], v);
+        max[k] = Math.max(max[k], v);
+      }
+    }
+    n.castShadow = true;
+    n.receiveShadow = true;
+  });
+  return { root, min, max, asset };
 }
 
 const rockProjections = new WeakMap();
@@ -503,8 +499,8 @@ function surfaceRock(model, material, scale) {
 
 // A turn at the far end of Stonegate can bring enough pines or rocks into view for auto-instancing
 // for the first time. Prepare both ordinary and batched draws from each prop's real color material.
-async function prepareStonegatePrograms(renderer, set, platforms) {
-  const [pine, boulder, materials] = await Promise.all([prop('pine', set), prop('boulder', set), platforms]);
+async function prepareStonegatePrograms(renderer, props, platforms) {
+  const [pine, boulder, materials] = await Promise.all([props.get('pine')?.promise, props.get('boulder')?.promise, platforms]);
   const color = { fog: true, environment: true, receiveShadows: renderer.shadowsEnabled };
   const requests = [];
   function addColorRequests(root) {
@@ -553,24 +549,37 @@ function groundStrip(root, material, { name, width, length, x = 0, y = .016, z =
   root.addChild(mesh);
 }
 
-function block(root, material, { x = 0, y, z, w, h, d, turn = 0, shadow = true }) {
-  const geometry = createBoxGeometry3D({ width: w, height: h, depth: d });
-  const mesh = new Mesh3D(geometry, material);
-  mesh.setPosition(x, y, z);
-  mesh.setRotation(0, turn, 0);
-  mesh.castShadow = shadow;
-  mesh.receiveShadow = true;
-  root.addChild(mesh);
-  return mesh;
+// Only immutable box data is shared. Keep per-object transforms, material
+// changes, visibility and shadow flags independent for World3D culling.
+function stageBlocks(root, owned) {
+  const boxes = new Map();
+  return (material, { x = 0, y, z, w, h, d, turn = 0, shadow = true, u = 1, v = 1 }) => {
+    const key = [w, h, d, u, v].join(',');
+    let geometry = boxes.get(key);
+    if (!geometry) {
+      geometry = createBoxGeometry3D({ width: w, height: h, depth: d });
+      if (u !== 1 || v !== 1) scaleUv(geometry, u, v);
+      boxes.set(key, geometry);
+      owned.push(geometry);
+    }
+    const mesh = new Mesh3D(geometry, material);
+    mesh.setPosition(x, y, z);
+    mesh.setRotation(0, turn, 0);
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = true;
+    root.addChild(mesh);
+    return mesh;
+  };
 }
 
-function markExit(root, route) {
+function markExit(block, route, owned) {
   const { exit, threshold } = route;
   const brass = createStandardMaterial3D({ color: 0x6f6350, roughness: .72 });
   const lit = createStandardMaterial3D({ color: threshold, emissive: threshold, emissiveIntensity: .64, roughness: .68 });
+  owned.push(brass, lit);
   const markers = [];
   const add = (w, d, x, z, turn = 0) => {
-    const mesh = block(root, brass, { x, y: .057, z, w, h: .025, d, turn, shadow: false });
+    const mesh = block(brass, { x, y: .057, z, w, h: .025, d, turn, shadow: false });
     markers.push(mesh);
   };
   for (const side of [-1, 1]) {
@@ -586,7 +595,7 @@ function markExit(root, route) {
   };
 }
 
-function buildLookout(root, platform, route, material) {
+function buildLookout(block, platform, route, material, owned) {
   const { minX, maxX, minZ, maxZ, height, ramp } = platform;
   const centerX = (minX + maxX) / 2, centerZ = (minZ + maxZ) / 2;
   const width = maxX - minX, depth = maxZ - minZ;
@@ -594,22 +603,21 @@ function buildLookout(root, platform, route, material) {
   const [deck, support] = material;
   const edge = createStandardMaterial3D({ color: route.trim, roughness: .9 });
   const accent = createStandardMaterial3D({ color: route.accents, roughness: .78 });
-  const base = block(root, support, { x: centerX, y: (height - coping) / 2, z: centerZ, w: width - .13, h: height - coping, d: depth - .13 });
-  scaleUv(base.geometry, width, height);
-  const top = block(root, deck, { x: centerX, y: height - coping / 2, z: centerZ, w: width, h: coping, d: depth });
-  scaleUv(top.geometry, width, depth);
+  owned.push(edge, accent);
+  block(support, { x: centerX, y: (height - coping) / 2, z: centerZ, w: width - .13, h: height - coping, d: depth - .13, u: width, v: height });
+  block(deck, { x: centerX, y: height - coping / 2, z: centerZ, w: width, h: coping, d: depth, u: width, v: depth });
 
   // Wall sections and coping make the climbable surface read as part of the building.
   // Nothing protrudes above the collision deck.
   for (const sign of [-1, 1]) {
     const x = sign < 0 ? minX + .09 : maxX - .09;
-    block(root, edge, { x, y: height - .12, z: centerZ, w: .18, h: .22, d: depth });
+    block(edge, { x, y: height - .12, z: centerZ, w: .18, h: .22, d: depth });
     for (let i = 0; i < 3; i++) {
-      block(root, edge, { x, y: (height - coping) / 2, z: minZ + .6 + i * (depth - 1.2) * .5, w: .17, h: height - coping, d: .36, shadow: false });
+      block(edge, { x, y: (height - coping) / 2, z: minZ + .6 + i * (depth - 1.2) * .5, w: .17, h: height - coping, d: .36, shadow: false });
     }
   }
-  block(root, edge, { x: centerX, y: height - .12, z: minZ + .085, w: width, h: .22, d: .17 });
-  block(root, accent, { x: centerX, y: height + .008, z: maxZ - .24, w: ramp.maxX - ramp.minX, h: .022, d: .11, shadow: false });
+  block(edge, { x: centerX, y: height - .12, z: minZ + .085, w: width, h: .22, d: .17 });
+  block(accent, { x: centerX, y: height + .008, z: maxZ - .24, w: ramp.maxX - ramp.minX, h: .022, d: .11, shadow: false });
 
   const approach = ramp.maxZ - ramp.minZ;
   const slope = Math.atan2(height, approach);
@@ -617,16 +625,15 @@ function buildLookout(root, platform, route, material) {
   const rampWidth = ramp.maxX - ramp.minX;
   const rampX = (ramp.minX + ramp.maxX) / 2;
   const rampZ = (ramp.minZ + ramp.maxZ) / 2;
-  const slab = block(root, deck, {
+  const slab = block(deck, {
     x: rampX,
     y: (height - coping * Math.cos(slope)) / 2,
     z: rampZ - coping * Math.sin(slope) / 2,
-    w: rampWidth, h: coping, d: rampLength
+    w: rampWidth, h: coping, d: rampLength, u: rampWidth, v: rampLength
   });
   slab.setRotation(slope, 0, 0);
-  scaleUv(slab.geometry, rampWidth, rampLength);
   for (const side of [-1, 1]) {
-    const trim = block(root, edge, {
+    const trim = block(edge, {
       x: rampX + side * (rampWidth / 2 - .12),
       y: height / 2, z: rampZ,
       w: .13, h: .08, d: rampLength, shadow: false
@@ -635,7 +642,7 @@ function buildLookout(root, platform, route, material) {
   }
   // Short inlaid treads identify the ramp from either approach without a floating indicator.
   for (const progress of [.23, .5, .77]) {
-    const tread = block(root, accent, {
+    const tread = block(accent, {
       x: rampX, y: height * progress + .022, z: ramp.maxZ - approach * progress,
       w: rampWidth - .44, h: .037, d: .10, shadow: false
     });
@@ -643,15 +650,55 @@ function buildLookout(root, platform, route, material) {
   }
 }
 
+// Materials loaded by scanned() are cached across scenes. Only the local
+// boxes, road and their locally created materials belong to this place.
+export function buildPlaceStructures(root, name, { palace, stone, platforms, route, place }, ownedSurfaces) {
+  const block = stageBlocks(root, ownedSurfaces);
+  // Turn the citadel into a lined court and leave the open axis facing its exit.
+  if (name === 'citadel') {
+    const [wall, cap] = palace;
+    for (const x of [-26, 26]) {
+      const wallHeight = 6.4;
+      block(wall, { x, y: wallHeight / 2, z: -6, w: 33, h: wallHeight, d: 1.35, turn: Math.PI / 2, u: 33, v: wallHeight });
+      block(cap, { x, y: wallHeight + .23, z: -6, w: 33.35, h: .46, d: 2.05, turn: Math.PI / 2, u: 33 });
+    }
+  } else if (palace) {
+    const [wall, cap] = palace;
+    const segments = 16;
+    const radius = 27;
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.7) continue;
+      const len = 2 * radius * Math.tan(Math.PI / segments) + 0.2;
+      const height = 6.5;
+      const x = Math.sin(a) * radius, z = Math.cos(a) * radius;
+      block(wall, { x, y: height / 2, z, w: len, h: height, d: 1.4, turn: a, u: len, v: height });
+      block(cap, { x, y: height + .25, z, w: len + .4, h: .5, d: 2.2, turn: a });
+    }
+  }
+  // In the expedition a raised pigment strip of stone or clay identifies the shared northbound route.
+  if (stone) {
+    if (route) groundStrip(root, stone, { name, width: route.pathWidth, length: 43.8, z: -3.5 }, ownedSurfaces);
+    else groundStrip(root, stone, { name, width: 4.2, length: 70, y: .012, angle: .35 }, ownedSurfaces);
+  }
+  if (platforms) {
+    for (const platform of place.platforms) buildLookout(block, platform, route, platforms, ownedSurfaces);
+  }
+  return route && markExit(block, route, ownedSurfaces);
+}
+
 /** Build the battlefield in a World3D scene. `quality` is 'low' | 'medium' | 'high'. */
-export async function buildPlace(scene, name, { quality = 'high', renderer } = {}) {
+export async function buildPlace(scene, name, { quality = 'high', renderer, launchDecode, previewUploads } = {}) {
   const { look, layout, place, route } = describePlace(name);
   const set = quality === 'low' ? 'low' : quality === 'medium' ? 'mid' : 'high';
   const propNames = [...new Set(layout.map((item) => item.prop))];
   const platformMaterials = route ? Promise.all([scanned(route.deck, 0.45), scanned(route.support, 0.36)]) : null;
+  const requests = new Map(propNames.map(id => [
+    id, acquireProp(id + ':' + set, () => prop(id, set, launchDecode, previewUploads), Boolean(launchDecode))
+  ]));
   const programs = name === 'pass' && quality !== 'low' && renderer?.autoInstancing &&
     renderer.preparePrograms && renderer.context?.getExtension('KHR_parallel_shader_compile')
-    ? prepareStonegatePrograms(renderer, set, platformMaterials).catch((error) => {
+    ? prepareStonegatePrograms(renderer, requests, platformMaterials).catch((error) => {
       console.warn('Stonegate program preparation failed; drawing will retry on demand.', error);
     })
     : null;
@@ -659,13 +706,26 @@ export async function buildPlace(scene, name, { quality = 'high', renderer } = {
   const [cube, ground, propEntries, palace, stone, platforms] = await Promise.all([
     skyCube(look.sky, quality === 'low' ? 128 : 384, name === 'pass' && quality !== 'low'),
     scanned(look.ground.material, look.ground.repeat),
-    Promise.all(propNames.map(async (id) => [id, await prop(id, set)])),
+    Promise.all(propNames.map(async (id) => [id, await requests.get(id).promise])),
     ['palace', 'citadel'].includes(name) ? Promise.all([scanned('red_plaster_weathered', 0.25), scanned('grey_roof_tiles', 0.5)]) : null,
     route ? scanned(route.path, 0.37) : name === 'bamboo' ? scanned('stone_pathway_02', 0.4) : null,
     platformMaterials,
     programs
-  ]);
+  ]).catch(error => {
+    for (const request of requests.values()) request.dispose();
+    throw error;
+  });
   const props = new Map(propEntries);
+  async function preparePlay() {
+    for (const {asset} of props.values()) {
+      if (!asset.prepare) continue;
+      await launchDecode(asset.prepare);
+      asset.prepare = undefined;
+    }
+  }
+  // A new battlefield may share a previously unseen county model. Complete
+  // its real materials before adding the first mesh to the active scene.
+  if (!previewUploads) await preparePlay();
   const root = new Object3D();
   root.name = 'place-' + name;
   scene.addChild(root);
@@ -683,7 +743,7 @@ export async function buildPlace(scene, name, { quality = 'high', renderer } = {
   Object.assign(sun.shadow, { mapSize: quality === 'high' ? 2048 : 1024, extent: 18, near: 1, far: 120, cascades: quality === 'high' ? 2 : 1, cascadeDistance: 45, bias: 0.0006, normalBias: 0.02 });
   root.addChild(sun);
 
-  const ownedSurfaces = [];
+  const ownedSurfaces = [cube, ...requests.values()];
   environmentGround(root, name, place.radius, quality, ground, ownedSurfaces);
 
   const fires = [];
@@ -711,49 +771,7 @@ export async function buildPlace(scene, name, { quality = 'high', renderer } = {
     }
   }
 
-  // Turn the citadel into a lined court and leave the open axis facing its exit.
-  if (name === 'citadel') {
-    const [wall, cap] = palace;
-    for (const x of [-26, 26]) {
-      const wallHeight = 6.4;
-      const side = block(root, wall, { x, y: wallHeight / 2, z: -6, w: 33, h: wallHeight, d: 1.35, turn: Math.PI / 2 });
-      scaleUv(side.geometry, 33, wallHeight);
-      const trim = block(root, cap, { x, y: wallHeight + .23, z: -6, w: 33.35, h: .46, d: 2.05, turn: Math.PI / 2 });
-      scaleUv(trim.geometry, 33, 1);
-    }
-  } else if (palace) {
-    const [wall, cap] = palace;
-    const segments = 16;
-    const radius = 27;
-    for (let i = 0; i < segments; i++) {
-      const a = (i / segments) * Math.PI * 2;
-      if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.7) continue;
-      const len = 2 * radius * Math.tan(Math.PI / segments) + 0.2;
-      const height = 6.5;
-      const geo = createBoxGeometry3D({ width: len, height, depth: 1.4 });
-      scaleUv(geo, len, height);
-      const seg = new Mesh3D(geo, wall);
-      seg.setPosition(Math.sin(a) * radius, height / 2, Math.cos(a) * radius);
-      seg.setRotation(0, a, 0);
-      seg.castShadow = true;
-      seg.receiveShadow = true;
-      root.addChild(seg);
-      const top = new Mesh3D(createBoxGeometry3D({ width: len + 0.4, height: 0.5, depth: 2.2 }), cap);
-      top.setPosition(Math.sin(a) * radius, height + 0.25, Math.cos(a) * radius);
-      top.setRotation(0, a, 0);
-      top.castShadow = true;
-      root.addChild(top);
-    }
-  }
-  // In the expedition a raised pigment strip of stone or clay identifies the shared northbound route.
-  if (stone) {
-    if (route) groundStrip(root, stone, { name, width: route.pathWidth, length: 43.8, z: -3.5 }, ownedSurfaces);
-    else groundStrip(root, stone, { name, width: 4.2, length: 70, y: .012, angle: .35 }, ownedSurfaces);
-  }
-  if (platforms) {
-    for (const platform of place.platforms) buildLookout(root, platform, route, platforms);
-  }
-  const setExitOpen = route && markExit(root, route);
+  const setExitOpen = buildPlaceStructures(root, name, { palace, stone, platforms, route, place }, ownedSurfaces);
 
   let time = 0;
   return {
@@ -762,6 +780,7 @@ export async function buildPlace(scene, name, { quality = 'high', renderer } = {
     sun,
     place,
     setExitOpen,
+    preparePlay,
     fires,
     update(dt) {
       time += dt;

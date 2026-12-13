@@ -160,7 +160,10 @@ async function verifyBattleViewport(page,p,{out,stamp,check},sizes,{prefix='batt
 export async function acceptNativeBattle(page,{out,stamp,check,finish='auto-after-manual',manualRounds=8,
  manualOrder=['item','rest','move','skill']}={}){
  assert(['auto-after-manual','manual'].includes(finish),'Explicit battle finish policy required');
- assert(manualOrder.length===4&&new Set(manualOrder).size===4&&manualOrder.every(name=>['item','rest','move','skill'].includes(name)),
+ // --battle-order move,restart,skill,restart,item,restart,rest exercises
+ // the real restart dialog between actions in short, randomized encounters.
+ const families=manualOrder.filter(name=>name!=='restart');
+ assert(families.length===4&&new Set(families).size===4&&families.every(name=>['item','rest','move','skill'].includes(name)),
   'Manual order must contain item, rest, move and skill exactly once');
  const p=createBattleAcceptanceProbe(page,{out,stamp,check});
  let s=await p.state();assert(s.mode==='submap'&&s.phase==='ready'&&s.opening==='complete','Run complete native opening first');
@@ -212,6 +215,15 @@ export async function acceptNativeBattle(page,{out,stamp,check,finish='auto-afte
    // finish before every command is offered; prefer actual item/rest early.
    for(const family of manualOrder){
     if((await p.state()).battleResult)break;
+    if(family==='restart'){
+      assert(await p.ensureCommand('Restart encounter'),'Restart must be available');
+      await p.named('Restart encounter');
+      await p.until(q=>q.battlePrompt==='restart',{label:'restart confirmation'});
+      await p.named('Restart');
+      await p.until(async q=>!q.battlePrompt&&Boolean(await p.usable('Choose movement')),
+        {timeout:30000,label:'fresh turn after restart'});
+      stamp('native-battle-restarted',{attempt:i+1});
+    }
     if(family==='item'&&coverage.item.status!=='used')coverage.item=await p.manualItem();
     if(family==='move'&&coverage.move.status!=='confirmed')coverage.move=await p.manualPreview('Choose movement','move','native-battle-manual-move');
     if(family==='skill'&&(coverage.skill.status!=='confirmed'||!coverage.skill.castObserved))coverage.skill=await p.manualPreview('Choose skill','magic','native-battle-manual-skill');
