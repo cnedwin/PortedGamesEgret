@@ -32,9 +32,9 @@ An original browser action RPG inspired by *Investiture of the Gods*, built with
 
 ## JY · 金庸群侠传致敬 Demo
 
-武侠角色扮演 Demo。由白鹭原生界面呈现山水题字、行囊与剧情对白。从小虾米居走入江湖，在客栈招募同伴，预览移动和武学消耗后再出招。作品向《金庸群侠传》、智冠公司与金庸先生致敬。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/) · [完整版使用说明](JY/README.md)
+武侠角色扮演 Demo。由白鹭原生界面呈现山水题字、行囊与剧情对白。从小虾米居走入江湖，拉远镜头寻路，在客栈招募同伴，预览移动和武学消耗后再出招。作品向《金庸群侠传》、智冠公司与金庸先生致敬。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/) · [完整版使用说明](JY/README.md)
 
-A wuxia RPG with a native Egret title, inventory and dialogue. Leave Xiaoxiami’s house, recruit companions and preview movement and skill costs before committing to a turn. This demo pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/) · [Full game guide](JY/README.md)
+A wuxia RPG with a native Egret title, inventory and dialogue. Leave Xiaoxiami’s house, zoom out to plan your route, recruit companions and preview movement and skill costs before committing to a turn. This demo pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/) · [Full game guide](JY/README.md)
 
 打开试玩页即可进入经典回合制完整版，首次启动自动加载已获授权的原版运行数据。
 

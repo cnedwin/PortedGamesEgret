@@ -24,9 +24,9 @@ The game uses Egret World3D and WebGL2. Movement, story events, combat, and save
 
 Select terrain or a landmark on the world map to see your route and destination. Select another point to reroute. In combat, tap a highlighted tile to preview movement, a skill area, or a thrown-weapon target, then confirm. On PC, hover to preview movement and click to move. Select a skill or thrown-weapon target and press Enter to confirm.
 
-大地图的远景镜头使用随高度变化的雾效。
+高像素密度手机按可见区域分别设置大地图、室内和战斗画布。地名在接近时才绘制，拉远镜头能看到随高度变化的雾效。小虾米居与客栈的木框、铺石、茶具和人物衣饰沿用原有贴图。详见[真机对照记录](QUALITY.md)。
 
-The world map overview uses height-dependent haze.
+On high-density phones, the world, rooms and battle board each have their own pixel budget. Nameplates load nearby and the overview adds height haze. Woodwork, stone paths, tea sets and clothing reuse existing textures. See the [device results](QUALITY.md).
 
 ### 部署在线游戏数据 · Deploy hosted game data
 
@@ -101,7 +101,7 @@ PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标�
 | `@egret/engine/webgl2/world3d` `createWebGL2Renderer3D` | 大地图、场景和战场的 3D 绘制 · drawing the world map, places and battlefields | `web/jyx2/scene/world3d-renderer.mjs` |
 | `@egret/engine/webgl2/world3d` `createRegionStream3D` | 分帧预绘大地图前方地块，所有地块共享固定 UV 缓冲 · prepaint incoming terrain in slices and share static UV buffers | `web/jyx2/scene/world-terrain-stream.mjs`, `web/jyx2/scene/native-world-terrain.mjs` |
 | `loadGltfFromUrl3D`、`loadTexture3D` | 载入场景、战场和人物模型与贴图 · loading scenes, battlefields, figures and textures | `web/jyx2/scene/native-battle-view.mjs` |
-| `createAtmosphere3D` | 大地图远景随高度变化的雾 · the world map's height haze | `web/jyx2/scene/native-world-view.mjs` |
+| `createAtmosphere3D` | 普通像素密度下的远景高度雾 · overview haze at standard pixel densities | `web/jyx2/scene/native-world-view.mjs` |
 | `createCustomShader3D`、`createGeometry3D`、`createStandardMaterial3D` | 程序生成的大地图地形 · the world map's generated terrain | `web/jyx2/scene/native-world-terrain.mjs` |
 | `AnimationMixer3D`、`Skeleton3D` | 场景人物的骨骼动画 · skinned figures in the places | `web/jyx2/scene/native-scene-actor.mjs` |
 | `InstancedMesh3D` | 战场上成片的树木和草 · trees and grass on the battlefields | `web/jyx2/scene/native-battle-generic.mjs` |

@@ -3,6 +3,7 @@ import {
   mat4Compose, mat4Multiply, quatFromAxisAngle,
 } from '@egret/engine/world3d';
 import { createWorldPlacements } from './world-placement.mjs';
+import { worldHaze } from './world-map-data.mjs';
 import { plantWindVertex } from './native-plant-wind.mjs';
 
 const motion = {
@@ -11,6 +12,10 @@ const motion = {
   reeds: [.225, .044], 'flowers-yellow': [.173, .035], 'flowers-red': [.173, .035],
 };
 const up = [0, 1, 0];
+const sceneFragment = worldHaze + `
+vec4 customFragment(vec4 lit, vec3 world, vec3 normal, vec2 uv) {
+  return vec4(landscape(lit.rgb, world), lit.a);
+}`;
 
 
 export function createNativeWorldScenery(world, data, library) {
@@ -31,13 +36,15 @@ export function createNativeWorldScenery(world, data, library) {
   const place = createWorldPlacements(world, data, dimensions);
 
   function materialFor(material, name) {
-    if (!motion[name] || !(dimensions.get(name).y > 0)) return material;
+    const wind = motion[name] && dimensions.get(name).y > 0;
     if (!variants.has(material)) variants.set(material, new Map());
     const options = variants.get(material);
     if (!options.has(name)) {
       const copy = material.clone(), height = dimensions.get(name).y;
-      copy.shader = createCustomShader3D({ key: 'kys-world-wind', glslVertex: plantWindVertex,
-        uniforms: [0, ...motion[name], 1 / height, height, Number(!reducedMotion.matches)] });
+      copy.shader = createCustomShader3D(wind
+        ? { key: 'kys-world-wind', glslVertex: plantWindVertex, glsl: sceneFragment,
+          uniforms: [0, ...motion[name], 1 / height, height, Number(!reducedMotion.matches)] }
+        : { key: 'kys-world-haze', glsl: sceneFragment });
       copy.touch();
       options.set(name, copy);
     }
@@ -73,11 +80,12 @@ export function createNativeWorldScenery(world, data, library) {
   }
 
   return { chunk, templates, get windEnabled() { return !reducedMotion.matches; },
-    tick(time) {
+    tick(time, haze) {
       const enabled = Number(!reducedMotion.matches);
       for (const options of variants.values()) for (const material of options.values()) {
         material.shader.uniforms[0] = time;
         material.shader.uniforms[5] = enabled;
+        material.shader.uniforms.set(haze, 8);
       }
     },
     dispose() {

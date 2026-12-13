@@ -4,7 +4,7 @@ import {
   createPerspectiveCamera3D, vec3Cross, vec3Dot, vec3Normalize,
 } from '@egret/engine/world3d';
 import { loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
-import { createWorldRenderer } from './world3d-renderer.mjs';
+import { createWorldRenderer, phoneSceneRatio } from './world3d-renderer.mjs';
 import { cloneNativeSceneActor } from './native-scene-actor.mjs';
 import { createNativeSceneSprites } from './native-scene-sprites.mjs';
 import { createNativeStoryProps, nativeStoryEventProp } from './native-story-props.mjs';
@@ -17,7 +17,8 @@ const sunDirection = vec3Normalize(new Float32Array(3), [-17, 30, -12]);
 const shadowRight = vec3Normalize(new Float32Array(3), vec3Cross(new Float32Array(3), [0, 1, 0], sunDirection));
 const shadowUp = vec3Normalize(new Float32Array(3), vec3Cross(new Float32Array(3), sunDirection, shadowRight));
 const shadowAxes = [shadowRight, shadowUp];
-const shadowTexel = 46 / 2048;
+// A directional light receives one quadrant of the atlas.
+const shadowAtlasSize = 2048, shadowTexel = 46 / (shadowAtlasSize / 2);
 
 function eventPicture(event, tick, animate) {
   if (!event || event.currentPic <= 0) return 0;
@@ -144,11 +145,13 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
     const w = Math.max(1, Math.round(bounds.width)), h = Math.max(1, Math.round(bounds.height));
     const tall = w / h < 1.6;
     const pixelScale = tall ? Math.sqrt(Math.min(1, (w / h) / (width / height))) : 1;
-    const pixelRatio = Math.min(1.6, Math.max(1, devicePixelRatio)) * pixelScale;
+    const pixelRatio = phoneSceneRatio(w, h) || Math.min(1.6, Math.max(1, devicePixelRatio)) * pixelScale;
     const size = w + 'x' + h + '@' + pixelRatio;
     if (size !== previousSize) {
       previousSize = size;
-      renderer.setSize(w, h, pixelRatio);
+      const rw = Math.round(w * pixelRatio), rh = Math.round(h * pixelRatio);
+      renderer.setSize(rw, rh);
+      canvas.dataset.renderSize = rw + 'x' + rh;
       camera.aspect = preservePerspective || tall ? w / h : width / height;
       if (preservePerspective) camera.fov = tall
         ? 2 * Math.atan(Math.tan(38 * Math.PI / 360) * (width / height) / camera.aspect) * 180 / Math.PI : 38;
@@ -291,7 +294,7 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
     });
     scene.addChild(scenery.root);
     player = actor(scene, mainAsset, true);
-    renderer = createWorldRenderer({ canvas, shadowAtlasSize: 2048, toneMapping: 'none',
+    renderer = createWorldRenderer({ canvas, shadowAtlasSize, toneMapping: 'none',
       onContextLost() { lost = true; }, onContextRestored() { lost = false; } });
     setScene(map);
     viewport.insertBefore(canvas, overlay);

@@ -12,16 +12,24 @@ test('only home and inn receive two static batches and one reusable seal', () =>
     const details = createRoomDetails(scene, id);
     const batches = [...scene.children];
     assert.equal(batches.length, 3);
-    let triangles = 0;
-    for (const mesh of batches) {
-      triangles += mesh.geometry.index.data.length / 3;
+    // Compare each static batch against its original mesh, so a cheaper
+    // interior cannot hide a regression at the outdoor entrance.
+    const triangleLimits = [id === 70 ? 620 : 850, 336, 8];
+    let bytes = 0;
+    for (const [i, mesh] of batches.entries()) {
+      const { geometry } = mesh;
+      assert.ok(geometry.index.data.length / 3 <= triangleLimits[i], mesh.name);
+      bytes += geometry.index.data.byteLength;
+      assert.ok(!mesh.material.map, 'the fittings use vertex colours only');
       assert.equal(mesh.castShadow, false);
       assert.equal(mesh.pickable, false);
       for (const key of ['position', 'normal', 'color']) {
-        assert.ok(mesh.geometry.getAttribute(key).data.every(Number.isFinite));
+        const { data } = geometry.getAttribute(key);
+        bytes += data.byteLength;
+        assert.ok(data.every(Number.isFinite));
       }
     }
-    assert.ok(triangles < 1200);
+    assert.ok(bytes <= 52 * 1024, `scene ${id} static buffers use ${bytes} bytes`);
     details.dispose();
     assert.equal(scene.children.length, 0);
     for (const mesh of batches) {

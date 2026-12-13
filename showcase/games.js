@@ -250,7 +250,7 @@ export const GAMES = [
       },
       {
         title: { zh: "三维场景与模型加载", en: "3D scenes and model loading" },
-        description: { zh: "大地图按帧预绘相邻地块。居所和客栈合批绘制静态陈设，提示附近可互动的人物与箱柜。", en: "Nearby terrain prepares across frames. Home and inn props draw in batches, with markers for nearby people and containers." },
+        description: { zh: "高像素密度手机按场景分配绘制像素。大地图预绘相邻地块，折返时复用地表。居所和客栈合批绘制木作、石径和茶具。", en: "On high-density phones each scene has its own pixel budget. The world prepares nearby terrain and reuses it on return. Woodwork, stone paths and tea sets draw in batches." },
         source: 'web/jyx2/scene/native-inn-view.mjs',
       },
       {
