@@ -49,3 +49,16 @@ export async function assemble(steps,advance,onProgress,now=()=>performance.now(
     start=now();
   }
 }
+
+// A reload can start a second renderer while the old document is still alive.
+// Play owns the scene, models and renderer via its scope. A cached document
+// keeps that same scope when the user navigates back.
+export function bindStationLifetime(target,game,job){
+  function leave(event){
+    if(event.persisted)return;
+    target.removeEventListener('pagehide',leave);
+    job.abort();
+    void game.dispose().catch(error=>console.warn('Station cleanup failed',error));
+  }
+  target.addEventListener('pagehide',leave);
+}

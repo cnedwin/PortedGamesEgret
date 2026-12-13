@@ -84,15 +84,18 @@ export function describeModel(scene, { yaw = 0, pitch = 0, parts = {} } = {}) {
  * a separate timeout. A shared file is fetched once, always at the earlier stage. */
 export async function loadModels(loadGltf, {
   strict = false, timeoutMs = 90000, onProgress = () => {}, onPlan = () => {},
-  deferRoles = [], concurrency = 6,
+  deferRoles = [], concurrency = 6, signal: owner,
   revision = new URL(import.meta.url).searchParams.get('v'),
 } = {}) {
   const models = {}, failures = {}, acquired = [];
   const lifetime = new AbortController();
   const bundle = { models, failures, dispose() {
+    owner?.removeEventListener('abort',bundle.dispose);
     lifetime.abort();
     for (const asset of acquired.splice(0)) asset.dispose();
   } };
+  if (owner?.aborted) throw owner.reason;
+  owner?.addEventListener('abort',bundle.dispose,{once:true});
   const fail = () => {
     bundle.dispose();
     const error = new Error('The game art could not be loaded completely. Please reload to retry.');
