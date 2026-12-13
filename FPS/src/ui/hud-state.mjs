@@ -1,5 +1,6 @@
 // Native HUD presentation data only. The simulation remains the single source of all values.
 import { MISSION, PLAYER } from '../data.mjs';
+import { TEXT } from '../text.mjs';
 export const HUD_COLORS=Object.freeze({text:0xe9efe9,dim:0xa7b8b9,accent:0x5fe8b0,cyan:0x58e0ff,gold:0xffd376,red:0xff5a4a,panel:0x10181d,track:0x263438});
 const rarity=[0xcccccc,0xd8d8d8,0x5bd16a,0x4d9bff,0xb868ff,0xffbf33,0xff4d40];
 const clamp=(n,min=0,max=1)=>Math.min(max,Math.max(min,n));
@@ -11,7 +12,15 @@ export function refreshHudState(s,game,t,touch){const p=game.player,w=game.weapo
  s.touch=touch;s.health=String(Math.ceil(p.health));s.armor=String(Math.ceil(p.armor));s.healthValue=clamp(p.health/PLAYER.health);s.armorValue=clamp(p.armor/PLAYER.armor);s.healthColor=p.health<=30?HUD_COLORS.red:HUD_COLORS.accent;s.bandages=`✚ ${p.bandages}`;s.grenades=`● ${p.grenades}`;if(s.lastLootValue!==game.lootValue){s.lastLootValue=game.lootValue;s.value=`◈ ${number(game.lootValue)}`;}
  s.weapon=t.weapons[p.weapon];s.weaponKey=p.weapon;s.ammo=String(w.ammo);s.reserve='/ '+(Number.isFinite(w.reserve)?w.reserve:'∞');s.ammoColor=w.ammo<=w.mag*.25?HUD_COLORS.red:HUD_COLORS.text;s.ammoNote=p.drawing>0?t.drawing:w.ammo===0&&w.reserve===0?t.noAmmo:w.ammo<=w.mag*.25&&w.reloading<=0?t.lowAmmo:'';if(s.slotWeapon!==p.weapon){s.slotWeapon=p.weapon;s.slots=['rifle','pistol','marksman'].map((key,i)=>key===p.weapon?`[${i+1}]`:` ${i+1} `).join(' · ');}
  const spread=w.def.spread[0]+(w.def.spread[1]-w.def.spread[0])*p.aim;s.gap=Math.round(5+spread*(1+w.heat*1.4)*(p.speed>1?1.5:1)*(p.grounded?1:2.2)*620);s.crossAlpha=clamp(p.sprinting||p.healing>0?.25:p.weapon==='pistol'?1-p.aim*.6:1-p.aim);s.scope=p.weapon==='marksman'&&p.aim>.8;
- s.title=extract?t.objectiveExtract:`${t.objective}  ${game.terminalsDone}/${game.terminals.length}`;s.clock=clock(game.t);
+ const second=Math.floor(game.t);
+ if(s.clockSecond!==second){s.clockSecond=second;s.clock=clock(second);}
+ if(s.titleLocale!==t.objective||s.titleCount!==game.terminalsDone||s.titleTotal!==game.terminals.length){
+  s.titleLocale=t.objective;s.titleCount=game.terminalsDone;s.titleTotal=game.terminals.length;
+  const count=game.terminalsDone+'/'+game.terminals.length;
+  s.title=extract?t.objectiveExtract:t.objective+'  '+count;
+  // The full heading remains the accessible label and the portrait copy.
+  s.landscapeTitle=t===TEXT.en?(extract?'Get to SE helipad':'Download  '+count):s.title;
+ }
  for(let i=0;i<Math.min(3,game.terminals.length);i++){const terminal=game.terminals[i],row=s.terminals[i];row.text=`${'ABC'[i]}${terminal.done?' ✓ ': '  '}${t.places[terminal.key]}`;row.done=terminal.done;row.live=terminal===active||terminal.key===active?.key;}
  s.uplinkVisible=Boolean(active||extract);if(s.uplinkVisible){s.uplinkLabel=extract?(eta?t.eta:t.boardNow):relay?`${t.relayCheck} ${active.phase+1}/2`:t.places[active.key];s.uplinkTime=extract?(eta?clock(eta):''):relay?(relay.inRange?clock(Math.ceil((1-relay.progress)*MISSION.relaySeconds)):`${Math.ceil(Math.hypot(relay.x-p.x,relay.z-p.z))} m`):clock(Math.ceil((1-active.progress)*active.duration));s.uplinkHint=extract?(eta?t.evadeUntilLanding:t.boardHint):relay?(relay.inRange?t.syncing:t.relayMove):!active.inRange?t.transferLost:t.transferPhases[active.phase??0];s.uplinkValue=clamp(Math.round((extract?1-game.heliEta/MISSION.heliSeconds:active.progress)*100)/100);s.uplinkColor=relay?HUD_COLORS.gold:HUD_COLORS.cyan;}
  const prompt=game.prompt;s.promptVisible=Boolean(prompt);s.promptText=prompt?(touch?t.useTouch:t.use)[prompt.kind]:'';s.promptValue=clamp(Math.round((prompt?.progress??0)*100)/100);

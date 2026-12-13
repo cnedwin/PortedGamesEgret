@@ -5,6 +5,8 @@ import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { prefersReducedMotion, watchReducedMotion } from '@egret/engine/web/kit';
 import { Scene3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
 import { loadModels } from './asset-models.mjs?v=20261128-tripo-scene';
+import { installStationDetail, readIndexPack } from './station-detail.mjs';
+import { ART_REVISION, DETAIL_REVISION } from './art-revision.mjs';
 import { createAudio } from './audio.mjs';
 import { createBot } from './bot.mjs';
 import { createInput } from './input.mjs';
@@ -14,30 +16,47 @@ import { loadSettings, saveSettings } from './native-settings.mjs';
 import { createMenus } from './ui/menus.mjs';
 import { createCombatHud } from './ui/hud.mjs';
 import { createTouchControls } from './ui/touch.mjs';
-import { createView } from './view.mjs?v=20261128-tripo-scene';
+import {assemble,prepareSurfaces} from './prepare-station.mjs';
+import {deferModelShadows,prepareModelShadows} from './model-shadows.mjs';
+import { viewSteps } from './view.mjs?v=20261128-tripo-scene';
 
 const gameArea=document.querySelector('#game'), canvas=document.querySelector('#stage'), boot=document.querySelector('#boot');
 const params=new URLSearchParams(location.search), useWebGPU=params.get('backend')==='webgpu';
-const status={error:'',frames:0,mode:'boot',game:undefined,buildVersion:new URL(import.meta.url).searchParams.get('v')??'development'};
+const status={error:'',frames:0,mode:'boot',game:undefined,buildVersion:new URL(import.meta.url).pathname.split('/').pop(),boot:{code:performance.now()}};
 globalThis.__cutoff=status;
 const settings=loadSettings(params), semantics=createUiSemantics();
 const chinese=()=>settings.lang==='zh';
 const reduced=()=>settings.reducedMotion==='reduce'||(settings.reducedMotion!=='normal'&&prefersReducedMotion());
 function pageLanguage(){document.documentElement.lang=chinese()?'zh-CN':'en';document.title=chinese()?'断流行动 / Operation Cutoff':'Operation Cutoff / 断流行动';}
 pageLanguage();
+let menus,combatHud,input,touchControls,worldView,updatePaused;
+const surfaceJob=new AbortController();
+const surfacesReady=prepareSurfaces(surfaceJob.signal);
 const backend=await (useWebGPU?import('@egret/engine/webgpu/world3d'):import('@egret/engine/webgl2/world3d'));
-// Model loads run concurrently with creation of the native UI and renderer.
-const modelsReady=params.get('art')==='original'?Promise.resolve({bundle:null}):loadModels(backend.loadGltfFromUrl3D,{
-  strict:true,onProgress({complete,total}){status.assetProgress={complete,total};}
-}).then(bundle=>({bundle}),error=>({error}));
-let menus,combatHud,input,touchControls,worldView;
+status.boot.backend=performance.now();
+// The first 75% tracks model count, then scene assembly, lighting and upload.
+// Reserve completion for the title screen.
+let lastProgress=-Infinity;
+function showProgress(phase,fraction=0) {
+  if(!menus||status.mode!=='boot')return;
+  const {complete=0,total=0}=status.assetProgress??{};
+  if(((phase===0&&complete!==total)||(phase===1&&fraction>0))&&performance.now()-lastProgress<130)return;
+  lastProgress=performance.now();
+  const messages=chinese()
+    ? ['正在载入青岚水电站','正在搭建场景','正在准备光影','正在上传场景资源']
+    : ['Loading Qinglan Station','Building the scene','Preparing lighting','Uploading resources'];
+  const loaded=phase===0 ? (total?Math.floor(complete/total*75):0)
+    : phase===1?75+Math.floor(20*fraction) : phase===2?96:99;
+  menus.setBoot({message:messages[phase],loaded,total:100});
+}
 let cancelPendingLock=()=>false;
 function fail(cause){
   const message=cause?.code==='MODEL_LOAD_FAILED'
     ? (chinese()?'美术资源加载未完成，请检查网络后重试。':'Game art could not finish loading. Check your connection and retry.')
     : (chinese()?'出错了：':'Error: ')+(cause?.message??cause);
   if(status.error)return;
-  status.error=String(cause?.stack??cause);status.mode='error';
+  surfaceJob.abort();
+  status.error=[cause?.code,cause?.message,cause?.stack??cause].filter(Boolean).join('\n');status.mode='error';
   if(cause?.code==='MODEL_LOAD_FAILED')status.models={loaded:[],failures:cause.failures};
   input?.setEnabled(false);input?.release();if(worldView)worldView.paused=true;
   combatHud?.setVisible(false);touchControls?.setVisible(false);
@@ -46,7 +65,17 @@ function fail(cause){
 async function setup(p){
   const scope=p.scope;
   const projection=createBrowserSemantics({semantics,canvas:p.canvas,width:p.browser.frame.width,height:p.browser.frame.height,label:chinese()?'断流行动':'Operation Cutoff',onError:fail});
-  const stopProjection=p.browser.onScreenChange(()=>projection.sync(p.browser.frame));
+  // The native menu has its own clock. Let the world present the final gameplay
+  // pose and refresh on viewport changes, then stop the costly 3D passes.
+  let pauseDraws=0;
+  function refreshWorld(){
+    pauseDraws=2;
+    if(worldView&&!status.error)worldView.paused=false;
+  }
+  const stopProjection=p.browser.onScreenChange(()=>{
+    projection.sync(p.browser.frame);
+    refreshWorld();
+  });
   scope.use({dispose(){stopProjection();projection.dispose();}});
   const noContextMenu=event=>event.preventDefault();
   gameArea.addEventListener('contextmenu',noContextMenu);
@@ -64,6 +93,7 @@ async function setup(p){
     click(){audio.resume();audio.click();},
     changed(key){
       saveSettings(settings);
+      if(key==='quality'||key==='fov')refreshWorld();
       if(key==='quality')applyQuality();
       if(key==='volume')audio.setVolume(settings.volume);
       if(key==='fov')view?.setFov(settings.fov);
@@ -78,15 +108,31 @@ async function setup(p){
   menus=createMenus(p,gameArea,settings,actions);
   scope.use({dispose:()=>menus.dispose()});
   status.ui={game:p,canvas:p.canvas,semantics,tester:createUiTester({semantics}),menus,ready:()=>Promise.resolve()};
+  showProgress(0);
   boot.hidden=true;
+  status.boot.ui=performance.now();
+  const modelsReady=params.get('art')==='original'?Promise.resolve({bundle:null}):loadModels(backend.loadGltfFromUrl3D,{
+    strict:true,revision:ART_REVISION,
+    onProgress({complete,total}){status.assetProgress={complete,total};showProgress(0);}
+  }).then(bundle=>({bundle}),error=>({error}));
+  // Only an optimisation. Never delay deployment or discard full geometry if the
+  // extra index stream is unavailable. The GLBs remain the sole art source.
+  const detailReady=params.get('art')==='original'||params.get('lod')==='0'?null:
+    fetch(new URL('../assets/station.lod?v='+DETAIL_REVISION,import.meta.url),{priority:'low',signal:AbortSignal.timeout?.(60000)})
+    .then(async response=>{
+      if(!response.ok)throw Error('Station detail HTTP '+response.status);
+      return readIndexPack(new Uint8Array(await response.arrayBuffer()));
+    }).catch(error=>{status.detail={fallback:String(error)};return null;});
   try{
     const rendererReady=useWebGPU
       ? backend.createWebGPURenderer3D({canvas,antialias:true,toneMapping:'aces',onDeviceLost:message=>fail(message||'device lost')})
       : Promise.resolve(backend.createWebGL2Renderer3D({canvas,antialias:true,toneMapping:'aces'}));
-    const [created,art]=await p.loading([rendererReady,modelsReady],{label:chinese()?'正在载入场景与美术':'Loading scene and art'});
-    renderer=created;scope.use(renderer);
+    renderer=await rendererReady;scope.use(renderer);
+    const art=await modelsReady;
+    status.boot.assets=performance.now();
     if(art.error)throw art.error;
     if(art.bundle)scope.use(art.bundle);
+    showProgress(1);
     const models=art.bundle?.models??{};
     status.models={loaded:Object.keys(models),failures:art.bundle?.failures??{}};
     status.renderer=renderer;
@@ -98,7 +144,24 @@ async function setup(p){
     const scene=new Scene3D(),camera=createPerspectiveCamera3D({fov:settings.fov,near:.03,far:460});
     scene.addChild(camera);status.scene=scene;status.camera=camera;
     // Keep the existing scene and custom rendering configuration, rather than play3d's default lights and preset.
-    view=createView(scene,camera,{fov:settings.fov,models});status.view=view;
+    const preparedArt=await surfacesReady;
+    status.boot.worker=!!preparedArt;
+    // Present the asset milestone before starting the heavier construction steps.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    status.boot.sceneStart=performance.now();
+    const advance=settings.quality==='low'||params.get('shadows')==='0' ? deferModelShadows : next=>next();
+    view=await assemble(viewSteps(scene,camera,{fov:settings.fov,models,art:preparedArt}),
+      advance,progress=>{
+        if(status.error||scope.state!=='open')throw Error('Station setup cancelled');
+        showProgress(1,progress);
+      });
+    status.view=view;
+    status.boot.sceneEnd=performance.now();
+    detailReady?.then(rows=>{
+      if(!rows||scope.state!=='open'||status.error)return;
+      const handle=scope.use(installStationDetail(view.stationBatches,rows,canvas));
+      status.detail={matched:handle.matched};
+    }).catch(error=>{status.detail={fallback:String(error)};});
     view.reducedMotion=reduced();
     scope.use({dispose:watchReducedMotion(value=>{if(!settings.reducedMotion||settings.reducedMotion==='system')view.reducedMotion=value;})});
     stats=createStats(renderer);scope.use(stats);status.stats=stats;
@@ -126,6 +189,7 @@ async function setup(p){
       renderer.postProcess.enabled=!low&&!off('post');
       renderer.postProcess.ssao=high&&!off('ssao');
       renderer.shadowsEnabled=!low&&!off('shadows');
+      if(renderer.shadowsEnabled)prepareModelShadows(scene);
       view.setShadowSize(high?2048:1024);
       view.setReflections(!low&&!off('reflect'));
       focusOn=high&&!off('dof');
@@ -139,6 +203,7 @@ async function setup(p){
       game=createGame({seed});menuWeapon='';bot=auto?createBot(game):undefined;view.attach(game);status.game=game;
     }
     setMode=next=>{
+      refreshWorld();
       mouseAttempt++;mode=next;status.mode=next;
       menus.show(next==='play'?'none':next);menus.setMouseStatus(null);
       input.setEnabled(next==='play');menus.toggleBag(false);
@@ -199,6 +264,11 @@ async function setup(p){
       post.dofFocus=focus;post.dofRange=Math.max(2.5,focus*(1.1-.45*player.aim));
       post.dofRadius+=(player.aim*3.2+hurt*3+low*1.6+gone*5-post.dofRadius)*Math.min(1,dt*10);
     }
+    updatePaused=dt=>{
+      if(status.error||mode!=='pause'||!worldView||pauseDraws>0)return;
+      worldView.paused=true;
+      audio.update(Math.min(dt,.1),game,view.helicopter,mode);
+    };
     const STEP=1/60;
     function frame(dt){
       stats.begin();status.frames++;
@@ -247,19 +317,23 @@ async function setup(p){
       }
       atmosphere.update(camera,SUNLIGHT);audio.update(dt,game,view.helicopter,mode);grade(dt);view.renderReflection(renderer);
       stats.lap('view');stats.end(game.aliveCount());
+      if(mode==='pause'&&pauseDraws>0)pauseDraws--;
     }
     stats.measure=options=>renderer.measureFrame?.(()=>{view.renderReflection(renderer);renderer.render(scene,camera);},options);
-    menus.setBoot({message:chinese()?'正在准备画面…':'Preparing the view…',loaded:0,total:2});
+    showProgress(2);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const pixelRatio=Math.min(typeof devicePixelRatio==='number'?devicePixelRatio:1,Number(params.get('ratio'))||1.5);
     renderer.resizeToDisplaySize(pixelRatio);if(canvas.height>0)camera.aspect=canvas.width/canvas.height;
     status.warmup={startedAt:performance.now()};performance.mark('fps.boot.first-view.start');
     status.warmup.prepared=await view.prepare(renderer);
-    menus.setBoot({message:chinese()?'正在上传场景资源…':'Uploading scene resources…',loaded:1,total:2});
+    showProgress(3);
+    await new Promise(resolve=>requestAnimationFrame(resolve));
     // Native preparation compiles variants; the bounded initial draw still uploads the existing mesh/texture data.
     Object.assign(status.warmup,view.warm(renderer,game),{finishedAt:performance.now()});
     performance.mark('fps.boot.first-view.end');
-    menus.hideBoot();setMode('title');
+    if(status.error)return;
+    setMode('title'); // show() already dismisses boot. Avoid building the title twice.
+    status.boot.ready=performance.now();
     // Attach the configured world through the public single-clock companion after warmup.
     worldOptions={renderer,scene,camera,maxPixelRatio:Number(params.get('ratio'))||1.5,onUpdate:frame,onError:fail};
   }catch(cause){
@@ -275,9 +349,12 @@ try{
     uiScale:{min:44/48,max:1.25},audio:false,semantics,
     // Independent 2D raster density keeps small labels sharp on ordinary DPR=1 desktops as well.
     backend:useWebGPU?'webgpu':'webgl2',renderMode:'on-demand',pixelRatio:2,
-    world:setup,onError:fail,onWarning:warning=>{status.warnings??=[];if(status.warnings.length<50)status.warnings.push(String(warning?.message??warning));},
+    // Start Play with the native loading UI. A world factory that waits for
+    // every GLB would also delay the first UI presentation on mobile.
+    world:()=>undefined,onError:fail,onWarning:warning=>{status.warnings??=[];if(status.warnings.length<50)status.warnings.push(String(warning?.message??warning));},
     update(dt,p){
       try{
+        updatePaused?.(dt);
         if(p.keys.pressed('Escape','pad:b')&&!cancelPendingLock()&&(status.mode!=='play'||status.ui?.menus.bagOpen)){
           status.ui?.menus.bagOpen?status.ui.menus.handleBack():status.menuBack?.();
         }
@@ -288,6 +365,7 @@ try{
       }
     }
   });
-  worldView=session.view;
+  const options=await setup(session.game);
+  if(options&&!status.error)worldView=session.setWorld(options);
   Object.defineProperty(status,'worldView',{enumerable:true,get:()=>session.view});
 }catch(cause){fail(cause);}

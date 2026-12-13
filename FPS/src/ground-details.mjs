@@ -126,29 +126,38 @@ export function appendLampFittings(plain,glow,lamps){
     glow.box(x+.106,y-.034,z,.197,.016,.232,{tint:[1.65,1.42,.98]});
   }
 }
-/** Denser, continuous decorative hillside profile, entirely outside the playable yard. */
+/**
+ * Three broken skylines within one static mesh. Separate slopes avoid back-facing
+ * folds; base vertices are hidden beneath the preceding range. The low pass
+ * stays on the sunrise side. Broad normals soften the tiny cuts in the skyline.
+ */
 export function createDistantRidge(){
-  const spokes=128,rings=[58,70,88,110,145,183,230,282,340],anchors=[58,95,150,230,340],heights=[0,.38,.8,1,.9];
-  const positions=[],colors=[],indices=[],near=rgb(0x414e38),far=rgb(0x727b67),rock=rgb(0x716e57);
-  const lerp=(a,b,t)=>a+(b-a)*t;
-  for(let k=0;k<rings.length;k++){
-    const range=rings[k];let p=0;while(p<anchors.length-2&&range>anchors[p+1])p++;
-    const t=clamp((range-anchors[p])/(anchors[p+1]-anchors[p]),0,1),rise=lerp(heights[p],heights[p+1],t),phase=lerp(p,p+1,t);
+  const spokes=320,positions=[],normals=[],colors=[],indices=[];
+  const radii=[58,97,117,153,178,238];
+  const tones=[0x2d4747,0x244659,0x446876,0x294e5f,0x435c6b,0x1d3e59].map(rgb);
+  for(let k=0;k<radii.length;k++){
+    const band=Math.floor(k/2),crest=k%2===1;
     for(let i=0;i<spokes;i++){
-      const a=i/spokes*TAU,north=Math.max(0,-Math.cos(a)),open=Math.max(0,Math.cos(a-.9))**6;
-      const ridges=.54+.18*Math.sin(a*5+phase)+.14*Math.sin(a*11+phase*2.3)+.07*Math.sin(a*19-phase*.72)+.045*Math.sin(a*31+phase*.63);
-      const distance=range*(1+.035*Math.sin(a*7+phase)+.017*Math.sin(a*16-phase*.7));
-      const h=(16+north*58+ridges*34)*rise*(1-open*.85);
-      positions.push(Math.sin(a)*distance,h-.25,Math.cos(a)*distance);
-      const haze=(range-58)/(340-58),mottle=.87+.13*Math.sin(a*23+phase*5)+.05*Math.sin(a*59-phase*2);
-      const stone=clamp((h-30)/130,0,.42)*(.56+.44*Math.sin(a*9+phase));
-      for(let c=0;c<3;c++)colors.push(lerp(lerp(near[c],rock[c],stone),far[c],haze)*mottle);
+      const a=i/spokes*TAU,open=1-.85*Math.max(0,Math.cos(a-.9))**6;
+      const north=Math.max(0,-Math.cos(a));
+      const u=a+.024*Math.sin(a*9+band);
+      const ridge=.057*Math.sin(u*5+band*2.1)+.032*Math.cos(u*13+band*3.5)
+        +.017*Math.sin(u*27+band*.83)+.010*Math.sin(u*59-band*1.3)+.008*Math.cos(u*121+band);
+      const slope=Math.max(.045,.118+band*.055+north*(.131+band*.066)+ridge);
+      const radius=(radii[k]+(k===5?86*Math.sin(a)**8:0))*(1+.031*Math.sin(a*7+band)+.014*Math.sin(a*16-band*.7));
+      const h=radius*open*(crest?slope:band*(.022+north*.052));
+      positions.push(Math.sin(a)*radius,h-.25,Math.cos(a)*radius);
+      const tilt=(crest?slope:.11+band*.042+north*.17)*1.65,axis=a+.05*Math.sin(a*18+band);
+      normals.push(-Math.sin(axis)*Math.sin(tilt),Math.cos(tilt),-Math.cos(axis)*Math.sin(tilt));
+      const shade=1+(.13-band*.025)*Math.sin(u*19+k*1.8)+.07*Math.cos(u*73-k*2);
+      for(const c of tones[k])colors.push(c*shade);
+      if(!crest){
+        const n=k*spokes+i,b=k*spokes+(i+1)%spokes;
+        indices.push(n,n+spokes,b,b,n+spokes,b+spokes);
+      }
     }
   }
-  for(let k=0;k<rings.length-1;k++)for(let i=0;i<spokes;i++){
-    const a=k*spokes+i,b=k*spokes+(i+1)%spokes,c=a+spokes,d=b+spokes;indices.push(a,c,b,b,c,d);
-  }
-  return createGeometry3D({positions,colors,indices}).computeNormals();
+  return createGeometry3D({positions,normals,colors,indices});
 }
 /** Keep labels inside the painted plate, using actual font metrics. */
 export function fitPlateLine(context,line,maxWidth,initialSize){

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { register } from 'node:module';
 import { test } from 'node:test';
 
 register('../tools/egret-resolve.mjs', import.meta.url);
-const { createBoxGeometry3D, createPerspectiveCamera3D, createStandardMaterial3D, loadGltf3D, Mesh3D, Object3D, Scene3D } = await import('@egret/engine/world3d');
+const { createBoxGeometry3D, createPerspectiveCamera3D, createStandardMaterial3D, decodeMeshopt3D, loadGltf3D, Mesh3D, Object3D, Scene3D } = await import('@egret/engine/world3d');
 const { addModel, batchModels, describeModel, loadModels } = await import('../src/asset-models.mjs');
 const { repeatSceneModel } = await import('../src/scene-modules.mjs');
 const { createGame } = await import('../src/sim.mjs');
@@ -33,6 +34,48 @@ test('shipped GLBs match every manifest part and contain their buffers and textu
       }
     }
   }
+});
+
+test('the compact art decodes to the exact original vertex, index and image bytes', async () => {
+  const directory = new URL('../assets/models/', import.meta.url);
+  const files = (await readdir(directory)).filter(file => file.endsWith('.glb')).sort();
+  const payload = createHash('sha256');
+  let total = 0;
+  for (const file of files) {
+    const bytes = await readFile(new URL(file, directory));
+    total += bytes.length;
+    const size = bytes.readUInt32LE(12);
+    const doc = JSON.parse(bytes.toString('utf8', 20, 20 + size));
+    const binary = bytes.subarray(28 + size);
+    payload.update(file);
+    for (const view of doc.bufferViews) {
+      const packed = view.extensions?.EXT_meshopt_compression;
+      const { buffer, byteOffset = 0, byteLength } = packed ?? view;
+      assert.equal(buffer, 0, file);
+      const stream = binary.subarray(byteOffset, byteOffset + byteLength);
+      const raw = packed ? decodeMeshopt3D(stream, packed.count, packed.byteStride, packed.mode, packed.filter) : stream;
+      assert.equal(raw.byteLength, view.byteLength, file);
+      payload.update(raw);
+    }
+  }
+  // SHA-256 of the ordered GLB names and all view data before transport packing at f06c68a4.
+  assert.equal(payload.digest('hex'), 'acbcca67c51c0ca0a38d7a6db4cb16490752f903f548fb5bd56e99bb22d0734d');
+  assert(total < 60_000_000, 'the 82 MB source art should not ship alongside its compressed streams');
+});
+
+test('a bundled entry can pin the manifest and model URLs to the same art revision', async t => {
+  const urls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    urls.push(url);
+    return { ok: true, json: async () => ({ barrel: { file: 'example.glb' } }) };
+  });
+  const art = await loadModels(async url => {
+    urls.push(url);
+    return { scene: source(), dispose() {} };
+  }, { revision: 'art-20261213' });
+  art.dispose();
+  assert.deepEqual(urls.map(url => url.pathname.split('/').pop()), ['index.json', 'example.glb']);
+  for (const url of urls) assert.equal(url.searchParams.get('v'), 'art-20261213');
 });
 
 function source() {
