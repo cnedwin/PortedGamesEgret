@@ -9,6 +9,7 @@ const {createPointerInput,createKeyboardInput}=await import('@egret/engine/input
 const {createUiSemantics}=await import('@egret/engine/ui/semantics');
 const {createUiRoot,createActionControl}=await import('@egret/engine/ui');
 const {createCombatHud,combatPadLayout}=await import('../src/ui/combat-hud.mjs');
+const {combatHeaderLayout}=await import('../src/ui/kit.mjs');
 const {combatGlyphs}=await import('../src/ui/combat-font.mjs');
 const {createSnowLocale,SNOW_WORDS}=await import('../src/i18n.mjs');
 const {createGame,spawn}=await import('../src/rules/game.mjs');
@@ -75,6 +76,26 @@ test('combat meters have clearly labeled native glyphs in both languages without
   assert.deepEqual(hud.snapshot().statLabels,['Health','Stamina','Resolve']);
   assert.equal(hud.snapshot().font.pages,1);
   assert.equal(f.uploads,1);
+});
+
+test('portrait status chips stay outside the fullscreen and settings targets',async t=>{
+  const f=await fixture(t),{hud,game,view,locale,host}=f;
+  const status=()=>host.semantics.snapshot.nodes.find(node=>node.id==='snow-combat:hero-status');
+  hud.setVisible(true);hud.setInteractive(true);
+  game.hero.tipsy=2;game.hero.edge=1;game.hero.gourd=game.hero.maxGourd;
+  for(const [width,height,insets] of [[448,887,[0,0]],[350,800,[24,20]],[953,354,[8,0]]]){
+    const [top,bottom]=insets,scale=44/48,safe={x:0,y:top,width,height:height-top-bottom};
+    f.resize({width,height,scale,safe});
+    const {toolbar}=combatHeaderLayout(host.metrics()),buttonWidth=(toolbar.width-6)/2;
+    assert.ok(buttonWidth*scale>=44-1e-8&&toolbar.height*scale>=44-1e-8);
+    assert.ok(toolbar.x>=safe.x&&toolbar.x+toolbar.width<=safe.x+safe.width);
+    for(const [language,full] of [['zh','满壶'],['en','Full gourd']]){
+      locale.set(language);hud.setLanguage();hud.update(game,view);host.semantics.publish();
+      const chipGroup=status();
+      assert.ok(chipGroup&&!chipGroup.hidden&&chipGroup.name.includes(full));
+      assert.equal(overlap(chipGroup.bounds,toolbar),false,width+' '+language);
+    }
+  }
 });
 
 test('a late visibilitychange reset after native HUD scope teardown is harmless', async t=>{

@@ -34,8 +34,10 @@ vec3 customPost(vec3 color, vec2 uv) {
     vec3 ray = view / reach;
     float slope = 0.49 * dot(up.xyz, view);
     float thin = abs(slope) > 0.0001 ? (1.0 - exp(-slope)) / slope : 1.0;
-    float fog = 0.056 * exp(-0.49 * (up.w - 0.08)) * reach * thin;
-    vec3 lit = mix(vec3(0.044, 0.061, 0.112), color, exp(-max(fog, 0.0)));
+    float fog = 0.054 * exp(-0.49 * (up.w - 0.08)) * reach * thin;
+    // Keep the active lane clear while the distant snow retains its depth haze.
+    fog *= mix(0.72, 1.0, smoothstep(8.0, 25.0, reach));
+    vec3 lit = mix(vec3(0.043, 0.058, 0.096), color, exp(-max(fog, 0.0)));
     for (int i = 1; i <= 3; i++) {
         lit += lampMist(ray, reach, uPostCustom[i], up);
     }
@@ -43,7 +45,9 @@ vec3 customPost(vec3 color, vec2 uv) {
     float value = dot(lit, luminance);
     float mids = smoothstep(0.025, 0.40, value);
     // Indigo in the shadows, with cleaner snow, steel and skin in the light.
-    vec3 graded = lit * mix(vec3(0.88, 0.93, 1.025), vec3(1.015, 1.00, 0.985), mids);
+    vec3 graded = lit * mix(vec3(0.92, 0.96, 1.02), vec3(1.015, 1.00, 0.985), mids);
+    // A small floor in the lowest tones preserves the face and cloth in moon shadow.
+    graded += vec3(0.003, 0.004, 0.006) * (1.0 - mids) * (1.0 - mids);
     float warm = smoothstep(0.02, 0.40, lit.r - lit.b);
     graded = mix(graded, lit, warm * 0.65);
     float peak = max(graded.r, max(graded.g, graded.b));
@@ -54,13 +58,20 @@ vec3 customPost(vec3 color, vec2 uv) {
 }
 `;
 
-export function createSnowLook(renderer, ssao) {
+const LOOK_TIERS = {
+  low: { bloomLevels: 3, mistLights: 2 },
+  mid: { bloomLevels: 4, mistLights: 3 },
+  high: { bloomLevels: 5, mistLights: 3 }
+};
+
+export function createSnowLook(renderer, ssao, tier = ssao ? 'high' : 'mid') {
+  const { bloomLevels, mistLights } = LOOK_TIERS[tier] ?? LOOK_TIERS.mid;
   const film = createCustomPost3D({ key: 'snow-night-mist', glsl: NIGHT_LOOK });
   const post = renderer.postProcess;
   Object.assign(post, {
-    enabled: true, custom: film, bloom: true, bloomThreshold: 1.42, bloomKnee: 0.36,
-    bloomIntensity: 0.18, bloomLevels: 6, fxaa: true, vignette: 0.35, contrast: 1.13,
-    saturation: 0.94, ssao, ssaoRadius: 0.67, ssaoIntensity: 1.14
+    enabled: true, custom: film, bloom: true, bloomThreshold: 1.46, bloomKnee: 0.34,
+    bloomIntensity: 0.16, bloomLevels, fxaa: true, vignette: 0.32, contrast: 1.11,
+    saturation: 0.95, ssao, ssaoRadius: 0.67, ssaoIntensity: 1.08
   });
 
   return (camera, lamps, cinematic, duel, dt) => {
@@ -71,7 +82,7 @@ export function createSnowLook(renderer, ssao) {
     uniforms[1] = world[5];
     uniforms[2] = world[9];
     uniforms[3] = world[13];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < mistLights; i++) {
       const lamp = lamps[i], start = 4 * (i + 1);
       if (!lamp || lamp.distance >= 18) {
         uniforms[start + 3] = 0;
@@ -86,7 +97,7 @@ export function createSnowLook(renderer, ssao) {
       uniforms[start + 3] = lamp.fire ? -energy : energy;
     }
     const blend = 1 - Math.exp(-dt * 5);
-    post.vignette += ((cinematic ? 0.52 : duel ? 0.43 : 0.37) - post.vignette) * blend;
-    post.brightness += ((duel ? 0.86 : cinematic ? 0.96 : 0.97) - post.brightness) * blend;
+    post.vignette += ((cinematic ? 0.48 : duel ? 0.35 : 0.30) - post.vignette) * blend;
+    post.brightness += ((duel ? 0.92 : cinematic ? 0.97 : 0.99) - post.brightness) * blend;
   };
 }

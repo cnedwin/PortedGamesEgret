@@ -4,12 +4,14 @@ import {
   Mesh3D,
   Object3D,
   PlanarReflection3D,
+  RenderList3D,
   createAmbientLight3D,
   createDirectionalLight3D,
   createHemisphereLight3D,
   createStandardMaterial3D
 } from '@egret/engine/world3d';
 import { BARS, PLACES } from '../rules/arena.mjs';
+import { turnTo } from '../rules/game.mjs';
 import { HERO } from '../rules/tune.mjs';
 import { createBuilder, rgb } from './build.mjs';
 import { TINT, createEffects, impactCue } from './effects.mjs';
@@ -72,7 +74,41 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
   let heroTravel = 0,
     heroLast = null;
   const figures = new Map();
+  let previousMotion = new WeakMap();
+  const displayedHero = {}, displayedFoe = {}, displayedBoss = {};
   let charactersDisposed = false;
+
+  function captureMotion(actor) {
+    let snapshot = previousMotion.get(actor);
+    if (!snapshot) {
+      snapshot = {};
+      previousMotion.set(actor, snapshot);
+    }
+    snapshot.x = actor.x;
+    snapshot.z = actor.z;
+    snapshot.face = actor.face;
+    snapshot.state = actor.state;
+  }
+
+  view.captureMotion = game => {
+    captureMotion(game.hero);
+    for (const foe of game.foes) captureMotion(foe);
+  };
+
+  // Read the residual fraction of the last rule step for display only.
+  // Start a new action or a teleport immediately, including its facing.
+  function sampleMotion(actor, fraction, displayed) {
+    displayed.x = actor.x;
+    displayed.z = actor.z;
+    displayed.face = actor.face;
+    const from = previousMotion.get(actor);
+    if (fraction >= 1 || !from || from.state !== actor.state) return;
+    const dx = actor.x - from.x, dz = actor.z - from.z;
+    if (dx * dx + dz * dz > 2.25) return;
+    displayed.x = from.x + dx * fraction;
+    displayed.z = from.z + dz * fraction;
+    displayed.face = from.face + turnTo(from.face, actor.face) * fraction;
+  }
   function figureOf(foe) {
     let figure = figures.get(foe.id);
     if (!figure) {
@@ -150,13 +186,11 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
   /** A staged shot: the camera goes where `at(k)` says for `time` seconds, then returns to the fight. */
   view.stage = (time, at, portrait = false) => (view.cine = { t: 0, time, at, portrait });
 
-  function gameCamera(game, dt) {
-    const hero = game.hero,
-      lu = game.boss;
+  function gameCamera(game, dt, hero = game.hero, lu = game.boss) {
     let tx = hero.x,
       tz = hero.z - 1.45,
       zoom = game.stage === 'yard' ? 1.06 : 1;
-    if (game.stage === 'boss' && lu.state !== 'dead') {
+    if (game.stage === 'boss' && game.boss.state !== 'dead') {
       // Lean toward Lu Qian, but never let the hero leave the middle of the picture.
       const dx = lu.x - hero.x,
         dz = lu.z - hero.z,
@@ -168,7 +202,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     }
     // Keep threats at the edges of a narrow viewport in view.
     zoom *= Math.min(1.22, Math.max(1, 1.2 / camera.aspect));
-    const k = 1 - Math.exp(-dt * 5.5);
+    const k = 1 - Math.exp(-dt * 9);
     focus.x += (tx - focus.x) * k;
     focus.z += (tz - focus.z) * k;
     view.zoom += (zoom - view.zoom) * (1 - Math.exp(-dt * 2));
@@ -182,7 +216,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
 
   const drawn = { eye: [0, 30, 60], look: [0, 0, 20] };
   function moveCamera(game, dt, clock) {
-    gameCamera(game, dt);
+    gameCamera(game, dt, displayedHero, displayedBoss);
     let wantEye = eye,
       wantLook = look;
     if (view.cine) {
@@ -195,13 +229,8 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       wantEye = shot.eye.map((v, i) => v + (eye[i] - v) * e);
       wantLook = shot.look.map((v, i) => v + (look[i] - v) * e);
       if (k >= 1) view.cine = null;
-      for (let i = 0; i < 3; i++) (drawn.eye[i] = wantEye[i]), (drawn.look[i] = wantLook[i]);
-    } else
-      for (let i = 0; i < 3; i++) {
-        const k = 1 - Math.exp(-dt * 14);
-        drawn.eye[i] += (wantEye[i] - drawn.eye[i]) * k;
-        drawn.look[i] += (wantLook[i] - drawn.look[i]) * k;
-      }
+    }
+    for (let i = 0; i < 3; i++) (drawn.eye[i] = wantEye[i]), (drawn.look[i] = wantLook[i]);
     view.shake = Math.max(0, view.shake - dt * 2.6);
     const s = view.shake * view.shake,
       jx = Math.sin(clock * 71) * s * 0.5,
@@ -489,7 +518,15 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
   const footPosition = [0, 0, 0],
     contacts = { L: 0, R: 0 };
   let glideTrailTime = 0;
-  const fires = [{ x: 7.2, y: 2.4, z: 9.8, size: 1.1 }];
+  const fires = [{ x: 7.2, y: 2.4, z: 9.8, size: 1.1, sparkCredit: 0 }];
+  const courtFlame = { sparkCredit: 0 };
+
+  function scenerySparks(source, dt, perSecond, limit) {
+    source.sparkCredit = Math.min(limit, source.sparkCredit + dt * perSecond);
+    const count = Math.floor(source.sparkCredit);
+    source.sparkCredit -= count;
+    return count;
+  }
 
   function bodyContact(figure, time, x, z) {
     const landed = time >= FALL_CONTACT;
@@ -501,16 +538,20 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     figure.landed = landed;
   }
 
-  view.update = function update(game, events, dt, clock) {
+  view.update = function update(game, events, dt, clock, fraction = 1) {
     for (const e of events) onEvent(game, e);
     const hero = game.hero;
 
     // The hero.
-    if (heroLast) heroTravel += Math.hypot(hero.x - heroLast.x, hero.z - heroLast.z);
-    heroLast = { x: hero.x, z: hero.z };
+    sampleMotion(hero, fraction, displayedHero);
+    const { x: heroX, z: heroZ, face: heroFace } = displayedHero;
+    if (heroLast) heroTravel += Math.hypot(heroX - heroLast.x, heroZ - heroLast.z);
+    else heroLast = {};
+    heroLast.x = heroX;
+    heroLast.z = heroZ;
     const [target, rate] = heroPose(hero, HERO, clock, heroTravel, game.deadFor, heroFigure.gait, dt);
-    heroFigure.root.setPosition(hero.x, 0, hero.z);
-    heroFigure.root.setRotation(0, hero.face, 0);
+    heroFigure.root.setPosition(heroX, 0, heroZ);
+    heroFigure.root.setRotation(0, heroFace, 0);
     pose(heroFigure, target, hero.freeze > 0 ? 0 : rate, dt);
     if (dt > 0) {
       // Footprints and foley come from the same contact in the captured stride.
@@ -554,7 +595,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     // A ring at his feet while the riposte is there to be taken.
     const counter = hero.counter > 0 && hero.state !== 'dead';
     if (counter && !view.counterRing) view.counterRing = fx.spawn('ring', { mode: 7, life: 60, from: [1.45, 1, 1.45], tint: TINT.gold, power: 2.6, track: (item) => {
-      item.mesh.setPosition(hero.x, 0.13, hero.z);
+      item.mesh.setPosition(displayedHero.x, 0.13, displayedHero.z);
       item.k = Math.min(1, hero.counter / HERO.guard.counter);
     } });
     if (!counter && view.counterRing) (fx.release(view.counterRing), (view.counterRing = null));
@@ -563,16 +604,18 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     for (const foe of game.foes) {
       const figure = figureOf(foe);
       if (!figure) continue;
-      figure.travel += Math.hypot(foe.x - figure.last.x, foe.z - figure.last.z);
-      figure.last.x = foe.x;
-      figure.last.z = foe.z;
+      sampleMotion(foe, fraction, displayedFoe);
+      const { x, z, face } = displayedFoe;
+      figure.travel += Math.hypot(x - figure.last.x, z - figure.last.z);
+      figure.last.x = x;
+      figure.last.z = z;
       const [want, speed] = foePose(foe, clock, figure.travel, figure.gait, dt),
         jitter = foe.shake > 0 ? Math.sin(clock * 90) * foe.shake * 0.25 : 0;
       if (foe.state === 'dead' && foe.t > 2.6) figure.sink = Math.min(1.4, figure.sink + dt * 0.5);
       else figure.sink = 0;
       figure.root.visible = figure.sink < 1.4;
-      figure.root.setPosition(foe.x + jitter, -figure.sink, foe.z);
-      figure.root.setRotation(0, foe.face, 0);
+      figure.root.setPosition(x + jitter, -figure.sink, z);
+      figure.root.setRotation(0, face, 0);
       pose(figure, want, foe.freeze > 0 ? 0 : speed, dt);
       if (dt > 0) bodyContact(figure, foe.state === 'dead' ? foe.t : 0, foe.x, foe.z);
       const threat = foe.state === 'windup' ? 0.4 + (foe.t / foe.move.windup) * 2.45 : foe.state === 'strike' ? 2.9 : foe.kind === 'lu' && foe.phase === 2 ? 0.88 : 0;
@@ -651,9 +694,9 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       door.open += ((game.bars.gate ? 0 : 1) - door.open) * Math.min(1, dt * 1.6);
       door.hinge.setRotation(0, -door.side * door.open * 1.75, 0);
     }
-    if (game.bars.court) {
-      const bar = BARS.court;
-      for (let i = 0; i < 3; i++) {
+    if (dt > 0 && game.bars.court) {
+      const bar = BARS.court, sparks = scenerySparks(courtFlame, dt, 180, 6);
+      for (let i = 0; i < sparks; i++) {
         const t = Math.random();
         fx.burst(bar.ax + (bar.bx - bar.ax) * t, 0.2, bar.az, { count: 1, dir: [0, 1, 0], spread: 0.35, speed: 3.2, life: 0.7, size: 0.34, tint: TINT.fire, power: 2.6, rise: 4, drag: 1 });
       }
@@ -680,9 +723,14 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       for (const foe of game.foes) if (foe.burning > 0 && foe.state !== 'dead') burning.push({ key: 'foe' + foe.id, x: foe.x, y: 1.3, z: foe.z, power: 7 * Math.min(1, foe.burning / 0.6), range: 6.5 });
       fx.setFires(burning);
     }
-    for (const fire of fires)
-      if (Math.hypot(fire.x - focus.x, fire.z - focus.z) < 34)
-        for (let i = 0; i < 2; i++) fx.burst(fire.x + (Math.random() - 0.5) * fire.size * 2, fire.y - Math.random() * 1.6, fire.z + (Math.random() - 0.5) * fire.size * 2, { count: 1, dir: [0.25, 1, 0], spread: 0.3, speed: 2.2, life: 0.9, size: 0.20, tint: TINT.fire, power: 1.7, rise: 3, drag: 0.8 });
+    if (dt > 0) for (const fire of fires) {
+      if (Math.hypot(fire.x - focus.x, fire.z - focus.z) >= 34) {
+        fire.sparkCredit = 0;
+        continue;
+      }
+      const sparks = scenerySparks(fire, dt, 120, 4);
+      for (let i = 0; i < sparks; i++) fx.burst(fire.x + (Math.random() - 0.5) * fire.size * 2, fire.y - Math.random() * 1.6, fire.z + (Math.random() - 0.5) * fire.size * 2, { count: 1, dir: [0.25, 1, 0], spread: 0.3, speed: 2.2, life: 0.9, size: 0.20, tint: TINT.fire, power: 1.7, rise: 3, drag: 0.8 });
+    }
     const near = [...lit].sort((a, b) => a.distance - b.distance);
     view.fogLights = near;
     // The six nearest lamps burn and the rest fade out. Every pixel pays for each of the first eight lights
@@ -694,6 +742,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     scenery.glowMaterial.emissiveIntensity = 1.48 + Math.sin(clock * 9) * 0.10;
     for (const lamp of lit) lamp.halo.strength = lamp.distance < 34 ? lamp.share * 0.38 : 0;
 
+    sampleMotion(game.boss, fraction, displayedBoss);
     moveCamera(game, dt, clock);
     // Fade the roof or a nearby tree only where it crosses the camera's sightline to the hero.
     const sightX = camera.position[0] - hero.x,
@@ -725,8 +774,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     fx.update(dt, clock);
   };
 
-  // The first roof or pine to fade, the first formation, footprint and falling spear each need a program
-  // that the opening frames never draw. Have the renderer link them under the loading screen.
+  // Prepare the visible title draws and the first gameplay-only variants while the loading UI can still paint.
   view.preparePrograms = async (renderer) => {
     // What every colour draw of this scene has in common.
     const seen = { fog: Boolean(scene.fog), environment: Boolean(scene.environment), receiveShadows: renderer.shadowsEnabled },
@@ -735,12 +783,21 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
         material.alphaMode = 'blend';
         return { mesh: thing.mesh, material, ...seen };
       });
+    const opening = new RenderList3D();
+    opening.autoInstanceThreshold = 0;
+    opening.build(scene, camera);
+    const openingDraws = [...opening.opaque, ...opening.transparent].map(({ mesh, material }) => ({ mesh, material, ...seen }));
+    if (renderer.shadowsEnabled) for (const mesh of opening.shadowCasters) {
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        openingDraws.push({ mesh, material, pass: 'shadow' });
+      }
+    }
     // What is first drawn after the game has started would link its program in the middle of play. The
     // bowmen's strings are such a thing; so are the instanced batches the renderer makes of eight like
     // things in view, which a crowded yard reaches with four bowmen's strings or with coins left lying.
     const representatives = [...bowstringDraws(), new Mesh3D((lootGeometry.coin ??= lootShape('coin')), lootMaterial)].map((mesh) => ({ mesh, material: mesh.material, ...seen }));
     try {
-      await renderer.preparePrograms([...faded, ...representatives, ...fx.programs().map((request) => ({ ...request, ...seen }))], { includeAutoInstancing: true });
+      await renderer.preparePrograms([...openingDraws, ...faded, ...representatives, ...fx.programs().map((request) => ({ ...request, ...seen }))], { includeAutoInstancing: true });
     } finally {
       for (const { material } of faded) material.dispose();
     }
@@ -788,6 +845,8 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     return [origin[0] + direction[0] * t, origin[2] + direction[2] * t];
   };
   view.snap = (game) => {
+    previousMotion = new WeakMap();
+    heroLast = { x: game.hero.x, z: game.hero.z };
     focus.x = game.hero.x;
     focus.z = game.hero.z - 1.45;
     gameCamera(game, 1);
@@ -805,6 +864,8 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     view.cine = null;
     view.shake = 0;
     heroTravel = glideTrailTime = 0;
+    courtFlame.sparkCredit = 0;
+    for (const fire of fires) fire.sparkCredit = 0;
     contacts.L = contacts.R = 0;
     heroFigure.gait.phase = heroFigure.gait.travelled = heroFigure.gait.speed = 0;
     heroFigure.landed = false;

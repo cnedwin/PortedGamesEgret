@@ -5,7 +5,7 @@ import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { DEFAULT_KEYS,keyName } from '../input.mjs';
 import { BOONS } from '../rules/boons.mjs';
 import { TIERS,tierName } from '../rules/tiers.mjs';
-import { createSnowKit,INK,rect,clamp,fontScript } from './kit.mjs';
+import { createSnowKit,INK,rect,clamp,fontScript,combatHeaderLayout } from './kit.mjs';
 import { createSnowStory } from './story.mjs';
 
 const DEED_NAMES={attack:'出枪',guard:'格挡（按住）',stars:'寒星',rain:'梨花枪雨',dodge:'闪避',glide:'踏雪（按住）',drink:'饮酒',
@@ -31,7 +31,9 @@ function heading(ctx,k,value,box,size=28){
 }
 function buttonsToolbar(ctx,k,box,disabled=false){
   const [full,settings]=split(box,2,6);
-  k.button({id:'full',text:ctx.t(ctx.host.fullscreen?'退出全屏':'全屏'),box:full,size:15,disabled,onActivate:ctx.fullscreen});
+  const fullKey=ctx.host.fullscreen?'退出全屏':'全屏',fullName=ctx.t(fullKey);
+  const fullLabel=full.width<92?ctx.t(fullKey,ctx.host.fullscreen?'Exit full screen':'Full screen'):fullName;
+  k.button({id:'full',text:fullLabel,name:fullName,box:full,size:15,disabled,onActivate:ctx.fullscreen});
   return k.button({id:'settings',text:ctx.t('设置'),box:settings,size:16,disabled,onActivate:ctx.openSettings}).id;
 }
 function title(ctx,k,entry,size,scope,container){
@@ -310,11 +312,10 @@ export function createSnowMenus(host,input,settings,handlers){
     const visible=!fatal&&!titleWanted&&!resultWanted;
     corner.visible=visible;if(!visible)return;
     cornerScope=game.engine.createScope();
-    const {safe}=host.metrics(),group='snow-tools';
+    const {toolbar}=combatHeaderLayout(host.metrics()),group='snow-tools';
     host.addSemantic({id:group,role:'group',describe:()=>({name:t('设置'),bounds:semanticBoundsOf(corner),inert:settingsWanted||choiceWanted})},cornerScope);
     const k=createSnowKit(host,corner,{scope:cornerScope,prefix:'snow-tools',semanticParent:group,locale});
-    const width=Math.min(228,safe.width*.55),y=safe.y+Math.min(48,Math.max(6,safe.height*.07));
-    buttonsToolbar(ctx,k,rect(safe.x+safe.width-width-8,y,width,48));
+    buttonsToolbar(ctx,k,toolbar);
     host.requestPublish();
   }
   async function render(entry,deferLayers=false){

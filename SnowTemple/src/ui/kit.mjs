@@ -8,6 +8,18 @@ export const INK={ink:0x0a0f18,panel:0x141d2b,line:0xaa894e,gold:0xe2b866,ivory:
 export const rect=(x,y,width,height)=>({x,y,width,height});
 export const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export const fontScript='Georgia',fontPlain='Arial';
+
+/** Reserve a single safe row for combat vitals and the actual corner controls. */
+export function combatHeaderLayout({safe,scale,portrait}) {
+  const {x,y,width,height}=safe, compact=height<450||width<560, vertical=portrait||height>width;
+  const margin=compact?10:16, minTap=Math.ceil(44/Math.max(.01,scale));
+  const heroX=x+margin, heroY=y+margin, gap=8, inset=8;
+  const idealHeroWidth=Math.min(vertical?Math.max(170,width*.55):width*.36,compact?250:300);
+  const toolbarWidth=Math.max(148,2*minTap+6,Math.min(228,width*.55,width-margin-idealHeroWidth-gap-inset));
+  const toolbar=rect(x+width-inset-toolbarWidth,y+Math.min(48,Math.max(6,height*.07)),toolbarWidth,Math.max(48,minTap));
+  const heroW=Math.min(idealHeroWidth,Math.max(1,toolbar.x-heroX-gap));
+  return {heroX,heroY,heroW,toolbar,compact,vertical,margin,minTap};
+}
 // Estimate line breaks before rasterising. The actual Egret atlas bounds
 // below place and fit every drawn line, including fallback fonts and stroke.
 function width(text,size){

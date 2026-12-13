@@ -5,6 +5,9 @@ import { hasPropSurface, propSurfaceGeometry } from './prop-surface.mjs';
 import { loadModelPack } from './model-pack.mjs';
 import { assetDeadline } from './asset-deadline.mjs';
 
+// The quantized colour channel has 256 inputs. Cache the same Float32 result used by the vertex format.
+const linearColor = Float32Array.from({ length: 256 }, (_, value) => Math.pow(value / 255, 2.2));
+
 /** Read scene geometry and the stock body of any character unavailable as a GLB. */
 export async function loadModels(assets, level = 'high', replacementBodies, signal) {
   const { index, skip, spans } = await loadModelPack(assets, level, replacementBodies, signal);
@@ -31,7 +34,7 @@ export async function loadModels(assets, level = 'high', replacementBodies, sign
     for (let i = 0; i < n * 3; i++) {
       positions[i] = info.lo[i % 3] + (steps[i] / 65535) * info.size[i % 3];
       normals[i] = normal[i] / 127;
-      colors[i] = Math.pow(colour[i] / 255, 2.2);
+      colors[i] = linearColor[colour[i]];
     }
     // A stable place for fine pattern to be drawn from: the sculpted position seen a little from the side,
     // with what the point is made of carried in the whole part of the first number.
