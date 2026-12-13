@@ -95,3 +95,72 @@ test('a partial or interrupted stream releases temporary geometry without touchi
   assert.ok(previews.every(n => n.geometry.isDisposed && !n.parent));
   assert.ok(!meshes.plain.material.isDisposed);
 });
+
+const { deferModelShadows, prepareModelShadows, prepareLargeShadow } = await import('../src/model-shadows.mjs');
+const { shadowLattice } = await import('../src/shadow-lattice.mjs');
+
+async function stagedRack(t) {
+  const role = 'pipe-rack', spec = manifest[role];
+  const asset = await loadGltf3D(await readFile(new URL(spec.file, directory)), {
+    decodeImage: async () => ({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) }),
+  });
+  t.after(() => asset.dispose());
+  const model = { ...describeModel(asset.scene, spec), name: role };
+  const rooms = [], { scene } = build({}, rooms);
+  t.after(() => rooms.forEach(slot => slot.dispose()));
+  const slot = rooms.find(item => item.role === role);
+  const preview = scene.children.find(m => m.name === 'Room preview / ' + role);
+  const staged = deferModelShadows(() => slot.mountPrepared(model, (group, commit) => ({group, commit})));
+  return { model, preview, slot, ...staged, scene };
+}
+
+test('a worker can finish a large room offstage with identical depth and intact source arrays', async t => {
+  const {group, commit, preview, scene} = await stagedRack(t);
+  const other = await stagedRack(t);
+  const source = group.children[0].geometry;
+  const expectedPositions = source.getAttribute('position').data.slice(), expectedIndices = source.index.data.slice();
+  let terminated = 0;
+  const finish = await prepareLargeShadow(group, new AbortController().signal, () => ({
+    terminate() { terminated++; },
+    postMessage(data, transfer) {
+      this.onmessage({data: shadowLattice(structuredClone(data, {transfer}))});
+    },
+  }));
+  assert.equal(terminated, 1);
+  assert.equal(preview.parent, scene);
+  assert.deepEqual(source.getAttribute('position').data, expectedPositions);
+  assert.deepEqual(source.index.data, expectedIndices);
+  assert.ok(finish());
+  prepareModelShadows(group);
+  prepareModelShadows(other.group);
+  const [node] = commit();
+  assert.equal(preview.parent, undefined);
+  assert.equal(node.parent, scene);
+  const depth = node.children[0].geometry;
+  const reference = other.commit()[0].children[0].geometry;
+  assert.ok(depth.drawCount < source.drawCount);
+  assert.deepEqual(depth.index.data, reference.index.data);
+  assert.deepEqual(depth.getAttribute('position').data, reference.getAttribute('position').data);
+});
+
+test('blocked shadow workers fall back and an aborted room never replaces a disposed preview', async t => {
+  const {group, slot, commit, preview} = await stagedRack(t);
+  const controller = new AbortController();
+  let terminated = 0;
+  const work = prepareLargeShadow(group, controller.signal, () => ({
+    terminate() { terminated++; }, postMessage() {},
+  }));
+  controller.abort();
+  assert.equal(await work, undefined);
+  assert.equal(terminated, 1);
+  slot.dispose();
+  assert.deepEqual(commit(), []);
+  assert.ok(preview.geometry.isDisposed);
+  const fallback = await stagedRack(t);
+  assert.equal(await prepareLargeShadow(fallback.group, new AbortController().signal,
+    () => { throw Error('blocked'); }), undefined);
+  prepareModelShadows(fallback.group);
+  const [mesh] = fallback.commit();
+  assert.ok(mesh.children[0].visible);
+  assert.ok(mesh.children[0].geometry.drawCount < mesh.geometry.drawCount);
+});

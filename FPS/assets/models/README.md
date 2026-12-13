@@ -37,7 +37,7 @@ node --test test/asset-models.test.mjs
 
 ## Distant station detail · 远景静态物体
 
-[`../station.lod`](../station.lod) contains only alternate triangle indices for 32 assembled layouts across 26 scene names. The 2,471,270-byte pack reuses the installed vertex attributes, UVs and materials. Every index stream is checked against the shape of the final in-game geometry, including cropped and repeated panels. An unavailable pack or an unrecognised layout leaves the complete geometry in use. The pack does not replace characters, animated objects or gameplay geometry.
+[`../station.lod`](../station.lod) contains only alternate triangle indices for 32 assembled layouts across 26 scene names. The 2,140,545-byte pack reuses the installed vertex attributes, UVs and materials. Every index stream is checked against the shape of the final in-game geometry, including cropped and repeated panels. An unavailable pack or an unrecognised layout leaves the complete geometry in use. The pack does not replace characters, animated objects or gameplay geometry.
 
 Rebuild from `FPS` with the following offline dependencies in a separate module directory. The game and its tests only use the vendored Egret decoder.
 
@@ -51,4 +51,4 @@ The offline tool locks panel borders, preserves UV splits and weights normal and
 
 The file begins with `CLD1`, a little-endian unsigned 32-bit JSON length, the space-padded UTF-8 JSON directory and then contiguous Meshopt triangle streams. Offsets refer to the start of those streams. The layout hash covers the original position and index arrays. Regenerate the pack whenever source mesh layouts or the station assembly change.
 
-远景包仅含 32 种组装后布局的三角索引，共 2,471,270 字节。近景保留完整模型，远景复用同一组顶点、UV 和材质。离线简化保留裁切边界，按正反方向采样表面距离并留出 20% 余量。运行时按投影误差决定是否切换。加载失败或布局校验不符时继续使用完整模型。修改场景拼接或网格布局后请重新生成该包。
+远景包仅含 32 种组装后布局的三角索引，共 2,140,545 字节。近景保留完整模型，远景复用同一组顶点、UV 和材质。离线简化保留裁切边界，按正反方向采样表面距离并留出 20% 余量。运行时按投影误差决定是否切换。加载失败或布局校验不符时继续使用完整模型。修改场景拼接或网格布局后请重新生成该包。

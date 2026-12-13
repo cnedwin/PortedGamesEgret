@@ -27,3 +27,45 @@ test('disposal cancels an outstanding post-draw sample',async()=>{
  await Promise.resolve();
  assert.equal(stats.drawCalls,0);
 });
+
+test('optional traces use sparse geometry samples and stop collecting on request',async()=>{
+  let reads=0;
+  const renderer={info:{drawCalls:5,triangles:70},get geometryMemory(){
+    reads++;return {totalBytes:9000,sharedVertexBytes:4000};
+  }};
+  const stats=createNativeStats(renderer);
+  async function update(){
+    stats.begin();stats.end(0);await Promise.resolve();
+  }
+  await update();
+  assert.equal(reads,0);
+  stats.startTrace({capacity:60});
+  await update();
+  stats.observeFrame({updateMs:5,prepareMs:2,renderMs:1,preparation:{cacheHits:7}});
+  for(let i=0;i<34;i++)await update();
+  const report=stats.stopTrace();
+  assert.equal(report.frames.length,34);
+  assert.equal(report.peakGeometryBytes,9000);
+  assert.equal(report.frames[0].updateMs,5);
+  assert.equal(report.frames[0].overlayMs,3);
+  assert.equal(report.frames[0].cacheHits,7);
+  assert.equal(report.frames[1].overlayMs,undefined);
+  assert.equal(report.frames[0].sharedVertexBytes,4000);
+  assert.equal(report.frames[1].geometryBytes,undefined);
+  assert.equal(report.frames[0].gpuMs,null);
+  await update();
+  assert.equal(reads,2);
+  stats.dispose();
+  assert.equal(stats.stopTrace(),undefined);
+});
+
+test('WebGPU traces take only geometry from the renderer memory breakdown',async()=>{
+  const renderer={info:{drawCalls:2,triangles:60},memory:{bytes:99999,byCategory:{geometry:{bytes:12345}}}};
+  const stats=createNativeStats(renderer);
+  stats.startTrace();
+  for(let i=0;i<2;i++){stats.begin();stats.end(0);await Promise.resolve();}
+  const report=stats.stopTrace();
+  assert.equal(report.peakGeometryBytes,12345);
+  assert.equal(report.frames[0].sharedVertexBytes,undefined);
+  stats.dispose();
+});

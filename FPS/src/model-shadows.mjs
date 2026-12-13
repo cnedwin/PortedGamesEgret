@@ -1,3 +1,4 @@
+import { shadowLattice } from './shadow-lattice.mjs';
 import { registerMirrorCaster, registerMirrorIndex } from './mirror-detail.mjs';
 import {
   Attribute3D, Geometry3D, InstancedMesh3D, Mesh3D, createUnlitMaterial3D,
@@ -25,66 +26,18 @@ let deferring = false, revision = 0;
 // changes. The explicit per-mount shadow:'full' option does the same.
 const fullDepth = globalThis.location && new URL(globalThis.location.href).searchParams.get('modelShadows') === 'full';
 
-function reduce(source, cells) {
-  const gridSize = (cells + 1) ** 3;
-  const attribute = source.getAttribute('position'), positions = attribute.data;
-  const count = attribute.count, bounds = source.boundingBox;
-  const span = Math.max(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2]);
-  const cell = span / cells;
-  if (!(cell > 0) || attribute.itemSize !== 3) return source;
-  // At most 33³ cells, so even one-based group indices fit into 16 bits.
-  // Preserve the original double-precision sums, in first-occurrence order.
-  const groups = new Uint16Array(gridSize), vertex = new Uint16Array(count);
-  const clusters = [];
-  for (let i = 0; i < count; i++) {
-    const offset = i * 3, x = positions[offset], y = positions[offset + 1], z = positions[offset + 2];
-    const gx = Math.min(cells, Math.floor((x - bounds[0]) / cell));
-    const gy = Math.min(cells, Math.floor((y - bounds[1]) / cell));
-    const gz = Math.min(cells, Math.floor((z - bounds[2]) / cell));
-    const key = gx + (cells + 1) * (gy + (cells + 1) * gz);
-    if (!groups[key]) groups[key] = clusters.push([0, 0, 0, 0, 0, i]);
-    const index = groups[key] - 1;
-    const cluster = clusters[index];
-    cluster[0] += x; cluster[1] += y; cluster[2] += z; cluster[3]++;
-    // Keep the source's six outer planes so broad contact/silhouette extents
-    // cannot shrink just because a bevel shares a vertex cluster.
-    for (let axis = 0; axis < 3; axis++) {
-      if (positions[offset + axis] === bounds[axis]) cluster[4] |= 1 << axis;
-      if (positions[offset + axis] === bounds[axis + 3]) cluster[4] |= 1 << (axis + 3);
-    }
-    vertex[i] = index;
-  }
-  const compact = new Float32Array(clusters.length * 3);
-  for (let i = 0; i < clusters.length; i++) {
-    const cluster = clusters[i];
-    for (let axis = 0; axis < 3; axis++) {
-      compact[i * 3 + axis] = cluster[4] & (1 << axis) ? bounds[axis]
-        : cluster[4] & (1 << (axis + 3)) ? bounds[axis + 3] : cluster[axis] / cluster[3];
-    }
-  }
-  const sourceIndex = source.index?.data, faces = [], seen = new Set();
-  const drawCount = source.drawCount;
-  const threshold = span ** 4 * 1e-20;
-  for (let i = 0; i < drawCount; i += 3) {
-    const a = vertex[sourceIndex ? sourceIndex[i] : i];
-    const b = vertex[sourceIndex ? sourceIndex[i + 1] : i + 1];
-    const c = vertex[sourceIndex ? sourceIndex[i + 2] : i + 2];
-    if (a === b || b === c || c === a) continue;
-    const abx = compact[b * 3] - compact[a * 3], aby = compact[b * 3 + 1] - compact[a * 3 + 1], abz = compact[b * 3 + 2] - compact[a * 3 + 2];
-    const acx = compact[c * 3] - compact[a * 3], acy = compact[c * 3 + 1] - compact[a * 3 + 1], acz = compact[c * 3 + 2] - compact[a * 3 + 2];
-    const nx = aby * acz - abz * acy, ny = abz * acx - abx * acz, nz = abx * acy - aby * acx;
-    if (nx * nx + ny * ny + nz * nz <= threshold) continue;
-    // Each group index fits one 16-bit code unit. Preserve the first winding.
-    const lo = Math.min(a, b, c), hi = Math.max(a, b, c);
-    const key = String.fromCharCode(lo, a + b + c - lo - hi, hi);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    faces.push(a, b, c);
-  }
-  // Very small/open source parts remain valid depth casters too.
-  if (!faces.length || faces.length >= drawCount) return source;
+function latticeInput(source, cells) {
+  const attribute = source.getAttribute('position');
+  if (attribute.itemSize !== 3) return null;
+  return { positions: attribute.data, bounds: source.boundingBox, sourceIndex: source.index?.data,
+    drawCount: source.drawCount, cells };
+}
+
+function materialize(source, result) {
+  if (!result) return source;
+  const { compact, faces, representatives } = result;
   const depth = new Geometry3D().setAttribute('position', new Attribute3D(compact, 3)).setIndex(faces);
-  registerMirrorIndex(source, depth, clusters, faces);
+  registerMirrorIndex(source, depth, representatives, faces);
   return depth;
 }
 
@@ -104,7 +57,10 @@ function entry(source) {
 }
 
 function depthGeometry(source, item, cells) {
-  if (!item.levels.has(cells)) item.levels.set(cells, reduce(source, cells));
+  if (!item.levels.has(cells)) {
+    const data = latticeInput(source, cells);
+    item.levels.set(cells, materialize(source, data && shadowLattice(data)));
+  }
   return item.levels.get(cells);
 }
 
@@ -169,4 +125,59 @@ export function addModelShadow(mesh, shadow = true) {
   mesh.castShadow = false;
   mesh.addChild(proxy);
   return proxy;
+}
+
+// A single dense room mesh can monopolize a whole frame even if the stream
+// admits only one task. Keep its preview in the scene until the depth and
+// reflection meshes are both ready. Other meshes use the regular cached path.
+const WORKER_VERTICES = 50000;
+export function canOffloadShadow(model) {
+  return !fullDepth && typeof SHADOW_WORKER !== 'undefined' && typeof Worker === 'function' &&
+    model.meshes.some(m => m.geometry.vertexCount >= WORKER_VERTICES);
+}
+
+export function prepareLargeShadow(group, signal, spawn = () =>
+    new Worker(new URL(SHADOW_WORKER, import.meta.url), {type:'module'})) {
+  let job;
+  group.traverse(node => {
+    const candidate = pending.get(node);
+    if (candidate && !candidate.source.isDisposed &&
+        candidate.source.vertexCount >= WORKER_VERTICES && !cache.get(candidate.source).levels.has(candidate.cells))
+      job = candidate;
+  });
+  if (!job || signal.aborted) return;
+  const {source, cells} = job;
+  const data = latticeInput(source, cells);
+  if (!data) return;
+  return new Promise(resolve => {
+    let worker, timer;
+    const finish = value => {
+      signal.removeEventListener('abort', cancel);
+      clearTimeout(timer);
+      worker?.terminate();
+      resolve(value);
+    };
+    const cancel = () => finish();
+    try {
+      worker = spawn();
+      signal.addEventListener('abort', cancel, {once:true});
+      timer = setTimeout(cancel, 4000);
+      worker.onerror = event => { event.preventDefault(); cancel(); };
+      worker.onmessageerror = cancel;
+      // Only install geometry on the next scheduled upload. A timed-out or
+      // cancelled worker must never mutate a later scene or revive an asset.
+      worker.onmessage = ({data: result}) => finish(() => {
+        const item = cache.get(source);
+        if (signal.aborted || source.isDisposed || !item || item.levels.has(cells)) return false;
+        item.levels.set(cells, materialize(source, result));
+        return true;
+      });
+      // Never transfer a GLB view or its backing store out of the scene.
+      data.positions = data.positions.slice();
+      data.sourceIndex = data.sourceIndex?.slice();
+      const buffers = [data.positions.buffer];
+      if (data.sourceIndex) buffers.push(data.sourceIndex.buffer);
+      worker.postMessage(data, buffers);
+    } catch { cancel(); }
+  });
 }

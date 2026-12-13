@@ -70,9 +70,9 @@ node --test                       # 规则测试 · tests of the rules
 node tools/headless.mjs 5 1       # 让代打玩家打 5 局，种子从 1 开始 · five runs by the stand-in player, seeds from 1
 ```
 
-发布版使用带内容指纹的模块和独立纹理生成线程。开发时打开 `/FPS/?source=1` 直接加载源码。修改代码、引擎副本、模型或远景索引后，在仓库根目录执行以下命令。提交时一起保留 `index.html`、`src/art-revision.mjs` 和 `bundle/`，引擎检查会核对它们和源文件的哈希。模型及远景索引的生成方法见[美术资源说明](assets/models/README.md)。
+发布版使用带内容指纹的模块。纹理生成和大型室内模型的阴影网格计算各用独立的短期工作线程，失败时回退到主线程执行同一算法。开发时打开 `/FPS/?source=1` 直接加载源码。修改代码、引擎副本、模型或远景索引后，在仓库根目录执行以下命令。提交时一起保留 `index.html`、`src/art-revision.mjs` 和 `bundle/`，引擎检查会核对它们和源文件的哈希。模型及远景索引的生成方法见[美术资源说明](assets/models/README.md)。
 
-Published builds use content-addressed modules and a worker for surface generation. Use `/FPS/?source=1` to test unbundled code. Run these commands from the repository root after changing code, engine, models or distance indices. Commit the entry page, generated art revision and bundle together.
+Published builds use content-addressed modules and short-lived workers for surface textures and dense room shadow meshes. Blocked workers fall back to the same algorithms on the main thread. Use `/FPS/?source=1` to test unbundled code. Run these commands from the repository root after changing code, engine, models or distance indices. Commit the entry page, generated art revision and bundle together.
 
 ```sh
 npm install --ignore-scripts --package-lock=false --no-save esbuild@0.28.2
@@ -84,6 +84,10 @@ node --test FPS/test/*.test.mjs
 进入页面后可以先在原生简报里调整画质、语言和触屏选项。首批 33 个 GLB 和首帧预热完成后可点“部署”，另 8 个文件随后加载。浏览器允许存储且支持安全摘要时，白鹭会按内容指纹复用模型。调试时可在 `window.__cutoff` 中查看 `boot.ui`（菜单创建）、`boot.ready`（允许部署）、`stream.finished`（后台阶段结束）、`stream.fallback`（未成功替换的模型）和 `transport`（缓存命中与下载）。时间戳单位为毫秒，从导航开始计算。
 
 The native briefing accepts settings changes while loading. Deployment requires 33 GLBs and first-view warmup. Eight more files load in the background. The browser can reuse verified model bytes across visits. Check `window.__cutoff.boot`, `stream` and `transport` to distinguish menu creation, deployment readiness, late assets and cache hits.
+
+场景按出生点到各组摆设的距离安排后台任务。`stream.shadowWorker` 为真表示采用了线程返回的网格。`stream.maxLaunchMs` 记录最慢单步的主线程同步耗时，包含场景挂载，不代表 GPU 时间。主视图只剔除完全越出视锥或被实墙遮住的物体。阴影会额外检查投影能否落进视野。导航仍使用原来的半米网格，空地合并后由白鹭生成路径，绕障路线可能改变。
+
+Background work starts with props near the deployment point. A true `stream.shadowWorker` identifies a worker result used by the scene. `stream.maxLaunchMs` measures the longest synchronous step on the main thread, including any scene edits. Colour culling uses complete bounds against the frustum and solid walls. The shadow pass checks the projected receiver area separately. Open cells merge within the original half-metre walking grid, so routes around obstacles may change.
 
 地址栏选项 · URL options
 
@@ -102,6 +106,11 @@ The native briefing accepts settings changes while loading. Deployment requires 
 | `?lod=0` | 对比远景细节，保留完整三角网格 · disable the optional distance indices |
 | `?art=original` | 以程序模型作画面对照 · use procedural models for visual comparisons |
 | `?stats=1` | 显示帧率、各阶段耗时、绘制次数与三角形数 · show the frame rate, the time each part of a frame takes, draw calls and triangles |
+| `?trace=1` | 采集最近 1,800 个更新间隔、2D 提交耗时、缓存命中和每 30 帧一次的几何缓冲读数 · record 1,800 update intervals, overlay submission and cache metrics, sampling geometry every 30 frames |
+
+调用 `__cutoff.stats.stopTrace()` 停止并读取报告。调用 `__cutoff.stats.startTrace({capacity:1800,slowMs:50})` 可重复采集。计时包含 CPU 与等待时间，GPU 未实测的字段保留为空。
+
+Use `__cutoff.stats.stopTrace()` to finish and read the report. Start another capture with `__cutoff.stats.startTrace({capacity:1800,slowMs:50})`. Frame intervals include CPU work and waits. Unobserved GPU timings remain null.
 
 ## 许可 · License
 
@@ -129,7 +138,10 @@ The game uses Egret World3D and draws with WebGL2 by default; add `?backend=webg
 | 按表面合并成少量网格，世界尺度纹理坐标 · merged into a few meshes per surface, with world-scale texture coordinates | 场景 · Scenery | `src/scenery.mjs` |
 | 程序生成的颜色贴图与法线贴图，`createStandardMaterial3D` · generated colour and normal maps | 表面 · Surfaces | `src/scenery.mjs` |
 | `createCustomShader3D` 片元钩子，按世界坐标计算 · fragment hook, worked out from world position | 风化：雨痕、墙脚积尘、地面污渍 · Weathering: rain streaks, dirt at the foot of walls, stains on the ground | `src/grime.mjs` |
-| `PlanarReflection3D` + 材质的 `reflectionMap` · the material's `reflectionMap` | 湿地面倒影 · The wet ground's mirror image | `src/view.mjs` |
+| `loadGltfFromUrl3D` + `createRegionStream3D` | 复用已校验的模型字节，分帧解码和挂载 · direct model bytes, scheduled decoding and mounting | `src/art-transport.mjs`, `src/room-stream.mjs` |
+| `createFrameTrace3D` + `geometryMemory` | 帧耗时与几何显存采样 · frame timing and geometry sampling | `src/native-stats.mjs` |
+| `createGlyphFont` + `createBitmapText` | 复用方位与距离数字字形 · shared glyphs for headings and distances | `src/ui/hud-counters.mjs` |
+| `PlanarReflection3D.prepareDraw` + 材质的 `reflectionMap` · the material's `reflectionMap` | 湿地面倒影 · The wet ground's mirror image | `src/view.mjs` |
 | `createCustomShader3D` 法线钩子 · normal hook | 雨滴涟漪 · Rings where raindrops land | `src/grime.mjs` |
 | `createCustomShader3D` 片元钩子 · fragment hook | 掉漆与锈蚀 · Chipped paint and rust | `src/grime.mjs` |
 | 后期处理的景深、饱和度、暗角 · post-processing depth of field, saturation, vignette | 景深与受伤时的画面 · Depth of field and the picture when hurt | `src/main.mjs` |
@@ -160,6 +172,8 @@ The game uses Egret World3D and draws with WebGL2 by default; add `?backend=webg
 Characters, weapon visuals and station props use Tripo GLB assets simplified, texture-compressed and fitted to the game's attachment points. Egret loads the embedded materials and draws repeated props as instances. The game drives character joints, reloads, terminal interactions and extraction. Gunfire uses different real-time reverbs in the valley and powerhouse, while a step sequencer brings in bass and drums as enemies close in.
 
 ## 已验证 · Verified
+
+- 2026-12-13 · 原生小地图将地物和动态标记合并进一个带圆边覆盖纹理的网格，保留矢量回退。固定按钮文字和触控范围随布局调整。阴影按区域剔除，湿地倒影沿用实墙遮挡，主画面、阴影和倒影的画质设置不变。真机仍未稳定在 30 FPS，详见[逐帧记录](QUALITY.md)。 · A native minimap mesh combines footprints and moving markers with a vector fallback. Touch captions and hit bounds follow layout changes. Shadow cells and reflected-view occlusion reduce submitted geometry at the same quality settings. The iPhone run still falls short of a steady 30 FPS.
 
 - 2026-12-13 · 白鹭 7.2.4。在 Edge Metal 验证桌面键鼠、手机尺寸触摸、旋转、暂停恢复和美术资源加载失败后的重试。在 iPhone Safari 真机核验部署、背包和游戏画面。详见[品质记录](QUALITY.md)。 · Egret 7.2.4 regression checks include Edge Metal keyboard, mouse, touch profiles, rotation, pause and retry, plus physical iPhone Safari deployment and inventory.
 
@@ -235,8 +249,8 @@ Characters, weapon visuals and station props use Tripo GLB assets simplified, te
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cd18d281cc5167af27f341c060a6b001edb7a5da`（v7.2.4），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `1c41ce58eeb4d1c4c590109fa42fc23d307b05bb`（7.2.4 发布后的主线，PR #818），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cd18d281cc5167af27f341c060a6b001edb7a5da` (v7.2.4), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `1c41ce58eeb4d1c4c590109fa42fc23d307b05bb` (main after 7.2.4, PR #818), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
 
 入口 · Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/webgpu/world3d`, `@egret/engine/web/kit`, `@egret/engine/play`, `@egret/engine/kit`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/ui/testing`, `@egret/engine/web/semantics`, `@egret/engine/web/audio`, `@egret/engine/input`, `@egret/engine/web/hover`, `@egret/engine/web/view`.

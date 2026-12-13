@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-26 个游戏、302 条笔记：未解决 77，部分解决 26，游戏侧绕过 19，已写入文档 43，已解决 137。
+26 个游戏、302 条笔记：未解决 76，部分解决 26，游戏侧绕过 19，已写入文档 43，已解决 138。
 
-302 notes from 26 games: 77 open, 26 partly resolved, 19 worked around in the game, 43 documented, 137 resolved.
+302 notes from 26 games: 76 open, 26 partly resolved, 19 worked around in the game, 43 documented, 138 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -84,7 +84,6 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `physics2d-joints-ropes` | MechanismCity#1 关节、绳索和旋转 · Joints, ropes and rotation | 部分解决 · partly |
 | `physics2d-truss-joints` | LubanBridge#1 距离关节连成桁架又软又偏，也读不到杆件受了多大的力 · Distance joints chained into a truss are soft and lopsided, and give no member force | 未解决 · open |
 | `play-existing-browser-game-views` | FengshenChronicle#3 RPG 面板接入现有浏览器场景 · Attaching RPG panels to an existing browser game | 未解决 · open |
-| `play-frame-timing-forwarding` | FPS#16 Play 未公开实际帧循环时序回调 · Play does not expose the active loop timing callback | 未解决 · open |
 | `play-gamepad-raw-channels` | JY#6 Play 手柄快照没有完整模拟通道 · Play controller snapshot lacks some raw channels | 部分解决 · partly |
 | `play-gesture-session` | FivePhases#4 Play 手势入口未覆盖棋盘按下即预览的完整会话 · High-level Play gestures omit the whole press-to-preview session | 未解决 · open |
 | `play-hints-wrapping` | NezhaSea#12 提示换行、首领入场与启动失败 · Hint wrapping, Boss entry and boot recovery | 未解决 · open |
@@ -148,7 +147,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `cd18d28` |
 | [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `cd18d28` |
 | [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 10 | 9 | 0 | 0 | 0 | 1 | 0 | `cd18d28` |
-| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 3 | 3 | 0 | 2 | 9 | 0 | `cd18d28` |
+| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 2 | 3 | 0 | 2 | 10 | 0 | `1c41ce5` |
 | [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `cd18d28` |
 | [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `cd18d28` |
 | [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `cd18d28` |

@@ -25,12 +25,14 @@ import { addModel } from './asset-models.mjs?v=20261128-tripo-scene';
 import { createBuilder, orient, rgb } from './build.mjs';
 import { ENEMY_BODY, MISSION, PLAYER } from './data.mjs';
 import { createGun } from './gun.mjs';
+import { RAIN_DROPS, updateRainStream } from './station-weather.mjs';
 import { setRain } from './grime.mjs';
 import { BOXES, PLACES } from './level.mjs';
 import { scenerySteps } from './scenery.mjs?v=20261128-tripo-scene';
 import { createMirrorDetail } from './mirror-detail.mjs';
 import { cullStationShadows } from './shadow-volumes.mjs';
 import { cullStationBatches } from './static-batches.mjs';
+import { createStationObjectCuller } from './station-objects.mjs';
 import { createSoldierFactory } from './soldier.mjs';
 import { createSupplyCrateBodyGeometry, createSupplyCrateInteriorGeometry } from './supply-crate-art.mjs';
 import { canvasTexture, createSurfaces, dotTexture, skyTexture } from './textures.mjs';
@@ -115,47 +117,18 @@ export function* viewSteps(scene, camera, options = {}) {
   };
   view.setReflections(true);
   /** Draw the mirror image; call once a frame before the scene is drawn. */
-  const withMirrorDetail = createMirrorDetail(scene);
+  mirror.prepareDraw = createMirrorDetail(scene);
   view.renderReflection = (renderer) => {
-    if (mirrorOn) withMirrorDetail(() => mirror.render(renderer, scene, camera, GROUND, wet.meshes));
+    if (mirrorOn) mirror.render(renderer, scene, camera, GROUND, wet.meshes);
   };
-  const DROPS = 420,
-    RAIN_BOX = 24,
-    RAIN_HEIGHT = 13;
   const rain = new InstancedMesh3D(
     createBoxGeometry3D({ width: 1, height: 1, depth: 1 }),
     createUnlitMaterial3D({ color: 0xc9d4de, opacity: 0.2, alphaMode: 'blend', depthWrite: false, fog: false }),
-    DROPS,
+    RAIN_DROPS,
   );
   rain.frustumCulled = false;
   rain.layers = DETAIL;
   scene.addChild(rain);
-  const drops = Array.from({ length: DROPS }, (_, i) => ({
-    x: ((i * 7919) % 1000) / 1000,
-    z: ((i * 104729) % 1000) / 1000,
-    phase: ((i * 31337) % 1000) / 1000,
-    speed: 11 + (i % 7),
-  }));
-  const dropAt = [0, 0, 0],
-    dropSize = [0.005, 0.6, 0.005],
-    wrap = (v, around) => around + ((((v - around) % RAIN_BOX) + RAIN_BOX * 1.5) % RAIN_BOX) - RAIN_BOX / 2;
-  function updateRain(time, game) {
-    const cx = camera.position[0],
-      cy = camera.position[1],
-      cz = camera.position[2];
-    for (let i = 0; i < DROPS; i++) {
-      const drop = drops[i];
-      // Each streak keeps its place in the world and falls through a box that follows the camera.
-      dropAt[0] = wrap(drop.x * RAIN_BOX, cx);
-      dropAt[2] = wrap(drop.z * RAIN_BOX, cz);
-      dropAt[1] = cy - 4 + RAIN_HEIGHT - ((time * drop.speed + drop.phase * RAIN_HEIGHT) % RAIN_HEIGHT);
-      const hidden = dropAt[1] < 0.2 || game.isIndoors(dropAt[0], dropAt[2]);
-      rain.setTransformAt(i, dropAt, undefined, hidden ? 0.0001 : dropSize);
-    }
-    rain.count = DROPS;
-    setRain(time, 1);
-  }
-
   // Lamps. Indoors they carry the scene; outdoors they only warm the ground at dawn.
   // The renderer lights eight point lights fully and, with tiled lighting, the
   // rest by screen tile (each lamp has a range). Without tiling only the ones
@@ -264,6 +237,7 @@ export function* viewSteps(scene, camera, options = {}) {
   };
   // Retain only the 3D props. Terminals keep their interactive screens and
   // moving crate lids keep their pivots when the distant index stream changes.
+  const cullObject = createStationObjectCuller(camera, BOXES, sun, towers);
   const detailObjects = view.detailObjects = { terminals: [], crates: [] };
   const terminals = PLACES.terminals.map((place) => {
     const node = new Object3D();
@@ -288,6 +262,7 @@ export function* viewSteps(scene, camera, options = {}) {
     screen.setScale(terminalMount ? 0.202 * terminalMount.scale : 0.66, terminalMount ? 0.135 * terminalMount.scale : 0.42, 1);
     orient(screen, 0, terminalMount ? -0.25 : -0.18);
     node.addChild(screen);
+    cullObject(node);
     scene.addChild(node);
     const light = createPointLight3D({ color: 0x58e0ff, intensity: 1.1, range: 4.5 });
     light.setPosition(place.x - Math.sin(place.facing) * 0.4, 1.3, place.z - Math.cos(place.facing) * 0.4);
@@ -355,6 +330,7 @@ export function* viewSteps(scene, camera, options = {}) {
       interior.castShadow = false;
       interior.visible = false;
       node.addChild(interior);
+      cullObject(node);
       scene.addChild(node);
       return { crate, node, lid, interior, open: 0 };
     });
@@ -389,6 +365,7 @@ export function* viewSteps(scene, camera, options = {}) {
       let soldier = soldiers.get(enemy);
       if (!soldier) {
         soldier = createSoldier(enemy.kind);
+        cullObject(soldier.root);
         soldiers.set(enemy, soldier);
         scene.addChild(soldier.root);
       }
@@ -407,6 +384,12 @@ export function* viewSteps(scene, camera, options = {}) {
   // ---- effects -----------------------------------------------------------------------------
   const dot = dotTexture(),
     soft = dotTexture(32, 1);
+  // All the station emitters are permanent direct children, in draw order.
+  // Avoid rediscovering these nine on every tick through hundreds of meshes.
+  const particles = [];
+  view.updateParticles = dt => {
+    for (const emitter of particles) if (emitter.visible) emitter.update(dt);
+  };
   const emitter = (more) => {
     const node = createParticleEmitter3D({
       capacity: 300,
@@ -429,6 +412,7 @@ export function* viewSteps(scene, camera, options = {}) {
     });
     node.frustumCulled = false;
     scene.addChild(node);
+    particles.push(node);
     return node;
   };
   const dust = emitter({
@@ -1010,7 +994,8 @@ export function* viewSteps(scene, camera, options = {}) {
 
     updateLights(dt, camera.position[0], camera.position[2]);
     if (dt > 0) propWorld.step(Math.min(dt, 0.05));
-    updateRain(time, game);
+    updateRainStream(rain, camera.position, time, game);
+    setRain(time, 1);
     syncSoldiers(game, dt);
     updateTracers(dt);
 

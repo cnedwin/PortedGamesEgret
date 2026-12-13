@@ -5,19 +5,19 @@ const mirrors = new WeakMap(), casters = new WeakMap();
 // Wet asphalt is a rough, rippled reflector. It can use the depth lattice's
 // connectivity but not its averaged, untextured positions. Point each corner
 // back to an actual GLB vertex, retaining its normal, tangent and UV together.
-export function registerMirrorIndex(source, depth, clusters, faces) {
+export function registerMirrorIndex(source, depth, representatives, faces) {
   if (source.groups.length || source.drawCount < 12000 || faces.length * 2 > source.drawCount) return;
-  // Egret's WebGL vertex buffers belong to each Geometry3D. Reusing a full
-  // Attribute3D here would upload the entire mesh again for a sparse mirror.
+  // Keep this sparse pass compact. Mirror-only objects otherwise pull the
+  // full surface into GPU memory even if no colour pass has needed it.
   if (source.morphTargets.length) return;
   for (const attr of source.attributes.values()) if (attr.dynamic) return;
   const mirror = new Geometry3D();
-  const count = clusters.length;
+  const count = representatives.length;
   for (const [name, attr] of source.attributes) {
     const {data, itemSize, normalized} = attr;
     const packed = new data.constructor((count + 2) * itemSize);
     for (let i = 0; i < count; i++) {
-      const start = clusters[i][5] * itemSize;
+      const start = representatives[i] * itemSize;
       for (let k = 0; k < itemSize; k++) packed[i * itemSize + k] = data[start + k];
     }
     // Two unindexed corners keep the original box and culling sphere, even
@@ -59,17 +59,22 @@ export function createMirrorDetail(scene) {
     if (item.before) mesh.beforeRender = item.select;
     else mesh.geometry = mirror;
   }
-  return draw => {
+  function restore() {
+    while (used) {
+      const item = slots[--used];
+      item.mesh.beforeRender = item.before;
+      item.mesh.geometry = item.source;
+      item.mesh = item.mirror = item.source = item.before = undefined;
+    }
+  }
+  // Egret only requests a swap when the reflection target actually redraws.
+  return () => {
     try {
       scene.traverse(prepare);
-      return draw();
-    } finally {
-      while (used) {
-        const item = slots[--used];
-        item.mesh.beforeRender = item.before;
-        item.mesh.geometry = item.source;
-        item.mesh = item.mirror = item.source = item.before = undefined;
-      }
+      return restore;
+    } catch (error) {
+      restore();
+      throw error;
     }
   };
 }

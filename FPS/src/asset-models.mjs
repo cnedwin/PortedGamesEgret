@@ -154,7 +154,7 @@ export async function loadModels(loadGltf, {
   onPlan({start,background});
   let complete=0;
   onProgress({complete,total});
-  async function run(jobs,limit,{signal,deadline},onReady) {
+  async function run(jobs,limit,{signal,deadline},onReady,schedule) {
     let cursor=0;
     async function worker() {
       while(cursor<jobs.length){
@@ -167,7 +167,7 @@ export async function loadModels(loadGltf, {
         if(revision)url.searchParams.set('v',revision);
         let asset;
         try{
-          const pending=loadGltf(url,{signal,maxBytes:24*1024*1024}).then(value=>{
+          const pending=loadGltf(url,{signal,maxBytes:24*1024*1024,schedule}).then(value=>{
             if(signal.aborted){value.dispose();throw signal.reason;}
             acquired.push(value);
             return value;
@@ -182,7 +182,14 @@ export async function loadModels(loadGltf, {
             const model=describeModel(asset.scene,manifest[role]);
             for (const [name,section] of Object.entries(model.parts)) section.name=role+'/'+name;
             models[role]={...model,name:role};
-            if(onReady)await onReady(models[role]);
+            if(onReady){
+              const mount=()=>{
+                if(signal.aborted)throw signal.reason;
+                return onReady(models[role],signal,schedule);
+              };
+              if(schedule)await schedule('upload',mount);
+              else await mount();
+            }
           }catch(cause){
             delete models[role];
             failures[role]=String(cause?.message??cause);
@@ -197,9 +204,16 @@ export async function loadModels(loadGltf, {
   await run(start,concurrency,first);
   if (strict && Object.keys(failures).length) fail();
   let pending;
-  if(background.length)bundle.loadDeferred=(onReady=()=>{})=>{
+  if(background.length)bundle.loadDeferred=(onReady=()=>{},stream)=>{
     if(lifetime.signal.aborted)return Promise.resolve();
-    return pending??=run(background,2,phase(),onReady);
+    if(pending)return pending;
+    const wave=phase();
+    if(!stream)return pending=run(background,2,wave,onReady);
+    return pending=stream(background,(job,schedule)=>run([job],1,wave,onReady,schedule),wave.signal)
+      .then(()=>{
+        if(wave.signal.aborted)for(const {roles} of background)for(const role of roles)
+          if(!models[role])failures[role]??=String(wave.signal.reason);
+      });
   };
   return bundle;
 }

@@ -1,5 +1,6 @@
 import {Geometry3D, decodeMeshopt3D, mat4Multiply} from '@egret/engine/world3d';
-import {splitStationInstances} from './static-batches.mjs';
+import {splitStationInstances, stationColourBatch} from './static-batches.mjs';
+import {isStationColourMesh} from './station-objects.mjs';
 import {stationLayoutHash} from './asset-models.mjs?v=20261128-tripo-scene';
 
 // The original meshes always stay usable, including during a failed or slow fetch.
@@ -80,9 +81,9 @@ export function installStationDetail(batches,rows,canvas,objects){
       const focal=height*Math.abs(camera.projectionMatrix[5])/2;
       distance=camera.projectionKind==='perspective'?error*focal:0;
     }
-    function isFar(matrices,index){
+    function isFar(matrices,index,count=1){
       const limit=state[index] ? .95 : .75;
-      const useFar=distance>0&&farEnough(matrices,1,sphere,modelView,distance/limit,index);
+      const useFar=distance>0&&farEnough(matrices,count,sphere,modelView,distance/limit,index);
       state[index]=useFar;
       return useFar;
     }
@@ -107,7 +108,7 @@ export function installStationDetail(batches,rows,canvas,objects){
     props.length=0;
     function visit(roots,name){
       for(const root of roots)root.traverse(mesh=>{
-        if(mesh.kind==='mesh'&&!mesh.castShadow&&mesh.layers&&!mesh.isInstanced&&!mesh.material.isTransparent)
+        if(mesh.kind==='mesh'&&!mesh.castShadow&&isStationColourMesh(mesh)&&!mesh.isInstanced&&!mesh.material.isTransparent)
           install(mesh,name,props);
       });
     }
@@ -115,8 +116,19 @@ export function installStationDetail(batches,rows,canvas,objects){
     visit(objects.crates,'supply-crate');
   }
   try{
-    for(const mesh of batches)install(mesh,mesh.name,restore);
+    // Report source cells covered, even when many share two colour streams.
+    const targets=new Map();
+    for(const mesh of batches){
+      const colour=stationColourBatch(mesh);
+      targets.set(colour,(targets.get(colour)??0)+1);
+    }
+    let matched=0;
+    for(const [mesh,count] of targets){
+      const previous=restore.length;
+      install(mesh,mesh.name,restore);
+      if(restore.length!==previous)matched+=count;
+    }
     if(objects){objects.refresh=refresh;refresh();}
-    return {matched:restore.length,get objectCount(){return props.length;},dispose};
+    return {matched,get objectCount(){return props.length;},dispose};
   }catch(error){dispose();throw error;}
 }
