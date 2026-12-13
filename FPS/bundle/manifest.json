@@ -1,7 +1,7 @@
 {
   "engine": "cd18d281cc5167af27f341c060a6b001edb7a5da",
   "esbuild": "0.28.2",
-  "entry": "game-VDCLW4U2.mjs",
+  "entry": "game-QAHVLQSN.mjs",
   "workerFile": "surfaces-UH5KY343.mjs",
   "models": {
     "archive-shelf.glb": "0ceb64c0fad826aeb38fa86722baad539e14b3cf84696feceb6c7af7efea807d",
@@ -62,7 +62,7 @@
     "src/input.mjs": "ea0577ce26e378d59cb825634c4c55910e49eae4d5a14a30fcbef9283f36ef59",
     "src/level.mjs": "eb60febe3326464e7f400b171123b892613c1c537e7720520589aca258f0c35a",
     "src/main.mjs": "03f72bf351d504d71af00126bd3820c48232640ea321b0130f2d1ef060d88f6d",
-    "src/mirror-detail.mjs": "772cbc59ad3300f47a355f96afbc832645a34d50be8b2b13bd6d2af193179664",
+    "src/mirror-detail.mjs": "15837c97497ff02b2c9ae286f227574ae30212640410cbb2ce9c414038916765",
     "src/model-shadows.mjs": "4b84121f9b9652aacd32f042f04eeec956afb036564e03025c58217dd6941299",
     "src/music.mjs": "0b4d4005b13d80fc53c7b65b52a48f511f7edb3fdfe4e8f03a43692dccf95cd5",
     "src/native-settings.mjs": "e6d7af6f4bfcec355cc0ce3557ac7a0582842c79db53a994725379f17ff7e764",
@@ -480,7 +480,7 @@
     "chunk-YAAKPGZE.mjs": "4b5e1be870d0a1078ebfe9f7a9c11c9fb9c1179c13090ce2f894e1c77b6a2952",
     "chunk-7DSLQ3F6.mjs": "6874e771044f9c6e67ae8e053e7d319485679f2b6ab268dd1b3d8fb362f8b182",
     "chunk-4ZIJ6MNV.mjs": "4cfa97743d92627175f7ade14f509efcd1a23e472755080d98b9a164ba6a73af",
-    "game-VDCLW4U2.mjs": "444291e5443b98472b9aef1af562dfbf41ae285f3d2133692ac8cb318d1c9e88",
+    "game-QAHVLQSN.mjs": "ee8c0c0a9e188cb2140567c2a28a2cc9a4f2967513479abee80ad8f7ff3aa194",
     "chunk-FLMP35DK.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "chunk-V5XXRWJI.mjs": "69d27a65e3afcd992dde5aa88a370384351e54de389134cba12e57cf17640c16",
     "chunk-UPPOMWQS.mjs": "80a5e48d6e97886e88e797c794ec0fa8b214921e28286a661bcf5db0cec02984",
