@@ -1,5 +1,22 @@
 # 品质验收 · Quality — Operation Cutoff · 断流行动
 
+## 湿地倒影的顶点缓冲 · Mirror vertex storage（2026-12-13）
+
+白鹭 7.2.4 的 WebGL2 后端按几何体分配顶点缓冲。仅共享 JavaScript 顶点属性、替换索引时，倒影仍会上传一份完整属性。现在按相同的顶点选择顺序紧凑存放各通道，保留归一化方式、原始三角形、UV 和法线。额外两个不参与绘制的角点保持原包围盒和剔除范围不变。
+
+Edge Metal，932 × 320、DPR 1.5、高画质、种子 7，等待标题场景 43 项资源挂载完成。跟踪 3D 画布 WebGL2 的静态 ARRAY_BUFFER 分配与删除，按存活缓冲区合计上传数据字节。它不含索引、纹理或驱动开销，不能当作手机进程的总内存或帧率。
+
+| 开场场景 | 22290b9e | 顶点紧凑存放后 |
+| --- | ---: | ---: |
+| 默认高画质 | 404,731,448 | 253,009,672 |
+| 关闭倒影 | 251,525,640 | 251,525,640 |
+| 关闭远景索引 | 369,197,592 | 217,475,816 |
+| 同时关闭两项 | 215,991,784 | 215,991,784 |
+
+开启倒影时减少 151,721,776 字节（144.7 MiB），关闭倒影的两组对照保持一致。页面真正退出时清理 Play 和模型任务，浏览器保留页面时保留场景。可用 `?reflect=0` 和 `?lod=0` 分开核验。164 项游戏测试覆盖索引对应关系、整数通道、归一化标志、包围体、页面退出及取消。
+
+The static vertex buffer figures above come from live WebGL2 buffers in the opening view on Edge Metal. Compact mirror vertices keep the same indexed corners and culling bounds. The figures exclude indices, textures and driver allocations. They do not measure the phone process footprint.
+
 ## 第二轮 · 引擎对照、渲染和分阶段加载（2026-12-13）
 
 以 `221800a4` 的游戏源码和美术为基准，只替换白鹭引擎副本并重新打包。iPhone 15 Pro Max、Safari 横屏 932 × 320、高画质、种子 7，独立标签，进入出生点后每次采集约 8 秒。按实际顺序列出全部结果。

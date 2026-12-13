@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import '../vendor/node-register.mjs';
-const {createPerspectiveCamera3D,createDirectionalLight3D,createSpotLight3D,
+const {Attribute3D,Geometry3D,Mesh3D,createPerspectiveCamera3D,createDirectionalLight3D,createSpotLight3D,
   createBoxGeometry3D,createSphereGeometry3D,createStandardMaterial3D,
   Scene3D,InstancedMesh3D,RenderList3D}=await import('@egret/engine/world3d');
 const {addModelShadow,deferModelShadows,prepareModelShadows}=await import('../src/model-shadows.mjs');
 const {cullStationBatches,splitStationInstances}=await import('../src/static-batches.mjs');
 const {cullStationShadows,shadowTouchesView}=await import('../src/shadow-volumes.mjs');
-const {createMirrorDetail}=await import('../src/mirror-detail.mjs');
+const {createMirrorDetail,registerMirrorIndex,registerMirrorCaster}=await import('../src/mirror-detail.mjs');
 
 const lens=()=>createPerspectiveCamera3D({fov:90,aspect:1,near:.05,far:120});
 const sunAt=(x,y,z)=>{
@@ -73,7 +73,7 @@ test('a dense small batch gets a lighter shadow without changing a large copy sh
   assert.ok(small.geometry.isDisposed&&large.geometry.isDisposed);
 });
 
-test('the wet-ground pass borrows authored attributes, respects deferral and restores callbacks even when drawing fails',()=>{
+test('the wet-ground pass packs authored attributes, respects deferral and restores callbacks even when drawing fails',()=>{
   const scene=new Scene3D(),camera=lens(),list=new RenderList3D();
   const source=createSphereGeometry3D({widthSegments:112,heightSegments:72});
   const mesh=new InstancedMesh3D(source,createStandardMaterial3D(),2);
@@ -94,8 +94,10 @@ test('the wet-ground pass borrows authored attributes, respects deferral and res
     assert.equal(distant.geometry,reflection);
     assert.ok(reflection.drawCount<source.drawCount);
     assert.equal(reflection.drawCount,proxy.geometry.drawCount);
-    for(const [name,attr] of source.attributes)assert.equal(reflection.getAttribute(name),attr);
-    assert.ok(reflection.index.data.every(i=>i<source.vertexCount));
+    assert.ok(reflection.vertexCount<source.vertexCount);
+    assert.deepEqual(reflection.boundingBox,source.boundingBox);
+    assert.deepEqual(reflection.boundingSphere,source.boundingSphere);
+    assert.ok(reflection.index.data.every(i=>i<reflection.vertexCount-2));
     assert.equal(mesh.count,1);
     assert.equal(distant.count,1);
     throw Error('interrupted pass');
@@ -108,4 +110,33 @@ test('the wet-ground pass borrows authored attributes, respects deferral and res
   detach();
   source.dispose();
   assert.ok(reflection.isDisposed);
+});
+
+test('mirror triangles retain every authored corner including normalized integer channels',()=>{
+  const source=createSphereGeometry3D({widthSegments:112,heightSegments:72});
+  source.setAttribute('color',new Attribute3D(Uint8Array.from({length:source.vertexCount*4},(_,i)=>i%251),4,true));
+  const depth=new Geometry3D(),scene=new Scene3D(),mesh=new Mesh3D(source,createStandardMaterial3D());
+  const from=[7101,4200,1001,611],faces=[3,1,2,0,2,1];
+  registerMirrorIndex(source,depth,from.map(i=>[0,0,0,0,0,i]),faces);
+  registerMirrorCaster(mesh,{geometry:depth});scene.addChild(mesh);
+  const draw=createMirrorDetail(scene);
+  let mirror;
+  draw(()=>{
+    mirror=mesh.geometry;
+    assert.equal(mirror.vertexCount,from.length+2);
+    assert.deepEqual(mirror.boundingBox,source.boundingBox);
+    for(const [name,attr] of source.attributes){
+      const packed=mirror.getAttribute(name),n=attr.itemSize;
+      assert.equal(packed.normalized,attr.normalized);
+      assert.equal(packed.itemSize,n);
+      assert.equal(packed.data.constructor,attr.data.constructor);
+      for(let i=0;i<faces.length;i++){
+        const old=from[faces[i]]*n,current=mirror.index.data[i]*n;
+        assert.deepEqual(packed.data.subarray(current,current+n),attr.data.subarray(old,old+n));
+      }
+    }
+  });
+  assert.equal(mesh.geometry,source);
+  depth.dispose();assert(mirror.isDisposed);
+  source.dispose();
 });

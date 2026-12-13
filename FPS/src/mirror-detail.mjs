@@ -1,4 +1,4 @@
-import { Geometry3D } from '@egret/engine/world3d';
+import { Attribute3D, Geometry3D } from '@egret/engine/world3d';
 
 const mirrors = new WeakMap(), casters = new WeakMap();
 
@@ -7,12 +7,26 @@ const mirrors = new WeakMap(), casters = new WeakMap();
 // back to an actual GLB vertex, retaining its normal, tangent and UV together.
 export function registerMirrorIndex(source, depth, clusters, faces) {
   if (source.groups.length || source.drawCount < 12000 || faces.length * 2 > source.drawCount) return;
+  // Egret's WebGL vertex buffers belong to each Geometry3D. Reusing a full
+  // Attribute3D here would upload the entire mesh again for a sparse mirror.
+  if (source.morphTargets.length) return;
+  for (const attr of source.attributes.values()) if (attr.dynamic) return;
   const mirror = new Geometry3D();
-  for (const [name, attr] of source.attributes) mirror.setAttribute(name, attr);
-  const indices = source.vertexCount <= 65535 ? new Uint16Array(faces.length) : new Uint32Array(faces.length);
-  for (let i = 0; i < faces.length; i++) indices[i] = clusters[faces[i]][5];
-  mirror.setIndex(indices);
-  mirrors.set(depth, mirror);
+  const count = clusters.length;
+  for (const [name, attr] of source.attributes) {
+    const {data, itemSize, normalized} = attr;
+    const packed = new data.constructor((count + 2) * itemSize);
+    for (let i = 0; i < count; i++) {
+      const start = clusters[i][5] * itemSize;
+      for (let k = 0; k < itemSize; k++) packed[i * itemSize + k] = data[start + k];
+    }
+    // Two unindexed corners keep the original box and culling sphere, even
+    // when the chosen surface vertices do not include every extremum.
+    if (name === 'position') packed.set(source.boundingBox, count * 3);
+    mirror.setAttribute(name, new Attribute3D(packed, itemSize, normalized));
+  }
+  mirror.setIndex(faces);
+  mirrors.set(depth, {mirror, position: source.getAttribute('position')});
   depth.onDispose(() => mirror.dispose());
 }
 
@@ -30,8 +44,9 @@ export function createMirrorDetail(scene) {
     if (mesh.kind !== 'mesh') return;
     const proxy = casters.get(mesh) ?? casters.get(mesh.parent);
     if (!proxy || proxy === mesh) return;
-    const mirror = mirrors.get(proxy.geometry);
-    if (!mirror || mirror.isDisposed || mirror.getAttribute('position') !== mesh.geometry.getAttribute('position')) return;
+    const entry = mirrors.get(proxy.geometry);
+    if (!entry || entry.mirror.isDisposed || entry.position !== mesh.geometry.getAttribute('position')) return;
+    const {mirror} = entry;
     const item = slots[used] ??= { select(camera) {
       item.before.call(item.mesh, camera);
       item.mesh.geometry = item.mirror;
