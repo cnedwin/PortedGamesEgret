@@ -69,9 +69,9 @@ const saveSettings = (settings) => settingsSave.save(settings);
 
 // What each quality level means: drawing scale, shadow map, grass, ambient occlusion.
 const LEVELS = {
-  low: { ratio: 1, shadows: false, density: 0.35, ssao: false },
-  mid: { ratio: 1.25, shadows: 1024, density: 0.7, ssao: false },
-  high: { ratio: 1.75, shadows: 2048, density: 1, ssao: true }
+  low: { ratio: 1, shadows: false, density: 0.35, ssao: false, look: 'low' },
+  mid: { ratio: 1.25, shadows: 1024, density: 0.7, ssao: false, look: 'mid' },
+  high: { ratio: 1.75, shadows: 2048, density: 1, ssao: true, look: 'high' }
 };
 
 async function main() {
@@ -100,7 +100,7 @@ async function main() {
   const scene = new Scene3D(),
     camera = createPerspectiveCamera3D({ fov: 36, near: 0.5, far: 260 });
   scene.addChild(camera);
-  const updateLook = createSnowLook(renderer, level.ssao);
+  const updateLook = createSnowLook(renderer, level.ssao, level.look);
   // The engine now fixes the directional-shadow receiver on Windows WebGL2.
   // Keep a manual switch for an otherwise identical shadows-off diagnostic.
   const shadowDiagnostic = params.has('noshadows');
@@ -195,6 +195,8 @@ async function main() {
             }
           }
           await renderer.preparePrograms(programs);
+          // New figures share these buffers. Submit them in bounded background slices before the role can spawn.
+          await renderer.prepareGeometries(parts.map(part => part.geometry), { budgetMs: 2, maxPerSlice: 2, signal });
           // Give input and presentation a turn between role installations.
           await new Promise(page.nextFrame);
           signal.throwIfAborted();
@@ -625,9 +627,15 @@ async function main() {
       slowFor = game.slow > 0 ? 0.32 : 1;
       carry += dt * slowFor;
       events = [];
+      let aim = null;
+      if (!bot && carry >= STEP) {
+        const pointer = input.pointer;
+        if (pointer.seen) aim = view.ground(pointer.x, pointer.y);
+      }
       while (carry >= STEP) {
         carry -= STEP;
-        const record = bot ? bot(game) : input.sample(game.hero, input.pointer.seen ? view.ground(input.pointer.x, input.pointer.y) : null),
+        view.captureMotion(game);
+        const record = bot ? bot(game) : input.sample(game.hero, aim),
           asked = game.cine > 0 ? quiet() : record;
         if (game.choice && !bot) (asked.pick = pick), (pick = -1);
         for (const e of step(game, asked, STEP)) {
@@ -650,7 +658,8 @@ async function main() {
       }
     }
     stats.lap('rules');
-    view.update(game, events, mode === 'play' ? (active && !game.choice ? dt * slowFor : 0) : dt, clock);
+    const fraction = mode === 'play' && !status.hold ? carry / STEP : 1;
+    view.update(game, events, mode === 'play' ? (active && !game.choice ? dt * slowFor : 0) : dt, clock, fraction);
     stats.lap('view');
     if (active && hud.staged && game.cine <= 0 && !view.cine) {
       hud.stage(false);
@@ -693,6 +702,12 @@ async function main() {
   }
 
   try {
+    // Match the title camera and the first visible pose before selecting draws to link.
+    renderer.resizeToDisplaySize(displayScale());
+    camera.aspect = canvas.width / canvas.height;
+    camera.updateProjectionMatrix();
+    view.update(game, none, 0, clock);
+    titleCamera();
     await view.preparePrograms(renderer);
   } catch (cause) {
     renderFailed(cause);
@@ -727,6 +742,7 @@ async function main() {
         if (game.choice) asked.pick = 0;
         const events = step(game, asked, STEP).map((e) => ({ ...e }));
         events.forEach(onEvent);
+        view.captureMotion(game);
         view.update(game, events, STEP, clock);
         if (until?.(game, events)) return true;
       }

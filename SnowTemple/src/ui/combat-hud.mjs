@@ -9,6 +9,7 @@ import { GRADES, HERO, LOOT } from '../rules/tune.mjs';
 import { AFFIXES } from '../rules/yard.mjs';
 import { createCombatFont } from './combat-font.mjs';
 import { paintDeedIcon } from './combat-icons.mjs';
+import { combatHeaderLayout } from './kit.mjs';
 import { bindSnowAction, bindSnowStick, contactBounds } from './touch.mjs';
 
 export const DEED_NAMES={attack:'出枪',guard:'格挡（按住）',stars:'寒星',rain:'梨花枪雨',dodge:'闪避',glide:'踏雪（按住）',drink:'饮酒'};
@@ -273,9 +274,8 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
   }
 
   function layout(){
-    const {safe,screen,scale,touch,portrait}=host.metrics(),{x,y,width:w,height:h}=safe,right=x+w,bottom=y+h,
-      compact=h<450||w<560,vertical=portrait||h>w,margin=compact?10:16,minTap=Math.ceil(44/Math.max(.01,scale));
-    const heroW=Math.min(vertical?Math.max(170,w*.55):w*.36,compact?250:300),heroX=x+margin,heroY=y+margin,heroH=touch?86:136;
+    const metrics=host.metrics(),{safe,screen,scale,touch}=metrics,{x,y,width:w,height:h}=safe,right=x+w,bottom=y+h;
+    const {heroX,heroY,heroW,toolbar,compact,vertical,margin,minTap}=combatHeaderLayout(metrics),heroH=touch?86:136;
     const actualScreen=screen??{width:w,height:h},padLayout=combatPadLayout(safe,scale),bagAtTop=touch||vertical||w<650;
     geometry={safe,screen:actualScreen,scale,touch,portrait:vertical,padLayout,heroW,heroX,heroY,heroH,compact};
     hurtNode.scaleX=actualScreen.width;hurtNode.scaleY=actualScreen.height;
@@ -283,13 +283,20 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     const labelWidth=Math.min(64,Math.max(47,heroW*.25)),barX=labelWidth+5,barWidth=heroW-barX;
     statLabels.forEach((label,index)=>label.rect(0,index*15,labelWidth,14,12,'left'));
     heroHp.rect(barX,1,barWidth,13);heroSt.rect(barX,18,barWidth,9);heroWill.rect(barX,33,barWidth,7);
-    purse.rect(0,45,heroW,16,16,'left');const chipW=(heroW-8)/3;
-    for(let i=0;i<chips.length;i++){const c=chips[i];at(c.node,i*(chipW+4),64);c.back.rect(0,0,chipW,19);c.label.rect(2,0,chipW-4,19,12,'center');}
+    purse.rect(0,45,heroW,16,16,'left');
+    // English needs a little more space for Full gourd on touch screens.
+    const chipShares=touch&&locale.lang==='en'?[.30,.29,.41]:[1/3,1/3,1/3];
+    let chipX=0;
+    for(const [i,c] of chips.entries()){
+      const chipW=(heroW-8)*chipShares[i];
+      at(c.node,chipX,64);c.back.rect(0,0,chipW,19);c.label.rect(2,0,chipW-4,19,12,'center');
+      chipX+=chipW+4;
+    }
     lore.rect(0,89,heroW,46,13,'left',true);shown(lore.root,!touch);
     // Keep the game objective clear of both the hero bars and top-right tool
     // buttons. Narrow portrait uses a second line beneath the toolbar.
-    const toolW=Math.min(228,w*.55),toolBottom=y+Math.min(48,Math.max(6,h*.07))+48,
-      gapLeft=heroX+heroW+12,gapRight=right-toolW-16,gapW=gapRight-gapLeft,
+    const toolBottom=toolbar.y+toolbar.height,
+      gapLeft=heroX+heroW+12,gapRight=toolbar.x-8,gapW=gapRight-gapLeft,
       goalW=gapW>=115?Math.min(gapW,compact?190:360):Math.max(90,Math.min(190,w*.44)),
       goalX=gapW>=115?gapRight-goalW:right-margin-goalW,goalY=gapW>=115?y+margin:toolBottom+7;
     at(goalGroup,goalX,goalY);at(goalMark,0,7);

@@ -1,5 +1,39 @@
 # 品质验收 · Quality — Snow at the Mountain Temple · 风雪山神庙
 
+## 2026-12-13 性能、镜头与操作验收 · Performance, camera and controls
+
+引擎为白鹭 7.2.4（cd18d281），对照主干 221800a。角色位置和朝向在 60 Hz 规则步之间插值，新动作与位移跳变立即显示。摄影机减少一层滞后，鼠标投地射线每画面最多算一次。场景火星按时间发射，暂停时停止。启动时先按实际标题镜头准备可见着色程序，角色网格分小批上传。保留原战斗数值、判定、存档、场景与角色素材。
+
+Egret 7.2.4 (cd18d281) against base 221800a. The view interpolates positions and facing between 60 Hz simulation steps, with immediate action changes and teleport snaps. The camera uses one follow filter, the ground aim ray is calculated at most once per frame, and decorative sparks spawn on elapsed time and stop during pause. Startup prepares the programs visible to the title camera and uploads character geometry in small batches. Combat rules, hit tests, saves and assets are unchanged.
+
+灯光保留暖色轮廓，减轻近处青灰雾，交战时压暗画面边缘。高档使用五级辉光，中档四级，低档三级。保留 FXAA、各档原有阴影与反射和高档环境遮蔽。 / Warm lamp rims remain visible through thinner near-field haze, with a slightly darker combat vignette. High, medium and low settings use five, four and three bloom levels. FXAA, per-tier shadows and reflections, and high-tier ambient occlusion remain.
+
+| PC 实测 · Physical PC | 公开基线 · Public baseline | 候选 · Candidate |
+| --- | ---: | ---: |
+| 冷启动至标题可操作 · Cold navigation to title input | 7,007.9 ms | 2,523.6 ms |
+| 首次 3D 提交最长动画帧 · Longest initial World3D animation frame | 3,013.8 ms | 131.0 ms |
+| 启动最长 rAF 间隔 · Peak startup rAF interval | 3,012.8 ms | 170.8 ms |
+| 草料场最长 rAF 间隔 · Peak stockade rAF interval | 54.2 ms | 50.0 ms |
+| 陆谦战最长 rAF 间隔 · Peak Lu Qian rAF interval | 29.1 ms | 25.1 ms |
+
+同一台 RTX 5090 Laptop GPU，Windows Edge 159，ANGLE D3D11，1440 × 900，高画质与高模型，固定 seed 7。候选通过浏览器换入本次改动模块，其余资源同源。每版一次正常键鼠章节路线，均打完草料场和陆谦两阶段。候选另走过设置、存档、重战、草料场落败与加载重试。两版战斗 rAF p95 均约 4.3 ms，此值是浏览器回调间隔。冷启动端到端数据包含传输时间，绘图与计时分开进行。
+
+Same Windows PC, RTX 5090 Laptop GPU, Edge 159 with ANGLE D3D11, 1440 × 900, high quality and model tiers, seed 7. The candidate substituted only changed modules while using the same origin for other resources. One normal keyboard and mouse route per build through the stockade and both boss phases. Separate candidate acceptance covered settings, save, rematch, arena loss and loading recovery. Gameplay rAF p95 was about 4.3 ms in both runs. The callbacks do not measure GPU time. Cold navigation includes network variance. Captures were kept outside timing samples.
+
+基线诊断中，9 次首次绘制的程序状态检查各耗 244.5–427.2 ms，所记录纹理上传单次最高 7.1 ms。候选启动仍有约 169 ms 的资源处理长任务。 / On a separate baseline diagnostic, nine first-draw program status checks took 244.5–427.2 ms each, while the largest recorded texture upload took 7.1 ms. A resource-side startup task of about 169 ms remains in the candidate.
+
+| Fold7 同服务对照 · Same-server physical Fold7 | 基线 · Baseline | 候选 · Candidate |
+| --- | ---: | ---: |
+| 雪路／草料场／山门／陆谦同段采样绘制调用 · Sampled draws on road / stockade / gate / Lu Qian | 35 / 49 / 40 / 44 | 31 / 46 / 36 / 40 |
+| 各场景稳定窗口 rAF p95 · Stable-window rAF p95 | ≈16.7 ms | ≈16.7 ms |
+| 单次冷启动至标题可操作 · One cold title observation | 2,173 ms | 2,316 ms |
+
+三星 Galaxy Z Fold7（SM-F966U1、Adreno 830），Android 17 Chrome 158，外屏 411 × 813 CSS px，中画质与低模型，固定 seed 7。真机 Chrome 触控事件覆盖摇杆移出、格挡和闪避。阶段采样使用已有诊断入口，实际触控跨过山门并触发陆谦登场。手机本轮未从新档完整打到结算，未测高档帧时间、物理手柄、iPhone 或读屏软件。 / Physical Galaxy Z Fold7 (SM-F966U1, Adreno 830), Android 17 Chrome 158, cover screen at 411 × 813 CSS px, medium quality and low models, seed 7. Touch events delivered to its actual Chrome covered joystick movement beyond its base, guard and dodge. Existing diagnostic entrances were used for isolated stage measurements, with touch movement across the gate triggering Lu Qian's intro. A full fresh mobile chapter, high-tier mobile performance, physical controllers, iPhone and screen readers were outside this run.
+
+Fold7 最终竖屏复拍中，「满壶」与全屏按钮间隔约 7 CSS px。全屏和设置各 77.7 × 44 CSS px。设置打开后战斗时钟暂停，关闭后继续。 / In the final Fold7 portrait capture the full-gourd status clears the fullscreen button by about 7 CSS px. Fullscreen and Settings each measure 77.7 × 44 CSS px. Settings pauses the game clock, and closing it resumes the same fight.
+
+120 项 Node 测试与游戏目录标准检查通过。SwiftShader 启动检查 8/8，标题现有基准差异 0.48%，保留原图。 / All 120 Node tests and the per-game repository standard pass. The SwiftShader opening smoke passes 8/8 with a 0.48% difference against the existing title baseline, which was retained.
+
 ## iPhone 配置的序幕与 World3D 首场景追加验收 · WebKit first-world-scene check
 
 - Windows Playwright WebKit 26.6，iPhone 15 Pro 竖屏配置，393 × 659 CSS px；公开 Pages d1bcff69 与候选本地 HTTP，均为全新上下文和实际浏览器触摸，不是 iPhone 真机。 / Actual touch events in fresh Windows WebKit contexts with the iPhone 15 Pro portrait profile; public baseline d1bcff69 and local candidate, not physical iPhone.

@@ -51,9 +51,16 @@ test('gate wing foundations stay buried along both slopes and outside the walkab
   }
 });
 
-test('night grade restrains the previous bright halos without new passes or unbounded exposure', () => {
+test('night grade preserves silhouette readability with bounded bloom and scene exposure', () => {
   const post = { brightness: 1 }, renderer = { postProcess:post }, update = createSnowLook(renderer,true);
-  assert.equal(post.bloomLevels,6);
+  assert.equal(post.bloomLevels,5);
+  const low = { brightness: 1 }, mid = { brightness: 1 };
+  const updateLow = createSnowLook({ postProcess:low },false,'low');
+  createSnowLook({ postProcess:mid },false,'mid');
+  assert.equal(low.bloomLevels,3);
+  assert.equal(mid.bloomLevels,4);
+  assert.equal(low.ssao,false);
+  assert.equal(mid.ssao,false);
   assert.equal(post.fxaa,true);
   assert.equal(post.ssao,true);
   assert.ok(post.bloomThreshold >= 1.4);
@@ -69,7 +76,13 @@ test('night grade restrains the previous bright halos without new passes or unbo
   assert.ok(post.custom.uniforms[7] > 0 && post.custom.uniforms[7] <= 0.69);
   assert.ok(post.custom.uniforms[11] < 0 && post.custom.uniforms[11] >= -0.69);
   assert.equal(post.custom.uniforms[15],0);
-  assert.ok(post.brightness >= 0.9 && post.brightness <= 1);
-  for(let i=0;i<12;i++)update(camera,lamps,true,true,1);
-  assert.ok(post.brightness >= 0.8 && post.brightness <= 0.9);
+  updateLow(camera,[lamps[0],lamps[1],lamps[0]],false,false,1);
+  assert.ok(low.custom.uniforms[7] > 0 && low.custom.uniforms[11] < 0);
+  assert.equal(low.custom.uniforms[15],0,'low tier skips the third lamp mist volume');
+  assert.ok(Math.abs(post.brightness - 0.99) < 1e-6);
+  for(let i=0;i<12;i++)update(camera,lamps,true,false,1);
+  const portraitVignette = post.vignette;
+  for(let i=0;i<12;i++)update(camera,lamps,false,true,1);
+  assert.ok(Math.abs(post.brightness - 0.92) < 1e-6);
+  assert.ok(post.vignette < portraitVignette,'fight edges stay clearer than portrait edges');
 });
