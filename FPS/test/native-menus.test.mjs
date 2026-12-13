@@ -308,3 +308,108 @@ test('all three native pointer choices fit nine actual screen-profile geometries
     }
   }
 });
+
+test('compact title keeps a single prominent deployment control and a complete secondary row', async()=>{
+  const {buildMenuView}=await menus();
+  for (const lang of ['zh','en']) for (const touch of [true,false]) {
+    const s={...defaultState(),touch};s.settings.lang=lang;
+    const {description,bind}=buildMenuView('title',s,actions);
+    checkView(description);
+    const safe={x:64,y:0,width:852,height:325};
+    const plan=planView(description,{screen:{x:0,y:0,width:980,height:349},safe,orientation:'landscape',form:'phone'});
+    const rect=name=>plan.parts.find(p=>p.part.name===name)?.rect;
+    const frame=rect('mainCard'),start=rect('deploy'),settings=rect('settings'),controls=rect('controls');
+    assert.ok(frame.y>=safe.y && frame.y+frame.height<=safe.y+safe.height);
+    assert.ok(start.width>frame.width*.86 && start.height>48);
+    assert.equal(settings.y,controls.y);
+    assert.ok(settings.y-start.y-start.height>=5);
+    if(touch)assert.ok(Math.abs(controls.x+controls.width-start.x-start.width)<.1);
+    const lines=Object.entries(bind).filter(([k])=>/^premise\d/.test(k)).map(([,v])=>v.text(s));
+    assert.ok(lines.every(line=>!/^\s*[。，、]/.test(line)));
+    const {TEXT}=await import('../src/text.mjs');
+    assert.equal(lines.join('').replace(/\s/g,''),TEXT[lang].premise.replace(/\s/g,''));
+  }
+});
+
+test('touch help leads on phones, while keyboard help remains first for mouse users',async()=>{
+  const {buildMenuView}=await menus();
+  for(const touch of [true,false]){
+    const s={...defaultState(),touch,panel:'controls'};
+    const {description}=buildMenuView('panel',s,actions);
+    const frame={x:0,y:0,width:830,height:325};
+    const {parts}=planView(description,{screen:frame,safe:frame,orientation:'landscape',form:'phone'});
+    const headers=parts.filter(p=>['keyboardHeader','touchHeader','padHeader'].includes(p.part.name));
+    assert.equal(headers.length,3);
+    assert.equal(headers[0].part.name,touch?'touchHeader':'keyboardHeader');
+  }
+});
+
+test('all 12 slots and all interactive rows fit inside the landscape bag on short safe areas',async()=>{
+  const {buildMenuView}=await menus(),s={...defaultState(),touch:true};
+  const {description}=buildMenuView('bag',s,actions);
+  for(const height of [315,325,349,375,429]){
+    const safe={x:60,y:0,width:826,height};
+    const {parts}=planView(description,{screen:{x:0,y:0,width:946,height:height+24},safe,orientation:'landscape',form:'phone'});
+    const frame=parts.find(p=>p.part.name==='bagCard').rect;
+    for(const {part,rect} of parts.filter(p=>p.part.type==='button'||/^bagItem\d/.test(p.part.name))){
+      assert.ok(rect.y>=frame.y+5&&rect.y+rect.height<=frame.y+frame.height-5,part.name+' at '+height);
+      if(part.type==='button')assert.ok(rect.height>=48);
+    }
+  }
+});
+
+test('loading artwork belongs to the native screen, not progress events or gameplay',async()=>{
+  const {createMenus}=await menus(),{Sprite}=await import('@egret/engine');
+  const doc=new EventTarget(),ui=new Sprite(),events=[],errors=[];
+  let changed,draws=0;
+  const play={ui,screen:{x:-280,y:0,width:1520,height:540},browser:{
+    onScreenChange(callback){changed=callback;return ()=>{changed=undefined;};}
+  },sprite(draw,parent){
+    const node=new Sprite();parent.addChild(node);
+    const clear=node.graphics.clear.bind(node.graphics);
+    node.graphics.clear=()=>{draws++;return clear();};
+    draw?.(node.graphics);events.push('sprite');return node;
+  },remove(node){ui.removeChild(node);node.dispose();events.push('remove');},
+    show(description){events.push(description.label);return {show(){},hide(){},refresh(){},close(){}};}};
+  const menu=createMenus(play,{ownerDocument:doc},settings(),{...actions,onError:e=>errors.push(e)});
+  const settle=()=>new Promise(r=>setTimeout(r,20));
+  try{
+    menu.setBoot({loaded:0,total:46});await settle();
+    assert.deepEqual(errors,[]);assert.equal(events[0],'sprite');
+    assert.equal(ui.numChildren,1);assert.equal(draws,1);
+    assert.equal(ui.getChildAt(0).touchEnabled,false);
+    menu.setBoot({loaded:43,total:46});changed();await settle();
+    assert.equal(draws,1,'no redraw on progress or unchanged viewport');
+    play.screen={x:0,y:-52,width:420,height:864};changed();
+    assert.equal(draws,2);
+    menu.show('title');await settle();
+    assert.equal(ui.numChildren,0);assert.equal(changed,undefined);
+    menu.setBoot({loaded:1,total:46});await settle();
+    menu.setError('Offline');await settle();
+    assert.equal(ui.numChildren,0);assert.equal(changed,undefined);
+    assert.deepEqual(errors,[]);
+  }finally{await menu.dispose();ui.dispose();}
+});
+
+test('native loading count and status have separate bounds in both orientations',async()=>{
+  const {buildMenuView}=await menus();
+  for(const lang of ['zh','en']){
+    const s={...defaultState(),boot:{message:lang==='zh'?'正在上传场景资源':'Loading Qinglan Station',loaded:43,total:46}};
+    s.settings.lang=lang;
+    const {description,bind}=buildMenuView('boot',s,actions);
+    assert.equal(bind.loadCount.text(s),'43 / 46');
+    assert.equal(bind.loadProgress.value(s),43/46);
+    const phased={...s,boot:{...s.boot,loaded:96,total:100}};
+    assert.equal(bind.loadCount.text(phased),'96%');
+    assert.equal(bind.loadProgress.value(phased),.96);
+    for(const [,width,height,orientation,form] of cases){
+      const safe={x:0,y:0,width,height};
+      const {parts}=planView(description,{screen:safe,safe,orientation,form});
+      const rect=name=>parts.find(p=>p.part.name===name).rect;
+      const label=rect('loading'),n=rect('loadCount'),frame=rect('mainCard');
+      assert.ok(n.width>=78 && label.width>=200);
+      assert.ok(n.x>=label.x+label.width || n.y>=label.y+label.height);
+      assert.ok(n.x+n.width<=frame.x+frame.width&&n.y+n.height<frame.y+frame.height);
+    }
+  }
+});

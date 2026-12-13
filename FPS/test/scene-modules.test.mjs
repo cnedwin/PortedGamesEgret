@@ -8,7 +8,7 @@ import { triangleCorners } from './geometry-attributes.mjs';
 register('../tools/egret-resolve.mjs', import.meta.url);
 const { createGeometry3D, createStandardMaterial3D, Texture3D, Object3D, Mesh3D, loadGltf3D } = await import('@egret/engine/world3d');
 const { describeModel } = await import('../src/asset-models.mjs');
-const { cropSceneModel, repeatSceneModel } = await import('../src/scene-modules.mjs');
+const { cropSceneModel, repeatSceneModel, mergeSceneReliefs } = await import('../src/scene-modules.mjs');
 
 // The surface fingerprints come from main at eba554c7, before the engine upgrade.
 // Egret 7.2.1 rounds face tangents to Float32 and splits mirrored UV seams.
@@ -171,4 +171,38 @@ test('authored scene module crops retain exact geometry and original PBR materia
       }
     }
   });
+});
+
+test('a non-rendered facade template defers tangents without changing the final relief', () => {
+  const original = source();
+  const template = repeatSceneModel(original, 0, 9.5, 1.4, { facadeTemplate: true });
+  const regular = repeatSceneModel(original, 0, 9.5, 1.4);
+  assert(regular.meshes.every(p => p.geometry.getAttribute('tangent')));
+  assert(template.meshes.every(p => !p.geometry.getAttribute('tangent')));
+  const relief = input => {
+    const part = cropSceneModel(input, [-3, -2, -1, 3, 2, 1]);
+    return mergeSceneReliefs('cut', [{ model:part, origin:[1,0,0], at:[2,0,3], yaw:0.17, depth:0.65 }]);
+  };
+  const merged = relief(template), reference = relief(regular);
+  // The original full-tangent path at f06c68a4, including all seam vertices.
+  assert.deepEqual(digest(merged, original), {
+    surface: 'cbd5889d8f9ba80f136008ce57f2f69c3bcf35079337338ab9324d0d246b876d',
+    buffers: '10d44b4b346a6341f721e2e29cb4d5e07ff79bfa3ee1857c9602480df6430d4f',
+  });
+  assert.deepEqual(digest(merged, original), digest(reference, original));
+  assert(merged.meshes.every(p => p.geometry.getAttribute('tangent')));
+});
+
+test('a disjoint identity crop rejects triangles before transforming their attributes', () => {
+  const model = source();
+  const part = model.meshes[0], geometry = part.geometry;
+  // The identity fast path should need only positions and indices to decide.
+  part.geometry = {
+    index: geometry.index,
+    getAttribute(name) {
+      if (name === 'position') return geometry.getAttribute(name);
+      return { data: new Proxy([], { get() { assert.fail('read a rejected face attribute: ' + name); } }) };
+    },
+  };
+  assert.deepEqual(cropSceneModel(model, [3,-3,-3,4,3,3]).meshes, []);
 });

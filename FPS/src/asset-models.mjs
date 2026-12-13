@@ -81,7 +81,10 @@ export function describeModel(scene, { yaw = 0, pitch = 0, parts = {} } = {}) {
 }
 
 /** Production waits for the complete art set. Optional callers may inspect partial failures. */
-export async function loadModels(loadGltf, { strict = false, timeoutMs = 90000, onProgress = () => {} } = {}) {
+export async function loadModels(loadGltf, {
+  strict = false, timeoutMs = 90000, onProgress = () => {},
+  revision = new URL(import.meta.url).searchParams.get('v'),
+} = {}) {
   const models = {}, failures = {}, assets = new Map(), acquired = [];
   let disposed = false;
   const bundle = { models, failures, dispose() {
@@ -100,7 +103,6 @@ export async function loadModels(loadGltf, { strict = false, timeoutMs = 90000, 
   let manifest;
   try {
     const manifestUrl = new URL('index.json', DIRECTORY);
-    const revision = new URL(import.meta.url).searchParams.get('v');
     if (revision) manifestUrl.searchParams.set('v', revision);
     const response = await Promise.race([fetch(manifestUrl, { signal, cache: 'reload' }), deadline]);
     if (!response.ok) throw Error('Visual model index HTTP ' + response.status);
@@ -123,7 +125,6 @@ export async function loadModels(loadGltf, { strict = false, timeoutMs = 90000, 
   }
   let complete = 0;
   onProgress({ complete, total: roles.length });
-  const revision = new URL(import.meta.url).searchParams.get('v');
   await Promise.all(roles.map(async role => {
     try {
       const spec = manifest[role], file = spec?.file;
@@ -153,6 +154,17 @@ export async function loadModels(loadGltf, { strict = false, timeoutMs = 90000, 
   }));
   if (strict && Object.keys(failures).length) fail();
   return bundle;
+}
+
+/** Match a precomputed index stream to this exact assembled layout, including clipped panel variants. */
+export function stationLayoutHash(geometry) {
+  const xyz = geometry.getAttribute('position').data;
+  const positions = new Uint32Array(xyz.buffer, xyz.byteOffset, xyz.length);
+  const indices = geometry.index.data;
+  let hash = 2166136261;
+  for (let i = 0; i < positions.length; i++) hash = Math.imul(hash ^ positions[i], 16777619);
+  for (let i = 0; i < indices.length; i++) hash = Math.imul(hash ^ indices[i], 16777619);
+  return hash >>> 0;
 }
 
 const FIT_AXIS = { width: 0, height: 1, depth: 2 };

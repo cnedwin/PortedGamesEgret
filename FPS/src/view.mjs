@@ -27,7 +27,8 @@ import { ENEMY_BODY, MISSION, PLAYER } from './data.mjs';
 import { createGun } from './gun.mjs';
 import { setRain } from './grime.mjs';
 import { BOXES, PLACES } from './level.mjs';
-import { buildScenery } from './scenery.mjs?v=20261128-tripo-scene';
+import { scenerySteps } from './scenery.mjs?v=20261128-tripo-scene';
+import { cullStationBatches } from './static-batches.mjs';
 import { createSoldierFactory } from './soldier.mjs';
 import { createSupplyCrateBodyGeometry, createSupplyCrateInteriorGeometry } from './supply-crate-art.mjs';
 import { canvasTexture, createSurfaces, dotTexture, skyTexture } from './textures.mjs';
@@ -46,6 +47,13 @@ export const RARITY_COLOURS = [
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
 export function createView(scene, camera, options = {}) {
+  const steps=viewSteps(scene,camera,options);
+  let next=steps.next();
+  while(!next.done)next=steps.next();
+  return next.value;
+}
+
+export function* viewSteps(scene, camera, options = {}) {
   // `reducedMotion`: the player asked for less motion, so the camera does not shake and blasts flash faintly.
   const view = { shake: 0, flash: 0, reducedMotion: false };
   const models = options.models ?? {};
@@ -67,7 +75,7 @@ export function createView(scene, camera, options = {}) {
   const mountedPoint = (transform, point) => point.map((value, axis) => value * transform.scale + transform.position[axis]);
 
   // ---- sky and light: first light over the valley ------------------------------------------
-  const sky = skyTexture([0.72, 0.4, 0.56]);
+  const sky = options.art?.sky ?? skyTexture([0.72, 0.4, 0.56]);
   scene.background = sky;
   scene.environment = sky;
   scene.environmentIntensity = 0.34;
@@ -79,7 +87,11 @@ export function createView(scene, camera, options = {}) {
   Object.assign(sun.shadow, { cascades: 3, cascadeDistance: 70, mapSize: options.shadowSize ?? 2048 });
   scene.addChild(sun);
 
-  const { wet, meshes } = buildScenery(scene, createSurfaces(), models);
+  const firstStationNode = scene.children.length;
+  yield 0;
+  const { wet, meshes } = yield* scenerySteps(scene, options.art?.surfaces ?? createSurfaces(), models);
+  yield .98;
+  view.stationBatches = cullStationBatches(scene.children.slice(firstStationNode), BOXES);
 
   // ---- rain: wet ground that mirrors the scene, and streaks falling round the camera -------
   const GROUND = [0, 1, 0, 0],

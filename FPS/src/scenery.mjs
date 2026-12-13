@@ -27,6 +27,13 @@ const FACADES = {
 
 /** Build the static scenery into `scene`. `surfaces` come from textures.mjs. */
 export function buildScenery(scene, surfaces, models = {}) {
+  const steps=scenerySteps(scene,surfaces,models);
+  let next=steps.next();
+  while(!next.done)next=steps.next();
+  return next.value;
+}
+
+export function* scenerySteps(scene, surfaces, models = {}) {
   // One builder per surface; `plain` has no texture and `glow` is not lit.
   const groups = {};
   for (const name of [...Object.keys(surfaces), 'plain', 'glow']) groups[name] = createBuilder();
@@ -45,7 +52,8 @@ export function buildScenery(scene, surfaces, models = {}) {
   };
   const repeated = (role, axis, length, scale) => {
     const key = role + '/' + length.toFixed(3) + '/' + scale.toFixed(3);
-    if (!modules.has(key)) modules.set(key, repeatSceneModel(models[role], axis, length, scale));
+    if (!modules.has(key)) modules.set(key, repeatSceneModel(models[role], axis, length, scale,
+      { facadeTemplate: role === 'plant' || role === 'office' }));
     return { key, model: modules.get(key) };
   };
   // Lay a fixed-size window pattern across each full facade, then cut the
@@ -117,6 +125,7 @@ export function buildScenery(scene, surfaces, models = {}) {
       }
   };
   for (let index = 0; index < BOXES.length; index++) {
+    yield .75 * index / BOXES.length;
     const b = BOXES[index];
     const top = b.y + b.h / 2,
       tint = b.tint ? rgb(b.tint) : WHITE;
@@ -546,7 +555,10 @@ export function buildScenery(scene, surfaces, models = {}) {
     }
   }
 
+  const groupsToBuild = Object.keys(placements).length + Object.keys(facades).length;
+  let assembled = 0;
   for (const [role, instances] of Object.entries(placements)) {
+    yield .75 + .2 * assembled++ / groupsToBuild;
     const cells = new Map();
     for (const instance of instances) {
       // Let the engine cull each compact group independently for the main,
@@ -559,10 +571,12 @@ export function buildScenery(scene, surfaces, models = {}) {
     for (const cell of cells.values()) batchModels(scene, placementModels[role], cell);
   }
   for (const [role, pieces] of Object.entries(facades)) {
+    yield .75 + .2 * assembled++ / groupsToBuild;
     const facade = mergeSceneReliefs(models[role].name, pieces);
     batchModels(scene, facade, [{ slot: facade.bounds, at: [0, 0, 0] }], { shadow: false });
   }
 
+  yield .95;
   // ---- detailed lamp housings; actual light positions remain unchanged ----
   appendLampFittings(plain, glow, PLACES.lamps);
 

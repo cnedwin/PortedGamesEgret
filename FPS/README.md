@@ -70,7 +70,18 @@ node --test                       # 规则测试 · tests of the rules
 node tools/headless.mjs 5 1       # 让代打玩家打 5 局，种子从 1 开始 · five runs by the stand-in player, seeds from 1
 ```
 
-地址栏选项 · Options in the address:
+发布版使用带内容指纹的模块和独立纹理生成线程。开发时打开 `/FPS/?source=1` 直接加载源码。修改代码、引擎副本、模型或远景索引后，在仓库根目录执行以下命令。提交时一起保留 `index.html`、`src/art-revision.mjs` 和 `bundle/`，引擎检查会核对它们和源文件的哈希。模型及远景索引的生成方法见[美术资源说明](assets/models/README.md)。
+
+Published builds use content-addressed modules and a worker for surface generation. Use `/FPS/?source=1` to test unbundled code. Run these commands from the repository root after changing code, engine, models or distance indices. Commit the entry page, generated art revision and bundle together.
+
+```sh
+npm install --ignore-scripts --package-lock=false --no-save esbuild@0.28.2
+node tools/engine-files.mjs hydrate
+node FPS/tools/bundle.mjs
+node --test FPS/test/*.test.mjs
+```
+
+地址栏选项 · URL options
 
 | 选项 · Option | 作用 · Effect |
 |---|---|
@@ -81,6 +92,8 @@ node tools/headless.mjs 5 1       # 让代打玩家打 5 局，种子从 1 开�
 | `?ratio=1` | 限制设备像素比（默认 1.5） · cap the device pixel ratio (default 1.5) |
 | `?seed=123` | 固定随机种子 · fix the random seed |
 | `?auto=1` | 由代打玩家自动游玩 · let the stand-in player play |
+| `?source=1` | 调试源码，同步生成纹理 · unbundled development entry with synchronous surfaces |
+| `?lod=0` | 对比远景细节，保留完整三角网格 · disable the optional distance indices |
 | `?art=original` | 以程序模型作画面对照 · use procedural models for visual comparisons |
 | `?stats=1` | 显示帧率、各阶段耗时、绘制次数与三角形数 · show the frame rate, the time each part of a frame takes, draw calls and triangles |
 
@@ -141,6 +154,8 @@ The game uses Egret World3D and draws with WebGL2 by default; add `?backend=webg
 Characters, weapon visuals and station props use Tripo GLB assets simplified, texture-compressed and fitted to the game's attachment points. Egret loads the embedded materials and draws repeated props as instances. The game drives character joints, reloads, terminal interactions and extraction. Gunfire uses different real-time reverbs in the valley and powerhouse, while a step sequencer brings in bass and drums as enemies close in.
 
 ## 已验证 · Verified
+
+- 2026-12-13 · 白鹭 7.2.4。在 Edge Metal 验证桌面键鼠、手机尺寸触摸、旋转、暂停恢复和美术资源加载失败后的重试。在 iPhone Safari 真机核验部署、背包和游戏画面。详见[品质记录](QUALITY.md)。 · Egret 7.2.4 regression checks include Edge Metal keyboard, mouse, touch profiles, rotation, pause and retry, plus physical iPhone Safari deployment and inventory.
 
 - 2026-11-28：Windows Playwright WebKit iPhone 15 Pro 配置下修复启动兼容问题，标题截图及触摸设置通过，107/107 Node 测试通过；不是 iPhone 真机验收。见 [QUALITY.md](QUALITY.md)。 · Startup, title screenshot and touch Settings pass on Windows Playwright WebKit in an iPhone 15 Pro profile; 107/107 Node tests pass. Not a physical iPhone test. See QUALITY.md.
 

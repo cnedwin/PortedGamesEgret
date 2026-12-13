@@ -2,6 +2,7 @@
 // Gameplay state and browser input remain owned by main/input.
 import { createUiScreenStack } from '@egret/engine/ui';
 import { TEXT } from '../text.mjs';
+import { openBootLandscape } from './boot-landscape.mjs';
 import { BACKPACK, MISSION } from '../data.mjs';
 
 const C = {
@@ -125,30 +126,40 @@ export function buildMenuView(kind, state, actions) {
   function metric(name,label,value) {return column([tx(name+'Label',label,20,13,{color:C.muted,align:'center'}),
     tx(name+'Value',value,30,23,{bold:true,align:'center'})],54,{gap:2});}
   function title(variant) {
-    // A dossier anchored to the left keeps the station view as the other
-    // half of the title screen. On upright screens it becomes a center card.
-    const compact=variant==='landscape', upright=variant==='portrait'||variant==='tabletPortrait',
-      w=variant==='portrait'?'96%':variant==='tabletPortrait'?464:compact?420:440;
-    const deploy=act('deploy',t('deploy'),()=>actions.deploy(),{color:C.active});
-    const settings=act('settings',t('settings'),()=>actions.openPanel('settings'));
-    const controls=act('controls',t('controls'),()=>actions.openPanel('controls'));
-    const fullscreen=full('fullscreen',true);
-    const eyebrow=tx('eyebrow',t('eyebrow'),18,13,{color:C.mint,bold:true});
-    const place=tx('place',t('place'),18,13,{color:C.muted,align:upright?'left':'right'});
-    const accents={type:'panel',width:'fill',height:3,color:C.mint,alpha:.9};
-    const premise=wrapped('premise',t('premise'),4,44,compact?16:21,compact?14:16,{color:C.text});
-    return outer(card('mainCard',[
-      accents,
-      ...(upright?[eyebrow,place]:[row([eyebrow,place],18)]),
-      tx('title',t('title'),compact?40:53,compact?29:35,{bold:true,color:C.text,align:'left'}),
-      ...premise,
-      ...(compact?[pair(deploy,settings),pair(controls,fullscreen)]:[deploy,pair(settings,controls),fullscreen]),
-      ...wrapped('note',t('note'),2,44,compact?14:18,12,{color:C.muted}),
-      ...fullNote('fullscreenNote'),
-    ],w,compact?344:variant==='portrait'?450:436,{
-      anchor:upright?'center':'left',x:upright?0:compact?12:28,
-      gap:compact?2:4,padding:compact?10:18,justify:'center',alpha:.92
-    }));
+    const compact=variant==='landscape', upright=variant==='portrait'||variant==='tabletPortrait';
+    const w=variant==='portrait'?'96%':variant==='tabletPortrait'?464:compact?412:440;
+    const primary=act('deploy',t('deploy'),()=>actions.deploy(),{
+      height:compact?52:56,size:19,color:C.mint,textColor:0x09251f,border:{color:0x91f6c9,width:1}
+    });
+    const secondary=[
+      act('settings',t('settings'),()=>actions.openPanel('settings')),
+      act('controls',t('controls'),()=>actions.openPanel('controls'))
+    ];
+    // Invisible children still occupy a native layout slot. A touchscreen
+    // uses both columns for its actions; fullscreen stays in Settings.
+    if(!state.touch)secondary.push({...full('fullscreen',true),size:13});
+    const strip=(width,color)=>({type:'panel',width,height:3,color});
+    const rule=row([strip(48,C.mint),strip('fill',C.border),strip(8,C.amber)],3,{gap:5});
+    const header=row([
+      tx('eyebrow',t('eyebrow'),18,13,{width:'41%',color:C.mint,bold:true}),
+      tx('place',t('place'),18,13,{color:C.muted,align:'right'})
+    ],18,{gap:2});
+    // Break the Chinese copy at phrase boundaries so punctuation cannot
+    // occupy the first column. Use the same line count across orientations.
+    const brief=copy(state).premise;
+    const copyLines=state.settings.lang==='zh'
+      ? brief.replace(/。|，(?=并|登)/gu,'$&\n').trim().split('\n')
+      : lines(brief,44,4);
+    const lineH=compact?18:22;
+    const premise=column(copyLines.map((value,i)=>tx('premise'+i,()=>value,lineH,compact?15:16,
+      {color:0xd9e7e5})),copyLines.length*lineH,{gap:0});
+    const title=tx('title',t('title'),compact?42:54,compact?33:35,{bold:true,color:C.text});
+    const footer=tx('note',s=>s.full.failed?local(s,'未能切换全屏，仍可在当前窗口游玩。',
+      'Fullscreen unavailable. Keep playing in this window.'):copy(s).note,18,12,{align:'center'});
+    bind.note.color=s=>s.full.failed?C.amber:C.muted;
+    return outer(card('mainCard',[header,title,rule,premise,primary,row(secondary),footer],w,
+      compact?304:392,{anchor:upright?'center':'left',x:upright?0:compact?12:28,
+        gap:compact?5:10,padding:compact?12:20,justify:'center',alpha:.94}));
   }
   function pause(variant) {
     const w=variant==='portrait'?'94%':variant==='tabletPortrait'?520:560;
@@ -160,6 +171,16 @@ export function buildMenuView(kind, state, actions) {
     const pendingBinding={disabled:waiting};
     const resume=act('resume',s=>s.mouseStatus==='failed'?copy(s).retryPointerLock:copy(s).resume,
       onceReady(()=>actions.resume()),{color:C.active},pendingBinding);
+    if(state.touch){
+      return outer(card('mainCard',[
+        tx('sub',t('paused'),18,13,{color:C.amber,align:'center'}),
+        header('headline','title',{color:C.text}),
+        {...resume,color:C.mint,textColor:0x09251f,size:18},
+        pair(act('settings',t('settings'),onceReady(()=>actions.openPanel('settings')),{},pendingBinding),
+          act('controls',t('controls'),onceReady(()=>actions.openPanel('controls')),{},pendingBinding)),
+        act('restart',t('restart'),onceReady(()=>actions.restart()),{color:C.panel},pendingBinding)
+      ],variant==='portrait'?'94%':420,276,{gap:10,padding:14,justify:'center'}));
+    }
     const drag=act('dragLook',t('dragLook'),()=>actions['drag-look'](),{}, {visible:s=>s.mouseStatus==='failed'});
     return outer(card('mainCard',[
       tx('sub',t('paused'),18,13,{color:C.amber,align:'center'}),
@@ -320,11 +341,16 @@ export function buildMenuView(kind, state, actions) {
       tx('padKey'+i,()=>key,36,14,{width:variant==='portrait'?122:176,color:C.mint,bold:true}),
       tx('padDesc'+i,s=>local(s,zh,en),36,15)
     ],38));
-    const helpRows=[
+    const keyboardHelp=[
       tx('keyboardHeader',s=>local(s,'键盘与鼠标','Keyboard and mouse'),28,16,{bold:true,color:C.mint}),
-      ...keyRows,
+      ...keyRows
+    ];
+    const touchHelp=[
       tx('touchHeader',s=>local(s,'触屏','Touchscreen'),28,16,{bold:true,color:C.mint}),
       ...wrapped('touchHelp',t('touchHelp'),4,38,20,14),
+    ];
+    const helpRows=[
+      ...(state.touch?[...touchHelp,...keyboardHelp]:[...keyboardHelp,...touchHelp]),
       tx('padHeader',s=>local(s,'手柄','Gamepad'),28,16,{bold:true,color:C.mint}),
       ...padRows,
       ...wrapped('padHelp',s=>local(s,'菜单：Tab / Shift+Tab 或手柄方向键选项；Enter / Space 或 A 确认；Esc / B 返回。',
@@ -342,6 +368,7 @@ export function buildMenuView(kind, state, actions) {
     ],w,'94%',{gap:10}));
   }
   function bag(variant) {
+    const compact=variant==='landscape',slotH=compact?31:35;
     const w=variant==='portrait'?'96%':variant==='tabletPortrait'?580:680;
     const bagRows=Array.from({length:BACKPACK},(_,i)=>{
       const name='bagItem'+i, item=tx(name,s=>{
@@ -351,7 +378,7 @@ export function buildMenuView(kind, state, actions) {
       return column([
         row([tx(name+'No',()=>String(i+1).padStart(2,'0'),16,10,{width:20,color:C.muted}),item],16,{gap:2}),
         tx(name+'Value',s=>s.bag?.rows[i]?.value??'',13,11,{align:'right',color:C.muted})
-      ],35,{gap:0,padding:2,card:true,color:0x203139,border:{color:C.border,width:1}});
+      ],slotH,{gap:0,padding:compact?1:2,card:true,color:0x203139,border:{color:C.border,width:1}});
     });
     const guns=WEAPONS.map((key,i)=>{
       const label=s=>{
@@ -387,28 +414,41 @@ export function buildMenuView(kind, state, actions) {
       return column(children,'fill',{name,gap:5});
     });
     const narrow=variant==='portrait'||variant==='tabletPortrait';
-    const itemGrid=column(Array.from({length:6},(_,i)=>row(bagRows.slice(i*2,i*2+2),35,{gap:4})),
+    const itemGrid=column(Array.from({length:6},(_,i)=>row(bagRows.slice(i*2,i*2+2),slotH,{gap:4})),
       narrow?230:'fill',{name:'bagItems',gap:4});
     const gear=column([gearTabs,{type:'panel',height:'fill',width:'fill',children:gearPages}],
       'fill',{name:'bagGear',gap:8});
     const contents=narrow?column([itemGrid,gear],'fill',{name:'bagBody',gap:8})
       :row([itemGrid,gear],'fill',{name:'bagBody',gap:12});
-    const body=card('bagCard',[
-      row([tx('headline',t('bag'),36,24,{bold:true,color:C.mint}),
-        tx('count',s=>(s.bag?.count??0)+' / '+BACKPACK,34,14,{width:84,align:'center'}),
-        act('closeBag',t('close'),()=>actions.closeBag(),{width:94})]),
-      row([tx('bagValue',s=>'◈ '+(s.bag?.total??'0'),24,18,{color:C.mint,bold:true}),
-        tx('bagHint',s=>!s.touch?copy(s).bagHint:'',24,13,{align:'right',color:C.muted})],25),
-      contents
-    ],w,'94%',{gap:5});
+    const headline=tx('headline',t('bag'),36,24,{bold:true,color:C.mint,...(compact?{width:148}:{})});
+    const count=tx('count',s=>(s.bag?.count??0)+' / '+BACKPACK,34,14,{width:76,align:'center'});
+    const close=act('closeBag',t('close'),()=>actions.closeBag(),{width:94});
+    const value=tx('bagValue',s=>'◈ '+(s.bag?.total??'0'),24,18,{color:C.amber,bold:true});
+    const hint=tx('bagHint',s=>!s.touch?copy(s).bagHint:'',24,13,{align:'right',color:C.muted});
+    // iOS browser chrome and the home indicator can leave just 315 units.
+    // One aligned header keeps the sixth row and the close target inside.
+    const header=compact?[row([headline,count,{...value,width:128},hint,close],48,{align:'center'})]
+      :[row([headline,count,close]),row([value,hint],25)];
+    const body=card('bagCard',[...header,contents],w,compact?282:'94%',{gap:6,padding:compact?9:12});
     return outer(body);
   }
   function boot(variant) {
+    const upright=variant==='portrait'||variant==='tabletPortrait';
+    const progressLabel=s=>{
+      const {loaded=0,total}=s.boot??{};
+      if(!total)return '';
+      return total===100?`${loaded}%`:`${loaded} / ${total}`;
+    };
     return outer(card('mainCard',[
-      header('headline','title'),tx('loading',s=>s.boot?.message??copy(s).loading,36,16,{align:'center'}),
-      {type:'bar',name:'loadProgress',height:14,label:local(state,'载入进度','Loading progress'),color:C.mint},
-      tx('loadCount',s=>s.boot?.total?(s.boot.loaded??0)+' / '+s.boot.total:'',26,15,{align:'center',color:C.muted})
-    ],variant==='portrait'?'94%':500,170,{gap:10}));
+      row([tx('eyebrow',t('eyebrow'),18,13,{color:C.mint,bold:true,width:'42%'}),
+        tx('place',t('place'),18,13,{color:C.muted,align:'right'})],18),
+      tx('headline',t('title'),44,31,{bold:true,color:C.text}),
+      row([tx('loading',s=>s.boot?.message??copy(s).loading,22,15),
+        tx('loadCount',progressLabel,22,15,
+          {width:82,bold:true,color:C.mint,align:'right'})],22),
+      {type:'bar',name:'loadProgress',height:7,label:local(state,'载入进度','Loading progress'),color:C.mint}
+    ],variant==='portrait'?'94%':398,156,{anchor:upright?'bottom':'left',x:upright?0:28,
+      y:upright?42:0,padding:18,gap:9,justify:'center',alpha:.89}));
   }
   function error(variant) {
     return outer(card('mainCard',[
@@ -420,7 +460,7 @@ export function buildMenuView(kind, state, actions) {
 
   const builder={title,pause,dead,debrief,panel,bag,boot,error}[kind];
   if(!builder)throw new TypeError('Unknown FPS menu kind '+kind);
-  const description={label:rootLabel(),area:'safe',modal:true,skin:kind==='title'?{...SKIN,dim:.18}:kind==='bag'?{...SKIN,dim:.26}:SKIN,
+  const description={label:rootLabel(),area:'safe',modal:true,skin:kind==='boot'?{...SKIN,dim:0}:kind==='title'?{...SKIN,dim:.18}:kind==='bag'?{...SKIN,dim:.26}:SKIN,
     root:builder('landscape'),portrait:builder('portrait'),tablet:builder('tablet'),tabletPortrait:builder('tabletPortrait')};
   // Structural groups with stable code names must still have meaningful,
   // localized accessible names. Their identifiers are not player-facing copy.
@@ -476,11 +516,14 @@ export function createMenus(play, gameArea, settings, actions) {
         ...(kind==='panel'?{dismiss:closePanel}:kind==='bag'?{dismiss:requestCloseBag}:{}),
         ...(kind==='pause'?{resume:()=>{if(state.mouseStatus!=='waiting')actions.resume();}}:{})
       };
-      const view=play.show(description,options);
+      const releaseBackdrop=kind==='boot'?openBootLandscape(play):undefined;
+      let view;
+      try{view=play.show(description,options);}
+      catch(error){releaseBackdrop?.();throw error;}
       views.set(kind,view);
       return {show:()=>view.show(),hide:()=>view.hide(),cover:()=>view.hide(),
         reveal:()=>view.show(),activate:()=>view.activate?.(),deactivate:()=>view.deactivate?.(),
-        close:()=>{views.delete(kind);view.close();}};
+        close:()=>{views.delete(kind);releaseBackdrop?.();view.close();}};
     }};
     definitions.set(kind,def);return def;
   }

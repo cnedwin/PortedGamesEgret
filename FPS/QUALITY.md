@@ -1,5 +1,22 @@
 # 品质验收 · Quality — Operation Cutoff · 断流行动
 
+## 白鹭 7.2.4 性能和触屏回归 · Performance and touch (2026-12-13)
+
+iPhone 15 Pro Max 实机，iOS 27.2.1，Safari 横屏浏览器窗口 932 × 320。每次用独立标签和新的局域网地址，固定随机种子 7。计时到标题可交互，点击部署后在出生点静止采集约 4.8 秒的 `requestAnimationFrame` 间隔。网络和设备温度会影响结果，这组短测不代表整局性能或公网加载时间。
+
+| 局域网实机样本 | 标题就绪 | 帧率 | 帧间隔 P95 | 超过 50 ms | 末帧三角形 | 绘制调用 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| f06c68a4 低画质 | 35.61 s | 22.5 FPS | 47 ms | 3 | 9,877,988 | 127 |
+| 本轮低画质 | 25.33 s | 36.5 FPS | 30 ms | 0 | 4,877,057 | 111 |
+| 本轮高画质 | 28.77 s | 26.9 FPS | 47 ms | 0 | 4,877,057 | 123 |
+
+- 高低画质均以真实触摸完成部署、开关背包、暂停、继续和摇杆移动。测试后已关闭专用标签并恢复原方向。
+- Edge Metal 两组输入配置验证鼠标、键盘、触摸、旋转和暂停时停绘。阻断必要资源后验证手动重试，单独阻断工作线程及远景包后仍可用完整模型进入游戏。
+- 41 个 GLB 的缓冲区与 129 张内嵌图片无损。静态实例剔除单独对比 22 组视角与画质，读回画面相同。远景使用简化三角索引，可能产生细小像素差异。可用 `?lod=0` 对照。首次从低画质切换到中高档时需要构建一次阴影代理。
+- 145 项 Node 测试通过，5 个固定种子均通关。引擎检查 0 错误、0 警告。
+
+Physical iPhone Safari, landscape, dedicated LAN tabs, seed 7. The table records time to interactive title, frame rate, p95 interval, frames over 50 ms and final renderer counters over a stationary 4.8 s opening sample. Both qualities passed deployment, inventory, pause, resume and movement. Lossless geometry transport and optional distant simplification are measured separately. The short samples do not establish sustained or public network performance.
+
 ## iPhone 配置 WebKit 启动回归（2026-11-28） · WebKit startup compatibility
 
 Windows 上的 Playwright WebKit 26.6，iPhone 15 Pro 设备配置，竖屏 393 × 659 CSS px，独立的新浏览器上下文；不是 iPhone 真机或 iOS Safari 本体。改造前测试公开 Pages，改造后测试候选工作树的本地 HTTP 服务。
