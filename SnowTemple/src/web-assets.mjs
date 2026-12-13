@@ -1,5 +1,5 @@
 /** Browser transport for the scene pack, optional GLBs, and texture maps. */
-export function createSnowWebAssets(browser = globalThis, base = new URL('../assets/', import.meta.url)) {
+export function createSnowWebAssets(browser = globalThis, base = new URL('../assets/', import.meta.url), mark) {
   function address(name, version) {
     const url = new URL(name, base);
     if (version !== undefined) url.searchParams.set('v', version);
@@ -9,7 +9,9 @@ export function createSnowWebAssets(browser = globalThis, base = new URL('../ass
   return {
     async readBytes(name, { signal, range, version } = {}) {
       const headers = range ? { Range: 'bytes=' + range.start + '-' + range.end } : undefined;
+      mark?.('bytes.' + name + '.request');
       const response = await browser.fetch(address(name, version), { signal, headers });
+      mark?.('bytes.' + name + '.headers');
       const { status } = response;
       let offset = 0;
       if (range && status !== 200) {
@@ -20,7 +22,9 @@ export function createSnowWebAssets(browser = globalThis, base = new URL('../ass
         }
         offset = range.start;
       }
-      return { status, offset, bytes: response.ok ? await response.arrayBuffer() : undefined };
+      const bytes = response.ok ? await response.arrayBuffer() : undefined;
+      mark?.('bytes.' + name + '.read');
+      return { status, offset, bytes };
     },
     async readJson(name, { signal, version } = {}) {
       const response = await browser.fetch(address(name, version), { signal });

@@ -1,5 +1,28 @@
 # 品质验收 · Quality — Snow at the Mountain Temple · 风雪山神庙
 
+## 2026-12-13 冷启动关键路径 · Cold startup critical path
+
+浏览器一次请求由固定白鹭副本和游戏源码生成的 ES module。启动页同时请求战斗字形图集，应用入口读取当前存档和画质后，立即请求所选场景包，与 2D 宿主初始化重叠。主线程在每批场景几何转换之间让出执行，标题仍等待当前画质的场景、林冲模型、HUD 和着色程序准备完成。
+
+The browser uses one generated ES module built from the pinned Egret copy and game source. HTML requests the combat glyph atlas early, and the game requests the selected scene pack as soon as it has read the player's settings. Geometry conversion yields between groups. The title still waits for the selected scene, hero, HUD and program preparation.
+
+| 禁用浏览器缓存 · Browser cache disabled | 基线 · Baseline | 本地同条件候选 · Candidate on matched host |
+| --- | --- | --- |
+| PC，同一 HTTP/1.1 服务对每个 JS 响应延迟 180 ms、场景包 1,200 ms、字形图 450 ms | 16.10 / 15.24 / 15.20 s | 2.64 / 1.89 / 1.88 s |
+| PC，以上三次标题前资源数量 · Resources through title in the three runs above | 410 | 12 |
+
+公开基线为 22290b9。Edge 159、RTX 5090 Laptop、WebGL2、高画质与高模型、1440 × 900、seed 7。在线禁缓存三次为 14.57 / 1.19 / 1.33 秒。14.57 秒慢次的深层静态 JS 响应持续到 5.27 秒，场景包在 5.47 秒发出、13.23 秒收到响应头、13.42 秒读完。Fold7 同一公开基线的三次为 9.03 / 2.59 / 2.28 秒。9.03 秒慢次中，场景包在 4.53 秒发出、5.57 秒读完，林冲模型在 6.15 秒返回，字形图 6.32 秒才发出并在 7.47 秒读完。
+
+Public baseline 22290b9. Edge 159, RTX 5090 Laptop, WebGL2, high quality and models, 1440 × 900, seed 7. Three public cache-disabled sessions reached title input at 14.57 / 1.19 / 1.33 seconds. On the first run deep static JS responses continued until 5.27 seconds. The scene pack request began at 5.47 seconds, received headers at 13.23 seconds and finished at 13.42 seconds. The same public baseline on physical Fold7 reached title at 9.03 / 2.59 / 2.28 seconds. On its slow run the scene pack ran from 4.53 to 5.57 seconds, the hero GLB finished at 6.15 seconds, and the glyph atlas was requested at 6.32 seconds and finished at 7.47 seconds.
+
+PC 的受控候选首次，应用入口约 349 ms，场景传输约 1,229 ms，场景几何解包约 82 ms（含让出执行），场景组装约 78 ms，HUD 约 39 ms，World3D 程序准备约 629 ms，首次渲染调用约 105 ms。林冲与场景并行，GLB 响应返回后约 40 ms 完成解码和骨骼验证。浏览器回调、程序准备和资源读取计时；未测独立显卡执行时间。受控延迟经过 HTTP/1.1，其多请求并发上限和 GitHub Pages 的 HTTP/2 不同，表中本地倍数不用于推断线上提速。
+
+On the first matched PC candidate, module entry was at about 349 ms. Scene transfer took about 1,229 ms, unpacking 82 ms including yields, assembly 78 ms, HUD assembly 39 ms, World3D program preparation 629 ms, and the first render callback about 105 ms. The hero overlapped scene loading. Decode and rig validation took about 40 ms after GLB response. These are browser-side intervals. Hardware GPU execution time was not measured. The matched HTTP/1.1 server has a different concurrency limit from GitHub Pages over HTTP/2, so the local improvement factor does not predict public speed.
+
+Fold7 实机使用同一慢速服务、默认 Auto，标题按钮实际确认可用为 19.75 / 19.94 / 19.71 秒 → 4.21 / 3.57 / 3.14 秒；标题前资源 414 → 16，六轮无页面或网络错误。候选一轮中，场景包 282–1,666 ms，解包 1,666–1,735 ms；林冲加载 388–441 ms，与场景传输重叠。场景组装 99 ms，HUD 54 ms，程序准备 56 ms，首次渲染回调 137 ms，2,169 ms 解除启动输入锁。加载页淡出后约 3.06 秒。另从标题操作到草料场并用格挡、寒星和普通出枪打中敌人。
+
+On the same slow host, the physical Fold7 in Auto confirmed title input at 19.75 / 19.94 / 19.71 → 4.21 / 3.57 / 3.14 seconds, with 414 → 16 startup resources and no page or network errors across six sessions. In one candidate run, scene transfer ran from 282 to 1,666 ms, then unpack through 1,735 ms. Hero loading ran from 388 to 441 ms concurrently. Scene assembly took 99 ms, HUD 54 ms, program preparation 56 ms and the first render callback 137 ms. Input unlocked at 2,169 ms and the loading art finished fading near 3.06 s. A separate play route used touch to reach the stockade and confirmed hits, guard and Cold Stars.
+
 ## 2026-12-13 性能、镜头与操作验收 · Performance, camera and controls
 
 引擎为白鹭 7.2.4（cd18d281），对照主干 221800a。角色位置和朝向在 60 Hz 规则步之间插值，新动作与位移跳变立即显示。摄影机减少一层滞后，鼠标投地射线每画面最多算一次。场景火星按时间发射，暂停时停止。启动时先按实际标题镜头准备可见着色程序，角色网格分小批上传。保留原战斗数值、判定、存档、场景与角色素材。
