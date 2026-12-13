@@ -7,6 +7,7 @@ import { Scene3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
 import { loadModels } from './asset-models.mjs?v=20261128-tripo-scene';
 import { installStationDetail, readIndexPack } from './station-detail.mjs';
 import { createArtTransport } from './art-transport.mjs';
+import { streamRooms } from './room-stream.mjs';
 import { ROOM_ROLES } from './station-rooms.mjs';
 import { ART_REVISION, DETAIL_REVISION, MODEL_FILES } from './art-revision.mjs';
 import { createAudio } from './audio.mjs';
@@ -17,9 +18,10 @@ import { createStats } from './native-stats.mjs';
 import { loadSettings, saveSettings } from './native-settings.mjs';
 import { createMenus } from './ui/menus.mjs';
 import { createCombatHud } from './ui/hud.mjs';
+import { HUD_DENSITY } from './ui/station-captions.mjs';
 import { createTouchControls } from './ui/touch.mjs';
 import {assemble,bindStationLifetime,prepareSurfaces} from './prepare-station.mjs';
-import {deferModelShadows,prepareModelShadows} from './model-shadows.mjs';
+import {deferModelShadows,prepareModelShadows,canOffloadShadow,prepareLargeShadow} from './model-shadows.mjs';
 import { viewSteps } from './view.mjs?v=20261128-tripo-scene';
 
 const gameArea=document.querySelector('#game'), canvas=document.querySelector('#stage'), boot=document.querySelector('#boot');
@@ -206,34 +208,46 @@ async function setup(p){
     const slots=new Map(rooms?.map(item=>[item.role,scope.use(item)]));
     function loadScenery(){
       if(!art.bundle?.loadDeferred||!active())return;
-      let tail=Promise.resolve();
-      // Keep background decoding independent of interaction. Commit at most
-      // one replacement per animation frame, never a whole room in one tick.
-      const mount=model=>{
-        const step=tail.then(()=>new Promise(resolve=>requestAnimationFrame(resolve))).then(()=>{
-          if(!active())return;
-          const slot=slots.get(model.name);
-          if(!slot)throw Error('No staging slot for '+model.name);
-          const build=()=>slot.mount(model);
-          const nodes=renderer.shadowsEnabled?build():deferModelShadows(build);
+      const mount=(model,signal,schedule)=>{
+        if(!active())return;
+        const slot=slots.get(model.name);
+        if(!slot)throw Error('No staging slot for '+model.name);
+        const attach=nodes=>{
+          // The animated helicopter is attached directly and has no static batches.
           if(nodes.length)installDetail(view.addStationProps(nodes));
           status.models.loaded.push(model.name);
           status.stream.mounted.push(model.name);
-        });
-        tail=step.catch(()=>{});
-        return step;
+        };
+        if(renderer.shadowsEnabled && schedule && slot.mountPrepared && canOffloadShadow(model)){
+          return deferModelShadows(()=>slot.mountPrepared(model,async(group,commit)=>{
+            const finish=await prepareLargeShadow(group,signal);
+            if(signal.aborted||!active())return;
+            await schedule('upload',()=>{
+              if(signal.aborted||!active())return;
+              if(finish?.())status.stream.shadowWorker=true;
+              if(renderer.shadowsEnabled)prepareModelShadows(group);
+              attach(commit());
+            });
+          }));
+        }
+        const build=()=>slot.mount(model);
+        attach(renderer.shadowsEnabled?build():deferModelShadows(build));
       };
       status.stream.start=performance.now();
-      void art.bundle.loadDeferred(mount).then(()=>{
+      const stream=(jobs,load,signal)=>streamRooms(jobs,load,signal,slots,status.stream);
+      void art.bundle.loadDeferred(mount,stream).then(()=>{
         if(!active())return;
         status.stream.done=true;
         status.stream.finished=performance.now();
         if(Object.keys(status.models.failures).length)status.stream.fallback=Object.keys(status.models.failures);
+      }).catch(error=>{
+        if(active())Object.assign(status.stream,{done:true,fallback:String(error)});
       });
     }
     view.reducedMotion=reduced();
     scope.use({dispose:watchReducedMotion(value=>{if(!settings.reducedMotion||settings.reducedMotion==='system')view.reducedMotion=value;})});
     stats=createStats(renderer);scope.use(stats);status.stats=stats;
+    if(params.get('trace')==='1')stats.startTrace({capacity:1800,slowMs:50});
     if(params.get('stats')==='1'){statText=p.text('',{size:14,color:0xa4f5cb,layer:'ui'});p.pin(statText,{left:7,top:7});}
     combatHud=createCombatHud(p,{camera,stage:canvas,settings,actions});status.ui.hud=combatHud;
     input=createInput(p,{gameArea,canLook:()=>!menus.bagOpen,
@@ -346,6 +360,7 @@ async function setup(p){
     };
     const STEP=1/60;
     function frame(dt){
+      const particleDelta=dt;
       stats.begin();status.frames++;
       if(status.frames===1&&auto)queueMicrotask(deploy);
       dt=Math.min(dt,.1);time+=dt;
@@ -391,6 +406,8 @@ async function setup(p){
         lastStats=time;statText.text=Math.round(stats.fps)+' FPS | '+stats.average.frame.toFixed(1)+' ms | '+stats.drawCalls+' draws';
       }
       atmosphere.update(camera,SUNLIGHT);audio.update(dt,game,view.helicopter,mode);grade(dt);view.renderReflection(renderer);
+      // Preserve the World3D ordering and original clock, including a long frame.
+      if(!worldView?.paused)view.updateParticles(particleDelta);
       stats.lap('view');stats.end(game.aliveCount());
       if(mode==='pause'&&pauseDraws>0)pauseDraws--;
     }
@@ -413,7 +430,7 @@ async function setup(p){
     status.boot.ready=performance.now();
     requestAnimationFrame(loadScenery);
     // Attach the configured world through the public single-clock companion after warmup.
-    worldOptions={renderer,scene,camera,maxPixelRatio:Number(params.get('ratio'))||1.5,onUpdate:frame,onError:fail};
+    worldOptions={renderer,scene,camera,updateParticles:false,maxPixelRatio:Number(params.get('ratio'))||1.5,onUpdate:frame,onError:fail};
   }catch(cause){
     void modelsReady.then(art=>{if(!status.models)art.bundle?.dispose();});fail(cause);
   }
@@ -425,8 +442,11 @@ try{
   const session=await backend.play3dAttached({
     parent:gameArea,width:960,height:540,portrait:{width:420,height:760},fit:'expand',
     uiScale:{min:44/48,max:1.25},audio:false,semantics,
+    ...(params.get('trace')==='1' ? {
+      measureSharedFrames:true,onFrameTiming:sample=>status.stats?.observeFrame(sample),
+    } : {}),
     // Independent 2D raster density keeps small labels sharp on ordinary DPR=1 desktops as well.
-    backend:useWebGPU?'webgpu':'webgl2',renderMode:'on-demand',pixelRatio:2,
+    backend:useWebGPU?'webgpu':'webgl2',renderMode:'on-demand',pixelRatio:HUD_DENSITY,
     // Start Play with the native loading UI. A world factory that waits for
     // every GLB would also delay the first UI presentation on mobile.
     world:()=>undefined,onError:fail,onWarning:warning=>{status.warnings??=[];if(status.warnings.length<50)status.warnings.push(String(warning?.message??warning));},

@@ -123,6 +123,17 @@ const budgets = new Map([
   ['truck', [.00155]], ['dam', [.002]], ['canopy', [.002]],
 ]);
 
+// Reuse recently transformed vertices within these repeated props. The
+// remap is local to the encoder: all LODs still share the same vertex buffer.
+// Keep the original face order on facades and overlapping container panels.
+function orderForVertexCache(indices, names) {
+  if (!names.has('barrier') && !names.has('crate') && !names.has('sandbag')) return;
+  const [remap, count] = MeshoptEncoder.reorderMesh(indices, true, false);
+  const original = new Uint32Array(count);
+  for (let i = 0; i < remap.length; i++) if (remap[i] < count) original[remap[i]] = i;
+  for (let i = 0; i < indices.length; i++) indices[i] = original[indices[i]];
+}
+
 function simplify(g, names) {
   const p = g.getAttribute('position').data, normals = g.getAttribute('normal').data, uv = g.getAttribute('uv').data;
   const vertices = p.length / 3, attributes = new Float32Array(vertices * 5);
@@ -143,6 +154,7 @@ function simplify(g, names) {
   assert(reduced.length > 0 && reduced.length < base.length && reduced.length % 3 === 0);
   const sampled = Math.max(measure(p, base, reduced, true), measure(p, reduced, base, false));
   const error = Math.max(estimate, sampled * 1.2);
+  orderForVertexCache(reduced, names);
   const raw = vertices <= 65535 ? Uint16Array.from(reduced) : reduced;
   const stride = raw.BYTES_PER_ELEMENT, count = raw.length;
   const coded = MeshoptEncoder.encodeGltfBuffer(new Uint8Array(raw.buffer), count, stride, 'TRIANGLES');

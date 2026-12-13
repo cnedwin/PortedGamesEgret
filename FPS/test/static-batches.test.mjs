@@ -3,10 +3,12 @@ import { register } from 'node:module';
 import { test } from 'node:test';
 
 register('../tools/egret-resolve.mjs', import.meta.url);
-const { createBoxGeometry3D, createPerspectiveCamera3D, createStandardMaterial3D, InstancedMesh3D,
+const { createBoxGeometry3D, createGeometry3D, createDirectionalLight3D, createPerspectiveCamera3D,
+  createSpotLight3D, createStandardMaterial3D, InstancedMesh3D,
   RenderList3D, Scene3D } = await import('@egret/engine/world3d');
 const { addModelShadow } = await import('../src/model-shadows.mjs');
-const { cullStationBatches } = await import('../src/static-batches.mjs');
+const { cullStationShadows } = await import('../src/shadow-volumes.mjs');
+const { cullStationBatches, splitStationInstances } = await import('../src/static-batches.mjs');
 
 function fixture(boxes, sites) {
   const scene = new Scene3D(), list = new RenderList3D();
@@ -87,4 +89,93 @@ test('the original full-depth and coloured streams are left intact', () => {
   assert.deepEqual(cullStationBatches(scene.children, []), []);
   assert.equal(full.beforeRender, undefined);
   assert.equal(tinted.beforeRender, undefined);
+});
+
+test('a hidden caster is skipped only when the complete sun and tower projections are occluded', () => {
+  const scene = new Scene3D(), list = new RenderList3D();
+  const camera = createPerspectiveCamera3D({ aspect: 1, fov: 90, near: .1, far: 100 });
+  const wall = { kind: 'plant', x: 0, y: 2, z: -4, w: 8, h: 6, d: .4 };
+  const mesh = new InstancedMesh3D(createBoxGeometry3D(), createStandardMaterial3D(), 1);
+  mesh.setTransformAt(0, [0, 1.5, -10]);
+  const proxy = addModelShadow(mesh), sun = createDirectionalLight3D({ castShadow: true });
+  scene.addChild(mesh);
+  scene.addChild(sun);
+  const batches = cullStationBatches([mesh], [wall]);
+  sun.setPosition(0, 10, .1).lookAt(0, 0, 0);
+  cullStationShadows(batches, camera, sun, []);
+  list.build(scene, camera);
+  assert.equal(mesh.count, 0);
+  assert.equal(proxy.count, 0);
+  assert.deepEqual(list.shadowCasters, []);
+  sun.setPosition(0, 1, -10).lookAt(0, 0, 0);
+  list.build(scene, camera);
+  assert.equal(mesh.count, 0);
+  assert.deepEqual(list.shadowCasters, [proxy], 'a grazing projection extends beyond the wall');
+  sun.setPosition(0, 10, .1).lookAt(0, 0, 0);
+  const tower = createSpotLight3D({ castShadow: true, angle: .5, range: 40 });
+  tower.setPosition(0, 9, -18).lookAt(0, 1.5, -10);
+  scene.addChild(tower);
+  const second = new InstancedMesh3D(mesh.geometry, mesh.material, 1);
+  second.setTransformAt(0, [0, 1.5, -10]);
+  const other = addModelShadow(second);
+  scene.addChild(second);
+  cullStationShadows(cullStationBatches([second], [wall]), camera, sun, [tower]);
+  list.build(scene, camera);
+  assert.equal(second.count, 0);
+  assert.deepEqual(list.shadowCasters, [other], 'the tower reaches past an otherwise occluded silhouette');
+});
+
+test('facade draws keep complete visible index ranges, including a short tail and independent LOD and mirror views', () => {
+  const scene = new Scene3D(), list = new RenderList3D();
+  const camera = createPerspectiveCamera3D({ aspect: 1, fov: 90, near: .1, far: 100 });
+  const wall = { kind: 'office', x: -2.5, y: 0, z: -4, w: 2, h: 4, d: .4 };
+  const positions = [0, -5, 15, 1].flatMap(x => [x, 0, -8, x + .1, 0, -8, x, .1, -8]);
+  const run = 2048 * 3, indices = new Uint16Array(3 * run + 3);
+  for (let i = 0; i < indices.length; i++) indices[i] = Math.floor(i / run) * 3 + (i % 3);
+  const full = createGeometry3D({ positions, indices });
+  const far = createGeometry3D({ positions, indices: [3, 4, 5] });
+  const material = createStandardMaterial3D(), mesh = new InstancedMesh3D(full, material, 1);
+  mesh.name = 'office';
+  mesh.castShadow = false;
+  mesh.setTransformAt(0, [0, 0, 0]);
+  scene.addChild(mesh);
+  cullStationBatches([mesh], [wall]);
+  const original = mesh.beforeRender, layers = mesh.layers;
+  const ranges = () => {
+    list.build(scene, camera);
+    return list.opaque.map(item => [item.start, item.count]);
+  };
+  // A late detail pack can arrive while the building is entirely offscreen.
+  camera.setRotation(0, Math.PI, 0);
+  assert.deepEqual(ranges(), []);
+  let distant = false, sourceCount;
+  const detach = splitStationInstances(mesh, far, () => {}, (_, index, count) => {
+    assert.equal(index, 0);
+    sourceCount = count;
+    return distant;
+  });
+  assert.deepEqual(ranges(), []);
+  assert.equal(sourceCount, 0, 'the original offscreen result still resets detail hysteresis');
+  camera.setRotation(0, 0, 0);
+  assert.deepEqual(ranges(), [[0, run], [3 * run, 3]]);
+  assert.equal(sourceCount, 1);
+  const groups = full.groups;
+  assert.deepEqual(ranges(), [[0, run], [3 * run, 3]]);
+  assert.equal(full.groups, groups);
+  distant = true;
+  assert.deepEqual(ranges(), []);
+  assert.equal(mesh.geometry, far);
+  camera.customProjection = camera.projectionMatrix.slice();
+  assert.deepEqual(ranges(), [[0, 3]]);
+  distant = false;
+  assert.deepEqual(ranges(), [[0, indices.length]]);
+  camera.customProjection = undefined;
+  assert.deepEqual(ranges(), [[0, run], [3 * run, 3]]);
+  detach();
+  assert.equal(mesh.beforeRender, original);
+  assert.equal(mesh.material, material);
+  assert.equal(mesh.layers, layers);
+  assert.deepEqual(full.groups, []);
+  assert.deepEqual(far.groups, []);
+  assert.deepEqual(ranges(), [[0, indices.length]]);
 });

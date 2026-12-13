@@ -66,7 +66,7 @@ function stagedProp(scene, role, fallback, slots) {
     // closures so they cannot retain the station's construction context.
     slots.length = 0;
   }
-  function mount(model) {
+  function mountPrepared(model, prepare) {
     if (!fallback || !model?.meshes?.length || model.name !== role) return [];
     // Stage in a detached group. An invalid or partly built model leaves the
     // visible furniture intact, including the silhouette of every solid box.
@@ -74,16 +74,22 @@ function stagedProp(scene, role, fallback, slots) {
     batchModels(group, model, slots.flatMap(makeSlots => makeSlots(model)));
     const nodes = group.children.slice();
     if (!nodes.length) return [];
-    try {
-      for (const node of nodes) scene.addChild(node);
-    } catch (error) {
-      for (const node of nodes) node.removeFromParent();
-      throw error;
+    function commit() {
+      if (!fallback) return [];
+      try {
+        for (const node of nodes) scene.addChild(node);
+      } catch (error) {
+        for (const node of nodes) node.removeFromParent();
+        throw error;
+      }
+      dispose();
+      return nodes;
     }
-    dispose();
-    return nodes;
+    return prepare ? prepare(group, commit) : commit();
   }
-  return { role, mount, dispose };
+  const box = fallback.geometry.boundingBox;
+  const center = { x: (box[0]+box[3])/2, z: (box[2]+box[5])/2 };
+  return { role, center, mount: model => mountPrepared(model), mountPrepared, dispose };
 }
 
 /** One replaceable mesh per deferred role, sharing the station's vertex-colour material. */

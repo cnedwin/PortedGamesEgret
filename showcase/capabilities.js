@@ -48,6 +48,10 @@ export const MATRIX = {
      "file": "FiveRegiments/src/hud.mjs"
     },
     {
+     "game": "FPS",
+     "file": "FPS/src/ui/hud-map.mjs"
+    },
+    {
      "game": "InquestScrolls",
      "file": "InquestScrolls/src/view/pictures.mjs"
     },
@@ -753,6 +757,10 @@ export const MATRIX = {
    "kind": "entry",
    "label": "@egret/engine/bitmapfont",
    "games": [
+    {
+     "game": "FPS",
+     "file": "FPS/src/ui/hud-counters.mjs"
+    },
     {
      "game": "jelly-pandas",
      "file": "jelly-pandas/src/ui/markers.mjs"
@@ -1468,6 +1476,17 @@ export const MATRIX = {
    "kind": "entry",
    "label": "@egret/spine/web",
    "games": []
+  },
+  {
+   "id": "@egret/contracts",
+   "kind": "other",
+   "label": "@egret/contracts",
+   "games": [
+    {
+     "game": "FPS",
+     "file": "FPS/src/ui/hud-map.mjs"
+    }
+   ]
   },
   {
    "id": "@egret/contracts/resources",

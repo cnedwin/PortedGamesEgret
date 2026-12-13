@@ -371,7 +371,9 @@ export function walkable(x, z) {
   return c >= 0 && r >= 0 && c < GRID.cols && r < GRID.rows && WALKABLE[r * GRID.cols + c] === 1;
 }
 
-/** The walking grid as triangles for the engine's navigation mesh: one quad per open cell, corners shared. */
+// A* allocates and searches by triangle. Merge only completely open cells.
+// Mark all four corners before tessellation so a small neighbour cannot leave
+// a T-junction (and an impassable seam) in a long edge of a larger tile.
 export function createWalkMesh() {
   const positions = [],
     indices = [],
@@ -384,14 +386,42 @@ export function createWalkMesh() {
     }
     return corner[key];
   };
-  for (let r = 0; r < GRID.rows; r++)
-    for (let c = 0; c < GRID.cols; c++) {
-      if (!WALKABLE[r * GRID.cols + c]) continue;
-      const a = vertex(c, r),
-        b = vertex(c + 1, r),
-        d = vertex(c, r + 1),
-        e = vertex(c + 1, r + 1);
-      indices.push(a, d, b, b, d, e);
+  const { cols, rows } = GRID;
+  const free = WALKABLE.slice(), tiles = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (!free[r * cols + c]) continue;
+      let n = 1;
+      grow: while (r + n < rows && c + n < cols) {
+        for (let j = 0; j <= n; j++)
+          if (!free[(r+n)*cols+c+j] || !free[(r+j)*cols+c+n]) break grow;
+        n++;
+      }
+      for (let j = r; j < r+n; j++) free.fill(0, j*cols+c, j*cols+c+n);
+      vertex(c, r); vertex(c, r+n); vertex(c+n, r+n); vertex(c+n, r);
+      tiles.push({c, r, n});
     }
+  }
+  const rim = [];
+  function add(c, r) {
+    const i = corner[r * (cols+1) + c];
+    if (i >= 0) rim.push(i);
+  }
+  for (const {c, r, n} of tiles) {
+    rim.length = 0;
+    for (let i = 0; i < n; i++) add(c, r+i);
+    for (let i = 0; i < n; i++) add(c+i, r+n);
+    for (let i = 0; i < n; i++) add(c+n, r+n-i);
+    for (let i = 0; i < n; i++) add(c+n-i, r);
+    if (rim.length === 4) {
+      indices.push(rim[0], rim[1], rim[3], rim[3], rim[1], rim[2]);
+    } else {
+      // Only a tile at least two cells across can have extra corners.
+      // Every spoke is consequently at least CELL wide, as are all portals.
+      const center = positions.length / 3;
+      positions.push(BOUNDS.minX + (c+n/2)*CELL, 0, BOUNDS.minZ + (r+n/2)*CELL);
+      for (let i = 0; i < rim.length; i++) indices.push(center, rim[i], rim[(i+1)%rim.length]);
+    }
+  }
   return { positions, indices };
 }

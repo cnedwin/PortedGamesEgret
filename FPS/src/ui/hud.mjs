@@ -1,7 +1,9 @@
 // The combat interface is entirely native Play. The rules/view remain authoritative.
+import { createHudCounters } from './hud-counters.mjs';
 import { projectToViewport3D } from '@egret/engine/world3d';
 import { registerScreenOccluder } from '@egret/engine/ui';
-import { BOUNDS, BOXES, PLACES } from '../level.mjs';
+import { PLACES } from '../level.mjs';
+import { MAP_SCALE, MAP_EXTENT, drawMapPlan, createMapMesh } from './hud-map.mjs';
 import { MISSION } from '../data.mjs';
 import { TEXT } from '../text.mjs';
 import { HUD_COLORS as C, newHudState, refreshHudState, applyHudEvent, advanceHudTimers, edgeMarker, eligibleMapEnemy, wrapHudText } from './hud-state.mjs';
@@ -67,43 +69,92 @@ const drawRing=(g,x,y,r,c,a=1,w=1.5)=>{g.lineStyle(w,c,a).drawCircle(x,y,r).line
 const fillCircle=(g,x,y,r,c,a=1)=>g.beginFill(c,a).drawCircle(x,y,r).endFill();
 const poly=(g,p,c,a=1)=>{g.beginFill(c,a).moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.lineTo(p[0],p[1]).endFill();};
 
+// Avoid the engine's setter validation in unchanged frames. Exact comparisons
+// preserve subpixel motion and small changes in opacity.
+function show(node,on){if(node.visible!==on)node.visible=on;}
+function place(node,x,y){if(node.x!==x)node.x=x;if(node.y!==y)node.y=y;}
+function opacity(node,value){if(node.alpha!==value)node.alpha=value;}
+
 export function createCombatHud(play,{camera,stage,settings,actions={}}){
  const state=newHudState();let lang=settings.lang??'zh',t=TEXT[lang]??TEXT.en,visible=false,touch=false,disposed=false,view,hintKey='';const hints=play.hints([]);state.lang=lang;
  const sprite=(parent=play.ui)=>{const s=play.sprite(undefined,parent);s.touchEnabled=false;s.touchChildren=false;return s;};
  const root=sprite(),vignette=sprite(root),scope=sprite(root),cross=sprite(root),hit=sprite(root),hurtLayer=sprite(root),markerLayer=sprite(root),compass=sprite(root),mapRoot=sprite(root);
  root.visible=false;scope.visible=false;hit.visible=false;vignette.visible=false;
- const hurt=state.hurt.map(()=>{const red=sprite(hurtLayer),blue=sprite(hurtLayer);red.visible=blue.visible=false;return{red,blue};});
- // Compass labels and tick marks are retained; only the visible 13 headings change.
- const compassTape=sprite(compass),needle=sprite(compass),ticks=Array.from({length:13},()=>{const node=sprite(compassTape);drawRect(node.graphics,-.7,0,1.4,5,C.dim,.8);const words=play.text('',{x:0,y:13,size:15,color:C.text,bold:true,align:'center',layer:node});return{node,words,degree:-1};}),compassDots=sprite(compass),bearingText=play.text('000°',{x:0,y:46,size:11,color:C.dim,bold:true,align:'center',layer:compass});
+ const hurt=state.hurt.map(()=>{const red=sprite(hurtLayer),blue=sprite(hurtLayer);red.visible=blue.visible=false;return{red,blue,active:null};});
+ const counters=createHudCounters(play);
+ const compassTape=sprite(compass),needle=sprite(compass);
+ // Clip one translated strip. Its 15-degree spacing only changes on resize.
+ const ticks=sprite(compassTape);
  const dirs={zh:['北','东北','东','东南','南','西南','西','西北'],en:['N','NE','E','SE','S','SW','W','NW']};
+ const bearings=(dirs[lang]??dirs.en).map(word=>play.text(word,{x:0,y:13,size:15,color:C.text,bold:true,align:'center',layer:compassTape}));
+ const compassDots=sprite(compass);
+ const bearingText=counters.create('000°',{x:0,y:46,size:11,color:C.dim,bold:true,align:'center',layer:compass});
  // A static, native vector minimap plan. Circular clip preserves the existing information extent.
  const mapBack=sprite(mapRoot),mapWindow=sprite(mapRoot),mapMask=sprite(mapRoot),mapOrbit=sprite(mapWindow),mapWorld=sprite(mapOrbit),mapRim=sprite(mapRoot),mapNorth=play.text('N',{x:0,y:0,size:16,color:C.accent,bold:true,align:'center',baseline:'middle',layer:mapRoot});
- const plan=sprite(mapWorld),MAP_SCALE=2.6;const at=(v)=>v*MAP_SCALE;drawRect(plan.graphics,at(BOUNDS.minX-4),at(BOUNDS.minZ-4),(BOUNDS.maxX-BOUNDS.minX+8)*MAP_SCALE,(BOUNDS.maxZ-BOUNDS.minZ+8)*MAP_SCALE,0x141c1e,.96);
- for(const b of BOXES){if(!b.solid||b.kind==='roof'||b.y-b.h/2>2.5||b.w>60||b.d>60)continue;drawRect(plan.graphics,at(b.x-b.w/2),at(b.z-b.d/2),Math.max(1.5,b.w*MAP_SCALE),Math.max(1.5,b.d*MAP_SCALE),b.h>3?0xaab6b0:b.h>1.6?0x788480:0x56605e,.9);}
- plan.graphics.lineStyle(2,0xc8d2cc,.72).drawRect(at(BOUNDS.minX),at(BOUNDS.minZ),(BOUNDS.maxX-BOUNDS.minX)*MAP_SCALE,(BOUNDS.maxZ-BOUNDS.minZ)*MAP_SCALE).lineStyle(0);
+ const plan=sprite(mapWorld),at=v=>v*MAP_SCALE;
+ drawMapPlan(plan.graphics);
  const dotPools={};const dotStyles={terminal:[C.cyan,5],relay:[C.gold,6],pad:[C.accent,7],crate:[0xffbf33,2.5],enemy:[C.red,3.5],grenade:[C.text,3]};
- const makeDot=kind=>{const s=sprite(mapWorld),[color,r]=dotStyles[kind];fillCircle(s.graphics,0,0,r,color);s.visible=false;return s;};
+ const makeDot=kind=>{const s=sprite(plan),[color,r]=dotStyles[kind];fillCircle(s.graphics,0,0,r,color);s.visible=false;return s;};
  for(const [kind,n]of Object.entries({terminal:3,relay:1,pad:1,crate:PLACES.crates.length,enemy:MISSION.maxAlive,grenade:16}))dotPools[kind]=Array.from({length:n},()=>makeDot(kind));
+ const mapMesh=createMapMesh(play,mapWorld,dotStyles,Object.values(dotPools).reduce((n,pool)=>n+pool.length,0));
  const mapCount={},dotKinds=Object.keys(dotPools),previousCount={};let mapAt=-1,mapRadius=84;
- function dot(kind,x,z){const i=mapCount[kind]??0,pool=dotPools[kind];if(i>=pool.length)return;const s=pool[i];s.x=at(x);s.y=at(z);if(!s.visible)s.visible=true;mapCount[kind]=i+1;}
- function drawMap(game,yaw,time){for(const kind of dotKinds){previousCount[kind]=mapCount[kind]??0;mapCount[kind]=0;}const p=game.player;
-  mapOrbit.rotation=yaw*180/Math.PI;mapWorld.x=-at(p.x);mapWorld.y=-at(p.z);
-  for(const terminal of game.terminals)if(!terminal.done)dot('terminal',terminal.x,terminal.z);
-  const relay=game.transfer()?.relay;if(relay)dot('relay',relay.x,relay.z);if(game.terminalsDone===game.terminals.length)dot('pad',PLACES.helipad.x,PLACES.helipad.z);
-  for(const crate of game.crates)if(!crate.opened)dot('crate',crate.x,crate.z);for(const enemy of game.enemies)if(eligibleMapEnemy(enemy))dot('enemy',enemy.x,enemy.z);if(Math.floor(time*8)%2)for(const grenade of game.grenades)dot('grenade',grenade.x,grenade.z);
-  for(const kind of dotKinds)for(let i=mapCount[kind];i<previousCount[kind];i++)dotPools[kind][i].visible=false;
-  mapNorth.x=Math.sin(yaw)*(mapRadius-12);mapNorth.y=-Math.cos(yaw)*(mapRadius-12);
+ // The orbit maps MAP_EXTENT to the outer radius for all layouts. Keep any
+ // circle that can overlap the inner mask, plus a margin for edge sampling.
+ // A moving dot wholly outside must not dirty the on-demand UI surface.
+ let useMesh=false;
+ const reach2={};
+ for(const kind of dotKinds)reach2[kind]=((MAP_EXTENT+dotStyles[kind][1]+2)/MAP_SCALE)**2;
+ function dot(kind,x,z,p){
+  const i=mapCount[kind],pool=dotPools[kind];if(i>=pool.length)return;
+  mapCount[kind]=i+1;
+  const s=pool[i],dx=x-p.x,dz=z-p.z;
+  if(dx*dx+dz*dz>reach2[kind]){if(!useMesh)show(s,false);return;}
+  if(useMesh)mapMesh.dot(kind,at(x),at(z));
+  else {place(s,at(x),at(z));show(s,true);}
+ }
+ function drawMap(game,yaw,time,relay){
+  // Keep the fallback display list cold while the map mesh has its texture.
+  mapMesh.begin();useMesh=mapMesh.ready(mapRadius);
+  for(const kind of dotKinds){
+   if(!useMesh)previousCount[kind]=plan.visible?(mapCount[kind]??0):dotPools[kind].length;
+   mapCount[kind]=0;
+  }const p=game.player;
+  const rotation=yaw*180/Math.PI;
+  if(mapOrbit.rotation!==rotation)mapOrbit.rotation=rotation;
+  place(mapWorld,-at(p.x),-at(p.z));
+  for(const terminal of game.terminals)if(!terminal.done)dot('terminal',terminal.x,terminal.z,p);
+  if(relay)dot('relay',relay.x,relay.z,p);
+  if(game.terminalsDone===game.terminals.length)dot('pad',PLACES.helipad.x,PLACES.helipad.z,p);
+  for(const crate of game.crates)if(!crate.opened)dot('crate',crate.x,crate.z,p);
+  for(const enemy of game.enemies)if(eligibleMapEnemy(enemy))dot('enemy',enemy.x,enemy.z,p);
+  if(Math.floor(time*8)%2)for(const grenade of game.grenades)dot('grenade',grenade.x,grenade.z,p);
+  if(!useMesh)for(const kind of dotKinds)for(let i=mapCount[kind];i<previousCount[kind];i++)show(dotPools[kind][i],false);
+  const batched=mapMesh.draw(at(p.x),at(p.z),yaw,mapRadius);
+  if(plan.visible===batched){plan.visible=!batched;mapWindow.mask=batched?undefined:mapMask;}
+  place(mapNorth,Math.sin(yaw)*(mapRadius-12),-Math.cos(yaw)*(mapRadius-12));
  }
  // Pool world markers and their compass equivalents, preserving only old marker conditions.
- const markers=new Map(),point=[0,0,0],projection={x:0,y:0,depth:0,inFront:false,onScreen:false},edge={};
- const makeMarker=(id,color,letter,compassOn)=>{const node=sprite(markerLayer),glyph=sprite(node),words=play.text(letter,{x:0,y:-2,size:17,color:0x102027,bold:true,align:'center',baseline:'middle',layer:node}),distance=play.text('',{x:0,y:18,size:15,color:C.text,bold:true,align:'center',layer:node});
-  poly(glyph.graphics,[0,-14,14,0,0,14,-14,0],color,.96);node.visible=false;let onCompass;if(compassOn){onCompass=sprite(compassDots);poly(onCompass.graphics,[0,-7,7,0,0,7,-7,0],color);play.text(letter,{x:0,y:-1,size:9,color:0x102027,align:'center',baseline:'middle',bold:true,layer:onCompass});onCompass.visible=false;}const m={id,node,glyph,words,distance,onCompass,wasEdge:false,color,lastDistance:''};markers.set(id,m);return m;};
- ['A','B','C'].forEach((letter,i)=>makeMarker('t'+i,C.cyan,letter,true));makeMarker('relay',C.gold,'◇',true);makeMarker('pad',C.accent,'▲',true);const crateMarkers=Array.from({length:PLACES.crates.length},(_,i)=>makeMarker('c'+i,0xffbf33,'',false));
- let bearing=0,compassWidth=340,stamp='',crossGap,hitShapeColor,screen,safe;
- function marker(id,x,y,z,on,label,eye){const m=markers.get(id);if(!m)return;if(m.node.visible!==!!on)m.node.visible=!!on;if(!on){if(m.onCompass?.visible)m.onCompass.visible=false;return;}
-  point[0]=x;point[1]=y;point[2]=z;projectToViewport3D(camera,point,screen.width,screen.height,projection);edgeMarker(projection,screen,safe,25,edge);m.node.x=edge.x;m.node.y=edge.y;
-  const dx=x-eye.x,dz=z-eye.z,distance=label??`${Math.round(Math.hypot(dx,dz))} m`;if(distance!==m.lastDistance){m.lastDistance=distance;m.distance.text=distance;}if(edge.edge!==m.wasEdge){m.wasEdge=edge.edge;m.glyph.alpha=edge.edge ? .72 : 1;}
-  if(m.onCompass){let turn=Math.atan2(dx,-dz)*180/Math.PI-bearing;turn=((turn+540)%360)-180;const shown=Math.abs(turn)<=80;if(m.onCompass.visible!==shown)m.onCompass.visible=shown;m.onCompass.x=turn*compassWidth/160;m.onCompass.y=36;}
+ const markers=[],point=[0,0,0],projection={x:0,y:0,depth:0,inFront:false,onScreen:false},edge={};
+ const makeMarker=(color,letter,compassOn)=>{const node=sprite(markerLayer),glyph=sprite(node);
+  // Plain crate markers have neither a letter nor a distance readout.
+  if(letter)play.text(letter,{x:0,y:-2,size:17,color:0x102027,bold:true,align:'center',baseline:'middle',layer:node});
+  const distance=compassOn?counters.create('',{x:0,y:18,size:15,color:C.text,bold:true,align:'center',layer:node}):undefined;
+  poly(glyph.graphics,[0,-14,14,0,0,14,-14,0],color,.96);node.visible=false;let onCompass;if(compassOn){onCompass=sprite(compassDots);poly(onCompass.graphics,[0,-7,7,0,0,7,-7,0],color);play.text(letter,{x:0,y:-1,size:9,color:0x102027,align:'center',baseline:'middle',bold:true,layer:onCompass});onCompass.visible=false;}const m={node,glyph,distance,onCompass,wasEdge:false,lastMeters:-1};markers.push(m);return m;};
+ const terminalMarkers=['A','B','C'].map(letter=>makeMarker(C.cyan,letter,true));
+ const relayMarker=makeMarker(C.gold,'◇',true),padMarker=makeMarker(C.accent,'▲',true);
+ const crateMarkers=Array.from({length:PLACES.crates.length},()=>makeMarker(0xffbf33,'',false));
+ let bearing,compassWidth=340,stamp='',crossGap,hitShapeColor,screen,safe;
+ function marker(m,x,y,z,on,eye){
+  show(m.node,on);if(!on){if(m.onCompass)show(m.onCompass,false);return;}
+  point[0]=x;point[1]=y;point[2]=z;projectToViewport3D(camera,point,screen.width,screen.height,projection);edgeMarker(projection,screen,safe,25,edge);place(m.node,edge.x,edge.y);
+  if(edge.edge!==m.wasEdge){m.wasEdge=edge.edge;m.glyph.alpha=edge.edge ? .72 : 1;}
+  if(m.onCompass){
+   const dx=x-eye.x,dz=z-eye.z,meters=Math.round(Math.hypot(dx,dz));
+   if(meters!==m.lastMeters){m.lastMeters=meters;m.distance.text=meters+' m';}
+   let turn=Math.atan2(dx,-dz)*180/Math.PI-bearing;turn=((turn+540)%360)-180;
+   const shown=Math.abs(turn)<=80;show(m.onCompass,shown);
+   if(shown)place(m.onCompass,turn*compassWidth/160,36);
+  }
  }
  function layout(){screen=play.screen;safe=play.safe;const portrait=play.orientation==='portrait'||safe.height>safe.width,x=screen.x,y=screen.y,w=screen.width,h=screen.height,cx=x+w/2,cy=y+h/2;
   const uiScale=play.uiScale??1,stageScale=play.browser.screen.scale||1;
@@ -113,15 +164,16 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
   // Retained geometry for the circular scope. No screen-sized raster or texture.
   scope.x=cx;scope.y=cy;const sg=scope.graphics;sg.clear();const r=Math.min(w,h)*.475,outer=Math.hypot(w,h);for(let i=0;i<48;i++){const a=i*Math.PI*2/48,b=(i+1)*Math.PI*2/48;poly(sg,[Math.cos(a)*r,Math.sin(a)*r,Math.cos(a)*outer,Math.sin(a)*outer,Math.cos(b)*outer,Math.sin(b)*outer,Math.cos(b)*r,Math.sin(b)*r],0x080b0c,.96);}drawRing(sg,0,0,r,0x0a1819,1,3);drawRect(sg,-r,0,r*2,1,0x15201e,.72);drawRect(sg,0,-r,1,r*2,0x15201e,.72);fillCircle(sg,0,0,1.5,C.text,.9);
   const arcR=Math.min(w,h)*.34;for(const q of hurt)for(const [node,color]of [[q.red,C.red],[q.blue,C.cyan]]){const ag=node.graphics;ag.clear();ag.lineStyle(5,color,.78).drawArc(0,0,arcR,-Math.PI*.72,-Math.PI*.28).lineStyle(0);}
-  compassWidth=Math.min(portrait?safe.width*.64:touch?safe.width*.29:safe.width*.28,340);compass.x=safe.x+safe.width/2;compass.y=safe.y+(portrait?320:8);compassTape.clipRect={x:-compassWidth/2,y:0,width:compassWidth,height:30};needle.graphics.clear();poly(needle.graphics,[-4,-1,4,-1,0,6],C.accent);drawRect(needle.graphics,-.6,3,1.2,24,C.text,.3);
-  // World sprites, the native view and touch controls use different units.
+  bearing=undefined;compassWidth=Math.min(portrait?safe.width*.64:touch?safe.width*.29:safe.width*.28,340);compass.x=safe.x+safe.width/2;compass.y=safe.y+(portrait?320:8);compassTape.clipRect={x:-compassWidth/2,y:0,width:compassWidth,height:30};needle.graphics.clear();poly(needle.graphics,[-4,-1,4,-1,0,6],C.accent);drawRect(needle.graphics,-.6,3,1.2,24,C.text,.3);
+  ticks.graphics.clear();
+  for(let i=-6;i<=6;i++)drawRect(ticks.graphics,i*15*compassWidth/160-.7,0,1.4,5,C.dim,.8);
   // Scale the whole map together to preserve its coverage and circular mask.
   mapRadius=portrait?63:touch?78:82;
   const mapFit=touch&&!portrait?Math.min(1,(TOUCH_STATUS_Y-4)*uiScale/(mapRadius*2+10),120/stageScale/(mapRadius*2+10)):1;
   mapRoot.scaleX=mapRoot.scaleY=mapFit;
   mapRoot.x=safe.x+safe.width-(mapRadius+10)*mapFit;
   mapRoot.y=safe.y+(mapRadius+10)*mapFit+(portrait&&touch?72/Math.max(.1,stageScale):0);
-  mapOrbit.scaleX=mapOrbit.scaleY=mapRadius/86;mapBack.graphics.clear();fillCircle(mapBack.graphics,0,0,mapRadius,0x10181d,.86);mapMask.graphics.clear();fillCircle(mapMask.graphics,0,0,mapRadius-2,0xffffff);mapWindow.mask=mapMask;mapRim.graphics.clear();drawRing(mapRim.graphics,0,0,mapRadius-1,C.dim,.68,1.7);poly(mapRim.graphics,[0,-8,5,6,0,3,-5,6],C.text);
+  mapOrbit.scaleX=mapOrbit.scaleY=mapRadius/MAP_EXTENT;mapBack.graphics.clear();fillCircle(mapBack.graphics,0,0,mapRadius,0x10181d,.86);mapMask.graphics.clear();fillCircle(mapMask.graphics,0,0,mapRadius-2,0xffffff);mapMask.visible=false;if(plan.visible)mapWindow.mask=mapMask;void mapMesh.prepare(mapRadius);mapAt=-1;mapRim.graphics.clear();drawRing(mapRim.graphics,0,0,mapRadius-1,C.dim,.68,1.7);poly(mapRim.graphics,[0,-8,5,6,0,3,-5,6],C.text);
  }
  // Each retained shape changes only when its own displayed geometry changes.
  // Invisible hit geometry is prepared immediately before it first becomes visible.
@@ -151,7 +203,8 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
  function makeView(){releasePaintClaims();view?.close();view=play.show({label:'Operation HUD',area:'safe',root:describe(touch),portrait:describe(touch,true)},{state,bind:bindings(state),built:registerPaintedCards});if(visible)view.show();else view.hide();}
  makeView();layout();
  return {
-  update(game,dt,eye){if(disposed)return;advanceHudTimers(state,dt);if(!visible)return;refreshHudState(state,game,t,touch);
+  update(game,dt,eye){if(disposed)return;advanceHudTimers(state,dt);if(!visible)return;
+   const active=game.transfer()??null,relay=active?.relay;refreshHudState(state,game,t,touch,active);
    layout();
    // Native view plans use UI units, while world markers use stage units.
    const portrait=play.orientation==='portrait',width=safe.width/(play.uiScale??1);
@@ -168,16 +221,51 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
      for(const k of ['promptText','busyText'])state[k+'Lines']=wrapHudText(state[k],Math.max(100,width*.46-13),14);
     }
    }
-   pattern();root.visible=true;cross.alpha=state.crossAlpha;cross.visible=state.crossAlpha>.02;scope.visible=state.scope;hit.visible=state.hitLeft>0;hit.alpha=state.hitLeft>0?Math.min(1,state.hitLeft*12):0;vignette.alpha=state.vignette;vignette.visible=state.vignette>.002;
-   for(let i=0;i<hurt.length;i++){const a=state.hurt[i],q=hurt[i];q.red.visible=a.ttl>0&&!a.armor;q.blue.visible=a.ttl>0&&a.armor;const node=a.armor?q.blue:q.red;if(a.ttl>0){node.rotation=-a.bearing*180/Math.PI;node.alpha=Math.min(1,a.ttl/.45);}}
-   bearing=(((-eye.yaw*180/Math.PI)%360)+360)%360;const rounded=Math.round(bearing)%360;if(rounded!==state.lastBearing){state.lastBearing=rounded;bearingText.text=String(rounded).padStart(3,'0')+'°';}const base=Math.round(bearing/15)*15;for(let i=0;i<ticks.length;i++){const tick=ticks[i],degree=((base+(i-6)*15)%360+360)%360;tick.node.x=(base+(i-6)*15-bearing)*compassWidth/160;if(tick.degree!==degree||tick.lang!==lang){tick.degree=degree;tick.lang=lang;tick.words.visible=degree%45===0;tick.words.text=degree%45===0?(dirs[lang]??dirs.en)[degree/45]:'';}}
-   if(mapAt<0||game.t-mapAt>=1/24||game.t<mapAt){mapAt=game.t;drawMap(game,eye.yaw,game.t);}
-   camera.updateViewMatrices();const active=game.transfer(),relay=active?.relay;for(let i=0;i<3;i++){const target=game.terminals[i];marker('t'+i,target?.x,1.7,target?.z,!!target&&!target.done&&(!active||active===target),undefined,eye);}marker('relay',relay?.x,1.25,relay?.z,Boolean(relay),undefined,eye);marker('pad',PLACES.helipad.x,1.2,PLACES.helipad.z,game.terminalsDone===game.terminals.length,undefined,eye);
-   for(let i=0;i<crateMarkers.length;i++){const c=game.crates[i],p=game.player;marker('c'+i,c?.x,.9,c?.z,!!c&&!c.opened&&Math.hypot(c.x-p.x,c.z-p.z)<13,'',eye);}
+   pattern();
+   opacity(cross,state.crossAlpha);show(cross,state.crossAlpha>.02);show(scope,state.scope);
+   show(hit,state.hitLeft>0);opacity(hit,Math.min(1,state.hitLeft*12));
+   opacity(vignette,state.vignette);show(vignette,state.vignette>.002);
+   for(let i=0;i<hurt.length;i++){
+    const a=state.hurt[i],q=hurt[i],node=a.ttl>0?(a.armor?q.blue:q.red):null;
+    if(q.active!==node){if(q.active)q.active.visible=false;if(node)node.visible=true;q.active=node;}
+    if(node){const angle=-a.bearing*180/Math.PI;if(node.rotation!==angle)node.rotation=angle;opacity(node,Math.min(1,a.ttl/.45));}
+   }
+   const heading=(((-eye.yaw*180/Math.PI)%360)+360)%360;
+   if(heading!==bearing){
+    bearing=heading;
+    const rounded=Math.round(bearing)%360;
+    if(rounded!==state.lastBearing){state.lastBearing=rounded;bearingText.text=String(rounded).padStart(3,'0')+'°';}
+    const base=Math.round(bearing/15)*15;
+    ticks.x=(base-bearing)*compassWidth/160;
+    for(let i=0;i<bearings.length;i++){
+     const label=bearings[i],angle=(i*45-base+540)%360-180;
+     const shown=Math.abs(angle)<=90;
+     show(label,shown);
+     if(shown)label.x=(base+angle-bearing)*compassWidth/160;
+    }
+   }
+   if(mapAt<0||game.t-mapAt>=1/24||game.t<mapAt){mapAt=game.t;drawMap(game,eye.yaw,game.t,relay);}
+   camera.updateViewMatrices();
+   for(let i=0;i<terminalMarkers.length;i++){
+    const target=game.terminals[i];
+    marker(terminalMarkers[i],target?.x,1.7,target?.z,!!target&&!target.done&&(!active||active===target),eye);
+   }
+   marker(relayMarker,relay?.x,1.25,relay?.z,Boolean(relay),eye);
+   marker(padMarker,PLACES.helipad.x,1.2,PLACES.helipad.z,game.terminalsDone===game.terminals.length,eye);
+   for(let i=0;i<crateMarkers.length;i++){
+    const c=game.crates[i],p=game.player;
+    marker(crateMarkers[i],c?.x,.9,c?.z,!!c&&!c.opened&&Math.hypot(c.x-p.x,c.z-p.z)<13,eye);
+   }
   },
-  handle(event){if(!disposed)applyHudEvent(state,event,t);},reset(){const fresh=newHudState();Object.assign(state,fresh);state.touch=touch;state.lang=lang;mapAt=-1;for(const m of markers.values()){m.node.visible=false;if(m.onCompass)m.onCompass.visible=false;}},
-  setVisible(on){if(visible===!!on)return;visible=!!on;root.visible=visible;visible?view.show():view.hide();syncHints();},setTouch(on){on=!!on;if(touch===on)return;touch=on;state.touch=on;stamp='';makeView();layout();},setLanguage(next){lang=TEXT[next]?next:'en';t=TEXT[lang];state.lang=lang;for(const q of ticks)q.degree=-1;state.commsKey='';syncHints();},
-  snapshot(){return{visible,touch,lang,objective:state.title,clock:state.clock,health:Number(state.health),armor:Number(state.armor),ammo:Number(state.ammo),reserve:state.reserve,weapon:state.weaponKey,prompt:state.promptVisible,scope:state.scope,mapDots:{...mapCount},markerCount:[...markers.values()].filter(m=>m.node.visible).length,root:screen&&{...screen},state:{...state,feed:state.feed.map(r=>({...r})),loot:state.loot.map(r=>({...r}))}};},
-  dispose(){if(disposed)return;disposed=true;releasePaintClaims();hints.dispose();view.close();play.remove(root);}
+  handle(event){if(!disposed)applyHudEvent(state,event,t);},
+  reset(){
+   // Invalidate derived values while retaining the native binding and object shape.
+   for(const key of Object.keys(state))state[key]=undefined;
+   Object.assign(state,newHudState(),{touch,lang});mapAt=-1;bearing=undefined;
+   for(const m of markers){show(m.node,false);if(m.onCompass)show(m.onCompass,false);}
+  },
+  setVisible(on){if(visible===!!on)return;visible=!!on;root.visible=visible;visible?view.show():view.hide();syncHints();},setTouch(on){on=!!on;if(touch===on)return;touch=on;state.touch=on;stamp='';makeView();layout();},setLanguage(next){lang=TEXT[next]?next:'en';t=TEXT[lang];state.lang=lang;for(let i=0;i<bearings.length;i++)bearings[i].text=dirs[lang][i];bearing=undefined;state.commsKey='';syncHints();},
+  snapshot(){return{visible,touch,lang,objective:state.title,clock:state.clock,health:Number(state.health),armor:Number(state.armor),ammo:Number(state.ammo),reserve:state.reserve,weapon:state.weaponKey,prompt:state.promptVisible,scope:state.scope,mapDots:{...mapCount},markerCount:markers.filter(m=>m.node.visible).length,root:screen&&{...screen},state:{...state,feed:state.feed.map(r=>({...r})),loot:state.loot.map(r=>({...r}))}};},
+  dispose(){if(disposed)return;disposed=true;mapMesh.dispose();counters.dispose();releasePaintClaims();hints.dispose();view.close();play.remove(root);}
  };
 }
