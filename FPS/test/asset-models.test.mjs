@@ -274,3 +274,61 @@ test('imported scene props and replacements follow the existing drawing and relo
   assert(frontHeight() > closedFront, 'The opened lid must lift away from its contents');
   assert.equal(camera.children[0].children.find(node => node.name === 'weapon-marksman').visible, false);
 });
+
+test('room downloads never delay the first scene, shared files always travel in the first wave',async t=>{
+  const fixture={desk:{file:'desk.glb'},console:{file:'desk.glb'},workbench:{file:'bench.glb'},sofa:{file:'sofa.glb'}};
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>fixture}));
+  const calls=[],stages=[],mounted=[];
+  let pending=0,peak=0,freed=0;
+  const art=await loadModels(async url=>{
+    calls.push(url.pathname.split('/').at(-1));
+    peak=Math.max(peak,++pending);
+    await new Promise(r=>setImmediate(r));
+    pending--;
+    if(url.pathname.endsWith('/sofa.glb'))throw Error('network unavailable');
+    return {scene:source(),dispose(){freed++;}};
+  },{deferRoles:['desk','workbench','sofa'],onProgress:p=>stages.push(p),concurrency:1});
+  assert.deepEqual(calls,['desk.glb']);
+  assert.deepEqual(Object.keys(art.models).sort(),['console','desk']);
+  assert.equal(stages.at(-1).total,2);
+  const first=art.loadDeferred(model=>mounted.push(model.name));
+  assert.equal(first,art.loadDeferred());
+  await first;
+  assert.equal(calls.length,3);
+  assert.deepEqual(mounted,['workbench']);
+  assert.match(art.failures.sofa,/network unavailable/);
+  assert.equal(peak,2);
+  assert.equal(stages.at(-1).complete,2);
+  art.dispose();art.dispose();assert.equal(freed,2);
+});
+
+test('disposing a station cancels deferred loading and releases any late decoder result',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({sofa:{file:'sofa.glb'}})}));
+  let finish,freed=0,signal;
+  const art=await loadModels((url,opts)=>new Promise(resolve=>{signal=opts.signal;finish=resolve;}),{deferRoles:['sofa']});
+  const later=art.loadDeferred(()=>assert.fail('cannot mount onto a closed scene'));
+  art.dispose();
+  assert.ok(signal.aborted);
+  finish({scene:source(),dispose(){freed++;}});
+  await later;
+  assert.equal(freed,1);
+  assert.deepEqual(art.models,{});
+});
+
+test('a stalled initial request times out even on browsers without AbortSignal.any',async t=>{
+  const any=Object.getOwnPropertyDescriptor(AbortSignal,'any');
+  if(any){
+    delete AbortSignal.any;
+    t.after(()=>Object.defineProperty(AbortSignal,'any',any));
+  }
+  let signal;
+  t.mock.method(globalThis,'fetch',async(_,opts)=>{
+    signal=opts.signal;
+    return new Promise(()=>{});
+  });
+  const guard=setTimeout(()=>{},1000);
+  t.after(()=>clearTimeout(guard));
+  await assert.rejects(loadModels(null,{strict:true,timeoutMs:10}),e=>e.code==='MODEL_LOAD_FAILED'&&!!e.failures.manifest);
+  assert.ok(signal.aborted);
+  assert.equal(signal.reason.name,'TimeoutError');
+});

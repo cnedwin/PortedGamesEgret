@@ -2,11 +2,13 @@
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createUiTester } from '@egret/engine/ui/testing';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
-import { prefersReducedMotion, watchReducedMotion } from '@egret/engine/web/kit';
+import { openBrowserBundleCache, prefersReducedMotion, watchReducedMotion } from '@egret/engine/web/kit';
 import { Scene3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
 import { loadModels } from './asset-models.mjs?v=20261128-tripo-scene';
 import { installStationDetail, readIndexPack } from './station-detail.mjs';
-import { ART_REVISION, DETAIL_REVISION } from './art-revision.mjs';
+import { createArtTransport } from './art-transport.mjs';
+import { ROOM_ROLES } from './station-rooms.mjs';
+import { ART_REVISION, DETAIL_REVISION, MODEL_FILES } from './art-revision.mjs';
 import { createAudio } from './audio.mjs';
 import { createBot } from './bot.mjs';
 import { createInput } from './input.mjs';
@@ -34,21 +36,48 @@ const surfaceJob=new AbortController();
 const surfacesReady=prepareSurfaces(surfaceJob.signal);
 const backend=await (useWebGPU?import('@egret/engine/webgpu/world3d'):import('@egret/engine/webgl2/world3d'));
 status.boot.backend=performance.now();
-// The first 75% tracks model count, then scene assembly, lighting and upload.
-// Reserve completion for the title screen.
+// The presentation can already accept settings and input help. Only enable
+// deployment after the first view has actually been assembled and uploaded.
 let lastProgress=-Infinity;
 function showProgress(phase,fraction=0) {
   if(!menus||status.mode!=='boot')return;
-  const {complete=0,total=0}=status.assetProgress??{};
-  if(((phase===0&&complete!==total)||(phase===1&&fraction>0))&&performance.now()-lastProgress<130)return;
+  const {complete=0,total=0,bytes=0,size=0}=status.assetProgress??{};
+  if(((phase===0&&complete!==total)||(phase===1&&fraction>0))&&performance.now()-lastProgress<120)return;
   lastProgress=performance.now();
-  const messages=chinese()
-    ? ['正在载入青岚水电站','正在搭建场景','正在准备光影','正在上传场景资源']
-    : ['Loading Qinglan Station','Building the scene','Preparing lighting','Uploading resources'];
-  const loaded=phase===0 ? (total?Math.floor(complete/total*75):0)
+  const loaded=phase===0 ? (size?Math.floor(70*bytes/size+5*complete/total):0)
     : phase===1?75+Math.floor(20*fraction) : phase===2?96:99;
-  menus.setBoot({message:messages[phase],loaded,total:100});
+  menus.setBriefing(phase,loaded);
 }
+function loadStationArt(){
+  const cache=params.get('cache')==='0'?undefined:openBrowserBundleCache('cutoff-station-glb-v1');
+  const progress=status.assetProgress={complete:0,total:0,bytes:0,size:0};
+  const received=new Map();
+  const transport=createArtTransport({
+    files:MODEL_FILES,cache,decode:backend.loadGltfFromUrl3D,
+    progress(file,n){
+      if(!received.has(file))return;
+      progress.bytes+=n-received.get(file);
+      received.set(file,n);
+      showProgress(0);
+    }
+  });
+  status.transport=transport.stats;
+  return loadModels(transport,{
+    strict:true,revision:ART_REVISION,
+    deferRoles:staged?[...ROOM_ROLES,'helicopter']:[],
+    onPlan({start,background}){
+      for(const {file} of start){
+        received.set(file,0);
+        progress.size+=MODEL_FILES[file]?.size??0;
+      }
+      status.stream={initialFiles:start.length,lateFiles:background.length,
+        lateBytes:background.reduce((sum,{file})=>sum+(MODEL_FILES[file]?.size??0),0),
+        mounted:[],done:!background.length};
+    },
+    onProgress({complete,total}){Object.assign(progress,{complete,total});showProgress(0);}
+  });
+}
+const staged=params.get('art')!=='original'&&params.get('stream')!=='0';
 let cancelPendingLock=()=>false;
 function fail(cause){
   const message=cause?.code==='MODEL_LOAD_FAILED'
@@ -108,13 +137,13 @@ async function setup(p){
   menus=createMenus(p,gameArea,settings,actions);
   scope.use({dispose:()=>menus.dispose()});
   status.ui={game:p,canvas:p.canvas,semantics,tester:createUiTester({semantics}),menus,ready:()=>Promise.resolve()};
+  menus.setTouch(p.device==='touch');
+  status.menuBack=()=>menus.handleBack();
   showProgress(0);
   boot.hidden=true;
   status.boot.ui=performance.now();
-  const modelsReady=params.get('art')==='original'?Promise.resolve({bundle:null}):loadModels(backend.loadGltfFromUrl3D,{
-    strict:true,revision:ART_REVISION,
-    onProgress({complete,total}){status.assetProgress={complete,total};showProgress(0);}
-  }).then(bundle=>({bundle}),error=>({error}));
+  const modelsReady=params.get('art')==='original'?Promise.resolve({bundle:null}):
+    loadStationArt().then(bundle=>({bundle}),error=>({error}));
   // Only an optimisation. Never delay deployment or discard full geometry if the
   // extra index stream is unavailable. The GLBs remain the sole art source.
   const detailReady=params.get('art')==='original'||params.get('lod')==='0'?null:
@@ -133,7 +162,7 @@ async function setup(p){
     if(art.error)throw art.error;
     if(art.bundle)scope.use(art.bundle);
     showProgress(1);
-    const models=art.bundle?.models??{};
+    const models=art.bundle?.models??{},rooms=staged?[]:undefined;
     status.models={loaded:Object.keys(models),failures:art.bundle?.failures??{}};
     status.renderer=renderer;
     const gl=useWebGPU?null:renderer.context,ext=gl?.getExtension('WEBGL_debug_renderer_info');
@@ -150,18 +179,54 @@ async function setup(p){
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     status.boot.sceneStart=performance.now();
     const advance=settings.quality==='low'||params.get('shadows')==='0' ? deferModelShadows : next=>next();
-    view=await assemble(viewSteps(scene,camera,{fov:settings.fov,models,art:preparedArt}),
+    view=await assemble(viewSteps(scene,camera,{fov:settings.fov,models,rooms,art:preparedArt}),
       advance,progress=>{
         if(status.error||scope.state!=='open')throw Error('Station setup cancelled');
         showProgress(1,progress);
       });
     status.view=view;
     status.boot.sceneEnd=performance.now();
-    detailReady?.then(rows=>{
-      if(!rows||scope.state!=='open'||status.error)return;
-      const handle=scope.use(installStationDetail(view.stationBatches,rows,canvas));
-      status.detail={matched:handle.matched};
-    }).catch(error=>{status.detail={fallback:String(error)};});
+    const active=()=>scope.state==='open'&&!status.error;
+    const installDetail=(batches,objects)=>{
+      if(!batches.length)return;
+      // Snapshot the initial batches before late meshes join view.stationBatches.
+      const batchList=batches.slice();
+      detailReady?.then(rows=>{
+        if(!rows||!active())return;
+        const handle=scope.use(installStationDetail(batchList,rows,canvas,objects));
+        status.detail={matched:(status.detail?.matched??0)+handle.matched,
+          objects:(status.detail?.objects??0)+(handle.objectCount??0)};
+      }).catch(error=>{status.detail={...status.detail,fallback:String(error)};});
+    };
+    installDetail(view.stationBatches,view.detailObjects);
+    const slots=new Map(rooms?.map(item=>[item.role,scope.use(item)]));
+    function loadScenery(){
+      if(!art.bundle?.loadDeferred||!active())return;
+      let tail=Promise.resolve();
+      // Keep background decoding independent of interaction. Commit at most
+      // one replacement per animation frame, never a whole room in one tick.
+      const mount=model=>{
+        const step=tail.then(()=>new Promise(resolve=>requestAnimationFrame(resolve))).then(()=>{
+          if(!active())return;
+          const slot=slots.get(model.name);
+          if(!slot)throw Error('No staging slot for '+model.name);
+          const build=()=>slot.mount(model);
+          const nodes=renderer.shadowsEnabled?build():deferModelShadows(build);
+          if(nodes.length)installDetail(view.addStationProps(nodes));
+          status.models.loaded.push(model.name);
+          status.stream.mounted.push(model.name);
+        });
+        tail=step.catch(()=>{});
+        return step;
+      };
+      status.stream.start=performance.now();
+      void art.bundle.loadDeferred(mount).then(()=>{
+        if(!active())return;
+        status.stream.done=true;
+        status.stream.finished=performance.now();
+        if(Object.keys(status.models.failures).length)status.stream.fallback=Object.keys(status.models.failures);
+      });
+    }
     view.reducedMotion=reduced();
     scope.use({dispose:watchReducedMotion(value=>{if(!settings.reducedMotion||settings.reducedMotion==='system')view.reducedMotion=value;})});
     stats=createStats(renderer);scope.use(stats);status.stats=stats;
@@ -258,11 +323,17 @@ async function setup(p){
       if(!focusOn)return;post.dof=true;
       if(!playing){
         post.dofFocus=.4;post.dofRange=.2;
-        post.dofRadius+=((mode==='title'?0:5)-post.dofRadius)*Math.min(1,dt*6);return;
+        post.dofRadius+=((mode==='title'?0:5)-post.dofRadius)*Math.min(1,dt*6);
+        if(mode==='title'&&post.dofRadius<.01)post.dofRadius=0;
+        return;
       }
       focusIn-=dt;if(focusIn<=0){focusIn=.12;focus+=(Math.max(1.5,game.sightDistance())-focus)*.5;}
       post.dofFocus=focus;post.dofRange=Math.max(2.5,focus*(1.1-.45*player.aim));
-      post.dofRadius+=(player.aim*3.2+hurt*3+low*1.6+gone*5-post.dofRadius)*Math.min(1,dt*10);
+      // Both backends run the full-screen blur for any positive radius.
+      // Settle a decaying focus at zero once it passes below 1/100 of a pixel.
+      const target=player.aim*3.2+hurt*3+low*1.6+gone*5;
+      post.dofRadius+=(target-post.dofRadius)*Math.min(1,dt*10);
+      if(target<.01&&post.dofRadius<.01)post.dofRadius=0;
     }
     updatePaused=dt=>{
       if(status.error||mode!=='pause'||!worldView||pauseDraws>0)return;
@@ -332,8 +403,9 @@ async function setup(p){
     Object.assign(status.warmup,view.warm(renderer,game),{finishedAt:performance.now()});
     performance.mark('fps.boot.first-view.end');
     if(status.error)return;
-    setMode('title'); // show() already dismisses boot. Avoid building the title twice.
+    setMode('title');
     status.boot.ready=performance.now();
+    requestAnimationFrame(loadScenery);
     // Attach the configured world through the public single-clock companion after warmup.
     worldOptions={renderer,scene,camera,maxPixelRatio:Number(params.get('ratio'))||1.5,onUpdate:frame,onError:fail};
   }catch(cause){

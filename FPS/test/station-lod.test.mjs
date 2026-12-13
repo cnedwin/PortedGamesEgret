@@ -54,3 +54,67 @@ test('shared attributes, independent cameras, conservative fallback and scope di
   detail.dispose();assert.equal(mesh.beforeRender,previous);assert.equal(mesh.geometry,geometry);
   assert.ok(reduced.isDisposed&&!geometry.isDisposed);
 });
+
+test('mixed camera distances split a visible batch without touching its depth proxies or neighbours',async()=>{
+  const {Scene3D,RenderList3D,createPerspectiveCamera3D}=await import('@egret/engine/world3d');
+  const {cullStationBatches}=await import('../src/static-batches.mjs');
+  const {addModelShadow}=await import('../src/model-shadows.mjs');
+  const scene=new Scene3D(),list=new RenderList3D();
+  const geometry=createBoxGeometry3D(1,1,1),mesh=new InstancedMesh3D(geometry,new Mesh3D().material,4);
+  geometry.clearGroups();mesh.name='crate';
+  [-2,-15,-40,20].forEach((z,i)=>mesh.setTransformAt(i,[0,0,z]));
+  const original=mesh.instanceMatrices.slice(),proxy=addModelShadow(mesh);
+  scene.addChild(mesh);
+  const batches=cullStationBatches(scene.children,[]);
+  const row={names:['crate'],vertices:geometry.vertexCount,original:geometry.drawCount,hash:stationLayoutHash(geometry),error:.025,decode:()=>new Uint16Array([0,1,2])};
+  const detail=installStationDetail(batches,[row],{height:600});
+  const camera=createPerspectiveCamera3D({aspect:1,fov:90,near:.1,far:150});
+  list.build(scene,camera);
+  const child=mesh.children.find(x=>x!==proxy);
+  const check=(near,far)=>{
+    assert.deepEqual(list.shadowCasters,[proxy]);
+    assert.deepEqual(proxy.instanceMatrices,original);
+    assert.equal(proxy.count,4);
+    assert.equal(list.opaque.length,Number(near.length>0)+Number(far.length>0));
+    const depth=node=>Array.from({length:node.count},(_,i)=>node.instanceMatrices[i*16+14]);
+    assert.deepEqual(depth(mesh),near);assert.deepEqual(depth(child),far);
+    assert.equal(mesh.geometry,geometry);
+    assert.equal(child.geometry.drawCount,3);
+    assert.equal(child.material,mesh.material);
+    assert.equal(child.castShadow,false);
+  };
+  check([-2],[-15,-40]);
+  const versions=[mesh.instanceVersion,child.instanceVersion];
+  list.build(scene,camera);assert.deepEqual(versions,[mesh.instanceVersion,child.instanceVersion]);
+  const zoom=createPerspectiveCamera3D({aspect:1,fov:22,near:.1,far:150});
+  list.build(scene,zoom);check([-2,-15,-40],[]);
+  camera.setPosition(0,0,26);list.build(scene,camera);check([20],[-2,-15,-40]);
+  camera.setPosition(0,0,0);list.build(scene,camera);check([-2],[-15,-40]);
+  camera.setRotation(0,Math.PI,0);list.build(scene,camera);check([],[20]);
+  camera.setPosition(200,0,0);list.build(scene,camera);check([],[]);
+  detail.dispose();assert.deepEqual(mesh.children,[proxy]);
+  camera.setPosition(0,0,0).setRotation(0,0,0);list.build(scene,camera);assert.equal(mesh.count,3);
+});
+
+test('unbatched props use world transforms and restart without keeping old handles',()=>{
+  const geometry=createBoxGeometry3D(1,1,1);geometry.clearGroups();
+  const first=new Mesh3D(geometry),second=new Mesh3D(geometry);
+  first.castShadow=second.castShadow=false;
+  const camera={projectionKind:'perspective',viewMatrix:identity(),projectionMatrix:identity()};
+  const row={names:['supply-crate'],vertices:geometry.vertexCount,original:geometry.drawCount,hash:stationLayoutHash(geometry),error:.02,decode:()=>new Uint16Array([0,1,2])};
+  const objects={terminals:[],crates:[first]};
+  const detail=installStationDetail([], [row], {height:600}, objects);
+  assert.equal(detail.objectCount,1);
+  first.setPosition(0,0,-22);first.updateWorldMatrix();first.beforeRender(camera);
+  const far=first.geometry;assert.equal(far.drawCount,3);
+  first.setPosition(0,0,-2);first.updateWorldMatrix();first.beforeRender(camera);
+  assert.equal(first.geometry,geometry);
+  first.setPosition(0,0,-22);first.updateWorldMatrix();first.beforeRender(camera);
+  objects.crates=[second];objects.refresh();
+  assert.equal(first.geometry,geometry);assert.equal(first.beforeRender,undefined);
+  second.setPosition(0,0,-22);second.updateWorldMatrix();second.beforeRender(camera);
+  assert.equal(second.geometry,far);
+  detail.dispose();assert.equal(objects.refresh,undefined);
+  assert.equal(second.geometry,geometry);assert.equal(second.beforeRender,undefined);
+  assert.ok(far.isDisposed&&!geometry.isDisposed);
+});

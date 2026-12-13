@@ -81,6 +81,10 @@ node FPS/tools/bundle.mjs
 node --test FPS/test/*.test.mjs
 ```
 
+进入页面后可以先在原生简报里调整画质、语言和触屏选项。首批 33 个 GLB 和首帧预热完成后可点“部署”，另 8 个文件随后加载。浏览器允许存储且支持安全摘要时，白鹭会按内容指纹复用模型。调试时可在 `window.__cutoff` 中查看 `boot.ui`（菜单创建）、`boot.ready`（允许部署）、`stream.finished`（后台阶段结束）、`stream.fallback`（未成功替换的模型）和 `transport`（缓存命中与下载）。时间戳单位为毫秒，从导航开始计算。
+
+The native briefing accepts settings changes while loading. Deployment requires 33 GLBs and first-view warmup. Eight more files load in the background. The browser can reuse verified model bytes across visits. Check `window.__cutoff.boot`, `stream` and `transport` to distinguish menu creation, deployment readiness, late assets and cache hits.
+
 地址栏选项 · URL options
 
 | 选项 · Option | 作用 · Effect |
@@ -93,6 +97,8 @@ node --test FPS/test/*.test.mjs
 | `?seed=123` | 固定随机种子 · fix the random seed |
 | `?auto=1` | 由代打玩家自动游玩 · let the stand-in player play |
 | `?source=1` | 调试源码，同步生成纹理 · unbundled development entry with synchronous surfaces |
+| `?stream=0` | 部署前加载全部 41 个文件 · require all models up front |
+| `?cache=0` | 停用白鹭模型持久缓存，浏览器仍可使用 HTTP 缓存 · bypass the persistent model store |
 | `?lod=0` | 对比远景细节，保留完整三角网格 · disable the optional distance indices |
 | `?art=original` | 以程序模型作画面对照 · use procedural models for visual comparisons |
 | `?stats=1` | 显示帧率、各阶段耗时、绘制次数与三角形数 · show the frame rate, the time each part of a frame takes, draw calls and triangles |

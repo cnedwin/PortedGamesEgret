@@ -25,6 +25,13 @@ test('published chunks, engine, source and artwork have one consistent version',
   const expected=['index.json',...new Set(Object.values(assets).map(a=>a.file))].sort();
   assert.deepEqual(Object.keys(manifest.models),expected);
   for(const name of expected)assert.equal(sha(name.endsWith('.json')?await text('assets/models/'+name):await read('assets/models/'+name)),manifest.models[name],name);
+  const {MODEL_FILES}=await import('../src/art-revision.mjs');
+  const glbs=expected.filter(name=>name.endsWith('.glb'));
+  assert.deepEqual(Object.keys(MODEL_FILES),glbs);
+  for(const file of glbs){
+    assert.equal(MODEL_FILES[file].sha,manifest.models[file]);
+    assert.equal(MODEL_FILES[file].size,(await read('assets/models/'+file)).length);
+  }
   const revision=sha(JSON.stringify(manifest.models)).slice(0,16);
   assert.ok((await text('src/art-revision.mjs')).includes("'"+revision+"'"));
   assert.equal(sha(await read('assets/station.lod')),manifest.detail);

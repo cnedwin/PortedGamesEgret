@@ -1,35 +1,48 @@
+import { registerMirrorCaster, registerMirrorIndex } from './mirror-detail.mjs';
 import {
   Attribute3D, Geometry3D, InstancedMesh3D, Mesh3D, createUnlitMaterial3D,
 } from '@egret/engine/world3d';
 
-// Only depth silhouettes use this reduction. The authored visible geometry,
-// normals, tangents and PBR textures are never changed.
+// Only depth silhouettes and rough reflections use this reduction.
+// The authored geometry and its material attributes are never modified.
 const cache = new WeakMap();
-const CELLS = 32;
-const GRID_SIZE = (CELLS + 1) ** 3;
+// Shadow atlas tiles are capped at 1024². Reserve the densest lattice
+// for large objects and characters; small stationary props occupy very few texels.
+function shadowCells(mesh) {
+  if (!mesh.isInstanced) return 32;
+  const m = mesh.instanceMatrices, bounds = mesh.geometry.boundingBox;
+  const dx = bounds[3] - bounds[0], dy = bounds[4] - bounds[1], dz = bounds[5] - bounds[2];
+  let span = 0;
+  for (let i = 0; i < 16 * mesh.count; i += 16) {
+    span = Math.max(span, dx * Math.hypot(m[i], m[i+1], m[i+2]),
+      dy * Math.hypot(m[i+4], m[i+5], m[i+6]), dz * Math.hypot(m[i+8], m[i+9], m[i+10]));
+  }
+  return span <= 1.8 ? 14 : span <= 3.2 ? 20 : span < 6 ? 26 : 32;
+}
 const pending = new WeakMap(), preparedAt = new WeakMap();
 let deferring = false, revision = 0;
 // A/B control leaves all visible art and lighting intact; only caster detail
 // changes. The explicit per-mount shadow:'full' option does the same.
 const fullDepth = globalThis.location && new URL(globalThis.location.href).searchParams.get('modelShadows') === 'full';
 
-function reduce(source) {
+function reduce(source, cells) {
+  const gridSize = (cells + 1) ** 3;
   const attribute = source.getAttribute('position'), positions = attribute.data;
   const count = attribute.count, bounds = source.boundingBox;
   const span = Math.max(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2]);
-  const cell = span / CELLS;
+  const cell = span / cells;
   if (!(cell > 0) || attribute.itemSize !== 3) return source;
   // At most 33³ cells, so even one-based group indices fit into 16 bits.
   // Preserve the original double-precision sums, in first-occurrence order.
-  const groups = new Uint16Array(GRID_SIZE), vertex = new Uint16Array(count);
+  const groups = new Uint16Array(gridSize), vertex = new Uint16Array(count);
   const clusters = [];
   for (let i = 0; i < count; i++) {
     const offset = i * 3, x = positions[offset], y = positions[offset + 1], z = positions[offset + 2];
-    const gx = Math.min(CELLS, Math.floor((x - bounds[0]) / cell));
-    const gy = Math.min(CELLS, Math.floor((y - bounds[1]) / cell));
-    const gz = Math.min(CELLS, Math.floor((z - bounds[2]) / cell));
-    const key = gx + (CELLS + 1) * (gy + (CELLS + 1) * gz);
-    if (!groups[key]) groups[key] = clusters.push([0, 0, 0, 0, 0]);
+    const gx = Math.min(cells, Math.floor((x - bounds[0]) / cell));
+    const gy = Math.min(cells, Math.floor((y - bounds[1]) / cell));
+    const gz = Math.min(cells, Math.floor((z - bounds[2]) / cell));
+    const key = gx + (cells + 1) * (gy + (cells + 1) * gz);
+    if (!groups[key]) groups[key] = clusters.push([0, 0, 0, 0, 0, i]);
     const index = groups[key] - 1;
     const cluster = clusters[index];
     cluster[0] += x; cluster[1] += y; cluster[2] += z; cluster[3]++;
@@ -70,7 +83,9 @@ function reduce(source) {
   }
   // Very small/open source parts remain valid depth casters too.
   if (!faces.length || faces.length >= drawCount) return source;
-  return new Geometry3D().setAttribute('position', new Attribute3D(compact, 3)).setIndex(faces);
+  const depth = new Geometry3D().setAttribute('position', new Attribute3D(compact, 3)).setIndex(faces);
+  registerMirrorIndex(source, depth, clusters, faces);
+  return depth;
 }
 
 function entry(source) {
@@ -78,14 +93,19 @@ function entry(source) {
   if (found) return found;
   const material = createUnlitMaterial3D({ color: 0xffffff, side: 'double' });
   material.name = 'Imported model depth silhouette';
-  found = { geometry: undefined, material };
+  found = { levels: new Map(), material };
   cache.set(source, found);
   source.onDispose(() => {
-    if (found.geometry !== source) found.geometry?.dispose();
+    for (const geometry of found.levels.values()) if (geometry !== source) geometry.dispose();
     material.dispose();
     cache.delete(source);
   });
   return found;
+}
+
+function depthGeometry(source, item, cells) {
+  if (!item.levels.has(cells)) item.levels.set(cells, reduce(source, cells));
+  return item.levels.get(cells);
 }
 
 /** A synchronous build step can mount the proxies without computing any depth geometry. */
@@ -100,10 +120,9 @@ export function deferModelShadows(build) {
 export function prepareModelShadows(scene) {
   if (!revision || preparedAt.get(scene) === revision) return;
   scene.traverse(proxy => {
-    const source = pending.get(proxy);
-    if (!source || source.isDisposed) return;
-    const item = cache.get(source);
-    proxy.geometry = item.geometry ??= reduce(source);
+    const job = pending.get(proxy);
+    if (!job || job.source.isDisposed) return;
+    proxy.geometry = depthGeometry(job.source, cache.get(job.source), job.cells);
     proxy.visible = true;
     pending.delete(proxy);
   });
@@ -117,7 +136,8 @@ export function addModelShadow(mesh, shadow = true) {
     return null;
   }
   const source = mesh.geometry, item = entry(source), material = item.material;
-  const geometry = deferring ? source : (item.geometry ??= reduce(source));
+  const cells = shadowCells(mesh);
+  const geometry = deferring ? source : depthGeometry(source, item, cells);
   const proxy = mesh.isInstanced
     ? new InstancedMesh3D(geometry, material, mesh.capacity)
     : new Mesh3D(geometry, material);
@@ -131,7 +151,7 @@ export function addModelShadow(mesh, shadow = true) {
     // Reserve the complete instance stream now, before per-camera or distance
     // culling changes the visible mesh, but never draw the full mesh as depth.
     proxy.visible = false;
-    pending.set(proxy, source);
+    pending.set(proxy, { source, cells });
     revision++;
   }
   if (mesh.isInstanced) {
@@ -145,6 +165,7 @@ export function addModelShadow(mesh, shadow = true) {
       proxy.instanceVersion = mesh.instanceVersion;
     };
   }
+  registerMirrorCaster(mesh, proxy);
   mesh.castShadow = false;
   mesh.addChild(proxy);
   return proxy;

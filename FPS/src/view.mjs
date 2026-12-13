@@ -28,6 +28,8 @@ import { createGun } from './gun.mjs';
 import { setRain } from './grime.mjs';
 import { BOXES, PLACES } from './level.mjs';
 import { scenerySteps } from './scenery.mjs?v=20261128-tripo-scene';
+import { createMirrorDetail } from './mirror-detail.mjs';
+import { cullStationShadows } from './shadow-volumes.mjs';
 import { cullStationBatches } from './static-batches.mjs';
 import { createSoldierFactory } from './soldier.mjs';
 import { createSupplyCrateBodyGeometry, createSupplyCrateInteriorGeometry } from './supply-crate-art.mjs';
@@ -89,7 +91,7 @@ export function* viewSteps(scene, camera, options = {}) {
 
   const firstStationNode = scene.children.length;
   yield 0;
-  const { wet, meshes } = yield* scenerySteps(scene, options.art?.surfaces ?? createSurfaces(), models);
+  const { wet, meshes } = yield* scenerySteps(scene, options.art?.surfaces ?? createSurfaces(), models, options.rooms);
   yield .98;
   view.stationBatches = cullStationBatches(scene.children.slice(firstStationNode), BOXES);
 
@@ -113,8 +115,9 @@ export function* viewSteps(scene, camera, options = {}) {
   };
   view.setReflections(true);
   /** Draw the mirror image; call once a frame before the scene is drawn. */
+  const withMirrorDetail = createMirrorDetail(scene);
   view.renderReflection = (renderer) => {
-    if (mirrorOn) mirror.render(renderer, scene, camera, GROUND, wet.meshes);
+    if (mirrorOn) withMirrorDetail(() => mirror.render(renderer, scene, camera, GROUND, wet.meshes));
   };
   const DROPS = 420,
     RAIN_BOX = 24,
@@ -188,6 +191,7 @@ export function* viewSteps(scene, camera, options = {}) {
     cone.layers = 2;
     scene.addChild(cone);
   };
+  const towers = [];
   for (const [x, z, tx, tz] of [
     [-8.5, 26, 2, 12],
     [-36.4, -11, -24, -2],
@@ -195,8 +199,16 @@ export function* viewSteps(scene, camera, options = {}) {
     const flood = createSpotLight3D({ color: 0xfff0cf, intensity: 60, range: 46, angle: 0.5, penumbra: 0.5, castShadow: true });
     flood.setPosition(x, 9.4, z).lookAt(tx, 0, tz);
     scene.addChild(flood);
+    towers.push(flood);
     lightCone([x, 9.4, z], [tx, 0.2, tz], 5);
   }
+  cullStationShadows(view.stationBatches, camera, sun, towers);
+  view.addStationProps = nodes => {
+    const batches = cullStationBatches(nodes, BOXES);
+    cullStationShadows(batches, camera, sun, towers);
+    view.stationBatches.push(...batches);
+    return batches;
+  };
   // Each lamp post throws a fainter cone straight down.
   for (const [x, y, z] of PLACES.lamps)
     if (y > 5 && y < 6.8 && !(x > -8 && x < 16 && z < -8)) lightCone([x, y - 0.1, z], [x, 0.1, z], 3.2);
@@ -250,6 +262,9 @@ export function* viewSteps(scene, camera, options = {}) {
     scene.addChild(mesh);
     return mesh;
   };
+  // Retain only the 3D props. Terminals keep their interactive screens and
+  // moving crate lids keep their pivots when the distant index stream changes.
+  const detailObjects = view.detailObjects = { terminals: [], crates: [] };
   const terminals = PLACES.terminals.map((place) => {
     const node = new Object3D();
     node.setPosition(place.x, 0, place.z);
@@ -263,6 +278,7 @@ export function* viewSteps(scene, camera, options = {}) {
     const terminalArt = models.terminal?.parts.body ?? models.terminal;
     const terminalMount = terminalArt ? uniformMount(terminalArt, 1.85) : undefined;
     const body = visual(kit.finish(), plainMaterial, terminalArt, { transform: terminalMount });
+    if (terminalArt) detailObjects.terminals.push(body);
     node.addChild(body);
     const screenMaterial = createUnlitMaterial3D({ color: 0xffffff, map: screenLive, toneMapped: false });
     const screen = new Mesh3D(createQuadGeometry3D(), screenMaterial);
@@ -316,6 +332,7 @@ export function* viewSteps(scene, camera, options = {}) {
   const interiorByRarity = new Map();
   function buildCrates(game) {
     for (const crate of crates) crate.node.removeFromParent();
+    detailObjects.crates.length = 0;
     crates = game.crates.map((crate) => {
       const node = new Object3D();
       node.setPosition(crate.x, 0, crate.z);
@@ -324,6 +341,7 @@ export function* viewSteps(scene, camera, options = {}) {
         lid = visual(crateLid, plainMaterial, models['supply-lid'] ?? authoredCrate?.parts.lid, {
           transform: crateMount && { scale: crateMount.scale, position: crateMount.position.map((value, axis) => value - hinge[axis]) },
         });
+      if (authoredCrate) detailObjects.crates.push(body, lid);
       body.name = 'supply-crate-body';
       lid.name = 'supply-crate-lid';
       lid.setPosition(...hinge);
@@ -340,6 +358,7 @@ export function* viewSteps(scene, camera, options = {}) {
       scene.addChild(node);
       return { crate, node, lid, interior, open: 0 };
     });
+    detailObjects.refresh?.();
   }
 
   // ---- soldiers ----------------------------------------------------------------------------
@@ -772,14 +791,34 @@ export function* viewSteps(scene, camera, options = {}) {
       for (const z of [-1.2, 1.2]) hull.box(side * 1.12, -0.95, z, 0.08, 0.7, 0.08, { tint: dark, roll: side * 0.35 });
       hull.box(side * 1.02, 0.1, 0.4, 0.04, 1.2, 1.8, { tint: rgb(0x10161a) });
     }
-    const authoredHull = models.helicopter?.parts.body ?? models.helicopter;
-    const hullMount = authoredHull ? uniformMount(authoredHull, 9, 2) : undefined;
-    if (hullMount) {
-      hullMount.position[1] -= 1.31;
-      hullMount.position[2] = -3.8 - authoredHull.bounds[2] * hullMount.scale;
+    // The extraction vehicle only enters the scene after the last objective.
+    // Keep the complete procedural fallback available until the mesh arrives.
+    const primitive = hull.finish();
+    let body;
+    function installHull(model) {
+      const authoredHull = model?.parts.body ?? model;
+      const mount = authoredHull ? uniformMount(authoredHull, 9, 2) : undefined;
+      if (mount) {
+        mount.position[1] -= 1.31;
+        mount.position[2] = -3.8 - authoredHull.bounds[2] * mount.scale;
+      }
+      const next = visual(primitive, plainMaterial, authoredHull, { transform: mount });
+      if (body) body.removeFromParent();
+      body = next;
+      heli.addChild(body);
+      rotor.setPosition(...(mount ? mountedPoint(mount, [0, 0.413, -0.09]) : [0, 1.65, 0]));
+      tailRotor.setPosition(...(mount ? mountedPoint(mount, [-0.028, 0.395, 0.427]) : [0.14, 1.6, 6.9]));
+      if (mount) {
+        rotor.setScale(0.935 * mount.scale / 13.6);
+        tailRotor.setScale(0.13 * mount.scale / 1.7);
+        primitive.dispose();
+      }
+      return [];
     }
-    const body = visual(hull.finish(), plainMaterial, authoredHull, { transform: hullMount });
-    heli.addChild(body);
+    installHull(models.helicopter);
+    if (options.rooms && !models.helicopter) options.rooms.push({
+      role:'helicopter',mount:installHull,dispose(){ if (!primitive.isDisposed) primitive.dispose(); }
+    });
     const blades = createBuilder();
     for (let i = 0; i < 4; i++)
       blades.box(
@@ -794,16 +833,12 @@ export function* viewSteps(scene, camera, options = {}) {
     const disc = new Mesh3D(blades.finish(), plainMaterial);
     disc.castShadow = true;
     rotor.addChild(disc);
-    rotor.setPosition(...(hullMount ? mountedPoint(hullMount, [0, 0.413, -0.09]) : [0, 1.65, 0]));
-    if (hullMount) rotor.setScale(0.935 * hullMount.scale / 13.6);
     heli.addChild(rotor);
     const small = new Mesh3D(
       createBuilder().box(0, 0, 0, 0.05, 1.7, 0.16, { tint: dark }).box(0, 0, 0, 0.05, 0.16, 1.7, { tint: dark }).finish(),
       plainMaterial,
     );
     tailRotor.addChild(small);
-    tailRotor.setPosition(...(hullMount ? mountedPoint(hullMount, [-0.028, 0.395, 0.427]) : [0.14, 1.6, 6.9]));
-    if (hullMount) tailRotor.setScale(0.13 * hullMount.scale / 1.7);
     heli.addChild(tailRotor);
     heli.visible = false;
     scene.addChild(heli);
