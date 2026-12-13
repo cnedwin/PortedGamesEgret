@@ -1,7 +1,7 @@
 // Native travel controls. The application remains the sole owner of movement,
 // commands, interaction outcomes and the currently active gameplay state.
 import { createActionControl } from '@egret/engine/ui';
-import { palette as C,skin } from './theme.mjs';
+import { palette as C,skin,displayFont } from './theme.mjs';
 
 const DIRECTIONS=Object.freeze({up:'ArrowUp',left:'ArrowLeft',right:'ArrowRight',down:'ArrowDown'});
 const SYMBOLS=Object.freeze({up:'▲',left:'◀',right:'▶',down:'▼'});
@@ -19,9 +19,9 @@ export function exploreControlDescription(L=COPY.zh){
     // design. At 325 CSS px tall, 56 stage units are still about 50 CSS px.
     const target=upright?64:56,gap=4,step=target+gap;
     const row=(children,extra={})=>panel(children,{layout:'row',height:target,gap,...extra});
-    const action=(name,text,extra={})=>({type:'button',name,text,width:F,height:target,color:C.jade,textColor:C.cream,size:17,...extra});
+    const action=(name,text,extra={})=>({type:'button',name,text,width:F,height:target,color:C.deep,border:{color:C.line,width:1},fontFamily:displayFont,textColor:C.cream,size:17,...extra});
     const spacer=()=>({type:'space',width:F,height:target});
-    const direction=word=>action('explore-move-'+word,SYMBOLS[word],{size:24});
+    const direction=word=>action('explore-move-'+word,SYMBOLS[word],{size:21,textColor:C.gold});
     const dpad=col([
       row([spacer(),direction('up'),spacer()]),
       row([direction('left'),spacer(),direction('right')]),
@@ -32,7 +32,7 @@ export function exploreControlDescription(L=COPY.zh){
     const operations=panel([
       row([action('explore-history',L.history,{size:12}),action('explore-skip',L.skip,{size:12})],{name:'explore-reading',anchor:'bottom',y:0}),
       row([action('explore-exit',L.exit,{color:C.jadeActive})],{name:'explore-exit-row',anchor:'bottom',y:2*step}),
-      row([action('explore-talk',L.talk,{color:C.red})],{anchor:'bottom',y:step}),
+      row([action('explore-talk',L.talk,{color:C.red,border:{color:C.gold,width:1}})],{anchor:'bottom',y:step}),
       row([action('explore-bag',L.bag),action('explore-menu',L.menu)],{name:'explore-bag-menu',anchor:'bottom',y:0})
     ],{name:'explore-actions',anchor:'bottom-right',x:6,y:88,width:upright?'46%':tablet?230:210,height:3*step-gap});
     return panel([dpad,operations]);

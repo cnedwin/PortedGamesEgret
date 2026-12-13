@@ -40,6 +40,8 @@
     "src/view/locomotion-blend.mjs",
     "src/view/luminous-accents.mjs",
     "src/view/menu-framing.mjs",
+    "src/view/mobile-textures.mjs",
+    "src/view/model-assets.mjs",
     "src/view/motion.mjs",
     "src/view/mounted-contact.mjs",
     "src/view/mounted-presentation.mjs",
@@ -181,6 +183,7 @@
     "vendor/engine/dist/rendering/world3d/cubeFace3D.js",
     "vendor/engine/dist/rendering/world3d/debug3D.js",
     "vendor/engine/dist/rendering/world3d/decoders3D.js",
+    "vendor/engine/dist/rendering/world3d/detail3D.js",
     "vendor/engine/dist/rendering/world3d/geometries3D.js",
     "vendor/engine/dist/rendering/world3d/helpers3D.js",
     "vendor/engine/dist/rendering/world3d/index.js",
@@ -334,6 +337,8 @@
     "vendor/engine/dist/web/world3d/WebGL2Renderer3D.js",
     "vendor/engine/dist/web/world3d/WebGPURenderer3D.js",
     "vendor/engine/dist/web/world3d/World3DView.js",
+    "vendor/engine/dist/web/world3d/adaptiveFrame3D.js",
+    "vendor/engine/dist/web/world3d/adaptiveQuality3D.js",
     "vendor/engine/dist/web/world3d/app3D.js",
     "vendor/engine/dist/web/world3d/assets3D.js",
     "vendor/engine/dist/web/world3d/atmosphere3D.js",
@@ -356,6 +361,7 @@
     "vendor/engine/dist/web/world3d/shaders3D.js",
     "vendor/engine/dist/web/world3d/shared3D.js",
     "vendor/engine/dist/web/world3d/stats3D.js",
+    "vendor/engine/dist/web/world3d/textureResidency3D.js",
     "vendor/engine/dist/web/world3d/webGL2FrameMetrics3D.js",
     "vendor/engine/dist/web/world3d/webGPUFrameMetrics3D.js",
     "vendor/engine/dist/web/world3d/webgpu.js",
@@ -440,7 +446,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "78e23571688aaa0645b05e5449099f40272b19bb08b797356dcef43eb395748b",
-  "outputSha256": "4865346f213ce09d48621d9baba6f7e143261cce1d8cf1665640480197274737",
-  "bytes": 1822286
+  "sourceSha256": "6a45b3614d1f231d8fae13e863fbb3dd86e92635e8a0a0afc5ec73f2edc6ea2a",
+  "outputSha256": "c78ea1acafef74c4c4ea529012e165d61b4d7f9f087b6f9e92ecc6e6dc7715d9",
+  "bytes": 1846867
 }

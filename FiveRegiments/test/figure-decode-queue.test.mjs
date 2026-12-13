@@ -56,3 +56,22 @@ test('an independent stage owns its queue and does not wait for the preceding st
   await next.next();assert.equal(await newer,7);
   finish(4);assert.equal(await pending,4);
 });
+
+test('the mobile queue holds the next prop or character until every image of the current GLB settles',async()=>{
+  const turn=controlledTurns(),launch=createFigureDecodeQueue({...turn,serial:true});
+  const events=[];
+  let done,fail;
+  const wall=launch(()=>{events.push('wall');return new Promise(resolve=>{done=resolve;});});
+  const horse=launch(()=>{events.push('horse');return new Promise((_,reject)=>{fail=reject;});});
+  const banner=launch(()=>{events.push('banner');return 3;});
+  const result=Promise.allSettled([wall,horse,banner]);
+  await turn.next();
+  assert.deepEqual(events,['wall']);
+  done(1);await wall;
+  await turn.next();
+  assert.deepEqual(events,['wall','horse']);
+  fail(new Error('decode'));await assert.rejects(horse,/decode/);
+  await turn.next();
+  assert.deepEqual(events,['wall','horse','banner']);
+  assert.deepEqual((await result).map(x=>x.status),['fulfilled','rejected','fulfilled']);
+});

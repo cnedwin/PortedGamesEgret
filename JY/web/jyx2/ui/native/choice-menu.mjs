@@ -1,7 +1,7 @@
 // Generic native RPG choice, inventory and team UI. The caller owns every
 // record, action, result, translation, image and gameplay constraint.
 import {createUiScreenStack} from '@egret/engine/ui';
-import {palette as C,skin,metrics} from './theme.mjs';
+import {palette as C,skin,metrics,displayFont} from './theme.mjs';
 
 const COPY={
   en:{all:'All',filter:'Categories',category:'Category',back:'Back',previous:'Previous',next:'Next',
@@ -110,7 +110,7 @@ const line=(children,opts={})=>panel(children,{layout:'row',height:B,gap:8,align
 const text=(name,value,opts={})=>({type:'text',...(name?{name}:{semantic:false}),text:value,width:F,height:29,
   color:C.cream,size:18,align:'left',...opts});
 const button=(name,value,opts={})=>({type:'button',name,text:value,width:F,height:B,size:18,
-  color:C.jade,textColor:C.cream,...opts});
+  color:C.jade,textColor:C.cream,fontFamily:displayFont,border:{color:C.line,width:1},...opts});
 
 function rowCard(row,columns) {
   const budget=columns>1?8:row.image?18:22;
@@ -165,7 +165,7 @@ export function buildChoiceDescription({
     // The host may suppress explicit Back (e.g. a two-way decision); native
     // Escape/dismiss remains available only if the request says so.
     const header=col([
-      text('choice-title',trim(heading,profile.upright?22:40),{height:34,size:profile.upright?25:27,color:C.gold,bold:true}),
+      text('choice-title',trim(heading,profile.upright?22:40),{height:34,size:profile.upright?25:27,fontFamily:displayFont,color:C.gold,bold:true}),
       ...(detail?[text('choice-detail',trim(detail,profile.upright?26:48),{height:29,color:C.muted,size:17})]:[])
     ],{height:detail?68:34,justify:'center'});
     const summary=memberImage?line([
@@ -173,7 +173,7 @@ export function buildChoiceDescription({
     ],{height:detail?70:60}):header;
     const list=col(rowGroups,{name:'choice-list',scroll:'vertical',height:F,card:true,color:C.night,padding:5,gap:6});
     const details=mode==='inventory'?col([
-      text('item-focus-name','',{height:30,size:19,color:C.gold,bold:true}),
+      text('item-focus-name','',{height:30,size:19,fontFamily:displayFont,color:C.gold,bold:true}),
       ...Array.from({length:6},(_,index)=>text('item-focus-line-'+index,'',{height:23,size:15,color:C.muted}))
     ],{name:'item-focus-detail',label:labels.inventory,scroll:'vertical',width:profile.upright?F:'30%',
       height:profile.upright?145:F,padding:8,gap:3,card:true,color:C.card}):undefined;

@@ -1,7 +1,7 @@
 // Generic native encounter result. The game computes settlement, rewards,
 // progression and persistence; this adapter displays its supplied copy only.
 import {createUiScreenStack} from '@egret/engine/ui';
-import {palette as C,skin,metrics} from './theme.mjs';
+import {palette as C,skin,metrics,displayFont} from './theme.mjs';
 import {battleWords} from './battle-ui.mjs';
 
 const string=value=>value===undefined||value===null?'':String(value);
@@ -15,7 +15,7 @@ function linesOf(text,width=16.5){
       const chunks=count(token)>width?Array.from(token):[token];
       for(const chunk of chunks){
         const cost=count(chunk);
-        if(units+cost>width&&line.trim()){lines.push(line.trim());line='';units=0}
+        if(units+cost>width&&line.trim()&&!/^[，。；：、！？,.;:!?]/u.test(chunk)){lines.push(line.trim());line='';units=0}
         if(!line&&chunk.trim()==='')continue;
         line+=chunk;units+=cost;
       }
@@ -38,22 +38,32 @@ const F='fill',B=metrics.target;
 const panel=(children,opts={})=>({type:'panel',width:F,height:F,children,...opts});
 const col=(children,opts={})=>panel(children,{layout:'column',gap:7,align:'stretch',...opts});
 const text=(name,value,opts={})=>({type:'text',name,text:value,width:F,height:29,color:C.cream,size:18,...opts});
-function resultRows(result){
+function resultRows(result,upright){
+  // Keep rewards distinct from the return/save note and use the width of the
+  // current variant. The same translated strings may contain original names.
+  // Wrapped rows are decorative, unbound leaves. Their count changes on rotation,
+  // so keep only the parent named in the shared view contract.
+  const lines=result.entries.flatMap(entry=>linesOf(entry,upright?15:26));
   return [
-    ...result.lines.map((line,index)=>text('result-line-'+index,line,{height:28})),
-    ...result.detailLines.map((line,index)=>text('result-note-'+index,line,{height:27,color:C.muted,size:16}))
+    ...lines.map(line=>text(undefined,line,{height:28,align:'center',color:C.gold,bold:true})),
+    ...(lines.length&&result.detail?[panel([],{semantic:false,height:1,color:C.line})]:[]),
+    ...linesOf(result.detail,upright?17:31).map(line=>text(undefined,line,
+      {height:23,color:C.muted,size:16,align:'center'}))
   ];
 }
 export function buildBattleResult(W=battleWords(),result=normalizeResultCopy({},W)){
+  // A short receipt should leave the battlefield visible in portrait. Large
+  // parties and crafting lists can still scroll without hiding Continue.
+  const receiptHeight=Math.min(510,Math.max(340,214+30*(result.lines.length+result.detailLines.length)));
   const build=profile=>col([
-    text('result-title',result.title,{height:56,size:profile.upright?32:36,align:'center',bold:true,
+    text('result-title',result.title,{height:47,size:profile.upright?31:34,fontFamily:displayFont,align:'center',bold:true,
       color:result.won===false?0xe2a48f:C.gold}),
     panel([],{semantic:false,width:F,height:2,color:C.gold}),
-    col(resultRows(result),{name:'result-scroll',scroll:'vertical',card:true,color:C.night,height:F,padding:8,gap:5}),
-    {type:'button',name:'continue',text:W.continue,width:F,height:B,color:C.red,textColor:C.cream,size:20}
-  ],{anchor:'center',width:profile.width,height:'94%',padding:12,card:true,color:C.deep,border:{color:C.line,width:1.5}});
+    col(resultRows(result,profile.upright),{name:'result-scroll',scroll:'vertical',card:true,color:C.night,height:F,padding:8,gap:5}),
+    {type:'button',name:'continue',text:W.continue,width:F,height:B,color:C.red,textColor:C.cream,fontFamily:displayFont,size:20}
+  ],{anchor:'center',width:profile.width,height:profile.upright?receiptHeight:'94%',padding:12,card:true,color:C.deep,border:{color:C.line,width:1.5}});
   return {label:result.title,area:'safe',skin,modal:true,
-    root:build({width:'84%',upright:false}),portrait:build({width:'96%',upright:true}),
+    root:build({width:'80%',upright:false}),portrait:build({width:'96%',upright:true}),
     tablet:build({width:690,upright:false}),tabletPortrait:build({width:'82%',upright:true})};
 }
 
@@ -76,9 +86,14 @@ export function createBattleResultUi(game,{
     if(disposed)return false;
     const W=words(),result=normalizeResultCopy(copy,W);
     if(current&&!current.closing){
+      const old=current.copy;
       current.copy=result;current.raw=copy;
+      const sameRows=old.detail===result.detail&&old.entries.length===result.entries.length&&
+        result.entries.every((entry,index)=>entry===old.entries[index]);
+      if(sameRows&&old.won===result.won&&old.title===result.title)return true;
       if(current.view){
-        current.view.replaceChildren('result-scroll',resultRows(result));
+        if(!sameRows)current.view.replaceChildren('result-scroll',resultRows(result,
+          ['portrait','tabletPortrait'].includes(current.view.variant)));
         current.view.refresh();game.invalidate?.();
       }
       return true;

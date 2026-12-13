@@ -89,7 +89,11 @@ export function createGallery(scene,{low=false,reduced=false},layout){
         }
         visible++;
       }else if(nodes[i])nodes[i].visible=false;
-      else if(dx*dx+dz*dz<nearest){next=i;nearest=dx*dx+dz*dz}
+      // Warm only the next eight metres around the camera. A stationary
+      // player should not pay to build all 21 rooms behind distant gates.
+      else if(Math.abs(dx)<36+room.r+8&&Math.abs(dz)<25+room.r+8&&dx*dx+dz*dz<nearest){
+        next=i;nearest=dx*dx+dz*dz;
+      }
     }
     // A locked arena never returns to exploration during a duel. Avoid
     // constructing unreachable wings while animating a boss or a menu.

@@ -169,10 +169,10 @@ quarter of their discards are not the best) and hardly defend; experts defend ha
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cd18d281cc5167af27f341c060a6b001edb7a5da`（v7.2.4），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口见下方命令。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `621de6912fe15ab8b1f11d34c89b8bc71210e73e`（v7.2.5），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口见下方命令。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`cd18d281cc5167af27f341c060a6b001edb7a5da` (v7.2.4), copied by the engine's `tools/vendor-game.mjs`; see
+`621de6912fe15ab8b1f11d34c89b8bc71210e73e` (v7.2.5), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md) and the entries below.
 
 ```sh

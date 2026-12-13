@@ -1,0 +1,37 @@
+---
+id: world3d-draw-cost
+title: Cut what a World3D frame draws before cutting effects
+applies: [world3d, play3d]
+triggers: [createWorld3DStats, InstancedMesh3D, PlanarReflection3D, createWater3D, present-bound, "too many triangles", "draw calls", "gpu bound", "slow on phone", "reflection cost", "water reflection slow", "pixel ratio", "dynamic resolution", "quality setting", "手机上卡", "帧率低", "三角形太多", "绘制次数", "倒影", "水面倒影", "画质"]
+local: [DETAIL]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: jelly-pandas/src/view.mjs, line: 353, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: Rally/src/scenery.mjs, line: 457, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/Egret_rebuild, path: knowledge-base/en/docs/world3d-app.md, line: 58, commit: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb, pin: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb }
+  - { repo: cnedwin/PortedGamesEgret, path: TeaHorseRoad/src/world/flora.mjs, line: 61, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+engine: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb
+---
+
+# Cut what a World3D frame draws before cutting effects
+
+Measured in Jelly Pandas, a busy moment with about 190 enemies at high quality: 4.8 million triangles and about 500 draw calls a frame before one change, under 1 million and about 340 after. The look was kept. What it did:
+
+- Coarser shapes for things only ever seen small (eyes, petals, grass, shots).
+- The water's mirror image leaves out shadows and small details: `reflection.shadows = false` and `reflection.layerMask = ~DETAIL`, with small props put on a `DETAIL` layer.
+- Two shadow cascades instead of three.
+
+Rally renders its lake mirror every third frame: `water.reflection.interval = 3`.
+
+Rules, in order of cost saved per look lost:
+
+1. Read `renderer.info` (draw calls, triangles) or `createWorld3DStats` first. Know which number is high.
+2. Many copies of one thing: one `InstancedMesh3D` with per-instance transform and colour. Refill it each frame for things that move (Rally's coins and drums). The renderer also folds runs of eight or more plain meshes that share geometry and material by itself.
+3. Detail that is small on screen: fewer segments. Merge static scenery into a few meshes per material (FPS).
+4. Extra views (mirrors, reflections): smaller `reflectionSize`, fewer layers, no shadows, a render `interval`.
+5. Shadows: fewer cascades, smaller `mapSize`, `castShadow` only on things whose shadow reads.
+6. Measure a lower pixel ratio against the same camera path. Jelly Pandas caps `maxPixelRatio` at 1.5 by default. `createWorld3DApp` supports `dynamicResolution`.
+7. Only then turn off post effects (ambient occlusion, bloom, depth of field), and as a quality tier, not for everyone.
+
+Offer quality settings and keep the player’s choice. For distant details, compare `cullDistance` with switching to a simpler mesh.
+
+Repeat the busiest frame and compare frame times as well as draw counts. A lower triangle count alone cannot establish a speedup.

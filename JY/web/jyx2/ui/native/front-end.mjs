@@ -1,4 +1,5 @@
 // Standalone native menu controller. Data, settings and gameplay remain with the host.
+import {Bitmap} from '@egret/engine';
 import {createUiScreenStack} from '@egret/engine/ui';
 import {palette} from './theme.mjs';
 import {createShellWords,localized} from './words.mjs';
@@ -58,13 +59,47 @@ export function createRpgFrontEnd(game,{
     if(artLayers.has(layer))return;
     artLayers.add(layer);
     const {width,height}=view.rect('title-art-holder');
-    const fittedWidth=Math.min(width,height*artAspect);
-    // The title painting is optional. Explicit image loading exposes its
-    // rejected promise, unlike a declarative required image part.
-    void game.image(art,{layer,x:width/2,y:height/2,width:fittedWidth}).then(
-      ()=>game.invalidate?.(),
-      error=>{if(!layer.isDisposed&&!disposed){try{onArtworkError(error)}catch{/* optional diagnostic */}}}
-    );
+    const upright=height>width;
+    // Place the painted ridge, the sun and the traveller within the safe frame.
+    // The native viewport clips the shoulders of the painting on tall screens.
+    const fittedWidth=Math.max(width,(upright?height*.78:height)*artAspect);
+    const y=upright?height*.36:height/2;
+    const x=upright?width*.57-fittedWidth*.16:width/2;
+    const g=view.get('title-wash').graphics;
+    const stop=(offset,alpha)=>({offset,alpha,color:palette.night});
+    const wash= upright
+      ? g.beginLinearGradientFill(0,0,0,height,[stop(0,.9),stop(.28,.12),stop(.48,0),stop(.68,.92),stop(1,1)])
+      : g.beginLinearGradientFill(0,0,width,0,[stop(0,.91),stop(.29,.64),stop(.56,.08),stop(.74,0),stop(1,.10)]);
+    wash.drawRect(0,0,width,height).endFill();
+    // Paired fine corner strokes frame the painting without another full-screen bitmap.
+    for(const left of [true,false])for(const top of [true,false]){
+      const x=left?13:width-14,y=top?13:height-14;
+      g.beginFill(palette.gold,.65).drawRect(left?x:x-41,y,42,1).drawRect(x,top?y:y-41,1,42).endFill();
+      g.beginFill(palette.gold,.85).drawRect(x+(left?4:-7),y+(top?4:-7),4,4).endFill();
+    }
+    // Both images are optional. Only replace live text once the brushwork is ready.
+    const failure=error=>{
+      if(!layer.isDisposed&&!disposed){try{onArtworkError(error)}catch{/* optional diagnostic */}}
+    };
+    void game.browser.loadTexture(art).then(lease=>{
+      if(layer.isDisposed||disposed)return;
+      const picture=new Bitmap(lease);
+      picture.scaleX=picture.scaleY=fittedWidth/picture.naturalWidth;
+      picture.x=x-fittedWidth/2;
+      picture.y=y-picture.naturalHeight*picture.scaleY/2;
+      layer.addChild(picture);
+      game.invalidate?.();
+    }).catch(failure);
+    if(branding.script){
+      const mark=view.get('title-script'),fallback=view.get('title-name');
+      const rect=view.rect('title-script');
+      void game.image(branding.script,{layer:mark,x:rect.width/2,y:rect.height/2,
+        width:Math.min(rect.width,rect.height*3)}).then(()=>{
+          if(mark.isDisposed||fallback.isDisposed||disposed)return;
+          fallback.alpha=0;
+          game.invalidate?.();
+        },failure);
+    }
   }
   function viewFor(name,description,bind,initialFocus){
     const view=game.show(description,{
@@ -121,14 +156,15 @@ export function createRpgFrontEnd(game,{
           localized(read().notice,words,showPreparation?preparationStatus(words,read().preparation):'')},
         'data-progress':{value:()=>preparationRatio(read().preparation)??0,label:()=>t('prep.progress')},
         data:{...tx('title.data'),disabled:()=>!available('openData')||titleBusy,tap:task('openData')},
-        retry:{...tx('action.retry'),disabled:()=>!preparationPolicy(read().preparation).retry||!available('retryPreparation')||titleBusy,tap:task('retryPreparation')},
+        retry:{...tx('action.retry'),visible:()=>preparationPolicy(read().preparation).retry,disabled:()=>!preparationPolicy(read().preparation).retry||!available('retryPreparation')||titleBusy,tap:task('retryPreparation')},
         // Cancellation must be independent of the pending preparation operation.
-        cancel:{...tx('action.cancel'),disabled:()=>!preparationPolicy(read().preparation).cancel||!available('cancelPreparation'),
+        cancel:{...tx('action.cancel'),visible:()=>preparationPolicy(read().preparation).cancel,disabled:()=>!preparationPolicy(read().preparation).cancel||!available('cancelPreparation'),
           tap:()=>{void invoke('cancelPreparation',{signal:abortFor(context)}).then(refresh,report)}}
       };
+      if(showPreparation)for(const key of ['menu-title','new','continue','load'])delete bind[key];
       if(!showPreparation)for(const key of ['data-progress','data','retry','cancel'])delete bind[key];
       const {view,handle}=viewFor('title',buildTitle({words,art,branding,showPreparation}),bind);
-      view.focus(ready()&&read().canContinue&&available('continueGame')?'continue':ready()&&available('newGame')?'new':'settings');
+      view.focus(showPreparation?'settings':ready()&&read().canContinue&&available('continueGame')?'continue':ready()&&available('newGame')?'new':'settings');
       return handle;
     }
   };

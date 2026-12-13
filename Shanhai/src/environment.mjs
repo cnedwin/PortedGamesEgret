@@ -123,7 +123,12 @@ function createLiubo(scene,{low=false,reduced=false}={}){
       }else if(parts[i]){
         parts[i].visible=false;
       }else{
-        const d=(focus.x-room.x)**2+(focus.z-room.z)**2;
+        // Keep the title warm only for an immediate resume. In play, an
+        // extra eight metres outside the visibility window covers a dash.
+        // Never delay the synchronous visible branch above for a teleport.
+        const dx=focus.x-room.x,dz=focus.z-room.z,margin=title?0:8;
+        if(Math.abs(dx)>=35+room.r+margin||Math.abs(dz)>=24+room.r+margin)continue;
+        const d=dx*dx+dz*dz;
         if(d<best){best=d;nearest=i;}
       }
     }

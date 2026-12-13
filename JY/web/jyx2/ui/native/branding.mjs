@@ -16,12 +16,10 @@ export const titleHelpSections = [
   ]}
 ];
 
-export const titleBranding={size:34,name:{zh:'金庸群俠傳 · 致敬 Demo',en:'Wuxia Tribute Demo'},
-  kicker:{zh:'群俠江湖 · 行旅卷',en:'A JOURNEY THROUGH THE HILLS'},
+export const titleBranding={script:new URL('../../../title-art/hero-script.png',import.meta.url).href,
+  size:32,name:{zh:'金庸群俠傳 · 致敬 Demo',en:'Wuxia Tribute Demo'},
+  kicker:{zh:'群 俠 江 湖   ·   致 敬 版',en:'W U X I A    /    T R I B U T E'},
   subtitle:{zh:'一卷山河，一程江湖。',en:'Beyond the hills, a new road awaits.'}};
 
-
-// This PNG is a 960x640, non-interlaced RGBA8 encoding of the demo's own
-// web/title-art/wuxia-dawn.webp (1536x1024). The original remains untouched.
-// Kept separate so the engine's strict PNG decoder has a compatible profile.
-export const titleArt = new URL('../../../title-art/wuxia-dawn-egret.png', import.meta.url).href;
+// Use the original landscape at source resolution through Egret's WebP texture loader.
+export const titleArt = new URL('../../../title-art/wuxia-dawn.webp', import.meta.url).href;

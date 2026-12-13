@@ -1,18 +1,18 @@
-import {palette as C,skin,metrics} from './theme.mjs';
+import {palette as C,skin,metrics,displayFont} from './theme.mjs';
 import {localized} from './words.mjs';
 
 const W='fill', H='fill', b=metrics.target;
 const panel=(children,extra={})=>({type:'panel',width:W,height:H,children,...extra});
 const label=(name,text,height=28,extra={})=>({type:'text',name,text,width:W,height,align:'left',color:C.cream,size:18,...extra});
-const button=(name,text,extra={})=>({type:'button',name,text,width:W,height:b,color:C.jade,textColor:C.cream,size:19,...extra});
+const button=(name,text,extra={})=>({type:'button',name,text,width:W,height:b,color:C.jade,textColor:C.cream,fontFamily:displayFont,size:19,...extra});
 const row=(children,extra={})=>panel(children,{layout:'row',height:b,gap:8,align:'stretch',...extra});
 const column=(children,extra={})=>panel(children,{layout:'column',gap:6,align:'stretch',...extra});
 const ornament=(height=2)=>({type:'panel',semantic:false,height,width:W,color:C.gold,alpha:0.75,children:[]});
 const profiles=Object.freeze({
-  root:{upright:false,tablet:false,titleSize:45,titleMenu:'51%',dialogW:'94%'},
-  portrait:{upright:true,tablet:false,titleSize:46,titleMenu:W,dialogW:'96%'},
-  tablet:{upright:false,tablet:true,titleSize:64,titleMenu:'42%',dialogW:620},
-  tabletPortrait:{upright:true,tablet:true,titleSize:64,titleMenu:W,dialogW:'78%'}
+  root:{upright:false,tablet:false,titleSize:45,titleMenu:422,dialogW:'94%'},
+  portrait:{upright:true,tablet:false,titleSize:46,titleMenu:'88%',dialogW:'96%'},
+  tablet:{upright:false,tablet:true,titleSize:64,titleMenu:432,dialogW:620},
+  tabletPortrait:{upright:true,tablet:true,titleSize:64,titleMenu:'84%',dialogW:'78%'}
 });
 const variant=(label,build,options={})=>({
   label,area:'safe',skin,...options,
@@ -36,47 +36,57 @@ export function preparationRatio(value) {
   if(Number.isFinite(value?.done)&&Number.isFinite(value?.total)&&value.total>0)return Math.min(1,Math.max(0,value.done/value.total));
   return undefined;
 }
-function titleStory(words,p,art,branding={}) {
-  const name=localized(branding.name,words,words.text('title.name'));
+// Put actions in the shadows on the left. Portrait keeps the traveller in
+// the open band between the brush lettering and the thumb zone.
+function titleStory(words,p,branding={}) {
+  const title=localized(branding.name,words,words.text('title.name'));
   const kicker=localized(branding.kicker,words,words.text('title.kicker'));
   const subtitle=localized(branding.subtitle,words,words.text('title.subtitle'));
-  const titleSize=branding.size??p.titleSize;
-  const visual=[
-    // Decorative art is attached explicitly by the front-end so a missing
-    // optional image cannot turn the whole native view into a fatal error.
-    ...(art?[panel([],{name:'title-art-holder',semantic:false,width:W,height:H})]:[]),
-    panel([],{semantic:false,anchor:'top',height:38,width:'88%',color:C.night,alpha:.84}),
-    label('title-kicker',kicker,38,{anchor:'top',width:'86%',align:'center',color:C.gold,size:p.tablet?19:16}),
-    panel([],{semantic:false,anchor:'bottom',width:W,height:p.tablet?148:112,color:C.deep,alpha:.9}),
-    panel([],{semantic:false,anchor:'center',width:'96%',height:p.tablet?96:76,color:C.night,alpha:.76}),
-    label('title-name',name,p.tablet?82:64,{anchor:'center',width:'92%',align:'center',size:titleSize,bold:true,color:C.cream}),
-    label('title-subtitle',subtitle,38,{anchor:'bottom',y:9,width:'94%',align:'center',size:p.tablet?21:16,color:C.muted})
-  ];
-  return panel(visual,{width:p.upright?W:'fill',height:H,card:true,color:C.night,border:{color:C.line,width:1}});
+  const size=p.upright?144:112;
+  return column([
+    row([ornament(1),label('title-kicker',kicker,26,{width:245,align:'center',color:C.gold,size:16}),
+      ornament(1)],{align:'center',height:26}),
+    panel([
+      label('title-name',title,65,{anchor:'center',align:'center',size:branding.size??32,fontFamily:displayFont,bold:true}),
+      panel([],{name:'title-script',semantic:false})
+    ],{height:size}),
+    label('title-subtitle',subtitle,30,{align:'center',fontFamily:displayFont,color:C.cream,size:19})
+  ],{height:size+60,gap:2});
 }
+
 export function buildTitle({words,art,branding,showPreparation=true}={}) {
   const t=k=>words.text(k);
   return variant(localized(branding?.name,words,t('title.name')),p=>{
-    const actions=column([
-      label('menu-title',t('title.menu'),26,{color:C.gold,bold:true,size:18}),
-      button('continue',t('title.continue'),{color:C.jadeActive}),
-      button('new',t('title.new'),{color:C.red}),
-      row([
-        button('load',t('title.load'),{size:16}),
-        button('settings',t('title.settings'),{size:16}),
-        button('help',t('title.help'),{size:16})
-      ]),
-      label('data-status',showPreparation?t('prep.checking'):'',25,{size:15,color:C.muted}),
-      ...(showPreparation?[{type:'bar',name:'data-progress',width:W,height:10,value:0,color:C.gold,label:t('prep.progress')},
-      row([
-        button('data',t('title.data'),{size:15,color:C.card}),
-        button('retry',t('action.retry'),{size:16,color:C.card}),
-        button('cancel',t('action.cancel'),{size:16,color:C.redDim})
-      ])]:[])
-    ],{width:p.titleMenu,height:p.upright?(showPreparation?420:310):H,justify:'center',gap:4,padding:8,card:true,color:C.deep,border:{color:C.line,width:1}});
-    return panel([titleStory(words,p,art,branding),actions],{
-      width:W,height:H,layout:p.upright?'column':'row',padding:p.tablet?18:12,gap:p.tablet?18:10,align:'stretch'
+    const control=(name,key,options={})=>button(name,t(key),{
+      border:{color:C.line,width:1},size:17,...options
     });
+    const status=label('data-status',showPreparation?t('prep.checking'):'',25,
+      {size:16,align:'center',color:C.cream});
+    const utilities=row([
+      showPreparation?control('data','title.data'):control('load','title.load'),
+      control('settings','title.settings'),control('help','title.help')
+    ]);
+    const menu=showPreparation?column([
+      status,
+      {type:'bar',name:'data-progress',width:W,height:5,value:0,color:C.gold,label:t('prep.progress')},
+      panel([control('retry','action.retry',{color:C.red,size:21}),
+        control('cancel','action.cancel',{color:C.deep})],{height:b}),
+      utilities
+    ],{height:203,gap:7}):column([
+      row([ornament(1),label('menu-title',t('title.menu'),24,{width:144,align:'center',color:C.gold,size:16}),
+        ornament(1)],{align:'center',height:24}),
+      row([control('new','title.new',{color:C.red,size:22,border:{color:C.gold,width:1.5}}),
+        control('continue','title.continue',{color:C.jadeActive,size:20})]),
+      utilities,status
+    ],{height:216,gap:5});
+    return panel([
+      ...(art?[panel([],{name:'title-art-holder',semantic:false})]:[]),
+      panel([],{name:'title-wash',semantic:false}),
+      column([titleStory(words,p,branding),...(p.upright?[{type:'space',height:H}]:[]),menu],{
+        anchor:p.upright?'center':'left',x:p.upright?0:p.tablet?64:46,width:p.titleMenu,
+        height:p.upright?'93%':H,justify:'center',gap:p.upright?0:14
+      })
+    ]);
   });
 }
 
@@ -84,7 +94,7 @@ const dialogBody=(name,children)=>column(children,{name,scroll:'vertical',height
 function dialog(words,heading,build,foot,builtOptions={}) {
   const t=k=>words.text(k);
   return variant(t(heading),p=>column([
-    label('dialog-heading',t(heading),p.upright?42:32,{size:p.tablet?27:24,bold:true,color:C.gold}),
+    label('dialog-heading',t(heading),p.upright?42:32,{size:p.tablet?28:25,fontFamily:displayFont,bold:true,color:C.gold,align:'center'}),
     ornament(),
     build(p),
     row(foot(p),{height:b})

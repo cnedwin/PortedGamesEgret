@@ -7,7 +7,7 @@
 //   ?duel=yulin,tiger[,archer]&place=bamboo   straight into a free duel, the first named is you
 //   ?auto            a brain plays for you (for checks)   ?seed=7  fixed dice   ?debug  the readout
 //   ?fixed           each frame drawn is one tick of the world (slow-motion captures on slow machines)
-import { Scene3D, createPerspectiveCamera3D, loadGltf3D, projectToViewport3D } from '@egret/engine/world3d';
+import { Scene3D, createPerspectiveCamera3D, projectToViewport3D } from '@egret/engine/world3d';
 import { createWorld3DApp, createDynamicResolution3D, WORLD3D_QUALITY_PRESETS, play3dAttached } from '@egret/engine/webgpu/world3d';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
@@ -46,6 +46,8 @@ import { createContactAccent } from './view/contact-accent.mjs';
 import { advanceVirtualFrame } from './view/virtual-clock.mjs';
 import { applyLook, buildPlace, describePlace } from './view/stage.mjs';
 import { assetDownloads, startupSpan, startupTrace, titleAssetUrls } from './view/asset-downloads.mjs';
+import { createMobileTextures } from './view/mobile-textures.mjs';
+import { decodeModel } from './view/model-assets.mjs';
 import { createFigureDecodeQueue } from './view/figure-decode-queue.mjs';
 import { prepareTitlePrograms } from './view/title-programs.mjs';
 import { createFrameProfile } from './view/frame-profile.mjs';
@@ -100,12 +102,13 @@ async function main() {
   // Network transfers can overlap renderer initialization. Auto quality only
   // warms shared dependencies until the engine has selected its actual tier.
   warmTitle(requestedQuality);
+  let uploads;
   const app = await startupSpan('renderer-init', backend, () => createWorld3DApp(canvas, {
     ...(useFixedWorldResolution(globalThis.navigator) ? { dynamicResolution: false } : {}),
     backend,
     quality: requestedQuality,
     onError: fail,
-    onDeviceLost: () => fail('device lost')
+    onDeviceLost: () => { if (!uploads) fail('device lost'); }
   }));
   const renderer = app.renderer;
   let quality = app.quality;
@@ -224,7 +227,28 @@ async function main() {
   }
   const bytes = {};
   const troopTemplates = new Map();
-  const decode = async ({ bytes: b, mimeType }) => createImageBitmap(new Blob([b], { type: mimeType }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  // Keep network prefetch in parallel. Props, lineup, horse and combatants
+  // share one decoder on touch devices at the two texture-heavy tiers.
+  const mobile = coarse || useFixedWorldResolution(globalThis.navigator);
+  if (mobile && quality === 'high' && app.backend === 'webgl2' && renderer.info.textureResidency) {
+    uploads = createMobileTextures(renderer);
+    const lost = () => { session.view.paused = true; };
+    const restored = async () => {
+      try {
+        await uploads.restore();
+        if (!renderer.isContextLost) session.view.paused = false;
+      } catch (error) { fail(error); }
+    };
+    canvas.addEventListener('webglcontextlost', lost);
+    canvas.addEventListener('webglcontextrestored', restored);
+    ui.scope.use({ dispose() {
+      canvas.removeEventListener('webglcontextlost', lost);
+      canvas.removeEventListener('webglcontextrestored', restored);
+      uploads.dispose();
+    } });
+  }
+  const mobileDecode = createFigureDecodeQueue({ serial: true });
+  const sceneDecode = () => mobile && quality !== 'low' ? mobileDecode : undefined;
   function bodyBytes(regiment, which = assetSet()) {
     const key = regiment + which;
     if (!bytes[key]) {
@@ -241,9 +265,8 @@ async function main() {
   async function body(regiment, which = assetSet(), launchDecode) {
     const bytes = await bodyBytes(regiment, which);
     const decodeBody = () => startupSpan('gltf-decode', regiment + '-' + which, () =>
-      loadGltf3D(new Uint8Array(bytes), { decodeImage: decode }));
-    const asset = await (launchDecode ? launchDecode(decodeBody) : decodeBody());
-    return { scene: asset.scene, dispose: () => asset.dispose() };
+      decodeModel(bytes, createImageBitmap, uploads));
+    return launchDecode ? launchDecode(decodeBody) : decodeBody();
   }
   function loadFigure(regiment, which, launchDecode, forMatch = false) {
     motions[regiment] ??= loadMotion(new URL(`../assets/motion/${regiment}`, import.meta.url));
@@ -312,8 +335,11 @@ async function main() {
   // ---- places ----------------------------------------------------------------------------------------------
   let stageName = null, stageQuality = null;
   async function enter(name) {
-    if (stageName === name && stageQuality === quality) return stage;
-    const next = await buildPlace(scene, name, { renderer, quality });
+    if (stageName === name && stageQuality === quality) {
+      await stage.preparePlay();
+      return stage;
+    }
+    const next = await buildPlace(scene, name, { renderer, quality, launchDecode: sceneDecode() });
     stage?.dispose();
     stage = next;
     stageName = name;
@@ -340,9 +366,9 @@ async function main() {
     const world = isFirst ? new Scene3D() : scene;
     const arrived = () => onProgress?.(++count / (g.men.length + 1) * (isFirst ? 0.9 : 1));
     const [next, bodies] = await Promise.all([
-      (isFirst ? startupSpan('stage-build', 'county', () => buildPlace(world, 'county', { renderer, quality }))
+      (isFirst ? startupSpan('stage-build', 'county', () => buildPlace(world, 'county', { renderer, quality, launchDecode: sceneDecode(), previewUploads: uploads }))
         : enter('county')).then(value => { arrived(); return value; }),
-      Promise.all(g.men.map(m => loadFigure(m.regiment, quality === 'high' ? 'mid' : 'low')
+      Promise.all(g.men.map(m => loadFigure(m.regiment, quality === 'high' ? 'mid' : 'low', sceneDecode())
         .then(value => { arrived(); return value; })))
     ]);
     const figs = g.men.map((man, i) => figureFor(man, bodies[i], world));
@@ -504,9 +530,7 @@ async function main() {
     clearFight();
     const foes = st.units ?? st.foes.map(regiment => loadout(regiment));
     const roster = [run.loadout, ...foes];
-    // Only actual stage entry uses yielded figure starts. The title/selection
-    // and map props keep their own existing load policy and cached resources.
-    const launchDecode=createFigureDecodeQueue();
+    const launchDecode = sceneDecode() ?? createFigureDecodeQueue();
     let progress = 0;
     const arrived = (message) => screens.progress(++progress / 2, message);
     const [, bodies] = await Promise.all([

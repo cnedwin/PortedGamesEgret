@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../vendor/node-register.mjs';
 
-const { Scene3D, Mesh3D, InstancedMesh3D, createBoxGeometry3D } = await import('@egret/engine/world3d');
+const { Scene3D, Mesh3D, InstancedMesh3D, createBoxGeometry3D, RenderList3D, createPerspectiveCamera3D } = await import('@egret/engine/world3d');
 const scenery = await import('../src/view/scenery.mjs');
 const { createSnowLook } = await import('../src/view/look.mjs');
 const { edge, WET } = await import('../src/rules/arena.mjs');
@@ -85,4 +85,34 @@ test('night grade preserves silhouette readability with bounded bloom and scene 
   for(let i=0;i<12;i++)update(camera,lamps,false,true,1);
   assert.ok(Math.abs(post.brightness - 0.92) < 1e-6);
   assert.ok(post.vignette < portraitVignette,'fight edges stay clearer than portrait edges');
+});
+
+test('grass keeps the full population and shares geometry while the camera rejects distant cells', () => {
+  const scene = new Scene3D(), stock = createBoxGeometry3D({});
+  const built = scenery.buildScenery(scene, new Proxy({}, { get: () => stock }), { density: 1 });
+  const cells = scene.children.filter(mesh => mesh.material?.shader?.key === 'snow-reeds');
+  assert.equal(built.grass.count, 15100);
+  assert.equal(cells.reduce((sum, mesh) => sum + mesh.count, 0), built.grass.count);
+  assert.ok(cells.length > 1 && cells.length <= 12);
+  for (const cell of cells) {
+    assert.equal(cell.geometry, cells[0].geometry);
+    assert.equal(cell.material, cells[0].material);
+    assert.equal(cell.capacity, cell.count);
+    assert.equal(cell.layers, 2);
+    assert.ok(cell.frustumCulled && cell.receiveShadow);
+    assert.ok((cell.boundsScale - 1) * 0.7 * cell.geometry.boundingSphere[3] >= 1);
+  }
+  const camera = createPerspectiveCamera3D({ fov: 36, near: 0.5, far: 260, aspect: 932 / 430 });
+  scene.addChild(camera);
+  const list = new RenderList3D();
+  const visible = () => {
+    list.build(scene, camera);
+    return list.opaque.reduce((n, item) => n + (cells.includes(item.mesh) ? item.mesh.count : 0), 0);
+  };
+  camera.setPosition(0, 6, -26);
+  camera.lookAt(0, 1, -34);
+  const forward = visible();
+  assert.ok(forward > 0 && forward < built.grass.count / 2);
+  camera.lookAt(0, 1, -18);
+  assert.ok(visible() > forward, 'the return view restores cells omitted by the outbound camera');
 });
