@@ -597,6 +597,10 @@ async function runJob(state, generation) {
             generation.current &&
             generation.waiters.size !== 0 &&
             !state.closed) {
+            // A plan drawn at a lower density than requested is told before its work goes on. The check below
+            // observes any close a diagnostic observer makes.
+            if (plan.metrics.raster !== undefined && plan.metrics.raster.density !== plan.request.density)
+                state.owner.context.report({ code: 'TEXT_RASTER_DENSITY_REDUCED', phase: 'assets', severity: 'warning' });
             // Engine closing can precede its automatic manager-close hook at a frame barrier.
             try {
                 assertOpen(state);
@@ -769,7 +773,7 @@ function acquire(input, options) {
             finally {
                 assertOpen(state);
             }
-            let summary = summarizeTextRasterRequest(snapshot, state.provider.identity, state.fontGeneration, invocation, state.provider.supportsStroke);
+            let summary = summarizeTextRasterRequest(snapshot, state.provider.identity, state.fontGeneration, invocation, state.provider.supportsStroke, state.provider.supportsShadow);
             // Count refusal precedes any optional route retirement and external cleanup.
             state.budget.check({ pendingWaiters: 1, callerLeaseSlots: 1 }, (code, cause) => createTextValueFailure(invocation, code, cause));
             let generation = state.lru.find(value => matchesTextRasterRequestSummary(value.request, summary, state.provider.identity, state.fontGeneration));
@@ -1071,7 +1075,8 @@ export function createTextRasterCache(assets, options) {
                 receiver.measure,
                 receiver.rasterize,
                 receiver.release,
-                'supportsStroke' in receiver ? receiver.supportsStroke : undefined
+                'supportsStroke' in receiver ? receiver.supportsStroke : undefined,
+                'supportsShadow' in receiver ? receiver.supportsShadow : undefined
             ];
         }
         catch (cause) {
@@ -1089,7 +1094,7 @@ export function createTextRasterCache(assets, options) {
         catch (cause) {
             throw new EgretError('TEXT_CACHE_CLOSED', { cause });
         }
-        const [identity, profile, measure, rasterize, releasePlan, supportsStroke] = providerValues;
+        const [identity, profile, measure, rasterize, releasePlan, supportsStroke, supportsShadow] = providerValues;
         const match = typeof identity === 'string'
             ? APPLY(REGEXP_EXEC, PROVIDER_IDENTITY, [identity])
             : null;
@@ -1097,6 +1102,7 @@ export function createTextRasterCache(assets, options) {
             match[0].length !== identity.length ||
             profile !== PROFILE ||
             (supportsStroke !== undefined && supportsStroke !== true) ||
+            (supportsShadow !== undefined && supportsShadow !== true) ||
             typeof measure !== 'function' ||
             typeof rasterize !== 'function' ||
             typeof releasePlan !== 'function')
@@ -1126,6 +1132,7 @@ export function createTextRasterCache(assets, options) {
                 receiver,
                 identity: identity,
                 supportsStroke: supportsStroke === true,
+                supportsShadow: supportsShadow === true,
                 measure: measure,
                 rasterize: rasterize,
                 release: releasePlan
@@ -1176,7 +1183,7 @@ export function createTextRasterCache(assets, options) {
                 try {
                     const snapshot = snapshotTextRasterRequest(input, invocation);
                     revalidate();
-                    const summary = summarizeTextRasterRequest(snapshot, state.provider.identity, state.fontGeneration, invocation, state.provider.supportsStroke);
+                    const summary = summarizeTextRasterRequest(snapshot, state.provider.identity, state.fontGeneration, invocation, state.provider.supportsStroke, state.provider.supportsShadow);
                     return createTextFieldRequestInput(summary, invocation);
                 }
                 catch (cause) {

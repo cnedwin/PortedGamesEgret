@@ -176,9 +176,9 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 
 ## 引擎副本 · Engine copy
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `621de6912fe15ab8b1f11d34c89b8bc71210e73e`（v7.2.5），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `621de6912fe15ab8b1f11d34c89b8bc71210e73e` (v7.2.5); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `ae9cdef4c91847a6694d1d07277a66910f3e0c0b` (v7.2.6); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
 
 由引擎工具生成，不手改副本。 · Generated without local patches:
 

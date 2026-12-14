@@ -1,6 +1,6 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "621de6912fe15ab8b1f11d34c89b8bc71210e73e",
+ "commit": "ae9cdef4c91847a6694d1d07277a66910f3e0c0b",
  "games": [
   "CanalWatch",
   "FengshenChronicle",
@@ -203,7 +203,7 @@ export const MATRIX = {
     },
     {
      "game": "JY",
-     "file": "JY/web/jyx2/home3d/native-exit-effect.mjs"
+     "file": "JY/web/dream-gallery.mjs"
     },
     {
      "game": "NineProvinces",
@@ -1865,6 +1865,10 @@ export const MATRIX = {
     {
      "game": "InquestScrolls",
      "file": "InquestScrolls/src/audio/sound.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/web/main.mjs"
     },
     {
      "game": "LanternShadows",

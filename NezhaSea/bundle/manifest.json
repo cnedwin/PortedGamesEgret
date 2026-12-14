@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "esbuild": "0.28.2",
-  "engine": "621de6912fe15ab8b1f11d34c89b8bc71210e73e",
+  "engine": "ae9cdef4c91847a6694d1d07277a66910f3e0c0b",
   "inputs": {
     "index.html": "b9edca465041970dabe1a188c027b56cec776f4775e24989563062ede71c1076",
     "src/actor-art.mjs": "0a5925269d864f59ac996f28bdcc89e60893fb03cf342d87a33615f19081726d",
@@ -24,7 +24,7 @@
     "tools/launch-bundle/build.mjs": "bd76a66c06262e9647d8e7a4fa19d73b00e6b8adac1a3c5c7ef81f3ccf3165d4",
     "tools/launch-bundle/package-lock.json": "af670548862ddd042e4c186d387227ec45228cd9b16d3e255c501b7bfcf7ab3a",
     "tools/launch-bundle/package.json": "228d39133454cf16999d9a3165a9b89f2c77c96bcd361b3a613535c9aae0693d",
-    "vendor/SOURCE.md": "e9112395e64ee2b0e3bb40e0738cf6004bc7b52239e623aaeb7658af534d96e1",
+    "vendor/SOURCE.md": "cb056a62c8c3e407f84596bf1949cace0c87751d5de33b190a762b7430bf0bac",
     "vendor/contracts/dist/ImageData2D.js": "55a68c8aa6201fda1d20d5fc80542d149002552e46fe4a9dcc4db24e94f9f787",
     "vendor/contracts/dist/SharedGeometry2D.js": "1bc39c89713b723faeb3989e12e53efecd74bef32550980a74a315b3f6efce08",
     "vendor/contracts/dist/SharedMaterial2D.js": "9dbd2d61cbd6de6a7a3e66fedc52efd2e91922b8f0851970257f9eff6c576323",
@@ -144,7 +144,7 @@
     "vendor/engine/dist/web/audio.js": "1a9eae7a8e89a948281ad24db05f0a6a1a6d61dcb731b983b8c96dd960992068",
     "vendor/engine/dist/web/game.js": "f3aeb2ff587b8a2931a08564bc58d5837c4d74c34172d64c7fe38cbeb5c4ae1c",
     "vendor/engine/dist/web/game/BrowserGame.js": "fbe668000c6567c94cc6dc66ff15045c3e0b023fa2c1b4a3cde81dba9c7b4033",
-    "vendor/engine/dist/web/game/BrowserGameTextures.js": "62c2f65355268bc46ac2e4561fbb51a7a72d5996c122c40887d7da02261560cb",
+    "vendor/engine/dist/web/game/BrowserGameTextures.js": "27f63d0617686ab279213e3b32f35f58a63955ee49ad5df0e9554149577ce7c2",
     "vendor/engine/dist/web/game/BrowserStatsPanel.js": "4675ee42db6b5dfb4a85968b6b8173eb460bab59cddfc65dc1efbddb5fc00c08",
     "vendor/engine/dist/web/game/GameImageAdmission.js": "66f58dcac4bb51e44bf4d1862974dbfb62e8acb793b4ea952fbb866f4dfadf62",
     "vendor/engine/dist/web/game/browserGameFamilies.js": "96b467b452017300c70ff7b981d80616dc36c7785020b73cdcac13e6208925e1",
@@ -174,15 +174,15 @@
     "vendor/engine/dist/web/platform/BrowserStorage.js": "ae475ee2989fbfdda5c3109443ba0600afad4310d9d6315807908ca11fc47bc3",
     "vendor/engine/dist/web/platform/BrowserWakeLock.js": "9095cb3e652d8f740ff8963893b9243454f652cb967d9052d0c8688bf284d904",
     "vendor/engine/dist/web/play.js": "7bce1d61db404611bfbaa6e4d9e475d7008ea5356a71185f057cae1e0ccacc27",
-    "vendor/engine/dist/web/play/BrowserPlay.js": "e4deb62d92bfecc745202f0301f7e34193dc20d7c637d8fcc7c303394433b2c5",
+    "vendor/engine/dist/web/play/BrowserPlay.js": "c9948f304f3b50a101be662a7df3edb8fd84846c8a5adba98bdef287628c65a0",
     "vendor/engine/dist/web/play/playActivation.js": "5b114a6b430ab0688d8a509d94a9a46f75bd2a8df056499d59594e9909023ed5",
-    "vendor/engine/dist/web/play/playAudio.js": "498eaa8c626cf3edf048757b6b96d1add6bb1abc5dd333679fdd4ccfd3ea2cba",
+    "vendor/engine/dist/web/play/playAudio.js": "0d56f9c20b3074a1570883cb9981b087a0faf279b961206422f6911c7b342248",
     "vendor/engine/dist/web/play/playConfirm.js": "02a8bb93fb88cb153b5d0b2c0cbf477bb34a318c1008df5280713f5006f80a81",
     "vendor/engine/dist/web/play/playDialogs.js": "9a3598a3b096b974e36b06035a137d5352fe1cb5a1f65f0e619f4def771fe365",
     "vendor/engine/dist/web/play/playMusic.js": "ec705b1a71847c310fce3270a2a8bd23acbb964818d067aedcf64c7ffd0a4895",
     "vendor/engine/dist/web/play/playOverlap.js": "dcc33a6e35a66d0e895d01da4709df201c2d7f39714c04857c7f8988cab506c3",
     "vendor/engine/dist/web/play/playSfx.js": "933e55868a349dc489525e13ce7b09bc5fbd40ad46dca97a045a33a639c69782",
-    "vendor/engine/dist/web/play/playText.js": "83ab0ec0b5a1bde46796e309dcc437415bf7c4fe2d8a58991547f3fc82b072b6",
+    "vendor/engine/dist/web/play/playText.js": "28f0e35ee08adc19b664fc07d3e8dcce32e80dd3fed240501f8f47c31301e5fa",
     "vendor/engine/dist/web/play/playTouch.js": "a08fd8727794ed63b77cd0e29461194ecb85320d6420e688ae3352231b6142e3",
     "vendor/engine/dist/web/play/playTouchPad.js": "53f402b6a2084289c4a3a0027984ba686514aab8ef9e236670d11c12b33356bd",
     "vendor/engine/dist/web/play/playView.js": "d9cd866e078fc06e90000164558b9fdeff8ba1c689a6e7ef64b276306824910a",
@@ -332,6 +332,6 @@
     "chunk-WKEVIEMF.mjs": "6f5634df2654c1aa7576f895bfc6f0cbd9b509d80dc86ae3d60b4e0b39e4431a",
     "chunk-XL7EKHNF.mjs": "0cc7c2321b1d98906e8f86c3134f32acd155cc6e61d7f66243c15ab651c4ff92",
     "chunk-ZDN3DALE.mjs": "7f2056e58424853ff7c130d842bf5f22693c97a359a542fe188c6a7716c9ac23",
-    "main.mjs": "5305abe1832f01d0d177f5dc0e6f9a69f2b3c8a49246a52054243fa972eb4aa9"
+    "main.mjs": "b9faecce6d416cb2662288e66b92e99f8366ccb310c05ac0cd2f8359271d8540"
   }
 }

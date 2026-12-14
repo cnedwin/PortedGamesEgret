@@ -5,6 +5,11 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Shanhai`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
+## 白鹭 7.2.6 · Egret 7.2.6
+
+- 333 项 Node 测试通过。Mac 上的 Edge 使用 Metal 验证了首章战斗、击败夔、结算和读档。iPhone 15 Pro Max 的 Safari 从局域网加载正式启动包，横屏入渊后以触控移动，核对了角色位置变化。手机沿用游戏自动选择的画质。
+- All 333 Node tests passed. Edge on macOS with Metal covered the first chapter through Kui, victory and reload. Safari on an iPhone 15 Pro Max loaded the production bundle over LAN, entered chapter one in landscape and moved the hero using touch. The game selected its own device quality setting.
+
 ## 白鹭 7.2.5 场景专项 · Terrain comparison · 2026-12-13
 
 Apple M4 Pro 上使用 Edge、ANGLE Metal 和 WebGL 2，对比 7.2.4 与本版。固定种子 722，画布 932 × 320，开启阴影、泛光和 FXAA。对照只绘制场景，另用完整游戏检查首章流程。

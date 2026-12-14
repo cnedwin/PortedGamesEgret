@@ -251,7 +251,7 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 `621de6912fe15ab8b1f11d34c89b8bc71210e73e`（v7.2.5，见 `vendor/SOURCE.md`）。 · Engine commit `621de691` (see `vendor/SOURCE.md`).
+- 引擎提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6，见 `vendor/SOURCE.md`）。 · Engine commit `ae9cdef4` (see `vendor/SOURCE.md`).
 - 生成命令（在引擎仓库里）· Made with, in the engine repository:
 
 ```sh

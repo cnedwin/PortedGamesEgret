@@ -78,6 +78,16 @@ node test/accept.mjs
 node vendor/egret.mjs verify --screens --play test/screen-route.mjs --playwright test/hardware-playwright.mjs --out ui-screen-report-hardware
 ```
 
+macOS 使用 Metal，Windows 使用 D3D11。其他平台由浏览器选择硬件后端。下列命令使用 macOS 的 Edge。
+
+On macOS the tests select Metal, on Windows D3D11. Elsewhere the browser selects the GPU backend. To run with Edge on macOS, use
+
+```bash
+export RALLY_HARDWARE=1
+export CHROMIUM_PATH="/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+node test/accept.mjs
+```
+
 真机、八屏回执及逐项截图见 [QUALITY.md](QUALITY.md) 与 [test/evidence](test/evidence/)。`test/hardware-playwright.mjs` 只影响验收浏览器的渲染后端，不修改引擎、不启用任何游戏调试捷径。
 
 The device evidence, per-profile receipts and screenshots are linked from QUALITY.md. The optional test adapter changes only the acceptance browser's rendering backend; it does not modify the engine or enable game shortcuts.

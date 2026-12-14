@@ -16,6 +16,7 @@
 //
 //   export const stage = { width: 480, height: 270 };       // the width and height given to `play`
 //   export default async function (player) {
+//     // With export const fixedClock = true, hold a key across await player.advance(2) instead.
 //     await player.key('right', 2);                            // hold a key for two seconds; player.key('space') presses it
 //     await player.tap(240, 150);                              // in the stage's own units, as are move, press, release and drag
 //     await player.drag(100, 100, 300, 100);                   // press, move over 0.3 seconds, and let go
@@ -60,7 +61,8 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
-  '.ogg': 'audio/ogg'
+  '.ogg': 'audio/ogg',
+  '.m4a': 'audio/mp4'
 };
 export const browserBuildTypes = Object.freeze({
   ...TYPES,
@@ -141,6 +143,43 @@ export function gameChecks(seen) {
   };
 }
 
+/** Distinct RAF timestamps, including slow runs. They describe observed callbacks, not GPU presentations. */
+export function frameIntervals(times, budget = {}) {
+  const names = ['p95Ms', 'p99Ms', 'maxMs', 'consecutiveSlow'];
+  if (
+    !budget ||
+    typeof budget !== 'object' ||
+    Array.isArray(budget) ||
+    Object.keys(budget).some(
+      k =>
+        !names.includes(k) ||
+        !Number.isFinite(budget[k]) ||
+        budget[k] < 0 ||
+        (k === 'consecutiveSlow' && !Number.isInteger(budget[k]))
+    )
+  )
+    throw new TypeError('Invalid frameBudget');
+  const intervalsMs = [];
+  let previous,
+    run = 0,
+    consecutiveSlow = 0;
+  for (const t of times) {
+    if (!Number.isFinite(t) || t < previous) throw new TypeError('Invalid RAF timestamp');
+    if (previous !== undefined && t > previous) {
+      const dt = t - previous;
+      intervalsMs.push(dt);
+      run = dt > 1000 / 30 ? run + 1 : 0;
+      consecutiveSlow = Math.max(consecutiveSlow, run);
+    }
+    previous = t;
+  }
+  const sorted = intervalsMs.slice().sort((a, b) => a - b);
+  const at = p => sorted[Math.ceil(p * sorted.length) - 1] ?? null;
+  const stats = { p95Ms: at(0.95), p99Ms: at(0.99), maxMs: at(1), consecutiveSlow };
+  const exceeded = names.filter(k => budget[k] !== undefined && (!sorted.length || stats[k] > budget[k]));
+  return { ...stats, intervalsMs, exceeded, pass: sorted.length > 0 && exceeded.length === 0 };
+}
+
 /** What a page is told to count before any of its scripts runs. */
 export function counters(insets) {
   const verify = (window.__verify = {
@@ -182,8 +221,30 @@ export function counters(insets) {
         })
   });
   const frame = window.requestAnimationFrame.bind(window);
+  const ticks = [];
+  let count = 0,
+    last,
+    measurement;
+  Object.defineProperty(verify, 'frameTimes', {
+    value: (reset, id) => {
+      const dropped = count - ticks.length;
+      const pos = count % 4097;
+      const values = ticks.slice(pos).concat(ticks.slice(0, pos));
+      if (reset) {
+        measurement = id;
+        ticks.length = 0;
+        count = 0;
+        last = undefined;
+      }
+      return { values, dropped, measurement };
+    }
+  });
   window.requestAnimationFrame = callback =>
     frame(time => {
+      if (time !== last) {
+        ticks[count++ % 4097] = time;
+        last = time;
+      }
       verify.frames++;
       callback(time);
     });
@@ -244,15 +305,31 @@ export function keyOf(name) {
 export function stagePlace(box, width, height, x, y) {
   return [box.x + (x * box.w) / width, box.y + (y * box.h) / height];
 }
+/** Pause before navigation so the game's first timers and frame requests already use the same clock.
+ * The host deadline, network, audio and device events remain real. Never skip intermediate callbacks with fastForward.
+ */
+export async function installGameClock(tab) {
+  // pauseAt installs a paused clock on a fresh context. A separate install lets
+  // command latency change performance.now() and the first RAF after a reload.
+  await tab.clock.pauseAt(new Date(Date.UTC(2020, 0, 1, 0, 0, 1)));
+}
+
+export function advanceSeconds(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0.001 || seconds > 60)
+    throw new RangeError('advance takes 0.001 to 60 seconds.');
+  return seconds;
+}
+
 /** What a script is given to play a game with: input in the stage's own units, and the page read from its pictures. */
 export function driver(
   tab,
   PNG,
   out,
   size,
-  { uniquePictures = false, picturePrefix = 'played-', warnings, sounds } = {}
+  { uniquePictures = false, picturePrefix = 'played-', warnings, sounds, fixedClock = false, boundedInput = false } = {}
 ) {
   const usedPictures = new Set();
+  let fraction = 0;
   const box = async () => {
     const canvases = await tab.evaluate(() =>
       [...document.querySelectorAll('canvas')].map(canvas => {
@@ -266,12 +343,40 @@ export function driver(
   };
   const at = async (x, y) => {
     const canvas = await box();
-    return stagePlace(canvas, size?.width ?? canvas.w, size?.height ?? canvas.h, x, y);
+    const width = size?.width ?? canvas.w,
+      height = size?.height ?? canvas.h;
+    const point = stagePlace(canvas, width, height, x, y);
+    if (boundedInput) {
+      const viewport = tab.viewportSize();
+      if (
+        !(
+          x >= 0 &&
+          x < width &&
+          y >= 0 &&
+          y < height &&
+          point[0] >= 0 &&
+          point[0] < viewport.width &&
+          point[1] >= 0 &&
+          point[1] < viewport.height
+        )
+      )
+        throw new RangeError('Outside the visible canvas.');
+    }
+    return point;
   };
   const game = {
     page: tab,
     alike: coloursAlike,
     wait: seconds => tab.waitForTimeout(seconds * 1000),
+    async advance(seconds) {
+      if (!fixedClock) throw new Error('Export const fixedClock = true in the play script before using advance.');
+      // Carry sub-millisecond rounding so sixty 1/60 steps move exactly one second.
+      const exact = advanceSeconds(seconds) * 1000 + fraction;
+      const ms = Math.round(exact);
+      await tab.clock.runFor(ms);
+      fraction = exact - ms;
+      return ms;
+    },
     move: async (x, y) => tab.mouse.move(...(await at(x, y))),
     async press(x, y) {
       await tab.mouse.move(...(await at(x, y)));
@@ -363,6 +468,93 @@ function playReport(file, checks, warnings = [], pictures = {}, engineWarnings =
   };
 }
 
+const percent = share => Math.round(share * 1000) / 10 + '%';
+
+/** The first reason a check of the report failed, in one sentence, from what it was decided from. */
+export function checkReason(name, check = {}) {
+  if (typeof check.diagnostic?.message === 'string' && check.diagnostic.message) return check.diagnostic.message;
+  if (typeof check.message === 'string' && check.message) return check.message;
+  switch (name) {
+    case 'noErrors':
+      if (check.errors?.length) return check.errors[0];
+      if (check.failedRequests?.length) return 'a request failed: ' + check.failedRequests[0];
+      break;
+    case 'noExternalRequests':
+      if (check.externalRequests?.length)
+        return 'a request left the page and was refused: ' + check.externalRequests[0];
+      break;
+    case 'hasCanvas':
+      return check.canvases?.length
+        ? `none of the ${check.canvases.length} canvases is visible with a size`
+        : 'the page has no canvas';
+    case 'startupReady':
+      if (check.reason) return `startup did not become ready (${check.reason})`;
+      break;
+    case 'drawsSomething':
+      return `the first picture looks blank: ${check.colors} colours, the commonest covering ${percent(check.dominant)}`;
+    case 'keepsRunning':
+      return `frames per second ${check.framesPerSecondIdle} while idle and ${check.framesPerSecondPlaying} while played; each must be at least 2`;
+    case 'reactsOrMoves':
+      return `the picture changed by at most ${percent(Math.max(check.changedAfterFirstInputs ?? 0, check.changedAtEnd ?? 0, check.changedMostDuringInput ?? 0))} under input; more than 0.4% counts`;
+    case 'makesSound':
+      return `no sound started (${check.audioContexts ?? 0} audio contexts)`;
+  }
+  return typeof check.error === 'string' && check.error ? check.error.split('\n')[0] : 'the check failed';
+}
+
+/** The first reason a screen of a --screens report failed: its play script, its preparation or its first error. */
+function screenReason(screen) {
+  if (screen.played && !screen.played.pass) return 'script: ' + (screen.played.diagnostic?.message ?? 'failed');
+  const failed = [
+    ...(screen.findings ?? []),
+    ...(screen.preparedState?.findings ?? []),
+    ...(screen.checkpoints ?? []).flatMap(checkpoint =>
+      (checkpoint.findings ?? []).map(finding => ({ ...finding, checkpoint: checkpoint.name }))
+    )
+  ].find(finding => finding.severity === 'error');
+  if (!failed) return 'the screen failed';
+  const what = failed.control ?? failed.controls?.join(' / ') ?? failed.error ?? failed.errors?.[0];
+  return (failed.checkpoint ? `at ${failed.checkpoint}: ` : '') + failed.check + (what ? ' ' + what : '');
+}
+
+/**
+ * What an agent reads first of a report of this tool or of tools/verify-screens.mjs: the pass, each failed check (each
+ * failed screen) with the first reason it failed, how many warnings the engine gave and the pictures. tools/egret.mjs
+ * prints it for `verify --json`, and tools/agent-bench.mjs scores with it.
+ */
+export function reportSummary(report) {
+  if (Array.isArray(report?.screens)) {
+    const screens = report.screens;
+    return {
+      pass: report.pass === true,
+      kind: 'screen',
+      total: screens.length,
+      failed: screens
+        .filter(screen => !screen.pass)
+        .map(screen => ({ name: screen.name, reason: screenReason(screen) })),
+      engineWarnings: screens.reduce((sum, screen) => sum + (screen.engineWarnings?.length ?? 0), 0),
+      pictures: screens
+        .filter(screen => typeof screen.picture === 'string')
+        .map(screen => ({ name: screen.name, path: screen.picture }))
+    };
+  }
+  const checks = Object.entries(report?.checks ?? {});
+  const played = report?.checks?.played?.pictures ?? [];
+  return {
+    pass: report?.pass === true,
+    kind: 'check',
+    total: checks.length,
+    failed: checks
+      .filter(([, check]) => !check?.pass)
+      .map(([name, check]) => ({ name, reason: checkReason(name, check) })),
+    engineWarnings: report?.engineWarnings?.length ?? 0,
+    pictures: [
+      ...Object.entries(report?.pictures ?? {}).map(([name, file]) => ({ name, path: file })),
+      ...played.map(file => ({ name: path.basename(file, '.png'), path: file }))
+    ]
+  };
+}
+
 const DEFAULT_STARTUP_TIMEOUT_MS = 60_000;
 const STARTUP_SAMPLE_MS = 1000;
 const STARTUP_POLL_MS = 250;
@@ -415,12 +607,13 @@ async function withinStartupDeadline(deadline, operation) {
 
 // Each ordinary navigation gets its own deadline. Reuse the accepted screenshot and interval as the
 // original draw/idle checks, rather than sampling a second, possibly different loading state.
-async function observeStartup({ navigate, state, wait, capture, network, timeoutMs }) {
+async function observeStartup({ navigate, state, wait, capture, network, timeoutMs, fixedClock = false }) {
   const started = performance.now(),
     deadline = started + timeoutMs;
   let last,
     picture,
     fpsIdle = 0,
+    sampleMs = 0,
     framesObserved = 0,
     waitingFor = 'navigation';
   const receipt = (pass, reason, message) => ({
@@ -433,6 +626,7 @@ async function observeStartup({ navigate, state, wait, capture, network, timeout
     ...(pass ? {} : { waitingFor, ...(message ? { message } : {}) }),
     pendingRequests: network().pending,
     hasVisibleCanvas: visibleCanvas(last),
+    ...(fixedClock ? { clock: 'playwright-fixed', sampleMs } : {}),
     framesPerSecondIdle: fpsIdle,
     framesObserved,
     pictureObserved: picture !== undefined,
@@ -448,13 +642,16 @@ async function observeStartup({ navigate, state, wait, capture, network, timeout
       const blocker = startupGate(before, beforeNet);
       waitingFor = blocker ?? (picture && hasPicture(picture) ? 'frames' : 'frames-and-nonblank-picture');
       const begun = performance.now();
-      await withinStartupDeadline(deadline, remaining =>
-        wait(Math.min(blocker ? STARTUP_POLL_MS : STARTUP_SAMPLE_MS, remaining))
-      );
+      await withinStartupDeadline(deadline, remaining => {
+        const duration = Math.min(blocker ? STARTUP_POLL_MS : STARTUP_SAMPLE_MS, remaining);
+        sampleMs = fixedClock ? Math.floor(duration) : duration;
+        return wait(sampleMs);
+      });
       const after = await withinStartupDeadline(deadline, state),
         afterNet = network();
       last = after;
-      const elapsed = Math.max(1, performance.now() - begun);
+      // Virtual callback density is measured in page time. The timeout and total elapsed time stay on the host.
+      const elapsed = Math.max(1, fixedClock ? sampleMs : performance.now() - begun);
       framesObserved = Math.max(0, (after.frames ?? 0) - (before.frames ?? 0));
       fpsIdle = Math.round(((framesObserved * 1000) / elapsed) * 10) / 10;
       const afterBlocker = startupGate(after, afterNet);
@@ -510,12 +707,254 @@ async function observeStartup({ navigate, state, wait, capture, network, timeout
   }
 }
 
+// Local GETs only. Exact request identity distinguishes intentional failures from genuine page failures.
+function scriptedNetwork(origin, pageUrl, played) {
+  let current;
+  const expected = new WeakMap(),
+    recovery = new WeakMap(),
+    awaiting = new Map(),
+    delays = new Set(),
+    messages = [];
+  const bad = () => {
+    throw new TypeError('Use a local resource, delayMs (1–30000), offline or HTTP status (400–599)');
+  };
+  return {
+    async withNetwork(options, run) {
+      if (current) throw new Error('Network scenarios cannot overlap');
+      if (
+        !options ||
+        typeof run !== 'function' ||
+        Object.keys(options).some(k => !['path', 'delayMs', 'offline', 'status'].includes(k))
+      )
+        bad();
+      const { path, delayMs = 0, offline = false, status } = options;
+      const target = path === undefined ? undefined : new URL(path, pageUrl);
+      if (
+        (target && (typeof path !== 'string' || !path.trim() || !target.href.startsWith(origin) || target.hash)) ||
+        !Number.isInteger(delayMs) ||
+        delayMs < 0 ||
+        delayMs > 30000 ||
+        typeof offline !== 'boolean' ||
+        (status !== undefined && (offline || !Number.isInteger(status) || status < 400 || status > 599)) ||
+        (!delayMs && !offline && status === undefined)
+      )
+        bad();
+      const profile = {
+        path: target ? target.pathname + target.search : undefined,
+        delayMs,
+        offline,
+        status,
+        matches: 0,
+        failures: [],
+        restored: false
+      };
+      (played.network ??= []).push(profile);
+      current = profile;
+      try {
+        const result = await run();
+        if (!profile.matches) throw new Error('No request matched the network scenario');
+        return result;
+      } finally {
+        current = undefined;
+        for (const resume of delays) resume();
+        profile.restored = true;
+      }
+    },
+    async route(route) {
+      const req = route.request(),
+        url = req.url(),
+        address = new URL(url),
+        path = address.pathname + address.search;
+      const policy = current;
+      if (req.method() !== 'GET' || req.isNavigationRequest()) return route.continue();
+      if (policy && (!policy.path || policy.path === path)) {
+        if (policy.delayMs) {
+          await new Promise(resolve => {
+            const resume = () => {
+              clearTimeout(timer);
+              delays.delete(resume);
+              resolve();
+            };
+            const timer = setTimeout(resume, policy.delayMs);
+            delays.add(resume);
+          });
+          if (current !== policy) return route.continue();
+        }
+        policy.matches++;
+        if (policy.offline || policy.status) {
+          const failure = { path, recovered: false };
+          policy.failures.push(failure);
+          const waiting = awaiting.get(path) ?? [];
+          waiting.push(failure);
+          awaiting.set(path, waiting);
+          expected.set(req, policy.status ?? 'offline');
+          messages.push({
+            url,
+            text: policy.offline
+              ? 'net::ERR_INTERNET_DISCONNECTED'
+              : 'the server responded with a status of ' + policy.status + ' '
+          });
+          if (policy.offline) return route.abort('internetdisconnected');
+          return route.fulfill({ status: policy.status, body: '', headers: { 'cache-control': 'no-store' } });
+        }
+      }
+      if (awaiting.has(path)) recovery.set(req, { path, failures: awaiting.get(path).slice() });
+      return route.continue();
+    },
+    response(response) {
+      const req = response.request(),
+        retry = recovery.get(req);
+      if (retry) retry.ok = response.status() >= 200 && response.status() < 300;
+      return expected.get(req) === response.status();
+    },
+    finished(request) {
+      const retry = recovery.get(request);
+      if (!retry?.ok) return;
+      for (const failure of retry.failures) failure.recovered = true;
+      const left = awaiting.get(retry.path)?.filter(item => !item.recovered);
+      if (left?.length) awaiting.set(retry.path, left);
+      else awaiting.delete(retry.path);
+    },
+    aborted(request) {
+      return expected.get(request) === 'offline' && request.failure()?.errorText === 'net::ERR_INTERNET_DISCONNECTED';
+    },
+    diagnostic(message) {
+      if (!messages.length || message.args().length) return false;
+      const i = messages.findIndex(
+        m => m.url === message.location().url && message.text().startsWith('Failed to load resource: ' + m.text)
+      );
+      if (i < 0) return false;
+      messages.splice(i, 1);
+      return true;
+    },
+    check() {
+      if (
+        current ||
+        played.network?.some(
+          row => !row.matches || !row.restored || ((row.offline || row.status) && row.failures.length !== row.matches)
+        )
+      )
+        throw new Error('Incomplete network scenario');
+      if (awaiting.size) throw new Error('No successful retry for ' + [...awaiting.keys()].join(', '));
+    }
+  };
+}
+
+// A sample is a retained JS heap reading in one document, never a browser process or GPU memory measurement.
+async function readHeap(tab, previous) {
+  const session = await tab.context().newCDPSession(tab);
+  try {
+    const document = async () => (await session.send('Page.getFrameTree')).frameTree.frame.loaderId;
+    const id = await document();
+    if (!id || (previous && previous !== id)) throw new Error('Heap samples require one continuous document');
+    await session.send('HeapProfiler.collectGarbage');
+    const { usedSize } = await session.send('Runtime.getHeapUsage');
+    if (!Number.isSafeInteger(usedSize) || usedSize < 0 || (await document()) !== id)
+      throw new Error('Invalid heap sample or changed document');
+    return { id, usedSize };
+  } finally {
+    await session.detach();
+  }
+}
+
+function scriptedChecks(tab, PNG, out, played, budget) {
+  if (
+    budget !== undefined &&
+    (!budget ||
+      typeof budget !== 'object' ||
+      Array.isArray(budget) ||
+      !Object.keys(budget).length ||
+      Object.keys(budget).some(
+        k =>
+          !['maxBytes', 'growthBytes', 'minSamples'].includes(k) ||
+          !Number.isSafeInteger(budget[k]) ||
+          budget[k] < (k === 'minSamples' ? 2 : 0)
+      ))
+  )
+    throw new TypeError('Invalid heapBudget');
+  let document,
+    measuring = false;
+  const samples = [];
+  return {
+    async checkpoint(name, options) {
+      if (measuring) throw new Error('Await the previous checkpoint before starting another');
+      if (
+        !options ||
+        typeof options !== 'object' ||
+        Array.isArray(options) ||
+        Object.keys(options).some(k => !['baseline', 'maxChanged', 'heap'].includes(k))
+      )
+        throw new TypeError('Invalid checkpoint');
+      const { baseline, maxChanged = 0, heap = false } = options;
+      if (
+        typeof heap !== 'boolean' ||
+        (!heap && !baseline) ||
+        (baseline !== undefined && !(baseline instanceof Uint8Array)) ||
+        (baseline === undefined && options.maxChanged !== undefined) ||
+        !Number.isFinite(maxChanged) ||
+        maxChanged < 0 ||
+        maxChanged > 1
+      )
+        throw new TypeError('Expected PNG bytes, maxChanged in [0,1] or heap: true');
+      measuring = true;
+      try {
+        if (baseline) {
+          const comparisons = (played.comparisons ??= []);
+          const expected = PNG.sync.read(Buffer.from(baseline));
+          const target = path.join(out, 'checkpoint-' + (comparisons.length + 1) + '.png');
+          const actual = PNG.sync.read(await tab.screenshot({ path: target }));
+          played.pictures.push(target);
+          const changed = pictureChange(expected, actual);
+          const pass = expected.width === actual.width && expected.height === actual.height && changed <= maxChanged;
+          const dimensions = png => ({ width: png.width, height: png.height });
+          comparisons.push({
+            name,
+            path: target,
+            expected: dimensions(expected),
+            actual: dimensions(actual),
+            changed,
+            maxChanged,
+            pass
+          });
+          if (!pass) throw new Error('Checkpoint screenshot differs at ' + name);
+        }
+        if (heap) {
+          if (samples.some(sample => sample.name === name)) throw new TypeError('Use a distinct heap checkpoint name');
+          const { id, usedSize } = await readHeap(tab, document);
+          document = id;
+          samples.push({ name, bytes: usedSize });
+          played.heap = { samples, pass: false };
+        }
+        (played.checkpoints ??= []).push(name);
+      } finally {
+        measuring = false;
+      }
+    },
+    check() {
+      if (measuring) throw new Error('Await every measured checkpoint');
+      if (played.comparisons?.some(row => !row.pass)) throw new Error('Checkpoint screenshot differs');
+      if (!budget && !samples.length) return;
+      const minSamples = budget ? (budget.minSamples ?? 2) : 1;
+      const peak = samples.reduce((n, sample) => Math.max(n, sample.bytes), 0);
+      const growth = peak - (samples[0]?.bytes ?? 0);
+      const exceeded = [];
+      if (samples.length < minSamples) exceeded.push('minSamples');
+      if (budget?.maxBytes !== undefined && peak > budget.maxBytes) exceeded.push('maxBytes');
+      if (budget?.growthBytes !== undefined && growth > budget.growthBytes) exceeded.push('growthBytes');
+      played.heap = { samples, peakBytes: peak, growthBytes: growth, budget, exceeded, pass: !exceeded.length };
+      if (exceeded.length) throw new Error('Heap budget failed for ' + exceeded.join(', '));
+    }
+  };
+}
+
 /**
  * Runs the page at `file` and gives the report. `chromium` is Playwright's; `PNG` is pngjs's. `script`, where given,
  * is the module of a script that plays the game: its default export, and the `stage` it names. `scriptOnly` serves the
  * staged build from the page's own directory and plays only the supplied script. Pass `filePaths` in this mode to
  * serve only those logical paths, relative to that directory and separated by forward slashes. A script may record
  * completed steps with `player.checkpoint(name)` and attach a string `code` and JSON `details` to errors.
+ * An awaited checkpoint can compare a reviewed PNG or sample retained JS heap against an optional heapBudget.
+ * player.withNetwork temporarily delays or fails local GETs and requires a successful retry of failed resources.
  * A script-only module can export `viewport` to reproduce a particular browser layout independently of stage units.
  */
 export async function verifyGame({
@@ -587,45 +1026,59 @@ export async function verifyGame({
     if (![WIDTH, HEIGHT].every(size => Number.isInteger(size) && size > 0 && size <= 8192)) {
       throw new TypeError('Script viewport dimensions must be positive integers up to 8192.');
     }
-    const tab = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+    const fixedClock = script?.fixedClock === true;
+    let tab, network, faults;
     const seen = { consoleErrors: [], pageErrors: [], failedRequests: [], externalRequests: [] },
       consoleWarnings = [];
-    tab.on('console', message => {
-      const text = message.text();
-      if (/GPU stall due to ReadPixels|GL Driver Message/.test(text)) return;
-      if (message.type() === 'error') seen.consoleErrors.push(text.slice(0, 600));
-      else if (message.type() === 'warning') consoleWarnings.push(text.slice(0, 300));
-    });
-    tab.on('pageerror', error => seen.pageErrors.push(String(error.stack || error.message).slice(0, 900)));
-    // Only ordinary readiness consumes this local request witness; error observers keep their old authority.
-    const pendingRequests = new Set();
-    let requestRevision = 0;
-    tab.on('request', request => {
-      if (request.url().startsWith(origin)) {
-        pendingRequests.add(request);
-        requestRevision++;
-      }
-    });
-    const finishRequest = request => {
-      if (pendingRequests.delete(request)) requestRevision++;
-    };
-    tab.on('requestfinished', finishRequest);
-    tab.on('requestfailed', request => {
-      finishRequest(request);
-      seen.failedRequests.push(request.url() + ' ' + (request.failure()?.errorText ?? ''));
-    });
-    const network = () => ({ pending: pendingRequests.size, revision: requestRevision });
-    tab.on('response', response => {
-      if (response.status() >= 400) seen.failedRequests.push(response.url() + ' ' + response.status());
-    });
-    // Nothing is reached but this server: a made-up file or a CDN shows as an external request.
-    await tab.route('**/*', route => {
-      const url = route.request().url();
-      if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
-      seen.externalRequests.push(url);
-      return route.abort();
-    });
-    await tab.addInitScript(counters);
+    // The page clock must precede the counter wrapper. Keep real blind observations and virtual scripted
+    // observations in separate contexts so installing the clock cannot replace an active frame observer.
+    async function openPage(fixed) {
+      tab = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+      if (fixed) await installGameClock(tab);
+      tab.on('console', message => {
+        const text = message.text();
+        if (/GPU stall due to ReadPixels|GL Driver Message/.test(text)) return;
+        if (message.type() === 'error' && !faults?.diagnostic(message)) seen.consoleErrors.push(text.slice(0, 600));
+        else if (message.type() === 'warning') consoleWarnings.push(text.slice(0, 300));
+      });
+      tab.on('pageerror', error => seen.pageErrors.push(String(error.stack || error.message).slice(0, 900)));
+      // Only ordinary readiness consumes this local request witness; error observers keep their old authority.
+      const pendingRequests = new Set();
+      let requestRevision = 0;
+      tab.on('request', request => {
+        if (request.url().startsWith(origin)) {
+          pendingRequests.add(request);
+          requestRevision++;
+        }
+      });
+      const finishRequest = request => {
+        if (pendingRequests.delete(request)) requestRevision++;
+      };
+      tab.on('requestfinished', request => {
+        finishRequest(request);
+        faults?.finished(request);
+      });
+      tab.on('requestfailed', request => {
+        finishRequest(request);
+        if (!faults?.aborted(request))
+          seen.failedRequests.push(request.url() + ' ' + (request.failure()?.errorText ?? ''));
+      });
+      network = () => ({ pending: pendingRequests.size, revision: requestRevision });
+      tab.on('response', response => {
+        const injected = faults?.response(response);
+        if (response.status() >= 400 && !injected) seen.failedRequests.push(response.url() + ' ' + response.status());
+      });
+      // Nothing is reached but this server: a made-up file or a CDN shows as an external request.
+      await tab.route('**/*', route => {
+        const url = route.request().url();
+        if (faults && url.startsWith(origin)) return faults.route(route);
+        if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
+        seen.externalRequests.push(url);
+        return route.abort();
+      });
+      await tab.addInitScript(counters);
+    }
+    await openPage(scriptOnly && fixedClock);
     const pictures = {};
     const picture = async (name, timeout) => {
       const target = path.join(out, name + '.png'),
@@ -678,7 +1131,8 @@ export async function verifyGame({
       observeStartup({
         navigate: timeout => tab.goto(address, { waitUntil: 'load', timeout }),
         state,
-        wait: ms => tab.waitForTimeout(ms),
+        fixedClock: !save && fixedClock,
+        wait: ms => (!save && fixedClock ? tab.clock.runFor(ms) : tab.waitForTimeout(ms)),
         capture: timeout =>
           save
             ? picture('1-start', timeout).then(pictureStats)
@@ -692,21 +1146,45 @@ export async function verifyGame({
       if (scriptOnly) played.checkpoints = [];
       try {
         await prepare();
-        const game = driver(tab, PNG, out, script.stage),
+        if (fixedClock) played.clock = 'playwright-fixed';
+        const game = driver(tab, PNG, out, script.stage, { fixedClock }),
           keep = game.picture;
         game.picture = async name => {
           const target = await keep(name);
           played.pictures.push(target);
           return target;
         };
-        game.checkpoint = name => {
+        const checks = scriptedChecks(tab, PNG, out, played, script.heapBudget);
+        game.withNetwork = (profile, run) =>
+          (faults ??= scriptedNetwork(origin, address, played)).withNetwork(profile, run);
+        game.checkpoint = (name, options) => {
           if (typeof name !== 'string' || !name.trim()) throw new TypeError('A checkpoint needs a non-empty name');
+          if (options !== undefined) return checks.checkpoint(name, options);
           (played.checkpoints ??= []).push(name);
         };
         let rejections;
         try {
+          if (script.frameBudget !== undefined && fixedClock) throw new Error('frameBudget requires a real clock');
+          // Page navigation or a counter reset loses all earlier slow frames.
+          const measurement = script.frameBudget === undefined ? undefined : globalThis.crypto.randomUUID();
+          if (measurement) await tab.evaluate(id => window.__verify.frameTimes(true, id), measurement);
           await script.default(game);
+          if (script.frameBudget !== undefined) {
+            const { values, dropped, measurement: seen } = await tab.evaluate(() => window.__verify.frameTimes(false));
+            if (!measurement || measurement !== seen) throw new Error('Frame samples require one continuous document');
+            const stats = frameIntervals(values, script.frameBudget);
+            played.frameTiming = { ...stats, dropped, pass: stats.pass && !dropped };
+            if (!stats.intervalsMs.length) throw new Error('No frame intervals observed');
+            if (!played.frameTiming.pass)
+              throw new Error(
+                dropped
+                  ? 'Frame trace exceeded 4096 intervals'
+                  : 'Frame budget exceeded for ' + played.frameTiming.exceeded.join(', ')
+              );
+          }
           rejections = await tab.evaluate(() => window.__verify?.rejections ?? []);
+          checks.check();
+          faults?.check();
         } catch (error) {
           seen.rejections.push(...(await tab.evaluate(() => window.__verify?.rejections ?? []).catch(() => [])));
           throw error;
@@ -819,9 +1297,11 @@ export async function verifyGame({
     };
     await play();
     await picture('2-playing');
+    await tab.evaluate(() => window.__verify?.frameTimes?.(true));
     const playing = await state(),
       from = Date.now();
     await play();
+    const sampled = await tab.evaluate(() => window.__verify?.frameTimes?.(false));
     const played = await state(),
       seconds = (Date.now() - from) / 1000;
     await tab.waitForTimeout(500);
@@ -857,6 +1337,11 @@ export async function verifyGame({
               }
             })
             .catch(() => {});
+          // Blind play and its measurements above always run on the unmodified browser clock.
+          if (fixedClock) {
+            await tab.close();
+            await openPage(true);
+          }
           const fresh = await startPage(false);
           scriptedStartup = fresh.receipt;
           if (!fresh.receipt.pass) {
@@ -874,6 +1359,10 @@ export async function verifyGame({
     }
     // Network and error observers stay active through scripted play; decide every flag from their final values.
     const checks = gameChecks(seen);
+    if (sampled?.values) {
+      const stats = frameIntervals(sampled.values);
+      checks.keepsRunning.timing = { ...stats, dropped: sampled.dropped, pass: stats.pass && !sampled.dropped };
+    }
     if (scripted !== undefined) checks.played = scripted;
     const engineWarnings =
       scriptedStartup?.pass === false

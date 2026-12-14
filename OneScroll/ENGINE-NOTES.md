@@ -1,7 +1,7 @@
 # 引擎笔记 · Engine notes
 
-《墨印徽州》使用[白鹭 7.2.4 的固定副本](vendor/SOURCE.md)。以下记录分别来自 iPhone 自动触摸和渲染回归测试。
-Huizhou in Ink uses the [pinned Egret 7.2.4 build](vendor/SOURCE.md). The notes cover automated touch input on iPhone and rendering regression tests.
+《墨印徽州》使用[白鹭 7.2.6 的固定副本](vendor/SOURCE.md)。以下记录分别来自 iPhone 自动触摸和渲染回归测试。
+Huizhou in Ink uses the [pinned Egret 7.2.6 build](vendor/SOURCE.md). The notes cover automated touch input on iPhone and rendering regression tests.
 
 ### 1. 抬手坐标回到按下点 · A drag ends at the press coordinates — 已在游戏侧绕过 / worked around
 <!-- engine-note: {"id":"OneScroll#1","status":"worked-around","topic":"safari-drag-release-coordinates","workaround":["src/framing.mjs","src/main.mjs","src/scroll-ui.mjs"]} -->

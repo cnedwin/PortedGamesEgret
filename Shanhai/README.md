@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《山海·夺天》是基于[新白鹭引擎 7.2.5](https://github.com/cnedwin/Egret_rebuild)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
+《山海·夺天》是基于[新白鹭引擎 7.2.6](https://github.com/cnedwin/Egret_rebuild)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
 
-*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.2.5](https://github.com/cnedwin/Egret_rebuild). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
+*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
 
 [GitHub Pages 试玩入口 · Play on GitHub Pages](https://cnedwin.github.io/PortedGamesEgret/Shanhai/)
 
@@ -384,6 +384,10 @@ Check the character ID, existing models and task receipts before requesting new 
 
 ## 已验证 · Verified
 
+白鹭 7.2.6 的 333 项 Node 测试全部通过。Mac 版 Edge 使用 Metal 验证了首章战斗、击败夔、结算和重新读档。
+
+On Egret 7.2.6, all 333 Node tests passed. Edge on macOS with Metal covered combat, defeating Kui, chapter completion and save reload.
+
 白鹭 7.2.5 版本的 333 项 Node 测试通过。Edge Metal 已验证首章流程、压缩包加载和故障回退。十章 41 个固定机位的绘制次数与三角形数均与前版一致，详见 [QUALITY.md](QUALITY.md)。本轮未测手机。
 
 On Egret 7.2.5 all 333 Node tests passed. Edge Metal covered chapter one, compressed loading and fallback. Draw and triangle counts matched the previous build across 41 terrain views in ten chapters. This pass did not include a phone test.
@@ -476,7 +480,7 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 
 ## 引擎副本 · Engine copy
 
-副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/621de6912fe15ab8b1f11d34c89b8bc71210e73e) `621de6912fe15ab8b1f11d34c89b8bc71210e73e`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
+副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b) `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
 
 See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance and licences. Run the following in the engine checkout with the game directory as the destination.
 
@@ -492,3 +496,7 @@ node tools/vendor-game.mjs /path/to/PortedGamesEgret/Shanhai \
 从案例仓库根目录运行 `node tools/engine-files.mjs record Shanhai` 登记共享快照。检查页面导入映射与 `vendor/importmap.json` 一致，再重建启动包。
 
 From the gallery root, run `node tools/engine-files.mjs record Shanhai` to register the shared snapshot. Check the page against `vendor/importmap.json` and rebuild the launch bundle.
+
+白鹭 7.2.6 源码中的 RSDK 示例适配器会逐文件验证 [指定版本的游戏源码和资源](https://github.com/cnedwin/PortedGamesEgret/tree/f35ed3d0a020043eade3468389523bcc8cb8e002/Shanhai)。复现该示例时请使用链接中的提交，详见[原生打包说明](https://github.com/cnedwin/Egret_rebuild/blob/v7.2.6/runtime-sdk/ios/README.zh-CN.md)。
+
+The RSDK example in the Egret 7.2.6 source tree authenticates the game source and assets from the [pinned game revision](https://github.com/cnedwin/PortedGamesEgret/tree/f35ed3d0a020043eade3468389523bcc8cb8e002/Shanhai). Use that revision to reproduce the [native example](https://github.com/cnedwin/Egret_rebuild/blob/v7.2.6/runtime-sdk/ios/README.md).

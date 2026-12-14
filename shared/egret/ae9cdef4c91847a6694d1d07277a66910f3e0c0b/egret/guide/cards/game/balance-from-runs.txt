@@ -1,0 +1,47 @@
+---
+id: balance-from-runs
+title: Balance and pacing from whole runs played without a page
+applies: [engine, world3d, play, play3d]
+triggers: [runHeadless, createRandom, hashSeed, "balance", "game balance", "difficulty", "pacing", "run too short", "too easy", "too hard", "tune numbers", "stand-in player", "bot", "audit", "win rate", "数值平衡", "平衡", "难度", "节奏", "太简单", "太难", "一局太短", "调数值"]
+local: [createBot, createGame]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: Wulin/tools/audit.mjs, line: 1, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: Wulin/tools/stacking.mjs, line: 1, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: SnowTemple/tools/balance.mjs, line: 1, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: FPS/STATUS.md, line: 85, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+engine: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb
+---
+
+# Balance and pacing from whole runs played without a page
+
+Play whole runs in Node. FPS once finished in under a minute and aimed for three to five. Wulin measured many worlds and capped stacked bonuses. Pick a target for your game before tuning.
+
+Start from the rules apart from the picture (see `sim-view-split`) and a stand-in player, then print a table per seed:
+
+```js
+import { runHeadless } from '@egret/engine/kit';
+
+const runs = runHeadless({
+  createGame: seed => createGame({ seed }),
+  createPlayer: (game, seed) => createBot(game, { seed }).think,
+  done: game => game.over,
+  seeds: 12,
+  summary: game => ({ won: game.won, seconds: Math.round(game.t), hits: game.stats.hitsTaken }),
+});
+console.table(runs.map(run => ({ seed: run.seed, finished: run.finished, ...run.summary })));
+```
+
+What to measure:
+
+- Length of a run, as a spread over seeds (10th, 50th and 90th percentile), against a target written down first ("three to five minutes").
+- Outcome per seed and per difficulty or tier: how often the stand-in wins, and where it loses. SnowTemple prints falls, blows taken and the grade for six seeds a tier.
+- How a long game's numbers run over time. Wulin prints, year by year, the spread of each measure across worlds, and when and how each world was won.
+- What stacked advantages are worth. Wulin gives each bonus a worth in levels: how many levels the other side needs to win half the fights against it. Then it caps the total.
+- Inspect every `finished: false` after `maxSeconds`. Distinguish a long but valid route from a stuck rule or a bot unable to progress.
+
+Rules:
+
+- All chance goes through a seeded generator (`createRandom(seed)`, `dice.fork()` for separate streams), so a print can be reproduced and compared before and after a change.
+- Change one number, run the same seeds again, and compare the tables.
+- Compare two plausible strategies on the same seed. Inspect the first choice that changes the outcome. Ask players separately whether the failure taught them how to improve.
+- Turn a balance finding into a test once it holds, such as "no tier-1 seed takes over six minutes".

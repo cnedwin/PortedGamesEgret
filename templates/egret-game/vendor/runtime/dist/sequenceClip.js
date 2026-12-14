@@ -160,6 +160,19 @@ export function createSequenceClip(input, profile) {
     clips.set(clip, owned);
     return clip;
 }
+/** Where frame `frameIndex` of an authentic clip begins, in seconds; `frameCount` gives the end of the last frame. */
+export function sequenceFrameStart(clip, frameIndex) {
+    const owned = typeof clip === 'object' && clip !== null ? clips.get(clip) : undefined;
+    if (!owned)
+        throw new SequenceClipError('SEQ_CLIP_INVALID');
+    // The same binary64 sums that sampling selects frames by; no other rounding.
+    if (typeof frameIndex !== 'number' ||
+        !Number.isSafeInteger(frameIndex) ||
+        frameIndex < 0 ||
+        frameIndex > owned.ends.length)
+        throw new SequenceClipError('SEQ_INPUT_INVALID');
+    return frameIndex === 0 ? 0 : owned.ends[frameIndex - 1];
+}
 export function sampleSequenceClip(clip, elapsedSeconds, options) {
     const owned = typeof clip === 'object' && clip !== null ? clips.get(clip) : undefined;
     if (!owned)

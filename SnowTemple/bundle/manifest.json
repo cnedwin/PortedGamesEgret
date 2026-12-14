@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "engine": "621de6912fe15ab8b1f11d34c89b8bc71210e73e",
+  "engine": "ae9cdef4c91847a6694d1d07277a66910f3e0c0b",
   "esbuild": "0.28.2",
-  "bytes": 1708930,
-  "gzipBytes": 592136,
-  "sha256": "190f9a2a1523d4ec48bd1ac5936c2ac215bc64b2fbbd7b97dc1ebe096fb98d87",
-  "sources": "dfd836c783e88d84324f568492d247635098895f8be41c178339193bbe11e6b1",
+  "bytes": 1709935,
+  "gzipBytes": 592613,
+  "sha256": "4527ed1082e3b2c33116502d9496a55fbea10e8c576c18645adc9197a9e353c8",
+  "sources": "119ebee5f24a0dde4fc8c69b15fee08748108c22c7ea7c9b2dfe902704eb5c55",
   "inputs": [
     "src/audio-palette.mjs",
     "src/audio.mjs",

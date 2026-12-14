@@ -6,7 +6,11 @@ import { ROOT, launch, matchBaseline, openPage, report, serve, until } from '../
 import {ready,nodes,press,target,awaitMode,steeringInput,raceLocaleRoundTrip,testRandom} from './native-actions.mjs';
 const GAME=resolve(dirname(fileURLToPath(import.meta.url)),'..'),path=relative(ROOT,GAME).split('\\').join('/');
 const hardware=process.env.RALLY_HARDWARE==='1';
-async function launchRally(){if(!hardware)return launch();if(!process.env.CHROMIUM_PATH)throw Error('RALLY_HARDWARE requires explicit CHROMIUM_PATH');const {chromium}=await import('playwright');return chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--disable-software-rasterizer','--autoplay-policy=no-user-gesture-required']});}
+async function launchRally(){
+  if(!hardware)return launch();
+  const {chromium}=await import('./hardware-playwright.mjs');
+  return chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+}
 const server=await serve(),browser=await launchRally(),checks=[],pages=[];
 const check=(ok,words)=>{checks.push([Boolean(ok),words]);console.error(`${ok?'ok':'not ok'} - ${words}`);return Boolean(ok);};
 const need=(ok,words)=>{if(!check(ok,words))throw Error(words);};

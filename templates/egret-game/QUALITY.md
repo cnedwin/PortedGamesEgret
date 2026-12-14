@@ -51,3 +51,5 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 - Node v26.7.0 通过 14 项测试。更新到 `af03b682` 后，Edge 158 / SwiftShader 的浏览器验收通过 9 项，标题和设置截图相对既有基线的差异为 0.93% 和 0.31%，与更新前相同。引擎验收没有警告或失败请求。 · The engine refresh passed 14 Node tests and all nine browser checks, with the same title and settings baseline diffs as before.
 - Edge 模拟触屏将 `-1900002345` 送到画布上的「设置」。旧副本留在标题页，新副本捕获并释放同一个 ID 后打开设置。此项使用桌面浏览器合成触点。 · Synthetic touch in desktop Edge reproduced the dropped tap before the upgrade and opened Settings after it, preserving the signed ID through capture and release.
+
+- 白鹭 7.2.6 (`ae9cdef4`) 通过 14 项 Node 测试、9 项 Chromium 浏览器检查及引擎验收。原有标题和设置基线保持不变。 · Egret 7.2.6 passed 14 Node tests, nine Chromium checks and engine verification with unchanged title and settings baselines.

@@ -50,7 +50,7 @@
   <!-- launch-preload:start -->
   <script>
     if (new URLSearchParams(location.search).get('raw') !== '1') {
-      for (const file of ["main-WW6P2YMD.mjs","chunk-2TCQV26C.mjs","chunk-5R67IFFQ.mjs","chunk-BJW2J53Q.mjs","chunk-HO4BONSV.mjs","chunk-JL4NW6BB.mjs","chunk-KN2E6377.mjs","chunk-KZN4NURF.mjs","chunk-LQEJY5H5.mjs","chunk-MOJZ5SKW.mjs","chunk-PHWJQRHN.mjs","chunk-QXD34HOS.mjs","chunk-RL23C3XK.mjs","chunk-ROEX44U7.mjs","chunk-VAABLAOW.mjs","chunk-XE4APXDQ.mjs","chunk-Y6UKQ42Y.mjs","chunk-ZABHTMFV.mjs","chunk-ZHPNNMEX.mjs"]) {
+      for (const file of ["main-S4RKOPNK.mjs","chunk-2TCQV26C.mjs","chunk-5R67IFFQ.mjs","chunk-BJW2J53Q.mjs","chunk-HO4BONSV.mjs","chunk-JL4NW6BB.mjs","chunk-KN2E6377.mjs","chunk-KZN4NURF.mjs","chunk-MOJZ5SKW.mjs","chunk-PHWJQRHN.mjs","chunk-QXD34HOS.mjs","chunk-RL23C3XK.mjs","chunk-ROEX44U7.mjs","chunk-TTAFKM25.mjs","chunk-VAABLAOW.mjs","chunk-XE4APXDQ.mjs","chunk-Y6UKQ42Y.mjs","chunk-ZABHTMFV.mjs","chunk-ZHPNNMEX.mjs"]) {
         const link = document.createElement('link');
         link.rel = 'modulepreload'; link.href = './bundle/' + file; document.head.append(link);
       }
@@ -68,7 +68,7 @@
   <script type="module">
     try {
       if (new URLSearchParams(location.search).get('raw') === '1') await import('./src/main.mjs');
-      else await import('./bundle/main-WW6P2YMD.mjs');
+      else await import('./bundle/main-S4RKOPNK.mjs');
     } catch (error) {
       const loading = document.querySelector('#loading');
       if (loading) loading.textContent = '游戏加载失败，请刷新重试。 · Could not load the game; reload to retry.';

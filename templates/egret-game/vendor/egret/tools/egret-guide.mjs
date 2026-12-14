@@ -4,7 +4,7 @@
 // devtools hint id or plain words. One file is never handed over whole, because a developer pays for every token an
 // agent reads; a question gets the two or three cards that answer it, within a budget.
 //
-//   node tools/egret-guide.mjs <words | API name | ERROR_CODE | hint-id> [--budget <tokens>]
+//   node tools/egret-guide.mjs <words | API name | ERROR_CODE | hint-id> [--area <area>] [--budget <tokens>]
 //   node tools/egret-guide.mjs --card <id>
 //   node tools/egret-guide.mjs --list [<area> | all]
 //   node tools/egret-guide.mjs --full [--out <file>]
@@ -204,7 +204,260 @@ const HAN = /[㐀-䶿一-鿿豈-﫿]/u;
  * Cards for a query, best first. `exact` is true when the whole query is a trigger or the id; `overlap` is the score
  * without that, which decides whether further cards are close enough to print.
  */
+const phases = ['prototype', 'content', 'delivery'];
+const isPolish = card => card.id.startsWith('polish-');
+
+function matchingChecks(cards, query) {
+  const wanted = normal(query);
+  if (!wanted) return [];
+  const words = ' ' + wanted.replace(/[^a-z0-9]+/g, ' ') + ' ';
+  const candidates = cards.filter(
+    card =>
+      isPolish(card) &&
+      card.triggers.some(value => {
+        const text = normal(String(value));
+        return HAN.test(text)
+          ? wanted.includes(text)
+          : words.includes(' ' + text.replace(/[^a-z0-9]+/g, ' ') + ' ') || text === wanted;
+      })
+  );
+  return candidates.length ? rank(candidates, query) : [];
+}
+
+/** Only ask for mechanics appropriate to this recipe. Explicit symptom matches come first. */
+export function recommendPolish(cards, { phase, genre, query = '' } = {}) {
+  if (!phases.includes(phase)) return [];
+  const group = genre?.replace(/^genre-/, '');
+  const pool = cards.filter(
+    card => isPolish(card) && card.meta.phase === phase && (!group || card.meta.genres.includes(group))
+  );
+  const chosen = matchingChecks(pool, query).map(result => result.card);
+  if (group) {
+    const defaults = pool
+      .filter(card => !chosen.includes(card))
+      .sort(
+        (a, b) =>
+          a.meta.genres.indexOf(group) - b.meta.genres.indexOf(group) || a.meta.genres.length - b.meta.genres.length
+      );
+    chosen.push(...defaults);
+  }
+  return chosen.slice(0, 2);
+}
+
+/** Only exact titles and known ids enter the local catalog. A title never becomes a file name. */
+export function caseGuide(title, guide = GUIDE) {
+  const key = value =>
+    value
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[《》\s·—–-]/gu, '');
+  const file = path.join(guide, 'cases.json');
+  if (!fs.existsSync(file)) return;
+  const entries = JSON.parse(fs.readFileSync(file, 'utf8')).projects;
+  const id = key(title);
+  const found = entries.filter(p => [p.id, p.title, p.en].some(value => key(value) === id));
+  if (!id || found.length !== 1) return;
+  const p = found[0];
+  return [
+    p.title + ' / ' + p.en + ' (' + p.kind + ')',
+    ...p.files.map(
+      f =>
+        '- ' +
+        f.label +
+        ' https://github.com/' +
+        p.repo +
+        '/blob/' +
+        p.commit +
+        '/' +
+        f.path +
+        (f.line ? '#L' + f.line : '')
+    ),
+    ''
+  ].join('\n');
+}
+
+// A source pin identifies evidence. Only installed manifests and local project choices
+// identify a game. Never import the project, resolve its dependencies or run its CLI.
+const stableVersion = value =>
+  typeof value === 'string' && /^(?:0|[1-9]\d{0,7})(?:\.(?:0|[1-9]\d{0,7})){2}$/.test(value) ? value : undefined;
+
+export function inspectProject(directory, resolvedEngine) {
+  const root = fs.realpathSync(directory);
+  if (!fs.statSync(root).isDirectory()) throw new TypeError('Expected a game directory');
+  const notes = [];
+  function read(file) {
+    try {
+      const target = fs.realpathSync(path.join(root, file));
+      const rel = path.relative(root, target);
+      if (rel.startsWith('..') || path.isAbsolute(rel)) return;
+      const stat = fs.statSync(target);
+      if (stat.isFile() && stat.size <= 128 * 1024) return fs.readFileSync(target, 'utf8');
+    } catch {
+      // A missing optional input provides no version, never a fallback to the newest release.
+    }
+  }
+  function manifest(file) {
+    const raw = read(file);
+    if (raw === undefined) return;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      notes.push('invalid ' + file);
+    }
+  }
+  const choice = (manifest('wing.project.json') ?? manifest('.wing/studio/edit-engine.json'))?.engine;
+  const selected = stableVersion(choice);
+  if (choice !== undefined)
+    notes.push('Wing selection=' + (selected || (['builtin', 'default'].includes(choice) ? choice : 'unknown')));
+  const sources = new Set();
+  function record(name, version) {
+    const value = stableVersion(version);
+    if (value) {
+      notes.push(name + '=' + value);
+      sources.add(value);
+    }
+  }
+  const resolved = stableVersion(resolvedEngine);
+  if (resolved) record('Wing runtime', resolved);
+  record('engine.json', manifest('engine.json')?.version);
+  for (const dir of ['egret2d', 'egret3d']) {
+    const bundle = manifest(dir + '/package.json');
+    if (bundle?.name === '@egret/' + dir.slice(-2)) record(dir, bundle.version);
+  }
+  const copy = read('vendor/SOURCE.md')?.match(/Egret Engine community rebuild, commit .([a-f0-9]{40})., copied by/);
+  if (copy) notes.push('vendor commit=' + copy[1]);
+  const deps = manifest('package.json')?.dependencies;
+  const engines = ['@egret/engine', '@egret/2d', '@egret/3d', '@cnedwin/egret-browser'];
+  const tools = ['wing', 'rsdk', 'rsdk-build-tools', 'migrate', 'egs', 'egs-client'];
+  for (const name of [...engines, ...tools.flatMap(tool => ['@egret/' + tool, '@cnedwin/egret-' + tool])]) {
+    const installed = manifest('node_modules/' + name + '/package.json');
+    const version = installed?.name === name && stableVersion(installed.version);
+    if (version) {
+      if (engines.includes(name)) record(name, version);
+      else notes.push(name + '=' + version);
+    } else if (deps?.[name]) notes.push(name + ' declared only');
+  }
+  const cli =
+    read('node_modules/@egret/wing/server/mobile-cli.mjs') ??
+    read('node_modules/@cnedwin/egret-wing/server/mobile-cli.mjs') ??
+    read('Wing/server/mobile-cli.mjs') ??
+    read('server/mobile-cli.mjs');
+  if (cli)
+    notes.push(
+      'Wing mobile runtime selector=' +
+        (cli.includes('[--runtime native|h5]') ? 'listed' : 'unconfirmed. Do not assume native or use --runtime')
+    );
+  const conflict = sources.size > 1 || (selected && sources.size && !sources.has(selected));
+  if (conflict) notes.push('CONFLICT: verify the engine actually loaded');
+  const engine = !conflict && !copy && (resolved || choice === undefined || selected) ? [...sources][0] : undefined;
+  if (!engine) notes.push('engine unconfirmed');
+  return { engine, summary: notes.join(', ') };
+}
+
+/** Use the documented baseline as a reminder to inspect local APIs, never as a claimed introduction date. */
+export function projectNotice(card, project) {
+  if (!project) return '';
+  const baseline = stableVersion(card.meta?.baseline);
+  const warning =
+    baseline && project.engine !== baseline
+      ? ' Reference ' + baseline + ' differs or is unresolved. Check the selected build before using this feature.'
+      : '';
+  return 'Project: ' + project.summary + '.' + warning + '\n';
+}
+
 export function search(cards, query) {
+  const id = normal(query);
+  const direct = cards.find(c => c.id === id);
+  if (direct) return [{ card: direct, exact: true, score: 1000, overlap: 0 }];
+  // These products share vocabulary but have different hosts and diagnostic catalogs.
+  // Never redirect a Douyin build to WeChat or interpret an unknown migration code as engine advice.
+  const migrate = query.match(/\bMIGRATE_[A-Z0-9_]+\b/gi) ?? [];
+  if (migrate.some(code => !/^MIGRATE_(ENGINE_FEATURES|RES_UNSUPPORTED)$/i.test(code))) return [];
+  let host = query;
+  if (/微信|\bwechat\b/i.test(query) && /抖音|字节小游戏|\bdouyin\b/i.test(query)) {
+    const targets = [
+      ...query.matchAll(
+        /(?:\b(?:to|for|into|target)\b|迁到|迁移到|改成|转到|导出到|(?<!不)要|转向|→|->)\s*(微信(?:小游戏)?|抖音|字节小游戏|wechat\b|douyin\b)/gi
+      )
+    ];
+    if (targets.length !== 1) return [];
+    host = targets[0][1];
+  }
+  const checks = matchingChecks(cards, query);
+  if (checks.length && host === query) return checks;
+  // A complete API name outweighs unrelated English words in a mixed-language issue.
+  const members = text => (text.match(/[a-z_$][\w$]*(?:\.[a-z_$][\w$]*)+/gi) || []).map(normal);
+  const names = new Set(members(query));
+  const namedCards = () => cards.filter(c => !isPolish(c) && c.triggers.some(t => names.has(normal(String(t)))));
+  if (names.has(id) && /^(app|game|renderer|wing)\./.test(id)) {
+    const exact = namedCards();
+    if (exact.length) return rank(exact, query);
+    // A bare unknown member must not fall through to a common object name like “app”.
+    const documented = cards.filter(c => !isPolish(c) && members(c.body).includes(id));
+    return rank(documented, query);
+  }
+  // Recognize a workflow by the operation and its target, even in a sentence with no word boundaries.
+  // Keep explicit platform routing above generic terms such as “mobile” and “export”.
+  const wing = /\bwing\b/i.test(host);
+  const mobile = /android|ios\b|harmonyos|鸿蒙|苹果|安卓|\b(?:ipa|hap|apk|aab|h5|mobile)\b|原生打包|移动端打包/i.test(
+    host
+  );
+  let workflow;
+  if (wing && mobile) {
+    // Syncing a signed project keeps the signing setup. The requested operation wins over a side condition.
+    if (/\bsync\b|同步|更新导出/i.test(host)) workflow = 'wing-mobile-sync';
+    else if (/签名|证书|signing/i.test(host)) workflow = 'wing-mobile-signing';
+    else if (/打包|构建|导出|离线|原生|发布|\b(?:app(?!\.)|build|export|ipa|hap|apk|aab|runtime|package)\b/i.test(host))
+      workflow = 'wing-mobile-runtime';
+  }
+  const product = [
+    ['ship-wechat-minigame', /微信(?:小游戏)?|\bwechat\b/i],
+    ['douyin-export', /抖音|字节小游戏|\bdouyin\b/i],
+    ['migrate-web', /\begret[- ]migrate\b|\begret\s*5\b|白鹭\s*5|旧项目迁移|迁移报告|\bMIGRATE_/i],
+    ['egs-session', /\begs\b|\begret game server\b|登录领票|房间(?:断线)?重连/i],
+    ...(workflow ? [[workflow, /./]] : []),
+    ['wing-engine-selection', /\bwing\b.*(?:引擎版本|升级引擎|选择引擎|engine (?:selection|version|upgrade))/i],
+    ['wing-balance-tables', /\bwing\b.*(?:修改表格|数值表|配表|balance (?:sheet|table))/i],
+    ['rsdk-portable', /\brsdk\b|\begret runtime sdk\b|原生打包|原生宿主/i],
+    [
+      'wing-scene',
+      /wing\.scenes\.scope|场景作用域|界面切换重复|(?:重开|切场景|切换界面|返回|重启).*按钮.*(?:两次|多次|重复)|\bwing\b.*(?:scene|scope|切场景)/i
+    ]
+  ].find(([id, pattern]) => id && pattern.test(host));
+  if (product) {
+    const card = cards.find(c => c.id === product[0]);
+    return card ? [{ card, score: 1000, overlap: 0, exact: false, routed: true }] : [];
+  }
+  if (names.size) {
+    const exact = namedCards();
+    if (exact.length) return rank(exact, query);
+  }
+  return rank(
+    cards.filter(card => !isPolish(card)),
+    query
+  );
+}
+
+/** Explicit game-type selection uses the same ranking in a checkout and in Wing. */
+export function searchGenre(cards, query) {
+  const recipes = cards.filter(card => card.id.startsWith('genre-'));
+  const wanted = normal(query);
+  if (recipes.some(card => card.id === wanted)) return search(recipes, query);
+  const joined = wanted.replace(/ /g, '');
+  const asked = new Set(terms(query));
+  return rank(recipes, query).filter(
+    ({ card, exact }) =>
+      exact ||
+      card.triggers.some(value => {
+        const word = normal(String(value));
+        if (HAN.test(word)) return joined.includes(word.replace(/ /g, ''));
+        const tokens = terms(word);
+        return tokens.length > 0 && tokens.every(term => asked.has(term));
+      })
+  );
+}
+
+function rank(cards, query) {
   const wanted = normal(query);
   const joined = wanted.replace(/ /g, '');
   const queryTerms = [...new Set(terms(query))];
@@ -242,7 +495,8 @@ export function search(cards, query) {
       const word = trigger.replace(/ /g, '');
       if (trigger === wanted || !HAN.test(trigger) || !joined.includes(word)) continue;
       const length = Math.min(1, [...word].length / 4);
-      overlap += (20 * length * Math.log(1 + cards.length / hanCards.get(trigger))) / rarest;
+      // A complete Chinese phrase is stronger evidence than the individual words in an English host name.
+      overlap += (36 * length * Math.log(1 + cards.length / hanCards.get(trigger))) / rarest;
     }
     for (const term of queryTerms) {
       const weight = idf.get(term);
@@ -260,10 +514,11 @@ export function search(cards, query) {
 const short = sha => (typeof sha === 'string' ? sha.slice(0, 9) : 'unknown');
 
 /** A card as it is printed: its title line, a stale warning if it has one, the body and where it was learnt. */
-export function render(card) {
+export function render(card, project) {
   const lines = [
     `=== ${card.id} · applies to ${card.applies.join(', ')} · checked against engine ${short(card.engine)}`
   ];
+  if (project) lines.push(projectNotice(card, project).trimEnd());
   if (card.stale) lines.push('STALE: ' + card.stale);
   lines.push('', card.body, '');
   const sources = card.evidence.map(item => {
@@ -274,31 +529,54 @@ export function render(card) {
   return lines.join('\n');
 }
 
-/** The answer to a query: the best two or three cards that fit the budget, or a short refusal with the ids. */
-export function answer(cards, query, budget = DEFAULT_BUDGET, command = COMMAND) {
-  const found = search(cards, query);
+/**
+ * The answer to a query: the best two or three cards that fit the budget, or a short refusal with the ids. `footer`
+ * says how many more cards matched less well, and where to look for them: Wing's MCP server words it for its tools.
+ */
+export function answer(
+  cards,
+  query,
+  budget = DEFAULT_BUDGET,
+  command = COMMAND,
+  footer = rest => `(${rest} more cards matched less well; ${command} --list shows the areas.)\n`,
+  project
+) {
+  const found =
+    cards.length && cards.every(c => c.id.startsWith('genre-')) ? searchGenre(cards, query) : search(cards, query);
   if (found.length === 0)
     return {
       ok: false,
       ids: [],
-      text: `No card matches "${query}". Cards: ${cards.map(card => card.id).join(', ')}\n`
+      text: ('No card matches "' + query.slice(0, 120) + '". Use ' + command + ' --list to see the areas.\n').slice(
+        0,
+        budget * 4
+      )
     };
   // Further cards are printed while they are close to the best one; an exact match is always close.
   const top = Math.max(...found.map(result => result.overlap));
   const chosen = [];
   let spent = 0;
   for (const result of found) {
-    if (chosen.length === MAX_CARDS) break;
+    if (chosen.length === MAX_CARDS || (budget <= CARD_BUDGET && chosen.length)) break;
     if (chosen.length > 0 && result.overlap < top * 0.4 && !result.exact) break;
-    const printed = render(result.card);
-    const cost = estimateTokens(printed);
-    if (chosen.length > 0 && spent + cost > budget) continue;
+    const printed = render(result.card, project);
+    const cost = estimateTokens((chosen.length ? '\n' : '') + printed);
+    if (spent + cost > budget) {
+      if (!chosen.length) break;
+      continue;
+    }
     chosen.push({ id: result.card.id, printed });
     spent += cost;
   }
   const rest = found.length - chosen.length;
-  const footer = rest > 0 ? `(${rest} more cards matched less well; ${command} --list shows the areas.)\n` : '';
-  return { ok: true, ids: chosen.map(item => item.id), text: chosen.map(item => item.printed).join('\n') + footer };
+  const more = rest > 0 ? footer(rest) : '';
+  if (!chosen.length) return { ok: false, ids: [], text: 'No card fits the budget.\n'.slice(0, budget * 4) };
+  const body = chosen.map(item => item.printed).join('\n');
+  return {
+    ok: true,
+    ids: chosen.map(item => item.id),
+    text: estimateTokens(body + more) <= budget ? body + more : body
+  };
 }
 
 /** Every area's list after the index. */
@@ -314,7 +592,9 @@ export function fullText(cards = loadCards(), index = readIndex(), guide = GUIDE
 function usage(command) {
   return [
     'Usage:',
-    `  ${command} <words | API name | ERROR_CODE | hint-id> [--budget <tokens>]`,
+    `  ${command} <words | API name | ERROR_CODE | hint-id> [--area <area>] [--budget <tokens>]`,
+    `  ${command} --phase prototype|content|delivery [--genre <kind>] [words] [--budget <tokens>]`,
+    `  ${command} --case <game title or id>`,
     `  ${command} --card <id>`,
     `  ${command} --list [<area> | all]`,
     `  ${command} --full [--out <file>]`,
@@ -336,10 +616,27 @@ export function run(args, cards, options = {}) {
     mode = 'search',
     card,
     area,
+    filter,
+    phase,
+    genre,
+    title,
+    directory,
     out;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === '--budget') {
+    if (arg === '--phase' || arg === '--genre' || arg === '--case') {
+      const value = args[++i];
+      if (!value || value.startsWith('--')) return { code: 2, text: usage(command) };
+      if (arg === '--phase') phase = value;
+      else if (arg === '--genre') genre = value;
+      else title = value;
+    } else if (arg === '--project') {
+      if (directory || !args[i + 1] || args[i + 1].startsWith('--')) return { code: 2, text: usage(command) };
+      directory = args[++i];
+    } else if (arg === '--area') {
+      filter = args[++i];
+      if (!filter || !listAreas(guide).includes(filter)) return { code: 2, text: 'Choose a guide area from --list.\n' };
+    } else if (arg === '--budget') {
       budget = Number(args[++i]);
       if (!Number.isInteger(budget) || budget < CARD_BUDGET)
         return { code: 2, text: `--budget takes a whole number of at least ${CARD_BUDGET}.\n` };
@@ -350,11 +647,44 @@ export function run(args, cards, options = {}) {
       mode = 'list';
       if (args[i + 1] !== undefined && !args[i + 1].startsWith('--')) area = args[++i];
     } else if (arg === '--full') mode = 'full';
-    else if (arg === '--out') out = args[++i];
-    else if (arg === '--help' || arg === '-h') return { code: 0, text: usage(command) };
+    else if (arg === '--out') {
+      if (out !== undefined || !args[i + 1] || args[i + 1].startsWith('--')) return { code: 2, text: usage(command) };
+      out = args[++i];
+    } else if (arg === '--help' || arg === '-h') return { code: 0, text: usage(command) };
     else if (arg.startsWith('--')) return { code: 2, text: 'Unknown option ' + arg + '\n' + usage(command) };
     else words.push(arg);
   }
+  if (out !== undefined && mode !== 'full') return { code: 2, text: usage(command) };
+  let project;
+  if (directory) {
+    if (title || phase || genre || !['search', 'card'].includes(mode) || out !== undefined)
+      return { code: 2, text: usage(command) };
+    try {
+      project = inspectProject(directory);
+    } catch {
+      return { code: 2, text: 'Cannot inspect this project directory.\n' };
+    }
+  }
+  if (title || phase || genre) {
+    if (mode !== 'search' || filter || out !== undefined) return { code: 2, text: usage(command) };
+    if (title) {
+      if (phase || genre || words.length) return { code: 2, text: usage(command) };
+      const entry = caseGuide(title, guide);
+      if (!entry) return { code: 1, text: 'No unique game title or id matches.\n' };
+      return estimateTokens(entry) <= budget
+        ? { code: 0, text: entry }
+        : { code: 1, text: 'The case exceeds the budget.\n' };
+    }
+    if (!phases.includes(phase) || (!genre && !words.length)) return { code: 2, text: usage(command) };
+    const selected = recommendPolish(cards, { genre, phase, query: words.join(' ') });
+    let text = '';
+    for (const card of selected) {
+      const next = text + (text ? '\n' : '') + render(card);
+      if (estimateTokens(next) <= budget) text = next;
+    }
+    return text ? { code: 0, text } : { code: 1, text: 'No matching check for this phase.\n' };
+  }
+  if (filter && mode !== 'search') return { code: 2, text: '--area applies to a search only.\n' };
   if (mode === 'list') {
     if (area === undefined) return { code: 0, text: readIndex(guide) };
     if (area === 'all') return { code: 0, text: allAreas(guide) };
@@ -365,7 +695,9 @@ export function run(args, cards, options = {}) {
   }
   if (mode === 'card') {
     const found = cards.find(item => item.id === card);
-    return found ? { code: 0, text: render(found) } : { code: 1, text: `No card has the id "${card}".\n` };
+    if (found && estimateTokens(render(found, project)) > budget)
+      return { code: 1, text: 'No card fits the budget.\n' };
+    return found ? { code: 0, text: render(found, project) } : { code: 1, text: `No card has the id "${card}".\n` };
   }
   if (mode === 'full') {
     const text = fullText(cards, readIndex(guide), guide);
@@ -376,14 +708,22 @@ export function run(args, cards, options = {}) {
     if (!inside.startsWith('..') && !path.isAbsolute(inside) && !/^work[\\/]/.test(inside))
       return { code: 2, text: 'Write the full file outside the repository or under work/: ' + target + '\n' };
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, text);
+    // Check at creation so a concurrent writer or a symlink cannot replace a project file.
+    try {
+      fs.writeFileSync(target, text, { flag: 'wx' });
+    } catch (error) {
+      if (error.code === 'EEXIST')
+        return { code: 2, text: 'Choose a new file for --out. Existing files are preserved.\n' };
+      throw error;
+    }
     return {
       code: 0,
       text: `Wrote ${cards.length} cards and the index to ${target} (about ${estimateTokens(text)} tokens).\n`
     };
   }
   if (words.length === 0) return { code: 2, text: usage(command) };
-  const result = answer(cards, words.join(' '), budget, command);
+  const selected = filter ? cards.filter(c => c.file.startsWith('cards/' + filter + '/')) : cards;
+  const result = answer(selected, words.join(' '), budget, command, undefined, project);
   return { code: result.ok ? 0 : 1, text: result.text };
 }
 
