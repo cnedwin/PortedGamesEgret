@@ -120,7 +120,8 @@ export function registerUiEngine(engine, assembly) {
             };
         }
     });
-    engines.set(engine, { token, port, deliver });
+    const live = { engine };
+    engines.set(engine, { token, port, deliver, live });
     return Object.freeze({
         registerScope(scope) {
             scopes.set(scope, scope.signal);
@@ -130,6 +131,7 @@ export function registerUiEngine(engine, assembly) {
             if (closed)
                 return;
             closed = true;
+            live.engine = undefined;
             const callbacks = [...closers];
             closers.clear();
             for (const callback of callbacks)
@@ -161,7 +163,16 @@ export function registerUiPointerInput(input, engine, port) {
     const identity = engines.get(engine);
     if (identity === undefined)
         throw new EgretError('UI_ENGINE_INVALID');
-    inputs.set(input, { token: identity.token, port });
+    inputs.set(input, { token: identity.token, port, live: identity.live });
+}
+/**
+ * The open Engine a genuine pointer input was made for, so that a control of the UI entry can move on that Engine's
+ * clock, as a scroll view glides after a pan. Undefined for anything else, and once the Engine has closed.
+ */
+export function uiInputEngine(input) {
+    if (input === null || typeof input !== 'object')
+        return undefined;
+    return inputs.get(input)?.live.engine;
 }
 /** Register only an authentic channel assembled against this Engine. */
 export function registerUiKeyboardInput(input, engine, claim) {

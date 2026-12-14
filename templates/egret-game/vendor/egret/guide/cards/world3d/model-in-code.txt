@@ -5,15 +5,15 @@ applies: [world3d, play3d]
 triggers: [createSdfGeometry3D, createSdfRig3D, "让模型动起来", sdfUnion, sdfSubtract, sdfMirror, sdfCapsule, sdfPattern, sdfLathe, simplifyGeometry3D, exportGlb3D, createGeometryBuilder3D, "model preview", "model looks bad", "models look like boxes", "low quality 3d model", "procedural model", "make a character in code", "too many triangles", "模型很丑", "模型质量差", "代码建模", "像积木", "程序化模型", "面数太多"]
 local: [fur, body, head, face, eyes, critter, material, scene, shape, mesh]
 evidence:
-  - { repo: cnedwin/PortedGamesEgret, path: TeaHorseRoad/src/models/buildings.mjs, line: 80, commit: a669d38516e2cc862c06f35601e0660066def905, pin: 687037ac462c48dbfe00523312125b94072ffea4 }
-engine: 619422c801e3f1aedb836425efd2b0644f4d9390
+  - { repo: cnedwin/PortedGamesEgret, path: TeaHorseRoad/src/models/buildings.mjs, line: 80, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+engine: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb
 ---
 
 # Model 3D creatures, props and buildings as smooth fields, not stacked boxes
 
-Boxes merged with `createGeometryBuilder3D` show every seam. Build what the player looks at as a distance field instead, and let `createSdfGeometry3D` make the mesh: parts join smoothly, edges round, colours blend at the joins, creases are shaded.
+Merged boxes show seams. Build a distance field and mesh it with `createSdfGeometry3D` for rounded joins, blended colours and shaded creases.
 
-Start from the nearest of the 24 models in `examples/models` (animals, people, buildings, plants, props) and change it. Work in this order, and look at the model after each step with `node tools/model-preview.mjs <Playwright index.mjs> model.mjs model.png`, which draws it from four sides and notes loose pieces:
+Adapt one of the 24 models in `examples/models`. In the engine checkout, check four views and loose pieces with `node tools/model-preview.mjs <Playwright index.mjs> model.mjs model.png` after each step.
 
 1. **Silhouette and proportion first.** Two to five large rounded parts (`sdfEllipsoid`, `sdfSphere`, `sdfBox` with `round`) in one `sdfUnion` with a `smooth` of about a tenth of the main part's size. Exaggerate: a big head reads better at game distance.
 2. **Limbs, ears, tails, branches** as `sdfCapsule(from, to, radius, { radiusEnd })`, tapered; one side wrapped in `sdfMirror`. Vases and posts: `sdfLathe`; signs and blades: `sdfExtrude`.

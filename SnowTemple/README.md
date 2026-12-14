@@ -235,8 +235,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `621de6912fe15ab8b1f11d34c89b8bc71210e73e`（v7.2.5），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `621de6912fe15ab8b1f11d34c89b8bc71210e73e` (v7.2.5), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ae9cdef4c91847a6694d1d07277a66910f3e0c0b` (v7.2.6), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
 
 引擎入口的完整清单列在生成的来源文件里。 The generated source file lists the full set of engine entry points. [vendor/SOURCE.md](vendor/SOURCE.md)

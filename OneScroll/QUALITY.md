@@ -5,6 +5,11 @@
 - `node --test test/*.test.mjs` 覆盖移动、边界、路线显现、错印重试、收卷和引擎版本。
 - `node test/accept.mjs` 从实际 HTTP 入口跑竖屏完整路线，在减少动态效果下对照[封面](test/baseline/01-title.png)与[人物近景](test/baseline/01ca-face.png)。画面确认变更后可用 `node test/accept.mjs --update` 更新基线。浏览器采样和真机测量分开记录。
 
+## 白鹭 7.2.6 · Egret 7.2.6
+
+- 84 项 Node 测试通过。竖屏浏览器走完三色套印与结局。题字的预加载方式与引擎的 `fetch` 请求对齐后，Edge Metal 验收不再报告未使用的预加载。iPhone 15 Pro Max Safari 实测展开游记、进入码头并打开游记，题字只请求一次。
+- All 84 Node tests passed. The portrait browser test covered the three-colour print and the ending. Matching the title preload to the engine’s `fetch` request removed the unused-preload warning in Edge with Metal. On iPhone 15 Pro Max, Safari loaded the lettering once while opening the scroll, entering the quay and reading the journal.
+
 ## 2026-12-12 · 风物印谱与三色套印 · Seal album and three-colour print
 
 游戏版本 `0dffc0b`（#338），白鹭 7.2.1 / WebGL2。Node 84 项通过。Windows 上以 Edge Chromium 无头模式和 SwiftShader、400 × 860 CSS 像素的触屏视口跑过 16 项浏览器检查。覆盖古碑传拓、煎豆腐、三色套印、石坊考辨、残卷校勘、全彩合卷、重开后保留印谱和配乐场景切换。封面和人物近景原有截图基线均通过，HTTP 与控制台错误为 0。

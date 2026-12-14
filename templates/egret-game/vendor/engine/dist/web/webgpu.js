@@ -1,1 +1,1 @@
-export { createSharedWebGPUHost } from './WebGPUHost.js';
+export { createSharedWebGPUHost } from './webgpu/WebGPUHost.js';

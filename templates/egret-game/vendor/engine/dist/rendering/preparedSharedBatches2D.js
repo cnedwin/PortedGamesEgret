@@ -236,7 +236,7 @@ export function prepareSharedBatches2D(input, maxBufferSize, scratch, kept, page
             }
             start = end;
         }
-        kept?.commitBatches();
+        kept?.commitBatches(plan.draws.length);
         return plan;
     }
     catch (cause) {

@@ -61,11 +61,44 @@ const gather = (page, caseId) =>
 let page;
 const problems = [];
 try {
+  // LAN HTTP has no SubtleCrypto. Keep the art settings and open the book without a query-string workaround.
+  const lan = await openPage(browser, `${server.url}${path}/?lang=zh&quality=high`, {
+    width: 873, height: 325, touch: true,
+    before: (p) => p.addInitScript(() => Object.defineProperty(crypto, 'subtle', { value: undefined }))
+  });
+  await until(lan, () => window.egretGame?.ready, 60);
+  const readable = await view(lan, () => {
+    const { app, screen } = window.egretGame;
+    return screen === 'title' && app.type.plain && app.board && app.quality === 'high';
+  });
+  check(readable, 'without Web Crypto the title opens with labels, a word board and high-quality art');
+  if (readable) {
+    const open = await pointOfButton(lan, '开卷');
+    await lan.touchscreen.tap(open.x, open.y);
+    await until(lan, () => window.egretGame.screen === 'prologue' && !window.egretGame.failed, 25);
+    check(true, 'a tap opens the prologue without Web Crypto');
+  }
+  problems.push(...lan.problems);
+  await lan.close();
+
+  // A changed manifest must still fail, even when its JSON is valid.
+  const changed = await openPage(browser, url('lang=zh'), {
+    before: (p) => p.route('**/assets/fonts/**/manifest.json', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()) + ' ' });
+    })
+  });
+  await until(changed, () => window.egretGame?.ready, 60);
+  check(await view(changed, () => window.egretGame.failed && !window.egretGame.app.plain), 'a font manifest digest mismatch is rejected without falling back');
+  problems.push(...changed.problems);
+  await changed.close();
+
   page = await openPage(browser, url('lang=zh'), { width: 1280, height: 720 });
   watch(page);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await ready(page);
+  check(await view(page, () => !!window.egretGame.app.type.cache && !window.egretGame.app.board), 'loopback keeps CanvasKit and text input');
   check((await view(page, () => window.egretGame.screen)) === 'title', 'the title is up');
   await settle(page, 1500);
   const title = await matchBaseline(page, GAME, 'title', { limit: 0.04 });

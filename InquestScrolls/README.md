@@ -46,6 +46,10 @@ findings are "too clean", and with Old Qin, his coroner's aide, reopens them one
 
 网址参数 · URL parameters：`?lang=zh|en`、`?quality=low|high`、`?case=c1`…`c6`（直接进案 · straight into a case）、`?board=1`（字盘 · the word board）、`?plain=1`（不用 CanvasKit，像小游戏一样用标签拼段落 · paragraphs from labels, as in the mini game）。
 
+用局域网 HTTP 试玩时，若浏览器未提供 `crypto.subtle.digest`，游戏会自动用引擎文字标签排版，笔录和判词用字盘输入，画质设置保持不变。HTTPS 和 localhost 下提供该接口时，默认使用 CanvasKit，字体清单校验失败仍会停止加载。
+
+On LAN HTTP, browsers without `crypto.subtle.digest` use engine labels for paragraphs and the word board for notes and verdicts. Art quality stays unchanged. HTTPS and localhost with that API default to CanvasKit and still reject a font manifest that fails verification.
+
 ## 案卷与史料 · The cases and the sources
 
 | 卷 · Scroll | 案 · Case | 初检说 · The first inquest said | 覆检的关键 · What the second inquest turns on |
@@ -139,10 +143,10 @@ findings are "too clean", and with Old Qin, his coroner's aide, reopens them one
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `621de6912fe15ab8b1f11d34c89b8bc71210e73e`（v7.2.5），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`621de6912fe15ab8b1f11d34c89b8bc71210e73e` (v7.2.5), copied by the engine's `tools/vendor-game.mjs`; see
+`ae9cdef4c91847a6694d1d07277a66910f3e0c0b` (v7.2.6), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md).
 
 ```sh
