@@ -9,7 +9,10 @@ export async function acceptNativeTravel(page,{out,stamp,check,runBattle=false,b
  async function bounds(name){return page.evaluate(async label=>{
   const q=globalThis.__jyNativeQa;if(!q?.game||!q?.semantics)return null;q.semantics.publish();
   const {createUiTester}=await import('@egret/engine/ui/testing');const tester=createUiTester({semantics:q.semantics});
-  const candidates=tester.findAll(label).filter(n=>n.role==='button'&&!n.disabled&&!n.inert&&!n.hidden&&n.bounds);
+  // A slot's accessible name also includes its location. Only match the
+  // public slot prefix and return geometry, never the record description.
+  const matches=label==='Slot 10'?tester.findAll('choice-list / button').filter(n=>n.name.startsWith('Slot 10 ·')):tester.findAll(label);
+  const candidates=matches.filter(n=>n.role==='button'&&!n.disabled&&!n.inert&&!n.hidden&&n.bounds);
   const n=candidates[0];if(!n)return null;const b=n.bounds,r=q.game.canvas.getBoundingClientRect(),f=q.game.browser.frame;
   return {x:r.left+(b.x+b.width/2)*r.width/f.width,y:r.top+(b.y+b.height/2)*r.height/f.height,width:b.width*r.width/f.width,height:b.height*r.height/f.height};
  },name)}
@@ -18,7 +21,7 @@ export async function acceptNativeTravel(page,{out,stamp,check,runBattle=false,b
   // A fully clipped row is correctly absent from the semantic tree. Exercise
   // the actual scroll viewport first instead of asserting invisible controls.
   const scroller=await page.evaluate(()=>{const q=globalThis.__jyNativeQa,s=q?.semantics,c=q?.game?.canvas,f=q?.game?.browser.frame;s?.publish();const n=s?.snapshot.nodes.find(n=>n.name==='choice-list'&&!n.hidden&&!n.inert&&n.bounds);if(!n||!c||!f)return null;const b=n.bounds,r=c.getBoundingClientRect();return{x:r.left+(b.x+b.width/2)*r.width/f.width,y:r.top+(b.y+b.height/2)*r.height/f.height,height:b.height*r.height/f.height};});
-  const at=scroller??await bounds('View inventory');assert(at,'Native menu scroll viewport unavailable');
+  const at=scroller;assert(at,'Native menu scroll viewport unavailable');
   await page.mouse.move(at.x,at.y);
   for(let i=0;i<8;i++){
    const rect=await bounds(name).catch(()=>null);if(rect&&rect.height>=43.5&&rect.width>=43.5)return rect;
@@ -72,8 +75,25 @@ export async function acceptNativeTravel(page,{out,stamp,check,runBattle=false,b
  await page.screenshot({path:join(out,'native-world-map.png')});const world=await state();stamp('native-world-entry',world);
  check(world.worldView==='3d','selected 3D world view actually loaded',world);
  await named('Bag');await page.waitForTimeout(300);await page.screenshot({path:join(out,'native-inventory.png')});await named('Back');await page.waitForTimeout(250);
- await named('Menu');await page.waitForTimeout(300);await page.screenshot({path:join(out,'native-travel-menu.png')});check(Boolean(await bounds('Party and skills')),'world menu offers party and skills');
- const save=await revealByScroll('Save progress');check(Boolean(save&&save.height>=43.5&&save.width>=43.5),'world menu offers save after actual scrolling',save);
- await page.screenshot({path:join(out,'native-travel-menu-save.png')});await named('Back');await page.waitForTimeout(250);
+ await named('Menu');await page.waitForTimeout(300);await page.screenshot({path:join(out,'native-travel-menu.png')});
+ for(const name of ['Party and skills','Save progress','Load record','New journey','Return to title','Back']){
+  const rect=await bounds(name);
+  const reachable=rect&&rect.width>=43.5&&rect.height>=43.5&&await page.evaluate(({x,y})=>
+   document.elementFromPoint(x,y)===globalThis.__jyNativeQa.game.canvas,rect);
+  check(Boolean(reachable),name+' is directly reachable without scrolling',rect);
+ }
+ await named('Back');
+ await named('Menu');
+ await named('Save progress');
+ await page.waitForFunction(()=>{
+  const s=globalThis.__jyNativeQa?.semantics;s?.publish();
+  return s?.snapshot.nodes.some(n=>n.role==='dialog'&&n.name==='Choose a manual slot'&&!n.hidden&&!n.inert);
+ },null,{timeout:15000});
+ // Exercise scrolling in the ten-slot list without writing a record.
+ const slot=await revealByScroll('Slot 10');
+ check(Boolean(slot&&slot.height>=43.5&&slot.width>=43.5),'manual save list reaches the final slot',slot);
+ await page.screenshot({path:join(out,'native-travel-menu-save.png')});
+ await named('Back');await page.waitForTimeout(250);
+ check(Boolean(await bounds('Menu')),'Back returns to exploration');
  return state();
 }

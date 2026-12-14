@@ -1,35 +1,36 @@
-import { palette as C, skin, displayFont, drawIcon, layerBehind, fitDecoration } from './theme.mjs';
+import { skin, displayFont, drawIcon, fitDecoration } from './theme.mjs';
 
-const text=(name,size,extra={})=>({type:'text',name,text:'',width:'fill',height:size+8,size,color:C.cream,align:'left',...extra});
+const ink=0x0b1013, ivory=0xfff7e7, gold=0xe6c994;
+const text=(name,size,extra={})=>({type:'text',name,text:'',width:'fill',height:size+8,size,color:ivory,align:'left',...extra});
 const card=(name,children,extra={})=>({type:'panel',name,children,...extra});
 const layout=(upright,tablet=false)=>({type:'panel',width:'fill',height:'fill',children:[
  card('scene-card',[
-   {type:'space',width:38,height:'fill'},
-   {type:'panel',layout:'column',width:'fill',height:'fill',gap:1,justify:'center',children:[
-     text('scene-location',tablet?19:16,{fontFamily:displayFont,bold:true,color:C.gold,height:tablet?25:21}),
-     text('coordinates',tablet?15:13,{color:C.muted,height:tablet?21:17})
-   ]}
- ],{anchor:'top-left',x:10,y:9,width:tablet?198:176,height:tablet?56:50,layout:'row',gap:3}),
- card('notice-card',[text('scene-notice',17,{align:'center'})],{anchor:'top',y:76,width:upright?'94%':'76%',height:42,padding:6,card:true,color:C.night}),
- // Hide the entire message when an overlay owns the controls. Leave the
- // central terrain open and reserve a second line only for an event marker.
+   text('scene-location',tablet?21:18,{fontFamily:displayFont,bold:true,anchor:'left',x:43,width:tablet?172:148}),
+   text('coordinates',14,{semantic:false,visible:false})
+ ],{anchor:'top-left',width:tablet?222:196,height:tablet?62:54}),
+ card('notice-card',[text('scene-notice',17,{align:'center',anchor:'center'})],
+   {anchor:'top',y:65,width:upright?'94%':'76%',height:42}),
  card('context-card',[
-   card('hint-ribbon',[text('scene-hint',14,{align:'center',height:24})],
-     {anchor:'bottom',width:'fill',height:36,padding:6}),
-   text('scene-event',14,{anchor:'top',align:'center',color:C.gold,height:22})
- ],{anchor:'bottom',y:upright?234:12,width:upright?'92%':tablet?288:270,height:63})
+   card('hint-ribbon',[text('scene-hint',15,{align:'center',height:24,anchor:'center'})],
+     {anchor:'bottom',width:'fill',height:38}),
+   text('scene-event',14,{anchor:'top',align:'center',color:gold,height:22})
+ ],{anchor:'bottom',y:upright?216:9,width:upright?'92%':tablet?280:240,height:60})
 ]});
+function wash(g,width,height) {
+ const x=width/2,y=height/2;
+ g.beginRadialGradientFill(x,y,x+14,[
+   {offset:0,color:ink,alpha:.88},{offset:.63,color:ink,alpha:.62},{offset:1,color:ink,alpha:0}
+ ],height*.76).drawEllipse(-14,-height*.26,width+28,height*1.52).endFill();
+}
 function decorateHud(view) {
- const {width:w,height:h}=view.rect('scene-card');
- const g=layerBehind(view.get('scene-card')).graphics;
- g.beginLinearGradientFill(0,0,w,0,[{offset:0,color:C.night,alpha:.97},{offset:1,color:C.night,alpha:.56}])
-   .drawRoundRect(0,0,w,h,9).endFill()
-   .beginFill(C.red).drawRoundRect(7,(h-34)/2,27,34,5).endFill()
-   .lineStyle(.9,C.gold,.7).drawRoundRect(9,(h-30)/2,23,30,4).lineStyle();
- drawIcon(g,'map-pin',20.5,h/2,18,C.cream,1.7);
- fitDecoration(view,'hint-ribbon',(g,width,height)=>g.beginFill(C.night,.81)
-   .drawRoundRect(0,0,width,height,18).endFill()
-   .lineStyle(.8,C.line,.74).drawRoundRect(.5,.5,width-1,height-1,17).lineStyle());
+ fitDecoration(view,'scene-card',(g,w,h)=>{
+   g.beginRadialGradientFill(0,0,w+12,[
+     {offset:0,color:ink,alpha:.87},{offset:.46,color:ink,alpha:.62},{offset:1,color:ink,alpha:0}
+   ],h*1.52).drawEllipse(-w-12,-h*1.52,w*2+24,h*3.04).endFill();
+   drawIcon(g,'compass',25,h/2,21,gold,1.7);
+ });
+ fitDecoration(view,'hint-ribbon',wash);
+ fitDecoration(view,'notice-card',wash);
 }
 const staticUi = Object.freeze({
  "點選移動、武學或其他回合指令":"Choose movement, skill or another command",
@@ -66,26 +67,48 @@ export function mapHudWords(name,source,language){
  return source;
 }
 export function createMapHud(game,{signal,language=()=> 'zh',initial={}}={}) {
- let closed=false,view,covered=false,battleMode=false;
+ let closed=false,view,covered=false,battleMode=false,walked=false;
+ const firstStep=()=>/^(?:點選地圖尋路|Tap terrain|方向鍵|Move with arrows)/u.test(fields.hint.textContent);
  const fields={};
  const update=()=>{if(!closed&&view){view.refresh();game.invalidate?.();}};
  function slot(name,defaultHidden=false){
   let value=String(initial[name]?.textContent??initial[name]??'');
   let hidden=initial[name]?.hidden??defaultHidden;
-  return Object.freeze({get textContent(){return value},set textContent(next){const s=String(next??'');if(s!==value){value=s;update()}},get hidden(){return hidden},set hidden(next){const v=Boolean(next);if(v!==hidden){hidden=v;update()}}});
+  return Object.freeze({
+   get textContent(){return value},
+   set textContent(next){
+    const s=String(next??'');
+    if(s===value)return;
+    if(name==='coordinates'){
+      // The runtime and diagnostics still read this value. Only the first
+      // real step changes the on-screen map hint.
+      const changed=!walked&&/^(?:格[點点]|Tile) /u.test(value)&&/^(?:格[點点]|Tile) /u.test(s);
+      value=s;
+      if(changed){walked=true;update();}
+    }else{value=s;update();}
+   },
+   get hidden(){return hidden},
+   set hidden(next){const v=Boolean(next);if(v!==hidden){hidden=v;update();}}
+  });
  }
  for(const name of ['sceneName','coordinates','hint','notice','marker'])fields[name]=slot(name,name==='notice'&&initial.notice===undefined);
  const shown=name=>()=>!fields[name].hidden&&Boolean(fields[name].textContent);
  const words=(name)=>()=>{
   const source=fields[name].textContent;
   // Dynamic source names and narrative are never translated by the UI layer.
+  const en=language()==='en';
+  if(name==='hint'&&/^(?:點選地圖尋路|Tap terrain)/u.test(source))return en?'Drag to move · Tap to walk':'拖動搖桿 · 輕點尋路';
+  if(name==='hint'&&/^(?:無法通行|Blocked) · /u.test(source))return en?'Path blocked':'此路不通';
+  if(name==='sceneName'&&!en&&source==='江湖大地图')return '江湖大地圖';
   return mapHudWords(name,source,language());
  };
+ const hasHint=()=>shown('hint')()&&!(walked&&firstStep());
+ const hasMarker=()=>shown('marker')()&&!/^(?:经过事件|經過事件|Event) \d+$/u.test(fields.marker.textContent);
  const bind={
-  'scene-card':{visible:()=>!battleMode&&(shown('sceneName')()||shown('coordinates')())},
-  'scene-location':{visible:shown('sceneName'),text:words('sceneName')},coordinates:{visible:shown('coordinates'),text:words('coordinates')},
+  'scene-card':{visible:()=>!battleMode&&!covered&&shown('sceneName')()},
+  'scene-location':{visible:shown('sceneName'),text:words('sceneName')},coordinates:{visible:()=>false,text:words('coordinates')},
   'notice-card':{visible:shown('notice')},'scene-notice':{text:words('notice')},
-  'context-card':{visible:()=>!battleMode&&!covered&&(shown('hint')()||shown('marker')())},'hint-ribbon':{visible:shown('hint')},'scene-hint':{text:words('hint')},'scene-event':{visible:shown('marker'),text:words('marker')}
+  'context-card':{visible:()=>!battleMode&&!covered&&(hasHint()||hasMarker())},'hint-ribbon':{visible:hasHint},'scene-hint':{text:words('hint')},'scene-event':{visible:hasMarker,text:words('marker')}
  };
  view=game.show({label:'Travel status',area:'safe',skin,root:layout(false),portrait:layout(true),tablet:layout(false,true),tabletPortrait:layout(true,true)},{bind,built:decorateHud});
  const close=()=>{if(!closed){closed=true;view.close();signal?.removeEventListener('abort',close);}};

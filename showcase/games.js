@@ -239,7 +239,7 @@ export const GAMES = [
       { zh: "小虾米居 · 序章对白", en: "Xiaoxiami’s house · Prologue dialogue" },
       { zh: "回合战斗 · 移动路线与体力消耗", en: "Turn-based battle · Move preview and stamina cost" },
     ],
-    zh: "金庸群侠传", en: "A Tribute to Heroes of Jin Yong",
+    zh: "江湖侠客梦", en: "A Wuxia Dream",
     genre: { zh: "武侠角色扮演", en: "Wuxia role-playing" },
     summary: { zh: "从小虾米居出发，访客栈、招募同伴，预判落点和消耗，再确认回合行动。向《金庸群侠传》、智冠公司与金庸先生致敬。", en: "Start at Xiaoxiami’s house, meet companions at the inn and preview the cost and reach of each turn. A tribute to Heroes of Jin Yong, Soft-World and Jin Yong." },
     features: [
@@ -254,9 +254,9 @@ export const GAMES = [
         source: 'web/jyx2/scene/native-inn-view.mjs',
       },
       {
-        title: { zh: "角色骨骼动画", en: "Character skeletal animation" },
-        description: { zh: "剧情场景里的人物是蒙皮模型，由骨骼和动画混合器驱动。", en: "Characters in story scenes are skinned models driven by skeletons and animation mixers." },
-        source: 'web/jyx2/scene/native-scene-actor.mjs',
+        title: { zh: "江湖群像与动作", en: "Cast and motion" },
+        description: { zh: "从袍摆、发髻到五兽的步态，每个出场入口都能在群像页转身近看、暂停和拖动动作进度。", en: "Inspect robes, hair and the movements of five creatures. Turn each model, pause a clip or scrub through its poses in the cast gallery." },
+        source: 'web/dream-gallery.mjs',
       },
       {
         title: { zh: "战场实例化与预编译", en: "Instanced battlefields, programs prepared" },

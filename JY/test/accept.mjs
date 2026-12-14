@@ -252,7 +252,7 @@ try {
       // for local no-store streams even after the 7z imports or the complete
       // scene renders. Keep failure/cancel fixtures and private saves uncached.
       const publicAsset=url.pathname.startsWith('/JY/web/title-art/') || url.pathname==='/JY/data/jy-original.7z' ||
-        url.pathname==='/JY/web/jyx2/home3d/scene.glb';
+        /^\/JY\/web\/jyx2\/(?:home3d|inn3d|actors|home3d-actors|inn3d-actors|scene)\/[\w-]+\.(?:glb|webp|png)$/.test(url.pathname);
       if(request.method==='GET' && source.statusCode===200 && publicAsset){
         source.headers['cache-control']='max-age=600';
       }
@@ -378,6 +378,26 @@ try {
     // A returning-player confirmation may exist; the fresh origin must still take the ordinary named action.
     const confirmation=await invoke('exists','Begin journey').catch(()=>false);
     if(confirmation)await pointerPress('Begin journey');
+    await active('front-birth');await waitEnabled('Reroll');
+    check(!(await invoke('state','Set out')).disabled&&(await invoke('state','Undo')).disabled,'the initial roll is immediately playable');
+    await pointerPress('Hero name');
+    const field=page.getByRole('textbox',{name:'Hero name'});
+    await field.fill('林行舟',{timeout:6000});await field.press('Enter');
+    const visibleTraits=()=>page.evaluate(()=>{
+      const s=globalThis.__jyNativeQa.semantics;s.publish();
+      return s.snapshot.nodes.filter(n=>!n.inert&&!n.hidden&&/^\d+$/.test(n.name)).map(n=>n.name);
+    });
+    const initialTraits=await visibleTraits();
+    check(initialTraits.length===13,'creation shows thirteen visible traits');
+    await pointerPress('Reroll');await pointerPress('Undo');
+    check(JSON.stringify(initialTraits)===JSON.stringify(await visibleTraits()),'undo restores all visible traits in order');
+    await waitEnabled('Set out');
+    check((await invoke('state','Undo')).disabled,'undo restores one complete roll');
+    await pointerPress('Reroll');
+    for(const size of sizes){
+      await resize(size);await capture('hero-'+size.name,['Reroll','Undo','Set out'],{baseline:false});
+    }
+    await resize(driveSize);await pointerPress('Set out');
     try{
       await page.waitForFunction(()=>{
         const d=document.querySelector('#game')?.dataset;
@@ -414,8 +434,12 @@ try {
     }
     if (testRecovery) {
       // Re-open the prepared test origin's title, then insert only a synthetic unreadable record.
-      // Never choose or mutate a real player's browser/profile, and never retain game data in the receipt.
-      await page.reload({waitUntil:'domcontentloaded'});await installTester();await active('front-title');
+      // A saved game normally resumes directly after travel. Request the title explicitly
+      // here, after exercising that real resume, without touching any player's profile.
+      const titleUrl=new URL(page.url());
+      titleUrl.searchParams.set('title','1');
+      titleUrl.searchParams.delete('play');
+      await page.goto(titleUrl.href,{waitUntil:'domcontentloaded'});await installTester();await active('front-title');
       await page.evaluate(async()=>{
         const response=await fetch('/api/start');
         if(!response.ok)throw Error('Cannot read test save identity');
@@ -472,6 +496,12 @@ try {
       check(cancelled.synthetic&&cancelled.backupCount===0,'cancelling recovery leaves the original synthetic record unchanged',cancelled);
       await pointerPress('New journey');await waitEnabled('Begin journey');
       await pointerPress('Begin journey');
+      await active('front-birth');await pointerPress('Reroll');await pointerPress('Back');
+      await active('front-title');
+      const abandoned=await badSaveSummary();
+      check(abandoned.synthetic&&abandoned.revision===77&&abandoned.backupCount===0,'abandoning creation preserves original damaged record',abandoned);
+      await pointerPress('New journey');await pointerPress('Begin journey');
+      await active('front-birth');await pointerPress('Set out');
       await page.waitForFunction(()=>{const d=document.querySelector('#game')?.dataset;return d?.phase==='ready'&&d?.scene==='70';},null,{timeout:180000});
       let restored;
       for(let attempt=0;attempt<20;attempt++){
@@ -488,6 +518,10 @@ try {
   }
 } catch(error) {
   receipt.failure=error.stack??String(error);
+  if(page&&!page.isClosed()){
+    await page.screenshot({path:join(out,'ui-failure.png'),timeout:5000}).catch(()=>{});
+    receipt.failedControls=await invoke('activeControls').catch(()=>[]);
+  }
   check(false,'acceptance route completed',receipt.failure);
 } finally {
   await context?.close().catch(()=>{});

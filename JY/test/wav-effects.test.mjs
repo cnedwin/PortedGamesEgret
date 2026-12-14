@@ -24,11 +24,12 @@ function fixture(options = {}) {
       return { bytes };
     },
     play(sound, options) {
-      assert.deepEqual(options, { bus: 'effects', maxInstances: 1 });
+      assert.deepEqual(options, { bus: 'effects', maxInstances: 1, volume: options.volume, fadeIn: 0.003 });
+      assert(options.volume >= 0.56 && options.volume <= 1);
       for (const voice of calls.voices) if (voice.sound === sound) voice.stop();
       let retire;
       const ended = new Promise(resolve => { retire = resolve; });
-      const voice = { sound, state: 'playing', ended, stop() {
+      const voice = { sound, options, state: 'playing', ended, stop() {
         if (voice.state === 'ended') return;
         voice.state = 'ended';
         calls.stopped.push(sound.bytes);
@@ -193,5 +194,25 @@ test('a missing original sample stays silent and a second cue reuses the absence
   assert.equal(await effects.play('hit', 99), false);
   assert.equal(calls.fetched.length, 1);
   assert.deepEqual(calls.decoded, []);
+  effects.dispose();
+});
+
+test('a burst of hits softens without dropping cues, then returns to normal', async t => {
+  let time = 30;
+  t.mock.method(performance, 'now', () => time);
+  const cues = [];
+  const { effects, calls } = fixture({ settings: { onCue: group => cues.push(group) } });
+  for (let i = 0; i < 8; i++) {
+    time += 10;
+    assert.equal(await effects.play('hit', i), true);
+  }
+  time += 2000;
+  await effects.play('wave', 24);
+  const levels = calls.voices.map(voice => voice.options.volume);
+  assert.equal(levels[0], 1);
+  assert(levels[0] > levels[1] && levels[1] > levels[2]);
+  assert.equal(levels[7], 0.56);
+  assert(levels[8] > 0.99);
+  assert.deepEqual(cues, [...Array(8).fill('hit'), 'wave']);
   effects.dispose();
 });

@@ -2,17 +2,18 @@ import { Sprite, Bitmap } from '@egret/engine';
 import { drawIcon } from './control-icons.mjs';
 export { drawIcon };
 
-// Shared paper, lacquer and bronze across all native view profiles.
+// Ink, silk and a single warm accent shared by native screens.
 export const palette = Object.freeze({
-  night: 0x10191e, deep: 0x18262c, card: 0x28383f, jade: 0x23494a, jadeActive: 0x376762,
-  cream: 0xfff3dc, gold: 0xf1d49a, muted: 0xc6cec5, line: 0xa58758, paper: 0xeee0c0,
-  red: 0xa23c2c, redDim: 0x682e29, ink: 0x30271f, paleInk: 0x33433f, disabled: 0x323b40
+  night: 0x080e14, deep: 0x101b22, card: 0x1c2b32, jade: 0x213840, jadeActive: 0x365e60,
+  cream: 0xfaf6e9, gold: 0xe6cb91, muted: 0xbac8c8, line: 0x96896c, paper: 0xf0e7d5,
+  red: 0x983820, redDim: 0x733428, ink: 0x282321, paleInk: 0x284a4a, disabled: 0x253137,
+  wood: 0x79432c, lacquer: 0x442820, sea: 0x9cdccd
 });
 export const displayFont = 'Songti TC, Songti SC, STSong, Noto Serif CJK TC, Georgia, serif';
 export const skin = Object.freeze({
-  panel: palette.deep, panelAlpha: 0.96, text: palette.cream,
+  panel: palette.deep, panelAlpha: 0.97, text: palette.cream,
   button: palette.jade, buttonText: palette.cream, disabled: palette.disabled,
-  accent: palette.gold, track: palette.card, dim: 0.57, radius: 4, size: 18
+  accent: palette.gold, track: palette.card, dim: 0.61, radius: 3, size: 18
 });
 // At 325 CSS px tall a 540-unit landscape scales to about 0.60 CSS px
 // per logical unit; 76 units leave room for clipping/rounding at 44 CSS px.
@@ -51,6 +52,50 @@ export function layerBehind(node) {
   return layer;
 }
 
+// Observe the host's native pointer stream once. This layer owns no input
+// capture or activation. A drag into a scroller, a cancellation and a lost
+// capture all extinguish the same light, including simultaneous contacts.
+const pressTargets=new WeakMap();
+export function pressFinish(node,enabled=()=>true){
+  pressTargets.set(node,enabled);
+}
+function observePress(game){
+  const pointer=game.browser.pointer;
+  if(!pointer?.observe||!game.scope?.use)return;
+  const held=new Map();
+  const stop=pointer.observe(({kind,contact,target})=>{
+    const {session,globalX:x,globalY:y}=contact;
+    if(kind==='begin'){
+      let owner=target;
+      while(owner&&!pressTargets.has(owner))owner=owner.parent;
+      if(!owner?.hitArea||owner.isDisposed||owner.hitArea.width<6||owner.hitArea.height<6||owner.alpha<.75||!pressTargets.get(owner)())return;
+      const {width:w,height:h}=owner.hitArea;
+      const flash=new Sprite();
+      flash.touchEnabled=flash.touchChildren=false;
+      const circle=/^(explore-(bag|talk|menu)|Key[WASD])$/.test(owner.name);
+      const radius=circle ? Math.min(w,h)-2 : 8;
+      const width=circle ? radius : w-2;
+      flash.graphics.beginLinearGradientFill(0,0,0,h,[
+        {offset:0,color:C.gold,alpha:.26},{offset:1,color:C.cream,alpha:.09}
+      ]).drawRoundRect((w-width)/2,1,width,h-2,radius).endFill();
+      flash.graphics.lineStyle(1.6,C.gold,.94).drawRoundRect((w-width)/2,1,width,h-2,radius).lineStyle();
+      owner.addChild(flash);
+      held.set(session,{flash,x,y});
+      game.invalidate();
+      return;
+    }
+    const live=held.get(session);
+    if(!live||kind==='move'&&Math.hypot(live.x-x,live.y-y)<10)return;
+    held.delete(session);
+    if(!live.flash.isDisposed){live.flash.dispose();game.invalidate()}
+  });
+  game.scope.use({dispose(){
+    stop();
+    for(const {flash} of held.values())if(!flash.isDisposed)flash.dispose();
+    held.clear();
+  }});
+}
+
 // One pair of borrowed textures per Play host. loadTexture owns the leases
 // in the browser scope. Closed or rebuilt views never receive late images.
 const paintings = new WeakMap();
@@ -62,16 +107,15 @@ export function preparePaintings(game) {
   if (!game?.ui || !game.browser?.loadTexture || paintings.has(game.ui)) return;
   const pending={};
   paintings.set(game.ui,pending);
-  for (const [key,url] of Object.entries(surfaces)) {
-    // The native gradient remains interactive while the image loads or
-    // when this optional file is missing on an older offline installation.
-    pending[key]=game.browser.loadTexture(url).then(lease=>({lease,game}),()=>null);
+  observePress(game);
+  // Borrow each illustration only if a panel actually requests it.
+  for(const [key,url] of Object.entries(surfaces)){
+    let request;
+    Object.defineProperty(pending,key,{get:()=>request??=game.browser.loadTexture(url).then(lease=>({lease,game}),()=>null)});
   }
 }
 const surfacesByPart = {
-  'front-page':['jade',.81], 'data-page':['jade',.81], 'choice-shell':['jade',.86],
-  'actor-card':['jade',.5], 'target-card':['jade',.5], 'dialogue-band':['jade',.4],
-  'route-card':['jade',.6]
+  'front-page':['jade',.13], 'data-page':['jade',.10], 'choice-shell':['jade',.12]
 };
 function addSurface(node,material) {
   if (!material) return;
@@ -124,7 +168,7 @@ export function fitDecoration(view, name, draw, material=surfacesByPart[name]) {
   const node = view.get(name);
   if (paints.has(node)) return;
   const layer = layerBehind(node);
-  const resize=addSurface(name==='dialogue-band'?layer:node,material);
+  const resize=addSurface(node,material);
   let w, h;
   const paint = () => {
     const {width,height} = view.rect(name);
@@ -141,21 +185,18 @@ function buttonFinish(g, part, w, h) {
   if (w<12 || h<12) return;
   const primary = part.color === C.red;
   const pale = part.color === C.paper;
-  const line = pale ? C.line : primary ? 0xffdf9d : 0xe4c890;
-  const bevel = primary ? .13 : .07;
-  g.beginLinearGradientFill(0, 0, 0, h, [
-    {offset:0,color:0xffcd8c,alpha:bevel},{offset:1,color:0x060d13,alpha:bevel}
-  ]).drawRoundRect(0,0,w,h,skin.radius*2).endFill();
-  if (!part.border) g.lineStyle(1,line,primary ? .88 : .45)
-    .drawRoundRect(.6,.6,w-1.2,h-1.2,skin.radius*2-1).lineStyle();
-  if (primary && h >= 40 && w >= 74) {
-    const inset = 4;
-    g.lineStyle(.8,line,.63).drawRoundRect(inset,inset,w-2*inset,h-2*inset,5).lineStyle();
-    for (const x of [inset,w-inset]) for (const y of [inset,h-inset])
-      g.beginFill(line,.96).moveTo(x-2.5,y).lineTo(x,y-2.5).lineTo(x+2.5,y).lineTo(x,y+2.5).endFill();
-    return; // Leave the edge cloud motifs clear.
-
+  if (part.name==='new'||part.name==='continue'||part.name==='retry'||part.name==='cancel') {
+    const bright=part.color===C.paper;
+    const tone=bright ? C.ink : C.gold;
+    g.beginLinearGradientFill(0,0,w,0,[
+      {offset:0,color:bright?0xfdf6e4:C.deep,alpha:.8},{offset:1,color:bright?0xdfc294:C.card,alpha:.68}
+    ]).drawRect(0,0,w,h).endFill();
+    g.beginFill(bright?C.red:C.gold).drawRect(0,h*.27,4,h*.46).endFill();
+    drawIcon(g,part.name==='retry'?'refresh-cw':part.name==='cancel'?'x':'chevron-right',w-28,h/2,22,tone,2);
+    return;
   }
+  // Flat controls keep the focus outline distinct from ordinary actions.
+  if (primary) g.beginFill(C.gold,.87).drawRect(0,h*.26,3,h*.48).endFill();
   const icon = symbols[part.name];
   // Text may be replaced by a longer translation on the same button. Only
   // add an icon in the clear margin, leaving the engine's text centred.
@@ -168,15 +209,18 @@ function buttonFinish(g, part, w, h) {
     drawIcon(g,icon,cx,h/2,size,pale?C.ink:C.gold);
   }
 }
-export function finishView(view, description) {
+export function finishView(view, description, bind={}) {
   if (!view?.get || !view.rect || !description) return;
   const visit = part => {
-    if (part.type === 'button' && part.name) {
-      const paint=part.name==='Enter'||part.color===C.paper||/^Key[WASD]$/.test(part.name) ? undefined :
-        part.color===C.red ? ['red',.82] : part.name==='continue' ? ['jade',.35] : ['jade',.24,true];
-      fitDecoration(view,part.name,(g,w,h)=>buttonFinish(g,part,w,h),paint);
+    if(part.name&&(part.type==='button'||part.type==='toggle'||part.role==='button')){
+      const disabled=bind[part.name]?.disabled;
+      // Dynamic choices get their own press policy when a collection changes.
+      if(!/^choice-\d+$|^explore-move-/.test(part.name))pressFinish(view.get(part.name),()=>!disabled?.());
+    }
+    if (part.type === 'button' && part.name && part.name!=='hero-name') {
+      fitDecoration(view,part.name,(g,w,h)=>buttonFinish(g,part,w,h));
     } else if (part.name==='choice-shell' || part.name==='data-page' || part.name==='route-card') {
-      fitDecoration(view,part.name,(g,w,h)=>g.lineStyle(.8,C.gold,.55).drawRect(3,3,w-6,h-6).lineStyle());
+      fitDecoration(view,part.name,()=>{});
     }
     if (part.children) for (const child of part.children) visit(child);
   };

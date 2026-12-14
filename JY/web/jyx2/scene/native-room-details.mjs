@@ -1,107 +1,8 @@
-import { Mesh3D, createGeometry3D, createLambertMaterial3D, createUnlitMaterial3D } from '@egret/engine/world3d';
+import { createDetailBatch as batch } from './dream-craft.mjs';
 
 // Layouts use the exported floor, tabletop and fence coordinates. Split the
 // threshold from the interior so the camera can cull a whole area at once.
 const oak = 0x593628, bronze = 0xa97444, gilt = 0xe9bd7a, ink = 0x213036;
-function batch() {
-  const positions = [], colors = [], indices = [];
-  const palette = new Map();
-  function vertex(x,y,z,tone) {
-    let rgb = palette.get(tone);
-    if (!rgb) {
-      rgb = [tone >> 16, tone >> 8 & 255, tone & 255].map(v => (v / 255) ** 2.2);
-      palette.set(tone, rgb);
-    }
-    positions.push(x,y,z);
-    colors.push(...rgb);
-  }
-  function face(color, a, b, c, d, edge = color) {
-    const start = positions.length / 3;
-    vertex(...a, color);
-    vertex(...b, color);
-    vertex(...c, edge);
-    vertex(...d, edge);
-    indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
-  }
-  function board(x, y, z, w, h, d, color, foot = color) {
-    const a = x - w/2, b = x + w/2, c = z - d/2, e = z + d/2, t = y + h;
-    face(color, [a,t,c], [a,t,e], [b,t,e], [b,t,c]);
-    if (!h) return;
-    face(foot, [a,y,e], [b,y,e], [b,t,e], [a,t,e], color);
-    face(foot, [b,y,c], [a,y,c], [a,t,c], [b,t,c], color);
-    face(foot, [a,y,c], [a,y,e], [a,t,e], [a,t,c], color);
-    face(foot, [b,y,e], [b,y,c], [b,t,c], [b,t,e], color);
-  }
-  // Neighbouring bands share both their rim and its normals. The small cups
-  // need fewer segments than the lanterns, freeing triangles for the street.
-  function turn(x, y, z, segments, rings) {
-    let previous;
-    for (const [h, r, color] of rings) {
-      const base = positions.length / 3;
-      if (!r) vertex(x, y+h, z, color);
-      for (let i = 0; i < segments; i++) {
-        const angle = 2*Math.PI*i/segments;
-        if (r) vertex(x + r*Math.cos(angle), y+h, z + r*Math.sin(angle), color);
-        if (previous === undefined) continue;
-        const j = (i+1)%segments;
-        if (!r) indices.push(previous+i, base, previous+j);
-        else indices.push(previous+i, base+i, base+j, previous+i, base+j, previous+j);
-      }
-      previous = base;
-    }
-  }
-  function lantern(x,y,z) {
-    turn(x,y,z,8, [[-.55,.036,0x8e271b],[-.265,.018,0xcd462b],[-.205,.126,bronze],
-      [-.085,.233,0xf15c22],[.095,.239,0xff994b],[.24,.128,0x9b4924],[.25,0,gilt]]);
-  }
-  function rug(x,y,z,w,d,color) {
-    for (const [trim,tone] of [[0,ink],[.05,bronze],[.11,color],[.21,gilt],[.245,color]]) {
-      board(x,y,z,w-2*trim,0,d-2*trim,tone);
-      y += .004;
-    }
-    for (let i=-1; i<=1; i++) {
-      const cz = z + i*d*.27;
-      for (const [r,tone] of [[.31,gilt],[.235,ink],[.17,bronze],[.115,color]]) {
-        face(tone,[x-r,y,cz],[x,y,cz+r],[x+r,y,cz],[x,y,cz-r]);
-        y += .003;
-      }
-    }
-  }
-  function tea(x,y,z) {
-    board(x,y,z,.72,.03,.39,oak);
-    turn(x-.14,y+.03,z,6, [[0,.09,0x24585d],[.12,.14,0x39777b],[.205,.08,0x8ac9bc],[.23,.085,gilt],[.26,0,0xbfe6d8]]);
-    for (const dz of [-.105,.105]) {
-      turn(x+.15,y+.03,z+dz,7, [[0,.048,0x648b8c],[.11,.09,0xfff0cf],[.12,.071,0x98cfc4],[.117,0,0x582914]]);
-    }
-  }
-  // The upper surface has chipped corners. Only the two edges facing the
-  // fixed camera need a lip where the stone meets the terrain.
-  function stone(x,y,z,w,d,k) {
-    const i = positions.length / 3;
-    const top = y + .043;
-    vertex(x-w, top, z-d*(.83-k), 0x515e54);
-    vertex(x-w*.87, top, z+d*.63, 0x606d61);
-    vertex(x-w*(.54+k), top, z+d, 0x686b5f);
-    vertex(x+w*.92, top, z+d*(.76-k), 0x656d65);
-    vertex(x+w*(.85-k), top, z-d*.79, 0x596459);
-    vertex(x+w*k, top, z-d, 0x747869);
-    vertex(x-w*(.54+k), y, z+d, 0x323b35);
-    vertex(x+w*.92, y, z+d*(.76-k), 0x323b35);
-    vertex(x+w*(.85-k), y, z-d*.79, 0x323b35);
-    for (let j = 1; j < 5; j++) indices.push(i, i+j, i+j+1);
-    for (let j = i+2; j < i+4; j++) indices.push(j, j+4, j+1, j+1, j+4, j+5);
-  }
-  function finish(name, unlit = false) {
-    const material = unlit ? createUnlitMaterial3D({vertexColors:true, side:'double', fog:false})
-      : createLambertMaterial3D({vertexColors:true, side:'double'});
-    const mesh = new Mesh3D(createGeometry3D({positions, colors, indices}), material);
-    mesh.name = name;
-    mesh.castShadow = false;
-    mesh.pickable = false;
-    return mesh;
-  }
-  return {face,board,stone,lantern,rug,tea,finish};
-}
 
 function interior(home) {
   const b = batch();
@@ -132,8 +33,7 @@ function interior(home) {
       b.lantern(x,1.97,17.55);
     }
   } else {
-    b.rug(22.76,.012,23.15,1.76,5.6,0x66372e);
-    for (const [x,y,z] of [[19.52,.89,17.6],[19.98,.925,23.59],[26.03,.925,23.34]]) b.tea(x,y,z);
+    b.rug(22,.012,23.15,1.76,5.6,0x66372e);
     for (const z of [18.14,20.85]) {
       b.board(17.29,2.16,z,.74,.09,.088,oak);
       b.lantern(17.58,1.89,z);
@@ -170,7 +70,7 @@ function interior(home) {
 
 function gateway(home) {
   const b = batch();
-  for (const [x,y,z,side] of home ? [[37.12,0,25,1],[37.12,0,28.5,-1]] : [[19.56,-.15,43,1],[23.4,-.15,43.33,-1]]) {
+  for (const [x,y,z,side] of home ? [[37.12,0,25,1],[37.12,0,29.25,1]] : [[19.56,-.15,43,1],[23.4,-.15,43.33,-1]]) {
     b.board(x,y,z,.29,.43,.29,0x918975,0x3c423c);
     b.board(x,y+.42,z,.155,2.13,.155,oak,0x382420);
     b.board(x,y+2.48,z,.235,.11,.235,bronze);
@@ -201,10 +101,11 @@ function seal() {
   return b.finish('Nearby interaction', true);
 }
 
-export function createRoomDetails(scene, sceneId) {
+export function createRoomDetails(scene, sceneId, daylight) {
   if (sceneId !== 70 && sceneId !== 61) return;
   const home = sceneId === 70, marker = seal();
   const meshes = [interior(home), gateway(home), marker];
+  if (daylight) meshes[0].material.shader = daylight;
   for (const mesh of meshes) scene.addChild(mesh);
   marker.visible = false;
   let target, best, originX, originY;

@@ -1,3 +1,4 @@
+import { loadDreamActor } from '../actors/dream-loader.mjs';
 import {
   AnimationMixer3D, Mesh3D, Object3D, Scene3D, Skeleton3D, Texture3D,
   createAmbientLight3D, createDirectionalLight3D, createHemisphereLight3D, createOrthographicCamera3D,
@@ -25,7 +26,7 @@ vec3Normalize(shadowRight, vec3Cross(shadowRight, [0, 1, 0], sunOffset));
 vec3Normalize(shadowUp, vec3Cross(shadowUp, sunOffset, shadowRight));
 
 async function loadActor(path, characterArt) {
-  const asset = await loadGltfFromUrl3D(new URL(`../actors/${path}`, import.meta.url).href);
+  const asset = await loadDreamActor(new URL(`../actors/${path}`, import.meta.url).href, loadGltfFromUrl3D);
   const clips = new Set(asset.animations.map(clip => clip.name));
   let skinCount = 0;
   asset.scene.traverse(node => { if (node instanceof Mesh3D && node.skeleton) skinCount++; });
@@ -95,12 +96,16 @@ function poseActor(actor, role, frame, delta, units, motion) {
   const { root, mixer, actions } = actor;
   const hitAge = frame - (role.hitFrame ?? -Infinity);
   const defeatAge = frame - (role.defeatFrame ?? frame);
-  const action = role.dead || role.action === 'stagger' || hitAge < 12 ? 'hit'
+  const action = role.dead && actions.has('defeat') ? 'defeat'
+    : role.dead || role.action === 'stagger' || hitAge < 12 ? 'hit'
+    : (role.action === 'guard' || role.action === 'dodge') && actions.has(role.action) ? role.action
     : role.action === 'attack' ? 'attack' : role.action === 'walk' || role.action === 'dodge' ? 'walk' : 'idle';
   const skillClip = `attack-${role.selectedMagicId}`;
-  const clip = action === 'attack' && actions.has(skillClip) ? skillClip : action;
+  const clip = action === 'attack' && role.actType > 0 && actions.has(skillClip) ? skillClip : action;
   const progress = action === 'attack' ? motion?.clipTime ?? Math.min(1, role.actFrame / 14)
-    : action === 'hit' ? Math.min(1, (role.dead ? defeatAge : Math.max(0, hitAge)) / 13) : undefined;
+    : action === 'defeat' ? Math.min(1, defeatAge / 13)
+    : action === 'hit' ? Math.min(1, (role.dead ? defeatAge : Math.max(0, hitAge)) / 13)
+    : action === 'dodge' ? Math.min(1, (role.actFrame ?? 0) / 9) : undefined;
   const seeking = Number.isFinite(progress);
   if (clip !== actor.clip || seeking !== actor.seeking) {
     const next = actions.get(clip);
@@ -113,10 +118,12 @@ function poseActor(actor, role, frame, delta, units, motion) {
   }
   if (seeking) {
     actor.action.paused = true;
-    actor.action.time = actor.action.clip.duration * progress;
+    // Stay on the final authored pose even for looping attack and defeat clips.
+    actor.action.time = actor.action.clip.duration * Math.min(.999999, progress);
   }
   mixer.update(seeking ? 0 : delta);
-  const tilt = role.dead ? -Math.min(1, defeatAge / 12) * Math.PI / 2 : role.action === 'guard' ? .22 : 0;
+  const tilt = role.dead && clip !== 'defeat' ? -Math.min(1, defeatAge / 12) * Math.PI / 2
+    : role.action === 'guard' && clip !== 'guard' ? .22 : 0;
   root.setPosition(role.x + (motion?.x ?? 0), (role.z ?? 0) / (units * .866), role.y + (motion?.y ?? 0))
     .setRotation(tilt, headings[role.facing] ?? 0, 0).setScale(role.action === 'guard' ? 1.12 : 1.2);
   root.visible = role.alpha > .08;
@@ -155,7 +162,7 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
   canvas.setAttribute('aria-hidden', 'true');
   canvas.hidden = true;
   const scene = new Scene3D();
-  scene.background = Array.from(setColor3D(new Float32Array(3), snow ? 0xa4bac6 : outdoor ? 0x354737 : 0x161a1e));
+  scene.background = Array.from(setColor3D(new Float32Array(3), snow ? 0xb7d5de : outdoor ? 0x314940 : 0x121f28));
   const units = 18 * Math.SQRT2 * scale;
   const camera = createOrthographicCamera3D({ aspect: width / height, height: height / units, near: 1, far: 180 });
   camera.setPosition(40, cameraRise, 40).lookAt(0, 0, 0);
@@ -212,12 +219,12 @@ export async function createNativeBattleArena(overlay, spec, width, height, scal
     });
 
     // World3D normalizes diffuse light to a unit of one. The Three reference uses Lambert's 1/pi.
-    const sun = scene.addChild(createDirectionalLight3D({ color: snow ? 0xfff0e3 : outdoor ? 0xffe5b8 : 0xffd7a1,
-      intensity: (outdoor ? 1.98 : 1.84) / Math.PI, castShadow: true }));
-    Object.assign(sun.shadow, { extent: shadowExtent, near: .5, far: 83, bias: outdoor ? .00012 : .0006, normalBias: .019 });
-    scene.addChild(createAmbientLight3D({ color: snow ? 0xe0eeff : outdoor ? 0xf3e7cb : 0xb4bfd8, intensity: (outdoor ? .85 : .68) / Math.PI }));
-    scene.addChild(createHemisphereLight3D({ color: outdoor ? 0xe4edfa : 0xe4d3b8, groundColor: outdoor ? 0x575037 : 0x50403a, intensity: 1.25 / Math.PI }));
-    scene.addChild(createDirectionalLight3D({ color: outdoor ? 0xd6e9ff : 0xa9c8ff, intensity: (outdoor ? .34 : .52) / Math.PI })).setPosition(16, 10, 21).lookAt(0, 0, 0);
+    const sun = scene.addChild(createDirectionalLight3D({ color: snow ? 0xfff4e9 : outdoor ? 0xffeacc : 0xffd298,
+      intensity: (outdoor ? 2.84 : 1.94) / Math.PI, castShadow: true }));
+    Object.assign(sun.shadow, { extent: shadowExtent, near: .5, far: 83, bias: outdoor ? .00012 : .0006, normalBias: .019, radius: 2.13 });
+    scene.addChild(createAmbientLight3D({ color: snow ? 0xe0eeff : outdoor ? 0xd6e9ec : 0xabc2db, intensity: (outdoor ? .85 : .68) / Math.PI }));
+    scene.addChild(createHemisphereLight3D({ color: outdoor ? 0xd6efff : 0xe4d3b8, groundColor: outdoor ? 0x7f8273 : 0x50403a, intensity: 1.35 / Math.PI }));
+    scene.addChild(createDirectionalLight3D({ color: outdoor ? 0xd6e9ff : 0xa9c8ff, intensity: (outdoor ? 1.02 : .78) / Math.PI })).setPosition(16, 10, 21).lookAt(0, 0, 0);
     if (!outdoor) scene.addChild(createPointLight3D({ color: 0xffb46b, intensity: 24 * 3.5 ** .7 / Math.PI, range: 15 })).setPosition(27, 3.5, 26);
 
     const contactMap = own(contactTexture());

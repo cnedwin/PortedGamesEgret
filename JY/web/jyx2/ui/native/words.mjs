@@ -2,7 +2,7 @@ import {createTextTable,pickLanguage} from '@egret/engine/kit';
 
 export const SHELL_WORDS = Object.freeze({
   zh: Object.freeze({
-    'title.name':'江湖行記','title.kicker':'風起山河 · 遠行之卷','title.subtitle':'一卷山河，一程江湖。',
+    'title.name':'江湖俠客夢','title.subtitle':'一 蓑 煙 雨　仗 劍 天 涯',
     'title.menu':'行旅卷冊','title.continue':'繼續旅程','title.new':'開始新旅程','title.load':'讀取紀錄',
     'title.settings':'設定','title.help':'操作指南','title.data':'遊戲資料',
     'action.retry':'重試','action.cancel':'取消','action.back':'返回','action.apply':'套用',
@@ -25,7 +25,7 @@ export const SHELL_WORDS = Object.freeze({
     'confirm.new':'確認開始','status.busy':'正在處理','status.failed':'未能完成操作','status.done':'操作已完成'
   }),
   en: Object.freeze({
-    'title.name':'Wandering Trails','title.kicker':'THE JOURNEY BEGINS','title.subtitle':'Beyond the hills, a new road awaits.',
+    'title.name':'A Wuxia Dream','title.subtitle':'Beyond the mist, the open road.',
     'title.menu':'Journey ledger','title.continue':'Continue journey','title.new':'New journey','title.load':'Load record',
     'title.settings':'Settings','title.help':'Guide','title.data':'Game data',
     'action.retry':'Retry','action.cancel':'Cancel','action.back':'Back','action.apply':'Apply',

@@ -1,3 +1,5 @@
+import { courtDaylight, lightCourt } from './hall-light.mjs';
+import { loadDreamActor } from '../actors/dream-loader.mjs';
 import {
   Object3D, Raycaster3D, Scene3D,
   colorFromHex, createDirectionalLight3D, createHemisphereLight3D, createOrthographicCamera3D,
@@ -51,9 +53,9 @@ function actor(scene, asset, player = false) {
 
 export async function createNativeSubmapView(viewport, overlay, { map, textures = new Map(), width, height, scale = 1 }) {
   const roleIds = [...submapStoryRoles(map.id)];
-  const required = ['story-props.glb', '../home3d-actors/0.glb'].map(name => loadGltfFromUrl3D(here(name)));
+  const required = [loadGltfFromUrl3D(here('story-props.glb')), loadDreamActor(here('../home3d-actors/0.glb'), loadGltfFromUrl3D)];
   const requests = await Promise.allSettled([
-    ...required, ...roleIds.map(id => loadGltfFromUrl3D(here(`../actors/story-${id}.glb`))),
+    ...required, ...roleIds.map(id => loadDreamActor(here(`../actors/story-${id}.glb`), loadGltfFromUrl3D)),
   ]);
   const resources = requests.filter(result => result.status === 'fulfilled').map(result => result.value);
   const failed = requests.slice(0, required.length).find(result => result.status === 'rejected');
@@ -84,12 +86,13 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
   const facing = camera.quaternion.slice();
   const towardCamera = vec3Normalize(new Float32Array(3), [cameraOffset[0], cameraOffset[1] - lookHeight, cameraOffset[2]]);
   const quads = createNativeSceneSprites(textures, units);
-  const sunlight = scene.addChild(createDirectionalLight3D({ color: 0xffe9c5, castShadow: true }));
-  Object.assign(sunlight.shadow, { extent: 23, near: .5, far: 94, radius: 1.65, normalBias: .021 });
-  const ambient = scene.addChild(createHemisphereLight3D({ color: 0xf6e9d9, groundColor: 0x60594d }));
+  const sunlight = scene.addChild(createDirectionalLight3D({ color: 0xffedd5, castShadow: true }));
+  Object.assign(sunlight.shadow, { extent: 23, near: .5, far: 94, radius: 2.02, normalBias: .021 });
+  const ambient = scene.addChild(createHemisphereLight3D({ color: 0xd9f1ff, groundColor: 0x807668 }));
   const ray = new Raycaster3D();
   const actors = new Map(), originalEvents = new Map();
   const story = createNativeStoryProps(scene, props, map.id);
+  let lights,litRevision;
   let scenery, renderer, player, events, location, cells, previousSize, forcedHero;
   let lastDraw = -Infinity, visible = true, lost = false, disposed = false;
   let targets = [];
@@ -103,8 +106,19 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
     }
     scenery.setMap(next);
     scene.background = Array.from(colorFromHex(new Float32Array(3), scenery.cave ? 0x1b2020 : 0x586156));
-    ambient.intensity = (scenery.cave ? 1.22 : 1.85) / Math.PI;
-    sunlight.intensity = (scenery.cave ? 1.73 : 2.48) / Math.PI;
+    if(litRevision!==scenery.layoutRevision){
+      const [sun,sky,direct,fill]=courtDaylight(next.id,scenery.cave);
+      colorFromHex(ambient.color,sky);
+      colorFromHex(sunlight.color,sun);
+      ambient.intensity=fill/Math.PI;
+      sunlight.intensity=direct/Math.PI;
+      const replacement=lightCourt(scene,next,scenery.cave);
+      lights?.dispose();
+      lights=replacement;
+      litRevision=scenery.layoutRevision;
+      canvas.dataset.lamps=String(lights?.lamps??0);
+      canvas.dataset.windows=String(lights?.windows??0);
+    }
     canvas.dataset.modeledObjects = String(scenery.modeled);
     canvas.dataset.originalObjects = String(scenery.retained);
     canvas.dataset.omittedObjects = String(scenery.omitted);
@@ -225,6 +239,7 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
       }
     }
 
+    lights?.update(elapsedMs);
     scenery.updateWind(elapsedMs);
     renderer.render(scene, camera);
     canvas.dataset.nativeFrame = String(renderer.info.frame);
@@ -276,6 +291,7 @@ export async function createNativeSubmapView(viewport, overlay, { map, textures 
     if (disposed) return;
     disposed = true;
     renderer?.dispose();
+    lights?.dispose();
     scenery?.dispose();
     story.dispose();
     quads.dispose();

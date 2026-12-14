@@ -1,5 +1,6 @@
 import { Bitmap, Sprite, createAssetRef, createAssetType, createSharedMaterial2D, createTexture, isTexture } from '@egret/engine';
-import { combatArtGroup, createCombatArt, impactArtId } from './jyx2/effects/combat-art.mjs';
+import { combatArtGroup, combatPoseId, createCombatArt, impactArtId } from './jyx2/effects/combat-art.mjs';
+import { createCombatCues } from './jyx2/effects/dream-cues.mjs';
 import { loadActorArt } from './jyx2/actors/actor-art.mjs';
 import { createProjectedGrid } from './projected-grid.mjs';
 import { createFloatingLabels } from './jyx2/ui/native/fixed-labels.mjs';
@@ -58,12 +59,17 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
   ))).flat());
   const actors = await actorsPromise;
   if (actors) for (const [id, texture] of actors.textures) art.set(artKey(actorGroup, id), texture);
-  const combatArt = visualStyle === 'jyx2' ? createCombatArt(usedMagics, arena ? 2 : 1) : new Map();
+  const combatArt = visualStyle === 'jyx2' ? createCombatArt(usedMagics, arena ? 2 : 1, !arena) : new Map();
   for (const [id, texture] of combatArt) art.set(artKey(combatArtGroup, id), texture);
+  const combatCues = createCombatCues(combatArt, spec.magics);
+  const motionPreference = combatArt.size ? globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
+  const inkMaterial = combatArt.size && !arena ? createSharedMaterial2D({ filter: 'linear' }) : undefined;
   const glowMaterial = combatArt.size && !arena ? createSharedMaterial2D({ blend: outputAlpha === 'opaque' ? 'add-preserve' : 'add-accumulate',
     filter: 'linear' }) : undefined;
   arena?.setSpriteArt(art);
-  const encounterZoom = arena ? roles.length >= 13 ? .91 : roles.length >= 9 ? .98 : 1.08 : 1;
+  // Keep a wide view for crowds. A small skirmish needs enough room to read
+  // the leading foot and the two hands before committing to the next tile.
+  const encounterZoom = arena ? roles.length >= 13 ? .91 : roles.length >= 9 ? .98 : roles.length >= 7 ? 1.10 : 1.32 : 1;
   const groundArt = new Map(terrain.map(id => [id, art.get(artKey(smap, id))]));
   const groundGroup = `field${spec.battlefieldId}`;
   let groundIndex = 0;
@@ -121,21 +127,25 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
         if (!texture) continue;
         const { dx, dy, region } = texture;
         const artScale = texture.scale ?? 1;
-        const x = Math.round(item.px - dx), y = Math.round(item.py - dy), zoom = root.scaleX;
+        const cue = item.dream;
+        const radius = cue ? Math.hypot(dx * cue.sx, dy * cue.sy) * scale : 0;
+        const x = Math.round(item.px - (radius || dx)), y = Math.round(item.py - (radius || dy)), zoom = root.scaleX;
         if (x * zoom + root.x >= width || y * zoom + root.y >= height
-          || (x + region.width * artScale) * zoom + root.x <= 0 || (y + region.height * artScale) * zoom + root.y <= 0) continue;
+          || (x + (2 * radius || region.width * artScale)) * zoom + root.x <= 0
+          || (y + (2 * radius || region.height * artScale)) * zoom + root.y <= 0) continue;
         const lease = leases.get(key);
         let node = nodes.get(item.key);
         if (!node) {
           node = scope.use(new Bitmap(lease));
-          if (item.group === combatArtGroup) node.sharedMaterial = glowMaterial;
+          if (cue) node.sharedMaterial = cue.key === 'wake' ? glowMaterial : inkMaterial;
           nodes.set(item.key, node);
         } else if (node.textureLease !== lease) node.textureLease = lease;
-        node.anchorOffsetX = item.rotation ? region.width / 2 : 0;
-        node.anchorOffsetY = item.rotation ? region.height / 2 : 0;
-        node.x = x + node.anchorOffsetX * artScale;
-        node.y = y + node.anchorOffsetY * artScale;
-        node.scaleX = node.scaleY = artScale;
+        node.anchorOffsetX = item.rotation || cue ? region.width / 2 : 0;
+        node.anchorOffsetY = item.rotation || cue ? region.height / 2 : 0;
+        node.x = cue ? item.px : x + node.anchorOffsetX * artScale;
+        node.y = cue ? item.py : y + node.anchorOffsetY * artScale;
+        node.scaleX = cue ? artScale * scale * cue.sx : artScale;
+        node.scaleY = cue ? artScale * scale * cue.sy * (Math.cos(cue.angle * Math.PI / 180) < 0 ? -1 : 1) : artScale;
         node.rotation = item.rotation ?? 0;
         node.alpha = item.alpha ?? 1;
         next.push(node);
@@ -158,19 +168,25 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
         gaugeNodes.set(index, gauge);
       }
       gauge.node.visible = role.hp > 0;
-      const span = emphasized ? 36 : 24;
+      // Projected neighbours are 36 apart on a row and 9 apart on a diagonal.
+      // Never consume that whole pitch, even for an active target.
+      const span = emphasized ? 26 : 18;
       gauge.node.alpha = emphasized ? 1 : .62;
       gauge.node.x = Math.round(px - span / 2);
-      gauge.node.y = Math.round(py - 55);
+      gauge.node.y = Math.round(py - (arena ? 63 : 55));
       const hp = Math.max(0, Math.min(span, Math.ceil(span * role.hp / role.maxHp)));
       const posture = emphasized ? Math.max(0, Math.min(span, Math.ceil(span * role.posture / role.maxPosture))) : 0;
       if (gauge.hp === hp && gauge.posture === posture && gauge.span === span) return;
       Object.assign(gauge, { hp, posture, span });
       const g = gauge.node.graphics;
       g.clear();
-      g.beginFill(0x1f1912, .88).drawRect(-1, -1, span + 2, emphasized ? 9 : 5).endFill();
-      if (hp) g.beginFill(role.side === 0 ? 0x83b376 : 0xc35a47).drawRect(0, 0, hp, emphasized ? 4 : 3).endFill();
-      if (posture) g.beginFill(0xe2bb58).drawRect(0, 5, posture, 2).endFill();
+      const thickness = emphasized ? 3 : 2;
+      g.beginFill(0x171f1e, .90).drawRect(-1, -1, span + 2, thickness + (posture ? 4 : 2)).endFill();
+      if (hp) {
+        g.beginFill(role.side === 0 ? 0x4dc6ac : 0xc45642).drawRect(0, 0, hp, thickness).endFill();
+        g.beginFill(role.side === 0 ? 0xa3efd0 : 0xffb085).drawRect(0, 0, hp, .7).endFill();
+      }
+      if (posture) g.beginFill(0xf1c065).drawRect(0, thickness + 1, posture, 1).endFill();
     }
 
     function drawNumbers(texts, zoom) {
@@ -227,36 +243,39 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
         const emphasized = !dense || role === state.turn || (preview?.targets ? preview.targets.includes(role) : role === state.target);
         drawGauge(role, index, px, py - height, emphasized);
       }
-      for (const [index, effect] of state.effects.entries()) {
+      function originalEffect(effect, index, alpha) {
         const group = effectGroup(effect.effectId);
         const ids = available.get(group);
         const [px, py] = project(effect.x, effect.y);
-        const upgraded = effect.itemId === undefined && combatArt.has(effect.magicId);
         if (ids?.length) paint({ key: `f${index}`, group, id: ids[effect.frame % ids.length],
-          px, py: py - (effect.z ?? 0), depth: py, alpha: arena && upgraded ? .45 : .8 },
+          px, py: py - (effect.z ?? 0), depth: py, alpha },
           { x: effect.x, y: effect.y, z: effect.z, effect: true });
-        if (effect.itemId === undefined && combatArt.has(effect.magicId)) {
-          const remaining = 1 - effect.frame / effect.totalFrames;
-          paint({ key: `glow${index}`, group: combatArtGroup, id: effect.magicId,
-            px, py: py - (effect.z ?? 0) - 11, depth: py + .1, alpha: Math.max(0, remaining) * .8,
-            rotation: effect.angle ?? 0 }, { x: effect.x, y: effect.y, z: (effect.z ?? 0) + 11, effect: true, additive: true });
-        }
       }
-      for (const [index, effect] of state.presentation.impacts.entries()) {
-        const id = impactArtId(effect.magicId);
-        if (!combatArt.has(id)) continue;
-        const [px, py] = project(effect.x, effect.y);
-        paint({ key: `impact${index}`, group: combatArtGroup, id, px, py: py - effect.z - 17 * scale,
-          depth: py + 1.1, alpha: effect.alpha * .85 }, { x: effect.x, y: effect.y, z: effect.z + 17 * scale,
-          effect: true, additive: true });
+      function gesture(cue) {
+        const { key, x, y, magicId, phase, alpha, angle } = cue;
+        const id = arena ? (phase === 'hit' ? impactArtId(magicId) : magicId) : combatPoseId(cue);
+        const [px, py] = project(x, y);
+        const z = cue.z + (phase === 'gather' ? 21 : 17) * scale;
+        paint({ key, group: combatArtGroup, id, px, py: py - z, depth: py + (phase === 'hit' ? 1.1 : .1),
+          alpha, rotation: angle, dream: cue }, { x, y, z, effect: true, dream: cue });
       }
-      for (const entry of blood) {
+      const reduced = Boolean(motionPreference?.matches);
+      combatCues(state, reduced, gesture, originalEffect);
+      // Reuse slots by simultaneous splashes, not the battle's ever-growing
+      // event counter. Keep the original sheets behind the new contact.
+      for (const [index, entry] of blood.entries()) {
+        if (reduced) break;
         const [px, py] = project(entry.x, entry.y);
         const id = available.get(entry.group)?.[entry.frame];
-        if (id !== undefined) paint({ key: `blood${entry.key}`, group: entry.group, id, px, py: py - entry.z, depth: py + 1, alpha: entry.alpha },
+        const alpha = entry.alpha * (combatArt.has(state.effects[0]?.magicId) ? .54 : 1);
+        if (id !== undefined) paint({ key: `blood${index}`, group: entry.group, id, px, py: py - entry.z, depth: py + 1, alpha },
           { x: entry.x, y: entry.y, z: entry.z, effect: true });
       }
-      arena?.draw(state, root.x, root.y, zoom, frames);
+      // The arena draws an extra expanding ground ring from impacts.
+      // Suppress that pass only, leaving the model and contact cues intact.
+      const hideRings = arena && reduced && state.presentation.impacts.length;
+      arena?.draw(hideRings ? { ...state, presentation: { ...state.presentation, impacts: [] } } : state,
+        root.x, root.y, zoom, frames);
       sorted.sort((a, b) => a.depth - b.depth || a.px - b.px);
       put(objects, objectNodes, sorted);
       flash.visible = swordLight > 0;
@@ -272,10 +291,11 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
       grid.draw(state, cursor, preview);
     }
 
-    return { draw, tileAt, getNumberLabelStats: () => numberLabels.getStats(), close() { scope.dispose(); art.clear(); } };
+    return { draw, tileAt, getNumberLabelStats: () => numberLabels.getStats(), close() { scope.dispose(); art.clear(); combatArt.clear(); } };
   } catch (error) {
     scope.dispose();
     art.clear();
+    combatArt.clear();
     throw error;
   }
 }

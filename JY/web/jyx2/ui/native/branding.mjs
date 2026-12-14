@@ -2,7 +2,7 @@ export const titleHelpSections = [
   { label:{zh:'探索與互動',en:'Exploration'},lines:[
     {zh:'方向鍵／WASD 移動；點地面尋路。',en:'Move with arrows or WASD; tap ground to travel.'},
     {zh:'Enter 對話；B 背包；Esc 開啟選單。',en:'Enter to interact, B for bag, Esc for menu.'},
-    {zh:'觸屏也可點方向鍵或各個功能按鈕。',en:'Touch directional and action controls.'}
+    {zh:'拖動左下搖桿轉向，放開即停。',en:'Drag the stick to steer. Release to stop.'}
   ]},
   { label:{zh:'回合操作',en:'Turn commands'},lines:[
     {zh:'M 移動；I 武學；方向鍵選格、Enter 確認。',en:'M move; I skill; arrows and Enter select a tile.'},
@@ -16,10 +16,9 @@ export const titleHelpSections = [
   ]}
 ];
 
-export const titleBranding={script:new URL('../../../title-art/hero-script.png',import.meta.url).href,
-  size:32,name:{zh:'金庸群俠傳 · 致敬 Demo',en:'Wuxia Tribute Demo'},
-  kicker:{zh:'群 俠 江 湖   ·   致 敬 版',en:'W U X I A    /    T R I B U T E'},
-  subtitle:{zh:'一卷山河，一程江湖。',en:'Beyond the hills, a new road awaits.'}};
+export const titleBranding={script:new URL('../../../title-art/jianghu-script.png',import.meta.url).href,
+  scriptLanguage:'zh',size:49,name:{zh:'江湖俠客夢',en:'A Wuxia Dream'},
+  subtitle:{zh:'一 蓑 煙 雨　仗 劍 天 涯',en:'Beyond the mist, the open road.'}};
 
 // Use the original landscape at source resolution through Egret's WebP texture loader.
 export const titleArt = new URL('../../../title-art/wuxia-dawn.webp', import.meta.url).href;
