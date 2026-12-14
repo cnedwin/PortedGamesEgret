@@ -3,6 +3,7 @@ import {
   Mesh3D, Object3D, Texture3D, createCustomShader3D, createGeometry3D, createUnlitMaterial3D,
   quatFromAxisAngle, quatMultiply, vec3TransformQuat,
 } from '@egret/engine/world3d';
+import { createDreamWorld } from '../effects/dream-world.mjs';
 
 const viewRight = [1, 0, 0], viewToward = [0, 0, 1];
 const clipAlpha = (key, cutoff) => createCustomShader3D({ key, glsl: `
@@ -29,6 +30,7 @@ export function createNativeBattleSprites(art, units, outdoor) {
   const right = new Float32Array(3), toward = new Float32Array(3);
   const beforeRoll = new Float32Array(3), afterRoll = new Float32Array(3);
   const roll = new Float32Array(4), rotation = new Float32Array(4);
+  let dream;
 
   function piece(id) {
     if (pieces.has(id)) return pieces.get(id);
@@ -61,8 +63,18 @@ export function createNativeBattleSprites(art, units, outdoor) {
     let actors = 0, effects = 0;
     vec3TransformQuat(right, viewRight, facing);
     vec3TransformQuat(toward, viewToward, facing);
+    dream?.begin(facing);
     for (const frame of frames) {
       if (!(frame.alpha > 0)) continue;
+      if (frame.dream) {
+        if (!dream) {
+          dream = createDreamWorld(group, units);
+          dream.begin(facing);
+        }
+        dream.add(frame, right, toward);
+        effects++;
+        continue;
+      }
       const picture = piece(frame.art);
       if (!picture) continue;
       const effect = Boolean(frame.effect);
@@ -116,6 +128,7 @@ export function createNativeBattleSprites(art, units, outdoor) {
       used.add(frame.key);
       if (effect) effects++; else actors++;
     }
+    dream?.end();
     for (const [key, { mesh, material }] of slots) {
       if (used.has(key)) continue;
       mesh.removeFromParent();
@@ -127,6 +140,8 @@ export function createNativeBattleSprites(art, units, outdoor) {
 
   return { group, update, dispose() {
     group.removeFromParent();
+    dream?.dispose();
+    dream = undefined;
     for (const { material } of slots.values()) material.dispose();
     for (const { geometry } of pieces.values()) geometry.dispose();
     for (const texture of pages.values()) texture.dispose();

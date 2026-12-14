@@ -7,7 +7,13 @@ This project pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. The
 - 原版数据包音色库 · Original data pack soundfont `mid.sf2` · GS sound set (16 bit), © 1996 Roland Corporation U.S.
 - [美术社区许可 · Artwork community license](web/jyx2/COMMUNITY_LICENSE_FOR_JYX2.md)
 - [角色动画 · Character animation](web/jyx2/actors/SOURCE.md) · [剧情角色 · Story models](web/jyx2/actors/story-models.json) · [战斗角色 · Battle models](web/jyx2/actors/battle-model-sources.json)
-- [主選單書法題字 · Title lettering](web/title-art/hero-script.png) · 为本次原生标题界面生成的透明金色书法字样，768 × 256。字样无法载入时由白鹭文字组件显示片名。 · Original generated calligraphy for the native title, with live text as fallback.
+- [江湖俠客夢 · Title lettering](web/title-art/jianghu-script.png) · 以 ImageGen 为本 Demo 新作的透明金色题字，2172 × 724。Wing 在显示副本中省略 `caBX`，源文件与显示图的解码像素逐一相同。来源凭证只适用于原件。 · New ImageGen lettering for this demo. Wing omits `caBX` from the display copy. The full decoded pixel buffers match. The original's credentials do not transfer to this copy.
+  - Original SHA-256 `c783ddd7526d4a6a2319ebd1c8ca6fd9ec3a1a3cc8adca6971a8a644f0c4c3b1`
+  - Display SHA-256 `5aa405b41f9db549c3ec2f286c7c3b585da9a87cabb35a315000b4ae39303db7`
+- [程序化角色与动作 · Procedural cast](web/jyx2/actors/dream-loader.mjs) 和 [招式表现 · Skill cues](web/jyx2/effects/dream-cues.mjs) 由 Wing 调用 Astra 6.3 Ultra，依据本项目既有角色映射、剧情数据和动作时序编写，经 Codex 集成和测试。场景、界面与拨弦音型亦有 Codex 辅助。原版图集、音乐和备用模型保留各自的来源与使用限制。 · Wing ran Astra 6.3 Ultra to author the rigs, clips and effects against the existing cast, story data and timing. Codex assisted integration, tests, scenery, interface and the new plucked opening phrase. Existing atlases, music and fallback assets retain their original credits and restrictions.
+- [建角界面 · Character creation](web/jyx2/ui/native/birth-view.mjs) 复用各画面模式已有的主角头像和图集解码流程。The selected art mode supplies its existing hero portrait through the map atlas loader.
+- [起始数值 · Starting values](web/jyx2/ui/native/origins.mjs) 独立实现。数值区间依据本项目数据来源对应的 [kys-cpp 建角流程](https://github.com/scarsty/kys-cpp/blob/fe4ad958243b495c4144695f4a9c9fa1f82eddde/src/RandomRole.cpp#L32-L80)。整组重掷与隐藏资质、内力性质的交互参考 [DOS 版选人记录](https://www.cnblogs.com/dark-f/p/18900875)。保留上一组供撤销是本版新增的便捷操作。The implementation uses the ranges in the linked data port. The DOS play record informs the hidden-trait presentation. Undo belongs to this edition. No historical random sequence or exact DOS probabilities are asserted.
+- [旧版主選單書法題字 · Earlier title lettering](web/title-art/hero-script.png) · 为旧版原生标题界面生成的透明金色书法字样，768 × 256。字样无法载入时由白鹭文字组件显示片名。 · Original generated calligraphy for the native title, with live text as fallback.
 - [主選單山水插畫 · Title-screen landscape](web/title-art/wuxia-dawn.webp) · 为本 Demo 生成的原创武侠场景 · Original generated wuxia landscape for this demo.
 - [青绿山水 · Jade peaks](web/title-art/jade-peaks.webp) 与 [朱漆云纹 · Cinnabar lacquer](web/title-art/cinnabar.webp) 为本项目用 ImageGen 生成的原创界面纹理。白鹭单独绘制文字和边框。 · Original generated interface artwork. Egret draws text and borders separately.
 - [操作图标 · Control icons](web/jyx2/ui/native/control-icons.mjs) 由 Lucide 0.468.0 的矢量路径转换，保留 [许可和署名 · License and credits](licenses/LUCIDE.txt)。 · Adapted from the vector paths in Lucide 0.468.0.
@@ -16,6 +22,35 @@ This project pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. The
 - [白鹭运行库 · Egret runtime license](vendor/LICENSE) · [运行库声明 · Runtime notices](vendor/NOTICE)
 - [第三方组件 · Third-party components](third-party/)
 - [随附原作代码许可 · Upstream code license](licenses/KYS-CODE-LICENSE.txt) · [原作补充条款 · Upstream additional terms](https://github.com/scarsty/kys-cpp/blob/fe4ad958243b495c4144695f4a9c9fa1f82eddde/readme.md#授权)
+
+## 江湖侠客梦的画面与声音 · A Wuxia Dream art and audio
+
+当前 3D 演示按原项目 100 个模型键分发。95 个角色和道具键、5 个异兽键分别构建蒙皮与动画，部分角色共用造型。生成失败时，支持回退的场景仍可读取原 GLB。张三丰在探索时可见原版图像，战斗造型按项目角色映射选择。下方保留早期 GLB 处理记录。
+
+The current 3D build uses 100 existing model keys. Ninety-five cast and prop keys and five creature keys build skinned models and clips. Some keys share an appearance. Scenes with a fallback can still use the shipped GLBs if construction fails. Zhang Sanfeng can appear in the original exploration art. Battles follow the game's role mapping. The earlier GLB records are retained below.
+
+Wing 的十份成功执行回执均记录 `gpt-6.3-astra` 与 `ultra`。同一项目的数据、模型边界和动作时序为实现依据。Codex 负责接线、修改、补充场景与界面、测试和整理来源。表中标识用于区分工作范围。运行回执与画面验收分别记录。
+
+Ten successful Wing runs reported Astra 6.3 Ultra (`gpt-6.3-astra`, `ultra`). The work used this project's game data, model bounds and motion timing. Codex integrated and revised the contributions, added scenes and UI, ran tests and compiled the credits. Run labels identify the contributions. See [QUALITY.md](QUALITY.md) for separate acceptance results.
+
+| 回执 · Run | 内容与入口 · Contribution and entry |
+|---|---|
+| `artisan` | [人物、木偶与骨骼动作 · Cast, training doll and clips](web/jyx2/actors/dream-cast.mjs) |
+| `fauna` | [五种异兽 · Five creatures](web/jyx2/actors/dream-beasts.mjs) |
+| `silk` | [招式与命中表现 · Technique and impact effects](web/jyx2/effects/dream-cues.mjs) |
+| `pagoda` | [楼阁、院墙、桥梁 · Architecture and bridges](web/jyx2/scene/river-towns.mjs) |
+| `hills` | [石峰与草木 · Rocks and vegetation](web/jyx2/scene/river-wilds.mjs) |
+| `clouds` | [远山、云气与鸟群 · Ridges, weather and flocks](web/jyx2/scene/river-skies.mjs) |
+| `junk` | [帆船、停泊小舟和尾流 · Sailing vessel, moored boats and wake](web/jyx2/scene/native-world-ship.mjs) |
+| `wings` | [近地生物 · Wildlife](web/jyx2/scene/river-life.mjs) |
+| `garden` | [岸边花石与落叶 · Shore plants, stones and leaves](web/jyx2/scene/river-garden.mjs) |
+| `courts` | [门派内景和陈设 · Hall interiors and furnishings](web/jyx2/scene/court-identity.mjs) |
+
+- [白鹭 7 帆标 · Egret 7 sail mark](web/jyx2/scene/river-sail-mark.mjs) 取自 `Wing/public/brand/svg/egret7-favicon.svg`，版本 `cc5d1a073e380d7bd5e4e28bdbf7d7f19b6b30c1`。复用鸟形、翼线和圆点，帆布提供底色。The bird, wing stroke and circles follow the cited Wing artwork. The sail supplies the ground colour.
+- [书房与客栈 · Study and inn](web/jyx2/scene/dream-interior.mjs) 的画卷、墨具、酒旗、酒坛与食物为项目内的程序化几何。[窗光 · Window light](web/jyx2/scene/dream-window-light.mjs) 和 [厅堂光影 · Hall lighting](web/jyx2/scene/hall-light.mjs) 使用运行时着色。The scroll, brushes, wine sign, jars and dishes are project-authored geometry. Custom shaders light the rooms.
+- [声音 · Sound](web/dream-sound.mjs) 用 Web Audio 合成短拨弦和交互反馈。[场景配乐 · Music](web/battle-music.mjs) 和 [音效 · Effects](web/wav-effects.mjs) 保留原包音源与开关。Web Audio synthesizes the short plucked motif and interface feedback. Scene music and effects retain the original pack sources and sound toggle.
+
+### 早期角色记录 · Earlier character mapping
 
 探索场景中的張三丰使用原版运行数据中的图像，战斗使用 JYX2 的張真人模型。
 

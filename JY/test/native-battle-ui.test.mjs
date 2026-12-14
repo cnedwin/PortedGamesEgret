@@ -149,7 +149,8 @@ test('battle HUD ignores animation-only ticks, tracks in-place changes, and dism
   assert.equal(bindings.KeyM.disabled(),true);
   locale='zh';
   ui.update();
-  assert.equal(bindings.KeyI.text(),'武學');
+  assert.equal(bindings['KeyI-caption'].text(),'武學');
+  assert.equal(bindings.KeyI.label(),'選擇武學');
   assert.equal(presented,0);
 });
 
@@ -251,6 +252,102 @@ test('settlement keeps the town name intact and Continue pinned outside a long s
     const plan=planView(desc,{orientation:width>height?'landscape':'portrait',form:'phone',screen:area,safe:area});
     noOverlap([safely(plan,'result-scroll',44),safely(plan,'continue')]);
   }
+});
+
+test('enemy turns expose only the two utilities, and valid selections open the thumb controls',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  let live=state({turn:target,canAct:false}),preview,bind;
+  const sent=[];
+  const game={orientation:'landscape',screen:{width:640},show(_desc,options){
+    bind=options.bind;
+    return {refresh(){},close(){}};
+  }};
+  const hud=createBattleControls(game,{language:'en',getState:()=>live,getPreview:()=>preview,
+    getModel:()=>({listActions:()=>['move','magic','rest','status']}),press:key=>sent.push(key)});
+  t.after(()=>hud.dispose());
+  for(const name of ['settings-rail','battle-dpad','cancel-preview','Enter','compact-skill','target-card','skill-strip']){
+    assert.equal(bind[name].visible(),false,name);
+  }
+  assert.equal(bind.Tab.disabled(),false);
+  assert.equal(bind.more.disabled(),false);
+  assert.equal(bind.Tab.label(),'Automatic play');
+  bind.KeyI.tap();
+  assert.deepEqual(sent,[]);
+  live=state({selection:{type:'magic'}});
+  hud.update();
+  assert.equal(bind['skill-strip'].visible(),true);
+  assert.equal(bind['battle-dpad'].visible(),true);
+  assert.equal(bind['cancel-preview'].visible(),true);
+  assert.equal(bind.Enter.visible(),false);
+  bind.KeyQ.tap();
+  bind.KeyF.tap();
+  bind.Enter.tap();
+  assert.deepEqual(sent,['KeyQ','KeyF']);
+  preview={type:'magic',name:'Palm',mp:3,stamina:2,targets:[target]};
+  hud.update();
+  assert.equal(bind.Enter.visible(),true);
+  assert.equal(bind['target-card'].visible(),true);
+  assert.equal(bind.Enter.label(),'Confirm preview');
+  bind.Enter.tap();
+  assert.deepEqual(sent,['KeyQ','KeyF','Enter']);
+  live=state({auto:true,canAct:false});
+  preview=null;
+  hud.update();
+  assert.equal(bind['Tab-active'].visible(),true);
+  assert.equal(bind.Tab.label(),'Automatic play');
+  bind.Tab.tap();
+  assert.equal(sent.at(-1),'Tab');
+});
+
+test('preview follows a new destination even when path length and cost stay unchanged',async t=>{
+  const {createBattleControls}=await import('../web/jyx2/ui/native/battle-ui.mjs');
+  const live=state({selection:{type:'move'}}),destination={x:9,y:21};
+  const preview={type:'move',path:[destination],stamina:2};
+  let bind,refreshes=0;
+  const game={orientation:'landscape',screen:{width:640},show(_desc,options){
+    bind=options.bind;
+    return {refresh(){refreshes++},close(){}};
+  }};
+  const hud=createBattleControls(game,{language:'en',getState:()=>live,getPreview:()=>preview,press(){}});
+  t.after(()=>hud.dispose());
+  assert.equal(bind['target-name'].text(),'Move · 9, 21');
+  const previous=refreshes;
+  destination.x=11;
+  hud.update();
+  assert.equal(refreshes,previous+1);
+  assert.equal(bind['target-name'].text(),'Move · 11, 21');
+});
+
+test('a live translated result replaces the sheet while keeping a single continuation',async t=>{
+  const {createBattleResultUi}=await import('../web/jyx2/ui/native/battle-result-ui.mjs');
+  const settled=[],sheets=[];
+  let locale='en';
+  const game={show(description,{bind}){
+    assert.ok(checkView(description).size>0);
+    const sheet={description,bind,closed:false,show(){},hide(){},activate(){},deactivate(){},close(){this.closed=true}};
+    sheets.push(sheet);
+    return sheet;
+  }};
+  const ui=createBattleResultUi(game,{language:()=>locale,onContinue:record=>settled.push(record)});
+  t.after(()=>ui.dispose());
+  const copy={won:true,entries:['XP +42']};
+  ui.show(copy);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sheets.length,1);
+  ui.show({...copy});
+  assert.equal(sheets.length,1);
+  locale='zh';
+  const next={won:true,entries:['經驗 +42'],detail:'繼續後返回小蝦米居，戰績將自動保存。'};
+  ui.show(next);
+  assert.ok(sheets[0].closed);
+  const page=sheets[1],rows=page.description.portrait.children.find(p=>p.name==='result-scroll').children;
+  assert.equal(page.bind.continue.text(),'繼續');
+  assert.equal(rows.at(-1).text,'戰績將自動保存。');
+  page.bind.continue.tap();
+  assert.equal(ui.continue(),false);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(settled,[next]);
+  assert.ok(page.closed);
 });
 
 test('a sole move destination keeps confirmation live without pointing into blocked cells',()=>{

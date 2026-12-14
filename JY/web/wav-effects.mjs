@@ -41,9 +41,9 @@ async function waitForUnlock(mixer, signal) {
 }
 
 /** All original WAV effects in one game session share the engine's effects bus. */
-export function createWavEffects({ createAudio, enabled = true, fetchBytes = readBytes }) {
+export function createWavEffects({ createAudio, enabled = true, fetchBytes = readBytes, onCue }) {
   const sounds = new Map(), pending = new Map(), lifetime = new AbortController();
-  let audio;
+  let audio, lastCueAt = -Infinity, density = 0;
 
   function setup() {
     if (!enabled || lifetime.signal.aborted) return;
@@ -99,9 +99,17 @@ export function createWavEffects({ createAudio, enabled = true, fetchBytes = rea
     try {
       const sound = await untilAbort(decoded(path, mixer), waiting);
       if (!sound || waiting.aborted || !await waitForUnlock(mixer, waiting) || waiting.aborted) return false;
-      if (performance.now() - requestedAt >= maxCueDelayMs) return false;
-      const voice = mixer.play(sound, { bus: 'effects', maxInstances: 1 });
+      const now = performance.now();
+      if (now - requestedAt >= maxCueDelayMs) return false;
+      // Fast combinations should not stack full-scale transients. Ease back
+      // to the original level between turns, keeping each hit on its frame.
+      const overlap = density * Math.exp((lastCueAt - now) / 165);
+      const volume = Math.max(0.56, 1 / Math.sqrt(1 + overlap * 0.6));
+      const voice = mixer.play(sound, { bus: 'effects', maxInstances: 1, volume, fadeIn: 0.003 });
       if (voice.state === 'ended') return false;
+      lastCueAt = now;
+      density = Math.min(5, overlap + 1);
+      try { onCue?.(group); } catch {}
       if (signal) {
         const cancel = () => { try { voice.stop(); } catch {} };
         signal.addEventListener('abort', cancel, { once: true });

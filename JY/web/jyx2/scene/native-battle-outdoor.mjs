@@ -3,9 +3,11 @@ import {
   createCylinderGeometry3D, mat4Compose, mat4Multiply, quatFromEuler,
 } from '@egret/engine/world3d';
 import { addBattleGround, battleCellSeed, battleGrid, battlePartBatches } from './native-battle-terrain.mjs';
+import { makePracticeCourt, makeRoofStrip, courtyardTrim } from './dream-courtyard.mjs';
+import { createDrift } from './dream-drift.mjs';
 import { plantWindVertex } from './native-plant-wind.mjs';
 
-const wallIds = new Set([872, 873, 874, 875, 881]);
+const wallIds = new Set([872, 873, 874, 875, 879, 880, 881, 884]);
 const grassIds = new Set([32, 35, 76]);
 const treeNames = new Map([
   [1396, 'Pine'], [1397, 'Pine'], [1398, 'Maple'], [1399, 'Cedar'],
@@ -73,12 +75,12 @@ export function addNativeOutdoorBattle(scene, spec, [stone, wood, grass, treeAss
   const { width, height, groundAt, propAt } = grid;
   const snow = spec.battlefieldId === 0;
   const groundTiles = addBattleGround(scene, grid, {
-    map: snow ? undefined : grass, baseColor: 0xfff6e4,
-    tones: snow ? [0xe1ebf2, 0xe1ebf2] : [0xa2c482, 0xefc090], repeat: 6,
+    map: snow ? undefined : grass, baseColor: 0xfff9ee, daylight: true,
+    tones: snow ? [0xe1ebf2, 0xe1ebf2] : [0x9acaac, 0xf2d6ad], repeat: 6,
     accent: (x, y) => groundAt(x, y) > 0 && !grassIds.has(groundAt(x, y)),
   }, own);
 
-  const bases = [], walls = [], roofs = [], ridges = [], rocks = [], fences = [];
+  const bases = [], walls = [], roofs = [], rocks = [], fences = [];
   const trees = new Map();
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const id = propAt(x, y);
@@ -89,8 +91,7 @@ export function addNativeOutdoorBattle(scene, spec, [stone, wood, grass, treeAss
       const yaw = across ? 0 : Math.PI / 2;
       bases.push([x, .13, y, 1.02, .26, .33, yaw]);
       walls.push([x, .82, y, 1.025, 1.18, .26, yaw]);
-      roofs.push([x, 1.43, y, 1.035, .13, .45, yaw]);
-      ridges.push([x, 1.53, y, 1.04, .08, .13, yaw]);
+      roofs.push([x, 1.479, y, yaw]);
     } else if (treeNames.has(id)) {
       const name = treeNames.get(id);
       if (!trees.has(name)) trees.set(name, []);
@@ -104,24 +105,43 @@ export function addNativeOutdoorBattle(scene, spec, [stone, wood, grass, treeAss
       }
     } else if (id >= 1480 && id <= 1502 || snow && id >= 1775 && id <= 1797) {
       rocks.push([x, .18, y, .65, .34, .57, seed % 24 * .26], [x + .24, .11, y - .13, .43, .19, .38, seed % 17 * .26]);
-    } else if (id >= 1143 && id <= 1187 && seed % 4 === 0) {
-      bases.push([x, .045, y, .45, .09, .56, seed % 19 * .22]);
     }
   }
   const parts = battlePartBatches(scene, own);
   const box = own(createBoxGeometry3D());
   parts.add(bases, box, 0x8e9175, stone);
   parts.add(walls, box, 0xd4cfb9);
-  parts.add(roofs, box, 0x576b59, stone);
-  parts.add(ridges, box, 0x354b43, stone);
+  if (roofs.length) {
+    const roof = makeRoofStrip(snow);
+    const batch = scene.addChild(new InstancedMesh3D(own(roof.geometry),own(roof.material),roofs.length));
+    const matrix = new Float32Array(16), rotation = new Float32Array(4);
+    roofs.forEach(([x,y,z,yaw],i) => {
+      quatFromEuler(rotation,0,yaw,0);
+      batch.setMatrixAt(i,mat4Compose(matrix,[x,y,z],rotation,[1.001,1,1]));
+    });
+    batch.name = roof.name;
+    batch.pickable = false;
+  }
+  const practice = spec.battlefieldId === 5;
+  for (const mesh of [courtyardTrim(grid,walls,practice),practice && makePracticeCourt(grid,stone)]) {
+    if (!mesh) continue;
+    own(mesh.geometry);
+    own(mesh.material);
+    scene.addChild(mesh);
+  }
   parts.add(fences, box, 0xbb8754, wood);
   if (rocks.length) {
     const rock = own(createCylinderGeometry3D({ radiusTop: .34, radiusBottom: .56, height: 1, radialSegments: 7 }));
     parts.add(rocks, rock, snow ? 0xdce6ec : 0x8b887c, snow ? undefined : stone);
   }
   const plants = addTrees(scene, treeAsset.scene, trees, own);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const drift = createDrift(spec,snow,(x,y) => groundAt(x,y)>0 && !propAt(x,y),() => 0);
+  if (drift) scene.addChild(own(drift).mesh);
   return {
-    groundTiles, treeCount: plants.treeCount, wallCount: walls.length, tick: plants.tick,
-    instances: parts.stats.instances + plants.instances, batches: parts.stats.batches + plants.batches,
+    groundTiles, treeCount: plants.treeCount, wallCount: walls.length,
+    tick(time) { plants.tick(time); drift?.update(time,motion.matches); },
+    instances: parts.stats.instances + plants.instances + roofs.length,
+    batches: parts.stats.batches + plants.batches + Number(roofs.length > 0),
   };
 }

@@ -9,10 +9,10 @@ const row=(children,extra={})=>panel(children,{layout:'row',height:b,gap:8,align
 const column=(children,extra={})=>panel(children,{layout:'column',gap:6,align:'stretch',...extra});
 const ornament=(height=2)=>({type:'panel',semantic:false,height,width:W,color:C.gold,alpha:0.75,children:[]});
 const profiles=Object.freeze({
-  root:{upright:false,tablet:false,titleSize:45,titleMenu:422,dialogW:'83%'},
-  portrait:{upright:true,tablet:false,titleSize:46,titleMenu:'88%',dialogW:'96%'},
-  tablet:{upright:false,tablet:true,titleSize:64,titleMenu:432,dialogW:620},
-  tabletPortrait:{upright:true,tablet:true,titleSize:64,titleMenu:'84%',dialogW:'78%'}
+  root:{upright:false,tablet:false,titleMenu:'48%',dialogW:'83%'},
+  portrait:{upright:true,tablet:false,titleMenu:'92%',dialogW:'96%'},
+  tablet:{upright:false,tablet:true,titleMenu:468,dialogW:620},
+  tabletPortrait:{upright:true,tablet:true,titleMenu:'86%',dialogW:'78%'}
 });
 const variant=(label,build,options={})=>({
   label,area:'safe',skin,...options,
@@ -36,58 +36,56 @@ export function preparationRatio(value) {
   if(Number.isFinite(value?.done)&&Number.isFinite(value?.total)&&value.total>0)return Math.min(1,Math.max(0,value.done/value.total));
   return undefined;
 }
-// Put actions in the shadows on the left. Portrait keeps the traveller in
-// the open band between the brush lettering and the thumb zone.
+// Keep the traveller visible between the title and the journey controls.
+// The tools sit on the dark ledge in landscape and below the menu in portrait.
 function titleStory(words,p,branding={}) {
   const title=localized(branding.name,words,words.text('title.name'));
-  const kicker=localized(branding.kicker,words,words.text('title.kicker'));
   const subtitle=localized(branding.subtitle,words,words.text('title.subtitle'));
-  const size=p.upright?144:p.tablet?116:104;
+  const height=p.upright?(p.tablet?192:150):p.tablet?162:126;
   return column([
-    row([ornament(1),label('title-kicker',kicker,26,{width:245,align:'center',color:C.gold,size:16}),
-      ornament(1)],{align:'center',height:26}),
     panel([
-      label('title-name',title,65,{anchor:'center',align:'center',size:branding.size??32,fontFamily:displayFont,bold:true}),
+      label('title-name',title,72,{anchor:'bottom',y:p.tablet?17:8,align:'center',size:branding.size??49,
+        color:C.gold,fontFamily:displayFont,bold:true}),
       panel([],{name:'title-script',semantic:false})
-    ],{height:size}),
-    label('title-subtitle',subtitle,30,{align:'center',fontFamily:displayFont,color:C.cream,size:19})
-  ],{height:size+60,gap:2});
+    ],{height}),
+    panel([
+      label('title-subtitle',subtitle,28,{anchor:'center',align:'center',fontFamily:displayFont,color:C.cream,size:19})
+    ],{name:'title-verse',height:32,width:'90%'})
+  ],{height:height+34,gap:2,align:'center'});
 }
 
-export function buildTitle({words,art,branding,showPreparation=true}={}) {
+export function buildTitle({words,art,branding,showPreparation=true,hasSave=false}={}) {
   const t=k=>words.text(k);
   return variant(localized(branding?.name,words,t('title.name')),p=>{
-    // Separate the journey itself from the three small tools. The painted
-    // traveller stays in the open centre even on a short landscape screen.
     const tool=(name,key)=>panel([
-      label(name+'-caption',t(key),24,{anchor:'bottom',y:4,align:'center',
-        fontFamily:displayFont,size:16,color:C.cream,semantic:false})
-    ],{name,role:'button',label:t(key),height:86,width:p.upright?108:106});
+      label(name+'-caption',t(key),24,{anchor:'bottom',y:3,align:'center',
+        fontFamily:displayFont,size:17,color:C.cream,semantic:false})
+    ],{name,role:'button',label:t(key),height:86,width:'fill'});
     const tools=panel([
       showPreparation?tool('data','title.data'):tool('load','title.load'),
       tool('settings','title.settings'),tool('help','title.help')
-    ],p.upright?{name:'tools',layout:'row',justify:'center',gap:8,height:86,anchor:'bottom',y:12}
-      :{name:'tools',layout:'column',justify:'center',gap:12,width:106,height:298,anchor:'right',x:22});
+    ],{name:'tools',layout:'row',gap:4,width:p.upright?'81%':p.tablet?322:'35%',height:86,
+        anchor:p.upright?'bottom':'bottom-right',x:p.upright?0:p.tablet?30:20,y:p.upright?24:26});
     const action=(name,key,primary)=>button(name,t(key),{
-      size:primary?25:21,fontWeight:600,color:primary?C.red:C.deep,textColor:primary?C.cream:C.gold
+      size:primary?24:21,fontWeight:600,color:primary?C.paper:C.deep,textColor:primary?C.ink:C.cream
     });
     const status=label('data-status',showPreparation?t('prep.checking'):'',26,
       {size:16,align:'center',color:C.cream});
     const menu=showPreparation?column([
-      status,{type:'bar',name:'data-progress',width:W,height:5,value:0,color:C.gold,label:t('prep.progress')},
-      {type:'space',height:5},panel([action('retry','action.retry',true),action('cancel','action.cancel',false)],{height:b})
-    ],{width:292,align:'center',height:139,gap:7}):column([
-      action('new','title.new',true),action('continue','title.continue',false),status
-    ],{width:306,height:192,gap:7});
+      status,{type:'bar',name:'data-progress',width:W,height:6,value:0,color:C.gold,label:t('prep.progress')},
+      {type:'space',height:4},panel([action('retry','action.retry',true),action('cancel','action.cancel',false)],{height:b})
+    ],{width:300,align:'center',height:136,gap:8}):column([
+      ...(hasSave?[action('continue','title.continue',true),action('new','title.new',false)]:
+        [action('new','title.new',true),action('continue','title.continue',false)]),status
+    ],{width:306,height:194,gap:8});
     return panel([
       ...(art?[panel([],{name:'title-art-holder',semantic:false})]:[]),
       panel([],{name:'title-wash',semantic:false}),
-      tools,
       column([titleStory(words,p,branding),...(p.upright?[{type:'space',height:H}]:[]),menu,
         ...(p.upright?[{type:'space',height:110}]:[])],{
-        anchor:p.upright?'center':'left',x:p.upright?0:p.tablet?64:46,width:p.titleMenu,
-        height:p.upright?'93%':H,justify:'center',align:'center',gap:p.upright?0:p.tablet?18:9
-      })
+        anchor:p.upright?'center':'left',x:p.upright?0:p.tablet?55:20,width:p.titleMenu,
+        height:p.upright?'92%':H,justify:'center',align:'center',gap:p.upright?0:p.tablet?32:13
+      }),tools
     ]);
   });
 }
@@ -97,8 +95,8 @@ function dialog(words,heading,build,foot,builtOptions={}) {
   const t=k=>words.text(k);
   const compact=heading==='settings.heading'||heading==='confirm.heading';
   return variant(t(heading),p=>column([
-    row([ornament(1),label('dialog-heading',t(heading),40,{width:'55%',size:p.tablet?28:24,
-      fontFamily:displayFont,bold:true,color:C.gold,align:'center'}),ornament(1)],{height:40,align:'center',gap:16}),
+    row([label('dialog-heading',t(heading),40,{width:'55%',size:p.tablet?28:24,
+      fontFamily:displayFont,bold:true,color:C.cream,align:'left'}),ornament(1)],{height:40,align:'center',gap:10}),
     build(p),
     row(foot(p),{height:b})
   ],{name:'front-page',anchor:'center',width:p.dialogW,height:compact&&p.upright?570:compact&&p.tablet?456:p.upright?'94%':'96%',padding:p.upright?15:11,gap:p.upright?8:5,card:true,color:C.deep}),{modal:true,...builtOptions});

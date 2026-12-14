@@ -1,4 +1,45 @@
-# 品质验收 · Quality — JY · 金庸群侠传致敬 Demo
+# 品质验收 · Quality — JY · 江湖侠客梦 · A Wuxia Dream
+
+## 2026-12-15 · 角色、地图与室内 · Cast, world and interiors
+
+本轮使用 Egret 7.2.5。Node 24.24.0 跑游戏测试与站点工具。浏览器验收使用 Node 26.7.0、macOS、Chromium 153.0.8010.12 及 Apple M4 Pro 的 ANGLE Metal。横竖屏与 3 倍像素密度均为浏览器视口，未进行新一轮手机真机测试。下方历史记录对应各自日期与版本。
+
+This round used Egret 7.2.5. Node 24.24.0 ran the game and site checks. Browser tests used Node 26.7.0 with Chromium 153.0.8010.12 on macOS and ANGLE Metal on Apple M4 Pro. Portrait, landscape and 3× density were browser profiles. Physical-device results below belong to earlier builds.
+
+| 检查 · Check | 观察结果 · Observed result |
+|---|---|
+| Node | 修正存档解码器加载与门派夹具读取后 301/301。补充窗光、洞内灯具、减少动态和帆标蒙版归属后 305/305。After decoder and hall-fixture fixes, 301 tests passed. Four more checks cover hall lights, reduced motion and sail texture ownership. All 305 passed. |
+| 标题与读档 · Shell | 软件 WebGL2 458/458，12 张基线图差异为零。记录 4 次 ReadPixels 性能警告。Software WebGL2 passed 458 checks with zero changed pixels in twelve reviewed baselines and four ReadPixels performance warnings. |
+| 探索 A · Travel A | 1280 × 800、390 × 844、844 × 390、768 × 1024，500/500。下载失败、取消、重试、姓名、重掷还原、33 步开场、回看、行囊、出门、存档槽和模拟坏档恢复。Includes a planned download failure, cancel and retry, name editing, reroll and undo, the 33-step opening, journal, inventory, map entry, save slots and synthetic damaged-save recovery. |
+| 探索 B · Travel B | 932 × 320、390 × 844、1152 × 792，383/383。第二轮省略损坏存档用例，含短横屏布局。The second pass omitted recovery and included short landscape. |
+| 战斗 · Combat | 首轮随机角色第 3 回合战败，559/561，未观察到移动和武学。使用正常「重开」分段验证后 565/565，看到移动预览、确认、出招、道具和休息。随后自动战斗第 6 回合战败，重载读回修订 3。The first roll lost in round 3 before move and skill checks could run. The restart sequence exercised all four commands through the UI. Automatic play then lost in round 6 and reloaded revision 3. |
+| 胜利路径 · Victory path | 同轮较早构建独立重掷，自动训练战第 10 回合胜利，经验 +128、等级 2，重载后 1 胜 0 负，185/185。A separate earlier reroll won automatic training in round 10, showed 128 XP and level 2 and retained one win after reload. This run did not cover manual commands. |
+
+### 精度与观察范围 · Precision and scope
+
+- `verify-world-preservation.mjs` 对比工作树和 `f35ed3d0a020043eade3468389523bcc8cb8e002`，起点、锚点、水域、步行、建筑、过岸、场景、事件、通道与路线十组 SHA-256 一致。覆盖 230,400 格、8,185 个建筑锚点、133 个占地范围、84 个场景和 1,255 个事件格。95 个入口中 94 个可从相邻格接近。第 17 场景的第二入口 (120,341) 原本四面受阻，第一入口 (120,342) 可从南侧接近。
+- The current tree and the pinned revision produced identical SHA-256 values for start, anchors, water, walking, sites, crossings, scenes, events, passages and routes. Coverage included 230,400 cells, 8,185 anchors, 133 footprints, 84 scenes and 1,255 event tiles. Of 95 gates, 94 had a tested approach. Scene 17 retains its boxed-in second gate at (120,341) and southern approach to (120,342).
+- 13 处各选 7 点，8 种宽高比、3 档距离共 2,184 条射线。按地面最近交点取整，2,152 条视线畅通的射线回到目标格，32 条被遮挡的射线落在前坡。另以触控与滚轮检查双指、拖动、缩放时松手和菜单遮挡。近景 22 类模型与原边界一致，中远景另有 44 份几何。
+- Across 13 sites, seven points per site, eight aspect ratios and three distances, 2,152 of 2,184 rays had clear sight and rounded to the requested cell. The other 32 met a nearer slope. Separate input checks covered pinching, dragging, release during zoom and menu shielding. All 22 close templates retain their reference bounds, with 44 additional medium and far meshes.
+- 群像页浏览器枚举了 100 个键和 804 段动画。单测覆盖 92 招。小虾米居、河洛和高昇客栈以固定预览位置对照改版前后。随后从两个客栈的原有室外起点实际点地进屋，河洛在 (22,26) 正常播放事件 672。到 (22,20) 后，390 × 844 点 (22,21)、844 × 390 点 (22,20) 均准确。另在 12 个门派场景临时指定观察位置看陈设，未逐关游玩。
+- The gallery browser pass enumerated 100 keys and 804 clips. Unit tests cover 92 techniques. Fixed preview positions supported before-and-after inspection in the study and both inns. Both inn routes were then walked from the ordinary outdoor starts. Heluo triggered event 672 at (22,26). From (22,20), a portrait tap reached (22,21) and a landscape tap returned to (22,20). Twelve additional halls were viewed at temporary camera positions. These checks do not establish a complete playthrough.
+
+### 复测 · Reproduction
+
+在仓库根目录运行。浏览器测试使用新建本地来源。若环境无法自动发现浏览器，将 `CHROMIUM_PATH` 指向已安装的 Chromium 可执行文件。首次命令因路径缺少平台子目录未能启动。修正路径后重新运行。预载清单生成 280 项标题提示和 107 项开局提示。
+
+Run from the repository root with a fresh local browser origin. If needed, point `CHROMIUM_PATH` at the installed Chromium executable. Initial launches failed because the platform subdirectory was missing from that path. The recorded checks ran after correcting it. Generation yielded 280 title hints and 107 home hints.
+
+```sh
+node --experimental-vm-modules JY/tools/generate-startup-preloads.mjs
+node --test --test-concurrency=2 JY/test/*.test.mjs
+node JY/tools/verify-world-preservation.mjs --original
+node JY/tools/verify-world-preservation.mjs
+node JY/test/accept.mjs
+node JY/test/accept.mjs --capture --native-gpu --travel --sizes 1280x800,390x844,844x390,768x1024
+node JY/test/accept.mjs --capture --native-gpu --travel --sizes 932x320,390x844,1152x792 --no-recovery
+node JY/test/accept.mjs --capture --native-gpu --travel --battle --sizes 1152x792 --no-recovery --battle-order move,restart,skill,restart,item,restart,rest
+```
 
 ## 2026-12-13 原生界面与操作 · Egret 7.2.5
 

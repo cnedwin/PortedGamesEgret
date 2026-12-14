@@ -1,17 +1,25 @@
+import { loadDreamActor } from '../actors/dream-loader.mjs';
 import {
   AnimationMixer3D, Object3D, Raycaster3D, Scene3D, colorFromHex, createDirectionalLight3D,
   createHemisphereLight3D, createPerspectiveCamera3D, createSprite3D, vec3TransformMat4,
 } from '@egret/engine/world3d';
 import { createAtmosphere3D, loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
+import { bindWorldCameraInput, createWorldCameraMotion, placeWorldCamera, projectWorldTile, worldCameraStops } from './world-camera.mjs';
+import { createRiverSkies } from './river-skies.mjs';
 import { createWorldRenderer, phoneSceneRatio } from './world3d-renderer.mjs';
 import { createWorldTerrainData, worldMist } from './world-map-data.mjs';
+import { createRiverLife } from './river-life.mjs';
+import { createRiverGarden } from './river-garden.mjs';
+import { createRiverRegions } from './river-regions.mjs';
 import { chunkSize } from './world-terrain-stream.mjs';
+import { clearLandmarkY } from './dream-landscape.mjs';
 import { createNativeWorldTerrain } from './native-world-terrain.mjs';
 import { createNativeWorldScenery } from './native-world-scenery.mjs';
+import { createSailMark } from './river-sail-mark.mjs';
 import { createNativeWorldShip, worldHeadings } from './native-world-ship.mjs';
 import { shadeSceneHero } from './native-scene-actor.mjs';
 import { createWorldCanvasTexture } from './native-world-canvas-texture.mjs';
-import { palette as uiColor, skin as uiSkin, drawIcon, layerBehind, displayFont } from '../ui/native/theme.mjs';
+import { palette as uiColor, skin as uiSkin, layerBehind, displayFont } from '../ui/native/theme.mjs';
 
 const shadowSpan = 44;
 const normalize = value => { const length = Math.hypot(...value); return value.map(v => v / length); };
@@ -56,38 +64,55 @@ function createMarker(name) {
   return sprite;
 }
 
-export async function createNativeWorldView(viewport, overlay, { world, places, canEnter, uiGame, language = () => 'zh' }) {
+export async function createNativeWorldView(viewport, overlay, { world, places, canEnter, uiGame, language = () => 'zh', canUseCamera = () => true }) {
   const data = createWorldTerrainData(world);
   const loaded = await Promise.allSettled([
     createNativeWorldTerrain(data),
-    loadGltfFromUrl3D(new URL('world-scenery-detail.glb', import.meta.url).href),
-    loadGltfFromUrl3D('/jyx2/home3d-actors/0.glb'),
-    loadGltfFromUrl3D(new URL('world-ship.glb', import.meta.url).href),
+    loadDreamActor('/jyx2/home3d-actors/0.glb', loadGltfFromUrl3D),
   ]);
-  const [terrain, library, heroAsset, shipAsset] = loaded.map(result => result.value);
-  const assets = [library, heroAsset, shipAsset].filter(Boolean);
-  const failure = loaded.find(result => result.status === 'rejected');
-  if (failure) {
-    for (const asset of assets) asset.dispose();
-    terrain?.dispose();
-    throw failure.reason;
+  const [terrain, heroAsset] = loaded.map(result => result.value);
+  const cleanup = [];
+  function own(value) {
+    if (value) cleanup.push(() => value.dispose());
+    return value;
   }
+  function release() {
+    while (cleanup.length) {
+      try { cleanup.pop()(); }
+      catch (error) { console.warn('World map cleanup failed',error); }
+    }
+  }
+  own(terrain);
+  own(heroAsset);
+  try {
+    const failure = loaded.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+    return assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, language,
+      data, terrain, heroAsset, cleanup, own, release, canUseCamera });
+  } catch (error) {
+    release();
+    throw error;
+  }
+}
 
+function assembleWorld(viewport,overlay,{ world, places, canEnter, uiGame, language,
+  data, terrain, heroAsset, cleanup, own, release, canUseCamera }) {
   const canvas = document.createElement('canvas');
   canvas.className = 'scene3d-canvas world3d-canvas native-world3d-canvas';
   canvas.dataset.engine = 'egret-world3d';
   canvas.dataset.camera = 'perspective';
   canvas.setAttribute('aria-hidden', 'true');
   const scene = new Scene3D();
+  const skies = own(createRiverSkies(scene,worldMist.color));
   scene.background = mistColor;
   const nearFog = { kind: 'linear', color: mistColor, near: worldMist.near, far: worldMist.far };
-  const overviewFog = { ...nearFog, near: worldMist.near + 12 };
   scene.fog = nearFog;
-  const overviewMist = createAtmosphere3D({ fogColor: worldMist.color, fogDensity: .004,
+  const overviewMist = createAtmosphere3D({ fogColor: worldMist.color, fogDensity: .004, skyFog: 0,
     fogHeight: .25, fogFalloff: .085, shaftIntensity: 0 });
-  scene.addChild(createHemisphereLight3D({ color: 0xf2eee1, groundColor: 0x79786a, intensity: 1.85 / Math.PI }));
-  const sun = scene.addChild(createDirectionalLight3D({ color: 0xffebcb, intensity: 2.85 / Math.PI, castShadow: true }));
-  Object.assign(sun.shadow, { extent: shadowSpan / 2, near: .5, far: 90, bias: .0004, normalBias: .018, radius: 1.9 });
+  scene.addChild(createHemisphereLight3D({ color: 0xc4e2ff, groundColor: 0x928675, intensity: 1.72 / Math.PI }));
+  const sun = scene.addChild(createDirectionalLight3D({ color: 0xffe9bc, intensity: 3.92 / Math.PI, castShadow: true }));
+  Object.assign(sun.shadow, { extent: shadowSpan / 2, near: .5, far: 90, bias: .0004, normalBias: .018, radius: 2.22 });
+  scene.addChild(createDirectionalLight3D({ color:0xfff6dc, intensity:.33 })).setPosition(10,7,19).lookAt(0,0,0);
 
   const hero = scene.addChild(new Object3D());
   heroAsset.scene.traverse(shadeSceneHero);
@@ -103,82 +128,127 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     const anchor = [x, data.heightAt(x, y) + ([1, 61, 70].includes(place.id) ? 4.35 : 3.45), y];
     return [{ place, x, y, sprite: undefined, anchor, hit: {} }];
   });
-  const scenery = createNativeWorldScenery(world, data, library.scene);
-  const vessel = createNativeWorldShip(shipAsset.scene);
+  const scenery = own(createNativeWorldScenery(world, data));
+  const sail = own(createSailMark());
+  const vessel = own(createNativeWorldShip({ sail }));
   scene.addChild(vessel.ship);
   scene.addChild(vessel.wake);
-  canvas.dataset.shipModel = 'jyx2-oldship';
-  const camera = createPerspectiveCamera3D({ fov: 39, aspect: 16 / 9, near: .15, far: 110 });
+  canvas.dataset.shipModel = 'river-junk';
+  const camera = createPerspectiveCamera3D({ fov: 39, aspect: 16 / 9, near: .15, far: 180 });
   const ray = new Raycaster3D();
   const projected = new Float32Array(3), cameraSpace = new Float32Array(3);
-  const chunks = new Map();
+  const regions = own(createRiverRegions(scene,terrain,scenery));
+  const {chunks} = regions;
+  const garden = own(createRiverGarden(scene,data,world));
+  const life = own(createRiverLife(scene,data,world));
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const haze = new Float32Array([0, 0, 1 / chunkSize, 0, ...mistColor]);
-  let distant = false, range = 1, overview;
-  const cameraLabel = () => language() === 'en' ? (distant ? 'Closer view' : 'Wider view') : (distant ? '拉近鏡頭' : '拉遠鏡頭');
-  function cameraControl() {
-    return { type: 'panel', width: 'fill', height: 'fill', children: [
-      { type: 'panel', name: 'camera-range', role: 'button', label: cameraLabel(),
-        anchor: 'top-right', x: 10, y: 9, width: 142, height: 50, children: [
-          { type: 'text', name: 'camera-caption', semantic: false, anchor:'right', x: 6,
-            width: 98, height: 26, text: cameraLabel(), fontFamily: displayFont, align: 'center', color: uiColor.cream, size: 15 }
-        ] }
-    ] };
+  const motion = createWorldCameraMotion();
+  let overview, cameraInput, focusLayer;
+  function updateCameraFocus() {
+    // A modal may restore focus to a map action. Keep its keyboard and
+    // gamepad focus ring separate from the touch artwork.
+    const alpha = uiGame.device === 'keyboard' || uiGame.device === 'gamepad' ? 1 : 0;
+    if (focusLayer.alpha !== alpha) {
+      focusLayer.alpha = alpha;
+      uiGame.invalidate();
+    }
   }
   function installOverview() {
     if (!uiGame) return;
-    let icon;
-    function paintRange() {
-      icon.clear();
-      icon.beginFill(uiColor.night,.85).drawRoundRect(0,0,142,50,10).endFill()
-        .lineStyle(.9,uiColor.gold,.75).drawRoundRect(.5,.5,141,49,9).lineStyle();
-      drawIcon(icon, distant ? 'shrink' : 'expand', 23, 25, 21, uiColor.gold, 1.75);
+    const en = language() === 'en';
+    const actions = [
+      ['wider', en ? 'Wider view' : '拉遠鏡頭', () => motion.step(true)],
+      ['standard', en ? 'Reset view' : '還原鏡頭', () => motion.setRange(1)],
+      ['closer', en ? 'Closer view' : '拉近鏡頭', () => motion.step(false)]
+    ];
+    const panel = (children, options) => ({ type:'panel', width:'fill', height:'fill', children, ...options });
+    const group = (name, children) => panel(children, { name, layout:'row', gap:0 });
+    const controls = group('camera-controls', actions.map(([key, label]) =>
+      panel([], { name:'camera-'+key, role:'button', label })));
+    const art = group('camera-art', actions.map(([key]) => panel(key === 'standard' ? [
+      { type:'text', name:'camera-caption', semantic:false, anchor:'center', width:'fill', height:26,
+        text:'1×', fontFamily:displayFont, align:'center', color:uiColor.cream, size:16 }
+    ] : [], { name:'camera-touch-'+key, semantic:false })));
+    const root = panel([panel([controls, art], {
+      anchor:'top-right', x:5, y:2, width:156, height:54
+    })]);
+    const limit = () => motion.target === worldCameraStops.near ? 'closer'
+      : motion.target === worldCameraStops.far ? 'wider' : '';
+    const caption = () => (Math.round(10 / motion.target) / 10) + '×';
+    let icons, lastLimit, lastCaption;
+    function paint() {
+      lastLimit = limit();
+      lastCaption = caption();
+      icons.forEach((g,i) => {
+        const alpha = lastLimit === (i ? 'closer' : 'wider') ? .42 : 1;
+        g.clear().lineStyle(1.7,uiColor.gold,alpha).drawCircle(24,25,8.5)
+          .moveTo(30,31).lineTo(36,37).lineStyle()
+          .lineStyle(1.7,uiColor.cream,alpha).moveTo(20,25).lineTo(28,25);
+        if (i) g.moveTo(24,21).lineTo(24,29);
+        g.lineStyle();
+      });
     }
-    overview = uiGame.show({ label: language() === 'en' ? 'World camera' : '江湖鏡頭', area: 'safe', skin: uiSkin,
-      root: cameraControl() }, {
+    const changed = () => {
+      if (lastLimit === limit() && lastCaption === caption()) return;
+      paint();
+      overview.refresh();
+      uiGame.invalidate();
+    };
+    const bind = { 'camera-caption': { text:caption } };
+    for (const [key, label, run] of actions) {
+      const tap = () => { run(); changed(); };
+      bind['camera-'+key] = { label:() => label, disabled:() => key === limit(), tap };
+      bind['camera-touch-'+key] = { pointerOnly:true, tap };
+    }
+    overview = uiGame.show({ label:en ? 'World camera' : '江湖鏡頭', area:'safe', skin:uiSkin, root }, {
       built(view) {
-        icon = layerBehind(view.get('camera-range')).graphics;
-        paintRange();
+        focusLayer = view.get('camera-controls');
+        updateCameraFocus();
+        const shade = layerBehind(view.get('camera-art')).graphics;
+        shade.beginRadialGradientFill(160,0,212,[
+          {offset:0,color:uiColor.night,alpha:.86},{offset:.62,color:uiColor.night,alpha:.59},
+          {offset:1,color:uiColor.night,alpha:0}
+        ],82).drawEllipse(-52,-82,424,164).endFill();
+        icons = ['wider','closer'].map(key=>layerBehind(view.get('camera-touch-'+key)).graphics);
+        paint();
       },
-      bind: {
-        'camera-caption': { text: cameraLabel },
-        'camera-range': { label: cameraLabel,
-          tap() { distant = !distant; paintRange(); overview?.refresh(); uiGame.invalidate(); }
-        }
-      }
+      bind
     });
+    cameraInput = bindWorldCameraInput(uiGame, overlay, motion,
+      () => visible && !disposed && !lost && chunks.size > 0 && canUseCamera(), changed);
   }
-  let renderer, centerX, centerY, width, height, visible = true, lost = false, disposed = false;
+  let renderer, width, height, visible = true, lost = false, disposed = false;
   let lastDraw = -Infinity;
 
-  function removeChunk({ land, props }) {
-    scene.removeChild(land.mesh);
-    scene.removeChild(props.root);
-    land.dispose();
+  // Keep the loading view responsive while the CPU builds the local
+  // window and WebGL uploads only the geometry selected for this lens.
+  const warming = new AbortController();
+  cleanup.push(() => warming.abort());
+  async function prepareFirstFrame({x,y}) {
+    await regions.prepare({x,y});
+    if (disposed || lost) return;
+    const rect = overlay.getBoundingClientRect();
+    const focus = {x, z:y, height:data.heightAt(x,y), range:motion.target};
+    placeWorldCamera(camera,focus,Math.max(1,rect.width)/Math.max(1,rect.height));
+    regions.reveal(camera);
+    const geometries=new Set();
+    for(const {land,props} of chunks.values()) {
+      if(land.mesh.visible) geometries.add(land.mesh.geometry);
+      if(props.root.visible) for(const batch of props.root.children) {
+        if(batch.visible) geometries.add(batch.geometry);
+      }
+    }
+    try {
+      await renderer.prepareGeometries([...geometries],{budgetMs:3,maxPerSlice:12,signal:warming.signal});
+      canvas.dataset.preparedGeometries=String(geometries.size);
+    } catch(error) {
+      if(!disposed && !lost) throw error;
+    }
   }
 
   function trackChunks(x, y) {
-    const column = Math.floor(x / chunkSize), row = Math.floor(y / chunkSize);
-    if (column === centerX && row === centerY) return;
-    centerX = column;
-    centerY = row;
-    // Consume any cached return strip before retiring the outgoing one.
-    // New GPU uploads happen at render time, after the old meshes are gone.
-    for (let j = row - 2; j <= row + 1; j++) for (let i = column - 2; i <= column + 1; i++) {
-      const key = `${i},${j}`;
-      if (chunks.has(key)) continue;
-      const left = i * chunkSize, top = j * chunkSize, right = left + chunkSize, bottom = top + chunkSize;
-      const land = terrain.chunk(left, top);
-      const props = scenery.chunk(left, top, right, bottom);
-      chunks.set(key, { land, props, i, j });
-      scene.addChild(land.mesh);
-      scene.addChild(props.root);
-    }
-    for (const [key, entry] of chunks) {
-      if (entry.i >= column - 2 && entry.i <= column + 1 && entry.j >= row - 2 && entry.j <= row + 1) continue;
-      removeChunk(entry);
-      chunks.delete(key);
-    }
+    if (!regions.track(x,y)) return;
     const props = [...chunks.values()].map(entry => entry.props);
     canvas.dataset.chunks = String(chunks.size);
     canvas.dataset.instances = String(props.reduce((total, entry) => total + entry.instances, 0));
@@ -198,10 +268,20 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
   }
 
   function placeLandmarks(x, y, viewportWidth, viewportHeight) {
-    camera.updateViewMatrices();
     const view = camera.viewMatrix;
     const horizontal = camera.projectionMatrix[0], vertical = camera.projectionMatrix[5];
-    const marginX = 16 / Math.max(1, viewportWidth), marginY = 16 / Math.max(1, viewportHeight);
+    const screen = uiGame?.screen ?? { x:0, y:0, width:viewportWidth, height:viewportHeight };
+    const safe = uiGame?.safe ?? screen;
+    const dx = 2 / screen.width, dy = 2 / screen.height;
+    const left = -1 + (safe.x - screen.x + 8) * dx;
+    const rightEdge = left + (safe.width - 16) * dx;
+    const top = 1 - (safe.y - screen.y + 8) * dy;
+    const bottom = top - (safe.height - 16) * dy;
+    camera.worldToScreenPoint(projected,hero.position);
+    const feet = projected[1];
+    camera.worldToScreenPoint(projected,[hero.position[0],hero.position[1]+1.97*hero.scale[1],hero.position[2]]);
+    const head = projected[1], heroX = projected[0];
+    const radius = (head-feet)*.33/camera.aspect;
     for (const landmark of landmarks) {
       const { x: lx, y: ly, place, anchor, hit } = landmark;
       if (landmark.sprite) landmark.sprite.visible = false;
@@ -213,14 +293,25 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
       const sx = cameraSpace[0] * horizontal / depth, sy = cameraSpace[1] * vertical / depth;
       // Only rasterise a high-density nameplate when it enters the nearby set.
       const sprite = landmark.sprite ??= scene.addChild(createMarker(place.name));
-      const halfWidth = sprite.scale[0] * horizontal / (depth * 2);
-      const halfHeight = sprite.scale[1] * vertical / (depth * 2);
-      const limitX = 1 - halfWidth - marginX, limitY = 1 - halfHeight - marginY;
-      if (limitX < 0 || limitY < 0 || Math.abs(sx) >= 1 + halfWidth || Math.abs(sy) >= 1 + halfHeight) continue;
+      // Preserve each nameplate's aspect while bounding its projected
+      // height. Near settlements should not grow over a neighbouring gate.
+      const shape = landmark.shape ??= sprite.scale[0] / sprite.scale[1];
+      const natural = 51 * .026 * vertical / (depth * dy);
+      const size = Math.min(34, safe.width * .44 / shape, Math.max(23, natural));
+      const scale = size * depth * dy / vertical;
+      sprite.setScale(shape * scale, scale, 1);
+      const halfWidth = shape * scale * horizontal / (depth * 2);
+      const halfHeight = scale * vertical / (depth * 2);
+      if (Math.abs(sx) >= 1 + halfWidth || Math.abs(sy) >= 1 + halfHeight) continue;
 
-      // Keep partially visible names readable. Move in the camera plane so their size stays the same.
-      const clampedX = Math.max(-limitX, Math.min(limitX, sx));
-      const clampedY = Math.max(-limitY, Math.min(limitY, sy));
+      // Keep partially visible names readable without changing their world
+      // entrance. The same camera-plane adjustment feeds rendering and hits.
+      const clampedX = Math.max(left + halfWidth, Math.min(rightEdge - halfWidth, sx));
+      const clearY = clearLandmarkY(clampedX,sy,halfWidth,halfHeight,heroX,feet,head,radius);
+      const sideGap = Math.min(clampedX - left, rightEdge - clampedX) - halfWidth;
+      const corner = uiGame ? Math.max(0, Math.min(1, (162 - sideGap / dx) / 18)) : 0;
+      const ceiling = top - corner * 48 * dy;
+      const clampedY = Math.max(bottom + halfHeight, Math.min(ceiling - halfHeight, clearY));
       const right = (clampedX - sx) * depth / horizontal;
       const up = (clampedY - sy) * depth / vertical;
       sprite.setPosition(anchor[0] + view[0] * right + view[1] * up,
@@ -233,13 +324,14 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
 
   function update({ x, y, direction, moving, elapsedMs, sailing, opacity = 1 }) {
     if (!visible || lost || disposed) return;
+    if (focusLayer) updateCameraFocus();
     canvas.style.opacity = opacity;
     const bounds = overlay.getBoundingClientRect();
     // A taller view changes the camera aspect while keeping the landscape pixel budget.
     const aspect = Math.max(1, bounds.width) / Math.max(1, bounds.height);
     const pixelScale = aspect < 1.6 ? Math.sqrt(aspect / (16 / 9)) : 1;
     const phone = phoneSceneRatio(bounds.width, bounds.height);
-    const ratio = phone || Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * pixelScale;
+    const ratio = phone || Math.max(1, Math.min(2, window.devicePixelRatio || 1) * pixelScale);
     const nextWidth = Math.max(1, Math.round(bounds.width * ratio));
     const nextHeight = Math.max(1, Math.round(bounds.height * ratio));
     if (nextWidth !== width || nextHeight !== height) {
@@ -247,9 +339,6 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
       height = nextHeight;
       renderer.setSize(width, height);
       canvas.dataset.renderSize = width + 'x' + height;
-      camera.aspect = phone ? aspect : width / height;
-      camera.fov = aspect < 1.6 ? 2 * Math.atan(Math.tan(39 * Math.PI / 360) * (16 / 9) / camera.aspect) * 180 / Math.PI : 39;
-      camera.updateProjectionMatrix();
     } else if (elapsedMs - lastDraw < 30) {
       // Use otherwise idle display ticks to prepare the next strip in small slices.
       terrain.pump();
@@ -260,12 +349,17 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     trackChunks(x, y);
     positionSun(x, y);
     const heightAtHero = data.heightAt(x, y);
-    const target = distant ? 1.42 : 1;
-    range = reducedMotion.matches ? target : range + (target - range) * .19;
-    camera.setPosition(x + 11.2 * range, heightAtHero + 13.7 * range, y + 16.3 * range)
-      .lookAt(x - 1.1 * range, heightAtHero + .58, y - 1.35 * range);
+    const time = reducedMotion.matches ? 0 : elapsedMs / 1000;
+    const focus = motion.sample(x, heightAtHero, y, elapsedMs, reducedMotion.matches);
+    const { range } = focus;
+    placeWorldCamera(camera, focus, aspect);
+    regions.reveal(camera);
+    canvas.dataset.regionCount = String(regions.drawn);
+    canvas.dataset.lodInstances = regions.levels.join(',');
+    canvas.dataset.setupSteps = String(regions.periods);
+    skies.place(camera, focus.x, focus.height, focus.z, range, time);
     const deck = vessel.update({ x, y, yWorld: heightAtHero, direction, sailing: Boolean(sailing), moving, elapsedMs });
-    hero.setPosition(...(deck ?? [x, heightAtHero + .025, y])).setScale(deck ? .98 : 1.61)
+    hero.setPosition(...(deck ?? [x, heightAtHero + .025, y])).setScale(deck ? .98 : 1.19 + .19 * Math.max(0,range - 1))
       .setRotation(0, worldHeadings[direction] ?? 0, 0);
     const clip = moving && !sailing ? 'walk' : 'idle';
     const action = actions.get(clip) ?? actions.get('idle');
@@ -275,27 +369,34 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
     }
     mixer.update(delta);
     placeLandmarks(x, y, bounds.width, bounds.height);
-    const time = reducedMotion.matches ? 0 : elapsedMs / 1000;
     // Dense phones keep the same direct program and framebuffer when
     // zooming. Blend the height haze with the camera's travel instead of
     // allocating a second full-screen post chain on the first tap.
     haze[0] = x;
     haze[1] = y;
-    haze[3] = phone ? (range - 1) * .15 : 0;
+    const farBlend = Math.max(0, (range - 1) / (worldCameraStops.far - 1));
+    haze[3] = phone ? farBlend * .063 : 0;
     terrain.tick(time, haze);
-    scenery.tick(time, haze);
+    garden.update(x,y,range,time,Boolean(sailing),reducedMotion.matches);
+    life.update(x,y,range,time,Boolean(sailing),reducedMotion.matches);
+    scenery.tick(time, haze, hero.position[1], camera);
     const post = renderer.postProcess;
-    post.enabled = distant && !phone;
+    post.enabled = farBlend > .01 && !phone;
     post.custom = post.enabled ? overviewMist.post : undefined;
-    scene.fog = distant ? overviewFog : nearFog;
-    if (post.enabled) overviewMist.update(camera);
+    nearFog.near = worldMist.near + 12 * farBlend;
+    if (post.enabled) {
+      overviewMist.fogDensity = .004 * farBlend;
+      overviewMist.update(camera);
+    }
     renderer.render(scene, camera);
-    terrain.prefetch(x, y);
-    canvas.dataset.haze = distant ? 'height' : 'linear';
+    regions.stage(terrain.prefetch(x, y));
+    canvas.dataset.prefetched = String(regions.prepared);
+    canvas.dataset.haze = farBlend > .01 ? 'height' : 'linear';
     canvas.dataset.sceneReady = 'true';
     canvas.dataset.sailing = String(Boolean(sailing));
     canvas.dataset.wake = String(vessel.wake.visible);
-    canvas.dataset.cameraRange = distant ? 'far' : 'near';
+    canvas.dataset.cameraRange = range > 1.21 ? 'far' : range < .835 ? 'near' : 'middle';
+    canvas.dataset.cameraDistance = range.toFixed(4);
     canvas.dataset.cameraPose = [...camera.position, ...camera.quaternion].join(',');
     canvas.dataset.projectionMatrix = Array.from(camera.projectionMatrix).join(',');
     canvas.dataset.viewProjection = Array.from(camera.viewProjectionMatrix).join(',');
@@ -331,39 +432,34 @@ export async function createNativeWorldView(viewport, overlay, { world, places, 
 
   function projectTile(x, y) {
     if (!visible || disposed || lost) return;
-    const point = [x, data.heightAt(x, y) + .065, y];
-    vec3TransformMat4(cameraSpace, point, camera.viewMatrix);
-    if (-cameraSpace[2] <= camera.near) return;
-    camera.worldToScreenPoint(projected, point);
-    if (projected[2] < -1 || projected[2] > 1) return;
-    return [(projected[0] + 1) / 2, (1 - projected[1]) / 2];
+    return projectWorldTile(camera, projected, x, data.heightAt(x, y), y);
   }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
 
-    canvas.remove();
-    overview?.close();
-    for (const entry of chunks.values()) removeChunk(entry);
-    chunks.clear();
-    for (const { sprite } of landmarks) if (sprite) { sprite.material.map.dispose(); sprite.material.dispose(); }
-    terrain.dispose();
-    scenery.dispose();
-    vessel.dispose();
-    for (const asset of assets) asset.dispose();
-    renderer?.dispose();
+
+    for (const { sprite } of landmarks) if (sprite) {
+      own(sprite.material);
+      own(sprite.material.map);
+    }
+    release();
   }
 
-  try {
-    renderer = createWorldRenderer({ canvas, shadowAtlasSize: 4096, toneMapping: 'none',
-      onContextLost() { lost = true; }, onContextRestored() { lost = false; } });
-    viewport.insertBefore(canvas, overlay);
-    installOverview();
-  } catch (error) {
-    dispose();
-    throw error;
-  }
-  return { update, pick, projectTile, propSlots: [], dispose,
-    setVisible(value) { visible = value; canvas.hidden = !value; if (value) overview?.show(); else overview?.hide(); } };
+  renderer = createWorldRenderer({ canvas, shadowAtlasSize: 4096, toneMapping: 'none',
+    onContextLost() { lost = true; cameraInput?.reset(); }, onContextRestored() { lost = false; } });
+  // Dispose GPU resources after the last shared geometry and texture.
+  cleanup.unshift(() => renderer.dispose());
+  cleanup.push(() => overview?.close(), () => canvas.remove(), () => cameraInput?.dispose());
+  viewport.insertBefore(canvas, overlay);
+  installOverview();
+  return { update, pick, projectTile, propSlots: [], dispose, prepareFirstFrame,
+    setVisible(value) {
+      visible = value;
+      canvas.hidden = !value;
+      if (value) overview?.show();
+      else { cameraInput?.reset(); overview?.hide(); }
+    }
+  };
 }

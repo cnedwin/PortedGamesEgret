@@ -28,7 +28,7 @@ export function createTerrainStream(edge, paint, rowsPerStep = 48) {
     // The game may now own the array through a Texture3D. Never clear its contents.
     dispose() {},
   });
-  let previousX, previousY, column, row, dx, dy;
+  let previousX, previousY, column, row, dx, dy, incoming = [];
   function approach(position, previous, cell, direction) {
     const offset = position - cell * chunkSize;
     // Spawning near an edge leaves too little travel time for the first strip.
@@ -50,8 +50,10 @@ export function createTerrainStream(edge, paint, rowsPerStep = 48) {
         dx = nextX;
         dy = nextY;
         const regions = [];
+        incoming = [];
         const add = (a, b) => {
           const id = key(a, b);
+          incoming.push({id,i:a,j:b});
           if (!recent.has(id)) regions.push({ id, x: (a + .5) * chunkSize, z: (b + .5) * chunkSize, bytes });
         };
         const side = i + (dx > 0 ? 2 : -3), end = j + (dy > 0 ? 2 : -3);
@@ -63,6 +65,7 @@ export function createTerrainStream(edge, paint, rowsPerStep = 48) {
         stream.focus(regions, { x, z: y });
       }
       if (dx || dy) stream.pump();
+      return incoming;
     },
     // Do not refocus before the next draw consumes its prepared strip. A
     // movement tick can cross the boundary in between two 30 Hz renders.

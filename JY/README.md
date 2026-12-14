@@ -1,10 +1,22 @@
-# JY · 金庸群侠传致敬 Demo
+# JY · 江湖侠客梦 · A Wuxia Dream
 
 ## 简介 · Introduction
 
 JY 是基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild)独立开发的武侠网页游戏 Demo，向《金庸群侠传》、智冠公司和金庸先生致敬。游戏包含地图探索、剧情对白、队友招募、经典回合制战斗和浏览器存档。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/)
 
 JY is an independently developed wuxia browser game demo built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild). It pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. The game features exploration, story dialogue, companion recruitment, classic turn-based combat, and browser saves. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/)
+
+## 江湖群像 · Cast gallery
+
+[近看角色与动作](https://cnedwin.github.io/PortedGamesEgret/JY/cast.html) · [Explore the cast in English](https://cnedwin.github.io/PortedGamesEgret/JY/cast.html?lang=en)
+
+选择人物或异兽，拖动模型转身，用双指或滚轮拉近。切换动作后可以暂停，拖动时间条查看起手、命中和收势。群像页直接使用游戏里的模型和动作，不下载剧情数据包，也不读写游戏存档。部分场景共用同一人物的造型。
+
+Choose a figure or creature, drag to turn and pinch or scroll to zoom. Pause a motion and scrub to compare anticipation, contact and recovery. The gallery uses the same models and clips as the game. It runs without the story archive and leaves game saves alone. Some scene entries share a character design.
+
+本次改版保留原有角色默认名、事件、战斗规则、存档格式和 `JY/` 地址。重做的角色使用蒙皮与骨骼动画。客栈座位、世界地图标注和战斗选格仍按原地图交互。招式从聚气到命中分段绘制，开启系统的减少动态效果可简化表现。首次操作后才启用音频，音乐与音效共用一个输出。
+
+The original default names, events, combat rules, save format and `JY/` address carry over. A skinned cast moves through the same inn seats, map entrances and tactical grid. Skill effects follow the cast and impact phases and respect reduced motion. Audio starts on interaction and shares an output between music and effects.
 
 ## 浏览器完整版 · Full browser game
 
@@ -14,13 +26,39 @@ Use HTTPS or localhost. The native preparation screen offers settings and help w
 
 [原项目的 4in1 资源说明 · Original 4in1 resource information](https://github.com/scarsty/kys-cpp#readme)
 
+## 取名与天赋 · Character creation
+
+点击姓名可以改名。根骨、武学、医毒三栏同时显示 13 项数值。选「重擲天賦」会整组重掷，保留姓名。资质、生命成长和内力性质也会变化，建角时隐藏。可以直接选第一组，也可反复重掷。「還原」可撤销最近一次重掷。无需分配点数。
+
+选「踏入江湖」才会写入自动存档。返回不会替换原来的角色。写入失败时可以原样重试。若浏览器在启动时无法读取存档库，临时进度只在当前页面保留，离开页面会丢失。旧版正常存档仍能继续游戏。
+
+Select the name to edit it. Compare thirteen visible values across Vitals, Martial arts and Medicine. Reroll replaces all traits together, including hidden aptitude, health growth and energy type. Your name stays in place. Accept the first result, roll again or undo the last roll. There are no points to distribute.
+
+Set out commits the automatic save. Back leaves the previous character intact. If a write fails, retry with the same draft. When the save store is unavailable at startup, temporary progress lasts only until the page closes or reloads. Compatible older records still work.
+
 ## 探索与操作 · Travel and controls
 
-- 标题左侧开始或继续旅程，读档、设定和指南独立排列。横屏时按住左下罗盘的箭头移动，也可直接点地面寻路。右下方可对话、开行囊或呼出江湖选单。
+- 标题左侧开始或继续旅程，读档、设定和指南独立排列。拖动左下摇杆移动和连续转向，松开即停。也可点地面寻路。右下方可对话、开行囊或呼出江湖选单。
 - 在对白里点「回看」翻阅手卷。在江湖行囊里点选物品查看说明，再点同一件或按「使用」。战斗道具仍可直接选择。
 - 触屏战斗只有一个可走格时会自动预览该格，按确认才会移动。取消可重新选指令。
 
-Hold an arrow on the compass to walk or tap terrain to navigate. The lower-right controls open dialogue, the inventory and the travel menu. Review past lines on the scroll. Tap an inventory item once to inspect it, then tap it again or press Use. In battle, item selection stays immediate. A sole legal movement tile previews automatically and still needs confirmation.
+Drag the stick to steer, release to stop or tap terrain to navigate. The lower-right controls open dialogue, the inventory and the travel menu. Review past lines on the scroll. Tap an inventory item once to inspect it, then tap it again or press Use. In battle, item selection stays immediate. A sole legal movement tile previews automatically and still needs confirmation.
+
+### 看路与行船 · Camera and sailing
+
+在 3D 大地图上，用滚轮或双指张合连续缩放。按「拉近鏡頭」「還原鏡頭」「拉遠鏡頭」切换近、中、远三档。游戏画面获得焦点后也可按 `+`、`0`、`-`。各档朝向相同。拉远看岸线和城镇，拉近再点地面或地名。被山坡挡住的地面请换个位置再点。
+
+在原有可通航水域，主角自动改乘带白鹭帆标的木船。回到陆地后继续步行。摇杆和点地寻路都可用于行船。开启系统的「减少动态效果」可取消镜头跟随的缓动，并简化帆布、草木和室内光尘的动画。
+
+Use the wheel or pinch on the 3D world map for continuous zoom. Choose Closer view, Reset view or Wider view, or focus the game and press `+`, `0` or `-`. All three distances keep the same bearing. Pull back to find a town or shore, then move closer to tap terrain or a place name. Reposition if a ridge hides the destination.
+
+The traveller boards a wooden boat with the Egret sail mark on navigable water and disembarks on land. Steer or tap a destination as on foot. The system’s reduced motion setting removes camera easing and reduces movement in the sail, vegetation and shafts of light.
+
+### 室内与预览 · Interiors and previews
+
+小虾米居的窗格光照在笔墨和半展开的画卷旁。河洛客栈里，沿地毯经过蒸笼和食客，酒旗下面就是账台。两地都能看清桌面，走出屋子时镜头会退回原位。可从试玩入口加上查询参数，分别看 [小虾米居](https://cnedwin.github.io/PortedGamesEgret/JY/?preview=home)、[河洛客栈](https://cnedwin.github.io/PortedGamesEgret/JY/?preview=heluo)、[高昇客栈](https://cnedwin.github.io/PortedGamesEgret/JY/?preview=inn) 和 [海岸](https://cnedwin.github.io/PortedGamesEgret/JY/?preview=coast)。预览存档与正常旅程分开。`?world=2d` 可切换到等距大地图。
+
+Look for the brush and half-open scroll in the study. Follow the runner past the steaming baskets at Heluo Inn to the ledger below the wine flag. The camera moves closer indoors and returns to its outdoor distance as you leave. Try [Home](https://cnedwin.github.io/PortedGamesEgret/JY/?preview=home&lang=en), [Heluo Inn](https://cnedwin.github.io/PortedGamesEgret/JY/?preview=heluo&lang=en), [Gaosheng Inn](https://cnedwin.github.io/PortedGamesEgret/JY/?preview=inn&lang=en) or [the coast](https://cnedwin.github.io/PortedGamesEgret/JY/?preview=coast&lang=en). Preview saves are separate from ordinary journeys. Use `?world=2d` for the isometric world map.
 
 ## 运行与开发 · Run and develop
 
@@ -71,8 +109,14 @@ Open the local URL printed in the terminal. Continue with the same browser and U
 
 ### 测试 · Tests
 
+从仓库根目录执行下列命令。第三条从本地 Git 历史加载对照版本，需保留 `f35ed3d0`。两次输出中的 `counts` 和 `signatures` 应一致。浏览器验收和限制见 [QUALITY.md](QUALITY.md)。
+
+Run from the repository root. The third command needs commit `f35ed3d0` in local Git history. Compare the two reports’ `counts` and `signatures`. See [QUALITY.md](QUALITY.md) for browser checks and scope.
+
 ```sh
-node --test
+node --test --test-concurrency=2 JY/test/*.test.mjs
+node JY/tools/verify-world-preservation.mjs
+node JY/tools/verify-world-preservation.mjs --original
 ```
 
 ## 资源与版权 · Assets and credits
@@ -91,7 +135,8 @@ Set out from the village, walk the world map and its places, talk to people, fol
 
 | 操作 · Action | 键盘 · Keyboard | 触屏和鼠标 · Touch and mouse | 手柄 · Gamepad |
 |---|---|---|---|
-| 行走 · Walk | 方向键 / WASD · arrows or WASD | 点地面或地标寻路，点另一处改道 · tap the ground or a landmark; tap again to reroute | 十字键 · d-pad |
+| 行走 · Walk | 方向键 / WASD · arrows or WASD | 拖动摇杆或点地面寻路，点另一处改道 · drag the stick or tap terrain to travel, then tap again to reroute | 十字键 · d-pad |
+| 大地图镜头 · World camera | `+` 拉近、`0` 还原、`-` 拉远 · closer, reset, wider | 滚轮、双指缩放或三档按钮 · wheel, pinch or three on-screen controls | |
 | 交谈、确认 · Talk, confirm | Enter / Space | 点人物或按钮 · tap | A |
 | 菜单 · Menu | Esc（B 直接打开物品） · Esc (B opens the items) | 菜单按钮 · menu button | B / Start |
 | 战斗：移动、武学、状态 · Battle: move, martial art, status | M、I、V | 点高亮格预览，再按「确定」 · tap a highlighted tile to preview, then confirm | 按键映射见 `web/jyx2/ui/native/input-mapping.mjs` · see the native mapping |
@@ -135,6 +180,9 @@ PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标�
 | `renderer.prepareGeometries` | 已存在真实网格分批上传，不上传程序预热替身几何 · sliced preparation of unique real geometries | [web/jyx2/scene/prepare-battle-resources.mjs](web/jyx2/scene/prepare-battle-resources.mjs) |
 | `createTextTable` / `pickLanguage` | 程序生成的运行时界面文字，资料原文不变 · generated runtime interface copy without rewriting source data | [web/jyx2/ui/native/runtime-words.mjs](web/jyx2/ui/native/runtime-words.mjs) |
 ## 已验证 · Verified
+
+- 2026-12-15 · Egret 7.2.5 · 305 项 Node 测试通过。核对大地图十组签名、开场到出门、训练战、存档恢复和重载。详见 [验收记录](QUALITY.md) 和 [场景来源](web/jyx2/scene/WORLD-SOURCE.md)。
+- 2026-12-15 · Egret 7.2.5 · 305 Node tests passed. Checks cover ten map signatures, opening through departure, training, save recovery and reload. See [acceptance evidence](QUALITY.md) and [scene sources](web/jyx2/scene/WORLD-SOURCE.md).
 
 - 2026-11-29：最终第五批 Windows Edge 158 RTX 5090 Laptop **683/683** 具名检查（原 691、692 战斗48、四类手动指令、原有自动战斗结束、胜利奖励与自动存档刷新）；Fold7 SM-F966U1 外屏实机在真实测试存档上完成同一战场的四类手动指令、原有自动战斗结束、胜利领奖及刷新 revision4。屏幕九配置标题零错误/警告，实际战斗五尺寸保留同一宿主。Native renderer fixture jointly verifies fixed glyphs and preparation; see QUALITY for measured results and untested cases. · Final hardware desktop and physical Fold7 native controls and victory/reload; these were not all-manual victories or complete-campaign runs.
 

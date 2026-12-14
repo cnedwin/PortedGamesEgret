@@ -4,6 +4,10 @@ import {
   createStandardMaterial3D, mat4Compose, mat4Multiply,
 } from '@egret/engine/world3d';
 import { loadGltfFromUrl3D, loadTexture3D } from '@egret/engine/webgl2/world3d';
+import { createDetailBatch, wallFrame, releaseBatch } from './dream-craft.mjs';
+import { createCourtIdentity } from './court-identity.mjs';
+import { panelBay, makeRoofStrip } from './dream-courtyard.mjs';
+import { createDrift } from './dream-drift.mjs';
 import { plantWindVertex } from './native-plant-wind.mjs';
 import { createNativeSubmapTerrain, submapElevation as elevation, submapPicture as picture, submapVariation as variation } from './native-submap-terrain.mjs';
 import { submapBuildingKind, submapDecorationKind, submapEarthKind, submapWallAxis } from './submap-layout.mjs';
@@ -19,7 +23,7 @@ const plantModel = {
   palm: ['palm', 2.1, 2.8, 2.1], 'bare-tree': ['bare', 1.45, 2.15, 1.45],
 };
 const furnitureModel = {
-  seat: ['stool', .68, .61, .68], table: ['table', 1.22, .87, 1.08], bed: ['bed', 1.38, 1.05, 1.86],
+  seat: ['stool', .65, 1.02, .65], table: ['table', 1.22, .87, 1.08], bed: ['bed', 1.38, 1.05, 1.86],
   cabinet: ['cabinet', .95, 1.40, .64], counter: ['counter', 1.24, 1.02, .72],
   barrel: ['barrel', .65, .70, .67], jar: ['jar', .57, .63, .57], crate: ['chest', .79, .59, .72],
   rock: ['stone', .82, .71, .78], pillar: ['post', .40, 2.20, .40],
@@ -73,7 +77,7 @@ export async function loadNativeSubmapScenery(map, options = {}) {
   }
 }
 
-function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
+export function createNativeSubmapScenery(kits, textures, { sprite, storyTile } = {}) {
   const root = new Object3D();
   const terrain = createNativeSubmapTerrain(textures);
   const floor = root.addChild(terrain.root);
@@ -93,6 +97,7 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const matrix = new Float32Array(16), position = new Float32Array(16), origin = new Float32Array(16);
   const tint = new Float32Array(3);
+  let fittings, drift;
   let map, snapshot, cave, modeled, retained, omitted, maskCells, floorCells, vegetationInstances;
   let disposed = false, layoutRevision = 0;
 
@@ -107,7 +112,17 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
     templates.set(name, { parts, dimensions, offset: [-(low[0] + high[0]) / 2, -low[1], -(low[2] + high[2]) / 2] });
   }
 
-  for (const asset of kits) for (const node of asset.scene.children) register(node.name, node);
+  // The kit contains both Y-up and Z-up exports. Correct each source
+  // basis before fitting it to its existing footprint. A door's long
+  // horizontal edge is local Y, while the table's vertical edge is Z.
+  const upright = new Set(['stool','table','desk','post','counter','jar','barrel','chest']);
+  for (const asset of kits) for (const node of asset.scene.children) {
+    if (upright.has(node.name)) node.setRotation(-turn,0,0);
+    if (node.name==='wood-door' || node.name==='wall-bamboo') {
+      node.setRotation(0,turn,0).rotateOnAxis([1,0,0],-turn);
+    }
+    register(node.name,node);
+  }
   for (const [name, geometry, map, color] of [
     ['brick', box, textures.paving, 0xbb8070], ['plaster', box, undefined, 0xd5ccb0],
     ['masonry', box, textures.paving, 0xaeb1a8], ['cave-rock', caveRock, textures.rock, 0xb9ada1],
@@ -119,6 +134,12 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
     const material = createStandardMaterial3D({ color, map, roughness: .88 });
     owned.push(material);
     register(name, new Mesh3D(geometry, material));
+  }
+
+  for (const snow of [true,false]) {
+    const strip = makeRoofStrip(snow);
+    register(snow ? 'frosted-ridge' : 'ridge',strip);
+    owned.push(strip.geometry,strip.material);
   }
 
   function plantMaterial(name, source, worldHeight) {
@@ -152,6 +173,10 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
   }
 
   function clearDecor() {
+    if (fittings) releaseBatch(fittings);
+    fittings = undefined;
+    drift?.dispose();
+    drift = undefined;
     blockers.removeChildren();
     for (const child of [...decor.children]) if (child !== blockers) child.removeFromParent();
     for (const batch of spriteBatches.values()) batch.dispose();
@@ -160,7 +185,7 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
 
   function setMap(next) {
     const same = snapshot && next.width === map.width && next.height === map.height
-      && next.name === map.name && next.blendOutdoorGround === map.blendOutdoorGround
+      && next.id === map.id && next.name === map.name && next.blendOutdoorGround === map.blendOutdoorGround
       && structural.every(key => next.layers[key].every((value, i) => value === snapshot[key][i]));
     map = next;
     if (same) return;
@@ -171,6 +196,9 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
     cave = /洞|地道|地牢|迷宮|聖堂|古墓/.test(map.name);
     const tileAt = (x, y) => x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
     const walls = Array.from(layers.building, raw => submapBuildingKind(picture(raw)));
+    const details = createDetailBatch();
+    const court = createCourtIdentity(map, details);
+    const snow = layers.earth.some(id => picture(id)===471);
     const tiles = new Map(), coverage = new Map(), placements = new Map();
 
     function addFloor(kind, x, y, yWorld, id) {
@@ -222,8 +250,25 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
       if (across && along && kind !== 'door' && kind !== 'gate' && kind !== 'fence') {
         place('wood-block', x, y, yWorld, depth + .03, h + .07, depth + .03);
       }
+      if (kind==='gate' || kind==='door') {
+        const frame = wallFrame(details,x,yWorld,y,Boolean(angle));
+        for (const side of [-1,1]) {
+          frame.beam(side*.45,.01,0,.092,h+.04,depth+.055,0x7a3d27,0x321714);
+          frame.beam(side*.45,.07,0,.133,.17,depth+.098,0x666754);
+        }
+        frame.beam(0,h-.069,0,1.06,.133,depth+.08,0x80472f,0x351e18);
+        for (const side of [-1,1]) {
+          frame.panel(side*.197,.071,depth*.5+.011,.368,h*.413,0x49221e,0x8e4428);
+          frame.panel(side*.197,.125,depth*.5+.017,.282,h*.35,0x7c3924,0x673326);
+          frame.beam(side*.074,h*.44,depth*.5+.015,.061,.112,.04,0xdaa553);
+        }
+      }
       if (kind === 'plaster-wall' || kind === 'brick-wall') {
         place('clay-roof', x, y, yWorld + h, 1.035, .13, depth + .14, angle);
+        place(snow ? 'frosted-ridge' : 'ridge', x,y,yWorld+h+.043,1.001,.298,depth+.357,angle);
+        const post = (angle ? y : x)%4;
+        const style = post===0 ? 'lantern' : post===2 && !(along && across) ? 'window' : 'plain';
+        panelBay(details,wallFrame(details,x,yWorld,y,Boolean(angle)),h,1,depth/2,style);
       }
       return true;
     }
@@ -261,6 +306,11 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
         converted = place(name, x, y, yWorld, w * size, h * size, d * size, random * 6.283, color);
       } else if (furniture) {
         converted = place(furniture[0], x, y, yWorld, ...furniture.slice(1), angle);
+        if (converted && kind === 'table') {
+          const top = yWorld + furniture[2];
+          const dressed = rank === 1 && court?.table(x, y, top, angle);
+          if (!dressed && random > .66) details.tea(x, top + .002, y);
+        }
       } else if (wallModel[kind]) {
         converted = addWall(kind, id, x, y, yWorld);
       } else if (kind === 'iron-bars' || kind === 'iron-door') {
@@ -310,7 +360,17 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
       if (decoration > 0) addObject(submapDecorationKind(decoration), decoration, x, y, elevation(layers.decorationHeight[index]), 4);
     }
 
+    court?.finish(placements);
     terrain.build(map, tiles, coverage, cave);
+    if (!details.empty) fittings = decor.addChild(details.finish('Courtyard fittings'));
+    if (!cave && (coverage.get('snow')>480 || coverage.get('grass')>480)) {
+      drift = createDrift(map,snow,(x,y) => {
+        const i=tileAt(x,y);
+        return layers.earth[i]>0 && !layers.building[i]
+          && submapEarthKind(picture(layers.earth[i]))===(snow?'snow':'grass');
+      },heightAt);
+      if (drift) decor.addChild(drift.mesh);
+    }
     for (const [name, entries] of placements) {
       const { parts, dimensions, offset } = templates.get(name);
       const parent = blocking.has(name) ? blockers : decor;
@@ -320,6 +380,9 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
         const material = plantMaterial(name, source, entries[0].h);
         const batch = parent.addChild(new InstancedMesh3D(source.geometry, material, entries.length));
         batch.name = name;
+        if (name === 'ridge' || name === 'frosted-ridge') {
+          batch.castShadow = batch.pickable = false;
+        }
         for (const [i, item] of entries.entries()) {
           const { x, y, yWorld, w, h, d, angle, color } = item;
           mat4Compose(position, [x, yWorld, y], [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)],
@@ -346,6 +409,8 @@ function createNativeSubmapScenery(kits, textures, { sprite, storyTile }) {
     get vegetationInstances() { return vegetationInstances; },
     get windActive() { return vegetationInstances > 0 && !reducedMotion.matches; },
     updateWind(elapsedMs) {
+      drift?.update(elapsedMs*.001,reducedMotion.matches);
+      terrain.tick(reducedMotion.matches ? 0 : elapsedMs*.001);
       const time = (elapsedMs % 120000) / 1000;
       const enabled = Number(!reducedMotion.matches);
       for (const materials of wind.values()) for (const material of [materials].flat()) {

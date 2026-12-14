@@ -30,11 +30,11 @@ A portrait 3D adventure in ink and colour, built with Egret 7.2.5. Join book res
 
 An original browser action RPG inspired by *Investiture of the Gods*, built with native Egret 2D. Choose a shield-bearing Vanguard, a Ritualist, or a Ranger. Fight from the Qishan Trail through Bronze Pass and Danxia Ford to Chaoge's outer city. Earn rare loot in battle, buy basic supplies as you level, and forge old equipment into gear with random bonuses. Supports desktop, touch, and local browser saves. [Play online](https://cnedwin.github.io/PortedGamesEgret/FengshenChronicle/) · [Guide](FengshenChronicle/README.md)
 
-## JY · 金庸群侠传致敬 Demo
+## JY · 江湖侠客梦 · A Wuxia Dream
 
-武侠角色扮演 Demo。白鹭原生界面把青绿山水和朱漆云纹铺进江湖。按住罗盘行走，翻阅手卷回看对白，点开行囊查看物品图鉴。从小虾米居走入江湖，拉远镜头寻路，在客栈招募同伴，预览移动和武学消耗后再出招。作品向《金庸群侠传》、智冠公司与金庸先生致敬。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/) · [完整版使用说明](JY/README.md)
+武侠角色扮演 Demo。白鹭原生界面把青绿山水和朱漆云纹铺进江湖。按住罗盘行走，翻阅手卷回看对白，点开行囊查看物品图鉴。从小虾米居走入江湖，拉远镜头寻路，在客栈招募同伴，预览移动和武学消耗后再出招。作品向《金庸群侠传》、智冠公司与金庸先生致敬。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/) · [江湖群像](https://cnedwin.github.io/PortedGamesEgret/JY/cast.html) · [完整版使用说明](JY/README.md)
 
-A wuxia RPG with native Egret controls over painted landscapes. Walk with the compass, unroll the dialogue journal and inspect illustrated inventory items. Leave Xiaoxiami’s house, zoom out to plan your route, recruit companions and preview movement and skill costs before committing to a turn. This demo pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/) · [Full game guide](JY/README.md)
+A wuxia RPG with native Egret controls over painted landscapes. Walk with the compass, unroll the dialogue journal and inspect illustrated inventory items. Leave Xiaoxiami’s house, zoom out to plan your route, recruit companions and preview movement and skill costs before committing to a turn. This demo pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/) · [Cast gallery](https://cnedwin.github.io/PortedGamesEgret/JY/cast.html?lang=en) · [Full game guide](JY/README.md)
 
 打开试玩页即可进入经典回合制完整版，首次启动自动加载已获授权的原版运行数据。
 

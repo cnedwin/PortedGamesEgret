@@ -26,3 +26,24 @@ test('HUD updates only changes, uses engine state bindings, and abort closes nat
  hud.setBattleMode(false); assert.equal(binding['scene-card'].visible(),true); assert.equal(binding['context-card'].visible(),true);
  hud.notice.hidden=true; assert.equal(binding['notice-card'].visible(),false); cancel.abort(); assert.equal(calls.at(-1),'close');
 });
+
+test('travel fades its tutorial after moving and hides routine tile diagnostics and dialogue overlays',()=>{
+ let bind;
+ const game={show(description,options){bind=options.bind;return {refresh(){},close(){}}}};
+ const hud=createMapHud(game,{initial:{sceneName:'古道',hint:'點選地圖尋路，或使用方向鍵移動',coordinates:'格点 7 · 4',marker:'经过事件 10'}});
+ assert.equal(bind.coordinates.visible(),false);
+ assert.equal(bind['scene-event'].visible(),false);
+ assert.equal(bind['scene-hint'].text(),'拖動搖桿 · 輕點尋路');
+ assert.equal(bind['context-card'].visible(),true);
+ hud.coordinates.textContent='格点 7 · 5';
+ assert.equal(bind['context-card'].visible(),false);
+ hud.hint.textContent='無法通行 · 8, 5';
+ assert.equal(bind['scene-hint'].text(),'此路不通');
+ assert.equal(bind['context-card'].visible(),true);
+ hud.setCovered(true);
+ assert.equal(bind['scene-card'].visible(),false);
+ assert.equal(bind['context-card'].visible(),false);
+ hud.setCovered(false);
+ assert.equal(bind['scene-card'].visible(),true);
+ hud.close();
+});

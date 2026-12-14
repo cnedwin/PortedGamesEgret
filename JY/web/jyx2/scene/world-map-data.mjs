@@ -70,17 +70,32 @@ export function createWorldPathPixels(data) {
   context.lineWidth = 1.75;
   context.lineCap = 'round';
   context.beginPath();
+  // Only the paint mask rounds a turn. Join the centre of each edge,
+  // leaving junctions and dead ends on the actual route centreline.
+  const directions = [[1,0],[0,1],[1,1],[-1,1],[-1,0],[0,-1],[-1,-1],[1,-1]];
+  const neighbours = [];
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!routes[y * width + x]) continue;
     const px = (x + .5) * density, py = (y + .5) * density;
-    context.moveTo(px - .15, py);
-    context.lineTo(px + .15, py);
-    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+    neighbours.length = 0;
+    for (const axis of directions) {
+      const [dx,dy] = axis;
       const nx = x + dx, ny = y + dy;
-      if (nx < 0 || nx >= width || ny >= height || !routes[ny * width + nx]) continue;
+      if (nx < 0 || nx >= width || ny < 0 || ny >= height || !routes[ny * width + nx]) continue;
       if (dx && dy && (routes[y * width + nx] || routes[ny * width + x])) continue;
-      context.moveTo(px, py);
-      context.lineTo(px + dx * density, py + dy * density);
+      neighbours.push(axis);
+    }
+    if (neighbours.length === 2) {
+      const [[ax,ay],[bx,by]] = neighbours;
+      context.moveTo(px + ax * 2, py + ay * 2);
+      context.quadraticCurveTo(px, py, px + bx * 2, py + by * 2);
+    } else {
+      context.moveTo(px - .15, py);
+      context.lineTo(px + .15, py);
+      for (const [dx, dy] of neighbours) {
+        context.moveTo(px, py);
+        context.lineTo(px + dx * 2, py + dy * 2);
+      }
     }
   }
   context.stroke();

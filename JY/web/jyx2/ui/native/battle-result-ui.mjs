@@ -1,13 +1,15 @@
 // Generic native encounter result. The game computes settlement, rewards,
 // progression and persistence; this adapter displays its supplied copy only.
 import {createUiScreenStack} from '@egret/engine/ui';
-import {palette as C,skin,metrics,displayFont} from './theme.mjs';
+import {skin,metrics,displayFont} from './theme.mjs';
+import {battleInk as C} from './battle-ink.mjs';
 import {battleWords,finishBattlePaper} from './battle-ui.mjs';
 
 const string=value=>value===undefined||value===null?'':String(value);
 function linesOf(text,width=16.5){
   const lines=[];
   for(const source of string(text).split(/\r?\n/u)){
+    const first=lines.length;
     let line='',units=0;
     const tokens=source.match(/[a-z0-9][a-z0-9'_-]*|\p{Script=Han}{2,8}(?=[;:,.!?])|\s+|./giu)??[];
     const count=token=>Array.from(token).reduce((sum,char)=>sum+(/[\x20-\x7e]/u.test(char)?0.55:1),0);
@@ -18,6 +20,14 @@ function linesOf(text,width=16.5){
         if(units+cost>width&&line.trim()&&!/^[，。；：、！？,.;:!?]/u.test(chunk)){lines.push(line.trim());line='';units=0}
         if(!line&&chunk.trim()==='')continue;
         line+=chunk;units+=cost;
+      }
+    }
+    // Give a short Chinese sentence ending its full clause when it fits.
+    if(lines.length>first&&/^[\p{Script=Han}]{1,3}[。！？]$/u.test(line.trim())){
+      const previous=lines.at(-1),pause=previous.lastIndexOf('，')+1;
+      if(pause>1&&count(previous.slice(pause)+line)<=width){
+        lines[lines.length-1]=previous.slice(0,pause);
+        line=previous.slice(pause)+line;
       }
     }
     if(line.trim())lines.push(line.trim());
@@ -45,26 +55,26 @@ function resultRows(result,upright){
   // so keep only the parent named in the shared view contract.
   const lines=result.entries.flatMap(entry=>linesOf(entry,upright?15:26));
   return [
-    ...lines.map(line=>text(undefined,line,{height:29,align:'center',fontFamily:displayFont,size:20,color:C.ink,bold:true})),
-    ...(lines.length&&result.detail?[panel([],{semantic:false,height:1,color:C.line})]:[]),
+    ...lines.map(line=>text(undefined,line,{height:29,align:'center',size:18,color:C.cream})),
+    ...(lines.length&&result.detail?[panel([],{semantic:false,height:1,color:C.edge,alpha:.28})]:[]),
     ...linesOf(result.detail,upright?16:27).map(line=>text(undefined,line,
-      {height:22,color:C.paleInk,size:15,align:'center'}))
+      {height:22,color:C.muted,size:15,align:'center'}))
   ];
 }
 export function buildBattleResult(W=battleWords(),result=normalizeResultCopy({},W)){
   // A short receipt should leave the battlefield visible in portrait. Large
   // parties and crafting lists can still scroll without hiding Continue.
-  const receiptHeight=Math.min(484,Math.max(330,218+27*(result.lines.length+result.detailLines.length)));
+  const receiptHeight=Math.min(430,Math.max(300,205+27*(result.lines.length+result.detailLines.length)));
   const build=profile=>col([
-    text('result-title',result.title,{height:51,size:profile.upright?32:35,fontFamily:displayFont,align:'center',bold:true,
-      color:result.won===false?C.red:C.jade}),
-    panel([],{semantic:false,width:'54%',height:1,color:C.line,alpha:.85}),
+    text('result-title',result.title,{height:51,size:profile.upright?31:35,fontFamily:displayFont,align:'center',
+      color:result.won===false?C.hp:C.gold}),
+    panel([],{semantic:false,width:'40%',height:1,color:C.edge,alpha:.43}),
     col(resultRows(result,profile.upright),{name:'result-scroll',scroll:'vertical',height:F,padding:6,gap:3}),
-    {type:'button',name:'continue',text:W.continue,width:208,height:B,color:C.red,textColor:C.cream,fontFamily:displayFont,size:20}
-  ],{name:'battle-paper',anchor:'center',width:profile.width,height:profile.height,padding:19,gap:5,align:'center',color:C.paper,alpha:1});
-  return {label:result.title,area:'safe',skin,modal:true,
-    root:build({width:'74%',height:'93%'}),portrait:build({width:'94%',height:receiptHeight,upright:true}),
-    tablet:build({width:592,height:'78%'}),tabletPortrait:build({width:'86%',height:receiptHeight,upright:true})};
+    {type:'button',name:'continue',text:W.continue,width:194,height:B,color:C.gold,textColor:C.night,size:18}
+  ],{name:'battle-paper',anchor:'center',width:profile.width,height:profile.height,padding:20,gap:6,align:'center'});
+  return {label:result.title,area:'safe',skin:{...skin,radius:7},modal:true,
+    root:build({width:'74%',height:'86%'}),portrait:build({width:'94%',height:receiptHeight,upright:true}),
+    tablet:build({width:560,height:receiptHeight}),tabletPortrait:build({width:'86%',height:receiptHeight,upright:true})};
 }
 
 export function createBattleResultUi(game,{
@@ -82,37 +92,49 @@ export function createBattleResultUi(game,{
     else void stack.close(op.screen,Boolean(continued)).catch(report);
     return true;
   }
+  function present(op){
+    const description=buildBattleResult(words(),op.copy);
+    return game.show(description,{built:panel=>finishBattlePaper(panel,description),
+      state:()=>op.copy,gamepad:true,initialFocus:'continue',dismiss:()=>{},bind:{
+        'result-title':{text:()=>op.copy.title,color:()=>op.copy.won===false?C.hp:C.gold},
+        continue:{text:()=>words().continue,tap:()=>settle(op,true)}
+      }
+    });
+  }
   function show(copy){
     if(disposed)return false;
     const W=words(),result=normalizeResultCopy(copy,W);
     if(current&&!current.closing){
       const old=current.copy;
-      current.copy=result;current.raw=copy;
+      current.raw=copy;
       const sameRows=old.detail===result.detail&&old.entries.length===result.entries.length&&
         result.entries.every((entry,index)=>entry===old.entries[index]);
-      if(sameRows&&old.won===result.won&&old.title===result.title)return true;
+      if(sameRows&&old.won===result.won&&old.title===result.title&&current.language===W.language)return true;
+      current.copy=result;
+      current.language=W.language;
       if(current.view){
-        if(!sameRows)current.view.replaceChildren('result-scroll',resultRows(result,
-          ['portrait','tabletPortrait'].includes(current.view.variant)));
-        current.view.refresh();game.invalidate?.();
+        // Wrapped rows differ across variants. Replace the rendered sheet,
+        // retaining the modal's single completion and current stack entry.
+        const previous=current.view;
+        current.view=present(current);
+        previous.close();
+        game.invalidate?.();
       }
       return true;
     }
-    const op={raw:copy,copy:result,closing:false};
+    const op={raw:copy,copy:result,language:W.language,closing:false};
     current=op;
     op.screen={
       id:'native-result-'+(++sequence),layer:'modal',back:'none',
       open(context){
         op.context=context;
         if(op.closing||disposed){context.close(false);return}
-        const description=buildBattleResult(W,op.copy);
-        const view=game.show(description,{built:panel=>finishBattlePaper(panel,description),
-          state:()=>op.copy,gamepad:true,initialFocus:'continue',dismiss:()=>{},bind:{
-            'result-title':{text:()=>op.copy.title,color:()=>op.copy.won===false?C.red:C.jade},
-            continue:{text:()=>words().continue,tap:()=>settle(op,true)}
-          }
-        });
-        op.view=view;return view;
+        op.view=present(op);
+        return {
+          show(){op.view.show()},hide(){op.view.hide()},
+          activate(){op.view.activate()},deactivate(){op.view.deactivate()},
+          close(){op.view.close()}
+        };
       }
     };
     void stack.open(op.screen).then(continued=>{

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#102629">
+  <title>江湖群像 · 江湖俠客夢</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./web/dream-gallery.css">
+  <script src="./vendor/importmap.js"></script>
+</head>
+<body>
+  <header>
+    <a id="return" href="./"><span aria-hidden="true">‹</span><span data-word="back">返回遊戲</span></a>
+    <h1 data-word="title">江湖群像</h1>
+    <button id="language" lang="en">English</button>
+  </header>
+  <main>
+    <section id="stage">
+      <div class="moon" aria-hidden="true"></div>
+      <div id="shadow" aria-hidden="true"></div>
+      <canvas tabindex="0" aria-describedby="hint"></canvas>
+      <p id="message" role="status">展卷中…</p>
+      <span id="hint" data-word="hint">拖曳轉身 · 雙指縮放</span>
+    </section>
+    <section id="folio">
+      <div class="chapter"><span id="category"></span><i></i><span id="number"></span></div>
+      <div class="line names">
+        <button id="prev" data-label="prev">‹</button>
+        <div class="picker"><select id="actor" data-label="choose"></select></div>
+        <button id="next" data-label="next">›</button>
+      </div>
+      <div id="dyes" aria-hidden="true"></div>
+      <div class="line motion">
+        <label for="clip" data-word="motion">身法</label>
+        <div class="picker"><select id="clip"></select></div>
+        <button id="play"></button>
+      </div>
+      <div class="line time">
+        <input type="range" id="seek" min="0" max="1000" value="0" data-label="seek">
+        <span id="clock"></span>
+      </div>
+      <div class="line turn">
+        <button id="reverse" data-word="turn">轉身</button>
+        <button id="portrait" data-word="detail">近觀</button>
+        <button id="reset" data-word="reset">復位</button>
+      </div>
+      <div class="line scale">
+        <button id="minus" data-label="out">−</button>
+        <input type="range" id="zoom" min="80" max="440" value="100" step="1" data-label="zoom">
+        <button id="plus" data-label="in">+</button>
+      </div>
+    </section>
+  </main>
+  <noscript>請啟用 JavaScript 後重新開啟。</noscript>
+  <script type="module" src="./web/dream-gallery.mjs"></script>
+</body>
+</html>
