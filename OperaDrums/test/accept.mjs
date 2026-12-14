@@ -113,7 +113,9 @@ try {
   check(true, 'Enter starts the song once its backing is ready');
   const firsts = await state(() => window.operaDrums.app.chart.notes.filter((note) => !note.roll).slice(0, 4).map((note) => ({ t: note.t, kind: note.kind })));
   for (const note of firsts) {
-    await page.waitForFunction((t) => window.operaDrums.sound.heardAt() >= t - 0.02, note.t, { timeout: 20000, polling: 'raf' });
+    // The opening roll owns every early strike, right up to the first ordinary note.
+    const target = note === firsts[0] ? note.t : note.t - 0.02;
+    await page.waitForFunction((t) => window.operaDrums.sound.heardAt() >= t, target, { timeout: 20000, polling: 'raf' });
     await page.keyboard.press(note.kind === 'drum' ? 'KeyF' : 'KeyD');
   }
   const struck = await state(() => window.operaDrums.app.strokes.length);
@@ -142,10 +144,37 @@ try {
   check(Math.abs((await state(() => window.operaDrums.sound.heardAt())) - paused) < 0.02, 'P pauses: the song stands still behind the menu');
   check(await focused() === 'Resume', `the pause opens on Resume (${await focused()})`);
   await unnamed();
+  // Observe the first frames as well as eventual progress. Some audio devices take
+  // longer than 300 ms to restart, and a single early reading can hide a clock jump.
+  await state(paused => {
+    window.resumeCheck = new Promise(resolve => {
+      const start = performance.now();
+      let last = paused, stable = 0;
+      const timer = setTimeout(() => resolve(false), 2500);
+      const sample = () => {
+        const { sound, screen, game } = window.operaDrums;
+        const elapsed = (performance.now() - start) / 1000;
+        if (elapsed > 2.5) return resolve(false);
+        if (screen === 'play' && !game.paused) {
+          const t = sound.heardAt();
+          if (t < last - 0.005 || t > paused + elapsed + 0.05) {
+            clearTimeout(timer);
+            return resolve(false);
+          }
+          last = t;
+          if (t > paused + 0.1 && ++stable >= 3) {
+            clearTimeout(timer);
+            return resolve(true);
+          }
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+  }, paused);
   await page.keyboard.press('Escape');
-  await until(page, () => window.operaDrums.screen === 'play' && !window.operaDrums.game.paused);
-  await page.waitForTimeout(300);
-  check((await state(() => window.operaDrums.sound.heardAt())) > paused + 0.1, 'Escape goes on from where the song stood');
+  const resumed = await state(() => window.resumeCheck);
+  check(resumed, 'Escape resumes at the paused beat without counting time spent in the menu');
 
   // The rest of the song, struck by a player in the page as each note comes due on the song's clock.
   await state(

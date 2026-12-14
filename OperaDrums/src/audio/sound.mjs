@@ -37,6 +37,18 @@ async function renderAudio(signal, song) {
   return song ? { score: backingOf(song).samples } : effectsOf();
 }
 
+// WebKit can briefly return the last output sample from before a pause. Extrapolating
+// it across the pause skips notes. A strike may be older than the frame reading it,
+// so bound it by this playback interval, never by the previous frame's reading.
+export function heardPosition(context, position, ms, resumed, now = performance.now()) {
+  const stamp = context.getOutputTimestamp?.();
+  const fresh = stamp && stamp.performanceTime > 0 && (!resumed || stamp.performanceTime >= resumed.time);
+  const heard = fresh
+    ? position - (context.currentTime - stamp.contextTime) + (ms - stamp.performanceTime) / 1000
+    : position - (context.outputLatency || context.baseLatency || 0) + (ms - now) / 1000;
+  return Math.min(position, resumed ? Math.max(resumed.position, heard) : heard);
+}
+
 export function createSound(scope, { on = true, music = 0.8 } = {}) {
   // The rhythm clock requires actual audio output. Keep the title/settings available,
   // but never simulate a successful score or create a fake audio clock on an unsupported host.
@@ -64,6 +76,8 @@ export function createSound(scope, { on = true, music = 0.8 } = {}) {
   const variations = [1, 1.017, 0.988, 1.008];
   const strikeCounts = new Map();
   let voice = null;
+  let resumed = null;
+  let lastFrame = -Infinity;
   let clickAsset = null;
   let playback = 0;
   let lastGongAt = -Infinity, ringingGong = null;
@@ -130,6 +144,8 @@ export function createSound(scope, { on = true, music = 0.8 } = {}) {
       ringingGong = null;
       voice?.stop();
       voice = null;
+      resumed = null;
+      lastFrame = -Infinity;
       clickAsset?.release();
       clickAsset = null;
     },
@@ -137,19 +153,22 @@ export function createSound(scope, { on = true, music = 0.8 } = {}) {
       return voice !== null && voice.state !== 'ended';
     },
     /** Convert page event time to the part of the score leaving the speakers, not the part being queued. */
-    heardAt(ms = performance.now()) {
+    heardAt(ms) {
       if (!voice) return 0;
       const position = voice.position;
       if (mixer.state !== 'running') return position;
-      const stamp = typeof context.getOutputTimestamp === 'function' ? context.getOutputTimestamp() : null;
-      if (stamp && stamp.performanceTime > 0) {
-        const late = context.currentTime - stamp.contextTime;
-        return position - late + (ms - stamp.performanceTime) / 1000;
-      }
-      return position - (context.outputLatency || context.baseLatency || 0) + (ms - performance.now()) / 1000;
+      const now = performance.now();
+      const heard = heardPosition(context, position, ms ?? now, resumed, now);
+      // Only the live chart must advance monotonically. Events carry their own earlier times.
+      if (ms !== undefined) return heard;
+      lastFrame = Math.max(lastFrame, heard);
+      return lastFrame;
     },
     pause: () => mixer.suspend('game'),
-    resume: () => mixer.resume('game'),
+    resume() {
+      if (voice) resumed = { time: performance.now(), position: voice.position };
+      mixer.resume('game');
+    },
     setOn: (value) => mixer.master.setMuted(!value),
     setMusic: (value) => mixer.bus('music').setVolume(value),
     get state() {

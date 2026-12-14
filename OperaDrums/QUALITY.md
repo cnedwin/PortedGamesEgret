@@ -5,6 +5,12 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs OperaDrums`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
+## 白鹭 7.2.6 · 暂停后继续 · Resuming a song
+
+- iPhone 15 Pro Max，Safari。原版暂停点为 1.928 秒，恢复的首帧读到 3.234 秒，第 64 毫秒回落至 1.936 秒。修复后两次分别从 2.160 秒、5.816 秒原位恢复，214 次采样无倒退。恢复约 1.75 秒后分别读到 3.856 秒、7.515 秒。测量对象为游戏中的音频时钟，未测扬声器声学延迟。
+- On iPhone 15 Pro Max in Safari the clock jumped from 1.928 s to 3.234 s, then dropped to 1.936 s after 64 ms. Two runs resumed at 2.160 s and 5.816 s, reaching 3.856 s and 7.515 s after about 1.75 s. None of the 214 readings moved backwards. These readings measure the game’s audio clock. Speaker latency was not measured.
+- 回归覆盖恢复前的过期采样、延迟输入、无输出时间戳时的回退和重新开曲。浏览器测试在滚奏结束后敲第一个普通音符，并从按下 Esc 前开始记录恢复过程。 · Regression cases cover stale samples, delayed input, latency fallback and starting another song. The browser test strikes the first regular note after the roll and starts monitoring before Escape.
+
 ## 测量环境 · Where it was measured
 
 - 日期 · Date: 2026-11-26
