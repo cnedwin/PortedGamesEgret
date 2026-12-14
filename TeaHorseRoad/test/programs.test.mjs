@@ -87,7 +87,7 @@ test('the first-use road shader keys are linked before any view draws', async ()
   // Egret 7.2.1 keeps the mirror linear so the main post-process tone maps the combined frame once.
   const mirror = 'LINEAR_OUTPUT';
   const standardMirror = 'USE_ENVIRONMENT ' + mirror;
-  const waterFeatures = ' USE_TRANSMISSION USE_REFLECTION_MAP CUSTOM_FRAGMENT CUSTOM_VERTEX CUSTOM_NORMAL|world3d-water';
+  const waterFeatures = ' USE_TRANSMISSION USE_REFLECTION_MAP CUSTOM_FRAGMENT CUSTOM_VERTEX CUSTOM_NORMAL|tea-living-current-v1';
   const roadColor = (shadows) => [
     ...[
       '', 'USE_MAP ', 'USE_INSTANCING USE_MAP ', 'USE_MAP DOUBLE_SIDED ', 'USE_MAP ALPHA_MASK DOUBLE_SIDED ',

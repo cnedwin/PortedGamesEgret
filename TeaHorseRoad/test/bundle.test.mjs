@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+
+const path = f => new URL('../' + f, import.meta.url);
+const text = async file => (await readFile(path(file), 'utf8')).replaceAll('\r\n','\n');
+const sha = data => createHash('sha256').update(data).digest('hex');
+
+test('host, terrain, clouds, music and bundled game share a single engine & model revision', async () => {
+  const m = JSON.parse(await text('bundle/manifest.json'));
+  assert.equal(m.engine, JSON.parse(await text('engine-files.json')).revision);
+  assert.equal(m.esbuild, '0.28.2');
+  assert.ok((await text('index.html')).includes("'./bundle/" + m.entry + "'"));
+  assert.deepEqual(Object.keys(m.workers).sort(), ['clouds','music','terrain']);
+  assert.deepEqual((await readdir(path('bundle'))).sort(), [...Object.keys(m.outputs),'manifest.json'].sort());
+  const files = [];
+  for (const [name, hash] of Object.entries(m.outputs)) {
+    const code = await text('bundle/' + name);
+    files.push(code);
+    assert.equal(sha(code), hash, name);
+  }
+  for (const worker of Object.values(m.workers)) {
+    assert.ok(m.outputs[worker]);
+    assert.ok(files.some(code => code.includes('./'+worker)));
+  }
+  for (const name of ['src/main.mjs', 'src/world/skyWorker.mjs', 'src/world/tileWorker.mjs', 'src/audio/musicWorker.mjs', 'vendor/importmap.json'])
+    assert.ok(m.inputs[name], name);
+  for (const [name, hash] of Object.entries(m.inputs))
+    assert.equal(sha(await text(name)), hash, 'Rebuild TeaHorseRoad after editing ' + name);
+  assert.deepEqual((await readdir(path('assets/models'))).filter(x => x.endsWith('.glb')).sort(), Object.keys(m.models));
+  for (const [name, hash] of Object.entries(m.terrain))
+    assert.equal(sha(await readFile(path('assets/terrain/' + name))), hash, name);
+  for (const [name, hash] of Object.entries(m.models))
+    assert.equal(sha(await readFile(path('assets/models/' + name))), hash, name);
+});

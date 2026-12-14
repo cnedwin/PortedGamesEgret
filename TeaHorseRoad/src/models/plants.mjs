@@ -179,13 +179,13 @@ export function farBroadleafGeometry() {
 }
 
 /** A rounded hedge with darker mature leaves beneath the yellow-green new growth. */
-function teaCrown(far) {
-  const g = roughen(createSphereGeometry3D({ radius: 1, widthSegments: far ? 6 : 8, heightSegments: far ? 3 : 4 }), 0.055, 71),
+function teaCrown() {
+  const g = roughen(createSphereGeometry3D({ radius: 1, widthSegments: 8, heightSegments: 4 }), 0.055, 71),
     positions = g.getAttribute('position').data,
     colors = new Float32Array(positions.length),
-    base = color(0x314b28),
-    middle = color(0x577539),
-    top = color(0x8d9e48);
+    base = color(0x182e22),
+    middle = color(0x375735),
+    top = color(0x769546);
   for (let i = 0; i < positions.length; i += 3) {
     const y = positions[i + 1],
       shade = y < 0 ? base : top,
@@ -211,12 +211,12 @@ export function teaBushGeometry() {
     const b = createGeometryBuilder3D(),
       leaf = teaLeaf(),
       random = seeded(72);
-    b.add(teaCrown(false), { position: [0, 0.45, 0], scale: [1.13, 0.51, 0.64], keepColors: true });
-    for (let i = 0; i < 9; i++) {
+    b.add(teaCrown(), { position: [0, 0.45, 0], scale: [1.37, 0.59, 0.79], keepColors: true });
+    for (let i = 0; i < 12; i++) {
       const x = (random() - 0.5) * 1.55,
         z = (random() - 0.5) * 0.71,
-        top = 0.43 + 0.46 * Math.sqrt(1 - (x / 1.13) ** 2 - (z / 0.64) ** 2);
-      b.add(leaf, { position: [x, top, z], scale: 0.27 + random() * 0.23, rotation: [0, random() * Math.PI * 2, 0], keepColors: true });
+        top = 0.46 + 0.53 * Math.sqrt(1 - (x / 1.13) ** 2 - (z / 0.64) ** 2);
+      b.add(leaf, { position: [x, top, z], scale: 0.23 + random() * 0.18, rotation: [0, random() * Math.PI * 2, 0], keepColors: true });
     }
     return b.build();
   });
@@ -225,9 +225,23 @@ export function teaBushGeometry() {
 /** A one-metre tea hedge segment with the same crown palette as the nearby bushes. */
 export function teaStripGeometry() {
   return once('tea-strip', () => {
-    const b = createGeometryBuilder3D();
-    b.add(teaCrown(true), { position: [0, 0.45, 0], scale: [0.53, 0.51, 0.61], keepColors: true });
-    return b.build();
+    // An asymmetric arch and a second, offset crest interrupt the straight
+    // bright stripe that would otherwise show across every distant terrace.
+    const xyz = [], rgb = [], idx = [];
+    const profile = [[-0.18, 0.46, 0x10251a], [0.53, 0.74, 0x284731],
+      [0.91, 0.28, 0x597632], [0.88, -0.37, 0x536e32],
+      [0.54, -0.72, 0x294532], [-0.18, -0.52, 0x10251a]];
+    for (const [x, rise, scale, shade] of [[-0.52, -0.04, 0.91, 0.91],
+      [-0.08, 0.08, 1.06, 1.1], [0.52, -0.02, 0.88, 0.9]]) {
+      for (const [h, depth, hue] of profile) {
+        const i = xyz.length / 3;
+        xyz.push(x, h + rise, depth * scale);
+        rgb.push(...color(hue).map(c => c * shade));
+        if (i >= 6 && i % 6) idx.push(i - 7, i - 1, i - 6, i - 6, i - 1, i);
+      }
+    }
+    for (let j = 1; j < 5; j++) idx.push(0, j, j + 1, 12, 13 + j, 12 + j);
+    return coloredMesh(xyz, idx, rgb);
   });
 }
 
@@ -235,10 +249,20 @@ export function teaStripGeometry() {
 export function stoneGeometry(kind = 0) {
   return once('stone' + kind, () => {
     const b = createGeometryBuilder3D();
-    if (kind === 0) b.add(roughen(createIcosahedronGeometry3D({ radius: 1, detail: 2, smooth: true }), 0.22, 81), { scale: [1.2, 0.8, 1], color: 0x77736c });
+    if (kind === 0) b.add(roughen(createIcosahedronGeometry3D({ radius: 1, detail: 1, smooth: true }), 0.22, 81), { scale: [1.2, 0.8, 1], color: 0x77736c });
     else if (kind === 1) b.add(roughen(createIcosahedronGeometry3D({ radius: 1, detail: 1, smooth: true }), 0.18, 82), { scale: [1.6, 0.45, 1.1], color: 0x6c675f });
     else for (let i = 0; i < 4; i++) b.add(roughen(createIcosahedronGeometry3D({ radius: 0.4, detail: 0 }), 0.25, 83 + i), { position: [i * 0.5 - 0.7, 0.1, (i % 2) * 0.4], color: 0x827d74 });
-    return b.build();
+    // Weathered slate, with darker earth-stained feet and warmer upper facets.
+    const g = b.build();
+    const p = g.getAttribute('position').data, c = g.getAttribute('color').data;
+    for (let i = 0; i < p.length; i += 3) {
+      const grain = Math.sin(p[i] * 2.4 + p[i + 1] * 10 + p[i + 2] * 5.1);
+      const light = 0.45 + p[i + 1] * 0.25 + grain * 0.14;
+      c[i] *= light * 0.94;
+      c[i + 1] *= light;
+      c[i + 2] *= 0.1 + light * 0.94;
+    }
+    return g;
   });
 }
 
@@ -249,5 +273,66 @@ export function tuftGeometry(color = 0x6a7a3a) {
       cone = createConeGeometry3D({ radius: 0.28, height: 0.7, radialSegments: 5 });
     for (let i = 0; i < 3; i++) b.add(cone, { position: [(i - 1) * 0.18, 0.3, (i % 2) * 0.12], rotation: [0.25 * (i - 1), i, 0.2], color });
     return b.build();
+  });
+}
+
+/** A loose group of shale flakes, drawn with the same shader as tinted trees. */
+export function gravelGeometry() {
+  return once('flakes', () => {
+    const p = [], c = [], n = [], idx = [];
+    const vertex = (x, y, z, hue, dx = 0, dz = 0) => {
+      p.push(x, y, z);
+      c.push(...color(hue));
+      const d = Math.hypot(dx, 1, dz);
+      n.push(dx / d, 1 / d, dz / d);
+      return p.length / 3 - 1;
+    };
+    // A handful of shale, with earth-dark bottoms and an ochre or blue-grey face.
+    for (const [x, z, r, hue] of [[-0.1, 0.13, 0.21, 0x585043], [0.16, -0.11, 0.13, 0x807560], [-0.42, -0.16, 0.084, 0x847c72]]) {
+      const peak = vertex(x - 0.03, r * 0.63, z, hue);
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.257, dx = Math.cos(a), dz = Math.sin(a);
+        vertex(x + dx * r * 1.57, -r * 0.31, z + dz * r, 0x332c22, dx, dz);
+        idx.push(peak, peak + 1 + (k + 1) % 5, peak + 1 + k);
+      }
+    }
+    const geometry = coloredMesh(p, idx, c);
+    geometry.setAttribute('normal', new Attribute3D(Float32Array.from(n), 3));
+    return geometry;
+  });
+}
+
+/** Irregular bevels cut across a stack of dipping bedding planes. Each ledge
+ * has its own grain, with the top oblique to avoid horizontal pillar caps. */
+export function cliffGeometry() {
+  return once('gorge-schist', () => {
+    const xyz = [], uv = [], indices = [];
+    const profile = [[0, 1.07], [0.43, 1.01], [0.53, 0.95], [0.67, 0.76],
+      [0.69, 0.85], [0.81, 0.81], [0.89, 0.68], [0.912, 0.76], [0.97, 0.46], [1, 0.15]];
+    const sides = 11, ring = sides + 1;
+    for (let j = 0; j < profile.length; j++) {
+      const [h, radius] = profile[j];
+      for (let i = 0; i <= sides; i++) {
+        const k = i % sides;
+        const angle = (k + 0.23 * Math.sin(k * 16)) * Math.PI * 2 / sides;
+        const r = radius * (1 + 0.15 * Math.sin(k * 13.94) - 0.091 * Math.cos(5 * k + 7 * h));
+        const x = r * Math.cos(angle), z = r * Math.sin(angle);
+        const y = h + 0.067 * z + 0.085 * x + 0.011 * Math.sin(k * 4 + h * 11);
+        xyz.push(x + 0.18 * Math.sin(4.38 * h), y, z - 0.16 * h);
+        uv.push(i * 5 / sides + 0.18 * Math.sin(4.23 * h), y * 4.5 + 0.45 * x);
+        if (j > 0 && i > 0) {
+          const a = j * ring + i;
+          indices.push(a - ring - 1, a - 1, a, a - ring - 1, a, a - ring);
+        }
+      }
+    }
+    const start = (profile.length - 1) * ring;
+    for (let i = 1; i < sides - 1; i++) indices.push(start, start + i + 1, start + i);
+    const g = new Geometry3D();
+    g.setAttribute('position', new Attribute3D(Float32Array.from(xyz), 3));
+    g.setAttribute('uv', new Attribute3D(Float32Array.from(uv), 2));
+    g.setIndex(Uint16Array.from(indices));
+    g.computeNormals();
+    return g;
   });
 }

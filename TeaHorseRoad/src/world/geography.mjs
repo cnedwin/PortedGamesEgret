@@ -7,6 +7,10 @@
 import { clamp, fbm2, lerp, noise2, ridged2, smoothstep } from './noise.mjs';
 
 export const ROAD_HALF_WIDTH = 4.5;
+// The little tea growers’ trail leaves and rejoins on a common tangent.
+export function spurOffset(s) {
+  return s > 430 && s < 730 ? 15 * Math.sin(Math.PI * (s - 430) / 300) ** 2 : 0;
+}
 const SPACING = 2;
 const CELL = 64;
 
@@ -48,6 +52,33 @@ function directionAt(s) {
   return [dx / l, dz / l];
 }
 
+// Inside a 16 m cell only samples within one cell diagonal of the
+// minimum centre distance could win. Preserve ties and the original coarse
+// fallback exactly. The bound keeps the cache small even on a 12 km backdrop.
+const candidates = new Map();
+const STEP = CELL / 4;
+function nearSamples(ix, iz) {
+  const id = key(ix,iz);
+  const hit = candidates.get(id);
+  if (hit) return hit;
+  const cx = Math.floor(ix / 4), cz = Math.floor(iz / 4);
+  const list = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const bucket = grid.get(key(cx+i,cz+j));
+    if (bucket) list.push(...bucket);
+  }
+  if (list.length === 0) for (let k = 0; k < count; k += COARSE) list.push(k);
+  const x = (ix+0.5)*STEP, z = (iz+0.5)*STEP;
+  const distance = k => (samples.x[k]-x)**2 + (samples.z[k]-z)**2;
+  let best = Infinity;
+  for (const k of list) best = Math.min(best, distance(k));
+  const limit = (Math.sqrt(best) + Math.SQRT2 * STEP)**2 + 1e-7;
+  const kept = list.filter(k => distance(k) <= limit);
+  if (candidates.size >= 4096) candidates.clear();
+  candidates.set(id,kept);
+  return kept;
+}
+
 const nearestOut = { d: 0, s: 0, y: 0, index: 0, side: 0 };
 /**
  * The nearest point of the road to (x, z): its horizontal distance `d`, the distance `s` along the road, the road's
@@ -55,34 +86,13 @@ const nearestOut = { d: 0, s: 0, y: 0, index: 0, side: 0 };
  * are answered from every tenth sample.
  */
 function nearestRoad(x, z, out = nearestOut) {
-  const cx = Math.floor(x / CELL),
-    cz = Math.floor(z / CELL);
-  let best = Infinity,
-    bi = -1;
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++) {
-      const list = grid.get(key(cx + i, cz + j));
-      if (!list) continue;
-      for (const k of list) {
-        const dx = samples.x[k] - x,
-          dz = samples.z[k] - z,
-          d2 = dx * dx + dz * dz;
-        if (d2 < best) {
-          best = d2;
-          bi = k;
-        }
-      }
-    }
-  if (bi < 0)
-    for (let k = 0; k < count; k += COARSE) {
-      const dx = samples.x[k] - x,
-        dz = samples.z[k] - z,
-        d2 = dx * dx + dz * dz;
-      if (d2 < best) {
-        best = d2;
-        bi = k;
-      }
-    }
+  const list = nearSamples(Math.floor(x / STEP), Math.floor(z / STEP));
+  let best = Infinity, bi = -1;
+  for (let i=0; i<list.length; i++) {
+    const k = list[i], dx = samples.x[k] - x, dz = samples.z[k] - z;
+    const d2 = dx*dx + dz*dz;
+    if (d2 < best) { best = d2; bi = k; }
+  }
   // Refine on the segment to the better neighbour, so the distance is smooth across samples.
   const j = bi === 0 ? 1 : bi === count - 1 ? count - 2 : Math.hypot(samples.x[bi + 1] - x, samples.z[bi + 1] - z) < Math.hypot(samples.x[bi - 1] - x, samples.z[bi - 1] - z) ? bi + 1 : bi - 1;
   const a = Math.min(bi, j),
@@ -244,6 +254,21 @@ function heightAt(x, z, level = baseLevel(x, z)) {
     h = lerp(n.y - 0.05 * smoothstep(0, ROAD_HALF_WIDTH, n.d), h, shoulder);
   }
 
+  // A ray wheel must not meet the vertical end of the deck. Level both
+  // wheel paths at its two overlapping ends, then feather into the grade.
+  const rim = Math.max(BRIDGE.from - n.s, n.s - BRIDGE.to);
+  if (rim >= -4 && rim < 12 && n.d < ROAD_HALF_WIDTH + 3) {
+    const blend = (1 - smoothstep(6, 12, rim)) * (1 - smoothstep(ROAD_HALF_WIDTH + 1, ROAD_HALF_WIDTH + 3, n.d));
+    h = lerp(h, BRIDGE.y, blend);
+  }
+  const branch = spurOffset(n.s);
+  if (branch > 0 && n.side > 0 && n.d > ROAD_HALF_WIDTH) {
+    const distance = Math.abs(n.d - branch);
+    const track = n.y + branch * 0.08 * smoothstep(4, 15, branch);
+    const mask = (1 - smoothstep(3.4, 10, distance)) * smoothstep(ROAD_HALF_WIDTH, 8, n.d);
+    h = lerp(h, track, mask);
+  }
+
   // The stream at the ford, a shallow channel the road dips through.
   const df = Math.abs(z - FORD.z(x));
   if (df < FORD.halfWidth + 6 && Math.abs(n.s - FORD.s) < 220) {
@@ -320,11 +345,17 @@ function groundWeights(height, slope, x, z, out = [0, 0, 0, 0]) {
     drift = smoothstep(0.52, 0.72, noise2(x / 38, z / 38, 54) * 0.5 + 0.5 + 0.15 * noise2(x / 9, z / 9, 55)),
     cap = smoothstep(28 - 14 * biome[2], 70 - 20 * biome[2], above) * (0.4 + 0.6 * biome[2] + 0.3 * biome[1]);
   let snow = clamp(cap + biome[2] * 0.85 * drift) * (1 - smoothstep(0.5, 0.85, slope)) * (1 - rock * 0.5);
-  const road = 1 - smoothstep(ROAD_HALF_WIDTH - 0.5, ROAD_HALF_WIDTH + 2, n.d);
-  snow *= 1 - 0.8 * road;
+  const scatter = noise2(x / 3, z / 3, 92) * 0.65 + noise2(x / 10, z / 10, 19) * 0.9;
+  const branch = spurOffset(n.s);
+  const path = branch > 0 ? 1 - smoothstep(1.5, 3.9, Math.abs(n.side*n.d - branch) + scatter * 0.4) : 0;
+  const road = Math.max(path, 1 - smoothstep(ROAD_HALF_WIDTH - 1.3, ROAD_HALF_WIDTH + 2.1, n.d + scatter));
+  const wash = 1 - smoothstep(7, 14, Math.abs(z - FORD.z(x)) + scatter);
+  const dust = smoothstep(0.15, 0.8, noise2(x / 12, z / 13, 53)) * (0.3 + biome[1] * 0.5);
+  snow = (snow + (1 - snow) * biome[2] * (0.45 + 0.21 * scatter)) * (1 - 0.72 * road);
   let grass = (1 - rock) * (1 - snow),
     soil = road;
-  grass *= 1 - road;
+  grass *= (1 - road) * (1 - wash) * (1 - dust);
+  soil = (soil * (1 - 0.76 * wash) + (1 - road) * dust * 0.42) * (1 - snow);
   const rest = Math.max(0, 1 - grass - soil - snow);
   out[0] = grass;
   out[1] = soil;
@@ -406,7 +437,15 @@ function backdropHeight(x, z) {
     h = heightAt(x, z),
     sink = 90 * (1 - smoothstep(420, 1100, n.d)),
     peaks = smoothstep(500, 2600, n.d) * (380 * Math.pow(ridged2(x / 900, z / 900, 5, 71), 1.6) + 60 * fbm2(x / 400, z / 400, 3, 72));
-  return h - sink + peaks;
+  // Distinct long ridges with a snow cornice above the plateau. Sink the
+  // skirt below the streamed terrain, entirely outside its collision range.
+  const pass = 1 - smoothstep(0, 2500, Math.abs(z + 5120));
+  const ridge = ridged2(x / 810, z / 1200, 4, 909);
+  const flank = smoothstep(310, 1160, n.d);
+  const spine = (1 - smoothstep(0, 1420, Math.abs(x - 490 + 320 * noise2(z/350, 7, 66)))) *
+    (1 - smoothstep(0, 1150, Math.abs(z + 5280)));
+  return h - sink + peaks * 0.49 + flank * (46 + 185 * ridge + pass * 120 + 325 * spine) +
+    smoothstep(230, 810, n.d) * (28 + ridge * 68);
 }
 
 /** The far land on a grid of `columns` x `columns` samples over `size` metres, centred at (cx, cz). */

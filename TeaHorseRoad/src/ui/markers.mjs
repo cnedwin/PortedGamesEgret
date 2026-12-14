@@ -1,81 +1,88 @@
-// 屏幕标记：驿站和两辆队友车在画面上的位置，是叠在画布上的网页元素，由引擎的 createScreenMarkers3D 每帧摆到
-// 它们在屏幕上的点；出了画面就贴在边上（clampToEdge），箭头指向它们在的方向。
-// The screen markers: where the stations and the two other trucks are on the picture, as page elements over the canvas
-// that the engine's `createScreenMarkers3D` moves each frame to their points on the screen. Off the picture they keep
-// to its edge (`clampToEdge`), an arrow pointing the way.
-import { createScreenMarkers3D } from '@egret/engine/webgl2/world3d';
+// Labels stay in the same Egret overlay as the controls. The engine projects, clips to the safe area,
+// and turns the station pointer toward an off-screen target without moving any DOM elements.
+import { DisplayObjectContainer, Sprite } from '@egret/engine';
+import { createOverlayScreenMarkers3D } from '@egret/engine/webgl2/world3d';
+import { createScreenKit, controlScale, INK, SAFFRON, TURQUOISE, PAPER, SANS } from './kit.mjs';
 
-/** Markers for the route stations (`{ x, y, z, s, zh }`) and the convoy followers (`{ node, zh }`). */
-export function createMarkers(container, camera, { stations, followers }) {
-  const markers = createScreenMarkers3D({ container, camera });
-  const element = (className, words, sub) => {
-    const div = document.createElement('div');
-    div.className = className;
-    const arrow = document.createElement('i'),
-      pin = document.createElement('b'),
-      name = document.createElement('span');
-    arrow.className = 'arrow';
-    pin.className = 'pin';
-    name.textContent = words;
-    const badge = document.createElement('span');
-    badge.className = 'badge';
-    badge.append(pin, name);
-    div.append(arrow, badge);
-    if (sub !== undefined) {
-      const small = document.createElement('small');
-      small.textContent = sub;
-      badge.append(small);
-    }
-    container.append(div);
-    return { div, arrow, small: div.querySelector('small') };
-  };
-  let margin = 54;
-  const stationMarker = (div, station) => markers.add(div, { target: [station.x, station.y + 8, station.z], clampToEdge: true, margin });
-  const stationMarkers = stations.map((station) => {
-    const made = element('marker', station.zh, '');
-    return { station, marker: stationMarker(made.div, station), ...made };
+export function nearStation(distance) {
+  return distance >= -10 && distance <= 130;
+}
+
+export function createMarkers(overlay, camera, { sceneCanvas, stations, followers }) {
+  const { game } = overlay, scope = game.engine.createScope();
+  const kit = createScreenKit(game, scope);
+  const layer = createOverlayScreenMarkers3D({ overlay, sceneCanvas, camera });
+  const margin = { left: 10, top: 88, right: 10, bottom: 112 };
+  function badge(zh, destination) {
+    const display = scope.use(new DisplayObjectContainer()),
+      back = display.addChild(scope.use(new Sprite())).graphics,
+      pin = display.addChild(scope.use(new Sprite())),
+      width = destination ? 132 : 106, tint = destination ? SAFFRON : TURQUOISE;
+    back.smoothing = 0.8;
+    back.lineStyle(1.4, tint, 0.88).beginFill(INK, 0.86).drawRoundRect(0, 0, width, 34, 9).endFill().lineStyle(0);
+    pin.x = 17;
+    pin.y = 17;
+    pin.graphics.smoothing = 0.8;
+    if (destination) pin.graphics.beginFill(tint).moveTo(-7, -6).lineTo(8, 0).lineTo(-7, 6).lineTo(-4, 0).endFill();
+    else pin.graphics.beginFill(tint).drawCircle(0, 0, 4.5).endFill();
+    // A distant station must not cost a label raster during title start-up.
+    display.alpha = 0;
+    const prepare = async () => {
+      await kit.label(display, zh, { x: 29, y: 5.5, color: PAPER, family: SANS, size: 18, weight: 600,
+        width: width - 39, align: 'center' });
+      if (!display.isDisposed) display.alpha = 1;
+    };
+    return { display, pin, prepare };
+  }
+
+  const stops = stations.map((stop) => {
+    const mark = badge(stop.zh, true);
+    const entry = layer.add(mark.display, { target: [stop.x, stop.y + 8, stop.z], clampToEdge: true, margin });
+    entry.setVisible(false);
+    return { ...mark, entry, s: stop.s };
   });
-  const friendMarkers = followers.map((follower) => {
-    const made = element('marker friend', follower.zh);
-    const marker = markers.add(made.div, { target: follower.node, offset: [0, 3.6, 0], maxDistance: 115 });
-    return { follower, marker, ...made };
+  const crew = followers.map(({ node, zh }) => {
+    const mark = badge(zh, false);
+    const entry = layer.add(mark.display, { target: node, offset: [0, 3.6, 0], maxDistance: 115, margin });
+    return { ...mark, entry };
   });
-  let shown = true;
+  const all = [...stops, ...crew];
+  kit.onScreenChange((screen) => {
+    const f = controlScale(screen);
+    for (const { display } of all) display.scaleX = display.scaleY = f;
+  });
+  let shown = true, active;
   return {
-    /** Show only the next station, with its distance, and the trucks; call once a frame after the camera moves. */
-    update(nextIndex, routePosition) {
-      container.style.display = shown ? '' : 'none';
+    update(nextIndex, s) {
       if (!shown) return;
-      stationMarkers.forEach(({ station, div, small }, i) => {
-        const on = i === nextIndex;
-        div.style.visibility = on ? '' : 'hidden';
-        if (on && small) {
-          const d = Math.max(0, station.s - routePosition);
-          const distance = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
-          if (small.textContent !== distance) small.textContent = distance;
-        }
-      });
-      markers.update();
-      // The arrow of a marker held at the edge turns toward its target.
-      for (const { marker, arrow } of [...stationMarkers, ...friendMarkers]) if (marker.onEdge) arrow.style.transform = `rotate(${marker.angle + Math.PI / 2}rad)`;
-    },
-    // Engine note #29: the engine captures margin when a marker is added; replace just the marker registration,
-    // retaining its element and anchor. No re-projection or overlay rebuild is needed.
-    setMargin(cssPixels) {
-      if (cssPixels === margin) return;
-      margin = cssPixels;
-      for (const entry of stationMarkers) {
-        entry.marker.dispose();
-        entry.marker = stationMarker(entry.div, entry.station);
+      const stop = stops[nextIndex], next = stop && nearStation(stop.s - s) ? stop : undefined;
+      if (active !== next) {
+        active?.entry.setVisible(false);
+        active = next;
+        active?.entry.setVisible(true);
       }
+      layer.update();
+      for (const mark of all) {
+        if (!mark.prepare || !mark.entry.visible) continue;
+        void mark.prepare().catch((err) => {
+          if (scope.state === 'open') console.warn('Station marker', err);
+        });
+        mark.prepare = null;
+      }
+      if (active) active.pin.rotation = active.entry.onEdge ? active.entry.angle * 180 / Math.PI : 90;
     },
     set visible(on) {
       shown = on;
-      container.style.display = on ? '' : 'none';
+      for (const { entry } of crew) entry.setVisible(on);
+      if (!on) {
+        active?.entry.setVisible(false);
+        active = undefined;
+      }
     },
     dispose() {
-      markers.dispose?.();
-      container.replaceChildren();
+      layer.dispose();
+      kit.dispose();
+      scope.dispose();
     }
   };
 }

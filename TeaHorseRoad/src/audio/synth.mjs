@@ -116,6 +116,23 @@ export const SOUNDS = {
     }
     return settle(loop(out), 0.7);
   },
+  /** Felt clutch engagement followed by a small, damped selector click. */
+  shift: () => {
+    const out = samples(0.23);
+    noise(out, 0, { gain: 0.46, decay: 34, tone: 0.86, seed: 95 });
+    tone(out, 0.006, 96, { gain: 0.23, drop: 0.48, decay: 20, partials: [[1, 1], [2.3, 0.42]] });
+    noise(out, 0.057, { gain: 0.23, decay: 64, tone: 0.56, seed: 96 });
+    tone(out, 0.058, 312, { gain: 0.11, decay: 42, partials: [[1, 1], [2.7, 0.18]] });
+    return settle(out, 0.38);
+  },
+  /** Tyre on a loose board: hollow body, grain, a softer rattle on release. */
+  plank: () => {
+    const out = samples(0.16);
+    tone(out, 0, 146, { gain: 0.25, drop: 0.19, decay: 24, partials: [[1, 1], [2.17, 0.52], [3.84, 0.22]] });
+    noise(out, 0, { gain: 0.27, decay: 38, tone: 0.68, seed: 97 });
+    tone(out, 0.036, 241, { gain: 0.09, decay: 34, drop: 0.2 });
+    return settle(out, 0.42);
+  },
   /** Running water over stones, three seconds that loop: bands of noise that bubble at different rates. */
   stream: () => {
     const out = samples(3.15),

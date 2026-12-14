@@ -12,6 +12,7 @@ const BUTTONS = {
   horn: ['Key:KeyH', 'Key:KeyE'],
   camera: ['Key:KeyC'],
   handbrake: ['Key:Space'],
+  pace: ['Key:ShiftLeft', 'Key:ShiftRight'],
   pause: ['Key:Escape', 'Key:KeyP'],
   confirm: ['Key:Enter'],
   recover: ['Key:KeyR']
@@ -32,7 +33,7 @@ export function createDriveInput({ onError } = {}) {
   const pads = typeof globalThis.navigator?.getGamepads === 'function' ? createBrowserGamepadInput({ onError }) : undefined;
   const padDown = new Set(),
     padPressed = new Set();
-  const touch = { steer: 0, throttle: 0, brake: 0, active: false };
+  const touch = { steer: 0, throttle: 0, brake: 0, holdSpeed: false, active: false };
   const state = { steer: 0, throttle: 0, brake: 0, handbrake: false, usingPad: false };
   let keySteer = 0;
 
@@ -64,6 +65,7 @@ export function createDriveInput({ onError } = {}) {
       state.steer = Math.max(-1, Math.min(1, keySteer - stick.x + touch.steer));
       state.throttle = Math.max(actions.value('throttle'), padThrottle, touch.throttle);
       state.brake = Math.max(actions.value('brake'), padBrake, touch.brake);
+      state.holdSpeed = touch.holdSpeed || actions.value('pace') > 0;
       state.handbrake = actions.value('handbrake') > 0 || padDown.has('handbrake');
       // Brake held at a standstill reverses, as in most driving games.
       return state;

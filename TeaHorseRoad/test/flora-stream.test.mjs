@@ -34,8 +34,8 @@ test('transferred tile dressing preserves the tea hillside, obstacle layout and 
     signature.update(Buffer.from(mesh.instanceMatrices.buffer));
     if (mesh.instanceColors) signature.update(Buffer.from(mesh.instanceColors.buffer));
   }
-  // Recorded from b31005e using the same ground samples, before moving placement into the worker.
-  assert.equal(signature.digest('hex'), '6a8271277bf3e4dee238ad6d7e1ed975d5a516a4455fe46a9dd49c94dcfd7f8a');
+  // Grade-aligned curving rows, widened paths between each group of five.
+  assert.equal(signature.digest('hex'), '4675cd886ce1d4578a584d244b63946e292c264afdddddc4e74439f3eb0c01f1');
   flora.onTile(tile, 'unload');
   assert.deepEqual(removed, bodies);
   assert.equal(tile.terrain.children.length, 0);

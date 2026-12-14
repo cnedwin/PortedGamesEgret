@@ -6,16 +6,17 @@
 // on or off, `createRangeControl` a value), their keys are bound by `createControlKeys`, and what a screen reader finds
 // is a node of the engine's semantic tree. This file only paints each state, in the colours of prayer flags and
 // indigo homespun.
+import { glyph, diamond } from './engraving.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createActionControl, createControlKeys, createRangeControl, createSelectionGroup, createToggleControl } from '@egret/engine/ui';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 /** The palette: indigo cloth, saffron, the red, turquoise and white of the flags, and the paper of a waybill. */
-export const INK = 0x101d1b,
-  INDIGO = 0x293e39,
-  SAFFRON = 0xe8b568,
-  FLAG_RED = 0xba5239,
-  TURQUOISE = 0x549992,
-  PAPER = 0xf4e9cf;
+export const INK = 0x092426,
+  INDIGO = 0x204342,
+  SAFFRON = 0xf5c57c,
+  FLAG_RED = 0xd76040,
+  TURQUOISE = 0x6eccb8,
+  PAPER = 0xfff3d9;
 const GOLD = SAFFRON,
   LACQUER = FLAG_RED;
 
@@ -40,16 +41,24 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
     input = game.pointer,
     owned = [],
     painters = [];
+  let retired = false;
   const own = (thing) => (owned.push(thing), thing);
   const focusId = () => keyboard?.getSnapshot().focusedId;
   const focusShown = () => keyboard?.getSnapshot().focusVisible;
 
   /** A line of text in the page's fonts, made by the game, placed when its words are ready. */
-  async function label(container, text, { x = 0, y = 0, size = 22, color = 0xf0e4c8, family = FONT, weight = 400, align = 'left', width } = {}) {
+  async function label(container, text, { x = 0, y = 0, size = 22, color = 0xf0e4c8, family = FONT, weight = 400, align = 'left', width, maxWidth } = {}) {
     const made = await game.createLabel({ scope, text, fontSize: size, color, fontFamily: family, fontWeight: weight, locale: 'zh' });
     own({ dispose: () => made.dispose() });
     container.addChild(made.display);
     const place = () => {
+      // Labels may become ready after a station handoff retired the HUD.
+      if (retired) return;
+      const limit = maxWidth ?? (align === 'center' ? width : undefined);
+      if (limit !== undefined) {
+        made.display.scaleX = 1;
+        made.display.scaleX = Math.min(1, limit / Math.max(1, made.display.width));
+      }
       const w = made.display.width;
       made.display.x = align === 'center' ? x + ((width ?? 0) - w) / 2 : align === 'right' ? x - w : x;
       made.display.y = y;
@@ -59,6 +68,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
     return {
       display: made.display,
       async set(words) {
+        if (retired) return;
         made.text = words;
         await made.ready;
         place();
@@ -78,7 +88,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
    * A lacquered button with words on it. `onActivate` runs on a press that is released on it, on Space or
    * Enter while it holds the focus, and when assistive technology activates it.
    */
-  async function button({ x, y, width = 160, height = CONTROL, text, sub, onActivate, name = text, primary = false, container = parent, small = false, disabledAlpha = 0.45 }) {
+  async function button({ x, y, width = 160, height = CONTROL, text, sub, onActivate, name = text, primary = false, container = parent, small = false, icon, selected = false, disabledAlpha = 0.45 }) {
     const id = `${prefix}-button-${++serial}`;
     const root = container.addChild(scope.use(new DisplayObjectContainer())),
       ring = root.addChild(scope.use(new Sprite())),
@@ -87,8 +97,20 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
     root.y = y;
     face.touchEnabled = true;
     face.hitArea = { x: 0, y: 0, width, height };
-    const words = await label(root, text, { x: 0, y: (sub ? height * 0.1 : (height - (small ? 18 : 22) * 1.25) / 2), size: small ? 18 : 22, align: 'center', width, color: primary ? 0xfff2d6 : 0xf0e4c8, weight: 600 });
-    const under = sub ? await label(root, sub, { x: 0, y: height * 0.62, size: 12, align: 'center', width, color: 0xc8bba0, family: SANS }) : null;
+    const title = prefix === 'title', tool = prefix === 'hud' && icon,
+      settings = title && icon === 'settings',
+      option = !title && !tool && icon && width >= 152,
+      textSize = title ? (primary ? 28 : 21) : small ? 19 : 23,
+      textColor = primary ? INK : selected ? GOLD : PAPER,
+      align = title ? 'left' : 'center',
+      margin = settings ? 52 : title ? 26 : option ? 45 : 10,
+      textWidth = title ? width - margin - 60 : width - margin - 10,
+      top = settings ? (height - 26) / 2 : sub ? (title && primary ? 6 : 10) : (height - textSize * 1.24) / 2;
+    const words = tool ? null : await label(root, selected && option ? text.replace(/^✓\s*/, '') : text, { x: margin, y: top, size: textSize, align, width: textWidth,
+      maxWidth: textWidth, color: textColor, weight: 700 });
+    const under = !tool && sub ? await label(root, sub, { x: settings ? 112 : margin,
+      y: settings ? (height - 18) / 2 : height - 26, size: title ? 15 : 14, align, width: textWidth,
+      maxWidth: textWidth, color: primary ? 0x244039 : 0xd2d6bc, family: SANS, weight: 500 }) : null;
     const state = { enabled: true };
     const action = own(createActionControl({ input, target: face, onActivate: () => {
         sound?.play('tap');
@@ -100,19 +122,40 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
         g = face.graphics,
         focused = focusShown() && focusId() === id;
       g.clear();
-      g.lineStyle(2, INK, 1);
-      const top = primary ? 0xaa4e33 : 0x2c473e,
-        bottom = primary ? 0x692d21 : 0x182924;
-      g.beginLinearGradientFill(0, 0, 0, height, stops([0, pressed ? bottom : top], [1, pressed ? top : bottom]))
-        .drawRoundRect(0, pressed ? 2 : 0, width, height, 10, 10)
-        .endFill();
-      g.lineStyle(1.5, state.enabled ? GOLD : 0x6a6050, state.enabled ? (primary ? 0.85 : 0.48) : 0.5);
-      g.drawRoundRect(4, (pressed ? 2 : 0) + 4, width - 8, height - 8, 7, 7);
-      g.lineStyle(0);
+      const down = pressed ? 2 : 0;
+      g.smoothing = 0.8;
+      // The transparent rectangle keeps the entire semantic target active around small circular controls.
+      g.beginFill(INK, 0.001).drawRect(0, 0, width, height).endFill();
+      if (tool) {
+        const r = Math.min(height, width) / 2 - 2;
+        g.lineStyle(1.5, pressed ? PAPER : GOLD, 0.84)
+          .beginFill(pressed ? 0x29665a : INK, pressed ? 0.98 : 0.82).drawCircle(width / 2, height / 2, r).endFill().lineStyle(0);
+        glyph(g, icon, width / 2, height / 2 + down, PAPER, 1.02);
+      } else if (settings) {
+        if (pressed) g.beginFill(PAPER, 0.11).drawRoundRect(0, 2, width, height - 4, 6).endFill();
+        glyph(g, icon, 24, height / 2 + down, GOLD, 0.85);
+      } else {
+        // A warm gilded ticket against the dark jade of the secondary routes.
+        const colors = primary ? (pressed ? [0xe2a055, 0xffdf91] : [0xffe4ac, 0xf9c872, 0xe3a257])
+          : (pressed || selected ? [0x285e55, 0x184945] : [0x214340, 0x112f30]);
+        g.lineStyle(selected ? 2 : 1.25, primary ? 0xffe9ad : GOLD, primary || selected ? 0.95 : 0.46)
+          .beginLinearGradientFill(1, 1, width, height, stops(...colors.map((c, i) => [i / (colors.length - 1), c, primary ? 1 : 0.95])))
+          .drawRoundRect(1, 1 + down, width - 2, height - 4, 8).endFill().lineStyle(0);
+        if (primary) {
+          g.lineStyle(1, 0x694013, 0.48).drawRoundRect(5, 5 + down, width - 10, height - 12, 6).lineStyle(0);
+          for (const x of [6, width - 6]) diamond(g, x, height / 2 + down, 3, 0x634522, 0.75);
+        }
+        if (option) {
+          glyph(g, icon, 28, height / 2 + down, selected ? GOLD : 0x9abcb2, 0.89);
+          if (selected) g.lineStyle(2.5, GOLD).moveTo(width - 24, 13).lineTo(width - 20, 17).lineTo(width - 12, 9).lineStyle(0);
+        }
+        if (title) glyph(g, 'arrow', width - 38, height / 2 + down, primary ? INK : GOLD, 1.12);
+      }
       ring.graphics.clear();
-      if (focused) ring.graphics.lineStyle(3, 0xffe08a, 1).drawRoundRect(-4, -4, width + 8, height + 8, 14, 14).lineStyle(0);
+      if (focused) ring.graphics.lineStyle(3, 0xffe08a, 1).drawRoundRect(-3, -3, width + 6, height + 6, 12).lineStyle(0);
       root.alpha = state.enabled ? 1 : disabledAlpha;
-      words.display.y = (sub ? height * 0.1 : (height - (small ? 18 : 22) * 1.25) / 2) + (pressed ? 2 : 0);
+      if (words) words.display.y = top + down;
+      if (under) under.display.y = (settings ? (height - 18) / 2 : height - 26) + down;
     }
     painters.push(paint);
     paint();
@@ -132,7 +175,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
       root,
       face,
       action,
-      setText: (words2) => words.set(words2),
+      setText: (words2) => words?.set(words2),
       setSub: (words2) => under?.set(words2),
       setEnabled(on) {
         state.enabled = on;
@@ -166,7 +209,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
       g.beginFill(0x000000, 0.001).drawRect(0, 0, width, height).endFill();
       if (focused) g.lineStyle(3, 0xffe08a, 1).drawRoundRect(width - 92, height / 2 - 20, 88, 40, 20, 20).lineStyle(0);
       g.lineStyle(2, INK, 1);
-      g.beginFill(on ? TURQUOISE : 0x2a3040, 1).drawRoundRect(width - 88, height / 2 - 16, 80, 32, 16, 16).endFill();
+      g.beginFill(on ? TURQUOISE : 0x16302e, 1).drawRoundRect(width - 88, height / 2 - 16, 80, 32, 16, 16).endFill();
       g.beginRadialGradientFill(knob - 4, height / 2 - 4, 18, stops([0, on ? 0xfff0c0 : 0xb8b0a0], [1, on ? GOLD : 0x6a6458])).drawCircle(knob, height / 2, 13).endFill();
       g.lineStyle(0);
       root.alpha = control.enabled ? (control.pressed || keyed.keys.pressed ? 0.8 : 1) : 0.45;
@@ -207,7 +250,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
       g.clear();
       g.beginFill(0x000000, 0.001).drawRect(-12, -CONTROL / 2, length + 24, CONTROL).endFill();
       if (focused) g.lineStyle(3, 0xffe08a, 1).drawRoundRect(-10, -12, length + 20, 24, 12, 12).lineStyle(0);
-      g.lineStyle(2, INK, 1).beginFill(0x1c2232, 0.9).drawRoundRect(0, -6, length, 12, 6, 6).endFill().lineStyle(0);
+      g.lineStyle(2, INK, 1).beginFill(0x061e20, 0.9).drawRoundRect(0, -6, length, 12, 6, 6).endFill().lineStyle(0);
       g.beginLinearGradientFill(0, 0, length, 0, stops([0, TURQUOISE], [0.6, GOLD], [1, LACQUER])).drawRoundRect(1, -5, Math.max(2, at - 1), 10, 5, 5).endFill();
       const t = thumb.graphics;
       t.clear();
@@ -253,7 +296,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
       face.x = index * each;
       face.touchEnabled = true;
       face.hitArea = { x: 0, y: 0, width: each, height };
-      const made = await label(root, words, { x: index * each, y: (height - 22) / 2, size: 17, align: 'center', width: each, family: SANS });
+      const made = await label(root, words, { x: index * each, y: (height - 22) / 2, size: 17, maxWidth: each - 8, align: 'center', width: each, family: SANS });
       faces.push({ key, face, words: made });
     }
     strip.hitArea = { x: 0, y: 0, width, height };
@@ -277,8 +320,8 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
           on = group.selected === key;
         g.clear();
         g.beginFill(0x000000, 0.001).drawRect(0, 0, each, height).endFill();
-        g.lineStyle(2, INK, 1).beginFill(on ? 0x2e8c86 : 0x1c2436, on ? 1 : 0.85).drawRoundRect(2, 0, each - 4, height, 10, 10).endFill();
-        if (on) g.lineStyle(1.5, GOLD, 0.9).drawRoundRect(5, 3, each - 10, height - 6, 7, 7);
+        g.lineStyle(1.25, on ? GOLD : 0x789189, on ? 1 : 0.6).beginFill(on ? 0x215953 : 0x0a2828, on ? 1 : 0.85).drawRoundRect(2, 2, each - 4, height - 4, 6).endFill();
+        if (on) g.lineStyle(0).beginFill(GOLD).drawRoundRect(each / 2 - 10, height - 11, 20, 3, 3).endFill();
         g.lineStyle(0);
       }
       strip.graphics.clear();
@@ -346,8 +389,10 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
       own({ dispose: game.onScreenChange(() => place(game.screen)) });
     },
     /** Paint every part again, as the focus moves. */
+    onRepaint: (paint) => painters.push(paint),
     repaint: () => painters.forEach((paint) => paint()),
     dispose() {
+      retired = true;
       for (const thing of owned.reverse()) {
         try {
           if (typeof thing.remove === 'function') thing.remove();

@@ -383,13 +383,13 @@ were written during that move. The engine officially implemented items 25 and 26
 
 ## 升级到 72be497 时记下的 · Written during the move to 72be497
 
-### 29. 3D 屏幕标记不能分边避让安全区 · 3D screen markers cannot respect per-edge safe areas — 缺口 / gap · 未解决 / open
-<!-- engine-note: {"id": "TeaHorseRoad#29", "status": "open", "topic": "world3d-screen-markers-safe-insets", "workaround": ["src/main.mjs", "src/ui/markers.mjs"]} -->
+### 29. 3D DOM 标记不能分边避让安全区 · 3D DOM markers cannot respect per-edge safe areas — 缺口 / gap · 已在游戏侧绕过 / worked around
+<!-- engine-note: {"id": "TeaHorseRoad#29", "status": "worked-around", "topic": "world3d-screen-markers-safe-insets", "workaround": ["src/main.mjs", "src/ui/markers.mjs"]} -->
 
-- **现象 · What happens**：`createScreenMarkers3D` 的 `margin` 仅接收一个 CSS px 数值，添加时固定，仅约束离屏标记的投影锚点而非整个文字标牌；手机旋转后刘海、圆角及主屏指示条位于不同边缘，无法分别避让。 · The scalar margin is immutable after registration and clamps only off-screen anchors, not entire badges; asymmetric safe insets cannot be applied per edge.
-- **游戏里 · In the game**：`game.onScreenChange` 计算 `max(54, 最大安全区内缩 CSS px)`；变化时仅重新注册原有驿站标记，保留 DOM、场景目标及引擎投影。 · The largest safe inset gives a conservative scalar margin; only the marker registration changes, not the overlay or projection.
-- **建议 · Suggestion**：支持分边 margin 或安全区矩形，并支持更新标记选项。 · Accept edge margins or the current screen safe rect and support changing marker options in place.
-- **状态 · Status**：未解决 / open（`72be497`）。
+- **现象 · What happens**　`createScreenMarkers3D` 登记 DOM 标记时只接受一个固定的 `margin` 数值。它仅限制离屏锚点的位置。手机转屏后，标牌文字仍可能越过安全区。 · The DOM API fixes a single margin at registration and clamps only the off-screen anchor. After rotation, the badge text can extend outside the safe area.
+- **游戏里 · In the game**　驿站和车队标记已改用白鹭原生叠加层的 `createOverlayScreenMarkers3D`。引擎按当前安全区、标牌实际尺寸和四边留白计算位置。游戏在左右各留 10 CSS px，上方留 88 CSS px，下方留 112 CSS px，避开驾驶控件。 · Station and convoy badges use `createOverlayScreenMarkers3D`. The engine accounts for the current safe area and measured badge size. To clear the driving controls, the game adds 10 CSS px on each side, 88 above and 112 below.
+- **建议 · Suggestion**　让 DOM 标记也支持分边留白、标牌尺寸和动态更新。 · Support per-edge margins, measured badge bounds and live updates in the DOM API.
+- **状态 · Status**　已在游戏侧绕过，原 DOM 接口仍有限制。 · Worked around in the game. The DOM API still has this limitation.
 
 ### 30. 3D 叠加层原生控件收据缺失或不完整 · Native 3D overlay control receipts are absent or incomplete — 缺口 / gap · 已在 `2fbe556` 解决 / resolved in `2fbe556`
 <!-- engine-note: {"id": "TeaHorseRoad#30", "status": "resolved", "topic": "world3d-overlay-screen-verifier-controls"} -->

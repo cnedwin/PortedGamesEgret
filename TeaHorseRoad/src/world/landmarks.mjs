@@ -13,14 +13,18 @@ import {
   Texture3D,
   createBoxGeometry3D,
   createCloth3D,
+  createGeometryBuilder3D,
   createRope3D,
   createStandardMaterial3D
 } from '@egret/engine/world3d';
 import { signText } from '../art/font.mjs';
 import { flagPixels, woodPixels } from '../art/textures.mjs';
 import { archGeometry, hall, lanternMesh, maniGeometry, materials, poleGeometry, signBoard, stableGeometry, stele, stupaGeometry } from '../models/buildings.mjs';
+import { bridgeStanchion, gatewayDress, snowStake, teaFence, teaMarket, teaPicker, waterStand, waterWheel } from '../models/roadcraft.mjs';
+import { spurOffset } from './geography.mjs';
+import { makePiece } from '../play/camp.mjs';
 import { LAYER } from './land.mjs';
-import { BRIDGE, PASS, ROAD_HALF_WIDTH, STATIONS, directionAt, geography, pointAt } from './route.mjs';
+import { BRIDGE, FORD, PASS, ROAD_HALF_WIDTH, STATIONS, directionAt, geography, pointAt } from './route.mjs';
 import { seeded } from './noise.mjs';
 
 /** The names on the stations' boards and steles, Chinese and English. */
@@ -103,8 +107,29 @@ function flagLine(scene, from, to, { sag = 0.6, rows = 3, seed = 1 } = {}) {
   cloth.wind.set([1.6 + random(), 0, 0.8 + random() * 0.5]);
   const mesh = cloth.createMesh(flagMaterialFor(length));
   mesh.castShadow = false;
+  mesh.name = 'Wind flags';
   scene.addChild(mesh);
-  return { sim: cloth, mesh, x: (from[0] + to[0]) / 2, z: (from[2] + to[2]) / 2, gust: random() * 10 };
+  // The loose edges of roadside flags have no collisions. On phones, sweep two waves along
+  // the fixed cord instead of solving thousands of distance constraints at the pass.
+  const dx = to[0] - from[0], dz = to[2] - from[2], span = Math.hypot(dx, dz) || 1;
+  const nx = -dz / span, nz = dx / span;
+  function flutter(time, gust) {
+    for (let col = 0; col < columns; col++) {
+      const at = cloth.indexOf(col, 0) * 3;
+      const phase = col * 0.92 - time * 4.1;
+      const billow = 0.22 * gust + 0.14 * Math.sin(phase);
+      for (let row = 1; row < rows; row++) {
+        const v = row / (rows - 1), edge = flagHeight * v;
+        const angle = billow + v * 0.19 * Math.sin(phase * 1.8 + v * 2.1 - time);
+        const sweep = edge * Math.sin(angle);
+        cloth.setPoint(cloth.indexOf(col, row), cloth.points[at] + nx * sweep,
+          cloth.points[at + 1] - edge * Math.cos(angle), cloth.points[at + 2] + nz * sweep);
+      }
+    }
+    // Sync mesh, bounds and normals at this pose without advancing the solver.
+    cloth.update(0);
+  }
+  return { sim: cloth, mesh, flutter, x: (from[0] + to[0]) / 2, z: (from[2] + to[2]) / 2, gust: random() * 10 };
 }
 
 /**
@@ -112,12 +137,21 @@ function flagLine(scene, from, to, { sag = 0.6, rows = 3, seed = 1 } = {}) {
  * and `update(seconds, focus)` to move cloth and rope near `focus`.
  */
 export function createLandmarks(scene, physics, { quality = 'medium', hallModel, stationArt = {}, bridgeArt } = {}) {
+  const firstLandmark = scene.children.length;
   const animated = [],
     stations = [];
   const painted = materials.painted,
     stable = stationArt.stable ?? { geometry: stableGeometry(), material: painted },
     halls = { start: hallModel, creek: hallModel, gorge: stationArt.gorge, plateau: stationArt.plateau };
 
+  const craft = (geometry, frame, name, lift = 0) => {
+    const node = new Mesh3D(geometry, painted);
+    node.name = name;
+    node.castShadow = quality !== 'low';
+    place(node, frame, lift);
+    scene.addChild(node);
+    return node;
+  };
   // ---- The start: a gateway over the road, the tea house of the hills, and a stele with the name.
   {
     const frame = frameAt(STATIONS[0].s + 46, 0, { face: 'along' });
@@ -127,6 +161,7 @@ export function createLandmarks(scene, physics, { quality = 'medium', hallModel,
     gate.castShadow = true;
     place(gate, frame);
     scene.addChild(gate);
+    craft(gatewayDress(), frame, 'Paifang silk lanterns');
     if (fitted) {
       // The fitted gate already has a red fascia. Mount the legible game lettering on it.
       const plaque = new Object3D();
@@ -159,6 +194,21 @@ export function createLandmarks(scene, physics, { quality = 'medium', hallModel,
     stall.castShadow = true;
     place(stall, frameAt(station.s + 16, side * 22));
     scene.addChild(stall);
+    // Face the lantern-lit stalls away from the usable camp yard.
+    const opposite = -side, marketS = station.s + (station.id === 'start' ? 7.5 : 0);
+    const marketAt = frameAt(marketS + 11, opposite * 10.3);
+    const shop = craft(teaMarket(), marketAt, 'Caravan tea market', -0.06);
+    shop.setRotation(0, marketAt.yaw + opposite * 0.32, 0);
+    const pickerAt = frameAt(marketS + 9.5, opposite * 7.34);
+    const worker = craft(teaPicker(), pickerAt, 'Tea carrier');
+    worker.setRotation(0, pickerAt.yaw - opposite * 0.67, 0);
+    const horse = makePiece('horse');
+    place(horse, frameAt(station.s + 15, side * 15.3));
+    horse.setRotation(0, yard.yaw + side * 0.42, 0);
+    scene.addChild(horse);
+    const chests = makePiece('chests');
+    place(chests, frameAt(marketS + 13.9, opposite * 7.7));
+    scene.addChild(chests);
     const [name, english] = STATION_NAMES[station.id];
     const marker = stele(name, english);
     place(marker, frameAt(station.s - 12, side * (ROAD_HALF_WIDTH + 2.5)));
@@ -187,6 +237,49 @@ export function createLandmarks(scene, physics, { quality = 'medium', hallModel,
     scene.addChild(node);
   }
 
+  // Openings in the bamboo rail line up with the market, fields and gate.
+  for (const [begin, count, side] of [[10, 5, -1], [57, 3, -1], [55, 3, 1],
+    [82, 8, -1], [136, 4, 1], [191, 7, -1], [335, 5, 1], [597, 5, -1], [805, 5, 1]]) {
+    const rail = new InstancedMesh3D(teaFence(), painted, count);
+    rail.name = 'Tea garden bamboo rail';
+    rail.castShadow = quality !== 'low';
+    for (let i = 0; i < count; i++) {
+      const f = frameAt(begin + i * 4.96, side * 7.05);
+      rail.setTransformAt(i, [f.x, f.y, f.z], [0, Math.sin(f.yaw / 2), 0, Math.cos(f.yaw / 2)]);
+    }
+    scene.addChild(rail);
+  }
+  // A current-driven bamboo waterwheel alongside the ford. The axle stands
+  // perpendicular to the stream, with the lower paddles just under the surface.
+  const wheelX = pointAt(FORD.s)[0] + 13.3;
+  const wheelAt = { x: wheelX, y: FORD.y + 2.46, z: FORD.z(wheelX) - 3.83,
+    yaw: -Math.atan2(FORD.z(wheelX + 1) - FORD.z(wheelX - 1), 2) };
+  craft(waterStand(), wheelAt, 'Mill trestle');
+  const wheel = craft(waterWheel(), wheelAt, 'Ford water wheel');
+  // Bright paired standards at the start, then isolated pennants on the
+  // outside shoulder. A driver can read the orchard trail without opening a map.
+  const banners = [];
+  const vermilion = createStandardMaterial3D({ color: 0xaa2213, emissive: 0x4f0f07, roughness: 0.94, side: 'double' });
+  const standard = poleGeometry(5.2);
+  for (const s of [438, 443, 485, 538, 606, 662, 705]) {
+    const f = frameAt(s, Math.max(7.9, spurOffset(s) + 5.8), { face: 'along' });
+    const pole = craft(standard, f, 'Tea trail standard');
+    // Slightly fan the pair at the entrance to keep both flags visible.
+    const sign = s === 438 ? -1 : 1;
+    const banner = new Mesh3D(createBoxGeometry3D({ width: 1.14, height: 1.94, depth: 0.045 }), vermilion);
+    banner.setPosition(sign * 0.59, 3.90, 0);
+    pole.addChild(banner);
+    const rod = new Mesh3D(createBoxGeometry3D({ width: 1.35, height: 0.06, depth: 0.06 }), ropeMaterial);
+    rod.setPosition(sign * 0.56, 4.9, 0);
+    pole.addChild(rod);
+    const label = new Mesh3D(signText('茶', { size: 0.71 }), materials.gilt);
+    label.setPosition(0, -0.29, 0.035);
+    banner.addChild(label);
+    banners.push({ banner, sign });
+  }
+  const fork = signBoard(['茶山', 'TEA'], { width: 3.4, height: 1.15, arrow: 1 });
+  place(fork, frameAt(438, 6.35, { face: 'along' }));
+  scene.addChild(fork);
   // ---- Distance signs: leaving each station, how far the next one is.
   for (let i = 0; i < STATIONS.length - 1; i++) {
     const from = STATIONS[i].s + 70,
@@ -299,40 +392,60 @@ export function createLandmarks(scene, physics, { quality = 'medium', hallModel,
       }
       animated.push(flagLine(scene, [x + rx * (halfWidth + 0.3), y + 5.6, z + rz * (halfWidth + 0.3)], [x - rx * (halfWidth + 0.3), y + 5.6, z - rz * (halfWidth + 0.3)], { sag: 0.5, seed: 11 + sign }));
     }
-    // The main cables, tower to tower on each side, a little longer than the span so they dip to just above the hand
-    // ropes; and the hand rope along each side of the deck, a run of short ropes from hanger to hanger.
-    const span = Math.hypot(towerTops[2][0] - towerTops[0][0], towerTops[2][2] - towerTops[0][2]),
-      extra = 0.0028,
-      dip = Math.sqrt((3 * span * span * extra) / 8);
+    // Pin both long rails to actual stanchions. Between them the rope is still
+    // simulated by Egret. One rope replaces eight separate draw calls per side.
+    const span = Math.hypot(towerTops[2][0] - towerTops[0][0], towerTops[2][2] - towerTops[0][2]);
+    const extra = 0.0025, dip = Math.sqrt(3 * span * span * extra / 8);
+    const posts = 32, timbers = new InstancedMesh3D(bridgeStanchion(), painted, (posts - 1) * 2);
+    const hangers = createGeometryBuilder3D();
+    const tie = createBoxGeometry3D();
     for (const s of [0, 1]) {
-      const from = towerTops[s],
-        to = towerTops[2 + s];
-      const cable = createRope3D({ start: from, end: to, segments: 40, slack: extra, pinStart: true, pinEnd: true, damping: 0.05, iterations: 16 });
-      const mesh = cable.createMesh(ropeMaterial, 0.07, 6);
-      scene.addChild(mesh);
-      animated.push({ sim: cable, mesh, x: (from[0] + to[0]) / 2, z: (from[2] + to[2]) / 2 });
-      const side = s ? 1 : -1,
-        railAt = (t) => [a[0] + rx * side * halfWidth + (b[0] - a[0]) * t, y + 1.1, a[2] + rz * side * halfWidth + (b[2] - a[2]) * t];
-      const hangers = 8;
-      for (let k = 0; k < hangers; k++) {
-        const t0 = k / hangers,
-          t1 = (k + 1) / hangers,
-          rail = createRope3D({ start: railAt(t0), end: railAt(t1), segments: 8, slack: 0.01, pinStart: true, pinEnd: true, damping: 0.08, iterations: 8 });
-        scene.addChild(rail.createMesh(ropeMaterial, 0.045, 5));
-        const r0 = railAt(t0);
-        animated.push({ sim: rail, mesh: rail.mesh, x: r0[0], z: r0[2] });
-        if (k === 0) continue;
-        // A hanger from the rail up to where the cable hangs above it.
-        const top = y + 6.0 - 4 * dip * t0 * (1 - t0),
-          hanger = new Mesh3D(createBoxGeometry3D({ width: 0.04, height: Math.max(0.2, top - (y + 1.1)), depth: 0.04 }), ropeMaterial);
-        hanger.setPosition(r0[0], (top + y + 1.1) / 2, r0[2]);
-        scene.addChild(hanger);
+      const from = towerTops[s], to = towerTops[2 + s], side = s ? 1 : -1;
+      // The loaded cable has a fixed equilibrium curve. Build it once. Only
+      // the slack handrails between stanchions need frame-by-frame simulation.
+      const cable = createRope3D({ start: from, end: to, segments: 64 });
+      const railAt = (t) => [a[0] + rx * side * halfWidth + (b[0] - a[0]) * t, y + 1.1, a[2] + rz * side * halfWidth + (b[2] - a[2]) * t];
+      const rail = createRope3D({ start: railAt(0), end: railAt(1), segments: 64, slack: 0.003, pinStart: true, pinEnd: true, damping: 0.55, iterations: 5 });
+      for (let i = 1; i < 64; i++) {
+        const t = i / 64, height = y + 6 - 4 * dip * t * (1 - t);
+        const r = railAt(t);
+        // Anchor vertical hangers at the measured rail location, so the cable
+        // meets it even where the bridge is slightly skew to the road spline.
+        cable.setPoint(i, r[0], height, r[2]);
+        if (i % 2) continue;
+        rail.pinPoint(i);
+        const index = (posts - 1) * s + i / 2 - 1;
+        timbers.setTransformAt(index, [r[0], y, r[2]]);
+        if (i % 4) continue;
+        hangers.add(tie, { position: [r[0], (height + r[1]) / 2, r[2]], scale: [0.089, height - r[1], 0.089], color: 0x654323 });
+        hangers.add(tie, { position: [r[0], height, r[2]], scale: [0.22, 0.25, 0.17], color: 0x342b25 });
+      }
+      for (const line of [cable, rail]) {
+        const mesh = line.createMesh(ropeMaterial, line === cable ? 0.096 : 0.053, 6);
+        mesh.name = line === cable ? 'Jinsha suspension cable' : 'Jinsha handrail';
+        scene.addChild(mesh);
+        if (line === rail) animated.push({ sim: line, mesh, x: (from[0] + to[0]) / 2, z: (from[2] + to[2]) / 2 });
       }
     }
+    timbers.name = 'Jinsha bridge posts';
+    scene.addChild(timbers);
+    scene.addChild(new Mesh3D(hangers.build(), painted));
   }
 
   // ---- The pass: a white stupa above the road, mani piles, and lines of prayer flags across the saddle.
   {
+    // Paired stakes recede into the mist before the pass; one instance stream
+    // per bend, leaving the road and the shrine unobstructed.
+    for (const base of [3210, 3435, 3660, 3885, 4110, 4335]) {
+      const stakes = new InstancedMesh3D(snowStake(), painted, 18);
+      stakes.name = 'Snow depth markers';
+      for (let i = 0; i < 18; i++) {
+        const side = i % 2 ? -1 : 1;
+        const f = frameAt(base + Math.floor(i / 2) * 25, side * 5.9, { face: 'along' });
+        stakes.setTransformAt(i, [f.x, f.y, f.z], [0, Math.sin(f.yaw / 2), 0, Math.cos(f.yaw / 2)]);
+      }
+      scene.addChild(stakes);
+    }
     const stupa = new Mesh3D(stupaGeometry(), painted);
     stupa.castShadow = true;
     place(stupa, frameAt(PASS.s, 17), -0.4);
@@ -373,6 +486,14 @@ export function createLandmarks(scene, physics, { quality = 'medium', hallModel,
     }
   }
 
+  // Each station used to submit all its distant carvings even from the
+  // opposite end of the road. Cull from the nearest side of each mesh.
+  const visibility = quality === 'low' ? 270 : quality === 'high' ? 475 : 360;
+  for (let i = firstLandmark; i < scene.children.length; i++) {
+    scene.children[i].traverse(node => {
+      if (node instanceof Mesh3D) node.cullDistance = visibility;
+    });
+  }
   let time = 0;
   return {
     stations,
@@ -380,12 +501,26 @@ export function createLandmarks(scene, physics, { quality = 'medium', hallModel,
     /** Move the flags and ropes within reach of `focus`; the wind gusts. */
     update(seconds, focus) {
       time += seconds;
+      if (Math.abs(focus[2] + 480) < visibility + 180) {
+        for (const { banner, sign } of banners) {
+          const pitch = 0.12 * Math.sin(1.86 * time + sign) + 0.07 * Math.sin(4.1 * time);
+          banner.setRotation(pitch, 0, 0);
+          banner.setPosition(sign * 0.59, 3.90, -0.97 * Math.sin(pitch));
+        }
+      }
+      if (Math.abs(focus[2] - wheelAt.z) < visibility + 12) {
+        wheel.setRotation(0, wheelAt.yaw, -time * 0.39);
+      }
       for (const item of animated) {
         const near = Math.hypot(item.x - focus[0], item.z - focus[2]) < 320;
         item.mesh.visible = near || Math.hypot(item.x - focus[0], item.z - focus[2]) < 900;
         if (!near) continue;
         if (item.gust !== undefined) {
           const gust = 1 + 0.6 * Math.sin(time * 0.7 + item.gust) + 0.3 * Math.sin(time * 2.3 + item.gust * 2);
+          if (quality !== 'high') {
+            item.flutter(time + item.gust, gust);
+            continue;
+          }
           item.sim.wind[0] = 2.2 * gust;
           item.sim.wind[2] = 1.1 * gust;
         }

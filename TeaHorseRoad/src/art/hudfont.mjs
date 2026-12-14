@@ -3,7 +3,7 @@
 // The gauges' figures: saffron digits outlined in ink, and a few signs, painted on a canvas and described as a bitmap
 // font for the engine's `parseBitmapFont`; the speedometer and the odometer show them with `createBitmapText`.
 
-const CHARACTERS = '0123456789.:/-+ kmh';
+const CHARACTERS = '0123456789.:/-+ kmhRN';
 
 /** Paint the figures at `size` pixels; returns the canvas and the font description. */
 export function paintGaugeFont(size = 44) {
@@ -26,11 +26,11 @@ export function paintGaugeFont(size = 44) {
       left = x + Math.round((cell - advance) / 2);
     if (character !== ' ') {
       const fill = context.createLinearGradient(0, y + size * 0.1, 0, y + size);
-      fill.addColorStop(0, '#fff1c8');
-      fill.addColorStop(0.55, '#f2b648');
-      fill.addColorStop(1, '#c47a22');
-      context.lineWidth = Math.max(4, size * 0.13);
-      context.strokeStyle = '#121620';
+      fill.addColorStop(0, '#fff7dc');
+      fill.addColorStop(0.55, '#ffe7b6');
+      fill.addColorStop(1, '#ffc478');
+      context.lineWidth = Math.max(2, size * 0.075);
+      context.strokeStyle = '#0a2424';
       context.strokeText(character, left, baseline);
       context.fillStyle = fill;
       context.fillText(character, left, baseline);
