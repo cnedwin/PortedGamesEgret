@@ -156,3 +156,137 @@ test('Bull Charge carries the rendered rider from the saddle onto his side and b
     dispose();
   }
 });
+
+test('mounted poses keep both boots outside the saddle and the long prop clear of the chest', async () => {
+  const {figure,horse,dispose} = await mountedFixture();
+  try {
+    const game=createFight({hero:{regiment:'plume',at:[0,0]},foes:[{regiment:'tiger',at:[25,32]}]});
+    const man=game.hero;
+    const at=name=>Array.from(figure.rig.bone(name).getWorldPosition());
+    const held=figure.held.ji;
+    man.face=man.horse.face=0;
+    for(let i=0;i<180;i++) {
+      step(game,{hero:{face:i>95?1.15*Math.sin(i*.09):0,reins:{throttle:i<45?0:1},sprint:i>72}});
+      horse.update(man.horse,TICK);
+      figure.update(man,game,TICK,{seat:horse.seat()});
+      figure.holder.updateWorldMatrices(true);
+      if(i<12) continue;
+      assert.ok(man.mounted);
+      for(const [side,sign] of [['l',1],['r',-1]]) {
+        const lateral=[Math.cos(man.horse.face),0,-Math.sin(man.horse.face)];
+        const spread=joint=>sign*dot(sub(at(joint+'_'+side),at('pelvis')),lateral);
+        assert.ok(spread('calf')>.32,'knees at the sides of the saddle');
+        assert.ok(spread('foot')>.38,'boots visible outside the horse');
+        assert.ok(at('foot_'+side)[1]<at('calf_'+side)[1]-.25,'knees above boots');
+      }
+      const butt=held.node.localToWorld([0,0,0],[0,held.butt,0]);
+      const axis=unit(sub(figure.blade()[1],butt));
+      for(const joint of ['spine_03','spine_05','neck_01']) {
+        const p=sub(at(joint),butt);
+        const d=Math.max(0,Math.min(held.length-held.butt,dot(axis,p)));
+        assert.ok(len(sub(p,axis.map(x=>x*d)))>.205,joint+' clearance at '+i);
+      }
+    }
+  } finally { dispose(); }
+});
+
+test('both wrists follow the forearm through gallop, release, recovery and dismount', async () => {
+  const {figure, horse, dispose} = await mountedFixture();
+  try {
+    const game = createFight({hero:{regiment:'plume',at:[0,0]}, foes:[{regiment:'tiger',at:[35,40]}],
+      precision:true, place:{radius:100,posts:[]}, seed:42});
+    const man = game.hero;
+    man.face = man.horse.face = 0;
+    man.rage = man.rageMax;
+    const at = name => Array.from(figure.rig.bone(name).getWorldPosition());
+    const peaks = {r:0,l:0};
+    let skillFrames = 0, worstStep = 0, jointTurn = 0;
+    const last = {};
+    for(let frame=1;frame<=450;frame++) {
+      const run = frame>37 && frame<=340;
+      step(game,{hero:{face:0,move:run?[0,1]:[0,0],reins:{throttle:run?1:0},
+        sprint:run, art:frame===130, mount:frame===380}});
+      horse.update(man.horse,TICK);
+      figure.update(man,game,TICK,{seat:horse.seat()});
+      figure.holder.updateWorldMatrices(true);
+      if (man.act?.kind==='lance') skillFrames++;
+      if (frame===142) assert.equal(man.act?.kind,'lance');
+      const prop=figure.held.ji;
+      for(const side of ['r','l']) {
+        const wrist=at('hand_'+side);
+        const arm=unit(sub(wrist,at('lowerarm_'+side)));
+        const hand=unit(sub(at('middle_01_'+side),wrist));
+        const angle=Math.acos(Math.min(1,Math.max(-1,dot(arm,hand))))*180/Math.PI;
+        peaks[side]=Math.max(peaks[side],angle);
+        // Looking only at the knuckle direction misses a twisted, pinched cuff.
+        const joint='hand_'+side;
+        const bind=figure.rig.restLocal[joint];
+        const q=figure.rig.bone(joint).quaternion;
+        const cosine=Math.abs(bind.reduce((sum,v,k)=>sum+v*q[k],0));
+        jointTurn=Math.max(jointTurn,2*Math.acos(Math.min(1,cosine))*180/Math.PI);
+        if (last[side]) worstStep=Math.max(worstStep,len(sub(wrist,last[side])));
+        last[side]=wrist;
+        if (side==='l' && (frame>=130 && frame<=350)) continue;
+        const anchor=prop.node.localToWorld([0,0,0],side==='r'?[0,0,0]:prop.second);
+        const palm=figure.rig.bone('hand_'+side).localToWorld([0,0,0],figure.rig.hands[side].grip);
+        assert.ok(len(sub(palm,anchor))<.004,side+' grip slipped at frame '+frame);
+      }
+    }
+    assert.ok(skillFrames>60 && !man.mounted);
+    assert.ok(peaks.r<55 && peaks.l<55,'peak wrist bends '+JSON.stringify(peaks));
+    assert.ok(jointTurn<60,'wrist turn relative to the cuff '+jointTurn);
+    assert.ok(worstStep<.32,'sudden wrist displacement '+worstStep);
+  } finally { dispose(); }
+});
+
+test('the near elbow clears the chest strap while turning after dismount', async () => {
+  const {figure, horse, dispose} = await mountedFixture();
+  try {
+    const game=createFight({hero:{regiment:'plume',at:[0,0]},foes:[{regiment:'archer',at:[20,25]}],
+      precision:true,place:{radius:100,posts:[]},seed:42});
+    const man=game.hero;
+    man.face=man.horse.face=0;
+    const at=name=>figure.rig.toBody(figure.rig.world(name).t);
+    let clearance=Infinity;
+    for(let frame=1;frame<=161;frame++){
+      const run=frame>82&&frame<=109;
+      step(game,{hero:{face:0,mount:frame===1,move:run?[0,1]:[0,0],sprint:run,line:'R',
+        meleeLine:'R',meleeDirection:'R',meleeRelease:true,meleeDown:frame===138,meleeUp:frame===151}});
+      horse.update(man.horse,TICK);
+      figure.update(man,game,TICK,{seat:horse.seat()});
+      if(frame<152) continue;
+      assert.ok(!man.mounted && man.act?.kind==='swing');
+      const r=at('upperarm_r'), l=at('upperarm_l'), e=at('lowerarm_r');
+      const side=unit(sub(r,l));
+      // A sleeve crossing more than 6 cm inside the shoulder line clips
+      // the diagonal trim in the near-side camera.
+      clearance=Math.min(clearance,dot(side,sub(e,r)));
+    }
+    assert.ok(clearance>-.06,'elbow inside the chest strap '+clearance);
+  } finally { dispose(); }
+});
+
+test('the standing rider keeps the face readable from straight ahead', async () => {
+  const {figure, dispose} = await mountedFixture();
+  try {
+    const game = createFight({hero:{regiment:'plume',mounted:false,at:[0,0]},
+      foes:[{regiment:'tiger',at:[20,25]}], precision:true});
+    game.hero.face = 0;
+    const at = node => Array.from(node.getWorldPosition());
+    let margin = Infinity;
+    for (let frame=0;frame<120;frame++) {
+      step(game,{hero:{face:0}});
+      figure.update(game.hero,game,TICK);
+      if(frame<45) continue;
+      figure.holder.updateWorldMatrices(true);
+      const head = at(figure.rig.bone('head'));
+      const grip = at(figure.held.ji.node);
+      const line = sub(figure.blade()[1],grip);
+      for (const height of [.02, .065]) {
+        const t = (head[1]+height-grip[1])/line[1];
+        margin = Math.min(margin, Math.abs(grip[0]+line[0]*t-head[0]));
+      }
+    }
+    assert.ok(margin>.10,'prop across face, horizontal clearance '+margin);
+  } finally { dispose(); }
+});

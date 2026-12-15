@@ -27,8 +27,10 @@
 
 import { ARMOUR, ARTS, CRIT, DAMAGE, RAGE, REGIMENTS, SKILLS, TALENTS, loadout, rageOf } from './regiments.mjs';
 import { CHARGED_RELEASE, facing, OPPONENT_WIND, opponentSkillLead } from './combat-tells.mjs';
-import { atExpeditionGate, changeExpeditionPhase, expeditionReady } from './expedition.mjs';
-import { floorAt, mantlePose, mantleTarget, settleFooting } from './terrain.mjs';
+import { hop, LAND, RELEASE } from './hop.mjs';
+import { paired, directionOf, mirror, markOrigin, advanceSweep, sweepContact, CLOSE } from './precision.mjs';
+import { advanceMission, atExpeditionGate, changeExpeditionPhase, expeditionReady, startMission } from './expedition.mjs';
+import { floorAt, mantlePose, mantleTarget, settleFooting, settleMountTerrain } from './terrain.mjs';
 
 export const TICK = 1 / 60;
 export const BODY = 0.42;
@@ -36,7 +38,7 @@ export const DEFLECT = 0.2;
 const GUARD_FRONT = (78 * Math.PI) / 180;
 const KICK = { wind: 0.24, recover: 0.34, reach: 1.45, arc: 0.95, damage: 300, cost: 14 };
 // Space: a jump the way he is moving.
-const STEP = { time: 0.34, distance: 2.7, cost: 20 };
+const STEP = { distance: 2.7, cost: 20 };
 // A bandage: two to a fight, a second and a half to put on, a fifth of his health back.
 const DRESSING = { count: 2, time: 1.4, mend: 0.2 };
 // Knocked off his horse: how long he is down.
@@ -106,7 +108,9 @@ function enlist(game, spec, side, index) {
     rank,
     power: spec.power ?? 1,
     wakeZ: spec.wakeZ,
-    waiting: spec.wakeZ !== undefined,
+    supportRadius: spec.supportRadius,
+    reserve: spec.reserve,
+    waiting: spec.wakeZ !== undefined || Boolean(spec.reserve),
     titleKey: spec.titleKey,
     phase: spec.phaseSkills ? 1 : 0,
     phaseSkills: spec.phaseSkills,
@@ -180,6 +184,11 @@ function setMounted(man, on) {
   man.mounted = on;
   man.body = on ? man.r.horse.body : BODY;
   man.horse.contacts.clear();
+  if (!on) {
+    man.horse.jumpTime = 0;
+    man.horse.air = 0;
+    man.horse.tilt = 0;
+  }
 }
 
 /** The blows he has now: the saddle's on horseback. */
@@ -189,12 +198,14 @@ const blowsOf = (man) => (man.mounted ? man.r.mounted : man.r.blows);
  * A fight: `hero` and `foes` are loadouts ({ regiment, skills, talents }); `place` has the field's radius and its
  * posts ({ x, z, r }) that men and arrows cannot pass.
  */
-export function createFight({ hero, foes, place = { radius: 12, posts: [] }, seed = 1, health = 1, exit = null }) {
+export function createFight({ hero, foes, place = { radius: 12, posts: [] }, seed = 1, health = 1, exit = null, mission = null, precision = false, sparring = false, fullKit = false, buffered = sparring, buffer = .1 }) {
   const game = {
     time: 0,
+    precision, sparring, fullKit, buffered, buffer,
     rng: createRandom(seed),
     place,
     exit,
+    mission: exit && mission ? startMission(mission) : null,
     men: [],
     shots: [],
     clouds: [],
@@ -210,7 +221,15 @@ export function createFight({ hero, foes, place = { radius: 12, posts: [] }, see
     const spread = foes.length > 1 ? (i - (foes.length - 1) / 2) * 4.2 : 0;
     game.men.push(enlist(game, { ...spec, health: (spec.health ?? 1) * health, at: spec.at ?? [spread, -4.5], face: 0 }, 'foe', i));
   });
+  if (sparring && game.men.length === 2) {
+    const rival = game.men[1];
+    heroMan.face = bearing(heroMan, rival);
+    rival.face = bearing(rival, heroMan);
+    for (const m of game.men) if (m.mounted) m.horse.face = m.face;
+  }
   game.hero = heroMan;
+  game.tracked = precision && game.men.every(m => paired(m.regiment));
+  game.sequence = 0;
   heroMan.lone = !exit && foes.length > 1;
   return game;
 }
@@ -327,6 +346,7 @@ function wound(game, man, amount, by, info = {}) {
 
 function stagger(man, time, kind = 'flinch', push = [0, 0]) {
   if (!man.alive) return;
+  man.pendingAction = null;
   man.stun = Math.max(man.stun, time);
   man.stunKind = kind;
   man.knock = [push[0], push[1]];
@@ -404,7 +424,8 @@ export function strike(game, man, spec) {
 function resolve(game, man, target, spec) {
   const line = spec.line ?? 'R';
   // Presentation uses the actual sweep coordinates, before any push or extra tick.
-  const contact = man.mounted && !spec.skill && man.act?.kind === 'swing' && line === 'R'
+  const contact = spec.point ? { point:spec.point, direction:spec.direction, actionId:spec.actionId }
+    : man.mounted && !spec.skill && man.act?.kind === 'swing' && line === 'R'
     ? { mountedImpact: { from: [man.x, man.z], at: [target.x, target.z], mounted: target.mounted, air: target.act?.air ?? 0 } }
     : {};
   let damage = spec.damage * damageMultiplier(game, man, target) * (1 + 0.6 * (spec.heavy ?? 0));
@@ -430,7 +451,9 @@ function resolve(game, man, target, spec) {
     return 'deflect';
   }
   const guarding = target.guard && front && !spec.unguardable && target.st > 0;
-  const exact = guarding && target.guardLine === facing(line);
+  const exact = guarding && (spec.direction && game.tracked
+    ? (target.guardDirection ?? target.guardLine) === mirror(spec.direction)
+    : target.guardLine === facing(line));
   // A shield covers the lines it can whichever way the guard is set, but only the right line can be deflected.
   const covered = exact || (guarding && (target.r.shield?.lines.includes(facing(line)) ?? false));
   if (covered) {
@@ -459,7 +482,7 @@ function resolve(game, man, target, spec) {
       target.st = 0;
       target.stats.broken++;
       rouse(man, RAGE.broke);
-      emit(game, 'break', { who: target.id, by: man.id });
+      emit(game, 'break', { who: target.id, by: man.id, ...contact });
       stagger(target, 1.0, 'break');
       hurt(game, target, toll(game, target, damage * 0.35, spec.kind ?? kindOf(line), partOf(line)).amount, man, { line, broke: true, skill: spec.skill, ...contact });
     } else {
@@ -592,7 +615,7 @@ function flyShots(game, dt) {
         len = dx * dx + dz * dz;
       const k = len > 0 ? clamp(-(ax * dx + az * dz) / len, 0, 1) : 0;
       const near = Math.hypot(ax + dx * k, az + dz * k);
-      const height = shot.y - man.floor;
+      const height = shot.y - man.floor - (man.mounted ? man.horse.air ?? 0 : man.act?.air ?? 0);
       if (near < man.body + shot.through && height > 0 && height < (man.mounted ? 2.75 : 1.95)) {
         arrowHit(game, shot, man);
         if (!shot.through) break;
@@ -690,13 +713,25 @@ function announceSwing(game, man, act) {
   emit(game, 'swing', { who: man.id, line: act.line });
 }
 
-function startSwing(game, man, line, { releaseOnly, released, readableAttack }) {
+// Paired practice has only one threat and no special attacks. Preserve a
+// visible minimum cue for a fast rival without flattening both tempos.
+function opponentWind(game, blow) {
+  return Math.max(game.sparring ? .32 : OPPONENT_WIND, blow.wind);
+}
+
+function startSwing(game, man, line, { releaseOnly, released, readableAttack, direction }) {
   const blow = blowsOf(man)[line];
   if (!blow) return;
   if (man.st < 4) return;
   const reach = blow.reach;
-  const wind = readableAttack ? Math.max(OPPONENT_WIND, blow.wind) : blow.wind;
+  const wind = readableAttack ? opponentWind(game, blow) : blow.wind;
   const act = { kind: 'swing', line, t: 0, wind, held: 0, struck: false, blow, reach, recover: blow.recover, readableAttack };
+  if (game.precision && !man.mounted && (!man.r.bow || man.knife) && paired(man.regiment)) {
+    act.precision = true;
+    act.direction = directionOf(direction, line);
+    act.actionId = ++game.sequence;
+    if (game.tracked) act.contacts = [];
+  }
   if (releaseOnly) {
     act.releaseOnly = true;
     act.awaitingRelease = !released;
@@ -732,6 +767,10 @@ function startStep(game, man, input) {
 }
 
 function nearestFoe(game, man) {
+  if (man.focusId) {
+    const focus = game.men.find(m => m.id === man.focusId && m.side !== man.side && m.alive && !m.waiting);
+    if (focus) return focus;
+  }
   let best = null,
     bd = Infinity;
   for (const t of enemiesOf(game, man)) {
@@ -753,7 +792,8 @@ function startSkill(game, man, slot, input) {
   if (['gale', 'fan', 'blast', 'web', 'backStep'].includes(id) && man.knife) man.knife = false;
   // How fresh he is when it begins (the Full Moon Slash reads it).
   const fresh = man.st / man.maxSt;
-  man.cool[slot] = s.cool;
+  man.cool[slot] = s.cool * (man.quickSkills?.[slot] ? .7 : 1);
+  if (man.quickSkills) man.quickSkills[slot] = false;
   // Give the player breathing room between a sentry's techniques.
   if (man.rank === 'troop') man.cool = man.cool.map(cool => Math.max(cool, TROOP_SKILL_INTERVAL));
   spend(man, s.cost);
@@ -842,6 +882,15 @@ function ride(game, man, input, dt) {
     R = man.r.horse;
   const [mx, mz] = input.move ?? [0, 0];
   const want = Math.min(1, Math.hypot(mx, mz));
+  if (h.jumpTime > 0) {
+    const before = h.jumpTime;
+    h.jumpTime += dt;
+    const u = clamp((h.jumpTime - .08) / .54, 0, 1);
+    h.air = 2.36 * u * (1-u);
+    h.tilt = .14 * Math.sin(u * Math.PI * 2);
+    if (before < .62 && h.jumpTime >= .62) emit(game, 'land', {who:man.id, mounted:true});
+    if (h.jumpTime >= .87) h.jumpTime = 0;
+  }
   const busy = man.stun > 0 || man.act?.kind === 'dismount';
   const turnRate = R.turn.slow + (R.turn.fast - R.turn.slow) * clamp(Math.abs(h.speed) / R.gallop, 0, 1);
   let target = 0;
@@ -894,7 +943,7 @@ function mountedContacts(game, origins, dt) {
     const ram = man.r.horse.ram;
     const mx = man.x - start.x, mz = man.z - start.z;
     const moving = Math.hypot(mx, mz) > 1e-4;
-    const ready = moving && h.speed >= ram.speed && !start.busy && !man.act && man.stun <= 0;
+    const ready = moving && !(h.air > .12) && h.speed >= ram.speed && !start.busy && !man.act && man.stun <= 0;
     const fx = Math.sin(h.face), fz = Math.cos(h.face);
     let first = null;
     for (const [j, target] of game.men.entries()) {
@@ -1355,18 +1404,19 @@ function runSwing(game, man, act, input, dt, wantsGuard, guardLine) {
     man.act = { kind: 'recover', t: 0, time: 0.12 };
     spend(man, 5);
     emit(game, 'feint', { who: man.id });
-    if (act.awaitingRelease && wantsGuard && man.st > 0) raiseGuard(game, man, guardLine);
+    if ((act.awaitingRelease || game.buffered && act.precision) && wantsGuard && man.st > 0) raiseGuard(game, man, guardLine);
     return;
   }
   if (act.awaitingRelease) {
     const aimed = input.meleeAim;
     const blow = aimed && aimed !== act.line && blowsOf(man)[aimed];
     if (blow) {
-      const wind = act.readableAttack ? Math.max(OPPONENT_WIND, blow.wind) : blow.wind;
+      const wind = act.readableAttack ? opponentWind(game, blow) : blow.wind;
       const prepCap = wind * RELEASE_PREP_FRACTION;
       const t = Math.min(1, act.t / act.prepCap) * prepCap;
       Object.assign(act, { line: aimed, blow, wind, prepCap, t, reach: blow.reach, recover: blow.recover });
     }
+    if (act.precision) act.direction = directionOf(input.meleeDirection ?? act.direction, act.line);
     if (!input.meleeRelease || !input.meleeUp) {
       // Reserve the last part of the original wind for the blade's travel after release.
       act.t = Math.min(act.t, act.prepCap);
@@ -1377,6 +1427,12 @@ function runSwing(game, man, act, input, dt, wantsGuard, guardLine) {
     act.awaitingRelease = false;
     act.releaseAt = act.t - dt;
     announceSwing(game, man, act);
+  }
+  // In the drill, keep an intentional second press alive only while the
+  // player still holds it. Early taps expire and never start an extra attack.
+  if (game.buffered && act.precision && man === game.hero) {
+    if (!input.meleeRelease || input.meleeCancel || input.meleeUp || wantsGuard) act.nextHeld = false;
+    else if (input.meleeDown) act.nextHeld = true;
   }
   if (act.t < act.wind) {
     // Play the cutting air in the last two ticks of a committed tap, past the feint window.
@@ -1399,9 +1455,11 @@ function runSwing(game, man, act, input, dt, wantsGuard, guardLine) {
     act.struck = true;
     act.strikeAt = act.t;
     const heavy = swingCharge(act);
-    spend(man, act.blow.cost * (1 + heavy * 0.6));
+    if (!act.paid) spend(man, act.blow.cost * (1 + heavy * 0.6));
+    act.paid = true;
     act.heavy = heavy;
     cueSwingRelease(game, man, act, heavy);
+    if (act.contacts) return;
     strike(game, man, {
       line: act.line,
       damage: act.blow.damage,
@@ -1414,17 +1472,49 @@ function runSwing(game, man, act, input, dt, wantsGuard, guardLine) {
   }
   const elapsed = act.t - act.strikeAt;
   const recovered = elapsed >= act.recover;
-  const requested = (!recovered || input.recoveryHandoff) && elapsed > act.recover * 0.55 && meleePressed(man, input);
+  const inWindow = act.precision ? act.recover - elapsed <= game.buffer + 1e-6 : elapsed > act.recover * 0.55;
+  const requested = (!recovered || input.recoveryHandoff) && inWindow &&
+    (meleePressed(man, input) || act.nextHeld);
   // Keep one late command while the current blow settles through its entire recovery.
   if (requested && !man.queuedSwing) {
-    man.queuedSwing = { line: meleeLine(man, input), releaseOnly: input.meleeRelease, released: input.meleeUp };
+    man.queuedSwing = { line: meleeLine(man, input), ...(act.precision ? {direction:input.meleeDirection ?? input.direction} : {}), releaseOnly: input.meleeRelease, released: input.meleeUp };
   }
   if (man.queuedSwing?.releaseOnly && input.meleeRelease) {
     if (input.meleeAim) man.queuedSwing.line = input.meleeAim;
+    if (act.precision && input.meleeDirection) man.queuedSwing.direction = input.meleeDirection;
     if (input.meleeUp) man.queuedSwing.released = true;
   }
   if (recovered) man.act = null;
   return recovered;
+}
+
+// Resolve only after both actors have advanced. The animation remains on its own
+// centre beat even if the leading edge touched an off-axis target earlier.
+function resolveSweep(game, man) {
+  const a = man.act;
+  if (!a?.contacts || a.done || a.awaitingRelease) return;
+  const band = advanceSweep(man,a);
+  if (!band) return;
+  const heavy = a.heavy ?? swingCharge(a);
+  for (const other of game.men) {
+    if (!other.alive || other.side === man.side || a.contacts.includes(other.id)) continue;
+    if (dist(man,other) > a.reach + other.body + .25 || Math.abs(man.floor - other.floor) > .86) continue;
+    const point = sweepContact(man,other,band);
+    if (!point) continue;
+    if (!a.paid) {
+      spend(man,a.blow.cost * (1 + heavy * .6));
+      a.paid = true;
+      cueSwingRelease(game,man,a,heavy);
+    }
+    a.contacts.push(other.id);
+    resolve(game, man, other, {line:a.line, direction:a.direction, point,
+      damage:a.blow.damage, heavy, actionId:a.actionId});
+    if (man.act !== a || a.line === 'O' || a.line === 'T') { a.done = true; return; }
+  }
+  if (a.lastPhase >= CLOSE) {
+    a.done = true;
+    if (!a.contacts.length) emit(game,'whiff',{who:man.id,line:a.line,direction:a.direction,actionId:a.actionId});
+  }
 }
 
 function runBow(game, man, input, dt) {
@@ -1463,12 +1553,41 @@ function raiseGuard(game, man, line) {
 /** One tick for one man, with his input. */
 function stepMan(game, man, input, dt) {
   const pressed = (key) => input[key] && !man.prev[key];
+  // Keep one recent tap until the current animation finishes. Use the
+  // live facing, resources and cooldowns when the action actually starts.
+  let handoff;
+  const manual = game.buffered && input.recoveryHandoff && man === game.hero;
+  if (manual) {
+    const tap = pressed('step') ? 'step'
+      : input.skill >= 0 && input.skill !== man.prev.skill ? input.skill
+      : pressed('art') ? 'art' : pressed('offArt') ? 'offArt' : pressed('kick') ? 'kick' : null;
+    const blocked = man.mounted || man.stun > 0 || man.daze > 0 || man.draw ||
+      input.guard || input.meleeCancel || input.meleeDown || input.arm != null ||
+      input.swap || input.mount || input.heal;
+    if (blocked || man.pendingAction?.until < game.time - 1e-6) man.pendingAction = null;
+    if (tap != null) {
+      const type = man.act?.kind;
+      const settling = type === 'swing' && man.act.struck || type === 'skill' || type === 'kick' || type === 'step';
+      man.pendingAction = !blocked && settling ? { tap, until: game.time + game.buffer } : null;
+      if (man.pendingAction) man.queuedSwing = null;
+    } else if (man.pendingAction && (!man.act || man.act.kind === 'recover')) {
+      handoff = man.pendingAction.tap;
+      man.pendingAction = null;
+    }
+  }
   if (man.stun > 0 || (input.meleeCancel && man.queuedSwing?.releaseOnly)) man.queuedSwing = null;
   const recovering = man.act?.kind === 'swing' && man.act.struck;
   const queuedSwing = recovering ? null : man.queuedSwing;
   // The buffered command is consumed on the first free tick, including when another action wins priority.
   if (!recovering) man.queuedSwing = null;
-  if (input.meleeCancel && man.act?.awaitingRelease) man.act = null;
+  if (input.meleeCancel && man.draw) {
+    man.draw = null;
+    if (input.manualCancel) emit(game, 'feint', {who:man.id});
+  }
+  if (input.meleeCancel && man.act?.awaitingRelease) {
+    if (input.manualCancel) emit(game, 'feint', {who:man.id, actionId:man.act.actionId});
+    man.act = null;
+  }
   // ---- what wears off and what keeps working --------------------------------------------------------------
   man.cool = man.cool.map((c) => Math.max(0, c - dt));
   for (const id in man.artCool) man.artCool[id] = Math.max(0, man.artCool[id] - dt);
@@ -1514,6 +1633,15 @@ function stepMan(game, man, input, dt) {
   if (input.line) man.line = input.line;
   if (input.aim) man.aim = input.aim;
   const mountPressed = pressed('mount');
+  // Stance changes are persistent choices. Store just the latest one through
+  // a short interruption without shortening the stagger or buffering attacks.
+  if (game.buffered && man === game.hero && man.r.bow) {
+    if (man.armUntil < game.time) man.pendingArm = null;
+    if (pressed('swap') || input.arm === 0 || input.arm === 1) {
+      man.pendingArm = pressed('swap') ? !man.knife : input.arm === 1;
+      man.armUntil = game.time + .60;
+    }
+  }
   if (man.stun > 0) {
     if (mountPressed && man.stunKind === 'thrown' && man.horse && !man.mountOnRecovery) {
       const h = man.horse;
@@ -1531,15 +1659,16 @@ function stepMan(game, man, input, dt) {
   } else {
     const mountRequested = mountPressed || man.mountOnRecovery;
     man.mountOnRecovery = false;
-    // The archer's weapons: R changes over, 1 and 2 take up the bow or the knife.
-    const knifeWanted = pressed('swap') ? !man.knife : input.arm === 0 || input.arm === 1 ? input.arm === 1 : man.knife;
+    // 1 and 2 select the archer's two foot stances.
+    const knifeWanted = man.pendingArm ?? (pressed('swap') ? !man.knife : input.arm === 0 || input.arm === 1 ? input.arm === 1 : man.knife);
+    if (man.pendingArm != null && canAct(man)) man.pendingArm = null;
     if (man.regiment === 'archer' && knifeWanted !== man.knife && canAct(man)) {
       man.knife = knifeWanted;
       man.draw = null;
       emit(game, 'swap', { who: man.id, knife: man.knife });
     }
     // The horse: E gets on or off, U calls it over.
-    if (man.horse && mountRequested && (!man.act || man.act.kind === 'recover') && !man.draw) {
+    if (man.horse && !man.horse.jumpTime && mountRequested && (!man.act || man.act.kind === 'recover') && !man.draw) {
       const h = man.horse;
       if (man.mounted) {
         man.act = { kind: 'dismount', t: 0 };
@@ -1561,7 +1690,22 @@ function stepMan(game, man, input, dt) {
     const dazed = man.daze > 0;
     const wantsGuard = input.guard && !bowOut && man.st > 0 && !dazed;
     const guardLine = input.guardLine ?? man.line;
-    const cancelRecovery = wantsGuard && input.skillGuardCancel && man === game.hero && pressed('guard') && recoveryGuardWindow(man);
+    const canRefreshGuard = !game.tracked || !input.assistedGuard;
+    if (game.precision && wantsGuard) {
+      const direction = directionOf(input.guardDirection ?? input.direction,guardLine);
+      if (canRefreshGuard && man.guard && man.guardDirection !== direction) man.guardAt = Math.max(man.guardAt,game.time - DEFLECT*.5);
+      man.guardDirection = direction;
+    }
+    // A press just before a legal handoff should not cost the entire
+    // recovery. Releasing guard withdraws the request, never the recovery.
+    let guardPress = pressed('guard');
+    const recoveringSwing = man.act;
+    if (game.buffered && man === game.hero && recoveringSwing?.precision) {
+      if (!wantsGuard) recoveringSwing.guardUntil = undefined;
+      else if (guardPress) recoveringSwing.guardUntil = game.time + game.buffer;
+      else guardPress = recoveringSwing.guardUntil >= game.time - 1e-6;
+    }
+    const cancelRecovery = wantsGuard && input.skillGuardCancel && man === game.hero && guardPress && recoveryGuardWindow(man);
     if (cancelRecovery) {
       const act = man.act;
       const event = { who: man.id, id: act.id, into: 'guard', elapsed: act.t };
@@ -1572,7 +1716,7 @@ function stepMan(game, man, input, dt) {
       raiseGuard(game, man, guardLine);
     } else if (!wantsGuard && man.guard && man.act?.id !== 'counter') man.guard = false;
     if (man.guard) {
-      if (man.guardLine !== guardLine) man.guardAt = Math.max(man.guardAt, game.time - DEFLECT * 0.5);
+      if (canRefreshGuard && man.guardLine !== guardLine) man.guardAt = Math.max(man.guardAt, game.time - DEFLECT * 0.5);
       man.guardLine = guardLine;
     }
 
@@ -1583,16 +1727,22 @@ function stepMan(game, man, input, dt) {
       man.act = { kind: 'mend', t: 0 };
       man.guard = false;
       emit(game, 'dressing', { who: man.id });
-    } else if (pressed('step') && free) startStep(game, man, input);
+    } else if (pressed('step') && free && man.mounted && !man.horse.jumpTime && man.horse.st >= 18 && !man.draw) {
+      man.horse.jumpTime = 1e-6;
+      man.horse.st -= 18;
+      emit(game, 'step', { who:man.id, mounted:true });
+    } else if ((pressed('step') || handoff === 'step') && free && !man.mounted) startStep(game, man, input);
     else if (dazed) man.draw = null;
+    else if (typeof handoff === 'number' && free && !man.draw) startSkill(game, man, handoff, input);
     else if (input.skill >= 0 && man.prev.skill !== input.skill && free && !man.draw) startSkill(game, man, input.skill, input);
-    else if (pressed('art') && free) startArt(game, man, 'main');
-    else if (pressed('offArt') && free) startArt(game, man, 'off');
-    else if (pressed('kick') && free && !man.draw) startKick(game, man);
+    else if ((pressed('art') || handoff === 'art') && free) startArt(game, man, 'main');
+    else if ((pressed('offArt') || handoff === 'offArt') && free) startArt(game, man, 'off');
+    else if ((pressed('kick') || handoff === 'kick') && free && !man.draw) startKick(game, man);
     else if (bowOut) runBow(game, man, input, dt);
     else if (free && (chain || meleePressed(man, input))) {
       const releaseOnly = chain ? chain.releaseOnly : input.meleeRelease;
       startSwing(game, man, chain?.line ?? meleeLine(man, input), {
+        direction: chain ? chain.direction : input.meleeDirection ?? input.direction,
         releaseOnly,
         released: chain?.released || (input.meleeRelease && input.meleeUp),
         readableAttack: input.readableAttack
@@ -1645,14 +1795,17 @@ function stepMan(game, man, input, dt) {
         }
       } else if (act.kind === 'step') {
         // Space: a jump the way he is moving.
-        const speed = STEP.distance / STEP.time;
+        const phase=hop(act.t);
+        const speed=STEP.distance*(phase.distance-hop(act.t-dt).distance)/dt;
         man.vx = act.dx * speed;
         man.vz = act.dz * speed;
         act.moving = true;
-        act.air = Math.sin(Math.min(1, act.t / STEP.time) * Math.PI) * 0.38;
-        if (act.t >= STEP.time) {
-          man.act = null;
+        act.air = phase.height;
+        if (!act.landed && act.t+1e-9>=LAND) {
+          act.landed=true;
+          emit(game,'land',{who:man.id});
         }
+        if (act.t+1e-9>=RELEASE) man.act=null;
       } else if (act.kind === 'skill') runSkill(game, man, act, dt);
       else if (act.kind === 'lance') runLance(game, man, act);
       else if (act.kind === 'mend') {
@@ -1712,9 +1865,17 @@ function stepMan(game, man, input, dt) {
     const speed = speedOf(man) * (canSprint ? 1.6 : 1) * backing;
     const tx = want > 0.01 ? (mx / Math.hypot(mx, mz)) * want * speed : 0,
       tz = want > 0.01 ? (mz / Math.hypot(mx, mz)) * want * speed : 0;
-    const k = 1 - Math.exp(-dt * 12);
+    // Stronger braking on release or reversal, with a slightly heavier stride for the guard.
+    // Strong early acceleration and lateral braking for manual movement.
+    // Keep sustained speed, stamina costs and autonomous paths unchanged.
+    const rate = manual && game.precision
+      ? (want < .01 ? 42 : tx*man.vx + tz*man.vz < 0 ? 34 : man.regiment === 'tiger' ? 25 : 21)
+      : game.precision && paired(man.regiment)
+      ? (want < .01 ? 30 : tx*man.vx + tz*man.vz < 0 ? 26 : man.regiment === 'tiger' ? 20 : 16) : 12;
+    const k = 1 - Math.exp(-dt * rate);
     man.vx += (tx - man.vx) * k;
     man.vz += (tz - man.vz) * k;
+    if (manual && !want && man.vx*man.vx + man.vz*man.vz < .0016) man.vx = man.vz = 0;
   } else man.sprinting = false;
   if (man.act?.kind === 'skill' && !man.act.moving && man.act.walk === undefined) {
     man.vx *= 0.8;
@@ -1723,7 +1884,7 @@ function stepMan(game, man, input, dt) {
   const oldX = man.x, oldZ = man.z;
   man.x += man.vx * dt;
   man.z += man.vz * dt;
-  settleFooting(game.place, man, oldX, oldZ, dt);
+  if (settleFooting(game.place, man, oldX, oldZ, dt)) stopBlockedMount(man, oldX, oldZ, dt);
   man.moving = Math.hypot(man.vx, man.vz);
   if (man.mounted) {
     man.horse.x = man.x;
@@ -1735,7 +1896,11 @@ function stepMan(game, man, input, dt) {
   if (input.face !== undefined && input.face !== null && man.stun <= 0) {
     const act = man.act;
     let rate = man.turn;
-    if (act?.kind === 'swing') rate = act.struck ? 1.2 : act.t < act.wind ? 4 : 2;
+    if (act?.kind === 'swing') {
+      rate = act.struck ? 1.2 : act.t < act.wind ? 4 : 2;
+      if (act.precision && act.awaitingRelease) rate = 9;
+      if (act.precision && act.struck && act.t-act.strikeAt > .1) rate = 7;
+    }
     if (act?.kind === 'skill' && !['flowers', 'whirl', 'counter', 'gale'].includes(act.id)) rate = 1.5;
     if (act?.kind === 'skill' && act.id === 'returnSpear') rate = 0;
     if (man.mounted) rate = act?.kind === 'swing' && act.struck ? 1.5 : 7;
@@ -1755,8 +1920,19 @@ function stepMan(game, man, input, dt) {
   man.prev = { attack: input.attack, guard: input.guard, kick: input.kick, step: input.step, swap: input.swap, mount: input.mount, call: input.call, heal: input.heal, art: input.art, offArt: input.offArt, skill: input.skill ?? -1 };
 }
 
+// Only absorb speed when a static obstacle cancels virtually all travel.
+// A glancing contact still lets the rider steer along the wall. Do not
+// derive momentum from pushback or the displacement of another actor.
+function stopBlockedMount(man, oldX, oldZ, dt) {
+  const horse = man.horse;
+  const distance = Math.hypot(man.x - oldX, man.z - oldZ);
+  if (distance > Math.abs(horse.speed) * dt * .02) return;
+  horse.speed = man.vx = man.vz = man.moving = 0;
+  horse.galloping = man.sprinting = false;
+}
+
 /** Keep men apart from each other, off the posts and inside the field. */
-function settle(game) {
+function settle(game, origins, dt) {
   const men = game.men.filter((m) => m.alive);
   for (let i = 0; i < men.length; i++) {
     for (let j = i + 1; j < men.length; j++) {
@@ -1795,7 +1971,10 @@ function settle(game) {
       }
     }
   }
-  for (const m of men) {
+  for (let i = 0; i < game.men.length; i++) {
+    const m = game.men[i];
+    if (!m.alive) continue;
+    const beforeX = m.x, beforeZ = m.z;
     for (const post of game.place.posts ?? []) {
       const dx = m.x - post.x,
         dz = m.z - post.z,
@@ -1813,6 +1992,11 @@ function settle(game) {
       m.z *= edge / r;
     }
     if (m.mounted) {
+      // A neighbouring actor or post can push the mount against a platform
+      // after the voluntary movement was settled.
+      if (game.place.platforms?.length) settleMountTerrain(game.place, m);
+      const start = origins?.[i];
+      if (start?.mounted && (m.x !== beforeX || m.z !== beforeZ)) stopBlockedMount(m, start.x, start.z, dt);
       m.horse.x = m.x;
       m.horse.z = m.z;
     }
@@ -1857,24 +2041,31 @@ export function step(game, inputs, dt = TICK) {
   game.time += dt;
   const origins = game.men.some((m) => m.alive && m.mounted)
     ? game.men.map((m) => ({ x: m.x, z: m.z, mounted: m.mounted, busy: m.stun > 0 || Boolean(m.act), through: m.act?.through })) : null;
+  if (game.tracked) for (const man of game.men) markOrigin(man);
   for (const man of game.men) stepMan(game, man, inputs[man.id] ?? {}, dt);
+  if (game.tracked) for (const man of game.men) resolveSweep(game,man);
   flyShots(game, dt);
   groundEffects(game, dt);
   if (origins) mountedContacts(game, origins, dt);
-  settle(game);
+  settle(game, origins, dt);
   if (game.exit) {
+    if (game.mission && game.hero.alive) advanceMission(game, dt, emit);
     for (const man of game.men) {
-      if (man.waiting && expeditionReady(man, game.hero)) {
-        man.waiting = false;
-        if (man.rank === 'troop') man.cool.fill(TROOP_SKILL_OPENING);
-      }
       if (changeExpeditionPhase(man)) emit(game, 'bossPhase', { who: man.id, phase: man.phase });
     }
+    for (const man of game.men) {
+      if (man.alive && man.waiting && expeditionReady(man, game.hero, game)) {
+        man.waiting = false;
+        if (man.rank === 'troop') man.cool.fill(TROOP_SKILL_OPENING);
+        if (man.reserve) emit(game, 'missionWave', { who: man.id });
+      }
+    }
   }
-  if (!game.hero.alive) {
+  const clear = game.mission ? game.mission.complete : !game.men.some(m => m.side === 'foe' && m.alive);
+  if (!game.hero.alive || game.mission?.failed) {
     game.over = 'lost';
     emit(game, 'lost', {});
-  } else if (!game.men.some((m) => m.side === 'foe' && m.alive) && (!game.exit || atExpeditionGate(game.hero, game.exit))) {
+  } else if (clear && (!game.exit || atExpeditionGate(game.hero, game.exit))) {
     game.over = 'won';
     const foes = game.men.filter((m) => m.side === 'foe');
     const double = !game.exit && foes.length > 1;

@@ -1,4 +1,4 @@
-// Training grounds and the three expedition battlefields. Each is a sky (a CC0 panorama that also lights the scene), a sun, a
+// Training grounds and the three expedition battlefields. Each is a sky (a panorama that also lights the scene), a sun, a
 // ground of scanned CC0 material, the generated buildings and props set round the field, the posts that stand in
 // it (and stop men and arrows), the weather, and its own grade of light.
 import {
@@ -15,12 +15,15 @@ import {
   createHemisphereLight3D,
   createPlaneGeometry3D,
   createPointLight3D,
-  createStandardMaterial3D
+  createStandardMaterial3D,
+  createUnlitMaterial3D
 } from '@egret/engine/world3d';
 
 import { createPropCache, decodeModel } from './model-assets.mjs';
 import { createScratchCanvas } from './scratch-canvas.mjs';
-import { groundDetail, roadTints } from './environment-detail.mjs';
+import { orchard, groundCover, pineGrove } from './field-art.mjs';
+import { fieldWeather } from './field-weather.mjs';
+import { gradePanorama, groundDetail, horizonDetail, roadTints } from './environment-detail.mjs';
 import { assetDownloads, startupSpan } from './asset-downloads.mjs';
 
 const ASSETS = new URL('../../assets/', import.meta.url);
@@ -57,23 +60,23 @@ export const EXPEDITION_ARENAS = Object.freeze({
 
 export const PLACE_LOOK = {
   county: {
-    sky: 'kloofendal_48d_partly_cloudy_puresky',
-    sun: { dir: [-0.45, 0.82, -0.35], color: 0xfff1dc, intensity: 3.1 },
-    hemi: { sky: 0xbcd2ee, ground: 0x8a7458, intensity: 0.55 },
-    env: 0.9,
-    fog: { color: [0.58, 0.64, 0.72], density: 0.009 },
-    ground: { material: 'raked_dirt', repeat: 0.22 },
+    sky: 'county_dawn',
+    sun: { dir: [-0.455, 0.339, -0.841], color: 0xffd9ac, intensity: 3.17 },
+    hemi: { sky: 0xc2d7ec, ground: 0xb67b58, intensity: 0.63 },
+    env: 0.79,
+    fog: { color: [0.46, 0.49, 0.54], density: 0.0074 },
+    ground: { material: 'county_clay', repeat: 0.105 },
     exposure: 1.0,
-    grade: { saturation: 1.05, contrast: 1.06, brightness: 1.0, vignette: 0.32 },
+    grade: { saturation: 1.0, contrast: 1.055, brightness: 1.0, vignette: 0.36 },
     weather: 'dust',
     radius: 18
   },
   peach: {
     sky: 'kloppenheim_06_puresky',
-    sun: { dir: [0.55, 0.42, -0.6], color: 0xffd6a8, intensity: 3.0 },
+    sun: { dir: [0.55, 0.42, -0.6], color: 0xffd6a8, intensity: 2.26 },
     hemi: { sky: 0xd4def0, ground: 0x6a7a48, intensity: 0.5 },
     env: 0.85,
-    fog: { color: [0.70, 0.64, 0.60], density: 0.011 },
+    fog: { color: [0.64, 0.64, 0.66], density: 0.014 },
     ground: { material: 'leafy_grass', repeat: 0.3 },
     exposure: 1.0,
     grade: { saturation: 1.1, contrast: 1.04, brightness: 1.02, vignette: 0.34 },
@@ -82,10 +85,10 @@ export const PLACE_LOOK = {
   },
   bamboo: {
     sky: 'kloofendal_misty_morning_puresky',
-    sun: { dir: [0.3, 0.75, 0.45], color: 0xf2f4ea, intensity: 2.05 },
-    hemi: { sky: 0xd1e0d4, ground: 0x43543b, intensity: 0.53 },
+    sun: { dir: [-0.66, 0.83, -0.27], color: 0xd6ffbd, intensity: 1.76 },
+    hemi: { sky: 0xa2cfd2, ground: 0x5b7061, intensity: 0.83 },
     env: 0.72,
-    fog: { color: [0.49, 0.58, 0.54], density: 0.020 },
+    fog: { color: [0.24, 0.39, 0.38], density: 0.022 },
     ground: { material: 'forest_floor', repeat: 0.3 },
     exposure: 1.0,
     grade: { saturation: 0.98, contrast: 1.10, brightness: 1.0, vignette: 0.36 },
@@ -94,10 +97,10 @@ export const PLACE_LOOK = {
   },
   snow: {
     sky: 'snow_field_2_puresky',
-    sun: { dir: [-0.3, 0.6, 0.55], color: 0xe8eef8, intensity: 2.10 },
-    hemi: { sky: 0xd6e2ef, ground: 0xa6b5c7, intensity: 0.65 },
+    sun: { dir: [-0.68, 0.57, -0.49], color: 0xffe4c5, intensity: 2.16 },
+    hemi: { sky: 0xa9c9ef, ground: 0xb3d5ee, intensity: 0.71 },
     env: 0.9,
-    fog: { color: [0.62, 0.71, 0.80], density: 0.016 },
+    fog: { color: [0.38, 0.52, 0.67], density: 0.015 },
     ground: { material: 'snow_02', repeat: 0.25 },
     exposure: 0.95,
     grade: { saturation: 0.94, contrast: 1.08, brightness: 1.0, vignette: 0.38 },
@@ -106,19 +109,19 @@ export const PLACE_LOOK = {
   },
   palace: {
     sky: 'qwantani_dusk_2_puresky',
-    sun: { dir: [0.0, 0.22, -0.97], color: 0xffb27a, intensity: 2.2 },
-    hemi: { sky: 0x8090c0, ground: 0x5a4038, intensity: 0.45 },
-    env: 0.75,
-    fog: { color: [0.52, 0.48, 0.58], density: 0.012 },
+    sun: { dir: [0.72, 0.29, -0.62], color: 0xffac63, intensity: 2.21 },
+    hemi: { sky: 0xa6bdf5, ground: 0xa87560, intensity: 1.05 },
+    env: 0.88,
+    fog: { color: [0.41, 0.38, 0.48], density: 0.009 },
     ground: { material: 'monastery_stone_floor', repeat: 0.25 },
     exposure: 1.0,
-    grade: { saturation: 1.08, contrast: 1.1, brightness: 0.96, vignette: 0.42 },
+    grade: { saturation: 1.08, contrast: 1.04, brightness: 1.02, vignette: 0.35 },
     weather: 'embers',
     radius: 18
   },
   pass: {
     sky: 'kloofendal_misty_morning_puresky',
-    sun: { dir: [-0.43, 0.64, -0.64], color: 0xeedbc0, intensity: 2.45 },
+    sun: { dir: [-0.43, 0.64, -0.64], color: 0xeedbc0, intensity: 2.12 },
     hemi: { sky: 0xbacdd1, ground: 0x66745e, intensity: 0.72 },
     env: 0.84,
     fog: { color: [0.49, 0.57, 0.54], density: 0.012 },
@@ -130,8 +133,8 @@ export const PLACE_LOOK = {
   },
   depot: {
     sky: 'kloppenheim_06_puresky',
-    sun: { dir: [0.66, 0.46, -0.53], color: 0xffdbad, intensity: 2.78 },
-    hemi: { sky: 0xc3d0d1, ground: 0x98664c, intensity: 0.63 },
+    sun: { dir: [0.66, 0.46, -0.53], color: 0xffc28d, intensity: 2.56 },
+    hemi: { sky: 0xc4dae8, ground: 0x98664c, intensity: 0.78 },
     env: 0.84,
     fog: { color: [0.75, 0.63, 0.53], density: 0.012 },
     ground: { material: 'raked_dirt', repeat: 0.25 },
@@ -142,12 +145,12 @@ export const PLACE_LOOK = {
   },
   citadel: {
     sky: 'qwantani_dusk_2_puresky',
-    sun: { dir: [0.18, 0.48, -0.81], color: 0xffba91, intensity: 2.35 },
-    hemi: { sky: 0x9aaed7, ground: 0x735855, intensity: 0.76 },
+    sun: { dir: [0.18, 0.48, -0.81], color: 0xffb083, intensity: 1.73 },
+    hemi: { sky: 0x99baff, ground: 0x8c8087, intensity: 1.01 },
     env: 0.82,
     fog: { color: [0.50, 0.47, 0.55], density: 0.014 },
     ground: { material: 'monastery_stone_floor', repeat: 0.29 },
-    exposure: 1.07,
+    exposure: .94,
     grade: { saturation: 1.07, contrast: 1.07, brightness: 1.02, vignette: 0.4 },
     weather: 'embers',
     radius: 23
@@ -182,14 +185,16 @@ const across = (prop, n, radius, height, { start = 0, width, along = 0, skip = (
 };
 const near = (a, b, within) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < within;
 
-// The fields are 18 m across the middle: room for a horse to come round. What stands inside them is something the
+// The training fields have room for a horse to turn. What stands inside them is something the
 // fight must go round (`post`); the rest stands about them.
 const LAYOUT = {
   // A frontier camp: crenellated rammed-earth walls round it, the gate tower at one end and a stockade gate at the
-  // other, tents, arrow towers, fires, a stable, carts and stores, racks of arms, a drum and straw men.
+  // other, tents, watch towers, fires, a stable, carts and stores, cloth standards, a drum and straw men.
   county: () => [
     { prop: 'gate', x: 0, z: -31, turn: 0, height: 15, width: 26 },
     ...across('wall', 16, 31, 6, { width: 12.4, skip: (a) => near(a, Math.PI, 0.45) || near(a, 0, 0.3) }),
+    // Close the two gaps where a straight gate meets the circular rampart.
+    ...[-1, 1].map(side => ({ prop: 'wall', x: 16.35 * side, z: -26.9, turn: -0.54 * side, height: 5.88, width: 12.25 })),
     { prop: 'gatehouse', x: 0, z: 30.5, turn: Math.PI / 2, height: 9, width: 13 },
     { prop: 'tent', x: -15, z: -18.5, turn: 0.7, height: 3.6, width: 6 },
     { prop: 'tent', x: 15.5, z: -18, turn: -0.7, height: 3.6, width: 6 },
@@ -212,8 +217,9 @@ const LAYOUT = {
     { prop: 'juma', x: 6.5, z: 23.5, turn: Math.PI / 2, height: 1.5, width: 4.6 },
     { prop: 'juma', x: -7.5, z: -25, turn: Math.PI / 2, height: 1.5, width: 4.6 },
     { prop: 'juma', x: 7.5, z: -25, turn: Math.PI / 2, height: 1.5, width: 4.6 },
-    ...ring('rack', 6, 20.5, 2.4, { start: 0.75, spread: 0.6, seed: 3 }),
-    ...ring('banner', 12, 22.5, 7.5, { start: 0.2, seed: 5 })
+    ...[-1, 1].map(side => ({ prop: 'rack', x: 20.9 * side, z: -5.25, turn: -1.3 * side, height: 2.3 })),
+    ...ring('banner', 8, 23.2, 6.54, { start: 0.12, seed: 5, skip: [3, 4, 5] }),
+    ...[-1, 1].map(side => ({ prop: 'banner', x: 7.85 * side, z: -22.12, turn: -.22 * side, height: 7.34 }))
   ],
   // A hamlet in the peach grove: thatched houses, a fence, a cart, the stone bridge over the stream.
   peach: () => [
@@ -227,6 +233,9 @@ const LAYOUT = {
     { prop: 'stable', x: 24, z: 6, turn: -Math.PI / 2, height: 4, width: 7 },
     ...across('fence', 10, 26.5, 1.4, { start: 0.6, along: Math.PI / 2, skip: (a) => near(a, 0, 0.5) }),
     ...ring('peach', 10, 21.5, 6.5, { jitter: 4, turnIn: false, seed: 11 }),
+    ...[[-20,-28,7.2],[-13.7,-29.4,8.4],[-9.35,-26,4.2],[-6.3,-35.5,6.6],[7,-33.7,8.06],
+      [11,-30,5.2],[24,-27.4,6.2],[32,6,7.4],[-31,9,8.81]].map(([x,z,height])=>({prop:'peach2',x,z,height,turn:z})),
+    { prop:'hut', x:5.88, z:-25.2, turn:-.47, height:4.12 },
     ...ring('peach2', 9, 29, 5, { start: 0.4, jitter: 5, turnIn: false, seed: 13 }),
     ...ring('boulder', 5, 19.5, 1.3, { start: 0.9, jitter: 1.5, turnIn: false, seed: 17 })
   ],
@@ -241,11 +250,10 @@ const LAYOUT = {
     ...ring('bamboo', 26, 28, 13, { start: 0.15, jitter: 5, turnIn: false, seed: 23 }),
     ...ring('boulder', 6, 19, 1.4, { start: 0.3, jitter: 1, turnIn: false, seed: 29 })
   ],
-  // A fort in the pass: its wall and stockade gate, the beacon, arrow towers, a trebuchet and bed crossbows behind
-  // cheval-de-frise, tents in the snow.
+  // A fort in the pass with a stone gate, a beacon, watchtowers and lanterns behind wooden screens.
   snow: () => [
     { prop: 'gatehouse', x: 0, z: -27, turn: Math.PI / 2, height: 9.5, width: 13 },
-    ...[-31, -19, 19, 31].map((x) => ({ prop: 'wall', x, z: -27.5, turn: 0, height: 6, width: 12.2 })),
+    ...[-31, -19, -10.4, 10.4, 19, 31].map((x) => ({ prop: 'wall', x, z: -29.4, turn: 0, height: 6, width: 12.2 })),
     { prop: 'beacon', x: -23, z: -18, turn: 0.6, height: 10 },
     { prop: 'watchtower', x: 22, z: -19, turn: -0.5, height: 10 },
     { prop: 'watchtower', x: -25, z: 13, turn: 0.9, height: 9.5 },
@@ -260,11 +268,12 @@ const LAYOUT = {
     { prop: 'snowrock', x: 9, z: -6, turn: 0.3, height: 1.6, post: 1.0 },
     { prop: 'snowrock', x: -7.5, z: 8, turn: 2.1, height: 1.3, post: 0.8 },
     ...across('palisade', 14, 25, 3.2, { start: 0.1, along: Math.PI / 2, skip: (a) => near(a, Math.PI, 0.9) || near(a, 0, 0.25) }),
-    ...ring('pine', 14, 33, 12, { jitter: 6, turnIn: false, seed: 37 }),
+    ...ring('pine', 14, 33, 12, { jitter: 6, turnIn: false, seed: 37, skip:[5,6,7,8,9] }),
+    ...[[13.4,-23.6,10.1],[17.45,-23.8,7.1],[11.3,-36.25,12.6],[-15.84,-22.9,12.2],
+      [-11.9,-24.31,7.2],[-17.95,-35.43,14.6],[-8.1,-39.18,11.25]].map(([x,z,height])=>({prop:'pine',x,z,height,turn:x})),
     ...ring('snowrock', 5, 20, 1.8, { start: 1.2, jitter: 1, turnIn: false, seed: 41 })
   ],
-  // Before the palace at dusk: the hall on its terrace, stone lions, the cauldron, braziers on the square, banners,
-  // bed crossbows at the foot of the steps.
+  // Before the palace at dusk, stone lions, a cauldron, braziers, banners and lanterns at the steps.
   palace: () => [
     { prop: 'palace', x: 0, z: -34, turn: 0, height: 19, width: 34 },
     { prop: 'lion', x: -8, z: -20, turn: 0, height: 2.6 },
@@ -319,6 +328,7 @@ const LAYOUT = {
   // Nightwatch Citadel. Dusk blue stone opens up into a broad ceremonial court under firelight.
   citadel: () => [
     { prop: 'gate', x: 0, z: -25.5, turn: 0, height: 11.4, width: 16 },
+    ...[-1,1].map(s=>({prop:'palace',x:s*17.74,z:-35.63,turn:-s*.12,height:11.2,width:21})),
     { prop: 'palace', x: 0, z: -46, turn: 0, height: 17, width: 30 },
     { prop: 'lion', x: -5.4, z: -17.3, height: 2.5, turn: -0.13, post: 1.0 },
     { prop: 'lion', x: 5.4, z: -17.3, height: 2.5, turn: 0.13, post: 1.0 },
@@ -363,14 +373,15 @@ async function projectSkyInWorker(panorama, size) {
 }
 
 /** Sky panorama → background and light cube. */
-async function skyCube(name, size, useWorker = false) {
-  const bitmap = await image(new URL(`skies/${name}.jpg`, ASSETS));
+async function skyCube(field, size, useWorker = false) {
+  const bitmap = await image(new URL(`skies/${PLACE_LOOK[field].sky}.jpg`, ASSETS));
   const canvas = createScratchCanvas(1024, 512);
   const g = canvas.getContext('2d');
   g.drawImage(bitmap, 0, 0, 1024, 512);
   bitmap.close();
   const data = g.getImageData(0, 0, 1024, 512).data;
   const panorama = { width: 1024, height: 512, data: new Uint8Array(data.buffer) };
+  gradePanorama(panorama, field);
   // The 384px Stonegate sky shares the loader with WebGL2 shader prep. Let the page paint
   // while the same projection runs in a worker. Older browsers can still load the scene.
   if (useWorker && typeof Worker === 'function' && typeof import.meta.resolve === 'function') {
@@ -380,7 +391,7 @@ async function skyCube(name, size, useWorker = false) {
       // The pixels and projection are the same on the fallback path.
     }
   }
-  return startupSpan('sky-projection', name, () => createCubeTextureFromEquirect3D(panorama, { size }));
+  return startupSpan('sky-projection', PLACE_LOOK[field].sky, () => createCubeTextureFromEquirect3D(panorama, { size }));
 }
 
 /** A scanned CC0 material: colour, normal and AO/roughness/metal maps. */
@@ -410,15 +421,50 @@ async function scanned(name, repeat, extra = {}) {
 }
 
 /** One flat, weathered ground mesh, with no new collision. */
-function environmentGround(root, name, radius, quality, scannedGround, owned) {
+function environmentGround(root, name, radius, quality, scannedGround, owned, layout) {
   const groundGeometry = createGeometry3D(groundDetail(name, radius, quality));
   const groundMaterial = scannedGround.clone(); // The material and texture residency aren't changed for other props.
   groundMaterial.vertexColors = true;
+  const tint = {peach: .66, bamboo: .45, snow: .77, pass: .53, depot: .74}[name] ?? 1;
+  groundMaterial.color.fill(tint);
+  const meadow = {
+    peach: [.23,.40,.37], bamboo: [.093,.186,.16], snow: [.46,.59,.78],
+    pass:[.21,.30,.24], depot:[.48,.39,.32], citadel:[.43,.51,.68], palace:[.68,.65,.74]
+  }[name];
+  if (meadow) groundMaterial.color.set(meadow);
+  if (name === 'peach' || name === 'bamboo') groundMaterial.roughness = 1.36;
+  if (name === 'county') {
+    groundMaterial.roughness=1.42;
+    groundMaterial.color.set([.76,.78,.82]);
+  }
   const ground = new Mesh3D(groundGeometry, groundMaterial);
   ground.name = 'environment-ground';
   ground.receiveShadow = true;
   root.addChild(ground);
   owned.push(groundGeometry, groundMaterial);
+
+  const horizon = horizonDetail(name,quality);
+  const map = new Texture3D(horizon.panorama, {colorSpace:'srgb', flipY:false, mipmaps:true, wrapS:'repeat', wrapT:'clamp'});
+  const skyline = createGeometry3D(horizon);
+  const haze = createUnlitMaterial3D({ map, alphaMode:'mask', alphaCutoff:.36, side:'double', fog:false });
+  const distance = new Mesh3D(skyline, haze);
+  distance.name = 'environment-skyline';
+  distance.castShadow = distance.receiveShadow = false;
+  root.addChild(distance);
+  owned.push(skyline, haze, map);
+
+  const cover = {positions:[],indices:[],colors:[]};
+  groundCover(cover, name, layout, quality);
+  if (cover.indices.length) {
+    const detail = new Mesh3D(createGeometry3D(cover), createUnlitMaterial3D({
+      vertexColors: true, side: 'double', fog: false
+    }));
+    detail.name = 'ground-cover';
+    detail.castShadow = detail.receiveShadow = false;
+    root.addChild(detail);
+    owned.push(detail.geometry,detail.material);
+  }
+  return groundMaterial;
 }
 
 /** Load generated props on demand, normalised so that each stands on y = 0 at its middle. */
@@ -458,7 +504,7 @@ async function prop(name, set, launchDecode, previewUploads) {
 
 const rockProjections = new WeakMap();
 
-/** Keep the scanned silhouette but replace the warped baked atlas on the expedition rocks. */
+/** The expedition uses the same weathered rock as its raised lookout. */
 function surfaceRock(model, material, scale) {
   model.updateWorldMatrices(true);
   const hillside = scale > 7;
@@ -541,6 +587,10 @@ function groundStrip(root, material, { name, width, length, x = 0, y = .016, z =
   scaleUv(geometry, width, length);
   const surface = material.clone();
   surface.vertexColors = true;
+  if (name === 'bamboo') surface.color.set([.51,.77,.79]);
+  if (name === 'pass') surface.color.set([.63,.67,.65]);
+  if (name === 'depot') surface.color.set([.36,.35,.31]);
+  if (name === 'citadel') surface.color.set([.58,.61,.78]);
   const mesh = new Mesh3D(geometry, surface);
   owned.push(geometry, surface);
   mesh.setRotation(-Math.PI / 2, 0, angle);
@@ -704,7 +754,7 @@ export async function buildPlace(scene, name, { quality = 'high', renderer, laun
     : null;
   // Terrain, props, sky and extra surfaces can load independently.
   const [cube, ground, propEntries, palace, stone, platforms] = await Promise.all([
-    skyCube(look.sky, quality === 'low' ? 128 : 384, name === 'pass' && quality !== 'low'),
+    skyCube(name, quality === 'low' ? 128 : 384, name === 'pass' && quality !== 'low'),
     scanned(look.ground.material, look.ground.repeat),
     Promise.all(propNames.map(async (id) => [id, await requests.get(id).promise])),
     ['palace', 'citadel'].includes(name) ? Promise.all([scanned('red_plaster_weathered', 0.25), scanned('grey_roof_tiles', 0.5)]) : null,
@@ -736,7 +786,7 @@ export async function buildPlace(scene, name, { quality = 'high', renderer, laun
 
   const hemi = createHemisphereLight3D({ color: look.hemi.sky, groundColor: look.hemi.ground, intensity: look.hemi.intensity });
   root.addChild(hemi);
-  const sun = createDirectionalLight3D({ color: look.sun.color, intensity: look.sun.intensity, castShadow: quality !== 'low' });
+  const sun = createDirectionalLight3D({ color: look.sun.color, intensity: look.sun.intensity*(quality==='low' && name==='county' ? .72 : 1), castShadow: quality !== 'low' });
   const d = look.sun.dir;
   sun.setPosition(d[0] * 40, d[1] * 40, d[2] * 40);
   sun.lookAt(0, 0, 0);
@@ -744,9 +794,11 @@ export async function buildPlace(scene, name, { quality = 'high', renderer, laun
   root.addChild(sun);
 
   const ownedSurfaces = [cube, ...requests.values()];
-  environmentGround(root, name, place.radius, quality, ground, ownedSurfaces);
+  const surface = environmentGround(root, name, place.radius, quality, ground, ownedSurfaces, layout);
 
-  const fires = [];
+  const fires = [], banners = [];
+  const grove = name === 'peach' ? orchard(root, quality, ownedSurfaces) : null;
+  const pines = props.has('pine') ? pineGrove(root, name, quality, ownedSurfaces) : null;
   for (const item of layout) {
     const loaded = props.get(item.prop);
     if (!loaded) continue;
@@ -755,24 +807,33 @@ export async function buildPlace(scene, name, { quality = 'high', renderer, laun
     const h = max[1] - min[1] || 1;
     const k = item.width ? Math.min(item.height / h, item.width / Math.max(max[0] - min[0], max[2] - min[2])) : item.height / h;
     const inner = model.clone();
+    if (item.prop === 'banner') inner.traverse(n => { if (n instanceof Mesh3D) banners.push(n); });
     if (name === 'pass' && item.prop === 'boulder') surfaceRock(inner, platforms[1], item.height);
-    inner.setPosition(-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2);
+    // All collision props are authored about the stem or base, independent of
+    // asymmetric foliage and pennants. Keep their pivots fixed across LODs.
+    if (item.post) inner.setPosition(0, -min[1], 0);
+    else inner.setPosition(-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2);
     holder.addChild(inner);
     holder.setScale(k, k, k);
     holder.setPosition(item.x, 0, item.z);
     holder.setRotation(0, item.turn ?? 0, 0);
     root.addChild(holder);
+    if (grove && (item.prop === 'peach' || item.prop === 'peach2')) grove.plant(inner, holder, item.prop === 'peach2');
+    if (pines && item.prop === 'pine') pines.plant(inner, holder);
     if (item.fire) {
       // `fire` is the height of the flames above the ground.
       const light = createPointLight3D({ color: 0xff9a48, intensity: 6, range: 10 });
       light.setPosition(item.x, item.fire + 0.3, item.z);
       root.addChild(light);
-      fires.push({ light, x: item.x, y: item.fire, z: item.z, phase: Math.random() * 10 });
+      fires.push({ light, x: item.x, y: item.fire, z: item.z, phase: item.x*.61+item.z*.38 });
     }
   }
 
+  if (grove) grove.finish();
+  pines?.finish();
   const setExitOpen = buildPlaceStructures(root, name, { palace, stone, platforms, route, place }, ownedSurfaces);
 
+  const updateWeather = fieldWeather({ scene, root, renderer, name, look, layout, quality, ground: surface, sun, hemi, banners, owned: ownedSurfaces });
   let time = 0;
   return {
     root,
@@ -782,8 +843,9 @@ export async function buildPlace(scene, name, { quality = 'high', renderer, laun
     setExitOpen,
     preparePlay,
     fires,
-    update(dt) {
-      time += dt;
+    update(dt, game, camera, still) {
+      updateWeather(dt, game, camera, still);
+      if (!still) time += dt;
       for (const f of fires) f.light.intensity = 5.5 + Math.sin(time * 11 + f.phase) * 0.8 + Math.sin(time * 23 + f.phase * 2) * 0.5;
     },
     dispose() {

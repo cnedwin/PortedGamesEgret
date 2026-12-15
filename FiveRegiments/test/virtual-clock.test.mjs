@@ -66,3 +66,31 @@ test('a short latched abstract input arriving on a zero-step frame is consumed e
   assert.ok(created);
   assert.deepEqual(consumed,[['short-press',extraFrames+1]]);
 });
+
+import {advancePlayFrame} from '../src/view/virtual-clock.mjs';
+
+test('a late input receives the imminent tick without adding combat time',()=>{
+  const a=advancePlayFrame(0,.016,STEP,{},true);
+  assert.equal(a.steps,1);
+  assert.ok(a.remainder<0);
+  const wait=advancePlayFrame(a.remainder,1,STEP,{scale:0},true);
+  assert.equal(wait.steps,0);
+  assert.equal(wait.remainder,a.remainder);
+  const next=advancePlayFrame(wait.remainder,.0167,STEP,{},false);
+  assert.equal(next.steps,0);
+  assert.ok(Math.abs(next.remainder+STEP-.0327)<1e-10);
+  for(const dt of [.001,.009,.013])assert.equal(advancePlayFrame(0,dt,STEP,{},true).steps,0);
+  assert.equal(advancePlayFrame(0,.016,STEP,{},false).steps,0);
+  assert.equal(advancePlayFrame(0,.016,STEP,{paced:true},true).steps,0);
+});
+
+test('long mixed frame intervals conserve time and a hard bound on phase lead',()=>{
+  let elapsed=0,ticks=0,carry=0;
+  for(let i=0;i<18000;i++){
+    const dt=[.01649,.01657,.0172,.015,.005,.006,.002,.032,.1][i%9];
+    const frame=advancePlayFrame(carry,dt,STEP,{},i%5!==0);
+    elapsed+=dt; ticks+=frame.steps; carry=frame.remainder;
+    assert.ok(carry>=-.00300001 && carry<STEP);
+    assert.ok(Math.abs(ticks*STEP+carry-elapsed)<1e-7);
+  }
+});

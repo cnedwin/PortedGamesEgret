@@ -2,7 +2,8 @@
 // into the one input the fight takes each tick (see sim/fight.mjs).
 //
 // The line of a blow is the way the mouse last moved: right, left, up (overhead) or down (a thrust). A single
-// mouse melee attack locks that line on press and commits on release. The keypad gives a line and strikes on
+// mouse melee attack readies on press and commits on release. Precision adds four diagonals and Q to cancel.
+// The keypad gives a line and strikes on
 // it at once. In the classic scheme the alternate controls take the lines in turn and the guard follows the threat.
 // The camera turns with the mouse in both.
 //
@@ -13,6 +14,7 @@
 // the key hints, Esc for the menu. The middle button locks the camera on a foe.
 
 import { createGamepadInput } from '@egret/engine/input/gamepad';
+import { KEYPAD, baseLine, octant } from './precision-input.mjs';
 
 export const DEFAULT_KEYS = {
   up: 'KeyW',
@@ -22,6 +24,7 @@ export const DEFAULT_KEYS = {
   sprint: 'ShiftLeft',
   step: 'Space',
   kick: 'KeyF',
+  cancel: 'KeyQ',
   skill0: 'KeyR',
   skill1: 'KeyT',
   art: 'KeyX',
@@ -37,14 +40,11 @@ export const DEFAULT_KEYS = {
 
 /** The bar along the bottom: 1 and 2 take up a weapon, 3 is a wound dressing. */
 const SLOT_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
-/** The keypad's lines: up overhead, down a thrust, the sides and corners to their own side. */
-const PAD_LINES = { Numpad8: 'O', Numpad2: 'T', Numpad4: 'L', Numpad6: 'R', Numpad7: 'L', Numpad1: 'L', Numpad9: 'R', Numpad3: 'R' };
-
 const LINE_ORDER = ['R', 'L', 'O', 'T'];
-const MOUSE_STROKE_PX = 9;
 const MOUSE_STROKE_IDLE_MS = 90;
+const MOUSE_TURN_PX = 46;
 
-export function createInput(game, { settings, isActive = () => true, onPause = () => {}, onLock = () => {} } = {}) {
+export function createInput(game, { settings, isActive = () => true, onPause = () => {}, onLock = () => {}, onCycle = () => {} } = {}) {
   const canvas = game.canvas;
   const active = () => !disposed && isActive();
   let disposed = false, armedClick = false;
@@ -53,18 +53,26 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
   const claimed = new Set();
   const claim = code => { if (!claimed.has(code)) { claimed.add(code); releaseClaims.push(game.keys.claim(code, active)); } };
   // Only the active fight owns these browser/UI keys. Menus keep native focus and activation.
-  for (const code of ['Tab', 'Space', 'Escape', ...Object.values(DEFAULT_KEYS), ...Object.values(settings.keys ?? {}), ...SLOT_KEYS, ...Object.keys(PAD_LINES)]) claim(code);
+  for (const code of ['Tab', 'Space', 'Escape', ...Object.values(DEFAULT_KEYS), ...Object.values(settings.keys ?? {}), ...SLOT_KEYS, ...Object.keys(KEYPAD)]) claim(code);
   const down = new Set();
-  let mouseStrokeAt = -Infinity;
+  const physicalKeys = new Map();
+  let manualGuard = null;
+  let mouseStrokeAt = -Infinity, stroke = null;
   const meleeGestures = [];
   let heldMouseAttack = null,
     heldTouchAttack = null,
+    heldPadAttack = null,
     pressedGuardLine = null,
-    canceledAttack = false;
+    pressedGuardDirection = null,
+    canceledAttack = false,
+    manualCancel = false;
   const state = {
     yaw: 0,
+    manualTurn: false,
     pitch: 0.12,
     line: 'R',
+    precision: false, sparring: false, direction: 'R',
+    get precise() { return this.precision && settings.control !== 'classic' && !this.touch.bow && !this.touch.mounted; },
     lineAt: 0,
     attack: false,
     guard: false,
@@ -80,28 +88,98 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     autorun: false,
     classicIndex: 0,
     moved: [0, 0],
-    touch: { move: [0, 0], attack: false, guard: false, tapAttack: false, tapGuard: false, strikeLine: null, mounted: false, bow: false },
+    touch: { guardDirection: null, withdraw: false, move: [0, 0], attack: false, guard: false, tapAttack: false, tapGuard: false, strikeLine: null, mounted: false, bow: false },
     pad: null,
     pointerLocked: false,
     lastDevice: 'keys'
   };
   const keys = () => ({ ...DEFAULT_KEYS, ...(settings.keys ?? {}) });
 
+  function select(direction) {
+    state.direction = direction;
+    state.line = baseLine(direction);
+  }
+  function redirect(gesture, direction) {
+    select(direction);
+    if (!gesture || direction === gesture.direction) return;
+    gesture.direction = direction;
+    gesture.line = state.line;
+    gesture.aimChanged = true;
+  }
   // ---- mouse -------------------------------------------------------------------------------------------------
+  // Keep steering independent of look sensitivity and the free-pan threshold.
+  const strokeThreshold = () => state.precise ? (settings.stroke ?? 9) : 9;
   const sens = () => 0.0022 * (settings.sensitivity ?? 1);
-  function look(dx, dy, now) {
+  function resetStroke() {
+    state.moved.fill(0);
+    mouseStrokeAt = -Infinity;
+    stroke = null;
+  }
+  // Resolve a held stroke at the input tick or release. The same displacement
+  // can arrive as one OS event, or many reports from a high-polling mouse.
+  function finishStroke() {
+    if (!state.precise || (!state.guard && !heldMouseAttack?.release)) return;
+    const [x, y] = state.moved;
+    const distance = Math.hypot(x, y);
+    if (distance <= strokeThreshold()) return;
+    if (distance <= MOUSE_TURN_PX) {
+      const direction = octant(x, y, state.direction);
+      if (state.guard) manualGuard = direction;
+      redirect(state.guard ? null : heldMouseAttack, direction);
+      state.lineAt = mouseStrokeAt;
+    }
+    state.moved.fill(0);
+  }
+  function turn(dx, dy) {
     state.yaw -= dx * sens();
     state.pitch = Math.max(-0.35, Math.min(0.75, state.pitch + dy * sens() * (settings.invertY ? -1 : 1)));
+    if (Math.hypot(dx, dy) > MOUSE_TURN_PX) state.manualTurn = true;
+  }
+  function look(dx, dy, now) {
+    // A short held gesture belongs to the selected line. A continuous pan
+    // can span several simulation ticks. Return its entire travel to the
+    // camera when it passes the threshold, restoring the pre-pan line.
+    const aiming = state.precise && (state.guard || heldMouseAttack?.release);
+    if (aiming) {
+      if (!stroke || now - mouseStrokeAt > MOUSE_STROKE_IDLE_MS ||
+          (stroke.x * dx + stroke.y * dy < 0 && Math.hypot(dx,dy) > 2)) {
+        stroke = {x:0, y:0, pan:false, direction:state.direction, guard:manualGuard};
+        state.moved.fill(0);
+      }
+      mouseStrokeAt = now;
+      if (stroke.pan) {
+        turn(dx,dy);
+        state.manualTurn = true;
+        return;
+      }
+      stroke.x += dx;
+      stroke.y += dy;
+      if (Math.hypot(stroke.x,stroke.y) > MOUSE_TURN_PX) {
+        stroke.pan = true;
+        state.moved.fill(0);
+        manualGuard = stroke.guard;
+        redirect(state.guard ? null : heldMouseAttack, stroke.direction);
+        turn(stroke.x,stroke.y);
+      } else {
+        state.moved[0] += dx;
+        state.moved[1] += dy;
+      }
+      return;
+    }
+    stroke = null;
+    turn(dx,dy);
     if (state.attack && !heldMouseAttack?.release) return;
     // Choose a clear mouse report on its own, or accumulate nearby smaller reports into one stroke.
     const moved = state.moved;
-    if (now - mouseStrokeAt > MOUSE_STROKE_IDLE_MS || Math.hypot(dx, dy) > MOUSE_STROKE_PX) moved.fill(0);
+    const fresh = now - mouseStrokeAt > MOUSE_STROKE_IDLE_MS;
+    if (fresh || Math.hypot(dx, dy) > strokeThreshold()) moved.fill(0);
     mouseStrokeAt = now;
     moved[0] += dx;
     moved[1] += dy;
     const [mx, my] = moved;
-    if (Math.hypot(mx, my) > MOUSE_STROKE_PX) {
-      state.line = Math.abs(mx) > Math.abs(my) * 0.9 ? (mx > 0 ? 'R' : 'L') : my < 0 ? 'O' : 'T';
+    if (Math.hypot(mx, my) > strokeThreshold()) {
+      if (state.precise) select(octant(mx, my, fresh ? null : state.direction));
+      else select(Math.abs(mx) > Math.abs(my) * 0.9 ? (mx > 0 ? 'R' : 'L') : my < 0 ? 'O' : 'T');
       state.lineAt = now;
       moved.fill(0);
     }
@@ -120,7 +198,7 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     void game.pointer.lock().catch(() => {});
   }
   function startGesture(line, release) {
-    const gesture = { line, release, pressed: true, released: false };
+    const gesture = { line, direction: state.precise ? state.direction : line, release, pressed: true, released: false };
     meleeGestures.push(gesture);
     return gesture;
   }
@@ -128,6 +206,25 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     gesture.released = true;
     // Before a tick, down/up belong to the same gesture. Otherwise queue its release.
     if (!gesture.pressed) meleeGestures.push(gesture);
+  }
+  function cancelGesture(gesture, manual) {
+    const pending = meleeGestures.indexOf(gesture);
+    if (pending >= 0) meleeGestures.splice(pending, 1);
+    // A press that was never sampled leaves no preparation to undo.
+    if (!gesture.pressed) {
+      canceledAttack = true;
+      manualCancel ||= manual;
+    }
+  }
+  function withdraw() {
+    const held = heldMouseAttack ?? heldTouchAttack ?? heldPadAttack;
+    if (heldMouseAttack) resetStroke();
+    if (held) cancelGesture(held, true);
+    else if (meleeGestures.length) cancelGesture(meleeGestures[meleeGestures.length - 1], true);
+    else canceledAttack = manualCancel = true;
+    heldMouseAttack = heldTouchAttack = heldPadAttack = null;
+    state.attack = state.touch.attack = state.touch.withdraw = false;
+    state.padLine = null;
   }
   const onDown = (e) => {
     if (!active()) return;
@@ -139,12 +236,23 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     }
     state.pointerLocked = true;
     state.lastDevice = 'mouse';
-    if (e.button === 0 && !heldTouchAttack) {
-      if (!state.attack) heldMouseAttack = startGesture(state.line, !state.combo);
+    if (e.button === 0 && !heldTouchAttack && !heldPadAttack) {
+      if (!state.attack) {
+        if (state.precise) resetStroke();
+        heldMouseAttack = startGesture(state.line, !state.combo);
+      }
       state.attack = true;
     }
     if (e.button === 2) {
-      if (!state.guard) pressedGuardLine = state.line;
+      if (!state.guard) {
+        if (state.precise) {
+          finishStroke();
+          resetStroke();
+          manualGuard = null;
+        }
+        pressedGuardLine = state.line;
+        pressedGuardDirection = state.direction;
+      }
       state.guard = true;
     }
     if (e.button === 1) onLock();
@@ -157,21 +265,28 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
   };
   const onUp = (e) => {
     if (e.button === 0 && heldMouseAttack) {
+      finishStroke();
+      if (state.precise) resetStroke();
       releaseGesture(heldMouseAttack);
       heldMouseAttack = null;
       state.attack = false;
     }
-    if (e.button === 2) state.guard = false;
+    if (e.button === 2) {
+      finishStroke();
+      if (state.precise) resetStroke();
+      state.guard = false;
+    }
   };
   function clearCombatInput() {
-    canceledAttack ||= Boolean(heldMouseAttack?.release || heldTouchAttack || meleeGestures.some((gesture) => gesture.release));
+    canceledAttack ||= Boolean(heldMouseAttack?.release || heldTouchAttack || heldPadAttack || meleeGestures.some((gesture) => gesture.release));
+    manualCancel = false;
     if (heldTouchAttack) state.touch.attack = false;
+    state.manualTurn = false;
     state.attack = state.guard = state.attackWas = false;
-    heldMouseAttack = heldTouchAttack = null;
+    heldMouseAttack = heldTouchAttack = heldPadAttack = null;
     meleeGestures.length = 0;
-    pressedGuardLine = null;
-    state.moved.fill(0);
-    mouseStrokeAt = -Infinity;
+    manualGuard = pressedGuardDirection = pressedGuardLine = null;
+    resetStroke();
   }
   const onLockChange = () => {
     const wasLocked = state.pointerLocked;
@@ -185,7 +300,9 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
   const onWheel = (e) => {
     if (!active()) return;
     e.preventDefault();
-    state.zoom = Math.max(0.55, Math.min(1.7, state.zoom * (e.deltaY > 0 ? 1.08 : 1 / 1.08)));
+    if (state.view !== 'third' || !e.deltaY) return;
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight || 720 : 1);
+    state.zoom = Math.max(0.55, Math.min(1.7, state.zoom * 1.08 ** (pixels / 100)));
   };
 
   // ---- keys --------------------------------------------------------------------------------------------------
@@ -193,6 +310,10 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     if (!active()) return;
     const k = keys();
     const press = e.type === 'keydown';
+    if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (press && !e.repeat) onCycle();
+      return;
+    }
     // Ctrl+H: the key hints.
     if (press && e.ctrlKey && e.code === 'KeyH') {
       state.keyHints = !state.keyHints;
@@ -210,11 +331,22 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
       return;
     }
     // The keypad strikes on its line while held.
-    if (PAD_LINES[e.code]) {
-      if (press) {
-        state.padLine = PAD_LINES[e.code];
-        state.line = state.padLine;
-      } else if (state.padLine === PAD_LINES[e.code]) state.padLine = null;
+    const padDirection = KEYPAD[e.code];
+    if (padDirection) {
+      if (state.precise && !state.combo) {
+        if (press && !e.repeat && !heldMouseAttack && !heldTouchAttack) {
+          state.lastDevice = 'keys';
+          if (heldPadAttack) releaseGesture(heldPadAttack);
+          select(padDirection);
+          heldPadAttack = startGesture(state.line, true);
+        } else if (!press && heldPadAttack?.direction === padDirection) {
+          releaseGesture(heldPadAttack);
+          heldPadAttack = null;
+        }
+      } else if (press) {
+        select(state.precise ? padDirection : baseLine(padDirection));
+        state.padLine = state.line;
+      } else if (state.padLine === baseLine(padDirection)) state.padLine = null;
       e.preventDefault();
       return;
     }
@@ -223,20 +355,30 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     if (press) {
       if (name === 'pause') return onPause('key');
       if (!e.repeat) {
-        if (name === 'combo') state.combo = !state.combo;
+        if (name === 'cancel' && state.precision) withdraw();
+        if (name === 'combo') {
+          if (state.precise) withdraw();
+          state.combo = !state.combo;
+        }
         if (name === 'view') state.view = state.view === 'third' ? 'first' : 'third';
         if (name === 'hide') state.hidePanels = !state.hidePanels;
         if (name === 'autorun') state.autorun = !state.autorun;
         if (['kick', 'step', 'swap', 'skill0', 'skill1', 'art', 'offArt', 'mount', 'call'].includes(name)) state.once[name] = true;
       }
       if ((name === 'up' || name === 'down') && state.autorun) state.autorun = false;
+      physicalKeys.set(e.code, name);
       down.add(name);
       state.lastDevice = 'keys';
       if (name === 'hide' || name === 'step') e.preventDefault();
-    } else down.delete(name);
+    } else {
+      physicalKeys.delete(e.code);
+      for (const other of physicalKeys.values()) if (other === name) return;
+      down.delete(name);
+    }
   };
   function clearAllInput() {
     armedClick = false;
+    physicalKeys.clear();
     down.clear();
     // Notify held touch controls first so charge timers and captured ownership are canceled too.
     for (const listener of clearListeners) listener();
@@ -244,7 +386,8 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     for (const k of Object.keys(state.once)) state.once[k] = false;
     state.touch.move = [0,0];
     state.touch.attack = state.touch.guard = state.touch.tapAttack = state.touch.tapGuard = false;
-    state.touch.strikeLine = null;
+    state.touch.strikeLine = state.touch.guardDirection = null;
+    state.touch.withdraw = state.touch.bow = state.touch.mounted = false;
     state.arm = state.padLine = null;
     state.autorun = false;
   }
@@ -288,7 +431,8 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     if (lx || ly || rx || ry || Object.values(now).some(Boolean)) state.lastDevice = 'pad';
     state.yaw -= rx * dt * 2.6 * (settings.sensitivity ?? 1);
     state.pitch = Math.max(-0.35, Math.min(0.75, state.pitch + ry * dt * 1.6));
-    if (Math.hypot(rx, ry) > 0.55 && !now.rt) state.line = Math.abs(rx) > Math.abs(ry) ? (rx > 0 ? 'R' : 'L') : ry < 0 ? 'O' : 'T';
+    if (Math.hypot(rx, ry) > 0.55 && !now.rt) select(state.precise ? octant(rx, ry, state.direction)
+      : Math.abs(rx) > Math.abs(ry) ? (rx > 0 ? 'R' : 'L') : ry < 0 ? 'O' : 'T');
     const pressed = (k) => now[k] && !padPrev[k];
     if (pressed('start')) onPause('pad');
     if (pressed('r3')) onLock();
@@ -310,7 +454,7 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
    * One tick's input for the fight. Foot movement follows the camera. Mounted reins keep the same
    * forward, brake and turn directions even when the view or target lock turns away from the horse.
    */
-  function sample(dt, { threat = null, aim = null, bow = false, mounted = false } = {}) {
+  function sample(dt, { threat = null, threatDirection = threat, aim = null, bow = false, mounted = false } = {}) {
     state.touch.mounted = mounted;
     state.touch.bow = bow;
     const pad = readPad(dt);
@@ -328,9 +472,11 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
       right = [-Math.cos(fy), Math.sin(fy)];
     const move = [right[0] * mx - fwd[0] * my, right[1] * mx - fwd[1] * my];
     // Release and a new press can share a frame. Sample them in order with each gesture's locked line.
-    const gesture = meleeGestures.shift() ?? heldMouseAttack ?? heldTouchAttack;
+    // A new press arriving on the cancellation frame must survive for the next step.
+    finishStroke();
+    const gesture = canceledAttack ? null : meleeGestures.shift() ?? heldMouseAttack ?? heldTouchAttack ?? heldPadAttack;
     const meleeRelease = Boolean(!bow && gesture?.release);
-    let attack = state.attack || !!gesture?.pressed || !!pad?.attack || state.touch.attack || state.touch.tapAttack || !!state.padLine;
+    let attack = !canceledAttack && (state.attack || !!gesture?.pressed || !!pad?.attack || state.touch.attack || state.touch.tapAttack || !!state.padLine || !!heldPadAttack);
     // Continuous attack (B): a held button strikes again as each blow ends, instead of winding up a heavy one.
     if (state.combo && attack && !bow && !meleeRelease) {
       state.comboBeat = (state.comboBeat + dt) % 0.2;
@@ -338,9 +484,13 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     } else state.comboBeat = 0;
     const touchGuard = state.touch.guard || state.touch.tapGuard;
     const guard = state.guard || pressedGuardLine !== null || !!pad?.guard || touchGuard;
-    const classic = settings.control === 'classic' || state.lastDevice === 'touch';
+    const precise = state.precise;
+    const classic = settings.control === 'classic' || (!precise && state.lastDevice === 'touch');
     // A swipe and a guard can share a sample. Read the defensive line before choosing the attack line.
-    const guardLine = touchGuard && attack ? ((classic || settings.assist) && threat ? threat : state.line) : undefined;
+    const guardDirection = precise && guard ?
+      ((touchGuard && state.touch.guardDirection) || manualGuard || (settings.assist && threatDirection) ||
+        (!state.guard && pressedGuardDirection) || state.direction) : (classic && state.precision && guard ? threatDirection : undefined);
+    const guardLine = guardDirection ? baseLine(guardDirection) : touchGuard && attack ? ((classic || settings.assist) && threat ? threat : state.line) : undefined;
     let line = state.line;
     // Retain the attack and its direction when both edges arrive between ticks.
     if (attack && !state.attack && gesture?.pressed) line = gesture.line;
@@ -356,7 +506,9 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
         state.line = line;
       }
     }
-    if (!classic && settings.assist && threat && guard) line = threat;
+    const direction = precise ? gesture?.direction ?? (guardDirection && !attack ? guardDirection : state.direction) : undefined;
+    if (direction) line = baseLine(direction);
+    else if (!classic && settings.assist && threat && guard) line = threat;
     state.attackWas = attack;
     const input = {
       move,
@@ -370,6 +522,12 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
       meleeDown: meleeRelease && gesture.pressed,
       meleeUp: meleeRelease && gesture.released,
       meleeCancel: canceledAttack,
+      manualCancel,
+      direction,
+      meleeDirection: precise && meleeRelease ? gesture.direction : undefined,
+      guardDirection,
+      // Passive tracking must not count as another timed input.
+      assistedGuard: Boolean(precise && guard && settings.assist && !manualGuard && !state.touch.guardDirection),
       guard,
       guardLine,
       kick: state.once.kick,
@@ -391,8 +549,10 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     state.touch.tapAttack = state.touch.tapGuard = false;
     state.touch.strikeLine = null;
     if (gesture) gesture.pressed = gesture.released = gesture.aimChanged = false;
-    pressedGuardLine = null;
-    canceledAttack = false;
+    pressedGuardDirection = pressedGuardLine = null;
+    if (!state.touch.guard) state.touch.guardDirection = null;
+    if (!state.guard) manualGuard = null;
+    manualCancel = canceledAttack = false;
     return input;
   }
 
@@ -400,25 +560,21 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     state,
     sample,
     beginHeldTouchAttack(line) {
-      if (state.touch.bow || state.combo || heldMouseAttack || heldTouchAttack) return;
-      state.line = line ?? LINE_ORDER[state.classicIndex++ % 4];
+      if (state.touch.bow || state.combo || heldMouseAttack || heldTouchAttack || heldPadAttack) return false;
+      select(line ?? (state.precise ? state.direction : LINE_ORDER[state.classicIndex++ % 4]));
       heldTouchAttack = startGesture(state.line, true);
+      return true;
     },
     aimHeldTouchAttack(line) {
-      if (!heldTouchAttack || line === heldTouchAttack.line) return;
-      state.line = heldTouchAttack.line = line;
-      heldTouchAttack.aimChanged = true;
+      if (heldTouchAttack) redirect(heldTouchAttack, line);
+      else if (state.precise && state.combo) select(line);
     },
-    endHeldTouchAttack(commit) {
+    endHeldTouchAttack(commit, manual = false) {
       const gesture = heldTouchAttack;
       if (!gesture) return;
       heldTouchAttack = null;
       if (commit) releaseGesture(gesture);
-      else {
-        const pending = meleeGestures.indexOf(gesture);
-        if (pending >= 0) meleeGestures.splice(pending, 1);
-        else canceledAttack = true;
-      }
+      else cancelGesture(gesture, manual);
     },
     /** Hold the mouse inside the page (on a click) while fighting. */
     capture(on) {
@@ -428,6 +584,11 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
       // Never start a native lock request there; the battle's next clear click does it.
       if (!state.wantLock) game.pointer.unlock();
     },
+    hasPendingPress() {
+      return Boolean(canceledAttack || meleeGestures.length || pressedGuardLine !== null ||
+        state.arm !== null || state.once.skill0 || state.once.skill1 || state.once.step ||
+        state.once.kick || state.once.art || state.once.offArt);
+    },
     waitingForPointer() {
       if (!state.wantLock || game.pointer.locked) return false;
       // A standard pad can drive the fight even without a captured mouse.
@@ -436,7 +597,8 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
     setYaw(y) {
       state.yaw = y;
     },
-    clear: clearAllInput,
+    // Scene resets discard old edges. Blur and pointer loss still signal cancellation.
+    clear() { clearAllInput(); canceledAttack=false; },
     onClear(listener) { clearListeners.add(listener); return () => clearListeners.delete(listener); },
     dispose() {
       if (disposed) return;

@@ -7,26 +7,37 @@
 //   ?duel=yulin,tiger[,archer]&place=bamboo   straight into a free duel, the first named is you
 //   ?auto            a brain plays for you (for checks)   ?seed=7  fixed dice   ?debug  the readout
 //   ?fixed           each frame drawn is one tick of the world (slow-motion captures on slow machines)
-import { Scene3D, createPerspectiveCamera3D, projectToViewport3D } from '@egret/engine/world3d';
+import { Scene3D, createPointLight3D, createPerspectiveCamera3D, projectToViewport3D } from '@egret/engine/world3d';
 import { createWorld3DApp, createDynamicResolution3D, WORLD3D_QUALITY_PRESETS, play3dAttached } from '@egret/engine/webgpu/world3d';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { createUiTester } from '@egret/engine/ui/testing';
 import { useFixedWorldResolution } from './view/canvas-policy.mjs';
 import { browserSaveStorage } from '@egret/engine/web/kit';
-import { createFight, step, TICK } from './sim/fight.mjs';
+import { createExertion, eventSound, accentVoice, groundVoice, visualContact, contactFeedback, impactWeight, regimentAccent } from './view/battle-feedback.mjs';
+import { paired } from './sim/precision.mjs';
+import { createReplay, drillCommand, describeExchange } from './sim/sparring.mjs';
+import { PLACE_LOOK } from './view/stage.mjs';
+import { createDuelTrace } from './view/duel-trace.mjs';
+import { selectTarget } from './sim/targeting.mjs';
+import { issueSupplies } from './sim/expedition.mjs';
+import { practiceStage } from './sim/school.mjs';
+import { aimAt, createFight, step, TICK } from './sim/fight.mjs';
 import { incomingAttack } from './sim/combat-tells.mjs';
 import { createBrain, createBrains } from './sim/brain.mjs';
 import { ORDER, REGIMENTS, loadout, playerLoadout } from './sim/regiments.mjs';
-import { PLACES, grade, planRoad, stageScore } from './sim/road.mjs';
-import { planExpedition } from './sim/expedition.mjs';
+import { grade, stageScore } from './sim/road.mjs';
+import { createRing, applyRing, pickRing, settleRing } from './sim/ring.mjs';
+import { missionObjective } from './sim/expedition.mjs';
 import { floorAt } from './sim/terrain.mjs';
-import { planDuelSeries, recordDuelRound, seriesStanding } from './sim/duel-series.mjs';
+import { recordDuelRound } from './sim/duel-series.mjs';
 import { createInput } from './input.mjs';
 import { createHud, createTouchControls } from './hud.mjs';
 import { createScreens, placeName } from './screens.mjs';
 import { createSound } from './audio.mjs';
-import { MARKS, openSave, recordRun, settingsOf } from './saves.mjs';
+import { startTour, guardTour, commitTour, checkpoint, resumeList, slotOf, archive, award, rememberKit,
+  readKit, totalMerit, progress, badge, wear, tallyForBout, observe, signature } from './career.mjs';
+import { MARKS, campaignSave, recordRun, recordRing, ringRecord, settingsOf } from './saves.mjs';
 import { setLanguage, getLanguage, t, say } from './i18n.mjs';
 import { loadMotion, skillTrailSegment, swingTrailActive } from './view/motion.mjs';
 import { combineMotionLibraries, createOptionalMotionLoader } from './view/stylized-cues.mjs';
@@ -38,12 +49,13 @@ import { createEffects } from './view/effects.mjs';
 import { skillSweepStyle } from './view/effect-profiles.mjs';
 import { ARMS } from './view/weapons.mjs';
 import { createCameraRig } from './view/camera.mjs';
+import { createLineupPortrait } from './view/lineup-portrait.mjs';
 import { previewFrame } from './view/menu-framing.mjs';
 import { createPreviewIdleClock } from './view/preview-idle.mjs';
 import { createMountedPresentation } from './view/mounted-presentation.mjs';
 import { createMountedContactPresentation, mountedContactBody } from './view/mounted-contact.mjs';
 import { createContactAccent } from './view/contact-accent.mjs';
-import { advanceVirtualFrame } from './view/virtual-clock.mjs';
+import { advancePlayFrame } from './view/virtual-clock.mjs';
 import { applyLook, buildPlace, describePlace } from './view/stage.mjs';
 import { assetDownloads, startupSpan, startupTrace, titleAssetUrls } from './view/asset-downloads.mjs';
 import { createMobileTextures } from './view/mobile-textures.mjs';
@@ -75,7 +87,7 @@ function fail(cause) {
 // ---- the save: settings and the best mark of each regiment ------------------------------------------------------
 // A save that could not be read starts again (the old text kept aside); one that cannot be written is said on the title.
 const saveProblems = new Set();
-const save = openSave(browserSaveStorage(), (problem) => saveProblems.add(problem.kind));
+const save = campaignSave(browserSaveStorage(), (problem) => saveProblems.add(problem.kind));
 const settings = settingsOf(save.data);
 setLanguage(params.get('lang') ?? settings.language ?? (navigator.language?.startsWith('zh') ? 'zh' : 'en'));
 /** The page's own words follow the language: its lang, its title and the name a screen reader gives the canvas. */
@@ -85,7 +97,10 @@ function showLanguage() {
   canvas.setAttribute('aria-label', t('canvasLabel'));
 }
 showLanguage();
-const keep = () => save.update((d) => void (d.settings = { ...settings, language: getLanguage() }));
+const keep = key => save.update(d=>{
+  if(key)d.settings[key]=settings[key];
+  d.settings.language=getLanguage();
+});
 
 const fixedStep = params.has('fixed');
 let holdAt = null;
@@ -96,7 +111,7 @@ async function main() {
   const backend = params.get('backend') === 'webgpu' && navigator.gpu ? 'webgpu' : 'webgl2';
   const requestedQuality = params.get('quality') ?? (settings.quality === 'auto' ? 'auto' : settings.quality);
   const warmTitle = quality => {
-    if (!params.has('duel')) assetDownloads.warm(titleAssetUrls(
+    if (!params.has('duel') && !params.has('practice')) assetDownloads.warm(titleAssetUrls(
       new URL('../assets/', import.meta.url), describePlace('county'), ORDER, REGIMENTS, quality));
   };
   // Network transfers can overlap renderer initialization. Auto quality only
@@ -132,6 +147,7 @@ async function main() {
   let frameTick = () => {};
   const semantics = createUiSemantics();
   const resolution = useFixedWorldResolution(globalThis.navigator) ? null : createDynamicResolution3D();
+  const phoneRatio = !resolution && requestedQuality === 'auto' && /iPhone/.test(navigator.userAgent) ? 1.4 : 1;
   let lastQuality = app.quality;
   const frameProfile = params.has('frame-profile') ? createFrameProfile() : null;
   // Opt-in art audit for acceptance. Never records positions, contact events or
@@ -156,7 +172,7 @@ async function main() {
         if (lastQuality !== app.quality) { lastQuality = app.quality; resolution?.reset(); }
         resolution?.update(dt);
         const limit = WORLD3D_QUALITY_PRESETS[app.quality].pixelRatio;
-        renderer.resizeToDisplaySize(Math.min(globalThis.devicePixelRatio || 1, limit) * (resolution?.scale ?? 1));
+        renderer.resizeToDisplaySize(Math.min(globalThis.devicePixelRatio || 1, Math.max(phoneRatio, limit)) * (resolution?.scale ?? 1));
         const drawn = renderer.renderSize ?? renderer.canvas;
         if (drawn.height > 0) camera.aspect = drawn.width / drawn.height;
         frameTick(dt);
@@ -190,6 +206,19 @@ async function main() {
     },
     onLock: () => {
       locked = !locked;
+      manualView = 0;
+      input.state.manualTurn = false;
+      game.hero.focusId = null;
+      hud.toast(t(locked ? 'followOn' : 'followOff'));
+    },
+    onCycle: () => {
+      const target = selectTarget(game,locked ? game.hero.focusId : null,true);
+      if (!target) return;
+      locked = true;
+      manualView = 0;
+      input.state.manualTurn = false;
+      game.hero.focusId = target.id;
+      hud.toast(t('switchTarget', {name:say(target.r.name)}));
     }
   });
   const touch = createTouchControls(ui, input, {
@@ -205,9 +234,11 @@ async function main() {
     removeEventListener('pointerdown', startSound);
     removeEventListener('keydown', startSound);
     try {
+      trace?.mark('audioStart',game?.time??0);
       sound = await createSound(app.scope, { on: settings.sound });
+      trace?.mark('audioReady',game?.time??0);
       sound.setPaused(paused);
-      sound.music(mode === 'fight' ? 'drums' : 'air');
+      sound.music(mode === 'fight' ? (game?.sparring?'court':'drums') : 'air');
     } catch (e) {
       console.warn(e);
     }
@@ -312,6 +343,7 @@ async function main() {
   function figureFor(man, figureAssets, world = scene) {
     const [b, motion, horseBody, stylizedMotion] = figureAssets;
     const fig = createFigure({ regiment: man.regiment, body: b, motion, world, stylizedMotion,
+      light: quality==='low' && (!stage || stageName==='county') ? (stage?.look??PLACE_LOOK.county).sun.dir : null,
       onStylizedSample:clipAudit&&man.id==='hero'?noteClipSample:null,height: HEIGHT[man.regiment] * (man.rank === 'boss' ? 1.08 : 1) });
     if (man.rank === 'troop') fig.holder.name = 'troop-figure-' + man.regiment;
     if (!horseBody) return fig;
@@ -320,6 +352,7 @@ async function main() {
     return {
       ...fig,
       horse,
+      get plant(){return fig.plant;},
       update(m, g, dt, options) {
         horse.update(m.horse, dt, { rearing: m.mounted && m.stunKind === 'rear' && m.stun > 0 });
         fig.update(m, g, dt, { ...options, seat: horse.seat() });
@@ -351,6 +384,18 @@ async function main() {
 
   // ---- the lineup on the title and the choice ----------------------------------------------------------------
   let lineup = null;
+  const bounce = createPointLight3D({ color:0xfff5ef, intensity:1.15, range:1.92 });
+  function endPortrait() {
+    bounce.removeFromParent();
+    closeup.clear();
+  }
+  const closeup = createLineupPortrait({
+    load: man => body(man.regiment, 'high', mobileDecode),
+    build: (man, model) => createFigure({regiment: man.regiment, body:model,
+      motion:lineup.previewMotions[ORDER.indexOf(man.regiment)], world:scene, height:HEIGHT[man.regiment]}),
+    onError: error => console.warn('Portrait detail unavailable', error)
+  });
+  ui.scope.use({dispose:endPortrait});
   async function showLineup(onProgress) {
     if (lineup) return lineup;
     const g = createFight({ hero: { regiment: ORDER[0] }, foes: ORDER.slice(1).map((regiment) => ({ regiment })) });
@@ -393,11 +438,15 @@ async function main() {
       fx.weather(next.look.weather);
       onProgress?.(1);
     }
-    lineup = { game: g, figs, focus: null, previewClock: createPreviewIdleClock() };
+    lineup = { game: g, figs, previewMotions:bodies.map(parts => parts[1]), focus: null, previewClock: createPreviewIdleClock() };
+    // The first layout supplies the actual menu width a frame later.
+    // Compose the initial shot once from that width, then ease subsequent changes.
+    lineup.needsFraming = true;
     cam.snap([0, 2.1, 8.2], [0, 1.25, 0]);
     return lineup;
   }
   function dropLineup() {
+    endPortrait();
     if (!lineup) return;
     for (const f of lineup.figs) f.dispose();
     lineup = null;
@@ -408,6 +457,7 @@ async function main() {
   let game = null,
     brains = {},
     figures = new Map(),
+    outcome = null, settling = false,
     over = null,
     overTime = 0,
     paused = false,
@@ -419,6 +469,16 @@ async function main() {
     run = null,
     tally = null,
     autoBrain = null;
+  let replay = null, review = null, poseId = 0, lastYaw = 0, manualView = 0;
+  const trace = params.has('timing') ? createDuelTrace() : null;
+  if (trace) {
+    const logEdge = e => {
+      if(mode==='fight'&&!paused) trace.mark(e.type,game.time,{id:e.pointerId,button:e.button,key:e.code});
+    };
+    const edges=['keydown','keyup','pointerdown','pointerup','pointercancel'];
+    for (const name of edges) addEventListener(name,logEdge,true);
+    ui.scope.use({dispose(){for(const name of edges)removeEventListener(name,logEdge,true)}});
+  }
   showFatal = (message) => {
     mode = status.mode = 'error';
     frameTick = () => {};
@@ -432,7 +492,10 @@ async function main() {
       if (box) { box.hidden = false; box.textContent = message; }
     } }, 250);
   };
-  const runStats = () => ({ time: 0, deflects: 0, broken: 0, taken: 0 });
+  const bufferSeconds = () => {
+    const value = Number(params.get('buffer'));
+    return ([80,100,120].includes(value) ? value : settings.buffer)/1000;
+  };
 
   async function title() {
     mode = 'title';
@@ -444,50 +507,121 @@ async function main() {
     sound?.music('air');
     screens.loading(t('loading'));
     await showLineup(value => screens.progress(value, t('loadingMen')));
+    lineup.focus = null;
+    save.refresh();
     const marks = Object.entries(save.data.marks)
       .map(([r, m]) => `${say(REGIMENTS[r].name)} ${t('marks')[MARKS.indexOf(m)]}`)
       .join(' · ');
     redraw = title;
-    const note = saveProblems.has('write-failed') ? t('saveRefused') : saveProblems.size ? t('saveReset') : '';
-    screens.title({ onRoad: () => choose(), onExpedition: () => choose(true), onFree: () => free(), onSeries: () => free(true),
+    const note = saveProblems.delete('conflict') ? t('saveConflict') : saveProblems.has('write-failed') ? t('saveRefused') : saveProblems.size ? t('saveReset') : '';
+    const crowns = ORDER.filter(id=>ringRecord(save.data,id)?.wins===5).length;
+    const saved = resumeList(save.data)[0];
+    screens.title({ crowns, saved, onContinue: () => restoreRun(saved), onCareer: () => serviceBook(),
+      merit:totalMerit(save.data), onPractice: () => practice('yulin'), onSchool: school, onRing: () => choose(false,true), onRoad: () => choose(), onExpedition: () => choose(true), onFree: () => free(), onSeries: () => free(true),
       onSettings: () => openSettings(title), best: marks ? `${t('best')}：${marks}` : '', note });
   }
 
-  let expeditionVeteran = false;
-  function choose(expedition = false) {
+  function serviceBook(id) {
+    mode = 'career';
+    const selected = id ?? run?.regiment ?? resumeList(save.data)[0]?.regiment ?? save.data.lastRegiment;
+    redraw = () => serviceBook(selected);
+    screens.career({data:save.data, selected:ORDER.includes(selected)?selected:'yulin', saved:resumeList(save.data),
+      onWear:(role,key)=>{
+        save.update(d=>{ wear(d,role,key); });
+        return serviceBook(role);
+      },
+      onContinue:restoreRun, onBack:title});
+  }
+
+  const seedForTour = () => Number(params.get('seed') ?? Math.floor(Math.random()*0x100000000));
+  function restoreRun(saved) {
+    run=saved;
+    if (!run.pending) return card();
+    mode=status.mode='result';
+    presentResult({won:true,last:false,...run.pending});
+  }
+  function enlist(candidate,back){
+    save.refresh();
+    guardTour(save.data,candidate);
+    const old=resumeList(save.data,candidate.regiment).find(s=>slotOf(s)===slotOf(candidate));
+    const start=()=>{
+      run=candidate;
+      card(true);
+    };
+    if(!old)return start();
+    screens.replace({saved:old,onBack:back,onContinue:()=>restoreRun(old),onRestart:start});
+  }
+
+  let expeditionVeteran = false, campaign='expedition';
+  function choose(expedition = false, ring = false) {
     mode = 'choose';
-    redraw = () => choose(expedition);
+    redraw = () => choose(expedition,ring);
     screens.choose({
       selected: run?.regiment ?? 'yulin',
-      title: expedition ? t('expedition') : undefined,
+      title: ring ? t('ring') : expedition ? t('expedition') : undefined,
+      ringBest: ring ? id => ringRecord(save.data,id) : null,
+      crowns: ring ? ORDER.filter(id=>ringRecord(save.data,id)?.wins===5).length : 0,
       veteran: expedition ? expeditionVeteran : null,
+      campaign, onCampaign:expedition?value=>{campaign=value;}:null,
+      service:save.data,
       onDifficulty: value => { expeditionVeteran = value; },
-      onLook: (r) => lineup && (lineup.focus = ORDER.indexOf(r)),
+      onLook: (r, portrait) => {
+        if (!lineup) return;
+        const index = lineup.focus = ORDER.indexOf(r);
+        if (!portrait) return endPortrait();
+        return closeup.select(lineup.figs[index], lineup.game.men[index]);
+      },
       onBack: () => {
+        endPortrait();
         if (lineup) lineup.focus = null;
         return title();
       },
-      onPick: (r) => fit(r, expedition)
+      onPick: (r) => fit(r, expedition, ring)
     });
   }
 
-  function fit(regiment, expedition) {
+  function fit(regiment, expedition, ring) {
+    endPortrait();
     mode = 'loadout';
-    redraw = () => fit(regiment, expedition);
+    redraw = () => fit(regiment, expedition, ring);
     screens.loadout({
       regiment,
-      chosen: run?.regiment === regiment ? run.loadout : undefined,
-      onBack: () => choose(expedition),
-      onDone: (picked) => {
-        run = { regiment, loadout: picked, stages: expedition ? planExpedition({ veteran: expeditionVeteran }) : planRoad(regiment),
-          at: 0, scores: [], stats: runStats(), expedition };
-        card();
-      }
+      chosen: readKit(save.data,regiment),
+      onBack: () => choose(expedition,ring),
+      onDone: picked => enlist(startTour(ring?'ring':expedition?campaign:'road',picked,
+        {seed:seedForTour(),veteran:expeditionVeteran}),()=>fit(regiment,expedition,ring))
     });
   }
 
   const freeState = { me: 'yulin', foes: ['tiger'], place: 'county' };
   const seriesState = { me: 'yulin', foes: ['tiger'], place: 'county' };
+  const practiceState = { me:'yulin', foes:['tiger'], place:'county', level:.55, fullKit:true };
+  function school() {
+    mode = 'free';
+    redraw = school;
+    screens.free({
+      state: practiceState, training:true,
+      onLook: r => { if (lineup) lineup.focus = ORDER.indexOf(r); },
+      onBack: title,
+      onFit: state => {
+        mode = 'loadout';
+        const me = state.me;
+        redraw = () => screens.loadout({regiment:me,chosen:readKit(save.data,me),onBack:school,
+          onDone:picked=>{
+            save.update(d=>{rememberKit(d,picked);});
+            return practice(me,{...state,fullKit:true,vs:state.foes[0]});
+          }});
+        redraw();
+      },
+      onGo: state => practice(state.me, { ...state, vs:state.foes[0] })
+    });
+  }
+  function practice(regiment, options={}) {
+    const seed = options.seed ?? Number(params.get('seed') ?? Math.floor(Math.random()*1e9));
+    const st = practiceStage(regiment, {...options, seed});
+    run={regiment:st.me,loadout:playerLoadout(st.me, st.fullKit ? readKit(save.data,st.me) : undefined),stages:[st],at:0,scores:[],free:true};
+    return begin(st);
+  }
   function free(series = false) {
     mode = 'free';
     redraw = () => free(series);
@@ -497,22 +631,31 @@ async function main() {
       onLook: (r) => lineup && (lineup.focus = ORDER.indexOf(r)),
       onBack: title,
       onGo: (s) => {
-        const stages = series ? planDuelSeries(s.place, s.foes[0]) :
-          [{ index: 0, place: s.place, foes: [...s.foes], level: 0.5, double: s.foes.length > 1, health: s.foes.length > 1 ? 0.8 : 1 }];
-        run = { regiment: s.me, loadout: playerLoadout(s.me), stages, at: 0, scores: [], stats: runStats(), free: true,
-          series: series ? seriesStanding() : null };
+        const loadout=readKit(save.data,s.me)??playerLoadout(s.me);
+        if(series)return enlist(startTour('series',loadout,{place:s.place,foe:s.foes[0],seed:seedForTour()}),()=>free(true));
+        const stages = [{ index: 0, place: s.place, foes: [...s.foes], level: 0.5, double: s.foes.length > 1, health: s.foes.length > 1 ? 0.8 : 1 }];
+        run = { regiment:s.me, loadout, stages, at:0, scores:[], free:true };
         card();
       }
     });
   }
 
-  function card() {
+  function card(remember=false) {
     mode = 'card';
     sound?.music('air');
     const st = run.stages[run.at];
     redraw = card;
-    screens.stageCard({ stage: st, total: run.stages.length, series: run.series,
-      onBack: run.series ? title : null, onGo: () => begin(st) });
+    if(run.type&&!commitTour(save,run,d=>{
+      if(remember)rememberKit(d,run.loadout);
+      checkpoint(d,run);
+    })){
+      saveProblems.add('conflict');
+      return title();
+    }
+    const challenge=run.type?t('trial_'+run.regiment):'';
+    screens.stageCard({stage:st, temporary:saveProblems.has('write-failed'),ring:run.ring,total:run.stages.length,series:run.series,
+      challenge, insignia:run.type?progress(save.data,run.regiment).worn:null, honor:run.type?t(badge(save.data,run.regiment)):'',
+      onBack:title,onGo:()=>{if(mode==='card')return begin(st);}});
     // Fetch at most the player's and two upcoming units' bytes while the card is
     // readable. No decoding, scene replacement or busy work blocks the button.
     const upcoming = [...new Set([run.regiment, ...st.foes])].filter(id => REGIMENTS[id]).slice(0, 3);
@@ -520,6 +663,13 @@ async function main() {
       void bodyBytes(id).catch(() => {});
       if (REGIMENTS[id].horse) void bodyBytes('horse').catch(() => {});
     }
+  }
+
+  // Input handlers may run between the swap and the next fixed tick.
+  function syncStance() {
+    const h = game.hero;
+    input.state.touch.mounted = h.mounted;
+    input.state.touch.bow = Boolean(h.r.bow && !h.knife);
   }
 
   async function begin(st) {
@@ -542,16 +692,37 @@ async function main() {
         return loaded;
       })
     ]);
-    const seed = Number(params.get('seed') ?? Math.floor(Math.random() * 1e9));
+    const seed = st.seed ?? run.seed ?? Number(params.get('seed') ?? Math.floor(Math.random() * 1e9));
     const spawn = st.expedition && stage.place.spawn;
+    const sparring = !!st.sparring;
+    const precision = paired(run.regiment) && !params.has('legacy');
+    const buffer = bufferSeconds();
+    input.clear();
+    input.state.precision = precision;
+    input.state.sparring = sparring && !st.fullKit;
+    replay = sparring ? createReplay() : null;
+    review = null;
+    slow = 1; slowFor = carry = manualView = 0;
+    if(sparring) input.state.pitch = .17;
+    poseId = 0;
+    exertion = createExertion();
+    // Cross the raking sunlight instead of placing both silhouettes in the
+    // reflection on the centre of the wet court. Leave room for the longer starts.
+    const offset = (st.gap ?? 4.7) / 2;
+    const dx = offset * Math.sin(.74), dz = offset * Math.cos(.74);
     game = createFight({
-      hero: { ...run.loadout, turn: 14, at: spawn && [spawn.x, spawn.z] },
-      foes,
+      hero: { ...run.loadout, turn: 14, at: sparring ? [-dx,dz] : spawn && [spawn.x, spawn.z] },
+      foes: sparring ? [{...foes[0],at:[dx,-dz]}] : foes,
+      precision, sparring, fullKit:!!st.fullKit, buffered:precision, buffer,
       place: stage.place,
       seed,
       health: st.health ?? 1,
+      mission:st.mission,
       exit: st.expedition ? stage.place.exit : null
     });
+    if (run.ring && !applyRing(run.ring,game)) throw Error('Invalid arena round');
+    issueSupplies(game,st.supplies);
+    syncStance();
     brains = st.expedition ? Object.fromEntries(game.men.slice(1).map(man => {
       const level = man.rank === 'troop' ? Math.min(0.42, st.level) : st.level + 0.14;
       return [man.id, createBrain(man, { level, rng: game.rng })];
@@ -560,23 +731,30 @@ async function main() {
     const list = game.men.map((man, i) => figureFor(man, bodies[i]));
     figures = new Map(game.men.map((m, i) => [m.id, list[i]]));
     hud.setup(game);
-    over = null;
+    over = outcome = null;
+    settling = false;
     overTime = 0;
     paused = false;
-    // No lock-on by default, as the keys' layout has none; the middle button holds the camera on a foe. On a touch
-    // screen a single foe is held from the start.
-    locked = coarse && !st.double;
-    tally = { deflects: 0, broken: 0 };
+    // Start a paired drill with both officers framed. Middle click always
+    // returns full manual camera control. Other PC modes still start free.
+    locked = sparring || (coarse && !st.double);
+    tally = tallyForBout();
     input.setYaw(game.hero.face);
+    lastYaw = game.hero.face;
     cam.snap([game.hero.x, 2.2, game.hero.z + 3.5], [game.hero.x, 1.4, game.hero.z]);
     screens.hide();
     hud.show(true);
     touch.show(coarse, game.hero);
     mode = 'fight';
     status.mode = 'fight';
-    sound?.music('drums');
+    sound?.setPaused(false);
+    sound?.music(sparring?'court':'drums');
     play('drum');
-    hud.banner(run.series ? t('seriesRound', { n: run.at + 1 }) : st.double ? t('oneTwo') : t('fight'),
+    if(st.mission) hud.banner(t(st.mission.titleKey),t(st.mission.commanderKey),1.6,'start');
+    else if (run.ring) hud.banner(t('ringRound',{n:run.at+1}),placeName(st.place),1.8,'start');
+    else if (sparring) {
+      hud.toast(t(st.fullKit?'schoolReady':run.regiment==='archer'?'schoolBow':run.regiment==='plume'?'schoolRide':'drillHint'));
+    } else hud.banner(run.series ? t('seriesRound', { n: run.at + 1 }) : st.double ? t('oneTwo') : t('fight'),
       st.expedition ? t('expeditionClimbTip') : placeName(st.place), 2.2, 'start');
     if (!coarse && !autoBrain) input.capture(true);
   }
@@ -590,6 +768,58 @@ async function main() {
     game = null;
   }
 
+  function reviewLast() {
+    if(!replay?.length) return;
+    screens.hide();
+    fx.clear();
+    tips.clear();
+    sound?.setPaused(true);
+    hud.show(true);
+    hud.setup(game);
+    hud.review();
+    hud.hint(t('drillSlow'));
+    review={elapsed:0,at:-1,back:mode};
+    mode=status.mode='review';
+  }
+
+  function playReview(dt) {
+    const index=Math.floor(review.elapsed/(2*TICK));
+    review.elapsed+=dt;
+    const frame=replay.at(index);
+    if(!frame) {
+      fx.clear();
+      for(const m of game.men)figures.get(m.id).update(m,game,TICK);
+      hud.show(false);
+      hud.hint(null);
+      mode=status.mode=review.back;
+      review=null;
+      if(mode==='result') finish();
+      else {paused=false;pause()}
+      return;
+    }
+    const ghost={...game,time:frame.time,hero:frame.men[0],men:frame.men,shots:frame.shots,clouds:frame.clouds};
+    if(index!==review.at){
+      for(const m of frame.men)figures.get(m.id).update(m,ghost,TICK*Math.max(1,index-review.at));
+      for(let n=review.at+1;n<=index;n++){
+        const note=replay.at(n).note;
+        if(note)hud.hint(t('drillMoment',{event:t(note)}));
+      }
+      fx.update(TICK*Math.max(1,index-review.at),ghost);
+      review.at=index;
+    }
+    cam.update(dt,{hero:ghost.hero,duel:true,yaw:frame.yaw,pitch:frame.pitch,place:stage.place,guard:ghost.hero.guard,
+      view:frame.view,zoom:frame.zoom,eye:figures.get(ghost.hero.id)?.eye?.(),reducedMotion:true});
+  }
+
+  function practiceActions() {
+    if(!game?.sparring)return {};
+    const st=run.stages[0];
+    return {
+      onReplay: replay?.length ? reviewLast : null,
+      onReset: () => practice(run.regiment,{...st,vs:st.foes[0]}),
+      onSwap: () => practice(st.foes[0],{...st,vs:run.regiment})
+    };
+  }
   function pause() {
     if (paused) return;
     paused = true;
@@ -598,19 +828,24 @@ async function main() {
     input.clear();
     if (game) {
       game.hero.queuedSwing = null;
+      game.hero.pendingArm = null;
+      game.hero.pendingAction = null;
       if (game.hero.act?.awaitingRelease) game.hero.act = null;
       // Losing input cancels a held draw. Releasing the mouse outside the game must not shoot on resume.
       game.hero.draw = null;
     }
     hud.show(false);
     touch.show(false);
-    screens.pause({
+    screens.pause({hasCheckpoint:!!run?.type,
+      ...practiceActions(),
       onResume: () => {
         paused = false;
         sound?.setPaused(false);
         screens.hide();
         hud.show(true);
-        touch.show(coarse);
+        syncStance();
+        if(game.sparring)hud.setup(game);
+        touch.show(coarse,game.hero);
         if (!coarse && !autoBrain) input.capture(true);
       },
       onSettings: () => openSettings(() => ((paused = false), pause())),
@@ -628,9 +863,10 @@ async function main() {
       settings,
       onChange: (key, value) => {
         settings[key] = value;
+        if (key === 'buffer' && game) game.buffer = bufferSeconds();
         if (key === 'sound') sound?.setOn(value);
         if (key === 'blood') fx.blood = value;
-        keep();
+        keep(key);
         openSettings(back);
       },
       onDone: () => {
@@ -646,21 +882,60 @@ async function main() {
     });
   }
 
-  function finish() {
+  // Save once at the deciding tick. The victory camera and replay can be
+  // interrupted, and neither is allowed to issue or revoke a reward.
+  // On hosts with Web Locks, serialize competing victory and supply writes
+  // from two views of the same checkpoint. Older hosts still compare slots.
+  function withSlotLock(fn) {
+    if(!run.type||!navigator.locks?.request)return fn();
+    const active=run;
+    return navigator.locks.request('five-regiments/'+slotOf(run),()=>{
+      if(run===active)return fn();
+    }).catch(fail);
+  }
+  function settleOnce() {
+    if(settling||outcome)return;
+    settling=true;
+    withSlotLock(()=>{outcome=settle();});
+  }
+  function settle() {
     const won = game.over === 'won';
-    const st = run.stages[run.at];
     const hero = game.hero;
     const stats = { time: game.time, deflects: tally.deflects, broken: tally.broken, taken: hero.stats.taken, healthLeft: hero.hp / hero.maxHp };
     stats.score = won ? stageScore(stats) : 0;
     if (run.series) run.series = recordDuelRound(run.series, won);
     const last = run.series ? run.series.finished : run.at === run.stages.length - 1;
-    let runMark = null;
-    if (won && !run.series) {
+    let runMark = null, personalBest = false;
+    if (run.ring) {
+      if (!settleRing(run.ring,game,stats.score)) throw Error('Stale arena result');
+    } else if (won && !run.series && !game.sparring) {
       run.scores.push(stats.score);
-      if (last && !run.free && !run.expedition) {
-        runMark = grade(run.scores);
-        save.update((d) => void recordRun(d, run.regiment, runMark));
-      }
+      if (last && !run.free && !run.expedition) runMark = grade(run.scores);
+    }
+    // A win and its next checkpoint are one save transaction. If the browser
+    // closes before the reward is chosen, return directly to that choice.
+    let receipt=null;
+    const conflict=run.type&&!commitTour(save,run,d=>{
+      if(runMark)recordRun(d,run.regiment,runMark);
+      if(run.ring&&won)personalBest=recordRing(d,run.regiment,run.ring);
+      receipt=award(d,run,stats,tally,won,last);
+      const terminal=run.series?last:run.ring?run.ring.finished:won&&last;
+      if(terminal)archive(d,run);
+      else if(won&&(run.expedition||run.ring))checkpoint(d,run,{stats,receipt});
+      else if(won||run.series)checkpoint(d,{...run,at:run.at+1});
+    });
+    return {won,last,stats,runMark,personalBest,receipt,conflict};
+  }
+  function finish() {
+    if(game.sparring && autoBrain && params.has('endurance')) {
+      void practice(run.regiment,{...run.stages[0],vs:run.stages[0].foes[0],seed:run.stages[0].seed+1}).catch(fail);
+      return;
+    }
+    const {won,stats,conflict}=outcome;
+    if(conflict){
+      saveProblems.add('conflict');
+      clearFight();
+      return title();
     }
     input.capture(false);
     hud.show(false);
@@ -669,24 +944,40 @@ async function main() {
     status.mode = 'result';
     sound?.music('air');
     status.last = { won, score: stats.score, time: stats.time };
+    presentResult(outcome);
+  }
+  function presentResult({won,last,stats,runMark,personalBest,receipt}) {
+    const st=run.stages[run.at];
     redraw = null;
     screens.result({
+      ...practiceActions(),receipt,data:save.data,regiment:run.regiment,
+      timeout:game?.mission?.failed==='timeout',
       won,
+      ring:run.ring, personalBest,
+      ringBest:run.ring && ringRecord(save.data,run.regiment),
       expedition: run.expedition,
       double: st.double && won,
       stats,
       last,
       series: run.series,
       runMark,
-      onNext: () => {
+      onNext: (choice) => withSlotLock(()=>{
+        if (mode!=='result'||(run.ring && !pickRing(run.ring,choice))) return;
+        delete run.pending;
         run.at++;
+        if (run.expedition) run.stages[run.at].supplies = choice;
         clearFight();
         card();
-      },
+      }),
       onRetry: () => {
-        if (run.series) {
+        if (run.ring) {
+          run.ring = createRing(run.regiment,run.ring.seed);
+          run.stages = run.ring.stages;
           run.at = 0;
-          run.series = seriesStanding();
+        }
+        if (run.series) {
+          const {place,foes}=run.stages[0];
+          run=guardTour(save.data,startTour('series',run.loadout,{place,foe:foes[0],seed:seedForTour()}));
         }
         clearFight();
         card();
@@ -706,19 +997,18 @@ async function main() {
   };
   function lockTarget() {
     if (!locked) return null;
-    const hero = game.hero;
-    let best = null,
-      bd = Infinity;
-    for (const m of game.men) {
-      if (m.side === 'hero' || !m.alive) continue;
-      const d = Math.hypot(m.x - hero.x, m.z - hero.z);
-      if (d < bd) [best, bd] = [m, d];
-    }
-    return best;
+    const target = selectTarget(game,game.hero.focusId);
+    game.hero.focusId = target?.id ?? null;
+    return target;
   }
 
+  let exertion;
   function onEvent(e, tickEvents) {
+    const play=eventSound(sound,e,game,input.state.yaw);
     const heroId = game.hero.id;
+    observe(tally,e,game.hero,game.time);
+    const layer = accentVoice(e, stageName, heroId);
+    if (layer) play(layer.cue,layer);
     const defender = fighter(e.who),
       attacker = fighter(e.by);
     const impact = e.mountedImpact;
@@ -728,7 +1018,7 @@ async function main() {
       ? Math.atan2(defender.x - attacker.x, defender.z - attacker.z)
       : undefined;
     if (impact) mountedContact.remember(attacker, e, e.type === 'hit' ? 0.23 : defender?.r.offhand === 'shield' ? 0.43 : 0.34);
-    const contactKick = (amount) => cam.kick(amount * (game.hero.mounted ? 0.65 : 1), bearing);
+    const contactKick = (amount) => !reduceMotion.matches && cam.kick(amount * (game.hero.mounted ? 0.65 : 1), bearing);
     switch (e.type) {
       case 'swingRelease': {
         const longWeapon = defender?.regiment === 'vanguard' || defender?.regiment === 'plume';
@@ -777,6 +1067,7 @@ async function main() {
         break;
       case 'block':
         figures.get(e.who)?.struck(e.heavy ?? 0, bearing, 'block');
+        if (!e.arrow && !reduceMotion.matches) contactAccent.hold(attacker,.024);
         if (!tickEvents.some((next) => next.type === 'break' && next.by === e.by && next.who === e.who)) {
           if (e.arrow) play('shield', { volume: 0.8 });
           else play(defender?.r.offhand === 'shield' ? 'shield' : 'clash', { rate: 0.9 + Math.random() * 0.2 });
@@ -786,8 +1077,8 @@ async function main() {
       case 'deflect':
         figures.get(e.who)?.struck(0, bearing, 'deflect');
         play('deflect');
-        slow = 0.3;
-        slowFor = 0.18;
+        if (e.by === heroId) contactKick(.23);
+        if(!game.precision){slow = 0.3; slowFor = 0.18;}
         if (e.who === heroId) {
           contactKick(0.18);
           tally.deflects++;
@@ -807,29 +1098,30 @@ async function main() {
         const p = projectToViewport3D(camera, impact ? mountedContactBody(impact) : chestOf(e.who), canvas.clientWidth, canvas.clientHeight);
         if (p.onScreen) hud.number([p.x, p.y], e.damage, (e.who === heroId ? 'bad' : '') + (e.crit ? ' crit' : ''));
         // A shield covering another line can concede chip damage and still make one contact.
-        if (e.graze && tickEvents.some((next) => next.type === 'block' && next.by === e.by && next.who === e.who && next.line === e.line)) break;
+        if (!contactFeedback(e,tickEvents)) break;
+        const accent = impactWeight(attacker?.regiment,e);
         const heavy = (e.heavy ?? 0) > 0.5 || e.broke;
         const skillHit = e.skill && !e.arrow;
         const armoured = defender?.r.armour === 'heavy';
-        const reaction = Math.max(e.heavy ?? 0, e.broke ? 0.65 : skillHit ? 0.38 : e.crit ? 0.28 : 0);
-        figures.get(e.who)?.struck(reaction, bearing);
+        figures.get(e.who)?.struck(accent.recoil, bearing);
         const cue = e.kick ? 'kick' : e.arrow ? 'arrowHit' : e.crit ? 'crit' : heavy ? 'heavyHit'
           : skillHit ? (armoured ? 'skillArmourHit' : 'skillHit') : armoured ? 'armourHit' : 'hit';
-        if (!e.broke) play(cue, { volume: 0.9 });
+        if (!e.broke) play(cue, { volume: Math.min(.97,.66+.21*accent.punch), rate:accent.rate });
         if (e.who === heroId) contactKick(heavy ? 0.52 : skillHit ? 0.36 : 0.28);
         else if (e.by === heroId) {
           const close = attacker && defender && Math.hypot(defender.x - attacker.x, defender.z - attacker.z) < 3.35;
           const action = attacker?.act;
-          if (close && !e.arrow && !e.broke && !e.glance &&
-            (action?.kind === 'swing' && action.struck || action?.kind === 'skill' && action.id === e.skill)) {
-            contactAccent.hold(attacker, heavy || skillHit ? 0.036 : 0.022);
+          if (close && !e.arrow && !e.broke && !e.glance && !reduceMotion.matches &&
+            (action?.kind === 'swing' && (action.struck || action.actionId && action.actionId === e.actionId)
+              || action?.kind === 'skill' && action.id === e.skill)) {
+            contactAccent.hold(attacker, accent.hold);
           }
           // Keep ordinary follow-up inputs on the normal clock. Heavy blows still have a brief accent.
-          if (heavy) {
+          if (heavy && !game.precision) {
             slow = Math.min(slow, 0.72);
             slowFor = Math.max(slowFor, 0.018);
           }
-          if (!e.broke) contactKick(heavy ? 0.30 : skillHit ? 0.25 : 0.18);
+          if (!e.broke) contactKick((heavy ? .27 : skillHit ? .2 : .16)*accent.punch);
         }
         break;
       }
@@ -900,6 +1192,12 @@ async function main() {
       case 'dressing':
         play('draw', { rate: 0.6, volume: 0.5 });
         break;
+      case 'land':
+        if (!e.who) break;
+        if(e.mounted) { play('horseRam',{volume:.45,rate:1.18}); break; }
+        play(fighter(e.who)?.r.armour==='heavy'?'ironR':'treadR',
+          {volume:e.who===heroId?.78:.48,rate:.83});
+        break;
       case 'evade':
       case 'step':
         play('step', { volume: 0.5 });
@@ -935,8 +1233,14 @@ async function main() {
         play('fall');
         if (e.who !== heroId) {
           const left = game.men.filter((m) => m.side === 'foe' && m.alive).length;
-          if (!left && game.men.filter((m) => m.side === 'foe').length > 1) hud.banner(t('double'), '', 2.5, 'win');
+          if (!left && !game.exit && game.men.filter((m) => m.side === 'foe').length > 1) hud.banner(t('double'), '', 2.5, 'win');
         }
+        break;
+      case 'missionWave':
+      case 'missionProgress':
+      case 'missionComplete':
+        play(e.type==='missionComplete'?'gong':'drum');
+        hud.toast(t(e.type),e.type==='missionWave'?'bad':'good');
         break;
       case 'bossPhase':
         play('gong', { rate: 1.15 });
@@ -954,12 +1258,39 @@ async function main() {
         break;
       case 'lost':
         play('gong', { rate: 0.7 });
-        hud.banner(t('lost'), '', 2.6, 'lose');
+        hud.banner(t(game.mission?.failed==='timeout'?'frontierExpired':'lost'), '', 2.6, 'lose');
         break;
+    }
+    if(run.type&&!tally.notified&&signature(run.regiment,tally)){
+      tally.notified=true;
+      hud.toast(t('trialReady'), 'good');
     }
   }
 
   const tips = new Map();
+  // Normal frames and the fast-forward runner must consume the seeded
+  // random stream in the same order, including practice restrictions.
+  function readCommands(target) {
+    const inputs = {};
+    for (const [id, b] of Object.entries(brains)) {
+      const command = inputs[id] = b.think(game, TICK);
+      if (trace && b.decision) trace.mark('rival', game.time, {
+        who: id, plan: b.decision, line: command.guardDirection ?? command.direction ?? command.line
+      });
+    }
+    if (autoBrain) inputs.hero = autoBrain.think(game, TICK);
+    else {
+      const aim = target && game.hero.r.bow && !game.hero.knife
+        ? aimAt(game.hero, target, game.hero.r.bow.speed) : undefined;
+      const tell = incomingAttack(game);
+      inputs.hero = input.sample(TICK, { threat:tell?.line, threatDirection:tell?.direction, aim, bow: game.hero.regiment === 'archer' && !game.hero.knife, mounted: game.hero.mounted });
+      inputs.hero.skillGuardCancel = true;
+      inputs.hero.recoveryHandoff = true;
+    }
+    if(game.sparring && !game.fullKit)for(const command of Object.values(inputs))drillCommand(command);
+    return inputs;
+  }
+
   function fightFrame(dt) {
     if (!game || paused) return;
     const waitingForPointer = !over && input.waitingForPointer();
@@ -968,40 +1299,52 @@ async function main() {
       else slow += (1 - slow) * (1 - Math.exp(-dt * 10));
     }
     // A delayed or rejected lock should leave the picture available to click without advancing combat.
-    const paced = !waitingForPointer && !over && !fixedStep && !autoBrain;
-    const budget = advanceVirtualFrame(carry, dt, TICK, { scale: waitingForPointer ? 0 : over ? 0.35 : slow, paced });
+    const paced = !waitingForPointer && !over && !fixedStep && !autoBrain && (!game.precision || params.get('tempo')==='0.9');
+    const pending = !waitingForPointer && !fixedStep && !autoBrain && !over && !coarse &&
+      game.precision && input.hasPendingPress();
+    const budget = advancePlayFrame(carry, dt, TICK, { scale: waitingForPointer ? 0 : over ? 0.35 : slow, paced }, pending);
     const k = budget.scale;
     carry = budget.remainder;
-    const target = lockTarget();
+    // Give a deliberate manual camera turn priority over follow assist.
+    if(game.precision && coarse && Math.abs(input.state.yaw-lastYaw)>.003) manualView=.55;
+    if (input.state.manualTurn) {
+      if (game.precision && locked && !coarse) manualView = .3;
+      input.state.manualTurn = false;
+    }
+    manualView=Math.max(0,manualView-dt);
+    const target = manualView>0 ? null : lockTarget();
     const events = [];
     for (let tick = 0; tick < budget.steps; tick++) {
-      const inputs = {};
-      for (const [id, b] of Object.entries(brains)) inputs[id] = b.think(game, TICK);
-      if (autoBrain) inputs.hero = autoBrain.think(game, TICK);
-      else {
-        const aim = target && game.hero.regiment === 'archer' ? null : undefined;
-        const threat = incomingAttack(game)?.line;
-        inputs.hero = input.sample(TICK, { threat, aim, bow: game.hero.regiment === 'archer' && !game.hero.knife, mounted: game.hero.mounted });
-        inputs.hero.skillGuardCancel = true;
-        inputs.hero.recoveryHandoff = true;
-      }
+      const inputs = readCommands(target);
       for (const man of game.men) mountedPresentation.capture(man);
       const tickEvents = step(game, inputs);
+      syncStance();
+      trace?.sample(game,inputs.hero,tickEvents);
+      if(game.sparring && !over){
+        replay.capture(game,input.state.yaw,input.state.pitch,input.state.view,input.state.zoom);
+        const note=describeExchange(tickEvents,game.hero);
+        if(note)hud.exchange(note);
+      }
       for (const e of tickEvents) {
         onEvent(e, tickEvents);
-        events.push(e);
+        if (visualContact(e,tickEvents)) events.push(e);
       }
       if (game.over && !over) {
+        settleOnce();
         over = game.over;
         overTime = 0;
       }
     }
     if (over) {
       overTime += dt;
-      if (overTime > 2.4) return finish();
+      if (overTime > 2.4 && outcome) return finish();
     }
     // Figures, effects, camera.
-    const fraction = carry / TICK;
+    if (!waitingForPointer && !over) {
+      const air = exertion(game.hero, game.time);
+      if (air) play(air.cue,air);
+    }
+    const fraction = Math.max(0,carry) / TICK;
     let cameraHero = game.hero;
     for (const m of game.men) {
       const f = figures.get(m.id);
@@ -1010,6 +1353,17 @@ async function main() {
       const cut = mountedContact.target(game, m);
       const contactTime = cut?.time ?? contactAccent.sample(m, dt);
       f.update(shown, game, dt * k, { contactTime, mountedContact: cut?.point, reducedMotion: fixedStep || reduceMotion.matches });
+      if(f.plant && m.alive && !over){
+        const far=Math.hypot(m.x-game.hero.x,m.z-game.hero.z);
+        const surface = m===game.hero && !m.mounted && groundVoice(stageName);
+        if (surface) play(surface,{volume:m.sprinting?.47:.32,rate:f.plant==='R'?1.07:.96});
+        if(far<8) play((m.r.armour==='heavy'?'iron':'tread')+f.plant,
+          {volume:(m===game.hero?.47:.36)*(1-far/8),rate:f.plant==='R'?1.04:.97});
+      }
+      if (trace && m===game.hero && m.act?.actionId && m.act.actionId!==poseId) {
+        poseId=m.act.actionId;
+        trace.mark('pose',game.time,{action:poseId,direction:m.act.direction});
+      }
       // A sweep behind the outer half of a blade, only while a blow or a skill moves its point fast.
       const act = m.act,
         b = f.blade(),
@@ -1022,10 +1376,11 @@ async function main() {
       const visualAct = contactTime === null || !shown.act ? shown.act : { ...shown.act, t: contactTime };
       const cutting = swingTrailActive(visualAct, ARMS[m.regiment].main, m.prev?.attack);
       const segment = skillTrailSegment(visualAct);
-      const trail = skillSweepStyle(act?.kind === 'skill' ? act.id : undefined, m.mounted);
+      const trail = act?.kind === 'swing' && !m.mounted
+        ? regimentAccent(m.regiment) : skillSweepStyle(act?.kind === 'skill' ? act.id : undefined, m.mounted);
       const meleeRibbon = m.id + ':melee';
       if (act?.kind === 'swing' && act.line !== 'T' && act !== was?.act) fx.sweep(meleeRibbon).clear();
-      if (b && was?.mounted === m.mounted && act === was.act && step > 0 && trail.strength > 0 && (cutting || segment !== null)) {
+      if (!reduceMotion.matches && b && was?.mounted === m.mounted && act === was.act && step > 0 && trail.strength > 0 && (cutting || segment !== null)) {
         const [x, y, z] = was.point;
         const speed = Math.hypot(tip[0] - x, tip[1] - y, tip[2] - z) / step;
         if (speed > 5.5) {
@@ -1040,6 +1395,7 @@ async function main() {
     for (const e of events) {
       const defender = fighter(e.who);
       fx.event(e, chestOf, (id) => figures.get(id)?.blade(), {
+        regiment: fighter(e.by)?.regiment,
         shield: defender?.r.offhand === 'shield',
         armoured: defender?.r.armour === 'heavy',
         heading: defender?.face
@@ -1048,9 +1404,10 @@ async function main() {
     fx.update(dt * k, game, (id) => figures.get(id)?.takeBowLaunch?.());
     // The picture eases between ticks, while aim assistance still uses combat positions.
     const targetYaw = target ? Math.atan2(target.x - game.hero.x, target.z - game.hero.z) : undefined;
-    const yaw = cam.update(dt, { hero: cameraHero, yaw: input.state.yaw, pitch: input.state.pitch, target, targetYaw, place: stage.place, guard: game.hero.guard, dead: !game.hero.alive, finish: over ? Math.min(1, overTime) : 0, mounted: game.hero.mounted, view: input.state.view, zoom: input.state.zoom, eye: figures.get(game.hero.id)?.eye?.(),
+    const yaw = cam.update(dt, { hero: cameraHero, duel:game.sparring, direct:game.precision && !coarse && !autoBrain, yaw: input.state.yaw, pitch: input.state.pitch, target, targetYaw, place: stage.place, guard: game.hero.guard, dead: !game.hero.alive, finish: over ? Math.min(1, overTime) : 0, mounted: game.hero.mounted, view: input.state.view, zoom: input.state.zoom, eye: figures.get(game.hero.id)?.eye?.(),
       aimingBow: Boolean(game.hero.draw) && !reduceMotion.matches, reducedMotion: reduceMotion.matches });
     if (target) input.setYaw(yaw);
+    lastYaw=input.state.yaw;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     const project = (point) => {
@@ -1058,7 +1415,10 @@ async function main() {
       return p.inFront && p.x > -80 && p.x < w + 80 && p.y > -80 && p.y < h + 80 ? [p.x, p.y] : null;
     };
     const heroAct = game.hero.act;
-    if (game.exit) {
+    if(game.mission){
+      stage.setExitOpen?.(game.mission.complete);
+      hud.objective(missionObjective(game,t));
+    }else if (game.exit) {
       const alive = game.men.filter(man => man.side === 'foe' && man.alive).length;
       stage.setExitOpen?.(!alive);
       hud.objective(alive ? t('expeditionEnemies', { n: alive })
@@ -1082,11 +1442,11 @@ async function main() {
       // Held for a capture: the picture goes on drawing while the fight stands still at the time asked for.
       if (holdAt !== null && game && game.time >= holdAt) dt = 0;
       clock += dt;
-      stage?.update(dt);
       fx.tickWeather(dt);
       // Braziers burn.
       for (const f of stage?.fires ?? []) if (Math.random() < dt * 30) fx.flame([f.x, f.y, f.z]);
-      if (mode === 'fight') fightFrame(dt);
+      if (mode === 'review') playReview(dt);
+      else if (mode === 'fight') fightFrame(dt);
       else {
         fx.update(dt, null);
         if (lineup) {
@@ -1094,18 +1454,29 @@ async function main() {
             playing: screens.current === 'title' || screens.current === 'choose',
             still: fixedStep || reduceMotion.matches
           });
+          let eye = null;
+          const pose = {preview:true, previewTime};
           lineup.game.men.forEach((m, i) => {
             m.guard = false; // The showcase uses a composed, upright pose rather than a combat guard.
             m.guardLine = 'R';
-            lineup.figs[i].update(m, lineup.game, dt, { preview: true, previewTime });
+            const fig = lineup.figs[i];
+            fig.update(m, lineup.game, dt, pose);
+            if (i === lineup.focus) eye = closeup.update(fig, m, lineup.game, dt, pose);
           });
+          if (eye) {
+            if (!bounce.parent) scene.addChild(bounce);
+            bounce.setPosition(eye[0]-.42,eye[1]+.36,eye[2]+1.05);
+          }
           const f = lineup.focus;
           if (screens.current === 'title' || screens.current === 'choose') {
             const panel = screens.view?.visibleRect('menu-panel');
             const focus = f === null || f === undefined ? null : lineup.game.men[f];
-            const shot = previewFrame({ screen: { x: 0, y: 0, width: ui.browser.frame.width, height: ui.browser.frame.height }, panel, focus, clock: fixedStep || reduceMotion.matches ? 0 : clock });
+            const shot = previewFrame({ screen: { x: 0, y: 0, width: ui.browser.frame.width, height: ui.browser.frame.height }, panel, focus, eye, clock: fixedStep || reduceMotion.matches ? 0 : clock });
             // Fixed capture mode uses a repeatable menu camera independent of load time.
-            if (fixedStep) cam.snap(shot.from, shot.to);
+            if (fixedStep || (lineup.needsFraming && panel?.width > 0)) {
+              cam.snap(shot.from, shot.to);
+              lineup.needsFraming = false;
+            }
             else cam.frame(dt, shot.from, shot.to, shot.speed,{reducedMotion:reduceMotion.matches});
           } else if (f !== null && f !== undefined) {
             const m = lineup.game.men[f];
@@ -1113,10 +1484,12 @@ async function main() {
           }
         }
       }
+      stage?.update(dt, mode === 'fight' || mode === 'review' || mode === 'result' ? game : null, camera, fixedStep || reduceMotion.matches);
   };
 
   window.egretGame = {
     status, uiGame: ui, semantics, tester, hud, touch, input, startupTrace,
+    ...(trace?{duelTrace:()=>trace.dump()}:{}),
     ...(clipAudit?{clipAudit:()=>Object.fromEntries([...clipAudit].map(([name,value])=>[name,{...value}]))}:{}),
     ...(frameProfile ? {frameProfile: ()=>frameProfile.snapshot()} : {}),
     ...(params.has('presentation-profile') ? {
@@ -1155,11 +1528,11 @@ async function main() {
       if (!game) return false;
       autoBrain ??= createBrain(game.hero, { level: 0.7, rng: game.rng });
       for (let i = 0; i < seconds * 60 && !game.over; i++) {
-        const inputs = { hero: autoBrain.think(game, TICK) };
-        for (const [id, b] of Object.entries(brains)) inputs[id] = b.think(game, TICK);
+        const inputs = readCommands(null);
         const tickEvents = step(game, inputs);
         for (const e of tickEvents) onEvent(e, tickEvents);
       }
+      if(game.over)settleOnce();
       return game.over;
     }
   };
@@ -1173,9 +1546,12 @@ async function main() {
   document.querySelector('#boot')?.classList.add('done');
 
   const duel = params.get('duel');
-  if (duel) {
+  if (params.has('practice')) await practice(params.get('practice'),{
+    vs:params.get('vs'), place:params.get('place'), level:Number(params.get('level')), fullKit:params.get('kit')==='full'
+  });
+  else if (duel) {
     const [me, ...foes] = duel.split(',');
-    run = { regiment: me, loadout: params.has('auto') ? loadout(me) : playerLoadout(me), stages: [{ index: 0, place: params.get('place') ?? 'county', foes, level: Number(params.get('level') ?? 0.5), double: foes.length > 1, health: foes.length > 1 ? 0.8 : 1 }], at: 0, scores: [], stats: runStats(), free: true };
+    run = { regiment: me, loadout: params.has('auto') ? loadout(me) : playerLoadout(me), stages: [{ index: 0, place: params.get('place') ?? 'county', foes, level: Number(params.get('level') ?? 0.5), double: foes.length > 1, health: foes.length > 1 ? 0.8 : 1 }], at: 0, scores: [], free: true };
     await begin(run.stages[0]);
   } else await title();
 }

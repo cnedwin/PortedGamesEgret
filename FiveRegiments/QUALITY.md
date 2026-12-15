@@ -1,5 +1,23 @@
 # 品质验收 · Quality — 帝国竞技场 · Imperial Arena
 
+## PC 战役、续战与五营操作 · Desktop campaigns
+
+本轮本地包 `ccfc9ad4e4f1`，Apple M4 Pro，Edge 159，WebGL 2 / Metal，高画质 1440×810。五营分别以默认配装在演武场自动实时交手约 21 秒。短采样不能推断长时间运行或手机性能。
+
+| 营别 | FPS | 帧间隔 P95 (ms) | P99 (ms) | 最长 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 羽林卫 | 60.0 | 17.9 | 19.2 | 21.3 |
+| 虎步 | 60.1 | 18.4 | 19.4 | 21.8 |
+| 陷阵营 | 60.0 | 18.0 | 19.2 | 22.4 |
+| 银翎卫 | 60.0 | 18.7 | 19.7 | 23.5 |
+| 武射史 | 60.1 | 18.6 | 20.1 | 24.4 |
+
+- `node --test test/*.test.mjs`、`npm run check:bundle`、动作同步和接触缓存检查通过。卷首、选营与竹林基线经原图核对更新。独立再跑 `node test/accept.mjs` 差异为 0.72%、0%、0%，阈值仍为 2%。
+- `node test/pc-tour-accept.mjs` 从卷首实点七组路线，虎步共 24 场。使用预先选定的可通关种子，交战通过自动玩家加速，核对续关、奖励不重复、军功、补给和佩号持久化。不能把这组结果当作胜率。另用 `pc-five-accept.mjs`、`pc-sparring-accept.mjs` 和 `pointer-accept.mjs` 检查五营键鼠输入、试招、暂停、恢复与指针捕获。
+- `node test/pc-response.mjs 4` 共 20 次。浏览器收到操作至提交首个动作姿势中位数 7.55 ms、P95 16.4 ms，撤招中位数 13.7 ms、P95 15.6 ms。此前各 15 次的 P95 为 18.2 ms、14.1 ms。撤招尾延迟略高，非物理按键至屏幕的总延迟。
+- 六条路线各营 64 个固定种子，共 1,920 次完整自动挑战。破关行行军通关 120→183/320，死战 5→57/320。死战陷阵营、银翎卫仍各仅 2/64。对局没有移动端或真人胜率结论。
+- `node test/pc-endurance.mjs --seconds=21 --out=<dir>` sequential desktop samples only. Rerun longer for sustained performance. No device or production deployment was tested in this pass.
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs FiveRegiments` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs FiveRegiments`, which writes

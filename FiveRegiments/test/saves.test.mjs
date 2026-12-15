@@ -98,3 +98,42 @@ test('a storage that refuses to write does not stop the game', () => {
   assert.equal(save.data.marks.yulin, 'jia');
   assert.ok(problems.includes('write-failed'));
 });
+
+test('ring scores survive reopening, compare wins before points and leave grades alone',async()=>{
+  const {ringRecord,recordRing}=await import('../src/saves.mjs');
+  const storage=memory(),save=openSave(storage);
+  save.update(d=>{
+    assert.equal(ringRecord(d,'tiger'),null);
+    recordRun(d,'tiger','yi');
+    assert.equal(recordRing(d,'tiger',{wins:0,score:0}),false);
+    recordRing(d,'tiger',{wins:4,score:5100});
+    assert.equal(recordRing(d,'tiger',{wins:3,score:7100}),false);
+    assert.ok(recordRing(d,'tiger',{wins:5,score:4700}));
+    recordRing(d,'archer',{wins:2,score:2800});
+    assert.ok(recordRing(d,'tiger',{wins:5,score:6200}));
+    assert.equal(recordRing(d,'tiger',{wins:5,score:6200}),false);
+  });
+  const {data}=openSave(storage);
+  assert.deepEqual(ringRecord(data,'tiger'),{wins:5,score:6200});
+  assert.deepEqual(ringRecord(data,'archer'),{wins:2,score:2800});
+  assert.deepEqual(data.marks,{tiger:'yi'});
+  assert.equal(data.plays,1);
+  for(const broken of [null,4,'0',[],{tiger:{wins:3,score:-10}}]){
+    const d={...data,ringBest:broken};
+    assert.equal(ringRecord(d,'tiger'),null);
+    assert.equal(recordRing(d,'tiger',{wins:6,score:100}),false);
+    assert.ok(recordRing(d,'tiger',{wins:4,score:5000}));
+  }
+});
+
+test('input profiles survive reload and recover from unknown values without dropping progress',()=>{
+  const store=memory(),d=openSave(store);
+  d.update(s=>{s.settings.stroke=14;s.settings.buffer=80;s.marks.tiger='yi';});
+  const data=openSave(store).data;
+  assert.equal(settingsOf(data).stroke,14);
+  assert.equal(settingsOf(data).buffer,80);
+  data.settings.stroke=-1;data.settings.buffer=300;
+  assert.equal(settingsOf(data).stroke,9);
+  assert.equal(settingsOf(data).buffer,100);
+  assert.equal(data.marks.tiger,'yi');
+});

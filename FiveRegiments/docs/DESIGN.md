@@ -17,7 +17,7 @@ Pick one of five regiments and fight the other four one at a time — in a front
 
 The game aims to keep close to the original, so every number either has a source or is marked as this demo's own. The sources: (1) the published release notes — the profession release (March 2025) and the seasonal notes S1 (14 Apr 2026), S2 (24 Jun 2026), S3 (31 Aug 2026), S4 (18 Nov 2026), from which come the professions, weapon kinds, skill and talent names, damage shares, cooldowns and stamina costs (the latest value where seasons changed one; from S2 every active skill waits 5 s longer, included below); (2) in-game item cards from a player's screenshots — weapon damage and weapon arts, and a heavy and a light armour set; (3) a player's account — each profession's health, the default skills, the keys, that an art needs full rage, how the Silver Wing Guard fights from the saddle, that the fangtian ji can couch, that the Tiger Step wears light armour — and a player's guide to the couched lance; (4) this demo's own numbers, marked "demo" below.
 
-体力：公告里的体力消耗按 ×0.25 换算，因为本作一个人的体力是 100。 · Stamina: the official costs are scaled ×0.25, since a man here has 100 stamina.
+体力：公告里的体力消耗按 ×0.25 换算，因为本作一个人的体力是 100。 · Stamina: the official costs are scaled ×0.25, since each fighter here has 100 stamina.
 
 ## 五营 · The five regiments
 
@@ -47,7 +47,7 @@ The game aims to keep close to the original, so every number either has a source
 - 动作倍率：普通一刀 100%，按住蓄力最高 160%，技能和战技用官方百分比。暴击 10% 几率、1.5 倍（本作；天赋另加）。马速加成：马越快越疼，疾驰时最多 +35%（本作）。 · Move share: 100% for a blow, up to 160% held, the official share for skills and arts; crits 10% for ×1.5 (demo); up to +35% at a gallop (demo).
 - **2.8**：面板上是武器本身的伤害，原作里等级、熟练度还会加成，用这一个系数代表（本作）。 · 2.8 stands for what levels and proficiency add (demo).
 - **6000**：护甲值 A 挡掉 A/(A+6000)。重甲挡挥砍约 30%，轻甲约 16%，加上偏斜，平均下来两者差不多，但轻甲忽高忽低。重甲穿刺、钝击护甲低，刺和砸更疼；轻甲反过来。上劈打头，其余打身。 · 6000: an armour value A takes off A/(A+6000) — heavy about 30% of a cut, light about 16% plus its deflections, so about even on average, light more uneven; thrusts and blunt blows do better on heavy armour, cuts on light. Overhead lands on the head, the rest on the body.
-- **0.4**：最后一行把大伤害压弯，任何一下都打不到 40% 生命，所以不会被一刀秒；小伤害几乎不受影响。 · 0.4: the last line bends big blows so that none reaches 40% of a man's health; small ones are barely touched.
+- **0.4**：最后一行把大伤害压弯，任何一下都打不到 40% 生命，所以不会被一刀秒；小伤害几乎不受影响。 · 0.4: the last line bends big blows so that none reaches 40% of a fighter’s health; small ones are barely touched.
 
 推算结果（`node tools/formula.mjs`）：每格是「普通一刀 / 蓄满一刀 / 最大技能或战技暴击」占对方生命的比例。 · The table it gives (ordinary / held / biggest skill or art, critical), as shares of the defender's health:
 
@@ -95,7 +95,7 @@ R、T 放技能。银翎卫骑马时职业技能放不了，要下马。「本�
 
 ## 战技与怒气 · Weapon arts and rage
 
-战技跟着武器走（原作里来自武器的锤锻属性），X 放主手的战技，Z 放副手（盾）的。每个战技面板上写着伤害、冷却和消耗的怒气。怒气在战斗中积累；本作的怒气条上限等于他最贵的那个战技的消耗，所以「怒气满了才能放」。 · A weapon art comes with the weapon (in the original, from its forging); X for the main hand, Z for the shield. Each card gives the damage, the cooldown and the rage spent. Rage builds in the fight; here the bar holds as much as his dearest art, so an art goes when the bar is full.
+战技跟着武器走（原作里来自武器的锤锻属性），X 放主手的战技，Z 放副手（盾）的。每个战技面板上写着伤害、冷却和消耗的怒气。怒气在战斗中积累；本作的怒气条上限等于他最贵的那个战技的消耗，所以「怒气满了才能放」。 · A weapon art comes with the weapon (in the original, from its forging); X for the main hand, Z for the shield. Each card gives the damage, the cooldown and the rage spent. Rage builds in the fight; here the bar holds as much as the most expensive art, so an art goes when the bar is full.
 
 | 战技 · Art | 武器 · Weapon | 面板 · From the card | 谁用 · Who |
 |---|---|---|---|
@@ -134,38 +134,40 @@ R、T 放技能。银翎卫骑马时职业技能放不了，要下马。「本�
 
 The keys follow the original's PC layout: WASD, left Shift to sprint, Space to jump, left button to attack and right to guard, F to kick, **X the weapon art and Z the shield's, R and T the profession skills**, B single or continuous attack, 1–0 the bar (1 and 2 weapons, 3 a bandage), E to get on or off the horse, U to call it, V for the view, the wheel for nearer or further, Tab to hide the panels, Ctrl+H key hints, Esc the menu; keypad 8 2 4 6 (and the corners) strike on that line. The middle button holds the camera on a foe.
 
-- **刀路**：出手前鼠标最后往哪边动，就从哪边砍——左劈、右劈、上劈或突刺，准星上的四个刃口亮出当前刀路。设置里可换成「经典」：刀路轮流。原作是八个方向，本作做了四个。 · **Lines**: whichever way the mouse last moved; four lines here where the original has eight.
+- 五营步战近身模式都支持手动八向，银翎卫需先下马，武射史按 2 切换。 · All five regiments have eight-way melee input on foot. Dismount as Silver Wing Guard or press 2 as the Archer. [演武规则 · Training](COURT.md)
 - **格挡**：按住右键举兵器，方向对上才算挡住，挡偏了只卸掉一半；盾牌挡住整个正面（头顶除外）。刚举起的 0.2 秒内接住是**弹刀**（招架）：不耗体力，对方踉跄。格挡耗的体力按对方这一下的武器伤害算，一下最多四成（本作）。 · **Guard**: only the right line holds; a shield takes the whole front but overhead. Caught in the first 0.2 s it is a deflection (a parry). A guard costs stamina by the blow's weapon damage, at most two fifths a blow (demo).
 - **踢**：F，踢中正在格挡的人会破防（本作）。 · **Kick**: F breaks a held guard (demo).
 - **重击**：按住左键蓄力，最高 1.6 倍（本作）。 · **Held blows**: up to 1.6 times (demo).
 - **体力**：出手、冲刺、跳、被挡下都耗体力；见底时举不住兵器。 · **Stamina**: as before; with none left a guard cannot be held.
-- **跳**：空格，朝移动方向一跃（没有无敌时间）。 · **Jump**: Space, a leap the way he is moving (no moment of immunity).
-- **骑马（银翎卫）**：开局在马上，E 上下马（各约一秒），U 叫马。马上 WASD 驭马，越快转得越慢，Shift 疾驰耗马的体力。马上出手以挥砍为主，也有突刺，用的是方天戟自己的伤害（面板骑乘效果 100%），马越快越疼。X 架枪要马跑起来。马上不能踢、不能跳、不能放职业技能。砍在骑手身上的伤害人和马各担一半（原作按真实碰撞分人和马，本作没有分部位碰撞，取各半）；马被砍倒或被蛮牛冲击撞中，人落马倒地 1.6 秒（本作）。 · **Riding**: blows from the saddle are mostly cuts, with thrusts, at the ji's own damage (its card says mounted effect 100%), harder at speed; X couches it once the horse is running. A blow on a rider is shared evenly with the horse (the original sorts man and horse by real hits; there are no hit boxes here). A horse cut down, or a Bull Charge, unhorses him for 1.6 s (demo).
-- **绷带**：3，一秒半包好，回两成生命，一场两卷（本作）。 · **Bandage**: 3, a second and a half, a fifth of his health back, two a fight (demo).
+- **跳**：空格，朝移动方向一跃（没有无敌时间）。 · **Jump**: Space, a leap in the direction of movement (no moment of immunity).
+- 只有银翎卫可以骑乘。E 上下马，U 召马，空格骑乘跳跃，职业技能在下马后开放。武射史全程步战，1 和 2 切换远近两种模式，Q 可取消蓄力。 · Only Silver Wing Guard can ride. Use E to mount or dismount, U to call the horse and Space to jump. Dismount to use profession skills. The Archer stays on foot. Use 1 and 2 to change range and Q to cancel a draw.
+- **绷带**：3，一秒半包好，回两成生命，一场两卷（本作）。 · **Bandage**: 3, a second and a half, a fifth of your health back, two a fight (demo).
 
 ## 一局怎么走 · How a run goes
 
 1. 选营：五个人站在营寨里，转着看兵器、护甲和生命。 · Choose a regiment.
 2. 配技能：本营技能里挑两个，天赋最多四个（有默认搭配）；同页列出这一营的战技。 · Fit two skills and up to four talents; the weapon arts are shown on the same page.
-3. 征途：四场单挑，对手按电脑对电脑的胜率从易到难：虎步、武射史、陷阵营、银翎卫、羽林卫（除去自己）。每场赢了满血进下一场。 · The road: four duels, the foes ordered by how often each wins against the computer.
-4. 终局：王城宫前以一敌二；独战两人时伤害 ×1.5、受伤 ×0.5，对手生命六成五（本作的难度设定）。 · The last fight: two at once (lone fighter ×1.5 dealt and ×0.5 taken, foes at 65% health — demo settings).
+3. 征途的前四场为单挑，每营有固定的对手顺序和关卡配置。胜出后满血进入下一场，重试不改变难度。 · Each regiment has a fixed sequence of four duels and its own opponent presets. Wins restore health. Retries keep the same difficulty.
+4. 王城终局以一敌二，按玩家所选营别，两名对手各以 48% 至 60% 生命入场。用 C 切换锁定目标。 · The palace finale pits you against two opponents starting at 48–60% health depending on the route. Press C to switch targets.
 5. 结算：用时（一分钟以上才扣分）、剩余生命、弹刀、破防、被击中次数，按甲乙丙丁评等。 · The tally, marked 甲 乙 丙 丁.
 6. 自由对决：任选自己和对手（一人或两人）、任选场景。 · Free duel.
+
+破关行每次过关后选一种补给供下一关使用。绷带增加一份，怒气从 40% 起步，或两个职业技能各自首次冷却缩短 30%。重试沿用选择，效果不叠加。 · In the expedition choose one supply for the next pass. Take another bandage, start with 40% rage or reduce each skill’s first cooldown by 30%. Retrying preserves the choice without stacking it.
 
 ## 场景 · Places
 
 | 场景 · Place | 时间 · Light | 要点 · What makes it |
 |---|---|---|
-| 县城校场 · County drill ground | 正午 · noon | 边关营寨：带垛口的夯土城墙、城门楼、木寨门、营帐、箭楼、篝火、马厩、粮车、兵器架、战鼓、草靶、拒马 · a frontier camp |
+| 县城校场 · County drill ground | 雨后晨曦 · dawn after rain | 城门、营帐、战鼓、旗架、木屏，泥地映着晨光 · gates, tents, drums, banners, screens and damp clay |
 | 桃林溪畔 · Peach grove by the stream | 午后 · afternoon | 桃树、落花、茅草土屋、篱笆、马厩、石桥 · peach trees, thatched houses, a bridge |
 | 竹林古道 · Bamboo path | 薄雾 · mist | 竹海、石板路、亭子、茅屋 · bamboo, a flagstone path, a pavilion |
-| 雪原关隘 · Snowy pass | 阴天飘雪 · snowing | 关城：城墙与寨门、烽火台、箭楼、投石车、床弩、拒马、木栅、营帐 · a pass fort |
-| 王城宫前 · Before the palace | 黄昏 · dusk | 宫门、石狮、铜鼎、火盆、长旗、床弩 · palace gate, lions, braziers |
+| 雪原关隘 · Snowy pass | 阴天飘雪 · snowing | 关城：城墙与寨门、烽火台、箭楼、高台、仪灯、木屏、木栅、营帐 · a pass fort |
+| 王城宫前 · Before the palace | 黄昏 · dusk | 宫门、石狮、铜鼎、火盆、长旗、仪灯 · palace gate, lions, braziers |
 
 ## 画面 · The picture
 
 - 3D：引擎的 world3d（默认 WebGL 2，`?backend=webgpu` 用 WebGPU）；基于物理的材质、太阳阴影、环境光遮蔽、泛光、ACES 色调映射、高度雾、每个场景单独调色。 · 3D through the engine's world3d with PBR, shadows, AO, bloom, ACES, fog and a grade per place.
-- 人物、战马、物件用 Tripo 生成；兵器（包括方天戟和双手长斧）用代码按尺寸建模。 · Men, horse and props generated with Tripo; the weapons, the fangtian ji and the long axe among them, modelled in code.
+- [人物、战马和场景物件](ASSETS.md)均由本地脚本建模。羽林卫、陷阵营、银翎卫为成年男性，虎步、武射史为成年女性。交领短襦、札甲与束发取汉末风格，银翎卫的双月方天画戟采用演义化造型。 · The local generators build all five adult characters, the horse and the scenery. Crossed collars, lamellar armour and tied hair draw on late Han styles. The Silver Wing Guard’s silhouette follows the romanticized Three Kingdoms tradition.
 - 动作：移动是动作捕捉，出手、格挡、技能、战技、架枪是按兵器写的姿态加反向动力学；战马的走、小跑、疾驰按落蹄顺序用代码驱动。 · Movement is motion capture; blows, guards, skills, arts and the couched ji are poses with IK; the horse's gaits are driven in code.
 - 界面按原作 PC 版的布局：顶上罗盘，对手头顶名牌和血条，左下自己的生命、体力和数值，底部 1–0 物品栏，旁边 R、T 职业技能和 X（以及羽林卫的 Z）战技，战技下面是怒气条，怒气够了战技框发亮；右下单击/连击和视角，右侧按键提示。 · The panels follow the original's PC layout; under each art a rage bar, the art lit when it can go.
 

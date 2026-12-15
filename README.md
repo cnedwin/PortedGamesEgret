@@ -73,9 +73,9 @@ Fight through a snowy night as Lin Chong, from the fodder yard to the mountain t
 
 ### 帝国竞技场 · Imperial Arena
 
-从羽林卫、虎步、陷阵营、银翎卫、武射史里选一营，技能、天赋、战技和生命值按原作的公告与物品面板，伤害公式按武器和护甲面板推算，一刀一成血、打得有来有回。在校场、桃林、竹林、雪原单挑另外四营，最后在王城宫前以一敌二；银翎卫骑马作战、马上架枪。
+选一营上擂台，连胜五场夺魁。每场过后，你可以先疗伤，也可以为下一场积攒怒气或体力。想换个节奏，就接下「烽火令」，穿过石门关点亮三处烽火，守住粮仓，再趁夜擒将。军功簿里可以佩戴称号，续上各营未完的战局。
 
-Choose one of five regiments; skills, talents, weapon arts and health follow the original's notes and item cards, and a damage formula worked out from the weapon and armour cards makes each blow take about a tenth of a man's health, so fights go back and forth. Beat the other four, then two at once before the palace; the Silver Wing Guard fights from the saddle and couches his ji.
+Take one regiment through five consecutive duels. Between bouts, heal or invest in rage or stamina for the fights ahead. For a change of pace, take on Beacon Orders. Light three beacons at the pass, hold the depot and pursue a commander at night. Open the service book to wear a title or resume a campaign.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/FiveRegiments/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/regiments) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/regiments) · [游戏指南 / Guide](FiveRegiments/README.md)
 

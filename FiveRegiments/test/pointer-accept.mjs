@@ -188,12 +188,13 @@ try {
       return request.apply(this, args);
     };
   });
-  await battle.goto(server.url + 'FiveRegiments/?duel=archer,tiger&seed=24&quality=low');
+  await battle.goto(server.url + 'FiveRegiments/?duel=archer,tiger&seed=24&quality=low&timing');
   await battle.waitForFunction(() => window.egretGame?.game?.hero?.regiment === 'archer', null, { timeout: 60000 });
   const sample = () => battle.evaluate(() => {
     const { game, status } = egretGame;
     return { time: game.time, frame: status.frames, hp: game.hero.hp, locked: document.pointerLockElement===egretGame.uiGame.canvas?'native':undefined,
       focus: document.hasFocus(), visibility: document.visibilityState,
+      released: egretGame.duelTrace().filter(e=>e.kind==='loose' && e.who===game.hero.id).length,
       draw: game.hero.draw?.t ?? null, shots: game.shots.filter(shot => shot.by === game.hero.id).length };
   });
   const resume={
@@ -244,8 +245,13 @@ try {
   await battle.mouse.down();
   await battle.waitForFunction(() => egretGame.game.hero.draw?.t > 0.08);
   await battle.mouse.up();
-  await battle.waitForFunction(shots => egretGame.game.shots.filter(shot => shot.by === egretGame.game.hero.id).length === shots + 1, afterResume.shots);
+  // A projectile can leave the world between polls. Count the hero's
+  // simulation events so even a same-frame contact or a duplicate is visible.
+  await battle.waitForFunction(() => egretGame.duelTrace().some(e=>e.kind==='loose' && e.who===egretGame.game.hero.id));
+  await waitFrames((await sample()).frame);
   const afterFreshShot = await sample();
+  assert.equal(afterResume.released,0,'resuming must never emit a shot');
+  assert.equal(afterFreshShot.released,1,'a new draw and release emits exactly one shot');
 
   console.log(JSON.stringify({ denied, afterDenial, heldDraw, paused, afterPause, resumeDenied, afterResumeDenial, afterResume, afterFreshShot }));
   assert.deepEqual(battleErrors, []);

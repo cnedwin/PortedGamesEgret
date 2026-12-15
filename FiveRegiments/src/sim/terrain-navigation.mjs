@@ -114,3 +114,27 @@ export function uphillRoute(place, man, target) {
   // Going to the entrance from the back of a deck must also skirt its sides.
   return mountedDetour(place, man, [x, ramp.maxZ + 1.25]);
 }
+
+/** Two ground positions on opposite sides of a raised walk can be close in
+ * XZ while the direct route is impassable. A shared corner route keeps both
+ * actors walking to the same end of the obstacle. Don't follow a detour
+ * through an occupied deck, past the arena edge or across a post. */
+export function groundDetour(place, man, target) {
+  if (!place.platforms?.length || man.mounted || man.floor > .1 || target.floor > .1) return null;
+  const a = [man.x,man.z], b = [target.x,target.z];
+  for (const deck of place.platforms) {
+    const ramp = deck.ramp;
+    const box = ramp ? {
+      minX:Math.min(deck.minX,ramp.minX), maxX:Math.max(deck.maxX,ramp.maxX),
+      minZ:Math.min(deck.minZ,ramp.minZ), maxZ:Math.max(deck.maxZ,ramp.maxZ)
+    } : deck;
+    if (!crosses(box,a,b) || (!crosses(deck,a,b) && !(ramp && crosses(ramp,a,b)))) continue;
+    // At the inside corner of an L-shaped footprint, only the entrance
+    // side can be reached without intersecting the surrounding walls.
+    if (ramp && inside(box,a)) return [a[0],ramp.maxZ+.35];
+    const goal = ramp && inside(box,b) ? [b[0],ramp.maxZ+.35] : b;
+    const next = trailsAround(place,box,a,goal,man.body);
+    if (next && Math.hypot(...next) < place.radius-man.body) return next;
+  }
+  return null;
+}

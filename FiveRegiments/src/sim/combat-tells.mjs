@@ -1,6 +1,7 @@
 import { ARTS, SKILLS } from './regiments.mjs';
 
-export const facing = (line) => (line === 'L' ? 'R' : line === 'R' ? 'L' : line);
+const opposite = new Map([['L','R'],['R','L'],['UL','UR'],['UR','UL'],['DL','DR'],['DR','DL']]);
+export const facing = line => opposite.get(line) ?? line;
 export const OPPONENT_WIND = 0.4;
 export const CHARGED_RELEASE = 0.1;
 
@@ -109,6 +110,7 @@ export function incomingAttack({ hero, men }) {
     const fromFront = Math.abs(angle(toHero + Math.PI - hero.face)) <= 78 * Math.PI / 180;
     const line = fromFront ? facing(intent.line) : null;
     best = { kind: intent.kind, id: intent.id ?? null, line, progress: clamp01(1 - Math.max(0, intent.left) / intent.end), who: foe.id };
+    if (line && foe.act?.direction) best.direction = facing(foe.act.direction);
     priority = rank;
   }
   return best;

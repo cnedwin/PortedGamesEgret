@@ -1,0 +1,46 @@
+---
+id: save-data
+title: Saves and settings that survive a new build and a private window
+applies: [engine, web, world3d, play, play3d]
+triggers: [createSaveStore, browserSaveStorage, createMemorySaveStorage, openIndexedDBSaveStorage, "save game", "save progress", "load save", "settings saved", "localStorage", "private window", "old save breaks", "save migration", "save version", "export save", "存档", "保存进度", "读档", "存档丢失", "旧存档", "设置保存", "无痕模式", shapeOf, "save validate", "missing field old save", "存档校验"]
+local: [adoptBare]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: SnowTemple/src/saves.mjs, line: 6, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: Wulin/src/core/save.mjs, line: 72, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: LoveElective/src/game.mjs, line: 24, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: FPS/test/native-settings.test.mjs, line: 19, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/Egret_rebuild, path: knowledge-base/en/docs/game-kit.md, line: 72, commit: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb, pin: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb }
+engine: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb
+---
+
+# Saves and settings that survive a new build and a private window
+
+Storage can refuse access in a private window, reject a write when full, or contain an older save. Handle all three before telling the player progress is safe.
+
+```js
+import { createSaveStore } from '@egret/engine/kit';
+import { browserSaveStorage } from '@egret/engine/web/kit';
+
+const save = createSaveStore({
+  key: 'my-game',
+  version: 2,
+  defaults: () => ({ best: 0, settings: { quality: 'auto', lang: 'auto', volume: 0.8 } }),
+  migrations: { 1: old => ({ best: old.best ?? 0, settings: { quality: 'auto', lang: 'auto', volume: 0.8 } }) },
+  storage: browserSaveStorage(),
+  onProblem: problem => console.warn(problem.kind),
+});
+const saved = save.update(data => { data.best = Math.max(data.best, score); });
+if (!saved) console.warn("Progress could not be saved");
+```
+
+The store keeps `{ version, savedAt, data }` and attempts to preserve unreadable data under `<key>.unread`. On `write-failed`, memory may already include the change. Keep the result visible, retry the write without granting the reward again and verify by reopening. See `save-update-callbacks`.
+
+Rules:
+
+- Raise `version` and add a migration whenever the shape changes. LoveElective moved dyes from equipped pieces to a per-character table and had to infer them from old saves; a migration step does that once, in one place.
+- A save from before versions existed is bare data. SnowTemple wraps it as version 1 before opening the store.
+- Validate values as well as shape. `shapeOf(defaults, rules)` can check paths and fill missing fields. FPS tests its older aiming sensitivity settings.
+- Keep settings (quality, language, volume, key bindings from `input.saveBindings()`) apart from progress, so resetting a run does not reset the controls.
+- Save at calm points (a level end, a menu), not every frame.
+- Give a large or precious save a way out: `save.export()` as a file and `save.import(text)`, as Wulin offers when storage is refused. Saves too large for local storage go to `openIndexedDBSaveStorage`.
+- Test migrations in Node with `createMemorySaveStorage()`: write an old save, open the store, check the data and that the old text was not lost.

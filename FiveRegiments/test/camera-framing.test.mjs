@@ -57,3 +57,25 @@ test('an immediate first-person camera and subsequent menu reset are independent
   a.rig.frame(1/60,destination,target,2);b.rig.frame(1/60,destination,target,2);
   assert.deepEqual(a.shot,b.shot,'old staging momentum is retired at interactive view entry');
 });
+
+test('duel orbit follows a direct turn on this frame without travelling through the officer',()=>{
+  for (const dt of [1/30,1/60,1/120]) {
+    const {rig,shot}=build();
+    const hero={x:2,z:-3,floor:0};
+    const options={hero,duel:true,yaw:0,pitch:.17,place:{radius:20,posts:[]},reducedMotion:true};
+    for(let i=0;i<600;i++)rig.update(dt,options);
+    const before=shot.position;
+    const back=shot.look;
+    rig.update(dt,{...options,yaw:Math.PI});
+    near(shot.position[0]-hero.x,hero.x-before[0]);
+    near(shot.position[2]-hero.z,hero.z-before[2]);
+    near(shot.look[0]-hero.x,hero.x-back[0]);
+    near(shot.look[2]-hero.z,hero.z-back[2]);
+    const x=shot.position[0];
+    rig.update(dt,{...options,yaw:Math.PI,hero:{...hero,x:hero.x+1}});
+    near(shot.position[0]-x,1-Math.exp(-25*dt));
+    rig.update(dt,{...options,view:'first',eye:[2,1.6,-3]});
+    rig.update(dt,options);
+    near(shot.position[0],before[0]);
+  }
+});

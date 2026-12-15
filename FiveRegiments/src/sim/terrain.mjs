@@ -39,9 +39,47 @@ export function mantlePose(action) {
   };
 }
 
+// Static obstacles need the reach of the nose and the moving hind feet.
+// This does not enlarge the combat / actor separation radius. A circular
+// footprint also allows turning in place without moving the rider's centre.
+const MOUNT_CLEARANCE = 1.35;
+
+function outside(box, man) {
+  const edgeX = Math.max(box.minX, Math.min(box.maxX, man.x));
+  const edgeZ = Math.max(box.minZ, Math.min(box.maxZ, man.z));
+  const dx = man.x - edgeX, dz = man.z - edgeZ;
+  const distance = Math.hypot(dx, dz);
+  if (distance >= MOUNT_CLEARANCE - 1e-8) return false;
+  if (distance > 1e-8) {
+    man.x = edgeX + dx / distance * MOUNT_CLEARANCE;
+    man.z = edgeZ + dz / distance * MOUNT_CLEARANCE;
+  } else {
+    // Remount or displacement inside a footprint. Exit by its nearest edge.
+    const nearest = Math.min(man.x - box.minX, box.maxX - man.x, man.z - box.minZ, box.maxZ - man.z);
+    if (nearest === man.x - box.minX) man.x = box.minX - MOUNT_CLEARANCE;
+    else if (nearest === box.maxX - man.x) man.x = box.maxX + MOUNT_CLEARANCE;
+    else if (nearest === man.z - box.minZ) man.z = box.minZ - MOUNT_CLEARANCE;
+    else man.z = box.maxZ + MOUNT_CLEARANCE;
+  }
+  return true;
+}
+
+export function settleMountTerrain(place, man) {
+  let blocked = false;
+  for (const deck of place.platforms) {
+    if (outside(deck, man)) blocked = true;
+    if (deck.ramp && outside(deck.ramp, man)) blocked = true;
+  }
+  return blocked;
+}
+
 /** Ramps are shared by foot fighters. Walls catch ordinary movement and horses stay on level terrain. */
 export function settleFooting(place, man, oldX, oldZ, dt) {
   if (!place?.platforms?.length || man.act?.kind === 'mantle') return;
+  if (man.mounted && man.horse) {
+    man.floor = 0;
+    return settleMountTerrain(place, man);
+  }
   const from = floorAt(place, oldX, oldZ);
   let to = floorAt(place, man.x, man.z);
   const blocks = height => man.mounted ? height > 0.04 : height - from > 0.18;

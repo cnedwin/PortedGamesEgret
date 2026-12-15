@@ -39,6 +39,8 @@ test('battle HUD builds native shapes and named status for old duel data',()=>{
   hud.update(1/60,f,{line:'R',preparedLine:'R',incoming:{line:'O',kind:'kick',progress:.7},project:()=>[640,240],input:{keyHints:true}});
   hud.number([640,240],10,'crit');hud.toast('OK');hud.banner('Fight');
   assert.deepEqual(hud.snapshot(),{visible:true,skillCount:3,slotCount:10,compass:true,plates:2});
+  hud.banner('Gate','Courier',2,'start');
+  assert.ok(hud.root.getChildByName('banner').getChildByName('frame').getBounds().width<500);
   const published=semantics.publish();assert(published.nodes.some(n=>n.id==='battle-hp'&&!n.hidden));
   hud.show(false);assert.equal(semantics.publish().nodes.some(n=>n.id==='battle-hp'),false);
   hud.dispose();semantics.dispose();ui.dispose();
@@ -80,4 +82,51 @@ test('opening banner, objective, self status and pause lane do not overlap on na
     for(const [x,y] of [[a,b],[a,c],[a,d],[c,pause],[b,pause],[b,d]])assert(!overlaps(x,y),JSON.stringify({w,h,x,y}));
     hud.dispose();ui.dispose();
   }
+});
+
+test('the eight-way thumb zones clear the safe edges and leave space for camera input',()=>{
+  for(const [w,h] of [[320,568],[390,844],[400,740],[740,300],[773,307],[310,280],[1194,834]]){
+    const safe={left:17,top:9,right:w+17,bottom:h+9,width:w,height:h};
+    for(const ids of [['attack','guard'],['attack','guard','kick','step','skill0','skill1','art','offArt','heal']]){
+      const zones=touchLayout(safe,ids,true);
+      const all=Object.entries(zones);
+      for(const [id,b] of all){
+        assert(b.x>=safe.left && b.y>=safe.top && b.x+b.width<=safe.right && b.y+b.height<=safe.bottom,JSON.stringify({w,h,id,b}));
+        assert(b.width>=44&&b.height>=44,id);
+      }
+      for(const [id,a] of all) for(const [other,b] of all){
+        if(id===other)continue;
+        assert(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y,JSON.stringify({w,h,id,other,a,b}));
+      }
+    }
+  }
+});
+
+test('the central cue follows a single active direction and clears on recovery',async()=>{
+  const {directionCue}=await import('../src/hud.mjs');
+  const input={precise:true,direction:'DR'};
+  const hero={regiment:'tiger',alive:true};
+  const read=()=>directionCue(hero,input,'R',null,false);
+  assert.equal(read(),null);
+  input.attack=true;
+  assert.equal(read(),'DR');
+  input.attack=false;
+  for(const dir of ['O','UR','R','DR','T','DL','L','UL']){
+    hero.act={kind:'swing',line:dir.at(-1),direction:dir};
+    assert.equal(read(),dir);
+    hero.act.struck=true;
+    hero.act.strikeAt=.5;
+    hero.act.t=.65;
+    assert.equal(read(),null);
+  }
+  hero.act=null;
+  hero.guardDirection='UL';
+  assert.equal(directionCue(hero,input,'L',null,true),'UL');
+  input.precise=false;
+  assert.equal(directionCue(hero,input,'L','L',false),'L');
+  hero.regiment='archer';
+  assert.equal(directionCue(hero,input,'L','L',false),null);
+  hero.knife=true;
+  hero.stun=.4;
+  assert.equal(directionCue(hero,input,'L','L',false),null);
 });

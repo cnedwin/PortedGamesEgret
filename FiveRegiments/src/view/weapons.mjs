@@ -1,9 +1,5 @@
-// The five regiments' arms, made in code: ring-pommel sabre and round shield, Han sword, two-handed horse-cutter,
-// fangtian ji with its crescents and red tassel, horn bow and arrows, and a short knife.
-//
-// Every weapon is built in its own frame: the main hand's grip at the origin, the blade or the spearhead along +Y,
-// the cutting edge facing +Z. `grips` gives where a second hand goes. Parts are gathered per material, so a
-// weapon is a handful of draws.
+// Stylised late-Han props. Draws are grouped by material. Artwork stays in
+// the existing local frame so changing a surface never changes a motion anchor.
 import { Mesh3D, Object3D, createGeometry3D, createStandardMaterial3D } from '@egret/engine/world3d';
 
 const srgb = (hex) => {
@@ -68,11 +64,12 @@ function createKit() {
         }
     },
     /** A tube through `points` (each [x, y, z]) with radius `r` (or per point). */
-    tube(mat, points, r, { segments = 8, colour = 0xffffff } = {}) {
+    tube(mat, points, r, { segments = 8, colour = 0xffffff, colours } = {}) {
       const p = piece(mat);
       const base = p.positions.length / 3;
-      const c = srgb(colour);
+      const baseColour = srgb(colour);
       for (let i = 0; i < points.length; i++) {
+        const c = colours ? srgb(colours[i]) : baseColour;
         const a = points[Math.max(0, i - 1)],
           b = points[Math.min(points.length - 1, i + 1)];
         let t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -164,9 +161,9 @@ function createKit() {
 let shared = null;
 function materials() {
   shared ??= {
-    steel: createStandardMaterial3D({ vertexColors: true, metallic: 1, roughness: 0.26, side: 'double' }),
+    steel: createStandardMaterial3D({ vertexColors: true, metallic: .78, roughness: .32, side: 'double' }),
     darkSteel: createStandardMaterial3D({ vertexColors: true, metallic: 0.9, roughness: 0.42 }),
-    bronze: createStandardMaterial3D({ vertexColors: true, metallic: 1, roughness: 0.34 }),
+    bronze: createStandardMaterial3D({ vertexColors: true, metallic: .87, roughness: .39 }),
     wood: createStandardMaterial3D({ vertexColors: true, metallic: 0, roughness: 0.62 }),
     lacquer: createStandardMaterial3D({ vertexColors: true, metallic: 0, roughness: 0.3 }),
     leather: createStandardMaterial3D({ vertexColors: true, metallic: 0, roughness: 0.8 }),
@@ -184,28 +181,66 @@ function grip(kit, y0, y1, r, colour = 0x3a2416) {
   kit.lathe('leather', prof, { segments: 10, colour });
 }
 
+// Hand-painted cloud scrolls on a curved lacquer surface. The mirrored quads
+// follow the dome rather than floating above it on a separate textured plane.
+function cloudPattern(kit) {
+  const vermilion = 0xb93e2b, ochre = 0xe5b767;
+  function mark(a, points, colour) {
+    const p = points.map(([u, v]) => {
+      const x = u * Math.cos(a) - v * Math.sin(a);
+      const z = u * Math.sin(a) + v * Math.cos(a);
+      const h = .034 + .07 * Math.cos(Math.hypot(u, v) * Math.PI / .8);
+      return [x, h, z];
+    });
+    const [v0, v1, v2] = p;
+    const up = (v1[2] - v0[2]) * (v2[0] - v0[0]) - (v1[0] - v0[0]) * (v2[2] - v0[2]);
+    kit.face('lacquer', up > 0 ? p : p.reverse(), colour);
+  }
+  const sector = Math.PI / 3;
+  for (let j = 0; j < 6; j++) {
+    const angle = j * sector;
+    const ink = (points, colour = vermilion) => mark(angle, points, colour);
+    // Sweeping wing, return curl and gilt lozenge.
+    ink([[.071, .005], [.154, -.059], [.18, -.018], [.088, .028]]);
+    ink([[.154, -.059], [.24, -.096], [.263, -.046], [.18, -.018]]);
+    ink([[.24, -.096], [.31, -.074], [.288, -.029], [.263, -.046]]);
+    ink([[.31, -.074], [.325, -.004], [.278, .013], [.288, -.029]]);
+    ink([[.325, -.004], [.282, .062], [.257, .027], [.278, .013]]);
+    ink([[.282, .062], [.214, .051], [.233, .015], [.257, .027]]);
+    ink([[.214, .051], [.201, .002], [.24, -.008], [.233, .015]]);
+    ink([[.122, .036], [.192, .051], [.266, .101], [.21, .089]], ochre);
+    ink([[.133, -.059], [.184, -.109], [.227, -.128], [.19, -.091]], ochre);
+    ink([[.346, -.045], [.37, -.002], [.346, .046], [.323, .002]], ochre);
+    for (let k = 0; k < 4; k++) {
+      const a = angle + .177 + k * .176;
+      const p = (u, r) => [r * Math.cos(u), r * Math.sin(u)];
+      mark(a, [p(0, .353), p(.178, .353), p(.178, .372), p(0, .372)], vermilion);
+    }
+  }
+}
+
 const BUILD = {
   sabre(kit) {
-    grip(kit, -0.1, 0.1, 0.016);
+    grip(kit, -0.1, 0.1, 0.016, 0x402321);
     // Ring pommel.
     const ring = [];
     for (let i = 0; i <= 18; i++) {
       const a = (i / 18) * Math.PI * 2;
       ring.push([0, -0.145 + Math.cos(a) * 0.036, Math.sin(a) * 0.036]);
     }
-    kit.tube('bronze', ring, 0.0075, { segments: 6, colour: 0xb08a4a });
+    kit.tube('bronze', ring, 0.0075, { segments: 6, colour: 0xba8952 });
     kit.lathe('bronze', [[0.0, -0.11], [0.019, -0.105], [0.019, -0.098], [0.0, -0.096]], { colour: 0xa98245 });
     // A small oval guard.
-    kit.lathe('darkSteel', [[0, 0.1], [0.034, 0.103], [0.036, 0.112], [0.02, 0.118], [0, 0.12]], { segments: 14, colour: 0x6c6a66, squash: [0.55, 1] });
-    kit.blade('steel', { y0: 0.118, y1: 0.93, width: (t) => 0.036 - 0.004 * t, thick: 0.0065, tip: 0.07, curve: (t) => 0.006 * t * t });
+    kit.lathe('darkSteel', [[0, 0.1], [0.034, 0.103], [0.036, 0.112], [0.02, 0.118], [0, 0.12]], { segments: 14, colour: 0x70543c, squash: [0.55, 1] });
+    kit.blade('steel', { y0: 0.118, y1: 0.93, width: (t) => 0.036 - 0.004 * t, thick: 0.0065, tip: 0.07, curve: (t) => 0.006 * t * t, colour: 0x989c9c, edgeColour: 0xe5dfcf });
     return { length: 0.93 };
   },
   jian(kit) {
     grip(kit, -0.09, 0.09, 0.014, 0x2a1d14);
-    kit.lathe('bronze', [[0, -0.125], [0.022, -0.12], [0.026, -0.108], [0.018, -0.096], [0.014, -0.09]], { colour: 0xb89252 });
+    kit.lathe('bronze', [[0, -0.125], [0.022, -0.12], [0.026, -0.108], [0.018, -0.096], [0.014, -0.09]], { colour: 0x90724b });
     // A wide bronze guard.
-    kit.lathe('bronze', [[0, 0.088], [0.03, 0.09], [0.05, 0.1], [0.045, 0.112], [0.02, 0.118], [0.0, 0.12]], { segments: 14, colour: 0xb89252, squash: [0.45, 1] });
-    kit.blade('steel', { y0: 0.118, y1: 0.86, width: (t) => 0.042 - 0.012 * t, thick: 0.007, double: true, tip: 0.08 });
+    kit.lathe('bronze', [[0, 0.088], [0.03, 0.09], [0.05, 0.1], [0.045, 0.112], [0.02, 0.118], [0.0, 0.12]], { segments: 14, colour: 0x90724b, squash: [0.45, 1] });
+    kit.blade('steel', { y0: 0.118, y1: 0.86, width: (t) => 0.042 - 0.012 * t, thick: 0.007, double: true, tip: 0.08, colour: 0xaab4b1, edgeColour: 0xd3cfbb });
     return { length: 0.86 };
   },
   zhanma(kit) {
@@ -218,40 +253,37 @@ const BUILD = {
     return { length: 1.12, butt: -0.56, second: [0, -0.33, 0] };
   },
   axe(kit) {
-    // A two-handed long axe: a long haft, the main hand high on it and the other low, a broad crescent head with its
-    // edge forward (+Z), a short spike behind and a point on top.
+    // A single dark, flared silhouette without the old fantasy spikes.
     kit.lathe('wood', [[0.019, -0.86], [0.021, -0.4], [0.02, 0.2], [0.018, 0.62]], { segments: 10, colour: 0x4a2c1a });
     grip(kit, -0.62, 0.1, 0.022, 0x2b1a10);
     kit.lathe('bronze', [[0, -0.92], [0.026, -0.91], [0.028, -0.88], [0.021, -0.86]], { colour: 0x9f7a3e });
-    // The socket the head is fitted on.
-    kit.lathe('darkSteel', [[0.02, 0.36], [0.029, 0.38], [0.029, 0.66], [0.022, 0.68]], { segments: 12, colour: 0x4e4c49 });
-    // The head: quads from the socket out to a curved edge, both faces, the edge bright.
-    const inner = [],
-      outer = [];
-    for (let i = 0; i <= 14; i++) {
-      const t = i / 14;
-      const a = -0.95 + t * 1.9;
-      inner.push([0, 0.42 + t * 0.2, 0.028]);
-      outer.push([0, 0.52 + Math.sin(a) * 0.23, 0.07 + Math.cos(a) * 0.2]);
-    }
-    for (let i = 0; i < 14; i++) {
-      for (const side of [1, -1]) {
-        const off = (pt, k) => [pt[0] + side * (0.009 - k * 0.006), pt[1], pt[2]];
-        const q = [off(inner[i], 0), off(outer[i], 1), off(outer[i + 1], 1), off(inner[i + 1], 0)];
-        kit.face('steel', side > 0 ? q : [...q].reverse(), 0xc9cdd2);
+    kit.lathe('darkSteel', [[.02, .36], [.028, .395], [.027, .744], [.018, .769], [0, .772]],
+      { segments: 10, colour: 0x524e45 });
+    const outline = [[.405, .017], [.563, .026], [.732, .021]];
+    const bevel = [[.322, .183], [.556, .232], [.83, .182]];
+    const contour = [[.313, .201], [.556, .251], [.86, .196]];
+    for (const side of [-1, 1]) {
+      const band = (points, x) => points.map(([y, z]) => [x * side, y, z]);
+      const a = band(outline, .013), b = band(bevel, .008), c = band(contour, 0);
+      for (let i = 0; i < 2; i++) {
+        const tile = (left, right, colour) => {
+          const q = [left[i], left[i+1], right[i+1], right[i]];
+          kit.face('steel', side > 0 ? q : q.reverse(), colour);
+        };
+        tile(a, b, i ? 0x797e7c : 0x696d6f);
+        tile(b, c, 0xc2c5b8);
       }
-      // The edge between the two faces.
-      kit.face('steel', [[0.003, ...outer[i].slice(1)], [-0.003, ...outer[i].slice(1)], [-0.003, ...outer[i + 1].slice(1)], [0.003, ...outer[i + 1].slice(1)]], 0xf0f2f4);
     }
-    // A spike behind and a point on top.
-    const tipBack = [0, 0.53, -0.15];
-    const root = [[0.009, 0.49, -0.026], [0.009, 0.57, -0.026], [-0.009, 0.57, -0.026], [-0.009, 0.49, -0.026]];
-    for (let k = 0; k < 4; k++) {
-      kit.face('darkSteel', [root[k], root[(k + 1) % 4], tipBack], 0x5d5b58);
-      kit.face('darkSteel', [tipBack, root[(k + 1) % 4], root[k]], 0x5d5b58);
+    for (const i of [0, 2]) {
+      const end = [outline[i], bevel[i], contour[i]];
+      for (let j = 0; j < 2; j++) {
+        const q = [[.013 - j*.005, ...end[j]], [-.013 + j*.005, ...end[j]],
+          [j ? 0 : -.008, ...end[j+1]]];
+        if (!j) q.push([.008, ...end[j+1]]);
+        kit.face('steel', q, 0x6c706c);
+      }
     }
-    kit.blade('steel', { y0: 0.66, y1: 0.86, width: (t) => 0.03 - 0.01 * t, thick: 0.008, double: true, tip: 0.5 });
-    return { length: 0.86, butt: -0.92, second: [0, -0.34, 0] };
+    return { length: 0.86, butt: -0.92, grip: [0, -.475, 0], second: [0, -.815, 0] };
   },
   spear(kit) {
     // The shaft runs from the butt (−1.05) through the main hand (0) to the head; the other hand rides forward on it.
@@ -270,39 +302,56 @@ const BUILD = {
     return { length: 1.78, butt: -1.08, second: [0, 0.38, 0] };
   },
   ji(kit) {
-    // The fangtian ji: a long lacquered shaft, a spear point, and a crescent blade on each side below it, with a
-    // red horsehair tassel. Butt at −1.25, the main hand at 0, the other hand forward on the shaft.
-    kit.lathe('lacquer', [[0.018, -1.22], [0.019, -0.6], [0.018, 0.5], [0.017, 1.5]], { segments: 10, colour: 0x6e1a14 });
-    kit.lathe('bronze', [[0, -1.3], [0.021, -1.29], [0.023, -1.22], [0.018, -1.2]], { colour: 0xa07a40 });
+    // Mirrored silver moons and a vermilion ribbon for the literary Fangtian Ji.
+    kit.lathe('lacquer', [[0.018, -0.046], [0.019, 0], [0.018, 0.5], [0.017, 1.5]], { segments: 10, colour: 0x6e1a14 });
+    kit.lathe('bronze', [[0, -0.098], [0.021, -0.088], [0.023, -0.046], [0.018, -0.028]], { colour: 0xa07a40 });
     for (const y of [-0.06, 0.05, 0.44, 0.57]) kit.lathe('leather', [[0.0195, y], [0.0205, y + 0.006], [0.0205, y + 0.05], [0.0195, y + 0.056]], { segments: 10, colour: 0x24170f });
-    // The socket, a collar, and the crossbar the crescents hang from.
-    kit.lathe('bronze', [[0.018, 1.48], [0.024, 1.5], [0.024, 1.6], [0.019, 1.64]], { segments: 12, colour: 0xb08a4a });
-    kit.box('darkSteel', [-0.006, 1.62, -0.11], [0.006, 1.66, 0.11], 0x5d5b58);
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const pts = [];
-      for (let k = 0; k <= 4; k++) pts.push([Math.cos(a) * (0.02 + k * 0.014), 1.5 - k * 0.05, Math.sin(a) * (0.02 + k * 0.014)]);
-      kit.tube('cloth', pts, [0.008, 0.009, 0.008, 0.006, 0.002], { segments: 4, colour: 0xb0201a });
+    kit.lathe('bronze', [[.018, 1.48], [.024, 1.5], [.024, 1.6], [.019, 1.64]],
+      { segments: 12, colour: 0x9d774c });
+    for (let i = 0; i < 10; i++) {
+      const a = i * .2 * Math.PI;
+      const ribbon = Array.from({length: 5}, (_, k) => [
+        Math.cos(a) * (.02 + k * .008), 1.507 - k * (.039 + .004 * Math.sin(a)),
+        Math.sin(a) * (.02 + k * .006) - .04 * (k / 4) ** 2
+      ]);
+      kit.tube('cloth', ribbon, [.008, .009, .008, .006, .002],
+        { segments: 4, colour: i % 3 ? 0x8d2721 : 0xbc4935 });
     }
-    // The two crescents, one on each side (along ±Z, the edges of a swing), their horns curling up and down.
-    for (const side of [1, -1]) {
-      const outer = [],
-        inner = [];
-      for (let i = 0; i <= 14; i++) {
-        const t = i / 14;
-        const a = -1.25 + t * 2.5;
-        outer.push([0, 1.66 + Math.sin(a) * 0.17, side * (0.11 + Math.cos(a) * 0.1)]);
-        inner.push([0, 1.66 + Math.sin(a) * 0.12, side * (0.11 + Math.cos(a) * 0.045)]);
+    // Two mirrored lunar motifs. Keep a clear negative space in each lobe at phone scale.
+    for (const side of [-1, 1]) {
+      const outer = [], inner = [], highlight = [];
+      const count = 14;
+      for (let i = 0; i <= count; i++) {
+        const t = i / count, a = (t - .5) * Math.PI;
+        const bow = Math.cos(a), y = 1.687 + .171 * Math.sin(a);
+        outer.push([0, y, side * (.079 + .136 * bow)]);
+        inner.push([0, y, side * (.079 + .061 * bow)]);
+        highlight.push([0, y, side * (.079 + .119 * bow)]);
       }
-      for (let i = 0; i < 14; i++) {
-        const q = [inner[i], outer[i], outer[i + 1], inner[i + 1]];
-        kit.face('steel', side > 0 ? q : [...q].reverse(), 0xd9dde2);
-        kit.face('steel', (side > 0 ? [...q].reverse() : q).map(([x, y, z]) => [x + 0.004 * side, y, z]), 0xd9dde2);
+      // Avoid collapsed quads at the tips of the moon.
+      const band = (a, b, colour) => {
+        for (let i = 0; i < count; i++) {
+          const q = [a[i], b[i], b[i+1], a[i+1]];
+          if (!i) q.shift();
+          if (i === count - 1) q.pop();
+          kit.face('steel', side > 0 ? q : q.reverse(), colour);
+        }
+      };
+      band(inner, highlight, 0x9caeb0);
+      band(highlight, outer, 0xe9e4cd);
+      for (const sign of [-1, 1]) {
+        const scroll = [[0, .095], [0, .008], [.027, .069], [.075, .141], [.053, .156]];
+        for (const layer of [-1, 1]) {
+          const points = scroll.map(([y,z]) => [layer * .004, 1.687 + y * sign, z * side]);
+          kit.face('steel', points, 0x96774f);
+        }
       }
     }
+    kit.lathe('bronze', [[.017, 1.654], [.031, 1.682], [.031, 1.692], [.017, 1.717]],
+      { segments: 8, colour: 0xb9925a });
     // The point, long and leaf-shaped.
     kit.blade('steel', { y0: 1.64, y1: 2.06, width: (t) => 0.034 + 0.03 * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.85), thick: 0.008, double: true, tip: 0.4 });
-    return { length: 2.06, butt: -1.30, second: [0, 0.30, 0] };
+    return { length: 2.06, butt: -0.098, second: [0, 0.30, 0] };
   },
   knife(kit) {
     grip(kit, -0.07, 0.07, 0.013);
@@ -323,32 +372,31 @@ const BUILD = {
         pts.push([0, y, z]);
         r.push(0.017 - t * 0.009);
       }
-      kit.tube('lacquer', pts, r, { segments: 7, colour: 0x3b2316 });
+      const colours = pts.map((_, i) => i < 2 || (i >= 7 && i < 10) ? 0x251e1d : 0xa73225);
+      kit.tube('lacquer', pts, r, { segments: 7, colours });
       return pts.at(-1);
     };
     const top = limb(1),
       bottom = limb(-1);
-    grip(kit, -0.07, 0.07, 0.019, 0x6b3a1e);
+    grip(kit, -0.07, 0.07, 0.019, 0x2b201e);
     for (const p of [top, bottom]) kit.lathe('bronze', [[0, p[1] - 0.01], [0.011, p[1]], [0, p[1] + 0.012]], { segments: 6, colour: 0xc29a50, offset: [0, 0, p[2]] });
     return { length: 0.8, nocks: [top, bottom], rest: [0.026, 0.099, 0.008] };
   },
   shield(kit) {
-    // A round shield seen along +Z (its face), the arm behind it at the origin.
+    // The original convex silhouette carries a dark lacquer field and six vermilion scrolls.
     const prof = [];
     for (let i = 0; i <= 10; i++) {
       const t = i / 10;
       prof.push([0.4 * (1 - t), 0.03 + 0.07 * Math.sin((t * Math.PI) / 2)]);
     }
-    const colours = prof.map((_, i) => (i < 2 ? 0x1c1412 : i < 4 ? 0x7a1812 : i < 6 ? 0x1c1412 : 0x7a1812));
-    const face = createKit();
-    kit.lathe('lacquer', prof, { segments: 28, colours });
+    kit.lathe('lacquer', prof, { segments: 36, colour: 0x211f20 });
+    cloudPattern(kit);
     // Rim and boss.
-    kit.lathe('bronze', [[0.405, 0.0], [0.412, 0.02], [0.405, 0.04], [0.395, 0.035]], { segments: 28, colour: 0xa8823e });
+    kit.lathe('bronze', [[0.405, 0.0], [0.412, 0.02], [0.405, 0.04], [0.395, 0.035]], { segments: 36, colour: 0xa27844 });
     kit.lathe('bronze', [[0.075, 0.095], [0.07, 0.115], [0.05, 0.135], [0.0, 0.142]], { segments: 18, colour: 0xc29a52 });
     kit.lathe('leather', [[0.0, 0.0], [0.39, 0.0]], { segments: 28, colour: 0x3a2618 });
     // A grip bar across the back.
     kit.box('wood', [-0.09, -0.035, -0.014], [0.09, -0.005, 0.014], 0x4a2c1a);
-    void face;
     return { length: 0.4, grip: [0, -0.02, 0] };
   },
   arrow(kit) {
