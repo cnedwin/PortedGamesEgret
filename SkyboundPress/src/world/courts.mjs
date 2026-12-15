@@ -1,7 +1,7 @@
 // Freestanding pear gardens frame the approach. The folded leaf blades and
 // blossoms carry their colour in the vertices. No cutout image is needed.
 import { Brush, randomSource, TAU, signs, tint, mix } from './mesh.mjs';
-import { eaves, rock, tower } from './workshop.mjs';
+import { eaves, rock, tower, windows } from './workshop.mjs';
 
 const oldWood=0x622f24, lacquer=0x9d3322, ink=0x112936, bronze=0xb77f42, gilt=0xf4b457;
 function silkLamp(b,x,y,z,s,ch) {
@@ -92,12 +92,10 @@ export function pearCourt(ch,season) {
 // pennants use a separate vertex group so the printed edge moves with the silk.
 function silk(b,x,y,z,width,drop,ch) {
   b.surface=6;
-  b.sheet(8,18,(u,v,i,j)=>{
-    const edge=i===1 || i===7 || j===1 || j===16;
+  b.sheet(8,18,(u,v)=>{
     const base=ch===2?0x246381:ch===1?0x862541:0xb62f20;
-    const color=edge?gilt:j===17?bronze:base;
     const billow=.19*Math.sin(v*7+u*3.9)+.12*Math.cos(v*13-u*2.1);
-    return [[x+(u-.5)*width,y-v*drop+.18*v*Math.sin(u*6.28),z+billow*v+.28*v],tint(color,.8+.25*Math.cos(u*16))];
+    return [[x+(u-.5)*width,y-v*drop+.18*v*Math.sin(u*6.28),z+billow*v+.28*v],tint(base,.86+.22*Math.cos(u*16)),[u,v]];
   });
   b.surface=0;
   b.rod([x-width*.59,y,z],[x+width*.59,y,z],.057,bronze,.057);
@@ -173,9 +171,7 @@ export function portal(ch,kind) {
           b.box(x-s*.71,.54,u,.1,1.18,.1,lacquer);
           if(j%2===0) silk(b,x+s*1.34,7.9,u,1.32,5.4,ch);
         }
-        b.surface=4;
-        b.box(x+2*s,3.91,z-3.1,.17,7.6,6.26,[1.42,.39,.058]);
-        b.surface=0;
+        windows(b,x+2*s,3.91,z-3.1,.17,7.6,6.26,[1.42,.39,.058],12,3);
         for(let j=0;j<13;j++) b.box(x+s*1.84,3.91,z-j*.516,.16,7.64,.113,oldWood);
         for(let j=0;j<6;j++) b.box(x+s*1.84,.42+1.38*j,z-3.1,.24,.16,6.21,oldWood);
       }
@@ -184,7 +180,25 @@ export function portal(ch,kind) {
   if(finale) {
     // Place the academy behind the finish, beyond all reachable landing faces.
     tower(b,0,-1.8,-18.74,18.8,8.2,3,ch,true);
-    for(const s of signs) tower(b,s*14.78,-2.45,-15.8,7.1,6.64,2,ch,false);
+    // Deep brackets tie the main hall into the return arcade. A pair of
+    // red doors gives the runner a clear destination above the last seal.
+    b.box(0,-2.26,-18.65,29.8,.63,10.1,ink);
+    b.box(0,-2.04,-18.65,29.92,.11,10.19,bronze);
+    for(const s of signs) {
+      tower(b,s*14.78,-2.45,-15.8,7.1,6.64,2,ch,false);
+      b.rod([10.68*s,-5.42,-10.6],[6.45*s,-2.36,-14.5],.29,oldWood,.54,8);
+      b.rod([10.68*s,-5.42,-10.6],[14.2*s,-2.36,-14.5],.29,oldWood,.54,8);
+      b.box(s*.84,-.64,-14.05,1.65,2.45,.25,lacquer);
+      b.box(s*.84,-.61,-13.91,1.47,2.17,.06,bronze);
+      b.box(s*.84,-.61,-13.84,1.32,2.02,.11,oldWood);
+      b.oval(s*.37,-.52,-13.76,.165,.165,.11,gilt,8,5);
+      b.rod([s*1.79,-1.77,-14.14],[s*1.79,1.1,-14.14],.141,lacquer,.129,8);
+      b.rod([s*2.62,1.11,-14.46],[s*2.62,1.11,-13.42],.078,bronze,.077,6);
+      b.rod([s*2.62,1.11,-13.42],[s*2.62,.66,-13.42],.031,oldWood,.031,4);
+      silkLamp(b,s*2.62,.04,-13.42,.81,ch);
+    }
+    b.box(0,1.12,-14.09,5.89,.16,1.21,lacquer);
+    b.box(0,1.22,-14.08,5.92,.055,1.24,gilt);
   }
   return b.finish();
 }

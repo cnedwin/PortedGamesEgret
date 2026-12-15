@@ -62,20 +62,20 @@ export function makeFolds(batch,place,board,reduced,capacity,chapter) {
     }
   }
   function signal(state,time) {
-    const {tiles,standing}=state;
-    const id=standing>=0?standing:tiles.findIndex(t=>state.z>t.z && t.visible)-1;
-    if(id<0||id+1>=tiles.length || state.mode==='fall')return;
-    const from=tiles[id],next=tiles[id+1];
-    if(next.row===from.row)return;
+    const {tiles,course,row}=state;
+    const ids=course.rows[row+1];
+    if(!ids||state.mode==='fall')return;
+    const from=tiles[course.rows[row][state.x>0?course.rows[row].length-1:0]];
+    const next=tiles[ids[0]];
+    if(next.seam)return;
     const first=from.row===1;
     if(!next.visible || !next.active || opening<.995)return;
     const glow=Math.cos(time*5.1)*.37;
     const cue=(tile)=>{
-      if(tile.kind==='bridge'||tile.kind==='wind')return;
+      if(!tile.active||!tile.visible||from.lane&&tile.lane&&from.lane!==tile.lane)return;
       place(light,tile.x,tile.y-.206,tile.z+tile.d*.503,tile.w*.338,2.09+glow,1,[2.6+glow,1.46+glow,.43]);
     };
-    cue(next);
-    if(tiles[id+2]?.row===next.row)cue(tiles[id+2]);
+    for(const id of ids)cue(tiles[id]);
     if(!first||reduced)return;
     // Lifted by the updraught on both sides of the first jump. Keep the
     // centre clear so the player can read the gap and the landing letter.

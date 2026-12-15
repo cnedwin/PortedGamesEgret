@@ -56,19 +56,19 @@ export function buildCourse(index=0){
 function place(s,id){
  const t=s.tiles[id];
  Object.assign(s,{x:t.x,y:t.y,z:t.z,vx:0,vz:0,vy:0,grounded:true,standing:t.id,row:t.row,
-  px:t.x,py:t.y,pz:t.z,safeY:t.y,coyote:0,buffer:0,jumpLatch:false,cut:false,speed:0,strafe:0,combo:0,glide:false,
+  px:t.x,py:t.y,pz:t.z,safeY:t.y,coyote:0,buffer:0,soaring:false,cut:false,speed:0,strafe:0,combo:0,glide:false,
   draft:0,sticky:0,bumpAge:1,beadPulse:0,wind:0,land:0,resetTime:.12,mode:'play',landedAt:s.time});
 }
 export function createRun(course=buildCourse()){
  const s={course,mode:'play',tiles:course.tiles.map(t=>({...t,ink:false,taken:false,press:0,open:1,visible:true,active:true,dx:0})),
   time:0,clock:0,carry:0,falls:0,jumps:0,stamps:[],choices:[],choice:0,peak:0,perfect:0,visited:0,lastSeal:0,
-  collected:new Set(),spent:new Set(),beads:0,lastDrop:-1,bump:-1,events:[],started:false,notice:0,noticeKey:'',pending:false};
+  glyphs:0,verses:0,wings:0,collected:new Set(),spent:new Set(),beads:0,lastDrop:-1,bump:-1,events:[],started:false,notice:0,noticeKey:'',pending:false};
  place(s,0);s.tiles[0].ink=true;s.resetTime=0;
  movePlates(s);
  return s;
 }
 export function checkpoint(s){
- return {index:s.course.index,revision:s.course.revision,spent:[...s.spent],collected:[...s.collected],id:s.lastSeal,clock:s.clock,falls:s.falls,stamps:[...s.stamps],choices:[...s.choices],peak:s.peak};
+ return {glyphs:s.glyphs,wings:s.wings,index:s.course.index,revision:s.course.revision,spent:[...s.spent],collected:[...s.collected],id:s.lastSeal,clock:s.clock,falls:s.falls,stamps:[...s.stamps],choices:[...s.choices],peak:s.peak};
 }
 export function resume(course,q){
  // The first layout could place a checkpoint on a fork. Move that
@@ -88,7 +88,13 @@ export function resume(course,q){
  const found=q.collected??[];
  if(!Array.isArray(found)||found.length>course.beads.length||new Set(found).size!==found.length||
   !found.every(n=>count(n,course.beads.length-1)))return null;
- const s=createRun(course);s.lastSeal=q.id;s.spent=new Set(spent);s.collected=new Set(found);s.beads=found.length;s.clock=q.clock;s.falls=q.falls;s.peak=q.peak;
+ const {glyphs=0,wings=0}=q;
+ if(!count(glyphs,511))return null;
+ const verses=[7,56,448].filter(line=>(glyphs&line)===line).length;
+ if(!count(wings,verses))return null;
+ const s=createRun(course);
+ Object.assign(s,{glyphs,verses,wings});
+ s.lastSeal=q.id;s.spent=new Set(spent);s.collected=new Set(found);s.beads=found.length;s.clock=q.clock;s.falls=q.falls;s.peak=q.peak;
  s.stamps=[...q.stamps];s.choices=[...q.choices];s.choice=s.choices.at(-1)??0;
  for(const t of s.tiles){t.taken=s.stamps.includes(t.seal);t.ink=t.id<=q.id;}
  place(s,q.id);s.visited=s.row;s.started=true;movePlates(s);
@@ -124,7 +130,7 @@ function land(s,t){
   s.choice=t.lane;s.choices[fork]=t.lane;s.wind=t.lane===1?3.1:0;note(s,t.kind);
  }
  s.standing=t.id;s.row=t.row;s.grounded=true;s.safeY=s.y=t.y;s.vy=0;s.land=1;s.landedAt=s.time;
- s.coyote=0;s.glide=false;t.press=1;t.ink=true;
+ s.coyote=0;s.glide=false;s.soaring=false;t.press=1;t.ink=true;
  s.visited=Math.max(s.visited,t.row);s.events.push('land');
  if(!first)return;
  if(t.fork)note(s,'fork',1.25);
@@ -144,6 +150,14 @@ function jump(s){
  if(from){s.vx+=clamp(from.dx/DT,-1.3,1.3);s.vz+=clamp(from.dz/DT,-.5,.5);}
  s.events.push('jump');s.jumps++;s.grounded=false;s.standing=-1;s.coyote=0;s.buffer=0;s.vy=10.4;s.cut=false;
  s.glide=s.wind>0;
+}
+// An early press above a reachable deck is a buffered takeoff. Only a
+// fresh press in open air can spend a wing, never a held or queued button.
+function landingSoon(s){
+ if(s.vy>=0)return false;
+ const dt=.11,foot=s.y+s.vy*dt-15.8*dt*dt;
+ return s.tiles.some(t=>t.visible&&t.active&&s.y>=t.y-.015&&foot<=t.y&&
+  Math.abs(s.x+s.vx*dt-t.x)<t.w*.5+.085&&Math.abs(s.z+s.vz*dt-t.z)<t.d*.5+.085);
 }
 export function tick(s,input={}){
  if(!['play','fall'].includes(s.mode))return;
@@ -165,10 +179,15 @@ export function tick(s,input={}){
  movePlates(s);
  if(s.grounded){const t=s.tiles[s.standing];s.x+=t.dx;s.z+=t.dz;s.y=t.y;s.safeY=t.y;}
  if(s.buffer>0&&(s.grounded||s.coyote>0))jump(s);
+ else if(input.jump&&s.wings&&!s.soaring&&!landingSoon(s)){
+  s.wings--;s.soaring=true;s.vy=9.2;s.cut=false;s.buffer=0;s.jumps++;
+  note(s,'soar',.7);
+ }
  const boost=s.wind>0?1.24:s.draft>0?.94*Math.min(1,s.draft*3):0;
  const top=input.brake?4.85:s.sticky>0?5.35:7.65+.11*s.course.chapter+Math.min(1.12,s.combo*.17)+boost;
  const rate=s.grounded?42:21;
- s.vx=toward(s.vx,5.25*x,(x?s.grounded?43:28:s.grounded?54:25)*DT);
+ const turn=s.grounded?43:x*s.vx<0?39:28;
+ s.vx=toward(s.vx,5.25*x,(x?turn:s.grounded?54:38)*DT);
  s.vz=toward(s.vz,-top*f,(f?rate:s.grounded?43:12)*DT);
  s.speed=Math.hypot(s.vx,s.vz);s.strafe=s.vx/5.25;
  s.x+=s.vx*DT;s.z+=s.vz*DT;

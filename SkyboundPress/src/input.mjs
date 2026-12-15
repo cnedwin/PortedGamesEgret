@@ -1,3 +1,4 @@
+import {readStick} from './sim/pad.mjs';
 import {createGamepadInput} from '@egret/engine/input/gamepad';
 const keys={ArrowUp:'up',KeyW:'up',KeyS:'down',ArrowDown:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
   Space:'jump',KeyR:'reset',Enter:'confirm',NumpadEnter:'confirm',Escape:'back',ShiftLeft:'brake',ShiftRight:'brake'};
@@ -6,7 +7,7 @@ const axis=a=>Math.abs(a)>.15?Math.sign(a)*(Math.abs(a)-.15)/.85:0;
 const clamp=v=>Math.max(-1,Math.min(1,v));
 
 // Queue press edges independently of held state. A brief tap can fit between two frames.
-export function createControls(mode,command,loseFocus){
+export function createControls(mode,command,loseFocus,pad){
  const life=new AbortController(),held=new Map(),queue=[],stick={x:0,y:0,id:null},fingers=new Set();
  let touch=navigator.maxTouchPoints>0, last=0, suppress=false;
  const active=()=>mode()==='play'||mode()==='fall';
@@ -36,15 +37,14 @@ export function createControls(mode,command,loseFocus){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)blur();},{signal:life.signal});
  function move(e){
   if(stick.id!==e.pointerId)return;
-  const radius=Math.min(innerWidth,innerHeight)*.105;
-  stick.x=clamp((e.clientX-innerWidth*.14)/radius);
-  stick.y=clamp((innerHeight*.84-e.clientY)/radius);
+  const {side,forward}=readStick(stick.pad,e.clientX,e.clientY);
+  stick.x=side;stick.y=forward;
  }
  listen('pointerdown',e=>{
   if(e.pointerType==='mouse')return;
   touch=true;
   if(!active()||e.clientY<innerHeight*.62)return;
-  if(e.clientX<innerWidth*.46&&stick.id===null){stick.id=e.pointerId;move(e);}
+  if(e.clientX<innerWidth*.46&&stick.id===null){stick.id=e.pointerId;stick.pad=pad();move(e);}
   else if(e.clientX>innerWidth*.55){fingers.add(e.pointerId);press(e.pointerId,'jump',e.timeStamp);}
  });
  listen('pointermove',move);

@@ -1,3 +1,4 @@
+import {padPosition} from '../sim/pad.mjs';
 import {Bitmap, Sprite} from '@egret/engine';
 import {createBitmapText} from '@egret/engine/bitmapfont';
 import {createWorld3DOverlay} from '@egret/engine/webgl2/world3d';
@@ -163,7 +164,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
     }
     page.update?.(next);
   }
-  return {update,command:key=>page?.command(key)??false,async dispose(){
+  return {update,pad:()=>padPosition(game.screen,overlay.canvas.getBoundingClientRect()),command:key=>page?.command(key)??false,async dispose(){
     if(!live)return;
     live=false;change();page?.dispose();await overlay.dispose();
   }};

@@ -20,6 +20,10 @@ export const words={
   trail:['跟着墨珠绕砚，集六颗加速','Dodge inkstones. Collect 6 beads to boost.'],
   hillPath:['山路稳行','Hill path'],windPath:['乘风滑翔','Wind glide'],
   draft:['聚墨疾行','Ink boost'], fork:['← 山路    风道 →','← Hill    Wind →'],
+  letters:['跃过砚台拾金字，三字成句得墨翼','Jump for gold type. A line earns a wing.'],
+  verse:['墨翼到手','Wing earned'], soar:['展翼凌空','Soaring'], lines:['集句','Lines'],
+  again:['有墨翼时，空中再按跳跃','Use a wing to jump again in midair.'],
+  wing:['墨翼','Wings'],
   locked:['未解锁','Locked'], found:['字印','Seals'],
 };
 export const volumes=[['雨后印坊','Rainlit Press'],['夜市灯河','Lantern River'],['天河铜漏','Sky Clock']];

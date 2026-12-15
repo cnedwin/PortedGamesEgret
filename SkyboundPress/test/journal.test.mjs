@@ -28,3 +28,17 @@ test('old route records keep their seals, a ghost must belong to the current map
  assert.equal(records[0].revision,s.course.revision);
  assert.equal(records[0].previousBest,5);
 });
+test('a faster run can replace the ghost without erasing the most lines printed in one visit',()=>{
+ const disk=createMemorySaveStorage(),save=openSave(disk),s=ride(0,1);
+ s.verses=3;
+ save.update(d=>bindResult(d,s,[1,2,3]));
+ s.verses=1;s.clock-=1;
+ save.update(d=>bindResult(d,s,[4,5,6]));
+ const data=openSave(disk).data,r=data.records[0];
+ assert.equal(r.verses,3);
+ assert.deepEqual(r.trace,[4,5,6]);
+ r.verses=4;
+ assert.equal(saveShape.validate(data),false);
+ delete r.verses;
+ assert.equal(saveShape.validate(data),true);
+});

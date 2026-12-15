@@ -1,4 +1,4 @@
-import { POEMS } from '../i18n.mjs';
+import { POEMS, VERSES } from '../i18n.mjs';
 import { clock, ordinal } from './i18n.mjs';
 import { paper, ink, cinnabar, gilt, muted, board, box, gradient, stroke, dot, lozenge, sheet, cloud, emblem, polygon } from './woodcut.mjs';
 
@@ -95,6 +95,7 @@ function book(ui,vm) {
         label(item,record?clock(record.best):t('start'),tw/2+11,th*.7,tall?13:16,gilt,tw-43);
         for(let k=0;k<3;k++)lozenge(ornament,13+k*8,th*.71,3,record?.mask&(1<<k)?gilt:0x658a7e);
       }
+      for(let k=0;k<(record?.verses??0);k++)lozenge(ornament,13+8*k,13,3,gilt);
       if(record?.clean)lozenge(ornament,tw-13,13,4,gilt);
     }
   }
@@ -112,7 +113,7 @@ function pause(ui,vm) {
 function result(ui,vm) {
   const {w,tall,t,label,name,phrase,action}=ui;
   const s=vm.s,idx=s.course.index;
-  const width=Math.min(w-30,640),panel=modal(ui,t(idx===11?'win':'result'),width,588);
+  const width=Math.min(w-30,640),panel=modal(ui,t(idx===11?'win':'result'),width,645);
   const record=vm.records[idx],cx=width/2;
   label(panel,name(idx),cx,117,23,cinnabar,width-100,'center',true);
   const note=POEMS[idx];
@@ -137,10 +138,16 @@ function result(ui,vm) {
   const beads=t('beads')+'   '+(s.beads??0)+' / '+(s.course.beads?.length??0);
   const outcome=!s.falls&&!s.resumed?t('clear'):t('falls')+'   '+s.falls;
   label(panel,beads+'     ·     '+outcome,cx,407,17,cinnabar,width-85);
+  const spacing=tall?90:121;
+  label(panel,t('lines')+'   '+s.verses+' / 3',cx,434,16,muted,width-85);
+  for(let i=0;i<9;i++){
+    const x=cx+(Math.floor(i/3)-1)*spacing+(i%3-1)*24;
+    label(panel,VERSES[idx][i],x,464,21,s.glyphs&(1<<i)?ink:0xb89d70,23,'center',true);
+  }
   const bw=Math.min(354,width-86);
-  action(panel,cx-bw/2,438,bw,55,t(idx===11?'restart':'next'),idx===11?'start':'next',{primary:true});
-  action(panel,cx-bw/2,507,bw/2-6,47,t('replay'),'retry');
-  action(panel,cx+6,507,bw/2-6,47,t('home'),'home');
+  action(panel,cx-bw/2,495,bw,55,t(idx===11?'restart':'next'),idx===11?'start':'next',{primary:true});
+  action(panel,cx-bw/2,564,bw/2-6,47,t('replay'),'retry');
+  action(panel,cx+6,564,bw/2-6,47,t('home'),'home');
   const start=ui.enteredAt;
   return {update(v){
     if(v.settings.reducedMotion)return;

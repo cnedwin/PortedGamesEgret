@@ -1,4 +1,5 @@
-import {POEMS} from '../i18n.mjs';
+import {padX,padY,padRadius} from '../sim/pad.mjs';
+import {POEMS,VERSES} from '../i18n.mjs';
 import {clock,ordinal} from './i18n.mjs';
 import {box,gradient,dot,stroke,lozenge,polygon,ink,paper,cinnabar} from './woodcut.mjs';
 
@@ -181,6 +182,47 @@ function collection(ui,parent,compact,course) {
   };
 }
 
+// The nine positions are fixed. Highlight the approaching line, so a miss
+// never makes the next inkstone change letter under the player.
+function proof(ui,parent,course,compact){
+  const {group,label,counter}=ui;
+  const gap=compact?24:28;
+  const g=parent.graphics;
+  gradient(g,-196,0,200,0,[[0,dark,0],[.21,dark,.80],[1,ink,.80]]);
+  polygon(g,[-196,-9,-135,-17,1,-17,4,14,-84,16,-152,13,-187,8]);
+  const feather=group(parent,-135,-1);
+  for(let i=0;i<3;i++){
+    const x=i*4,y=i*6;
+    feather.graphics.beginFill(gold);
+    polygon(feather.graphics,[x-21,y-10,2,y-5,6,y+2,x-14,y-3]);
+  }
+  const count=counter(parent,-120,0,22,gold,0);
+  const slots=Array.from(VERSES[course.index]).map((ch,i)=>{
+    const tile=group(parent,(i%3-2)*gap-15);
+    const lit=group(tile);
+    dot(lit.graphics,0,0,gap*.48,gold);
+    label(lit,ch,0,0,gap*.68,ink,gap-4,'center',true);
+    const empty=label(tile,ch,0,0,gap*.68,paper,gap-4,'center',true).slot;
+    empty.alpha=.67;
+    return {tile,lit,empty};
+  });
+  const rows=course.wells.filter(w=>w.glyph).map(w=>course.tiles[w.tile].row);
+  let last=-1,line=0;
+  return s=>{
+    const next=s.row<=rows[2]+1?0:s.row<=rows[5]+1?1:2;
+    const key=s.glyphs+next*512+s.wings*2048;
+    if(key===last)return;
+    last=key;line=next;
+    count('×'+s.wings);feather.alpha=s.wings?1:.42;
+    for(let i=0;i<9;i++){
+      const a=slots[i];
+      a.tile.visible=Math.floor(i/3)===line;
+      a.lit.visible=!!(s.glyphs&(1<<i));a.empty.visible=!a.lit.visible;
+    }
+    ui.refresh();
+  };
+}
+
 export function hud(ui,vm) {
   const {w,h,tall,root,group,t,name,label,action,counter}=ui;
   const course=vm.s.course,idx=course.index,margin=tall?14:34,top=tall?10:15;
@@ -199,7 +241,8 @@ export function hud(ui,vm) {
   const collect=collection(ui,group(root,w-margin-(tall?65:75),top+23),tall,course);
   action(root,w-(tall?10:25)-54,top,54,54,'','pause',{icon:'pause'});
 
-  const toast=group(root,w-margin,top+76);
+  const print=proof(ui,group(root,w-margin,top+81),course,tall);
+  const toast=group(root,w-margin,top+122);
   gradient(toast.graphics,-210,0,210,0,[[0,dark,0],[.25,dark,.73],[.9,dark,.88],[1,ink,.7]]);
   polygon(toast.graphics,[-210,-11,-111,-17,-6,-16,0,-11,-3,13,-119,17,-202,12,-181,10]);
   lozenge(toast.graphics,-15,0,5,gold);
@@ -218,26 +261,39 @@ export function hud(ui,vm) {
   });
   const hint=label(help,t('hold'),guideW/2,25,19,silk,guideW-20);
   const trail=label(help,t('trail'),guideW/2,25,19,silk,guideW-20);
+  const letters=label(help,t('letters'),guideW/2,25,19,silk,guideW-20);
+  const again=label(help,t('again'),guideW/2,25,19,silk,guideW-20);
+  let feedback;
   if(vm.touch) {
-    const rad=tall?45:61;
-    const joy=group(root,w*.14,h*.84);
+    const rad=padRadius(tall);
+    const joy=group(root,w*padX,h*padY);
     dot(joy.graphics,0,0,rad,ink,.42);
     joy.graphics.lineStyle(2,paper,.83).drawCircle(0,0,rad).lineStyle(0);
-    dot(joy.graphics,0,0,rad*.42,paper,.77);
+    const thumb=group(joy);
+    dot(thumb.graphics,0,0,rad*.42,paper,.84);
     for(let i=0;i<4;i++) {
       const a=i*Math.PI/2,dx=Math.cos(a),dy=Math.sin(a),r=rad*.74;
       stroke(joy.graphics,[dx*r-dy*6,dy*r+dx*6,dx*(r+6),dy*(r+6),dx*r+dy*6,dy*r-dx*6],paper,2);
     }
-    const jump=group(root,w*.86,h*.84);
+    const jump=group(root,w*(1-padX),h*padY);
     dot(jump.graphics,0,0,rad,cinnabar,.78);
     jump.graphics.lineStyle(2,paper,.86).drawCircle(0,0,rad-3).lineStyle(0);
-    label(jump,t('jump'),0,0,22,paper,rad*1.6);
+    const halo=group(jump);
+    halo.graphics.lineStyle(3,gold).drawCircle(0,0,rad+3).lineStyle(0);
+    const button=label(jump,t('jump'),0,0,22,paper,rad*1.6);
+    feedback=({input,s})=>{
+      const scale=rad*.57/Math.max(1,Math.hypot(input.side,input.forward));
+      thumb.x=scale*input.side;thumb.y=-scale*input.forward;
+      jump.scaleX=jump.scaleY=input.held?.91:1;
+      halo.visible=s.wings>0&&!s.grounded&&!s.soaring;
+      button.set(t(halo.visible?'wing':'jump'));
+    };
   }
   let last='',since=0;
   return {update(state){
     const {s,mode,touch,time,settings}=state;
     timer(clock(s.clock));
-    track(s);speed(state);collect(state);
+    track(s);speed(state);collect(state);print(s);feedback?.(state);
     const notice=mode==='fall'?'fall':s.notice>0?s.noticeKey:'';
     if(notice!==last){
       last=notice;since=time;
@@ -246,9 +302,11 @@ export function hud(ui,vm) {
     toast.visible=!!notice;
     toast.x=w-margin+(settings.reducedMotion?0:12*unit(1-(time-since)*7)**2);
     const firstRun=idx===0&&!state.records?.[0]&&!s.resumed&&!s.falls;
-    trail.slot.visible=firstRun&&s.row>=2&&s.row<=4;
+    trail.slot.visible=firstRun&&s.row>=2&&s.row<4;
+    letters.slot.visible=firstRun&&s.row>=4&&s.row<8;
+    again.slot.visible=s.wings>0&&(notice==='verse'||firstRun&&s.row>=11&&s.row<=14);
     controls.visible=!touch&&!s.started;
     hint.slot.visible=!touch&&s.started&&s.row===1&&s.grounded;
-    help.visible=controls.visible||hint.slot.visible||trail.slot.visible;
+    help.visible=controls.visible||hint.slot.visible||trail.slot.visible||letters.slot.visible||again.slot.visible;
   }};
 }

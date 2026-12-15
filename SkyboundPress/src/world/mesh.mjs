@@ -32,10 +32,11 @@ export class Brush {
   colors = [];
   uvs = [];
   surface = 0;
-  vertex(p,c) {
+  vertex(p,c,uv) {
     const i = this.positions.length / 3;
     this.positions.push(p[0],p[1],p[2]);
-    this.uvs.push(this.surface*100+p[0]+.46*p[2],p[1]+p[2]*.16);
+    if(uv) this.uvs.push(this.surface*100+uv[0],uv[1]);
+    else this.uvs.push(this.surface*100+p[0]+.46*p[2],p[1]+p[2]*.16);
     const k = rgb(c);
     this.colors.push(k[0],k[1],k[2]);
     return i;
@@ -53,7 +54,7 @@ export class Brush {
     for (let j=0; j<=rows; j++) {
       for (let i=0; i<=cols; i++) {
         const p = sample(i/cols,j/rows,i,j);
-        const a = this.vertex(p[0],p[1]);
+        const a = this.vertex(p[0],p[1],p[2]);
         if (i && j) this.indices.push(a-cols-2,a-cols-1,a,a-cols-2,a,a-1);
       }
     }

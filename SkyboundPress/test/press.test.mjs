@@ -4,7 +4,7 @@ import '../vendor/node-register.mjs';
 import { TYPE, POEMS } from '../src/i18n.mjs';
 import { buildCourse } from '../src/sim/world.mjs';
 import { cuts } from '../src/press/cuts.mjs';
-const { platform, typeface, boat, escapement, sealCase, trailEdge, shard, folio } = await import('../src/press/die.mjs');
+const { platform, typeface, boat, escapement, sealCase, wingCase, trailEdge, shard, folio } = await import('../src/press/die.mjs');
 const { makeFolds } = await import('../src/press/fold.mjs');
 
 function verify(g) {
@@ -41,7 +41,7 @@ test('All mechanisms keep the playable surface flush and below the contact decal
       g.dispose();
     }
   }
-  for(const make of [boat,escapement,sealCase,trailEdge,shard,folio]){
+  for(const make of [boat,escapement,sealCase,wingCase,trailEdge,shard,folio]){
     const g=make();verify(g);g.dispose();
   }
 });

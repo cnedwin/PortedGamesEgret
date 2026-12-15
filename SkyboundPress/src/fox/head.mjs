@@ -51,11 +51,15 @@ export function coatMap() {
         const back=smooth(1.64,2.37,a), arc=Math.PI-a;
         const lay=y+.054*arc*arc-.006*fibre;
         const hair=Math.cos(arc*112+lay*15+4*Math.sin(10*lay+arc*3));
-        const glaze=back*(gauss(lay-1.095,.069)*(.58+.10*hair)+.51*gauss(lay-1.294,.037));
-        const rim=back*smooth(.987,.954,lay+.027*Math.cos(arc*7)+hair*.006);
-        red=mix(red+glaze*15,239,rim);
-        green=mix(green+glaze*41,193,rim);
-        blue=mix(blue+glaze*36,138,rim);
+        const glaze=back*(gauss(lay-1.095,.069)*(.64+.15*hair)+.59*gauss(lay-1.294,.037));
+        const rim=back*smooth(.99,.966,lay+.025*Math.cos(arc*7)+hair*.005);
+        // Paired guard hairs fall in scallops on either side of the part.
+        const lock=arc+.075*Math.sin((y-1.18)*13)+.01*fibre;
+        const strands=gauss(lock-.18,.041)+gauss(lock-.58,.055)+gauss(lock-.99,.062);
+        const sheen=back*gauss(y-1.19,.09)*strands*(.92+.08*hair);
+        red=mix(red+glaze*15+sheen*23,244,rim);
+        green=mix(green+glaze*41+sheen*52,211,rim);
+        blue=mix(blue+glaze*36+sheen*42,161,rim);
       }
       const under=1.032+.11*gauss(r,.092)+.041*gauss(a-1.13,.39)-.143*smooth(1.1,1.98,a)-.18*smooth(1.8,2.38,a);
       const mask=smooth(-.006,.006,under-y+fibre*.0021);
@@ -68,9 +72,13 @@ export function coatMap() {
       const u=(y-1.13)/.115;
       const drop=smooth(.0025,-.0025,r-.046*Math.sqrt(Math.max(0,1-(u*2-1)**2))*(1-.82*u))*(a<.35&&u>=0&&u<=1);
       red=mix(red,12,drop); green=mix(green,30,drop); blue=mix(blue,57,drop);
+      if(drop){
+        const glint=smooth(1.13,.73,Math.abs(u-.322)*5.8+r/.012);
+        red=mix(red,255,glint);green=mix(green,198,glint);blue=mix(blue,76,glint);
+      }
       const noise=fibre*.87+((Math.imul(i+width*j,2654435761)>>>28)-7.5)*.63;
       const offset=(j*width+i)*4;
-      data[offset]=Math.min(255,red+noise);
+      data[offset]=Math.max(0,Math.min(255,red+noise));
       data[offset+1]=Math.min(255,green+noise);
       data[offset+2]=Math.min(255,blue+noise);
       data[offset+3]=255;

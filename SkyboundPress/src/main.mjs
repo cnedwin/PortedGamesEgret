@@ -42,14 +42,17 @@ async function boot(){
  syncLanguage();
  const engine=await createEngine({host:createWorld3DHost(canvas)});
  const scope=engine.createScope();
- const renderer=scope.use(createWebGL2Renderer3D({canvas,antialias:true,toneMapping:'aces',onContextRestored:discardGhost}));
+ // On dense touch screens the world pass already draws above CSS
+ // resolution. Filter its edges once, before the crisp 2D overlay.
+ const touchAA=matchMedia('(pointer: coarse)').matches&&devicePixelRatio>=1.75;
+ const renderer=scope.use(createWebGL2Renderer3D({canvas,antialias:!touchAA,toneMapping:'aces',onContextRestored:discardGhost}));
  const scene=new Scene3D(),camera=createPerspectiveCamera3D({fov:55,near:.068,far:460});
  scene.addChild(camera);
  const scoreWork=createScore(scope).catch(e=>{status.warnings.push(e.message);return null;});
  const uiWork=createPressUI(canvas,dispatch,fail);
  const fox=createFox(),trail=createTrail(scene);
  scene.addChild(fox.root);
- let s,world,press,shade,trace=[],time=0,cover=1,cx=0,cy=0,lead=0,drift=0,yaw=Math.PI,resetCamera=false,stampAge=1;
+ let s,world,press,shade,trace=[],time=0,cover=1,cx=0,cy=0,lift=0,lead=0,drift=0,yaw=Math.PI,resetCamera=false,stampAge=1;
  let mode='title',previous='title',waitForRelease=false;
  let score,ui,heldAt,lastFrame=0;
  const controls=createControls(()=>mode,key=>{
@@ -57,14 +60,14 @@ async function boot(){
   else if(key==='reset'&&(mode==='play'||mode==='fall'))dispatch('reset');
   else if(key==='reset'&&mode==='result')dispatch('retry');
   else if(!live())ui?.command(key);
- },()=>{if(live())dispatch('pause');});
+ },()=>{if(live())dispatch('pause');},()=>ui.pad());
  function live(){return mode==='play'||mode==='fall';}
  function load(index,q=null,rebuild=false){
   const old=s?.course,course=old?.index===index?old:buildCourse(index);
   s=(q&&resume(course,q))||createRun(course);
   s.resumed=!!q;s.stamp=0;
   if(old?.chapter!==course.chapter||rebuild){
-   world?.dispose();world=createWorld(scene,renderer,{chapter:course.chapter,reduced:opt.reducedMotion});
+   world?.dispose();world=createWorld(scene,renderer,{touchAA,chapter:course.chapter,reduced:opt.reducedMotion});
   }
   if(old!==course||rebuild){
    press?.dispose();press=createPress(scene,course,{reduced:opt.reducedMotion});
@@ -110,7 +113,7 @@ async function boot(){
    if(value==='language'){opt.language=opt.language==='zh'?'en':'zh';syncLanguage();}
    else opt[value]=!opt[value];
    if(value==='reducedMotion'){
-    world.dispose();world=createWorld(scene,renderer,{chapter:s.course.chapter,reduced:opt.reducedMotion});
+    world.dispose();world=createWorld(scene,renderer,{touchAA,chapter:s.course.chapter,reduced:opt.reducedMotion});
     press.dispose();press=createPress(scene,s.course,{reduced:opt.reducedMotion});
    }
    save.save();
@@ -119,6 +122,7 @@ async function boot(){
    if(mode==='pause'||live())snapshot();
    mode='title';load(0);cover=1;stampAge=1;
   }
+  score?.sync(mode,opt);
  }
  // Prepare at the title, on finishing a first run, or after re-enabling
  // the option. Never let a replay draw while its transparent programs link.
@@ -177,17 +181,24 @@ async function boot(){
   const result=mode==='result'||(mode==='book'&&previous==='result');
   const title=mode==='title'||(mode==='book'&&previous==='title')||(mode==='settings'&&previous==='title');
   if(title)cover=1;else if(result)cover=Math.min(1,cover+step*1.2);
-  else cover=Math.max(0,cover-step*1.63);
+  else cover=Math.max(0,cover-step*2.15);
   stampAge+=step;
   s.stamp=stampAge<.39?Math.sin(Math.PI*stampAge/.39):0;
   const f=cap(s.carry/DT,0,1);
   const x=mix(s.px,s.x,f),y=mix(s.py,s.y,f),z=mix(s.pz,s.z,f);
   const t=ease(cover),slope=opt.comfort?.45:1;
-  const next=s.tiles[s.course.rows[Math.min(s.row+1,s.course.rows.length-1)][0]];
+  const nextRow=s.course.rows[Math.min(s.row+1,s.course.rows.length-1)];
+  const next=s.tiles[s.x>0?nextRow.at(-1):nextRow[0]];
   const ground=mix(s.safeY,next.y,.22);
-  if(resetCamera){cx=x;cy=ground;lead=drift=0;resetCamera=false;}
+  if(resetCamera){cx=x;cy=ground;lift=lead=drift=0;resetCamera=false;}
   cx=mix(cx,x,1-Math.exp(-step*9));
   cy=mix(cy,ground,1-Math.exp(-step*(opt.comfort?3.2:5.2)));
+  // Keep the tips of the ears inside the frame on a wing jump. Leave
+  // ordinary hops anchored to the road, ease out during the descent.
+  const rise=Math.max(0,y-cy-1.39);
+  const follow=rise*rise/(rise+.25)*.84;
+  lift=mix(lift,follow,1-Math.exp(-step*(follow>lift?16:9)));
+  const eye=cy+lift;
   const motion=opt.reducedMotion?0:slope;
   const reach=Math.min(1,s.speed/10)*motion;
   const stride=motion*(s.draft>0||s.wind>0?1:0);
@@ -197,8 +208,8 @@ async function boot(){
   const dx=portrait?0:(result?-1.59:-.97)*cap(innerWidth/innerHeight/1.78,.82,1.7);
   const b=opt.reducedMotion?0:Math.sin(time*.48)*.045;
   const fx=title||result?x:mix(cx,x,.36);
-  camera.setPosition(mix(fx,x+dx+.51,t),mix(cy+(portrait?4.8:3.32)+reach*.16+drift*.07,y+(portrait?1.65:1.38)+b,t),z+mix((portrait?6.64:4.18)+reach*.11+drift*.22,portrait?3.25:result?2.81:2.58,t));
-  camera.lookAt(mix(fx+lead,x+dx,t),mix(cy+.59,y+(portrait?1.27:.86)+b,t),z+mix(-3.6-reach*.32,0,t));
+  camera.setPosition(mix(fx,x+dx+.51,t),mix(eye+(portrait?4.8:3.32)+reach*.16+drift*.07,y+(portrait?1.65:1.38)+b,t),z+mix((portrait?6.64:4.18)+reach*.11+drift*.22,portrait?3.25:result?2.81:2.58,t));
+  camera.lookAt(mix(fx+lead,x+dx,t),mix(eye+.59,y+(portrait?1.27:.86)+b,t),z+mix(-3.6-reach*.32,0,t));
   const direction=s.speed>.45?Math.atan2(-s.vx,-s.vz):0;
   const target=cover>.62?Math.PI+(result?-.21:.14):direction;
   yaw+=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))*(1-Math.exp(-step*17));
@@ -206,14 +217,14 @@ async function boot(){
   fox.root.setPosition(x,y,z).setRotation(0,yaw,0);
   fox.update(step,{...s,mode,time,reduced:opt.reducedMotion});
   ghost(x,y,z,step);
-  world.update(step,{time,x,y,z,mode,course:s.course});
+  world.update(step,{time,x,y,z,mode,cover:t,course:s.course});
   const view={...s,x,y,z,mode,time};
   press.update(step,view);
   trail.update(view,!title&&!result,opt.reducedMotion||opt.comfort);
-  if(profile&&heldAt!==undefined&&s.events.includes('jump')){
+  if(profile&&heldAt!==undefined&&(s.events.includes('jump')||s.events.includes('soar'))){
    status.input.push(performance.now()-heldAt);heldAt=undefined;
   }
-  ui.update({mode,s,settings:opt,records:data.records,unlocked:unlocked(data),canContinue:!!data.checkpoint,time,touch:controls.touch,warning:saveWarning});
+  ui.update({mode,s,input,settings:opt,records:data.records,unlocked:unlocked(data),canContinue:!!data.checkpoint,time,touch:controls.touch,warning:saveWarning});
   if(profile&&lastFrame&&live()&&status.delta.length<40000)status.delta.push(now-lastFrame);
   lastFrame=now;
   if(++status.frames===2){status.loaded=performance.now();status.ready=true;label.remove();}
@@ -221,6 +232,7 @@ async function boot(){
  load(0);
  const record=data.records[data.checkpoint?.index??0];
  [ui,score]=await Promise.all([uiWork,scoreWork,warmGhost(record?.revision===s.course.revision?record.trace:null)]);
+ score?.sync(mode,opt);
  createWorld3DView(engine,scope,{scene,camera,renderer,maxPixelRatio:1.75,onUpdate:frame,onError:fail});
  globalThis.egretGame={status,get mode(){return mode;},get screen(){return mode;},get ready(){return status.ready;},
   get game(){return s;},get info(){return renderer.info;},get progress(){return data;},ui};

@@ -5,7 +5,7 @@ import {
   Object3D, InstancedMesh3D, Mesh3D, createStandardMaterial3D,
   createUnlitMaterial3D, createCustomShader3D, disposeSubtree3D, quatFromEuler
 } from '@egret/engine/world3d';
-import { platform, typeface, sealCase, markPlane, linear, boat, escapement } from './press/die.mjs';
+import { platform, typeface, sealCase, wingCase, markPlane, linear, boat, escapement } from './press/die.mjs';
 import { plates, stain, dryBrush } from './press/grain.mjs';
 import { compose, sortMesh, drawCells, cellAt, stepCells } from './press/composition.mjs';
 import { makeFolds } from './press/fold.mjs';
@@ -61,7 +61,7 @@ function powder(root,batch,reduced,plane,layouts){
   let printing=false, next=0, oldId=-1, lastZ=0, oldTime=-1, wasDown=false, hit=-1, age=1, dx=0,dz=0;
   function burst(x,y,z,kind) {
     const gilded=kind==='seal'||kind==='perfect';
-    const count=reduced?3:gilded?25:12;
+    const count=reduced?2:gilded?9:5;
     for(let j=0;j<count;j++){
       const a=Math.PI*2*(j+.4*rng())/count;
       const speed=(gilded?2.45:1.68)*(.58+.65*rng());
@@ -165,7 +165,9 @@ export function createPress(scene,course,{reduced=false}={}) {
     if(layouts[t.id])for(const cell of layouts[t.id])letter(cell.glyph);
     letter(t.glyph);
     if(t.stamp)letter(t.stamp);
+    if(t.well?.glyph)letter(t.well.glyph);
   }
+  const wings=batch('Winged type',wingCase(),createUnlitMaterial3D({vertexColors:true,side:'double'}),9);
   const cases=batch('Floating seal',sealCase(),board,tiles.length);
   const ferry=chapter===1 ? batch('Lantern boat',boat(),board) : null;
   const dial=chapter===2 ? batch('Escapement',escapement(),board) : null;
@@ -206,6 +208,14 @@ export function createPress(scene,course,{reduced=false}={}) {
       if(!layout){
         const width=Math.min(w*.55,d*.489);
         place(letters.get(t.glyph),x,y,z,width,1,Math.min(width*1.18,d*.62),tint);
+      }
+      const well=t.well;
+      if(well?.glyph&&ahead<37&&ahead> -4&&!(state.glyphs&(1<<well.slot))){
+        const bob=time*3.4+well.id;
+        const height=y+2.28+.085*Math.sin(bob);
+        quatFromEuler(rotation,1.29,0,.085*Math.cos(bob));
+        place(wings,x+well.x,height,z+well.z,1,1,1,undefined,rotation);
+        place(letters.get(well.glyph),x+well.x,height,z+well.z,.78,1,.78,gold,rotation);
       }
       if(!t.stamp)continue;
       if(t.taken) {
