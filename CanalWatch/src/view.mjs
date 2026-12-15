@@ -308,7 +308,7 @@ const MECHANISM_ART = {
  * Place stable anchors from simulation state. Legs, oars, machinery and transient reactions
  * move in the visual layers only.
  */
-export function createView(game, { sound, parent = game.world }) {
+export function createView(game, { sound, parent = game.world, current = () => null }) {
   // Layers, back to front, so a tower built late is still behind the raiders and the shots.
   const reach = game.sprite(undefined, parent), landing = game.sprite(undefined, parent),
     layers = { gates: game.sprite(undefined, parent), towers: game.sprite(undefined, parent), status: game.sprite(undefined, parent), raiders: game.sprite(undefined, parent),
@@ -398,7 +398,7 @@ export function createView(game, { sound, parent = game.world }) {
         return;
       }
       const spec = TOWERS[kind].levels[Math.min(level, 2)],
-        [x, y] = PLOTS[plot],
+        [x, y] = (current()?.plots ?? PLOTS)[plot],
         radius = spec.range;
       const key = `${plot}:${kind}:${level}`;
       if (key !== reachKey) {
@@ -510,7 +510,7 @@ export function createView(game, { sound, parent = game.world }) {
           return event.splash && (event.x - raider.x) ** 2 + (event.y - raider.y) ** 2 <= reach ** 2;
         })) entry.hitAt = time;
         entry.hp = raider.hp;
-        poseRaider(entry, raider, time, dt, WAYS[raider.way].length, reducedMotion);
+        poseRaider(entry, raider, time, dt, (world.ways ?? WAYS)[raider.way].length, reducedMotion);
         entry.slow.visible = raider.slow > 0;
         entry.slow.x = raider.x;
         entry.slow.y = raider.y;
@@ -563,6 +563,10 @@ export function createView(game, { sound, parent = game.world }) {
         const entry = gates[index];
         const status = gate.shutLeft > 0 ? 'closed' : gate.cooldownLeft > 0 ? 'cooling' : 'ready';
         if (status !== entry.status) {
+          const p = (world.ways ?? WAYS).water.at(gate.at);
+          entry.anchor.x = p.x;
+          entry.anchor.y = p.y;
+          entry.anchor.rotation = p.angle * 180 / Math.PI;
           entry.status = status;
           drawGateMarker(entry.marker.graphics, status);
           entry.anchor.visible = true;

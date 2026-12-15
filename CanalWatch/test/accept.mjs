@@ -22,7 +22,7 @@ const see = (page, name) => wait(page, name => Boolean(window.canalWatch.ui.poin
 const waitView = (page, name) => wait(page, name => !!window.canalWatch.ui.view(name), name);
 
 async function open(options = {}, lang = 'zh') {
-  const page = await openPage(browser, `${server.url}${path}/?seed=1&lang=${lang}`, options);
+  const page = await openPage(browser, `${server.url}${path}/?seed=1&view=2d&lang=${lang}`, options);
   pages.push(page);
   await wait(page, () => window.canalWatch?.ready && window.canalWatch.screen === 'title');
   await frame(page);
@@ -86,7 +86,7 @@ async function layoutCheck(page, mode) {
 async function titleTargets(page, mode) {
   const smallest = await state(page, () => {
     const w = window.canalWatch, screen = w.game.screen, box = w.game.canvas.getBoundingClientRect();
-    const names = ['start-normal','start-hard','intercept','help','setting-sound','setting-music','setting-reducedMotion','setting-language'];
+    const names = ['campaign','campaignBook','training','help','settings','setting-language'];
     return Math.min(...names.map(name => {
       const n = w.semantics.publish().nodes.find(n => n.id.endsWith(':' + name) && !n.hidden && !n.inert);
       return n ? Math.min(n.bounds.width * box.width / screen.width, n.bounds.height * box.height / screen.height) : 0;
@@ -100,20 +100,23 @@ async function desktop() {
   await page.waitForTimeout(600);
   await shot(page, 'title', true);
   await titleTargets(page, 'desktop');
-  await focusCheck(page, 'title', 'start-normal', 'title opens with the first difficulty focused in Egret and browser semantics');
-  check(/寻常/.test(await nodeName(page, 'start-normal')), 'title difficulty has its Chinese accessible name');
+  await focusCheck(page, 'title', 'campaign', 'title opens with the current chapter focused in Egret and browser semantics');
+  check(/入.*汴/.test(await nodeName(page, 'campaign')), 'title campaign has its Chinese accessible name');
   check(await state(page, () => !document.querySelector('#bar,#plots,#picker,#title,#menu,#end')), 'legacy interactive DOM controls are absent');
 
   // The settings on the title, by Tab and Space: the sound goes off and is saved.
-  await tabTo(page, 'setting-sound');
+  await tabTo(page, 'settings');
+  await key(page,'Enter');await waitView(page,'panel');
+  await tabTo(page,'setting-sound');
   await key(page, 'Space');
   check(await state(page, () => !window.canalWatch.app.save.data.settings.sound), 'Tab and Space reach the sound switch and turn it off, and it is saved');
   check(await focus(page) === 'setting-sound' && /关/.test(await nodeName(page, 'setting-sound')), 'the switch keeps native focus and says it is off');
   await tabTo(page, 'setting-language');
   await key(page, 'Enter');
   await wait(page, () => document.documentElement.lang === 'en');
+  await key(page,'Escape');
   const english = await names(page, 'button');
-  check(!/[\u3400-\u9fff]/.test(english.replace('中文', '')) && /Normal/.test(english), 'all visible native buttons are in English');
+  check(!/[\u3400-\u9fff]/.test(english.replace('中文', '')) && /Guard the canal/.test(english), 'all visible native buttons are in English');
   check(await state(page, () => window.canalWatch.app.save.data.settings.language === 'en'), 'the language is saved');
   await shot(page, 'desktop-title-en');
 
@@ -121,12 +124,14 @@ async function desktop() {
   await key(page, 'Enter');
   await waitView(page, 'help');
   await focusCheck(page, 'help', 'close-help', 'help is modal with native initial focus');
-  check(/Towpath|towpath/.test(await names(page)) && /6 seconds/.test(await names(page)), 'help contains the complete original rules');
+  const helpText=(await names(page)).replaceAll('|',' ');
+  check(/towpath/i.test(helpText) && /6 seconds/.test(helpText), 'help explains the classic six-second sluices and the towpath');
   await key(page, 'Escape');
   await wait(page, () => !window.canalWatch.ui.view('help'));
   check(await focus(page) === 'help', 'Escape dismisses the help modal and restores focus');
 
   // A game: back to the first difficulty, Enter starts it, and plot six has the focus.
+  await tabTo(page,'training',true);await key(page,'Enter');await waitView(page,'panel');
   await tabTo(page, 'start-normal', true);
   await key(page, 'Enter');
   await screen(page, 'play');
@@ -205,7 +210,8 @@ async function desktop() {
   check(await state(page, () => JSON.parse(localStorage.getItem('canal-watch')).data.best.normal) === 3, 'three stars are kept for normal');
   await key(page, 'Tab'); await key(page, 'Enter');
   await screen(page, 'title');
-  check(/Best ★★★/.test(await names(page)), 'the title shows the best stars for normal');
+  await activate(page,'training');
+  check(/Normal.*★★★/.test(await names(page)), 'the classic menu shows the best stars for normal');
 
   // A broken save: the game starts again and says so, without an error.
   await state(page, () => localStorage.setItem('canal-watch', '{broken'));
@@ -219,6 +225,7 @@ async function portrait() {
   const page = await open({ width: 390, height: 844, touch: true }, 'en');
   await shot(page, 'portrait-title');
   await titleTargets(page, 'portrait');
+  await activate(page,'training',true);
   await activate(page, 'start-normal', true);
   await screen(page, 'play').catch(error => { throw Error(`English portrait start-normal did not activate: ${error.message}`); });
   await layoutCheck(page, 'portrait');
@@ -266,6 +273,7 @@ async function wide() {
   const page = await open({ width: 844, height: 390, touch: true });
   await shot(page, 'wide-title');
   await titleTargets(page, 'wide');
+  await activate(page,'training',true);
   await activate(page, 'intercept', true);
   await wait(page, () => window.canalWatch.screen === 'play' && window.canalWatch.app.world.mode === 'intercept');
   await layoutCheck(page, 'wide');

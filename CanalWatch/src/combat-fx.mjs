@@ -159,7 +159,7 @@ export function createCombatEffects(game, { sound, layers }) {
   }
 
   function show(world, events) {
-    const now = world.time;
+    const now = world.time, ways = world.ways ?? WAYS;
     advance(now);
     if (!events.length) return;
     let bursts = 0, shots = 0;
@@ -187,7 +187,7 @@ export function createCombatEffects(game, { sound, layers }) {
         case 'hit': {
           const target = event.id === undefined ? undefined : world.raiders.find(raider => raider.id === event.id);
           const kind = target?.kind ?? events.find(hit => hit.type === 'kill' && hit.id === event.id)?.kind;
-          const water = kind ? RAIDERS[kind].way === 'water' : WAYS.water.nearest(event.x, event.y).distance <= WIDTH.water / 2;
+          const water = kind ? RAIDERS[kind].way === 'water' : ways.water.nearest(event.x, event.y).distance <= WIDTH.water / 2;
           const style = event.tower === 'fire' ? 'fire' : event.splash ? (water ? 'splash' : 'stone') : kind === 'shield' ? 'shield' : water ? 'splash' : 'arrow';
           const size = event.splash ? Math.min(event.splash / 18, 3.4) : style === 'fire' ? 1.18 : 1;
           stamp(style, now, event.x, event.y, size, event.splash ? .68 : .42);
@@ -218,13 +218,13 @@ export function createCombatEffects(game, { sound, layers }) {
           cue('gong');
           break;
         case 'gate': {
-          const point = WAYS.water.at(GATES[event.gate].at);
+          const point = ways.water.at((world.gates ?? GATES)[event.gate].at);
           stamp('gate', now, point.x, point.y, 1.65, .63, point.angle * 180 / Math.PI);
           if (event.open) cue('gate-open', undefined, true);
           break;
         }
         case 'leak': {
-          const end = WAYS[RAIDERS[event.kind].way].at(WAYS[RAIDERS[event.kind].way].length - 55);
+          const end = ways[RAIDERS[event.kind].way].at(ways[RAIDERS[event.kind].way].length - 55);
           stamp('alarm', now, end.x, end.y, 2, .67);
           if (!game.reducedMotion) game.shake(3, .17);
           cue('leak', undefined, true);
