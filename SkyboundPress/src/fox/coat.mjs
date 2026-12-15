@@ -10,9 +10,11 @@ function plume(fur,j) {
   fur.sweep(t=>chain(j.tail,t),brush,(a,t)=>{
     const q=t+.036*Math.cos(a*3+2*t)+.018*Math.sin(a*7);
     const ring=smooth(.27,.295,q)*smooth(.398,.359,q)+smooth(.51,.54,q)*smooth(.61,.582,q);
-    const body=tint(0x18385f,0x5da7b6,.94*t+.16*Math.cos(2*a)+.046*Math.sin(a*9+t*3));
+    const strand=Math.cos(11*a+t*3);
+    const body=tint(0x163358,0x60adb9,.94*t+.16*Math.cos(2*a)+.065*strand);
     const ink=tint(body,dark,ring);
-    return tint(ink,tint(0xc47e43,pale,smooth(.647,.86,q)),smooth(.641,.684,q));
+    const tip=tint(0xbc6536,0xffefc7,smooth(.641,.84,q+.014*strand));
+    return mul(tint(ink,tip,smooth(.635,.686,q+.017*strand)),.98+.035*strand);
   },24,49);
 }
 
@@ -35,7 +37,10 @@ function costume({fur,metal},j) {
   const shawl=[[0,.699,0,.125,.101],[0,.732,0,.214,.158],[0,.762,0,.235,.168],
     [0,.785,0,.234,.162],[0,.798,0,.213,.156],[0,.815,0,.22,.167],
     [0,.85,0,.188,.161],[0,.886,0,.117,.128],[0,.903,0,.051,.058]];
-  fur.loft(j.spine,shawl,(a,t)=>tint(wine,red,.26+.71*Math.sin(Math.PI*t)**2+.23*Math.sin(t*12.8)),40,20,
+  fur.loft(j.spine,shawl,(a,t)=>{
+    const silk=tint(wine,red,.26+.71*Math.sin(Math.PI*t)**2+.23*Math.sin(t*12.8));
+    return tint(silk,gold,t===.25?.71:0);
+  },40,20,
     (p,a,t)=>{p[1]+=.019*Math.sin(2*a+3*t)-.034*Math.max(0,Math.cos(a));});
   for(const s of [-1,1]) {
     fur.sweep(j.spine,[[0,.72,-.165,.018,.009],[s*.045,.679,-.162,.024,.009],
@@ -55,7 +60,12 @@ function cloak({silk,metal},j) {
   }
   silk.patch(40,28,(u,t)=>{
     const [p,w]=mantle(u*2-1,t), fold=Math.cos((u*2-1)*11);
-    return [p,mul(tint(wine,0xe31714,smooth(.014,.44,t)),.8+fold*.225-.19*t**7+.037*Math.sin(u*122)),w];
+    const ground=mul(tint(wine,0xe31714,smooth(.014,.44,t)),.8+fold*.225-.19*t**7+.037*Math.sin(u*122));
+    // A lapis centre and gold thread held in the moving cloth, underneath
+    // the raised metallic outline. Both follow the same four cape bones.
+    const d=Math.abs(u-.5)*8.65+Math.abs(t-.43)*4.74;
+    const inset=tint(ground,0x083b53,smooth(.97,.71,d));
+    return [p,tint(inset,0xffd774,smooth(.51,.31,d)),w];
   },{open:true});
   for(const v of [.86,.961]) {
     const d=v>.9?.018:.008;

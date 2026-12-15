@@ -140,3 +140,21 @@ test('The twelve routes align with their gates and keep the full-width corridor 
     assert.equal(renderer.postProcess.ssao,true);
   }
 });
+
+test('dense touch displays resolve the scene once and retain depth, glow and shadow detail',()=>{
+ const scene=new Scene3D();
+ const renderer={postProcess:{msaa:false,fxaa:false}};
+ for(const touchAA of [true,false]){
+  const world=createWorld(scene,renderer,{touchAA});
+  try{
+   const p=renderer.postProcess;
+   assert.equal(p.msaa,!touchAA);
+   assert.equal(p.fxaa,touchAA);
+   assert.equal(p.dof,true);
+   assert.equal(p.bloomLevels,4);
+   assert.equal(p.dofRadius,2.65);
+   assert.ok(world.root.children.some(n=>n.shadow?.mapSize===1536&&n.castShadow));
+  }finally{world.dispose();}
+  assert.equal(renderer.postProcess.fxaa,false);
+ }
+});

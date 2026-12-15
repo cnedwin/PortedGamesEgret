@@ -16,7 +16,7 @@ import { kite, flock, lanterns, cascade, wind } from './world/drift.mjs';
 const span=192;
 const wrapped=(z,player)=>z+Math.floor((player+31-z)/span)*span;
 
-export function createWorld(scene,renderer,{chapter=0,reduced=false}={}) {
+export function createWorld(scene,renderer,{chapter=0,reduced=false,touchAA=false}={}) {
   const root=new Object3D(), ch=chapter, night=ch===1, sky=weather[ch];
   root.name='Skybound Press · '+['开版','灯河','铜漏'][ch];
   scene.addChild(root);
@@ -26,8 +26,8 @@ export function createWorld(scene,renderer,{chapter=0,reduced=false}={}) {
   const post=renderer?.postProcess;
   const priorPost=post ? {...post} : null;
   if(post) Object.assign(post,{
-    enabled:true,msaa:true,fxaa:false,bloom:true,bloomThreshold:1.25,bloomIntensity:.135,bloomLevels:4,
-    dof:true,dofFocus:11,dofRange:13,dofRadius:3.7,ssao:false,
+    enabled:true,msaa:!touchAA,fxaa:touchAA,bloom:true,bloomThreshold:1.25,bloomIntensity:.135,bloomLevels:4,
+    dof:true,dofFocus:11,dofRange:13,dofRadius:2.65,ssao:false,
     contrast:1.032,saturation:1.045,vignette:.29,brightness:.95
   });
   const env=night ? createGradientCubeTexture3D([68,85,173],[248,170,116],[86,68,95],32)
@@ -124,18 +124,19 @@ export function createWorld(scene,renderer,{chapter=0,reduced=false}={}) {
   }
   for(let i=0;i<4;i++) {
     const bird=add(root,birds,flap,'Migrating egrets');
-    actors.push({bird,x:-12+roll()*17,y:5+roll()*3,z:-60-i*47,p:i*.95,flock:true});
+    const x=(i%2?-6:-25)+roll()*6;
+    actors.push({bird,x,y:7.38+roll()*1.9,z:-60-i*47,p:i*.95,flock:true});
   }
   if(lamp) for(let i=0;i<52;i++) {
     const bird=add(root,lamp,paper,'Sky lantern');
     actors.push({bird,x:(i%2?1:-1)*(10+roll()*22),y:-10+24*roll(),z:-roll()*span,p:roll()*6,lamp:true});
   }
   let active=true, clock=0;
-  function update(dt,{time,x=0,y=0,z=0,course}={}) {
+  function update(dt,{time,x=0,y=0,z=0,course,cover=0}={}) {
     if(!active) return;
     clock=time??clock+dt;
     const t=reduced?0:clock;
-    skyFrame(x,y,z,t);
+    skyFrame(x,y,z,t,cover);
     mistFrame(z,t);
     key.setPosition(x-19,y+19,z-16).lookAt(x,y,z-5);
     fill.setPosition(x+11,y+6,z+11).lookAt(x,y,z);
@@ -208,12 +209,12 @@ export function createWorld(scene,renderer,{chapter=0,reduced=false}={}) {
       bird.visible=at<z+(lamp?12:flock?-18:-4) && at>z-134;
       if(flock && bird.visible) bird.setScale(clamp((z-at-18)/16));
       if(!bird.visible) continue;
-      const dx=flock?Math.sin(.17*t+p)*11:Math.sin(a*.78)*1.35;
+      const dx=flock?Math.sin(.17*t+p)*8:Math.sin(a*.78)*1.35;
       // The string tightens and raises an approaching kite clear of the
       // high branch. It never crosses between the eye and a landing.
       const rise=lamp || flock ? 0 : clamp((26+at-z)/17);
       bird.setPosition(actor.x+dx,actor.y+Math.sin(a)*(lamp?2.4:.54)+rise*rise*8,at);
-      bird.setRotation(.16*Math.cos(a),flock?.45*Math.cos(a):.24*Math.sin(a),lamp?.14*Math.sin(a):.22*Math.sin(a*1.12)-.16);
+      bird.setRotation(.16*Math.cos(a),flock?.18*Math.cos(a):.24*Math.sin(a),lamp?.14*Math.sin(a):.22*Math.sin(a*1.12)-.16);
     }
   }
   update(0);

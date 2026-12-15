@@ -220,6 +220,25 @@ export function typeface(glyph) {
   return b.make();
 }
 
+// Gilded wing-shaped sorts hover above inkstones. A dark centre keeps
+// thin, raised strokes legible in both the morning mist and lantern light.
+export function wingCase(){
+  const b=new Joinery();
+  b.piece(0,0,.89,.89,.27,-.012,[
+    [.026,.047,0xffedaf],[.069,.073,0xf3a527],[.128,.057,0xaf5418]
+  ],'plain',0xffc14c,5);
+  b.piece(0,0,.84,.84,.24,0,[[.012,.006,0xffdf77]],'plain',0x16313a,5);
+  for(const dir of sides){
+    for(let i=0;i<3;i++){
+      const z=i*.14-.1,len=1.05-.14*i;
+      b.face([dir*.43,-.04,z],[dir*len,-.04,z-.25],[dir*(len-.14),-.04,z-.06],
+        [dir*.43,-.04,z+.10],0xfff2bf,'plain',0xfa9c24);
+    }
+    b.stud(0,-.016,dir*.46,.065);
+  }
+  return b.make();
+}
+
 export function sealCase(){
   const b=new Joinery();
   b.piece(0,0,.69,.69,.053,0,[

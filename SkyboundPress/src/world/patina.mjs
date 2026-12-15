@@ -36,8 +36,8 @@ vec4 customFragment(vec4 c,vec3 p,vec3 n,vec2 uv){
     f*=.75+.52*inkStain(xy)+.12*fleck;
   } else if(group<3.5) {
     float cuts=fract(q.y*5.7);
-    f*=.59+.18*broad-mip*.19*(1.-smoothstep(0.,.14,cuts));
-    tone=vec3(.83,.92,1.02);
+    f*=.66+.18*broad-mip*.23*(1.-smoothstep(0.,.14,cuts));
+    tone=vec3(.82,1.,.99);
   }
   c.rgb=c.rgb*f*tone;
   if(group<3.5){
@@ -51,8 +51,35 @@ vec4 customFragment(vec4 c,vec3 p,vec3 n,vec2 uv){
     c.rgb*=vec3(1.32,.98,.79);
     c.rgb+=vec3(.19,.056,.011);
   } else if(group<5.5){
-    c.rgb*=vec3(1.76,.95,.46);
-    c.rgb+=vec3(.58,.025,.002);
+    c.rgb*=vec3(1.36,.83,.69);
+    c.rgb+=vec3(.35,.025,.002);
+  } else if(group<6.5){
+    // Gold thread follows the silk, even where the lower hem twists.
+    vec2 edge=abs(q-.5)*vec2(1.,4.7);
+    float hem=min(.5-edge.x,2.35-edge.y);
+    float line=min(abs(hem-.044),abs(hem-.105)*1.8);
+    vec2 diamond=abs(q-vec2(.5,.38))*vec2(1.,5.);
+    float outline=diamond.x+diamond.y*.68;
+    line=min(line,abs(outline-.314));
+    line=min(line,abs(length(diamond)-.163));
+    line=min(line,abs(diamond.x+diamond.y-.091)*.67);
+    vec2 tail=abs(q-vec2(.5,.65))*vec2(1.,4.);
+    line=min(line,abs(tail.x+tail.y*.14-.075)*1.4);
+    float blur=clamp(length(fwidth(q))*.55,.012,.086);
+    float thread=(1.-smoothstep(.005,.02+blur,line))*min(1.,.033/blur);
+    c.rgb+=vec3(.034,.006,.003);
+    c.rgb=mix(c.rgb,vec3(.82,.39,.092)*f,thread*.82);
+  } else {
+    // Graded paper glow, open fretwork above and an inlaid sill below.
+    vec2 a=abs(fract(q)-.5);
+    float variation=patinaHash(floor(q)+1.31);
+    float shade=smoothstep(.11,.51,a.y+.22*a.x);
+    float inset=max(a.x*.64,a.y);
+    float trim=1.-smoothstep(.012,.039,abs(inset-.272));
+    float lattice=smoothstep(.297,.321,a.y)*(1.-smoothstep(.015,.05,abs(a.x-.24)));
+    float edge=max(trim,lattice)*(1.-smoothstep(.09,.34,length(fwidth(q))));
+    c.rgb=c.rgb*vec3(1.46,1.07,.8)+vec3(.21,.063,.011);
+    c.rgb*=(.85+.35*variation)*(1.-.56*shade)*(1.-.84*edge);
   }
   float deep=1.-smoothstep(-19.,-6.,p.y);
   return vec4(mix(c.rgb,uCustom[0].rgb,deep*.41),c.a);
@@ -60,9 +87,9 @@ vec4 customFragment(vec4 c,vec3 p,vec3 n,vec2 uv){
 export function patina(mist) {
   return createCustomShader3D({key:'press-patina',glsl,uniforms:mist,
     glslVertex:`vec3 customVertex(vec3 world, vec3 local, vec3 n, vec2 uv, vec4 c){
-      if(uv.x>550.){
+      if(uv.x>550. && uv.x<650.){
         float t=uCustom[0].w;
-        float depth=clamp((7.8-local.y)/5.,0.,1.);
+        float depth=uv.y;
         world.z+=depth*(.34*sin(2.87*t+1.3*local.y+local.x)+.17*sin(4.6*t+2.7*local.y));
       }
       return world;

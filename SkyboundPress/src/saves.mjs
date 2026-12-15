@@ -20,6 +20,7 @@ export const saveShape = shapeOf(freshSave, {
   best: (value) => value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0),
   records: rows => Array.isArray(rows)&&rows.length===12&&rows.every(r=>r===null||(
     Number.isFinite(r.best)&&r.best>0&&Number.isInteger(r.mask)&&r.mask>=0&&r.mask<=7&&
+    (r.verses===undefined||Number.isInteger(r.verses)&&r.verses>=0&&r.verses<=3)&&
     Number.isInteger(r.peak)&&r.peak>=0&&typeof r.clean==='boolean'&&
     (!r.clean||Number.isFinite(r.cleanTime)&&r.cleanTime>0)&&
     Array.isArray(r.trace)&&r.trace.length<=7200&&r.trace.length%3===0&&
@@ -64,7 +65,7 @@ export function bindResult(d,s,trace){
   const win=!r||seconds<r.best;
   recordRound(d,seconds);
   d.records[i]={revision,previousBest:r?r.previousBest:old?.best,best:win?seconds:r.best,mask:s.stamps.reduce((m,v)=>m|1<<v,old?.mask??0),
-    peak:Math.max(r?.peak??0,s.peak),clean:clean||!!r?.clean,
+    verses:Math.max(old?.verses??0,s.verses),peak:Math.max(r?.peak??0,s.peak),clean:clean||!!r?.clean,
     cleanTime:clean?Math.min(seconds,r?.cleanTime??Infinity):r?.cleanTime??null,
     trace:win?trace:r.trace};
   d.checkpoint=null;

@@ -43,11 +43,20 @@ export function kite(ch) {
 }
 
 export function flock() {
-  const b=new Brush();
-  for(let i=0;i<9;i++) {
-    const x=i*1.52,y=Math.sin(i*.77)*1.24,z=2*Math.abs(i-4)-Math.cos(i);
+  const b=new Brush(), ink=0x172c42, down=0xe1d5bb;
+  for(let i=0;i<5;i++) {
+    const x=i*3.58,y=Math.sin(i*.77)*1.24,z=1.28*Math.abs(i-2)-.49*Math.cos(i);
+    // Long legs folded behind the bird and a short arched neck. The
+    // underside of each wing remains visible even at the top of its beat.
+    b.rod([x,y,z-.92],[x,y,z+.29],.028,ink,.16,5);
+    b.rod([x,y,z+.29],[x,y+.19,z+.52],.16,down,.079,5);
+    b.rod([x,y+.19,z+.52],[x,y+.13,z+.95],.085,ink,.01,4);
     for(const s of signs) {
-      b.sheet(5,1,(u,v)=>[[x+s*u*.73,y+.19*Math.sin(4*u+i*.31)+u*.23,z+v*.21*(1-u)+u*.45],0x345269]);
+      b.sheet(6,2,(u,v,j,k)=>{
+        const curve=.42*Math.sin(u*3.5)+.27*u;
+        return [[x+s*u*1.45,y+curve-v*.31*(1-u*u),z-u*.47+.39-v*.77*(1-u*u)],
+          j>=4 || k===2 ? ink : k===0 ? down : 0x809198];
+      });
     }
   }
   return b.finish();
@@ -74,9 +83,9 @@ export function wind(flock) {
     key:flock?'egret-wings':'swallow-tails',
     glslVertex:flock?`
       vec3 customVertex(vec3 worldPosition,vec3 p,vec3 n,vec2 uv,vec4 color){
-        float bird=floor(p.x/1.52+.5);
-        float lift=abs(p.x-bird*1.52);
-        worldPosition.y+=sin(uCustom[0].x*4.1+bird*1.71)*lift*.57;
+        float bird=floor(p.x/3.58+.5);
+        float lift=max(0.,abs(p.x-bird*3.58)-.16);
+        worldPosition.y+=sin(uCustom[0].x*3.14+bird*1.71-lift*.66)*lift*.66;
         return worldPosition;
       }`:`
       vec3 customVertex(vec3 worldPosition,vec3 p,vec3 n,vec2 uv,vec4 color){

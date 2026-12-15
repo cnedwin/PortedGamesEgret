@@ -8,6 +8,9 @@ const size=160;
 function atlas(ch) {
   const random=randomSource(927);
   const pixels=new Uint8Array(size*size*16);
+  const low=[[24,65,81],[45,43,91],[24,56,97]][ch];
+  const high=[[193,219,203],[216,151,168],[160,220,232]][ch];
+  const rim=[[255,224,170],[255,173,121],[235,247,255]][ch];
   const gradient=Float32Array.from({length:4096},()=>random()-.5);
   const noise=(x,y)=>{
     const i=Math.floor(x),j=Math.floor(y);
@@ -38,11 +41,17 @@ function atlas(ch) {
       const a=Math.min(size-3,Math.max(2,Math.round(x+n*9)));
       const b=Math.min(size-3,Math.max(2,Math.round(y+m*10)));
       const k=a+size*b,d=density[k];
+      // Offset towards the upper left, matching the low sun. Sample both
+      // the local relief and the broad shadow cast by the neighbouring lobe.
       const side=density[k+2*size-2]-density[k-2*size+2];
-      const shade=clamp(.112+.82*v-.53*side+.19*n-.134*d);
+      const shadow=density[Math.min(size-1,b+8)*size+Math.max(0,a-6)];
+      const shade=clamp(.21+.69*v-.56*side+.15*n-.087*d-.11*shadow);
+      const light=.63*clamp((d-shadow)*1.6)*clamp(.27+v-shadow*.59);
       const i=((offsetY+y)*size*2+offsetX+x)*4;
-      const low=[[19,64,77],[39,42,97],[23,55,104]][ch], high=[[169,199,188],[217,128,145],[154,213,235]][ch];
-      for(let j=0;j<3;j++) pixels[i+j]=low[j]+shade*(high[j]-low[j]);
+      for(let j=0;j<3;j++) {
+        const cloud=low[j]+shade*(high[j]-low[j]);
+        pixels[i+j]=cloud+(rim[j]-cloud)*light;
+      }
       pixels[i+3]=Math.round(226*clamp(1-Math.exp(-d*3.1))*
         clamp(14*Math.min(u,1-u,v,1-v)));
     }

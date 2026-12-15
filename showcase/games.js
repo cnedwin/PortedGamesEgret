@@ -7,12 +7,12 @@ export const GAMES = [
     id: 'skybound', folder: 'SkyboundPress', kind: '3d',
     scenes: [
       { zh: "卷首 · 小墨狸站在印坊的第一块活字上", en: "Opening page · The ink fox waits on the first block of type" },
-      { zh: "雨霁开版 · 跟着墨珠从右侧绕过砚台", en: "After the rain · Follow the ink beads to the right of the inkstone" },
-      { zh: "云上岔路 · 左边走山路，右边乘风滑翔", en: "Above the clouds · Take the hill path on the left or glide on the wind to the right" },
+      { zh: "雨霁开版 · 向左跃砚拾「春」，向右沿墨珠加速", en: "After the rain · Leap left for gold type or follow the beads on the right" },
+      { zh: "春雨落 · 空中再跳，墨翼从披风两侧展开", en: "Spring rain · Jump again in midair to unfurl ink wings" },
     ],
     zh: "云上活字局", en: "Skybound Press",
     genre: { zh: "平台跳跃", en: "Platform adventure" },
-    summary: { zh: "带小墨狸跃过云海上的梨木活字。跟着墨珠绕过砚台，走山路或乘风滑翔，集齐三枚字印，印出一封短笺。", en: "Guide the ink fox across floating blocks of movable type. Follow the beads around inkstones, take the hill path or ride the wind, and collect three seals to print a letter." },
+    summary: { zh: "带小墨狸跑过云海上的梨木活字。绕砚收墨珠，六颗疾行。跃砚拾金字，三字成句，展翼再跳。穿过山风岔路，集齐朱印，印出一封短笺。", en: "Run across floating type with the ink fox. Skirt inkstones for a six-bead speed boost or leap over them to collect three gold letters and earn a midair jump. Find three red seals to print a letter." },
     features: [
       {
         title: { zh: "活字与落墨", en: "Movable type" },
@@ -30,13 +30,13 @@ export const GAMES = [
         source: 'src/trail.mjs',
       },
       {
-        title: { zh: "纸面上的计时与连印", en: "Timing the run" },
-        description: { zh: "白鹭的二维界面叠在三维印坊上。计时和连印共用预先生成的数字图集，暂停按钮响应悬停和按下操作。", en: "A 2D overlay sits above the 3D print shop. The timer and chain counter draw from one bitmap font, and the pause button responds to hover and press." },
-        source: 'src/ui/press-ui.mjs',
+        title: { zh: "计时与集句", en: "Printing a verse" },
+        description: { zh: "青金字盘随进度换句。拾满一句，空中再按跳跃就会展开墨翼。结算时，纸笺上会留下拾到的字。", en: "A new line appears as you run. Finish one and press jump again in the air to open your wings. The results page shows every character you found." },
+        source: 'src/ui/running.mjs',
       },
       {
         title: { zh: "脚步里的节拍", en: "Music in motion" },
-        description: { zh: "跑起来时木击声加入伴奏，连续踩中字心会添上翻纸声与弦乐。拾起一串墨珠，六声清磬依次升高。", en: "Wooden beats join the music as you run. A chain of centred landings adds paper rustles and strings. Pick up six beads to hear six ascending chimes." },
+        description: { zh: "三卷各有一支曲子。脚步随步幅落下，踩上折桥会听见纸响。成句时伴奏放轻，展翼时风声和弦音接上。", en: "Each volume has its own score. Steps follow your stride and folded bridges rustle. The music dips as you finish a verse, then wind and strings join your wing jump." },
         source: 'src/audio/score.mjs',
       },
     ],

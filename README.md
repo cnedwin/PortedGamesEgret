@@ -54,9 +54,9 @@ Play 27 Egret demos in your browser (13 2D, 14 3D). Each case study includes gam
 
 ### 云上活字局 · Skybound Press
 
-带小墨狸跃过云海上的梨木活字。跟着墨珠绕过砚台，走山路或乘风滑翔，集齐三枚字印，印出一封短笺。
+带小墨狸跑过云海上的梨木活字。绕砚收墨珠，六颗疾行。跃砚拾金字，三字成句，展翼再跳。穿过山风岔路，集齐朱印，印出一封短笺。
 
-Guide the ink fox across floating blocks of movable type. Follow the beads around inkstones, take the hill path or ride the wind, and collect three seals to print a letter.
+Run across floating type with the ink fox. Skirt inkstones for a six-bead speed boost or leap over them to collect three gold letters and earn a midair jump. Find three red seals to print a letter.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SkyboundPress/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/skybound) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/skybound) · [游戏指南 / Guide](SkyboundPress/README.md)
 

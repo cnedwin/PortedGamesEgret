@@ -2,10 +2,21 @@
 // ledger. The renderer only reads the few rows the runner can see ahead.
 import {
  Object3D,InstancedMesh3D,createStandardMaterial3D,createUnlitMaterial3D,
- Texture3D,disposeSubtree3D,quatFromEuler
+ Texture3D,createGeometry3D,disposeSubtree3D,quatFromEuler
 } from '@egret/engine/world3d';
 import {beadMesh,wellMesh} from './press/motifs.mjs';
 import {markPlane} from './press/die.mjs';
+import {createFlight} from './fox/flight.mjs';
+
+// The fold catches the light at a different angle on each side. Both
+// pickup glints and the flying gold leaf use this single four-face kite.
+function leaf(){
+ return createGeometry3D({
+  positions:[-1,0,0,0,0,-1,1,0,0,0,0,1,0,.03,0],
+  colors:[.52,.37,.28, 1,.97,.8, .8,.58,.36, 1,1,1, 1.4,1.22,1.12],
+  indices:[0,1,4,1,2,4,2,3,4,3,0,4]
+ });
+}
 
 function softness(){
  const n=64,data=new Uint8Array(n*n*4).fill(255);
@@ -16,12 +27,16 @@ function softness(){
  return new Texture3D({width:n,height:n,data},{mipmaps:true,wrapS:'clamp',wrapT:'clamp'});
 }
 
-const white=[2.1,1.76,.91],gold=[2.45,1.18,.12],shadow=[.042,.012,.018],mist=[.12,1.08,.88];
+const white=[2.1,1.76,.91],shadow=[.042,.012,.018],mist=[.12,1.08,.88];
 const q=[0,0,0,1],flat=[0,0,0,1],front=[0,0,0,1];
 quatFromEuler(front,1.11,0,0);
+const at=[0,0,0],scale3=[1,1,1];
 function place(pool,x,y,z,rot,sx,sy,sz,color){
+ if(pool.count===pool.capacity)return;
  const i=pool.count++;
- pool.setTransformAt(i,[x,y,z],rot,[sx,sy,sz]);
+ at[0]=x;at[1]=y;at[2]=z;
+ scale3[0]=sx;scale3[1]=sy;scale3[2]=sz;
+ pool.setTransformAt(i,at,rot,scale3);
  if(color)pool.setColorAt(i,...color);
 }
 export function createTrail(scene){
@@ -45,10 +60,15 @@ export function createTrail(scene){
   map:softness(),alphaMode:'blend',opacity:.61,depthWrite:false,side:'double'
  }),96,true);
  light.renderOrder=3;
- const flecks=batch('Gold inlay',plane,createUnlitMaterial3D({side:'double'}),112,true);
+ const flecks=batch('Gold inlay',leaf(),createUnlitMaterial3D({side:'double',vertexColors:true}),112,true);
+ const flight=createFlight(root,(x,y,z,size,length,angle,color)=>{
+  quatFromEuler(q,1.12,angle,.19*Math.sin(angle));
+  place(flecks,x,y,z,q,size,1,size*length,color);
+ });
  function update(s,show,reduced){
   root.visible=show;
-  if(!show)return;
+  if(!show){flight.reset();return;}
+  if(!reduced&&(s.mode==='pause'||s.mode==='settings'))return;
   for(const p of pools)p.count=0;
   const clock=reduced?0:s.time;
   for(let r=Math.max(0,s.row-2);r<Math.min(s.course.rows.length,s.row+8);r++){
@@ -66,17 +86,7 @@ export function createTrail(scene){
     }
     for(const p of t.drops){
      const x=t.x+p.x,y=t.y+p.y,z=t.z+p.z;
-     if(s.collected.has(p.id)){
-      if(!reduced&&s.beadPulse>0&&s.lastDrop===p.id){
-       const f=s.beadPulse,age=1-f;
-       for(let i=0;i<10;i++){
-        const theta=i*2.4,rad=.17+age*(.73+i*.042),size=.043*f;
-        quatFromEuler(q,1.19,0,theta);
-        place(flecks,x+Math.sin(theta)*rad,y+age+Math.cos(theta)*rad*.74,z-.6*age,q,size,1,size*1.67,i%2?gold:mist);
-       }
-      }
-      continue;
-     }
+     if(s.collected.has(p.id))continue;
      const phase=p.id*1.39+clock*3.4;
      const h=y+(reduced?0:.052*Math.cos(phase)),far=Math.min(1,Math.max(0,(s.z-z-4)/20));
      const k=1.48+far*.36;
@@ -91,15 +101,7 @@ export function createTrail(scene){
     }
    }
   }
-  if(!reduced&&s.started&&s.speed>7&&(s.draft>0||s.wind>0)){
-   const tail=Math.min(1,Math.max(s.wind,s.draft)*3);
-   for(let i=0;i<12;i++){
-    const u=(i*.618+clock*1.75)%1;
-    const dx=(i%2?1:-1)*(.62+.049*i);
-    const y=s.y+.18+(.43*i)%1.12;
-    place(flecks,s.x+dx,y,s.z-.86+u*3.08,flat,.012*tail*Math.sin(u*Math.PI),1,.16+u*.19,i%3?white:mist);
-   }
-  }
+  flight.update(s,reduced);
   for(const p of pools)p.visible=p.count>0;
  }
  return {update,dispose:()=>disposeSubtree3D(root)};

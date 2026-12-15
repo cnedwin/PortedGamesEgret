@@ -1,72 +1,185 @@
-import {SOUNDS,tone,RATE,createSound} from './sound.mjs';
-const tunes=[
- [0,2,4,7,9,12,14,16,19,21],
- [0,3,5,7,10,12,15,17,19,22],
- [0,2,5,7,9,12,14,17,19,21]
-];
-const phrases=[
- [3,-1,5,6,7,-1,5,-1,4,3,2,-1,1,-1,2,-1,3,5,6,-1,8,7,6,4,5,-1,3,-1,2,-1,0,-1],
- [4,3,-1,1,2,3,5,-1,7,-1,6,-1,3,4,2,-1,5,6,7,8,-1,7,5,3,1,3,-1,2,0,-1,-1,-1],
- [0,5,7,-1,6,4,3,-1,1,4,6,8,9,-1,-1,8,5,3,-1,1,2,4,6,-1,7,-1,4,3,0,-1,2,-1]
-];
-function breath(frequency,seconds,slope){
- const pcm=tone(frequency,seconds,{gain:.19,partials:[[1,.9],[2,.19],[3.015,.15]],decay:slope});
- for(let k=0;k<pcm.length;k++){
-  const p=k/RATE;
-  pcm[k]*=Math.min(1,p*15)*(1+.065*Math.sin(32*p))*Math.min(1,(seconds-p)*17);
- }
- return pcm;
+import { createSound } from './sound.mjs';
+import { books, pitch, playStep } from './arrangement.mjs';
+
+const beads = [4,5,6,8,7,9];
+const feet = [.94,1.06,.98,1.1,1,.91];
+const ahead = .11;
+
+export async function createScore(scope) {
+  return conduct(await createSound(scope));
 }
-Object.assign(SOUNDS,{
- string:()=>tone(330,1.15,{gain:.28,decay:5.2,partials:[[1,.94],[2.003,.34],[3.01,.26],[5.014,.095]]}),
- pipe:()=>breath(330,1.3,2.95),
- wood:()=>tone(178,.17,{gain:.32,decay:33,partials:[[1,.88],[2.57,.45],[3.52,.45]]}),
- chime:()=>tone(660,1.6,{gain:.21,decay:4.1,partials:[[1,.95],[2.02,.4],[3.94,.23]]}),
- paper:()=>{
-  const pcm=new Float32Array(Math.floor(RATE*.24));let seed=43,y=0;
-  for(let i=0;i<pcm.length;i++){
-   seed=Math.imul(seed,1664525)+1013904223|0;
-   y=y*.74+seed/2147483648*.24;pcm[i]=y*Math.exp(-i/RATE*24)*Math.min(1,i/90);
-  }return pcm;
- }
-});
-export async function createScore(scope){
- const synth=await createSound(scope);
- let beat=0,wait=0;
- return {
-  reset(){beat=0;wait=0;},
-  tap(opt){if(opt.sound)synth.play('tap',{volume:.32});},
-  frame(dt,s,opt){
-   const ch=s.course.chapter,root=[.89,.79,1][ch];
-   const ratio=i=>root*2**(tunes[ch][i]/12);
-   const sound=(id,volume,rate=1)=>synth.play(id,{volume,rate});
-   if(opt.music&&s.started&&s.mode==='play'&&(wait-=dt)<=0){
-    const n=phrases[ch][beat%32];
-    if(n>=0)sound(ch===2?'chime':'string',.54,ratio(n));
-    if(beat%8===0)sound('pipe',.68,ratio([3,1,4,0][beat/8%4]));
-    if(beat%4===0)sound('string',.68,ratio([0,2,3,1][beat/4%4])*.5);
-    if(beat%2===0&&s.speed>3)sound('wood',.31,beat%4?.88:.61);
-    if(s.combo>=3&&beat%4===3)sound('paper',.47,1.27);
-    if(s.combo>=5&&n>0)sound('string',.28,ratio(n-1)*.5);
-    beat++;wait+=30/[106,114,98][ch];
-   }
-   if(!opt.sound)return;
-   for(const name of s.events){
-    if(name==='bead')sound('chime',.46,ratio((s.beads-1)%6+2));
-    if(name==='draft'){sound('pipe',.46,ratio(6));sound('string',.42,ratio(8));}
-    if(name==='snag'){sound('wood',.91,.55);sound('paper',.83,.64);}
-    if(name==='fork')sound('string',.34,ratio(1));
-    if(name==='jump')sound('paper',.63,1.35);
-    if(name==='land'){
-     const k=s.tiles[s.standing]?.kind;
-     sound(k==='bridge'?'paper':k==='lift'?'chime':'wood',.68,ch===0?1:ch===1?.74:1.28);
-    }
-    if(name==='perfect')sound('string',.57,ratio((s.combo+2)%8));
-    if(name==='fall')sound('wood',.54,.38);
-    if(name==='wind'||name==='mountain')sound('pipe',.71,name==='wind'?1.65:.79);
-    if(name==='seal'||name==='checkpoint')sound('chime',.89,ratio(s.stamps.length+1));
-    if(name==='finish')sound('done',.91);
-   }
+
+// Keep the score clock separate from the simulation. The output can be locked,
+// suspended by the browser, or continue ticking during a visit to Settings.
+export function conduct(synth) {
+  let step, due, lastNote, duckUntil, stride, foot, airborne, glyphs;
+  let mode, music, sound, lastTap = -Infinity;
+  function stopMusic() {
+    synth.stop('music');
+    if (lastNote > synth.now) step--; // The next note was queued but not yet heard.
+    if (duckUntil) synth.duck(false);
+    due = lastNote = undefined;
+    duckUntil = 0;
   }
- };
+  function reset() {
+    stopMusic();
+    synth.stop('effects');
+    step = stride = foot = glyphs = 0;
+    airborne = false;
+  }
+  function sync(next, opt) {
+    if (music !== opt.music) {
+      music = opt.music;
+      synth.mute('music', !music);
+      if (!music) stopMusic();
+    }
+    if (sound !== opt.sound) {
+      sound = opt.sound;
+      synth.mute('effects', !sound);
+      synth.mute('ui', !sound);
+      if (!sound) synth.stop('effects');
+    }
+    if (mode !== next) {
+      if (mode === 'play' || mode === 'fall') {
+        if (next !== 'play') stopMusic();
+        if (next !== 'play' && next !== 'fall') synth.stop('effects');
+      }
+      mode = next;
+    }
+  }
+  function tap(opt) {
+    if (opt.sound && synth.ready && synth.now - lastTap > .045) {
+      lastTap = synth.now;
+      synth.play('ui', 'paw', .35, 1.79);
+    }
+  }
+
+  function effects(dt, s) {
+    const events = s.events, book = books[s.course.chapter];
+    const plate = s.tiles[s.standing] ?? s.tiles[s.course.rows[s.row][0]];
+    const pan = Math.max(-.38, Math.min(.38, s.x * .082));
+    const play = (id, level, rate = 1, side = pan, delay = 0) =>
+      synth.play('effects', id, level, rate, side, delay);
+    const mark = events.includes('verse') || events.includes('seal') ||
+      events.includes('checkpoint') || events.includes('finish');
+    if (mark && music && mode === 'play') {
+      if (!duckUntil) synth.duck(true);
+      duckUntil = synth.now + (events.includes('verse') ? .8 : .39);
+    }
+
+    // Subtle alternating contacts on causeways. Distance, not FPS, sets the cadence.
+    if (s.grounded && s.speed > 1.8 && mode === 'play' && !events.includes('land')) {
+      stride += dt * s.speed;
+      if (stride >= 2.16) {
+        stride %= 2.16;
+        const rate = feet[foot++ % feet.length] * 1.32;
+        play(plate.kind === 'bridge' ? 'jump' : 'paw', .115, rate, pan + (foot % 2 ? .1 : -.1));
+      }
+    } else stride = 0;
+
+    let bead = s.beads;
+    for (const event of events) if (event === 'bead') bead--;
+    for (const event of events) {
+      switch (event) {
+        case 'jump':
+          airborne = true;
+          play('jump', .5, feet[foot++ % feet.length] * (s.glide ? .78 : 1.06));
+          if (s.glide) play('wind', .36, 1.29, .35);
+          break;
+        case 'soar':
+          airborne = true;
+          play('page', .57, 1.32);
+          play('wind', .44, 1.73, pan, .034);
+          play('silk', .43, pitch(book, 8) / 440, pan, .072);
+          break;
+        case 'land': {
+          const force = mark ? .25 : airborne ? .58 : .37;
+          const rate = feet[foot++ % feet.length];
+          if (plate.kind === 'bridge') play('page', force * 1.31, rate);
+          else {
+            play('paw', force, rate * (plate.kind === 'lift' ? .83 : 1));
+            if (plate.kind === 'lift') play('bronze', .24, book.root / 660);
+          }
+          airborne = false;
+          break;
+        }
+        case 'perfect':
+          if (!mark && s.combo > 0) play('silk', .33, pitch(book, 3 + (s.combo - 1) % 4) / 440);
+          break;
+        case 'bead':
+          play('drop', .42, pitch(book, beads[bead++ % 6]) / 660);
+          break;
+        case 'draft':
+          play('wind', .49, 1.38);
+          play('silk', .42, pitch(book, 6) / 440, -.27, .066);
+          break;
+        case 'snag':
+          play('snag', .69);
+          break;
+        case 'fork':
+          play('paw', .32, .82, -.58);
+          play('paw', .32, 1.36, .58, .12);
+          break;
+        case 'mountain':
+          play('drum', .55, .76, -.38);
+          play('bass', .54, book.root / 293.664, -.26, .045);
+          break;
+        case 'wind':
+          play('wind', .73, .8, .43);
+          play('bamboo', .45, pitch(book, 6) / 440, .32, .055);
+          break;
+        case 'checkpoint':
+          play('stamp', .56, .8);
+          play('silk', .48, book.root / 440, 0, .07);
+          break;
+        case 'seal':
+          play('stamp', .65);
+          play('bronze', .6, pitch(book, 3 + s.stamps.length) / 660, 0, .068);
+          break;
+        case 'glyph': {
+          const slot = Math.max(0, 31 - Math.clz32(s.glyphs & ~glyphs)) % 3;
+          if (!mark) play('paw', .33, 1.48);
+          play('bronze', mark ? .27 : .48, pitch(book, 4 + slot * 2) / 660, pan, .028);
+          break;
+        }
+        case 'verse':
+          play('stamp', .56, 1.1);
+          play('verse', .7, book.root / 330, 0, .094);
+          break;
+        case 'fall':
+          play('fall', .63);
+          break;
+        case 'respawn':
+          airborne = false;
+          play('page', .4, .85);
+          break;
+        case 'finish':
+          play('stamp', .66, .91);
+          play('finish', .77, book.root / (book.root > 330 ? 440 : 220), 0, .11);
+          break;
+      }
+    }
+  }
+
+  function frame(dt, s, opt) {
+    sync(s.mode, opt);
+    if (!synth.ready) return;
+    const now = synth.now;
+    if (sound) effects(dt, s);
+    glyphs = s.glyphs;
+    if (!music || !s.started || mode !== 'play') return;
+    if (duckUntil && now >= duckUntil) {
+      synth.duck(false);
+      duckUntil = 0;
+    }
+    // Never dump missed beats on the first frame after a stall.
+    if (due === undefined || due < now - ahead) due = now;
+    if (due <= now + ahead) {
+      lastNote = due;
+      const delay = Math.max(0, due - now), level = books[s.course.chapter].level;
+      due += playStep((id, vol, rate, pan) => synth.play('music', id, vol * level, rate, pan, delay), step++, s);
+    }
+  }
+  reset();
+  return {reset, sync, tap, frame};
 }

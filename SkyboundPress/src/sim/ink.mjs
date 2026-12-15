@@ -1,3 +1,4 @@
+import {VERSES} from '../i18n.mjs';
 // Flat runs are deliberately interleaved with stepping stones. A seam belongs
 // to its receiving row. Keep both sides stationary, including their height.
 export function causeways(chapter,tier,last,forks){
@@ -66,6 +67,15 @@ export function inlay(course){
    }else bead(t,0,.69,front+1.2);
   }else if(t.row%2===0)bead(t,0,.76,.45);
  }
+ // Inkstones and their type never move relative to one another. Their
+ // slots survive a checkpoint retry, even after the wing has been spent.
+ const verse=VERSES[index];
+ [0,4,wells.length-3].forEach((first,line)=>{
+  for(let i=0;i<3;i++){
+   const slot=line*3+i;
+   Object.assign(wells[first+i],{slot,glyph:verse[slot]});
+  }
+ });
  return Object.assign(course,{beads,wells,revision:2});
 }
 
@@ -78,6 +88,12 @@ export function inkContact(s,note){
    if(!t.active||!t.visible)continue;
    const dx=s.x-t.x,dz=s.z-t.z,feet=s.y-t.y;
    const w=t.well;
+   if(w?.glyph&&!(s.glyphs&(1<<w.slot))&&feet>=.96&&feet<=2.62&&
+      Math.abs(dx-w.x)<.9&&Math.abs(dz-w.z)<.79){
+    s.glyphs|=1<<w.slot;s.events.push('glyph');
+    const line=7<<(w.slot-w.slot%3);
+    if((s.glyphs&line)===line){s.verses++;s.wings++;note(s,'verse',1.85);}
+   }
    if(w&&!s.spent.has(w.id)&&feet>=-.15&&feet<w.h-.05&&Math.abs(dx-w.x)<w.w*.5+.205&&Math.abs(dz-w.z)<w.d*.5+.16){
     s.spent.add(w.id);s.bump=w.id;s.bumpAge=0;s.combo=0;s.draft=0;s.sticky=.49;s.vz*=.56;note(s,'snag',.67);
    }

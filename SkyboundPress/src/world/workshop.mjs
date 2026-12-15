@@ -19,8 +19,8 @@ export function eaves(b,x,y,z,w,d,h,ch,detail) {
       const height=h*(Math.max(0,1-v)**1.74+lift);
       return [x+sign*(side?c:a), y+height+dy,z+sign*(side?-a:c)];
     };
-    const spans=side?14:24;
-    b.sheet(spans,5,(u,v,i)=>[place(u,v),tint(tile,(.7+.4*v)*(i%2?.89:1.15))]);
+    const spans=detail?(side?14:24):(side?8:14);
+    b.sheet(spans,detail?5:4,(u,v,i)=>[place(u,v),tint(tile,(.7+.4*v)*(i%2?.89:1.15))]);
     b.sheet(spans,1,(u,v)=>[place(u,1,-.22*v),mix(edge,shadow,v)]);
     if(detail) {
       // Clay tile cords and rolled ends under the copper drip edge.
@@ -60,6 +60,22 @@ function lamp(b,x,y,z,ch,s=1) {
   b.rod([x,y-.33*s,z],[x,y-.72*s,z],.03,oak,.055,5);
 }
 
+// At the smallest apparent size, the jambs are sub-pixel. Keep each run of
+// paper windows on one face, with a stable coordinate for each pane.
+export function windows(b,x,y,z,w,h,d,color,columns,rows=1) {
+  b.surface=7;
+  for(const s of signs) {
+    for(const side of [false,true]) {
+      const count=columns??Math.max(4,Math.round((side?d:w)*1.73));
+      b.sheet(1,1,(u,v)=>[
+        [x+s*w*(side?.5:u-.5),y+h*(v-.5),z+s*d*(side?.5-u:.5)],
+        color,[u*count,v*rows]
+      ]);
+    }
+  }
+  b.surface=0;
+}
+
 export function tower(b,x,y,z,w,d,n,ch,fine) {
   const curtain=ch===1 ? [2.45,.73,.16] : ch===2 ? [.42,1.1,1.22] : 0xc48c55;
   for(let l=0;l<n;l++) {
@@ -67,9 +83,7 @@ export function tower(b,x,y,z,w,d,n,ch,fine) {
     b.box(x,y,z,w+.8,.34,d+.8,shadow);
     b.box(x,y+.15,z,w+.7,.084,d+.7,brass);
     b.box(x,y+h*.46,z,w*.94,h*.91,d*.94,shadow);
-    b.surface=4;
-    b.box(x,y+h*.51,z,w*.96,h*.56,d*.96,curtain);
-    b.surface=0;
+    windows(b,x,y+h*.51,z,w*.96,h*.56,d*.96,curtain,fine?undefined:4);
     for(const side of signs) {
       for(const odd of [false,true]) {
         const span=odd?d:w, pos=odd?w:d;
@@ -92,9 +106,11 @@ export function tower(b,x,y,z,w,d,n,ch,fine) {
           lamp(b,x+s*(w*.5+.58),y+h-.84,z+t*(d*.5+.58),ch,ch===1?1.1:.78);
         }
       }
-      b.box(x,y+h*.73,z+d*.5+.09,w*.298,.69,.19,brass);
-      b.box(x,y+h*.73,z+d*.5+.135,w*.28,.56,.19,0x124658);
-      const mark=(px,py,dx,dy)=>b.box(x+px,y+h*.73+py,z+d*.5+.238,dx,dy,.03,ivory);
+      const door=w>15&&l===0;
+      const plaqueY=door?.72:y+h*.73, plaqueZ=z+d*.5+(door?.71:0);
+      b.box(x,plaqueY,plaqueZ+.09,w*.298,.69,.19,brass);
+      b.box(x,plaqueY,plaqueZ+.135,w*.28,.56,.19,0x124658);
+      const mark=(px,py,dx,dy)=>b.box(x+px,plaqueY+py,plaqueZ+.238,dx,dy,.03,ivory);
       for(const side of signs) {
         mark(side*.46,0,.22,.024); mark(side*.46,.054,.128,.024);
         mark(side*.46,-.054,.128,.024);
