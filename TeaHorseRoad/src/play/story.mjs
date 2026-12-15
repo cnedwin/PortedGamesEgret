@@ -23,7 +23,8 @@ export const OPENING = [
 /** Lines along the road: said once, when the lead truck passes `s` metres. */
 export const ROAD_LINES = [
   { s: 60, who: 'master', zh: '阿岩，头车交给你了。路窄，别跑太快，茶比人金贵。', en: 'The lead truck is yours, Ayan. The road is narrow; tea is worth more than speed.' },
-  { s: 420, who: 'drolma', zh: '后车跟上了。前面过河，水不深，慢慢蹚。', en: 'The rear is with you. A ford ahead — shallow, take it slow.' },
+  { s: 360, who: 'drolma', zh: '前面红旗往右是采茶小径。稳稳开过，能收一枚路印。', en: 'Take the right fork at the red flags for a hidden seal.' },
+  { s: 754, who: 'drolma', zh: '前面过河，水不深，减到三十以下再下水。', en: 'Shallow ford ahead. Slow to under 30 km/h.' },
   { s: 1080, who: 'master', zh: '这片林子不太平，山匪会拿木头拦路。顶开木头别停车，扒车的就撞开。', en: 'These woods are not safe; bandits block the road with logs. Shove through without stopping, and knock off anyone who grabs on.' },
   { s: 2380, who: 'drolma', zh: '吊桥！一辆一辆过，别在桥上刹车。', en: 'The rope bridge! One truck at a time, and no braking on it.' },
   { s: 2760, who: 'master', zh: '峡口窄，山匪最爱这种地方。按喇叭也吓不走他们，只能冲过去。', en: 'The gorge mouth is narrow — bandits love it. The horn won\'t scare them; drive through.' },

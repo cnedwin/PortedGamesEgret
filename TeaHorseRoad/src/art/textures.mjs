@@ -59,7 +59,7 @@ const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
 /** Grass in three moods: the deep green of the tea hills, the dry gold of the gorge, the brown turf of the high pass. */
 const GRASS = {
-  lush: { low: [38, 54, 34], high: [69, 90, 54], dry: [112, 106, 61] },
+  lush: { low: [23, 42, 36], high: [74, 96, 56], dry: [124, 98, 55] },
   dry: { low: [70, 66, 40], high: [120, 110, 70], dry: [150, 136, 100] },
   alpine: { low: [60, 58, 36], high: [104, 98, 62], dry: [136, 126, 96] }
 };
@@ -72,14 +72,14 @@ export function grassPixels(size = 256, mood = 'lush') {
       blade = random2(x, y, 103);
     const t = Math.min(1, Math.max(0, clump * 0.8 + fine * 0.4 - 0.1)),
       d = Math.max(0, patch - 0.46) * 1.7;
-    for (let k = 0; k < 3; k++) out[k] = clamp255(mix(mix(c.low[k], c.high[k], t), c.dry[k], d) * (0.82 + 0.3 * fine) + (blade > 0.975 ? 24 : 0));
+    for (let k = 0; k < 3; k++) out[k] = clamp255(mix(mix(c.low[k], c.high[k], t), c.dry[k], d) * (0.72 + 0.51 * fine + (blade - 0.5) * 0.35) + (blade > 0.975 ? 24 : 0));
   });
 }
 
 /** Packed earth: warm brown, with pebbles and fine cracks. */
 export function soilPixels(size = 256) {
   return paint(size, (u, v, out, x, y) => {
-    const n = tileFbm(u, v, 6, 5, 201),
+    const n = tileFbm(u, v, 4, 6, 201),
       grain = tileFbm(u, v, 48, 2, 202),
       pebble = tileNoise(u * 40, v * 40, 40, 203),
       speck = random2(x, y, 204);
@@ -92,7 +92,17 @@ export function soilPixels(size = 256) {
       g = mix(g, 110 + 26 * k, 0.6);
       b = mix(b, 100 + 22 * k, 0.6);
     }
-    if (speck > 0.985) r = g = b = 60;
+    // Broken schist and damp clods. Different scales break up the wheel paths.
+    const flick = tileNoise(u * 114, v * 114, 114, 26);
+    const seam = Math.abs(tileFbm(u,v,11,4,256) - 0.41);
+    const contrast = 1 + 0.53*(n - 0.5) + 0.4*(grain-0.5) + (speck - 0.5)*0.33 +
+      (flick-0.5)*0.32 - Math.max(0,1-seam * 90)*0.37;
+    r = r * contrast; g = g * contrast; b = b * contrast;
+    if (flick > 0.82 && speck < 0.84) {
+      const chip = (flick - 0.82) * 4;
+      r = mix(r, 154, chip); g = mix(g, 134, chip); b = mix(b, 119, chip);
+    }
+    if (speck > 0.984) r = g = b = 60;
     out[0] = clamp255(r);
     out[1] = clamp255(g);
     out[2] = clamp255(b);
@@ -119,7 +129,7 @@ export function snowPixels(size = 256) {
   return paint(size, (u, v, out, x, y) => {
     const n = tileFbm(u, v, 6, 5, 401),
       glint = random2(x, y, 402);
-    const k = 0.86 + 0.14 * n;
+    const k = 0.71 + 0.29 * n + (glint - 0.5) * 0.06;
     out[0] = clamp255(222 * k + (glint > 0.995 ? 30 : 0));
     out[1] = clamp255(230 * k + (glint > 0.995 ? 25 : 0));
     out[2] = clamp255(246 * k);

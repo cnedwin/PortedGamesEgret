@@ -5,7 +5,8 @@
 // same tile always gets the same), and taken away with it. Each kind is one set of instances per tile; trunks and
 // boulders near the road also get static colliders, which the bandits walk around.
 import { InstancedMesh3D, createStandardMaterial3D } from '@egret/engine/world3d';
-import { broadleafGeometry, farBroadleafGeometry, farPineGeometry, pineGeometry, stoneGeometry, teaBushGeometry, teaStripGeometry, tuftGeometry } from '../models/plants.mjs';
+import { broadleafGeometry, farBroadleafGeometry, farPineGeometry, pineGeometry, stoneGeometry, teaBushGeometry, teaStripGeometry, tuftGeometry, gravelGeometry } from '../models/plants.mjs';
+import { sedges } from '../models/sedges.mjs';
 import { LAYER, TILE } from './land.mjs';
 
 const foliage = createStandardMaterial3D({ vertexColors: true, roughness: 0.88, metallic: 0 });
@@ -28,7 +29,7 @@ export function createFlora(scene, physics, { quality = 'medium' } = {}) {
 
   function scatter(tile, plan) {
     const meshes = [], near = new Map(), far = [], tea = [];
-    const bodies = [], obstacles = [];
+    const bodies = [], obstacles = [], edges = [];
     for (const { kind, x, y, z, scale, radius } of plan.colliders) {
       bodies.push(physics.createBody({
         type: 'static',
@@ -52,6 +53,25 @@ export function createFlora(scene, physics, { quality = 'medium' } = {}) {
       return mesh;
     };
     for (const [kind, batch] of plan.batches) {
+      if (batch.origin) {
+        // Short road sections get their own culling origin instead of the 192 m
+        // terrain sphere. They have no physics or shadow pass of their own.
+        if (!scene) continue;
+        const patch = kind === 'grass' ? sedges() : { geometry: gravelGeometry(), material: foliage };
+        const mesh = new InstancedMesh3D(patch.geometry, patch.material, batch.matrices.length / 16);
+        mesh.name = 'verge-' + kind;
+        mesh.instanceMatrices = batch.matrices;
+        mesh.instanceColors = batch.colors;
+        mesh.instanceVersion++;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        mesh.setPosition(...batch.origin);
+        mesh.visible = false;
+        scene.addChild(mesh);
+        edges.push(mesh);
+        meshes.push(mesh);
+        continue;
+      }
       const replacement = plantModels.get(kind);
       const geometry =
         replacement?.geometry ?? (TREE[kind] ? TREE[kind]() : kind === 'tuft' ? tuftGeometry(0x6f6a3a) : stoneGeometry(kind === 'boulder' ? 0 : kind === 'slab' ? 1 : 2));
@@ -75,7 +95,7 @@ export function createFlora(scene, physics, { quality = 'medium' } = {}) {
       tea.push({ bushes, strips, x: cell.x, z: cell.z, distance: -1 });
     }
     const [cx, cz] = tile.center;
-    placed.set(tile, { meshes, near, far, tea, bodies, obstacles, cx, cz, distance: -1 });
+    placed.set(tile, { meshes, near, far, tea, edges, bodies, obstacles, cx, cz, distance: -1 });
   }
 
   function clear(tile) {
@@ -123,6 +143,10 @@ export function createFlora(scene, physics, { quality = 'medium' } = {}) {
         const dx = Math.max(0, Math.abs(x - entry.cx) - TILE / 2),
           dz = Math.max(0, Math.abs(z - entry.cz) - TILE / 2),
           d = Math.hypot(dx, dz);
+        for (const mesh of entry.edges) {
+          const dx = x - mesh.position[0], dz = z - mesh.position[2];
+          mesh.visible = dx * dx + dz * dz < (0.62 * detail + 16) ** 2;
+        }
         for (const cell of entry.tea) {
           const e = Math.hypot(Math.max(0, Math.abs(x - cell.x) - TILE / 6), Math.max(0, Math.abs(z - cell.z) - TILE / 6));
           if (cell.distance >= 0 && Math.abs(e - cell.distance) < 3) continue;

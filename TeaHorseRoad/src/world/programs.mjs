@@ -9,8 +9,8 @@ function roadKind(mesh, material) {
   if (mesh instanceof Trail3D && mapped) return 'trail';
   if (material.shading !== 'standard' || !geometry.getAttribute('normal')) return;
   if (mesh instanceof Water3D) return 'water';
-  if (material.shader) return;
   if (material.splat) return 'terrain';
+  if (material.shader) return;
   const colored = material.vertexColors && geometry.getAttribute('color');
   const double = material.side === 'double';
   if (material.alphaMode === 'mask' && mapped && double && !colored) return 'flags';

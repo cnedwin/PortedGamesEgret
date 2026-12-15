@@ -16,10 +16,14 @@ import { createSoundscape } from './audio/soundscape.mjs';
 import { createCamp, CAMP_PIECES } from './play/camp.mjs';
 import { createConvoy } from './play/convoy.mjs';
 import { createEffects } from './play/effects.mjs';
+import { CONTRACTS, TYRES, canChange, canRepair, driveLeg, loadStageData, newStage, settle, statusFor, timeLimit } from './play/dispatch.mjs';
+import { createLens, VIEWS } from './play/lens.mjs';
+import { pacePedal } from './play/pace.mjs';
 import { createDriveInput } from './play/input.mjs';
 import { EVENT_LINES, ROAD_LINES, STATION_LINES, ending } from './play/story.mjs';
 import { createThreats } from './play/threats.mjs';
 import { better, freshJourney, openSave } from './saves.mjs';
+import { postcard } from './ui/postcard.mjs';
 import { openCard } from './ui/card.mjs';
 import { createScreenKit } from './ui/kit.mjs';
 import { HUD_SEMANTICS, createHud } from './ui/hud.mjs';
@@ -33,17 +37,20 @@ import { createLandmarks } from './world/landmarks.mjs';
 import { createProgramBatcher, prepareRoadPrograms } from './world/programs.mjs';
 import { needsStableWorldCanvas } from './world/presentation.mjs';
 import { createRiverbank } from './world/riverbank.mjs';
-import { STATIONS, biomeAt, directionAt, pointAt } from './world/route.mjs';
+import { STATIONS, biomeAt, directionAt, nearestRoad, pointAt } from './world/route.mjs';
 import { createSky } from './world/sky.mjs';
 import { loadPlantModel, preparePlantModel } from './world/vegetation.mjs';
 import { createWaters } from './world/water.mjs';
 
+const mark = label => performance.mark?.('tea-' + label);
+mark('entry');
 const params = new URLSearchParams(location.search),
   frame = document.querySelector('#frame'),
   canvas = document.querySelector('#world'),
   loading = document.querySelector('#loading');
 const save = openSave(browserSaveStorage());
 const settings = save.data.settings;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touchScreen = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 const loadStage = loading.querySelector('[data-load-stage]');
 const waitForPaint = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -55,13 +62,13 @@ const app = await createWorld3DApp(canvas, { toneMapping: 'aces', exposure: 0.82
   // Keep the chosen quality preset but avoid the blank composited frame after dynamic resizing on mobile WebKit.
   ...(needsStableWorldCanvas(navigator) ? { dynamicResolution: false } : {}),
   onError: (cause) => console.error(cause) });
+mark('engine');
 const scene = new Scene3D();
 const camera = createPerspectiveCamera3D({ fov: 58, near: 0.3, far: 9000 });
 scene.addChild(camera);
 const physics = createPhysicsWorld3D({ gravity: [0, -9.81, 0], fixedStep: 1 / 60, maxSubSteps: 4, solverSteps: 2, iterations: 4 });
-const modelUrl = (name) => new URL('../assets/models/' + name + '.glb', import.meta.url);
+const modelUrl = (name) => new URL('../assets/models/' + name + '.glb' + (typeof ROAD_MODEL_REV === 'string' ? '?v=' + ROAD_MODEL_REV : ''), import.meta.url);
 const roadAsset = (name) => loadRoadAsset(app.scope, modelUrl(name));
-const leadCabReady = roadAsset('lead-truck-cab');
 const sceneryReady = Promise.all(Object.entries({
   creek: 'creek-station-hall',
   gorge: 'gorge-station-hall',
@@ -72,7 +79,8 @@ const sceneryReady = Promise.all(Object.entries({
   board: 'rope-bridge-board',
   slate: 'riverbank-slate'
 }).map(async ([kind, name]) => [kind, await roadAsset(name)]));
-const sky = createSky(scene, app.renderer, { quality: app.quality });
+const nearShadows = app.quality === 'low' && params.get('shadows') !== '0' && (!askedQuality || params.has('shadows'));
+const sky = app.scope.use(createSky(scene, app.renderer, { quality: app.quality, nearShadows }));
 const flora = createFlora(scene, physics, { quality: app.quality });
 const plantsReady = Promise.all(Object.entries({
   tea: 'puer-tea-bush',
@@ -90,8 +98,36 @@ const plantsReady = Promise.all(Object.entries({
     return [kind, null];
   }
 }));
-const land = await createLand(scene, physics, { quality: app.quality, onTile: flora.onTile });
+const land = await createLand(scene, physics, {
+  quality: app.quality, onTile: flora.onTile, scope: app.scope,
+  asset: file => new URL('../assets/terrain/' + file + (typeof TERRAIN_REV === 'string' ? '?v=' + TERRAIN_REV : ''), import.meta.url).href
+});
+mark('terrain');
+app.scope.use(land);
+// Where a journey begins: the first station, a station of the save, or (for testing) a distance given in the address.
+let journey = save.data.journey;
+const startS = (station) => STATIONS[station].s + (station === 0 ? 0 : 14);
+const beginS = params.has('film') ? STATIONS[3].s - 143 : params.has('s') ? Number(params.get('s')) : startS(journey?.station ?? 0);
+const p0 = pointAt(beginS);
+let stage = loadStageData(journey?.stage, journey?.station ?? 0, beginS);
+let prevKmh = 0;
+const roadSample = {};
+const pace = pacePedal();
+
+async function prepareRoad([x, , z], radius = 100) {
+  const start = performance.now();
+  while (!land.readyAround(x, z, radius)) {
+    if (land.stream.lastFailure || performance.now() - start > 60000)
+      throw new Error('Mountain road unavailable', { cause: land.stream.lastFailure });
+    land.update(x, z);
+    await new Promise(resolve => setTimeout(resolve, 40));
+  }
+}
+// Start the four nearest tile jobs while halls and the bridge are assembled.
+land.update(p0[0], p0[2]);
+land.update(p0[0], p0[2]);
 const scenery = Object.fromEntries(await sceneryReady);
+mark('scenery');
 const landmarks = createLandmarks(scene, physics, {
   quality: app.quality,
   hallModel: scenery.creek,
@@ -101,19 +137,13 @@ const landmarks = createLandmarks(scene, physics, {
 createRiverbank(scene, scenery.slate, { quality: app.quality });
 const waters = createWaters(scene, { quality: app.quality });
 
-// Where a journey begins: the first station, a station of the save, or (for testing) a distance given in the address.
-let journey = save.data.journey;
-const startS = (station) => STATIONS[station].s + (station === 0 ? 0 : 14);
-let beginS = params.has('s') ? Number(params.get('s')) : startS(journey?.station ?? 0);
-const p0 = pointAt(beginS);
+mark('objects');
 loadStage.textContent = '正在铺设山路 · Preparing the mountain road';
-land.update(p0[0], p0[2]);
-while (!land.readyAround(p0[0], p0[2], 100)) {
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  land.update(p0[0], p0[2]);
-}
+await prepareRoad(p0);
+mark('roads');
 const plantModels = (await plantsReady).filter(([, model]) => model);
-const convoy = createConvoy(scene, physics, land.heightAt, { s: beginS, leadCab: await leadCabReady });
+const convoy = createConvoy(scene, physics, land.heightAt, { s: beginS, depthAt: waters.depthAt });
+mark('convoy');
 const effects = createEffects(scene, physics, convoy, { land, water: waters, quality: app.quality });
 // Let the 2D title build while the road links. Do not let the first 3D draw claim an unfinished program.
 loadStage.textContent = '正在准备场景光影 · Preparing scene lighting';
@@ -137,13 +167,7 @@ const events = [];
 const threats = createThreats(scene, physics, { convoy, land, flora, effects, events: (name, detail) => events.push([name, detail]) });
 const input = createDriveInput({ onError: (cause) => console.warn('input', cause) });
 const follow = createFollowCamera3D(camera, convoy.lead.model.root, { distance: 13, height: 2.2, pitch: 0.28, world: physics, mask: LAYER.ground, minDistance: 5, maxDistance: 24 });
-const VIEWS = [
-  { distance: 13, pitch: 0.28 },
-  { distance: 8, pitch: 0.2 },
-  { distance: 21, pitch: 0.4 }
-];
-let view = 0;
-
+const lens = createLens(camera, follow, convoy);
 // The camps laid out on earlier journeys stand at their stations.
 const camps = landmarks.stations.map((station, i) => createCamp(scene, camera, canvas, { station: station.yard, heightAt: land.heightAt, saved: save.data.camps[station.id] }));
 
@@ -158,29 +182,29 @@ sound.attach(convoy);
 const painted = paintGaugeFont(),
   gaugeFont = parseBitmapFont(painted.font);
 const ui = { game: null, semantics: createUiSemantics(), sound, overlay: null, projection: null, pages: null };
-let hud = null,
+let photo = null,
+  hud = null,
   screen = null,
   card = null,
   markers = null;
 
+let sinceSync = 0, lastFocus = '';
+mark('overlay');
 ui.overlay = await createWorld3DOverlay(canvas, { width: 1066, height: 600, fit: 'expand', update: (seconds) => uiFrame(Math.min(seconds, 1 / 20)), onError: (cause) => console.error('ui', cause) });
+mark('labels');
 ui.game = ui.overlay.game;
 ui.pages = [await ui.game.textureFromCanvas(painted.canvas)];
 ui.projection = ui.game.scope.use(createBrowserSemantics({
   semantics: ui.semantics, canvas: ui.overlay.canvas, width: ui.game.screen.width, height: ui.game.screen.height,
   label: '茶马古道 · Tea Horse Road', onError: (cause) => console.warn('semantics', cause)
 }));
-markers = createMarkers(document.querySelector('#markers'), camera, {
+markers = createMarkers(ui.overlay, camera, { sceneCanvas: canvas,
   stations: landmarks.stations.map((station, index) => ({ x: station.x, y: station.y, z: station.z, s: STATIONS[index].s, zh: station.name })),
   followers: convoy.trucks.slice(1).map((truck, i) => ({ node: truck.model.root, zh: ['卓玛', '老马锅头'][i] }))
 });
 markers.visible = false;
 
 function syncScreen() {
-  const { width, height, safe, scale } = ui.game.screen;
-  // ScreenMarkers3D takes one CSS-pixel margin, not one per edge. Use the largest inset.
-  const margin = Math.max(54, Math.ceil(Math.max(safe.x, safe.y, width - safe.x - safe.width, height - safe.y - safe.height) * scale));
-  markers.setMargin(margin);
   // Wait for all screen-owned layout listeners before publishing their new bounds.
   queueMicrotask(() => {
     const { width, height } = ui.game.screen;
@@ -213,7 +237,32 @@ function setCargo(list) {
 }
 
 /** Put the convoy at a station (or at `s`) ready to go, and the world in the state for that point of the road. */
+async function restoreConvoy(s) {
+  const p = pointAt(s);
+  if (!land.readyAround(p[0], p[2], 100)) {
+    // Freeze simulation while switching to a distant checkpoint. Otherwise the
+    // previous camera evicts our destination and the convoy falls through it.
+    state = 'transfer';
+    loading.classList.remove('gone');
+    loadStage.textContent = '正在驶回驿站 · Returning to the post';
+    try {
+      await prepareRoad(p);
+    } catch (error) {
+      loadStage.textContent = '山路载入失败，请刷新后从驿站继续。';
+      throw error;
+    }
+    loading.classList.add('gone');
+  }
+  placeConvoy(s);
+}
+
 function placeConvoy(s) {
+  lens.reset();
+  prevKmh = 0;
+  pace.clear();
+  stage = loadStageData(journey?.stage, journey?.station ?? 0, s);
+  convoy.setTyres(stage.tyres);
+  convoy.lead.model.setOrder(stage.contract);
   convoy.trucks.forEach((truck, i) => convoy.reset(truck, Math.max(2, s - i * 16)));
   const p = pointAt(s);
   land.update(p[0], p[2]);
@@ -246,6 +295,7 @@ async function buildHudNow() {
       controls: input.touch,
       semantics: ui.semantics,
       onPause: () => pause(true),
+      onManifest: () => pause(true, true),
       onHorn: () => honk(),
       onCamera: () => nextView(),
       onRecover: () => recover()
@@ -279,7 +329,7 @@ async function updatePlace(overlay = hud) {
 
 function updateHud(seconds, overlay = hud) {
   const lead = convoy.lead;
-  overlay?.update(seconds, { s: lead.s, kmh: Math.abs(lead.vehicle.speed) * 3.6, cargo: convoy.cargo, capacity: convoy.capacity, odometerKm: odometer / 1000 });
+  overlay?.update(seconds, { s: lead.s, kmh: Math.abs(lead.vehicle.speed) * 3.6, cargo: convoy.cargo, capacity: convoy.capacity, odometerKm: odometer / 1000, drive: lead.driveState, order: statusFor(stage), pace: pace.target });
 }
 
 /** Say a line in the subtitles. */
@@ -300,13 +350,13 @@ function honk() {
   threats.horn();
 }
 function nextView() {
-  view = (view + 1) % VIEWS.length;
-  follow.distance = VIEWS[view].distance;
-  follow.pitch = VIEWS[view].pitch;
+  lens.next();
+  say({ zh: VIEWS[lens.view] + '视角', en: ['Chase', 'Cab', 'Trail', 'Panorama'][lens.view] }, 1.5);
 }
 function recover() {
   if (state !== 'drive') return;
   convoy.recover();
+  lens.reset();
   hud?.setUpset(false);
 }
 
@@ -321,14 +371,23 @@ async function closeScreen() {
 
 async function showTitle() {
   await closeScreen();
+  lens.reset();
   state = 'title';
+  if (reducedMotion) {
+    // Resolve the suspension on a fixed clock before displaying a still title.
+    // The first draw must not decide the cab height on a slow software GPU.
+    for (let i = 0; i < 24; i++) {
+      convoy.drive({ steer: 0, throttle: 0, brake: 1, handbrake: true }, 1/60, { followers: false });
+      physics.step(1/60);
+    }
+  }
   paused = false;
   markers.visible = false;
   hud?.dispose();
   sound.setMood(0);
   const j = save.data.journey;
   screen = await titleScreen(ui, {
-    journey: j ? { station: j.station, stationName: landmarks.stations[j.station].name, cargoLeft: j.cargo.reduce((a, b) => a + b, 0) } : null,
+    journey: j ? { configured: Boolean(j.stage), station: j.station, stationName: landmarks.stations[j.station].name, cargoLeft: j.cargo.reduce((a, b) => a + b, 0) } : null,
     best: save.data.best,
     onNew: () => startJourney(true),
     onContinue: () => startJourney(false),
@@ -345,12 +404,13 @@ async function startJourney(fresh) {
   if (fresh || !save.data.journey) {
     journey = freshJourney(convoy.trucks.map(() => TRUCK.cargoSlots));
     save.update((data) => {
-      data.journey = journey;
+      data.journey = { ...journey };
     });
-  } else journey = save.data.journey;
+  } else journey = { ...save.data.journey };
   setCargo(journey.cargo);
   odometer = journey.station ? STATIONS[journey.station].s : 0;
-  placeConvoy(startS(journey.station));
+  await restoreConvoy(startS(journey.station));
+  state = 'opening';
   if (fresh && !params.has('quiet')) {
     await closeScreen();
     await showOpening();
@@ -376,15 +436,152 @@ async function beginDriving() {
   hud.setDriving(true);
   hud.focusFirst();
   sound.setMood(0);
-  if (journey.station > 0) say({ who: 'master', ...STATION_LINES[journey.station] }, 4);
+  if (journey.station > 0 && !params.has('s')) say({ who: 'master', ...STATION_LINES[journey.station] }, 4);
   else if (!params.has('s')) say(touchScreen
-    ? { zh: '右手按住油门，左手拖动方向。停稳后按住刹车可倒车。', en: 'Hold the throttle and slide to steer. Hold brake at rest to reverse.' }
+    ? { zh: '左手转向，按住油门上滑定速。右上货单可换货、换胎。', en: 'Slide up on the gas to hold speed. Tap cargo for jobs and tyres.' }
     : { zh: 'W 加速，A / D 转向，S 刹车。停稳后按住 S 可倒车。', en: 'W to accelerate, A / D to steer, S to brake or reverse.' }, 6);
 }
 
-function pause(on) {
+// The manifest freezes the clock and retires the current touch gesture exactly
+// like Pause. Pick a different consignment only during the first 80 m of a leg.
+function manifestRows(resume) {
+  const editable = canChange(stage);
+  const info = CONTRACTS[stage.contract];
+  const fleet = save.data.fleet ?? {};
+  const balance = fleet.tickets ?? 0;
+  const tyres = stage.tyres;
+  const active = (v, label) => (v ? '✓ ' : '') + label;
+  const action = (fn) => () => {
+    fn();
+    convoy.lead.model.setOrder(stage.contract);
+    if (!params.has('s')) save.update(data => {
+      if (data.journey && data.journey.station === stage.station) {
+        // Only persist equipment and contract at the checkpoint. Carrying
+        // current seals and condition back would duplicate the stage reward.
+        const snapshot = loadStageData(data.journey.stage,stage.station,stage.start);
+        snapshot.tyres = stage.tyres;
+        snapshot.contract = stage.contract;
+        data.journey.stage = snapshot;
+      }
+    });
+    updateHud(0);
+    resume();
+  };
+  return [
+    { kind: 'title', zh: '车队货单', en: 'CARAVAN  /  MANIFEST' },
+    { kind: 'text', zh: info.label + '  ·  ' + (stage.contract === 'rush' ? timeLimit(stage) + ' 秒内送达' : info.rule) + '  +' + info.bonus + ' 茶票' },
+    { kind: 'note', zh: editable ? '出驿 80 米内可换单换胎。过弯控速，车轮尽量留在路面。' : '货单已封签。到下一驿站后可以换单换胎。' },
+    ...(editable ? [
+      { kind: 'buttons', items: Object.entries(CONTRACTS).map(([id,item]) => ({
+        selected: stage.contract === id, icon: 'crate', text: active(stage.contract === id,item.label), onActivate: action(() => { stage.contract = id; })
+      })) },
+      { kind: 'buttons', items: Object.entries(TYRES).map(([id,label]) => ({
+        selected: tyres === id, icon: 'tyre', text: active(tyres === id,label + '胎'), onActivate: action(() => { stage.tyres = id; convoy.setTyres(id); })
+      })) }
+    ] : [{ kind: 'text', zh: TYRES[tyres] + '胎  ·  完好度 ' + Math.ceil(stage.condition) + '%  ·  ' + convoy.cargo + ' 捆在车上' }]),
+    { kind: 'note', zh: '茶票 ' + balance + '   ·   本程印记 ' + stage.seals.length + '/7    ' + stage.seals.join('  ') },
+    { kind: 'button', text: '继续上路', sub: 'Resume', primary: true, onActivate: resume }
+  ];
+}
+
+function noteDrive(step) {
+  const lead = convoy.lead, v = lead.driveState;
+  const speed = Math.abs(v.kmh);
+  const road = nearestRoad(lead.chassis.position[0], lead.chassis.position[2], roadSample);
+  const event = driveLeg(stage, step, {
+    s: lead.s, kmh: speed, offset: road.d * road.side, slip: v.slip, depth: v.depth,
+    hit: (prevKmh - speed) / 3.6
+  });
+  prevKmh = speed;
+  if (event?.won) {
+    say({ zh: '收下「' + event.title + '」路印  ·  到驿加赏 12 茶票', en: 'Road seal earned. +12 vouchers at the next post.' }, 3.2);
+    sound.play('arrive', null, { volume: 0.42 });
+  } else if (event) {
+    say({ zh: '这一段未得路印，货物照常结算。', en: 'Seal missed. Your delivery continues.' }, 2.35);
+  }
+}
+
+async function postWorkshop(index) {
+  card?.close();
+  const balance = save.data.fleet?.tickets ?? 0;
+  const spent = stage.spent;
+  const service = canRepair(stage, balance);
+  const next = () => stationCard(index);
+  let busy = false;
+  const change = (apply) => () => {
+    if (busy || state !== 'station') return;
+    busy = true;
+    apply();
+    convoy.setTyres(stage.tyres);
+    convoy.lead.model.setOrder(stage.contract);
+    journey.stage = { ...stage, seals: [...stage.seals] };
+    save.update(data => {
+      data.journey = { ...journey };
+      data.fleet.tickets = balance - (stage.spent - spent);
+    });
+    updateHud(0);
+    void postWorkshop(index);
+  };
+  const named = (on,name) => (on ? '✓ ' : '') + name;
+  card = await openCard(ui.game, {
+    semantics: ui.semantics, sound, name: '驿站整备', cardWidth: 650,
+    rows: [
+      { kind: 'title', zh: '驿站整备  ·  ' + balance + ' 茶票' },
+      { kind: 'note', zh: '全路胎适合干路，泥地胎利涉水，雪地胎在冰雪中抓地更稳。' },
+      { kind: 'buttons', items: Object.entries(TYRES).map(([id,label]) => ({
+        selected: stage.tyres === id, icon: 'tyre', text: named(stage.tyres === id, label + '胎'), onActivate: change(() => { stage.tyres = id; })
+      })) },
+      { kind: 'text', zh: '药材限时 ' + timeLimit(stage) + ' 秒  ·  瓷器完好度 ≥ 94%' },
+      { kind: 'buttons', items: Object.entries(CONTRACTS).map(([id,item]) => ({
+        selected: stage.contract === id, icon: 'crate', text: named(stage.contract === id,item.label), onActivate: change(() => { stage.contract = id; })
+      })) },
+      ...(service ? [{ kind: 'button', text: '加固货箱  ·  16 茶票', sub: '+12% condition', onActivate: change(() => {
+        if (!canRepair(stage, save.data.fleet?.tickets ?? 0)) return;
+        stage.condition = Math.min(100, stage.condition + 12);
+        stage.spent += 16;
+      }) }] : [{kind:'note',zh:'货物完好度 ' + Math.ceil(stage.condition) + '%  ·  货物受损后可用 16 茶票加固'}]),
+      { kind: 'button', text: '返回驿站', sub: 'Back', primary: true, onActivate: next }
+    ]
+  });
+}
+
+// Photo mode borrows the pause state. No world time, contract time or
+// held accelerator survives the transition between control surfaces.
+function closePhoto() {
+  if (state !== 'photo') return;
+  ui.game.pointer.cancelAll('suspended');
+  photo?.dispose();
+  photo = null;
+  lens.reset();
+  state = 'drive';
+  markers.visible = hud.root.visible = true;
+  pause(false);
+}
+
+async function openPhoto() {
+  if (!paused || state !== 'drive') return;
+  const version = ++pauseVersion;
+  state = 'photo';
+  card?.close();
+  pauseCard = card = null;
+  markers.visible = hud.root.visible = false;
+  lens.reset();
+  await Promise.resolve();
+  ui.game.pointer.cancelAll('suspended');
+  try {
+    const made = await postcard(ui, { dusk: sky.dusk, onDone: closePhoto });
+    if (state === 'photo' && version === pauseVersion) photo = made;
+    else made.dispose();
+  } catch (error) {
+    closePhoto();
+    console.warn('Unable to open camera', error);
+  }
+}
+
+function pause(on, manifest = false) {
   if (state !== 'drive' || paused === on) return;
   paused = on;
+  pace.clear();
   const version = ++pauseVersion;
   hud?.setDriving(!on);
   sound.hush(on);
@@ -404,11 +601,16 @@ function pause(on) {
     return openCard(ui.game, {
       semantics: ui.semantics,
       sound,
-      name: '暂停',
-      rows: [
+      name: manifest ? '车队货单' : '暂停',
+      cardWidth: manifest ? 650 : 520,
+      rows: manifest ? manifestRows(() => pause(false)) : [
         { kind: 'title', zh: '歇一歇', en: 'Paused' },
         { kind: 'button', text: '继续', sub: 'Resume', primary: true, onActivate: () => pause(false) },
-        { kind: 'button', text: '设置', sub: 'Settings', onActivate: () => openSettings() },
+        { kind: 'buttons', items: [
+          { text: '货单', onActivate: () => { pause(false); pause(true,true); } },
+          { text: '摄影', onActivate: openPhoto },
+          { text: '设置', onActivate: () => openSettings() }
+        ] },
         { kind: 'button', text: '回到上一驿站', sub: 'Back to the last station', onActivate: () => restartFromStation() },
         { kind: 'button', text: '回到标题', sub: 'To the title', onActivate: () => { pause(false); void showTitle(); } }
       ]
@@ -420,11 +622,12 @@ function pause(on) {
   });
 }
 
-function restartFromStation() {
-  pause(false);
-  journey = save.data.journey ?? journey;
+async function restartFromStation() {
+  journey = { ...(save.data.journey ?? journey) };
   setCargo(journey.cargo);
-  placeConvoy(startS(journey.station));
+  await restoreConvoy(startS(journey.station));
+  state = 'drive';
+  pause(false);
 }
 
 async function openSettings() {
@@ -521,6 +724,8 @@ async function openSettings() {
 
 // ---- stations and the camp ----------------------------------------------------------------------------------------
 async function arrive(index) {
+  if (state !== 'drive' || index !== nextStation) return;
+  lens.reset();
   state = 'station';
   hud?.setDriving(false);
   ui.game.pointer.cancelAll('suspended');
@@ -531,18 +736,28 @@ async function arrive(index) {
     truck.vehicle.throttle = 0;
     truck.vehicle.brake = 1;
   }
+  const bill = settle(stage, convoy.cargo, journey.stage?.seals?.length ?? 0);
+  stage.earned = bill.earned;
+  stage = newStage(index, startS(index), stage);
+  convoy.lead.model.setOrder(stage.contract);
+  prevKmh = 0;
   journey = {
     ...journey,
+    bill,
+    stage: { ...stage, seals: [...stage.seals] },
     station: index,
     cargo: cargoOf(),
     seconds: journey.seconds
   };
   save.update((data) => {
-    data.journey = journey;
+    data.journey = { ...journey };
+    const fleet = data.fleet ??= { tickets: 0, seals: [] };
+    fleet.tickets += bill.reward;
+    fleet.seals = [...new Set([...fleet.seals, ...stage.seals])];
   });
   nextStation = Math.min(STATIONS.length - 1, index + 1);
-  await updatePlace();
   if (index === STATIONS.length - 1) return finish();
+  await updatePlace();
   stationCard(index);
 }
 
@@ -561,9 +776,12 @@ async function stationCard(index) {
     rows: [
       { kind: 'title', zh: station.name, en: station.english },
       { kind: 'text', zh: line.zh },
-      { kind: 'note', zh: line.en },
-      { kind: 'note', zh: `车上还有 ${cargo} 捆茶 · 已存档  ·  ${cargo} bundles aboard · saved` },
-      { kind: 'button', text: '扎营布置', sub: 'Make camp', onActivate: () => makeCamp(index) },
+      { kind: 'text', zh: `送到 ${cargo} 捆  ·  进账 ${journey.bill?.reward ?? 0} 茶票  ·  本段路印 ${journey.bill?.seals ?? 0}` },
+      { kind: 'note', zh: `已存档  ·  Saved    /    ${line.en}` },
+      { kind: 'buttons', items: [
+        { text: '扎营布置', onActivate: () => makeCamp(index) },
+        { text: '整备与接单', onActivate: () => postWorkshop(index) }
+      ] },
       { kind: 'button', text: '继续上路', sub: 'On to the next station', primary: true, onActivate: () => leaveStation() }
     ]
   });
@@ -633,6 +851,7 @@ function saveCamp(index) {
   card = null;
   markers.visible = true;
   hud.root.visible = true;
+  lens.reset();
   state = 'station';
   if (result && result.ok === false) say({ who: 'road', zh: '营地没能存下（浏览器拒绝了写入）。', en: 'The camp could not be saved (the browser refused).' }, 5);
   else say({ who: 'drolma', zh: '营地搭好了，下回路过还在。', en: 'Camp is up; it will be here next time.' }, 4);
@@ -679,6 +898,7 @@ async function results(record) {
     veil: 0.45,
     rows: [
       { kind: 'title', zh: story.title.zh, en: story.title.en },
+      { kind: 'text', zh: `本程收入 ${stage.earned} 茶票 · 完好 ${Math.ceil(stage.condition)}% · 路印 ${stage.seals.length}/7` },
       ...story.lines.flatMap((line) => [
         { kind: 'text', zh: line.zh },
         { kind: 'note', zh: line.en }
@@ -697,14 +917,16 @@ let placeTimer = 0,
   dangerWas = false;
 
 function tick(dt) {
-  if (filming) return;
+  if (filming || state === 'transfer') return;
   const step = Math.min(dt, 1 / 20);
+  const still = paused || (reducedMotion && state === 'title');
   const state0 = input.poll(step);
   if (input.pressed('pause')) {
     if (state === 'drive') {
       if (paused && card && card !== pauseCard) card.close();
       else pause(!paused);
     }
+    else if (state === 'photo') closePhoto();
     else if (card && (state === 'title' || state === 'end')) card.close();
   }
   if (state === 'drive' && !paused) {
@@ -712,20 +934,20 @@ function tick(dt) {
     if (input.pressed('camera')) nextView();
     if (input.pressed('recover')) recover();
     const speed = convoy.lead.vehicle.speed;
-    let throttle = state0.throttle,
-      brake = state0.brake;
+    let { throttle, brake } = pace.apply(state0, speed);
     // Brake held at a standstill reverses.
-    if (brake > 0 && speed < 1 && throttle === 0) {
+    if (state0.brake > 0 && speed < 1 && throttle === 0) {
       throttle = -brake * 0.6;
       brake = 0;
     }
     convoy.drive({ steer: state0.steer, throttle, brake, handbrake: state0.handbrake }, step);
     odometer += Math.abs(speed) * step;
     journey.seconds += step;
-  } else if (!paused) convoy.drive({ steer: 0, throttle: 0, brake: 1, handbrake: true }, step, { followers: state !== 'drive' ? false : true });
-  if (!paused) {
+    noteDrive(step);
+  } else if (!still) convoy.drive({ steer: 0, throttle: 0, brake: 1, handbrake: true }, step, { followers: false });
+  if (!still) {
     physics.step(step);
-    if (state === 'drive' || state === 'station') threats.update(step);
+    if (state === 'drive') threats.update(step);
   }
   if (state === 'camp') camps[campStation]?.update();
   // The pad's A (or Enter with nothing focused) takes the main way on: the card's main button, or the screen's.
@@ -759,7 +981,7 @@ function tick(dt) {
 
   const lead = convoy.lead,
     pos = lead.chassis.position;
-  if (state === 'drive') {
+  if (state === 'drive' && !paused) {
     // Lines along the road, and the stations.
     for (const line of ROAD_LINES)
       if (!said.has(line.s) && lead.s > line.s) {
@@ -780,48 +1002,54 @@ function tick(dt) {
     }
   }
 
+  land.shade.update(convoy.trucks, !app.renderer.shadowsEnabled);
   land.update(pos[0], pos[2]);
   // The camera: round the first station on the title; behind the lead truck otherwise.
   if (state === 'title' || state === 'opening') {
-    // A slow drift up the road ahead of the convoy, on the side away from the station's hall, looking back at it.
-    orbitAngle += step * 0.04;
-    const title = state === 'title',
-      s = lead.s + 25 + Math.sin(orbitAngle) * 5,
-      p = pointAt(s),
-      [dx, dz] = directionAt(s),
-      x = p[0] + dz * 10,
-      z = p[2] - dx * 10;
-    camera.setPosition(x, land.heightAt(x, z) + 4.3 + Math.sin(orbitAngle * 0.7) * 0.7, z);
-    camera.lookAt(pos[0] - dz * (title ? 9 : 2), pos[1] + 2.6, pos[2] + dx * (title ? 9 : 2));
-  } else if (state !== 'camp' && !freeCamera) {
-    let dy = convoy.heading() - follow.yaw;
-    while (dy > Math.PI) dy -= Math.PI * 2;
-    while (dy < -Math.PI) dy += Math.PI * 2;
-    follow.yaw += dy * Math.min(1, step * 3);
-    follow.update(step);
-  }
+    // Three-quarter portrait. Keep the near-side headlamp and front axle clear
+    // of the title typography, even on the wider iPhone landscape viewport.
+    if (!reducedMotion) orbitAngle += step * 0.13;
+    const dx = -Math.sin(convoy.heading()), dz = -Math.cos(convoy.heading());
+    const title = state === 'title';
+    const a = title ? 9.7 + 0.65 * Math.cos(orbitAngle) : 12;
+    const lateral = (title ? 7.4 : 7.6) + 1.25 * Math.sin(orbitAngle);
+    const x = pos[0] + dx*a + dz*lateral, z = pos[2] + dz*a - dx*lateral;
+    const offset = title ? Math.min(7.3, 2.6 * camera.aspect) : 0;
+    camera.fov = title ? 42 : 49;
+    camera.setPosition(x, Math.max(land.heightAt(x,z)+1.8,pos[1]+1.27 + 0.48*Math.sin(orbitAngle)),z);
+    camera.lookAt(pos[0] - dz * offset, pos[1]+1.22, pos[2] + dx * offset);
+  } else if (state === 'photo' && photo) {
+    photo.update(step);
+    const { yaw, pitch, distance } = photo.shot;
+    follow.target = lead.model.root;
+    follow.height = 1.12;
+    follow.yaw = convoy.heading() + yaw;
+    follow.distance = distance;
+    follow.pitch = pitch;
+    camera.fov = 47;
+    follow.update(0);
+  } else if (state !== 'camp' && !freeCamera) lens.drive(step, state === 'drive');
   flora.update(camera.position[0], camera.position[2]);
   biomeAt(lead.s, biome);
   // The last stretch to the plateau is driven into the evening.
-  sky.dusk = Math.max(0, Math.min(1, (lead.s - (STATIONS[3].s - 700)) / 700)) * 0.75;
+  sky.dusk = photo?.shot.dusk ?? Math.max(0, Math.min(1, (lead.s - (STATIONS[3].s - 700)) / 700)) * 0.75;
   sky.update(camera, pos, biome);
-  landmarks.update(step, pos);
-  effects.update(step, camera, biome);
-  waters.update(step);
+  const elapsed = still ? 0 : step;
+  landmarks.update(elapsed, pos);
+  effects.update(elapsed, camera, biome);
+  waters.update(elapsed, pos);
   sound.update(step, { snow: biome[2] });
   if (state === 'drive' || state === 'station') markers.update(nextStation, lead.s);
   placeTimer -= step;
   if (placeTimer <= 0) {
     placeTimer = 1;
-    if (state !== 'opening' && state !== 'title') void updatePlace();
+    if (state === 'drive' && !paused) void updatePlace();
   }
-  if (state !== 'opening' && state !== 'title') updateHud(step);
+  if (!paused && state !== 'opening' && state !== 'title') updateHud(step);
   input.endFrame();
 }
 
 // The interface's own frame: screens that move, and the page's copy of the semantic tree a few times a second.
-let sinceSync = 0,
-  lastFocus = '';
 function uiFrame(seconds) {
   screen?.update?.(seconds);
   const focus = ui.game?.keyboard?.getSnapshot(),
@@ -885,6 +1113,7 @@ if (sound.available) {
 // ---- the closing film, recorded from the game itself (tools/make-ending.mjs) --------------------------------------
 let filming = false;
 const FILM_SECONDS = 21;
+let filmSide;
 function filmFrame(t, dt) {
   const plateau = STATIONS[3],
     lead = convoy.lead;
@@ -897,6 +1126,7 @@ function filmFrame(t, dt) {
   convoy.drive({ steer, throttle: Math.max(0, Math.min(1, (want - speed) * 0.5)), brake: speed > want + 1 ? 0.7 : toGo < 2 ? 1 : 0, handbrake: false }, dt);
   physics.step(dt);
   const pos = lead.chassis.position;
+  land.shade.update(convoy.trucks, !app.renderer.shadowsEnabled);
   land.update(pos[0], pos[2]);
   // Three shots: a crane down behind the convoy, a low pass beside the road, and a rise over the yard to the peaks.
   const ease = (x) => x * x * (3 - 2 * x),
@@ -912,7 +1142,7 @@ function filmFrame(t, dt) {
     const k = (t - 7) / 6,
       along = 12 - k * 20,
       sideOf = (side) => land.heightAt(pos[0] - dz * side + dx * along, pos[2] + dx * side + dz * along),
-      side = sideOf(11) < sideOf(-11) ? 11 : -11,
+      side = filmSide ??= (sideOf(11) < sideOf(-11) ? 11 : -11),
       x = pos[0] - dz * side + dx * along,
       z = pos[2] + dx * side + dz * along;
     camera.setPosition(x, Math.max(land.heightAt(x, z) + 1.6, pos[1] + 0.8), z);
@@ -923,9 +1153,9 @@ function filmFrame(t, dt) {
       yard = landmarks.stations[3].yard,
       fx = Math.sin(yard.yaw),
       fz = Math.cos(yard.yaw),
-      r = 16 + k * 22;
-    camera.setPosition(yard.x + fx * r + fz * 6, yard.y + 3 + k * 14, yard.z + fz * r - fx * 6);
-    camera.lookAt(yard.x - fx * k * 20, yard.y + 2 + k * 8, yard.z - fz * k * 20);
+      r = 23 + k * 26;
+    camera.setPosition(yard.x + fx * r + fz * 6, yard.y + 4 + k * 20, yard.z + fz * r - fx * 6);
+    camera.lookAt(yard.x + fx * (3 - k * 6), yard.y + 1 + k * 2, yard.z + fz * (3 - k * 6));
   }
   flora.update(camera.position[0], camera.position[2]);
   biomeAt(lead.s, biome);
@@ -933,7 +1163,7 @@ function filmFrame(t, dt) {
   sky.update(camera, pos, biome);
   landmarks.update(dt, pos);
   effects.update(dt, camera, biome);
-  waters.update(dt);
+  waters.update(dt, pos);
   const words = document.querySelector('#film-words');
   if (words) {
     const show = (from, to) => Math.max(0, Math.min(1, (t - from) / 1, (to - t) / 1));
@@ -944,9 +1174,11 @@ function filmFrame(t, dt) {
 
 const direct = params.has('film') || params.has('s');
 await Promise.all([roadProgramsReady, direct ? null : showTitle()]);
+mark('title');
 const worldReady = showWorld();
 if (direct) {
   startupReady = true;
+  mark('ready');
   loading.classList.add('gone');
 }
 if (params.has('film')) {
@@ -954,13 +1186,9 @@ if (params.has('film')) {
   hud?.dispose();
   setCargo(convoy.trucks.map(() => TRUCK.cargoSlots));
   // The ground under the convoy has to be in place before the trucks are set down on it.
-  const from = pointAt(STATIONS[3].s - 230);
-  land.update(from[0], from[2]);
-  while (!land.readyAround(from[0], from[2], 260)) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    land.update(from[0], from[2]);
-  }
-  placeConvoy(STATIONS[3].s - 230);
+  const filmStart = STATIONS[3].s - 143;
+  await prepareRoad(pointAt(filmStart), 260);
+  placeConvoy(filmStart);
   const words = document.createElement('div');
   words.id = 'film-words';
   words.innerHTML = '<p class="place">高原驿站<span>PLATEAU STATION</span></p><p class="title">茶马古道<span>TEA HORSE ROAD</span></p>';
@@ -979,6 +1207,7 @@ if (params.has('film')) {
   screen.focusFirst();
   ui.semantics.publish();
   ui.projection.sync();
+  mark('ready');
   loading.classList.add('gone');
 }
 
@@ -986,6 +1215,10 @@ if (params.has('film')) {
 window.teaHorseRoad = {
   app,
   convoy,
+  get dispatch() { return { ...stage, seals: [...stage.seals] }; },
+  get view() { return lens.view; },
+  get pace() { return pace.target; },
+  get photo() { return photo ? { ...photo.shot } : null; },
   threats,
   effects,
   physics,

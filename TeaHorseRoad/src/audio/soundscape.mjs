@@ -8,6 +8,7 @@
 // sound where they happen; the music and the interface are not placed. Every sound is made by synth.mjs, and nothing
 // sounds before the first key or touch, as browsers ask.
 import { createAudioListener3D, createPositionalAudio3D } from '@egret/engine/webgl2/world3d';
+import { createDriveAudio } from './drive.mjs';
 import { RATE, SOUNDS } from './synth.mjs';
 
 /**
@@ -54,17 +55,29 @@ export function createSoundscape(scene, camera, { waters = [], volume = 0.8, mus
     musicWorker = null,
     starting = null,
     started = false,
+    paused = false,
     musicOn = music,
     bellTimer = [];
   const tunes = [];
 
   /** Give each truck its engine and bells. */
   function attach(convoy) {
+    // Reuse the stream and splash samples. Cabin transients use fixed
+    // non-spatial buses, so crossing the bridge never creates HRTF panners.
+    const cabin = (name, gain, loop = false) => {
+      const source = createPositionalAudio3D(listener, { buffer: buffer(name), volume: gain, loop, spatial: false });
+      camera.addChild(source);
+      return source;
+    };
     for (const truck of convoy.trucks) {
       const engine = createPositionalAudio3D(listener, { buffer: buffer('engine'), loop: true, volume: truck === convoy.lead ? 0.55 : 0.4, refDistance: 6, maxDistance: 220, rolloffFactor: 1.1 });
       engine.setPosition(0, 0.6, -2.4);
       truck.model.root.addChild(engine);
-      engines.push({ truck, source: engine });
+      const drive = truck === convoy.lead && truck.driveState ? createDriveAudio({
+        shift: cabin('shift', 0.27), plank: cabin('plank', 0),
+        spray: cabin('stream', 0, true), splash: cabin('splash', 0)
+      }) : null;
+      engines.push({ truck, source: engine, drive });
       const bell = createPositionalAudio3D(listener, { buffer: buffer('bell'), volume: 0.35, refDistance: 5, maxDistance: 120 });
       bell.setPosition(0, 1.6, -1.6);
       truck.model.root.addChild(bell);
@@ -108,7 +121,7 @@ export function createSoundscape(scene, camera, { waters = [], volume = 0.8, mus
 
   function prepareTunes() {
     if (musicWorker || (tunes[0] && tunes[1])) return;
-    const worker = new Worker(new URL('./musicWorker.mjs', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL(typeof MUSIC_WORKER === 'string' ? MUSIC_WORKER : './musicWorker.mjs', import.meta.url), { type: 'module' });
     musicWorker = worker;
     worker.onmessage = ({ data: { mood, samples } }) => {
       if (musicWorker !== worker) return;
@@ -162,10 +175,11 @@ export function createSoundscape(scene, camera, { waters = [], volume = 0.8, mus
       return starting;
     },
     set volume(value) {
-      listener.volume = value;
+      volume = Math.max(0, value);
+      if (!paused) listener.output.gain.setTargetAtTime(volume, context.currentTime, 0.025);
     },
     get volume() {
-      return listener.volume;
+      return volume;
     },
     set music(on) {
       musicOn = on;
@@ -176,17 +190,19 @@ export function createSoundscape(scene, camera, { waters = [], volume = 0.8, mus
     },
     /** Pause everything while the game is paused, by quieting the listener. */
     hush(on) {
-      listener.output.gain.setTargetAtTime(on ? 0.0001 : 1, context.currentTime, 0.15);
+      paused = on;
+      listener.output.gain.setTargetAtTime(paused ? 0 : volume, context.currentTime, paused ? 0.04 : 0.15);
     },
     update(seconds, { snow = 0 } = {}) {
-      if (!started) return;
+      if (!started || paused) return;
       // Engines: pitch follows the speed, and the throttle opens them up.
       for (const engine of engines) {
         const { truck, source } = engine,
           speed = Math.abs(truck.vehicle.speed),
           rate = 0.75 + Math.min(1.3, speed / 16) + Math.abs(truck.vehicle.throttle) * 0.12;
         engine.rate = (engine.rate ?? rate) + (rate - (engine.rate ?? rate)) * Math.min(1, seconds * 4);
-        source.playbackRate = engine.rate;
+        const pitch = engine.drive ? engine.drive(seconds, truck.driveState, speed) : 0;
+        source.playbackRate = engine.rate + pitch;
       }
       // Bells: a stroke now and then while the truck rolls, more often over rough ground.
       bells.forEach(({ truck, source }, i) => {

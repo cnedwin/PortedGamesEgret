@@ -13,6 +13,8 @@ import {
   createTerrainMaterial3D,
   createTerrainStream3D
 } from '@egret/engine/world3d';
+import { convoyShade } from './convoyShade.mjs';
+import { loadTexture3D } from '@egret/engine/webgl2/world3d';
 import { groundLayers } from '../art/textures.mjs';
 import { geography, legAt, nearestRoad, samples } from './route.mjs';
 
@@ -23,11 +25,12 @@ export const LAYER = { ground: 1, vehicle: 2, prop: 4, body: 8, sensor: 16 };
 
 /** Workers that work out tiles, shared round-robin; each is told the road once. */
 function createWorkers(count) {
-  const url = new URL('./tileWorker.mjs', import.meta.url),
+  const url = new URL(typeof TERRAIN_WORKER === 'string' ? TERRAIN_WORKER : './tileWorker.mjs', import.meta.url),
     pending = new Map(),
     workers = [];
   let next = 1,
-    turn = 0;
+    turn = 0,
+    failed = null;
   for (let i = 0; i < count; i++) {
     const worker = new Worker(url, { type: 'module' });
     worker.postMessage({ type: 'init', samples: { x: samples.x, y: samples.y, z: samples.z, count: samples.count } });
@@ -39,10 +42,16 @@ function createWorkers(count) {
       if (message.type === 'error') job.reject(new Error(message.message));
       else job.resolve(message);
     };
+    worker.onerror = event => {
+      failed = new Error(event.message || 'Terrain worker unavailable');
+      for (const job of pending.values()) job.reject(failed);
+      pending.clear();
+    };
     workers.push(worker);
   }
   return {
     ask(message) {
+      if (failed) return Promise.reject(failed);
       const id = next++;
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });
@@ -51,6 +60,7 @@ function createWorkers(count) {
     },
     dispose() {
       for (const worker of workers) worker.terminate();
+      for (const job of pending.values()) job.reject(new Error('Retired terrain worker'));
       pending.clear();
     }
   };
@@ -60,9 +70,31 @@ function createWorkers(count) {
  * The streamed land and the far mountains. `physics` gets a static body per loaded tile; `quality` sets how far the
  * tiles reach. Returns the stream, the far land, `heightAt` and `update(x, z)` to call as the convoy moves.
  */
-export async function createLand(scene, physics, { quality = 'medium', onTile } = {}) {
-  const workers = createWorkers(quality === 'low' ? 1 : 2),
-    layers = [0, 1, 2].map((leg) => groundLayers(leg)),
+async function readRelief(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
+  if (!response.ok) throw Error('relief ' + response.status);
+  const bytes = new DataView(await response.arrayBuffer());
+  if (bytes.byteLength !== 201 * 201 * 2) throw Error('Invalid elevation tile');
+  const heights = new Float32Array(201 * 201);
+  for (let i = 0; i < heights.length; i++) heights[i] = bytes.getInt16(i * 2, true) / 20;
+  return heights;
+}
+
+async function readLayers(url, scope) {
+  const maps = await Promise.all(['lush','dry','alpine','soil','rock','snow'].map(async key => {
+    const map = await loadTexture3D(url(key + '.webp'), {
+      mipmaps: true, anisotropy: 4, wrapS: 'repeat', wrapT: 'repeat',
+      maxBytes: 512 * 1024, signal: AbortSignal.timeout(4000)
+    });
+    return scope.use(map);
+  }));
+  return maps.slice(0,3).map(grass => [grass, ...maps.slice(3)]);
+}
+
+export async function createLand(scene, physics, { scope, asset, quality = 'medium', onTile } = {}) {
+  const shade = convoyShade();
+  const workers = createWorkers(quality === 'low' && (navigator.hardwareConcurrency ?? 2) < 4 ? 1 : 2),
+    layersReady = readLayers(asset, scope).catch(() => [0, 1, 2].map(leg => groundLayers(leg))),
     preparedTiles = new WeakMap(),
     bodies = new Map();
   const viewDistance = quality === 'low' ? 330 : quality === 'medium' ? 460 : 560;
@@ -84,10 +116,12 @@ export async function createLand(scene, physics, { quality = 'medium', onTile } 
     },
     // Each tile blends the four ground layers by its own weight map, which covers the tile once.
     material(tx, tz, field) {
-      const weights = new Texture3D({ width: WEIGHTS, height: WEIGHTS, data: preparedTiles.get(field).weights }, { colorSpace: 'linear', wrapS: 'clamp', wrapT: 'clamp', mipmaps: false, flipY: false });
+      const weights = new Texture3D({ width: WEIGHTS * 2, height: WEIGHTS * 2, data: preparedTiles.get(field).weights }, { colorSpace: 'linear', wrapS: 'clamp', wrapT: 'clamp', mipmaps: false, flipY: false });
       // The grass of the leg the tile's middle belongs to.
       const leg = legAt(nearestRoad((tx + 0.5) * TILE, (tz + 0.5) * TILE, {}).s);
-      return createTerrainMaterial3D({ layers: layers[leg], weights, repeat: [34, 40, 22, 26], roughness: 0.95, metallic: 0 });
+      const mat = createTerrainMaterial3D({ layers: layers[leg], weights, repeat: [27, 35, 14, 23], roughness: 0.92, metallic: 0 });
+      mat.shader = shade.shader;
+      return mat;
     },
     onLoad(tile) {
       const { mesh, flora } = preparedTiles.get(tile.field);
@@ -119,9 +153,10 @@ export async function createLand(scene, physics, { quality = 'medium', onTile } 
 
   // The far mountains: one field of 12 km, snow by height and slope, behind everything else.
   const FAR = 12000,
-    FAR_COLUMNS = 161,
+    FAR_COLUMNS = 201,
     farCenter = [140, -2100];
-  const farHeights = (await workers.ask({ type: 'backdrop', cx: farCenter[0], cz: farCenter[1], size: FAR, columns: FAR_COLUMNS })).heights;
+  const [layers, farHeights] = await Promise.all([layersReady, readRelief(asset('relief.bin')).catch(async () =>
+    (await workers.ask({ type: 'backdrop', cx: farCenter[0], cz: farCenter[1], size: FAR, columns: FAR_COLUMNS })).heights)]);
   const farField = createHeightField3D({ columns: FAR_COLUMNS, rows: FAR_COLUMNS, width: FAR, depth: FAR, heights: farHeights });
   const far = createTerrain3D(farField, createStandardMaterial3D({ vertexColors: true, roughness: 1, metallic: 0 }), {
     chunkCells: 40,
@@ -129,12 +164,18 @@ export async function createLand(scene, physics, { quality = 'medium', onTile } 
     lodDistance: 2500,
     skirtDepth: 20,
     colorAt(height, slope, x, z, out) {
-      geography.groundColor(height, slope, x + farCenter[0], z + farCenter[1], out);
+      // Cool stone in shade and gold on the crests. Keep distant faces muted
+      // so a bright sky cannot flatten the entire skyline to paper white.
+      const grain = Math.sin(x * 0.051 + z * 0.062) * 0.018;
+      const dust = Math.min(1, Math.max(0, (height - 95) / 250));
+      out[0] = 0.033 + dust * 0.045 + grain;
+      out[1] = 0.086 + dust * 0.018 + grain;
+      out[2] = 0.097 + dust * 0.045 + grain;
       // Far off, every peak above the snow line is white.
-      const snow = Math.min(1, Math.max(0, (height - 340) / 120)) * (1 - Math.min(1, Math.max(0, (slope - 0.45) / 0.3)));
-      out[0] += (0.86 - out[0]) * snow;
-      out[1] += (0.88 - out[1]) * snow;
-      out[2] += (0.94 - out[2]) * snow;
+      const snow = Math.min(1, Math.max(0, (height - 520 + grain * 2200) / 240)) * (1 - Math.min(1, Math.max(0, (slope - 0.18) / 0.35)));
+      out[0] += (0.46 - out[0]) * snow;
+      out[1] += (0.51 - out[1]) * snow;
+      out[2] += (0.59 - out[2]) * snow;
     }
   });
   far.setPosition(farCenter[0], 0, farCenter[1]);
@@ -143,6 +184,7 @@ export async function createLand(scene, physics, { quality = 'medium', onTile } 
 
   return {
     stream,
+    shade,
     far,
     viewDistance,
     /** The height of the ground, from the loaded tiles, or worked out where none is loaded yet. */
@@ -158,6 +200,7 @@ export async function createLand(scene, physics, { quality = 'medium', onTile } 
       stream.update(x, z);
     },
     dispose() {
+      stream.dispose();
       workers.dispose();
     }
   };

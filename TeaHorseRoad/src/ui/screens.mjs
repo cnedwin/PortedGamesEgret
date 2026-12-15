@@ -6,6 +6,7 @@
 import { DisplayObjectContainer, Sprite, animate } from '@egret/engine';
 import { createBrowserVideo } from '@egret/engine/web/video';
 import { FLAG_RED, FONT, INK, PAPER, SAFFRON, SANS, CONTROL, controlScale, createScreenKit } from './kit.mjs';
+import { diamond, ridge } from './engraving.mjs';
 import { OPENING } from '../play/story.mjs';
 
 const stops = (...pairs) => pairs.map(([offset, color, alpha = 1]) => ({ offset, color, alpha }));
@@ -34,10 +35,7 @@ export function titleVerticalLayout(screen, { buttons, best, footerHeight }) {
   const heroScale = blend(1, 0.72);
   return {
     y, footerY, f, columnHeight, buttonStart, gap, heroScale,
-    regionY: blend(8, 0), ruleY: blend(32, 22), heroY: blend(44, 24),
-    enTitleY: blend(150, 105),
-    zhDescriptionY: blend(resumedBest ? 182 : 198, 136),
-    enDescriptionY: blend(resumedBest ? 216 : 232, 169),
+    heroY: blend(32, 20), subtitleY: blend(147, 104), routeY: blend(resumedBest ? 209 : 217, 157),
     bestY: buttonStart + buttons * CONTROL + (buttons - 1) * gap + blend(12, 6)
   };
 }
@@ -50,8 +48,7 @@ export async function titleScreen(ui, { journey, best, onNew, onContinue, onSett
     root = game.stage.addChild(scope.use(new DisplayObjectContainer()));
   // Give the live camera the right half of the title composition.
   const wash = root.addChild(scope.use(new Sprite()));
-  const frame = root.addChild(scope.use(new Sprite())).graphics,
-    column = root.addChild(scope.use(new DisplayObjectContainer()));
+  const column = root.addChild(scope.use(new DisplayObjectContainer()));
   const ornament = column.addChild(scope.use(new Sprite())).graphics;
   const labels = [];
   const titleLabel = async (text, options) => {
@@ -59,47 +56,65 @@ export async function titleScreen(ui, { journey, best, onNew, onContinue, onSett
     labels.push(made.display);
     return made;
   };
-  const region = (await titleLabel('滇南茶山  /  金沙峡谷  /  梅里雪山', { size: 16, color: SAFFRON, family: SANS })).display,
-    hero = (await titleLabel('茶马古道', { x: -4, size: 84, weight: 900, color: PAPER, family: FONT })).display,
-    seal = (await titleLabel('茶', { x: 358, size: 27, weight: 700, color: PAPER, family: FONT })).display,
-    enTitle = (await titleLabel('TEA HORSE ROAD', { x: 2, size: 23, weight: 700, color: SAFFRON, family: SANS })).display,
-    zhDescription = (await titleLabel('雪封山之前，把七十二捆茶送到高原。', { size: 24, color: PAPER, family: FONT })).display,
-    enDescription = (await titleLabel('Bring the tea caravan across the pass before the snow closes it.', { size: 16, color: 0xd7c9ac, family: SANS })).display;
+  const brand = (await titleLabel('T E A   H O R S E   R O A D', { x: 90, size: 16, color: SAFFRON, family: SANS, weight: 600 })).display,
+    hero = (await titleLabel('茶马古道', { x: -4, size: 92, weight: 900, color: PAPER, family: FONT })).display,
+    seal = (await titleLabel('茶', { size: 22, weight: 700, color: PAPER, family: FONT })).display,
+    chapter = (await titleLabel('云 巅 之 路', { size: 27, weight: 600, color: SAFFRON, family: FONT })).display,
+    chapterEn = (await titleLabel('ABOVE THE CLOUDS', { size: 14, weight: 500, color: PAPER, family: SANS })).display,
+    stopsZh = ['滇南茶山', '金沙峡谷', '梅里雪山'],
+    region = await Promise.all(stopsZh.map((name) => titleLabel(name, { size: 17, weight: 500, family: SANS, color: PAPER })));
   const buttons = [];
-  if (journey && journey.station > 0) {
+  const resumable = journey && (journey.station > 0 || journey.configured);
+  if (resumable) {
     buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: '继续旅程', sub: `从 ${journey.stationName} 出发 · ${journey.cargoLeft} 捆茶`, primary: true, onActivate: onContinue, container: column, name: '继续旅程' }));
   }
-  buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: journey && journey.station > 0 ? '重新出发' : '出发', sub: 'New journey', primary: !(journey && journey.station > 0), onActivate: onNew, container: column, name: '出发 新的旅程' }));
-  buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: '设置', sub: 'Settings', onActivate: onSettings, container: column, small: true }));
+  buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: resumable ? '重新出发' : '出发', sub: 'New journey', primary: !resumable, onActivate: onNew, container: column, name: '出发 新的旅程' }));
+  buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: '设置', sub: 'Settings', icon: 'settings', onActivate: onSettings, container: column, small: true }));
   const bestLabel = best ? (await titleLabel(`最好的一趟：送到 ${best.delivered} 捆 · ${Math.floor(best.seconds / 60)} 分 ${Math.round(best.seconds % 60)} 秒`, { x: 4, size: 15, color: 0xd8c08a, family: SANS })).display : null;
-  const footer = await kit.label(root, '基于新白鹭引擎开发 · Powered by Egret', { size: 14, color: 0xcebb94, family: SANS });
+  const footer = await kit.label(root, '白鹭引擎  7     /     POWERED BY EGRET', { size: 14, color: 0xd4c6a3, family: SANS });
   const footerHeight = footer.display.height;
   kit.onScreenChange(({ width, height, safe, scale }) => {
     const margin = 12 / scale,
       left = safe.x + Math.max(margin, Math.min(64, safe.width * 0.06)),
       right = safe.x + safe.width - margin,
-      bottom = safe.y + safe.height - margin,
       layout = titleVerticalLayout(game.screen, { buttons: buttons.length, best: Boolean(best), footerHeight }),
       f = layout.f;
     const g = wash.graphics;
     g.clear();
-    g.beginLinearGradientFill(0, 0, width * 0.71, 0, stops([0, INK, 0.98], [0.52, INK, 0.82], [1, INK, 0])).drawRect(0, 0, width * 0.71, height).endFill();
-    g.beginLinearGradientFill(0, height * 0.8, 0, height, stops([0, INK, 0], [1, INK, 0.8])).drawRect(0, height * 0.8, width, height * 0.2).endFill();
-    region.y = layout.regionY;
+    const washWidth = Math.min(width, Math.max(655 * f, width * 0.62));
+    g.beginLinearGradientFill(0, 0, washWidth, 0, stops([0, 0x031c20, 0.96], [0.37, 0x082428, 0.86], [0.71, 0x0d2224, 0.44], [1, INK, 0]))
+      .drawRect(0, 0, washWidth, height).endFill();
+    g.beginLinearGradientFill(0, height * 0.69, 0, height, stops([0, INK, 0], [1, 0x051a1c, 0.82])).drawRect(0, height * 0.69, width, height * 0.31).endFill();
+    const h = layout.heroScale;
     hero.y = layout.heroY;
-    hero.scaleX = hero.scaleY = layout.heroScale;
-    seal.x = 358 * layout.heroScale;
-    seal.y = layout.heroY + 16 * layout.heroScale;
-    seal.scaleX = seal.scaleY = layout.heroScale;
-    enTitle.y = layout.enTitleY;
-    zhDescription.y = layout.zhDescriptionY;
-    enDescription.y = layout.enDescriptionY;
+    hero.scaleX = hero.scaleY = h;
+    brand.x = 90 * h;
+    brand.y = h * 6;
+    const sealX = 376 * h, sealY = layout.heroY + 16 * h;
+    seal.x = sealX + 5 * h;
+    seal.y = sealY + 3 * h;
+    seal.scaleX = seal.scaleY = h;
+    chapter.x = 1;
+    chapter.y = layout.subtitleY;
+    chapterEn.x = 170;
+    chapterEn.y = layout.subtitleY + 10;
     ornament.clear();
-    ornament.lineStyle(1, SAFFRON, 0.58).moveTo(0, layout.ruleY).lineTo(352 * layout.heroScale, layout.ruleY).lineStyle(0);
-    ornament.beginFill(FLAG_RED).drawRect(352 * layout.heroScale, layout.heroY + 12 * layout.heroScale, 38 * layout.heroScale, 38 * layout.heroScale).endFill();
+    ridge(ornament, 0, 0, SAFFRON, h);
+    ornament.beginFill(FLAG_RED, 0.94).drawRoundRect(sealX, sealY, 32 * h, 32 * h, 5 * h).endFill();
+    ornament.lineStyle(1, PAPER, 0.8).drawRoundRect(sealX + 3 * h, sealY + 3 * h, 26 * h, 26 * h, 4 * h).lineStyle(0);
+    ornament.lineStyle(1.25, SAFFRON, 0.9).moveTo(150, layout.subtitleY + 16).lineTo(150, layout.subtitleY + 22).lineStyle(0);
+    diamond(ornament, 150, layout.subtitleY + 17, 3.5, SAFFRON);
+    const rail = layout.routeY - 6;
+    ornament.lineStyle(1, SAFFRON, 0.57).moveTo(5, rail).lineTo(316, rail).lineStyle(0);
+    region.forEach(({ display }, i) => {
+      const x = [0, 124, 252][i];
+      display.x = x;
+      display.y = layout.routeY;
+      diamond(ornament, x + 5, rail, 4.4, SAFFRON);
+    });
     buttons.forEach((button, i) => { button.root.y = layout.buttonStart + i * (CONTROL + layout.gap); });
     if (bestLabel) bestLabel.y = layout.bestY;
-    const fullWidth = Math.max(390, ...labels.map((d) => d.x + d.width));
+    const fullWidth = Math.max(408, ...labels.map((d) => d.x + d.width));
     // Keep the button height independent of the width of the title words on very narrow screens.
     column.x = left;
     column.y = layout.y;
@@ -108,19 +123,20 @@ export async function titleScreen(ui, { journey, best, onNew, onContinue, onSett
     footer.display.x = left;
     footer.display.y = layout.footerY;
     footer.display.scaleX = footer.display.scaleY = f;
-    frame.clear();
-    frame.lineStyle(1, SAFFRON, 0.58).moveTo(right - 72, safe.y + margin).lineTo(right, safe.y + margin).lineTo(right, safe.y + margin + 72);
-    frame.moveTo(right, bottom - 72).lineTo(right, bottom).lineTo(right - 72, bottom).lineStyle(0);
   });
   if (animateIn) {
     root.alpha = 0;
     animate(game.engine, scope, root).to({ alpha: 1 }, 0.8, 'quadOut').start();
   }
+  kit.own(semantics.add({
+    id: 'title-heading', role: 'heading', describe: () => ({ level: 1, name: '茶马古道 · 云巅之路  Tea Horse Road · Above the Clouds',
+      bounds: { x: column.x, y: column.y, width: 410 * column.scaleX, height: 178 * column.scaleY } })
+  }));
   semantics.publish();
   return {
     kit,
     focusFirst: () => buttons[0]?.focus(false),
-    confirm: () => void (journey && journey.station > 0 ? onContinue() : onNew()),
+    confirm: () => void (resumable ? onContinue() : onNew()),
     dispose() {
       kit.dispose();
       scope.dispose();
@@ -161,7 +177,9 @@ export async function openingScreen(ui, { onDone, startAt = 0 }) {
       animate(game.engine, scope, words).to({ alpha: 1 }, 0.45, 'quadOut').start();
       pages.graphics.clear();
       for (let i = 0; i < OPENING.length; i++) {
-        pages.graphics.beginFill(i === index ? SAFFRON : PAPER, i === index ? 1 : 0.3).drawRoundRect(27 * i, 0, 20, 3, 2, 2).endFill();
+        const x = 32 * i;
+        if (i) pages.graphics.lineStyle(1, SAFFRON, 0.6).moveTo(x - 28, 1).lineTo(x - 4, 1).lineStyle(0);
+        diamond(pages.graphics, x, 1, i === index ? 6 : 3.5, i === index ? SAFFRON : PAPER, i === index ? 1 : 0.8);
       }
       shownFor = 0;
       semantics.publish();

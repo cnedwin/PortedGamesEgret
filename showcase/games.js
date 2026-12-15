@@ -344,28 +344,28 @@ export const GAMES = [
   {
     id: 'teahorse', folder: 'TeaHorseRoad', kind: '3d',
     scenes: [
-      { zh: "滇南茶山 · 车队驶向牌坊", en: "Tea hills · Convoy approaching the gate" },
-      { zh: "浅滩 · 车队涉水", en: "Ford · Convoy crossing" },
-      { zh: "金沙峡谷 · 木吊桥", en: "Gorge · Timber suspension bridge" },
+      { zh: "滇南茶山 · 马帮车队出发", en: "The convoy leaves the tea hills of Yunnan" },
+      { zh: "金沙峡谷 · 夕照下的木吊桥", en: "Low sun over the timber bridge in Jinsha Gorge" },
+      { zh: "梅里雪山 · 暮色中的垭口", en: "Dusk at the Meili mountain pass" },
     ],
-    zh: "茶马古道", en: "Tea Horse Road",
-    genre: { zh: "车队穿越", en: "Convoy driving" },
-    summary: { zh: "护送七十二捆茶，穿过浅滩、吊桥和高原山路。", en: "Escort 72 bundles of tea through a ford, over a rope bridge and along highland roads." },
+    zh: "茶马古道 · 云巅之路", en: "Tea Horse Road · Above the Clouds",
+    genre: { zh: "越野运输", en: "Off-road delivery" },
+    summary: { zh: "带三辆六轮货车横越茶山、峡谷和雪岭。接下限时药材或易碎瓷器，沿途集齐七枚路印。", en: "Lead three six-wheel trucks from tea gardens to a snowy pass. Race to deliver medicine, keep porcelain intact and collect seven road seals." },
     features: [
       {
-        title: { zh: "六轮车辆物理", en: "Six-wheel vehicle physics" },
-        description: { zh: "三辆车各是复合车身加六个射线车轮，有悬挂、转向和六驱，压过地形、树石和吊桥。", en: "Each truck is a compound chassis on six ray wheels with suspension, steering and six-wheel drive, rolling over terrain, rocks and a rope bridge." },
-        source: 'src/play/convoy.mjs',
+        title: { zh: "六轮越野与驾驶舱", en: "Six-wheel handling and cab view" },
+        description: { zh: "在驾驶室里看方向盘随手转动，感受涉水阻力、木桥接缝和雪地打滑。按住油门上滑可以定速，松手解除。", en: "Read the steering wheel from the cab and feel the changing grip on gravel, wood and snow. Slide up on the throttle to hold speed until you let go." },
+        source: 'src/play/drivetrain.mjs',
       },
       {
-        title: { zh: "流式地形", en: "Streamed terrain" },
-        description: { zh: "4.6 公里的路两侧，地形按 192 米一块随车流式加载、按距离换细节，高度在 Worker 里算。", en: "Terrain streams in 192 m tiles along 4.6 km of road, its detail changing with distance and its heights computed in a worker." },
-        source: 'src/world/land.mjs',
+        title: { zh: "山路、光影与摄影", en: "Mountain light and photography" },
+        description: { zh: "山路以 192 米为一块随车加载。暂停后选摄影，环绕车队、双指变焦，调整日暮光线，再净屏取景。", en: "The road streams in 192 m tiles. Pause to orbit the convoy, pinch to zoom, adjust the evening light and hide the controls." },
+        source: 'src/ui/postcard.mjs',
       },
       {
-        title: { zh: "布、绳与布娃娃", en: "Cloth, rope and ragdolls" },
-        description: { zh: "车上的篷布和经幡是引擎布料，捆货绳和吊桥索是绳索，被车撞到的山匪倒成布娃娃。", en: "Tarps and prayer flags are engine cloth, the lashings and bridge cables are ropes, and a bandit hit by a truck falls as a ragdoll." },
-        source: 'src/play/effects.mjs',
+        title: { zh: "驿站货单与路印", en: "Contracts and road seals" },
+        description: { zh: "在驿站接单、换胎，用茶票加固货箱。在茶园岔道、浅滩和吊桥等路段控制车速，收集七枚路印。", en: "Pick a job and tyres at each post, then spend vouchers on repairs. Earn seals for holding a steady pace on the tea trail, ford, suspension bridge and four other stretches." },
+        source: 'src/play/dispatch.mjs',
       },
       {
         title: { zh: "山匪与狼的导航群体", en: "Bandits and wolves as a crowd" },

@@ -2,6 +2,7 @@
 // Sound: every sound made is finite numbers that do not clip, and the loops join end to start.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createDriveAudio } from '../src/audio/drive.mjs';
 import { RATE, SOUNDS, tune } from '../src/audio/synth.mjs';
 
 test('every sound is finite and under full scale', () => {
@@ -53,4 +54,87 @@ test('the background music worker transfers complete calm and danger loops', asy
     if (original === undefined) delete globalThis.self;
     else globalThis.self = original;
   }
+});
+
+function driveRig() {
+  const voice = () => ({
+    count: 0, isPlaying: false, playbackRate: 1,
+    play() { this.count++; this.isPlaying = true; },
+    stop() { this.isPlaying = false; },
+    setPlaybackRate(rate) { this.playbackRate = rate; }
+  });
+  const rig = { shift: voice(), plank: voice(), spray: voice(), splash: voice() };
+  const state = { gear: '1', surface: 'dirt', depth: 0 };
+  const update = createDriveAudio(rig);
+  function run(frames, speed = 0, fps = 60) {
+    let pitch;
+    for (let i = 0; i < frames; i++) pitch = update(1 / fps, state, Math.abs(speed));
+    return pitch;
+  }
+  return { ...rig, run, state };
+}
+
+test('a settled gear change briefly unloads or blips the diesel, ignoring threshold chatter', () => {
+  const { state, shift, run } = driveRig();
+  run(30, 3);
+  for (let i = 0; i < 20; i++) {
+    state.gear = i % 2 ? '1' : '2';
+    run(2, 3.8);
+  }
+  assert.equal(shift.count, 0);
+  state.gear = '2';
+  assert.ok(run(6, 4) < -0.1);
+  assert.equal(shift.count, 1);
+  assert.ok(Math.abs(run(60, 5)) < 0.001);
+  state.gear = '1';
+  assert.ok(run(6, 3) > 0.05);
+  state.gear = 'N';
+  run(120);
+  assert.equal(shift.count, 2);
+});
+
+test('deck knocks follow travel at different frame rates and stop on land or at rest', () => {
+  for (const fps of [20, 30, 60, 120]) {
+    const { state, plank, run } = driveRig();
+    run(fps, 14, fps);
+    assert.equal(plank.count, 0);
+    state.surface = 'bridge';
+    run(fps, 14, fps);
+    assert.equal(plank.count, 6);
+    run(fps, 0, fps);
+    assert.equal(plank.count, 6);
+    run(fps, -5, fps);
+    assert.equal(plank.count, 8);
+    state.surface = 'dirt';
+    run(fps, 14, fps);
+    assert.equal(plank.count, 8);
+  }
+});
+
+test('one bow wave per crossing, tyre wash follows speed and depth then stops its loop', () => {
+  const { state, spray, splash, run } = driveRig();
+  state.depth = 0.11;
+  run(45, 4);
+  const shallow = spray.volume;
+  assert.ok(shallow > 0);
+  state.depth = 0.06;
+  run(10, 4);
+  state.depth = 0.48;
+  run(45, 4);
+  const deep = spray.volume;
+  assert.ok(deep > shallow);
+  run(30, 14);
+  assert.ok(spray.volume > deep && spray.volume <= 0.48);
+  assert.equal(splash.count, 1);
+  assert.equal(spray.count, 1);
+  run(120);
+  assert.equal(spray.isPlaying, false);
+  run(10, 5);
+  assert.equal(splash.count, 1);
+  state.depth = 0;
+  run(120, 5);
+  assert.equal(spray.isPlaying, false);
+  state.depth = 0.3;
+  run(20, 5);
+  assert.equal(splash.count, 2);
 });

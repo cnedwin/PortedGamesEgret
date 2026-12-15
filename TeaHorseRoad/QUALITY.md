@@ -5,7 +5,40 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs TeaHorseRoad`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
-## 测量环境 · Where it was measured
+## 云巅之路 · Above the Clouds · Egret 7.2.6
+
+本地构建 `game-ZUMP4JZ4.mjs`，引擎 `ae9cdef4`。下文原有 Windows 和旧版本数据留作历史记录。
+
+### iPhone Safari 分段驾驶 · Driving samples
+
+同一台 iPhone 15 Pro Max，横屏，自动画质，3D 画布 932 × 320。局域网测试用独立的 Safari 会话，记录从进入网页到自动化确认可出发的时间，包含转屏和取证。首次行车结束前的本地 HTTP 请求按服务端日志计数，下一场景的请求另计。旧版一次，新版两次。第二次追加茶园和涉水取图，未模拟公网带宽。
+
+| 同机实测 · Local network | 改造前 · Earlier game | 云巅之路 · Current build |
+|---|---:|---:|
+| 检测到可出发 · Ready to start | 12.171 s | 5.219–5.513 s |
+| 初次请求 · Initial requests | 406 | 40 |
+| 起步平均绘制调用 · Mean draws | 225 | 185–192 |
+| 起步平均三角形 · Mean triangles | 266,550 | 216,802–219,613 |
+
+| 路段 · Sample | 车头里程 · Road position | 平均 FPS | 帧间隔 p95 | 超过 50 ms 的帧数 |
+|---|---|---:|---:|---:|
+| 茶山起步 · Departure | 30–91 m | 44.58–53.82 | 21–27 ms | 1–5 |
+| 茶园 · Tea garden | 520–623 m | 37.36 | 32 ms | 7 |
+| 溪谷涉水 · Ford | 845–938 m | 39.34 | 40 ms | 10 |
+| 涉水途中取图 · Ford with capture | 844–931 m | 31.43 | 55 ms | 18 |
+| 金沙吊桥 · Bridge | 2496–2614 m | 43.95 | 28 ms | 9 |
+| 梅里雪山 · Snow | 3976–4057 m | 39.03 | 31 ms | 9 |
+
+起步约 5.4 秒，其余各段用里程参数分别定位，每段采样约 9.3 秒，按住油门 3.8 秒后松手。涉水取图时按住 3.2 秒，期间保存全屏图，单列记录。各段松手油门归零，未出现翻车、页面异常或 HTTP 错误。同设备同顺序下较早构建的雪山段为 24.79 FPS。低、中画质的固定经幡改用沿索传播的风浪驱动布料网格，低画质跟车减少篷布约束迭代，头车保留完整解算，粒子随白鹭视图只推进一次。在茶园和水面改造之前的两次独立定位测试中，经幡与地标更新均耗从 6.59 ms 降至 0.78 ms，雪山平均 28.44 → 47.16 FPS。起点和独立测试都不能代替连续行驶的结果。
+
+Local Safari measurements include rotation and test overhead. The first drive lasted about 5.4 s. Each subsequent sample started at a fixed road position and sampled about 9.3 s including a 3.2–3.8 s throttle press and coasting. All pedals released and no rollovers, page faults or HTTP errors were observed. Frame pacing varies, with occasional frames over 50 ms. These short samples do not establish sustained performance over the whole route or a public-network loading time.
+
+### 输入与全程 · Input and full journey
+
+- iPhone Edge 设备级触控在最后两轮环境优化前验证。双指同时转向与定速 24 km/h，切换四个视角，摄影双指将镜头从 12.44 m 拉到 7 m，暂停时车队里程和货单时间不变。测试页已关闭，恢复原竖屏。Edge on an iPhone verified real two-finger driving and photo zoom before the flag optimization. The game tab was closed and portrait orientation restored.
+- Mac Edge 生产包采用 30 Hz 模拟步进，自动转向，实际物理与驿站交互，未用里程定位或扶正。经右侧茶径、两次换单和换胎到终点，模拟时间 370 秒，72 捆茶、7 枚路印、332 茶票，片尾、结算、返回标题和再次出发成功。Automated steering with 30 Hz simulation steps verified all three legs, the tea trail, both workshops, the closing film and a restart. Simulation steps are independent of display frame rate.
+
+## 历史测量环境 · Earlier measurements
 
 - 日期 · Date: 2026-11-27
 - 浏览器 · Browser: 无头 Chromium 158.0.8127.37，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU

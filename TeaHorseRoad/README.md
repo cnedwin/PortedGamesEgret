@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-茶马古道是基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild)独立开发的 3D 越野探索游戏 Demo。你开着马帮车队的头车，带着另外两辆满载茶砖的越野车，从滇南普洱茶山出发，蹚过浅滩、穿过有山匪出没的林子、开过金沙峡谷上的吊桥，翻过飘雪的垭口，把七十二捆茶送到高原驿站。路上有陡坡、溪流、山匪和狼群；三个驿站可以扎营，营地布置会存下来。一趟十分钟上下（扎营另算），有剧情对白和抵达高原的结尾短片。键盘、鼠标、手柄和手机触屏都能玩。
+《茶马古道》是一款基于[新白鹭引擎 7.2.6](https://github.com/cnedwin/Egret_rebuild)的 3D 越野运输游戏。三辆六轮货车、七十二捆普洱茶砖，从滇南茶山出发，过水车旁的浅滩、金沙峡谷的吊桥和梅里雪山的垭口，终点是高原驿站。你驾驶头车，另外两辆车自动跟随。赶时间送药材，稳住货箱运瓷器，或沿红旗拐进采茶小径，走法由你决定。
 
-Tea Horse Road is an independently developed 3D off-road demo built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild). You drive the lead truck of a caravan of three, each loaded with bricks of tea, from the tea hills of Pu'er in the south of Yunnan through a ford, a forest where bandits wait, over a rope bridge across the gorge and through a snowy pass, to bring seventy-two bundles of tea to the station on the plateau. The road has steep grades, streams, bandits and wolves; at each of the three stations the crew can make camp, and the camp is kept. A journey takes about ten minutes, more with camps, with dialogue along the way and a closing film of the plateau arrival. Keyboard, mouse, gamepad and touch.
+Tea Horse Road is a 3D off-road delivery game built with [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild). Lead three six-wheel trucks carrying 72 bundles of Pu’er tea across a ford by a waterwheel, the suspension bridge over Jinsha Gorge and a snowy pass in the Meili Mountains. The other trucks follow your lead. Race the clock with a shipment of medicine, protect a crate of porcelain or follow the red flags into the tea gardens.
 
 [在线试玩 · Play online](https://cnedwin.github.io/PortedGamesEgret/TeaHorseRoad/)
 
@@ -13,6 +13,7 @@ Tea Horse Road is an independently developed 3D off-road demo built with [Egret 
 | | 键盘 · Keyboard | 手柄 · Gamepad | 触屏 · Touch |
 |---|---|---|---|
 | 油门 · Throttle | W / ↑ | RT，或左摇杆向前 · RT or left stick forward | 右下「油门」按住 · hold Throttle |
+| 定速 · Hold speed | W + Shift | — | 按住油门上滑并保持，松手取消 · slide up from Throttle and hold, release to cancel |
 | 刹车、倒车 · Brake, reverse | S / ↓（停稳后继续按就倒车 · held at a standstill it reverses） | LT | 「刹车」按住 · hold Brake |
 | 转向 · Steer | A / D，← / → | 左摇杆 · left stick | 左下方向滑条，松手回中 · the steering slider, centred on release |
 | 喇叭 · Horn | H 或 E | Y | 「喇叭」 |
@@ -23,25 +24,37 @@ Tea Horse Road is an independently developed 3D off-road demo built with [Egret 
 
 手机请横屏游玩。支持的浏览器也可以在竖屏提示里点「横屏全屏」。· Play in landscape on phones. Supported browsers can also enter fullscreen landscape from the rotate prompt.
 
-- **车队**：后两辆车自己沿路跟车、保持车距；掉队太远或翻车会被扶回路上。
-- **山匪**（林子、峡口）：在路上横了几根木头逼车队减速（木头是可以推开的刚体，撞得太猛会把车颠起来），再从路边树林里冲出来追车。车速快时撞上会把他撞倒；车慢下来被扒住一秒多，就会被抢走一捆茶——追上把他撞倒，茶还能抢回来。
-- **狼群**（垭口）：咬住车会拖慢它、扯开篷布的绑绳。按喇叭能把附近的狼吓跑一阵；高速撞上的狼会跑掉。
-- **驿站**：开进驿站就到站存档。可以「扎营布置」：挑帐篷、篝火、驮马、茶箱、经幡杆、马灯放下，用手柄（画面上的变换手柄）拖动或旋转，拖空白处转相机；「保存营地」后，下次路过这里营地还在。
-- **结局**：按送到的茶有三种结尾。最好的一趟记在标题画面上。
+**驾驶与摄影 · Driving and photography**
 
-- **The convoy**: the two other trucks follow the road by themselves and keep their distance; one that falls far behind or rolls is set back on the road.
-- **Bandits** (the forest, the gorge mouth) fell logs across the road to slow the convoy (the logs are bodies a truck can shove aside; hit them hard and they kick), then run out of the trees after the trucks. Hit one at speed and he goes down; slow down and one who holds on for a second takes a bundle of tea — knock him down and it comes back.
-- **Wolves** (the pass) hang on to a truck, slow it and tear the ties of its tarp. The horn sends the wolves near you running for a while; one hit at speed gives up.
-- **Stations**: driving into one saves the journey. *Make camp*: choose a tent, a fire, a pack horse, tea chests, a flag pole or a lantern, set it down, then drag the transform handles to move or turn it, and drag empty ground to turn the camera. Saved, the camp stands there on later journeys.
-- **Endings**: three, by how much tea arrives. The best journey is shown on the title screen.
+- 按「视角」依次切换追车、驾驶室、越野和远眺。定速取当前时速为目标，范围为 16–60 km/h。松开油门或踩下刹车会取消定速，转向仍由你控制。遇到陡坡、浅滩或吊桥，按右上方的建议时速提前减速。
+- 在「暂停」里选「摄影」，车队和货单计时一起暂停。拖动或用 WASD 环绕、升降，双指捏合或拉动「变焦」，用「光影」调整暮色。点「净屏」后用系统截图，轻点画面恢复界面，点「返回」继续开车。
+- Cycle through Chase, Cab, Trail and Panorama with View. Speed hold targets your current speed, limited to 16–60 km/h. Release the throttle or apply the brake to cancel. Steer manually and slow down before a grade, ford or bridge using the speed guidance at the top right.
+- Choose Photography from Pause to freeze the convoy and contract timer. Drag or use WASD to orbit and tilt, pinch or use Zoom to frame the truck, then adjust Dusk. Choose Hide and take a system screenshot. Tap the picture to bring back the controls and choose Back to resume driving.
 
-进度、营地和设置保存在浏览器里。Progress, camps and settings are kept in the browser.
+**接单与换胎 · Contracts and tyres**
+
+点右上角的「货单」，也可从「暂停」进入。每段出驿未满 80 米可以换单或换胎。中途两站的「整备与接单」也能调整。全路胎适合干路，泥地胎适合软路肩和涉水，雪地胎适合雪山。每段都有茶砖，搭运药材或瓷器仍需把茶送到。
+
+Open the Manifest at the top right or from Pause. Change your contract or tyres before advancing 80 m into a leg, or visit the workshop at either intermediate post. Use all-terrain tyres on dry roads, mud tyres on soft shoulders and at the ford, and snow tyres in the mountains. Medicine and porcelain ride alongside the tea.
+
+| 货单 · Contract | 到站条件 · Target at the next stop | 额外茶票 · Bonus vouchers |
+|---|---|---|
+| 普洱茶砖 · Tea | 至少 68 捆 · At least 68 bundles | 18 |
+| 加急药材 · Express medicine | 三段分别限时 144、153、162 秒 · 144, 153 or 162 seconds by leg | 38 |
+| 驿站瓷器 · Porcelain | 完好度至少 94% · At least 94% condition | 44 |
+
+- **七枚路印**　初行、寻茶、听溪、穿峡、飞索、踏雪、云巅。按提示的速度区间沿指定路线前进，达标里程占该段至少 72% 就能取得路印，每枚到站加赏 12 茶票。「寻茶」走右侧双红旗指引的小径。倒车重跑不会重复计分，错过路印也能继续送货。
+- **护货**　高速冲出路面、涉水过快、打滑和猛烈冲击都会损伤货物。到中途驿站，受损货箱可花 16 茶票加固，恢复最多 12 个百分点。遇到山匪注意路障，追上带走茶包的山匪可以夺回货物。遇到狼群按喇叭驱散。
+- **存档与扎营**　溪畔驿和峡口驿可扎营。放置帐篷、篝火、驮马、茶箱、经幡杆或马灯，拖动手柄移动或旋转，拖空地环绕观察，再选「保存营地」。到站自动存档，继续旅程从最近驿站出发。终点按送达茶量结算。进度、茶票、路印、营地和设置保存在当前浏览器中。
+- **Seven road seals** reward the opening run through tea country, the tea trail, ford, gorge bends, suspension bridge, snow climb and pass. Cover at least 72% of a marked section on its designated path within the indicated speed range. Each seal adds 12 vouchers at the next post. Follow the paired red flags to the right for the tea trail. Backtracking earns no extra distance. Missing a seal leaves the delivery open.
+- **Protect the load.** Fast off-road driving, rushing through water, skidding and hard impacts damage the cargo. At an intermediate post spend 16 vouchers to restore up to 12 percentage points of condition. Watch for roadblocks, catch fleeing bandits to recover stolen tea and sound the horn to scatter wolves.
+- **Checkpoints and camps.** At Creek Post and Gorge Post, place tents, fires, pack horses, chests, prayer flags and lanterns. Drag the handles to move or rotate pieces, drag empty ground to orbit, then save your camp. Arrivals save progress. Continue from the last post and see how much tea reaches the plateau. Progress, vouchers, seals, camps and settings stay in this browser.
 
 ## 引擎能力用在哪里 · Where each engine capability is used
 
-下表每一项都由引擎 API 实现，写明了在游戏里能看到的地方和代码位置。引擎缺的、文档不清的和用着别扭的地方记在 [ENGINE-NOTES.md](ENGINE-NOTES.md)。
+下表列出主要引擎 API 和游戏中的使用位置。开发记录见 [ENGINE-NOTES.md](ENGINE-NOTES.md)。
 
-Every item below is done through the engine's API; the table says where it shows in the game and where the code is. What the engine lacks, what its documents leave unclear and what is awkward to use is in [ENGINE-NOTES.md](ENGINE-NOTES.md).
+The table links engine features to the code that uses them. See [ENGINE-NOTES.md](ENGINE-NOTES.md) for implementation notes.
 
 | 能力 · Capability | 在游戏里 · In the game | 文件 · File |
 |---|---|---|
@@ -51,7 +64,7 @@ Every item below is done through the engine's API; the table says where it shows
 | `createRagdoll3D` | 被车撞到的山匪带着车速倒成布娃娃（十一个部件、锥形和铰链关节） · a bandit hit by a truck falls as a ragdoll carrying its speed (eleven parts, cone and hinge joints) | `src/play/threats.mjs`, `src/models/figures.mjs` |
 | `Bone3D` + `Skeleton3D` + `createAnimationClip3D` + `AnimationMixer3D` | 山匪和狼是蒙皮网格，跑、站、扑抢的动作是代码写出的关键帧剪辑，交叉淡入淡出 · bandits and wolves are skinned meshes; running, standing and grabbing are key-framed clips written in code, cross-faded | `src/models/figures.mjs` |
 | `createCloth3D` | 每辆车的篷布（钉在车上、搭在货堆上，被风和车速吹动，狼能扯开绑绳）；驿站、吊桥、垭口和白塔上的经幡 · each truck's tarp (tied to the truck, lying over the load, lifted by the wind of its going, its ties torn loose by wolves); the prayer flags at the stations, the bridge, the pass and the stupa | `src/play/effects.mjs`, `src/world/landmarks.mjs` |
-| `createRope3D` | 捆货的绳子（钉在车身上）；吊桥的主索和扶手索（扶手按吊杆分成短绳） · the lashings over the load, pinned to the truck; the rope bridge's cables and its hand ropes, short runs between hangers | `src/play/effects.mjs`, `src/world/landmarks.mjs` |
+| `createRope3D` | 车身捆绳、按吊杆位置成形的主悬索和两侧随绳柱分段固定的动态扶手索 · Truck lashings, shaped suspension cables and simulated handrails pinned to posts | `src/play/effects.mjs`, `src/world/landmarks.mjs` |
 | `createDecal3D` | 车轮压过地面留下的车辙（地形的 `createDecal`）；蹚水和在土路上快跑时溅到车身上的泥点（直接对车身网格用 `createDecal3D`） · tyre tracks pressed into the ground (the terrain's `createDecal`); mud flung onto the trucks' bodies through water and at speed on earth (`createDecal3D` on the body mesh) | `src/play/effects.mjs` |
 | `Font3D` + `createTextGeometry3D` | 驿站石碑、路牌、牌坊和垭口石碑上的立体字；字形由 `tools/make-glyphs.py` 按笔画画出 · the raised letters of the station steles, the road signs, the gate and the pass; the glyphs are drawn stroke by stroke by `tools/make-glyphs.py` | `src/art/font.mjs`, `src/models/buildings.mjs` |
 | `createAudioListener3D` + `createPositionalAudio3D` | 听者挂在相机上；每辆车的发动机（音高随车速）和马铃、浅滩和河谷的水声都在场景里定位；喇叭、狼嚎、吆喝、撞击在发生处响起 · the listener rides on the camera; each truck's engine (pitched by its speed) and bells, and the water at the ford and in the gorge are placed in the scene; the horn, howls, shouts and knocks sound where they happen | `src/audio/soundscape.mjs` |
@@ -62,65 +75,76 @@ Every item below is done through the engine's API; the table says where it shows
 | `verify --screens --play` | 九种屏幕（含 873×325 折叠屏外屏）模拟实际 UI 路线；3D 叠加层的原生命中收据检查安全区、点击大小及间距，并独立核对真实语义与 CSS 边界 · nine device profiles, including the folded cover, with native overlay hit rectangles and independent semantic/CSS geometry checks | `test/play.mjs`, `test/rotation.mjs`, `QUALITY.md` |
 | `createTransformControls3D`（其手柄即 `TransformGizmo3D` · whose handles are a `TransformGizmo3D`）+ `createOrbitControls3D` | 扎营：移动、旋转营地物件，带吸附；相机绕营地转 · the camp: moving and turning pieces with snapping; the camera circling the yard | `src/play/camp.mjs` |
 | `serializeScene3D` + `deserializeScene3D` | 营地写成场景文档存进存档，下次路过时读回来摆好；物件的几何按名字存（`geometryKey` / `resolveGeometry`） · the camp is written as a scene document into the save and read back on later journeys, its pieces' geometries stored by name | `src/play/camp.mjs`, `src/main.mjs` |
-| `createWater3D` | 浅滩、峡谷里的江和高原湖；车轮蹚水时按水深溅起水花、不起车尘；高画质下湖面有倒影 · the ford, the river in the gorge and the plateau lake; wading wheels throw spray by the depth and raise no dust; the lake reflects on High | `src/world/water.mjs`, `src/play/effects.mjs` |
+| `createWater3D` | 沿水流扰动法线，浅滩显示卵石、光斑和轮下尾迹，深度控制阻力与抓地，精细档开启可见水面反射 · River, ford and lake with depth-dependent drag, grip and spray, plus reflections on visible water on High | `src/world/water.mjs`, `src/play/drivetrain.mjs`, `src/play/effects.mjs` |
 | `createTrail3D` | 后轮扬起的车尘，颜色随地面（土黄、雪白），在水里和慢速时消失 · dust behind the rear wheels, coloured by the ground (earth, snow), gone in water and at low speed | `src/play/effects.mjs` |
 | `createGpuParticles3D` | 雪山段的飘雪、涉水的水花、撞倒山匪扬起的尘土 · falling snow in the mountains, spray at the ford, dust when a bandit goes down | `src/play/effects.mjs` |
 | `createAtmosphere3D` | 高度雾和光束作为后期，三段路各有雾色和浓度，最后一段渐入黄昏 · height fog and light shafts as a post pass, with each leg's colour and density, and dusk over the last stretch | `src/world/sky.mjs` |
 | `createUiRoot` | 设置、暂停、驿站、扎营和结算卡片：一列行由托管界面准备、量高、一步提交 · the settings, pause, station, camp and ending cards: a column of rows prepared, measured and committed by the managed UI | `src/ui/card.mjs` |
-| `createActionControl` | 所有按钮；触屏的油门、刹车踏板（按住算踩下） · every button; the touch throttle and brake pedals (held while pressed) | `src/ui/kit.mjs`, `src/ui/hud.mjs` |
-| `createRangeControl` | 触屏方向滑条（松手回中）、音量滑条 · the touch steering slider (centred on release), the volume slider | `src/ui/hud.mjs`, `src/ui/kit.mjs` |
+| `createActionControl` | 货单、摄影净屏、按住操作的油门与刹车踏板 · Manifest, photo controls and press-and-hold pedals | `src/ui/kit.mjs`, `src/ui/hud.mjs` |
+| `createRangeControl` | 松手回中的转向、音量、摄影变焦与光影滑条 · Spring-centred steering, volume, photo zoom and dusk sliders | `src/ui/hud.mjs`, `src/ui/kit.mjs`, `src/ui/postcard.mjs` |
 | `createSelectionGroup` | 画质选择、触屏按键显示、营地物件和手柄模式的单选 · choosing the picture quality, the touch controls, the camp piece and the handle mode | `src/ui/kit.mjs`, `src/main.mjs` |
-| `createToggleControl` + `createControlKeys` | 音乐开关；所有控件可用键盘操作 · the music switch; every control works from the keyboard | `src/ui/kit.mjs` |
+| `createToggleControl` + `createControlKeys` | 音乐开关及键盘操作 · Music toggle and keyboard interaction | `src/ui/kit.mjs` |
 | `parseBitmapFont` + `createBitmapText` | 速度表、里程表和车上剩下的茶；字页在画布上画出 · the speedometer, the odometer and the tea aboard; the font page is painted on a canvas | `src/art/hudfont.mjs`, `src/ui/hud.mjs` |
 | `createUiSemantics` + `createBrowserSemantics` | 一棵语义树投影到页面：按钮、滑条、开关、单选组、对话框（模态）、状态播报（地名、茶、时速、字幕） · one semantic tree projected into the page: buttons, sliders, switches, radio groups, modal dialogs, and a status with the place, the tea, the speed and the subtitles | `src/main.mjs`, `src/ui/*.mjs` |
-| `createSaveStore` | 旅程进度（到了哪站、每辆车的茶、路上的记录）、各驿站的营地文档、设置、最好的一趟 · the journey (station reached, tea on each truck, the record of the road), each station's camp document, settings and the best journey | `src/saves.mjs` |
+| `createSaveStore` | 旅程检查点、货单、轮胎、货物完好度、茶票、路印、营地和设置 · Checkpoints, contract, tyres, cargo condition, vouchers, seals, camps and settings | `src/saves.mjs`, `src/main.mjs`, `src/play/dispatch.mjs` |
 | `createBrowserVideo` | 结尾短片（21 秒，使用游戏内场景录制，按需加载 WebM 或 MP4）· the closing film (21 s, captured in-game and loaded on demand as WebM or MP4) | `src/ui/screens.mjs`, `media/` |
 | `@egret/engine/web/gamepad` | 手柄的扳机、摇杆和按键；撞人时震动 · the pad's triggers, sticks and buttons; rumble on a knock | `src/play/input.mjs` |
-| `createInputActions` + `bindBrowserInputActions` | 键盘的命名动作；`skipPrevented` 让焦点控件用掉的键不再开车 · named actions on the keys; with `skipPrevented` a key a focused control used does not drive | `src/play/input.mjs` |
-| `createWorld3DApp` | 后端与画质选择（低画质无阴影、无泛光）、色调映射、帧循环 · backend and quality (Low without shadows or bloom), tone mapping, the loop | `src/main.mjs` |
-| `createFollowCamera3D` | 跟车相机，碰到地形会拉近；三种距离 · the chase camera, pulled in by the ground; three distances | `src/main.mjs` |
+| `createInputActions` + `bindBrowserInputActions` | 键盘命名动作与触屏、手柄输入合并，定速按车速误差调节油门和制动 · Named keys combine with touch and gamepad input. Hold speed regulates throttle and braking | `src/play/input.mjs`, `src/play/pace.mjs`, `src/ui/hud.mjs` |
+| `createWorld3DApp` | 渲染后端、画质、色调映射和帧循环 · Graphics backend, quality settings, tone mapping and frame loop | `src/main.mjs`, `src/world/presentation.mjs` |
+| `createFollowCamera3D` | 三种车外跟随镜头，驾驶室用车身局部视点。摄影单独控制环绕、变焦与光影 · Three exterior chase views and an eye point inside the cab. Photo mode has independent orbit, zoom and lighting controls | `src/play/lens.mjs`, `src/models/cockpit.mjs`, `src/ui/postcard.mjs`, `src/main.mjs` |
 | `CatmullRomCurve3D` | 路的中线：38 个控制点的向心 Catmull-Rom 曲线，每 2 米取样 · the road's centre line, a centripetal Catmull-Rom curve through 38 points sampled every 2 m | `src/world/route.mjs` |
-| `InstancedMesh3D` + `createGeometryBuilder3D` | 茶树、松树、冷杉、阔叶树、石头按地块成组实例化，远近两种精度（碎草碎石用 `cullDistance`）；车、驿站、白塔、营地物件由几何拼装 · tea, pines, firs, broadleaf trees and stones instanced per tile, with a near and a far shape (tufts and scree by `cullDistance`); trucks, stations, the stupa and camp pieces assembled from parts | `src/world/flora.mjs`, `src/models/*.mjs` |
+| `InstancedMesh3D` + `createGeometryBuilder3D` | 茶垄和树木按地块与距离切换模型，路肩草石按 48 米分段剔除。货车、驿市、溪畔水车和吊桥构件用合并网格或实例绘制 · Tile and distance LOD for tea and trees, 48 m culling sections for grass and gravel, merged meshes or instances for trucks, markets, the waterwheel and bridge fittings | `src/world/flora.mjs`, `src/world/verge.mjs`, `src/models/*.mjs` |
 
 ## 素材 · Assets
 
-头车驾驶室、近处的茶丛和三类常见树木、溪畔驿与沿途驿站的正厅、马棚、牌坊、吊桥塔架与桥板、河岸岩石采用为本项目生成并重新拟合的 Tripo GLB，置于 `assets/models/`。桥板使用单张烘焙贴图和 12 个三角面，桥索、部分道具和远景植被由游戏生成。水反射、流动、涉水判定和桥梁碰撞沿用原有实现。地面、木纹、布和粒子贴图由 `src/art/textures.mjs` 绘制，立体字由 `tools/make-glyphs.py` 生成，音乐和音效由 `src/audio/synth.mjs` 合成。载入画面的茶山插画 `assets/dawn-convoy.webp` 为本项目生成。结尾短片使用游戏内场景录制并用 FFmpeg 编码。
-
-The lead cab, nearby tea shrubs and three common tree types, station halls, stables, the paifang, bridge towers and boards, and riverbank rocks use Tripo GLBs generated and fitted for this demo in `assets/models/`. Each bridge board uses one baked texture atlas and 12 triangles. The game still generates the suspension ropes, distant vegetation and smaller props. Water flow, reflections, fording and bridge collision use the existing systems. `src/art/textures.mjs` paints the procedural textures, `tools/make-glyphs.py` generates the 3D lettering and `src/audio/synth.mjs` synthesizes the music and sounds. The loading illustration `assets/dawn-convoy.webp` was generated for this demo. The closing film was captured in-game and encoded with FFmpeg.
+- **车队与驾驶室 · Trucks and cab**　三辆车的车体、驾驶室和货物由 `src/models/truck.mjs`、`cockpit.mjs` 使用白鹭几何体和实例生成。The trucks, cab interior and cargo use Egret geometry and instances.
+- **植被 · Foliage**　`tools/grow-plants.mjs` 生成近景茶丛、阔叶树、云南松和雪山冷杉的四个 GLB。每种使用一张内嵌的 256×256 透明裁切图集。茶树用三圈枝叶围绕暗色树冠，茶垄沿局部坡度弯曲，远景合并成起伏的长垄。The offline generator produces four near-field GLBs for tea, broadleaf trees, pines and firs. Each uses one embedded 256×256 alpha-tested atlas. Distant plants use simpler geometry.
+- **驿站与桥梁 · Posts and bridge**　`assets/models/` 里的三座驿站正厅、马棚、牌坊、桥塔、桥板和河岸岩石使用为本项目制作并拟合的 Tripo GLB。茶摊、竹篱、水车、吊杆和积雪标杆由游戏生成。The three halls, stable, gate, bridge towers, planks and riverbank rocks are fitted Tripo assets. The game builds the tea stall, bamboo fences, waterwheel, hangers and snow markers.
+- **地形 · Terrain**　`tools/bake-road.mjs` 从地形和纹理函数烘焙 12 公里远山高度数据与六张地表贴图，保存在 `assets/terrain/`。The terrain baker writes a 12 km relief map and six ground textures to `assets/terrain/`.
+- **字形与影音 · Lettering and media**　`tools/make-glyphs.py` 生成立体字形，`src/audio/synth.mjs` 合成音乐和音效。载入插画为 `assets/dawn-convoy.webp`，结尾短片为游戏内录制。The glyph tool draws the 3D lettering. Music and sounds are synthesized. The loading illustration is `assets/dawn-convoy.webp`. The ending was captured in-game.
 
 ## 开发 · Development
 
-```sh
-python3 -m http.server 8000          # 在仓库根目录 · at the root of the repository
-# 打开 http://localhost:8000/TeaHorseRoad/
-#   ?quality=low|medium|high   画质 · picture quality
-#   ?s=1500                    从路上 1500 米处直接开 · start driving 1500 m along the road
-#   ?touch                     显示触屏控件 · show the touch controls
-#   ?quiet                     不放开场字卡 · skip the opening cards
-#   ?film                      结尾短片的录制模式 · the film's recording mode
+在仓库根目录启动静态服务器。Start a static server at the repository root.
 
-node --test test/*.test.mjs                      # 在本目录 · in this folder
-node tools/make-ending.mjs http://localhost:8000/TeaHorseRoad/   # 重录结尾短片（需要 Playwright 与 ffmpeg）
-python3 tools/make-glyphs.py                     # 重画立体字字形（需要 shapely）
+```sh
+python3 -m http.server 8000
 ```
 
-测试检查路（长度、坡度、驿站与埋伏的次序、路面高度）、存档（旅程、营地文档、坏档另存）、营地文档（几何按名字存、读回同一份几何、旧存档照样能读）、合成的声音（有限、不削波、循环无缝）和引擎副本的 import map。
+[默认生产包 · Production](http://localhost:8000/TeaHorseRoad/) · [直接运行源码 · Source](http://localhost:8000/TeaHorseRoad/?source=1) · [茶山岔口 · Tea trail entrance](http://localhost:8000/TeaHorseRoad/?source=1&s=405&touch)
 
-The tests check the road (its length, grades, the order of stations and ambushes, the road's height), the save (the journey, camp documents, an unreadable save set aside), the camp document (geometries stored by name, the same geometries read back, older saves still read), the synthesized sound (finite, unclipped, seamless loops) and the import map of the engine copy.
-
-| 目录 · Folder | 内容 · Contents |
+| 参数 · Query | 用途 · Purpose |
 |---|---|
-| `src/world/` | 路、地形流、草木、水、天空、驿站与吊桥 · the road, terrain stream, plants, water, sky, stations and bridge |
-| `src/play/` | 车队、输入、车辙尘土篷布、山匪与狼、营地、剧情 · the convoy, input, traces and cloth, bandits and wolves, the camp, the story |
-| `src/models/` | 车、人物与狼、植物、建筑 · trucks, figures, plants, buildings |
-| `src/ui/` | 界面零件、卡片、HUD、屏幕标记、整屏画面 · interface parts, cards, the HUD, markers, screens |
-| `src/audio/`, `src/art/` | 合成声音；贴图、字形、仪表字体 · synthesized sound; textures, glyphs, the gauge font |
-| `media/` | 结尾短片 · the closing film |
-| `vendor/` | 引擎副本，见 `vendor/SOURCE.md` · the engine copy |
+| `source=1` | 从 `src/main.mjs` 启动，调试时无需重打包 · Run the source entry without rebuilding |
+| `quality=low`, `medium`, `high` | 本次指定画质 · Override the quality preset |
+| `s=1500` | 从道路里程 1500 米直接进入驾驶 · Start driving at 1,500 m |
+| `touch`, `quiet`, `film` | 分别显示触屏控件、跳过开场字卡、进入片尾录制模式 · Show touch controls, skip the opening cards or enter film capture mode, respectively |
 
-当前引擎提交见 [vendor/SOURCE.md](vendor/SOURCE.md)，由引擎仓库的 `tools/vendor-game.mjs` 生成。 · The engine repository's `tools/vendor-game.mjs` generates the copy pinned in [vendor/SOURCE.md](vendor/SOURCE.md).
+在 `TeaHorseRoad/` 目录执行下列命令。改动源码、引擎、地形或模型后，先用 esbuild 0.28.2 重新打包，再跑测试。打包脚本更新 `index.html`、三个 Worker、游戏入口和 `bundle/manifest.json`。浏览器测试需要 Playwright 和 Chromium，输出目录由测试创建，请传入一个尚不存在的路径。
+
+Run these commands in `TeaHorseRoad/`. After changing source, engine, terrain or models, rebuild with esbuild 0.28.2 before testing. The bundler updates the HTML entry, three workers, game modules and manifest. The browser test requires Playwright and Chromium. Give it a new output directory for screenshots and the JSON report.
+
+```sh
+node tools/bundle.mjs
+node --test test/*.test.mjs
+node test/caravan.mjs "../../tea-road-check-$(date +%Y%m%d-%H%M%S)"
+node test/expedition.mjs "../../tea-road-expedition-$(date +%Y%m%d-%H%M%S)"
+```
+
+Mac 上装有 Edge 时，可在浏览器测试命令前加 `TEA_METAL=1`，使用 Edge 的 Metal 渲染路径。On a Mac with Edge installed, prefix the caravan or expedition command with `TEA_METAL=1` to use Metal.
+
+仅在需要重制对应素材时运行。Run the relevant generator only when remaking its assets.
+
+```sh
+node tools/grow-plants.mjs   # Node 22+
+node tools/bake-road.mjs     # Playwright + Chromium
+python3 tools/make-glyphs.py # shapely
+node tools/make-ending.mjs http://localhost:8000/TeaHorseRoad/  # Playwright + FFmpeg
+```
 
 ## 已验证 · Verified
+
+- **云巅之路 · Above the Clouds**　白鹭 7.2.6 本地生产包通过 77 项 Node 测试。Mac 上的 Edge 自动驾驶三车完成全程，送达 72/72 捆，集齐 7/7 路印，经过片尾与结算后可重新出发。iPhone Safari 分段驾驶，Edge 双指转向与定速、视角切换和摄影变焦通过。见 [测量方法及限制](QUALITY.md)。The Egret 7.2.6 local build passed 77 Node tests. The automated Mac Edge journey delivered 72 bundles with all seven seals and returned to a fresh journey. Physical iPhone tests covered individual stages in Safari and simultaneous touch input, camera switching and photo mode in Edge.
 
 - `node --test test/*.test.mjs`：路（长度、坡度、驿站与埋伏的次序、路面高度）、存档、合成声音、引擎副本的 import map。 · The Node tests: the road, the save, the synthesized sound and the engine copy's import map.
 - iPhone 15 Pro Max / iOS 27.2.1 / Safari 27.2 真机自动切横屏后，Safari 为「出发」「跳过开场」和油门分别分配了真实负数触点 ID。进入驾驶后长按油门 1.35 秒，车队沿路线推进 13.07 米。 · On a physical iPhone, Safari supplied a negative pointer ID for each of the three touches after automated rotation. The convoy advanced 13.07 m during a 1.35 s throttle press. [真机验收 · Device verification](QUALITY.md)
@@ -136,10 +160,9 @@ The tests check the road (its length, grades, the order of stations and ambushes
 
 ## 已知问题 · Known issues
 
-- 通用品质表为软件渲染；真机专项与未覆盖范围单独列在 QUALITY.md。 · Generic quality is software-rendered; physical device observations and coverage limits are recorded separately.
-- 软件渲染下天空盒是黑的（见 ENGINE-NOTES），截图里天顶偏暗。 · Under software rendering the skybox is black (see ENGINE-NOTES), so pictures show a dark zenith.
-- 一趟的时长只按自动驾驶估计：全程最快约 4.7 分钟驾驶，真人估计十分钟上下，没有实测。 · A journey's length is estimated from the autopilot alone (about 4.7 minutes of driving at best); no player was timed.
-- 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-11-27，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 287.5 ms over 29 frames）；I1 中英文全可切换，英文下无中文（no way to choose English found）；E2 资源失败有错误界面和重试（14 files refused; no uncaught error; no error screen with a retry）。
+- 部分界面和提示只有中文，尚无完整的英文界面切换。Some menus and prompts are Chinese only. Full English interface switching is unavailable.
+- 入口载入失败时按提示检查网络并刷新页面。进度从上次到站的存档恢复，本段未结算的路印和里程会丢失。If the game fails to load, check your connection and reload. Continuing restores the last checkpoint. Unsaved progress and seals from the current leg are lost.
+- [QUALITY.md](QUALITY.md) 按测试环境记录历史验收结果。软件渲染的帧时间只代表该测试环境，真机表现需看对应设备和版本的记录。[QUALITY.md](QUALITY.md) records earlier checks by environment. Check the results for the relevant device and build when assessing performance.
 
 ## 已解决 · Solved
 
@@ -156,12 +179,20 @@ The tests check the road (its length, grades, the order of stations and ambushes
 
 ## 未完成 · Unfinished
 
-- 结尾短片等美术提升后再录（`tools/make-ending.mjs`）；没有短片时到站直接进结算。 · The closing film is to be recorded once the art is improved; until then the journey goes straight to its account.
-- 真机帧时间、首屏时间的测量。 · Frame-time and start-up measurements on real devices.
+- 仍需在中端安卓机上测长途驾驶和持续发热。iPhone 已进行分段测试，完整行程用 Mac 自动驾驶验证。Extended runs and thermal measurements on mid-range Android hardware remain open. The iPhone checks cover individual legs and the complete run used automated driving on a Mac.
 
 ## 目录结构 · Layout
 
-见上面「开发 · Development」一节的目录表。 · See the table under Development above.
+| 目录 · Folder | 内容 · Contents |
+|---|---|
+| `src/world/` | 路线、地形与植被流送、云层、水面、驿站与吊桥 · Route, terrain and vegetation streaming, clouds, water, posts and bridge |
+| `src/play/` | 车队、驱动与定速、镜头、货单、路印、险情、营地与剧情 · Convoy, drivetrain, speed hold, cameras, contracts, seals, hazards, camps and story |
+| `src/models/` | 车身、驾驶室、人物、植被、建筑与沿途陈设 · Vehicles, cockpit, characters, plants, buildings and roadside props |
+| `src/ui/` | HUD、仪表、控制、摄影和对话框 · HUD, gauges, controls, photo mode and dialogs |
+| `src/audio/`, `src/art/` | 音频合成、贴图与字形 · Audio synthesis, textures and glyphs |
+| `assets/`, `media/` | 模型、地形、载入插画和片尾视频 · Models, terrain, loading art and closing film |
+| `test/`, `tools/` | 回归测试、素材制作和打包工具 · Regression tests, asset generators and bundler |
+| `bundle/`, `vendor/` | 生产包和[引擎副本](vendor/SOURCE.md) · Production build and [vendored engine](vendor/SOURCE.md) |
 
 ## 引擎副本 · Engine copy
 

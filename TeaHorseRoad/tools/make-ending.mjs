@@ -6,38 +6,50 @@
 //
 //   node tools/make-ending.mjs http://localhost:4190/TeaHorseRoad/
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { mkdtempSync, rmSync, copyFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const base = process.argv[2] ?? 'http://localhost:4190/TeaHorseRoad/',
   fps = 24,
-  frames = new URL('../media/frames/', import.meta.url).pathname,
-  media = new URL('../media/', import.meta.url).pathname;
-rmSync(frames, { recursive: true, force: true });
-mkdirSync(frames, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-page.on('pageerror', (error) => console.error('page', error.message));
-await page.goto(base + '?film&quality=high');
-await page.waitForFunction(() => window.teaHorseRoadFilm, null, { timeout: 120000 });
-await page.evaluate(() => window.teaHorseRoadFilm.settle(1.5));
-const seconds = await page.evaluate(() => window.teaHorseRoadFilm.seconds);
-const total = Math.round(seconds * fps);
-for (let i = 0; i < total; i++) {
-  // Step the game, then let the page draw the stepped state once before the capture.
-  await page.evaluate(([t, dt]) => new Promise((done) => {
-    window.teaHorseRoadFilm.frame(t, dt);
-    requestAnimationFrame(() => setTimeout(done, 0));
-  }), [i / fps, 1 / fps]);
-  await page.screenshot({ path: `${frames}${String(i).padStart(4, '0')}.png` });
-  if (i % 24 === 0) console.log(`frame ${i}/${total}`);
+  frames = mkdtempSync(join(tmpdir(),'tea-film-')) + '/',
+  media = fileURLToPath(new URL('../media/', import.meta.url));
+let browser;
+try {
+  browser = await chromium.launch(process.env.TEA_METAL === '1'
+    ? { channel: 'msedge', args: ['--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist'] }
+    : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await page.goto(base + '?film&quality=high');
+  await page.waitForFunction(() => window.teaHorseRoadFilm, null, { timeout: 120000 });
+  await page.evaluate(() => window.teaHorseRoadFilm.settle(1.5));
+  await page.waitForTimeout(800);
+  const seconds = await page.evaluate(() => window.teaHorseRoadFilm.seconds);
+  const total = Math.round(seconds * fps);
+  for (let i = 0; i < total; i++) {
+    // Step the game, then let the page draw the stepped state once before the capture.
+    await page.evaluate(([t, dt]) => new Promise((done) => {
+      window.teaHorseRoadFilm.frame(t, dt);
+      requestAnimationFrame(() => setTimeout(done, 0));
+    }), [i / fps, 1 / fps]);
+    if (errors.length) throw errors[0];
+    await page.screenshot({ path: `${frames}${String(i).padStart(4, '0')}.jpg`, quality: 97 });
+    if (i % 24 === 0) console.log(`frame ${i}/${total}`);
+  }
+  await browser.close();
+  browser = null;
+  const input = ['-y', '-framerate', String(fps), '-i', `${frames}%04d.jpg`];
+  // A fade from black at the start and to black at the end.
+  const fade = `fade=t=in:st=0:d=1,fade=t=out:st=${seconds - 1.5}:d=1.5`;
+  execFileSync('ffmpeg', [...input, '-vf', fade, '-c:v', 'libvpx-vp9', '-b:v', '1250k', '-crf', '36', '-row-mt', '1', '-speed', '2', '-threads', '6', '-pix_fmt', 'yuv420p', `${frames}ending.webm`], { stdio: 'inherit' });
+  execFileSync('ffmpeg', [...input, '-vf', fade, '-c:v', 'libx264', '-profile:v', 'baseline', '-level', '3.1', '-preset', 'slow', '-crf', '26', '-maxrate', '1550k', '-bufsize', '2400k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${frames}ending.mp4`], { stdio: 'inherit' });
+  for (const file of ['ending.mp4', 'ending.webm']) copyFileSync(frames + file, media + file);
+  console.log('done');
+} finally {
+  await browser?.close();
+  rmSync(frames, { recursive: true, force: true });
 }
-await browser.close();
-const input = ['-y', '-framerate', String(fps), '-i', `${frames}%04d.png`];
-// A fade from black at the start and to black at the end.
-const fade = `fade=t=in:st=0:d=1,fade=t=out:st=${seconds - 1.5}:d=1.5`;
-execFileSync('ffmpeg', [...input, '-vf', fade, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '34', '-row-mt', '1', '-pix_fmt', 'yuv420p', `${media}ending.webm`], { stdio: 'inherit' });
-execFileSync('ffmpeg', [...input, '-vf', fade, '-c:v', 'libx264', '-profile:v', 'baseline', '-level', '3.1', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${media}ending.mp4`], { stdio: 'inherit' });
-execFileSync('ffmpeg', ['-y', '-i', `${frames}${String(Math.round(total * 0.85)).padStart(4, '0')}.png`, '-q:v', '4', `${media}ending-poster.jpg`], { stdio: 'inherit' });
-rmSync(frames, { recursive: true, force: true });
-console.log('done');

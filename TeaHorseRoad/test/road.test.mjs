@@ -80,3 +80,24 @@ test('both bridge approaches overlap the suspended deck', () => {
   const [x, , z] = g.pointAt((from + to) / 2);
   assert.ok(g.heightAt(x, z) < y - 10, 'the gorge stays open underneath the deck');
 });
+
+test('all water surfaces keep the shader clock in sync with the depth sampled by tyres', () => {
+  for (const quality of ['low', 'high']) {
+    const waters = createWaters(new Scene3D(), { quality });
+    const ford = waters.bodies[0];
+    for (const eye of [[ford.x, ford.y, ford.z], [0, 0, -4200], [ford.x, ford.y, ford.z]]) {
+      waters.update(0.125, eye);
+      assert.equal(ford.water.visible, eye[2] === ford.z);
+      for (const { water } of waters.bodies) {
+        const shader = water.material.shader;
+        assert.equal(shader.uniforms[0], water.time);
+        assert.equal(shader.uniforms[1], water.amplitude);
+        assert.ok(shader.glslNormal && shader.wgslNormal && shader.glsl && shader.wgsl);
+      }
+      const h = ford.water.heightAt(ford.x, ford.z);
+      assert.ok(Math.abs(waters.depthAt(ford.x, h - 0.25, ford.z) - 0.25) < 1e-5);
+      assert.equal(waters.depthAt(ford.x, h + 0.25, ford.z), 0);
+    }
+    for (const { water } of waters.bodies) water.dispose();
+  }
+});

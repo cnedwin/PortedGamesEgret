@@ -14,6 +14,7 @@ import {
   createTrail3D
 } from '@egret/engine/world3d';
 import { clothPixels, mudPixels, puffPixels, trackPixels } from '../art/textures.mjs';
+import { createWake } from './wake.mjs';
 import { LAYER } from '../world/land.mjs';
 
 const puff = new Texture3D(puffPixels(), { wrapS: 'clamp', wrapT: 'clamp', mipmaps: true });
@@ -33,15 +34,18 @@ const mudMaterial = createStandardMaterial3D({
 const lashing = createStandardMaterial3D({ color: 0x8b633b, roughness: 0.95 });
 
 function tarpPixels() {
-  const cloth = clothPixels(128, [66, 97, 86]);
-  const hem = clothPixels(128, [185, 145, 95]);
+  const cloth = clothPixels(128, [25, 74, 73]);
+  const hem = clothPixels(128, [182, 134, 63]);
   for (let y = 0; y < cloth.height; y++) {
     for (let x = 0; x < cloth.width; x++) {
       const edge = Math.min(x, y, cloth.width - 1 - x, cloth.height - 1 - y);
-      if (edge < 4 || edge === 7) {
-        const i = (y * cloth.width + x) * 4;
-        cloth.data.set(hem.data.subarray(i, i + 4), i);
-      }
+      const stitch = edge === 7 && ((x + y) & 3) < 2;
+      const peak = Math.abs(Math.abs(x - 64) + Math.abs(y - 64) * 0.47 - 16) < 1.7;
+      const i = (y * cloth.width + x) * 4;
+      if (edge < 4 || stitch || peak) cloth.data.set(hem.data.subarray(i, i + 4), i);
+      // Soft longitudinal folds and darkened, rolled edges.
+      const fold = 0.88 + 0.15 * Math.sin(x * 0.39 + 0.73 * Math.sin(y * 0.051));
+      for (let k = 0; k < 3; k++) cloth.data[i + k] *= fold;
     }
   }
   return cloth;
@@ -75,11 +79,11 @@ function turn(body, local) {
 }
 
 /** Ropes over the cargo and a short canvas over its leading row, moved by the wind of the truck. */
-function dressCargo(scene, physics, truck) {
+function dressCargo(scene, physics, truck, iterations) {
   const body = truck.chassis,
     dressing = [];
   // The canvas and ropes rest on this invisible proxy for the two layers of wraps.
-  const loadCenter = [0, 0.68, 1.04];
+  const loadCenter = [0, 0.68, 1.2];
   const bale = physics.createBody({
     type: 'kinematic',
     shape: { type: 'box', halfExtents: [1.0, 0.386, 1.4] },
@@ -88,10 +92,10 @@ function dressCargo(scene, physics, truck) {
     layer: 0,
     mask: 0
   });
-  for (const z of [0.77, 2.02]) {
+  for (const z of [1.18, 2.24]) {
     const left = toWorld(body, [-1.12, 0.8, z]);
     const right = toWorld(body, [1.12, 0.8, z]);
-    const rope = createRope3D({ start: left, end: right, segments: 12, slack: 0.04, damping: 0.26, iterations: 8, colliders: [bale], thickness: 0.024 });
+    const rope = createRope3D({ start: left, end: right, segments: 12, slack: 0.04, damping: 0.26, iterations, colliders: [bale], thickness: 0.024 });
     for (let i = 0; i <= 12; i++) {
       const edge = i / 6 - 1;
       rope.setPoint(i, ...toWorld(body, [1.12 * edge, 0.8 + 0.312 * (1 - edge ** 8), z]));
@@ -109,16 +113,16 @@ function dressCargo(scene, physics, truck) {
     rows: 6,
     origin: toWorld(body, [-1.16, 1.135, -0.18]),
     right: turn(body, [2.32, 0, 0]),
-    down: turn(body, [0, 0, 0.82]),
+    down: turn(body, [0, 0, 1.17]),
     colliders: [bale],
     thickness: 0.05,
     damping: 0.24,
-    iterations: 8
+    iterations
   });
   for (let row = 0; row < tarp.rows; row++) {
     for (let col = 0; col < tarp.columns; col++) {
       const edge = (2 * col) / (tarp.columns - 1) - 1;
-      const z = -0.18 + (0.82 * row) / (tarp.rows - 1);
+      const z = -0.18 + (1.17 * row) / (tarp.rows - 1);
       tarp.setPoint(tarp.indexOf(col, row), ...toWorld(body, [1.16 * edge, 1.135 - 0.255 * edge ** 8, z]));
     }
   }
@@ -136,11 +140,12 @@ function dressCargo(scene, physics, truck) {
   mesh.castShadow = true;
   scene.addChild(mesh);
   dressing.push(tarp);
+  const baleCenter = [0, 0, 0];
   return {
     dressing,
     bale,
     update(seconds) {
-      const p = toWorld(body, loadCenter);
+      const p = toWorld(body, loadCenter, baleCenter);
       bale.setPosition(p[0], p[1], p[2]);
       bale.setQuaternion(...body.quaternion);
       // The air of the truck's going lifts the loose cloth.
@@ -158,16 +163,20 @@ function dressCargo(scene, physics, truck) {
  * water at a point. Call `update(seconds, camera, biome)` once a frame after the physics step.
  */
 export function createEffects(scene, physics, convoy, { land, water, quality = 'medium' }) {
-  const cargo = convoy.trucks.map((truck) => dressCargo(scene, physics, truck));
+  // Keep the player vehicle at full precision. Follower tarps remain pinned and
+  // collidable, with fewer constraint passes while viewed from the lead truck.
+  const cargo = convoy.trucks.map((truck) => dressCargo(scene, physics, truck,
+    quality === 'low' && truck !== convoy.lead ? 4 : 8));
 
   // Dust behind the rear wheels of each truck: a ribbon whose colour and strength follow the ground and the speed.
   const trails = [];
   for (const truck of convoy.trucks)
-    for (const wheel of [truck.model.wheels[4], truck.model.wheels[5]]) {
+    for (const index of [4, 5]) {
+      const wheel = truck.model.wheels[index];
       const trail = createTrail3D({ target: wheel.node, lifetime: 1.6, points: 48, minDistance: 0.6, width: 1.6, endWidth: 5, color: 0xb59a72, endColor: 0xc8b496, opacity: 0, endOpacity: 0, map: puff, blending: 'normal' });
       trail.material.depthWrite = false;
       scene.addChild(trail);
-      trails.push({ trail, truck, wheel });
+      trails.push({ trail, truck, wheel, index, resets: truck.resets });
     }
 
   // Tracks: prints of the lead truck's rear wheels, laid every metre and a half, the oldest taken up first.
@@ -218,8 +227,14 @@ export function createEffects(scene, physics, convoy, { land, water, quality = '
   scene.addChild(snow);
 
   // Bursts: spray where a wheel runs through water, dust where something is knocked.
+  const wake = createWake(scene, convoy.trucks, water);
   const sprays = [0, 1].map((i) => {
-    const spray = createGpuParticles3D({ count: 160, lifetime: [0.5, 1.0], speed: [2, 5], direction: [0, 1, 0], spread: 0.9, gravity: [0, -9, 0], startSize: [0.12, 0.3], endScale: 2, startColor: 0xdfeef0, startOpacity: 0.85, endOpacity: 0, shape: 'sphere', radius: 0.4, loop: false, duration: 0.25, map: puff, seed: 10 + i, space: 'world' });
+    const spray = createGpuParticles3D({ count: 150, lifetime: [0.25, 0.55], speed: [2.4, 6.6],
+      direction: [i ? 1 : -1, 1, 0], spread: 0.72, gravity: [0, -10, 0], startSize: [0.052, 0.19],
+      endScale: 0.54, fadeIn: 0.025, startColor: 0xe3f8f3, startOpacity: 0.87, endOpacity: 0, shape: 'sphere',
+      radius: 0.23, loop: false, duration: 0.19, map: puff, seed: 10 + i, space: 'world' });
+    spray.visible = false;
+    spray.renderOrder = 3;
     scene.addChild(spray);
     return spray;
   });
@@ -228,8 +243,7 @@ export function createEffects(scene, physics, convoy, { land, water, quality = '
     scene.addChild(dust);
     return dust;
   });
-  let nextSpray = 0,
-    nextDust = 0,
+  let nextDust = 0,
     sprayTimer = 0;
 
   // Mud flung up onto the trucks' sides and mudguards, cut onto the body with createDecal3D; a few per truck.
@@ -238,19 +252,24 @@ export function createEffects(scene, physics, convoy, { land, water, quality = '
   function splatter(truck) {
     const list = muddy.get(truck) ?? [];
     muddy.set(truck, list);
-    if (list.length >= 10) list.shift().removeFromParent();
     const body = truck.chassis,
       side = Math.random() < 0.5 ? -1 : 1,
       local = [side * 1.15, -0.05 + Math.random() * 0.45, -2.6 + Math.random() * 5.4],
       at = toWorld(body, local),
       normal = turn(body, [side, 0, 0]);
-    const panel = local[2] >= -0.3 && truck.model.bed ? truck.model.bed : truck.model.body;
-    const decal = createDecal3D(panel, mudMaterial, { position: at, normal, width: 0.5 + Math.random() * 0.5, height: 0.4 + Math.random() * 0.4, depth: 0.6, rotation: Math.random() * Math.PI });
-    if (decal) list.push(decal);
+    const decal = createDecal3D(truck.model.body, mudMaterial, { position: at, normal, width: 0.5 + Math.random() * 0.5, height: 0.4 + Math.random() * 0.4, depth: 0.6, rotation: Math.random() * Math.PI });
+    if (!decal) return;
+    if (list.length >= 10) {
+      const old = list.shift();
+      old.removeFromParent();
+      old.geometry.dispose();
+    }
+    list.push(decal);
   }
 
   return {
     snow,
+    wake,
     cargo,
     trails,
     tracks,
@@ -264,13 +283,26 @@ export function createEffects(scene, physics, convoy, { land, water, quality = '
     update(seconds, camera, biome) {
       for (const item of cargo) item.update(seconds);
       // Dust shows on dry ground at speed; white powder in the snow, nothing in water.
-      for (const { trail, truck, wheel } of trails) {
+      for (const entry of trails) {
+        const { trail, truck, index } = entry;
+        if (entry.resets !== truck.resets) {
+          trail.clear();
+          entry.resets = truck.resets;
+          trail.opacity = 0;
+        }
         const speed = Math.abs(truck.vehicle.speed),
-          w = truck.vehicle.wheels[truck.model.wheels.indexOf(wheel)],
-          wet = water.depthAt(w.contact[0], w.contact[1], w.contact[2]) > 0.05;
-        const target = w.grounded && !wet ? Math.min(0.55, Math.max(0, (speed - 3) / 14)) : 0;
+          w = truck.vehicle.wheels[index],
+          wet = w.grounded && water.depthAt(w.contact[0], w.contact[1], w.contact[2]) > 0.05;
+        const dusty = w.grounded && !wet && w.ground?.userData?.kind === 'ground';
+        const target = dusty ? Math.min(0.47, Math.max(0, (speed - 3) / 23) + truck.driveState.slip * 0.17) : 0;
         trail.opacity += (target - trail.opacity) * Math.min(1, seconds * 3);
         trail.endOpacity = 0;
+        if (target === 0 && trail.opacity < 0.008) {
+          if (trail.visible) trail.clear();
+          trail.visible = false;
+          continue;
+        }
+        trail.visible = true;
         const snowy = biome[2];
         trail.color.set([0.45 + 0.4 * snowy, 0.36 + 0.48 * snowy, 0.24 + 0.62 * snowy]);
         trail.endColor.set([0.55 + 0.35 * snowy, 0.48 + 0.42 * snowy, 0.36 + 0.56 * snowy]);
@@ -278,38 +310,44 @@ export function createEffects(scene, physics, convoy, { land, water, quality = '
       }
       print(4);
       print(5);
+      wake.update(seconds);
+      for (const spray of sprays) if (spray.isFinished) spray.visible = false;
       // Spray from the lead truck's wheels while it wades.
       sprayTimer -= seconds;
       const lead = convoy.lead;
-      if (sprayTimer <= 0 && Math.abs(lead.vehicle.speed) > 1.5)
+      if (lead.driveState.depth > 0.05 && Math.abs(lead.vehicle.speed) > 1.5) {
+        const launch = sprayTimer <= 0;
         for (const index of [0, 1]) {
           const w = lead.vehicle.wheels[index],
             depth = water.depthAt(w.contact[0], w.contact[1], w.contact[2]);
-          if (depth > 0.05) {
-            const spray = sprays[nextSpray++ % sprays.length];
+          if (w.grounded && depth > 0.05) {
+            const spray = sprays[index];
+            spray.setRotation(0, convoy.heading(), 0);
             spray.setPosition(w.contact[0], w.contact[1] + depth, w.contact[2]);
-            spray.restart();
-            sprayTimer = 0.18;
+            if (launch) {
+              spray.visible = true;
+              spray.restart();
+              sprayTimer = 0.25 + 0.17 * (1 - Math.min(1, Math.abs(lead.vehicle.speed) / 14));
+            }
           }
         }
+      }
       // Mud: through water and at speed on bare earth the sides of each truck get dirtier.
       for (const truck of convoy.trucks) {
         const w = truck.vehicle.wheels[0],
-          wet = water.depthAt(w.contact[0], w.contact[1], w.contact[2]) > 0.05,
+          wet = truck.driveState.depth > 0.05,
           speed = Math.abs(truck.vehicle.speed),
-          dirt = wet ? 2.5 : w.grounded && speed > 9 && biome[2] < 0.5 ? 0.25 : 0;
+          dirt = wet ? 2.5 : w.grounded && speed > 9 && biome[2] < 0.5 && truck.driveState.surface !== 'bridge' ? 0.25 : 0;
         const t = (mudTimer.get(truck) ?? 0) + seconds * dirt * (speed > 2 ? 1 : 0);
         mudTimer.set(truck, t >= 1 ? 0 : t);
         if (t >= 1) splatter(truck);
       }
-      for (const spray of sprays) spray.update(seconds);
-      for (const dust of dusts) dust.update(seconds);
+      // World3DView advances every visible GPU emitter after onUpdate, including snow.
       // Snow round the camera in the mountains.
       snow.visible = biome[2] > 0.25;
       if (snow.visible) {
         snow.setPosition(camera.position[0], camera.position[1] + 4, camera.position[2]);
         snow.material.opacity = Math.min(1, (biome[2] - 0.25) * 2);
-        snow.update(seconds);
       }
     }
   };
