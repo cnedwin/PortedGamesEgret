@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import '../vendor/node-register.mjs';
+import {ride} from './pilot.mjs';
+const {openSave,bindResult,unlocked,saveShape}=await import('../src/saves.mjs');
+const {createMemorySaveStorage}=await import('@egret/engine/kit');
+test('locked pages, clean times and partial impressions survive a reload independently',()=>{
+ const disk=createMemorySaveStorage(), save=openSave(disk), s=ride(0,-1);
+ assert.equal(unlocked(save.data),0);
+ s.stamps=[0,1];s.falls=1;
+ save.update(d=>{bindResult(d,s,[]);});
+ s.stamps=[2];s.falls=0;s.clock+=7;
+ save.update(d=>{bindResult(d,s,[]);});
+ const again=openSave(disk);
+ assert.equal(unlocked(again.data),1);
+ const r=again.data.records[0];
+ assert.equal(r.mask,7);assert.ok(r.clean);assert.ok(r.best<r.cleanTime);assert.equal(r.peak,s.peak);
+ assert.equal(saveShape.validate({...again.data,records:[{mask:37}]}),false);
+});
+test('old route records keep their seals, a ghost must belong to the current map',()=>{
+ const disk=createMemorySaveStorage(),save=openSave(disk),s=ride(0,1);
+ save.data.records[0]={best:5,mask:3,peak:9,clean:false,cleanTime:null,trace:[1,2,3,4,5,6]};
+ const {records}=save.data;
+ s.stamps=[2];
+ bindResult(save.data,s,[101,202,303]);
+ assert.equal(records[0].mask,7);
+ assert.deepEqual(records[0].trace,[101,202,303]);
+ assert.equal(records[0].revision,s.course.revision);
+ assert.equal(records[0].previousBest,5);
+});

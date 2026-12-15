@@ -1,0 +1,69 @@
+# 云上活字局 · Skybound Press
+
+## 简介 · Introduction
+
+小墨狸要替人间的书页找回遗失的字。每次落脚都压下一块梨木活字，在云海上印出纸桥。穿过两道「山」「风」分岔，带着三枚可选字印抵达卷末。首关《雨霁开版》可以完整游玩。
+
+Skybound Press is an original 3D jumping game built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild). Set type with each landing, choose a path twice and return a short letter to the reader.
+
+本地运行时，在本目录执行 `python3 -m http.server 55178 --bind 127.0.0.1`，打开 [本地试玩](http://127.0.0.1:55178/)。如从仓库新检出，先在仓库根目录运行 `node tools/engine-files.mjs hydrate --game SkyboundPress`。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/SkyboundPress/) · [在线展示站](https://cnedwin.github.io/PortedGamesEgret/)
+
+## 玩法与操作 · How to play
+
+| 操作 | 键盘 | 手柄映射 |
+|---|---|---|
+| 选卷、开版 | 方向键，Enter 或空格 | 方向键、A |
+| 跑动、侧移 | WASD 或方向键 | 左摇杆、方向键 |
+| 跳跃 | 点空格小跳，长按跳远 | A |
+| 慢走 | Shift | 左肩键 |
+| 回最近印台 | R | X |
+| 暂停、返回 | Esc | B 或 Start |
+
+The first two boards form a safe runway. Hold W, jump near the brass lip and steer in the air. The mountain route has wider steps. Wind gives a short glide and more speed. Centre landings build a chain. Collect three seals for a complete letter. R keeps the clock running. Choose Retry while paused to start with a clean clock.
+
+首关《雨霁开版》有 35 处能一口气跑过的接缝、29 处需要起跳的空隙。贴着地面的弧线引向侧边，升到空中的墨珠提示跳跃。沿线有 94 个收集位置，每六颗墨珠换来 2.7 秒疾行。分岔左右两列的墨珠共享进度。撞砚台会短暂减速并断掉连印，可以绕过或跃过。落地后马上就能调整方向。
+
+The first page has 94 pickup slots. Follow the low line to dodge inkstones and the high arc to jump. A group of six grants a 2.7-second burst. Both paths offer the same collectible slots.
+
+首关可提前按跳，离台也有很短的补跳窗口。每隔一段有朱印存档，退出后从卷首「续印」恢复。开启自动前进时，按住后退可停步。触屏预留左下方向区和右下跳跃。设置可以调节音乐、音效、残影、自动前进、舒适镜头、减弱动效和语言。
+
+## 引擎能力对照表 · Engine capabilities
+
+| 入口 · API | 用途 · Use | 文件 · File |
+|---|---|---|
+| `createWorld3DView`, `createWebGL2Renderer3D` | 透视相机、光照与帧循环 | `src/main.mjs`, `src/world.mjs` |
+| `Skeleton3D`, `Bone3D`, `SkinnedMesh3D` | 小墨狸的跑跳与骨骼残影 | `src/fox.mjs`, `src/fox/surface.mjs` |
+| `InstancedMesh3D` | 活字、折页、砚台、墨珠和纸屑合批 | `src/press.mjs`, `src/press/fold.mjs`, `src/trail.mjs` |
+| `createWorld3DOverlay`, `createActionControl`, `createBitmapText` | 卷首、关卡、设置、连印与结算 | `src/ui/press-ui.mjs`, `src/ui/folios.mjs`, `src/ui/running.mjs` |
+| `createGamepadInput` | 按键边沿及摇杆输入 | `src/input.mjs` |
+| `createBrowserAudio`, `encodeWav` | 三卷音序、落地与拾取提示 | `src/audio/score.mjs`, `src/audio/sound.mjs` |
+| `createSaveStore`, `shapeOf` | 记录、分卷进度、设置与断点续印 | `src/saves.mjs` |
+
+## 已验证 · Verified
+
+- `node --test test/*.test.mjs` 覆盖 12 关的山风双路、计时、印记、模型、资源、中英文字表和存档。首关使用相同输入带回放 30、60、120 Hz 显示节奏。
+- `node test/accept.mjs` 走正式入口，检查卷首和第一跳图像、焦点、暂停与恢复、切换语言、重试和选卷。需在仓库根安装 Playwright 与 Chromium。
+- Edge PC 已从首关开版跑完两条路线。详情见 [QUALITY.md](QUALITY.md)。
+
+## 已知问题 · Known issues
+
+同一视口下的自动路线已测，第一次游玩时是否能凭画面掌握起跳点仍需玩家反馈。后续十一关的通过性来自模拟测试。Physical controllers, touch devices and later courses still need playtesting.
+
+## 已解决 · Solved
+
+分岔存档点移到合流后的共用平台。旧版成绩与新版计时分开，保留字印并隔离旧路线残影。延长风线落点，修复连跳越过平台的问题。修正铜印与爪子的连接、标题处折桥遮挡和选卷焦点。残影共享几何与贴图，进入路线前准备透明材质，避免首次分岔重新建模。
+
+## 未完成 · Unfinished
+
+各卷的大机关、纸张和披风解锁、实体手柄与手机操作仍待后续完善。Chapter set pieces and cosmetic rewards remain in development.
+
+## 目录结构 · Layout
+
+- `src/sim/` 固定步长规则，`test/pilot.mjs` 仅供测试读状态走路线。
+- `src/world/`、`src/press/`、`src/fox/` 为运行时程序模型，资产索引见 [docs/ART.md](docs/ART.md)。
+- `src/ui/`、`src/audio/` 为白鹭控件与音频。网页只承载画布和启动状态。
+- `assets/press/` 是标题与朱印，`test/baseline/` 是验收图，不在游戏运行时加载。
+
+## 引擎副本 · Engine copy
+
+开工时从 [Egret main](https://github.com/cnedwin/Egret_rebuild/commit/bbcaff3adf4e67ea956a3d88617ef3bff73ee1ef) 独立检出 `bbcaff3adf4e67ea956a3d88617ef3bff73ee1ef`。Node 26.7.0、pnpm 11.25.0。构建用 `pnpm install --offline --frozen-lockfile` 和 `pnpm build`。按 [vendor/SOURCE.md](vendor/SOURCE.md) 中列出的入口生成副本，已执行 `node tools/engine-files.mjs record SkyboundPress` 并还原 590 个文件。入口映射以 `vendor/importmap.json` 为准。

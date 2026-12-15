@@ -7,15 +7,16 @@
 <!-- showcase-catalog:start -->
 <!-- Generated from showcase/games.js. Run npm run showcase:readme. -->
 
-直接在浏览器试玩 26 款白鹭游戏 Demo（13 款 2D，13 款 3D）。每个案例提供实拍截图和引擎能力说明。
+直接在浏览器试玩 27 款白鹭游戏 Demo（13 款 2D，14 款 3D）。每个案例提供实拍截图和引擎能力说明。
 
-Play 26 Egret demos in your browser (13 2D, 13 3D). Each case study includes gameplay screenshots and engine features.
+Play 27 Egret demos in your browser (13 2D, 14 3D). Each case study includes gameplay screenshots and engine features.
 
 <details>
-<summary>展开 26 款游戏索引 · Browse all 26 games</summary>
+<summary>展开 27 款游戏索引 · Browse all 27 games</summary>
 
 | 游戏 · Game | 类型 · Type | 试玩 · Play |
 | --- | --- | --- |
+| [云上活字局 · Skybound Press](https://cnedwin.github.io/PortedGamesEgret/#/skybound) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SkyboundPress/) |
 | [山海·夺天 · Shanhai — The Stolen Heavens](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) |
 | [断流行动 · Operation Cutoff](https://cnedwin.github.io/PortedGamesEgret/#/fps) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/FPS/) |
 | [风雪山神庙 · Snow at the Mountain Temple](https://cnedwin.github.io/PortedGamesEgret/#/snow) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SnowTemple/) |
@@ -46,6 +47,14 @@ Play 26 Egret demos in your browser (13 2D, 13 3D). Each case study includes gam
 </details>
 
 ## 游戏案例 · Game demos
+
+### 云上活字局 · Skybound Press
+
+带小墨狸跃过云海上的梨木活字。跟着墨珠绕过砚台，走山路或乘风滑翔，集齐三枚字印，印出一封短笺。
+
+Guide the ink fox across floating blocks of movable type. Follow the beads around inkstones, take the hill path or ride the wind, and collect three seals to print a letter.
+
+[在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SkyboundPress/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/skybound) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/skybound) · [游戏指南 / Guide](SkyboundPress/README.md)
 
 ### 山海·夺天 · Shanhai — The Stolen Heavens
 
