@@ -1,3 +1,4 @@
+import { knitInsert, paintKnit } from './knit-insert.mjs';
 import { figureFinish } from './avatar-cosmetics.mjs';
 import { RIG_W, RIG_H, rigs } from './avatar-rig.mjs';
 import { tintCostume } from './avatar-dyes.mjs';
@@ -83,6 +84,18 @@ function drawPlate(g, image, name) {
   }
 }
 
+function dressPlate(g, name, rig, source, spec, full = false) {
+  const knit = knitInsert(name, spec.wear);
+  const wear = fittedPalette(spec.wear, source);
+  // A rolled neck replaces the blouse. Tinting the old shirt as well
+  // would also colour the adjacent blazer and its lapels.
+  if (knit) wear.top = source.top;
+  tintCostume(g, name, rig, source, { ...spec, wear });
+  if (full) mixLegwear(g, rig, spec.wear, source);
+  if (knit) paintKnit(g, knit);
+  else takeOff(g, name, source, spec.wear);
+}
+
 // Dialogue uses an illustrated close-up. Read the original colour plate at
 // rest, before any mesh deformation, canvas lighting or gameplay effects.
 export async function illustratedBust(spec, name) {
@@ -95,9 +108,7 @@ export async function illustratedBust(spec, name) {
   const g = paper.getContext('2d', { willReadFrequently: true });
   g.scale(2, 2);
   drawPlate(g, image, name);
-  const wear = fittedPalette(spec.wear, source);
-  tintCostume(g, name, rig, source, { ...spec, wear });
-  takeOff(g,name,source,spec.wear);
+  dressPlate(g, name, rig, source, spec);
   for (const part of ornaments(name,rig,spec,source)) part.paint(g);
   const crop = document.createElement('canvas');
   crop.width = 464;
@@ -153,10 +164,7 @@ export function fitAtlas(stage, image, name, spec, bottom) {
       g.restore();
       source.bottom = { id: tailored ? 'jeans' : 'slacks' };
     }
-    const wear = fittedPalette(spec.wear, source);
-    tintCostume(g, name, rig, source, { ...spec, wear });
-    mixLegwear(g, rig, spec.wear, source);
-    takeOff(g,name,source,spec.wear);
+    dressPlate(g, name, rig, source, spec, true);
     figureFinish(g,name,rig,spec.finish);
   });
   pages.push(page);
