@@ -3,6 +3,8 @@
 // data that goes with each id (name, price, style) lives in src/data/items.mjs.
 import { CX, halfWidth, torsoPoints, sleevePoints, legLine, footAnchor, footOutline, metrics } from './body.mjs';
 import { drawCatalogueArt } from './catalogue-art.mjs';
+import { capsuleGarments } from './capsule-garments.mjs';
+import { front, textile } from './textile.mjs';
 import { smooth, sym, tube, poly, paint, stroke, shade, mix, rgba, ellipse, rrect, star } from './draw.mjs';
 
 // ------------------------------------------------------------ shared pieces
@@ -66,16 +68,17 @@ function legAt(B, s, y) {
   return [line[0][0], line[0][2]];
 }
 
-function torso(g, B, c, opt, paintOpt = {}) {
+function torso(g, B, piece, c, opt, paintOpt = {}) {
   const path = smooth(torsoPoints(B, opt));
   const hem = opt.hem ?? 506;
   const width = B.sh + (opt.ease ?? 0);
   paint(g, path, c, { top: shade(c, 0.19), bottom: shade(c, -0.17), y0: 236, y1: hem, ...paintOpt });
   tailoredVolume(g, path, c, { left: CX - width, right: CX + width, top: 238, bottom: hem });
+  if (piece !== 'tee') front(g, path, piece, 236, hem, [width, width, B.waist + opt.ease + 6, B.hip + opt.ease]);
   return path;
 }
 
-function sleeves(g, B, c, len, ease, cuff = 0, band, contrast = false) {
+function sleeves(g, B, piece, c, len, ease, cuff = 0, band, contrast = false) {
   for (const s of [-1, 1]) {
     const outline = sleevePoints(B, s, len, ease, cuff);
     const n = outline.length / 2;
@@ -98,7 +101,19 @@ function sleeves(g, B, c, len, ease, cuff = 0, band, contrast = false) {
     const innerCuff = inner.at(-1);
     const end = (outerCuff[1] + innerCuff[1]) / 2;
     const cuffX = (outerCuff[0] + innerCuff[0]) / 2;
-    const cuffEdge = [cuffX, end + 1];
+    const cuffEdge = [cuffX, end + 1, 1];
+    // The cuff has an interlining: it stays crisp while the length above it
+    // gathers. Prevent the long forearm tangent pulling it up into a V.
+    outerCuff[2] = innerCuff[2] = 1;
+    if (len > .72) {
+      const tuck = (edge, sign) => {
+        const [x1, y1] = edge.at(-2), [x2, y2] = edge.at(-1);
+        const at = (dy, dx) => [lerp(x1, x2, (y2 - dy - y1) / (y2 - y1)) + s * sign * dx, y2 - dy];
+        edge.splice(-1, 0, at(42, 2.8), at(34, 1), at(22, 3.4), at(14, -.4));
+      };
+      tuck(outer, 1);
+      tuck(inner, -1);
+    }
     const path = smooth([...outer, cuffEdge, ...inner.slice().reverse()], true, 0.48);
     const edge = shade(c, -0.43);
     const xs = [...outer, ...inner].map(p => p[0]);
@@ -116,12 +131,38 @@ function sleeves(g, B, c, len, ease, cuff = 0, band, contrast = false) {
     fold.addColorStop(1, rgba(edge, s < 0 ? 0.28 : 0.2));
     g.fillStyle = fold;
     g.fillRect(Math.min(...xs), 245, Math.max(...xs) - Math.min(...xs), end - 237);
+    const middle = (a, b, y, padding = 3) => [y, a[0] + s * padding, b[0] - s * padding];
+    const span = end - 252;
+    const elbow = len > .5 ? middle(outer[3], inner[2], 382)
+      : middle(outerCuff, innerCuff, 252 + span * .75, 9);
+    textile(g, path, piece, 'arm', [
+      middle(outer[0], inner[0], 250), middle(outer[2], inner[1], 280), elbow,
+      middle(outerCuff, innerCuff, end + 7),
+    ], s);
+    const roll = (x, y, depth, width) => {
+      const tuck = smooth([[x, y], [x - s * width * .53, y + depth * .45], [x - s * width, y + depth],
+        [x - s * width * .57, y + depth * .28], [x - s * 3, y - 4]], true, .42);
+      fill(g, tuck, rgba(shade(c, -.74), .32));
+      stroke(g, smooth([[x, y + 1], [x - s * width * .5, y + depth * .5 + 1], [x - s * width, y + depth]], false), '#fff8db', 1.35, .61);
+    };
+    if (len > .5) {
+      roll(outer[3][0], 371, 15, 25);
+      roll(outer[3][0], 386, 6, 19);
+      roll(outerCuff[0], end - 31, 12, 16);
+    }
     if (band) {
       const bandDepth = len < 0.5 ? 9 : 14;
       g.fillStyle = band;
       g.fillRect(0, end - bandDepth, 400, bandDepth + 6);
       stroke(g, poly([[0, end - bandDepth], [400, end - bandDepth]], false), shade(band, -0.32), 1.1, 0.65);
     } else if (len === 1) {
+      if (['shirt', 'denim', 'blazer', 'trench'].includes(piece)) {
+        const y = end - 16;
+        g.fillStyle = rgba(shade(c, -.53), .16);
+        g.fillRect(cuffX - 32, y, 64, 24);
+        stroke(g, poly([[cuffX - 32, y], [cuffX + 32, y]], false), edge, 1.25);
+        metal(g, cuffX + s * 5, y + 7, 1.85, piece === 'shirt' ? '#e4e1ea' : '#cfad72');
+      }
       const at = ([x, y]) => [x, y - 11];
       stroke(g, poly([at(outerCuff), at(innerCuff)], false), edge, 1.1, 0.64);
     }
@@ -188,7 +229,7 @@ function rib(g, path, y0, y1, c) {
 
 // ------------------------------------------------------------ trousers and skirts
 
-function trousers(g, B, c, { w = 5, end = 892, taper = 0 } = {}) {
+function trousers(g, B, piece, c, { w = 5, end = 892, taper = 0 } = {}) {
   const ys = [535, 586, 682, 765, 839].filter(y => y < end - 18);
   const width = (w0, y) => w0 + w - taper * Math.max(0, (y - 682) / 213);
   const outline = s => {
@@ -211,6 +252,16 @@ function trousers(g, B, c, { w = 5, end = 892, taper = 0 } = {}) {
   g.save();
   g.clip(path);
   for (const s of [-1, 1]) {
+    const kneeY = end > 700 ? 682 : end - 34;
+    const lower = y => {
+      const [x, r] = legAt(B, s, y);
+      const half = width(r, y) + 1.5;
+      return [y, x + s * half, x - s * half];
+    };
+    textile(g, path, piece, 'leg', [
+      [388, CX + s * (B.waist + 3), CX], [447, CX + s * (B.hip + w + 3), CX],
+      [517, CX + s * (B.hip + w + 2), CX], lower(kneeY), lower(end),
+    ], s);
     const cx = y => legAt(B, s, Math.min(y, end))[0];
     const hemY = end - 10;
     const knee = Math.min(hemY - 24, 682);
@@ -255,7 +306,7 @@ function trousers(g, B, c, { w = 5, end = 892, taper = 0 } = {}) {
   return path;
 }
 
-function skirt(g, B, c, { hem = 560, flare = 26 } = {}) {
+function skirt(g, B, piece, c, { hem = 560, flare = 26 } = {}) {
   const half = [
     [CX - B.waist - 2, 388, 1],
     [CX - B.hip - 5, 452],
@@ -277,6 +328,7 @@ function skirt(g, B, c, { hem = 560, flare = 26 } = {}) {
   const edge = B.hip + flare;
   paint(g, path, c, { y0: 388, y1: hem, top: shade(c, 0.16), bottom: shade(c, -0.15) });
   tailoredVolume(g, path, c, { left: CX - edge, right: CX + edge, top: 388, bottom: hem });
+  front(g, path, piece, 388, hem + 4, [B.waist + 3, B.hip + 6, B.hip + flare * .65, edge]);
   dressHem(g, path, c, c, hem - 6, edge);
   return path;
 }
@@ -314,7 +366,7 @@ function pleats(g, B, path, c, hem, flare, n = 9) {
 // ------------------------------------------------------------ jackets
 
 /** Two front panels of an open or V-fronted jacket. */
-function jacket(g, B, c, { ease = 6, hem = 478, open = 12, breakY = 0, flare = 0 }) {
+function jacket(g, B, piece, c, { ease = 6, hem = 478, open = 12, breakY = 0, flare = 0 }) {
   const paths = [];
   for (const s of [-1, 1]) {
     const pts = [
@@ -332,6 +384,7 @@ function jacket(g, B, c, { ease = 6, hem = 478, open = 12, breakY = 0, flare = 0
     const extent = Math.max(B.sh + ease, B.hip + ease + flare);
     paint(g, path, c, { y0: 236, y1: hem, top: shade(c, 0.16), bottom: shade(c, -0.18) });
     tailoredVolume(g, path, c, { left: CX - extent, right: CX + extent, top: 236, bottom: hem });
+    front(g, path, piece, 236, hem, [B.sh + ease, B.bust + ease + 3, B.waist + ease + 3, B.hip + ease + flare]);
     paths.push(path);
   }
   return paths;
@@ -380,6 +433,15 @@ function shoe(g, B, s, c, { top, sole, soleH, pointed = false, shaft = false }) 
   });
   g.save();
   g.clip(path);
+  const shine = g.createLinearGradient(x - s * ankle, 0, x + s * tip, 0);
+  shine.addColorStop(0, rgba(shade(c, -.8), .46));
+  shine.addColorStop(.22, rgba(shade(c, -.65), .14));
+  shine.addColorStop(.48, rgba('#fff3e3', .33));
+  shine.addColorStop(.7, rgba(shade(c, -.8), .28));
+  shine.addColorStop(1, rgba('#ffd6b3', .26));
+  fill(g, path, shine);
+  stroke(g, smooth([at(-ankle, ground - 12), at(2, ground - 18), at(tip - 6, ground - 13)], false), shade(c, -.64), 1.7, .66);
+  stroke(g, smooth([at(0, ground - 15), at(tip - 7, ground - 13), at(tip - 3, ground - 10)], false), '#fff4e0', 1.8, .68);
   const welt = [
     at(-ankle - 5, ground - soleH - 4),
     at(0, ground - soleH),
@@ -415,6 +477,14 @@ function legwear(g, B, c, from, alpha = 1, band) {
     g.clip();
     paint(g, path, c, { y0: from, y1: 942, top: shade(c, 0.09), bottom: shade(c, -0.17) });
     tailoredVolume(g, path, c, { left: column - 24, right: column + 24, top: from, bottom: 940 });
+    g.save();
+    g.clip(path);
+    for (const [x, y, w] of line) {
+      if (y < from || y > 860) continue;
+      fill(g, smooth([[x - w, y - 44], [x - w * .35, y - 15], [x - w * .34, y + 33], [x - w * .9, y + 14]]), rgba('#fff6ef', .17));
+    }
+    stroke(g, smooth(line.map(([x, y, w]) => [x + s * (w - 3), y]), false), shade(c, -.4), 1.05, .49);
+    g.restore();
     if (band) {
       g.fillStyle = band;
       g.save();
@@ -449,7 +519,7 @@ export const GARMENTS = {
     slot: 'top',
     c: ['#24475d', '#81d6cb'],
     torso(g, B, base, trim) {
-      const path = torso(g, B, base, { ease: 2, hem: 472 });
+      const path = torso(g, B, 'swim-rashguard', base, { ease: 2, hem: 472 });
       g.save();
       g.clip(path);
       for (const side of [-1, 1]) {
@@ -463,7 +533,7 @@ export const GARMENTS = {
       g.restore();
     },
     sleeves(g, B, base, trim) {
-      sleeves(g, B, base, .58, 1.4, 0, trim);
+      sleeves(g, B, 'swim-rashguard', base, .58, 1.4, 0, trim);
     },
   },
   'swim-trunks': {
@@ -472,7 +542,7 @@ export const GARMENTS = {
     iconFrame: [105, 384, 190, 235],
     bottom(g, B, base, trim) {
       const hem = 603;
-      const path = trousers(g, B, base, { w: 6, end: hem });
+      const path = trousers(g, B, 'swim-trunks', base, { w: 6, end: hem });
       g.save();
       g.clip(path);
       for (const side of [-1, 1]) {
@@ -495,8 +565,8 @@ export const GARMENTS = {
     c: ['#173f62', '#56cdd3'],
     iconFrame: [113, 222, 174, 365],
     dress(g, B, base, trim) {
-      trousers(g, B, base, { w: 1, end: 568 });
-      const path = torso(g, B, base, { ease: 2, hem: 462 });
+      trousers(g, B, 'swim-onepiece', base, { w: 1, end: 568 });
+      const path = torso(g, B, 'swim-onepiece', base, { ease: 2, hem: 462 });
       g.save();
       g.clip(path);
       for (const side of [-1, 1]) {
@@ -516,7 +586,7 @@ export const GARMENTS = {
     slot: 'top',
     c: ['#9e5e82', '#eee0df'],
     torso(g, B, base, trim) {
-      torso(g, B, base, { ease: 10, hem: 490 });
+      torso(g, B, 'pajama-top', base, { ease: 10, hem: 490 });
       lapels(g, B, shade(base, .15), 320);
       stroke(g, poly([[CX, 319], [CX, 484]], false), trim, 2.1, .88);
       buttons(g, CX + 6, 342, 459, 4, trim);
@@ -524,7 +594,7 @@ export const GARMENTS = {
       stroke(g, smooth([[pocket - 10, 330], [pocket + 11, 330], [pocket + 8, 354], [pocket - 9, 352]], true), trim, 1.6, .86);
     },
     sleeves(g, B, base, trim) {
-      sleeves(g, B, base, 1, 7, 0, trim);
+      sleeves(g, B, 'pajama-top', base, 1, 7, 0, trim);
     },
   },
   'pajama-bottom': {
@@ -532,7 +602,7 @@ export const GARMENTS = {
     c: ['#96587e', '#eee0df'],
     bottom(g, B, base, trim) {
       const end = 882;
-      const path = trousers(g, B, base, { w: 8, end, taper: 2 });
+      const path = trousers(g, B, 'pajama-bottom', base, { w: 8, end, taper: 2 });
       g.save();
       g.clip(path);
       for (const side of [-1, 1]) {
@@ -547,7 +617,7 @@ export const GARMENTS = {
     c: ['#638086', '#ddd1ad'],
     iconFrame: [84, 217, 232, 485],
     torso(g, B, base, trim) {
-      jacket(g, B, base, { ease: 9, hem: 680, breakY: 394, flare: 16 });
+      jacket(g, B, 'lounge-robe', base, { ease: 9, hem: 680, breakY: 394, flare: 16 });
       const seam = smooth([[CX - B.nw - 7, 235], [CX - 18, 285], [CX + 2, 345], [CX + 27, 402]], false);
       stroke(g, seam, shade(base, -.32), 11);
       stroke(g, seam, trim, 4.2);
@@ -558,7 +628,7 @@ export const GARMENTS = {
       stroke(g, smooth([[CX + 17, 402], [CX + 21, 424], [CX + 13, 454]], false), trim, 4.5);
     },
     sleeves(g, B, base, trim) {
-      sleeves(g, B, base, .84, 10, 1.5, trim);
+      sleeves(g, B, 'lounge-robe', base, .84, 10, 1.5, trim);
     },
   },
   'spa-slippers': {
@@ -590,7 +660,7 @@ export const GARMENTS = {
     c: ['#ffffff', '#dfe6f5'],
     tuck: true,
     torso(g, B, c1, c2, spec) {
-      torso(g, B, c1, { ease: 3, hem: 452 });
+      torso(g, B, 'shirt', c1, { ease: 3, hem: 452 });
       neckline(g, B, spec.skin, 262);
       for (const s of [-1, 1])
         paint(
@@ -616,27 +686,33 @@ export const GARMENTS = {
         1.1,
         0.7,
       );
+      for (const side of [-1, 1]) {
+        stroke(g, poly([[CX + side * 5.1, 265], [CX + side * 5.1, 448]], false), shade(c1, -.45), .75, .5);
+        const x = CX + side * (B.nw + 6);
+        stroke(g, poly([[x, 235], [CX + side * 19.5, 267], [CX + side * 4, 262]], false), shade(c2, .6), .86, .89);
+      }
       buttons(g, CX, 290, 430, 5, c2);
     },
     sleeves(g, B, c1) {
-      sleeves(g, B, c1, 1, 3.5, 1);
+      sleeves(g, B, 'shirt', c1, 1, 3.5, 1);
     },
   },
   tee: {
     slot: 'top',
     c: ['#f6ecdc', '#cc755d'],
     torso(g, B, c1, c2, spec) {
-      const p = torso(g, B, c1, { ease: 5, hem: 464 });
+      const p = torso(g, B, 'tee', c1, { ease: 5, hem: 464 });
       g.save();
       g.clip(p);
-      // Screen-printed campus silhouette with transparent cloth folds beneath.
-      const ink = rgba(c2, .79);
-      g.fillStyle = ink;
-      g.fill(rrect(CX - 31, 304, 62, 36, 5));
-      g.fillStyle = rgba(c1, .84);
-      g.fill(ellipse(CX + 16, 314, 4, 4));
-      g.fill(poly([[CX - 27, 331], [CX - 15, 317], [CX - 8, 325], [CX + 1, 314], [CX + 16, 332]]));
-      g.fillRect(CX - 23, 335, 46, 1.1);
+      if (!front(g, p, 'tee', 236, 464, [B.sh + 6, B.bust + 5, B.waist + 10, B.hip + 5], c2)) {
+        const ink = rgba(c2, .79);
+        g.fillStyle = ink;
+        g.fill(rrect(CX - 31, 304, 62, 36, 5));
+        g.fillStyle = rgba(c1, .84);
+        g.fill(ellipse(CX + 16, 314, 4, 4));
+        g.fill(poly([[CX - 27, 331], [CX - 15, 317], [CX - 8, 325], [CX + 1, 314], [CX + 16, 332]]));
+        g.fillRect(CX - 23, 335, 46, 1.1);
+      }
 
       g.restore();
       stroke(g, p, shade(c1, -0.45), 1.6);
@@ -659,14 +735,14 @@ export const GARMENTS = {
       );
     },
     sleeves(g, B, c1, c2) {
-      sleeves(g, B, c1, .29, 3.2);
+      sleeves(g, B, 'tee', c1, .29, 3.2);
     },
   },
   hoodie: {
     slot: 'top',
     c: ['#8fb6ff', '#ffffff'],
     torso(g, B, c1, c2, spec) {
-      const p = torso(g, B, c1, { ease: 9, hem: 458 });
+      const p = torso(g, B, 'hoodie', c1, { ease: 9, hem: 458 });
       rib(g, p, 444, 460, c1);
       neckline(g, B, spec.skin, 254, 2);
       // Hood resting on the shoulders.
@@ -717,14 +793,14 @@ export const GARMENTS = {
       }
     },
     sleeves(g, B, c1) {
-      sleeves(g, B, c1, 1, 7.5, -3);
+      sleeves(g, B, 'hoodie', c1, 1, 7.5, -3);
     },
   },
   sweater: {
     slot: 'top',
     c: ['#f5e1c4', '#ffffff'],
     torso(g, B, c1, c2, spec) {
-      const p = torso(g, B, c1, { ease: 6, hem: 456 });
+      const p = torso(g, B, 'sweater', c1, { ease: 6, hem: 456 });
       rib(g, p, 442, 458, c1);
       g.save();
       g.clip(p);
@@ -774,14 +850,14 @@ export const GARMENTS = {
       );
     },
     sleeves(g, B, c1) {
-      sleeves(g, B, c1, 1, 5.5, -1);
+      sleeves(g, B, 'sweater', c1, 1, 5.5, -1);
     },
   },
   turtleneck: {
     slot: 'top',
     c: ['#3b3f58', '#8088b0'],
     torso(g, B, c1, c2) {
-      torso(g, B, c1, { ease: 3.5, hem: 452 });
+      torso(g, B, 'turtleneck', c1, { ease: 3.5, hem: 452 });
       const neck = smooth(
         sym(
           [
@@ -796,14 +872,14 @@ export const GARMENTS = {
       rib(g, neck, 213, 249, c2);
     },
     sleeves(g, B, c1, c2) {
-      sleeves(g, B, c1, 1, 3.5, 0, c2);
+      sleeves(g, B, 'turtleneck', c1, 1, 3.5, 0, c2);
     },
   },
   jersey: {
     slot: 'top',
     c: ['#ff6b5c', '#ffffff'],
     torso(g, B, c1, c2, spec) {
-      const p = torso(g, B, c1, { ease: 4, hem: 452 });
+      const p = torso(g, B, 'jersey', c1, { ease: 4, hem: 452 });
       g.save();
       g.clip(p);
       g.fillStyle = c2;
@@ -845,7 +921,7 @@ export const GARMENTS = {
     c: ['#ffffff', '#31447c'],
     only: 'f',
     torso(g, B, c1, c2, spec) {
-      torso(g, B, c1, { ease: 4, hem: 420, flare: 3 });
+      torso(g, B, 'sailor', c1, { ease: 4, hem: 420, flare: 3 });
       const collar = smooth(
         sym(
           [
@@ -892,7 +968,7 @@ export const GARMENTS = {
       paint(g, ellipse(CX, 306, 7, 6), shade(red, 0.1), { y0: 300, y1: 312, side: 0 });
     },
     sleeves(g, B, c1, c2) {
-      sleeves(g, B, c1, 0.3, 6, 1, c2);
+      sleeves(g, B, 'sailor', c1, 0.3, 6, 1, c2);
     },
   },
   blouse: {
@@ -901,7 +977,7 @@ export const GARMENTS = {
     tuck: true,
     only: 'f',
     torso(g, B, c1, c2, spec) {
-      const p = torso(g, B, c1, { ease: 2.5, hem: 452 });
+      const p = torso(g, B, 'blouse', c1, { ease: 2.5, hem: 452 });
       g.save();
       g.clip(p);
       for (const dx of [-7, 7])
@@ -959,7 +1035,7 @@ export const GARMENTS = {
       paint(g, ellipse(CX, 263, 5, 5), shade(c2, 0.12), { y0: 258, y1: 268, side: 0 });
     },
     sleeves(g, B, c1, c2) {
-      sleeves(g, B, c1, 0.24, 10, -4, c2);
+      sleeves(g, B, 'blouse', c1, 0.24, 10, -4, c2);
     },
   },
 
@@ -968,7 +1044,7 @@ export const GARMENTS = {
     slot: 'bottom',
     c: ['#3c4563', '#2b3250'],
     bottom(g, B, c1) {
-      trousers(g, B, c1, { w: 5 });
+      trousers(g, B, 'slacks', c1, { w: 5 });
       for (const s of [-1, 1])
         stroke(
           g,
@@ -990,7 +1066,7 @@ export const GARMENTS = {
     slot: 'bottom',
     c: ['#5b7fb8', '#f2d58a'],
     bottom(g, B, c1, c2) {
-      const p = trousers(g, B, c1, { w: 3.5, taper: 2 });
+      const p = trousers(g, B, 'jeans', c1, { w: 3.5, taper: 2 });
       g.save();
       g.clip(p);
       g.fillStyle = shade(c1, 0.25);
@@ -1035,22 +1111,12 @@ export const GARMENTS = {
     slot: 'bottom',
     c: ['#7d8a6a', '#565f49'],
     bottom(g, B, c1, c2) {
-      trousers(g, B, c1, { w: 11, taper: 5 });
+      trousers(g, B, 'cargo', c1, { w: 11, taper: 5 });
       for (const s of [-1, 1]) {
-        const [x, w] = legAt(B, s, 620);
-        paint(g, rrect(x + s * (w - 6) - 13, 590, 26, 46, 3), shade(c1, 0.05), { y0: 590, y1: 636, side: 0.05, line: 1.2, stroke: c2 });
-        stroke(
-          g,
-          poly(
-            [
-              [x + s * (w - 6) - 13, 604],
-              [x + s * (w - 6) + 13, 604],
-            ],
-            false,
-          ),
-          c2,
-          1.1,
-        );
+        const [x, w] = legAt(B, s, 540);
+        const pocket = x + s * (w - 11);
+        stroke(g, smooth([[pocket - 14, 523], [pocket, 524], [pocket + 14, 523]], false), c2, 1.5, .83);
+        metal(g, pocket, 534, 2.1, '#b3a384');
         const [ax, aw] = legAt(B, s, 880);
         stroke(
           g,
@@ -1071,7 +1137,7 @@ export const GARMENTS = {
     slot: 'bottom',
     c: ['#4c5878', '#ffffff'],
     bottom(g, B, c1, c2) {
-      const p = trousers(g, B, c1, { w: 9, end: 606 });
+      const p = trousers(g, B, 'shorts', c1, { w: 9, end: 606 });
       g.save();
       g.clip(p);
       g.fillStyle = c2;
@@ -1085,7 +1151,7 @@ export const GARMENTS = {
     c: ['#3d4f8a', '#ffffff'],
     only: 'f',
     bottom(g, B, c1, c2) {
-      const p = skirt(g, B, c1, { hem: 566, flare: 26 });
+      const p = skirt(g, B, 'pleated', c1, { hem: 566, flare: 26 });
       pleats(g, B, p, c1, 566, 26);
       g.save();
       g.clip(p);
@@ -1112,7 +1178,7 @@ export const GARMENTS = {
     c: ['#e9d9c2', '#c9a77a'],
     only: 'f',
     bottom(g, B, c1, c2) {
-      const p = skirt(g, B, c1, { hem: 806, flare: 36 });
+      const p = skirt(g, B, 'longskirt', c1, { hem: 806, flare: 36 });
       g.save();
       g.clip(p);
       for (const t of [-0.7, -0.3, 0.15, 0.55])
@@ -1179,9 +1245,15 @@ export const GARMENTS = {
         );
       paint(g, p, c1, { y0: 268, y1: 660, top: shade(c1, 0.17), bottom: shade(c1, -0.19) });
       tailoredVolume(g, p, c1, { left: CX - 96, right: CX + 96, top: 270, bottom: 664 });
+      front(g, p, 'sundress', 268, 656, [B.bust + 2, B.waist + 6, B.hip + 11, B.hip + 46]);
       dressHem(g, p, c1, c2, 653, 94);
       g.save();
       g.clip(p);
+      for (const s of [-1, 1]) {
+        const ribbon = smooth([[CX + 30, 393], [CX + 30 + s * 6, 394], [CX + 30 + s * 16, 451],
+          [CX + 30 + s * 5, 445], [CX + 30 + s * 3, 421]]);
+        paint(g, ribbon, c2, { top: shade(c2, -.26), bottom: shade(c2, .15), y0: 398, y1: 449, line: .75, side: 0 });
+      }
       for (const t of [-0.75, -0.4, 0, 0.4, 0.75])
         stroke(
           g,
@@ -1213,6 +1285,7 @@ export const GARMENTS = {
           c2,
           { y0: 384, y1: 404, side: 0, line: 1.2 },
         );
+      metal(g, CX + 30, 394, 3.5, shade(c2, .26));
     },
   },
   gown: {
@@ -1232,6 +1305,7 @@ export const GARMENTS = {
       const p = smooth(sym(half, CX), true, 0.4);
       paint(g, p, c1, { y0: 236, y1: 926, top: shade(c1, 0.22), bottom: shade(c1, -0.22) });
       tailoredVolume(g, p, c1, { left: CX - 85, right: CX + 85, top: 237, bottom: 927 });
+      front(g, p, 'gown', 236, 926, [B.bust, B.hip + 1, B.hip + 2, B.hip + 34]);
       dressHem(g, p, c1, c2, 921, 84);
       g.save();
       g.clip(p);
@@ -1279,7 +1353,7 @@ export const GARMENTS = {
     slot: 'outer',
     c: ['#2f3a63', '#e8c25a'],
     torso(g, B, c1, c2) {
-      jacket(g, B, c1, { ease: 5, hem: 480, breakY: 338 });
+      jacket(g, B, 'blazer', c1, { ease: 5, hem: 480, breakY: 338 });
       lapels(g, B, c1, 338);
       buttons(g, CX + 3, 366, 410, 2, c2);
       paint(g, star(CX - B.bust + 12, 318, 6, 2.6), c2, { y0: 310, y1: 326, side: 0, line: 0.8 });
@@ -1298,14 +1372,14 @@ export const GARMENTS = {
         );
     },
     sleeves(g, B, c1) {
-      sleeves(g, B, c1, 1, 5, 0);
+      sleeves(g, B, 'blazer', c1, 1, 5, 0);
     },
   },
   cardigan: {
     slot: 'outer',
     c: ['#f6dfe6', '#d98aa5'],
     torso(g, B, c1, c2) {
-      const paths = jacket(g, B, c1, { ease: 7.5, hem: 486, breakY: 372 });
+      const paths = jacket(g, B, 'cardigan', c1, { ease: 7.5, hem: 486, breakY: 372 });
       for (const p of paths) rib(g, p, 472, 488, c1);
       stroke(
         g,
@@ -1339,14 +1413,14 @@ export const GARMENTS = {
       buttons(g, CX, 392, 466, 4, '#ffffff');
     },
     sleeves(g, B, c1) {
-      sleeves(g, B, c1, 1, 6.5, 1);
+      sleeves(g, B, 'cardigan', c1, 1, 6.5, 1);
     },
   },
   varsity: {
     slot: 'outer',
     c: ['#b23a4a', '#f7f1e6'],
     torso(g, B, c1, c2) {
-      const paths = jacket(g, B, c1, { ease: 9, hem: 448, open: 15 });
+      const paths = jacket(g, B, 'varsity', c1, { ease: 9, hem: 448, open: 15 });
       for (const p of paths) {
         g.save();
         g.clip(p);
@@ -1377,14 +1451,14 @@ export const GARMENTS = {
       g.fillText('E', CX - B.bust + 14, 330);
     },
     sleeves(g, B, c1, c2) {
-      sleeves(g, B, c2, 1, 7.5, -3, c1, true);
+      sleeves(g, B, 'varsity', c2, 1, 7.5, -3, c1, true);
     },
   },
   trench: {
     slot: 'outer',
     c: ['#cdb590', '#7a5a3a'],
     torso(g, B, c1, c2) {
-      jacket(g, B, c1, { ease: 7, hem: 736, open: 15, flare: 18 });
+      jacket(g, B, 'trench', c1, { ease: 7, hem: 736, open: 15, flare: 18 });
       lapels(g, B, c1, 350, 30);
       for (const s of [-1, 1]) {
         const w = halfWidth(B, 400, 7);
@@ -1405,14 +1479,14 @@ export const GARMENTS = {
       buttons(g, CX - 26, 300, 360, 3, c2);
     },
     sleeves(g, B, c1) {
-      sleeves(g, B, c1, 1, 6, 1);
+      sleeves(g, B, 'trench', c1, 1, 6, 1);
     },
   },
   denim: {
     slot: 'outer',
     c: ['#6f93c9', '#f2d58a'],
     torso(g, B, c1, c2) {
-      const paths = jacket(g, B, c1, { ease: 6.5, hem: 442, open: 15 });
+      const paths = jacket(g, B, 'denim', c1, { ease: 6.5, hem: 442, open: 15 });
       for (const [i, p] of paths.entries()) {
         const s = i ? 1 : -1;
         g.save();
@@ -1443,7 +1517,9 @@ export const GARMENTS = {
           1.1,
         );
         g.setLineDash([]);
-        paint(g, rrect(CX + s * 44 - 14, 300, 28, 26, 3), shade(c1, 0.08), { y0: 300, y1: 326, side: 0, line: 1.1, stroke: c2 });
+        const px = CX + s * 42;
+        stroke(g, poly([[px - 13, 303], [px, 308], [px + 13, 303]], false), c2, 1.1, .85);
+        metal(g, px, 303, 2.6, c2);
         g.restore();
       }
       for (const s of [-1, 1])
@@ -1460,7 +1536,7 @@ export const GARMENTS = {
         );
     },
     sleeves(g, B, c1) {
-      sleeves(g, B, c1, 1, 6.5, -1);
+      sleeves(g, B, 'denim', c1, 1, 6.5, -1);
     },
   },
 
@@ -1789,7 +1865,11 @@ export const GARMENTS = {
         stroke(g, smooth([[x + s * 5, y], [x + s * 18, y - 8], [x + s * 28, y - 11]], false), shade(c1, 0.48), 1.8, 0.66);
         stroke(g, smooth([[x + s * 3, y + 3], [x + s * 14, y + 5], [x + s * 24, y + 13]], false), shade(c1, -0.56), 1.35, 0.67);
       }
-      paint(g, ellipse(x, y, 7, 8), c2, { top: shade(c2, 0.24), y0: y - 8, y1: y + 8, side: 0 });
+      for (const s of [-1, 1]) {
+        fill(g, smooth([[x + s * 3, y], [x + s * 24, y - 11], [x + s * 14, y - 3], [x + s * 31, y + 7], [x + s * 8, y + 3]]), rgba(shade(c1, -.66), .46));
+        stroke(g, smooth([[x + s * 7, y + 8], [x + s * 17, y + 12], [x + s * 25, y + 14]], false), shade(c1, .52), 1.1, .76);
+      }
+      metal(g, x, y, 6.6, c2);
     },
   },
   headphones: {
@@ -1979,31 +2059,12 @@ export const GARMENTS = {
     zone: 'bag',
     layer: 'body',
     c: ['#c98a4b', '#7a4d24'],
-    draw(g, B, c1, c2) {
-      stroke(
-        g,
-        poly(
-          [
-            [CX + B.sh - 14, 250],
-            [CX - B.hip - 14, 458],
-          ],
-          false,
-        ),
-        shade(c2, -0.2),
-        6.5,
-      );
-      stroke(
-        g,
-        poly(
-          [
-            [CX + B.sh - 14, 250],
-            [CX - B.hip - 14, 458],
-          ],
-          false,
-        ),
-        c2,
-        4,
-      );
+    draw(g, B, c1, c2, _spec, fitted = false) {
+      if (!fitted) {
+        const path = poly([[CX+B.sh-14,250], [CX-B.hip-14,458]], false);
+        stroke(g, path, shade(c2, -.2), 6.5);
+        stroke(g, path, c2, 4);
+      }
       const x = CX - B.hip - 44,
         y = 452;
       paint(g, rrect(x, y, 52, 56, 9), c1, { y0: y, y1: y + 56, x0: x, x1: x + 52 });
@@ -2031,9 +2092,17 @@ export const GARMENTS = {
       paint(g, rrect(x + 21, y + 26, 10, 12, 2), '#d5a96e', { top: '#ffe5ad', bottom: '#a87847', y0: y + 26, y1: y + 38, side: 0, line: 1 });
       fill(g, rrect(x + 23.5, y + 28.5, 5, 6, 1), shade(c2, -0.27));
       metal(g, x + 26, y + 35, 1.6, '#f2cf8c');
+      for (const side of [-1, 1]) {
+        const root = x + 26 + side * 23;
+        stroke(g, smooth([[root - side * 3, y + 27], [root - side * 1, y + 39], [root - side * 3.8, y + 48]], false), shade(c1, -.6), 1.3, .45);
+        metal(g, root, y + 9, 1.4, '#d4ae73');
+      }
+      stroke(g, smooth([[x + 5, y + 16], [x + 15, y + 9], [x + 45, y + 10]], false), shade(c1, .63), 1.6, .67);
     },
   },
 };
+
+capsuleGarments(GARMENTS);
 
 /** Which part of the figure a thumbnail of each slot should frame: [x, y, w, h]. */
 const ICON_FRAME = {
@@ -2066,7 +2135,7 @@ export function drawGarmentIcon(g, id, size, colors, mannequin) {
   g.clip();
   g.translate((size - w * k) / 2 - x * k, (size - h * k) / 2 - y * k);
   g.scale(k, k);
-  mannequin?.(g, sex);
+  if (!def.paint) mannequin?.(g, sex);
   const c1 = colors?.[0] ?? def.c[0],
     c2 = colors?.[1] ?? def.c[1],
     spec = { skin: '#e4dfee', sex };

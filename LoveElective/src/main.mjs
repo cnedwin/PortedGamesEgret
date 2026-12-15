@@ -7,60 +7,66 @@ import { campus } from './screens/campus.mjs';
 import { finale } from './screens/finale.mjs';
 import { openAlbum, pickPerk } from './screens/memories.mjs';
 import { replayMemoryScene } from './screens/memory-replay.mjs';
+import { KEEPSAKES } from './story/keepsake-dates.mjs';
 import { PROLOGUE } from './story/scenes.mjs';
+import { preparePhoneSky } from './art/campus-art.mjs';
 import { preloadCharacterArt } from './art/character-art.mjs';
 
-const canvas = document.getElementById('stage');
-const errorBox = document.getElementById('error');
+const holder = document.getElementById('game');
 const params = new URLSearchParams(location.search);
 
 function showError(error) {
   console.error(error);
   // If WebGPU was asked for and failed, play with WebGL2 instead.
-  if (canvas.dataset.backend === 'webgpu') {
+  if (holder.dataset.backend === 'webgpu') {
     params.set('backend', 'webgl2');
     location.replace(`${location.pathname}?${params}`);
     return;
   }
-  errorBox.hidden = false;
-  errorBox.textContent = `游戏遇到了问题，请刷新页面重试。 / Something went wrong. Please reload the page.\n${error?.code ?? ''} ${error?.message ?? error}`;
+  window.showCampusRetry();
 }
-
-/** Keep the 16:9 picture as large as the window allows. */
-function fit() {
-  const k = Math.min(innerWidth / 1280, innerHeight / 720);
-  canvas.style.width = Math.floor(1280 * k) + 'px';
-  canvas.style.height = Math.floor(720 * k) + 'px';
-}
-addEventListener('resize', fit);
-fit();
 
 async function start() {
-  await preloadCharacterArt();
+  const characterArt = preloadCharacterArt();
   // WebGL2 by default; ?backend=webgpu draws with WebGPU where the browser has it.
   let backend = params.get('backend') === 'webgpu' && navigator.gpu ? 'webgpu' : 'webgl2';
   const pixelRatio = Math.min(2, Math.max(1, Number(params.get('ratio')) || Math.min(devicePixelRatio || 1, 1.5)));
   let game;
-  canvas.dataset.backend = backend;
+  holder.dataset.backend = backend;
   try {
-    game = await createGame(canvas, { backend, pixelRatio, onError: showError });
+    game = await createGame(holder, { backend, pixelRatio, onError: showError });
   } catch (error) {
     if (backend !== 'webgpu') throw error;
     backend = 'webgl2';
-    game = await createGame(canvas, { backend, pixelRatio, onError: showError });
+    holder.replaceChildren();
+    holder.dataset.backend = backend;
+    game = await createGame(holder, { backend, pixelRatio, onError: showError });
   }
-  canvas.dataset.backend = backend;
+  const canvas = game.stage.canvasElement;
   canvas.addEventListener('pointerdown', () => game.audio.unlock());
   addEventListener('keydown', () => game.audio.unlock());
   window.loveElective = game; // handy for inspecting a running game from the console
 
+  // Optional journal art loads while the title is already interactive.
+  void preparePhoneSky();
   for (;;) {
-    const choice = await titleScreen(game);
+    const choice = await titleScreen(game, characterArt);
     if (choice === 'album') {
       game.importMemoryScenes();
       await game.fadeIn(0.3);
-      let scene;
-      while ((scene = await openAlbum(game, 'branches'))) await replayMemoryScene(game, scene);
+      let selected, section='branches';
+      for (;;) {
+        const scene = await openAlbum(game, section, selected?.girl);
+        if (!scene) break;
+        if (scene==='cinema') {
+          const { gallery } = await import('./screens/gallery.mjs');
+          await gallery(game);
+          continue;
+        }
+        selected = KEEPSAKES.find(item => item.id === scene);
+        section = selected ? 'keepsakes' : scene.startsWith('future-') ? 'endings' : 'branches';
+        await replayMemoryScene(game, scene);
+      }
       continue;
     }
     if (choice === 'continue' && game.load()) {
@@ -76,6 +82,10 @@ async function start() {
       game.newGame(perk);
       await game.world.setScene('gate', 'day');
       await game.fadeIn();
+      if(game.memories.postcard){
+        const { firstPostcard }=await import('./screens/postcard.mjs');
+        await firstPostcard(game);
+      }
       await playScript(game, PROLOGUE, { light: 'day' });
       game.save();
     }

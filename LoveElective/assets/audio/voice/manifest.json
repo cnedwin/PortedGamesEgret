@@ -1,6 +1,6 @@
 {
   "language": "zh-TW",
-  "generation": "Offline Qwen3-TTS VoiceDesign and Base. Five independently designed voices with fixed references and scene-specific delivery.",
+  "generation": "Offline Qwen3-TTS VoiceDesign and Base. Seven original synthetic voices. Each new date reuses the matching character voice.",
   "cues": [
     {
       "id": "bailu-zero-01",
@@ -334,6 +334,888 @@
       "file": "social-lounge-05.mp3",
       "seconds": 3.8837,
       "sha256": "0937295b2c978550741cf5bb2ccc6ae594a9cb49a11da2295f8a9a9d8a24c28f"
+    },
+    {
+      "id": "date-qingge-01",
+      "speaker": "qingge",
+      "tone": "故作嚴肅，悄悄試探",
+      "text": "誰准你偷看下週的？……好啦。那格要怎麼填，你說。",
+      "file": "date-qingge-01.mp3",
+      "seconds": 4.27,
+      "sha256": "ef35fe17a6de14fc7c22c7cf8c44ff9df5e665cd70bf06ba096a166e33a56911"
+    },
+    {
+      "id": "date-qingge-02",
+      "speaker": "qingge",
+      "tone": "忍住笑，放軟稱呼",
+      "text": "那就在校門等我。散會之後，請叫我清歌。",
+      "file": "date-qingge-02.mp3",
+      "seconds": 3.4693,
+      "sha256": "9c02f1f965ff5b155207e3a7969f1cd363e2d52b3130bf190ebf10a6da69c088"
+    },
+    {
+      "id": "date-qingge-03",
+      "speaker": "qingge",
+      "tone": "輕聲提議",
+      "text": "可以。但我要找個人陪我放空。咖啡店靠窗，行嗎？",
+      "file": "date-qingge-03.mp3",
+      "seconds": 4.4469,
+      "sha256": "8948b81cfb041c8cc97acf32ceb12e7e4ced33d6f01c598cdb8846351ef06c30"
+    },
+    {
+      "id": "date-qingge-04",
+      "speaker": "qingge",
+      "tone": "先訂規矩，再偷偷留步",
+      "text": "走到轉角就要放手。……如果你想繞一圈，前面還有一條路。",
+      "file": "date-qingge-04.mp3",
+      "seconds": 4.62,
+      "sha256": "d904dd23d348b9945df757e8ba6a2ee9ba2c15ca21ff185a621c0a546aec636e"
+    },
+    {
+      "id": "date-qingge-05",
+      "speaker": "qingge",
+      "tone": "平靜中帶一點挑釁",
+      "text": "事由我填了「想你」。你有意見的話，趁我還沒簽名。",
+      "file": "date-qingge-05.mp3",
+      "seconds": 4.35,
+      "sha256": "b54ce20488a788c9dc8105ad236d0bdf528d6363113eb8e93c55acae1cdad593"
+    },
+    {
+      "id": "date-linxia-01",
+      "speaker": "linxia",
+      "tone": "猜題，催著對方回話",
+      "text": "猜猜看，我這次在計什麼？答錯的人下次要陪我。",
+      "file": "date-linxia-01.mp3",
+      "seconds": 4.3771,
+      "sha256": "002b115b8014c4077323fbd58bd616bc09190a4553a40363a2dd1cf4dba3baff"
+    },
+    {
+      "id": "date-linxia-02",
+      "speaker": "linxia",
+      "tone": "不服氣地搶先約人",
+      "text": "犯規！這樣我哪有時間準備。下次在校門口，換我先講！",
+      "file": "date-linxia-02.mp3",
+      "seconds": 5.2525,
+      "sha256": "0611be7a2eebf34dc0b4f61b80aceacda874783e9c09886f0cc1f4f92488fad0"
+    },
+    {
+      "id": "date-linxia-03",
+      "speaker": "linxia",
+      "tone": "被看穿後放鬆",
+      "text": "被發現了喔。下次上天台，我連碼錶都不帶。",
+      "file": "date-linxia-03.mp3",
+      "seconds": 4.51,
+      "sha256": "3a921585fb8eceb5207155ff976fd894c8f381a9b567b374ce3ed20b7d243d67"
+    },
+    {
+      "id": "date-linxia-04",
+      "speaker": "linxia",
+      "tone": "一口氣說完，抬高尾音",
+      "text": "我、想、你！零點三秒。你現在要怎麼贏我？",
+      "file": "date-linxia-04.mp3",
+      "seconds": 4.048,
+      "sha256": "60c7b8f7e0719ff3a4dd59492dbefa8ae3a59f60cb8254fbb059b361d009fe1a"
+    },
+    {
+      "id": "date-linxia-05",
+      "speaker": "linxia",
+      "tone": "放慢腳步，低聲邀請",
+      "text": "我今天沒有地方要趕。你願不願意……陪我混一下？",
+      "file": "date-linxia-05.mp3",
+      "seconds": 4.0437,
+      "sha256": "9748a26376ce69de38a44edb3a96df3d427a16b5a29b71582bd94992a8eaa421"
+    },
+    {
+      "id": "date-bailu-01",
+      "speaker": "bailu",
+      "tone": "看著最後一格，輕聲發問",
+      "text": "最後一張……留給什麼好？",
+      "file": "date-bailu-01.mp3",
+      "seconds": 2.35,
+      "sha256": "95664547c4a577e2601261ec957673e9449c93e1337cbd6a77872f851927ed77"
+    },
+    {
+      "id": "date-bailu-02",
+      "speaker": "bailu",
+      "tone": "小心確認，又有一點期待",
+      "text": "如果有雲，也來好嗎？我會帶另一種星星。",
+      "file": "date-bailu-02.mp3",
+      "seconds": 3.3195,
+      "sha256": "1cdf288ede1111ead7d72d80cd8cead8fbc26c4b50ea13b9ad2e4c5687fd5ac1"
+    },
+    {
+      "id": "date-bailu-03",
+      "speaker": "bailu",
+      "tone": "遲疑後主動開口",
+      "text": "那要用兩台相機。……我有。下次在商店街碰面。",
+      "file": "date-bailu-03.mp3",
+      "seconds": 4.0516,
+      "sha256": "db3dbb43289e12f8d6c3897c932517d4b741f2bff4fc5fda7d46b6a25d752e5e"
+    },
+    {
+      "id": "date-bailu-04",
+      "speaker": "bailu",
+      "tone": "貼近說話，聲音很輕",
+      "text": "這顆剛剛才有。你把手攤開，我們一起看。",
+      "file": "date-bailu-04.mp3",
+      "seconds": 3.7,
+      "sha256": "ea3b8866bcc31c63a76fe660a6a453cf4f12e63d5ccb6688be17f8a9bcbd5e1f"
+    },
+    {
+      "id": "date-bailu-05",
+      "speaker": "bailu",
+      "tone": "有些不好意思，慢慢說完",
+      "text": "我以為……只有我在偷看。可以各留一張嗎？",
+      "file": "date-bailu-05.mp3",
+      "seconds": 3.75,
+      "sha256": "89d911dcaa91c829ec50f8b0e636f57f108b86ad32445436101e80d1aaa11213"
+    },
+    {
+      "id": "date-tangmi-01",
+      "speaker": "tangmi",
+      "tone": "扮演店員，帶笑反問",
+      "text": "客人，最後一點可以換一個願望。你想換什麼？",
+      "file": "date-tangmi-01.mp3",
+      "seconds": 4.1997,
+      "sha256": "f23b9645c2112f32ba2024009d9e9407bfe6e43af1210488ea5eeb8e062ed961"
+    },
+    {
+      "id": "date-tangmi-02",
+      "speaker": "tangmi",
+      "tone": "故作神祕",
+      "text": "那我點咖啡店最難的那杯。想好了再告訴你。",
+      "file": "date-tangmi-02.mp3",
+      "seconds": 3.39,
+      "sha256": "bbcdeaa48400a88d941ebbf04d9bab9345aaee30d3fec0c79e9072b9e66ae976"
+    },
+    {
+      "id": "date-tangmi-03",
+      "speaker": "tangmi",
+      "tone": "撒嬌提醒",
+      "text": "新稱呼要試用喔。下次在校門等我，記得回頭。",
+      "file": "date-tangmi-03.mp3",
+      "seconds": 4.371,
+      "sha256": "5cf349ca04e9c6ba9c5b8baf415de6d9001056e48c05975b71230b8c768dcd20"
+    },
+    {
+      "id": "date-tangmi-04",
+      "speaker": "tangmi",
+      "tone": "放慢語速等回應",
+      "text": "我會喝得很慢很慢。你願意接這張單嗎？",
+      "file": "date-tangmi-04.mp3",
+      "seconds": 3.314,
+      "sha256": "d80bb0d1fa837dc452c074f7bf08e215a406cbe5b1a0667d41c5031be872f2b8"
+    },
+    {
+      "id": "date-tangmi-05",
+      "speaker": "tangmi",
+      "tone": "假裝要收回暱稱",
+      "text": "還不回頭？我要把這個稱呼收回去了喔。",
+      "file": "date-tangmi-05.mp3",
+      "seconds": 3.16,
+      "sha256": "2bbb0b10012de839b5cd34baed7f39535a8b24d74dd6f0d95525f983b28e8ce4"
+    },
+    {
+      "id": "date-zhiwei-01",
+      "speaker": "zhiwei",
+      "tone": "認真請教，藏住用意",
+      "text": "我在做約人出門的工具。對方一直沒答應，按鈕要叫什麼？",
+      "file": "date-zhiwei-01.mp3",
+      "seconds": 4.53,
+      "sha256": "26545a6cb5b88e55727d8171f6f36911f317dd8bb165f20f7a2bfa76d2b3bb7f"
+    },
+    {
+      "id": "date-zhiwei-02",
+      "speaker": "zhiwei",
+      "tone": "興奮地安排下一次碰面",
+      "text": "兩個按鍵，這個我會做。商店街那間鍵盤店，陪我挑零件。",
+      "file": "date-zhiwei-02.mp3",
+      "seconds": 4.6488,
+      "sha256": "b4533c3bf14e2967def130c28533f9fa67a7fd28c1b684a7a557e8616ba54eb9"
+    },
+    {
+      "id": "date-zhiwei-03",
+      "speaker": "zhiwei",
+      "tone": "遲疑後裝作公事公辦",
+      "text": "那你……走到校門口再看手機。我會傳一個測試版給你。",
+      "file": "date-zhiwei-03.mp3",
+      "seconds": 4.29,
+      "sha256": "c2564ec2fe3a06175f3bc05978452594fcaa2ae1c4bd2a1fb89145d1e71760d3"
+    },
+    {
+      "id": "date-zhiwei-04",
+      "speaker": "zhiwei",
+      "tone": "假裝測試",
+      "text": "你先說一句話。我要測試能不能用這兩個字回你。",
+      "file": "date-zhiwei-04.mp3",
+      "seconds": 3.5731,
+      "sha256": "b5dcf521d3dc504c67e091f27027d837c778188b2f9de74b31d17f85202a7bb3"
+    },
+    {
+      "id": "date-zhiwei-05",
+      "speaker": "zhiwei",
+      "tone": "催他抬頭，忍不住笑",
+      "text": "別看螢幕了啦。我本人都到你面前了，答案還看不出來喔？",
+      "file": "date-zhiwei-05.mp3",
+      "seconds": 4.61,
+      "sha256": "4c79cdd2a591b8167f0d2102b7432924ad65e27ffdedf2df896f06f5ec5effa4"
+    },
+    {
+      "id": "date-wanqing-01",
+      "speaker": "wanqing",
+      "tone": "溫柔地問起畫裡的細節",
+      "text": "如果這張圖只能留下一樣東西，你想留下什麼？",
+      "file": "date-wanqing-01.mp3",
+      "seconds": 3.9,
+      "sha256": "e700093668bd21cc2036eb8268ad82e9214bd49676c37d2235b2e20671d634e5"
+    },
+    {
+      "id": "date-wanqing-02",
+      "speaker": "wanqing",
+      "tone": "邊想邊邀請",
+      "text": "商店街的玻璃窗可以當鏡子。我想知道你看到的我，跟我看到的一不一樣。",
+      "file": "date-wanqing-02.mp3",
+      "seconds": 5.62,
+      "sha256": "61855f0538b2d0862f7c251fb76543e624b46562fa91343e749a1e642613f91a"
+    },
+    {
+      "id": "date-wanqing-03",
+      "speaker": "wanqing",
+      "tone": "期待對方點頭",
+      "text": "那去校門口好不好？那裡的光，會把兩個人拉得好近。",
+      "file": "date-wanqing-03.mp3",
+      "seconds": 4.81,
+      "sha256": "482487a687a15d16a150622c380305036ee1bdbfa1f97a5a6d0082aae3799174"
+    },
+    {
+      "id": "date-wanqing-04",
+      "speaker": "wanqing",
+      "tone": "看著肖像自問",
+      "text": "奇怪，這張嘴明明畫歪了。怎麼會比我照鏡子的時候還像我？",
+      "file": "date-wanqing-04.mp3",
+      "seconds": 5.97,
+      "sha256": "ec2e95ba5e567708099c1d162b69a5538f649cb3a92b0d11a369cd0b1273b99a"
+    },
+    {
+      "id": "date-wanqing-05",
+      "speaker": "wanqing",
+      "tone": "留白後輕聲拜託",
+      "text": "這裡我想留白。你願意幫我補完嗎？",
+      "file": "date-wanqing-05.mp3",
+      "seconds": 3.21,
+      "sha256": "263d7ed793c5f6bd05e18b198ec136640a10c43d37ee9150aa4603d9c527d187"
+    },
+    {
+      "id": "date-xinglan-01",
+      "speaker": "xinglan",
+      "tone": "冷靜停頓，留給對方決定",
+      "text": "這是昨天的練團檔。那一秒，留還是剪？",
+      "file": "date-xinglan-01.mp3",
+      "seconds": 3.66,
+      "sha256": "3dfdc35871e1303eeacca3cf47317bf496a385c037fe3faaf3054de33fb9e652"
+    },
+    {
+      "id": "date-xinglan-02",
+      "speaker": "xinglan",
+      "tone": "壓低嗓音，語尾乾脆",
+      "text": "給你聽就好。下次上天台，耳機帶著。",
+      "file": "date-xinglan-02.mp3",
+      "seconds": 3.9895,
+      "sha256": "0ba81edc76c01d5cf98da6cab8c20dc9abb3816b66d43d81afc0816d389fc3fa"
+    },
+    {
+      "id": "date-xinglan-03",
+      "speaker": "xinglan",
+      "tone": "揶揄後邀約",
+      "text": "膽子很大喔。咖啡店見，桌面借你當鼓。",
+      "file": "date-xinglan-03.mp3",
+      "seconds": 3.55,
+      "sha256": "bf2470d9c056c4675220fab334e36fd0f666347185e4a606e76ceee9e1c8b2c8"
+    },
+    {
+      "id": "date-xinglan-04",
+      "speaker": "xinglan",
+      "tone": "輕聲透露秘密",
+      "text": "我把那一秒剪到最後。現在這首歌，只有你聽過完整版。",
+      "file": "date-xinglan-04.mp3",
+      "seconds": 4.85,
+      "sha256": "a9b07a1cbfd6fd4808b0d3e2e359567264497e1344111050d14161ae3f2918f3"
+    },
+    {
+      "id": "date-xinglan-05",
+      "speaker": "xinglan",
+      "tone": "貼近耳邊，放輕第三拍",
+      "text": "這拍要輕一點。我想收進下一首歌裡。",
+      "file": "date-xinglan-05.mp3",
+      "seconds": 2.9168,
+      "sha256": "b19e66af19da49a424601ed25c62fa9369986f9e91f4c44096aeedd678b8f010"
+    },
+    {
+      "id": "heart-qingge-post",
+      "speaker": "qingge",
+      "tone": "分享今天的小事",
+      "text": "今天偷懶了七分鐘。開會前，繞去看了一個人。",
+      "file": "heart-qingge-post.mp3",
+      "seconds": 3.234,
+      "sha256": "ebdcb939659d8d1fe8562f2412f4bc7c9cf9b873cc55fb4acecd3fbd91fc19d9"
+    },
+    {
+      "id": "heart-qingge-secret",
+      "speaker": "qingge",
+      "tone": "放慢語氣，透露心事",
+      "text": "我其實很怕，沒了學生會的事，就沒理由找你了。",
+      "file": "heart-qingge-secret.mp3",
+      "seconds": 3.688,
+      "sha256": "2f411c30cdb3d532869870b2905144bf6c95e9004d48785282d44aa0dccc22b7"
+    },
+    {
+      "id": "heart-qingge-call",
+      "speaker": "qingge",
+      "tone": "私下通話，輕聲邀約",
+      "text": "我到校門口了。你有空嗎？今天沒有公事。",
+      "file": "heart-qingge-call.mp3",
+      "seconds": 3.591,
+      "sha256": "485b330b85cbd56f3241e14fa82e88d514882ad7ae2bc0ca537be2f7cfcd0ecb"
+    },
+    {
+      "id": "heart-qingge-future",
+      "speaker": "qingge",
+      "tone": "談起兩個人的下一次",
+      "text": "畢業以後，我想把星期三晚上空下來，跟你吃飯。",
+      "file": "heart-qingge-future.mp3",
+      "seconds": 3.368,
+      "sha256": "3f829e76837edc3e15f5e30deabe47acae494132e62700b10e6d152861f8ed4d"
+    },
+    {
+      "id": "heart-linxia-post",
+      "speaker": "linxia",
+      "tone": "分享今天的小事",
+      "text": "今天跑最慢的那一圈，居然最開心。你說奇不奇怪？",
+      "file": "heart-linxia-post.mp3",
+      "seconds": 4.168,
+      "sha256": "53e1d9d50c1dcf836ba209807c30461747a13275218823adf2efad566d57ee94"
+    },
+    {
+      "id": "heart-linxia-secret",
+      "speaker": "linxia",
+      "tone": "放慢語氣，透露心事",
+      "text": "受傷那陣子，我好怕你只喜歡跑得快的我。",
+      "file": "heart-linxia-secret.mp3",
+      "seconds": 3.208,
+      "sha256": "0942df1dea4d863327351d28cb633d4091d6dbb32d188a9cd0c99457d47eefaf"
+    },
+    {
+      "id": "heart-linxia-call",
+      "speaker": "linxia",
+      "tone": "私下通話，輕聲邀約",
+      "text": "喂，你聽得到風聲嗎？我在操場，陪我走一圈啦。",
+      "file": "heart-linxia-call.mp3",
+      "seconds": 4.0138,
+      "sha256": "5fc93803f371ed17537b03592eb66860354af3dca9d687e969e2880a0725605c"
+    },
+    {
+      "id": "heart-linxia-future",
+      "speaker": "linxia",
+      "tone": "談起兩個人的下一次",
+      "text": "下個月那場路跑，我報了兩個人。終點記得等我喔！",
+      "file": "heart-linxia-future.mp3",
+      "seconds": 3.8379,
+      "sha256": "e2e05ec2bb2b114a39bc02c245c7fc4486de6ccbbb5d7f2d0cb191d0b234f272"
+    },
+    {
+      "id": "heart-wanqing-post",
+      "speaker": "wanqing",
+      "tone": "分享今天的小事",
+      "text": "速寫本翻到最後一頁。糟糕，又是同一個側臉。",
+      "file": "heart-wanqing-post.mp3",
+      "seconds": 4.8191,
+      "sha256": "60cb69720a76fc958181eb7404cd528500f6d05be30a16294dc252751085e083"
+    },
+    {
+      "id": "heart-wanqing-secret",
+      "speaker": "wanqing",
+      "tone": "放慢語氣，透露心事",
+      "text": "那張畫一直沒交。交出去，就不能每天見到你了。",
+      "file": "heart-wanqing-secret.mp3",
+      "seconds": 4.1919,
+      "sha256": "dc171e4f7b8ab58cfacb5c4a903bce781dc7e58cd9ba952f7c04d1a3072014aa"
+    },
+    {
+      "id": "heart-wanqing-call",
+      "speaker": "wanqing",
+      "tone": "私下通話，輕聲邀約",
+      "text": "你那邊的天空是什麼顏色？我想把兩邊的雲畫在一起。",
+      "file": "heart-wanqing-call.mp3",
+      "seconds": 4.346,
+      "sha256": "e0da612af5976382a569edb42a383e824436b3ea47c0b8114e68ca059a26d625"
+    },
+    {
+      "id": "heart-wanqing-future",
+      "speaker": "wanqing",
+      "tone": "談起兩個人的下一次",
+      "text": "展覽的第一張票留給你了。你願意幫那幅畫取名字嗎？",
+      "file": "heart-wanqing-future.mp3",
+      "seconds": 4.49,
+      "sha256": "e5801e840dd69104ed9fdbd955a37e372b6e28779e4540866289192b70e031ce"
+    },
+    {
+      "id": "heart-xinglan-post",
+      "speaker": "xinglan",
+      "tone": "分享今天的小事",
+      "text": "有人走路的節奏，剛好可以拿來寫副歌。",
+      "file": "heart-xinglan-post.mp3",
+      "seconds": 3.2349,
+      "sha256": "30d0da4b66d9bce28e33fb4b24877bd42b91204ff7a5b0b3ece5c3f7497cff34"
+    },
+    {
+      "id": "heart-xinglan-secret",
+      "speaker": "xinglan",
+      "tone": "放慢語氣，透露心事",
+      "text": "試音那天我沒失聲。我只是看到你，就忘詞了。",
+      "file": "heart-xinglan-secret.mp3",
+      "seconds": 4.7306,
+      "sha256": "07a9b52a7fd61dbf30eb6ea733cb78467a34eff6e5b0c7b684a2bf3f15d7424e"
+    },
+    {
+      "id": "heart-xinglan-call",
+      "speaker": "xinglan",
+      "tone": "私下通話，輕聲邀約",
+      "text": "耳機戴好了嗎？這一段，我只錄給你聽。",
+      "file": "heart-xinglan-call.mp3",
+      "seconds": 3.5241,
+      "sha256": "ed2feb73c30a3be53e2e11b7d9112289c28e7890f3bf920b778549b065e19ce7"
+    },
+    {
+      "id": "heart-xinglan-future",
+      "speaker": "xinglan",
+      "tone": "談起兩個人的下一次",
+      "text": "巡演第一站在高雄。你來的話，我就敢唱那首歌。",
+      "file": "heart-xinglan-future.mp3",
+      "seconds": 4.199,
+      "sha256": "c4c47d748fbf4116c7d793e646c12b95bfdcd278aa8557ea2b5128b8e4afe4ea"
+    },
+    {
+      "id": "heart-zhiwei-post",
+      "speaker": "zhiwei",
+      "tone": "分享今天的小事",
+      "text": "機器人又跑去找你了。我查過，程式沒寫錯。",
+      "file": "heart-zhiwei-post.mp3",
+      "seconds": 3.5194,
+      "sha256": "cdff09f4155df5ad2c24976654f4dae050c8e8527cdec5cec29be69f6c192741"
+    },
+    {
+      "id": "heart-zhiwei-secret",
+      "speaker": "zhiwei",
+      "tone": "放慢語氣，透露心事",
+      "text": "我把回家的座標設在你旁邊了。這個，先別跟別人說。",
+      "file": "heart-zhiwei-secret.mp3",
+      "seconds": 4.3235,
+      "sha256": "d00120df8786d63b174cc24b9ad5841494dad8297a17c3f828e3aee39183c7d0"
+    },
+    {
+      "id": "heart-zhiwei-call",
+      "speaker": "zhiwei",
+      "tone": "私下通話，輕聲邀約",
+      "text": "可以跟你借十分鐘嗎？這次，是我想見你。",
+      "file": "heart-zhiwei-call.mp3",
+      "seconds": 3.5941,
+      "sha256": "9700ba19deed939b20fbffae790f0690e59efbc4b6e9f70b91894a281acd4d31"
+    },
+    {
+      "id": "heart-zhiwei-future",
+      "speaker": "zhiwei",
+      "tone": "談起兩個人的下一次",
+      "text": "實驗室多了一把椅子。沒有編號，是專門留給你的。",
+      "file": "heart-zhiwei-future.mp3",
+      "seconds": 4.1952,
+      "sha256": "5ed96c6158f425dd6850a0d0fec736d1f9cfe34afabbf8bb68dba723001f1bfc"
+    },
+    {
+      "id": "heart-tangmi-post",
+      "speaker": "tangmi",
+      "tone": "分享今天的小事",
+      "text": "今天有杯拿鐵，我畫了三次愛心才捨得端出去。",
+      "file": "heart-tangmi-post.mp3",
+      "seconds": 3.899,
+      "sha256": "2e0a3b7e92d42ba8c1b7cfc0689d6b80ddf7be4ee012f98822960c011c0425f3"
+    },
+    {
+      "id": "heart-tangmi-secret",
+      "speaker": "tangmi",
+      "tone": "放慢語氣，透露心事",
+      "text": "大家都說我好相處。其實，我也想被人偏心一次。",
+      "file": "heart-tangmi-secret.mp3",
+      "seconds": 4.9306,
+      "sha256": "4003eb513ef7e9d9bbd76690e9238a81592f6533a51602d087657ab72bba18d4"
+    },
+    {
+      "id": "heart-tangmi-call",
+      "speaker": "tangmi",
+      "tone": "私下通話，輕聲邀約",
+      "text": "我剛打烊。最後一塊蛋糕，你要不要來分一半？",
+      "file": "heart-tangmi-call.mp3",
+      "seconds": 4.5415,
+      "sha256": "70779b25f3267f4d454798425ab4aed58647d20fb231d170c955efb9d4cf9e90"
+    },
+    {
+      "id": "heart-tangmi-future",
+      "speaker": "tangmi",
+      "tone": "談起兩個人的下一次",
+      "text": "新店的招牌掛好了。第一杯，還是幫你做半糖嗎？",
+      "file": "heart-tangmi-future.mp3",
+      "seconds": 4.7711,
+      "sha256": "e9bba80ebb52b7e0de4cea5de2849b5d4b353d4d8c4389f4de1198b367aa9191"
+    },
+    {
+      "id": "heart-bailu-post",
+      "speaker": "bailu",
+      "tone": "分享今天的小事",
+      "text": "今晚的星星被雲遮住了。可是，我還不想下樓。",
+      "file": "heart-bailu-post.mp3",
+      "seconds": 4.8061,
+      "sha256": "03d6ebadb4153adc9106689f73042f7b45c4e4a8b5757648328b2377a425106b"
+    },
+    {
+      "id": "heart-bailu-secret",
+      "speaker": "bailu",
+      "tone": "放慢語氣，透露心事",
+      "text": "我說想等流星，其實是在等你先開口。",
+      "file": "heart-bailu-secret.mp3",
+      "seconds": 3.4108,
+      "sha256": "99f3bab042254b7180cad2da39751bb7e9e84a04f5c496147298b187204b20ae"
+    },
+    {
+      "id": "heart-bailu-call",
+      "speaker": "bailu",
+      "tone": "私下通話，輕聲邀約",
+      "text": "你睡了嗎？窗戶打開一下，我們看的是同一顆月亮。",
+      "file": "heart-bailu-call.mp3",
+      "seconds": 4.368,
+      "sha256": "e47cd4c8c0a17f70ff0636f73638255fa9d5d23c629d939f52930aeb79383da4"
+    },
+    {
+      "id": "heart-bailu-future",
+      "speaker": "bailu",
+      "tone": "談起兩個人的下一次",
+      "text": "明年的觀測申請，我在同行人那一欄，寫了你的名字。",
+      "file": "heart-bailu-future.mp3",
+      "seconds": 4.562,
+      "sha256": "9a09b4fa4190243aec39234e2bb22ebf6d904235cb340d799bacad9ec7c176ec"
+    },
+    {
+      "id": "highlight-qingge-01",
+      "speaker": "qingge",
+      "tone": "停電，低聲請求，句尾試探",
+      "text": "先別開手電筒。讓我把這句話講完，好不好？",
+      "file": "highlight-qingge-01.mp3",
+      "seconds": 3.2013,
+      "sha256": "3e40c246106890dfc0c6decf594173b15c0265fe2dd59ec0b6418c455abab19d"
+    },
+    {
+      "id": "highlight-qingge-02",
+      "speaker": "qingge",
+      "tone": "恢復鎮定後，輕輕反問",
+      "text": "燈亮了也算數。我喜歡你，聽清楚了嗎？",
+      "file": "highlight-qingge-02.mp3",
+      "seconds": 3.368,
+      "sha256": "8da7dc42bb7ff30ffa93859cd75088a79e97b77fc44a60c5aba1256c6edada3f"
+    },
+    {
+      "id": "highlight-qingge-03",
+      "speaker": "qingge",
+      "tone": "發現異樣，認真追問",
+      "text": "等一下，作品上怎麼只有我的名字？",
+      "file": "highlight-qingge-03.mp3",
+      "seconds": 2.328,
+      "sha256": "c11eb499e95dbbaa1206e40b88b7959e4999a891d328d2b43cbca338033173d0"
+    },
+    {
+      "id": "highlight-qingge-04",
+      "speaker": "qingge",
+      "tone": "想安撫卻難掩緊張",
+      "text": "摩天輪停下來了。你怕高嗎？手給我。",
+      "file": "highlight-qingge-04.mp3",
+      "seconds": 3.048,
+      "sha256": "5c21e5456136a6b021a0c8367140cd1012725394921ed82ad0a6079eaf9f2e45"
+    },
+    {
+      "id": "highlight-qingge-05",
+      "speaker": "qingge",
+      "tone": "釋懷，試探地開玩笑",
+      "text": "今天可不可以，讓我當那個遲到的人？",
+      "file": "highlight-qingge-05.mp3",
+      "seconds": 2.5565,
+      "sha256": "0beb5a30b4dc725a1bb658dce15e9b5919a1d9fdc3bfe108d1acabc4cd415094"
+    },
+    {
+      "id": "highlight-linxia-01",
+      "speaker": "linxia",
+      "tone": "一面笑一面抗議",
+      "text": "欸！煙火那麼漂亮，你幹嘛一直看我啦？",
+      "file": "highlight-linxia-01.mp3",
+      "seconds": 3.6658,
+      "sha256": "748fe41b93ec81f04b10780255963aa9be10099e4e71f729b053dbee880b7b25"
+    },
+    {
+      "id": "highlight-linxia-02",
+      "speaker": "linxia",
+      "tone": "雀躍搶答後得意地笑",
+      "text": "好啦，我也喜歡你。這次沒讓你搶先吧！",
+      "file": "highlight-linxia-02.mp3",
+      "seconds": 3.0311,
+      "sha256": "c5783d03e7a1fe1e3f1aa603800a852ef59b25ecb562eea86fd79ced161d01da"
+    },
+    {
+      "id": "highlight-linxia-03",
+      "speaker": "linxia",
+      "tone": "跑完一圈後雀躍展示",
+      "text": "你聽，這是兩個人的心跳。",
+      "file": "highlight-linxia-03.mp3",
+      "seconds": 2.252,
+      "sha256": "6682df98d0dd89f014c1e7f68d80ed2862a2c636436438c820b22b71dce82535"
+    },
+    {
+      "id": "highlight-linxia-04",
+      "speaker": "linxia",
+      "tone": "笑著保證，想拉人出發",
+      "text": "這次換你帶路。我保證，絕對不偷跑！",
+      "file": "highlight-linxia-04.mp3",
+      "seconds": 2.968,
+      "sha256": "8d06b60738e6ffb35b512929e4036d6a5517cadfcb10972d3bbfcf1ee8e7139c"
+    },
+    {
+      "id": "highlight-linxia-05",
+      "speaker": "linxia",
+      "tone": "從落寞裡找回笑意",
+      "text": "第二名也可以點兩球冰淇淋吧？",
+      "file": "highlight-linxia-05.mp3",
+      "seconds": 2.114,
+      "sha256": "729c8975d51cf7a95d67c6a9b1e9901e4c2c6c9404374709d63726f5970faaa4"
+    },
+    {
+      "id": "highlight-wanqing-01",
+      "speaker": "wanqing",
+      "tone": "遲疑一下，靠近請求",
+      "text": "可以再坐一下嗎？我還想畫你看我的樣子。",
+      "file": "highlight-wanqing-01.mp3",
+      "seconds": 3.3174,
+      "sha256": "17cf0184bc8f6da4b7e2a0ae0b9d4e81133b795c19d06b7d618328be665c5c1a"
+    },
+    {
+      "id": "highlight-wanqing-02",
+      "speaker": "wanqing",
+      "tone": "驚喜後輕聲自語",
+      "text": "你的眼睛裡有我耶。原來，我笑得這麼開心。",
+      "file": "highlight-wanqing-02.mp3",
+      "seconds": 5.2841,
+      "sha256": "0d31b9d968edf1c1e7e3d9c7dfb4509768d0ba253a7b17b499610b80f15d2700"
+    },
+    {
+      "id": "highlight-wanqing-03",
+      "speaker": "wanqing",
+      "tone": "邀人靠近，揭開小秘密",
+      "text": "你把燈關掉看看。紙的背面，還有一幅畫。",
+      "file": "highlight-wanqing-03.mp3",
+      "seconds": 3.6135,
+      "sha256": "e6375b421c35b987e24c9933a2bd05994fa37b64499ee7b750bbef0f105bb137"
+    },
+    {
+      "id": "highlight-wanqing-04",
+      "speaker": "wanqing",
+      "tone": "忍笑，坦承小心機",
+      "text": "我今天忘了帶筆。嗯，故意忘的。",
+      "file": "highlight-wanqing-04.mp3",
+      "seconds": 3.5485,
+      "sha256": "93e3123dd84e3fec940bdcf0d0becf1f728d5d15f36ef517f3b5d1bac28120b3"
+    },
+    {
+      "id": "highlight-wanqing-05",
+      "speaker": "wanqing",
+      "tone": "若有所思，等他接話",
+      "text": "老師問我，門口那個人，後來有沒有走進來？",
+      "file": "highlight-wanqing-05.mp3",
+      "seconds": 3.4857,
+      "sha256": "cc8bed7ae5724924d84b8c9a16898ef41e955825bddc3d1fab7eac2e2053c643"
+    },
+    {
+      "id": "highlight-xinglan-01",
+      "speaker": "xinglan",
+      "tone": "壓低音量，認真攔住他",
+      "text": "等一下，耳機拿掉。這句我想當面講。",
+      "file": "highlight-xinglan-01.mp3",
+      "seconds": 3.7712,
+      "sha256": "ac8f0bfa6ac29a8b3b0f7b1f94c5887f9875027a4ff65784a463281d9f3d2207"
+    },
+    {
+      "id": "highlight-xinglan-02",
+      "speaker": "xinglan",
+      "tone": "坦白過後故作瀟灑",
+      "text": "我喜歡你。怎樣？還要我再唱一次喔？",
+      "file": "highlight-xinglan-02.mp3",
+      "seconds": 3.3152,
+      "sha256": "067fd0f4e33d465443e3b3d9fc9350b3043ce48adec2fd064c5f343f8a05834e"
+    },
+    {
+      "id": "highlight-xinglan-03",
+      "speaker": "xinglan",
+      "tone": "神祕地考聽眾",
+      "text": "你有沒有發現？這首歌沒有鼓手。",
+      "file": "highlight-xinglan-03.mp3",
+      "seconds": 2.6569,
+      "sha256": "be1154a633bba5aafeb76be6547632dd4e158ee9140f42f4658790589d9af11f"
+    },
+    {
+      "id": "highlight-xinglan-04",
+      "speaker": "xinglan",
+      "tone": "故意挑釁，帶一點笑意",
+      "text": "你點這首喔？好啊，副歌你唱。",
+      "file": "highlight-xinglan-04.mp3",
+      "seconds": 3.058,
+      "sha256": "4fc23da556e898868e970f52a56318d4b22057bc93b20b698801533193981541"
+    },
+    {
+      "id": "highlight-xinglan-05",
+      "speaker": "xinglan",
+      "tone": "調侃剛才的意外",
+      "text": "剛才那罐汽水，開得還真不是時候。",
+      "file": "highlight-xinglan-05.mp3",
+      "seconds": 2.878,
+      "sha256": "2d3316746aa31cc82063c62b155e8a91d2aa19b284eb099faf17ddea880c9307"
+    },
+    {
+      "id": "highlight-zhiwei-01",
+      "speaker": "zhiwei",
+      "tone": "剛睡醒，有點慌張",
+      "text": "糟糕，我們坐過站了。你怎麼沒叫我？",
+      "file": "highlight-zhiwei-01.mp3",
+      "seconds": 2.9449,
+      "sha256": "d1198af371155f44e41a04a6875bf03c2755fcd14eb01e50c6adffefe22aef9b"
+    },
+    {
+      "id": "highlight-zhiwei-02",
+      "speaker": "zhiwei",
+      "tone": "小聲坦白，平靜裡藏著害羞",
+      "text": "下次牽我的手，不用等我睡著。",
+      "file": "highlight-zhiwei-02.mp3",
+      "seconds": 2.4139,
+      "sha256": "58c20fd872e08b447cc64ca3a00f47d4c914d390b6801d3f5840bb3b847bea23"
+    },
+    {
+      "id": "highlight-zhiwei-03",
+      "speaker": "zhiwei",
+      "tone": "一本正經地開玩笑",
+      "text": "先說好，按了這個鍵，就不能反悔喔。",
+      "file": "highlight-zhiwei-03.mp3",
+      "seconds": 3.2399,
+      "sha256": "ab0508303a1a4fb9661294d2c6bfc26694f01359c1d48b59e5dd6b716d5c4ff7"
+    },
+    {
+      "id": "highlight-zhiwei-04",
+      "speaker": "zhiwei",
+      "tone": "逮到對方繞路",
+      "text": "我查過了，這條路明明比較遠。",
+      "file": "highlight-zhiwei-04.mp3",
+      "seconds": 2.434,
+      "sha256": "e36e5d3fdee8ba1f16b972ea8f773c87589223ecbe9ac64e0441fc9255df059c"
+    },
+    {
+      "id": "highlight-zhiwei-05",
+      "speaker": "zhiwei",
+      "tone": "猶豫後問出口",
+      "text": "你願意再跟我組一次隊嗎？",
+      "file": "highlight-zhiwei-05.mp3",
+      "seconds": 1.4635,
+      "sha256": "012af5d25893edb1418befed16341c4c2533c560c3a0c7e23bfa4fb0e7d6d3e4"
+    },
+    {
+      "id": "highlight-tangmi-01",
+      "speaker": "tangmi",
+      "tone": "俏皮設問，尾句上揚",
+      "text": "這份沒有標價喔。你猜猜看，要拿什麼換？",
+      "file": "highlight-tangmi-01.mp3",
+      "seconds": 3.9542,
+      "sha256": "e588b67399bfb12165a8941fed26af977cfe32121bd6d29154a51f6284be9517"
+    },
+    {
+      "id": "highlight-tangmi-02",
+      "speaker": "tangmi",
+      "tone": "笑著宣告，尾音放慢",
+      "text": "那就說好囉，明天開始，你是我男朋友。",
+      "file": "highlight-tangmi-02.mp3",
+      "seconds": 3.783,
+      "sha256": "72116bac6b15f1bb694c9f2c1df5adc0bd85f2e18d76f51552bed711383f3b8e"
+    },
+    {
+      "id": "highlight-tangmi-03",
+      "speaker": "tangmi",
+      "tone": "笑著宣布規則",
+      "text": "試吃可以，偷吃要罰你洗碗喔！",
+      "file": "highlight-tangmi-03.mp3",
+      "seconds": 2.9808,
+      "sha256": "6b3ff1ff7f30c57ff0d70af3e6f589da207b096452d86b078406790bcd059e24"
+    },
+    {
+      "id": "highlight-tangmi-04",
+      "speaker": "tangmi",
+      "tone": "突然吃到酸味，忍住笑邀請",
+      "text": "這顆草莓好酸喔！你要不要試試看？",
+      "file": "highlight-tangmi-04.mp3",
+      "seconds": 3.0809,
+      "sha256": "889dbf845d1cb08590ec4b6b9e012142c398075b873e6b99ccb7c3ab900ce895"
+    },
+    {
+      "id": "highlight-tangmi-05",
+      "speaker": "tangmi",
+      "tone": "疲倦撒嬌，放鬆語速",
+      "text": "今天我想當客人。可以跟你點餐嗎？",
+      "file": "highlight-tangmi-05.mp3",
+      "seconds": 2.7529,
+      "sha256": "6eb2721603beafdb4bfe09df984a0e2277434b5d67b46e5970e354dc8de2ae55"
+    },
+    {
+      "id": "highlight-bailu-01",
+      "speaker": "bailu",
+      "tone": "驚喜，小聲確認",
+      "text": "剛剛那一顆，你有看到嗎？",
+      "file": "highlight-bailu-01.mp3",
+      "seconds": 2.474,
+      "sha256": "ffa8e3cefa493110b0df60d1158a6f26ca04f045f5ae481b90e48b1ed2d1cf2c"
+    },
+    {
+      "id": "highlight-bailu-02",
+      "speaker": "bailu",
+      "tone": "輕輕停頓，安心的微笑",
+      "text": "我沒許願。剛才，你已經答應我了。",
+      "file": "highlight-bailu-02.mp3",
+      "seconds": 2.8969,
+      "sha256": "da71d81aadd990df404fe886b3ee4b8b0e3b1aed91c4ddc585b169fc538e3b0a"
+    },
+    {
+      "id": "highlight-bailu-03",
+      "speaker": "bailu",
+      "tone": "輕聲暗示藏起來的星星",
+      "text": "我們的星空，少了一顆星。",
+      "file": "highlight-bailu-03.mp3",
+      "seconds": 2.3578,
+      "sha256": "3179687a046b558d815039ec7d3332c36589deaf2c55326f60885b229ed016f8"
+    },
+    {
+      "id": "highlight-bailu-04",
+      "speaker": "bailu",
+      "tone": "屏息驚喜",
+      "text": "你看，海裡也有銀河。",
+      "file": "highlight-bailu-04.mp3",
+      "seconds": 2.1693,
+      "sha256": "d6e7fd8215f8e48e5c405b270b0688bec499796b1b56d0753cfba53003b6b37b"
+    },
+    {
+      "id": "highlight-bailu-05",
+      "speaker": "bailu",
+      "tone": "細數熟悉的聲響",
+      "text": "我認得你的腳步聲。最後兩步，特別輕。",
+      "file": "highlight-bailu-05.mp3",
+      "seconds": 3.916,
+      "sha256": "770def8d434b6a92a76a3a6817b24b2ca093aff0ca0a3513f6079a40c5893ddf"
     }
   ]
 }

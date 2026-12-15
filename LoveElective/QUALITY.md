@@ -2,6 +2,71 @@
 
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项来自 `node tools/quality.mjs LoveElective --no-write --json`；实机和浏览器验收另列，模拟触屏不计为实机。· Automated, emulated-touch and physical device results are distinct.
 
+## 2026-12-16　守約到共同生活 · From a promise to life together
+
+| 版本 · Version | 驗收範圍 · Coverage |
+| --- | --- |
+| V6 | 清歌的行程、提前抵達、遲到、爽約與隔日修復，擴至七條線。 · Qingge’s calendar, early and late arrival, missed dates and next-day repair expanded to seven routes. |
+| V7 | 七階段關係、雙方先開口、暫緩答覆、重新談話、排他確認與舊結局。 · Seven stages, either person speaking first, deferral, reconnection, one partner per term and legacy endings. |
+| V8 | 七門選修，三堂實作各有紀錄。七人首堂與清歌完整作品另測中英文窄螢幕。 · Seven courses with three logged workshops each. Browser checks included all opening lessons and Qingge’s project in both languages on small screens. |
+| V9 | 造型、耳飾、妝容、收藏與合照，晝夜天氣與減少動態。八套角色圖集合計由 49.29 降至 36.34 MiB，修正八人同框時白露偶發缺席。 · Styling, earrings, makeup, favourites, photos, time, weather and reduced motion. The eight character atlases fell from 49.29 to 36.34 MiB combined, keeping Bai Lu visible in the full lineup. |
+| V10 | 光影集 56 幕，兩語兩個選擇共 224 條腳本路徑。檢查解鎖、語音與字幕、回看不改寫學期。 · Films covers 56 scenes and 224 script paths across two languages and both choices. Checks cover unlocks, speech, subtitles and preserving the term during replay. |
+| V11 | 七人各六頁日記，檢查 448 組回答與三種共同生活尾聲。首次可當天邀約，後續分散到學期中後段，亦保留期末六天的完成機會。 · Six diary entries per partner, 448 answer sequences and three home epilogues. The first date is immediate, later dates are spaced out, and six days suffice for a late start. |
+
+**規則與存檔 · Rules and saves**　`node --test test/*.test.mjs` 通過 175/175。[整學期測試](test/whole-term.test.mjs) 從新檔按規則推進、存讀檔，不跳日、不注入數值。七線都在第 4–6 天確認關係，第 23–25 天完成日記，第 30 天結算。檢查畢業後可回看、重複結算不重複計數。這是固定策略的可達性測試，並非一般玩家的平均進度。
+
+All 175 Node checks passed. The whole-term test takes legal actions from a new save, with save and reload, no clock jumps and no injected stats. All seven runs became partners on days 4–6, finished the diary on days 23–25 and graduated on day 30. It also checks archived scenes and duplicate graduation receipts. These are scripted routes, not average player progression.
+
+**瀏覽器 · Browser**　`node test/accept.mjs --capture-only` 通過 82/82 項，不覆寫或比對舊美術基線。另執行下列檢查，含 393×852 與 852×393 轉向、同舞台、舊檔、回看隔離、課表、衣櫥、減少動態，以及模組與立繪請求失敗時重試。
+
+All 82 browser checks passed in capture-only mode without comparing or replacing legacy art baselines. The additional runs cover portrait to landscape on the same stage, save compatibility and independent replay, classes, styling, reduced motion and retries after interrupted module and portrait requests.
+
+```sh
+node test/relationship-browser.mjs
+node test/electives-browser.mjs
+node test/wardrobe-studio-browser.mjs
+node test/ambient-browser.mjs
+```
+
+**實機 · Hardware**　Windows Chrome 159（RTX 5090 Laptop，WebGL2，1280×720）與 Samsung Galaxy Z Fold7（SM-F966U1，Chrome 158，Adreno 830，外螢幕 411×960 CSS px，DPR 2.625）使用本機測試版及隔離進度。以瀏覽器自動化操作清歌的赴約、主動表白、暫緩與隔日續談、選修、妝飾、光影集、第一次約會、最後一頁日記、畢業、番外及新學期。確認杏桃妝與珍珠耳飾依選擇保留，好感歸零。手機使用實體裝置上的觸控事件。
+
+Windows Chrome 159 and Chrome 158 on a physical Fold7 cover display used automated browser input and isolated local checkpoints. Qingge’s route covered appointments, confession, a deferred reply and next-day conversation, electives, makeup, Films, first and last diary pages, graduation, encore and a new term. The new term retained peach makeup and pearl earrings when selected and reset affection.
+
+**限制 · Limits**　未在兩台裝置上分別手動連玩七個完整學期。未測 iOS、Safari、微信、低階手機、系統讀屏或手機喇叭收音。語音僅覆蓋部分台詞。 · The devices did not each play all seven terms manually from start to finish. No iOS, Safari, WeChat, low-end hardware, system screen reader or phone loudspeaker recording checks. Only selected dialogue is voiced.
+
+## 2026-12-15 動態立繪到畢業回憶 · Portraits through graduation
+
+| 範圍 · Scope | 實際覆蓋 · Coverage |
+| --- | --- |
+| 1 · 立繪 · Portraits | PC 檢查七位學姊與雙人構圖，35 份近景定位、說話、視線、眨眼、語音包絡與配件另測。 · Desktop solo and duo views, with separate checks on 35 close-up layouts, speech, gaze, blinks, voice levels and accessories. |
+| 2 · 試衣 · Fitting | 32 個骨架造型、10 組配件和 258 個染色通道。八人同屏按實際成像檢查。PC 與 Fold7 測主角近景、試穿對比、儲存與恢復，清歌三套衣服、禮服染色和致意。 · 32 rigged looks, ten accessory groups, 258 dye channels and a pixel check for all eight in frame. Both devices covered hero zoom, comparison and look recall plus three Qingge outfits, dye and greeting. |
+| 3 · 心事 · Hearts | 以第十天進度檔開始，在兩部裝置回覆清歌、履約、接聽來電、約定暱稱並核對存檔。失約、吃醋、和解與最後一天另做規則測試。 · A day-ten fixture led into real post, outing, call, nickname and save controls on both devices. Rules separately cover missed plans, jealousy, reconciliation and the final day. |
+| 4 · 校外 · Outings | 八處取景、騎樓和夜市，撈魚含失手與略過。手機外螢幕調整場景取景，兩部裝置復測三網、消耗一個時段和 12 點體力。 · Reviewed the eight locations, with arcade and market routes and a separate miss/skip check. Reframed portrait backgrounds and verified three nets, one time slot and 12 energy on both devices. |
+| 5 · 回憶 · Album | 雙人致意、櫻粉近景、儲存和相簿回看。另用第 30 天存檔實際告白、看清歌畢業後故事、返回標題並回看，核對學期存檔。白露回看試衣另跑 PC 無頭瀏覽器。 · Two-person greeting, rose close-up, save and view. A separate day-30 fixture covered confession, Qingge’s epilogue and replay from the title. Headless desktop also verified Bai Lu’s invited wardrobe in replay. |
+
+- Windows Chrome 158，RTX 5090 Laptop，1280×720。Fold7 SM-F966U1 外螢幕 Chrome 158，Adreno 830，411×960 CSS px，DPR 2.625。獨立本機測試站，瀏覽器自動輸入。 · Local preview with automated browser input on Windows and on the physical Fold7 cover screen.
+- 清歌心事和夜市路線，立繪運作期間 PC 時鐘間隔中位數 / p95 約 4.2 / 4.3 ms，Fold7 約 16.6 / 16.7 ms。取樣來自 [舞台](src/engine/stage.mjs) 的更新回呼，單次上限 50 ms。 · Median/p95 game tick intervals on the Qingge route, capped at 50 ms. These do not measure GPU or compositor presentation and cannot exclude longer stalls.
+- 失敗回復：回憶快照寫入失敗能重試，結算成功才換掉記憶體資料，清檔中斷時以學期編號防止重複入帳。 · Failed scene writes remain retryable. Album updates publish only after persistence and a term receipt prevents double counting after an interrupted clear. See [tests](test/term-receipt.test.mjs).
+- 重跑 · Run from this directory: `node --test test/*.test.mjs`, `node test/accept.mjs --capture-only`, `node test/living-browser.mjs`, `node test/living-accessories-browser.mjs`, `node test/outfits-browser.mjs`, `node test/salon-browser.mjs`, `node test/scoop-browser.mjs`, `node test/replay-wardrobe-browser.mjs`. 140 個單元測試通過，擷取驗收 82 項。未替換黃金圖。 · 140 unit tests passed and the browser route covered 82 checks in capture mode. Existing goldens were neither compared nor replaced.
+- 限制 · Limits: 手機沒有逐一打完七條完整三十天路線，沒有外部收音、其他手機或本次 Safari 驗收。男主兩套挎包保留原畫肩帶，配件卸除後近看可能有局部補繪痕跡。 · No full thirty-day run of all seven routes on mobile, external speaker recording, other phones or Safari in this pass. Two hero looks retain the painted bag strap. Small retouch seams may be visible when removing painted accessories.
+
+## 2026-12-15 白鷺龍骨試衣間 · Egret Bones fitting room
+
+- 引擎與 Wing 骨骼執行檔取自同一提交 `78e6468c`。Node 測試核對四個上游模組的原始 SHA-256、32 套全身圖與關節、蒙皮權重、眼瞼、腳底及四種動作。 · The engine and Wing player share revision `78e6468c`. Node checks pin the four upstream module hashes and exercise all 32 outfits, joint weights, eyelids, feet and four clips.
+- Node 119/119；無頭 Chrome 驗收 82/82（`--capture-only`，未更改黃金圖，也未把擷取當成圖片比對）。另在瀏覽器測試 32 套全身造型、10 組配件搭配、258 個染色通道、5 種髮型各 2 種髮色，以及 26 組對話立繪染色。染色測試比較實際像素，不能排除所有局部串色。 · 119/119 Node tests and 82/82 browser checks in capture-only mode. Goldens were neither updated nor compared. Separate browser runs covered 32 looks, 10 accessory combinations, 258 dye channels, five hairstyles in two colours and 26 portrait dyes. Pixel differences alone cannot rule out all local colour bleed.
+- Windows Chrome 158（RTX 5090 Laptop，滑鼠，1280×720）與 Samsung Galaxy Z Fold7 外螢幕（Chrome 158，Adreno 830，411×960 CSS px，DPR 2.625，透過瀏覽器派發觸控）從新學期進宿舍。換上白襯衫，將輔色染成 `#41d8d8`，穿回 T 恤再換回襯衫，逐次核對圖集與本機存檔。試走、致意、擺姿勢皆回到待機。 · On Windows Chrome 158 (RTX 5090 Laptop, mouse, 1280×720) and a physical Galaxy Z Fold7 cover screen (Chrome 158, Adreno 830, browser-dispatched touches, 411×960 CSS px at DPR 2.625), a fresh term led to the dorm. The shirt trim retained `#41d8d8` after switching to the tee and back. Atlas stamps and local saves were checked. Walk, greet and pose all returned to idle.
+- 另一份獨立第十日測試檔已解鎖清歌衣櫥。從圖書館換常服、日常、約會、染禮服和回對話，檢查近景顏色及存檔。 · A separate day-ten fixture unlocked Qingge’s wardrobe at the library. The route covered her usual, casual and date looks, gown dye, return to an illustrated conversation and saved outfit.
+- 發現並修正轉屏時字型未就緒、焦點由輔色移到完成、換裝圖層未更新及配件重繪。多角色測試改用實際掛載的網格逐步推進眨眼關鍵幀，避免軟體繪製漏看短動畫。 · Rotation checks exposed unloaded fonts and focus jumping from Trim to Done. Both were corrected along with stale clothing layers and duplicate accessories. The blink test now steps a mounted mesh through its short eyelid keys independently of presentation rate.
+- 此輪只測本機預覽。沒有在手機逐一試穿全部搭配，未覆蓋 iOS、Safari、Firefox、微信、實體手把或長時間耗電。 · Local preview only. The hardware run did not exhaust all combinations or cover iOS, Safari, Firefox, WeChat, a physical gamepad or battery life.
+
+## 2026-12-15 手機直向版 · Portrait play
+
+- 本機預覽，Windows Chrome 158（RTX 5090 Laptop）與 Galaxy Z Fold7 外螢幕 Chrome 158（Adreno 830）。電腦用滑鼠，實機透過 Chrome 派發觸控。直向在測試頁以瀏覽器全螢幕轉至 411×960 CSS 像素，DPR 2.625。系統旋轉設定未改。 · Local preview on Windows Chrome 158 (RTX 5090 Laptop, mouse) and Fold7 cover display Chrome 158 (Adreno 830, browser-dispatched touch). The test tab requested portrait fullscreen at 411×960 CSS px, DPR 2.625, without changing system rotation.
+- 兩端從新學期經序章、校園地圖到操場初遇林夏，選擇回應、回覆訊息、回宿舍、接受傍晚邀約，確認第一晚已完成並寫回存檔。另用獨立的第十日測試檔開啟夜間地圖和三張已解鎖邀約，實際接受「泳池晚風」，稍後繼續回到同一句。 · Both devices completed the first evening from a new term, including the track choices, reply, dorm reminder and saved completion. A separate day-ten fixture unlocked the three invitations. On both devices the night map, pool invitation and return to the same line after pausing were verified.
+- Fold7 兩次直向路線記錄 27 個畫面，依原生語意範圍換算按鈕及頁籤的 CSS 尺寸，已記錄可用控制項的短邊最小約 53 px。手帳切換人物、任務翻頁、背包、設定、訊息及邀約皆可操作。 · Across 27 portrait checkpoints the smallest recorded short edge of enabled controls was about 53 CSS px. These are samples, not a whole-game touch audit. The journal, task paging, bag, settings, messages and invitations responded to touch.
+- 同一電腦切換劇情、地圖和手帳的視窗大小，393×852 → 852×393 → 393×852，舞台實例保持相同。自動驗收可用 `node test/accept.mjs --portrait-only --capture-only` 檢查中途轉屏的邀約頁、可點範圍與讀檔。 · Desktop window resizing preserved the same stage during dialogue, on the map and in the journal. The portrait-only command checks touch geometry, rotating the open invitations tab and reloading.
+- 另在 Fold7 873×325 橫向視窗走完第一晚，部分舊版橫向操作仍小於 44 px。未驗收內螢幕、手指實按、iOS 或全學期。下方較早的幀率及尺寸屬於當時的版本。 · The first evening also passed at 873×325 in landscape, with some small legacy targets. The inner display, manual finger use, iOS and a full semester were not tested. Measurements below are historical.
+
 ## 测量环境 · Where it was measured
 
 - 日期 · Date: 2026-11-26；Egret Rebuild `f0dfde367431713578e23fb3931544177b443c3c`。

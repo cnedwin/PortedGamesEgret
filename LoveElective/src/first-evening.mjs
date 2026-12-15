@@ -5,12 +5,12 @@ export const FIRST_EVENING = {
   girl: 'linxia',
   place: 'gate',
   slot: 2,
-  title: ['林夏的消息', 'A message from Lin Xia'],
+  title: ['林夏的訊息', 'A message from Lin Xia'],
   time: ['傍晚至夜晚', 'Evening or night'],
-  venue: ['樱花道', 'Cherry-tree Walk'],
-  task: ['帮林夏给夜跑计时', 'Time one lap for Lin Xia'],
+  venue: ['櫻花道', 'Cherry-tree Walk'],
+  task: ['幫林夏按碼錶，計時一圈', 'Time one lap for Lin Xia'],
   message: [
-    '傍晚有空嗎？我想去櫻花道慢跑。能幫我按碼錶嗎？不比成績，跑完一起走走。',
+    '傍晚有空嗎？我想去櫻花道跑一圈，缺個人幫我按碼錶。今天不拚秒數，跑完陪我走走，好不好？',
     'Free this evening? I would like a relaxed lap along the cherry-tree walk. Could you time it for me? No chasing records. We can take a walk afterwards.',
   ],
 };
@@ -89,7 +89,7 @@ export function firstEveningTime(status) {
 }
 
 export function firstEveningAction(status) {
-  if (status?.phase === 'upcoming') return ['等到傍晚赴约', 'Wait until evening and meet'];
+  if (status?.phase === 'upcoming') return ['等到傍晚赴約', 'Wait until evening and meet'];
   if (status?.phase !== 'ready') return null;
-  return status.resumable ? ['继续赴约', 'Resume the meeting'] : ['赴约', 'Go to the meeting'];
+  return status.resumable ? ['繼續赴約', 'Resume the meeting'] : ['赴約', 'Go to the meeting'];
 }

@@ -136,9 +136,9 @@ test('shared time and action copy follows the invitation day and phase without m
   const upcoming = { day: 3, phase: 'upcoming', read: false, resumable: false };
   const before = JSON.stringify(upcoming);
   assert.deepEqual(firstEveningTime(upcoming), ['第3天 · 傍晚至夜晚', 'Day 3 · Evening or night']);
-  assert.deepEqual(firstEveningAction(upcoming), ['等到傍晚赴约', 'Wait until evening and meet']);
-  assert.deepEqual(firstEveningAction({ ...upcoming, phase: 'ready' }), ['赴约', 'Go to the meeting']);
-  assert.deepEqual(firstEveningAction({ ...upcoming, phase: 'ready', resumable: true }), ['继续赴约', 'Resume the meeting']);
+  assert.deepEqual(firstEveningAction(upcoming), ['等到傍晚赴約', 'Wait until evening and meet']);
+  assert.deepEqual(firstEveningAction({ ...upcoming, phase: 'ready' }), ['赴約', 'Go to the meeting']);
+  assert.deepEqual(firstEveningAction({ ...upcoming, phase: 'ready', resumable: true }), ['繼續赴約', 'Resume the meeting']);
   assert.equal(firstEveningAction({ ...upcoming, phase: 'completed' }), null);
   assert.equal(firstEveningAction({ ...upcoming, phase: 'missed' }), null);
   assert.equal(JSON.stringify(upcoming), before);
@@ -148,7 +148,7 @@ test('invitation copy and short story use existing scenes and one recalled choic
   assert.equal(FIRST_EVENING.girl, 'linxia');
   assert.equal(FIRST_EVENING.place, 'gate');
   assert.equal(FIRST_EVENING.slot, 2);
-  assert.deepEqual(FIRST_EVENING.venue, ['樱花道', 'Cherry-tree Walk']);
+  assert.deepEqual(FIRST_EVENING.venue, ['櫻花道', 'Cherry-tree Walk']);
   assert.deepEqual(FIRST_EVENING.time, ['傍晚至夜晚', 'Evening or night']);
   for (const key of ['title', 'time', 'venue', 'task', 'message']) {
     assert.equal(FIRST_EVENING[key].length, 2);

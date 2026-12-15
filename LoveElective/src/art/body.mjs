@@ -43,12 +43,13 @@ export function torsoPoints(B, { ease = 0, hem = 506, neck = 236, flare = 0 } = 
 
 /** Centre line of an arm; s = -1 is the left of the picture, +1 the right. */
 export function armLine(B, s) {
-  const relaxed = s > 0 ? 3 : 0;
+  const relaxed = s > 0 ? 5 : 2;
+  const bend = s > 0 ? (B.sex === 'm' ? 16 : 13) : 3;
   return [
     [CX + s * (B.sh - 17), 254, B.armU * .52],
     [CX + s * (B.sh - 9), 280, B.armU],
-    [CX + s * (B.sh + 4 + relaxed), 386, (B.armU + B.armL) / 2],
-    [CX + s * (B.sh + relaxed), 514 + relaxed, B.wrist],
+    [CX + s * (B.sh + 9 + relaxed + bend), 382, (B.armU + B.armL) / 2],
+    [CX + s * (B.sh + 12 + relaxed - bend * .45), 508 + relaxed - bend * .5, B.wrist],
   ];
 }
 
@@ -67,13 +68,13 @@ export function sleevePoints(B, s, len, ease = 4, cuff = 0) {
 }
 
 export function legLine(B, s) {
-  const relaxed = s > 0 ? 3 : 0;
+  const relaxed = s > 0 ? 7 : 0;
   return [
     [CX + s * B.hip * .49, 470, B.thigh],
     [CX + s * B.hip * .50, 530, B.thigh],
     [CX + s * (B.hip * .46 + relaxed), 682, B.knee],
-    [CX + s * (B.hip * .51 + relaxed), 765, B.calf],
-    [CX + s * (B.hip * .54 + relaxed), 895, B.ankle],
+    [CX + s * (B.hip * .51 + relaxed * 1.55), 765, B.calf],
+    [CX + s * (B.hip * .54 + relaxed * 2.8), 895, B.ankle],
   ];
 }
 

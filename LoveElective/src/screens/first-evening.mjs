@@ -25,7 +25,7 @@ export async function openFirstEvening(game) {
       // The meeting introduces her without advancing any of her regular chapters.
       sim.finishChapter(s, FIRST_EVENING.girl, 0);
       game.memoryScenes.unlock('linxia-first-evening', s);
-      game.toast(game.L(['第一次邀约完成', 'First meeting complete']), 'good');
+      game.toast(game.L(['第一次赴約，和林夏一起散步', 'First meeting complete']), 'good');
     }
     game.save();
   } finally {

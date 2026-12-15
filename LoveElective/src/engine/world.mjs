@@ -3,20 +3,21 @@
 // particles in front, and a few stage effects. This is what gives the flat
 // paintings their sense of depth.
 import { W, H } from './stage.mjs';
+import { createAmbient } from './ambient.mjs';
+import { makeFittingLight } from '../art/fitting-light.mjs';
+import { fittingFrame } from './fitting-frame.mjs';
 import { ambient, SCENE_W, SCENE_H } from '../art/scenes.mjs';
 import { loadCampusScene, paintCampusScene } from '../art/campus-art.mjs';
-import { hasLayeredHead, loadStoryPortrait, paintStoryCharacter } from '../art/character-art.mjs';
-import { drawWardrobeFigure, FIGURE_W, FIGURE_H, FIGURE_TOP } from '../art/figure.mjs';
-import { footAnchor, metrics } from '../art/body.mjs';
+import { loadStoryPortrait, paintStoryCharacter } from '../art/character-art.mjs';
+import { FIGURE_W, FIGURE_H } from '../art/body.mjs';
+import { createCampusAvatar, AVATAR_FLOOR, AVATAR_HEIGHT } from '../art/avatar.mjs';
+import { avatarKey } from '../art/story-looks.mjs';
 import { heart, star, ellipse, rgba } from '../art/draw.mjs';
 
 /** How far each layer shifts with the pointer, and how much it is enlarged so its edges never show. */
 const DEPTH = { far: { shift: 10, zoom: 1.03 }, mid: { shift: 24, zoom: 1.06 }, actor: { shift: 34 }, near: { shift: 58, zoom: 1.14 } };
 /** Painting resolution of each layer: distant and blurred layers need fewer pixels. */
-const LAYER_RES = { far: 0.5, mid: 0.8, near: 0.48 };
-
-/** The part of the figure redrawn for a blink: [x, y, w, h] in figure units. */
-const EYES = [126, 146, 148, 92];
+const LAYER_RES = { far: 0.5, mid: 1, near: 0.48 };
 
 const PARTICLES = {
   petal: {
@@ -66,7 +67,8 @@ const PARTICLES = {
 
 /** Which drifting particles suit each place and time of day. */
 function particlesFor(scene, light) {
-  if (scene === 'gate') return 'petal';
+  if (['gate','commencement','springs'].includes(scene)) return 'petal';
+  if (['lanterns','wheel','xmas','coast'].includes(scene)) return 'spark';
   if (light === 'night' && (scene === 'rooftop' || scene === 'field' || scene === 'festival')) return 'spark';
   return scene === 'street' || scene === 'field' || scene === 'rooftop' ? null : 'dust';
 }
@@ -75,6 +77,8 @@ export function createWorld(stage) {
   const root = stage.group();
   const layers = {};
   for (const name of ['far', 'mid']) layers[name] = stage.pic(root);
+  const air = createAmbient(stage, root);
+  const partnerGroup = stage.group(root);
   const actorGroup = stage.group(root);
   layers.near = stage.pic(root);
   const fxGroup = stage.group(root);
@@ -88,10 +92,31 @@ export function createWorld(stage) {
     actorToken = 0;
   const cam = { x: 0, y: 0 };
 
+  let weatherKind;
+  world.campusWeather = weather => {
+    weatherKind = air.show(world.scene, weather, world.light);
+  };
+
   function place(name) {
     const d = DEPTH[name],
       node = layers[name].node,
       z = d.zoom * world.zoom;
+    const {portrait,w,h}=stage.layout;
+    if (portrait) {
+      // Keep the entire attraction above the travel guide on a narrow screen.
+      // The opaque page covers the bottom half while the guide is open.
+      const preview = world.tripPreview;
+      const reunion = /^(room-|future-|memory-|after-home)/.test(world.scene);
+      const available = preview ? h - 466 : reunion ? Math.max(h * .61, h - 284) : h;
+      const zoom = Math.max(w/W,available/H) * z;
+      const centre = {dorm:.68, field:.56, gate:.56, classroom:.52, rooftop:.64, street:.54, library:.44}[world.scene] ?? .5;
+      node.scaleX=node.scaleY=zoom;
+      const aim = { coast:.84, arcade:.34, xmas:.29, wheel:.62, springs:.39,
+        'future-bailu':.39, 'future-zhiwei':.49, 'future-tangmi':.52 }[world.scene] ?? centre;
+      node.x=(w-W*zoom)*aim-cam.x*d.shift*.55;
+      node.y=(available-H*zoom)*.5-cam.y*d.shift*.33;
+      return;
+    }
     node.scaleX = node.scaleY = z;
     node.x = (W - W * z) / 2 - cam.x * d.shift;
     node.y = (H - H * z) / 2 - cam.y * d.shift * 0.5;
@@ -100,13 +125,14 @@ export function createWorld(stage) {
   /** Change the place and light. Layers are cached by the engine under scene keys. */
   world.setScene = async (scene, light = 'day') => {
     if (world.scene === scene && world.light === light) return;
+    world.campusWeather(null);
     const token = ++sceneToken,
       first = !world.scene;
     world.scene = scene;
     world.light = light;
     if (!first) await stage.tween(root, { alpha: 0 }, 0.22, { ease: 'in' });
     if (token !== sceneToken) return;
-    const art = await loadCampusScene(scene);
+    const art = await loadCampusScene(scene, light);
     if (token !== sceneToken) return;
     await Promise.all(
       ['far', 'mid', 'near'].map(name => {
@@ -129,8 +155,36 @@ export function createWorld(stage) {
   function tintActor() {
     const [r, g, b] = ambient(world.light);
     world.actor?.pic.tint(r, g, b, 1);
-    world.actor?.blink.tint(r, g, b, 1);
+    world.actor?.rig?.tint(r, g, b);
+    world.actor?.live?.tint(r, g, b);
+    world.partner?.tint(r, g, b);
   }
+
+  let pairRequest = 0, focus = 'full';
+  world.setWardrobeFocus = value => { focus = value; };
+  world.clearPair = () => {
+    pairRequest++;
+    world.partner?.dispose();
+    world.partner = null;
+  };
+  world.pairWith = async spec => {
+    const actor = world.actor;
+    if (!actor?.live || actor.full || world.partner) return;
+    const id = ++pairRequest;
+    const active = () => world.actor === actor && pairRequest === id;
+    try {
+      const [portrait, { mountPortrait }] = await Promise.all([loadStoryPortrait(spec), import('../art/living-portrait.mjs')]);
+      if (!active() || !portrait) return;
+      const live = await mountPortrait(stage, portrait, spec, active);
+      if (!active()) return live?.dispose();
+      if (!live) return;
+      partnerGroup.addChild(live.node);
+      world.partner = live;
+      tintActor();
+      partnerGroup.alpha = 0;
+      stage.tween(partnerGroup, { alpha: 1 }, .24);
+    } catch (error) { world.pairError = error.message; }
+  };
 
   /**
    * Conversations use painted portraits. The full view is the wardrobe's
@@ -147,62 +201,62 @@ export function createWorld(stage) {
     }
     const scale = full ? 0.665 : 1.24,
       crop = full ? FIGURE_H : 600;
-    const frameWidth = portrait && portrait.name !== spec.id ? 520 : FIGURE_W;
-    const res = full ? 1.5 : 1.0;
-    const id = portrait ? `portrait:${portrait.key}` : `fitting:${key ?? JSON.stringify(spec)}`;
+    const frameWidth = portrait ? 520 : FIGURE_W;
+    const id = portrait ? 'portrait:' + portrait.key : 'fitting:' + (key ?? avatarKey(spec));
     if (!world.actor) {
       const group = stage.group(actorGroup);
-      world.actor = { group, pic: stage.pic(group), blink: stage.pic(group), id: null, x, nextBlink: 2, blinkLeft: 0, t: 0 };
-      world.actor.blink.node.visible = false;
+      world.actor = { group, pic: stage.pic(group), id: null, x, t: 0, offset: 0 };
       group.alpha = 0;
     }
-    const a = world.actor,
-      fresh = a.id === null;
-    if (a.id === id && a.x === x) return;
+    const a = world.actor, fresh = a.id === null;
+    a.character = spec.id;
+    a.expr = spec.expr;
+    if (a.id === id) a.live?.setExpression(spec.expr);
+    if (a.id === id && a.x === x && !a.pending) return;
+    if (a.id !== id || a.pending) {
+      a.pending = true;
+      if (full) {
+        a.light ??= makeFittingLight(stage, a.group, FIGURE_W * scale / 2, AVATAR_FLOOR * scale);
+        a.light.node.visible = true;
+        a.rig ??= createCampusAvatar(stage, a.group);
+        await a.rig.show(spec, FIGURE_W * scale / 2, AVATAR_FLOOR * scale, AVATAR_HEIGHT * scale);
+        if (token !== actorToken) return;
+        a.pic.clear();
+        world.clearPair();
+        a.live?.dispose();
+        a.live = null;
+      } else {
+        const active = () => token === actorToken && a === world.actor;
+        let next;
+        try {
+          const { mountPortrait } = await import('../art/living-portrait.mjs');
+          if (!active()) return;
+          next = await mountPortrait(stage, portrait, spec, active);
+        } catch (error) { a.liveError = error.message; }
+        if (!active()) return next?.dispose();
+        if (next) {
+          a.pic.clear();
+          a.group.addChild(next.node);
+        } else {
+          const body = stage.canvas(frameWidth * scale, crop * scale, 1.2, g => {
+            g.scale(scale, scale);
+            paintStoryCharacter(g, portrait.image, frameWidth);
+          });
+          await a.pic.show(body, body.res, 'actor:' + id);
+          if (!active()) return;
+        }
+        a.live?.dispose();
+        a.live = next;
+        if (a.light) a.light.node.visible = false;
+        a.rig?.destroy();
+        a.rig = null;
+      }
+      a.pending = false;
+    }
     a.full = full;
     a.usesPortrait = Boolean(portrait);
     a.portraitKey = portrait?.name;
-    a.illustratedHead = full && hasLayeredHead(spec);
     a.scale = scale;
-    const paintFigure = (blink, [cx, cy, cw, ch]) =>
-      stage.canvas(cw * scale, ch * scale, res, g => {
-        g.scale(scale, scale);
-        g.translate(-cx, -cy);
-        if (full && !blink) {
-          const body = metrics(spec.sex);
-          const feet = [-1, 1].map(side => footAnchor(body, side));
-          const floor = feet[0].ground + FIGURE_TOP;
-          // A broad floor shadow plus contact shadow beneath each sole.
-          g.save();
-          g.translate(FIGURE_W / 2, floor);
-          g.scale(1, .2);
-          const shadow = (x, size, opacity) => {
-            const fade = g.createRadialGradient(x, 0, 2, x, 0, size);
-            fade.addColorStop(0, rgba('#32232c', opacity));
-            fade.addColorStop(1, rgba('#32232c', 0));
-            g.fillStyle = fade;
-            g.fillRect(x - size, -size, size * 2, size * 2);
-          };
-          shadow(0, 97, .32);
-          feet.forEach(({ x, toe }, i) => shadow(x - FIGURE_W / 2 + (i ? 1 : -1) * toe * .28, 34, .43));
-          g.restore();
-        }
-        if (full) drawWardrobeFigure(g, spec, { blink });
-        else paintStoryCharacter(g, portrait.image, frameWidth);
-      });
-    const body = paintFigure(false, [0, 0, frameWidth, crop]);
-    const ready = a.pic.show(body, body.res, 'actor:' + id);
-    if (portrait || a.illustratedHead) {
-      a.blink.clear();
-      a.blink.node.visible = false;
-      await ready;
-    } else {
-      const eyes = paintFigure(true, EYES);
-      a.blink.node.x = EYES[0] * scale;
-      a.blink.node.y = EYES[1] * scale;
-      await Promise.all([ready, a.blink.show(eyes, eyes.res, 'blink:' + id)]);
-    }
-    if (token !== actorToken) return;
     a.id = id;
     tintActor();
     a.w = frameWidth * scale;
@@ -223,14 +277,21 @@ export function createWorld(stage) {
     } else a.group.alpha = 1;
   };
 
+  world.previewWardrobeWalk = () => world.actor?.rig?.preview('preview');
+  world.previewWardrobePose = (action = 'pose') => world.actor?.rig?.preview(action);
+
   world.hideActor = async () => {
     actorToken++;
     const a = world.actor;
     if (!a) return;
     world.actor = null;
+    world.clearPair();
+    focus = 'full';
     await stage.tween(a.group, { alpha: 0 }, 0.25, { ease: 'in' });
+    a.live?.dispose();
     a.pic.destroy();
-    a.blink.destroy();
+    a.light?.destroy();
+    a.rig?.destroy();
     actorGroup.removeChild(a.group);
     a.group.dispose();
   };
@@ -285,8 +346,8 @@ export function createWorld(stage) {
           s = 0.6 + Math.random() * 1.1;
         pic.show(canvas, canvas.res, 'particle:heart');
         node.anchorOffsetX = node.anchorOffsetY = def.size / 2;
-        node.x = W / 2 + (Math.random() - 0.5) * 420;
-        node.y = 330 + Math.random() * 160;
+        node.x = stage.layout.w / 2 + (Math.random() - 0.5) * Math.min(stage.layout.w*.8,420);
+        node.y = stage.layout.h*.46 + Math.random() * 160;
         node.scaleX = node.scaleY = 0.1;
         node.alpha = 0.95;
         stage.tween(node, { scaleX: s, scaleY: s }, 0.35, { ease: 'back', delay: i * 0.04 });
@@ -302,9 +363,14 @@ export function createWorld(stage) {
   world.zoomTo = (z, seconds = 0.8) => stage.tween(world, { zoom: z }, seconds, { ease: 'inOut' });
 
   stage.onTick((dt, time) => {
+    air.tick(dt, world.calm || !root.visible);
     // The camera eases towards the pointer and drifts a little by itself.
-    const tx = world.calm ? 0 : (stage.pointer.x / W - 0.5) * 2 + Math.sin(time * 0.31) * 0.18;
-    const ty = world.calm ? 0 : (stage.pointer.y / H - 0.5) * 2 + Math.cos(time * 0.23) * 0.12;
+    const {w,h,portrait} = stage.layout;
+    flash.scaleX = w / W;
+    flash.scaleY = h / H;
+    const still = world.calm || (weatherKind && stage.native.reducedMotion);
+    const tx = still ? 0 : (stage.pointer.x / w - 0.5) * 2 + Math.sin(time * 0.31) * 0.18;
+    const ty = still ? 0 : (stage.pointer.y / h - 0.5) * 2 + Math.cos(time * 0.23) * 0.12;
     cam.x += (tx - cam.x) * Math.min(1, dt * 3.2);
     cam.y += (ty - cam.y) * Math.min(1, dt * 3.2);
     let sx = 0,
@@ -320,29 +386,65 @@ export function createWorld(stage) {
     for (const name of ['far', 'mid', 'near']) place(name);
 
     const a = world.actor;
-    if (a) {
+    if (a?.id) {
       a.t += dt;
-      const breathe = a.full ? 0 : Math.sin(a.t * 1.7) * 0.004,
+      const speech = world.speaking;
+      const energy = speech?.energy() ?? 0;
+      a.live?.advance(dt, speech?.id === a.character, speech?.id === a.character ? energy : 0);
+      world.partner?.advance(dt, speech?.id === 'hero', speech?.id === 'hero' ? energy : 0);
+      const mix = 1 - Math.exp(-dt * 9);
+      a.two = (a.two ?? 0) + ((world.partner ? 1 : 0) - (a.two ?? 0)) * mix;
+      const into = !a.full && a.live && ['shy','sad','blush','surprise'].includes(a.expr) && !world.calm ? .064 : 0;
+      a.close = (a.close ?? 0) + (into - (a.close ?? 0)) * mix;
+      const breathe = a.full || a.live ? 0 : Math.sin(a.t * 1.7) * 0.004,
         hop = a.hop !== undefined && a.hop < 1 ? -Math.sin(a.hop * Math.PI) * 26 : 0;
-      const z = world.zoom,
+      const scale = !portrait ? 1 : a.full
+        ? (fittingFrame(stage.layout).y - 12) / a.h
+        : Math.min(w * 1.32 / a.w, h * .74 / a.h);
+      const pair = a.full ? 0 : a.two;
+      const z = world.zoom * scale * (1 + a.close - (portrait ? .36 : .08) * pair),
         g = a.group;
       g.scaleX = z;
       g.scaleY = z * (1 + breathe);
       const parallax = a.full ? 0 : DEPTH.actor.shift;
-      g.x = a.x - (a.w * z) / 2 + (a.offset ?? 0) - cam.x * parallax;
-      g.y = a.baseY - (z - 1) * a.h * 0.3 - breathe * a.h + hop - cam.y * parallax * 0.4;
-      // Blinking: swap in the closed-eye patch for a moment every few seconds.
-      a.nextBlink -= dt;
-      if (a.nextBlink <= 0) {
-        a.blinkLeft = 0.13;
-        a.nextBlink = 2.4 + Math.random() * 3.2;
+      if (portrait) {
+        g.x = (w - a.w*z)/2 + (a.offset ?? 0)*.18 - cam.x*parallax*.25;
+        g.y = (a.full ? 6 : Math.max(28,h*.085) - (world.zoom-1)*a.h*.14 + hop*.55) - cam.y*parallax*.15;
+      } else {
+        g.x = a.x - (a.w * z) / 2 + (a.offset ?? 0) - cam.x * parallax;
+        g.y = a.baseY - (z - 1) * a.h * 0.3 - breathe * a.h + hop - cam.y * parallax * 0.4;
       }
-      a.blinkLeft -= dt;
-      a.blink.node.visible = !a.usesPortrait && !a.illustratedHead && a.blinkLeft > 0;
+      if (a.full) {
+        // In the makeup mirror, frame the painted eyes rather than the waist.
+        // Leave the side tools clear even for a short, folded display.
+        const face = focus === 'beauty' && a.rig?.faceAnchor;
+        const zoom = face ? Math.min(4.3, (portrait ? w - 145 : 280) / (z * a.scale * AVATAR_HEIGHT * face.span * 2.6))
+          : focus === 'full' ? 1 : focus === 'body' ? 1.52 : 1.86;
+        const target = face ? (AVATAR_FLOOR - AVATAR_HEIGHT * face.y) / FIGURE_H : 0;
+        const pivot = face ? (target * zoom - .43) / Math.max(.1,zoom - 1)
+          : { head: .065, body: .38, feet: .96 }[focus] ?? .5;
+        a.pan = (a.pan ?? 0) + ((face ? face.x * AVATAR_HEIGHT * a.scale * zoom : 0) - (a.pan ?? 0)) * mix;
+        a.lens = (a.lens ?? 1) + (zoom - (a.lens ?? 1)) * mix;
+        a.pivot = (a.pivot ?? pivot) + (pivot - (a.pivot ?? pivot)) * mix;
+        g.x -= a.w * z * (a.lens - 1) * .5 + a.pan * z;
+        g.y -= a.h * z * (a.lens - 1) * a.pivot;
+        g.scaleX = g.scaleY = z * a.lens;
+      } else if (pair > .001) {
+        const shift = (portrait ? w * .215 : W * .17) * pair;
+        g.x += shift;
+        if (portrait) g.y += h * .07 * pair;
+        const other = scale * (portrait ? .64 : .92);
+        partnerGroup.scaleX = partnerGroup.scaleY = other;
+        partnerGroup.x = w / 2 - (portrait ? w * .215 : W * .17) - a.w * other * .5;
+        partnerGroup.y = portrait ? h * .139 : 51;
+      }
     }
 
+    const showParticles = !weatherKind || (weatherKind !== 'rain' && !stage.native.reducedMotion);
     for (const p of particles) {
       const node = p.pic.node;
+      if (node.visible !== showParticles) node.visible = showParticles;
+      if (!showParticles) continue;
       if (particleKind === 'petal') {
         p.y += dt * 46 * p.depth;
         p.x += dt * (26 + Math.sin(time * 1.3 + p.phase) * 34) * p.depth;
@@ -365,8 +467,8 @@ export function createWorld(stage) {
       if (p.x > W + 30) p.x = -30;
       const s = particleKind === 'spark' ? 0.4 * p.depth : particleKind === 'dust' ? 0.9 * p.depth : 0.7 * p.depth;
       node.scaleX = node.scaleY = s;
-      node.x = p.x - cam.x * 40 * p.depth;
-      node.y = p.y - cam.y * 16 * p.depth;
+      node.x = p.x * (w/W) - cam.x * 40 * p.depth;
+      node.y = p.y * (h/H) - cam.y * 16 * p.depth;
     }
   });
 

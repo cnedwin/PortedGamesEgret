@@ -1,5 +1,8 @@
+import { parseFilm } from '../cinema.mjs';
+import { futureGirl, futureScript } from '../story/future.mjs';
 import { BAILU_ZERO_STAGES, freshBailuZero } from '../data/bailu-zero.mjs';
 import { MEMORY_SCENES } from '../memory-scenes.mjs';
+import { KEEPSAKES, replayDate } from '../story/keepsake-dates.mjs';
 import * as sim from '../sim.mjs';
 import { bailuZeroScript } from '../story/bailu-zero.mjs';
 import { CHAPTERS_SCRIPT } from '../story/chapters.mjs';
@@ -9,8 +12,10 @@ import { qinggeChapterFour } from './qingge-festival.mjs';
 import { playScript } from './story.mjs';
 
 export async function replayMemoryScene(game, id) {
+  const film = parseFilm(id);
   const budgetReplay = id === 'qingge-festival';
-  const girl = budgetReplay ? 'qingge' : MEMORY_SCENES.find(scene => scene.id === id)?.girl;
+  const keepsake = KEEPSAKES.find(scene => scene.id === id);
+  const girl = budgetReplay ? 'qingge' : film?.girl ?? futureGirl(id) ?? keepsake?.girl ?? MEMORY_SCENES.find(scene => scene.id === id)?.girl;
   if (!girl) return;
   const state = budgetReplay ? game.readQinggeBranch() : game.memoryScenes.read(id);
   if (!state) return;
@@ -20,9 +25,9 @@ export async function replayMemoryScene(game, id) {
   const previousStoryStatus = game.storyStatus;
   const replay = {
     state, stage: game.stage, ui: game.ui, world: game.world, audio: game.audio,
-    lang: game.lang, L: game.L,
+    lang: game.lang, L: game.L, avatar: game.avatar,
     spec: (who, expression) => game.spec(who, expression, state),
-    showHud: game.hideHud,
+    showHud: game.hideHud, hideHud: game.hideHud, face: game.face,
     save() {},
     toast() {},
     set storyStatus(status) { game.storyStatus = status; },
@@ -34,7 +39,25 @@ export async function replayMemoryScene(game, id) {
 
   game.hideHud();
   try {
-    if (budgetReplay) {
+    if (film) {
+      const { highlights } = await import('../data/highlights.mjs');
+      const { script, light } = highlights[girl][film.index];
+      const scene = 'memory-'+girl+'-'+film.index;
+      await play([...script.slice(0,-1),['out'],['bg',scene,'day'],script.at(-1)],id,{
+        light, occasion:'date', prefetchOpeningVoice:true,
+      });
+    } else if (futureGirl(id)) {
+      await play(futureScript(state,girl),id,{occasion:'future',prefetchOpeningVoice:true});
+    } else if (keepsake) {
+      for (const part of ['first', 'second']) {
+        const record = replayDate(state, girl, part);
+        if (!record) return;
+        const seen = await play(record.script, record.checkpoint.id, {
+          checkpoint: record.checkpoint, light: record.light, outfit: record.outfit, occasion: 'date', prefetchOpeningVoice: true,
+        });
+        if (!seen.completed) return;
+      }
+    } else if (budgetReplay) {
       if (!(await play(CHAPTERS_SCRIPT.qingge[3], 'qingge-budget')).completed) return;
       const route = qinggeFestivalRoute(state);
       if (!(await play(qinggeChapterFour(state), `qingge-preparation-${route}`)).completed || !route) return;

@@ -8,6 +8,10 @@ Love Elective is an independently developed 2D campus romance and dress-up demo 
 
 游戏中的角色均为成年大学生。 All characters are adult university students.
 
+遊戲內建台灣繁體字型。序章、主線、邀約與日常對白使用繁體中文，簡體中文系統也會顯示相同字形。首頁和遊戲內的手機都可切換語言。 [字型來源與使用許可](assets/fonts/README.md)
+
+Chinese dialogue uses Taiwanese Traditional Chinese, with the same bundled glyphs on Simplified Chinese systems. Switch to English from the title or the in-game phone. [Typeface source and license](assets/fonts/README.md)
+
 ## 玩法 · How to play
 
 | | 操作 · Controls |
@@ -63,6 +67,50 @@ Open **Invites** from the campus map. Lin Xia's poolside outing opens after chap
 
 泳池、公共休息室和浴场茶室使用为本作生成的原创背景。邀约补配 15 句台湾国语合成对白，并加入原创校园日常主题。对白期间会自动压低配乐。 [音讯制作 · Audio credits](assets/audio/README.md)
 
+### 心動手帳 · Campus journal
+
+從校園地圖打開手機，在「學姊」查看下一次見面的時間和地點。初識後的第一封訊息和第二次約會後的來信都能選擇一次回覆。她會記得你的答案，下一次相遇時會接著聊。任務頁會顯示目前進度，領取條件與獎勵維持不變。
+
+Open the phone from the campus map. The Seniors tab shows when and where to meet next. Choose one reply to her first note and another to the letter after your second date. She remembers each reply when you meet again. The Tasks tab shows live progress with the same milestones and rewards.
+
+校園全景、校門和天台依時段切換插畫。邀約頁讓你預覽泳池、睡衣聚會和浴場茶室。翻到任務或背包時才讀取書桌與書包的插畫。
+
+The campus panorama, gate and rooftop change with the time of day. The Invites tab previews the pool, pyjama gathering and bathhouse tea room. The desk and satchel illustrations load on demand.
+
+### 兩次邀約與紀念物 · Two dates and a keepsake
+
+每位學姊各有一段分兩次完成的約會。第一次的回答決定下次會面的地點和內容，手機及地圖會提示約定。第二次赴約後可收藏紀念物；七位學姊各有兩件。完成後在星空祭可能會聽到對應的回應。回憶冊保存兩次赴約的穿搭，可以回看一段關係如何走到這裡，也可以在另一個學期選不同的回答。
+
+Each of the seven seniors has a two-part date. Your first answer determines the next meeting place and what happens there; the phone and campus map remember the invitation. Complete the second date to collect one of her two keepsakes and hear a corresponding Star Festival callback when you finish her route. The album replays both appointments in their recorded outfits, leaving the current term intact.
+
+### 放學以後與雙人合照 · After class and photos
+
+認識學姊後，開啟「手機 → 心事」。回覆動態後可以赴約或留點空間。履約、失約、吃醋和好好說開會改變來電與後續對話。接到來電後繼續相處，有機會約定暱稱。第一次約會滿一週，再看看她的訊息。
+
+After meeting a senior, open Phone → Hearts. Respond to a post, agree to meet, or give her space. Kept and missed plans, jealousy and reconciliation affect calls and dialogue. Earn a private nickname and look for a message a week after your first date.
+
+「一起出遊」開放八個地點。每天一趟，每次花一個時段、12 點體力與 0 至 35 元。完成章節或造訪不同地點都能開放新行程。第一次到訪送同系列的圍巾與胸花。試試兩人穿同系列、在雨天到騎樓，或在夜市用三支紙網挑戰滿分。選項結束才扣款。
+
+Go out once a day. A trip costs one slot, 12 energy and 0–35 coins. New chapters or distinct visits open more of the eight stops. A first visit earns a matching wrap and brooch. Try coordinating outfits, visiting the arcade in the rain or making three catches at the night market. Trips are charged only after the scene.
+
+試衣間可以放大看細節、比較試穿前後，每人有三格搭配。雙人合照可調姿勢、鏡頭和色調，存入最多十二張，也能匯出 PNG。照片記住當時的衣著與配色。戀愛結局接續畢業後的故事，在「回憶冊 → 結局」可獨立回看，集齊同一人的八枚紀念章還有額外對白。
+
+Zoom in, compare a fitting and keep three looks per person. Pose together, pick a frame and colour treatment, keep up to twelve photos or export a PNG. The album remembers the outfits and colours. Love endings lead into stories after graduation. Replay them from Memories → Endings. All eight stamps with the same senior unlock extra dialogue.
+
+### 戀人日常與光影集 · Our diary and Films
+
+- **守約**　從地圖「查看約定」或手機的「心事」確認地點、日期和時段。早到有另一段對話。錯過約定，隔天還能把話說開。
+- **告白**　到「手機 → 心事 → 我們的故事」看她的態度。聽完第二章、好感達到 55，還要守約、接過她的電話、建立信任，並解開誤會。她也可能先開口。可以想一晚再答覆，雙方確認後才交往。每學期只交往一人。
+- **選修**　在教學大樓從七門課中選兩門。每堂用一個時段與 15 點體力，錯過可補課。每門課完成三次實作，選擇決定作品的樣貌。
+- **交往以後**　從「我們的故事 → 戀人日常」寫下六頁日記。每次用一個時段，每天最多一次。一起出遊或完成共同作品可提前下一次約會。寫完六頁，畢業時可以看見兩人如何過日子。
+- **回看**　標題的「回憶冊 → 光影集」收錄七人各八段故事。戀愛結局解鎖該角色的番外重演，離開會重置番外，不會改寫進行中的學期。下個學期可以沿用兩人的造型配色，關係從初識開始。
+
+Check a promise on the map or in Hearts. Arriving early changes the conversation, and a missed meeting can be discussed the next day. In **Phone → Hearts → Our story**, mutual feelings depend on chapter two, at least 55 affection, a kept promise, a call, trust and resolving misunderstandings. Either person can speak first. Sleep on it or agree to date one partner this term.
+
+Pick two of seven electives in the Lecture Hall. Each session costs one slot and 15 energy. Make up missed sessions and shape the final project over three workshops. After becoming partners, open **Our story → Our diary**. Each page takes a slot, at most once a day. Trips and shared projects bring future dates closer. Complete six pages for a glimpse of life together after graduation.
+
+Open **Memories → Films** on the title screen for eight scenes per character. A love ending unlocks her diary encore. Leaving resets the encore and preserves the current save. A new term can inherit the couple’s styling preferences. Relationships start over.
+
 ### 好感与拉扯 · Affection and push-and-pull
 
 - **聊天**：每段时间可以和在场的学姐聊一次，并选择这次的距离：靠近一步、自然相处或留点余白。每个人喜欢的距离不同——有人喜欢你主动，有人需要空间。聊过几次后，她觉得舒服的范围会显示在“拉扯”条上；落在范围内好感涨得最快，太急或太疏远都会适得其反。
@@ -77,11 +125,11 @@ Open **Invites** from the campus map. Lin Xia's poolside outing opens after chap
 
 ### 换装 · Dressing up
 
-宿舍的衣橱里可以更换上装、下装、外套、鞋子、袜子、饰品和发型，共四十件服饰和五种发型。穿着中的每一件都有主色和辅色两个染色通道：可以点选色板，也可以在色带上调出任意颜色。发色同样可以更改。每套穿搭会按清爽、学院、运动、街头、文艺、优雅、可爱、酷感八种风格计分，并提供魅力加成。
+宿舍的衣橱里可以更换上装、下装、外套、鞋子、袜子、饰品和发型，共 128 件服饰和五种发型。可依款式调整主色或分别调整主色、辅色：可以点选色板，也可以在色带上调出任意颜色。发色同样可以更改。每套穿搭会按清爽、学院、运动、街头、文艺、优雅、可爱、酷感八种风格计分，并提供魅力加成。
 
 商业街的花漾衣橱出售服饰。其中的裙装等女装可以买来送给学姐，收下后会进入她的衣橱；好感达到 35，她就愿意让你帮她搭配和染色，更高的好感会解锁她的日常装和约会装。
 
-The dormitory wardrobe changes tops, bottoms, outerwear, shoes, legwear, accessories and hairstyle: forty pieces of clothing and five hairstyles. Everything worn has two dye channels, a main and a trim colour: pick a swatch, or tap the colour strip for any shade. Hair colour can be changed too. Each outfit scores in eight styles (Fresh, Preppy, Sporty, Street, Artsy, Elegant, Cute, Cool) and adds to Charm.
+The dormitory wardrobe changes tops, bottoms, outerwear, shoes, legwear, accessories and hairstyle: 128 pieces of clothing and five hairstyles. Depending on the item, adjust its main colour or both main and trim colours. Pick a swatch, or tap the colour strip for any shade. Hair colour can be changed too. Each outfit scores in eight styles (Fresh, Preppy, Sporty, Street, Artsy, Elegant, Cute, Cool) and adds to Charm.
 
 Bloom Boutique on the shopping street sells clothes. Dresses, skirts and other pieces for the seniors can be bought as presents and join the wardrobe of whoever receives them. From 35 affection a senior lets you choose and dye her outfit, and higher affection unlocks her casual and date looks.
 
@@ -121,19 +169,35 @@ Open Memories to replay scenes you have unlocked. Qingge's two festival epilogue
 
 ### 结局 · Endings
 
-星空祭之夜可以向好感达到 55 的学姐告白。读完她的全部四章且好感达到 88，会进入她的恋爱结局；否则是“未完待续”。也可以谁都不说。每位学姐各有两种结局，另有一个独自的结局。
+已确认交往的两人会一起度过星空祭之夜，直接进入恋爱结局。尚未交往时，可以向好感达到 55 的学姐告白。读完她的全部四章且好感达到 88，会进入她的恋爱结局；否则是“未完待续”。也可以谁都不说。每位学姐各有两种结局，另有一个独自的结局。
 
-On the night of the Star Festival you may confess to any senior at 55 affection or more. With all four of her chapters read and 88 affection, you reach her love ending; otherwise the answer waits for another term. You may also tell no one. Each senior has two endings, and there is one for going alone.
+If you are already dating, you spend the Star Festival with your partner and reach her love ending. Otherwise you may confess to any senior at 55 affection or more. With all four of her chapters read and 88 affection, you reach her love ending; otherwise the answer waits for another term. You may also tell no one. Each senior has two endings, and there is one for going alone.
 
 ## 美术与画面 · Art direction
+
+首頁取景於星空祭，男主和七位學姊都有專屬立繪。校園以雨後的臺北山景為底，從操場、圖書館到宿舍都能找到鐘樓或遠山。白天和夜晚的地圖保留同一組地標，地點旁的圖示標出可見面的人與可觸發的劇情。直向首頁使用較大的按鈕。
+
+衣櫥與校園共用白鷺龍骨角色，依每套全身畫的頭身、肩肘、腰線和腳底定位。主角和七位學姊共有 32 套基礎造型，每套以 28 根骨骼帶動待機、試走、擺姿勢和致意。試衣時可調主色與輔色，穿回同一件衣服會恢復該角色的配色。手機直向時可在立繪下方切換衣櫥、染色與搭配。
+
+The wardrobe and campus share an Egret Bones actor. The protagonist and seven seniors have 32 illustrated base looks. Each has its own joint and foot placement, with 28 bones for idle, walk, pose and greeting. The wardrobe remembers each wearer’s colours per item. In portrait, the wardrobe, dye and outfit tabs sit below the character.
+
+對話近景使用[動態立繪](src/art/living-portrait.mjs)。七位學姊各有神情、視線與小動作。已配音台詞依預先分析的音量變化控制嘴型，無配音時以文字出現的節奏帶動。新增八個系列共 80 件衣飾、七首角色樂曲和 28 句合成語音，光影集另有 35 句新配音，合計 135 段語音，並非全程配音。
+
+[Living portraits](src/art/living-portrait.mjs) give each senior distinct expressions, glances and gestures. Mouth shapes follow precomputed voice levels, or typing cadence for unvoiced dialogue. The eight new collections add 80 pieces. Seven character themes accompany the stories. The 28 relationship lines and 35 new lines for Films bring the voice library to 135 clips. Only selected lines are voiced.
+
+對話沿用插畫近景，依活動、約會場合和穿搭選圖。主角的襯衫、西裝、泳池、睡衣、浴衣和球場等造型也有對應近景。自由混搭沿用最接近的服裝輪廓，再套用布料分區和配件。未單獨繪製的剪裁、原畫內的飾物和對話特寫，可能與選物小圖有差異。
+
+Conversations use painted close-ups for each occasion, including separate shirt, blazer, pool, pyjama, lounge and sports looks for the protagonist. Free combinations use the closest painted silhouette with fabric masks and accessories. Cuts without dedicated artwork, ornaments painted into a costume and close-up crops may differ from the catalogue.
+
+The title opens at the Star Festival. The campus overlooks Taipei after rain. Glimpses of the clock tower and distant hills connect the track, library and dormitory. Day and night maps keep the same landmarks, with icons for meetings and story events.
 
 封面、九位角色的立绘、校园地图、场景、前景装饰和商品图采用为本 Demo 生成的插画。对白使用完整立绘。七位学姐的日常装与约会装各有独立插画，泳池练习、睡衣聚会、浴场茶室和观星各有自己的活动立绘。活动图的服装染色只影响布料，保留原有脸部、发色和光影。自由叠穿时，对白选用最接近的完整造型插画，逐件搭配和即时染色可在衣橱查看。场景以分层视差和昼夜光线呈现。
 
 The cover, nine character portraits, campus map, locations, foreground props, and catalogue art were generated for this demo. Dialogue uses full illustrations, with separate casual and date looks for all seven seniors and activity portraits for the pool, pyjama gathering, tea lounge, and stargazing. Activity fabric takes dye without affecting the face or hair. Dialogue picks the closest illustrated silhouette for mixed outfits, and the wardrobe shows each individual piece and dye live. The scene uses layered parallax and time-of-day lighting.
 
-手机建议横屏完整观看舞台式界面；竖屏保留原版横向画面和全屏入口。主游戏交互、文本、按钮、分页、进度条及弹窗均使用原生白鹭 UI，角色、服饰合成与插画仍作为装饰纹理。
+手機直向時，校園使用獨立的日夜長圖，地點分兩欄排列。劇情立繪在上，對白和選項在下。手帳下方可以切換學姊、任務、邀約與收到的訊息，上方可開啟背包、個人資料、設定和回信。轉動手機時可繼續閱讀，無須重新載入。
 
-On phones, landscape gives the stage layout its full viewing area.
+In portrait, the campus uses dedicated day and night artwork with two columns of destinations. Choices and dialogue sit below the character. The journal keeps profiles, tasks, invitations and incoming messages within thumb reach, with the bag, player details, settings and letters above. Rotating keeps the current scene open.
 
 ## 运行与开发 · Run and develop
 
@@ -159,6 +223,10 @@ npx serve .
 
 ```sh
 node test/accept.mjs
+node test/avatar-browser.mjs
+node test/outfits-browser.mjs
+node test/dye-browser.mjs
+node test/salon-browser.mjs
 ```
 
 使用 Node.js 22 或更新版本，在本目录运行：
@@ -186,13 +254,15 @@ The game uses Egret's shared-frame 2D profile and draws with WebGL2 by default. 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `play({ fit: 'expand', portrait })`、`onScreenChange`、`screen.safe` | 同一舞台依方向重排地圖、手帳和對白 · Reflow the map, journal and story on the same stage | [stage](src/engine/stage.mjs) · [campus](src/screens/portrait-campus.mjs) · [journal](src/screens/portrait-journal.mjs) · [story](src/screens/story.mjs) |
 | `createEngineForProfile(…, 'egret.shared-frame2d/1')`，`createSharedWebGL2Host` 或 `createSharedWebGPUHost`，`renderSharedFrame`；上一帧完成后才提交下一帧 · the next frame is submitted only when the host has finished the last | 启动与每帧提交 · Start-up and frame submission | `src/engine/stage.mjs` |
 | 画布绘制的像素经 `createImageData2D`、`createTexture` 成为贴图，由 `engine.assets` 以租约管理，换图时释放旧租约 · canvas pixels become textures, held as leases through `engine.assets` and released when a picture is replaced | 立绘、换装图标、背景与纯装饰纹理 · Textures for characters, generated clothing icons, scenes and decorative artwork | `src/engine/stage.mjs` |
 | `DisplayObjectContainer`、`Bitmap`、`Sprite` 的位置、缩放、旋转、透明度和锚点 · position, scale, rotation, alpha and anchors | 画面层次 · Display tree | `src/engine/stage.mjs` |
 | 背景、角色、近景和粒子分层，以不同幅度平移并整体推近。地图与地点标签分别移动 · background, character, foreground and particle planes shift by different amounts and zoom together. The map and its pins move independently | 伪 2.5D 纵深 · Pseudo-2.5D depth | `src/engine/world.mjs` |
 | `createSharedMaterial2D` 的线性光色为角色染上黄昏或夜色，并统一使用线性过滤 · the light colour of a shared material tints characters for dusk and night, with linear filtering throughout | 昼夜光线 · Time-of-day light | `src/engine/stage.mjs` |
 | 同一张文字贴图放进两个带 `clipRect` 的容器：一个显示已完成的行，一个显示正在出现的行 · one text texture in two containers with `clipRect`: finished lines in one, the growing line in the other | 对话逐字显示 · Text writing itself out | `src/screens/story.mjs` |
-| 分层换装人物使用独立的眨眼贴图 · layered dress-up figures use a separate blink texture | 眨眼 · Blinking | `src/art/figure.mjs` |
+| `egret.bones/1` · `prepareBones` · `Mesh2D` | 校園、試衣共用的骨架、眨眼與動作混合 · Shared skeletons, blinking and clip mixing | [骨架 · Rig](src/art/avatar-rig.mjs) · [播放 · Player](src/art/avatar-bones.mjs) |
+| 圖集、插槽與布料遮罩 · Atlases, slots and fabric masks | 主輔色、配件與全身畫對位 · Fabric dyes, accessories and full-body registration | [圖集 · Atlas](src/art/avatar-atlas.mjs) · [配色 · Colour](src/art/avatar-dyes.mjs) · [試衣 · Fitting](src/screens/wardrobe.mjs) |
 | `createBrowserPointerInput`、`createBrowserHoverInput`、`createBrowserKeyboardInput` · Browser pointer, hover and keyboard input | 引擎处理原生输入和失焦取消，游戏按绘制面板的区域和层序分派操作 · Egret handles native input and cancellation; painted panels define targets and order | `src/engine/stage.mjs`、`src/engine/ui.mjs` |
 | `createUiSemantics`、`createBrowserSemantics` · Accessible control semantics | 为画布按钮、页签和弹窗提供名称、焦点、状态和读屏接口 · Names, focus, state and accessibility projection for canvas buttons, tabs and dialogs | `src/engine/ui-semantics.mjs` |
 | `createBrowserFrameLoop`、`engine.createTween`、`after` · Frame loop, tweens and timers | 淡入淡出、演出等待、粒子与逐字显示共用引擎时钟 · Fades, scripted waits, particles and text use the engine clock | `src/engine/stage.mjs` |
@@ -205,6 +275,14 @@ The game synthesises music and effects from its notes and plays them through the
 
 ## 已验证 · Verified
 
+- 2026-12-16　七條路線從新學期到畢業的規則測試通過。Windows Chrome 與 Fold7 另測清歌的守約、交往、課表、妝飾、回看、畢業與新學期。詳見 [QUALITY](QUALITY.md)。 · All seven routes passed term simulations. Windows Chrome and Fold7 also covered Qingge’s relationship, classes, styling, replay, graduation and next term. See [QUALITY](QUALITY.md).
+
+- 2026-12-15：新手機心事、夜市、相片與畢業後回看流程見 [QUALITY](QUALITY.md)。 · See [QUALITY](QUALITY.md) for the Hearts, night market, photo and epilogue routes.
+
+- 2026-12-15：Windows Chrome 與 Fold7 測試主角的換衣、染色和試走，以及清歌的三套造型和禮服近景。· Windows Chrome and Fold7 covered outfit changes, dyes, movement previews and Qingge’s three looks including her illustrated gown close-up.
+
+- 2026-12-15：Windows Chrome 與 Fold7 外螢幕完成林夏首約與存檔，另以獨立進度檔復測泳池邀約續讀。· Windows Chrome and the Fold7 cover display completed Lin Xia’s first invitation and save. A separate fixture verified resuming Poolside Evening.
+
 - 2026-11-28：WebKit 标题按钮、开始新学期和序章对白可读、可操作；65 项 Node 测试通过。 · WebKit title controls, New Term and prologue dialogue work; 65 Node tests passed. 使用 Windows Playwright WebKit 的 iPhone 15 Pro 配置，不是 iPhone 真机；详见 [QUALITY.md](QUALITY.md)。 · iPhone 15 Pro device profile on Windows Playwright WebKit, not a physical iPhone; see QUALITY.md.
 
 - 旧版 64/64 Node；仅更新至 `f0dfde36` 后 64/64，桌面和竖屏旧界面流程均通过；迁移后的 65/65 包含原生逐字文本生命周期、剧情阅读和存档回归。· Old and engine-only Node suites passed 64/64; both old UI browser routes passed. The native migration adds a retained dialogue text lifecycle test (65/65).
@@ -212,7 +290,7 @@ The game synthesises music and effects from its notes and plays them through the
 - 自动浏览器与实际设备结果分列于 [QUALITY.md](QUALITY.md)。· Browser automation and physical-device results are recorded separately in QUALITY.md.
 ## 已知问题 · Known issues
 
-- 手机原版为 16:9 横向舞台；竖屏可玩、保留横屏提示与全屏入口，但部分操控区不足 44 CSS px。· The original landscape-first stage is preserved; portrait is playable with an orientation hint, but some targets are below 44 CSS pixels.
+- 極矮的橫向視窗（873×325）仍有部分按鈕小於 44 CSS px。· Some controls in very short landscape windows (873×325) are smaller than 44 CSS px.
 - 原生语义树与键盘焦点已实测，未使用系统读屏器完成一个学期。· Native semantic names and key focus were verified; a full system screen-reader session was not performed.
 - 无头软件渲染低密度文字及 F1、I1、A3、E2 自动项的限制详见 [QUALITY.md](QUALITY.md)，实际 GPU 结果不混用。· See QUALITY.md for software-rendered text, performance and remaining quality-check limits.
 ## 已解决 · Solved
@@ -224,7 +302,7 @@ The game synthesises music and effects from its notes and plays them through the
 
 ## 未完成 · Unfinished
 
-- 进一步验证低/中端设备、完整学期真机、系统读屏和资源失败重试；当前品牌双语保留。· Broader low/mid-range device testing, a full term, system screen reader and resource failure retry remain to be checked.
+- 低／中階裝置、完整學期連續實機遊玩和系統讀屏仍待驗證。已在瀏覽器檢查啟動模組與立繪載入失敗後的重試。· Low and mid-range hardware, uninterrupted device play for a full term and system screen readers remain unverified. Browser tests cover startup module and portrait retries.
 - 小屏独立重排、真实手指目标面积和更多设备。· Dedicated narrow-screen layout and target sizing on more devices.
 
 ## 目录 · Layout
@@ -246,6 +324,17 @@ The game synthesises music and effects from its notes and plays them through the
 
 ## 引擎与许可 · Engine and license
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `78e6468cbd3391b67903d3334e4523f7d71d4d64`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `ae9cdef4c91847a6694d1d07277a66910f3e0c0b` (v7.2.6).
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `78e6468cbd3391b67903d3334e4523f7d71d4d64`.
+
+[龍骨執行檔來源與雜湊 · Bones sources and hashes](lib/egret-bones/source.json) · [授權 · License](vendor/LICENSE)
+
+更新副本時，先在相同版本的引擎工作區完成建置。在引擎根目錄執行下列命令，最後在遊戲倉庫根目錄執行記錄命令。 · Build the matching engine checkout, run the first two commands there and record the inventory from the game repository root.
+
+```sh
+node tools/vendor-game.mjs <game-repo>/LoveElective @egret/engine @egret/engine/webgl2 @egret/engine/webgpu @egret/engine/web/loop @egret/engine/web/pointer @egret/engine/web/hover @egret/engine/web/keyboard @egret/engine/web/audio @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics
+node <game-repo>/LoveElective/tools/sync-bones.mjs .
+# PortedGamesEgret
+node tools/engine-files.mjs record LoveElective
+```
