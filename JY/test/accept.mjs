@@ -515,6 +515,22 @@ try {
       stamp('synthetic-bad-save-recovery',receipt.recovery);
     }
 
+    // A fresh preview keeps this first-frame check separate from the journey and its saves.
+    const home=new URL(page.url());
+    home.searchParams.set('preview','home');
+    home.searchParams.set('visual','enhanced');
+    await page.goto(home.href,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>{
+      const d=document.querySelector('#game')?.dataset;
+      return d?.phase==='failed'||(d?.phase==='ready'&&d?.opening==='talk');
+    },null,{timeout:nativeGpu?60000:180000});
+    const enhanced=await page.evaluate(()=>{
+      const {phase,scene,homeView,opening}=document.querySelector('#game').dataset;
+      return {art:document.body.dataset.art,phase,scene,homeView,opening};
+    });
+    await page.screenshot({path:join(out,'enhanced-home.png')});
+    check(enhanced.art==='enhanced'&&enhanced.phase==='ready'&&enhanced.scene==='70'
+      &&enhanced.homeView==='2d'&&enhanced.opening==='talk','Enhanced 2D presents Home and its opening dialogue',enhanced);
   }
 } catch(error) {
   receipt.failure=error.stack??String(error);
