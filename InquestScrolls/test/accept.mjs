@@ -29,15 +29,20 @@ const settle = (page, ms = 700) => page.waitForTimeout(ms);
 const pointOfButton = (page, name) => view(page, (name) => {
   const { app } = window.egretGame;
   const { game } = app;
-  const b = app.semantics.publish().nodes.find(node => node.role === 'button' && node.name === name)?.bounds;
+  const b = app.semantics.publish().nodes.find(node => node.role === 'button' && !node.hidden && !node.disabled && (node.id === name || node.name === name || node.name.startsWith(name + '   ')))?.bounds;
   if (!b) throw Error('Missing button: ' + name);
   const r = game.canvas.getBoundingClientRect();
   return {
-    x: r.left + (b.x + b.width / 2) * r.width / game.width,
-    y: r.top + (b.y + b.height / 2) * r.height / game.height,
-    height: b.height * r.height / game.height
+    x: r.left + (b.x + b.width / 2) * r.width / game.screen.width,
+    y: r.top + (b.y + b.height / 2) * r.height / game.screen.height,
+    height: b.height * r.height / game.screen.height
   };
 }, name);
+async function clickNamed(page, name) {
+  const pt = await pointOfButton(page, name);
+  await page.mouse.click(pt.x, pt.y);
+  await settle(page, 250);
+}
 const url = (q) => `${server.url}${path}/index.html?seed=1&quality=low&${q}`;
 const ready = (page) => until(page, () => window.egretGame?.ready && !!window.egretGame.view, 240);
 // The stack of a page error goes to the log, so a failure says where it came from.
@@ -81,6 +86,34 @@ try {
   problems.push(...lan.problems);
   await lan.close();
 
+  // The heavy typesetter can still be downloading while the player investigates.
+  let release, downloading = false;
+  const held = new Promise(resolve => { release = resolve; });
+  const slow = await openPage(browser, url('lang=zh'), {
+    before: p => p.route('**/canvaskit.wasm', async route => {
+      downloading = true;
+      await held;
+      await route.continue();
+    })
+  });
+  await ready(slow);
+  for (const [step, target] of [['开卷', 'prologue'], ['往下', 'intro'], ['展卷', 'case']]) {
+    await clickNamed(slow, step);
+    await until(slow, () => !window.egretGame.busy, 30);
+    if (await view(slow, () => window.egretGame.screen) !== target) throw Error('Did not reach ' + target);
+  }
+  await until(slow, () => window.egretGame.screen === 'case', 30);
+  await clickNamed(slow, '笔录');
+  await clickNamed(slow, '书写');
+  await slow.keyboard.insertText('查验');
+  check(downloading && await view(slow, () => !window.egretGame.app.type.cache && document.activeElement.value === '查验'),
+    'a delayed typesetter does not block the prologue, case or native editor');
+  release();
+  await until(slow, () => !!window.egretGame.app.type.cache, 30);
+  check(await view(slow, () => document.activeElement.value === '查验'), 'background preparation preserves the active note');
+  problems.push(...slow.problems);
+  await slow.close();
+
   // A changed manifest must still fail, even when its JSON is valid.
   const changed = await openPage(browser, url('lang=zh'), {
     before: (p) => p.route('**/assets/fonts/**/manifest.json', async (route) => {
@@ -98,6 +131,7 @@ try {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await ready(page);
+  await until(page, () => !!window.egretGame.app.type.cache, 60);
   check(await view(page, () => !!window.egretGame.app.type.cache && !window.egretGame.app.board), 'loopback keeps CanvasKit and text input');
   check((await view(page, () => window.egretGame.screen)) === 'title', 'the title is up');
   await settle(page, 1500);
@@ -136,6 +170,22 @@ try {
   const found = await gather(page, 'c1');
   check(found === 14, `every word of the first case can be collected (${found})`);
 
+  await page.keyboard.press('e');
+  await until(page, () => window.egretGame.view.overlay?.kind === 'review', 60);
+  await clickNamed(page, '尸身');
+  await clickNamed(page, '初检格目');
+  check(await view(page, () => window.egretGame.app.progress().cases.c1.inference === true), 'cross-reading two exhibits records a discovery');
+  for (const [width, height] of [[393, 852], [1280, 720]]) {
+    await page.setViewportSize({ width, height: height - 50 });
+    await page.setViewportSize({ width, height });
+    await until(page, () => {
+      const { view, app, busy } = window.egretGame;
+      return !busy && (app.game.screen.height > app.game.screen.width) === (innerHeight > innerWidth) && view?.overlay?.kind === 'review';
+    }, 100);
+    check(await view(page, () => window.egretGame.view.overlay.picks().join('/') === 'body/form'), 'the pair survives reflow at ' + width);
+  }
+  await clickNamed(page, '合上');
+
   // The dossier with J; drag one slip onto a blank with the mouse.
   await page.keyboard.press('j');
   await until(page, () => window.egretGame.view.overlay?.kind === 'dossier', 60);
@@ -157,6 +207,14 @@ try {
   await page.mouse.click(tap.to.x, tap.to.y);
   await view(page, () => window.egretGame.view.overlay.settled());
   check(await view(page, () => window.egretGame.app.progress().cases.c1.place.p1?.b1 === 'aman'), 'clicking a slip and then its blank also places it');
+  await clickNamed(page, '撤销');
+  check(await view(page, () => {
+    const answer = window.egretGame.app.progress().cases.c1.place.p1;
+    return !answer.b1 && answer.b2 === 'sash';
+  }), 'undo restores the previous answer without disturbing another blank');
+  await clickNamed(page, 'dossier-slot-b1');
+  await clickNamed(page, 'dossier-slip-aman');
+  check(await view(page, () => window.egretGame.app.progress().cases.c1.place.p1?.b1 === 'aman'), 'a blank can be selected before its slip');
   await view(page, async () => {
     const d = window.egretGame.view.overlay;
     for (const [b, w] of [['b1', 'aman'], ['b3', 'sunda'], ['b4', 'skin']]) {
@@ -279,12 +337,22 @@ try {
     await settle(page, 300);
   }
   check((await view(page, () => window.egretGame.app.progress().cases.c6.verdict?.answers?.chief)) === '陆承恩', 'the verdict is typed into the canvas text input');
-  await view(page, () => window.egretGame.view.overlay.send());
+  check(await view(page, () => {
+    const sheet = window.egretGame.view.overlay;
+    sheet.send();
+    sheet.focusField('chief');
+    return !document.querySelector('input, textarea') && window.egretGame.app.progress().cases.c6.verdict.ok;
+  }), 'a sealed verdict will not reopen its editor during the stamp');
+  await page.setViewportSize({ width: 393, height: 852 });
   await until(page, () => window.egretGame.screen === 'outro', 60);
   check((await view(page, () => window.egretGame.app.progress().cases.c6.solved)) === true, 'the right verdict closes the last case');
   await view(page, () => window.egretGame.app.go('ending'));
   await until(page, () => window.egretGame.screen === 'ending', 60);
   check(true, 'and the ending follows');
+  await view(page, () => window.egretGame.app.go('title'));
+  await clickNamed(page, '终卷');
+  await until(page, () => window.egretGame.screen === 'ending', 30);
+  check(true, 'a completed book can reopen the ending from the title');
   problems.push(...page.problems);
 
   // As in a mini game: no CanvasKit (paragraphs from labels) and no text field (boards for notes and the verdict).
@@ -403,6 +471,27 @@ try {
   await short.touchscreen.tap(closeTouchNote.x, closeTouchNote.y);
   await until(short, () => !window.egretGame.view.overlay && !document.querySelector('textarea'), 10);
   check(await view(short, () => window.egretGame.app.progress().cases.c1.notes === 'note'), 'one touch closes active notes and retains the text');
+  await short.setViewportSize({ width: 411, height: 960 });
+  await until(short, () => !window.egretGame.busy && window.egretGame.game.screen.height > 1500);
+  for (const name of ['笔录', '书写']) {
+    const pt = await pointOfButton(short, name);
+    await short.touchscreen.tap(pt.x, pt.y);
+  }
+  await until(short, () => document.activeElement?.tagName === 'TEXTAREA', 10);
+  await short.keyboard.insertText('录');
+  const { x, y } = await pointOfButton(short, '合上');
+  const cdp = await short.context().newCDPSession(short);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] });
+  await short.setViewportSize({ width: 411, height: 912 });
+  await settle(short, 180);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await short.setViewportSize({ width: 411, height: 960 });
+  await settle(short, 900);
+  check(await view(short, () => {
+    const { app, view, busy } = window.egretGame;
+    return !busy && view?.name === 'case' && !view.overlay && app.progress().cases.c1.notes.includes('录');
+  }), 'a keyboard resize during Close never restores closed notes');
+  await cdp.detach();
   problems.push(...short.problems);
   await short.close();
 } catch (error) {

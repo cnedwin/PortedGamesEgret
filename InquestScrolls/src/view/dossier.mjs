@@ -1,306 +1,410 @@
-// 卷宗：一案分几页，第一页给人物对名字，其余每页一段带空的文字。空位染成它要的那一类词的颜色。
-// 把词囊里的词签拖进空位（或先点词签、再点空位），点已填的空清掉它。一页填满才能核验：全对盖朱印，错两处以内只说
-// "尚有两处以内不实"。文字由 CanvasKit 排版，空位的位置用文字几何量出来，拖放的落点就放在那里。
-// The dossier: a case has a few pages, the first giving each person a name and the rest a passage with blanks. A
-// blank takes the colour of the kind of word it wants. Drag a word slip from the pouch onto a blank (or tap the slip
-// and then the blank); tap a filled blank to empty it. A full page can be checked: all right and it is sealed in red;
-// two or fewer wrong and it says only that. The text is laid out by CanvasKit, the blanks are measured with its text
-// geometry, and the drop targets are put exactly there.
+// 卷宗既可先点词签，也可先点空位只看同类词。词囊和正文分开更新，不重复加载肖像。
+// Both directions work. A slip can precede its blank, or an empty blank can narrow the pouch to its kind.
+import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { Sprite } from '@egret/engine';
-import { planLinearLayout } from '@egret/engine/layout';
 import { KINDS, KIND_ORDER } from '../sim/kinds.mjs';
-import { blanksOfPage, checkPage, pageFull, placeWord } from '../sim/rules.mjs';
-import { fillDossier } from '../sim/text.mjs';
+import { blanksOfPage, checkPage, pageFull } from '../sim/rules.mjs';
+import { draftEdits, passage, slipPages, tapArea } from './dossier-tools.mjs';
 import { INK, PAPER, VERMILION } from './type.mjs';
-import { FAINT, RULE, at, estimateWidth, hitBox, kids } from './ui.mjs';
+import { RULE, WOOD, at, fitSize, hitBox, kids, shown, touchHeight } from './ui.mjs';
 
-const GAP = '　　　';
+const gold = 0xc4a366;
+const gap = 10;
 
-/**
- * Open the dossier of case `c` over `layer`. `app` gives game, type, kit, sound, lang(), say(key, values), st (the
- * case state), save(), art(id), artInfo(id), picture(spotId), onSealed(pageId), onHint(pageId), onClose().
- */
 export async function openDossier(layer, c, app, startPage) {
-  const { game, type, kit } = app;
+  const { game, type, kit, st } = app;
   const lang = app.lang();
-  const st = app.st;
-  const portrait = game.height > game.width;
+  const zh = lang === 'zh';
+  const portrait = game.screen.height > game.screen.width;
   const scope = game.engine.createScope();
   const root = new Sprite();
   layer.addChild(root);
-  kit.veil(root, 0.4);
-  const W = game.width - 24,
-    H = game.height - 24;
+  kit.veil(root, 0.52);
+  const W = game.screen.width - 24, H = game.screen.height - 24;
+  const touch = touchHeight(game, portrait ? 82 : 54);
+  const compact = touch > 70;
   const panel = kit.panel(root, 12, 12, W, H, { fill: 0xf3ead4 });
   const backdrop = new Sprite();
   panel.addChild(backdrop);
   hitBox(backdrop, 0, 0, W, H);
-  game.onTap(backdrop, () => select(null));
-
-  // Areas: the page on the left (or top), the pouch on the right (or bottom).
-  const page = portrait ? { x: 22, y: 128, w: W - 44, h: Math.round(H * 0.5) } : { x: 26, y: 104, w: 760, h: H - 196 };
-  const pouch = portrait ? { x: 22, y: page.y + page.h + 70, w: W - 44, h: H - (page.y + page.h + 70) - 18 } : { x: 812, y: 104, w: W - 812 - 22, h: H - 122 };
-  const title = type.label(panel, c.title[lang], { size: 32, brush: true });
-  title.x = 26;
-  title.y = 26;
-
-  // Page tabs, laid out in a row by the engine's linear layout planner.
+  game.onTap(backdrop, () => resetChoice());
+  const edits = draftEdits(st, c);
   let current = startPage && c.pages.some((p) => p.id === startPage) ? startPage : (c.pages.find((p) => !st.sealed.includes(p.id)) ?? c.pages[0]).id;
-  const tabs = new Sprite();
-  panel.addChild(tabs);
-  const tabSize = c.pages.map((p) => ({ width: Math.max(96, estimateWidth(p.title[lang], 20) + 40), height: 44 }));
-  const tabPlan = planLinearLayout({ axis: 'horizontal', items: tabSize, gap: 10 });
-  tabs.x = portrait ? 22 : 26 + estimateWidth(c.title[lang], 32) + 34;
-  tabs.y = portrait ? 74 : 30;
-  if (!portrait && tabs.x + tabPlan.width > page.x + page.w + 20) {
-    tabs.x = 26;
-    tabs.y = 66;
-    page.y += 26;
-    page.h -= 26;
-  }
+  const sealed = () => st.sealed.includes(current);
+  const fit = (text, width, size, brush = false) => fitSize(type, text, size, width, brush);
+  const label = (holder, word, x, y, opts) => at(type.label(holder, word, { middle: true, ...opts }), x, y);
+
+  // 页签、案名和工具同栏。竖屏让页签独占一行，长英文标题仍然完整。
+  // A second header row keeps the tabs legible in portrait, including the English case titles.
+  const top = portrait ? 2 * touch + 44 : touch + 34;
+  const page = { x: 36, y: top + 18, w: portrait ? W - 72 : Math.round(W * 0.607) - 18 };
+  const pouch = portrait
+    ? { x: 32, y: H - Math.max(350, touch * 3 + 64, H - 1000), w: W - 64 }
+    : { x: page.x + page.w + 46, y: page.y, w: W - page.x - page.w - 78 };
+  pouch.h = H - pouch.y - 34;
+  page.h = (portrait ? pouch.y - 22 : H - 32) - page.y - touch - 20;
+  const g = backdrop.graphics;
+  g.beginFill(WOOD).drawRect(10, 10, W - 20, top - 10).endFill();
+  g.beginFill(gold).drawRect(10, top - 3, W - 20, 3).endFill();
+  g.beginFill(0xe9ddc1, 0.65).drawRect(pouch.x - 14, pouch.y - 10, pouch.w + 28, pouch.h + 24).endFill();
+  g.beginFill(gold, 0.8);
+  if (portrait) g.drawRect(pouch.x - 14, pouch.y - 10, pouch.w + 28, 2);
+  else g.drawRect(pouch.x - 15, pouch.y - 10, 2, pouch.h + 24);
+  g.endFill();
+  const rowY = 20 + touch / 2;
+  const titleW = portrait ? W - 318 : zh ? 162 : 274;
+  label(panel, c.title[lang], 34, rowY, { size: fit(c.title[lang], titleW, 35, true), brush: true, colour: PAPER });
+  const closeBtn = kit.button(panel, app.say('close'), { x: W - 82, y: rowY, w: 118, h: touch, size: compact ? 28 : 22, dark: true }, close);
+  const hintBtn = kit.button(panel, app.say('hint'), { x: W - 210, y: rowY, w: 118, h: touch, size: compact ? 28 : 22, dark: true }, () => app.onHint(current));
+  const tabsX = portrait ? 24 : titleW + 62;
+  const tabsY = rowY + (portrait ? touch + gap : 0);
+  const available = W - tabsX - (portrait ? 24 : 290) - gap * (c.pages.length - 1);
+  const natural = c.pages.map(p => Math.max(126, Math.ceil(type.measure(p.title[lang], compact ? 26 : 22)) + 60));
+  const total = natural.reduce((a, b) => a + b, 0);
+  let tabX = tabsX;
   const tabButtons = c.pages.map((p, i) => {
-    const pl = tabPlan.placements[i];
-    const b = kit.button(tabs, (st.sealed.includes(p.id) ? '✓ ' : '') + p.title[lang], { x: pl.x + pl.width / 2, y: pl.y + pl.height / 2, w: pl.width, h: pl.height, size: 19, brush: false }, () => show(p.id));
-    return b;
+    const w = Math.floor(natural[i] * Math.min(portrait ? 2 : 1.3, available / total));
+    const text = p.title[lang];
+    const size = fit('✓ ' + text, w - 18, compact ? 26 : 21);
+    const tab = kit.button(panel, text, { x: tabX + w / 2, y: tabsY, w, h: touch, size, brush: false }, () => show(p.id));
+    tabX += w + gap;
+    return tab;
   });
-  const closeBtn = kit.button(panel, app.say('close'), { x: W - 74, y: 46, w: 112, h: 46, size: 22 }, () => close());
-  const hintBtn = kit.button(panel, app.say('hint'), { x: W - 196, y: 46, w: 112, h: 46, size: 22 }, () => app.onHint(current));
+  const active = new Sprite();
+  panel.addChild(active);
+  function updateTabs() {
+    c.pages.forEach((p, i) => {
+      const tab = tabButtons[i];
+      tab.setText((st.sealed.includes(p.id) ? '✓ ' : '') + p.title[lang]);
+      if (current !== p.id) return;
+      active.graphics.clear().beginFill(gold).drawRect(tab.x - tab.buttonWidth / 2, tabsY + touch / 2 + 3, tab.buttonWidth, 5).endFill();
+    });
+  }
 
-  const pageLayer = new Sprite();
-  pageLayer.x = page.x;
-  pageLayer.y = page.y;
+  const pageLayer = at(new Sprite(), page.x, page.y);
   panel.addChild(pageLayer);
-  const foot = new Sprite();
-  foot.x = page.x;
-  foot.y = page.y + page.h + 10;
+  const foot = at(new Sprite(), page.x, page.y + page.h + 20);
   panel.addChild(foot);
-  const checkBtn = kit.button(foot, app.say('check'), { x: 80, y: 26, w: 150, h: 52, primary: true, size: 26 }, () => check());
-  const result = type.label(foot, '', { size: 22, colour: VERMILION, middle: true });
-  result.x = 176;
-  result.y = 26;
+  foot.graphics.beginFill(gold, 0.8).drawRect(0, -10, page.w, 2).endFill();
+  const checkBtn = kit.button(foot, app.say('check'), { x: page.w - 74, y: touch / 2, w: 148, h: touch, primary: true, size: compact ? 30 : 25 }, () => {
+    if (!sealed()) return check();
+    const next = c.pages.find(p => !st.sealed.includes(p.id));
+    if (next) show(next.id);
+  });
+  const undoBtn = kit.button(foot, zh ? '撤销' : 'Undo', { x: page.w - 218, y: touch / 2, w: 118, h: touch, size: compact ? 28 : 22 }, () => {
+    if (edits.undo(current)) afterEdit(null);
+  });
+  const result = label(foot, '', 0, touch / 2, { size: compact ? (zh ? 26 : 22) : 21, colour: WOOD });
+  if (app.semantics) {
+    const status = app.semantics.add({
+      id: 'dossier-result', role: 'status',
+      describe: () => ({ name: result.text(), hidden: !shown(result), bounds: semanticBoundsOf(result) })
+    });
+    result.dropSemantic = () => status.remove();
+  }
+  function refreshActions() {
+    checkBtn.setText(sealed() ? (zh ? '下一页' : 'Next') : app.say('check'));
+    checkBtn.setEnabled(!sealed() || c.pages.some(p => !st.sealed.includes(p.id)));
+    undoBtn.setEnabled(edits.canUndo(current));
+    updateTabs();
+  }
 
-  // ---- the pouch ----
-  const pouchLayer = new Sprite();
-  pouchLayer.x = pouch.x;
-  pouchLayer.y = pouch.y;
+  // Each slip is built once and moved between rows, never recreated on a keystroke or a page turn.
+  const pouchLayer = at(new Sprite(), pouch.x, pouch.y);
   panel.addChild(pouchLayer);
-  const pouchTitle = type.label(pouchLayer, app.say('pouch'), { size: 26, brush: true });
-  pouchTitle.y = -4;
-  const chipsView = new Sprite();
-  chipsView.y = 40;
-  pouchLayer.addChild(chipsView);
-  const chips = new Sprite();
-  chipsView.addChild(chips);
-  chipsView.mask = { x: 0, y: 0, width: pouch.w, height: pouch.h - 40 };
-  let scrollY = 0,
-    chipsHeight = 0;
-  hitBox(chipsView, 0, 0, pouch.w, pouch.h - 40);
-  const scrollTo = (y) => {
-    scrollY = Math.max(Math.min(0, pouch.h - 40 - chipsHeight), Math.min(0, y));
-    chips.y = scrollY;
-  };
-  game.gestures(chipsView, { drag: (d) => scrollTo(scrollY + d.dy) });
-
+  const rowH = touch;
+  const chips = at(new Sprite(), 0, rowH + 14);
+  pouchLayer.addChild(chips);
+  const side = Math.max(touch, 58);
+  const headerSpace = pouch.w - 2 * side - 86;
+  const name = app.say('pouch') + '  ' + st.found.length;
+  const pouchTitle = label(pouchLayer, name, 0, rowH / 2, { size: fit(name, headerSpace, compact ? 30 : 26, true), colour: WOOD, brush: true });
+  const cancel = kit.button(pouchLayer, zh ? '全部' : 'All', { x: side / 2, y: rowH / 2, w: side, h: rowH, size: compact ? 25 : 19 }, () => resetChoice());
+  const kindTitle = label(pouchLayer, '', side + 14, rowH / 2, { size: compact ? 25 : 21 });
+  const prev = kit.button(pouchLayer, '<', { x: pouch.w - 1.5 * side - 76, y: rowH / 2, w: side, h: rowH, size: 28 }, () => turn(-1));
+  const next = kit.button(pouchLayer, '>', { x: pouch.w - side / 2, y: rowH / 2, w: side, h: rowH, size: 28 }, () => turn(1));
+  const counter = label(pouchLayer, '', pouch.w - side - 38, rowH / 2, { size: 21, align: 'center' });
   const dnd = game.dragAndDrop();
-  let selected = null;
-  const chipSprites = new Map();
-  const removers = [];
-  const kindOf = (wordId) => c.words[wordId]?.kind;
-  function select(wordId) {
-    selected = wordId === selected ? null : wordId;
-    for (const [id, s] of chipSprites) s.alpha = !selected || id === selected ? 1 : 0.55;
+  const kindOf = (id) => c.words[id]?.kind;
+  const chipSprites = new Map(), removers = [];
+  let selected = null, wanted = null, sheet = 0, pages = [];
+  let hovered = null;
+  // The drag ghost borrows the slip's styling and can be reused across drags in this session.
+  const ghosts = new Map();
+  for (const kind of KIND_ORDER) {
+    for (const id of st.found.filter(w => kindOf(w) === kind)) {
+      const word = c.words[id][lang];
+      const size = fit(word, pouch.w - 64, compact ? 27 : 21);
+      const s = new Sprite();
+      chips.addChild(s);
+      s.slipWidth = Math.max(rowH, 54 + Math.ceil(type.measure(word, size)));
+      s.slipHeight = rowH;
+      const colour = KINDS[kind].colour;
+      const swatch = zh ? 34 : 8;
+      s.graphics.beginFill(PAPER).drawRect(0, 0, s.slipWidth, rowH).endFill();
+      s.graphics.beginFill(colour).drawRect(0, 0, swatch, rowH).endFill();
+      s.graphics.lineStyle(1.5, colour, 0.7).drawRect(0, 0, s.slipWidth, rowH).lineStyle(0, 0, 0);
+      if (zh) label(s, KINDS[kind].zh, swatch / 2, rowH / 2, { size: compact ? 22 : 18, colour: PAPER, align: 'center', brush: true });
+      label(s, word, (s.slipWidth + swatch) / 2, rowH / 2, { size, align: 'center', locale: lang });
+      chipSprites.set(id, s);
+      semantic(s, 'slip-' + id, word, () => choose(id));
+      game.onTap(s, () => choose(id));
+      removers.push(dnd.source(s, { data: () => id, ghost: () => {
+        if (!ghosts.has(id)) ghosts.set(id, kit.slip(null, c.words[id], lang, { size: 19, hot: true }));
+        return ghosts.get(id);
+      } }));
+    }
+  }
+  const empty = type.paragraph(scope, { text: app.say('pouchEmpty'), width: pouch.w - 16, size: compact ? 26 : 21, locale: lang, colour: RULE });
+  chips.addChild(empty.holder);
+  function layoutSlips() {
+    const items = [...chipSprites].filter(([id]) => !wanted || kindOf(id) === wanted.kind).map(([id, s]) => ({ id, w: s.slipWidth }));
+    pages = slipPages(items, pouch.w, pouch.h - rowH - 14, rowH, gap);
+    sheet = Math.max(0, Math.min(pages.length - 1, sheet));
+    for (const [id, s] of chipSprites) {
+      s.visible = false;
+      s.alpha = !selected || id === selected ? 1 : 0.52;
+    }
+    for (const { id, x, y } of pages[sheet]) at(chipSprites.get(id), x, y).visible = true;
+    empty.holder.visible = !items.length;
+    cancel.visible = kindTitle.visible = !!wanted;
+    pouchTitle.visible = !wanted;
+    if (wanted) {
+      const title = KINDS[wanted.kind].name[lang] + '  ' + items.length;
+      kindTitle.visible = pages.length < 2 || type.measure(title, compact ? 25 : 21) <= headerSpace - side - 14;
+      kindTitle.setText(title);
+      kindTitle.setColour(KINDS[wanted.kind].colour);
+    }
+    counter.visible = prev.visible = next.visible = pages.length > 1;
+    counter.setText((sheet + 1) + ' / ' + pages.length);
+    prev.setEnabled(sheet > 0);
+    next.setEnabled(sheet + 1 < pages.length);
+  }
+  function turn(step) {
+    sheet += step;
+    selected = null;
+    layoutSlips();
+    paintTargets();
+    refreshFocus(true);
+  }
+  function resetChoice() {
+    selected = wanted = null;
+    layoutSlips();
+    paintTargets();
+    refreshFocus();
+  }
+  function choose(id) {
+    if (sealed()) return;
+    app.dismissLesson?.();
+    if (wanted) return put(wanted, id);
+    selected = selected === id ? null : id;
+    for (const [key, s] of chipSprites) s.alpha = !selected || key === selected ? 1 : 0.52;
     paintTargets();
   }
-  function buildPouch() {
-    for (const ch of kids(chips)) type.discard(ch);
-    chipSprites.clear();
-    let y = 0;
-    const found = st.found;
-    if (!found.length) {
-      const empty = type.label(chips, app.say('pouchEmpty'), { size: 18, colour: FAINT });
-      empty.y = 4;
-      chipsHeight = 40;
-      return;
-    }
-    for (const kind of KIND_ORDER) {
-      const words = found.filter((w) => kindOf(w) === kind);
-      if (!words.length) continue;
-      const head = type.label(chips, KINDS[kind].name[lang], { size: 18, colour: KINDS[kind].colour, brush: true });
-      head.y = y;
-      y += 30;
-      // Flow the slips into rows, each row placed by the linear layout planner.
-      const slips = words.map((w) => kit.slip(null, c.words[w], lang, { size: 19 }));
-      let row = [],
-        rowW = 0;
-      const flush = () => {
-        if (!row.length) return;
-        const plan = planLinearLayout({ axis: 'horizontal', items: row.map((s) => ({ width: s.slipWidth, height: s.slipHeight })), gap: 8 });
-        row.forEach((s, i) => {
-          chips.addChild(s);
-          s.x = plan.placements[i].x;
-          s.y = y + plan.placements[i].y;
-        });
-        y += plan.height + 8;
-        row = [];
-        rowW = 0;
-      };
-      slips.forEach((s, i) => {
-        if (rowW + s.slipWidth > pouch.w && row.length) flush();
-        row.push(s);
-        rowW += s.slipWidth + 8;
-        const wordId = words[i];
-        chipSprites.set(wordId, s);
-        game.onTap(s, () => select(wordId));
-        removers.push(dnd.source(s, { data: () => wordId, ghost: () => kit.slip(null, c.words[wordId], lang, { size: 19, hot: true }) }));
-      });
-      flush();
-      y += 6;
-    }
-    chipsHeight = y;
-  }
 
-  // ---- the page ----
-  let targets = [];
-  const targetSprites = [];
-  const targetRemovers = [];
   const targetsLayer = new Sprite();
   const decor = new Sprite();
-  let sealSprite = null;
-  // Renders run one after another, so a second change while one is laying out waits for it.
+  const targets = [], targetSprites = [], targetRemovers = [];
+  const progress = label(pageLayer, '', page.w, 20, { size: compact ? 25 : 21, align: 'right', colour: WOOD });
+  const content = at(new Sprite(), 0, 64);
+  pageLayer.addChild(content);
+  pageLayer.addChild(decor);
+  pageLayer.addChild(targetsLayer);
+  pageLayer.graphics.beginFill(gold, 0.6).drawRect(0, 46, page.w, 1).endFill();
+  pageLayer.graphics.beginFill(VERMILION).drawRect(0, 5, 6, 30).endFill();
+  let heading, sealSprite, docNode, visiblePage;
+  let closed = false;
   let rendering = Promise.resolve();
   const render = () => (rendering = rendering.then(renderNow, renderNow));
   async function renderNow() {
-    for (const r of removers.splice(0)) r?.();
+    if (closed) return;
     clearTargets();
-    for (const ch of kids(pageLayer)) if (ch !== decor && ch !== targetsLayer) type.discard(ch);
-    targets = [];
-    const p = c.pages.find((x) => x.id === current);
-    const filled = st.place[p.id] ?? {};
-    const sealed = st.sealed.includes(p.id);
-    const pageTitle = type.label(pageLayer, p.title[lang], { size: 26, brush: true, colour: INK });
-    pageTitle.y = 0;
-    pageLayer.addChild(decor);
-    decor.graphics.clear();
-    pageLayer.addChild(targetsLayer);
-    if (p.names) await renderNames(p, filled, sealed);
-    else await renderText(p, filled, sealed);
-    sealSprite = sealed ? kit.seal(pageLayer, page.w - 70, page.h - 70, 92, '核实') : null;
-    checkBtn.setEnabled(!sealed);
-    result.setText(sealed ? app.say('pageSealed') : '');
-    buildPouch();
-    scrollTo(scrollY);
+    const p = c.pages.find(x => x.id === current);
+    const values = st.place[p.id] ?? {};
+    const blanks = blanksOfPage(c, p.id);
+    const n = blanks.filter(b => values[b.id]).length;
+    progress.setText((zh ? '已填 ' : 'Filled ') + n + ' / ' + blanks.length);
+    if (visiblePage !== current) {
+      visiblePage = current;
+      if (heading) type.discard(heading);
+      if (sealSprite) type.discard(sealSprite);
+      sealSprite = null;
+      for (const ch of kids(content)) type.discard(ch);
+      docNode = null;
+      heading = label(pageLayer, p.title[lang], 20, 20, { size: fit(p.title[lang], page.w - 216, 30, true), brush: true });
+    }
+    if (p.names) await renderNames(p, values);
+    else await renderText(p, values, blanks);
+    if (closed || current !== p.id) return;
+    if (sealed() && !sealSprite) sealSprite = kit.seal(pageLayer, page.w - 164, 20, 46, '核实');
+    refreshActions();
+    layoutSlips();
     buildTargets();
     refreshFocus();
+    result.setText(sealed() ? app.say('pageSealed') : '');
+    paintTargets();
   }
-  async function renderText(p, filled, sealed) {
-    const doc = fillDossier(p.text[lang], filled, c.words, lang, GAP);
-    const blanks = blanksOfPage(c, p.id);
-    const size = portrait ? 25 : lang === 'zh' ? 29 : 25;
-    const runs = doc.blanks.map((b) => ({ start: b.start, end: b.end, fillColor: KINDS[blanks.find((x) => x.id === b.id).kind].colour }));
-    const para = type.paragraph(scope, { text: doc.plain, width: page.w - 20, size, lineHeight: Math.round(size * 1.85), runs, locale: lang });
-    para.holder.y = 52;
-    pageLayer.addChild(para.holder);
-    pageLayer.addChild(decor);
-    pageLayer.addChild(targetsLayer);
-    await para.ready;
-    const geo = para.geometry();
+
+  async function renderText(p, filled, blanks) {
+    const doc = passage(p.text[lang], filled, c.words, lang, blanks);
+    const kinds = new Map(blanks.map(b => [b.id, b.kind]));
+    const runs = doc.blanks.map(b => ({ start: b.start, end: b.end, fillColor: KINDS[kinds.get(b.id)].colour }));
+    let size = zh ? (compact ? 32 : 29) : 26;
+    let lineHeight;
+    for (;;) {
+      lineHeight = Math.round(size * (zh ? 1.84 : 1.6));
+      const opts = { text: doc.plain, width: page.w - 10, size, lineHeight, runs, locale: lang };
+      let metrics;
+      if (docNode) metrics = await docNode.set(opts);
+      else {
+        docNode = type.paragraph(scope, opts);
+        content.addChild(docNode.holder);
+        metrics = await docNode.ready;
+      }
+      if (closed || p.id !== current || !metrics) return;
+      if (metrics.height <= page.h - content.y || size <= 18) break;
+      size -= 2;
+    }
+    const geo = docNode.geometry();
     for (const b of doc.blanks) {
-      const kind = blanks.find((x) => x.id === b.id).kind;
-      const rects = geo.getSelectionRects(b.start, b.end);
+      const rects = geo.getSelectionRects(b.start, b.end)
+        .filter(r => r.right > r.left)
+        .map(r => ({ x: r.left, y: r.top + content.y, w: r.right - r.left, h: r.bottom - r.top }));
       if (!rects.length) continue;
-      const r = rects[0];
-      const box = { x: r.left, y: r.top + 52, w: Math.max(48, rects.reduce((m, q) => Math.max(m, q.right), 0) - r.left), h: r.bottom - r.top };
-      if (rects.length > 1) box.w = r.right - r.left;
-      targets.push({ blank: b.id, kind, word: b.word, box, rects: rects.map((q) => ({ x: q.left, y: q.top + 52, w: q.right - q.left, h: q.bottom - q.top })), sealed, pageId: p.id });
+      const box = rects.reduce((a, r) => a.w >= r.w ? a : r);
+      targets.push({ blank: b.id, kind: kinds.get(b.id), word: b.word, box, rects, pageId: p.id });
     }
   }
-  async function renderNames(p, filled, sealed) {
+  async function renderNames(p, filled) {
     const n = p.portraits.length;
-    const perRow = portrait ? 3 : Math.min(5, n);
-    const cellW = Math.floor((page.w - 10) / perRow),
-      picH = portrait ? 150 : 200;
-    await Promise.all(
-      p.portraits.map(async (pt, i) => {
-        const col = i % perRow,
-          row = Math.floor(i / perRow);
-        const cell = new Sprite();
-        cell.x = col * cellW;
-        cell.y = 52 + row * (picH + 90);
-        pageLayer.addChild(cell);
-        const w = cellW - 14;
-        cell.graphics.beginFill(0xe7dcc2, 1).drawRect(0, 0, w, picH).endFill();
-        cell.graphics.lineStyle(1, RULE, 0.7).drawRect(0, 0, w, picH);
-        cell.graphics.lineStyle(0, 0, 0);
-        const id = app.picture(pt.id);
-        const info = id && app.artInfo(id);
-        if (info) {
-          // Head and shoulders: the figure scaled to the cell's width, clipped to its top.
-          const holder = new Sprite();
-          cell.addChild(holder);
-          holder.mask = { x: 0, y: 0, width: w, height: picH };
-          const s = (w * 1.25) / info.w;
-          await app.pictures.image(app.art(id), { layer: holder, x: w / 2, y: (info.h * s) / 2 + 6, width: info.w * s, height: info.h * s });
-        }
-        targets.push({ blank: pt.id, kind: 'person', word: filled[pt.id] ?? null, box: { x: cell.x, y: cell.y + picH + 8, w, h: 46 }, sealed, pageId: p.id, plate: true });
-      })
-    );
+    const perRow = portrait ? (n === 4 ? 2 : 3) : n;
+    const rows = Math.ceil(n / perRow);
+    const cellW = Math.floor((page.w + gap) / perRow);
+    const w = cellW - gap;
+    const rowH = Math.floor((page.h - content.y + gap) / rows);
+    const picH = Math.min(Math.round(w * 1.46), rowH - touch - 20);
+    const loads = [];
+    p.portraits.forEach((pt, i) => {
+      const x = (i % perRow) * cellW, y = Math.floor(i / perRow) * rowH;
+      const box = { x, y: y + picH + 8 + content.y, w, h: touch };
+      targets.push({ blank: pt.id, kind: 'person', word: filled[pt.id] ?? null, box, rects: [box], pageId: p.id, plate: true, hit: { ox: 0, oy: -picH - 8, w, h: picH + 8 + touch } });
+      if (content.numChildren > i) return;
+      const cell = at(new Sprite(), x, y);
+      content.addChild(cell);
+      cell.graphics.beginFill(0xe7dcc2).drawRect(0, 0, w, picH).endFill();
+      cell.graphics.lineStyle(1, RULE, 0.7).drawRect(0, 0, w, picH);
+      const id = app.picture(pt.id);
+      const info = id && app.artInfo(id);
+      if (!info) return;
+      const holder = new Sprite();
+      cell.addChild(holder);
+      holder.mask = { x: 0, y: 0, width: w, height: picH };
+      const s = Math.min(w * 1.25, picH * 1.5) / info.w;
+      loads.push(app.pictures.image(app.art(id), { layer: holder, x: w / 2, y: (info.h * s) / 2 + 6, width: info.w * s, height: info.h * s, scope }));
+    });
+    await Promise.all(loads);
   }
+
   function clearTargets() {
     for (const remove of targetRemovers.splice(0)) remove();
-    for (const sprite of targetSprites.splice(0)) type.discard(sprite);
+    for (const sprite of kids(targetsLayer)) type.discard(sprite);
+    targetSprites.length = targets.length = 0;
+    hovered = null;
+    decor.graphics.clear();
   }
   function paintTargets() {
     const g = decor.graphics;
     g.clear();
     for (const t of targets) {
       const colour = KINDS[t.kind].colour;
-      const want = selected && kindOf(selected) === t.kind && !t.sealed;
-      for (const r of t.plate ? [t.box] : t.rects) {
-        g.beginFill(colour, t.word ? 0.08 : want ? 0.3 : 0.16).drawRect(r.x - 2, r.y + 2, r.w + 4, r.h - 2).endFill();
-        g.beginFill(colour, 1).drawRect(r.x - 2, r.y + r.h - 3, r.w + 4, 3).endFill();
+      const hot = wanted === t || hovered === t;
+      const want = !sealed() && (hot || (selected && kindOf(selected) === t.kind));
+      for (const r of t.rects) {
+        g.beginFill(colour, want ? 0.23 : t.word ? 0.06 : 0.12).drawRect(r.x, r.y, r.w, r.h).endFill();
+        g.beginFill(colour, want ? 1 : 0.78).drawRect(r.x, r.y + r.h - 3, r.w, 3).endFill();
+        if (hot) g.lineStyle(3, colour, 1).drawRect(r.x, r.y, r.w, r.h).lineStyle(0, 0, 0);
+      }
+    }
+    if (sealed()) return;
+    result.setColour(wanted || selected || pageFull(st, c, current) ? VERMILION : WOOD);
+    if (wanted) result.setText(zh ? '点词签填入 · 再点空位取消' : 'Pick a slip or tap again');
+    else if (selected) result.setText(zh ? '点同色空位 · 再点词签取消' : 'Pick a matching blank');
+    else if (pageFull(st, c, current)) result.setText(zh ? '已填满，可以核验' : 'Ready to check');
+    else result.setText(zh ? '点空位选词 · 点已填处清空' : 'Tap a blank to filter slips');
+  }
+
+  // If a word wraps onto two lines, each line gets its own drop target. A union of their bounds
+  // would also catch the unrelated words at the middle of the paragraph.
+  function buildTargets() {
+    const rects = targets.flatMap(t => t.rects);
+    for (const t of targets) {
+      for (const r of t.rects) {
+        const sprite = at(new Sprite(), r.x, r.y);
+        targetsLayer.addChild(sprite);
+        const hit = t.plate ? t.hit : tapArea(r, rects, page, touch);
+        if (r === t.box) t.hit = hit;
+        hitBox(sprite, hit.ox, hit.oy, hit.w, hit.h);
+        if (t.plate) {
+          const text = t.word ? c.words[t.word][lang] : KINDS.person[lang];
+          label(sprite, text, r.w / 2, r.h / 2, { size: fit(text, r.w - 8, compact ? 28 : 22), colour: t.word ? INK : KINDS.person.colour, align: 'center' });
+        }
+        if (r === t.box) {
+          targetSprites.push(sprite);
+          const word = t.word ? c.words[t.word][lang] : KINDS[t.kind].name[lang];
+          semantic(sprite, 'slot-' + t.blank, (targetSprites.length + '. ' + word), () => tapTarget(t));
+        }
+        if (sealed()) continue;
+        game.onTap(sprite, () => tapTarget(t));
+        targetRemovers.push(dnd.target(sprite, {
+          accepts: id => !sealed() && kindOf(id) === t.kind,
+          drop: id => put(t, id),
+          hover: (_, inside) => {
+            hovered = inside ? t : null;
+            paintTargets();
+          }
+        }));
       }
     }
   }
-  function buildTargets() {
-    paintTargets();
-    for (const t of targets) {
-      const colour = KINDS[t.kind].colour;
-      const sprite = at(new Sprite(), t.box.x, t.box.y);
-      targetsLayer.addChild(sprite);
-      const regions = !t.plate && t.rects.length > 1 ? t.rects : [t.box];
-      for (const r of regions) hitBox(sprite, r.x - t.box.x - 4, r.y - t.box.y, r.w + 8, r.h);
-      targetSprites.push(sprite);
-      if (t.plate) {
-        const words = t.word ? c.words[t.word][lang] : KINDS.person[lang];
-        at(type.label(sprite, words, { size: 21, colour: t.word ? colour : FAINT, align: 'center', middle: true, brush: !t.word }), t.box.w / 2, t.box.h / 2);
-      } else if (!t.word) {
-        at(type.label(sprite, KINDS[t.kind].zh, { size: 17, colour, align: 'center', middle: true, brush: true }), t.box.w / 2, t.box.h / 2 + 2);
-      }
-      if (t.sealed) continue;
-      game.onTap(sprite, () => tapTarget(t));
-      targetRemovers.push(dnd.target(sprite, {
-        accepts: (wordId) => !t.sealed && kindOf(wordId) === t.kind,
-        drop: (wordId) => put(t, wordId),
-        hover: (_, inside) => (sprite.alpha = inside ? 0.6 : 1)
-      }));
-    }
+  function semantic(sprite, key, name, activate) {
+    if (!app.semantics) return;
+    const entry = app.semantics.add({
+      id: 'dossier-' + key, role: 'button', onActivate: activate,
+      describe: () => ({ name, hidden: !shown(sprite), disabled: sealed(), bounds: semanticBoundsOf(sprite) })
+    });
+    sprite.dropSemantic = () => entry.remove();
   }
   function tapTarget(t) {
-    if (t.sealed) return;
-    if (selected && kindOf(selected) === t.kind) put(t, selected);
-    else if (t.word) put(t, null);
-    else kit.toast(st.found.some((w) => kindOf(w) === t.kind) ? app.say('pickWord') : app.say('noWordOfKind'));
+    if (sealed() || t.pageId !== current) return;
+    app.dismissLesson?.();
+    if (selected && kindOf(selected) === t.kind) return put(t, selected);
+    if (t.word && !selected) return put(t, null);
+    if (wanted === t) return resetChoice();
+    if (!st.found.some(w => kindOf(w) === t.kind)) {
+      kit.toast(app.say('noWordOfKind'));
+      return;
+    }
+    selected = null;
+    wanted = t;
+    sheet = 0;
+    layoutSlips();
+    paintTargets();
+    refreshFocus(true);
+  }
+  function afterEdit(id) {
+    app.sound?.play(id ? 'place' : 'paper');
+    app.save();
+    selected = wanted = null;
+    void render();
   }
   function put(t, wordId) {
-    if (!placeWord(st, c, t.pageId, t.blank, wordId)) return false;
-    app.sound?.play(wordId ? 'place' : 'paper');
-    app.save();
-    selected = null;
-    result.setText('');
-    void render();
+    if (closed || current !== t.pageId || !edits.put(current, t.blank, wordId)) return false;
+    afterEdit(wordId);
     return true;
   }
   function check() {
+    if (closed || sealed()) return;
+    app.dismissLesson?.();
     const r = checkPage(st, c, current);
     app.save();
     if (r.result === 'incomplete') {
@@ -309,54 +413,84 @@ export async function openDossier(layer, c, app, startPage) {
     }
     if (r.result === 'sealed') {
       app.sound?.play('right');
-      kit.stamp(pageLayer, page.w - 70, page.h - 70, 92, '核实');
+      resetChoice();
+      refreshActions();
+      sealSprite = kit.stamp(pageLayer, page.w - 164, 20, 46, '核实');
+      result.setColour(VERMILION);
       result.setText(app.say('sealed'));
-      tabButtons[c.pages.findIndex((p) => p.id === current)].setText('✓ ' + c.pages.find((p) => p.id === current).title[lang]);
-      checkBtn.setEnabled(false);
-      for (const t of targets) t.sealed = true;
-      paintTargets();
       game.after(game.reducedMotion ? 0.3 : 1.2, app.onSealed);
       return;
     }
     app.sound?.play(r.result === 'near' ? 'near' : 'wrong');
+    result.setColour(VERMILION);
     result.setText(app.say(r.result));
     app.onChecked?.(r.result);
     if (!game.reducedMotion) game.shake(3, 0.2);
   }
   function show(pageId) {
+    if (closed || current === pageId || !c.pages.some(p => p.id === pageId)) return;
+    app.dismissLesson?.();
     current = pageId;
-    selected = null;
+    selected = wanted = null;
+    sheet = 0;
     app.sound?.play('paper');
     void render();
   }
 
-  // Keyboard and gamepad: tabs, blanks, the check button, the slips, close.
+  // When a blank is picked first, the matching slips become the first keyboard stops.
   let focusList = [];
-  function refreshFocus() {
+  function refreshFocus(slipsFirst = false) {
+    const slips = sealed() ? [] : pages[sheet].map(({ id }) => {
+      const sprite = chipSprites.get(id);
+      return { sprite, ox: 0, oy: 0, w: sprite.slipWidth, h: sprite.slipHeight, activate: () => choose(id) };
+    });
+    const fields = sealed() ? [] : targets.map((t, i) => ({
+      sprite: targetSprites[i], ...t.hit, activate: () => tapTarget(t)
+    }));
     focusList = [
-      ...tabButtons.map((b) => b.focusRecord),
-      ...targets.map((t, i) => ({ sprite: targetSprites[i] ?? pageLayer, ox: -4, oy: 0, w: t.box.w + 8, h: t.box.h, activate: () => tapTarget(t) })),
-      checkBtn.focusRecord,
-      ...[...chipSprites.entries()].map(([wordId, s]) => ({
-        sprite: s, ox: 0, oy: 0, w: s.slipWidth, h: s.slipHeight, activate: () => select(wordId),
-        onFocus() {
-          const top = s.y + scrollY, height = pouch.h - 40;
-          if (top < 0) scrollTo(-s.y);
-          else if (top + s.slipHeight > height) scrollTo(height - s.y - s.slipHeight);
-        }
-      })),
-      hintBtn.focusRecord,
-      closeBtn.focusRecord
+      ...(slipsFirst ? slips : []),
+      ...tabButtons.map(b => b.focusRecord), ...fields, checkBtn.focusRecord,
+      ...(edits.canUndo(current) ? [undoBtn.focusRecord] : []),
+      ...(wanted ? [cancel.focusRecord] : []),
+      ...(!slipsFirst ? slips : []),
+      ...(sheet > 0 ? [prev.focusRecord] : []),
+      ...(sheet < pages.length - 1 ? [next.focusRecord] : []),
+      hintBtn.focusRecord, closeBtn.focusRecord
     ];
+    if (!slipsFirst) {
+      // Continue with the next open field in reading order, then the seal, even on a gamepad.
+      const first = fields[targets.findIndex(t => !t.word)] ?? checkBtn.focusRecord;
+      const at = focusList.indexOf(first);
+      if (at > 0) focusList.push(...focusList.splice(0, at));
+    }
     app.onFocus?.(focusList);
   }
 
-  let closed = false;
+  // A third-level question stays over the open dossier until the reader dismisses it.
+  let question;
+  async function showHint(text) {
+    if (closed) return;
+    if (question) type.discard(question);
+    const strip = question = new Sprite();
+    panel.addChild(strip);
+    const w = Math.min(900, W - 64);
+    const answer = type.paragraph(scope, { text, width: w - 48, size: compact ? 26 : 22, locale: lang });
+    const metrics = await answer.ready;
+    if (closed || question !== strip || !metrics) return;
+    const h = metrics.height + 42;
+    at(strip, (W - w) / 2, top + 12);
+    const box = kit.panel(strip, 0, 0, w, h);
+    box.addChild(at(answer.holder, 24, 22));
+    hitBox(strip, 0, 0, w, h);
+    game.onTap(strip, () => type.discard(strip));
+    game.after(9, () => { if (!closed && question === strip) type.discard(strip); });
+  }
   function close() {
     if (closed) return;
     closed = true;
     for (const r of removers.splice(0)) r?.();
     clearTargets();
+    for (const sprite of ghosts.values()) type.discard(sprite);
     type.discard(root);
     scope.dispose();
     app.onClose?.();
@@ -367,6 +501,8 @@ export async function openDossier(layer, c, app, startPage) {
   return {
     close,
     show,
+    showHint,
+    lessonArea: { x: 12 + page.x, y: 12 + page.y, w: page.w, h: page.h },
     get page() {
       return current;
     },

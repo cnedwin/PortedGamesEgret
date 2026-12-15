@@ -7,9 +7,9 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 ## 测量环境 · Where it was measured
 
-- 日期 · Date: 2026-11-25
-- 浏览器 · Browser: 无头 Chromium 153.0.8010.12，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
-- 机器 · Machine: Linux 容器 · a Linux container, linux x64, Node v22.23.4
+- 日期 · Date: 2026-12-15
+- 浏览器 · Browser: 无头 Chromium 159.0.8154.59，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
+- 机器 · Machine: Windows PC · win32 x64, Node v24.24.0
 - 首屏一项的限速 · Start-up throttling: 下行 10 Mbps、上行 5 Mbps、往返 40 ms，CPU 降速 ×4 · down 10 Mbps, up 5 Mbps, 40 ms round trip, CPU slowed ×4
 - 帧时间是软件渲染下的数字，只说明无头环境里的情况，不代表真机 · Frame times are from software rendering and say nothing of real devices.
 
@@ -20,16 +20,16 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 5 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 16.8 ms over 241 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 4.3 ms over 961 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
-| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 不达标 · fail | 13.9 s to the first playable screen, 2.7 MB |
+| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 2.9 s to the first playable screen, 3.6 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
 | I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
 | I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
 | I3 | 长英文不溢出 · Long English does not overflow | 自动 · automatic | 达标 · pass | no page text cut off at 390 px in English |
-| A1 | 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows | 自动 · automatic | 达标 · pass | Tab → "The Inquest Scrolls" (focus drawn by the game) |
+| A1 | 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows | 自动 · automatic | 达标 · pass | Tab → "洗冤笔录" (focus drawn by the game) |
 | A1m | 只用键盘走完主流程 · The whole game by keyboard alone | 人工 · by hand | 未运行 · not run |  |
-| A2 | 读屏读出主要按钮 · A screen reader names the main buttons | 自动 · automatic | 达标 · pass | 5 named controls, e.g. button "Begin", button "Cases", button "Settings" |
+| A2 | 读屏读出主要按钮 · A screen reader names the main buttons | 自动 · automatic | 达标 · pass | 5 named controls, e.g. button "开卷", button "卷目", button "设置" |
 | A3 | 尊重 prefers-reduced-motion · prefers-reduced-motion is honoured | 自动 · automatic | 达标 · pass | the code reads prefers-reduced-motion or offers a setting |
 | S1 | 存档损坏不崩溃 · A broken save does not crash | 自动 · automatic | 达标 · pass | unreadable text; started without an uncaught error (keys: inquest-scrolls) |
 | S2 | 存档版本不匹配不崩溃 · A save of another version does not crash | 自动 · automatic | 达标 · pass | a save from a newer version; started without an uncaught error (keys: inquest-scrolls) |
@@ -40,9 +40,16 @@ this file; items by hand or on a device are marked not run until someone runs th
 | E3 | 切到后台再回来不出错 · Hidden and shown again without errors | 自动 · automatic | 达标 · pass | no errors; the game or the engine loop watches visibility |
 | E4 | 切回后声音和计时正常 · Sound and timers right after coming back | 真机 · device | 未运行 · not run |  |
 
-自动项不达标 · Automatic items failing: L1。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
+自动项不达标 · Automatic items failing: 无 · none。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
 
 ## 人工与真机结果 · By hand and on devices
+
+### 2026-12-16 雨夜重勘 · Rainy-night investigation
+
+- 引擎 `8335e0d4`。41 项 Node 测试、53 项 Chromium 验收通过。中英文六案由规则测试覆盖。逐张检查后更新两张基线，开卷改用雨夜县衙，卷宗重排行文、空格与词签。 · Egret `8335e0d4`. All 41 Node tests and 53 Chromium checks passed. Rule tests cover all six cases in both languages. The two reviewed baselines reflect the new rain-lit county office and revised page, blank and slip layouts.
+- 同一台 PC 的限速检查中，首屏 L1 从 12.5 秒降至 2.9 秒。先让开卷和查案可操作，后台准备长文排版，再打包模块并并行预取首屏。L1 按仓库工具计时。另从导航开始计时，打包前后约为 7.8 秒和 4.2 秒。以上均为本机测试，不代表公网或手机。 · On the same throttled PC the repository L1 reading fell from 12.5 to 2.9 s after deferring typesetting, bundling modules and preloading the opening art. A separate navigation-start measurement was about 7.8 s before bundling and 4.2 s after. Neither is a public-network or handset timing.
+- Windows Chrome 159（1280×720）和 Galaxy Z Fold7（Android 17，Chrome 158，411×960）用浏览器调试协议发送鼠标、触点和文本。各自从空档进入首案，摘取八签、对勘、转屏或改窗口再恢复、写笔录、刷新续读、撤销填词、核验两页并进入次案。折叠屏在 960×411 横屏复查对勘，收键盘时的合上失败从 6 次中 1 次降至 6 次中 0 次。 · Windows Chrome 159 and a physical Galaxy Z Fold7 used browser-driven pointer, touch and text input. Each fresh run collected eight slips, compared evidence, resized or rotated and returned, saved and reloaded notes, undid an entry, sealed both pages and reached case two. Fold7 compared evidence at 960×411. Closing notes during keyboard dismissal failed once in six trials before the fix and zero times in six afterwards.
+- 本轮未在真机逐案通关后五案，未测真人输入法组字、读屏、微信、Safari、Firefox 或手机帧率。以下为历次记录。 · Later cases on hardware, manual IME composition, assistive software, WeChat, Safari, Firefox and mobile frame timing were not retested. Earlier measurements follow.
 
 - A1m：部分覆盖。`test/accept.mjs` 在无头 Chromium 里用 Enter 从标题走到进案，用 J、N、H、Esc 打开卷宗、笔录、提示和返回；填空那一段脚本用的是鼠标拖放和测试接口，没有只用键盘完整走一遍，也没有由人另做。证物、空位、词签、按钮都在 Tab 焦点列表里（焦点框由游戏画出）。 · Partly covered: Enter, J, N, H and Esc in the acceptance walk; the filling was done by mouse and test hooks, not by keyboard alone, and not by a person.
 - S4：同一脚本把存档改坏后重开，游戏记下坏档、另存并重新开始（标题上方的提示文字由代码显示，截图没有逐字核对）。 · The walk breaks the save; the game notes it, sets it aside and starts again (the notice on the title was not checked word by word).

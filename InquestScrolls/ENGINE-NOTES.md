@@ -1,8 +1,8 @@
 # 引擎笔记 · Engine notes
 
-做洗冤笔录时发现的新白鹭引擎（提交 `f0f2e01`，副本已升到 `95897d7`）的缺口与建议，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。凡是引擎做不到的，游戏都换了一个用引擎现有部件的做法，没有绕过引擎自己去画。
+做洗冤笔录时发现的新白鹭引擎（提交 `f0f2e01`，副本已升到 `8335e0d4`）的缺口与建议，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。凡是引擎做不到的，游戏都换了一个用引擎现有部件的做法，没有绕过引擎自己去画。
 
-The gaps found in the new Egret engine (commit `f0f2e01`; the copy is now at `95897d7`) while making The Inquest Scrolls, and suggestions, written as
+The gaps found in the new Egret engine (commit `f0f2e01`; the copy is now at `8335e0d4`) while making The Inquest Scrolls, and suggestions, written as
 in part 3 of docs/GAME-STANDARD.md. Wherever the engine could not do something, the game found another way with the
 engine's own parts instead of drawing around it.
 
@@ -10,7 +10,7 @@ engine's own parts instead of drawing around it.
 <!-- engine-note: {"id": "InquestScrolls#1", "status": "partly", "topic": "vertical-text", "workaround": ["src/view/screens.mjs"]} -->
 
 - 现象：`createParagraph` 的请求只有 `direction: 'ltr' | 'rtl'`，没有竖排（`writing-mode: vertical-rl` 那样的从上到下、从右到左）。宋代题材的标题、卷宗、印文本该竖写。 · What happens: a paragraph request has only `direction: 'ltr' | 'rtl'`; there is no vertical writing, which titles and documents of a Song setting call for.
-- 绕过办法：标题“洗冤笔录”用一个只有一字宽的段落，让排版每行只放一个字，看上去是竖写（`src/view/screens.mjs` 的 `titleScreen`）；卷宗正文保持横排。这个做法只适用于不断行的短标题，标点和西文都不会旋转。 · Workaround: the title is a paragraph one character wide, so each line holds one character; the dossier stays horizontal. It works only for short titles: punctuation and Latin letters are not turned.
+- 绕过办法：横屏标题“洗冤笔录”按字排布四个书法标签，按字调整阴影和字距（`src/view/screens.mjs` 的 `titleScreen`）；卷宗正文保持横排。这个做法只适用于不断行的短标题，标点和西文都不会旋转。 · Workaround: the wide title stacks four brush labels with individual spacing and shadows; the dossier stays horizontal. It works only for short titles: punctuation and Latin letters are not turned.
 - 建议：段落请求加竖排方向（CanvasKit 的 SkParagraph 目前不排竖排，需要引擎自己按列排字并提供列的文字几何），至少给出“每列一字、标点转向”的简化版。 · Suggestion: a vertical direction for paragraphs, with column geometry; even a simple one-character-per-row mode with turned punctuation would serve titles.
 - 状态：部分解决（引擎 #478，`acf5739`）：`play` 的 `game.text` 有了 `{ vertical }`，标题和题字能竖排；段落本身仍不能竖排。 · Partly resolved (engine #478, `acf5739`): `game.text` of `play` takes `{ vertical }` for titles and seals; paragraphs themselves still cannot be set vertically.
 

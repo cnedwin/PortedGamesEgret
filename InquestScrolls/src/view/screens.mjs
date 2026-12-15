@@ -3,30 +3,31 @@
 // The pages outside the cases: the title, the prologue, the list of cases, each case's report before and its closing
 // after, the end, settings and help. Each is built from sprites in `layer` and returns its list of keyboard stops,
 // with one arrangement for a wide screen and one for a tall one.
+import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { Sprite } from '@egret/engine';
 import { planLinearLayout } from '@egret/engine/layout';
 import { CASES, PROLOGUE, SCROLLS, caseById } from '../sim/cases/index.mjs';
-import { summary } from '../sim/rules.mjs';
+import { currentCase, summary } from '../sim/rules.mjs';
 import { INK, PAPER, VERMILION } from './type.mjs';
-import { FAINT, RULE, WOOD, at, hitBox } from './ui.mjs';
+import { FAINT, RULE, WOOD, at, fitSize, hitBox, shown, touchHeight } from './ui.mjs';
 
-/** A painting that covers the whole stage, drifting slowly sideways unless motion is reduced. */
+/** Cover the full stage, including the expanded margins. */
 async function backdrop(app, layer, artId, { dim = 0 } = {}) {
   const { game } = app;
   const info = app.artInfo(artId);
   const holder = new Sprite();
   layer.addChild(holder);
   if (!info) return { update() {} };
-  const s = Math.max(game.width / info.w, game.height / info.h);
+  const s = Math.max(game.screen.width / info.w, game.screen.height / info.h);
   const w = info.w * s,
     h = info.h * s;
   // The half-size picture whenever it is enough for the pixels it covers (and always at low quality): a backdrop drawn
   // every frame costs much less from it.
   const low = app.quality === 'low' || w * app.type.density() <= (info.w / 2) * 1.15;
-  await app.pictures.image(app.art(artId + (low ? '-low' : '')), { layer: holder, x: game.width / 2, y: game.height / 2, width: w, height: h });
+  await app.pictures.image(app.art(artId + (low ? '-low' : '')), { layer: holder, x: game.screen.width / 2, y: artId === 'bg-rain' ? h / 2 : game.screen.height / 2, width: w, height: h });
   if (dim) {
     const veil = new Sprite();
-    veil.graphics.beginFill(0x1a120a, dim).drawRect(0, 0, game.width, game.height).endFill();
+    veil.graphics.beginFill(0x1a120a, dim).drawRect(0, 0, game.screen.width, game.screen.height).endFill();
     holder.addChild(veil);
   }
   // The backdrop stands still: a still screen keeps its last frame (play draws on demand), where a slow drift of the
@@ -34,90 +35,101 @@ async function backdrop(app, layer, artId, { dim = 0 } = {}) {
   return { update() {} };
 }
 
-/** A column of buttons placed by the engine's linear layout planner. */
-function buttonColumn(app, parent, items, { x, y, w = 240, h = 58, gap = 14, size = 26 }) {
-  const plan = planLinearLayout({ axis: 'vertical', items: items.map(() => ({ width: w, height: h })), gap });
-  return items.map(([text, onTap, primary], i) => app.kit.button(parent, text, { x: x + w / 2, y: y + plan.placements[i].y + h / 2, w, h, primary, size }, onTap));
-}
-
+/** The painting stays still on idle frames. Gold rules, title and seal are live type. */
 export async function titleScreen(app, layer) {
   const { game, type, kit } = app;
-  const lang = app.lang();
-  const portrait = game.height > game.width;
-  const back = await backdrop(app, layer, 'bg-title');
-  // The title in one vertical column of brush characters: the paragraph is one character wide, so each one breaks
-  // onto its own line. (The engine's paragraph has no vertical writing mode; see ENGINE-NOTES.)
-  const scope = game.engine.createScope();
-  const size = portrait ? 96 : 100;
-  const strip = new Sprite();
-  layer.addChild(strip);
-  const stripH = size * 4 * 1.12 + 60;
-  strip.x = portrait ? game.width / 2 - size / 2 - 30 : game.width - size - 150;
-  strip.y = portrait ? 70 : (game.height - stripH) / 2 - 34;
-  strip.graphics.beginFill(PAPER, 0.93).drawRect(0, 0, size + 60, stripH).endFill();
-  strip.graphics.lineStyle(2, RULE, 0.9).drawRect(6, 6, size + 48, stripH - 12);
-  strip.graphics.lineStyle(0, 0, 0);
-  const t = type.paragraph(scope, { text: app.say('title', {}, 'zh'), width: size * 1.05, size, brush: true, lineHeight: Math.round(size * 1.12), colour: INK, align: 'center' });
-  t.holder.x = 30 - size * 0.025;
-  t.holder.y = 30;
-  strip.addChild(t.holder);
-  kit.seal(strip, size + 60 - 8, stripH + 10, 64, '洗冤');
-  const englishTitle = 'The Inquest Scrolls';
-  const subtitle = lang === 'zh' ? englishTitle : app.say('subtitle');
-  const captionCentre = strip.x + (size + 60) / 2;
-  const halfCaption = Math.max(type.measure(subtitle, 24), type.measure(englishTitle, 40)) / 2;
-  const sub = type.label(layer, subtitle, { size: 24, colour: PAPER, align: 'center' });
-  sub.x = lang === 'en' ? Math.min(captionCentre, game.width - halfCaption - 20) : captionCentre;
-  sub.y = strip.y + stripH + 40;
-  if (lang === 'en') {
-    const en = type.label(layer, englishTitle, { size: 40, colour: PAPER, brush: false, align: 'center' });
-    en.x = sub.x;
-    en.y = strip.y + stripH + 74;
+  const W = game.screen.width, H = game.screen.height, tall = H > W, zh = app.lang() === 'zh';
+  const back = await backdrop(app, layer, 'bg-rain');
+  const mist = new Sprite();
+  layer.addChild(mist);
+  const deep = 0x081f22;
+  for (let i = 0; i < 40; i++) {
+    const t = i / 40;
+    if (tall) {
+      const y = H * (0.42 + t * 0.58);
+      mist.graphics.beginFill(deep, Math.min(0.97, 1.65 * t)).drawRect(0, y, W, H * 0.58 / 40 + 0.3).endFill();
+    } else {
+      const dx = W * 0.34 / 40;
+      mist.graphics.beginFill(deep, 0.83 * (1 - t) ** 1.6).drawRect(i * dx, 0, dx + 0.2, H)
+        .drawRect(W - (i + 1) * dx, 0, dx + 0.2, H).endFill();
+    }
   }
-  const started = Object.values(app.progress().cases).some((s) => s.opened);
-  const menu = new Sprite();
-  layer.addChild(menu);
-  const items = [
-    [started ? app.say('resume') : app.say('begin'), () => app.go(started ? 'resume' : 'begin'), true],
-    [app.say('caseList'), () => app.go('list')],
-    [app.say('settings'), () => app.overlay('settings')],
-    [app.say('help'), () => app.overlay('help')]
-  ];
-  // A short landscape viewport scales the entire stage down. Keep the opening menu usable by touch there too.
-  const bh = portrait ? 84 : globalThis.matchMedia?.('(pointer: coarse)').matches ? 100 : 58;
-  const bx = portrait ? game.width / 2 - 180 : 120,
-    by = game.height - items.length * (bh + 14) - (portrait ? 40 : 70);
-  const buttons = buttonColumn(app, menu, items, { x: bx, y: by, w: portrait ? 360 : 260, h: bh, size: portrait ? 32 : 26 });
-  const langBtn = kit.button(layer, lang === 'zh' ? 'English' : '中文', { x: game.width - (portrait ? 110 : 90), y: portrait ? 56 : 42, w: portrait ? 180 : 140, h: portrait ? 84 : 46, size: portrait ? 26 : 20, brush: false }, () => app.setLanguage(lang === 'zh' ? 'en' : 'zh'));
+  const gold = 0xf0d6a1;
+  const line = (text, x, y, size, colour = PAPER, brush = false) =>
+    at(type.label(layer, text, { size, colour, brush, align: 'center', middle: true }), x, y);
+  const started = Object.values(app.progress().cases).some(s => s.opened);
+  const complete = CASES.filter(c => app.progress().cases[c.id]?.solved).length;
+  const cx = tall ? W / 2 : W - Math.min(200, W * 0.142);
+  const cy = tall ? H - 555 : H * 0.48;
+  const size = tall ? 96 : Math.min(114, Math.round(H * 0.15));
+  const word = app.say('title', {}, 'zh');
+  for (const [i, ch] of [...word].entries()) {
+    const x = tall ? cx + (i - 1.5) * 104 - 22 : cx;
+    const y = tall ? cy : cy + (i - 1.5) * size * 1.04;
+    line(ch, x + 3, y + 4, size, deep, true);
+    line(ch, x, y, size, 0xfff3d6, true);
+  }
+  kit.seal(layer, tall ? cx + 222 : cx + 74, tall ? cy + 13 : cy + size * 1.83, tall ? 56 : 52, '洗冤');
+  const cap = tall ? cy + 88 : cy + size * 2.15 + 30;
+  line(zh ? app.say('subtitle') : app.say('title'), cx, cap, tall ? 32 : 24, gold);
+  if (!tall) line(zh ? app.say('title', {}, 'en') : app.say('subtitle'), cx, cap + 34, 18);
+  const menuX = tall ? W / 2 : Math.min(240, W * 0.155);
+  const bh = tall ? 92 : touchHeight(game, 64);
+  const menuY = tall ? H - 303 : H - (bh * 3 + 76);
+  const mw = tall ? 492 : 300;
+  const chapter = started && complete < 6 ? caseById(currentCase(app.progress())).title[app.lang()] : '';
+  const legend = started ? (zh ? '已结 ' : 'Closed ') + complete + ' / 6' + (chapter ? '   ·   ' + chapter : '') : (zh ? '淳祐年间    ·    白蘋县' : 'Baipin County   ·   Southern Song');
+  line(legend, menuX, menuY - bh / 2 - 38, fitSize(type, legend, tall ? 27 : 22, mw + 20), gold);
+  const focus = [];
+  function action(key, x, y, w, primary, handler) {
+    const text = app.say(key);
+    const b = kit.button(layer, text, { x, y, w, h: bh, size: tall ? 35 : primary ? 33 : 26, primary, dark: true }, handler);
+    focus.push(b.focusRecord);
+  }
+  const finished = complete === CASES.length;
+  action(finished ? 'end' : started ? 'resume' : 'begin', menuX, menuY, mw, true,
+    () => app.go(finished ? 'ending' : started ? 'resume' : 'begin'));
+  action('caseList', menuX, menuY + bh + 16, mw, false, () => app.go('list'));
+  action('settings', menuX - (mw + 12) / 4, menuY + 2 * (bh + 16), mw / 2 - 6, false, () => app.overlay('settings'));
+  action('help', menuX + (mw + 12) / 4, menuY + 2 * (bh + 16), mw / 2 - 6, false, () => app.overlay('help'));
+  const langBtn = kit.button(layer, zh ? 'English' : '中文', { x: W - (tall ? 116 : 100), y: 22 + bh / 2, w: tall ? 182 : 154, h: bh, size: tall ? 28 : 22, dark: true, brush: false }, () => app.setLanguage(zh ? 'en' : 'zh'));
+  focus.push(langBtn.focusRecord);
   if (app.notice) {
-    const n = kit.panel(layer, (game.width - Math.min(640, game.width - 40)) / 2, 16, Math.min(640, game.width - 40), 60, { shadow: false });
-    at(type.label(n, app.notice, { size: 19, colour: VERMILION, align: 'center', middle: true }), n.panelWidth / 2, 30);
-    n.name = 'notice';
+    const width = Math.min(W - 230, 720);
+    const note = kit.panel(layer, 16, 20, width, 76);
+    at(type.label(note, app.notice, { size: fitSize(type, app.notice, 23, width - 32), colour: VERMILION, align: 'center', middle: true }), width / 2, 38);
     app.notice = null;
   }
-  return { focus: [...buttons.map((b) => b.focusRecord), langBtn.focusRecord], update: (dt) => back.update(dt), dispose: () => scope.dispose(), name: 'title' };
+  return { name: 'title', focus, update: back.update };
 }
 
 /** A page of story: a painting behind, a sheet of paper with a heading and paragraphs, and buttons under it. */
 async function storyPage(app, layer, { art, heading, paragraphs, buttons: given, seal }) {
   const { game, type, kit } = app;
   const lang = app.lang();
-  const portrait = game.height > game.width;
+  const portrait = game.screen.height > game.screen.width;
   const back = await backdrop(app, layer, art, { dim: 0.35 });
   const scope = game.engine.createScope();
-  const W = portrait ? game.width - 40 : 860;
-  const X = (game.width - W) / 2;
-  const sheet = kit.panel(layer, X, portrait ? 60 : 44, W, portrait ? game.height - 120 : game.height - 88);
-  const head = type.label(sheet, heading, { size: 38, brush: true, align: 'center' });
+  const W = portrait ? game.screen.width - 40 : Math.min(game.screen.width - 80, lang === 'en' ? 996 : 880);
+  const X = (game.screen.width - W) / 2;
+  const height = Math.min(game.screen.height - 62, portrait ? 1060 : 800);
+  const sheet = kit.panel(layer, X, (game.screen.height - height) / 2, W, height);
+  sheet.graphics.beginFill(RULE, 0.55).drawRect(48, 90, W - 96, 2).endFill();
+  const head = type.label(sheet, heading, { size: fitSize(type, heading, 40, W - (seal ? 236 : 90), true), brush: true, align: 'center' });
   head.x = W / 2;
   head.y = 34;
-  const size = lang === 'zh' ? (portrait ? 25 : 26) : portrait ? 22 : 23;
+  const bh = touchHeight(game, portrait ? 88 : 60);
+  let size = lang === 'zh' ? (portrait ? 31 : 28) : portrait ? 26 : 23;
   const para = type.paragraph(scope, { text: paragraphs.join('\n\n'), width: W - 100, size, lineHeight: Math.round(size * 1.75), locale: lang });
   para.holder.x = 50;
   para.holder.y = 104;
   sheet.addChild(para.holder);
   try {
-    await para.ready;
+    let metrics = await para.ready;
+    while (metrics?.height > height - bh - 156 && size > 16) {
+      size--;
+      metrics = await para.set({ size, lineHeight: Math.ceil(size * 1.48) });
+    }
   } catch (error) {
     scope.dispose();
     throw error;
@@ -125,7 +137,6 @@ async function storyPage(app, layer, { art, heading, paragraphs, buttons: given,
   if (seal) kit.stamp(sheet, W - 80, 70, 84, seal);
   const row = new Sprite();
   sheet.addChild(row);
-  const bh = portrait ? 84 : 56;
   const plan = planLinearLayout({ axis: 'horizontal', items: given.map(() => ({ width: 210, height: bh })), gap: 18 });
   row.x = (W - plan.width) / 2;
   row.y = sheet.panelHeight - bh - 36;
@@ -184,66 +195,66 @@ export function endingScreen(app, layer) {
 
 export async function listScreen(app, layer) {
   const { game, type, kit } = app;
-  const lang = app.lang();
-  const portrait = game.height > game.width;
-  const back = await backdrop(app, layer, 'bg-title', { dim: 0.45 });
-  const head = type.label(layer, app.say('caseList'), { size: 40, brush: true, colour: PAPER, align: 'center' });
-  head.x = game.width / 2;
-  head.y = portrait ? 26 : 18;
-  const focus = [];
-  const colW = portrait ? game.width - 40 : 392,
-    colH = portrait ? 352 : 560;
-  SCROLLS.forEach((scroll, i) => {
-    const x = portrait ? 20 : 34 + i * (colW + 18);
-    const y = portrait ? 92 + i * (colH + 14) : 86;
+  const lang = app.lang(), zh = lang === 'zh';
+  const W = game.screen.width, H = game.screen.height, tall = H > W;
+  const back = await backdrop(app, layer, 'bg-title', { dim: 0.66 });
+  const focus = [], previews = [];
+  const top = tall ? 134 : touchHeight(game, 58) + 40;
+  at(type.label(layer, app.say('caseList'), { size: tall ? 52 : 42, brush: true, colour: PAPER, align: 'center', middle: true }), W / 2, top / 2);
+  const colW = tall ? W - 48 : Math.min(520, (W - 100) / 3);
+  const colH = tall ? (H - top - 60) / 3 : Math.min(H - top - 40, 700);
+  const deskX = (W - 3 * colW - 44) / 2;
+  const current = currentCase(app.progress());
+  for (const [i, scroll] of SCROLLS.entries()) {
+    const x = tall ? 24 : deskX + i * (colW + 22);
+    const y = tall ? top + i * (colH + 18) : (H + top - colH) / 2 - 8;
     const p = kit.panel(layer, x, y, colW, colH);
-    const t = type.label(p, scroll.title[lang], { size: 26, brush: true, align: 'center' });
-    t.x = colW / 2;
-    t.y = 22;
-    scroll.cases.forEach((id, j) => {
-      const c = caseById(id);
-      const s = summary(app.progress(), id);
-      const cardH = portrait ? 132 : 220;
-      const card = new Sprite();
-      card.x = 22;
-      card.y = (portrait ? 64 : 76) + j * (cardH + (portrait ? 14 : 22));
+    p.graphics.beginFill(WOOD).drawRect(12, 12, colW - 24, 56).endFill();
+    at(type.label(p, scroll.title[lang], { size: 28, brush: true, colour: 0xf6deb3, middle: true, align: 'center' }), colW / 2, 40);
+    for (const [j, id] of scroll.cases.entries()) {
+      const c = caseById(id), s = summary(app.progress(), id);
+      const cw = colW - 36, ch = (colH - 110) / 2;
+      const card = at(new Sprite(), 18, 78 + j * (ch + 12));
       p.addChild(card);
-      const cw = colW - 44;
-      const g = card.graphics;
-      g.beginFill(s.unlocked ? 0xfbf5e6 : 0xd9cfbd, 1).drawRect(0, 0, cw, cardH).endFill();
-      g.beginFill(s.solved ? VERMILION : s.unlocked ? WOOD : FAINT, 1).drawRect(0, 0, 8, cardH).endFill();
-      g.lineStyle(1, RULE, 0.8).drawRect(0, 0, cw, cardH);
-      g.lineStyle(0, 0, 0);
-      const name = type.label(card, `${'一二三四五六'[CASES.indexOf(c)]} · ${c.title[lang]}`, { size: lang === 'zh' ? 28 : 23, brush: lang === 'zh', colour: s.unlocked ? INK : FAINT });
-      name.x = 24;
-      name.y = 18;
-      const place = type.label(card, c.place[lang], { size: 17, colour: FAINT });
-      place.x = 24;
-      place.y = portrait ? 62 : 70;
+      const artW = tall ? Math.floor(cw * 0.32) : cw, artH = tall ? ch : Math.floor(ch * 0.44);
+      const crop = new Sprite();
+      card.addChild(crop);
+      crop.mask = { x: 0, y: 0, width: artW, height: artH };
+      const info = app.artInfo(app.sceneArt(id));
+      const scale = Math.max(artW / info.w, artH / info.h);
+      previews.push(app.pictures.image(app.art(app.sceneArt(id) + '-low'), { layer: crop, x: artW / 2, y: artH / 2, width: info.w * scale, height: info.h * scale }));
+      crop.alpha = s.unlocked ? 1 : 0.53;
+      const tx = (tall ? artW : 0) + 14, ty = tall ? 0 : artH;
+      const lineH = (ch - ty) / 3, available = cw - tx - 10;
+      const title = (zh ? '一二三四五六'[CASES.indexOf(c)] : CASES.indexOf(c) + 1) + ' · ' + c.title[lang];
       const status = !s.unlocked ? app.say('locked') : s.solved ? app.say('solved') : app.say('sealedOf', { n: s.sealed, m: s.pages });
-      const st = type.label(card, status, { size: 19, colour: s.solved ? VERMILION : INK });
-      st.x = 24;
-      st.y = portrait ? 94 : 110;
-      if (s.unlocked && s.hints) {
-        const h = type.label(card, app.say('hintsUsed', { n: s.hints }), { size: 16, colour: FAINT });
-        h.x = 24;
-        h.y = portrait ? 94 : 146;
-        if (portrait) h.x = cw - 140;
-      }
-      if (s.solved) kit.seal(card, cw - 52, cardH / 2, 64, '结案');
-      hitBox(card, 0, 0, cw, cardH);
+      const detail = s.unlocked ? app.say('pouch') + ' ' + s.found + ' / ' + s.words + (s.hints ? '    ' + app.say('hintsUsed', {n:s.hints}) : '') : c.place[lang];
+      const flag = app.progress().cases[id]?.inference ? (zh ? '   ·   已对勘' : '   ·   Linked') : '';
+      const label = (text, line, colour, size) => at(type.label(card, text, { size: fitSize(type, text, size, available, line === 0), brush: line === 0, middle: true, colour }), tx, ty + (line + 0.5) * lineH);
+      label(title, 0, s.unlocked ? INK : FAINT, tall ? 32 : 27);
+      label(detail, 1, FAINT, tall ? 23 : 19);
+      label(status + flag, 2, s.unlocked ? VERMILION : FAINT, tall ? 25 : 21);
+      card.graphics.beginFill(s.unlocked ? 0xfff9ec : 0xe6ddc9).drawRect(0, 0, cw, ch).endFill();
+      if (s.solved) kit.seal(card, artW - 40, artH / 2, 62, '结案');
       const open = () => {
-        if (!s.unlocked) return kit.toast(app.say('locked'));
+        if (!s.unlocked) return kit.toast(zh ? '请先结前一案' : 'Close the previous case first');
         app.sound.play('paper');
         app.go(s.solved || app.progress().cases[id]?.opened ? 'case' : 'intro', id);
       };
-      game.onTap(card, open);
-      focus.push({ sprite: card, ox: 0, oy: 0, w: cw, h: cardH, activate: open });
-    });
-  });
-  const backBtn = kit.button(layer, app.say('back'), { x: 90, y: portrait ? 44 : 40, w: 130, h: 46, size: 22 }, () => app.go('title'));
-  focus.push(backBtn.focusRecord);
-  return { focus, update: (dt) => back.update(dt), name: 'list' };
+      const target = new Sprite();
+      card.addChild(target);
+      hitBox(target, 0, 0, cw, ch);
+      game.onTap(target, open);
+      focus.push({ sprite: target, ox: 0, oy: 0, w: cw, h: ch, activate: open });
+      const node = app.semantics.add({ id: 'volume-' + id, role: 'button', onActivate: open,
+        describe: () => ({ name: title + ' ' + status, bounds: semanticBoundsOf(target), disabled: !s.unlocked, hidden: !shown(target) }) });
+      target.dropSemantic = () => node.remove();
+    }
+  }
+  const bh = tall ? 88 : touchHeight(game, 54);
+  focus.push(kit.button(layer, app.say('back'), { x: 112, y: top / 2, w: 168, h: bh, size: tall ? 30 : 24, dark: true }, () => app.go('title')).focusRecord);
+  await Promise.all(previews);
+  return { focus, focusStart: CASES.findIndex(c => c.id === current), update: back.update, name: 'list' };
 }
 
 /** Settings as an overlay on whatever screen is showing. */
@@ -253,15 +264,14 @@ export function settingsOverlay(app, layer, close) {
   const root = new Sprite();
   layer.addChild(root);
   kit.veil(root, 0.45, close);
-  const W = Math.min(560, game.width - 40),
-    H = 470;
-  const p = kit.panel(root, (game.width - W) / 2, (game.height - H) / 2, W, H);
+  const bh = touchHeight(game, game.screen.height > game.screen.width ? 86 : 52);
+  const W = Math.min(650, game.screen.width - 40), H = 175 + bh * 5;
+  const p = kit.panel(root, (game.screen.width - W) / 2, (game.screen.height - H) / 2, W, H);
   hitBox(p, 0, 0, W, H);
   game.onTap(p, () => {});
   const head = type.label(p, app.say('settings'), { size: 34, brush: true, align: 'center' });
   head.x = W / 2;
   head.y = 24;
-  const s = app.settings();
   const rows = [
     ['language', () => (lang === 'zh' ? '中文' : 'English'), () => app.setLanguage(lang === 'zh' ? 'en' : 'zh')],
     ['sound', () => app.say(app.settings().sound ? 'on' : 'off'), () => app.setSetting('sound', !app.settings().sound)],
@@ -269,22 +279,21 @@ export function settingsOverlay(app, layer, close) {
     ['reducedMotion', () => app.say(app.settings().reducedMotion ? 'on' : 'off'), () => app.setSetting('reducedMotion', !app.settings().reducedMotion)]
   ];
   const focus = [];
-  const plan = planLinearLayout({ axis: 'vertical', items: rows.map(() => ({ width: W - 80, height: 56 })), gap: 10 });
+  const plan = planLinearLayout({ axis: 'vertical', items: rows.map(() => ({ width: W - 80, height: bh })), gap: 9 });
   rows.forEach(([key, value, toggle], i) => {
     const y = 96 + plan.placements[i].y;
     const l = type.label(p, app.say(key), { size: 24, middle: true });
     l.x = 44;
-    l.y = y + 28;
-    const b = kit.button(p, value(), { x: W - 130, y: y + 28, w: 170, h: 48, size: 22, brush: false }, () => {
+    l.y = y + bh / 2;
+    const b = kit.button(p, value(), { x: W - 130, y: y + bh / 2, w: 170, h: bh, size: 26, brush: false }, () => {
       toggle();
       b.setText(value());
     });
     focus.push(b.focusRecord);
   });
-  const reset = kit.button(p, app.say('resetProgress'), { x: 130, y: H - 56, w: 190, h: 50, size: 22 }, () => app.confirm(app.say('resetAsk'), () => app.resetProgress()));
-  const done = kit.button(p, app.say('close'), { x: W - 110, y: H - 56, w: 160, h: 50, primary: true, size: 24 }, close);
+  const reset = kit.button(p, app.say('resetProgress'), { x: 161, y: H - 23 - bh / 2, w: 250, h: bh, size: 25 }, () => app.confirm(app.say('resetAsk'), () => app.resetProgress()));
+  const done = kit.button(p, app.say('close'), { x: W - 128, y: H - 23 - bh / 2, w: 196, h: bh, primary: true, size: 26 }, close);
   focus.push(reset.focusRecord, done.focusRecord);
-  void s;
   return { root, focus };
 }
 
@@ -294,22 +303,30 @@ export function helpOverlay(app, layer, close) {
   const root = new Sprite();
   layer.addChild(root);
   kit.veil(root, 0.45, close);
-  const portrait = game.height > game.width;
-  const W = portrait ? game.width - 30 : 900,
-    H = portrait ? game.height - 60 : game.height - 60;
-  const p = kit.panel(root, (game.width - W) / 2, (game.height - H) / 2, W, H);
+  const portrait = game.screen.height > game.screen.width;
+  const bh = touchHeight(game, portrait ? 86 : 56);
+  const W = portrait ? Math.min(860, game.screen.width - 30) : Math.min(1190, game.screen.width - 60);
+  const H = Math.min(portrait ? 1200 : 830, game.screen.height - 40);
+  const p = kit.panel(root, (game.screen.width - W) / 2, (game.screen.height - H) / 2, W, H);
   hitBox(p, 0, 0, W, H);
   game.onTap(p, () => {});
   const head = type.label(p, app.say('help'), { size: 34, brush: true, align: 'center' });
   head.x = W / 2;
   head.y = 22;
   const scope = game.engine.createScope();
-  const size = lang === 'zh' ? 22 : 20;
+  const size = portrait ? (lang === 'zh' ? 28 : 24) : (lang === 'zh' ? 26 : 22);
   const body = type.paragraph(scope, { text: app.say('helpBody') + '\n\n' + app.say('keysHint'), width: W - 80, size, lineHeight: Math.round(size * 1.7), locale: lang });
   body.holder.x = 40;
   body.holder.y = 86;
   p.addChild(body.holder);
-  const done = kit.button(p, app.say('close'), { x: W / 2, y: H - 50, w: 180, h: 50, primary: true, size: 24 }, close);
+  void body.ready.then(async metrics => {
+    let current = size;
+    while (metrics && !scope.signal.aborted && metrics.height > H - bh - 136 && current > 16) {
+      current--;
+      metrics = await body.set({ size: current, lineHeight: Math.ceil(current * 1.52) });
+    }
+  });
+  const done = kit.button(p, app.say('close'), { x: W / 2, y: H - 24 - bh / 2, w: 200, h: bh, primary: true, size: 26 }, close);
   return { root, focus: [done.focusRecord], dispose: () => scope.dispose() };
 }
 
@@ -319,9 +336,9 @@ export function confirmOverlay(app, layer, question, yes, close) {
   const root = new Sprite();
   layer.addChild(root);
   kit.veil(root, 0.5, close);
-  const W = Math.min(560, game.width - 40),
-    H = 230;
-  const p = kit.panel(root, (game.width - W) / 2, (game.height - H) / 2, W, H);
+  const bh = touchHeight(game, game.screen.height > game.screen.width ? 86 : 54);
+  const W = Math.min(600, game.screen.width - 40), H = 190 + bh;
+  const p = kit.panel(root, (game.screen.width - W) / 2, (game.screen.height - H) / 2, W, H);
   hitBox(p, 0, 0, W, H);
   game.onTap(p, () => {});
   const scope = game.engine.createScope();
@@ -329,8 +346,8 @@ export function confirmOverlay(app, layer, question, yes, close) {
   q.holder.x = 35;
   q.holder.y = 34;
   p.addChild(q.holder);
-  const no = kit.button(p, app.say('no'), { x: W / 2 - 110, y: H - 52, w: 170, h: 50, size: 24 }, close);
-  const ok = kit.button(p, app.say('yes'), { x: W / 2 + 110, y: H - 52, w: 170, h: 50, primary: true, size: 24 }, () => {
+  const no = kit.button(p, app.say('no'), { x: W / 2 - 110, y: H - 24 - bh / 2, w: 190, h: bh, size: 24 }, close);
+  const ok = kit.button(p, app.say('yes'), { x: W / 2 + 110, y: H - 24 - bh / 2, w: 190, h: bh, primary: true, size: 24 }, () => {
     close();
     yes();
   });

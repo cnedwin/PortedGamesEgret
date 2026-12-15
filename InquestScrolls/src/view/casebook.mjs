@@ -11,29 +11,33 @@ import { caseById } from '../sim/cases/index.mjs';
 import { caseState, collect, nextHint, pagesDone, seeSpot, wordsOfSpot } from '../sim/rules.mjs';
 import { openCard } from './card.mjs';
 import { openDossier } from './dossier.mjs';
+import { openReview } from './review.mjs';
 import { openNotes } from './notes.mjs';
 import { openVerdict } from './verdict.mjs';
 import { buildScene } from './scene.mjs';
 import { SCENES, caseArt, pictureOf } from './scenes.mjs';
 import { INK, PAPER, VERMILION } from './type.mjs';
-import { WOOD, hitBox, kids, shown } from './ui.mjs';
+import { WOOD, at, fitSize, touchHeight, hitBox, kids, shown } from './ui.mjs';
 
 export async function caseScreen(app, layer, caseId) {
   const { game, type, kit } = app;
   const lang = app.lang();
   const c = caseById(caseId);
   const st = caseState(app.progress(), caseId);
-  const portrait = game.height > game.width;
+  const alreadySolved = st.solved;
+  const portrait = game.screen.height > game.screen.width;
   if (!st.opened) {
     st.opened = true;
     app.save();
   }
-  const topH = 64,
-    bottomH = portrait ? 116 : 0;
-  const area = { x: 0, y: 0, w: game.width, h: game.height - bottomH };
+  const th = touchHeight(game, portrait ? 86 : 54);
+  const topH = portrait ? 86 : th + 20, bottomH = portrait ? th + 36 : 0;
+  const area = { x: 0, y: 0, w: game.screen.width, h: game.screen.height - bottomH };
   const sceneLayer = new Sprite();
   layer.addChild(sceneLayer);
-  const L = SCENES[caseId];
+  const layout = SCENES[caseId];
+  // On a narrow first visit, start with Old Qin and the mat together in the frame.
+  const L = portrait && caseId === 'c1' && !st.seen.length ? { ...layout, start: [1180, 1] } : layout;
   // The case's pictures as one group, held while the case is open.
   const pictureScope = game.engine.createScope();
   await app.pictures.group(caseArt(caseId, app.quality === 'low').map(app.art), pictureScope);
@@ -44,6 +48,7 @@ export async function caseScreen(app, layer, caseId) {
     pictures: app.pictures,
     quality: app.quality,
     area,
+    topH, progress: () => st.seen.length + st.found.length,
     seen: (id) => st.seen.includes(id),
     wordsLeft: (id) => wordsOfSpot(c, id).filter((w) => !st.found.includes(w)).length
   });
@@ -53,7 +58,9 @@ export async function caseScreen(app, layer, caseId) {
   layer.addChild(input);
   hitBox(input, area.x, area.y, area.w, area.h);
   game.onTap(input, () => {
-    const [sx, sy] = scene.toScene(game.pointer.x, game.pointer.y);
+    const x = game.pointer.x - game.screen.x, y = game.pointer.y - game.screen.y;
+    if (scene.tapEdge(x, y)) return;
+    const [sx, sy] = scene.toScene(x, y);
     const hit = scene.spotAt(sx, sy);
     if (hit) openSpot(hit.id);
   });
@@ -69,17 +76,17 @@ export async function caseScreen(app, layer, caseId) {
   let hover = null;
   const hoverScope = game.engine.createScope();
   try {
-    hover = createBrowserHoverInput({ engine: game.engine, scope: hoverScope, canvas: game.canvas, width: game.width, height: game.height });
+    hover = createBrowserHoverInput({ engine: game.engine, scope: hoverScope, canvas: game.canvas, width: game.screen.width, height: game.screen.height });
     // Hover gives stage points; the scene works in the game's units.
     const inGame = (e) => {
-      const o = game.ui.localToGlobal(0, 0);
+      const o = layer.localToGlobal(0, 0);
       hoverAt(e.payload.globalX - o.x, e.payload.globalY - o.y);
     };
     input.on?.(hover.events.move, inGame);
     input.on?.(hover.events.enter, inGame);
     input.on?.(hover.events.leave, () => hoverAt(null));
     input.on?.(hover.events.wheel, (e) => {
-      scene.zoomBy(e.payload.deltaY < 0 ? 1.12 : 1 / 1.12, game.pointer.x, game.pointer.y);
+      scene.zoomBy(e.payload.deltaY < 0 ? 1.12 : 1 / 1.12, game.pointer.x - game.screen.x, game.pointer.y - game.screen.y);
       e.preventDefault?.();
     });
   } catch (cause) {
@@ -95,7 +102,7 @@ export async function caseScreen(app, layer, caseId) {
       if (id) tag.setText(c.spots[id].title[lang]);
     }
     if (id) {
-      tag.x = Math.min(game.width - 120, x + 18);
+      tag.x = Math.min(game.screen.width - 120, x + 18);
       tag.y = Math.max(topH + 6, y - 44);
     }
   }
@@ -106,49 +113,41 @@ export async function caseScreen(app, layer, caseId) {
   // ---- chrome ----
   const bar = new Sprite();
   layer.addChild(bar);
-  bar.graphics.beginFill(WOOD, 0.9).drawRect(0, 0, game.width, topH).endFill();
-  bar.graphics.beginFill(0xc9a75a, 0.9).drawRect(0, topH - 3, game.width, 3).endFill();
-  const title = type.label(bar, c.title[lang], { size: 30, brush: true, colour: PAPER, middle: true });
-  title.x = 22;
-  title.y = topH / 2;
+  bar.graphics.beginFill(WOOD, 0.9).drawRect(0, 0, game.screen.width, topH).endFill();
+  bar.graphics.beginFill(0xc9a75a, 0.9).drawRect(0, topH - 3, game.screen.width, 3).endFill();
   const tools = [
     ['dossier', () => openDossierNow()],
-    ['notes', () => openNotesNow()],
+    [lang === 'zh' ? '对勘' : 'Compare', openReviewNow],
+    ['notes', openNotesNow],
     ['hint', () => hint()],
-    ['menu', () => openMenu()]
+    ['menu', openMenu]
   ];
   const toolLayer = new Sprite();
   layer.addChild(toolLayer);
-  const bw = portrait ? Math.floor((game.width - 40) / 4) - 8 : 112;
-  // Upright on a phone the tools are tall enough for a finger (one stage unit is about half a CSS pixel there).
-  const th = portrait ? 80 : 48;
+  const bw = portrait ? Math.floor((game.screen.width - 64) / 5) : th > 70 ? 138 : 118;
   const plan = planLinearLayout({ axis: 'horizontal', items: tools.map(() => ({ width: bw, height: th })), gap: 8 });
-  toolLayer.x = portrait ? (game.width - plan.width) / 2 : game.width - plan.width - 16;
-  toolLayer.y = portrait ? game.height - bottomH + 18 : 8;
+  toolLayer.x = portrait ? (game.screen.width - plan.width) / 2 : game.screen.width - plan.width - 16;
+  toolLayer.y = portrait ? game.screen.height - bottomH + 18 : 10;
   if (portrait) {
-    const foot = new Sprite();
-    layer.addChildAt?.(foot, layer.getChildIndex?.(toolLayer) ?? 0);
-    foot.graphics.beginFill(WOOD, 0.94).drawRect(0, game.height - bottomH, game.width, bottomH).endFill();
-    layer.addChild(toolLayer);
+    bar.graphics.beginFill(WOOD, 0.97).drawRect(0, game.screen.height - bottomH, game.screen.width, bottomH).endFill();
   }
-  const toolButtons = tools.map(([key, fn], i) => kit.button(toolLayer, app.say(key), { x: plan.placements[i].x + bw / 2, y: th / 2, w: bw, h: th, size: portrait ? 28 : 22, primary: key === 'dossier' }, fn));
-  const pouchTag = new Sprite();
-  layer.addChild(pouchTag);
-  pouchTag.x = 16;
-  pouchTag.y = (portrait ? game.height - bottomH : game.height) - 62;
-  const pouchLabel = type.label(pouchTag, '', { size: 21, colour: PAPER, middle: true });
-  pouchLabel.x = 16;
-  pouchLabel.y = 23;
-  const drawPouch = () => {
-    const total = Object.keys(c.words).length;
-    pouchTag.graphics.clear();
-    pouchTag.graphics.beginFill(WOOD, 0.85).drawRect(0, 0, 200, 46).endFill();
-    pouchTag.graphics.beginFill(VERMILION, 1).drawRect(0, 0, 5, 46).endFill();
-    pouchLabel.setText(`${app.say('pouch')}  ${st.found.length} / ${total}`);
-  };
+  const toolButtons = tools.map(([key, fn], i) => kit.button(toolLayer, i === 1 ? key : app.say(key), {
+    x: plan.placements[i].x + bw / 2, y: th / 2, w: bw, h: th, size: portrait ? 32 : th > 70 ? 29 : 24,
+    primary: i === 0, dark: i > 1
+  }, fn));
+  const barEnd = portrait ? game.screen.width - 14 : toolLayer.x - 14;
+  const titleW = Math.floor(barEnd * 0.51);
+  const title = type.label(bar, c.title[lang], { size: fitSize(type, c.title[lang], portrait ? 37 : 32, titleW - 30, true), brush: true, colour: PAPER, middle: true });
+  at(title, 22, topH / 2);
+  const progress = at(type.label(bar, '', { size: 22, colour: 0xfadeae, middle: true, align: 'right' }), barEnd - 7, topH / 2);
+  function drawPouch() {
+    const label = app.say('pouch') + ' ' + st.found.length + '/' + Object.keys(c.words).length +
+      (lang === 'zh' ? '    已核 ' : '    Sealed ') + st.sealed.length + '/' + c.pages.length;
+    progress.setText(label, fitSize(type, label, portrait ? 27 : 23, barEnd - titleW - 8));
+  }
   drawPouch();
-  hitBox(pouchTag, 0, 0, 200, 46);
-  game.onTap(pouchTag, () => openDossierNow());
+  hitBox(progress, titleW - barEnd + 7, -topH / 2, barEnd - titleW, topH - 3);
+  game.onTap(progress, () => openDossierNow());
 
   // A hint shows on a strip of paper above the bottom edge.
   const hintStrip = new Sprite();
@@ -159,12 +158,13 @@ export async function caseScreen(app, layer, caseId) {
   async function showHintText(text) {
     for (const ch of kids(hintStrip)) type.discard(ch);
     hintStrip.graphics.clear();
-    const w = Math.min(game.width - 40, 900);
-    hintPara = type.paragraph(hintScope, { text, width: w - 80, size: 22, locale: lang, colour: INK });
-    const m = await hintPara.ready;
+    const w = Math.min(game.screen.width - 40, 900);
+    const own = hintPara = type.paragraph(hintScope, { text, width: w - 80, size: 22, locale: lang, colour: INK });
+    const m = await own.ready;
+    if (disposed || own !== hintPara || !m) return;
     const h = m.height + 36;
-    hintStrip.x = (game.width - w) / 2;
-    hintStrip.y = (portrait ? game.height - bottomH : game.height) - h - 76;
+    hintStrip.x = (game.screen.width - w) / 2;
+    hintStrip.y = (portrait ? game.screen.height - bottomH : game.screen.height) - h - 76;
     hintStrip.graphics.beginFill(PAPER, 0.97).drawRect(0, 0, w, h).endFill();
     hintStrip.graphics.beginFill(0xc9a75a, 1).drawRect(0, 0, 6, h).endFill();
     hintStrip.graphics.lineStyle(1, 0x6b5236, 0.8).drawRect(0, 0, w, h);
@@ -206,42 +206,47 @@ export async function caseScreen(app, layer, caseId) {
       drawPouch();
     }
   };
-  async function openSpot(id) {
+  async function openSpot(id, bookPage = 0) {
     if (overlay) return;
     hoverAt(null);
+    dismissLesson();
+    hintStrip.visible = false;
     const fresh = seeSpot(st, c, id);
     if (fresh) app.save();
     app.sound.play('paper');
     overlay = { kind: 'card' };
     overlay = await openCard(overlayLayer, c, id, {
       ...common,
+      bookPage,
       found: (w) => st.found.includes(w),
       collect: (w) => {
         const got = collect(st, c, w);
         if (got) {
           app.save();
           app.sound.play('collect');
-          kit.toast(app.say('collected', { w: c.words[w][lang] }), { seconds: 1.4 });
           drawPouch();
           teach('words', st.found.length >= 4);
         }
         return got;
       }
     });
+    if (disposed) return overlay.close();
     overlay.kind = 'card';
     app.setFocus(overlay.focus);
   }
   async function openDossierNow(page) {
     if (overlay && overlay.kind !== 'card') return;
+    if (c.verdict && pagesDone(st, c) && !st.solved) return openVerdictNow();
     overlay?.close?.();
     overlay = { kind: 'dossier' };
-    qin.visible = false;
+    dismissLesson();
     app.sound.play('open');
     overlay = await openDossier(
       overlayLayer,
       c,
       {
         ...common,
+        dismissLesson,
         onFocus: (list) => app.setFocus(list),
         onSealed: finishCase,
         onChecked: (result) => result === 'near' && teach('near', true),
@@ -249,13 +254,24 @@ export async function caseScreen(app, layer, caseId) {
       },
       page
     );
+    if (disposed) return overlay.close();
     overlay.kind = 'dossier';
     // The dossier covers the whole stage: the scene under it is not drawn meanwhile (fewer images in each frame).
     scene.root.visible = false;
     teach('names', true);
   }
+  function openReviewNow(saved) {
+    if (overlay) return;
+    hoverAt(null);
+    dismissLesson();
+    hintStrip.visible = false;
+    app.sound.play('open');
+    overlay = openReview(overlayLayer, common, { saved, read: openSpot, locate: (id) => scene.showSpots([id], { seconds: 4 }) });
+  }
   function openNotesNow() {
     if (overlay && !overlay.close) return;
+    dismissLesson();
+    qin.visible = hintStrip.visible = false;
     overlay?.close();
     try {
       overlay = { ...openNotes(overlayLayer, common), kind: 'notes' };
@@ -273,6 +289,7 @@ export async function caseScreen(app, layer, caseId) {
       ...common,
       board: app.board,
       onDone: () => {
+        if (disposed) return;
         app.sound.music('closed');
         app.go('outro', caseId);
       }
@@ -281,6 +298,7 @@ export async function caseScreen(app, layer, caseId) {
     app.setFocus(overlay.focus);
   }
   function openMenu() {
+    dismissLesson();
     if (overlay) overlay.close?.();
     overlay = app.pauseMenu(overlayLayer, caseId, () => {
       overlay?.root && type.discard(overlay.root);
@@ -316,31 +334,40 @@ export async function caseScreen(app, layer, caseId) {
     else text = `${where}：${app.say('hintWhy', { why: h.why[lang] })}`;
     if (lang === 'en') text = text.replace('：', ': ');
     if (h.level < 3) scene.showSpots(h.spots);
-    if (overlay && overlay.kind === 'dossier') overlay.showHint?.(text);
+    if (overlay?.kind === 'dossier') return void overlay.showHint(text);
     void showHintText(text);
   }
 
   // Old Qin's lessons, once each, in the first case only.
-  let qinUntil = 0;
-  async function teach(step, when) {
+  let qinUntil = 0, lessonId = 0, lessonStep;
+  function dismissLesson() {
+    lessonId++;
+    qin.visible = false;
+  }
+  async function teach(step, when, restoring = false) {
     if (!c.teach?.[step] || !when) return;
     st.taught ??= [];
-    if (st.taught.includes(step)) return;
-    st.taught.push(step);
-    app.save();
+    if (!restoring && st.taught.includes(step)) return;
+    const lesson = ++lessonId;
+    lessonStep = step;
+    if (!restoring) {
+      st.taught.push(step);
+      app.save();
+    }
     for (const ch of kids(qin)) type.discard(ch);
     qin.graphics.clear();
-    // Over the dossier while it is open (its lessons are about the dossier), under the evidence cards otherwise. Over
-    // the dossier it sits low in the pouch's column, clear of the page and its seal.
+    // A short lesson in the centre keeps tabs and the seal button reachable.
     const onDossier = overlay?.kind === 'dossier';
     const below = layer.getChildIndex(overlayLayer) - (layer.getChildIndex(qin) < layer.getChildIndex(overlayLayer) ? 1 : 0);
     layer.setChildIndex(qin, onDossier ? layer.numChildren - 1 : below);
-    const w = onDossier && !portrait ? Math.max(380, game.width - 836) : Math.min(game.width - 30, 760);
-    const words = type.paragraph(hintScope, { text: c.teach[step][lang], width: w - 170, size: 20, locale: lang });
+    const box = onDossier && overlay.lessonArea;
+    const w = Math.min(box ? box.w : game.screen.width - 48, 790);
+    const words = type.paragraph(hintScope, { text: c.teach[step][lang], width: w - 170, size: portrait ? 26 : 21, locale: lang });
     const measured = await words.ready;
+    if (disposed || !measured || lesson !== lessonId) return;
     const h = Math.max(150, (measured?.height ?? 90) + 66);
-    qin.x = onDossier ? game.width - w - 30 : (game.width - w) / 2;
-    qin.y = onDossier ? game.height - h - 30 : (portrait ? game.height - bottomH : game.height) - h - 70;
+    qin.x = box ? box.x + (box.w - w) / 2 : (game.screen.width - w) / 2;
+    qin.y = box ? box.y + box.h - h : topH + 12;
     qin.graphics.beginFill(PAPER, 0.98).drawRect(0, 0, w, h).endFill();
     qin.graphics.lineStyle(2, 0x6b5236, 0.9).drawRect(5, 5, w - 10, h - 10);
     qin.graphics.lineStyle(0, 0, 0);
@@ -351,6 +378,7 @@ export async function caseScreen(app, layer, caseId) {
     qin.addChild(face);
     const info = app.artInfo('f-qin');
     if (info) await app.pictures.image(app.art('f-qin'), { layer: face, x: 70, y: (info.h * (200 / info.w)) / 2 - 6, width: 200, height: info.h * (200 / info.w) });
+    if (disposed || lesson !== lessonId) return;
     const who = type.label(qin, lang === 'zh' ? '仵作老秦' : 'Old Qin', { size: 20, brush: true, colour: VERMILION });
     who.x = 146;
     who.y = 16;
@@ -361,7 +389,7 @@ export async function caseScreen(app, layer, caseId) {
     qin.size = { w, h };
     qin.visible = true;
     qin.alpha = 1;
-    qinUntil = game.time + 12;
+    qinUntil = game.time + (onDossier ? 3.5 : 12);
   }
   game.onTap(qin, () => (qin.visible = false));
   qin.visible = false;
@@ -398,15 +426,17 @@ export async function caseScreen(app, layer, caseId) {
       describe: () => {
         const [x0, y0] = scene.toStage(sp.rect[0], sp.rect[1]),
           [x1, y1] = scene.toStage(sp.rect[0] + sp.rect[2], sp.rect[1] + sp.rect[3]),
-          o = game.ui.localToGlobal(0, 0);
-        const off = x1 < 0 || x0 > game.width || y1 < 0 || y0 > game.height;
+          o = layer.localToGlobal(0, 0);
+        const off = x1 < 0 || x0 > game.screen.width || y1 < 0 || y0 > game.screen.height;
         return { name: c.spots[sp.id]?.title[lang] ?? sp.id, bounds: { x: x0 + o.x, y: y0 + o.y, width: x1 - x0, height: y1 - y0 }, hidden: !!overlay || off || !shown(sceneLayer) };
       }
     })
   );
   app.sound.music('scene');
   void teach('start', true);
-  if (st.solved === false && c.verdict && pagesDone(st, c)) game.after(0.5, () => openVerdictNow());
+  if (st.solved === false && c.verdict && pagesDone(st, c)) game.after(0.5, () => {
+    if (!overlay && !disposed) openVerdictNow();
+  });
 
   return {
     name: 'case',
@@ -429,11 +459,31 @@ export async function caseScreen(app, layer, caseId) {
     },
     openDossier: openDossierNow,
     openNotes: openNotesNow,
+    openReview: openReviewNow,
     openVerdict: openVerdictNow,
+    bookmark() {
+      return {
+        pendingOutro: !alreadySolved && st.solved, cam: { ...scene.cam }, kind: overlay?.kind,
+        spotId: overlay?.spotId, page: overlay?.page, picks: overlay?.picks?.(),
+        lesson: qin.visible ? lessonStep : undefined
+      };
+    },
+    async restore({ cam, kind, spotId, page, picks, lesson }) {
+      Object.assign(scene.cam, cam);
+      scene.setArea(area);
+      if (kind === 'card' && spotId) await openSpot(spotId, page);
+      if (kind === 'dossier') await openDossierNow(page);
+      if (kind === 'notes') openNotesNow();
+      if (kind === 'review') openReviewNow(picks);
+      if (kind === 'menu') openMenu();
+      if (kind === 'verdict' && !st.solved) openVerdictNow();
+      if (lesson) await teach(lesson, true, true);
+    },
     hint,
     back() {
       if (overlay) {
-        if (overlay.kind === 'menu') {
+        if (overlay.kind === 'review') overlay.back();
+        else if (overlay.kind === 'menu') {
           type.discard(overlay.root);
           common.onClose();
         } else overlay.close?.();
@@ -443,17 +493,18 @@ export async function caseScreen(app, layer, caseId) {
       return true;
     },
     keys: {
+      e: () => overlay?.kind === 'review' ? overlay.close() : openReviewNow(),
       j: () => (overlay?.kind === 'dossier' ? overlay.close?.() : openDossierNow()),
       n: () => (overlay?.kind === 'notes' ? overlay.close?.() : openNotesNow()),
-      h: () => hint(overlay?.kind === 'dossier' ? overlay.page : undefined)
+      h: () => { if (!overlay || overlay.kind === 'dossier') hint(overlay?.page); }
     },
     pan: (dx, dy) => !overlay && scene.pan(dx, dy),
     zoom: (f) => !overlay && scene.zoomBy(f),
     update(dt) {
       if (scene.root.visible) scene.update(dt);
       if (qin.visible && game.time > qinUntil) qin.visible = false;
-      if (!hover && game.device === 'mouse' && !game.pointer.down) hoverAt(game.pointer.x, game.pointer.y);
-      if (game.pointer.wheel && !hover && !overlay) scene.zoomBy(game.pointer.wheel < 0 ? 1.12 : 1 / 1.12, game.pointer.x, game.pointer.y);
+      if (!hover && game.device === 'mouse' && !game.pointer.down) hoverAt(game.pointer.x - game.screen.x, game.pointer.y - game.screen.y);
+      if (game.pointer.wheel && !hover && !overlay) scene.zoomBy(game.pointer.wheel < 0 ? 1.12 : 1 / 1.12, game.pointer.x - game.screen.x, game.pointer.y - game.screen.y);
     },
     dispose() {
       disposed = true;
