@@ -36,6 +36,10 @@ export const MATRIX = {
    "label": "@egret/engine",
    "games": [
     {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/chart.mjs"
+    },
+    {
      "game": "FengshenChronicle",
      "file": "FengshenChronicle/src/view.mjs"
     },
@@ -190,6 +194,10 @@ export const MATRIX = {
    "label": "@egret/engine/world3d",
    "games": [
     {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/river/scene.mjs"
+    },
+    {
      "game": "FiveRegiments",
      "file": "FiveRegiments/src/main.mjs"
     },
@@ -244,6 +252,10 @@ export const MATRIX = {
    "kind": "entry",
    "label": "@egret/engine/webgl2/world3d",
    "games": [
+    {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/river/scene.mjs"
+    },
     {
      "game": "FPS",
      "file": "FPS/src/main.mjs"
@@ -1777,10 +1789,6 @@ export const MATRIX = {
    "kind": "api",
    "label": "3D 场景屏幕标记 · World3D screen markers (createScreenMarkers3D)",
    "games": [
-    {
-     "game": "TeaHorseRoad",
-     "file": "TeaHorseRoad/src/ui/markers.mjs"
-    },
     {
      "game": "Wulin",
      "file": "Wulin/src/view/scene-markers.mjs"

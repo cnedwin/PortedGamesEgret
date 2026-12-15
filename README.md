@@ -100,11 +100,11 @@ An independently developed 2D physics puzzle demo built with Egret Rebuild. The 
 
 Lead three six-wheel trucks carrying 72 bundles of tea from Yunnan’s tea hills to the Meili mountains. Race to deliver medicine or take the tea trail and protect a fragile porcelain shipment. Earn seven road seals, change tyres, repair cargo and set up camp at the posts. Switch to the cab for the bridge crossing, or pause to compose a sunset photograph. Supports touch, keyboard and gamepad. [Play online](https://cnedwin.github.io/PortedGamesEgret/TeaHorseRoad/) · [Guide and development](TeaHorseRoad/README.md)
 
-## Canal Watch · 漕河守闸
+## Bianjing · Tides of the Canal · 汴京·漕运风云
 
-一款使用新白鹭引擎独立开发的 2D 塔防游戏 Demo。北宋汴河上，水寇的快艇、楼船和旗舰顺流而下，轻步匪和刀盾兵沿纤道摸向城门。在河岸十二个建造位上建弩楼、砲车、火箭台和铜锣哨，每种升两级；上下两道水闸能把船拦在闸前几秒，楼船沉了船上的人还会跳上岸。十二波，寻常与险峻两种难度，按剩下的命给一到三星。画面是绢本水墨的样子，地图、塔和船都用代码画，音效和配乐由引擎合成，没有一个图片或声音文件。中英文，键盘、鼠标和触屏都能玩。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/CanalWatch/) · [说明与开发](CanalWatch/README.md)
+北宋汴河上，敌船和粮船都要经过上下两道闸。先放行金标粮船，再落闸截敌。暴雨时开侧渠，既能泄洪，也能拖慢纤道上的来敌。白鹭 7.2.6 原生 3D 塔防，三卷十五波，从虹桥晓渡一路守到东水门。经典演武保留十二波守城与五波双闸截漕。[试玩入口](https://cnedwin.github.io/PortedGamesEgret/CanalWatch/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/canal) · [操作说明](CanalWatch/README.md)
 
-An independently developed 2D tower defence demo built with Egret Rebuild. On the Bian canal of the Northern Song, raiders' skiffs, junks and a flagship come down the water while men on foot and shield-bearers come along the towpath. Build crossbow towers, trebuchets, fire arrows and gong posts on twelve plots along the banks, each raised twice; two sluice gates hold the boats for a few seconds, and a sunk junk's crew jump ashore and walk on. Twelve waves on normal or hard, one to three stars by the lives kept. It is drawn as ink on silk: the map, the towers and the boats are drawn in code and the effects and music are synthesized by the engine, with no picture or sound file. Chinese and English, keyboard, mouse and touch. [Play online](https://cnedwin.github.io/PortedGamesEgret/CanalWatch/) · [Guide and development](CanalWatch/README.md)
+On the Bian Canal, grain barges and raiders share the same sluices. Let the gold markers through before lowering a gate. In heavy rain, open the spillway to relieve the banks and slow the advance on the towpath. This 3D tower defence game uses Egret 7.2.6. Defend three districts over fifteen waves, from Rainbow Bridge to the East Water Gate. Open Challenges for the original twelve-wave defence or five-wave Sluice Intercept. [Game entry](https://cnedwin.github.io/PortedGamesEgret/CanalWatch/?lang=en) · [Gallery](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/canal) · [Guide](CanalWatch/README.md)
 
 ## Opera Drums · 锣鼓经
 

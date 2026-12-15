@@ -56,6 +56,7 @@ export async function checkCopy(dir, expected) {
 
 // Reuse the games' own source and output checks. Their build formats and hash rules differ.
 const launchTests = [
+  'CanalWatch/test/bundle.test.mjs',
   'FPS/test/bundle.test.mjs', 'FiveRegiments/test/bundle.test.mjs', 'LanternShadows/test/assets.test.mjs',
   'NezhaSea/test/bundle.test.mjs', 'NineProvinces/test/launch-manifest.test.mjs', 'StarBanner/test/bundle.test.mjs',
   'Shanhai/test/bundle.test.mjs', 'TeaHorseRoad/test/bundle.test.mjs',

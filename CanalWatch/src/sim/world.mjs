@@ -21,6 +21,7 @@ import {
   WAVE_BONUS,
   stars
 } from './data.mjs';
+import { campaignStars, defenceRate, dryBank, marchRate, settlePatrol, setupCampaign, startPatrol, stepCampaign, toggleGate } from './campaign.mjs';
 import { INTERCEPT_PACING, INTERCEPT_WAVES } from './intercept.mjs';
 
 /** A small seeded random source (mulberry32), so the same seed gives the same game. */
@@ -43,18 +44,23 @@ export function makePath(points) {
     const [ax, ay] = points[i - 1],
       [bx, by] = points[i],
       size = Math.hypot(bx - ax, by - ay);
-    legs.push({ ax, ay, bx, by, size, from: length });
+    legs.push({ ax, ay, bx, by, size, from: length, angle: Math.atan2(by-ay,bx-ax) });
     length += size;
   }
   return {
     points,
     length,
     /** The point `s` units along, and the way it faces there. */
-    at(s) {
+    at(s, out = {}) {
       const d = Math.max(0, Math.min(length, s));
-      const leg = legs.find((l) => d <= l.from + l.size) ?? legs[legs.length - 1];
+      let i = 0;
+      while (i < legs.length - 1 && d > legs[i].from + legs[i].size) i++;
+      const leg = legs[i];
       const t = leg.size ? (d - leg.from) / leg.size : 0;
-      return { x: leg.ax + (leg.bx - leg.ax) * t, y: leg.ay + (leg.by - leg.ay) * t, angle: Math.atan2(leg.by - leg.ay, leg.bx - leg.ax) };
+      out.x = leg.ax + (leg.bx - leg.ax) * t;
+      out.y = leg.ay + (leg.by - leg.ay) * t;
+      out.angle = leg.angle;
+      return out;
     },
     /** The distance along the path of the point on it nearest to (x, y), and how far that point is. */
     nearest(x, y) {
@@ -76,19 +82,25 @@ export function makePath(points) {
 export const WAYS = { water: makePath(PATHS.water), road: makePath(PATHS.road) };
 
 /** The nearest point on the towpath to a boat's current position, before crew spread out. */
-export function landingPoint(raider) {
-  const { s, distance } = WAYS.road.nearest(raider.x, raider.y);
-  return { ...WAYS.road.at(s), s, distance };
+export function landingPoint(raider, world) {
+  const road = world?.ways.road ?? WAYS.road;
+  const nearest = road.nearest(raider.x, raider.y);
+  const s = world?.campaign ? dryBank(world.campaign, nearest.s) : nearest.s;
+  const point = road.at(s);
+  const distance = s === nearest.s ? nearest.distance : Math.hypot(point.x-raider.x, point.y-raider.y);
+  return { ...point, s, distance };
 }
 
 /** Seconds a stone, an arrow and a fire arrow take to cross 100 units. */
 const FLIGHT = { pierce: 100 / 560, blast: 100 / 280, fire: 100 / 400 };
 
 /** A new game. `difficulty` is `normal` or `hard`. */
-export function createWorld(seed = 1, difficulty = 'normal', { mode = 'standard' } = {}) {
+export function createWorld(seed = 1, difficulty = 'normal', options = {}) {
+  const { mode = 'standard' } = options;
   const rules = DIFFICULTY[difficulty] ?? DIFFICULTY.normal,
     intercept = mode === 'intercept';
-  return {
+  const world = {
+    paths: PATHS, ways: WAYS, plots: PLOTS,
     seed,
     difficulty: DIFFICULTY[difficulty] ? difficulty : 'normal',
     mode: intercept ? 'intercept' : 'standard',
@@ -114,6 +126,7 @@ export function createWorld(seed = 1, difficulty = 'normal', { mode = 'standard'
     leaked: 0,
     spent: 0
   };
+  return mode === 'campaign' ? setupCampaign(world, options, makePath) : world;
 }
 
 /** What it costs to build `kind`, or to raise the tower on `plot` a level; null when it cannot be. */
@@ -127,14 +140,15 @@ export function priceOf(world, plot, kind) {
 /** Build a tower of `kind` on an empty plot. Returns `{ ok, why }`. */
 export function build(world, plot, kind) {
   if (!TOWERS[kind]) return { ok: false, why: 'kind' };
-  if (plot < 0 || plot >= PLOTS.length) return { ok: false, why: 'plot' };
+  if (!Number.isInteger(plot) || plot < 0 || plot >= world.plots.length) return { ok: false, why: 'plot' };
   if (world.towers[plot]) return { ok: false, why: 'taken' };
   if (world.state === 'won' || world.state === 'lost') return { ok: false, why: 'over' };
+  if (world.campaign?.event) return { ok: false, why: 'event' };
   const cost = TOWERS[kind].levels[0].cost;
   if (world.silver < cost) return { ok: false, why: 'silver' };
   world.silver -= cost;
   world.spent += cost;
-  const [x, y] = PLOTS[plot];
+  const [x, y] = world.plots[plot];
   world.towers[plot] = { plot, kind, level: 0, x, y, cooldown: 0, paid: cost, angle: 0 };
   return { ok: true };
 }
@@ -144,6 +158,7 @@ export function upgrade(world, plot) {
   const tower = world.towers[plot];
   if (!tower) return { ok: false, why: 'empty' };
   if (world.state === 'won' || world.state === 'lost') return { ok: false, why: 'over' };
+  if (world.campaign?.event) return { ok: false, why: 'event' };
   const next = TOWERS[tower.kind].levels[tower.level + 1];
   if (!next) return { ok: false, why: 'top' };
   if (world.silver < next.cost) return { ok: false, why: 'silver' };
@@ -159,6 +174,7 @@ export function sell(world, plot) {
   const tower = world.towers[plot];
   if (!tower) return { ok: false, why: 'empty' };
   if (world.state === 'won' || world.state === 'lost') return { ok: false, why: 'over' };
+  if (world.campaign?.event) return { ok: false, why: 'event' };
   const back = Math.floor(tower.paid * REFUND);
   world.silver += back;
   world.towers[plot] = null;
@@ -171,6 +187,8 @@ export function shutGate(world, index) {
   if (!gate) return { ok: false, why: 'gate' };
   if (gate.shutLeft > 0 || gate.cooldownLeft > 0) return { ok: false, why: 'cooling' };
   if (world.state === 'won' || world.state === 'lost') return { ok: false, why: 'over' };
+  if (world.campaign?.event) return { ok: false, why: 'event' };
+  if (world.campaign) return toggleGate(world,index);
   gate.shutLeft = GATE.shut;
   gate.cooldownLeft = GATE.shut + GATE.cooldown;
   return { ok: true };
@@ -179,6 +197,7 @@ export function shutGate(world, index) {
 /** Bring the next wave now; each second of the break left gives `EARLY_BONUS` silver. */
 export function callWave(world) {
   if (world.state !== 'ready' && world.state !== 'break') return { ok: false, why: 'busy' };
+  if (world.campaign?.event) return { ok: false, why: 'event' };
   const bonus = Math.floor(Math.max(0, world.breakLeft) * EARLY_BONUS);
   world.silver += bonus;
   startWave(world);
@@ -189,6 +208,7 @@ function startWave(world) {
   world.wave++;
   world.state = 'wave';
   world.breakLeft = 0;
+  if (world.campaign) startPatrol(world);
   world.silver += WAVE_BONUS.base + WAVE_BONUS.per * world.wave;
   for (const group of world.waves[world.wave])
     for (let i = 0; i < group.count; i++) world.queue.push({ kind: group.kind, at: world.time + (group.delay ?? 0) + i * group.gap });
@@ -199,13 +219,13 @@ function spawn(world, kind, way = RAIDERS[kind].way, s = 0) {
   const spec = RAIDERS[kind],
     hp = Math.round(spec.hp * world.hpScale * (1 + GROWTH * Math.max(0, world.wave)));
   const raider = { id: world.nextId++, kind, way, s, hp, max: hp, slow: 0, burnLeft: 0, burn: 0, lane: world.random() * 2 - 1, x: 0, y: 0, angle: 0 };
-  place(raider);
+  place(world, raider);
   world.raiders.push(raider);
   return raider;
 }
 
-function place(raider) {
-  const p = WAYS[raider.way].at(raider.s);
+function place(world, raider) {
+  const p = world.ways[raider.way].at(raider.s, raider);
   // Raiders keep to a lane of their own across the way, so a crowd does not stack on one line.
   const side = raider.way === 'water' ? 13 : 7;
   raider.x = p.x - Math.sin(p.angle) * raider.lane * side;
@@ -227,7 +247,7 @@ export function damageTo(raider, tower, amount) {
 
 function hurt(world, raider, amount, events, by) {
   if (raider.hp <= 0) return;
-  raider.hp -= amount;
+  raider.hp -= raider.pinned ? amount * 1.5 : amount;
   if (raider.hp > 0) return;
   const spec = RAIDERS[raider.kind];
   world.silver += spec.bounty;
@@ -236,7 +256,7 @@ function hurt(world, raider, amount, events, by) {
   events.push({ type: 'kill', id: raider.id, kind: raider.kind, x: raider.x, y: raider.y, bounty: spec.bounty, by });
   // A sinking boat's crew jump ashore and go on along the towpath from the nearest point of it.
   if (spec.crew) {
-    const ashore = landingPoint(raider);
+    const ashore = landingPoint(raider, world);
     for (let i = 0; i < spec.crew; i++) {
       const man = spawn(world, 'raider', 'road', Math.max(0, ashore.s - 10 + i * 12));
       if (world.intercept) {
@@ -268,7 +288,7 @@ export function targetOf(world, tower) {
     if (raider.hp <= 0) continue;
     const distance = Math.hypot(raider.x - tower.x, raider.y - tower.y);
     if (distance > level.range || distance < (level.minRange ?? 0)) continue;
-    const progress = raider.s / WAYS[raider.way].length;
+    const progress = raider.s / world.ways[raider.way].length;
     if (progress > bestProgress) {
       bestProgress = progress;
       best = raider;
@@ -281,9 +301,8 @@ export function targetOf(world, tower) {
  * One step of `seconds`. Returns what happened, for the view and the sound: `wave`, `spawn`, `shot`, `hit`, `kill`,
  * `ashore`, `leak`, `gate`, `won` and `lost` events.
  */
-export function step(world, seconds) {
-  const events = [];
-  if (world.state === 'won' || world.state === 'lost') return events;
+export function step(world, seconds, events = []) {
+  if (world.state === 'won' || world.state === 'lost' || world.campaign?.event) return events;
   const dt = Math.min(seconds, 0.1);
   world.time += dt;
 
@@ -299,7 +318,7 @@ export function step(world, seconds) {
     const raider = spawn(world, world.queue.shift().kind);
     events.push({ type: 'spawn', id: raider.id, kind: raider.kind });
   }
-  if (world.state === 'wave' && !world.queue.length && world.wave < world.waves.length - 1) {
+  if (!world.campaign && world.state === 'wave' && !world.queue.length && world.wave < world.waves.length - 1) {
     world.state = 'break';
     world.breakLeft = world.intercept ? INTERCEPT_PACING.break : BREAK;
   }
@@ -312,6 +331,8 @@ export function step(world, seconds) {
     if (wasShut && gate.shutLeft === 0) events.push({ type: 'gate', gate: index, open: true });
   }
 
+  if (world.campaign) stepCampaign(world,dt,events);
+
   // Gongs slow what is in their reach; the strongest gong counts.
   for (const raider of world.raiders) raider.slow = 0;
   for (const tower of world.towers) {
@@ -321,10 +342,10 @@ export function step(world, seconds) {
   }
 
   // Raiders move, burn and reach the wall. A boat stops behind a shut gate, and the boats behind it stop in a queue.
-  const held = new Map(),
-    gateFor = world.intercept && world.gates.some((gate) => gate.shutLeft > 0) ? new Map() : undefined,
+  const held = world.gates.some(gate => gate.shutLeft > 0) ? new Map() : undefined,
+    gateFor = held && (world.intercept || world.campaign) ? new Map() : undefined,
     touchingGate = gateFor && new Set();
-  for (const raider of world.raiders.filter(isBoat).sort((a, b) => b.s - a.s)) {
+  if (held) for (const raider of world.raiders.filter(isBoat).sort((a, b) => b.s - a.s)) {
     const index = world.gates.findIndex((gate) => gate.shutLeft > 0 && raider.s <= gate.at);
     if (index === -1) continue;
     const gate = world.gates[index];
@@ -335,7 +356,7 @@ export function step(world, seconds) {
     raider.limit = Math.min(behind - radius, gate.at - 14);
     if (touchingGate) {
       // The existing spacing also separates ships travelling far upstream. A counted queue must extend to the gate.
-      const reached = raider.s + speed * (1 - raider.slow) * dt > raider.limit;
+      const reached = raider.s + speed * (1 - raider.slow) * (world.campaign ? marchRate(world.campaign,raider) : 1) * dt > raider.limit;
       if (reached && (first === undefined || touchingGate.has(gate))) {
         touchingGate.add(gate);
         gateFor.set(raider, index);
@@ -344,13 +365,14 @@ export function step(world, seconds) {
   }
   for (const raider of world.raiders) {
     const spec = RAIDERS[raider.kind];
-    const path = WAYS[raider.way];
-    const free = raider.s + spec.speed * (1 - raider.slow) * dt;
+    const path = world.ways[raider.way];
+    const free = raider.s + spec.speed * (1 - raider.slow) * (world.campaign ? marchRate(world.campaign,raider) : 1) * dt;
     let next = free;
     if (raider.limit !== undefined && isBoat(raider)) next = Math.max(raider.s, Math.min(next, raider.limit));
     raider.limit = undefined;
     raider.s = next;
-    place(raider);
+    if (world.campaign) raider.pinned = next < free && gateFor?.has(raider);
+    place(world, raider);
     if (raider.burnLeft > 0) {
       raider.burnLeft -= dt;
       hurt(world, raider, raider.burn * dt, events, 'fire');
@@ -360,7 +382,11 @@ export function step(world, seconds) {
       const index = gateFor.get(raider);
       if (index !== undefined && !((raider.heldAt ?? 0) & (1 << index))) {
         raider.heldAt = (raider.heldAt ?? 0) | (1 << index);
-        world.intercept.held[index]++;
+        if (world.intercept) world.intercept.held[index]++;
+        if (world.campaign) {
+          world.campaign.held++;
+          events.push({type:'held',gate:index,id:raider.id});
+        }
       }
     }
     if (raider.hp > 0 && raider.s >= path.length) {
@@ -368,6 +394,7 @@ export function step(world, seconds) {
       raider.leaked = true;
       world.lives -= spec.leak;
       world.leaked++;
+      if (world.campaign && raider.kind === 'flagship') world.campaign.flagshipPassed = true;
       if (world.intercept && raider.crewFrom !== undefined) world.intercept.crewLeaked++;
       events.push({ type: 'leak', id: raider.id, kind: raider.kind, lives: spec.leak });
     }
@@ -376,7 +403,7 @@ export function step(world, seconds) {
   // Towers aim and shoot.
   for (const tower of world.towers) {
     if (!tower || tower.kind === 'gong') continue;
-    tower.cooldown -= dt * (1 + hasteAt(world, tower));
+    tower.cooldown -= dt * (1 + hasteAt(world, tower)) * (world.campaign ? defenceRate(world.campaign) : 1);
     const target = targetOf(world, tower);
     if (target) tower.angle = Math.atan2(target.y - tower.y, target.x - tower.x);
     if (tower.cooldown > 0 || !target) continue;
@@ -419,20 +446,22 @@ export function step(world, seconds) {
         const d = Math.hypot(raider.x - shot.x, raider.y - shot.y);
         if (d <= level.splash + RAIDERS[raider.kind].radius) hurt(world, raider, damageTo(raider, shot.tower, level.damage * (d < level.splash * 0.4 ? 1 : 0.6)), events, shot.tower);
       }
-      events.push({ type: 'hit', tower: shot.tower, x: shot.x, y: shot.y, splash: level.splash });
+      events.push({ type: 'hit', tower: shot.tower, level: shot.level, from: shot.from, x: shot.x, y: shot.y, splash: level.splash });
     } else if (target) {
       hurt(world, target, damageTo(target, shot.tower, level.damage), events, shot.tower);
       if (shot.type === 'fire') {
         target.burn = Math.max(target.burn, level.burn * (isBoat(target) ? TOWERS.fire.vsBoat : 1));
         target.burnLeft = Math.max(target.burnLeft, level.burnFor);
       }
-      events.push({ type: 'hit', tower: shot.tower, x: shot.x, y: shot.y, id: target.id });
+      events.push({ type: 'hit', tower: shot.tower, level: shot.level, from: shot.from, x: shot.x, y: shot.y, id: target.id });
     }
   }
-  world.shots = world.shots.filter((shot) => !shot.done);
-  world.raiders = world.raiders.filter((raider) => raider.hp > 0);
+  if (world.shots.some(shot => shot.done)) world.shots = world.shots.filter(shot => !shot.done);
+  if (world.raiders.some(raider => raider.hp <= 0)) world.raiders = world.raiders.filter(raider => raider.hp > 0);
 
-  if (world.lives <= 0) {
+  if (world.campaign) {
+    settlePatrol(world,events);
+  } else if (world.lives <= 0) {
     world.lives = 0;
     world.state = 'lost';
     events.push({ type: 'lost', wave: world.wave });
@@ -444,4 +473,4 @@ export function step(world, seconds) {
 }
 
 /** The stars a finished game earned. */
-export const starsOf = (world) => (world.state === 'won' ? stars(world.lives, world.livesAtStart) : 0);
+export const starsOf = (world) => world.campaign ? campaignStars(world) : (world.state === 'won' ? stars(world.lives, world.livesAtStart) : 0);

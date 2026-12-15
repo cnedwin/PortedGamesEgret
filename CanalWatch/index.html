@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>漕河守闸 · Canal Watch</title>
-  <meta name="description" content="漕河守闸：基于新白鹭引擎独立开发的塔防游戏 Demo。守住汴河上的城门十二波，四种塔、两道水闸、中英文。 · Canal Watch: a tower defence demo made on its own with the new Egret engine.">
+  <title>汴京·漕运风云 | Bianjing · Tides of the Canal</title>
+  <meta name="description" content="北宋汴河水陆塔防。调双闸、开侧渠，护送粮船入汴京。 Guard the grain fleet on the Bian Canal.">
   <meta name="theme-color" content="#101c1c">
   <link rel="icon" href="data:,">
   <link rel="preload" href="assets/canal-dusk.webp" as="image" fetchpriority="high">
@@ -38,7 +38,9 @@
         "@egret/engine/ui/semantics": "./vendor/engine/dist/semantics.js",
         "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
         "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
-        "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js"
+        "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
+        "@egret/engine/world3d": "./vendor/engine/dist/rendering/world3d/index.js",
+        "@egret/engine/webgl2/world3d": "./vendor/engine/dist/web/world3d/index.js"
       }
     }
   </script>
@@ -46,11 +48,25 @@
 <body>
   <main id="frame" data-screen="title">
     <!-- The cached map is decorative. All player controls and screens are native Egret views. -->
+    <canvas id="river" aria-hidden="true" hidden></canvas>
     <canvas id="ground" aria-hidden="true" hidden></canvas>
     <p id="say" class="quiet" aria-live="polite"></p>
     <p id="loading">载入中 · Loading</p>
   </main>
   <noscript>这个游戏需要 JavaScript · This game needs JavaScript.</noscript>
-  <script type="module" src="src/main.mjs"></script>
+  <script type="module">
+    const query = new URLSearchParams(location.search);
+    const entry = query.get('source') === '1' ? './src/main.mjs' : './bundle/game-YSL65LJS.mjs';
+    try {
+      await import(entry);
+    } catch (error) {
+      const status = document.querySelector('#loading');
+      status.hidden = false;
+      status.textContent = query.get('lang') === 'en'
+        ? 'Check your connection and reload to open the canal chart.'
+        : '河图载入失败，请检查网络后重新加载。';
+      throw error;
+    }
+  </script>
 </body>
 </html>

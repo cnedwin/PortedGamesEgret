@@ -84,8 +84,9 @@ function canvasGraphics(context) {
 
 const TAU = Math.PI * 2;
 const { width: MAP_W, height: MAP_H } = FIELD;
-const WATER = WAYS.water;
-const ROAD = WAYS.road;
+function townPainter(world) {
+const { water: WATER, road: ROAD } = world?.ways ?? WAYS;
+const plots = world?.plots ?? PLOTS, gates = world?.gates ?? GATES;
 
 function polygon(ctx, points, color) {
   ctx.beginPath();
@@ -264,7 +265,7 @@ function canal(ctx, random) {
     ctx.stroke();
     ctx.restore();
   }
-  for (const gate of GATES) {
+  for (const gate of gates) {
     const [x, y] = routePoint(WATER, gate.at);
     wash(ctx, x, y + 7, 46, 25, '#e6aa6258');
   }
@@ -499,7 +500,7 @@ function cityWall(ctx) {
 }
 
 function sluices(ctx) {
-  for (const gate of GATES) {
+  for (const gate of gates) {
     const reach = WIDTH.water / 2 + 6;
     for (const side of [-1, 1]) {
       const [x, y] = routePoint(WATER, gate.at, side * reach);
@@ -512,7 +513,7 @@ function sluices(ctx) {
 
 function sockets(ctx) {
   const g = canvasGraphics(ctx);
-  for (const [x, y] of PLOTS) {
+  for (const [x, y] of plots) {
     g.beginFill(0x253a30, 0.48).drawEllipse(x - 24, y - 18, 48, 45).endFill();
     g.beginFill(0x867d63).drawCircle(x, y, 23).endFill();
     g.beginFill(0xafa285).drawCircle(x, y, 21).endFill();
@@ -544,23 +545,28 @@ function paintCanalTown(ctx) {
   drizzle(ctx, random);
   sockets(ctx);
 }
+return paintCanalTown;
+}
 
 /**
  * Paint the map on `canvas`, filling its box at the screen's pixel density, and again whenever the box changes size.
  * Returns a function that stops watching.
  */
-export function paintGround(canvas) {
+export function paintGround(canvas, world) {
+  const render = townPainter(world);
+  let current = false;
   const paint = () => {
     const box = canvas.getBoundingClientRect(),
       density = Math.min(globalThis.devicePixelRatio || 1, 2),
       width = Math.max(1, Math.round(box.width * density)),
       height = Math.max(1, Math.round(box.height * density));
-    if (canvas.width === width && canvas.height === height) return;
+    if (current && canvas.width === width && canvas.height === height) return;
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
     context.setTransform(width / FIELD.width, 0, 0, height / FIELD.height, 0, 0);
-    paintCanalTown(context);
+    render(context);
+    current = true;
   };
   paint();
   const watch = new ResizeObserver(paint);
