@@ -1,16 +1,50 @@
-# PortedGamesEgret
+# PortedGamesEgret · 白鹭游戏展示库
 
-展示站的 26 款游戏均使用[白鹭引擎 7.2.6](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.6)（提交 [`ae9cdef4`](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b)）。每款游戏都在自己的目录中独立运行和维护。[进入展示站](https://cnedwin.github.io/PortedGamesEgret/)
+**[进入游戏展示库](https://cnedwin.github.io/PortedGamesEgret/) · [Browse and play the games](https://cnedwin.github.io/PortedGamesEgret/?lang=en)**
 
-All 26 games in the showcase use [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.6) (commit [`ae9cdef4`](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b)). Each game lives in its own directory and can be run and maintained independently. [Visit the showcase](https://cnedwin.github.io/PortedGamesEgret/)
+26 款可直接在浏览器试玩的白鹭游戏 Demo，包含 13 款 2D 和 13 款 3D。展示库提供实拍截图、玩法介绍和引擎能力。每款游戏都在独立目录中，可单独运行和维护。
 
-首次克隆仓库或拉取引擎更新后，在仓库根目录运行 `node tools/engine-files.mjs hydrate`，从仓库中的共享快照还原各游戏的引擎文件。之后按各游戏的 README 启动本地试玩。
+Play 26 demos in your browser, with 13 2D and 13 3D games. The showcase includes gameplay screenshots, descriptions, and the engine features behind each game. Each demo runs and is maintained in its own directory.
 
-After cloning or pulling an engine update, run `node tools/engine-files.mjs hydrate` at the repository root to restore each game's engine files from the shared snapshot. Then follow the game's README to run it locally.
+当前引擎版本 · Engine version [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.6) ([`ae9cdef4`](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
 
-Start a management game by placing the first house in a riverside village. [Play the starter](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [Create your own](docs/en/management-first-playable.md) · [Compare two unpolished drafts](docs/en/management-first-draft-study.md)
+<details>
+<summary>展开 26 款游戏索引 · Browse all 26 games</summary>
 
-经营游戏可从河畔村落的第一栋房子起步。[试玩样板](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [中文创作指引](docs/Cns/management-first-playable.md) · [两份首稿对照](docs/Cns/management-first-draft-study.md)
+游戏按展示库顺序排列。点游戏名看案例，点「试玩」打开游戏。
+
+The index follows the showcase order. Select a title to see its case study or Play to launch the game.
+
+| 游戏 · Game | 类型 · Type | 试玩 · Play |
+| --- | --- | --- |
+| [山海·夺天 · Shanhai — The Stolen Heavens](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) |
+| [断流行动 · Operation Cutoff](https://cnedwin.github.io/PortedGamesEgret/#/fps) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/FPS/) |
+| [风雪山神庙 · Snow at the Mountain Temple](https://cnedwin.github.io/PortedGamesEgret/#/snow) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SnowTemple/) |
+| [帝国竞技场 · Imperial Arena](https://cnedwin.github.io/PortedGamesEgret/#/regiments) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/FiveRegiments/) |
+| [星旗战记 · Starbanner Tactics](https://cnedwin.github.io/PortedGamesEgret/#/starbanner) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/StarBanner/) |
+| [九州烽烟 · Nine Provinces Ablaze](https://cnedwin.github.io/PortedGamesEgret/#/nine) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/NineProvinces/) |
+| [江湖侠客梦 · A Wuxia Dream](https://cnedwin.github.io/PortedGamesEgret/#/jy) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/JY/) |
+| [锦绣飞车 · Jinxiu Rally](https://cnedwin.github.io/PortedGamesEgret/#/rally) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Rally/) |
+| [封神 · 西岐战纪 · Fengshen Chronicle](https://cnedwin.github.io/PortedGamesEgret/#/fengshen) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/FengshenChronicle/) |
+| [茶马古道 · 云巅之路 · Tea Horse Road · Above the Clouds](https://cnedwin.github.io/PortedGamesEgret/#/teahorse) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/TeaHorseRoad/) |
+| [武林天下 · Wulin](https://cnedwin.github.io/PortedGamesEgret/#/wulin) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Wulin/) |
+| [果冻熊猫 · Jelly Pandas](https://cnedwin.github.io/PortedGamesEgret/#/pandas) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/) |
+| [灯影·闹天宫 · Lantern Shadows](https://cnedwin.github.io/PortedGamesEgret/#/lantern) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/LanternShadows/) |
+| [墨印徽州 · Huizhou in Ink](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) |
+| [五行牌阵 · Five Phases](https://cnedwin.github.io/PortedGamesEgret/#/fivephases) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/FivePhases/) |
+| [心动选修课 · Love Elective](https://cnedwin.github.io/PortedGamesEgret/#/love) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/LoveElective/) |
+| [千机巧匠 · Mechanism City](https://cnedwin.github.io/PortedGamesEgret/#/mechanism) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/MechanismCity/) |
+| [汴京·漕运风云 · Bianjing · Tides of the Canal](https://cnedwin.github.io/PortedGamesEgret/#/canal) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/CanalWatch/) |
+| [哪吒闹海 · Nezha Stirs the Sea](https://cnedwin.github.io/PortedGamesEgret/#/nezha) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/NezhaSea/) |
+| [镇邪司 · Night Wardens](https://cnedwin.github.io/PortedGamesEgret/#/wardens) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/NightWardens/) |
+| [島夜雀室 · Island Night Mahjong](https://cnedwin.github.io/PortedGamesEgret/#/mahjong) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/TaiwanMahjong/) |
+| [桃溪县令 · Magistrate of Peach Creek](https://cnedwin.github.io/PortedGamesEgret/#/peach) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/PeachCreek/) |
+| [沙画江山 · Sand Scroll](https://cnedwin.github.io/PortedGamesEgret/#/sand) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SandScroll/) |
+| [锣鼓经 · Opera Drums](https://cnedwin.github.io/PortedGamesEgret/#/drums) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/OperaDrums/) |
+| [洗冤笔录 · The Inquest Scrolls](https://cnedwin.github.io/PortedGamesEgret/#/inquest) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/InquestScrolls/) |
+| [鲁班造桥 · Luban's Bridges](https://cnedwin.github.io/PortedGamesEgret/#/luban) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/LubanBridge/) |
+
+</details>
 
 ## Shanhai — The Stolen Heavens · 山海·夺天
 
@@ -171,6 +205,18 @@ An independently developed Song-dynasty detective deduction demo built with Egre
 一款基于新白鹭引擎独立开发的 2D 物理造桥解谜游戏 Demo。取自民间“赵州桥，鲁班修”的传说：你是鲁班门下的匠人，走遍江南、赵州、蜀道、潮州和侗乡，在网格上搭木梁、竹架、石拱、悬索和浮桥，让挑夫、花轿、马车和运石车过河。点“试通”后桥身按真实受力弯曲、变色，太吃力的杆件会拉断、压坏、掉进河里；每根杆件的力由小步长的位置约束直接算出，车轮、碎木和桥面刚体交给引擎的 2D 物理。五章二十五关，每章最后重建一座名桥（赵州桥、泸定桥、广济桥、程阳风雨桥），三枚印章（过桥、省钱、无损），另有不限预算的沙盒。原创青绿水彩封面与五章远景、透明树木结合引擎实时结构绘制，配乐与材料拟音由代码原创合成。中英文，横屏竖屏，鼠标、触屏、键盘、手柄都能玩，也能导出为微信小游戏。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/LubanBridge/) · [说明与开发](LubanBridge/README.md)
 
 An independently developed 2D physics bridge-building puzzle demo built with Egret Rebuild. It takes the folk saying that the carpenter Lu Ban built the Zhaozhou Bridge: you are one of his apprentices, travelling through Jiangnan, Zhaozhou, the Shu Road, Chaozhou and Dong country, laying timber beams, bamboo frames, stone arches, suspension cables and pontoon bridges on a grid so that porters, a bridal sedan, horse carts and a stone wagon can cross. On Test the bridge bends and colours with its real loads, and a member that works too hard tears or crushes and falls into the river; each member's force comes straight out of small-step position constraints, and the wheels, debris and deck bodies are the engine's 2D physics. Five chapters of five levels, each ending with a famous bridge built again (Zhaozhou, Luding, Guangji, Chengyang), three seals (across, thrift, unbroken), and a sandbox without a budget. Original watercolor cover, five regional plates and transparent trees complement real-time structural drawing. The original music and material foley are synthesized in code. Chinese and English, wide and tall, mouse, touch, keyboard and gamepad, and an export as a WeChat mini game. [Play online](https://cnedwin.github.io/PortedGamesEgret/LubanBridge/) · [Guide and development](LubanBridge/README.md)
+
+## 本地开发 · Local development
+
+首次克隆仓库或拉取引擎更新后，在仓库根目录运行 `node tools/engine-files.mjs hydrate`，从仓库中的共享快照还原各游戏的引擎文件。之后按各游戏的 README 启动本地试玩。
+
+After cloning or pulling an engine update, run `node tools/engine-files.mjs hydrate` at the repository root to restore each game's engine files from the shared snapshot. Then follow the game's README to run it locally.
+
+## 创作样板 · Starter template
+
+Start a management game by placing the first house in a riverside village. [Play the starter](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [Create your own](docs/en/management-first-playable.md) · [Compare two unpolished drafts](docs/en/management-first-draft-study.md)
+
+经营游戏可从河畔村落的第一栋房子起步。[试玩样板](https://cnedwin.github.io/PortedGamesEgret/templates/management-game/) · [中文创作指引](docs/Cns/management-first-playable.md) · [两份首稿对照](docs/Cns/management-first-draft-study.md)
 
 ## 引擎版本核对 · Engine verification
 
