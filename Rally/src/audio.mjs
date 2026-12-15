@@ -7,6 +7,9 @@
 /** Pentatonic scale (gong, shang, jue, zhi, yu) as semitones above the key note. */
 const SCALE = [0, 2, 4, 7, 9];
 const KEY = 293.66; // D4
+// Sound only. Variations in engine pitch do not alter the drive model.
+const SHIFTS = [0.30, 0.54, 0.78];
+const RATIOS = [266, 196, 151, 118];
 
 /**
  * Tunes are written on a grid of eight notes to the bar. A number is a step
@@ -26,35 +29,39 @@ const line = (text) => {
 };
 const REST_BAR = '. . . . . . . . | ';
 
+// A two-note pickup returns in the race at double density. Leave space
+// at the end of each phrase for the other instrument and the car sounds.
 const TUNES = {
   menu: {
-    tempo: 84,
+    tempo: 80,
     bars: 8,
     flute: line(`
-      7 - - 8 9 - - - | 8 - 7 - 5 - - - | 4 - 5 7 8 - 7 - | 5 - - - . . . . |
-      9 - - 10 12 - - - | 10 - 9 - 8 - 7 - | 5 - 7 8 9 - 8 7 | 5 - - - - - . .`),
-    roots: [0, 0, 3, 0, 4, 3, 3, 0],
-    ripple: [0, 2, 4, 5, 7, 5, 4, 2],
+      . . 3 4 5 - 7 - | 6 - 5 4 3 - - . | 4 - 5 6 8 - 7 6 | 5 - - - . . . . |
+      . . 7 8 9 - 10 - | 9 - 8 7 6 - - . | 4 5 7 - 6 - 4 - | 5 - - - - - . .`),
+    roots: [0, -2, -1, 0, 2, 1, -2, 0],
+    ripple: [0, 3, 5, 6, 7, 5, 3, 1],
   },
   race: {
-    tempo: 152,
+    tempo: 150,
     bars: 16,
-    fiddle: line(`
-      5 5 7 8 9 - 8 7 | 8 - 7 5 7 - - . | 5 5 7 8 9 - 10 9 | 8 - 9 10 12 - - . |
-      12 12 10 9 10 - 9 8 | 9 9 8 7 8 - 7 5 | 4 5 7 8 9 8 7 5 | 7 - 5 4 5 - - .`),
-    // The flute rests for eight bars, then answers.
-    flute: line(
-      REST_BAR.repeat(8) +
-        `10 - 12 - 13 12 10 9 | 10 - - 9 8 - - . | 9 - 10 - 12 10 9 8 | 7 - - 8 9 - - . |
-         10 10 12 13 14 - 13 12 | 13 - 12 10 12 - - . | 9 10 12 10 9 8 7 8 | 5 - 7 9 10 - - .`,
+    fiddle: line(
+      `3 4 5 - 7 6 5 . | 3 - 4 5 6 - 5 4 | 2 3 4 - 6 5 4 3 | 5 - - 3 5 - . . | ` +
+      REST_BAR.repeat(4) +
+      `5 6 7 - 9 8 7 . | 6 7 8 - 6 5 4 . | 3 4 5 7 8 - 7 6 | 5 - 3 4 5 - - .`,
     ),
-    roots: [0, 0, 3, 3, 4, 4, 3, 0, 4, 4, 3, 3, 0, 0, 3, 0],
-    ripple: [5, 7, 9, 7, 5, 7, 9, 7],
+    flute: line(
+      REST_BAR.repeat(4) +
+      `7 - 8 9 10 - 9 8 | 7 6 5 - 4 - 5 6 | 8 - 7 6 4 5 6 . | 5 - - . . . 3 4 | ` +
+      REST_BAR.repeat(4) +
+      `7 8 9 - 10 12 10 . | 9 - 8 7 6 - 7 8 | 9 8 7 5 6 5 4 3 | 5 - 7 - 5 - . .`,
+    ),
+    roots: [0, 3, 4, 0, 2, 4, 3, 0, 2, 1, 3, 0, 4, 2, 3, 0],
+    ripple: [0, 3, 7, 5, 3, 5, 8, 7],
   },
 };
 
 export function createAudio() {
-  let context, master, music, effects, echo, noise, engine, squeal, wind, crowd;
+  let context, master, music, effects, echo, noise, engine, squeal, wind, spray, crowd;
   let muted = false,
     tune,
     mode,
@@ -185,7 +192,10 @@ export function createAudio() {
 
   /** Schedule the tune a little ahead of the clock, one grid step at a time. */
   function sequence() {
-    if (!context || !tune) return;
+    if (!context || !tune || muted || context.state !== 'running') return;
+    // A backgrounded mobile browser can suspend the scheduler without
+    // stopping its audio clock. Never replay missed bars all at once.
+    if (nextTime < context.currentTime) nextTime = context.currentTime + 0.02;
     const grid = 30 / (tune.tempo * tempo),
       total = tune.bars * 8;
     while (nextTime < context.currentTime + 0.18) {
@@ -199,13 +209,19 @@ export function createAudio() {
       for (const note of tune.flute ?? [])
         if (note.at === at) flute(pitch(note.step), nextTime, note.length * grid * 0.94, racing ? 0.11 : 0.13);
       // The zither ripples through the chord; the bass walks under it.
-      zither(pitch(root + tune.ripple[beat]), nextTime, grid * (racing ? 2.2 : 3.4), racing ? 0.05 : 0.085);
+      const pluckAt = nextTime + (beat % 2 ? grid * (racing ? 0.045 : 0.08) : 0);
+      zither(pitch(root + tune.ripple[beat]), pluckAt, grid * (racing ? 2.2 : 3.4), racing ? 0.055 : 0.085);
       if (racing) {
         if (beat === 0 || beat === 3 || beat === 6) bass(pitch(root) / 4, nextTime, grid * 1.9, 0.2);
         if (beat === 4) bass(pitch(root + 5) / 4, nextTime, grid * 1.9, 0.16);
-        if (beat === 0 || beat === 4) drum(nextTime, 0.34);
-        if (beat === 2 || beat === 6) woodblock(nextTime, 0.13);
-        if (beat === 3 || beat === 7) woodblock(nextTime, 0.05);
+        if (beat === 0 || beat === 4) drum(nextTime, 0.31);
+        if (beat === 2 || beat === 6) woodblock(nextTime, 0.1);
+        if (beat === 3 || beat === 7) woodblock(pluckAt, 0.045);
+        // A clipped pair of off-beat plucks leads each four-bar answer.
+        if (bar % 4 === 3 && beat === 7) {
+          zither(pitch(root + 6), nextTime + grid * 0.40, grid, 0.085);
+          zither(pitch(root + 8), nextTime + grid * 0.70, grid, 0.07);
+        }
         // A drum roll into each new section, and a crash on it.
         if (bar % 8 === 7 && beat >= 4) drum(nextTime, 0.14 + (beat - 4) * 0.06);
         if (bar % 8 === 0 && beat === 0) cymbal(nextTime, 0.16);
@@ -220,7 +236,7 @@ export function createAudio() {
     /** Browsers only allow sound after a click or key press; call this from one. */
     unlock() {
       if (context) {
-        if (context.state === 'suspended') context.resume();
+        if (context.state === 'suspended' || context.state === 'interrupted') context.resume().catch(() => {});
         return;
       }
       const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
@@ -278,7 +294,7 @@ export function createAudio() {
         return { oscillator, ratio };
       });
       filter.connect(chop).connect(gain).connect(effects);
-      engine = { voices, filter, gain, putter, putterDepth };
+      engine = { voices, filter, gain, putter, putterDepth, gear: 0, shiftTime: -1 };
 
       /** A looping band of noise whose loudness and colour the game steers. */
       const band = (type, frequency, q) => {
@@ -295,8 +311,9 @@ export function createAudio() {
         source.start(0, Math.random());
         return { shape, level };
       };
-      squeal = band('bandpass', 1500, 9);
-      wind = band('highpass', 900, 0.4);
+      squeal = band('bandpass', 1500, 5);
+      wind = band('bandpass', 900, 0.55);
+      spray = band('bandpass', 3000, 0.8);
       crowd = band('bandpass', 950, 0.7);
       nextTime = context.currentTime + 0.1;
       timer = setInterval(sequence, 40);
@@ -304,7 +321,7 @@ export function createAudio() {
 
     setMuted(value) {
       muted = value;
-      if (master) master.gain.value = muted ? 0 : 0.8;
+      if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, context.currentTime, 0.008);
     },
 
     /** Which tune plays: 'menu', 'race', 'final' (the race tune, faster and a tone higher) or nothing. */
@@ -326,19 +343,42 @@ export function createAudio() {
      * grass or in mud, `boost` whether it is boosting and `cheer` how loud
      * the crowd is (0 to 1). With `active` false the engine falls silent.
      */
-    drive({ speed = 0, throttle = 0, drift = -1, rough = false, boost = false, cheer = 0, active = false }) {
+    drive({
+      speed = 0, throttle = 0, brake = 0, drift = -1, rough = false, boost = false,
+      slip = 0, counterSteer = 0, airborne = false, cheer = 0, active = false,
+    }) {
       if (!context) return;
-      const now = context.currentTime,
-        rev = 58 + speed * 128 + throttle * 16 + (boost ? 26 : 0);
-      for (const { oscillator, ratio } of engine.voices) oscillator.frequency.setTargetAtTime(rev * ratio, now, 0.05);
-      engine.filter.frequency.setTargetAtTime(420 + speed * 2400 + (boost ? 900 : 0), now, 0.08);
-      engine.gain.gain.setTargetAtTime(active ? 0.07 + throttle * 0.05 : 0, now, 0.1);
-      engine.putter.frequency.setTargetAtTime(rev / 4, now, 0.05);
-      engine.putterDepth.gain.setTargetAtTime(Math.max(0, 0.45 - speed * 0.7), now, 0.1);
-      squeal.shape.frequency.setTargetAtTime(rough ? 320 : 1300 + Math.max(0, drift) * 420, now, 0.05);
-      squeal.level.gain.setTargetAtTime(active && (drift >= 0 || (rough && speed > 0.15)) ? (rough ? 0.14 : 0.11) : 0, now, 0.05);
-      wind.level.gain.setTargetAtTime(active ? speed * speed * 0.16 : 0, now, 0.15);
-      wind.shape.frequency.setTargetAtTime(700 + speed * 1500, now, 0.2);
+      const now = context.currentTime;
+      // A short unloading of the motor on upshifts. Separate up/down
+      // thresholds avoid chatter at steady speed and during small impacts.
+      if (!active || speed < 0.1) engine.gear = 0;
+      else if (!airborne) {
+        while (engine.gear > 0 && speed < SHIFTS[engine.gear - 1] - 0.09) engine.gear--;
+        while (engine.gear < SHIFTS.length && speed > SHIFTS[engine.gear]) {
+          engine.gear++;
+          engine.shiftTime = now;
+        }
+      }
+      const shift = Math.max(0, 1 - (now - engine.shiftTime) / 0.14);
+      const drive = throttle * (1 - brake);
+      const rev = 52 + speed * RATIOS[engine.gear] + drive * 15 + (boost ? 22 : 0) + (airborne ? 26 : 0) - shift * 10;
+      for (const { oscillator, ratio } of engine.voices) oscillator.frequency.setTargetAtTime(rev * ratio, now, 0.045);
+      engine.filter.frequency.setTargetAtTime(330 + speed * 1500 + drive * 280 + (boost ? 620 : 0), now, 0.07);
+      engine.gain.gain.setTargetAtTime(active ? (0.055 + drive * 0.044) * (1 - shift * 0.38) : 0, now, 0.05);
+      engine.putter.frequency.setTargetAtTime(rev / 4, now, 0.04);
+      engine.putterDepth.gain.setTargetAtTime(Math.max(0.03, 0.45 - speed * 0.7), now, 0.1);
+
+      // Spray rises with road speed. Tyre scrub follows actual rear slip,
+      // falling as the driver opens the arc; both cut out on a jump.
+      const rolling = active && !airborne;
+      const slide = Math.min(1, Math.abs(slip) / 10);
+      const scrub = drift >= 0 ? (0.045 + 0.07 * slide) * (1 - 0.35 * counterSteer) : 0.05 * slide ** 2;
+      squeal.shape.frequency.setTargetAtTime(rough ? 320 : 920 + slide * 640 + Math.max(0, drift) * 210, now, 0.05);
+      squeal.level.gain.setTargetAtTime(rolling ? (rough ? 0.15 * Math.min(1, speed * 3) : scrub) : 0, now, 0.035);
+      spray.shape.frequency.setTargetAtTime(1700 + speed * 1500 + slide * 900, now, 0.08);
+      spray.level.gain.setTargetAtTime(rolling && !rough ? Math.min(1, speed) * (0.018 + slide * 0.045 + brake * 0.04) : 0, now, 0.04);
+      wind.level.gain.setTargetAtTime(active ? Math.min(1.5, speed * speed) * 0.105 : 0, now, 0.12);
+      wind.shape.frequency.setTargetAtTime(460 + speed * 1080 + (boost ? 480 : 0), now, 0.13);
       crowd.level.gain.setTargetAtTime(cheer * 0.2, now, 0.4);
       crowd.shape.frequency.setTargetAtTime(850 + cheer * 450 + Math.sin(now * 2.3) * 120, now, 0.2);
     },
@@ -381,7 +421,18 @@ export function createAudio() {
       run([5 + up, 7 + up, 10 + up, 12 + up], 0.045, 0.2);
       hiss(now, 0.3, 1500, 0.14, 1, 5000);
     },
-    driftLevel: ({ tone, detail }) => tone(pitch(8 + detail.level * 2), 0, 0.16, 'square', 0.07),
+    apex({ now, tone, run }) {
+      // A bamboo click and two clean, rising harmonics over a short spray.
+      woodblock(now, 0.10, effects);
+      tone(pitch(7), 0, 0.20, 'triangle', 0.15, pitch(8));
+      run([10, 13], 0.085, 0.42, 'sine', 0.16);
+      hiss(now, 0.26, 900, 0.11, 0.9, 3800);
+    },
+    driftLevel({ tone, detail }) {
+      const step = 7 + detail.level * 2;
+      tone(pitch(step), 0, 0.20, 'triangle', 0.15);
+      tone(pitch(step + 3), 0.045, 0.16, 'sine', 0.11);
+    },
     hop: ({ tone }) => tone(260, 0, 0.1, 'sine', 0.1, 430),
     jump: ({ tone }) => tone(220, 0, 0.32, 'sine', 0.12, 700),
     trick: ({ run }) => run([10, 12, 14, 17], 0.04, 0.14, 'sine', 0.12),

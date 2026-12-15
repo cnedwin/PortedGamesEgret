@@ -2,9 +2,15 @@
 
 ## 简介 · Introduction
 
-锦绣飞车是基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild)独立开发的 3D 赛车游戏 Demo。八位带着中国元素的车手在“山水环道”上同场竞速：过牌楼、上山坡、穿 S 弯、跨石桥、绕发卡弯，漂移攒出加速，捡铜钱、穿祥云门、借前车尾流，绕开泥潭、石狮和滚动的大鼓，再用爆竹、蹴鞠、纸鸢、筋斗云和窜天猴扭转名次。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/Rally/)
+《锦绣飞车》是一款用[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 制作的 3D 卡丁车游戏。和醒狮·阿福一起冲出雨后长街，穿过垂柳和石桥，在弯心贴住内线，出弯回正抢到加速。可选八车同场的道具竞速，也可以独自计时，追赶自己的最佳影车。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/Rally/)
 
-Jinxiu Rally is an independently developed 3D kart racing demo built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild). Eight racers drawn from Chinese tradition share the Mountain and Water Circuit: under the ceremonial gate, up the hill, through the S-bend, over the stone bridge and round the hairpin, drifting for boosts, collecting coins, threading cloud gates and tucking into slipstreams, steering round mud, stone lions and rolling drums, and turning the order around with firecrackers, cuju balls, kites, a somersault cloud and sky rockets. [Play online](https://cnedwin.github.io/PortedGamesEgret/Rally/)
+Jinxiu Rally is a 3D kart racer built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild). Join Fu the Lion Dancer on a run through rain-washed streets, past willows and over stone bridges. Clip the apex and unwind the steering for an exit boost. Race seven rivals with items or take on your own best lap. [Play online](https://cnedwin.github.io/PortedGamesEgret/Rally/)
+
+| 赛道 · Circuit | 单圈 · Length | 赛道特色 · Highlights |
+|---|---|---|
+| 江南烟雨 · Misty Jiangnan | 1.82 km | 湿石板、临水商铺和柳岸弯道 · wet stone, riverside shops and willow-lined bends |
+| 钱塘灯潮 · Tidal Lights | 1.91 km | 月下灯门、游船和江岸直道 · moon gates, lantern boats and a waterfront straight |
+| 龙井秋山 · Tea Hills | 2.34 km | 茶垄、水车和连续起伏的山道 · tea terraces, waterwheels and rolling hills |
 
 ## 玩法与操作 · How to play
 
@@ -19,18 +25,18 @@ Jinxiu Rally is an independently developed 3D kart racing demo built with [Egret
 | 暂停 · Pause | Esc / P | Start |
 | 静音 · Mute | M | |
 
-触屏设备会显示屏幕按键，并自动踩住油门。比赛中可点小地图下方的暂停键，PC 也可点击或使用键盘。
+触屏自动给油。左手转向，右手按住漂移，接近弯心时看内侧的青玉标记。沿内线切入，出弯松开漂移并回正，可额外获得一次「完美切弯」加速。触屏转向辅助可在暂停页关闭。
 
-Touch screens get on-screen buttons, and the kart accelerates by itself. Tap the pause button below the minimap during a race; desktop players may also click it or use the keyboard.
+Touch controls accelerate automatically. Steer with your left thumb and hold drift with your right. Follow the jade marker on the inside of a corner, release drift and straighten out for an extra boost. Touch steering assist can be disabled from Pause.
 
 - 转向时按住漂移键过弯，火花由蓝变橙再变紫，松开后获得相应强度的加速。
-- 倒数到“2”之后再踩油门可以弹射起步；踩得太早会熄火。
+- 倒数到“1”时踩住油门可以弹射起步。踩得太早会熄火。
 - 冲过发光的加速带、从木坡道起跳并在空中按漂移键，都能加速；草地会让车慢下来。
 - 撞开红灯笼获得道具，名次越靠后越容易拿到强力道具。
 - 屏幕下方的漂移条显示离下一级加速还差多少；超车、加速和特技都会有提示。
 
 - Hold drift while steering through a corner: the sparks turn blue, orange, then purple, and letting go gives a boost to match.
-- Press the accelerator after the count reaches 2 for a rocket start; too early and the engine stalls.
+- Hold the accelerator as the countdown reaches 1 for a rocket start. Press too early and the engine stalls.
 - Glowing strips give a boost, and so does pressing drift in the air off a wooden ramp; grass slows a kart down.
 - Drive through a red lantern for an item. The further back a kart is, the stronger the items it tends to get.
 - The drift bar at the bottom shows how close the next boost level is; overtakes, boosts and tricks are called out on screen.
@@ -77,9 +83,9 @@ Touch screens get on-screen buttons, and the kart accelerates by itself. Tap the
 | 滚鼓 · Rolling drums | 在路面来回滚动，撞上会打转 · roll from side to side across the road and spin whatever they meet |
 | 草地 · Grass | 减速 · slows a kart down |
 
-三个级别（闲庭信步、策马奔腾、追风逐电）决定车速和对手的水平，可选 1、3 或 5 圈。标题界面可以切换画质（高、中、低）和语言，帧率不足时请调低画质。
+道具竞速有闲庭信步、策马奔腾、追风逐电三个级别，可选 1、3 或 5 圈。计时挑战固定为单车一圈，分三个赛段，无随机道具。用相同车手和级别重跑同一条赛道，便能看到最快圈的影车和分段差值。影车不碰撞、不拾取物品。完整最佳圈保存在当前浏览器的 `jinxiu-rally:trial:v1:<course>:<class>:<racer>` 中。
 
-Three classes (Stroll, Gallop, Gale) set the speed and how well the rivals drive, over 1, 3 or 5 laps. The title screen switches picture quality (high, medium, low) and language; lower the quality if the frame rate drops.
+Item races offer three classes (Stroll, Gallop and Gale) over 1, 3 or 5 laps. Time trials are one solo lap with three timed sectors and no random items. Repeat a circuit with the same racer and class to see your local best ghost and split deltas. The ghost does not collide or collect pickups. Only complete personal bests are saved in this browser.
 
 ## 运行与开发 · Run and develop
 
@@ -95,12 +101,20 @@ npx serve .
 
 | 参数 · Option | 作用 · Effect |
 |---|---|
+| `?course=jiangnan` / `qiantang` / `longjing` | 赛道 · choose a circuit |
+| `?trial=1` / `0` | 计时挑战或道具竞速 · time trial or item race |
+| `?assist=0` / `1` | 触屏转向辅助 · touch steering assist |
+| `?play=1` | 载入后进入选车页 · go directly to selection after loading |
 | `?lang=zh` / `?lang=en` | 界面语言 · interface language |
 | `?backend=webgpu` | 使用 WebGPU 绘制 · draw with WebGPU |
 | `?models=original` | 使用原程序模型 · use the original procedural models |
 | `?quality=high` / `medium` / `low` | 起始画质 · starting picture quality |
 | `?ratio=1` | 限制像素比以提高帧率 · cap the pixel ratio for a higher frame rate |
 | `?seed=123` | 固定随机种子 · fix the random seed |
+
+首屏只读取当前赛道的环景及三张路面贴图。默认江南烟雨的四张 JPEG 合计 453,936 字节。其余环景在切换赛道时载入。如需重新生成全部六张贴图，安装 ffmpeg 后执行 `node tools/bake-rain.mjs`。
+
+Only the current panorama and three road maps load initially. The default four JPEGs total 453,936 bytes. Other panoramas load on selection. Run `node tools/bake-rain.mjs` with ffmpeg on PATH to regenerate all six textures.
 
 ### 测试 · Tests
 
@@ -132,10 +146,10 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 | `createGeometry3D` 沿赛道生成的带状网格 · strips generated along the track | 路面、路肩、围墙、桥面 · Road, kerbs, walls, bridge deck | `src/scenery.mjs` |
 | 白鹭 glTF 加载器读取内嵌 PBR 贴图的 GLB，也支持带顶点色的程序网格 · Egret's glTF loader reads GLBs with embedded PBR textures alongside vertex-coloured procedural meshes | 车手、座驾、地标与道具 · Racers, karts, landmarks and props | `src/track-models.mjs` |
 | `createLatheGeometry3D` 旋转成形 · spun from an outline | 轮胎 · Tyres | `src/racers.mjs` |
-| `InstancedMesh3D` 逐实例变换与颜色 · per-instance transform and colour | 树木、花草、灯笼、旌旗、观众、仙鹤、长城、群山 · Trees, verge plants, lanterns, banners, crowd, cranes, long wall, mountains | `src/scenery.mjs` |
+| `InstancedMesh3D` 逐实例变换与颜色 · per-instance transform and colour | 树木、花草、灯笼、山景 · Trees, flowers, lanterns and mountains | `src/scenery.mjs` |
 | 每帧重填的 `InstancedMesh3D` · refilled every frame | 道具箱、铜钱、滚鼓与飞行中的道具 · Item boxes, coins, drums and items in flight | `src/scenery.mjs` |
 | `createWater3D` 波浪与倒影 · waves and reflection | 湖面 · The lake | `src/scenery.mjs` |
-| `createGlassMaterial3D` | 金钟罩 · The golden bell | `src/racers.mjs` |
+| `createUnlitMaterial3D` + `alphaMode: blend` | 金钟罩半透明云纹 · translucent golden bell | `src/racers.mjs` |
 | `createParticleEmitter3D` | 漂移火花、尾焰、尘土、泥浆、花瓣、烟花 · Drift sparks, flames, dust, mud, petals, fireworks | `src/view.mjs` |
 | `createTrail3D` | 加速拖尾、漂移胎痕 · Boost trails, drift tyre marks | `src/view.mjs` |
 | `createRingGeometry3D` + 叠加混合 · additive blending | 冲击波光环 · Shock rings | `src/view.mjs` |
@@ -165,6 +179,10 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 The race rules (handling, rival driving, items, laps and places) can run a whole race in Node. The visuals use procedural meshes and [Tripo models](assets/track-models/README.md). Music and sound effects are generated in code.
 
 ## 已验证 · Verified
+
+- 2026-12-15 江南烟雨重制版通过 82 项 Node 测试。桌面浏览器跑完三条赛道，复跑计时挑战核对影车和最快圈。iPhone 复测方法和实测值见 [QUALITY.md](QUALITY.md)。 · 82 Node checks passed. Desktop runs covered all three circuits and repeat time trials. See QUALITY.md for the iPhone test method and results.
+
+### 早期版本记录 · Earlier builds
 
 - 2026-11-21 引擎副本升级到 `b5628eb` 后：34 项 Node 测试通过；无头 Chromium 下标题画面牌匾文字方向正确，进入比赛并按住油门 40 秒无控制台错误。 · After the engine update: 34 tests pass, the plaque reads the right way up, and a started race runs clean.
 - 2026-11-21 在提交 `fc1dacb`、Node 22.23.4 下运行 `node --test test/*.test.mjs`：34 项全部通过（车辆手感、对手驾驶、道具、圈数与名次、输入、赛道美术与模型）。 · `node --test` at commit `fc1dacb` with Node 22.23.4: all 34 tests pass.
@@ -204,6 +222,10 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 | `index.html`, `style.css` | 全屏画布与启动失败文字 · full-screen canvas and startup failure text |
 | `src/main.mjs` | 启动与每帧流程 · start-up and the frame |
 | `src/track.mjs` | 赛道，规则与场景共用 · the circuit, shared by the rules and the scenery |
+| `src/course-routes.mjs`, `src/rally-courses.mjs` | 路线、地形与赛道标识 · circuit layouts, elevation and identifiers |
+| `src/rain-pass.mjs`, `src/jiangnan-*.mjs`, `src/course-*.mjs` | 降雨、可见实例、街景、灯会与茶山 · rain, instance visibility, town, festival and hills |
+| `src/steering-model.mjs`, `src/sim-apex.mjs` | 转向和弯心判定 · handling and apex rewards |
+| `src/trial.mjs`, `src/trial-view.mjs` | 分段与影车 · split timing and ghost playback |
 | `src/sim.mjs` | 比赛规则，不依赖页面 · the rules of a race, no page needed |
 | `src/data.mjs` | 车手、道具、级别、数值和双语文字 · racers, items, classes, numbers and text in both languages |
 | `src/scenery.mjs` | 赛道与周围的景物 · the circuit and the land around it |

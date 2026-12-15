@@ -1,4 +1,4 @@
-// Jinxiu Rally: eight racers, one circuit of mountains and water.
+// Jinxiu Rally: eight racers, three circuits and a personal best to chase.
 //
 // This file starts the game and runs its frame. The other modules each own
 // one concern:
@@ -18,9 +18,12 @@ import { RACERS } from './data.mjs';
 import { loadSettings, saveSettings } from './settings.mjs';
 import { createHud } from './hud.mjs';
 import { createInput } from './input.mjs';
+import { setupTrial } from './trial.mjs';
+import { createTrialView } from './trial-view.mjs';
 import { createRace } from './sim.mjs';
 import { createTrack } from './track.mjs';
 import { loadTrackModels } from './track-models.mjs';
+import { loadRainPass,requestHorizon } from './rain-pass.mjs';
 import { createView } from './view.mjs';
 
 // ---- address options ------------------------------------------------------------------
@@ -69,11 +72,11 @@ async function main() {
   const shadowCompatible = !/ANGLE .*RTX 5090 Laptop GPU \(0x00002C58\) Direct3D11\b/i.test(adapter);
   Object.assign(renderer.postProcess, {
     bloom: true,
-    bloomThreshold: 1.25,
-    bloomIntensity: 0.4,
+    bloomThreshold: 1.13,
+    bloomIntensity: 0.29,
     fxaa: true,
-    saturation: 1.1,
-    contrast: 1.04,
+    saturation: 1.03,
+    contrast: 1.065,
     vignette: 0.18,
     ssaoRadius: 0.8,
     ssaoIntensity: 0.8,
@@ -87,19 +90,18 @@ async function main() {
   try { storage = localStorage; } catch { /* private browsing */ }
   const settings = loadSettings(storage, params, navigator.language);
   status.settings = settings;
-  const track = createTrack();
-  const bundle = params.get('models') === 'original' ? null : scope.use(await loadTrackModels(backend.loadGltfFromUrl3D));
-  status.models = { loaded: Object.keys(bundle?.models ?? {}), failures: bundle?.failures ?? {} };
-  const view = createView(scene, camera, track, { trackModels: bundle?.models });
-  // Less motion when the system asks for it, and again whenever the player changes the setting.
-  view.reducedMotion = prefersReducedMotion();
-  scope.use({ dispose: watchReducedMotion((reduced) => (view.reducedMotion = reduced)) });
+  let track = createTrack(settings.course);
+  status.course=track.id;
+  const art = Promise.all([
+    loadRainPass(backend.loadTexture3D, scope,track.id),
+    params.get('models') === 'original' ? null : loadTrackModels(backend.loadGltfFromUrl3D).then(b => scope.use(b)),
+  ]);
   const input = createInput();
   const audio = createAudio();
   let preview;
-  const hud = await createHud(canvas, track, {
+  const overlay = createHud(canvas, track, {
     lang: settings.lang,
-    onTouch: (name, held) => input.setTouchControl(name, held),
+    onTouch: input.setTouchControl,
     onPause: () => { if (mode === 'race') setPaused(true); },
     onPreviewRect(rect, screen) {
       preview = rect && screen ? {
@@ -111,6 +113,15 @@ async function main() {
     },
     onError: fail,
   });
+  const [[maps,bundle],hud] = await Promise.all([art,overlay]);
+  status.surfaces = Object.keys(maps);
+  status.models = { loaded: Object.keys(bundle?.models ?? {}), failures: bundle?.failures ?? {} };
+  const panorama=requestHorizon(backend.loadTexture3D,scope,maps);
+  const makeView=()=>createView(scene,camera,track,{ trackModels:bundle?.models,maps });
+  let view = makeView();
+  // Less motion when the system asks for it, and again whenever the player changes the setting.
+  view.reducedMotion = prefersReducedMotion();
+  scope.use({ dispose: watchReducedMotion((reduced) => (view.reducedMotion = reduced)) });
   status.ui = hud.host;
   status.hud = hud;
   status.input = input;
@@ -157,22 +168,48 @@ async function main() {
   };
   const seed = () => Number(params.get('seed')) || Date.now() & 0xffffff || 1;
 
+  let trialView;
   function attach(next) {
+    trialView?.dispose();
+    trialView=undefined;
     race = next;
+    if(race.trial) {
+      setupTrial(race,storage,track.id,settings.klass,settings.racer);
+      trialView=createTrialView(scene);
+    }
     status.race = race;
     view.attach(race);
   }
-  /** A race between eight rivals, shown behind the title. */
+  /** One parked kart. The full grid is assembled only when the player enters the race. */
   function demo() {
-    attach(createRace({ track, klass: 1, laps: 3, seed: seed(), entries: RACERS.map((_, racer) => ({ racer, human: false })) }));
-    race.startCountdown();
+    attach(createRace({ track, klass: 1, laps: 3, seed: seed(), entries: [{racer:0,human:false}] }));
+    view.showcase(0);
   }
 
+  function selectCourse(){
+    const id=settings.course??'jiangnan';
+    if(track.id===id)return;
+    // Only one set of water targets, race effects and camera controls is live.
+    // Retain the shared GLB models and stage, including keyboard focus.
+    view.scenery.dispose();
+    for(const child of [...scene.children]) if (child!==camera) child.removeFromParent();
+    track = createTrack(id);
+    status.course=track.id;
+    hud.race.setTrack(track);
+    view=makeView();
+    view.reducedMotion=prefersReducedMotion();
+    const current=view;
+    panorama(track.id).then(map=>{
+      status.surfaces=Object.keys(maps);
+      if(current===view)view.scenery.addSky(map);
+    }).catch(()=>{ /* Use the gradient if the optional panorama is offline. */ });
+    demo();
+  }
   function showTitle() {
     setMode('title');
     hud.endRace();
     demo();
-    hud.showTitle(settings, { onStart: showSelect, onChange: applySettings });
+    hud.showTitle(settings, { length:track.length, onStart: showSelect, onChange: applySettings });
   }
   function showSelect() {
     audio.unlock();
@@ -184,6 +221,7 @@ async function main() {
       onBack: showTitle,
       onRace: start,
       onChange() {
+        selectCourse();
         applySettings();
         audio.play('click');
         view.showcase(settings.racer);
@@ -194,18 +232,26 @@ async function main() {
     audio.unlock();
     audio.play('item');
     // The player starts at the back; the rivals line up ahead in a random order.
-    const rivals = RACERS.map((_, racer) => racer)
-      .filter((racer) => racer !== settings.racer)
-      .sort(() => Math.random() - 0.5);
+    const raceSeed=seed();
+    const rivals = RACERS.map((_,racer)=>racer).filter(racer=>racer!==settings.racer);
+    // Keep the grid deterministic when reproducing a particular race.
+    let state=raceSeed>>>0;
+    for(let i=rivals.length-1;i>0;i--){
+      state=(Math.imul(1664525,state)+1013904223)>>>0;
+      const j=Math.floor(state/4294967296*(i+1));
+      [rivals[i],rivals[j]]=[rivals[j],rivals[i]];
+    }
     attach(
       createRace({
         track,
         klass: settings.klass,
         laps: settings.laps,
-        seed: seed(),
-        entries: [...rivals.map((racer) => ({ racer, human: false })), { racer: settings.racer, human: true }],
+        seed: settings.trial ? 726 : raceSeed,
+        trial: !!settings.trial,
+        entries: settings.trial ? [{racer:settings.racer,human:true}] : [...rivals.map((racer) => ({ racer, human: false })), { racer: settings.racer, human: true }],
       }),
     );
+    input.touch = !!hud.host.metrics().touch;
     setMode('intro');
     introTime = 0;
     resultsAt = 0;
@@ -258,8 +304,11 @@ async function main() {
           audio.play(event.type === 'pop' && event.kind !== 'firecracker' ? 'land' : event.type);
       } else if (event.type === 'ink') {
         if (me && (event.kart === me.index || event.targets.includes(me.index))) audio.play('ink');
+      } else if (event.type === 'split') {
+        if (event.sector < 3) audio.play(event.delta<0?'apex':'coin');
       } else if (!me || (event.kart !== me.index && event.other !== me.index)) continue;
       else if (event.type === 'lap') audio.play(event.final ? 'final' : 'lap');
+      else if (event.type === 'boost' && event.source === 'apex') continue;
       else if (event.type === 'boost') audio.play(event.source === 'gate' || event.source === 'draft' ? event.source : 'boost');
       else if (event.type === 'use') audio.play(event.item === 'cloud' || event.item === 'jade' ? event.item : 'use');
       else {
@@ -274,27 +323,27 @@ async function main() {
 
   // ---- one frame -----------------------------------------------------------------------------
   function frame(deltaSeconds) {
-    const dt = Math.min(deltaSeconds, 1 / 20);
+    const dt = Math.min(deltaSeconds, .1);
     now += dt;
     status.frames++;
     const controls = input.poll(dt);
+    controls.assist = input.touch && settings.assist !== false;
     // Touch controls hold the accelerator by themselves, which would stall the engine on the grid: wait for GO.
     if (input.touch && race.state === 'countdown' && race.countdown > 0.15) controls.throttle = 0;
 
     // 1. Rules.
     let step = dt;
-    if (mode === 'title') {
-      race.update(dt);
-      if (race.state === 'done') demo();
-    } else if (mode === 'intro') {
+    if (mode === 'intro') {
       introTime += dt;
       race.update(dt, controls);
+      race.trialData?.update();
       if (introTime >= INTRO_SECONDS) {
         race.startCountdown();
         setMode('race');
       }
     } else if (mode === 'race' || mode === 'results') {
       race.update(dt, controls);
+      race.trialData?.update();
       // A moment after the player crosses the line, show the results; the others race on behind them.
       if (mode === 'race' && race.human.finished) {
         if (!resultsAt) resultsAt = now + 2.6;
@@ -303,7 +352,7 @@ async function main() {
           showResults();
         }
       } else if (mode === 'results' && race.finishedCount !== listed) showResults(); // another kart is home
-    } else step = 0; // choosing a racer or paused: the world holds still
+    } else if (mode === 'paused') step = 0;
 
     // 2. Effects, banners and sound for what just happened.
     if (race.events.length) {
@@ -317,12 +366,14 @@ async function main() {
 
     // 3. Draw state and camera.
     const shot = mode === 'title' || mode === 'select' || mode === 'intro' ? mode : 'race';
-    view.update(mode === 'select' ? dt : step, race, shot, {
+    view.update(step, race, shot, {
       lookBack: controls.lookBack && mode === 'race',
       sweep: Math.min(1, introTime / INTRO_SECONDS),
+      finish: resultsAt ? Math.max(0, 2.6 - (resultsAt - now)) : 0,
       preview,
     });
-    view.scenery.renderReflection(renderer, camera);
+    trialView?.update(race,step);
+    view.scenery.renderReflection(renderer,camera);
 
     // 4. Page and sound.
     const me = race.human;
@@ -333,6 +384,10 @@ async function main() {
     audio.drive({
       speed: me ? Math.abs(me.speed) / 50 : 0,
       throttle: me?.throttle ?? 0,
+      slip: me?.slip ?? 0,
+      counterSteer: me?.counterSteer ?? 0,
+      airborne: !!me?.airborne,
+      brake: controls.brake,
       drift: me?.drifting ? me.driftLevel : -1,
       rough: Boolean(me && (me.grass || me.mud)),
       boost: Boolean(me && (me.boost > 0 || me.cloud > 0)),
@@ -360,6 +415,7 @@ async function main() {
     onError: fail,
   });
   showTitle();
+  if (params.get('play')==='1' && !Object.keys(status.models.failures).length) showSelect();
   if (Object.keys(status.models.failures).length) {
     hud.showFailure({
       message: Object.keys(status.models.failures).join(', '),

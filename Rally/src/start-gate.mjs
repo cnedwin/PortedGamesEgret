@@ -109,7 +109,7 @@ function addLantern(parts, x) {
   }
 }
 
-function plaqueTexture() {
+function plaqueTexture(name) {
   return canvasTexture(640, 160, (c, w, h) => {
     c.fillStyle = '#183637';
     c.fillRect(0, 0, w, h);
@@ -133,7 +133,7 @@ function plaqueTexture() {
     });
     c.fillStyle = '#e8c783';
     c.font = '600 20px "Songti SC", "Noto Serif SC", "SimSun", serif';
-    c.fillText('山 水 环 道', w / 2, 126);
+    c.fillText(name.split('').join(' '), w / 2, 126);
     for (const x of [52, w - 52]) {
       c.save();
       c.translate(x, h / 2);
@@ -145,7 +145,7 @@ function plaqueTexture() {
 }
 
 /** Mount the gateway at the holder's local origin; the existing column span clears the road. */
-export function addStartGate(holder, span, model) {
+export function addStartGate(holder, span, model, name='江南烟雨') {
   const parts = [];
   for (const side of [-1, 1]) {
     const inner = side * span;
@@ -216,7 +216,7 @@ export function addStartGate(holder, span, model) {
     [face * halfWidth, 0, 0],
     [0, halfHeight, 0],
   ]);
-  const plaque = new Mesh3D(quads(faces), createStandardMaterial3D({ color: 0xffffff, map: plaqueTexture(), roughness: 0.84 }));
+  const plaque = new Mesh3D(quads(faces), createStandardMaterial3D({ color: 0xffffff, map: plaqueTexture(name), roughness: 0.84 }));
   plaque.name = 'Start gate plaque';
   plaque.castShadow = false;
   plaque.receiveShadow = false;

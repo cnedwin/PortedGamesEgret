@@ -73,6 +73,16 @@ test('only manifest-listed roles load and one failed model preserves other asset
 test('race and selection mount model slots without moving pickups or obstacles', t => {
   const original = globalThis.document;
   const ink = new Proxy({
+    createLinearGradient: (...coords) => {
+      assert.equal(coords.length, 4);
+      assert.ok(coords.every(Number.isFinite));
+      return {
+        addColorStop(offset, color) {
+          assert.ok(offset >= 0 && offset <= 1);
+          assert.equal(typeof color, 'string');
+        },
+      };
+    },
     getImageData: (_, __, w, h) => ({ data: new Uint8Array(w * h * 4) }),
   }, { get: (context, key) => context[key] ?? (() => {}) });
   globalThis.document = { createElement: () => ({ getContext: () => ink }) };
@@ -91,7 +101,16 @@ test('race and selection mount model slots without moving pickups or obstacles',
   view.update(1 / 60, race, 'race');
   for (const role of roles) assert.ok(scene.getObjectByName(role), role);
   assert.ok(scene.getObjectByName('Start gate plaque'));
-  assert.equal(scene.getObjectByName('drum').count, race.drums.length);
+  const visibleDrums=()=>race.drums.filter(d=>Math.hypot(d.x-race.human.x,d.z-race.human.z)<=238).length;
+  assert.equal(scene.getObjectByName('drum').count, visibleDrums());
+  const {x,z}=race.human;
+  for (const drum of race.drums) {
+    Object.assign(race.human,{x:drum.x,z:drum.z});
+    view.update(1/60,race,'race');
+    assert.ok(visibleDrums()>0);
+    assert.equal(scene.getObjectByName('drum').count,visibleDrums());
+  }
+  Object.assign(race.human,{x,z});
   assert.deepEqual({ drums: race.drums, boxes: race.boxes, lions: track.lions, gates: track.gates }, obstacles);
   const charm = view.models[0].node.getObjectByName('Jade charm ring');
   assert.equal(charm.visible, false);

@@ -13,12 +13,31 @@ import {
 } from '@egret/engine/world3d';
 import { createKartModel } from './racers.mjs';
 import { createScenery } from './scenery.mjs';
-import { BOX, CONE, CYLINDER, SPHERE, build, dotTexture, yawQuat } from './shapes.mjs';
+import { BOX, CONE, CYLINDER, SPHERE, build, dotTexture, yawQuat, paintTexture, quads } from './shapes.mjs';
 import { wrapAngle } from './track.mjs';
 import { createTrackModelBatch } from './track-models.mjs';
 
 const GOLD = 0xf2c230,
   RED = 0xd8262c;
+// Test the *finite* line of sight to the driver's shoulders. Keep overtaking
+// karts visible alongside the player and allow clearance under a bridge.
+// A slightly wider exit band stops a kart flickering on the edge of the view.
+export function blocksChaseCamera(eye, watched, kart, hidden = false) {
+  if (kart === watched) return false;
+  const dx = eye[0] - watched.x, dz = eye[2] - watched.z;
+  const x = kart.x - watched.x, z = kart.z - watched.z;
+  const length2 = dx * dx + dz * dz;
+  if (length2 < 1) return false;
+  const t = (x * dx + z * dz) / length2;
+  if (t < (hidden ? 0.10 : 0.16) || t > 1.21) return false;
+  const shoulder = watched.y + 1.1;
+  const height = shoulder + t * (eye[1] - shoulder) - kart.y - (kart.cloud > 0 ? 1.1 : 0);
+  if (height < -0.45 || height > 3.35) return false;
+  const clearance = 1.73 - 0.42 * t + (hidden ? 0.20 : 0);
+  const cross = dx * z - dz * x;
+  return cross * cross < length2 * clearance * clearance;
+}
+
 /** Spark colours for no charge yet and the three mini-turbo levels. */
 const SPARKS = [0xf2f2f2, 0x4fb8ff, 0xff9a2e, 0xc86bff];
 
@@ -29,6 +48,7 @@ const SPARKS = [0xf2f2f2, 0x4fb8ff, 0xff9a2e, 0xc86bff];
 export function createView(scene, camera, track, options = {}) {
   const scenery = createScenery(scene, track, options);
   const trackModels = options.trackModels ?? {};
+  const autumn=track.id==='longjing',night=track.id==='qiantang';
   // `shake` is the camera shake still to play out and `flash` the brightness of the thunder's flash; both fade by themselves.
   // `reducedMotion`: the player asked for less motion, so the camera does not shake and the thunder flashes faintly.
   const view = { scenery, time: 0, shake: 0, flash: 0, models: [], reducedMotion: false };
@@ -129,10 +149,10 @@ export function createView(scene, camera, track, options = {}) {
   // An old cash coin: a bright disc with a square hole.
   const coins = pool(
     build([
-      [CYLINDER, [0, 0, 0], [0.62, 0.62, 0.1], [1.7, 1.25, 0.3], [Math.PI / 2, 0, 0]],
-      [CYLINDER, [0, 0, 0], [0.66, 0.66, 0.05], [1.9, 1.5, 0.5], [Math.PI / 2, 0, 0]],
-      [BOX, [0, 0, 0], [0.34, 0.34, 0.14], 0x7a4a10],
-      ...[0, 1, 2, 3].map((k) => [BOX, [Math.cos(k * 1.571) * 0.37, Math.sin(k * 1.571) * 0.37, 0], [0.1, 0.1, 0.13], 0xb8860b]),
+      [CYLINDER, [0, 0, 0], [0.59, 0.105, 0.59], [1.7, 1.25, 0.3], [Math.PI / 2, 0, 0]],
+      [CYLINDER, [0, 0, 0], [0.62, 0.071, 0.62], [1.9, 1.5, 0.5], [Math.PI / 2, 0, 0]],
+      [BOX, [0, 0, 0], [0.305, 0.305, 0.126], 0x7a4a10],
+      ...[0, 1, 2, 3].map((k) => [BOX, [Math.cos(k * 1.571) * 0.37, Math.sin(k * 1.571) * 0.37, 0], [0.154, 0.154, 0.131], 0xb8860b]),
     ]),
     track.coins.length,
   );
@@ -249,6 +269,11 @@ export function createView(scene, camera, track, options = {}) {
     speed: [1, 3],
     gravity: [0, 2, 0],
     drag: 2,
+  });
+  const spray = emitter({
+    capacity: 160, startColor: 0xc6e1e4, endColor: 0xeaf8f8, startOpacity: .26,
+    startSize: .19, endSize: .57, lifetime: [.14,.29], speed: [.75,2.2],
+    gravity: [0,-4,0], spread: .79, direction: [0,1,0],
   });
   const dust = emitter({
     startColor: 0xd8cfa8,
@@ -417,8 +442,8 @@ export function createView(scene, camera, track, options = {}) {
     speed: [1, 2.4],
     startSize: 0.17,
     endSize: 0.12,
-    startColor: 0xffd0e0,
-    endColor: 0xf7a8c4,
+    startColor: autumn?0xffbf48:night?0xffe2a7:0xffd0e0,
+    endColor: autumn?0xbd4823:night?0xd88836:0xf7a8c4,
     startOpacity: 0.95,
     endOpacity: 0,
   });
@@ -426,6 +451,18 @@ export function createView(scene, camera, track, options = {}) {
   petals.castShadow = false;
   scene.addChild(petals);
 
+  // A single batch of soft occlusion footprints pins each tyre to the stone,
+  // including in tunnels and on the setting where shadow maps are disabled.
+  const footprint = paintTexture(96,128,(x,y)=>{
+    const dx=Math.abs((x-47.5)/48), dz=Math.abs((y-63.5)/64);
+    const d=dx*dx*dx+dz*dz*dz;
+    const wheels=Math.exp(-((dx-.52)**2*54+(dz-.42)**2*52));
+    return [9,15,24,Math.min(235,164*Math.max(0,1-d)**2+108*wheels)];
+  });
+  const contacts = pool(quads([[[0,0,0],[1.51,0,0],[0,0,-2.07]]]),16,
+    createUnlitMaterial3D({map:footprint, color:0xffffff,alphaMode:'blend',side:'double',depthWrite:false}));
+  contacts.castShadow=false;
+  contacts.renderOrder=3;
   // ---- karts -----------------------------------------------------------------------------
   let trails = [],
     skids = [];
@@ -494,8 +531,8 @@ export function createView(scene, camera, track, options = {}) {
     if (racer === undefined) return;
     shown = createKartModel(racer, trackModels);
     scene.addChild(shown.node);
-    const at = track.sample(14, 0, {});
-    shown.still(at.x, at.y, at.z, at.heading + Math.PI);
+    const at = track.sample(-52, 0, {});
+    shown.still(at.x, at.y, at.z, at.heading + Math.PI - .74);
     shown.at = at;
     for (const model of view.models) model.node.visible = false;
   };
@@ -504,29 +541,39 @@ export function createView(scene, camera, track, options = {}) {
   // `kick` is a burst of extra field of view when a boost starts; `side` slides the camera out in a drift;
   // `dip` is the bob after a landing.
   const rig = { yaw: undefined, x: 0, y: 0, z: 0, fov: 60, orbit: 0, kick: 0, side: 0, dip: 0, dipSpeed: 0, back: 6.4 };
+  const sight = {};
   function chase(kart, dt, lookBack) {
-    if (rig.yaw === undefined) rig.yaw = kart.heading;
-    // The camera swings round behind the kart a little late, which shows off the drift.
-    rig.yaw += wrapAngle(kart.heading + (kart.drifting ? -kart.driftDir * 0.2 : 0) - rig.yaw) * Math.min(1, dt * 5.5);
-    const yaw = lookBack ? rig.yaw + Math.PI : rig.yaw,
-      fx = Math.sin(yaw),
-      fz = Math.cos(yaw),
-      fast = Math.min(1, Math.abs(kart.speed) / 45),
-      pushed = kart.boost > 0 || kart.cloud > 0;
-    // Under a boost the kart pulls away from the camera, then the camera catches up.
-    rig.back += (6.2 + fast * 1.5 + (pushed ? 1.5 : 0) - rig.back) * Math.min(1, dt * (pushed ? 7 : 2.5));
-    // In a drift the camera slides to the outside, so the corner opens up ahead.
-    rig.side += ((kart.drifting ? kart.driftDir * 1.3 : 0) + kart.steer * 0.5 - rig.side) * Math.min(1, dt * 3);
-    rig.dipSpeed += (-rig.dip * 120 - rig.dipSpeed * 12) * dt;
-    rig.dip += rig.dipSpeed * dt;
-    const height = 3.1 - fast * 0.35 + (kart.cloud > 0 ? 1.4 : 0);
+    const damp = (rate) => 1 - Math.exp(-rate * dt);
+    const fast = Math.min(1, Math.abs(kart.speed) / 45);
+    const pushed = kart.boost > 0 || kart.cloud > 0;
+    const motion = view.reducedMotion ? 0 : 1;
+    const bend = track.sample(kart.s + 9 + fast * 16, 0, sight);
+    // Turn into a bend a little before the car. Limit how much the road can
+    // steer the view, particularly when recovering against the racing line.
+    const lead = Math.min(.34,Math.max(-.34,wrapAngle(bend.heading-kart.heading)));
+    const aim = kart.heading + lead * .35 * fast - (kart.drifting ? kart.driftDir * .12 : 0);
+    if (rig.yaw === undefined) { rig.yaw = aim; rig.y = kart.y + 2.55; }
+    rig.yaw += wrapAngle(aim-rig.yaw) * damp(8.2+fast);
+    const yaw = lookBack ? rig.yaw + Math.PI : rig.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
+    rig.back += (6.4 + fast * 1.25 + (pushed ? .78 * motion : 0) - rig.back) * damp(pushed ? 7 : 3);
+    const slide = (kart.drifting ? kart.driftDir * 1.06 : 0) + (kart.roll ?? kart.steer) * .45;
+    rig.side += (slide * motion - rig.side) * damp(5);
+    // Keep the spring critically controlled across long phone frames.
+    for(let left=dt;left>0;left-=1/60){
+      const h=Math.min(left,1/60);
+      rig.dipSpeed += (-rig.dip * 120 - rig.dipSpeed * 12) * h;
+      rig.dip += rig.dipSpeed * h;
+    }
+    const height = 2.72 + fast * .05 + (kart.cloud > 0 ? 1.3 : 0);
     rig.x = kart.x - fx * rig.back + fz * rig.side;
     rig.z = kart.z - fz * rig.back - fx * rig.side;
-    rig.y += (kart.y + height - rig.y) * Math.min(1, dt * 8);
-    camera.setPosition(rig.x, Math.max(rig.y + rig.dip, track.terrainHeight(rig.x, rig.z) + 0.6), rig.z);
-    camera.lookAt(kart.x + fx * 6, kart.y + 1.3 + rig.dip * 0.5, kart.z + fz * 6);
-    rig.kick = Math.max(0, rig.kick - dt * 14);
-    rig.fovTarget = 62 + fast * 10 + (pushed ? 8 : 0) + rig.kick;
+    rig.y += (kart.y + height - rig.y) * damp(11);
+    camera.setPosition(rig.x, Math.max(rig.y + motion*rig.dip, track.terrainHeight(rig.x, rig.z) + .74), rig.z);
+    const slope = Math.max(-.65, Math.min(.65, (bend.y-kart.y)*.26));
+    camera.lookAt(kart.x + fx * 6.5, kart.y + 1.43 + motion*rig.dip*.38 + slope, kart.z + fz * 6.5);
+    rig.kick = Math.max(0, rig.kick - dt * 17);
+    rig.fovTarget = 55 + 9 * fast + ((pushed ? 5 : 0) + rig.kick * .5) * motion;
+    if (camera.aspect < 1) rig.fovTarget += Math.min(19,(1-camera.aspect)*35);
   }
   /** Circle a point: used on the title, the choosing screen and the sweep before the start. */
   function orbit(x, y, z, angle, distance, height, side = 0, lookHeight = 1.1) {
@@ -542,27 +589,48 @@ export function createView(scene, camera, track, options = {}) {
     spot = {};
   let dustTick = 0;
   /**
-   * Draw the state of `race`. `shot` picks the camera: 'title' follows a
-   * rival from the side, 'select' circles the parked kart, 'intro' sweeps
+   * Draw the state of `race`. `shot` picks the camera: 'title' and
+   * 'select' frame the parked kart, 'intro' sweeps
    * round the player (`sweep` runs 0 to 1) and 'race' chases the player.
    */
-  view.update = (dt, race, shot, { lookBack = false, sweep = 0, preview } = {}) => {
+  view.update = (dt, race, shot, { lookBack = false, sweep = 0, finish = 0, preview } = {}) => {
     view.time += dt;
     const time = view.time;
     const watched = race.human ?? race.karts.find((kart) => kart.place === 1) ?? race.karts[0];
     const cheering = race.state === 'race' && race.karts.some((kart) => Math.abs(track.delta(kart.s, 0)) < 90) ? 1 : 0.25;
     scenery.update(dt, time, cheering);
-    scenery.aimSun(watched.x, watched.y, watched.z);
+    const subject=shown?.at??watched;
+    scenery.aimSun(subject.x,subject.y,subject.z);
+
+    // Resolve the chase pose once, before submitting any rival or its effects.
+    const chasing = !shown && shot === 'race' && (finish <= .09 || view.reducedMotion);
+    if (chasing) chase(watched, dt, lookBack);
 
     // Karts, their boost trails and the sparks, flames and dust they throw up.
     dustTick += dt;
     const puff = dustTick > 0.05;
     if (puff) dustTick = 0;
+    let grounded=0;
+    if (shown) {
+      const a=shown.at;
+      contacts.setTransformAt(grounded++,[a.x,a.y+.032,a.z],yawQuat(shown.heading),1);
+    }
     race.karts.forEach((kart, index) => {
       const model = view.models[index];
       if (!model) return;
-      model.node.visible = !shown;
+      model.cameraHidden = chasing && blocksChaseCamera(camera.position, watched, kart, model.cameraHidden);
+      model.node.visible = !shown && !model.cameraHidden && (kart === watched || (kart.x-watched.x)**2 + (kart.z-watched.z)**2 < 280**2);
+      if (!model.node.visible) {
+        for(const trail of trails[index]) {trail.update(dt);trail.visible=false;}
+        return;
+      }
       model.pose(kart, dt, time);
+      if (!kart.airborne && !kart.cloud && grounded<contacts.capacity) {
+        position[0]=kart.x;position[1]=kart.y+.036;position[2]=kart.z;
+        contacts.setTransformAt(grounded++,position,quatFromEuler(turn,-Math.atan(kart.slope),kart.heading+model.yaw,0),model.size);
+      }
+      if (puff && kart.safe>0 && kart.spin<=0 && !kart.cloud && !kart.bell && !kart.jade && Math.sin(time*14)>.88)
+        ring(kart.x,kart.y,kart.z,.85,1.57,.34,[.14,1.16,1.33]);
       const fx = Math.sin(kart.heading),
         fz = Math.cos(kart.heading);
       trails[index].forEach((trail, side) => {
@@ -584,6 +652,11 @@ export function createView(scene, camera, track, options = {}) {
             kart.driftLevel ? 2 : 1,
             0.1,
           );
+      if (puff && !autumn && !kart.grass && !kart.mud && !kart.airborne && !kart.cloud && kart.speed>14 &&
+          (kart.x-watched.x)**2+(kart.z-watched.z)**2 < 42**2) {
+        for(let side=-.79; side<1; side+=1.58)
+          burst(spray,kart.x-fx*1.06-fz*side,kart.y+.125,kart.z-fz*1.06+fx*side,kart.drifting?3:2,.12);
+      }
       if (puff && kart.grass && !kart.airborne && Math.abs(kart.speed) > 6)
         burst(dust, kart.x - fx, kart.y + 0.2, kart.z - fz, 2, 0.5);
       if (puff && kart.bell > 0) burst(stars, kart.x, kart.y + 1.2, kart.z, 2, 1.2);
@@ -603,13 +676,14 @@ export function createView(scene, camera, track, options = {}) {
           0.05,
         );
     });
+    contacts.count=grounded;
     // Tyre marks follow the rear wheels while a drift is held.
     race.karts.forEach((kart, index) => {
       const fx = Math.sin(kart.heading),
         fz = Math.cos(kart.heading);
       skids[index]?.forEach((trail, side) => {
         const across = side ? 0.82 : -0.82;
-        if (kart.drifting && !kart.airborne && !shown)
+        if (kart.drifting && !kart.airborne && !shown && !view.models[index]?.cameraHidden)
           trail.push(kart.x - fx * 0.86 - fz * across, kart.y + 0.05, kart.z - fz * 0.86 + fx * across);
         trail.update(dt);
         trail.visible = trail.pointCount > 1 && !shown;
@@ -620,7 +694,7 @@ export function createView(scene, camera, track, options = {}) {
     let n = 0, nearby = 0;
     const focusX = watched?.x ?? camera.position[0], focusZ = watched?.z ?? camera.position[2];
     for (const box of race.boxes) {
-      if (box.timer > 0) continue;
+      if (shown || box.timer > 0 || (box.x-focusX)**2+(box.z-focusZ)**2>225**2) continue;
       position[0] = box.x;
       position[1] = box.y + 1.7 + Math.sin(time * 2.2 + box.index) * 0.18;
       position[2] = box.z;
@@ -635,20 +709,22 @@ export function createView(scene, camera, track, options = {}) {
     // Coins spin on the spot; drums roll across the road.
     n = 0;
     for (const coin of race.coins) {
-      if (coin.timer > 0) continue;
+      if (shown || coin.timer > 0 || (coin.x-focusX)**2+(coin.z-focusZ)**2>205**2) continue;
       position[0] = coin.x;
       position[1] = coin.y + 1.05 + Math.sin(time * 3 + coin.index * 0.7) * 0.08;
       position[2] = coin.z;
       coins.setTransformAt(n++, position, yawQuat(time * 3.2 + coin.index * 0.5), 1);
     }
     coins.count = n;
-    race.drums.forEach((drum, index) => {
+    let drumCount=0;
+    race.drums.forEach(drum => {
+      if(shown || (drum.x-focusX)**2+(drum.z-focusZ)**2>238**2)return;
       position[0] = drum.x;
       position[1] = drum.y + drum.radius;
       position[2] = drum.z;
-      drums.setTransformAt(index, position, quatFromEuler(turn, 0, drum.heading, -drum.roll), 1);
+      drums.setTransformAt(drumCount++, position, quatFromEuler(turn, 0, drum.heading, -drum.roll), 1);
     });
-    drums.count = race.drums.length;
+    drums.count = drumCount;
 
     // Rings widen and fade; thunderbolts flicker out.
     for (const slot of rings) {
@@ -676,7 +752,7 @@ export function createView(scene, camera, track, options = {}) {
       camera.position[2] + Math.cos(rig.yaw ?? 0) * 16,
     );
     fireworkWait -= dt;
-    if (fireworkWait <= 0 && (shot === 'title' || watched.finished)) {
+    if (!view.reducedMotion && fireworkWait <= 0 && (shot === 'title' || watched.finished)) {
       fireworkWait = 0.5 + Math.random() * 1.1;
       const at = track.sample(20 + Math.random() * 60, -(26 + Math.random() * 30), spot);
       burst(fireworks[fireworkPick++ % fireworks.length], at.x, at.y + 30 + Math.random() * 16, at.z, 90, 0.5);
@@ -710,21 +786,25 @@ export function createView(scene, camera, track, options = {}) {
     for (const kind in counts) shapes[kind].count = Math.min(counts[kind], shapes[kind].capacity);
 
     // Camera.
-    if (shot === 'select' && shown) {
-      const angle = shown.at.heading + Math.PI - 0.63 + Math.sin(time * 0.65) * 0.24;
-      // The scene always fills the viewport. Frame the kart inside the empty
-      // rectangle supplied by the overlay rather than moving the canvas.
-      const area = preview ?? { x: 0.5, y: 0.5, width: 1, height: 1 };
-      const zoom = Math.max(1, 0.82 / area.height, 1.10 / (camera.aspect * area.width));
-      const distance = 5.15 * zoom;
-      orbit(shown.at.x, shown.at.y, shown.at.z, angle, distance, 2.0 + (zoom - 1) * 0.45);
-      const halfHeight = Math.hypot(distance, 0.9) * Math.tan(53 * Math.PI / 360);
-      const shift = (0.5 - area.x) * 2 * halfHeight * camera.aspect;
-      const lift = (area.y - 0.5) * 2 * halfHeight;
-      const x = Math.cos(angle) * shift, z = -Math.sin(angle) * shift;
-      camera.setPosition(camera.position[0] + x, camera.position[1], camera.position[2] + z);
-      camera.lookAt(shown.at.x + x, shown.at.y + 1.1 + lift, shown.at.z + z);
-      rig.fovTarget = 53;
+    if ((shot === 'select' || shot === 'title') && shown) {
+      const title = shot === 'title', t = view.reducedMotion ? 0 : time;
+      shown.idle(t);
+      const landscape = camera.aspect > 1.18;
+      const area = title ? (landscape ? { x:.71,y:.56,width:.5,height:.79 }
+        : { x:.5,y:.47,width:.91,height:.44 }) : preview ?? { x:.5,y:.5,width:1,height:1 };
+      const fov = title ? 35 : 41;
+      const halfHeight = Math.max(1.62/area.height,1.99/(camera.aspect*area.width));
+      const angle = shown.at.heading + Math.PI + (title ? .24 : .26) + Math.sin(t * .38) * .105;
+      const shift = (.5-area.x) * 2 * halfHeight * camera.aspect;
+      const lift = (area.y-.5) * 2 * halfHeight;
+      const distance = halfHeight / Math.tan(fov * Math.PI / 360);
+      const pitch = title ? .125 : .16, rise = Math.sin(pitch), back = Math.cos(pitch);
+      const x = shown.at.x + Math.cos(angle)*shift - Math.sin(angle)*lift*rise;
+      const y = shown.at.y + 1.21 + lift*back;
+      const z = shown.at.z - Math.sin(angle)*shift - Math.cos(angle)*lift*rise;
+      camera.setPosition(x + Math.sin(angle)*distance*back, y + rise*distance, z + Math.cos(angle)*distance*back);
+      camera.lookAt(x,y,z);
+      rig.fov = rig.fovTarget = fov;
     } else if (shot === 'title') {
       rig.orbit += dt * 0.12;
       // Leave room for the title controls on wide screens and use the whole scene on phones.
@@ -733,11 +813,21 @@ export function createView(scene, camera, track, options = {}) {
       orbit(watched.x, watched.y, watched.z, angle, 14.2, 5.0, -side, 3.1);
     } else if (shot === 'intro') {
       // From high in front of the grid round to the chase position.
-      const ease = sweep * sweep * (3 - 2 * sweep);
-      orbit(watched.x, watched.y, watched.z, watched.heading + Math.PI * ease, 26 - ease * 19, 13 - ease * 9.9);
+      const ease = view.reducedMotion ? 1 : sweep * sweep * (3 - 2 * sweep);
+      orbit(watched.x, watched.y, watched.z, watched.heading + Math.PI * ease, 6.7 + Math.sin(ease*Math.PI)*1.1, 1.58 + ease*1.14 + Math.sin(ease*Math.PI)*1.6);
       rig.yaw = watched.heading;
+      rig.back = 6.4;
+      rig.side = rig.kick = rig.dip = rig.dipSpeed = 0;
       rig.y = camera.position[1];
-    } else chase(watched, dt, lookBack);
+    } else if (finish > .09 && !view.reducedMotion) {
+      // Cut to a low three-quarter tracking shot as the driver celebrates.
+      // Stay on the clear side of the car, even after a wide final turn.
+      const phase = Math.min(1,(finish-.09)/2.5);
+      const side = watched.lateral>0 ? 1 : -1;
+      const azimuth = watched.heading + side*(1.05-.68*phase);
+      orbit(watched.x,watched.y,watched.z,azimuth,5.98-phase*.6,1.38+.83*phase,0,1.14);
+      rig.fovTarget=camera.aspect>1 ? 42 : 65;
+    }
     rig.fov += (rig.fovTarget - rig.fov) * Math.min(1, dt * 6);
     camera.fov = rig.fov;
     camera.updateProjectionMatrix();
@@ -751,6 +841,7 @@ export function createView(scene, camera, track, options = {}) {
     view.flash = Math.max(0, view.flash - dt * 2);
     camera.updateWorldMatrix();
     camera.updateViewMatrices();
+    scenery.presentWeather(camera,time,!view.reducedMotion,chasing ? watched : undefined);
   };
 
   /** Turn what just happened in the race into particles and camera shake. */

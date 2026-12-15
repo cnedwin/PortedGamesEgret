@@ -1,5 +1,40 @@
 # 品质验收 · Quality — 锦绣飞车 · Jinxiu Rally
 
+## 2026-12-15 江南烟雨重制 · Three-circuit rebuild
+
+以下为最后调整镜头之前的同版对照。白鹭 7.2.6（`ae9cdef4`），本地静态版本。iPhone 15 Pro Max，iOS 27.2.1，Safari 竖屏，430 × 775 CSS 像素，WebGL2 画布 645 × 1162，原生 HUD 画布 842 × 1520。局域网独立页面，`?lang=zh&seed=726&quality=high`，醒狮·阿福，策马奔腾级别，静音，八车一圈。每条赛道各一次，三次的 446 个发布文件逐项核对 SHA-256。
+
+Egret 7.2.6 on a physical iPhone 15 Pro Max running Safari in portrait. Local network, high quality, Fu, Gallop, sound off, eight karts, one lap per circuit. All three runs used the same 446 files. Each covered 72 distance samples and ended on the results screen.
+
+| 赛道 · Circuit | 成绩 s | 整圈 FPS | 排除截图 FPS | P95 ms | 最长 ms | >50 ms / 帧间隔 | 平均三角形 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 改造前 · Previous | 57.555 | 24.00 | 24.66 | 59 | 110 | 258 / 1377 | 1,137,225 |
+| 江南烟雨 | 57.267 | 25.37 | 26.11 | 49 | 66 | 44 / 1439 | 411,446 |
+| 钱塘灯潮 | 60.267 | 25.80 | 26.58 | 48 | 122 | 44 / 1546 | 443,895 |
+| 龙井秋山 | 74.467 | 25.13 | 25.73 | 50 | 123 | 73 / 1862 | 451,240 |
+
+- 整圈统计浏览器 `requestAnimationFrame` 时间戳，含自动化截图。其余列排除与截图请求前 30 ms 至结束后 125 ms 重叠的间隔。三角形取渲染器提交统计。样本受设备温度、网络和对手位置影响，不能据此宣称稳定 30 FPS。前一个版本江南单次为 29.52 FPS，P95 46 ms。
+- 首次观测到画面的时间为江南 3.173 s、钱塘 6.716 s、龙井 3.423 s。三次都从江南的标题页开始，后两次通过菜单换赛道。江南收到 410 个成功请求，共 14,720,814 字节，其中 12 个 GLB 共 9,492,356 字节。局域网单次耗时不能外推到 Pages。钱塘和龙井各有两个超过 100 ms 的间隔。钱塘的两个长帧（122、113 ms），对应 522 m 与 615 m 附近。前后着色器程序数、纹理数均未增加，具体原因待查。
+- 三次共 32 对可信单触点事件。转向、按住漂移、暂停、重赛经 SafariDriver 操作。漂移搭配脚本方向键，正式圈按赛道观测值发送键盘事件，不写车辆状态。桌面触控模拟通过双指转向与漂移、越界捕获、取消和暂停，iPhone 同时双指未验证。两个早期录屏回合有按下无抬手，未计入通过样本。改动手势顺序、位置和时长后收到配对事件，尚不能唯一归因。已核对测试标签页关闭、原页面句柄和方向恢复，无需安装 App 或 Runner。
+- 钱塘 617 m 石狮连续碰撞时，初次回弹和二次减速均保留，低速持续接触只消除向内分量。相同 iPhone 输入的 Node 回放中，低于 0.4 m/s 的连续滞留由 5.50 秒降至零，通过 618 m 提前 5.33 秒。两次独立真机圈在 600–635 m 分别用时 8.417 和 1.950 秒。
+- 金钟罩改用带云纹的半透明材质。之前一次首次激活附近有 638 ms 长帧。改后江南预验收激活前后最大 42 ms，终版钱塘激活后至完赛最大 51 ms。样本只说明未重现。
+- `node --test test/*.test.mjs` 通过 82 项。Apple M4 Pro 的 Edge / Metal 运行 `RALLY_HARDWARE=1 node test/accept.mjs`（`CHROMIUM_PATH` 指向本机 Edge）通过 53 项。标题、选车、暂停基线差异为 0%、0%、1.18%。`node test/sim-audio.mjs` 另测离线音频。桌面计时赛两次完整成绩 58.57 和 63.42 秒，第三次影车保留第一圈，退出未覆盖记录。
+- 镜头调整前桌面键盘实录为 49.84 秒，第二名，两次完美切弯。镜头调整后的整圈实录为 51.49 秒，第二名，一次完美切弯。录像及真机截图独立保存在仓库外。
+
+FPS uses Safari animation frame timestamps. The whole-lap column includes screenshots. Following columns exclude intervals touching the window from 30 ms before each capture to 125 ms after it. These are single runs, with no claim of sustained 30 FPS. Real single-touch gestures checked steering, drift, pause and restart. A scripted direction key accompanied drift. Scored laps used scripted keys following read-only telemetry. Simultaneous contacts were verified in desktop emulation only. Test tabs closed and the original orientation was verified. No device packages were installed.
+
+The repeat-contact regression replays logged iPhone controls. Both impacts remain and the low-speed stall is gone. Two long frame intervals remain on Tidal Lights. Desktop coverage includes 82 Node tests, 53 browser checks, a separate audio render and repeated personal-best trials.
+
+### 镜头修正后的补测 · Final camera check
+
+江南 827 m 附近的祥云门会短暂挡住跟随镜头。现在只在门拱或紧跟的对手横穿镜头与车手之间时剔除对应的绘制。与上表版本相比仅更改了 `src/view.mjs`、`src/scenery.mjs`、`src/rain-pass.mjs`。根据真机输入记录在桌面重放 1,510 个采样，行驶距离和完赛时间保持一致。17 对截图机位相同，另有 85 个非截图采样因随机震屏导致镜头偏移。17 次临时隐藏的对手均在离开视线后恢复显示。
+
+镜头修正后的 iPhone 江南单独补测完成 72 个距离采样点，56.183 秒完赛。整圈 25.60 FPS，排除截图后 26.48 FPS，P95 49 ms，最长 65 ms。另存 830 m 附近的实际游戏画布，已关闭测试页。钱塘和龙井在镜头改动后于桌面复跑。
+
+Only presentation code changed for the last pass. A synchronized replay verified the gate and trailing karts clearing the camera while preserving the full race trajectory. Jiangnan ran again on the phone after the change. The other two routes were rechecked on desktop.
+
+## 历史验收 · Earlier builds
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs Rally` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Rally`, which writes

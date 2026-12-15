@@ -1,6 +1,8 @@
-// Native retained circuit geometry and a fixed pool of racer markers. No map raster or per-frame path drawing.
+// One static circuit outline. Racer markers and the direction pointer are
+// separate retained shapes, moved in world coordinates as each kart advances.
 import { DisplayObjectContainer, Shape } from '@egret/engine';
 import { RACERS } from '../data.mjs';
+import { INK, MINT, PAPER, GOLD, RED } from './race-art.mjs';
 
 export const MAP_SIZE=168;
 export function mapProjection(track,size=MAP_SIZE,pad=6){
@@ -10,51 +12,89 @@ export function mapProjection(track,size=MAP_SIZE,pad=6){
     minZ=Math.min(minZ,track.pz[i]);maxZ=Math.max(maxZ,track.pz[i]);
   }
   const zoom=(size-pad*2)/Math.max(1,maxX-minX,maxZ-minZ),
-    x=world=>pad+(world-minX)*zoom+(size-pad*2-(maxX-minX)*zoom)/2,
-    y=world=>pad+(world-minZ)*zoom+(size-pad*2-(maxZ-minZ)*zoom)/2;
+    x=world=>size/2+(world-(minX+maxX)/2)*zoom,
+    y=world=>size/2+(world-(minZ+maxZ)/2)*zoom;
   return {x,y};
 }
 
 export function createRaceMinimap(parent,scope,track){
   const root=scope.use(new DisplayObjectContainer()),path=scope.use(new Shape());
   parent.addChild(root);root.addChild(path);
-  const {x,y}=mapProjection(track),g=path.graphics;
-  // A compact polyline retains the contour at 168 logical units, independently of the 3D track mesh.
-  const step=Math.max(1,Math.ceil(track.count/220));
-  for(const [width,color,alpha] of [[7.5,0x141820,.8],[4,0xf6efe0,1]]){
-    g.lineStyle(width,color,alpha,{caps:'round',joints:'round'}).moveTo(x(track.px[0]),y(track.pz[0]));
-    for(let i=step;i<track.count;i+=step)g.lineTo(x(track.px[i]),y(track.pz[i]));
-    g.lineTo(x(track.px[0]),y(track.pz[0])).lineStyle(0);
+  let {x,y}=mapProjection(track,MAP_SIZE,13),trial=false,active=0,updates=0;
+  function drawCircuit(){
+    const g=path.graphics.clear();
+    const step=Math.max(1,Math.ceil(track.count/124)),sx=x(track.px[0]),sy=y(track.pz[0]);
+    // Leave the scene visible through the centre. The jade silhouette keeps
+    // the ivory route and small markers legible against both road and sky.
+    for(const [width,color,alpha] of [[16,INK,.68],[10,INK,1],[6,MINT,1],[3,PAPER,1]]){
+      g.lineStyle(width,color,alpha,{caps:'round',joints:'bevel'}).moveTo(sx,sy);
+      for(let i=step;i<track.count;i+=step)g.lineTo(x(track.px[i]),y(track.pz[i]));
+      g.lineTo(sx,sy).lineStyle(0);
+    }
+    g.beginFill(INK).drawRect(sx-4,sy-9,8,18).endFill()
+      .beginFill(GOLD).drawRect(sx-2,sy-8,4,16).endFill();
+    if(trial){
+      // Two intermediate timing lines. The gold finish marks the third.
+      for(const fraction of [1/3,2/3]){
+        const p=track.sample(track.length*fraction,0,{});
+        g.lineStyle(2,INK).beginFill(GOLD).drawCircle(x(p.x),y(p.z),5).endFill().lineStyle(0);
+      }
+    }
   }
-  g.beginFill(0xd8262c).drawRect(x(track.px[0])-1.5,y(track.pz[0])-4.5,3,9).endFill();
-
-  const dots=Array.from({length:RACERS.length},()=>{
+  drawCircuit();
+  const dots=RACERS.map(racer=>{
     const dot=scope.use(new Shape());dot.visible=false;root.addChild(dot);
-    return {dot,racer:-1};
+    dot.graphics.lineStyle(1.8,INK).beginFill(racer.body).drawCircle(0,0,4.5).endFill().lineStyle(0);
+    return dot;
   });
   const arrow=scope.use(new Shape());
-  arrow.graphics.lineStyle(1.5,0x2b2522,1,{joints:'round'}).beginFill(0xfff3cb)
-    .moveTo(0,7).lineTo(-3.5,-3.5).lineTo(3.5,-3.5).lineTo(0,7).endFill().lineStyle(0);
+  arrow.graphics.beginFill(INK,.85).drawCircle(0,0,10).endFill()
+    .lineStyle(2.3,PAPER,1,{joints:'round'}).beginFill(RED)
+    .moveTo(0,11).lineTo(-7.5,-7).lineTo(0,-4).lineTo(7.5,-7).lineTo(0,11).endFill().lineStyle(0);
   arrow.visible=false;root.addChild(arrow);
-  let updates=0;
+  function reset(){
+    for(const dot of dots)dot.visible=false;
+    active=0;arrow.visible=false;
+  }
+  function setTrial(on){
+    if(trial===on)return;
+    trial=on;
+    // In a solo race reuse the first opponent slot for a hollow ghost marker.
+    const g=dots[0].graphics.clear();
+    if(on){
+      g.lineStyle(3,INK).drawCircle(0,0,6.5)
+        .lineStyle(2.5,0x84dcff).drawCircle(0,0,5).lineStyle(0);
+    }else g.lineStyle(1.8,INK).beginFill(RACERS[0].body).drawCircle(0,0,4.5).endFill().lineStyle(0);
+    reset();drawCircuit();
+  }
   return {
     root,
     rect(left,top,size){root.x=left;root.y=top;root.scaleX=root.scaleY=size/MAP_SIZE;},
-    reset(){for(const {dot} of dots)dot.visible=false;arrow.visible=false;},
+    reset,
+    setTrack(next){
+      if(next===track)return;
+      track=next;
+      ({x,y}=mapProjection(track,MAP_SIZE,13));
+      reset();drawCircuit();
+    },
     update(game){
       const human=game.human;
-      let n=0;
-      for(const kart of game.karts){
-        if(kart===human||n>=dots.length)continue;
-        const entry=dots[n++],{dot}=entry;
-        if(entry.racer!==kart.racer){
-          entry.racer=kart.racer;
-          dot.graphics.clear().lineStyle(1,0x141820,.8).beginFill(RACERS[kart.racer]?.body??0xcccccc)
-            .drawCircle(0,0,3).endFill().lineStyle(0);
-        }
-        dot.x=x(kart.x);dot.y=y(kart.z);dot.visible=true;
+      let present=0;
+      setTrial(!!game.trial);
+      if(trial){
+        const ghost=game.trialData?.ghost;
+        if(ghost){dots[0].x=x(ghost.x);dots[0].y=y(ghost.z);present=1;}
+      }else for(const kart of game.karts){
+        if(kart===human)continue;
+        const dot=dots[kart.racer];
+        if(!dot)continue;
+        present|=1<<kart.racer;
+        dot.x=x(kart.x);dot.y=y(kart.z);
       }
-      for(;n<dots.length;n++)dots[n].dot.visible=false;
+      if(present!==active){
+        for(let i=0;i<dots.length;i++)dots[i].visible=!!(present&(1<<i));
+        active=present;
+      }
       if(human){
         arrow.x=x(human.x);arrow.y=y(human.z);arrow.rotation=-human.heading*180/Math.PI;arrow.visible=true;
       }else arrow.visible=false;

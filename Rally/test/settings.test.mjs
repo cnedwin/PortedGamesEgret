@@ -31,3 +31,14 @@ test('only valid query overrides are accepted over a previous save', () => {
   });
   assert.equal(loadSettings(s, new URLSearchParams('lang=invalid&quality=x')).lang, 'zh');
 });
+
+test('saved circuit, time trial and touch assist can be overridden without changing the save', () => {
+  const s = storage(JSON.stringify({ course: 'qiantang', trial: true, assist: false }));
+  const query = new URLSearchParams('course=longjing&trial=0&assist=1');
+  const chosen = loadSettings(s, query);
+  assert.deepEqual([chosen.course, chosen.trial, chosen.assist], ['longjing', false, true]);
+  const saved = loadSettings(s);
+  assert.deepEqual([saved.course, saved.trial, saved.assist], ['qiantang', true, false]);
+  const corrupt = loadSettings(storage('{"course":"unknown","trial":"yes","assist":1}'));
+  assert.deepEqual([corrupt.course, corrupt.trial, corrupt.assist], [undefined, undefined, undefined]);
+});
