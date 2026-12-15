@@ -224,7 +224,10 @@ export function framing(camera){
     sidePlane(4,right,fov*.5*camera.aspect,-1);
     sidePlane(8,up,fov*.5,1);
     sidePlane(12,up,fov*.5,-1);
-    return {x,z,title:ey<7.8&&a>.4,scenic:open>.99,seesBox};
+    // The upper ray can cross the horizon in a paused shot or a low
+    // entrance. Omit the sky for a normal overhead combat camera.
+    const skyEye=forward[1]+up[1]*fov*.5>-.035?eye:null;
+    return {x,z,title:ey<7.8&&a>.4,scenic:open>.99,seesBox,skyEye};
   }
   return {move,project,aim,inView,get zoom(){return zoom},get position(){return eye},
     get framing(){return {boss,distance,leadX,leadZ,pullback}},

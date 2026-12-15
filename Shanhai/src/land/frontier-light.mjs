@@ -8,14 +8,36 @@ import {weather} from './weather.mjs';
 const stone=responseShader+`
 // Distances to three neighbours on a triangular lattice. A warped
 // bisector gives stable, connected rock fractures instead of noisy dots.
-vec2 splitRock(vec2 p){
-  vec2 u=vec2(p.x-p.y*.57735,p.y*1.1547);
-  vec2 f=fract(u);
-  if(f.x+f.y>1.)f=1.-f;
+// Distance to the fault, distance to the core and which lip faces the
+// key light. Unfold the triangle before evaluating the light direction.
+vec3 splitRock(vec2 p){
+  vec2 f=fract(vec2(p.x-p.y*.57735,p.y*1.1547));
+  bool flip=f.x+f.y>1.;
+  if(flip)f=1.-f;
   vec2 v=vec2(f.x+f.y*.5,f.y*.866025);
   float a=dot(v,v),b=a+1.-2.*v.x,d=a+1.-v.x-1.73205*v.y;
   float lo=min(a,min(b,d)),hi=max(a,max(b,d));
-  return vec2((a+b+d-hi-2.*lo)*.5,lo);
+  vec2 axis=a==hi?vec2(-.5,.866025):b==hi?vec2(.5,.866025):vec2(1.,0.);
+  float side=(a==hi?b:a)==lo?1.:-1.;
+  return vec3((a+b+d-hi-2.*lo)*.5,lo,dot(axis,vec2(.49,-.87))*side*(flip?-1.:1.));
+}
+
+// Broad occlusion beneath a chipped rim, with a narrower sunlit bevel.
+// Keep the two edges together when their separation falls below a pixel.
+float bevel(vec3 slab,float grit,float width){
+  float aa=min(.12,fwidth(slab.x)*.64);
+  float rim=smoothstep(.0,width+aa,slab.x);
+  float light=ink(slab.x-width*.81,width*.37)*width/(width+aa);
+  return .48+.52*rim+slab.z*light*(.37+.41*grit);
+}
+
+// Cross-ripples: a long swell against broken, much shorter highlights.
+// The slower swell is anchored to the bank even when the camera orbits.
+vec2 surfaceLight(vec2 p,float phase,float warp){
+  float swell=grain(p*vec2(1.96,4.3)+vec2(.31*phase,.74*phase+warp));
+  float chop=grain(p*vec2(4.3,12.1)+vec2(-.74*phase+warp,2.1*swell-phase));
+  float crest=.61*swell+.39*chop;
+  return vec2(crest,smoothstep(.66,.87,crest));
 }
 vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
   float t=uCustom[0].x,chapter=uCustom[1].z,sun=uCustom[1].w;
@@ -36,6 +58,11 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
     float edge=smoothstep(.79,.99,r+.14*shift+.041*cut);
     vec3 response=vec3(.96,.58,.24);
     float film=0.,fleck=rough;
+    // Continuous strata in metres, independent of room UV or camera zoom.
+    float wear=grain(q*mat2(1.37,.68,-.51,1.21)+shift*.8+cut*.18);
+    vec2 chip=vec2(shift*.59+cut*.073,wear*.14-shift*.23)+rough*.022;
+    float chips=wear*.74+mineral*.26;
+    float polish=smoothstep(.21,.76,chips);
     if(road&&(chapter==4.||chapter==9.)){
       float board=a.y*1.69+cut*.023;
       float end=abs(fract(board)-.5);
@@ -49,72 +76,107 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
       // Five winds: iron oxide beds cut by dry washes. Long sweeping
       // contours, ripples of blown sand and coarse sandstone scree.
       float dune=q.y*.69+q.x*.31+shift*1.21+sin(q.x*.43+q.y*.32)*1.27+cut*.093;
-      float terrace=sin(dune*2.1+sin(dune*3.1)*.39);
-      float fan=sin(dune*16.+mineral*1.52);
-      float dust=smoothstep(-.24,.33,shift+terrace*.28);
-      float crack=abs(grain(q*vec2(.42,.27)+vec2(shift,cut*.14))-.47);
-      c*=vec3(1.,.71,.48)*(.43+.68*dust+.37*mass);
-      c+=vec3(.24,.108,.041)*dust*(.7+.31*fan)*(.42+.63*rough);
-      c+=vec3(.092,.052,.021)*ink(terrace-.79,.055)*(.3+mass);
-      c*=1.-.61*ink(crack,.007+.012*fringe);
-      c+=vec3(.155,.068,.014)*ink(crack-.023,.004)*rough;
+      float bed=dune*.57+.19*wear+.018*rough;
+      float layer=fract(bed),iron=sin(bed*15.7+wear*1.8);
+      float dust=smoothstep(-.05,.43,.73*shift+.32*wear+.083*iron);
+      // Split along the bedding plane. Sand collects in the bottoms
+      // of the steps and progressively buries the rock joints.
+      vec3 shale=splitRock(vec2(.31*q.x-.14*q.y,bed*1.41)+chip*.37);
+      float lip=ink(layer-.073,.037);
+      float steppe=.81+.32*smoothstep(.18,.67,layer)-.25*ink(layer-.91,.067);
+      vec3 rock=c*vec3(1.05,.71,.53)*steppe*(.64+.39*wear+.32*mass);
+      rock*=mix(1.,bevel(shale,rough,.069),.56)*(.92+.08*iron);
+      rock+=vec3(.18,.071,.021)*lip*chips;
+      rock+=vec3(.13,.046,.019)*ink(fract(4.3*bed)-.4,.066)*mineral;
+      float drift=.5+.5*sin(29.*dune+3.7*wear);
+      vec3 sand=c*vec3(1.39,1.08,.71)+vec3(.21,.092,.035)*(.43+.55*drift);
+      c=mix(rock,sand,.82*dust);
     }else if(chapter==5.){
       // Charred lava crust. Fissures widen towards the furnace. The
       // underlying glow recedes before a cast so warnings win in value.
-      vec2 slab=splitRock(q*vec2(.47,.49)+vec2(.73*shift+.108*cut,.39*shift-.083*cut));
-      float magma=slab.x+.031*cut+.021*rough;
-      float width=.007+.018*fringe+.04*max(0.,shift);
+      vec3 slab=splitRock(q*mat2(.42,-.11,.18,.56)+chip+vec2(.21*wear,.14*mineral)+.17*sin(q.yx*.91));
+      vec3 crust=splitRock(q*mat2(1.72,-.58,.45,1.11)+.67*chip);
+      float magma=slab.x+.035*cut+.028*rough;
+      float width=.003+.013*fringe+.029*max(0.,shift);
       response=vec3(1.75,.42,.042);
       film=-1.;fleck=1.-smoothstep(width,width+.13,magma);
-      float heat=smoothstep(.13,.66,mass+.26*fringe);
+      float heat=smoothstep(.28,.78,mass+.14*fringe+.23*wear);
       float pulse=.83+.17*sin(t*1.63+q.x*.7+shift*5.);
-      c*=vec3(.56,.58,.74)*(.53+.72*mass+1.2*slab.y);
-      c+=vec3(.12,.064,.059)*ink(slab.x-.056,.011)*rough;
-      c*=.36+.64*smoothstep(.0,.06,magma);
-      c+=vec3(1.,.088,.006)*exp(-26.*max(0.,magma-width))*heat*quiet*pulse*.56;
-      c+=vec3(1.6,.44,.038)*(1.-smoothstep(.0,width+.009,magma))*heat*quiet;
+      vec3 basalt=c*vec3(.34,.42,.57)*(.46+.71*mass+1.4*slab.y);
+      basalt*=bevel(slab,rough,.086)*mix(1.,bevel(crust,mineral,.074),.67);
+      float ash=smoothstep(.44,.79,wear+.33*cut)*smoothstep(.07,.25,slab.x);
+      c=basalt+vec3(.043,.032,.033)*ash*(.33+1.18*rough);
+      float fire=heat*quiet*pulse;
+      float edgeHeat=exp(-24.*max(0.,magma-width));
+      c+=vec3(1.27,.095,.009)*edgeHeat*fire*(.36+.71*rough);
+      c+=vec3(2.37,.69,.067)*ink(magma-width*.51,width+.006)*fire;
+      c+=vec3(.63,.085,.006)*ink(crust.x,.026)*edgeHeat*fire;
     }else if(chapter==6.){
       // Twin streams braid through pale calcite shoals. Sun threads
       // flow in opposite directions on either side of the watershed.
       float bend=q.x*.77+q.y*.27+sin(q.y*.67+shift)*1.36+cut*.26;
-      float bar=sin(bend+shift*2.21)*.29+shift+.08*cut;
-      float shoal=smoothstep(.015,.091,bar);
+      float bar=sin(bend+shift*2.21)*.27+shift+.097*cut+.13*(wear-.5)+.033*(rough-.5);
+      float shoal=smoothstep(.015,.073,bar);
       response=vec3(.29,.86,1.);
       film=1.-shoal;
-      vec2 river=vec2(q.x*1.3,q.y*.77-t*.56);
-      float wave=sin(river.x*2.3+sin(river.y*2.3+shift))+sin(river.y*2.08+sin(river.x*2.31+t*.44));
-      float net=ink(wave+.49*cut,.046);
-      c*=mix(vec3(.17,.66,.97),vec3(1.37,1.22,.79),shoal)*(.63+.43*mass);
-      c+=vec3(.019,.177,.19)*(.53+cut+.43*wave*wave)*(1.-shoal);
-      c+=vec3(.27,.51,.47)*quiet*(ink(bar,.022)*(.51+.56*rough)+net*(1.-shoal)*(.37+.62*mineral));
-      c+=vec3(.12,.29,.31)*glare*mineral*quiet;
+      float depth=smoothstep(-.53,.042,bar);
+      vec3 limestone=splitRock(q*mat2(.59,.46,-.13,1.33)+1.68*chip+wear*.21);
+      vec3 shore=c*vec3(1.51,1.35,1.01)*mix(1.,bevel(limestone,rough,.087),.61)*(.51+.69*chips);
+      shore*=.46+.73*smoothstep(.01,.25,bar);
+      vec2 v=vec2(q.x+.14*q.y,q.y-.19*q.x);
+      vec2 swell=surfaceLight(v,t*.79,shift*3.+.67*wear);
+      vec3 pool=mix(vec3(.002,.056,.083),vec3(.018,.253,.214),depth)*(.68+.62*wear);
+      // Pale stones show through the shallows. Reflected sky narrows
+      // towards the zenith, leaving the wet ledges readable at low angles.
+      pool+=shore*.54*depth*depth;
+      float sky=smoothstep(.25,.87,swell.x+.21*glare-.14*shift);
+      pool+=vec3(.065,.194,.218)*sky*(1.42-eye.y)*quiet;
+      float foam=ink(bar+.013,.024)*smoothstep(.22,.84,rough+.31*wear);
+      float lace=ink(bar+.086+.043*swell.x,.012)*swell.x;
+      c=mix(pool,shore,shoal);
+      c+=vec3(.56,.89,.92)*quiet*(.51*foam+.22*lace+.49*film*swell.y*(.44+glare));
+      c+=vec3(.19,.32,.31)*glare*polish*quiet*shoal;
     }else if(chapter==7.){
       // Splintered shale and bone dust in the wake of the beast.
-      float strata=grain(q*mat2(1.46,-.28,1.1,.29)+shift*.7);
-      float scar=abs(grain(q*vec2(.57,.23)+vec2(shift*.6,cut*.15))-.51);
+      vec2 bed=q*mat2(.79,-.15,.32,.32);
+      vec3 split=splitRock(bed+chip*1.31+vec2(.29*wear,.14*cut)+.11*sin(q.yx*.96));
+      float strata=grain(bed*vec2(3.56,.91)+chip*1.08);
+      float scar=abs(grain(q*vec2(.57,.23)+vec2(shift*.6,cut*.15))-.51+.044*cut);
       response=vec3(.71,.4,1.);
       film=-1.;fleck=1.-smoothstep(.0,.099,scar);
-      float ivory=smoothstep(.54,.84,strata*.48+mass*.6+cut*.23);
-      c*=vec3(.63,.53,.85)*(.42+.56*strata);
-      c+=vec3(.33,.258,.197)*ivory*(.52+.52*rough);
-      c*=.24+.76*smoothstep(.004,.034,scar);
-      c+=vec3(.43,.059,.82)*exp(-scar*67.)*(.21+fringe)*quiet*mineral;
-      c+=vec3(.14,.099,.18)*ink(scar-.028,.004)*rough;
+      float ivory=smoothstep(.57,.84,strata*.52+mass*.41+.22*chips+.099*cut);
+      c*=vec3(.51,.47,.71)*(.39+.59*strata+.42*wear);
+      c+=vec3(.24,.192,.143)*ivory*(.49+.58*rough);
+      c+=vec3(.15,.126,.079)*ink(strata-.63,.033)*ivory;
+      c*=mix(1.,bevel(split,mineral,.079),.33+.54*polish)*(.21+.79*smoothstep(.001,.041,scar));
+      c+=vec3(.43,.059,.82)*exp(-scar*67.)*(.15+fringe)*quiet*mineral;
+      c+=vec3(.121,.073,.19)*ink(scar-.032,.005)*rough;
     }else if(chapter==8.){
       // A suspended jade astrolabe. The cloud inclusions continue through
       // the plate joints. The boss's real 4 m grid takes precedence.
-      float jade=grain(q*vec2(.29,.58)+vec2(shift+cut*.098,shift*1.36));
+      vec2 tile=q*.5;
+      vec2 face=fract(tile)-.5;
+      float joint=max(abs(face.x),abs(face.y));
+      float block=dice(floor(tile));
+      float jade=grain(q*mat2(.23,.34,-.19,.57)+vec2(.72*shift+.12*cut,shift*1.36+.29*wear));
       response=vec3(.51,.98,.85);
       float bright=smoothstep(.26,.69,jade);
-      // Dark inclusions run beneath the polished surface. Offset their
-      // narrow sunlit side without tracing a second vein through the plate.
-      float fault=abs(jade-.51+.16*shift+.047*cut);
-      float inclusion=1.-smoothstep(.007,.034,fault);
+      float vein=jade-.51+.16*shift+.047*cut+.088*(wear-.5);
       float lacquer=(.25+.75*mass)*quiet;
-      c*=mix(vec3(.12,.45,.53),vec3(1.31,1.19,.99),bright)*(1.-.49*inclusion);
-      c+=vec3(.22,.31,.21)*ink(fault-.038,.012)*mineral*lacquer;
+      c*=mix(vec3(.092,.36,.42),vec3(1.19,1.15,.96),bright);
+      c*=.75+.32*block+.16*wear;
+      c*=1.-.31*ink(vein,.021);
+      c+=vec3(.186,.29,.22)*ink(vein-.043,.011)*mineral*lacquer;
+      c+=vec3(.32,.167,.048)*ink(vein+.024,.006)*polish*lacquer;
       c+=vec3(.21,.26,.19)*glare*lacquer;
+      // Cut the outer jade paving only. The nine playable blocks each
+      // retain a single uninterrupted surface and their own brass border.
       vec2 d=p.xz-vec2(0.,-38.);
+      if(max(abs(d.x),abs(d.y))>=6.){
+        float side=abs(face.x)>abs(face.y)?face.x:-face.y;
+        c*=1.-.72*smoothstep(.479,.502,joint);
+        c+=vec3(.21,.24,.163)*ink(joint-.476,.006)*step(0.,side)*quiet;
+      }
       if(max(abs(d.x),abs(d.y))<6.){
         vec2 cell=floor((d+6.)*.25);
         vec2 offset=mod(d+6.,4.)-2.;
@@ -144,45 +206,65 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
       // silt-stained contour without changing collision or the safe lane.
       float peat=grain(q*vec2(.41,.52)+vec2(shift*.74,cut*.27));
       float level=.28+.18*(1.-uCustom[1].y);
-      float bank=peat*.65+.35*mass+.078*cut-level;
-      float moss=smoothstep(.0,.071,bank);
+      float bank=peat*.65+.35*mass+.078*cut+.095*(wear-.5)+.037*(rough-.5)-level;
+      float moss=smoothstep(-.002,.055,bank);
       response=vec3(.48,.78,.22);
       film=1.-moss;
-      vec2 stream=vec2(.83*q.x-.63*q.y,.47*q.x+.76*q.y);
-      float scum=grain(stream*vec2(1.84,3.57)+vec2(.031*t+cut*.62,shift+.09*t+peat));
-      c*=mix(vec3(.13,.36,.46),vec3(1.32,1.07,.62),moss)*(.53+.58*mineral);
-      c+=vec3(.097,.219,.022)*smoothstep(.064,.29,bank)*rough;
-      c+=vec3(.18,.35,.034)*(ink(bank,.013)*scum+smoothstep(.59,.91,scum)*rough*(1.-moss))*quiet;
-      c+=vec3(.118,.22,.133)*(1.-moss)*glare*scum;
+      // Still black water mirrors the canopy. Submerged root shadows
+      // and sparse duckweed replace the luminous grid on the swamp.
+      vec2 ripple=surfaceLight(q*mat2(1.47,.31,-.46,.73),t*.23,shift*2.+.43*peat);
+      float grove=grain(vec2(q.x*.92+q.y*.42,q.y*.24)+ripple.x*.44);
+      float gap=smoothstep(.29,.87,grove+.59*(ripple.x-.5));
+      vec3 water=vec3(.004,.023,.024)+vec3(.013,.061,.059)*ripple.x;
+      water+=vec3(.07,.141,.11)*gap*(1.31-eye.y)*quiet;
+      water+=vec3(.23,.35,.19)*gap*ripple.y*quiet;
+      // Deposits cluster along the former high water mark as it drains.
+      vec2 pads=q*mat2(3.18,1.12,-1.97,3.64)+vec2(.023*t+.78*peat,.79*wear+.011*t);
+      vec2 cell=floor(pads);
+      float seed=dice(cell);
+      vec2 leaf=fract(pads)-.5+vec2(fract(seed*9.37)-.5,dice(cell+1.53)-.5)*.65;
+      float pond=1.-smoothstep(.026,.17,abs(bank+.033));
+      float flock=smoothstep(.56,.89,.58*wear+.34*seed+.25*pond+.12*mineral);
+      float pad=ink(length(leaf*vec2(.9,1.21)),.079+.114*seed)*flock;
+      water=mix(water,mix(vec3(.039,.091,.014),vec3(.33,.38,.059),seed),pad*(.39+.59*pond));
+      vec3 turf=c*vec3(.91,.73,.52)*(.41+.73*chips);
+      float velvet=smoothstep(.28,.69,wear+.41*cut+.25*(rough-.5));
+      turf+=vec3(.154,.195,.033)*velvet*(.37+.57*rough);
+      turf*=.37+.77*smoothstep(.012,.155,bank);
+      c=mix(water,turf,moss);
+      c+=vec3(.139,.239,.058)*ink(bank-.011,.011)*polish*quiet;
     }else{
       // Bubbles and rifts under blue ice. The reflected solar terminator
       // sweeps sideways on the dragon's change of phase.
-      vec2 fault=q*mat2(.47,.31,-.27,.41);
-      // The fractures fork at acute angles, tapering into hairlines.
-      // The small displaced copy sits below the surface of the ice.
-      vec2 bend=vec2(.21*abs(fract(fault.y*.53)-.5),shift*.21);
-      vec2 lines=fract(vec2(fault.x*.43,fault.y*.16)+bend+.016*cut+.059*shift)-.5;
-      float seam=min(abs(lines.x),abs(lines.y));
-      // A second edge is refracted under the ice. Its offset changes
-      // with viewing angle and vanishes when seen from above.
-      lines+=vec2(.021,-.015)*eye.xz;
-      float under=min(abs(lines.x),abs(lines.y));
-      float hair=abs(grain(fault*.81+.07*mineral)-.49);
+      // Uneven, elongated plates. The buried fracture is displaced in
+      // the viewing direction, so the two edges separate at grazing angles.
+      vec2 fault=q*mat2(.106,.127,-.14,.236)+.36*chip+vec2(.072*wear,.034*cut);
+      fault+=.14*sin(q.yx*.53+.37*shift);
+      vec3 top=splitRock(fault);
+      vec3 under=splitRock(fault+vec2(.043,.066)*eye.xz);
+      float seam=top.x;
+      float hair=abs(grain(q*mat2(-.61,.25,.54,.19)+chip*.35)-.46);
+      float sheet=smoothstep(.26,.69,mass+.33*wear);
+      float frost=smoothstep(.36,.8,mass+.24*cut+.25*(wear-.5)+.27*fringe);
       response=vec3(.47,.84,1.28);
       film=-1.;fleck=1.-smoothstep(.0,.08,min(hair,seam));
-      float drift=smoothstep(.54,.88,mass+cut*.16+.17*fringe);
-      float aurora=sin(q.x*.78+q.y*.51+t*.32+shift*1.7);
       float ray=smoothstep(-.32,.42,a.x*.61+sun*1.16-.85+.15*shift);
-      vec3 tint=mix(vec3(.099,.423,.82),vec3(1.,.36,.063),ray);
-      c*=vec3(.26,.53,.91)*(.49+.51*mineral+.47*aurora*aurora);
-      float channel=1.-smoothstep(.0,.043,under);
-      c*=1.-.53*channel;
-      c+=tint*(.033+.68*exp(-seam*79.)*(.29+mass)+
-        .42*ink(hair,.009)*smoothstep(.24,.58,mass))*quiet;
-      c+=vec3(.16,.42,.61)*quiet*ink(under-.017,.004)*(.13+mineral);
-      c+=vec3(.33,.52,.61)*drift*(.31+.73*rough);
-      c+=vec3(.19,.29,.39)*glare*quiet*(.31+.62*mass);
-      c+=vec3(.025,.149,.154)*quiet*(1.-eye.y)*smoothstep(.46,.95,aurora)*(.32+mass);
+      vec3 tint=mix(vec3(.084,.49,.91),vec3(.99,.38,.097),ray);
+      float cloud=grain(q*mat2(.59,.51,-.45,1.63)+.81*mass+wear*.58+eye.xz*.14);
+      float veil=smoothstep(.26,.81,cloud+.36*shift);
+      c*=vec3(.173,.414,.88)*(.49+.51*mineral+.53*veil);
+      c+=vec3(.071,.171,.263)*veil*chips;
+      c*=.71+.29*smoothstep(.002,.048,under.x);
+      float fork=ink(hair,.009)*(1.-smoothstep(.03,.36,seam))*polish;
+      c+=vec3(.089,.174,.31)*quiet*ink(under.x-.017,.009)*(.27+mineral);
+      c+=tint*(.019+.51*exp(-seam*74.)*(.11+.91*sheet)+.38*fork)*quiet;
+      c+=vec3(.33,.54,.71)*ink(seam,.004)*(.34+.29*top.z)*sheet*quiet;
+      c+=vec3(.21,.35,.41)*frost*(.31+.52*rough);
+      c+=vec3(.18,.28,.43)*glare*quiet*(.23+.62*polish);
+      // Small pockets trapped in the milky edge, never a field of snow.
+      vec2 bubbles=q*7.3+wear*.71+eye.xz*.39;
+      float air=ink(length(fract(bubbles)-.5),.136)*step(.72,dice(floor(bubbles)));
+      c+=vec3(.23,.47,.55)*air*frost*quiet;
     }
     if(uCustom[3].w>0.)c=groundResponse(c,p.xz,uCustom[3],response,fleck,film,quiet);
     // Project broken shade from the surrounding cliffs into the arena,
@@ -247,24 +329,25 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
     c=mix(vec3(.047,.106,.174),vec3(.279,.397,.406),cloud*drift+.18*wave);
     c+=vec3(.28,.17,.054)*smoothstep(.59,.92,cloud);
   }else if(realm==9.){
-    float algae=grain(q*.71+vec2(drift,.082*t));
+    float algae=grain(q*vec2(.51,.24)+vec2(drift,.079*t));
     float murk=1.-.66*uCustom[1].y;
-    float skin=abs(algae-.54);
-    c=vec3(.007,.028,.023)+vec3(.106,.218,.023)*algae*drift*murk;
-    c+=vec3(.19,.39,.041)*wave*exp(-skin*34.)*murk;
+    float gleam=grain(q*vec2(1.81,8.43)+vec2(.16*t,wave+.23*t));
+    c=vec3(.004,.016,.021)+vec3(.049,.137,.082)*smoothstep(.36,.87,algae+.23*gleam);
+    c+=vec3(.29,.403,.076)*smoothstep(.67,.83,drift*wave)*murk;
     vec2 cell=q/3.56;
-    float age=fract(dice(floor(cell))+.42*t);
-    float r=length(fract(cell)-.5);
-    c+=vec3(.17,.31,.075)*ink(r-.32*age,.014)*(1.-age)*murk;
+    float seed=dice(floor(cell));
+    float age=fract(seed+.34*t);
+    float r=length(fract(cell)-.5+.34*vec2(seed-.5,fract(seed*13.)-.5));
+    c+=vec3(.09,.18,.104)*ink(r-.26*age,.008)*(1.-age)*murk*step(.62,seed);
   }else if(realm==10.){
     vec3 sky=mix(vec3(.055,.047,.162),vec3(.282,.076,.037),uCustom[1].w);
     float arc=sin(q.x*.33+q.y*.22+t*.39+drift);
     c=sky*(.26+wave)+vec3(.029,.147,.198)*drift*drift;
     c+=vec3(.099,.361,.411)*pow(abs(arc),17.)*wave*drift;
   }else{
-    float white=grain(q*vec2(1.83,5.9)+wave-t*.38);
+    float white=grain(q*vec2(2.47,12.39)+1.6*wave-t*.72);
     c=mix(vec3(.003,.049,.087),vec3(.022,.236,.248),drift);
-    c+=vec3(.33,.61,.62)*smoothstep(.32,.78,white*wave);
+    c+=vec3(.33,.61,.62)*smoothstep(.45,.82,white*wave);
     c+=vec3(.042,.071,.076)*wave;
   }
   return vec4(c,1.);
