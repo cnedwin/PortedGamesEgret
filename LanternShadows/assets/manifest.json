@@ -1408,16 +1408,16 @@
         "path": "sources/wukong.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "ad665b8be2c5b96fd8ef0acb9872394db672a920bcb465b793b793f113336c17",
-        "byteLength": 57401
+        "sha256": "464719d46a6642f9645a6e2b4ed71c68e98c05246726665ca1c739c91f5d0fc1",
+        "byteLength": 63242
       },
       "artifact": {
         "id": "f_asset_wukong",
         "path": "files/wukong.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "ad665b8be2c5b96fd8ef0acb9872394db672a920bcb465b793b793f113336c17",
-        "byteLength": 57401
+        "sha256": "464719d46a6642f9645a6e2b4ed71c68e98c05246726665ca1c739c91f5d0fc1",
+        "byteLength": 63242
       },
       "importer": {
         "id": "egret.spine-json",
@@ -1436,8 +1436,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "ab808700d5dc065ae60262624ff46eb557fa1a660ea6bdc9103ac8fafc82bb3a",
-      "runtimeIdentity": "a1d8d58d9a1e7c359a24372e75aa9726587dcbd5fe07f084b17ce844fb85b3ad"
+      "buildKey": "be1a0be077ceb2455c9b6dd780568897a5b73c5103a3a857228aebaefb88b454",
+      "runtimeIdentity": "765c6e2307145487c7e45ade4f3138897a5d67cb8dc31200236c9bd6a83869c4"
     },
     {
       "id": "e_wukong_atlas",

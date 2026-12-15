@@ -11,7 +11,7 @@ import { ERLANG } from '../src/rules/erlang.mjs';
 import { LAOZI } from '../src/rules/laozi.mjs';
 import { FOES } from '../src/rules/foes.mjs';
 import { ATTACKS, TUNE } from '../src/rules/hero.mjs';
-import { skeletonBones, skeletonOf, timelines } from '../tools/author.mjs';
+import { poseOf, skeletonBones, skeletonOf, timelines } from '../tools/author.mjs';
 import { toTiled } from '../tools/level.mjs';
 import * as act1 from '../tools/levels/act1.mjs';
 import * as archer from '../tools/puppets/archer.mjs';
@@ -87,6 +87,33 @@ test("the puppet's blows are as long as the rules say, and strike when the rules
   assert.equal(wukong.animations.conjure.seconds, TUNE.conjure.seconds, 'plucking the tuft');
   for (const kind of new Set(ATTACKS.map(attack => attack.kind))) assert.ok(dummy.animations[kind], `the post has no way to take a ${kind}`);
   assert.ok(dummy.animations.idle);
+});
+
+// Sample the author's SVG pose sheet, not gameplay collision. The first frozen picture can
+// precede the rule's strike by a display frame. Keep the silhouette readable at both ends.
+test('the sweep, lift and slam reach their marks before hit-stop, with both ankles grounded', () => {
+  const heights = { hit: [65, 90], lift: [110, 150], slam: [0, 8] };
+  function point(matrix, x, y) {
+    const [a, b, c, d, e, f] = matrix.slice(7, -1).split(' ').map(Number);
+    return [a * x + c * y + e - 100, 200 - (b * x + d * y + f)];
+  }
+  for (const { name, hitAt, seconds, kind } of ATTACKS) {
+    const clip = wukong.animations[name];
+    for (const at of [hitAt - 1 / 60, hitAt]) {
+      const pose = poseOf(wukong, clip, at / seconds);
+      // Both gold end caps are 63 units from the grip in the standing artwork.
+      const [x, y] = [75, 201].map(py => point(pose.staff, 124, py)).sort((a, b) => b[0] - a[0])[0];
+      const [lo, hi] = heights[kind];
+      assert.ok(x >= 100 && y >= lo && y <= hi, `${name} at ${at}s: leading cap at ${x}, ${y}`);
+    }
+    for (let frame = 0; frame <= 60; frame++) {
+      const pose = poseOf(wukong, clip, frame / 60);
+      for (const [foot, x] of [['footF', 106], ['footB', 90]]) {
+        const [, y] = point(pose[foot], x, 193);
+        assert.ok(Math.abs(y - 7) <= 2, `${name} at ${frame}/60: ${foot} at height ${y}`);
+      }
+    }
+  }
 });
 
 test('a loop ends as it began, so that it repeats without a jerk', () => {
