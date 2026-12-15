@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { CATALOG_PATH, README_PATH, deriveShowcaseReadme } from './showcase-readme.mjs';
 
 const EXPECTED_REMOTE = 'https://github.com/cnedwin/PortedGamesEgret.git';
 const COMMIT_URL = 'https://github.com/cnedwin/PortedGamesEgret/commit/';
@@ -14,7 +15,7 @@ function failure(code, message, extra = {}) {
 }
 
 function safePath(path) {
-  if (typeof path !== 'string' || (path !== 'showcase/games.js' && !MEDIA.test(path))) {
+  if (typeof path !== 'string' || (path !== CATALOG_PATH && !MEDIA.test(path))) {
     throw failure('INVALID_PATH', 'Only the showcase catalog and approved media paths are allowed.');
   }
   return path;
@@ -136,6 +137,10 @@ export function createPublisher(repo, { remote = 'origin', branch = 'main', expe
   async function read(revision, path) {
     safeRevision(revision); safePath(path);
     await verifyRemote();
+    return readFileAt(revision, path);
+  }
+
+  async function readFileAt(revision, path) {
     const entry = await treeEntry(revision, path);
     if (!entry) throw failure('NOT_FOUND', 'The requested showcase file does not exist at this commit.');
     if (entry.type !== 'blob' || !['100644', '100755'].includes(entry.mode)) {
@@ -147,11 +152,11 @@ export function createPublisher(repo, { remote = 'origin', branch = 'main', expe
   async function publish({ base, files } = {}) {
     safeRevision(base);
     if (!(files instanceof Map) || !files.size) throw failure('INVALID_FILES', 'A nonempty map of file buffers is required.');
-    const contents = [...files].map(([path, buffer]) => {
+    const contents = new Map([...files].map(([path, buffer]) => {
       safePath(path);
       if (!Buffer.isBuffer(buffer)) throw failure('INVALID_FILES', 'Every published file must be a Buffer.');
       return [path, Buffer.from(buffer)];
-    }).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    }));
 
     return exclusive(async () => {
       const latest = await fetchLatest();
@@ -160,10 +165,12 @@ export function createPublisher(repo, { remote = 'origin', branch = 'main', expe
       const prepared = [];
       const conflicts = [];
       let alreadyPublished = true;
-      for (const [path, buffer] of contents) {
+      const outgoing = await deriveShowcaseReadme(contents, path => readFileAt(latest, path));
+      for (const [path, buffer] of outgoing) {
         const hash = (await git(['hash-object', '-w', '--stdin', '--no-filters'], { input: buffer })).stdout.toString().trim();
-        const previous = await treeEntry(base, path), current = await treeEntry(latest, path);
-        if (JSON.stringify(previous) !== JSON.stringify(current)) conflicts.push(path);
+        const current = await treeEntry(latest, path);
+        // README is derived from this very commit parent, independently of the draft base.
+        if (path !== README_PATH && JSON.stringify(await treeEntry(base, path)) !== JSON.stringify(current)) conflicts.push(path);
         if (current?.hash !== hash || current.mode !== '100644') alreadyPublished = false;
         prepared.push({ path, hash });
       }

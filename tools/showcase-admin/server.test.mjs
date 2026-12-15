@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createAccount, createAdmin } from './server.mjs';
 import { readCatalog } from './catalog.mjs';
+import { catalogBytes } from './showcase-fixture.mjs';
 
 const source = await readFile(new URL('../../showcase/games.js', import.meta.url));
 const image = await readFile(new URL('../../showcase/media/nine/detail-1.webp', import.meta.url));
@@ -99,6 +100,15 @@ test('login, private persistent draft, validated image preview, and explicit pub
   assert.equal(receipt.state.games[0].id, 'nine');
   assert.equal(readCatalog(published.get('showcase/games.js').toString()).games[0].summary.en, 'New overview');
   assert.deepEqual([...published.keys()].sort(), ['showcase/games.js', 'showcase/media/nine/detail-1.webp']);
+  await new Promise(resolve => server.close(resolve));
+  const latestCatalog = catalogBytes('Newly registered.', { extra: true });
+  latest = 'c'.repeat(40);
+  commits.set(latest, new Map([['showcase/games.js', latestCatalog]]));
+  await start();
+  const refreshed = await signIn();
+  assert.equal(refreshed.base, latest);
+  assert.equal(refreshed.dirty, false);
+  assert.deepEqual(refreshed.games.map(game => game.id), ['test-case', 'another']);
   assert.equal((await call('/api/logout', 'POST', {})).status, 200);
   assert.equal((await call('/api/state')).status, 401);
 });

@@ -8,9 +8,9 @@ Bug reports, discussions, and pull requests are welcome. For a bug, include the 
 
 Keep game code, assets, documentation, and tests in the relevant game folder. For gameplay or rendering changes, include verification steps in your pull request. Include the source and applicable copyright notices for any new assets.
 
-展示站从 `showcase/games.js` 读取案例。新增游戏时，在文件里加一条记录，填写中英文标题、简介、2D 或 3D 分类，以及至少三项能从游戏源码核实的引擎能力。把一张实机封面和两张场景截图放进 `showcase/media/<游戏 id>/`，文件名为 `cover.webp`、`detail-1.webp`、`detail-2.webp`（宽度不超过 1600 像素），再给每张图写中英文说明。首页和详情页会自动纳入该案例。
+展示站从 `showcase/games.js` 读取案例。新增游戏时，在文件里加一条记录，填写中英文标题、简介、2D 或 3D 分类，以及至少三项能从游戏源码核实的引擎能力。把一张实机封面和两张场景截图放进 `showcase/media/<游戏 id>/`，文件名为 `cover.webp`、`detail-1.webp`、`detail-2.webp`（宽度不超过 1600 像素），再给每张图写中英文说明。展示站会自动纳入该案例。运行 `npm run showcase:readme`，把自动生成的 GitHub 首页清单随游戏一并提交。
 
-The showcase reads its catalog from `showcase/games.js`. Add an entry with Chinese and English titles and summaries, a 2D or 3D category, and at least three engine capabilities with links to their implementation files. Put the gameplay cover and two scene captures in `showcase/media/<game id>/` as `cover.webp`, `detail-1.webp` and `detail-2.webp` (at most 1600 pixels wide), and write a caption in both languages for each. The directory and case page use this entry automatically.
+The showcase reads its catalog from `showcase/games.js`. Add an entry with Chinese and English titles and summaries, a 2D or 3D category, and at least three engine capabilities with links to their implementation files. Put the gameplay cover and two scene captures in `showcase/media/<game id>/` as `cover.webp`, `detail-1.webp` and `detail-2.webp` (at most 1600 pixels wide), and write a caption in both languages for each. The showcase uses this entry automatically. Run `npm run showcase:readme` and commit the generated GitHub homepage along with the game.
 
 提交前运行 `npm run check:showcase` 检查案例、源码路径、能力矩阵和图片。 Run `npm run check:showcase` to verify the catalog, source paths, matrix and images.
 
