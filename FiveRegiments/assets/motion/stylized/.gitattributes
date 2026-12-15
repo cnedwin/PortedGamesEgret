@@ -1,0 +1,2 @@
+# Keep the licensed upstream text bytes identical to the source fingerprint.
+LICENSE.txt -text

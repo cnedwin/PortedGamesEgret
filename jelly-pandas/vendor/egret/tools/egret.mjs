@@ -10,11 +10,23 @@
 //   node tools/egret.mjs check [<game folder>] [--strict] [--json]
 //   node tools/egret.mjs verify [<page>] [--playwright <index.mjs>] [--out <new folder>] [--play <script>] [--screens[=<names>] [--prepare <script>]]
 //   node tools/egret.mjs new <folder> [--target web|mobile|wechat|steam] [--genre <kind>] [--title <name>]
+//   node tools/egret.mjs api [@egret/engine[/entry]] <Name[.member]> [--project <game>] [--version <version>] [--json]
+//   node tools/egret.mjs dev [<folder>] [--playwright <index.mjs>]   stdin/stdout JSONL
+//   node tools/egret.mjs serve [--port <n>]
+//   node tools/egret.mjs build
+//   node tools/egret.mjs export <web|wechat|douyin|android|ios|harmonyos> [<folder>] --out <new path> [...]
+//   node tools/egret.mjs doctor [--preinstall] [--strict]
+//
+// Every command takes --json and then prints one result object (tools/egret-result.mjs) instead of its text, each fact
+// in it once; --detail adds `details`, such as the whole report of a verify run. The exit codes are 0 done, 1 failed,
+// 2 usage and 3 not available. A checkout dev session follows the initial result with one JSON line per request.
 //
 // The same file runs in this repository and in a game's engine copy, where tools/vendor-game.mjs puts it under
 // vendor/egret/tools/ with the guide beside it and vendor/egret.mjs to start it, so an agent working in the game's
 // folder runs `node vendor/egret.mjs guide <question>`. It reads only the folder it is in: no network, no model, and
-// the same answers in both places.
+// the same guide answers in both places. api, dev, serve, build, export and doctor need a checkout. In an engine copy
+// they answer "not available". The repository's package.json names
+// this file as the `egret` bin, so a checkout linked or installed with npm or pnpm runs it as `egret`.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -25,14 +37,27 @@ import { GUIDE, ROOT, loadCards, render, run as runGuide, search } from './egret
 import { checkReport } from './egret-check.mjs';
 import { STARTER_ENTRIES, TARGETS, writeStarter } from './egret-new.mjs';
 import { notesReport } from './egret-notes.mjs';
+import {
+  CODES,
+  DETAIL_FLAG,
+  EXIT,
+  commandResult,
+  compactResult,
+  diagnostic,
+  failureReason,
+  printed,
+  textResult
+} from './egret-result.mjs';
 import { SCREENS } from './verify-screens.mjs';
-import { parseStartupTimeout } from './verify-game.mjs';
+import { parseStartupTimeout, reportSummary } from './verify-game.mjs';
 
 /** The engine copy of a game holds this file at vendor/egret/tools/egret.mjs, and the runtime at vendor/runtime. */
 const VENDORED = fs.existsSync(path.join(ROOT, 'error-codes.json'));
 /** How messages name this command where it runs. */
 export const COMMAND = VENDORED ? 'node vendor/egret.mjs' : 'node tools/egret.mjs';
 const CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
+/** The commands that hand their work to scripts of an engine checkout (tools/egret-commands.mjs). */
+const CHECKOUT_COMMANDS = ['serve', 'build', 'export', 'doctor', 'dev', 'api'];
 
 function usage() {
   return [
@@ -46,30 +71,79 @@ function usage() {
     `  ${COMMAND} verify [<page>] [--playwright <index.mjs>] [--out <dir>] [--play <script>] [--startup-timeout <ms>]   the game run in a headless browser`,
     `  ${COMMAND} verify [<page>] --screens[=<name>,...] [--prepare <script>] [--play <script>] [--playwright <index.mjs>] [--out <dir>]   the game on phones, tablets and a desktop`,
     `  ${COMMAND} new <folder> [--target web|mobile|wechat|steam] [--genre <kind>] [--title <name>]   a game to start from`,
+    ...(VENDORED
+      ? [
+          '  serve, build, export and doctor run from an engine checkout: node tools/egret.mjs help there.',
+          '  api and dev also need the checkout. dev requires a local Playwright installation.'
+        ]
+      : [
+          `  ${COMMAND} api [<module>] <Name[.member]> [--project <game>] [--version <version>] [--json]              built or installed signatures`,
+          `  ${COMMAND} serve [--port <n>]                                                  this checkout's examples on 127.0.0.1 (tools/serve-example.mjs)`,
+          `  ${COMMAND} build                                                               this checkout's engine packages (tools/build.mjs)`,
+          `  ${COMMAND} export <web|wechat|douyin|android|ios|harmonyos> [<folder>] --out <new path> [--esbuild <module>]   a game for a platform, by the exporter its folder has`,
+          `  ${COMMAND} doctor [--preinstall] [--strict]                                    this checkout's toolchain and installation (tools/doctor.mjs)`,
+          `  ${COMMAND} dev [<folder>] [--playwright <index.mjs>]                            local game session over stdio JSONL`
+        ]),
+    '',
+    'Every command takes --json and then prints one result object: command, ok, exitCode, outputs and diagnostics.',
+    ...(VENDORED ? [] : ['A dev session always uses JSONL and follows its initial result with one reply per request.']),
+    `With ${DETAIL_FLAG} as well it adds details, such as the whole report of a verify run.`,
+    'Exit codes: 0 done, 1 failed, 2 usage error, 3 not available here.',
     ''
   ].join('\n');
 }
 
-/** The engine's error codes: the list the engine copy carries, or the one the sources give in this repository. */
+/** The built runtime of this repository, which holds the sentences, and the code reference it writes them into. */
+const RUNTIME_HELP = path.join(ROOT, 'packages', 'runtime', 'dist', 'errorHelp.js');
+const REFERENCES = {
+  en: path.join(ROOT, 'knowledge-base', 'en', 'docs', 'error-codes.md'),
+  zh: path.join(ROOT, 'knowledge-base', 'Cns', 'docs', 'error-codes.md')
+};
+
+/**
+ * The rows of an error code reference that tools/error-codes.mjs writes from the sources and the runtime's sentences:
+ * each code with its sentence, empty where the runtime has none.
+ */
+export function errorCodeRows(text) {
+  const rows = new Map();
+  for (const match of String(text).matchAll(/^\| `([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)` \| (.*) \|\r?$/gm))
+    rows.set(match[1], match[2] === '—' ? '' : match[2]);
+  return rows;
+}
+
+/**
+ * The engine's error codes: the list the engine copy carries, or the one the sources give in this repository. Where the
+ * runtime is not built, as in the engine knowledge a packaged Egret Wing carries, the reference lists them.
+ */
 async function errorCodes() {
   if (VENDORED) return JSON.parse(fs.readFileSync(path.join(ROOT, 'error-codes.json'), 'utf8')).codes;
+  if (!fs.existsSync(RUNTIME_HELP) && fs.existsSync(REFERENCES.en))
+    return [...errorCodeRows(fs.readFileSync(REFERENCES.en, 'utf8')).keys()].sort();
   const { collectErrorCodes } = await import('./error-codes.mjs');
   return collectErrorCodes();
 }
 
-/** The runtime's own sentences: from the built runtime here, or from the runtime in the engine copy. */
+/**
+ * The runtime's own sentences: from the built runtime here, or from the runtime in the engine copy. Where the runtime
+ * is not built, the two references hold its sentences for every code they list.
+ */
 async function describer() {
-  const candidates = VENDORED
-    ? [path.join(ROOT, '..', 'runtime', 'dist', 'errorHelp.js')]
-    : [path.join(ROOT, 'packages', 'runtime', 'dist', 'errorHelp.js')];
-  const file = candidates.find(candidate => fs.existsSync(candidate));
-  if (!file) return undefined;
-  const { describeErrorCode } = await import(pathToFileURL(file).href);
-  return describeErrorCode;
+  const file = VENDORED ? path.join(ROOT, '..', 'runtime', 'dist', 'errorHelp.js') : RUNTIME_HELP;
+  if (fs.existsSync(file)) return (await import(pathToFileURL(file).href)).describeErrorCode;
+  if (VENDORED || !fs.existsSync(REFERENCES.en) || !fs.existsSync(REFERENCES.zh)) return undefined;
+  const rows = {
+    en: errorCodeRows(fs.readFileSync(REFERENCES.en, 'utf8')),
+    zh: errorCodeRows(fs.readFileSync(REFERENCES.zh, 'utf8'))
+  };
+  return (code, language) => rows[language === 'zh' ? 'zh' : 'en'].get(code) ?? '';
 }
 
-/** An error code's sentence in both languages, then the cards whose triggers name it, or the cards nearest to it. */
-export async function explain(code, cards = loadCards()) {
+/**
+ * An error code's sentence in both languages, then the cards whose triggers name it, or the cards nearest to it.
+ * `options.card` says how to read a card by its id where this command's `card` is not the way, as in Wing's MCP server.
+ */
+export async function explain(code, cards = loadCards(), options = {}) {
+  const readCard = options.card ?? (id => `${COMMAND} card ${id}`);
   if (typeof code !== 'string' || !CODE.test(code))
     return { code: 2, text: `An error code is written in capitals with underscores, such as ASSET_LEASE_RELEASED.\n` };
   const codes = await errorCodes(),
@@ -88,8 +162,8 @@ export async function explain(code, cards = loadCards()) {
     const found = search(cards, code.toLowerCase().replace(/_/g, ' ')).slice(0, 3);
     lines.push(
       found.length
-        ? `No card names ${code}. Nearest: ${found.map(result => result.card.id).join(', ')} (${COMMAND} card <id>).`
-        : `No card names ${code}. ${COMMAND} card read-engine-errors says how to read any engine error.`,
+        ? `No card names ${code}. Nearest: ${found.map(result => result.card.id).join(', ')} (${readCard('<id>')}).`
+        : `No card names ${code}. ${readCard('read-engine-errors')} says how to read any engine error.`,
       ''
     );
   }
@@ -250,15 +324,193 @@ export async function newGame(args, cwd = process.cwd()) {
   }
   return {
     code: 0,
+    folder,
     text:
       `A game for ${TARGETS[target].name} in ${folder}: ${files.length} files and the engine copy.\n` +
       `Next: cd ${path.relative(cwd, folder) || '.'} && npm test && node vendor/egret.mjs check, then serve the folder and open index.html. AGENTS.md says the rest.\n`
   };
 }
 
-/** Runs the command line and returns what to print and the exit code, so tests need no child process. */
-export async function main(args, cards = loadCards()) {
-  const [command, ...rest] = args;
+/**
+ * The result object of `check --json` from the report `checkReport` gives with `json`: a diagnostic for each finding,
+ * with its file, line and card, and the counts. Each finding is given once, and the counts are not said again in a
+ * summary sentence.
+ */
+export function checkResult({ code, text }) {
+  if (code === EXIT.USAGE) return textResult('check', { code, text });
+  const report = JSON.parse(text);
+  const errors = report.findings.filter(item => item.severity === 'error').length;
+  return commandResult('check', {
+    exitCode: code,
+    diagnostics: report.findings.map(item =>
+      diagnostic(item.severity, item.rule, item.message, { file: item.file, line: item.line, card: item.card })
+    ),
+    counts: {
+      errors,
+      warnings: report.findings.length - errors,
+      files: report.files,
+      engineImports: report.engineImports
+    }
+  });
+}
+
+/**
+ * The result object of `verify --json` from a browser run: the pass as `ok`, a diagnostic for each failed check (each
+ * failed screen with --screens) with its first reason, the report and the pictures as outputs, and the counts, among
+ * them how often the engine warned. The report itself is `details` with --detail. A run that wrote no report keeps the
+ * end of what it wrote to stderr, which nothing else holds.
+ */
+export function verifyResult({ code, out, tool, report, stderr = '' }) {
+  if (report === undefined) {
+    const why = failureReason(stderr);
+    return commandResult('verify', {
+      exitCode: code === EXIT.OK ? EXIT.FAILED : code,
+      outputs: fs.existsSync(out)
+        ? [{ kind: 'folder', path: out, description: 'what the run wrote before it ended' }]
+        : [],
+      diagnostics: [
+        diagnostic(
+          'error',
+          CODES.DELEGATE_FAILED,
+          `${path.basename(tool)} exited with ${code} before it wrote report.json.${why ? ' ' + why : ''}`
+        )
+      ],
+      details: { stderr }
+    });
+  }
+  const summary = reportSummary(report);
+  return commandResult('verify', {
+    exitCode: code,
+    outputs: [
+      {
+        kind: 'file',
+        path: path.join(out, 'report.json'),
+        description: 'the whole report: every check, what decided it and engineWarnings'
+      },
+      ...summary.pictures.map(picture => ({ kind: 'file', path: picture.path, description: 'picture' }))
+    ],
+    diagnostics: summary.failed.map(item =>
+      diagnostic('error', CODES.VERIFY_CHECK, `${item.name}: ${item.reason}`, { [summary.kind]: item.name })
+    ),
+    counts: {
+      [summary.kind === 'screen' ? 'screens' : 'checks']: summary.total,
+      failed: summary.failed.length,
+      engineWarnings: summary.engineWarnings
+    },
+    details: { report, ...(stderr ? { stderr } : {}) }
+  });
+}
+
+/**
+ * Runs the command line and returns what to print and the exit code, so tests need no child process. With --json
+ * anywhere on it, what to print is one result object (tools/egret-result.mjs) in place of the command's text, and with
+ * --detail as well that object keeps its `details`. `options.engine` replaces parts of the context of serve, build,
+ * export and doctor (tools/egret-commands.mjs), as tests do with stand-in delegates, and `options.spawnSync` the
+ * browser run of verify. A `serve` that listens also returns its `server`.
+ */
+export async function main(args, cards = loadCards(), options = {}) {
+  const json = args.includes('--json'),
+    detail = args.includes(DETAIL_FLAG);
+  const [command, ...rest] = args.filter(arg => arg !== '--json' && arg !== DETAIL_FLAG);
+  if (CHECKOUT_COMMANDS.includes(command)) return checkoutCommand(command, rest, json, detail, options.engine);
+  if (json && ['help', '--help', '-h'].includes(command)) {
+    const text = usage();
+    if (VENDORED || !fs.existsSync(path.join(ROOT, 'tools', 'egret-commands.mjs'))) {
+      const diagnosticItem = diagnostic(
+        'error',
+        CODES.CHECKOUT_REQUIRED,
+        'Inspect checkout commands with node tools/egret.mjs help --json in an engine checkout.',
+        { next: 'use-engine-checkout' }
+      );
+      return printed(
+        commandResult('help', {
+          text,
+          tools: [],
+          scope: 'checkout-route-only',
+          ...(rest.length ? { exitCode: EXIT.UNAVAILABLE, diagnostics: [diagnosticItem] } : { checkoutRequired: true })
+        }),
+        true
+      );
+    }
+    const commands = await loadCheckoutCommands();
+    if (!commands) return unavailableCheckout('help', true);
+    const result = commands.commandHelp(rest, commands.engineContext(options.engine));
+    return printed(rest.length ? result : { ...result, text }, true);
+  }
+  const done = await runCommand(command, rest, cards, json, options);
+  if (!json) return done;
+  const name = command === undefined || command === '--help' || command === '-h' ? 'help' : command;
+  if (command === 'check') return printed(checkResult(done), true);
+  if (command === 'verify' && done.out !== undefined) return printed(compactResult(verifyResult(done), detail), true);
+  const fields = {};
+  if (command === 'new' && done.code === EXIT.OK)
+    fields.outputs = [
+      { kind: 'folder', path: done.folder, description: 'the new game, with its engine copy in vendor/' }
+    ];
+  return printed(textResult(name, done, fields), true);
+}
+
+// Keep module loading separate from execution so delegate failures retain their own diagnostics.
+async function loadCheckoutCommands() {
+  try {
+    const commands = await import('./egret-commands.mjs');
+    const required = ['commandHelp', 'engineContext', 'runEngineCommand', 'engineText'];
+    if (required.every(name => typeof commands[name] === 'function')) return commands;
+  } catch {
+    // Import errors can include private host paths. Never print them on the CLI or JSONL stream.
+  }
+  return null;
+}
+
+function unavailableCheckout(command, json) {
+  const result = commandResult(command, {
+    exitCode: EXIT.UNAVAILABLE,
+    diagnostics: [
+      diagnostic('error', CODES.UNAVAILABLE, 'Restore tools/egret-commands.mjs and its dependencies.', {
+        next: 'restore-checkout'
+      })
+    ],
+    ...(command === 'help' ? { text: usage(), tools: [], scope: 'checkout-route-only' } : {})
+  });
+  if (command === 'dev') return { code: result.exitCode, text: JSON.stringify(result) + '\n' };
+  return printed(result, json);
+}
+
+/** Checkout tools are loaded only after ruling out a game copy. */
+async function checkoutCommand(command, rest, json, detail, engine = {}) {
+  if (VENDORED)
+    return printed(
+      commandResult(command, {
+        exitCode: EXIT.UNAVAILABLE,
+        summary: `egret ${command} is not available in the engine copy of a game.`,
+        diagnostics: [
+          diagnostic(
+            'error',
+            CODES.CHECKOUT_REQUIRED,
+            `${command} hands its work to scripts that only an engine checkout holds: run node tools/egret.mjs ${command} there. This copy runs guide, card, list, explain, notes, check, verify and new.`
+          )
+        ]
+      }),
+      json
+    );
+  const commands = await loadCheckoutCommands();
+  if (!commands) return unavailableCheckout(command, json);
+  const { result, server, session, apiOutput } = await commands.runEngineCommand(
+    command,
+    rest,
+    commands.engineContext({ capture: json, ...engine })
+  );
+  if (command === 'api' && apiOutput !== undefined) return printed(compactResult(result, detail), json, apiOutput);
+  if (command === 'dev') return { code: result.exitCode, text: JSON.stringify(result) + '\n', session };
+  const text = commands.engineText(result) + (result.exitCode === EXIT.USAGE ? usage() : '');
+  return { ...printed(json ? compactResult(result, detail) : result, json, text), ...(server ? { server } : {}) };
+}
+
+/**
+ * The commands that print text, each as it always has. With `json` a browser run's own output stays off the terminal,
+ * and verify returns what verifyResult reads instead of its text.
+ */
+async function runCommand(command, rest, cards, json, { spawnSync: runNode = spawnSync } = {}) {
   const options = { guide: GUIDE, root: ROOT, command: COMMAND + ' guide' };
   switch (command) {
     case 'guide':
@@ -280,13 +532,30 @@ export async function main(args, cards = loadCards()) {
     case 'verify': {
       const plan = verifyArgs(rest);
       if (plan.error) return { code: 2, text: plan.error + '\n' + usage() };
-      // The browser run prints its own report as it goes; its exit code is the pass.
-      const run = spawnSync(process.execPath, plan.args, { stdio: 'inherit' });
+      // The browser run prints its own report as it goes; its exit code is the pass. With --json what it prints is left
+      // out, since report.json holds the same, so that stdout holds the one object; the end of its stderr is kept.
+      const run = runNode(
+        process.execPath,
+        plan.args,
+        json
+          ? { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+          : { stdio: 'inherit' }
+      );
+      const ending = plan.screens
+        ? `The red bands of the pictures are what a notch or a home bar covers. ${COMMAND} card mobile-viewport says how a game keeps clear of them.\n`
+        : `The report (report.json) and the pictures are in ${plan.out}. engineWarnings lists what the engine warned of.\n`;
+      if (!json) return { code: run.status ?? 1, text: ending };
+      let report;
+      try {
+        report = JSON.parse(fs.readFileSync(path.join(plan.out, 'report.json'), 'utf8'));
+      } catch {}
       return {
         code: run.status ?? 1,
-        text: plan.screens
-          ? `The red bands of the pictures are what a notch or a home bar covers. ${COMMAND} card mobile-viewport says how a game keeps clear of them.\n`
-          : `The report (report.json) and the pictures are in ${plan.out}. engineWarnings lists what the engine warned of.\n`
+        text: ending,
+        out: plan.out,
+        tool: plan.tool,
+        report,
+        stderr: (run.stderr ?? '').slice(-16 * 1024)
       };
     }
     case 'check': {
@@ -298,7 +567,7 @@ export async function main(args, cards = loadCards()) {
       return checkReport(folders[0] ?? process.cwd(), ROOT, {
         command: COMMAND,
         resolvedGuide: GUIDE,
-        json: flags.has('--json'),
+        json,
         strict: flags.has('--strict')
       });
     }
@@ -312,8 +581,36 @@ export async function main(args, cards = loadCards()) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { code, text } = await main(process.argv.slice(2));
-  process.stdout.write(text);
-  process.exitCode = code;
+/**
+ * Whether Node runs this file as its main program, also through a symbolic link: npm and pnpm link a bin as one, and
+ * Node then names the link in argv while this module's own URL names the file.
+ */
+function runAsProgram() {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (runAsProgram()) {
+  const { code, text, session } = await main(process.argv.slice(2));
+  if (session) {
+    const lost = () => process.stdin.destroy();
+    process.stdout.on('error', lost);
+    try {
+      process.stdout.write(text);
+      await session.run(process.stdin, process.stdout);
+      process.exitCode = code;
+    } catch {
+      process.exitCode = 1;
+    } finally {
+      await session.close();
+      process.stdout.off('error', lost);
+    }
+  } else {
+    process.stdout.write(text);
+    process.exitCode = code;
+  }
 }

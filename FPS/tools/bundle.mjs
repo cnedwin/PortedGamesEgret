@@ -33,15 +33,17 @@ const options={
     });
   }}],
 };
-const worker=await esbuild.build({...options,splitting:false,entryPoints:['src/surface-worker.mjs'],entryNames:'surfaces-[hash]'});
-const workerFile=basename(worker.outputFiles[0].path);
+const workers=await esbuild.build({...options,splitting:false,entryNames:'[name]-[hash]',
+  entryPoints:{surfaces:'src/surface-worker.mjs',shadow:'src/shadow-worker.mjs'}});
+const workerName=prefix=>basename(workers.outputFiles.find(file=>basename(file.path).startsWith(prefix+'-')).path);
+const workerFile=workerName('surfaces'),shadowWorkerFile=workerName('shadow');
 const result=await esbuild.build({...options,entryPoints:['src/main.mjs'],entryNames:'game-[hash]',
-  define:{STATION_WORKER:JSON.stringify('./'+workerFile)}});
+  define:{STATION_WORKER:JSON.stringify('./'+workerFile),SHADOW_WORKER:JSON.stringify('./'+shadowWorkerFile)}});
 const inputs={},outputs={};
-const sources=new Set(['vendor/importmap.json','tools/bundle.mjs',...Object.keys(worker.metafile.inputs),...Object.keys(result.metafile.inputs).map(k=>k.split('?')[0])]);
+const sources=new Set(['vendor/importmap.json','tools/bundle.mjs',...Object.keys(workers.metafile.inputs),...Object.keys(result.metafile.inputs)].map(k=>k.split('?')[0]));
 for(const name of [...sources].sort())inputs[name]=sha(await text(name));
 await mkdir('bundle',{recursive:true});
-for(const {path,contents} of [...worker.outputFiles,...result.outputFiles]){
+for(const {path,contents} of [...workers.outputFiles,...result.outputFiles]){
   outputs[basename(path)]=sha(contents);
   await writeFile(path,contents);
 }
@@ -50,8 +52,8 @@ const engine=JSON.parse(await text('engine-files.json')).revision;
 const page=(await text('index.html')).replace(/'\.\/bundle\/game-[A-Z0-9]+\.mjs'/g,"'./bundle/"+entry+"'");
 if(!entry||!page.includes("'./bundle/"+entry+"'"))throw Error('Missing production entry in index.html');
 await writeFile('index.html',page);
-await writeFile('bundle/manifest.json',JSON.stringify({engine,esbuild:esbuild.version,entry,workerFile,models,detail,inputs,outputs},null,2)+'\n');
+await writeFile('bundle/manifest.json',JSON.stringify({engine,esbuild:esbuild.version,entry,workerFile,shadowWorkerFile,models,detail,inputs,outputs},null,2)+'\n');
 for(const name of await readdir('bundle')){
-  if(/^(chunk|game|surfaces)-[A-Z0-9]+\.mjs$/.test(name)&&!(name in outputs))await unlink('bundle/'+name);
+  if(/^(chunk|game|surfaces|shadow)-[A-Z0-9]+\.mjs$/.test(name)&&!(name in outputs))await unlink('bundle/'+name);
 }
 console.log('FPS',entry,'from',sources.size,'inputs;',Object.keys(outputs).length,'chunks including alternate backends.');

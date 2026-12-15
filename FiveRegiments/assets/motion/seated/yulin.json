@@ -1,0 +1,753 @@
+{
+  "bones": [
+    "pelvis",
+    "spine_01",
+    "spine_03",
+    "spine_05",
+    "neck_01",
+    "head",
+    "clavicle_l",
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l",
+    "clavicle_r",
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "thigh_l",
+    "calf_l",
+    "foot_l",
+    "ball_l",
+    "thigh_r",
+    "calf_r",
+    "foot_r",
+    "ball_r"
+  ],
+  "clips": [
+    {
+      "name": "seat:idle",
+      "start": 0,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "seat:power_charge_buildup",
+      "start": 45,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "seat:absorb_energy",
+      "start": 90,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_shield_barrier",
+      "start": 135,
+      "frames": 45,
+      "fps": 7.37437541973185,
+      "loop": false
+    },
+    {
+      "name": "seat:ritual_dance_summon",
+      "start": 180,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "seat:Spellcast_Raise",
+      "start": 225,
+      "frames": 64,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "seat:Spellcast_Long",
+      "start": 289,
+      "frames": 77,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "seat:Spellcasting",
+      "start": 366,
+      "frames": 21,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_dark_summon",
+      "start": 387,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "seat:activate_rune_stomp",
+      "start": 432,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_wind_blast",
+      "start": 477,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_levitate_rising",
+      "start": 522,
+      "frames": 45,
+      "fps": 6.315852632210532,
+      "loop": false
+    },
+    {
+      "name": "seat:glide_forward",
+      "start": 567,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "seat:Cheer",
+      "start": 612,
+      "frames": 51,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "seat:time_stop_pose",
+      "start": 663,
+      "frames": 45,
+      "fps": 6.315852632210532,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_teleport_vanish",
+      "start": 708,
+      "frames": 45,
+      "fps": 11.092547900268917,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_lightning_bolt",
+      "start": 753,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_heal_self",
+      "start": 798,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_ice_spike",
+      "start": 843,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "seat:Spellcast_Shoot",
+      "start": 888,
+      "frames": 29,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "seat:float_idle",
+      "start": 917,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "seat:raise_dead_gesture",
+      "start": 962,
+      "frames": 45,
+      "fps": 4.414759866662211,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_area_explosion",
+      "start": 1007,
+      "frames": 45,
+      "fps": 7.37437541973185,
+      "loop": false
+    },
+    {
+      "name": "seat:cast_fireball",
+      "start": 1052,
+      "frames": 45,
+      "fps": 8.859148994174506,
+      "loop": false
+    },
+    {
+      "name": "seat:Hit_A",
+      "start": 1097,
+      "frames": 21,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "seat:Hit_B",
+      "start": 1118,
+      "frames": 27,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "seat:Death_A",
+      "start": 1145,
+      "frames": 25,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "seat:Death_B",
+      "start": 1170,
+      "frames": 80,
+      "fps": 30,
+      "loop": false
+    },
+    {
+      "name": "seat:Dizzy",
+      "start": 1250,
+      "frames": 58,
+      "fps": 24,
+      "loop": false
+    },
+    {
+      "name": "seat:mount_horse_get_on",
+      "start": 1308,
+      "frames": 45,
+      "fps": 6.315852632210532,
+      "loop": false
+    },
+    {
+      "name": "seat:mount_horse_get_off",
+      "start": 1353,
+      "frames": 45,
+      "fps": 6.315852632210532,
+      "loop": false
+    }
+  ],
+  "quatBytes": 246048,
+  "hipBytes": 16776,
+  "rest": {
+    "pelvis": [
+      0.706362,
+      0,
+      -0.032436,
+      0.707107
+    ],
+    "spine_01": [
+      0.000526,
+      0.022936,
+      0.022936,
+      0.999474
+    ],
+    "spine_03": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "spine_05": [
+      -0.00008,
+      0.00896,
+      0.00896,
+      0.99992
+    ],
+    "neck_01": [
+      -0.006723,
+      -0.091024,
+      -0.091159,
+      0.991645
+    ],
+    "head": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "clavicle_l": [
+      -0.741555,
+      0.113376,
+      0.100104,
+      0.653622
+    ],
+    "upperarm_l": [
+      -0.014855,
+      0.008596,
+      -0.095827,
+      0.99525
+    ],
+    "lowerarm_l": [
+      0.115988,
+      0.003883,
+      -0.141448,
+      0.98312
+    ],
+    "hand_l": [
+      -0.000832,
+      0.000574,
+      0.017182,
+      0.999852
+    ],
+    "clavicle_r": [
+      0.379963,
+      -0.651339,
+      -0.644633,
+      0.12583
+    ],
+    "upperarm_r": [
+      -0.096017,
+      0.483193,
+      0.013574,
+      0.870127
+    ],
+    "lowerarm_r": [
+      -0.117027,
+      -0.414391,
+      0.147855,
+      0.89035
+    ],
+    "hand_r": [
+      0.00809,
+      -0.078885,
+      -0.032466,
+      0.996322
+    ],
+    "thigh_l": [
+      -0.997981,
+      -0.021661,
+      0.024144,
+      0.054606
+    ],
+    "calf_l": [
+      0.03727,
+      -0.056736,
+      0.063237,
+      0.995687
+    ],
+    "foot_l": [
+      0.225565,
+      0.320651,
+      -0.415556,
+      0.820741
+    ],
+    "ball_l": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "thigh_r": [
+      0.998038,
+      0.024143,
+      -0.021656,
+      0.053555
+    ],
+    "calf_r": [
+      -0.028585,
+      -0.075355,
+      0.067608,
+      0.994451
+    ],
+    "foot_r": [
+      0.11524,
+      0.523498,
+      -0.45857,
+      0.70879
+    ],
+    "ball_r": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "source": {
+    "pelvisRest": [
+      0,
+      -5.96046448e-8,
+      0.434322625
+    ],
+    "rotationPolicy": "local-display-delta-from-first-source-frame-onto-target-rest",
+    "rootTranslation": "constant-target-rest",
+    "rootRotation": "target-rest",
+    "maxLowerArtRadians": 0.2,
+    "inputs": [
+      {
+        "name": "stylized",
+        "indexSha256": "3fdb48ee3c59f9829a630e23c43979447375605eb1498efca7142d50d161bea5",
+        "binSha256": "a0b28e2314ad10f849f9620ed1fc9dba0d58b08b22ec155e5df03e83c21e8275"
+      },
+      {
+        "name": "independent",
+        "indexSha256": "9a3d2f9901b5573e600ddc886e123c0e6b9c8bb78c709ba5d29b9b4c30c2bd3e",
+        "binSha256": "3c2bb71bd09b5a8abfc87ae02761215fc0da32b4a118f778ae07cf06f6f699cd"
+      },
+      {
+        "name": "reaction-art",
+        "indexSha256": "795f118a1ee37a0cb4ffeaa6be1262b6d75807f43e3989bbf4cb99024b7b1544",
+        "binSha256": "b942a96ac5384bd106c8d3ffd94d8a5af542ece00285997daa094d42b36d4dd0"
+      }
+    ],
+    "clips": [
+      {
+        "name": "seat:idle",
+        "upperLibrary": "independent",
+        "upperSource": "mount_horse_idle",
+        "upperRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "47511c8b9e78c44b5fb1f427af30476ae16608000947f8dd91814d16b3e9d946"
+      },
+      {
+        "name": "seat:power_charge_buildup",
+        "upperLibrary": "independent",
+        "upperSource": "power_charge_buildup",
+        "upperRotationSha256": "37c0eb8139cfd15d29075f607125777c8af5d48a21e4eb1654b7cbdf6f8ee24d",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "4ae6903b7f08de356f850a0d76df196630b47ffd706c2a9b25b189fda0d29b9d"
+      },
+      {
+        "name": "seat:absorb_energy",
+        "upperLibrary": "independent",
+        "upperSource": "absorb_energy",
+        "upperRotationSha256": "dea905cf7c012999f3381b48fbcd38dd77c36406e5d0baab4e06592f41c10a49",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "e4d9a0f4955b880317bc8ee0ed9a420be85888718e195d1240665ec023e2e143"
+      },
+      {
+        "name": "seat:cast_shield_barrier",
+        "upperLibrary": "independent",
+        "upperSource": "cast_shield_barrier",
+        "upperRotationSha256": "ecfae7ac57732dee89295156b578c990314c25668bd99695ebd799738e552590",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "1f6951a4dbd62414c4119465c84361e527eb1298adf36b93eafb2280967a02c8"
+      },
+      {
+        "name": "seat:ritual_dance_summon",
+        "upperLibrary": "independent",
+        "upperSource": "ritual_dance_summon",
+        "upperRotationSha256": "ed5fb36a6ba1711a6f53852fed39b7d05ef20d78efc62f400b0d90d9ed966c9f",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "04d32612b4d882936fae8a1bf3712678724870b1102c32a7319a803525dddaf0"
+      },
+      {
+        "name": "seat:Spellcast_Raise",
+        "upperLibrary": "stylized",
+        "upperSource": "Spellcast_Raise",
+        "upperRotationSha256": "aa7bdc374e3f7bbb1b201950ebfc06af81f893554dfafbccc98cb770d8a88f28",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "064f958be4de6ab6487cee94d7e1085b5cf938169e852cad51b6e9f0712ddae3"
+      },
+      {
+        "name": "seat:Spellcast_Long",
+        "upperLibrary": "stylized",
+        "upperSource": "Spellcast_Long",
+        "upperRotationSha256": "38c63bb564587e15977fc19a3ad1a064fb2ea7cdd1543548b3d9ddc68714012e",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "876609de02531ed7f9436341cefcceffb40f3da98daa876ed46e8cbfa8430724"
+      },
+      {
+        "name": "seat:Spellcasting",
+        "upperLibrary": "stylized",
+        "upperSource": "Spellcasting",
+        "upperRotationSha256": "3c09492e69cb527fb42d56783a771600327f83b3fd578e69d7e96dfee53d1f0a",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "4f32e5e96b35732a97a0cbf509c5b7618544899bc496f1f6fc55639b897114d5"
+      },
+      {
+        "name": "seat:cast_dark_summon",
+        "upperLibrary": "independent",
+        "upperSource": "cast_dark_summon",
+        "upperRotationSha256": "c58721b83b7080f7b372e3453e6cf6811be8f71fa944ff8aa233264902065457",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "71805ab1cd506ff0be79c4c2c31720e069e5eb344acb1656e1eba7aa38e49a16"
+      },
+      {
+        "name": "seat:activate_rune_stomp",
+        "upperLibrary": "independent",
+        "upperSource": "activate_rune_stomp",
+        "upperRotationSha256": "27f866a4a9fbad8e0f672a960cccd365338e99e379f0e538c09b7a03a8828d85",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "f8b3bb3909254040a02cd46745bb8c1cca2a8bb3395e7dc624f1eec83d9bc7ac"
+      },
+      {
+        "name": "seat:cast_wind_blast",
+        "upperLibrary": "independent",
+        "upperSource": "cast_wind_blast",
+        "upperRotationSha256": "f6ee2fcea2ceaa0c6e994af6a5d7b68fc11f6b0071414ed17accd1edd3c22559",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "e80811cc10e37b7ae6aad67ba961dc93cc41c66cd58440c28d2da91d20f61638"
+      },
+      {
+        "name": "seat:cast_levitate_rising",
+        "upperLibrary": "independent",
+        "upperSource": "cast_levitate_rising",
+        "upperRotationSha256": "9bb5748e428e7dd9c3185a63e7fce0c5476cda6cb3e9cce91f36954247cddb6f",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "b3cfb2cec14211fdd39871a5c8ccabd24b93af5c08648c31a11280f17e6fda2f"
+      },
+      {
+        "name": "seat:glide_forward",
+        "upperLibrary": "independent",
+        "upperSource": "glide_forward",
+        "upperRotationSha256": "865b98b10247e4fc54501afccbe994eb26db4a4c385416839d635db62c1caa35",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "c70e7cd6e2744d7d0f73618ee2d58baaf781597f06266b6be519294a822d5ee8"
+      },
+      {
+        "name": "seat:Cheer",
+        "upperLibrary": "stylized",
+        "upperSource": "Cheer",
+        "upperRotationSha256": "032811873e2559d6454b3db84b9b52f8de2c018756e23dd24ebcd53d4a094432",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "1f0248e0542b1ff7cab9d7fb2ca4b25fb870af8c66239a36c707182abcf31e19"
+      },
+      {
+        "name": "seat:time_stop_pose",
+        "upperLibrary": "independent",
+        "upperSource": "time_stop_pose",
+        "upperRotationSha256": "69f56329746b2001422d2d1856773bc21eadeecfcbb0287359e1f52e14924ff1",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "b9112b3b7cf931786d51f48348777c3e6f6666c3732968c4236c3897c5eb8ad5"
+      },
+      {
+        "name": "seat:cast_teleport_vanish",
+        "upperLibrary": "independent",
+        "upperSource": "cast_teleport_vanish",
+        "upperRotationSha256": "e3efc2d6e33fd2e8b3fc9c222d78e7ce8738e672aaa57173ba5b0f3f7259497f",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "d4880600eb85cb588a937c99bbb5a5389a1ef9704595c8cdd64fedd0443017a2"
+      },
+      {
+        "name": "seat:cast_lightning_bolt",
+        "upperLibrary": "independent",
+        "upperSource": "cast_lightning_bolt",
+        "upperRotationSha256": "c2b08317468a0efae1887c6c8353d617f282dc20e6336de13d5660a4d56dab23",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "c85f5a13d1acaa329398e85a88bd1085f7e9a595e0cc00db90b9eb6925eaeb00"
+      },
+      {
+        "name": "seat:cast_heal_self",
+        "upperLibrary": "independent",
+        "upperSource": "cast_heal_self",
+        "upperRotationSha256": "0df0d94d6f73b39e98ce80a04846cd9793bf694d6a67292f6e04479683bfdfab",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "753fa868dc4fbc442a84d627225ee25e390eea1c0a5352978cbb68927b882717"
+      },
+      {
+        "name": "seat:cast_ice_spike",
+        "upperLibrary": "independent",
+        "upperSource": "cast_ice_spike",
+        "upperRotationSha256": "5292653bb34d8fe2ba29a08f764aa59042d6b8a97fce54c267bc538efe04deb9",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "3aa842c940aead83236211deb7b23b2582c75fd4a7873861476ecf3cc18966c5"
+      },
+      {
+        "name": "seat:Spellcast_Shoot",
+        "upperLibrary": "stylized",
+        "upperSource": "Spellcast_Shoot",
+        "upperRotationSha256": "0eb495c6c0979e80b140114342a8e5ecc0ba6d9b5c92abbea230f9b5d16c0003",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "86c00f36e0d2c9517407b77b6fe4231f83050bb1d08d711cfafd4fe25a802e00"
+      },
+      {
+        "name": "seat:float_idle",
+        "upperLibrary": "independent",
+        "upperSource": "float_idle",
+        "upperRotationSha256": "dd370ced41183f099a7cf1ee0d7e108302c333eaa1abbbb2f8d06f2bdf6541cd",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "74798c5532ba50215d22e85ee3ab5421497ae486a8c6a4de2e7f61cb346bf0ac"
+      },
+      {
+        "name": "seat:raise_dead_gesture",
+        "upperLibrary": "independent",
+        "upperSource": "raise_dead_gesture",
+        "upperRotationSha256": "54a5a30379629f004b64825efd50fb3c8514f0245f13c9e3d004f81810226541",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "03b05bd2de8089daf09b4d3d73a4030fb709637ba522d9fbcc33d721103e095c"
+      },
+      {
+        "name": "seat:cast_area_explosion",
+        "upperLibrary": "independent",
+        "upperSource": "cast_area_explosion",
+        "upperRotationSha256": "89f87f0f11d50021943f4246ddf28bbb4c2d56c4a37f083f6d220df3feb72ccd",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "7072a21b7ff440e082341b134c43580a1dc4fd3e8a200e675346f952f06e503b"
+      },
+      {
+        "name": "seat:cast_fireball",
+        "upperLibrary": "independent",
+        "upperSource": "cast_fireball",
+        "upperRotationSha256": "317ad750562563154473621756e9e25bb6a55bee6ccad4127f781303407bbeaf",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "9ea54160c151d03310e33876f0bba04db3b4bd839e2d85e96880a7a40189f600"
+      },
+      {
+        "name": "seat:Hit_A",
+        "upperLibrary": "stylized",
+        "upperSource": "Hit_A",
+        "upperRotationSha256": "0167457ea3bd198e9a5323faffaa8c13c8b13c9983e03a1478e04d33c7d92fe8",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "904fa90b7e1d99c9c79ff7c463a89dc3e6765b488925699c522b9c01e6d20c4e"
+      },
+      {
+        "name": "seat:Hit_B",
+        "upperLibrary": "stylized",
+        "upperSource": "Hit_B",
+        "upperRotationSha256": "6d23eec6f5eda46c5d1b97ceabe567689aedd3addb81f3bcd58afe676ae31af1",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "3d3336197e428ee8d857c27ca86cddc4cc6b79c21ddd4b1a43854e98255763c3"
+      },
+      {
+        "name": "seat:Death_A",
+        "upperLibrary": "stylized",
+        "upperSource": "Death_A",
+        "upperRotationSha256": "e3f00c76ebac98ecf01fef1bce86c0c747f93c24760e1d2c8617dc8ccaa74b60",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "3196847adddf6f9e15d33e2e8ac5ed3c140527cb82241cdaa5eb7020f5617493"
+      },
+      {
+        "name": "seat:Death_B",
+        "upperLibrary": "stylized",
+        "upperSource": "Death_B",
+        "upperRotationSha256": "92619bfe29125fc9ec3cbb90f162292563b39b3b2ec980839ca3cfd0650b50bf",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "3f3de8a529bd58eafc4cbb3d450d57a8aa1ffb5bb4e3daf75ca9ce2d12bc0c01"
+      },
+      {
+        "name": "seat:Dizzy",
+        "upperLibrary": "reaction-art",
+        "upperSource": "Dizzy",
+        "upperRotationSha256": "73032285f4a073bbefa18e973c9db81ccfde5873455efee6ab882ac1d451af37",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_idle",
+        "lowerRotationSha256": "a5485d39694a824babc06d2a45b7d2ccbaed7c1696a3ab17b4bd57ee01e0264c",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "9b4197e45bf0957af1089909e63e7d7c297e75327c37c13b2b5fe9e392a2d89e"
+      },
+      {
+        "name": "seat:mount_horse_get_on",
+        "upperLibrary": "independent",
+        "upperSource": "mount_horse_get_on",
+        "upperRotationSha256": "8869e0f0599d3de5080b42fe5de4eeaae82700792a27882eeb07e54a872f1439",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_get_on",
+        "lowerRotationSha256": "8869e0f0599d3de5080b42fe5de4eeaae82700792a27882eeb07e54a872f1439",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "62d1aba77021006a9ca04f254d7f5d6b67a4ad20011a7e23ad12b61eefc42631"
+      },
+      {
+        "name": "seat:mount_horse_get_off",
+        "upperLibrary": "independent",
+        "upperSource": "mount_horse_get_off",
+        "upperRotationSha256": "38a3cc847367e0fd9a01880a55652d586925cabbc9d13be9ff6a0a2cbe11fc4a",
+        "lowerLibrary": "independent",
+        "lowerSource": "mount_horse_get_off",
+        "lowerRotationSha256": "38a3cc847367e0fd9a01880a55652d586925cabbc9d13be9ff6a0a2cbe11fc4a",
+        "maxLowerAngle": 0.20000000000000112,
+        "outputSha256": "d4d7c83befcd710989efee847f83050939310b48de9973ca2ea1ee16ad383d4e"
+      }
+    ],
+    "binSha256": "060d15587ae70b48edc0a2c664a917cd6b4d2d63c40c3c5c83df70010a9fce39"
+  }
+}

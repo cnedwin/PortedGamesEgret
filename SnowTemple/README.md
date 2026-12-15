@@ -135,6 +135,12 @@ python3 -m http.server 4180      # 模型查看器 · model viewer: /SnowTemple/
 # 在仓库根目录运行，然后打开 /SnowTemple/ · run at the repository root, then open /SnowTemple/
 ```
 
+浏览器入口使用已提交的 `bundle/start.mjs`。改动游戏源码或引擎副本后，用 esbuild 0.28.2 重新生成。把 `ESBUILD_MODULE` 指向该版本已安装的 `lib/main.js`，在本目录运行 `node tools/bundle-start.mjs`。提交前用 `node tools/bundle-start.mjs --check` 核对来源和产物指纹。启动仍可直接通过静态网页运行。
+
+The browser entry uses the committed `bundle/start.mjs` module. After changing game source or the pinned engine copy, use esbuild 0.28.2. Point `ESBUILD_MODULE` to the installed `lib/main.js` and run `node tools/bundle-start.mjs` in this directory. Verify the source and output fingerprints with `node tools/bundle-start.mjs --check`. No build runs in the player's browser.
+
+在网址上加 `?profileStartup=1`，可在浏览器性能工具的 User Timing 里查看 `snow.boot.*` 标记。启动测量方法及实测结果见 [QUALITY.md](QUALITY.md)。 / Add `?profileStartup=1` to expose the `snow.boot.*` User Timing marks. See [QUALITY.md](QUALITY.md) for measurement conditions and results.
+
 地址参数 · Address options: `?lang=zh|en`（切换显示语言 · choose display language）， `?auto`（规则玩家代打 · a rule-driven player takes over），`?at=yard|gate|boss|rage`（从后面开始 · begin further in），`?quality=low|mid|high`，`?models=low|mid|high`，`?tier=3`（这一次按第几重打 · play this visit at a tier），`?mode=yard`（配合 `?auto` 守草料场 · with `?auto`, hold the yard），`?seed=7`（固定骰子 · fix the dice），`?lights=direct|tiled`（不给或给火自己的光，不管画质 · leave fires without light of their own, or give it them, whatever the quality），`?noshadows`（关闭方向光阴影作对照诊断 · disable directional shadows for comparison），`?debug`（状态面板和引擎的性能读数，F3 开关 · state panel and the engine's performance readout, F3 toggles）。
 
 | 路径 · Path | 内容 · Contents |

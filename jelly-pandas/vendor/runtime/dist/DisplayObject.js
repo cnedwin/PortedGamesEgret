@@ -267,7 +267,7 @@ export class DisplayObject extends EventDispatcher {
      * Egret's `mask`. A display object masks this one with its Graphics, as `renderEffect = { shapeMask }`, and is not
      * drawn while it masks; a rectangle in this object's own units clips it, as `clipRect`. `undefined` or `null` takes
      * either away. Reading it gives the shape mask, else the clip rectangle. Setting a shape mask keeps the effect's other
-     * parts and replaces an image mask.
+     * parts and replaces an image mask. Disposing the shape mask takes it away and keeps the effect's other parts.
      */
     get mask() {
         return visualOf(this).renderEffect?.shapeMask ?? visualOf(this).clipRect;

@@ -10,29 +10,29 @@ In a fresh checkout, run `node tools/engine-files.mjs hydrate` and serve the rep
 
 | 游戏 · Game | 原提交 · Source | PR | 入选原因 · Change |
 |---|---|---|---|
-| CanalWatch | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
-| FPS | `e970a0595230a23e0af9b2b68c0b6a7f4d97775b` | #352 | 刷新内存峰值及资源请求重试 |
-| FengshenChronicle | `ea5adf58e0b131bb95a2f6d250ae21ba9c35d750` | #269 | 装备、背包及原生 RPG 界面布局 |
-| FivePhases | `ea5adf58e0b131bb95a2f6d250ae21ba9c35d750` | #269 | 卡牌 HUD 和原生游戏界面 |
-| FiveRegiments | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
-| InquestScrolls | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | WebKit 静态画面补帧 |
-| JY | `f35ed3d0a020043eade3468389523bcc8cb8e002` | #356 | 山水界面、探索、行囊和战斗触控 |
-| LanternShadows | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | WebKit 启动、渲染或触控兼容修复 |
-| LoveElective | `ea5adf58e0b131bb95a2f6d250ae21ba9c35d750` | #269 | 原生舞台和界面控件 |
-| LubanBridge | `2b47765f42e204f9fb2a47bf76a0fd261e2e1e9d` | #304 | WebKit 异步场景绘制完成后补帧 |
-| MechanismCity | `98bdbb0710fa25439aa69dcc31ac48968be43292` | #250 | 游戏主流程与场景界面适配 |
-| NezhaSea | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | 音频和启动兼容 |
-| NightWardens | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | 音频和启动兼容 |
-| NineProvinces | `0bc708db8e0f2a375d9f8ef44c505eb47d847306` | #323 | 软件渲染下的场景与植被优化 |
-| OneScroll | `eba554c77f73f741c8cc3f0e76d0bb75df704b03` | #333 | 首发可玩版 |
-| OperaDrums | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
-| PeachCreek | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | 启动和静态界面显示兼容 |
-| Rally | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | 游戏界面 WebKit 兼容 |
-| SandScroll | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | 音频和启动兼容 |
-| Shanhai | `596ac379b9aba64d3e2b38c763fbc46c440f327c` | #343 | 十章首发版 |
-| SnowTemple | `2cfeedff1b61e67db2dc22f1915c44d5a7f3a969` | #348 | 动作、战斗可读性和启动优化 |
-| StarBanner | `2b47765f42e204f9fb2a47bf76a0fd261e2e1e9d` | #304 | WebKit 异步场景绘制完成后补帧 |
-| TaiwanMahjong | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
-| TeaHorseRoad | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | 音景、驾驶输入和场景展示兼容 |
-| Wulin | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | 原生界面 WebKit 兼容 |
-| jelly-pandas | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| CanalWatch | `e5964772940bd90972a95337d0cb02acd879bda7` | #334 | 调整游戏内文字字体与回退 |
+| FPS | `4051399ec7d334f20ca3324b6fffa0cdf5ba953c` | #353 | 原生 HUD、分步加载和移动端渲染 |
+| FengshenChronicle | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| FivePhases | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | WebKit 启动、渲染或触控兼容修复 |
+| FiveRegiments | `5a6ac05bd0c550a64d272d2a3b7bafe57e10aa80` | #328 | 独立动作片段与角色播放 |
+| InquestScrolls | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| JY | `869c354409feaa24e13a274d81989ae3c22c7144` | #357 | 江湖侠客梦改版、开场和场景交互 |
+| LanternShadows | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| LoveElective | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | WebKit 启动、渲染或触控兼容修复 |
+| LubanBridge | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| MechanismCity | `d1bcff6913dd62eaf46d4d8158f11bd6a6645e50` | #303 | 开场视频、音频和界面兼容 |
+| NezhaSea | `2b47765f42e204f9fb2a47bf76a0fd261e2e1e9d` | #304 | WebKit 异步场景绘制完成后补帧 |
+| NightWardens | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| NineProvinces | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| OneScroll | `0dffc0bb9b07c417ffb2cc0cfde4a3154787beb2` | #338 | 玩法、音乐和启动改进 |
+| OperaDrums | `b681539733f3d856e732cf7e54532669a2a20573` | #336 | 界面文字换行 |
+| PeachCreek | `2b47765f42e204f9fb2a47bf76a0fd261e2e1e9d` | #304 | WebKit 异步场景绘制完成后补帧 |
+| Rally | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| SandScroll | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| Shanhai | `9f1db3db63e483485a7e8adc39aa70556a707e4c` | #344 | 摇杆、主线与试炼等级修复 |
+| SnowTemple | `7584ae92d4a80a9b9ba8dcd553166a8591591d23` | #351 | 缩短冷启动路径 |
+| StarBanner | `f77e34b3c6a960923ca11532cf5ace8df01d2714` | #326 | Safari 负触点编号输入修复（PointerRouter.js） |
+| TaiwanMahjong | `e5964772940bd90972a95337d0cb02acd879bda7` | #334 | 调整游戏内文字字体与回退 |
+| TeaHorseRoad | `2369b11d6ce0ef3989bfdfb50de16dd6a2357014` | #325 | Safari 负触点编号输入修复（PointerRouter.js） |
+| Wulin | `2b47765f42e204f9fb2a47bf76a0fd261e2e1e9d` | #304 | WebKit 异步场景绘制完成后补帧 |
+| jelly-pandas | `e5964772940bd90972a95337d0cb02acd879bda7` | #334 | 粗体菜单文字回退 |

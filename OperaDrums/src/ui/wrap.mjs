@@ -1,13 +1,5 @@
-// 量字、折行和缩字。引擎的数据界面里一个文字部件是一行或几行（\n 分行），不会自己按宽度折行，也不会缩小放不下的
-// 字（见 ENGINE-NOTES.md）。这里按引擎画字时同样的字体量：引擎向画布要的是带引号的 "sans-serif"，那是一个叫这个名字的
-// 字体，不是通用的无衬线字体族，量出来的宽度也不同（ENGINE-NOTES 22），所以这里也写带引号的名字。中文按字断，英文按
-// 词断。
-//
-// Measuring, wrapping and shrinking words. A text part of the engine's views is one line, or several split by \n; it is
-// neither wrapped to its width nor shrunk when its words do not fit (see ENGINE-NOTES.md). Words are measured here in
-// the font the engine draws with: it asks the canvas for "sans-serif" in quotes, a family of that name rather than the
-// generic sans-serif family, which measures differently (ENGINE-NOTES 22), so the name is quoted here too. Chinese
-// breaks between characters, English between words.
+// 按引擎 7.2.1 的默认字体量字、折行和缩字。通用字体族 sans-serif 不加引号（ENGINE-NOTES 22）。
+// Match Egret 7.2.1's unquoted generic sans-serif when fitting text. Break Chinese by character and English by word.
 
 let context = null;
 function measurer() {
@@ -16,7 +8,7 @@ function measurer() {
   context = canvas.getContext('2d');
   return context;
 }
-const fontOf = (size, bold) => `normal ${bold ? 700 : 400} ${size}px "sans-serif"`;
+const fontOf = (size, bold) => `normal ${bold ? 700 : 400} ${size}px sans-serif`;
 
 /** How wide the widest line of `text` is at `size` units. */
 export function widthOf(text, size, { bold = false } = {}) {

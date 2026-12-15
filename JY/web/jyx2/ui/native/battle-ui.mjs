@@ -1,7 +1,9 @@
 // Native presentation-only turn HUD. The host supplies available commands,
 // previews, resources, target/actor records and all actual gameplay operations.
 import {createUiScreenStack} from '@egret/engine/ui';
-import {palette as C,skin,metrics,displayFont,finishView,fitDecoration} from './theme.mjs';
+import {skin,metrics,displayFont} from './theme.mjs';
+import {battleInk as C,finishHud,finishBattlePaper} from './battle-ink.mjs';
+export {finishBattlePaper};
 
 const COPY={
   en:{
@@ -56,7 +58,8 @@ const insert=(template,n)=>template.replace('{n}',String(n));
 const round=(n,W)=>W.language==='en'?W.round+' '+n:insert(W.round,n);
 const ratio=(value,maximum)=>Number.isFinite(value)&&Number.isFinite(maximum)&&maximum>0?Math.min(1,Math.max(0,value/maximum)):0;
 const meterText=(label,value,maximum)=>label+' '+string(value??0)+'/'+string(maximum??0);
-const directions=['KeyW','KeyA','KeyS','KeyD'];
+const compass={KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right'};
+const directions=Object.keys(compass);
 const allCommands=[...directions,'KeyQ','KeyF','KeyM','KeyI','Enter','KeyB','KeyT','KeyV','KeyL','Tab','KeyR','Escape'];
 const shorten=(value,max)=>{
   let width=0,out='';
@@ -104,6 +107,9 @@ function targetReadout(state,actor,selection,preview,invalid,W){
     const n=targets.length,one=n===1?targets[0]:undefined,moving=Array.isArray(preview.path);
     const detail=moving?preview.path.length+' / '+string(state.moveRange??0)+(W.language==='en'?' tiles':' 格'):
       n>1?n+(W.language==='en'?' targets · ':' 人 · ')+names.slice(0,2).join(' · ')+(n>2?'…':''):names[0]||W.empty;
+    const destination=moving?preview.path.at(-1):undefined;
+    const tile=Number.isInteger(destination?.x)&&Number.isInteger(destination?.y)?
+      ' · '+destination.x+', '+destination.y:'';
     const costs=[];
     if(one&&Number.isFinite(one.hp))costs.push(meterText(W.healthShort,one.hp,one.maxHp));
     if(preview.type==='status'&&one)costs.push(condition(one,W));
@@ -112,7 +118,7 @@ function targetReadout(state,actor,selection,preview,invalid,W){
     if(preview.mp>0)costs.push((repeated?W.firstHit+' ':'')+W.energyShort+' −'+preview.mp);
     if(preview.stamina!==undefined)costs.push(W.stamina+' −'+preview.stamina*(preview.strikes??1));
     if(preview.stock!==undefined)costs.push(W.used+' · '+W.have+' '+preview.stock);
-    return {...base,visible:true,title:(string(preview.name)||W.preview[preview.type]||W.choose)+(repeated?' ×'+preview.strikes:''),
+    return {...base,visible:true,title:(string(preview.name)||W.preview[preview.type]||W.choose)+tile+(repeated?' ×'+preview.strikes:''),
       detail,vitals:costs.filter(Boolean).join(' · '),full:names.join(' · '),tone:moving||n?'ready':'warning',
       showMeter:Boolean(one?.maxHp),vitalRatio:ratio(one?.hp,one?.maxHp),empty:!moving&&!n};
   }
@@ -175,187 +181,133 @@ export function projectBattleUi({state,actions=[],preview,context={}}={},W=battl
   };
 }
 
-const F='fill',B=metrics.target,COMPACT=56,SPACE=4;
+const F='fill',B=metrics.target,COMPACT=56;
 const panel=(children,opts={})=>({type:'panel',width:F,height:F,children,...opts});
-const row=(children,opts={})=>panel(children,{layout:'row',height:B,gap:SPACE,align:'stretch',...opts});
-const col=(children,opts={})=>panel(children,{layout:'column',gap:SPACE,align:'stretch',...opts});
-const text=(name,value,opts={})=>({type:'text',name,text:value,width:F,height:24,size:16,color:C.cream,align:'left',...opts});
-const button=(name,value,opts={})=>({type:'button',name,text:value,width:F,height:B,color:C.jade,textColor:C.cream,fontFamily:displayFont,size:18,...opts});
-const spacer=width=>({type:'space',width,height:1});
-const caption=(name,value,opts={})=>text(name,value,{color:C.gold,fontFamily:displayFont,bold:true,size:19,...opts});
-const card=(children,opts={})=>col(children,{color:C.night,alpha:.92,padding:9,gap:2,...opts});
-const statColor={hp:0xd25b44,mp:0x63c2bb};
-const margin=7,turnHeight=102;
+const row=(children,opts={})=>panel(children,{layout:'row',height:B,gap:4,align:'stretch',...opts});
+const col=(children,opts={})=>panel(children,{layout:'column',gap:2,align:'stretch',...opts});
+const text=(name,value,opts={})=>({type:'text',name,text:value,width:F,height:21,size:15,color:C.cream,align:'left',...opts});
+const caption=(name,value,opts={})=>text(name,value,{color:C.gold,fontFamily:displayFont,size:19,...opts});
+const at=(anchor,x,y,width,height)=>({anchor,x,y,width,height});
 
-function commandButton(code,W,opts={}){
-  const buttons={KeyW:'↑',KeyA:'←',KeyS:'↓',KeyD:'→',KeyQ:'‹',KeyF:'›',KeyM:W.move,KeyI:W.skill,
-    Enter:W.confirm,KeyB:W.items,KeyT:W.support,KeyV:W.inspect,KeyL:W.rest,KeyR:W.restart,Escape:W.retreat};
-  return button(code,buttons[code],opts);
-}
-function actorCard(W,width,small){
+function actorCard(W,upright,small,margin){
   const meter=(key,label)=>row([
-    text(key+'-text',label,{width:small?88:102,height:20,size:small?13:15,color:C.cream}),
-    {type:'bar',name:key+'-bar',value:0,label,width:F,height:6,color:statColor[key]}
-  ],{height:20,align:'center'});
-  return card([
-    row([caption('actor-name',W.unknown,{size:small?18:21}),
-      text('actor-condition','',{width:small?56:74,height:22,size:14,align:'right',color:C.muted})],{height:24,align:'center'}),
-    text('turn-state',W.preparing,{height:18,size:small?13:15,color:C.muted}),
+    text(key+'-text',label,{width:upright?83:94,height:18,size:small?12:14}),
+    {type:'bar',name:key+'-bar',value:0,label,width:F,height:4,color:C[key]}
+  ],{height:18,align:'center'});
+  return col([
+    row([caption('actor-name',W.unknown,{height:23,size:small?18:21}),
+      text('actor-condition','',{width:small?47:64,height:19,size:small?12:14,align:'right',color:C.cream})],
+      {height:23,align:'center'}),
+    text('turn-state',W.preparing,{height:17,size:small?12:14,color:C.muted}),
     meter('hp',W.health),meter('mp',W.energy)
-  ],{name:'actor-card',anchor:'top-left',x:margin,y:margin,width,height:turnHeight,padding:7});
+  ],{name:'actor-card',...at('top-left',margin,margin,upright?'48%':small?205:253,94),padding:8,gap:0});
 }
-function targetCard(W,width,small){
-  return card([
-    caption('target-name',W.target,{size:small?17:20}),
-    text('target-detail','',{height:18,size:small?14:15}),
-    text('target-vitals','',{height:16,size:small?13:14,color:C.cream}),
-    text('target-vitals-secondary','',{height:16,size:small?13:14,color:C.muted}),
-    {type:'bar',name:'target-bar',label:W.health,value:0,color:statColor.hp,width:F,height:6}
-  ],{name:'target-card',label:W.target,anchor:'top-right',x:margin,y:margin,width,height:turnHeight,padding:7,visible:false});
+
+function contextCard(upright,small,margin){
+  return col([
+    col([caption('encounter-title','',{height:21,size:small?17:19,align:'right'}),
+      text('encounter-status','',{height:17,size:upright?11:13,align:'right'})],
+      {name:'encounter-meta',height:48,padding:5,gap:0}),
+    panel([text('encounter-hint','',{height:15,size:12,color:C.muted,align:'right'}),
+      text('encounter-hint-end','',{height:15,size:12,color:C.muted,align:'right'})],
+      {name:'encounter-guide',height:30,layout:'column',gap:0})
+  ],{name:'encounter-context',...at('top-right',margin,margin,upright?'47%':small?220:266,78),gap:0});
 }
-function directionPad(W,upright,compact,narrow){
-  const size=compact?COMPACT:B;
-  const arrow=code=>commandButton(code,W,{width:compact&&upright?F:size,height:size,size:25,color:C.card});
-  const controls=compact&&upright?[row(['KeyA','KeyW','KeyS','KeyD'].map(arrow),{height:size})]:
-    narrow?[row([arrow('KeyW'),arrow('KeyD')]),row([arrow('KeyA'),arrow('KeyS')])]:[
-      row([spacer(size),arrow('KeyW'),spacer(size)],{height:size}),
-      row([arrow('KeyA'),arrow('KeyS'),arrow('KeyD')],{height:size})];
-  return col(controls,{name:'battle-dpad',label:W.move,
-    width:compact&&upright?'96%':narrow?2*size+SPACE:3*size+2*SPACE,height:controls.length*size+(controls.length-1)*SPACE,
-    anchor:compact&&upright?'bottom':'bottom-left',x:compact&&upright?0:margin,
-    y:upright?2*(size+SPACE)+margin:compact?size+SPACE+margin:margin});
+
+function targetCard(W,upright,small,margin){
+  return col([
+    caption('target-name',W.target,{size:small?17:19,align:'right',height:20}),
+    text('target-detail','',{height:17,size:14,align:'right'}),
+    text('target-vitals','',{height:15,size:13,align:'right'}),
+    text('target-vitals-secondary','',{height:15,size:13,color:C.muted,align:'right'}),
+    {type:'bar',name:'target-bar',label:W.health,value:0,color:C.hp,width:F,height:3}
+  ],{name:'target-card',label:W.target,...at('top-right',margin,margin+(upright?98:81),upright?'68%':small?220:266,82),
+    gap:0,padding:6,visible:false});
 }
-function skillControls(W,upright,compact){
-  const size=compact?COMPACT:B;
-  const arrow=code=>commandButton(code,W,{size:26,width:size,height:size});
-  const name=caption('skill-name',W.unknown,{align:'center',size:16});
-  if(compact)return row([arrow('KeyQ'),name,arrow('KeyF')],{
-    name:'skill-strip',label:W.skill,width:upright?'96%':'37%',height:size,align:'center',color:C.night,
-    anchor:upright?'bottom':'bottom-left',x:upright?0:margin,y:(upright?3:1)*(COMPACT+SPACE)+margin,visible:false});
-  return card([name,row([arrow('KeyQ'),arrow('KeyF')],{justify:'center'})],{
-    name:'skill-strip',label:W.skill,width:upright?'46%':196,height:116,padding:5,gap:4,
-    anchor:upright?'bottom-right':'bottom-left',x:upright?margin:3*B+2*SPACE+16,y:upright?2*(B+SPACE)+margin:margin});
+
+// The whole rectangular node is actionable. Its ink, captions and highlights
+// are decorative children, with one stable localized name per command.
+function command(name,label,opts={},size=14){
+  const arrow=directions.includes(name)||name==='KeyQ'||name==='KeyF';
+  const primary=name==='KeyI'||name==='Enter';
+  const children=arrow?[]:[
+    text(name+'-caption',label,{anchor:'bottom',y:primary?9:7,align:'center',height:18,size,
+      color:name==='Enter'?C.night:C.cream,semantic:false})
+  ];
+  if(['KeyM','KeyI','Tab'].includes(name))children.unshift(panel([],{name:name+'-active',semantic:false,visible:false}));
+  return panel(children,{name,role:'button',label,...opts});
 }
-function commandRails(W,upright,compact){
-  const h=compact?COMPACT:B;
-  const command=code=>commandButton(code,W,{size:compact?16:17,height:h,...(code==='Enter'?{color:C.red}:{})});
-  const auto=panel([{type:'toggle',name:'Tab',text:W.auto,width:96,x:6,height:F,checked:false,size:15}],{
-    name:'auto-background',label:W.auto,width:108,height:h,padding:0,color:C.deep,alpha:.96});
-  const more=button('more',W.more,{color:C.card,size:16,height:h});
-  if(compact){
-    // Split the thumbs on wide screens. The gap between them must remain
-    // transparent to tile picking, including during a movement preview.
-    const controls=['KeyM','KeyI','KeyB'].map(command);
-    const settings=[auto,more];
-    if(upright)controls.push(command('Enter'));else settings.push(command('Enter'));
-    return [
-      row(controls,{name:'command-rail',label:W.choose,anchor:upright?'bottom':'bottom-left',
-        x:upright?0:margin,y:margin,width:upright?'96%':'41%',height:h}),
-      row(settings,{name:'settings-rail',anchor:upright?'bottom-left':'bottom-right',
-        x:margin,y:upright?h+SPACE+margin:margin,width:upright?'61%':'43%',height:h})
-    ];
-  }
-  return [col([
-    row(['KeyM','KeyI','KeyB','KeyT','Enter'].map(command)),
-    row([command('KeyV'),command('KeyL'),auto,more],{name:'settings-rail'})
-  ],{name:'command-rail',label:W.choose,anchor:upright?'bottom':'bottom-right',x:upright?0:margin,y:margin,
-    width:upright?'96%':464,height:B*2+SPACE})];
+
+function directionPad(W,upright,h,margin){
+  const arrow=code=>command(code,W[compass[code]],{width:h,height:h});
+  const spacer=()=>({type:'space',width:h,height:1});
+  const padRow=items=>row(items,{height:h,gap:0});
+  return col(upright?[padRow([arrow('KeyW'),arrow('KeyD')]),padRow([arrow('KeyA'),arrow('KeyS')])]:[
+    padRow([spacer(),arrow('KeyW'),spacer()]),padRow([arrow('KeyA'),arrow('KeyS'),arrow('KeyD')])
+  ],{name:'battle-dpad',label:W.move,gap:0,...at('bottom-left',margin,margin+h+10,(upright?2:3)*h,h*2)});
 }
-function extraRail(W,upright,compact){
-  const h=compact?COMPACT:B;
-  const controls=compact?['KeyT','KeyV','KeyL','KeyR','Escape']:['KeyR','Escape'];
-  return row(controls.map(code=>commandButton(code,W,{size:compact?14:17,height:h,color:code==='Escape'?C.redDim:C.card})),
-    {name:'extra-rail',label:W.more,visible:false,anchor:upright?'bottom':'bottom-right',x:upright?0:margin,
-      y:compact&&!upright?COMPACT+SPACE+margin:2*(h+SPACE)+margin,width:upright?'96%':compact?'59%':464,height:h});
+
+function commands(W,upright,compact,h,margin){
+  const gap=upright?2:5;
+  const large=upright?h:h+18,medium=upright?h:h+6;
+  const primaryWidth=h+medium+large+gap*2;
+  const sideWidth=upright?2*h+gap:2*h+32;
+  const above=margin+large+6;
+  const backWidth=upright?h+12:h+22;
+  const switchWidth=upright?primaryWidth+12:3*h+36;
+  const rowWidth=primaryWidth+(upright?0:large+gap);
+  const mode=code=>command(code,code==='Tab'?W.auto:W.more,{height:h,width:F});
+  const extra=(name,label)=>command(name,label,{width:F,height:h},compact?13:15);
+  return [
+    panel([
+      command('KeyI',W.skill,at('bottom-right',0,0,large,large),upright?14:16),
+      command('KeyM',W.move,at('bottom-right',large+gap,0,medium,medium)),
+      command('KeyB',W.items,at('bottom-right',large+medium+gap*2,0,h,h)),
+      ...(!upright?[command('Enter',W.confirm,at('bottom-left',0,0,large,large),14)]:[])
+    ],{name:'settings-rail',...at('bottom-right',margin,margin,rowWidth,large)}),
+    ...(upright?[command('Enter',W.confirm,at('bottom-right',margin,above,primaryWidth-backWidth-gap,h))]:[]),
+    row([mode('Tab'),mode('more')],{name:'command-rail',label:W.choose,gap,
+      ...at('bottom-left',margin,margin,sideWidth,h)}),
+    command('cancel-preview',W.cancel,at('bottom-right',
+      upright?margin+primaryWidth-backWidth:margin+switchWidth+gap,above,backWidth,h)),
+    panel([caption('compact-skill-name',W.unknown,{height:F,align:'center',size:16})],{
+      name:'compact-skill',...at('bottom-right',margin,above+(upright?h+9:6),primaryWidth-18,33)}),
+    row([command('KeyQ',W.previous,{width:h,height:h}),
+      caption('skill-name',W.unknown,{height:F,align:'center',size:upright?13:14}),
+      command('KeyF',W.next,{width:h,height:h})],{
+      name:'skill-strip',label:W.skill,gap:0,...at('bottom-right',margin,above+(upright?h+4:0),switchWidth,h)}),
+    row([extra('KeyT',W.support),extra('KeyV',W.inspect),extra('KeyL',W.rest),
+      extra('KeyR',W.restart),extra('Escape',W.retreat)],{
+      name:'extra-rail',label:W.more,visible:false,gap:2,
+      ...at(upright?'bottom':'bottom-left',upright?0:margin,upright||!compact?margin+3*h+22:above,
+        upright?'96%':5*h+40,h)})
+  ];
 }
-function contextCard(upright,compact){
-  return card([
-    caption('encounter-title','',{height:18,size:16,align:'center'}),
-    text('encounter-status','',{height:15,size:13,align:'center'}),
-    text('encounter-hint','',{height:15,size:13,color:C.muted,align:'center'}),
-    text('encounter-hint-end','',{height:15,size:13,color:C.muted,align:'center'})
-  ],{name:'encounter-context',anchor:upright?'top':compact?'top-right':'top',
-    x:upright||!compact?0:margin,y:upright||compact?turnHeight+margin+4:margin,
-    width:upright?'96%':compact?238:'31%',height:67,padding:2,gap:0,visible:false});
-}
+
 export function buildBattleHud(W=battleWords(),{compact=false}={}){
-  const build=(upright,narrow=false)=>panel([
-    actorCard(W,upright?'46%':compact?200:274,upright||compact),
-    targetCard(W,upright?'46%':compact?238:274,upright||compact),contextCard(upright,compact),
-    button('cancel-preview',W.cancel,{anchor:'bottom-right',x:margin,y:COMPACT+SPACE+margin,
-      width:upright?'33%':106,height:COMPACT,color:C.card,size:16,visible:false}),
-    directionPad(W,upright,compact,narrow&&!compact),skillControls(W,upright,compact),
-    ...commandRails(W,upright,compact),extraRail(W,upright,compact),
-    card([caption('compact-skill-name',W.unknown,{height:F,size:16,align:'center'})],
-      {name:'compact-skill',anchor:upright?'bottom':'bottom-right',
-        x:upright?0:117,y:upright?3*(COMPACT+SPACE)+margin:COMPACT+SPACE+margin,
-        width:upright?'63%':128,height:upright?33:COMPACT,padding:3,visible:compact})
-  ]);
-  return {label:W.choose,area:'safe',skin,root:build(false),portrait:build(true,true),
+  const h=compact?COMPACT:B;
+  const build=upright=>{
+    const margin=upright?6:9,small=upright||compact;
+    return panel([
+      actorCard(W,upright,small,margin),contextCard(upright,small,margin),targetCard(W,upright,small,margin),
+      directionPad(W,upright,h,margin),...commands(W,upright,compact,h,margin)
+    ]);
+  };
+  return {label:W.choose,area:'safe',skin:{...skin,track:C.track},root:build(false),portrait:build(true),
     tablet:build(false),tabletPortrait:build(true)};
 }
+
 export function buildBattlePrompt(W=battleWords()){
   const build=(width,narrow=false)=>col([
-    caption('prompt-title',W.confirmRestart,{height:44,size:narrow?20:24,color:C.ink,align:'center'}),
-    text('prompt-detail',W.promptDetail,{height:34,size:narrow?13:15,color:C.ink,align:'center'}),
-    row([button('confirm-back',W.cancel,{color:C.card}),button('confirm-accept',W.confirm,{color:C.red})],{gap:10})
-  ],{name:'battle-paper',anchor:'center',width,height:212,padding:17,gap:9,color:C.paper,alpha:1});
-  return {label:W.confirm,area:'safe',skin,modal:true,root:build(460),portrait:build('94%',true),tablet:build(490),tabletPortrait:build('88%')};
-}
-
-// Paint only at construction, including a size/variant rebuild. Each graphic
-// belongs to its view, below the engine's native text, focus and touch parts.
-function finishHud(view,description){
-  finishView(view,description);
-  for(const [name,edge] of [['actor-card',C.gold],['target-card',C.red],['encounter-context',C.line],['compact-skill',C.gold]]){
-    fitDecoration(view,name,(g,w,h)=>{
-      g.beginLinearGradientFill(0,0,w,h,[
-        {offset:0,color:C.jadeActive,alpha:.22},{offset:1,color:C.deep,alpha:.22}
-      ]).drawRoundRect(0,0,w,h,skin.radius*2).endFill();
-      if(name==='actor-card'||name==='target-card'){
-        g.beginFill(edge).drawRoundRect(0,9,3,21,2).endFill();
-        for(const x of [w-25,w-18,w-11]){
-          g.beginFill(edge,.84).moveTo(x-3,33).lineTo(x,30).lineTo(x+3,33).lineTo(x,36).endFill();
-        }
-        g.beginFill(C.line,.54).drawRect(9,33,w-18,1).endFill();
-      }else{
-        g.beginFill(edge,.66).drawRect(w*.32,0,w*.36,1).endFill();
-      }
-    });
-  }
-}
-export function finishBattlePaper(view,description){
-  finishView(view,description);
-  fitDecoration(view,'battle-paper',paintPaper);
-}
-function paintPaper(g,w,h){
-  g.beginLinearGradientFill(0,0,0,h,[
-    {offset:0,color:0xfff7da,alpha:.6},{offset:1,color:0xd1ad71,alpha:.6}
-  ]).drawRoundRect(0,0,w,h,skin.radius*2).endFill();
-  const edge=8;
-  g.lineStyle(1,C.line,.88).drawRect(edge,edge,w-2*edge,h-2*edge).lineStyle();
-  for(const x of [0,w]){
-    const side=x===0?1:-1;
-    for(const y of [0,h]){
-      const up=y===0?1:-1;
-      g.lineStyle(1.2,C.ink,.74).moveTo(x+side*31,y+up*11).lineTo(x+side*16,y+up*11)
-        .lineTo(x+side*16,y+up*16).lineTo(x+side*11,y+up*16).lineTo(x+side*11,y+up*31).lineStyle();
-    }
-    // Layered dry-brush ridgelines stay outside the high-contrast text column.
-    const ridge=[0,.18,.31,.37,.42,.58,.72,.85,1];
-    for(const [i,heights] of [[0,[.27,.35,.31,.33,.27,.3,.22,.18,.13]],
-      [1,[.31,.22,.24,.2,.19,.12,.13,.08,.04]],[2,[.17,.21,.19,.14,.13,.13,.08,.06,.02]]]){
-      g.beginFill(C.paleInk,.07+i*.035).moveTo(x+side*edge,h-edge);
-      ridge.forEach((t,j)=>g.lineTo(x+side*(edge+w*.31*t),h-edge-h*heights[j]));
-      g.lineTo(x+side*(edge+w*.31),h-edge).endFill();
-    }
-  }
-  if(h<230&&w<420)return;
-  g.beginFill(C.red,.77).drawCircle(w*.14,42,12).endFill();
-  g.beginFill(C.paper,.8).drawRect(w*.14-18,45,23,1.5).drawRect(w*.14-8,49,29,1.5).endFill();
-  for(const [x,y,r] of [[w*.78,49,9],[w*.84,38,6],[w*.87,46,4]]){
-    g.lineStyle(1.2,C.ink,.74).moveTo(x-r,y-2).lineTo(x,y+2).lineTo(x+r,y-4).lineStyle();
-  }
+    caption('prompt-title',W.confirmRestart,{height:40,size:narrow?21:25,align:'center'}),
+    text('prompt-detail',W.promptDetail,{height:29,size:narrow?12:15,color:C.muted,align:'center'}),
+    row([
+      {type:'button',name:'confirm-back',text:W.cancel,width:F,height:B,color:C.track,textColor:C.cream,size:17},
+      {type:'button',name:'confirm-accept',text:W.confirm,width:F,height:B,color:C.gold,textColor:C.night,size:18}
+    ],{gap:12})
+  ],{name:'battle-paper',anchor:'center',width,height:210,padding:21,gap:9});
+  return {label:W.confirm,area:'safe',skin:{...skin,radius:7},modal:true,root:build(438),portrait:build('94%',true),
+    tablet:build(484),tabletPortrait:build('84%')};
 }
 
 function splitGuidance(value,width){
@@ -390,8 +342,7 @@ export function createBattleControls(game,{
   const report=error=>{try{onError(error)}catch{/* Diagnostic callback is optional. */}};
   const uiEligible=()=>model.phase==='active'&&!isMenuActive()&&!disposed;
   const claims=claimGameplayKeys&&game.keys?.claim?['Tab','Enter','Space'].map(code=>game.keys.claim(code,uiEligible)):[];
-  // Dim the complete native button, including the texture, key cap and
-  // ornament. A disabled fill alone is hard to distinguish on the snow map.
+  // Dim the whole control, including its caption and native vector mark.
   function showAvailability(view){
     if(!view?.get||model.phase!=='active')return;
     const live=uiEligible();
@@ -450,15 +401,21 @@ export function createBattleControls(game,{
       if(!repeat||shorten(raw,limit)===raw)return shorten(raw,limit);
       return shorten(raw.slice(0,-repeat.length),limit-3)+repeat;
     }
-    const guide=()=>splitGuidance(model.guidance,upright()?20:compact?16.5:18);
+    const guide=()=>splitGuidance(model.guidance,upright()?10:compact?16.5:18);
+    const acting=()=>Boolean(model.canAct);
+    const targeting=()=>acting()&&Boolean(model.selection);
+    const switching=()=>acting()&&(moreOpen||model.selection==='magic')&&select('KeyQ')?.enabled;
+    const skillVisible=()=>acting()&&(!model.selection||model.selection==='magic')&&select('KeyI')?.enabled;
     const bind={
       'actor-name':{text:()=>shorten(actor().name,upright()?4:compact?6:8),label:()=>actor().name??''},
       'actor-condition':{text:()=>actor().stamina??'',label:()=>actor().condition??''},
-      'cancel-preview':{visible:()=>compact&&Boolean(model.selection)&&!moreOpen,
-        disabled:()=>!uiEligible(),tap:()=>emit('Escape'),text:()=>words().cancel},
+      'cancel-preview':{visible:()=>targeting()&&!moreOpen,label:()=>words().cancel,
+        disabled:()=>!uiEligible(),tap:()=>emit('Escape')},
+      'cancel-preview-caption':{text:()=>words().cancel},
       'actor-card':{label:()=>[actor().name,actor().turn,actor().hpText,actor().mpText,actor().condition,model.metadata?.title,model.metadata?.status,model.guidance].filter(Boolean).join(' · ')},
-      'encounter-context':{visible:()=>Boolean(model.metadata?.title||model.metadata?.status||model.metadata?.hint)&&!(compact&&moreOpen)},
-      'encounter-title':{text:()=>shorten(model.metadata?.title,upright()?17:14),label:()=>model.metadata?.title??''},
+      'encounter-context':{visible:()=>Boolean(model.metadata?.title||model.metadata?.status||model.metadata?.hint)},
+      'encounter-guide':{visible:()=>targeting()&&!moreOpen&&Boolean(model.guidance)},
+      'encounter-title':{text:()=>shorten(model.metadata?.title,upright()?7:12),label:()=>model.metadata?.title??''},
       'encounter-status':{text:()=>shorten(model.metadata?.status?.replace('Remaining enemies','Enemies'),upright()?21:17),label:()=>model.metadata?.status??''},
       'encounter-hint':{text:()=>guide()[0],label:()=>model.guidance??''},
       'encounter-hint-end':{text:()=>guide()[1]},
@@ -467,28 +424,34 @@ export function createBattleControls(game,{
       'hp-text':{text:()=>actor().hpCompact??''},'mp-text':{text:()=>actor().mpCompact??''},
       'hp-bar':{value:()=>actor().hpRatio??0,label:()=>actor().hpText??W.health},
       'mp-bar':{value:()=>actor().mpRatio??0,label:()=>actor().mpText??W.energy},
-      'target-card':{visible:()=>Boolean(target().visible),label:()=>[target().title,target().detail,target().vitals,target().full].filter(Boolean).join(' · ')},
+      'target-card':{visible:()=>targeting()&&!moreOpen&&Boolean(target().visible)&&(target().showMeter||target().tone==='warning'||target().tone==='ready'),label:()=>[target().title,target().detail,target().vitals,target().full].filter(Boolean).join(' · ')},
       'target-name':{text:targetTitle,label:()=>target().title??''},
       'target-detail':{text:()=>shorten(target().detail,upright()?10:compact?16:17),label:()=>target().detail??'',color:()=>toneColor(target().tone)},
       'target-vitals':{text:()=>readoutLines(target().vitals,upright()?10:compact?14:17)[0],label:()=>target().vitals??''},
       'target-vitals-secondary':{text:()=>readoutLines(target().vitals,upright()?10:compact?14:17)[1]},
       'target-bar':{visible:()=>Boolean(target().showMeter),value:()=>target().vitalRatio??0,label:()=>target().vitals??W.health},
-      'skill-name':{text:()=>shorten(model.skill,upright()?9:compact?6:11),label:()=>model.skill??''},
-      'compact-skill':{visible:()=>compact&&!moreOpen},
-      'compact-skill-name':{text:()=>shorten(model.skill,upright()?11:7),label:()=>model.skill??''},
-      'extra-rail':{visible:()=>moreOpen},'battle-dpad':{visible:()=>!moreOpen||(!upright()&&!compact)},
-      'skill-strip':{visible:()=>compact?moreOpen:!moreOpen||!upright()},
-      more:{text:()=>moreOpen?words().lessShort:words().more,label:()=>moreOpen?words().less:words().more,
+      'skill-name':{text:()=>shorten(model.skill,upright()?5:compact?6:7),label:()=>model.skill??''},
+      'compact-skill':{visible:()=>skillVisible()&&!switching()},
+      'compact-skill-name':{text:()=>shorten(model.skill,9),label:()=>model.skill??''},
+      'extra-rail':{visible:()=>moreOpen},'battle-dpad':{visible:()=>targeting()&&!moreOpen&&select('KeyW')?.enabled},
+      'settings-rail':{visible:acting},
+      'skill-strip':{visible:switching},
+      'more-caption':{text:()=>moreOpen?words().lessShort:words().more},
+      more:{label:()=>moreOpen?words().less:words().more,
         disabled:()=>!uiEligible(),tap:()=>{moreOpen=!moreOpen;refresh()}}
     };
     for(const code of allCommands){
       bind[code]={
-        text:()=>select(code)?.text??'',label:()=>[select(code)?.label,select(code)?.pressed&&code!=='Tab'?words().selected:''].filter(Boolean).join(' · '),
+        label:()=>[select(code)?.label,select(code)?.pressed&&code!=='Tab'?words().selected:''].filter(Boolean).join(' · '),
         disabled:()=>!uiEligible()||!select(code)?.enabled,tap:()=>emit(code)
       };
-      if(code==='Tab')bind[code].checked=()=>Boolean(model.auto);
-      else bind[code].color=()=>!uiEligible()||!select(code)?.enabled?C.disabled:
-        select(code)?.pressed?C.jadeActive:code==='Enter'?(target().empty?C.redDim:C.red):code==='Escape'?C.redDim:code==='KeyR'?C.card:C.jade;
+      if(code==='Enter')bind[code].visible=()=>targeting()&&!moreOpen&&select(code)?.enabled;
+      if(directions.includes(code)||code==='KeyQ'||code==='KeyF')continue;
+      bind[code+'-caption']={text:()=>select(code)?.text??''};
+      if(['KeyM','KeyI','Tab'].includes(code)){
+        bind[code+'-active']={visible:()=>Boolean(select(code)?.pressed)};
+        bind[code+'-caption'].color=()=>select(code)?.pressed?C.gold:C.cream;
+      }
     }
     const description=buildBattleHud(W,{compact});
     hud=game.show(description,{state:()=>model,bind,gamepad:false,built:view=>{finishHud(view,description);showAvailability(view)}});
@@ -507,7 +470,7 @@ export function createBattleControls(game,{
       state?.activeMagicName,state?.turn,actor?.side,actor?.name,actor?.hp,actor?.maxHp,actor?.mp,actor?.maxMp,
       actor?.physicalPower,actor?.poison,actor?.moved,actor?.learnedMagics?.length,target,target?.name,target?.side,target?.dead,
       target?.action,target?.hp,target?.maxHp,target?.mp,target?.maxMp,target?.poison,target?.physicalPower,
-      preview?.type,preview?.name,preview?.path?.length,preview?.mp,preview?.stamina,preview?.stock,preview?.strikes,
+      preview?.type,preview?.name,preview?.path?.length,preview?.path?.at(-1)?.x,preview?.path?.at(-1)?.y,preview?.mp,preview?.stamina,preview?.stock,preview?.strikes,
       available.length,...available];
     for(const role of preview?.targets??[])fields.push(role.name,role.hp,role.maxHp,role.physicalPower,role.poison);
     if(lastInputs?.length===fields.length&&fields.every((item,index)=>item===lastInputs[index]))return;
@@ -541,8 +504,8 @@ export function createBattleControls(game,{
     if(disposed||model.phase==='hidden')return false;
     if(model.phase==='confirm')return true;
     // Readable but non-actionable painted panels must not select an unseen cell.
-    return Boolean(hud&&['actor-card','target-card','encounter-context','battle-dpad','skill-strip',
-      'command-rail','settings-rail','extra-rail','compact-skill','cancel-preview'].some(name=>{
+    return Boolean(hud&&['actor-card','target-card','encounter-meta','encounter-guide','skill-strip',
+      'command-rail','extra-rail','compact-skill','cancel-preview','Enter','KeyI','KeyM','KeyB',...directions].some(name=>{
       const box=hud.visibleRect(name);
       return box&&x>=box.x&&x<=box.x+box.width&&y>=box.y&&y<=box.y+box.height;
     }));

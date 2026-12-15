@@ -13,7 +13,8 @@ export function describeSaveSlot(save,scenes,roles,words) {
   const location=save.flags?.finished?copy('save.finished',{place},'已通關 · '+place):place;
   const stamp = typeof save.savedAt === 'string' ? Date.parse(save.savedAt) : NaN;
   const party = Array.isArray(save.party) ? save.party.filter(id => Number.isInteger(id) && id >= 0) : [];
-  const names = party.map(id => roles?.[id]?.name).filter(Boolean);
+  const patches = Array.isArray(save.roleState) ? save.roleState : [];
+  const names = party.map(id => patches.find(entry=>entry?.id===id)?.name || roles?.[id]?.name).filter(Boolean);
   const details = [];
   if(Number.isFinite(stamp)){const date=(english?englishSaveTime:saveTime).format(stamp);details.push(copy('save.date',{date},'儲存於 '+date));}
   if (party.length) {

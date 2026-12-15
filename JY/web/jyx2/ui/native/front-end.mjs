@@ -1,7 +1,10 @@
 // Standalone native menu controller. Data, settings and gameplay remain with the host.
 import {Bitmap} from '@egret/engine';
+import {createOrigins} from './origins.mjs';
+import {openBirth,paintBirth} from './birth-view.mjs';
 import {createUiScreenStack} from '@egret/engine/ui';
-import {palette,finishView,drawIcon,layerBehind,fitDecoration,preparePaintings} from './theme.mjs';
+import {palette,finishView,drawIcon,fitDecoration,preparePaintings} from './theme.mjs';
+import {fretwork,lozenge,wingedSun,cloud} from './inkwork.mjs';
 import {createShellWords,localized} from './words.mjs';
 import {
   buildTitle,buildSettings,buildHelp,buildSaves,buildConfirm,preparationPolicy,preparationStatus,preparationRatio,
@@ -30,7 +33,15 @@ export function createRpgFrontEnd(game,{
   const t=(key,values)=>words.text(key,values);
   const tx=key=>({text:()=>t(key)});
   const screenId=name=>idPrefix+'-'+name;
+  let refreshScript;
+  function dimContinue(view){
+    if(!view||showPreparation)return;
+    const canContinue=preparationPolicy(read().preparation).ready&&read().canContinue&&!titleBusy&&available('continueGame');
+    view.get('continue').alpha=canContinue ? 1 : .59;
+  }
   function refresh(){
+    refreshScript?.();
+    dimContinue(views.get('title'));
     for(const view of views.values())view.refresh();
     game.invalidate?.();
   }
@@ -53,91 +64,126 @@ export function createRpgFrontEnd(game,{
     return open(screen).then(result=>{restore();return result},error=>{restore();throw error});
   }
   const dismiss=()=>{void stack.back().catch(report)};
-  const artLayers=new WeakSet();
+  // A rotation creates new native nodes, while resizing in the same orientation
+  // retains them. Borrow each image once per host across both kinds of changes.
+  let landscape,calligraphy;
   function installArt(view){
-    if(!art)return;
-    const layer=view.get('title-art-holder');
-    if(artLayers.has(layer))return;
-    artLayers.add(layer);
-    let picture,place;
-    fitDecoration(view,'title-wash',(g,width,height)=>{
+    const mark=view.get('title-script'),fallback=view.get('title-name');
+    let picture,brush,requested=false;
+    const current=()=>!disposed&&!mark.isDisposed&&view.get('title-script')===mark;
+    const failure=error=>{
+      if(current()){try{onArtworkError(error)}catch{/* Optional images keep the native title. */}}
+    };
+    const layer=art?view.get('title-art-holder'):undefined;
+    function placeLandscape(width,height){
       const upright=height>width;
-      // Place the painted ridge, the sun and the traveller within the safe frame.
-      // The native viewport clips the shoulders of the painting on tall screens.
-      const scale=width/game.safe.width, fullWidth=game.screen.width*scale,fullHeight=game.screen.height*scale;
-      const left=(game.screen.x-game.safe.x)*scale, top=(game.screen.y-game.safe.y)*scale;
-      const fittedWidth=Math.max(fullWidth,(upright?fullHeight*.78:fullHeight)*artAspect);
-      const y=upright?height*.36:height/2;
-      const x=upright?width*.57-fittedWidth*.16:width/2;
-      place=picture=>{
-        picture.scaleX=picture.scaleY=fittedWidth/picture.naturalWidth;
-        picture.x=x-fittedWidth/2;
-        picture.y=y-picture.naturalHeight*picture.scaleY/2;
-      };
-      if(picture)place(picture);
-      const stop=(offset,alpha)=>({offset,alpha,color:palette.night});
-      const wash= upright
-        ? g.beginLinearGradientFill(0,0,0,height,[stop(0,.9),stop(.28,.12),stop(.48,0),stop(.68,.92),stop(1,1)])
-        : g.beginLinearGradientFill(0,0,width,0,[stop(0,.91),stop(.29,.64),stop(.56,.08),stop(.74,0),stop(.87,.18),stop(1,.64)]);
-      wash.drawRect(left,top,fullWidth,fullHeight).endFill();
-      // Paired fine corner strokes frame the painting without another full-screen bitmap.
-      for(const left of [true,false])for(const top of [true,false]){
-        const x=left?13:width-14,y=top?13:height-14;
-        g.beginFill(palette.gold,.65).drawRect(left?x:x-41,y,42,1).drawRect(x,top?y:y-41,1,42).endFill();
-        g.beginFill(palette.gold,.85).drawRect(x+(left?4:-7),y+(top?4:-7),4,4).endFill();
+      const scale=width/game.safe.width;
+      const fullWidth=game.screen.width*scale,fullHeight=game.screen.height*scale;
+      const left=(game.screen.x-game.safe.x)*scale,top=(game.screen.y-game.safe.y)*scale;
+      if(picture){
+        const fitted=Math.max(fullWidth,(upright?fullHeight*.79:fullHeight)*artAspect);
+        picture.scaleX=picture.scaleY=fitted/picture.naturalWidth;
+        const rise=picture.naturalHeight*picture.scaleY;
+        // Hold the traveller at the right third, preserving the hat and the
+        // mountain ledge even in an extra-wide phone crop.
+        picture.x=upright?width*.55-fitted*.66:Math.min(left,Math.max(left+fullWidth-fitted,width*.67-fitted*.66));
+        const menuTop=view.rect(showPreparation?'data-status':'new').y-view.rect('title-wash').y;
+        const lift=Math.min(height*.06,Math.max(0,height*.585-menuTop+9));
+        picture.y=upright?top-lift:Math.min(top,Math.max(top+fullHeight-rise,height*.53-rise*.59));
+      }
+      return {left,top,fullWidth,fullHeight,upright};
+    }
+    fitDecoration(view,'title-wash',(g,width,height)=>{
+      const {left,top,fullWidth,fullHeight,upright}=placeLandscape(width,height);
+      const stop=(offset,alpha,color=palette.night)=>({offset,alpha,color});
+      const wash=stops=>g.beginLinearGradientFill(0,top,0,top+fullHeight,stops)
+        .drawRect(left,top,fullWidth,fullHeight).endFill();
+      if(upright)wash([stop(0,.97),stop(.22,.62,palette.deep),stop(.38,.05),stop(.52,0),stop(.68,.9),stop(.72,1),stop(1,1)]);
+      else{
+        g.beginLinearGradientFill(left,0,left+fullWidth,0,[
+          stop(0,.96),stop(.23,.79,palette.deep),stop(.45,.34),stop(.63,.02),stop(.85,0),stop(1,.25)
+        ]).drawRect(left,top,fullWidth,fullHeight).endFill();
+        wash([stop(0,.22),stop(.27,0),stop(.66,0),stop(.9,.59),stop(1,.91)]);
+      }
+
+    });
+    if(art){
+      landscape??=game.browser.loadTexture(art);
+      void landscape.then(lease=>{
+        if(!current())return;
+        picture=new Bitmap(lease);
+        picture.touchEnabled=false;
+        const {width,height}=view.rect('title-wash');
+        placeLandscape(width,height);
+        layer.addChild(picture);
+        game.invalidate?.();
+      }).catch(failure);
+    }
+    const placeBrush=()=>{
+      if(!brush)return;
+      const {width,height}=view.rect('title-script');
+      const scale=Math.min(width/brush.naturalWidth,height/brush.naturalHeight);
+      brush.scaleX=brush.scaleY=scale;
+      brush.x=(width-brush.naturalWidth*scale)/2;
+      brush.y=(height-brush.naturalHeight*scale)/2;
+    };
+    fitDecoration(view,'title-script',placeBrush);
+    refreshScript=()=>{
+      if(!current())return;
+      const matches=!branding.scriptLanguage||words.language===branding.scriptLanguage;
+      // Play updates the holder's visibility during layout. Toggle the borrowed
+      // bitmap itself so that an English resize cannot reveal both titles.
+      if(brush)brush.visible=matches;
+      fallback.alpha=brush&&matches?0:1;
+      if(!matches||!branding.script||requested)return;
+      requested=true;
+      calligraphy??=game.browser.loadTexture(branding.script);
+      void calligraphy.then(lease=>{
+        if(!current())return;
+        brush=new Bitmap(lease);
+        brush.touchEnabled=false;
+        mark.addChild(brush);
+        placeBrush();refreshScript();
+        game.invalidate?.();
+      }).catch(failure);
+    };
+    fitDecoration(view,'title-name',(g,w)=>{
+      const x=w/2;
+      wingedSun(g,x-5,-19,13,palette.red,palette.gold);
+      for(const side of [-1,1])cloud(g,x+side*91,-15,-side*.84,palette.gold,.74);
+    });
+    refreshScript();
+    fitDecoration(view,'title-verse',(g,width,h)=>{
+      const edge=Math.max(0,(width-302)/2);
+      if(edge<7)return;
+      for(const side of [1,-1]){
+        const x=side===1?0:width;
+        g.lineStyle(.8,palette.gold,.65).moveTo(x,h/2).lineTo(x+side*edge,h/2).lineStyle();
+        lozenge(g,x+side*edge,h/2,2.6,palette.gold,.92);
       }
     });
-    // Both images are optional. Only replace live text once the brushwork is ready.
-    const failure=error=>{
-      if(!layer.isDisposed&&!disposed){try{onArtworkError(error)}catch{/* optional diagnostic */}}
-    };
-    void game.browser.loadTexture(art).then(lease=>{
-      if(layer.isDisposed||disposed)return;
-      picture=new Bitmap(lease);
-      place(picture);
-      layer.addChild(picture);
-      game.invalidate?.();
-    }).catch(failure);
-    if(branding.script){
-      const mark=view.get('title-script'),fallback=view.get('title-name');
-      const rect=view.rect('title-script');
-      void game.image(branding.script,{layer:mark,x:rect.width/2,y:rect.height/2,
-        width:Math.min(rect.width,rect.height*3)}).then(()=>{
-          if(mark.isDisposed||fallback.isDisposed||disposed)return;
-          fallback.alpha=0;
-          game.invalidate?.();
-        },failure);
+    for(const [key,icon] of [[showPreparation?'data':'load',showPreparation?'archive':'book-marked'],['settings','settings'],['help','book-open']]){
+      fitDecoration(view,key,(g,w)=>{
+        const cx=w/2,cy=32;
+        drawIcon(g,icon,cx,cy,29,palette.cream,1.7);
+      });
     }
   }
   function viewFor(name,description,bind,initialFocus){
     const view=game.show(description,{
       state:read,bind,gamepad:true,...(description.modal?{initialFocus,dismiss}:{}),
       built(v){
-        finishView(v,description);
-        if(name==='title'){
-          installArt(v);
-          for(const [key,icon] of [[showPreparation?'data':'load',showPreparation?'archive':'book-marked'],['settings','settings'],['help','book-open']]){
-            const stop=(offset,alpha)=>({offset,alpha,color:palette.night});
-            const node=v.get(key),{width}=v.rect(key);
-            const g=layerBehind(node).graphics, cx=width/2;
-            g.beginFill(palette.night,.78).drawCircle(cx,28,26).endFill()
-              .lineStyle(1.15,palette.gold,.9).drawCircle(cx,28,25.5).lineStyle()
-              .lineStyle(.7,palette.gold,.47).drawCircle(cx,28,22).lineStyle();
-            drawIcon(g,icon,cx,28,24,palette.gold,1.65);
-            g.beginLinearGradientFill(0,0,width,0,[stop(0,0),stop(.17,.76),stop(.83,.76),stop(1,0)])
-              .drawRect(0,57,width,25).endFill();
-          }
-        }else{
-          fitDecoration(v,'front-page',(g,width,height)=>g.lineStyle(1,palette.line,.94)
-            .drawRoundRect(4,4,width-8,height-8,8).lineStyle());
-        }
+        finishView(v,description,bind);
+        if(name==='birth')paintBirth(game,v,actions.portrait);
+        if(name==='title'){installArt(v);dimContinue(v)}
+        else fitDecoration(v,'front-page',(g,w)=>g.beginFill(palette.gold,.8).drawRect(0,0,Math.min(74,w*.19),3).endFill());
       }
     });
     views.set(name,view);
     const handle={
       show(){view.show()},hide(){view.hide()},cover(){view.cover()},reveal(){view.reveal()},
       activate(){view.activate()},deactivate(){view.deactivate()},
-      close(){views.delete(name);view.close();game.invalidate?.()}
+      close(){if(name==='title')refreshScript=undefined;views.delete(name);view.close();game.invalidate?.()}
     };
     return {view,handle};
   }
@@ -151,7 +197,29 @@ export function createRpgFrontEnd(game,{
     const signal=abortFor(context);
     // Invoke at the actual user activation, not a Promise continuation: file
     // pickers and audio unlock can require the browser's gesture.
-    void invoke(action,{signal}).then(result=>{
+    async function begin(){
+      if(action!=='newGame'||!available('readHero'))return invoke(action,{signal});
+      const hero=await invoke('readHero',{signal});
+      if(signal.aborted)return;
+      const draft=createOrigins(hero);
+      let retry=false;
+      while(!signal.aborted&&!disposed){
+        const selected=await openFromTitle({
+          id:screenId('birth'),layer:'modal',
+          open:context=>openBirth({game,draft,retry,words,viewFor,context})
+        },'new');
+        if(!selected||signal.aborted||disposed)return;
+        try{return await invoke('newGame',{signal,hero:selected});}
+        catch(error){
+          // A denied write must neither grant a fresh slot nor roll a new
+          // character. Only another explicit departure can retry the write.
+          if(signal.aborted||disposed)return;
+          report(error);
+          retry=true;
+        }
+      }
+    }
+    void begin().then(result=>{
       if(!signal.aborted)titleStatus=result===false?'status.failed':'';
     },error=>{
       if(!signal.aborted){titleStatus='status.failed';report(error)}
@@ -159,6 +227,7 @@ export function createRpgFrontEnd(game,{
       titleBusy=false;if(!disposed)refresh();
     });
   }
+  let beginNew;
   const title={
     id:screenId('title'),layer:'page',back:'none',
     open(context){
@@ -166,10 +235,9 @@ export function createRpgFrontEnd(game,{
       const task=callback=>()=>titleRun(callback,context);
       const modal=(screen,opener)=>()=>{void openFromTitle(screen,opener).catch(report)};
       const bind={
-        'title-kicker':{text:()=>localized(branding.kicker,words,t('title.kicker'))},
         'title-name':{text:()=>localized(branding.name,words,t('title.name'))},
         'title-subtitle':{text:()=>localized(branding.subtitle,words,t('title.subtitle'))},
-        continue:{...tx('title.continue'),disabled:()=>!ready()||!read().canContinue||titleBusy||!available('continueGame'),tap:task('continueGame')},
+        continue:{...tx('title.continue'),visible:()=>!!read().canContinue||!!read().needsRecovery,disabled:()=>!ready()||!read().canContinue||titleBusy||!available('continueGame'),tap:task('continueGame')},
         new:{...tx('title.new'),disabled:()=>!ready()||titleBusy||!available('newGame'),
           tap:()=>{
             if(read().canContinue||read().confirmNew||read().needsRecovery)void openFromTitle(confirm,'new').then(answer=>{if(answer)titleRun('newGame',context)},report);
@@ -187,6 +255,7 @@ export function createRpgFrontEnd(game,{
         cancel:{...tx('action.cancel'),visible:()=>preparationPolicy(read().preparation).cancel,disabled:()=>!preparationPolicy(read().preparation).cancel||!available('cancelPreparation'),
           tap:()=>{void invoke('cancelPreparation',{signal:abortFor(context)}).then(refresh,report)}}
       };
+      beginNew=bind.new.tap;
       if(showPreparation)for(const key of ['menu-title','new','continue','load'])delete bind[key];
       if(!showPreparation)for(const key of ['data-progress','data','retry','cancel'])delete bind[key];
       for (const name of ['settings','help',showPreparation?'data':'load']) {
@@ -195,7 +264,7 @@ export function createRpgFrontEnd(game,{
         bind[name].label=label;
         bind[name+'-caption']={text:label};
       }
-      const {view,handle}=viewFor('title',buildTitle({words,art,branding,showPreparation}),bind);
+      const {view,handle}=viewFor('title',buildTitle({words,art,branding,showPreparation,hasSave:!!read().canContinue}),bind);
       if(!showPreparation && !globalThis.matchMedia?.('(pointer: coarse)').matches) view.focus(ready()&&read().canContinue&&available('continueGame')?'continue':ready()&&available('newGame')?'new':'settings');
       return handle;
     }
@@ -307,6 +376,7 @@ export function createRpgFrontEnd(game,{
     }
   };
   return {
+    beginNew(){if(!disposed&&!titleBusy&&stack.active===title&&preparationPolicy(read().preparation).ready)beginNew?.();},
     stack,words,refresh,openTitle:()=>open(title),openSettings:()=>openFromTitle(settings,'settings'),
     openHelp:()=>openFromTitle(help,'help'),openSaves:()=>openFromTitle(saves,'load'),closeTitle:()=>stack.closeAll(),
     back:()=>stack.back(),getView:name=>views.get(name),

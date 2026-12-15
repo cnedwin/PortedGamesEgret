@@ -1,9 +1,10 @@
 // First-party Apache-2.0 implementation. Native admission follows the existing
 // first-party ImageData2D pattern; shared-profile geometry policy is independently authored.
-import { canonicalComponents, copyPayload, createGeometryRegistry2D, elementLength, floatBrand, indexBrand, readGeometryField, requireGeometryCapacity, requireGeometryDescriptor, triangleListShape } from './geometryAdmission2D.js';
+import { admitSharedGeometrySlab2D, copyPayload, createSharedGeometrySlabStore2D, defineGeometryCapability2D, elementLength, floatBrand, indexBrand, materializeFrozenRange2D, readGeometryField, requireGeometryCapacity, requireGeometryDescriptor, triangleListShape } from './geometryAdmission2D.js';
 const freeze = Object.freeze;
 const RangeFault = RangeError;
-const owned = createGeometryRegistry2D();
+const slabs = createSharedGeometrySlabStore2D();
+const copyCapability = Symbol.for('egret.contracts.sharedGeometry2D.copy');
 const subject = 'Shared geometry';
 /** Copies and checks a mesh into a shared geometry that renderers can draw; malformed arrays are refused. */
 export function createSharedGeometry2D(input) {
@@ -44,12 +45,13 @@ export function createSharedGeometry2D(input) {
     const lightColorsCopy = copyPayload(lightColorsInput, lightColorsTag, lightColorsLength);
     const darkColorsCopy = copyPayload(darkColorsInput, darkColorsTag, darkColorsLength);
     const indicesCopy = copyPayload(indicesInput, indicesTag, indicesLength);
-    // New floating payloads are f32-roundtrip Numbers.
-    const positions = canonicalComponents(positionsCopy, positionsLength, 'position', vertexCount, 'single', subject);
-    const uvs = canonicalComponents(uvsCopy, uvsLength, 'uv', vertexCount, 'single', subject);
-    const lightColors = canonicalComponents(lightColorsCopy, lightColorsLength, 'unit', vertexCount, 'single', subject);
-    const darkColors = canonicalComponents(darkColorsCopy, darkColorsLength, 'unit', vertexCount, 'single', subject);
-    const indices = canonicalComponents(indicesCopy, indicesLength, 'index', vertexCount, 'single', subject);
+    // Store validated f32-roundtrip components in nursery-allocated typed arrays; materialize frozen JS Arrays lazily.
+    const slab = admitSharedGeometrySlab2D(positionsCopy, positionsTag, uvsCopy, uvsTag, lightColorsCopy, lightColorsTag, darkColorsCopy, darkColorsTag, indicesCopy, indicesTag, vertexCount, indexCount, subject);
+    let positions;
+    let uvs;
+    let lightColors;
+    let darkColors;
+    let indices;
     // Logical accounting describes canonical payload units, not physical heap
     // usage or an allocation guarantee. Only the completed frozen value is owned.
     const geometry = freeze({
@@ -57,15 +59,27 @@ export function createSharedGeometry2D(input) {
         indexCount,
         triangleCount: indexCount / 3,
         logicalByteLength,
-        positions,
-        uvs,
-        lightColors,
-        darkColors,
-        indices
+        get positions() {
+            return (positions ??= materializeFrozenRange2D(slab.floats, 0, 2 * vertexCount));
+        },
+        get uvs() {
+            return (uvs ??= materializeFrozenRange2D(slab.floats, 2 * vertexCount, 2 * vertexCount));
+        },
+        get lightColors() {
+            return (lightColors ??= materializeFrozenRange2D(slab.floats, 4 * vertexCount, 4 * vertexCount));
+        },
+        get darkColors() {
+            return (darkColors ??= materializeFrozenRange2D(slab.floats, 8 * vertexCount, 3 * vertexCount));
+        },
+        get indices() {
+            return (indices ??= materializeFrozenRange2D(slab.indices, 0, indexCount));
+        }
     });
-    owned.own(geometry);
+    slabs.own(geometry, slab);
     return geometry;
 }
 export function isSharedGeometry2D(value) {
-    return owned.has(value);
+    return slabs.has(value);
 }
+defineGeometryCapability2D(createSharedGeometry2D, copyCapability, slabs.copy);
+defineGeometryCapability2D(isSharedGeometry2D, copyCapability, slabs.copy);

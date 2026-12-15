@@ -153,8 +153,19 @@ function validSites(s){
     (!s.phase||chosen)&&(!s.victory||s.phase>0)&&(s.phase!==4||s.power===2);
 }
 
+const temporary=s=>s?.trial||s?.challenge||s?.hunt||
+  ['trialWin','trialLoss','huntPick','huntWin','huntLoss'].includes(s?.mode);
+// A v1 save mirrors its profile at the top level. Never recover a discarded
+// practice profile from either location, even after a JSON key reorder.
+// A different backup belongs to the campaign and can still be recovered.
+function sameData(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  const keys=Object.keys(a);
+  return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameData(a[k],b[k]));
+}
 function validRun(s){
-  if(s?.trial||s?.challenge||s?.version!==rules||!['play','blessing','altar','inscribe','dead','won'].includes(s.mode)||
+  if(temporary(s)||s?.version!==rules||!['play','blessing','altar','inscribe','dead','won'].includes(s.mode)||
     !int(s.seed,0,0xffffffff)||!int(s.rng,0,0xffffffff)||!int(s.next,1)||
     !int(s.actionTick??s.tick,0,s.tick)||!int(s.maxChain??0)||!int(s.ripostes??0)||!bool(s.newBest??false)||
     ![s.tick,s.kills,s.deaths].every(n=>int(n))||![s.time,s.hitStop,s.storm,s.suppressed].every(timer)||
@@ -178,8 +189,12 @@ export function load(storage){
     if(record?.version!==1||incompatible(record))return empty();
     const state=validRun(record.state)?record.state:null;
     if(state)state.events=[]; // presentation cues are not part of a checkpoint
-    const profile=state?.profile??[record.profile,record.state?.profile].find(validProfile)??null;
-    return {state,profile,settings:settingsOf(record.settings)};
+    const backup=record.profile,embedded=record.state?.profile;
+    let profile=state?.profile;
+    if(!profile&&temporary(record.state)){
+      if(validProfile(backup)&&!sameData(backup,embedded))profile=backup;
+    }else profile??=[backup,embedded].find(validProfile);
+    return {state,profile:profile??null,settings:settingsOf(record.settings)};
   }catch{return empty()}
 }
 

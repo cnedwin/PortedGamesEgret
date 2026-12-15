@@ -13,7 +13,7 @@ import { createBattleResultUi } from './jyx2/ui/native/battle-result-ui.mjs';
 import { mapHudWords } from './jyx2/ui/native/map-hud.mjs';
 import { createRuntimeWords } from './jyx2/ui/native/runtime-words.mjs';
 import { createTextWorkPressure } from './jyx2/ui/native/fixed-labels.mjs';
-import { createBattleMusic } from './battle-music.mjs';
+import { createDreamSound } from './dream-sound.mjs';
 import { createWavEffects } from './wav-effects.mjs';
 import { autoSlot, createSaveSlot, manualSlots } from './save-slot.mjs';
 import { describeSaveSlot } from './save-info.mjs';
@@ -102,7 +102,7 @@ const samePoint = (point, x, y) => point?.[0] === x && point?.[1] === y;
 
 async function prepareHomeView() {
   const hints = [];
-  const { assetDirectory, actorDirectory, modelIds } = nativeHomeSource;
+  const { assetDirectory } = nativeHomeSource;
   const playPath = new URL('./', import.meta.url);
   const root = new URL('../', playPath);
   const supportsFetchPreload = document.createElement('link').relList.supports('preload');
@@ -118,9 +118,9 @@ async function prepareHomeView() {
     hints.push(document.head.appendChild(link));
   }
 
-  // These URLs are the same resources consumed by the model and exit-effect loaders.
+  // Warm the actual rig builder. Keep the large legacy meshes cold unless needed.
+  hint(new URL('./jyx2/actors/dream-cast.mjs', import.meta.url).href, 'modulepreload');
   if (supportsFetchPreload) {
-    for (const id of modelIds) hint(actorDirectory + id + '.glb', 'preload');
     for (const url of Object.values(homeExitTextures)) hint(url, 'preload');
   }
   const spec = readNativeSceneSpec(nativeHomeSource).then(data => {
@@ -361,6 +361,9 @@ function initialProgress(initial) {
   };
 }
 
+const portraitSet=style=>({classic:'head',enhanced:'portrait',jyx2:'jyx2-portrait'})[style];
+let sound;
+
 async function start() {
   const settings = new URLSearchParams(window.location.search);
   const preferences = readPreferences();
@@ -369,18 +372,30 @@ async function start() {
   const baseline = initialProgress(initial);
   const preview = previewName === 'home' && baseline.location.id === homeScene
     ? baseline.location : previewLocations.get(previewName);
-  const autoSave = createSaveSlot(preview ? `${initial.saveIdentity}:${previewName}-preview` : initial.saveIdentity);
+  let autoSave = createSaveSlot(preview ? `${initial.saveIdentity}:${previewName}-preview` : initial.saveIdentity);
   let save, saveError;
   try { save = await autoSave.read(); }
-  catch (error) { saveError = error; }
+  catch (error) {
+    saveError=error;
+    // Never overwrite an unreadable record. In a session without storage
+    // all map transitions keep their snapshot in this game, including 691.
+    if(error?.code!=='SAVE_INCOMPATIBLE'){
+      let revision=0;
+      autoSave={temporary:true,async write(snapshot){return {...snapshot,revision:++revision};}};
+    }
+  }
   let catalogRequest;
   const loadCatalog = () => catalogRequest ??= json('/api/catalog').catch(error => {
     catalogRequest = undefined;
     throw error;
   });
   if (preview) baseline.location = { ...preview };
-  if (!preview && (saveError || settings.get('title') === '1' || !save && settings.get('play') !== '1')) {
-    save = await showTitle({ initial, baseline, autoSave, save, saveError, preferences, search: settings, loadCatalog });
+  const title = !preview && (saveError || settings.get('title') === '1' || !save);
+  sound = createDreamSound({ enabled: () => preferences.sound, title });
+  if (title) {
+    save = await showTitle({ initial, baseline, autoSave, save, saveError, preferences, search: settings, loadCatalog,
+      loadPortrait:async style=>(await loadArt(portraitSet(style),[0],false,512)).get(0) });
+    sound.finishTitle();
   }
   const requestedStyle = settings.get('visual');
   const visualStyle = ['jyx2', 'classic', 'enhanced'].includes(requestedStyle) ? requestedStyle : preferences.visual;
@@ -445,7 +460,8 @@ function showSave(game, phase) {
 async function openMap(game, destination, takePreparedHome) {
   const { initial, catalog } = game;
   const words=createRuntimeWords({language:game.language});
-  const tr=(key,values)=>words.text(key,values);
+  const tr=(key,values)=>game.autoSave.temporary&&['loading.save','trainer.saved','join.saved'].includes(key)
+    ?words.text('save.temporary'):words.text(key,values);
   const battleHint=()=>tr(touchExploration.matches?'battle.prompt.touch':'battle.prompt.key');
   const isWorld = destination.id === 'world';
   const groupName = isWorld ? 'mmap' : 'smap';
@@ -480,7 +496,7 @@ async function openMap(game, destination, takePreparedHome) {
   const hasTrainer = !isWorld && initial.config.useScript && scene.events.some(event => event.event1 === trainerEventId);
   const hasRecruit = scene.id === recruitScene && initial.config.useScript && scene.events.some(event => recruitEvents.has(event.event1));
   const portraitIds = [...new Set([...(opening?.portraits ?? []), ...(hasTrainer ? [114] : []), ...(hasRecruit ? [0, recruitHead] : [])])];
-  const portraitGroup = { classic: 'head', enhanced: 'portrait', jyx2: 'jyx2-portrait' }[game.visualStyle];
+  const portraitGroup = portraitSet(game.visualStyle);
   const itemGroup = game.visualStyle === 'jyx2' ? 'jyx2-item' : 'item';
   const itemIconUrl = id => `/art/${itemGroup}/${id}.png`;
   const mapActorsPromise = game.visualStyle === 'jyx2'
@@ -725,12 +741,12 @@ async function openMap(game, destination, takePreparedHome) {
     visualStyle: () => game.visualStyle, language: () => game.language,
     onActiveChange(active) { if (active) { held = undefined; pointerWalk = undefined; } } });
   menu.setArtSource({ loadPortrait, loadItems: ids => loadArt(itemGroup, ids, false, 512) });
-  const music = createBattleMusic(game.sound);
+  const music = sound.music;
   let musicClosed = false;
   function closeMusic() {
     if (musicClosed) return;
     musicClosed = true;
-    music.close();
+    music.stop();
   }
   scope.use({ dispose: closeMusic });
   let mapTrack = isWorld ? game.worldMusic ?? game.save?.flags?.mainMusic : scene.entranceMusic;
@@ -751,11 +767,10 @@ async function openMap(game, destination, takePreparedHome) {
   scope.use({ dispose() { projection.dispose(); } });
   const mapHud=createMapHud(nativeHost.game,{signal:listeners.signal,language:()=>game.language,initial:initialHud});
   const {sceneName,coordinates,hint,notice,marker}=mapHud;
-  const effects = scope.use(createWavEffects({ createAudio: createBrowserAudio, enabled: game.sound }));
-  const activateEffects = event => { if (event.isTrusted && !event.repeat) effects.activate(); };
-  for (const type of ['keydown', 'pointerup']) {
-    document.addEventListener(type, activateEffects, { capture: true, signal: listeners.signal });
-  }
+  const effects = scope.use(createWavEffects({
+    createAudio: options => createBrowserAudio({ ...options, context: sound.context() }),
+    enabled: game.sound, onCue: music.accent,
+  }));
   if (navigator.userActivation?.hasBeenActive) effects.activate();
   if (!game.openingDone && opening?.commands.some(({ name, args }) => name === 'PlayWave' && args[0] === 24)) {
     void effects.preload('wave', 24);
@@ -866,6 +881,8 @@ async function openMap(game, destination, takePreparedHome) {
     if (speakerNames.has(role.headId)) speakerNames.set(role.headId, undefined);
     else speakerNames.set(role.headId, role.name);
   }
+  const heroName=game.roleState.find(entry=>entry.id===0)?.name;
+  if (heroName) speakerNames.set(catalog.roles[0].headId,heroName);
   speakerNames.set(114, '黑帝斯');
   const dialogue = createOpeningDialogue({
     game: nativeHost.game, engine, scope, width, height, requestFrame, presentFrame,
@@ -1536,6 +1553,7 @@ async function openMap(game, destination, takePreparedHome) {
   }
 
   async function chooseSaveSlot(loading) {
+    if(game.autoSave.temporary){await showMessage(tr('save.temporary'));return;}
     const entries = await Promise.all((loading ? [...manualSlots, autoSlot] : manualSlots).map(async number => {
       const store = createSaveSlot(initial.saveIdentity, number);
       return { number, store, save: await store.read() };
@@ -1592,15 +1610,23 @@ async function openMap(game, destination, takePreparedHome) {
           await leaveGame(() => location.reload());
         },
         async new() {
-          if (!await menu.askJoin(listeners.signal,tr('save.newConfirm'))) return;
-          await game.autoSave.write(game.baseline);
-          await leaveGame(() => location.reload());
+          // Never erase the current journey just to enter character creation.
+          await commitProgress();
+          await leaveGame(() => {
+            const url=new URL(location.href);
+            url.searchParams.delete('preview');
+            url.searchParams.delete('play');
+            url.searchParams.set('title','1');
+            url.searchParams.set('create','1');
+            location.assign(url);
+          });
         },
         async title() {
           await commitProgress();
           await leaveGame(returnToTitle);
         },
         async import() {
+          if(game.autoSave.temporary)return showMessage(tr('save.temporary'));
           const imported = await pickNativeSave();
           if (!imported) return;
           await game.autoSave.write(imported);
@@ -1638,7 +1664,7 @@ async function openMap(game, destination, takePreparedHome) {
       return tr('result.xp',{name,exp:role.expGot})+(role.levelsGained?tr('result.level',{level:role.level}):'');
     });
     const progress=state.progression.flatMap(({roleId,practice,crafting})=>[
-      practice&&tr('result.practice',{name:catalog.roles[roleId].name,skill:practice.name,times:practice.times}),
+      practice&&tr('result.practice',{name:game.roleState.find(r=>r.id===roleId)?.name??catalog.roles[roleId].name,skill:practice.name,times:practice.times}),
       crafting&&tr('result.craft',{name:catalog.items[crafting.itemId].name,count:crafting.count})
     ].filter(Boolean));
     const detail=trainerActive?tr(state.result?'result.returnWin':'result.returnLoss',{place:scene.name}):'';
@@ -2225,6 +2251,7 @@ async function openMap(game, destination, takePreparedHome) {
 
   async function leaveGame(navigate) {
     await close().catch(error => console.warn('遊戲資源清理未完成', error));
+    sound.dispose();
     navigate();
   }
 
@@ -2414,7 +2441,8 @@ async function openMap(game, destination, takePreparedHome) {
     notice.textContent=tr('loading.scene3d',{name:isWorld?tr('map.world'):scene.name});
     try {
       const viewport = canvas.parentElement;
-      const options = isWorld ? { world: scene, places: scenes, canEnter, uiGame:nativeHost.game,language:()=>game.language }
+      const options = isWorld ? { world: scene, places: scenes, canEnter, uiGame:nativeHost.game,language:()=>game.language,
+        canUseCamera:()=>inputMode()?.mode==='map'&&!dialogue.presenting&&!eventEnded }
         : { map: scene, textures, width, height, scale };
       const prepared = await takePreparedHome?.();
       const createNativeView = prepared?.create ?? await loadNativeView();
@@ -2471,6 +2499,7 @@ async function openMap(game, destination, takePreparedHome) {
     canvas.dataset.phase = 'ready';
     notice.hidden = true;
     canvas.focus({ preventScroll: true });
+    if (game.openingDone && navigator.userActivation?.hasBeenActive) startMapMusic();
     maybePlayOpening();
   };
     },
@@ -2480,6 +2509,7 @@ async function openMap(game, destination, takePreparedHome) {
 }
 
 function fail(error) {
+  sound?.dispose();
   canvas.dataset.phase = 'failed';
   bootNotice.textContent=createRuntimeWords({language:document.documentElement.lang==='en'?'en':'zh'}).text('status.paused',{error:describeError(error)});
   bootNotice.hidden = false;

@@ -6,6 +6,7 @@
 // good for pickups, projectiles, simple stacking and character movement, not
 // a replacement for a full physics engine.
 import { World3DError, requireFinite3D, requirePositive3D } from './core3D.js';
+import { quatSlerp } from './math3D.js';
 import { ConvexHullShape3D } from './PhysicsHull3D.js';
 import { TriangleMeshShape3D } from './PhysicsMesh3D.js';
 import { StaticTree, rayShape } from './PhysicsQueries3D.js';
@@ -29,6 +30,12 @@ function cross(out, a, b) {
 }
 const clamp = (value, low, high) => (value < low ? low : value > high ? high : value);
 let nextBodyId = 1;
+/**
+ * For each body that has joined a world that interpolates: the pose it had at the start of the last step, or the one
+ * setPosition and setQuaternion last gave it, which its node is blended from. Kept here rather than on the body, so that
+ * the body's public members are what they were.
+ */
+const previousPoses = new WeakMap();
 /** A body in a physics world: its kind, shape and mass, its material and layers, and calls that move and push it. */
 export class RigidBody3D {
     id = nextBodyId++;
@@ -176,21 +183,28 @@ export class RigidBody3D {
         this.isSleeping = false;
         this.sleepTime = 0;
     }
+    /**
+     * Put the body at a place at once. In a world that interpolates, its node is shown there from the next `step`, without
+     * being blended from where it was, as a teleport needs.
+     */
     setPosition(x, y, z) {
         this.position[0] = x;
         this.position[1] = y;
         this.position[2] = z;
+        previousPoses.get(this)?.position.set(this.position);
         this.wake();
         this.refresh();
         this.world?.staticMoved(this);
         return this;
     }
+    /** Turn the body at once; in a world that interpolates, its node is not blended from the old orientation. */
     setQuaternion(x, y, z, w) {
         const length = Math.sqrt(x * x + y * y + z * z + w * w) || 1;
         this.quaternion[0] = x / length;
         this.quaternion[1] = y / length;
         this.quaternion[2] = z / length;
         this.quaternion[3] = w / length;
+        previousPoses.get(this)?.quaternion.set(this.quaternion);
         this.wake();
         this.refresh();
         this.world?.staticMoved(this);
@@ -1551,6 +1565,9 @@ export class PhysicsWorld3D {
     #touching = new Map();
     #previousTouching = new Map();
     #accumulator = 0;
+    #interpolate;
+    #droppedSeconds = 0;
+    #droppedSteps = 0;
     /** Bodies that can move, kept sorted along x from step to step. */
     #sorted = [];
     #planes = [];
@@ -1569,9 +1586,29 @@ export class PhysicsWorld3D {
         this.iterations = Math.min(Math.max(Math.floor(options.iterations ?? 8), 1), 64);
         this.solverSteps = Math.min(Math.max(Math.floor(options.solverSteps ?? 1), 1), PHYSICS3D_LIMITS.maxSolverSteps);
         this.allowSleep = options.allowSleep ?? true;
+        const interpolate = options.interpolate;
+        if (interpolate !== undefined && typeof interpolate !== 'boolean')
+            throw new World3DError('WORLD3D_INPUT_INVALID', 'interpolate');
+        this.#interpolate = interpolate === true;
     }
     get bodies() {
         return this.#bodies;
+    }
+    /** Whether nodes are placed between the last two steps; fixed when the world is made. */
+    get interpolate() {
+        return this.#interpolate;
+    }
+    /** Seconds given to `step` and not yet stepped. */
+    get pendingSeconds() {
+        return this.#accumulator;
+    }
+    /** Seconds let go, since the world was made, because a `step` could not take them in `maxSubSteps` steps. */
+    get droppedSeconds() {
+        return this.#droppedSeconds;
+    }
+    /** The whole fixed steps those seconds held. */
+    get droppedSteps() {
+        return this.#droppedSteps;
     }
     /** @internal A static body was repositioned: its place among the others is worked out again. */
     staticMoved(body) {
@@ -1607,6 +1644,14 @@ export class PhysicsWorld3D {
             this.#statics.add(body);
         else
             this.#sorted.push(body);
+        // A body added, even during a step, is shown where it is until a step moves it.
+        if (this.#interpolate) {
+            let previous = previousPoses.get(body);
+            if (!previous)
+                previousPoses.set(body, (previous = { position: v3(), quaternion: new Float64Array(4) }));
+            previous.position.set(body.position);
+            previous.quaternion.set(body.quaternion);
+        }
         // Static bodies never move, so their node is placed once, here.
         const node = body.node;
         if (node) {
@@ -2023,22 +2068,63 @@ export class PhysicsWorld3D {
     }
     /**
      * Advance by `deltaSeconds` in fixed steps, carrying the remainder to the
-     * next call. Returns the number of steps taken.
+     * next call. Returns the number of steps taken. Time the `maxSubSteps`
+     * budget cannot take is dropped and counted in `droppedSeconds` and
+     * `droppedSteps`. A world that interpolates places its nodes on every call.
      */
     step(deltaSeconds) {
         this.#accumulator += Math.max(0, requireFinite3D(deltaSeconds, 'deltaSeconds'));
         let steps = 0;
         while (this.#accumulator >= this.fixedStep && steps < this.maxSubSteps) {
+            if (this.#interpolate)
+                this.keepPoses();
             this.fixedUpdate(this.fixedStep);
             this.#accumulator -= this.fixedStep;
             steps++;
         }
-        // Drop time the step budget could not absorb instead of spiralling.
-        if (this.#accumulator > this.fixedStep)
+        // Drop time the step budget could not absorb instead of spiralling, and count it; a step's worth short by a
+        // rounding error of the sums is counted as a step.
+        if (this.#accumulator > this.fixedStep) {
+            this.#droppedSeconds += this.#accumulator;
+            this.#droppedSteps += Math.floor((this.#accumulator + 1e-9) / this.fixedStep);
             this.#accumulator = 0;
-        if (steps > 0)
+        }
+        if (this.#interpolate)
+            this.placeNodes();
+        else if (steps > 0)
             this.syncNodes();
         return steps;
+    }
+    /** Keeps the pose each body that can move has at the start of a step, for its node to be blended from. */
+    keepPoses() {
+        for (const body of this.#sorted) {
+            const previous = previousPoses.get(body);
+            previous.position.set(body.position);
+            previous.quaternion.set(body.quaternion);
+        }
+    }
+    /**
+     * Places each node between its body's pose at the start of the last step and its pose now, by the share of a step
+     * left over: positions in a line, orientations along the shorter arc.
+     */
+    placeNodes() {
+        const share = Math.min(this.#accumulator / this.fixedStep, 1);
+        for (const body of this.#bodies) {
+            const node = body.node;
+            if (!node || body.type === 'static')
+                continue;
+            const previous = previousPoses.get(body), from = previous.position, p = body.position, at = node.position, turn = node.quaternion;
+            at[0] = from[0] + (p[0] - from[0]) * share;
+            at[1] = from[1] + (p[1] - from[1]) * share;
+            at[2] = from[2] + (p[2] - from[2]) * share;
+            quatSlerp(turn, previous.quaternion, body.quaternion, share);
+            const size = Math.sqrt(turn[0] * turn[0] + turn[1] * turn[1] + turn[2] * turn[2] + turn[3] * turn[3]) || 1;
+            turn[0] /= size;
+            turn[1] /= size;
+            turn[2] /= size;
+            turn[3] /= size;
+            node.markTransformDirty();
+        }
     }
     syncNodes() {
         for (const body of this.#bodies) {
@@ -2761,7 +2847,10 @@ export class CharacterController3D {
         requireFinite3D(dx + dy + dz, 'displacement');
         // Split long moves so one step never exceeds the radius and tunnels through thin walls.
         const distance = Math.sqrt(dx * dx + dy * dy + dz * dz), steps = Math.min(Math.max(Math.ceil(distance / (this.radius * 0.9)), 1), 32);
-        const p = this.position, probe = this.#probe, walkable = Math.cos(this.slopeLimit);
+        const p = this.position, probe = this.#probe, walkable = Math.cos(this.slopeLimit), 
+        // A lift grows as one over the normal's height, so a nearly vertical surface (within about 6 degrees, which
+        // only a slope limit that steep admits) is pushed out along its normal like a wall.
+        stand = Math.max(walkable, 0.1);
         this.isGrounded = false;
         this.groundBody = undefined;
         this.hitCeiling = false;
@@ -2791,10 +2880,18 @@ export class CharacterController3D {
                 });
                 if (!hit.body)
                     break;
-                const push = hit.depth + this.skin;
-                p[0] -= hit.nx * push;
-                p[1] -= hit.ny * push;
-                p[2] -= hit.nz * push;
+                const push = hit.depth + this.skin, up = -hit.ny;
+                if (up >= stand) {
+                    // Walkable ground lifts the capsule straight up by what clears the contact along its normal. A push
+                    // along a tilted normal would also move it sideways, so pressing down on a slope would creep downhill.
+                    p[1] += push / up;
+                }
+                else {
+                    // Walls, ceilings and slopes too steep to stand on push out along the normal, so the capsule slides.
+                    p[0] -= hit.nx * push;
+                    p[1] -= hit.ny * push;
+                    p[2] -= hit.nz * push;
+                }
                 this.onContact?.(hit.body, hit.nx, hit.ny, hit.nz, hit.depth);
                 if (hit.ny > 0.7)
                     this.hitCeiling = true;

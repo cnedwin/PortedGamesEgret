@@ -7,7 +7,10 @@ import { colorFromHex } from './math3D.js';
 export function createCustomShader3D(input) {
     if (!input || typeof input.key !== 'string' || input.key.length === 0 || /[\s|/]/.test(input.key))
         throw new World3DError('WORLD3D_INPUT_INVALID', 'shader key');
-    if (input.glsl === undefined &&
+    if (input.msl === undefined &&
+        input.mslVertex === undefined &&
+        input.mslNormal === undefined &&
+        input.glsl === undefined &&
         input.wgsl === undefined &&
         input.glslVertex === undefined &&
         input.wgslVertex === undefined &&
@@ -20,6 +23,9 @@ export function createCustomShader3D(input) {
     return Object.freeze({
         key: input.key,
         ...(input.glsl === undefined ? {} : { glsl: input.glsl }),
+        ...(input.msl === undefined ? {} : { msl: input.msl }),
+        ...(input.mslVertex === undefined ? {} : { mslVertex: input.mslVertex }),
+        ...(input.mslNormal === undefined ? {} : { mslNormal: input.mslNormal }),
         ...(input.wgsl === undefined ? {} : { wgsl: input.wgsl }),
         ...(input.glslVertex === undefined ? {} : { glslVertex: input.glslVertex }),
         ...(input.wgslVertex === undefined ? {} : { wgslVertex: input.wgslVertex }),
@@ -63,6 +69,11 @@ export class Material3D extends Resource3D {
     /** Multiply the base color by the geometry's `color` attribute. */
     vertexColors = false;
     fog = true;
+    /**
+     * false leaves the renderer's tone curve out. While post-processing is on, such a draw is made after the chain,
+     * over the finished picture, so bloom and grading leave it alone too; an opaque or cutout one without a depth test,
+     * like an underlay screen layer, stays in the scene beneath what follows it and passes through the chain.
+     */
     toneMapped = true;
     visible = true;
     emissive = new Float32Array([0, 0, 0]);

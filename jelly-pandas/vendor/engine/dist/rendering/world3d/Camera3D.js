@@ -3,7 +3,7 @@
 // that looks down its local negative Z axis.
 import { World3DError, requireFinite3D, requirePositive3D } from './core3D.js';
 import { frustumFromMatrix, mat4Invert, mat4Multiply, mat4Orthographic, mat4Perspective, vec3Normalize, vec3Sub, vec3TransformMat4 } from './math3D.js';
-import { Object3D } from './Object3D.js';
+import { Object3D, cloneSubtree3D } from './Object3D.js';
 /** A camera: its projection, and calls that turn screen points into rays and world points into screen points. */
 export class Camera3D extends Object3D {
     projectionKind;
@@ -16,6 +16,12 @@ export class Camera3D extends Object3D {
     zoom = 1;
     /** Objects render when (object.layers & camera.layerMask) is non-zero. */
     layerMask = 0xffffffff;
+    /**
+     * Whether drawing through this camera chooses the level each `Lod3D` shows, writing the levels' `visible` and the
+     * group's `currentLevel`. True by default. Set it false on a minimap or another second view: that view still draws
+     * the level that suits its own distance, and leaves the choice of the main camera in place. Reflections never choose.
+     */
+    choosesLevels = true;
     /**
      * A complete projection matrix (OpenGL clip conventions, column-major) used
      * instead of the one derived from fov, aspect, near and far: for off-center
@@ -90,12 +96,14 @@ export class Camera3D extends Object3D {
         return vec3TransformMat4(out, point, this.viewProjectionMatrix);
     }
     clone(recursive = true) {
-        const copy = new Camera3D(this.projectionKind);
-        copy.copyFrom(this);
-        if (recursive)
-            for (const child of this.children)
-                copy.addChild(child.clone(true));
-        return copy;
+        return cloneSubtree3D(() => {
+            const copy = new Camera3D(this.projectionKind);
+            copy.copyFrom(this);
+            if (recursive)
+                for (const child of this.children)
+                    copy.addChild(child.clone(true));
+            return copy;
+        });
     }
     copyFrom(source) {
         super.copyFrom(source);
@@ -106,6 +114,7 @@ export class Camera3D extends Object3D {
         this.far = source.far;
         this.zoom = source.zoom;
         this.layerMask = source.layerMask;
+        this.choosesLevels = source.choosesLevels;
         this.customProjection = source.customProjection === undefined ? undefined : Array.from(source.customProjection);
     }
 }

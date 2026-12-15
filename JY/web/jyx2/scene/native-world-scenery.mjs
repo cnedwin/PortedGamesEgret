@@ -1,95 +1,105 @@
-import {
-  InstancedMesh3D, Mesh3D, Object3D, colorFromHex, computeObjectBounds3D, createCustomShader3D,
-  mat4Compose, mat4Multiply, quatFromAxisAngle,
-} from '@egret/engine/world3d';
+import { createCustomShader3D } from '@egret/engine/world3d';
+import { createRiverLod } from './river-lod.mjs';
+import { fringeMeadows, seatPeaks } from './dream-landscape.mjs';
+import { releaseBatch } from './dream-craft.mjs';
 import { createWorldPlacements } from './world-placement.mjs';
 import { worldHaze } from './world-map-data.mjs';
 import { plantWindVertex } from './native-plant-wind.mjs';
+import { mounts } from './river-mounts.mjs';
+import { createTownMesh } from './river-towns.mjs';
+import { createWildMesh } from './river-wilds.mjs';
+import { createMooredMesh } from './native-world-ship.mjs';
+import { dressRoads } from './river-meadows.mjs';
 
 const motion = {
-  'tree-broad': [.105, .027], 'tree-tall': [.082, .020], 'tree-slim': [.112, .034],
-  'snow-pine': [.072, .016], palm: [.135, .045], bare: [.062, .012], brush: [.195, .038],
-  reeds: [.225, .044], 'flowers-yellow': [.173, .035], 'flowers-red': [.173, .035],
+  'tree-broad': [.085, .022], 'tree-tall': [.068, .016], 'tree-slim': [.10, .031],
+  'snow-pine': [.055, .012], palm: [.125, .042], bare: [.046, .011], brush: [.19, .04],
+  reeds: [.22, .043], 'flowers-yellow': [.153, .036], 'flowers-red': [.17, .034],
 };
-const up = [0, 1, 0];
-const sceneFragment = worldHaze + `
+// The third and fourth vectors share the terrain's haze parameters. The
+// final component carries the feet of the moving hero. Only occluders
+// between the hero and the lens receive a softly stippled cutout.
+const sceneFragment=worldHaze+`
 vec4 customFragment(vec4 lit, vec3 world, vec3 normal, vec2 uv) {
-  return vec4(landscape(lit.rgb, world), lit.a);
+  vec2 delta = world.xz - uCustom[2].xy;
+  float front = dot(delta,vec2(.566,.824));
+  if (front > .04 && front < 9.0) {
+    float side = dot(delta,vec2(.824,-.566));
+    float rise = world.y - uCustom[3].w - front * uCustom[1].w;
+    vec2 outside = vec2(side, rise-clamp(rise,.46,2.04));
+    float d2=dot(outside,outside);
+    if (d2 < 1.0) {
+      float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+      if(noise>smoothstep(.29,.97,d2))discard;
+    }
+  }
+  // Fold warm highlights and cool shadow into the original vertex palette.
+  float height = uCustom[1].x;
+  // Rake the canopy from behind. Break up the flat colour of sunlit
+  // leaves without another material, texture or shadow map.
+  if (uCustom[0].w>0.0) {
+    float glint=dot(normal,vec3(-.30,.71,-.635));
+    float edge=1.-abs(dot(normal,normalize(uCameraPosition.xyz-world)));
+    lit.rgb+=vec3(.175,.11,.027)*max(0.,glint)*edge*edge;
+  }
+  float flank = clamp(dot(normal,vec3(-.54,.74,-.39)),0.,1.);
+  if (height < 0.) {
+    float fold=sin(dot(world,vec3(7.6,1.7,-3.8))+.47*cos(world.z*7.3+world.x));
+    float veins=sin(dot(world,vec3(11.7,-2.15,7.67))+1.51*fold);
+    lit.rgb*=.95+.065*fold+.026*veins;
+  }
+  lit.rgb*=mix(vec3(.81,.93,1.06),vec3(1.12,1.025,.89),flank);
+  return vec4(landscape(lit.rgb,world),lit.a);
 }`;
 
-
-export function createNativeWorldScenery(world, data, library) {
-  const templates = new Map(library.children.map(child => [child.name, child]));
-  const meshes = new Map();
-  const dimensions = new Map();
-  const variants = new Map();
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  library.updateWorldMatrices();
-  for (const [name, template] of templates) {
-    const children = [];
-    template.traverse(node => { if (node instanceof Mesh3D) children.push(node); });
-    if (!children.length) continue;
-    const [a, b, c, d, e, f] = computeObjectBounds3D(template);
-    dimensions.set(name, { x: d - a, y: e - b, z: f - c });
-    meshes.set(name, children);
-  }
-  const place = createWorldPlacements(world, data, dimensions);
-
-  function materialFor(material, name) {
-    const wind = motion[name] && dimensions.get(name).y > 0;
-    if (!variants.has(material)) variants.set(material, new Map());
-    const options = variants.get(material);
-    if (!options.has(name)) {
-      const copy = material.clone(), height = dimensions.get(name).y;
-      copy.shader = createCustomShader3D(wind
-        ? { key: 'kys-world-wind', glslVertex: plantWindVertex, glsl: sceneFragment,
-          uniforms: [0, ...motion[name], 1 / height, height, Number(!reducedMotion.matches)] }
-        : { key: 'kys-world-haze', glsl: sceneFragment });
-      copy.touch();
-      options.set(name, copy);
+export function buildSceneryKit() {
+  const templates=new Map(), dimensions=new Map();
+  const dispose=()=>{for(const mesh of templates.values())releaseBatch(mesh);templates.clear();};
+  try {
+    for(const [name,box] of Object.entries(mounts)){
+      const mesh=createTownMesh(name,box)??createWildMesh(name,box)??createMooredMesh(name,box);
+      if(!mesh)throw Error('Missing landscape geometry: '+name);
+      mesh.pickable=false;
+      templates.set(name,mesh);
+      const [a,b,c,d,e,f]=box;
+      const height=e-b;
+      dimensions.set(name,{x:d-a,y:height,z:f-c});
+      const wind=motion[name];
+      const material=mesh.material;
+      material.shader=createCustomShader3D(wind
+        ? {key:'river-wind',glslVertex:plantWindVertex,glsl:sceneFragment,uniforms:[0,...wind,1/height,height,1,b]}
+        : {key:'river-wall',glsl:sceneFragment,uniforms:[0,0,0,0,name==='mountain'?-height:height]});
+      material.touch();
     }
-    return options.get(name);
+    return {templates,dimensions,dispose};
+  }catch(error){dispose();throw error;}
+}
+
+export function createNativeWorldScenery(world,data) {
+  const kit=buildSceneryKit();
+  const {templates,dimensions}=kit;
+  const lod=createRiverLod(templates);
+  const place=createWorldPlacements(world,data,dimensions);
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  function chunk(left,top,right,bottom) {
+    const placements=place(left,top,right,bottom);
+    fringeMeadows(placements,data,world);
+    dressRoads(placements,world,data,left,top,right,bottom);
+    seatPeaks(placements.get('mountain'),dimensions.get('mountain'),data.heightAt);
+    return lod.chunk(placements);
   }
 
-  function chunk(left, top, right, bottom) {
-    const root = new Object3D();
-    const matrix = new Float32Array(16), transform = new Float32Array(16);
-    const yaw = new Float32Array(4), tint = new Float32Array(3);
-    let instances = 0, windInstances = 0, buildings = 0;
-    for (const [name, entries] of place(left, top, right, bottom)) {
-      for (const { geometry, material, matrixWorld } of meshes.get(name)) {
-        const materials = Array.isArray(material) ? material.map(entry => materialFor(entry, name)) : materialFor(material, name);
-        const mesh = new InstancedMesh3D(geometry, materials, entries.length);
-        mesh.name = name;
-        mesh.castShadow = name !== 'terrace' && name !== 'pond';
-        entries.forEach(({ x, y, floor, size, angle, color }, i) => {
-          quatFromAxisAngle(yaw, up, angle);
-          mat4Compose(matrix, [x, floor, y], yaw, typeof size === 'number' ? [size, size, size] : size);
-          mat4Multiply(transform, matrix, matrixWorld);
-          mesh.setMatrixAt(i, transform);
-          colorFromHex(tint, color);
-          mesh.setColorAt(i, tint[0], tint[1], tint[2]);
-        });
-        root.addChild(mesh);
-      }
-      instances += entries.length;
-      if (motion[name]) windInstances += entries.length;
-      if (['house', 'house-red', 'house-white', 'pavilion', 'fence', 'gate', 'terrace'].includes(name)) buildings += entries.length;
-    }
-    return { root, instances, windInstances, buildings };
-  }
-
-  return { chunk, templates, get windEnabled() { return !reducedMotion.matches; },
-    tick(time, haze) {
-      const enabled = Number(!reducedMotion.matches);
-      for (const options of variants.values()) for (const material of options.values()) {
-        material.shader.uniforms[0] = time;
-        material.shader.uniforms[5] = enabled;
-        material.shader.uniforms.set(haze, 8);
+  return {
+    chunk,templates,prepare:lod.prepare,get windEnabled(){return !reducedMotion.matches;},
+    tick(time,haze,foot,camera){
+      const enabled=Number(!reducedMotion.matches);
+      const p=camera.position;
+      const slope=(p[1]-foot-1.05)/Math.max(1,Math.hypot(p[0]-haze[0],p[2]-haze[1]));
+      for(const {material} of templates.values()){
+        const u=material.shader.uniforms;
+        u[0]=time;u[5]=enabled;u[7]=slope;u.set(haze,8);u[15]=foot;
       }
     },
-    dispose() {
-      for (const options of variants.values()) for (const material of options.values()) material.dispose();
-    },
+    dispose(){lod.dispose();kit.dispose();},
   };
 }

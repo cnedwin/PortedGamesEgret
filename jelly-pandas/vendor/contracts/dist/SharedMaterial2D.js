@@ -156,9 +156,11 @@ export function createSharedMaterial2D(input) {
     // Smaller copies are blended, so they need the linear filter that blends the texels of each.
     if (mipmapFilter === 'linear' && selectedFilter !== 'linear')
         throw new TypeFault('Shared material option is unsupported');
+    // A region repeats with the period of its untrimmed size, its trimmed margins transparent in every tile; it does
+    // not mirror.
     if (minFilter !== selectedFilter ||
         magFilter !== selectedFilter ||
-        (samplingDomain === 'region' && (addressU !== 'clamp-to-edge' || addressV !== 'clamp-to-edge')) ||
+        (samplingDomain === 'region' && (addressU === 'mirror-repeat' || addressV === 'mirror-repeat')) ||
         (samplingDomain === 'page' && regionIsolation !== 'bounded')) {
         throw new TypeFault('Shared material option is unsupported');
     }

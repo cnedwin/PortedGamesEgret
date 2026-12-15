@@ -78,6 +78,7 @@ export function snapshotTextRasterRequest(input, invocation) {
     let text, fontFamily, fontSize, fontWeight;
     let fontStyle, lineHeight, locale, direction;
     let density, fillColor, strokeWidth, strokeColor;
+    let shadow;
     try {
         text = input.text;
         fontFamily = input.fontFamily;
@@ -93,6 +94,21 @@ export function snapshotTextRasterRequest(input, invocation) {
             strokeWidth = input.strokeWidth;
         if ('strokeColor' in input)
             strokeColor = input.strokeColor;
+        if ('shadow' in input) {
+            // Each field of the shadow is read once, here, like the fields of the request.
+            const value = input.shadow;
+            if (value !== undefined) {
+                const record = typeof value === 'object' && value !== null ? value : undefined;
+                shadow = {
+                    record: record !== undefined,
+                    color: record?.color,
+                    alpha: record?.alpha,
+                    offsetX: record?.offsetX,
+                    offsetY: record?.offsetY,
+                    blur: record?.blur
+                };
+            }
+        }
     }
     catch (cause) {
         throw createTextValueFailure(invocation, 'TEXT_REQUEST_INVALID', cause);
@@ -113,7 +129,8 @@ export function snapshotTextRasterRequest(input, invocation) {
             density,
             fillColor,
             strokeWidth,
-            strokeColor
+            strokeColor,
+            shadow
         }
     ]);
     return value;
@@ -154,6 +171,26 @@ function numeric(value, min, max, integer, label, invocation) {
     }
     return value === 0 ? 0 : value;
 }
+/** A shadow with its defaults; undefined for one of alpha 0, which draws nothing and keys nothing. */
+function textShadow(fields, invocation) {
+    if (!fields.record)
+        invalid(invocation, 'Text shadow must be a record');
+    const color = numeric(fields.color, 0, 0xffffff, true, 'Shadow color', invocation);
+    const alpha = fields.alpha === undefined ? 1 : numeric(fields.alpha, 0, 1, false, 'Shadow alpha', invocation);
+    const offsetX = fields.offsetX === undefined ? 0 : numeric(fields.offsetX, -512, 512, false, 'Shadow offset', invocation);
+    const offsetY = fields.offsetY === undefined ? 0 : numeric(fields.offsetY, -512, 512, false, 'Shadow offset', invocation);
+    const blur = fields.blur === undefined ? 0 : numeric(fields.blur, 0, 128, false, 'Shadow blur', invocation);
+    return alpha === 0 ? undefined : freeze({ color, alpha, offsetX, offsetY, blur });
+}
+function sameShadow(a, b) {
+    if (a === undefined || b === undefined)
+        return a === b;
+    return (a.color === b.color &&
+        a.alpha === b.alpha &&
+        a.offsetX === b.offsetX &&
+        a.offsetY === b.offsetY &&
+        a.blur === b.blur);
+}
 function sourceLineCount(text, invocation) {
     let count = 1;
     for (let i = 0; i < text.length; i++) {
@@ -169,7 +206,7 @@ function sourceLineCount(text, invocation) {
     return count;
 }
 /** No source-line array, serialized key or resource identity is created here. */
-export function summarizeTextRasterRequest(snapshot, providerIdentity, fontGeneration, invocation, supportsStroke = false) {
+export function summarizeTextRasterRequest(snapshot, providerIdentity, fontGeneration, invocation, supportsStroke = false, supportsShadow = false) {
     openInvocation(invocation);
     const fields = apply(weakGet, snapshots, [snapshot]);
     if (fields === undefined)
@@ -206,7 +243,14 @@ export function summarizeTextRasterRequest(snapshot, providerIdentity, fontGener
     const strokeColor = fields.strokeColor === undefined ? 0 : numeric(fields.strokeColor, 0, 0xffffff, true, 'Stroke color', invocation);
     if (strokeWidth > 0 && !supportsStroke)
         invalid(invocation, 'Provider does not support text outlines');
-    const metadataBytes = 512 + 2 * (text.length + fontFamily.length + locale.length + providerIdentity.length) + 128 * lineCount;
+    const shadow = fields.shadow === undefined ? undefined : textShadow(fields.shadow, invocation);
+    if (shadow !== undefined && !supportsShadow)
+        invalid(invocation, 'Provider does not support text shadows');
+    // A shadow is five more numbers to keep and compare.
+    const metadataBytes = 512 +
+        2 * (text.length + fontFamily.length + locale.length + providerIdentity.length) +
+        128 * lineCount +
+        (shadow === undefined ? 0 : 64);
     const data = {
         text,
         fontFamily,
@@ -219,6 +263,7 @@ export function summarizeTextRasterRequest(snapshot, providerIdentity, fontGener
         density,
         fillColor,
         ...(strokeWidth > 0 ? { strokeWidth, strokeColor } : {}),
+        ...(shadow === undefined ? {} : { shadow }),
         providerIdentity,
         fontGeneration,
         lineCount,
@@ -246,7 +291,8 @@ export function createTextFieldRequestInput(summary, invocation) {
         direction: data.direction,
         density: data.density,
         fillColor: data.fillColor,
-        ...(data.strokeWidth === undefined ? {} : { strokeWidth: data.strokeWidth, strokeColor: data.strokeColor })
+        ...(data.strokeWidth === undefined ? {} : { strokeWidth: data.strokeWidth, strokeColor: data.strokeColor }),
+        ...(data.shadow === undefined ? {} : { shadow: data.shadow })
     });
 }
 /** Call only after the cache commits the summary's exact generation metadata charge. */
@@ -282,6 +328,7 @@ export function createOwnedTextRasterRequest(summary, invocation) {
         density: data.density,
         fillColor: data.fillColor,
         ...(data.strokeWidth === undefined ? {} : { strokeWidth: data.strokeWidth, strokeColor: data.strokeColor }),
+        ...(data.shadow === undefined ? {} : { shadow: data.shadow }),
         profile: 'canvas-explicit-lines-v1',
         providerIdentity: data.providerIdentity,
         fontGeneration: data.fontGeneration,
@@ -324,5 +371,6 @@ export function matchesTextRasterRequestSummary(request, summary, providerIdenti
         current.density === candidate.density &&
         current.fillColor === candidate.fillColor &&
         current.strokeWidth === candidate.strokeWidth &&
-        current.strokeColor === candidate.strokeColor);
+        current.strokeColor === candidate.strokeColor &&
+        sameShadow(current.shadow, candidate.shadow));
 }

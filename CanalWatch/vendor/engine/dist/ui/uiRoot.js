@@ -4,12 +4,14 @@ import { EgretError, DisplayObject } from '@egret/runtime';
 import { captureUiLayout, planUiLayout, createUiDisplayOperations } from '@egret/runtime/ui';
 import { requireUiEngine } from '../internal/uiFactoryState.js';
 import { registerUiRoot } from '../internal/uiRootState.js';
-import { captureSource, captureReveal } from './virtualList.js';
+import { captureSource } from './virtualList.js';
 import { createUiKeyboardFocus } from './keyboardFocus.js';
 import { captureUiTree } from './leafContent.js';
 import { withoutSources, preparationError, fail, failBusy, next, number, viewport, origin } from './uiRootModel.js';
 import { createUiRootBindings } from './uiRootBindings.js';
 import { createUiRootPreparation } from './uiRootPreparation.js';
+import { createUiRootCommit } from './uiRootCommit.js';
+import { createUiRootList } from './uiRootList.js';
 const freeze = Object.freeze;
 /** One owned transaction domain over the genuine display and input authorities. */
 export function createUiRoot(options) {
@@ -289,6 +291,55 @@ export function createUiRoot(options) {
         makeBinding,
         makeLeafBinding
     });
+    // The commit of a prepared revision, made in its own module; it reads the root's state when it needs it.
+    const commitPreparation = createUiRootCommit({
+        port,
+        display,
+        keyboard,
+        tokens,
+        candidates,
+        candidateEntries,
+        closed: () => closed,
+        busy: () => busy,
+        committing: () => committing,
+        setCommitting: value => {
+            committing = value;
+        },
+        desired: () => desired,
+        committed: () => committed,
+        inputGeneration: () => inputGeneration,
+        layerGeneration: () => layerGeneration,
+        leafBindings: () => leafBindings,
+        clearCandidate,
+        result,
+        publish,
+        sync,
+        retire,
+        retireLeaf
+    });
+    // A committed candidate becomes the root's state: its rows, shells, bindings, layout and snapshot, at the revision
+    // that was wanted, with nothing waiting. Nothing here calls a callback.
+    function publish(c) {
+        pool = c.nextPool;
+        bindings = c.bindings;
+        shells = c.shells;
+        fills = c.fillScopes;
+        leafBindings = c.preparedWindow.leafBindings;
+        committed = desired;
+        committedTree = tree;
+        committedIndex = c.preparedWindow.index;
+        committedSource = c.preparedWindow.source;
+        plan = c.preparedWindow.plan;
+        snapshot = c.snapshot;
+        committedTheme = c.preparedWindow.theme;
+        paintCommitted = c.preparedWindow.paintOnly;
+        paintThemeOnly = false;
+        preparedWindow = undefined;
+        explicitScroll = undefined;
+        revealIntent = undefined;
+        heightUpdates.clear();
+        dirty.clear();
+    }
     function token(status, candidate) {
         const result = freeze({
             status,
@@ -369,104 +420,35 @@ export function createUiRoot(options) {
             });
         });
     }
-    const handle = freeze({
-        setSource(value) {
-            admit('source', () => {
-                const revision = desired;
-                const captured = captureSource(value);
-                keyboard?.validate(captured.byKey.keys());
-                check(revision);
-                if (source?.identity === value && source.revision === captured.revision) {
-                    if (source.bind !== captured.bind ||
-                        source.unbind !== captured.unbind ||
-                        source.records.length !== captured.records.length ||
-                        source.records.some((r, i) => {
-                            const other = captured.records[i];
-                            return (r.key !== other.key ||
-                                r.contentVersion !== other.contentVersion ||
-                                r.estimatedHeight !== other.estimatedHeight ||
-                                r.value !== other.value);
-                        }))
-                        fail('UI_SOURCE_REVISION');
-                    return;
-                }
-                if (source !== undefined && captured.revision <= source.revision)
-                    fail('UI_SOURCE_REVISION');
-                for (const key of retentions.keys())
-                    if (!captured.byKey.has(key) ||
-                        (bindingLocked(key) && captured.byKey.get(key)?.contentVersion !== bindings.get(key)?.version))
-                        fail('UI_ROW_RETAINED');
-                source = captured;
-                revealIntent = undefined;
-                change();
-            });
+    // The handle of the root's virtual list, made in its own module; it reads and sets the list's state through the root.
+    const handle = createUiRootList({
+        target: listWrapper,
+        keyboard,
+        retentions,
+        heightUpdates,
+        bindingLocked,
+        desired: () => desired,
+        committed: () => committed,
+        snapshot: () => snapshot,
+        bindings: () => bindings,
+        source: () => source,
+        setListSource: value => {
+            source = value;
         },
-        reveal(key, options) {
-            admit('reveal', () => {
-                const revision = desired, intent = captureReveal(key, options);
-                check(revision);
-                if (intent !== undefined && !source?.byKey.has(intent.key))
-                    fail('UI_UNKNOWN_KEY');
-                if (intent === undefined && revealIntent === undefined)
-                    return;
-                revealIntent = intent;
-                // Cancelling restores ordinary committed-anchor preservation, never a staged offset.
-                explicitScroll = undefined;
-                change();
-            });
+        revealIntent: () => revealIntent,
+        setRevealIntent: value => {
+            revealIntent = value;
         },
-        setScrollOffset(value) {
-            admit('scroll', () => {
-                const scroll = number(value, -Number.MAX_VALUE, Number.MAX_VALUE);
-                // A scroll to where the list is changes nothing while nothing else waits. After a new source in the same turn it is not
-                // nothing: the list would follow its anchor to another offset, and this says where it is to be instead.
-                if (revealIntent === undefined &&
-                    (explicitScroll === scroll ||
-                        (explicitScroll === undefined && snapshot.scrollOffset === scroll && desired === committed)))
-                    return;
-                revealIntent = undefined;
-                explicitScroll = scroll;
-                change();
-            });
+        explicitScroll: () => explicitScroll,
+        setExplicitScroll: value => {
+            explicitScroll = value;
         },
-        updateHeights(values) {
-            admit('heights', () => {
-                const revision = desired, seen = new Set(), accepted = [];
-                for (const v of values) {
-                    const key = v.key, height = number(v.height, 1, 1048576), contentVersion = v.contentVersion;
-                    if (seen.has(key) || !source?.byKey.has(key))
-                        fail('UI_VALUE_INVALID');
-                    seen.add(key);
-                    if (source.byKey.get(key).contentVersion === contentVersion)
-                        accepted.push({
-                            key,
-                            height,
-                            contentVersion
-                        });
-                }
-                check(revision);
-                if (accepted.length === 0)
-                    return;
-                for (const v of accepted)
-                    heightUpdates.set(v.key, v);
-                change();
-            });
-        },
-        focus(key, options) {
-            open();
-            if (keyboard === undefined)
-                fail('UI_KEYBOARD_UNAVAILABLE');
-            keyboard.focus(key, options);
-        },
-        getFocus() {
-            return keyboard?.getFocus() ?? freeze({ key: undefined, focusVisible: false });
-        },
-        retain(key, reason) {
-            return retainRow(key, reason);
-        },
-        snapshot() {
-            return api.snapshot();
-        }
+        admit,
+        open,
+        check,
+        change,
+        retainRow,
+        currentSnapshot: () => api.snapshot()
     });
     const api = {
         id,
@@ -690,136 +672,7 @@ export function createUiRoot(options) {
             }
         },
         commit(preparation) {
-            const entry = tokens.get(preparation);
-            if (entry === undefined || entry.used)
-                fail('UI_PREPARATION_INVALID');
-            if (preparation.status === 'pending')
-                fail('UI_NOT_READY');
-            if (closed) {
-                entry.used = true;
-                if (entry.candidate !== undefined)
-                    clearCandidate(entry.candidate);
-                return result('closed', []);
-            }
-            port.assertIdle();
-            if (busy || committing)
-                failBusy(busy);
-            display.assertStage();
-            if (entry.retired === true ||
-                (entry.candidate !== undefined && !candidates.has(entry.candidate)) ||
-                preparation.desiredRevision !== desired ||
-                preparation.baseCommittedRevision !== committed ||
-                (entry.candidate !== undefined &&
-                    (entry.candidate.inputGeneration !== inputGeneration || entry.candidate.layerGeneration !== layerGeneration))) {
-                entry.used = true;
-                if (entry.candidate !== undefined)
-                    clearCandidate(entry.candidate);
-                return result('stale', []);
-            }
-            if (preparation.status === 'unchanged') {
-                entry.used = true;
-                return result('unchanged', []);
-            }
-            const c = entry.candidate;
-            committing = true;
-            const errors = [];
-            // All child arrays, pool membership, retire lists and the snapshot already exist.
-            // Runtime publication and index/reference assignment contain no user callbacks.
-            try {
-                const keyboardRows = c.rows.map(row => ({
-                    key: row.key,
-                    content: c.bindings.get(row.key).content,
-                    visible: row.visible
-                }));
-                const freshLeaves = [...c.preparedWindow.leafBindings.values()].filter(leaf => leafBindings.get(leaf.id) !== leaf);
-                const restoreFocus = keyboard?.before(keyboardRows);
-                // Cancellation callbacks may change or close the UI. Never publish their obsolete proposal.
-                if (closed || desired !== preparation.desiredRevision || committed !== preparation.baseCommittedRevision) {
-                    entry.used = true;
-                    clearCandidate(c, errors);
-                    return result(closed ? 'closed' : 'stale', errors);
-                }
-                display.commit(c.displayToken);
-                c.indexJournal?.apply();
-                candidates.delete(c);
-                candidateEntries.delete(c);
-                delete entry.candidate;
-                entry.used = true;
-                pool = c.nextPool;
-                bindings = c.bindings;
-                shells = c.shells;
-                fills = c.fillScopes;
-                leafBindings = c.preparedWindow.leafBindings;
-                committed = desired;
-                committedTree = tree;
-                committedIndex = c.preparedWindow.index;
-                committedSource = c.preparedWindow.source;
-                plan = c.preparedWindow.plan;
-                snapshot = c.snapshot;
-                committedTheme = c.preparedWindow.theme;
-                paintCommitted = c.preparedWindow.paintOnly;
-                paintThemeOnly = false;
-                preparedWindow = undefined;
-                explicitScroll = undefined;
-                revealIntent = undefined;
-                heightUpdates.clear();
-                dirty.clear();
-                try {
-                    keyboard?.commit(keyboardRows, restoreFocus);
-                }
-                catch (cause) {
-                    errors.push(cause);
-                }
-                // Observers see the new complete revision before any old binding is retired.
-                sync(errors);
-                for (const leaf of c.retiringLeaves)
-                    retireLeaf(leaf, errors);
-                for (const item of c.retiring)
-                    retire(item.binding, item.reason, errors);
-                for (const s of c.discardedShells) {
-                    try {
-                        s.scope.dispose();
-                    }
-                    catch (e) {
-                        errors.push(e);
-                    }
-                }
-                for (const s of c.oldFills) {
-                    try {
-                        s.dispose();
-                    }
-                    catch (e) {
-                        errors.push(e);
-                    }
-                }
-                // These hooks are post-publication, so native keyboard targets are genuine attached descendants.
-                // Old registrations have already been retired; replacing a leaf can safely reuse their IDs.
-                for (const leaf of freshLeaves) {
-                    if (closed)
-                        break;
-                    const source = leaf.source;
-                    if (leaf.terminal || source?.onAttach === undefined)
-                        continue;
-                    try {
-                        source.onAttach.call(source.identity, freeze({
-                            theme: leaf.theme,
-                            scope: leaf.scope.scope,
-                            signal: leaf.scope.signal,
-                            width: leaf.width,
-                            density: leaf.density,
-                            content: leaf.content,
-                            committedRevision: committed
-                        }));
-                    }
-                    catch (cause) {
-                        errors.push(cause);
-                    }
-                }
-                return result('committed', errors);
-            }
-            finally {
-                committing = false;
-            }
+            return commitPreparation(preparation);
         },
         snapshot() {
             return freeze({

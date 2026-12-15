@@ -1,12 +1,18 @@
+import { loadDreamActor } from '../actors/dream-loader.mjs';
 import {
   InstancedMesh3D, Mesh3D, Object3D, Raycaster3D, RenderList3D, Scene3D,
   createAmbientLight3D, createCustomShader3D, createDirectionalLight3D, createGeometry3D, createPerspectiveCamera3D,
   mat4Compose, mat4Invert, mat4Multiply, vec3TransformDirection, vec3TransformMat4,
 } from '@egret/engine/world3d';
 import { createCustomPost3D, loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
+import { makeHorizon } from './dream-horizon.mjs';
 import { createWorldRenderer, phoneSceneRatio } from './world3d-renderer.mjs';
 import { cloneNativeSceneActor } from './native-scene-actor.mjs';
 import { readNativeSceneSpec } from './home.mjs';
+import { arrangeInnTables } from './dream-inn-seats.mjs';
+import { createResidence } from './dream-residence.mjs';
+import { createInterior } from './dream-interior.mjs';
+import { floorLight, interiorScale } from './dream-window-light.mjs';
 import { createRoomDetails } from './native-room-details.mjs';
 
 const actorsDirectory = '/jyx2/inn3d-actors/';
@@ -113,8 +119,8 @@ function configurePost(renderer, settings = {}) {
 // Fold contact shading into World3D's bloom composite at high phone densities.
 // Opposite taps cancel the slope of a flat floor. Ignore depth discontinuities
 // beyond a chair leg so foreground silhouettes don't leave dark haloes.
-function roomContacts() {
-  return createCustomPost3D({ key: 'jy-room-contacts', glsl: `
+function roomLight() {
+  return createCustomPost3D({ key: 'jianghu-room-light', glsl: `
 float recess(float center, vec2 uv, vec2 stepUV) {
   vec2 difference = center - vec2(sceneDepth(uv + stepUV), sceneDepth(uv - stepUV));
   vec2 reach = 1.0 - smoothstep(vec2(.28), vec2(.9), abs(difference));
@@ -123,8 +129,17 @@ float recess(float center, vec2 uv, vec2 stepUV) {
 vec3 customPost(vec3 color, vec2 uv) {
   float z = sceneDepth(uv);
   vec2 offset = uPostCustom[0].xy;
-  float corners = recess(z, uv, vec2(offset.x, 0.0)) + recess(z, uv, vec2(0.0, offset.y));
-  return color * (1.0 - .105 * corners);
+  if (offset.x > 0.) {
+    float corners = recess(z, uv, vec2(offset.x, 0.0)) + recess(z, uv, vec2(0.0, offset.y));
+    color *= 1.0 - .105 * corners;
+  }
+  // Shade the cutaway like an open veranda. Fade distant foliage into
+  // skylight, while preserving the contrast of the playable foreground.
+  float mist = smoothstep(13.,25.,z);
+  vec3 skylight = mix(vec3(.165,.277,.285),vec3(.67,.60,.411),uv.x*.42);
+  float shade = 1.-smoothstep(.016,.24,dot(color,vec3(.24,.68,.08)));
+  color += vec3(.009,.018,.021)*shade;
+  return mix(color,skylight,.38*mist);
 }` });
 }
 
@@ -211,7 +226,7 @@ export async function loadNativeSceneAssets(config, sceneSpec) {
   }, () => undefined);
   const requests = Promise.allSettled([
     spec.then(({ asset }) => loadGltfFromUrl3D(assetDirectory + asset)),
-    ...modelIds.map(id => loadGltfFromUrl3D(actorDirectory + id + '.glb')),
+    ...modelIds.map(id => loadDreamActor(actorDirectory + id + '.glb', loadGltfFromUrl3D)),
   ]);
   const [loaded, exitEffect] = await Promise.all([requests, exit]);
   const assets = loaded.filter(row => row.status === 'fulfilled').map(row => row.value);
@@ -242,23 +257,27 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
   canvas.dataset.asset = spec.asset;
   canvas.setAttribute('aria-hidden', 'true');
   const scene = new Scene3D();
+  let horizon;
   scene.background = linear([.55, .61, .62]);
   scene.addChild(environment.scene);
-  const room = sceneId === 70 || sceneId === 61;
-  let details;
+  const room = sceneId === 70 || sceneId === 61 || sceneId === 1;
+  let details, residence, furnishings, daylight;
+  const findSeat = arrangeInnTables(environment.scene,sceneId);
   const { ambientScale = .7, keyScale = 1.05, fillScale = .48 } = spec.lightBalance ?? {};
   // World3D's direct and ambient diffuse lighting is already normalized.
   const ambient = spec.ambient ?? {};
-  scene.addChild(createAmbientLight3D({ color: linear(room ? [.28, .346, .41] : ambient.sky ?? ambient.color ?? [.212, .227, .259]),
+  scene.addChild(createAmbientLight3D({ color: linear(room ? [.38, .448, .50] : ambient.sky ?? ambient.color ?? [.212, .227, .259]),
     intensity: (ambient.intensity ?? 1) * ambientScale }));
+  const windowFill = sceneId === 70 || sceneId === 1;
   for (const settings of spec.lights ?? []) {
     const castShadow = settings.castShadow ?? (typeof settings.shadows === 'boolean' ? settings.shadows : Boolean(settings.shadows?.type));
-    const light = scene.addChild(createDirectionalLight3D({ color: linear(room && !castShadow ? [.70, .825, 1] : settings.color),
-      intensity: settings.intensity * (castShadow ? keyScale : fillScale) * (room ? (castShadow ? 1.11 : 1.1) : 1), castShadow }));
+    const light = scene.addChild(createDirectionalLight3D({ color: linear(room ? (castShadow ? [1, .94, .825] : windowFill ? [.926, .957, 1] : [.79, .904, 1]) : settings.color),
+      intensity: settings.intensity * (castShadow ? keyScale : fillScale) * (room ? (castShadow ? 1.07 : windowFill ? 1.69 : 1.27) : 1), castShadow }));
     const focus = spec.lightFocus ?? [29, spec.groundY ?? 0, 32];
-    const direction = settings.direction ?? settings.towards;
+    const direction = windowFill ? (castShadow ? [-.746, .62, -.242] : [.38, .63, .67])
+      : settings.direction ?? settings.towards;
     light.setPosition(...focus.map((value, i) => value + direction[i] * 44)).lookAt(...focus);
-    if (light.castShadow) Object.assign(light.shadow, { extent: 36, near: .5, far: 105, bias: .0008, normalBias: .019, radius: 2.3 });
+    if (light.castShadow) Object.assign(light.shadow, { extent: 36, near: .5, far: 105, bias: .0008, normalBias: .019, radius: 2.75 });
   }
 
   const reference = spec.camera.steamReference;
@@ -279,9 +298,9 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     const surface = node.material;
     if (room && !Array.isArray(surface) && !painted.has(surface)) {
       painted.add(surface);
-      const tint = /Grass|Tree|Terrain/i.test(surface.name) ? [.66, .975, 1.09]
-        : /Ground|foundation/i.test(surface.name) ? [.79, .9, 1.05]
-        : /Wall_23/i.test(surface.name) ? [.92, .79, .62]
+      const tint = /Grass|Tree|Terrain/i.test(surface.name) ? [.55, 1.01, 1.31]
+        : /Ground|foundation/i.test(surface.name) ? [.98, 1.08, 1.05]
+        : /Wall_23/i.test(surface.name) ? [.83, .78, .70]
         : /Desk|Chair|Sark|Box|Guitai/i.test(surface.name) ? [1.22, .93, .67] : undefined;
       if (tint) for (let i = 0; i < 3; i++) surface.color[i] *= tint[i];
     }
@@ -335,7 +354,7 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
   }
 
   function updateActor(person, delta) {
-    const appearance = resolveActor?.(person, spec, groundHeight) ?? {};
+    const appearance = resolveActor?.(person, spec, groundHeight) ?? findSeat?.(person) ?? {};
     const role = appearance.role ?? person.role;
     let record = actors.get(person.key);
     if (record && record.role !== role) {
@@ -401,8 +420,8 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     const post = renderer.postProcess;
     if (post) {
       post.ssao = post.fxaa = !ratio;
-      post.custom = ratio ? (post.custom ?? roomContacts()) : undefined;
-      if (post.custom) post.custom.uniforms.set([4 / w, 4 / h]);
+      post.custom ??= roomLight();
+      post.custom.uniforms.set(ratio ? [4 / w, 4 / h] : [0, 0]);
       canvas.dataset.fxaa = String(post.fxaa);
       canvas.dataset.occlusion = ratio ? 'contacts' : 'ssao';
     }
@@ -454,11 +473,21 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
       updateActor(hero, delta);
     }
     for (const person of people) updateActor(person, delta);
+    if (daylight) {
+      const feet = hidden ? undefined : actors.get('hero')?.root.position;
+      daylight.uniforms[14] = feet?.[0] ?? -100;
+      daylight.uniforms[15] = feet?.[2] ?? -100;
+    }
     const fx = cameraFocus?.x ?? x, fy = cameraFocus?.y ?? y;
-    camera.setPosition(fx + offset[0], groundHeight(fx, fy) + lookHeight + offset[1], fy + offset[2]);
+    const distance = room ? interiorScale(sceneId, fx, fy, camera.aspect) : 1;
+    camera.setPosition(fx + offset[0]*distance, groundHeight(fx, fy) + lookHeight + offset[1]*distance,
+      fy + offset[2]*distance);
+    if (room && camera.aspect<1.17) horizon ??= makeHorizon(scene,true);
+    horizon?.place(camera,fx,fy);
     details?.align(camera);
     exitEffect?.update(elapsedMs, camera);
     wind?.update(elapsedMs);
+    residence?.update(elapsedMs, !wind?.enabled);
   }
 
   async function prepareFirstFrame(frame) {
@@ -550,9 +579,12 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
   function dispose() {
     if (disposed) return;
     disposed = true;
+    horizon?.dispose();
     renderer?.dispose();
     wind?.dispose();
     details?.dispose();
+    furnishings?.dispose();
+    residence?.dispose();
     interactiveProps?.dispose?.();
     for (const variants of tints.values()) for (const material of variants.values()) material.dispose();
     terrainExtension?.geometry.dispose();
@@ -565,7 +597,16 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     if (requireInstancing && !instances) throw Error(`Scene ${sceneId} glTF must include native GPU instances.`);
     renderer = createWorldRenderer({ canvas, shadowAtlasSize: 4096, toneMapping: 'none',
       onContextLost() { lost = true; }, onContextRestored() { lost = false; } });
-    details = createRoomDetails(scene, sceneId);
+    if (room) {
+      daylight = floorLight(sceneId);
+      for (const surface of painted) if (/^(Ground_02|Inn foundation)$/.test(surface.name) && !surface.shader) {
+        surface.shader = daylight;
+        surface.touch();
+      }
+    }
+    details = createRoomDetails(scene, sceneId, daylight);
+    residence = createResidence(scene, sceneId, daylight);
+    furnishings = createInterior(scene, sceneId, environment.scene);
     interactiveProps = prepareProps?.(environment, spec);
     canvas.dataset.interactiveProps = String(interactiveProps?.slots.length ?? 0);
     if (exitEffect) scene.addChild(exitEffect.node);
@@ -575,7 +616,7 @@ export async function createNativeSceneView(viewport, overlay, { width = 640, he
     wind = prepareWind(environment.scene);
     configurePost(renderer, spec.postEffects);
     if (room && renderer.postProcess) Object.assign(renderer.postProcess,
-      { contrast: 1.035, saturation: 1.04, vignette: .16, ssaoIntensity: .58 });
+      { contrast: 1.054, saturation: 1.045, vignette: .29, ssaoIntensity: .65 });
     canvas.dataset.vegetationMeshes = String(wind?.meshes ?? 0);
     canvas.dataset.vegetationInstances = String(wind?.instances ?? 0);
     canvas.dataset.bloom = String(Boolean(renderer.postProcess?.enabled && renderer.postProcess.bloom));

@@ -764,6 +764,10 @@ export function resolveShape(shape) {
 /** The most pixels a side of a mask's image has, and how many samples a pixel takes on each side. */
 export const SHAPE_MASK_LIMITS = Object.freeze({ maxEdge: 2048, samples: 4 });
 const keptMasks = new WeakMap();
+/** A disposed mask keeps no image, even while the application still holds the node. */
+export function forgetShapeMaskImage(mask) {
+    keptMasks.delete(mask);
+}
 /** How far an even change of size may go before the image is drawn again: an eighth of an octave either way. */
 const STRETCH = 2 ** (1 / 8);
 /**

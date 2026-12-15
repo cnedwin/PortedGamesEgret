@@ -1,0 +1,9 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { checkBundle } from '../tools/bundle-start.mjs';
+
+test('the browser launch matches its sources, version and pinned Egret copy', async () => {
+  const record = await checkBundle();
+  assert(record.inputs.includes('src/ui/host.mjs'));
+  assert(record.inputs.includes('test/bot.mjs'), 'The opt-in browser diagnostics remain available');
+});

@@ -102,6 +102,7 @@ async function startEngine(atlas) {
   const initial = planScreen({ box, design: STAGE, portrait: PORTRAIT, fit: 'expand' });
   const semantics = createUiSemantics({ maxNodes: 1024 }), bridge = bridgeUiSemantics(semantics);
   const game = await play({
+    fontFamily: 'Times New Roman, sans-serif',
     ...STAGE, portrait: PORTRAIT, fit: 'expand',
     pixelRatio: displayPixelRatio(initial.scale, window.devicePixelRatio, Math.min(box.width, box.height) < TABLET_SHORT_SIDE),
     parent: host, transparent: true, seed: app.seed, semantics: bridge, audio: typeof globalThis.AudioContext === 'function',

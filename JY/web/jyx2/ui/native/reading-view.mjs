@@ -1,7 +1,7 @@
 // Native reading controls shared by live messages and review lists. The caller
 // supplies every word and portrait; this module owns only presentation.
 import { Bitmap, Sprite } from '@egret/engine';
-import { palette as C, skin, displayFont, finishView, fitDecoration } from './theme.mjs';
+import { palette as C, skin, displayFont, finishView, fitDecoration, drawIcon } from './theme.mjs';
 
 export const readingLabels = language => (language === 'en' ? {
   dialogue:'Dialogue', continue:'Continue', history:'Review dialogue', skipRead:'Skip read dialogue',
@@ -16,14 +16,16 @@ export const column = (children, options = {}) => panel(children, {layout:'colum
 export const row = (children, options = {}) => panel(children, {layout:'row', gap:7, ...options});
 export const label = (name, text, options = {}) => ({type:'text', name, text, width:fill, height:28,
   align:'left', size:18, color:C.cream, ...options});
-export const button = (name, text, options = {}) => ({type:'button', name, text, width:fill,
-  height:48, size:17, fontFamily:displayFont, color:C.jade, textColor:C.cream, ...options});
+export const button = (name, text, options = {}) => panel([
+  label(name+'-caption',text,{anchor:'center',align:'center',height:26,size:options.size??17,
+    fontFamily:displayFont,color:C.ink,bold:true,semantic:false})
+],{name,role:'button',label:text,width:options.width??fill,height:52});
 export const scrollBody = name => column([], {name, scroll:'vertical', height:fill, gap:12, padding:0});
 
 export function readingDescription(heading, build, options = {}) {
   const profiles={root:{portrait:false,tablet:false}, portrait:{portrait:true,tablet:false},
     tablet:{portrait:false,tablet:true}, tabletPortrait:{portrait:true,tablet:true}};
-  return {label:heading,area:'safe',skin,...options,
+  return {label:heading,area:'safe',skin:options.modal?{...skin,dim:.83}:skin,...options,
     ...Object.fromEntries(Object.entries(profiles).map(([name,profile])=>[name,build(profile)]))};
 }
 
@@ -48,10 +50,10 @@ export function createReadingRows({game,scope,body='reading-body',rows,language=
     const compact=body==='dialogue-body'&&bounds.height<95&&width<510;
     // 28 full-width glyphs per line leave room for punctuation over three
     // lines. At the smallest width the fourth line takes the remainder.
-    const size=compact?Math.max(15,Math.min(17,Math.floor(width/28))):fontSize;
-    const leading=compact?18:lineHeight;
+    const size=compact?Math.max(16,Math.min(18,Math.floor(width/26))):fontSize;
+    const leading=compact?20:lineHeight;
     const journal=body==='journal-body';
-    const ink=journal?C.ink:C.cream;
+    const ink=journal?C.ink:0xfff8ed;
     const source=rows().map(entry=>({heading:entry.heading??'',body:entry.body??''}));
     const currentPage=++revision;
     const job=(async()=>{
@@ -115,65 +117,70 @@ export function createReadingRows({game,scope,body='reading-body',rows,language=
 // replacing a scroll collection repaints the graphics of the host panels.
 const stop=(offset,color,alpha=1)=>({offset,color,alpha});
 function drawPaper(g,w,h){
-  const paper=C.paper,ink=C.ink;
-  g.beginLinearGradientFill(0,0,w,0,[stop(0,0xb49767),stop(.055,paper),stop(.49,0xf9efd9),
-    stop(.95,paper),stop(1,0xb49767)]).drawRect(6,8,w-12,h-16).endFill();
-  // Distant peaks, a russet sun, and a near bank fade into the sheet.
-  const edge=w-12,foot=h-9,span=Math.min(w*.72,390);
-  g.beginFill(C.red,.14).drawCircle(edge-span*.34,foot-80,20).endFill();
-  for(const [height,alpha,shift] of [[82,.06,0],[60,.075,39],[39,.10,13]]){
-    g.beginFill(ink,alpha).moveTo(edge,foot);
-    for(let k=0;k<=12;k++){
-      const distance=span*k/12;
-      const rise=height*(1-k/12)*(.88+.22*Math.sin((distance+shift)/18)+.065*Math.sin((distance-shift)/4));
-      g.lineTo(edge-distance,foot-rise);
-    }
-    g.lineTo(edge,foot).endFill();
-  }
-  for(const x of [0,w-13]){
-    g.beginLinearGradientFill(x,0,x+13,0,[stop(0,0x322019),stop(.27,0x88502e),
-      stop(.48,0xb7834a),stop(.77,0x664027),stop(1,0x261811)]).drawRect(x,1,13,h-2).endFill();
-    for(const y of [6,h-15]){
-      g.beginFill(C.gold,.86).drawRect(x,y,13,3).drawRect(x,y+5,13,1).endFill();
-    }
-  }
+  g.beginLinearGradientFill(0,0,w,h,[
+    stop(0,0xe5dcca,.99),stop(.55,0xfff7e8,.99),stop(1,0xece4d3,.99)
+  ]).drawRoundRect(0,0,w,h,10).endFill();
 }
+const shade=0x090d12;
 function drawBand(g,w,h){
-  g.beginLinearGradientFill(0,0,w,0,[stop(0,C.deep,.95),stop(1,C.night,.95)]).drawRect(0,0,w,h).endFill();
-  g.beginLinearGradientFill(0,0,w,0,[stop(0,C.gold,.9),stop(1,C.line,.9)]).drawRect(0,0,w,1).endFill();
-  g.beginFill(C.line,.7).drawRect(0,h-1,w,1).endFill();
+  // Fade through the scene into a quiet subtitle field. Draw beyond the
+  // safe area so a cutout or home indicator never leaves a bright edge.
+  const lift=Math.min(62,h*.42);
+  g.beginLinearGradientFill(0,-lift,0,h,[
+    stop(0,shade,0),stop(.27,shade,.53),stop(.51,shade,.8),stop(1,shade,.93)
+  ]).drawRect(-100,-lift,w+200,h+lift+80).endFill();
+}
+function tools(view){
+  fitDecoration(view,'dialogue-tools',(g,w,h)=>{
+    g.beginRadialGradientFill(w*.64,0,w*.74,[
+      stop(0,shade,.83),stop(.6,shade,.53),stop(1,shade,0)
+    ],h*1.4).drawEllipse(-w*.1,-h*1.4,w*1.48,h*2.8).endFill();
+  });
+  for(const [name,icon] of [['dialogue-history','history'],['dialogue-skip-read','skip-forward']]){
+    fitDecoration(view,name,(g,w,h)=>drawIcon(g,icon,18,h/2,19,0xf1d9ac,1.7));
+  }
+  fitDecoration(view,'dialogue-continue',(g,w)=>{
+    const x=w*.5;
+    for(const [y,a] of [[12,.46],[18,.96]]){
+      g.beginFill(0xf1d9ac,a).moveTo(x-10,y-2).lineTo(x,y+3).lineTo(x+10,y-2)
+        .lineTo(x,y+7).endFill();
+    }
+  });
 }
 // A profile change rebuilds the whole view. A same-profile resize reuses
 // its children, so the custom paragraphs need reflow when the sheet changes.
 export function finishReadingView(view,description,background,reflow){
   if(!view.get(background).graphics)return;
-  const draw=background==='journal-paper'?drawPaper:drawBand;
+  const journal=background==='journal-paper';
   let first=true;
   fitDecoration(view,background,(g,width,height)=>{
     g.smoothing=1;
-    draw(g,width,height);
+    if(journal)drawPaper(g,width,height);else drawBand(g,width,height);
     if(!first)reflow();
     first=false;
-  });
+  },null);
+  if(!journal)tools(view);
   finishView(view,description);
 }
 
-// Borrow the caller's texture. The painted disc sits behind the transparent
-// portrait, never across the face, and needs no mask or off-screen target.
+// Borrow only the portrait texture. The soft falloff avoids a second frame
+// around the face and keeps transparent sprite edges off the scene artwork.
 export function placeReadingArt(view,name,lease){
   if(!lease)return;
   const holder=view.get(name);
   const rect=view.rect(name);
   const size=Math.min(rect.width,rect.height);
-  const disc=holder.addChild(new Sprite());
+  const halo=holder.addChild(new Sprite());
   const cx=rect.width/2,cy=rect.height/2;
-  disc.touchEnabled=disc.touchChildren=false;
-  disc.graphics.smoothing=1;
-  disc.graphics.beginFill(C.gold,.19).drawCircle(cx,cy,size*.47).endFill();
+  halo.touchEnabled=halo.touchChildren=false;
+  halo.graphics.beginRadialGradientFill(cx,cy,size*.62,[
+    stop(0,0xd3b37f,.4),stop(1,0xd3b37f,0)
+  ]).drawCircle(cx,cy,size*.62).endFill();
   const picture=new Bitmap(lease);
   const scale=size/Math.max(picture.naturalWidth,picture.naturalHeight);
   picture.scaleX=picture.scaleY=scale;
   picture.x=(rect.width-picture.naturalWidth*scale)/2;
   picture.y=(rect.height-picture.naturalHeight*scale)/2;
+  picture.touchEnabled=false;
   holder.addChild(picture);
 }

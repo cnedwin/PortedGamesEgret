@@ -13,12 +13,16 @@ function fixture() {
   // lightweight Play facade omits browser rendering and the unrelated cards.
   const menu={};
   const changes = { visible:0, clear:0, writes:0 }, ui = new Sprite();
-  const descriptor = Object.getOwnPropertyDescriptor(DisplayObject.prototype,'visible');
+  const tracked=['visible','alpha','x','y','rotation'].map(key=>[key,Object.getOwnPropertyDescriptor(DisplayObject.prototype,key)]);
   const make = parent => {
     const node = new Sprite();parent.addChild(node);
-    Object.defineProperty(node,'visible',{
+    for(const [key,descriptor] of tracked)Object.defineProperty(node,key,{
       configurable:true,get(){return descriptor.get.call(this);},
-      set(value){changes.writes++;if(descriptor.get.call(this)!==value)changes.visible++;descriptor.set.call(this,value);}
+      set(value){
+        changes.writes++;
+        if(key==='visible'&&descriptor.get.call(this)!==value)changes.visible++;
+        descriptor.set.call(this,value);
+      }
     });
     const clear = node.graphics.clear.bind(node.graphics);
     node.graphics.clear = () => {changes.clear++;return clear();};
@@ -36,7 +40,7 @@ function fixture() {
   const eye={x:p.x,y:p.y+p.eye,z:p.z,yaw,pitch:0,fov:70,aspect:960/540};
   const hud=createCombatHud(play,{camera,stage:null,settings:{lang:'zh'}});hud.setVisible(true);
   hud.update(game,0,eye);assert(hud.snapshot().markerCount>0);
-  changes.visible=changes.clear=0;
+  changes.writes=changes.visible=changes.clear=0;
   return{hud,game,eye,changes,play,menu};
 }
 
@@ -95,12 +99,38 @@ test('touch HUD frees the center, separates the clock and wraps radio messages a
   }
 });
 
-test('stationary HUD avoids redundant visibility writes to pooled map dots and hidden markers',()=>{
+test('unchanged HUD skips transform, opacity and visibility writes even across minimap ticks',()=>{
   const {hud,game,eye,changes}=fixture();
-  changes.writes=0;
-  game.t+=.1;hud.update(game,0,eye);
-  assert.ok(changes.writes<=24,'unchanged state writes '+changes.writes);
-  assert.equal(changes.visible,0);
+  for(let frame=0;frame<120;frame++){game.t+=1/60;hud.update(game,1/60,eye);}
+  assert.equal(changes.writes,0);
+  eye.yaw+=.001;
+  hud.update(game,0,eye);
+  assert.ok(changes.writes>0,'fractional bearing changes still move the compass immediately');
+});
+
+test('off-map movement leaves the overlay clean and a partially clipped dot returns on its first map tick',()=>{
+  const {hud,game,eye,changes}=fixture(),p=game.player;
+  const enemy={x:p.x+50,z:p.z,sees:true};
+  game.enemies.splice(0,game.enemies.length,enemy);
+  const tick=()=>{game.t+=.05;hud.update(game,.05,eye);};
+  tick();enemy.x--;tick();
+  assert.equal(hud.snapshot().mapDots.enemy,1,'logical eligibility remains independent of clipping');
+  assert.equal(changes.writes,0);
+  // Center is just beyond the circular mask, but the edge of this dot is visible.
+  enemy.x=p.x+32.5;tick();
+  assert.equal(changes.visible,1);
+  enemy.x=p.x+32;tick();
+  assert.equal(changes.visible,1,'kept in the same visible slot');
+  enemy.x=p.x+50;tick();
+  assert.equal(changes.visible,2);
+});
+
+test('reset repopulates cached objective and counters even on an identical fresh run',()=>{
+  const {hud,game,eye}=fixture();
+  const before=hud.snapshot().state;
+  hud.reset();hud.update(game,0,eye);
+  const after=hud.snapshot().state;
+  for(const k of ['title','slots','value','clock'])assert.equal(after[k],before[k],k);
 });
 
 test('landscape minimap clears both corner buttons and the status panel at phone and tablet scales',async()=>{

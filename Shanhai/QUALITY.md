@@ -44,6 +44,16 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 ## 人工与真机结果 · By hand and on devices
 
+### 主线等级与游侠触控 · Story levels and Ranger controls
+
+2026-12-13，与 `596ac379` 的网页包对照。两个版本都用独立的本地站点和全新存档。没有读取或清除线上存档。
+
+- iPhone 15 Pro Max，iOS 27.2.1，Edge 158，横屏视口 932 × 344。通过配对设备触控输入依次进入武卒与游侠的主线，两版各两次入场均为 1 级。未复现全新主线直接 45 级。选角页现显示各自主线等级，试玩单独标明临时 45 级。自动测试覆盖临时局资料误恢复、独立备份与合法 45 级进度。
+- 使用同一组手势，旧版换手、双指缩放后接着拖动、按住摇杆等待弓手加载这三项的对应方向位移均为 0，技能仍能释放。新版三项位移分别为 +2.39、−2.63、−0.88 个世界单位。加载测试只延迟弓手模型响应，未修改角色状态。恢复后同时施放逐风，松手后角色停止。两个版本均保存触点、坐标和截图，关闭测试页，核对 Edge 标签页列表并恢复竖屏。
+- 330 项 Node 测试通过。白鹭 `check` 无错误或警告。软件渲染环境第一次 `verify` 启动超时，改用 `--startup-timeout 150000` 后通过，未记录引擎警告或失败请求。桌面 Edge 通过 `origins`、`trial-roster`、`accept`、`loading` 和 `ranger-touch`。SafariDriver 未能发送独立双指输入，多指结果取自 Edge 真机。
+
+On an iPhone 15 Pro Max in Edge, fresh Vanguard and Ranger campaigns started at level 1 in both builds. The previous build lost movement during stick handoff, after a pinch and across an enemy loading pause. The new build passed all three gestures, including casting while moving and stopping on release. The comparison used isolated local sites and paired touch input. Test tabs were closed and portrait orientation was restored. All 330 Node tests and the five desktop Edge checks passed. Egret verification passed with a longer startup timeout.
+
 ### 四境精修与加载 · Terrain, input and startup
 
 2026-12-12，基线 `28cab1fd`。保留原有 47 个 GLB。四处材质修订涉及流波灯影、青丘殿楼倒影、昆仑玉板和云峰、钟山冰裂。逐章对照桌面 Edge Metal 的高低两档，20 组场景的绘制次数与三角形数量均未增加。针对首章同一存档的第 5070–5449 步，单独记录 HUD 三角形从 2,050,071 降至 1,487,967，绘制调用从 4,271 降至 3,952。此项未测 GPU 帧率。

@@ -57,6 +57,8 @@ try{
     const s=await read();
     assert.equal(s.profile.origin??0,id);
     assert.equal(s.active,id);
+    assert.equal(s.level,1);
+    assert.equal(s.trial,false);
     assert.equal(s.warning,false);
     if(id===0&&shots.length)assert.ok(s.tick>=shots[0].tick);
     await page.keyboard.down('w');
@@ -82,6 +84,8 @@ try{
     await title();
     const hero=await read();
     assert.equal(hero.active,id);
+    assert.equal(hero.level,1);
+    assert.equal(hero.trial,false);
     assert.equal(hero.profile.origin??0,id);
     assert.deepEqual(loaded,[names[id]]);
     if(id===2){

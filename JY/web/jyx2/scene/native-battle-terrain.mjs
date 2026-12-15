@@ -1,6 +1,8 @@
 import {
-  InstancedMesh3D, Mesh3D, createGeometry3D, createStandardMaterial3D, mat4Compose, quatFromEuler, setColor3D,
+  InstancedMesh3D, Mesh3D, createCustomShader3D, createGeometry3D, createStandardMaterial3D, mat4Compose, quatFromEuler, setColor3D,
 } from '@egret/engine/world3d';
+
+import { groundWash } from './dream-landscape.mjs';
 
 export const battleCellSeed = (x, y) => (Math.imul(x + 17, 2224571) ^ Math.imul(y + 41, 645229)) >>> 0;
 const vertexCorners = [[0, 0], [-1, 0], [0, -1], [-1, -1]];
@@ -14,7 +16,7 @@ export function battleGrid({ width, height, layers }) {
   };
 }
 
-export function addBattleGround(scene, grid, { map, baseColor, tones, repeat, accent, extraGround }, own) {
+export function addBattleGround(scene, grid, { map, baseColor, tones, repeat, accent, extraGround, daylight }, own) {
   const { width, height, valid, groundAt } = grid;
   const [floorTone, accentTone] = tones.map(color => setColor3D(new Float32Array(3), color));
   const positions = [], normals = [], uvs = [], colors = [], indices = [];
@@ -40,6 +42,10 @@ export function addBattleGround(scene, grid, { map, baseColor, tones, repeat, ac
   }
   const geometry = own(createGeometry3D({ positions, normals, uvs, colors, indices }));
   const material = own(createStandardMaterial3D({ color: baseColor, map, vertexColors: true, roughness: .88 }));
+  if (daylight) material.shader = createCustomShader3D({ key:'jianghu-battle-daylight', glsl:groundWash + `
+    vec4 customFragment(vec4 color, vec3 p, vec3 n, vec2 uv) {
+      return vec4(daybreak(color.rgb,p.xz),color.a);
+    }` });
   scene.addChild(new Mesh3D(geometry, material)).castShadow = false;
   return indices.length / 6;
 }

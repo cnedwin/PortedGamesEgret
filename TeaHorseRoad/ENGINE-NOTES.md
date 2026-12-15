@@ -414,3 +414,10 @@ were written during that move. The engine officially implemented items 25 and 26
 - **游戏里的处理 / Workaround**：只改变 `createWorld3DApp({dynamicResolution: false})` 时标题及驾驶世界实际可见；使用 [presentation.mjs](src/world/presentation.mjs) 仅在移动 Apple WebKit 选用此正式参数，保留三个画质档和其他平台的动态分辨率。固定分辨率可能提高像素负担（本样本 440×205 → 734×343），不伪造画面。 · Changing only the official dynamic-resolution option restores actual 3D page composition. Keep the workaround narrow and quality choices intact.
 - **建议 / Proposal**：用同一 WebKit 浏览器配置动态缩放时比对实际页面呈现与 render 后读回；确保降低和提升缓冲尺寸后仍提交可见画面，另用实体 iPhone Safari 确认并测帧。 · Verify actual composited output and immediate readback after both downward and upward dynamic buffer resizes; confirm on physical Safari.
 - **状态 / Status**：绕过已在 Windows WebKit+iPhone 配置通过未插桩标题及驾驶实拍，Node 47/47；引擎根因和实体 iPhone 性能仍待验证。 · The narrow workaround passes the Windows WebKit touch/visual sample; underlying engine/browser defect and physical device performance remain open.
+
+### 33. Safari 负数触点无法激活驾驶控件 · Safari signed touch input — 已解决 / resolved
+<!-- engine-note: {"id":"TeaHorseRoad#33","status":"resolved","topic":"safari-signed-pointer-ids","workaround":[]} -->
+
+- **现象 · What happens**。在 iPhone 15 Pro Max / iOS 27.2.1 / Safari 27.2 上自动切横屏。旧副本 `82561d63` 收到命中叠加画布的可信负数 `pointerId`，引擎未收到触点，点击「出发」后仍停在标题页。 On a physical iPhone the old copy dropped a trusted signed touch on the overlay and stayed on the title screen.
+- **游戏里 · In the game**。用官方工具生成 `af03b682` 副本，浏览器输入和触点路由保留有符号 ID。 The regenerated copy preserves signed IDs through browser input and the pointer router. [引擎修复 · Engine fix](https://github.com/cnedwin/Egret_rebuild/commit/af03b682886e407a87964d663ba1aec5f21f50b3)
+- **状态 · Status**。已在 `af03b682` 修复。新副本在同一设备和 Safari 会话用真实负数触点完成出发、跳过开场和油门。 Resolved in `af03b682`. All three actions worked in the same Safari session. [真机记录 · Device receipt](test/evidence/iphone-safari-signed-touch.json)

@@ -1,7 +1,7 @@
 import { Bitmap, applyBitmapAtlasFrame, readBitmapBinding, readBitmapImage } from './Bitmap.js';
 import { EgretError } from './EgretError.js';
 import { commitBinding, engineOf } from './ownership.js';
-import { sampleSequenceClip } from './sequenceClip.js';
+import { sampleSequenceClip, sequenceFrameStart } from './sequenceClip.js';
 const states = new WeakMap();
 // Capture the trusted operation once; caller overrides never supply crop authority.
 const setCrop = Object.getOwnPropertyDescriptor(Bitmap.prototype, 'sourceRect').set;
@@ -13,6 +13,13 @@ function stateOf(receiver) {
 }
 /** Explicit absolute-time selection borrowing a target and its exact current lease. */
 export class SequencePlayer {
+    /**
+     * Where frame `frameIndex` of an authentic clip begins, in seconds: 0 for the first frame, and `clip.durationSeconds`
+     * for `clip.frameCount`, the end of the last frame. These are the times `applyAt` changes frame at.
+     */
+    static frameStartSeconds(clip, frameIndex) {
+        return sequenceFrameStart(clip, frameIndex);
+    }
     constructor(bitmap, clip, mode = 'once') {
         const target = readBitmapBinding(bitmap);
         if (target === undefined)

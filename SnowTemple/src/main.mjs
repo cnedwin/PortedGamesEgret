@@ -43,7 +43,12 @@ import { createView } from './view/view.mjs';
 import { useFixedWorldResolution } from './view/canvas-policy.mjs';
 
 const page = openSnowPage(), { params, canvas } = page, status = { frames: 0, error: null };
-const assets = createSnowWebAssets();
+const traceBoot = params.has('profileStartup');
+const markBoot = traceBoot ? (phase, options) => performance.mark('snow.boot.' + phase, options) : () => {};
+markBoot('entry');
+const assets = createSnowWebAssets(globalThis, undefined, traceBoot ? markBoot : undefined);
+const roleLifetime = new AbortController();
+page.onClose(() => roleLifetime.abort());
 let boot, uiHost, locale;
 
 function fail(cause) {
@@ -78,6 +83,11 @@ async function main() {
   const settings = loadSettings(),
     coarse = page.coarse,
     level = LEVELS[settings.quality] ?? (coarse ? LEVELS.mid : LEVELS.high);
+  const requestedDetail = params.get('models') ?? settings.models;
+  const detail = ['low', 'mid', 'high'].includes(requestedDetail) ? requestedDetail : coarse ? 'low' : 'high';
+  // The selected scene can transfer while the 2D host initializes. Its result is consumed once below.
+  const modelLoad = loadModels(assets, detail, undefined, roleLifetime.signal, { mark: markBoot, yieldTask: page.yieldTask });
+  void modelLoad.catch(() => {});
   locale = createSnowLocale(settings.lang);
   function syncLanguage() {
     page.describePage(locale.t('风雪山神庙', 'Snow at the Mountain Temple'),
@@ -86,7 +96,9 @@ async function main() {
     uiHost?.syncLocale();
   }
   syncLanguage();
+  markBoot('overlay.begin');
   uiHost = await createSnowUiHost(canvas, { locale, page, onError: fail });
+  markBoot('overlay.end');
   boot = createSnowBoot(uiHost, { locale });
   // Startup diagnostics can inspect the admitted native retry before World3D exists.
   page.inspect('__snowLoading', { ui: uiHost, status, get active() { return boot.active; } });
@@ -113,12 +125,9 @@ async function main() {
 
   progress(0.45, '栽松，铺雪');
   await page.yieldTask();
-  const amount = { few: 0.5, some: 1, many: 1.6 }[settings.particles] ?? 1,
-    // Model detail is its own choice; left to itself, a phone takes the light set.
-    detail = ['low', 'mid', 'high'].includes(params.get('models') ?? settings.models) ? (params.get('models') ?? settings.models) : coarse ? 'low' : 'high';
+  const amount = { few: 0.5, some: 1, many: 1.6 }[settings.particles] ?? 1;
   const loadExternal = params.get('characters') !== 'original';
   const roleScope = engine.createScope();
-  const roleLifetime = new AbortController();
   const characterStatus = { level: detail, phase: loadExternal ? 'opening' : 'disabled', loaded: [], failures: {} };
   status.characters = characterStatus;
   let view, loop;
@@ -145,11 +154,13 @@ async function main() {
 
   let stock;
   const loadStock = () => (stock ??= loadStockCharacters(assets, roleLifetime.signal));
-  const opening = loadExternal ? loadOpeningCharacter(assets, engine, roleScope, detail, roleLifetime.signal) : Promise.resolve(null);
+  markBoot('hero.begin');
+  const opening = (loadExternal ? loadOpeningCharacter(assets, engine, roleScope, detail, roleLifetime.signal) : Promise.resolve(null))
+    .then((body) => { markBoot('hero.end'); return body; });
   const firstStock = opening.then(first => first?.hero?.parts ? null : loadStock());
   const [models, loadedAtlas, firstBody, stockBodies] = await Promise.all([
-    loadModels(assets, detail, undefined, roleLifetime.signal),
-    loadPropAtlas(assets, detail, roleLifetime.signal),
+    modelLoad,
+    loadPropAtlas(assets, detail, roleLifetime.signal).then((atlas) => { markBoot('atlas.end'); return atlas; }),
     opening,
     firstStock
   ]);
@@ -163,9 +174,11 @@ async function main() {
   }
   if (loadExternal) characterStatus.phase = 'waiting';
   const propAtlas = loadedAtlas ? scope.use(loadedAtlas).maps : undefined;
+  markBoot('world.begin');
   view = createView(scene, camera, models, {
     detail, characters: hero?.parts ? { hero: hero.parts } : undefined,
     reflect: level === LEVELS.high && !params.has('noreflect'), density: level.density, particles: amount, shadowSize: level.shadows || 1024, propAtlas, manyLights });
+  markBoot('world.end');
 
   let yardReady = !loadExternal, templeReady = !loadExternal;
   async function prepareCharacters(requested, signal) {
@@ -250,6 +263,7 @@ async function main() {
     pick = -1, // the lesson chosen from an open page, until the rules have taken it
     debug = params.has('debug');
   let displayedLanguage = locale.lang;
+  markBoot('hud.begin');
   const hud = await createHud(uiHost, input, settings, {
     locale,
     reload: page.reload,
@@ -276,6 +290,7 @@ async function main() {
     onPick: (index) => (pick = index),
     onReplay: (replay) => mode === 'result' && startGame(replay)
   });
+  markBoot('hud.end');
   input.setEnabled(false);
   hud.entry(saved);
   // The engine's readout: frame time, this game's share of it, and what the renderer drew. The numbers are
@@ -599,6 +614,7 @@ async function main() {
       audio.prepareDialogue('lin-opening');
       // Release the loading surface only once the native title is ready to operate.
       Promise.resolve(hud.ready()).then(() => boot.finish()).then(() => {
+        markBoot('input');
         if (params.has('auto') || params.get('at')) startGame();
         if (loadExternal) page.nextFrame(startBackgroundCharacters);
       }).catch(fail);
@@ -708,12 +724,20 @@ async function main() {
     camera.updateProjectionMatrix();
     view.update(game, none, 0, clock);
     titleCamera();
+    markBoot('programs.begin');
     await view.preparePrograms(renderer);
+    markBoot('programs.end');
   } catch (cause) {
     renderFailed(cause);
     return;
   }
-  createWorld3DView(engine, scope, { renderer, scene, camera, autoResize: false, onUpdate: frame, onError: renderFailed });
+  let firstDraw = true;
+  const onFrameTiming = traceBoot ? ({ outcome, callbackEndMs, renderMs }) => {
+    if (!firstDraw || outcome !== 'rendered') return;
+    firstDraw = false;
+    markBoot('firstDraw', { startTime: callbackEndMs, detail: { renderMs } });
+  } : undefined;
+  createWorld3DView(engine, scope, { renderer, scene, camera, autoResize: false, onUpdate: frame, onError: renderFailed, onFrameTiming });
   // For the console and for automated checks.
   page.inspect('__snow', {
     get game() {
@@ -753,4 +777,7 @@ async function main() {
   loop = startWorld3DLoop(engine, renderFailed);
 }
 
-main().catch(fail);
+main().catch((cause) => {
+  roleLifetime.abort(cause);
+  fail(cause);
+});

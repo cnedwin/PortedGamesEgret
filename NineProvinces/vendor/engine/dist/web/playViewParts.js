@@ -2,7 +2,9 @@
 // The parts of a view of play: what a part is made into, how its description and bindings are checked, how a
 // binding is read into it every frame, how it is painted, and the rows of a collection it may hold.
 import { EgretError } from '@egret/runtime';
-import { checkView } from './view.js';
+import { checkView, planView } from './view.js';
+/** No area: the bounds of a part that is not on the stage. */
+export const EMPTY = Object.freeze({ x: 0, y: 0, width: 0, height: 0 });
 const KEYS_OF = {
     panel: ['label', 'disabled', 'visible', 'color', 'tap', 'tapTargetOnly', 'pointerOnly', 'badge'],
     text: ['label', 'text', 'pick', 'format', 'roll', 'retainLastText', 'visible', 'color', 'badge'],
@@ -405,7 +407,25 @@ export function createViewPainter(context) {
             }
         }
     };
-    return { paint, paintParagraph, requestImage };
+    const attachParagraph = (item, node) => {
+        const owner = context.paragraphScope();
+        const box = game.sprite(undefined, node);
+        void context
+            .paragraphModule()
+            .then(({ createParagraph }) => {
+            if (context.ended() || !context.made().includes(item) || owner.state !== 'open')
+                return;
+            const text = createParagraph(game.engine, owner, context.paragraphCache);
+            box.addChild(text);
+            item.paragraph = { box, text, key: undefined };
+            paintParagraph(item);
+        })
+            .catch(cause => {
+            if (!context.ended() && context.made().includes(item))
+                context.failed(cause);
+        });
+    };
+    return { paint, requestImage, attachParagraph };
 }
 /** Where a part's descendants end: plans are pre-order, so they follow it, one after another. */
 export function endOf(p, at) {
@@ -415,7 +435,7 @@ export function endOf(p, at) {
     return end;
 }
 /** The names of the rows of a collection and of everything in them; a row needs a name. */
-export function rowNames(children) {
+function rowNames(children) {
     const names = new Set();
     const collect = (part) => {
         if (part.name !== undefined)
@@ -432,7 +452,7 @@ export function rowNames(children) {
     return names;
 }
 /** The panel of a name, anywhere in a variant. */
-export function collectionPanel(root, name) {
+function collectionPanel(root, name) {
     if (root.type !== 'panel')
         return undefined;
     if (root.name === name)
@@ -445,7 +465,7 @@ export function collectionPanel(root, name) {
     return undefined;
 }
 /** A variant with the children of one panel replaced; what does not change stays the same object. */
-export function withChildren(root, name, children) {
+function withChildren(root, name, children) {
     if (root.type !== 'panel')
         return root;
     if (root.name === name)
@@ -456,7 +476,7 @@ export function withChildren(root, name, children) {
         : { ...root, children: nested };
 }
 /** Whether two descriptions say the same. They are data: the order of their properties does not count. */
-export function sameDescription(a, b) {
+function sameDescription(a, b) {
     if (Object.is(a, b))
         return true;
     if (a === null ||
@@ -471,9 +491,256 @@ export function sameDescription(a, b) {
         keys.every(key => Object.hasOwn(right, key) && sameDescription(left[key], right[key])));
 }
 /** Whether two bindings bind the same keys, functions where functions were. */
-export function compatibleBindings(before, after) {
+function compatibleBindings(before, after) {
     const a = before ?? {}, b = after ?? {};
     const keys = Object.keys(a);
     return (keys.length === Object.keys(b).length &&
         keys.every(key => (typeof a[key] === 'function' ? typeof b[key] === 'function' : a[key] === b[key])));
+}
+/**
+ * Checks a replacement of the rows of the collection panel `name` and plans the view with it. A row whose part, size
+ * and bindings did not change keeps its made parts. Nothing of the view changes here.
+ */
+export function prepareRowReplacement(current, name, children, replacement) {
+    const description = current.description;
+    const original = collectionPanel(description.root, name);
+    if (original === undefined)
+        throw new EgretError('UI_VIEW_BINDING_INVALID', { cause: name + ': expected a named panel' });
+    const oldNames = rowNames(original.children ?? []);
+    for (const parts of variantsOf(description).slice(1)) {
+        const other = collectionPanel(parts, name);
+        const otherNames = other === undefined ? undefined : rowNames(other.children ?? []);
+        if (otherNames === undefined ||
+            otherNames.size !== oldNames.size ||
+            [...oldNames].some(key => !otherNames.has(key)))
+            throw new EgretError('UI_VIEW_VARIANT_MISMATCH', {
+                cause: name + ': collection descendants must belong to the same panel in every variant'
+            });
+    }
+    const nextDescription = {
+        ...description,
+        root: withChildren(description.root, name, children),
+        ...(description.portrait === undefined ? {} : { portrait: withChildren(description.portrait, name, children) }),
+        ...(description.tablet === undefined ? {} : { tablet: withChildren(description.tablet, name, children) }),
+        ...(description.tabletPortrait === undefined
+            ? {}
+            : { tabletPortrait: withChildren(description.tabletPortrait, name, children) })
+    };
+    // Validate shape, size, depth and globally unique names before traversing supplied rows.
+    checkView(nextDescription);
+    const newNames = rowNames(children), nextBind = Object.create(null);
+    for (const [key, binding] of Object.entries(current.bind))
+        if (!oldNames.has(key) || (replacement === undefined && newNames.has(key)))
+            nextBind[key] = binding;
+    if (replacement !== undefined)
+        for (const [key, binding] of Object.entries(replacement)) {
+            if (!newNames.has(key))
+                throw new EgretError('UI_VIEW_BINDING_UNKNOWN', { cause: key + ' is outside the replacement rows' });
+            nextBind[key] = binding;
+        }
+    checkBindings(nextDescription, nextBind);
+    if (current.paragraphCache === undefined && variantsOf(nextDescription).some(usesParagraph))
+        throw new EgretError('UI_VIEW_BINDING_INVALID', { cause: 'paragraph parts need a paragraphCache' });
+    const nextPlan = planView(nextDescription, current.frame());
+    const oldPlan = current.plan, oldMade = current.made, oldBind = current.bind;
+    const at = oldPlan.names.get(name), nextAt = nextPlan.names.get(name);
+    if (nextAt !== at || nextPlan.variant !== oldPlan.variant)
+        throw new EgretError('UI_VIEW_BINDING_INVALID', { cause: 'arrange the view before replacing rows' });
+    const oldEnd = endOf(oldPlan, at), nextEnd = endOf(nextPlan, at);
+    const reuse = new Map();
+    for (let i = 0; i <= at; i++)
+        reuse.set(i, oldMade[i]);
+    for (let i = nextEnd; i < nextPlan.parts.length; i++)
+        reuse.set(i, oldMade[oldEnd + i - nextEnd]);
+    for (let i = at + 1; i < nextEnd;) {
+        const planned = nextPlan.parts[i], end = endOf(nextPlan, i);
+        const old = oldPlan.names.get(planned.part.name);
+        if (old !== undefined &&
+            oldPlan.parts[old].parent === at &&
+            endOf(oldPlan, old) - old === end - i &&
+            sameDescription(oldPlan.parts[old].part, planned.part)) {
+            let stable = true;
+            for (let n = i; n < end; n++) {
+                const key = nextPlan.parts[n].part.name;
+                if (key !== undefined && !compatibleBindings(oldBind[key], nextBind[key]))
+                    stable = false;
+            }
+            if (stable)
+                for (let n = i; n < end; n++)
+                    reuse.set(n, oldMade[old + n - i]);
+        }
+        i = end;
+    }
+    return {
+        description: nextDescription,
+        bind: nextBind,
+        plan: nextPlan,
+        at,
+        oldEnd,
+        nextEnd,
+        oldNames,
+        newNames,
+        reuse
+    };
+}
+/** The role a named part has in a view's semantic tree. */
+export function semanticRoleOf(part) {
+    const type = part.type;
+    return type === 'panel'
+        ? part.type === 'panel'
+            ? (part.role ?? 'group')
+            : 'group'
+        : type === 'text'
+            ? 'text'
+            : type === 'button'
+                ? part.type === 'button'
+                    ? (part.role ?? 'button')
+                    : 'button'
+                : type === 'bar'
+                    ? 'progressbar'
+                    : type === 'image'
+                        ? 'image'
+                        : 'switch';
+}
+/** The semantic id of a planned part's nearest named panel, or the view's own id when it has none. */
+export function semanticParentOf(parts, planned, id) {
+    let parent = id;
+    for (let at = planned.parent; at >= 0; at = parts[at].parent) {
+        const above = parts[at].part;
+        if (above.name !== undefined) {
+            parent = id + ':' + above.name;
+            break;
+        }
+    }
+    return parent;
+}
+/**
+ * What a view's semantic tree reads of one named part, from what the view knows of it: its place on the stage, whether
+ * it is hidden, takes input or holds the focus, and, for a group, whether it is disabled.
+ */
+export function describeSemanticPart(role, name, item, rect, hidden, enabled, focused, groupDisabled) {
+    const label = item.semanticLabel ?? item.part.label;
+    const base = { bounds: rect ?? EMPTY, hidden, focused };
+    if (role === 'group')
+        return { ...base, name: label ?? name, disabled: groupDisabled };
+    if (role === 'tablist')
+        return { ...base, name: label ?? name };
+    if (role === 'image') {
+        const imageLabel = item.part.type === 'image' ? item.part.label : undefined;
+        const imageName = label ?? imageLabel;
+        return { ...base, name: imageName ?? '', hidden: hidden || !imageName };
+    }
+    if (role === 'progressbar')
+        return { ...base, name: label ?? name, range: { now: Math.round(item.value * 100), min: 0, max: 100 } };
+    if (role === 'switch')
+        return { ...base, name: label ?? item.text, checked: item.checked, disabled: !enabled };
+    if (role === 'button' || role === 'tab') {
+        const selected = role === 'tab' ? { selected: item.selected } : {};
+        if (item.part.type === 'panel')
+            return { ...base, name: label ?? name, disabled: !enabled };
+        if (item.semanticLabel !== undefined)
+            return { ...base, ...selected, name: item.semanticLabel, disabled: !enabled };
+        const detail = item.part.type === 'button' ? item.part.description?.replace(/\s+/gu, ' ').trim() : '';
+        // Preserve the title and keep its optional detail within the semantic name limit.
+        const detailLimit = 1024 - item.text.length - 2;
+        const suffix = detailLimit > 0
+            ? detail
+                ?.slice(0, detailLimit)
+                .replace(/[\uD800-\uDBFF]$/u, '')
+                .trimEnd()
+            : '';
+        return { ...base, ...selected, name: suffix ? item.text + '. ' + suffix : item.text, disabled: !enabled };
+    }
+    // Optional noninteractive text has no semantic content while blank.
+    // Retain an explicit accessible label, and keep interactive names strict.
+    const textName = label ?? item.text;
+    return { ...base, name: textName, hidden: hidden || !/\S/u.test(textName) };
+}
+/**
+ * Whether a text part keeps its last words on screen while new ones are prepared: as its binding says, or, with a
+ * `pick` binding, unless a button, a toggle or a tapped panel holds it. A paragraph does not.
+ */
+export function retainsLastText(planned, plan, bind) {
+    const { part } = planned;
+    const textBinding = part.name === undefined ? undefined : bind[part.name];
+    if (part.type !== 'text' || part.paragraph !== undefined)
+        return false;
+    if (textBinding?.retainLastText !== undefined)
+        return textBinding.retainLastText;
+    if (textBinding?.pick === undefined)
+        return false;
+    for (let at = planned.parent; at >= 0; at = plan.parts[at].parent) {
+        const ancestor = plan.parts[at].part;
+        if (ancestor.type === 'button' ||
+            ancestor.type === 'toggle' ||
+            (ancestor.type === 'panel' && ancestor.name !== undefined && bind[ancestor.name]?.tap !== undefined))
+            return false;
+    }
+    return true;
+}
+/**
+ * The options of the words a text, a button or a toggle draws on `layer`, or undefined for a part that draws none.
+ * `retain` is asked only of a text.
+ */
+export function partTextOptions(part, layer, skin, retain) {
+    return (part.type === 'text' && part.paragraph === undefined) || part.type === 'button' || part.type === 'toggle'
+        ? {
+            layer,
+            size: part.size ?? (part.type === 'text' ? skin.size : Math.round(skin.size * 0.9)),
+            align: part.type === 'button' ? 'center' : part.type === 'text' ? (part.align ?? 'left') : 'left',
+            baseline: 'middle',
+            ...(part.type === 'text' ? { retainLastText: retain() } : {}),
+            ...(part.type === 'text' && part.bold !== undefined ? { bold: part.bold } : {}),
+            ...(part.type === 'button' ? { bold: true } : {}),
+            ...(part.fontFamily !== undefined ? { fontFamily: part.fontFamily } : {}),
+            ...(part.fontWeight !== undefined ? { fontWeight: part.fontWeight } : {}),
+            ...(part.italic !== undefined ? { italic: part.italic } : {})
+        }
+        : undefined;
+}
+/** A part as it is made, before any binding is read: what its description says, inside its container. */
+export function newMade(planned, plan, node, scroll, container, words, text) {
+    const { part } = planned;
+    return {
+        part,
+        node,
+        scroll,
+        scrollParent: container?.scroll === undefined ? container?.scrollParent : container,
+        words,
+        paragraph: undefined,
+        image: undefined,
+        rect: relative(planned.rect, planned.parent < 0 ? undefined : plan.parts[planned.parent].rect),
+        visible: part.visible ?? true,
+        disabled: false,
+        checked: part.type === 'toggle' ? (part.checked ?? false) : false,
+        selected: part.type === 'button' && part.role === 'tab' ? (part.selected ?? false) : false,
+        value: part.type === 'bar' ? (part.value ?? 1) : 0,
+        color: undefined,
+        text,
+        semanticLabel: undefined,
+        badge: false,
+        dot: undefined,
+        focusMark: undefined
+    };
+}
+/** The red dot of a part with a `badge` binding: a sprite on the part, and the number on it. */
+export function makeBadge(game, node) {
+    const dot = game.sprite(undefined, node);
+    return {
+        node: dot,
+        words: game.text('', {
+            layer: dot,
+            size: 13,
+            align: 'center',
+            baseline: 'middle',
+            bold: true,
+            color: 0xffffff
+        })
+    };
+}
+/** A rectangle measured from the corner of the one it is in. */
+export function relative(rect, parent) {
+    return parent === undefined
+        ? rect
+        : { x: rect.x - parent.x, y: rect.y - parent.y, width: rect.width, height: rect.height };
 }

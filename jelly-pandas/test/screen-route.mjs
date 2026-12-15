@@ -19,7 +19,10 @@ export async function wait(player, predicate, arg, label, timeout = 90000) {
 }
 export async function ready(player) {
   await wait(player, () => {
-    const s=window.__jellyPandas; return s?.frames>1 && s.ui?.tester && !s.error;
+    // World3D can present frames before the asynchronous title labels and controls commit.
+    const s=window.__jellyPandas;
+    return s?.frames>1 && s.ui?.tester && !s.error && s.ui.semantics?.snapshot?.nodes.some(
+      n=>n.id==='menu-title-play'&&!n.hidden&&!n.inert&&!n.disabled);
   }, undefined, 'the actual engine UI and first World3D frames');
 }
 export async function names(player) {
@@ -145,12 +148,16 @@ const SIM_ADVANCE=(opts)=>{
   }
   const g=s.game,p=g.pandas[0],was=p.human,value=()=>({t:g.t,state:g.state,level:g.level,kills:g.kills,enemies:g.aliveCount,boss:g.boss?.def.key,bossHp:g.boss?.hp,hp:p.hp,choice:g.waitingForChoice(),skin:p.skin,toys:p.toys.map(t=>[t.id,t.level,t.evo]),charms:[...p.charms]});
   const start=value(),input={moveX:0,moveZ:0,jump:false,slam:false,roll:false};
-  let steps=0;const mark=performance.now();
+  let steps=0,splashes=0;const mark=performance.now();
   if(bot)p.human=false;
+  if(sea){
+    // Aim through the same east beach (x=32, z=1) as the original replay.
+    // The 7.2.1 character motor no longer drifts sideways when rolling straight east.
+    const distance=Math.hypot(32,1);
+    input.moveX=32/distance;input.moveZ=1/distance;input.roll=true;
+  }
   while(g.state==='play'&&g.t<to&&(!untilChoice||!g.waitingForChoice())&&(!stopBoss||!g.boss)){
     if(sea){
-      // Deliberately run into the edge for the real defeat path. The island's sea damage takes health normally.
-      const r=Math.hypot(p.x,p.z)||1;input.moveX=p.x/r||1;input.moveZ=p.z/r;input.roll=true;
       while(p.offer)g.choose(p.index,0);
     } else if(!bot){
       let nearest,distance=Infinity;for(const gem of g.gems){const d=Math.hypot(gem.x-p.x,gem.z-p.z);if(d<distance){distance=d;nearest=gem;}}
@@ -158,10 +165,11 @@ const SIM_ADVANCE=(opts)=>{
       input.moveX=dx/l;input.moveZ=dz/l;input.jump=g.t%5<.3;input.slam=g.t%5>1&&g.t%5<1.05;input.roll=g.t%8>5&&g.t%8<5.5;
     }
     g.update(1/60,input);steps++;
+    if(sea&&g.events.some(event=>event.type==='splash'))splashes++;
     if(g.t<to-1/60&&(!untilChoice||!g.waitingForChoice())&&(!stopBoss||!g.boss)&&g.state==='play')g.events.length=0;
   }
   p.human=was;
-  return {start,end:value(),steps,elapsedMs:performance.now()-mark,fixture:sea?'natural sea damage via movement':bot?'existing AI through unmodified game.update':'normal human rule inputs (gem-seeking)'};
+  return {start,end:value(),steps,...(sea?{splashes}:{}),elapsedMs:performance.now()-mark,fixture:sea?'natural sea damage via movement':bot?'existing AI through unmodified game.update':'normal human rule inputs (gem-seeking)'};
 };
 export function advance(player,to,opts={}){return player.read(SIM_ADVANCE,{to,...opts});}
 async function accessibleOffer(player){
@@ -261,6 +269,8 @@ export async function runRoute(player,{rotate,includeEnd=true,includeLanguages=t
     if(!isTouch&&allParties){
       // Resume from a semantic action may not carry browser user activation. The original blank-scene
       // recapture behavior remains available and must use an actual browser mouse gesture.
+      await player.page.bringToFront();
+      await wait(player,()=>document.hasFocus(),undefined,'active desktop page before pointer lock');
       await player.page.mouse.click(viewport.width*.62,viewport.height*.67);
       await wait(player,()=>document.pointerLockElement===document.querySelector('#stage'),undefined,'real blank scene click recaptures mouse');
       player.expect(true,'blank world click restores native desktop pointer lock');
@@ -322,7 +332,7 @@ export async function runRoute(player,{rotate,includeEnd=true,includeLanguages=t
       await player.page.setViewportSize({width:320,height:180});
       await control(player,{name:'Restart',role:'button'});
       const end=await advance(player,780,{sea:true,fresh:'Restart'});record('defeat by actual sea damage',end);
-      player.expect(end.start.t===0&&end.end.state==='lost','fresh deterministic actual loss, not direct result injection');
+      player.expect(end.start.t===0&&end.end.state==='lost'&&end.end.hp===0&&end.splashes>0,'fresh deterministic actual loss, not direct result injection');
       await wait(player,()=>window.__jellyPandas.mode==='over',undefined,'native result screen',120000);
       await waitFrames(player,12);
       await player.page.setViewportSize(viewport);

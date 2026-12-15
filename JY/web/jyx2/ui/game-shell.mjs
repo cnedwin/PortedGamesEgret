@@ -1,3 +1,4 @@
+import { createTexture,createAssetRef,createAssetType,isTexture } from '@egret/engine';
 import { play } from '@egret/engine/play';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
@@ -40,9 +41,9 @@ export async function pickNativeSave() {
   return file ? (await nativeSaveRequest('import', file)).json() : undefined;
 }
 
-// No changes to gameplay state or save format: read existing slots, then return
-// the selected snapshot just as the former title adapter did.
-export async function showTitle({initial,baseline,autoSave,save,saveError,preferences,search,loadCatalog}) {
+// Only a completed character replaces the automatic slot. The existing
+// role patch also carries the name, so older snapshots need no migration.
+export async function showTitle({initial,baseline,autoSave,save,saveError,preferences,search,loadCatalog,loadPortrait}) {
   const title=document.querySelector('#title-screen');
   const holder=document.querySelector('#native-title-holder');
   const playScreen=document.querySelector('#play-screen');
@@ -107,20 +108,37 @@ export async function showTitle({initial,baseline,autoSave,save,saveError,prefer
       return {id,auto:number===autoSlot,data,title:{zh:zh.location,en:en.location},detail:{zh:zh.detail,en:en.detail}};
     });
   }
-  // The existing save store owns the atomic backup and recovery. No UI action
-  // silently replaces a corrupted automatic record.
-  const writeAutomatic=snapshot=>needsRecovery?autoSave.recover(snapshot):storageUnavailable?snapshot:autoSave.write(snapshot);
+  // Borrow one atlas lease per visual style across resizes and visits.
+  const face=createAssetType('journey-portrait',isTexture);
+  game.engine.assets.register(face,{
+    async load(ref){const {image,region}=await loadPortrait(ref.id);return createTexture(image,region);},
+    dispose(texture){texture.dispose();}
+  });
+  const portraits=new Map();
+  const writeAutomatic=snapshot=>needsRecovery?autoSave.recover(snapshot):autoSave.write(snapshot);
   const confirmCopy=needsRecovery?{
     line1:{zh:'恢復前會備份損壞的自動存檔。',en:'The damaged record is backed up first.'},
-    line2:{zh:'確認後才開始新旅程；手動紀錄保留。',en:'Confirm to start; manual records are kept.'}
+    line2:{zh:'建角完成後才備份，手動紀錄保留。',en:'Only on departure. Manual records are kept.'}
   }:{
-    line1:{zh:'開始新旅程將替換自動存檔。',en:'The automatic record will be replaced.'},
+    line1:{zh:'完成建角後才會替換自動存檔。',en:'Only departure replaces the automatic record.'},
     line2:{zh:'手動存檔仍可在紀錄中讀取。',en:'Manual records remain available.'}
   };
   front=createRpgFrontEnd(game,{state,words,branding:titleBranding,art:titleArt,visualOptions,helpSections:titleHelpSections,
     showPreparation:false,confirmCopy,onError:error=>console.warn('Title operation:',error),actions:{
     continueGame(){return start(save)},
-    async newGame(){return start(save||needsRecovery?await writeAutomatic(baseline):undefined)},
+    portrait(){
+      const style=state.preferences.visual;
+      if(!portraits.has(style)){
+        const batch=game.engine.createAssetGroup(game.scope,[createAssetRef(face,style)]);
+        portraits.set(style,batch.ready.then(([lease])=>lease));
+      }
+      return portraits.get(style);
+    },
+    async readHero(){return (await loadCatalog()).roles[0]},
+    async newGame({hero}){
+      if(!hero||hero.id!==0)throw new TypeError('Missing hero');
+      return start(await writeAutomatic({...baseline,roleState:[hero]}));
+    },
     readSlots:loadSlots,
     async loadSave(slot){return start(slot.auto?slot.data:await writeAutomatic(slot.data))},
     async importSave(){
@@ -141,6 +159,11 @@ export async function showTitle({initial,baseline,autoSave,save,saveError,prefer
     }
   }});
   front.openTitle();
+  if(search.get('create')==='1'){
+    const url=new URL(location.href);
+    url.searchParams.delete('create');history.replaceState(history.state,'',url);
+    requestAnimationFrame(()=>front.beginNew());
+  }
   if(search.get('qa')==='1')globalThis.__jyNativeQa={semantics,game,front,preparation:()=>state.preparation};
   return selection;
 }

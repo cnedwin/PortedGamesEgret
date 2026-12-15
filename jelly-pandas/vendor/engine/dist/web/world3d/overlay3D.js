@@ -37,7 +37,10 @@ export async function createWorld3DOverlay(canvas, options) {
         (options.measureSharedFrames !== undefined && typeof options.measureSharedFrames !== 'boolean') ||
         (options.webgl2PageBatching !== undefined &&
             options.webgl2PageBatching !== 'single-page' &&
-            options.webgl2PageBatching !== 'multi-page'))
+            options.webgl2PageBatching !== 'multi-page') ||
+        (options.webgl2Sampling !== undefined &&
+            options.webgl2Sampling !== 'exact' &&
+            options.webgl2Sampling !== 'hardware'))
         throw new EgretError('WORLD3D_OVERLAY_OPTIONS_INVALID');
     const fit = options.fit ?? 'stretch';
     if (!OVERLAY_FITS.includes(fit))
@@ -109,6 +112,7 @@ export async function createWorld3DOverlay(canvas, options) {
             ...(options.onFrameTiming === undefined ? {} : { onFrameTiming: options.onFrameTiming }),
             ...(options.measureSharedFrames === undefined ? {} : { measureSharedFrames: options.measureSharedFrames }),
             ...(options.webgl2PageBatching === undefined ? {} : { webgl2PageBatching: options.webgl2PageBatching }),
+            ...(options.webgl2Sampling === undefined ? {} : { webgl2Sampling: options.webgl2Sampling }),
             ...(options.uiScale === undefined ? {} : { uiScale: options.uiScale }),
             ...(fills && holder !== undefined ? { fit: fit, fitTo: holder } : {}),
             ...(options.portrait === undefined ? {} : { portrait: options.portrait }),

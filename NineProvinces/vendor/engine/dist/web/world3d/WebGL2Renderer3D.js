@@ -1,5 +1,6 @@
 import { World3DError } from '../../rendering/world3d/core3D.js';
 import { Geometry3D } from '../../rendering/world3d/Geometry3D.js';
+import { Material3D } from '../../rendering/world3d/Material3D.js';
 import { linearToSrgb, mat3NormalFromMat4, mat4Invert } from '../../rendering/world3d/math3D.js';
 import { SkinnedInstancedMesh3D } from '../../rendering/world3d/AnimationTexture3D.js';
 import { GpuParticles3D } from '../../rendering/world3d/GpuParticles3D.js';
@@ -177,7 +178,23 @@ export class WebGL2Renderer3D {
             const target = reflection?.target ?? request.target;
             if (reflection && request.target && reflection.target !== request.target)
                 throw new World3DError('WORLD3D_INPUT_INVALID', 'reflection program target');
-            const geometry = mesh.geometry;
+            let geometry;
+            let receiveShadow;
+            if (mesh === undefined) {
+                if (!('geometry' in request) ||
+                    !(request.geometry instanceof Geometry3D) ||
+                    !(material instanceof Material3D) ||
+                    reflection !== undefined ||
+                    (request.receiveShadow !== undefined && typeof request.receiveShadow !== 'boolean'))
+                    throw new World3DError('WORLD3D_INPUT_INVALID', 'plain program preparation input');
+                geometry = request.geometry;
+                receiveShadow = request.receiveShadow ?? true;
+            }
+            else {
+                if ('geometry' in request)
+                    throw new World3DError('WORLD3D_INPUT_INVALID', 'mixed program preparation input');
+                geometry = mesh.geometry;
+            }
             if (geometry.isDisposed || material.isDisposed || target?.isDisposed)
                 throw new World3DError('WORLD3D_DISPOSED', 'program preparation input');
             const pass = request.pass ?? 'color';
@@ -185,6 +202,7 @@ export class WebGL2Renderer3D {
                 throw new World3DError('WORLD3D_INPUT_INVALID', 'program preparation pass');
             const shadows = this.shadowsEnabled && (reflection?.shadows ?? true);
             if (reflection &&
+                mesh &&
                 ((pass === 'shadow' && !shadows) || !includesReflectionMesh(mesh, reflection, pass === 'shadow')))
                 continue;
             // The main post chain draws into a linear HDR scene target. The mirror uses its own output.
@@ -198,9 +216,9 @@ export class WebGL2Renderer3D {
                 : V.depthOnly;
             const morphs = geometry.morphTargets;
             const morphAttributes = !morphs.length ? 0 : morphs.some(morph => morph.normal) ? 2 : 1;
-            const variant = this.meshProgramVariant(mesh, geometry, material, flags, morphAttributes);
+            const variant = this.meshProgramVariant(mesh, geometry, material, flags, morphAttributes, receiveShadow);
             programs.push(this.programRequest(material, variant));
-            if (options.includeAutoInstancing && this.autoInstancing) {
+            if (mesh && options.includeAutoInstancing && this.autoInstancing) {
                 // Match the render list's winding test even before the scene's first frame.
                 mesh.updateWorldMatrix();
                 const shadow = pass === 'shadow';
@@ -1048,9 +1066,9 @@ export class WebGL2Renderer3D {
         }
     }
     // ---- drawing -----------------------------------------------------------------
-    meshProgramVariant(mesh, geometry, material, variant, morphAttributes) {
+    meshProgramVariant(mesh, geometry, material, variant, morphAttributes, receiveShadow = mesh?.receiveShadow ?? true) {
         const depthOnly = (variant & V.depthOnly) !== 0;
-        const instanced = mesh.isInstanced, skinned = mesh.skeleton !== undefined &&
+        const instanced = mesh?.isInstanced === true, skinned = mesh?.skeleton !== undefined &&
             geometry.getAttribute('joints') !== undefined &&
             geometry.getAttribute('weights') !== undefined;
         if (geometry.getAttribute('normal'))
@@ -1095,7 +1113,7 @@ export class WebGL2Renderer3D {
         if (!depthOnly) {
             if (!(material.softness > 0))
                 variant &= ~V.softDepth;
-            if (!mesh.receiveShadow)
+            if (!receiveShadow)
                 variant &= ~V.receiveShadow;
             if (!(material.transmission > 0))
                 variant &= ~V.transmission;

@@ -21,7 +21,11 @@ const DEFAULTS = Object.freeze({
     maxFrameRegions: 4096,
     maxFramePageBytes: 67108864,
     maxReadyPageBytes: 134217728,
-    blendSpace: 'linear'
+    blendSpace: 'linear',
+    pageBatching: 'multi-page',
+    preserveDrawingBuffer: false,
+    presentationResize: 'direct',
+    prepareLayerPrograms: false
 });
 const KEYS = [
     'canvas',
@@ -48,7 +52,11 @@ const KEYS = [
     'maxFrameRegions',
     'maxFramePageBytes',
     'maxReadyPageBytes',
-    'blendSpace'
+    'blendSpace',
+    'pageBatching',
+    'preserveDrawingBuffer',
+    'presentationResize',
+    'prepareLayerPrograms'
 ];
 function object(value) {
     return typeof value === 'object' && value !== null;
@@ -69,7 +77,10 @@ export function admitSharedWebGL2Options(input) {
     const configuration = {};
     for (const key of Object.keys(DEFAULTS)) {
         const value = captured[key] === undefined ? DEFAULTS[key] : captured[key];
-        if (key === 'enableReadback' || key === 'enableEffects') {
+        if (key === 'enableReadback' ||
+            key === 'enableEffects' ||
+            key === 'preserveDrawingBuffer' ||
+            key === 'prepareLayerPrograms') {
             if (typeof value !== 'boolean')
                 throw new TypeError(key);
         }
@@ -79,6 +90,14 @@ export function admitSharedWebGL2Options(input) {
         }
         else if (key === 'blendSpace') {
             if (value !== 'linear' && value !== 'srgb')
+                throw new TypeError(key);
+        }
+        else if (key === 'presentationResize') {
+            if (value !== 'direct' && value !== 'stable')
+                throw new TypeError(key);
+        }
+        else if (key === 'pageBatching') {
+            if (value !== 'multi-page' && value !== 'single-page')
                 throw new TypeError(key);
         }
         else {
@@ -92,6 +111,9 @@ export function admitSharedWebGL2Options(input) {
         }
         Object.defineProperty(configuration, key, { value, enumerable: true });
     }
+    // The current readback contract returns exact logical pixels from the default framebuffer.
+    if (configuration.presentationResize === 'stable' && configuration.enableReadback)
+        throw new TypeError('presentationResize');
     return {
         surface: captured.canvas,
         configuration: Object.freeze(configuration),

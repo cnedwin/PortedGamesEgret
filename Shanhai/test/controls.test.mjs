@@ -3,17 +3,21 @@ import assert from 'node:assert/strict';
 import {controls} from '../src/controls.mjs';
 
 function fixture(){
- let dispatch,zoom=1;
+ let dispatch,zoom=1,playing=true;
+ const released=[];
  const zero=()=>({x:0,y:0});
- const game={scope:{use(){}},browser:{pointer:{observe(fn){dispatch=fn;return ()=>{}}}},
+ const game={scope:{use(){}},browser:{pointer:{observe(fn){dispatch=fn;return ()=>{}},cancel(session,reason){
+     released.push([session.id,reason]);
+     dispatch({kind:'cancel',contact:{session,globalX:0,globalY:0}});
+   }}},
    keys:{axis:zero,look:zero,pressed:()=>false,down:()=>false},pointer:{}};
- const ui={w:1000,h:600,point:(x,y)=>({x,y}),pick:(x,y)=>x>850?'attack':x>720&&y>485?'dodge':undefined};
- const input=controls(game,ui,()=>{},f=>{zoom*=f},()=>true);
+ const ui={w:1000,h:600,point:(x,y)=>({x,y}),pick:(x,y)=>x>850?'attack':x>720&&y>485?'dodge':x>720?'skill':undefined};
+ const input=controls(game,ui,()=>{},f=>{zoom*=f},()=>playing);
  const hand=id=>{
    const session={id,pointerType:'touch'};
    return (kind,x,y)=>dispatch({kind,contact:{session,globalX:x,globalY:y}});
  };
- return {input,hand,get zoom(){return zoom}};
+ return {input,hand,released,setPlaying(value){playing=value},get zoom(){return zoom}};
 }
 test('isolated negative contacts hold movement and attack independently and clear on cancellation',()=>{
  const {input,hand}=fixture();
@@ -69,4 +73,55 @@ test('an idle contact away from the stick joins a pinch instead of moving the he
  a('move',330,300);b('move',670,300);
  assert.ok(f.zoom>1.25);
  assert.equal(f.input.read().x,0);
+});
+
+test('a deliberate second drag can reclaim the stick without interrupting the attacking hand',()=>{
+ const {input,hand,released}=fixture();
+ const old=hand(-1003),next=hand(-1002),right=hand(-1001);
+ old('begin',110,472);old('move',172,472);right('begin',910,480);
+ next('begin',115,504);next('move',108,504);
+ assert.equal(input.read().x,1,'a brief brush must not steal a live stick');
+ next('move',51,504);
+ const i=input.read();
+ assert.equal(i.x,-1);
+ assert.ok(i.attack);
+ assert.deepEqual(released,[[-1003,'owner']]);
+ old('move',172,400);old('end',172,400);
+ assert.equal(input.read().x,-1);
+ next('end',51,504);assert.equal(input.read().x,0);
+ right('end',910,480);assert.deepEqual(input.touches(),[]);
+});
+test('an overlapping thumb can finish a handoff after the old owner ends or cancels',()=>{
+ for(const kind of ['end','cancel']){
+   const {input,hand}=fixture(),a=hand(-31),b=hand(-30);
+   a('begin',120,490);b('begin',96,510);a(kind,120,490);
+   b('move',189,510);hand(7)('begin',797,345);
+   const i=input.read();assert.equal(i.x,1);assert.ok(i.skill);
+ }
+});
+test('a surviving left touch resumes from neutral after a pinch, in either contact order',()=>{
+ for(const first of [true,false])for(const kind of ['end','cancel']){
+   const f=fixture(),a=f.hand(-22),b=f.hand(-21);
+   if(!first)b('begin',630,300);
+   a('begin',370,300);
+   if(first)b('begin',630,300);
+   a('move',304,300);b('move',712,300);
+   assert.ok(f.zoom>1.4);
+   b(kind,712,300);assert.equal(f.input.read().x,0,'no lurch after zoom');
+   a('move',243,300);assert.equal(f.input.read().x,-1);
+   a('end',243,300);assert.deepEqual(f.input.touches(),[]);
+ }
+});
+test('a stream wait keeps only a live stick, never a buffered attack or a released thumb',()=>{
+ const f=fixture(),a=f.hand(-51),b=f.hand(-50);
+ a('begin',130,480);a('move',130,410);b('begin',930,433);
+ f.setPlaying(false);f.input.stream(true);
+ a('move',195,466);f.input.stream(false);f.setPlaying(true);
+ const i=f.input.read();
+ assert.equal(i.x,1);assert.ok(!i.attack&&!i.attackPressed);
+ f.setPlaying(false);f.input.stream(true);a('cancel',195,480);f.input.stream(false);
+ assert.equal(f.input.read().x,0);
+ f.input.stream(true);a('begin',110,470);a('move',110,410);f.input.stream(false);
+ f.setPlaying(true);assert.equal(f.input.read().z,-1);
+ f.input.reset();a('move',110,310);assert.equal(f.input.read().z,0);
 });

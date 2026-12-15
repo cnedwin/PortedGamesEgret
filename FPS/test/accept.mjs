@@ -25,7 +25,36 @@ for(const cfg of hardware?[{name:'desktop',width:1280,height:800,touch:false},{n
   await tap('button:设置');await wait(p,()=>__cutoff.ui.menus.snapshot().panel==='settings');await shot('settings');if(hardware){await tap('button:高');await wait(p,()=>__cutoff.stats.renderer.shadowsEnabled&&__cutoff.stats.renderer.info.shadowMaps>0,null,30000);r.highShadows=await p.evaluate(()=>{const x=__cutoff.stats.renderer;return{enabled:x.shadowsEnabled,maps:x.info.shadowMaps,post:x.postProcess?.enabled,contextLost:x.context?.isContextLost()??document.querySelector('#stage').getContext('webgl2').isContextLost()};});check(r.highShadows.enabled&&r.highShadows.maps>0&&!r.highShadows.contextLost,'high setting actually renders shadow maps in healthy context');await tap('button:中');}if(hardware&&!cfg.touch){const target=await p.evaluate(namedControl,'tab:操作说明');const beforeFocus=await p.evaluate(()=>__cutoff.ui.semantics.snapshot.nodes.find(n=>n.focused&&!n.hidden&&!n.inert)?.id);for(let i=0;i<36;i++){const focused=await p.evaluate(()=>__cutoff.ui.semantics.snapshot.nodes.find(n=>n.focused&&!n.hidden&&!n.inert)?.id);if(focused===target.id){await p.keyboard.press('Enter');break;}await p.keyboard.press('Tab');await p.waitForTimeout(45);}await wait(p,()=>__cutoff.ui.menus.snapshot().panel==='controls');check(Boolean(beforeFocus),'actual Tab focus and Enter reach native controls tab');}else{await tap('tab:操作说明');await wait(p,()=>__cutoff.ui.menus.snapshot().panel==='controls');}await shot('controls');if(!hardware){await tap('button:关闭');await nativeReady(p,'button:部署');r.passed=!r.errors.length&&!r.failed.length;continue;}await tap('tab:设置');await tap('tab:输入');await wait(p,()=>__cutoff.ui.menus.snapshot().settingsPage==='input');await tap('button:增加视角灵敏度',true);check((await p.evaluate(currentSettings))?.sensitivity>1,'real named settings value persisted');await tap('button:减少视角灵敏度',true);check(Math.abs((await p.evaluate(currentSettings)).sensitivity-1)<.001,'normal step restores look setting');
   await tap('tab:通用');await wait(p,()=>__cutoff.ui.menus.snapshot().settingsPage==='general');await tap('button:English',true);await nativeReady(p,'button:Close');check(await p.evaluate(()=>document.documentElement.lang==='en'),'native language changed through menu');await shot('settings-en');await tap('button:中文',true);await nativeReady(p,'button:关闭');check(await p.evaluate(()=>document.documentElement.lang.startsWith('zh')),'Chinese restored');await tap('button:关闭');await nativeReady(p,'button:部署');
   if(cfg.touch){r.rotations={title:await rotate(p,'title','button:部署')};await tap('button:设置');r.rotations.settings=await rotate(p,'settings','button:关闭');await tap('button:关闭');}
-  if(!cfg.touch){await tap('button:进入全屏');await wait(p,()=>document.fullscreenElement?.id==='game');check(true,'real native fullscreen enters');await tap('button:退出全屏');await wait(p,()=>!document.fullscreenElement);check(true,'real native fullscreen exits');}
+  if(!cfg.touch){
+   // The fullscreen DOM property can change before the corresponding native
+   // menu state and browser focus settle. Do not race the next trusted tap.
+   await p.bringToFront();
+   await wait(p,()=>document.hasFocus()&&!document.hidden);
+   await tap('button:进入全屏');
+   await wait(p,()=>{const full=__cutoff.ui.menus.snapshot().fullscreen;return document.fullscreenElement?.id==='game'&&full.active&&!full.busy;});
+   check(true,'real native fullscreen enters');
+   await tap('button:退出全屏');
+   await wait(p,()=>{const full=__cutoff.ui.menus.snapshot().fullscreen;return !document.fullscreenElement&&!full.active&&!full.busy&&document.hasFocus();});
+   // Window managers may still deliver a blur/resize after fullscreenchange.
+   // Require uninterrupted focus before requesting pointer lock on Deploy.
+   await p.evaluate(()=>new Promise((resolve,reject)=>{
+    let timer;
+    const timeout=setTimeout(()=>finish(false),8000);
+    const events=['focus','blur','resize','fullscreenchange'];
+    function finish(ok){
+     clearTimeout(timer);clearTimeout(timeout);
+     for(const type of events)window.removeEventListener(type,arm);
+     if(ok)resolve();else reject(Error('Focus did not settle after fullscreen exit'));
+    }
+    function arm(){
+     clearTimeout(timer);
+     if(document.hasFocus()&&!document.hidden&&!document.fullscreenElement)timer=setTimeout(()=>finish(true),500);
+    }
+    for(const type of events)window.addEventListener(type,arm);
+    arm();
+   }));
+   check(true,'real native fullscreen exits');
+  }
   await tap('button:部署');await wait(p,()=>__cutoff.mode==='play'||(__cutoff.mode==='pause'&&__cutoff.ui.menus.snapshot().mouseStatus==='failed'),null,30000);let live=await p.evaluate(readLiveCamera);if(live.mode!=='play'){r.pointerLockFallback=true;await tap('button:使用拖动瞄准');await wait(p,()=>__cutoff.mode==='play');}else if(!cfg.touch){r.normalLock=await p.evaluate(lockReceipt);check(live.pointerLocked&&r.normalLock.result==='locked'&&r.normalLock.locked&&r.normalLock.ownsCanvas&&!r.normalLock.pending,'trusted Deploy receives explicit native locked result on its canvas');}
   await shot('play');r.performance.play=await matchedSample(p);if(cfg.touch){const g=await p.evaluate(nativeGeometry);const touchNodes=g.nodes.filter(n=>n.id.startsWith('fps-touch-')&&!n.disabled);check(touchNodes.length===11&&touchNodes.every(n=>n.box.width>=43.9&&n.box.height>=43.9&&(!g.safe||(n.box.x>=g.safe.x-.5&&n.box.y>=g.safe.y-.5&&n.box.x+n.box.width<=g.safe.x+g.safe.width+.5&&n.box.y+n.box.height<=g.safe.y+g.safe.height+.5))),'all eleven native touch controls are at least 44 CSS pixels inside safe screen');const overlap=(a,b)=>Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x)>.5&&Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y)>.5;const ammo=g.nodes.find(n=>n.role==='group'&&n.name==='装备')?.box,objective=g.nodes.find(n=>n.role==='group'&&n.name==='任务目标')?.box,radio=g.nodes.find(n=>n.role==='group'&&n.name==='无线电讯息')?.box;r.layoutClearance={ammo,objective,radio,touch:touchNodes.map(n=>({name:n.name,box:n.box}))};check(Boolean(ammo)&&!touchNodes.some(n=>overlap(ammo,n.box)),'mobile ammunition card does not obscure any touch action');if(radio&&objective)check(!overlap(radio,objective)&&!touchNodes.some(n=>overlap(radio,n.box)),'mobile radio message does not cover objective or touch controls');r.rotations.play=await rotate(p,'play',null);}const before=await p.evaluate(readLiveCamera);
   if(!cfg.touch){await p.keyboard.down('w');await p.waitForTimeout(500);await p.keyboard.up('w');}else{const v=p.viewportSize(),x=v.width*.105,y=v.height*.58,cdp=await context.newCDPSession(p);try{const a={id:1,x,y,radiusX:3,radiusY:3,force:1};await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...a,y:y-35}]});await p.waitForTimeout(500);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await cdp.detach();}}

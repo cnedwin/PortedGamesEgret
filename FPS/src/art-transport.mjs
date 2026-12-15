@@ -86,9 +86,7 @@ export function createArtTransport({files,decode,cache,progress=()=>{},request=f
       stats.downloadBytes+=data.length;
       if(store)void store.put(sha,data).catch(()=>{});
     }
-    const blob=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));
-    try{return await decode(blob,options);}
-    finally{URL.revokeObjectURL(blob);}
+    return decode(url.href,{...options,bytes:data});
   }
   load.stats=stats;
   return load;

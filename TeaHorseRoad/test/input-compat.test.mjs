@@ -3,14 +3,21 @@ import { test } from 'node:test';
 import '../vendor/node-register.mjs';
 
 const { createDriveInput } = await import('../src/play/input.mjs');
+const { createEngine, Sprite } = await import('@egret/engine');
+const { createActionControl } = await import('@egret/engine/ui');
+const { createBrowserPointerInput } = await import('../vendor/engine/dist/web/BrowserPointerInput.js');
 
 function browserWithNavigator(navigator = {}) {
   const eventTarget = new EventTarget();
-  const keys = {
-    navigator: { value: navigator, configurable: true },
-    addEventListener: { value: eventTarget.addEventListener.bind(eventTarget), configurable: true },
-    removeEventListener: { value: eventTarget.removeEventListener.bind(eventTarget), configurable: true },
-  };
+  return replaceGlobals({
+    navigator,
+    addEventListener: eventTarget.addEventListener.bind(eventTarget),
+    removeEventListener: eventTarget.removeEventListener.bind(eventTarget),
+  });
+}
+
+function replaceGlobals(values) {
+  const keys = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, { value, configurable: true }]));
   const previous = Object.fromEntries(Object.keys(keys).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   Object.defineProperties(globalThis, keys);
   return () => {
@@ -20,6 +27,118 @@ function browserWithNavigator(navigator = {}) {
     }
   };
 }
+
+// Model the DOM boundary only. The vendored browser adapter, pointer router,
+// display hit test and action control all run normally.
+function touchBrowser() {
+  class Style {
+    fields = new Map();
+    getPropertyValue(name) { return this.fields.get(name)?.value ?? ''; }
+    getPropertyPriority(name) { return this.fields.get(name)?.priority ?? ''; }
+    setProperty(name, value, priority) { this.fields.set(name, { value, priority }); }
+    removeProperty(name) { this.fields.delete(name); }
+  }
+  class Node extends EventTarget {
+    get ownerDocument() { return document; }
+    get parentNode() { return document; }
+    get nodeType() { return 1; }
+    get isConnected() { return true; }
+  }
+  class Document extends Node {
+    get defaultView() { return window; }
+    get visibilityState() { return 'visible'; }
+  }
+  class Rect {
+    get left() { return 0; }
+    get top() { return 0; }
+    get width() { return 100; }
+    get height() { return 80; }
+  }
+  class Element extends Node {
+    captures = new Set();
+    getBoundingClientRect() { return new Rect(); }
+    setPointerCapture(id) { this.captures.add(id); }
+    hasPointerCapture(id) { return this.captures.has(id); }
+    releasePointerCapture(id) { this.captures.delete(id); }
+  }
+  class HTMLElement extends Element {
+    inline = new Style();
+    get style() { return this.inline; }
+  }
+  class Canvas extends HTMLElement {
+    get width() { return 100; }
+  }
+  class MouseEvent extends Event {
+    get clientX() { return 20; }
+    get clientY() { return 20; }
+    get buttons() { return this.type === 'pointerup' ? 0 : 1; }
+  }
+  class PointerEvent extends MouseEvent {
+    constructor(type, id) { super(type); this.id = id; }
+    get pointerId() { return this.id; }
+    get pointerType() { return 'touch'; }
+    get pressure() { return 0.5; }
+    get width() { return 2; }
+    get height() { return 2; }
+  }
+  const window = new EventTarget();
+  const document = new Document();
+  const canvas = new Canvas();
+  const computed = new Style();
+  for (const property of ['transform', 'perspective', 'rotate', 'scale']) computed.setProperty(property, 'none');
+  computed.setProperty('zoom', '1');
+  computed.setProperty('object-fit', 'fill');
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    computed.setProperty(`padding-${side}`, '0px');
+    computed.setProperty(`border-${side}-width`, '0px');
+  }
+  window.getComputedStyle = () => computed;
+  const restore = replaceGlobals({
+    window, document, Node, Document, DOMRectReadOnly: Rect, Element, HTMLElement, HTMLCanvasElement: Canvas,
+    CSSStyleDeclaration: Style, MouseEvent, PointerEvent,
+  });
+  return { window, canvas, restore, emit: (target, type, id) => target.dispatchEvent(new PointerEvent(type, id)) };
+}
+
+test('a signed Safari touch presses and releases a canvas action with its original ID', async () => {
+  const { window, canvas, restore, emit } = touchBrowser();
+  const id = -1850474908;
+  const pressed = [];
+  let activations = 0;
+  let engine, input, action;
+  try {
+    engine = await createEngine({ host: {
+      surface: canvas,
+      start() {}, stop() {}, async close() {},
+      setTimeout(callback, ms) {
+        const timer = setTimeout(callback, ms);
+        return () => clearTimeout(timer);
+      },
+    } });
+    const scope = engine.createScope();
+    const face = scope.use(new Sprite());
+    face.touchEnabled = true;
+    face.hitArea = { x: 0, y: 0, width: 50, height: 50 };
+    engine.stage.addChild(face);
+    input = createBrowserPointerInput({ engine, scope, width: 100, height: 80 });
+    action = createActionControl({ input, target: face, onActivate: () => ++activations, onPressChange: value => pressed.push(value) });
+
+    emit(canvas, 'pointerdown', id);
+    assert.deepEqual([...canvas.captures], [id], 'the browser adapter captures the original signed touch ID');
+    assert.deepEqual(pressed, [true]);
+    assert.equal(activations, 0);
+    emit(window, 'pointerup', id);
+    assert.deepEqual(pressed, [true, false]);
+    assert.equal(activations, 1);
+    assert.equal(canvas.captures.size, 0);
+    assert.equal(input.contacts.length, 0);
+  } finally {
+    action?.dispose();
+    input?.dispose();
+    await engine?.dispose();
+    restore();
+  }
+});
 
 test('touch and keyboard driving work without the optional Gamepad API', () => {
   const restore = browserWithNavigator();

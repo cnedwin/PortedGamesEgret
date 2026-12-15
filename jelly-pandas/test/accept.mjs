@@ -113,7 +113,7 @@ async function saveCompatibility(){
   await broken.context().close();
 }
 async function refusedAsset(resource='roster'){
-  const file=resource==='glyph'?'/vendor/engine/dist/web/browserGameGlyphFont.js':'/assets/panda-roster.webp';
+  const file=resource==='glyph'?'/vendor/engine/dist/web/game/browserGameGlyphFont.js':'/assets/panda-roster.webp';
   let refused=0;const failures=[];
   const pg=await makePage('en',{width:844,height:390,before:async page=>{
     page.on('requestfailed',r=>failures.push({url:r.url(),error:r.failure()?.errorText}));
@@ -153,6 +153,6 @@ try {
 finally{
   const problems=pages.flatMap(p=>p.problems??[]);
   if(evidence){await mkdir(evidence,{recursive:true});await writeFile(resolve(evidence,'report.json'),JSON.stringify({checks,problems,observations},null,2)+'\n');}
-  report('Jelly Pandas · actual browser acceptance (SwiftShader; mobile touch simulated)',checks,problems);
+  report('Jelly Pandas · actual browser acceptance (mobile touch simulated)',checks,problems);
   await browser.close();await server.close();
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createExpedition } from '../src/expedition.mjs';
+import { canChooseMasterpiece, createExpedition, earnedSeals, evaluateScroll } from '../src/expedition.mjs';
 
 const FRAME = 1 / 60;
 
@@ -393,4 +393,198 @@ test('chapter progress is session-only and a new expedition never inherits saved
   assert.equal(first.state.district, 'huizhou');
   first.restart();
   assert.deepEqual(first.state, initial);
+});
+
+test('the eastern ferry stele requires wetting paper before rubbing all three bands and blocks overlap', () => {
+  const expedition = createExpedition();
+  const { state } = expedition;
+  walkTo(expedition, 3.8, 2.6);
+  assert.equal(expedition.context(), '拓古碑');
+  for (let i = 0; i < 6; i++) expedition.step(0.2, 1, -0.8);
+  assert.ok(Math.abs(state.x - 4.45) >= 0.41 || Math.abs(state.z - 2.05) >= 0.33);
+  walkTo(expedition, 3.8, 2.6);
+  assert.equal(expedition.action(), true);
+  assert.equal(state.panel, 'stele');
+  assert.equal(state.steleWet, false);
+  assert.equal(expedition.rubStele(1), true);
+  assert.equal(state.steleWet, true);
+  assert.deepEqual(state.steleParts, [false, false, false]);
+  assert.equal(expedition.rubStele(1), true);
+  assert.equal(expedition.rubStele(1), false);
+  assert.equal(state.steleFeedback, 'already-rubbed');
+  assert.equal(expedition.rubStele(0), true);
+  assert.equal(state.steleRubbed, false);
+  assert.equal(expedition.rubStele(2), true);
+  assert.equal(state.steleRubbed, true);
+  assert.ok(earnedSeals(state).includes('stele'));
+  assert.equal(expedition.rubStele(), true);
+  assert.equal(state.panel, null);
+  assert.equal(expedition.context(), '');
+});
+
+test('flipping and serving tofu within the golden heat window awards the gourmet seal, and ready dishes can be retried', () => {
+  const expedition = createExpedition();
+  const { state } = expedition;
+  reachHuizhou(expedition);
+  walkTo(expedition, -4, 3);
+  assert.equal(expedition.action(), true);
+  assert.equal(expedition.foodAction(), true);
+  expedition.step(3, 0, 0);
+  assert.equal(expedition.foodAction(), true);
+  expedition.step(3, 0, 0);
+  assert.equal(state.foodStage, 'ready');
+  assert.equal(state.foodPerfect, false);
+  assert.equal(expedition.retryFood(), true);
+  assert.equal(state.foodStage, 'first');
+  assert.equal(state.foodProgress, 0);
+
+  // Flip side 1 inside [0.66, 0.90] (2.1s * 0.78 ≈ 1.64s) and serve side 2 inside [0.66, 0.90] (1.5s * 0.78 ≈ 1.17s)
+  expedition.step(1.64, 0, 0);
+  assert.equal(state.foodFeedback, 'golden-flip');
+  assert.equal(expedition.foodAction(), true);
+  assert.equal(state.foodFirstGolden, true);
+  assert.equal(state.foodStage, 'second');
+  expedition.step(1.17, 0, 0);
+  assert.equal(state.foodFeedback, 'golden-serve');
+  assert.equal(expedition.foodAction(), true);
+  assert.equal(state.foodPerfect, true);
+  assert.equal(state.foodShared, true);
+  assert.equal(state.panel, null);
+  assert.ok(earnedSeals(state).includes('tofu'));
+});
+
+test('grinding Huizhou cinnabar unlocks the third vermilion woodblock with turn and shift registration', () => {
+  const expedition = createExpedition();
+  const { state } = expedition;
+  reachHuizhou(expedition);
+
+  // Print the two base blocks first to open the route, then fetch cinnabar and return to add the third pass.
+  walkTo(expedition, 0, -3);
+  expedition.action();
+  expedition.pressPrint();
+  expedition.rotatePrint(1);
+  assert.equal(expedition.pressPrint(), true);
+  assert.equal(state.printed, true);
+  assert.equal(state.panel, null);
+
+  walkTo(expedition, 3.3, 0.8);
+  assert.equal(expedition.context(), '访丹青铺');
+  assert.equal(expedition.action(), true);
+  assert.equal(expedition.grindPigment(), false);
+  assert.equal(expedition.selectPigment('azurite'), false);
+  assert.equal(state.pigmentFeedback, 'wrong-azurite');
+  assert.equal(expedition.selectPigment('cinnabar'), true);
+  assert.equal(expedition.grindPigment(), true);
+  assert.equal(expedition.grindPigment(), true);
+  assert.equal(state.hasVermilion, false);
+  assert.equal(expedition.grindPigment(), true);
+  assert.equal(state.hasVermilion, true);
+  assert.ok(earnedSeals(state).includes('pigment'));
+  assert.equal(expedition.grindPigment(), true);
+  assert.equal(state.panel, null);
+
+  walkTo(expedition, 0, -3);
+  assert.equal(expedition.context(), '补印朱砂');
+  assert.equal(expedition.action(), true);
+  assert.equal(state.printPass, 'vermilion');
+  assert.equal(expedition.pressPrint(), false);
+  assert.deepEqual(state.vermilionOffset, { turn: 0, shift: -2 });
+  assert.equal(expedition.rotatePrint(1), true);
+  assert.equal(expedition.rotatePrint(1), true);
+  assert.equal(expedition.pressPrint(), false);
+  assert.equal(expedition.shiftPrint(1), true);
+  assert.equal(expedition.shiftPrint(1), true);
+  assert.equal(state.vermilionShift, 0);
+  assert.equal(expedition.pressPrint(), true);
+  assert.equal(state.vermilionPrinted, true);
+  assert.equal(state.panel, null);
+  assert.equal(expedition.context(), '');
+});
+
+test('studying Xu Guo Arch, collating the Nankong manuscript and collecting seals unlock the masterpiece scroll ending', () => {
+  const expedition = createExpedition();
+  const { state } = expedition;
+  walkTo(expedition, -3.8, 2.6);
+  expedition.action();
+  expedition.cancelPanel();
+  walkTo(expedition, 3.8, 2.6);
+  expedition.action();
+  expedition.rubStele();
+  expedition.rubStele(0);
+  expedition.rubStele(1);
+  expedition.rubStele(2);
+  expedition.cancelPanel();
+
+  reachHuizhou(expedition);
+  walkTo(expedition, -4, 3);
+  expedition.action();
+  expedition.foodAction();
+  expedition.step(1.64, 0, 0);
+  expedition.foodAction();
+  expedition.step(1.17, 0, 0);
+  expedition.foodAction();
+
+  walkTo(expedition, 3.3, 0.8);
+  expedition.action();
+  expedition.selectPigment('cinnabar');
+  for (let i = 0; i < 3; i++) expedition.grindPigment();
+  expedition.cancelPanel();
+
+  walkTo(expedition, -2.3, -6.2);
+  assert.equal(expedition.context(), '辨石坊纹');
+  assert.equal(expedition.action(), true);
+  assert.equal(expedition.answerArch(1), false);
+  assert.equal(state.archFeedback, 'wrong-pillars');
+  assert.equal(expedition.answerArch(0), true);
+  assert.equal(expedition.answerArch(0), false);
+  assert.equal(state.archFeedback, 'wrong-carving');
+  assert.equal(expedition.answerArch(1), true);
+  assert.equal(state.archStudied, true);
+  expedition.cancelPanel();
+
+  walkTo(expedition, 0, -3);
+  expedition.action();
+  expedition.pressPrint();
+  expedition.rotatePrint(-1);
+  assert.equal(expedition.pressPrint(), true);
+  assert.equal(state.printPass, 'vermilion');
+  expedition.rotatePrint(1);
+  expedition.rotatePrint(1);
+  expedition.shiftPrint(1);
+  expedition.shiftPrint(1);
+  assert.equal(expedition.pressPrint(), true);
+  expedition.step(1.5, 0, 0);
+
+  walkTo(expedition, 0, -11);
+  expedition.action();
+  assert.equal(state.district, 'temple');
+
+  // Before collating the manuscript, the hidden scroll ending is still locked.
+  walkTo(expedition, 0, -3);
+  expedition.action();
+  assert.equal(canChooseMasterpiece(state), false);
+  assert.equal(expedition.chooseEnding('scroll'), false);
+  expedition.cancelPanel();
+
+  walkTo(expedition, -2.7, -2.1);
+  assert.equal(expedition.context(), '校勘残卷');
+  assert.equal(expedition.action(), true);
+  assert.equal(expedition.pickSlip('ginkgo'), false);
+  assert.equal(state.collateFeedback, 'wrong-slip');
+  assert.equal(expedition.pickSlip('ink'), true);
+  assert.equal(expedition.pickSlip('block'), true);
+  assert.equal(expedition.pickSlip('ginkgo'), true);
+  assert.equal(state.manuscriptCollated, true);
+  expedition.cancelPanel();
+
+  assert.equal(earnedSeals(state).length, 6);
+  assert.equal(canChooseMasterpiece(state), true);
+  const evaluation = evaluateScroll(state);
+  assert.equal(evaluation.rank, '神品');
+  assert.equal(evaluation.title, '神品 · 六印毫发无爽');
+
+  walkTo(expedition, 0, -3);
+  expedition.action();
+  assert.equal(expedition.chooseEnding('scroll'), true);
+  assert.equal(state.ending, 'scroll');
 });

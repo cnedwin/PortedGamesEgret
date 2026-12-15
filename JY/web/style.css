@@ -11,7 +11,9 @@ main { position:relative; width:100%; height:100vh; height:100dvh; overflow:hidd
 #native-title-holder { position:absolute; inset:0; }
 .viewport { position:relative; width:100%; height:100%; overflow:hidden; background:#101d22; touch-action:none; }
 canvas { display:block; touch-action:none; image-rendering:auto; outline:none; }
-canvas:focus-visible { outline:2px solid #b49b68; outline-offset:-2px; }
+@media (pointer:fine) {
+  canvas:focus-visible { outline:1px solid #cfbea68c; outline-offset:-1px; }
+}
 .viewport > #game { display:block; width:100%; height:100%; }
 .jy-play-holder { position:absolute; inset:0; overflow:hidden; touch-action:none; }
 .jy-play-holder > #game { position:absolute; inset:0; width:100%; height:100%; }

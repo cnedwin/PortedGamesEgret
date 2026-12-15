@@ -5,9 +5,9 @@
 // the handle a view is.
 import { EgretError } from '@egret/runtime';
 import { directViewActivation, viewTapActivation } from './playActivation.js';
-import { TABLET_SHORT_SIDE, checkView, planView } from './view.js';
+import { TABLET_SHORT_SIDE, planView } from './view.js';
 import { createPlayDialogs } from './playDialogs.js';
-import { READ_CHANGED, READ_VISIBILITY, checkBindings, checkViewRequest, collectionPanel, compatibleBindings, createViewPainter, endOf, readBinding, richStyle, rowNames, sameDescription, usesParagraph, variantsOf, withChildren } from './playViewParts.js';
+import { EMPTY, READ_CHANGED, READ_VISIBILITY, checkViewRequest, createViewPainter, describeSemanticPart, endOf, makeBadge, newMade, partTextOptions, prepareRowReplacement, readBinding, relative, retainsLastText, richStyle, semanticParentOf, semanticRoleOf } from './playViewParts.js';
 import { createPlayViewScrolls } from './playViewScroll.js';
 import { clippedDisplayRect } from './screenClipGeometry.js';
 import { createBrowserTextInput } from './BrowserTextInput.js';
@@ -42,6 +42,7 @@ export function createPlayViews(game, hooks) {
         };
     }
     let focused, modalOwner;
+    let deferredModalFocus;
     let textEditor;
     let editing;
     const beforeModal = new WeakMap();
@@ -66,6 +67,10 @@ export function createPlayViews(game, hooks) {
         focused?.owner.focusMark(focused.name, false);
         focused = next;
         focused?.owner.focusMark(focused.name, true);
+    };
+    const focusFromInput = (next) => {
+        deferredModalFocus = undefined;
+        focus(next);
     };
     function cancelEdit(owner) {
         if (editing !== undefined && (owner === undefined || editing.owner === owner))
@@ -111,7 +116,7 @@ export function createPlayViews(game, hooks) {
             zIndex: 30,
             onError: hooks.failed
         });
-        focus({ owner, name });
+        focusFromInput({ owner, name });
         const current = { owner, name, rect, width, height };
         editing = current;
         try {
@@ -138,21 +143,43 @@ export function createPlayViews(game, hooks) {
         }
         return true;
     }
+    const restoreModalFocus = (restore, preferOwner = false) => {
+        deferredModalFocus = undefined;
+        if (restore !== undefined && live.has(restore.owner) && !restore.owner.acceptsInput()) {
+            // A screen stack closes a modal before reactivating the screen beneath it.
+            // Keep the authored name across that inactive interval rather than dropping it.
+            deferredModalFocus = restore;
+            focus(targets().find(eligible));
+            return;
+        }
+        const fallback = preferOwner && restore !== undefined ? targets(restore.owner).find(eligible) : undefined;
+        focus(eligible(restore) ? restore : (fallback ?? targets().find(eligible)));
+    };
     const syncModalFocus = () => {
         const modal = topModal();
-        if (modal === modalOwner)
+        if (modal === modalOwner) {
+            const restore = deferredModalFocus;
+            if (restore !== undefined) {
+                if (!live.has(restore.owner))
+                    deferredModalFocus = undefined;
+                else if (restore.owner.acceptsInput())
+                    restoreModalFocus(restore, true);
+            }
             return;
+        }
         const previous = modalOwner;
         modalOwner = modal;
         if (editing !== undefined && !inView(editing.owner, modal))
             cancelEdit();
         if (modal !== undefined && !beforeModal.has(modal)) {
-            beforeModal.set(modal, focused);
+            beforeModal.set(modal, deferredModalFocus ?? focused);
+            deferredModalFocus = undefined;
             const name = modal.initialFocus;
             focus(name !== undefined && modal.reveal(name) ? { owner: modal, name } : targets().find(eligible));
             return;
         }
-        let restore = previous === undefined ? undefined : beforeModal.get(previous);
+        const continued = previous === undefined && deferredModalFocus !== undefined;
+        let restore = previous === undefined ? deferredModalFocus : beforeModal.get(previous);
         if (previous !== undefined)
             beforeModal.delete(previous);
         // A covered dialog can be dismissed before the one covering it.
@@ -161,7 +188,7 @@ export function createPlayViews(game, hooks) {
             beforeModal.delete(restore.owner);
             restore = saved;
         }
-        focus(eligible(restore) ? restore : targets().find(eligible));
+        restoreModalFocus(restore, continued);
     };
     const moveFocus = (step, wrap, only) => {
         const choices = targets(only);
@@ -176,7 +203,7 @@ export function createPlayViews(game, hooks) {
             }
             const next = choices[index];
             if (next.owner.reveal(next.name)) {
-                focus(next);
+                focusFromInput(next);
                 return true;
             }
         }
@@ -226,14 +253,17 @@ export function createPlayViews(game, hooks) {
             item.part.type === 'toggle' ||
             (item.part.type === 'panel' && bindingOf(item)?.tap !== undefined);
         const pointerOnly = (item) => bindingOf(item)?.pointerOnly === true;
-        const { paint, paintParagraph, requestImage } = createViewPainter({
+        const { paint, requestImage, attachParagraph } = createViewPainter({
             game,
             skin: () => plan.skin,
             hasAction,
             made: () => made,
             ended: () => ended,
             queueImage,
-            failed: cause => hooks.failed(cause)
+            failed: cause => hooks.failed(cause),
+            paragraphCache,
+            paragraphScope: () => (paragraphScope ??= game.engine.createScope()),
+            paragraphModule: () => (paragraphModule ??= import('./playViewParagraph.js'))
         });
         const isShown = () => !ended && shown && visibleOnStage(root, game.browser.stage);
         const allowsInput = () => active && isShown() && inView(record);
@@ -279,7 +309,7 @@ export function createPlayViews(game, hooks) {
                 return;
             const name = nameOf(item);
             if (name !== undefined && !pointerOnly(item) && semanticsAllows(item))
-                focus({ owner: record, name });
+                focusFromInput({ owner: record, name });
             const binding = bindingOf(item);
             try {
                 binding?.tap?.(state(), activation);
@@ -333,94 +363,16 @@ export function createPlayViews(game, hooks) {
                 ? makeScroll(node, offsets.get(part.name ?? '') ?? 0, () => allowsInput() && visibleOnStage(node, game.browser.stage, true))
                 : undefined;
             const start = part.type === 'text' || part.type === 'button' || part.type === 'toggle' ? String(part.text ?? '') : '';
-            const textBinding = part.name === undefined ? undefined : bind[part.name];
-            const retainLastText = () => {
-                if (part.type !== 'text' || part.paragraph !== undefined)
-                    return false;
-                if (textBinding?.retainLastText !== undefined)
-                    return textBinding.retainLastText;
-                if (textBinding?.pick === undefined)
-                    return false;
-                for (let at = planned.parent; at >= 0; at = plan.parts[at].parent) {
-                    const ancestor = plan.parts[at].part;
-                    if (ancestor.type === 'button' ||
-                        ancestor.type === 'toggle' ||
-                        (ancestor.type === 'panel' && ancestor.name !== undefined && bind[ancestor.name]?.tap !== undefined))
-                        return false;
-                }
-                return true;
-            };
-            const words = (part.type === 'text' && part.paragraph === undefined) || part.type === 'button' || part.type === 'toggle'
-                ? game.text(start, {
-                    layer: node,
-                    size: part.size ?? (part.type === 'text' ? plan.skin.size : Math.round(plan.skin.size * 0.9)),
-                    align: part.type === 'button' ? 'center' : part.type === 'text' ? (part.align ?? 'left') : 'left',
-                    baseline: 'middle',
-                    ...(part.type === 'text' ? { retainLastText: retainLastText() } : {}),
-                    ...(part.type === 'text' && part.bold !== undefined ? { bold: part.bold } : {}),
-                    ...(part.type === 'button' ? { bold: true } : {}),
-                    ...(part.fontFamily !== undefined ? { fontFamily: part.fontFamily } : {}),
-                    ...(part.fontWeight !== undefined ? { fontWeight: part.fontWeight } : {}),
-                    ...(part.italic !== undefined ? { italic: part.italic } : {})
-                })
-                : undefined;
+            const textOptions = partTextOptions(part, node, plan.skin, () => retainsLastText(planned, plan, bind));
+            const words = textOptions === undefined ? undefined : game.text(start, textOptions);
             const previous = restoreRoll ? rolls.get(part.name ?? '') : undefined;
-            const item = {
-                part,
-                node,
-                scroll,
-                scrollParent: container?.scroll === undefined ? container?.scrollParent : container,
-                words,
-                paragraph: undefined,
-                image: undefined,
-                rect: relative(planned.rect, planned.parent < 0 ? undefined : plan.parts[planned.parent].rect),
-                visible: part.visible ?? true,
-                disabled: false,
-                checked: part.type === 'toggle' ? (part.checked ?? false) : false,
-                selected: part.type === 'button' && part.role === 'tab' ? (part.selected ?? false) : false,
-                value: part.type === 'bar' ? (part.value ?? 1) : 0,
-                color: undefined,
-                text: previous !== undefined ? String(previous.shown) : start,
-                semanticLabel: undefined,
-                badge: false,
-                dot: undefined,
-                focusMark: undefined
-            };
-            if (richStyle(part) !== undefined) {
-                paragraphScope ??= game.engine.createScope();
-                const box = game.sprite(undefined, node);
-                const owner = paragraphScope;
-                paragraphModule ??= import('./playViewParagraph.js');
-                void paragraphModule
-                    .then(({ createParagraph }) => {
-                    if (ended || !made.includes(item) || owner.state !== 'open')
-                        return;
-                    const text = createParagraph(game.engine, owner, paragraphCache);
-                    box.addChild(text);
-                    item.paragraph = { box, text, key: undefined };
-                    paintParagraph(item);
-                })
-                    .catch(cause => {
-                    if (!ended && made.includes(item))
-                        hooks.failed(cause);
-                });
-            }
+            const item = newMade(planned, plan, node, scroll, container, words, previous !== undefined ? String(previous.shown) : start);
+            if (richStyle(part) !== undefined)
+                attachParagraph(item, node);
             if (part.type === 'image' && (part.name === undefined || bind[part.name]?.src === undefined))
                 requestImage(item, part.src);
-            if (part.name !== undefined && bind[part.name]?.badge !== undefined) {
-                const dot = game.sprite(undefined, node);
-                item.dot = {
-                    node: dot,
-                    words: game.text('', {
-                        layer: dot,
-                        size: 13,
-                        align: 'center',
-                        baseline: 'middle',
-                        bold: true,
-                        color: 0xffffff
-                    })
-                };
-            }
+            if (part.name !== undefined && bind[part.name]?.badge !== undefined)
+                item.dot = makeBadge(game, node);
             node.x = item.rect.x;
             node.y = item.rect.y;
             const binding = part.name === undefined ? undefined : bind[part.name];
@@ -530,78 +482,18 @@ export function createPlayViews(game, hooks) {
                 const name = planned.part.name;
                 if (name === undefined || planned.part.type === 'space' || !semanticsAllows(made[planned.index]))
                     continue;
-                let parent = id;
-                for (let at = planned.parent; at >= 0; at = first.parts[at].parent) {
-                    const above = first.parts[at].part;
-                    if (above.name !== undefined) {
-                        parent = id + ':' + above.name;
-                        break;
-                    }
-                }
-                const type = planned.part.type;
-                const role = type === 'panel'
-                    ? planned.part.type === 'panel'
-                        ? (planned.part.role ?? 'group')
-                        : 'group'
-                    : type === 'text'
-                        ? 'text'
-                        : type === 'button'
-                            ? planned.part.type === 'button'
-                                ? (planned.part.role ?? 'button')
-                                : 'button'
-                            : type === 'bar'
-                                ? 'progressbar'
-                                : type === 'image'
-                                    ? 'image'
-                                    : 'switch';
+                const parent = semanticParentOf(first.parts, planned, id);
+                const role = semanticRoleOf(planned.part);
                 const semantic = semantics.add({
                     id: id + ':' + name,
                     role,
                     parent,
                     describe: () => {
                         const item = find(name);
-                        const label = item.semanticLabel ?? item.part.label;
                         const rect = stageRect(item), hidden = !isShown() ||
                             !visibleOnStage(item.node, game.browser.stage) ||
-                            (role !== 'group' && role !== 'tablist' && rect === undefined), enabled = rect !== undefined && hasInput(item), base = {
-                            bounds: rect ?? EMPTY,
-                            hidden,
-                            focused: enabled && !pointerOnly(item) && allowsInput() && focused?.owner === record && focused.name === name
-                        };
-                        if (role === 'group')
-                            return { ...base, name: label ?? name, disabled: hasAction(item) && !pointerOnly(item) && !enabled };
-                        if (role === 'tablist')
-                            return { ...base, name: label ?? name };
-                        if (role === 'image') {
-                            const imageLabel = item.part.type === 'image' ? item.part.label : undefined;
-                            const imageName = label ?? imageLabel;
-                            return { ...base, name: imageName ?? '', hidden: hidden || !imageName };
-                        }
-                        if (role === 'progressbar')
-                            return { ...base, name: label ?? name, range: { now: Math.round(item.value * 100), min: 0, max: 100 } };
-                        if (role === 'switch')
-                            return { ...base, name: label ?? item.text, checked: item.checked, disabled: !enabled };
-                        if (role === 'button' || role === 'tab') {
-                            const selected = role === 'tab' ? { selected: item.selected } : {};
-                            if (item.part.type === 'panel')
-                                return { ...base, name: label ?? name, disabled: !enabled };
-                            if (item.semanticLabel !== undefined)
-                                return { ...base, ...selected, name: item.semanticLabel, disabled: !enabled };
-                            const detail = item.part.type === 'button' ? item.part.description?.replace(/\s+/gu, ' ').trim() : '';
-                            // Preserve the title and keep its optional detail within the semantic name limit.
-                            const detailLimit = 1024 - item.text.length - 2;
-                            const suffix = detailLimit > 0
-                                ? detail
-                                    ?.slice(0, detailLimit)
-                                    .replace(/[\uD800-\uDBFF]$/u, '')
-                                    .trimEnd()
-                                : '';
-                            return { ...base, ...selected, name: suffix ? item.text + '. ' + suffix : item.text, disabled: !enabled };
-                        }
-                        // Optional noninteractive text has no semantic content while blank.
-                        // Retain an explicit accessible label, and keep interactive names strict.
-                        const textName = label ?? item.text;
-                        return { ...base, name: textName, hidden: hidden || !/\S/u.test(textName) };
+                            (role !== 'group' && role !== 'tablist' && rect === undefined), enabled = rect !== undefined && hasInput(item);
+                        return describeSemanticPart(role, name, item, rect, hidden, enabled, enabled && !pointerOnly(item) && allowsInput() && focused?.owner === record && focused.name === name, role === 'group' && hasAction(item) && !pointerOnly(item) && !enabled);
                     },
                     ...(role === 'button' ||
                         role === 'tab' ||
@@ -611,7 +503,7 @@ export function createPlayViews(game, hooks) {
                             onActivate: () => press(find(name), directViewActivation(name, 'semantic')),
                             onFocus() {
                                 if (canFocus(find(name)))
-                                    focus({ owner: record, name });
+                                    focusFromInput({ owner: record, name });
                             }
                         }
                         : {})
@@ -681,74 +573,9 @@ export function createPlayViews(game, hooks) {
                 throw new EgretError('UI_VIEW_BINDING_INVALID', {
                     cause: 'replaceChildren needs a live named panel, rows and a binding table'
                 });
-            const original = collectionPanel(description.root, name);
-            if (original === undefined)
-                throw new EgretError('UI_VIEW_BINDING_INVALID', { cause: name + ': expected a named panel' });
-            const oldNames = rowNames(original.children ?? []);
-            for (const parts of variantsOf(description).slice(1)) {
-                const other = collectionPanel(parts, name);
-                const otherNames = other === undefined ? undefined : rowNames(other.children ?? []);
-                if (otherNames === undefined ||
-                    otherNames.size !== oldNames.size ||
-                    [...oldNames].some(key => !otherNames.has(key)))
-                    throw new EgretError('UI_VIEW_VARIANT_MISMATCH', {
-                        cause: name + ': collection descendants must belong to the same panel in every variant'
-                    });
-            }
-            const nextDescription = {
-                ...description,
-                root: withChildren(description.root, name, children),
-                ...(description.portrait === undefined ? {} : { portrait: withChildren(description.portrait, name, children) }),
-                ...(description.tablet === undefined ? {} : { tablet: withChildren(description.tablet, name, children) }),
-                ...(description.tabletPortrait === undefined
-                    ? {}
-                    : { tabletPortrait: withChildren(description.tabletPortrait, name, children) })
-            };
-            // Validate shape, size, depth and globally unique names before traversing supplied rows.
-            checkView(nextDescription);
-            const newNames = rowNames(children), nextBind = Object.create(null);
-            for (const [key, binding] of Object.entries(bind))
-                if (!oldNames.has(key) || (replacement === undefined && newNames.has(key)))
-                    nextBind[key] = binding;
-            if (replacement !== undefined)
-                for (const [key, binding] of Object.entries(replacement)) {
-                    if (!newNames.has(key))
-                        throw new EgretError('UI_VIEW_BINDING_UNKNOWN', { cause: key + ' is outside the replacement rows' });
-                    nextBind[key] = binding;
-                }
-            checkBindings(nextDescription, nextBind);
-            if (paragraphCache === undefined && variantsOf(nextDescription).some(usesParagraph))
-                throw new EgretError('UI_VIEW_BINDING_INVALID', { cause: 'paragraph parts need a paragraphCache' });
-            const nextPlan = planView(nextDescription, frame());
+            const next = prepareRowReplacement({ description, bind, plan, made, paragraphCache, frame }, name, children, replacement);
+            const { at, oldEnd, nextEnd, oldNames, newNames, reuse } = next;
             const oldPlan = plan, oldMade = made, oldBind = bind, oldDescription = description;
-            const at = oldPlan.names.get(name), nextAt = nextPlan.names.get(name);
-            if (nextAt !== at || nextPlan.variant !== oldPlan.variant)
-                throw new EgretError('UI_VIEW_BINDING_INVALID', { cause: 'arrange the view before replacing rows' });
-            const oldEnd = endOf(oldPlan, at), nextEnd = endOf(nextPlan, at);
-            const reuse = new Map();
-            for (let i = 0; i <= at; i++)
-                reuse.set(i, oldMade[i]);
-            for (let i = nextEnd; i < nextPlan.parts.length; i++)
-                reuse.set(i, oldMade[oldEnd + i - nextEnd]);
-            for (let i = at + 1; i < nextEnd;) {
-                const planned = nextPlan.parts[i], end = endOf(nextPlan, i);
-                const old = oldPlan.names.get(planned.part.name);
-                if (old !== undefined &&
-                    oldPlan.parts[old].parent === at &&
-                    endOf(oldPlan, old) - old === end - i &&
-                    sameDescription(oldPlan.parts[old].part, planned.part)) {
-                    let stable = true;
-                    for (let n = i; n < end; n++) {
-                        const key = nextPlan.parts[n].part.name;
-                        if (key !== undefined && !compatibleBindings(oldBind[key], nextBind[key]))
-                            stable = false;
-                    }
-                    if (stable)
-                        for (let n = i; n < end; n++)
-                            reuse.set(n, oldMade[old + n - i]);
-                }
-                i = end;
-            }
             const previousFocus = focused?.owner === record ? focused.name : undefined;
             const previousTargets = previousFocus === undefined ? [] : record.targets();
             const previousIndex = previousFocus === undefined ? -1 : previousTargets.indexOf(previousFocus);
@@ -756,9 +583,9 @@ export function createPlayViews(game, hooks) {
                 focus(undefined);
             const created = [];
             // Do not release the old resource graph until the new semantic tree is admitted.
-            description = nextDescription;
-            bind = nextBind;
-            plan = nextPlan;
+            description = next.description;
+            bind = next.bind;
+            plan = next.plan;
             made = [];
             let semanticsReplaced = false;
             try {
@@ -912,7 +739,7 @@ export function createPlayViews(game, hooks) {
             focus(name) {
                 if (!live.has(record) || !allowsInput() || !revealForTab(find(name)))
                     return false;
-                focus({ owner: record, name });
+                focusFromInput({ owner: record, name });
                 return true;
             },
             edit(name, request) {
@@ -969,6 +796,7 @@ export function createPlayViews(game, hooks) {
             view: api,
             initialFocus,
             modal: () => description.modal === true && active && isShown(),
+            acceptsInput: allowsInput,
             padNavigation: () => options.gamepad === true && active && isShown(),
             targets: () => made.flatMap(item => (item.part.name !== undefined && followsFocus(item) ? [item.part.name] : [])),
             keeps: name => plan.names.has(name) && followsFocus(find(name)),
@@ -1131,7 +959,7 @@ export function createPlayViews(game, hooks) {
                 return true;
             if (modalOwner !== undefined)
                 return true;
-            focus(undefined);
+            focusFromInput(undefined);
             return false;
         },
         padButtons(pressed, legacyAsking) {
@@ -1216,7 +1044,6 @@ export function createPlayViews(game, hooks) {
         }
     };
 }
-const EMPTY = Object.freeze({ x: 0, y: 0, width: 0, height: 0 });
 function setFocusOutline(item, colour) {
     const g = item.focusMark.graphics, { x, y, width, height } = item.node.hitArea ?? EMPTY;
     g.clear();
@@ -1239,9 +1066,3 @@ function visibleOnStage(node, stage, input = false) {
     return false;
 }
 const visibleRect = (node, area, screen) => clippedDisplayRect(node, area, screen);
-/** A rectangle measured from the corner of the one it is in. */
-function relative(rect, parent) {
-    return parent === undefined
-        ? rect
-        : { x: rect.x - parent.x, y: rect.y - parent.y, width: rect.width, height: rect.height };
-}

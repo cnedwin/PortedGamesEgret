@@ -2,10 +2,25 @@
 export function controls(game,ui,dispatch,zoom,playing,vista,aim){
   const fingers=new Map();
   const keys=game.keys;
-  let one={},pinch=0,mouse=null;
+  let one={},pinch=0,mouse=null,streaming=false;
   const touches=()=>[...fingers.values()];
   const blanks=()=>touches().filter(p=>p.key==='world'||p.key==='pinch');
-  function reset(){fingers.clear();one={};mouse=null;pinch=0}
+  function reset(){fingers.clear();one={};mouse=null;pinch=0;streaming=false}
+  // During an automatic model wait, the same expedition is still live.
+  // Keep following its thumb (including end/cancel), never replay a skill.
+  function stream(waiting){
+    streaming=waiting;
+    one={};mouse=null;pinch=0;
+    for(const [id,f] of fingers)if(f.key!=='walk'&&f.key!=='regrip')fingers.delete(id);
+  }
+  function takeStick(f){
+    for(const [session,old] of fingers){
+      if(old===f||old.key!=='walk'&&old.key!=='regrip')continue;
+      fingers.delete(session);
+      game.browser.pointer.cancel(session,'owner');
+    }
+    f.key='walk';
+  }
   function edge(k){one[k]=true}
   function axis(p){
     const dx=p.x-p.sx,dy=p.y-p.sy,len=Math.hypot(dx,dy);
@@ -40,30 +55,36 @@ export function controls(game,ui,dispatch,zoom,playing,vista,aim){
     if(kind==='begin'){
       let key=ui.pick(x,y);
       const mouseDown=session.pointerType==='mouse';
-      if(!key && !playing())return;
-      if(!key)key=mouseDown?'aim':x<ui.w*.41&&y>ui.h*.38?'walk':'world';
-      if(key==='walk'&&touches().some(x=>x.key==='walk')) key='world';
+      if(!key){
+        key=mouseDown?'aim':x<ui.w*.41&&y>ui.h*.38?'walk':'world';
+        if(!playing()&&!(streaming&&key==='walk'))return;
+      }
+      // A new left thumb may land before the old one lifts, or the OS
+      // may never deliver that lift. Only a deliberate drag takes ownership.
+      if(key==='walk'&&touches().some(p=>p.key==='walk'))key='regrip';
       f={key,x,y,sx:x,sy:y};
       fingers.set(session,f);
       // Near the middle of the view a pinch can straddle the left movement
       // zone. Never take an active stick or any of the combat buttons.
       if(!mouseDown&&['world','walk'].includes(key)&&fingers.size===2){
         const pad=touches().find(p=>p.key==='walk');
-        if(pad&&pad.sx>ui.w*.27&&Math.hypot(pad.x-pad.sx,pad.y-pad.sy)<6&&blanks().length===1)
-          pad.key='world';
+        if(pad&&pad.sx>ui.w*.27&&Math.hypot(pad.x-pad.sx,pad.y-pad.sy)<6&&blanks().length===1){
+          pad.resumeWalk=true;pad.key='world';
+        }
       }
       const b=blanks();
       if(b.length===2){b[0].key=b[1].key='pinch';pinch=Math.max(1,Math.hypot(b[0].x-b[1].x,b[0].y-b[1].y))}
       if(key==='aim')mouse={x,y};
       if(key==='attack'||key==='aim')edge('attack');
       if(['dodge','potion','interact','skill','ultimate'].includes(key))edge(key);
-      if(!['attack','aim','dodge','skill','ultimate','potion','interact','walk','world','pinch'].includes(key))dispatch(key);
+      if(!['attack','aim','dodge','skill','ultimate','potion','interact','walk','regrip','world','pinch'].includes(key))dispatch(key);
       return;
     }
     if(!f)return;
     const lastY=f.y;
     f.x=x;f.y=y;
     if(kind==='move'){
+      if(f.key==='regrip'&&Math.hypot(x-f.sx,y-f.sy)>=12)takeStick(f);
       // Once the thumb reaches the gate, slide the origin with it.
       // Reversing after a long swipe now takes one radius to cross neutral.
       if(f.key==='walk'){
@@ -81,7 +102,15 @@ export function controls(game,ui,dispatch,zoom,playing,vista,aim){
         zoom(d/pinch);pinch=d;
       }
     }else{
-      if(f.key==='pinch')pinch=0;
+      if(f.key==='pinch'){
+        pinch=0;
+        // The left thumb can double as one half of a pinch. Rebase it
+        // where the zoom ended, so resuming movement has no initial jump.
+        for(const p of fingers.values())if(p!==f&&p.key==='pinch'&&p.resumeWalk){
+          p.key=touches().some(t=>t.key==='walk')?'regrip':'walk';
+          p.sx=p.x;p.sy=p.y;p.resumeWalk=false;
+        }
+      }
       if(f.key==='aim'){
         if(kind==='end'&&one.attack)aimAt(f,one);
         mouse=null;
@@ -122,5 +151,5 @@ export function controls(game,ui,dispatch,zoom,playing,vista,aim){
     if(keys.pressed('r'))zoom(1.13);
     return input;
   }
-  return {read,reset,touches,edge};
+  return {read,reset,stream,touches,edge};
 }

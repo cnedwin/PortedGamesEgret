@@ -171,7 +171,7 @@ function itinerary({g,label,en},i,x,y,w,h,cleared=0){
 }
 
 function rules(en){
-  return en?'Two potions for three foes. Choose a boon between fights.':'三战共用两瓶药，每战之间可选一道赐福';
+  return en?'Temporary Lv.45 · 2 potions, 3 fights, boons between fights':'临时 Lv.45 · 三战共用两瓶药，战间选赐福';
 }
 function grades(en){
   return en?'Bronze on victory   ·   Silver at '+silver+' counters   ·   Gold at '+goldRank:

@@ -95,7 +95,13 @@ test('native dialogue and journal expose the scene, keep touch targets separate 
       const band=rect('dialogue-band');
       assert.ok(band.height<=height*.4&&band.y+band.height>=area.y+height-10);
       assert.ok(rect('dialogue-body').height>=80);
-      if(!portrait)assert.equal(rect('dialogue-art').x>rect('dialogue-body').x,right);
+      // The speaker stays at the left edge across all source portrait styles.
+      const art=rect('dialogue-art'),body=rect('dialogue-body');
+      if(!portrait)assert.ok(art.x+art.width<=body.x);
+      else assert.ok(art.x+art.width<=rect('dialogue-speaker').x);
+      assert.ok(rect('dialogue-copy').width>=width*.93);
+      assert.ok(rect('dialogue-history').y+rect('dialogue-history').height<band.y);
+      assert.ok(rect('dialogue-skip-read').y+rect('dialogue-skip-read').height<band.y);
       targets(rect,['dialogue-history','dialogue-skip-read','dialogue-continue']);
     }
     const one=plan(journalDescription(L,1,1)),many=plan(journalDescription(L,20,60));
@@ -105,4 +111,28 @@ test('native dialogue and journal expose the scene, keep touch targets separate 
     targets(many,['journal-back','journal-previous','journal-next']);
     assert.ok(many('journal-body').height>=140);
   }
+});
+
+test('a subtitle tap reveals unseen lines first, then advances once after the accepted frame',async()=>{
+  const h=lab(),pages=[],ack=[];
+  const dialogue=createOpeningDialogue({game:h.game,onPage:p=>pages.push(p.page),onAcknowledge:v=>ack.push(v.skip)});
+  const result=dialogue.talk({text:'短篇對話',head:-1,style:3});
+  await turn();
+  const copy=h.latest.options.bind['dialogue-copy'];
+  assert.equal(copy.pointerOnly,true);
+  copy.tap();
+  assert.deepEqual(ack,[]);
+  h.callbacks[0].job.resolve();
+  await turn();
+  assert.deepEqual(pages,[1]);
+  const scroll={offset:0,maximum:48,page(n){this.offset+=n*48;}};
+  h.latest.scroll=()=>scroll;
+  copy.tap();
+  assert.equal(scroll.offset,48);
+  assert.deepEqual(ack,[]);
+  copy.tap();
+  h.latest.options.bind['dialogue-continue'].tap();
+  assert.equal(await result,true);
+  assert.deepEqual(ack,[false]);
+  dialogue.close();
 });

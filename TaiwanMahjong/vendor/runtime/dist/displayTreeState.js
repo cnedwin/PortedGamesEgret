@@ -1,5 +1,5 @@
 import { EgretError } from "./EgretError.js";
-import { recordVisualChange, VISUAL_STRUCTURE } from "./displayVisualState.js";
+import { recordVisualChange, releaseVisualReferences, VISUAL_STRUCTURE } from "./displayVisualState.js";
 import { engineOf } from "./engineAffinity.js";
 import { assertLive, childLists, nodes, parentOf, parents, roots, terminated } from "./displayNodeState.js";
 export { assertLive, childAtOf, childCountOf, childrenOf, isDisplayNode, isStageRoot, isTerminated, parentOf } from "./displayNodeState.js";
@@ -125,6 +125,8 @@ export function setNodeIndex(parent, child, index) {
 export function terminateNode(node) {
     terminated.add(node);
     recordVisualChange(node, VISUAL_STRUCTURE);
+    // A disposed node gives back the shape mask it took, and a disposed mask stops masking.
+    releaseVisualReferences(node);
     detachNode(node);
 }
 // Indexed insertion has its own captured authority; legacy operations stay unchanged.

@@ -1,0 +1,125 @@
+:root {
+  color-scheme: dark;
+  --ink: #0d2224;
+  --silk: #fff1cd;
+  --gold: #edc988;
+  --thread: #dfbd7b78;
+  --jade: #aecbbf;
+  --gutter: clamp(14px, 4vw, 78px);
+  font-family: "Songti TC", "Noto Serif TC", "PMingLiU", Georgia, serif;
+  color: var(--silk);
+  background: var(--ink);
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 320px;
+  padding: env(safe-area-inset-top) max(var(--gutter),env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--gutter),env(safe-area-inset-left));
+  background: linear-gradient(90deg,#0a1c2224 35%,#081e21cf 73%), linear-gradient(0deg,#071c1fce,transparent 30%,transparent 72%,#0a1d20bd), url(title-art/jade-peaks.webp) center / cover;
+}
+a, button, select, input { color: inherit; font: inherit; cursor: pointer; touch-action: manipulation }
+button, select { border: 1px solid var(--thread); background: #173a3c96; border-radius: 3px; min-height: 44px; min-width: 44px; padding: 0 8px }
+a, button { display: inline-grid; place-content: center; grid-auto-flow: column; text-decoration: none; font-weight: 600 }
+:focus-visible { outline: 2px solid #ffda90; outline-offset: 2px }
+@media (hover:hover) { button:hover, a:hover, select:hover { background-color: #396463ab; color: #fff7d9 } }
+button:active { transform: translateY(1px); background-color: #75402b }
+header, main { width: 100%; max-width: 1490px; margin-inline: auto }
+header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: clamp(54px,10vh,98px); border-bottom: 1px solid var(--thread); color: var(--gold) }
+header a { justify-self: start; align-items: center; gap: .45em; min-height:44px }
+header a span:first-child { font-size: 27px; line-height: .8 }
+#language { justify-self: end; background: none; border-color: transparent }
+h1 { display: flex; align-items: center; margin: 0; font-size: clamp(19px,2.3vw,33px); letter-spacing: .22em; font-weight: 600; white-space: nowrap }
+:lang(en) h1 { letter-spacing: .035em }
+h1::before, h1::after { content: ''; width: .34em; height: .34em; border: 1px solid; background: #9d3b2a; transform: rotate(45deg); margin: 0 .9em 0 .7em }
+main { display: grid; grid-template-columns: minmax(0,1fr) clamp(290px,34%,430px); min-height: 0; gap: 3vw }
+#stage { position: relative; isolation: isolate; user-select: none; min-height: 0; container-type: size; overflow: hidden }
+.moon {
+  width: 82cqmin;
+  aspect-ratio: 1;
+  position: absolute;
+  top: 45%; left: 50%;
+  transform: translate(-50%,-50%);
+  border: 1px solid #e8c88780;
+  outline: 1px solid #e8c88745;
+  outline-offset: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 70px #e6d29326, 0 0 70px #ccdda72b;
+  background: radial-gradient(ellipse at 50% 39%,#c0cfa97d,#9fb89439 56%,#31605b27 73%);
+}
+.moon::before, .moon::after { content: ''; position: absolute; left: 0; top: 50%; width: 8px; height: 8px; background: var(--gold); transform: translate(-50%,-50%) rotate(45deg) }
+.moon::after { left: 100% }
+#shadow { position: absolute; top: 87%; left: 50%; width: 51cqmin; height: 9%; transform: translate(-50%,-50%); background: radial-gradient(ellipse,#001718dc,transparent 71%) }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab }
+canvas:active { cursor: grabbing }
+canvas:focus-visible { outline-offset: -4px }
+#message { margin: 0; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: var(--ink); color: var(--gold); padding: .8em; text-align: center; pointer-events: none }
+#hint { position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%); white-space: nowrap; color: #ecdfbf; font-size: 14px; pointer-events: none; text-shadow: 0 1px 3px #001313,0 0 5px #001313 }
+#folio { align-self: center; min-width: 0; padding: 0 1px; display: grid; gap: clamp(8px,1.8vh,21px) }
+.chapter, .line { display: flex; align-items: center; gap: 12px; min-width: 0 }
+.chapter { color: var(--gold); letter-spacing: .12em; font-size: 15px }
+.chapter i { flex: 1; border-top: 1px solid var(--thread) }
+#number, #clock { font: 14px Georgia,serif; white-space: nowrap; font-variant-numeric: tabular-nums }
+.names button { font: 38px/1 Georgia,serif; color: var(--gold); background: transparent; border: 0 }
+.picker { min-width: 0; flex: 1; position: relative }
+.picker::after { content: ''; position: absolute; top: 45%; right: 15px; width: 7px; height: 7px; border: solid var(--gold); border-width: 0 1px 1px 0; transform: translateY(-50%) rotate(45deg); pointer-events: none }
+select { appearance: none; width: 100%; padding: 5px 30px 5px 10px }
+option,optgroup { font: 16px system-ui,sans-serif; background: var(--ink); color: var(--silk) }
+.names .picker { container-type: inline-size }
+#actor { --size: clamp(29px,3vw,46px); font-size: min(var(--size),calc((100cqi - 35px) / var(--letters,3))); font-weight: 700; text-align: center; text-align-last: center; background: transparent; border-color: transparent; padding-inline: 12px 23px }
+.names .picker::after { right: 6px }
+#dyes { display: flex; justify-content: center; gap: 7px; margin: 0 auto clamp(4px,3vh,40px); height: 6px }
+#dyes span { width: 42px; transform: skew(-34deg); border: 1px solid #fff4d651 }
+.motion label, .scale button { color: var(--gold) }
+.motion, .turn { font-size: 18px; white-space: nowrap }
+#play { width: 5em; background: #a53928 url(title-art/cinnabar.webp) center / cover; border-color: #edc988cc; box-shadow: inset 0 0 0 3px #712014, inset 0 0 0 4px var(--thread) }
+.time { color: var(--jade) }
+input { flex: 1; width: 0; min-width: 0; margin: 0; height: 44px; appearance: none; background: transparent; touch-action: pan-y }
+input::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(90deg,#d3ac68,#69887c); box-shadow: 0 1px 2px #031417 }
+input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -6px; background: var(--gold); border: 2px solid #68472c; outline: 1px solid var(--silk); transform: rotate(45deg) }
+input::-moz-range-track { height: 3px; background: linear-gradient(90deg,#d3ac68,#69887c) }
+input::-moz-range-thumb { width: 11px; height: 11px; background: var(--gold); border: 2px solid #68472c; outline: 1px solid var(--silk); transform: rotate(45deg) }
+#clock { min-width: 88px; text-align: end }
+.turn { padding-top: clamp(10px,3.3vh,38px); border-top: 1px solid var(--thread) }
+.turn button { flex: 1 }
+.scale button { font-size: 24px }
+@media (max-height:580px) and (orientation:landscape) {
+  :root { --gutter: 14px }
+  header { min-height: 45px }
+  main { grid-template-columns: minmax(0,1fr) clamp(254px,38%,350px); gap: 12px }
+  #folio { gap: clamp(0px,calc((100dvh - 327px) / 5),10px) }
+  #dyes { display: none }
+  .turn { padding-top: 0; border: 0 }
+  .motion,.turn { font-size: 16px }
+  .line { gap: 7px }
+  #actor { --size: 26px }
+  .chapter,#hint { font-size: 13px }
+  #hint { bottom: 1% }
+}
+@media (orientation:portrait), (max-width:535px) and (min-height:500px) {
+  body { min-height: 500px; background-image: linear-gradient(0deg,#081f22 10%,#102828de 25%,transparent 68%,#0a1d20aa),url(title-art/jade-peaks.webp) }
+  header { min-height: 48px; font-size: 14px }
+  #language { padding-inline: 0 }
+  h1 { font-size: 18px; letter-spacing: .12em }
+  h1::before,h1::after { margin-inline: .5em }
+  main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; gap: 0; padding-bottom: 8px }
+  #folio { width: min(100%,560px); margin-inline: auto; gap: clamp(1px,calc((100dvh - 620px) / 25),11px) }
+  #dyes { display: none }
+  .turn { padding-top: 0; border: 0 }
+  .line { gap: 8px }
+  #actor { --size: 28px }
+  #hint { bottom: 0; font-size: 13px }
+  .motion,.turn { font-size: 16px }
+  .chapter { font-size: 13px }
+}
+@media (max-width:365px) {
+  h1 { font-size: 16px }
+  h1::before,h1::after { display:none }
+  header { font-size: 13px }
+}
+@container (max-width:245px) {
+  #hint { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis }
+}

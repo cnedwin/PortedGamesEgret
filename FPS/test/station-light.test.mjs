@@ -9,6 +9,14 @@ const {cullStationBatches,splitStationInstances}=await import('../src/static-bat
 const {cullStationShadows,shadowTouchesView}=await import('../src/shadow-volumes.mjs');
 const {createMirrorDetail,registerMirrorIndex,registerMirrorCaster}=await import('../src/mirror-detail.mjs');
 
+function mirrorPass(scene){
+  const prepare=createMirrorDetail(scene);
+  return draw=>{
+    const restore=prepare();
+    try{return draw();}finally{restore();}
+  };
+}
+
 const lens=()=>createPerspectiveCamera3D({fov:90,aspect:1,near:.05,far:120});
 const sunAt=(x,y,z)=>{
   const sun=createDirectionalLight3D({castShadow:true});
@@ -84,7 +92,7 @@ test('the wet-ground pass packs authored attributes, respects deferral and resto
   cullStationBatches([mesh],[]);
   const detach=splitStationInstances(mesh,source,()=>{},(_,i)=>i===1);
   const distant=mesh.children.find(child=>child!==proxy);
-  const run=createMirrorDetail(scene),before=mesh.beforeRender;
+  const run=mirrorPass(scene),before=mesh.beforeRender;
   run(()=>{list.build(scene,camera);assert.equal(mesh.geometry,source);});
   prepareModelShadows(scene);
   let reflection;
@@ -117,9 +125,9 @@ test('mirror triangles retain every authored corner including normalized integer
   source.setAttribute('color',new Attribute3D(Uint8Array.from({length:source.vertexCount*4},(_,i)=>i%251),4,true));
   const depth=new Geometry3D(),scene=new Scene3D(),mesh=new Mesh3D(source,createStandardMaterial3D());
   const from=[7101,4200,1001,611],faces=[3,1,2,0,2,1];
-  registerMirrorIndex(source,depth,from.map(i=>[0,0,0,0,0,i]),faces);
+  registerMirrorIndex(source,depth,Uint32Array.from(from),faces);
   registerMirrorCaster(mesh,{geometry:depth});scene.addChild(mesh);
-  const draw=createMirrorDetail(scene);
+  const draw=mirrorPass(scene);
   let mirror;
   draw(()=>{
     mirror=mesh.geometry;

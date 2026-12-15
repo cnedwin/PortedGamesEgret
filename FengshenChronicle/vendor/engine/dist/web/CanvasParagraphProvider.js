@@ -94,9 +94,19 @@ function graphemes(text) {
     }
     return out;
 }
+/** The end of what shows from `from` to `to`: the spaces at its end are left out. */
+function visibleEnd(clusters, from, to) {
+    let end = to;
+    while (end > from && clusters[end - 1].kind === 'space')
+        end--;
+    return end;
+}
 /** Lays out and draws paragraphs with a canvas's 2D context, with no WebAssembly. */
 export function createCanvasParagraphProvider(options = {}) {
     if (options === null || typeof options !== 'object')
+        throw new EgretError('PARAGRAPH_REQUEST_INVALID');
+    const schedule = options.schedule;
+    if (schedule !== undefined && typeof schedule !== 'function')
         throw new EgretError('PARAGRAPH_REQUEST_INVALID');
     const families = options.families === undefined ? undefined : new Set(options.families.map(name => token(name, 256)));
     if (families !== undefined && (families.size < 1 || families.size > 64))
@@ -243,12 +253,35 @@ export function createCanvasParagraphProvider(options = {}) {
                 throw new EgretError('PARAGRAPH_PROVIDER_DISPOSED');
             if (context?.signal?.aborted)
                 throw new EgretError('PARAGRAPH_PREPARE_CANCELLED', { cause: context.signal.reason });
-            busy = true;
+            const work = () => {
+                if (closed)
+                    throw new EgretError('PARAGRAPH_PROVIDER_DISPOSED');
+                if (context?.signal?.aborted)
+                    throw new EgretError('PARAGRAPH_PREPARE_CANCELLED', { cause: context.signal.reason });
+                if (busy)
+                    throw new EgretError('PARAGRAPH_PROVIDER_BUSY');
+                busy = true;
+                try {
+                    return layout(request);
+                }
+                finally {
+                    busy = false;
+                }
+            };
+            if (schedule === undefined)
+                return work();
             try {
-                return layout(request);
+                const result = await schedule(work, context.signal);
+                if (context.signal.aborted)
+                    throw new EgretError('PARAGRAPH_PREPARE_CANCELLED', { cause: context.signal.reason });
+                if (closed)
+                    throw new EgretError('PARAGRAPH_PROVIDER_DISPOSED');
+                return result;
             }
-            finally {
-                busy = false;
+            catch (cause) {
+                if (context.signal.aborted)
+                    throw new EgretError('PARAGRAPH_PREPARE_CANCELLED', { cause: context.signal.reason });
+                throw cause;
             }
         },
         dispose() {
@@ -265,6 +298,15 @@ export function createCanvasParagraphProvider(options = {}) {
         }
     });
     function layout(request) {
+        const { text, width, density, base, styles, textAlign, maxLines } = readRequest(request);
+        const clusters = clustersOf(text, styles);
+        const lines = breakLines(text, clusters, width);
+        const { truncated, ellipsis } = capLines(lines, maxLines, base, width);
+        const { metrics, geometry, draws } = placeLines(request, lines, base, width, textAlign, truncated, ellipsis);
+        return rasterize(request, draws, density, metrics, geometry);
+    }
+    /** A request, read and refused field by field in the order it always was, and the style of every UTF-16 unit. */
+    function readRequest(request) {
         const text = request.text;
         if (typeof text !== 'string' || text.length > 8192)
             throw new EgretError('PARAGRAPH_REQUEST_INVALID');
@@ -325,6 +367,10 @@ export function createCanvasParagraphProvider(options = {}) {
                 styles[index] = style;
             previous = run.end;
         }
+        return { text, width, density, base, styles, textAlign, maxLines };
+    }
+    /** The characters of a text, each with its kind and style; a character's width is set when its line is laid. */
+    function clustersOf(text, styles) {
         // Characters, each with its kind and its own width.
         const clusters = [];
         for (const [start, end] of graphemes(text)) {
@@ -342,6 +388,10 @@ export function createCanvasParagraphProvider(options = {}) {
             const style = styles[start];
             clusters.push({ start, end, text: piece === '\t' ? ' ' : piece, style, kind, width: 0 });
         }
+        return clusters;
+    }
+    /** The lines of a paragraph: between hard breaks, as many whole units as fit on each. */
+    function breakLines(text, clusters, width) {
         // Where a line may break: before each index in this set.
         const mayBreak = (index) => {
             const before = clusters[index - 1], after = clusters[index];
@@ -374,12 +424,6 @@ export function createCanvasParagraphProvider(options = {}) {
             }
             return total;
         };
-        const visibleEnd = (from, to) => {
-            let end = to;
-            while (end > from && clusters[end - 1].kind === 'space')
-                end--;
-            return end;
-        };
         const pushLine = (from, to, last) => {
             const own = clusters.slice(from, to);
             const x = [];
@@ -403,7 +447,7 @@ export function createCanvasParagraphProvider(options = {}) {
                 pen = runEnd;
                 k = end;
             }
-            const shown = visibleEnd(from, to) - from;
+            const shown = visibleEnd(clusters, from, to) - from;
             const at = from < clusters.length ? clusters[from].start : text.length;
             lines.push({
                 clusters: own,
@@ -414,7 +458,7 @@ export function createCanvasParagraphProvider(options = {}) {
                 last
             });
         };
-        const fits = (from, to) => segmentWidth(from, visibleEnd(from, to)) <= width + 0.001;
+        const fits = (from, to) => segmentWidth(from, visibleEnd(clusters, from, to)) <= width + 0.001;
         for (let index = 0;;) {
             // A hard break or the end of the text ends a run of lines.
             let stop = index;
@@ -452,6 +496,10 @@ export function createCanvasParagraphProvider(options = {}) {
         }
         if (!lines.length)
             pushLine(0, 0, true);
+        return lines;
+    }
+    /** Cuts the lines to `maxLines`, ending the last one kept with an ellipsis. */
+    function capLines(lines, maxLines, base, width) {
         // A line cap, as CanvasKit ends the last line kept: characters come off its end, trailing spaces among them,
         // until an ellipsis fits after the rest. The ellipsis is set in the font of the last character kept when that font
         // has one, and otherwise in the first family of that character's style that has one.
@@ -486,6 +534,10 @@ export function createCanvasParagraphProvider(options = {}) {
             line.width = shown;
             line.reach = shown + markWidth;
         }
+        return { truncated, ellipsis };
+    }
+    /** Places the lines one under another and aligns them: their metrics, their geometry and what is drawn. */
+    function placeLines(request, lines, base, width, textAlign, truncated, ellipsis) {
         // Vertical metrics: each line as tall as its tallest font, and at least the requested line height.
         let top = 0;
         const metricLines = [];
@@ -526,7 +578,8 @@ export function createCanvasParagraphProvider(options = {}) {
             let left = physical === 'center' ? room / 2 : physical === 'right' ? room : 0;
             let stretch;
             if (physical === 'justify' && !line.last && !(truncated && lineIndex === lines.length - 1) && room > 0) {
-                const shown = visibleEnd(0, line.clusters.length);
+                // The line's own characters: where its trailing spaces start, which take no share of the room.
+                const shown = visibleEnd(line.clusters, 0, line.clusters.length);
                 const spaces = line.clusters
                     .slice(0, shown)
                     .map((c, k) => (c.kind === 'space' && k > 0 ? k : -1))
@@ -600,6 +653,10 @@ export function createCanvasParagraphProvider(options = {}) {
         const geometry = request.textGeometry
             ? Object.freeze({ lines: Object.freeze(geometryLines), clusters: Object.freeze(geometryClusters) })
             : undefined;
+        return { metrics, geometry, draws };
+    }
+    /** Draws what reaches ink into an image of its own, at the density asked for. */
+    function rasterize(request, draws, density, metrics, geometry) {
         // Ink: where the drawn characters reach, from the canvas's own boxes where it gives them.
         let inkLeft = Infinity, inkTop = Infinity, inkRight = -Infinity, inkBottom = -Infinity;
         for (const draw of draws) {

@@ -11,6 +11,7 @@ import { createSharedWebGPUPipeline, SHARED_BLENDS, SHARED_PIPELINE_KINDS } from
 import { createSharedEffectPipeline, sharedEffectSlots2D, walkSharedEffects2D, EFFECT_PASSES, EFFECT_UNIFORM_BYTES } from './sharedEffectShaders.js';
 import { createSharedResolvePipeline, createSharedWebGPULayerPipeline, SHARED_LAYER_UNIFORM_BYTES } from './webgpuSharedResolvePass.js';
 import { MAX_LAYER_HANDLES, readSharedLayerEffect2D, readSharedLayerPlacement2D, sharedLayerBakeRefusal2D } from './sharedLayers2D.js';
+import { SharedLayerLedger2D } from './sharedLayerLedger2D.js';
 import { createWebGPURetentionPool } from './webgpuRetentionPool.js';
 import { readOwnedSharedFrame } from '#egret-textured-frame-state';
 import { EgretError } from '@egret/runtime';
@@ -133,8 +134,7 @@ class WebGPUHostImplementation {
     effectPipelines = new Map();
     /** The layer pipelines of a Host made with layers, without and with an effect. */
     layerPipelines = new Map();
-    layers = new Map();
-    layerGarbage = new Set();
+    layers = new SharedLayerLedger2D();
     layerBytes = 0;
     resolvePipeline;
     resolveLayout;
@@ -244,63 +244,39 @@ class WebGPUHostImplementation {
             throw error('WEBGPU_REENTRANT');
         if (!SHARED_OPTIONS.get(this)?.enableLayers)
             throw error('WEBGPU_LAYER_DISABLED');
-        if (this.layers.size >= MAX_LAYER_HANDLES)
+        if (this.layers.slots.size >= MAX_LAYER_HANDLES)
             throw error('WEBGPU_LAYER_BUDGET');
-        const slot = { ready: undefined, pending: undefined, wasReady: false, disposed: false };
+        const slot = this.layers.open();
         const host = this;
         const handle = Object.freeze({
             get state() {
-                if (slot.disposed || host.state === 'closing' || host.state === 'closed')
-                    return 'disposed';
-                if (host.state === 'active' && host.layerReady(slot.ready))
-                    return 'ready';
-                return slot.wasReady ? 'stale' : 'empty';
+                return host.layers.state(slot, host.state, revision => host.layerReady(revision));
             },
             update: (frame) => this.updateLayer(slot, frame),
             dispose: () => this.disposeLayer(handle, slot)
         });
-        this.layers.set(handle, slot);
+        this.layers.slots.set(handle, slot);
         return handle;
     }
     layerStatus() {
-        let readyLayers = 0, pendingLayers = 0;
         // A ready handle is one whose state says so: the Host is active on the generation that baked it.
-        for (const slot of this.layers.values()) {
-            if (this.state === 'active' && this.layerReady(slot.ready))
-                readyLayers++;
-            if (slot.pending)
-                pendingLayers++;
-        }
-        return Object.freeze({ readyLayers, pendingLayers, residentBytes: this.layerBytes });
+        return this.layers.status(revision => this.state === 'active' && this.layerReady(revision), this.layerBytes);
     }
     updateLayer(slot, frame) {
-        const done = deferred();
-        const write = { slot, done, submitted: false, revision: undefined };
-        try {
-            if (slot.disposed)
-                throw error('WEBGPU_LAYER_DISPOSED');
-            this.active();
-            if (this.busy)
-                throw error('WEBGPU_REENTRANT');
-            if (slot.pending)
-                throw error('WEBGPU_LAYER_PENDING');
-            slot.pending = write;
-            this.renderSharedOwnedFrame(frame, undefined, { write });
-        }
-        catch (cause) {
-            if (!write.submitted && slot.pending === write)
-                slot.pending = undefined;
-            done.reject(cause);
-        }
-        return done.promise;
+        return this.layers.write(slot, {
+            disposed: () => error('WEBGPU_LAYER_DISPOSED'),
+            admit: () => {
+                this.active();
+                if (this.busy)
+                    throw error('WEBGPU_REENTRANT');
+            },
+            pending: () => error('WEBGPU_LAYER_PENDING'),
+            render: write => this.renderSharedOwnedFrame(frame, undefined, { write })
+        });
     }
     disposeLayer(handle, slot) {
-        if (slot.disposed)
+        if (!this.layers.retire(handle, slot, () => error('WEBGPU_LAYER_DISPOSED')))
             return;
-        slot.disposed = true;
-        this.layers.delete(handle);
-        slot.pending?.done.reject(error('WEBGPU_LAYER_DISPOSED'));
-        this.dropLayer(slot);
         if (!this.busy) {
             this.busy = true;
             this.cpu = deferred();
@@ -313,24 +289,9 @@ class WebGPUHostImplementation {
             }
         }
     }
-    /** The slot lets go of its ready revision; the revision is released once no frame samples it. */
-    dropLayer(slot) {
-        const revision = slot.ready;
-        slot.ready = undefined;
-        if (revision) {
-            revision.retained = false;
-            if (revision.pins === 0)
-                this.layerGarbage.add(revision);
-        }
-    }
-    unpinLayer(revision) {
-        revision.pins--;
-        if (revision.pins === 0 && !revision.retained)
-            this.layerGarbage.add(revision);
-    }
     sweepLayers() {
-        for (const revision of this.layerGarbage) {
-            this.layerGarbage.delete(revision);
+        for (const revision of this.layers.garbage) {
+            this.layers.garbage.delete(revision);
             this.layerBytes -= revision.bytes;
             const failures = cleanupWebGPUTexture(revision.resource);
             if (failures.length) {
@@ -360,7 +321,7 @@ class WebGPUHostImplementation {
                 ? undefined
                 : readSharedLayerEffect2D(options.enableEffects, options.pixelRatio, effect, frameWidth, frameHeight, effectInvalid);
             this.active();
-            const slot = this.layers.get(layer);
+            const slot = this.layers.slots.get(layer);
             if (!slot)
                 invalid();
             const revision = slot.ready;
@@ -380,7 +341,7 @@ class WebGPUHostImplementation {
         const reads = record.layerReads;
         record.layerReads = undefined;
         for (const read of reads ?? [])
-            this.unpinLayer(read.revision);
+            this.layers.unpin(read.revision);
         const write = record.layerWrite;
         record.layerWrite = undefined;
         if (!write) {
@@ -399,14 +360,9 @@ class WebGPUHostImplementation {
             const index = record.textures.indexOf(revision.resource);
             if (index >= 0)
                 record.textures.splice(index, 1);
-            if (!failure) {
-                // Readers of the old revision keep their own pins.
-                this.dropLayer(slot);
-                revision.retained = true;
-                slot.ready = revision;
-                slot.wasReady = true;
-            }
-            this.unpinLayer(revision);
+            if (!failure)
+                this.layers.publish(slot, revision);
+            this.layers.unpin(revision);
         }
         this.sweepLayers();
         if (slot.pending === write)
@@ -775,8 +731,7 @@ class WebGPUHostImplementation {
         // Otherwise context-invalidated settlement reaches a still-active ledger.
         this.invalidateImageResidency();
         // Kept layers of the lost generation become stale; their targets went with the device.
-        for (const slot of this.layers.values())
-            this.dropLayer(slot);
+        this.layers.dropAll();
         this.sweepLayers();
         this.revokeStages(refused);
         this.cancelTicket(refused);
@@ -957,8 +912,7 @@ class WebGPUHostImplementation {
                     this.proofFailed(cause);
                 }
             }
-        for (const slot of this.layers.values())
-            this.dropLayer(slot);
+        this.layers.dropAll();
         this.sweepLayers();
         this.closeBuffers();
         this.closeImageResidency();
@@ -3613,9 +3567,8 @@ class WebGPUHostImplementation {
         this.revokeStages(error('WEBGPU_CLOSED'));
         this.cancelTicket(error('WEBGPU_CLOSED'));
         // Close disposes every kept layer; a revision a frame still samples is released when that frame retires.
-        for (const slot of this.layers.values())
-            this.dropLayer(slot);
-        this.layers.clear();
+        this.layers.dropAll();
+        this.layers.slots.clear();
         this.cleanup().then(barrier.resolve, barrier.reject);
         return barrier.promise;
     }

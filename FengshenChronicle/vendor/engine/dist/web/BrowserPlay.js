@@ -6,88 +6,23 @@
 // outgrows this one.
 import { EgretError } from '@egret/runtime';
 import { Bitmap, Sprite, animate, createSharedMaterial2D } from '@egret/engine';
-import { createRandom, encodeWav } from '@egret/engine/kit';
-import { createBrowserAudio } from './audio.js';
+import { createRandom } from '@egret/engine/kit';
 import { createBrowserGamepadInput } from './gamepad.js';
 import { createBrowserGame } from './game.js';
+import { isScreenPin, pinBox } from './screen.js';
 import { createBrowserFrameLoop } from './loop.js';
-import { SFX_PRESETS, isSfxRecipe, synthesizeSfx } from './playSfx.js';
-import { createPlayWidgets, verticalPlayWords } from './playWidgets.js';
+import { createPlayWidgets } from './playWidgets.js';
+import { createPlayTexts, PlayText } from './playText.js';
 import { prefersReducedMotion, watchReducedMotion } from './BrowserPreferences.js';
 import { createPlayTouch } from './playTouch.js';
-import { MUSIC_MOODS, MUSIC_PARTS, composeMusic, musicMix } from './playMusic.js';
+import { createPlayAudio } from './playAudio.js';
+import { boxOf, createPlayTiles, hits, hitsAll, near, overlaps, pushOut, seen } from './playOverlap.js';
 import { createDragAndDrop, createGestures } from './gestures.js';
 import { createPlayViews } from './playView.js';
 import { createBadges, createRequest, formatCompact } from './viewParts.js';
 import { pointerTapActivation, semanticTapActivation } from './playActivation.js';
-/** A line of text: a sprite to place, fade, tween and remove like any other, with words that can be changed. */
-export class PlayText extends Sprite {
-    #text;
-    #color;
-    #size;
-    #changed;
-    #styled;
-    #readReady;
-    #ended;
-    constructor(text, changed, color = 0xffffff, size = 24, styled = () => { }, readReady = () => Promise.resolve(), ended = () => { }) {
-        super();
-        this.#text = text;
-        this.#changed = changed;
-        this.#color = color;
-        this.#size = size;
-        this.#styled = styled;
-        this.#readReady = readReady;
-        this.#ended = ended;
-    }
-    /** The current words/style are installed on the display when this resolves. Read again after a change.
-     * A superseded, hidden or removed pending revision rejects with AbortError; raster failures reject too.
-     * This is not a promise that the GPU has presented a frame.
-     */
-    get ready() {
-        return this.#readReady();
-    }
-    dispose() {
-        if (this.isDisposed)
-            return;
-        try {
-            super.dispose();
-        }
-        finally {
-            if (this.isDisposed)
-                this.#ended();
-        }
-    }
-    get text() {
-        return this.#text;
-    }
-    set text(value) {
-        const next = String(value);
-        if (next === this.#text)
-            return;
-        this.#text = next;
-        this.#changed(next);
-    }
-    /** The colour of the words, `0xRRGGBB`. What is not a colour is not taken. */
-    get color() {
-        return this.#color;
-    }
-    set color(value) {
-        if (!Number.isInteger(value) || value < 0 || value > 0xffffff || value === this.#color)
-            return;
-        this.#color = value;
-        this.#styled({ color: value });
-    }
-    /** The size of the words. What is not a size above 0 is not taken. */
-    get size() {
-        return this.#size;
-    }
-    set size(value) {
-        if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value === this.#size)
-            return;
-        this.#size = value;
-        this.#styled({ size: value });
-    }
-}
+import { collectNativeScreenControls } from './screenControlGeometry.js';
+export { PlayText } from './playText.js';
 /**
  * The listener the Engine is given for a tap. A listener of the Engine runs to its end and returns nothing, and one
  * that returns a promise is refused, which ends pointer input; so what the game's function returns is not handed on.
@@ -136,6 +71,8 @@ const PAD_BUTTONS = Object.freeze([
     'r2',
     'select',
     'start',
+    'l3',
+    'r3',
     'up',
     'down',
     'left',
@@ -157,120 +94,25 @@ const SWIPE = 24;
 // A picture is smooth, and read from its smaller copies when drawn small; or sharp, every texel kept.
 const SMOOTH = createSharedMaterial2D({ filter: 'linear', mipmapFilter: 'linear' }), SHARP = createSharedMaterial2D({});
 const PIECES = 256;
-/** A loop of `sfx.loop`. Its voice starts once its sound is made, which is at once for the effects every game has. */
-class PlayingLoop {
-    #voice;
-    #volume;
-    #pitch;
-    #pan;
-    #master = 1;
-    #stopped = false;
-    constructor(sound, mixer, volume, pitch, pan, fadeIn) {
-        this.#volume = Math.max(0, Math.min(1, volume));
-        this.#pitch = Math.max(0.25, Math.min(4, pitch));
-        this.#pan = Math.max(-1, Math.min(1, pan));
-        if (mixer === undefined) {
-            this.#stopped = true;
-            return;
-        }
-        if (sound === undefined)
-            return;
-        try {
-            this.#voice = mixer.play(sound, {
-                loop: true,
-                volume: 0,
-                rate: this.#pitch,
-                pan: this.#pan,
-                whileSilent: 'start',
-                ...(fadeIn > 0 ? { fadeIn: Math.min(fadeIn, 60) } : {})
-            });
-        }
-        catch {
-            // Sound never stops a game.
-        }
-    }
-    /** The volume of every effect, or 0 while they are muted. */
-    heard(master) {
-        this.#master = master;
-        this.#apply();
-    }
-    #apply() {
-        try {
-            this.#voice?.setVolume(this.#stopped ? 0 : this.#volume * this.#master);
-        }
-        catch {
-            /* A voice that has ended takes nothing. */
-        }
-    }
-    get volume() {
-        return this.#volume;
-    }
-    set volume(value) {
-        if (!finite(value))
-            return;
-        this.#volume = Math.max(0, Math.min(1, value));
-        this.#apply();
-    }
-    get pitch() {
-        return this.#pitch;
-    }
-    set pitch(value) {
-        if (!finite(value))
-            return;
-        this.#pitch = Math.max(0.25, Math.min(4, value));
-        try {
-            this.#voice?.setRate(this.#pitch);
-        }
-        catch {
-            /* As above. */
-        }
-    }
-    get pan() {
-        return this.#pan;
-    }
-    set pan(value) {
-        if (!finite(value))
-            return;
-        this.#pan = Math.max(-1, Math.min(1, value));
-        try {
-            this.#voice?.setPan(this.#pan);
-        }
-        catch {
-            /* As above. */
-        }
-    }
-    get stopped() {
-        return this.#stopped;
-    }
-    stop(seconds = 0.1) {
-        if (this.#stopped)
-            return;
-        this.#stopped = true;
-        try {
-            this.#voice?.stop(finite(seconds) && seconds > 0 ? { fade: Math.min(seconds, 60) } : undefined);
-        }
-        catch {
-            /* As above. */
-        }
-    }
-    /** Held while the game is paused. */
-    hold(held) {
-        try {
-            if (held)
-                this.#voice?.pause();
-            else
-                this.#voice?.resume();
-        }
-        catch {
-            /* As above. */
-        }
-    }
+// Where the pointer of each game of `play` last went down, on its stage.
+const pressOrigins = new WeakMap();
+const readySessions = new WeakMap();
+/** Internal companion admission. A setup or restart remains pending through arrange and cleanup. */
+export function playSetupReady(game) {
+    return readySessions.get(game)?.() ?? false;
+}
+/**
+ * Where the pointer of a game of `play` last went down, on its stage; undefined for a game `play` did not make. A
+ * mouse can move on between a press and the next update, so what is found at that update is found where it went down.
+ */
+export function playPressOrigin(game) {
+    return pressOrigins.get(game)?.();
 }
 /** Starts a game in the page. See the guide `play.md`. */
 export async function play(options) {
     if (options === null || typeof options !== 'object')
         throw invalid('play takes an object of options');
-    const { width, height, background = 0, setup, update, onError } = options;
+    const { width, height, background = 0, setup, update, onError, onFrameTiming } = options;
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0)
         throw invalid('width and height are whole numbers above 0');
     if (!colour(background))
@@ -284,11 +126,33 @@ export async function play(options) {
     const renderMode = options.renderMode ?? 'continuous';
     if (renderMode !== 'continuous' && renderMode !== 'on-demand')
         throw invalid("renderMode is 'continuous' or 'on-demand'");
+    const pageBatching = options.webgl2PageBatching;
+    if (pageBatching !== undefined && pageBatching !== 'single-page' && pageBatching !== 'multi-page')
+        throw invalid("webgl2PageBatching is 'single-page' or 'multi-page'");
     if (onError !== undefined && typeof onError !== 'function')
         throw invalid('onError is a function');
+    if (onFrameTiming !== undefined && typeof onFrameTiming !== 'function')
+        throw invalid('onFrameTiming is a function');
+    if (options.afterFrame !== undefined && typeof options.afterFrame !== 'function')
+        throw invalid('afterFrame is a function');
     const fitAsked = options.fit ?? 'contain';
-    if (fitAsked !== 'contain' && fitAsked !== 'expand')
-        throw invalid("fit is 'contain' or 'expand'");
+    if (!['contain', 'expand', 'fixedWidth', 'fixedHeight', 'fixedNarrow', 'fixedWide'].includes(fitAsked))
+        throw invalid("fit is 'contain', 'expand', 'fixedWidth', 'fixedHeight', 'fixedNarrow' or 'fixedWide'");
+    const wholeScale = options.wholeScale ?? false;
+    const uiBounds = options.uiScale;
+    if (uiBounds !== undefined) {
+        const bound = (value) => value === undefined || (typeof value === 'number' && Number.isFinite(value) && value > 0);
+        if (uiBounds === null ||
+            typeof uiBounds !== 'object' ||
+            !bound(uiBounds.min) ||
+            !bound(uiBounds.max) ||
+            (uiBounds.min !== undefined && uiBounds.max !== undefined && uiBounds.min > uiBounds.max))
+            throw invalid('uiScale is { min, max }, CSS pixels a unit above 0, min not above max');
+    }
+    if (typeof wholeScale !== 'boolean')
+        throw invalid('wholeScale is true or false');
+    if (wholeScale && (options.canvas !== undefined || (options.pixelRatio !== undefined && options.pixelRatio !== 1)))
+        throw invalid('wholeScale needs a canvas of play itself, drawn at pixelRatio 1');
     if (options.portrait !== undefined &&
         (options.portrait === null ||
             typeof options.portrait !== 'object' ||
@@ -316,12 +180,6 @@ export async function play(options) {
         throw invalid('audio is true or false');
     if (options.reducedMotion !== undefined && typeof options.reducedMotion !== 'boolean')
         throw invalid('reducedMotion is true or false');
-    // Given, it is the game's; not given, it follows the system's setting.
-    let reduced = options.reducedMotion ?? prefersReducedMotion(), followSystem = options.reducedMotion === undefined;
-    const unwatchMotion = watchReducedMotion(next => {
-        if (followSystem)
-            reduced = next;
-    });
     const blendSpace = options.blendSpace ?? 'srgb';
     if (blendSpace !== 'linear' && blendSpace !== 'srgb')
         throw invalid("blendSpace is 'srgb' or 'linear'");
@@ -329,6 +187,19 @@ export async function play(options) {
     if (page === undefined)
         throw invalid('play needs a page');
     const win = page.defaultView ?? globalThis;
+    // Omitted audio is a convenience: a host without either native live audio constructor
+    // still starts the game. Explicit true is a requirement and fails before owning page resources.
+    const audioAvailable = typeof globalThis.AudioContext === 'function' ||
+        typeof globalThis.webkitAudioContext === 'function';
+    if (options.audio === true && !audioAvailable)
+        throw new EgretError('AUDIO_HOST_UNAVAILABLE');
+    const enableAudio = options.audio ?? audioAvailable;
+    // Given, it is the game's; not given, it follows the system's setting.
+    let reduced = options.reducedMotion ?? prefersReducedMotion(), followSystem = options.reducedMotion === undefined;
+    const unwatchMotion = watchReducedMotion(next => {
+        if (followSystem)
+            reduced = next;
+    });
     // The canvas: the caller's as it stands, or one of our own in a holder it is fitted into.
     const embedded = options.parent !== undefined || options.canvas !== undefined;
     let holder, canvas = options.canvas;
@@ -352,7 +223,7 @@ export async function play(options) {
     const surface = canvas;
     let api;
     const deviceDensity = Number(globalThis.devicePixelRatio);
-    const playDensity = options.pixelRatio ?? (deviceDensity > 0 ? Math.min(deviceDensity, 2) : 1);
+    const playDensity = options.pixelRatio ?? (wholeScale ? 1 : deviceDensity > 0 ? Math.min(deviceDensity, 2) : 1);
     const baseBrowser = await createBrowserGame({
         canvas: surface,
         width,
@@ -364,11 +235,15 @@ export async function play(options) {
         effects: true,
         ...(options.staticLayers === undefined ? {} : { staticLayers: options.staticLayers }),
         autoStart: false,
+        renderMode,
         keyboard: false,
-        ...(holder === undefined ? {} : { fit: fitAsked, fitTo: holder }),
+        ...(holder === undefined ? {} : { fit: fitAsked, fitTo: holder, ...(wholeScale ? { wholeScale } : {}) }),
         ...(options.portrait === undefined ? {} : { portrait: options.portrait }),
         ...(options.insets === undefined ? {} : { insets: options.insets }),
         ...(options.backend === undefined ? {} : { backend: options.backend }),
+        ...(pageBatching === undefined ? {} : { webgl2PageBatching: pageBatching }),
+        ...(options.textWorkBudgetMs === undefined ? {} : { textWorkBudgetMs: options.textWorkBudgetMs }),
+        ...(options.textWorkBudgetWhen === undefined ? {} : { textWorkBudgetWhen: options.textWorkBudgetWhen }),
         pixelRatio: playDensity,
         ...(options.beforeRender === undefined ? {} : { beforeRender: options.beforeRender }),
         ...(options.renderRetry === undefined ? {} : { renderRetry: options.renderRetry }),
@@ -386,6 +261,7 @@ export async function play(options) {
             redraw++;
     };
     let sourceSeconds = 0, clockSeconds = 0, realStep = 0, playStep = 0, generation = 0;
+    let lastDrawAccepted = false;
     // Rendering keeps its wall-clock cadence; the real Engine clock advances only by gameplay time.
     const playLoop = createBrowserFrameLoop({
         engine: {
@@ -425,6 +301,8 @@ export async function play(options) {
                 const pending = redraw, next = revision?.revision, nextLayer = baseBrowser.staticLayers?.revision ?? 0;
                 // Drawn as the game draws: a frame of too many images is left undrawn with a warning, not the game stopped.
                 const submitted = baseBrowser.drawFrame(frame);
+                if (onFrameTiming !== undefined)
+                    lastDrawAccepted = submitted !== undefined;
                 if (submitted === undefined)
                     return undefined;
                 if (next !== undefined) {
@@ -439,6 +317,7 @@ export async function play(options) {
         host: baseBrowser.host,
         frame: () => baseBrowser.frame,
         ...(options.beforeRender === undefined ? {} : { beforeRender: options.beforeRender }),
+        ...(options.afterFrame === undefined ? {} : { afterFrame: options.afterFrame }),
         ...(options.renderRetry === undefined ? {} : { renderRetry: options.renderRetry }),
         ...(revision === undefined
             ? {}
@@ -447,6 +326,15 @@ export async function play(options) {
                     lastLayerRevision !== (baseBrowser.staticLayers?.revision ?? 0) ||
                     shownRedraw !== redraw ||
                     lastFrame !== baseBrowser.frame
+            }),
+        // Play owns the active loop. The BrowserGame below it is deliberately not auto-started.
+        ...(onFrameTiming === undefined
+            ? {}
+            : {
+                onFrameTiming: sample => {
+                    const outcome = sample.outcome === 'rendered' ? (lastDrawAccepted ? 'submitted' : 'refused') : sample.outcome;
+                    onFrameTiming(Object.freeze({ ...sample, outcome }));
+                }
             }),
         update: () => {
             if (!disposed && playLoop.state === 'running')
@@ -475,12 +363,20 @@ export async function play(options) {
     // Where the design is on the stage: the layers are moved there, so (0, 0) is the design's corner however much of
     // the stage the window shows around it. The cover is the stage's own, over all of it.
     let shown = baseBrowser.screen;
+    const view = { x: 0, y: 0 };
+    // The last sampled shake belongs to the presented state. A resize projects
+    // that state again, even while paused, without advancing the play clock.
+    let shiftX = 0, shiftY = 0;
+    const placeWorldLayers = () => {
+        world.x = effects.x = shown.designRect.x + shiftX - view.x;
+        world.y = effects.y = shown.designRect.y + shiftY - view.y;
+    };
     const placeLayers = () => {
+        placeWorldLayers();
         ui.x = glass.x = shown.designRect.x;
         ui.y = glass.y = shown.designRect.y;
     };
     placeLayers();
-    const view = { x: 0, y: 0 };
     const random = createRandom(options.seed ?? Date.now() + ':' + Math.random());
     // What the player used last, for hints in the player's own words.
     let device = (() => {
@@ -494,6 +390,7 @@ export async function play(options) {
     const badges = createBadges();
     // Keys: a set of what is held, and what changed since the last update.
     const physicalKeys = new Set(), gameplayPadCodes = new Set(), held = new Set(), wentDown = new Set(), cameUp = new Set();
+    const keyClaims = new Set();
     const typing = (target) => {
         const element = target;
         return (element?.isContentEditable === true ||
@@ -504,15 +401,27 @@ export async function play(options) {
     const keyDown = (event) => {
         if (typing(event.target) || (embedded && event.target !== surface) || event.defaultPrevented)
             return;
-        if ((!widgets.asking || views.modalActive) && views.keyDown(event, embedded)) {
+        let claimed = false;
+        if (!widgets.asking &&
+            !views.modalActive &&
+            (embedded || page.activeElement === surface || page.activeElement === page.body)) {
+            try {
+                claimed = [...keyClaims].some(entry => entry.code === event.code && entry.when());
+            }
+            catch (cause) {
+                failure ??= { cause };
+                return;
+            }
+        }
+        if (!claimed && (!widgets.asking || views.modalActive) && views.keyDown(event, embedded)) {
             device = 'keyboard';
             event.preventDefault();
             return;
         }
         // An embedded view's final control leaves Tab to the page.
-        if (embedded && event.code === 'Tab')
+        if (!claimed && embedded && event.code === 'Tab')
             return;
-        if (KEPT_FROM_PAGE.has(event.code))
+        if (claimed || KEPT_FROM_PAGE.has(event.code))
             event.preventDefault();
         if (event.repeat)
             return;
@@ -547,19 +456,21 @@ export async function play(options) {
         physicalKeys.clear();
         gameplayPadCodes.clear();
         padActive = false;
+        padSampled = false;
         pointerOwner = undefined;
+        pointerKind = undefined;
+        clearMouseButtons();
+        cancelPointerLock();
     };
     const any = (set, keys) => keys.some(key => set.has(codeOf(String(key))));
     // A gamepad, where the page has them: polled once a step. Its sticks count in `axis` and `look`.
-    let pads;
-    try {
-        pads = scope.use(createBrowserGamepadInput());
-    }
-    catch {
-        pads = undefined;
-    }
+    const pads = typeof globalThis.navigator?.getGamepads === 'function'
+        ? scope.use(createBrowserGamepadInput({ optional: true }))
+        : undefined;
+    let padSampled = false;
+    const currentPad = () => !disposed && padActive && padSampled && page.visibilityState !== 'hidden' ? pads?.input.pads[0] : undefined;
     const stick = (name) => {
-        const pad = pads?.input.pads[0];
+        const pad = currentPad();
         if (pad === undefined)
             return { x: 0, y: 0 };
         try {
@@ -574,6 +485,7 @@ export async function play(options) {
     let padActive = true, padIndex, padId;
     const activatePad = () => {
         padActive = true;
+        padSampled = false;
     };
     const releasePad = (name) => {
         const code = 'Pad:' + name;
@@ -581,6 +493,13 @@ export async function play(options) {
             wentDown.delete(code);
             cameUp.add(code);
         }
+    };
+    const retirePadSample = () => {
+        padSampled = false;
+        // Keep the hardware latch until the next successful sample sees a release; an uncertain
+        // input is not another press, and a UI-consumed button must not reenter gameplay.
+        for (const name of padDown)
+            releasePad(name);
     };
     // A consumed hardware press stays consumed until release, even if it resumed or restarted the game.
     const pollPadButtons = () => {
@@ -638,6 +557,17 @@ export async function play(options) {
     // Keys a finger holds through a button on the glass, and where a stick on the glass is.
     const touchHeld = new Set(), touchStick = { x: 0, y: 0 };
     const keys = {
+        claim(name, when) {
+            if (typeof name !== 'string' || name.trim() === '' || typeof when !== 'function')
+                throw invalid('claim takes a key and a predicate');
+            if (disposed)
+                return () => { };
+            const entry = { code: codeOf(name), when };
+            keyClaims.add(entry);
+            return () => {
+                keyClaims.delete(entry);
+            };
+        },
         down: (...names) => any(held, names),
         pressed: (...names) => any(wentDown, names),
         released: (...names) => any(cameUp, names),
@@ -654,7 +584,8 @@ export async function play(options) {
             }
             return { x, y };
         },
-        look: () => stick('right')
+        look: () => stick('right'),
+        gamepad: currentPad
     };
     // The pointer: where it is, on the stage, and what changed since the last update.
     const point = {
@@ -665,6 +596,9 @@ export async function play(options) {
         wheel: 0,
         pressed: false,
         released: false,
+        buttons: 0,
+        pressedButtons: 0,
+        releasedButtons: 0,
         swipe: undefined,
         fromX: 0,
         fromY: 0
@@ -673,8 +607,44 @@ export async function play(options) {
     let seenMove = false;
     // This convenience view follows one drag; the shared UI router still receives every contact.
     let pointerOwner;
+    let pointerKind;
+    let mouseOwned = false;
+    const ownsLock = () => page.pointerLockElement === surface;
+    const setMouseButtons = (value) => {
+        if (!Number.isSafeInteger(value) || value < 0 || value > 0xffffffff)
+            return;
+        const next = value >>> 0;
+        point.pressedButtons = (point.pressedButtons | (next & ~point.buttons)) >>> 0;
+        point.releasedButtons = (point.releasedButtons | (point.buttons & ~next)) >>> 0;
+        point.buttons = next;
+    };
+    const clearMouseButtons = () => {
+        mouseOwned = false;
+        point.buttons = point.pressedButtons = point.releasedButtons = 0;
+    };
+    const mouseButtons = (event) => {
+        if (event.type === 'mousedown' && (ownsLock() || event.target === surface))
+            mouseOwned = true;
+        if (!mouseOwned && !ownsLock())
+            return;
+        setMouseButtons(event.buttons);
+        if (event.buttons === 0)
+            mouseOwned = false;
+    };
     const moved = (event) => {
         touch.move(event);
+        if (event.pointerType === 'mouse' && ownsLock()) {
+            setMouseButtons(event.buttons);
+            if (finite(event.movementX))
+                point.dx += event.movementX;
+            if (finite(event.movementY))
+                point.dy += event.movementY;
+            seenMove = true;
+            place(event);
+            return;
+        }
+        if (event.pointerType === 'mouse' && mouseOwned)
+            setMouseButtons(event.buttons);
         if (pointerOwner !== undefined
             ? event.pointerId !== pointerOwner
             : event.pointerType === 'touch' || event.buttons !== 0)
@@ -732,6 +702,106 @@ export async function play(options) {
         node.hitArea = next;
         boundsAreas.set(node, next);
     };
+    // How much larger than the game's units play's views are drawn, from the CSS pixels a unit the screen shows now.
+    const uiScaleNow = () => {
+        if (uiBounds === undefined || !(shown.scale > 0))
+            return 1;
+        const kept = Math.min(uiBounds.max ?? Infinity, Math.max(uiBounds.min ?? 0, shown.scale));
+        return kept / shown.scale;
+    };
+    const pinned = new Map();
+    const onStage = (node) => {
+        let at = node;
+        while (at !== undefined && at !== stage)
+            at = at.parent;
+        return at === stage;
+    };
+    const placePinned = (node, held, again) => {
+        if (node.isDisposed) {
+            pinned.delete(node);
+            return;
+        }
+        const parent = node.parent;
+        if (parent === undefined || !onStage(node))
+            return;
+        // The node's box on the stage, children, scale and turn included.
+        const local = node.getBounds();
+        const corners = [
+            node.localToGlobal(local.x, local.y),
+            node.localToGlobal(local.x + local.width, local.y),
+            node.localToGlobal(local.x, local.y + local.height),
+            node.localToGlobal(local.x + local.width, local.y + local.height)
+        ];
+        const left = Math.min(...corners.map(c => c.x)), top = Math.min(...corners.map(c => c.y));
+        const box = {
+            x: left,
+            y: top,
+            width: Math.max(...corners.map(c => c.x)) - left,
+            height: Math.max(...corners.map(c => c.y)) - top
+        };
+        const area = held.area === 'screen' ? { x: 0, y: 0, width: shown.width, height: shown.height } : shown.safe;
+        const key = [area.x, area.y, area.width, area.height, box.width, box.height].join(',');
+        if (!again && key === held.last)
+            return;
+        held.last = key;
+        const to = pinBox(area, box, held.pin);
+        if (to.x === box.x && to.y === box.y)
+            return;
+        // The move on the stage, as a move in the parent's units.
+        const from = parent.globalToLocal(box.x, box.y), moved = parent.globalToLocal(to.x, to.y);
+        node.x += moved.x - from.x;
+        node.y += moved.y - from.y;
+    };
+    const placeAllPinned = (again) => {
+        for (const [node, held] of [...pinned])
+            placePinned(node, held, again);
+    };
+    // A tool that runs the game for an agent (tools/verify-screens.mjs) is told, about four times a second, where the
+    // nodes that take taps are on the page and where the safe part is, in CSS pixels, to check them on many screens.
+    let toldControls = Infinity;
+    const tellControls = (seconds) => {
+        const agent = globalThis.__egretAgent;
+        if (typeof agent?.controls !== 'function')
+            return;
+        toldControls += seconds;
+        if (toldControls < 0.25)
+            return;
+        toldControls = 0;
+        try {
+            const box = surface.getBoundingClientRect(), across = box.width / shown.width, down = box.height / shown.height;
+            const canvas = { x: box.left, y: box.top, width: box.width, height: box.height };
+            if (!(canvas.width > 0 && canvas.height > 0))
+                return;
+            const page = (r) => ({
+                x: box.left + r.x * across,
+                y: box.top + r.y * down,
+                width: r.width * across,
+                height: r.height * down
+            });
+            const registered = new Set(tappable);
+            const claims = options.semantics?.snapshot.nodes;
+            const controls = collectNativeScreenControls({
+                stage: browser.stage,
+                pointer: browser.pointer,
+                page,
+                canvas,
+                ...(claims === undefined ? {} : { claims }),
+                legacyName(node) {
+                    if (!registered.has(node))
+                        return undefined;
+                    const label = node.label;
+                    return node.name || tapNames.get(node) || (label instanceof PlayText ? label.text : '');
+                }
+            });
+            agent.controls(controls, {
+                safe: page(shown.safe),
+                canvas
+            });
+        }
+        catch {
+            /* A tooling observation must never stop the game or its input. */
+        }
+    };
     const areaFromBounds = (node) => {
         if (boundsAreas.has(node) || node.hitArea !== undefined)
             return;
@@ -742,9 +812,15 @@ export async function play(options) {
     };
     // Sprites of onTap with a name: their buttons in the semantic tree.
     const tapButtons = new Map();
+    // The name onTap was given, by which a tool names the control.
+    const tapNames = new WeakMap();
     let tapButtonCount = 0;
     const pointerDown = (event) => {
         device = event.pointerType === 'touch' ? 'touch' : 'mouse';
+        if (event.pointerType === 'mouse') {
+            mouseOwned = true;
+            setMouseButtons(event.buttons);
+        }
         if (embedded)
             surface.focus({ preventScroll: true });
         // A finger on a stick or a button on the glass is that control's, and not the game's pointer.
@@ -755,6 +831,7 @@ export async function play(options) {
         if (pointerOwner !== undefined)
             return;
         pointerOwner = event.pointerId;
+        pointerKind = event.pointerType;
         place(event);
         tappable = tappable.filter(node => !node.isDisposed);
         point.pressed = !tappable.some(node => pointer.over(node));
@@ -765,11 +842,14 @@ export async function play(options) {
             win.focus?.();
     };
     const pointerUp = (event) => {
+        if (event.pointerType === 'mouse' && (mouseOwned || ownsLock()))
+            mouseButtons(event);
         if (touch.end(event))
             return;
         if (event.pointerId !== pointerOwner)
             return;
         pointerOwner = undefined;
+        pointerKind = undefined;
         place(event);
         point.released = true;
         const dx = point.x - point.fromX, dy = point.y - point.fromY;
@@ -779,9 +859,81 @@ export async function play(options) {
     const pointerCancel = (event) => {
         if (touch.end(event))
             return;
-        if (event.pointerId === pointerOwner)
+        if (event.pointerType === 'mouse')
+            clearMouseButtons();
+        if (event.pointerId === pointerOwner) {
             pointerOwner = undefined;
+            pointerKind = undefined;
+        }
     };
+    let lockRequest;
+    let lastLock = ownsLock();
+    let lockListeners = true;
+    const exitLock = () => {
+        try {
+            if (ownsLock())
+                page.exitPointerLock?.();
+        }
+        catch {
+            /* browser refused */
+        }
+    };
+    const removeLockListeners = () => {
+        if (!lockListeners)
+            return;
+        lockListeners = false;
+        page.removeEventListener('pointerlockchange', lockChange);
+        page.removeEventListener('pointerlockerror', lockError);
+    };
+    const settleLock = (request, status) => {
+        if (lockRequest !== request)
+            return;
+        lockRequest = undefined;
+        if (request.abort !== undefined)
+            request.signal?.removeEventListener('abort', request.abort);
+        const result = request.canceled || disposed ? 'canceled' : status;
+        if (!request.settled) {
+            request.settled = true;
+            request.resolve({ status: result });
+        }
+        if (result !== 'locked' && ownsLock())
+            exitLock();
+        if (disposed)
+            removeLockListeners();
+    };
+    const lockChange = () => {
+        const locked = ownsLock();
+        if (locked !== lastLock) {
+            lastLock = locked;
+            clearMouseButtons();
+            point.dx = point.dy = 0;
+            seenMove = false;
+            if (pointerKind === 'mouse') {
+                pointerOwner = undefined;
+                pointerKind = undefined;
+            }
+            invalidate();
+        }
+        if (locked && lockRequest !== undefined)
+            settleLock(lockRequest, 'locked');
+    };
+    const lockError = () => {
+        if (lockRequest !== undefined)
+            settleLock(lockRequest, 'denied');
+    };
+    const cancelPointerLock = () => {
+        const request = lockRequest;
+        if (request !== undefined && !request.canceled) {
+            request.canceled = request.settled = true;
+            if (request.abort !== undefined)
+                request.signal?.removeEventListener('abort', request.abort);
+            request.resolve({ status: 'canceled' });
+        }
+        clearMouseButtons();
+        exitLock();
+    };
+    page.addEventListener('pointerlockchange', lockChange);
+    page.addEventListener('pointerlockerror', lockError);
     const pointer = {
         get x() {
             return point.x;
@@ -798,6 +950,15 @@ export async function play(options) {
         get released() {
             return point.released;
         },
+        get buttons() {
+            return point.buttons;
+        },
+        get pressedButtons() {
+            return point.pressedButtons;
+        },
+        get releasedButtons() {
+            return point.releasedButtons;
+        },
         get swipe() {
             return point.swipe;
         },
@@ -810,28 +971,69 @@ export async function play(options) {
         get wheel() {
             return point.wheel;
         },
-        lock() {
+        lock(options = {}) {
+            if (options === null ||
+                typeof options !== 'object' ||
+                (options.unadjustedMovement !== undefined && typeof options.unadjustedMovement !== 'boolean') ||
+                (options.signal !== undefined &&
+                    (typeof options.signal.aborted !== 'boolean' ||
+                        typeof options.signal.addEventListener !== 'function' ||
+                        typeof options.signal.removeEventListener !== 'function')))
+                throw invalid('lock takes a raw movement option and an abort signal');
+            if (disposed || options.signal?.aborted)
+                return Promise.resolve({ status: 'canceled' });
+            if (lockRequest !== undefined)
+                return lockRequest.canceled ? Promise.resolve({ status: 'canceled' }) : lockRequest.promise;
+            if (ownsLock())
+                return Promise.resolve({ status: 'locked' });
+            const ask = surface.requestPointerLock;
+            if (typeof ask !== 'function')
+                return Promise.resolve({ status: 'unavailable' });
+            let resolve;
+            const promise = new Promise(done => {
+                resolve = done;
+            });
+            const request = {
+                promise,
+                resolve,
+                signal: options.signal,
+                abort: undefined,
+                canceled: false,
+                settled: false
+            };
+            lockRequest = request;
+            if (options.signal !== undefined) {
+                request.abort = () => {
+                    if (lockRequest === request)
+                        cancelPointerLock();
+                };
+                options.signal.addEventListener('abort', request.abort, { once: true });
+            }
             try {
-                const asked = surface.requestPointerLock?.();
-                // A browser that answers with a promise refuses through it, as when no click came first.
-                if (asked !== null && typeof asked === 'object' && 'catch' in asked)
-                    asked.catch(() => { });
+                const asked = options.unadjustedMovement === undefined
+                    ? ask.call(surface)
+                    : ask.call(surface, { unadjustedMovement: options.unadjustedMovement });
+                if (asked !== null && typeof asked === 'object' && 'then' in asked)
+                    Promise.resolve(asked).then(() => {
+                        if (ownsLock())
+                            settleLock(request, 'locked');
+                    }, () => settleLock(request, 'denied'));
+                if (ownsLock())
+                    settleLock(request, 'locked');
             }
             catch {
-                // Not allowed now: the game goes on with the mouse free.
+                settleLock(request, 'denied');
             }
+            return promise;
+        },
+        get lockPending() {
+            return lockRequest !== undefined && !lockRequest.canceled;
         },
         unlock() {
-            try {
-                if (page.pointerLockElement === surface)
-                    page.exitPointerLock?.();
-            }
-            catch {
-                // As above.
-            }
+            cancelPointerLock();
         },
         get locked() {
-            return page.pointerLockElement === surface;
+            return ownsLock();
         },
         over(node) {
             if (!seen(node))
@@ -849,11 +1051,25 @@ export async function play(options) {
         [keyboardTarget, 'keyup', keyUp],
         [win, 'blur', letGo],
         [win, 'focus', activatePad],
+        [win, 'pagehide', retirePadSample],
         [surface, 'pointerdown', pointerDown],
         [win, 'pointermove', moved],
         [surface, 'wheel', turned],
         [win, 'pointerup', pointerUp],
-        [win, 'pointercancel', pointerCancel]
+        [win, 'pointercancel', pointerCancel],
+        [win, 'mousedown', mouseButtons],
+        [win, 'mouseup', mouseButtons],
+        [
+            page,
+            'visibilitychange',
+            () => {
+                if (page.hidden) {
+                    retirePadSample();
+                    clearMouseButtons();
+                    cancelPointerLock();
+                }
+            }
+        ]
     ];
     if (embedded)
         listening.push([surface, 'blur', leaveCanvas]);
@@ -864,167 +1080,26 @@ export async function play(options) {
             listening.push([target, type, invalidate]);
         listening.push([win, 'resize', invalidate], [page, 'visibilitychange', invalidate], [surface, 'webglcontextrestored', invalidate]);
         if (typeof ResizeObserver === 'function') {
-            resizeObserver = new ResizeObserver(invalidate);
+            // An observer's first notice tells the size the canvas already had, after the first frame may have been drawn
+            // at it. A draw is asked for when the size is another than the last one known; unknown, it is.
+            const box = typeof surface.getBoundingClientRect === 'function' ? surface.getBoundingClientRect() : undefined;
+            let knownWidth = box?.width ?? Number.NaN, knownHeight = box?.height ?? Number.NaN;
+            resizeObserver = new ResizeObserver(entries => {
+                const size = entries[entries.length - 1]?.contentRect;
+                if (size !== undefined && size.width === knownWidth && size.height === knownHeight)
+                    return;
+                knownWidth = size?.width ?? Number.NaN;
+                knownHeight = size?.height ?? Number.NaN;
+                invalidate();
+            });
             resizeObserver.observe(surface);
         }
     }
     for (const [target, type, listener] of listening)
         target.addEventListener(type, listener, { passive: false });
-    // Only the built-in mixer belongs to this game. Opting out also skips its browser gesture listeners.
-    const mixer = options.audio === false ? undefined : scope.use(createBrowserAudio({ limiter: true })).mixer;
-    const sounds = new Map();
-    const RATE = 22050;
-    const make = async (name, recipe) => {
-        if (mixer === undefined)
-            return;
-        try {
-            sounds.set(name, await mixer.decode(encodeWav([synthesizeSfx(recipe, RATE)], RATE)));
-        }
-        catch {
-            // A page without sound still plays the game.
-        }
-    };
-    const names = new Set(Object.keys(SFX_PRESETS));
-    const loops = new Set();
-    const stopLoops = () => {
-        for (const each of loops)
-            each.stop(0);
-        loops.clear();
-    };
-    let volume = 1, muted = false;
-    const sfx = {
-        play(name, given = {}) {
-            if (!names.has(name))
-                throw new EgretError('PLAY_SFX_UNKNOWN', {
-                    cause: new Error(`"${String(name)}" is not one of: ${[...names].join(', ')}`)
-                });
-            const sound = sounds.get(name);
-            if (mixer === undefined || sound === undefined || muted)
-                return;
-            const loud = Math.max(0, Math.min(1, (finite(given.volume) ? given.volume : 1) * volume)), rate = Math.max(0.25, Math.min(4, finite(given.pitch) ? given.pitch : 1)), pan = Math.max(-1, Math.min(1, finite(given.pan) ? given.pan : 0));
-            try {
-                mixer.play(sound, { volume: loud, rate, pan, maxInstances: 6 });
-            }
-            catch {
-                // Sound never stops a game.
-            }
-        },
-        loop(name, given = {}) {
-            if (!names.has(name))
-                throw new EgretError('PLAY_SFX_UNKNOWN', {
-                    cause: new Error(`"${String(name)}" is not one of: ${[...names].join(', ')}`)
-                });
-            const made = new PlayingLoop(sounds.get(name), mixer, finite(given.volume) ? given.volume : 1, finite(given.pitch) ? given.pitch : 1, finite(given.pan) ? given.pan : 0, finite(given.fadeIn) ? given.fadeIn : 0);
-            if (mixer === undefined)
-                return made;
-            loops.add(made);
-            made.heard(muted ? 0 : volume);
-            return made;
-        },
-        define(name, recipe) {
-            if (typeof name !== 'string' || name === '' || !isSfxRecipe(recipe))
-                throw invalid('an effect is a name and one tone, or a list of tones, each with `from` and `seconds`');
-            names.add(name);
-            void make(name, recipe);
-        },
-        get names() {
-            return [...names];
-        },
-        get volume() {
-            return volume;
-        },
-        set volume(value) {
-            if (finite(value))
-                volume = Math.max(0, Math.min(1, value));
-            for (const each of loops)
-                each.heard(muted ? 0 : volume);
-        },
-        get muted() {
-            return muted;
-        },
-        set muted(value) {
-            muted = Boolean(value);
-            for (const each of loops)
-                each.heard(muted ? 0 : volume);
-        }
-    };
-    // Music: the parts of one piece looped together, each a loop whose loudness follows the intensity.
-    let musicParts = [], musicIntensity = 0.5, musicVolume = 0.6, musicMood, musicTicket = 0;
-    const musicTick = (seconds) => {
-        if (musicParts.length === 0)
-            return;
-        const mix = musicMix(musicIntensity), rate = Math.min(1, seconds / 1.5);
-        for (const entry of musicParts) {
-            const wanted = musicVolume * mix[entry.part];
-            if (Math.abs(wanted - entry.level) < 1e-3)
-                continue;
-            entry.level += (wanted - entry.level) * rate;
-            entry.loop.volume = entry.level;
-        }
-    };
-    const endMusic = (seconds) => {
-        musicTicket++;
-        for (const { loop } of musicParts)
-            loop.stop(seconds);
-        musicParts = [];
-        musicMood = undefined;
-    };
-    const music = {
-        async play(given = 'calm') {
-            const chosen = typeof given === 'string' ? { mood: given } : (given ?? {});
-            if (chosen === null || typeof chosen !== 'object')
-                throw invalid('music.play takes a mood or { mood, seed, tempo, bars }');
-            if (mixer === undefined) {
-                if (!MUSIC_MOODS.includes(chosen.mood ?? 'calm'))
-                    throw invalid('the mood of music is one of: ' + MUSIC_MOODS.join(', '));
-                return;
-            }
-            let piece;
-            try {
-                piece = composeMusic(chosen, RATE);
-            }
-            catch (cause) {
-                throw invalid(cause instanceof Error ? cause.message : 'music.play takes a mood');
-            }
-            const ticket = ++musicTicket;
-            const made = await Promise.all(MUSIC_PARTS.map(part => mixer.decode(encodeWav([piece.parts[part]], piece.rate)).catch(() => undefined)));
-            // A newer piece, a stop or the end of the game came while this one was being made.
-            if (ticket !== musicTicket || disposed)
-                return;
-            for (const { loop } of musicParts)
-                loop.stop(1.2);
-            const mix = musicMix(musicIntensity);
-            musicParts = MUSIC_PARTS.map((part, index) => {
-                const level = musicVolume * mix[part], loop = new PlayingLoop(made[index], mixer, level, 1, 0, 1.2);
-                loops.add(loop);
-                loop.heard(muted ? 0 : volume);
-                if (paused)
-                    loop.hold(true);
-                return { part, loop, level };
-            });
-            musicMood = piece.mood;
-        },
-        stop(seconds = 1) {
-            endMusic(finite(seconds) && seconds >= 0 ? seconds : 1);
-        },
-        get intensity() {
-            return musicIntensity;
-        },
-        set intensity(value) {
-            if (finite(value))
-                musicIntensity = Math.max(0, Math.min(1, value));
-        },
-        get volume() {
-            return musicVolume;
-        },
-        set volume(value) {
-            if (finite(value))
-                musicVolume = Math.max(0, Math.min(1, value));
-        },
-        get mood() {
-            return musicMood;
-        }
-    };
+    // Sound effects and music, from the game's own mixer.
+    const audio = createPlayAudio({ enabled: enableAudio, scope, disposed: () => disposed, paused: () => paused });
+    const { sfx, music } = audio;
     let timers = [];
     const timer = (seconds, callback, repeat) => {
         if (!finite(seconds) || seconds < 0 || typeof callback !== 'function')
@@ -1053,23 +1128,6 @@ export async function play(options) {
     let nextPiece = 0;
     // Text.
     const removers = new WeakMap();
-    const labelVisibility = new Set();
-    let labelVisibilityQueued = false;
-    const syncLabelVisibility = () => {
-        for (const sync of labelVisibility)
-            sync();
-    };
-    const prepareLabelVisibility = () => {
-        if (labelVisibilityQueued)
-            return;
-        labelVisibilityQueued = true;
-        // A page switch can hide a group and create its replacement in one event turn, before the next frame.
-        queueMicrotask(() => {
-            labelVisibilityQueued = false;
-            if (!disposed)
-                syncLabelVisibility();
-        });
-    };
     // What update makes in every frame, to be told once: a text, a shape or a sprite made each frame is drawn anew each
     // frame, where made once in setup it would only change.
     let inUpdate = false, making = 0;
@@ -1109,268 +1167,21 @@ export async function play(options) {
         // A handler that throws is a failure of the frame, as an update that throws is.
         options.onWarning?.(frozen);
     };
-    const text = (given, o = {}) => {
-        made('game.text');
-        if (o === null || typeof o !== 'object')
-            throw invalid('the options of a text are an object');
-        const { size = 24, color = 0xffffff, align = 'left', bold = false } = o;
-        const { fontFamily, fontWeight = bold ? 700 : 400, italic = false } = o;
-        if (fontFamily !== undefined && (typeof fontFamily !== 'string' || !fontFamily.trim() || fontFamily.length > 256))
-            throw invalid('fontFamily is one nonempty family, at most 256 characters');
-        if (!Number.isInteger(fontWeight) || fontWeight < 1 || fontWeight > 1000 || typeof italic !== 'boolean')
-            throw invalid('fontWeight is an integer from 1 to 1000, italic is true or false');
-        if (!finite(size) || size <= 0 || !colour(color))
-            throw invalid('a text has a size above 0 and a colour');
-        if (align !== 'left' && align !== 'center' && align !== 'right')
-            throw invalid("align is 'left', 'center' or 'right'");
-        const vertical = o.vertical;
-        if (vertical !== undefined &&
-            typeof vertical !== 'boolean' &&
-            (vertical === null ||
-                typeof vertical !== 'object' ||
-                (vertical.column !== undefined && !(Number.isInteger(vertical.column) && vertical.column >= 1))))
-            throw invalid('vertical is true or { column } with a whole number of characters');
-        // What the label draws: the words, or their rows when written vertically.
-        const drawn = (words) => vertical === undefined || vertical === false
-            ? words
-            : verticalPlayWords(words, typeof vertical === 'object' ? (vertical.column ?? Infinity) : Infinity);
-        // The words are drawn on pages shared with the game's other texts, so a screen of many short texts takes few of
-        // the images a frame may hold.
-        let label, rasterActive = true, gone = false, alignRaster = false;
-        const round = generation;
-        const newRevision = () => {
-            const next = pending();
-            // A label may be changed or closed without any caller waiting for the old words.
-            void next.promise.catch(() => { });
-            return next;
-        };
-        let revision = newRevision();
-        let creationFailure;
-        let pendingReady;
-        const abortRevision = (reason) => {
-            const cause = new DOMException(reason, 'AbortError');
-            revision.reject(cause);
-            revision = newRevision();
-            revision.reject(cause);
-            pendingReady = undefined;
-        };
-        const changeRevision = () => {
-            revision.reject(new DOMException('Text revision was superseded', 'AbortError'));
-            revision = newRevision();
-            pendingReady = undefined;
-            if (creationFailure !== undefined)
-                revision.reject(creationFailure.cause);
-            else if (!rasterActive)
-                revision.reject(new DOMException('Text is hidden', 'AbortError'));
-        };
-        // The raster's logical origin is on its own texel grid. Middle baselines and centre alignment can move that
-        // origin by half a physical pixel, producing inconsistent sampling (notably missing stems at density 1).
-        // Snap only the atlas display, in device pixels, not the authored PlayText/layout position. Keep the transform
-        // continuous in the world or under rotated/skewed parents. Reapply after scroll, layout or surface size changes.
-        const position = (made) => {
-            const box = made.bounds;
-            let x = align === 'center' ? -box.width / 2 : align === 'right' ? -box.width : 0;
-            let y = o.baseline === 'middle' ? -box.height / 2 : 0;
-            if (alignRaster && made.display.numChildren > 0) {
-                const picture = made.display.getChildAt(0);
-                const lx = x + picture.x, ly = y + picture.y;
-                const at = node.localToGlobal(lx, ly);
-                const sx = Math.ceil(browser.frame.width * playDensity) / browser.frame.width;
-                const sy = Math.ceil(browser.frame.height * playDensity) / browser.frame.height;
-                const ax = Math.round(at.x * sx) / sx, ay = Math.round(at.y * sy) / sy;
-                if (Math.abs(ax - at.x) > 1e-8 || Math.abs(ay - at.y) > 1e-8) {
-                    const offset = node.globalToLocal(ax, ay);
-                    x += offset.x - lx;
-                    y += offset.y - ly;
-                }
-            }
-            made.display.x = x;
-            made.display.y = y;
-        };
-        const settle = () => {
-            if (label === undefined || gone || !rasterActive)
-                return;
-            const made = label;
-            const ready = made.ready;
-            if (ready === pendingReady?.ready && revision === pendingReady.revision)
-                return;
-            const request = { ready, revision };
-            pendingReady = request;
-            void ready
-                .then(() => {
-                if (gone || pendingReady !== request)
-                    return;
-                syncVisibility();
-                if (!rasterActive || pendingReady !== request)
-                    return;
-                position(made);
-                made.display.visible = true;
-                request.revision.resolve();
-            }, cause => {
-                if (pendingReady === request)
-                    request.revision.reject(cause);
-            })
-                .catch(cause => {
-                if (pendingReady === request)
-                    request.revision.reject(cause);
-            });
-        };
-        const removeText = () => {
-            if (gone)
-                return;
-            gone = true;
-            abortRevision('Text was removed');
-            labelVisibility.delete(syncVisibility);
-            label?.dispose();
-        };
-        const node = scope.use(new PlayText(String(given), next => {
-            if (gone)
-                return;
-            changeRevision();
-            if (label === undefined)
-                return;
-            // A label's old wording must not describe an action after its semantic name changed.
-            label.display.visible = false;
-            label.text = drawn(next);
-            settle();
-        }, color, size, style => {
-            if (gone)
-                return;
-            changeRevision();
-            if (label === undefined)
-                return;
-            label.display.visible = false;
-            label.set({
-                ...(style.color === undefined ? {} : { color: style.color }),
-                ...(style.size === undefined ? {} : { fontSize: style.size }),
-                ...(style.size !== undefined && vertical !== undefined && vertical !== false
-                    ? { lineHeight: style.size * 1.1 }
-                    : {})
-            });
-            settle();
-        }, () => revision.promise, removeText));
-        node.x = finite(o.x) ? o.x : 0;
-        node.y = finite(o.y) ? o.y : 0;
-        if (o.baseline !== undefined && o.baseline !== 'top' && o.baseline !== 'middle')
-            throw invalid("baseline is 'top' or 'middle'");
-        const into = o.layer === undefined || o.layer === 'ui' ? ui : o.layer === 'world' ? world : o.layer;
-        if (!(into instanceof Sprite) || into.isDisposed)
-            throw invalid("layer is 'ui', 'world' or a sprite");
-        into.addChild(node);
-        function syncVisibility() {
-            if (node.isDisposed || generation !== round) {
-                removeText();
-                return;
-            }
-            let next = false, inUi = false, axisAligned = true;
-            for (let current = node; current !== undefined; current = current.parent) {
-                if (!current.visible || current.alpha === 0)
-                    break;
-                if (current === ui || current === glass || current === cover)
-                    inUi = true;
-                if (axisAligned &&
-                    (current.rotation % 360 !== 0 ||
-                        current.skewX !== 0 ||
-                        current.skewY !== 0 ||
-                        current.scaleX === 0 ||
-                        current.scaleY === 0))
-                    axisAligned = false;
-                if (current === stage) {
-                    next = true;
-                    break;
-                }
-            }
-            const wasAligned = alignRaster;
-            alignRaster = inUi && axisAligned;
-            if (rasterActive !== next) {
-                rasterActive = next;
-                if (next) {
-                    changeRevision();
-                }
-                else {
-                    abortRevision('Text is hidden');
-                }
-                if (label !== undefined) {
-                    label.display.visible = false;
-                    label.setRasterActive(next);
-                }
-                if (next)
-                    settle();
-            }
-            if (next && label !== undefined && label.display.visible && (alignRaster || wasAligned !== alignRaster))
-                position(label);
-        }
-        const words = node.text;
-        labelVisibility.add(syncVisibility);
-        prepareLabelVisibility();
-        browser
-            .createAtlasLabel({
-            text: drawn(words),
-            fontSize: size,
-            // A column's characters stand one under another, as close as their size.
-            ...(vertical === undefined || vertical === false ? {} : { lineHeight: size * 1.1 }),
-            color,
-            ...(fontFamily === undefined ? {} : { fontFamily }),
-            fontWeight,
-            italic,
-            locale: o.locale ?? (/[぀-ヿ㐀-鿿가-힯]/.test(words) ? 'zh' : 'en')
-        })
-            .then(made => {
-            if (gone || node.isDisposed || generation !== round) {
-                made.dispose();
-                removeText();
-                return;
-            }
-            label = made;
-            // Hidden until it has been measured, so centred words never show at the wrong place first.
-            made.display.visible = false;
-            node.addChild(made.display);
-            made.setRasterActive(rasterActive);
-            syncVisibility();
-            if (node.text !== words)
-                made.text = drawn(node.text);
-            // What was set while the words were being made.
-            if (node.color !== color || node.size !== size)
-                made.set({
-                    color: node.color,
-                    fontSize: node.size,
-                    ...(vertical === undefined || vertical === false ? {} : { lineHeight: node.size * 1.1 })
-                });
-            settle();
-        }, cause => {
-            // No label exists to retry the request. Preserve the actual failure for later revisions as well.
-            if (gone)
-                return;
-            creationFailure = { cause };
-            revision.reject(cause);
-        });
-        removers.set(node, removeText);
-        return node;
-    };
-    const boxOf = (node) => {
-        const own = node.getBounds();
-        if (!(own.width > 0) || !(own.height > 0))
-            return undefined;
-        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-        for (const [x, y] of [
-            [own.x, own.y],
-            [own.x + own.width, own.y],
-            [own.x, own.y + own.height],
-            [own.x + own.width, own.y + own.height]
-        ]) {
-            const at = node.localToGlobal(x, y);
-            left = Math.min(left, at.x);
-            right = Math.max(right, at.x);
-            top = Math.min(top, at.y);
-            bottom = Math.max(bottom, at.y);
-        }
-        return { left, top, right, bottom };
-    };
-    const meet = (a, b, shrink) => a.left + shrink < b.right - shrink &&
-        b.left + shrink < a.right - shrink &&
-        a.top + shrink < b.bottom - shrink &&
-        b.top + shrink < a.bottom - shrink;
-    const seen = (node) => !node.isDisposed && node.visible && node.parent !== undefined;
+    const texts = createPlayTexts({
+        browser,
+        density: playDensity,
+        scope,
+        stage,
+        world,
+        ui,
+        glass,
+        cover,
+        removers,
+        generation: () => generation,
+        disposed: () => disposed,
+        made
+    });
+    const text = texts.text;
     // The step of every frame.
     let time = 0, timeScale = 1, paused = false, stopped = 0, shakeAmount = 0, shakeLeft = 0, shakeSpan = 1, flashLeft = 0, flashSpan = 1, disposed = false;
     // What `remove` took off the stage, until it is ended.
@@ -1391,8 +1202,9 @@ export async function play(options) {
         const seconds = frameSeconds;
         frameSeconds = 0;
         if (!disposed) {
+            placeAllPinned(false);
             views.tick(seconds);
-            syncLabelVisibility();
+            texts.syncVisibility();
             if (options.semantics !== undefined)
                 try {
                     options.semantics.publish();
@@ -1400,6 +1212,8 @@ export async function play(options) {
                 catch (cause) {
                     failure ??= { cause };
                 }
+            // The receipt describes the same freshly published names and geometry.
+            tellControls(seconds);
         }
         endRemoved();
         touch.sync();
@@ -1407,6 +1221,7 @@ export async function play(options) {
         cameUp.clear();
         point.pressed = false;
         point.released = false;
+        point.pressedButtons = point.releasedButtons = 0;
         point.swipe = undefined;
         point.dx = point.dy = point.wheel = 0;
     };
@@ -1439,13 +1254,17 @@ export async function play(options) {
             throw cause;
         }
         const version = generation;
-        let padSampled = pads !== undefined;
-        try {
-            pads?.poll();
-        }
-        catch {
-            // A browser read can fail. Do not route a stale sample from the last successful poll.
-            padSampled = false;
+        padSampled = false;
+        if (pads !== undefined && padActive && page.visibilityState !== 'hidden') {
+            try {
+                pads.poll();
+                padSampled = true;
+            }
+            catch {
+                // A failed browser read must not retain the analog face or gameplay button state.
+                pads.input.release();
+                retirePadSample();
+            }
         }
         if (padSampled)
             pollPadButtons();
@@ -1464,7 +1283,7 @@ export async function play(options) {
         // Bars, boxes of words and menus answer while the game is paused, as buttons do, and while `setup` awaits one.
         if (!disposed && playLoop.state === 'running') {
             widgets.tick(real);
-            musicTick(real);
+            audio.tick(real);
         }
         if (api === undefined || paused || disposed || playLoop.state !== 'running') {
             endFrame();
@@ -1557,8 +1376,9 @@ export async function play(options) {
             dx = (Math.random() * 2 - 1) * strength;
             dy = (Math.random() * 2 - 1) * strength;
         }
-        world.x = effects.x = shown.designRect.x + dx - view.x;
-        world.y = effects.y = shown.designRect.y + dy - view.y;
+        shiftX = dx;
+        shiftY = dy;
+        placeWorldLayers();
         if (flashLeft > 0) {
             flashLeft -= real;
             cover.alpha = Math.max(0, flashLeft / flashSpan) * (reduced ? 0.3 : 0.85);
@@ -1578,7 +1398,9 @@ export async function play(options) {
     const kept = new Map();
     const saveKey = (key) => 'egret.play:' + (options.saveKey ?? win.location?.pathname ?? '') + ':' + key;
     function resetRound() {
-        endMusic(0.3);
+        keyClaims.clear();
+        clearMouseButtons();
+        audio.endMusic(0.3);
         widgets.reset();
         views.reset();
         badges.clear();
@@ -1586,7 +1408,7 @@ export async function play(options) {
         touchHeld.clear();
         touchStick.x = touchStick.y = 0;
         timers = [];
-        stopLoops();
+        audio.stopLoops();
         stopMotions();
         for (const made of [world, ui, glass])
             while (made.numChildren > 0)
@@ -1601,6 +1423,8 @@ export async function play(options) {
         timeScale = 1;
         paused = false;
         stopped = shakeLeft = flashLeft = 0;
+        shiftX = shiftY = 0;
+        placeWorldLayers();
         cover.visible = false;
     }
     function runSetup(restarting) {
@@ -1621,9 +1445,11 @@ export async function play(options) {
                 await setup?.(game);
                 if (disposed)
                     return;
+                placeWorldLayers();
                 options.arrange?.(game);
                 if (disposed)
                     return;
+                placeWorldLayers();
                 // A tap that returned an unsuccessful restart may have failed the loop.
                 // An explicit retry resumes it, while a deliberately stopped loop stays idle.
                 if (restarting && playLoop.state === 'failed')
@@ -1801,6 +1627,8 @@ export async function play(options) {
             const name = tapOptions?.name;
             if (name !== undefined && (typeof name !== 'string' || name.trim() === '' || name.length > 1024))
                 throw invalid('the name of a tap is words');
+            if (name !== undefined)
+                tapNames.set(node, name);
             const tap = (activation) => {
                 const round = generation;
                 tapListener(() => callback(activation), cause => {
@@ -1936,160 +1764,12 @@ export async function play(options) {
                 }
             };
         },
-        overlaps(a, b, shrink = 0) {
-            if (!seen(a) || !seen(b))
-                return false;
-            const first = boxOf(a), second = boxOf(b);
-            return first !== undefined && second !== undefined && meet(first, second, shrink);
-        },
-        hits(a, others, shrink = 0) {
-            if (!seen(a))
-                return undefined;
-            const first = boxOf(a);
-            if (first === undefined)
-                return undefined;
-            for (const other of others) {
-                // A sprite does not hit itself, so a list may hold it.
-                if (other === a || !seen(other))
-                    continue;
-                const second = boxOf(other);
-                if (second !== undefined && meet(first, second, shrink))
-                    return other;
-            }
-            return undefined;
-        },
-        hitsAll(a, others, shrink = 0) {
-            const found = [];
-            if (!seen(a))
-                return found;
-            const first = boxOf(a);
-            if (first === undefined)
-                return found;
-            for (const other of others) {
-                if (other === a || !seen(other))
-                    continue;
-                const second = boxOf(other);
-                if (second !== undefined && meet(first, second, shrink))
-                    found.push(other);
-            }
-            return found;
-        },
-        pushOut(a, b) {
-            if (!seen(a) || !seen(b))
-                return undefined;
-            const first = boxOf(a), second = boxOf(b);
-            if (first === undefined || second === undefined || !meet(first, second, 0))
-                return undefined;
-            // The four ways out; the shortest is taken, and of two the same length the vertical one, so a box set
-            // down on a floor is lifted and not slid.
-            const left = second.left - first.right, right = second.right - first.left, up = second.top - first.bottom, down = second.bottom - first.top;
-            const x = -left < right ? left : right, y = -up < down ? up : down;
-            return Math.abs(x) < Math.abs(y) ? { x, y: 0 } : { x: 0, y };
-        },
-        near(a, b, distance) {
-            if (!finite(distance) || !seen(a) || !seen(b))
-                return false;
-            const first = boxOf(a), second = boxOf(b);
-            if (first === undefined || second === undefined)
-                return false;
-            const dx = (first.left + first.right - second.left - second.right) / 2, dy = (first.top + first.bottom - second.top - second.bottom) / 2;
-            return dx * dx + dy * dy <= distance * distance;
-        },
-        tiles(rows, o = {}) {
-            if (!Array.isArray(rows) || rows.length === 0 || rows.some(row => typeof row !== 'string'))
-                throw invalid('tiles takes rows of characters');
-            const size = finite(o?.size) && o.size > 0 ? o.size : 32, solid = typeof o?.solid === 'string' ? o.solid : '#', colors = { '#': 0x6b7280, ...(o?.colors ?? {}) }, cells = rows.map(row => [...row]), columns = Math.max(...cells.map(row => row.length)), node = game.sprite(undefined, o?.layer ?? world);
-            node.x = finite(o?.x) ? o.x : 0;
-            node.y = finite(o?.y) ? o.y : 0;
-            const draw = () => {
-                const g = node.graphics.clear();
-                // An empty fill over the whole map keeps its bounds those of the map.
-                g.beginFill(0, 0)
-                    .drawRect(0, 0, columns * size, cells.length * size)
-                    .endFill();
-                for (let row = 0; row < cells.length; row++)
-                    for (let column = 0; column < cells[row].length; column++) {
-                        const color = colors[cells[row][column]];
-                        if (colour(color))
-                            g.beginFill(color)
-                                .drawRect(column * size, row * size, size, size)
-                                .endFill();
-                    }
-            };
-            draw();
-            const at = (column, row) => cells[row]?.[column] ?? '';
-            const cellAt = (x, y) => ({
-                column: Math.floor((x - node.x) / size),
-                row: Math.floor((y - node.y) / size)
-            });
-            const corner = (column, row) => node.localToGlobal(column * size, row * size);
-            return {
-                sprite: node,
-                columns,
-                rows: cells.length,
-                size,
-                at,
-                set(column, row, character) {
-                    if (cells[row] === undefined || column < 0 || column >= columns || typeof character !== 'string')
-                        return;
-                    cells[row][column] = character.slice(0, 1) || ' ';
-                    draw();
-                },
-                cellAt,
-                solidAt(x, y) {
-                    const cell = cellAt(x, y);
-                    return solid.includes(at(cell.column, cell.row) || '\u0000');
-                },
-                pushOut(a) {
-                    if (!seen(a) || !seen(node))
-                        return undefined;
-                    const first = boxOf(a);
-                    if (first === undefined)
-                        return undefined;
-                    const origin = corner(0, 0), far = corner(1, 1), unitX = far.x - origin.x, unitY = far.y - origin.y;
-                    if (!(unitX > 0) || !(unitY > 0))
-                        return undefined;
-                    let moveX = 0, moveY = 0;
-                    // Out of the most overlapped solid tile first, then of what still overlaps, a few times at most.
-                    for (let round = 0; round < 4; round++) {
-                        const box = {
-                            left: first.left + moveX,
-                            right: first.right + moveX,
-                            top: first.top + moveY,
-                            bottom: first.bottom + moveY
-                        };
-                        let best, most = 0;
-                        const c0 = Math.floor((box.left - origin.x) / unitX), c1 = Math.floor((box.right - origin.x) / unitX), r0 = Math.floor((box.top - origin.y) / unitY), r1 = Math.floor((box.bottom - origin.y) / unitY);
-                        for (let row = Math.max(0, r0); row <= Math.min(cells.length - 1, r1); row++)
-                            for (let column = Math.max(0, c0); column <= Math.min(columns - 1, c1); column++) {
-                                if (!solid.includes(at(column, row) || '\u0000'))
-                                    continue;
-                                const cell = {
-                                    left: origin.x + column * unitX,
-                                    right: origin.x + (column + 1) * unitX,
-                                    top: origin.y + row * unitY,
-                                    bottom: origin.y + (row + 1) * unitY
-                                };
-                                if (!meet(box, cell, 0))
-                                    continue;
-                                const area = (Math.min(box.right, cell.right) - Math.max(box.left, cell.left)) *
-                                    (Math.min(box.bottom, cell.bottom) - Math.max(box.top, cell.top));
-                                if (area <= most)
-                                    continue;
-                                most = area;
-                                const left = cell.left - box.right, right = cell.right - box.left, up = cell.top - box.bottom, down = cell.bottom - box.top;
-                                const x = -left < right ? left : right, y = -up < down ? up : down;
-                                best = Math.abs(x) < Math.abs(y) ? { x, y: 0 } : { x: 0, y };
-                            }
-                        if (best === undefined)
-                            break;
-                        moveX += best.x;
-                        moveY += best.y;
-                    }
-                    return moveX === 0 && moveY === 0 ? undefined : { x: moveX, y: moveY };
-                }
-            };
-        },
+        overlaps,
+        hits,
+        hitsAll,
+        pushOut,
+        near,
+        tiles: (rows, o = {}) => createPlayTiles(rows, o, layer => game.sprite(undefined, layer), world),
         mix(a, b, t) {
             if (!colour(a) || !colour(b) || !finite(t))
                 throw invalid('mix takes two colours 0xRRGGBB and a number');
@@ -2219,13 +1899,11 @@ export async function play(options) {
         pause() {
             paused = true;
             touch.cancelFloating();
-            for (const each of loops)
-                each.hold(true);
+            audio.hold(true);
         },
         resume() {
             paused = false;
-            for (const each of loops)
-                each.hold(false);
+            audio.hold(false);
         },
         get paused() {
             return paused;
@@ -2286,7 +1964,42 @@ export async function play(options) {
             return device;
         },
         confirm: (question, confirmOptions) => views.confirm(question, confirmOptions),
+        select: (choices, selectOptions) => views.select(choices, selectOptions),
+        get editing() {
+            return views.editing;
+        },
         hints: list => views.hints(list),
+        get uiScale() {
+            return uiScaleNow();
+        },
+        pin(node, pin, options = {}) {
+            if (node === null || typeof node !== 'object' || typeof node.getBounds !== 'function')
+                throw invalid('pin takes a node of the game');
+            if (!isScreenPin(pin))
+                throw invalid('a pin is at most one of left, right, centerX and one of top, bottom, centerY');
+            const area = options?.area ?? 'safe';
+            if (area !== 'safe' && area !== 'screen')
+                throw invalid("a pin's area is 'safe' or 'screen'");
+            const held = { pin: Object.freeze({ ...pin }), area, last: undefined };
+            pinned.set(node, held);
+            placePinned(node, held, true);
+            return Object.freeze({
+                get pin() {
+                    return held.pin;
+                },
+                set(next) {
+                    if (!isScreenPin(next))
+                        throw invalid('a pin is at most one of left, right, centerX and one of top, bottom, centerY');
+                    held.pin = Object.freeze({ ...next });
+                    if (pinned.get(node) === held)
+                        placePinned(node, held, true);
+                },
+                dispose() {
+                    if (pinned.get(node) === held)
+                        pinned.delete(node);
+                }
+            });
+        },
         loading: (tasks, loadingOptions) => views.loading(tasks, loadingOptions),
         badges,
         compact: (value, compactOptions) => formatCompact(value, { locale: /^zh\b/i.test(win.navigator?.language ?? '') ? 'zh' : 'en', ...compactOptions }),
@@ -2305,6 +2018,10 @@ export async function play(options) {
             disposal = close.promise;
             disposed = true;
             api = undefined;
+            keyClaims.clear();
+            cancelPointerLock();
+            if (lockRequest === undefined)
+                removeLockListeners();
             unwatchMotion();
             // Caller-controlled loading can outlive the game. Release its waiters now;
             // late completion cannot re-enable updates or restart the closed loop.
@@ -2319,7 +2036,8 @@ export async function play(options) {
                     touchFailure = { cause };
                 }
                 try {
-                    stopLoops();
+                    audio.stopLoops();
+                    views.reset();
                     resizeObserver?.disconnect();
                     for (const [target, type, listener] of listening)
                         target.removeEventListener(type, listener);
@@ -2336,6 +2054,8 @@ export async function play(options) {
             return disposal;
         }
     };
+    pressOrigins.set(game, () => ({ x: point.fromX, y: point.fromY }));
+    readySessions.set(game, () => !disposed && setupRequest === undefined && api === game);
     cover.visible = false;
     // A menu or a box of words that the first `setup` awaits starts the frames, so it is seen and answered. Otherwise
     // they start when `setup` has finished, as they always have. The game's own steps, timers and tweens begin then.
@@ -2347,7 +2067,8 @@ export async function play(options) {
         failed: cause => {
             failure ??= { cause };
         },
-        semantics: () => options.semantics
+        semantics: () => options.semantics,
+        uiScale: () => uiScaleNow()
     });
     const touch = createPlayTouch(game, {
         hold(key) {
@@ -2390,19 +2111,23 @@ export async function play(options) {
         point.y = Math.min(point.y, game.height);
         if (!disposed)
             views.arrange();
-        if (api === undefined || disposed || options.arrange === undefined)
-            return;
-        try {
-            options.arrange(game);
-        }
-        catch (cause) {
-            // As what `update` throws: the game stops at its next step and is told.
-            failure ??= { cause };
-        }
+        if (api !== undefined && !disposed && options.arrange !== undefined)
+            try {
+                options.arrange(game);
+                // The callback may choose a new camera for the changed design.
+                if (!disposed)
+                    placeWorldLayers();
+            }
+            catch (cause) {
+                // As what `update` throws: the game stops at its next step and is told.
+                failure ??= { cause };
+            }
+        if (!disposed)
+            placeAllPinned(true);
     });
     try {
-        if (mixer !== undefined)
-            await Promise.all(Object.entries(SFX_PRESETS).map(([name, recipe]) => make(name, recipe)));
+        if (audio.mixed)
+            await audio.makePresets();
         await runSetup(false);
         if (disposed)
             throw new EgretError('SCOPE_CLOSED');

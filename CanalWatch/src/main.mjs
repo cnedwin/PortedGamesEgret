@@ -84,6 +84,7 @@ function arrange(made) {
 }
 
 await play({
+  fontFamily: 'Times New Roman, sans-serif',
   width: 1120, height: 680, portrait: { width: 540, height: 960 }, fit: 'expand',
   parent: frameElement, transparent: true, seed: app.seed, semantics,
   // The richer score already opens its own host after a gesture. Avoid requiring

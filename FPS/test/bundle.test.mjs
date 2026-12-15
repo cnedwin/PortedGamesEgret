@@ -39,9 +39,14 @@ test('published chunks, engine, source and artwork have one consistent version',
   const outputs=Object.keys(manifest.outputs);
   assert.deepEqual((await readdir(new URL('../bundle/',import.meta.url))).sort(),[...outputs,'manifest.json'].sort());
   assert.ok(outputs.includes(manifest.entry));
-  assert.ok(outputs.includes(manifest.workerFile));
-  assert.ok((await text('bundle/'+manifest.entry)).includes(manifest.workerFile));
-  assert.ok(manifest.inputs['src/surface-worker.mjs']);
+  const entry=await text('bundle/'+manifest.entry);
+  assert.match(manifest.workerFile,/^surfaces-[A-Z0-9]+\.mjs$/);
+  assert.match(manifest.shadowWorkerFile,/^shadow-[A-Z0-9]+\.mjs$/);
+  for(const [source,file] of [['surface',manifest.workerFile],['shadow',manifest.shadowWorkerFile]]){
+    assert.ok(manifest.inputs['src/'+source+'-worker.mjs']);
+    assert.ok(outputs.includes(file));
+    assert.ok(entry.includes('./'+file),'missing relative worker URL for '+file);
+  }
   for(const name of outputs){
     const code=await text('bundle/'+name);
     assert.equal(sha(code),manifest.outputs[name],name);

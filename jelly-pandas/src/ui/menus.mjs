@@ -125,7 +125,9 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
       surface.addChild(label.display);
       return label;
     }
-    const label=await game.createAtlasLabel({scope,text:String(line.text),fontFamily:zh()?'Microsoft YaHei':'Arial',
+    // Some platforms expose the heavy Arial face as a separate family.
+    const fontFamily=zh()?'Microsoft YaHei':line.bold?'Arial Black, Arial, sans-serif':'Arial';
+    const label=await game.createAtlasLabel({scope,text:String(line.text),fontFamily,
       // A regular CJK body avoids the synthetic-heavy 1x raster observed
       // with small 600-weight Chinese descriptions; headings remain bold.
       fontSize:Math.max(8,line.size),fontWeight:line.bold?800:zh()?400:600,color:line.color,locale:locale.lang});

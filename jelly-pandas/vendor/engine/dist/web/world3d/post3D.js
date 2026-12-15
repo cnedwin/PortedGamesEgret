@@ -4,7 +4,7 @@ import { mat4Invert } from '../../rendering/world3d/math3D.js';
 export function createCustomPost3D(input) {
     if (!input || typeof input.key !== 'string' || input.key.length === 0 || /[\s|/]/.test(input.key))
         throw new World3DError('WORLD3D_INPUT_INVALID', 'post key');
-    if (input.glsl === undefined && input.wgsl === undefined)
+    if (input.glsl === undefined && input.wgsl === undefined && input.msl === undefined)
         throw new World3DError('WORLD3D_INPUT_INVALID', 'post source');
     const uniforms = new Float32Array(16);
     if (input.uniforms)
@@ -12,6 +12,7 @@ export function createCustomPost3D(input) {
     return Object.freeze({
         key: input.key,
         ...(input.glsl === undefined ? {} : { glsl: input.glsl }),
+        ...(input.msl === undefined ? {} : { msl: input.msl }),
         ...(input.wgsl === undefined ? {} : { wgsl: input.wgsl }),
         uniforms
     });
@@ -57,6 +58,7 @@ export function createPostProcessSettings3D() {
         bloomIntensity: 0.6,
         bloomLevels: 5,
         fxaa: true,
+        msaa: false,
         saturation: 1,
         contrast: 1,
         brightness: 1,
@@ -74,6 +76,17 @@ export function createPostProcessSettings3D() {
         outlineColor: [1, 0.6, 0.1],
         outlineThickness: 2
     };
+}
+/**
+ * The settings a chain runs with after drawing its scene with `samples` per pixel: FXAA stands in when the scene was
+ * to be multisampled and the device gave one sample. `into` is filled in that case, so a frame allocates nothing.
+ */
+export function chainSettings3D(settings, samples, into) {
+    if (!settings.msaa || samples > 1 || settings.fxaa)
+        return settings;
+    Object.assign(into, settings);
+    into.fxaa = true;
+    return into;
 }
 /** Number of bloom levels that fit the output size. */
 export function bloomLevelCount3D(settings, width, height) {
