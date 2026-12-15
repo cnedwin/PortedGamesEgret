@@ -45,12 +45,12 @@ export const GAMES = [
     id: 'shanhai', folder: 'Shanhai', kind: '3d',
     scenes: [
       { zh: "流波雷渊 · 武卒与月下楼阁", en: "Tidal Thunder · The warrior and the moonlit pavilions" },
-      { zh: "鹿吴沉窟 · 蛊雕涟漪伏击", en: "Sunken Caves · Gudiao’s ripple ambush" },
-      { zh: "青丘幻宫 · 辨认九尾狐的倒影", en: "Palace of Mirrors · Find the Fox’s reflection" },
+      { zh: "崇吾天瀑 · 蛮蛮双翼与浅滩", en: "Skyfall Rapids · Manman above the shoals" },
+      { zh: "钟山永夜 · 烛阴与冰面日晷", en: "Endless Night · Zhuyin and the frozen sundial" },
     ],
     zh: "山海·夺天", en: "Shanhai — The Stolen Heavens",
     genre: { zh: "神话动作 RPG", en: "Mythic action RPG" },
-    summary: { zh: "武卒、游侠、方士、巫祝各自存档，两次转职可走出 16 条路线。引雷反击夔，诱穷奇撞断骨桩，闯过十域见烛阴。", en: "Four heroes, separate saves and 16 final paths. Return Kui’s lightning, lure Qiongqi into a pillar and face Zhuyin in the tenth realm." },
+    summary: { zh: "从流波的月夜海岸到钟山的冰面日晷，十域各有异兽镇守。选四位执印者之一，沿 16 条转职路线成长，借雷反击夔，循昼夜避开烛阴的龙息。", en: "From the moonlit coast to a frozen sundial, ten beasts guard ten realms. Choose one of four heroes and 16 final paths. Turn Kui’s lightning against him and read the day and night cycle to dodge Zhuyin’s breath." },
     features: [
       {
         title: { zh: "四位执印者", en: "Four heroes" },
@@ -64,7 +64,7 @@ export const GAMES = [
       },
       {
         title: { zh: "从流波到钟山", en: "Ten realms" },
-        description: { zh: "十章各有 21 个区域。场景从近处开始构建，换章时释放旧场景和灯光。青丘的三座幻桥只有虚影，舆图只引导玩家走实路。", en: "Each chapter has 21 areas. Nearby terrain builds first. Changing realms releases the previous scene and lights. The map avoids three illusion bridges in the Palace of Mirrors." },
+        description: { zh: "十章各有 21 个区域，先构建近景，换章时释放旧场景和灯光。流波的海浪沿岛岸破碎，崇吾的双流穿过浅滩，共工泽国开闸后露出泥岸。", en: "Each realm builds nearby areas first and releases its scene and lights on exit. Waves break against the shore in Tidal Thunder, two currents cross the shoals at Skyfall Rapids, and opening the sluice exposes muddy banks in Venom Marsh." },
         source: 'src/environment.mjs',
       },
       {

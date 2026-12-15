@@ -384,9 +384,9 @@ Check the character ID, existing models and task receipts before requesting new 
 
 ## 已验证 · Verified
 
-白鹭 7.2.6 的 333 项 Node 测试全部通过。Mac 版 Edge 使用 Metal 验证了首章战斗、击败夔、结算和重新读档。
+基于白鹭 7.2.6 的 main 提交 `8335e0d4`，342 项 Node 测试全部通过。Mac 版 Edge 使用 Metal 验证了首章战斗、击败夔、结算和重新读档。iPhone 15 Pro Max 的 Safari 已按默认触屏画质进入十条猎线的首战。
 
-On Egret 7.2.6, all 333 Node tests passed. Edge on macOS with Metal covered combat, defeating Kui, chapter completion and save reload.
+All 342 Node tests passed on Egret 7.2.6 main revision `8335e0d4`. Edge on macOS with Metal covered combat, defeating Kui, chapter completion and save reload. Safari on an iPhone 15 Pro Max entered the first fight of each of the ten hunt routes at default touch quality.
 
 白鹭 7.2.5 版本的 333 项 Node 测试通过。Edge Metal 已验证首章流程、压缩包加载和故障回退。十章 41 个固定机位的绘制次数与三角形数均与前版一致，详见 [QUALITY.md](QUALITY.md)。本轮未测手机。
 
@@ -480,7 +480,7 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 
 ## 引擎副本 · Engine copy
 
-副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b) `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
+副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/8335e0d4f3101576ac2642fe7428a27a67121666) `8335e0d4f3101576ac2642fe7428a27a67121666`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
 
 See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance and licences. Run the following in the engine checkout with the game directory as the destination.
 

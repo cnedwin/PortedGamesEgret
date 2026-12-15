@@ -2,7 +2,11 @@
 
 **[进入游戏展示库](https://cnedwin.github.io/PortedGamesEgret/) · [Browse and play the games](https://cnedwin.github.io/PortedGamesEgret/?lang=en)**
 
-当前引擎版本 · Engine version [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.6) ([`ae9cdef4`](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
+引擎正式版 · Engine release [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.6) ([`ae9cdef4`](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
+
+《山海·夺天》使用白鹭主分支 [`8335e0d4`](https://github.com/cnedwin/Egret_rebuild/commit/8335e0d4f3101576ac2642fe7428a27a67121666)。各游戏的引擎版本见所在目录的 `vendor/SOURCE.md`。
+
+Shanhai uses Egret main at `8335e0d4`. Each game records its engine revision in `vendor/SOURCE.md`.
 
 <!-- showcase-catalog:start -->
 <!-- Generated from showcase/games.js. Run npm run showcase:readme. -->
@@ -58,9 +62,9 @@ Guide the ink fox across floating blocks of movable type. Follow the beads aroun
 
 ### 山海·夺天 · Shanhai — The Stolen Heavens
 
-武卒、游侠、方士、巫祝各自存档，两次转职可走出 16 条路线。引雷反击夔，诱穷奇撞断骨桩，闯过十域见烛阴。
+从流波的月夜海岸到钟山的冰面日晷，十域各有异兽镇守。选四位执印者之一，沿 16 条转职路线成长，借雷反击夔，循昼夜避开烛阴的龙息。
 
-Four heroes, separate saves and 16 final paths. Return Kui’s lightning, lure Qiongqi into a pillar and face Zhuyin in the tenth realm.
+From the moonlit coast to a frozen sundial, ten beasts guard ten realms. Choose one of four heroes and 16 final paths. Turn Kui’s lightning against him and read the day and night cycle to dodge Zhuyin’s breath.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/shanhai) · [游戏指南 / Guide](Shanhai/README.md)
 
