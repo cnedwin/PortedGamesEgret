@@ -327,22 +327,36 @@ export function createRig(nodes, { scale, turn, root: sceneRoot }) {
     const palm = unit(cross(fingers, along)); // checked against the rest palm, which faces down
     const palmDown = qrot(inv, [0, -1, 0]);
     const palmSign = dot(palm, palmDown) >= 0 ? 1 : -1;
-    const knuckles = sub(middle, hw.t);
-    // Where a grip sits in the hand: a little short of the knuckles, toward the palm.
-    const grip = qrot(inv, add(mul(knuckles, 0.62), mul(qrot(hw.r, mul(palm, palmSign)), len(knuckles) * 0.38)));
+    // Work in each hand's own bind frame. On the imported skeletons, the
+    // axes of the distal joints differ, even between sides of the same rig.
+    const inner = mul(palm,palmSign);
+    const centre = qrot(inv,sub(lerp3(index,pinky,.5),hw.t));
+    const grip = add(centre,add(mul(fingers,-.012/scale),mul(inner,.030/scale)));
     const curl = [];
-    for (const f of FINGERS) {
-      for (let k = 1; k <= 3; k++) {
-        const n = `${f}_0${k}_${s}`;
-        if (!bone(n)) continue;
-        const fw = world(n).r;
-        // Close about the hand's across axis, taken into this joint's own frame; the sign puts fingertips to the palm.
-        const axisWorld = qrot(hw.r, mul(along, palmSign * (s === 'l' ? 1 : 1)));
-        curl.push({ name: n, axis: qrot(qinv(fw), axisWorld), rest: restLocal[n], k });
+    const aim = (x,y,z=0) => qrot(hw.r,add(mul(fingers,x),add(mul(inner,y),mul(along,z))));
+    for (const f of [...FINGERS,'thumb']) {
+      const thumb=f==='thumb';
+      const names=[1,2,3].map(k=>f+'_0'+k+'_'+s);
+      if(!names.every(bone))continue;
+      const joints=names.map(world);
+      const first=len(sub(joints[1].t,joints[0].t))*scale;
+      // Different lengths call for different arcs. Leave space for the
+      // palm pad and oppose the thumb across the side of the index.
+      const bend=Math.acos(Math.max(.25,Math.min(.6,.016/first)));
+      const shape=thumb ? [aim(.58,.74,.45),aim(.88,.47,-.17),aim(.95,-.05,-.3)]
+        : [bend,2.32+(first-.03)*8,3.42].map(a=>aim(Math.cos(a),Math.sin(a)));
+      let parentDelta=[0,0,0,1];
+      for(let k=0;k<3;k++) {
+        const name=names[k],j=joints[k],rest=restLocal[name];
+        const source=k<2?sub(joints[k+1].t,j.t):sub(j.t,joints[k-1].t);
+        const delta=qmul(fromTo(qrot(parentDelta,source),shape[k]),parentDelta);
+        const change=qmul(qinv(parentDelta),delta);
+        const closed=qmul(rest,qmul(qinv(j.r),qmul(change,j.r)));
+        curl.push({name,rest,closed,thumb});
+        parentDelta=delta;
       }
     }
-    const thumb = [1, 2, 3].map((k) => `thumb_0${k}_${s}`).filter((n) => bone(n));
-    hands[s] = { along, fingers, palm: mul(palm, palmSign), grip, curl, thumb };
+    hands[s] = { along, fingers, palm: inner, grip, curl };
   }
   // Arm lengths (rig units).
   const reach = {};
@@ -356,11 +370,10 @@ export function createRig(nodes, { scale, turn, root: sceneRoot }) {
 
   /** Close a hand round a grip: `amount` 0 open … 1 a fist. */
   function closeHand(s, amount = 1, spread = 1, thumb = amount) {
-    for (const c of hands[s].curl) {
-      const angle = amount * (c.k === 1 ? 1.25 : c.k === 2 ? 1.45 : 1.0) * spread;
-      setLocal(c.name, qmul(c.rest, axisAngle(c.axis, angle)));
+    for(const c of hands[s].curl) {
+      const k = c.thumb ? thumb : amount*spread;
+      setLocal(c.name,k>=1?c.closed:k<=0?c.rest:slerp(c.rest,c.closed,k));
     }
-    for (const [k, n] of hands[s].thumb.entries()) setLocal(n, qmul(restLocal[n], axisAngle([0, 0, 1], thumb * (k ? 0.35 : 0.15))));
   }
 
   /**
@@ -399,6 +412,14 @@ export function createRig(nodes, { scale, turn, root: sceneRoot }) {
         const carried = unit(prior);
         if (dot(carried, p) < 0.7) p = fitElbowPole(carried, dir, centre, h, T, clearance);
       }
+      // Intersection endpoints can exchange sides in a single tick. Ease the
+      // elbow around its orbit without moving either the palm or the prop.
+      if (clearance.orbitStep && prior && len(prior)>1e-5) {
+        const carried=unit(prior);
+        const angle=Math.atan2(dot(cross(carried,p),dir),dot(carried,p));
+        const max=clearance.orbitStep;
+        if(Math.abs(angle)>max)p=qrot(axisAngle(dir,Math.sign(angle)*max),carried);
+      }
       elbowPoles[s] = p;
     } else {
       elbowPoles[s] = null;
@@ -429,6 +450,65 @@ export function createRig(nodes, { scale, turn, root: sceneRoot }) {
     }
   }
 
+  function alignCuff(s, turn, direction) {
+    const lo = 'lowerarm_' + s, hd = 'hand_' + s;
+    turn ??= world(hd).r;
+    direction ??= sub(world(hd).t, world(lo).t);
+    // Give the cuff the hand's axial rotation. Only the remaining swing
+    // belongs at the wrist. Twisting the hand alone collapses the skin seam.
+    const cuff = qmul(turn, qinv(restLocal[hd]));
+    const forearm = qrot(cuff, bone(hd).position);
+    setWorld(lo, qmul(fromTo(forearm, direction), cuff));
+    setWorld(hd, turn);
+  }
+
+  // Preserve the animated contact (a palm centre or a fingertip pinch), not the
+  // old wrist. Solve the shoulder-to-contact triangle with a virtual lower link
+  // consisting of the actual forearm plus the offset inside this hand.
+  const palmFrames = {};
+  function seatPalm(s, dt, { pinch, guide }) {
+    const offset = pinch ?? hands[s].grip;
+    const up = 'upperarm_' + s, lo = 'lowerarm_' + s, hd = 'hand_' + s;
+    const shoulder = world(up), elbow = world(lo), wrist = world(hd);
+    const { upper, lower } = reach[s], hand = hands[s];
+    const anchor = add(wrist.t, qrot(wrist.r, offset));
+    const span = sub(anchor, shoulder.t), distance = len(span);
+    if (distance < FIT_EPSILON) return;
+    const dir = mul(span, 1 / distance);
+    const axis = qrot(wrist.r, hand.along);
+    const prior = palmFrames[s];
+    const preferred = offAxis(sub(elbow.t, shoulder.t), dir);
+    const hint = guide ? add(mul(unit(preferred), .19), offAxis(guide, dir)) : unit(preferred);
+    const pole = stabilizeBladeRoll(dir, hint, prior?.orbit, dt * 13);
+    function solve(forearm) {
+      const link = add(mul(forearm, lower), offset);
+      const a = (upper * upper - dot(link, link) + distance * distance) / (2 * distance);
+      const h = Math.sqrt(Math.max(0, upper * upper - a * a));
+      const e = add(shoulder.t, add(mul(dir, a), mul(pole, h)));
+      return {link, e, ray: unit(sub(anchor, e))};
+    }
+    // Each hand can turn around the prop independently. Allow a sloping
+    // grip as the forearm becomes parallel to it instead of folding the wrist.
+    let pose = solve(hand.fingers);
+    if (!pinch) {
+      const tilt = Math.max(-.54, Math.min(.74, dot(pose.ray, axis) * 1.36));
+      pose = solve(add(mul(hand.fingers, Math.sqrt(1 - tilt * tilt)), mul(hand.along, tilt)));
+    }
+    const { link, e, ray } = pose;
+    // If an external pose lies outside the reach annulus keep its existing
+    // solution, rather than stretching a limb or moving the contact.
+    if (Math.abs(len(sub(e, shoulder.t)) - upper) > 1e-5 / scale) return;
+    const across = stabilizeBladeRoll(ray, axis, prior, dt * 19);
+    palmFrames[s] = { axis: ray, edge: across, orbit: { axis: dir, edge: pole } };
+    const local = unit(link);
+    const localAcross = unit(offAxis(hand.along, local));
+    const turn = qmul(basis(across, ray, cross(across, ray)), qinv(basis(localAcross, local, cross(localAcross, local))));
+    const target = sub(anchor, qrot(turn, offset));
+    setWorld(up, qmul(fromTo(sub(elbow.t, shoulder.t), sub(e, shoulder.t)), shoulder.r));
+    alignCuff(s, turn, sub(target, e));
+    return qmul(qinv(turn), wrist.r);
+  }
+
   /** Turn a chain bone about the body's up and side axes (radians), on top of what it has. */
   function bend(name, yawAngle = 0, pitch = 0, rollAngle = 0) {
     if (!bone(name)) return;
@@ -443,5 +523,5 @@ export function createRig(nodes, { scale, turn, root: sceneRoot }) {
     setWorld(name, qmul(q, w));
   }
 
-  return { world, setWorld, setLocal, forget, reachArm, closeHand, bend, hands, reach, toBody, toRig, dirToBody, dirToRig, restLocal, chain: CHAIN, arm: ARM, bone };
+  return { world, setWorld, setLocal, forget, reachArm, seatPalm, alignCuff, closeHand, bend, hands, reach, toBody, toRig, dirToBody, dirToRig, restLocal, chain: CHAIN, arm: ARM, bone };
 }

@@ -86,7 +86,7 @@ const blade = (kind, { wind = 0.4, recover = 0.42, reach = 2.0, arc = 60, cost =
 export const REGIMENTS = {
   yulin: {
     name: { zh: '羽林卫', en: 'Imperial Guard' },
-    arms: { zh: '环首刀（单手利刃）· 盾', en: 'Ring-pommel sabre (one-handed blade) · shield' },
+    arms: { zh: '环首刀 · 朱漆盾', en: 'Ring-pommel sabre · lacquer shield' },
     way: { zh: '盾牌职业：持盾格挡。X 是刀的战技，Z 是盾的战技。', en: 'The shield profession: guards behind a shield. X is the blade’s weapon art, Z the shield’s.' },
     weapon: 'sabre',
     offhand: 'shield',
@@ -106,7 +106,7 @@ export const REGIMENTS = {
   },
   tiger: {
     name: { zh: '虎步', en: 'Tiger Step' },
-    arms: { zh: '汉剑（单手利刃）', en: 'Han sword (one-handed blade)' },
+    arms: { zh: '汉剑', en: 'Han sword (one-handed blade)' },
     way: { zh: '单手武器职业：一把单手剑，近身快攻。', en: 'The one-handed profession: a single sword, quick and close.' },
     weapon: 'jian',
     // Light armour: a low movement penalty, so the quickest on his feet; light armour deflects too.
@@ -122,7 +122,7 @@ export const REGIMENTS = {
   },
   vanguard: {
     name: { zh: '陷阵营', en: 'Berserker Battalion' },
-    arms: { zh: '长斧（双手斧钺）', en: 'Long axe (two-handed axe)' },
+    arms: { zh: '长斧', en: 'Long axe (two-handed axe)' },
     way: { zh: '双手武器职业：一把双手长斧，劈砍范围大。', en: 'The two-handed profession: a long two-handed axe with wide cuts.' },
     weapon: 'axe',
     armour: 'heavy',
@@ -139,7 +139,7 @@ export const REGIMENTS = {
   },
   plume: {
     name: { zh: '银翎卫', en: 'Silver Wing Guard' },
-    arms: { zh: '方天戟（长杆斧钺）· 披甲战马', en: 'Fangtian ji (polearm axe) · armoured horse' },
+    arms: { zh: '方天画戟 · 战马', en: 'Fangtian ji · warhorse' },
     way: { zh: '长杆武器职业：骑马时挥砍、突刺，按 X 架枪；下马后 X 是斧钺猛击，职业技能也要下马才能施放。', en: 'The polearm profession: from the saddle he cuts and thrusts and couches the ji with X; on foot X is the Axe Smash, and his profession skills need him on foot too.' },
     weapon: 'ji',
     armour: 'heavy',
@@ -190,8 +190,8 @@ export const REGIMENTS = {
   },
   archer: {
     name: { zh: '武射史', en: 'Martial Archery Expert' },
-    arms: { zh: '角弓 · 铁制狩猎刀', en: 'Horn bow · iron hunting knife' },
-    way: { zh: '弓箭职业：拉开距离放箭；快捷栏 2 号是一把狩猎刀，被贴身时用。', en: 'The bow profession: keeps his distance and shoots; slot 2 holds a hunting knife for when a man gets close.' },
+    arms: { zh: '角弓 · 短刀', en: 'Horn bow · short knife' },
+    way: { zh: '弓箭职业：拉开距离放箭；快捷栏 2 号是一把短刀，被贴身时用。', en: 'The archer excels at range. She carries a short blade in slot 2 for close encounters.' },
     weapon: 'bow',
     offhand: 'knife',
     armour: 'light',

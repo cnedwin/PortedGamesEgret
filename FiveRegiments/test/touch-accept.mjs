@@ -109,5 +109,55 @@ try{
     mountedAttack:{line:'R',waitingForRelease:true,fullyCharged:true,releasesWhileHeld:0,releasesAfterLift:1,canceled:true,blurred:true},
     resumed:[false,false,0]
   });
+
+  // Real routed contacts in the foot duel. Do not wait for any long-press timer.
+  await makeBattle(false);
+  await page.evaluate(()=>{
+    const {input,battle,touch}=testTouch;
+    input.clear();
+    input.state.precision=input.state.sparring=true;
+    touch.show(true,battle.hero);
+  });
+  await sample();
+  await fire(attack,'pointerdown');
+  const prepare=await sample();
+  assert(prepare.meleeDown&&!prepare.meleeUp,'the next input sample immediately starts preparation');
+  await fire(attack,'pointermove',1,90,50);
+  assert.equal((await sample()).meleeDirection,'UR');
+  await fire(attack,'pointermove',1,87,110);
+  const reaim=await sample();
+  assert.deepEqual([reaim.meleeDirection,reaim.meleeAim],['DR','R']);
+  await fire(attack,'pointermove',1,59,80);
+  assert(await page.evaluate(()=>testTouch.input.state.touch.withdraw));
+  await fire(attack,'pointerup',1,59,80);
+  const withdraw=await sample();
+  assert.deepEqual([withdraw.meleeCancel,withdraw.manualCancel,withdraw.meleeUp],[true,true,false]);
+  assert.equal((await sample()).attack,false);
+  const directions=[];
+  for(const [dx,dy] of [[36,0],[26,26],[0,36],[-26,26],[-36,0],[-26,-26],[0,-36],[26,-26]]){
+    await fire(attack,'pointerdown');await fire(attack,'pointermove',1,60+dx,80+dy);
+    await fire(attack,'pointerup',1,60+dx,80+dy);
+    const pressed=await sample();
+    assert(pressed.meleeDown&&pressed.meleeUp,'a same-sample gesture keeps both edges');
+    directions.push(pressed.meleeDirection);
+  }
+  assert.deepEqual(directions,['R','DR','T','DL','L','UL','O','UR']);
+  await fire(attack,'pointerdown');await fire(attack,'pointerup');
+  assert.equal((await sample()).meleeDirection,'UR','a tap retains the last selected direction');
+  await fire(stick,'pointerdown',2);await fire(stick,'pointermove',2,60,46);
+  await fire(guard,'pointerdown',3);await fire(guard,'pointermove',3,29,52);
+  await fire(attack,'pointerdown',4);await fire(attack,'pointermove',4,90,110);
+  const both=await sample('T');
+  assert.deepEqual([both.guardDirection,both.meleeDirection,Math.hypot(...both.move)>.6],['UL','DR',true]);
+  await cancelAll();
+  const abortedPair=await sample();
+  assert.deepEqual([abortedPair.guard,abortedPair.meleeCancel,abortedPair.manualCancel,Math.hypot(...abortedPair.move)],[false,true,false,0]);
+  await fire(attack,'pointerdown');await sample();
+  await page.evaluate(()=>dispatchEvent(new Event('blur')));
+  await fire(attack,'pointerup');
+  const interrupted=await sample();
+  assert.deepEqual([interrupted.meleeCancel,interrupted.meleeUp,interrupted.guard],[true,false,false]);
+  assert.deepEqual(errors,[]);
+  console.log('Precision touch: immediate onset, eight directions, guard independence, return-to-cancel and interruptions verified.');
   console.log('Native routed touch: cancellation, 3 contacts, quick guard, pause/resume, mounted reins and charged release verified.');
 }finally{await browser.close();await server.close();}

@@ -4,9 +4,10 @@
 // frame; it never changes the fight.
 import { Mesh3D, Object3D, createCylinderGeometry3D, createStandardMaterial3D } from '@egret/engine/world3d';
 import { ARMS, createWeapon } from './weapons.mjs';
-import { add, axisAngle, basis, cross, dot, fitLinkedGrip, gripRotation, len, lerp3, mul, qinv, qmul, qrot, stabilizeBladeRoll, sub, unit } from './rig.mjs';
+import { add, axisAngle, basis, fromTo, slerp, cross, dot, fitLinkedGrip, gripRotation, len, lerp3, mul, qinv, qmul, qrot, stabilizeBladeRoll, sub, unit } from './rig.mjs';
 import { createRig } from './rig.mjs';
 import { createAnimator, heavyFootwork, impactWeight, interpolateDirection, returnSpearPhase, signatureBodyWeight, swingPhase, TIGER_SWORD } from './motion.mjs';
+import { groundContact } from './ground-contact.mjs';
 import { createFooting } from './footing.mjs';
 import { createPreviewPosture } from './preview-posture.mjs';
 import { createPreviewIdleSampler } from './preview-idle.mjs';
@@ -16,7 +17,9 @@ import { createActorSurfaceMotion } from './actor-surface-motion.mjs';
 import { createStylizedCuePlayer, selectStylizedCue } from './stylized-cues.mjs';
 import { bowLoosePose, bowReleasePose } from './bow-release.mjs';
 import { ordinaryCuts } from './ordinary-poses.mjs';
+import { createDuelInertia, duelMotion, sampleDuelPose } from './duel-motion.mjs';
 import { ARTS, SKILLS } from '../sim/regiments.mjs';
+import { hop } from '../sim/hop.mjs';
 import { telegraphPoseTime } from '../sim/combat-tells.mjs';
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -74,11 +77,11 @@ const TWO = {
   }
 };
 const SPEAR = {
-  ready: P([-0.2, -0.36, 0.04], [0.06, 0.14, 1], { t: -0.25 }),
+  ready: P([-.234, -.20, .412], [.434, .76, .04], { t: -.279 }),
   R: [P([-0.42, -0.02, -0.12], [-0.62, 0.22, 0.75], { t: -0.6 }), P([-0.12, -0.12, 0.24], [0.76, 0.05, 0.64], { t: 0.3, n: 0.1, f: 0.06 }), P([0.06, -0.2, 0.2], [1, -0.12, 0.08], { t: 0.6, n: 0.1 })],
   L: [P([0.0, -0.04, 0.16], [0.75, 0.2, 0.65], { t: 0.5 }), P([-0.22, -0.12, 0.24], [-0.76, 0.05, 0.64], { t: -0.25, n: 0.1, f: 0.06 }), P([-0.36, -0.2, 0.12], [-1, -0.12, 0.1], { t: -0.5, n: 0.1 })],
   O: [P([-0.2, 0.34, -0.1], [0, 0.85, 0.52], { t: -0.2, n: -0.12 }), P([-0.1, -0.02, 0.28], [0, -0.32, 0.95], { n: 0.22, d: 0.08, f: 0.08 }), P([-0.1, -0.24, 0.26], [0, -0.6, 0.8], { n: 0.26, d: 0.1 })],
-  T: [P([-0.24, -0.34, -0.24], [0.04, 0.08, 1], { t: -0.4, n: -0.04 }), P([-0.06, -0.16, 0.4], [0.02, 0.02, 1], { t: 0.16, n: 0.16, f: 0.22 }), P([-0.08, -0.18, 0.34], [0.02, -0.04, 1], { t: 0.12, n: 0.12, f: 0.16 })],
+  T: [P([-.34, -.205, .282], [.27, .12, 1], { t: -0.4, n: -0.04 }), P([-0.06, -0.16, 0.4], [0.02, 0.02, 1], { t: 0.16, n: 0.16, f: 0.22 }), P([-0.08, -0.18, 0.34], [0.02, -0.04, 1], { t: 0.12, n: 0.12, f: 0.16 })],
   guard: {
     R: P([-0.32, -0.12, 0.21], [0.14, 1, 0.32], { t: -0.18, d: 0.026 }),
     L: P([0.08, -0.12, 0.29], [-0.16, 1, 0.32], { t: 0.2, d: 0.026 }),
@@ -100,7 +103,21 @@ const AXE = {
     P([-0.16, -0.18, 0.36], [0.04, 0.07, 1], { t: 0.09, n: 0.12, f: 0.06 })
   ]
 };
-const STYLE = { sabre: ONE, jian: ONE, knife: ONE, zhanma: TWO, axe: AXE, spear: SPEAR, ji: SPEAR };
+// The shared one-handed pose crosses the round shield. Keep both props
+// apart from the first frame. Reuse the duel hand paths for skills, undoing
+// their twist first so that the skill keeps its own body rotation and timing.
+const sabreKeys = line => ONE[line].map((pose, i) => {
+  const key = duelMotion('yulin', line).keys[i];
+  const adjust = axisAngle([0, 1, 0], key.t - pose.t);
+  return { ...pose, r: qrot(adjust, key.r), b: qrot(adjust, key.b) };
+});
+const SABRE = {
+  ...ONE,
+  ready: P([-.34, -.22, .31], [-.18, .77, .55], { t: .08 }),
+  R: sabreKeys('R'), T: sabreKeys('T'),
+  guard: Object.fromEntries(Object.keys(ONE.guard).map(line => [line, duelMotion('yulin', line).guard.pose]))
+};
+const STYLE = { sabre: SABRE, jian: ONE, knife: ONE, zhanma: TWO, axe: AXE, spear: SPEAR, ji: SPEAR };
 const CUT_EDGE = { R: [1, -0.12, 0], L: [-1, -0.12, 0], O: [0, -1, 0] };
 const CUT_ELBOW = { R: [-0.82, -0.55, -0.24], L: [0.68, -0.5, -0.2], O: [-0.36, 0.84, -0.22] };
 const REST_ELBOW = [-0.6, -0.8, -0.2];
@@ -170,13 +187,14 @@ let stringMaterial;
  * A figure for one man: `body` is a loaded character (its scene and owned resources), `motion` the locomotion set
  * retargeted onto it. `world` is the parent node to put him under (the scene).
  */
-export function createFigure({ regiment, body, motion, world, height = 1.8, stylizedMotion = null, onStylizedSample = null }) {
+export function createFigure({ regiment, body, motion, world, light = null, height = 1.8, stylizedMotion = null, onStylizedSample = null }) {
   const holder = new Object3D();
   holder.name = 'figure-' + regiment;
   const inner = new Object3D();
   holder.addChild(inner);
   inner.addChild(body.scene);
   world.addChild(holder);
+  const contact=light?groundContact(world,light):null;
   const surfaceMaterials = [];
   body.scene.traverse((n) => {
     if (n instanceof Mesh3D) {
@@ -207,6 +225,12 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
   const held = {};
   function attach(kind, side, mapping = 'blade') {
     const weapon = createWeapon(kind);
+    // The heavy prop was authored for wider shoulders. Keep both local
+    // anchors on the visible wrap for the retargeted character skeleton.
+    if (kind === 'axe') {
+      weapon.grip[1] = -.512;
+      weapon.second[1] = -.83;
+    }
     const hand = rig.hands[side];
     const handNode = rig.bone('hand_' + side);
     const node = weapon.node;
@@ -214,11 +238,6 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     const along = hand.along,
       fingers = hand.fingers;
     const q = mapping === 'shield' ? basis(along, fingers, cross(along, fingers)) : basis(cross(along, fingers), along, fingers);
-    if (kind === 'jian') {
-      // This model's palm faces the opposite side of the generic rest-hand estimate.
-      // Seat the handle between the curled middle joints and the thumb, just below the guard.
-      hand.grip = add(hand.grip, qrot(q, mul([-0.025, 0, 0.030], 1 / s)));
-    }
     node.setQuaternion(q[0], q[1], q[2], q[3]);
     const g = weapon.grip ? sub(hand.grip, qrot(q, mul(weapon.grip, 1 / s))) : hand.grip;
     node.setPosition(g[0], g[1], g[2]);
@@ -242,6 +261,16 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     }
     nocked = createWeapon('arrow');
     holder.addChild(nocked.node);
+  }
+
+  // The prop retains its authored world rotation around the palm centre,
+  // even when wrist and elbow take a different route to that same anchor.
+  function seatGrip(prop, dt, guide) {
+    const delta = rig.seatPalm(prop.side, dt, { guide });
+    const q = delta ? qmul(delta, prop.q) : prop.q;
+    const g = rig.hands[prop.side].grip;
+    prop.node.setQuaternion(...q);
+    prop.node.setPosition(...(prop.grip ? sub(g,qrot(q,mul(prop.grip,1/s))) : g));
   }
 
   /** The rig-space place and turn of a point in a held weapon's frame. */
@@ -273,7 +302,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
   function frontWrist(goal, shoulder, side, space) {
     const { forward, centre } = space;
     const radius = armRadius(side);
-    const front = dot(centre, forward) + 0.14 / s;
+    const front = dot(centre, forward) + (arms.main === 'ji' ? .32 : .14) / s;
     return fitLinkedGrip(goal, shoulder, radius, shoulder, radius, forward, front) ?? goal;
   }
 
@@ -317,18 +346,40 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
 
   // The weapon and both grips move together. The second wrist is derived from the actual grip
   // offset, including palm orientation, before either arm is posed.
-  function twoHandedPose(goal, blade, edgeHint, rightPole, leftPole, space, dt) {
+  function twoHandedPose(goal, blade, edgeHint, rightPole, leftPole, space, dt, release, move, precision) {
     const { forward, centre, right, left, across } = space;
     const rRadius = armRadius('r'), lRadius = armRadius('l');
     const reachRange = [0, 0.98];
-    const front = dot(centre, forward) + 0.14 / s;
+    // Allow room for the neck and chest when a long prop returns to rest.
+    // These two offsets are fitted to the shoulder span of each rig.
+    const ji = arms.main === 'ji';
+    const padding = longAxe ? .15 : .148;
+    const front = dot(centre, forward) + (precision && !ji ? padding : .14) / s;
     const middle = dot(centre, across);
-    const crossover = 0.09 / s;
+    const crossover = (precision && !longAxe ? .10 : .09) / s;
     const shaft = (main.second[1] - (main.grip?.[1] ?? 0)) / s;
+    // Re-test the complete visible segment after the shared wrist solve.
+    // The coarse chest hull ends below the neck. On tall diagonals a
+    // constrained wrist can otherwise take the accessory through the collar.
+    const hull = (precision || ji) && [
+      [rig.world('spine_01').t,.185/s], [rig.world('spine_03').t,.19/s], [rig.world('spine_05').t,.172/s],
+      [rig.world('neck_01').t,.141/s], [rig.world('head').t,.159/s]
+    ];
+    if (longAxe) {
+      // A backward load can put the entire feasible grip interval behind
+      // the helmet. Keep room above the shoulder before limiting turn rate.
+      const back = dot(blade, forward);
+      if (back < -.37) blade = unit(add(blade, mul(forward, -.37 - back)));
+    }
+    if (longAxe && state.primaryGrip.axis && dt>0) {
+      const prior=state.primaryGrip.axis;
+      const angle=Math.acos(clamp(dot(prior,blade),-1,1));
+      if(angle>17*dt)blade=interpolateDirection(prior,blade,17*dt/angle);
+    }
     const edge = stabilizeBladeRoll(blade, edgeHint ?? sub(goal, right), state.primaryGrip, 9 * dt);
     let solution;
 
-    function fit(axis) {
+    function fit(axis, pivot = false) {
       const rolled = stabilizeBladeRoll(axis, edge, { axis: blade, edge }, 0);
       const palmR = qrot(gripRotation(rig.hands.r, axis, rolled), rig.hands.r.grip);
       const palmL = qrot(gripRotation(rig.hands.l, axis, mul(rolled, -1)), rig.hands.l.grip);
@@ -343,21 +394,127 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
       const balanced = minX <= maxX ? clamp(x, minX, maxX) : (minX + maxX) * 0.5;
       const target = add(goal, mul(across, (balanced - x) * 0.72));
       const support = sub(left, offset);
-      const project = (plane, aim = target) => fitLinkedGrip(aim, right, rRadius, support, lRadius, forward, clearance, plane);
+      // Fit the whole rear end outside the armour, not just the wrist.
+      // Prefer the padded plane. If it lies beyond either arm's reach,
+      // bisect between it and the original feasible plane without separating the hands.
+      let floor=clearance;
+      if (ji) {
+        const neutral = !move && !state.ride && main.second[1]>=.29;
+        const reach=Math.max(0, (.05-main.butt) * dot(axis,forward));
+        // A cross-body preparation needs room to bend the elbow. Bringing
+        // the grip in on these side poses keeps the sleeve outside the strap.
+        // The segment and collar checks still cover the full length.
+        const lateral = move && !state.ride ? ease((-dot(axis,across)-.43)/.42) : 0;
+        const limit=dot(centre,forward)+((neutral ? .262 : .303-.084*lateral)+reach)/s - dot(palmR,forward);
+        let high=Math.max(clearance,limit);
+        for(let i=0;i<5 && high-floor>.002/s;i++) {
+          const z=i===0?high:(floor+high)/2;
+          if(fitLinkedGrip(target,right,rRadius,support,lRadius,forward,z)) floor=z;
+          else high=z;
+        }
+      }
+      const project = (plane, aim = target) => fitLinkedGrip(aim, right, rRadius, support, lRadius, forward, floor, plane);
       const wrist = project(null);
       if (!wrist) return false;
       const shaftPose = avoidTorso(wrist, palmR, axis, space, project);
       const requested = sub(shaftPose.wrist, wrist);
-      const move = sub(requested, state.shaftShift);
+      const correction = sub(requested, state.shaftShift);
       const maxStep = Math.min(dt, 1 / 30) * 2.3 / s;
-      const shift = len(move) > maxStep ? add(state.shaftShift, mul(unit(move), maxStep)) : requested;
+      const shift = len(correction) > maxStep ? add(state.shaftShift, mul(unit(correction), maxStep)) : requested;
       // A change between the two sides of the body must not teleport the hands.
-      const smoothWrist = project(null, add(wrist, shift)) ?? wrist;
+      let smoothWrist = project(null, add(wrist, shift)) ?? wrist;
+      if(state.linked && dt>0) {
+        // A change of support side can change which arm constrains the pair.
+        // Limit discontinuities as a single rigid offset and reproject both.
+        const limit = 8.7 * dt / s;
+        for (const last of [state.linked.r,sub(state.linked.l,offset)]) {
+          const travel=sub(smoothWrist,last);
+          if(len(travel)>limit) smoothWrist=project(null,add(last,mul(unit(travel),limit)))??smoothWrist;
+        }
+      }
+
+      if (hull && dt>0) {
+        const gripY = main.grip?.[1] ?? 0;
+        const back = (main.butt - gripY)/s, end = (main.length - gripY)/s;
+        for (let i=0;i<3;i++) {
+          let deficit=0,away;
+          const grip=add(smoothWrist,palmR);
+          for (const [point,rad] of hull) {
+            const x = grip[0]-point[0], y = grip[1]-point[1], z = grip[2]-point[2];
+            const u = clamp(-(x*axis[0]+y*axis[1]+z*axis[2]), back, end);
+            const px = x + axis[0]*u, py = y + axis[1]*u, pz = z + axis[2]*u;
+            const d = rad - Math.sqrt(px*px + py*py + pz*pz);
+            if (d > deficit) { deficit=d; away=[px,py,pz]; }
+          }
+          if (!away) break;
+          const normal=unit(away);
+          const dest=add(smoothWrist,mul(normal,deficit+.001/s));
+          const corrected = project(null, dest);
+          if (!corrected) break;
+          smoothWrist = corrected;
+        }
+        if (state.linked && dt>0) {
+          for(const last of [state.linked.r,sub(state.linked.l,offset)]){
+            const delta=sub(smoothWrist,last), length=len(delta);
+            const limit=dt*9/s;
+            if(length>limit)smoothWrist=project(null,add(last,mul(delta,limit/length)))??smoothWrist;
+          }
+        }
+      }
+      if (longAxe && dt > 0) {
+        // The helmet dome sits above the head pivot. The earlier soft hull
+        // can lose clearance when constrained by the second arm or by the
+        // speed limit. Refit the whole segment to a separating plane.
+        const head = add(rig.world('head').t, rig.toRig([0, .04, 0]));
+        const start = (main.butt - main.grip[1]) / s, end = (main.length - main.grip[1]) / s;
+        const radius = .19 / s;
+        const grip = sub(add(smoothWrist, palmR), head);
+        const radial = add(grip, mul(axis, clamp(-dot(grip, axis), start, end)));
+        if (len(radial) < radius) {
+          let best = smoothWrist, cost = Infinity;
+          const lastSupport = state.linked && sub(state.linked.l, offset);
+          const guides = [radial, forward, across, mul(across, -1), mul(space.up, -1),
+            add(forward, across), sub(forward, across), sub(forward, space.up)];
+          for (const guide of guides) {
+            const raw = guide === radial ? guide : sub(guide, mul(axis, dot(axis, guide)));
+            if (len(raw) < 1e-6) continue;
+            const normal = unit(raw);
+            const slope = dot(normal, axis);
+            const bound = dot(normal, sub(head, palmR)) + radius - Math.min(slope * start, slope * end);
+            const candidate = project({ normal, bound }, smoothWrist);
+            if (!candidate) continue;
+            // Prefer the side already occupied by both hands at the last tick.
+            const travel = lastSupport ? Math.max(len(sub(state.linked.r, candidate)), len(sub(lastSupport, candidate))) : 0;
+            const score = len(sub(candidate, smoothWrist)) + 2 * Math.max(0, travel - .08 / s);
+            if (score < cost) { best = candidate; cost = score; }
+          }
+          const preferred = smoothWrist;
+          smoothWrist = best;
+          if (lastSupport) {
+            const delta = sub(best, lastSupport), limit = dt * 9 / s;
+            if (len(delta) > limit) smoothWrist = project(null, add(lastSupport, mul(unit(delta), limit))) ?? best;
+          }
+          // Compensate once around the far end instead of translating the
+          // entire authored arc. Diagonals need less pitch correction.
+          if (move && !pivot) {
+            const shift = sub(smoothWrist, preferred);
+            if (len(shift) > .003 / s) {
+              const adjusted = unit(sub(axis, mul(shift, (move.high ? .6 : 1) / end)));
+              if (fit(adjusted, true)) return true;
+            }
+          }
+        }
+      }
       solution = { wrist: smoothWrist, shift, normal: shaftPose.normal, offset, axis, edge: rolled };
       return true;
     }
 
-    if (!fit(blade)) {
+    // A paused redraw has no travel budget. Reuse the solved pair rather
+    // than running an unconstrained fit that can drift through the helmet.
+    if (longAxe && dt === 0 && state.linked) {
+      solution = { wrist: state.linked.r, offset: sub(state.linked.l, state.linked.r),
+        axis: state.primaryGrip.axis, edge: state.primaryGrip.edge, shift: state.shaftShift };
+    } else if (!fit(blade)) {
       // Turn only as far toward the shoulder line as is needed for both hands to reach.
       const neutral = mul(across, Math.sign(shaft));
       if (fit(neutral)) {
@@ -371,12 +528,24 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     }
     if (!solution) return false;
     const { wrist, offset, axis, edge: axisEdge, normal, shift } = solution;
+    state.linked = {r:wrist,l:add(wrist,offset)};
     state.shaftShift = shift;
     if (normal) state.shaftSide = normal;
     state.primaryGrip.axis = axis;
     state.primaryGrip.edge = axisEdge;
-    rig.reachArm('r', wrist, rightPole, axis, 1, 0, axisEdge, null, 0, reachRange, armClearance(space, 'r'));
-    rig.reachArm('l', add(wrist, offset), leftPole, axis, 1, 0, mul(axisEdge, -1), null, 0, reachRange, armClearance(space, 'l'));
+    const support=add(wrist,offset);
+    // Maintain a reference to the solved pose for a continuous return. The
+    // free arm opens independently and no longer limits the lead arm's arc.
+    const hand = release ? lerp3(wrist,frontWrist(goal,right,'r',space),release) : wrist;
+    const loose = release ? add(centre,rig.dirToRig(mul(state.ride?[.172,-.276,.34]:[.4,-.37,.18],1/s))) : support;
+    const back = release ? lerp3(support,frontWrist(loose,left,'l',space),release) : support;
+    const clearance=side=>({...armClearance(space,side),orbitStep:dt*(ji?23:19)});
+    // When the free hand is fully open it no longer constrains the path.
+    const leadAxis = move && release ? interpolateDirection(axis, blade, ease(release)) : axis;
+    rig.reachArm('r', hand, rightPole, leadAxis, 1, 0, axisEdge, null, 0, reachRange, clearance('r'));
+    const openAxis=release?interpolateDirection(axis,rig.dirToRig(state.ride?[-.84,.345,.22]:[-.15,.92,.34]),release):axis;
+    const openPalm=release?interpolateDirection(mul(axisEdge,-1),rig.dirToRig(state.ride?[-.125,-.34,.92]:[.34,-.45,.74]),release):mul(axisEdge,-1);
+    rig.reachArm('l', back, leftPole, openAxis, 1, 0, openPalm, null, 0, reachRange, clearance('l'));
     return true;
   }
 
@@ -393,7 +562,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     primaryGrip: { axis: null, edge: null },
     shaftSide: null,
     shaftShift: [0, 0, 0],
-    pose: { ...ONE.ready },
+    pose: { ...(offhand ? SABRE : ONE).ready },
     lpose: null,
     impactAge: Infinity,
     impactPower: 0,
@@ -421,14 +590,19 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     dismountLand: 0
   };
   const style = STYLE[arms.main] ?? ONE;
+  const footReady = arms.main==='ji' ? P([-.264,-.21,.363],[.46,.85,.08],{t:.215}) : style.ready;
   const cuts = ordinaryCuts(arms);
   const mountedCuts = arms.main === 'ji' ? saddleCuts(cuts) : null;
   const longAxe = arms.main === 'axe';
+  const inertia = createDuelInertia();
+  const gaze = qrot(qinv(rig.world('head').r), rig.dirToRig([0, 0, 1]));
+  let restingPose;
 
   /** The arm pose for this moment of his action, in shoulder-centred body space. */
-  function actionPose(man, dt, contactTime) {
+  function actionPose(man, dt, contactTime, precision) {
     const act = man.act;
-    let pose = style.ready;
+    const ready = precision ? footReady : style.ready;
+    let pose = ready;
     let blend = 10; // how fast the arms follow (1/s); swings set the place exactly
     if (state.thrown && arms.main === 'ji') {
       return { pose: mixPose(style.ready, THROWN_JI, state.thrown.roll), blend: 26 };
@@ -439,7 +613,8 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
       return { pose: mixPose(style.ready, vault, load), blend: 28, throwLeft: load };
     }
     if (man.guard && style.guard) {
-      pose = style.guard[man.guardLine] ?? style.ready;
+      pose = (precision && duelMotion(regiment, man.guardDirection ?? man.guardLine)?.guard.pose)
+        || style.guard[man.guardLine] || style.ready;
       blend = longAxe ? 36 : 26;
       if (state.spinBrace > 0) {
         return { pose: { ...pose, d: pose.d + 0.03, f: pose.f - 0.035 }, blend: 43, stance: [-0.028, -0.025, 0.022] };
@@ -448,6 +623,8 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     if (act?.kind === 'swing') {
       const visualAct = contactTime === null ? act : { ...act, t: contactTime };
       const phase = swingPhase(visualAct, arms.main, man.prev?.attack);
+      const move = precision && duelMotion(regiment, act.direction ?? act.line);
+      if (move) return { ...sampleDuelPose(move, phase, state.lastAct === act ? state.duelEntry : state.pose, ready, mixPose, regiment === 'tiger'), line: act.line, move };
       const strikes = state.ride > 0 && mountedCuts ? mountedCuts : cuts;
       const keys = [style.ready, ...strikes[act.line], style.ready];
       const from = Math.min(3, Math.floor(phase));
@@ -466,7 +643,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
       const { wind, last, recover, hitRecover } = ARTS.couch;
       const loaded = easeOut(telegraphPoseTime(act) / wind);
       const settle = act.metAt === undefined ? ease((act.t - wind - last) / recover) : ease((act.t - act.metAt) / hitRecover);
-      const couch = P([-0.24, -0.3, 0.12], [-0.85, -0.05, 0.52], { t: -0.3, n: 0.1 });
+      const couch = P([-.39, -.14, .39], [-.59, .04, .81], { t: -0.3, n: 0.1 });
       const check = act.metAt === undefined ? 0 : Math.sin(Math.PI * settle) * 0.09;
       const pose = mixPose(style.ready, couch, loaded * (1 - settle));
       pose.n += check;
@@ -524,6 +701,10 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
         const turn = -0.2 * ease(k(0.03, 0.14)) + (Math.PI * 2 + 0.2) * easeOut(k(0.14, 0.43));
         const pose = { ...swordPose(TIGER_SWORD.spin) };
         const gather = pulse(0, 0.12, 0.15, 0.26), settle = pulse(0.3, 0.43, 0.48, 0.61);
+        // The spin turns the whole shoulder through the contact. Use a wider,
+        // lower hand arc so the forearm never lines up with the grip axis.
+        const sweep = pulse(.13, .26, .31, .58);
+        pose.r = add(pose.r, [-.16 * sweep, -.10 * sweep, 0]);
         pose.d += 0.033 * gather + 0.049 * settle;
         return { pose, blend: 60, spin: turn,
           stance: [0.055 * (settle - gather), 0.026 * (settle - gather), 0.028 * settle] };
@@ -660,18 +841,24 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
   function arrange(man, game, dt, contactTime, mountedContact, preview, previewTime, reducedMotion) {
     // ---- locomotion ---------------------------------------------------------------------------------------
     const f = man.face;
+    const precision = !preview && !man.mounted && (!bow || man.knife) && (game.precision || man.act?.precision);
     const vFwd = man.vx * Math.sin(f) + man.vz * Math.cos(f),
       vLeft = man.vx * Math.cos(f) - man.vz * Math.sin(f);
     const speed = Math.hypot(vFwd, vLeft);
+    const jump = man.act?.kind==='step' ? hop(man.act.t) : null;
     const impact = impactWeight(state.impactAge, state.impactPower, state.impactKind);
     const caught = state.impactKind !== 'hit';
     const recoil = impact * (caught ? 0.23 : 1);
+    // The upper body catches the impulse first. The support leg absorbs it
+    // later without translating the feet or extending the simulation stun.
+    const kneeResponse = precision && !caught
+      ? impactWeight(state.impactAge - .038, state.impactPower, state.impactKind) : recoil;
     const catchTravel = caught && man.guard ? impact : 0;
     const fallen = man.stun > 0 && (man.stunKind === 'down' || man.stunKind === 'thrown');
     const stunned = fallen || man.stun > 0 && (man.stunKind === 'flinch' || man.stunKind === 'break');
     const staggerWeight = state.thrown?.roll ?? Number(fallen);
     state.down += (staggerWeight - state.down) * (1 - Math.exp(-dt * (staggerWeight > state.down ? 18 : 7)));
-    const movement = clamp((speed - 0.15) / 0.5, 0, 1);
+    const movement = (jump?0:1) * clamp((speed - (precision ? .025 : .15)) / 0.5, 0, 1);
     const fwdW = Math.max(0, vFwd) / (speed || 1),
       backW = Math.max(0, -vFwd) / (speed || 1),
       leftW = Math.max(0, vLeft) / (speed || 1),
@@ -680,11 +867,13 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     // Blend only neutral, on-foot movement. Action, aim, guard, impact, dismount and rider poses are unchanged.
     const neutralLocomotion = man.alive && !man.mounted && !man.act && !man.guard && !man.draw && !(man.stun > 0) &&
       state.ride === 0 && !state.thrown && state.dismountLand <= .02 && impact < .001;
-    const gaitBlend = locomotion.update(fwdW, backW, leftW, rightW, runW, movement, dt, neutralLocomotion);
+    // Retain cadence and the last supporting leg through the transition into a duel action.
+    const movingDuel = precision && man.alive && !stunned && (!man.act || man.act.kind === 'swing' || man.act.kind === 'recover');
+    const gaitBlend = locomotion.update(fwdW, backW, leftW, rightW, runW, movement, dt, neutralLocomotion || movingDuel);
     const moving = gaitBlend.moving * (1 - state.ride) * (man.alive && !stunned ? 1 : 0.16);
     // Only the neutral moving presentation uses the smoothed, normalized cadence and
     // loop closure. The fixed title pose and all other presentation keep their original samples.
-    const smoothNeutral = neutralLocomotion && !preview;
+    const smoothNeutral = (neutralLocomotion || movingDuel) && !preview;
     if (smoothNeutral) state.phase = (state.phase + dt * neutralCadence(gaitBlend.weights, speed)) % 1;
     else {
       const natural = fwdW * (runW * 3.1 + (1 - runW) * 1.33) + backW * 0.9 + (leftW + rightW) * 1.1;
@@ -692,12 +881,24 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
       state.phase = (state.phase + (dt * (speed / Math.max(0.3, natural))) / Math.max(0.3, cycle || 1)) % 1;
     }
     const ph = state.phase;
+    const support = ph<.5?'L':'R';
+    state.planted = smoothNeutral && moving>.32 && speed>.38 && state.support && state.support!==support && !man.act?.air ? support : null;
+    state.support = support;
     const sampleAt = (name, out) => sampleLocomotion(name, ph * motion.duration(name), out, smoothNeutral);
     const idleBaseline = (game.time * 0.9 + man.id.length) % motion.duration('idle');
     if (preview && previewTime > 0) {
       previewIdle ??= createPreviewIdleSampler(motion, sampleLocomotion, regiment);
       previewIdle(idleBaseline, previewTime, base);
     } else sampleLocomotion('idle', idleBaseline, base, smoothNeutral);
+    if ((precision || jump) && man.alive) {
+      // The complete idle capture includes a step forward and looking away.
+      // Keep its breathing, but centre it around a quiet, two-footed sample.
+      if (!restingPose) {
+        restingPose = motion.pose();
+        motion.sample('idle', 4.10 % motion.duration('idle'), restingPose);
+      }
+      motion.blend(base, restingPose, precision ? .895 : .895*jump.pose);
+    }
     if (moving > 0) {
       const gaits = GAIT_NAMES.map((name, i) => [name, gaitBlend.weights[i]]).filter(([, w]) => w > 0.02);
       let acc = 0;
@@ -709,11 +910,11 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
         }
         acc += w;
       }
-      if (acc > 0) motion.blend(base, gait, moving);
+      if (acc > 0) motion.blend(base, gait, jump?moving*(1-jump.pose):moving);
     }
     // Play a licensed fantasy/cartoon full-body clip in the base display pose.
     // The existing pose/attachment constraints below remain authoritative.
-    if (stylizedCues) {
+    if (!jump && stylizedCues && !(precision && man.alive && man.act?.kind !== 'skill')) {
       const cue=selectStylizedCue(man,state,!preview&&!reducedMotion,game.time);
       if(cue)stylizedCues.apply(base,cue);
     }
@@ -723,10 +924,17 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     if (state.ride > 0) {
       const k = ease(state.ride);
       for (const [side, sign] of [['l', 1], ['r', -1]]) {
-        rig.bend('thigh_' + side, 0, -1.15 * k);
-        rig.bend('thigh_' + side, 0, 0, 0.5 * sign * k);
-        rig.bend('calf_' + side, 0, 1.05 * k);
-        rig.bend('foot_' + side, 0, -0.25 * k);
+        // Retarget the knee and boot in the frame of the saddle. Adding hip
+        // angles to an already seated clip folds the leg into the horse.
+        const aim = (joint, child, dir) => {
+          const parent=rig.world(joint+side);
+          const current=sub(rig.world(child+side).t,parent.t);
+          const delta=fromTo(current,rig.dirToRig(dir));
+          rig.setWorld(joint+side,slerp(parent.r,qmul(delta,parent.r),k));
+        };
+        aim('thigh_', 'calf_', [sign*.27,-.154,.184]);
+        aim('calf_', 'foot_', [sign*.065,-.345,-.064]);
+        aim('foot_', 'ball_', [sign*.022,-.024,.165]);
       }
       const thrown = state.thrown;
       if (thrown) {
@@ -739,18 +947,33 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
 
     // ---- the upper body: twist, lean, arms ----------------------------------------------------------------
     const { pose: want, blend, spin = 0, lean = 0, shout = 0, throwLeft = 0, phase = 0, line, stance, shield = 0,
-      shieldDrive = 0 } = actionPose(man, dt, contactTime);
+      shieldDrive = 0, hipLead = 0, move } = actionPose(man, dt, contactTime, precision);
     const act = man.act;
     if (state.lastAct !== act) {
       const fromSpinGuard = state.spinBrace > 0 && act?.kind === 'skill' && act.id === 'swing';
       const returning = act?.kind === 'skill' && act.id === 'returnSpear';
-      state.entryPose = longAxe || act?.kind === 'swing' || fromSpinGuard || returning ? state.pose : null;
+      state.entryPose = longAxe || act?.kind === 'lance' || act?.kind === 'swing' || fromSpinGuard || returning ? state.pose : null;
     }
+    // A late re-aim must not teleport the wrist across the face. Blend from
+    // the last displayed pose, finishing before the centre of the active arc.
+    if (move && state.lastAct !== act) {
+      state.duelEntry = state.pose;
+      state.aimBlend = 0;
+    } else if (move && state.lastMove !== move) {
+      state.entryPose = state.pose;
+      state.aimBlend = 1;
+    }
+    state.lastMove = move;
     state.lastAct = act;
     state.spinBrace = Math.max(0, state.spinBrace - dt);
     const poseTime = telegraphPoseTime(act);
     const entering = blend >= 60 && state.entryPose && act && poseTime < 0.09;
-    const next = entering ? mixPose(state.entryPose, want, ease(poseTime / 0.09)) : want;
+    let next = want;
+    if (move) {
+      state.aimBlend = Math.max(0, state.aimBlend - dt / .083);
+      const aimWeight = ease(state.aimBlend) * (1 - ease(phase - 1));
+      if (aimWeight > 0) next = mixPose(want, state.entryPose, aimWeight);
+    } else if (entering) next = mixPose(state.entryPose, want, ease(poseTime / .09));
     const k = 1 - Math.exp(-dt * blend);
     state.pose = mixPose(state.pose, next, blend >= 60 ? 1 : k);
     const p = state.pose;
@@ -777,7 +1000,8 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     state.skillBodyWeight[1] += (settleLean - state.skillBodyWeight[1]) * bodyEase;
     const [skillCompression, skillLean] = state.skillBodyWeight;
     const dismountSink = ease((state.dismount - 0.72) / 0.28) + state.dismountLand;
-    const dip = p.d * stride + feet * (settle + skillCompression + 0.048 * dismountSink + 0.042 * recoil + 0.12 * buckle + 0.13 * state.down);
+    const sink=jump ? jump.load*.06+jump.absorb*.102 : 0;
+    const dip = sink + p.d * stride + feet * (settle + skillCompression + 0.048 * dismountSink + 0.042 * kneeResponse + 0.12 * buckle + 0.13 * state.down);
     const shift = mul(rig.dirToRig([(across + sideways * 0.045) * feet, -dip, p.f * 0.6 * stride + (forward + back * 0.065) * feet]), 1 / s);
     const pel = add(hp, qrot(qinv(parentR), shift));
     pelvis.setPosition(pel[0], pel[1], pel[2]);
@@ -788,12 +1012,14 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     const aimWeight = saddleCut ? 1 - ease(phase) * (1 - ease(phase - 1)) : 1;
     const bowTurn = bow && !man.knife ? -0.46 * state.drawBlend : 0;
     const twist = p.t + bowTurn + state.turnOnHorse * aimWeight - sideways * 0.28;
-    const leanAll = p.n + lean + skillLean * (1 - state.ride) + back * 0.42 - shout * 0.15 + 0.17 * buckle;
-    const hipTwist = p.t * feet * 0.36;
+    const seatedPosture = .205 * state.ride * (1 - .58 * clamp(Math.abs(man.horse?.speed ?? 0)/9,0,1));
+    const leanAll = -seatedPosture + sink*1.6+(jump?.tuck??0)*.08+p.n + lean + skillLean * (1 - state.ride) + back * 0.42 - shout * 0.15 + 0.17 * buckle;
+    const bodyLag = inertia(man.vx, man.vz, f, dt, movingDuel && !move && !man.guard);
+    const hipTwist = (p.t * .36 + hipLead) * feet;
     const shoulderTwist = twist - hipTwist;
     rig.bend('pelvis', hipTwist, 0, -sideways * 0.08 * feet);
     if (feet > 0.05 && man.act?.kind !== 'kick') {
-      const brace = feet * (p.d * 2 + skillCompression * 3.7 + Math.abs(p.f) * 0.33 + 0.18 * dismountSink + 0.19 * recoil + 0.56 * buckle + 0.5 * state.down);
+      const brace = feet * (p.d * 2 + skillCompression * 3.7 + Math.abs(p.f) * 0.33 + 0.18 * dismountSink + 0.19 * kneeResponse + 0.56 * buckle + 0.5 * state.down);
       for (const [side, sign] of [['l', 1], ['r', -1]]) {
         const planted = Math.max(0, across * sign) * feet;
         const knee = brace + settle * feet * 1.25 + planted;
@@ -802,12 +1028,22 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
         rig.bend('foot_' + side, 0, -knee * 0.54);
       }
     }
-    rig.bend('spine_01', shoulderTwist * 0.25, leanAll * 0.3, -sideways * 0.1);
-    rig.bend('spine_03', shoulderTwist * 0.35, leanAll * 0.35, -sideways * 0.18);
+    const pitchLag = bodyLag ? bodyLag.pitch : 0, rollLag = bodyLag ? bodyLag.roll : 0;
+    rig.bend('spine_01', shoulderTwist * 0.25, leanAll * .3 + pitchLag * .55, -sideways * .1 + rollLag * .55);
+    rig.bend('spine_03', shoulderTwist * 0.35, leanAll * .35 + pitchLag * .45, -sideways * .18 + rollLag * .45);
     rig.bend('spine_05', shoulderTwist * 0.3, leanAll * 0.25, -sideways * 0.08);
     // The head keeps looking ahead.
     rig.bend('neck_01', -twist * 0.7 - sideways * 0.16, -leanAll * 0.6 + back * 0.23 - shout * 0.3, -sideways * 0.11);
     if (preview) uprightPreview(state.ride > 0);
+    else if ((precision || man.guard || act?.kind==='swing' || act?.kind==='skill' || act?.kind==='step') && man.alive && !fallen) {
+      // The retargeted resting head looks down. Solve from its bind forward
+      // vector so a running pose cannot receive the same lift twice.
+      const v = rig.dirToBody(qrot(rig.world('head').r, gaze));
+      const lift = clamp(Math.atan2(v[1], Math.hypot(v[0], v[2])) + .065, -.41, .14);
+      const centre = clamp(-.64 * Math.atan2(v[0], v[2]), -.19, .19);
+      rig.bend('neck_01', centre * .58, lift * .6);
+      rig.bend('neck_02', centre * .42, lift * .4);
+    }
 
     // Body frame for the arms: the chest turned by the twist.
     const twistQ = axisAngle([0, 1, 0], twist);
@@ -821,11 +1057,11 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     // The long ji rolls back to its neutral grip as soon as the left cut has passed the target.
     const resetJi = ordinary && arms.main === 'ji' && act.line === 'L';
     const edgeEnd = resetJi ? 2.05 : 2.78;
-    const edge = ordinary && phase < edgeEnd && CUT_EDGE[act.line];
+    const edge = ordinary && phase < edgeEnd && (move?.edge ?? CUT_EDGE[act.line]);
     const edgeHint = edge ? rig.dirToRig(edge) : null;
     const reachRange = ordinary ? SWING_ARM_RANGE : null;
     const shortChop = ordinary && arms.main === 'knife' && act.line === 'O';
-    const elbow = ordinary && (shortChop ? [-0.67, 0.42, 0.14] : CUT_ELBOW[act.line]);
+    const elbow = ordinary && (shortChop ? [-0.67, 0.42, 0.14] : move?.elbow ?? CUT_ELBOW[act.line]);
     // Lead a short blade with a shallow outside elbow as the hand rises.
     const overheadLoad = shortChop ? 0.49 : 0.98;
     const turnElbow = act?.line === 'O' ? ease((phase - overheadLoad) / (shortChop ? 0.8 : 0.6)) : ease(phase * 1.45);
@@ -834,8 +1070,23 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     const poleR = along(elbow ? lerp3(REST_ELBOW, elbow, lead) : REST_ELBOW);
     const bareCatch = offhand ? 0 : catchTravel;
     const guardHand = bareCatch > 0 ? add(p.r, [0.07 * Math.sin(relative) * bareCatch, -0.034 * bareCatch, -0.14 * bareCatch]) : p.r;
-    const mainTarget = place(guardHand);
+    let mainTarget = place(guardHand);
     let blade = along(p.b);
+    if(arms.main==='ji') {
+      const active = move ? ease(phase*1.5) * (1-ease((phase-3)/.95)) : act ? 1 : 0;
+      const seek = man.guard ? .233 : .30 - active * .16;
+      main.second[1] = clamp(seek, main.second[1] - dt*(move?1.3:1.95), main.second[1] + dt*1.3);
+    }
+    if(arms.main==='ji' && !state.ride && ordinary && !move && (act.line==='R'||act.line==='L')) {
+      // A continuous raised arc keeps the rear silhouette over the far
+      // shoulder instead of switching sides through the character.
+      const reach = ease((phase-(act.line==='L' ? .52 : 0))/.85)*(1-ease((phase-3)/.93));
+      const crest = 1-ease(Math.abs(phase-2.08)/1.14);
+      main.second[1] = .30-.126*ease((phase-.43)/.55)*(1-ease((phase-3)/.7));
+      const up = rig.dirToRig([0,1,0]);
+      mainTarget = add(mainTarget,mul(up,(.23+.19*crest)*reach/s));
+      blade=unit(sub(blade,mul(up,(.10+.12*crest)*reach)));
+    }
     if (saddleCut && mountedContact && !act.awaitingRelease && phase > 1 && phase < 2.55) {
       // Keep the full side load. Guide the working edge only as the committed cut reaches its target.
       const follow = 1 - ease((phase - 2.05) / 0.5);
@@ -843,18 +1094,35 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
       const toward = sub(mountedContact, mainTarget);
       if (len(toward) > 0.1 / s) blade = interpolateDirection(blade, unit(toward), weight);
     }
-    const poleL = along([0.7, -0.7, -0.1]);
+    const poleL = along(arms.main==='ji' ? [.96,-.4,-.14] : [.7,-.7,-.1]);
     const clearR = armClearance(space, 'r'), clearL = armClearance(space, 'l');
-    if (ordinary && arms.main === 'jian' && act.line === 'L' && act.struck && phase > 2.8) {
+    if (move && phase > 2.45) {
+      clearR.wristReturnRate = 9 + 23 * ease((phase - 2.45) / .62);
+    } else if (ordinary && arms.main === 'jian' && act.line === 'L' && act.struck && phase > 2.8) {
       // After the edge leaves the cut, let the hand turn back with the rising sword instead of dragging the old roll.
       clearR.wristReturnRate = 9 + 18 * ease((phase - 2.8) / 0.58);
     }
-    const linked = arms.two && twoHandedPose(mainTarget, blade, edgeHint, poleR, poleL, space, dt);
-    if (bow) armsForBow(man, dt, place, along, edgeHint, reachRange, poleR, mainTarget, space, clearR);
+    let release=0;
+    if(arms.main==='ji') {
+      const lift=(from,to,back,end,at)=>ease((at-from)/(to-from))*(1-ease((at-back)/(end-back)));
+      if(ordinary && act.line==='T') release=lift(.22,.94,2.82,3.93,phase);
+      else if(act?.kind==='skill' && act.id==='returnSpear') release=lift(1.05,2.22,3.58,4.9,returnSpearPhase(poseTime));
+      else if(act?.kind==='skill' && act.id==='boar') release=lift(.23,.51,.69,.98,poseTime);
+      else if(act?.kind==='lance') {
+        const {wind,last,hitRecover,recover}=ARTS.couch;
+        const recoverAt=act.metAt??wind+last;
+        release=lift(0,wind,recoverAt,recoverAt+(act.metAt===undefined?recover:hitRecover),poseTime);
+      }
+      // Do not snap shut if a hit or an early cancellation cuts off the animation.
+      const speed=dt*9;
+      state.release=clamp(release,(state.release??0)-speed,(state.release??0)+speed);
+      release=state.release;
+    }
+    const linked = arms.two && twoHandedPose(mainTarget, blade, edgeHint, poleR, poleL, space, dt, release, move, precision);
+    if (bow) armsForBow(man, dt, place, along, edgeHint, reachRange, poleR, mainTarget, space, clearR, move, phase);
     else if (!linked) rig.reachArm('r', frontWrist(mainTarget, space.right, 'r', space), poleR,
       blade, 1, 0, edgeHint, state.primaryGrip, dt, reachRange, clearR);
-    if (arms.main === 'jian') rig.closeHand('r', -1.2, 1, 0.1);
-    else if (!bow || man.knife) rig.closeHand('r', 1);
+    if (!bow || man.knife) rig.closeHand('r', 1);
 
     // Left arm: on the same weapon (two-handed), the shield, or free.
     if (arms.two) {
@@ -863,11 +1131,17 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
         rig.reachArm('l', frontWrist(place([0.2, -0.2, 0.28]), space.left, 'l', space), poleL,
           null, 1, 0, null, null, 0, null, clearL);
       }
-      rig.closeHand('l', 1);
+      rig.closeHand('l', 1 - (state.ride ? .68 : .48)*ease(release*1.35));
     } else if (offhand) {
-      const guard = SHIELD_GUARD[man.guardLine] ?? SHIELD_GUARD.T;
-      const spot = man.guard ? guard[0] : lerp3([0.2, -0.2, 0.3], [0.13, 0.0, 0.48], shield);
-      const face = man.guard ? guard[1] : lerp3([0.3, 0.1, 1], [0.04, -0.18, 1], shield);
+      const guard = duelMotion(regiment, man.guardDirection ?? man.guardLine)?.guard.shield
+        || SHIELD_GUARD[man.guardLine] || SHIELD_GUARD.T;
+      // Hold the shield off to one side until the return arc has passed.
+      // Remap only the lateral range of the eight authored guard targets.
+      const brace = ease(phase * 1.8) * (1 - ease((phase - 3.46) / .54));
+      const spot = preview ? [.38,-.39,.17] : man.guard ? [.27 + .6 * guard[0][0], guard[0][1], guard[0][2]]
+        : lerp3([.31 + .21 * brace, -.22 - .05 * brace, .29 - .18 * brace], [.45, .04, .35], shield);
+      const face = preview ? [.78,-.08,.62] : man.guard ? [.35 + .32 * guard[1][0], guard[1][1], 1]
+        : lerp3([.36 - (line === 'R' ? .70 : .20) * brace, .1, 1], [.58, -.18, 1], shield);
       const press = add(spot, [0.06 * Math.sin(relative) * catchTravel, -0.065 * catchTravel, 0.18 * shieldDrive - 0.22 * catchTravel]);
       state.lpose = state.lpose ? lerp3(state.lpose, press, 1 - Math.exp(-dt * 30)) : press;
       // The shield's face along the knuckles: reach with the hand's grip axis upright and the fingers forward.
@@ -878,16 +1152,45 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
       // Keep the free hand low and outside the cut. It opens for balance as the sword sweeps across.
       const balance = ordinary ? ease((phase - 0.55) / 1.4) * (1 - ease((phase - 2.85) / 1.1))
         : act?.id === 'spin' ? Math.abs(Math.sin(spin * 0.5)) : 0;
-      const free = [0.29 + 0.105 * balance, -0.34 + 0.065 * Number(man.guard), 0.09 - 0.087 * balance];
+      const counter = move ? move.high * balance : 0;
+      const free = [.29 + .105 * balance, -.34 + .065 * Number(man.guard) + .075 * counter, .09 - .087 * balance];
       state.lpose = state.lpose ? lerp3(state.lpose, free, 1 - Math.exp(-dt * 21)) : free;
       rig.reachArm('l', place(state.lpose), along([0.78, -0.53, -0.18]), null, 0.9);
-      rig.closeHand('l', -0.24 + 0.16 * balance, 1, 0.08);
+      rig.closeHand('l', 0.28 - 0.16 * balance, 1, 0.08);
     } else if (!bow) {
       const free = throwLeft > 0 ? lerp3([0.12, -0.05, 0.2], [0.15, 0.05, 0.62], easeOut(throwLeft)) : shout > 0 ? [0.45, 0.08, 0.18] : [0.24, -0.42, 0.1];
       rig.reachArm('l', place(free), rig.dirToRig([0.8, -0.6, -0.2]), null, 0.85);
       rig.closeHand('l', 0.4);
     }
 
+    // Open the elbow on the side toward which the prop crosses the
+    // forearm. Keep the free hand relaxed as it returns to the saddle.
+    let guideR, guideL;
+    if (linked && arms.main === 'ji') {
+      const sweep = dot(state.primaryGrip.axis, space.across);
+      const lift = ease((-sweep - .03) / .41) * (1 - release);
+      const crossBody = ease((sweep - .32) / .48) * (1 - release);
+      guideR = sub(mul(space.across, -1), mul(space.up, .22 - .5 * crossBody));
+      guideL = add(mul(space.across, 1 - .38 * lift), mul(space.up, -.38 + 1.33 * lift));
+    }
+    // Keep the close-fitting sword hilt aligned with the curled fingers.
+    if (arms.main === 'jian') rig.alignCuff('r');
+    else if (!bow || man.knife) seatGrip(main, dt, guideR);
+    if (offhand) seatGrip(offhand, dt);
+    else if (linked) rig.seatPalm('l', dt, { guide: guideL });
+
+    if(jump){
+      // Carry one knee through, fold the trailing leg and bring both soles
+      // back under the hips before the lower body absorbs the landing.
+      const left = act.dx*Math.cos(f)-act.dz*Math.sin(f)>=0;
+      for(const side of ['l','r']){
+        const lead=(side==='l')===left;
+        const load=.36*jump.load+.45*jump.absorb;
+        rig.bend('thigh_'+side,0,-load-(lead?.92:.27)*jump.tuck);
+        rig.bend('calf_'+side,0,load*2+(lead?1.05:1.16)*jump.tuck);
+        rig.bend('foot_'+side,0,-load+(lead?-.19:-.38)*jump.tuck);
+      }
+    }
     // ---- the kick ---------------------------------------------------------------------------------------------
     if (man.act?.kind === 'kick') {
       const t = telegraphPoseTime(man.act);
@@ -903,12 +1206,14 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     if (combat && grounded) {
       // Ball bones track the shoe's contact surface more closely than the ankle pivots.
       const support = Math.min(rig.toBody(rig.world('ball_l').t)[1], rig.toBody(rig.world('ball_r').t)[1]);
-      floorLift = clamp(-support, 0, 0.075);
+      floorLift = clamp(-support, 0, .075);
+      if (movingDuel) floorLift *= moving;
     }
     plant({
       x: man.x, z: man.z, yaw: man.face + spin, lift: floorLift, dt, speed,
+      duel: !!movingDuel || (!state.ride && (neutralLocomotion || !!man.guard || !!jump)), vx: man.vx, vz: man.vz,
       active: man.guard || act?.kind === 'swing' || act?.kind === 'skill',
-      grounded: grounded && man.stun <= 0 && act?.kind !== 'kick' && act?.kind !== 'step'
+      grounded: grounded && man.stun <= 0 && act?.kind !== 'kick'
     });
     // The head is a separate decorative branch. Smooth its final orientation only AFTER
     // every authored body/hand/prop transform and position is complete; the head origin
@@ -924,7 +1229,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     return { spin, floorLift };
   }
 
-  function armsForBow(man, dt, place, along, edgeHint, reachRange, poleR, mainTarget, space, clearance) {
+  function armsForBow(man, dt, place, along, edgeHint, reachRange, poleR, mainTarget, space, clearance, move, phase) {
     if (man.knife) {
       state.wasDrawing = false;
       state.bowRelease = null;
@@ -937,7 +1242,10 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
         1, 0, edgeHint, state.primaryGrip, dt, reachRange, clearance);
       for (const st of strings) st.mesh.visible = false;
       nocked.node.visible = false;
-      rig.reachArm('l', place([0.24, -0.42, 0.1]), rig.dirToRig([0.8, -0.6, -0.2]), null, 0.8);
+      // A small counter-motion separates the free arm from the torso.
+      const balance = move ? ease(phase * .78) * (1 - ease((phase-2.4)/1.48)) : 0;
+      const free = [.24 + .099 * balance, -.42 + .078 * balance, .1 - .069 * balance];
+      rig.reachArm('l', place(free), rig.dirToRig([.8, -.6, -.2]), null, .8);
       return;
     }
     main.node.visible = false;
@@ -968,14 +1276,17 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     const pitch = clamp(man.aim?.pitch ?? 0.04, -0.65, 0.65);
     const aim = rig.dirToRig([Math.sin(aimYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(aimYaw) * Math.cos(pitch)]);
     const sky = rig.dirToRig([0, 1, 0]);
-    const aimUp = qrot(axisAngle(aim, -0.105), unit(sub(sky, mul(aim, dot(sky, aim)))));
-    const bowUp = unit(lerp3(along([0.28, 0.9, 0.25]), aimUp, up));
+    // Keep the lower curve in front of the skirt at rest. For steep
+    // downward views, roll about the aim axis without changing its heading.
+    const roll = -.105 + .75 * Math.min(0, pitch + .25);
+    const aimUp = qrot(axisAngle(aim, roll), unit(sub(sky, mul(aim, dot(sky, aim)))));
+    const bowUp = unit(lerp3(along([0, 0.96, -0.29]), aimUp, up));
     const bowForward = unit(sub(aim, mul(bowUp, dot(bowUp, aim))));
     const bowFrame = basis(cross(bowUp, bowForward), bowUp, bowForward);
     const cheek = add(rig.world('head').t, rig.toRig([-0.138, -0.068, 0.038]));
     const alignedRest = add(cheek, mul(aim, (0.55 + 0.02 * follow) / s));
     const raisedGrip = sub(alignedRest, qrot(bowFrame, mul(bow.rest, 1 / s)));
-    const grip = lerp3(place([0.16, -0.24, 0.34]), raisedGrip, up);
+    const grip = lerp3(place([0.38, -0.20, 0.46]), raisedGrip, up);
     const left = rig.hands.l;
     const leftWrist = sub(grip, qrot(gripRotation(left, bowUp, bowForward), left.grip));
     rig.reachArm('l', leftWrist, rig.dirToRig([0.7, -0.4, -0.15]), bowUp, 1, 0, bowForward);
@@ -993,6 +1304,9 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     const drawTarget = add(lerp3(centre, cheek, pull), mul(aim, -0.066 * follow / s));
     const wrist = lerp3(place([-0.19, -0.28, 0.27]), sub(drawTarget, qrot(hookTurn, fingerOffset)), up);
     rig.reachArm('r', wrist, rig.dirToRig([-0.8, 0.24, -0.75]), bowUp, 1, 0, bowForward, null, dt, null, clearance);
+    const restPoint = weaponPoint(bow,bow.rest);
+    seatGrip(bow, dt);
+    rig.seatPalm('r', dt, { pinch: fingerOffset });
     const hook = pinch();
     const nock = (loaded || pose?.string > 0) && up > 0.10
       ? lerp3(centre, hook, loaded ? 1 : pose.string) : centre;
@@ -1003,7 +1317,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     nocked.node.visible = loaded && up > 0.22;
     if (nocked.node.visible) {
       const from = rig.toBody(nock);
-      const rest = rig.toBody(weaponPoint(bow, bow.rest));
+      const rest = rig.toBody(restPoint);
       const dir = unit(sub(rest, from));
       const side = unit(cross([0, 1, 0], dir));
       const q = basis(side, dir, cross(side, dir));
@@ -1050,6 +1364,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
     held,
     rig,
     surfaceStats:()=>surfaceMotion.snapshot(),
+    get plant(){return state.fall>0?null:state.planted;},
     /** Follow the man for one frame. */
     update(man, game, dt, { seat = null, contactTime = null, mountedContact = null, preview = false, previewTime, reducedMotion = false } = {}) {
       surfaceMotion.update(dt, { expressive: man.act?.kind === 'skill', enabled: !preview && !reducedMotion && man.alive });
@@ -1078,7 +1393,9 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
       const lookBack = ease((Math.abs(aimFromHorse) - Math.PI / 2) / (Math.PI / 2));
       const saddleWeight = ease(ride);
       state.turnOnHorse = clamp(aimFromHorse, -1.25, 1.25) * (1 - lookBack) * saddleWeight;
-      const saddleAt = ride > 0 ? [seat.at[0], seat.at[1] + 0.06 - hipY, seat.at[2]] : null;
+      // Seat the pelvis in the saddle hollow, compensating for the
+      // authored seated clip and its offset from the horse's spine.
+      const saddleAt = ride > 0 ? [seat.at[0] - .109*Math.sin(horseYaw), seat.at[1] + .16 - hipY, seat.at[2] - .109*Math.cos(horseYaw)] : null;
       const sway = ride > 0 ? -(seat.rear * 0.55 + seat.lean * 0.6) * saddleWeight - 0.12 * Math.sin(Math.PI * state.dismount) : 0;
       const saddleRotation = ride === 1 ? qmul(axisAngle([0, 1, 0], horseYaw), axisAngle([1, 0, 0], sway)) : null;
       const anchorInRig = mountedContact && saddleRotation
@@ -1093,6 +1410,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
       const footX = dismounting ? man.horse.x + Math.cos(horseYaw) : man.x;
       const footZ = dismounting ? man.horse.z - Math.sin(horseYaw) : man.z;
       let at = [footX, (man.floor ?? 0) + air + landing + floorLift, footZ];
+      contact?.update(man,footX,footZ,air);
       let yaw = man.face + spin;
       if (thrown) {
         const pose = throwPose(thrown, at, yaw);
@@ -1152,6 +1470,7 @@ export function createFigure({ regiment, body, motion, world, height = 1.8, styl
       return [Array.from(base), Array.from(tip)];
     },
     dispose() {
+      contact?.dispose();
       surfaceMotion.reset();
       holder.removeFromParent();
       body.dispose?.();

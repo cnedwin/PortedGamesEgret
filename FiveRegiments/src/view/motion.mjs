@@ -8,20 +8,11 @@
 import { add, cross, dot, len, lerp3, mul, sub, unit } from './rig.mjs';
 import { assetDownloads } from './asset-downloads.mjs';
 import { SKILLS } from '../sim/regiments.mjs';
-import { CHARGED_RELEASE } from '../sim/combat-tells.mjs';
+import { swingPhase } from '../sim/swing-phase.mjs';
+export { swingPhase };
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 const smooth = (t) => t * t * (3 - 2 * t);
-const SWING_TEMPO = {
-  knife: [0.55, 0.29],
-  jian: [0.61, 0.36],
-  sabre: [0.65, 0.44],
-  spear: [0.67, 0.4],
-  ji: [0.7, 0.46],
-  zhanma: [0.72, 0.51],
-  axe: [0.74, 0.55]
-};
-
 // Time, direction, and the weapon pose (load, contact, or follow-through).
 export const TIGER_SWORD = {
   spin: [[0, 'ready'], [0.14, 'R', 0], [0.30, 'R', 1], [0.43, 'R', 2], [0.58, 'ready']],
@@ -99,30 +90,6 @@ export function skillTrailSegment(action) {
   const contacts = action.id === 'swing' ? chainContacts : action.id === 'whirl' ? whirlContacts : [];
   const index = contacts.findIndex((time) => Math.abs(action.t - time) < 0.054);
   return index < 0 ? null : index + 1;
-}
-
-/**
- * The four spans run from ready to loaded, contact, follow-through and back to ready.
- * Logical contact stays on strikeAt, including when a held swing releases.
- */
-export function swingPhase(action, weapon, attackHeld) {
-  const [naturalLoad, follow] = SWING_TEMPO[weapon] ?? SWING_TEMPO.sabre;
-  if (!action.struck) {
-    if (action.driveAt !== undefined) {
-      const drive = clamp01((action.t - action.driveAt) / CHARGED_RELEASE);
-      return 1 + drive * (0.18 + 0.82 * drive);
-    }
-    const wind = clamp01(action.t / action.wind);
-    // The PC gesture reserves part of its wind-up for the committed stroke, even at full charge.
-    const load = action.releaseOnly && action.prepCap > 0 ? action.prepCap / action.wind : naturalLoad;
-    if (wind < load) return smooth(wind / load);
-    if (action.awaitingRelease || !action.releaseOnly && (action.held > 0 || attackHeld && !action.quick)) return 1;
-    const sweep = clamp01((wind - load) / (1 - load));
-    return 1 + sweep * (0.18 + 0.82 * sweep);
-  }
-  const recovery = clamp01((action.t - action.strikeAt) / action.recover);
-  if (recovery < follow) return 2 + (1 - (1 - recovery / follow) ** 2);
-  return 3 + smooth((recovery - follow) / (1 - follow));
 }
 
 /** Only the driven part of a cut leaves a ribbon. A straight thrust reads through its tip and contact. */

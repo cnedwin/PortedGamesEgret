@@ -18,7 +18,7 @@ export function createMountedPresentation(tick) {
     const { x, z, face: heading, speed } = rider.horse;
     const swing = rider.act?.kind === 'swing' ? rider.act : null;
     Object.assign(sample, {
-      x, z, heading, speed, aim: rider.face,
+      x, z, heading, speed, air:rider.horse.air ?? 0, tilt:rider.horse.tilt ?? 0, aim: rider.face,
       swing, swingTime: swing?.t, struck: swing?.struck, awaitingRelease: swing?.awaitingRelease
     });
   }
@@ -44,7 +44,7 @@ export function createMountedPresentation(tick) {
     }
     return {
       ...rider, x, z, act, face: lerpAngle(before.aim, rider.face, t),
-      horse: { ...current, x, z, face: lerpAngle(before.heading, current.face, t), speed: lerp(before.speed, current.speed, t) }
+      horse: { ...current, x, z, air:lerp(before.air,current.air ?? 0,t), tilt:lerp(before.tilt,current.tilt ?? 0,t), face: lerpAngle(before.heading, current.face, t), speed: lerp(before.speed, current.speed, t) }
     };
   }
 

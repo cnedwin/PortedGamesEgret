@@ -34,7 +34,7 @@ function chestFrame(rig) {
   return { point, middle, forward };
 }
 
-function checkGrip(figure, label, before = null) {
+function checkGrip(figure, label, before = null, free = false) {
   const { regiment, rig, held } = figure;
   const frame = chestFrame(rig);
   const handSides = ARMS[regiment].two ? ['r', 'l'] : ['r'];
@@ -51,6 +51,10 @@ function checkGrip(figure, label, before = null) {
     joints[side] = { wrist, elbow };
     const palm = rig.bone('hand_' + side).localToWorld([0, 0, 0], rig.hands[side].grip);
     const grip = weapon.node.localToWorld([0, 0, 0], side === 'r' ? weapon.grip ?? [0, 0, 0] : weapon.second);
+    if(side==='l' && free) {
+      if(free==='open') assert.ok(len(sub(palm,grip))>.16,label+' support hand still stuck to the prop');
+      continue;
+    }
     assert.ok(len(sub(palm, grip)) < 0.004, label + ' ' + side + ' palm separated from the handle');
   }
   return joints;
@@ -84,7 +88,8 @@ test('all five character rigs keep their wrists and grips seated during a moving
           act.struck ||= contact;
           figure.update(man, game, dt);
           const label = regiment + ' ' + line + ' ' + step;
-          before = checkGrip(figure, label, before);
+          const separate = regiment==='plume' && line==='T' && act.t>.04 && act.t<act.wind+act.recover-.018;
+          before = checkGrip(figure, label, before, separate && (contact?'open':'blend'));
           if (contact) {
             const [base, tip] = figure.blade();
             const heading = [Math.sin(man.face), 0, Math.cos(man.face)];
@@ -98,7 +103,7 @@ test('all five character rigs keep their wrists and grips seated during a moving
   }
 });
 
-test('long axe and halberd skills keep both hands in front and on the same weapon', async () => {
+test('axe stays linked and Returning Spear releases and recovers its support hand', async () => {
   for (const [regiment, id, duration] of [['vanguard', 'wave', 0.75], ['plume', 'returnSpear', SKILLS.returnSpear.duration]]) {
     const figure = await lowFigure(regiment);
     try {
@@ -109,7 +114,10 @@ test('long axe and halberd skills keep both hands in front and on the same weapo
       for (let step = 0; step * dt < duration; step++) {
         man.act.t = step * dt;
         figure.update(man, game, dt);
-        checkGrip(figure, regiment + ' ' + id + ' ' + step);
+        const t=man.act.t;
+        const separate=id==='returnSpear' && t>SKILLS.returnSpear.stepTime*.58 && t<duration-.02;
+        checkGrip(figure, regiment + ' ' + id + ' ' + step,null,separate &&
+          (Math.abs(t-SKILLS.returnSpear.release)<dt?'open':'blend'));
       }
     } finally {
       figure.dispose();
@@ -160,6 +168,11 @@ test('Tiger Step wraps the four fingers and thumb around the jian handle', async
       man.act.t = time;
       figure.update(man, game, dt);
       checkPose('spin');
+      const wrist = at('hand_r');
+      const forearm = unit(sub(wrist, at('lowerarm_r')));
+      const knuckles = lerp3(lerp3(at('index_01_r'), at('middle_01_r'), .5), at('pinky_01_r'), 1 / 3);
+      const bend = Math.acos(Math.min(1, dot(forearm, unit(sub(knuckles, wrist))))) * 180 / Math.PI;
+      assert.ok(bend < 56, `spin at ${time.toFixed(3)}s folds the wrist by ${bend.toFixed(1)} degrees`);
     }
   } finally {
     figure.dispose();
@@ -171,7 +184,7 @@ test('Tiger Step relaxes the wrist without a tip jump after a held left cut', as
   const game = createFight({ hero: { regiment: 'tiger', at: [0, 0] }, foes: [{ regiment: 'yulin', at: [0, -9] }] });
   const { rig } = figure;
   const at = name => rig.bone(name).getWorldPosition();
-  let peakBend = 0, previousTip, followFrames = 0, releases = 0, contact = false;
+  let peakBend = 0, peakJointTurn = 0, previousTip, followFrames = 0, releases = 0, contact = false;
   try {
     for (let i = 0; i < 24; i++) figure.update(game.hero, game, dt);
     for (let i = 0; i < 58; i++) {
@@ -180,6 +193,9 @@ test('Tiger Step relaxes the wrist without a tip jump after a held left cut', as
       releases += events.filter(e => e.type === 'swing' && e.who === 'hero').length;
       const act = game.hero.act;
       figure.update(game.hero, game, dt);
+      const bind = rig.restLocal.hand_r, local = rig.bone('hand_r').quaternion;
+      const jointTurn = 2*Math.acos(Math.min(1,Math.abs(bind.reduce((sum,x,k)=>sum+x*local[k],0))));
+      peakJointTurn = Math.max(peakJointTurn, jointTurn);
       if (!act?.struck) continue;
       const [base, tip] = figure.blade();
       if (!contact) {
@@ -198,8 +214,76 @@ test('Tiger Step relaxes the wrist without a tip jump after a held left cut', as
     }
     assert.equal(releases, 1);
     assert.ok(contact && followFrames > 4);
+    assert.ok(peakJointTurn < Math.PI*.56, 'hand turns too far relative to the cuff '+peakJointTurn);
     assert.ok(peakBend < 96, `wrist reaches ${peakBend.toFixed(1)} degrees during follow-through`);
   } finally {
     figure.dispose();
+  }
+});
+
+test('resting grips and the archer draw do not fold either hand back over the cuff', async () => {
+  const peaks = {};
+  for (const regiment of ORDER) {
+    const figure=await lowFigure(regiment);
+    try {
+      const game=createFight({hero:{regiment,mounted:false}, foes:[{regiment:'tiger'}], precision:true});
+      const man=game.hero;
+      for(let tick=0;tick<90;tick++){
+        if(regiment==='archer' && tick>=30) man.draw={t:(tick-30)*dt};
+        figure.update(man,game,dt);
+        if(tick<20) continue;
+        for(const side of ['r','l']){
+          const point=name=>figure.rig.world(name+'_'+side).t;
+          const arm=unit(sub(point('hand'),point('lowerarm')));
+          const hand=unit(sub(point('middle_01'),point('hand')));
+          const key=regiment+'-'+side;
+          peaks[key]=Math.max(peaks[key]??0,Math.acos(Math.min(1,Math.max(-1,dot(arm,hand))))*180/Math.PI);
+        }
+      }
+    } finally { figure.dispose(); }
+  }
+  assert.ok(Object.values(peaks).every(v=>v<55),JSON.stringify(peaks));
+});
+
+test('Vanguard clears the helmet through both guard and free starts while keeping each grip continuous', async () => {
+  for (const action of ['down', 'guard-down', 'R', 'L', 'O', 'T']) {
+    const figure = await lowFigure('vanguard');
+    try {
+      const game = createFight({ hero: { regiment: 'vanguard' }, foes: [{ regiment: 'tiger', at: [0,-10] }],
+        precision: true, fullKit: true });
+      const { hero } = game;
+      const { rig, held: { axe } } = figure;
+      const cast = action.endsWith('down');
+      const start = action === 'guard-down' ? 28 : 10;
+      let previous, active = 0;
+      for (let frame = 0; frame < start + 85; frame++) {
+        const input = cast ? { guard: frame >= 9 && frame < start - 4, skill: frame === start ? 0 : -1 }
+          : { line: action, meleeLine: action, meleeRelease: true, meleeDown: frame === start, meleeUp: frame === start + 15 };
+        step(game, { hero: { ...input, face: Math.PI } }, dt);
+        figure.update(hero, game, dt);
+        if (cast ? hero.act?.id === 'down' : hero.act?.line === action) active++;
+        const label = action + ' frame ' + frame;
+        previous = checkGrip(figure, label, previous);
+        const beforeHold = figure.blade()[1];
+        figure.update(hero, game, 0);
+        figure.holder.updateWorldMatrices(true);
+        assert.ok(len(sub(beforeHold, figure.blade()[1])) < .004, label + ' moved while paused');
+        const startPoint = axe.node.localToWorld([0,0,0], [0,axe.butt,0]);
+        const endPoint = axe.node.localToWorld([0,0,0], [0,axe.length,0]);
+        const segment = sub(endPoint, startPoint);
+        const head = rig.bone('head').getWorldPosition();
+        // The head pivot is near the jaw. Test the full segment against both
+        // that level and the wider dome above it, including the haft radius.
+        for (const centre of [head, [head[0], head[1]+.10, head[2]]]) {
+          const toCentre = sub(centre, startPoint);
+          const t = Math.min(1, Math.max(0, dot(toCentre, segment) / dot(segment,segment)));
+          const distance = len(sub(centre, lerp3(startPoint, endPoint, t)));
+          assert.ok(distance > .14, label + ' intersects helmet at ' + distance.toFixed(3) + ' m');
+        }
+      }
+      assert.ok(active > 10, action + ' did not start');
+    } finally {
+      figure.dispose();
+    }
   }
 });

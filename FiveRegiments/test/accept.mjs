@@ -103,6 +103,9 @@ try {
     const seen=await matchBaseline(page,GAME,name,{update:!candidate&&process.argv.includes('--update')});
     check(candidate||seen.written||seen.passed,`${label} (${seen.written?'baseline written':(seen.share*100).toFixed(2)+'% differs'}${candidate?' · candidate only, original retained':''})`);
   };
+  // Keep the visual reference independent of the previous duel outcome.
+  // PC tour acceptance covers the retained checkpoints and their return UI.
+  await page.evaluate(()=>localStorage.removeItem('five-regiments'));
   await page.goto(`${server.url}${path}/?seed=3&lang=zh&quality=low&fixed`);
   await screen('title');await frames(40);await looks('title','the title and five on the drill ground');
   await press('征途');await screen('choose');await frames(60);await looks('choose','choose a regiment');

@@ -52,3 +52,13 @@ test('the visible arrow leaves the nocked pose and quickly rejoins its unmodifie
   assert.ok(near(forward(), [0, 0, 1]));
   assert.equal(callbacks, 1);
 });
+
+test('flight height above an elevated walkway uses world Y exactly once', () => {
+  const scene = new Scene3D();
+  const fx = createEffects(scene,{groundAt:()=>1.7});
+  const shot = {by:'hero', kind:'arrow', x:0, y:3.15, z:2, vx:0, vy:0, vz:20};
+  fx.update(1/60,{shots:[shot]});
+  const view = scene.children.find(n=>n.name==='arrow');
+  assert.ok(Math.abs(view.position[1]-shot.y)<1e-5);
+  fx.clear();
+});

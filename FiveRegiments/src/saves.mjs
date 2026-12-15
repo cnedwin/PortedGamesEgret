@@ -9,7 +9,7 @@ import { ORDER } from './sim/regiments.mjs';
 export const SAVE_KEY = 'five-regiments';
 /** The marks of a whole road, best first. */
 export const MARKS = ['jia', 'yi', 'bing', 'ding'];
-export const SETTINGS = Object.freeze({ quality: 'auto', control: 'directional', assist: true, blood: true, sound: true, invertY: false, sensitivity: 1, language: null });
+export const SETTINGS = Object.freeze({ quality: 'auto', control: 'directional', assist: true, blood: true, sound: true, invertY: false, sensitivity: 1, buffer: 100, stroke: 9, language: null });
 
 /** What someone who has never played has. */
 export const freshSave = () => ({ settings: { ...SETTINGS }, marks: {}, plays: 0 });
@@ -41,7 +41,12 @@ export function openSave(storage, onProblem = () => {}) {
 }
 
 /** The settings to play with: the defaults, with whatever the save holds over them. */
-export const settingsOf = (data) => ({ ...SETTINGS, ...data.settings });
+export function settingsOf(data) {
+  const s = { ...SETTINGS, ...data.settings };
+  if (![6,9,14].includes(s.stroke)) s.stroke = SETTINGS.stroke;
+  if (![80,100,120].includes(s.buffer)) s.buffer = SETTINGS.buffer;
+  return s;
+}
 
 /** A whole road finished with `mark` by `regiment`: counted, and kept when it beats the best. Returns whether it did. */
 export function recordRun(data, regiment, mark) {
@@ -51,4 +56,51 @@ export function recordRun(data, regiment, mark) {
   if (was && MARKS.indexOf(was) <= MARKS.indexOf(mark)) return false;
   data.marks[regiment] = mark;
   return true;
+}
+
+// Ring entries are optional in version 1. Ignore a damaged entry instead of
+// discarding unrelated settings, road grades and the other four regiments.
+export function ringRecord(data, regiment) {
+  const r = data.ringBest?.[regiment];
+  return ORDER.includes(regiment) && Number.isInteger(r?.wins) && r.wins > 0 && r.wins <= 5 &&
+    Number.isSafeInteger(r.score) && r.score >= 0 ? {wins:r.wins,score:r.score} : null;
+}
+
+export function recordRing(data, regiment, run) {
+  const entry = ringRecord({ringBest:{[regiment]:run}},regiment);
+  if (!entry) return false;
+  const best = ringRecord(data,regiment);
+  if (best && (best.wins > entry.wins || best.wins === entry.wins && best.score >= entry.score)) return false;
+  const scores = data.ringBest;
+  data.ringBest = {...(scores && typeof scores==='object' && !Array.isArray(scores) ? scores : {}), [regiment]:entry};
+  return true;
+}
+
+// Keep the engine's versioning, backup and quota behaviour. Read the latest
+// envelope before applying small edits so a stale menu cannot undo another
+// tab's progress. Failed writes remain playable in this tab.
+export function campaignSave(storage, onProblem) {
+  let seen;
+  const tracked = {
+    getItem(key) {
+      const text = storage.getItem(key);
+      if (key === SAVE_KEY) seen = text;
+      return text;
+    },
+    setItem(key, text) {
+      storage.setItem(key, text);
+      if (key === SAVE_KEY) seen = text;
+    }
+  };
+  let store = openSave(tracked, onProblem);
+  function refresh() {
+    let text;
+    try { text = storage.getItem(SAVE_KEY); } catch { return; }
+    if (text !== seen) store = openSave(tracked, onProblem);
+  }
+  return {
+    refresh,
+    get data() { return store.data; },
+    update(change) { refresh(); return store.update(change); }
+  };
 }

@@ -50,6 +50,17 @@ export const SKILL_EFFECTS = {
 
 // Readable below the weapon silhouette, with a shorter mark for the faster cast.
 export const SKILL_PREPARATION = {
+  counter: {shape:'shelter',radius:.87,time:.43},
+  turning: {shape:'turnHeel',radius:1.03,time:.36},
+  moon: {shape:'newMoon',radius:1.15,time:.36},
+  mist: {shape:'mistSwirl',radius:.98,time:.41},
+  whirl: {shape:'wheel',radius:1.16,time:.35},
+  leap: {shape:'spring',radius:.87,time:.36},
+  shout: {shape:'rally',radius:1.14,time:.42},
+  flowers: {shape:'lotus',radius:.98,time:.32},
+  drop: {shape:'shards',radius:1.05,time:.45},
+  blast: {shape:'ember',radius:.81,time:.38},
+  web: {shape:'net',radius:.86,time:.34},
   charge: { shape: 'chargeLane', radius: 0.92, time: 0.47 },
   bull: { shape: 'bullHorns', radius: 0.94, time: 0.30 },
   spin: { shape: 'spinGather', radius: 1.02, time: 0.32 },
@@ -77,6 +88,21 @@ export const SKILL_RELEASE = {
 };
 
 export const SKILL_CONTACT = {
+  counter:{shape:'shelter',radius:.46},
+  turning:{shape:'turnHeel',radius:.48},
+  moon:{shape:'newMoon',radius:.50},
+  finisher:{shape:'galeCast',radius:.49},
+  shieldSlam:{shape:'bullBuckle',radius:.56},
+  down:{shape:'shards',radius:.56},
+  whirl:{shape:'spinEdge',radius:.43},
+  leap:{shape:'shards',radius:.50},
+  axeSmash:{shape:'axeImpact',radius:.56},
+  stepCut:{shape:'sabreDrive',radius:.47},
+  flowers:{shape:'lotus',radius:.31},
+  drop:{shape:'axeImpact',radius:.52},
+  poleAxeSmash:{shape:'axeImpact',radius:.56},
+  couch:{shape:'spearDrive',radius:.52},
+  volley:{shape:'fanCast',radius:.30},
   charge: { shape: 'sabreDrive', radius: 0.47 },
   bull: { shape: 'bullBuckle', radius: 0.59 },
   spin: { shape: 'swordBeat', radius: 0.52 },
@@ -94,4 +120,18 @@ const NO_SWEEP = { tint: IVORY, edge: 1, strength: 0 };
 export function skillSweepStyle(id, mounted) {
   const trail = id ? SKILL_EFFECTS[id]?.trail ?? NO_SWEEP : ORDINARY_SWEEP;
   return mounted && trail.strength > 0 ? MOUNTED_SWEEP : trail;
+}
+
+// Angles are relative to the attacker's forward axis. High diagonal
+// strokes travel down through the contact, low ones travel back up.
+const tilt={R:0,L:4,UR:-1,UL:-3,DL:3,DR:1,O:-2,T:2};
+export function contactStroke(e){
+  const direction=e.direction??e.line;
+  const angle=(tilt[direction]??0)*Math.PI/4;
+  if(e.type==='deflect')return {shape:'turn'};
+  if(e.type==='block' || e.kick)return {shape:'brace'};
+  if(e.graze || e.glance)return {shape:'skim',roll:angle};
+  if(e.arrow)return {shape:'flight'};
+  if(!Object.hasOwn(tilt,direction))return {shape:'flare'};
+  return {shape:direction==='T' ? 'pierce' : 'cut',roll:angle};
 }

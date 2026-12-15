@@ -10,11 +10,12 @@ import {
   createPointLight3D,
   createUnlitMaterial3D
 } from '@egret/engine/world3d';
+import { regimentAccent } from './battle-feedback.mjs';
 import { createScratchCanvas } from './scratch-canvas.mjs';
 import { createVisualPulse } from './presentation-envelope.mjs';
 import { createLuminousAccents } from './luminous-accents.mjs';
 import { createWeapon } from './weapons.mjs';
-import { SKILL_CONTACT, SKILL_EFFECTS, SKILL_PREPARATION, SKILL_RELEASE } from './effect-profiles.mjs';
+import { contactStroke, SKILL_CONTACT, SKILL_EFFECTS, SKILL_PREPARATION, SKILL_RELEASE } from './effect-profiles.mjs';
 import { mountedContactBody, mountedContactPoint } from './mounted-contact.mjs';
 
 /** A soft round dot (and a petal) for particles, drawn once on a small canvas. */
@@ -91,35 +92,70 @@ const sweepPoints = (from, to, radius) => Array.from({ length: 12 }, (_, i) => {
   return [Math.sin(a) * radius, Math.cos(a) * radius];
 });
 
-/** A curved leading edge with a hot core and tapered ends; the mesh follows the real wave projectile. */
-function bladeWaveGeometry() {
+// Two tapered, non-coplanar streaks in a single mesh. Curvature and
+// width follow the action instead of scaling a flat circle around the feet.
+function sweptSilk(wave = false) {
   const positions = [], colors = [], indices = [];
-  const bands = [
-    { height: -1, tint: [0.13, 0.023, 0.004] },
-    { height: 0, tint: [1, 0.65, 0.23] },
-    { height: 0.45, tint: [1, 0.90, 0.71] },
-    { height: 1, tint: [0.28, 0.042, 0.004] }
-  ];
-  for (let i = 0; i <= 24; i++) {
-    const x = i / 12 - 1;
-    const taper = Math.sin(Math.PI * i / 24);
-    const y = 0.54 * taper - 0.12 + x * 0.22;
-    for (const { height, tint } of bands) {
-      positions.push(x * 1.52, y + height * 0.22 * taper, -x * x * 0.58 + height * 0.07);
-      for (const c of tint) colors.push(c * (0.1 + 0.9 * taper));
-    }
-    if (!i) continue;
-    for (let k = 0; k < bands.length - 1; k++) {
-      const j = (i - 1) * bands.length + k;
-      indices.push(j, j + 1, j + bands.length, j + 1, j + bands.length + 1, j + bands.length);
+  for (const echo of [false, true]) {
+    const n = echo ? 10 : 22;
+    const first = positions.length / 3;
+    for (let i=0; i<n; i++) {
+      const t = i / (n-1), w = Math.sin(t * Math.PI);
+      const a = echo ? -1.8 + 3.05*t : -2.66 + 5.4*t;
+      const slope = wave ? 0 : .26*Math.sin(a-.28);
+      for (const band of [-1, .37, 1]) {
+        const offset = band*w*(echo ? .017 : .042);
+        if (wave) {
+          const x = (2*t-1)*(echo ? 1.19 : 1.52);
+          const y = .48*w-.07 + x*.22 - (echo ? .1 : 0);
+          positions.push(x, y+offset*1.65, -.27*x*x + offset*.41 - (echo ? .23 : 0));
+        } else {
+          const radius = (echo ? .79 : .92) + offset + .10*t;
+          positions.push(Math.sin(a)*radius, slope + offset*.78 + (echo ? .07 : 0), Math.cos(a)*radius);
+        }
+        const bright = (.16+.84*w) * (echo ? .76 : 1);
+        const tint = wave ? (band<0 ? [.51,.09,.01] : band===1 ? [.88,.36,.07] : [1,.91,.61])
+          : (band<0 ? [.67,.27,.23] : band===1 ? [.96,.66,.48] : [1,1,1]);
+        for (const c of tint) colors.push(bright*c);
+      }
+      if(i)for(let k=0;k<2;k++){
+        const j=first+(i-1)*3+k;
+        indices.push(j,j+1,j+3,j+1,j+4,j+3);
+      }
     }
   }
-  return createGeometry3D({ positions, colors, indices });
+  return cueGeometry({positions,colors,indices});
 }
 
 function createCuePool(scene, capacity) {
   // Regular marks share geometry. A blade extension uses the slot's own short dynamic strip.
+  // Swept pen strokes in local ground space. These motifs share the existing
+  // cue pool. They never participate in depth, shadow or contact tests.
+  const radial = (count, width, path) => strokes(...Array.from({length:count}, (_,i)=>{
+    const a=i*Math.PI*2/count, c=Math.cos(a),s=Math.sin(a);
+    return [width,...path.map(([x,z])=>[x*c+z*s,z*c-x*s])];
+  }));
   const shapes = {
+    splitGuard: strokes(...Array.from({length:7},(_,i)=>{
+      const a=i*Math.PI*2/7, r=.66+.20*Math.cos(7.3*i);
+      return [.068,[Math.sin(a)*r,Math.cos(a)*r],
+        [Math.sin(a+.27)*(r+.12),Math.cos(a+.27)*(r+.12)],
+        [Math.sin(a+.49)*(r+.24),Math.cos(a+.49)*(r+.24)]];
+    })),
+    shelter: strokes([.064,...sweepPoints(-1.2,1.2,.94)],[.046,...sweepPoints(-.94,.94,.73)],[.056,[-.12,.48],[0,.22],[.12,.48]]),
+    turnHeel: strokes([.068,...sweepPoints(-2.9,1.86,.86)],[.05,...sweepPoints(1.5,3.6,.56)]),
+    newMoon: strokes([.08,...sweepPoints(-1.45,1.45,.99)],[.041,...sweepPoints(-1.06,.85,.86)]),
+    mistSwirl:radial(3,.045,[[0,.18],[.22,.35],[.28,.60],[.19,.79],[0,.96],[-.34,1.02]]),
+    wheel:radial(4,.076,[[.25,.27],[.28,.60],[0,.90],[-.42,.86]]),
+    spring:strokes(...[.18,.51,.84].map(z=>[.065,[-.53,z-.26],[0,z],[.53,z-.26]])),
+    rally:radial(8,.057,[[0,.49],[.036,.74],[0,1.03]]),
+    lotus:radial(6,.044,[[0,.15],[-.17,.50],[0,.93],[.17,.5],[0,.15]]),
+    shards:radial(5,.071,[[-.13,.87],[0,.31],[.08,.46],[.13,.18]]),
+    ember:radial(4,.061,[[.09,.17],[.25,.49],[-.04,1],[-.13,.53]]),
+    net:radial(6,.041,[[0,.18],[0,.94],[.38,.66],[.65,.40]]),
+    resolve:radial(7,.04,[[-.022,.11],[0,.37],[.05,.49],[.11,.97]]),
+    parryLine:strokes([.045,...sweepPoints(-2.92,-.22,.93)],[.046,...sweepPoints(.22,2.92,.93)],[.061,[-1.33,0],[0,.01],[1.33,0]]),
+    bell:strokes([.045,...sweepPoints(-1.5,1.5,.94)],[.04,...sweepPoints(-1.35,1.35,.74)]),
     ring: arcs([[-Math.PI, Math.PI, 32]], 0.91, 1),
     arc: arcs([[-1.16, 1.16, 16]], 0.91, 1),
     split: arcs([[-2.1, -0.24, 12], [0.28, 1.74, 10]], 0.90, 1),
@@ -146,7 +182,7 @@ function createCuePool(scene, capacity) {
     sabreDrive: strokes([0.075, [-0.19, -0.34], [-0.13, 0.28], [0, 0.90]], [0.045, [0.20, -0.19], [0.17, 0.20], [0.10, 0.54]]),
     bullBuckle: strokes([0.075, [-0.89, 0.32], [-0.42, 0.08], [0, 0], [0.42, 0.08], [0.89, 0.32]],
       [0.037, [-0.65, 0.56], [0, 0.28], [0.65, 0.56]]),
-    spinEdge: strokes([0.080, ...sweepPoints(-2.52, 2.76, 1.00)], [0.044, ...sweepPoints(-1.95, 0.86, 0.77)]),
+    spinEdge: sweptSilk(),
     swordBeat: strokes([0.087, ...sweepPoints(-1.44, 0.83, 0.99)], [0.042, ...sweepPoints(-0.91, 0.46, 0.82)]),
     spearDrive: strokes([0.054, [0, -0.39], [0, 0.14], [0, 1.14]],
       [0.026, [-0.20, -0.08], [-0.08, 0.35], [0, 0.85]], [0.026, [0.20, -0.08], [0.08, 0.35], [0, 0.85]]),
@@ -185,7 +221,7 @@ function createCuePool(scene, capacity) {
   });
   const take = () => slots.reduce((lowest, item) => item.remaining < lowest.remaining ? item : lowest);
   function show(slot, geometry, at, yaw, radius, tint, { time = 0.28, opacity = 0.56, growth = 0.38, initial = 0.65, pitch = 0 } = {}) {
-    Object.assign(slot, { remaining: time, time, radius, opacity, growth, initial });
+    Object.assign(slot, { remaining: time, time, radius, opacity, growth, initial, yaw, pitch });
     const { mesh, material } = slot;
     const bridge = geometry === slot.strip;
     mesh.name = bridge ? 'mounted-edge-bridge' : 'skill-cue';
@@ -242,6 +278,8 @@ function createCuePool(scene, capacity) {
         slot.remaining = Math.max(0, slot.remaining - dt);
         slot.mesh.visible = slot.remaining > 0;
         const fade = slot.remaining / slot.time;
+        if (slot.mesh.geometry === shapes.spinEdge)
+          slot.mesh.setRotation(slot.pitch, slot.yaw + .93*(1-fade*fade), 0);
         const size = slot.radius * (slot.initial + slot.growth * (1 - fade ** 2));
         slot.material.opacity = slot.opacity * fade ** 2;
         slot.mesh.setScale(size, size, size);
@@ -268,9 +306,9 @@ function contact(e, body, from, blade, depth) {
     d = Math.hypot(dx, dz) || 1,
     x = dx / d,
     z = dz / d;
-  const point = e.mountedImpact ? mountedContactPoint(e.mountedImpact, depth)
+  const point = e.point ? [...e.point] : e.mountedImpact ? mountedContactPoint(e.mountedImpact, depth)
     : [body[0] - x * depth, body[1] + (e.kick ? -0.32 : e.line === 'O' ? 0.18 : 0), body[2] - z * depth];
-  if (blade) {
+  if (blade && !e.point) {
     const [base, tip] = blade;
     const ray = tip.map((v, i) => v - base[i]);
     const lengthSquared = ray.reduce((sum, v) => sum + v * v, 0);
@@ -282,26 +320,29 @@ function contact(e, body, from, blade, depth) {
         for (let i = 0; i < point.length; i++) point[i] += (close[i] - point[i]) * 0.48;
     }
   }
+  const yaw = Math.atan2(x,z);
   const side = e.line === 'L' ? -1 : e.line === 'R' ? 1 : 0;
-  return { point, away: [x + side * z * 0.65, 0.24, z - side * x * 0.65], back: [-x + side * z * 0.65, 0.4, -z - side * x * 0.65] };
+  return { point, yaw, away: [x + side * z * 0.65, 0.24, z - side * x * 0.65], back: [-x + side * z * 0.65, 0.4, -z - side * x * 0.65] };
 }
 
-/**
- * A blade's sweep: the last few places of the outer part of the blade joined into a ribbon, bright at the edge and
- * gone toward the hilt, fading in a fifth of a second.
- */
+/** Keep a short time window of the drawn edge. On fast displays, coalesce
+ * intermediate samples while always drawing the current tip. The four bands
+ * give one tapered stroke a coloured wash and a narrow pale ridge. */
 function createSweep(scene) {
-  const positions = new Float32Array(TRAIL * 2 * 3);
-  const colors = new Float32Array(TRAIL * 2 * 3);
+  const windowSeconds=.139, bands=[0,.58,.88,1], stride=bands.length;
+  const positions = new Float32Array(TRAIL * stride * 3);
+  const colors = new Float32Array(positions.length);
   const indices = [];
-  for (let i = 0; i < TRAIL - 1; i++) {
-    const a = i * 2;
-    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  for (let i = 0; i < TRAIL-1; i++) {
+    for(let j=0;j<stride-1;j++){
+      const a=i*stride+j;
+      indices.push(a,a+1,a+stride,a+1,a+stride+1,a+stride);
+    }
   }
   const geometry = createGeometry3D({ positions, colors, indices });
-  geometry.getAttribute('position').dynamic = true;
-  geometry.getAttribute('color').dynamic = true;
-  const material = createUnlitMaterial3D({ vertexColors: true, blending: 'additive', depthWrite: false, side: 'double', fog: false });
+  const position=geometry.getAttribute('position'), color=geometry.getAttribute('color');
+  position.dynamic = color.dynamic = true;
+  const material = createUnlitMaterial3D({ vertexColors:true, blending:'additive', depthWrite:false, side:'double', fog:false });
   const mesh = new Mesh3D(geometry, material);
   mesh.frustumCulled = false;
   mesh.castShadow = false;
@@ -312,38 +353,41 @@ function createSweep(scene) {
   return {
     mesh,
     push(base, tip, strength, tint) {
-      const previous = points[0]?.tip;
-      if (previous && Math.hypot(tip[0] - previous[0], tip[1] - previous[1], tip[2] - previous[2]) > 1.35)
-        points.length = 0;
-      points.unshift({ base, tip, strength, tint });
-      if (points.length > TRAIL) points.pop();
+      const last = points[0];
+      if (last && (last.age>.082 || Math.hypot(tip[0]-last.tip[0],tip[1]-last.tip[1],tip[2]-last.tip[2])>1.35))
+        points.length=0;
+      if(points.length>=2 && points[1].age<windowSeconds/(TRAIL-1))points.shift();
+      points.unshift({base,tip,strength,tint,age:0});
+      if(points.length>TRAIL)points.pop();
     },
     clear() {
-      points.length = 0;
-      mesh.visible = false;
+      points.length=0;
+      mesh.visible=false;
     },
     update(dt) {
-      mesh.visible = points.length > 1;
-      if (!points.length) return;
-      const pos = geometry.getAttribute('position').data,
-        col = geometry.getAttribute('color').data;
-      for (let i = 0; i < TRAIL; i++) {
-        const p = points[Math.min(i, points.length - 1)];
-        const k = p ? (1 - i / TRAIL) * p.strength : 0;
-        const b = p?.base ?? [0, -100, 0],
-          t = p?.tip ?? [0, -100, 0];
-        pos.set(b, i * 6);
-        pos.set(t, i * 6 + 3);
-        const tint = p?.tint ?? [1, 1, 1];
-        col.set([0, 0, 0], i * 6);
-        col.set([tint[0] * k * 0.42, tint[1] * k * 0.42, tint[2] * k * 0.42], i * 6 + 3);
+      mesh.visible=points.length>1;
+      if(!points.length)return;
+      if(mesh.visible){
+        for(let i=0;i<TRAIL;i++){
+          const p=points[Math.min(i,points.length-1)];
+          const t=Math.min(1,p.age/windowSeconds);
+          const light=(1-t)*(1-t)*p.strength;
+          const width=(1-.85*t*t);
+          for(let j=0;j<stride;j++){
+            const index=(i*stride+j)*3;
+            const inset=(1-bands[j])*width;
+            const gain=light*(j===0?0:j===1?.14:j===2?.72:.21);
+            for(let k=0;k<3;k++){
+              position.data[index+k]=p.tip[k]+(p.base[k]-p.tip[k])*inset;
+              color.data[index+k]=gain*(j===2 ? .26+.74*p.tint[k] : p.tint[k]);
+            }
+          }
+        }
+        position.touch();
+        color.touch();
       }
-      geometry.getAttribute('position').touch();
-      geometry.getAttribute('color').touch();
-      // Fade every point by the time gone (a fifth each sixtieth of a second).
-      const fade = Math.exp(-20 * dt);
-      for (const p of points) p.strength *= fade;
-      while (points.length && points.at(-1).strength < 0.02) points.pop();
+      for(const p of points)p.age+=dt;
+      while(points.length && points.at(-1).age>windowSeconds)points.pop();
     }
   };
 }
@@ -387,7 +431,7 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
   const arrowModel = createWeapon('arrow');
   const arrows = new Map();
   const waveMat = createUnlitMaterial3D({ vertexColors: true, blending: 'normal', depthWrite: false, side: 'double', opacity: 0.85 });
-  const waveGeo = bladeWaveGeometry();
+  const waveGeo = sweptSilk(true);
   // A shared, tapered wake around the actual arrow axis. Each kind changes width, length and hue.
   const wakeGeo = createGeometry3D({
     positions: [0, -1.58, 0, -0.10, -0.05, 0, 0, 0.35, 0, 0.10, -0.05, 0, 0, -0.05, -0.10, 0, -0.05, 0.10],
@@ -461,8 +505,9 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
       const edge = release.anchor === 'edge';
       const origin = edge ? blade?.[1] ?? ahead(at, yaw, 0.55) : floor(at, 0.82);
       const angle = id === 'swing' ? yaw + (part % 2 ? 0.65 : -0.70) : yaw;
-      cues.show(release.shape, origin, angle, release.radius, profile.tint,
-        { time: release.time, opacity: 0.85, initial: 0.77, growth: 0.32, pitch: edge ? 0.20 : 0.04 });
+      const sweep = release.shape === 'spinEdge';
+      cues.show(release.shape, origin, angle, release.radius, sweep ? [1,.77,.6] : profile.tint,
+        { time: release.time, opacity: sweep ? .72 : .85, initial: 0.77, growth: 0.32, pitch: edge ? 0.20 : 0.04 });
       energy.show('halo',origin,profile.tint);
       return;
     }
@@ -480,15 +525,17 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
   }
 
   /** Answer one event of the fight. `where(id)` gives a man's chest place. */
-  fx.event = (e, where, bladeOf, { shield = false, armoured = false, heading = 0 } = {}) => {
+  fx.event = (e, where, bladeOf, { shield = false, armoured = false, heading = 0, regiment } = {}) => {
     const at = where(e.who);
     switch (e.type) {
       case 'block':
       case 'deflect': {
         const blade = e.arrow ? null : bladeOf(e.by);
-        const { point, back } = contact(e, at, where(e.by), blade, shield ? 0.43 : 0.34);
+        const { point, back, yaw } = contact(e, at, where(e.by), blade, shield ? 0.43 : 0.34);
         if (e.type === 'deflect') {
-          burst(parry, point, 24, back);
+          if (!reducedMotion()) cues.show('parryLine', point, Math.atan2(back[0],back[2]),.41,[.74,.92,1],
+            {time:.21, opacity:.86, initial:.43, growth:.73, pitch:1.39});
+          burst(parry, point, 10, back);
           burst(glow, point, 4, back);
         } else if (shield) {
           burst(impact, point, e.arrow ? 3 : 6, back);
@@ -496,24 +543,34 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
         } else {
           burst(sparks, point, e.arrow ? 6 : e.heavy ? 17 : 12, back);
         }
-        if (e.arrow) {
-          break;
-        }
-        energy.show('flare',point,e.type==='deflect'?[.66,.86,1]:[1,.75,.32],{size:.48,duration:.23});
+        if (e.arrow || reducedMotion()) break;
+        const {shape} = contactStroke(e);
+        energy.show(shape,point,e.type==='deflect'?[.66,.86,1]:[1,.75,.32],{yaw,size:.48,duration:.23});
         flash.setPosition(point[0], point[1], point[2]);
         flash.color.set(e.type==='deflect'?[.66,.86,1]:[1,.60,.22]);
-        flash.intensity = flashPulse.begin(e.type === 'deflect' ? 5.6 : shield ? 1.5 : 2.8, 0.095);
+        flash.intensity = flashPulse.begin(e.type === 'deflect' ? .82 : shield ? .52 : .61, 0.095);
         break;
       }
       case 'hit': {
         if (e.quiet || e.poison) break;
         const strong = e.heavy > 0.5 || e.crit || e.broke;
         const special = SKILL_EFFECTS[e.skill];
+        const style = regimentAccent(regiment);
         const blade = e.arrow || e.kick || !e.line ? null : bladeOf(e.by);
-        const { point, away, back } = contact(e, at, e.by ? where(e.by) : at, blade, 0.23);
-        // Just a graphic acknowledgement of the existing event, never a new
-        // hit, enlarged hit area, or different physical contact.
-        energy.show('flare',point,special?.tint??[1,.84,.60],{size:strong?.63:.40,duration:strong?.26:.20});
+        const { point, yaw, away, back } = contact(e, at, e.by ? where(e.by) : at, blade, 0.23);
+        // The generic rider marker (2.15 m) sits on the helmet in a gallop.
+        // Only lower estimated contacts. Exact points and the committed
+        // mounted sweep already have their own anchors, and a mount can fall
+        // on this same hit, leaving a standing-height marker.
+        const riderFallback = e.rider && !e.point && !e.mountedImpact && at[1] - groundAt(at[0], at[2]) > 1.9;
+        if (riderFallback) point[1] = Math.min(point[1], at[1] - 0.47);
+        const {shape,roll} = contactStroke(e);
+        const size = riderFallback ? .16 : strong ? .59 : e.glance || e.graze ? .31 : .44;
+        energy.show(shape, point, special?.tint ?? style.tint, { yaw, roll, size, duration: strong ? .24 : .19 });
+        if (strong && !e.graze && !e.glance && !reducedMotion()) {
+          cues.show('resolve',point, Math.atan2(away[0],away[2]),.49, special?.tint ?? style.tint,
+            {time:.164, opacity:.92, initial:.37, growth:.82, pitch:1.38});
+        }
         if (e.mountedImpact && e.line === 'R' && blade && !e.graze && !e.broke) {
           // A sweep can hit several targets. One extension follows the closest contact on that beat.
           const { at: [x, z], from: [rx, rz] } = e.mountedImpact;
@@ -538,9 +595,20 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
           cues.show('glint', point, heading, 0.28, special?.tint ?? [0.85, 0.93, 1], { time: 0.13, opacity: 0.92 });
         break;
       }
-      case 'break':
-        burst(sparks, at, 30);
-        burst(glow, at, 12);
+      case 'break': {
+        const origin = e.point ?? at;
+        if (!reducedMotion()) cues.show('splitGuard',origin,heading,.58,[1,.61,.19],
+          {time:.23, opacity:.89, initial:.31, growth:1.18, pitch:1.42});
+        energy.show('shatter',origin,[1,.57,.19],{size:.51,duration:.24,yaw:heading});
+        burst(sparks, origin, 16);
+        burst(glow, origin, 9);
+        break;
+      }
+      case 'land':
+        if (e.who && !reducedMotion()) {
+          burst(dust,floor(at,.07),e.mounted?12:6);
+          if (e.mounted) cues.show('bell',floor(at,.028),heading,.86,[.90,.82,.64],{time:.23,opacity:.38});
+        }
         break;
       case 'step':
         burst(dust, floor(at, 0.1), 5);
@@ -601,9 +669,11 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
         burst(fire, floor(at, 0.7), 32);
         burst(sparks, floor(at, 0.8), 24);
         burst(dust, floor(at, 0.2), 20);
-        flash.setPosition(...floor(at, 1.2));
-        flash.color.set([1,.50,.16]);
-        flash.intensity = flashPulse.begin(13, 0.16);
+        if (!reducedMotion()) {
+          flash.setPosition(...floor(at, 1.2));
+          flash.color.set([1,.50,.16]);
+          flash.intensity = flashPulse.begin(8, 0.16);
+        }
         cues.show('ring', floor(at, 0.075), 0, e.radius, SKILL_EFFECTS.blast.tint,
           { time: 0.4, opacity: 0.94, initial: 0.24, growth: 0.76 });
         energy.show('halo',floor(at,.13),SKILL_EFFECTS.blast.tint,{size:.92,duration:.36});
@@ -641,6 +711,8 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
   /** Each frame: fly the arrows, place webs, run the emitters. */
   fx.update = (dt, game, bowLaunchOf) => {
     for (const e of fightEmitters) e.update(dt);
+    const still = reducedMotion();
+    if (still) flashPulse.clear();
     flash.intensity = flashPulse.advance(dt);
     cues.update(dt);
     energy.update(dt);
@@ -650,6 +722,9 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
     for (const shot of game?.shots ?? []) {
       live.add(shot);
       const height = groundAt(shot.x, shot.z);
+      // Arrow height already includes the ground under its origin. Only
+      // travelling ground waves store an offset above the current surface.
+      const worldY = shot.kind === 'wave' ? height + shot.y : shot.y;
       let entry = arrows.get(shot);
       if (!entry) {
         let view, wake, handoff;
@@ -662,7 +737,7 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
           if (shot.kind === 'arrow' && !shot.skill) {
             const launch = bowLaunchOf?.(shot.by);
             if (launch && !shot.done) {
-              const offset = [launch.at[0] - shot.x, launch.at[1] - (height + shot.y), launch.at[2] - shot.z];
+              const offset = [launch.at[0] - shot.x, launch.at[1] - worldY, launch.at[2] - shot.z];
               const speed = Math.hypot(shot.vx, shot.vy, shot.vz);
               const [dx, dy, dz] = launch.direction;
               // Ignore stale views after a hitch or when the pose faces away from the shot.
@@ -686,7 +761,7 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
       if (wake) wake.visible = !shot.done;
       if (shot.kind === 'wave') {
         const yaw = Math.atan2(shot.vx, shot.vz);
-        view.setPosition(shot.x, height + shot.y, shot.z);
+        view.setPosition(shot.x, worldY, shot.z);
         view.setRotation(0, yaw, 0);
         view.visible = !shot.done;
         continue;
@@ -694,7 +769,7 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
       if (!shot.done || !shot.stuck) {
         const sp = Math.hypot(shot.vx, shot.vy, shot.vz) || 1;
         const d = [shot.vx / sp, shot.vy / sp, shot.vz / sp];
-        const position = [shot.x, height + shot.y, shot.z];
+        const position = [shot.x, worldY, shot.z];
         if (entry.handoff && !shot.done) {
           const { offset, direction, age } = entry.handoff;
           const t = Math.min(1, age / 0.045);
@@ -746,7 +821,7 @@ export function createEffects(scene, { particles = 1, blood = true, groundAt = (
         webs.delete(c);
       }
     }
-    for (const s of sweeps.values()) s.update(dt);
+    for (const s of sweeps.values()) still ? s.clear() : s.update(dt);
   };
 
   const flames = emitter({ capacity: 260, lifetime: [0.4, 0.9], speed: [0.6, 1.6], direction: [0, 1, 0], spread: 0.35, gravity: [0, 1.2, 0], drag: 1.5, startSize: 0.34, endSize: 0.08, startColor: 0xffe2a0, endColor: 0xd03010, startOpacity: 0.9, endOpacity: 0, blending: 'additive', shape: 'sphere', radius: 0.22 });

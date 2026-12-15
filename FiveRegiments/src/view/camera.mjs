@@ -8,6 +8,10 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createCameraRig(camera) {
   const staging = createCinematicFrame();
+  // Keep the drill's orbital motion separate from translation. Damping world
+  // coordinates directly cuts through the avatar on a rapid half-turn.
+  const orbit = { active:false, x:0, y:0, z:0 };
+  let firstPerson = false;
   const rig = {
     at: [0, 1.6, -4],
     look: [0, 1.4, 0],
@@ -22,12 +26,15 @@ export function createCameraRig(camera) {
    * Follow `hero` with heading `yaw` and elevation `pitch`. `target` is the locked foe or null; `place` has posts.
    * Returns the yaw the camera settled on (locking turns it).
    */
-  rig.update = (dt, { hero, yaw, pitch, target, targetYaw, place, guard = false, dead = false, finish = 0, mounted = false, view = 'third', zoom = 1, eye = null, aimingBow = false, reducedMotion = false }) => {
+  rig.update = (dt, { hero, yaw, pitch, target, targetYaw, place, duel = false, direct = false, guard = false, dead = false, finish = 0, mounted = false, view = 'third', zoom = 1, eye = null, aimingBow = false, reducedMotion = false }) => {
     // The interactive view never inherits motion from a menu camera.
     staging.clear();
     if (target) {
       const want = targetYaw ?? Math.atan2(target.x - hero.x, target.z - hero.z);
-      yaw += wrap(want - yaw) * (1 - Math.exp(-dt * 7));
+      const delta = wrap(want - yaw) * (1 - Math.exp(-dt * (duel || direct ? 11 : 7)));
+      // Avoid a one-frame whip when selecting an opponent behind the player.
+      const limit = Math.min(.24, dt * 7.8);
+      yaw += Math.max(-limit, Math.min(limit, delta));
     }
     const gate = place?.exit;
     const entry = place?.spawn;
@@ -44,10 +51,12 @@ export function createCameraRig(camera) {
     // On horseback the camera rides higher and further back.
     rig.up += ((mounted ? 0.85 : 0) - rig.up) * (1 - Math.exp(-dt * 4));
     const bowFrame = aimingBow && view === 'third' && !dead && !finish ? 1 : 0;
-    rig.bowFrame += (bowFrame - rig.bowFrame) * (1 - Math.exp(-dt * 7));
+    rig.bowFrame += (bowFrame - rig.bowFrame) * (1 - Math.exp(-dt * (duel?11:7)));
     // The first-person view (V): at his eyes, looking where the mouse looks; it gives way to the shoulder view when he
     // falls or the fight ends.
     if (view === 'first' && eye && !dead && !finish) {
+      firstPerson = true;
+      orbit.active = false;
       const fwd = [Math.sin(yaw) * Math.cos(pitch * 0.9), -Math.sin(pitch * 0.9) + 0.02, Math.cos(yaw) * Math.cos(pitch * 0.9)];
       const at = [eye[0] + fwd[0] * 0.14, eye[1], eye[2] + fwd[2] * 0.14];
       for (let i = 0; i < 3; i++) {
@@ -59,17 +68,29 @@ export function createCameraRig(camera) {
       camera.lookAt(rig.look[0], rig.look[1], rig.look[2]);
       return yaw;
     }
-    const dist = ((dead ? 5 : guard ? 3.4 : 3.9) + finish * 1.2 + rig.up * 1.4 - 0.34 * rig.bowFrame) * zoom;
+    const dist = ((dead ? 5 : duel ? (guard?3.14:3.42) : guard ? 3.4 : 3.9) + finish * 1.2 + rig.up * 1.4 - 0.34 * rig.bowFrame) * zoom;
     rig.distance += (dist - rig.distance) * (1 - Math.exp(-dt * 5));
     const fwd = [Math.sin(yaw), Math.cos(yaw)];
     const right = [-Math.cos(yaw), Math.sin(yaw)];
-    const shoulder = 0.78;
+    // In the drill, converge on the far shoulder of the partner. The camera can
+    // see the gap between bodies while both actors are close to the aim axis.
+    const shoulder = duel ? Math.min(2.12, 1.14 * (camera.aspect || 1.6)) : .78;
+    const focus = duel ? 1.72 : 4, offset = duel ? -.07 * shoulder : shoulder*.5;
     // Reveal the hands from the draw side while keeping the sight point fixed.
     const drawSide = shoulder + 0.56 * rig.bowFrame;
-    const floor = hero.floor ?? 0;
-    const height = floor + 1.65 + rig.up + Math.sin(pitch) * rig.distance + 0.09 * rig.bowFrame;
-    let cx = hero.x - fwd[0] * Math.cos(pitch) * rig.distance + right[0] * drawSide,
-      cz = hero.z - fwd[1] * Math.cos(pitch) * rig.distance + right[1] * drawSide;
+    const orbiting = duel || direct;
+    if (orbiting) {
+      const follow = orbit.active ? 1 - Math.exp(-dt * 25) : 1;
+      orbit.x += (hero.x - orbit.x) * follow;
+      orbit.y += ((hero.floor ?? 0) - orbit.y) * follow;
+      orbit.z += (hero.z - orbit.z) * follow;
+    }
+    orbit.active = orbiting;
+    const x = orbiting ? orbit.x : hero.x, z = orbiting ? orbit.z : hero.z;
+    const floor = orbiting ? orbit.y : (hero.floor ?? 0);
+    const height = floor + (duel ? 1.82 : 1.65) + rig.up + Math.sin(pitch) * rig.distance + 0.09 * rig.bowFrame;
+    let cx = x - fwd[0] * Math.cos(pitch) * rig.distance + right[0] * drawSide,
+      cz = z - fwd[1] * Math.cos(pitch) * rig.distance + right[1] * drawSide;
     // Keep out of posts: pull in along the line to the shoulder.
     for (const post of place?.posts ?? []) {
       const dx = cx - post.x,
@@ -82,8 +103,9 @@ export function createCameraRig(camera) {
       }
     }
     const want = [cx, Math.max(floorAt(place, cx, cz) + 0.4, height), cz];
-    const lookAt = [hero.x + fwd[0] * 4 + right[0] * shoulder * 0.5, floor + 1.3 + rig.up * 0.7 - Math.sin(pitch) * 1.4, hero.z + fwd[1] * 4 + right[1] * shoulder * 0.5];
-    const k = 1 - Math.exp(-dt * 16);
+    const lookAt = [x + fwd[0] * focus + right[0] * offset, floor + 1.3 + rig.up * 0.7 - Math.sin(pitch) * 1.4, z + fwd[1] * focus + right[1] * offset];
+    const k = orbiting || firstPerson ? 1 : 1 - Math.exp(-dt * 16);
+    firstPerson = false;
     for (let i = 0; i < 3; i++) {
       rig.at[i] += (want[i] - rig.at[i]) * k;
       rig.look[i] += (lookAt[i] - rig.look[i]) * k;
@@ -100,7 +122,10 @@ export function createCameraRig(camera) {
     return yaw;
   };
   rig.kick = (amount = 0.5, bearing) => {
-    rig.shake = Math.min(1, rig.shake + amount);
+    // A compact recoil and recovery always begin on contact, independent of
+    // the menu/idle time before it. A noisy crowd cannot build up a tremor.
+    rig.shakeT = 0;
+    rig.shake = Math.min(1, Math.max(amount, rig.shake*.78));
     if (Number.isFinite(bearing)) {
       const push = Math.min(1, amount) * 0.085;
       rig.contact[0] = Math.sin(bearing) * push;
@@ -116,9 +141,11 @@ export function createCameraRig(camera) {
   };
   rig.snap = (from, to) => {
     staging.clear();
+    orbit.active = firstPerson = false;
     rig.at = [...from];
     rig.look = [...to];
     rig.bowFrame = 0;
+    rig.shake = rig.shakeT = 0;
     rig.contact.fill(0);
     camera.setPosition(...from);
     camera.lookAt(...to);

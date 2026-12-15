@@ -15,3 +15,24 @@ export function advanceVirtualFrame(carry,wallSeconds,tick,{scale=1,paced=false}
   while(remainder>=tick){remainder-=tick;steps++;}
   return {scale:rate,virtualSeconds,steps,remainder};
 }
+
+// A 60 Hz display may deliver 16.4 ms then 16.9 ms. Missing the first
+// boundary by a fraction would leave a fresh press waiting a full frame.
+// Allow at most 3 ms of phase lead, repaid before the next step. The same
+// fixed tick, in order, still runs for both fighters and all projectiles.
+export function advancePlayFrame(carry, dt, tick, options, pending) {
+  const frame = advanceVirtualFrame(Math.max(0,carry),dt,tick,options);
+  if (carry < 0) {
+    frame.remainder += carry;
+    if (frame.remainder < 0 && frame.steps) {
+      frame.steps--;
+      frame.remainder += tick;
+    }
+  }
+  if (pending && dt > 0 && frame.scale === 1 && frame.steps === 0 &&
+      tick - frame.remainder <= Math.min(.003,tick*.2)) {
+    frame.steps = 1;
+    frame.remainder -= tick;
+  }
+  return frame;
+}

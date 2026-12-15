@@ -391,17 +391,17 @@
     "inputs": [
       {
         "name": "stylized",
-        "indexSha256": "1e5971e0ce207cd922d5ee7dee0eab4cb5eea7f4c1b987513c2baef210eb053e",
+        "indexSha256": "dc6170393f052aff6a3d5e8ce77133cdad5edd21efabe80debe08022045831b7",
         "binSha256": "887c0317bdd07301b0b6c762df1d0d1d9017e77d4946f49f3d8feec315818c13"
       },
       {
         "name": "independent",
-        "indexSha256": "4f188701e742e4c7a97e7dc3f560a625f9494eb7739259c1164c0e4d2cb0d4df",
+        "indexSha256": "2ea1222d35f56da916021260e2379dfb1d454c9468f90ebd15d366d6c63a83d1",
         "binSha256": "d3801b67190215e0e70e0ae57008630766521a1a080c3e00fefcec61619dcba9"
       },
       {
         "name": "reaction-art",
-        "indexSha256": "21eddedccc86a1666dd93cac2fcb905a8343125b247b8cf7d6713d6063506a1c",
+        "indexSha256": "d980e211c7ef072f2f2d844c729e3ed945ff943048d4fdcf1769ccdac8aa5aa9",
         "binSha256": "26fe03bd97626e18ed7b231d573caba74a099976b81268acc0c109213c0d94cb"
       }
     ],

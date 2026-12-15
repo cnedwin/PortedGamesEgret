@@ -1,7 +1,9 @@
 // Native 2D battle layer. It reads the existing deterministic fight without changing any combat rules.
+import { OCTANTS, ARROWS, startAim, updateAim } from './precision-input.mjs';
 import { Sprite } from '@egret/engine';
 import { createActionControl, createMovementControl } from '@egret/engine/ui';
 import { ARTS, REGIMENTS, SKILLS } from './sim/regiments.mjs';
+import { atExpeditionGate, missionTarget } from './sim/expedition.mjs';
 import { recoveryGuardWindow } from './sim/fight.mjs';
 import { t, say } from './i18n.mjs';
 import { noticeOpacity } from './view/presentation-envelope.mjs';
@@ -71,18 +73,158 @@ export function hudMetrics(game){
 }
 function cssLayer(game,root){const m=hudMetrics(game);put(root,game.screen.x,game.screen.y);root.scaleX=root.scaleY=1/m.scale;const f=textFactor(m.scale);if(root._textFactor!==f){root._textFactor=f;rescaleLabels(root,f);}return m;}
 const hitBox=(x,y,width,height)=>({x,y,width,height});
-export function touchLayout(safe,ids){
+export function touchLayout(safe,ids,precision=false){
   const {left,top,right,bottom,width,height}=safe,short=height<470;
   const cols=width>=650?4:3,gap=5,size=short?48:clamp(Math.floor(width*.15),48,62);
   const rows=Math.ceil(ids.length/cols),bx=right-8-cols*size-(cols-1)*gap,by=bottom-8-rows*size-(rows-1)*gap;
   const stickSize=short?104:120,result={stick:hitBox(left+9,bottom-stickSize-9,stickSize,stickSize),pause:hitBox(right-56,top+6,48,48)};
-  const lookTop=top+60,lookX=left+width*.45;result.look=hitBox(lookX,lookTop,right-8-lookX,Math.max(44,by-7-lookTop));
+  // Keep room to slide in every direction without leaving the page.
+  const lookTop=top+60,lookX=left+width*.45;
+  if (precision && ids.includes('attack') && ids.includes('guard')) {
+    const rest = ids.filter(id=>id!=='attack' && id!=='guard');
+    if ((rest.length===0 || rest.length===1 && rest[0]==='step') && width>=310 && height>=270) {
+      const side = clamp(Math.floor(width*.20),60,84);
+      result.attack = hitBox(right-side-18,bottom-side-26,side,side);
+      result.guard = hitBox(right-side*2-32,bottom-side-56,side,side);
+      if(rest.length)result.step=hitBox(right-side/2-38,result.attack.y-56,48,48);
+      result.look = hitBox(lookX,lookTop,right-8-lookX,(result.step??result.guard).y-lookTop-6);
+      return result;
+    }
+    if (width>=400 && height>=300 && rest.length<=9) {
+      const cell=width<480?44:48;
+      const x=right-116-3*cell-gap*2;
+      result.attack=hitBox(right-96,bottom-98,80,80);
+      result.guard=hitBox(right-92,bottom-180,72,72);
+      rest.forEach((id,i)=>{
+        result[id]=hitBox(x+i%3*(cell+gap),bottom-12-cell-(Math.ceil(rest.length/3)-1-Math.floor(i/3))*(cell+gap),cell,cell);
+      });
+      result.look=hitBox(lookX,lookTop,right-8-lookX,result.guard.y-lookTop-6);
+      return result;
+    }
+  }result.look=hitBox(lookX,lookTop,right-8-lookX,Math.max(44,by-7-lookTop));
   ids.forEach((id,i)=>{result[id]=hitBox(bx+i%cols*(size+gap),by+Math.floor(i/cols)*(size+gap),size,size);});
   return result;
 }
 function targetBox(node,b){put(node,b.x,b.y);node.hitArea={x:0,y:0,width:b.width,height:b.height};}
 function polygon(g,points,color,alpha=1){g.beginFill(color,alpha).moveTo(...points[0]);for(let i=1;i<points.length;i++)g.lineTo(...points[i]);g.lineTo(...points[0]).endFill();}
 function line(g,points,color,width=2,alpha=1){g.lineStyle(width,color,alpha).moveTo(...points[0]);for(let i=1;i<points.length;i++)g.lineTo(...points[i]);g.lineStyle(0);}
+// Read the same committed line as the pose. Free camera motion never paints a
+// stale direction. A threat uses a short separate notch, even on the same side.
+export function directionCue(hero,input,selected,prepared,guard) {
+  if (hero.stun>0 || !hero.alive || hero.regiment==='archer' && !hero.knife) return null;
+  const act=hero.act;
+  if (guard) return (input.precise && hero.guardDirection) || hero.guardLine || selected;
+  if (act?.kind==='swing' && (!act.struck || act.t-act.strikeAt<.08))
+    return (input.precise && act.direction) || act.line;
+  if (prepared || (!act && (input.attack || input.padLine || input.touch?.attack)))
+    return (input.precise && input.direction) || prepared || selected;
+  return null;
+}
+
+function ray(dir) {
+  const a=OCTANTS.indexOf(dir)*Math.PI/4, x=Math.cos(a), y=Math.sin(a);
+  return (r,w=0)=>[x*r-y*w,y*r+x*w];
+}
+function paintDirection(node,side,threat,guard,locked,bow,draw,window,withdraw,held,queued) {
+  const fill=Math.round(clamp(bow ? draw : (held||0)/.85,0,1)*(bow?24:8));
+  const key=[side,threat,guard,locked,bow,fill,window,withdraw,queued].join(':');
+  if(node._paint===key)return;
+  node._paint=key;
+  const g=node.graphics;
+  g.clear();
+  const ink=0x130f0d, ivory=0xfff6dc, jade=0x91f2e4;
+  const tone=guard ? jade : fill||window ? C.gold : ivory;
+  const stroke=(points,color,w,alpha=1)=>{
+    line(g,points,ink,w+1.9,alpha*.73);
+    line(g,points,color,w,alpha);
+  };
+  if(withdraw){
+    for(const d of [-1,1]) stroke([[-6,-6*d],[6,6*d]],C.danger,2);
+    return;
+  }
+  g.beginFill(ink,.85).drawCircle(0,0,2.9).endFill();
+  g.beginFill(locked?C.danger:tone).drawCircle(0,0,1.6).endFill();
+  if(bow){
+    if(fill){
+      const arc=Array.from({length:25},(_,i)=>[Math.sin(i*Math.PI/12)*17,-Math.cos(i*Math.PI/12)*17]);
+      line(g,arc,ink,3.5,.68);
+      stroke(arc.slice(0,fill+1),C.gold,1.8);
+    }
+    return;
+  }
+  if(side){
+    // One inward stroke. Leave the centre open for a short contact flash.
+    const p=ray(side), root=guard?64:96+fill*2;
+    for(let n=0;n<3;n++)stroke([p(25+(root-25)*n/3),p(25+(root-25)*(n+1)/3)],tone,2.05-n*.32,1-n*.20);
+    if(guard){
+      stroke([p(26,-8),p(20,-6),p(17),p(20,6),p(26,8)],jade,2.6);
+    }else{
+      polygon(g,[p(13),p(30,-6),p(27),p(30,6)],ink,.92);
+      polygon(g,[p(15),p(28,-4),p(25),p(28,4)],tone);
+    }
+  }
+  if(threat){
+    const p=ray(threat);
+    stroke([p(43,-9),p(39),p(43,9)],C.danger,2.7);
+  }
+  if(queued){
+    const p=ray(queued);
+    stroke([p(11,-3),p(9),p(11,3)],C.gold,1.8);
+  }
+}
+
+// Brief marks around the aim point keep the two combatants in view.
+// A clean contact closes inward, a block forms brackets, a miss opens out.
+function exchangeMark(node, cue) {
+  if (node._cue === cue) return;
+  node._cue = cue;
+  const g=node.graphics;
+  g.clear();
+  const color = cue==='parry' ? 0x8cfaed : cue==='guard' ? 0xb1daf4 : cue==='miss' ? 0xb7aba2 :
+    cue==='taken' ? 0xff7762 : cue==='blocked' ? 0xe8c184 : 0xffedc2;
+  const stroke=points=>{
+    line(g,points,C.ink,4.5,.88);
+    line(g,points,color,2.2);
+  };
+  for(const x of [-1,1]) {
+    if(cue==='guard'||cue==='blocked'||cue==='parry'){
+      stroke([[8*x,-9],[13*x,-6],[13*x,6],[8*x,9]]);
+      if(cue==='parry')stroke([[13*x,-12],[18*x,-8],[18*x,8],[13*x,12]]);
+    } else if(cue==='miss')stroke([[9*x,-4],[14*x,0],[9*x,4]]);
+    else for(const y of [-1,1])stroke([[6*x,6*y],[12*x,12*y]]);
+  }
+}
+
+const contactCues={
+  drill_landed:'landed',drill_hitTaken:'taken',drill_theyGuarded:'blocked',
+  drill_theyDeflected:'blocked',drill_guarded:'guard',drill_perfectGuard:'parry',
+  drill_missed:'miss',drill_lostBalance:'taken',drill_theyLostBalance:'landed'
+};
+
+// Two thumb-sized seals share the same palette as the dial. Their routed hit areas
+// remain rectangular, including the corners, so contact ownership never changes.
+function paintSeal(d, guarding, active, highlight, direction, withdrawing) {
+  const node = d.bg, key = ['seal', d.w, guarding, active, highlight, direction, withdrawing].join(':');
+  if (node._paint === key) return;
+  node._paint = key;
+  const g = node.graphics, r = d.w / 2;
+  const gold = highlight ? 0xffea97 : guarding ? 0x9edacb : 0xefc485;
+  const tint = withdrawing ? C.danger : active ? 0xfff2bd : gold;
+  const face = guarding ? active ? 0x286559 : 0x142d2a : active ? 0x914128 : 0x53251d;
+  g.clear();
+  g.beginFill(0x110e0b, .79).drawCircle(r, r, r - 1).endFill();
+  g.beginFill(face, .9).drawCircle(r, r, r - 5).endFill();
+  g.lineStyle(active ? 2 : 1.5, tint, .93).drawCircle(r, r, r - 3).lineStyle(0);
+  g.lineStyle(1, gold, .50).drawCircle(r, r, r - 8).lineStyle(0);
+  for (let i = 0; i < OCTANTS.length; i++) {
+    const dx = Math.cos(i * Math.PI / 4), dy = Math.sin(i * Math.PI / 4);
+    const point = (k, w = 0) => [r + dx * k - dy * w, r + dy * k + dx * w];
+    if (direction === OCTANTS[i])
+      polygon(g, [point(r), point(r - 7, 4.5), point(r - 6), point(r - 7, -4.5)], tint);
+    else polygon(g, [point(r - 1), point(r - 3, 1.8), point(r - 5), point(r - 3, -1.8)], gold, .85);
+  }
+}
+
 // A small chamfered plate keeps floating feedback readable against light terrain.
 // Its Graphics are rebuilt only when a pooled notice is reused with a new style.
 function feedbackPlate(node,look){
@@ -99,14 +241,21 @@ function bannerPlaque(node,w,h){
   const g=node.graphics;g.clear();
   polygon(g,sceneBannerOutline(w,h),0x8e7045,.82);
   polygon(g,sceneBannerOutline(w-2,h-2).map(([x,y])=>[x+1,y+1]),0x201914,.84);
-  const ornament=Math.min(w*.23,100);
+  const ornament=Math.min(w*.17,80);
+  if(w>=290){
+    for(const z of [1,-1]){
+      const v=(u,q)=>[(z===1?0:w)+u*z,h/2+q];
+      line(g,[v(4,-13),v(13,-22),v(25,-22)],C.gold,1,.7);
+      line(g,[v(4,13),v(13,22),v(25,22)],C.gold,1,.7);
+      polygon(g,[v(11,0),v(18,-8),v(25,0),v(18,8)],C.gold,.9);
+      polygon(g,[v(14,0),v(18,-5),v(22,0),v(18,5)],0x9d301c);
+    }
+  }
   line(g,[[12,5],[12+ornament,5]],C.gold,1,.62);
   line(g,[[w-12-ornament,5],[w-12,5]],C.gold,1,.62);
   line(g,[[12,h-5],[12+ornament,h-5]],0x8e7045,1,.68);
   line(g,[[w-12-ornament,h-5],[w-12,h-5]],0x8e7045,1,.68);
 }
-const CROSS={R:[[18,-8],[43,0],[18,8]],L:[[-18,-8],[-43,0],[-18,8]],O:[[-8,-18],[0,-43],[8,-18]],T:[[-8,18],[0,43],[8,18]]};
-const PREP={R:[[56,-8],[47,0],[56,8]],L:[[-56,-8],[-47,0],[-56,8]],O:[[-8,-56],[0,-47],[8,-56]],T:[[-8,56],[0,47],[8,56]]};
 function itemIcon(node,name){
   if(!name)return;const g=node.graphics,c=C.gold;
   if(name==='shield'){g.lineStyle(2,c,.9).drawCircle(0,0,11).drawCircle(0,0,3).lineStyle(0);return;}
@@ -124,12 +273,72 @@ function nativeBounds(node){
 }
 
 
+// Mirror the same slim, lacquered status rail for both partners. Keep it off the silhouettes.
+function duelRail(game,parent,reverse) {
+  const root=add(parent,reverse?'rival':'self'),strip=add(root,'ink'),g=strip.graphics;
+  polygon(g,[[0,0],[184,0],[167,36],[0,36]],0x120e0c,.75);
+  polygon(g,[[0,0],[3,0],[3,36],[0,36]],0xa88146);
+  polygon(g,[[5,0],[6,0],[6,36],[5,36]],0xe5c381,.75);
+  line(g,[[8,1],[181,1],[175,13]],0xf1ca87,1,.67);
+  line(g,[[8,34],[166,34],[168,30]],0xe5c381,1,.5);
+  const crest=reverse?0xcb5341:0x50b3a1;
+  polygon(g,[[12,10],[16,5],[20,10],[16,15]],crest);
+  line(g,[[16,3],[22,10],[16,17],[10,10],[16,3]],0xe5c381,1,.84);
+  const bar=(id,y,h,w,c)=>{
+    const node=add(strip,id);
+    polygon(g,[[12,y],[12+w,y],[12+w-3,y+h],[12,y+h]],0x060606,.92);
+    polygon(node.graphics,[[0,0],[w,0],[w-3,h],[0,h]],c);
+    node.graphics.beginFill(0xfff0ce,.36).drawRect(0,0,w-1,1).endFill();
+    put(node,12,y);return node;
+  };
+  const lag=bar('loss',19,6,157,0xe3c092),life=bar('health',19,6,157,crest),energy=bar('stamina',27,3,154,0xe5be72);
+  const label=word(game,root,'',{x:reverse?157:27,y:10,size:13,bold:true,align:reverse?'right':'left',baseline:'middle'});
+  const value=word(game,root,'',{x:reverse?17:167,y:10,size:11,bold:true,color:C.gold,align:reverse?'left':'right',baseline:'middle'});
+  const mountHp=bar('mount-health',37,3,152,0xb08e62),mountEnergy=bar('mount-energy',41,2,150,0xe5be72);
+  if(reverse){strip.x=184;strip.scaleX=-1;}
+  function set(n,x){visible(n,x>0);n.scaleX=clamp(x,.0001,1);}
+  return {root,life,energy,update(man,trail){
+    txt(label,say(REGIMENTS[man.regiment].name));txt(value,String(Math.max(0,Math.round(man.hp))));
+    set(mountHp,man.horse?.alive?man.horse.hp/man.horse.maxHp:0);
+    set(mountEnergy,man.horse?.alive?man.horse.st/100:0);
+    set(life,man.hp/man.maxHp);set(lag,trail/man.maxHp);set(energy,man.st/man.maxSt);
+  }};
+}
+
+// Use the exact same destination as the 3D ground marker. When the next
+// ring leaves the camera, the compass keeps an arrow on the near edge.
+function orderMarker(node,color,edge,large=false){
+  const key=color+':'+edge;
+  if(node._paint===key)return;
+  node._paint=key;
+  const g=node.graphics;
+  g.clear();
+  const r=large?10:5;
+  if(edge){
+    polygon(g,[[-6,-7],[6,0],[-6,7]],C.ink,.96);
+    polygon(g,[[-4,-5],[4,0],[-4,5]],color);
+    return;
+  }
+  const diamond=k=>[[0,-k],[k,0],[0,k],[-k,0]];
+  polygon(g,diamond(r+2),C.ink,.9);
+  polygon(g,diamond(r),color);
+  polygon(g,diamond(r*.64),C.ink);
+  polygon(g,diamond(r*.34),color);
+  if(large){
+    line(g,[[-6,12],[0,17],[6,12]],C.ink,4);
+    line(g,[[-6,12],[0,17],[6,12]],color,2);
+  }
+}
+
 export function createHud(game,{touch=false,semantics}={}){
   const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const root=add(game.ui,'battle-hud'),panels=add(root,'battle-panels'),plates=add(panels,'foes'),
     compass=add(panels,'compass'),me=add(panels,'fighter-status'),equipment=add(panels,'equipment'),
     keys=add(panels,'key-hints'),cross=add(root,'direction-cue'),shape=add(cross,'cross'),numbers=add(panels,'floating-values');
   visible(root,false);
+  let duel=false;
+  const pair=add(panels,'duel'),home=duelRail(game,pair,false),away=duelRail(game,pair,true);
+  visible(pair,false);
   const compassBg=add(compass,'frame'),needle=add(compass,'needle');box(needle,2,24,C.gold,null,1);
   let cw=300;
   const ticks=Array.from({length:25},(_,i)=>({mark:add(compass,'tick-'+i),label:word(game,compass,'',{size:11,align:'center',color:C.muted})}));
@@ -147,11 +356,16 @@ export function createHud(game,{touch=false,semantics}={}){
   const tell=tag(game,cross,'incoming',280,28,'',{size:14}),cover=tag(game,cross,'recovery',300,26,'',{size:13,color:C.gold});
   const banner=add(root,'banner'),bannerBg=add(banner,'frame'),bannerTitle=word(game,banner,'',{size:42,bold:true,align:'center'}),bannerSub=word(game,banner,'',{size:16,align:'center',color:C.muted});
   const toast=tag(game,root,'feedback',300,26,'',{size:14}),hint=tag(game,root,'click-hint',300,35,'',{size:15}),objective=tag(game,panels,'objective',320,28,'',{size:13,color:C.gold});
+  const orderMark=add(panels,'mission-target'),orderBearing=add(compass,'mission-bearing');
+  const orderFill=add(objective.root,'mission-progress');
+  put(orderFill,2,25);
   const pool=Array.from({length:24},()=>{
     const root=add(numbers,'floating-number'),back=add(root,'backdrop'),label=word(game,root,'',{size:19,bold:true,align:'center',baseline:'middle',color:C.gold});
     visible(root,false);return {root,back,label,life:0,anchor:null,look:null,layout:null,serial:0,frame:{}};
   });
   for(const n of [tell.root,cover.root,banner,toast.root,hint.root,objective.root])visible(n,false);
+  const mark=add(cross,'exchange-mark');
+  let cueLife=0;
   let currentHero=null,meShown=0,plateViews=[],slotViews=[],skillViews=[],bannerTimer=0,bannerDuration=0,toastTimer=0,kind='',layoutKey='';
   let feedbackSafeKey='',feedbackSerial=0;
   const sampleFeedback=n=>floatingFeedback(FEEDBACK_LIFETIME-n.life,!!reducedMotion?.matches);
@@ -202,7 +416,7 @@ export function createHud(game,{touch=false,semantics}={}){
     visible(mode,!touch);
     const cx=m.screen.width/2,cy=m.screen.height/2;put(cross,cx,cy);cross.scaleX=cross.scaleY=short?.78:1;
     const msgW=Math.min(310,a.width-20);tell.resize(msgW,28);cover.resize(msgW,26);
-    put(tell.root,-msgW/2,-91);put(cover.root,-msgW/2,62);toast.resize(msgW,26);hint.resize(msgW,35);
+    put(cover.root,-msgW/2,62);toast.resize(msgW,26);hint.resize(msgW,35);
     put(toast.root,mid-msgW/2,Math.min(a.bottom-40,cy+82));put(hint.root,mid-msgW/2,cy+46);
     const bannerLaneLeft=touch&&!portrait?a.left+226:a.left+8;
     const bannerLaneRight=touch&&!portrait?a.right-64:a.right-8;
@@ -211,19 +425,42 @@ export function createHud(game,{touch=false,semantics}={}){
     const objMid=clamp(mid,bannerLaneLeft+objW/2,Math.max(bannerLaneLeft+objW/2,bannerLaneRight-objW/2));
     const objY=touch&&portrait?me.y+meHeight+8:a.top+43;
     objective.resize(objW,28);put(objective.root,objMid-objW/2,objY);
+    // Reserve the area over the opponent for the pose and nameplate.
+    // On the road the text shares the compass lane, leaving the line visible.
+    put(tell.root,(objMid-cx)/cross.scaleX-msgW/2,(objY+(objective.root.visible?32:0)-cy)/cross.scaleY);
+    if(duel) {
+      const end=a.right-(touch?60:10),left=a.left+10;
+      const scale=clamp((end-left-10)/368,.55,1.18);
+      pair.scaleX=pair.scaleY=scale;put(pair,left,a.top+8);
+      put(away.root,(end-left)/scale-184,0);
+      const w=Math.min(190,a.width-20),top=a.top+9+(end-left<184*scale*2+w+18?Math.ceil(36*scale)+5:3);
+      const x=(left+end)/2-w/2;
+      for(const tag of [toast,hint]){tag.resize(w,24);put(tag.root,x,top);box(tag.bg,w,24,0x120e0c,null,.74);}
+      tell.resize(w,24);cover.resize(w,24);
+      for(const tag of [tell,cover]) put(tag.root,(x-cx)/cross.scaleX,(top-cy)/cross.scaleY);
+    }
     const start=kind==='start';
     // Opening banners are deliberately short-lived but never dim the persistent
     // self status. Portrait stacks beneath it; landscape uses the free center lane.
-    const bw=start&&touch?Math.min(bannerLaneWidth,Math.max(220,a.width*.36)):Math.min(a.width-16,Math.max(270,a.width*.52));
+    const span=text=>[...text].reduce((n,c)=>n+(c.codePointAt(0)>255?1:.6),0);
+    const px=Math.min(start?34:58,Math.max(24,a.width*.075));
+    const desktopWidth=Math.max(320,span(bannerTitle.text)*px+100,span(bannerSub.text)*16+90);
+    const bw=!touch?Math.min(a.width-16,desktopWidth):start?Math.min(bannerLaneWidth,Math.max(220,a.width*.36)):Math.min(a.width-16,Math.max(270,a.width*.52));
     const bx=start&&touch?clamp(mid,bannerLaneLeft+bw/2,Math.max(bannerLaneLeft+bw/2,bannerLaneRight-bw/2)):mid;
     const by=start?(touch&&portrait?objY+(objective.root.visible?34:0)+5:a.top+(objective.root.visible?77:43)):a.top+a.height*.25;
     put(banner,bx,by);
-    const size=Math.min(start?38:64,Math.max(24,a.width*.075));setFont(bannerTitle,size);put(bannerTitle,0,0);put(bannerSub,0,size+7);
-    fit(bannerSub,bw,16,11);bannerPlaque(bannerBg,bw,size+30);put(bannerBg,-bw/2,-3);
+    const inset=bw>=290?66:18;
+    const size=Math.min(px,Math.max(16,(bw-inset)/Math.max(1,span(bannerTitle.text))));
+    setFont(bannerTitle,size);put(bannerTitle,0,1);put(bannerSub,0,size+7);
+    fit(bannerSub,bw-inset,16,11);bannerPlaque(bannerBg,bw,size+(bannerSub.text?34:14));put(bannerBg,-bw/2,-4);
     return m;
   }
   const stopResize=game.browser.onScreenChange(()=>place(true));
   function setup(fight){
+    duel=!!fight.sparring;
+    visible(me,!duel);visible(plates,!duel);visible(pair,duel);visible(cross,true);visible(numbers,true);
+    cueLife=0;visible(mark,false);
+    toastTimer=0;visible(toast.root,false);visible(hint.root,false);
     currentHero=fight.hero;meShown=currentHero.hp;
     for(const p of plateViews){p.root.dispose();p.mark.dispose();}
     for(const p of [...slotViews,...skillViews])p.root.dispose();
@@ -235,7 +472,9 @@ export function createHud(game,{touch=false,semantics}={}){
       const hp=gauge(game,node,'hp',126,7,C.hp,{trail:true});put(hp.root,3,19);
       const hhp=man.horse?gauge(game,node,'horse-hp',126,5,C.horse):null;if(hhp)put(hhp.root,3,29);
       const mark=add(compass,'mark-'+i);disk(mark,man.rank==='boss'?4:3,C.danger,.9);
-      visible(node,false);return {root:node,man,mark,hp,hhp,shown:man.hp};
+      const focus=add(node,'focus');
+      polygon(focus.graphics,[[60,-11],[72,-11],[66,-4]],C.gold);
+      visible(node,false);return {root:node,man,mark,hp,hhp,focus,shown:man.hp};
     });
     const itemNames={yulin:['sabre','shield'],tiger:['jian',null],vanguard:['axe',null],plume:['ji',null],archer:['bow','knife']}[h.regiment];
     slotViews=Array.from({length:10},(_,i)=>{
@@ -252,24 +491,9 @@ export function createHud(game,{touch=false,semantics}={}){
       const meter=gauge(game,node,'progress',80,6,C.st);put(meter.root,4,32);put(node,i*92,0);box(bg,88,40);
       return {root:node,bg,title,note,meter,slot,art:isArt};
     });
+    visible(orderMark,false);visible(orderBearing,false);visible(orderFill,false);objective.label.color=C.gold;
     visible(objective.root,false);visible(exit,false);for(const n of pool){n.life=0;visible(n.root,false);}place(true);
   }
-  function paintCross(selected,prepared,threat,guard,locked,bow,draw,window){
-    const steps=Math.round(clamp(draw||0,0,1)*18),k=[selected,prepared,threat,guard,locked,bow,steps,window].join(':');
-    if(shape._paint===k)return;shape._paint=k;const g=shape.graphics;g.clear();
-    for(const [l,points] of Object.entries(CROSS)){
-      const active=l===(prepared??selected),danger=l===threat;
-      polygon(g,points.map(([x,y])=>[x*1.055,y*1.16]),0x0c0806,.74);
-      polygon(g,points,danger?C.danger:active?C.paper:0xcbbba3,bow ? .25 : active||danger ? .98 : .36);
-      if(l===prepared)line(g,PREP[l],C.gold,2.3);
-    }
-    g.beginFill(locked?C.danger:C.paper,.95).drawCircle(0,0,2.5).endFill();
-    if(guard||window||bow)g.lineStyle(window?2.8:2,window?C.gold:C.muted,.8).drawCircle(0,0,30).lineStyle(0);
-    if(bow&&steps>0)line(g,Array.from({length:steps+1},(_,i)=>[Math.sin(i/18*Math.PI*2)*30,-Math.cos(i/18*Math.PI*2)*30]),C.gold,3);
-  }
-
-
-  const arrows={R:'→',L:'←',O:'↑',T:'↓'};
   // Use the measured native label width once glyph preparation completes. An initial
   // estimate avoids a backdrop flashing too wide while the atlas is still preparing.
   function compactFrame(frame,labels,cap,height,minimum,measured=false){
@@ -288,10 +512,45 @@ export function createHud(game,{touch=false,semantics}={}){
       if(!root.isDisposed&&isCurrent(signature))compactFrame(frame,labels,cap,height,min,true);
     });
   }
+  function showOrder(fight,project,yaw,a) {
+    const {hero:h,mission:m}=fight,goal=missionTarget(fight);
+    const tint=m.complete?C.good:C.gold;
+    const inside=m.kind==='hold'&&!m.complete&&atExpeditionGate(h,goal);
+    const progress=m.complete?1:m.kind==='hold'?m.held/m.duration:
+      m.kind==='relay'?m.lit/m.points.length:1-goal.hp/goal.maxHp;
+    box(orderFill,objective.w-4,2,tint,null,.98);
+    visible(orderFill,progress>0);
+    orderFill.scaleX=clamp(progress,.0001,1);
+    objective.label.color=m.limit-fight.time<=10||inside&&m.interruptedUntil>fight.time?C.danger:inside?C.good:tint;
+    visible(orderBearing,!inside&&!fight.over);
+    visible(orderMark,false);
+    if(!orderBearing.visible)return;
+    const angle=wrap(Math.atan2(goal.x-h.x,goal.z-h.z)-yaw);
+    const x=cw/2-angle*180/Math.PI*2,edge=x<9||x>cw-9;
+    orderMarker(orderBearing,tint,edge);
+    orderBearing.scaleX=edge&&x<9?-1:1;
+    put(orderBearing,clamp(x,9,cw-9),26);
+    const hunt=!m.complete&&m.kind==='hunt';
+    const at=project?.([goal.x,hunt?(goal.floor??0)+2.15:1.1,goal.z]);
+    if(!at)return;
+    const y=at[1]-(hunt?55:0);
+    if(at[0]<a.left+14||at[0]>a.right-14||y<a.top+88||y>a.bottom-23)return;
+    orderMarker(orderMark,tint,false,true);
+    visible(orderMark,true);
+    put(orderMark,at[0],y);
+  }
   function update(dt,fight,{line:selected,preparedLine,incoming,guard,locked,project,yaw=0,input={}}){
     const h=fight.hero,m=place(),a=m.safe;
+    if(cueLife>0) {
+      cueLife=Math.max(0,cueLife-dt);
+      mark.alpha=Math.min(1,cueLife/.105);
+      visible(mark,cueLife>0);
+    }
     visible(panels,!input.hidePanels);
+    visible(compass,!fight.sparring);
+    visible(equipment,!touch&&(!fight.sparring||fight.fullKit));
     meShown=meShown?meShown+(h.hp-meShown)*(1-Math.exp(-dt*3)):h.hp;
+    if(duel)home.update(h,meShown);
     hp.set(h.hp,h.maxHp,meShown);st.set(h.st,h.maxSt,h.st,h.st<25);
     if(h.horse){
       horseHp.set(h.horse.hp,h.horse.maxHp);horseSt.set(h.horse.st,100);horse.alpha=h.horse.alive?(h.mounted?1:.68):.35;
@@ -299,7 +558,7 @@ export function createHud(game,{touch=false,semantics}={}){
       txt(pace,key?t(key):'');
     }
     const heading=(((-yaw*180/Math.PI)%360)+360)%360,quarters=t('compass').split(','),center=cw/2;
-    ticks.forEach((tick,i)=>{
+    if(!duel)ticks.forEach((tick,i)=>{
       const deg=(Math.floor(heading/15)-12+i)*15,x=center+(deg-heading)*2,q=((deg%360)+360)%360,major=q%90===0;
       visible(tick.mark,x>=5&&x<=cw-5);visible(tick.label,major&&x>=12&&x<=cw-12);
       box(tick.mark,major?2:1,major?9:q%45===0?6:4,C.muted,null,.85);put(tick.mark,x,20);
@@ -309,9 +568,16 @@ export function createHud(game,{touch=false,semantics}={}){
       const off=wrap(Math.atan2(x-h.x,z-h.z)-yaw),p=center-off*180/Math.PI*2;
       visible(node,on&&p>6&&p<cw-6);put(node,p,30);node.alpha=Math.abs(off)>Math.PI/2 ? .5 : 1;
     }
-    visible(exit,false);if(fight.exit)bearing(exit,fight.exit.x,fight.exit.z,!plateViews.some(p=>p.man.alive));
+    visible(exit,false);
+    if(fight.mission){
+      showOrder(fight,project,yaw,a);
+      if(fight.over)incoming=null;
+    }
+    else if(fight.exit)bearing(exit,fight.exit.x,fight.exit.z,!plateViews.some(p=>p.man.alive));
     for(const p of plateViews){
       const man=p.man;p.shown+=(man.hp-p.shown)*(1-Math.exp(-dt*3));p.hp.set(man.hp,man.maxHp,p.shown);
+      if(duel){away.update(man,p.shown);continue;}
+      visible(p.focus,locked && man.id===h.focusId);
       if(p.hhp){p.hhp.set(man.horse.hp,man.horse.maxHp);visible(p.hhp.root,man.mounted);}
       const at=project?.([man.x,(man.floor??0)+(man.mounted?3.05:2.15),man.z]);
       const on=!!at&&man.alive&&!man.waiting&&at[0]>=a.left+66&&at[0]<=a.right-66&&at[1]>=a.top+39&&at[1]<=a.bottom;
@@ -330,9 +596,9 @@ export function createHud(game,{touch=false,semantics}={}){
       s.meter.set(value,1);const ready=s.art&&value>=1&&wait<=0;
       box(s.bg,88,40,note?0x302923:ready?0x735132:C.ink,ready?C.gold:C.edge,.86);s.root.alpha=note ? .75 : 1;
     }
-    visible(keys,!touch&&!!input.keyHints);visible(mode,!touch);
+    visible(keys,!touch&&!!input.keyHints&&(!fight.sparring||fight.fullKit));visible(mode,!touch);
     if(!touch){
-      const modeText='B '+(input.combo?t('combo'):t('single'))+'  V '+(input.view==='first'?t('viewFirst'):t('viewThird'))+(locked?'  '+t('lock'):'');
+      const modeText=(input.precise?'Q '+t('precisionCancel')+'  ':'')+'B '+(input.combo?t('combo'):t('single'))+'  V '+(input.view==='first'?t('viewFirst'):t('viewThird'))+(duel?'  '+t(locked?'freeToggle':'followToggle'):locked?'  '+t('lock'):'');
       const nextMode=[m.scale,modeWidth,modeText].join(':');
       if(nextMode!==modeSignature){
         modeSignature=nextMode;txt(modeLine,modeText);fit(modeLine,modeWidth-6,12,10);
@@ -348,33 +614,55 @@ export function createHud(game,{touch=false,semantics}={}){
         refreshHintFrame(keyFrame,keyLabels.slice(0,labels.length),keyWidth,labels.length*17+12,110,nextKeys,s=>s===keySignature);
       }
     }
-    const bow=h.regiment==='archer'&&!h.knife,guardLine=bow?null:incoming?.line,window=recoveryGuardWindow(h);
-    paintCross(selected,preparedLine,guardLine,guard,locked,bow,h.draw?Math.min(1,h.draw.t/h.r.bow.draw):0,window);
+    const bow=h.regiment==='archer'&&!h.knife,window=recoveryGuardWindow(h);
+    const guardLine=bow?null:input.precise?(incoming?.direction??incoming?.line):incoming?.line;
+    const direction=directionCue(h,input,selected,preparedLine,guard);
+    paintDirection(shape,direction,guardLine,guard,locked,bow,h.draw?h.draw.t/h.r.bow.draw:0,
+      window,input.touch?.withdraw,h.act?.held,h.queuedSwing?.direction);
     visible(tell.root,!!incoming);
     if(incoming){
       if(bannerTimer>0&&kind==='start'){visible(banner,false);bannerTimer=0;}
-      const skill=SKILLS[incoming.id]??ARTS[incoming.id],action=guardLine?t('guard')+' '+arrows[guardLine]:t('evade'),label=skill?say(skill.name):incoming.kind==='kick'?t('kick'):'';
+      const skill=SKILLS[incoming.id]??ARTS[incoming.id],action=guardLine?t('guard')+' '+ARROWS[guardLine]:t('evade'),label=skill?say(skill.name):incoming.kind==='kick'?t('kick'):'';
       txt(tell.label,label?action+' · '+label:action);fit(tell.label,tell.w,14,10);
-      box(tell.bg,tell.w,tell.h,incoming.progress>=.68?0x6c241b:0x3d1713,C.danger,.94);
+      const width=clamp(24+Array.from(tell.label.text).reduce((w,c)=>w+(c.codePointAt(0)>255?15:9),0),74,tell.w);
+      put(tell.bg,(tell.w-width)/2,0);
+      box(tell.bg,width,tell.h,incoming.progress>=.68?0x6c241b:0x3d1713,C.danger,.90);
     }
-    visible(cover.root,window);
+    visible(cover.root,window&&(!duel||!incoming)&&!(fight.mission&&fight.over));
     if(window){txt(cover.label,t(h.prev?.guard?'guardRecoveryRetry':'guardRecovery'));fit(cover.label,cover.w,13,10);}
     if(bannerTimer>0){bannerTimer=Math.max(0,bannerTimer-dt);banner.alpha=sceneBannerOpacity(bannerTimer,bannerDuration,!!reducedMotion?.matches);visible(banner,bannerTimer>0);}
-    if(toastTimer>0){toastTimer=Math.max(0,toastTimer-dt);const alpha=noticeOpacity(toastTimer);if(toast.root.alpha!==alpha)toast.root.alpha=alpha;visible(toast.root,toastTimer>0);}
+    if(toastTimer>0){toastTimer=Math.max(0,toastTimer-dt);const alpha=noticeOpacity(toastTimer);if(toast.root.alpha!==alpha)toast.root.alpha=alpha;visible(toast.root,toastTimer>0&&(!duel||(!window&&!incoming)));}
     for(const n of pool)if(n.life>0){n.life=Math.max(0,n.life-dt);admitFeedback(n,m,sampleFeedback(n));}
   }
   const handles=[];
+  if(semantics)handles.push(semantics.add({id:'battle-objective',role:'text',describe:()=>({
+    name:objective.label.text,hidden:!root.visible||!panels.visible||!objective.root.visible,bounds:nativeBounds(objective.root)
+  })}));
   if(semantics)for(const [id,node,label,value] of [['hp',hp.root,()=>t('health'),()=>currentHero?.hp],['st',st.root,()=>t('stamina'),()=>currentHero?.st]]){
-    handles.push(semantics.add({id:'battle-'+id,role:'text',describe:()=>({name:label()+' '+Math.round(value()??0),hidden:!root.visible||!panels.visible,bounds:nativeBounds(node)})}));
+    handles.push(semantics.add({id:'battle-'+id,role:'text',describe:()=>({name:label()+' '+Math.round(value()??0),hidden:!root.visible||!panels.visible,bounds:nativeBounds(duel?(id==='hp'?home.life:home.energy):node)})}));
   }
   return {
-    root,setup,update,show(on){visible(root,on);if(on)place(true);},
+    root,setup,update,
+    exchange(note){
+      const cue=contactCues[note];
+      if(cue){
+        exchangeMark(mark,cue);
+        cueLife=.20;
+        mark.alpha=1;
+        visible(mark,true);
+      }
+      const tone=['taken','blocked'].includes(cue)?'bad':['parry','guard','landed'].includes(cue)?'good':'';
+      this.toast(t(note),tone);
+    },
+    review(){
+      visible(pair,false);visible(cross,false);visible(numbers,false);
+    },show(on){visible(root,on);if(on)place(true);},
     objective(value){txt(objective.label,value);fit(objective.label,objective.w,13,10);const shown=objective.root.visible;visible(objective.root,!!value);if(shown!==!!value)place(true);},
     banner(value,sub='',seconds=2.2,type=''){kind=type;bannerTimer=bannerDuration=seconds;txt(bannerTitle,value);txt(bannerSub,sub);bannerTitle.color=kind==='lose'?C.danger:C.gold;banner.alpha=sceneBannerOpacity(seconds,seconds,!!reducedMotion?.matches);visible(banner,seconds>0);place(true);},
     hideBanner(){visible(banner,false);bannerTimer=bannerDuration=0;},
     toast(value,type=''){txt(toast.label,value);fit(toast.label,toast.w,14,10);toast.label.color=type==='bad'?C.danger:type==='good'?C.good:C.paper;toastTimer=.9;toast.root.alpha=1;visible(toast.root,true);},
     number(at,value,type=''){
-      if(!at)return;
+      if(!at||duel)return;
       const m=hudMetrics(game),look=feedbackLook(type,value);
       reflowFeedback(m);
       const n=pool.find(x=>x.life<=0)??pool.reduce((a,b)=>a.life<b.life?a:b);
@@ -417,7 +705,11 @@ export function createTouchControls(game,input,{onPause=()=>{},semantics}={}){
   function style(id,{active=false,ready=false,waiting=false,disabled=false,highlight=false}={}){
     const d=display[id],base=id==='attack'?0x61291e:id==='guard'?0x294e45:id==='pause'?0x4e4030:0x34281e;
     const color=disabled?0x393530:active?0xa47b42:ready?0x655137:waiting?0x3c342c:base;
-    box(d.bg,d.w,d.h,color,highlight||active||ready?C.gold:C.edge,.9);d.node.alpha=disabled ? .48 : 1;
+    if(st.precise && (id==='attack'||id==='guard') && d.w>=60) {
+      const dir=id==='guard'?st.touch.guardDirection??(hero?.guard&&hero.guardDirection):st.direction;
+      paintSeal(d,id==='guard',active,highlight,dir,st.touch.withdraw);
+    } else box(d.bg,d.w,d.h,color,highlight||active||ready?C.gold:C.edge,.9);
+    d.node.alpha=disabled ? .48 : 1;
     d.enabled=!disabled;d.node.touchEnabled=!disabled;d.label.color=disabled?C.muted:C.paper;
   }
   const markDevice=()=>{st.lastDevice='touch';};
@@ -430,20 +722,61 @@ export function createTouchControls(game,input,{onPause=()=>{},semantics}={}){
   owners.push(own(pointer,look,{begin(p){lastLook=cssPoint(p);markDevice();},move(p){
     if(!lastLook)return;const at=cssPoint(p);st.yaw-=(at[0]-lastLook[0])*.006;st.pitch=clamp(st.pitch+(at[1]-lastLook[1])*.004,-.35,.75);lastLook=at;
   },end(){lastLook=null;},cancel(){lastLook=null;}}));
+  let strikeAim=null, guardAim=null;
   function finishAttack(commit=false){
     clearTimeout(holdTimer);holdTimer=0;
-    if(commit&&!holding){st.touch.tapAttack=true;st.touch.strikeLine=strikeLine;}
-    input.endHeldTouchAttack(commit);attackAt=null;strikeLine=null;holding=st.touch.attack=false;style('attack');
+    if (strikeAim) {
+      const withdraw = commit && strikeAim.withdraw;
+      input.endHeldTouchAttack(commit && !withdraw, withdraw);
+      if (commit && st.combo && !withdraw) st.touch.tapAttack=true;
+      st.touch.withdraw=false;
+      strikeAim=null;
+    } else {
+      if(commit&&!holding){st.touch.tapAttack=true;st.touch.strikeLine=strikeLine;}
+      input.endHeldTouchAttack(commit);
+    }
+    attackAt=null;strikeLine=null;holding=st.touch.attack=false;style('attack');
   }
-  owners.push(own(pointer,targets.attack,{begin(p){
-    attackAt=cssPoint(p);markDevice();style('attack',{active:true});
-    holdTimer=setTimeout(()=>{if(!shown||!attackAt)return;holding=st.touch.attack=true;input.beginHeldTouchAttack(strikeLine);},200);
-  },move(p){
-    if(!attackAt||holding&&strikeLine!==null)return;const at=cssPoint(p),dx=at[0]-attackAt[0],dy=at[1]-attackAt[1];
-    if(Math.hypot(dx,dy)>22){if(st.touch.bow&&!holding)clearTimeout(holdTimer);strikeLine=Math.abs(dx)>Math.abs(dy)?dx>0?'R':'L':dy<0?'O':'T';if(holding)input.aimHeldTouchAttack(strikeLine);}
-  },end(){finishAttack(true);},cancel(){finishAttack(false);}}));
-  owners.push(own(pointer,targets.guard,{begin(){markDevice();st.touch.guard=st.touch.tapGuard=true;style('guard',{active:true});},
-    end(){st.touch.guard=false;style('guard');},cancel(){st.touch.guard=st.touch.tapGuard=false;style('guard');}}));
+  owners.push(own(pointer,targets.attack,{
+    begin(p){
+      attackAt=cssPoint(p);markDevice();style('attack',{active:true});
+      if (st.precise) {
+        strikeAim=startAim(...attackAt);
+        // Prepare immediately. Charge is measured by the simulation from this press.
+        holding=st.touch.attack=st.combo||input.beginHeldTouchAttack();
+        return;
+      }
+      holdTimer=setTimeout(()=>{if(!shown||!attackAt)return;holding=st.touch.attack=true;input.beginHeldTouchAttack(strikeLine);},200);
+    },
+    move(p){
+      if (!attackAt) return;
+      const at=cssPoint(p);
+      if (strikeAim) {
+        updateAim(strikeAim,...at);
+        if(strikeAim.direction)input.aimHeldTouchAttack(strikeAim.direction);
+        st.touch.withdraw=!st.combo && strikeAim.withdraw;
+        return;
+      }
+      if(holding&&strikeLine!==null)return;
+      const dx=at[0]-attackAt[0],dy=at[1]-attackAt[1];
+      if(Math.hypot(dx,dy)>22){if(st.touch.bow&&!holding)clearTimeout(holdTimer);strikeLine=Math.abs(dx)>Math.abs(dy)?dx>0?'R':'L':dy<0?'O':'T';if(holding)input.aimHeldTouchAttack(strikeLine);}
+    },
+    end(){finishAttack(true);},cancel(){finishAttack(false);}
+  }));
+  owners.push(own(pointer,targets.guard,{
+    begin(p){
+      markDevice();st.touch.guard=st.touch.tapGuard=true;
+      guardAim=st.precise?startAim(...cssPoint(p)):null;
+      st.touch.guardDirection=null;style('guard',{active:true});
+    },
+    move(p){
+      if(!guardAim)return;
+      updateAim(guardAim,...cssPoint(p));
+      st.touch.guardDirection=guardAim.direction;
+    },
+    end(){guardAim=null;st.touch.guard=false;style('guard');},
+    cancel(){guardAim=null;st.touch.guardDirection=null;st.touch.guard=st.touch.tapGuard=false;style('guard');}
+  }));
   // Original action buttons fire on down; the engine owns pressed state and cancellation.
   for(const id of ['kick','step','skill0','skill1','art','offArt','swap','mount','heal','pause']){
     const control=createActionControl({input:pointer,target:targets[id],activation:id==='pause'?'releaseInside':'capturedRelease',
@@ -452,13 +785,14 @@ export function createTouchControls(game,input,{onPause=()=>{},semantics}={}){
     controls.push(control);display[id].control=control;
   }
   function shownIds(){
+    if(st.sparring)return ['attack','guard','step',...(hero?.horse?['mount']:[]),...(hero?.r.bow?['swap']:[])];
     return spec.map(([id])=>id).filter(id=>id!=='pause'&&(!hero||id!=='swap'||hero.regiment==='archer')&&(!hero||id!=='mount'||hero.horse)
       &&(!hero||id!=='art'||ARTS[hero.r.art]||ARTS[hero.r.mountedArt])&&(!hero||id!=='offArt'||ARTS[hero.r.offArt]));
   }
   function place(force=false){
-    const m=cssLayer(game,root),a=m.safe,ids=shownIds(),key=[a.left,a.top,a.width,a.height,m.scale,...ids].join(':');
+    const m=cssLayer(game,root),a=m.safe,ids=shownIds(),key=[a.left,a.top,a.width,a.height,m.scale,st.precise,...ids].join(':');
     if(!force&&key===layout)return;layout=key;
-    const b=touchLayout(a,ids);targetBox(look,b.look);targetBox(stick,b.stick);
+    const b=touchLayout(a,ids,st.precise||st.sparring);targetBox(look,b.look);targetBox(stick,b.stick);
     const r=b.stick.width/2;disk(stickBase,r-2,0x352b24,.54,C.edge);put(stickBase,r,r);disk(thumb,r*.39,0xa68c61,.8,C.gold);put(thumb,r+st.touch.move[0]*36,r+st.touch.move[1]*36);
     movement.setGeometry({radius:50/m.scale,deadZone:0});
     for(const [id] of spec){
@@ -484,7 +818,16 @@ export function createTouchControls(game,input,{onPause=()=>{},semantics}={}){
   }
   function cool(h){
     if(!shown)return;hero=h;place();
+    const {attack,guard}=display;
     style('guard',{active:st.touch.guard,highlight:recoveryGuardWindow(h)});
+    style('attack',{active:!!attackAt});
+    const precise=st.precise;
+    const withdrawing=precise && st.touch.withdraw;
+    txt(attack.label,t(withdrawing?'precisionCancel':'attack'));
+    const ready=st.touch.attack&&!st.combo;
+    const caption=ready?(strikeAim?.canWithdraw?'precisionReturn':'precisionRelease'):'precisionAim';
+    txt(attack.sub,precise && attack.w>=60 && !withdrawing ? t(caption):'');
+    txt(guard.sub,precise && guard.w>=60 ? st.touch.guardDirection ? ARROWS[st.touch.guardDirection] : t('precisionAim'):'');
     if(h.horse){
       const dead=!h.horse.alive,mounting=h.act?.kind==='mount',queued=h.mountOnRecovery,distant=!h.mounted&&Math.hypot(h.x-h.horse.x,h.z-h.horse.z)>h.r.horse.near,calling=distant&&h.horse.called;
       mountAction=distant&&!queued&&!mounting?'call':'mount';const key=dead?'mountLost':mounting?'mounting':queued?'mountQueued':h.mounted?'getDown':calling?'horseComing':distant?'callHorseTouch':'mountUp';
@@ -500,7 +843,12 @@ export function createTouchControls(game,input,{onPause=()=>{},semantics}={}){
       txt(display[id].sub,item?(wait>0?String(Math.ceil(wait)):Math.floor(h.rage)+'/'+item.rage):'');
       style(id,{active:display[id].control.pressed,waiting:!item||wait>0||h.rage<item.rage,ready:!!item&&wait<=0&&h.rage>=item.rage});
     }
-    for(const d of Object.values(display)){fit(d.label,d.w,14,9);d.label.y=d.sub.text?d.h*.37:d.h/2;}
+    for(const d of Object.values(display)){
+      const seal=precise && (d===attack||d===guard) && d.w>=60;
+      fit(d.label,d.w,seal?16:14,9);
+      d.label.y=d.sub.text?d.h*(seal?.40:.37):d.h/2;
+      d.sub.y=seal?d.h*.65:d.h-11;
+    }
   }
   visible(root,false);place(true);reset();
   return {root,targets,show(on,h){if(h)hero=h;shown=!!on;visible(root,shown);reset();for(const o of owners)o.setEnabled(shown);for(const c of controls)c.setEnabled(shown);place(true);if(hero&&shown)cool(hero);},

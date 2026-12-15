@@ -180,3 +180,58 @@ test('all four title modes and fixed footer are fully visible on short upright p
   }
   setLanguage('zh');
 });
+
+test('Five Banners keeps its accessible route and previews rewards after resizing',async()=>{
+  for (const lang of ['zh','en']) {
+    setLanguage(lang);
+    const h=harness(1440,810);
+    let picked,opened=0;
+    h.screens.title({crowns:2,onRing(){opened++},onPractice(){},onSchool(){},
+      onRoad(){},onExpedition(){},onFree(){},onSeries(){},onSettings(){}});
+    const button=nodes(await h.ready()).find(x=>x.name==='ring');
+    assert.equal(button.text,t('ringCrowns',{n:2}));
+    await h.press('ring');
+    assert.equal(opened,1);
+    h.screens.choose({ringBest:()=>({score:9876,wins:5}),crowns:5,onPick(){},onBack(){}});
+    assert.equal(nodes(await h.ready()).find(x=>x.name==='ring-crowns').text,t('ringAll'));
+    const ring={choosing:true,wins:1,hp:1,perks:[],bonus:0,score:850,
+      stages:['yulin','archer','tiger','plume','vanguard'].map(foe=>({place:'county',foes:[foe]}))};
+    h.screens.result({won:true,ring,stats:{time:12,score:850},onTitle(){},onNext:choice=>picked=choice});
+    const v=await h.press('perk-heal');
+    assert.ok(nodes(v).some(x=>x.name==='ring-hint'&&x.text===t('ringFull')));
+    await h.press('perk-tempo');
+    await h.resize(1024,600);
+    await h.press('next');
+    assert.equal(picked,'tempo');
+    assert.deepEqual(ring.perks,[]);
+  }
+  setLanguage('zh');
+});
+
+test('career book, frontier route and checkpoint decisions are keyboard accessible in both languages',async()=>{
+  const {startTour,award}=await import('../src/career.mjs');
+  const {playerLoadout}=await import('../src/sim/regiments.mjs');
+  for(const lang of ['zh','en']){
+    setLanguage(lang);
+    const h=harness(1440,810), open=[];
+    const run=startTour('frontier',playerLoadout('plume')),data={};
+    const receipt=award(data,run,{time:21,taken:1},{riding:3},true,false);
+    const opts={data,selected:'plume',saved:[run],onBack(){},onWear:(...args)=>open.push(args),onContinue:r=>open.push(r)};
+    h.screens.title({onCareer:()=>h.screens.career(opts),saved:run,onContinue:()=>open.push('title'),onRing(){},onPractice(){},onSchool(){},onRoad(){},onExpedition(){},onFree(){},onSeries(){},onSettings(){}});
+    await h.press('continue');assert.equal(open[0],'title');
+    await h.press('career');assert.equal(h.screens.current,'career');
+    await h.press('resume-0');assert.equal(open[1],run);
+    await h.press('wear-rank');assert.deepEqual(open[2],['plume','rank']);
+    await h.press('service-archer');assert.equal(h.screens.snapshot().selected,'archer');
+    await h.resize(992,560);
+    h.screens.choose({veteran:false,onCampaign:mode=>open.push(mode),onPick(){},onBack(){}});
+    await h.press('route-frontier');assert.equal(open.at(-1),'frontier');
+    h.screens.stageCard({stage:run.stages[0],total:3,challenge:'x',onGo(){},onBack(){}});
+    assert.ok(nodes(await h.ready()).find(x=>x.name==='order-brief'));
+    h.screens.result({stats:{time:21,deflects:0,broken:0,score:500,taken:1},won:true,expedition:true,receipt,regiment:'plume',data,onNext(){},onTitle(){}});
+    assert.ok(nodes(await h.ready()).find(x=>x.name==='merit-receipt'));
+    h.screens.replace({saved:run,onBack(){},onContinue(){},onRestart(){open.push('restart')}});
+    await h.press('restart');assert.equal(open.at(-1),'restart');
+  }
+  setLanguage('zh');
+});

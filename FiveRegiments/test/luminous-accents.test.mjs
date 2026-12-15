@@ -119,3 +119,47 @@ test('pooled ornamental transforms advance continuously by elapsed time without 
     x.clear();assert.deepEqual(a.children,initialNodes);
   }
 });
+
+test('a mounted projectile hit flashes on the breastplate and clears the head throughout its life',()=>{
+  // The scene reports a nominal rider height of 2.15 m. The lowered gallop
+  // pose has its chest near 1.74 m and the underside of its chin near 1.89 m.
+  for(const floor of [0, .8]){
+    const scene=new Scene3D(),fx=createEffects(scene,{groundAt:()=>floor});
+    const at=id=>id==='hero'?[0,floor+2.15,0]:[0,floor+1.3,-3];
+    fx.event({type:'hit',by:'other',who:'hero',rider:true,arrow:true},at,blade);
+    const [accent]=visible(scene);
+    assert.ok(accent?.material.opacity>.25,'a real impact still provides legible feedback');
+    const height=accent.position[1]-floor;
+    assert.ok(height>=1.57&&height<=1.76,'impact must originate on the mounted torso');
+    assert.ok(Math.abs(accent.position[2]+.23)<1e-5,'keep the original incoming side');
+    const vertex=accent.geometry.getAttribute('position').data;
+    for(let frame=0;frame<20&&accent.visible;frame++){
+      for(let i=0;i<vertex.length;i+=3){
+        const world=accent.localToWorld([0,0,0],[vertex[i],vertex[i+1],vertex[i+2]]);
+        assert.ok(world[1]-floor<1.89,'expanded flare overlaps the galloping rider’s chin');
+      }
+      fx.update(1/60,null);
+    }
+    assert.equal(accent.visible,false);
+  }
+});
+
+test('the rider fallback preserves authored contacts and ordinary foot impacts',()=>{
+  const scene=new Scene3D(),fx=createEffects(scene);
+  const point=[.1,1.86,.35];
+  const riding=id=>id==='hero'?[0,2.15,0]:[0,1.3,-3];
+  fx.event({type:'hit',by:'other',who:'hero',rider:true,arrow:true,point},riding,blade);
+  const [exact]=visible(scene);
+  assert.deepEqual([...exact.position],point.map(Math.fround));
+  fx.clear();
+  fx.event({type:'hit',by:'other',who:'hero',rider:true,
+    mountedImpact:{from:[0,-2],at:[0,0],mounted:true,air:0}},riding,blade);
+  assert.equal(visible(scene)[0].position[1],Math.fround(2.15),'preserve the recorded contact');
+  fx.clear();
+  notify(fx,{type:'hit',by:'other',who:'hero',arrow:true,rider:true});
+  assert.equal(visible(scene)[0].position[1],Math.fround(1.1),'the mount fell before the effect');
+  fx.clear();
+  notify(fx,{type:'hit',by:'other',who:'hero',arrow:true});
+  const [foot]=visible(scene);
+  assert.equal(foot.position[1],Math.fround(1.1));
+});
