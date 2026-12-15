@@ -6,7 +6,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/pages.yml'
-      - 'tools/pages-release*.mjs'
+      - 'tools/pages-*.mjs'
       - 'tools/engine-files*.mjs'
       - 'shared/egret/**'
       - '*/engine-files.json'
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: '24'
       - name: Check publish tools
-        run: node --test tools/pages-release.test.mjs tools/engine-files.test.mjs
+        run: node --test tools/pages-*.test.mjs tools/engine-files.test.mjs
       - name: Prepare committed site and version record
         id: stage
         env:
@@ -57,6 +57,7 @@ jobs:
           fi
           node "$SITE_DIR/tools/check-showcase.mjs"
           node "$SITE_DIR/tools/check-engine-copies.mjs"
+          node tools/pages-engine.mjs "$SITE_DIR"
           node tools/pages-release.mjs stamp "$SITE_DIR" "$commit"
           node tools/pages-release.mjs check-size "$SITE_DIR"
           printf 'version=%s\n' "$(cat "$SITE_DIR/pages-version.json")" >> "$GITHUB_OUTPUT"
@@ -68,7 +69,7 @@ jobs:
         with:
           name: ${{ steps.stage.outputs.artifact }}
           path: ${{ runner.temp }}/ported-games-pages
-          retention-days: 3
+          retention-days: 1
 
   deploy:
     name: Deploy and verify public revision
