@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-26 个游戏、302 条笔记：未解决 75，部分解决 26，游戏侧绕过 20，已写入文档 43，已解决 138。
+26 个游戏、304 条笔记：未解决 75，部分解决 26，游戏侧绕过 22，已写入文档 43，已解决 138。
 
-302 notes from 26 games: 75 open, 26 partly resolved, 20 worked around in the game, 43 documented, 138 resolved.
+304 notes from 26 games: 75 open, 26 partly resolved, 22 worked around in the game, 43 documented, 138 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -132,6 +132,8 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `webgpu-loading-atlas-prewarm` | NezhaSea#14 WebGPU 加载页与主动预热共享存储竞争 · WebGPU loading and manual warm-up compete for shared storage | 已在游戏侧绕过 · worked around |
 | `webkit-retained-presentation` | NezhaSea#19 WebKit 的按需首屏提交 · WebKit on-demand initial presentation | 已在游戏侧绕过 · worked around |
 | `webkit-world3d-canvas-presentation` | TeaHorseRoad#32 WebKit 世界画布未呈现 · WebKit World3D canvas presentation | 未解决 · open |
+| `wechat-frame-registry-path` | LubanBridge#7 微信导出时的临时目录别名 · Linked staging directory during WeChat export | 已在游戏侧绕过 · worked around |
+| `wechat-idle-backdrop` | LubanBridge#8 微信静态画面被底色覆盖 · WeChat backdrop overwrites idle frames | 已在游戏侧绕过 · worked around |
 | `world3d-attached-interactive-markers` | NineProvinces#11 原生 World3D 投影标记不能直接接入附着式 Play，且没有交互选项 · Native World3D projected markers cannot attach directly to attached Play and have no interactive option | 部分解决 · partly |
 | `world3d-entry-graphics-service-gap` | FiveRegiments#10 首战独立图形服务与调度长间隔 · Independent entry graphics-service and scheduling gaps | 未解决 · open |
 | `world3d-native-marker-overlay-batching` | jelly-pandas#9 原生浮字触发整层界面提交 · Animated native markers wake the full overlay | 未解决 · open |
@@ -153,7 +155,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `ae9cdef` |
 | [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 13 | 2 | 1 | 3 | 2 | 5 | 0 | `ae9cdef` |
 | [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `ae9cdef` |
-| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 6 | 3 | 0 | 1 | 1 | 1 | 0 | `ae9cdef` |
+| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 8 | 3 | 0 | 3 | 1 | 1 | 0 | `ae9cdef` |
 | [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `ae9cdef` |
 | [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `ae9cdef` |
 | [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `ae9cdef` |

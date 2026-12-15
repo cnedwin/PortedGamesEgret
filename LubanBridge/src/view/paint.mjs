@@ -5,6 +5,7 @@
 // not move (hills, water, banks, the grid) is painted once a level; members, carts and debris only move and fade each
 // frame, and are not painted again.
 import { Sprite } from '@egret/engine';
+import { paintBanks, paintWaterMotion } from './river.mjs';
 import { MATERIALS } from '../sim/materials.mjs';
 import { C } from './kit.mjs';
 
@@ -54,97 +55,6 @@ function ridge(g, rnd, x0, x1, floor, height, tint, facet, limit, interval) {
   }
 }
 
-function river(g, level, palette, rnd) {
-  const { span, water, bed } = level;
-  const depth = bed - water;
-  for (let band = 0; band < 5; band++) {
-    const y = water + band * depth / 5;
-    g.beginFill(mixColour(palette.wet, palette.water, band / 6))
-      .drawRect(0, y, span, depth / 5 + 0.012).endFill();
-  }
-  const count = Math.min(36, Math.ceil(span * 1.7));
-  for (const [colour, n] of [[0xf1e6cf, count], [palette.wet, Math.ceil(count / 2)]]) {
-    g.lineStyle(0.026, colour, 0.48);
-    for (let i = 0; i < n; i++) {
-      const x = rnd() * span, y = water + depth * (0.08 + rnd() * 0.84);
-      const w = Math.min(span - x, 0.32 + rnd() * (0.5 + depth * 0.22));
-      g.moveTo(x, y).curveTo(x + w * 0.4, y - 0.055, x + w, y);
-    }
-  }
-  g.lineStyle(0.05, palette.wet, 0.8).moveTo(0, water).lineTo(span, water);
-  g.lineStyle(0.024, C.white, 0.7).moveTo(0, water + 0.035).lineTo(span, water + 0.035);
-  g.lineStyle(0, 0, 0);
-}
-
-function groundCut(g, r, level, palette, rnd, left, right, bottom) {
-  const x0 = Math.max(left, r.x0), x1 = Math.min(right, r.x1);
-  const y1 = r.y1 >= level.bed + 3.9 ? bottom : Math.min(bottom, r.y1);
-  if (x1 <= x0 || y1 <= r.y0) return;
-  const layers = [0, 0.28, 1.1, 2.4, 4.6];
-  for (let i = 0; i < layers.length; i++) {
-    const y = Math.min(y1, r.y0 + layers[i]);
-    const end = i === layers.length - 1 ? y1 : Math.min(y1, r.y0 + layers[i + 1]);
-    if (end <= y) continue;
-    g.beginFill(mixColour(palette.deep, palette.earth, i === 0 ? 0.04 : 0.12 + i * 0.13))
-      .drawRect(x0, y, x1 - x0, end - y).endFill();
-  }
-  // Keep fine texture near the authored riverbank rather than drawing dozens of metres of detail off screen.
-  const detailLeft = Math.max(x0, -13), detailRight = Math.min(x1, level.span + 13);
-  const detailBottom = Math.min(y1, level.bed + 10);
-  if (detailRight > detailLeft && detailBottom > r.y0 + 0.35) {
-    g.lineStyle(0.025, palette.deep, 0.55);
-    for (let y = r.y0 + 0.52; y < detailBottom; y += 0.95 + rnd() * 0.3) {
-      const width = detailRight - detailLeft;
-      const x = detailLeft + rnd() * width * 0.58;
-      const end = Math.min(detailRight, x + width * (0.26 + rnd() * 0.3));
-      if (end > x) g.moveTo(x, y).lineTo(x + (end - x) * 0.38, y - 0.075).lineTo(end, y + 0.018);
-    }
-    g.lineStyle(0, 0, 0);
-    const edge = r.x1 === 0 ? x1 : r.x0 === level.span ? x0 : null;
-    if (edge !== null) {
-      const dx = r.x1 === 0 ? -1 : 1;
-      const face = Math.min(level.bed, detailBottom), width = Math.min(0.63, x1 - x0), y = r.y0 + 0.12;
-      if (face > y) {
-        const inner = edge + dx * width;
-        g.beginFill(mixColour(C.white, palette.earth, 0.16))
-          .drawRect(Math.min(inner, edge), y, width, face - y).endFill();
-        g.lineStyle(0.032, palette.deep, 0.74);
-        for (let at = y + 0.55, row = 0; at < face; at += 0.63, row++) {
-          g.moveTo(edge, at).lineTo(inner, at + 0.025);
-          if (row % 2 === 1) g.moveTo(edge + dx * width * 0.52, at)
-            .lineTo(edge + dx * width * 0.52, Math.min(face, at + 0.63));
-        }
-        g.lineStyle(0, 0, 0);
-      }
-    }
-  }
-  g.lineStyle(0.045, palette.deep, 0.88).moveTo(x0, r.y0).lineTo(x1, r.y0);
-  if (r.x1 < right) g.moveTo(x1, r.y0).lineTo(x1, Math.min(level.bed, y1));
-  if (r.x0 > left) g.moveTo(x0, r.y0).lineTo(x0, Math.min(level.bed, y1));
-  g.lineStyle(0, 0, 0);
-  if (r.y0 >= level.water || detailRight <= detailLeft) return;
-  g.beginFill(palette.grass).drawRect(detailLeft, r.y0 - 0.065, detailRight - detailLeft, 0.08).endFill();
-  g.lineStyle(0.028, palette.grass, 0.95);
-  for (let x = detailLeft + 0.18; x < detailRight; x += 0.53 + rnd() * 0.5) {
-    g.moveTo(x, r.y0).lineTo(x + 0.06, r.y0 - 0.15 - rnd() * 0.15);
-    g.moveTo(x + 0.07, r.y0).lineTo(x + 0.17, r.y0 - 0.11);
-  }
-  g.lineStyle(0, 0, 0);
-}
-
-function roadSurface(g, end, edge, y, palette) {
-  const x0 = Math.min(end, edge), x1 = Math.max(end, edge);
-  g.beginFill(mixColour(palette.deep, 0x8f8574, 0.45)).drawRect(x0, y, x1 - x0, 0.16).endFill();
-  g.lineStyle(0.032, C.white, 0.52).moveTo(x0, y + 0.015).lineTo(x1, y + 0.015);
-  g.lineStyle(0.025, palette.deep, 0.8);
-  for (let d = 0.55; d < 11; d += 0.55) {
-    const x = edge + Math.sign(end - edge) * d;
-    if (x < x0 || x > x1) break;
-    g.moveTo(x, y + 0.035).lineTo(x, y + 0.15);
-  }
-  g.lineStyle(0, 0, 0);
-}
-
 /** The background is drawn once per scene; construction stays in the original level coordinates. */
 export function paintScenery(level) {
   const s = new Sprite(), backdrop = new Sprite(), rnd = seeded(level.id);
@@ -173,26 +83,18 @@ export function paintScenery(level) {
     mixColour(palette.near, palette.mid, 0.2), level.span, 7.5);
   ridge(g, rnd, left - 2, right, horizon + 4.2, heights[2], palette.near,
     mixColour(palette.deep, palette.near, 0.16), level.span, 6.7);
+  s.addChild(paintBanks(level, seeded('banks/' + level.id)));
+  paintWaterMotion(s, level, seeded('water/' + level.id));
   const foreground = new Sprite();
   s.addChild(foreground);
   g = foreground.graphics;
-  river(g, level, palette, rnd);
-  for (const r of level.ground) groundCut(g, r, level, palette, rnd, left, right, bottom);
-  roadSurface(g, left, 0, level.road.left.y, palette);
-  roadSurface(g, right, level.span, level.road.right.y, palette);
   // Individual fallback trees can be replaced by the illustrated sprites, without touching the engineering world.
-  s.trees = [[-4.6,level.road.left.y],[level.span+5.2,level.road.right.y]].map(([x,y],index) => {
+  s.trees = [[-4.32,level.road.left.y],[level.span+5.19,level.road.right.y]].map(([x,y],index) => {
     const node = new Sprite();
     s.addChild(node);
     willow(node.graphics,x,y,rnd,palette,level.chapter);
     return { node,x,y,index };
   });
-  g.lineStyle(0.025, palette.grass, 0.9);
-  for (let i = 0; i < 12; i++) {
-    const x = level.span + 2 + rnd() * 5, y = level.road.right.y;
-    g.moveTo(x, y).curveTo(x - 0.08, y - 0.42, x + 0.14, y - 0.65 - rnd() * 0.5);
-  }
-  g.lineStyle(0, 0, 0);
   for (const [x, y] of level.towers) tower(g, x, y, x < level.span / 2 ? level.road.left.y : level.road.right.y, palette);
 
   // Engineering marks are deliberately drawn after the landscape.
@@ -213,10 +115,13 @@ export function paintScenery(level) {
   }
   for (const [gx, gy] of level.anchors) {
     const x = gx * 0.5, y = gy * 0.5;
-    g.beginFill(C.white).drawCircle(x, y, 0.21).endFill();
-    g.lineStyle(0.035, INK, 0.92).beginFill(C.cinnabar).drawCircle(x, y, 0.15).endFill();
+    const radius = Math.min(0.38, 0.23 + level.span * 0.004);
+    g.beginFill(0x132c2d, 0.85).drawCircle(x, y, radius + 0.043).endFill();
+    g.beginFill(0xffdf9a).drawCircle(x, y, radius).endFill();
+    g.lineStyle(0.035, INK, 0.92).beginFill(C.cinnabar).drawCircle(x, y, radius * 0.79).endFill();
     g.lineStyle(0, 0, 0);
-    g.beginFill(0x4e3227).drawCircle(x, y, 0.055).endFill();
+    const pin = radius * 0.32;
+    polygon(g, [[x, y - pin], [x + pin, y], [x, y + pin], [x - pin, y]], 0xfff1c7);
   }
   return s;
 }
@@ -242,11 +147,11 @@ export function paintGrid(level) {
   for (let x = x0; x <= x1 + 1e-6; x += 0.5) {
     const strong = Math.abs(x / 2 - Math.round(x / 2)) < 1e-6,
       end = Math.min(y1, top(x));
-    if (end > y0) g.lineStyle(strong ? 0.02 : 0.012, INK, strong ? 0.18 : 0.09).moveTo(x, y0).lineTo(x, end);
+    if (end > y0) g.lineStyle(strong ? 0.019 : 0.013, INK, strong ? 0.16 : 0.078).moveTo(x, y0).lineTo(x, end);
   }
   for (let y = y0; y <= y1 + 1e-6; y += 0.5) {
     const strong = Math.abs(y / 2 - Math.round(y / 2)) < 1e-6;
-    g.lineStyle(strong ? 0.02 : 0.012, INK, strong ? 0.18 : 0.09);
+    g.lineStyle(strong ? 0.019 : 0.013, INK, strong ? 0.16 : 0.078);
     // Walk along the row, drawing where it is above the ground.
     let from = null;
     for (let x = x0; x <= x1 + 0.25; x += 0.25) {
@@ -259,6 +164,14 @@ export function paintGrid(level) {
     }
   }
   g.lineStyle(0, 0, 0);
+  // Two-metre register marks carry the grid on pale skies and dark reflections alike.
+  g.beginFill(INK, 0.54);
+  for (let x = 0; x < x1; x += 2) {
+    const limit = Math.min(y1, top(x));
+    for (let y = Math.ceil(y0 / 2) * 2; y <= limit; y += 2)
+      g.drawRect(x - 0.033, y - 0.033, 0.066, 0.066);
+  }
+  g.endFill();
   return s;
 }
 
@@ -306,7 +219,7 @@ function willow(g, x, y, rnd, palette, chapter) {
 /** Ruled-line architecture: coursed stone, carved wood, lattice and a tiled, upturned roof. */
 function tower(g, x, top, road, palette) {
   const w = 2.6, left = x - w / 2, right = x + w / 2, baseTop = top + 1.2;
-  const stone = 0xa59a87, dark = 0x5b5851;
+  const stone = 0x748782, dark = 0x254449;
   if (road > baseTop) {
     g.lineStyle(0.04, INK, 0.8).beginFill(stone).drawRect(left, baseTop, w, road - baseTop).endFill();
     g.lineStyle(0, 0, 0);
@@ -319,7 +232,24 @@ function tower(g, x, top, road, palette) {
         g.moveTo(j, y).lineTo(j, Math.min(road, y + 0.55));
     }
     g.lineStyle(0, 0, 0);
-    g.beginFill(0x7c7568).drawRect(left - 0.11, baseTop, w + 0.22, 0.13).endFill();
+    // Cross-braced timber storeys, with a covered gate at road level.
+    for (let y = baseTop; y < road - 1.7; y += 1.34) {
+      const h = Math.min(1.28, road - y - 1.5);
+      g.beginFill(0x112f34).drawRect(left + 0.31, y, w - 0.62, h).endFill();
+      g.lineStyle(0.1, 0x9c593a, 1).moveTo(left + 0.35, y).lineTo(right - 0.35, y + h)
+        .moveTo(right - 0.35, y).lineTo(left + 0.35, y + h);
+      g.lineStyle(0, 0, 0);
+      g.beginFill(0x533629).drawRect(left - 0.13, y, w + 0.26, 0.18).endFill();
+      g.beginFill(0xf4bc74).drawRect(left - 0.13, y, w + 0.26, 0.055).endFill();
+    }
+    g.beginFill(0x162e30).moveTo(x - 0.68, road).lineTo(x - 0.68, road - 0.91)
+      .curveTo(x - 0.65, road - 1.5, x, road - 1.5).curveTo(x + 0.65, road - 1.5, x + 0.68, road - 0.91)
+      .lineTo(x + 0.68, road).lineTo(x - 0.68, road).endFill();
+    for (const sign of [-1, 1]) {
+      const a = x + 1.43 * sign;
+      g.beginFill(0xa13c25).drawRect(a - 0.14, baseTop + 0.06, 0.28, 1.36).endFill();
+      g.beginFill(0xffcc65).drawRect(a - 0.1, baseTop + 0.25, 0.2, 0.72).endFill();
+    }
   }
   const sill = top + 1.15;
   g.lineStyle(0.045, INK, 0.85).beginFill(0x9c4a36).drawRect(left + 0.22, top + 0.23, w - 0.44, 0.93).endFill();
@@ -353,7 +283,7 @@ function tower(g, x, top, road, palette) {
 }
 
 /** Thickness of a member as drawn, metres. */
-export const thicknessOf = (material) => ({ plank: 0.22, slab: 0.28, wood: 0.14, bamboo: 0.1, stone: 0.3, rope: 0.05, chain: 0.07 })[material];
+export const thicknessOf = (material) => ({ plank: 0.26, slab: 0.32, wood: 0.166, bamboo: 0.13, stone: 0.32, rope: 0.082, chain: 0.095 })[material];
 
 /**
  * A member as a sprite lying along +x from 0 to `length`, its middle line on y = 0: its material, and two washes over
@@ -367,24 +297,24 @@ export function paintMember(material, length, { ghost = false, bad = false } = {
     a = ghost ? 0.55 : 1;
 
   const fill = bad ? C.cinnabar : m.colour;
-  const dark = mixColour(INK, fill, 0.44), light = mixColour(C.white, fill, 0.46);
+  const dark = mixColour(0x162129, fill, 0.63), light = mixColour(C.white, fill, 0.52);
   if (material === 'rope') {
     g.lineStyle(t * 1.2, dark, a).moveTo(0, 0).lineTo(length, 0);
     g.lineStyle(t * 0.82, fill, a).moveTo(0, -t * 0.08).lineTo(length, -t * 0.08);
     g.lineStyle(0.012, light, 0.85 * a);
     for (let x = 0.045; x < length - 0.06; x += 0.15) g.moveTo(x, -t * 0.42).lineTo(x + 0.06, t * 0.35);
   } else if (material === 'chain') {
-    g.lineStyle(0.036, dark, a);
+    g.lineStyle(0.062, dark, a);
     for (let x = 0; x < length; x += 0.2) g.drawEllipse(x, -0.048, 0.22, 0.096);
     g.lineStyle(0.012, light, 0.65 * a);
     for (let x = 0.035; x < length - 0.07; x += 0.4) g.moveTo(x, -0.035).lineTo(x + 0.07, -0.035);
   } else {
-    g.lineStyle(0.022, dark, 0.9 * a);
+    g.lineStyle(0.037, dark, 0.98 * a);
     g.beginFill(fill, a).drawRect(0, -t / 2, length, t).endFill();
     g.lineStyle(0, 0, 0);
     // An illuminated upper edge and darker lower face give the member a readable section in elevation.
     g.beginFill(dark, 0.57 * a).drawRect(0, t * 0.09, length, t * 0.39).endFill();
-    g.beginFill(light, 0.68 * a).drawRect(0, -t * 0.46, length, t * 0.17).endFill();
+    g.beginFill(light, 0.95 * a).drawRect(0, -t * 0.46, length, t * 0.17).endFill();
     const step = { plank: 0.45, slab: 0.5, bamboo: 0.4, stone: 0.5, wood: 0 }[material];
     if (step) {
       g.lineStyle(0.016, dark, 0.75 * a);
@@ -405,9 +335,15 @@ export function paintMember(material, length, { ghost = false, bad = false } = {
     }
   }
   g.lineStyle(0, 0, 0);
-  g.beginFill(0x352f2b, a).drawCircle(0, 0, 0.072).drawCircle(length, 0, 0.072).endFill();
-  g.beginFill(0xc7b49a, 0.82 * a).drawCircle(-0.018, -0.018, 0.021)
-    .drawCircle(length - 0.018, -0.018, 0.021).endFill();
+  if (!ghost && material !== 'rope' && material !== 'chain' && length > 0.42) {
+    for (const x of [0.13, length - 0.17]) {
+      g.beginFill(0x203638, 0.83).drawRect(x - 0.01, -t / 2, 0.075, t).endFill();
+      g.beginFill(0xf4c777, 0.94).drawRect(x, -t / 2, 0.032, t * 0.81).endFill();
+    }
+  }
+  g.beginFill(0x242529, a).drawCircle(0, 0, 0.099).drawCircle(length, 0, 0.099).endFill();
+  g.beginFill(0xeeb963, a).drawCircle(0, 0, 0.065).drawCircle(length, 0, 0.065).endFill();
+  g.beginFill(0x462b1c, a).drawCircle(0, 0, 0.032).drawCircle(length, 0, 0.032).endFill();
 
   if (!ghost) {
     for (const [colour, key] of [
@@ -469,11 +405,11 @@ export function paintPontoon() {
 }
 
 /** A pier of staggered stone courses, with beveled sides and a cap under the deck. */
-export function paintPier(x, top, bed) {
+export function paintPier(x, top, bed, water = bed) {
   const s = new Sprite(), g = s.graphics;
   const y1 = bed + 0.5, w = 1.2, left = x - w / 2, right = x + w / 2;
   if (y1 <= top) return s;
-  g.lineStyle(0.04, INK, 0.85).beginFill(0xa6a393).drawRect(left, top, w, y1 - top).endFill();
+  g.lineStyle(0.04, INK, 0.85).beginFill(0x8c9a8d).drawRect(left, top, w, y1 - top).endFill();
   g.lineStyle(0, 0, 0);
   g.beginFill(0x67665d, 0.55).drawRect(right - 0.25, top, 0.25, y1 - top).endFill();
   g.beginFill(C.white, 0.23).drawRect(left + 0.03, top, 0.17, y1 - top).endFill();
@@ -486,121 +422,180 @@ export function paintPier(x, top, bed) {
   }
   g.lineStyle(0.038, INK, 0.9).beginFill(0xc4ba9e).drawRect(left - 0.06, top, w + 0.12, 0.16).endFill();
   g.lineStyle(0, 0, 0);
+  g.beginFill(0x213a39).drawRect(left - 0.16, top + 0.12, w + 0.32, 0.14).endFill();
+  g.beginFill(0xe4b96c).drawRect(left - 0.11, top + 0.26, w + 0.22, 0.052).endFill();
+  for (const side of [left + 0.11, right - 0.16]) g.beginFill(0x233d40, 0.68).drawRect(side, top + 0.33, 0.06, y1 - top - 0.36).endFill();
+  if (water < bed) {
+    g.beginLinearGradientFill(x, water, x, y1,
+      [{ offset: 0, color: 0x1a6961, alpha: 0.67 }, { offset: 1, color: 0x163d42, alpha: 0.98 }])
+      .drawRect(left - 0.02, water, w + 0.04, y1 - water + 0.04).endFill();
+    g.beginFill(0xfae4ad, 0.83).drawRect(left - 0.27, water, w + 0.54, 0.047)
+      .drawRect(left - 0.61, water + 0.12, 0.93, 0.045).drawRect(right - 0.8, water + 0.19, 1.07, 0.033).endFill();
+  }
+  g.beginFill(0x254244).drawRect(left - 0.18, bed - 0.26, w + 0.36, 0.42).endFill();
+  g.beginFill(0xc2cbab, 0.51).drawRect(left - 0.18, bed - 0.3, w + 0.36, 0.055).endFill();
+  g.lineStyle(0, 0, 0);
   return s;
 }
 
-/** Small painted silhouettes keep hat, sleeves and feet recognizable at game scale. */
-function figure(g, x, y, h, { colour = 0x34495e, hat = true } = {}) {
-  const dark = mixColour(INK, colour, 0.6), light = mixColour(C.white, colour, 0.35);
-  g.lineStyle(0.055, dark, 1).moveTo(x - 0.12, y).lineTo(x - 0.06, y - h * 0.38)
-    .moveTo(x + 0.14, y).lineTo(x + 0.036, y - h * 0.4);
-  g.lineStyle(0.05, INK, 0.8).moveTo(x - 0.17, y).lineTo(x - 0.02, y)
-    .moveTo(x + 0.09, y).lineTo(x + 0.24, y);
-  g.lineStyle(0.025, dark, 0.95);
-  polygon(g, [[x - 0.12, y - h * 0.78], [x + 0.12, y - h * 0.78],
-    [x + 0.17, y - h * 0.46], [x + 0.21, y - h * 0.35],
-    [x - 0.18, y - h * 0.35], [x - 0.14, y - h * 0.48]], colour);
-  g.lineStyle(0.028, light, 0.8).moveTo(x - 0.08, y - h * 0.74).lineTo(x + 0.09, y - h * 0.53)
-    .moveTo(x - 0.14, y - h * 0.52).lineTo(x + 0.14, y - h * 0.52);
-  g.lineStyle(0.075, colour, 0.95).moveTo(x + 0.12, y - h * 0.72).lineTo(x + 0.32, y - h * 0.62)
-    .moveTo(x - 0.12, y - h * 0.71).lineTo(x - 0.28, y - h * 0.58);
+// Marching feet and turning wheels derive their phase from the physical body's position.
+// No independent clock, redraw, timer, or changes to the solver are needed when replaying in slow motion.
+function gait(root) {
+  const legs = [], wheels = [];
+  const joint = (x, y) => {
+    const s = new Sprite();
+    s.x = x; s.y = y;
+    root.addChild(s);
+    return s;
+  };
+  root.advance = (distance) => {
+    const stride = Math.sin(distance * 4.62);
+    for (const limb of legs) {
+      const swing = stride * limb.side;
+      limb.node.rotation = swing * limb.arc;
+      limb.node.y = limb.y + 0.039 * swing * swing;
+    }
+    for (const { node, radius } of wheels) node.rotation = (distance / radius) * (180 / Math.PI);
+  };
+  return {
+    step(x, y, h, side, color, hoof = false) {
+      const node = joint(x, y), g = node.graphics;
+      const width = hoof ? 0.086 : 0.067, knee = hoof ? side * 0.068 : 0.025;
+      polygon(g, [[-width, 0], [width, 0], [width * 0.52 + knee, h * 0.52], [0.028, h], [-0.044, h],
+        [-0.046 + knee, h * 0.58]], color);
+      polygon(g, [[-0.044, h - 0.066], [0.042, h - 0.066], [0.117, h - 0.01], [-0.053, h]], 0x182528);
+      if (!hoof) g.beginFill(0xaaa28a).drawRect(-0.041, h * 0.61, 0.088, h * 0.17).endFill();
+      legs.push({ node, side, arc: hoof ? 18 : 23, y });
+    },
+    wheel(x, y, radius) {
+      const node = joint(x, y), g = node.graphics;
+      g.lineStyle(0.045, INK, 1).beginFill(0x422e23).drawCircle(0, 0, radius).endFill();
+      g.lineStyle(0.038, 0xd0a15a, 1).drawCircle(0, 0, radius * 0.83);
+      g.lineStyle(0.046, 0xb0763f, 1);
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        g.moveTo(0, 0).lineTo(Math.cos(a) * radius * 0.83, Math.sin(a) * radius * 0.83);
+      }
+      g.lineStyle(0.04, INK, 1).beginFill(0xffd080).drawCircle(0, 0, radius * 0.22).endFill();
+      wheels.push({ node, radius });
+    }
+  };
+}
+
+function figure(g, motion, x, y, h, colour = 0x1a5961, hat = true) {
+  motion.step(x - 0.072, y - h * 0.366, h * 0.366, -1, 0x223337);
+  motion.step(x + 0.072, y - h * 0.366, h * 0.366, 1, 0x475152);
+  const waist = y - h * 0.5, head = y - h * 0.86;
+  g.lineStyle(0.026, INK, 0.97);
+  polygon(g, [[x - 0.13, y - h * 0.76], [x + 0.14, y - h * 0.78], [x + 0.11, waist],
+    [x + 0.2, y - h * 0.33], [x - 0.21, y - h * 0.34], [x - 0.14, waist]], colour);
+  g.lineStyle(0.04, 0xffdfa3).moveTo(x - 0.066, y - h * 0.76).lineTo(x + 0.12, waist);
+  g.lineStyle(0.062, 0xe68a34).moveTo(x - 0.14, waist).lineTo(x + 0.14, waist);
+  g.lineStyle(0.105, colour).moveTo(x - 0.08, y - h * 0.67).lineTo(x + 0.06, y - h * 0.53).lineTo(x + 0.27, y - h * 0.62);
   g.lineStyle(0, 0, 0);
-  g.beginFill(0xd9b389).drawCircle(x + 0.04, y - h * 0.865, 0.112)
-    .drawCircle(x + 0.33, y - h * 0.62, 0.045).drawCircle(x - 0.28, y - h * 0.58, 0.045).endFill();
-  g.beginFill(INK).drawCircle(x + 0.1, y - h * 0.875, 0.023).endFill();
+  g.beginFill(0xffbf88).drawCircle(x + 0.04, head, 0.127).drawCircle(x + 0.29, y - h * 0.618, 0.055).endFill();
+  g.beginFill(INK).drawCircle(x + 0.106, head - 0.02, 0.022).drawEllipse(x - 0.101, head - 0.11, 0.098, 0.2).endFill();
   if (hat) {
-    g.lineStyle(0.024, 0x70593a, 0.9);
-    polygon(g, [[x - 0.29, y - h * 0.91], [x, y - h * 1.04], [x + 0.29, y - h * 0.91]], 0xc6a362);
-    g.lineStyle(0.025, 0xe7c17e).moveTo(x - 0.22, y - h * 0.928).lineTo(x + 0.22, y - h * 0.928);
-  } else g.beginFill(INK).drawEllipse(x - 0.075, y - h * 0.96, 0.22, 0.075).endFill();
+    g.lineStyle(0.024, 0x583e28);
+    polygon(g, [[x - 0.32, head - 0.094], [x, head - 0.29], [x + 0.32, head - 0.094]], 0xe2ad56);
+    g.lineStyle(0.032, 0xffecb1).moveTo(x - 0.23, head - 0.132).lineTo(x + 0.23, head - 0.132);
+  } else g.beginFill(INK).drawEllipse(x - 0.09, head - 0.17, 0.27, 0.115).drawCircle(x - 0.015, head - 0.2, 0.069).endFill();
   g.lineStyle(0, 0, 0);
 }
 
-function wheel(g, x, y, r) {
-  g.lineStyle(0.04, INK, 1).beginFill(0x42382e).drawCircle(x, y, r).endFill();
-  g.lineStyle(0.028, 0x9a7850, 0.9).beginFill(0xbe9960).drawCircle(x, y, r * 0.8).endFill();
-  g.lineStyle(0.025, 0x65482d, 0.95);
-  for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4;
-    g.moveTo(x + Math.cos(a) * r * 0.22, y + Math.sin(a) * r * 0.22)
-      .lineTo(x + Math.cos(a) * r * 0.77, y + Math.sin(a) * r * 0.77);
+function beast(g, motion, b, ground, ox) {
+  const h = ox ? 0.91 : 1.11, y = ground - h, color = ox ? 0x67554b : 0x994a25;
+  for (const side of [-1, 1]) {
+    const limb = side * (b - 0.18);
+    motion.step(limb - 0.11, y + 0.19, h - 0.19, side, 0x312e2c, true);
+    motion.step(limb + 0.11, y + 0.19, h - 0.19, -side, color, true);
   }
+  g.lineStyle(0.049, 0x2f2920);
+  g.beginFill(color).drawEllipse(-b - 0.04, y - 0.35, b * 2 + 0.13, 0.66).endFill();
+  g.lineStyle(0.065, 0x342923).moveTo(-b, y - 0.15).curveTo(-b - 0.24, y, -b - 0.34, y + 0.57);
+  const nx = b + 0.24, ny = y - (ox ? 0.19 : 0.66);
   g.lineStyle(0, 0, 0);
-  g.beginFill(0x48362a).drawCircle(x, y, r * 0.23).endFill();
-  g.beginFill(0xb8b0a1).drawCircle(x - r * 0.05, y - r * 0.05, r * 0.09).endFill();
+  polygon(g, [[b - 0.29, y - 0.27], [nx - 0.12, ny - 0.22], [nx + 0.17, ny - 0.14],
+    [nx + 0.4, ny + 0.22], [nx + 0.3, ny + 0.32], [nx + 0.005, ny + 0.15], [b - 0.04, y + 0.21]], color);
+  if (ox) {
+    g.lineStyle(0.071, 0xffda94).moveTo(nx + 0.05, ny - 0.13).curveTo(nx - 0.19, ny - 0.09, nx - 0.28, ny - 0.42);
+    g.lineStyle(0, 0, 0);
+  } else polygon(g, [[b - 0.42, y - 0.29], [nx - 0.12, ny - 0.24], [nx - 0.05, ny - 0.39],
+    [nx, ny - 0.16], [b - 0.14, y - 0.26]], 0x382729);
+  g.beginFill(0x302c29).drawEllipse(nx + 0.21, ny + 0.16, 0.23, 0.16).drawCircle(nx + 0.13, ny - 0.01, 0.04).endFill();
+  g.lineStyle(0.047, 0xd39a52).moveTo(nx + 0.14, ny + 0.09).lineTo(nx + 0.29, ny - 0.03)
+    .moveTo(nx + 0.28, ny + 0.18).curveTo(b, y + 0.18, -b - 0.27, y + 0.02);
+  g.lineStyle(0, 0, 0);
+  g.beginFill(0x882b1b).drawRect(-0.32, y - 0.36, 0.62, 0.44).endFill();
+  g.beginFill(0xf6b951).drawRect(-0.32, y - 0.035, 0.62, 0.055).drawCircle(0, y - 0.19, 0.071).endFill();
 }
 
-/**
- * One part of a cart, drawn in its own frame: x from the rear wheel (−base/2) to the front wheel (+base/2), y = 0 at
- * the wheels' centres, up negative.
- */
+/** In local wheel coordinates, feet rest at +radius. The same drawings are used in the convoy chooser. */
 export function paintPart(part) {
-  const s = new Sprite(),
-    g = s.graphics,
-    b = part.base / 2,
-    r = part.radius,
-    ground = r;
+  const s = new Sprite();
+  s.bodyArt = s.addChild(new Sprite());
+  const g = s.bodyArt.graphics, b = part.base / 2, r = part.radius, motion = gait(s);
+  g.beginFill(0x122026, 0.28).drawEllipse(-b - 0.29, r - 0.046, part.base + 0.56, 0.086).endFill();
   switch (part.look) {
     case 'porter':
-      // A carrying pole over the shoulder, a basket at each end.
-      figure(g, 0, ground, 1.65);
-      g.lineStyle(0.05, 0x6d5330, 1).moveTo(-0.7, ground - 1.25).lineTo(0.7, ground - 1.3);
-      g.lineStyle(0.03, INK, 0.9).beginFill(0xb58f4c, 1).drawRect(-0.85, ground - 0.75, 0.32, 0.32).drawRect(0.53, ground - 0.8, 0.32, 0.32).endFill();
-      g.moveTo(-0.7, ground - 1.25).lineTo(-0.7, ground - 0.75).moveTo(0.7, ground - 1.3).lineTo(0.7, ground - 0.8);
-      g.lineStyle(0, 0, 0);
+      figure(g, motion, 0, r, 1.65);
+      g.lineStyle(0.055, 0x604025).moveTo(-0.71, r - 1.16).curveTo(0, r - 1.48, 0.71, r - 1.16);
+      for (const x of [-0.68, 0.68]) {
+        g.lineStyle(0.024, INK).moveTo(x - 0.2, r - 0.73).lineTo(x, r - 1.18).lineTo(x + 0.2, r - 0.73);
+        polygon(g, [[x - 0.21, r - 0.73], [x + 0.21, r - 0.73], [x + 0.14, r - 0.42], [x - 0.14, r - 0.42]], 0xd49041);
+        g.lineStyle(0.041, 0x774125).moveTo(x - 0.18, r - 0.64).lineTo(x + 0.18, r - 0.64)
+          .moveTo(x - 0.16, r - 0.52).lineTo(x + 0.16, r - 0.52);
+      }
       break;
     case 'barrow':
-      wheel(g, b - 0.1, 0, r);
-      g.lineStyle(0.05, INK, 1).beginFill(0x8b6a3e, 1).drawRect(-b + 0.1, -0.55, part.base - 0.3, 0.32).endFill();
-      g.beginFill(0xd0b47a, 1).drawRect(-b + 0.2, -0.85, part.base - 0.55, 0.32).endFill();
-      g.moveTo(-b + 0.1, -0.4).lineTo(-b - 0.35, -0.6);
-      g.lineStyle(0, 0, 0);
-      figure(g, -b - 0.45, ground, 1.6);
+      motion.wheel(b - 0.1, 0, r);
+      g.lineStyle(0.052, INK).beginFill(0x9d5f34).drawRect(-b + 0.08, -0.55, part.base, 0.32).endFill();
+      g.beginFill(0xe6ad6a).drawRect(-b + 0.19, -0.91, 0.72, 0.36).endFill();
+      g.moveTo(-b + 0.1, -0.4).lineTo(-b - 0.29, -0.69);
+      for (const dx of [0.36, 0.71]) g.moveTo(-b + dx, -0.92).lineTo(-b + dx, -0.28);
+      figure(g, motion, -b - 0.54, r, 1.61, 0x883c30);
       break;
     case 'sedan':
-      figure(g, -b, ground, 1.6, { hat: false, colour: 0x7b2c22 });
-      figure(g, b, ground, 1.6, { hat: false, colour: 0x7b2c22 });
-      g.lineStyle(0.05, 0x5b3d1f, 1).moveTo(-b - 0.2, ground - 1.3).lineTo(b + 0.2, ground - 1.3);
-      g.lineStyle(0.04, INK, 1).beginFill(C.cinnabar, 1).drawRect(-0.6, ground - 2.0, 1.2, 1.0).endFill();
-      g.beginFill(C.gold, 1).moveTo(-0.75, ground - 2.0).lineTo(0, ground - 2.35).lineTo(0.75, ground - 2.0).lineTo(-0.75, ground - 2.0).endFill();
-      g.beginFill(C.gold, 1).drawRect(-0.15, ground - 1.75, 0.3, 0.45).endFill();
+      for (const side of [-1, 1]) figure(g, motion, side * b, r, 1.6, 0x8f2a1d, false);
+      g.lineStyle(0.063, 0x563521).moveTo(-b - 0.2, r - 1.24).lineTo(b + 0.2, r - 1.24);
+      g.lineStyle(0.038, INK).beginFill(0xcc3622).drawRect(-0.56, r - 1.92, 1.12, 1.34).endFill();
+      polygon(g, [[-0.73, r - 1.9], [-0.37, r - 2.05], [0, r - 2.32], [0.37, r - 2.05], [0.73, r - 1.9]], 0x8b271b);
       g.lineStyle(0, 0, 0);
+      g.beginFill(0xffce72).drawRect(-0.68, r - 1.93, 1.36, 0.08).drawRect(-0.57, r - 0.76, 1.14, 0.095)
+        .drawCircle(0, r - 2.31, 0.075).endFill();
+      g.lineStyle(0.039, 0xffce72).beginFill(0x572026).drawRect(-0.29, r - 1.71, 0.58, 0.66).endFill();
+      for (const dx of [-0.14, 0, 0.14]) g.moveTo(dx, r - 1.71).lineTo(dx, r - 1.06);
+      g.moveTo(-0.29, r - 1.35).lineTo(0.29, r - 1.35);
       break;
     case 'horse':
-    case 'ox': {
-      const ox = part.look === 'ox',
-        body = ox ? 0x4a3b2f : 0x8c5a32,
-        h = ox ? 0.85 : 1.0;
-      g.lineStyle(0.07, INK, 1);
-      for (const lx of [-b + 0.1, -b + 0.3, b - 0.3, b - 0.1]) g.moveTo(lx, ground).lineTo(lx, ground - h * 0.55);
-      g.lineStyle(0.04, INK, 1).beginFill(body, 1).drawEllipse(-b - 0.05, ground - h - 0.35, part.base + 0.1, 0.62).endFill();
-      // Neck and head toward the front.
-      g.moveTo(b - 0.2, ground - h - 0.1).lineTo(b + 0.35, ground - h - (ox ? 0.15 : 0.75)).lineTo(b + 0.6, ground - h - (ox ? 0.05 : 0.55)).lineTo(b + 0.15, ground - h + 0.15);
-      g.beginFill(body, 1).drawEllipse(b + 0.25, ground - h - (ox ? 0.25 : 0.85), 0.45, 0.32).endFill();
-      if (ox) g.lineStyle(0.05, 0xe8dcc0, 1).moveTo(b + 0.35, ground - h - 0.35).curveTo(b + 0.6, ground - h - 0.65, b + 0.75, ground - h - 0.45);
-      else g.lineStyle(0.06, INK, 1).moveTo(-b - 0.1, ground - h - 0.15).lineTo(-b - 0.35, ground - h + 0.25);
-      g.lineStyle(0, 0, 0);
-      figure(g, b + 0.9, ground, 1.6);
+    case 'ox':
+      beast(g, motion, b, r, part.look === 'ox');
       break;
-    }
     case 'cart':
     case 'oxcart':
     case 'stonecart':
-      g.lineStyle(0.05, INK, 1).beginFill(0x7a5634, 1).drawRect(-b - 0.2, -r - 0.35, part.base + 0.4, 0.4).endFill();
-      g.moveTo(b + 0.2, -r - 0.15).lineTo(b + 0.75, -r - 0.05);
-      if (part.look === 'stonecart')
-        for (let i = 0; i < 3; i++) g.beginFill(0x9a9a8c, 1).drawRect(-b + i * 0.62, -r - 0.95, 0.56, 0.6).endFill();
-      else if (part.look === 'oxcart') g.beginFill(0xd7bd77, 1).drawEllipse(-b - 0.1, -r - 1.15, part.base + 0.2, 0.85).endFill();
-      else {
-        g.beginFill(0x5b6a74, 1).drawRect(-b, -r - 1.25, part.base, 0.9).endFill();
-        g.beginFill(0x3b3a38, 1).moveTo(-b - 0.2, -r - 1.25).curveTo(0, -r - 1.75, b + 0.2, -r - 1.25).lineTo(-b - 0.2, -r - 1.25).endFill();
+      g.lineStyle(0.05, INK).beginFill(0xa36b36).drawRect(-b - 0.2, -r - 0.33, part.base + 0.4, 0.4).endFill();
+      g.moveTo(b + 0.2, -r - 0.15).lineTo(b + 0.84, -r - 0.05);
+      if (part.look === 'stonecart') {
+        for (let i = 0; i < 3; i++) {
+          const x = -b + i * 0.62;
+          g.lineStyle(0.047, INK).beginFill(0x919e93).drawRect(x, -r - 0.94, 0.58, 0.61).endFill();
+          g.lineStyle(0.047, 0xe1d1a2).moveTo(x + 0.05, -r - 0.89).lineTo(x + 0.53, -r - 0.89);
+        }
+      } else if (part.look === 'oxcart') {
+        g.beginFill(0xd7ac61).drawEllipse(-b - 0.1, -r - 1.15, part.base + 0.2, 0.85).endFill();
+        g.lineStyle(0.036, 0x7a4526);
+        for (const dx of [-0.48, 0, 0.48]) g.moveTo(dx * 0.72, -r - 1.12).lineTo(dx, -r - 0.23);
+      } else {
+        g.beginFill(0x285961).drawRect(-b, -r - 1.25, part.base, 0.9).endFill();
+        g.beginFill(0x3b3a38).moveTo(-b - 0.2, -r - 1.25).curveTo(0, -r - 1.75, b + 0.2, -r - 1.25).lineTo(-b - 0.2, -r - 1.25).endFill();
+        g.lineStyle(0.034, 0xffcb78);
+        for (const dx of [-0.54, -0.27, 0, 0.27, 0.54]) g.moveTo(dx, -r - 1.18).lineTo(dx, -r - 0.52);
       }
-      g.lineStyle(0, 0, 0);
-      wheel(g, 0, 0, r);
+      motion.wheel(0, 0, r);
       break;
-    default:
-      g.beginFill(C.inkSoft, 1).drawRect(-b, -1, part.base, 1).endFill();
   }
+  g.lineStyle(0, 0, 0);
   return s;
 }
 
@@ -623,14 +618,19 @@ export function paintBoat() {
   g.lineStyle(0, 0, 0);
   polygon(g, [[-1.21, 0.12], [1.21, 0.12], [0.8, 0.43], [-0.8, 0.43]], 0x543827);
   g.lineStyle(0.025, 0xd4b176, 0.76).moveTo(-1.23, 0.11).lineTo(1.23, 0.11);
-  g.lineStyle(0.04, INK, 0.94).moveTo(0, 0).lineTo(0, -2.6);
-  g.beginFill(0xd2b378, 0.95).moveTo(0.05, -2.5).curveTo(0.68, -2.51, 1.0, -2.2)
+  g.beginFill(0x174f53, 0.52).drawEllipse(-1.21, 0.39, 2.58, 0.27).endFill();
+  g.beginFill(0xffdf95, 0.84).drawRect(-1.43, 0.42, 1.74, 0.045).drawRect(0.58, 0.37, 0.67, 0.036).endFill();
+  g.lineStyle(0.06, INK, 0.94).moveTo(0, 0).lineTo(0, -2.6);
+  g.lineStyle(0, 0, 0);
+  polygon(g, [[0, -2.62], [-0.3, -2.7], [-0.74, -2.59], [-0.4, -2.49], [0, -2.37]], 0xc8492b);
+  g.lineStyle(0.04, INK, 0.94);
+  g.beginFill(0xd97e43, 0.96).moveTo(0.05, -2.5).curveTo(0.68, -2.51, 1.0, -2.2)
     .lineTo(0.9, -0.5).curveTo(0.55, -0.45, 0.05, -0.6).lineTo(0.05, -2.5).endFill();
   g.lineStyle(0, 0, 0);
   polygon(g, [[0.72, -2.32], [0.97, -2.2], [0.9, -0.5], [0.69, -0.51]], 0xb18e5e, 0.72);
-  g.lineStyle(0.024, 0x785737, 0.82);
+  g.lineStyle(0.027, 0xffe4a9, 0.93);
   for (let y = -2.2; y < -0.6; y += 0.35) g.moveTo(0.05, y).curveTo(0.5, y + 0.095, 0.94, y + 0.08);
-  g.moveTo(0, -2.6).lineTo(-1.08, -0.04).moveTo(0.92, -0.49).lineTo(1.13, -0.03);
+  g.lineStyle(0.023, INK, 0.8).moveTo(0, -2.6).lineTo(-1.08, -0.04).moveTo(0.92, -0.49).lineTo(1.13, -0.03);
   g.lineStyle(0, 0, 0);
   return s;
 }

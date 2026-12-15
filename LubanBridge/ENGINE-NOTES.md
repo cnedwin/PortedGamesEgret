@@ -52,3 +52,21 @@ The faults found in the new Egret engine (commit `a7be833`) while making this ga
 - 状态：候选版本 WebKit 触屏路线实测通过；未在物理 iPhone 上验证。 · Candidate WebKit touch route tested; no physical iPhone verification.
 
 - 公网后续复现：初始标题文字已经出现，而异步封面仍停留程序景色；一次人工 invalidate 恢复完整美术。在 `src/view/art.mjs` 的原生纹理实际挂入节点后再安排一次刷新，移除对象时取消；真实公网资产候选正确显示原插画。 · Public repetition found stale decorative art despite visible title text. Invalidate once more only after the image has attached; cancel on disposal.
+
+### 7. 微信导出时的临时目录别名 · Linked staging directory during WeChat export — 已在游戏侧绕过 / worked around
+<!-- engine-note: {"id":"LubanBridge#7","status":"worked-around","topic":"wechat-frame-registry-path","files":["tools/wechat.mjs"]} -->
+
+- 在 macOS 能复现这一现象。使用指向 `/private/var` 的 `/var` 临时目录打包。微信小游戏替身中标题按钮可以响应，但首帧抛出 `WEBGL2_FRAME_PROFILE_UNSUPPORTED`，画布保持 300×150，游戏时钟停在零。仅把同一临时目录换成物理路径，画布即为 3116×1440，时钟开始推进。
+- 打包器按 import map 解析 `#egret-textured-frame-state`，引擎核心按相对路径加载同一模块。路径别名会让两边各持一个 WeakMap，渲染器无法确认帧的归属。
+- 本作用 `realpathSync(tmpdir())` 建暂存目录，无论导出成功与否都在 `finally` 清理。
+- 建议导出器统一入口与映射目标的物理路径，用带符号链接的临时目录测试首帧和时钟。
+- On macOS a linked temporary path caused two copies of the engine’s frame registry to be bundled. A canonical staging directory restored frame ownership. The exporter can prevent this by canonicalizing both the entry and mapped module paths.
+
+### 8. 微信静态画面被底色覆盖 · WeChat backdrop overwrites idle frames — 已在游戏侧绕过 / worked around
+<!-- engine-note: {"id":"LubanBridge#8","status":"worked-around","topic":"wechat-idle-backdrop","files":["src/main.mjs"]} -->
+
+- 在 844×390 微信小游戏替身中打开标题，等待 400 毫秒以上后截图可以观察到黑屏现象。即使试通能取到三枚印记，静止画面也可能全黑。持续刷新可显示原画，停止刷新后又黑屏。
+- `tools/wechat/adapter.js` 的 `drawBackdrop` 调用了自身包装过的 `gl.drawArrays`，把背景合成再次计入 `screenDrawn`，下一帧又重绘背景。
+- 本作舞台完全不透明，因此仅在微信端清掉虚拟容器底色，保留按需渲染。独立对照中，适配器在 `withBackdrop` 保存原始方法、在 `drawBackdrop` 使用 `native.drawArrays.call(gl, gl.TRIANGLE_STRIP, 0, 4)` 也能保留静止画面。
+- 建议增加标题、选关和结算的静帧像素回归。
+- The backdrop marked its own draw as new game content. Clearing the redundant background of the virtual holder keeps this opaque game on demand. Calling the original draw method in the adapter also worked in an isolated experiment. The checks used the WeChat stand-in, without a physical WeChat client.

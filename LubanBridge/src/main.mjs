@@ -16,6 +16,8 @@ import { GRID, lengthOf } from './sim/design.mjs';
 import { LEVELS, levelById } from './sim/levels.mjs';
 import * as rules from './sim/run.mjs';
 import { say } from './words.mjs';
+import { convoyOf } from './sim/workshop.mjs';
+import { convoyCard } from './view/convoy.mjs';
 import { buildScreen } from './view/build.mjs';
 import { createFocus, createKit } from './view/kit.mjs';
 import { lay, paintMember } from './view/paint.mjs';
@@ -55,7 +57,7 @@ const app = {
       app.game?.toast?.(app.say('saveRefused'));
     }
   },
-  sandboxVehicles: () => levelById('sandbox').vehicles
+  sandboxVehicles: () => convoyOf(store.data)
 };
 if (params.get('tips') === '0') for (const id of ['1-1', '2-1', '3-1', '4-1', '5-1']) app.tipSeen.add(id);
 if (problems.some((k) => k !== 'write-failed')) app.notice = say(app.lang(), 'saveReset');
@@ -82,7 +84,7 @@ const egret = { app, store, rules, levelById, ready: false, screen: null, overla
 window.egretGame = egret;
 if (host && typeof GameGlobal === 'object') GameGlobal.egretGame = egret;
 
-app.go = async (name, arg) => {
+app.go = async (name, arg, resume) => {
   if (busy) return;
   busy = true;
   egret.busy = true;
@@ -95,10 +97,17 @@ app.go = async (name, arg) => {
     if (screenLayer) app.kit.drop(screenLayer);
     screenLayer = new Sprite();
     app.game.ui.addChildAt(screenLayer, 0);
-    screen = name === 'build' ? await buildScreen(app, screenLayer, arg) : name === 'levels' ? levelsScreen(app, screenLayer) : titleScreen(app, screenLayer);
+    screen = name === 'build' ? await buildScreen(app, screenLayer, arg, resume) : name === 'levels' ? levelsScreen(app, screenLayer) : titleScreen(app, screenLayer);
     screen.name ??= name;
     screen.arg = arg;
-    if (!over && !ask) focus.set(screen.focus ?? [], false, screen.focusStart ?? 0);
+    if (resume && !over) {
+      const kind = resume.overlay;
+      if (kind === 'menu') app.pauseMenu(screen);
+      if (kind === 'tip') app.showTip(screen, screen.level);
+      if (kind === 'settings' || kind === 'help') app.overlay(kind);
+      if (kind === 'convoy') app.editConvoy(screen.updateFleet, resume.draft);
+    }
+    if (!over && !ask) restoreFocus();
     app.sound.scene?.(name);
     app.sound.music(app.settings().music);
   } catch (cause) {
@@ -115,6 +124,7 @@ app.go = async (name, arg) => {
 };
 
 function openOverlay(kind, make) {
+  screen?.suspend?.();
   closeOverlay();
   overLayer = new Sprite();
   app.game.ui.addChild(overLayer);
@@ -143,12 +153,15 @@ function closeAsk() {
   askLayer = null;
 }
 function restoreFocus() {
+  // The first Enter after a tip must reach the drawing cursor, not the toolbar.
+  if (!over && screen?.name === 'build') app.game.focusVisible = false;
   const items = over?.focus ?? screen?.focus ?? [];
   focus.set(items, false, over ? 0 : screen?.focusStart ?? 0);
   present();
 }
 app.overlayOpen = () => !!(over || ask);
 app.overlay = (kind) => openOverlay(kind, (layer, close) => (kind === 'settings' ? settingsOverlay(app, layer, close) : helpOverlay(app, layer, close)));
+app.editConvoy = (accept, draft) => openOverlay('convoy', (layer, close) => convoyCard(app, layer, close, accept, draft));
 app.pauseMenu = (s) => openOverlay('menu', (layer, close) => pauseMenu(app, layer, close, { levelId: s?.level?.id }));
 app.showTip = (s, level) => openOverlay('tip', (layer, close) => tipCard(app, layer, level, close));
 app.showResult = (s, info) =>
@@ -168,6 +181,7 @@ app.showResult = (s, info) =>
   );
 const nextOf = (id) => LEVELS[LEVELS.findIndex((l) => l.id === id) + 1]?.id ?? id;
 app.confirm = (question, yes) => {
+  screen?.suspend?.();
   closeAsk();
   askLayer = new Sprite();
   app.game.ui.addChild(askLayer);
@@ -200,6 +214,7 @@ app.resetProgress = () => {
     d.progress = fresh.progress;
     d.designs = fresh.designs;
     d.sandbox = null;
+    delete d.convoy;
   });
   void app.go('title');
 };
@@ -261,8 +276,12 @@ function handleKeys(g) {
       g.focusVisible = true;
       focus.activate();
     }
-  } else if (g.focusVisible && k.pressed('enter') && focus.current()) focus.activate();
+  } else if (g.focusVisible && k.pressed('enter') && focus.current()) {
+    focus.activate();
+    return true;
+  }
   if (g.pointer.pressed && g.focusVisible) g.focusVisible = false;
+  return !building;
 }
 
 /** The page's language and title follow the game's. */
@@ -331,12 +350,23 @@ await play({
   semantics,
   async setup(game) {
     app.game = game;
+    // The WeChat adapter's virtual holder can re-submit its own backdrop over a retained frame.
+    // Our opaque stage already covers that surface. Keep Play on demand and omit the redundant pass.
+    if (miniGame && game.canvas?.parentElement?.style) game.canvas.parentElement.style.background = '';
     egret.game = game;
     game.reducedMotion = app.settings().reducedMotion || game.reducedMotion;
     showLanguage(app.lang());
     project(game);
     app.sound = createSound(game.engine.createScope(), { sound: app.settings().sound, music: app.settings().music });
-    app.kit = createKit(game, app.sound, { semantics, focused: (sprite) => game.focusVisible && focus?.current()?.sprite === sprite });
+    app.kit = createKit(game, app.sound, {
+      semantics,
+      focused: (sprite) => game.focusVisible && focus?.current()?.sprite === sprite,
+      interactive(sprite) {
+        const top = askLayer ?? overLayer ?? screenLayer;
+        for (let n = sprite; n; n = n.parent) if (n === top) return true;
+        return false;
+      }
+    });
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => app.sound.setHidden(document.visibilityState === 'hidden'));
     host?.onHide?.(() => app.sound.setHidden(true));
     host?.onShow?.(() => app.sound.setHidden(false));
@@ -359,8 +389,8 @@ await play({
   },
   update(dt, game) {
     if (!focus) return;
-    handleKeys(game);
-    screen?.update?.(dt);
+    const handled = handleKeys(game);
+    if (!app.overlayOpen() && (!handled || screen?.name !== 'build')) screen?.update?.(dt);
     focus.redraw();
   },
   arrange(game) {
@@ -368,6 +398,14 @@ await play({
     if (shape === lastShape) return;
     lastShape = shape;
     project(game);
-    if (egret.ready && screen) void app.go(screen.name, screen.arg);
+    if (egret.ready && screen && !busy) {
+      // Rebuild only the display. A confirmation is safely cancelled on resize.
+      const resume = screen.takeLayout?.();
+      if (resume) {
+        resume.overlay = over?.kind;
+        resume.draft = over?.draft;
+      }
+      void app.go(screen.name, screen.arg, resume);
+    }
   }
 });
