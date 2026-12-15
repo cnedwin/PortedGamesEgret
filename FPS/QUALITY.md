@@ -169,7 +169,7 @@ Windows Playwright WebKit 26.6 with an iPhone 15 Pro profile (portrait, 393 × 6
 
 ### Matched hardware evidence / 同机位真机证据
 
-[树木前后对照](test/evidence/tripo-trees-before-after.jpg) · [室内和道路前后对照](test/evidence/tripo-environment-before-after.jpg) · [性能与版本校验记录](test/evidence/tripo-scene-receipt.json)。PC uses Windows Edge RTX 5090 Laptop native WebGL2 D3D11, 1400×900, medium quality, seed 7. Fold7 uses Galaxy Z Fold7 native Adreno 830 Android Chrome, 873×325 landscape, same settings. All before/after art positions were inspected. Art screenshots use a paused, isolated diagnostic camera, not natural playthrough or performance evidence; normal input and cadence were measured separately. / 所有美术截图与正常操作、帧率采样分开；物理屏幕实测与 PC 视口模拟分开。
+[树木前后对照](https://github.com/cnedwin/PortedGamesEgret/blob/a9d8945c06cdc9ea529c40d875b80b0686599098/FPS/test/evidence/tripo-trees-before-after.jpg) · [室内和道路前后对照](https://github.com/cnedwin/PortedGamesEgret/blob/a9d8945c06cdc9ea529c40d875b80b0686599098/FPS/test/evidence/tripo-environment-before-after.jpg) · [性能与版本校验记录](test/evidence/tripo-scene-receipt.json)。PC uses Windows Edge RTX 5090 Laptop native WebGL2 D3D11, 1400×900, medium quality, seed 7. Fold7 uses Galaxy Z Fold7 native Adreno 830 Android Chrome, 873×325 landscape, same settings. All before/after art positions were inspected. Art screenshots use a paused, isolated diagnostic camera, not natural playthrough or performance evidence; normal input and cadence were measured separately. / 所有美术截图与正常操作、帧率采样分开；物理屏幕实测与 PC 视口模拟分开。
 
 | Normal 7-second initial-area window / 正常开局 | Before / 旧版 | Final / 新版 |
 | --- | ---: | ---: |
