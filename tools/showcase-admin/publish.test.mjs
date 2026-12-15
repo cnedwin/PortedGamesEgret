@@ -5,10 +5,11 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, unlink } from 'node:fs/promise
 import { join, resolve, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createPublisher } from './publish.mjs';
+import { catalogBytes, readmeBytes, readmeFrame } from './showcase-fixture.mjs';
 
 const CATALOG = 'showcase/games.js';
-const INITIAL = Buffer.from('export const GAMES = ["initial"];\n');
-const CHANGED = Buffer.from('export const GAMES = ["edited"];\n');
+const INITIAL = catalogBytes('Initial summary.');
+const CHANGED = catalogBytes('Edited summary.');
 
 function git(cwd, ...args) {
   return new Promise((resolveResult, reject) => {
@@ -46,6 +47,7 @@ async function fixture(t) {
   await git(writer, 'config', 'user.email', 'showcase-tests@example.invalid');
   await git(writer, 'config', 'core.autocrlf', 'false');
   await put(writer, CATALOG, INITIAL);
+  await put(writer, 'README.md', readmeBytes(INITIAL));
   await put(writer, 'OtherGame/notes.txt', 'original other game\n');
   await git(writer, 'add', '.');
   await git(writer, 'commit', '-m', 'Local fixture');
@@ -100,6 +102,7 @@ test('publish is a fast-forward isolated from a dirty linked worktree, its HEAD,
   assert.equal((await git(f.linked, 'show', '-s', '--format=%an|%ae', result.commit)).toString().trim(),
     'Showcase local tests|showcase-tests@example.invalid');
   assert.deepEqual(await f.publisher.read(result.commit, CATALOG), CHANGED);
+  assert.deepEqual(await git(f.linked, 'show', result.commit + ':README.md'), readmeBytes(CHANGED));
   assert.deepEqual(await f.publisher.read(result.commit, 'showcase/media/test-case/cover.webp'), media);
   assert.deepEqual(await readFile(indexFile), beforeIndex);
   assert.deepEqual(await git(f.linked, 'status', '--porcelain=v1', '-z'), beforeStatus);
@@ -116,6 +119,28 @@ test('latest upstream changes to another project survive the independent showcas
   assert.equal((await git(f.linked, 'show', `${result.commit}:OtherGame/notes.txt`)).toString(), 'new unrelated game content\n');
 });
 
+test('publication derives the README from current main and keeps independent README edits', async t => {
+  const f = await fixture(t);
+  const frame = readmeFrame.replace('Keep this section.', 'New instruction from main.');
+  const upstream = await updateUpstream(f, 'README.md', readmeBytes(INITIAL, frame));
+  const first = await f.publisher.publish({ base: f.base, files: new Map([[CATALOG, CHANGED]]) });
+  assert.equal((await git(f.linked, 'rev-parse', first.commit + '^')).toString().trim(), upstream);
+  assert.deepEqual(await git(f.linked, 'show', first.commit + ':README.md'), readmeBytes(CHANGED, frame));
+});
+
+test('an image-only publish includes a newly registered game from main without rewriting the catalog', async t => {
+  const f = await fixture(t);
+  const newCatalog = catalogBytes('Initial summary.', { extra: true });
+  const added = await updateUpstream(f, CATALOG, newCatalog);
+  const media = 'showcase/media/test-case/cover.webp';
+  const result = await f.publisher.publish({ base: f.base, files: new Map([[media, Buffer.from('cover bytes')]]) });
+  assert.equal((await git(f.linked, 'rev-parse', result.commit + '^')).toString().trim(), added);
+  assert.deepEqual(await f.publisher.read(result.commit, CATALOG), newCatalog);
+  assert.deepEqual(await git(f.linked, 'show', result.commit + ':README.md'), readmeBytes(newCatalog));
+  const paths = (await git(f.linked, 'diff-tree', '--no-commit-id', '--name-only', '-r', result.commit)).toString().trim().split(/\r?\n/);
+  assert.deepEqual(paths.sort(), ['README.md', media]);
+});
+
 test('same edited path conflicts are explained and never overwrite upstream', async t => {
   const f = await fixture(t);
   const upstream = await updateUpstream(f, CATALOG, 'export const GAMES = ["someone else"];\n');
@@ -129,7 +154,7 @@ test('same edited path conflicts are explained and never overwrite upstream', as
 
 test('only approved paths and buffers can publish, and the real default refuses local/unexpected remotes', async t => {
   const f = await fixture(t);
-  for (const path of ['index.html', 'showcase/media/../cover.webp', 'showcase/media/Test/cover.webp',
+  for (const path of ['README.md', 'index.html', 'showcase/media/../cover.webp', 'showcase/media/Test/cover.webp',
     'showcase/media/good/detail-3.webp', 'showcase/media/good/nested/cover.webp', '-evil', 'showcase/media/good/cover.webp\0']) {
     await assert.rejects(f.publisher.publish({ base: f.base, files: new Map([[path, CHANGED]]) }), error => error.code === 'INVALID_PATH');
   }

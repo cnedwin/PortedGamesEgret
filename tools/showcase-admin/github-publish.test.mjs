@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { createGitHubPublisher } from './github-publish.mjs';
+import { catalogBytes, readmeBytes, readmeFrame } from './showcase-fixture.mjs';
 
 const REPO = 'cnedwin/PortedGamesEgret';
 const API = `https://api.github.com/repos/${REPO}`;
@@ -22,7 +23,8 @@ function fixture() {
     const hash = sha(JSON.stringify([...files].sort())); trees.set(hash, files); return hash;
   };
   const firstTree = saveTree(new Map([
-    [CATALOG, store('export const GAMES = ["原始展示"];\n')],
+    [CATALOG, store(catalogBytes('Original showcase.'))],
+    ['README.md', store(readmeBytes(catalogBytes('Original showcase.')))],
     ['OtherGame/code.mjs', store('old other game\n')]
   ]));
   commits.set(BASE, { sha: BASE, message: 'Fixture base', tree: { sha: firstTree }, parents: [] });
@@ -128,19 +130,26 @@ test('public sync and immutable binary reads use only fixed hosts and validated 
 });
 
 test('publication preserves concurrent other-game changes and sends exact bilingual and binary blobs only to a PR branch', async () => {
-  const f = fixture(), upstream = f.upstream(new Map([['OtherGame/code.mjs', Buffer.from('new game logic\n')]]));
-  const text = Buffer.from('export const GAMES = ["中文", "English"];\n'), image = Buffer.from([0, 1, 255, 0, 13, 10]);
+  const f = fixture();
+  const frame = readmeFrame.replace('Keep this section.', 'Keep this section and the new documentation.');
+  const upstream = f.upstream(new Map([
+    ['OtherGame/code.mjs', Buffer.from('new game logic\n')],
+    ['README.md', readmeBytes(catalogBytes('Original showcase.'), frame)]
+  ]));
+  const text = catalogBytes('New overview.');
+  const image = Buffer.from([0, 1, 255, 0, 13, 10]);
   const result = await f.publisher.publish(f.request(new Map([[CATALOG, text], ['showcase/media/safe-id/cover.webp', image]])));
   assert.equal(result.pending, true);
   assert.equal(f.main(), upstream);
   assert.deepEqual(f.file(result.commit, CATALOG), text);
+  assert.deepEqual(f.file(result.commit, 'README.md'), readmeBytes(text, frame));
   assert.deepEqual(f.file(result.commit, 'showcase/media/safe-id/cover.webp'), image);
   assert.deepEqual(f.file(result.commit, 'OtherGame/code.mjs'), Buffer.from('new game logic\n'));
   assert.equal(f.commits.get(result.commit).parents[0].sha, upstream);
   assert.equal(f.pulls.length, 1);
   assert.match(result.url, /^https:\/\/github\.com\/cnedwin\/PortedGamesEgret\/pull\/1$/);
   assert(f.calls.filter(call => call.method === 'POST' && call.url.endsWith('/git/trees')).every(call =>
-    call.body.tree.every(entry => entry.path === CATALOG || entry.path === 'showcase/media/safe-id/cover.webp')));
+    call.body.tree.every(entry => [CATALOG, 'README.md', 'showcase/media/safe-id/cover.webp'].includes(entry.path))));
   assert.equal(f.calls.some(call => call.method === 'PATCH' || call.method === 'DELETE'), false);
 });
 
@@ -155,19 +164,19 @@ test('same-path edits and non-ancestor bases stop before any repository write', 
 });
 
 test('submission retries and parallel identical submissions reuse one commit-bound branch and one review', async () => {
-  const f = fixture(), request = f.request(new Map([[CATALOG, Buffer.from('retry safe\n')]]));
+  const f = fixture(), request = f.request(new Map([[CATALOG, catalogBytes('retry safe')]]));
   const [a, b] = await Promise.all([f.publisher.publish(request), f.publisher.publish(request)]);
   assert.deepEqual(a, b);
   assert.deepEqual(await f.publisher.publish(request), a);
   assert.equal(f.pulls.length, 1);
   assert.equal([...f.refs.keys()].filter(key => key.startsWith('showcase-admin/')).length, 1);
-  await assert.rejects(f.publisher.publish({ ...request, files: new Map([[CATALOG, Buffer.from('changed after submitting\n')]]) }), error => error.code === 'CONFLICT');
+  await assert.rejects(f.publisher.publish({ ...request, files: new Map([[CATALOG, catalogBytes('changed after submitting')]]) }), error => error.code === 'CONFLICT');
   assert.equal(f.main(), BASE);
 });
 
 test('two independent brokers racing the same submission recover GitHub ref/PR uniqueness without force updates', async () => {
   const f = fixture(), other = createGitHubPublisher({ fetchImpl: f.fetchImpl });
-  const request = f.request(new Map([[CATALOG, Buffer.from('two server instances\n')]]));
+  const request = f.request(new Map([[CATALOG, catalogBytes('two server instances')]]));
   const [a, b] = await Promise.all([f.publisher.publish(request), other.publish(request)]);
   assert.deepEqual(a, b);
   assert.equal(f.pulls.length, 1);
@@ -178,7 +187,9 @@ test('two independent brokers racing the same submission recover GitHub ref/PR u
 test('input, revoked permissions, actor mismatch and network failures produce safe actionable errors', async () => {
   const f = fixture(), valid = f.request(new Map([[CATALOG, Buffer.from('x')]]));
   await assert.rejects(f.publisher.publish({ ...valid, submissionId: '../bad' }), error => error.code === 'INVALID_SUBMISSION');
-  await assert.rejects(f.publisher.publish({ ...valid, files: new Map([['.github/workflows/deploy.yml', Buffer.from('x')]]) }), error => error.code === 'INVALID_PATH');
+  for (const path of ['.github/workflows/deploy.yml', 'README.md']) {
+    await assert.rejects(f.publisher.publish({ ...valid, files: new Map([[path, Buffer.from('x')]]) }), error => error.code === 'INVALID_PATH');
+  }
   await assert.rejects(f.publisher.publish({ ...valid, actor: { id: 99, login: 'other' } }), error => error.code === 'ACTOR_MISMATCH');
   f.override = ({ url }) => url.pathname === '/user' ? json({ message: TOKEN }, 401) : null;
   await assert.rejects(f.publisher.publish(valid), error => error.code === 'AUTH_REVOKED' && !JSON.stringify(error).includes(TOKEN) && !error.message.includes(TOKEN));
@@ -189,7 +200,7 @@ test('input, revoked permissions, actor mismatch and network failures produce sa
 });
 
 test('review status is read-only, validates the fixed repository and rejects a changed head', async () => {
-  const f = fixture(), result = await f.publisher.publish(f.request(new Map([[CATALOG, Buffer.from('review\n')]])));
+  const f = fixture(), result = await f.publisher.publish(f.request(new Map([[CATALOG, catalogBytes('review')]])));
   const query = { ...result, accessToken: TOKEN };
   const count = f.calls.length;
   assert.equal(await f.publisher.reviewStatus(query), 'open');
@@ -205,7 +216,7 @@ test('review status is read-only, validates the fixed repository and rejects a c
 
 test('lost branch and PR responses recover their confirmed objects without duplicate reviews', async () => {
   for (const stage of ['branch', 'review']) {
-    const f = fixture(), request = f.request(new Map([[CATALOG, Buffer.from('lost response\n')]]));
+    const f = fixture(), request = f.request(new Map([[CATALOG, catalogBytes('lost response')]]));
     let held = false;
     f.override = ({ url, method, body }) => {
       if (method !== 'POST' || held) return null;
@@ -232,7 +243,7 @@ test('lost branch and PR responses recover their confirmed objects without dupli
 });
 
 test('a review commit with an extra non-showcase path cannot be reused even if its message and submitted files match', async () => {
-  const f = fixture(), request = f.request(new Map([[CATALOG, Buffer.from('same submitted content\n')]]));
+  const f = fixture(), request = f.request(new Map([[CATALOG, catalogBytes('same submitted content')]]));
   const result = await f.publisher.publish(request);
   const original = f.commits.get(result.commit), files = new Map(f.trees.get(original.tree.sha));
   const badBytes = Buffer.from('unexpected project rewrite\n'), badBlob = blobHash(badBytes);

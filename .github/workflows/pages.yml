@@ -8,6 +8,11 @@ on:
       - '.github/workflows/pages.yml'
       - 'tools/pages-*.mjs'
       - 'tools/engine-files*.mjs'
+      - 'tools/check-showcase.mjs'
+      - 'tools/update-showcase-readme.mjs'
+      - 'tools/showcase-admin/**'
+      - 'showcase/games.js'
+      - 'README.md'
       - 'shared/egret/**'
       - '*/engine-files.json'
   workflow_dispatch:
@@ -39,7 +44,7 @@ jobs:
         with:
           node-version: '24'
       - name: Check publish tools
-        run: node --test tools/pages-*.test.mjs tools/engine-files.test.mjs
+        run: node --test tools/pages-*.test.mjs tools/engine-files.test.mjs tools/showcase-admin/*.test.mjs
       - name: Prepare committed site and version record
         id: stage
         env:

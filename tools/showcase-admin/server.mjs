@@ -167,6 +167,7 @@ export async function createAdmin({ publisher, account, dataDir, online }) {
   let draft;
   try { draft = JSON.parse(await readFile(draftFile, 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const savedDraft = Boolean(draft);
   const base = draft ? draft.base : await publisher.sync();
   let catalog = await readBase(base);
   if (draft) {
@@ -175,6 +176,18 @@ export async function createAdmin({ publisher, account, dataDir, online }) {
     draft = { base, revision: draft.revision, ...gameChanges(catalog.games, { summaries: {}, uploads: [] }, draft),
       ...(review ? { review } : {}) };
   } else draft = emptyDraft(base, catalog.games);
+
+  // A saved clean state can predate newly registered games. Keep edited drafts on their original base.
+  if (savedDraft && !draft.review && !dirty()) {
+    const latest = await publisher.sync().catch(error => {
+      if (error.retryable) return base;
+      throw error;
+    });
+    if (latest !== base) {
+      catalog = await readBase(latest);
+      draft = emptyDraft(latest, catalog.games);
+    }
+  }
 
   const sessions = new Map();
   let attempts = [], queue = Promise.resolve();
@@ -362,6 +375,9 @@ export async function createAdmin({ publisher, account, dataDir, online }) {
       }
       if (['CONFLICT', 'NOT_FAST_FORWARD', 'INVALID_BASE'].includes(error.code)) {
         return response(res, 409, { error: '展示站有新的改动，草稿已保留。请先核对线上变更，再同步主干或重试。' });
+      }
+      if (error.code === 'README_BLOCK') {
+        return response(res, 409, { error: 'GitHub 首页缺少游戏清单区块，草稿已保留。恢复 README 的自动生成标记后可重试。' });
       }
       if (error.code === 'PUSH_FAILED') {
         return response(res, 502, { error: 'GitHub 接收失败，草稿已保留。请检查网络和仓库写入权限，再重试。' });

@@ -115,10 +115,10 @@ function syncSessionView() {
   const actor = github && typeof state.actor?.login === 'string' ? state.actor.login : '';
   message(byId('actor'), actor ? 'GitHub · @' + actor : '');
   byId('publish').textContent = github ? '提交审核' : '发布更新';
-  byId('publish-title').textContent = github ? '提交公开站更新审核' : '发布到公开展示站';
+  byId('publish-title').textContent = github ? '提交展示库更新审核' : '发布展示站和 GitHub 首页';
   byId('publish-description').textContent = github
-    ? '已保存的草稿将生成 GitHub Pull Request。审核合并到主干并完成部署后，公开站才会显示这批改动。'
-    : '已保存的草稿将提交到主干，并触发 GitHub Pages 更新。发布完成后，公开站仍需等待部署。';
+    ? '草稿和自动生成的 GitHub 首页清单将一起提交审核。合并后，GitHub Pages 会更新展示站。'
+    : '草稿和自动生成的 GitHub 首页清单将一起提交。GitHub 首页先更新，公开展示站会在 GitHub Pages 部署后更新。';
   byId('confirm-publish').textContent = github ? '确认提交审核' : '确认发布';
   const review = github ? state.review : null;
   const link = byId('review-link');

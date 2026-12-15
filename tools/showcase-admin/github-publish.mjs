@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { CATALOG_PATH, README_PATH, deriveShowcaseReadme } from './showcase-readme.mjs';
 
 const REPO = 'cnedwin/PortedGamesEgret';
 const API = `https://api.github.com/repos/${REPO}`;
@@ -14,7 +15,7 @@ function revision(value) {
 }
 
 function allowedPath(value) {
-  if (typeof value !== 'string' || (value !== 'showcase/games.js' && !MEDIA.test(value))) {
+  if (typeof value !== 'string' || (value !== CATALOG_PATH && !MEDIA.test(value))) {
     throw fail('INVALID_PATH', 'Only the showcase catalog and approved WebP paths are allowed.');
   }
   return value;
@@ -85,11 +86,21 @@ export function createGitHubPublisher({ fetchImpl = fetch } = {}) {
 
   async function read(commit, path) {
     revision(commit); allowedPath(path);
-    return response(RAW + commit + '/' + path, { raw: true });
+    return readFileAt(commit, path);
+  }
+
+  const readFileAt = (commit, path) => response(RAW + revision(commit) + '/' + path, { raw: true });
+
+  async function publicationEntries(entries, parent) {
+    const files = new Map(entries.map(({ path, bytes }) => [path, bytes]));
+    const outgoing = await deriveShowcaseReadme(files, path => readFileAt(parent, path));
+    if (outgoing === files) return entries;
+    const bytes = outgoing.get(README_PATH);
+    return [...entries, { path: README_PATH, bytes, hash: blobHash(bytes) }];
   }
 
   async function optionalRead(commit, path) {
-    try { return await read(commit, path); }
+    try { return await readFileAt(commit, path); }
     catch (error) { if (error.code === 'NOT_FOUND') return null; throw error; }
   }
 
@@ -124,7 +135,7 @@ export function createGitHubPublisher({ fetchImpl = fetch } = {}) {
     return data;
   }
 
-  async function verifyExisting(commit, expectedMessage, entries, latest, accessToken) {
+  async function verifyExisting(commit, expectedMessage, edits, latest, accessToken) {
     revision(commit);
     const existing = await commitData(commit, accessToken);
     if (existing.message?.trimEnd() !== expectedMessage.trimEnd() || existing.parents?.length !== 1) {
@@ -132,6 +143,7 @@ export function createGitHubPublisher({ fetchImpl = fetch } = {}) {
     }
     const parent = revision(existing.parents[0].sha);
     await requireAncestor(parent, latest, accessToken);
+    const entries = await publicationEntries(edits, parent);
     for (const { path, bytes } of entries) {
       const current = await optionalRead(commit, path);
       if (!current?.equals(bytes)) throw fail('CONFLICT', 'The submitted files no longer match this saved draft.', { paths: [path] });
@@ -197,13 +209,14 @@ export function createGitHubPublisher({ fetchImpl = fetch } = {}) {
           if (before === null ? current !== null : !current?.equals(before)) conflicts.push(path);
         }
         if (conflicts.length) throw fail('CONFLICT', 'Some edited paths changed on main. Reload and review before submitting.', { paths: conflicts });
-        for (const { bytes, hash } of entries) {
+        const outgoing = await publicationEntries(entries, latest);
+        for (const { bytes, hash } of outgoing) {
           const blob = await api('/git/blobs', { method: 'POST', accessToken, body: { encoding: 'base64', content: bytes.toString('base64') } });
           if (blob.sha !== hash) throw fail('INVALID_RESPONSE', 'GitHub did not confirm the exact uploaded file bytes.');
         }
         const latestData = await commitData(latest, accessToken);
         const tree = await api('/git/trees', { method: 'POST', accessToken,
-          body: { base_tree: latestData.tree.sha, tree: entries.map(({ path, hash }) => ({ path, mode: '100644', type: 'blob', sha: hash })) } });
+          body: { base_tree: latestData.tree.sha, tree: outgoing.map(({ path, hash }) => ({ path, mode: '100644', type: 'blob', sha: hash })) } });
         const created = await api('/git/commits', { method: 'POST', accessToken,
           body: { tree: revision(tree.sha), parents: [latest], message } });
         commit = revision(created.sha);
@@ -221,7 +234,7 @@ export function createGitHubPublisher({ fetchImpl = fetch } = {}) {
         try {
           review = await api('/pulls', { method: 'POST', accessToken, body: {
             title: 'Review showcase content update', base: 'main', head: branch,
-            body: `Submitted through the online showcase editor by @${who.login}.\n\nDraft: \`${submissionId}\`\nCommit: \`${commit}\`\n\nThis request updates only the approved showcase catalog and media. Review and merge to publish through the existing Pages workflow.`
+            body: `Submitted through the online showcase editor by @${who.login}.\n\nDraft: \`${submissionId}\`\nCommit: \`${commit}\`\n\nThis request updates the approved showcase catalog, media and generated game list in README. Review and merge to publish through the existing Pages workflow.`
           } });
         } catch (error) {
           if (error.code !== 'GITHUB_VALIDATION') throw error;

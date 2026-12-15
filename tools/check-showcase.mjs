@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { access, readFile, readdir } from 'node:fs/promises';
 import { FEATURED_ID, GAMES } from '../showcase/games.js';
 import { MATRIX } from '../showcase/capabilities.js';
+import { updateShowcaseReadme } from './showcase-admin/showcase-readme.mjs';
 
 const root = new URL('../', import.meta.url);
 const media = ['cover.webp', 'detail-1.webp', 'detail-2.webp'];
@@ -28,6 +29,7 @@ for (const game of GAMES) {
   assert.ok(!ids.has(game.id), `Duplicate case ID: ${game.id}`);
   ids.add(game.id);
   assert.ok(['2d', '3d'].includes(game.kind));
+  await access(new URL(game.folder + '/README.md', root));
   for (const value of [game, game.genre, game.summary]) bilingual(value, game.id);
   assert.equal(game.scenes.length, media.length, `Add a caption for each picture in ${game.id}`);
   assert.ok(game.features.length >= 3 && game.features.length <= 5, `Show three to five engine capabilities for ${game.id}`);
@@ -48,4 +50,6 @@ for (const game of GAMES) {
   }
 }
 assert.ok(ids.has(FEATURED_ID), 'The featured case must exist');
+const readme = await readFile(new URL('README.md', root), 'utf8');
+assert.ok(readme === updateShowcaseReadme(readme, GAMES), 'README game list is out of date. Run npm run showcase:readme.');
 console.log(`${GAMES.length} cases, ${GAMES.length * media.length} WebP images, all engine references verified.`);
