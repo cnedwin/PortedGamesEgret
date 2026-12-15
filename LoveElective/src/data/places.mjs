@@ -12,13 +12,13 @@ export const SLOTS_OF_DAY = [
 
 export const DAYS_IN_TERM = 30;
 export const WEEKDAYS = [
-  ['周一', 'Mon'],
-  ['周二', 'Tue'],
-  ['周三', 'Wed'],
-  ['周四', 'Thu'],
-  ['周五', 'Fri'],
-  ['周六', 'Sat'],
-  ['周日', 'Sun'],
+  ['週一', 'Mon'],
+  ['週二', 'Tue'],
+  ['週三', 'Wed'],
+  ['週四', 'Thu'],
+  ['週五', 'Fri'],
+  ['週六', 'Sat'],
+  ['週日', 'Sun'],
 ];
 
 /**
@@ -28,64 +28,65 @@ export const WEEKDAYS = [
  */
 export const PLACES = {
   gate: {
-    name: ['校门 · 樱花道', 'Main Gate'],
+    name: ['校門 · 櫻花道', 'Main Gate'],
     scene: 'gate',
     map: [640, 668],
     pin: 96,
     night: true,
     acts: [
-      { id: 'board', name: ['查看公告栏', 'Read the notice board'], special: 'quests' },
-      { id: 'flyers', name: ['发传单打工', 'Hand out flyers'], energy: -18, pay: [50, 'fitness', 0.5], gain: { fitness: 1 }, work: true },
+      { id: 'board', name: ['看看公布欄', 'Read the notice board'], special: 'quests' },
+      { id: 'flyers', name: ['打工發傳單', 'Hand out flyers'], energy: -18, pay: [50, 'fitness', 0.5], gain: { fitness: 1 }, work: true },
     ],
   },
   classroom: {
-    name: ['教学楼', 'Lecture Hall'],
+    name: ['教學大樓', 'Lecture Hall'],
     scene: 'classroom',
     map: [330, 440],
     pin: 150,
     night: false,
-    acts: [{ id: 'lecture', name: ['认真听课', 'Attend a lecture'], energy: -15, gain: { intellect: 2, eq: 1 } }],
+    acts: [{ id:'electives', name:['選修課 · 我的課表','Electives'], special:'electives' },
+      { id: 'lecture', name: ['專心上課', 'Attend a lecture'], energy: -15, gain: { intellect: 2, eq: 1 } }],
   },
   library: {
-    name: ['图书馆', 'Library'],
+    name: ['圖書館', 'Library'],
     scene: 'library',
     map: [520, 300],
     pin: 126,
     night: false,
-    acts: [{ id: 'study', name: ['自习', 'Study'], energy: -18, gain: { intellect: 3 } }],
+    acts: [{ id: 'study', name: ['自習', 'Study'], energy: -18, gain: { intellect: 3 } }],
   },
   field: {
-    name: ['操场', 'Sports Field'],
+    name: ['操場', 'Sports Field'],
     scene: 'field',
     map: [960, 440],
     pin: 96,
     night: false,
-    acts: [{ id: 'train', name: ['跑步训练', 'Run laps'], energy: -22, gain: { fitness: 3 } }],
+    acts: [{ id: 'train', name: ['跑步練體能', 'Run laps'], energy: -22, gain: { fitness: 3 } }],
   },
   artroom: {
-    name: ['美术室', 'Art Room'],
+    name: ['美術教室', 'Art Room'],
     scene: 'artroom',
     map: [180, 590],
     pin: 118,
     night: false,
-    acts: [{ id: 'sketch', name: ['练习素描', 'Practise sketching'], energy: -15, gain: { art: 3 } }],
+    acts: [{ id: 'sketch', name: ['練習素描', 'Practise sketching'], energy: -15, gain: { art: 3 } }],
   },
   musicroom: {
-    name: ['音乐室', 'Music Room'],
+    name: ['音樂教室', 'Music Room'],
     scene: 'musicroom',
     map: [430, 600],
     pin: 110,
     night: false,
-    acts: [{ id: 'sing', name: ['练歌', 'Vocal practice'], energy: -15, gain: { art: 2, charm: 2 } }],
+    acts: [{ id: 'sing', name: ['練唱', 'Vocal practice'], energy: -15, gain: { art: 2, charm: 2 } }],
   },
   lab: {
-    name: ['机房', 'Computer Lab'],
+    name: ['電腦教室', 'Computer Lab'],
     scene: 'lab',
     map: [840, 600],
     pin: 128,
     night: true,
     acts: [
-      { id: 'code', name: ['接个小外包', 'Take a small coding job'], energy: -20, pay: [40, 'intellect', 1.2], gain: { intellect: 2 }, work: true },
+      { id: 'code', name: ['接案寫程式', 'Take a small coding job'], energy: -20, pay: [40, 'intellect', 1.2], gain: { intellect: 2 }, work: true },
     ],
   },
   cafe: {
@@ -96,28 +97,28 @@ export const PLACES = {
     night: true,
     acts: [
       { id: 'barista', name: ['咖啡店打工', 'Work a café shift'], energy: -20, pay: [60, 'charm', 1], gain: { eq: 1, charm: 1 }, work: true },
-      { id: 'coffee', name: ['点一杯咖啡', 'Order a coffee'], cost: 18, energy: 20, free: true },
+      { id: 'coffee', name: ['點杯咖啡', 'Order a coffee'], cost: 18, energy: 20, free: true },
     ],
   },
   rooftop: {
-    name: ['天台 · 天文台', 'Rooftop Observatory'],
+    name: ['頂樓天文台', 'Rooftop Observatory'],
     scene: 'rooftop',
     map: [790, 310],
     pin: 214,
     night: true,
-    acts: [{ id: 'gaze', name: ['吹风发呆', 'Watch the sky'], energy: 6, gain: { eq: 3 } }],
+    acts: [{ id: 'gaze', name: ['吹風放空', 'Watch the sky'], energy: 6, gain: { eq: 3 } }],
   },
   street: {
-    name: ['商业街', 'Shopping Street'],
+    name: ['商店街', 'Shopping Street'],
     scene: 'street',
     map: [1090, 300],
     pin: 104,
     night: true,
     acts: [
-      { id: 'boutique', name: ['花漾衣橱 · 服装', 'Bloom Boutique: clothes'], special: 'shop:boutique' },
-      { id: 'giftshop', name: ['礼物小铺 · 礼物', 'The Gift Nook: presents'], special: 'shop:giftshop' },
-      { id: 'mart', name: ['便利店 · 补给', 'Corner Mart: supplies'], special: 'shop:mart' },
-      { id: 'salon', name: ['发型屋 · 发型', 'Hair Studio: hairstyles'], special: 'shop:salon' },
+      { id: 'boutique', name: ['花漾衣櫥 · 服飾', 'Bloom Boutique: clothes'], special: 'shop:boutique' },
+      { id: 'giftshop', name: ['禮物小舖 · 送禮', 'The Gift Nook: presents'], special: 'shop:giftshop' },
+      { id: 'mart', name: ['便利商店 · 補給', 'Corner Mart: supplies'], special: 'shop:mart' },
+      { id: 'salon', name: ['髮廊 · 換髮型', 'Hair Studio: hairstyles'], special: 'shop:salon' },
     ],
   },
   dorm: {
@@ -127,8 +128,8 @@ export const PLACES = {
     pin: 148,
     night: true,
     acts: [
-      { id: 'wardrobe', name: ['打开衣橱', 'Open the wardrobe'], special: 'wardrobe' },
-      { id: 'nap', name: ['小憩一会儿', 'Take a nap'], energy: 40 },
+      { id: 'wardrobe', name: ['打開衣櫥', 'Open the wardrobe'], special: 'wardrobe' },
+      { id: 'nap', name: ['補個眠', 'Take a nap'], energy: 40 },
       { id: 'sleep', name: ['睡到明天', 'Sleep until morning'], special: 'sleep' },
     ],
   },
@@ -138,8 +139,8 @@ export const PLACE_IDS = Object.keys(PLACES);
 
 /** Places a couple can go on a date, with what the outing costs. */
 export const DATE_SPOTS = [
-  { id: 'cafe', name: ['咖啡店小坐', 'Coffee together'], cost: 50 },
-  { id: 'street', name: ['逛商业街', 'Stroll the shops'], cost: 80 },
-  { id: 'gate', name: ['樱花道散步', 'Walk under the cherry trees'], cost: 0 },
-  { id: 'rooftop', name: ['天台看风景', 'Rooftop view'], cost: 0 },
+  { id: 'cafe', name: ['一起喝咖啡', 'Coffee together'], cost: 50 },
+  { id: 'street', name: ['逛商店街', 'Stroll the shops'], cost: 80 },
+  { id: 'gate', name: ['櫻花道散步', 'Walk under the cherry trees'], cost: 0 },
+  { id: 'rooftop', name: ['頂樓看風景', 'Rooftop view'], cost: 0 },
 ];

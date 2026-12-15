@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/cnedwin/Egret_rebuild",
+  "revision": "78e6468cbd3391b67903d3334e4523f7d71d4d64",
+  "license": "Apache-2.0",
+  "files": {
+    "Wing/public/runtime/bones-player.mjs": "538241e942451ff654872601b2a701fdfd28ac83ec77aa32752afa67690b5dd1",
+    "Wing/public/runtime/egret-bones.mjs": "6349df4a197328efa8024d753c8ef308502e523809a7d5ab8087748c93148340",
+    "Wing/public/runtime/motionforge/pose.mjs": "477a62ef5d7cef9e46105705254278c66538ec6501fe71f9c4ce665aa0c879a8",
+    "Wing/public/runtime/motionforge/atlas.mjs": "6268259e1dd6aff9de3d5b79136fa5986ee761ea06f5084f594ca14feedf6943"
+  }
+}

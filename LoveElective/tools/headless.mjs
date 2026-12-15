@@ -4,6 +4,7 @@
 //
 //   node tools/headless.mjs                 court Shen Qingge
 //   node tools/headless.mjs linxia bailu    court two seniors at once
+import { pathToFileURL } from 'node:url';
 import * as sim from '../src/sim.mjs';
 import { HEROINES, HEROINE_IDS } from '../src/data/cast.mjs';
 import { PLACES, PLACE_IDS } from '../src/data/places.mjs';
@@ -105,7 +106,7 @@ export function playTerm(targets, { log = false } = {}) {
   return s;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const targets = process.argv.slice(2).filter(id => HEROINE_IDS.includes(id));
   const s = playTerm(targets.length ? targets : ['qingge'], { log: true });
   console.log(

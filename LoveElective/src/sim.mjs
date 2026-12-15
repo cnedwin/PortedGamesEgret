@@ -1,3 +1,11 @@
+import { normalizeElectives } from './electives.mjs';
+import { restoreDiary } from './partners.mjs';
+import { normalizeLove } from './romance.mjs';
+import { morningMail, restoreLife } from './life.mjs';
+import { restoreTrips } from './data/trips.mjs';
+import { normalizeBonds, remember } from './bonds.mjs';
+import { normalizeSnapshots } from './snapshots.mjs';
+import { normalizeLookbook, rememberLook } from './lookbook.mjs';
 // The rules of the game: time, stats, money, affection, the push-and-pull
 // gauge, tasks and endings. Nothing here touches the page, so a whole term can
 // be played from Node (see tools/headless.mjs and test/).
@@ -118,6 +126,7 @@ function startDay(s, rested) {
     s.wish = null;
     return;
   }
+  morningMail(s);
   if (s.perk === 'earlybird') s.energy = clamp(s.energy + 10, 0, 100);
   rollWish(s);
 }
@@ -183,6 +192,14 @@ function trained(s, gain) {
 
 // ------------------------------------------------------------------ affection and push-and-pull
 
+/** A mutual decision outranks the numerical affinity label, even on graduation day. */
+export function relationshipLabel(s,g) {
+  if(s.partner && s.girls[s.partner]===g)return ['戀人','Partners'];
+  if(s.partner && g.aff>=55)return ['好友','Friends'];
+  if(g.heart?.step==='mutual')return ['心意相通','Mutual'];
+  return LEVELS[level(g.aff)].name;
+}
+
 /** Index into LEVELS for an affection value. */
 export function level(aff) {
   let i = 0;
@@ -245,6 +262,7 @@ export function chat(s, girl, approach) {
       ? grantWish(s)
       : 0;
   offerFirstEvening(s);
+  remember(s, girl, gain < 0 ? 'crowd' : approach);
   return { gain, zone, pull: g.pull, wish };
 }
 
@@ -265,6 +283,7 @@ export function give(s, girl, item) {
   g.pull = clamp(g.pull + 4, -50, 50);
   s.counters.gift = (s.counters.gift ?? 0) + 1;
   offerFirstEvening(s);
+  if (CLOTHES[item] || giftTaste(girl, item) !== 'hate') remember(s, girl, 'gift');
   if (CLOTHES[item]) {
     // Clothes join her wardrobe; she likes them more when they are her style.
     const fits = Object.keys(CLOTHES[item].styles).some(tag => HEROINES[girl].likes.includes(tag));
@@ -288,7 +307,9 @@ export function date(s, girl, spotId) {
     g = s.girls[girl];
   if (!spot || s.money < spot.cost || !canDate(s, girl)) return null;
   const jealous = girlsAt(s, s.place).filter(id => id !== girl && s.girls[id].aff >= 55);
+  remember(s, girl, 'date');
   for (const id of jealous) {
+    remember(s, id, 'jealous');
     addAffection(s, id, -4, false);
     s.girls[id].pull = clamp(s.girls[id].pull - 10, -50, 50);
   }
@@ -360,6 +381,7 @@ export function applyEffect(s, girl, fx = {}) {
 
 export function finishChapter(s, girl, chapter) {
   const g = s.girls[girl];
+  if (chapter === 1 && g.chapter === 0) g.firstNote = { day: s.day };
   g.met = true;
   g.chapter = Math.max(g.chapter, chapter);
   g.lastDay = s.day;
@@ -489,6 +511,12 @@ function applyDyes(actor, piece) {
   return piece;
 }
 
+/** Only accept colours from a validated, detached look. Items still have to be earned. */
+export function restorePalette(actor,dyes) {
+  actor.dyes=structuredClone(dyes??{});
+  for(const piece of outfitPieces(actor.wear))applyDyes(actor,piece);
+}
+
 function equipPiece(actor, who, id) {
   const c = defaultColors(who, id);
   return applyDyes(actor, c ? { id, c } : { id });
@@ -554,15 +582,19 @@ export function wearPreset(s, girl, name) {
 
 // ------------------------------------------------------------------ tasks
 
-function needMet(s, need) {
-  if (need.count) return (s.counters[need.count[0]] ?? 0) >= need.count[1];
-  if (need.stat) return statValue(s, need.stat[0]) >= need.stat[1];
-  if (need.style) return (outfitStyles(s.hero.wear)[need.style[0]] ?? 0) >= need.style[1];
-  if (need.aff) return need.aff[0] === 'any' ? HEROINE_IDS.some(id => s.girls[id].aff >= need.aff[1]) : s.girls[need.aff[0]].aff >= need.aff[1];
-  if (need.own) return (s.bag[need.own[0]] ?? 0) >= need.own[1];
-  if (need.clothes) return Object.keys(s.hero.owned).length >= need.clothes;
-  if (need.places) return Object.keys(s.visited).length >= need.places;
-  return false;
+/** The progress printed on a task is the exact quantity used when claiming it. */
+export function questProgress(s, need) {
+  if (need.count) return { value: s.counters[need.count[0]] ?? 0, goal: need.count[1] };
+  if (need.stat) return { value: statValue(s, need.stat[0]), goal: need.stat[1] };
+  if (need.style) return { value: outfitStyles(s.hero.wear)[need.style[0]] ?? 0, goal: need.style[1] };
+  if (need.aff) return {
+    value: need.aff[0] === 'any' ? Math.max(...HEROINE_IDS.map(id => s.girls[id].aff)) : s.girls[need.aff[0]].aff,
+    goal: need.aff[1],
+  };
+  if (need.own) return { value: s.bag[need.own[0]] ?? 0, goal: need.own[1] };
+  if (need.clothes) return { value: Object.keys(s.hero.owned).length, goal: need.clothes };
+  if (need.places) return { value: Object.keys(s.visited).length, goal: need.places };
+  return { value: 0, goal: 1 };
 }
 
 /** 'hidden' (not posted yet), 'open', 'ready' (can be handed in) or 'done'. */
@@ -570,7 +602,8 @@ export function questState(s, q) {
   if (s.quests[q.id]) return 'done';
   if (q.from && s.day < q.from) return 'hidden';
   if (q.girl && s.girls[q.girl].aff < q.aff) return 'hidden';
-  return needMet(s, q.need) ? 'ready' : 'open';
+  const { value, goal } = questProgress(s, q.need);
+  return value >= goal ? 'ready' : 'open';
 }
 
 export const visibleQuests = s => QUESTS.map(q => ({ q, state: questState(s, q) })).filter(x => x.state !== 'hidden');
@@ -639,6 +672,14 @@ export function deserialize(text) {
     s.perk ??= null;
     s.wish ??= null;
     s.eventDay ??= 0;
+    normalizeLookbook(s);
+    normalizeSnapshots(s);
+    normalizeBonds(s);
+    restoreTrips(s);
+    restoreLife(s);
+    normalizeLove(s);
+    restoreDiary(s);
+    normalizeElectives(s);
     restoreBailuZero(s);
     restoreSocialStories(s);
     recoverLegacyDyes(s.hero, [HERO.wear]);
@@ -688,7 +729,7 @@ export function finishBailuZero(s,stage){
  const q=s.bailuZero;if(!q||!Number.isInteger(stage)||stage<0||stage>=BAILU_ZERO_STAGES.length||q.stage!==stage||!bailuZeroStatus(s).unlocked)return false;
  if(stage===1&&!q.archive||stage===2&&!q.outfitChoice||stage===3&&(!q.distance||!q.reading)||stage===4&&!q.ending)return false;
  const clue={0:'mail',1:'roster',3:'timer'}[stage];if(clue&&!q.clues.includes(clue))q.clues.push(clue);
- if(stage===2)q.outfit=clone({wear:s.girls.bailu.wear,dyes:s.girls.bailu.dyes});
+ if(stage===2)q.outfit=rememberLook(s.girls.bailu);
  addAffection(s,'bailu',2,false);q.stage++;q.playback=null;
  if(q.stage===5)s.flags['bailu-zero:'+q.ending]=true;
  return true;
@@ -743,7 +784,7 @@ export function finishSocial(s,id,stage){
  const def=SOCIAL_SCENES[id],q=s.socialStories?.[id];if(!def||!q?.playback||q.stage!==stage||![0,1,2].includes(stage))return false;
  if(stage===0){
   if(!q.outfitChoice)return false;
-  q.outfit=clone({lead:{wear:s.girls[def.lead].wear,dyes:s.girls[def.lead].dyes},hero:{wear:s.hero.wear,dyes:s.hero.dyes}});q.stage=1;
+  q.outfit={lead:rememberLook(s.girls[def.lead]),hero:rememberLook(s.hero)};q.stage=1;
  }else if(stage===1){
   if(!q.approach||!q.response)return false;
   q.stage=2;q.nameUnlocked=true;q.topics=[def.topic[0]];q.invitation={id:`${id}-next`,accepted:q.response==='yes',used:false};

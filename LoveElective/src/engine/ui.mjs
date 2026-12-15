@@ -1,5 +1,5 @@
 // Native Egret views own interactive parts, text and focus. Canvas artwork is decoration only.
-import { W, H } from './stage.mjs';
+import { W, H, UI_FONT as FONT } from './stage.mjs';
 import { rrect, rgba, shade, heart, star, poly } from '../art/draw.mjs';
 import { Sprite } from '@egret/engine';
 import { createHoverControl } from '@egret/engine/ui';
@@ -7,14 +7,14 @@ import { createBrowserHoverInput } from '@egret/engine/web/hover';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { describePaintedHit } from './ui-semantics.mjs';
 
-export const FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif';
-export const SERIF = '"Noto Serif SC", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", Georgia, serif';
+export { FONT };
+export const SERIF = '"Noto Serif CJK TC", "Songti TC", "PMingLiU", "Noto Serif CJK SC", Georgia, serif';
 
 export const THEME = {
-  ink: '#27263d', soft: '#575469', faint: '#736f83', line: '#e2d9e0',
-  paper: '#fff9ee', canvas: '#181627', night: '#211c32', light: '#fff9ef',
-  pink: '#e97984', rose: '#ab3656', violet: '#6554a6', sky: '#426c93',
-  gold: '#a07135', mint: '#397e6c', warn: '#b85c3e',
+  ink: '#26323f', soft: '#4e5864', faint: '#626a74', line: '#ded2c8',
+  paper: '#fff9ed', canvas: '#10202d', night: '#182838', light: '#fff9ef',
+  pink: '#d0808f', rose: '#9d3657', violet: '#58548a', sky: '#3c6b86',
+  gold: '#946334', mint: '#376f67', warn: '#aa4e36',
 };
 
 /** Break text into lines no wider than maxW: CJK may break anywhere, Latin words stay whole. */
@@ -41,8 +41,8 @@ const rgb = (value, fallback = 0x27263d) => {
   const rgba = String(value).match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
   return rgba ? Number(rgba[1])*65536+Number(rgba[2])*256+Number(rgba[3]) : fallback;
 };
-const SKIN = {text:0x27263d,panel:0xfff9ee,panelAlpha:1,button:0xfffbf3,buttonText:0x27263d,
-  disabled:0x968c9b,accent:0xf5bb81,track:0xe2d9e0,radius:10,size:18,dim:.22};
+const SKIN = {text:0x26323f,panel:0xfff9ed,panelAlpha:1,button:0xfffbf3,buttonText:0x26323f,
+  disabled:0x817780,accent:0xcea675,track:0xded2c8,radius:9,size:18,dim:.32};
 const rect = (x,y,w,h) => ({x,y,width:Math.max(.5,w),height:Math.max(.5,h)});
 
 /** Drawing helpers bound to one panel's canvas. */
@@ -72,7 +72,8 @@ export class Painter {
       const left = x - (align === 'center' ? width / 2 : align === 'right' ? width : 0);
       const name = this.panel.partName('text');
       this.panel.parts.push({type:'text',name,...rect(left,y+i*lh,width,Math.max(lh,size*1.28)),
-        text:line,size,color:rgb(color),bold:weight>=650,align});
+        text:line,size,color:rgb(color),fontWeight:weight,align,
+        ...(family ? {fontFamily: family} : {})});
       if(alpha!==1)this.panel.alphas.set(name,alpha);
     });
     return lines.length * lh;
@@ -106,14 +107,24 @@ export class Painter {
   /** Full panel with a warm paper surface and a structured top edge. */
   sheet(x, y, w, h, { accent = THEME.rose, dark = false } = {}) {
     const g = this.g;
-    const wash = g.createLinearGradient(x, y, x + w * .75, y + h);
-    wash.addColorStop(0, dark ? '#302641' : '#fffbf1');
-    wash.addColorStop(1, dark ? '#201a31' : '#f3ebed');
-    this.card(x, y, w, h, { fill: wash, stroke: dark ? '#5b4a64' : '#e9d9dc', shadow: .28, r: 16 });
+    const wash = g.createLinearGradient(x, y, x+w*.85, y+h);
+    wash.addColorStop(0, dark ? '#333958fa' : '#fffaf5fc');
+    wash.addColorStop(.56, dark ? '#172641fc' : '#fff8f2fa');
+    wash.addColorStop(1, dark ? '#272140fb' : '#f2e5e9fa');
+    this.card(x+1, y+1, w-2, h-2, { fill:wash, stroke:dark?'#e7bf92':'#d8b399', shadow:.26, r:18 });
     g.save();
-    g.clip(rrect(x, y, w, h, 16));
-    g.fillStyle = this.gradient(x, Math.min(210, w * .5), accent, rgba(accent, 0));
-    g.fillRect(x, y, w, 3);
+    g.clip(rrect(x,y,w,h,18));
+    g.lineWidth=1;
+    g.strokeStyle=dark?'#dabfa563':'#c78d694f';
+    g.stroke(rrect(x+6,y+6,w-12,h-12,13));
+    g.strokeStyle=dark?'#ffe2c642':rgba(accent,.12);
+    for (const radius of [79,88,136]) {
+      g.beginPath(); g.arc(x+w,y,radius,Math.PI/2,Math.PI); g.stroke();
+    }
+    g.fillStyle=dark?'#ffe7c9a1':rgba(accent,.32);
+    for (const [a,b,s] of [[65,45,7],[96,96,4],[123,58,3]]) g.fill(star(x+w-a,y+b,s,s*.26,4));
+    g.fillStyle=this.gradient(x,Math.min(300,w*.7),accent,rgba(accent,0));
+    g.fillRect(x,y,Math.min(300,w*.7),3);
     g.restore();
   }
 
@@ -128,8 +139,7 @@ export class Painter {
 
   /** Shared segmented control used in the wardrobe and phone. */
   segment(x, y, w, h, label, on, tap, { size = 16 } = {}) {
-    this.panel.control(x,y,w,h,tap,{label,role:'button',selected:Boolean(on),type:'button',
-      color:on?0x34304c:0xede5eb,textColor:on?0xfff9ef:0x575469,size,border:{color:on?0xdca0b5:0xe2d9e0,width:1}});
+    this.button(x,y,w,h,label,tap,{kind:on?'dark':'plain',selected:Boolean(on),size,r:10});
   }
   /** Left-to-right gradient fill for accents. */
   gradient(x, w, a = THEME.pink, b = THEME.violet) {
@@ -142,21 +152,46 @@ export class Painter {
   /** Register a tappable rectangle; tap(x, y) receives where inside it the tap landed. */
   hit(x, y, w, h, tap, { hover = true, r = 12, label, role = 'button', selected, disabled = false } = {}) {
     const hit={x,y,w,h,tap,hover,r,disabled};
-    this.panel.control(x,y,w,h,tap,{type:'panel',role:'button',label:label??describePaintedHit(this.panel.words,hit,this.g.fillStyle),
+    this.panel.control(x,y,w,h,tap,{type:'panel',role,label:label??describePaintedHit(this.panel.words,hit,this.g.fillStyle),
       selected,disabled,coordinate:!hover});
   }
 
-  /** Native buttons use the original warm-paper, rose and dark palette. */
-  button(x, y, w, h, label, tap, { kind = 'plain', disabled = false, size = 18, sub, icon, r = 10, color, accessibleName } = {}) {
-    const fill=kind==='primary'?rgb(color?shade(color,-.17):'#a93758'):kind==='dark'?0x322d48:kind==='ghost'?0x3b304c:0xfffbf3;
-    const ink=kind==='plain'?0x27263d:0xfff9ef;
-    const display=icon?icon+'  '+label:label;
-    this.panel.control(x,y,w,h,tap,{type:'button',label:accessibleName??(sub?label+' · '+sub:label),display,
-      disabled,color:fill,textColor:ink,size:sub?Math.min(size,h*.32):size,
-      border:{color:kind==='primary'?0xdca0b5:kind==='ghost'?0xa18196:0xdfd4df,width:1}});
-    if(sub)this.text(sub,x+w/2,y+h*.68,{size:Math.min(size*.68,Math.max(10,h*.23)),weight:500,
-      color:kind==='plain'?'#575469':'#f2dce0',align:'center',maxW:w-14,lineH:Math.max(13,size*.83)});
+  /** Art sits under the engine's native text and semantic control, so the hint
+   * and the hit region share the same centre even for two-line actions. */
+  button(x, y, w, h, label, tap, { kind = 'plain', disabled = false, size = 18, sub, icon, r = 10, color, accessibleName, selected } = {}) {
+    const g = this.g;
+    const primary = kind === 'primary', light = kind === 'plain' || disabled;
+    const base = primary ? (color ? shade(color,-.19) : '#a03a60') : '#202e4b';
+    const border = disabled ? '#c4c3c8' : light ? '#c6b3a6' : primary ? '#ffd3aa' : '#a49aae';
+    const limit = w - Math.min(28,w*.18);
+    const display = icon ? icon + '  ' + label : String(label);
+    const fit = (str, px, weight) => Math.min(px, Math.floor(px * limit / Math.max(1, this.measure(str,px,weight))));
+    const titleSize = fit(display, sub ? Math.min(size,h*.33) : size,700);
+    const subSize = sub ? fit(sub, Math.min(16,h*.245),500) : 0;
+    const decor = primary && !disabled && w > 174 && h >= 44 && Math.max(this.measure(display,titleSize,700),sub?this.measure(sub,subSize):0) < w-69;
+    const rad = Math.min(r*1.25,h*.45);
+    g.save();
+    const face = g.createLinearGradient(x,y,x+w*.36,y+h*1.7);
+    face.addColorStop(0, disabled ? '#ecebef' : light ? '#ffffff' : shade(base,.125));
+    face.addColorStop(1, disabled ? '#dddce2' : light ? '#f5e9e4' : shade(base,-.18));
+    this.card(x+1,y+1,w-2,h-2,{r:rad,fill:face,stroke:border,shadow:disabled?0:.075,lineW:1.1});
+    if (!disabled && h >= 44) {
+      g.lineWidth = 1;
+      g.strokeStyle = light ? '#ffffffba' : '#ffe1bb36';
+      g.stroke(rrect(x+4,y+4,w-8,h-8,Math.min(18,rad)-3));
+    }
+    if (decor) {
+      g.fillStyle='#ffdbb0';
+      for (const cx of [x+21,x+w-21]) g.fill(star(cx,y+h/2,6,1.9,4));
+    }
+    g.restore();
+    const mid = x+w/2;
+    const top = y+(h-titleSize*1.29-subSize*1.37)/2;
+    this.text(display,mid,top,{size:titleSize,weight:700,align:'center',color:disabled?'#6a6872':light?'#2d304b':'#fff9f1'});
+    if (sub) this.text(sub,mid,top+titleSize*1.31,{size:subSize,color:light?'#595571':'#ffe1cf',align:'center'});
+    this.hit(x,y,w,h,tap,{label:accessibleName??(sub?label+' · '+sub:label),selected,disabled});
   }
+
   /** A small rounded label. */
   chip(str, x, y, { color = THEME.violet, size = 13, ink = '#ffffff', padX = 10, h = 24 } = {}) {
     const w = this.measure(str, size, 700) + padX * 2;
@@ -209,19 +244,37 @@ export class Painter {
  * Mounting both under the view also keeps modal dimming, art and controls in the same order.
  */
 export class Panel {
-  constructor(ui, { x = 0, y = 0, w = W, h = H, res = 1.25, parent, modal = false, title }) {
+  constructor(ui, { x = 0, y = 0, w = W, h = H, res = 1.25, parent, modal = false, title, track, layout }) {
+    this.skin = track ? { ...SKIN, track: rgb(track) } : SKIN;
     Object.assign(this,{ui,w,h,res,modal,title,parentRef:parent??ui.layer,enabled:true});
     this.id='love'+(++ui.serial);
     this.pic=ui.stage.pic(this.parentRef);
     this.node=this.pic.node;
     this.node.x=x;this.node.y=y;
     this.nativeLineHandles=new Set();
+    this.arrange = layout;
+    this.base = { x, y, w, h, parent: this.parentRef };
     ui.panels.push(this);
+    this.place(ui.stage.layout);
+    this.disconnect = ui.stage.onLayout(size => {
+      if (this.closed) return;
+      this.place(size);
+      if (this.drawPanel) this.paint(this.drawPanel);
+    });
+  }
+  place(size) {
+    const next = this.arrange?.(size) ?? this.base;
+    this.w = next.w ?? this.base.w;
+    this.h = next.h ?? this.base.h;
+    this.parentRef = next.parent ?? this.base.parent;
+    this.node.x = next.x ?? this.base.x;
+    this.node.y = next.y ?? this.base.y;
+    this.node.scaleX = this.node.scaleY = next.scale ?? 1;
   }
   partName(kind) { return this.id+'-'+kind+'-'+(this.counts[kind]=(this.counts[kind]??0)+1); }
   active() {return this.enabled&&!this.closed&&!this.ui.locked&&this.node.visible;}
   activation(w,h,fn,event) {
-    if(!this.active()||!fn)return;
+    if(!this.active() || !fn) return;
     const lx=Number.isFinite(event.localX)?Math.max(0,Math.min(w,event.localX)):w/2;
     const ly=Number.isFinite(event.localY)?Math.max(0,Math.min(h,event.localY)):h/2;
     event.stopPropagation();
@@ -239,7 +292,7 @@ export class Panel {
     const words=String(opts.label??opts.display??'');
     // Ordinary button roles cannot publish a selected field. Keep the visual
     // segment unchanged, and speak the chosen state in its native label.
-    const label=opts.selected?words+(document.documentElement.lang==='en'?' · Selected':' · 已选'):words;
+    const label=opts.selected?words+(document.documentElement.lang==='en'?' · Selected':' · 已選'):words;
     if(opts.type==='button'){
       this.parts.push({type:'button',name,...box,text:String(opts.display??opts.label??''),size:opts.size??18,
         color:opts.color??SKIN.button,textColor:opts.textColor??SKIN.buttonText,...(opts.border?{border:opts.border}:{})});
@@ -266,7 +319,7 @@ export class Panel {
       if(!hover)continue;
       const target=view.get(name),glow=new Sprite();
       glow.touchEnabled=false;glow.visible=false;
-      glow.graphics.beginFill(0xffffff,.13).drawRoundRect(0,0,width,height,Math.min(16,height)).endFill();
+      glow.graphics.beginFill(0xffdeb9,.075).drawRoundRect(0,0,width,height,Math.min(16,height)).endFill();
       target.addChild(glow);
       const handle=createHoverControl({hover:this.ui.hover,target,onHoverChange:value=>{
         const active=value&&this.active();
@@ -325,6 +378,13 @@ export class Panel {
   paint(draw) {
     if(this.closed)return this;
     this.unmount();
+    // Rotating can change control order. A positional id for Trim can become
+    // Done in landscape, so match the same accessible action on a new layout.
+    const portrait = this.ui.stage.layout.portrait;
+    const rotating = this.lastPortrait !== portrait;
+    const previous = rotating && this.oldFocus ? this.bind[this.oldFocus]?.label?.() : undefined;
+    this.lastPortrait = portrait;
+    this.drawPanel = draw;
     this.parts=[];this.bind={};this.words=[];this.counts={};this.alphas=new Map();this.controlBoxes=[];
     this.label=this.title;
     const canvas=this.ui.stage.canvas(this.w,this.h,this.res,g=>draw(new Painter(g,this)));
@@ -335,31 +395,34 @@ export class Panel {
       const p=this.pointerInside(event);
       if(this.active()&&this.inside(p)&&!this.controlBoxes.some(b=>p.x>=b.x&&p.x<=b.x+b.width&&p.y>=b.y&&p.y<=b.y+b.height))this.blank?.();
     }};
-    const screen={type:'panel',name:this.id+'-screen',...rect(0,0,W,H),children:[surface]};
+    const screen={type:'panel',name:this.id+'-screen',...rect(0,0,this.ui.stage.native.screen.width,this.ui.stage.native.screen.height),children:[surface]};
     if(this.modal)this.bind[screen.name]={pointerOnly:true,tap:(_state,event)=>{
       // Only a press outside the illustration dismisses the modal.
       const p=this.pointerInside(event);
       if(this.active()&&p&&!this.inside(p))this.dismiss?.();
     }};
-    const description={label:this.label??'Love Elective',area:'screen',modal:this.modal,skin:SKIN,root:screen};
+    const description={label:this.label??'Love Elective',area:'screen',modal:this.modal,skin:this.skin,root:screen};
     // Repaint is a new native view with the same part IDs. Retain focus where the part still exists.
     this.view=this.ui.stage.native.show(description,{
       bind:this.bind,built:view=>this.mount(view),
       ...(this.modal?{dismiss:()=>{if(this.active()&&this.dismiss)this.dismiss();else this.ui.keys?.('Escape');}}:{})
     });
-    if(this.oldFocus&&this.parts.some(p=>p.name===this.oldFocus)){
-      try{this.view.focus(this.oldFocus);}catch{}
+    if (this.oldFocus) {
+      const matches = this.controlBoxes.filter(({name}) => rotating
+        ? previous && this.bind[name]?.label?.() === previous
+        : name === this.oldFocus);
+      if (matches.length === 1) this.view.focus(matches[0].name);
     }
     return this;
   }
   /** Native retained text nodes, clipped per line for the original dialogue typewriter. */
-  nativeLines(lines,{x,y,width,size,lineH,color,weight}) {
+  nativeLines(lines,{x,y,width,size,lineH,color,weight,italic,family=FONT}) {
     const native=this.ui.stage.native, group=new Sprite(), lineGroups=[];
     this.node.addChild(group);group.x=x;group.y=y;
     for(let i=0;i<lines.length;i++){
       const row=new Sprite();
       group.addChild(row);row.y=i*lineH;
-      const text=native.text(lines[i],{layer:row,size,color:rgb(color),bold:weight>=650,baseline:'top'});
+      const text=native.text(lines[i],{layer:row,size,color:rgb(color),fontWeight:weight,italic,fontFamily:family,baseline:'top'});
       row.clipRect={x:0,y:0,width:1,height:lineH+8};row.visible=false;
       lineGroups.push({row,text});
     }
@@ -392,6 +455,8 @@ export class Panel {
   }
   close() {
     if(this.closed)return;this.closed=true;
+    this.disconnect();
+    this.drawPanel=null;
     for(const handle of [...this.nativeLineHandles])handle.close();
     this.unmount();
     const i=this.ui.panels.indexOf(this);
@@ -408,20 +473,24 @@ export function createUI(stage,layer) {
   // Hover is another native input authority on the same host, not a game-side hit router.
   ui.hovered=new Set();
   ui.updateCursor=()=>{canvas.style.cursor=ui.hovered.size?'pointer':'default';};
-  ui.hover=createBrowserHoverInput({canvas,engine:stage.engine,scope:stage.native.browser.scope,width:W,height:H,onError:stage.fail});
+  ui.hover=createBrowserHoverInput({canvas,engine:stage.engine,scope:stage.native.browser.scope,width:stage.layout.w,height:stage.layout.h,size:()=>stage.native.screen,onError:stage.fail});
   stage.on('up',(x,y)=>{if(!ui.locked&&x>=0)ui.background?.(x,y);});
   stage.on('key',(key,event)=>{if(!ui.locked)ui.keys?.(key,event);});
   stage.onTick(()=>{
     for(const panel of ui.panels)panel.syncTransform();
   });
   ui.panel=options=>new Panel(ui,options);
-  ui.projection=createBrowserSemantics({semantics:stage.semantics,canvas,width:W,height:H,onError:stage.fail});
+  ui.projection=createBrowserSemantics({semantics:stage.semantics,canvas,width:stage.native.screen.width,height:stage.native.screen.height,onError:stage.fail});
+  stage.afterLayout = () => {
+    const {width,height}=stage.native.screen;
+    ui.projection.sync({width,height});
+  };
   ui.point=name=>{
     const nodes=ui.semantics.publish().nodes;
     const node=[...nodes].reverse().find(n=>(n.id===name||n.name===name||n.id.endsWith(':'+name))&&!n.hidden&&!n.inert&&n.bounds.width>0&&n.bounds.height>0);
     if(!node)return null;
     const b=node.bounds,r=canvas.getBoundingClientRect();
-    return {x:r.left+(b.x+b.width/2)*r.width/W,y:r.top+(b.y+b.height/2)*r.height/H};
+    return {x:r.left+(b.x+b.width/2)*r.width/stage.native.screen.width,y:r.top+(b.y+b.height/2)*r.height/stage.native.screen.height};
   };
   return ui;
 }

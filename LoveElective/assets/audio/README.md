@@ -1,8 +1,10 @@
-# 《心动选修课》剧情与日常声音素材
+# 《心動選修課》劇情與日常聲音素材
 
-voice/manifest.json 收录 37 句繁体中文关键对白，其中白露特别篇 22 句，林夏泳池夜练、唐蜜睡衣小聚和白露泡汤后公共休息室各 5 句。角色、台词和剧情编号保持一致。
+[語音清單](voice/manifest.json) 收錄 135 句繁體中文對白。白露特別篇有 22 句，林夏泳池夜練、唐蜜睡衣小聚和白露泡湯後的休息室各有 5 句。七條紀念物路線各有 5 句，共 35 句。七位學姊另有 28 句心事對白與 35 句光影集新配音。
 
-配音先为五位角色分别设计了原创合成声线，再以各自的试音固定声线，重新制作全部对白。按台湾国语日常对话安排重音、气口和停顿。
+[約會劇本](../../src/story/keepsake-dates.mjs) 的語音編號固定對應同一位學姊。01 是初次提問，02 和 03 是兩個回答各自觸發的回應，04 和 05 則是下次依約碰面的台詞。回看沿用當時的選擇。遊戲只在需要時下載單句，英文字幕也保留中文語音。
+
+七位角色均使用原創合成聲線。沈清歌、林夏、葉知微、唐蜜與白露沿用原有試音，蘇晚晴與顧星瀾各有新的試音。新錄音依臺灣日常對話調整措辭與停頓，個別字音仍帶有合成腔。
 
 | 角色 | 声音与表演 |
 | --- | --- |
@@ -10,7 +12,9 @@ voice/manifest.json 收录 37 句繁体中文关键对白，其中白露特别�
 | 唐蜜 | 轻亮带笑，调侃后留半拍，认真说话时收住笑意 |
 | 白露 | 柔和偏低，犹豫、释然和道谢各有节奏 |
 | 沈清歌 | 平稳清楚，答应帮忙与说明界线时轻重分明 |
-| 叶知微 | 节拍利落，推理先说重点，笑意藏在末句 |
+| 葉知微 | 節拍俐落，推理先說重點，笑意藏在末句 |
+| 蘇晚晴 | 輕柔明亮，先看畫再問話，靠近時放輕聲音 |
+| 顧星瀾 | 略低的音色，惜字如金，在意的事留半拍再說 |
 
 四首场景配乐为本项目原创编曲及代码合成，制作时使用自定义琴音、拨弦、柔和铺底和短空间反射。源码在 music/compose.py。文件为 44.1 kHz 双声道 MP3，128 kbps，分别约 80、69、74、83 秒。编码保留延迟与尾部补偿，制作时解码校验了帧数和循环接缝。音乐与语音分别按剧情需要加载。
 
@@ -32,4 +36,6 @@ voice/manifest.json 收录 37 句繁体中文关键对白，其中白露特别�
 
 ## Audio production
 
-The 37 key lines include 22 for the White Dew episode and 15 for three optional campus social scenes. Five original synthetic voice profiles were designed with Taiwanese Mandarin delivery in mind and reused for the corresponding characters. Timing, emphasis and dynamics follow the dialogue. Qwen3-TTS VoiceDesign and Base are used for local audio production, and both model cards declare Apache-2.0. The game distributes 24 kHz mono MP3 dialogue, four original scene scores and the music composition source.
+The [manifest](voice/manifest.json) lists 135 lines, including 28 relationship lines and 35 new recordings for Films. The original 37 include 22 for Bai Lu’s interlude and 15 for three optional social scenes. The [date scripts](../../src/story/keepsake-dates.mjs) add 35 lines across seven characters. Each has an opening question (01), two responses (02–03) and two invitations (04–05), selected according to the player’s answer. A replay uses the original branch. Chinese speech is available with English subtitles.
+
+The five existing original synthetic voices return. Wanqing and Xinglan have two newly designed voices. The delivery aims for conversational Taiwanese Mandarin, with some variation in accent and synthetic intonation. Timing, emphasis and dynamics follow the dialogue. Qwen3-TTS VoiceDesign and Base are used for local audio production, and both model cards declare Apache-2.0. The game distributes 24 kHz mono MP3 dialogue, four original scene scores and the music composition source. The 35 keepsake date lines use 96 kbps and total about 143 seconds. From the game directory, run `node --test test/keepsake-dates.test.mjs` to check both branches, actor and subtitle pairs, and each new MP3’s SHA-256.

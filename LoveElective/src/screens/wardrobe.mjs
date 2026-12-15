@@ -1,283 +1,469 @@
-// The wardrobe: dress the hero (or a senior who trusts his taste), piece by
-// piece, and dye the available colours on each garment.
+// The full-length preview sits above the sheet on phones and to its left on desktop.
+// A single native view owns the wardrobe and colour pages, including story visits.
+import { fittingRibbon, line, dot, portraitLooks, portraitDye, portraitRack } from './wardrobe-portrait.mjs';
+import { drawDrawer, mirrorTools, albumDrawer, compareDrawer } from './wardrobe-mirror.mjs';
+import { studioDrawer } from './wardrobe-studio.mjs';
+import { signature, setFinish } from '../art/avatar-finishes.mjs';
+import { saveLook, starLook, loadLook } from '../lookbook.mjs';
+import { fittingFrame, fittingDensity } from '../engine/fitting-frame.mjs';
 import { THEME, SERIF } from '../engine/ui.mjs';
-import { rgba, rrect, hsl } from '../art/draw.mjs';
+import { rrect, hsl, shade } from '../art/draw.mjs';
 import { drawGarmentIcon, GARMENTS } from '../art/garments.mjs';
 import { drawMannequin } from '../art/figure.mjs';
 import { HEROINES } from '../data/cast.mjs';
 import { CLOTHES, SLOTS, STYLES, HAIRSTYLES, DYES, HAIR_DYES } from '../data/items.mjs';
 import * as sim from '../sim.mjs';
 
-const PER_PAGE = 8;
-const ACTOR_X = 408;
+const PAGE_SIZE = 8;
+const FIT_X = 238;
+const PRESETS = [
+  ['uniform', ['常服', 'Usual'], 0],
+  ['casual', ['日常', 'Casual'], sim.DRESS_AFFECTION],
+  ['date', ['約會', 'Date'], 60],
+];
 
-/** Open the wardrobe for 'hero' or a senior's id. Resolves when it is closed. */
+function colourAt(x, y) {
+  return hsl(x * 360, 0.72 - y * 0.12, 0.82 - y * 0.54);
+}
+
 export function openWardrobe(game, who, options = {}) {
-  const { ui, world, L } = game,
-    s = game.state,
-    hero = who === 'hero';
+  const { ui, world, L, state: s } = game;
+  const hero = who === 'hero', actor = hero ? s.hero : s.girls[who];
+  const slots = hero ? ['top','bottom','outer','shoes','legs','acc','hair'] : ['top','bottom','dress','outer','shoes','legs','acc'];
+  const name = hero ? L(['我的衣櫥', 'My closet']) : L(HEROINES[who].name);
+  const palette = hero ? THEME.violet : shade(HEROINES[who].color, -0.45);
+  const wear = () => sim.wearOf(s, who);
+  const worn = id => sim.pieces(wear()).find(piece => piece.id === id);
+  const hair = () => tab === 'hair';
+  const owns = id => hair() ? s.hero.hair.bangs === id : Boolean(worn(id));
+  const title = id => L((hair() ? HAIRSTYLES : CLOTHES)[id].name);
+  const items = () => hair() ? Object.keys(s.hero.hairs) : sim.closet(s, who).filter(id => CLOTHES[id]?.slot === tab);
+  const channels = id => hair() || CLOTHES[id].singleDye ? 1 : 2;
+  const presets = hero ? [] : Object.values(HEROINES[who].outfits).flatMap(sim.pieces);
+  const colours = id => {
+    if (hair()) return [s.hero.hair.color];
+    const defaults = presets.find(piece => piece.id === id && piece.c)?.c;
+    return GARMENTS[id].c.slice(0, channels(id)).map((fallback, i) =>
+      worn(id)?.c?.[i] ?? actor.dyes?.[id]?.[i] ?? defaults?.[i] ?? fallback);
+  };
+  const currentItem = () => hair() ? s.hero.hair.bangs : sim.pieces(wear()).find(p => CLOTHES[p.id].slot === tab)?.id;
+  let tab = slots.includes(options.tab) ? options.tab : 'top';
+  let selected = currentItem(), anchor = 0, mode = 'rack', closed = false;
+  const initial = game.spec(who, 'smile');
+  let camera = 'full', comparing = false, album = false, pending = null, notice = '';
+  let channel = 0, swatchStart = 0, original = [], marks = [];
+
   return new Promise(resolve => {
-    const tabs = hero ? ['top', 'bottom', 'outer', 'shoes', 'legs', 'acc', 'hair'] : ['top', 'bottom', 'dress', 'outer', 'shoes', 'legs', 'acc'];
-    const view = { tab: options.tab??'top', page: 0, selected: sim.wearOf(s, who)[options.tab??'top']?.id ?? null, channel: 0 };
-    const panel = ui.panel({ x: 560, y: 86, w: 690, h: 624, res: 1.25, modal:Boolean(options.invited) });
-    const stylePanel = ui.panel({ x: 22, y: 86, w: 236, h: 330, res: 1.25 });
-    game.showHud(null);
+    const back = ui.background, keys = ui.keys;
+    const panel = ui.panel({ layout: ({ w, h }) => ({ w, h }), title: name, res: 1.25, modal: Boolean(options.invited) });
+    panel.solid = true;
+    game.hideHud();
+    // A tap in the fitting area must not advance the suspended conversation.
+    ui.background = null;
+    // An invited fitting is modal. Keep the preview area inert, so touching
+    // the model cannot close it or advance the story. Esc goes through ui.keys.
+    ui.keys = key => { if (key === 'Escape') dismiss(); };
+    const redress = () => world.showActor(comparing ? initial : game.spec(who, 'smile'), { view: 'full', x: FIT_X, enter: false });
+    const hidden = world.hideActor();
+    let revision = 0;
 
-    const wear = () => sim.wearOf(s, who);
-    const worn = id => sim.pieces(wear()).find(p => p.id === id) ?? [wear().top, wear().bottom].find(p => p?.id === id && !wear().dress);
-    const showActor = () => world.showActor(game.spec(who, 'smile'), { view: 'full', x: ACTOR_X, enter: false });
-
-    function setColor(color) {
-      if (view.tab === 'hair') s.hero.hair.color = color;
-      else if (view.selected && worn(view.selected)) sim.dye(s, who, view.selected, view.channel, color);
-      else return;
+    function zoom(id) {
+      world.setWardrobeFocus(camera = id);
       refresh();
     }
-
-    function paintStyle(p) {
-      const styles = sim.outfitStyles(wear()),
-        entries = Object.entries(styles).sort((a, b) => b[1] - a[1]);
-      p.sheet(0, 0, 236, 322, { accent: hero ? THEME.violet : HEROINES[who].color });
-      p.text(hero ? L(['穿搭风格', 'Outfit style']) : L(HEROINES[who].name), 20, 16, {
-        size: 21,
-        weight: 750,
-        family: SERIF,
-        color: hero ? THEME.ink : HEROINES[who].color,
-      });
-      p.text(`${L(['魅力加成', 'Charm bonus'])} +${sim.outfitCharm(wear())}`, 20, 44, { size: 15, weight: 700, color: THEME.rose });
-      entries.slice(0, 6).forEach(([tag, n], i) => {
-        p.text(L(STYLES[tag]), 20, 76 + i * 30, { size: 15, weight: 600 });
-        p.bar(78, 81 + i * 30, 104, 10, n, 10, { color: THEME.violet, color2: THEME.pink });
-        p.text(String(n), 216, 74 + i * 30, { size: 15, weight: 800, align: 'right' });
-      });
-      if (!hero)
-        p.text(`${L(['她偏爱', 'She favours'])}: ${HEROINES[who].likes.map(t => L(STYLES[t])).join(' · ')}`, 20, 270, {
-          size: 14,
-          color: THEME.soft,
-          maxW: 200,
-        });
-      else
-        p.text(L(['穿成学姐喜欢的风格，好感提升得更快。', "Dress in a senior's favourite style and she warms to you faster."]), 20, 262, {
-          size: 13,
-          color: THEME.soft,
-          maxW: 200,
-          lineH: 18,
-        });
+    function leaveStudio() {
+      if (camera === 'beauty') world.setWardrobeFocus(camera = 'full');
     }
-
-    function paint(p) {
-      const g = p.g;
-      p.sheet(0, 0, 690, 616, { accent: THEME.violet });
-      // Tabs.
-      tabs.forEach((tab, i) => {
-        const x = 20 + i * 93;
-        p.segment(x, 18, 87, 38, L(SLOTS[tab]), tab === view.tab, () => {
-          view.tab = tab;
-          view.page = 0;
-          view.selected = (tab === 'acc' ? wear().acc?.[0] : wear()[tab])?.id ?? null;
-          view.channel = 0;
-          refresh(false);
-        }, { size: 15 });
-      });
-
-      // Items of this kind.
-      const items = view.tab === 'hair' ? Object.keys(s.hero.hairs) : sim.closet(s, who).filter(id => CLOTHES[id].slot === view.tab);
-      const pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
-      view.page = Math.min(view.page, pages - 1);
-      if (!items.length)
-        p.text(L(['这一栏还是空的。去商业街的花漾衣橱看看吧。', 'Nothing here yet. Visit Bloom Boutique on the shopping street.']), 30, 120, {
-          size: 17,
-          color: THEME.faint,
-          maxW: 620,
-        });
-      items.slice(view.page * PER_PAGE, view.page * PER_PAGE + PER_PAGE).forEach((id, i) => {
-        const x = 22 + (i % 4) * 163,
-          y = 70 + Math.floor(i / 4) * 158;
-        const isHair = view.tab === 'hair',
-          on = isHair ? s.hero.hair.bangs === id : !!worn(id),
-          picked = view.selected === id;
-        p.card(x, y, 153, 148, {
-          r: 12,
-          fill: on ? '#fff6ec' : '#faf4ef',
-          shadow: .10,
-          stroke: picked ? THEME.rose : on ? THEME.pink : THEME.line,
-          lineW: picked ? 3 : 1.5,
-        });
-        p.well(x + 9, y + 7, 135, 93, { active: on });
-        if (isHair) {
-          p.image(game.face('hero', 'smile', { hair: { ...s.hero.hair, bangs: id } }), x + 34, y + 8, 86, 86, { r: 14 });
-          p.text(L(HAIRSTYLES[id].name), x + 76, y + 104, { size: 14, weight: 700, align: 'center' });
-        } else {
-          g.save();
-          g.translate(x + 30, y + 6);
-          const colors = worn(id)?.c;
-          drawGarmentIcon(g, id, 94, CLOTHES[id].singleDye ? colors?.slice(0, 1) : colors, drawMannequin);
-          g.restore();
-          p.text(L(CLOTHES[id].name), x + 76, y + 104, { size: 14, weight: 700, align: 'center' });
-        }
-        if (on) p.chip(L(['穿着中', 'Worn']), x + 8, y + 8, { color: THEME.rose, size: 11, h: 20, padX: 7 });
-        p.hit(
-          x,
-          y,
-          153,
-          148,
-          () => {
-            if (isHair) s.hero.hair.bangs = id;
-            else {
-              sim.toggleWear(s, who, id);
-              const selected = worn(id) ? id : null;
-              if (selected !== view.selected) view.channel = 0;
-              view.selected = selected;
-            }
-            refresh();
-          },
-          { r: 12, label: L(isHair ? HAIRSTYLES[id].name : CLOTHES[id].name) },
-        );
-      });
-      if (view.selected && CLOTHES[view.selected] && items.length <= 4) {
-        const selected = CLOTHES[view.selected];
-        p.card(22, 240, 646, 126, { fill: '#f5eaf0', stroke: '#e3d7e1', shadow: 0 });
-        p.text(L(selected.name), 42, 256, { size: 24, weight: 750, family: SERIF });
-        p.text(`${L(['魅力', 'Charm'])} +${selected.charm}`, 44, 295, { size: 16, weight: 750, color: THEME.rose });
-        const style = Object.entries(selected.styles).map(([tag, score]) => `${L(STYLES[tag])} +${score}`).join('  ·  ');
-        if (style) p.text(style, 44, 326, { size: 15, weight: 650, color: THEME.soft, maxW: 592 });
-      }
-      if (pages > 1) {
-        p.button(
-          560,
-          388,
-          50,
-          30,
-          '‹',
-          () => {
-            view.page = (view.page + pages - 1) % pages;
-            refresh(false);
-          },
-          { size: 18 },
-        );
-        p.button(
-          618,
-          388,
-          50,
-          30,
-          '›',
-          () => {
-            view.page = (view.page + 1) % pages;
-            refresh(false);
-          },
-          { size: 18 },
-        );
-      }
-
-      // Dye.
-      const dyeing = view.tab === 'hair' ? 'hair' : view.selected && worn(view.selected) ? view.selected : null;
-      g.fillStyle = THEME.line;
-      g.fillRect(22, 392, 520, 1);
-      if (!dyeing)
-        p.text(L(['选中要染色的服饰。', 'Select a worn piece to dye it.']), 22, 408, { size: 16, color: THEME.faint });
-      else {
-        const name = dyeing === 'hair' ? L(['发色', 'Hair colour']) : L(CLOTHES[dyeing].name);
-        p.text(`${L(['染色', 'Dye'])} · ${name}`, 22, 404, { size: 18, weight: 750, family: SERIF });
-        const hasTrim = dyeing !== 'hair' && !CLOTHES[dyeing].singleDye;
-        if (hasTrim)
-          [
-            ['主色', 'Main'],
-            ['辅色', 'Trim'],
-          ].forEach((label, i) => {
-            const x = 396 + i * 84,
-              on = view.channel === i;
-            g.fillStyle = on ? THEME.ink : rgba('#2b2a4a', 0.08);
-            g.fill(rrect(x, 400, 78, 30, 15));
-            p.text(L(label), x + 39, 405, { size: 14, weight: 700, color: on ? '#ffffff' : THEME.soft, align: 'center' });
-            p.hit(
-              x,
-              400,
-              78,
-              30,
-              () => {
-                view.channel = i;
-                refresh(false);
-              },
-              { r: 15 },
-            );
-          });
-        const swatches = dyeing === 'hair' ? HAIR_DYES : DYES;
-        const current = dyeing === 'hair' ? s.hero.hair.color : (worn(dyeing).c?.[view.channel] ?? GARMENTS[dyeing].c[view.channel]);
-        swatches.forEach((color, i) => {
-          const x = 24 + (i % 11) * 59,
-            y = 442 + Math.floor(i / 11) * 40;
-          g.fillStyle = color;
-          g.fill(rrect(x, y, 50, 32, 10));
-          g.lineWidth = color.toLowerCase() === current?.toLowerCase() ? 3 : 1;
-          g.strokeStyle = color.toLowerCase() === current?.toLowerCase() ? THEME.rose : rgba('#2b2a4a', 0.2);
-          g.stroke(rrect(x, y, 50, 32, 10));
-          p.hit(x, y, 50, 32, () => setColor(color), { r: 10 });
-        });
-        // Free colour: hue runs left to right, lightness top to bottom.
-        const bx = 24,
-          by = 526,
-          bw = 644,
-          bh = 34;
-        g.save();
-        g.clip(rrect(bx, by, bw, bh, 12));
-        for (let i = 0; i < bw; i += 4) {
-          const grad = g.createLinearGradient(0, by, 0, by + bh);
-          grad.addColorStop(0, hsl((i / bw) * 360, 0.75, 0.82));
-          grad.addColorStop(0.5, hsl((i / bw) * 360, 0.7, 0.58));
-          grad.addColorStop(1, hsl((i / bw) * 360, 0.6, 0.28));
-          g.fillStyle = grad;
-          g.fillRect(bx + i, by, 4, bh);
-        }
-        g.restore();
-        p.hit(bx, by, bw, bh, (x, y) => setColor(hsl((x / bw) * 360, 0.72 - (y / bh) * 0.12, 0.82 - (y / bh) * 0.54)), { hover: false });
-        p.text(L(['点色带可以调出任意颜色', 'Tap the strip for any colour']), bx, by + 40, { size: 12, color: THEME.faint });
-      }
-
-      // Presets for a senior, and the close button.
-      if (!hero)
-        [
-          ['uniform', ['常服', 'Usual']],
-          ['casual', ['日常', 'Casual']],
-          ['date', ['约会', 'Date']],
-        ].forEach(([name, label], i) => {
-          const locked = name !== 'uniform' && s.girls[who].aff < (name === 'casual' ? sim.DRESS_AFFECTION : 60);
-          p.button(
-            196 + i * 104,
-            572,
-            96,
-            34,
-            L(label),
-            () => {
-              sim.wearPreset(s, who, name);
-              view.selected = null;
-              refresh();
-            },
-            { size: 14, disabled: locked },
-          );
-        });
-      p.button(530, 568, 140, 40, L(['穿好了', 'Done']), close, { kind: 'primary', size: 17 });
+    function openStudio() {
+      if (!album && !comparing && mode === 'studio') return openRack();
+      const restore = comparing;
+      album = comparing = false;
+      mode = 'studio';
+      pending = null;
+      world.setWardrobeFocus(camera = 'beauty');
+      refresh(false, restore);
     }
-
-    function refresh(redress = true) {
-      if(redress&&options.invited)game.save();
-      if (redress) showActor();
+    function applyFinish(next) {
+      setFinish(actor, next);
+      world.setWardrobeFocus(camera = 'beauty');
+      refresh(true);
+    }
+    function compare() {
+      comparing = !comparing;
+      pending = null;
+      refresh(false, true);
+    }
+    function toggleAlbum() {
+      const returnToCurrent = comparing;
+      if (!comparing) album = !album;
+      else album = true;
+      pending = null;
+      notice = '';
+      comparing = false;
+      refresh(false, returnToCurrent);
+    }
+    function store(index, confirmed = false) {
+      if (s.lookbook?.[who]?.slots[index] && !confirmed) {
+        pending = index;
+      } else if (saveLook(s, who, index)) {
+        pending = null;
+        notice = L(['已儲存搭配 ', 'Saved look ']) + '0' + (index + 1);
+        game.save();
+      } else notice = L(['請先穿好整套服裝', 'Complete this outfit first']);
+      refresh();
+    }
+    function pin(index) {
+      if (!starLook(s, who, index)) return;
+      pending = null;
+      notice = '';
+      game.save();
+      refresh();
+    }
+    function recall(index) {
+      if (!loadLook(s, who, index, sim.closet(s, who))) {
+        const returnToCurrent = comparing;
+        comparing = false;
+        album = true;
+        pending = null;
+        notice = L(['衣櫥還缺少這套的單品', 'Some pieces are unavailable']);
+        return refresh(false, returnToCurrent);
+      }
+      album = comparing = false;
+      pending = null;
+      browse(wear().dress ? 'dress' : 'top', true);
+    }
+    function refresh(change = false, preview = false) {
+      if (closed) return;
+      if (change && options.invited) game.save();
+      if (change || preview) {
+        const token = ++revision;
+        hidden.then(() => { if (!closed && token === revision) return redress(); }).catch(error => game.stage.fail(error));
+      }
       panel.paint(paint);
-      stylePanel.paint(paintStyle);
     }
-
+    function openRack() {
+      leaveStudio();
+      mode = 'rack';
+      album = false;
+      pending = null;
+      if (comparing) compare();
+      else refresh();
+    }
+    const frameFor = () => fittingFrame(game.stage.layout, fittingDensity(game.stage));
+    function dismiss() {
+      if (pending !== null) { pending = null; return refresh(); }
+      if (comparing) return compare();
+      if (album) return toggleAlbum();
+      if (mode === 'studio' || mode === 'dye' || (mode === 'looks' && (game.stage.layout.portrait || frameFor().compact))) openRack();
+      else close();
+    }
     async function close() {
+      if (closed) return;
+      closed = true;
+      world.setWardrobeFocus('full');
       panel.close();
-      stylePanel.close();
       game.save();
       if (hero) await world.hideActor();
+      else if (comparing) { comparing = false; await redress(); }
+      ui.keys = keys;
+      ui.background = back;
       resolve();
     }
-    if(options.invited)panel.dismiss=close;
+    function browse(slot, change = false) {
+      leaveStudio();
+      tab = slot;
+      selected = currentItem();
+      anchor = Math.max(0, items().indexOf(selected));
+      mode = 'rack';
+      channel = 0;
+      refresh(change);
+    }
+    function putOn(id) {
+      if (hair()) s.hero.hair.bangs = id;
+      else if (!owns(id) && !sim.toggleWear(s, who, id)) return;
+      selected = id;
+      anchor = items().indexOf(selected);
+      channel = 0;
+      refresh(true);
+    }
+    function removePiece() {
+      if (!selected || !owns(selected) || !['outer','legs','acc'].includes(tab)) return;
+      if (sim.toggleWear(s, who, selected)) browse(tab, true);
+    }
+    function mix() {
+      if (!selected || !owns(selected)) return;
+      if (mode === 'dye') {
+        album = false;
+        pending = null;
+        return comparing ? compare() : refresh();
+      }
+      leaveStudio();
+      original = colours(selected);
+      marks = [];
+      channel = 0;
+      mode = 'dye';
+      swatchStart = 0;
+      album = false;
+      pending = null;
+      if (comparing) compare();
+      else refresh();
+    }
+    function setColour(colour, point) {
+      if (hair()) s.hero.hair.color = colour;
+      else if (!sim.dye(s, who, selected, channel, colour)) return;
+      marks[channel] = point;
+      refresh(true);
+    }
+    function usePreset(id) {
+      if (!sim.wearPreset(s, who, id)) return;
+      const pieces = sim.pieces(wear());
+      const slot = pieces.some(piece => CLOTHES[piece.id].slot === tab) ? tab : wear().dress ? 'dress' : 'top';
+      browse(slot, true);
+    }
 
-    world.hideActor().then(() => {
-      showActor();
-    });
-    panel.paint(paint);
-    stylePanel.paint(paintStyle);
+    function icon(p, id, cx, y, size) {
+      if (hair()) {
+        p.image(game.face('hero', 'smile', { hair: { ...s.hero.hair, bangs: id } }), cx - size / 2, y, size, size, { r: 14 });
+      } else {
+        const g = p.g;
+        g.save();
+        g.translate(cx - size / 2, y);
+        // Keep the original catalogue illustration when a custom dye is chosen.
+        // Colour chips and the live fitting stage reflect the actual saved swatches.
+        drawGarmentIcon(g, id, size, undefined, drawMannequin);
+        g.restore();
+      }
+    }
+
+    const walk = () => world.previewWardrobeWalk();
+    const pose = world.previewWardrobePose && (() => world.previewWardrobePose('pose'));
+    const greet = world.previewWardrobePose && (() => world.previewWardrobePose('greet'));
+
+    function paint(p) {
+      const layout = game.stage.layout, frame = frameFor();
+      drawDrawer(p, frame, local => paintSheet(local, layout.portrait || frame.compact));
+      mirrorTools(p, frame, { L, portrait: layout.portrait, focus: camera, zoom, comparing,
+        compare, album: album && !comparing, toggleAlbum, openStudio,
+        studio: mode === 'studio' && !album && !comparing, favourite: s.lookbook?.[who]?.star, recall });
+    }
+
+    function paintSheet(p, portrait = false) {
+      // A landscape rack always shows its style summary and outfits.
+      const page = comparing ? 'compare' : album ? 'album' : !portrait && mode === 'looks' ? 'rack' : mode;
+      p.sheet(0, 0, p.panel.w, p.panel.h, { accent: palette });
+      fittingRibbon(p, { L, name: comparing ? L(['試穿前', 'Before']) : name,
+        charm: sim.outfitCharm(comparing ? initial.wear : wear()), portrait, mode: page, openRack,
+        mix, canMix: selected && owns(selected), showLooks: () => {
+          leaveStudio();
+          mode = 'looks'; album = false; pending = null;
+          if (comparing) compare();
+          else refresh();
+        }, close, walk, pose, greet });
+      if (comparing) compareDrawer(p, { L, portrait, before: initial, after: game.spec(who, 'smile'), compare, palette });
+      else if (album) albumDrawer(p, { L, portrait, row: s.lookbook?.[who], recall, store, pin, pending,
+        cancel: () => { pending = null; refresh(); }, notice, palette, back: toggleAlbum });
+      else if (page === 'studio') studioDrawer(p, { L, who, portrait, palette, finish: actor.finish, back: openRack,
+        choose: (slot, value) => applyFinish({ ...actor.finish, [slot]: value }),
+        suggest: () => {
+          const [tone, stud] = signature[who];
+          applyFinish({ tone, stud });
+        },
+      });
+      else if (page === 'dye') paintDye(p, portrait);
+      else if (page === 'looks') portraitLooks(p, { L, stats: sim.outfitStyles(wear()), palette, presets: PRESETS,
+        apply: usePreset, aff: actor.aff, likes: hero ? null : HEROINES[who].likes.map(k => L(STYLES[k])).join(' · '), openRack });
+      else paintCloset(p, portrait);
+    }
+
+    function paintCloset(p, portrait) {
+      const list = items();
+      const limit = portrait ? 3 : PAGE_SIZE;
+      const pages = Math.max(1, Math.ceil(list.length / limit));
+      const page = Math.min(pages - 1, Math.floor(anchor / limit));
+      const visible = list.slice(page * limit, (page + 1) * limit);
+      const turn = offset => {
+        anchor = (page + pages + offset) % pages * limit;
+        selected = list.slice(anchor, anchor + limit).find(owns);
+        // When rotating back to the shorter rack, keep that accessory in view.
+        if (selected) anchor = list.indexOf(selected);
+        refresh();
+      };
+      const details = !selected ? '' : hair() ? L(['自由調整髮色', 'Choose a hair colour']) : [
+        L(['魅力','Charm']) + ' +' + CLOTHES[selected].charm,
+        ...Object.entries(CLOTHES[selected].styles).map(([k, n]) => L(STYLES[k]) + ' +' + n),
+      ].join('  ·  ');
+      const remove = ['outer', 'legs', 'acc'].includes(tab) && selected && owns(selected) ? removePiece : null;
+      if (portrait) return portraitRack(p, { L, slots, tab, browse, palette, selected, visible, owns, page, pages, turn,
+        edit: mix, remove, title, details, walk, pose, greet, hero, icon, colours, select: putOn });
+      slots.forEach((slot, i) => {
+        const label = L(SLOTS[slot]);
+        p.segment(24 + i * 107, 90, 102, 50, label, tab === slot, () => browse(slot), {
+          size: p.measure(label, 16, 700) > 93 ? 14 : 16,
+        });
+      });
+      const compact = visible.length > 4;
+      if (!visible.length) {
+        p.well(24, 160, 744, 262);
+        p.star(396, 225, 22, THEME.gold);
+        p.text(L(['這裡還沒有衣服', 'Nothing in this section yet']), 396, 265,
+          { family: SERIF, size: 23, weight: 750, align: 'center' });
+        p.text(L(hero ? ['到商店街的花漾衣櫥看看吧。','Find more pieces at Bloom Boutique on the shopping street.']
+          : ['送她一件新衣，或解鎖新的套裝。','Give her something to wear or unlock another outfit.']),
+          396, 317, { size: 17, align: 'center', color: THEME.soft });
+      }
+      const columns = compact ? 4 : Math.max(2, visible.length);
+      const step = 756 / columns, h = compact ? 126 : 262;
+      visible.forEach((id, i) => {
+        const w = step - 12;
+        const x = 24 + i % columns * step, y = 160 + Math.floor(i / columns) * 136;
+        const on = owns(id), picked = selected === id, tone = picked ? palette : on ? THEME.mint : THEME.faint;
+        p.card(x, y, w, h, { r: 13, fill: picked ? '#fffdf7' : '#f6ece0', stroke: picked ? palette : THEME.line,
+          lineW: picked ? 2.5 : 1, shadow: picked ? 0.13 : 0 });
+        const size = compact ? 81 : Math.min(176, w - 22);
+        icon(p, id, x + w / 2, y + (compact ? 6 : 22), size);
+        if (on) p.chip(L(['穿著中', 'Worn']), x + 10, y + 9, { size: 13, color: tone, h: 23, padX: 8 });
+        line(p, title(id), x + w / 2, y + h - (compact ? 33 : 57), w - 14,
+          { size: compact ? 16 : 19, weight: 750, color: tone === THEME.faint ? THEME.ink : tone, align: 'center' });
+        const swatches = colours(id);
+        swatches.forEach((c, j) => {
+          if (compact) dot(p.g, x + w - 15, y + 16 + 17 * j, 6, c);
+          else dot(p.g, x + w / 2 + (j - (swatches.length - 1) / 2) * 21, y + h - 18, 7, c);
+        });
+        const label = on ? title(id) + ' · ' + L(['穿著中', 'Worn']) : title(id);
+        p.hit(x, y, w, h, () => putOn(id), { label, selected: picked });
+      });
+      if (visible.length === 1) {
+        p.text(L(['試穿小提醒', 'Fitting tip']), 440, 227, { size: 22, weight: 750, family: SERIF });
+        p.text(L(hair() ? ['到商店街的髮廊換髮型，在這裡調整髮色。', 'Visit the Hair Studio for new cuts. Choose hair colours here.']
+          : ['先穿上喜歡的款式，再切到染色。每件衣服都會記住你挑的顏色。','Try it on, then open Dye. Each piece remembers its own colours.']),
+          440, 273, { size: 17, maxW: 302, lineH: 26, color: THEME.soft });
+      }
+
+      if (selected) {
+        line(p, title(selected), 26, 442, 415, { size: 21, weight: 750, family: SERIF });
+        line(p, details, 26, 476, 407, { size: 16, color: THEME.soft, weight: 550 });
+        if (remove) {
+          p.button(448, 444, 148, 50, L(['卸下這件','Remove piece']), removePiece, { size: 16 });
+        }
+      } else if (visible.length) {
+        p.text(L(['選一件試穿，再替它配色。','Pick a piece to try on, then choose its colours.']), 26, 455, { size: 17, color: THEME.soft });
+      }
+      if (pages > 1) {
+        p.button(608, 444, 52, 52, '‹', () => turn(-1), { accessibleName: L(['上一頁','Previous page']), size: 24 });
+        p.text((page + 1) + ' / ' + pages, 688, 458, { align: 'center', size: 15 });
+        p.button(716, 444, 52, 52, '›', () => turn(1), { accessibleName: L(['下一頁','Next page']), size: 24 });
+      } else if (selected) {
+        p.button(608, 444, 160, 50, L(['調整配色','Edit colours']), mix, { kind: 'dark', size: 16 });
+      }
+      paintSummary(p);
+    }
+
+    function paintSummary(p) {
+      const stats = Object.entries(sim.outfitStyles(wear())).sort((a,b) => b[1] - a[1]);
+      p.card(24, 511, 744, 85, { fill: '#efe2d2', shadow: 0, stroke: null });
+      const twoRows = stats.length > 6, step = 716 / (twoRows ? 4 : Math.max(1, stats.length));
+      stats.forEach(([key, n], i) => {
+        const x = 39 + (twoRows ? i % 4 : i) * step;
+        if (twoRows) {
+          const y = 524 + Math.floor(i / 4) * 37;
+          line(p, L(STYLES[key]), x, y, 67, { color: THEME.soft, size: 15, weight: 650 });
+          p.bar(x + 68, y + 6, 59, 8, n, 10, { color: palette });
+          p.text(String(n), x + 156, y, { size: 15, weight: 750, align: 'right', color: palette });
+          return;
+        }
+        line(p, L(STYLES[key]), x, 529, step - 54, { color: THEME.soft, size: 16, weight: 650 });
+        p.text(String(n), x + step - 26, 527, { size: 18, weight: 750, align: 'right', color: palette });
+        p.bar(x, 562, step - 26, 9, n, 10, { color: palette });
+      });
+      if (hero) {
+        p.heart(43, 639, 10);
+        p.text(L(['搭配學姊喜歡的風格，聊天時更容易拉近距離。', 'Match her favourite style to grow closer when you talk.']),
+          70, 626, { size: 18, color: THEME.soft });
+      } else {
+        p.text(L(['她偏愛','She likes']), 26, 613, { size: 15, color: THEME.soft });
+        line(p, HEROINES[who].likes.map(style => L(STYLES[style])).join(' · '), 26, 639, 265,
+          { size: 18, weight: 700, color: palette });
+        PRESETS.forEach(([id, label, need], i) => {
+          const locked = need > s.girls[who].aff;
+          p.button(304 + i * 158, 609, 148, 58, L(label), () => usePreset(id), {
+            size: 16, disabled: locked, sub: locked ? '♥ ' + need : undefined,
+          });
+        });
+      }
+    }
+
+    function spectrum(p, x, y, w, h) {
+      const g = p.g;
+      g.save();
+      g.clip(rrect(x, y, w, h, 12));
+      // A slight overlap keeps neighbouring tints flush on fractional viewports.
+      for (let dx = 0; dx < w; dx += 2) {
+        const grad = g.createLinearGradient(0, y, 0, y + h);
+        for (const t of [0, .25, .5, .75, 1]) grad.addColorStop(t, colourAt(dx / w, t));
+        g.fillStyle = grad;
+        g.fillRect(x + dx, y, 3, h);
+      }
+      // The ring tracks the actual sample, independently for main and trim.
+      // Normalised coordinates survive rotating the phone while still mixing.
+      const point = marks[channel];
+      if (point) {
+        g.beginPath();
+        g.arc(x + point.u * w, y + point.v * h, 10, 0, Math.PI * 2);
+        g.lineWidth = 5; g.strokeStyle = '#192345ba'; g.stroke();
+        g.lineWidth = 2.5; g.strokeStyle = '#fffef7'; g.stroke();
+      }
+      g.restore();
+      p.hit(x, y, w, h, (px, py) => {
+        const u = px / w, v = py / h;
+        setColour(colourAt(u, v), { u, v });
+      }, { hover: false, label: L(['自訂顏色','Custom colour']) });
+    }
+
+    function paintDye(p, portrait) {
+      const swatches = hair() ? HAIR_DYES : DYES;
+      const coloursNow = colours(selected), current = coloursNow[channel];
+      if (portrait) return portraitDye(p, {
+        L, title: title(selected), icon: (p, cx, y, size) => icon(p, selected, cx, y, size),
+        colours: coloursNow, channel, setChannel(i) { channel = i; refresh(); },
+        swatches, start: swatchStart, next() { swatchStart = swatchStart ? 0 : 12; refresh(); },
+        setColour, hair: hair(), undo: current === original[channel] ? null : () => setColour(original[channel]), dismiss, spectrum,
+      });
+      p.card(24, 96, 744, 170, { fill: '#f4e9da', shadow: 0 });
+      icon(p, selected, 117, 106, 146);
+      line(p, title(selected), 219, 118, 480, { size: 24, family: SERIF, weight: 750 });
+      if (coloursNow.length > 1) {
+        [['主色','Main'],['輔色','Trim']].forEach((label, i) => {
+          const x = 219 + i * 150;
+          p.segment(x, 177, 140, 60, L(label), i === channel, () => { channel = i; refresh(); }, { size: 18 });
+        });
+      } else {
+        p.text(L(hair() ? ['髮色','Hair colour'] : ['單色款','Single colour']), 220, 190,
+          { size: 18, color: THEME.soft });
+      }
+      dot(p.g, 585, 205, 26, current);
+      p.text(current.toUpperCase(), 625, 193, { size: 18, weight: 700 });
+      p.text(L(['常用顏色','Colour palette']), 24, 288, { size: 20, weight: 750 });
+      const cols = Math.ceil(swatches.length / 2), step = 750 / cols;
+      swatches.forEach((colour, i) => {
+        const x = 24 + (i % cols) * step, y = 329 + Math.floor(i / cols) * 62;
+        const on = current.toLowerCase() === colour.toLowerCase();
+        p.card(x, y, step - 6, 54, { fill: colour, stroke: on ? THEME.ink : '#d6c8bd', shadow: 0, lineW: on ? 3 : 1 });
+        if (on) {
+          dot(p.g, x + (step - 6) / 2, y + 27, 9, '#fffdf9');
+          dot(p.g, x + (step - 6) / 2, y + 27, 5, THEME.ink);
+        }
+        p.hit(x, y, step - 6, 54, () => setColour(colour), { label: L(['色票 ','Colour ']) + colour, selected: on });
+      });
+      p.text(L(['自訂顏色','Custom colour']), 24, 464, { size: 19, weight: 750 });
+      p.text(L(['左右選色，上淺下深','Hue across, lighter at the top']), 766, 468,
+        { size: 15, align: 'right', color: THEME.soft });
+      spectrum(p, 24, 505, 744, 80);
+      p.button(24, 610, 240, 54, L(['復原這個顏色','Undo colour']), () => setColour(original[channel]),
+        { size: 16, disabled: current === original[channel] });
+      p.button(541, 610, 227, 54, L(['回衣櫥繼續搭配','Back to wardrobe']), dismiss, { size: 17, kind: 'dark' });
+    }
+
+    // Pick the page containing the active item, including a borrowed outfit from an invitation.
+    browse(tab, true);
   });
 }

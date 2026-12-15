@@ -28,7 +28,7 @@ const allWords = async page => (await visibleNodes(page)).map(n => n.name).join(
 const actions = async page => (await visibleNodes(page)).filter(n => !n.disabled && ['button', 'tab', 'radio', 'switch', 'group'].includes(n.role));
 const normalize = value => String(value ?? '').replace(/\s+/ug, ' ').trim();
 
-const controlName=value=>normalize(value).replace(/ · (?:Selected|已选)$/u, '');
+const controlName=value=>normalize(value).replace(/ · (?:Selected|已選)$/u, '');
 
 async function find(page, pattern, timeout = 18000) {
   const end = Date.now() + timeout;
@@ -47,9 +47,8 @@ async function activate(page, pattern, touch = false, at = [.5, .5]) {
   const n = await find(page, pattern);
   const point = await state(page, ({ id, bounds, at }) => {
     const game = window.loveElective, box = game.stage.canvasElement.getBoundingClientRect();
-    // The native projection reports its rectangles in the retained 1280×720 stage. A free colour strip
-    // must receive the actual local point, not just the centre supplied to semantic keyboard activation.
-    const size = game.stage.game?.screen ?? { width: 1280, height: 720 };
+    // Use the live stage dimensions for non-centre taps such as a dye strip.
+    const size = game.stage.native.screen;
     const nativePoint = at[0] === .5 && at[1] === .5 ? game.ui.point?.(id) : undefined;
     return nativePoint ?? { x: box.left + (bounds.x + bounds.width * at[0]) * box.width / size.width,
       y: box.top + (bounds.y + bounds.height * at[1]) * box.height / size.height };
@@ -76,7 +75,7 @@ async function open(options, lang = 'en', ratio = null) {
   const page = await openPage(browser, `${server.url}${path}/?lang=${lang}${ratio ? '&ratio=' + ratio : ''}`, options);
   pages.push(page);
   await wait(page, () => Boolean(window.loveElective?.ui));
-  await find(page, lang === 'en' ? /New Term/ : /开始新学期/);
+  await find(page, lang === 'en' ? /New Term/ : /開始新學期/);
   if (ratio) await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(ratio ? 1400 : 800);
   return page;
@@ -98,7 +97,52 @@ async function focusCheck(page) {
   const active = await state(page, () => window.loveElective.stage.canvasElement.getAttribute('aria-activedescendant'));
   check(Boolean(focused && active), 'PC keyboard focus is projected from the native UI semantic tree');
 }
+// Check actual projected rectangles at phone density after the native view has settled.
+async function phoneTargets(page, name) {
+  await frame(page);
+  const size = await state(page, () => {
+    const { stage } = window.loveElective;
+    const rect = stage.canvasElement.getBoundingClientRect();
+    const { width, height } = stage.native.screen;
+    return { sx: rect.width / width, sy: rect.height / height, width, height,
+      tall: stage.layout.portrait && rect.height > rect.width && rect.height >= .9 * innerHeight };
+  });
+  const controls = (await actions(page)).filter(item => item.role !== 'group');
+  const bad = controls.filter(({ bounds: b }) => b.width * size.sx < 43.99 || b.height * size.sy < 43.99 ||
+    b.x < -.5 || b.y < -.5 || b.x + b.width > size.width + .5 || b.y + b.height > size.height + .5);
+  check(size.tall && controls.length > 0 && !bad.length,
+    'portrait ' + name + ' fills the viewport with reachable 44px controls' +
+      (bad.length ? ' (' + bad.map(n => n.name).join(', ') + ')' : ''));
+}
+
+async function rotateInvites(page) {
+  const original = page.viewportSize();
+  const handle = await page.evaluateHandle(() => window.loveElective.stage.native);
+  try {
+    for (const size of [{width:852,height:393}, original]) {
+      await page.setViewportSize(size);
+      await wait(page, tall => window.loveElective.stage.layout.portrait === tall, size.height > size.width);
+      await frame(page);
+      check(await state(page, instance => window.loveElective.stage.native === instance, handle) &&
+        (await actions(page)).some(n => normalize(n.name) === 'Invites · Selected'),
+        'invitation tab and original stage survive rotation to ' + size.width + '×' + size.height);
+    }
+  } finally {
+    await handle.dispose();
+  }
+}
+
 async function begin(page, prefix, touch, baseline = false) {
+  if (prefix === 'portrait') {
+    const launch = await find(page, /^New Term$/);
+    const size = await state(page, () => {
+      const { stage } = window.loveElective;
+      const box = stage.canvasElement.getBoundingClientRect();
+      return [box.width / stage.native.screen.width, box.height / stage.native.screen.height];
+    });
+    check(launch.bounds.width * size[0] >= 44 && launch.bounds.height * size[1] >= 44,
+      'portrait New Term has a 44 CSS pixel touch target');
+  }
   await activate(page, /New Term/, touch);
   await wait(page, () => /September at Egret Academy/.test(window.loveElective.storyStatus?.text ?? ''));
   await find(page, /^Skip$/);
@@ -106,12 +150,14 @@ async function begin(page, prefix, touch, baseline = false) {
   await page.waitForTimeout(2800);
   check(await state(page, () => /September at Egret Academy/.test(window.loveElective.storyStatus?.text ?? '')), `${prefix} prologue waits for player input`);
   check(/September at Egret Academy/.test(await allWords(page)), `${prefix} revealed dialogue is exposed in native text semantics`);
+  if (prefix === 'portrait') await phoneTargets(page, 'prologue');
   await shot(page, prefix, 'prologue');
   await activate(page, /^Skip$/, touch);
   await find(page, /^Phone/);
   await find(page, /Dormitory/);
   await settleMap(page, touch);
   check(await state(page, () => window.loveElective.state.day === 1 && window.loveElective.state.energy === 100 && window.loveElective.state.money === 300), `${prefix} actual new term starts with original day, energy, and money`);
+  if (prefix === 'portrait') await phoneTargets(page, 'campus');
   await shot(page, prefix, 'campus', baseline);
 }
 async function phone(page, prefix, touch, baseline) {
@@ -121,13 +167,19 @@ async function phone(page, prefix, touch, baseline) {
   check(['Seniors','Tasks','Bag','Me','Settings','Letters','Invites'].every(name => available.some(node => controlName(node.name) === name)),
     `${prefix} all seven main phone pages are native and reachable`);
   check(/Not met yet/.test(await allWords(page)), `${prefix} unintroduced seniors retain their original profile hints`);
+  if (prefix === 'portrait') await phoneTargets(page, 'journal');
   await shot(page, prefix, 'phone', baseline);
   await activate(page, /^Tasks$/, touch); check(/Reward/.test(await allWords(page)), `${prefix} task list renders actual rewards`);
   await activate(page, /^Bag$/, touch); check(/bag is empty/i.test(await allWords(page)) || await state(page, () => Object.keys(window.loveElective.state.bag).length > 0), `${prefix} bag tab works`);
   await activate(page, /^Me$/, touch); check(/First-year student/.test(await allWords(page)), `${prefix} character stats tab works`);
   await activate(page, /^Letters$/, touch); check(Boolean(await allWords(page)), `${prefix} story letters open`);
   await activate(page, /^Invites$/, touch); check(Boolean(await allWords(page)), `${prefix} social invitations open`);
+  if (prefix === 'portrait') {
+    await rotateInvites(page);
+    await phoneTargets(page, 'invitations');
+  }
   await activate(page, /^Settings$/, touch); await find(page, /^Save progress$/);
+  if (prefix === 'portrait') await phoneTargets(page, 'settings');
   const previous = await state(page, () => window.loveElective.audio.muted);
   await activate(page, /^Sound:/, touch);
   check(await state(page, () => window.loveElective.audio.muted) !== previous, `${prefix} master mute responds in settings`);
@@ -151,13 +203,36 @@ async function phone(page, prefix, touch, baseline) {
   await activate(page, /^Close$/, touch); await find(page, /Dormitory/);
 }
 
+// Only accept a committed live skin. The save changes before texture decoding
+// finishes, and the unanimated fallback can display the same character.
+async function fitting(page, garment, clip = 'idle') {
+  const snapshot = await page.waitForFunction(([id, wanted]) => {
+    const actor = window.loveElective.world.actor;
+    const pose = actor?.rig?.animation;
+    if (!actor?.full || actor.pending || pose?.format !== 'egret.bones/1' || !pose.meshes ||
+        !pose.items.includes('item/' + id) || pose.clip !== wanted) return false;
+    return { fingerprint: actor.rig.atlasFingerprint, bones: pose.bones.length, tick: pose.tick };
+  }, [garment, clip], { polling: 'raf', timeout: 12000 });
+  try { return await snapshot.jsonValue(); }
+  finally { await snapshot.dispose(); }
+}
+
 async function wardrobe(page, prefix, touch, baseline) {
   await activate(page, /Dormitory/, touch); await find(page, /Open the wardrobe/);
   await activate(page, /Open the wardrobe/, touch); await find(page, /^Done$/); await page.waitForTimeout(1000);
+  const tee = await fitting(page, 'tee');
   await shot(page, prefix, 'wardrobe', baseline);
+  await activate(page, /^Try walking$/, touch);
+  const walk = await fitting(page, 'tee', 'walk');
+  const idle = await fitting(page, 'tee');
+  check(walk.bones > 1 && walk.tick < idle.tick && idle.fingerprint === tee.fingerprint,
+    `${prefix} wardrobe Egret Bones preview walks, returns to idle and keeps the same look`);
   await activate(page, /White Shirt/, touch);
   await wait(page, () => window.loveElective.state.hero.wear.top?.id === 'shirt');
-  check(true, `${prefix} native wardrobe card equips White Shirt`);
+  const shirt = await fitting(page, 'shirt');
+  check(Boolean(tee.fingerprint && shirt.fingerprint && shirt.fingerprint !== tee.fingerprint),
+    `${prefix} native wardrobe card equips White Shirt with new Egret Bones atlas pixels`);
+  await activate(page, /^Dye$/, touch);
   await activate(page, /^Trim$/, touch);
   const dye = () => state(page, () => window.loveElective.state.hero.wear.top?.c?.[1]);
   const original = await dye();
@@ -166,13 +241,23 @@ async function wardrobe(page, prefix, touch, baseline) {
   await activate(page, /Custom colour/i, touch, [.81, .79]);
   const second = await dye();
   check(Boolean(first && second && first !== original && first !== second), `${prefix} continuous colour strip preserves actual local x/y and changes trim (${first} → ${second})`);
+  const tinted = await fitting(page, 'shirt');
+  check(Boolean(tinted.fingerprint && tinted.fingerprint !== shirt.fingerprint),
+    `${prefix} the changed trim reaches the active Egret Bones atlas`);
+  await activate(page, /^Wardrobe$/, touch);
   await activate(page, /Graphic Tee/, touch); await wait(page, () => window.loveElective.state.hero.wear.top?.id === 'tee');
+  await fitting(page, 'tee');
   await activate(page, /White Shirt/, touch); await wait(page, () => window.loveElective.state.hero.wear.top?.id === 'shirt');
-  check(await dye() === second, `${prefix} the selected garment remembers its own dye after swapping`);
+  const restored = await fitting(page, 'shirt');
+  check(await dye() === second && restored.fingerprint === tinted.fingerprint,
+    `${prefix} the selected garment remembers its own dye and appearance after swapping`);
   await activate(page, /^Bottom$/, touch);
   await activate(page, /Slim Slacks/, touch);
   await wait(page, () => window.loveElective.state.hero.wear.bottom?.id === 'slacks');
-  check(!(await actions(page)).some(n => normalize(n.name) === 'Trim'), `${prefix} single-colour trouser hides unsupported trim`);
+  await fitting(page, 'slacks');
+  await activate(page, /^Dye$/, touch);
+  await find(page, /Custom colour/i);
+  check(!(await actions(page)).some(n => controlName(n.name) === 'Trim'), `${prefix} single-colour trouser hides unsupported trim`);
   await activate(page, /^Done$/, touch);
   await find(page, /Back to the campus map/);
   await activate(page, /Back to the campus map/, touch); await find(page, /Shopping Street/);
@@ -193,7 +278,9 @@ async function desktop() {
   check(hoverIn && hoverOut, 'actual pointer hover enters and leaves a native title control with correct cursor feedback');
   await activate(page, /^Sound on$/); check(await state(page, () => window.loveElective.audio.muted), 'title sound toggle works');
   await activate(page, /^中文$/); await wait(page, () => window.loveElective.lang === 'zh');
-  check(await state(page, () => document.documentElement.lang) === 'zh-CN', 'title language switches document and game');
+  check(await state(page, () => document.documentElement.lang) === 'zh-TW', 'title language switches document and game');
+  check(await state(page, () => [...document.fonts].some(face => face.family.replaceAll('"', '') === 'Love Campus TC' && face.status === 'loaded')),
+    'the shipped Taiwanese Traditional Chinese font is loaded in the browser');
   await activate(page, /^English$/); await wait(page, () => window.loveElective.lang === 'en');
   await activate(page, /^Memories/); await find(page, /^Endings$/);
   await activate(page, /^Endings$/); await find(page, /^Achievements$/); await activate(page, /^Achievements$/);
@@ -269,7 +356,8 @@ async function mobile(prefix, options) {
 try {
   const routes = [['Desktop keyboard/mouse',desktop], ['Portrait emulated touch',() => mobile('portrait',{width:390,height:844})],
     ['Landscape emulated touch',() => mobile('wide',{width:844,height:390})], ['Desktop ratio2 visual baseline',visualDesktop]];
-  const selected = process.argv.includes('--visual-only') ? routes.slice(-1) : process.argv.includes('--desktop-only') ? routes.slice(0, 1) : routes;
+  const selected = process.argv.includes('--portrait-only') ? routes.slice(1, 2)
+    : process.argv.includes('--visual-only') ? routes.slice(-1) : process.argv.includes('--desktop-only') ? routes.slice(0, 1) : routes;
   for (const [name, run] of selected) {
     const start = pages.length;
     try { await run(); } catch (error) { check(false, `${name} walk stopped: ${error.message.split('\n')[0]}`); }

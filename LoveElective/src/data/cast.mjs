@@ -15,11 +15,11 @@ const p = (id, c1, c2) => (c1 ? { id, c: [c1, c2] } : { id });
 export const HEROINES = {
   qingge: {
     name: ['沈清歌', 'Shen Qingge'],
-    role: ['学生会会长 · 大三', 'Student council president, year 3'],
+    role: ['學生會長 · 大三', 'Student council president, year 3'],
     color: '#5a6fd8',
     home: 'library',
     bio: [
-      '成绩与气场都无可挑剔的会长。不习惯被人靠得太近，却会记住每个人说过的话。',
+      '成績亮眼，說起話來很有分量。不習慣別人靠得太近，卻連你隨口提過的小事都記得。',
       "A president flawless in grades and bearing. She keeps people at arm's length, yet remembers everything they say.",
     ],
     look: { sex: 'f', skin: '#ffe9dc', eye: '#5a6fd8', hair: { style: 'long', bangs: 'hime', color: '#2c3152', length: 470 } },
@@ -40,11 +40,11 @@ export const HEROINES = {
   },
   linxia: {
     name: ['林夏', 'Lin Xia'],
-    role: ['田径社王牌 · 大二', 'Track team ace, year 2'],
+    role: ['田徑社王牌 · 大二', 'Track team ace, year 2'],
     color: '#ff8a5c',
     home: 'field',
     bio: [
-      '像盛夏的风一样直来直去。输了会不甘心，赢了会第一个冲过来击掌。',
+      '像盛夏的風，直來直往。輸了會不甘心，贏了第一個衝過來找你擊掌。',
       'As direct as a summer breeze. She hates losing, and is the first to run over for a high five when she wins.',
     ],
     look: { sex: 'f', skin: '#ffdcc2', eye: '#e0843a', hair: { style: 'pony', bangs: 'side', color: '#c9703a' } },
@@ -65,12 +65,12 @@ export const HEROINES = {
     weekend: ['field', 'street', 'gate', 'cafe'],
   },
   wanqing: {
-    name: ['苏晚晴', 'Su Wanqing'],
-    role: ['美术社社长 · 大三', 'Art club president, year 3'],
+    name: ['蘇晚晴', 'Su Wanqing'],
+    role: ['美術社社長 · 大三', 'Art club president, year 3'],
     color: '#7cc47a',
     home: 'artroom',
     bio: [
-      '说话轻声细语，画笔却很大胆。喜欢把重要的人悄悄画进速写本里。',
+      '說話輕聲細語，下筆卻很大膽。翻翻她的速寫本，就知道她把誰放在心上。',
       'Soft-spoken, but bold with a brush. She quietly sketches the people who matter to her.',
     ],
     look: { sex: 'f', skin: '#ffeee4', eye: '#7a9a5a', hair: { style: 'wavy', bangs: 'wispy', color: '#b98a66', length: 430 } },
@@ -96,12 +96,12 @@ export const HEROINES = {
     weekend: ['artroom', 'gate', 'cafe', 'rooftop'],
   },
   xinglan: {
-    name: ['顾星澜', 'Gu Xinglan'],
-    role: ['轻音社主唱 · 大二', 'Band vocalist, year 2'],
+    name: ['顧星瀾', 'Gu Xinglan'],
+    role: ['熱音社主唱 · 大二', 'Band vocalist, year 2'],
     color: '#b05ad8',
     home: 'musicroom',
     bio: [
-      '舞台上光芒四射，舞台下懒得解释。讨厌黏人的家伙，却会给认可的人留一个位置。',
+      '上台很耀眼，下了台卻懶得解釋。最怕別人黏，還是會偷偷替在意的人留位子。',
       "Dazzling on stage, wordless off it. She can't stand clingy people, but keeps a seat for those she respects.",
     ],
     look: { sex: 'f', skin: '#fbe6dc', eye: '#b05ad8', hair: { style: 'short', bangs: 'messy', color: '#8f8fb4', streak: '#e04a8a' } },
@@ -131,12 +131,12 @@ export const HEROINES = {
     weekend: ['musicroom', 'street', 'musicroom', 'rooftop'],
   },
   zhiwei: {
-    name: ['叶知微', 'Ye Zhiwei'],
-    role: ['计算机系王牌 · 大二', 'Computer science ace, year 2'],
+    name: ['葉知微', 'Ye Zhiwei'],
+    role: ['資工系王牌 · 大二', 'Computer science ace, year 2'],
     color: '#3ea6c9',
     home: 'lab',
     bio: [
-      '计算机系的王牌，凌晨三点机房的常客。嘴上从不饶人，被夸奖时耳朵会先红。',
+      '資工系的王牌，凌晨三點還常待在電腦教室。嘴上不饒人，一被誇獎，耳朵就先紅了。',
       'The ace of the computer science department and a regular in the lab at 3 a.m. Her tongue is merciless; her ears turn red at praise.',
     ],
     look: { sex: 'f', skin: '#ffeadf', eye: '#3ea6c9', hair: { style: 'twin', bangs: 'part', color: '#7fa3c7', length: 440 } },
@@ -167,11 +167,11 @@ export const HEROINES = {
   },
   tangmi: {
     name: ['唐蜜', 'Tang Mi'],
-    role: ['甜品社 · 咖啡店店员 · 大二', 'Dessert club and café barista, year 2'],
+    role: ['甜點社 · 咖啡店店員 · 大二', 'Dessert club and café barista, year 2'],
     color: '#e0507a',
     home: 'cafe',
     bio: [
-      '笑起来像加了双份糖浆。最擅长把人逗得面红耳赤，然后装作什么都没发生。',
+      '笑起來像多加了一份糖漿。最會把人逗到臉紅，再若無其事地問你要不要續杯。',
       'Her smile is a double shot of syrup. She loves making people blush, then acting as if nothing happened.',
     ],
     look: { sex: 'f', skin: '#fff0e6', eye: '#e0507a', hair: { style: 'buns', bangs: 'wispy', color: '#f4a3bd' } },
@@ -198,7 +198,7 @@ export const HEROINES = {
     color: '#c9a13e',
     home: 'rooftop',
     bio: [
-      '总在天台等星星的学姐。话很少，但每一句都像是认真想过才说出口。',
+      '總在頂樓等星星的學姊。話不多，每一句卻像是在心裡練習了好幾次。',
       'The senior who waits for stars on the roof. She says little, and means every word.',
     ],
     look: { sex: 'f', skin: '#fff3ee', eye: '#c9a13e', hair: { style: 'long', bangs: 'curtain', color: '#e6e6f2', length: 560, ahoge: true } },
@@ -231,17 +231,17 @@ export const HERO = {
 /** Affection needed for each stage of a relationship. */
 export const LEVELS = [
   { at: 0, name: ['陌生人', 'Stranger'] },
-  { at: 15, name: ['点头之交', 'Acquaintance'] },
+  { at: 15, name: ['點頭之交', 'Acquaintance'] },
   { at: 35, name: ['朋友', 'Friend'] },
-  { at: 55, name: ['暧昧', 'Something More'] },
-  { at: 75, name: ['心动', 'Heart Aflutter'] },
-  { at: 90, name: ['两情相悦', 'Mutual'] },
+  { at: 55, name: ['曖昧', 'Something More'] },
+  { at: 75, name: ['心動', 'Heart Aflutter'] },
+  { at: 90, name: ['兩情相悅', 'Mutual'] },
 ];
 
 export const STATS = {
-  intellect: ['学识', 'Intellect'],
-  fitness: ['体能', 'Fitness'],
-  art: ['才艺', 'Art'],
+  intellect: ['學識', 'Intellect'],
+  fitness: ['體能', 'Fitness'],
+  art: ['才藝', 'Art'],
   charm: ['魅力', 'Charm'],
-  eq: ['情商', 'Empathy'],
+  eq: ['同理心', 'Empathy'],
 };

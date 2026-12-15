@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { sceneSpec } from '../src/art/story-looks.mjs';
 
 // Exercise the real runner with only drawing/input adapters replaced. These
 // checks prove scheduling and reader policy, not browser rendering or hardware.
 const source = readFileSync(new URL('../src/screens/story.mjs', import.meta.url), 'utf8')
   .replace(/^import .*;\r?\n/gm, '').replace('export async function playScript', 'async function playScript');
-const loadRunner = new Function('W', 'THEME', 'FONT', 'SERIF', 'wrapText', 'rgba', 'rrect', 'poly',
+const loadRunner = new Function('sceneSpec', 'W', 'THEME', 'FONT', 'SERIF', 'wrapText', 'rgba', 'rrect', 'poly',
   'HEROINES', 'STATS', 'GIFTS', 'SUPPLIES', 'CLOTHES', 'SLOTS_OF_DAY', 'sim', 'openWardrobe', source + '\nreturn playScript;');
 const wrapText = (_g, text) => String(text).split('\n');
-const runner = loadRunner(1280, { violet: '#000', soft: '#000', sky: '#000', ink: '#000' }, '', '', wrapText,
+const runner = loadRunner(sceneSpec, 1280, { violet: '#000', soft: '#000', sky: '#000', ink: '#000' }, '', '', wrapText,
   () => '', () => ({}), () => ({}), { linxia: { name: ['林夏', 'Lin Xia'], color: '#000' } }, {}, {}, {},
   { shirt: { name: ['襯衫', 'Shirt'] }, trousers: { name: ['長褲', 'Trousers'] } }, [{ light: 'day' }],
   { bailuZeroMatches: (s, key) => Boolean(s.flags[key]), socialStatus: () => ({ lead: 'linxia' }),
@@ -100,10 +101,10 @@ test('reader skip never advances a line that was unread on entry, even after mar
   const h = harness(t, [['n', '第一次', 'First'], ['n', '第二次', 'Second']],
     { has: () => false, mark: (key, text) => marked.push([key, text]) });
   await h.until(() => h.game.storyStatus?.text === '第一次');
-  assert.equal(h.button('快进已读').options.disabled, true);
+  assert.equal(h.button('快轉已讀').options.disabled, true);
   assert.equal(marked.length, 0);
   h.key('Control');
-  h.click('快进已读');
+  h.click('快轉已讀');
   await h.tick();
   assert.deepEqual(marked, [['0', JSON.stringify(['第一次', 'First'])]]);
   h.key('Control', { repeat: true });
@@ -119,12 +120,17 @@ test('enabled skip crosses read text and stops before an unread voiced line', as
   const h = harness(t, [['n', '已讀', 'Read'], ['voice', 'social-pool-01'], ['linxia', 'smile', '新句', 'New']],
     { has: key => key === '0', mark() {} });
   await h.until(() => h.game.storyStatus?.text === '已讀');
-  h.click('快进已读');
+  h.click('快轉已讀');
   // The retained text may become ready before this input. A clock tick then finishes its reveal,
   // and the following tick consumes the skip; either scheduling path must stop on the unread line.
   for (let i = 0; i < 3 && h.game.storyStatus?.text === '已讀'; i++) await h.tick();
   await h.until(() => h.game.storyStatus?.text === '新句');
   assert.deepEqual(h.voiceCalls, ['social-pool-01']);
+  let replays = 0;
+  h.game.audio.replayVoice = () => { replays++; };
+  h.click('重聽');
+  assert.equal(replays, 1);
+  assert.equal(h.game.storyStatus.text, '新句');
   await h.tick();
   await h.tick();
   assert.equal(h.done, false);
@@ -138,7 +144,7 @@ test('changed text at a previously read step remains unread', async t => {
     { has: (key, text) => seen.get(key) === text, mark: (key, text) => seen.set(key, text) });
   await h.until(() => h.game.storyStatus?.text === '改過的新句');
   assert.equal(h.game.storyStatus.readAtEntry, false);
-  assert.equal(h.button('快进已读').options.disabled, true);
+  assert.equal(h.button('快轉已讀').options.disabled, true);
   h.key('Control');
   await h.tick();
   assert.equal(h.done, false);
@@ -253,7 +259,7 @@ test('hidden or cancelled text is not added to read history', async t => {
 test('without reader the original Skip still skips fresh text and registers no reader listeners', async t => {
   const h = harness(t, [['n', '甲', 'A'], ['n', '乙', 'B']], undefined);
   await h.until(() => h.game.storyStatus?.text === '甲');
-  h.click('跳过');
+  h.click('略過');
   for (let i = 0; i < 5 && !h.done; i++) await h.tick();
   assert.equal(h.done, true);
   assert.equal([...h.listeners.values()].reduce((sum, set) => sum + set.size, 0), 0);

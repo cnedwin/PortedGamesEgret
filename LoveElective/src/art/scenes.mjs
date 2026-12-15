@@ -282,7 +282,7 @@ const SCENES = {
         g.fillStyle = '#f6e7b8';
         g.font = '700 26px serif';
         g.textAlign = 'center';
-        for (const [n, ch] of [...(s < 0 ? '白鹭学院' : '明德致远')].entries()) g.fillText(ch, x, 366 + n * 28);
+        for (const [n, ch] of [...(s < 0 ? '白鷺學院' : '明德致遠')].entries()) g.fillText(ch, x, 366 + n * 28);
         lamp(g, x, 270, 150, tod);
         fill(g, ellipse(x, 270, 15, 18), TIMES[tod].glow ? '#fff3c0' : '#ffffff');
       }
@@ -319,9 +319,9 @@ const SCENES = {
       g.font = '26px "Comic Sans MS", cursive';
       g.fillStyle = rgba('#ffffff', 0.85);
       g.textAlign = 'left';
-      g.fillText('心动选修课', 912, 166);
+      g.fillText('心動選修課', 912, 166);
       g.font = '17px "Comic Sans MS", cursive';
-      g.fillText('Lesson 1: 认识一个人', 912, 200);
+      g.fillText('Lesson 1: 認識一個人', 912, 200);
       g.beginPath();
       g.moveTo(912, 216);
       g.lineTo(1150, 216);
@@ -1039,10 +1039,10 @@ const SCENES = {
       }
       // Shop fronts shrinking towards the end of the street.
       const fronts = [
-        ['#f4a3bd', '花漾衣橱', '#fff5f8'],
-        ['#8fd3ff', '礼物小铺', '#f2fbff'],
+        ['#f4a3bd', '花漾衣櫥', '#fff5f8'],
+        ['#8fd3ff', '禮物小舖', '#f2fbff'],
         ['#ffd76a', '便利店', '#fffaf0'],
-        ['#b08cff', '发型屋', '#f7f2ff'],
+        ['#b08cff', '髮廊', '#f7f2ff'],
       ];
       for (const s of [-1, 1])
         for (let i = 3; i >= 0; i--) {

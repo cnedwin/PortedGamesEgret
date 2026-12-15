@@ -1,3 +1,4 @@
+import { tracks } from './data/speech-tracks.mjs';
 // The original notes are rendered once. Egret owns playback, music looping,
 // browser unlock, hidden-page suspension, volume and sound lifetimes.
 import { createBrowserAudio } from '@egret/engine/web/audio';
@@ -12,9 +13,12 @@ const CHORDS = [
 const BEAT = 0.42;
 const RATE = 32000;
 const hz = semitone => 220 * 2 ** (semitone / 12);
-const SCENE_MUSIC = new Set(['bailu-zero-night', 'bailu-zero-mystery', 'bailu-zero-warm', 'campus-social-day']);
+const SCENE_MUSIC = new Set([
+  'bailu-zero-night', 'bailu-zero-mystery', 'bailu-zero-warm', 'campus-social-day',
+  'heart-qingge', 'heart-linxia', 'heart-wanqing', 'heart-xinglan', 'heart-zhiwei', 'heart-tangmi', 'heart-bailu',
+]);
 const SETTINGS_KEY = 'love-elective-audio-v1';
-const VOICE_CUE = /^(bailu-zero-(0[1-9]|1[0-9]|2[0-2])|social-(pool|pajama|lounge)-0[1-5])$/;
+const VOICE_CUE = /^(bailu-zero-(0[1-9]|1[0-9]|2[0-2])|social-(pool|pajama|lounge)-0[1-5]|date-(qingge|linxia|wanqing|xinglan|zhiwei|tangmi|bailu)-0[1-5]|highlight-(qingge|linxia|wanqing|xinglan|zhiwei|tangmi|bailu)-0[1-5]|heart-(qingge|linxia|wanqing|xinglan|zhiwei|tangmi|bailu)-(post|secret|call|future))$/;
 const DIALOGUE_MUSIC_LEVEL = 0.23;
 // Keep the music ramp ahead of short consonant onsets in the recorded dialogue.
 const DIALOGUE_MUSIC_ATTACK = 0.008;
@@ -292,6 +296,12 @@ export function createAudio() {
       report(error);
       return null;
     }
+  };
+  // Read playback time, including a restart, so a stalled decode never moves the lips.
+  audio.speechEnergy = () => {
+    if (!currentVoice || audio.muted || preferences.voice.muted) return 0;
+    const tick = Math.floor(currentVoice.position * 25);
+    return parseInt(tracks[lastVoice]?.[tick] ?? '0', 16) / 15;
   };
   audio.replayVoice = () => lastVoice ? audio.voice(lastVoice) : Promise.resolve(null);
   audio.settings = () => Object.fromEntries(Object.entries(preferences).map(([name, values]) => [name, { ...values }]));

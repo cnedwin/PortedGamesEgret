@@ -16,6 +16,21 @@ import { createUiSemantics } from '@egret/engine/ui/semantics';
 
 export const W = 1280;
 export const H = 720;
+const FALLBACK_FONTS = '"PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Microsoft YaHei", sans-serif';
+const CAMPUS_FONT = '500 16px "Love Campus TC"', SAMPLE = '心動選修課';
+export let UI_FONT = 'Arial, "Love Campus TC", ' + FALLBACK_FONTS;
+
+// A change to the orientation media query can give Chromium a fresh, unloaded
+// FontFace even though document.fonts.status is still "loaded". The text host
+// checks the entire family list, including that face for Latin-only labels.
+function prepareUiFont() {
+  const fonts = document.fonts;
+  if (!fonts || fonts.check(CAMPUS_FONT, SAMPLE)) return;
+  return fonts.load(CAMPUS_FONT, SAMPLE).then(
+    () => 'Arial, "Love Campus TC", ' + FALLBACK_FONTS,
+    () => 'Arial, ' + FALLBACK_FONTS,
+  );
+}
 
 /** The engine accepts images of up to this many pixels; pictures are painted smaller to fit. */
 export const MAX_IMAGE_PIXELS = 1000000;
@@ -100,19 +115,25 @@ export class Pic {
 }
 
 /** Start the engine on a canvas. backend is 'webgl2' or 'webgpu'. */
-export async function createStage(canvas, { backend = 'webgl2', pixelRatio = 1, onError } = {}) {
+export async function createStage(parent, { backend = 'webgl2', pixelRatio = 1, onError } = {}) {
   const semantics = createUiSemantics({ maxNodes: 4096 });
   let stage;
   let processInput = () => {};
+  // Register the same local glyphs before the engine measures or rasterizes any dialogue.
+  UI_FONT = (await prepareUiFont()) ?? UI_FONT;
   const native = await play({
-    canvas, width: W, height: H, fit: 'contain',
+    parent, width: W, height: H, fit: 'expand', portrait: { width: 400, height: 672 }, fontFamily: UI_FONT,
     backend, pixelRatio, background: 0x14122a,
     // The existing game mixer owns music/voices. Do not create a second one.
     audio: false, blendSpace: 'linear', semantics,
     onError(error) { if (stage) stage.fail(error); else onError?.(error); },
     update() { processInput(); },
   });
-  const { engine } = native;
+  const { engine, canvas } = native;
+  canvas.id = 'stage';
+  canvas.tabIndex = 0;
+  canvas.dataset.backend = backend;
+  canvas.setAttribute('aria-label', parent.getAttribute('aria-label'));
   const { host, scope } = native.browser;
   // World artwork remains below native controls. The curtain is a separate
   // stage child above both of these layers, including any active native modal.
@@ -124,8 +145,9 @@ export async function createStage(canvas, { backend = 'webgl2', pixelRatio = 1, 
     async load(ref) {
       const source = waiting.get(ref.id);
       waiting.delete(ref.id);
-      const g = source.getContext('2d');
-      const pixels = new Uint8Array(g.getImageData(0, 0, source.width, source.height).data.buffer);
+      const image = source instanceof ImageData ? source
+        : source.getContext('2d').getImageData(0, 0, source.width, source.height);
+      const pixels = new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength);
       return createTexture(createImageData2D({ width: source.width, height: source.height, pixels }));
     },
     dispose(texture) {
@@ -141,16 +163,36 @@ export async function createStage(canvas, { backend = 'webgl2', pixelRatio = 1, 
     failed = false,
     started = false;
 
+  // A single clock, world and input surface survive every change of orientation.
+  // Play centres its design. The campus uses the entire safe rectangle instead.
+  const root = native.world.addChild(scope.use(new DisplayObjectContainer()));
+  const layoutListeners = new Set();
+  function measure(screen) {
+    const portrait = screen.design.width === 400;
+    const area = portrait ? screen.safe : screen.designRect;
+    root.x = area.x - screen.designRect.x;
+    root.y = area.y - screen.designRect.y;
+    return { portrait, w: area.width, h: area.height, x: area.x, y: area.y };
+  }
+
   stage = {
     engine,
+    layout: measure(native.browser.screen),
+    onLayout(fn) {
+      layoutListeners.add(fn);
+      return () => layoutListeners.delete(fn);
+    },
     host,
     backend,
     canvasElement: canvas,
     native,
     semantics,
-    root: native.world,
+    root,
     overlay,
-    pointer: native.pointer,
+    pointer: {
+      get x() { return native.pointer.x - root.x; },
+      get y() { return native.pointer.y - root.y; },
+    },
 
     /** A new offscreen canvas of w x h game units at `res` pixels per unit, already scaled for drawing. */
     canvas(w, h, res, draw) {
@@ -301,23 +343,48 @@ export async function createStage(canvas, { backend = 'webgl2', pixelRatio = 1, 
   let lastX = native.pointer.x, lastY = native.pointer.y;
   processInput = () => {
     const p = native.pointer;
+    const { x, y } = stage.pointer;
     const point = { pointerType: native.device === 'touch' ? 'touch' : 'mouse' };
     if (p.pressed) {
       backgroundContact = true;
-      emit('down', p.x, p.y, point);
+      emit('down', x, y, point);
     }
-    if (p.x !== lastX || p.y !== lastY) {
-      lastX = p.x; lastY = p.y;
-      emit('move', p.x, p.y, point);
+    if (x !== lastX || y !== lastY) {
+      lastX = x; lastY = y;
+      emit('move', x, y, point);
     }
     if (backgroundContact && p.released) {
       backgroundContact = false;
-      emit('up', p.x, p.y, point);
+      emit('up', x, y, point);
     } else if (backgroundContact && !p.down) {
       backgroundContact = false;
       emit('up', -1, -1, point);
     }
   };
+  // Only the latest size may replace the active layout if the device turns
+  // again while the bundled font is being reattached.
+  let layoutRequest = 0;
+  const arrange = screen => {
+    const before = stage.layout;
+    stage.layout = measure(screen);
+    for (const fn of [...layoutListeners]) {
+      if (layoutListeners.has(fn)) fn(stage.layout, before);
+    }
+    stage.afterLayout?.();
+  };
+  const unsubscribe = native.browser.onScreenChange(screen => {
+    backgroundContact = false;
+    const request = ++layoutRequest;
+    const ready = prepareUiFont();
+    if (!ready) return arrange(screen);
+    ready.then(family => {
+      if (scope.signal.aborted || request !== layoutRequest) return;
+      UI_FONT = native.fontFamily = family;
+      arrange(screen);
+    }).catch(stage.fail);
+  });
+  scope.use({ dispose: unsubscribe });
+
   // The native Play listener runs first; a shortcut is forwarded only when
   // Play admitted the key rather than a focused control/modal consuming it.
   // Keep the actual event timing for hold-to-skip reader mode.

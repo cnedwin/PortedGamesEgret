@@ -1,31 +1,69 @@
+import { HEROINE_IDS } from '../data/cast.mjs';
+import { stops } from '../data/trips.mjs';
 import { SCENE_W, SCENE_H, drawScene } from './scenes.mjs';
 import { drawCampusMap } from './map.mjs';
 
 const locations = new Set(["gate","classroom","library","field","artroom","musicroom","lab","cafe","rooftop","dorm","street","festival"]);
 const imageRequests = new Map();
+const remadeScenes = new Set([...locations, 'campus-map', 'pool', 'lounge', 'bath-lounge']);
+const nightImages = new WeakSet();
+const variants = { 'gate:night': 'gate-night', 'rooftop:day': 'rooftop-day', 'campus-map:night': 'campus-night' };
+
+/** A lighting-specific painting can fall back to the same place at the base exposure. */
+async function locationArt(id, light) {
+  const variant = variants[id + ':' + light];
+  if (variant) {
+    const image = await campusImage('remake/' + variant);
+    if (image) {
+      if (light === 'night') nightImages.add(image);
+      return image;
+    }
+  }
+  return campusImage(id);
+}
+
+let phoneSky;
+export function preparePhoneSky() {
+  return campusImage('remake/phone-sky').then(image => { phoneSky = image; });
+}
+export function loadJournalArt(id) {
+  return campusImage('remake/' + id);
+}
+export function paintPhoneSky(g, image = phoneSky) {
+  g.fillStyle = '#142341';
+  g.fillRect(0, 0, SCENE_W, SCENE_H);
+  if (image) cover(g, image);
+}
 const outside = new Set(['gate', 'field', 'rooftop', 'street', 'festival']);
 // These original paintings already carry their evening lighting and foreground.
 const eveningPaintings = { pool: 'field', lounge: 'dorm', 'bath-lounge': 'cafe' };
+// Interior paintings already include near-field props. Keep only the independent
+// canopy at the gate and festival, where it passes above the characters.
 const foreground = {
   gate: ['sakura', -52, -53, 300, 1],
-  classroom: ['pothos', 1092, 539, 190, 0.72],
-  library: ['lamp', -25, 558, 276, 0.81],
-  field: ['grass', 1070, 563, 260, 0.76],
-  artroom: ['paints', 1024, 544, 272, 0.8],
-  musicroom: ['peonies', 1090, 535, 225, 0.74],
-  lab: ['pothos', -45, 549, 196, 0.64],
-  cafe: ['peonies', 1069, 529, 241, 0.83],
-  rooftop: ['sakura', -74, -50, 270, 0.8],
-  dorm: ['pothos', 1070, 492, 235, 0.75],
-  street: ['peonies', -62, 519, 254, 0.68],
   festival: ['sakura', -69, -52, 275, 0.72],
 };
 
 function campusImage(name) {
-  if (!imageRequests.has(name)) {
-    const image = new Image();
-    image.src = new URL('../../assets/campus/' + name + '.webp', import.meta.url).href;
-    imageRequests.set(name, image.decode().then(() => image, () => null));
+  // One decoded panorama occupies about six MiB. Retain nearby stops only.
+  if (imageRequests.has(name)) {
+    const active = imageRequests.get(name);
+    imageRequests.delete(name);
+    imageRequests.set(name, active);
+  } else {
+    const load = async key => {
+      const image = new Image();
+      image.src = new URL('../../assets/campus/' + key + '.webp', import.meta.url).href;
+      return image.decode().then(() => image, () => null);
+    };
+    const request = remadeScenes.has(name)
+      ? load('remake/' + name).then(image => image ?? load(name))
+      : load(name);
+    imageRequests.set(name, request);
+    if (imageRequests.size > 8) imageRequests.delete(imageRequests.keys().next().value);
+    request.then(image => {
+      if (!image && imageRequests.get(name) === request) imageRequests.delete(name);
+    });
   }
   return imageRequests.get(name);
 }
@@ -82,43 +120,112 @@ function front(g, image, settings, light) {
 }
 
 /** Load only the currently requested location and its foreground cutout. */
-export async function loadCampusScene(id) {
+export async function loadCampusScene(id, light = 'day') {
+  if(/^room-[0-3]$/.test(id)){
+    const painting=await loadJournalArt('rooms');
+    return painting?{painting,cell:Number(id.at(-1))}:loadCampusScene('dorm','dusk');
+  }
+  if (id.startsWith('memory-') || id==='after-home') {
+    const [,girl,index] = id.split('-'), i = id==='after-home'?7:HEROINE_IDS.indexOf(girl);
+    if (i>=0 && (index==='6' || i===7)) {
+      const painting=await loadJournalArt('highlight-'+(i<4?1:2));
+      if(painting)return {painting,cell:i%4};
+    }
+    if (i>=0 && i<7 && /^[0-7]$/.test(index)) {
+      const painting=await loadJournalArt('film-'+girl);
+      if(painting)return {painting,cell:Number(index),rows:4};
+    }
+    return loadCampusScene('commencement','day');
+  }
+  if (id.startsWith('future-')) {
+    const index = HEROINE_IDS.indexOf(id.slice(7));
+    if (index >= 0) {
+      const painting = await campusImage('remake/graduation-' + (index < 4 ? 1 : 2));
+      if (painting) return { painting, cell: index % 4 };
+    }
+    return loadCampusScene('commencement', 'day');
+  }
+  const cell = stops.indexOf(id);
+  if (cell !== -1) {
+    const painting = await campusImage('remake/excursion-' + (cell < 4 ? 1 : 2));
+    return painting ? { painting, cell: cell % 4 } : null;
+  }
   if (Object.hasOwn(eveningPaintings, id)) {
     const painting = await campusImage(id);
     return painting ? { painting } : null;
   }
   if (!locations.has(id)) return null;
-  const settings = foreground[id];
-  const [painting, prop] = await Promise.all([campusImage(id), campusImage(settings[0])]);
+  const settings = light === 'night' ? null : foreground[id];
+  const [painting, prop] = await Promise.all([locationArt(id, light), settings && campusImage(settings[0])]);
   return painting ? { painting, prop, settings } : null;
 }
 
 /** A matte painting behind the actor, and a transparent independent near plane. */
 export function paintCampusScene(g, id, plane, light, art) {
   if (!art) {
-    drawScene(g, eveningPaintings[id] ?? id, plane, light);
+    drawScene(g, id.startsWith('future-') ? 'festival' : stops.includes(id) ? 'street' : eveningPaintings[id] ?? id, plane, light);
     return;
   }
   if (plane === 'mid') {
+    if (Number.isInteger(art.cell)) {
+      const w = art.painting.naturalWidth / 2, h = art.painting.naturalHeight / (art.rows ?? 2);
+      // Inset the atlas crop to exclude adjacent artwork at the filtering edge.
+      const factor = Math.max(SCENE_W / (w - 6), SCENE_H / (h - 6));
+      const dw = (w - 6) * factor, dh = (h - 6) * factor;
+      g.drawImage(art.painting, art.cell % 2 * w + 3, Math.floor(art.cell / 2) * h + 3,
+        w - 6, h - 6, (SCENE_W - dw) / 2, (SCENE_H - dh) / 2, dw, dh);
+      rim(g, light);
+      return;
+    }
     cover(g, art.painting);
-    if (id !== 'festival' && !Object.hasOwn(eveningPaintings, id)) grade(g, light, outside.has(id));
+    const lit = nightImages.has(art.painting) || id === 'festival' || Object.hasOwn(eveningPaintings, id)
+      || (id === 'rooftop' && light !== 'day');
+    if (!lit) grade(g, light, outside.has(id));
     rim(g, light);
   } else if (plane === 'near' && art.prop) front(g, art.prop, art.settings, light);
 }
 
-export function loadCampusMap() {
-  return campusImage('campus-map');
+export async function loadCampusMap(light = 'day', tall = false) {
+  if (tall) {
+    const image = await campusImage(light === 'night' ? 'remake/campus-tall-night' : 'remake/campus-tall');
+    if (image && light === 'night') nightImages.add(image);
+    if (image) return image;
+  }
+  return locationArt('campus-map', light);
 }
 
 const lamps = [[640, 412], [670, 435], [620, 439], [640, 611], [581, 606], [699, 605],
   [269, 406], [375, 405], [518, 253], [744, 276], [923, 452], [1119, 539], [994, 525], [844, 564]];
 
-export function paintCampusMap(g, light, image) {
+export function paintCampusMap(g, light, image, w = SCENE_W, h = SCENE_H) {
+  if (h > w) {
+    // The eleven entrances are painted at matching fractions of the tall atlas.
+    // Extend the sky and avenue on long cover screens, keeping pin positions fixed.
+    if (image) {
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(image, 0, 0, w, h);
+    } else {
+      g.save();
+      g.scale(w / SCENE_W, h / SCENE_H);
+      drawCampusMap(g, light);
+      g.restore();
+    }
+    if (light === 'dusk') {
+      const hour = g.createLinearGradient(0,0,0,h);
+      hour.addColorStop(0,'#7e417447');
+      hour.addColorStop(.4,'#ff902b1c');
+      hour.addColorStop(1,'#53194c55');
+      g.fillStyle=hour;
+      g.fillRect(0,0,w,h);
+    }
+    return;
+  }
   if (!image) {
     drawCampusMap(g, light);
     return;
   }
   cover(g, image);
+  if (nightImages.has(image)) return;
   grade(g, light, true);
   if (light !== 'day') {
     for (const [x, y] of lamps) {

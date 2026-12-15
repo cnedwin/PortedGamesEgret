@@ -3,7 +3,7 @@
 // their expression), in a 400 x 1000 drawing space with the feet near y = 940.
 import { smooth, sym, tube, paint, stroke, shade, mix, rgba, ellipse } from './draw.mjs';
 import { GARMENTS } from './garments.mjs';
-import { hasLayeredHead, paintLayeredHead, layeredEyeY, layeredCrownY } from './character-art.mjs';
+import { bakedAccessory, paintHairTrain, hasLayeredHead, paintLayeredHead, layeredEyeY, layeredCrownY } from './character-art.mjs';
 
 import { CX, FIGURE_W, FIGURE_H, metrics, torsoPoints, armLine, legLine, footOutline } from './body.mjs';
 export { CX, FIGURE_W, FIGURE_H, metrics } from './body.mjs';
@@ -878,7 +878,7 @@ function part(g, B, item, name, spec) {
  *         wear: { top, bottom, dress, outer, shoes, legs, acc: [..] }, expr }
  * options.blink draws the eyes shut for one frame of a blink.
  */
-export function drawFigure(g, spec, { blink = false, headScale = HEAD_SCALE } = {}) {
+export function drawFigure(g, spec, { blink = false, headScale = HEAD_SCALE, layer = 'all' } = {}) {
   const B = metrics(spec.sex),
     e = EXPRESSIONS[spec.expr] ?? EXPRESSIONS.normal;
   const top = worn(spec, 'top'),
@@ -904,7 +904,7 @@ export function drawFigure(g, spec, { blink = false, headScale = HEAD_SCALE } = 
   const crown = illustrated ? layeredCrownY(spec) : 44;
   const accessories = layer => {
     for (const a of acc) {
-      if (a.def.layer !== layer) continue;
+      if (a.def.layer !== layer || (illustrated && bakedAccessory(spec) === a.id)) continue;
       g.save();
       if (layer === 'head') fitHeadwear(g, a.id, crown, illustrated);
       a.def.draw(g, B, a.c[0], a.c[1], spec);
@@ -913,26 +913,48 @@ export function drawFigure(g, spec, { blink = false, headScale = HEAD_SCALE } = 
   };
   g.save();
   g.translate(0, FIGURE_TOP);
-  if (!illustrated) head(() => drawHairBack(g, spec.hair));
-  part(g, B, outer, 'back', spec);
-  drawLegs(g, B, spec.skin);
-  part(g, B, legs, 'legs', spec);
-  part(g, B, shoes, 'shoes', spec);
-  drawArms(g, B, spec.skin);
-  drawTorsoSkin(g, B, spec.skin);
-  const tucked = top && top.def.tuck && !dress;
-  if (tucked) part(g, B, top, 'torso', spec);
-  if (!dress) part(g, B, bottom, 'bottom', spec);
-  if (dress) part(g, B, dress, 'dress', spec);
-  else {
-    if (!tucked) part(g, B, top, 'torso', spec);
-    part(g, B, top, 'sleeves', spec);
+  if (layer !== 'head') {
+    head(() => illustrated ? paintHairTrain(g, spec) : drawHairBack(g, spec.hair));
+    part(g, B, outer, 'back', spec);
+    drawLegs(g, B, spec.skin);
+    part(g, B, legs, 'legs', spec);
+    part(g, B, shoes, 'shoes', spec);
+    drawArms(g, B, spec.skin);
+    drawTorsoSkin(g, B, spec.skin);
+    const tucked = top && top.def.tuck && !dress;
+    if (tucked) part(g, B, top, 'torso', spec);
+    if (!dress) part(g, B, bottom, 'bottom', spec);
+    if (dress) part(g, B, dress, 'dress', spec);
+    else {
+      if (!tucked) part(g, B, top, 'torso', spec);
+      part(g, B, top, 'sleeves', spec);
+    }
+    accessories('neck');
+    part(g, B, outer, 'torso', spec);
+    part(g, B, outer, 'sleeves', spec);
+    accessories('body');
+    // One warm key and a soft fabric shadow tie sleeves, layered garments,
+    // the neck and the painted jaw to the same light direction.
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    const edge = g.createLinearGradient(CX - B.sh - 22, 0, CX + B.sh + 23, 0);
+    edge.addColorStop(0, 'rgba(255,199,142,.28)');
+    edge.addColorStop(.15, 'rgba(255,241,206,.08)');
+    edge.addColorStop(.28, 'rgba(51,28,65,.11)');
+    edge.addColorStop(.43, 'rgba(255,224,193,.02)');
+    edge.addColorStop(.74, 'rgba(52,34,65,.08)');
+    edge.addColorStop(.86, 'rgba(51,26,65,.17)');
+    edge.addColorStop(1, 'rgba(150,107,125,.05)');
+    g.fillStyle = edge;
+    g.fillRect(0, 0, FIGURE_W, FIGURE_H);
+    const jaw = g.createRadialGradient(CX, 217, 11, CX, 231, 68);
+    jaw.addColorStop(0, 'rgba(103,53,60,.34)');
+    jaw.addColorStop(1, 'rgba(103,53,60,0)');
+    g.fillStyle = jaw;
+    g.fillRect(90, 168, 220, 132);
+    g.restore();
   }
-  accessories('neck');
-  part(g, B, outer, 'torso', spec);
-  part(g, B, outer, 'sleeves', spec);
-  accessories('body');
-  head(() => {
+  if (layer !== 'body') head(() => {
     if (illustrated) paintLayeredHead(g, spec);
     else drawHead(g, spec, e, blink);
     g.save();
@@ -962,11 +984,11 @@ function createWardrobeLayer() {
 
 /** Refit the full-length outfit as one painted layer. The feet stay on the
  * same floor, and the skin, fabric seams and accessories share every joint. */
-export function drawWardrobeFigure(g, spec, { blink = false } = {}) {
+export function drawWardrobeFigure(g, spec, { blink = false, layer = 'all' } = {}) {
   const painter = wardrobeSource ??= createWardrobeLayer();
   const fitted = wardrobeFitted ??= createWardrobeLayer();
   painter.clearRect(0, 0, FIGURE_W, FIGURE_H);
-  drawFigure(painter, spec, { blink, headScale: .965 });
+  drawFigure(painter, spec, { blink, headScale: .965, layer });
   fitted.clearRect(0, 0, FIGURE_W, FIGURE_H);
 
   const offsets = spec.sex === 'm' ? FIT_OFFSETS.m : FIT_OFFSETS.f;

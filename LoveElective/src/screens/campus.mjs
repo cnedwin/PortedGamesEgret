@@ -1,20 +1,32 @@
+import { chanceMeeting, forecast } from '../outings.mjs';
+import { createAmbient } from '../engine/ambient.mjs';
+import { classNotice } from '../electives.mjs';
+import { nextDate } from '../partners.mjs';
+import { nextMeeting, offerMeeting, plan } from '../life.mjs';
+import { days } from '../data/life.mjs';
+import { remember, thread } from '../bonds.mjs';
 // Daily life on campus: the map, a visit to a place, and time with a senior
 // (chatting with push-and-pull, presents, dates, picking her outfit).
 import { W, H } from '../engine/stage.mjs';
 import { THEME, SERIF } from '../engine/ui.mjs';
-import { rgba, ellipse, rrect, star, poly } from '../art/draw.mjs';
+import { rgba, ellipse, rrect } from '../art/draw.mjs';
+import { NAVY, IVORY, GOLD, PEACH, glint, mark, seal, letterhead, mapLabel, actionRow } from '../art/campus-ui.mjs';
 import { loadCampusMap, paintCampusMap } from '../art/campus-art.mjs';
+import { createCampusAvatar } from '../art/avatar.mjs';
 import { drawItemIcon } from '../art/icons.mjs';
 import { drawGarmentIcon } from '../art/garments.mjs';
 import { drawMannequin } from '../art/figure.mjs';
-import { HEROINES, LEVELS, STATS } from '../data/cast.mjs';
+import { HEROINES, HEROINE_IDS, STATS } from '../data/cast.mjs';
 import { PLACES, PLACE_IDS, SLOTS_OF_DAY, DATE_SPOTS } from '../data/places.mjs';
 import { GIFTS, CLOTHES } from '../data/items.mjs';
 import { CHAPTERS_SCRIPT, linxiaChapterOneAfterMeeting } from '../story/chapters.mjs';
 import { bailuMainChapter } from '../story/bailu-zero.mjs';
 import { qinggeFestivalRoute } from '../story/qingge-festival.mjs';
 import { CHAT_LINES, GIFT_LINES, DATE_LINES, JEALOUS_LINES } from '../story/lines.mjs';
+import { dateProgress, dateScript, completeDate } from '../story/keepsake-dates.mjs';
 import * as sim from '../sim.mjs';
+import { reunion, finishReunion, datePlan, inbox } from '../messages.mjs';
+import { whenAndWhere } from './inbox.mjs';
 import { playScript } from './story.mjs';
 import { openPhone } from './phone.mjs';
 import { openShop } from './shop.mjs';
@@ -27,26 +39,39 @@ import { FIRST_EVENING, firstEveningStatus, firstEveningTime, firstEveningAction
 import { SOCIAL_IDS } from '../data/social-stories.mjs';
 import { BAILU_ZERO_TITLE } from '../data/bailu-zero.mjs';
 
+import { portraitEntrance, drawStop, drawNotices, bottomSheet, portraitBox, drawPeople, actionSheet } from './portrait-campus.mjs';
+
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
 const lightOf = s => SLOTS_OF_DAY[s.slot].light;
 
 async function openCampusStory(game, id) {
-  if (id === 'bailu-zero') await openBailuZero(game);
+  if (id === 'after'||id.startsWith('plans:')) {
+    const { afterClass } = await import('./after-class.mjs');
+    await afterClass(game,id.split(':')[1],id.startsWith('plans:'));
+  } else if (id === 'bailu-zero') await openBailuZero(game);
   else if (id === 'first-evening') await openFirstEvening(game);
   else if (id.startsWith('social:')) await openSocialStory(game, id.slice(7));
   else return false;
   return true;
 }
 
+// A phone shortcut visits the real campus stop. Chapters, chance encounters
+// and the date picker still run through their normal paths.
+function destination(s, target) {
+  if (!target?.startsWith('meet:')) return { place: target };
+  const girl = target.slice(5);
+  return { girl, place: sim.whereIs(s, girl) };
+}
+
 /** Play days on campus until the term ends or the player returns to the title. */
 export async function campus(game) {
   game.quit = false;
   while (!game.state.finale && !game.quit) {
-    const place = await mapScreen(game);
-    if (!place) break;
-    if (!(await openCampusStory(game, place))) {
-      const story = await placeScreen(game, place);
-      if (story) await openCampusStory(game, story);
+    let target = await mapScreen(game);
+    while (target && !game.quit && !game.state.finale && !(await openCampusStory(game, target))) {
+      const { place, girl } = destination(game.state, target);
+      if (!PLACES[place] || !sim.placeOpen(game.state, place)) break;
+      target = await placeScreen(game, place, girl);
     }
     game.save();
   }
@@ -54,6 +79,14 @@ export async function campus(game) {
 }
 
 // ------------------------------------------------------------------ map
+
+// Label centre X, roof Y and bottom of the tappable facade on the 1280 × 720 map.
+// Stop before the next row of roofs or invitation card, even with three faces on a label.
+const PIN_ANCHORS = {
+  dorm: [155, 115, 240], library: [487, 95, 240], rooftop: [899, 96, 170], street: [1123, 180, 300],
+  classroom: [297, 250, 398], field: [1025, 310, 398], artroom: [147, 408, 548], musicroom: [445, 408, 548],
+  lab: [859, 408, 528], cafe: [1126, 427, 528], gate: [640, 569, 660],
+};
 
 function mapScreen(game) {
   const { stage, ui, world, L } = game,
@@ -63,119 +96,190 @@ function mapScreen(game) {
     const group = stage.group();
     stage.root.setChildIndex(group, 1);
     const map = stage.pic(group),
+      air = createAmbient(stage, group, map.node),
       pinLayer = stage.group(group);
-    const pins = ui.panel({ x: 0, y: 0, w: W, h: H, res: 1, parent: pinLayer });
-    let light = null;
-    const mapImage = loadCampusMap();
+    const walker = createCampusAvatar(stage, pinLayer);
+    const pins = ui.panel({
+      res: 1.5, parent: pinLayer,
+      layout: ({ portrait, w, h }) => ({ x: 0, y: 0, w, h, parent: portrait ? ui.layer : pinLayer }),
+    });
+    // Keep feet by the entrance and clear of the label, including on the lowest row.
+    const entrance = id => {
+      if (stage.layout.portrait) return portraitEntrance(id, stage.layout);
+      const [x, y] = PLACES[id].map;
+      const labelY = PIN_ANCHORS[id][1];
+      // The gate arch sits in front of the path, well above the gate label.
+      if (id === 'gate') return [x, labelY - 56];
+      // The south entrances face north, away from the evening invitation cards.
+      return [x, y >= 570 ? labelY - 13 : Math.max(y + 9, labelY + 150)];
+    };
+    const origin = Object.hasOwn(PLACES, s.place) ? s.place : 'gate';
+    const dressWalker = () => walker.show(game.spec('hero'), ...entrance(origin), stage.layout.portrait ? 57 : 92);
+    let walkerReady = dressWalker();
+    let scene;
 
     async function paintMap() {
-      const nextLight = lightOf(s);
-      if (light === nextLight) return;
-      light = nextLight;
-      const image = await mapImage;
-      if (leaving || light !== nextLight) return;
-      map.paint(W, H, 1, g => paintCampusMap(g, nextLight, image), 'map:' + nextLight);
+      const { w, h, portrait } = stage.layout;
+      const light = lightOf(s);
+      const key = portrait ? `map:${light}:${w}x${h}` : 'map:' + light;
+      if (scene === key) return;
+      scene = key;
+      const image = await loadCampusMap(light, portrait);
+      if (leaving || scene !== key) return;
+      map.paint(w, h, portrait ? 1.7 : 1, g => paintCampusMap(g, light, image, w, h), key);
     }
 
     function paintPins() {
       pins.paint(p => {
         const g = p.g;
+        const firstMeeting = firstEveningStatus(s);
+        const meetingAction = firstEveningAction(firstMeeting);
+        const dateId=nextMeeting(s);
+        const letter = sim.bailuZeroStatus(s);
+        const available = SOCIAL_IDS.map(id => sim.socialStatus(s, id)).filter(q => q.unlocked && (!q.complete || q.followupAvailable));
+        const item = inbox(s).find(row => !row.read && row.lines);
         for (const id of PLACE_IDS) {
-          const place = PLACES[id],
-            [x, y] = place.map,
-            open = sim.placeOpen(s, id);
-          // Seniors already met are shown wherever they are; one not met yet only at her usual place.
+          const place = PLACES[id], open = sim.placeOpen(s, id);
+          const [x, py, bottom] = PIN_ANCHORS[id];
+          // Reveal new faces only at their usual hangout. A promise at a different
+          // destination must never move someone away from her current classes.
           const here = open ? sim.girlsAt(s, id).filter(girl => s.girls[girl].met || HEROINES[girl].home === id) : [];
-          const name = L(place.name),
-            nameW = p.measure(name, 17, 750);
-          const w = nameW + 42 + here.length * 37,
-            py = y - place.pin,
-            left = x - w / 2;
-          const fill = open ? rgba('#272038', .94) : rgba('#493e51', .9);
-          p.card(left, py, w, 42, { r: 11, fill, stroke: open ? '#be8f9f' : '#746273', shadow: .36 });
-          g.fillStyle = open ? '#eab7a5' : '#bca4b6';
-          g.fill(poly([[left + 12, py + 20], [left + 16, py + 16], [left + 20, py + 20], [left + 16, py + 24]]));
-          p.text(name, left + 27, py + 10, { size: 17, weight: 750, color: open ? '#fff8eb' : '#d8c9d3' });
-          g.fillStyle = fill;
-          g.fill(poly([[x - 7, py + 41], [x + 7, py + 41], [x, py + 49]]));
+          const story = here.some(girl => sim.chapterAt(s, girl, id)) || (id === FIRST_EVENING.place && !!meetingAction);
+          if (stage.layout.portrait) {
+            drawStop(p, game, id, { open, here, story, current: origin === id, go });
+            continue;
+          }
+          const name = L(place.name), size = game.lang === 'zh' ? 17 : 16;
+          const nameW = p.measure(name, size, 600);
+          const w = nameW + 57 + here.length * 36;
+          const left = x - w / 2;
+          const color = mapLabel(p, id, x, py, w, { open, story, current: origin === id });
+          p.text(name, left + 43, py + 10, { size, weight: 600, color });
           if (!open) {
-            p.chip(L(['夜间关闭', 'Closed at night']), x - 33, py + 51, { size: 11, h: 18, color: '#433849' });
+            const status = L(['夜間關閉', 'Closed at night']);
+            p.chip(status, x - p.measure(status, 13, 700) / 2 - 10, py + 48, { size: 13, h: 23, color: NAVY });
             continue;
           }
           here.forEach((girl, i) => {
-            const ax = left + nameW + 34 + i * 37,
-              ay = py + 5;
-            if (s.girls[girl].met) game.avatar(p, girl, ax, ay, 34);
+            const ax = left + nameW + 51 + i * 36, ay = py + 6;
+            if (s.girls[girl].met) game.avatar(p, girl, ax, ay, 31);
             else {
-              g.fillStyle = rgba('#2b2a4a', 0.75);
-              g.fill(ellipse(ax + 17, ay + 17, 17, 17));
-              p.text('?', ax + 17, ay + 5, { size: 18, weight: 800, color: '#ffffff', align: 'center' });
+              g.fillStyle = rgba(NAVY, .8);
+              g.fill(ellipse(ax + 15, ay + 15, 15, 15));
+              p.text('?', ax + 15, ay + 2, { size: 20, weight: 600, color: IVORY, align: 'center', family: SERIF });
             }
-            // A small heart on the senior who has a wish today.
             if (sim.wishFor(s, girl)) {
-              p.heart(ax + 4, ay + 30, 7, THEME.rose);
+              p.heart(ax + 3, ay + 27, 10, IVORY);
+              p.heart(ax + 3, ay + 27, 8, '#dd466b');
             }
             if (sim.chapterAt(s, girl, id)) {
-              g.fillStyle = THEME.gold;
-              g.fill(star(ax + 30, ay + 2, 9, 4));
-              g.lineWidth = 1.5;
-              g.strokeStyle = '#ffffff';
-              g.stroke(star(ax + 30, ay + 2, 9, 4));
+              glint(g, ax + 28, ay + 2, 13, '#91502b');
+              glint(g, ax + 28, ay + 2, 11, '#ffe078');
+              glint(g, ax + 28, ay + 2, 6, IVORY);
             }
           });
-          p.hit(Math.min(left, x - 80), py - 4, Math.max(w, 160), place.pin + 20, () => go(id), { r: 20 });
+          const area = Math.max(w + 6, 148);
+          p.hit(x - area / 2, py - 3, area, bottom - py + 3, () => go(id), {
+            label: [name, ...here.map(girl => s.girls[girl].met ? L(HEROINES[girl].name) : '?')].join(' · '),
+          });
         }
-        p.card(W / 2 - 330, H - 53, 660, 36, { r: 11, fill: rgba('#272038', .9), stroke: '#77586d', shadow: .2 });
-        p.text(L(['选择要去的地方 · 金色星星：新的故事 · 粉色爱心：今日心愿', 'Choose where to go · gold star: a new story · pink heart: a wish today']), W / 2, H - 45, {
-          size: 15,
-          weight: 600,
-          color: '#ffffff',
-          align: 'center',
-        });
-        const letter=sim.bailuZeroStatus(s);
-        if(letter.unlocked&&!letter.complete){
-          p.card(24,572,596,80,{r:14,fill:rgba('#272038',.97),stroke:'#c9a13e',shadow:.24});
-          p.text('✉ '+L(BAILU_ZERO_TITLE),42,581,{size:20,weight:750,color:'#f6d897'});
-          p.text(`${letter.stage+1}/5 · ${L(letter.next.name)}`,42,612,{size:15,color:'#fff8eb'});
-          p.button(412,591,190,44,L(s.bailuZero.playback?['繼續特別篇','Resume interlude']:['前往特別篇','Go to interlude']),()=>go('bailu-zero'),{kind:'primary',size:16});
+
+        if (stage.layout.portrait) {
+          drawNotices(p, game, { dateId, firstMeeting, meetingAction, letter, item, available, go, phone });
+          return;
         }
-        const invitations=SOCIAL_IDS.map(id=>sim.socialStatus(s,id)),available=invitations.filter(q=>q.unlocked&&(!q.complete||q.followupAvailable));
-        const firstMeeting = firstEveningStatus(s);
-        const meetingAction = firstEveningAction(firstMeeting);
+
+        // Keep the key legible against the foreground foliage, outside the gate.
+        const legends = [
+          [L(['選擇想去的地方', 'Choose where to go']), 'arrow'],
+          [L(['金星代表新故事', 'Gold star: a new story']), 'star'],
+          [L(['粉紅愛心代表今日心願', 'Pink heart: a wish today']), 'heart'],
+        ];
+        const keyWidth = legends.reduce((sum, [label]) => sum + p.measure(label, 15, 500) + 48, 0);
+        let keyX = (W - keyWidth) / 2;
+        p.card(keyX, H - 54, keyWidth, 36, { r: 18, fill: rgba(NAVY, .92), stroke: GOLD, shadow: .18 });
+        for (const [label, symbol] of legends) {
+          if (symbol === 'heart') p.heart(keyX + 21, H - 36, 8, PEACH);
+          else if (symbol === 'star') glint(g, keyX + 21, H - 36, 10, '#ffe078');
+          else mark(g, symbol, keyX + 21, H - 36, 20, IVORY);
+          p.text(label, keyX + 37, H - 46, { size: 15, weight: 500, color: IVORY });
+          keyX += p.measure(label, 15, 500) + 48;
+        }
+        // The two invitations can be live together. Reserve the centre for the main gate.
+        const notice = { r: 16, fill: rgba(NAVY, .97), stroke: GOLD, shadow: .27 };
+        if (letter.unlocked && !letter.complete) {
+          p.card(26, 560, 488, 94, notice);
+          mark(g, 'letter', 57, 585, 22, GOLD);
+          p.text(L(BAILU_ZERO_TITLE), 77, 573, { size: 18, weight: 600, color: GOLD });
+          p.text(`${letter.stage + 1}/5 · ${L(letter.next.name)}`, 46, 602, { size: 15, color: IVORY, maxW: 262, lineH: 19 });
+          p.button(316, 583, 182, 48, L(s.bailuZero.playback ? ['繼續特別篇', 'Resume interlude'] : ['前往特別篇', 'Go to interlude']),
+            () => go('bailu-zero'), { kind: 'primary', size: 16 });
+        }
         if (meetingAction) {
-          p.card(728, 533, 518, 121, { r: 16, fill: rgba('#272038', .97), stroke: '#e4b9a8', shadow: .30 });
-          game.avatar(p, FIRST_EVENING.girl, 742, 551, 54);
-          p.text(L(FIRST_EVENING.title), 810, 547, { size: 19, weight: 750, color: '#f9d5c8' });
-          p.text(L(firstEveningTime(firstMeeting)) + ' · ' + L(FIRST_EVENING.venue), 810, 575,
-            { size: 13, color: '#fff4e6', maxW: 228, lineH: 17 });
-          p.text(L(FIRST_EVENING.task), 810, 617, { size: 14, weight: 700, color: '#f8d4ba', maxW: 228 });
-          p.hit(728, 533, 518, 121, () => phone('messages'), { r: 16, label: L(FIRST_EVENING.title) });
-          p.button(1051, 543, 176, 45, L(['查看消息', 'Read message']), () => phone('messages'), { kind: 'ghost', size: 15 });
-          p.button(1051, 598, 176, 45, L(meetingAction), () => go('first-evening'), { kind: 'primary', size: game.lang === 'zh' ? 15 : 12 });
-        } else if(available.length){
-          p.card(790,572,456,80,{r:14,fill:rgba('#272038',.97),stroke:'#bd8fa0',shadow:.24});
-          p.text(L(['課餘邀約','Social invitations']),808,582,{size:20,weight:750,color:'#f4c6d5'});
-          p.text(L([`${available.length} 段約定可繼續 · 自願參加`,`${available.length} invitations ready · participation is optional`]),808,614,{size:14,color:'#fff8eb'});
-          p.button(1066,587,162,46,L(['查看邀約','View invitations']),()=>phone('social'),{kind:'primary',size:16});
+          p.card(752, 534, 502, 120, notice);
+          game.avatar(p, FIRST_EVENING.girl, 765, 549, 44);
+          p.text(L(FIRST_EVENING.title), 819, 545, { size: 16, weight: 600, color: '#ffccc4' });
+          p.text(L(firstEveningTime(firstMeeting)) + ' · ' + L(FIRST_EVENING.venue), 819, 574,
+            { size: 14, color: IVORY, maxW: 204, lineH: 18 });
+          p.text(L(FIRST_EVENING.task), 768, 620, { size: 15, weight: 600, color: GOLD, maxW: 262 });
+          p.hit(752, 534, 272, 120, () => phone('messages'), { label: L(FIRST_EVENING.title) });
+          p.button(1029, 544, 211, 45, L(['查看消息', 'Read message']), () => phone('messages'), { kind: 'ghost', size: 15 });
+          p.button(1029, 599, 211, 45, L(meetingAction), () => go('first-evening'), { kind: 'primary', size: 16 });
+        } else if (dateId) {
+          const m=plan(s,dateId);
+          p.card(790,568,456,86,notice);
+          game.avatar(p,dateId,804,583,56);
+          p.text(L(HEROINES[dateId].name),872,579,{size:18,color:GOLD,weight:700});
+          p.text(L(m.status==='yes'?m.when:days[dateId].title),872,608,{size:15,maxW:217,color:IVORY});
+          p.button(1092,586,143,50,L(['查看約定','Plans']),()=>go('plans:'+dateId),{kind:'primary',size:16});
+        } else if (item) {
+          p.card(790, 572, 456, 80, notice);
+          game.avatar(p, item.girl, 804, 585, 54);
+          p.text(L(HEROINES[item.girl].name), 872, 581, { size: 19, weight: 600, color: '#ffccc4' });
+          p.text(L(['傳來了新訊息', 'Sent you a message']), 872, 613, { size: 15, color: IVORY });
+          p.button(1072, 587, 156, 48, L(['讀取訊息', 'Read message']), () => phone(), { kind: 'primary', size: 16 });
+        } else if (available.length) {
+          p.card(784, 560, 462, 94, notice);
+          p.text(L(['課餘邀約', 'Social invitations']), 804, 573, { size: 19, weight: 600, color: '#ffccc4' });
+          p.text(L([`${available.length} 段約定可繼續 · 自願參加`, `${available.length} invitations ready · participation is optional`]),
+            804, 602, { size: 14, color: IVORY, maxW: 247, lineH: 19 });
+          p.button(1066, 583, 162, 48, L(['查看邀約', 'View invitations']), () => phone('social'), { kind: 'primary', size: 16 });
         }
       });
     }
 
     const refresh = () => {
+      air.show('campus-map', forecast(s), lightOf(s));
       paintMap();
       paintPins();
       game.showHud(phone);
     };
     async function phone(tab) {
+      if (leaving || !pinLayer.visible) return;
+      pins.node.visible = pinLayer.visible = false;
+      game.hideHud();
       const result = await openPhone(game, typeof tab === 'string' ? tab : undefined);
+      pins.node.visible = pinLayer.visible = true;
       if (result === 'quit') {
         game.quit = true;
         leave(null);
       } else if (typeof result === 'string') leave(result);
-      else refresh();
+      else {
+        walkerReady = dressWalker();
+        refresh();
+      }
     }
     // The map and its labels shift by different amounts as the pointer moves, so labels float above it.
+    const rearrange = stage.onLayout(() => {
+      if (leaving) return;
+      pinLayer.x = pinLayer.y = map.node.x = map.node.y = 0;
+      map.node.scaleX = map.node.scaleY = 1;
+      walkerReady = dressWalker();
+      paintMap();
+    });
     const stop = stage.onTick(dt => {
+      air.tick(dt, world.calm || !pinLayer.visible);
+      if (stage.layout.portrait || stage.native.reducedMotion) return;
       const tx = (stage.pointer.x / W - 0.5) * 2,
         ty = (stage.pointer.y / H - 0.5) * 2;
       map.node.scaleX = map.node.scaleY = 1.05;
@@ -189,9 +293,17 @@ function mapScreen(game) {
     async function leave(result) {
       if (leaving) return;
       leaving = true;
+      const { place } = destination(s, result);
+      if (place !== origin && PLACES[place]) {
+        await walkerReady;
+        await walker.walkTo(...entrance(place));
+      }
       await game.fadeOut(0.3);
       stop();
+      rearrange();
+      walker.destroy();
       pins.close();
+      air.destroy();
       map.destroy();
       stage.root.removeChild(group);
       group.dispose();
@@ -202,6 +314,24 @@ function mapScreen(game) {
 
     refresh();
     game.fadeIn();
+    // Announce the most urgent message once per state, not on every map visit.
+    const alerts = { missed:['未接來電','Missed call'], jealous:['收回了一則訊息','Unsent message'], call:['想跟你通話','Would like to call'], week:['傳來紀念日照片','Anniversary photo'] };
+    const announced = game.announced ??= new WeakMap();
+    const seen = announced.get(s) ?? new Set();
+    announced.set(s, seen);
+    const page=nextDate(s,s.partner);
+    if(Number.isInteger(page)&&!seen.has('diary-'+page)) {
+      seen.add('diary-'+page);
+      game.toast(L(HEROINES[s.partner].name)+' · '+L(['戀人日常有新的一頁  /  手機・心事','New diary page  /  Phone · Hearts']));
+    }else for (const id of HEROINE_IDS) {
+      const kind = thread(s,id);
+      const key = [id,kind,s.girls[id].bond?.last].join('/');
+      if (alerts[kind] && !seen.has(key)) {
+        seen.add(key);
+        game.toast(L(HEROINES[id].name)+' · '+L(alerts[kind])+'  /  '+L(['手機・心事','Phone · Hearts']));
+        break;
+      }
+    }
   });
 }
 
@@ -209,16 +339,17 @@ function mapScreen(game) {
 
 /** Short text for what an activity gives and costs. */
 function actSummary(game, act) {
+  if(act.special==='electives')return game.L(classNotice(game.state)??['七門選兩門 · 同桌實作','Pick two · Work together']);
   const { L } = game,
     parts = [];
   for (const [stat, n] of Object.entries(act.gain ?? {})) parts.push(`${L(STATS[stat])} +${n}`);
   if (act.pay) parts.push(`¥ +${Math.round(act.pay[0] + sim.statValue(game.state, act.pay[1]) * act.pay[2])}`);
   if (act.cost) parts.push(`¥ −${act.cost}`);
-  if (act.energy) parts.push(`${L(['体力', 'Energy'])} ${act.energy > 0 ? '+' : '−'}${Math.abs(act.energy)}`);
+  if (act.energy) parts.push(`${L(['體力', 'Energy'])} ${act.energy > 0 ? '+' : '−'}${Math.abs(act.energy)}`);
   return parts.join('  ·  ');
 }
 
-async function placeScreen(game, placeId) {
+async function placeScreen(game, placeId, visiting) {
   const { world, L } = game,
     s = game.state,
     place = PLACES[placeId];
@@ -258,8 +389,19 @@ async function placeScreen(game, placeId) {
     // Then, sometimes, a small campus event (at most one each time the hero arrives).
     if (!eventChecked) {
       eventChecked = true;
-      const ev = sim.rollEvent(s, placeId);
-      if (ev) {
+      const encounter = chanceMeeting(s, placeId);
+      const ev = encounter ? null : sim.rollEvent(s, placeId);
+      if (encounter) {
+        s.encounterDay=s.day;
+        game.hideHud();
+        await playScript(game,encounter.script,{girl:encounter.girl,occasion:'outing',
+          onPick:reply=>{
+            remember(s,encounter.girl,reply?'space':'steady');
+            if(reply && offerMeeting(s,encounter.girl,placeId))game.toast(L(plan(s,encounter.girl).when),'good','story');
+          }});
+        game.save();
+        game.showHud(null);
+      } else if (ev) {
         game.hideHud();
         await playScript(game, ev.script, { girl: ev.girl ?? null });
         game.save();
@@ -269,7 +411,9 @@ async function placeScreen(game, placeId) {
     }
 
     const before = sim.clock(s).absolute;
-    const choice = await placeMenu(game, placeId);
+    const choice = visiting && s.girls[visiting].met && sim.whereIs(s, visiting) === placeId
+      ? { type: 'girl', id: visiting } : await placeMenu(game, placeId);
+    visiting = null;
     if (choice.type === 'leave') break;
     if (choice.type === 'story') {
       nextStory = choice.id;
@@ -284,7 +428,13 @@ async function placeScreen(game, placeId) {
       if (moved) break;
     } else if (choice.type === 'act') {
       const act = choice.act;
-      if (act.special === 'quests') {
+      if (act.special==='electives') {
+        game.hideHud();
+        const {openElectives}=await import('./electives.mjs');
+        await openElectives(game);
+        if(!s.finale)await world.setScene(place.scene,lightOf(s));
+      } else if (act.special === 'quests') {
+        game.hideHud();
         const result = await openPhone(game, 'quests');
         if (result === 'quit') { game.quit = true; break; }
         if (typeof result === 'string') { nextStory = result; break; }
@@ -292,12 +442,18 @@ async function placeScreen(game, placeId) {
       else if (act.special === 'wardrobe') await openWardrobe(game, 'hero');
       else if (act.special?.startsWith('shop:')) await openShop(game, act.special.slice(5));
       else if (act.special === 'sleep') {
+        const invite = firstEveningAction(firstEveningStatus(s));
+        if (invite) {
+          const action = await beforeSleep(game, invite);
+          if (action === 'meet') { nextStory = 'first-evening'; break; }
+          if (action !== 'sleep') continue;
+        }
         await game.fadeOut(0.5);
         sim.sleep(s);
         game.toast(
           s.finale
-            ? L(['学期的最后一夜到了', 'The last night of term has come'])
-            : L(['睡得很好，新的一天开始了', "A good night's sleep. A new day begins"]),
+            ? L(['學期的最後一夜到了', 'The last night of term has come'])
+            : L(['睡得很好，新的一天開始了', "A good night's sleep. A new day begins"]),
           'info',
         );
       } else {
@@ -307,7 +463,7 @@ async function placeScreen(game, placeId) {
         if (r) {
           const parts = Object.entries(r.gain).map(([k, n]) => `${L(STATS[k])} +${n}`);
           if (r.pay) parts.push(`¥ +${r.pay}`);
-          if (r.energy > 0) parts.push(`${L(['体力', 'Energy'])} +${r.energy}`);
+          if (r.energy > 0) parts.push(`${L(['體力', 'Energy'])} +${r.energy}`);
           if (r.focus && r.focus !== 'ok') game.toast(FOCUS_NOTE[r.focus][game.lang === 'zh' ? 0 : 1], 'good');
           game.toast(`${L(act.name)}  →  ${parts.join('  ·  ')}`, 'good');
           game.audio.play('good');
@@ -320,7 +476,7 @@ async function placeScreen(game, placeId) {
     if (sim.clock(s).absolute !== before) {
       // Time moved on: the light changes, and the place may have closed for the night.
       if (!sim.placeOpen(s, placeId)) {
-        game.toast(L(['天黑了，这里要关门了', 'It is dark, and this place is closing']), 'info');
+        game.toast(L(['天黑了，這裡要關門了', 'It is dark, and this place is closing']), 'info');
         break;
       }
       await world.setScene(place.scene, lightOf(s));
@@ -333,6 +489,38 @@ async function placeScreen(game, placeId) {
   return nextStory;
 }
 
+function beforeSleep(game, invite) {
+  const { ui, L } = game;
+  return new Promise(resolve => {
+    const panel = ui.panel({ layout: portraitBox({ x: 300, y: 211, w: 680, h: 302 }, 308), res: 1.5, modal: true });
+    const finish = action => { panel.close(); resolve(action); };
+    panel.dismiss = () => finish('back');
+    panel.paint(p => {
+      if (game.stage.layout.portrait) {
+        const width = panel.w;
+        const half = (width - 40) / 2;
+        p.sheet(0, 0, width, 304);
+        game.avatar(p, 'linxia', 22, 20, 62);
+        p.title(L(['林夏還在等你', 'Lin Xia is waiting']), 100, 27, { size: 22 });
+        p.text(L(['睡到明天就會錯過今晚的櫻花道之約。', 'Sleeping now means missing your walk with Lin Xia.']),
+          22, 97, { size: 17, maxW: width - 44, lineH: 24 });
+        p.button(16, 157, width - 32, 58, L(invite), () => finish('meet'), { kind: 'primary', size: 18 });
+        p.button(16, 226, half, 56, L(['再想一下', 'Go back']), () => finish('back'), { size: 16 });
+        p.button(24 + half, 226, half, 56, L(['還是睡到明天', 'Sleep anyway']), () => finish('sleep'), { size: 16 });
+        return;
+      }
+      p.sheet(0, 0, 680, 294);
+      game.avatar(p, 'linxia', 28, 28, 74);
+      p.title(L(['林夏還在等你', 'Lin Xia is waiting']), 119, 28, { size: 24 });
+      p.text(L(['睡到明天就會錯過今晚的櫻花道之約。', 'Sleeping now means missing your walk with Lin Xia.']),
+        119, 76, { size: 18, maxW: 537 });
+      p.button(28, 126, 624, 68, L(invite), () => finish('meet'), { kind: 'primary', size: 20 });
+      p.button(28, 208, 304, 60, L(['再想一下', 'Go back']), () => finish('back'));
+      p.button(348, 208, 304, 60, L(['還是睡到明天', 'Sleep anyway']), () => finish('sleep'));
+    });
+  });
+}
+
 /** The list of people and things to do at a place. Resolves with the player's choice. */
 function placeMenu(game, placeId) {
   const { ui, stage, L } = game,
@@ -340,13 +528,23 @@ function placeMenu(game, placeId) {
     place = PLACES[placeId];
   return new Promise(resolve => {
     const here = sim.girlsAt(s, placeId).filter(id => s.girls[id].met);
-    const h = 150 + (here.length ? 96 : 34) + place.acts.length * 70 + 62;
-    const panel = ui.panel({ x: 36, y: 92, w: 430, h, res: 1.25 });
+    const evening = placeId === FIRST_EVENING.place ? firstEveningAction(firstEveningStatus(s)) : null;
+    const actionsY = here.length > 1 ? 229 : here.length ? 216 : 163;
+    const h = actionsY + place.acts.length * 70 + (evening ? 70 : 0) + 74;
+    const smallSheet = bottomSheet((here.length > 1 ? 157 : here.length ? 148 : 105)
+      + (place.acts.length + Number(!!evening)) * 66 + 71);
+    const panel = ui.panel({ res: 1.5, title: L(place.name), layout: screen => screen.portrait
+      ? smallSheet(screen) : { x: 36, y: 92, w: 450, h } });
+    // Only the free-location menu owns the forecast. Scripted scenes and
+    // memories choose their own weather, even at the same place.
+    game.world.campusWeather(forecast(s));
     const done = result => {
+      game.world.campusWeather(null);
       panel.close();
       resolve(result);
     };
     game.showHud(async () => {
+      game.hideHud();
       const result = await openPhone(game);
       if (result === 'quit') done({ type: 'quit' });
       else if (typeof result === 'string') done({ type: 'story', id: result });
@@ -357,49 +555,69 @@ function placeMenu(game, placeId) {
     });
 
     function paint(p) {
-      p.sheet(0, 0, 430, h - 8);
-      p.title(L(place.name), 28, 22, { size: 28 });
-      p.text(L(['在这里的人', 'Who is here']), 28, 84, { size: 15, weight: 700, color: THEME.soft });
-      let y = 110;
+      const portrait = stage.layout.portrait;
+      const width = panel.w;
+      const inset = portrait ? 14 : 20, rowW = width - 2 * inset, step = portrait ? 66 : 70;
+      let y = portrait ? drawPeople(p, game, placeId, here, evening, done) : actionsY;
+      if (!portrait) drawLandscapePeople(p);
+      drawActions(p, y, inset, rowW, step, portrait);
+    }
+
+    function drawLandscapePeople(p) {
+      p.sheet(0, 0, 450, h - 6);
+      letterhead(p, 450, 78);
+      seal(p.g, placeId, 47, 39, 26, IVORY, NAVY);
+      p.text(L(place.name), 91, 20, { size: 27, weight: 600, family: SERIF, color: IVORY });
+      glint(p.g, 29, 106, 6, '#b17147');
+      p.text(!here.length && evening ? L(FIRST_EVENING.title) : L(['誰在這裡', 'Who is here']), 44, 96, { size: 16, weight: 600, color: THEME.soft });
       if (here.length) {
+        const stride = 410 / here.length;
         here.forEach((girl, i) => {
-          const x = 28 + i * 96;
-          game.avatar(p, girl, x + 12, y, 62);
-          p.text(L(HEROINES[girl].name), x + 43, y + 66, { size: 14, weight: 700, align: 'center' });
-          p.hit(x, y - 4, 88, 92, () => done({ type: 'girl', id: girl }), { r: 16 });
+          const centre = 20 + stride * (i + .5), name = L(HEROINES[girl].name);
+          const one = here.length === 1;
+          const x = one ? 32 : centre - 29;
+          if (one) p.card(20, 124, 410, 78, { fill: '#fff2ec', stroke: '#ebc2b4', shadow: 0 });
+          game.avatar(p, girl, x, 134, 58);
+          if (one) {
+            p.text(name, x + 76, 139, { size: 21, weight: 600, color: NAVY });
+            p.text(L(HEROINES[girl].role), x + 76, 170, { size: 14, color: THEME.soft });
+            mark(p.g, 'arrow', 407, 163, 20, THEME.rose);
+          } else {
+            const size = Math.min(15, Math.floor(15 * (stride - 4) / p.measure(name, 15)));
+            p.text(name, centre, 196, { size: Math.max(12, size), align: 'center', color: NAVY });
+          }
+          if (sim.wishFor(s, girl)) p.heart(x + 56, 138, 9, '#dd466b');
+          p.hit(20 + i * stride, 124, stride, one ? 78 : 92, () => done({ type: 'girl', id: girl }), { label: name });
         });
-        y += 96;
       } else {
-        p.text(L(['现在没有认识的人在这里。', 'Nobody you know is here right now.']), 28, y, { size: 16, color: THEME.faint });
-        y += 34;
+        const hint = evening ? FIRST_EVENING.task : ['這裡暫時沒有認識的人。', 'Nobody you know is here right now.'];
+        p.text(L(hint), 25, 124, { size: 16, color: THEME.faint });
       }
-      p.g.fillStyle = THEME.line;
-      p.g.fillRect(28, y, 374, 1.5);
-      y += 14;
+    }
+
+    function drawActions(p, y, inset, rowW, step, portrait) {
+      if (evening) {
+        p.button(inset, y, rowW, 58, L(['林夏', 'Lin Xia']) + ' · ' + L(evening),
+          () => done({ type: 'story', id: 'first-evening' }), { kind: 'primary', size: 17 });
+        y += step;
+      }
       for (const act of place.acts) {
         const blocked = sim.actBlocked(s, act);
         const sub =
           blocked === 'energy'
-            ? L(['体力不足', 'Not enough energy'])
+            ? L(['體力不足', 'Not enough energy'])
             : blocked === 'money'
-              ? L(['钱不够', 'Not enough money'])
+              ? L(['錢不夠', 'Not enough money'])
               : actSummary(game, act) || undefined;
-        p.button(28, y, 374, 58, L(act.name), () => done({ type: 'act', act }), {
-          kind: act.special ? 'plain' : 'primary',
-          disabled: !!blocked,
-          sub,
-          size: 19,
-          r: 18,
-          color: act.special ? undefined : THEME.violet,
-        });
-        y += 70;
+        actionRow(p, inset, y, rowW, portrait ? 58 : 60, act.id, L(act.name), () => done({ type: 'act', act }),
+          { disabled: !!blocked, sub, featured: !act.special });
+        y += step;
       }
-      p.button(28, y, 374, 46, L(['回到校园地图', 'Back to the campus map']), () => done({ type: 'leave' }), { kind: 'dark', size: 17 });
+      p.button(inset, y, rowW, portrait ? 54 : 48, L(['回到校園地圖', 'Back to the campus map']), () => done({ type: 'leave' }), { kind: 'dark', size: 17 });
     }
     panel.paint(paint);
-    panel.node.x = 6;
     panel.node.alpha = 0;
-    stage.tween(panel.node, { x: 36, alpha: 1 }, 0.3);
+    stage.tween(panel.node, { alpha: 1 }, 0.3);
   });
 }
 
@@ -408,15 +626,15 @@ function placeMenu(game, placeId) {
 const ZONE_NOTE = {
   sweet: [['正合她的心意！', 'Exactly how she likes it!'], 'good'],
   near: [null, 'info'],
-  forward: [['她后退了半步……你太着急了。', 'She steps back half a pace... you are rushing her.'], 'bad'],
-  distant: [['她觉得你有些疏远。', 'She finds you a little distant.'], 'bad'],
+  forward: [['她後退了半步……你太著急了。', 'She steps back half a pace... you are rushing her.'], 'bad'],
+  distant: [['她覺得你有些疏遠。', 'She finds you a little distant.'], 'bad'],
 };
 
 const DATE_STORY = {
-  cafe: ['你们点了同一款蛋糕，用了两把叉子。', 'You order the same cake, and ask for two forks.'],
-  street: ['你们逛了一家又一家店，她在一面橱窗前停了很久。', 'You wander from shop to shop. She lingers a long while at one window.'],
-  gate: ['樱花落在她的发梢上。你们走得比平时慢。', 'Cherry petals settle in her hair. You walk more slowly than usual.'],
-  rooftop: ['天台的风很大。她往你这边靠了半步。', 'It is windy on the roof. She moves half a step closer to you.'],
+  cafe: ['你們點了同一款蛋糕，用了兩把叉子。', 'You order the same cake, and ask for two forks.'],
+  street: ['你們逛了一家又一家店，她在一面櫥窗前停了很久。', 'You wander from shop to shop. She lingers a long while at one window.'],
+  gate: ['櫻花落在她的髮梢上。你們走得比平時慢。', 'Cherry petals settle in her hair. You walk more slowly than usual.'],
+  rooftop: ['頂樓的風很大。她往你這邊靠了半步。', 'It is windy on the roof. She moves half a step closer to you.'],
 };
 
 /** Returns true if the two of them left the place together (a date). */
@@ -425,6 +643,15 @@ async function girlScreen(game, girl) {
     s = game.state;
   const X = 380;
   await world.showActor(game.spec(girl, 'smile'), { x: X });
+  const callback = reunion(s, girl);
+  if (callback) {
+    game.showHud(null);
+    const seen = await playScript(game, [[girl, 'shy', ...callback.line]], {
+      girl, keepActor: true, reader: game.memoryScenes.track('reunion-' + callback.id),
+    });
+    if (seen.completed && finishReunion(s, girl, callback.id)) game.save();
+    await world.showActor(game.spec(girl, 'smile'), { x: X });
+  }
   const line = async (step, toastText, tone) => {
     await playScript(game, [step], { girl, keepActor: true });
     if (toastText) game.toast(toastText, tone);
@@ -435,7 +662,7 @@ async function girlScreen(game, girl) {
       ? `♥ ${L(['好感', 'Affection'])} +${n}`
       : n < 0
         ? `${L(['好感', 'Affection'])} ${n}`
-        : L(['今天她已经聊得很尽兴了', 'She has had her fill of talk for today']);
+        : L(['這次好感沒有變化', 'No change in affection']);
 
   for (;;) {
     const choice = await girlMenu(game, girl);
@@ -458,11 +685,13 @@ async function girlScreen(game, girl) {
       if (r.taste === 'love') world.effect('heart');
       game.audio.play(r.gain > 0 ? 'good' : 'bad');
       await line([girl, expr, zh, en], gainText(r.gain), r.gain > 0 ? 'good' : 'bad');
-      if (r.clothes) game.toast(L(['这件衣服加入了她的衣橱', 'It has joined her wardrobe']), 'info');
+      if (r.clothes) game.toast(L(['她把衣服收進衣櫥了', 'It has joined her wardrobe']), 'info');
       if (r.wish) wishGranted(game, girl, r.wish);
     } else if (choice.type === 'date') {
-      const spot = await datePicker(game);
+      const spot = await datePicker(game, girl);
       if (!spot) continue;
+      const light = lightOf(s);
+      const day = s.day;
       const r = sim.date(s, girl, spot.id);
       if (!r) continue;
       // Seniors who are fond of the hero and see him leave with someone else react first.
@@ -481,19 +710,29 @@ async function girlScreen(game, girl) {
       await game.fadeOut(0.35);
       const [expr, zh, en] = DATE_LINES[girl][r.zone === 'sweet' ? 'good' : 'ok'];
       game.hideHud();
-      const playing = playScript(
-        game,
-        [
-          ['bg', spot.id],
-          ['in', girl, 'smile'],
-          ['n', ...DATE_STORY[spot.id]],
-          ['fx', r.zone === 'sweet' ? 'heart' : 'none'],
-          [girl, expr, zh, en],
-        ],
-        { girl },
-      );
+      const episode = dateScript(s, girl, spot.id);
+      const step = dateProgress(s, girl).step;
+      const script = episode.length ? episode : [
+        ['bg', spot.id],
+        ['in', girl, 'smile'],
+        ['n', ...DATE_STORY[spot.id]],
+        ['fx', r.zone === 'sweet' ? 'heart' : 'none'],
+        [girl, expr, zh, en],
+      ];
+      const reader = episode.length ? game.memoryScenes.track('date-' + girl + '-' + step) : null;
+      const playing = playScript(game, script, { girl, light, reader, occasion: 'date', prefetchOpeningVoice: true });
       await game.fadeIn(0.4);
-      await playing;
+      const seen = await playing;
+      if (episode.length && seen.completed) {
+        const next = completeDate(s, girl, spot.id, light, day);
+        if (next?.step === 'complete') {
+          game.memoryScenes.unlock(next.scene.id, s);
+          game.toast(L(['紀念物入冊', 'Keepsake saved']) + ' · ' + L(next.scene.name), 'good');
+        } else if (next) {
+          game.toast(L(['下次之約', 'Next date']) + ' · ' + L(PLACES[next.scene.spot].name), 'good');
+        }
+        game.save();
+      }
       game.toast(gainText(r.gain), 'good');
       if (r.wish) wishGranted(game, girl, r.wish);
       return true;
@@ -514,35 +753,57 @@ function girlMenu(game, girl) {
     g = s.girls[girl],
     h = HEROINES[girl];
   return new Promise(resolve => {
-    const panel = ui.panel({ x: 700, y: 92, w: 540, h: 600, res: 1.25 });
+    const panel = ui.panel({ res: 1.5, title: L(h.name), layout: screen => screen.portrait
+      ? bottomSheet(455)(screen) : { x: 700, y: 92, w: 540, h: 600 } });
     const done = result => {
       panel.close();
       resolve(result);
     };
     game.showHud(null);
     panel.paint(p => {
-      const c = p.g,
-        lv = sim.level(g.aff);
-      p.sheet(0, 0, 540, 592, { accent: h.color });
-      p.text(L(h.name), 30, 22, { size: 32, weight: 800, color: h.color });
-      p.text(L(h.role), 30, 68, { size: 15, color: THEME.soft });
-      // Her wish for today, if she has one.
+      const canDate = sim.canDate(s, girl),
+        dateWhy =
+          g.aff < sim.DATE_AFFECTION
+            ? L([`好感達到 ${sim.DATE_AFFECTION} 才能邀約`, `Needs ${sim.DATE_AFFECTION} affection`])
+            : s.day - g.dateDay < sim.DATE_EVERY
+              ? (datePlan(s, girl) ? whenAndWhere(L, datePlan(s, girl).meeting)
+                : L(['剛約會過，過兩天再約吧', 'You went out recently; ask again in a day or two']))
+              : s.energy < 20
+                ? L(['體力不足', 'Not enough energy'])
+                : undefined;
+      const progress = dateProgress(s, girl);
+      const invitation = progress.step === 'second'
+        ? L(['上回的約定', 'Our promise']) + ' · ' + L(PLACES[progress.scene.spot].name)
+        : L(['邀她出去走走', 'Ask her out']);
+      if (stage.layout.portrait) {
+        actionSheet(game, girl, p, done, { invitation, dateWhy });
+        return;
+      }
+      const c = p.g;
+      p.sheet(0, 0, 540, 596, { accent: h.color });
+      letterhead(p, 540, 88, h.color);
+      p.text(L(h.name), 29, 10, { size: 30, weight: 650, family: SERIF, color: IVORY });
+      p.text(L(h.role), 30, 54, { size: 15, color: '#fff0d7' });
+      // Bright character colours are decorative. Text always has a dark or ivory ground.
+      const status = L(sim.relationshipLabel(s,g));
+      const statusW = p.measure(status, 15, 600) + 42;
+      p.card(488 - statusW, 27, statusW, 32, { r: 16, fill: IVORY, stroke: GOLD, shadow: 0 });
+      p.heart(505 - statusW, 43, 8, THEME.rose);
+      p.text(status, 475, 33, { size: 15, weight: 600, align: 'right', color: NAVY });
+      p.heart(40, 112, 10);
+      p.bar(64, 106, 353, 12, g.aff, 100, { color: THEME.rose });
+      p.text(`${g.aff} / 100`, 510, 100, { size: 17, weight: 600, align: 'right', color: NAVY });
       const wish = sim.wishFor(s, girl);
       if (wish) {
-        const text = `♥ ${L(['今日心愿', 'Wish today'])} · ${game.wishText(wish)}`,
-          w = Math.min(470, p.measure(text, 14, 750) + 26);
-        p.chip(text, 510 - w, 66, { color: THEME.rose, size: 14, h: 26, padX: 13 });
+        const text = L(['今日心願', 'Wish today']) + ' · ' + game.wishText(wish);
+        const size = Math.min(14, Math.floor(14 * 359 / p.measure(text, 14)));
+        p.text(text, 510, 140, { size: Math.max(size, 12), align: 'right', color: THEME.rose });
       }
-      p.chip(L(LEVELS[lv].name), 510 - p.measure(L(LEVELS[lv].name), 15, 700) - 24, 28, { color: h.color, size: 15, h: 30, padX: 12 });
-      // Affection.
-      p.heart(42, 112, 9);
-      p.bar(64, 104, 380, 16, g.aff, 100, { color: THEME.rose, color2: THEME.pink });
-      p.text(`${g.aff} / 100`, 510, 100, { size: 17, weight: 800, align: 'right' });
       // Push-and-pull gauge: her comfortable range appears after a few talks.
-      p.text(L(['拉扯', 'Push and pull']), 30, 140, { size: 15, weight: 700, color: THEME.soft });
+      p.text(L(['拉扯', 'Push and pull']), 30, 139, { size: 15, weight: 600, color: THEME.soft });
       const gx = 30,
         gw = 480,
-        gy = 168,
+        gy = 166,
         at = v => gx + ((v + 50) / 100) * gw;
       c.fillStyle = rgba('#2b2a4a', 0.1);
       c.fill(rrect(gx, gy, gw, 12, 6));
@@ -559,8 +820,8 @@ function girlMenu(game, girl) {
       p.text(L(['靠近 →', 'Closer →']), gx + gw, gy + 18, { size: 13, color: THEME.faint, align: 'right' });
       p.text(
         knowsPace
-          ? L(['绿色是她觉得舒服的距离', 'Green marks the distance she is comfortable with'])
-          : L(['多聊几次，就能看出她喜欢的距离', 'Talk a few more times to learn the distance she likes']),
+          ? L(['綠色範圍是她覺得自在的距離', 'Green marks the distance she is comfortable with'])
+          : L(['多聊幾次，就能看出她喜歡的距離', 'Talk a few more times to learn the distance she likes']),
         gx + gw / 2,
         gy + 18,
         { size: 13, color: THEME.soft, align: 'center' },
@@ -568,18 +829,18 @@ function girlMenu(game, girl) {
 
       // Chat: three ways to approach her.
       const canChat = sim.canChat(s, girl);
+      glint(c, 36, 230, 7, '#be7651');
       p.text(
         canChat
-          ? L(sim.socialFollowUpReady(s,girl)?['聊天 · 接續上次的約定','Chat · continue your shared promise']:['聊天 · 选择这次的距离', 'Chat · choose your distance this time'])
-          : L(['这个时段已经聊过了', 'You have already talked this part of the day']),
-        30,
-        222,
-        { size: 15, weight: 700, color: THEME.soft },
+          ? L(sim.socialFollowUpReady(s,girl)?['聊天 · 接續上次的約定','Chat · continue your shared promise']:['聊天 · 選擇這次的距離', 'Chat · choose your distance this time'])
+          : L(['這個時段已經聊過了', 'You have already talked this part of the day']),
+        51, 219,
+        { size: 15, weight: 600, color: NAVY },
       );
       [
-        ['space', ['留点余白', 'Give space'], ['不急着靠近', 'hold back'], THEME.sky],
-        ['steady', ['自然相处', 'Stay easy'], ['保持现在的距离', 'keep things as they are'], THEME.mint],
-        ['closer', ['靠近一步', 'Step closer'], ['主动一点', 'be forward'], THEME.pink],
+        ['space', ['留點餘白', 'Give space'], ['不急著靠近', 'hold back'], THEME.sky],
+        ['steady', ['自然相處', 'Stay easy'], ['保持現在的距離', 'keep things as they are'], THEME.mint],
+        ['closer', ['靠近一步', 'Step closer'], ['主動一點', 'be forward'], THEME.rose],
       ].forEach(([approach, name, sub, color], i) =>
         p.button(30 + i * 164, 248, 152, 62, L(name), () => done({ type: 'chat', approach }), {
           kind: 'primary',
@@ -592,42 +853,26 @@ function girlMenu(game, girl) {
       );
 
       const canGift = sim.canGift(s, girl);
-      p.button(30, 330, 480, 54, L(['送礼物', 'Give a present']), () => done({ type: 'gift' }), {
-        kind: 'plain',
+      actionRow(p, 30, 325, 480, 58, 'gift', L(['送禮物', 'Give a present']), () => done({ type: 'gift' }), {
         disabled: !canGift,
-        sub: canGift ? undefined : L(['今天已经送过了', 'Already given one today']),
-        size: 19,
-        r: 18,
+        sub: !canGift ? L(['今天已經送過了', 'Already given one today'])
+          : g.dayGain >= sim.DAILY_CAP ? L(['今日聊天送禮好感已滿，心願另計', 'Daily gains full · wishes still count'])
+            : L(['聊天與送禮今日還可增加 ', 'Chat & presents today: up to +']) + (sim.DAILY_CAP - g.dayGain),
       });
-      const canDate = sim.canDate(s, girl),
-        dateWhy =
-          g.aff < sim.DATE_AFFECTION
-            ? L([`好感达到 ${sim.DATE_AFFECTION} 才能邀约`, `Needs ${sim.DATE_AFFECTION} affection`])
-            : s.day - g.dateDay < sim.DATE_EVERY
-              ? L(['刚约会过，过两天再约吧', 'You went out recently; ask again in a day or two'])
-              : s.energy < 20
-                ? L(['体力不足', 'Not enough energy'])
-                : undefined;
-      p.button(30, 396, 480, 54, L(['邀她出去走走', 'Ask her out']), () => done({ type: 'date' }), {
-        kind: 'plain',
+      actionRow(p, 30, 392, 480, 58, 'date', invitation, () => done({ type: 'date' }), {
+        featured: canDate,
         disabled: !canDate,
-        sub: canDate ? L(['会用掉这段时间', 'uses this part of the day']) : dateWhy,
-        size: 19,
-        r: 18,
+        sub: canDate ? L(['會用掉這段時間', 'uses this part of the day']) : dateWhy,
       });
       const canDress = g.aff >= sim.DRESS_AFFECTION;
-      p.button(30, 462, 480, 54, L(['帮她搭配衣服', 'Choose her outfit']), () => done({ type: 'dress' }), {
-        kind: 'plain',
+      actionRow(p, 30, 459, 480, 58, 'dress', L(['幫她搭配衣服', 'Choose her outfit']), () => done({ type: 'dress' }), {
         disabled: !canDress,
-        sub: canDress ? undefined : L([`好感达到 ${sim.DRESS_AFFECTION} 后她才愿意听你的建议`, `Needs ${sim.DRESS_AFFECTION} affection`]),
-        size: 19,
-        r: 18,
+        sub: canDress ? undefined : L([`好感達到 ${sim.DRESS_AFFECTION} 後她才願意聽你的建議`, `Needs ${sim.DRESS_AFFECTION} affection`]),
       });
-      p.button(30, 530, 480, 44, L(['下次再聊', 'See you later']), () => done({ type: 'bye' }), { kind: 'dark', size: 17 });
+      p.button(30, 530, 480, 46, L(['下次再聊', 'See you later']), () => done({ type: 'bye' }), { kind: 'dark', size: 17 });
     });
     panel.node.alpha = 0;
-    panel.node.x = 730;
-    stage.tween(panel.node, { alpha: 1, x: 700 }, 0.25);
+    stage.tween(panel.node, { alpha: 1 }, 0.25);
   });
 }
 
@@ -637,73 +882,105 @@ function giftPicker(game) {
     s = game.state;
   return new Promise(resolve => {
     const items = Object.keys(s.bag).filter(id => GIFTS[id] || CLOTHES[id]);
-    const panel = ui.panel({ x: 240, y: 130, w: 800, h: 470, res: 1.25, modal: true });
+    const panel = ui.panel({ layout: portraitBox({ x: 240, y: 130, w: 800, h: 470 }, 551), res: 1.5, modal: true });
+    let first = 0;
     const done = result => {
       panel.close();
       resolve(result);
     };
     panel.dismiss = () => done(null);
-    panel.paint(p => {
-      p.sheet(0, 0, 800, 462);
-      p.title(L(['送什么好呢', 'What to give']), 30, 22);
+    function paint(p) {
+      const { w, h } = panel;
+      const portrait = game.stage.layout.portrait;
+      const columns = portrait ? 2 : 5;
+      const perPage = portrait ? 6 : 10;
+      const page = Math.floor(first / perPage);
+      const pages = Math.ceil(items.length / perPage);
+      const step = portrait ? (w - 28) / columns : 150;
+      p.sheet(0, 0, w, h - 8);
+      p.title(L(['送什麼好呢', 'What to give']), 26, 18, { size: portrait ? 24 : 29 });
+      if (pages > 1) p.text(`${page + 1} / ${pages}`, w - 24, 23, { align: 'right', size: 16, weight: 600, color: THEME.soft });
       if (!items.length)
         p.text(
           L([
-            '背包里没有可以送的礼物。去商业街的礼物小铺看看吧。',
+            '背包裡沒有可以送的禮物。去商店街的禮物小舖看看吧。',
             'There is nothing to give in your bag. Try The Gift Nook on the shopping street.',
           ]),
           30,
           110,
-          { size: 18, color: THEME.soft, maxW: 740 },
+          { size: 18, color: THEME.soft, maxW: w - 60 },
         );
-      items.slice(0, 10).forEach((id, i) => {
-        const x = 30 + (i % 5) * 150,
-          y = 92 + Math.floor(i / 5) * 150,
-          def = GIFTS[id] ?? CLOTHES[id];
-        p.card(x, y, 138, 138, { r: 18, fill: '#fffaf1', shadow: 0.1 });
-        if (GIFTS[id]) drawItemIcon(p.g, def.icon, x + 31, y + 8, 76);
+      const start = page * perPage;
+      items.slice(start, start + perPage).forEach((id, i) => {
+        const x = (portrait ? 18 : 30) + (i % columns) * step;
+        const y = (portrait ? 71 : 92) + Math.floor(i / columns) * (portrait ? 133 : 150);
+        const width = portrait ? step - 8 : 138, height = portrait ? 124 : 138;
+        const size = portrait ? 65 : 76, left = x + (width - size) / 2;
+        const def = GIFTS[id] ?? CLOTHES[id];
+        p.card(x, y, width, height, { r: 18, fill: '#fffaf1', shadow: 0.1 });
+        if (GIFTS[id]) drawItemIcon(p.g, def.icon, left, y + 8, size);
         else {
           p.g.save();
-          p.g.translate(x + 31, y + 8);
-          drawGarmentIcon(p.g, id, 76, null, drawMannequin);
+          p.g.translate(left, y + 8);
+          drawGarmentIcon(p.g, id, size, null, drawMannequin);
           p.g.restore();
         }
-        p.text(L(def.name), x + 69, y + 90, { size: 14, weight: 700, align: 'center', maxW: 130, lineH: 17 });
-        p.chip('×' + s.bag[id], x + 96, y + 8, { color: THEME.violet, size: 12, h: 20, padX: 7 });
-        p.hit(x, y, 138, 138, () => done(id), { r: 18 });
+        p.text(L(def.name), x + width / 2, y + size + 14, { size: portrait ? 15 : 14, weight: 700, align: 'center', maxW: width - 8, lineH: 18 });
+        p.chip('×' + s.bag[id], x + width - 42, y + 8, { color: THEME.violet, size: 13, h: 20, padX: 7 });
+        p.hit(x, y, width, height, () => done(id), { r: 18, label: L(def.name) + ' ×' + s.bag[id] });
       });
-      p.button(620, 398, 150, 44, L(['算了', 'Never mind']), () => done(null), { kind: 'dark', size: 16 });
-    });
+      const foot = h - 74;
+      if (pages > 1) {
+        const turn = offset => { first = start + offset * perPage; panel.paint(paint); };
+        const width = portrait ? (w - 176) / 2 : 165;
+        p.button(18, foot, width, 52, L(['上一頁', 'Previous']), () => turn(-1), { disabled: !page, size: 16 });
+        p.button(26 + width, foot, width, 52, L(['下一頁', 'Next']), () => turn(1), { disabled: page + 1 >= pages, size: 16 });
+      }
+      p.button(portrait ? w - 142 : 620, foot, portrait ? 124 : 150, 52, L(['算了', 'Never mind']), () => done(null), { kind: 'dark', size: 16 });
+    }
+    panel.paint(paint);
   });
 }
 
 /** Choose where to go on a date. Resolves with the spot, or null. */
-function datePicker(game) {
+function datePicker(game, girl) {
   const { ui, L } = game,
     s = game.state;
+  const progress = dateProgress(s, girl);
   return new Promise(resolve => {
-    const panel = ui.panel({ x: 390, y: 150, w: 500, h: 420, res: 1.25, modal: true });
+    const panel = ui.panel({ layout: portraitBox({ x: 390, y: 150, w: 500, h: 420 }, 474), res: 1.5, modal: true });
     const done = result => {
       panel.close();
       resolve(result);
     };
     panel.dismiss = () => done(null);
     panel.paint(p => {
-      p.sheet(0, 0, 500, 412);
-      p.title(L(['去哪里呢', 'Where to']), 30, 22);
+      const portrait = game.stage.layout.portrait;
+      const { w, h } = panel;
+      const inset = portrait ? 16 : 30;
+      p.sheet(0, 0, w, h - 8);
+      p.title(L(['想去哪裡？', 'Where to?']), 30, 18);
+      const hint = progress.step === 'second'
+        ? ['赴約可收藏紀念物，換個地方也能保留約定。', 'Collect a keepsake here, or save the promise for later.']
+        : progress.step === 'first'
+          ? ['她今天有話想問你。你的回答會改變下次的約定。', 'Your answer today decides where she invites you next.']
+          : ['每次約會花費 20 體力和一個時段。', 'A date takes 20 energy and one part of the day.'];
+      p.text(L(hint), inset, 64, { size: portrait ? 16 : 15, color: THEME.soft, maxW: w - 2 * inset });
       DATE_SPOTS.forEach((spot, i) => {
         const closed = !PLACES[spot.id].night && s.slot >= 3,
           poor = s.money < spot.cost;
-        p.button(30, 92 + i * 66, 440, 54, L(spot.name), () => done(spot), {
-          kind: 'primary',
-          color: THEME.pink,
+        const promised = progress.step === 'second' && progress.scene.spot === spot.id;
+        const label = promised ? L(['赴約', 'Our promise']) + ' · ' + L(spot.name) : L(spot.name);
+        p.button(inset, (portrait ? 123 : 94) + i * 66, w - 2 * inset, portrait ? 60 : 54, label, () => done(spot), {
+          kind: promised || progress.step !== 'second' ? 'primary' : 'plain',
+          color: promised ? THEME.rose : THEME.pink,
           disabled: closed || poor,
-          sub: spot.cost ? `¥ ${spot.cost}` : L(['免费', 'Free']),
+          sub: spot.cost ? `¥ ${spot.cost}` : L(['免費', 'Free']),
           size: 18,
           r: 18,
         });
       });
-      p.button(320, 356, 150, 40, L(['算了', 'Never mind']), () => done(null), { kind: 'dark', size: 16 });
+      p.button(portrait ? inset : 320, portrait ? 395 : 356, portrait ? w - 2 * inset : 150, portrait ? 54 : 44, L(['算了', 'Never mind']), () => done(null), { kind: 'dark', size: 16 });
     });
   });
 }
@@ -714,14 +991,14 @@ function wishGranted(game, girl, gain) {
   const { L, world } = game;
   world.effect('heart');
   game.audio.play('heart');
-  game.toast(`${L(HEROINES[girl].name)} · ${L(['心愿达成', 'Wish granted'])} ♥ +${gain}`, 'good');
+  game.toast(`${L(HEROINES[girl].name)} · ${L(['心願達成', 'Wish granted'])} ♥ +${gain}`, 'good');
 }
 
 // ------------------------------------------------------------------ focus challenge
 
 const FOCUS_NOTE = {
-  perfect: ['完美专注！收获 ×1.5', 'Perfect focus! Gains ×1.5'],
-  good: ['状态不错！收获 ×1.2', 'Good focus! Gains ×1.2'],
+  perfect: ['完美專注！收穫 ×1.5', 'Perfect focus! Gains ×1.5'],
+  good: ['狀態不錯！收穫 ×1.2', 'Good focus! Gains ×1.2'],
 };
 
 /**
@@ -733,16 +1010,13 @@ const FOCUS_NOTE = {
 export function focusChallenge(game, act) {
   const { ui, stage, L } = game;
   return new Promise(resolve => {
-    const PW = 560,
-      PH = 250,
-      TX = 50,
-      TW = 460,
-      TY = 128;
+    const TY = 128;
+    const trackLeft = () => game.stage.layout.portrait ? 28 : 50;
     // Where the bands sit changes every time, so it cannot be learned by rhythm alone.
     const centre = 0.25 + Math.random() * 0.5,
       perfect = 0.055,
       good = 0.15;
-    const panel = ui.panel({ x: (W - PW) / 2, y: 236, w: PW, h: PH, res: 1.25, modal: true });
+    const panel = ui.panel({ layout: portraitBox({ x: (W - 560) / 2, y: 236, w: 560, h: 250 }, 266), res: 1.5, modal: true });
     let finished = false,
       t = Math.random() * 2,
       result = null;
@@ -772,12 +1046,14 @@ export function focusChallenge(game, act) {
     function paint() {
       panel.paint(p => {
         const g = p.g;
+        const PW = panel.w, PH = panel.h;
+        const TX = trackLeft(), TW = PW - TX * 2;
         p.sheet(0, 0, PW, PH - 8, { accent: THEME.violet });
         p.text(L(act.name), PW / 2, 22, { size: 24, weight: 800, align: 'center', family: SERIF });
         p.text(
           result
-            ? L(result === 'perfect' ? ['完美！', 'Perfect!'] : result === 'good' ? ['不错！', 'Good!'] : ['一般般', 'So-so'])
-            : L(['在光带里点一下，集中精神', 'Tap inside the bright band to focus']),
+            ? L(result === 'perfect' ? ['完美！', 'Perfect!'] : result === 'good' ? ['不錯！', 'Good!'] : ['一般般', 'So-so'])
+            : L(['在光帶裡點一下，集中精神', 'Tap inside the bright band to focus']),
           PW / 2,
           66,
           { size: 16, weight: 700, color: result === 'perfect' ? THEME.rose : THEME.soft, align: 'center' },
@@ -789,8 +1065,8 @@ export function focusChallenge(game, act) {
         g.fillStyle = rgba(THEME.rose, 0.9);
         g.fill(rrect(TX + (centre - perfect) * TW, TY, perfect * 2 * TW, 28, 8));
         if (!result) {
-          p.hit(0, 0, PW, 186, judge);
-          p.button(PW / 2 - 90, 186, 180, 40, L(['直接开始', 'Just do it']), () => finish('ok'), { kind: 'plain', size: 15 });
+          p.hit(0, 0, PW, 182, judge, { label: L(['專注', 'Focus']) });
+          p.button(PW / 2 - 90, 186, 180, game.stage.layout.portrait ? 54 : 40, L(['直接開始', 'Just do it']), () => finish('ok'), { kind: 'plain', size: 15 });
         }
       });
     }
@@ -798,11 +1074,15 @@ export function focusChallenge(game, act) {
     ui.keys = key => {
       if (key === ' ' || key === 'Enter') judge();
     };
+    const positionMarker = () => {
+      const left = trackLeft();
+      marker.x = left + pos() * (panel.w - 2 * left) - 3;
+    };
     const stop = stage.onTick(dt => {
       t += dt;
-      marker.x = TX + pos() * TW - 3;
+      positionMarker();
     });
     paint();
-    marker.x = TX + pos() * TW - 3;
+    positionMarker();
   });
 }
