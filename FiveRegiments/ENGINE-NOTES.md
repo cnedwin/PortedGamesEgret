@@ -1,8 +1,8 @@
 # 引擎笔记 · Engine notes
 
-开发《帝国竞技场》时发现的新白鹭引擎（当前正式副本 `cd18d281`；历史笔记保留原测版本）的缺陷与建议，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。
+开发《帝国竞技场》时发现的新白鹭引擎（当前正式副本 `2bc1c8a3`；历史笔记保留原测版本）的缺陷与建议，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。
 
-The faults found in the new Egret engine (current official pin `cd18d281`; earlier notes retain their measured revisions) while making Imperial Arena, and suggestions, written as in
+The faults found in the new Egret engine (current official pin `2bc1c8a3`; earlier notes retain their measured revisions) while making Imperial Arena, and suggestions, written as in
 part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 
 以下历史记录包含在引擎副本 `212972678e633b1f3667f345d0646b0fba907ee1` 上取得的证据。 The historical entries below include evidence collected with engine copy `212972678e633b1f3667f345d0646b0fba907ee1`.
@@ -97,3 +97,10 @@ part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 - **后续实机证据 · Follow-up evidence**：PR #328 后真实 Fold7（411×813，high，WebGL2 3D、WebGPU UI）同一 seed=3 正常首战两次独立复现 82.9 ms rAF 间隔（游戏时间约 1.67s）。完整 trace 使用用户时间标记对齐浏览器与两条正式引擎 CPU 通道；相同显示帧的 Viz swap request→ACK 83.183 ms，明确出现 DRAW_THROTTLED，随后 BeginFrame 恢复。前一个 Play callback 为 backpressure（pending 2，update 2.5 ms，render 0）；下一个 callback 11.3 ms（update 7.1、render 4.1），重叠 World3D CPU 5.7 ms，不相加。该窗口 renderer CPU 453/557 idle 样本、无观察到 decoder 栈，LoAF blocking 0；同一 renderer PID 的 GPU 服务任务在 96.9 ms 实际回调间隔内约 80.397 ms（WebGL 74.049 ms / WebGPU 6.348 ms），其中同一个 WebGL handler 三段连续 flush 18.262 / 22.517 / 38.739 ms。不是 GPU 硬件执行时间，也没有识别具体慢的 GL 命令。另一个减动效开场仍为 82.9 ms，其独立 trace 有附近 91.186 ms swap ACK 延迟及 DRAW_THROTTLED；后续暂停超时，不作为完整通过。 / Exact display-frame and renderer ownership correlation strengthens the compositor pacing evidence; do not infer a particular draw, shader, driver or isolated engine defect. See QUALITY for raw measurement scope and limits.
 - **对照 · Controls**：同一页面两次正常入场，WebGL2 观察四秒 max 82.9 / 65.9 ms，WebGPU 33.2 / 16.7 ms；如从首次活跃帧算起仍有 99.4 / 232.2 / 132.6 / 165.8 ms 的间隔，热状态 0→1/1→1，已记录资源准备不与 pace 窗口重叠。不能认定暖机、切后端或改资源可全面消除长帧。 / The backend comparison is diagnostic only, not a release backend switch. No rules or quality changes.
 - **进一步建议 · Next capability request**：请在 play3dAttached 公开可选的统一帧观测 ID，把 World3D CPU pass/提交、2D host admission/backpressure、资源上传、可选非阻塞硬件 timer query（含 disjoint/不支持标志）与可获得的浏览器呈现时间戳关联；各 lane 独立报告，避免合计重叠时间。若没有浏览器 ACK/呈现 API，明确标记不可观测。验证 2D on-demand 保留/背压期间 3D 不被错误暂停，提供不会改变画质、规则或逻辑的共同队列观测和最小实测例。 / Request correlated identifiers across the attached World3D/UI submission and diagnostic lanes, asynchronously reported GPU timings where supported, plus explicit unavailable status for compositor data. Preserve native on-demand UI and 3D continuity; do not blindly suppress a world frame based on UI admission.
+
+### 11. 浏览器迟到触点会关闭整套输入 · A delayed browser sample retires the pointer surface — 已在游戏侧绕过 / worked around
+<!-- engine-note: {"id":"FiveRegiments#11","status":"worked-around","topic":"browser-pointer-delivery-order","workaround":["src/pointer-timeline.mjs","tools/bundle.mjs"]} -->
+
+- 复现现象。在引擎 `2bc1c8a3` 的浏览器入口，按住摇杆并交付一个较新的移动采样，再投递一条同触点的旧移动。iPhone 15 Pro Max 的 Safari 与桌面 Chromium 均进入 `POINTER_INPUT_SAMPLE`，随即取消活动触点并关闭输入。测试主动延迟了一条采样，具体用户事件的字段未知。
+- 绕过方法。只在本游戏打包时接入时间排序。每条手势各自判断过期移动，另一指的有效输入按原顺序到达，提交时间不回退。旧抬手仍释放手势并沿用最后有效位置。引擎副本、原生触点 ID、坐标缩放、捕获、取消和运行时校验保持不变。引擎浏览器适配文件哈希发生变化时，构建会要求复核并移除已无必要的兼容层。
+- 上游建议 · Upstream recommendation. Handle out-of-order DOM delivery per session in BrowserPointerInput before calling the strict router. Keep the router contract for direct callers. Reproduce with `node test/late-touch-accept.mjs` and test reused signed IDs, independent fingers, equal times and delayed release in `test/pointer-timeline.test.mjs`.

@@ -10,6 +10,7 @@
     "src/i18n.mjs",
     "src/input.mjs",
     "src/main.mjs",
+    "src/pointer-timeline.mjs",
     "src/precision-input.mjs",
     "src/saves.mjs",
     "src/screens.mjs",
@@ -471,7 +472,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "03b0a72e76ae60db5165ad9a568608c85e9aa460ddd6d1675dab49bee56acda1",
-  "outputSha256": "ccfc9ad4e4f1147279d90b21083fddf7d0c57d906322d1bb46f9b99f529072c9",
-  "bytes": 2126977
+  "sourceSha256": "cc2f4cc2d1f54c8deead4d61a8b776624879bc4c55b9886dc5e83d7934e1faab",
+  "outputSha256": "0e6a6955efbbb7a87d19ac4f049183a54f41439f3e76fd77f7a6c59b3a8890ea",
+  "bytes": 2127422
 }

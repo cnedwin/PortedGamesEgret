@@ -449,3 +449,9 @@ These are real handset normal-match observations with ordinary touch input and t
 | WebGPU 同页再入场 · second | 16.7 / 16.7 (241) | 165.8 | 1→1 |
 
 四局均正常结算，0 运行/资源错误，实测后端确认为对应请求，未重载同页。温控和两种帧统计窗口不同，不能做因果归因或把较低 pace 最大值当作整个开场长帧消失。标准 WebGL2 追踪复跑后半段 206 个样本 p95/max 16.7 ms，无 >50 ms。正式默认画质与 WebGL2、原规则、数值、动画、存档和资源保持不动；未证实任何安全的 Demo 运行代码修复，避免把长帧搬到入场或降质。引擎能力反馈更新见 ENGINE-NOTES #10。 / All four controlled normal rounds completed. Sample sizes and thermal conditions limit backend or warm-start conclusions. No runtime workaround is warranted by these measurements; the engine note contains the precise follow-up request.
+
+### iPhone 竖屏触控回归 · Portrait touch regression
+
+iPhone 15 Pro Max、iOS 27.2.1、Safari，视口 430 × 775。在真实触控进校场及拖动的过程中，测试脚本刻意延迟一条同指移动。旧公开包收到 5672 ms 后再收到 5446 ms，进入错误页。修复包经局域网在同一设备复测，保持战斗状态，后续按键和摇杆可用，结束时活动触点为零。先保存截图和事件记录，再关闭独立测试标签并核对方向。用户当次事件未采集，故障注入验证了其中一条可复现的触发路径。
+
+PC checks cover the production entry with two simultaneous browser contacts plus one delayed move, a fresh follow-up press, normal three-contact input, mouse capture and 518 unit tests. SafariDriver produced one distinct finger at a time on this phone. The two-contact check ran in Chromium. No test runner was installed.

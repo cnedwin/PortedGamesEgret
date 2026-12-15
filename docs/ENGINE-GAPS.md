@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-26 个游戏、304 条笔记：未解决 75，部分解决 26，游戏侧绕过 22，已写入文档 43，已解决 138。
+26 个游戏、305 条笔记：未解决 75，部分解决 26，游戏侧绕过 23，已写入文档 43，已解决 138。
 
-304 notes from 26 games: 75 open, 26 partly resolved, 22 worked around in the game, 43 documented, 138 resolved.
+305 notes from 26 games: 75 open, 26 partly resolved, 23 worked around in the game, 43 documented, 138 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -47,6 +47,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `audio-custom-source-ducking-spatial-filter` | Wulin#3 声音混音与定位 · Audio mixing and localization | 部分解决 · partly |
 | `body-angle-degrees` | LubanBridge#2 刚体的 `angle` 是角度，文档和类型都没说 · A body's `angle` is in degrees, which neither the documents nor the types say | 未解决 · open |
 | `browser-game-css-fit-pixel-ratio` | FengshenChronicle#5 固定 DPR 与 CSS 放大后的画质 · Fixed DPR and CSS-upscaled field quality | 已在游戏侧绕过 · worked around |
+| `browser-pointer-delivery-order` | FiveRegiments#11 浏览器迟到触点会关闭整套输入 · A delayed browser sample retires the pointer surface | 已在游戏侧绕过 · worked around |
 | `browser-save-storage-readable-quota` | SnowTemple#11 浏览器存储探测会隐藏可读的旧档 · Write probe hides readable saves | 未解决 · open |
 | `burst-layer` | OperaDrums#20 `game.burst` 没有图层 · `game.burst` has no layer | 未解决 · open |
 | `camera-zoom-clamp` | NineProvinces#4 相机缩放超出范围时抛错而不是夹住 · The camera throws instead of clamping a zoom out of range | 未解决 · open |
@@ -148,7 +149,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `ae9cdef` |
 | [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `ae9cdef` |
 | [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `ae9cdef` |
-| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 10 | 9 | 0 | 0 | 0 | 1 | 0 | `2bc1c8a` |
+| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 11 | 9 | 0 | 1 | 0 | 1 | 0 | `2bc1c8a` |
 | [FPS](../FPS/ENGINE-NOTES.md) | 17 | 2 | 3 | 0 | 2 | 10 | 0 | `ae9cdef` |
 | [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `ae9cdef` |
 | [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `ae9cdef` |

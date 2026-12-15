@@ -24,6 +24,19 @@ if (JSON.stringify(importMap) !== JSON.stringify(vendorMap)) throw Error('Page a
 // This game has two meta-URL callers. The stage's one bare import.meta.resolve uses the unchanged
 // global page import map to tell the separately loaded sky worker the actual engine URL.
 function relocateMeta(file, code) {
+  // Local browser compatibility for the pinned snapshot only. Never patch shared
+  // vendor files or weaken the core router's validation. Refuse to carry this
+  // across an engine change until the upstream event clock has been reviewed.
+  if (file === 'vendor/engine/dist/web/input/BrowserPointerInput.js') {
+    if (sha(Buffer.from(code)) !== '5fce7649452d052468d09c4126ab8b0bec62eb1049a046782afb8f427bea46e4')
+      throw Error('Recheck FiveRegiments touch-time against the new browser pointer adapter.');
+    const adapter = slash(path.relative(path.dirname(file), 'src/pointer-timeline.mjs'));
+    return `import { createPointerTimeline } from '${adapter}';\n` + code
+      .replace('const bridge = bindPointerSurface(input);', '$& const timeline = createPointerTimeline(input, bridge);')
+      .replace('bridge.begin(', 'timeline.begin(')
+      .replace('input.move(session,', 'timeline.move(session,')
+      .replace('input.end(session,', 'timeline.end(session,');
+  }
   if (!/\bimport\.meta\b/.test(code)) return code;
   if (!['src/main.mjs', 'src/view/stage.mjs'].includes(file))
     throw Error('New import.meta usage requires a URL audit: ' + file);
