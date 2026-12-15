@@ -2,7 +2,25 @@
 
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs LubanBridge --no-write --json` 实际测量；实机项只据实际设备记录。 · Checked against the checklist, with actual automated and physical-device evidence kept separate.
 
-## 测量环境 · Where it was measured
+## 2026-12-15 工坊重做 · Workshop rebuild
+
+以 `65a901fe` 为旧版，在同一台 iPhone 15 Pro Max 上用 Safari、WebGL 2、竖屏 430×775 CSS 像素和 1440×2560 画布比较。两版均从局域网载入 `?level=1-1&tips=0&lang=zh`，通过 SafariDriver 分五笔真实触摸拖动造桥，旧版还需手动选一次木梁。桥面三段、斜撑两根，造价均为 78/100 两。下表为浏览器 rAF 间隔，每行一次独立运行。前窗长约 6.1 秒，全程约 10.8 秒，含一次过桥截图。
+
+| 版本 · Build | 前窗 FPS | 全程 FPS | 全程 p95 | 全程超过 50 ms | 最长间隔 |
+|---|---:|---:|---:|---:|---:|
+| 旧版 · Previous | 40.74 | 40.18 | 28 ms | 1 | 271 ms |
+| 水面和车身优化 · Motion pass | 49.34 | 47.74 | 26 ms | 2 | 290 ms |
+| 最终交互版 · Final | 49.77 | 48.08 | 27 ms | 3 | 295 ms |
+
+- 早期重绘版前窗为 28.06 FPS，预绘整片河岸降至 25.04 FPS，已移除该方案。最终版保留原画布尺寸，缓存当前车队静态部分，波光、鱼群和水车按模拟时钟更新，桥梁形变按上次绘制位置累计。仿真仍以 1/60 秒推进。前窗有一次 55 ms 的间隔，全程存在长帧，截图对全程指标有影响。
+- 最终版前窗和全程的模拟时间推进帧率与表中值一致。521 个采样点的车身贴图均就绪，未见脚本错误或资源缺失。过桥 10.7 秒，零断裂，过桥、省钱、无损三印均已回读。测试后核对原标签集合、竖屏和驱动退出。真机范围限首关，转屏回归在浏览器模拟执行。
+- Node 26.7.0 通过 53 项测试。25 关指引在桌面 Edge 中通过 745 笔搭建完成，另由规则测试验证各桥按预算通车。1-5 水乡廊桥移除最右斜撑后断裂两处，返修定位第一处断裂，补回一笔后 397 两、零断裂、三印。Edge 1280×720 的 1-1 和 5-5 参考图试通前窗分别为 60.09 和 60.00 FPS。
+- Chromium 软件渲染通过 24 项验收，三张基线复测差异均为 0%。五组独立操作回归覆盖键盘、触控、暂停、转屏时的撤销与试通、弹窗隔离、断桥返修、车队草稿及重载。macOS 导出微信主包 2.85 MB，844×390 替身通过 8 项，尚未在微信客户端复测。
+- 同一轮桌面首关首次检测到场景插图就绪的时间由 395 ms 变为 425 ms，末关由 403 ms 变为 453 ms。均为单次本机观测，无法据此认定首屏加载有改善。
+
+On the same iPhone, the first-level crossing averaged 48.08 FPS including one screenshot, up from 40.18. The table reports browser frame intervals. Long frames remain and the phone run covers only level 1-1. Desktop automation exercised all 25 guided drawings, rotation and repair. WeChat results used a stand-in. Device and regression evidence stays outside Git except for the three browser baselines.
+
+## 2026-11 旧版测量环境 · November measurements
 
 - 日期 · Date: 2026-11-26.
 - 自动项：Windows，Node 24.22.3，桌面 Chrome / 无头 Chromium + SwiftShader。帧间隔是浏览器 rAF，并非 GPU/白鹭提交用时。 · Automated: Windows, Node 24.22.3 and headless Chromium with SwiftShader; frame intervals are browser rAF, not GPU or Egret submission timings.

@@ -5,7 +5,7 @@
 //
 // Exports the WeChat mini game: a copy of the game folder fit for a mini game (without the tests, tools and docs) is
 // put together in a temporary folder and packed by the engine's tools/wechat/export-wechat.mjs. Lightweight artwork is in assets/; sound is made in code, keeping one main package.
-import { cpSync, mkdtempSync, rmSync, readdirSync, statSync } from 'node:fs';
+import { cpSync, mkdtempSync, realpathSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -22,11 +22,17 @@ const engine = arg('engine'),
   esbuild = createRequire(import.meta.url)(arg('esbuild'));
 const { exportWechat, MAIN_PACKAGE_LIMIT, TOTAL_LIMIT } = await import(pathToFileURL(path.join(engine, 'tools/wechat/export-wechat.mjs')).href);
 
-const stage = mkdtempSync(path.join(tmpdir(), 'luban-wechat-'));
+// Resolve a linked temporary root (notably /var on macOS) before building the import map.
+// Otherwise the mapped and relative imports of the engine's shared frame registry get separate WeakMaps.
+const stage = mkdtempSync(path.join(realpathSync(tmpdir()), 'luban-wechat-'));
 const leaveOut = (rel) => /^(test|tools|docs|node_modules)(\/|$)/.test(rel) || /\.md$/.test(rel);
-cpSync(GAME, stage, { recursive: true, filter: (from) => !leaveOut(path.relative(GAME, from).split(path.sep).join('/')) });
-const report = await exportWechat({ esbuild, gameDir: stage, out, orientation: 'landscape', name: 'LubanBridge' });
-rmSync(stage, { recursive: true, force: true });
+let report;
+try {
+  cpSync(GAME, stage, { recursive: true, filter: (from) => !leaveOut(path.relative(GAME, from).split(path.sep).join('/')) });
+  report = await exportWechat({ esbuild, gameDir: stage, out, orientation: 'landscape', name: 'LubanBridge' });
+} finally {
+  rmSync(stage, { recursive: true, force: true });
+}
 
 const sizeOf = (p) => (statSync(p).isDirectory() ? readdirSync(p).reduce((sum, name) => sum + sizeOf(path.join(p, name)), 0) : statSync(p).size);
 const total = sizeOf(out);
