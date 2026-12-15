@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-11",
+  "device": "iPhone 15 Pro Max",
+  "iOS": "27.2.1",
+  "safari": "27.2",
+  "passed": true,
+  "milestones": [
+    "展开游记",
+    "放大",
+    "缩回",
+    "走到岸边",
+    "落笔",
+    "走过新桥",
+    "入徽州",
+    "走到豆腐摊",
+    "尝毛豆腐",
+    "下锅",
+    "翻面",
+    "分一碟",
+    "走到印坊",
+    "套印",
+    "压墨版",
+    "试压未对齐色版",
+    "顺转",
+    "压色版",
+    "走过花青路",
+    "去南孔",
+    "走到书屋",
+    "收卷",
+    "渡工留话"
+  ],
+  "zoomControl": "Physical trusted plus/minus taps. SafariDriver exposed only one contact on preceding simultaneous two-source attempt.",
+  "recording": {
+    "method": "Physical iPhone Safari MediaRecorder: composite of OneScroll World3D and Play UI canvases; routed app audio only",
+    "durationSeconds": 51.028,
+    "audioTracks": 1,
+    "video": [
+      {
+        "height": 1082,
+        "nominalFps": 27.929311752319336,
+        "width": 600
+      }
+    ]
+  },
+  "cleanup": {
+    "blankTabDryRun": true,
+    "recordingStopped": true,
+    "tabAbsent": true,
+    "onlyCreatedTabClosed": true,
+    "sessionInvalidated": true,
+    "orientationRestored": true
+  },
+  "failedResourceCount": 0
+}

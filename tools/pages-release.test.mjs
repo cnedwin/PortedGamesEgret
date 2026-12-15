@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import {
+  checkSiteSize, createRelease, recoverDeployment, siteArchiveArgs, verifyRelease, VERSION_FILE, VERIFIED_FILES,
+} from './pages-release.mjs';
+
+const commit = 'a'.repeat(40);
+const publicUrl = 'https://cnedwin.github.io/PortedGamesEgret/';
+
+async function site(t) {
+  const root = await mkdtemp(join(tmpdir(), 'egret-pages-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'showcase'));
+  for (const path of VERIFIED_FILES) await writeFile(join(root, path), 'checked ' + path);
+  return root;
+}
+
+test('the Pages archive omits test captures and keeps playable assets and scripts', async t => {
+  const root = await site(t);
+  const included = [
+    'SnowTemple/index.html', 'SnowTemple/engine-files.json', 'SnowTemple/assets/title.webp', 'SnowTemple/test/bot.mjs',
+    'SnowTemple/test/evidence/metrics.json', 'SnowTemple/test/fixtures/sample.png',
+    'SnowTemple/test/fixtures/sample.mp4', 'TeaHorseRoad/media/ending.mp4',
+    'MechanismCity/media/intro.webm', 'docs/first-creation-study/A.mp4',
+    'showcase/media/snowtemple/cover.webp',
+    'JY/data/jy-original.7z',
+  ];
+  const excluded = [
+    'SnowTemple/test/baseline/title.png', 'SnowTemple/test/evidence/device.jpg',
+    'Other/test/visual-comparison/detail.webp', 'Other/test/native-battle-evidence/battle.jpeg',
+    'Other/test/evidence/safari/recording.MOV', 'Other/test/evidence/gesture.gif',
+    'Other/test/visual-comparison/replay.webm', 'Other/test/native-shell-evidence/launch.mp4',
+    'shared/egret/revision/engine/dist/host.js',
+  ];
+  for (const path of [...included, ...excluded]) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), path);
+  }
+  const git = (...args) => execFileSync('git', args, { cwd: root });
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+    '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fixture');
+  const sha = git('rev-parse', 'HEAD').toString().trim();
+  const archive = git(...siteArchiveArgs(sha));
+  const contents = new Set(execFileSync('tar', ['-tf', '-'], { input: archive }).toString().trim().split('\n'));
+  for (const path of included) assert.ok(contents.has(path), path);
+  for (const path of excluded) assert.ok(!contents.has(path), path);
+});
+
+test('the Pages limit checks the total file bytes in the staged archive', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'egret-pages-size-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'game'));
+  await writeFile(join(root, 'index.html'), 'abc');
+  await writeFile(join(root, 'game', 'model.bin'), Buffer.alloc(5));
+  assert.equal(await checkSiteSize(root, 8), 8);
+  await assert.rejects(checkSiteSize(root, 7), /8 bytes.*7 bytes/);
+});
+
+test('the staged manifest binds a full commit to actual public bytes', async t => {
+  const root = await site(t);
+  const expected = await createRelease(root, commit);
+  assert.equal(expected.commit, commit);
+  assert.deepEqual(JSON.parse(await readFile(join(root, VERSION_FILE), 'utf8')), expected);
+  assert.deepEqual(Object.keys(expected.files), VERIFIED_FILES);
+  await assert.rejects(createRelease(root, 'abcdef0'), /full commit SHA/);
+});
+
+test('public verification rejects an old manifest or a stale file even if HTTP succeeds', async t => {
+  const root = await site(t);
+  const expected = await createRelease(root, commit);
+  const requests = [];
+  function request(overrides = {}) {
+    return async (url, options) => {
+      const path = new URL(url).pathname.slice('/PortedGamesEgret/'.length) || 'index.html';
+      requests.push({path, cache: options.cache});
+      return new Response(overrides[path] ?? await readFile(join(root, path)));
+    };
+  }
+  await verifyRelease(publicUrl, expected, request());
+  assert.ok(requests.every(item => item.cache === 'no-store'));
+  assert.ok(requests.some(item => item.path === 'index.html'));
+  await assert.rejects(verifyRelease(publicUrl, expected, request({
+    [VERSION_FILE]: JSON.stringify({ ...expected, commit: 'b'.repeat(40) }),
+  })), /public commit/);
+  await assert.rejects(verifyRelease(publicUrl, expected, request({
+    [VERSION_FILE]: JSON.stringify({ commit, files: {} }),
+  })), /different file hashes/);
+  await assert.rejects(verifyRelease(publicUrl, expected, request({
+    'showcase/games.js': 'previous catalog',
+  })), /showcase\/games.js content/);
+});
+
+test('public verification rejects a rate limit without confusing it with a deployment failure', async t => {
+  const root = await site(t);
+  const expected = await createRelease(root, commit);
+  await assert.rejects(verifyRelease(publicUrl, expected, async () => new Response('', {
+    status: 429,
+  })), /HTTP 429/);
+});
+
+function control(overrides = {}) {
+  const calls = [];
+  return [calls, {
+    accepted: true,
+    elapsed: 610_000,
+    isCurrent: async () => true,
+    isPublic: async () => false,
+    getStatus: async () => '',
+    cancel: async () => calls.push('cancel'),
+    settle: async () => calls.push('settle'),
+    ...overrides,
+  }];
+}
+
+test('a timeout with blank Pages status can retry after a confirmed cancellation', async () => {
+  const [calls, checks] = control();
+  assert.equal(await recoverDeployment(checks), 'retry');
+  assert.deepEqual(calls, ['cancel', 'settle']);
+});
+
+test('known cancelled timeout can retry without sending another cancellation', async () => {
+  const [calls, checks] = control({ getStatus: async () => 'deployment_cancelled' });
+  assert.equal(await recoverDeployment(checks), 'retry');
+  assert.deepEqual(calls, ['settle']);
+});
+
+test('confirmation can catch a release which finished while the action was timing out', async () => {
+  let requests = 0;
+  const [calls, checks] = control({ isPublic: async () => ++requests === 2 });
+  assert.equal(await recoverDeployment(checks), 'verify');
+  assert.deepEqual(calls, ['cancel', 'settle']);
+});
+
+test('a late GitHub success still goes through public verification', async () => {
+  const [calls, checks] = control({ getStatus: async () => 'succeed' });
+  assert.equal(await recoverDeployment(checks), 'verify');
+  assert.deepEqual(calls, []);
+});
+
+test('a superseded run never republishes, including when main changed during recovery', async () => {
+  let checksOfMain = 0;
+  const [calls, checks] = control({ isCurrent: async () => ++checksOfMain === 1 });
+  assert.equal(await recoverDeployment(checks), 'superseded');
+  assert.deepEqual(calls, ['cancel', 'settle']);
+  const [earlyCalls, early] = control({ isCurrent: async () => false });
+  assert.equal(await recoverDeployment(early), 'superseded');
+  assert.deepEqual(earlyCalls, []);
+});
+
+test('permanent, early or unconfirmed failures do not start another deployment', async () => {
+  for (const overrides of [
+    { accepted: false },
+    { elapsed: 8_000 },
+    { getStatus: async () => 'deployment_content_failed' },
+    { getStatus: async () => 'syncing_files' },
+    { getStatus: (() => { const statuses = ['deployment_cancelled', '']; return async () => statuses.shift(); })() },
+    { cancel: async () => { throw new Error('cancel refused'); } },
+  ]) {
+    const [, checks] = control(overrides);
+    await assert.rejects(recoverDeployment(checks));
+  }
+});

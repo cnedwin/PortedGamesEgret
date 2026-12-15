@@ -1,0 +1,100 @@
+# 墨印徽州 · 样片验收
+
+## 样片验收入口
+
+- `node --test test/*.test.mjs` 覆盖移动、边界、路线显现、错印重试、收卷和引擎版本。
+- `node test/accept.mjs` 从实际 HTTP 入口跑竖屏完整路线，在减少动态效果下对照[封面](test/baseline/01-title.png)与[人物近景](test/baseline/01ca-face.png)。画面确认变更后可用 `node test/accept.mjs --update` 更新基线。浏览器采样和真机测量分开记录。
+
+## 2026-12-11 · 胡伯洋小像与地标精修
+
+白鹭 7.2.1，WebGL2。75 项 Node 测试和 15 项 Chromium 检查通过，引擎检查零错误、零警告。浏览器以 400 × 860 的触屏窗口验证近看、全身切换、转身返回、双指缩放和双指取消画桥。SwiftShader 用于核对功能，性能另见[浏览器采样](test/evidence/ink-wash-browser/profile.json)。
+
+首章以会话为单位，测试涵盖重新开卷和新会话中路线、印记与发现记录的隔离，没有跨会话存档。
+
+胡伯洋的脸、耳廓、笔、衣摆与书匣共用一张蒙皮网格，含 9,990 个三角面和 16 根骨骼，脚下接触阴影单独绘制。步幅取自行走速度，常规模式下的脚步声由落脚触发。回归覆盖双脚交替前伸、贴地平移、转身、停步、执笔、递书和眨眼。地标保留实景特征，雕花和街巷布局作了艺术化处理。
+
+### iPhone 15 Pro Max · Safari
+
+用自动触摸走完 44 个检查点。游记入口、小像题名与南孔夜读落款前的文字均使用胡伯洋。录制期间观察正脸、斜侧与侧脸，返回渡口后观倒影、落笔、过桥、翻面分食、试错转版、套印开路。在许国石坊前和印坊屋檐右侧核对人物视线，再到书屋收卷。50 组触摸记录含可信的负数触点 ID，未发现资源请求错误。iPhone 以加减按钮验证缩放，真机同步双指手势仍待单独验证。
+
+连续录制 102.377 秒，合成自手机 Safari 游戏画布、白鹭界面与环境及动作音效。保存证据后仅关闭测试页，已核对原有页面和设备方向。没有安装临时 App 或 Runner。
+
+| 场景 | 帧间隔采样数 | 中位数 | P95 | 最大 | World3D CPU 提交 P95 |
+|---|---:|---:|---:|---:|---:|
+| 水亭门 | 1610 | 17 ms | 22 ms | 480 ms | 1 ms |
+| 胡伯洋小像 | 919 | 17 ms | 20 ms | 487 ms | 1 ms |
+| 徽州 | 1964 | 17 ms | 26 ms | 372 ms | 2 ms |
+| 南孔书屋 | 797 | 19 ms | 29 ms | 553 ms | 2 ms |
+
+帧间隔来自 Play 帧时钟，包含转场、截图和同步录制期间的长帧。CPU 提交时间只含 World3D 主渲染调用，独立镜面预绘和 GPU 完成时间未计入。
+
+[小像](test/evidence/ink-wash-iphone/01pa-face.jpg) · [侧面](test/evidence/ink-wash-iphone/01pb-profile.jpg) · [水亭门](test/evidence/ink-wash-iphone/01c-study.jpg) · [徽州印坊](test/evidence/ink-wash-iphone/03b-workshop.jpg) · [许国石坊](test/evidence/ink-wash-iphone/04cc-stone-arch.jpg) · [沿檐行走](test/evidence/ink-wash-iphone/04ce-eaves.jpg) · [书屋](test/evidence/ink-wash-iphone/04e-temple.jpg) · [南孔夜读](test/evidence/ink-wash-iphone/04f-epilogue.jpg)
+
+[真机性能](test/evidence/ink-wash-iphone/profile.json) · [流程和录屏校验值](test/evidence/ink-wash-iphone/receipt.json) · [清理凭据](test/evidence/ink-wash-iphone/cleanup.json)
+
+## 2026-12-11 · 《墨印徽州》首轮画面基线
+
+白鹭 7.2.1，WebGL2。35 项 Node 测试通过，引擎检查零错误、零警告。Chromium 触屏窗口 400 × 860，SwiftShader 软件渲染下通过 12 项流程检查。封面题签实际加载、封面下方的 World3D 暂停、人物小像转身与返回、双指缩放、双指取消画桥、错印重试、收卷重开均通过。软件渲染只作为功能回归，另存 [浏览器采样](test/evidence/huizhou-browser/profile.json)。
+
+[题签](test/evidence/huizhou-browser/01-title.png) · [落笔预览](test/evidence/huizhou-browser/08-ink-preview.png) · [印坊街口](test/evidence/huizhou-browser/04-workshop.png) · [错版](test/evidence/huizhou-browser/05-offset-print.png) · [石坊](test/evidence/huizhou-browser/06-stone-arch.png)
+
+### iPhone 15 Pro Max
+
+在 iOS 27.2.1 Safari 竖屏 430 × 775 下，以系统触摸自动化走完 31 个检查点，含小像旋转、拾倒影笺、手绘栈桥、过桥、毛豆腐翻面分享、错印、滑动转版、套印开路、穿过石坊和渡工落款。36 组操作记录均有可信的负数触点 ID。没有资源请求错误。真机用加减按钮缩放。双指由 Chromium 模拟触屏验证，真机双指仍待单独验证。
+
+连续录制 76.735 秒，视频取自手机 Safari 内同一帧的 3D 画布、Play 界面与游戏混音，分辨率 600 × 1082。World3D 内部画布为 623 × 1123，Play 界面为 954 × 1720。保留三地环境声和操作拟音。每轮均在停止录制、保存证据后关闭新建标签页。原有页面和方向保持不变，没有安装临时 App 或 Runner。
+
+| 场景 | 帧间隔采样数 | 中位数 | P95 | 最大 | World3D CPU 提交 P95 |
+|---|---:|---:|---:|---:|---:|
+| 水亭门 | 1467 | 17 ms | 21 ms | 456 ms | 1 ms |
+| 人物小像 | 251 | 17 ms | 19 ms | 483 ms | 1 ms |
+| 徽州 | 1533 | 18 ms | 27 ms | 405 ms | 4 ms |
+| 南孔书屋 | 585 | 20 ms | 27 ms | 492 ms | 4 ms |
+
+录制、截图和切换场景期间存在长帧。表中间隔来自 Play 帧时钟，不能据此声称全程稳定 60 帧。World3D 提交计时仅覆盖主渲染调用，不含独立镜面预绘和 GPU 完成时间。静态题签加载后暂停被遮挡的 3D 视图，开始页读数单列于原始数据。
+
+[真机封面](test/evidence/huizhou-iphone/01a-title.jpg) · [人物](test/evidence/huizhou-iphone/01p-portrait.jpg) · [水亭门](test/evidence/huizhou-iphone/02-bridge.jpg) · [许国石坊与印坊](test/evidence/huizhou-iphone/03b-workshop.jpg) · [书屋](test/evidence/huizhou-iphone/04e-temple.jpg) · [收卷](test/evidence/huizhou-iphone/05-ending.jpg)
+
+[真机性能](test/evidence/huizhou-iphone/profile.json) · [流程与视频校验值](test/evidence/huizhou-iphone/receipt.json) · [手机清理凭据](test/evidence/huizhou-iphone/cleanup.json)
+
+## 后续验证
+
+补测真机双指、后台恢复、不同屏宽和不同负载下的帧时间。继续检查窄屏和低端机上的构图与长帧。正式视觉资产要核对实景比例、文化来源和作品许可。
+
+## 历史样片记录
+
+以下为本次重做前的测试记录，保留作前后对照。
+
+### 2026-12-11 · 软件渲染浏览器
+
+- Chromium / SwiftShader，400×860 CSS 像素，设备模拟触屏。标题启动、浮动摇杆移动与松手归零、双指缩放、落笔成桥、过桥进徽州、毛豆腐摊、错印并重试、南孔收卷重开均通过。HTTP 与控制台错误为 0。
+- 847 个游戏更新间隔，中位数 16.7 ms，P95 16.8 ms。这组数字来自该次浏览器录制，可用于同环境回归对照。
+- 运行截图 [开始页](test/evidence/01-title.png) · [开桥](test/evidence/02-bridge.png) · [套印错位](test/evidence/03-offset-print.png) · [收卷](test/evidence/04-ending.png)
+
+### 2026-12-11 · iPhone Safari
+
+- iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2，竖屏 430×775 CSS 像素。真机自动点选「展开游记」，浮动摇杆走至岸边，再点「落笔」。三次操作都经系统产生可信触摸，记录到 Safari 的负数触点，桥完整展开。零 HTTP 资源错误。
+- 落笔后的 109 个游戏更新间隔，中位数与 P95 均为 17 ms，最大 100 ms，记录 17 次 World3D 绘制调用。这是第一段场景的短采样。
+- 真机验收覆盖开场、移动和开桥，双指缩放与其余章节由浏览器验收覆盖。测试页已关闭，经标签页清单复核。原有页面和原本竖屏方向保留。
+- [开桥截图](test/evidence/iphone-safari-bridge.png) · [验收与清理记录](test/evidence/iphone-safari.json)
+
+### 2026-12-11 · 参赛首章浏览器复验
+
+- Chromium / SwiftShader，400×860 CSS 像素，模拟触屏。10 项端到端检查通过，9 项 Node 测试通过。封绘、详细铁鏊模型、浮动摇杆、双指缩放、分区声音、煎豆腐、两色套印、南孔收卷与重新开始均覆盖，HTTP 与控制台错误为 0。
+- [分区性能数据](test/evidence/contest-browser/profile.json) 同时记录 Play 帧间隔和 World3D CPU 提交时间。软件渲染结果可作为同环境回归基准。它们与 GPU 计时及真机结果分列。
+- [封面](test/evidence/contest-browser/01-title.png) · [水亭门](test/evidence/contest-browser/02-bridge.png) · [印坊](test/evidence/contest-browser/04-workshop.png) · [套印](test/evidence/contest-browser/05-offset-print.png) · [许国石坊](test/evidence/contest-browser/06-stone-arch.png)
+
+### 2026-12-11 · 参赛首章 iPhone 录屏验收
+
+iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2。竖屏 430×775 CSS 像素，World3D 内部画布为 623×1123 像素。录像取自 iPhone Safari 的实际 3D 和白鹭 UI 画布及游戏音轨，使用 600×1082 H.264 与双声道 AAC。完整连续视频 51.028 秒。自动操作覆盖 23 处状态校验，包括点开场、缩放按钮、用摇杆过桥、煎豆腐并分享、正确印底版、先错印再对齐色版、走过新路和选择渡工结局。受信触摸记录到 Safari 分配的负数触点。双指缩放在 Chromium 的模拟触屏跑过，iPhone 本轮的缩放通过正负按钮核对。
+
+| 场景 | 帧间隔采样数 | 中位数 | P95 | P99 | 最大 | World3D CPU 提交 P95 |
+|---|---:|---:|---:|---:|---:|---:|
+| 开始页 | 217 | 17 ms | 20 ms | 438 ms | 692 ms | 1 ms |
+| 水亭门 | 854 | 17 ms | 17 ms | 26 ms | 324 ms | 1 ms |
+| 徽州 | 1,428 | 17 ms | 17 ms | 25 ms | 289 ms | 1 ms |
+| 南孔 | 541 | 17 ms | 17 ms | 23 ms | 268 ms | 1 ms |
+
+以上来自同一轮真实手机录制。帧间隔依据 Play 的动画帧时间戳，World3D 统计 CPU 提交，未计 GPU 完成。资源请求错误为 0。录制正常结束，关闭本轮标签页；随后从 iPhone 的 Safari 页面清单复核本任务打开的测试页均已消失，竖屏保持原状态。
+
+[性能原始汇总](test/evidence/contest-iphone/profile.json) · [真机流程](test/evidence/contest-iphone/receipt.json) · [测试页清理](test/evidence/contest-iphone/cleanup.json)

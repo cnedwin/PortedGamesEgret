@@ -1,0 +1,28 @@
+{
+  "latestPlaythrough": {
+    "blankTabDryRun": true,
+    "recordingStopped": true,
+    "tabAbsent": true,
+    "onlyCreatedTabClosed": true,
+    "sessionInvalidated": true,
+    "orientationRestored": true
+  },
+  "followUpSafariInventory": {
+    "readOnly": true,
+    "safariReportedItsOpenPages": true,
+    "automationPagesPresent": {
+      "disconnectedWiredCaptureAttempt": false,
+      "browserRecordingTrial": false,
+      "recordedRouteRetry": false,
+      "fullPlaythrough": false
+    },
+    "nonTestTabsAndApps": "Preserved; no changes made through inventory"
+  },
+  "initialAttempt": {
+    "isolatedDriverSessionInvalidatedDuringWiredCaptureHandshake": true,
+    "handleLevelCloseUnacknowledged": true,
+    "recorderStoppedAndMacCaptureSwitchRestored": true
+  },
+  "temporaryAppsOrRunnersInstalled": false,
+  "orientationBeforeAndAfter": "portrait"
+}

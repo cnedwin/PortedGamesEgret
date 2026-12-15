@@ -1,0 +1,30 @@
+export const ROOMS=[
+  ['shore','飞沫滩','Spray Strand',0,56,9],
+  ['ruin','踏浪矶','Wave Rock',0,38,8],
+  ['hub','合流台','Confluence',0,20,10],
+  ['altar','双羽坛','Twin Plumes',0,-2,9],
+  ['bridge','悬瀑桥','Cascade Bridge',0,-18,5],
+  ['kui','比翼水府','Paired Wings',0,-38,14],
+  ['drum','浮石滩','Pumice Bar',24,41,7],
+  ['dyke','百川口','River Mouth',44,33,7],
+  ['turtle','分洪闸','Spillway',36,14,10],
+  ['mill','迴澜亭','Eddy Pavilion',17,22,6],
+  ['well','落虹潭','Rainbow Pool',40,55,6],
+  ['river','碧溪渡','Jade Ford',-20,34,7],
+  ['cave','穿帘洞','Veil Cave',-40,39,7],
+  ['fish','玄水涡','Deep Whirlpool',-47,17,10],
+  ['pool','滴翠岩','Emerald Bluff',-25,15,6],
+  ['treasury','水底宫','Sunken Court',-28,56,6],
+  ['stairs','白浪阶','White Steps',21,-2,6],
+  ['pines','雾松台','Mist Pines',48,-4,6],
+  ['wing','飞羽崖','Feather Bluff',39,-24,10],
+  ['bell','云深涧','Cloud Ravine',21,-20,6],
+  ['nest','天河源','Heavenly Spring',45,-44,6],
+].map(([id,name,en,x,z,r])=>({id,name,en,x,z,r}));
+
+export const LINKS=[
+  [0,1],[1,2],[2,3],[3,4],[4,5],
+  [1,6],[6,7],[7,8],[8,9],[9,2],[6,10],[10,7],[6,9],
+  [0,15],[15,12],[12,13],[13,14],[14,2],[11,14],[11,12],[1,11],
+  [3,16],[9,16],[8,16],[8,17],[17,18],[18,19],[19,16],[18,20],
+];

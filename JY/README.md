@@ -1,0 +1,200 @@
+# JY · 金庸群侠传致敬 Demo
+
+## 简介 · Introduction
+
+JY 是基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild)独立开发的武侠网页游戏 Demo，向《金庸群侠传》、智冠公司和金庸先生致敬。游戏包含地图探索、剧情对白、队友招募、经典回合制战斗和浏览器存档。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/)
+
+JY is an independently developed wuxia browser game demo built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild). It pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. The game features exploration, story dialogue, companion recruitment, classic turn-based combat, and browser saves. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/)
+
+## 浏览器完整版 · Full browser game
+
+请通过 HTTPS 或本机 localhost 打开试玩页。先呈现原生资料准备页、设置和帮助，后台下载并检查约 37.4 MB 的原版运行数据；数据就绪后可进入游戏。回访时直接使用浏览器里的数据和存档。如果在线数据不可用，可以导入自备的 4in1 `.7z` 压缩包或其中的 `game` 文件夹。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/JY/)
+
+Use HTTPS or localhost. The native preparation screen offers settings and help while approximately 37.4 MB of runtime data is downloaded and validated in the background. Play becomes available once the data is ready. Returning players use the game data and saves stored in their browser. If hosted data is unavailable, import your own 4in1 `.7z` archive or its `game` folder. [Play online](https://cnedwin.github.io/PortedGamesEgret/JY/)
+
+[原项目的 4in1 资源说明 · Original 4in1 resource information](https://github.com/scarsty/kys-cpp#readme)
+
+## 探索与操作 · Travel and controls
+
+- 标题左侧开始或继续旅程，读档、设定和指南独立排列。横屏时按住左下罗盘的箭头移动，也可直接点地面寻路。右下方可对话、开行囊或呼出江湖选单。
+- 在对白里点「回看」翻阅手卷。在江湖行囊里点选物品查看说明，再点同一件或按「使用」。战斗道具仍可直接选择。
+- 触屏战斗只有一个可走格时会自动预览该格，按确认才会移动。取消可重新选指令。
+
+Hold an arrow on the compass to walk or tap terrain to navigate. The lower-right controls open dialogue, the inventory and the travel menu. Review past lines on the scroll. Tap an inventory item once to inspect it, then tap it again or press Use. In battle, item selection stays immediate. A sole legal movement tile previews automatically and still needs confirmation.
+
+## 运行与开发 · Run and develop
+
+游戏使用白鹭原生 World3D 和 WebGL2。角色移动、剧情事件、战斗和存档使用同一套游戏状态。项目内的 `web/` 是浏览器客户端，`src/` 是游戏规则，`tools/` 负责本地资源读取和启动。
+
+The game uses Egret World3D and WebGL2. Movement, story events, combat, and saves share the same game state. The browser client lives in `web/`, the game rules in `src/`, and local launch and data tools in `tools/`.
+
+大地图上点地面或地标即可寻路。路线和终点会显示在画面上，点另一处可以改道。战斗中，手机点高亮格可预览移动路线、武学范围或暗器目标，再按「确定」执行。PC 可悬停预览移动、单击执行，武学和暗器点选后按 Enter 确认。
+
+Select terrain or a landmark on the world map to see your route and destination. Select another point to reroute. In combat, tap a highlighted tile to preview movement, a skill area, or a thrown-weapon target, then confirm. On PC, hover to preview movement and click to move. Select a skill or thrown-weapon target and press Enter to confirm.
+
+高像素密度手机按可见区域分别设置大地图、室内和战斗画布。地名在接近时才绘制，拉远镜头能看到随高度变化的雾效。小虾米居与客栈的木框、铺石、茶具和人物衣饰沿用原有贴图。详见[真机对照记录](QUALITY.md)。
+
+On high-density phones, the world, rooms and battle board each have their own pixel budget. Nameplates load nearby and the overview adds height haze. Woodwork, stone paths, tea sets and clothing reuse existing textures. See the [device results](QUALITY.md).
+
+### 部署在线游戏数据 · Deploy hosted game data
+
+使用有公开分发授权的原版运行数据制作 `.7z`，保留 `game/` 顶层目录。原版需要 `game/` 下的配置、资源、事件脚本、音乐、音效、清单和初始存档 `save/0.zip`。把 `data/full-game.json` 放进 JY 的站点部署产物。下面的 `bytes` 必须填入归档文件的实际字节数，可以用 `node -p "require('node:fs').statSync(process.argv[1]).size" path/to/jy-original.7z` 获取。
+
+Build a `.7z` archive from original game data licensed for public distribution, preserving its top-level `game/` directory. Include the runtime configuration, resources, event scripts, music, sound effects, lists, and the initial save `save/0.zip` within `game/`. Publish `data/full-game.json` with the JY site. Set `bytes` to the exact archive size in bytes, which the command above prints.
+
+```json
+{
+  "version": 1,
+  "enabled": true,
+  "archive": "./jy-original.7z",
+  "bytes": 37440245
+}
+```
+
+`archive` 可以是相对于清单的路径，也可以是允许本站跨域读取的 HTTPS 地址。归档地址须直接返回文件，无需登录且无需重定向。将 `enabled` 设为 `false` 时，公开站点使用本机导入。
+
+Set `archive` to a path relative to the manifest or a direct HTTPS URL whose CORS policy allows the game site. The URL must return the file without authentication or redirects. Set `enabled` to `false` for a local-import-only deployment.
+
+### 本地试玩 · Local play
+
+使用支持 WebGL2 的浏览器和 Node.js 24 或更新版本。在 `JY/` 目录中运行下列命令，传入你有权使用的 4in1 `game` 目录。
+
+Use a WebGL2 browser and Node.js 24 or later. Run the following command from `JY/` and pass the path to a 4in1 `game` directory you are entitled to use.
+
+```sh
+node tools/launch.mjs /path/to/4in1/game --no-browser
+```
+
+打开终端显示的本地地址。存档保存在浏览器中，继续游戏时请使用相同的浏览器和地址。
+
+Open the local URL printed in the terminal. Continue with the same browser and URL to access your saves.
+
+### 测试 · Tests
+
+```sh
+node --test
+```
+
+## 资源与版权 · Assets and credits
+
+游戏相关原作和美术的权利归各自权利人所有。随项目分发的美术、引擎和第三方组件各自保留版权及许可文件。
+
+Rights to the original works and artwork belong to their respective holders. Distributed artwork, engine files, and third-party components retain their copyright and license notices.
+
+[素材来源与许可 · Asset sources and licenses](ASSETS.md)
+
+## 玩法与操作 · How to play
+
+从小村出发，在大地图和各处场景里走动、和人物对话、触发剧情、招募队友，遇敌后进入经典的回合制格子战斗：轮到己方角色时选择移动、武学、药品或暗器、休息，打倒全部敌人获胜。进度存在浏览器里。
+
+Set out from the village, walk the world map and its places, talk to people, follow the story and recruit companions. Fights are classic turn-based battles on a grid: on each of your turns choose to move, use a martial art, an item or a thrown weapon, or rest, until every enemy is down. Progress is kept in the browser.
+
+| 操作 · Action | 键盘 · Keyboard | 触屏和鼠标 · Touch and mouse | 手柄 · Gamepad |
+|---|---|---|---|
+| 行走 · Walk | 方向键 / WASD · arrows or WASD | 点地面或地标寻路，点另一处改道 · tap the ground or a landmark; tap again to reroute | 十字键 · d-pad |
+| 交谈、确认 · Talk, confirm | Enter / Space | 点人物或按钮 · tap | A |
+| 菜单 · Menu | Esc（B 直接打开物品） · Esc (B opens the items) | 菜单按钮 · menu button | B / Start |
+| 战斗：移动、武学、状态 · Battle: move, martial art, status | M、I、V | 点高亮格预览，再按「确定」 · tap a highlighted tile to preview, then confirm | 按键映射见 `web/jyx2/ui/native/input-mapping.mjs` · see the native mapping |
+| 战斗：切换武学、休息、药品暗器、支援 · Battle: change art, rest, items, support | Q / F、L、B、T | 战斗菜单 · the battle menu | |
+| 战斗：取消、投降、重开本场 · Battle: cancel, give up, restart | Esc、Esc、R | 战斗菜单 · the battle menu | |
+
+PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标后按 Enter 确认。 · On PC, hover to preview a move and click to make it; confirm a martial art or thrown weapon with Enter.
+
+## 引擎能力对照表 · Engine capabilities
+
+| 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
+|---|---|---|
+| `@egret/engine/play` `play`, `fit: expand`, `portrait`, `uiScale` | 游戏内原生 2D 宿主、单一时钟、横竖屏与安全区 · native in-game host, one clock, responsive orientation and safe area | [web/game-host.mjs](web/game-host.mjs)、[web/main.mjs](web/main.mjs) |
+| `PlayGame.browser.host.whenIdle`, `onFrameTiming`, `staticLayers` | 等待真正接受的 2D 帧及批量地图缓存；World3D 渲染器各自拥有场景画布 · accepted frame and static layers; independent World3D scene canvases | [web/game-host.mjs](web/game-host.mjs)、[web/jyx2/scene/gpu-ground.mjs](web/jyx2/scene/gpu-ground.mjs) |
+| `@egret/engine/webgl2/world3d` `createWebGL2Renderer3D` | 大地图、场景和战场的 3D 绘制 · drawing the world map, places and battlefields | `web/jyx2/scene/world3d-renderer.mjs` |
+| `@egret/engine/webgl2/world3d` `createRegionStream3D` | 分帧预绘大地图前方地块，所有地块共享固定 UV 缓冲 · prepaint incoming terrain in slices and share static UV buffers | `web/jyx2/scene/world-terrain-stream.mjs`, `web/jyx2/scene/native-world-terrain.mjs` |
+| `loadGltfFromUrl3D`、`loadTexture3D` | 载入场景、战场和人物模型与贴图 · loading scenes, battlefields, figures and textures | `web/jyx2/scene/native-battle-view.mjs` |
+| `createAtmosphere3D` | 普通像素密度下的远景高度雾 · overview haze at standard pixel densities | `web/jyx2/scene/native-world-view.mjs` |
+| `createCustomShader3D`、`createGeometry3D`、`createStandardMaterial3D` | 程序生成的大地图地形 · the world map's generated terrain | `web/jyx2/scene/native-world-terrain.mjs` |
+| `AnimationMixer3D`、`Skeleton3D` | 场景人物的骨骼动画 · skinned figures in the places | `web/jyx2/scene/native-scene-actor.mjs` |
+| `InstancedMesh3D` | 战场上成片的树木和草 · trees and grass on the battlefields | `web/jyx2/scene/native-battle-generic.mjs` |
+| `renderer.preparePrograms` | 进入战斗前在加载画面里预编译战场的着色器 · preparing the battlefield's shaders under the loading screen | `web/jyx2/scene/native-battle-view.mjs` |
+| `game.browser.createParagraphLabel`、`createAtlasLabel` | 原生段落、逐帧文字准备与现有战斗读数 · native paragraph and engine-owned atlas label work | [web/opening-dialogue.mjs](web/opening-dialogue.mjs)、[web/battle-view.mjs](web/battle-view.mjs) |
+
+| `game.keys.claim` / `pressed` / `down`, `game.onTap`, `game.pointer` | 原生键盘、点地寻路、格子及 UI 命中路由 · native keyboard, stage tap, hover and UI routing | [web/jyx2/ui/native/native-input.mjs](web/jyx2/ui/native/native-input.mjs)、[web/main.mjs](web/main.mjs) |
+| Play `pad:*` and `createBrowserGamepadInput` | 原生菜单和标准手柄键；低阶正式快照仅补模拟扳机、原始轴与 L3/R3 · native menu and standard gamepad, official raw extras for original thresholds and stick clicks | [web/jyx2/ui/native/native-input.mjs](web/jyx2/ui/native/native-input.mjs)、[web/main.mjs](web/main.mjs) |
+| `Texture3D(canvas, { flipY: true })` | 直接上传大地图地标和船尾浪花的 Canvas 贴图 · direct canvas uploads for map markers and the boat wake | `web/jyx2/scene/native-world-canvas-texture.mjs` |
+| `@egret/engine/web/audio` `createBrowserAudio` | 剧情、出招和受击 WAV 共用一个音效总线 · one effects bus for story, attack and impact WAV cues | `web/wav-effects.mjs` |
+| `Bitmap`、`createSharedMaterial2D`、`Graphics` | 既有贴图及原生路径图形 · existing texture presentation and native route geometry | [web/battle-view.mjs](web/battle-view.mjs)、[web/jyx2/ui/world-navigation.mjs](web/jyx2/ui/world-navigation.mjs) |
+
+| `@egret/engine/play` `play`、`game.show`、`fit: expand` | 原生标题、载入状态、设置、存档及帮助 · responsive native title, preparation, settings, saves and help | [browser/import-ui.mjs](browser/import-ui.mjs)、[web/jyx2/ui/native/front-end.mjs](web/jyx2/ui/native/front-end.mjs) |
+| `createUiScreenStack`、`createUiSemantics`、`createBrowserSemantics` | 页面栈、模态、焦点、具名控件 · screen stack, modal focus and named controls | [web/jyx2/ui/native/front-end.mjs](web/jyx2/ui/native/front-end.mjs)、[web/jyx2/ui/game-shell.mjs](web/jyx2/ui/game-shell.mjs) |
+| `createSaveStore`、`browserSaveStorage`、`createTextTable`、`pickLanguage` | 设置版本和界面语言 · versioned preferences and shell language | [web/jyx2/ui/native/preferences.mjs](web/jyx2/ui/native/preferences.mjs)、[web/jyx2/ui/native/words.mjs](web/jyx2/ui/native/words.mjs) |
+| `createUiTester` | 具名浏览器验收、尺寸及焦点检测 · named browser acceptance and geometry/focus checks | [test/accept.mjs](test/accept.mjs) |
+
+| `game.show`, `createUiScreenStack`, `createActionControl` | 地图状态、行囊、队伍、对白与回看、原生探索触键 · map status, bag, party, dialogue/journal and native travel input | [web/jyx2/ui/native/choice-menu.mjs](web/jyx2/ui/native/choice-menu.mjs)、[web/jyx2/ui/native/explore-controls.mjs](web/jyx2/ui/native/explore-controls.mjs)、[web/jyx2/ui/native/reading-view.mjs](web/jyx2/ui/native/reading-view.mjs) |
+
+| `game.show`, `createUiScreenStack` 与 toggle / bar 绑定 | 战斗指令、目标/体力预览、确认及结算 · battle commands, target/resource readouts, confirmation and settlement | [web/jyx2/ui/native/battle-ui.mjs](web/jyx2/ui/native/battle-ui.mjs)、[web/jyx2/ui/native/battle-result-ui.mjs](web/jyx2/ui/native/battle-result-ui.mjs) |
+| `Sprite.graphics` | 以原格点坐标显示移动/目标预览，稳定画面复用图形 · movement/target markers in original board coordinates, retained graphics | [web/battle-view.mjs](web/battle-view.mjs) |
+| `game.browser.createGlyphFont` / `createBitmapText`, `textWorkBudgetMs` / `textWorkBudgetWhen` | 共享固定数字字形、密集非数字原生工作预算 · shared immutable numeric glyphs and conditional engine text work | [web/jyx2/ui/native/fixed-labels.mjs](web/jyx2/ui/native/fixed-labels.mjs)、[web/battle-view.mjs](web/battle-view.mjs) |
+| `renderer.prepareGeometries` | 已存在真实网格分批上传，不上传程序预热替身几何 · sliced preparation of unique real geometries | [web/jyx2/scene/prepare-battle-resources.mjs](web/jyx2/scene/prepare-battle-resources.mjs) |
+| `createTextTable` / `pickLanguage` | 程序生成的运行时界面文字，资料原文不变 · generated runtime interface copy without rewriting source data | [web/jyx2/ui/native/runtime-words.mjs](web/jyx2/ui/native/runtime-words.mjs) |
+## 已验证 · Verified
+
+- 2026-11-29：最终第五批 Windows Edge 158 RTX 5090 Laptop **683/683** 具名检查（原 691、692 战斗48、四类手动指令、原有自动战斗结束、胜利奖励与自动存档刷新）；Fold7 SM-F966U1 外屏实机在真实测试存档上完成同一战场的四类手动指令、原有自动战斗结束、胜利领奖及刷新 revision4。屏幕九配置标题零错误/警告，实际战斗五尺寸保留同一宿主。Native renderer fixture jointly verifies fixed glyphs and preparation; see QUALITY for measured results and untested cases. · Final hardware desktop and physical Fold7 native controls and victory/reload; these were not all-manual victories or complete-campaign runs.
+
+- 2026-11-29：第三批原生宿主、地图 HUD、探索控制、行囊与队伍菜单、对白/回看。PC RTX 5090 Laptop 138/138 具名路线检查，完成 691 并进入原生 3D 世界；Fold7 真实横屏完成 691、出门与菜单，短帧采样 p95 16.7 ms；大地图曾回退至 2D，修复原因及最终回归见 QUALITY。 · Native in-game host, travel, bag/party, dialogue and journal. Hardware PC route and physical Fold7 opening checks, with the 3D-world fallback diagnosis and regression recorded separately.
+
+- 2026-11-29：原生标题、数据准备、设置、帮助及存档槽已迁移，独立取消／重试，具名语义与中英文标题。自动首屏检测 37.9 → 2.0 s（只代表标题可操作）；86/86 Node，严格接口检查 0 错误／0 警告。完整数据就绪单独计时，真机未覆盖。 · Native title and preparation, preferences, guide, saves, named semantics and bilingual title; automatic early-title L1 37.9 → 2.0 s, 86/86 Node and strict API check clean. This is not full-game readiness or a physical device measurement.
+
+- 2026-11-29：引擎从 `ca9ff2a0` 升级到 `21297267`，原有 UI、玩法、存档和素材保持不变。旧、新 SDK 各 76/76 Node；同一 Windows Edge 158 / RTX 5090 Laptop（ANGLE D3D11）实际跑完 691、692（48）和奖励保存；刷新后读回 revision 2、勝場 1。WebKit 手机配置冷启动与开场复测无错误；三秒静止画面 rAF p95 均为 4.3 ms，战斗仍约 60 次原生绘制/秒。详见 QUALITY。 · Engine-only refresh; 76/76 Node on both copies, hardware Edge opening and training/reward save, and WebKit first-scene regression. Same 3 s frame samples: p95 4.3 ms and ~60 native battle draws/s; not a phone GPU measurement.
+
+- 2026-11-28：Windows Playwright WebKit iPhone 15 Pro 配置下首次导入原版数据、标题、触摸开始新游戏、事件 691 首句对白及小蝦米居 3D 场景实拍通过，76/76 Node 测试通过；不是 iPhone 真机验收。见 [QUALITY.md](QUALITY.md)。 · Fresh data import, title, actual touch Start, opening event 691 dialogue and the 3D Home scene are verified on Windows Playwright WebKit in an iPhone 15 Pro profile; 76/76 Node tests pass. Not a physical iPhone test. See QUALITY.md.
+
+- 引擎副本 `c1570b0`：59 项 Node 测试通过。Windows Edge 使用同一套原版数据完成 691 开场、692 练功战（战斗 48）与奖励读档；实际 WebGL2 大地图可切换远近、出海和返岸。 · On `c1570b0`, 59 Node tests pass. Windows Edge runs opening 691, training fight 692 (battle 48), rewards and reload from the same original data, plus World3D zoom, sailing and return to shore.
+- 2026-11-21 引擎副本升级到 `b5628eb` 后：59 项 Node 测试通过；无头 Chromium 下下载原版数据、开始新游戏、第一个 3D 房间画出并走动，无控制台错误，与升级前相同。 · After the engine update: 59 tests pass, and a new game starts and walks in the first 3D room with a clean console, as before.
+- 2026-11-21 在提交 `fc1dacb`、Node 22.23.4 下运行 `node --test test/*.test.mjs`：59 项全部通过（原版数据格式、导航、事件、招募、经典战斗、原版存档、手柄映射）。 · `node --test` at commit `fc1dacb` with Node 22.23.4: all 59 tests pass.
+- 2026-11-20 `node tools/quality.mjs JY` 在无头 Chromium + SwiftShader 下测了 16 个自动项，结果见 [QUALITY.md](QUALITY.md)。首屏一项量的是第一次下载并检查约 37.5 MB 原版数据的过程。 · The 16 automatic quality items in headless Chromium; the start-up item measured the first download and check of the original data.
+- 没有在真机上做过记录在案的整局验收。 · No recorded whole-game acceptance on a real device.
+
+## 已知问题 · Known issues
+
+- 完整数据仍为单一压缩包，进入实际游戏前必须验证完成；标题及设置可先使用。 · The existing pack is monolithic; validation is required before play, while title and preferences are usable earlier.
+- 程序产生的标题、设置、资料准备、地图、对白控件、战斗、结算、提示、存档及选择列表支持中英文。原版剧情、人名、场景地名、道具与武学原始文字仍保持原文；英文模式不是完整剧情翻译。 · Generated interface copy is bilingual; original story, names, places, item/skill descriptions and other source text are unchanged. English mode is not a translation of the source narrative.
+- 品质验收及限制见 [QUALITY.md](QUALITY.md)。2026-11-29 首屏与禁止误触检测通过，页面到真实可玩的耗时另计。 · See QUALITY for current measurements. Early title readiness and full data readiness are reported separately.
+
+## 已解决 · Solved
+
+- 范围攻击一次出现很多不同的伤害数字，超出文字缓存一次能栅格化的数量，报 `TEXT_CACHE_BUDGET`：原手写队列已移除；整数采用共享引擎字形图集，其他文字走原生 Atlas 和工作预算（ENGINE-NOTES 第 1 条）。 · The manual queue is removed; integers share a fixed engine glyph page and other labels use the native atlas and cooperative work budget (item 1).
+- 第一次进战斗时链接着色器卡顿：在加载画面里对战场所有网格调用 `renderer.preparePrograms`；还没有网格的纸片人用替身网格预编译（`58783c3`、`e8db2ea`，ENGINE-NOTES 第 2 条）。 · The first battle stalled on shader links; every battlefield mesh is prepared under the loading screen, with a stand-in for the billboard actors (item 2).
+- 经典战斗的结算错误（`04313eb`）；手机横屏下战斗按钮和结算按钮被挤出屏幕、竖屏对白超出短屏（`7e61c85`、`6f33093`、`58783c3`）。 · Classic battle settlement; battle and settlement controls pushed off short landscape screens, and dialogue overflowing short portrait screens.
+
+## 未完成 · Unfinished
+
+- 实体 iPhone、实体手柄、读屏软件及全战役的覆盖仍不完整；单一归档的分段传输和 JY#2 原生材质预热缺口仍保留。 · Physical iOS, hardware gamepad, assistive reader and full-campaign coverage remain incomplete; archive segmentation and the native material-only preparation gap are outstanding.
+- 已将标题和资料准备解耦；现有归档尚未按场景拆分。 · Title and data preparation are decoupled; the existing archive is not split by scene.
+- 实体折叠屏内屏与转屏、密集战斗的同机显存/GPU 时间及完整流程音频复验。 · Inner-screen/physical rotation, measured VRAM/GPU duration for mass encounters and whole-flow audio qualification.
+
+## 目录结构 · Layout
+
+| 路径 · Path | 内容 · Contents |
+|---|---|
+| `index.html`、`web/` | 浏览器客户端：页面、界面、场景和战斗画面、输入、音乐 · the browser client |
+| `web/jyx2/` | 3D 场景、人物、战场、特效及其美术 · 3D places, figures, battlefields, effects and their art |
+| `src/` | 游戏规则：原版数据格式、导航、事件、招募、经典战斗、原版存档，不含绘制 · the rules, with no drawing |
+| `browser/` | 在浏览器里导入、解压和检查 4in1 数据包 · importing and checking a 4in1 pack in the browser |
+| `play/`、`server.mjs`、`tools/` | 本地启动和数据检查工具 · local launch and data tools |
+| `data/` | 在线数据清单 `full-game.json` · the hosted-data manifest |
+| `test/` | Node 测试、具名浏览器验收和截图基线 · Node tests, named browser acceptance and screenshot baselines |
+| `web/jyx2/ui/native/` | 原生界面样式、标题、设置、词表与屏幕栈 · native theme, title, preferences, words and screen stack |
+| `ASSETS.md`、`licenses/`、`third-party/` | 素材来源和许可 · asset sources and licences |
+| `vendor/` | 引擎副本 · the engine copy |
+
+## 引擎副本 · Engine copy
+
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `621de6912fe15ab8b1f11d34c89b8bc71210e73e`（v7.2.5）的官方发行模块，由 `tools/vendor-game.mjs` 按实际入口生成。浏览器服务工作线程和本地服务读取正式的 `vendor/importmap.json`，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+
+The engine copy uses release packages from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `621de6912fe15ab8b1f11d34c89b8bc71210e73e` (v7.2.5). It was generated for the actual entries by `tools/vendor-game.mjs`. The service worker and local server consume the generated `vendor/importmap.json`. See [vendor/SOURCE.md](vendor/SOURCE.md).
+
+引擎副本、标题入口或小蝦米居渲染器的静态导入变更后，在 `JY/` 下重新生成托管版的模块预载清单。 · Regenerate the hosted title and Home scene module hints after updating the engine copy or either entry's static imports.
+
+```sh
+node --experimental-vm-modules tools/generate-startup-preloads.mjs
+```
+
+本次副本使用的正式入口 · Actual vendor entries: `@egret/engine`, `@egret/engine/text`, `@egret/engine/web/audio`, `@egret/engine/web/gamepad`, `@egret/engine/web/keyboard`, `@egret/engine/web/text`, `@egret/engine/webgl2`, `@egret/engine/webgl2/world3d`, `@egret/engine/world3d`, `@egret/engine/play`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/ui/testing`, `@egret/engine/web/semantics`, `@egret/engine/web/view`（测试 / tests）.

@@ -1,0 +1,100 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import '../vendor/node-register.mjs';
+
+const {createMemorySaveStorage}=await import('@egret/engine/kit');
+const {createPreferencesStore,normalizePreferences}=await import('../web/jyx2/ui/native/preferences.mjs');
+const {createShellWords}=await import('../web/jyx2/ui/native/words.mjs');
+const {preparationPolicy,normalizeSlots,buildTitle,slotCopy}=await import('../web/jyx2/ui/native/screens.mjs');
+
+test('legacy preferences migrate once into the native versioned store without deleting legacy data',()=>{
+  const storage=createMemorySaveStorage();
+  const old=JSON.stringify({visual:'classic',sound:false});
+  storage.setItem('kys-game-preferences',old);
+  const migrated=createPreferencesStore(storage);
+  assert.deepEqual(migrated.data,{visual:'classic',sound:false,language:'zh'});
+  assert.equal(storage.getItem('kys-game-preferences'),old);
+  assert.equal(migrated.save({visual:'enhanced',sound:true,language:'en'}),true);
+  assert.deepEqual(createPreferencesStore(storage).data,{visual:'enhanced',sound:true,language:'en'});
+});
+test('malformed or unsupported preferences fall back safely',()=>{
+  const storage=createMemorySaveStorage();
+  storage.setItem('kys-game-preferences','not-json');
+  assert.deepEqual(createPreferencesStore(storage).data,{visual:'jyx2',sound:true,language:'zh'});
+  assert.deepEqual(normalizePreferences({visual:'unknown',sound:false,language:'xx'}),{visual:'jyx2',sound:false,language:'zh'});
+  storage.setItem('kys-game-preferences-v1','not-json');
+  assert.deepEqual(createPreferencesStore(storage).data,{visual:'jyx2',sound:true,language:'zh'});
+  assert.equal(storage.getItem('kys-game-preferences-v1.unread'),'not-json');
+});
+test('native title copy is bilingual and preparation gates only valid starts',()=>{
+  const words=createShellWords({language:'zh'});
+  assert.deepEqual(words.missing(),{zh:[],en:[]});
+  assert.equal(words.text('title.new'),'開始新旅程');
+  words.setLanguage('en');
+  assert.equal(words.text('title.new'),'New journey');
+  assert.equal(preparationPolicy({phase:'downloading'}).ready,false);
+  assert.equal(preparationPolicy({phase:'downloading'}).cancel,true);
+  assert.equal(preparationPolicy({phase:'error'}).retry,true);
+  assert.equal(preparationPolicy({phase:'ready'}).ready,true);
+  const desc=buildTitle({words,showPreparation:false});
+  const names=[];
+  function visit(part){if(part.name)names.push(part.name);for(const child of part.children??[])visit(child)}
+  for(const variant of ['root','portrait','tablet','tabletPortrait'])visit(desc[variant]);
+  assert.ok(names.includes('new'));
+  assert.ok(!names.includes('data-progress'));
+});
+test('save-row stable identity and localized names cannot make bad slots actionable',()=>{
+  const words=createShellWords({language:'en'});
+  const [auto,bad]=normalizeSlots([{id:'auto',title:'Trail',detail:'Today'},{id:4,incompatible:true}]);
+  assert.equal(auto.name,'slot-auto');
+  assert.equal(slotCopy(auto,words).complete,'Auto record · Trail · Today');
+  assert.equal(bad.eligible,false);
+  assert.throws(()=>normalizeSlots([{id:4},{id:'4'}]),/slot/i);
+});
+
+
+test('the installer offers recovery and settings, the runtime owns journey controls',()=>{
+  const words=createShellWords({language:'zh'});
+  for(const showPreparation of [true,false]){
+    const desc=buildTitle({words,art:'painting',showPreparation});
+    for(const profile of ['root','portrait','tablet','tabletPortrait']){
+      const names=new Set();
+      function walk(part){
+        if(part.name)names.add(part.name);
+        for(const child of part.children??[])walk(child);
+      }
+      walk(desc[profile]);
+      for(const name of ['data','data-status','data-progress','retry','cancel']){
+        assert.equal(names.has(name),name==='data-status'||showPreparation,name);
+      }
+      for(const name of ['new','continue','load'])assert.equal(names.has(name),!showPreparation,name);
+      for(const name of ['settings','help','title-name','title-script','title-art-holder'])assert.ok(names.has(name),name);
+    }
+  }
+});
+
+test('native title fits the presentation pixels without an unbounded phone target',async()=>{
+  const {titleDensity}=await import('../web/jyx2/ui/native/theme.mjs');
+  assert.equal(titleDensity(1152,792,1),1.2);
+  assert.equal(titleDensity(792,1152,1),1.2);
+  assert.equal(titleDensity(932,430,3),2);
+  assert.equal(titleDensity(600,330,1),1);
+  assert.equal(titleDensity(3840,2160,2),2);
+});
+
+test('short Safari landscape keeps audio and language controls above the fixed footer',async()=>{
+  const {planView}=await import('@egret/engine/web/view');
+  const {buildSettings}=await import('../web/jyx2/ui/native/screens.mjs');
+  for(const language of ['zh','en']){
+    const words=createShellWords({language});
+    const area={x:79,y:0,width:1007.5,height:373.75};
+    const v=planView(buildSettings({words}),{orientation:'landscape',form:'phone',screen:area,safe:area});
+    const rect=name=>v.parts[v.names.get(name)].rect;
+    const body=rect('settings-body');
+    for(const name of ['language-zh','language-en','sound']){
+      const r=rect(name);
+      assert.ok(r.height*.8>=44);
+      assert.ok(r.y+r.height<=body.y+body.height,JSON.stringify({r,body}));
+    }
+  }
+});

@@ -1,0 +1,22 @@
+/* The browser only hosts the portrait canvas and the pre-runtime error fallback.
+   Every playable control and overlay lives in Egret's native UI layer. */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #0b1011; user-select: none; -webkit-user-select: none; -webkit-text-size-adjust: 100%; }
+html { overscroll-behavior: none; }
+#app {
+  width: 100%; height: 100dvh; display: grid; place-items: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: radial-gradient(ellipse at 49% 34%, #233735, #111a1b 52%, #080c0d 96%);
+}
+#stage-box {
+  position: relative; isolation: isolate; aspect-ratio: 750 / 1624;
+  height: min(100%, calc(100vw * 1624 / 750)); max-width: 100%; overflow: hidden;
+  background: #101b19; box-shadow: 0 0 50px #0009;
+}
+#stage { display: block; width: 100%; height: 100%; touch-action: none; outline: none; -webkit-touch-callout: none; }
+#boot {
+  position: absolute; inset: 0; display: grid; place-content: center; gap: 1rem; text-align: center;
+  color: #ecd6a9; font: 1rem system-ui, sans-serif; background: #101b19;
+}
+#boot button { min-height: 44px; padding: .6rem 1rem; background: #a75e3e; color: #fff6df; border: 1px solid #ecd6a9; font: inherit; cursor: pointer; }

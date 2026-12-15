@@ -1,0 +1,30 @@
+export const ROOMS=[
+  ['shore','登仙门','Ascension Gate',0,56,9],
+  ['ruin','璇玑庭','Astrolabe',0,38,8],
+  ['hub','天中阙','Central Gate',0,20,10],
+  ['altar','九宫坛','Star Altar',0,-2,9],
+  ['bridge','渡星桥','Star Bridge',0,-18,5],
+  ['kui','陆吾天门','Heaven’s Door',0,-38,14],
+  ['drum','东明台','First Light',21,40,7],
+  ['dyke','玉衡阁','Jade Balance',44,40,7],
+  ['turtle','九宫枢','Star Pivot',44,19,10],
+  ['mill','飞星殿','Meteor Hall',21,19,6],
+  ['well','琼华池','Nectar Pool',21,59,6],
+  ['river','西华台','West Bloom',-21,40,7],
+  ['cave','瑶光阁','Shining Jade',-44,40,7],
+  ['fish','白玉宫','Marble Court',-44,19,10],
+  ['pool','摘星殿','Stargazer',-21,19,6],
+  ['treasury','瑶池','Jade Lake',-21,59,6],
+  ['stairs','凌霄阶','Cloud Stair',21,-2,6],
+  ['pines','朝日门','Sunrise Gate',44,-2,6],
+  ['wing','天外天','Outer Heaven',44,-23,10],
+  ['bell','太微宫','Celestial Hall',21,-23,6],
+  ['nest','仙鹤台','Crane Terrace',21,-44,6],
+].map(([id,name,en,x,z,r])=>({id,name,en,x,z,r}));
+
+export const LINKS=[
+  [0,1],[1,2],[2,3],[3,4],[4,5],
+  [0,10],[10,6],[1,6],[6,7],[7,8],[8,9],[9,2],
+  [0,15],[15,11],[1,11],[11,12],[12,13],[13,14],[14,2],
+  [3,16],[9,16],[16,17],[8,17],[17,18],[18,19],[19,16],[19,20],
+];

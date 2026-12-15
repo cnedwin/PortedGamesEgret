@@ -1,0 +1,30 @@
+export const ROOMS=[
+  ['shore','苇火渡','Reed Ferry',0,56,9],
+  ['ruin','瘴雾汀','Mist Flats',0,38,8],
+  ['hub','泽心洲','Reed Island',0,20,10],
+  ['altar','九首坛','Hydra Altar',0,-2,9],
+  ['bridge','蛇蜕栈','Serpent Path',0,-18,5],
+  ['kui','相柳毒泽','Venom Fen',0,-38,14],
+  ['drum','藤缠径','Vine Twist',23,33,7],
+  ['dyke','鳄牙滩','Fang Banks',46,41,7],
+  ['turtle','排瘴渠','Sluice Canal',43,20,10],
+  ['mill','枯莲池','Withered Lotus',21,14,6],
+  ['well','萤火湾','Firefly Bay',23,55,6],
+  ['river','蛇行涧','Serpent Bend',-17,39,7],
+  ['cave','毒藤林','Poison Grove',-41,40,7],
+  ['fish','虺蛇潭','Adder Pool',-45,18,10],
+  ['pool','沉木台','Driftwood',-26,20,6],
+  ['treasury','水草洞','Reed Cave',-33,57,6],
+  ['stairs','朽木桥','Rotten Bridge',20,-2,6],
+  ['pines','瘴影台','Haze Bank',46,-1,6],
+  ['wing','悬藤渊','Hanging Vines',42,-23,10],
+  ['bell','夜啼洲','Night Cry',22,-20,6],
+  ['nest','蝠眠洞','Bat Roost',30,-40,6],
+].map(([id,name,en,x,z,r])=>({id,name,en,x,z,r}));
+
+export const LINKS=[
+  [0,1],[1,2],[2,3],[3,4],[4,5],
+  [0,10],[10,7],[1,6],[6,10],[6,7],[7,8],[8,9],[9,2],[6,9],
+  [1,11],[11,15],[15,12],[12,13],[13,14],[14,2],[11,14],
+  [3,16],[9,16],[8,17],[16,17],[17,18],[18,19],[19,16],[18,20],
+];

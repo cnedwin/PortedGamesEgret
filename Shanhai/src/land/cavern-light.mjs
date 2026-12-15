@@ -1,0 +1,146 @@
+// Material passes shared by all of Luwu. Slots 0–3 are time, danger,
+// and the player's x/z. Slot 4 restores warm daylight after victory.
+import {createLambertMaterial3D,createCustomShader3D,createUnlitMaterial3D} from '@egret/engine/world3d';
+import {responseShader,gustShader} from './surface-response.mjs';
+import {weather} from './weather.mjs';
+
+const stone=responseShader+`
+vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
+  float t=uCustom[0].x, clear=1.-.72*uCustom[0].y;
+  vec3 view=normalize(uCameraPosition.xyz-p);
+  vec2 q=p.xz+p.y*vec2(.29,.57);
+  float vein=grain(q*2.19), grit=grain(q*15.2);
+  vec3 c=lit.rgb*(.61+.52*vein+.29*grit);
+  if(uv.x>1.5){
+    // The jade spring has eaten through the limestone in shelves. Bright
+    // lips face the spring. Dark, flooded depressions collect moving light.
+    bool bridge=uv.x>7.;
+    vec2 loc=uv-vec2(bridge?10.:4.,0.);
+    float r=bridge?abs(loc.x):length(loc);
+    float basin=grain(q*vec2(.19,.25)+.21*vein);
+    float bed=grain(q*vec2(.71,.44)+.27*basin+.075*vein);
+    float bank=.68*basin+.26*bed+.19*r+.022*grit;
+    float depth=smoothstep(.39,.69,bank);
+    float shelf=fract(bank*6.);
+    float crest=smoothstep(.73,.97,shelf);
+    float lime=ink(shelf-.93,.047)*(.25+.75*bed);
+    c*=mix(vec3(.062,.14,.29),vec3(.87,1.52,1.48),depth)*(.51+.42*shelf+.37*crest);
+    c+=vec3(.064,.23,.187)*lime+vec3(.007,.092,.093)*(1.-depth);
+    // Rings under falling droplets are asymmetric in world space. They
+    // are deliberately dimmed during the Gudiao's ambush telegraph.
+    vec2 cell=q/4.61;
+    float seed=dice(floor(cell)),age=fract(t*.36+seed);
+    float ring=length(fract(cell)-.5+vec2(.23,.19)*(seed-.5));
+    float wave=ink(ring-age*.34,.003)+.47*ink(ring-age*.34+.043,.002);
+    float skim=grain(q*mat2(.94,1.83,-.56,2.98)+vec2(.11*t,.19*t)+vein*.29+bed*.91);
+    c+=vec3(.028,.63,.69)*clear*(.21+.63*(1.-depth))*
+      (wave*(1.-age)+smoothstep(.54,.93,skim)*bed*grit);
+    if(bridge){
+      float seam=abs(fract(uv.y*1.27+vein*.13)-.5);
+      c*=1.-.66*smoothstep(.415,.5,seam);
+      c+=vec3(.139,.071,.023)*ink(r-.85,.013);
+    }
+    if(uCustom[3].w>0.)c=groundResponse(c,p.xz,uCustom[3],vec3(.24,.95,.92),grit,bridge?0.:1.-depth,clear);
+    c*=1.-.52*smoothstep(.82,.99,r+.092*(bed-.5));
+  }else{
+    // Fade the tips that cross the sight line. Only exterior speleothems
+    // use this branch, never the floor or the silhouettes of combatants.
+    if(p.y>.29&&p.z>uCustom[0].w+.24){
+      vec3 fromHero=p-vec3(uCustom[0].z,1.,uCustom[0].w);
+      vec3 gap=fromHero-view*dot(fromHero,view);
+      float keep=smoothstep(1.86,3.87,length(gap));
+      if(keep<.999&&dice(floor(gl_FragCoord.xy))>keep)discard;
+    }
+    float rim=pow(max(0.,1.-abs(dot(view,n))),2.);
+    float deposit=grain(vec2(q.x+q.y*.74,p.y*3.13)+vein*.52);
+    c*=.7+.43*deposit;
+    c+=vec3(.031,.16,.14)*rim*(.53+grit);
+    c+=vec3(.071,.19,.14)*smoothstep(.76,.9,deposit)*vein;
+    if(vColor.g>1.||vColor.r>1.)c=vColor.rgb*(.43+.66*vein+.43*rim);
+    if(vColor.r>vColor.b*2.5)c+=vec3(.27,.091,.017)*(rim+.25)*vein;
+  }
+  return vec4(c,1.);
+}`;
+
+const water=`
+vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
+  float t=uCustom[0].x;
+  vec2 q=p.xz;
+  float depth=grain(q*.147);
+  float wave=grain(q*vec2(.83,2.87)+vec2(t*.19,.13*t));
+  float eddy=grain(q*vec2(1.79,6.1)-vec2(.23*t,wave+.21*t));
+  vec3 c=mix(vec3(.002,.009,.029),vec3(.009,.156,.172),depth*depth);
+  vec2 warp=q*2.+wave;
+  float thread=abs(sin(warp.x+t*.49+sin(warp.y))+sin(warp.y*1.2-t*.51+sin(warp.x)));
+  c+=vec3(.017,.185,.158)*(1.-smoothstep(.02,.19,thread))*depth*eddy;
+  // Droplets fall at independent times from an unseen canopy. Rings die
+  // inside their cell, so a single sample suffices even on low settings.
+  vec2 cell=q/5.2, center=fract(cell)-.5;
+  float seed=dice(floor(cell));
+  float age=fract(t*.38+seed);
+  float d=length(center+.17*vec2(seed-.5,dice(floor(cell)+7.)-.5))+.012*(wave-.5);
+  float ring=ink(d-age*.38,.006)+.51*ink(d-age*.38+.046,.004);
+  c+=vec3(.092,.6,.69)*ring*(1.-age)*(.3+.63*seed);
+  c+=vec3(.042,.239,.27)*smoothstep(.54,.77,eddy*wave)*(.23+1.27*depth);
+  c+=vec3(.25,.14,.05)*uCustom[1].x*depth;
+  return vec4(c,1.);
+}`;
+
+const airVertex=`
+out float vGlow;
+vec3 customVertex(vec3 p,vec3 local,vec3 normal,vec2 uv,vec4 color){
+  float t=uCustom[0].x;
+  vec2 gap=p.xz-uCustom[0].zw;
+  vGlow=1.-smoothstep(310.,1210.,dot(gap,gap));
+  if(color.b<.5){
+${gustShader}
+    float age=fract(color.r+t*(.09+color.g*.11));
+    p.x+=.55*sin(t*.81+61.*color.r);
+    p.y+=age*(2.3+color.g*2.);
+    p.z+=.27*cos(t+.32+32.*color.g);
+    vGlow*=smoothstep(0.,.24,age)*(1.-smoothstep(.56,1.,age));
+  }
+  return p;
+}`;
+const air=`
+in float vGlow;
+vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
+  vec2 q=uv-.5;
+  float t=uCustom[0].x, clear=1.-.86*uCustom[0].y;
+  vec3 c;
+  if(vColor.b>2.5){
+    float radius=length(q*vec2(1.8,1.));
+    float lock=ink(radius-.256,.015)+ink(.86*abs(q.x)+abs(q.y)-.156,.014);
+    float curtain=grain(vec2(uv.x*42.,uv.y*3.-t*1.68));
+    float k=lock+.13+.58*curtain*curtain+.86*exp(-uv.y*13.);
+    c=vec3(.72,.28,.062)*k*(1.-smoothstep(.4,1.,uv.y));
+  }else if(vColor.b>1.5){
+    float x=uv.x+vColor.r+.018*sin(t*.54+uv.y);
+    float veil=.6+.21*sin(x*31.+t*.27)+.095*sin(x*78.-t*.4)+.078*cos(x*107.);
+    float density=smoothstep(0.,.14,uv.y)*(1.-smoothstep(.64,1.,uv.y));
+    float fall=1.-smoothstep(.0,.49,abs(q.x));
+    c=mix(vec3(.097,.364,.295),vec3(.49,.28,.089),uCustom[1].x)*density*veil*fall*fall*clear*vColor.g;
+  }else{
+    float r=dot(q,q);
+    float glow=max(0.,1.-4.*r);
+    if(vColor.b<.5)c=vec3(.38,1.36,1.67)*glow*glow*clear;
+    else{
+      float flicker=.89+.11*sin(t*2.79+p.x);
+      c=mix(vec3(.022,.39,.62),vec3(1.,.29,.027),vColor.r);
+      c*=glow*glow*(.18+1.1/(1.+110.*r))*flicker;
+    }
+  }
+  return vec4(c*vGlow,1.);
+}`;
+
+export function cavernLight(){
+  function make(key,glsl,lit=false,vertex){
+    const mat=(lit?createLambertMaterial3D:createUnlitMaterial3D)({
+      vertexColors:true,side:'double',...(vertex?{blending:'additive',fog:false}:{})
+    });
+    if(lit)mat.environmentIntensity=0;
+    mat.shader=createCustomShader3D({key:'luwu-'+key,glsl:weather+glsl,glslVertex:vertex});
+    return mat;
+  }
+  return {stone:make('stone',stone,true),water:make('water',water),air:make('air',air,false,airVertex)};
+}

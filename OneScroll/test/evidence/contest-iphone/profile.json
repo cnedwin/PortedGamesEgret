@@ -1,0 +1,150 @@
+{
+  "engine": "7.2.1",
+  "measurement": "Play requestAnimationFrame cadence and World3D CPU submission; no GPU completion timing",
+  "viewportCSS": {
+    "width": 430,
+    "devicePixelRatio": 3,
+    "height": 775
+  },
+  "resources": {
+    "entries": 250,
+    "transferBytes": 3175428
+  },
+  "phases": {
+    "huizhou": {
+      "calls": {
+        "p99": 37,
+        "samples": 1429,
+        "max": 40,
+        "p50": 30,
+        "p95": 34
+      },
+      "worldSubmissionMs": {
+        "p99": 1,
+        "samples": 1429,
+        "max": 36,
+        "p50": 0,
+        "p95": 1
+      },
+      "refused": 0,
+      "frameIntervalMs": {
+        "p99": 25,
+        "samples": 1428,
+        "max": 289,
+        "p50": 17,
+        "p95": 17
+      },
+      "intervalsOver33": 8,
+      "triangles": {
+        "p99": 76197,
+        "samples": 1429,
+        "max": 76365,
+        "p50": 68848,
+        "p95": 75501
+      }
+    },
+    "title": {
+      "calls": {
+        "p99": 25,
+        "samples": 217,
+        "max": 25,
+        "p50": 25,
+        "p95": 25
+      },
+      "worldSubmissionMs": {
+        "p99": 1,
+        "samples": 217,
+        "max": 22,
+        "p50": 0,
+        "p95": 1
+      },
+      "refused": 0,
+      "frameIntervalMs": {
+        "p99": 438,
+        "samples": 217,
+        "max": 692,
+        "p50": 17,
+        "p95": 20
+      },
+      "intervalsOver33": 6,
+      "triangles": {
+        "p99": 50472,
+        "samples": 217,
+        "max": 50472,
+        "p50": 50472,
+        "p95": 50472
+      }
+    },
+    "river": {
+      "calls": {
+        "p99": 30,
+        "samples": 855,
+        "max": 32,
+        "p50": 23,
+        "p95": 29
+      },
+      "worldSubmissionMs": {
+        "p99": 1,
+        "samples": 855,
+        "max": 5,
+        "p50": 0,
+        "p95": 1
+      },
+      "refused": 0,
+      "frameIntervalMs": {
+        "p99": 26,
+        "samples": 854,
+        "max": 324,
+        "p50": 17,
+        "p95": 17
+      },
+      "intervalsOver33": 4,
+      "triangles": {
+        "p99": 51836,
+        "samples": 855,
+        "max": 52016,
+        "p50": 50316,
+        "p95": 51796
+      }
+    },
+    "temple": {
+      "calls": {
+        "p99": 19,
+        "samples": 542,
+        "max": 19,
+        "p50": 19,
+        "p95": 19
+      },
+      "worldSubmissionMs": {
+        "p99": 1,
+        "samples": 542,
+        "max": 5,
+        "p50": 0,
+        "p95": 1
+      },
+      "refused": 0,
+      "frameIntervalMs": {
+        "p99": 23,
+        "samples": 541,
+        "max": 268,
+        "p50": 17,
+        "p95": 17
+      },
+      "intervalsOver33": 3,
+      "triangles": {
+        "p99": 35928,
+        "samples": 542,
+        "max": 35928,
+        "p50": 35928,
+        "p95": 35928
+      }
+    }
+  },
+  "readyAtMs": 2373,
+  "backend": "WebGL2",
+  "actual3dPixels": {
+    "width": 623,
+    "height": 1123
+  },
+  "firstTapAtMs": 7908
+}

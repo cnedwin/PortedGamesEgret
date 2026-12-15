@@ -1,0 +1,30 @@
+export const ROOMS=[
+  ['shore','丹砂口','Cinnabar Pass',0,56,9],
+  ['ruin','裂牙道','Broken Fang',0,38,8],
+  ['hub','赤石围','Redstone Ring',0,20,10],
+  ['altar','震岩坛','Quake Altar',0,-2,9],
+  ['bridge','鸣弦栈','Singing Span',0,-18,5],
+  ['kui','五尾崖','Five-Tail Crag',0,-38,14],
+  ['drum','赭风台','Ochre Wind',18,36,7],
+  ['dyke','悬壁径','Cliff Walk',45,39,7],
+  ['turtle','回音石阵','Echo Stones',46,16,10],
+  ['mill','石鼓坡','Stone Drums',24,16,6],
+  ['well','藏金隙','Gold Seam',33,56,6],
+  ['river','断层涧','Fault Ravine',-22,38,7],
+  ['cave','赤沙垒','Russet Rampart',-48,35,7],
+  ['fish','埋骨沟','Bone Gulch',-38,13,10],
+  ['pool','穿岩峡','Split Rock',-18,17,6],
+  ['treasury','崖底窖','Cliff Vault',-39,54,6],
+  ['stairs','天梯口','Sky Ladder',19,-2,6],
+  ['pines','风蚀林','Wind Needles',42,-3,6],
+  ['wing','孤峰顶','Lonely Peak',41,-27,10],
+  ['bell','听石廊','Listening Gallery',23,-19,6],
+  ['nest','鹰愁巅','Eagle Crest',25,-40,6],
+].map(([id,name,en,x,z,r])=>({id,name,en,x,z,r}));
+
+export const LINKS=[
+  [0,1],[1,2],[2,3],[3,4],[4,5],
+  [1,6],[6,10],[10,7],[7,8],[8,9],[9,2],[9,7],[6,9],
+  [1,11],[11,12],[12,13],[13,14],[14,2],[12,15],[15,11],
+  [3,16],[9,16],[16,17],[8,17],[17,18],[18,19],[19,16],[19,20],[18,20],
+];

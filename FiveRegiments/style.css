@@ -1,0 +1,14 @@
+/* Native Play owns all interactive layout. The page only hosts the two canvases and boot fallback. */
+:root { color-scheme: dark; background: #120d0b; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { color: #efe6d4; background: #120d0b; font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+#frame { position: fixed; inset: 0; overflow: hidden; }
+#stage, #ui { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage { display: block; touch-action: none; outline: none; }
+#ui { touch-action: none; }
+#ui canvas { outline: none; }
+#boot { position: absolute; inset: 0; display: grid; place-items: center; color: #efe6d4; background: #120d0b; z-index: 10; transition: opacity .35s; }
+#boot.done { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+#error { position: absolute; inset: auto 16px 16px; z-index: 20; margin: 0; padding: 14px; white-space: pre-wrap; background: #281814; color: #f6e6d5; border: 1px solid #be5145; }
+@media (prefers-reduced-motion: reduce) { #boot { transition: none; } }

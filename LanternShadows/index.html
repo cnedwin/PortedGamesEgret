@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>灯影·闹天宫 Lantern Shadows</title>
+  <meta name="description" content="一出皮影戏里的横版动作：孙悟空打上南天门。A side-scrolling action demo played as a shadow-puppet show.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="build/lantern.js">
+  <!-- Asset preload policy: engine entry first. Written by tools/bundle.mjs. -->
+
+  <!-- End of asset preloads. -->
+  <!-- What the bare names in src/ and vendor/ stand for. The packed game does not need it; ?dev does. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "@egret/contracts": "./vendor/contracts/dist/index.js",
+        "@egret/runtime": "./vendor/runtime/dist/index.js",
+        "@egret/contracts/resources": "./vendor/contracts/dist/resources/index.js",
+        "@egret/engine": "./vendor/engine/dist/index.js",
+        "@egret/runtime/text": "./vendor/runtime/dist/text/index.js",
+        "@egret/engine/text": "./vendor/engine/dist/text.js",
+        "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
+        "#egret-pointer-input": "./vendor/engine/dist/pointerInput.js",
+        "#egret-keyboard-input": "./vendor/engine/dist/keyboardInput.js",
+        "robust-predicates": "./vendor/robust-predicates/index.js",
+        "#egret-textured-frame-state": "./vendor/engine/dist/internal/texturedFrameState.js",
+        "@egret/engine/input/hover": "./vendor/engine/dist/hover.js",
+        "@egret/runtime/paragraph": "./vendor/runtime/dist/paragraph/index.js",
+        "@egret/engine/paragraph": "./vendor/engine/dist/paragraph.js",
+        "@egret/engine/bitmapfont": "./vendor/engine/dist/bitmapfont.js",
+        "@egret/engine/web/game": "./vendor/engine/dist/web/game.js",
+        "@egret/engine/webgl2": "./vendor/engine/dist/web/webgl2.js",
+        "@egret/engine/webgpu": "./vendor/engine/dist/web/webgpu.js",
+        "@egret/engine/camera": "./vendor/engine/dist/camera.js",
+        "@egret/engine/particles": "./vendor/engine/dist/particles.js",
+        "@egret/engine/tilemap": "./vendor/engine/dist/tilemap.js",
+        "@egret/engine/audio": "./vendor/engine/dist/audio.js",
+        "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
+        "@egret/engine/input/gamepad": "./vendor/engine/dist/gamepad.js",
+        "@egret/engine/web/gamepad": "./vendor/engine/dist/web/gamepad.js",
+        "@esotericsoftware/spine-core": "./vendor/@esotericsoftware__spine-core/dist/index.js",
+        "@egret/engine/resources": "./vendor/engine/dist/resources.js",
+        "@egret/spine": "./vendor/spine/dist/index.js",
+        "@egret/engine/kit": "./vendor/engine/dist/kit.js",
+        "@egret/runtime/ui": "./vendor/runtime/dist/ui/index.js",
+        "@egret/engine/ui": "./vendor/engine/dist/ui/index.js",
+        "@egret/engine/play": "./vendor/engine/dist/web/play.js",
+        "@egret/engine/ui/semantics": "./vendor/engine/dist/semantics.js",
+        "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
+        "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
+        "@egret/engine/web/paragraph": "./vendor/engine/dist/web/paragraph.js",
+        "@egret/engine/web/gestures": "./vendor/engine/dist/web/gestures.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="booth" class="booth"><div id="boot" role="status"><p>正在挂灯、理线…… / Hanging the lamp…</p><button type="button" hidden>重新加载 / Reload</button></div></main>
+  <script type="module">
+    const boot=document.getElementById("boot");
+    boot.querySelector("button").onclick=()=>location.reload();
+    import(new URLSearchParams(location.search).has("dev")?'./src/main.mjs':'./build/lantern.js').catch(cause=>{if(!boot.hidden){boot.querySelector("p").textContent=String(cause);boot.querySelector("button").hidden=false;}});
+  </script>
+</body>
+</html>

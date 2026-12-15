@@ -1,0 +1,55 @@
+{
+  "generator": "OpenAI ImageGen (built-in)",
+  "direction": "香港武侠漫画墨线、日式剧场动画构图、中国彩色水墨和矿物颜料。采用真实中国传统建筑特征，避免画内文字。",
+  "assets": [
+    {
+      "id": "battle",
+      "src": "battle.webp",
+      "width": 1672,
+      "height": 941,
+      "prompt": "雨后石坪与山门仪门，远山、灯笼、朱砂旗、开阔中心。"
+    },
+    {
+      "id": "decree",
+      "src": "decree.webp",
+      "width": 1672,
+      "height": 941,
+      "prompt": "雨夜武馆街，传令官与军士将禁武令带到山下，湿石与暖灯倒影。"
+    },
+    {
+      "id": "gate-night",
+      "src": "gate-night.webp",
+      "width": 1672,
+      "height": 941,
+      "prompt": "山道夜行，层叠山关与灯火，旅人披风处于右侧。"
+    },
+    {
+      "id": "seal",
+      "src": "seal.webp",
+      "width": 1672,
+      "height": 941,
+      "prompt": "黎明前祠堂，长老在折布上托起淡铜掌门印，窗棂透出冷光。"
+    },
+    {
+      "id": "seat",
+      "src": "seat.webp",
+      "width": 1672,
+      "height": 941,
+      "prompt": "晨雾中的中式山门院落，青灰石阶、木构瓦檐、松树和淡铜灯光。"
+    },
+    {
+      "id": "title",
+      "src": "title.webp",
+      "width": 1672,
+      "height": 941,
+      "prompt": "夜雨后，单人负剑立于山门长阶右侧，宋式关城、层叠远山与红灯笼，左侧保留标题留白。"
+    },
+    {
+      "id": "world",
+      "src": "world.webp",
+      "width": 1672,
+      "height": 941,
+      "prompt": "俯瞰大昭矿蓝河谷，山川、城寨、田畦与水路用彩色水墨表现。"
+    }
+  ]
+}

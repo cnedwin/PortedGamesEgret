@@ -1,0 +1,306 @@
+# 品质验收 · Quality — 帝国竞技场 · Imperial Arena
+
+按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs FiveRegiments` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
+
+Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs FiveRegiments`, which writes
+this file; items by hand or on a device are marked not run until someone runs them.
+
+## 测量环境 · Where it was measured
+
+- 日期 · Date: 2026-11-29
+- 浏览器 · Browser: 无头 Chromium 157.0.8103.6，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
+- 机器 · Machine: Linux 容器 · a Linux container, win32 x64, Node v26.7.0
+- 首屏一项的限速 · Start-up throttling: 下行 10 Mbps、上行 5 Mbps、往返 40 ms，CPU 降速 ×4 · down 10 Mbps, up 5 Mbps, 40 ms round trip, CPU slowed ×4
+- 帧时间是软件渲染下的数字，只说明无头环境里的情况，不代表真机 · Frame times are from software rendering and say nothing of real devices.
+
+## 结果 · Results
+
+| 编号 · Item | 标准 · Standard | 方式 · How | 结果 · Result | 测量 · Measured |
+|---|---|---|---|---|
+| T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
+| T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 7 controls, all at least 44×44 |
+| T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 不达标 · fail | p95 129.2 ms over 55 frames |
+| F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
+| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.6 s to the first playable screen, 2.7 MB |
+| O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
+| I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
+| I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
+| I3 | 长英文不溢出 · Long English does not overflow | 自动 · automatic | 达标 · pass | no page text cut off at 390 px in English |
+| A1 | 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows | 自动 · automatic | 达标 · pass | Tab → "破关行" (owned active descendant) |
+| A1m | 只用键盘走完主流程 · The whole game by keyboard alone | 人工 · by hand | 未运行 · not run |  |
+| A2 | 读屏读出主要按钮 · A screen reader names the main buttons | 自动 · automatic | 达标 · pass | 7 named controls, e.g. button "征途", button "破关行", button "自由对决" |
+| A3 | 尊重 prefers-reduced-motion · prefers-reduced-motion is honoured | 自动 · automatic | 达标 · pass | the code reads prefers-reduced-motion or offers a setting |
+| S1 | 存档损坏不崩溃 · A broken save does not crash | 自动 · automatic | 达标 · pass | unreadable text; started without an uncaught error (keys: five-regiments) |
+| S2 | 存档版本不匹配不崩溃 · A save of another version does not crash | 自动 · automatic | 达标 · pass | a save from a newer version; started without an uncaught error (keys: five-regiments) |
+| S3 | 存储不可用不崩溃 · Refused storage does not crash | 自动 · automatic | 达标 · pass | storage refused: started without an uncaught error |
+| S4 | 存档出问题时提示并可重开 · A save problem is told and a fresh start offered | 人工 · by hand | 未运行 · not run |  |
+| E1 | 无控制台错误 · No console errors | 自动 · automatic | 达标 · pass | 0 errors |
+| E2 | 资源失败有错误界面和重试 · A failed file shows an error and a retry | 自动 · automatic | 达标 · pass | 68 files refused; no uncaught error; offers to try again |
+| E3 | 切到后台再回来不出错 · Hidden and shown again without errors | 自动 · automatic | 达标 · pass | no errors; the game or the engine loop watches visibility |
+| E4 | 切回后声音和计时正常 · Sound and timers right after coming back | 真机 · device | 未运行 · not run |  |
+
+自动项不达标 · Automatic items failing: F1。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
+
+## 人工与真机结果 · By hand and on devices
+
+- A1m、S4：由本目录的 `test/accept.mjs` 在无头 Chromium 里覆盖——只用键盘走完标题、设置、一局和结算，存档改坏后标题显示提示并重新开始。没有由人另做，也没有用真读屏。 · Covered by this folder's acceptance script in headless Chromium: the whole path by keyboard, and the notice after a broken save. Not done again by a person, nor with a real screen reader.
+- T1、F2、E4、I2：未运行 · not run.
+
+## Stonegate WebGL2 on Windows · 石门关 Windows 真机复验
+
+2026-11-25 · Edge 158.0.4370.33 · RTX 5090 Laptop · ANGLE D3D11 · 1280 × 720 · KHR_parallel_shader_compile
+
+Each version ran in a fresh Edge session. Start the expedition as Vanguard, seed 31, medium quality. Clear Stonegate, turn toward the exit and ride through the gate. Both runs ended in victory. The first color draws batching eight pines and eight rocks used the prepared geometry, material and shader variants, including shadow reception.
+
+两个版本分别使用全新 Edge 会话。选先锋、中画质、种子 31 进入行军，清敌后转向出口，穿过石门关。两次均获胜。松树和岩石分别首次达到 8 个可见实例时，实际颜色绘制使用的几何、材质和着色变体均与预热匹配，并保留了接收阴影的变体。
+
+| Game version · 游戏版本 | Preparation elapsed · 预热总耗时 | First pine batch after clear · 清敌后松树首批 | First rock batch after clear · 清敌后岩石首批 | Draw-time links / LINK_STATUS from clear to victory · 清敌至胜利的绘制期链接／查询 |
+| --- | ---: | ---: | ---: | ---: |
+| [#235](https://github.com/cnedwin/PortedGamesEgret/pull/235) · temporary instance meshes / 临时实例网格 | 300.3 ms | 0.4 ms | 0.6 ms | 0 / 0 |
+| [Engine #458](https://github.com/cnedwin/Egret_rebuild/pull/458) · ordinary meshes / 普通网格 | 322.3 ms | 0.8 ms | 0.4 ms | 0 / 0 |
+
+Preparation elapsed includes asynchronous completion during loading. Each first-batch time measures the CPU submission for the entire World3D render containing that batch. These are single observations for each version. On #235, pines had already batched once during combat (0.6 ms CPU submission, zero links and zero status queries). On the updated copy both props first batched after the fight. Other programs linked earlier in both runs.
+
+预热耗时包含加载期等待异步链接完成的时间。首批耗时取首次合批所在整次 World3D 绘制的 CPU 提交时间。每个版本各记录一次有效实跑。#235 在清敌前就曾首次合批松树，CPU 提交为 0.6 ms，链接和状态查询均为零；新版两种道具均在清敌后首次合批。两个版本的战斗早段另有其他程序发生链接。
+
+For visual comparison, hold the game clock and camera at the wide-field and gate-turn views. Across versions all 921,600 RGBA pixels per view matched with directional shadows enabled and with them disabled. Disabling shadows changed 38,392 pixels in the wide view and 437,238 in the gate view on each version. Re-enabling shadows restored both original images exactly.
+
+画面对照固定游戏时钟，分别拍摄全景和转向关门两个机位。每个机位的 921,600 个 RGBA 像素在新旧版本间完全相同，开、关定向光阴影均通过。两版关闭阴影后，全景均有 38,392 个像素变化，关门机位均有 437,238 个；重新开启阴影后逐像素复原。
+
+## 2026-11-28 V1–V5 真机验收 · Physical-device validation
+
+引擎快照 / Engine: 7fb371acb8bab254cf1c49b9da0ac0eed0c06fb4, official vendor. The newer #575 merge appeared during acceptance; this release retains the measured pin rather than changing the runtime after device qualification. / 验收期间主干新增 #575，发布保留已完成设备验收的固定版本，避免在最后更换未经复测的运行时。
+
+| 环境 / Environment | 采样 / Intervals | p95 | Max | >50 ms | 实际流程 / Route |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows, RTX 5090 Laptop GPU, Edge, 1280×800, high | 860 | 4.3 ms | 8.3 ms | 0 | Natural duel, pause and relock, settlement 18.9 s |
+| Samsung Galaxy Z Fold7 SM-F966U1, Android 17, Chrome 158, Adreno 830, 873×325, medium | 845 | 16.7 ms | 33.2 ms | 0 | Touch duel, outside-drag, 3-contact release, pause/resume, settlement 16.1 s |
+
+两条实机路线使用正常游戏操作；均为自然战败，未修改生命值、能量或模拟器。计时段没有截图，设备控制恢复；浏览器注入输入不等同人工手指。 / Both routes use normal gameplay input and end in natural losses without gameplay-state edits; timing excludes screenshot capture. Browser-generated input on the actual devices is not human input. Device state restored.
+
+九种浏览器屏幕规格（含 Fold7 外屏 873×325）63 个流程检查点、9 个最终状态无报告错误或警告；目检后修复窄屏 HUD 覆盖，额外实拍三种竖屏确认标题四模式与三个底部按钮均可见，实际高度 48 CSS px。 / Nine simulated screen profiles: 63 route checkpoints and nine final states, zero reported findings. Visual HUD overlap corrected; three additional portrait title checks confirm all seven controls with 48 CSS px height.
+
+独立 error-accept.mjs 实际阻断进场资源，验证原生错误/重试及画质低、高往返。原生触控与鼠标锁定专项通过。 / The failure/retry and quality-tier round trip, native touch and pointer tests passed. The initial Edge capture exception was addressed via an explicit click-release lock request; engine internals remain unproven (ENGINE-NOTES #7).
+
+自动质量工具的 SwiftShader F1 不达标（p95 129.2ms, 51 intervals），旧历史软件结果为 383.4ms。不要把软件与真实设备直接混为同一性能指标。本次其他自动项通过，包括 L1 1.5s、3.4MB。 / Automatic SwiftShader F1 remains below target; hardware results above are separate. Other automatic items pass, including L1 1.5s and 3.4MB. Hardware data are short route samples, not exhaustive campaign or GPU-completion measurements.
+
+未测 / Not run: complete campaign on hardware, physical gamepad, screen reader output, Safari/Firefox/WeChat, physical phone portrait or all quality tiers. No unverified engine cause is claimed.
+
+## 2026-11-29 完整首屏、名称与呈现 · Full title startup, name and presentation
+
+引擎 / Engine: `212972678e633b1f3667f345d0646b0fba907ee1` (official generated vendor). The display title is now 帝国竞技场 / Imperial Arena; the existing folder, link and saved data key remain unchanged.
+
+**受控冷启动对照 · Matched cold startup.** Windows RTX 5090 Laptop GPU (ANGLE D3D11), hardware Chrome 157, 1280×800/high/WebGL2, fresh browser contexts, same local no-store HTTP server and CDP 40 ms/100 Mbps profile. Full title means all five figures, complete high-quality scene and two rendered frames, not a loading placeholder. The former public cold samples were about 9.66–10.67 s; public network latency varies and these are not the controlled A/B numbers.
+
+| 指标 / Metric | 旧版 / Previous, two runs | 单入口及预热候选 / Bundle + preparation, two runs |
+| --- | ---: | ---: |
+| 完整标题就绪 / Full title readiness | 7693.5 / 7728.4 ms | 2911.5 / 2680.2 ms |
+| 首个美术请求 / First asset request | 4530.3 / 4534.1 ms | 504.2 / 292.6 ms |
+| 点出阵至 HUD 后两帧 / Confirm to fight HUD + two frames | 529.7 / 518.8 ms | 546.8 / 528.9 ms |
+| 首屏最长 RAF 间隔 / Longest startup RAF gap | 1095.8 / 1096.0 ms | 354.2 / 350.0 ms |
+| 同步 LINK_STATUS 查询总耗时 / CPU link-status query total | 1640 / 1654 ms | 158.8 / 153.2 ms |
+| 最大单次 LINK_STATUS / Largest synchronous query | 255.0 / 252.9 ms | 57.4 / 51.7 ms |
+| UI 后端模块加载 / UI backend module import | — | 6.0 / 5.4 ms |
+
+首屏耗时缩短约 62–65%；仍有约 350 ms 启动长帧。原图和高画质资源均保留：首屏 34 个美术请求约 18.21 MB；其中 14 个场景道具 GLB 13.09 MB、6 个角色/马 GLB 4.33 MB。将 384 个游戏与正式引擎模块合为约 1.66 MB 的静态 ESM，保留正式导入表和独立天空 worker。仅预取首屏真实依赖，下载和模型解码可以重叠。候选实际调用 268 次 bufferData（16.94 MB），与旧版相同；74 次 texImage2D 的 CPU 调用累计 200.4 / 209.4 ms。GLB 解码、资源上传和场景构建并发，不能相加成总耗时，亦不能把 WebGL API CPU 调用等同于 GPU 执行。未把等待转移到点出阵后。 / The measured bundle candidate shortens full readiness by roughly 62–65% without reducing title assets or resolution. Residual startup gaps remain. Resource/decoding spans overlap; WebGL CPU call times are not GPU-completion measurements.
+
+呈现 / Presentation: decorative light uses a bounded smooth decay, transient notices retain their original display duration with a softer tail, and decorative camera shake is attenuated with a reduced-motion path. No changes to simulation rules, hit determination, numbers, animation data or the default game clock. / The changes concern visual comfort rather than actual combat timing. They are not a claim of matching a mature commercial action game.
+
+复跑 / Reproduce: `npm ci && npm run bundle` in this game; `node --test test/bundle.test.mjs` validates the generated entry and its source hashes without installing build dependencies. Fresh contexts can open `?quality=high&seed=3&lang=zh&startup-profile=1` and inspect `window.egretGame.startupTrace`; measure full ready and the normal menu-to-game route independently. Engine preparation limitations are recorded in ENGINE-NOTES #8.
+
+**最终名称及高画质设备路线 · Final named build, high quality hardware routes (local static server).**
+
+| 设备 / Device | 完整标题 / Title wall time | 战斗间隔 / Intervals | p95 | Max | >50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows RTX 5090 Laptop, Edge 1280×800/high | 5.30 s | 871 | 4.3 ms | 5.0 ms | 0 |
+| Samsung Galaxy Z Fold7 SM-F966U1, Android 17, Chrome 158, Adreno 830, 873×325/high | 1.94 s | 874 | 16.7 ms | 33.3 ms | 0 |
+
+PC: native menu, Chinese/English titles, selection/loadout, pointer lock and relock, pause/resume, natural settlement (loss, 14.27 s). Fold7: native title/settings, joystick outside capture and release, three-contact input and release, pause/resume, natural settlement (loss, 16.12 s), no reported exceptions. Fold7 did not expose `KHR_parallel_shader_compile`; startup trace: 34 downloads (917.9 ms first-start to last-end), 20 GLB decodes (652.0 ms span), stage construction (984.2 ms), overlapping. This is actual hardware driven via browser automation, not manual player ratings. Local phone route does not establish the public internet cold-cache download time or a matched old phone high-quality comparison. / 两台实机均完成自然结算，未改状态或数值，未测整条征途和物理手柄。没有在该采样段截屏；设备连接和先前状态已恢复。
+
+最终回归 / Final regression: 216/216 Node tests, 21 browser acceptance checks, error retry and quality change, pointer and touch acceptance passed. Engine multi-screen verification reports all nine profiles and 63 route checkpoints passing. The title baseline alone was intentionally updated for the new title after review. Automatic SwiftShader p95 is 95.7 ms (60 intervals, F1 fails); the remaining measured automatic checks pass. / 软件渲染未达到桌面 F1，不能以真实硬件的数据替换其自动结果。
+
+## 2026-11-29 节奏与视听呈现 · Virtual tempo and audiovisual presentation
+
+正常交互模式的真实运行时钟调整为 0.90×，固定步长、规则、数值和存档完全保留；固定截图及自动测试路径仍按原速度。移动及其它局内进程亦按统一虚拟时间推进。界面与镜头时钟保持真实时间。模型验证中，稳定显示调度最多增加一显示帧的输入等待，不能称为零额外延迟。 / Normal interactive game time is uniformly 0.90×; the original fixed step, values, save format and rules remain. Deterministic captures and test routes retain the original time; UI/camera retain wall time. Stable scheduling can add one display frame of input wait; no claim of zero latency.
+
+| 设备 / Device (actual local web route) | 旧版 4 s 时间比 / Previous virtual ÷ wall | 新版 / Final refined |
+| --- | ---: | ---: |
+| Windows / RTX 5090 Laptop / Edge, 1280×800 high | 0.9993 (3.99999/4.003 s) | 0.8994 (3.60/4.0026 s) |
+| Galaxy Z Fold7 / Android 17 / Chrome 158 / Adreno 830, 873×325 high | 0.9989 (4.00/4.0044 s) | 0.8972 (3.60/4.0125 s) |
+
+Normal browser inputs, no simulation-state change. PC final narrowed-ribbon route: 833 sampled intervals, p95 4.9 ms, max 19.5 ms, 0 over 50 ms; previous same PC route 864 intervals, p95 4.3 ms, max 8.2 ms. Native menu, pause freeze, pointer lock/relock and natural settlement passed. Fold7 touch ownership, multi-contact release, pause/continue and actual natural result screen passed; see the matched sampling below.
+
+**独立呈现验证 · Independent presentation evidence.** Across five motion sets, neutral loop-end angular difference fell from 9.66° to ~0.001° (sampled pose, not physical foot motion). Adjacent-frame checks cover the seam on six neutral clips. Desktop Node microbench, 6 × 50,000 actor frames with warmup and identical captured data: normal phase 3.607→3.720 μs/actor-frame, artificial seam-concentrated phase 3.711→5.112 μs. These are not mobile CPU timings. PC normal visual route recorded 9 new decorations, peak 1; an independent skill-visual route emitted 6, peak 3, with visibly thinner halo in two third-person stills. First-person camera can occlude the ornament. Six high/three low slots share static motifs; reduced motion suppresses the added decorative motion. No new model, texture, dynamic mesh upload or shadow pass. Floating feedback reuses the existing pool. / 以上是具体呈现指标，并非商业游戏质量或真人手感的等价结论。
+
+35 original synthesized one-shot samples (551,360 values): 31 values outside ±1 before mastering, 0 after; peak 1.1034→0.88, all terminal values zero. 20 samples require no change. Existing volume, music loops and event timing remain. No live loudspeaker listening test was made. / 音频数值回归不等同真人实听。
+
+**Fold7 帧抖动排查 · Phone cadence investigation.** Same physical Fold7, high, WebGL2, identical local assets, old verified published bundle SHA vs final bundle, screenshot-free active-play samples after pause/resume. All final routes actually reached a natural result. An earlier automation attempt tapped during the result transition and returned to title; it was rejected, not counted as acceptance.
+
+| 路线 / Route | Samples | p95 | Max | >50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Previous exact bundle, same matched route | 341 | 33.2 ms | 33.3 ms | 0 |
+| Final, first matched run | 209 | 49.6 ms | 99.5 ms | 1 |
+| Final, rested normal motion (1746×650 actual render) | 382 | 33.2 ms | 49.7 ms | 0 |
+| Final, page-only reduced-motion emulation | 213 | 49.8 ms | 132.6 ms | 1 |
+
+Normal rested sample: 31 intervals while the decorative pool was active, p95/max 33.2 ms; 351 inactive, p95 33.2 ms and max 49.7 ms. In first matched run, all 11 ≥40 ms frames occurred while decoration was inactive. Disabling the added decorative motion (verified 0 emissions) did not reliably remove the intermittent longer frames. The phone reports thermal status 0 at both ends of the rested normal route and 0→1 in the subsequent reduced-motion route. This is a confound, not proof of identical conditions or a thermal root cause. Early four-second route peaks were 82.8 ms (old), 99.5 ms (first new), 66.3 ms (rested normal), and 66.4 ms (reduced). The evidence does not establish a causal engine or demo subsystem defect. Keep quality and the bounded decoration pool; further browser/render-stage profiling needed if long frames recur. / 间歇抖动仍存在，不宣称性能完全无回退或根因已修复。所有租约已恢复并释放。
+
+Final regression: 233/233 Node tests, 21 browser acceptance checks including all original goldens (no replacement or threshold changes), pointer/keyboard, routed touch and error/retry/quality switch passed. Reviewed candidate screenshot differences: title 0.01%, choose 0%, fight 1.43%. Automatic SwiftShader F1: 112.4 ms p95 over 55 intervals, remains failing (prior 95.7 ms), separate from hardware. Other measured automatic items pass including 4 viewport sizes, language, storage and recovery. Full campaign, physical gamepad, actual reader audio, real speaker listening, physical iPhone and other browsers not covered. / 此轮没有重跑九屏完整路线，使用现有截图与自动四屏/转屏检查。
+
+## 2026-11-29 动作连续性与移动长帧 · Pose continuity and mobile frame investigation
+
+五套现有真实 GLB 角色与动作数据：最终独立头部显示旋转在普通移动起停、转向的最大相邻帧角差 15.84°→8.20°；既有其它表现状态切换 5.52°→4.17°。其它被测骨骼位置、旋转及头部原点完全相同，原动作事件、虚拟 0.90 时间、数值与规则未改变；标题、骑乘及已有近脸锚定路径保留原样。测试不代表所有技能完整新动作或正面近景。菜单固定目标60Hz首帧位移 3.278%→0.192%，90%落位 1.167→1.033s，减少动效直接固定构图。非交互入场/结束提示牌维持原安全区、时长、文字和即时可读性。 / These scoped animation-presentation changes reduce measured orientation discontinuities without retiming the original authored events. They are not a new full motion-capture library or a commercial-quality equivalence claim.
+
+| 实际设备与路线 / Actual device, local static game | 虚拟时间÷真实时间 / Clock ratio | Samples | p95 | Max | >50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RTX 5090 Laptop/Edge, 1280×800 high, final normal | 0.8999 | 876 | 4.3 ms | 8.4 ms | 0 |
+| Fold7, old exact published bundle, Chrome trace | 0.8996 | 499 | 16.7 ms | 33.2 ms | 0 |
+| Fold7, new, bounded trace + official timing | 0.9018 | 452 | 33.2 ms | 49.8 ms | 0 |
+| Fold7, new, no engine timing or Chrome trace | 0.8986 | 392 | 33.2 ms | 49.6 ms | 0 |
+
+Fold7 is the same actual SM-F966U1 (Android 17, Chrome 158, Adreno 830, 873×325/high); timings above are the uninterrupted later play intervals, separate from entry and early four-second samples. Both old and new reach natural settlement through actual browser-generated touch; normal joystick-outside capture, three contacts, pause/resume, PC pointer lock/relock pass. No simulation-state edit. Diagnostic and uninstrumented routes are distinct, variable phone scheduling prevents an assertion of full performance equivalence. / 真机不是尺寸模拟，也不是人工操作主观评分。
+
+**Fold7 分项实测 · Separate performance evidence.**
+
+- Same entry rAF interval 165.8 ms reproduced on the previous and candidate builds. New aligned LoAF 155.2 ms, blocking 0; Play callback 13.8 ms (update 6.7, 2D rendering 7.0); attached World3D update 3.2 ms, render submission 1.1 ms (overlaps Play update). Trace renderer main-task union 29.82 ms; graphics service CrGpuMain nested WebGL CPU work 43.37 ms (old 43.77). These lanes overlap; none is GPU completion or present latency.
+- Early play: previous peak 99.4 ms, candidate traced peak 66.3 ms; the latter has LoAF 68.3 ms, Play callback 5.2 ms, World3D update 1.5 / render 0.8 ms; main-task union 5.87 ms, graphics service WebGL 28.87 ms. The separate uninstrumented final run still records 99.5 ms in the early window. Do not claim the occasional long frame is fixed or caused by the new animation. In later steady samples no >50 ms. / 偶发早期帧仍存在，未证实 GPU 硬件执行或合成呈现根因。
+- Independent entry listener: 97.8 ms LoAF, pointerup 93.7 ms, 289/523 CPU samples in glTF `copyElements` with accessor/geometry stack, not elapsed-time attribution. This is separate from the rAF/graphics-service windows. A proposed validated fast copy remains open in ENGINE-NOTES #9.
+- Opt-in only: `?frame-profile=1` exposes `egretGame.frameProfile()` with two bounded (2048 each) official CPU timing streams. Compare the callback timestamps, do not sum overlapping phases; never treat CPU submit as GPU completion. The short private Chrome trace (27,979,393 B, no loss reported) is scoped before entry through the early play window; no full trace committed. Old trace was truncated but recoverable complete prefix events and marks were aligned. Device leases restored.
+
+Final regression: 243/243 Node, 21 strict browser acceptance checks; pointer, touch, resource error/retry and quality switching passed. Original screenshot references retained. Independent PC visual sequence confirms five actual sampled views of menu/selection/ordinary movement-to-stop; no newly observed head/body clipping at those views, not a complete skill-animation or front-face test. Automatic SwiftShader F1 is 158.3 ms p95 (41 intervals, fails; previous 112.4 ms); other measured automatic items pass, including the four viewport/live resize, language, storage and error checks. Physical hardware, software emulation and human judgments remain distinct. / 未测全征途、物理手柄、完整动作及正面近景、真实扬声器及其它手机浏览器。
+
+## 2026-11-29 GLB 访问器与角色展示 · GLB accessor and character presentation
+
+同一批 8 个实际游戏 GLB（13,722,732 B，216,380 顶点、995,886 索引、422 骨骼），7 轮/模型，固定图像替身：未修改引擎 `f5338c1c` A1 136.76 ms，候选 `f4fbe43e` B 91.79 ms，A2 142.11 ms（各模型解码时间中位数之和，减少 32.9%–35.4%）；源文件及全部被测输出指纹一致，独立缓冲区双向修改验证通过。只隔离加载器 CPU，不含实际图片解码、GPU 上传或总加载。 / Same real assets and controlled image stub, summed per-asset median CPU decode, not an end-to-end loading or device frame-rate claim.
+
+| Samsung Fold7 real device, high / 873×325 CSS, WebGL2 | Main before | Packed-copy candidate |
+| --- | ---: | ---: |
+| First pointerup EventDispatch | 91.313 ms | 57.889 ms |
+| Aligned LoAF / blocking | 94.4 / 44.3 ms | 62.3 / 11.4 ms |
+| CPU samples with copyElements stack | 327/541 | 169/348 |
+| Click-to-stage-ready | 1051.7 ms | 1054.1 ms |
+| Early four-second peak frame interval | 116 ms | 116 ms |
+| Later intervals, p95 / max / >50 ms count | 16.7 / 16.7 / 0 | 16.7 / 41.5 / 0 |
+| Virtual time / elapsed time | 0.8925 | 0.8952 |
+
+Same SM-F966U1 / Chrome 158 / Adreno 830, real routed touch, seed and path, high quality, thermal status 0, one paired trace. Both runs reach settlement normally without altering game state. The measured parser task is shorter; other GPU-service/browser scheduling intervals remain, notably the candidate 132.6 ms entry interval and 91.2/116 ms early intervals. Their aligned main tasks are not equivalent to the complete frame gap, and graphics-service CPU time is not GPU completion or display presentation. / 未证实总载入变快或所有长帧消除。
+
+展示层采用五个真实既有角色的循环待机采样、独立错相与 0.35 s 淡入，仅在标题/选营运行，固定画面/减少动效保持精确原姿态。五个被测上身展示角差约 3.82–3.89°，相邻帧最大 0.33–0.40°；被测腿部、固定位置和游戏时钟不变，骑乘展示也保留位置。没有替换武学/受击动作库、技能事件或判定。 / The independent preview clock and masked captured-idle layer animate display poses only; no claim of newly authored combat clips or new contact animations.
+
+Candidate game: 247/247 Node tests, 21/21 existing browser acceptance checks (original goldens retained), pointer, routed touch, load failure/retry and quality-switch checks passed. Real Windows / Edge / RTX 5090 Laptop, high 1280×800: normal interactive route to settlement, mouse pointer lock/relock, pause/resume; 882 later intervals p95 4.3 ms, max 4.7 ms, no >50 ms; clock ratio 0.8999. This run overlapped other host checks and is a functional check, not a definitive performance equivalence claim. / 仍未覆盖完整征途、物理手柄、所有技能的动作及真实扬声器、iOS/Safari。
+
+补充实体 PC 展示检验：真实 Edge、1280×800 高画质标题，间隔约 650 ms 的两次采样中，五个模型头部展示旋转改变 1.29°、4.88°、3.00°、1.35°、3.22°；减少动效对照 0–0.005°，均无页面错误。两组画面已留底。此项只验证展示动画实际运行，不是实战动作库验收。 / Physical PC preview samples confirm visible independent idle in normal motion and effectively static reduced motion, without errors.
+
+Latest-main integration candidate `b078372939362d0d7df98b976ea3f64fe05ae3b7` (engine PR #587, pending main merge at the time of measurement), official vendor and matching bundle: 247/247 Node, 21/21 browser acceptance, unchanged screenshot reference thresholds, pointer/touch/error/retry and quality-switch checks. Real PC/Edge/RTX 5090, high 1280×800: 871 later samples, p95 4.3 ms, max 8.3 ms, >50 ms zero, clock 0.9033; actual Fold7/Chrome 158/Adreno 830, high 873×325: 471 later samples, p95 16.7 ms, max 33.2 ms, >50 ms zero, clock 0.8973. Both reached natural settlement and pause/resume; Fold7 also passed capture outside the joystick and multi-contact release. Early mobile frames still reached 133.3 ms at entry and 115.9 ms after entry; the untraced run cannot attribute these to a subsystem. Hardware and concurrent host/software results are separate. / 新主干集成候选的真机与自动回归通过，实际首战仍有独立长帧，未宣称全部消除。
+
+Latest candidate automatic quality re-run after the competing local engine gate: software SwiftShader F1 still fails (87.6 ms p95 over 61 intervals; previous concurrent sample 241.6 ms/31). All other measured automatic checks pass, L1 1.6 s / 2.7 MB. This remains software-rendered, not RTX 5090 or Fold7. / 分开记录本机软件渲染失败，不把真机结果或本次变化作为软件性能达标。
+
+## 2026-11-29 首战解码任务切分 · First-stage decode task scheduling
+
+The latest integrated candidate (`f4b5b54fd36f8b2b7b4ac8f78b34b01b929b4218`, after Play audio module integration) was used for both Fold7 traces. The game prefetches the same character bytes, but its entrance had launched multiple resolved GLBs in a single microtask burst. The per-stage FIFO now gives each character decode a browser task; asynchronous images and downloads overlap, the same loading UI and resources complete before the real fight starts. Title/selection and map prop loading do not use this queue. No simulation or event timing change.
+
+| Same Fold7 route (real device, 873×325/high/WebGL2) | Before queue | With queue |
+| --- | ---: | ---: |
+| First pointerup dispatch | 70.352 ms | 6.796 ms |
+| Largest outer renderer-main task with GLB decoder | 70.549 ms | 47.151 ms (second 26.096 ms) |
+| Outer renderer-main tasks >50 ms before HUD | 1 | 0 |
+| Actual pointerup start → HUD | 591.90 ms | 521.95 ms |
+| Controller before-go mark → HUD | 1131.3 ms | 1046.7 ms |
+| Later p95 / max / >50 ms | 33.2 / 49.7 / 0 | 16.7 / 33.2 / 0 |
+| Four-second early peak interval | 66.3 ms | 116.1 ms |
+| Virtual time / elapsed time | 0.9018 | 0.8968 |
+
+Single matched pair; controller mark includes input delivery. The candidate entrance no longer places decoder samples in pointerup; two actual separate decode tasks have 161/277 and 91/149 copyElements stack samples. Maximum decoder-associated callback-arrival gap is 50.5 ms (previous 73.3), and an individual asset can still exceed budget on other hardware. This does not move a >50ms decoder task into a later fight frame, but it does not eliminate all frame gaps: 182.3 ms entry rAF aligns with LoAF 194.2 ms/blocking 0, multiple renderer-main tasks 52.17 ms total, CrGpuMain WebGL service spans 47.23/35.0 ms; another early 116.1 ms interval aligns with LoAF 121.7, Play 6.7 ms, World3D 1.8/1.0 ms, main 7.49 ms, service spans 43.64/24.03 ms. GPU service CPU spans overlap other lanes and are not hardware GPU completion. The initial resource upload/text stage also retains a separate LoAF; no new root cause established for that stage. / 仅确认同一批模型的同步任务切分有效，未把浏览器图形服务、合成和纹理上传停顿算成解析问题已解决。
+
+Both actual-device runs reached natural settlement with touch capture beyond the stick, multi-contact release and pause/resume; handset lease restored. The queue unit tests prove independent launches, overlapping async image work and per-item failure/retry, independent stage ownership. / 不改变画质、存档、内容、虚拟0.90钟与判定。
+
+Queue candidate: 250/250 Node, 21/21 unchanged browser acceptance, original screenshot thresholds retained (title 0.00%, choose 0.73%, fight 0.41% diff), pointer, native routed touch, error/retry and quality switching passed. Physical PC/Edge/RTX 5090 Laptop high 1280×800: 864 later intervals, p95 4.3 ms, max 4.3 ms, no >50 ms, clock 0.8992, natural settlement with lock/relock and pause. Fold7 profile above remains device-generated input, not human play or perception testing. / 完整征途、物理手柄、所有技能动作与真实扬声器、iOS/Safari仍未覆盖。
+
+## 2026-11-29 正式主干独立发布验收 · Official-main-only release acceptance
+
+Final release uses the official engine main `7643ea20735a7d4e314ee0d778e64a103c5a1e9c`. The game's queue and preview changes are included, **engine PR #587 remains a separate candidate and is not in this vendored revision**. The copied Gltf3D emission matches the official built file (excluding source-map trailer), and has no candidate bulk-copy path. / 正式版不带未合并引擎修复，单独验证游戏侧队列。此前候选引擎的 A/B 数据为引擎 PR 证据，不属于公开发布版指标。
+
+Actual Fold7, same high 873×325 CSS, Chrome158/Adreno830, traced: pointerup 14.058 ms with zero decoder stack samples; two separate outer decoder tasks 52.195 and 34.025 ms; one pre-HUD >50 ms LongTask (52.2 ms, LoAF 53.1/blocking 3). Pointerup start→HUD 336.211 ms, controller mark→HUD 810.3 ms (single runs, not a claimed causal total-load reduction). Later 552 intervals p95/max 16.7/16.7 ms, no >50 ms; clock 0.9033, four-second peak 99.5 ms. Natural settlement, multi-contact, leaving the joystick, pause/resume and lease restoration succeeded. / 同批队列不再把多个GLB叠到输入任务，单个解析仍超过50ms，待引擎正式优化。
+
+Separate entry/post-entry rAF intervals remain: 198.9 ms entry aligns with LoAF 203.9/blocking0, Play10.6 ms, World3D3.5+1 ms, main union29.59 ms and CrGpuMain WebGL56.61/35.82 ms; 99.5 ms early gap aligns with LoAF111.1/Play5 ms (backpressure), World1.8+2.2/main5.38 ms and service36.87/30.19 ms. Another independent upload/text LoAF101.2 includes Promise29+frame34.1 ms, World submit19.3 and 10.717 ms synchronous wait. These are different overlapping CPU/scheduling lanes, not GPU hardware durations or an established sole cause; keep #10 open. / 不宣称无长帧或所有性能缺口均修复。
+
+Final local release: 250/250 Node, 21/21 original browser acceptance and unchanged golden thresholds (title/choose 0%, fight 1.42% diff); pointer, routed touch, resource error/retry and quality switch all pass. Physical PC RTX5090 Laptop/Edge high 1280×800 normal route, 868 later intervals p95 4.3 ms / max 8.3 ms, >50 count0, clock 0.8992. Automatic SwiftShader F1 remains failed, 225.0 ms p95 over 38 frames; L1 1.6s / 3.0 MB, other measured items pass. Software renderer is not hardware; report actual missed target. / 未覆盖完整征途、所有技能动作、物理手柄、真实扬声器或iOS/Safari。
+
+## 2026-11-29 实战表现层 · In-match presentation refinement
+
+Five owned, actual character GLBs use an independent restrained color animation driven by existing display states, and a small stylized expression on the decorative head-only channel (not on other body bones, props, contact, or camera origin). Existing action libraries, event order, rules, 0.90 clock, save data and shared troop materials are retained. Reduced motion, preview and fixed captures keep the original display. Tests pair the five actual rigs with the layer disabled and prove identical non-decorative orientations, positions, head origin, game state/time, geometry and texture references. The separate artistic orientation is bounded and settles to the original pose. No independently rigged facial morph/outfit data exists in the current assets; this does not constitute a full replacement of the authored in-match action/response clip library. / 非写实的角色独立表现层，不宣称重做实战动作库。
+
+Existing abstract halo/star motifs now unfurl, rotate and settle in the original resource pool: same anchor, lifetime, opacity and radius budget, no new mesh, light, texture or particle count. Numeric plates retain 0.9s and 24 reused nodes but reserve nearby safe-area lanes and avoid covering the original center by default. Reflow is limited to new feedback and actual safe-area changes; motion-reduced layout remains static. Verified 873×325, 393×852 and 1280×800 test viewports, six simultaneous plates, reuse and bounded fallback. / 现有纹样、反馈卡的非交互演出改进。
+
+Pre-integration actual-device observations on official engine 7643ea20 (not the final edition): Windows/Edge/RTX5090 Laptop physical route at 1280×800 high, 870 later frames p95 4.3/max 5.7 ms, no >50 ms, normal pointer lock/pause/settlement, 294 expressive and 1800 response display frames aggregated across actors. Fold7 SM-F966U1/Chrome158/Adreno830 physical route at 873×325 high, 530 later frames p95/max16.7 ms, no >50 ms, 158 expressive and 517 response display frames aggregated across actors, normal touch capture/multicontact/pause and settlement, lease restored. These browser/CDP input routes are physical device tests but not human subjective review. The final isolated decorative head expression was added after those local samples; final integrated runs are separate. / 先前本地真机确认角色材质和抽象纹样实际运行，头部细节的最终版将在正式引擎副本上复测。
+
+Local candidate: 262/262 Node tests (latest head refinement); 21 original browser acceptance and unchanged goldens, pointer/touch/error/retry passed before that refinement. Standalone software F1 still fails (220.8ms p95/43 frames), L1 1.6s/2.7 MB; other measured automatic items passed. These are not hardware timings. / 记录未达标的模拟软件指标。
+
+### 正式引擎集成最终验收 · Final official engine integration
+
+Official main `13170e3a0ab1d5620103354950f216e5d777d596`, with #587 merged on 2026-11-29; official vendor 355 files, GLB emitted source equals the engine build and includes the validated bulk-copy path. Same Fold7 high-quality entry route with the existing per-stage queue: previous official 52.195/34.025 ms independent GLB decoder tasks → 39.737/26.760 ms; >50 ms pre-HUD outer renderer-main tasks 1→0. Dispatch 16.285 ms (zero decoder samples); actual pointerup→HUD 374.704 ms, before-go control mark→HUD 1016.7 ms. One comparison each; no claim overall loading time improved. The 165.8 ms first-four-second maximum and other graphics-service/compositor/texture intervals remain; no single engine cause asserted. / #9 specific accessor case resolved; #10 independent graphics gap open.
+
+| Final physical device / 真机 | PC (Edge, RTX5090 Laptop) | Fold7 (Chrome158, Adreno830, official trace) |
+|---|---:|---:|
+| Resolution/quality | 1280×800 / high | 873×325 / high |
+| Later interval samples | 884 | 433 |
+| p95 / max ms | 4.3 / 4.4 | 16.7 / 16.7 |
+| >50 ms later intervals | 0 | 0 |
+| First-four-second virtual clock ratio | 0.8996 | 0.8826 (traced) |
+| Aggregate actual surface animation frames (expressive / response) | 269 / 1806 | 149 / 512 |
+| Normal route | pointer lock/recovery, pause, natural settlement | touches beyond stick, multi-contact, pause, natural settlement |
+
+The actual device screenshots confirm the separate character/ornament/no-overlapping-content presentation operates in match; the PC observed face-covering plate sample is now offset above the original center. This is not a complete human visual or every-skill study. Fold7 trace causes extra overhead; real public untraced route is separately checked. PC/Fold7 use actual physical hardware and browser-generated inputs. Phone lease restored.
+
+262/262 Node, 21/21 original headless acceptance including unchanged golden thresholds (title 0.00%, choose 0.73%, fight 0.44% diff), pointer/touch/error/retry/picture switching and strict project/check-showcase checks passed. No sim directory change. Current software SwiftShader quality F1 still fails, 241.6 ms p95/39 intervals; L1 1.6 s/2.7 MB, other measured automatic checks pass. Do not substitute simulated or CPU timings for hardware. Full campaign, all skill clips, physical gamepad, real speaker/auditory test and other browsers remain untested. / 原全身动作库未整体替换，未测范围如实保留。
+
+### 实战基础全身动画衔接 · In-match full-body locomotion transitions
+
+引擎仍为正式主干 `13170e3a`。本轮只改现有捕捉动作的普通移动至待机衔接，不调整技能、受击、判定、位置、数值或逻辑时钟。/ The official engine pin and simulation are unchanged. Only neutral captured locomotion-to-idle changes; the existing skill and reaction pose paths are not replaced.
+
+| 捕捉素材离线最大相邻骨骼角差 · Sampled maximum adjacent joint angle | 改前 · Before | 改后 · After |
+|---|---:|---:|
+| 停止首帧上身 · Upper body at first stop frame | 28.45° | 11.48° |
+| 停止首帧下身 · Lower body at first stop frame | 26.68° | 10.83° |
+| 过渡整段上身 · Upper body across stop | 28.45° | 21.78° |
+| 过渡整段下身 · Lower body across stop | 26.68° | 20.09° |
+
+五套捕捉素材、22 个骨骼；按不同步态及相位采样，停止衔接约保持原有落位时间，不新增动作文件。这些是离线姿态数值，不是真机用户感知评分。/ Five captured sets, 22 bones, multiple gaits and phases; settling duration is approximately retained, with no extra animation assets. These are pose-sample measurements, not a player-rated visual score.
+
+另一处次级步态权重渐入实验未纳入提交：完整候选附加指针回归连续三次超时，原发布包与停止衔接单独候选通过。未确定具体因果，不调整原测试或原有玩法来规避。/ A separate secondary gait weight experiment was withdrawn following three timeouts in the existing pointer acceptance of the combined candidate; the released bundle and isolated stop candidate passed. Causality is not established; the original acceptance is retained without weakening it.
+
+| 早期双改动候选，高画质本地真机 · Initial combined candidate only | PC Edge/RTX 5090 Laptop, 1280×800 | Fold7 Chrome/Adreno 830, 873×325 |
+|---|---:|---:|
+| 稳定段样本 · Later intervals | 864 | 344 |
+| p95 / max · ms | 4.3 / 6.1 | 16.7 / 16.7 |
+| >50 ms | 0 | 0 |
+| 开场四秒最大间隔 · First four seconds max | 12.5 ms | 82.8 ms |
+| 观察到的中立 / 移动 / 停止混合帧 · Aggregate neutral/moving/stop blend frames | 4028 / 1416 / 80 | 1157 / 347 / 0 |
+
+可选的 `presentation-profile=1` 计数器仅记录实际普通移动和停止混合的渲染帧；暂停期间计数不变。PC 键鼠与 Fold7 注入触点（有真实设备、非人工操作）均完成一局正常结算，0 控制台错误；手机越界及多点释放、暂停、继续正常，设备归还。Phone's original matched route did not exercise a stationary stop blend; do not interpret it as a complete animation acceptance. No full skill/reaction clip replacement is claimed. The browser's retained opening spike is not attributed to a particular engine subsystem by this sample.
+
+带诊断的停止衔接候选 PC 真机：891 个稳定段样本，p95 4.3 ms，max 8.3 ms，>50 ms 为 0；普通中立/移动/停止混合 3733/1413/58 帧，暂停时计数不变，正常结算，零控制台错误。/ Instrumented stop-only candidate on the same physical PC: 891 later intervals, p95 4.3 ms, max 8.3 ms, no >50 ms; aggregate 3733/1413/58 neutral/moving/stop frames, held while paused, natural settlement and no console error.
+
+带诊断候选单测 266/266；浏览器主验收 21/21、指针锁定、触屏多点、错误重试与画质切换通过；基准图未改（title 0.00%, choose 0.00%, fight 1.46% difference, original thresholds）。/ Instrumented candidate unit and original browser route tests passed with unchanged screenshot thresholds.
+
+带诊断候选 Fold7 专项（不同角色、起步后提前松手）：停止过渡观察值从 0 到 17 帧，实际画面运行；越界和多点释放正常。后续等待暂停界面超时，本专项只能作为动画采样和部分触屏证据，不能算完整一局通过；设备已归还。/ The instrumented phone stop-specific route observed 17 stop-blend frames and passed the joystick release checks but timed out waiting for the later pause screen. This is partial animation/input evidence only, not a complete round pass. The phone lease was restored.
+
+带诊断候选 Fold7 同路线完整复跑已通过：中立/移动/停止混合 938/303/28，越界、多点、暂停、恢复和结算通过，零控制台错误，设备归还。233 个后半段样本，p95 49.7 ms，max 82.9 ms，>50 ms 1；设备热状态 0→1，未证明因果。/ Instrumented phone matched route completes with 28 actual stop-blend frames and all functional checks, but the warmed device's later timing is worse (p95 49.7 ms, max 82.9 ms, one >50 ms). Thermal state increases 0→1. This result is not treated as a performance pass or a proven thermal cause.
+
+再测带诊断候选仍为 p95 49.7 ms（332 样本，max 49.8，热状态 0→0）。随后原发布包公开页/同源本地对照分别为 p95 33.3/33.2 ms、max 66.2/66.3 ms，各有 1 帧超过 50 ms。对齐共同逻辑时间段后差距仍存在；不认定设备发热或诊断代码为已证原因。故撤回仅用于验收的新增计数及其接线，最小发行候选仅保留普通停止插值函数、捕捉姿态回归测试、生成包和文档。
+
+| Fold7 同路线 · Matched Fold7 route | 已发布原包 / Original public | 原包本地 / Original local | 最小候选本地 / Minimal candidate local |
+|---|---:|---:|---:|
+| 后半段样本 / Later samples | 145 | 140 | 218 |
+| p95 / max ms | 33.3 / 66.2 | 33.2 / 66.3 | 33.3 / 66.3 |
+| >50 ms | 1 | 1 | 1 |
+| 玩家功能 / Functional route | 通过 / pass | 通过 / pass | 通过 / pass |
+
+最小候选 265/265 单测。手机真实画质 high、873×325，摇杆越界、多点释放、暂停恢复与正常结算通过；归还设备。对照未观察到明显新增降级，但绝对目标 33 ms 未严格达到，不以此前 16.7 ms 的不同样本为当前表现。/ The minimal candidate restores the measured matched-route cadence near its current controls, with one retained long interval. No statistical proof of cost attribution and no claim of an absolute 33 ms pass.
+
+最小候选 PC：Edge / RTX 5090 Laptop，高画质 1280×800；867 个后半段样本，p95 4.3 ms，max 4.5 ms，无 >50 ms，正常结算、指针锁定/恢复通过。/ Final minimal candidate on the physical PC: 867 later intervals, p95 4.3 ms, max 4.5 ms, no >50 ms, natural settlement and pointer-lock recovery.
+
+最小候选重新跑原浏览器主验收 21/21、指针锁定、触控、错误重试、画质切换，均通过；原基准图差异 0.00% / 0.00% / 1.46%，不修改基准。仓库严格检查、能力矩阵、重复段和展示站检查通过。/ All original browser and strict repository checks pass for the minimal candidate, with unchanged golden images.
+
+质量脚本的 SwiftShader F1 仍失败（129.2 ms p95/55 frames）；L1 1.6 s/2.7 MB。硬件样本另列，不把软件失败记作通过。/ Software F1 still fails; real-device timings are separate.

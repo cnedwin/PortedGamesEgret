@@ -1,0 +1,14 @@
+# Reports and pictures from tools/feel-test.mjs, and from FivePhases/tools/probe.mjs
+.feel/
+node_modules/
+**/test/baseline/diff/
+/*/.egret-restored.json
+
+# Keep local capture runs and recordings out of Git. Approved regression
+# baselines and the live showcase are separate, tracked directories.
+/*/test/result/
+/*/test/results/
+/*/test/recordings/
+/*/test/evidence/**/*.webm
+/*/test/evidence/**/*.mov
+/*/test/evidence/**/*.mp4

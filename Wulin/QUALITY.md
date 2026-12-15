@@ -1,0 +1,202 @@
+# 品质验收 · Quality — Wulin · 武林天下
+
+按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs Wulin` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
+
+Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Wulin`, which writes
+this file; items by hand or on a device are marked not run until someone runs them.
+
+## 测量环境 · Where it was measured
+
+- 日期 · Date: 2026-11-28
+- 浏览器 · Browser: 无头 Chromium 157.0.8103.6，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
+- 机器 · Machine: Windows 工作站 · Windows workstation, win32 x64, Node v26.7.0
+- 首屏一项的限速 · Start-up throttling: 下行 10 Mbps、上行 5 Mbps、往返 40 ms，CPU 降速 ×4 · down 10 Mbps, up 5 Mbps, 40 ms round trip, CPU slowed ×4
+- 帧时间是软件渲染下的数字，只说明无头环境里的情况，不代表真机 · Frame times are from software rendering and say nothing of real devices.
+
+## 结果 · Results
+
+| 编号 · Item | 标准 · Standard | 方式 · How | 结果 · Result | 测量 · Measured |
+|---|---|---|---|---|
+| T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
+| T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 5 controls, all at least 44×44 |
+| T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 4.3 ms over 961 frames |
+| F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
+| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 2.1 s to the first playable screen, 2.9 MB |
+| O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
+| I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
+| I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
+| I3 | 长英文不溢出 · Long English does not overflow | 自动 · automatic | 达标 · pass | no page text cut off at 390 px in English |
+| A1 | 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows | 自动 · automatic | 达标 · pass | Tab → "开创新局" (owned active descendant) |
+| A1m | 只用键盘走完主流程 · The whole game by keyboard alone | 人工 · by hand | 未运行 · not run |  |
+| A2 | 读屏读出主要按钮 · A screen reader names the main buttons | 自动 · automatic | 达标 · pass | 5 named controls, e.g. button "开创新局", button "载入存档", button "开启背景音乐" |
+| A3 | 尊重 prefers-reduced-motion · prefers-reduced-motion is honoured | 自动 · automatic | 达标 · pass | the code reads prefers-reduced-motion or offers a setting |
+| S1 | 存档损坏不崩溃 · A broken save does not crash | 自动 · automatic | 达标 · pass | unreadable text; started without an uncaught error (keys: wulin-language, wulin-slot-auto) |
+| S2 | 存档版本不匹配不崩溃 · A save of another version does not crash | 自动 · automatic | 达标 · pass | a save from a newer version; started without an uncaught error (keys: wulin-language, wulin-slot-auto) |
+| S3 | 存储不可用不崩溃 · Refused storage does not crash | 自动 · automatic | 达标 · pass | storage refused: started without an uncaught error |
+| S4 | 存档出问题时提示并可重开 · A save problem is told and a fresh start offered | 人工 · by hand | 未运行 · not run |  |
+| E1 | 无控制台错误 · No console errors | 自动 · automatic | 达标 · pass | 0 errors |
+| E2 | 资源失败有错误界面和重试 · A failed file shows an error and a retry | 自动 · automatic | 达标 · pass | 1 files refused; no uncaught error; offers to try again |
+| E3 | 切到后台再回来不出错 · Hidden and shown again without errors | 自动 · automatic | 达标 · pass | no errors; the game or the engine loop watches visibility |
+| E4 | 切回后声音和计时正常 · Sound and timers right after coming back | 真机 · device | 未运行 · not run |  |
+
+自动项不达标 · Automatic items failing: 无 · none。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
+
+## 人工与真机结果 · Manual and device results
+
+- 引擎 · Engine: `8424ff2afb0afdc103b06d51e3fd749f7a8fc379`，官方副本，无本地补丁。 · Official copy, no local patches.
+- Node v26.7.0: 旧版 80/80；升级迁移后 98/98（规则、场景、图形、动作、音频以及新增数据视图/存档/文字/手势）。10 年无界面推演、200 场各组平衡系列正常，规则与数据文件未改。 · 80/80 before, 98/98 after; ten-year simulation and 200-bout balance series run.
+- PC 浏览器流程：标题 → 序章 → 自选门派 → 传承 → 确认 → 手札 → 招募 → 建造单 → 弟子/差事 → 设置全开 → 江湖 → 战阵命令 → 纪事 → 存档及续读；已审核的标题、传承截图基线差异均为 0。 · PC browser acceptance covers the opening, guide, recruitment, construction, roster and job, unlocks, map, battle orders, annals and save/reload; both reviewed baselines have zero changed-pixel share.
+- 初次迁移时通用 A1 报告失败：它只看 DOM activeElement，而原生 Tab 焦点在画布内。单独实际 Tab/Enter 无程序设置焦点的路线从标题走至弟子页，成功且无页面错误。A2 读取五个具名标题控件。 · At the initial migration generic A1 failed because it measures DOM focus rather than native focus. A separate actual Tab/Enter-only route reached the disciples page without scripted focus or errors; A2 reports five named title controls.
+- 官方 `verify` 启动检查通过；资源失败提供重试，英文 URL 和原生标题选择可切换。S1/S2/S3 自动通过，原始文件格式留字节验证、损坏文件另存与拒绝写入单测。 · Official startup verification passes; retry on resource failure; the English URL and title choice work. S1–S3 pass and the native save adapter tests exact legacy bytes and corruption handling.
+
+### 实际 GPU/手机 · Physical GPU and phone
+
+PC: Windows, Chrome for Testing 157.0.8103.6, NVIDIA GeForce RTX 5090 Laptop GPU / D3D11. 1280×800, DPR 1, high quality. Fold7: SM-F966U1, Android 17, Chrome 157, Adreno 830, low quality. The isolated phone scene fixture reports 980×365 CSS px / DPR 2.625 (no viewport metadata in the isolated fixture); the full app reports its actual 411×813 / 873×325 CSS px. Protocol inputs on real devices, not human fingers or a viewport simulation.
+
+同种子 7，同场景 101 个 RAF 间隔（稳定态，毫秒 P95 / 最大）。行为、粒子与物理未改。 · Seed 7, same scene, 101 stable RAF intervals (milliseconds P95 / max). The isolated comparison has one native UI test control; it is not a claim about the full management screen.
+
+| 场景 · Scene | PC 旧 · before | PC 新 · after | Fold7 旧 · before | Fold7 新 · after |
+|---|---:|---:|---:|---:|
+| 山门 · Seat | 4.3 / 4.4 | 4.3 / 4.3 | 16.7 / 16.7 | 16.7 / 16.7 |
+| 江湖 · Realm | 4.3 / 4.3 | 4.3 / 8.4 | 16.7 / 16.7 | 16.7 / 16.7 |
+| 战阵 · Arena | 4.3 / 4.5 | 4.2 / 4.3 | 16.7 / 16.7 | 16.7 / 66.3 |
+
+渲染调用/三角形相同（PC 112/463786、293/2548788、81/108550；手机 106/466470、145/599734、73/98318）。手机隔离战斗残留单次 66.3 ms，本轮未能归因于具体 GPU/主线程阶段；不能断言长帧已消除。 · Same 3D draw and triangle counts. The isolated phone battle retained a 66.3 ms tail that was not decomposed into CPU/GPU stages.
+
+Fold7 真机路线：实际触控招募 10→11；建筑单、保存/续读 11 人、真实横竖转屏，经营场景单指平移和双指缩放，地图平移/缩放；出征少林攻华山 10 对 10，战术暂停、继续及 4× 到自然结果。修正战斗独立 HUD 后同一存档测试 14/14，P95/max 33.2/49.8 → 16.7/33.2 ms，战斗画面可用高度明显增加。手机此前的 58 ms 转屏样本和 66.3 ms 隔离场景仍保留。 · Actual phone interaction recruited the 11th disciple, opened construction, saved and loaded, rotated, dragged / pinched the seat and realm, and completed a 10v10 Shaolin–Huashan fight after tactical pause/resume and 4× speed. Compact HUD/marker follow-up passed 14/14, RAF P95/max 33.2/49.8 → 16.7/33.2 ms.
+
+PC 实际鼠标点击建筑、空地、拖视角、滚轮缩放、右拖平移 5/5；战场直接点敌人集火与取消 2/2。 · Real mouse scene picks/orbit/zoom passed 5/5; real battlefield focus and cancel passed 2/2.
+
+### 九屏检查 · Nine-screen check
+
+`node vendor/egret.mjs verify --screens --play test/screen-verify.mjs`：9 种规格 × 7 个真实路线检查点，63 张截图。路线完成；初次迁移的原始工具报告 36 errors / 25 warnings，作为历史基线保留。红色安全区截图逐组检查，原始报告的滚动面板裁切行（指南分页、门派列表、传承选项）及底层滚动内容分类见 ENGINE-NOTES #2。两种矮横屏的内容可以滚动，底部按钮固定，并在真实设备复测。 · All nine scripted routes complete, 63 screenshots. The initial migration verifier reported raw bounds (36 errors/25 warnings) for clipped rows; retained as the historical baseline. All nine screenshot groups were reviewed; short landscape controls and fixed footers were also exercised on the actual phone.
+
+| 规格 · Profile | 原始错误 · Errors | 原始警告 · Warnings |
+|---|---:|---:|
+| phone-small (375×667) | 2 | 0 |
+| phone-notch (393×852) | 2 | 0 |
+| phone-notch-wide (852×393) | 10 | 7 |
+| phone-tall (360×800) | 2 | 0 |
+| tablet (768×1024) | 2 | 0 |
+| tablet-wide (1024×768) | 2 | 0 |
+| foldable-cover-wide (873×325) | 12 | 18 |
+| foldable (884×1104) | 2 | 0 |
+| desktop (1920×1080) | 2 | 0 |
+
+### 未覆盖 · Not covered
+
+物理手柄、辅助技术真实读屏、手机中文输入法选词、Safari/Firefox/微信、全 WebGPU 实战、扬声器独立实听、完整多年战役以及其他硬件的长尾。Fold7 不是中端性能目标机。 · Physical pad, assistive speech, native IME candidate selection, Safari/Firefox/WeChat, full WebGPU play, speaker listening, complete multi-year play and other hardware tails. Fold7 is not a mid-range target device.
+
+- 新建自定义门派、原生文本输入框中插入并提交中文（浏览器键盘文本插入，不是物理输入法选词）、F8 连按、修改器数字编辑及原生确认还原、旧格式存档：浏览器 5/5 通过（含损坏槽位另存）。 · Custom founding, engine-managed text-field commit by browser text insertion (not native IME composition), F8 double press, number edit / confirmed revert and original save bytes: 5/5 browser checks pass, including preservation of a corrupt slot. Reproduce: `node test/custom-editor.mjs` and `node test/keyboard.mjs`.
+
+### #552 正式合入后的回归 · Regression after engine #552
+
+- 引擎 · Engine: `39560b3ef608e4dda68c8461f435c279d1eba3d2`（#552 已通过 M0 / merge-ready 后合入 main，含 #549、#551、#553），由官方复制工具生成 337 个文件。 · Official main after #552 passed M0 / merge-ready, 337 files generated, no vendor patch.
+- 自动验证 · Automated: Node 101/101；浏览器主流程及已核对截图基线全部通过（title/legacy 差异 0）；两次独立纯键盘七步均通过，零错误；自建门派/修改器/损坏档 5/5；十年推演和 200 场各组平衡均正常。 · All 101 Node cases, full browser acceptance with unchanged reviewed goldens, two independent seven-step keyboard routes, 5/5 editor/save cases, ten-year simulation and balance series pass.
+- 原始固定等待的键盘测试偶发在慢速软件渲染场景初始化时采样不到手札焦点；诊断确认实际原生焦点有效。测试改为等待真实 ARIA/语义回执及路线状态，仍只发送真实 Tab/Enter。 · The initial fixed-delay keyboard test missed the guide focus during slower software rendering; diagnostics confirmed valid native focus. The test now waits for actual ARIA/semantic receipts and route state, using real keyboard input only.
+- 正式九屏 · Official nine screens: 9/9, 63/63 fresh checkpoints, 0 errors, 0 warnings. 原报告为 36 errors / 25 warnings，作为历史比较保留。逐组目视复核刘海区、窄横屏滚动、固定操作区及通知。 · The previous raw findings are retained above as history; all final screenshot groups were reviewed. [前后对比 / Before and after](docs/short-landscape-ui-followup.jpg).
+- 通用质量 · Common quality: all automated items pass, A1 valid owned active descendant, F1 4.2 ms p95 (960 software frames), L1 1.1 s / 2.9 MB. This is headless software, not GPU performance.
+- PC 真机 · PC device: Windows Chrome 157.0.8103.6, NVIDIA RTX 5090 Laptop GPU / D3D11, 1280×800 high. 13/13 checks, 0 console errors/warnings. Actual Tab/Shift+Tab/Enter, hall and free plot, scene gestures, realm pan/zoom, 10v10 pause, focus/cancel/resume; notice readability verified.
+- Fold7 真机 · Fold7 device: SM-F966U1 Android 17 Chrome 157, Adreno 830, low quality, 411×813 → 873×325 CSS, DPR2.625. 43/43 checks, 0 runtime exceptions. Fresh private test origin: opening, recruitment 10→11, manual save/reload, actual rotation keeps the same world and native game; drag/pinch; Shaolin vs Huashan 10v10 tactical pause and resume, natural defeat using available 4× time, not fast resolve. Device/lease restored.
+
+| 场景 · Scene | PC RAF p95 / max (ms) | Fold7 RAF p95 / max (ms) |
+|---|---:|---:|
+| 山门 · Seat | 4.3 / 4.3 (120) | 16.7 / 16.7 (101) |
+| 江湖 · Realm | 8.5 / 12.5 (120) | 16.7 / 16.7 (101) |
+| 战阵 · Arena | 4.3 / 4.3 (120) | 16.7 / 33.1 (101) |
+| 手机转屏山门 · Rotated phone seat | — | 16.7 / 41.5 (101) |
+
+数字是短时稳态、实际浏览器 RAF 间隔，不是 GPU 执行时长、整场最大帧或每台硬件都达标的证明；保留之前的 66.3 ms 隔离战斗样本。 · Short steady-state RAF intervals on physical hardware, not GPU execution timing, full-fight maxima, or proof for other devices; the earlier 66.3 ms isolated sample remains in the record.
+
+另外：桌面单次截图里有飞鸟短暂过近镜头的视觉现象，其他规格与真机未复现；不能确认引擎回归，作为后续美术品质观察。 · A single desktop checkpoint caught a bird near the camera; other screenshots/device runs did not reproduce it. Not attributed to an engine regression.
+
+仍未覆盖完整人手触屏长期战役、实体手柄、读屏软件、原生输入法选词、Safari/Firefox/微信、手机高画质及音箱实听。 · Full human-touch campaign, physical pad, assistive reader, native IME candidate selection, Safari/Firefox/WeChat, high phone quality and speaker listening remain untested.
+
+### #557 正式合入及体验改进 · Engine #557 and experience follow-up
+
+- 引擎 · Engine: `dfd8cc6205ed61f368f4c7408cee6473e042d973`，#557 在全部 Windows/Linux/macOS 和 M0 门禁通过后合入 main；337 个文件由官方工具生成。游戏规则与数值目录未改，保留原存档格式。 · Main after engine #557 passed all required checks; 337 files generated by the official tool. Rules, balance data and save format unchanged.
+- 原生能力 · Native capabilities: 96-entry / 96-pending paragraph cache with bounded bytes; one browser mixer (music/effects/voice/ambience), native form edits and selection, browser file exchange, styled safe-area foreground notices. 系统语音由平台直接播放，不声称进入 WebAudio。 · System speech remains outside WebAudio; see ENGINE-NOTES.
+- 界面 · UI: 深墨、暖纸、金边、朱印统一标题、案卷、弹出单与底部命令栏；浅底深字、正文富文本二倍密度，按钮和重点字号/字重区别。首档固定显示七项导航；山门待办数字进入招贤，江湖可观览而不解锁事务，战阵说明开战条件。 · Cohesive ink, paper, gold and seal treatment; high-contrast body text and 2× paragraph density. All seven tabs visible; the seat's count opens recruitment, realm browse is read-only, battle shows the existing gate. [同机位前后图 / Real before-and-after views](docs/native-quality-comparison.jpg)（左旧右新；上标题、下山门 / before left, after right; title above, seat below）。
+- 载入 · Loading: 3D 可用时先显示非交互原生准备层，首个 `outcome: rendered` 后撤掉；只有真正失败才显示画卷后备。实际 PC 人为延迟模块 900ms 时手札仍可读，返回山门取消未挂接江湖，请求重入复用同一世界；读档重建新世界，7/7 检查通过，零错误（引擎候选历史证据）。 · Native preparation remains until the first accepted 3D frame. Controlled 900ms module delay, modal retention, cancellation, re-entry and new-world load: seven browser checks, zero errors on the candidate.
+- 性能 · Performance: 同一台 RTX 5090 / Chrome 157，高画质 1280×800，同种子首次进入江湖，实际浏览器最大 RAF 间隔 1295.8 ms → 95.8 ms（下降 92.6%），P95 8.4 ms 不变。三档地形 position/normal/color/index SHA-256 完全一致；独立 Node 高档同步构造 1230.3 → 267.8 ms；实际异步装配 wall 546.4 ms，不再单次阻塞输入。着色预热约 325 ms，首次提交仍有约 96–101 ms 峰值；不能把全部耗时归因引擎。4× 普通经营最后采样 P95/max 8.4/37.5 ms，16× 8.4/41.6 ms；首次打开弟子和人物单仍分别有约 62.5/50.1 ms 峰值。 · Same physical GPU before/after candidate profiling. Geometry buffers byte-identical across all three qualities. Remaining first submission and first-open UI tails are documented, not claimed eliminated.
+- PC 最终版 · Final PC: Chrome 157.0.8103.6, Windows RTX 5090 Laptop GPU / D3D11, high quality, 1280×800. 15/15 checks, 0 errors. Actual Tab/Shift+Tab/Enter; hall/free plot ray picks; drag, wheel; new red count, early realm and battle-lock entry; 10v10 actual enemy pick, focus/cancel, pause/resume. 首两轮右拖不平移；改用引擎 native routed contact observer 后，镜头目标 [0,1,-2] → [-4.0012,1,-5.7143]，保留主要手势。PC 本轮未自然打到结算；Fold7 结算已验证。 · Both initial right-drag attempts failed; the native contact observer restored it. PC route ended after battle resume, not natural settlement.
+- Fold7 最终版 · Final Fold7: SM-F966U1, Android Chrome, 411×813 → 873×325 CSS at DPR2.625, low quality. Two runs of 48/48 checks, 0 runtime errors (including after the right-drag fix). Actual native touches: first-day badge/recruit (10 → 11), read-only world, locked battle explanation, build, camera drag/pinch, manual save/load, actual rotation retaining the same world/overlay, 10v10 paused/resumed and natural settlement at player-selectable 4×. Device lease, orientation, stay-awake and connections restored. · 两次真机路线均正常结算；没有改血量、门派数值或使用速决；为覆盖战斗使用游戏内正常“开放全部功能”设置。实际设备自动化触点，不是人手或模拟手机尺寸。
+
+| 场景 · Scene | PC RTX 5090 RAF p95 / max (ms) | Fold7 RAF p95 / max (ms) |
+|---|---:|---:|
+| 山门 · Seat | 4.3 / 4.3 (120) | 16.7 / 16.7 (101) |
+| 江湖 · Realm | 8.5 / 12.6 (120) | 16.7 / 33.2 (101) |
+| 战阵 · Arena | 9.7 / 9.8 (120) | 16.7 / 33.2 (101) |
+| 手机转屏山门 · Rotated seat | — | 16.7 / 24.7 (101) |
+
+短时稳态 RAF 间隔并非 GPU 执行时长或整场最大值；Fold7 是高端机而非中端性能目标。 · These are short stable browser intervals, not GPU execution time or full-game maxima. Fold7 is not a mid-range target device.
+- 规则 · Rules: Node 119/119, ten-year seed-7 simulation and 200-fight-per-line balance report actually run. `src/core` and `src/data` unchanged.
+- 未覆盖 · Not covered: human touch or multi-year play, physical gamepad, independent speaker listening, real screen reader and native IME candidate selection, Safari/Firefox/WeChat, full WebGPU battle, other GPUs and phone high-quality thermal performance.
+
+- 正式浏览器 · Browser checks: startup verify passed (earlier formal UI candidate, 0 console/engine warnings); nine profiles × 7 route checkpoints, 63/63, 0 errors/warnings; 72 screenshots including final views reviewed, no important elements in the notch/gesture band. Title and legacy goldens were reviewed against the previous images before intentional update (channel delta shares 2.8918% and 9.6253%). Regular acceptance after the reviewed update had zero changed-pixel share on both. Keyboard-only 10/10, custom editor/save 5/5, native selection/file exchange 4/4.
+- 资源失败修复 · Asset recovery: quality initially failed E2 with a refused seal plus manifest and an obscured retry. Essential manifest/title textures now finish through the native loading API before mounting the title. Four separate startup refusals recover via native retry; a later refused scene image that actually stops the engine recovers via an emergency reload link. Five real browser fault/retry cases pass, including a touch retry. See ENGINE-NOTES #8 and test/asset-retry.mjs.
+- 最终通用质量 · Final common quality: all automatic items pass, F1 software p95 4.3 ms / 961 frames, L1 2.1 s / 2.9 MB under specified throttling, E2 actual retry available. L1 before controlled title preloading was 1.0 s; now measured readiness includes essential displayed assets. No delay was moved to the new-game button, and the 3-second threshold is maintained. 不将软件渲染和多屏模拟当成真机。 · No software viewport is counted as a device.
+
+- 故障修复后的最终正常截图回归仍沿用已审阅基准：标题差异 0.1383%（低于 2% 容限），传承 0；主流程全部通过，未再次替换基准。 · Final normal acceptance after recovery changes kept both reviewed goldens; title 0.1383% changed-pixel share, legacy zero, both below the threshold. No subsequent baseline rewrite.
+
+## 江湖首次进入专项 · Cold realm entry follow-up
+
+- 正式引擎 · Official engine: `8a88cf84e171bc753e0b9491aaf8216834f57ba9` ([engine #563](https://github.com/cnedwin/Egret_rebuild/pull/563)); generated by vendor-game; no local patch. Engine CI complete (M0 merge-ready and four Windows test shards), local full boundary/docs 309/309. Game Node 127/127. Rules, data and save schema unchanged.
+- PC 设备 · Physical GPU desktop: Windows Chrome 157, RTX 5090 Laptop, D3D11, high quality, 1280×800. Fold7 真机 · Physical Fold7: Android Chrome, Adreno 830, low, 873×325 CSS/DPR 2.625 (starts at 411×813 portrait for full route). Timing from real browser input to accepted 3D image, no screenshots during measurement. Device/controller accesses authorized loopback; not a public-origin phone measurement.
+
+| 同路线 · Matched route | Old official dfd8cc6 | New official 8a88cf84 |
+|---|---:|---:|
+| PC high cold RAF max (ms) | 116.7 / 104.0 / 112.6 | 41.6 / 45.8 |
+| PC high click → accepted 3D (ms) | 1110.7 / 1043.4 / 1080.1 | 903.5 / 952.9 |
+| PC high warm realm max (ms) | 41.6 / 33.2 / 41.7 | 16.7 / 20.7 |
+| Fold7 low cold full-window max RAF (ms) | 66.3 / 66.4 | 35.0 |
+| Fold7 low tap → accepted 3D (ms) | 714.4 / 795.2 | 640.5 |
+| Fold7 low steady p95 / max (ms) | 16.7 / 16.7 | 16.7 / 16.7 |
+| Fold7 low geometry upload calls / MB | 765 / 12.351 | 615 / 10.037 |
+
+- PC 正式玩法15/15、零错误/警告：真实 Tab/Enter、建筑和空地射线选择、左右拖动/滚轮、招贤、地图只读及锁定说明、10v10 点选集火/清除/暂停/恢复；并未在本轮 PC 路线打至自然结算。原脚本误把第一次 Tab 进入画布当作应已具有子焦点，实际第二次 Tab 选择原生按钮；按真实按键路径通过，无产品改动。 · Desktop actual input passed; battle sampled through resume, not settlement or save in this route.
+- Fold7 正式冷地图12/12及完整48/48，零运行错误。实际触屏、招募10→11、存档实际读取、411×813→873×325转屏同一游戏对象、地图拖/捏、10v10暂停恢复并用游戏内4×自然结算（失利、4名战殁）；未改数值或速决。五组101帧稳态样本p95均16.7ms，战斗max33.2ms。引导/结算截图亲看，设备租约、旋转、连接与原标签完整恢复。 · Actual device controller sends real browser touches, not human hands or a simulated phone; full normal battle settlement and saved roster verified.
+- 冷进入根因及同引擎 A/B：见 [realm-entry-performance.md](docs/realm-entry-performance.md)。PC 首绘不再集中上传数十 MB，已有 shader 预备，不去掉必要渲染验证；Fold7 不强开负收益几何预备，静态建筑池及江湖专属4ms文字预算共同改善入场。此前全局文字预算在手札短暂缺字，范围化恢复110.3/112.5ms关键字就绪，无改黄金。 · Keep scoped text planning and conservative high-only geometry prep; no hidden draw or disabled validation.
+- 限制 · Limits: PC second official run still recorded one 55.2ms LoAF (tick 48.4ms, blocking 0) although no ≥50ms sampled RAF; scoped Fold7 candidate recorded LoAF 54.4/58.1ms, official cold sample none. The first desktop shared 2D WebGL2 error query can still wait for outstanding GPU work. Short samples do not prove universal performance. No new physical tests of controller, independent audio/listening, native IME or screen reader, WebGPU, other phones, Safari/Firefox/WeChat. Existing short English headers can clip on the narrowest landscape.
+
+- 正式浏览器 · Official browser: normal acceptance 17/17 (original title golden diff 0.13828125%, legacy 0), real asset refusal/retry 5/5. Nine profiles × seven checkpoints 63/63, 0 findings and engine warnings; 72 screenshots including the shortest landscape (873×325), guide and menus readable. No goldens modified. Default blind-input verify passed startup/render/audio/network/error checks (7/8) but did not happen to activate the static title; the explicit single-screen --play route itself passed 7/7 checkpoints (startup 2.024s, no warnings/errors), but the CLI still separately includes the blind probe and exits 1. Nine-screen explicit route exited 0 and actual keyboard/touch passed. 不为盲探修改游戏。
+
+- 通用质量 · Common quality: all 16/16 automatic criteria passed using the final official pin; F1 software Chromium p95 4.3 ms/962 frames, L1 2.1 s/2.9 MB (simulated 10/5 Mbps, 40ms RTT, CPU×4), E2 actual retry, A1 actual Tab finds native title control. The tool did not run T1/F2/I2/A1m/S4/E4; physical route results above remain distinct. Wulin strict standard, generated capability/duplication and showcase checks pass (24 cases, 72 images); legacy missing acceptance/baseline entries in JY, MechanismCity, TeaHorseRoad untouched.
+
+## 江湖同帧提交顺序专项 · Same-frame realm submission follow-up
+
+- 方法及根因 · Method and cause: [realm-frame-pacing.md](docs/realm-frame-pacing.md). Physical RTX 5090 Laptop Chrome 157 D3D11 seed7/day0/high/1280×800; actual Fold7 Chrome/Adreno 830 low and explicit high. Cold fresh process, input to first accepted 3D, further ~2 seconds of RAF; traces separate from light throughput. 35–38ms actual synchronous 2D error query GPU wait after independent 3D submission, not shader linking, geometry CPU or independent compositor.
+
+| PC high actual | Full-window RAF max (ms) | Click→accepted (ms) | entry LoAF |
+|---|---|---|---|
+| Previous 8a88cf84 | 41.7/58.5/50.0/62.5 | 934.5–1013.2 | 3/4 |
+| Latest 4eeb7bcd | 54.1/50.0/50.0/58.3 | 914.9–1020.8 | 4/4 |
+| Formal c478157a | 33.1/33.3/33.3 | 725.4/709.5/732.7 | 0/3 |
+| Final scoped candidate c478157a | 29.1/33.5 | 726.4/708.0 | 0/2 |
+
+- 桌面策略 · Desktop policy: require primary fine+hover pointer and maxTouchPoints=0, Play high WebGL2 realm; no change to simulation clock, assets, rules or quality. Native same-frame afterFrame and deferRender/drawPending; no removed checks. Actual RTX scope true; 15/15 full actual keyboard/mouse incl battle through resume, 4/4 actual deferred draw, no direct or refused; no PC natural settlement in this route. Actual browser cancel/return/context restoration4/4 for formal candidate.
+- 手机反例 · Mobile counterexample: high 2×2 original/reordered both 12/12, 500ms tails66.6/66.5→83.1/116.1ms despite lower entry peak; prohibit reorder on touch hardware (not reduce chosen quality). Actual final scoped high media=false, maxTouchPoints5, 201 calls to stage.drawPending but 0 accepted, original immediate draw remains; one scoped high tail52.1ms, full max132.5ms. High-preset cold shader inquiry/jitter remain. Default low full48/48 including actual rotate, gestures, save/reload, recruit and 10v10 natural settlement at built-in4×, all static-preset P95 16.6–16.7ms, sample battle max16.7, rotated max49.7, zero errors.
+- 自动检查 · Candidate automatic checks: Node128/128, original 17-step acceptance, golden title0.13828125%/legacy0 (never changed), nine-screen63/63,72 images reviewed, auto quality16/16 (software F1 p95 4.2ms/962, throttled L1 2.2s/2.8MB). These software measurements are not physical game performance. Wulin strict standard passed; current shared report issues from other games untouched.
+- 限制 · Limits: next-frame waits still ~25–33ms on measured desktop; completion poll's required getError still ~12.7ms. This is not removal of GPU work or proof of no future long frame. No independent gamepad/audio/IME/screen reader/other browser or GPU coverage in this batch. Fold7 hardware controller uses authorized loopback; public origin is verified separately by PC.
+
+- 正式引擎 · Official merged pin: `a0fb4e6c40a93156acd49f78ebf622375193a92c` ([#567](https://github.com/cnedwin/Egret_rebuild/pull/567)), complete protected CI passed. Exact tested candidate code/critical runtime hashes match. Final desktop 2/2 cold full max29.2/33.3ms, ready690.5/741.6ms, p95 8.4, warm max12.5/16.6, no LoAF/≥50ms or errors. Final physical Fold7 low cold12/12, max33.3ms, ready508.4ms, stable p95/max16.7, no LoAF; 233 realm pending checks accepted0, original immediate rendering retained. Device restored, actual screenshots and gestures passed. Full gameplay acceptance is from the identical scoped candidate above.
+
+- 正式自动回归 · Final official: Node128/128; original browser accept17/17 (title golden0.13828125%, legacy0 unchanged), asset refusal/retry5/5 incl native and existing documented late-image recovery. Candidate nine-screen/quality data above come from the same official engine source tree; exact runtime hashes and scope-specific actual device checks cover the final pin. No screenshot baseline updated.
+
+## Fold7 高画质着色程序诊断与正文清晰度 · High-preset program diagnosis and paragraph clarity
+
+- 正式引擎不变 · Official pin unchanged: `a0fb4e6c40a93156acd49f78ebf622375193a92c`. No vendor patch or new engine PR. Actual matched high Fold7 cold/warm4 pairs (72/72); no KHR parallel extension, eight links and 16 query calls in each detail cold, max LINK_STATUS8.1/9.0ms, query sums9.1/9.8ms; historical84.2ms not reproduced. Actual first 3D CPU14.0ms, then necessary UI2D getError53.3/67.3ms after enqueue. Warm no program link/query or LoAF. Full report [fold7-high-program-preparation.md](docs/fold7-high-program-preparation.md).
+- 两项实际资源对照 · Two isolated actual device experiments: no-prewarm18/18 concentrates uploads into first CPU36.7ms, sync53.4ms, full max116; nonblocking fence18/18 completes9.9ms before first draw, still sync51.4ms and warm LoAF51.2ms. Neither proved stable benefit; not shipped. 108/108 diagnostic checks total, actual photos/quality same. Keep game shader/geometry/order/existing validation and high-preset settings. Do not claim recurring mobile high first-frame sync fixed.
+- 正文清晰度 · Paragraph clarity: real desktop modal four-way screenshot A/B confirmed matching backing density with original nearest sharpest; fixed density2→actual1.5, ratio1.333→1.000 and three bitmaps541424→315484B (~42% reduction). Stable observed backing/frame × uiScale, cap2 unchanged; actual window switches1280×800→1100×700→390×844→1280×800 maintain same modal and layout. [Before/after / comparison](docs/paragraph-clarity.md). No global filter or fake bold. Paragraph weight remains documented engine limit #12.
+- 真机 UI 与玩法 · Physical device: Fold7 low48/48: actual rotation, map/seat gesture, recruitment, save/read, normal 10v10 4× natural settlement, 5×101-frame samples p95 all16.7ms; battle max33.1. Locked modal same DPR/size pixel exact with previous version (both cap2). High after fix18/18 cold max116.0ms, tail66.5ms, warm max33.1 no≥50/LoAF. Actual phone lease/device settings restored.
+- 当前同环境 A/B · Same-environment typography control (old two UI source files from published Git, same runtime/assets): actual Fold7 high old→new cold ready2377.2→2455.8ms, scene assembly2048.5→2123.1, whole max131.9→116.0, tail500ms66.5→66.5, steady16.7 both; UI image pages/regions/bytes exact same, draw/tri equal. Warm60→70.2ms, max16.7→33.1, no≥50 or LoAF. Actual RTX old→new cold ready1076.9→1034.3, assembly543.6→526.8, prepare442.6→422.6, p95 12.6→12.5, max50→54, LoAF51.3→51.2 same source; two additional new PC runs max37.5/41.6, p95 12.5, no LoAF. Actual pointer drag passed; no error. Small samples cannot prove equivalence or statistical speedup, but no new or shifted long task demonstrated. Current machine slower than earlier batches; use paired evidence not cross-time attribution.
+- 自动回归 · Automated: Node130/130, original accept17/17; unchanged title golden delta0.13828125%, legacy0.3400390625% after intended paragraph improvement within original threshold. No golden update. Do not equate software quality with physical GPU timing. No new independent controller, speaker/audio, IME, screen reader, Safari/Firefox/WeChat, full WebGPU or unrelated device coverage; phone uses authorized local bytes, public PC separately.
+
+- 最终九屏及质量 · Final native UI regression: explicit nine profiles × seven checkpoints63/63, zero findings/engine warnings, 72 screenshots; common automatic16/16, software F1 p95 4.2ms/961, throttled L1 2.3s/2.8MB, E2 actual retry and A1 Tab. Wulin strict standard, generated ledger/duplication/capability matrix and 24-case/72-WebP showcase pass. Global JY/MechanismCity/TeaHorseRoad preexisting missing acceptance/baselines untouched.
+
+## WebKit 手机兼容回归 · Mobile WebKit compatibility (2026-11-28)
+
+- Windows Playwright WebKit 26.6、iPhone 15 Pro 配置（393×659 CSS px）。公开旧版标题/序章部分绘制文字缺失；更新正式引擎副本后标题逻辑已经就绪，但可见画面仍停留在加载 0/1。实测引擎帧已接收（4 页、11 区域、6,887,856 B、拒绝帧 0；文字任务待处理 0）。独立调用一次 `game.invalidate()` 后完整标题立即出现。 · The accepted scene update did not reach the visible initial frame; no texture-budget refusal or pending text job was present.
+- 新打开的页面/弹层挂载后 250 ms 仅安排一次原生重绘。候选首屏和点击「开创新局」后的完整序章画面均实拍正确，JS、控制台、HTTP 错误均 0；Node 128/128 通过；无持续强制绘制。 · One bounded presentation retry fixes both static screens without a continuous render loop.
+- 未测试实体 iPhone、完整经营流程或真实手机 GPU 性能。 · This is a Windows WebKit compatibility sample, not physical iOS acceptance.

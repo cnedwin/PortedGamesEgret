@@ -1,0 +1,120 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import '../vendor/node-register.mjs';
+const {Geometry3D, Mesh3D, InstancedMesh3D, createBoxGeometry3D, mat4Identity}=await import('@egret/engine/world3d');
+const {farEnough,readIndexPack,installStationDetail}=await import('../src/station-detail.mjs');
+const {stationLayoutHash}=await import('../src/asset-models.mjs');
+
+const identity=()=>mat4Identity(new Float32Array(16));
+test('the closest visible instance, screen scale and camera zoom determine distant detail',()=>{
+  const matrix=identity();matrix[14]=-22;
+  const both=new Float32Array(32);both.set(matrix);both.set(identity(),16);
+  const sphere=[0,0,0,1], view=identity();
+  assert.equal(farEnough(both,1,sphere,view,15),true);
+  assert.equal(farEnough(both,2,sphere,view,15),false);
+  assert.equal(farEnough(both,1,sphere,view,25),false);
+  both[0]=2;assert.equal(farEnough(both,1,sphere,view,15),false);
+  both[0]=1;view[14]=7;assert.equal(farEnough(both,1,sphere,view,15),false);
+});
+test('the shipping pack contains only smaller triangle streams and rejects damaged metadata',async()=>{
+  const bytes=await readFile(new URL('../assets/station.lod',import.meta.url));
+  const rows=readIndexPack(bytes);
+  assert.ok(rows.length>=12);
+  for(const row of rows){
+    assert.ok(row.count<row.original);
+    assert.ok(row.error>0&&row.error<1);
+    assert.equal(row.count%3,0);
+    const indices=row.decode();
+    assert.equal(indices.length,row.count);
+    assert.ok(indices.every(i=>i<row.vertices));
+  }
+  assert.throws(()=>readIndexPack(bytes.subarray(0,bytes.length-1)));
+  assert.throws(()=>readIndexPack(new Uint8Array(16)));
+});
+test('shared attributes, independent cameras, conservative fallback and scope disposal',()=>{
+  const geometry=createBoxGeometry3D(1,1,1),mesh=new InstancedMesh3D(geometry,new Mesh3D().material,1);
+  geometry.clearGroups();
+  mesh.name='crate';const base=identity();base[14]=-100;mesh.setMatrixAt(0,base);
+  const camera={projectionKind:'perspective',viewMatrix:identity(),projectionMatrix:identity()};
+  const row={names:['crate'],vertices:geometry.vertexCount,original:geometry.drawCount,hash:stationLayoutHash(geometry),error:.02,decode:()=>new Uint16Array([0,1,2])};
+  const camera2={...camera,viewMatrix:identity()};camera2.viewMatrix[14]=99;
+  let calls=0;
+  const previous=mesh.beforeRender=()=>{calls++};
+  const missed=installStationDetail([mesh],[{...row,hash:row.hash^1}],{height:600});
+  assert.equal(missed.matched,0);missed.dispose();
+  const detail=installStationDetail([mesh],[row],{height:600});
+  assert.equal(detail.matched,1);mesh.beforeRender(camera);
+  const reduced=mesh.geometry;
+  assert.ok(reduced instanceof Geometry3D);
+  assert.equal(reduced.drawCount,3);
+  assert.equal(reduced.getAttribute('position'),geometry.getAttribute('position'));
+  mesh.beforeRender(camera2);assert.equal(mesh.geometry,geometry);
+  mesh.beforeRender(camera);assert.equal(mesh.geometry,reduced);assert.equal(calls,3);
+  detail.dispose();assert.equal(mesh.beforeRender,previous);assert.equal(mesh.geometry,geometry);
+  assert.ok(reduced.isDisposed&&!geometry.isDisposed);
+});
+
+test('mixed camera distances split a visible batch without touching its depth proxies or neighbours',async()=>{
+  const {Scene3D,RenderList3D,createPerspectiveCamera3D}=await import('@egret/engine/world3d');
+  const {cullStationBatches}=await import('../src/static-batches.mjs');
+  const {addModelShadow}=await import('../src/model-shadows.mjs');
+  const scene=new Scene3D(),list=new RenderList3D();
+  const geometry=createBoxGeometry3D(1,1,1),mesh=new InstancedMesh3D(geometry,new Mesh3D().material,4);
+  geometry.clearGroups();mesh.name='crate';
+  [-2,-15,-40,20].forEach((z,i)=>mesh.setTransformAt(i,[0,0,z]));
+  const original=mesh.instanceMatrices.slice(),proxy=addModelShadow(mesh);
+  scene.addChild(mesh);
+  const batches=cullStationBatches(scene.children,[]);
+  const row={names:['crate'],vertices:geometry.vertexCount,original:geometry.drawCount,hash:stationLayoutHash(geometry),error:.025,decode:()=>new Uint16Array([0,1,2])};
+  const detail=installStationDetail(batches,[row],{height:600});
+  const camera=createPerspectiveCamera3D({aspect:1,fov:90,near:.1,far:150});
+  list.build(scene,camera);
+  const child=mesh.children.find(x=>x!==proxy);
+  const check=(near,far)=>{
+    assert.deepEqual(list.shadowCasters,[proxy]);
+    assert.deepEqual(proxy.instanceMatrices,original);
+    assert.equal(proxy.count,4);
+    assert.equal(list.opaque.length,Number(near.length>0)+Number(far.length>0));
+    const depth=node=>Array.from({length:node.count},(_,i)=>node.instanceMatrices[i*16+14]);
+    assert.deepEqual(depth(mesh),near);assert.deepEqual(depth(child),far);
+    assert.equal(mesh.geometry,geometry);
+    assert.equal(child.geometry.drawCount,3);
+    assert.equal(child.material,mesh.material);
+    assert.equal(child.castShadow,false);
+  };
+  check([-2],[-15,-40]);
+  const versions=[mesh.instanceVersion,child.instanceVersion];
+  list.build(scene,camera);assert.deepEqual(versions,[mesh.instanceVersion,child.instanceVersion]);
+  const zoom=createPerspectiveCamera3D({aspect:1,fov:22,near:.1,far:150});
+  list.build(scene,zoom);check([-2,-15,-40],[]);
+  camera.setPosition(0,0,26);list.build(scene,camera);check([20],[-2,-15,-40]);
+  camera.setPosition(0,0,0);list.build(scene,camera);check([-2],[-15,-40]);
+  camera.setRotation(0,Math.PI,0);list.build(scene,camera);check([],[20]);
+  camera.setPosition(200,0,0);list.build(scene,camera);check([],[]);
+  detail.dispose();assert.deepEqual(mesh.children,[proxy]);
+  camera.setPosition(0,0,0).setRotation(0,0,0);list.build(scene,camera);assert.equal(mesh.count,3);
+});
+
+test('unbatched props use world transforms and restart without keeping old handles',()=>{
+  const geometry=createBoxGeometry3D(1,1,1);geometry.clearGroups();
+  const first=new Mesh3D(geometry),second=new Mesh3D(geometry);
+  first.castShadow=second.castShadow=false;
+  const camera={projectionKind:'perspective',viewMatrix:identity(),projectionMatrix:identity()};
+  const row={names:['supply-crate'],vertices:geometry.vertexCount,original:geometry.drawCount,hash:stationLayoutHash(geometry),error:.02,decode:()=>new Uint16Array([0,1,2])};
+  const objects={terminals:[],crates:[first]};
+  const detail=installStationDetail([], [row], {height:600}, objects);
+  assert.equal(detail.objectCount,1);
+  first.setPosition(0,0,-22);first.updateWorldMatrix();first.beforeRender(camera);
+  const far=first.geometry;assert.equal(far.drawCount,3);
+  first.setPosition(0,0,-2);first.updateWorldMatrix();first.beforeRender(camera);
+  assert.equal(first.geometry,geometry);
+  first.setPosition(0,0,-22);first.updateWorldMatrix();first.beforeRender(camera);
+  objects.crates=[second];objects.refresh();
+  assert.equal(first.geometry,geometry);assert.equal(first.beforeRender,undefined);
+  second.setPosition(0,0,-22);second.updateWorldMatrix();second.beforeRender(camera);
+  assert.equal(second.geometry,far);
+  detail.dispose();assert.equal(objects.refresh,undefined);
+  assert.equal(second.geometry,geometry);assert.equal(second.beforeRender,undefined);
+  assert.ok(far.isDisposed&&!geometry.isDisposed);
+});

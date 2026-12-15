@@ -1,0 +1,17 @@
+/* The engine fills the window using its native screen plan. Only the still table is painted in a page canvas. */
+:root {
+  --paper: #f8ecd4;
+  --sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans SC", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #10282f; color: var(--paper); font-family: var(--sans); overflow: hidden; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+#frame { position: fixed; inset: 0; }
+#back, #stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+#back { pointer-events: none; }
+#felt { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage { z-index: 2; touch-action: none; }
+#stage canvas { outline: none; touch-action: none; }
+.loading { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; margin: 0; background: #0c262b; color: #fdf0d5; font-size: 26px; }

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>金庸群俠傳 · 白鷺 Web Demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <section id="title-screen" hidden><div id="native-title-holder"></div></section>
+    <section id="play-screen">
+      <div class="viewport">
+        <canvas id="game" width="640" height="360" tabindex="0" aria-label="遊戲畫面"></canvas>
+        <p id="notice" role="status">正在讀取遊戲…</p>
+      </div>
+    </section>
+  </main>
+  <noscript>請啟用 JavaScript 後重新開啟遊戲。</noscript>
+  <script type="module" src="./main.mjs"></script>
+</body>
+</html>
