@@ -107,6 +107,50 @@ try {
     } finally { portrait.dispose(); }
   });
   assert.deepEqual(plate,[true,true,'shy',3]);
+  // Keep a mixed shirt and blazer independent in both the rig atlas and
+  // the illustrated close-up, including when a previous look is cached.
+  const samples = await page.evaluate(async () => {
+    const { characterSpec } = await import('./src/art/story-looks.mjs');
+    const { fitAtlas, loadFullFigure, outfitIllustration } = await import('./src/art/avatar-atlas.mjs');
+    const { loadStoryPortrait } = await import('./src/art/character-art.mjs');
+    const stage = window.loveElective.stage;
+    const base = await loadFullFigure('qingge');
+    function read(image, scale, ox, oy, points) {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d', {willReadFrequently:true});
+      ctx.drawImage(image,0,0);
+      return points.map(([x,y]) => Array.from(ctx.getImageData((x+ox)*scale, (y+oy)*scale, 1,1).data));
+    }
+    const rows = [];
+    for (const style of ['uniform','knit','rose','plain','uniform']) {
+      const spec = characterSpec('qingge');
+      if (style !== 'uniform') spec.wear.top = {id:'turtleneck'};
+      if (style === 'rose' || style === 'plain') spec.wear.top.c = ['#b94565','#edc487'];
+      if (style === 'plain') spec.wear.acc = [];
+      const portrait = await loadStoryPortrait(spec);
+      const atlas = fitAtlas(stage,base,outfitIllustration(spec),spec);
+      rows.push({
+        key: portrait.key,
+        figure: read(atlas.pages[0],2/3,330,390,[[173,114],[224,244],[174,192],[171,334],[233,496]]),
+        portrait: read(portrait.image,portrait.image.width/918,300,300,[[169,178],[251,391],[165,331],[166,531],[243,881]]),
+      });
+    }
+    return rows;
+  });
+  const [shirt, knit, rose, plain, returned] = samples;
+  assert.deepEqual(returned, shirt);
+  assert.equal(new Set(samples.map(s => s.key)).size, 4);
+  for (const view of ['figure','portrait']) {
+    assert.ok(shirt[view][0][1] > knit[view][0][1] + 55, view + ' rolled collar covers white shirt');
+    assert.ok(rose[view][1][0] > knit[view][1][0] + 45, view + ' main dye');
+    for (const look of [knit,rose,plain]) {
+      assert.deepEqual(look[view][2],shirt[view][2],view + ' lapel');
+      assert.deepEqual(look[view][3],shirt[view][3],view + ' notebook');
+    }
+    assert.notDeepEqual(rose[view][4],plain[view][4],view + ' tie comes off');
+  }
   assert.deepEqual(page.problems, []);
   console.log('Fitting studio: preferences, cosmetics, compare, favourites, orientation and save passed');
 } finally {

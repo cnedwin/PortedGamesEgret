@@ -1,3 +1,4 @@
+import { knitInsert, knitPortrait } from './knit-insert.mjs';
 import { portraitFinish } from './avatar-cosmetics.mjs';
 import { cleanFinish } from './avatar-finishes.mjs';
 import { HERO, HEROINES, HEROINE_IDS } from '../data/cast.mjs';
@@ -331,15 +332,16 @@ export async function loadStoryPortrait(spec) {
   const original = { name, key: name, image };
   const hair = hairKey(spec);
   if (name === spec.id && !freshPortraits.has(name)) return original;
-  if (!finish && !pieces.length && !shades.some(Boolean)) return hair ? { name, key: name + ':' + hair, image: headPortrait(spec) } : original;
-  const key = [name, ...shades, hair, ...pieces.flatMap(p => [p.id, ...p.colors])].join(':') + accent;
+  const knit = knitInsert(name, spec.wear);
+  if (!knit && !finish && !pieces.length && !shades.some(Boolean)) return hair ? { name, key: name + ':' + hair, image: headPortrait(spec) } : original;
+  const key = [name, ...shades, hair, ...pieces.flatMap(p => [p.id, ...p.colors])].join(':') + accent + (knit ? ':' + knit.key : '');
   const cached = dyedPortraits.get(key);
   if (cached) return cached;
   const render = async () => {
     const tint = shades.some(Boolean);
     const mask = tint && maskChannels.length ? await loadImage(portraitUrl('looks/' + name + '-dye')) : null;
     const painted = tint && (!maskChannels.length || mask) ? paintDyedPortrait(name, image, mask, shades) : image;
-    return portraitFinish({ name, key, ...accessorize(name, salonPortrait(hair, painted), pieces) }, finish);
+    return portraitFinish({ name, key, ...accessorize(name, salonPortrait(hair, knitPortrait(painted, knit)), pieces) }, finish);
   };
   return cache(dyedPortraits, key, render().catch(() => original));
 }
