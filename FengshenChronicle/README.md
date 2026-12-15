@@ -48,7 +48,8 @@ The pause menu has separate music and effects controls and a global mute. Three 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
-| `createBrowserGame` | 网页中的 2D 舞台与帧循环 · browser 2D stage and frame loop | `src/main.mjs` |
+| `play`、`renderMode: 'on-demand'` | 标题和游戏世界共用一张 2D 画布，静止画面按需提交，转屏时原地调整相机 · a shared canvas for title and gameplay, on-demand drawing while settled, camera reflow on rotation | `src/main.mjs` |
+| `game.show`、`createMovementControl`、`createActionControl` | 原生标题、存档位、职业卡和战斗 HUD，附带键盘焦点、语义投影和触点取消 · native title, save slots, professions and combat interface with keyboard focus, accessible semantics and contact cancellation | `src/native-front-ui.mjs`, `src/native-combat-hud.mjs` |
 | `play`、`game.show`、`view.replaceChildren`、`createBrowserSemantics` | 行囊、商店和铁匠铺由原生按需绘制层承载，含键控集合、图片地址绑定、段落密度、滚动与命名焦点 · native on-demand inventory, shop and forge with keyed rows, bound images, paragraph density, scrolling and named focus | `src/native-rpg-ui.mjs`, `src/inventory-ui.mjs`, `src/commerce-ui.mjs` |
 | `Bitmap` | 角色动作、场景、掉落与法宝图集 · actors, scenery, loot and artifact atlases | `src/view.mjs` |
 | `DisplayObjectContainer` | 地面、预警、按纵深排序的人物与建筑 · ground, warnings and depth-sorted actors/scenery | `src/view.mjs` |
@@ -72,7 +73,11 @@ The current interface is Simplified Chinese. Save transfer across browsers and g
 
 移动端的互动和拾取使用固定位置，可以在两者同时出现时直接选择归营或拾取。
 
+标题、存档位、职业选择和战斗面板已使用白鹭 Play 的原生视图。触屏任务详情默认折叠，摇杆与按住攻击分别追踪触点。设备转屏时只重排画面和控件，继续使用同一场景与存档状态。
+
 On touch screens, interact and pickup stay in their own positions when both actions are available.
+
+Native Play views handle the title, save slots, profession selection and combat HUD. Touch devices start with the quest details collapsed. Movement and held attack track separate contacts. Rotation reflows the scene and controls in place.
 
 点击移动绕开实体矩形，斜向移动保持相同速度。法宝飞行中保存会保留伤害与冷却，拾取后的物品不会因读档重复出现。首次击杀保证获得可见的装备提升。
 
@@ -92,7 +97,7 @@ Simulation and data are separate from the 2D view, art preparation, interface an
 
 ## 引擎副本 · Engine copy
 
-本作使用 Egret 主干提交 `af03b682886e407a87964d663ba1aec5f21f50b3`。来源、入口和许可证见 `vendor/SOURCE.md`、`vendor/LICENSE` 和 `vendor/NOTICE`。副本由引擎的 `tools/vendor-game.mjs` 生成。
+本作使用 Egret 提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6）。来源、入口和许可证见 `vendor/SOURCE.md`、`vendor/LICENSE` 和 `vendor/NOTICE`。副本由引擎的 `tools/vendor-game.mjs` 生成。
 
 The game vendors Egret main at the commit above. `tools/vendor-game.mjs` retains the imported 2D engine, Play UI and redistribution notices. Gameplay and its three modal panels both use native Egret rendering. Keyed rows retain the list and surviving controls on compatible membership changes. Image sources and paragraph raster density use native bindings and styles. · 装备图片冷加载由原生声明式视图排队；同结构的物品列表通过键控集合更新，保留滚动、焦点和仍存在的行。原生段落密度替代整个 UI 坐标树的缩放；物理背板预算不变。首屏按实际资源准备项显示进度并可重试，保留逻辑坐标、规则和存档。
 
@@ -101,6 +106,7 @@ The game vendors Egret main at the commit above. `tools/vendor-game.mjs` retains
 ```sh
 node --test FengshenChronicle/test/*.test.mjs
 node FengshenChronicle/test/accept.mjs
+node FengshenChronicle/test/native-main-accept.mjs
 node tools/check-standard.mjs FengshenChronicle --strict
 ```
 

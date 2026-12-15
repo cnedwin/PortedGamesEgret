@@ -99,3 +99,33 @@ test('offscreen moving casters survive only while a sun or tower projection can 
   assert.deepEqual(cast(), [proxy]);
   assert.ok(mesh.layers);
 });
+
+test('one depth draw trims only unreachable ends, preserves holes and restores the full range', async () => {
+  const { mountDepthCell } = await import('../src/station-depth-cells.mjs');
+  const {scene, camera, place} = setup();
+  const members = [-2,-1,0,1,2].map(x => ({proxy:place(x,-10).proxy,offset:0,box:x}));
+  const step = members[0].proxy.geometry.drawCount;
+  let visible = [-1,1];
+  mountDepthCell(scene,members,camera,x=>visible.includes(x));
+  const node = scene.children.find(n=>n.name==='Station depth cell');
+  const read = active => {
+    node.beforeRender(active);
+    return node.geometry.groups.map(({start,count})=>[start,count]);
+  };
+  const index = node.geometry.index;
+  assert.deepEqual(read(camera), [[step,3*step]]);
+  assert.equal(node.materialAt(0), members[0].proxy.material);
+  const groups = node.geometry.groups;
+  read(camera);
+  assert.equal(node.geometry.groups, groups);
+  visible = [2];
+  assert.deepEqual(read({}), [[step,3*step]]);
+  assert.deepEqual(read(camera), [[4*step,step]]);
+  visible = [];
+  read(camera);
+  assert.equal(node.castShadow,false);
+  visible = [-2,2];
+  assert.deepEqual(read(camera), [[0,5*step]]);
+  assert.equal(node.castShadow,true);
+  assert.equal(node.geometry.index,index);
+});

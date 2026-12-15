@@ -5,6 +5,9 @@ import { EgretError } from '@egret/engine';
 import { requireSpineAsset } from './assetAuthority.js';
 import { registerSpineRender } from './renderAuthority.js';
 const freeze = Object.freeze;
+const EMPTY_SKINS = freeze([]);
+const EMPTY_EVENTS = freeze([]);
+const EMPTY_TRACKS = freeze([]);
 const MAX_COMMANDS = 256, MAX_ENTRIES = 128, MAX_TRACKS = 16;
 const segmentsOf = (delta) => (delta === 0 ? 0 : Math.ceil(delta * 60));
 function fault(code, cause) {
@@ -121,7 +124,7 @@ export function createSpineInstance(asset, scope, options) {
     let unown;
     let drawSink;
     let commands = [], events = [];
-    let skins = freeze([]);
+    let skins = EMPTY_SKINS;
     let entries = new Set();
     let playback = new Map();
     // A seek prepares a second playback beside this one. The functions below act on whichever is entered.
@@ -224,7 +227,7 @@ export function createSpineInstance(asset, scope, options) {
             state: animation,
             entries: new Set(),
             playback: new Map(),
-            skins: freeze([]),
+            skins: EMPTY_SKINS,
             rate: 1,
             paused: false,
             events: []
@@ -243,46 +246,95 @@ export function createSpineInstance(asset, scope, options) {
         world.playback.clear();
     }
     enter(createWorld());
-    function publish() {
+    function publish(prev) {
         const current = skeleton, animation = state;
-        const bones = current.bones.map(bone => {
-            const pose = bone.appliedPose;
-            const values = [pose.x, pose.y, pose.rotation, pose.a, pose.b, pose.c, pose.d, pose.worldX, pose.worldY];
-            if (!values.every(Number.isFinite))
+        const rawBones = current.bones, boneCount = rawBones.length, prevBones = prev?.bones;
+        let bonesChanged = prevBones === undefined || prevBones.length !== boneCount;
+        let nextBones = bonesChanged ? new Array(boneCount) : undefined;
+        for (let i = 0; i < boneCount; i++) {
+            const bone = rawBones[i], pose = bone.appliedPose;
+            const { x, y, rotation, a, b, c, d, worldX, worldY } = pose;
+            if (!Number.isFinite(x) ||
+                !Number.isFinite(y) ||
+                !Number.isFinite(rotation) ||
+                !Number.isFinite(a) ||
+                !Number.isFinite(b) ||
+                !Number.isFinite(c) ||
+                !Number.isFinite(d) ||
+                !Number.isFinite(worldX) ||
+                !Number.isFinite(worldY))
                 throw fault('NONFINITE_POSE');
-            return freeze({
-                name: text(bone.data.name),
-                x: pose.x,
-                y: pose.y,
-                rotation: pose.rotation,
-                a: pose.a,
-                b: pose.b,
-                c: pose.c,
-                d: pose.d,
-                worldX: pose.worldX,
-                worldY: pose.worldY
-            });
-        });
-        const tracks = animation.tracks.flatMap((entry, index) => {
+            const name = text(bone.data.name), oldBone = prevBones?.[i];
+            if (oldBone !== undefined &&
+                oldBone.name === name &&
+                Object.is(oldBone.x, x) &&
+                Object.is(oldBone.y, y) &&
+                Object.is(oldBone.rotation, rotation) &&
+                Object.is(oldBone.a, a) &&
+                Object.is(oldBone.b, b) &&
+                Object.is(oldBone.c, c) &&
+                Object.is(oldBone.d, d) &&
+                Object.is(oldBone.worldX, worldX) &&
+                Object.is(oldBone.worldY, worldY)) {
+                if (nextBones !== undefined)
+                    nextBones[i] = oldBone;
+            }
+            else {
+                if (nextBones === undefined) {
+                    bonesChanged = true;
+                    nextBones = new Array(boneCount);
+                    for (let j = 0; j < i; j++)
+                        nextBones[j] = prevBones[j];
+                }
+                nextBones[i] = freeze({ name, x, y, rotation, a, b, c, d, worldX, worldY });
+            }
+        }
+        const bones = bonesChanged ? freeze(nextBones) : prevBones;
+        let trackList;
+        const rawTracks = animation.tracks;
+        for (let index = 0; index < rawTracks.length; index++) {
+            const entry = rawTracks[index];
             if (!entry)
-                return [];
+                continue;
             let queued = 0;
             for (let next = entry.next; next; next = next.next)
                 if (++queued > MAX_ENTRIES)
                     throw fault('ENTRY_LIMIT');
-            return [
-                freeze({
-                    index,
-                    animation: text(entry.animation?.name ?? ''),
-                    trackTime: finite(entry.trackTime),
-                    animationTime: finite(entry.getAnimationTime()),
-                    loop: entry.loop || (playback.get(entry)?.restart ?? false),
-                    plays: playback.get(entry)?.plays ?? null,
-                    completedPlays: playback.get(entry)?.completed ?? 0,
-                    queued
-                })
-            ];
-        });
+            const policy = playback.get(entry);
+            (trackList ??= []).push(freeze({
+                index,
+                animation: text(entry.animation?.name ?? ''),
+                trackTime: finite(entry.trackTime),
+                animationTime: finite(entry.getAnimationTime()),
+                loop: entry.loop || (policy?.restart ?? false),
+                plays: policy?.plays ?? null,
+                completedPlays: policy?.completed ?? 0,
+                queued
+            }));
+        }
+        const tracks = trackList === undefined ? EMPTY_TRACKS : freeze(trackList);
+        const rawSlots = current.slots, slotCount = rawSlots.length, prevSlots = prev?.slots;
+        let slotsChanged = prevSlots === undefined || prevSlots.length !== slotCount;
+        let nextSlots = slotsChanged
+            ? new Array(slotCount)
+            : undefined;
+        for (let i = 0; i < slotCount; i++) {
+            const slot = rawSlots[i], name = text(slot.data.name), attachment = slot.appliedPose.attachment ? text(slot.appliedPose.attachment.name) : null, oldSlot = prevSlots?.[i];
+            if (oldSlot !== undefined && oldSlot.name === name && oldSlot.attachment === attachment) {
+                if (nextSlots !== undefined)
+                    nextSlots[i] = oldSlot;
+            }
+            else {
+                if (nextSlots === undefined) {
+                    slotsChanged = true;
+                    nextSlots = new Array(slotCount);
+                    for (let j = 0; j < i; j++)
+                        nextSlots[j] = prevSlots[j];
+                }
+                nextSlots[i] = freeze({ name, attachment });
+            }
+        }
+        const slots = slotsChanged ? freeze(nextSlots) : prevSlots;
         return freeze({
             state: paused ? 'paused' : 'running',
             revision,
@@ -292,13 +344,10 @@ export function createSpineInstance(asset, scope, options) {
             skin: skins.length === 1 ? skins[0] : null,
             skins,
             pendingCommands: commands.length,
-            bones: freeze(bones),
-            slots: freeze(current.slots.map(slot => freeze({
-                name: text(slot.data.name),
-                attachment: slot.appliedPose.attachment ? text(slot.appliedPose.attachment.name) : null
-            }))),
-            tracks: freeze(tracks),
-            events: freeze([...events])
+            bones,
+            slots,
+            tracks,
+            events: events.length === 0 ? EMPTY_EVENTS : freeze([...events])
         });
     }
     let committed = publish();
@@ -666,9 +715,12 @@ export function createSpineInstance(asset, scope, options) {
             enqueue({ kind: 'paused', value });
         },
         getSnapshot() {
+            const nextState = disposed ? 'disposed' : faulted ? 'faulted' : committed.state;
+            if (nextState === committed.state && commands.length === committed.pendingCommands)
+                return committed;
             return freeze({
                 ...committed,
-                state: disposed ? 'disposed' : faulted ? 'faulted' : committed.state,
+                state: nextState,
                 pendingCommands: commands.length
             });
         },
@@ -690,7 +742,16 @@ export function createSpineInstance(asset, scope, options) {
                 if (command.kind === 'paused')
                     nextPaused = command.value;
             }
-            const delta = nextPaused ? 0 : value.deltaSeconds * nextRate;
+            // Opt-in culling. Out of view, a tick with nothing to apply takes the tick and changes nothing else: no time,
+            // no event, no drawing. One with commands applies them with no time and draws, so a move into view is seen.
+            const outOfView = drawSink?.culled() ?? false;
+            if (outOfView && commands.length === 0) {
+                tickId = value.tickId;
+                clockElapsed = value.elapsedSeconds;
+                committed = freeze({ ...committed, tickId, events: EMPTY_EVENTS });
+                return instance.getSnapshot();
+            }
+            const delta = nextPaused || outOfView ? 0 : value.deltaSeconds * nextRate;
             if (!Number.isFinite(delta) ||
                 segmentsOf(delta) > maxSegments ||
                 elapsedSeconds + delta > Number.MAX_SAFE_INTEGER)
@@ -706,7 +767,7 @@ export function createSpineInstance(asset, scope, options) {
                 tickId = value.tickId;
                 clockElapsed = value.elapsedSeconds;
                 elapsedSeconds += delta;
-                committed = publish();
+                committed = publish(committed);
             }
             catch (cause) {
                 faulted = true;

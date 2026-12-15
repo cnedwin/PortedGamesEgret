@@ -28,7 +28,7 @@ function motion(role, tick) {
 
 export async function createBattleView({ engine, browser, worldParent = engine.stage, overlayParent = engine.stage,
   spec, width, height, scale, loadArt, bakeGround, json, itemEffectIds, textPressure,
-  visualStyle, outputAlpha = 'opaque', arena }) {
+  visualStyle, arena }) {
   const project = (x, y) => [(x - y) * 18 * scale, (x + y) * 9 * scale];
   const floor = [];
   const buildings = [];
@@ -64,8 +64,7 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
   const combatCues = createCombatCues(combatArt, spec.magics);
   const motionPreference = combatArt.size ? globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
   const inkMaterial = combatArt.size && !arena ? createSharedMaterial2D({ filter: 'linear' }) : undefined;
-  const glowMaterial = combatArt.size && !arena ? createSharedMaterial2D({ blend: outputAlpha === 'opaque' ? 'add-preserve' : 'add-accumulate',
-    filter: 'linear' }) : undefined;
+  const glowMaterial = combatArt.size && !arena ? createSharedMaterial2D({ blend: 'add-accumulate', filter: 'linear' }) : undefined;
   arena?.setSpriteArt(art);
   // Keep a wide view for crowds. A small skirmish needs enough room to read
   // the leading foot and the two hands before committing to the next tile.

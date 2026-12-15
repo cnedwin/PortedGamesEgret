@@ -552,7 +552,6 @@ async function openMap(game, destination, takePreparedHome) {
   // The 3D exploration renderer uses the full Play holder.
   const { createGameHost } = await import('./game-host.mjs');
   const textPressure=createTextWorkPressure(8);
-  const outputAlpha = game.visualStyle === 'jyx2' ? 'premultiplied' : 'opaque';
   const semantics = createUiSemantics();
   const initialHud = { sceneName:isWorld?tr('map.world'):scene.name, coordinates:'—', hint:tr('map.walk.key'), notice:bootNotice.textContent, marker:'' };
   const viewport = canvas.parentElement;
@@ -580,7 +579,7 @@ async function openMap(game, destination, takePreparedHome) {
   try { mapHost = await createGameHost({
     playOptions: { parent: viewport, width, height, portrait:{width:height,height:width},
       fit:'expand', uiScale:{min:1,max:1.4}, backend: 'webgl2', pixelRatio: wantsMap3d ? 3 : 1,
-      transparent: outputAlpha === 'premultiplied', blendSpace: 'linear', audio: false,
+      transparent: game.visualStyle === 'jyx2', blendSpace: 'linear', audio: false,
       staticLayers: wantsGpuGround, renderMode: 'on-demand', semantics,
       textWorkBudgetMs:4,textWorkBudgetWhen:textPressure.when },
     onFrameTiming(sample) {
@@ -708,7 +707,7 @@ async function openMap(game, destination, takePreparedHome) {
   const ground = root.addChild(scope.use(new Sprite()));
   const objects = root.addChild(scope.use(new Sprite()));
   const atmosphere = scene.id === 70 && game.visualStyle !== 'classic'
-    ? await createSceneAtmosphere({ engine, scope, root, project, scale, outputAlpha }) : undefined;
+    ? await createSceneAtmosphere({ engine, scope, root, project, scale }) : undefined;
   const initialFacing = destination.facing;
   const player = { id: 2501 + initialFacing * 7, rank: 2 };
 
@@ -1115,7 +1114,7 @@ async function openMap(game, destination, takePreparedHome) {
         console.warn('白鷺 World3D 戰場程式預備未完成', error);
       });
       view = await createBattleView({ engine, browser: nativeHost.game.browser, worldParent: worldBoard, overlayParent: overlayBoard,
-        spec, width, height, scale, loadArt, bakeGround, json, visualStyle: game.visualStyle, outputAlpha, arena,
+        spec, width, height, scale, loadArt, bakeGround, json, visualStyle: game.visualStyle, arena,
         itemEffectIds, textPressure });
       await prepared;
       listeners.signal.throwIfAborted();

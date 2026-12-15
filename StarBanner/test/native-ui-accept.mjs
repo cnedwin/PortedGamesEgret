@@ -61,8 +61,27 @@ try {
     await page.evaluate(expected=>JSON.parse(localStorage.getItem('star-banner')).data.settings.music===expected,!musicBefore),
     'the post-attachment switch responds to touch and persists');
   await press(page,'button:好','touch');await ready(page,'button:遭遇战');
-  await press(page,'button:遭遇战','touch');await ready(page,'radio:麦浪渡口');
+  // Safari's expanded toolbar leaves just 320 CSS pixels, including the home indicator.
+  await page.evaluate(()=>{window.__egretAgent={insets:{top:0,right:59,bottom:20,left:59}};});
+  await page.setViewportSize({width:932,height:320});
+  await page.waitForFunction(()=>window.egretGame.ui.metrics().safe.height<328);
+  await ready(page,'button:遭遇战');
+  await press(page,'button:遭遇战','touch');await ready(page,'radio:麦浪渡口',20);
   check((await state(page,'radio:麦浪渡口')).checked===true,'setup remains accessible after title and modal rotation');
+  for(const tab of ['战场','你的指挥官','对手','难度']){
+    if(tab!=='战场')await press(page,'button:'+tab,'touch');
+    await ready(page,'button:出阵',20);
+    const fits=await page.evaluate(()=>{
+      const {ui}=window.egretGame,{safe,scale}=ui.metrics();
+      const nodes=ui.semantics.snapshot.nodes.filter(n=>!n.inert&&!n.hidden);
+      const controls=nodes.filter(n=>n.role==='button'||n.role==='radio');
+      const inside=({bounds:b})=>b&&b.x>=safe.x-.01&&b.y>=safe.y-.01&&
+        b.x+b.width<=safe.x+safe.width+.01&&b.y+b.height<=safe.y+safe.height+.01;
+      return nodes.some(n=>n.role==='dialog'&&inside(n))&&controls.some(n=>n.role==='radio')&&
+        controls.every(n=>inside(n)&&Math.min(n.bounds.width,n.bounds.height)*scale>=43.99);
+    });
+    check(fits,tab+' fits the short landscape safe area with 44 CSS pixel touch targets');
+  }
   await press(page,'button:出阵','touch');await awaitMode(page,'idle');
   const unit=await page.evaluate(()=>window.egretGame.battle.game.units.find(u=>u.owner===0&&u.type==='swordsman'));
   await cursor(page,unit);await page.keyboard.press('Enter');await awaitMode(page,'move');

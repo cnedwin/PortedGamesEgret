@@ -36,13 +36,12 @@ The faults found in the new Egret engine (commit `a7be833`) while making this ga
 - **建议 · Suggestion**：同 CanalWatch 第 3 条、SandScroll 第 7 条：一个「静止层」，子树烘成一张纹理，内容不变时只合成，变了再烘；或者在只有部分节点变化时只重画脏区域。 · As CanalWatch item 3 and SandScroll item 7: a still layer whose subtree is baked to a texture and only composited until it changes, or redrawing only the dirty part when a few nodes change.
 - **状态 · Status**：已写入文档（引擎 #485，`8637ace`）：与 CanalWatch 第 3 条同一个问题，已写进 guide 卡片 still-background；静止层本身还没有。 · Documented (engine #485, `8637ace`): the same as CanalWatch item 3, in the still-background guide card; a still layer itself is not there yet.
 
-### 5. `web/input` 的鼠标输入只认左键 · The mouse input of `web/input` knows only the left button — 未解决 / open
-<!-- engine-note: {"id": "LubanBridge#5", "status": "open", "topic": "mouse-right-button", "workaround": ["src/view/build.mjs"]} -->
+### 5. `web/input` 的鼠标输入只认左键 · The mouse input of `web/input` knows only the left button — 已在 7.2.1 解决 / resolved in 7.2.1
+<!-- engine-note: {"id": "LubanBridge#5", "status": "resolved", "topic": "mouse-right-button", "workaround": []} -->
 
 - **现象 · What happens**：`createMouseInput` 的事件里 `button` 的类型就是 `0`；右键按下不派发。造桥游戏惯用右键拆杆件，只能自己在画布上听 `pointerdown`（`button === 2`）并挡掉 `contextmenu`。 · `button` in `createMouseInput`'s events is typed `0`, and a right press is not dispatched. A bridge builder takes members down with the right button, so the game listens for `pointerdown` with `button === 2` on the canvas itself and stops `contextmenu`.
-- **绕过办法 · Workaround**：`src/view/build.mjs` 里直接听画布的 `pointerdown` 和 `contextmenu`；右键按下的那一下也会被手势当成一次点按，所以 0.4 秒内的点按不算。 · `src/view/build.mjs` listens to the canvas's `pointerdown` and `contextmenu` itself; the right press is also seen by the gestures as a tap, so taps within 0.4 s of it are ignored.
-- **建议 · Suggestion**：鼠标输入派发 `button`（0/1/2）和 `buttons`，`createGestures` 的点按带上按键，右键默认不算点按。 · Dispatch `button` (0/1/2) and `buttons` from mouse input, carry the button on `createGestures` taps, and do not count a right press as a tap by default.
-- **状态 · Status**：未解决 · Open.
+- **接入 · Integration**。在搭建区用 `createGestures` 的 `onSecondaryTap` 拆杆件，移除直接处理 `pointerdown` 的坐标换算和屏蔽左键点按的 0.4 秒等待。画布只需阻止浏览器右键菜单。 · The build surface uses `onSecondaryTap` for removal. Only native context menu suppression remains on the canvas. Primary taps need no cooldown.
+- **状态 · Status**。白鹭 7.2.1 的浏览器回归验证了右键拖动保留杆件，右键单击只拆一根，撤销后仍可通关。 · Browser checks cover secondary drag without removal, a single removal on click, undo and successful crossing.
 
 ### 6. 首屏只出现空面板 · First presentation shows empty panels — 已在游戏侧绕过 / worked around
 <!-- engine-note: {"id":"LubanBridge#6","status":"worked-around","topic":"static-webkit-presentation","files":["src/main.mjs"]} -->

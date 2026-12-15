@@ -4,9 +4,7 @@
 
 实际 Windows RTX 5090 Laptop/Chrome 157，1280×800 CSS、DPR1、UI 画布 backing1920×1200。在新开游戏后按正常入口打开尚待开启的战阵弹窗。固定 density2 的三段正文使用原生 ParagraphNode 独立位图，却在实际1.5 backing pixels/UI unit 下由 nearest 执行1.333倍重新缩放；相邻普通单行、标题及按钮使用原生字形路径。 · Native multiline raster mismatch, not a low-resolution illustration.
 
-![Same captured modal, before and after](paragraph-before-after.png)
-
-图为左右相同560×454原像素区域，没有缩放插值。独立四组同屏 A/B：2 nearest、2 linear、匹配1.5 nearest、匹配1.5 linear。最后的匹配 nearest 轮廓最清晰；不采用全局线性过滤，匹配时会轻微柔化。 · Compare actual crops, not a mockup.
+对照取相同的 560×454 原像素区域，没有缩放插值。独立四组同屏 A/B：2 nearest、2 linear、匹配1.5 nearest、匹配1.5 linear。最后的匹配 nearest 轮廓最清晰；不采用全局线性过滤，匹配时会轻微柔化。 · The comparison used matching 560×454-pixel crops at their original resolution.
 
 | Measure | Before | After |
 |---|---:|---:|

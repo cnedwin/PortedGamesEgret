@@ -13,6 +13,15 @@ test('phone landscape keeps previous oversampling and portrait increases density
   assert.ok(portrait > 2.4 && portrait <= 2.5);
 });
 
+test('a shared phone surface stays in the backing budget after rotating from portrait', async () => {
+  const { sharedWorldPixelRatio } = await import('../src/render-density.mjs');
+  assert.equal(typeof sharedWorldPixelRatio, 'function');
+  const scale = sharedWorldPixelRatio({ width: 482, height: 870 }, { width: 430, height: 775 }, 3);
+  const wideWidth = Math.round(540 * 932 / 325);
+  assert.ok(Math.ceil(wideWidth * scale) * Math.ceil(540 * scale) <= 3_500_000);
+  assert.ok(scale >= 2);
+});
+
 test('native RPG uses denser logical paragraphs on both PC and Fold7', () => {
   const portrait = {width:390,height:740};
   const desktop = rpgDensity({width:1200,height:680},portrait,{width:1440,height:850},1);

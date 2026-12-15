@@ -5,7 +5,40 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs TeaHorseRoad`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
-## 测量环境 · Where it was measured
+## 云巅之路 · Above the Clouds · Egret 7.2.6
+
+本地构建 `game-ZUMP4JZ4.mjs`，引擎 `ae9cdef4`。下文原有 Windows 和旧版本数据留作历史记录。
+
+### iPhone Safari 分段驾驶 · Driving samples
+
+同一台 iPhone 15 Pro Max，横屏，自动画质，3D 画布 932 × 320。局域网测试用独立的 Safari 会话，记录从进入网页到自动化确认可出发的时间，包含转屏和取证。首次行车结束前的本地 HTTP 请求按服务端日志计数，下一场景的请求另计。旧版一次，新版两次。第二次追加茶园和涉水取图，未模拟公网带宽。
+
+| 同机实测 · Local network | 改造前 · Earlier game | 云巅之路 · Current build |
+|---|---:|---:|
+| 检测到可出发 · Ready to start | 12.171 s | 5.219–5.513 s |
+| 初次请求 · Initial requests | 406 | 40 |
+| 起步平均绘制调用 · Mean draws | 225 | 185–192 |
+| 起步平均三角形 · Mean triangles | 266,550 | 216,802–219,613 |
+
+| 路段 · Sample | 车头里程 · Road position | 平均 FPS | 帧间隔 p95 | 超过 50 ms 的帧数 |
+|---|---|---:|---:|---:|
+| 茶山起步 · Departure | 30–91 m | 44.58–53.82 | 21–27 ms | 1–5 |
+| 茶园 · Tea garden | 520–623 m | 37.36 | 32 ms | 7 |
+| 溪谷涉水 · Ford | 845–938 m | 39.34 | 40 ms | 10 |
+| 涉水途中取图 · Ford with capture | 844–931 m | 31.43 | 55 ms | 18 |
+| 金沙吊桥 · Bridge | 2496–2614 m | 43.95 | 28 ms | 9 |
+| 梅里雪山 · Snow | 3976–4057 m | 39.03 | 31 ms | 9 |
+
+起步约 5.4 秒，其余各段用里程参数分别定位，每段采样约 9.3 秒，按住油门 3.8 秒后松手。涉水取图时按住 3.2 秒，期间保存全屏图，单列记录。各段松手油门归零，未出现翻车、页面异常或 HTTP 错误。同设备同顺序下较早构建的雪山段为 24.79 FPS。低、中画质的固定经幡改用沿索传播的风浪驱动布料网格，低画质跟车减少篷布约束迭代，头车保留完整解算，粒子随白鹭视图只推进一次。在茶园和水面改造之前的两次独立定位测试中，经幡与地标更新均耗从 6.59 ms 降至 0.78 ms，雪山平均 28.44 → 47.16 FPS。起点和独立测试都不能代替连续行驶的结果。
+
+Local Safari measurements include rotation and test overhead. The first drive lasted about 5.4 s. Each subsequent sample started at a fixed road position and sampled about 9.3 s including a 3.2–3.8 s throttle press and coasting. All pedals released and no rollovers, page faults or HTTP errors were observed. Frame pacing varies, with occasional frames over 50 ms. These short samples do not establish sustained performance over the whole route or a public-network loading time.
+
+### 输入与全程 · Input and full journey
+
+- iPhone Edge 设备级触控在最后两轮环境优化前验证。双指同时转向与定速 24 km/h，切换四个视角，摄影双指将镜头从 12.44 m 拉到 7 m，暂停时车队里程和货单时间不变。测试页已关闭，恢复原竖屏。Edge on an iPhone verified real two-finger driving and photo zoom before the flag optimization. The game tab was closed and portrait orientation restored.
+- Mac Edge 生产包采用 30 Hz 模拟步进，自动转向，实际物理与驿站交互，未用里程定位或扶正。经右侧茶径、两次换单和换胎到终点，模拟时间 370 秒，72 捆茶、7 枚路印、332 茶票，片尾、结算、返回标题和再次出发成功。Automated steering with 30 Hz simulation steps verified all three legs, the tea trail, both workshops, the closing film and a restart. Simulation steps are independent of display frame rate.
+
+## 历史测量环境 · Earlier measurements
 
 - 日期 · Date: 2026-11-27
 - 浏览器 · Browser: 无头 Chromium 158.0.8127.37，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
@@ -48,7 +81,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 - **正式版本 · Version:** PortedGamesEgret 基线 `461d9d51`；Egret `8637ace9a40667714abd6d74157e8dcf4587232d` → `72be4978226951c0727262e81da87f1aa7e15242`（#524、#525）。原 16 入口由官方工具生成 323 个文件；WebGL2Host.js、webgl2Native.js、PhysicsMesh3D.js 去除最后 sourceMappingURL 后 **3/3 与官方 dist 字节完全相同**，无本地补丁。 · Official, unchanged generated engine copy. [升级和逐文件哈希 · Upgrade receipt](test/evidence/upgrade-72be497.json).
 - **独立升级验收 · Upgrade gate:** 旧版 Node 36/36；仅替换引擎、保持旧 UI 时 Node 36/36、官方 verify 7/7，通过页面、资源、画布、绘制、帧循环、输入、音频检查；此后才修改 UI。最终 Node 36/36，原来两个守护测试直接验证正式实现（Node 模拟有/无 KHR）。 · Existing tests pass before upgrade, after the vendor-only change, and after the UI migration.
-- **尺寸选择 · Design:** 采用固定 1066×600 横版设计、`fit: 'expand'`；844×390 新旧实际舞台均为 1298×600，比例均为 0.65，驾驶 HUD 原字号没有因固定设计而缩小。HUD 控件最小实际宽/高从 42.90×40.30 CSS px 到 46.80×46.80 CSS px。旧版标题截取仍含加载淡出，因此只采用实际稳定 HUD 作视觉对照。 · Same short-landscape scale, larger targets; only stable driving snapshots are compared. [实际 HUD 对照 · Real comparison](test/evidence/native-screen-844-before-after.jpg) / [详细尺寸 · Geometry](test/evidence/short-landscape-comparison.json).
+- **尺寸选择 · Design:** 采用固定 1066×600 横版设计、`fit: 'expand'`；844×390 新旧实际舞台均为 1298×600，比例均为 0.65，驾驶 HUD 原字号没有因固定设计而缩小。HUD 控件最小实际宽/高从 42.90×40.30 CSS px 到 46.80×46.80 CSS px。旧版标题截取仍含加载淡出，因此只采用实际稳定 HUD 作视觉对照。 · Same short-landscape scale, larger targets; only stable driving snapshots are compared. [详细尺寸 · Geometry](test/evidence/short-landscape-comparison.json).
 - **布局 · Layout:** `game.screen.safe` 和 `game.onScreenChange` 驱动同一叠加层的原地重排，贴边 HUD 和控件避让安全区，遮罩铺满整个舞台。托管卡片保持叶节点源与宽度不变，更新布局高度、原点，并在各叶的作用域中创建原生控件和文字。首轮实际暂停转屏触发 UI_CONTENT_INVALID（叶内容的子节点归属外部作用域）；依据引擎契约修复后重新通过，未重建卡片或叠加层。语义投影只建一次，按 `sync({width,height})` 更新逻辑尺寸及边界。 · Responsive screen plan with stable UI identities, correct leaf ownership and in-place semantic projection.
 - **测试环境 · Environment:** Windows 本机、安装的 Chromium 158 / SwiftShader 软件渲染；安全区、触摸及 DPR 均由浏览器模拟。在同一软件浏览器的 WebGL2 测试上下文确认 `KHR_parallel_shader_compile` 不可用。只证明浏览器无 KHR 的路径；有 KHR 的契约由 Node 模拟守护测试覆盖，不是有显卡的设备实测。 · No physical device/GPU or measured parallel link path.
 
@@ -70,8 +103,8 @@ this file; items by hand or on a device are marked not run until someone runs th
 - **流程 · Play:** 隔离新档，实际点击出发、跳过开场、触屏 CDP 或键盘油门、暂停、恢复，额外检查设置的单选及开关。实际驾驶一段后，为缩短软件渲染测试时间，用已有 `place()` 测试钩子定位到首驿站前 35 米，等待地块并用原来的物理和到站触发推进最后一段。到站存档、选篝火、放置、旋转模式、保存均经正常逻辑与点击完成；没有直接调用 arrive() 或写入营地存档。此非从起点自然驾驶全程 1.6 km 的测试。 · Fixture-aided final approach after actual initial driving; normal station trigger, pointer operations and durable saved camp.
 - **竖屏 · Portrait:** 三款手机正式画面保留转屏提示与横屏全屏入口；测试截图后只在隔离测试页面暂时隐藏提示以检查底层原生布局，流程结束恢复。竖屏平板和展开折叠屏直接操作，不显示提示。 · Actual prompts are captured separately; underlying phone layout is inspected in isolation, not a claim that phones play upright in production.
 - **同一页面转屏 · Rotation:** 852×393 → 393×852 → 852×393，驾驶、暂停、驿站、扎营 **4/4 轮、8 次实际变更**。每轮相同 game、overlay、projection、HUD、卡片、焦点、选项、状态和存档，零浏览器诊断。营地空白处实际 CDP 触摸穿透叠加层（3D 画布收到 1 次 pointerdown），相机移动 23.16 世界单位，选中物件与存档保留。转屏后控制最小边长 46.07 CSS px。 · Object identity, focus, choice, camp editing and pass-through to the native 3D orbit controls are preserved in all four states.
-- **旧档标题 · Saved title:** 带首站进度、历史最佳成绩的隔离 v1 存档在 852×393 模拟刘海布局实测通过，三个按钮均为 210.91×47.16 CSS px，成绩与底部文字不重叠。 · A separate valid-save fixture retains all options and readable best record. [截图 · Screenshot](test/evidence/native-screen-saved-title.png).
-- **截图 · Captures:** [普通八屏 · Plain eight](test/evidence/native-screen-plain-eight.jpg)；[竖屏流程 · Portrait checkpoints](test/evidence/native-screen-portrait-checkpoints.jpg)；[横屏流程 · Landscape checkpoints](test/evidence/native-screen-landscape-checkpoints.jpg)；[旋转 · Rotation](test/evidence/native-screen-rotation-checkpoints.jpg)。图版取自官方 verifier 及旋转脚本真实截图，红带表示模拟不可用区域，未更换基准图。[逐状态测量 · Evidence](test/evidence/screen-fit-72be497.json).
+- **旧档标题 · Saved title:** 带首站进度、历史最佳成绩的隔离 v1 存档在 852×393 模拟刘海布局实测通过，三个按钮均为 210.91×47.16 CSS px，成绩与底部文字不重叠。 · A separate valid-save fixture retains all options and readable best record.
+- **验收记录 · Verification:** 官方 verifier 与旋转检查覆盖八屏、双方向流程与旋转。[逐状态测量 · Evidence](test/evidence/screen-fit-72be497.json).
 - **通用品质 · Generic quality:** 最终 `node tools/quality.mjs TeaHorseRoad` 为 13/16 自动项通过、3 个既有缺口仍未达标（F1、I1、E2），6 项设备/人工未运行；exit 1，按实际工具结果保留。第一次本机复跑 E1/E3 受隐式网页图标请求 404 影响，为此在 index.html 增加自包含数据 SVG 图标；再次运行 E1/E3 恢复零错误，界面和玩法不变。完整流程和转屏在这个仅浏览器元数据的小改动前已通过；最终复验 Node 36/36、单窗口浏览器 7/7、普通八屏 8/8（0 错误/警告）。软件 F1 p95 287.5 ms（29 样本）、首屏 1.5 s/3.3 MB，不能外推真机性能。 · Existing F1/I1/E2 limits remain. The implicit favicon 404 in the generic harness was eliminated by an inline icon; final E1/E3 pass without altering the game runtime.
 - **引擎反馈 · Engine notes:** #29 单值标记 margin 仅约束离屏锚点而非整个标牌，以最大安全区 CSS px 内缩重新注册标记；#30 八屏工具缺少 World3DOverlay 控件收据；#31 guide 解析 CRLF 失败，项目的 .gitattributes 保留正式生成文本的 LF 字节。无新 vendor 补丁。 · Three genuine limitations recorded, with no generated-file modifications.
 - **未覆盖 · Not covered:** 本轮不是真机验收。未测实体 PC GPU、手机、真实刘海/圆角、Safari、Firefox、微信、物理手柄、真实读屏软件及有 KHR 的 GPU 并行链接；未自然驾驶完整 4.6 km 旅程。 · No physical device, GPU, gamepad, actual screen reader, other browser, actual notch or whole-route natural play in this screen-fit round.
@@ -104,7 +137,7 @@ node test/rotation.mjs <new-directory>
 - **先复现 · Reproduction:** `0a8da42e` 的运行时配合新增规格的测试工具，在 873×325 的实际游戏软件浏览器流程中，标题 2、设置 9 项，但驾驶仅 5 项原生控件，漏掉有真实触摸命中区而无语义激活动作的「方向 Steering」。修复后驾驶为 6 项。没有伪造原生收据。 · The former runtime with the new profile reproduced a missing steering control: 5/6 HUD targets, strict route failed. The official engine now reports all six.
 - **正式复测 · Official rerun:** Windows 上实际 Chromium 软件渲染（SwiftShader），`node --test test/*.test.mjs` **40/40**；`node vendor/egret.mjs verify --screens --play test/play.mjs --out <new-dir>` **9/9**、全部 66 检查点。63 个普通状态的 328 个活动语义节点与实际原生命中收据名称和数量逐项对应；三个竖屏转屏提示另有 6 个底层标题收据。总计原生 334 个矩形，无安全区、44 CSS px 或重叠告警，无漏报/重复/额外目标。每个检查点要求新鲜非空收据。 · Headless Chromium software browser, not physical-device evidence; exact fresh native receipts and independent semantic checks.
 - **复跑口径 · Method:** 标题、设置、实际点击/油门、暂停继续、首站、营地放下篝火并旋转模式、保存返回。用已有开发者 hook 进行近站测试定位，随后由正常到站触发进行游戏，非全程自然驾驶。竖屏手机真实提示截图后，仅隔离验收临时隐藏提示检查下层布局，正式游戏仍要求横屏。 · Normal controls/save, with disclosed near-station fixture and isolated inspection underneath the portrait instruction.
-- **数据 · Evidence:** [逐规格、逐状态及原始报告哈希](test/evidence/native-control-receipts.json)；[九屏最终画面](test/evidence/native-controls-nine-screens.jpg)。新规格为真实 Fold7 外屏 Chrome 的有效 CSS 视口 873×325、DPR 2.625，模拟内缩为零，不代替 884×1104 展开屏或实际刘海验证。 · Measured cover viewport profile, not a physical cutout simulation.
+- **数据 · Evidence:** [逐规格、逐状态及原始报告哈希](test/evidence/native-control-receipts.json)；[九屏最终画面](https://github.com/cnedwin/PortedGamesEgret/blob/e9b6857c366978f3a80f9dd711518591ab7b7ecf/TeaHorseRoad/test/evidence/native-controls-nine-screens.jpg)。新规格为真实 Fold7 外屏 Chrome 的有效 CSS 视口 873×325、DPR 2.625，模拟内缩为零，不代替 884×1104 展开屏或实际刘海验证。 · Measured cover viewport profile, not a physical cutout simulation.
 
 | 规格 · Profile | 尺寸 · CSS px | 检查点 · Checkpoints | 实际原生矩形 · Native rectangles | 独立交叉检查 · Matched controls | 错误/告警 · E/W |
 |---|---:|---:|---:|---:|---:|

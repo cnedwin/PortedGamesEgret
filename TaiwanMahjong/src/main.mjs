@@ -6,7 +6,7 @@ import { browserSaveStorage } from '@egret/engine/web/kit';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { bridgeUiSemantics, createUi } from './ui.mjs';
-import { createScreens } from './screens.mjs';
+import { createScreens, SCREEN_FONT } from './screens.mjs';
 import { createRoundUi } from './round-ui.mjs';
 import { createFelt } from './felt.mjs';
 import { createHud } from './hud.mjs';
@@ -102,7 +102,7 @@ async function startEngine(atlas) {
   const initial = planScreen({ box, design: STAGE, portrait: PORTRAIT, fit: 'expand' });
   const semantics = createUiSemantics({ maxNodes: 1024 }), bridge = bridgeUiSemantics(semantics);
   const game = await play({
-    fontFamily: 'Times New Roman, sans-serif',
+    fontFamily: SCREEN_FONT,
     ...STAGE, portrait: PORTRAIT, fit: 'expand',
     pixelRatio: displayPixelRatio(initial.scale, window.devicePixelRatio, Math.min(box.width, box.height) < TABLET_SHORT_SIDE),
     parent: host, transparent: true, seed: app.seed, semantics: bridge, audio: typeof globalThis.AudioContext === 'function',

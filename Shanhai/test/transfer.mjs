@@ -31,7 +31,7 @@ try{
         await cdp.send('Network.emulateNetworkConditions',{
           offline:false,latency:40,downloadThroughput:1250000,uploadThroughput:625000
         });
-        if(edition==='fallback')await page.route('**/bundle/chapter.gz',r=>r.fulfill({body:'invalid'}));
+        if(edition==='fallback')await page.route(/\/bundle\/chapter\.gz(?:\?.*)?$/,r=>r.fulfill({body:'invalid'}));
       }else{
         // Exercise the legacy decoder for Safari versions without fromBase64.
         await page.addInitScript(()=>Object.defineProperty(Uint8Array,'fromBase64',{value:undefined}));

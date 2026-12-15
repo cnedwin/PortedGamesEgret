@@ -32,10 +32,12 @@ export function mountDepthCell(scene, members, camera, reaches) {
     };
     return;
   }
-  let vertices = 0, indices = 0;
+  const starts = new Uint32Array(members.length + 1);
+  let vertices = 0, indices = 0, member = 0;
   for (const { proxy } of members) {
     vertices += proxy.geometry.vertexCount;
     indices += proxy.geometry.drawCount;
+    starts[++member] = indices;
   }
   const positions = new Float32Array(vertices * 3);
   const faces = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
@@ -54,17 +56,27 @@ export function mountDepthCell(scene, members, camera, reaches) {
     base += xyz.length / 3;
   }
   const geometry = new Geometry3D().setAttribute('position', new Attribute3D(positions, 3)).setIndex(faces);
-  const node = new Mesh3D(geometry, first.material);
+  // World3D selects shadow draw ranges only for a material array. Trim
+  // both ends of the index stream, bridging interior gaps in the same
+  // draw. No vertex/index uploads, new shadow tiles or split draws.
+  const node = new Mesh3D(geometry, [first.material]);
   node.name = 'Station depth cell';
   node.layers = 0;
   node.pickable = node.receiveShadow = false;
   node.castShadow = true;
+  let previousStart = -1, previousEnd = -1;
   node.beforeRender = active => {
     if (active !== camera) return;
-    for (const member of members) {
-      if (reaches(member.box)) { node.castShadow = true; return; }
+    let start = 0, end = members.length - 1;
+    while (start <= end && !reaches(members[start].box)) start++;
+    node.castShadow = start <= end;
+    if (!node.castShadow) return;
+    while (end > start && !reaches(members[end].box)) end--;
+    if (start !== previousStart || end !== previousEnd) {
+      geometry.clearGroups().addGroup(starts[start], starts[end + 1] - starts[start]);
+      previousStart = start;
+      previousEnd = end;
     }
-    node.castShadow = false;
   };
   scene.addChild(node);
   // All static source proxies stay resident for the same lifetime. Leave

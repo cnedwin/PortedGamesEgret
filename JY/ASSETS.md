@@ -13,7 +13,7 @@ This project pays tribute to *Heroes of Jin Yong*, Soft-World, and Jin Yong. The
 - [程序化角色与动作 · Procedural cast](web/jyx2/actors/dream-loader.mjs) 和 [招式表现 · Skill cues](web/jyx2/effects/dream-cues.mjs) 由 Wing 调用 Astra 6.3 Ultra，依据本项目既有角色映射、剧情数据和动作时序编写，经 Codex 集成和测试。场景、界面与拨弦音型亦有 Codex 辅助。原版图集、音乐和备用模型保留各自的来源与使用限制。 · Wing ran Astra 6.3 Ultra to author the rigs, clips and effects against the existing cast, story data and timing. Codex assisted integration, tests, scenery, interface and the new plucked opening phrase. Existing atlases, music and fallback assets retain their original credits and restrictions.
 - [建角界面 · Character creation](web/jyx2/ui/native/birth-view.mjs) 复用各画面模式已有的主角头像和图集解码流程。The selected art mode supplies its existing hero portrait through the map atlas loader.
 - [起始数值 · Starting values](web/jyx2/ui/native/origins.mjs) 独立实现。数值区间依据本项目数据来源对应的 [kys-cpp 建角流程](https://github.com/scarsty/kys-cpp/blob/fe4ad958243b495c4144695f4a9c9fa1f82eddde/src/RandomRole.cpp#L32-L80)。整组重掷与隐藏资质、内力性质的交互参考 [DOS 版选人记录](https://www.cnblogs.com/dark-f/p/18900875)。保留上一组供撤销是本版新增的便捷操作。The implementation uses the ranges in the linked data port. The DOS play record informs the hidden-trait presentation. Undo belongs to this edition. No historical random sequence or exact DOS probabilities are asserted.
-- [旧版主選單書法題字 · Earlier title lettering](web/title-art/hero-script.png) · 为旧版原生标题界面生成的透明金色书法字样，768 × 256。字样无法载入时由白鹭文字组件显示片名。 · Original generated calligraphy for the native title, with live text as fallback.
+- [旧版主菜单题字 · Earlier title lettering](https://github.com/cnedwin/PortedGamesEgret/blob/5131afd642f922950ca045824128bab36058a1c8/JY/web/title-art/hero-script.png) · 旧版生成的 768 × 256 金色题字保存在项目历史中。现版使用上列「江湖俠客夢」题字，加载失败时显示文字。The earlier 768 × 256 gold lettering remains in the project history. The current title uses the new lettering above, with live text as a fallback.
 - [主選單山水插畫 · Title-screen landscape](web/title-art/wuxia-dawn.webp) · 为本 Demo 生成的原创武侠场景 · Original generated wuxia landscape for this demo.
 - [青绿山水 · Jade peaks](web/title-art/jade-peaks.webp) 与 [朱漆云纹 · Cinnabar lacquer](web/title-art/cinnabar.webp) 为本项目用 ImageGen 生成的原创界面纹理。白鹭单独绘制文字和边框。 · Original generated interface artwork. Egret draws text and borders separately.
 - [操作图标 · Control icons](web/jyx2/ui/native/control-icons.mjs) 由 Lucide 0.468.0 的矢量路径转换，保留 [许可和署名 · License and credits](licenses/LUCIDE.txt)。 · Adapted from the vector paths in Lucide 0.468.0.
@@ -61,9 +61,9 @@ Zhang Sanfeng uses the original runtime artwork during exploration and the JYX2 
 
 ## GLB 贴图去重 · GLB texture deduplication
 
-使用 [同一 GLB 内的无损去重工具](tools/optimize-home-glb.mjs) 处理 `web/jyx2/` 中的 `inn3d/scene.glb`、`scene/heluo-scene.glb`、`scene/submap-kit.glb`、`scene/world-scenery-detail.glb` 和 `scene/world-scenery.glb`。文件路径、逻辑缓冲视图的字节和材质外观均保持一致。
+使用 [同一 GLB 内的无损去重工具](tools/optimize-home-glb.mjs) 处理 `web/jyx2/` 中的 `inn3d/scene.glb`、`scene/heluo-scene.glb`、`scene/submap-kit.glb` 和 `scene/world-scenery-detail.glb`。逻辑缓冲视图的字节和材质外观均保持一致。早期处理的[旧版大地图模型](https://github.com/cnedwin/PortedGamesEgret/blob/5131afd642f922950ca045824128bab36058a1c8/JY/web/jyx2/scene/world-scenery.glb)保存在项目历史中。子地图仍加载 `world-scenery-detail.glb`。
 
-The [lossless GLB optimizer](tools/optimize-home-glb.mjs) shares identical embedded texture bytes within each of the five scenes. File paths, logical buffer-view bytes and material appearance are preserved. Run the following from the repository root. Replace the path to check each of the other four models.
+The [lossless GLB optimizer](tools/optimize-home-glb.mjs) shares identical embedded texture bytes within each scene while preserving logical buffer-view bytes and material appearance. The earlier world model is archived at the link above. Submaps still load `world-scenery-detail.glb`. Run the following from the repository root, substituting any of the four current paths above.
 
 ```sh
 model=JY/web/jyx2/inn3d/scene.glb

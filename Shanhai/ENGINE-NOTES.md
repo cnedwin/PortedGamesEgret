@@ -1,7 +1,7 @@
 # 引擎笔记 · Engine notes
 
-### 1. 雨幕前插入一层闪光会让后续静态界面连续重绘 · Inserting a flash before moving rain can invalidate static HUD draws — 未解决 / open
-<!-- engine-note: {"id": "Shanhai#1", "status": "open", "topic": "shared-2d-retention-shift", "workaround": ["src/effects.mjs", "src/main.mjs"]} -->
+### 1. 雨幕前插入一层闪光会让后续静态界面连续重绘 · Inserting a flash before moving rain can invalidate static HUD draws — 已在 `cd18d281` 解决 / resolved in `cd18d281`
+<!-- engine-note: {"id": "Shanhai#1", "status": "resolved", "topic": "shared-2d-retention-shift", "workaround": ["src/effects.mjs", "src/main.mjs"]} -->
 
 - **现象 · What happens**　在白鹭 `50429a74` 上，先画一层短暂的受击闪光，再画 38 条移动雨线和一组位置固定的界面图形。闪光显隐会改变后续命令序号。iPhone 15 Pro Max 上，夔战长帧中 2D 提交耗时约 90 ms，3D 提交约 1 ms。替换为位图后仍能复现。独立测试在 38 条移动指令后加入 60 条固定指令，单帧闪光让这 60 条指令连续三帧未命中缓存。
 
@@ -11,14 +11,12 @@
 
   The game uses `createScreenLayer3D` for impact and low-health tints, keeping the 2D drawing order stable. With `?verify=1`, both renderers report submission timings through `onFrameTiming`. See [QUALITY.md](QUALITY.md).
 
-- **建议 · Suggestion**　为 `SharedPreparationRetention2D` 增加这组回归用例。连续失配后可在固定间隔有限地重试邻位匹配，评估命中率和全动态场景的成本。
+- **状态 · Status**　白鹭 7.2.4（`cd18d281`）在连续未命中后重新检查相邻绘制位置。雨幕前插入闪光后，后续固定 HUD 可以继续命中缓存。游戏保留屏幕层来分开处理闪光。
 
-  Add this insertion case to the `SharedPreparationRetention2D` regression suite. Consider a bounded periodic search for nearby matches after a run of misses and compare the cost on fully animated scenes.
+  Egret 7.2.4 resumes nearby draw lookups after consecutive misses. Static HUD draws can be reused when a flash appears before moving rain. The game keeps its separate screen layer for flashes.
 
-- **状态 · Status**　游戏已绕过，引擎侧待评估。The game has a workaround. Engine review remains open.
-
-### 2. Meshopt 顶点解码改写 Node Buffer 输入 · Meshopt vertex decoding mutates a Node Buffer — 未解决 / open
-<!-- engine-note: {"id": "Shanhai#2", "status": "open", "topic": "meshopt-buffer-slice", "workaround": ["tools/compact-hero.mjs", "test/hero-compact.test.mjs"]} -->
+### 2. Meshopt 顶点解码改写 Node Buffer 输入 · Meshopt vertex decoding mutates a Node Buffer — 已在 `cd18d281` 解决 / resolved in `cd18d281`
+<!-- engine-note: {"id": "Shanhai#2", "status": "resolved", "topic": "meshopt-buffer-slice"} -->
 
 - **现象 · What happens**　在白鹭 `50429a74` 上，从 Node 读取的 `Buffer` 交给 `decodeMeshopt3D` 后，第一次解码修改了末尾的预测值。以下单顶点示例第二次返回 `[2,0,0,0]`。使用浏览器原生 `Uint8Array` 时，两次均为 `[1,0,0,0]`。
 
@@ -31,18 +29,16 @@
   for(let i=0;i<2;i++)console.log([...decodeMeshopt3D(source,1,4,'ATTRIBUTES')]);
   ```
 
-- **游戏里 · In the game**　武卒压缩工具用 `Uint8Array` 视图传入二进制数据。回归测试检查完整原件的 SHA-256，并确认解码后压缩数据未变。
+- **游戏里 · In the game**　武卒压缩工具现在直接传入 Node `Buffer`。回归测试检查完整原件的 SHA-256，并确认解码后压缩数据未变。
 
-  The packing tool passes a plain `Uint8Array` view. The regression test checks the restored GLB digest and verifies that decoding preserves the input.
+  The packing tool now passes a Node `Buffer` directly. The regression test checks the restored GLB digest and verifies that decoding preserves the input.
 
-- **建议 · Suggestion**　`decodeVertices` 中 `Buffer.slice` 共享底层数据。建议用 `Uint8Array.from(source.subarray(end-stride,end))` 单独复制预测值，并增加重复解码测试。
+- **状态 · Status**　白鹭 7.2.4（`cd18d281`）先复制顶点预测值。打包工具已移除额外的视图转换，重复解码同一份输入不会改变原件。
 
-  In `decodeVertices`, `Buffer.slice` aliases the input. Copy the predictor with `Uint8Array.from(source.subarray(end-stride,end))` and test repeated decoding.
+  Egret 7.2.4 copies the vertex predictor before decoding. The packing tool no longer needs a view conversion. Repeated decoding leaves the same input intact.
 
-- **状态 · Status**　打包工具已绕过，引擎侧待修。The packaging workaround is in place. The engine issue remains open.
-
-### 3. 长时间战斗中频繁换字会保留已释放的对象 · Atlas label churn retains released objects — 未解决 / open
-<!-- engine-note: {"id": "Shanhai#3", "status": "open", "topic": "atlas-label-scope-retention", "workaround": ["src/ui/numbers.mjs", "src/ui/hud.mjs", "test/numbers.test.mjs", "test/continuity.mjs"]} -->
+### 3. 长时间战斗中频繁换字会保留已释放的对象 · Atlas label churn retains released objects — 已在 `cd18d281` 解决 / resolved in `cd18d281`
+<!-- engine-note: {"id": "Shanhai#3", "status": "resolved", "topic": "atlas-label-scope-retention", "workaround": ["src/ui/numbers.mjs", "src/ui/hud.mjs", "test/numbers.test.mjs", "test/continuity.mjs"]} -->
 
 - **现象 · What happens**　在白鹭 `50429a74` 上，`createAtlasLabel` 换图和图页重排时将纹理租约与位图登记到传入的 Scope。替换旧内容会释放资源，但 Scope 仍持有已清理的包装对象。独立 Node 实验使用引擎真实的 Scope、租约和位图，模拟光栅器与时钟。80 个标签合计换字 1,500 次，标签全部移除后仍能访问 9,020 个已释放的租约和 1,580 个位图对象，释放 Scope 后归零。此实验不代表 GPU 纹理仍被占用。
 
@@ -52,6 +48,6 @@
 
   Reuse one digit page and fixed bitmap text slots. Cache room symbols separately from the rest of the HUD. Peak JS heap after per-chapter garbage collection dropped from 85.7 MB with the minimap change alone to 34.0 MB with both changes.
 
-- **建议 · Suggestion**　引擎侧可试验每个标签使用固定的清理入口管理当前图页与位图，换页完成即释放旧引用。验证换页取消、过期异步结果及 Scope 提前关闭时的释放顺序。现有副本保持原样。
+- **状态 · Status**　白鹭 7.2.4（`cd18d281`）每个标签只注册一次显示对象，更新、重排或取消时回收旧图片和图页租约。游戏继续复用数字字形与小地图缓存。
 
-  Test an owner registration per label that only retains the current resources. Exercise cancelled repacks, stale completions and early disposal of the parent scope.
+  Egret 7.2.4 registers each label display once and retires old images and page leases on updates, repacks and cancellation. The game continues to reuse digit glyphs and the minimap cache.

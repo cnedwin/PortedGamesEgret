@@ -74,7 +74,7 @@ The dice fall differently every time, and these make each run play differently t
 
 - 全部用引擎的 3D 模块（`@egret/engine/world3d`）和 WebGL 2 渲染器：带阴影的月光、最近的六盏灯火轮流点亮、泛光、环境光遮蔽、贴地的高度雾。地上的火和烧着的人有自己的光：渲染器把八盏以外的点光按屏幕分块来照，只有火光照到的像素为它付出代价，没有东西烧着时不花任何开销（最低画质不开）。
 - 角色使用项目原创设定图在 Tripo Studio 制作，经过减面、贴图处理和蒙皮适配后，以 GLB 分高、中、低三档交付。电脑默认高档，手机默认低档。林冲和陆谦的手指、长兵器握点以及三类庄客的持械动作沿用现有绑定。兵器、石狮、香炉、石灯、山门、山神庙和草料场使用项目自制的几何和材质。角色素材的生成与分发依据见 [Tripo 条款](https://www.tripo3d.ai/terms)。
-- 成片枯草合批实例化绘制，顶点着色器里随阵风起伏，人走过会被拨开。
+- 枯草按地块共用一份几何和材质，视锥外的整块草丛跳过绘制，顶点着色器里随阵风起伏，人走过会被拨开。
 - 枪光、法阵、地面预警和光柱是「网格加一段片元着色器」画的：扫掠、噪声条纹和侵蚀都在着色器里；火星、雪尘和飘雪是实例化的光点。
 - 动作：林冲、陆谦及草料场三类敌人的走跑来自重定向的 [CMU 原始动捕](docs/locomotion-source.md)，步态随实际位移取样。枪、刀、盾和弓各有握点，弓弦跟随拉弓和撒放。受击分吃力和回稳，倒地分失衡、倒下和触地。
 - 地面：重击、落枪和砸地会留下一阵子才淡掉的裂痕；雪地上有会被雪填平的脚印；最高画质下山门甬道和庙前的湿石板会映出场景。贴地有三层随风漂移的薄雾，有横掠画面的风线，每盏灯火周围有一圈被照亮的雪雾；石板和路上有结了冰的积水。
@@ -84,7 +84,7 @@ The dice fall differently every time, and these make each run play differently t
 
 - Everything is drawn with the engine's 3D module (`@egret/engine/world3d`) and its WebGL 2 renderer: shadowed moonlight, the six nearest lamps lit at a time, bloom, ambient occlusion and low-lying height fog. Fire on the ground and men alight cast light of their own: the renderer lights point lights past the eighth by screen tile, so only the pixels a fire reaches pay for it, and with nothing burning it costs nothing (off at the lowest quality).
 - The character meshes were generated in Tripo Studio from original concept art for this project, optimized at three detail levels and skinned to the game's existing rig. Desktop defaults to high detail and phones to low. The articulated hands, grip anchors and combat motions use the existing bindings. Weapons, stone lions, the censer, lanterns, halls and burnt-yard props use geometry and materials made for this game. See the [Tripo terms](https://www.tripo3d.ai/terms) for the generated character assets.
-- Tufts of dry grass render in one instanced draw, swaying with gusts in the vertex shader and parting round whoever walks through.
+- Grass shares geometry and material across spatial instance batches. Visible tufts render together per cell, swaying with gusts in the vertex shader and parting round whoever walks through.
 - Spear light, the formation, the ground warnings and the columns of light are a mesh plus a fragment shader: the sweep, the grain and the erosion happen in the shader. Sparks, snow dust and falling snow are instanced dots.
 - Lin Chong, Lu Qian, and all three yard enemies use retargeted [CMU motion capture](docs/locomotion-source.md) sampled by travel distance. The spear, blades, shield, and bow have dedicated grip anchors. The bowstring follows the draw and release. Two-stage hit reactions and three-stage falls follow the existing combat timing.
 - The ground: heavy cuts, falling spears and slams leave scars that fade after a while; snow keeps footprints until it drifts back into them; at the highest picture quality the wet flags of the gate road and the forecourt mirror the scene. Three layers of thin mist drift over the ground, streaks of blown snow cross the picture, every flame has a halo of lit snow round it, and meltwater has frozen in patches on the flags and along the road.
@@ -235,8 +235,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cd18d281cc5167af27f341c060a6b001edb7a5da`（v7.2.4），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cd18d281cc5167af27f341c060a6b001edb7a5da` (v7.2.4), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ae9cdef4c91847a6694d1d07277a66910f3e0c0b` (v7.2.6), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
 
 引擎入口的完整清单列在生成的来源文件里。 The generated source file lists the full set of engine entry points. [vendor/SOURCE.md](vendor/SOURCE.md)

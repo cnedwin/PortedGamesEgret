@@ -29,7 +29,6 @@ const portraits = new Set(['hero','elder','smith','apothecary','merchant','scout
 const portraitUrl = id => new URL('../assets/portraits/' + (portraits.has(id) ? id : 'scout') + '.webp', import.meta.url).href;
 const $ = id => document.getElementById(id);
 export const professionPortrait = id => portraitUrl(id === 'guard' ? 'hero' : id);
-const roleLabels = { guard:'持盾近战', ritualist:'远程群攻', ranger:'远程追击' };
 export const tierNames = { common:'基础', fine:'精锻', rare:'稀有', epic:'史诗', legendary:'传说' };
 
 export function affixText(instance) {
@@ -62,47 +61,6 @@ function textBlock(tag, text) {
   const node = document.createElement(tag);
   node.textContent = text;
   return node;
-}
-
-export function createProfessionPicker(onConfirm) {
-  const panel = $('profession-panel');
-  const choices = $('profession-choices');
-  let selected = 'guard';
-  function choose(id) {
-    selected = id;
-    for (const button of choices.children) {
-      button.setAttribute('aria-pressed', String(button.dataset.profession === id));
-    }
-    $('profession-confirm').textContent = '以' + PROFESSIONS[id].name + '启程';
-  }
-  choices.replaceChildren(...Object.values(PROFESSIONS).map(role => {
-    const button = control('', () => choose(role.id));
-    const image = document.createElement('img');
-    const description = document.createElement('div');
-    button.dataset.profession = role.id;
-    image.src = professionPortrait(role.id);
-    image.alt = '';
-    description.append(textBlock('small', roleLabels[role.id]), textBlock('strong', role.name),
-      textBlock('span', role.description), textBlock('b', role.active.name + ' · ' + role.rage.name));
-    button.append(image, description);
-    return button;
-  }));
-  function close() {
-    panel.hidden = true;
-    $('title').inert = false;
-    $('new-game').focus({preventScroll:true});
-  }
-  $('profession-confirm').addEventListener('click', () => { close(); onConfirm(selected); });
-  $('profession-cancel').addEventListener('click', close);
-  return {
-    close,
-    open() {
-      choose('guard');
-      $('title').inert = true;
-      panel.hidden = false;
-      choices.firstElementChild.focus({preventScroll:true});
-    }
-  };
 }
 
 export function campaignObjective(state) {

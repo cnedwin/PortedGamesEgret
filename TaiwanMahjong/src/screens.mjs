@@ -16,6 +16,8 @@ const TITLE_SKIN = { accent: GOLD, dim: 0.5 };
 const SHEET_SKIN = { accent: 0x28644a, dim: 0 };
 const SHEET_FOCUS = { menu: 'resumeButton', rules: 'rulesClose', settings: 'setting-sound', record: 'recordClose' };
 const TITLE_TARGET = 82;
+// Keep the original Latin face and use the same Traditional Chinese fallback for wrapping and rendering.
+export const SCREEN_FONT = 'Times New Roman, PingFang TC, Microsoft JhengHei, Noto Sans CJK TC, sans-serif';
 const textMeasure = document.createElement('canvas').getContext('2d');
 const titleCrowd = [1, 3, 2];
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US');
@@ -35,7 +37,7 @@ const button = (name, value, x, y, w, h, action, { primary = false, dark = false
 
 /** Keep numbers and closing punctuation together in Chinese, and words together in English. */
 function linesOf(value, width, size) {
-  textMeasure.font = size + 'px serif';
+  textMeasure.font = size + 'px ' + SCREEN_FONT;
   const chinese = getLanguage() === 'zh';
   const chunks = chinese ? value.match(/\d+(?:[.,]\d+)*|[A-Za-z]+|./gu) ?? [] : value.split(/\s+/);
   const lines = [];

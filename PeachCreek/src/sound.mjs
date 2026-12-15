@@ -1,6 +1,6 @@
 // Original score and county sounds. Prepare audio only when the player uses it.
 import { encodeWav } from '@egret/engine/kit';
-import { createBrowserAudio } from '../vendor/engine/dist/web/audio.js';
+import { createBrowserAudio } from '@egret/engine/web/audio';
 
 const RATE = 22050;
 const TAU = Math.PI * 2;

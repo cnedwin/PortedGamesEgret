@@ -31,8 +31,8 @@ function mapThumb(map) {
 }
 
 /** Screen geometry is local to the engine-owned safe rectangle. No page CSS or window-size fitting. */
-function geometry(host, entry) {
-  const m=host.metrics(), u=m.unit, pad=Math.max(4,Math.round(6*u)), tap=Math.ceil(m.tap);
+function geometry(host, entry, compact=false) {
+  const m=host.metrics(), u=compact?m.unit*.85:m.unit, pad=compact?3:Math.max(4,Math.round(6*u)), tap=Math.ceil(m.tap);
   const limit=entry.kind==='title'?(m.portrait?360:430):entry.kind==='setup'?(m.portrait?420:760):entry.kind==='pause'?(m.portrait?380:660):(m.portrait?420:650);
   const width=Math.max(1,Math.floor(Math.min(m.safe.width-2*pad,limit)));
   const maxHeight=Math.max(1,Math.floor(m.safe.height-2*pad));
@@ -227,7 +227,14 @@ export function createScreens(host, app) {
 
   async function render(entry, deferLayer=false) {
     if(entry.closed)return;
-    const g=geometry(host,entry), plan=scenePlan(entry,g), height=plan.blocks.reduce((a,b)=>a+b.height,0), version=++entry.version;
+    let g=geometry(host,entry), plan=scenePlan(entry,g);
+    // The native layer rejects a modal taller than its safe viewport. Reflow the
+    // content before mounting it, keeping each control at the full 48-unit height.
+    if(!g.portrait&&plan.remaining<0){
+      g=geometry(host,entry,true);
+      plan=scenePlan(entry,g);
+    }
+    const height=g.maxHeight-plan.remaining, version=++entry.version;
     const size={width:g.width,height};
     if(height>g.maxHeight+1)console.warn('screen layout extends beyond safe viewport',entry.id,height,g.maxHeight);
     const fresh=[], freshFocusIds=new Set(), previous=focusId();

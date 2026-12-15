@@ -117,3 +117,24 @@ test('leaving the station cancels an outstanding frame and queued mount',async()
   assert.ok(cancelled);
   assert.equal(mounted,false);
 });
+
+test('Egret texture allocation pressure yields one frame without starving a queued station upload', async()=>{
+  const residency={residentBytes:64*1024*1024,pendingBytes:0};
+  let frame=0;
+  const steps=[],stats={};
+  await streamRooms([{file:'desk',roles:['desk']}],async (_,schedule)=>{
+    await Promise.resolve();
+    await schedule('decode',()=>{steps.push(frame);});
+    await schedule('upload',()=>{steps.push(frame);});
+  },new AbortController().signal,new Map(),stats,{
+    residency:()=>residency,
+    request:tick=>setImmediate(()=>{
+      frame++;
+      if(frame<3)residency.residentBytes+=4*1024*1024;
+      else residency.pendingBytes=4096;
+      tick();
+    }),cancel:clearImmediate,
+  });
+  assert.deepEqual(steps,[2,4]);
+  assert.equal(stats.textureYields,2);
+});

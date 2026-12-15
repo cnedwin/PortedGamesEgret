@@ -18,7 +18,7 @@ export const INK = 0x080f1b,
 const GOLD = AMBER,
   LACQUER = RED;
 
-export const FONT = '"Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif';
+// Keep controls in the original sans face across hosts that resolve CSS font lists.
 export const SANS = '"Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", sans-serif';
 
 const stops = (...pairs) => pairs.map(([offset, color, alpha = 1]) => ({ offset, color, alpha }));
@@ -56,7 +56,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
   const focusShown = () => keyboard?.getSnapshot().focusVisible;
 
   /** A line of text in the page's fonts, made by the game, placed when its words are ready. */
-  async function label(container, text, { x = 0, y = 0, size = 22, color = PAPER, family = FONT, weight = 400, align = 'left', width, wrap = false } = {}) {
+  async function label(container, text, { x = 0, y = 0, size = 22, color = PAPER, family = SANS, weight = 400, align = 'left', width, wrap = false } = {}) {
     const prepare = value => wrap && width ? wrapped(value, width, size, family, weight) : value;
     const made = await game.createLabel({ scope, text: prepare(text), fontSize: size, lineHeight: Math.round(size * 1.38), color, fontFamily: family, fontWeight: weight, locale });
     own({ dispose: () => made.dispose() });

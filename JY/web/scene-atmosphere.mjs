@@ -19,7 +19,7 @@ function gradientTexture({ width, height, stops }) {
   return createTexture(createImageData2D({ width, height, pixels }));
 }
 
-export async function createSceneAtmosphere({ engine, scope, root, project, scale, outputAlpha = 'opaque' }) {
+export async function createSceneAtmosphere({ engine, scope, root, project, scale }) {
   const type = createAssetType('home-atmosphere', isTexture);
   engine.assets.register(type, {
     async load({ id }) { return gradientTexture(gradients[id]); },
@@ -36,7 +36,8 @@ export async function createSceneAtmosphere({ engine, scope, root, project, scal
   light.scaleX = light.scaleY = scale;
   light.x = Math.round(lightX - light.naturalWidth * scale / 2);
   light.y = Math.round(lightY - light.naturalHeight * scale / 2);
-  light.sharedMaterial = createSharedMaterial2D({ blend: outputAlpha === 'opaque' ? 'add-preserve' : 'add-accumulate', filter: 'linear' });
+  // Play submits premultiplied frames even when it clears the 2D background to opaque black.
+  light.sharedMaterial = createSharedMaterial2D({ blend: 'add-accumulate', filter: 'linear' });
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   return {

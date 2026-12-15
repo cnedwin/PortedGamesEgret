@@ -9,7 +9,7 @@ import { startUnlocks } from '../src/core/unlocks.mjs';
 import { createSlots } from '../src/core/save.mjs';
 import { compile, col, scroll, text, row } from '../src/ui/native-kit.mjs';
 import '../vendor/node-register.mjs';
-const { checkView, planView } = await import('../vendor/engine/dist/web/view.js');
+const { checkView, planView } = await import('@egret/engine/ui/view');
 const { createLocale } = await import('../src/ui/locale.mjs');
 
 function fixture(kind, data = {}) {

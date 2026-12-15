@@ -1,6 +1,6 @@
 # 原生界面迁移 · Native UI migration
 
-白鹭 7.2.5 · Egret Rebuild `621de6912fe15ab8b1f11d34c89b8bc71210e73e`
+白鹭 7.2.6 · Egret Rebuild `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`
 
 | 原界面 · Previous layer | 原生实现 · Native layer |
 |---|---|

@@ -423,23 +423,44 @@ function buildGrass(scene, rand, density) {
     places.push(x, snowSurface(x, z, d), z);
   }
   const count = places.length / 3,
-    grass = new InstancedMesh3D(b.geometry(), material, count, 3),
+    geometry = b.geometry(),
+    cells = new Map(),
+    slots = new Array(count),
     quat = [0, 0, 0, 1];
   for (let i = 0; i < count; i++) {
+    // Count first so that every visible cell owns exactly one tightly sized instance buffer.
+    const column = Math.floor((places[i * 3] + 34) / 23);
+    const row = Math.floor((places[i * 3 + 2] + 52) / 24);
+    const key = count < 512 ? 0 : row * 3 + column;
+    let cell = cells.get(key);
+    if (!cell) cells.set(key, cell = { count: 0, next: 0 });
+    cell.count++;
+    slots[i] = cell;
+  }
+  for (const cell of cells.values()) {
+    const grass = new InstancedMesh3D(geometry, material, cell.count, 3);
+    grass.count = cell.count;
+    grass.frustumCulled = true;
+    // Wind (<0.41 m) and passing characters (<0.56 m) displace tips in world space.
+    // Even the smallest tuft needs that margin, including in the shadow pass.
+    grass.boundsScale = 1 + 1.05 / (0.7 * geometry.boundingSphere[3]);
+    grass.layers = 2; // left out of the mirror picture
+    grass.receiveShadow = true;
+    scene.addChild(grass);
+    cell.mesh = grass;
+  }
+  // Keep the original random sequence for every transform, tint and subsequent prop.
+  for (let i = 0; i < count; i++) {
+    const cell = slots[i], grass = cell.mesh, slot = cell.next++;
     const turn = rand() * Math.PI * 2,
       size = 0.7 + rand() * 0.75;
     quat[1] = Math.sin(turn / 2);
     quat[3] = Math.cos(turn / 2);
-    grass.setTransformAt(i, [places[i * 3], places[i * 3 + 1] - 0.03, places[i * 3 + 2]], quat, [size, size * (0.8 + rand() * 0.5), size]);
+    grass.setTransformAt(slot, [places[i * 3], places[i * 3 + 1] - 0.03, places[i * 3 + 2]], quat, [size, size * (0.8 + rand() * 0.5), size]);
     const tone = 0.75 + rand() * 0.5,
       cold = rand();
-    grass.setColorAt(i, tone * (0.92 + cold * 0.1), tone * 0.95, tone * (1.05 - cold * 0.2));
+    grass.setColorAt(slot, tone * (0.92 + cold * 0.1), tone * 0.95, tone * (1.05 - cold * 0.2));
   }
-  grass.count = count;
-  grass.frustumCulled = false;
-  grass.layers = 2; // left out of the mirror picture
-  grass.receiveShadow = true;
-  scene.addChild(grass);
   return { shader, count };
 }
 

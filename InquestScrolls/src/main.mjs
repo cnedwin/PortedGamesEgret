@@ -33,6 +33,9 @@ if (params.get('lang') === 'zh' || params.get('lang') === 'en') store.update((d)
 const wxOf = () => (typeof GameGlobal === 'object' && GameGlobal?.wx) || (typeof wx === 'object' ? wx : null);
 const host = typeof wxOf()?.getSystemInfoSync === 'function' ? wxOf() : null;
 const miniGame = host !== null;
+// LAN HTTP may lack the digest API required by the font manifest. Use labels and the word board
+// in that case, just as in a mini game. Actual verification failures still stop the load.
+const useLabelAndBoard = miniGame || typeof globalThis.crypto?.subtle?.digest !== 'function';
 
 const app = {
   game: null,
@@ -40,9 +43,8 @@ const app = {
   kit: null,
   sound: null,
   editing: false,
-  board: miniGame || params.get('board') === '1',
-  // No CanvasKit: paragraphs from labels. A mini game has none; ?plain=1 tries the same on a page.
-  plain: miniGame || params.get('plain') === '1',
+  board: useLabelAndBoard || params.get('board') === '1',
+  plain: useLabelAndBoard || params.get('plain') === '1',
   quality: miniGame || params.get('quality') === 'low' || (params.get('quality') !== 'high' && (navigator.deviceMemory ?? 8) <= 2) ? 'low' : 'high',
   notice: null,
   lang: () => settingsOf(store.data).language,

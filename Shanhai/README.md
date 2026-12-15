@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《山海·夺天》是基于[新白鹭引擎 7.2.2](https://github.com/cnedwin/Egret_rebuild)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
+《山海·夺天》是基于[新白鹭引擎 7.2.6](https://github.com/cnedwin/Egret_rebuild)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
 
-*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.2.2](https://github.com/cnedwin/Egret_rebuild). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
+*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
 
 [GitHub Pages 试玩入口 · Play on GitHub Pages](https://cnedwin.github.io/PortedGamesEgret/Shanhai/)
 
@@ -294,6 +294,10 @@ Use `?quality=low` for lighter rendering or `?lang=en` for English. In a separat
 
 ### 启动包与离线版 · Launch bundle and offline build
 
+标题页只预建入场或读档落点附近的地形。探索时，镜头范围外再预建八米，传送后立即建齐可见区域。十章都保留原来的场景密度、阴影和材质。
+
+The title prepares terrain near the starting or saved position. Exploration adds eight metres of lookahead. Teleports build the visible area immediately. All ten chapters retain their original geometry, shadows and materials.
+
 后九章共用可选的天幕图集，网页按需加载。战斗中的小地图单独绘制迷雾、道路和房间，复用相同标记。气血、战意、计时和伤害数字共用白鹭位图字体，未加载完成时使用普通文字。用 `node test/continuity.mjs` 检查连续过关时的脚本堆占用。此测试主动触发垃圾回收，不能用来评价帧率。
 
 The web build streams one optional horizon atlas for the later chapters. The minimap reuses local room geometry and updates its paths separately from the static combat HUD. Health, valor, timers and damage share an Egret bitmap font with a text fallback. The continuity test collects garbage after each chapter and reports JS heap use. Measure frame times separately.
@@ -369,7 +373,8 @@ Check the character ID, existing models and task receipts before requesting new 
 | `createWebGL2Renderer3D` | 高画质开启阴影、泛光和抗锯齿 · Render shadows, bloom and antialiasing at high quality | `src/main.mjs` |
 | `createPerspectiveCamera3D` | 从海岸近景转入俯视追随镜头 · Move from the shore close-up to an elevated chase view | `src/main.mjs`, `src/camera.mjs` |
 | `loadGltfFromUrl3D` | 按选角和接近距离加载模型 · Load rigs on hero selection and enemy approach | `src/main.mjs`, `src/actors/wuzu.mjs`, `src/actors/creatures.mjs` |
-| `createGeometry3D` | 按地块合并石阶、屋檐和岩壁 · Batch paving, roofs and cliffs by area | `src/land/batch.mjs` |
+| `Geometry3D` | 按地块合并石阶、屋檐和岩壁 · Batch paving, roofs and cliffs by area | `src/land/batch.mjs` |
+| `Attribute3D` | 同一材质下逐位相同的 UV、颜色或法线共享静态顶点缓冲 · Reuse static buffers for bit-identical UVs, colors and normals per material | `src/land/batch.mjs` |
 | `createCustomShader3D` | 渲染月光、浪花、雨湿石板与封印 · Shade moonlight, surf, wet stone and seals | `src/land/weather.mjs` |
 | `InstancedMesh3D` | 批量绘制预警、地面印记和电光 · Batch attack warnings, ground marks and lightning | `src/effects.mjs` |
 | `Sprite` | 绘制选角、神域图、战斗界面和行囊 · Draw hero selection, realms, HUD and satchel | `src/ui/origins.mjs`, `src/ui/realms.mjs`, `src/ui/hud.mjs`, `src/ui/forge.mjs` |
@@ -379,9 +384,19 @@ Check the character ID, existing models and task receipts before requesting new 
 
 ## 已验证 · Verified
 
-本轮 330 项 Node 测试通过。iPhone 15 Pro Max 的 Edge 实测武卒、游侠新主线均为 1 级，游侠可换手、缩放后继续移动，加载后可边走边放技能。此前 Edge Metal 验证了十章主线、十条猎线、观景、加载失败后重试和离线读档。iPhone 15 Pro Max 在 Safari 跑通十章并完成青丘逐猎首战。手动操作与脚本输入的覆盖范围、帧时间和前版记录见 [QUALITY.md](QUALITY.md)。
+白鹭 7.2.6 的 333 项 Node 测试全部通过。Mac 版 Edge 使用 Metal 验证了首章战斗、击败夔、结算和重新读档。
 
-All 330 Node tests passed. On an iPhone 15 Pro Max in Edge, both Vanguard and Ranger started at level 1. The Ranger could switch thumbs, move after zooming and cast while moving after an asset wait. Earlier Edge Metal tests covered ten chapters, ten hunt routes, scenic view, loading recovery and offline restores. Safari on an iPhone 15 Pro Max cleared all ten chapters and the first fight on the Qingqiu route. See [QUALITY.md](QUALITY.md) for scripted input, frame timings and earlier results.
+On Egret 7.2.6, all 333 Node tests passed. Edge on macOS with Metal covered combat, defeating Kui, chapter completion and save reload.
+
+白鹭 7.2.5 版本的 333 项 Node 测试通过。Edge Metal 已验证首章流程、压缩包加载和故障回退。十章 41 个固定机位的绘制次数与三角形数均与前版一致，详见 [QUALITY.md](QUALITY.md)。本轮未测手机。
+
+On Egret 7.2.5 all 333 Node tests passed. Edge Metal covered chapter one, compressed loading and fallback. Draw and triangle counts matched the previous build across 41 terrain views in ten chapters. This pass did not include a phone test.
+
+### 前版真机记录 · Previous device tests
+
+前版 330 项 Node 测试通过。iPhone 15 Pro Max 的 Edge 实测武卒、游侠新主线均为 1 级，游侠可换手、缩放后继续移动，加载后可边走边放技能。此前 Edge Metal 验证了十章主线、十条猎线、观景、加载失败后重试和离线读档。iPhone 15 Pro Max 在 Safari 跑通十章并完成青丘逐猎首战。手动操作与脚本输入的覆盖范围、帧时间和前版记录见 [QUALITY.md](QUALITY.md)。
+
+The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, both Vanguard and Ranger started at level 1. The Ranger could switch thumbs, move after zooming and cast while moving after an asset wait. Earlier Edge Metal tests covered ten chapters, ten hunt routes, scenic view, loading recovery and offline restores. Safari on an iPhone 15 Pro Max cleared all ten chapters and the first fight on the Qingqiu route. See [QUALITY.md](QUALITY.md) for scripted input, frame timings and earlier results.
 
 ### 早期版本记录 · Earlier builds
 
@@ -465,7 +480,7 @@ All 330 Node tests passed. On an iPhone 15 Pro Max in Edge, both Vanguard and Ra
 
 ## 引擎副本 · Engine copy
 
-副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/50429a7480601f0b8e8749a25340034b2f8f5dcc) `50429a7480601f0b8e8749a25340034b2f8f5dcc`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
+副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b) `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
 
 See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance and licences. Run the following in the engine checkout with the game directory as the destination.
 
@@ -481,3 +496,7 @@ node tools/vendor-game.mjs /path/to/PortedGamesEgret/Shanhai \
 从案例仓库根目录运行 `node tools/engine-files.mjs record Shanhai` 登记共享快照。检查页面导入映射与 `vendor/importmap.json` 一致，再重建启动包。
 
 From the gallery root, run `node tools/engine-files.mjs record Shanhai` to register the shared snapshot. Check the page against `vendor/importmap.json` and rebuild the launch bundle.
+
+白鹭 7.2.6 源码中的 RSDK 示例适配器会逐文件验证 [指定版本的游戏源码和资源](https://github.com/cnedwin/PortedGamesEgret/tree/f35ed3d0a020043eade3468389523bcc8cb8e002/Shanhai)。复现该示例时请使用链接中的提交，详见[原生打包说明](https://github.com/cnedwin/Egret_rebuild/blob/v7.2.6/runtime-sdk/ios/README.zh-CN.md)。
+
+The RSDK example in the Egret 7.2.6 source tree authenticates the game source and assets from the [pinned game revision](https://github.com/cnedwin/PortedGamesEgret/tree/f35ed3d0a020043eade3468389523bcc8cb8e002/Shanhai). Use that revision to reproduce the [native example](https://github.com/cnedwin/Egret_rebuild/blob/v7.2.6/runtime-sdk/ios/README.md).

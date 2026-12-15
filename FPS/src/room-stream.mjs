@@ -5,7 +5,7 @@ import { createRegionStream3D } from '@egret/engine/webgl2/world3d';
 // decoder, then finish the whole map, even if the player never turns around.
 // The bundle owns the GLBs. The stream owns only pending work.
 export async function streamRooms(jobs, load, signal, slots, stats,
-  { request = requestAnimationFrame, cancel = cancelAnimationFrame, now } = {}) {
+  { request = requestAnimationFrame, cancel = cancelAnimationFrame, now, residency } = {}) {
   if (signal.aborted || !jobs.length) return;
   const byId = new Map(jobs.map(job => [job.file, job]));
   const start = PLACES.spawn;
@@ -14,7 +14,10 @@ export async function streamRooms(jobs, load, signal, slots, stats,
     return {id: file, x, z};
   });
   const stages = stats.stages = {load:0, decode:0, upload:0};
-  let frame;
+  // 7.2.5 reports material texture bytes on both graphics backends.
+  // Don't launch more room work on a large upload frame. Use deltas,
+  // not total footprint, and force progress even during constant churn.
+  let frame, yielded = false, previousBytes = residency?.()?.residentBytes;
   const stream = createRegionStream3D({
     radius: Math.max(...regions.map(r => Math.hypot(start.x-r.x, start.z-r.z))) + 1,
     // Network starts and image requests can be nearly free. Admit a second
@@ -38,10 +41,20 @@ export async function streamRooms(jobs, load, signal, slots, stats,
       signal.addEventListener('abort', stop, {once:true});
       function tick() {
         try {
-          stream.pump();
+          const memory = residency?.();
+          const burst = memory && (memory.pendingBytes > 0 ||
+            memory.residentBytes - previousBytes >= 1024 * 1024);
+          previousBytes = memory?.residentBytes;
+          if (burst && !yielded) {
+            yielded = true;
+          } else {
+            yielded = false;
+            stream.pump();
+          }
           for (const {id} of regions) {
             const state = stream.status(id);
             if (state === 'loading' || state === 'queued') {
+              if (yielded) stats.textureYields = (stats.textureYields ?? 0) + 1;
               frame = request(tick);
               return;
             }

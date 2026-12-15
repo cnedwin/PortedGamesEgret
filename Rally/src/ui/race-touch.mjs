@@ -17,12 +17,9 @@ export function bindRaceAction(host,target,{
   const same=contact=>active?.session===contact.session;
   const remember=(kind,c)=>{detail=contactDetail(c,kind);};
   const trackMove=c=>{
-    if(!active||!same(c))return;
+    // The HUD can resize without recreating controls. Keep the pause tolerance in CSS pixels.
+    if(!pause||!active||!same(c))return;
     if(Math.hypot(c.globalX-active.x,c.globalY-active.y)*(host.metrics()?.scale??1)>12)active.swiped=true;
-  };
-  const inside=c=>{
-    const local=target.globalToLocal(c.globalX,c.globalY),rect=target.hitArea;
-    return Boolean(local&&rect&&local.x>=rect.x&&local.x<rect.x+rect.width&&local.y>=rect.y&&local.y<rect.y+rect.height);
   };
   // Observe the target's own routed events before the engine ActionControl receives them;
   // it owns pressed/activation state and its native terminal observer also handles lost capture.
@@ -37,14 +34,14 @@ export function bindRaceAction(host,target,{
   });
   listen(input.events.end,e=>{
     const c=e.payload;if(!same(c))return;
-    trackMove(c);active.c=c;remember('end',c);validRelease=!active.swiped&&inside(c);
+    trackMove(c);active.c=c;remember('end',c);validRelease=!active.swiped;
   });
   listen(input.events.cancel,e=>{
     const c=e.payload;if(!same(c))return;
     active.c=c;remember('cancel',c);validRelease=false;
   });
   const control=scope.use(createActionControl({
-    input,target,
+    input,target,activation:pause?'releaseInside':'capturedRelease',
     onPressChange(pressed){
       held=pressed;
       if(pressed){

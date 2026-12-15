@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../vendor/node-register.mjs';
-const { GLNativeSession } = await import('../vendor/engine/dist/web/webgl2Native.js');
+const { GLNativeSession } = await import('../vendor/engine/dist/web/webgl2/webgl2Native.js');
 const { createSharedWebGL2Host } = await import('../vendor/engine/dist/web/webgl2.js');
 const { SHARED_REGION_WINDOW_BYTES_2D } = await import('../vendor/engine/dist/rendering/packSharedDraws2D.js');
 

@@ -364,7 +364,7 @@ try {
   checks.push([true, 'A second finger cancels the ink preview. A full stroke builds the bridge only on lift']);
 
   const profile = await page.evaluate(() => window.__scrollProfile?.());
-  assert.equal(profile?.engine, '7.2.1');
+  assert.equal(profile?.engine, '7.2.6');
   assert.equal(profile.backend, 'WebGL2');
   assert.equal(profile.viewportCSS.width, 400);
   assert.equal(profile.viewportCSS.height, 860);

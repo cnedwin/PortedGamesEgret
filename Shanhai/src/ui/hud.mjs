@@ -166,7 +166,7 @@ export function createHud(game){
     label('choose-hero',who,switchX+17,52,en?(who.length>19?14:15):19,pale);
     area('origins',switchX,52,204,88);
     if(vm.degraded)button('retryModels',tr('retryModels'),w-200,h-110,345,false,55);
-    soft('edition',(['壹    /    LIUBO','贰    /    LUWU','叁    /    QINGQIU','肆    /    ZHANGE','伍    /    FENTIAN','陆    /    CHONGWU','柒    /    GUISHAN','捌    /    KUNLUN','玖    /    GONGGONG','拾    /    ZHONGSHAN'][(vm.s.chapter??1)-1])+'      ·      EGRET  7.2.2',38,h-31,14,dim,{font:sans,align:'left',weight:500});
+    soft('edition',(['壹    /    LIUBO','贰    /    LUWU','叁    /    QINGQIU','肆    /    ZHANGE','伍    /    FENTIAN','陆    /    CHONGWU','柒    /    GUISHAN','捌    /    KUNLUN','玖    /    GONGGONG','拾    /    ZHONGSHAN'][(vm.s.chapter??1)-1])+'      ·      EGRET  7.2.6',38,h-31,14,dim,{font:sans,align:'left',weight:500});
     if(!vm.degraded){
       const p=vm.s.profile,c=pathColor(p.job??0,origin),go=canAdvance(p);
       const ax=w-143,ay=h-54;

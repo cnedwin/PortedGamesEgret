@@ -5,6 +5,19 @@
 - `node --test test/*.test.mjs` 覆盖移动、边界、路线显现、错印重试、收卷和引擎版本。
 - `node test/accept.mjs` 从实际 HTTP 入口跑竖屏完整路线，在减少动态效果下对照[封面](test/baseline/01-title.png)与[人物近景](test/baseline/01ca-face.png)。画面确认变更后可用 `node test/accept.mjs --update` 更新基线。浏览器采样和真机测量分开记录。
 
+## 白鹭 7.2.6 · Egret 7.2.6
+
+- 84 项 Node 测试通过。竖屏浏览器走完三色套印与结局。题字的预加载方式与引擎的 `fetch` 请求对齐后，Edge Metal 验收不再报告未使用的预加载。iPhone 15 Pro Max Safari 实测展开游记、进入码头并打开游记，题字只请求一次。
+- All 84 Node tests passed. The portrait browser test covered the three-colour print and the ending. Matching the title preload to the engine’s `fetch` request removed the unused-preload warning in Edge with Metal. On iPhone 15 Pro Max, Safari loaded the lettering once while opening the scroll, entering the quay and reading the journal.
+
+## 2026-12-12 · 风物印谱与三色套印 · Seal album and three-colour print
+
+游戏版本 `0dffc0b`（#338），白鹭 7.2.1 / WebGL2。Node 84 项通过。Windows 上以 Edge Chromium 无头模式和 SwiftShader、400 × 860 CSS 像素的触屏视口跑过 16 项浏览器检查。覆盖古碑传拓、煎豆腐、三色套印、石坊考辨、残卷校勘、全彩合卷、重开后保留印谱和配乐场景切换。封面和人物近景原有截图基线均通过，HTTP 与控制台错误为 0。
+
+At game revision `0dffc0b` (#338), 84 Node tests and 16 headless Edge Chromium checks passed. The run used Egret 7.2.1 / WebGL2 with SwiftShader in an emulated 400 × 860 touch viewport on Windows. It covered the new activities, the full-colour ending, album retention after restart, district audio switching and both existing image baselines, with no HTTP or console errors. This run did not measure hardware performance or listen to the mix on a phone.
+
+本轮为软件渲染和模拟触屏，未重新测量手机性能或实听混音。400 × 860 视口的全彩合卷结局中，画卷顶边遮住了部分品第行文字。下方真机记录对应此前版本。 / In this viewport, the top of the final artwork partly covers the line that reports the ending grade. The hardware records below apply to earlier revisions.
+
 ## 2026-12-11 · 胡伯洋小像与地标精修
 
 白鹭 7.2.1，WebGL2。75 项 Node 测试和 15 项 Chromium 检查通过，引擎检查零错误、零警告。浏览器以 400 × 860 的触屏窗口验证近看、全身切换、转身返回、双指缩放和双指取消画桥。SwiftShader 用于核对功能，性能另见[浏览器采样](test/evidence/ink-wash-browser/profile.json)。
@@ -28,15 +41,13 @@
 
 帧间隔来自 Play 帧时钟，包含转场、截图和同步录制期间的长帧。CPU 提交时间只含 World3D 主渲染调用，独立镜面预绘和 GPU 完成时间未计入。
 
-[小像](test/evidence/ink-wash-iphone/01pa-face.jpg) · [侧面](test/evidence/ink-wash-iphone/01pb-profile.jpg) · [水亭门](test/evidence/ink-wash-iphone/01c-study.jpg) · [徽州印坊](test/evidence/ink-wash-iphone/03b-workshop.jpg) · [许国石坊](test/evidence/ink-wash-iphone/04cc-stone-arch.jpg) · [沿檐行走](test/evidence/ink-wash-iphone/04ce-eaves.jpg) · [书屋](test/evidence/ink-wash-iphone/04e-temple.jpg) · [南孔夜读](test/evidence/ink-wash-iphone/04f-epilogue.jpg)
+[小像](https://github.com/cnedwin/PortedGamesEgret/blob/eba554c77f73f741c8cc3f0e76d0bb75df704b03/OneScroll/test/evidence/ink-wash-iphone/01pa-face.jpg) · [侧面](https://github.com/cnedwin/PortedGamesEgret/blob/eba554c77f73f741c8cc3f0e76d0bb75df704b03/OneScroll/test/evidence/ink-wash-iphone/01pb-profile.jpg) · [水亭门](https://github.com/cnedwin/PortedGamesEgret/blob/eba554c77f73f741c8cc3f0e76d0bb75df704b03/OneScroll/test/evidence/ink-wash-iphone/01c-study.jpg) · [徽州印坊](https://github.com/cnedwin/PortedGamesEgret/blob/eba554c77f73f741c8cc3f0e76d0bb75df704b03/OneScroll/test/evidence/ink-wash-iphone/03b-workshop.jpg) · [许国石坊](https://github.com/cnedwin/PortedGamesEgret/blob/eba554c77f73f741c8cc3f0e76d0bb75df704b03/OneScroll/test/evidence/ink-wash-iphone/04cc-stone-arch.jpg) · [沿檐行走](https://github.com/cnedwin/PortedGamesEgret/blob/eba554c77f73f741c8cc3f0e76d0bb75df704b03/OneScroll/test/evidence/ink-wash-iphone/04ce-eaves.jpg) · [书屋](https://github.com/cnedwin/PortedGamesEgret/blob/eba554c77f73f741c8cc3f0e76d0bb75df704b03/OneScroll/test/evidence/ink-wash-iphone/04e-temple.jpg) · [南孔夜读](https://github.com/cnedwin/PortedGamesEgret/blob/eba554c77f73f741c8cc3f0e76d0bb75df704b03/OneScroll/test/evidence/ink-wash-iphone/04f-epilogue.jpg)
 
 [真机性能](test/evidence/ink-wash-iphone/profile.json) · [流程和录屏校验值](test/evidence/ink-wash-iphone/receipt.json) · [清理凭据](test/evidence/ink-wash-iphone/cleanup.json)
 
 ## 2026-12-11 · 《墨印徽州》首轮画面基线
 
 白鹭 7.2.1，WebGL2。35 项 Node 测试通过，引擎检查零错误、零警告。Chromium 触屏窗口 400 × 860，SwiftShader 软件渲染下通过 12 项流程检查。封面题签实际加载、封面下方的 World3D 暂停、人物小像转身与返回、双指缩放、双指取消画桥、错印重试、收卷重开均通过。软件渲染只作为功能回归，另存 [浏览器采样](test/evidence/huizhou-browser/profile.json)。
-
-[题签](test/evidence/huizhou-browser/01-title.png) · [落笔预览](test/evidence/huizhou-browser/08-ink-preview.png) · [印坊街口](test/evidence/huizhou-browser/04-workshop.png) · [错版](test/evidence/huizhou-browser/05-offset-print.png) · [石坊](test/evidence/huizhou-browser/06-stone-arch.png)
 
 ### iPhone 15 Pro Max
 
@@ -53,8 +64,6 @@
 
 录制、截图和切换场景期间存在长帧。表中间隔来自 Play 帧时钟，不能据此声称全程稳定 60 帧。World3D 提交计时仅覆盖主渲染调用，不含独立镜面预绘和 GPU 完成时间。静态题签加载后暂停被遮挡的 3D 视图，开始页读数单列于原始数据。
 
-[真机封面](test/evidence/huizhou-iphone/01a-title.jpg) · [人物](test/evidence/huizhou-iphone/01p-portrait.jpg) · [水亭门](test/evidence/huizhou-iphone/02-bridge.jpg) · [许国石坊与印坊](test/evidence/huizhou-iphone/03b-workshop.jpg) · [书屋](test/evidence/huizhou-iphone/04e-temple.jpg) · [收卷](test/evidence/huizhou-iphone/05-ending.jpg)
-
 [真机性能](test/evidence/huizhou-iphone/profile.json) · [流程与视频校验值](test/evidence/huizhou-iphone/receipt.json) · [手机清理凭据](test/evidence/huizhou-iphone/cleanup.json)
 
 ## 后续验证
@@ -69,20 +78,18 @@
 
 - Chromium / SwiftShader，400×860 CSS 像素，设备模拟触屏。标题启动、浮动摇杆移动与松手归零、双指缩放、落笔成桥、过桥进徽州、毛豆腐摊、错印并重试、南孔收卷重开均通过。HTTP 与控制台错误为 0。
 - 847 个游戏更新间隔，中位数 16.7 ms，P95 16.8 ms。这组数字来自该次浏览器录制，可用于同环境回归对照。
-- 运行截图 [开始页](test/evidence/01-title.png) · [开桥](test/evidence/02-bridge.png) · [套印错位](test/evidence/03-offset-print.png) · [收卷](test/evidence/04-ending.png)
 
 ### 2026-12-11 · iPhone Safari
 
 - iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2，竖屏 430×775 CSS 像素。真机自动点选「展开游记」，浮动摇杆走至岸边，再点「落笔」。三次操作都经系统产生可信触摸，记录到 Safari 的负数触点，桥完整展开。零 HTTP 资源错误。
 - 落笔后的 109 个游戏更新间隔，中位数与 P95 均为 17 ms，最大 100 ms，记录 17 次 World3D 绘制调用。这是第一段场景的短采样。
 - 真机验收覆盖开场、移动和开桥，双指缩放与其余章节由浏览器验收覆盖。测试页已关闭，经标签页清单复核。原有页面和原本竖屏方向保留。
-- [开桥截图](test/evidence/iphone-safari-bridge.png) · [验收与清理记录](test/evidence/iphone-safari.json)
+- [验收与清理记录](test/evidence/iphone-safari.json)
 
 ### 2026-12-11 · 参赛首章浏览器复验
 
 - Chromium / SwiftShader，400×860 CSS 像素，模拟触屏。10 项端到端检查通过，9 项 Node 测试通过。封绘、详细铁鏊模型、浮动摇杆、双指缩放、分区声音、煎豆腐、两色套印、南孔收卷与重新开始均覆盖，HTTP 与控制台错误为 0。
 - [分区性能数据](test/evidence/contest-browser/profile.json) 同时记录 Play 帧间隔和 World3D CPU 提交时间。软件渲染结果可作为同环境回归基准。它们与 GPU 计时及真机结果分列。
-- [封面](test/evidence/contest-browser/01-title.png) · [水亭门](test/evidence/contest-browser/02-bridge.png) · [印坊](test/evidence/contest-browser/04-workshop.png) · [套印](test/evidence/contest-browser/05-offset-print.png) · [许国石坊](test/evidence/contest-browser/06-stone-arch.png)
 
 ### 2026-12-11 · 参赛首章 iPhone 录屏验收
 

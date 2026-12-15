@@ -1,5 +1,13 @@
 # 品质验收 · Quality — Snow at the Mountain Temple · 风雪山神庙
 
+## 2026-12-13 白鹭 7.2.5 草丛分区 · Grass visibility
+
+三档分别保留 5,285、10,570、15,100 丛枯草。按实例矩阵和颜色排序后逐档比较字节摘要，分区前后一致。每个分区为风和人物拨草预留 1.05 米形变余量，共享几何、材质和着色器。镜面反射仍排除草丛。
+
+用 7.2.5 的 RenderList3D、932 × 430 宽高比和 36° 视野核对。高档相机位于 (0, 6, −26) 并看向 (0, 1, −34) 时，草丛主通道从 15,100 丛降到 4,878 丛，绘制从 1 次增至 4 次。标题远景仍显示全部 15,100 丛，绘制从 1 次增至 12 次。这个取舍只衡量提交的实例数与批次，不能推算帧率。
+
+All three density settings preserve the exact transforms and tints. The forward view in the test submits 4,878 of 15,100 tufts in four draws. The wide title view retains all tufts and costs twelve draws. These are render-list counts, not measured frame rates.
+
 ## 2026-12-13 冷启动关键路径 · Cold startup critical path
 
 浏览器一次请求由固定白鹭副本和游戏源码生成的 ES module。启动页同时请求战斗字形图集，应用入口读取当前存档和画质后，立即请求所选场景包，与 2D 宿主初始化重叠。主线程在每批场景几何转换之间让出执行，标题仍等待当前画质的场景、林冲模型、HUD 和着色程序准备完成。

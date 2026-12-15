@@ -29,6 +29,32 @@ const norm = (v,s=1) => {
   return [v[0]*k,v[1]*k,v[2]*k];
 };
 
+// Egret 7.2.5 keys static GPU buffers by Attribute3D identity. Within one
+// chapter, panels and ornament runs often have identical surface streams.
+// Keep one candidate per layout on the short-lived material, compare every
+// bit on a hit (including signed zeros), and never share mutable positions.
+const surfaces=new WeakMap();
+function surface(material,key,data,size){
+  let layouts=surfaces.get(material);
+  if(!layouts){
+    layouts=new Map();
+    surfaces.set(material,layouts);
+    material.onDispose(()=>surfaces.delete(material));
+  }
+  const id=key+data.length,prior=layouts.get(id);
+  if(prior){
+    const a=new Uint32Array(prior.data.buffer,prior.data.byteOffset,data.length);
+    const b=new Uint32Array(data.buffer,data.byteOffset,data.length);
+    let i=0;
+    while(i<b.length&&a[i]===b[i])i++;
+    if(i===b.length)return prior;
+  }
+  const result=new Attribute3D(tight(data),size);
+  if(!prior)layouts.set(id,result);
+  return result;
+}
+const tight=data=>data.byteLength>=data.buffer.byteLength*.98?data:data.slice();
+
 export class Batch {
   // Write the final float precision only after construction and normal
   // calculation. Public views also support createGeometry3D(batch) for props.
@@ -126,13 +152,12 @@ export class Batch {
     if (!this.vertices) return;
     // Hand the engine a tight buffer. Large, nearly full streams can stay
     // in place. Copy the others once to release unused growth capacity.
-    const tight=data=>data.byteLength>=data.buffer.byteLength*.98?data:data.slice();
     const geometry=new Geometry3D()
       .setAttribute('position',new Attribute3D(tight(this.positions),3))
-      .setAttribute('uv',new Attribute3D(tight(this.uvs),2))
-      .setAttribute('color',new Attribute3D(tight(this.colors),3))
+      .setAttribute('uv',surface(material,'uv',this.uvs,2))
+      .setAttribute('color',surface(material,'color',this.colors,3))
       .setIndex(this.vertices<=65535&&this.idx instanceof Uint32Array?new Uint16Array(this.indices):tight(this.indices))
-      .setAttribute('normal',new Attribute3D(tight(this.normals),3));
+      .setAttribute('normal',surface(material,'normal',this.normals,3));
     const mesh=new Mesh3D(geometry,material);
     mesh.name=name; mesh.castShadow=shadow; mesh.pickable=false;
     return parent.addChild(mesh);

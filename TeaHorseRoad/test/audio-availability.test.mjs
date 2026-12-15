@@ -41,7 +41,7 @@ for (const contextName of ['AudioContext', 'webkitAudioContext']) {
       sampleRate = 48000;
       destination = {};
       closes = 0;
-      createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
+      createGain() { return { gain: { value: 1, setTargetAtTime(value) { this.value = value; } }, connect() {}, disconnect() {} }; }
       createBuffer(channels, length) {
         const samples = Array.from({ length: channels }, () => new Float32Array(length));
         return { getChannelData: index => samples[index] };
@@ -56,6 +56,15 @@ for (const contextName of ['AudioContext', 'webkitAudioContext']) {
       assert.equal(sound.available, true);
       assert.ok(sound.listener.context instanceof TestContext);
       const context = sound.listener.context;
+      sound.hush(true);
+      sound.volume = 0.42;
+      assert.equal(sound.listener.volume, 0);
+      sound.hush(false);
+      assert.equal(sound.listener.volume, 0.42);
+      sound.volume = 0;
+      sound.hush(true);
+      sound.hush(false);
+      assert.equal(sound.listener.volume, 0, 'resume respects mute');
       sound.dispose();
       sound = undefined;
       assert.equal(context.closes, 1);

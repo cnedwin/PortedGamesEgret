@@ -2,14 +2,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-
-
-
-const targets=[
-  'vendor/engine/dist/web/BrowserFrameLoop.js','vendor/engine/dist/web/BrowserPlay.js',
-  'vendor/engine/dist/web/BrowserSemantics.js','vendor/engine/dist/Engine.js',
-  'vendor/engine/dist/web/WebGL2Host.js','src/main.mjs'
+// --root also accepts older game checkouts with the pre-7.2.1 module layout.
+export const targets=[
+  'vendor/engine/dist/web/platform/BrowserFrameLoop.js','vendor/engine/dist/web/play/BrowserPlay.js',
+  'vendor/engine/dist/web/platform/BrowserSemantics.js','vendor/engine/dist/core/Engine.js',
+  'vendor/engine/dist/web/webgl2/WebGL2Host.js','src/main.mjs'
 ];
+const legacy=new Map(targets.slice(0,5).map(file=>[file.replace(/\/(platform|play|core|webgl2)\//,'/'),file]));
+export function profileTarget(file) {return legacy.get(file) ?? file;}
 const helper='const __lpMeasure=(name,fn)=>{const p=globalThis.__lanternProfiler,t=p?.begin(name);try{return fn();}finally{if(t!==undefined)p?.end(t);}};\n';
 function one(src,before,after) {
   const where=src.indexOf(before);
@@ -28,18 +28,23 @@ export function transformSource(relative,original,{compact=false,backpressure=fa
   const src=original.replace(/\r\n/g,'\n');
   if(src.includes('const __lpMeasure=') || src.includes('__lpT_engine')) throw new Error('Already instrumented: '+relative);
   let s=src;
-  switch(relative) {
+  switch(profileTarget(relative)) {
     case targets[0]: {
+      const modern=s.includes("engine.renderSharedFrame(optionsForFrame)");
       s=wrap(s,'const tick = (milliseconds) => {','\n    };\n    const stop = () => {','engine.frame.cpu');
       s=one(s,'const gap = last === undefined ? 0 : Math.max(0, (milliseconds - last) / 1000);','const gap = globalThis.__lanternDenseProfile?.fixedDt ?? (last === undefined ? 0 : Math.max(0, (milliseconds - last) / 1000));');
       s=expression(s,'engine.advanceTime(seconds)','engine.clock');
       s=expression(s,'update?.(delta)','engine.frame.update');
-      s=expression(s,"engine.renderSharedFrame(typeof frame === 'function' ? frame() : frame)",'engine.frame.render');
-      if(backpressure) s=one(s,'if (host !== undefined && host.getStatus().pendingFrames >= limit)\n                    skipped++;\n                else {','const __lpPending=host===undefined?undefined:host.getStatus().pendingFrames;\n                if (__lpPending !== undefined && __lpPending >= limit) {\n                    skipped++;\n                    globalThis.__lanternDenseProfile?.backpressure?.({pendingFrames:__lpPending,limit});\n                }\n                else {');
+      s=expression(s,modern?"engine.renderSharedFrame(optionsForFrame)":"engine.renderSharedFrame(typeof frame === 'function' ? frame() : frame)",'engine.frame.render');
+      if(backpressure && modern) {
+        const skip='if (pending !== undefined && pending >= limit) {';
+        s=one(s,skip,skip+'\n                    globalThis.__lanternDenseProfile?.backpressure?.({pendingFrames:pending,limit});');
+      } else if(backpressure) s=one(s,'if (host !== undefined && host.getStatus().pendingFrames >= limit)\n                    skipped++;\n                else {','const __lpPending=host===undefined?undefined:host.getStatus().pendingFrames;\n                if (__lpPending !== undefined && __lpPending >= limit) {\n                    skipped++;\n                    globalThis.__lanternDenseProfile?.backpressure?.({pendingFrames:__lpPending,limit});\n                }\n                else {');
       break;
     }
     case targets[1]: {
-      s=one(s,'views.tick(seconds);\n            syncLabelVisibility();\n            if (options.semantics !== undefined)',"const __lpSkip=globalThis.__lanternDenseProfile?.active && ['native-static','native-off'].includes(globalThis.__lanternDenseProfile?.mode);\n            if(!__lpSkip) __lpMeasure('engine.ui.views',()=>views.tick(seconds));\n            __lpMeasure('engine.ui.labels',()=>syncLabelVisibility());\n            if (options.semantics !== undefined && !__lpSkip)");
+      const sync=s.includes('texts.syncVisibility()')?'texts.syncVisibility()':'syncLabelVisibility()';
+      s=one(s,'views.tick(seconds);\n            '+sync+';\n            if (options.semantics !== undefined)',"const __lpSkip=globalThis.__lanternDenseProfile?.active && ['native-static','native-off'].includes(globalThis.__lanternDenseProfile?.mode);\n            if(!__lpSkip) __lpMeasure('engine.ui.views',()=>views.tick(seconds));\n            __lpMeasure('engine.ui.labels',()=>"+sync+");\n            if (options.semantics !== undefined && !__lpSkip)");
       s=expression(s,'options.semantics.publish()','engine.ui.semantics.publish');
       break;
     }
@@ -48,7 +53,7 @@ export function transformSource(relative,original,{compact=false,backpressure=fa
       break;
     }
     case targets[3]: {
-      s=one(s,'const content = prepared === undefined ? collectSharedFrameContent(this.stage) : prepared.captureContent(this.stage);','let frame;'+prefix('engine.frame.capture')+'const content = prepared === undefined ? collectSharedFrameContent(this.stage) : prepared.captureContent(this.stage);');
+      s=one(s,'const content = prepared === undefined','let frame;'+prefix('engine.frame.capture')+'const content = prepared === undefined');
       s=one(s,'const frame = freezeSharedFrame({','frame = freezeSharedFrame({');
       s=one(s,'this.nextFrameId++;','this.nextFrameId++;'+suffix('engine.frame.capture'));
       break;
@@ -57,10 +62,10 @@ export function transformSource(relative,original,{compact=false,backpressure=fa
       s=one(s,'let admitted;\n            try {','let admitted;\n'+prefix('engine.webgl2.prepare')+'\n            try {');
       s=one(s,'return staging ? this.admitUpload(admitted, staging) : this.submit(admitted);',suffix('engine.webgl2.prepare')+'return staging ? this.admitUpload(admitted, staging) : this.submit(admitted);');
       for (const [expr,name] of [
-        ['prepareSharedDraws2D(frame, width, height, options, layerWrite ? undefined : this.retention)','geometry'],
-        ['packSharedDraws2D(prepared)','pack'],
+        [(s.includes('prepareSharedDrawsForSubmission2D(')?'prepareSharedDrawsForSubmission2D':'prepareSharedDraws2D')+'(frame, width, height, options, layerWrite ? undefined : this.retention)','geometry'],
+        [s.includes('packSharedDraws2D(prepared, false)')?'packSharedDraws2D(prepared, false)':'packSharedDraws2D(prepared)','pack'],
         ['materializeSharedPages2D(storage, cold, this.snapshot(), this.resourceCpu)','texture'],
-        ['prepareSharedBatches2D(packed, options.maxUploadBytes, this.scratch, staging ? undefined : prepared.retention)','batch']
+        ['prepareSharedBatches2D(packed, options.maxUploadBytes, this.scratch, staging ? undefined : prepared.retention'+(s.includes("options.pageBatching === 'single-page'")?", options.pageBatching === 'single-page' ? 1 : SHARED_BATCH_PAGES_2D":"") + ')','batch']
       ]) s=expression(s,expr,'engine.webgl2.prepare.'+name);
       s=wrap(s,'submit(p) {','\n    }\n    prepareSurface(record)','engine.webgl2.submit');
       s=one(s,'for (let index = 0; index < p.projections.length; index++) {',prefix('engine.webgl2.upload')+'for (let index = 0; index < p.projections.length; index++) {');
@@ -100,7 +105,7 @@ export function instrumentEnginePlugin({root,compact=false,backpressure=false}) 
   return {name:'lantern-isolated-qa-profiler',setup(build){
     build.onLoad({filter:/\.(mjs|js)$/},args=>{
       const rel=path.relative(absolute,args.path).replaceAll('\\','/');
-      if(!targets.includes(rel)) return;
+      if(!targets.includes(profileTarget(rel))) return;
       return {contents:transformSource(rel,fs.readFileSync(args.path,'utf8'),{compact,backpressure}),loader:'js',resolveDir:path.dirname(args.path)};
     });
   }};

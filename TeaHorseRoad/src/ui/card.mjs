@@ -9,6 +9,7 @@
 import { DisplayObjectContainer, Sprite, animate } from '@egret/engine';
 import { createUiRoot } from '@egret/engine/ui';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
+import { diamond, ridge } from './engraving.mjs';
 import { FONT, INK, PAPER, SAFFRON, SANS, CONTROL, controlScale, createScreenKit } from './kit.mjs';
 
 const stops = (...pairs) => pairs.map(([offset, color, alpha = 1]) => ({ offset, color, alpha }));
@@ -119,7 +120,7 @@ export async function openCard(game, { semantics, sound, rows, cardWidth = 520, 
   back.touchEnabled = true;
   function paintShade({ width, height }) {
     shade.graphics.clear();
-    shade.graphics.beginFill(0x05080e, veil).drawRect(0, 0, width, height).endFill();
+    shade.graphics.beginFill(0x021213, veil).drawRect(0, 0, width, height).endFill();
     shade.hitArea = { x: 0, y: 0, width, height };
   }
   function paintBack({ x, y, w, h, sx, sy }) {
@@ -128,9 +129,19 @@ export async function openCard(game, { semantics, sound, rows, cardWidth = 520, 
     back.hitArea = { x: 0, y: 0, width: w, height: h };
     const g = back.graphics;
     g.clear();
-    g.lineStyle(2, INK, 1).beginLinearGradientFill(0, 0, 0, h, stops([0, 0x2b4037, 0.99], [1, INK, 0.98])).drawRoundRect(0, 0, w, h, 16, 16).endFill();
-    g.lineStyle(1.5, SAFFRON, 0.48).drawRoundRect(8, 8, w - 16, h - 16, 10, 10).lineStyle(0);
-    g.beginFill(SAFFRON, 0.9).drawRoundRect(w / 2 - 28, 7, 56, 3, 1, 1).endFill();
+    g.smoothing = 0.8;
+    g.lineStyle(1.25, SAFFRON, 0.72).beginLinearGradientFill(0, 0, w * 0.38, h,
+      stops([0, 0x234943, 0.99], [0.35, 0x123233, 0.99], [1, INK, 0.985]))
+      .drawRoundRect(0, 0, w, h, 12).endFill().lineStyle(0);
+    const ornamentY = h - 7, half = w / 2;
+    g.lineStyle(1, SAFFRON, 0.6).moveTo(half - 42, ornamentY).lineTo(half - 7, ornamentY)
+      .moveTo(half + 7, ornamentY).lineTo(half + 42, ornamentY).lineStyle(0);
+    diamond(g, half, ornamentY, 3, SAFFRON);
+    if (rows[0]?.kind === 'title' && rows[0].zh.length <= 7) {
+      const mark = Math.min(sx, sy);
+      ridge(g, 24 * sx, 17 * sy, SAFFRON, mark, 0.73);
+      ridge(g, w - 24 * sx - 75 * mark, 17 * sy, SAFFRON, mark, 0.73);
+    }
     for (const { content } of Object.values(parts)) {
       content.x = (SLOT_WIDTH - w) / 2 + INNER_PAD * sx;
       content.scaleX = sx;
@@ -161,16 +172,16 @@ export async function openCard(game, { semantics, sound, rows, cardWidth = 520, 
     rowKits.push(rowKit);
     kit.own({ dispose: () => rowKit.dispose() });
     if (row.kind === 'title') {
-      await rowKit.label(c, row.zh, { x: 0, y: 0, size: 30, weight: 700, color: 0xf6e2b0, align: 'center', width: part.width });
-      if (row.en) await rowKit.label(c, row.en, { x: 0, y: 40, size: 15, color: 0xcfc2a0, family: SANS, align: 'center', width: part.width });
+      await rowKit.label(c, row.zh, { x: 0, y: 0, size: 30, weight: 700, color: PAPER, align: 'center', width: part.width });
+      if (row.en) await rowKit.label(c, row.en, { x: 0, y: 40, size: 15, color: SAFFRON, family: SANS, align: 'center', width: part.width });
     } else if (row.kind === 'text' || row.kind === 'note') {
-      await rowKit.label(c, row.zh, { x: 0, y: 2, size: row.kind === 'note' ? 14 : 19, color: row.kind === 'note' ? 0xc8bfa6 : PAPER, family: row.kind === 'note' ? SANS : FONT, align: row.align ?? 'center', width: part.width });
+      await rowKit.label(c, row.zh, { x: 0, y: 2, size: row.kind === 'note' ? 14 : 19, color: row.kind === 'note' ? 0xc8bfa6 : PAPER, family: row.kind === 'note' ? SANS : FONT, align: row.align ?? 'center', width: part.width, maxWidth: part.width });
     } else if (row.kind === 'button') {
       focusables.push(await rowKit.button({ x: 0, y: 0, width: part.width, text: row.text, sub: row.sub, primary: row.primary, onActivate: row.onActivate, container: c, name: row.name ?? row.text }));
     } else if (row.kind === 'buttons') {
       const each = (part.width - (row.items.length - 1) * 12) / row.items.length;
       for (const [i, item] of row.items.entries())
-        focusables.push(await rowKit.button({ x: i * (each + 12), y: 0, width: each, text: item.text, primary: item.primary, onActivate: item.onActivate, container: c, small: true, name: item.name ?? item.text }));
+        focusables.push(await rowKit.button({ x: i * (each + 12), y: 0, width: each, text: item.text, selected: item.selected, icon: item.icon, primary: item.primary, onActivate: item.onActivate, container: c, small: true, name: item.name ?? item.text }));
     } else if (row.kind === 'toggle') {
       focusables.push(await rowKit.toggle({ x: 0, y: 0, text: row.text, checked: row.checked, onChange: row.onChange, container: c, width: part.width }));
     } else if (row.kind === 'slider') {

@@ -26,12 +26,15 @@ target.hitArea = bounds;
 target.touchEnabled = true;
 engine.stage.addChild(target);
 const input = createPointerInput({ engine, scope, width: 150, height: 150 });
-let activated = 0;
-const button = createActionControl({ input, target, onActivate() { activated++; } });
-const contact = input.begin({ pointerId: 1, pointerType: 'touch', globalX: 10, globalY: 10, buttons: 1, timestamp: 1 });
-input.move(contact, { globalX: 90, globalY: 90, buttons: 1, timestamp: 2 });
-input.end(contact, { globalX: 90, globalY: 90, buttons: 1, timestamp: 3 });
-console.log('Rally#6 out-of-bounds release:', JSON.stringify({ activated, pressed: button.pressed }));
-button.dispose();
+let clock = 0;
+for (const policy of [{}, { activation: 'releaseInside' }]) {
+  let activated = 0;
+  const button = createActionControl({ input, target, ...policy, onActivate() { activated++; } });
+  const contact = input.begin({ pointerId: 1, pointerType: 'touch', globalX: 10, globalY: 10, buttons: 1, timestamp: ++clock });
+  input.move(contact, { globalX: 90, globalY: 90, buttons: 1, timestamp: ++clock });
+  input.end(contact, { globalX: 90, globalY: 90, buttons: 1, timestamp: ++clock });
+  console.log('Rally#6 out-of-bounds release (' + (policy.activation ?? 'default') + '):', JSON.stringify({ activated, pressed: button.pressed }));
+  button.dispose();
+}
 input.dispose();
 await engine.dispose();

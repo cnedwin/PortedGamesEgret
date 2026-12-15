@@ -24,7 +24,7 @@ The seven environment GLBs are project-authored Tripo v3.1 outputs: broadleaf oa
 
 ## Lossless transport · 无损传输
 
-Egret 7.2.4 decodes the embedded `EXT_meshopt_compression` streams. The 41 GLBs total 58,962,568 bytes, down from 82,257,808 bytes. Only the geometry transport changes. After decoding, every buffer view matches the previous release, including index order, normals, UVs, skin data and the original 129 embedded images.
+Egret 7.2.5 decodes the embedded `EXT_meshopt_compression` streams. The 41 GLBs total 58,962,568 bytes, down from 82,257,808 bytes. Only the geometry transport changes. After decoding, every buffer view matches the previous release, including index order, normals, UVs, skin data and the original 129 embedded images.
 
 To reproduce from the prepared GLBs at `f06c68a4`, run the following from `FPS` with `meshoptimizer@0.24.0` installed outside the published tree. The encoder checks each stream with the vendored decoder. Use an empty output directory and review its report before replacing the GLBs.
 
@@ -33,7 +33,7 @@ MESHOPT_MODULE=/path/to/node_modules/meshoptimizer node tools/pack-models.mjs /p
 node --test test/asset-models.test.mjs
 ```
 
-41 个 GLB 采用白鹭 7.2.4 内置的 Meshopt 解码器，文件总大小从 82,257,808 字节降至 58,962,568 字节。所有解码后的缓冲区均逐字节校验，保留顶点、索引顺序及 129 张内嵌贴图的原始数据。压缩编码器只在离线处理时使用。
+41 个 GLB 采用白鹭 7.2.5 内置的 Meshopt 解码器，文件总大小从 82,257,808 字节降至 58,962,568 字节。所有解码后的缓冲区均逐字节校验，保留顶点、索引顺序及 129 张内嵌贴图的原始数据。压缩编码器只在离线处理时使用。
 
 ## Distant station detail · 远景静态物体
 

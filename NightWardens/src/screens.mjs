@@ -398,6 +398,7 @@ export async function playScreen(app, { night = 1 } = {}) {
   }
   function pause() {
     if (paused || ended || world.offer) return;
+    thunderAsked = false;
     const dialog = paused = begin(app, 'play', root);
     void buildPause(dialog).catch((cause) => {
       if (dialog.scope.state === 'open') throw cause;
@@ -528,14 +529,14 @@ export async function playScreen(app, { night = 1 } = {}) {
       quietThunder = Math.max(0, quietThunder - seconds);
       const keys = app.actions.vector('steer').x,
         move = steerX !== null ? Math.max(-1, Math.min(1, (steerX - world.turret.x) / 18)) : keys;
-      let wantThunder = (app.actions.justPressed('thunder') && quietThunder === 0) || thunderAsked;
-      thunderAsked = false;
+      // A display frame may be shorter than a simulation step. Consume each request on the next step.
+      if (app.actions.justPressed('thunder') && quietThunder === 0) thunderAsked = true;
       const events = [];
       carried += seconds;
       while (carried >= STEP) {
         carried -= STEP;
-        events.push(...step(world, { move, thunder: wantThunder }, STEP));
-        wantThunder = false;
+        events.push(...step(world, { move, thunder: thunderAsked }, STEP));
+        thunderAsked = false;
         if (world.offer || world.state !== 'play') {
           carried = 0;
           break;

@@ -21,7 +21,7 @@ function baseCenter(geometry) {
   return [(left + right) / 2, (front + back) / 2];
 }
 
-/** Fit one opaque atlas plant to its procedural scale and placement. */
+/** Fit one opaque or cutout atlas plant to its procedural scale and placement. */
 export function fitPlantModel(kind, asset) {
   if (!Object.hasOwn(FACE_LIMIT, kind)) throw new Error('Unknown near-plant kind: ' + kind);
   const meshes = [];
@@ -37,10 +37,10 @@ export function fitPlantModel(kind, asset) {
       source.drawCount / 3 > FACE_LIMIT[kind] || !source.getAttribute('normal') || !source.getAttribute('uv') ||
       mat4Determinant(mesh.matrixWorld) <= 0) throw new Error('Near-plant geometry is outside its draw budget');
   const bitmap = material.map?.source;
-  if (material.shading !== 'standard' || material.alphaMode !== 'opaque' || material.transmission > 0 ||
+  if (material.shading !== 'standard' || !['opaque', 'mask'].includes(material.alphaMode) || material.transmission > 0 ||
       asset.textures.length !== 1 || material.normalMap || material.metallicRoughnessMap ||
       !bitmap?.width || !bitmap?.height || bitmap.width > MAX_TEXTURE_EDGE || bitmap.height > MAX_TEXTURE_EDGE)
-    throw new Error('Expected one opaque base-color atlas up to 1024px');
+    throw new Error('Expected one opaque or cutout base-color atlas up to 1024px');
 
   const geometry = mergeGeometries3D([source]);
   try {

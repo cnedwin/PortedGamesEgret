@@ -1,10 +1,11 @@
 // Native Egret menu views. These describe presentation only; the controller owns all rules and saves.
+import { CHAPTERS, OFFICERS } from './sim/campaign.mjs';
 import { getLanguage, t } from './i18n.mjs';
 
 const INK = 0x142625, DEEP = 0x1c332d, JADE = 0x2d4a3d, GOLD = 0xe6c58d,
   PAPER = 0xffebbd, MUTED = 0xd7ceb2, COPPER = 0xb5916b, LACQUER = 0x853c2e;
 const skin = { text: PAPER, panel: INK, panelAlpha: .96, button: DEEP, buttonText: PAPER,
-  accent: GOLD, track: 0x576158, radius: 8, size: 21, dim: .67 };
+  accent: GOLD, track: 0x576158, disabled:INK, radius: 2, size: 21, dim: .67 };
 const starsText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const panel = (name, x, y, width, height, options = {}) => ({ type: 'panel', name, x, y, width, height, ...options });
 const text = (name, value, x, y, width, height, options = {}) => ({ type: 'text', name, text: value, x, y, width, height, size: 20, ...options });
@@ -62,66 +63,109 @@ function appendSettings(items, bind, y, width, settings, actions, unit, minHeigh
   return y + Math.ceil(4 / columns) * (height + gap) - gap;
 }
 
-function frame(layout, label, items, { x, y, width, height, modal, viewport, contentHeight }) {
-  const scroll = contentHeight > height + 1;
-  const content = panel(viewport, x, y, width, height, { ...(scroll ? { scroll: 'vertical' } : {}), children: items });
-  return { label, area: 'screen', modal, skin, root: panel('screen', 0, 0, layout.width, layout.height, { children: [content] }) };
+const letter = 'STKaiti, Kaiti SC, KaiTi, Songti SC, Fangsong, Georgia, serif';
+const local = (record, note = false) => record[zh() ? (note ? 'desc' : 'title') : (note ? 'descEn' : 'en')];
+
+export function buildTitle({ layout, app, actions }) {
+  const safe = layout.safe, tall = layout.mode === 'portrait', wide = layout.mode === 'wide';
+  const items = [], bind = {}, width = Math.min(tall ? 448 : wide ? 470 : 408, safe.width - 60);
+  const left = safe.x + (tall ? (safe.width-width)/2 : safe.width*.062);
+  const top = safe.y + (tall ? safe.height*.11 : (safe.height - 518)/2);
+  const cap = Math.max(layout.target,tall ? 66 : wide ? 80 : 54);
+  const center = {align:'center'}, title = local(CHAPTERS[app.chapter]);
+  const heading = (name, words, y, h, size, color, options={}) =>
+    items.push(text(name,words,left,y,width,h,{...center,size,color,...options}));
+  const buttonPart = (name,label,x,y,w,h,fn,primary=false) => {
+    items.push(panel(name,x,y,w,h,{role:'button',label,
+      children:[text(name+'-label',label,0,0,w,h,{...center,size: primary?29:wide?23:tall?22:19,
+        color:primary?0xffefd1:0xf5ddb4,bold:primary})]}));
+    action(bind,name,fn);
+  };
+  heading('era', t('era'), top, 27, 16, GOLD);
+  const citySize = zh() ? 144 : 92, h = 157;
+  heading('shadow',t('city'),top+25,h,citySize,0x0b1719,{fontFamily:letter,bold:true,semantic:false});
+  heading('title',t('city'),top+21,h,citySize,0xffedbf,{fontFamily:letter,bold:true});
+  items.push(panel('red-seal',left+width/2+(zh()?143:152),top+48,32,41,{color:0xb63c26,
+    children:[text('seal-word',t('seal'),2,2,28,37,{size:22,color:PAPER,bold:true,...center,fontFamily:letter})]}));
+  heading('subtitle',t('subtitle'),top+179,53,zh()?36:25,GOLD,{bold:true,fontFamily:letter});
+  for (const side of [0,1]) {
+    const x=left+side*(width-59);
+    items.push(rule('end-'+side,x,top+205,59));
+    items.push(text('diamond-'+side,'◆',x+(side?-6:51),top+194,13,22,{...center,size:11,color:GOLD,semantic:false}));
+  }
+  heading('tagline', t('tagline'), top+238,36,zh()?19:17, MUTED);
+  const startY = tall ? safe.y + safe.height-324 : top + 351;
+  heading('chapter-caption',t('chapterLabel',{n:app.chapter+1,title}),startY-47,38,zh()?21:19,0xffeac2);
+  buttonPart('campaign',t('campaign'),left,startY,width,cap+16,()=>actions.start(app.difficulty,'campaign'),true);
+  buttonPart('campaignBook',t('campaignBook'),left,startY+cap+29,width*.5-5,cap,()=>actions.open('campaignBook'));
+  buttonPart('training',t('training'),left+width*.5+5,startY+cap+29,width*.5-5,cap,()=>actions.open('training'));
+  const utility = [['help',t('howTitle'),actions.help],['settings',t('settings'),()=>actions.open('settings')],
+    ['setting-language',t('language'),actions.language]];
+  const step = tall ? width/3 : wide ? 164 : 128;
+  const rx = tall ? left : safe.x+safe.width-3*step-24, ry = tall ? safe.y+safe.height-cap-21 : safe.y+22;
+  utility.forEach(([name,label,fn],i)=>buttonPart(name,label,rx+i*step,ry,step-5,cap,fn));
+  if(app.notice) paragraph(items,'notice',t(app.notice),left,startY+2*cap+37,width,15,{color:0xffc695,...center});
+  return {description:{label:t('title'),area:'screen',skin,root:panel('screen',0,0,layout.width,layout.height,{children:items})},bind};
 }
 
-/** Title artwork is a decorative backdrop supplied by the host. The only title controls are native UI parts. */
-export function buildTitle({ layout, app, settings, actions }, density = 1) {
-  const safe = layout.safe, portrait = layout.mode === 'portrait', wide = layout.mode === 'wide';
-  const edge = Math.max(12, Math.min(safe.width * .045, 44));
-  const width = Math.max(1, Math.min(safe.width - edge * 2, portrait ? 720 : Math.max(320, safe.width * (wide ? .60 : .54)), wide ? 760 : 660));
-  const unit = Math.max(.68, Math.min(1.2, width / (portrait ? 360 : 450), wide ? 1.02 : 1.12) * density);
-  const target = Math.max(48 * unit, portrait ? 63 : wide ? 78 : 44);
-  const gap = 9 * unit, items = [], bind = {};
-  let y = 0;
-  items.push(panel('era-mark', 0, 13 * unit, 24 * unit, 2, { color: COPPER }));
-  items.push(text('era', t('era'), 34 * unit, y, width - 34 * unit, 29 * unit, { bold: true, size: 17 * unit, color: GOLD }));
-  y += 32 * unit;
-  const titleSize = Math.min((zh() ? 72 : 58) * unit, width / (zh() ? 4.4 : 6.5));
-  items.push(text('title', t('title'), 0, y, width, Math.ceil(titleSize * 1.22), { bold: true, size: titleSize, color: PAPER }));
-  y += Math.ceil(titleSize * 1.22) + 3 * unit;
-  y = paragraph(items, 'tagline', t('tagline'), 0, y, width, 18 * unit) + 11 * unit;
-  if (app.notice) y = paragraph(items, 'notice', t(app.notice), 0, y, width, 15 * unit, { color: 0xf6b38c }) + 8 * unit;
-  const choiceWidth = (width - gap) / 2, noteSize = 16 * unit;
-  const notes = ['normal', 'hard'].map(d => wrap(t(`${d}Note`), choiceWidth - 12 * unit - 6, noteSize));
-  const noteHeight = Math.ceil(noteSize * 1.36) * Math.max(...notes.map(a => a.length));
-  const choiceH = target + noteHeight + 37 * unit;
-  ['normal', 'hard'].forEach((difficulty, index) => {
-    const x = index * (choiceWidth + gap), name = `start-${difficulty}`;
-    const selected = difficulty === 'normal';
-    items.push(panel(`${name}-card`, x, y, choiceWidth, choiceH, { card: true, color: selected ? 0x385043 : DEEP, alpha: .94,
-      border: { color: selected ? GOLD : COPPER, width: selected ? 2 : 1 } }));
-    items.push(button(name, t(difficulty), x + 3 * unit, y + 3 * unit, choiceWidth - 6 * unit, target,
-      { color: selected ? LACQUER : JADE, size: 25 * unit }));
-    action(bind, name, () => actions.start(difficulty, 'standard'));
-    // The original card is clickable throughout. Its lower decorative area remains pointer-only, so keyboard
-    // and assistive-technology navigation still encounters one actionable difficulty control.
-    bind[`${name}-card`] = { pointerOnly: true, tap: () => actions.start(difficulty, 'standard') };
-    paragraph(items, `${name}-note`, t(`${difficulty}Note`), x + 6 * unit, y + target + 6 * unit, choiceWidth - 12 * unit, noteSize,
-      { align: 'center' });
-    const best = app.save.data.best[difficulty];
-    items.push(text(`${name}-best`, best ? t('bestStars', { stars: starsText(best) }) : t('noBest'), x + 4 * unit,
-      y + choiceH - 25 * unit, choiceWidth - 8 * unit, 24 * unit, { align: 'center', color: GOLD, size: 15 * unit }));
+export function buildPanel({layout,app,settings,actions,panel:page}) {
+  const { width, unit } = modalMetrics(layout), items=[], bind={}, h=layout.mode==='wide'?78:66;
+  const label=t(page==='campaignBook'?'campaignTitle':page==='training'?'trainingTitle':'settings');
+  let focus='back', y=59;
+  items.push(text('heading',label,3,0,width-6,47,{size:31,bold:true,color:GOLD,fontFamily:letter}));
+  if(page==='settings') {
+    y=appendSettings(items,bind,0,width,settings,actions,unit,h);
+    items.shift();
+    focus='setting-sound';
+  } else if(page==='training') {
+    focus='start-normal';
+    for(const mode of ['normal','hard','intercept']) {
+      const name=mode==='intercept'?mode:'start-'+mode;
+      const best=app.save.data.best[mode];
+      items.push(button(name,t(mode)+(best?'   '+starsText(best):''),0,y,width,h,{size:24,color:mode==='normal'?LACQUER:JADE}));
+      action(bind,name,()=>mode==='intercept'?actions.start('normal','intercept'):actions.start(mode,'standard'));
+      y=paragraph(items,name+'-note',t(mode+'Note'),4,y+h+3,width-8,18,{align:'center'})+13;
+    }
+  } else {
+    const progress=app.save.data.campaign;
+    focus='chapter-'+app.chapter;
+    CHAPTERS.forEach((chapter,i)=>{
+      const locked=i>=progress.unlocked, current=app.chapter===i;
+      const label=local(chapter)+'  ·  '+(locked?t('chapterLocked'):starsText(progress.stars[i]));
+      const name='chapter-'+i;
+      items.push(button(name,label,0,y,width,h,{size:zh()?23:21,color:current?LACQUER:locked?INK:JADE}));
+      bind[name]={disabled:()=>locked,tap:()=>{if(!locked)actions.select('chapter',i);}};
+      y+=h+7;
+    });
+    y=paragraph(items,'objective',local(CHAPTERS[app.chapter],true),3,y+2,width-6,20,{color:GOLD})+15;
+    items.push(rule('hr',0,y,width));
+    y=paragraph(items,'officers',t('chooseOfficer'),3,y+10,width-6,18)+7;
+    const span=width/2-4;
+    for(const [index,[key,officer]] of Object.entries(OFFICERS).entries()){
+      const name='officer-'+key;
+      items.push(button(name,t('rankTitle',{title:local(officer),n:progress.ranks[key]}),index*(span+8),y,span,h,
+        {size:19,color:app.officer===key?LACQUER:JADE}));
+      action(bind,name,()=>actions.select('officer',key));
+    }
+    y=paragraph(items,'officer-note',local(OFFICERS[app.officer],true),3,y+h+6,width-6,18)+10;
+    action(bind,'begin',()=>actions.start('normal','campaign'));
+  }
+  action(bind,'back',actions.back);
+  return modalFrame(layout,label,items,bind,y,width,focus,{name:'back',label:t('return'),height:h,size:21,begin:page==='campaignBook'});
+}
+
+export function buildIncident({layout,app,actions}) {
+  const {width}=modalMetrics(layout), items=[],bind={}, event=app.world.campaign.event;
+  items.push(text('heading',t('eventHeading'),0,0,width,34,{size:18,color:GOLD}));
+  items.push(text('event-title',local(event),0,34,width,54,{size:34,bold:true,color:PAPER,fontFamily:letter}));
+  let y=98;
+  event.options.forEach((option,i)=>{
+    const name='choice-'+i;
+    items.push(button(name,local(option),0,y,width,72,{size:24,color:i?JADE:LACQUER}));
+    bind[name]={tap:()=>actions.choose(i),label:()=>local(option)+' · '+local(option,true)};
+    y=paragraph(items,name+'-note',local(option,true),3,y+75,width-6,20,{align:'center'})+15;
   });
-  y += choiceH + 9 * unit;
-  items.push(button('intercept', t('intercept'), 0, y, width, target, { size: 23 * unit, color: JADE }));
-  action(bind, 'intercept', () => actions.start('normal', 'intercept'));
-  y = paragraph(items, 'intercept-note', t('interceptNote'), 5 * unit, y + target + 2 * unit, width - 10 * unit, 16 * unit) + 7 * unit;
-  items.push(button('help', t('howTitle'), 0, y, width, target, { size: 18 * unit }));
-  action(bind, 'help', actions.help);
-  y = appendSettings(items, bind, y + target + 10 * unit, width, settings, actions, unit, portrait ? 63 : wide ? 78 : 44);
-  const maxHeight = Math.max(1, safe.height - edge * 2);
-  // A desktop title should not scroll merely to reveal a language or settings button. Compact its vertical rhythm
-  // within the available safe height first; a genuinely short viewport still gets the native scroll fallback.
-  if (!portrait && y + 4 * unit > maxHeight && unit > .70 && density > .65)
-    return buildTitle({ layout, app, settings, actions }, density * Math.max(.78, Math.min(.97, maxHeight / (y + 4 * unit))));
-  // On tall portrait screens let the illustration breathe above the controls; on compact screens scroll the title.
-  const height = Math.min(y + 4 * unit, maxHeight), top = portrait ? safe.y + safe.height - edge - height : safe.y + (safe.height - height) / 2;
-  const x = portrait ? safe.x + (safe.width - width) / 2 : safe.x + edge;
-  return { description: frame(layout, t('title'), items, { x, y: top, width, height, modal: false, viewport: 'title-scroll', contentHeight: y }), bind };
+  return modalFrame(layout,local(event),items,bind,y,width,'choice-0');
 }
 
 function modalFrame(layout, label, items, bind, y, width, initialFocus, footer = undefined) {
@@ -134,8 +178,10 @@ function modalFrame(layout, label, items, bind, y, width, initialFocus, footer =
     { ...(y > contentHeight ? { scroll: 'vertical' } : {}), children: items });
   const outer = panel('sheet', x, top, paneWidth, paneHeight,
     { card: true, color: INK, border: { color: COPPER, width: 2 }, children: [content,
-      ...(footer ? [button(footer.name, footer.label, inset, paneHeight - inset - footer.height, width, footer.height,
-        { color: LACQUER, size: footer.size })] : [])] });
+      ...(footer?.begin ? [button('begin',t('campaignBegin'),inset,paneHeight-inset-footer.height,width*.65-4,footer.height,
+        {color:LACQUER,size:23})]:[]),
+      ...(footer ? [button(footer.name, footer.label, inset + (footer.begin ? width*.65+4 : 0), paneHeight - inset - footer.height,
+        footer.begin ? width*.35-4 : width, footer.height, { color: LACQUER, size: footer.size })] : [])] });
   return { description: { label, area: 'screen', modal: true, skin,
     root: panel('screen', 0, 0, layout.width, layout.height, { children: [outer] }) }, bind, initialFocus };
 }
@@ -148,7 +194,7 @@ function modalMetrics(layout) {
 
 function modalButtons(items, bind, buttons, y, width, unit) {
   const gap = 8 * unit, height = 50 * unit;
-  const columns = width >= 470 * unit ? buttons.length : Math.min(2, buttons.length);
+  const columns = width >= 470 * unit && buttons.length < 4 ? buttons.length : Math.min(2, buttons.length);
   const span = (width - (columns - 1) * gap) / columns;
   buttons.forEach(([name, label, callback], index) => {
     items.push(button(name, label, (index % columns) * (span + gap), y + Math.floor(index / columns) * (height + gap), span, height,
@@ -161,7 +207,7 @@ function modalButtons(items, bind, buttons, y, width, unit) {
 export function buildMenu({ layout, settings, actions }) {
   const { width, unit } = modalMetrics(layout), items = [], bind = {};
   items.push(text('menu-title', t('paused'), 0, 0, width, 48 * unit, { color: GOLD, bold: true, size: 32 * unit }));
-  let y = modalButtons(items, bind, [['resume', t('resume'), actions.resume], ['restart', t('restart'), actions.restart],
+  let y = modalButtons(items, bind, [['resume', t('resume'), actions.resume], ['help',t('guidebook'),actions.help], ['restart', t('restart'), actions.restart],
     ['quit', t('quit'), actions.quit]], 60 * unit, width, unit);
   y = appendSettings(items, bind, y + 18 * unit, width, settings, actions, unit);
   return modalFrame(layout, t('paused'), items, bind, y, width, 'resume');
@@ -171,7 +217,7 @@ export function buildHelp({ layout, actions }) {
   const { width, unit } = modalMetrics(layout), items = [], bind = {};
   items.push(text('help-title', t('howTitle'), 0, 0, width, 48 * unit, { color: GOLD, bold: true, size: 32 * unit }));
   let y = 54 * unit;
-  const points = ['how1', 'how2', 'how3'];
+  const points = ['how1', 'helpClassic', 'helpCampaign', 'helpWater', 'riverRules', 'helpCamera'];
   for (const [index, key] of points.entries()) {
     items.push(text(`help-number-${index}`, String(index + 1).padStart(2, '0'), 0, y, 34 * unit, 28 * unit,
       { bold: true, size: 18 * unit, color: GOLD }));
@@ -187,6 +233,24 @@ export function buildHelp({ layout, actions }) {
 
 export function buildEnd({ layout, app, actions }) {
   const { width, unit } = modalMetrics(layout), items = [], bind = {}, r = app.result;
+  if(r.campaign) {
+    const c=r.campaign, title=t(r.won?'chapterComplete':'chapterFailed');
+    let y=paragraph(items,'result-title',title,0,0,width,37,{bold:true,color:r.won?GOLD:0xffaa84})+5;
+    if(r.won){
+      items.push(text('stars',starsText(r.stars),0,y,width,52,{size:38,bold:true,align:'center',color:GOLD}));
+      y+=62;
+    }else y=paragraph(items,'result-note',t('defeat'+c.defeat[0].toUpperCase()+c.defeat.slice(1)),0,y,width,21,{color:0xffc39a})+15;
+    y=paragraph(items,'review',t('cargoReview',{n:c.delivered,quota:c.quota,lost:c.lost,flood:c.overflows}),0,y,width,21)+6;
+    y=paragraph(items,'review-combat',t('combatReview',{lives:r.lives,held:c.held,kills:r.kills}),0,y,width,20)+16;
+    items.push(rule('officer-rule',0,y,width));
+    y=paragraph(items,'rank',t('earned',{name:local(OFFICERS[c.officer]),n:app.save.data.campaign.ranks[c.officer]}),0,y+15,width,22,{color:GOLD})+8;
+    if(r.unlocked)y=paragraph(items,'unlock',t('chapterUnlock',{title:local(CHAPTERS[c.chapter+1])}),0,y,width,21,{color:GOLD})+6;
+    if(!r.kept)y=paragraph(items,'notice',t('saveRefused'),0,y,width,18)+6;
+    const choices=[['again',t('again'),actions.again],['quit',t('quit'),actions.quit]];
+    if(r.won&&c.chapter+1<CHAPTERS.length)choices.unshift(['next',t('next'),actions.next]);
+    y=modalButtons(items,bind,choices,y+15,width,unit);
+    return modalFrame(layout,title,items,bind,y,width,choices[0][0]);
+  }
   const title = t(r.intercept ? (r.won ? 'interceptWon' : 'interceptLost') : r.won ? 'won' : 'lost');
   const note = t(r.won ? (r.intercept ? 'interceptWonNote' : 'wonNote') : 'lostNote', r);
   let y = paragraph(items, 'result-title', title, 0, 0, width, 33 * unit, { color: r.won ? GOLD : 0xe8a38f, bold: true });

@@ -1,11 +1,13 @@
 // Deterministic tile dressing. Run the same placement rules in the terrain worker and in tests.
 import { mat4Compose } from '../../vendor/engine/dist/rendering/world3d/math3D.js';
+import { spurOffset } from './geography.mjs';
+import { planVerge } from './verge.mjs';
 import { noise2, random2, seeded } from './noise.mjs';
 
 const DENSITY = { low: 0.45, medium: 0.8, high: 1 };
 
 function teaRowZ(x, rowZ) {
-  return rowZ + 3.6 * noise2(x / 63, rowZ / 68, 94) + 0.9 * Math.sin(x / 29 + rowZ / 37);
+  return rowZ + 4.3 * noise2(x / 63, rowZ / 82, 94) + 6.6 * Math.sin(x / 23 + rowZ / 71) + 1.5 * Math.sin(x / 13 - rowZ / 42);
 }
 
 // Rotate a row segment about local Z (slope), then about world Y (heading).
@@ -20,6 +22,9 @@ function teaRotation(yaw, pitch) {
 /** Whether nothing should grow here: the road and its verge, the stations, the water. */
 function bare({ STATIONS, RIVER, FORD, LAKE }, x, z, n) {
   if (n.d < 8.5) return true;
+  // Account for overhanging foliage and the radius of the largest boulders.
+  const fork = spurOffset(n.s);
+  if (n.side > 0 && fork > 0 && Math.abs(n.d - fork) < 7.35) return true;
   for (const station of STATIONS) if (Math.hypot(x - station.x, z - station.z) < station.radius + 6) return true;
   if (Math.abs(z - RIVER.z(x)) < RIVER.halfWidth + 6) return true;
   if (Math.abs(z - FORD.z(x)) < FORD.halfWidth + 3 && Math.abs(n.s - FORD.s) < 240) return true;
@@ -91,11 +96,12 @@ export function planFlora(geography, x, z, tileSize, field, quality) {
   biomeAt(nearestRoad(cx, cz, n).s, biome);
   if (biome[0] > 0.2) {
     const rowSpacing = 3.1,
-      maxSway = 4.65,
+      maxSway = 13.2,
       firstColumn = Math.ceil(xMin / teaStep - 0.5),
       firstRow = Math.ceil((zMin - maxSway) / rowSpacing - 0.5);
     for (let row = firstRow; (row + 0.5) * rowSpacing < zMin + tileSize + maxSway; row++) {
-      const rowZ = (row + 0.5) * rowSpacing,
+      // Slightly wider picking aisles between groups of five rows.
+      const rowZ = (row + 0.5) * rowSpacing + (2 - ((row % 5 + 5) % 5)) * 0.27,
         run = [];
       let activeCell = null;
       const strip = () => {
@@ -117,19 +123,26 @@ export function planFlora(geography, x, z, tileSize, field, quality) {
         }
         nearestRoad(x, z, n);
         biomeAt(n.s, biome);
-        if (n.d < 11 || bare(geography, x, z, n) || random2(column, row, 98) > biome[0] || slopeAt(x, z) > 0.5) {
+        if (bare(geography, x, z, n) || random2(column, row, 98) > biome[0] || slopeAt(x, z) > 0.5) {
           strip();
           continue;
         }
         const cell = cellOf(x, z),
           y = groundAt(x, z) - 0.1,
           yaw = Math.atan2(teaRowZ(x - 1, rowZ) - teaRowZ(x + 1, rowZ), 2),
-          size = 0.93 + random2(column, row, 99) * 0.15;
+          size = 0.9 + random2(column, row, 99) * 0.18 + 0.055 * Math.sin(rowZ * 0.2 + x * 0.14),
+          dz = Math.tan(yaw),
+          // Sample along the row, not across it. Each crown follows the local
+          // grade even where the hedge bends between the far strip's ends.
+          grade = groundAt(x + 1, z - dz) - groundAt(x - 1, z + dz),
+          pitch = Math.atan2(grade, 2 * Math.hypot(1, dz));
         if (activeCell !== cell) {
           strip();
           activeCell = cell;
         }
-        cell.bushes.push(x, y, z, size, yaw, 0);
+        // Turn alternate crowns end-for-end, without changing their uphill grade.
+        const flip = random2(column, row, 81) < 0.5;
+        cell.bushes.push(x, y, z, size, flip ? yaw + Math.PI : yaw, flip ? -pitch : pitch);
         run.push([x, y, z, yaw]);
         if (run.length === 4) strip();
       }
@@ -150,6 +163,7 @@ export function planFlora(geography, x, z, tileSize, field, quality) {
       z: zMin + (Math.floor(i / 3) + 0.5) * CELL
     });
   });
+  planVerge(geography, cx, cz, tileSize, groundAt, quality, batches);
   return { batches, tea, colliders };
 }
 
@@ -165,16 +179,19 @@ function instanceBuffers(list, cx, cz, kind, teaStep) {
     const matrix = matrices.subarray(i * 16, i * 16 + 16);
     if (kind === 'strip') {
       mat4Compose(matrix, position, teaRotation(yaw, tilt), [scale, 1, 1]);
+    } else if (kind === 'tea') {
+      const width = scale * teaStep / 2.05 / (Math.abs(Math.cos(yaw)) * Math.cos(tilt));
+      mat4Compose(matrix, position, teaRotation(yaw, tilt), [width, scale, scale]);
     } else {
       const sy = Math.sin(yaw / 2), cy = Math.cos(yaw / 2), st = Math.sin(tilt / 2), ct = Math.cos(tilt / 2);
       // InstancedMesh3D's scalar scale path goes through a Float32 scratch vector.
-      const size = kind === 'tea' ? scale : Math.fround(scale);
-      const width = kind === 'tea' ? scale * teaStep / 2.05 : size;
-      mat4Compose(matrix, position, [cy * st, sy * ct, -sy * st, cy * ct], [width, size, size]);
+      const size = Math.fround(scale);
+      mat4Compose(matrix, position, [cy * st, sy * ct, -sy * st, cy * ct], [size, size, size]);
     }
     if (colors) {
       const patch = noise2(x / 39, z / 39, 97);
-      const light = 0.96 + patch * 0.17;
+      const tea = kind === 'tea' || kind === 'strip';
+      const light = 0.96 + patch * 0.17 + (tea ? 0.13 * noise2(x / 6, z / 5, 119) + 0.09 * Math.sin(z * 0.77 + x * 0.19) : 0);
       colors[i * 3] = light + patch * 0.12;
       colors[i * 3 + 1] = light;
       colors[i * 3 + 2] = light - patch * (kind === 'tea' || kind === 'strip' ? 0.23 : 0.08);

@@ -1,15 +1,26 @@
-// 存档：设置（语言、音效、配乐、减弱动画）和两种难度各自最好的星数。由引擎的存档库读写：有版本号，读不懂的旧档
-// 放到一边而不是丢掉，浏览器拒绝写入（隐私模式、空间满）也不报错。
-// The save: the settings (language, sound, music, reduced motion) and the best stars on each difficulty. Kept by the
-// engine's save store: versioned, an unreadable save set aside rather than lost, and a write the browser refuses (a
-// private window, a full disk) never throws.
 import { createSaveStore } from '@egret/engine/kit';
 
+import { campaignStars } from './sim/campaign.mjs';
+
 export const SAVE_KEY = 'canal-watch';
+
+const freshCampaign = () => ({
+  unlocked: 1, stars: [0, 0, 0], ranks: { marshal: 1, steward: 1 },
+  chapter: 0, officer: 'marshal', last: null, plays: 0, wins: 0
+});
+const rank = n => Number.isInteger(n) && n >= 1 && n <= 5;
+function validCampaign(c) {
+  return Boolean(c && Number.isInteger(c.unlocked) && c.unlocked >= 1 && c.unlocked <= 3 &&
+    Number.isInteger(c.chapter) && c.chapter >= 0 && c.chapter < c.unlocked &&
+    Array.isArray(c.stars) && c.stars.length === 3 && c.stars.every(isStars) &&
+    ['marshal', 'steward'].includes(c.officer) && rank(c.ranks?.marshal) && rank(c.ranks?.steward) &&
+    Number.isInteger(c.plays) && Number.isInteger(c.wins));
+}
 
 /** What someone who has never played has. `language` starts from the browser's language. */
 export const freshSave = (language = 'zh') => ({
   best: { normal: 0, hard: 0 },
+  campaign: freshCampaign(),
   plays: 0,
   wins: 0,
   settings: { language, sound: true, music: true, reducedMotion: false }
@@ -24,12 +35,13 @@ const isStars = (n) => Number.isInteger(n) && n >= 0 && n <= 3;
 export function openSave(storage, language = 'zh', onProblem = () => {}) {
   return createSaveStore({
     key: SAVE_KEY,
-    version: 1,
+    version: 2,
+    migrations: { 1: old => ({ ...old, campaign: freshCampaign() }) },
     defaults: () => freshSave(language),
     storage,
     onProblem,
     validate: (data) =>
-      Boolean(data) &&
+      Boolean(data) && validCampaign(data.campaign) &&
       typeof data === 'object' &&
       typeof data.best === 'object' &&
       data.best !== null &&
@@ -49,5 +61,34 @@ export function recordGame(data, difficulty, stars) {
   if (stars > 0) data.wins++;
   const best = stars > (data.best[difficulty] ?? 0);
   if (best) data.best[difficulty] = stars;
+  return best;
+}
+
+/** Call inside save.update at the end of a campaign. Classic mode's stars
+ * remain independent, while overall plays and wins include both formats. */
+export function recordCampaign(data, world) {
+  const c = world.campaign;
+  if (!c || (world.state !== 'won' && world.state !== 'lost')) return false;
+  const progress = data.campaign;
+  const { chapter, officer } = c;
+  const stars = campaignStars(world);
+  const best = stars > progress.stars[chapter];
+  data.plays++;
+  progress.plays++;
+  progress.officer = officer;
+  progress.chapter = Math.min(chapter, progress.unlocked - 1);
+  if (stars) {
+    data.wins++;
+    progress.wins++;
+    progress.unlocked = Math.max(progress.unlocked, Math.min(3, chapter + 2));
+    progress.ranks[officer] = Math.min(5, progress.ranks[officer] + 1);
+    progress.stars[chapter] = Math.max(progress.stars[chapter], stars);
+    progress.chapter = chapter;
+  }
+  progress.last = {
+    chapter, officer, stars, seed: world.seed, difficulty: world.difficulty, lives: world.lives,
+    kills: world.kills, held: c.held, delivered: c.delivered, lost: c.lost, overflows: c.overflows,
+    income: c.income, dock: c.dock.level, choices: c.choices.slice(), defeat: c.defeat
+  };
   return best;
 }

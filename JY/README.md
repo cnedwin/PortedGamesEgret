@@ -181,6 +181,9 @@ PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标�
 | `createTextTable` / `pickLanguage` | 程序生成的运行时界面文字，资料原文不变 · generated runtime interface copy without rewriting source data | [web/jyx2/ui/native/runtime-words.mjs](web/jyx2/ui/native/runtime-words.mjs) |
 ## 已验证 · Verified
 
+- 白鹭 7.2.6 的 305 项 Node 测试全部通过。桌面浏览器验证了新建角色、进入场景 70 和损坏存档恢复。iPhone Safari 通过局域网运行器验证了重掷天赋、进入江湖和开场对白。
+- All 305 Node tests passed on Egret 7.2.6. Desktop browsers covered character creation, entry into scene 70 and recovery from a damaged save. The LAN build on iPhone Safari covered rerolling talents, starting a journey and advancing the opening dialogue.
+
 - 2026-12-15 · Egret 7.2.5 · 305 项 Node 测试通过。核对大地图十组签名、开场到出门、训练战、存档恢复和重载。详见 [验收记录](QUALITY.md) 和 [场景来源](web/jyx2/scene/WORLD-SOURCE.md)。
 - 2026-12-15 · Egret 7.2.5 · 305 Node tests passed. Checks cover ten map signatures, opening through departure, training, save recovery and reload. See [acceptance evidence](QUALITY.md) and [scene sources](web/jyx2/scene/WORLD-SOURCE.md).
 
@@ -235,9 +238,9 @@ PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标�
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `621de6912fe15ab8b1f11d34c89b8bc71210e73e`（v7.2.5）的官方发行模块，由 `tools/vendor-game.mjs` 按实际入口生成。浏览器服务工作线程和本地服务读取正式的 `vendor/importmap.json`，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6）的官方发行模块，由 `tools/vendor-game.mjs` 按实际入口生成。浏览器服务工作线程和本地服务读取正式的 `vendor/importmap.json`，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy uses release packages from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `621de6912fe15ab8b1f11d34c89b8bc71210e73e` (v7.2.5). It was generated for the actual entries by `tools/vendor-game.mjs`. The service worker and local server consume the generated `vendor/importmap.json`. See [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy uses release packages from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ae9cdef4c91847a6694d1d07277a66910f3e0c0b` (v7.2.6). It was generated for the actual entries by `tools/vendor-game.mjs`. The service worker and local server consume the generated `vendor/importmap.json`. See [vendor/SOURCE.md](vendor/SOURCE.md).
 
 引擎副本、标题入口或小蝦米居渲染器的静态导入变更后，在 `JY/` 下重新生成托管版的模块预载清单。 · Regenerate the hosted title and Home scene module hints after updating the engine copy or either entry's static imports.
 

@@ -1,4 +1,8 @@
-import { createBrowserGame } from '@egret/engine/web/game';
+import { play } from '@egret/engine/play';
+import { createParagraphCache } from '@egret/engine/paragraph';
+import { createUiSemantics } from '@egret/engine/ui/semantics';
+import { createCanvasParagraphProvider } from '@egret/engine/web/paragraph';
+import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { createView } from './view.mjs';
 import { CAMPAIGN_CHAPTERS, CHAPTER, ITEMS, MAPS, SIDE_QUESTS } from './sim/data.mjs';
 import { PROFESSIONS } from './sim/arsenal.mjs';
@@ -7,25 +11,27 @@ import { createSession, dispatch, nextRecovery, update } from './sim/world.mjs';
 import { tideEscapeGuide } from './sim/tide-guide.mjs';
 import { isMuted, readSlot, setMuted, writeSlot } from './saves.mjs';
 import { createSound } from './audio.mjs';
-import { campaignObjective, createProfessionPicker, createRpgPanels, destinations, gearUrl } from './rpg-ui.mjs';
+import { campaignObjective, createRpgPanels, destinations, gearUrl } from './rpg-ui.mjs';
 import { createInventoryPanel } from './inventory-ui.mjs';
 import { createCommercePanels } from './commerce-ui.mjs';
 import { createNativeRpgUi } from './native-rpg-ui.mjs';
-import { worldPixelRatio } from './render-density.mjs';
+import { createFrontUi } from './native-front-ui.mjs';
+import { createCombatHud } from './native-combat-hud.mjs';
+import { sharedWorldPixelRatio } from './render-density.mjs';
 
 const $ = id => document.getElementById(id);
-const canvas = $('stage'), field = $('field'), joystick = $('joystick');
+const field = $('field');
 const storage = {
   getItem: key => window.localStorage.getItem(key),
   setItem: (key, value) => window.localStorage.setItem(key, value)
 };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const compactQuest = matchMedia('(pointer: coarse)').matches;
 const sound = createSound(storage);
 const keys = new Set();
 const history = [];
 const autoSaveEvents = new Set(['portal','quest','chapter','campaign','sideQuest','pickup','equip','unequip','buy','sell','forge','gather','reward','kill','death']);
 const prizedTiers = ['rare','epic','legendary'];
-const roleEmblems = {guard:'盾',ritualist:'符',ranger:'翎'};
 const controlKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 function sizeFor() {
   const aspect = field.clientWidth / Math.max(1, field.clientHeight);
@@ -37,16 +43,19 @@ const range = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const isGatherable = target => target.kind === 'herb' || Boolean(target.questId);
 const targetName = target => target.name ?? ITEMS[target.itemId]?.name ?? '目标';
 const panelIds = {
-  title:'title', pause:'pause-panel', dead:'death-panel', won:'victory-panel',
+  pause:'pause-panel', dead:'death-panel', won:'victory-panel',
   dialogue:'dialogue-panel', journal:'journal-panel'
 };
 const nativePhases = new Set(['inventory', 'shop', 'forge']);
 
-let game, view, size = sizeFor(), stageCanvas = canvas, state = createSession(), phase = 'title';
-let ready = false, startupFailed = false, slot = 1, muted = isMuted(storage);
+const semantics = createUiSemantics({ maxNodes: 1024 });
+let game, native, view, size = sizeFor(), stageCanvas, projection, projectionSize, state = createSession(), phase = 'title';
+let front, combatHud, frontMode = 'title', selectedProfession = 'guard', titleRecord;
+let ready = false, slot = 1, muted = isMuted(storage), questExpanded = !compactQuest;
+let progress = { ratio: 0, text: '正在载入游戏…', error: '' };
 let pauseOnBlur = false, saveAge = 0, hudAge = 0, noticeFor = 0, savedAt = 0;
-let activePointer = null, stickX = 0, stickY = 0, holdingAttack = false, pendingAction = null;
-let contextPerson, contextDrop, route, tideGuide, orientationTimer, rebuilding = false;
+let holdingAttack = false, pendingAction = null, noticeText = '', viewportWidth = field.clientWidth;
+let contextPerson, contextDrop, route, tideGuide;
 let questFocus = 'main';
 const nativeRpg = createNativeRpgUi({
   host: $('native-rpg'),
@@ -75,8 +84,6 @@ const rpg = createRpgPanels({
   command: panelCommand, current: () => state, tracked: () => questFocus,
   track(id) { questFocus = id; showPhase('play'); }
 });
-const professions = createProfessionPicker(profession => startGame(null, profession));
-
 sound.setMute(muted);
 
 function setText(id, text) {
@@ -86,10 +93,7 @@ function setText(id, text) {
 
 function clearInput() {
   keys.clear();
-  if (activePointer !== null && joystick.hasPointerCapture(activePointer)) joystick.releasePointerCapture(activePointer);
-  activePointer = null;
-  joystick.firstElementChild.style.transform = '';
-  stickX = stickY = 0;
+  combatHud?.cancelInput?.();
   holdingAttack = false;
 }
 
@@ -97,27 +101,33 @@ function showPhase(nextPhase) {
   phase = nextPhase;
   clearInput();
   for (const [name, id] of Object.entries(panelIds)) $(id).hidden = name !== phase;
-  $('hud').hidden = phase === 'title' || phase === 'dialogue';
-  $('hud').inert = phase !== 'play';
+  field.classList.toggle('title-backdrop', phase === 'title');
+  if (view) view.root.visible = phase !== 'title';
+  if (phase === 'title') {
+    frontMode = 'title';
+    refreshTitle();
+  } else front?.close();
   if (phase === 'play') renderHud();
-  if (phase === 'title') refreshTitle();
+  else combatHud?.close();
   nativeRpg.refresh(nativePhases.has(phase) ? phase : null);
   if (phase === 'pause') saveStatus();
   if (phase === 'dialogue') rpg.renderDialogue();
   if (phase === 'journal') rpg.renderJournal();
   const focus = {
-    title:'new-game', play:'stage', pause:'resume', dead:'retry', won:'victory-continue',
+    play:'stage', pause:'resume', dead:'retry', won:'victory-continue',
     dialogue:'dialogue-next', journal:'journal-close'
   }[phase];
   $(focus)?.focus({ preventScroll: true });
 }
 
 function refreshTitle() {
-  const record = readSlot(storage, slot);
-  $('continue-game').hidden = record.status !== 'ok';
-  $('continue-game').disabled = !ready;
-  $('new-game').disabled = !ready;
-  setText('new-game', record.status === 'ok' ? '另起战纪' : '初入西岐');
+  titleRecord = readSlot(storage, slot);
+  renderFront();
+}
+
+function renderFront() {
+  if (!front || phase !== 'title') return;
+  const record = titleRecord ?? readSlot(storage, slot);
   let description = '';
   if (record.status === 'ok') {
     const save = record.snapshot;
@@ -126,33 +136,28 @@ function refreshTitle() {
   }
   if (record.status === 'invalid') description = '此存档无法读取，可另选存档位或重新开始。';
   if (record.status === 'unavailable') description = '浏览器禁止使用本地存档，本次游玩仍可继续。';
-  if (!startupFailed) setText('title-status', description);
-  $('startup-loading').hidden = ready;
+  front.render({ mode: frontMode, ready, slot, recordStatus: record.status,
+    recordDescription: description, progress, profession: selectedProfession });
 }
 
 function updateStartupProgress({ completed, total, phase, mapId }) {
-  if (ready || startupFailed) return;
-  const bar = $('boot-progress');
-  bar.max = total + 2;
-  bar.value = completed + 1; // Engine context is ready; final scene binding remains.
-  setText('boot-count', Math.floor(100 * bar.value / bar.max) + '%');
+  if (ready || progress.error) return;
+  const ratio = (completed + 1) / (total + 2); // Final scene binding is still pending.
   const text = phase === 'decode' ? '载入原画与职业素材…'
     : phase === 'atlas' ? '生成角色与装备图集…'
     : '准备' + (MAPS[mapId]?.name ?? '地图') + '场景…';
-  setText('boot-stage', text);
+  progress = { ratio, text, error: '' };
+  renderFront();
 }
 
 function showStartupFailure(message) {
   ready = false;
-  startupFailed = true;
-  $('startup-loading').hidden = false;
-  $('boot-progress').hidden = true;
-  $('boot-retry').hidden = false;
-  $('new-game').disabled = true;
-  $('continue-game').disabled = true;
-  setText('boot-stage', '游戏加载失败');
-  setText('boot-count', '');
-  setText('title-status', message);
+  progress = { ratio: 0, text: '游戏加载失败', error: message };
+  if (front) renderFront();
+  else {
+    setText('boot-stage', message);
+    $('boot-retry').hidden = false;
+  }
 }
 
 function saveStatus(message = null) {
@@ -179,21 +184,14 @@ function startGame(record = null, profession = 'guard') {
   if (!ready) return;
   const seed = record ? undefined : crypto.getRandomValues(new Uint32Array(1))[0];
   state = createSession(record?.snapshot ?? null, {profession,seed});
-  const role = PROFESSIONS[state.profession ?? 'guard'];
-  $('hud').dataset.profession = role.id;
-  setText('profession-name', role.name);
-  $('class-skill').title = role.active.description;
-  $('rage').title = role.rage.name + ' · ' + role.rage.description + ' 攻击与受击时积怒。';
-  setText('class-mark',roleEmblems[role.id]);
-  setText('class-skill-name',role.active.name);
   savedAt = record?.savedAt ?? 0;
   pendingAction = null;
   bag.reset();
   questFocus = 'main';
+  questExpanded = !compactQuest;
   history.length = 0;
   noticeFor = 0;
-  $('notice').hidden = true;
-  $('new-confirm').hidden = true;
+  noticeText = '';
   showPhase(state.phase === 'dead' ? 'dead' : 'play');
   syncMusic();
   view.update(state, 0, []);
@@ -206,8 +204,7 @@ function startGame(record = null, profession = 'guard') {
 
 function notify(text, seconds = 3.1) {
   if (!text) return;
-  setText('notice', text);
-  $('notice').hidden = false;
+  noticeText = text;
   noticeFor = seconds;
 }
 
@@ -243,84 +240,76 @@ function questDestination(map) {
   return (stage === 'boss' ? alive.find(enemy => enemy.boss) : nearest(alive)) ?? map.portal;
 }
 
+function closestWithin(candidates, hero, reachFor) {
+  let closest, minimum = Infinity;
+  for (const target of candidates) {
+    const dx = target.x - hero.x, dy = target.y - hero.y;
+    const distance = dx * dx + dy * dy, reach = reachFor(target);
+    if (distance <= reach * reach && distance < minimum) {
+      minimum = distance;
+      closest = target;
+    }
+  }
+  return closest;
+}
+
 function renderHud() {
+  if (phase !== 'play' || !combatHud) return;
   const hero = state.hero, map = MAPS[state.mapId];
   const role = PROFESSIONS[state.profession ?? 'guard'];
   const weapon = state.inventory.find(item => item.uid === state.equipment.weapon)?.itemId ?? role.starterWeapon;
-  const icon = $('weapon-icon'), iconUrl = gearUrl(weapon);
-  if (icon.src !== iconUrl) icon.src = iconUrl;
-  $('hp-fill').style.transform = 'scaleX(' + hero.hp / hero.maxHp + ')';
-  $('xp-fill').style.transform = 'scaleX(' + hero.xp / hero.needXp + ')';
-  setText('hp-text', Math.ceil(hero.hp) + ' / ' + hero.maxHp);
-  setText('level', 'Lv.' + hero.level);
-  setText('wallet', hero.gold + ' 文');
-  setText('map-name', map.name);
-  const {data,progress,huntStage} = campaignObjective(state);
+  const { data, progress, huntStage } = campaignObjective(state);
   const stage = progress?.stage ?? 'locked';
-  const count = stage === huntStage ? ' · ' + Math.min(progress.kills,data.requiredKills) + ' / ' + data.requiredKills : '';
-  const side = state.sideQuests?.[questFocus];
-  if (side && (side.stage === 'complete' || !sideQuestUnlocked(state,questFocus))) questFocus = 'main';
+  const count = stage === huntStage ? ' · ' + Math.min(progress.kills, data.requiredKills) + ' / ' + data.requiredKills : '';
+  let side = state.sideQuests?.[questFocus];
+  if (side && (side.stage === 'complete' || !sideQuestUnlocked(state, questFocus))) {
+    questFocus = 'main';
+    side = undefined;
+  }
   const sideInfo = SIDE_QUESTS[questFocus];
-  setText('quest-title', sideInfo ? sideInfo.name + ' · ' + Math.min(side?.amount ?? 0, sideInfo.required) + ' / ' + sideInfo.required : data.name + count);
-  setText('quest-text', side?.stage === 'ready' ? '回西岐交付任务并选择报酬。' : sideInfo ? sideInfo.description :
-    state.mapId === 'trial' ? '击败演武镇将取得战利品。清场后可由归营阵返回。' : data.descriptions[stage]);
+  const questTitle = sideInfo ? sideInfo.name + ' · ' + Math.min(side?.amount ?? 0, sideInfo.required) + ' / ' + sideInfo.required : data.name + count;
+  const questText = side?.stage === 'ready' ? '回西岐交付任务并选择报酬。' : sideInfo ? sideInfo.description :
+    state.mapId === 'trial' ? '击败演武镇将取得战利品。清场后可由归营阵返回。' : data.descriptions[stage];
   route = questDestination(map);
-  $('track').hidden = !route;
-  if (route) setText('track', '寻路 · ' + targetName(route));
   const boss = state.enemies.find(enemy => enemy.boss && !enemy.dead);
   const bossNearby = Boolean(boss && range(boss, hero) < 520);
-  $('boss-hud').hidden = !bossNearby;
-  $('hud').classList.toggle('late-boss-focus', bossNearby && Boolean(CAMPAIGN_CHAPTERS[state.mapId]));
-  tideGuide = null;
-  if (boss) {
-    setText('boss-name',boss.name);
-    $('boss-fill').style.transform = 'scaleX(' + boss.hp / boss.maxHp + ')';
-    const warning = boss.telegraph?.skillId ? boss.telegraph : null;
-    $('boss-warning').hidden = !warning;
-    if (bossNearby && size.width < size.height && field.clientWidth <= 620) {
-      tideGuide = tideEscapeGuide(state.mapId, hero, warning);
-    }
-    if (warning) {
-      let hint = warning.hint;
-      if (tideGuide?.kind === 'outer') hint = '沿箭头向' + tideGuide.direction + '退到外缘，也可进青色内圈。';
-      if (tideGuide?.kind === 'inner') hint = '外撤路线太远，沿箭头进青色内圈。';
-      if (tideGuide?.kind === 'safe') hint = '站位安全，留在红区外。';
-      setText('boss-warning', warning.name + ' · ' + hint);
-    }
+  const warning = bossNearby && boss.telegraph?.skillId ? boss.telegraph : null;
+  tideGuide = warning && size.width < size.height && viewportWidth <= 620 ? tideEscapeGuide(state.mapId, hero, warning) : null;
+  let bossWarning = '';
+  if (warning) {
+    let hint = warning.hint;
+    if (tideGuide?.kind === 'outer') hint = '沿箭头向' + tideGuide.direction + '退到外缘，也可进青色内圈。';
+    if (tideGuide?.kind === 'inner') hint = '外撤路线太远，沿箭头进青色内圈。';
+    if (tideGuide?.kind === 'safe') hint = '站位安全，留在红区外。';
+    bossWarning = warning.name + ' · ' + hint;
   }
-  const people = [...map.npcs,...(map.portals ?? [map.portal])].filter(person => range(person, hero) <= 135);
-  contextPerson = people.sort((a, b) => range(a, hero) - range(b, hero))[0];
-  contextDrop = [...state.drops,...(state.gatherables ?? []).filter(node => !node.collected)].filter(drop => range(drop, hero) <= (isGatherable(drop) ? 76 : 95))
-    .sort((a, b) => range(a, hero) - range(b, hero))[0];
-  $('interact').hidden = !contextPerson;
-  $('pickup').hidden = !contextDrop;
-  if (contextPerson) {
-    const label = contextPerson.to ? contextPerson.name : '与' + contextPerson.name + '交谈';
-    setText('interact', label);
-  }
-  if (contextDrop) {
-    const verb = {herb:'采集',rescue:'解救',beacon:'拆除'}[contextDrop.kind] ?? '拾取';
-    setText('pickup', verb + ' · ' + targetName(contextDrop));
-  }
+  contextPerson = closestWithin([...map.npcs, ...(map.portals ?? [map.portal])], hero, () => 135);
+  contextDrop = closestWithin([...state.drops, ...(state.gatherables ?? []).filter(node => !node.collected)],
+    hero, drop => isGatherable(drop) ? 76 : 95);
+  const verb = { herb: '采集', rescue: '解救', beacon: '拆除' }[contextDrop?.kind] ?? '拾取';
   const recovery = nextRecovery(hero);
   const recoveryKey = recovery?.key ?? (hero.potions || !hero.tonics ? 'potions' : 'tonics');
-  setText('potion-name', recoveryKey === 'tonics' ? '回春丹' : '回春散');
-  setText('potion-count', '×' + (hero[recoveryKey] ?? 0));
-  $('potion').disabled = !recovery;
-  const supply = '回春散 ' + hero.potions + ' 份 · 回春丹 ' + (hero.tonics ?? 0) + ' 枚';
-  if ($('potion').title !== supply) $('potion').title = supply;
   const activeSkill = state.inventory.find(item => item.uid === state.equipment.skill)?.itemId;
-  $('artifact').disabled = !activeSkill || state.artifact.cooldown > .001;
-  setText('skill-name', activeSkill ? ITEMS[activeSkill].name : '法宝');
-  const skillIcon = gearUrl(activeSkill ?? 'qiankun-ring');
-  if ($('skill-icon').src !== skillIcon) $('skill-icon').src = skillIcon;
-  setText('artifact-clock', activeSkill && state.artifact.cooldown > .001 ? Math.ceil(state.artifact.cooldown) + 's' : '');
-  $('class-skill').disabled = (hero.classCooldown ?? 0) > .001;
-  setText('class-skill-clock',hero.classCooldown > .001 ? Math.ceil(hero.classCooldown) + 's' : '');
   const anger = Math.floor(hero.anger ?? 0);
-  $('rage').disabled = anger < 100;
-  $('rage').classList.toggle('ready',anger >= 100);
-  setText('anger-count',anger >= 100 ? '满' : anger + '%');
+  const skillCooldown = state.artifact.cooldown;
+  const classCooldown = hero.classCooldown ?? 0;
+  combatHud.render({
+    profession: role.name, level: 'Lv.' + hero.level, wallet: hero.gold + ' 文',
+    hp: hero.hp / hero.maxHp, hpText: Math.ceil(hero.hp) + ' / ' + hero.maxHp, xp: hero.xp / hero.needXp,
+    mapName: map.name, questTitle, questText: questText ?? '', questExpanded,
+    routeLabel: route ? '寻路 · ' + targetName(route) : '',
+    bossName: bossNearby ? boss.name : '', bossHp: bossNearby ? boss.hp / boss.maxHp : 0,
+    bossWarning, bossFocus: bossNearby && Boolean(CAMPAIGN_CHAPTERS[state.mapId]), notice: noticeText,
+    interactLabel: contextPerson ? (contextPerson.to ? contextPerson.name : '与' + contextPerson.name + '交谈') : '',
+    pickupLabel: contextDrop ? verb + ' · ' + targetName(contextDrop) : '',
+    potionName: recoveryKey === 'tonics' ? '回春丹' : '回春散',
+    potionCount: '×' + (hero[recoveryKey] ?? 0), potionEnabled: Boolean(recovery), potionIcon: gearUrl('potion'),
+    skillName: activeSkill ? ITEMS[activeSkill].name : '法宝', skillIcon: gearUrl(activeSkill ?? 'qiankun-ring'),
+    skillEnabled: Boolean(activeSkill) && skillCooldown <= .001, skillClock: activeSkill && skillCooldown > .001 ? Math.ceil(skillCooldown) + 's' : '',
+    classSkillName: role.active.name, classSkillClock: classCooldown > .001 ? Math.ceil(classCooldown) + 's' : '',
+    classSkillEnabled: classCooldown <= .001, rageLabel: anger >= 100 ? '满' : anger + '%', rageEnabled: anger >= 100,
+    weaponIcon: gearUrl(weapon)
+  });
 }
 
 function syncMusic() {
@@ -431,11 +420,12 @@ function panelCommand(action) {
 
 function fieldPress(event) {
   if (phase !== 'play' || event.button !== 0 || !view) return;
-  event.preventDefault();
-  stageCanvas.focus({ preventScroll: true });
   const bounds = stageCanvas.getBoundingClientRect();
   const x = (event.clientX - bounds.left) * size.width / bounds.width;
   const y = (event.clientY - bounds.top) * size.height / bounds.height;
+  if (combatHud.blocksPoint(x, y)) return;
+  event.preventDefault();
+  stageCanvas.focus({ preventScroll: true });
   const point = view.worldAt(x, y);
   const candidates = [
     ...state.enemies.filter(enemy => !enemy.dead).map(enemy => ({ target: enemy, type: 'target', distance: 34 })),
@@ -465,12 +455,13 @@ function fieldPress(event) {
 }
 
 function frame(seconds) {
-  if (!view || rebuilding) return;
+  if (!view) return;
   const dt = Math.min(seconds, .075);
   let events = [];
   if (phase === 'play' && !document.hidden && !pauseOnBlur) {
-    const moveX = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + stickX;
-    const moveY = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + stickY;
+    const stick = combatHud.stick();
+    const moveX = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + stick.x;
+    const moveY = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + stick.y;
     if (pendingAction && (Math.abs(moveX) + Math.abs(moveY) > .04)) pendingAction = null;
     if (pendingAction) {
       const target = entity(pendingAction.id);
@@ -484,70 +475,22 @@ function frame(seconds) {
     if (state.dialogue || state.shop || state.forge) syncPanels();
     saveAge += dt;
     if (saveAge >= 12) saveGame();
+    if (noticeFor > 0) {
+      noticeFor -= dt;
+      if (noticeFor <= 0) noticeText = '';
+    }
     hudAge += dt;
     if (events.length || hudAge >= .08) {
       renderHud();
       hudAge = 0;
     }
-    if (noticeFor > 0) {
-      noticeFor -= dt;
-      if (noticeFor <= 0) $('notice').hidden = true;
-    }
   }
   // Finish a falling pose behind the result panel while combat remains paused.
   const animate = !document.hidden && !pauseOnBlur && (phase === 'play' || phase === 'dead' || phase === 'won');
-  if (phase !== 'title') view.update(state, animate ? dt : 0, events, phase === 'play' ? tideGuide : null);
+  if (animate || events.length) view.update(state, animate ? dt : 0, events, phase === 'play' ? tideGuide : null);
 }
 
-function drift(event) {
-  if (activePointer !== event.pointerId) return;
-  const bounds = joystick.getBoundingClientRect();
-  const x = event.clientX - bounds.left - bounds.width / 2;
-  const y = event.clientY - bounds.top - bounds.height / 2;
-  const limit = bounds.width * .34, magnitude = Math.hypot(x, y);
-  const divisor = Math.max(limit, magnitude);
-  stickX = magnitude < 5 ? 0 : x / divisor;
-  stickY = magnitude < 5 ? 0 : y / divisor;
-  joystick.firstElementChild.style.transform = 'translate(' + (stickX * limit) + 'px,' + (stickY * limit) + 'px)';
-}
-
-function endStick(event) {
-  if (activePointer !== event.pointerId) return;
-  activePointer = null;
-  stickX = stickY = 0;
-  joystick.firstElementChild.style.transform = '';
-}
-
-joystick.addEventListener('pointerdown', event => {
-  if (phase !== 'play' || activePointer !== null || event.button !== 0) return;
-  event.preventDefault();
-  activePointer = event.pointerId;
-  joystick.setPointerCapture(event.pointerId);
-  drift(event);
-});
-joystick.addEventListener('pointermove', drift);
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) joystick.addEventListener(type, endStick);
-
-$('attack').addEventListener('pointerdown', event => {
-  if (phase !== 'play' || event.button !== 0) return;
-  $('attack').setPointerCapture(event.pointerId);
-  holdingAttack = true;
-  combat('attack');
-});
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('attack').addEventListener(type, () => { holdingAttack = false; });
-$('attack').addEventListener('click', event => { if (event.detail === 0) combat('attack'); });
-$('artifact').addEventListener('click', () => combat('artifact'));
-$('class-skill').addEventListener('click', () => combat('classSkill'));
-$('rage').addEventListener('click', () => combat('rage'));
-$('potion').addEventListener('click', () => combat('potion'));
-$('interact').addEventListener('click', interact);
-$('quest-toggle').addEventListener('click', () => {
-  const expanded = $('quest-toggle').getAttribute('aria-expanded') !== 'true';
-  $('quest-toggle').setAttribute('aria-expanded', String(expanded));
-  $('quest-text').classList.toggle('expanded', expanded);
-  setText('quest-toggle', expanded ? '收起' : '详情');
-});
-$('track').addEventListener('click', () => {
+function followQuest() {
   if (phase !== 'play' || !route) return;
   pendingAction = null;
   if (route.hp !== undefined) dispatch(state, { type: 'target', id: route.id });
@@ -557,12 +500,35 @@ $('track').addEventListener('click', () => {
     if (range(route,state.hero) > reach) dispatch(state,{type:'moveTo',x:route.x,y:route.y});
     else dispatch(state,{type,id:route.id});
   }
-});
-$('pickup').addEventListener('click', pickUp);
-$('inventory').addEventListener('click', () => showPhase('inventory'));
-$('journal').addEventListener('click', () => showPhase('journal'));
+}
+
+function openUtility(next) {
+  sound.play('ui');
+  showPhase(next);
+}
+
+const hudActions = {
+  attack: () => combat('attack'),
+  attackHeld(on) {
+    if (on && !holdingAttack) combat('attack');
+    holdingAttack = Boolean(on && phase === 'play');
+  },
+  artifact: () => combat('artifact'),
+  'class-skill': () => combat('classSkill'),
+  rage: () => combat('rage'),
+  potion: () => combat('potion'),
+  interact,
+  pickup: pickUp,
+  track: followQuest,
+  'quest-toggle'() {
+    questExpanded = !questExpanded;
+    renderHud();
+  },
+  inventory: () => openUtility('inventory'),
+  journal: () => openUtility('journal'),
+  pause: () => openUtility('pause')
+};
 $('journal-close').addEventListener('click', () => showPhase('play'));
-$('pause').addEventListener('click', () => showPhase('pause'));
 $('resume').addEventListener('click', () => showPhase('play'));
 $('save').addEventListener('click', () => saveGame(true));
 $('return-title').addEventListener('click', () => { saveGame(); showPhase('title'); sound.setScene('city'); });
@@ -574,28 +540,51 @@ $('retry').addEventListener('click', () => {
   saveGame();
   renderHud();
 });
-$('slot').addEventListener('change', event => { slot = Number(event.target.value); refreshTitle(); });
-$('new-game').addEventListener('click', () => {
-  const record = readSlot(storage, slot);
-  if (record.status === 'ok') {
-    $('new-confirm').hidden = false;
-    $('title').inert = true;
-    $('new-cancel').focus();
-  } else professions.open();
-});
-$('new-cancel').addEventListener('click', () => {
-  $('new-confirm').hidden = true;
-  $('title').inert = false;
-  $('new-game').focus();
-});
-$('new-overwrite').addEventListener('click', () => {
-  $('new-confirm').hidden = true;
-  professions.open();
-});
-$('continue-game').addEventListener('click', () => {
-  const record = readSlot(storage, slot);
-  if (record.status === 'ok') startGame(record);
-});
+function changeFront(mode) {
+  frontMode = mode;
+  if (mode === 'profession') selectedProfession = 'guard';
+  renderFront();
+}
+const frontActions = {
+  selectSlot(value) {
+    slot = value;
+    refreshTitle();
+  },
+  newGame() {
+    if (!ready) return;
+    titleRecord = readSlot(storage, slot);
+    changeFront(titleRecord.status === 'ok' ? 'overwrite' : 'profession');
+  },
+  continueGame() {
+    const record = readSlot(storage, slot);
+    if (ready && record.status === 'ok') startGame(record);
+  },
+  cancel: () => changeFront('title'),
+  overwrite() {
+    titleRecord = readSlot(storage, slot);
+    changeFront('profession');
+  },
+  choose(id) {
+    if (Object.hasOwn(PROFESSIONS, id)) {
+      selectedProfession = id;
+      renderFront();
+    }
+  },
+  startProfession() {
+    const current = readSlot(storage, slot);
+    if (current.status === 'ok' && (titleRecord.status !== 'ok' || current.savedAt !== titleRecord.savedAt)) {
+      titleRecord = current;
+      changeFront('overwrite');
+      return;
+    }
+    startGame(null, selectedProfession);
+  },
+  retry: () => location.reload(),
+  onAction() {
+    sound.unlock();
+    sound.play('ui');
+  }
+};
 $('audio').addEventListener('click', () => {
   muted = !muted;
   sound.setMute(muted);
@@ -629,9 +618,10 @@ document.addEventListener('keydown', event => {
       closeNativePhase();
       return;
     }
-    if (phase === 'title' && !$('new-confirm').hidden) $('new-cancel').click();
-    else if (phase === 'title' && !$('profession-panel').hidden) professions.close();
-    else if (phase === 'dialogue') panelCommand({type:'closeDialogue'});
+    if (phase === 'title' && frontMode !== 'title') {
+      event.preventDefault();
+      changeFront('title');
+    } else if (phase === 'dialogue') panelCommand({type:'closeDialogue'});
     else if (phase === 'play') showPhase('pause');
     else if (phase === 'pause' || phase === 'journal') showPhase('play');
     return;
@@ -653,7 +643,7 @@ document.addEventListener('keydown', event => {
   }
   if (phase !== 'play') return;
   if (controlKeys.has(code) || code === 'Space') {
-    if (code === 'Space' && event.target instanceof HTMLButtonElement) return;
+    if (code === 'Space' && (event.target instanceof HTMLButtonElement || combatHud.focusName())) return;
     event.preventDefault();
     keys.add(code);
     if (code === 'Space' && !event.repeat) combat('attack');
@@ -665,6 +655,9 @@ document.addEventListener('keydown', event => {
 document.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => { pauseOnBlur = true; clearInput(); });
 window.addEventListener('focus', () => { pauseOnBlur = false; });
+window.addEventListener('storage', () => {
+  if (phase === 'title' && frontMode === 'title') refreshTitle();
+});
 document.addEventListener('visibilitychange', () => {
   sound.setVisible(!document.hidden);
   if (document.hidden) { clearInput(); saveGame(); }
@@ -675,10 +668,11 @@ const diagnostics = Object.freeze({
   inspect: () => ({
     ready, phase, backend: game?.backend, state: structuredClone(state), slot,
     hud: { history: structuredClone(history), savedAt, tideGuide: structuredClone(tideGuide),
-      notice: $('notice').hidden ? '' : $('notice').textContent },
+      notice: noticeText },
     audio: sound.inspect()
   }),
   ui: () => nativeRpg.snapshot(),
+  mainUi: mainUiSnapshot,
   point: worldPoint,
   target: id => {
     const target = entity(id);
@@ -687,66 +681,84 @@ const diagnostics = Object.freeze({
 });
 Object.defineProperty(window, 'egretGame', { value: diagnostics });
 
-async function boot({ reportStartup = false } = {}) {
+function mainUiSnapshot() {
+  if (!stageCanvas) return [];
+  const rect = stageCanvas.getBoundingClientRect();
+  const sx = rect.width / size.width, sy = rect.height / size.height;
+  return semantics.publish().nodes.map(node => {
+    const b = node.bounds;
+    return {
+      id: node.id.slice(node.id.lastIndexOf(':') + 1), semanticId: node.id,
+      name: node.name, role: node.role, disabled: node.disabled, inert: node.inert,
+      hidden: node.hidden, focused: node.focused, selected: node.selected ?? node.checked,
+      value: node.range?.max === 100 ? node.range.now / 100 : node.value,
+      bounds: { x: rect.left + b.x * sx, y: rect.top + b.y * sy, width: b.width * sx, height: b.height * sy }
+    };
+  });
+}
+
+function arrangeStage() {
+  if (!native) return;
+  const screen = native.screen;
+  viewportWidth = field.clientWidth;
+  size = { width: screen.width, height: screen.height };
+  if (view) {
+    // Play positions its world layer at the authored design origin. The view
+    // itself draws into the complete viewport, including expanded margins.
+    view.root.x = screen.x;
+    view.root.y = screen.y;
+    view.resize(size.width, size.height);
+    if (phase !== 'title') view.update(state, 0, [], phase === 'play' ? tideGuide : null);
+  }
+  const key = size.width + ':' + size.height;
+  if (key !== projectionSize) {
+    projection?.dispose();
+    projection = createBrowserSemantics({ semantics, canvas: stageCanvas, ...size, label: '封神 · 西岐战纪' });
+    projectionSize = key;
+  }
+  clearInput();
+  if (phase === 'title') renderFront();
+  else if (phase === 'play') renderHud();
+}
+
+async function boot() {
   const backend = new URLSearchParams(location.search).get('backend') === 'webgpu' ? 'webgpu' : 'webgl2';
-  const build = async kind => createBrowserGame({
-    canvas: stageCanvas, ...size, backend: kind, fit: 'contain', fitTo: field,
-    pixelRatio: worldPixelRatio(size, { width: field.clientWidth, height: field.clientHeight }, devicePixelRatio),
-    clearColor: 0x192524, blendSpace: 'srgb', autoStart: false, update: frame
+  const build = kind => play({
+    parent: field, width: 720, height: 540, portrait: { width: 360, height: 870 }, backend: kind,
+    fit: 'expand', transparent: true, audio: false, renderMode: 'on-demand', uiScale: { min: 1, max: 1.25 },
+    pixelRatio: sharedWorldPixelRatio(size, { width: field.clientWidth, height: field.clientHeight }, devicePixelRatio),
+    blendSpace: 'srgb', semantics, reducedMotion, arrange: arrangeStage, update: frame
   });
   try {
-    game = await build(backend);
+    native = await build(backend);
   } catch (error) {
     if (backend === 'webgl2') throw error;
-    const replacement = stageCanvas.cloneNode();
-    stageCanvas.replaceWith(replacement);
-    stageCanvas = replacement;
-    game = await build('webgl2');
+    native = await build('webgl2');
   }
+  game = native.browser;
+  stageCanvas = native.canvas;
+  stageCanvas.id = 'stage';
   stageCanvas.tabIndex = 0;
   stageCanvas.addEventListener('pointerdown', fieldPress);
   stageCanvas.addEventListener('contextmenu', event => event.preventDefault());
-  view = await createView(game, game.scope, { ...size, reducedMotion, onProgress: reportStartup ? updateStartupProgress : undefined });
-  game.stage.addChild(view.root);
+  const provider = native.scope.use(createCanvasParagraphProvider({ families: ['sans-serif'] }));
+  const paragraphCache = createParagraphCache(native.engine.assets, { provider });
+  front = createFrontUi(native, frontActions, paragraphCache);
+  combatHud = createCombatHud(native, { semantics, actions: hudActions, paragraphCache });
+  refreshTitle();
+  arrangeStage();
+  $('boot-fallback').hidden = true;
+  view = await createView(game, game.scope, { ...size, reducedMotion, onProgress: updateStartupProgress });
+  view.root.visible = false;
+  native.world.addChild(view.root);
+  arrangeStage();
   view.update(state, 0, []);
-  game.loop.start();
-}
-
-boot({ reportStartup: true }).then(() => {
-  const bar = $('boot-progress');
-  bar.value = bar.max;
+  progress = { ratio: 1, text: '', error: '' };
   ready = true;
   refreshTitle();
-}).catch(error => {
+}
+
+boot().catch(error => {
   console.error(error);
   showStartupFailure('无法启动画面，请重试加载或使用支持 WebGL2 的浏览器。');
-});
-
-window.addEventListener('resize', () => {
-  clearTimeout(orientationTimer);
-  orientationTimer = setTimeout(async () => {
-    const desired = sizeFor();
-    if (!ready || rebuilding || desired.height === size.height) return;
-    rebuilding = true;
-    clearInput();
-    const replacement = stageCanvas.cloneNode();
-    stageCanvas.replaceWith(replacement);
-    stageCanvas = replacement;
-    try {
-      await game.dispose();
-      view = null;
-      size = desired;
-      await boot();
-    } catch (error) {
-      console.error(error);
-      saveGame();
-      showPhase('title');
-      ready = false;
-      $('new-game').disabled = true;
-      $('continue-game').hidden = true;
-      showStartupFailure('画面重建失败，进度已尝试保存。请重试加载。');
-    } finally {
-      rebuilding = false;
-    }
-  }, 170);
 });

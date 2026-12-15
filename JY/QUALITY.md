@@ -1,5 +1,19 @@
 # 品质验收 · Quality — JY · 江湖侠客梦 · A Wuxia Dream
 
+## 2026-12-15 · 资源清理与增强平面启动 · Asset cleanup and Enhanced 2D startup
+
+Egret 7.2.6 · Node 26.7.0 · Mac16,11 (Apple M4 Pro) · macOS 27.2.1 · Chromium 153.0.8010.12 · 本机浏览器自动验收。Local automated browser tests.
+
+- iPhone16,2（iOS 27.2.1）真机 Safari 通过局域网专用数据服务加载同版 `/play/` 客户端，未访问公网入口。增强平面与默认 3D 均在场景 70 就绪，单指轻触「继续」后，开场对白从第 1 页翻到第 2 页。两次操作均收到可信触摸事件，未记录异常。已核对测试页关闭、竖屏恢复和临时服务退出。
+- On a physical iPhone16,2 running iOS 27.2.1, Safari loaded the same `/play/` client over a private LAN with a dedicated data service. This check excluded the public entry. Enhanced 2D and default 3D both reached scene 70. In each mode a trusted single-finger tap advanced the opening dialogue from page 1 of 2 to page 2 of 2. No errors were recorded. The test tab closed, portrait orientation was restored and the temporary services stopped.
+
+- 在清理前的 `2bdabbff` 和修复后分别用全新浏览器环境，从设置选择「增强平面」并开始新旅程。旧版在小虾米居首帧报 `WEBGL2_FRAME_PROFILE_UNSUPPORTED`。Play 使用预乘透明度输出，现将灯光和战斗辉光统一为 `add-accumulate`，开场对白正常显示。另在 `test/accept.mjs` 加入 `?preview=home&visual=enhanced` 回归。
+- In fresh browser contexts, the same automated Settings → Enhanced 2D → Apply → New journey → Set out sequence failed on the first Home frame at `2bdabbff` and reached the opening dialogue after the fix. Lighting and battle glow now use additive accumulation compatible with Play’s premultiplied output. The acceptance suite also checks the Home preview.
+- 单测 305/305，地图十组签名与 `f35ed3d0` 一致。软件 WebGL2 459/459，12 张基线零差异。Metal 四尺寸探索 501/501，3D 战斗 566/566，另加 `battle=2d` 的战斗 568/568，两次重载均读回修订 3。
+- All 305 unit tests passed. Ten world signatures matched `f35ed3d0`. Software WebGL2 passed 459 checks with twelve unchanged baselines. Metal passed 501 travel checks across four sizes, 566 in 3D combat and 568 with `battle=2d`. Both combat runs reloaded save revision 3.
+- 本地启动器验证两种平面画风、3D 场景和角色回退。模拟生成失败后，主角和木偶均从 GLB 加载。胡斐居有六个请求被 Playwright 标记为中止，浏览器资源计时均显示 HTTP 200、解码字节数与文件大小相同，场景已绘制。群像页显示 100 个角色键、804 段动画。
+- The local launcher rendered both 2D styles and 3D scenes. When rig generation was deliberately interrupted, Home loaded the hero and doll GLBs. For six requests Playwright marked as aborted at Hu Fei’s home, Resource Timing reported HTTP 200 and exact decoded file sizes, and the scene rendered. The gallery displayed all 100 keys and listed 804 clips.
+
 ## 2026-12-15 · 角色、地图与室内 · Cast, world and interiors
 
 本轮使用 Egret 7.2.5。Node 24.24.0 跑游戏测试与站点工具。浏览器验收使用 Node 26.7.0、macOS、Chromium 153.0.8010.12 及 Apple M4 Pro 的 ANGLE Metal。横竖屏与 3 倍像素密度均为浏览器视口，未进行新一轮手机真机测试。下方历史记录对应各自日期与版本。

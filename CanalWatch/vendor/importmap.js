@@ -24,7 +24,10 @@ const imports = {
   "@egret/engine/web/kit": "./engine/dist/web/kit.js",
   "@egret/engine/ui/semantics": "./engine/dist/semantics.js",
   "@egret/engine/ui/testing": "./engine/dist/ui/testing.js",
-  "@egret/engine/web/semantics": "./engine/dist/web/semantics.js"
+  "@egret/engine/web/semantics": "./engine/dist/web/semantics.js",
+  "@egret/engine/web/audio": "./engine/dist/web/audio.js",
+  "@egret/engine/world3d": "./engine/dist/rendering/world3d/index.js",
+  "@egret/engine/webgl2/world3d": "./engine/dist/web/world3d/index.js"
 };
 const base = document.currentScript.src;
 for (const name of Object.keys(imports)) imports[name] = new URL(imports[name], base).href;

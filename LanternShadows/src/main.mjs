@@ -156,7 +156,7 @@ const initialPixelRatio = () => {
 };
 try {
   play=await enginePlay({
-    parent:booth,width:STAGE.width,height:STAGE.height,background:0x2a1208,fit:'expand',audio:false,semantics,
+    parent:booth,fontFamily:'Times New Roman, sans-serif',width:STAGE.width,height:STAGE.height,background:0x2a1208,fit:'expand',audio:false,semantics,
     pixelRatio:initialPixelRatio(),
     backend:query.get('backend')==='webgpu' && navigator.gpu?'webgpu':'webgl2',
     setup(made) {

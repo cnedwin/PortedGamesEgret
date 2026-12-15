@@ -48,7 +48,9 @@ All from Poly Haven under CC0 (public domain; listed anyway). `tools/assets/text
 | 雪原关隘 · Snowy pass | [Snow Field 2 (Pure Sky)](https://polyhaven.com/a/snow_field_2_puresky) |
 | 王城宫前 · Before the palace | [Qwantani Dusk 2 (Pure Sky)](https://polyhaven.com/a/qwantani_dusk_2_puresky) |
 
-材质 · Materials: [Raked Dirt](https://polyhaven.com/a/raked_dirt)、[Clay Plaster](https://polyhaven.com/a/clay_plaster)、[Weathered Planks](https://polyhaven.com/a/weathered_planks)、[Grey Roof Tiles](https://polyhaven.com/a/grey_roof_tiles)、[Leafy Grass](https://polyhaven.com/a/leafy_grass)、[Sakura Bark](https://polyhaven.com/a/sakura_bark)、[Forest Floor](https://polyhaven.com/a/forest_floor)、[Snow 02](https://polyhaven.com/a/snow_02)、[Rock Wall 02](https://polyhaven.com/a/rock_wall_02)、[Monastery Stone Floor](https://polyhaven.com/a/monastery_stone_floor)、[Red Plaster Weathered](https://polyhaven.com/a/red_plaster_weathered)、[Stone Pathway 02](https://polyhaven.com/a/stone_pathway_02)、[Bamboo Wall](https://polyhaven.com/a/bamboo_wall)。
+材质 · Materials: [Raked Dirt](https://polyhaven.com/a/raked_dirt)、[Clay Plaster](https://polyhaven.com/a/clay_plaster)、[Weathered Planks](https://polyhaven.com/a/weathered_planks)、[Grey Roof Tiles](https://polyhaven.com/a/grey_roof_tiles)、[Leafy Grass](https://polyhaven.com/a/leafy_grass)、[Forest Floor](https://polyhaven.com/a/forest_floor)、[Snow 02](https://polyhaven.com/a/snow_02)、[Rock Wall 02](https://polyhaven.com/a/rock_wall_02)、[Monastery Stone Floor](https://polyhaven.com/a/monastery_stone_floor)、[Red Plaster Weathered](https://polyhaven.com/a/red_plaster_weathered)、[Stone Pathway 02](https://polyhaven.com/a/stone_pathway_02)。
+
+早期素材记录保留了两种经转换的 CC0 材质来源。 · Historical sources for two converted CC0 materials. [Sakura Bark](https://polyhaven.com/a/sakura_bark) · [Bamboo Wall](https://polyhaven.com/a/bamboo_wall)
 
 ## 代码生成的部分 · Made in code
 

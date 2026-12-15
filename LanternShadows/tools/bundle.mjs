@@ -66,8 +66,9 @@ async function main() {
     format: 'esm',
     target: 'es2022',
     minify: true,
-    // Some of the engine's messages name the class they are about.
-    keepNames: true,
+    // Keep the release within the single-file budget. The ?dev entry
+    // retains authoring names for debugging, and the page declares UTF-8.
+    charset: 'utf8',
     legalComments: 'none',
     metafile: true,
     banner: { js: '/*! Lantern Shadows, with the Egret Rebuild runtime (Apache-2.0) and spine-core (Spine Runtimes License Agreement). Sources: src/ and vendor/; notices: vendor/NOTICE, vendor/SOURCE.md. Packed by tools/bundle.mjs. */' },

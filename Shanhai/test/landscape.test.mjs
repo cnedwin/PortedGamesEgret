@@ -250,3 +250,54 @@ test('a stationary trial or hunt does not warm the rest of the chapter while fig
     }finally{world.dispose()}
   }
 });
+
+test('the title warms the saved neighbourhood without constructing distant islands',()=>{
+  const scene=new Scene3D(),world=createEnvironment(scene),s=createGame(722);
+  try {
+    const {rooms}=terrain(s);
+    for(const i of [0,5]){
+      Object.assign(s.player,{x:rooms[i].x,z:rooms[i].z});
+      for(let n=0;n<50;n++)world.update(s,0,{title:true,x:0,z:56});
+      assert.ok(world.info().built<rooms.length);
+      const before=world.info().built;
+      world.update(s,0,s.player);
+      assert.equal(world.info().built,before);
+      assert.ok(scene.children[0].children.find(node=>node.name===rooms[i].id)?.visible);
+    }
+  }finally{world.dispose()}
+});
+
+test('idle exploration bounds speculative work in all chapters and travel still mounts every room',()=>{
+  for(let chapter=1;chapter<=10;chapter++){
+    const scene=new Scene3D(),world=createEnvironment(scene),s=createGame(722,profile,chapter);
+    try {
+      const {rooms}=terrain(s);
+      for(let n=0;n<45;n++)world.update(s,1/60,s.player);
+      assert.ok(world.info().built<rooms.length,'chapter '+chapter);
+      for(const room of rooms)world.update(s,0,room);
+      assert.equal(world.info().built,rooms.length);
+    }finally{world.dispose()}
+  }
+});
+
+test('immutable matching surface streams share a single attribute without merging positions or unrelated materials',async()=>{
+  const {Batch}=await import('../src/land/batch.mjs');
+  const {createLambertMaterial3D,disposeSubtree3D}=await import('@egret/engine/world3d');
+  const scene=new Scene3D(),material=createLambertMaterial3D();
+  function panel(x,tone,m=material){
+    const b=new Batch();
+    b.block(tone,x,0,0,2,1,1);
+    return b.mesh(scene,m,'panel').geometry;
+  }
+  try{
+    const a=panel(0,0xffffff),b=panel(3,0xffffff),c=panel(0,0x111111),d=panel(0,0xffffff,createLambertMaterial3D());
+    for(const key of ['normal','uv','color']){
+      assert.equal(a.getAttribute(key),b.getAttribute(key));
+      assert.notEqual(a.getAttribute(key),d.getAttribute(key));
+    }
+    assert.notEqual(a.getAttribute('color'),c.getAttribute('color'));
+    assert.notEqual(a.getAttribute('position'),b.getAttribute('position'));
+    assert.notEqual(a.index,b.index);
+    a.dispose();assert.equal(b.isDisposed,false);
+  }finally{disposeSubtree3D(scene)}
+});
