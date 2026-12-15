@@ -156,6 +156,55 @@ const loose = (amount = 1) => ({
   tail2: { rot: sway(10 * amount, 0.3) }
 });
 
+// Solve a two-link leg once at each authored beat. Read joint positions from the actual rig,
+// in stage coordinates (up is positive). The game only receives ordinary rotation keys.
+function plant(side, [x, y], tilt, mark) {
+  const joint = name => {
+    const [, , [px, py]] = bones.find(([id]) => id === name);
+    const [, , [ox, oy]] = bones[0];
+    return [px - ox, oy - py];
+  };
+  const [hx, hy] = joint('hip'), [tx, ty] = joint('leg' + side + '1');
+  const [kx, ky] = joint('leg' + side + '2'), [ax, ay] = joint('foot' + side);
+  if (!x && !y && !tilt && mark === ax) return [0, 0, 0];
+  const rad = Math.PI / 180, a = tilt * rad;
+  const dx = mark - (hx + x + (tx - hx) * Math.cos(a) - (ty - hy) * Math.sin(a));
+  const dy = ay - (hy + y + (tx - hx) * Math.sin(a) + (ty - hy) * Math.cos(a));
+  const u = Math.hypot(kx - tx, ky - ty), v = Math.hypot(ax - kx, ay - ky), d = Math.hypot(dx, dy);
+  if (d > u + v || d <= Math.abs(u - v)) throw Error('Unreachable ankle mark: ' + side + ' at ' + mark);
+  // Keep the knee forward. Counter-rotate the shoe so the sole stays level through the lean.
+  const thigh = Math.atan2(dy, dx) + Math.acos((u * u + d * d - v * v) / (2 * u * d));
+  const shin = Math.atan2(dy - u * Math.sin(thigh), dx - u * Math.cos(thigh));
+  const high = (thigh - Math.atan2(ky - ty, kx - tx)) / rad;
+  const low = (shin - Math.atan2(ay - ky, ax - kx)) / rad;
+  return [high - tilt, low - high, -low].map(n => Number(n.toFixed(2)));
+}
+
+// Each beat sets the hip, both ankle marks, the lean and gaze, the leading arm and staff angle,
+// then the counter-swing. Angles are relative to standing except the staff, measured from level.
+function beats(keys) {
+  const tracks = { hip: { pos: [] } };
+  for (const [t, hip, feet, [tilt, lean, gaze], [reach, bend, angle], [swing, elbow], ease] of keys) {
+    const [legF1, legF2, footF] = plant('F', hip, tilt, feet[0]);
+    const [legB1, legB2, footB] = plant('B', hip, tilt, feet[1]);
+    const pose = {
+      hip: tilt, chest: lean - tilt, head: gaze - lean,
+      armF1: reach - lean, armF2: bend, staff: angle - 90 - reach - bend,
+      armB1: swing - lean, armB2: elbow, legF1, legF2, footF, legB1, legB2, footB
+    };
+    tracks.hip.pos.push([t, ...hip, ease]);
+    for (const [name, value] of Object.entries(pose)) {
+      const track = tracks[name] ??= {};
+      track.rot ??= [];
+      track.rot.push([t, value, ease]);
+    }
+  }
+  return tracks;
+}
+const rest = [[0, 0], [6, -10], [0, 0, 0], [0, 0, 90], [0, 0]];
+const sweep = [[5, -9], [28, -17], [-8, -23, -7], [52, 5, -7], [-73, 30]];
+const lift = [[2, -4], [21, -14], [3, 7, 7], [83, 18, 57], [-55, 18]];
+
 export const animations = {
   // Standing, the staff planted: he breathes, and the feathers and the tail are never quite still.
   idle: {
@@ -297,21 +346,14 @@ export const animations = {
     seconds: 0.34,
     events: [[0.3, 'hit']],
     bones: {
-      hip: { pos: [[0, 0, 0], [0.16, -3, -2], [0.34, 7, -5, 'out'], [0.7, 6, -4], [1, 0, 0]], rot: [[0, 0], [0.16, 4], [0.34, -8, 'out'], [0.7, -6], [1, 0]] },
-      chest: { rot: [[0, 0], [0.16, 16], [0.34, -20, 'out'], [0.7, -14], [1, 0]] },
-      head: { rot: [[0, 0], [0.16, -10], [0.34, 14, 'out'], [0.7, 10], [1, 0]] },
-      armF1: { rot: [[0, 0], [0.16, -70], [0.34, 78, 'out'], [0.7, 66], [1, 0]] },
-      armF2: { rot: [[0, 0], [0.16, 60], [0.34, 8, 'out'], [0.7, 12], [1, 0]] },
-      handF: { rot: [[0, 0], [0.16, 0], [0.34, -10, 'out'], [1, 0]] },
-      staff: { rot: [[0, 0], [0.16, 104], [0.34, -146, 'out'], [0.7, -134], [1, 0]] },
-      armB1: { rot: [[0, 0], [0.16, 40], [0.34, -60, 'out'], [0.7, -50], [1, 0]] },
-      armB2: { rot: [[0, 0], [0.16, 40], [0.34, 30], [1, 0]] },
-      legF1: { rot: [[0, 0], [0.16, -6], [0.34, 34, 'out'], [0.7, 30], [1, 0]] },
-      legF2: { rot: [[0, 0], [0.16, -8], [0.34, -40, 'out'], [0.7, -34], [1, 0]] },
-      footF: { rot: [[0, 0], [0.34, 14, 'out'], [1, 0]] },
-      legB1: { rot: [[0, 0], [0.16, 8], [0.34, -26, 'out'], [0.7, -22], [1, 0]] },
-      legB2: { rot: [[0, 0], [0.16, -20], [0.34, -6, 'out'], [1, 0]] },
-      footB: { rot: [[0, 0], [0.34, 30, 'out'], [1, 0]] },
+      ...beats([
+        [0, ...rest],
+        [0.135, [-5, -6], [12, -11], [6, 20, -5], [-39, 41, 39], [39, 45]],
+        [0.26, [6, -9], [28, -17], [-9, -26, -8], [57, 6, 0], [-83, 29]],
+        [0.53, ...sweep],
+        [0.75, [3, -6], [20, -13], [-4, -14, -3], [28, 20, 14], [-42, 33]],
+        [1, ...rest]
+      ]),
       featherF1: { rot: [[0, 0], [0.2, -16], [0.4, 30], [0.7, -8], [1, 0]] },
       featherF2: { rot: [[0, 0], [0.24, -26], [0.46, 44], [0.76, -14], [1, 0]] },
       featherB1: { rot: [[0, 0], [0.2, -12], [0.4, 26], [0.7, -6], [1, 0]] },
@@ -328,20 +370,14 @@ export const animations = {
     seconds: 0.36,
     events: [[0.34, 'hit']],
     bones: {
-      hip: { pos: [[0, 6, -4], [0.18, 3, -9], [0.38, 8, 2, 'out'], [0.7, 6, 0], [1, 0, 0]], rot: [[0, -6], [0.18, -10], [0.38, 6, 'out'], [0.7, 4], [1, 0]] },
-      chest: { rot: [[0, -14], [0.18, -26], [0.38, 14, 'out'], [0.7, 10], [1, 0]] },
-      head: { rot: [[0, 10], [0.18, 18], [0.38, -12, 'out'], [0.7, -8], [1, 0]] },
-      armF1: { rot: [[0, 66], [0.18, 10], [0.38, 150, 'out'], [0.7, 140], [1, 0]] },
-      armF2: { rot: [[0, 12], [0.18, 10], [0.38, 20, 'out'], [0.7, 24], [1, 0]] },
-      staff: { rot: [[0, -134], [0.18, -196], [0.38, -40, 'out'], [0.7, -30], [1, 0]] },
-      armB1: { rot: [[0, -50], [0.18, 30], [0.38, -80, 'out'], [0.7, -70], [1, 0]] },
-      armB2: { rot: [[0, 30], [0.38, 10], [1, 0]] },
-      legF1: { rot: [[0, 30], [0.18, 50], [0.38, 14, 'out'], [0.7, 12], [1, 0]] },
-      legF2: { rot: [[0, -34], [0.18, -70], [0.38, -10, 'out'], [1, 0]] },
-      footF: { rot: [[0, 10], [0.18, 24], [0.38, -6, 'out'], [1, 0]] },
-      legB1: { rot: [[0, -22], [0.18, 4], [0.38, -30, 'out'], [0.7, -24], [1, 0]] },
-      legB2: { rot: [[0, -6], [0.18, -60], [0.38, -4, 'out'], [1, 0]] },
-      footB: { rot: [[0, 30], [0.18, 40], [0.38, 10, 'out'], [1, 0]] },
+      ...beats([
+        [0, ...sweep],
+        [0.17, [4, -13], [27, -16], [-8, -30, -9], [23, 18, -30], [-24, 55]],
+        [0.29, [6, -6], [25, -15], [-4, -10, 3], [67, 15, 35], [-68, 38]],
+        [0.56, ...lift],
+        [0.74, [0, -4], [16, -11], [2, 4, 4], [61, 22, 65], [-40, 34]],
+        [1, ...rest]
+      ]),
       featherF1: { rot: [[0, 0], [0.2, 20], [0.44, -30], [0.74, 10], [1, 0]] },
       featherF2: { rot: [[0, 0], [0.24, 30], [0.5, -46], [0.8, 14], [1, 0]] },
       featherB1: { rot: [[0, 0], [0.2, 16], [0.44, -26], [0.74, 8], [1, 0]] },
@@ -353,25 +389,21 @@ export const animations = {
     }
   },
 
-  // Third blow: both hands overhead, then down with his whole weight.
+  // Third blow: a held high arc, then down with his whole weight.
   attack3: {
     seconds: 0.56,
     events: [[0.42, 'hit']],
     bones: {
-      hip: { pos: [[0, 4, 0], [0.28, -2, 9, 'out'], [0.44, 10, -14, 'in'], [0.7, 9, -12], [1, 0, 0]], rot: [[0, 0], [0.28, 8, 'out'], [0.44, -14, 'in'], [0.7, -10], [1, 0]] },
-      chest: { rot: [[0, 6], [0.28, 24, 'out'], [0.44, -34, 'in'], [0.7, -26], [1, 0]] },
-      head: { rot: [[0, -6], [0.28, -16, 'out'], [0.44, 26, 'in'], [0.7, 20], [1, 0]] },
-      armF1: { rot: [[0, 120], [0.28, 196, 'out'], [0.44, 64, 'in'], [0.7, 60], [1, 0]] },
-      armF2: { rot: [[0, 20], [0.28, 40, 'out'], [0.44, 4, 'in'], [1, 0]] },
-      staff: { rot: [[0, -30], [0.28, 50, 'out'], [0.44, -152, 'in'], [0.7, -146], [1, 0]] },
-      armB1: { rot: [[0, -60], [0.28, -190, 'out'], [0.44, -70, 'in'], [0.7, -60], [1, 0]] },
-      armB2: { rot: [[0, 10], [0.28, -30, 'out'], [0.44, 40, 'in'], [1, 0]] },
-      legF1: { rot: [[0, 10], [0.28, 30, 'out'], [0.44, 66, 'in'], [0.7, 60], [1, 0]] },
-      legF2: { rot: [[0, -10], [0.28, -70, 'out'], [0.44, -96, 'in'], [0.7, -88], [1, 0]] },
-      footF: { rot: [[0, 0], [0.28, -30, 'out'], [0.44, 34, 'in'], [1, 0]] },
-      legB1: { rot: [[0, -20], [0.28, -6, 'out'], [0.44, 14, 'in'], [0.7, 12], [1, 0]] },
-      legB2: { rot: [[0, -4], [0.28, -50, 'out'], [0.44, -70, 'in'], [0.7, -64], [1, 0]] },
-      footB: { rot: [[0, 10], [0.28, -40, 'out'], [0.44, 50, 'in'], [1, 0]] },
+      ...beats([
+        [0, ...lift],
+        [0.17, [-3, -4], [17, -13], [5, 13, 3], [100, 16, 100], [-76, 18], 'out'],
+        [0.24, [-4, -4], [16, -12], [6, 16, 1], [106, 17, 114], [-87, 31]],
+        [0.38, [10, -15], [34, -20], [-12, -40, -20], [21, 4, -41], [-98, 27], 'in'],
+        [0.52, [11, -16], [34, -20], [-14, -43, -21], [18, 6, -38], [-105, 31]],
+        [0.68, [8, -12], [32, -18], [-9, -30, -12], [32, 11, -19], [-75, 38]],
+        [0.84, [3, -6], [18, -11], [-4, -13, -7], [19, 20, 32], [-38, 28]],
+        [1, ...rest]
+      ]),
       featherF1: { rot: [[0, 0], [0.28, 26], [0.5, -40], [0.76, 14], [1, 0]] },
       featherF2: { rot: [[0, 0], [0.32, 40], [0.56, -60], [0.82, 20], [1, 0]] },
       featherB1: { rot: [[0, 0], [0.28, 22], [0.5, -34], [0.76, 12], [1, 0]] },
