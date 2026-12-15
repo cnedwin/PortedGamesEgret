@@ -7,8 +7,8 @@
 <title>洗冤笔录 · The Inquest Scrolls</title>
 <link rel="icon" href="data:,">
 <style>
-  html, body { margin: 0; height: 100%; background: #1b140d; overflow: hidden; }
-  body { background: radial-gradient(ellipse at center, #2a2016 0%, #120d08 75%); }
+  html, body { margin: 0; height: 100%; background: #102626; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  body { background: radial-gradient(ellipse at center, #21453e 0%, #0c1d21 75%); }
   #loading { position: fixed; inset: 0; margin: auto; height: 1.5em; color: #ece0c4; font: 20px/1.5 serif; text-align: center; letter-spacing: 0.3em; }
   canvas { touch-action: none; }
 </style>
@@ -56,8 +56,10 @@
       }
     }
   </script>
-<script src="runtime/canvaskit/canvaskit.js"></script>
-<script type="module" src="src/main.mjs"></script>
+<link rel="preload" as="fetch" crossorigin href="assets/fonts/fonts.json">
+<link rel="preload" as="fetch" crossorigin href="assets/art/index.json">
+<script defer src="runtime/canvaskit/canvaskit.js"></script>
+<script type="module" src="bundle/main.mjs"></script>
 </head>
 <body>
 <p id="loading">展卷中 · Unrolling</p>

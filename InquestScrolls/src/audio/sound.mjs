@@ -3,6 +3,7 @@
 // Sound: the engine's web mixer with two buses (effects and music) and a limiter. Effects are made in the page by
 // synth.mjs, encoded as WAV and decoded by the mixer; the pieces are MP3s rendered ahead of time, looped and
 // cross-faded. The browser makes no sound until the player's first key or tap; requests before that queue as usual.
+import { gameRoot } from '../files.mjs';
 import { encodeWav } from '@egret/engine/kit';
 import { createBrowserAudio } from '@egret/engine/web/audio';
 import { EFFECTS, RATE } from './synth.mjs';
@@ -47,7 +48,7 @@ export function createSound(scope, { sound = true, music = true } = {}) {
   }
   function preparePiece(name) {
     if (!pieces.has(name)) {
-      const ready = fetch(new URL(`../../assets/music/${name}.mp3`, import.meta.url))
+      const ready = fetch(new URL(`assets/music/${name}.mp3`, gameRoot))
         .then((r) => {
           if (!r.ok) throw Error(`HTTP ${r.status}`);
           return r.arrayBuffer();

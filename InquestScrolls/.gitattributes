@@ -1,0 +1,6 @@
+# Rebuild the release from identical game module bytes on Windows and Linux.
+src/**/*.mjs text eol=lf
+tools/launch-bundle/*.mjs text eol=lf
+index.html text eol=lf
+vendor/SOURCE.md text eol=lf
+bundle/** -text

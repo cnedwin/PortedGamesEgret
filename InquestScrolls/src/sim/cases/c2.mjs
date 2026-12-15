@@ -70,8 +70,8 @@ export default {
       kind: 'object',
       title: { zh: '酒葫芦', en: 'The wine gourd' },
       text: {
-        zh: '老何的[[gourd]]挂在船头，塞子封着，满满一壶，一口没动。竹皮包着，拎在手里轻飘飘的。',
-        en: 'Old He\'s [[gourd]] hangs at the bow, still stoppered and full; not a mouthful has been drunk. It is wrapped in bamboo skin and weighs almost nothing.'
+        zh: '老何的[[gourd]]挂在船头，塞子封着，满满一壶，一口没动。小小一只，外包竹皮，连酒带壶也很轻。',
+        en: 'Old He\'s [[gourd]] hangs at the bow, still stoppered and full; not a mouthful has been drunk. Even full, the little bamboo-wrapped flask is light.'
       }
     },
     boat: {

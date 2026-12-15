@@ -8,6 +8,12 @@ describe only the subject, the objects and the manner of Song gongbi painting on
 for no text, seal or signature in the picture. The interface (scrolls, paper, seals, slips, the board) is not a picture:
 the engine draws it.
 
+## 雨中覆检 · Rain at the county seat
+
+2026 年 12 月新增标题插画，由 OpenAI 图像生成。青绿夜雨中的沈砚执朱伞俯瞰白蘋县，远处屋瓦、河灯与群山融入暮色。原画不含字与印，横竖屏均由引擎排字。网页使用 `bg-rain.webp`（1672×941）及 `bg-rain-low.webp`（836×471）。原有山水图继续用于序章、卷目和终卷。
+
+The December 2026 cover was generated with OpenAI image generation. Shen Yan stands under a vermilion umbrella above the roofs and river lights of Baipin County in the rain. The engine sets the title and seal separately for each orientation. The original landscape remains in the prologue, case index and epilogue. The following production notes refer to the original art set.
+
 ## 生成与处理 · How they were made
 
 | 项 · Item | 做法 · How |

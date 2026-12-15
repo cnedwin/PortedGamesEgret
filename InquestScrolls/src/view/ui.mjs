@@ -8,9 +8,9 @@ import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { KINDS } from '../sim/kinds.mjs';
 import { INK, PAPER, VERMILION } from './type.mjs';
 
-export const WOOD = 0x3b2a1c;
-export const RULE = 0x6b5236;
-export const FAINT = 0x8a7a62;
+export const WOOD = 0x173a39;
+export const RULE = 0x896338;
+export const FAINT = 0x695943;
 
 /** The children of a container, as a list that stays put while they are removed. */
 export function kids(container) {
@@ -52,9 +52,14 @@ export function createKit(game, type, sound, { semantics = null, focused = () =>
     const g = s.graphics;
     if (opts.shadow !== false) g.beginFill(0x000000, 0.18).drawRect(6, 8, w, h).endFill();
     g.beginFill(opts.fill ?? PAPER, opts.alpha ?? 0.98).drawRect(0, 0, w, h).endFill();
-    g.lineStyle(2, RULE, 0.9).drawRect(6, 6, w - 12, h - 12);
-    g.lineStyle(1, RULE, 0.6).drawRect(10, 10, w - 20, h - 20);
+    g.lineStyle(2, RULE, 0.86).drawRect(6, 6, w - 12, h - 12);
+    g.lineStyle(1, RULE, 0.42).drawRect(10, 10, w - 20, h - 20);
     g.lineStyle(0, 0, 0);
+    for (const u of [0, 1]) for (const v of [0, 1]) {
+      g.beginFill(RULE, 1).drawRect(u ? w - 27 : 6, v ? h - 10 : 6, 21, 4)
+        .drawRect(u ? w - 10 : 6, v ? h - 27 : 6, 4, 21).endFill();
+      g.beginFill(VERMILION, 0.9).drawRect(u ? w - 17 : 12, v ? h - 17 : 12, 5, 5).endFill();
+    }
     parent.addChild(s);
     s.panelWidth = w;
     s.panelHeight = h;
@@ -74,7 +79,7 @@ export function createKit(game, type, sound, { semantics = null, focused = () =>
    * A button: ink-ruled paper, or vermilion when primary. `onTap` runs on a tap, Enter or the gamepad's A while it
    * has focus. Returns the sprite with setText, setEnabled and its focus record.
    */
-  function button(parent, text, { x, y, w = 180, h = 54, primary = false, size = 24, brush = true } = {}, onTap) {
+  function button(parent, text, { x, y, w = 180, h = 54, primary = false, size = 24, brush = true, dark = false } = {}, onTap) {
     const s = new Sprite();
     s.x = x;
     s.y = y;
@@ -85,13 +90,18 @@ export function createKit(game, type, sound, { semantics = null, focused = () =>
     const draw = (hot) => {
       const g = face.graphics;
       g.clear();
-      const fill = !enabled ? 0xd9cfbd : primary ? VERMILION : hot ? 0xfff8e8 : PAPER;
-      g.beginFill(fill, 0.98).drawRect(-w / 2, -h / 2, w, h).endFill();
-      g.lineStyle(2, primary ? 0x6e1d16 : RULE, enabled ? 1 : 0.4).drawRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6);
+      const fill = !enabled ? 0xe1d6c1 : primary ? (hot ? 0xbc4437 : VERMILION) : dark ? (hot ? 0x295357 : WOOD) : hot ? 0xfffbf1 : PAPER;
+      const edge = primary || dark ? 0xecca8c : RULE;
+      const left = -w / 2, top = -h / 2;
+      g.beginFill(fill, 0.99).drawRect(left, top, w, h).endFill();
+      g.lineStyle(1.5, edge, enabled ? 0.95 : 0.38).drawRect(left + 4, top + 4, w - 8, h - 8);
       g.lineStyle(0, 0, 0);
+      if (enabled && (primary || dark) && h > 44) {
+        g.beginFill(edge, 0.85).drawRect(left + 3, -6, 3, 12).drawRect(w / 2 - 6, -6, 3, 12).endFill();
+      }
     };
     draw(false);
-    const words = type.label(s, text, { size, colour: primary ? PAPER : INK, brush, align: 'center', middle: true });
+    const words = type.label(s, text, { size: fitSize(type, text, size, w - 22, brush), colour: primary || dark ? PAPER : INK, brush, align: 'center', middle: true });
     // Only a sprite's own drawing is hit, never its children's: the button keeps a clear box of its own size.
     hitBox(s, -w / 2, -h / 2, w, h);
     const press = () => {
@@ -115,12 +125,12 @@ export function createKit(game, type, sound, { semantics = null, focused = () =>
     }
     s.setText = (t) => {
       name = String(t);
-      words.setText(t);
+      words.setText(t, fitSize(type, t, size, w - 22, brush));
     };
     s.setEnabled = (on) => {
       enabled = !!on;
       draw(false);
-      words.setColour(enabled ? (primary ? PAPER : INK) : FAINT);
+      words.setColour(enabled ? (primary || dark ? PAPER : INK) : FAINT);
     };
     s.setHot = (hot) => draw(hot);
     s.focusRecord = { sprite: s, w, h, activate: () => enabled && (sound?.play('tap'), onTap?.()) };
@@ -187,14 +197,15 @@ export function createKit(game, type, sound, { semantics = null, focused = () =>
   function toast(text, { seconds = 2.2, colour = INK } = {}) {
     const s = new Sprite();
     game.ui.addChild(s);
-    const w = Math.min(game.width - 40, estimateWidth(text, 22) + 60);
+    const size = game.screen.height > game.screen.width ? 28 : 23;
+    const w = Math.min(game.screen.width - 40, Math.ceil(type.measure(text, size)) + 60);
     s.graphics.beginFill(PAPER, 0.97).drawRect(-w / 2, 0, w, 46).endFill();
     s.graphics.beginFill(VERMILION, 1).drawRect(-w / 2, 0, 6, 46).endFill();
     s.graphics.lineStyle(1, RULE, 0.8).drawRect(-w / 2, 0, w, 46);
-    type.label(s, text, { size: 22, colour, align: 'center', middle: true }).y = 23;
-    s.x = game.width / 2;
+    type.label(s, text, { size: fitSize(type, text, size, w - 26), colour, align: 'center', middle: true }).y = 23;
+    s.x = game.screen.x + game.screen.width / 2;
     toasts = toasts.filter((t) => !t.isDisposed);
-    s.y = 74 + toasts.length * 54;
+    s.y = game.screen.y + 96 + toasts.length * 54;
     toasts.push(s);
     s.alpha = 0;
     game.tween(s).to({ alpha: 1 }, 0.15).wait(seconds).to({ alpha: 0 }, 0.4).call(() => type.discard(s));
@@ -202,6 +213,16 @@ export function createKit(game, type, sound, { semantics = null, focused = () =>
   }
 
   return { panel, veil, button, slip, seal, stamp, toast };
+}
+
+export function touchHeight(game, minimum) {
+  const width = game.canvas?.getBoundingClientRect?.().width || game.screen.width;
+  return Math.max(minimum, Math.min(100, Math.ceil(44 * game.screen.width / width)));
+}
+
+export function fitSize(type, text, size, width, brush = false) {
+  const measured = type.measure(String(text), size, brush);
+  return measured <= width ? size : Math.max(12, Math.floor(size * width / measured));
 }
 
 /** A rough width of a line before the browser has measured it: CJK one em, Latin about half. */

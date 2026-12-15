@@ -22,7 +22,7 @@ import { createPictures } from './view/pictures.mjs';
 import { caseScreen } from './view/casebook.mjs';
 import { SCENES } from './view/scenes.mjs';
 import { confirmOverlay, endingScreen, helpOverlay, introScreen, listScreen, outroScreen, prologueScreen, settingsOverlay, titleScreen } from './view/screens.mjs';
-import { hitBox } from './view/ui.mjs';
+import { hitBox, touchHeight } from './view/ui.mjs';
 
 const params = new URL(location.href).searchParams;
 const pageLanguage = params.get('lang') ?? (/^zh\b/i.test(navigator.language ?? 'zh') ? 'zh' : 'en');
@@ -74,7 +74,17 @@ let screen = null,
   overLayer = null,
   dismissConfirm = null,
   focus = null,
+  resizing = false,
   busy = false;
+
+// play centres the design. Each page fills the available stage, including the area
+// outside the design. Native editors and semantic bounds use this same stage.
+function pageLayer() {
+  const layer = new Sprite();
+  layer.x = app.game.screen.x;
+  layer.y = app.game.screen.y;
+  return layer;
+}
 
 app.setFocus = (list) => focus?.set(list ?? []);
 
@@ -90,7 +100,7 @@ app.go = async (name, arg) => {
     screen = null;
     if (old?.dispose) old.dispose();
     if (screenLayer) app.type.discard(screenLayer);
-    screenLayer = new Sprite();
+    screenLayer = pageLayer();
     app.game.ui.addChildAt ? app.game.ui.addChildAt(screenLayer, 0) : app.game.ui.addChild(screenLayer);
     const g = app.game;
     if (name === 'begin') {
@@ -138,13 +148,39 @@ app.go = async (name, arg) => {
     window.egretGame.screen = screen?.name;
     window.egretGame.view = screen;
     presentScreen();
+    if (resizing) queueMicrotask(reflow);
   }
 };
+
+// Browser chrome and orientation may resize twice while a page is loading.
+// Restore the open sheet before taking another bookmark.
+let restoring = false;
+async function reflow() {
+  if (!resizing || busy || restoring || !screen) return;
+  // Hiding the Android keyboard can resize the layout between down and up.
+  // Do not bookmark a sheet that is about to close under the player's finger.
+  if (screen.overlay?.deferResize?.(reflow)) return;
+  restoring = true;
+  resizing = false;
+  try {
+    const top = over?.kind, restore = screen.bookmark?.();
+    if (restore?.pendingOutro) {
+      await app.go('outro', screen.arg);
+      return;
+    }
+    await app.go(screen.name, screen.arg);
+    if (restore) await screen?.restore?.(restore);
+    if (top && !dismissConfirm && screen) app.overlay(top);
+  } finally {
+    restoring = false;
+    if (resizing) queueMicrotask(reflow);
+  }
+}
 
 /** An overlay over whatever screen shows: settings, help or a question. */
 app.overlay = (kind) => {
   closeOverlay();
-  overLayer = new Sprite();
+  overLayer = pageLayer();
   app.game.ui.addChild(overLayer);
   const close = () => {
     closeOverlay();
@@ -158,7 +194,7 @@ app.overlay = (kind) => {
 };
 app.confirm = (question, yes) => {
   if (dismissConfirm) return;
-  const layer = new Sprite();
+  const layer = pageLayer();
   app.game.ui.addChild(layer);
   const previous = focus.current();
   const done = () => {
@@ -193,9 +229,11 @@ app.pauseMenu = (layer, caseId, close) => {
   const root = new Sprite();
   layer.addChild(root);
   kit.veil(root, 0.45, close);
-  const W = 400,
-    H = 400;
-  const p = kit.panel(root, (game.width - W) / 2, (game.height - H) / 2, W, H);
+  const solved = app.progress().cases[caseId]?.solved;
+  const bh = touchHeight(game, game.screen.height > game.screen.width ? 86 : 54);
+  const compact = solved && game.screen.height < 161 + bh * 6;
+  const W = Math.min(compact ? 800 : 560, game.screen.width - 50), H = compact ? 150 + bh * 3 : 151 + 5 * bh + (solved ? bh + 10 : 0);
+  const p = kit.panel(root, (game.screen.width - W) / 2, (game.screen.height - H) / 2, W, H);
   hitBox(p, 0, 0, W, H);
   game.onTap(p, () => {});
   const head = type.label(p, caseById(caseId).title[app.lang()], { size: 30, brush: true, align: 'center' });
@@ -203,12 +241,15 @@ app.pauseMenu = (layer, caseId, close) => {
   head.y = 24;
   const items = [
     [app.say('back'), close, true],
+    ...(solved ? [[app.say('caseClosed'), () => app.go('outro', caseId)]] : []),
     [app.say('caseList'), () => app.go('list')],
     [app.say('settings'), () => app.overlay('settings')],
     [app.say('help'), () => app.overlay('help')],
     [app.say('title'), () => app.go('title')]
   ];
-  const buttons = items.map(([t, fn, primary], i) => kit.button(p, t, { x: W / 2, y: 104 + i * 60, w: 280, h: 50, primary, size: 23 }, fn));
+  const buttons = items.map(([t, fn, primary], i) => kit.button(p, t, { x: compact ? W * (0.26 + 0.48 * (i % 2)) : W / 2,
+    y: 80 + bh / 2 + (compact ? Math.floor(i / 2) : i) * (bh + 10),
+    w: compact ? W * 0.44 : W - 88, h: bh, primary, size: 28 }, fn));
   return { root, focus: buttons.map((b) => b.focusRecord), close };
 };
 
@@ -264,6 +305,7 @@ function handleKeys(dt, g) {
   if (screen?.keys) {
     if (pressed('j', 'pad:y')) screen.keys.j();
     if (pressed('n')) screen.keys.n();
+    if (pressed('e')) screen.keys.e();
     if (pressed('h', 'pad:x')) screen.keys.h();
   }
   if (screen?.pan) {
@@ -303,12 +345,14 @@ const semantics = createUiSemantics();
 app.semantics = semantics;
 let projection = null;
 function project(game) {
-  projection?.dispose();
-  projection = null;
   if (miniGame || !game.canvas) return;
+  if (projection) {
+    projection.sync({ width: game.screen.width, height: game.screen.height });
+    return;
+  }
   if (!game.canvas.hasAttribute('tabindex')) game.canvas.tabIndex = 0;
   try {
-    projection = createBrowserSemantics({ semantics, canvas: game.canvas, width: game.width, height: game.height, label: say(app.lang(), 'pageTitle'), onError: (cause) => console.warn('semantics', cause) });
+    projection = createBrowserSemantics({ semantics, canvas: game.canvas, width: game.screen.width, height: game.screen.height, label: say(app.lang(), 'pageTitle'), onError: (cause) => console.warn('semantics', cause) });
   } catch (cause) {
     console.warn('semantics', cause);
   }
@@ -319,8 +363,8 @@ function project(game) {
 /** When the game's own files could not be had: a word on the stage and a button that loads the page again. */
 function showLoadFailure(game) {
   const lang = app.lang();
-  const words = game.text(say(lang, 'loadFailed'), { x: game.width / 2, y: game.height / 2 - 60, size: 28, color: 0xf6eedb, align: 'center', baseline: 'middle' });
-  const retry = game.button(say(lang, 'retry'), { x: game.width / 2, y: game.height / 2 + 30, width: 180, height: 54, color: 0xa3342a, textColor: 0xf6eedb }, () => location.reload());
+  const words = game.text(say(lang, 'loadFailed'), { x: game.screen.x + game.screen.width / 2, y: game.screen.y + game.screen.height / 2 - 60, size: 28, color: 0xf6eedb, align: 'center', baseline: 'middle' });
+  const retry = game.button(say(lang, 'retry'), { x: game.screen.x + game.screen.width / 2, y: game.screen.y + game.screen.height / 2 + 30, width: 180, height: 54, color: 0xa3342a, textColor: 0xf6eedb }, () => location.reload());
   semantics.add({ id: 'load-failed', role: 'alert', describe: () => ({ name: say(lang, 'loadFailed'), bounds: semanticBoundsOf(words) }) });
   semantics.add({ id: 'retry', role: 'button', onActivate: () => location.reload(), describe: () => ({ name: say(lang, 'retry'), bounds: semanticBoundsOf(retry) }) });
 }
@@ -331,10 +375,9 @@ await play({
   width: 1280,
   height: 720,
   portrait: { width: 720, height: 1280 },
-  // A mini game's canvas fills the phone's screen: the stage grows to its shape instead of being stretched. A page
-  // keeps the stage's own shape, so the platform text fields sit exactly over the canvas.
-  fit: miniGame ? 'expand' : 'contain',
-  background: 0x1b140d,
+  // Both the editor and the semantic projection follow the expanded logical stage.
+  fit: 'expand',
+  background: 0x102626,
   // A still screen (the title, a page of the dossier, a card) keeps its last frame instead of drawing it again; input,
   // tweens, the scenes' flames and water, and text or pictures becoming ready still draw.
   renderMode: 'on-demand',
@@ -348,13 +391,25 @@ await play({
     showLanguage(app.lang());
     project(game);
     let type, index;
+    const jump = params.get('case');
+    app.pictures = createPictures(game);
+    const cover = game.engine.createScope();
     try {
       [type, index] = await game.loading(
-        [() => openType(game, { plain: app.plain }), () => loadPictures().then(() => fetch(new URL('../assets/art/index.json', import.meta.url))).then((r) => r.json())],
+        [
+          () => openType(game, { plain: app.plain }),
+          async () => {
+            await loadPictures();
+            const index = await (await fetch(new URL('../assets/art/index.json', import.meta.url))).json();
+            if (!jump) await app.pictures.group([app.art(app.quality === 'low' ? 'bg-rain-low' : 'bg-rain')], cover);
+            return index;
+          }
+        ],
         { label: say(app.lang(), 'loading') }
       );
     } catch (cause) {
       // A file that did not arrive: say so on the stage and offer to load again, instead of stopping.
+      cover.dispose();
       console.warn('loading', cause);
       loading?.remove();
       showLoadFailure(game);
@@ -364,13 +419,12 @@ await play({
     }
     artIndex = index;
     app.type = type;
-    app.pictures = createPictures(game);
     app.sound = createSound(game.engine.createScope(), { sound: app.settings().sound, music: app.settings().music });
     // A hidden page or mini game is quiet until it shows again.
     if (typeof document !== 'undefined' && document.addEventListener)
       document.addEventListener('visibilitychange', () => app.sound.setHidden(document.visibilityState === 'hidden'));
     app.kit = createKit(game, type, app.sound, { semantics, focused: (sprite) => game.focusVisible && focus?.current()?.sprite === sprite });
-    lastShape = `${game.width}x${game.height}`;
+    lastShape = `${game.screen.width}x${game.screen.height}`;
     const top = new Sprite();
     game.ui.addChild(top);
     focus = createFocus(game, top);
@@ -384,10 +438,11 @@ await play({
       moveFocus(event.shiftKey ? -1 : 1, game);
     });
     loading?.remove();
-    const jump = params.get('case');
     if (jump && caseById(jump)) await app.go('case', jump);
     else await app.go('title');
+    cover.dispose();
     window.egretGame.ready = true;
+    if (!window.egretGame.failed) void type.warm();
   },
   update(dt, game) {
     if (!focus) return;
@@ -397,10 +452,13 @@ await play({
   },
   arrange(game) {
     // Turning a phone changes the stage's shape: build the current screen again in the new arrangement.
-    const shape = `${game.width}x${game.height}`;
+    const shape = `${game.screen.width}x${game.screen.height}`;
     if (shape === lastShape) return;
     lastShape = shape;
     project(game);
-    if (window.egretGame.ready && screen) void app.go(screen.name, screen.arg);
+    if (app.type) {
+      resizing = true;
+      void reflow();
+    }
   }
 });

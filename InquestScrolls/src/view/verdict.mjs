@@ -1,4 +1,4 @@
-// 判词：最后一案的四页都核实之后，玩家亲手写下主使、同谋和罪名。点一个框，引擎的画布文字输入就在框上放一个平台
+// 判词：最后一案各页都核实之后，玩家亲手写下主使、同谋和罪名。点一个框，引擎的画布文字输入就在框上放一个平台
 // 文本框（中文输入法照常可用），写完收起，字由游戏自己画。小游戏只有一块画布、没有文本框，改用字盘：点字拼出判词。
 // The verdict: once the last case's pages are all sealed, the player writes who was behind it, who helped and what
 // they did. Tapping a box makes the engine's canvas text input put a platform text field over it (Chinese input
@@ -9,7 +9,7 @@ import { createBrowserTextInput } from '@egret/engine/web/text-input';
 import { judgeVerdict, submitVerdict } from '../sim/rules.mjs';
 import { INK, PAPER, VERMILION } from './type.mjs';
 import { buildBoard } from './board.mjs';
-import { FAINT, RULE, estimateWidth, hitBox } from './ui.mjs';
+import { FAINT, RULE, estimateWidth, fitSize, hitBox, touchHeight } from './ui.mjs';
 
 /**
  * Open the verdict of case `c` over `layer`. `app` gives game, type, kit, lang(), say(key), st, save(), board (true
@@ -20,15 +20,16 @@ export function openVerdict(layer, c, app) {
   const lang = app.lang();
   const v = c.verdict;
   const st = app.st;
-  const portrait = game.height > game.width;
+  const portrait = game.screen.height > game.screen.width;
   const answers = { chief: '', partner: '', crimes: '', ...(st.verdict?.answers ?? {}) };
   const root = new Sprite();
   layer.addChild(root);
   kit.veil(root, 0.55);
-  const W = portrait ? game.width - 24 : 900,
-    H = portrait ? game.height - 40 : game.height - 50;
-  const X = (game.width - W) / 2,
-    Y = (game.height - H) / 2;
+  const bh = touchHeight(game, portrait ? 86 : 56);
+  const W = portrait ? game.screen.width - 24 : Math.min(game.screen.width - 48, 1080),
+    H = portrait ? Math.min(game.screen.height - 40, app.board ? 1170 : 886) : Math.min(game.screen.height - 50, 820);
+  const X = (game.screen.width - W) / 2,
+    Y = (game.screen.height - H) / 2;
   const panel = kit.panel(root, X, Y, W, H);
   hitBox(panel, 0, 0, W, H);
   game.onTap(panel, () => {});
@@ -42,9 +43,10 @@ export function openVerdict(layer, c, app) {
   panel.addChild(prompt.holder);
 
   const boardH = app.board ? (portrait ? 330 : 210) : 0;
-  const fieldTop = 140,
-    fieldGap = 16;
-  const heights = { chief: 56, partner: 56, crimes: Math.max(80, H - fieldTop - 56 - 56 - fieldGap * 2 - 110 - boardH) };
+  const fieldTop = portrait ? 172 : 140, fieldGap = 12;
+  const footerH = bh + 50;
+  const fieldH = Math.min(bh, Math.floor((H - fieldTop - footerH - boardH - fieldGap * 2) / 3));
+  const heights = { chief: fieldH, partner: fieldH, crimes: H - fieldTop - fieldH * 2 - fieldGap * 2 - footerH - boardH };
   const fields = {};
   let y = fieldTop;
   let active = 'chief';
@@ -52,7 +54,7 @@ export function openVerdict(layer, c, app) {
     const box = { x: 34 + 130, y, w: W - 34 - 130 - 34, h: heights[f.id] };
     const l = type.label(panel, f.label[lang], { size: 26, brush: true, middle: true });
     l.x = 34;
-    l.y = y + 28;
+    l.y = y + fieldH / 2;
     const s = new Sprite();
     s.x = box.x;
     s.y = box.y;
@@ -82,8 +84,9 @@ export function openVerdict(layer, c, app) {
   // The platform text field, or the board.
   let input = null;
   if (!app.board)
-    input = createBrowserTextInput({ canvas: game.canvas, logicalWidth: game.width, logicalHeight: game.height, onError: (e) => console.warn('verdict', e) });
+    input = createBrowserTextInput({ canvas: game.canvas, logicalWidth: game.screen.width, logicalHeight: game.screen.height, onError: (e) => console.warn('verdict', e) });
   function focusField(id) {
+    if (closed || st.solved) return;
     active = id;
     draw();
     if (!input) return;
@@ -105,8 +108,9 @@ export function openVerdict(layer, c, app) {
       label: fl.f.label[lang],
       locale: lang === 'zh' ? 'zh-CN' : 'en',
       onCommit(value) {
-        answers[id] = value.trim();
         app.editing = false;
+        if (st.solved) return;
+        answers[id] = value.trim();
         st.verdict = { answers: { ...answers }, ok: false };
         app.save();
         draw();
@@ -120,9 +124,10 @@ export function openVerdict(layer, c, app) {
 
   let board = null;
   if (app.board) {
-    const area = { x: 34, y: H - 110 - boardH, w: W - 68, h: boardH - 10 };
+    const area = { x: 34, y: H - footerH - boardH, w: W - 68, h: boardH - 10 };
     const tiles = [{ text: app.say('boardClear'), strong: true, back: true }, ...(lang === 'zh' ? [...v.board.zh] : v.board.en).map((t) => ({ text: t }))];
     board = buildBoard(app, panel, area, tiles, (t) => {
+      if (closed || st.solved) return;
       if (t.back) answers[active] = lang === 'zh' ? [...answers[active]].slice(0, -1).join('') : answers[active].replace(/(^|,\s*)[^,]*$/, '');
       else answers[active] = lang === 'zh' ? answers[active] + t.text : answers[active] ? answers[active] + ', ' + t.text : t.text;
       draw();
@@ -132,10 +137,11 @@ export function openVerdict(layer, c, app) {
 
   const result = type.label(panel, '', { size: 22, colour: VERMILION, middle: true });
   result.x = 34;
-  result.y = H - 48;
-  const submit = kit.button(panel, app.say('submit'), { x: W - 120, y: H - 50, w: 170, h: 54, primary: true, size: 26 }, () => send());
-  const back = kit.button(panel, app.say('back'), { x: W - 310, y: H - 50, w: 150, h: 54, size: 24 }, () => close());
+  result.y = H - 24 - bh / 2;
+  const submit = kit.button(panel, app.say('submit'), { x: W - 120, y: result.y, w: 170, h: bh, primary: true, size: 26 }, () => send());
+  const back = kit.button(panel, app.say('back'), { x: W - 310, y: result.y, w: 150, h: bh, size: 24 }, () => close());
   function send() {
+    if (closed || st.solved) return;
     input?.commit?.();
     const judged = submitVerdict(st, c, answers);
     app.save();
@@ -149,7 +155,7 @@ export function openVerdict(layer, c, app) {
       });
     } else {
       app.sound?.play('wrong');
-      result.setText(v.wrong[lang]);
+      result.setText(v.wrong[lang], fitSize(type, v.wrong[lang], 23, W - 444));
     }
   }
   draw();
@@ -157,6 +163,11 @@ export function openVerdict(layer, c, app) {
   function close() {
     if (closed) return;
     closed = true;
+    input?.commit?.();
+    if (app.board && !st.solved) {
+      st.verdict = { answers: { ...answers }, ok: false };
+      app.save();
+    }
     input?.dispose();
     app.editing = false;
     type.discard(root);

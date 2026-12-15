@@ -72,15 +72,15 @@ export const WORDS = {
   retry: { zh: '重试', en: 'Try again' },
   playAnyway: { zh: '先这样读', en: 'Read anyway' },
   brokenSave: { zh: '存档读不懂，已另存一份，从头开始。', en: 'The save could not be read. It was kept aside and a new one begun.' },
-  end: { zh: '终', en: 'The end' },
+  end: { zh: '终卷', en: 'Epilogue' },
   prologueTitle: { zh: '序', en: 'Prologue' },
   helpBody: {
-    zh: '每一案是一幅案发时的现场图。拖动看全图，双指或滚轮缩放。\n点人、点物、点文书，读它们写了什么；带下划线的字，点一下收进词囊。\n打开卷宗，把词拖进同色的空位。一页填满就能核验：全对盖朱印；错两处以内，只说“尚有两处以内不实”，不说哪里错。\n卡住了就点提示：第一次指出该看的地方，第二次说出该看的证物，第三次问一个让你想明白的问题。提示从不给答案。\n笔录里可以写下自己的推想，会随存档留着。',
-    en: 'Each case is a painting of the moment it happened. Drag to look around; pinch or use the wheel to zoom.\nTap people, things and documents to read them. Tap an underlined word to put it in your pouch.\nOpen the dossier and drag words into blanks of the same colour. When a page is full you can check it: all right and it is sealed; two or fewer wrong and you are told only that, not which.\nStuck? Ask for a hint. The first points to where to look, the second names the evidence, the third asks a question that leads you there. A hint never gives the answer.\nYour notes hold whatever you think worth writing, and are kept with the save.'
+    zh: '每一案是一幅案发时的现场图。拖动看全图，双指或滚轮缩放。\n点人、点物、点文书，读它们写了什么；带下划线的字，点一下收进词囊。对勘时，选两件看过的证物来比对。\n打开卷宗，把词拖进同色的空位，也可先点空位再选词。一页填满就能核验：全对盖朱印；错两处以内，只说“尚有两处以内不实”，不说哪里错。\n卡住了就点提示：第一次指出该看的地方，第二次说出该看的证物，第三次问一个让你想明白的问题。提示从不给答案。\n笔录里可以写下自己的推想，会随存档留着。',
+    en: 'Each case is a painting of the moment it happened. Drag to look around; pinch or use the wheel to zoom.\nTap people, things and documents to read them. Collect underlined words. Compare two sources you have read.\nDrag a word to a matching blank or tap a blank to filter the pouch. When a page is full you can check it: all right and it is sealed; two or fewer wrong and you are told only that, not which.\nStuck? Ask for a hint. The first points to where to look, the second names the evidence, the third asks a question that leads you there. A hint never gives the answer.\nYour notes hold whatever you think worth writing, and are kept with the save.'
   },
   keysHint: {
-    zh: '方向键或 WASD 移动画面 · +/- 缩放 · Tab 切换证物 · 回车查看 · J 卷宗 · N 笔录 · H 提示 · Esc 返回',
-    en: 'Arrows or WASD pan · +/- zoom · Tab next evidence · Enter open · J dossier · N notes · H hint · Esc back'
+    zh: '方向键或 WASD 移动画面 · +/- 缩放 · Tab 切换证物 · 回车查看 · J 卷宗 · E 对勘 · N 笔录 · H 提示 · Esc 返回',
+    en: 'Arrows or WASD pan · +/- zoom · Tab next evidence · Enter open · J dossier · E compare · N notes · H hint · Esc back'
   }
 };
 

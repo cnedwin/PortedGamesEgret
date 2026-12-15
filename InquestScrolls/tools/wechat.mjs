@@ -47,7 +47,7 @@ const { exportWechat, chromiumTranscoder, MAIN_PACKAGE_LIMIT, TOTAL_LIMIT } = aw
 // The game as a mini game sees it.
 const stage = mkdtempSync(path.join(tmpdir(), 'inquest-wechat-'));
 const leaveOut = (rel) =>
-  /^(runtime|test|tools|docs|node_modules)(\/|$)/.test(rel) ||
+  /^(runtime|test|tools|docs|node_modules|bundle)(\/|$)/.test(rel) ||
   /^assets\/fonts\/build(\/|$)/.test(rel) ||
   // Only the smaller backgrounds are used in a mini game.
   /^assets\/art\/bg-[a-z0-9]+\.webp$/.test(rel) ||
@@ -59,7 +59,10 @@ cpSync(GAME, stage, { recursive: true, filter: (from) => !leaveOut(path.relative
 execFileSync('python3', ['-c', SHRINK, path.join(stage, 'assets/art')], { stdio: 'inherit' });
 // The page's CanvasKit script is not part of a mini game.
 const page = path.join(stage, 'index.html');
-writeFileSync(page, readFileSync(page, 'utf8').replace(/\s*<script src="runtime\/canvaskit\/canvaskit\.js"><\/script>/, ''));
+writeFileSync(page, readFileSync(page, 'utf8')
+  .replace(/\s*<script defer src="runtime\/canvaskit\/canvaskit\.js"><\/script>/, '')
+  .replace(/\s*<link rel="preload" [^>]+>/g, '')
+  .replace('src="bundle/main.mjs"', 'src="src/main.mjs"'));
 
 const transcoder = await chromiumTranscoder((await import(pathToFileURL(playwright).href)).chromium);
 const report = await exportWechat({ esbuild, gameDir: stage, out, orientation: 'portrait', name: 'InquestScrolls', transcode: transcoder.transcode }).finally(() => transcoder.close());

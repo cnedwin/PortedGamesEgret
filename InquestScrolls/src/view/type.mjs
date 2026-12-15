@@ -17,12 +17,14 @@ import { createPlainParagraphs } from './plainText.mjs';
 /** The CanvasKit build this game carries in runtime/canvaskit (see its README). */
 export const CANVASKIT_BUILD = 'skia-e2def78-sheen-cfe430e-icu78.2-32-64-r0-line-bidi-r1-layout-r1';
 
-export const INK = 0x2a2118;
+export const INK = 0x222f2a;
 export const SILK = 0xece0c4;
 export const PAPER = 0xf6eedb;
 export const VERMILION = 0xa3342a;
 
-const base = new URL('../../assets/fonts/', import.meta.url);
+import { gameRoot } from '../files.mjs';
+
+const base = new URL('assets/fonts/', gameRoot);
 
 /**
  * Load the fonts and make the paragraph cache. `game` is the running play game. With `plain` (a WeChat mini game, where
@@ -35,7 +37,7 @@ export async function openType(game, { plain = false } = {}) {
     brush = config.families.brush;
   // Labels: the same font files as page fonts under our own names. A mini game has no page fonts; its labels fall
   // back to the system's own Chinese face.
-  if (typeof FontFace === 'function' && typeof document !== 'undefined' && document.fonts?.add)
+  if (plain && typeof FontFace === 'function' && typeof document !== 'undefined' && document.fonts?.add)
     await Promise.all(
       Object.entries(config.blobs).map(async ([id, file]) => {
         const face = new FontFace(config.families[id], `url(${new URL(file, base).href})`);
@@ -50,21 +52,38 @@ export async function openType(game, { plain = false } = {}) {
     transport = null,
     canvasKit = null,
     chars = null;
+  let warm = async () => {};
   if (!plain) {
     const manifestBytes = new Uint8Array(await (await fetch(new URL(config.manifestPath, base))).arrayBuffer());
     const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', manifestBytes)), (n) => n.toString(16).padStart(2, '0')).join('');
     if (digest !== config.manifestSha256) throw Error('INQUEST_FONT_MANIFEST_CHANGED');
     const admitted = admitResourceManifest(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(manifestBytes)));
     if (!admitted.ok) throw Error('INQUEST_FONT_MANIFEST_REFUSED');
-    canvasKit = await globalThis.CanvasKitInit({ locateFile: (file) => new URL('../../runtime/canvaskit/' + file, import.meta.url).href });
+    // Hold a single verified font group. Both the opening labels and the later
+    // paragraph renderer take the same bytes from Egret's resource manager.
     transport = createManifestFontContentLoader(engine, admitted.value, { baseUrl: base.href, deadlineMs: 30000 });
-    paragraphs = createCanvasKitFontSetProvider({ canvasKit, buildIdentity: CANVASKIT_BUILD });
-    cache = createParagraphCache(engine.assets, { provider: paragraphs, maxImageBytes: 48 * 1024 * 1024 });
-    // The editor font provider registers the same bytes as page fonts for the native note editor, and its set is
-    // also the paragraph font set, so one load serves both.
-    editorFonts = createBrowserEditorFontProvider({ engine, scope: game.scope, paragraphProvider: paragraphs });
-    fonts = await editorFonts.load(engine.createScope(), transport.loader, config.roots);
-    chars = new Set(await (await fetch(new URL('song-chars.txt', base))).text());
+    const group = transport.loader.load(game.scope, config.roots);
+    const [, repertoire] = await Promise.all([group.ready, fetch(new URL('song-chars.txt', base)).then(r => r.text())]);
+    chars = new Set(repertoire);
+    await Promise.all(group.getFonts().map(async font => {
+      const face = new FontFace(font.family, font.copyBytes());
+      document.fonts.add(await face.load());
+    }));
+    // Existing text and its tap geometry must stay together. Only paragraphs
+    // created after preparation can use the new provider.
+    warm = async () => {
+      try {
+        canvasKit = await globalThis.CanvasKitInit({ locateFile: file => new URL('runtime/canvaskit/' + file, gameRoot).href });
+        paragraphs = createCanvasKitFontSetProvider({ canvasKit, buildIdentity: CANVASKIT_BUILD });
+        editorFonts = createBrowserEditorFontProvider({ engine, scope: game.scope, paragraphProvider: paragraphs });
+        fonts = await editorFonts.load(engine.createScope(), transport.loader, config.roots);
+        cache = createParagraphCache(engine.assets, { provider: paragraphs, maxImageBytes: 48 * 1024 * 1024 });
+      } catch (error) {
+        console.warn('Using Egret labels for paragraphs', error);
+      } finally {
+        group.dispose();
+      }
+    };
   }
 
   // Words measured in a label's own font, for laying out boards and plain paragraphs.
@@ -80,7 +99,7 @@ export async function openType(game, { plain = false } = {}) {
     const canvas = game.canvas;
     const cssWidth = canvas?.getBoundingClientRect?.().width;
     const pixels = cssWidth > 0 ? cssWidth * (globalThis.devicePixelRatio || 1) : canvas?.width;
-    const d = pixels > 0 && game.width > 0 ? pixels / game.width : 1;
+    const d = pixels > 0 && game.screen.width > 0 ? pixels / game.screen.width : 1;
     return Math.max(1, Math.min(3, Math.round(d * 4) / 4));
   };
 
@@ -154,7 +173,11 @@ export async function openType(game, { plain = false } = {}) {
         made.set({ color: state.colour, fontSize: state.size });
         made.ready.then(settle, () => {});
       }, () => {});
-    holder.setText = (t) => {
+    holder.setText = (t, size) => {
+      if (size !== undefined && size !== state.size) {
+        state.size = size;
+        state.made?.set({ fontSize: size });
+      }
       state.text = String(t) || ' ';
       if (state.made) {
         state.made.text = state.text;
@@ -193,6 +216,15 @@ export async function openType(game, { plain = false } = {}) {
   /** Characters the body face cannot draw become a square, so notes never hold a glyph the layout refuses. */
   const keepDrawable = (text) => (chars ? [...text].map((ch) => (ch === '\n' || chars.has(ch) ? ch : '□')).join('') : text);
 
-  const paragraph = plain ? createPlainParagraphs({ label, measure, discard, ink: INK }) : richParagraph;
-  return { plain, cache, fonts, paragraphs, editorFonts, transport, paragraph, label, discard, measure, density, families: { song, brush }, keepDrawable, canvasKit };
+  const fromLabels = createPlainParagraphs({ label, measure, discard, ink: INK });
+  const paragraph = (scope, opts) => (cache ? richParagraph : fromLabels)(scope, opts);
+  return {
+    get plain() { return !cache; },
+    get cache() { return cache; },
+    get fonts() { return fonts; },
+    get paragraphs() { return paragraphs; },
+    get editorFonts() { return editorFonts; },
+    get canvasKit() { return canvasKit; },
+    transport, warm, paragraph, label, discard, measure, density, families: { song, brush }, keepDrawable
+  };
 }
