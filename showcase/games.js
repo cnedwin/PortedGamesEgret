@@ -4,6 +4,44 @@ export const FEATURED_ID = 'snow';
 
 export const GAMES = [
   {
+    id: 'skybound', folder: 'SkyboundPress', kind: '3d',
+    scenes: [
+      { zh: "卷首 · 小墨狸站在印坊的第一块活字上", en: "Opening page · The ink fox waits on the first block of type" },
+      { zh: "雨霁开版 · 跟着墨珠从右侧绕过砚台", en: "After the rain · Follow the ink beads to the right of the inkstone" },
+      { zh: "云上岔路 · 左边走山路，右边乘风滑翔", en: "Above the clouds · Take the hill path on the left or glide on the wind to the right" },
+    ],
+    zh: "云上活字局", en: "Skybound Press",
+    genre: { zh: "平台跳跃", en: "Platform adventure" },
+    summary: { zh: "带小墨狸跃过云海上的梨木活字。跟着墨珠绕过砚台，走山路或乘风滑翔，集齐三枚字印，印出一封短笺。", en: "Guide the ink fox across floating blocks of movable type. Follow the beads around inkstones, take the hill path or ride the wind, and collect three seals to print a letter." },
+    features: [
+      {
+        title: { zh: "活字与落墨", en: "Movable type" },
+        description: { zh: "脚下的活字随落地按下、回弹，墨迹在纸面晕开。相同的字模用实例化网格成批绘制，着墨后的颜色逐块变化。", en: "Each block sinks and springs back as ink spreads underfoot. Instanced meshes draw repeated type in batches while each block changes colour independently." },
+        source: 'src/press.mjs',
+      },
+      {
+        title: { zh: "骨骼动画与残影", en: "Skeletal animation and ghosts" },
+        description: { zh: "小墨狸的耳朵、披风和蓬尾都绑在一副 32 根骨骼的骨架上。最佳成绩的残影共用网格和毛色贴图，用另一副骨架重跑自己的路线。", en: "A 32-bone rig carries the fox’s ears, cape and tail. The ghost of your best run shares the meshes and fur texture but follows its own path on a separate rig." },
+        source: 'src/fox.mjs',
+      },
+      {
+        title: { zh: "墨珠引路", en: "A trail of ink beads" },
+        description: { zh: "贴地的墨珠带你绕开砚台，升起的珠串提示起跳。拾取时，珠子化作一圈金屑。每集六颗就能加速，沿途的风线也会亮起。", en: "Low trails lead around inkstones. Rising arcs mark jumps. Each bead bursts into gold flecks on contact, and every sixth bead brings a burst of speed and streaks of wind." },
+        source: 'src/trail.mjs',
+      },
+      {
+        title: { zh: "纸面上的计时与连印", en: "Timing the run" },
+        description: { zh: "白鹭的二维界面叠在三维印坊上。计时和连印共用预先生成的数字图集，暂停按钮响应悬停和按下操作。", en: "A 2D overlay sits above the 3D print shop. The timer and chain counter draw from one bitmap font, and the pause button responds to hover and press." },
+        source: 'src/ui/press-ui.mjs',
+      },
+      {
+        title: { zh: "脚步里的节拍", en: "Music in motion" },
+        description: { zh: "跑起来时木击声加入伴奏，连续踩中字心会添上翻纸声与弦乐。拾起一串墨珠，六声清磬依次升高。", en: "Wooden beats join the music as you run. A chain of centred landings adds paper rustles and strings. Pick up six beads to hear six ascending chimes." },
+        source: 'src/audio/score.mjs',
+      },
+    ],
+  },
+  {
     id: 'shanhai', folder: 'Shanhai', kind: '3d',
     scenes: [
       { zh: "流波雷渊 · 武卒与月下楼阁", en: "Tidal Thunder · The warrior and the moonlit pavilions" },

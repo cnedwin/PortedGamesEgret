@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-26 个游戏、305 条笔记：未解决 75，部分解决 26，游戏侧绕过 23，已写入文档 43，已解决 138。
+27 个游戏、305 条笔记：未解决 75，部分解决 26，游戏侧绕过 23，已写入文档 43，已解决 138。
 
-305 notes from 26 games: 75 open, 26 partly resolved, 23 worked around in the game, 43 documented, 138 resolved.
+305 notes from 27 games: 75 open, 26 partly resolved, 23 worked around in the game, 43 documented, 138 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -155,7 +155,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `ae9cdef` |
 | [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `ae9cdef` |
 | [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 13 | 2 | 1 | 3 | 2 | 5 | 0 | `ae9cdef` |
-| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `ae9cdef` |
+| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `78e6468` |
 | [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 8 | 3 | 0 | 3 | 1 | 1 | 0 | `ae9cdef` |
 | [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `ae9cdef` |
 | [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `ae9cdef` |
@@ -167,6 +167,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `ae9cdef` |
 | [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `ae9cdef` |
 | [Shanhai](../Shanhai/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 0 | 3 | 0 | `ae9cdef` |
+| [SkyboundPress](../SkyboundPress/ENGINE-NOTES.md) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | `bbcaff3` |
 | [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `ae9cdef` |
 | [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `ae9cdef` |
 | [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `ae9cdef` |
