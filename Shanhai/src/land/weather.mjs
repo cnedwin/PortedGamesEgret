@@ -2,7 +2,9 @@
 // uCustom[0] = time, lightning, hero x, hero z. Other slots hold lamp x, z,
 // weather, intensity. The three weather components are dawn, storm and tide.
 // A negative final intensity marks a transient local lightning strike.
-import {createLambertMaterial3D,createCustomShader3D,createUnlitMaterial3D} from '@egret/engine/world3d';
+// Sky and sea reuse the hero coordinates as disc and reflection switches.
+import {ROOMS,LINKS,CORRIDOR} from '../sim/level.mjs';
+import {Texture3D,createLambertMaterial3D,createCustomShader3D,createUnlitMaterial3D} from '@egret/engine/world3d';
 
 import {responseShader} from './surface-response.mjs';
 import {tempest} from './storm.mjs';
@@ -28,12 +30,19 @@ float ink(float x, float r) {
 `;
 const sky = tempest+`
 vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
-  if(vColor.b>1.5)return moonPass(p,uv);
+  // The storm backdrop ends inside the orbit camera's field of view.
+  // Blend its wing into the same direction-dependent sky as the vault.
+  bool pass=vColor.b>1.5;
+  vec3 bank=vec3(0.);
+  if(pass){
+    bank=moonPass(p,uv).rgb;
+    if(abs(p.x)<39.&&p.y<24.)return vec4(bank,1.);
+  }
   vec3 d=normalize(p-uCameraPosition.xyz);
   float t=uCustom[0].x, flash=uCustom[0].y;
   vec2 q=vec2(atan(d.x,-d.z),asin(d.y));
   vec2 moon=q-vec2(-.328,.071);
-  float disk=length(moon);
+  float disk=length(moon)+(1.-uCustom[0].z);
   float haze=exp(-abs(q.y)*13.);
   vec2 wind=vec2(-t*.025,0.);
   vec2 pos=q*vec2(5.,13.)+wind;
@@ -76,9 +85,13 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
   // fragments of its ridgeline show through the low sea mist.
   if(q.y<.24){
     float shore=field(vec2(q.x*14.1,67.));
-    float ridge=.017+(.022+.18*stormBand)*shore*shore+.016*grain(vec2(q.x*152.,9.3));
-    float mist=exp(-abs(q.y-ridge+.036)*34.);
-    vec3 farCoast=vec3(.011,.031,.063)+vec3(.057,.108,.134)*mist*cloud;
+    float ridge=.015+(.028+.135*stormBand)*shore*shore+.012*grain(vec2(q.x*152.,9.3));
+    float mist=exp(-abs(q.y+.006+.018*roll)*31.);
+    float outer=.012+(.03+.15*stormBand)*field(vec2(q.x*7.8+2.4,45.1));
+    float skirt=smoothstep(outer-.067,outer,q.y);
+    vec3 mountain=mix(vec3(.045,.105,.142),vec3(.008,.027,.056),skirt)*(.72+.44*cloud);
+    c=mix(c,mountain,(1.-smoothstep(outer-.003,outer+.003,q.y))*(1.-circle)*.79);
+    vec3 farCoast=vec3(.011,.031,.063)+vec3(.053,.115,.136)*mist*(.41+.46*cloud);
     c=mix(c,farCoast,(1.-smoothstep(ridge-.002,ridge+.001,q.y))*(1.-circle)*.87);
   }
   // A small flock flies across the break in the clouds, occluded by the
@@ -98,69 +111,154 @@ vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
     }
     c=mix(c,vec3(.002,.009,.015),flock*(1.-smoothstep(.127,.186,disk)));
   }
+  if(pass){
+    float border=max(smoothstep(39.,57.,abs(p.x)),smoothstep(24.,33.,p.y));
+    c=mix(bank,c,border);
+  }
   c*=.98+.04*dice(gl_FragCoord.xy);
   return vec4(c,1.);
 }`;
 
-const sea = `
-vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
-  vec3 ray=normalize(p-uCameraPosition.xyz);
-  float t=uCustom[0].x, flash=uCustom[0].y;
-  float dawn=uCustom[1].z,storm=uCustom[2].z;
-  vec2 q=p.xz;
-  float a=grain(q*vec2(.21,.33)+vec2(-t*.09,t*.24));
-  vec2 swell=q+vec2(a*2.4+.26*q.y,.29*a-.18*q.x);
-  float b=grain(swell*vec2(.94,1.62)+vec2(t*.31,t*.63)+a);
-  float c=grain(swell*vec2(1.63,6.1)+vec2(-t*.57,t*1.25)+a+2.*b);
-  float cap=grain((swell-.42*q.yx)*vec2(4.7,13.4)+vec2(.78*t,-1.7*t)+a+.73*b);
-  float h=a*.28+b*.32+c*.23+cap*.17;
-  float channel=smoothstep(-2.,22.,p.x)*smoothstep(0.,16.,p.z);
-  vec3 deep=mix(vec3(.003,.017,.031),vec3(.008,.039,.036),channel);
-  vec3 shoal=mix(vec3(.012,.131,.177),vec3(.015,.188,.151),channel);
-  vec3 col=mix(deep,shoal,smoothstep(.14,.95,h)*(.43+.57*a));
-  col*=vec3(.43,.39,.53)-vec3(.06,.11,.09)*storm;
-  float sky=pow(max(0.,1.-abs(ray.y)),3.);
-  float bearing=ray.y>-.33?atan(ray.x,-ray.z):ray.x;
-  float moon=exp(-abs(bearing+.307+.25*(c-.5))*8.);
-  float crest=smoothstep(.51,.86,h+.17*cap*c);
-  col+=vec3(.24,.65,.74)*crest*crest*(.051+sky*moon*1.43+flash*.34);
-  col+=sky*vec3(.042,.104,.18)*(.07+.56*sky+flash);
-  float glimmer=smoothstep(.65,.96,.78*c+.22*cap+.15*b);
-  col+=vec3(.19,.41,.56)*glimmer*glimmer*(.055+.19*storm+2.65*moon*sky);
-  col+=vec3(.66,.32,.105)*dawn*(.077+.84*glimmer);
-  if(uv.y>.5) {
-    // All shoreline quads share a normalised distance from the sea wall.
-    float front=uv.x+.098*sin(t*2.4+.71*q.x+q.y)+.47*(b-.5)+.32*(cap-.5);
-    float foam=1.-smoothstep(.04,.82,front);
-    float froth=1.-smoothstep(.025,.097,abs(front-.47));
-    float cells=grain(q*8.2+vec2(a,t*.41)+b);
-    col*=.41+.59*smoothstep(0.,.68,uv.x);
-    col+=vec3(.18,.37,.42)*(foam*(.045+smoothstep(.36,.83,cells+.17*c))+.5*froth*c);
-  }
-  // Broken vertical streaks cast by the tower windows on the title shore.
-  if(ray.y>-.33){
-    bearing+=.062*(cap-.5)+.073*(b-.5);
-    float glint=exp(-abs(bearing+.126)*31.)+exp(-abs(bearing+.49)*47.)*.46+exp(-abs(bearing+.257)*54.)*.58;
-    float flicker=smoothstep(.44,.8,.3*b+.44*cap+.26*c);
-    float beacon=exp(-abs(bearing+.21)*93.)*smoothstep(17.,28.,distance(p,uCameraPosition.xyz));
-    col+=vec3(.97,.318,.083)*flicker*(glint+.87*beacon)*sky;
-    float spray=grain(q*vec2(.19,.51)-vec2(t*.11,t*.14));
-    float air=smoothstep(17.,54.,distance(p,uCameraPosition.xyz));
-    col=mix(col,vec3(.047,.102,.137),air*(.16+.36*spray));
-    col+=vec3(.018,.045,.065)*sky*spray;
-    if(uCameraPosition.y<8.){
-      // The launch at anchor breaks the moon path. Reflect the cabin
-      // lamp in short warm dashes just in front of its dark hull.
-      vec2 hull=q-vec2(-3.18,29.5);
-      hull.y-=.21*hull.x;
-      float shade=(1.-smoothstep(1.46,2.41,abs(hull.x)))*(1.-smoothstep(.06,2.16,abs(hull.y)+b*.48));
-      col*=1.-.74*shade;
-      float gleam=abs(hull.x+1.39-.19*hull.y+.91*(b-.5));
-      col+=vec3(.84,.245,.039)*flicker*exp(-gleam*2.5-.25*abs(hull.y))*smoothstep(.04,.73,hull.y);
+// A half-metre chart baked once from the navigable circles and crossings.
+// Red measures proximity to the shore, green to a shaded pier, blue to
+// the lights at the bridge ends. World coordinates align both water meshes.
+function coastalChart(){
+  const size=288,pixels=new Uint8Array(size*size*4);
+  function shoal(a,b,r,bridge){
+    const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz,len=Math.sqrt(len2);
+    const span=r+11;
+    const left=Math.max(0,Math.floor((Math.min(a.x,b.x)+72-span)*2));
+    const right=Math.min(size,Math.ceil((Math.max(a.x,b.x)+72+span)*2));
+    const top=Math.max(0,Math.floor((Math.min(a.z,b.z)+64-span)*2));
+    const bottom=Math.min(size,Math.ceil((Math.max(a.z,b.z)+64+span)*2));
+    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+      const X=(x+.5)*.5-72-a.x,Z=(y+.5)*.5-64-a.z;
+      const t=len2?Math.max(0,Math.min(1,(X*dx+Z*dz)/len2)):0;
+      const u=X-t*dx,v=Z-t*dz;
+      const edge=Math.max(0,Math.sqrt(u*u+v*v)-r);
+      if(edge>10)continue;
+      const i=(y*size+x)*4;
+      pixels[i]=Math.max(pixels[i],255-25.5*edge);
+      if(bridge){
+        pixels[i+1]=Math.max(pixels[i+1],255-86*edge);
+        const along=t*len;
+        const pier=Math.min(Math.abs(along-a.r),Math.abs(len-along-b.r));
+        pixels[i+2]=Math.max(pixels[i+2],255/(1+1.46*pier*pier+edge*edge*.74));
+      }
+      pixels[i+3]=255;
     }
   }
-  float caustics=(1.-smoothstep(.0,.05,abs(cap-.56)))*smoothstep(.57,.83,h);
-  col+=vec3(.033,.08,.116)*caustics;
+  for(const room of ROOMS)shoal(room,room,room.r,false);
+  for(const [a,b] of LINKS)shoal(ROOMS[a],ROOMS[b],CORRIDOR,true);
+  return new Texture3D({width:size,height:size,data:pixels},
+    {colorSpace:'linear',flipY:false,wrapS:'clamp',wrapT:'clamp',mipmaps:false});
+}
+
+const sea = `
+// Return height and two analytic slopes from the same four samples.
+// The swell and the wind chop have different wavelengths and headings.
+vec3 wavelet(vec2 p){
+  vec2 cell=floor(p),q=fract(p);
+  vec2 s=q*q*(3.-2.*q);
+  float a=dice(cell),b=dice(cell+vec2(1,0)),c=dice(cell+vec2(0,1)),d=dice(cell+1.);
+  float crossTerm=a-b-c+d;
+  vec2 gradient=vec2(b-a,c-a)+s.yx*crossTerm;
+  return vec3(mix(mix(a,b,s.x),mix(c,d,s.x),s.y),6.*q*(1.-q)*gradient);
+}
+vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
+  vec3 line=p-uCameraPosition.xyz;
+  float range=length(line);
+  vec3 ray=line/range;
+  float t=uCustom[0].x,flash=uCustom[0].y,dawn=uCustom[1].z,storm=uCustom[2].z;
+  vec2 q=p.xz;
+  // Read the regular unlit base sample. The thin foam strips keep their
+  // local wash coordinates and sit 3–4 cm above the open sea plane.
+  bool shore=p.y>-.665;
+  vec3 chart=shore?vec3(.96,.08,.0):lit.rgb;
+  bool smallSea=uCustom[3].w>.5;
+  float pixel=max(fwidth(q.x),fwidth(q.y));
+  float fine=1.-smoothstep(.026,.27,pixel);
+  float broad=grain(q*vec2(.19,.23)+vec2(.052,-.063)*t);
+  float eddy=broad;
+  if(!smallSea)eddy=grain(vec2(.51*q.x+.19*q.y,.48*q.y-.23*q.x)-vec2(.08,.13)*t);
+  vec2 curl=q+vec2(1.04,-.56)*(broad-.5)+vec2(.27,.42)*(eddy-.5);
+  mat2 tide=mat2(.93,.37,-.37,.93);
+  mat2 breeze=mat2(.84,-.54,.54,.84);
+  vec3 a=wavelet((tide*curl)*vec2(.43,.91)+vec2(-.097,.39)*t);
+  vec3 b=wavelet((breeze*curl)*vec2(1.16,2.38)+vec2(.28,.76)*t+.47*a.x);
+  vec3 c=wavelet((tide*q)*vec2(3.18,5.86)+vec2(-.39,1.18)*t+.8*b.x+.34*a.x);
+  float noise=clamp(.5+.34*c.y+.31*b.z,0.,1.);
+  if(!smallSea)noise=grain(breeze*q*vec2(7.38,13.4)+vec2(.63,-1.91)*t+.82*c.x);
+  float h=.38*a.x+.32*b.x+.3*c.x;
+  vec2 slope=(a.yz*vec2(.055,.13))*tide+(b.yz*vec2(.064,.112))*breeze;
+  slope+=(c.yz*vec2(.073,.124))*tide*(.31+.69*fine);
+  slope+=vec2(.068,-.11)*(noise-.5)*fine;
+  vec3 normal=normalize(vec3(-slope.x*(1.+.4*storm),1.,-slope.y*(1.+.4*storm)));
+  vec3 refl=reflect(ray,normal);
+  float grazing=1.-abs(ray.y);
+  float fresnel=grazing*grazing*(.31+.69*grazing);
+
+  // Vary the optical depth independently of the moving reflection.
+  // Shallows catch turquoise light, pier recesses absorb it.
+  float shelf=smoothstep(.22,.93,chart.r+.32*(broad-.5)+.23*(h-.5));
+  float channel=smoothstep(-9.,32.,p.x)*smoothstep(-5.,22.,p.z);
+  vec3 deep=mix(vec3(.004,.021,.056),vec3(.003,.034,.062),channel);
+  vec3 shallow=mix(vec3(.009,.109,.157),vec3(.008,.148,.144),channel);
+  vec3 col=mix(deep,shallow,shelf*(.48+.52*broad));
+  col*=.67+.63*h+.16*b.x;
+  col*=1.-.47*chart.g-.24*storm;
+  float facet=smoothstep(-.09,.26,refl.y+ray.y+.073*(eddy-.5));
+  vec3 cloud=mix(vec3(.027,.083,.128),vec3(.11,.222,.315),.38*broad+.62*facet);
+  col=mix(col,cloud,fresnel*(.39+.37*a.x));
+  col*=.66+.49*facet;
+  float broken=smoothstep(.34,.81,.43*b.x+.36*c.x+.21*noise);
+  float crest=smoothstep(.61,.85,.53*h+.32*noise+.15*facet)*fine;
+  col+=vec3(.117,.246,.285)*crest*(.37+.44*shelf);
+  float silver=facet*facet*(.15+.85*broken);
+  col+=vec3(.049,.126,.169)*silver*(.25+.59*broad+.46*storm);
+  // Refracted bands cross under the wind, disappearing in deep water.
+  // Their contours erode before a single-pixel pattern can form.
+  float caustic=abs(.49*b.x+.33*c.x+.18*a.x+.043*noise-.541);
+  float thread=1.-smoothstep(.006,.037,caustic);
+  col+=vec3(.022,.058,.062)*thread*shelf*eddy*fine;
+  float spray=smoothstep(.59,.79,.49*c.x+.28*b.x+.23*noise);
+  float lee=smoothstep(.38,.91,chart.r)*(.31+.69*eddy);
+  col+=vec3(.21,.32,.36)*spray*lee*(.24+.76*fine);
+  col+=vec3(.048,.18,.21)*flash*(.35+.65*silver);
+  col+=vec3(.86,.37,.073)*chart.b*chart.b*(.26+.92*broken+.47*facet);
+  if(shore){
+    // Shore strips terminate on the base water, with a ragged receding edge.
+    float front=uv.x+.32*(b.x-.5)+.19*(noise-.5)+.125*sin(1.81*t+2.7*a.x+.93*q.x+.47*q.y);
+    float wash=1.-smoothstep(.06,.82,front);
+    float lip=1.-smoothstep(.014,.12,abs(front-.54+.094*c.x));
+    float lace=smoothstep(.39,.74,.59*noise+.32*c.x+.16*b.x);
+    float fade=1.-smoothstep(.72,.99,uv.x);
+    col*=1.-.48*wash*fade;
+    col+=vec3(.27,.44,.48)*(wash*(.084+.78*lace)+lip*(.14+.58*lace))*fade;
+  }
+  if(grazing>.55){
+    // The moon path follows the reflected view, breaking at wave crests.
+    float moon=uCustom[0].w;
+    vec2 separation=(refl.xy-mix(vec2(0.,.159),vec2(-.321,.071),moon))*vec2(10.3,7.3);
+    float glint=1./(1.+dot(separation,separation));
+    float veil=smoothstep(.55,.83,grazing)*smoothstep(.41,.92,-refl.z);
+    col+=vec3(.56,.85,1.04)*veil*glint*(.16+.97*glint)*(.27+.73*broken)*(1.-dawn);
+    float mist=smoothstep(22.,73.,range)*(.21+.29*broad);
+    col=mix(col,vec3(.044,.114,.157),mist);
+    if(uCustom[0].z>.5){
+      // The pagodas and skiff exist only in the title arrangement.
+      float bearing=refl.x+.08*(noise-.5);
+      float lights=exp(-abs(bearing+.126)*19.)+.44*exp(-abs(bearing+.49)*27.)+.61*exp(-abs(bearing+.257)*36.);
+      col+=vec3(.47,.155,.049)*lights*broken*broken*veil;
+      vec2 hull=q-vec2(-3.18,29.5);
+      hull.y-=.21*hull.x;
+      float shade=(1.-smoothstep(1.46,2.41,abs(hull.x)))*(1.-smoothstep(.06,2.16,abs(hull.y)+b.x*.48));
+      col*=1.-.74*shade;
+      float gleam=abs(hull.x+1.39-.19*hull.y+.91*(b.x-.5));
+      col+=vec3(.84,.245,.039)*broken*exp(-gleam*2.5-.25*abs(hull.y))*smoothstep(.04,.73,hull.y);
+    }
+  }
+  col+=vec3(.66,.32,.105)*dawn*(.077+.84*silver);
   return vec4(col,1.);
 }`;
 
@@ -663,7 +761,7 @@ export function createWeatherMaterials(){
   }
   return {
     sky:surface('sky',sky,{fog:false}),
-    sea:surface('sea',sea),
+    sea:surface('sea',sea,{map:coastalChart()}),
     stone:surface('stone',paving,{},true),
     relief:surface('relief',relief,{},true),
     barrier:surface('seal',barrier,{blending:'additive',fog:false}),

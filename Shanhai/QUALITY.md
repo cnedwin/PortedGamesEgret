@@ -5,6 +5,20 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Shanhai`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
+## 十域地表与海岸 · Ten realms and the coast
+
+白鹭 7.2.6 main `8335e0d4`，生产包 `6c5cc59be10a`。与原包 `70195191aa41` 对比，压缩传输从 640,749 增至 645,596 字节。首章按岛岸和桥位在内存生成 288×288 水深图，地表无需下载新贴图。此次引擎更新中的 WebGL 运行时代码与上版相同。
+
+- **桌面**　Apple M4 Pro 上的 Edge 159、ANGLE Metal、WebGL 2。342 项 Node 测试通过，白鹭静态检查和浏览器验证无引擎警告。首章验收到击败夔、结算和读档。按发布流程还原共享引擎，分别检查压缩包、损坏压缩包回退和源码入口。十章各对照一次普通地面、观景与首领场地，共 30 个固定机位，绘制次数和三角形数与原版一致。
+- **真机**　iPhone 15 Pro Max、iOS 27.2.1、Safari 27.2。局域网加载生产包，横屏默认触屏档，视口 932×320，3D 画布 1025×352。实触进入十条猎线的首战，按章核对模型和天空。另进首章主线，切至观景检查月亮、山脊和云层。未在手机通关十章。
+- **短时负载**　在首章起点按旧、新、新、旧的顺序各测 6 秒。旧版 709 帧，平均 58.64 FPS，新版 701 帧，平均 58.11 FPS。两组 p95 均为 20 ms，无超过 50 ms 的帧。未测长时发热或原生包。每轮保存证据后关闭测试页并恢复原屏幕方向。最后一次设备查询超时，重新连接后确认竖屏。
+
+Egret 7.2.6 main `8335e0d4`, launch bundle `6c5cc59be10a`. Compressed size rose from 640,749 to 645,596 bytes. A 288×288 chart is generated in memory from island and bridge positions. The WebGL runtime matched the previous build byte for byte.
+
+- **Desktop**　Edge 159 on macOS with ANGLE Metal and WebGL 2 passed chapter one through victory and reload. All 342 Node tests passed. Egret reported no engine warnings. The staged compressed launch, corrupt gzip fallback and source entry passed. Draw and triangle counts matched in 30 fixed views across ten realms.
+- **Device**　Safari 27.2 on iOS 27.2.1, iPhone 15 Pro Max, 932×320 landscape viewport and 1025×352 world canvas. Touch controls opened the first fight of all ten hunt routes at default quality over LAN. We checked the moon, mountain silhouettes and clouds in the campaign photo mode. Full campaign completion on device remains untested.
+- **Short sample**　Four six-second windows at the campaign spawn in old/new/new/old order yielded 58.64 FPS before and 58.11 FPS after, with p95 of 20 ms for both and no interval over 50 ms. Sustained heat and native performance remain unmeasured. We saved evidence, closed the test tabs and verified portrait orientation after retrying a device query.
+
 ## 白鹭 7.2.6 · Egret 7.2.6
 
 - 333 项 Node 测试通过。Mac 上的 Edge 使用 Metal 验证了首章战斗、击败夔、结算和读档。iPhone 15 Pro Max 的 Safari 从局域网加载正式启动包，横屏入渊后以触控移动，核对了角色位置变化。手机沿用游戏自动选择的画质。

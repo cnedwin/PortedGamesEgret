@@ -2,20 +2,25 @@
 
 **[进入游戏展示库](https://cnedwin.github.io/PortedGamesEgret/) · [Browse and play the games](https://cnedwin.github.io/PortedGamesEgret/?lang=en)**
 
-当前引擎版本 · Engine version [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.6) ([`ae9cdef4`](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
+引擎正式版 · Engine release [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.6) ([`ae9cdef4`](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
+
+《山海·夺天》使用白鹭主分支 [`8335e0d4`](https://github.com/cnedwin/Egret_rebuild/commit/8335e0d4f3101576ac2642fe7428a27a67121666)。各游戏的引擎版本见所在目录的 `vendor/SOURCE.md`。
+
+Shanhai uses Egret main at `8335e0d4`. Each game records its engine revision in `vendor/SOURCE.md`.
 
 <!-- showcase-catalog:start -->
 <!-- Generated from showcase/games.js. Run npm run showcase:readme. -->
 
-直接在浏览器试玩 26 款白鹭游戏 Demo（13 款 2D，13 款 3D）。每个案例提供实拍截图和引擎能力说明。
+直接在浏览器试玩 27 款白鹭游戏 Demo（13 款 2D，14 款 3D）。每个案例提供实拍截图和引擎能力说明。
 
-Play 26 Egret demos in your browser (13 2D, 13 3D). Each case study includes gameplay screenshots and engine features.
+Play 27 Egret demos in your browser (13 2D, 14 3D). Each case study includes gameplay screenshots and engine features.
 
 <details>
-<summary>展开 26 款游戏索引 · Browse all 26 games</summary>
+<summary>展开 27 款游戏索引 · Browse all 27 games</summary>
 
 | 游戏 · Game | 类型 · Type | 试玩 · Play |
 | --- | --- | --- |
+| [云上活字局 · Skybound Press](https://cnedwin.github.io/PortedGamesEgret/#/skybound) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SkyboundPress/) |
 | [山海·夺天 · Shanhai — The Stolen Heavens](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) |
 | [断流行动 · Operation Cutoff](https://cnedwin.github.io/PortedGamesEgret/#/fps) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/FPS/) |
 | [风雪山神庙 · Snow at the Mountain Temple](https://cnedwin.github.io/PortedGamesEgret/#/snow) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SnowTemple/) |
@@ -47,11 +52,19 @@ Play 26 Egret demos in your browser (13 2D, 13 3D). Each case study includes gam
 
 ## 游戏案例 · Game demos
 
+### 云上活字局 · Skybound Press
+
+带小墨狸跃过云海上的梨木活字。跟着墨珠绕过砚台，走山路或乘风滑翔，集齐三枚字印，印出一封短笺。
+
+Guide the ink fox across floating blocks of movable type. Follow the beads around inkstones, take the hill path or ride the wind, and collect three seals to print a letter.
+
+[在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SkyboundPress/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/skybound) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/skybound) · [游戏指南 / Guide](SkyboundPress/README.md)
+
 ### 山海·夺天 · Shanhai — The Stolen Heavens
 
-武卒、游侠、方士、巫祝各自存档，两次转职可走出 16 条路线。引雷反击夔，诱穷奇撞断骨桩，闯过十域见烛阴。
+从流波的月夜海岸到钟山的冰面日晷，十域各有异兽镇守。选四位执印者之一，沿 16 条转职路线成长，借雷反击夔，循昼夜避开烛阴的龙息。
 
-Four heroes, separate saves and 16 final paths. Return Kui’s lightning, lure Qiongqi into a pillar and face Zhuyin in the tenth realm.
+From the moonlit coast to a frozen sundial, ten beasts guard ten realms. Choose one of four heroes and 16 final paths. Turn Kui’s lightning against him and read the day and night cycle to dodge Zhuyin’s breath.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/shanhai) · [游戏指南 / Guide](Shanhai/README.md)
 

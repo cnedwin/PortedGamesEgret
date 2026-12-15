@@ -12,6 +12,7 @@ const repository = fileURLToPath(new URL('../', import.meta.url));
 const reviewed = new Map([
   // Only enable a snapshot after checking its dependency graph and the source-mode games.
   ['ae9cdef4c91847a6694d1d07277a66910f3e0c0b', 'aedc58f82bb539d55ea2cd1c4913646bb1fd49274bfd7dfbb9b9bd2a9cbe0a98'],
+  ['8335e0d4f3101576ac2642fe7428a27a67121666', 'b7af32a999b6631026582ba071bd223a2d6cdb51defd8ea277ae445bd2985255'],
 ]);
 const nodeLauncherHash = '2fe5b1ecc55ce86bf582056fdaabf89c90cd89f8b9bc40feb9d7fcdf055af1fd';
 const localOnly = new Map([

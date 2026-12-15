@@ -9,36 +9,59 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
   float t=uCustom[0].x, clear=1.-.72*uCustom[0].y;
   vec3 view=normalize(uCameraPosition.xyz-p);
   vec2 q=p.xz+p.y*vec2(.29,.57);
-  float vein=grain(q*2.19), grit=grain(q*15.2);
-  vec3 c=lit.rgb*(.61+.52*vein+.29*grit);
+  // Break axis-aligned interpolation up at two different scales. Suppress
+  // sub-pixel flecks before they become sparkling dots across the chamber.
+  vec2 strata=q*mat2(.83,.56,-.56,.83);
+  float grainSize=max(fwidth(q.x),fwidth(q.y));
+  float vein=grain(strata*vec2(.94,2.27));
+  float grit=mix(grain(q*mat2(9.2,-6.1,6.1,9.2)+vein*.68),.5,smoothstep(.032,.093,grainSize));
+  vec3 c=lit.rgb*(.76+.33*vein+.15*grit);
   if(uv.x>1.5){
-    // The jade spring has eaten through the limestone in shelves. Bright
-    // lips face the spring. Dark, flooded depressions collect moving light.
     bool bridge=uv.x>7.;
     vec2 loc=uv-vec2(bridge?10.:4.,0.);
     float r=bridge?abs(loc.x):length(loc);
-    float basin=grain(q*vec2(.19,.25)+.21*vein);
-    float bed=grain(q*vec2(.71,.44)+.27*basin+.075*vein);
-    float bank=.68*basin+.26*bed+.19*r+.022*grit;
-    float depth=smoothstep(.39,.69,bank);
-    float shelf=fract(bank*6.);
-    float crest=smoothstep(.73,.97,shelf);
-    float lime=ink(shelf-.93,.047)*(.25+.75*bed);
-    c*=mix(vec3(.062,.14,.29),vec3(.87,1.52,1.48),depth)*(.51+.42*shelf+.37*crest);
-    c+=vec3(.064,.23,.187)*lime+vec3(.007,.092,.093)*(1.-depth);
-    // Rings under falling droplets are asymmetric in world space. They
-    // are deliberately dimmed during the Gudiao's ambush telegraph.
+    // Mineral beds fold along a broad fault. Use one continuous profile for
+    // the shelf and its dark lip so flat basins never wrap to a white band.
+    float basin=grain(strata*vec2(.164,.26)+.096*vein);
+    float bed=grain(q*mat2(.29,-.59,.36,.74)+.63*basin+.12*vein);
+    float bank=.58*basin+.28*bed+.16*r+.042*vein;
+    float depth=smoothstep(.27,.81,bank);
+    float ridge=bank-.535+.012*(grit-.5);
+    float lime=ink(ridge,.0045)*(.18+.82*bed)+.44*ink(ridge+.065,.0025)*vein;
+    float ledge=smoothstep(-.027,.006,ridge)-smoothstep(.009,.086,ridge);
+    float patina=grain(strata*vec2(3.6,6.9)+vec2(.43*vein,.91*bed));
+    c*=mix(vec3(.23,.38,.54),vec3(.77,1.18,1.08),depth)*(.74+.41*patina);
+    c+=vec3(.048,.122,.085)*(lime+.57*ledge)+vec3(.003,.021,.031)*(1.-depth);
+    // Broken glints on the wet face, including the two amber gate lanterns.
     vec2 cell=q/4.61;
     float seed=dice(floor(cell)),age=fract(t*.36+seed);
     float ring=length(fract(cell)-.5+vec2(.23,.19)*(seed-.5));
     float wave=ink(ring-age*.34,.003)+.47*ink(ring-age*.34+.043,.002);
-    float skim=grain(q*mat2(.94,1.83,-.56,2.98)+vec2(.11*t,.19*t)+vein*.29+bed*.91);
-    c+=vec3(.028,.63,.69)*clear*(.21+.63*(1.-depth))*
-      (wave*(1.-age)+smoothstep(.54,.93,skim)*bed*grit);
+    float skim=grain(q*mat2(.84,2.13,-.68,3.35)+vec2(.11*t,.19*t)+vein*.29+bed*.91);
+    float wet=(.24+.76*(1.-depth))*clear;
+    float spread=abs(loc.x-.24*view.x+.096*(skim-.5));
+    float amber=1.-smoothstep(.018,.19,abs(spread-.34));
+    float reach=1.-smoothstep(.04,.91,loc.y+.87);
+    c+=vec3(.042,.38,.47)*wet*(wave*(1.-age)+smoothstep(.55,.93,skim)*bed*patina);
     if(bridge){
-      float seam=abs(fract(uv.y*1.27+vein*.13)-.5);
-      c*=1.-.66*smoothstep(.415,.5,seam);
+      float seam=abs(fract(uv.y*1.27+.028*(vein+grit))-.5);
+      c=mix(c,lit.rgb*vec3(1.1,.93,.94)*(.77+.37*patina),.67);
+      c*=1.-.56*smoothstep(.439,.5,seam);
       c+=vec3(.139,.071,.023)*ink(r-.85,.013);
+    }else{
+      // Narrow calcite-filled faults branch where adjacent strata meet.
+      // A dark groove and its displaced glint give each vein a raised lip.
+      float fault=bed+.127*(vein-.5)+.033*(patina-.5)-.53;
+      float trace=basin+.14*bed+.018*grit-.6;
+      float cut=ink(fault,.009)*smoothstep(.17,.61,basin);
+      float seam=ink(trace,.005)*(1.-smoothstep(.02,.25,abs(fault)));
+      float bead=ink(fault-.017,.004)*patina*smoothstep(.24,.69,basin);
+      float fleck=grain(q*mat2(39.2,-22.7,18.8,43.2)+2.4*patina);
+      float nearDetail=1.-smoothstep(.008,.029,grainSize);
+      c*=1.-.43*cut-.38*seam+.26*(fleck-.5)*nearDetail;
+      c+=vec3(.132,.165,.136)*(bead+.42*seam*vein);
+      c+=vec3(.037,.118,.103)*smoothstep(.71,.95,grit)*vein*patina;
+      c+=vec3(.71,.301,.082)*amber*reach*wet*(.11+.79*skim*skim);
     }
     if(uCustom[3].w>0.)c=groundResponse(c,p.xz,uCustom[3],vec3(.24,.95,.92),grit,bridge?0.:1.-depth,clear);
     c*=1.-.52*smoothstep(.82,.99,r+.092*(bed-.5));
@@ -70,9 +93,9 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
   float wave=grain(q*vec2(.83,2.87)+vec2(t*.19,.13*t));
   float eddy=grain(q*vec2(1.79,6.1)-vec2(.23*t,wave+.21*t));
   vec3 c=mix(vec3(.002,.009,.029),vec3(.009,.156,.172),depth*depth);
-  vec2 warp=q*2.+wave;
+  vec2 warp=q*mat2(.98,1.47,-.48,1.23)+vec2(1.74*wave,.86*eddy);
   float thread=abs(sin(warp.x+t*.49+sin(warp.y))+sin(warp.y*1.2-t*.51+sin(warp.x)));
-  c+=vec3(.017,.185,.158)*(1.-smoothstep(.02,.19,thread))*depth*eddy;
+  c+=vec3(.023,.123,.134)*(1.-smoothstep(.02,.29,thread))*depth*eddy;
   // Droplets fall at independent times from an unseen canopy. Rings die
   // inside their cell, so a single sample suffices even on low settings.
   vec2 cell=q/5.2, center=fract(cell)-.5;

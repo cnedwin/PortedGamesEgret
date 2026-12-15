@@ -4,15 +4,53 @@ export const FEATURED_ID = 'snow';
 
 export const GAMES = [
   {
+    id: 'skybound', folder: 'SkyboundPress', kind: '3d',
+    scenes: [
+      { zh: "卷首 · 小墨狸站在印坊的第一块活字上", en: "Opening page · The ink fox waits on the first block of type" },
+      { zh: "雨霁开版 · 跟着墨珠从右侧绕过砚台", en: "After the rain · Follow the ink beads to the right of the inkstone" },
+      { zh: "云上岔路 · 左边走山路，右边乘风滑翔", en: "Above the clouds · Take the hill path on the left or glide on the wind to the right" },
+    ],
+    zh: "云上活字局", en: "Skybound Press",
+    genre: { zh: "平台跳跃", en: "Platform adventure" },
+    summary: { zh: "带小墨狸跃过云海上的梨木活字。跟着墨珠绕过砚台，走山路或乘风滑翔，集齐三枚字印，印出一封短笺。", en: "Guide the ink fox across floating blocks of movable type. Follow the beads around inkstones, take the hill path or ride the wind, and collect three seals to print a letter." },
+    features: [
+      {
+        title: { zh: "活字与落墨", en: "Movable type" },
+        description: { zh: "脚下的活字随落地按下、回弹，墨迹在纸面晕开。相同的字模用实例化网格成批绘制，着墨后的颜色逐块变化。", en: "Each block sinks and springs back as ink spreads underfoot. Instanced meshes draw repeated type in batches while each block changes colour independently." },
+        source: 'src/press.mjs',
+      },
+      {
+        title: { zh: "骨骼动画与残影", en: "Skeletal animation and ghosts" },
+        description: { zh: "小墨狸的耳朵、披风和蓬尾都绑在一副 32 根骨骼的骨架上。最佳成绩的残影共用网格和毛色贴图，用另一副骨架重跑自己的路线。", en: "A 32-bone rig carries the fox’s ears, cape and tail. The ghost of your best run shares the meshes and fur texture but follows its own path on a separate rig." },
+        source: 'src/fox.mjs',
+      },
+      {
+        title: { zh: "墨珠引路", en: "A trail of ink beads" },
+        description: { zh: "贴地的墨珠带你绕开砚台，升起的珠串提示起跳。拾取时，珠子化作一圈金屑。每集六颗就能加速，沿途的风线也会亮起。", en: "Low trails lead around inkstones. Rising arcs mark jumps. Each bead bursts into gold flecks on contact, and every sixth bead brings a burst of speed and streaks of wind." },
+        source: 'src/trail.mjs',
+      },
+      {
+        title: { zh: "纸面上的计时与连印", en: "Timing the run" },
+        description: { zh: "白鹭的二维界面叠在三维印坊上。计时和连印共用预先生成的数字图集，暂停按钮响应悬停和按下操作。", en: "A 2D overlay sits above the 3D print shop. The timer and chain counter draw from one bitmap font, and the pause button responds to hover and press." },
+        source: 'src/ui/press-ui.mjs',
+      },
+      {
+        title: { zh: "脚步里的节拍", en: "Music in motion" },
+        description: { zh: "跑起来时木击声加入伴奏，连续踩中字心会添上翻纸声与弦乐。拾起一串墨珠，六声清磬依次升高。", en: "Wooden beats join the music as you run. A chain of centred landings adds paper rustles and strings. Pick up six beads to hear six ascending chimes." },
+        source: 'src/audio/score.mjs',
+      },
+    ],
+  },
+  {
     id: 'shanhai', folder: 'Shanhai', kind: '3d',
     scenes: [
       { zh: "流波雷渊 · 武卒与月下楼阁", en: "Tidal Thunder · The warrior and the moonlit pavilions" },
-      { zh: "鹿吴沉窟 · 蛊雕涟漪伏击", en: "Sunken Caves · Gudiao’s ripple ambush" },
-      { zh: "青丘幻宫 · 辨认九尾狐的倒影", en: "Palace of Mirrors · Find the Fox’s reflection" },
+      { zh: "崇吾天瀑 · 蛮蛮双翼与浅滩", en: "Skyfall Rapids · Manman above the shoals" },
+      { zh: "钟山永夜 · 烛阴与冰面日晷", en: "Endless Night · Zhuyin and the frozen sundial" },
     ],
     zh: "山海·夺天", en: "Shanhai — The Stolen Heavens",
     genre: { zh: "神话动作 RPG", en: "Mythic action RPG" },
-    summary: { zh: "武卒、游侠、方士、巫祝各自存档，两次转职可走出 16 条路线。引雷反击夔，诱穷奇撞断骨桩，闯过十域见烛阴。", en: "Four heroes, separate saves and 16 final paths. Return Kui’s lightning, lure Qiongqi into a pillar and face Zhuyin in the tenth realm." },
+    summary: { zh: "从流波的月夜海岸到钟山的冰面日晷，十域各有异兽镇守。选四位执印者之一，沿 16 条转职路线成长，借雷反击夔，循昼夜避开烛阴的龙息。", en: "From the moonlit coast to a frozen sundial, ten beasts guard ten realms. Choose one of four heroes and 16 final paths. Turn Kui’s lightning against him and read the day and night cycle to dodge Zhuyin’s breath." },
     features: [
       {
         title: { zh: "四位执印者", en: "Four heroes" },
@@ -26,7 +64,7 @@ export const GAMES = [
       },
       {
         title: { zh: "从流波到钟山", en: "Ten realms" },
-        description: { zh: "十章各有 21 个区域。场景从近处开始构建，换章时释放旧场景和灯光。青丘的三座幻桥只有虚影，舆图只引导玩家走实路。", en: "Each chapter has 21 areas. Nearby terrain builds first. Changing realms releases the previous scene and lights. The map avoids three illusion bridges in the Palace of Mirrors." },
+        description: { zh: "十章各有 21 个区域，先构建近景，换章时释放旧场景和灯光。流波的海浪沿岛岸破碎，崇吾的双流穿过浅滩，共工泽国开闸后露出泥岸。", en: "Each realm builds nearby areas first and releases its scene and lights on exit. Waves break against the shore in Tidal Thunder, two currents cross the shoals at Skyfall Rapids, and opening the sluice exposes muddy banks in Venom Marsh." },
         source: 'src/environment.mjs',
       },
       {

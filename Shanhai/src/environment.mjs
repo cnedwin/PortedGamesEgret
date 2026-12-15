@@ -69,17 +69,18 @@ function createLiubo(scene,{low=false,reduced=false}={}){
   horizon(skyline,materials,low);
   const sky=new Batch(), water=new Batch();
   sky.block(0xffffff,0,0,0,170,170,170);
-  const vault=sky.mesh(skyline,materials.sky,'Night sky');
+  const vault=sky.mesh(root,materials.sky,'Night sky');
   vault.setPosition(3,3,63);
   vault.renderOrder=10;
-  water.face(0xffffff,[[-150,-.68,-130],[-150,-.68,130],[150,-.68,130],[150,-.68,-130]],[[0,0],[0,0],[0,0],[0,0]]);
+  const shore=[[-150,-.68,-130],[-150,-.68,130],[150,-.68,130],[150,-.68,-130]];
+  water.face(0xffffff,shore,shore.map(([x,,z])=>[(x+72)/144,(z+64)/144]));
   const sea=water.mesh(root,materials.sea,'East Sea');
   sea.renderOrder=9;
 
   // All room and collision data already exists in the simulation. Construct
   // only the title shore synchronously. A loaded save can be anywhere on the
   // map, so prefetch by distance from the actual hero, even under a menu.
-  let built=0, visible=1, frame=0;
+  let built=0, visible=1, frame=0, moonPass;
   function build(i){
     const node=root.addChild(new Object3D());
     node.name=ROOMS[i].id;
@@ -91,6 +92,7 @@ function createLiubo(scene,{low=false,reduced=false}={}){
       fx.face(0xffffff,[[x-h,y-h,z+.72*h],[x+h,y-h,z+.72*h],[x+h,y+h,z-.72*h],[x-h,y+h,z-.72*h]]);
     }
     fx.mesh(node,materials.flame,'Cinders');
+    if(node.name==='kui')moonPass=node.getObjectByName('Moon pass');
     parts[i]=node;
     built++;
     return node;
@@ -182,7 +184,9 @@ function createLiubo(scene,{low=false,reduced=false}={}){
     // Keep actual attack warnings the brightest thing on the ground.
     const flash=(dawn?0:title?1:.24+.16*storm)*(Math.exp(-Math.abs(time-1.25)*11)+.55*Math.exp(-Math.abs(time-1.52)*14)+.38*Math.exp(-Math.abs(time-6)*12));
     skyline.visible=!!title;
-    vault.visible=!!title; // The play camera points below the horizon.
+    vault.visible=!!title||!!target.skyEye;
+    if(title)vault.setPosition(3,3,63);
+    else if(target.skyEye)vault.setPosition(...target.skyEye);
     barrier.visible=!title && s.power<0 && Math.abs(x)<29 && Math.abs(z+11.5)<26;
     retreat.visible=flank.visible=!title && s.power>=0 && !s.phase && Math.abs(x)<29 && Math.abs(z)<24;
     arena.visible=!title && s.phase>0 && !s.victory;
@@ -263,7 +267,18 @@ function createLiubo(scene,{low=false,reduced=false}={}){
         u[j+1]=fire.z;
         u[j+3]=fireAges[i];
       }
-      if(mat===materials.sky)u[15]=reduced?4.75:timer;
+      if(mat===materials.sky){
+        // The storm drum already has its own moon. Hide the open-sea
+        // disc when that backdrop is visible, keeping the cloud cover.
+        u[2]=moonPass?.visible&&moonPass.parent.visible?0:1;
+        u[15]=reduced?4.75:timer;
+      }
+      if(mat===materials.sea){
+        // A single program per context, even when quality presets coexist.
+        u[15]=low?1:0;
+        u[2]=title?1:0;
+        u[3]=moonPass?.visible&&moonPass.parent.visible?0:1;
+      }
     }
     // The coast uses all four vec4s for three lanterns and weather.
     // Keep each weather value in [0,1] and put the contact in multiples
