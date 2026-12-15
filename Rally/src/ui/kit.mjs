@@ -1,11 +1,12 @@
 // Racing interface primitives: native geometry, atlas text and one control state for drawing, keys and semantics.
+import { polygon } from './lettering.mjs';
 import { DisplayObjectContainer,Sprite } from '@egret/engine';
 import { createActionControl,createControlKeys,createHoverControl,createSelectionGroup,createToggleControl } from '@egret/engine/ui';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 
 export const RALLY_THEME={
-  ink:0x101f26,jade:0x18363d,jadeLight:0x285159,dim:0x122b31,
-  gold:0xf2c230,pale:0xffedc9,paper:0xf6efe0,coral:0xe77553,muted:0xbdd1ca,
+  ink:0x061e23,jade:0x103336,jadeLight:0x285159,dim:0x122b31,
+  gold:0xffcd7c,pale:0xffedc9,paper:0xf6efe0,coral:0xe77553,muted:0xbdd1ca,
   border:0x92774b,red:0xd8262c,black:0x09171b,white:0xffffff
 };
 // The native text raster API accepts one literal family, not a CSS fallback list.
@@ -102,9 +103,22 @@ export function createRallyKit(host,parent,{scope=host.scope,prefix='rally-ui',s
     node.hitArea={x:0,y:0,width:rect.width,height:rect.height};return node;
   }
   function paintFace(node,rect,{primary=false,chosen=false,held=false,hovered=false,focused=false,disabled=false}={}){
-    const fill=disabled?0x29333a:held?T.coral:chosen||primary?T.gold:hovered?T.jadeLight:T.jade;
-    round(node.graphics,rect.width,rect.height,fill,1,focused?T.white:chosen||primary?T.pale:T.border,8);
-    if(focused)node.graphics.lineStyle(2,T.white,1).drawRoundRect(3,3,Math.max(1,rect.width-6),Math.max(1,rect.height-6),10);
+    const g=node.graphics,w=rect.width,h=rect.height,lit=primary||chosen;
+    const tint=disabled?[0x29333a,0x29333a]:held?[0xffbc68,0xfa8a49]:
+      primary?[0xffdf8a,0xf49c41]:chosen?[0xf2dfad,0xe4b268]:hovered?[0x376563,0x1b393d]:[0x204246,0x09252a];
+    const edge=focused?0xfff7d9:lit?0xffeabe:0x807357, bevel=primary?10:6;
+    const tile=(x,y)=>[x+bevel,y,w-x,y,w-x,h-y-bevel,w-x-bevel,h-y,x,h-y,x,y+bevel];
+    g.clear();
+    g.beginFill(edge,focused||lit?1:.77);polygon(g,tile(0,0));
+    g.beginLinearGradientFill(0,2,0,h,[{offset:0,color:tint[0],alpha:1},{offset:1,color:tint[1],alpha:1}]);
+    polygon(g,tile(focused?2:1,focused?2:1));
+    if (primary && w>147) {
+      for (const side of [-1,1]) for (let n=0;n<2;n++) {
+        const mid=h/2,x=side<0?14+7*n:w-31+7*n;
+        g.beginFill(0x7c391c,.46+.18*n);
+        polygon(g,[x,mid-9,x+4,mid-9,x+10,mid,x+4,mid+9,x,mid+9,x+6,mid]);
+      }
+    }
   }
   function focusKey(id){host.keyboard?.focus(id,{visible:true});host.focus();host.requestPublish();}
   function action({id,text,name=text,rect,primary=false,disabled=false,size=16,onActivate,inside=parent}){
@@ -174,5 +188,5 @@ export function createRallyKit(host,parent,{scope=host.scope,prefix='rally-ui',s
     paint();own({dispose:host.registerPainter(paint)});
     return {id:key,node:groupNode,control};
   }
-  return {panel,label,seal,action,button:action,toggle,choice};
+  return {shape,panel,label,seal,action,button:action,toggle,choice};
 }

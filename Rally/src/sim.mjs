@@ -4,10 +4,14 @@
 // tools/headless.mjs). The view and the sound read the kart fields and the
 // `events` list after each update.
 import { CLASSES, DRIVE, ITEMS, ITEM_KEYS, RACERS, racerTuning } from './data.mjs';
+import { cleanExit, findApexes } from './sim-apex.mjs';
+import { driftWheel, steerKart, suspension, tyreGrip } from './steering-model.mjs';
 import { wrapAngle } from './track.mjs';
+import { beginTrial } from './trial.mjs';
 
 const clamp = (v, low, high) => (v < low ? low : v > high ? high : v);
 const sign = (v) => (v < 0 ? -1 : 1);
+const HZ = 120;
 
 /** A small repeatable random source, so a seed replays the same race. */
 function randomSource(seed) {
@@ -30,13 +34,19 @@ export const idleControls = () => ({ throttle: 0, brake: 0, steer: 0, drift: fal
  * `klass` indexes CLASSES. Call `startCountdown()` when the intro is over and
  * `update(dt, controls)` every frame with the human's controls.
  */
-export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
+export function createRace({ track, entries, klass = 1, laps = 3, seed = 1, trial = false }) {
+  if (trial) {
+    if (entries.length !== 1 || !entries[0].human) throw new RangeError('A time trial needs exactly one driver');
+    laps = 1;
+  }
   const random = randomSource(seed);
   const rules = CLASSES[klass] ?? CLASSES[1];
   const lapLength = track.length;
+  const bends = findApexes(track);
   const race = {
     track,
     laps,
+    trial,
     klass: rules,
     /** 'grid' before the countdown, then 'countdown', 'race' and 'done'. */
     state: 'grid',
@@ -45,7 +55,7 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     karts: [],
     /** Firecrackers, balls, kites and rockets in play. */
     things: [],
-    boxes: track.boxes.map((box, index) => ({ ...box, index, timer: 0 })),
+    boxes: trial ? [] : track.boxes.map((box, index) => ({ ...box, index, timer: 0 })),
     coins: track.coins.map((coin, index) => ({ ...coin, index, timer: 0 })),
     /** Rolling drums; `offset` is where each one is across the road right now. */
     drums: track.drums.map((drum, index) => ({ ...drum, index, offset: 0, roll: 0 })),
@@ -64,7 +74,8 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
 
   // ---- karts ----------------------------------------------------------------------
   entries.forEach((entry, index) => {
-    const slot = track.gridSlot(index),
+    // The same starting distance as the human in a full field.
+    const slot = track.gridSlot(trial ? RACERS.length - 1 : index),
       racer = RACERS[entry.racer];
     const kart = {
       index,
@@ -99,10 +110,20 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
       bestLap: 0,
       wrongWay: false,
       // Driving state.
-      steer: 0, // eased steering, for the wheels and the lean
+      steer: 0, // actual wheel travel, -1 left to +1 right
+      yawRate: 0, // radians per second, positive when turning right
+      roll: 0, // normalised lateral load, positive on right turns
+      pitch: 0, // normalised longitudinal load, positive when accelerating
+      assisting: false,
+      assistTime: 0,
+      apexes: 0,
+      apexEntry: undefined,
+      nextApex: 0,
       throttle: 0,
       drifting: false,
       driftDir: 1, // 1 drifts right, -1 left
+      driftBlend: 0,
+      counterSteer: 0,
       driftCharge: 0,
       driftLevel: 0,
       hop: 0, // seconds left of the little hop that starts a drift
@@ -141,10 +162,16 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
       stuck: 0,
       driftHeld: false,
       itemHeld: false,
+      driftPress: 0,
+      itemPress: 0,
       controls: idleControls(),
       ai: {
         lane: (random() * 2 - 1) * 0.5,
         laneTimer: random() * 3,
+        target: slot.lateral,
+        reverse: 0,
+        braking: false,
+        driftRest: 0,
         itemDelay: 0,
         itemAge: 0,
         driftTime: 0,
@@ -157,9 +184,11 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     kart.s = at.s;
     kart.lateral = at.lateral;
     kart.total = track.delta(0, at.s);
+    kart.ai.progress = kart.total;
     race.karts.push(kart);
     if (kart.human) race.human = kart;
   });
+  const stopwatch = trial ? beginTrial(race, bends.length, HZ) : undefined;
 
   // ---- boosts and hits -------------------------------------------------------------
   function boost(kart, seconds, strength, source) {
@@ -233,8 +262,12 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     kart.y = at.y;
     kart.heading = at.heading;
     kart.speed = kart.slip = kart.vy = 0;
+    kart.vx = kart.vz = kart.steer = kart.driftBlend = 0;
+    kart.apexEntry = undefined;
     kart.airborne = false;
     kart.stuck = 0;
+    kart.ai.reverse = 0;
+    kart.ai.progress = kart.total;
     kart.safe = Math.max(kart.safe, 1.5);
     endDrift(kart, false);
     emit('rescue', { kart: kart.index });
@@ -279,18 +312,20 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     if (kart.itemCount <= 0) kart.item = undefined;
     emit('use', { kart: kart.index, item });
     if (item === 'chili' || item === 'chili3') boost(kart, DRIVE.chiliSeconds, 1, 'chili');
-    else if (item === 'firecracker')
+    else if (item === 'firecracker') {
+      // This hazard stays put. Locate it once with the owner's station hint.
+      const x = kart.x - fx * 2.8, z = kart.z - fz * 2.8;
+      const { s, lateral } = track.locate(x, z, kart.station, {});
       race.things.push({
         kind: 'firecracker',
         owner: kart.index,
-        x: kart.x - fx * 2.8,
+        s, lateral, x, z,
         y: kart.ground,
-        z: kart.z - fz * 2.8,
         life: 60,
         arm: 0.5,
         age: 0,
       });
-    else if (item === 'cuju') {
+    } else if (item === 'cuju') {
       const pace = Math.max(kart.speed, 18) + 26;
       race.things.push({
         kind: 'cuju',
@@ -457,8 +492,7 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
 
   // ---- rivals ----------------------------------------------------------------------
   const between = (value, low, high) => value > low && value < high;
-  const ahead = {},
-    aim = {};
+  const aim = {};
   /** Fill `controls` for a kart the game drives. */
   function drive(kart, dt, controls) {
     const ai = kart.ai,
@@ -467,15 +501,16 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     const stationAt = (metres) => (kart.station + Math.round(metres / track.step) + track.count) % track.count;
 
     // How sharply the road turns just ahead, and the slowest corner within braking distance.
-    let near = 0,
-      brake = false;
-    const turn = kart.tuning.turnRate * (0.78 + 0.3 * skill);
+    let near = 0, maxSpeed2 = Infinity;
+    const turn = kart.tuning.turnRate * (0.64 + 0.22 * skill);
     for (let d = 3; d <= 75; d += track.step) {
       const k = track.curvature[stationAt(d)];
       if (d <= 26) near += k;
       const cornerSpeed = turn / Math.max(Math.abs(k), 1e-4);
-      if (speed * speed > cornerSpeed * cornerSpeed + 2 * 30 * d) brake = true;
+      maxSpeed2 = Math.min(maxSpeed2, cornerSpeed * cornerSpeed + 2 * 30 * d);
     }
+    // A small hysteresis band prevents rapid brake taps at the threshold.
+    const brake = (ai.braking = speed > Math.sqrt(maxSpeed2) + (ai.braking ? -1.3 : 0.5));
     near /= Math.floor(23 / track.step) + 1;
 
     // Where across the road to aim: a lane of its own on straights, the inside of corners.
@@ -508,27 +543,53 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
         const gap = track.delta(kart.s, coin.s);
         if (coin.timer <= 0 && gap > 3 && gap < 20 && Math.abs(coin.lateral - lateral) < 2.2) lateral = coin.lateral;
       }
-    // Go around mud, stone lions and rolling drums.
-    // The side to pass on is the side the kart is already on, so it does not change its mind half-way.
+    // Give slower traffic a lane when there is room to pass. Road hazards
+    // below have priority, so an overtake cannot aim directly at a lion.
+    let traffic, nearest = 15;
+    for (const other of race.karts) {
+      if (other === kart || other.finished !== kart.finished) continue;
+      const gap = track.delta(kart.s, other.s);
+      if (gap > -1 && gap < nearest && (gap < 4 || speed > other.speed + 0.4) && Math.abs(other.lateral - kart.lateral) < 4.5) {
+        nearest = gap;
+        traffic = other;
+      }
+    }
+    if (traffic) {
+      const side = sign(kart.lateral - traffic.lateral);
+      if ((lateral - traffic.lateral) * side < 3.4) lateral = traffic.lateral + side * 3.4;
+    }
+    // Keep the current passing side where possible. Constrain travel to
+    // the usable side when an obstacle is already close to the verge.
     const dodge = (gap, offset, room) => {
-      if (gap < -2 || gap > 38 || ai.nerve > 0.4 + skill * 0.75) return;
-      if (Math.abs(offset - lateral) < room || (gap < 16 && Math.abs(offset - kart.lateral) < room))
-        lateral = offset + (kart.lateral >= offset ? room + 0.5 : -room - 0.5);
+      if (gap < -2 || gap > 24 + speed * 0.55) return;
+      if (Math.abs(offset - lateral) >= room && Math.abs(offset - kart.lateral) >= room) return;
+      // Reversing away from a head-on hit can put us a few centimetres
+      // either side of the obstacle. Keep the chosen side through recovery.
+      const from = Math.abs(kart.lateral - offset) < 1.25 ? ai.target : kart.lateral;
+      const side = Math.abs(offset) + room > half ? -sign(offset) : sign(from - offset);
+      lateral = offset + side * room;
     };
-    for (const mud of track.mud) dodge(track.delta(kart.s, mud.s), mud.lateral, mud.radius + 0.9);
-    for (const lion of track.lions) dodge(track.delta(kart.s, lion.s), lion.lateral, lion.radius + 1.9);
-    for (const drum of race.drums) dodge(track.delta(kart.s, drum.s) * 1.5, drum.offset, drum.radius + 2.4);
+    if (ai.nerve < 0.35 + skill * 0.65) {
+      for (const mud of track.mud) dodge(track.delta(kart.s, mud.s), mud.lateral, mud.radius + 1.3);
+      for (const drum of race.drums) {
+        const gap = track.delta(kart.s, drum.s);
+        if (gap < -2 || gap > 40) continue;
+        const arrival = race.clock + Math.max(0, gap) / Math.max(15, speed);
+        dodge(gap, Math.sin(arrival * Math.PI / drum.period + drum.phase) * drum.reach, drum.radius + 2.3);
+      }
+    }
     // Go around firecrackers.
     for (const thing of race.things) {
       if (thing.kind !== 'firecracker') continue;
-      const at = track.locate(thing.x, thing.z, -1, ahead),
-        gap = track.delta(kart.s, at.s);
-      if (gap > 0 && gap < 30 && Math.abs(at.lateral - lateral) < 2.8 && random() < 0.5 + skill * 0.5)
-        lateral = at.lateral + (lateral >= at.lateral ? 3.2 : -3.2);
+      const gap = track.delta(kart.s, thing.s);
+      if (gap > 0 && gap < 30 && Math.abs(thing.lateral - lateral) < 2.8 && ai.nerve < 0.5 + skill * 0.5)
+        lateral = thing.lateral + (lateral >= thing.lateral ? 3.2 : -3.2);
     }
+    for (const lion of track.lions) dodge(track.delta(kart.s, lion.s), lion.lateral, lion.radius + 3);
     lateral = clamp(lateral, -half, half);
+    ai.target += clamp(lateral - ai.target, -16 * dt, 16 * dt);
 
-    const point = track.sample(kart.s + 9 + speed * 0.5, lateral, aim),
+    const point = track.sample(kart.s + 8 + speed * 0.44, ai.target, aim),
       wanted = Math.atan2(point.x - kart.x, point.z - kart.z),
       off = wrapAngle(wanted - kart.heading);
     // A larger heading is a turn to the left, and positive steering turns right.
@@ -537,8 +598,9 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     if (kart.inked > 0) controls.steer = clamp(controls.steer + Math.sin(race.clock * 6 + kart.index * 2) * 0.4, -1, 1);
     controls.throttle = brake ? 0 : 1;
     controls.brake = brake ? 1 : 0;
-    // Pointing the wrong way after a spin: back up and turn.
-    if (Math.abs(off) > 2 && speed < 6) {
+    // Back away from an obstruction using normal brake/reverse input.
+    if (ai.reverse > 0 || (Math.abs(off) > 2 && speed < 6)) {
+      ai.reverse = Math.max(0, ai.reverse - dt);
       controls.throttle = 0;
       controls.brake = 1;
       controls.steer = -controls.steer;
@@ -546,20 +608,25 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
 
     // Drift through long corners and let go on the way out.
     const here = track.curvature[kart.station];
+    ai.driftRest = Math.max(0, ai.driftRest - dt);
     if (kart.drifting) {
       ai.driftTime += dt;
-      const turning = Math.abs(near) > 1 / 75 && sign(near) === -kart.driftDir;
-      controls.drift = turning || ai.driftTime < 0.5;
+      const turning = Math.abs(near) > 1 / 80 && sign(near) === -kart.driftDir;
+      const wide = controls.steer * kart.driftDir < -0.32 || Math.abs(kart.lateral) > half;
+      controls.drift = !wide && (turning || (kart.driftLevel === 0 && ai.driftTime < 1.1));
+      if (controls.drift) controls.steer = driftWheel(controls.steer, kart.driftDir);
+      else ai.driftRest = 0.45;
     } else {
       ai.driftTime = 0;
       controls.drift =
         !brake &&
+        !ai.driftRest &&
         !kart.airborne &&
         speed > 18 &&
         Math.abs(near) > 1 / 48 &&
         Math.abs(here) > 1 / 90 &&
         sign(near) === sign(here) &&
-        Math.abs(controls.steer) > 0.25 &&
+        Math.abs(controls.steer) > 0.3 &&
         sign(controls.steer) === -sign(near) &&
         ai.nerve < skill;
     }
@@ -600,9 +667,14 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
 
   // ---- one kart, one step ----------------------------------------------------------
   const at = {};
+  let lastLion;
   function stepKart(kart, controls, dt) {
     const tuning = kart.tuning,
       racing = race.state === 'race';
+    if (trial && !racing) {
+      if (race.state === 'countdown') kart.rev = controls.throttle > 0.5 ? kart.rev + dt : 0;
+      return;
+    }
     const riding = kart.cloud > 0;
     for (const key of [
       'boost',
@@ -634,15 +706,21 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
       brake = free ? controls.brake : 0,
       steer = free ? controls.steer : 0;
     kart.throttle = racing ? controls.throttle : 0;
-    kart.steer += (steer - kart.steer) * Math.min(1, dt * 10);
     // Revving on the grid decides the start.
     if (race.state === 'countdown') kart.rev = controls.throttle > 0.5 ? kart.rev + dt : 0;
 
     // Using an item and starting a drift happen on the press, not while held.
-    if (free && controls.item && !kart.itemHeld) useItem(kart);
+    const itemPress = controls.itemPress ?? 0;
+    const driftPress = controls.driftPress ?? 0;
+    // A new touch ID also survives a display frame shorter than one tick.
+    if (!trial && free && ((controls.item && !kart.itemHeld) || (itemPress > 0 && itemPress !== kart.itemPress))) useItem(kart);
     kart.itemHeld = controls.item;
-    const driftPressed = free && controls.drift && !kart.driftHeld;
+    kart.itemPress = itemPress;
+    const driftPressed = free && ((controls.drift && !kart.driftHeld) || (driftPress > 0 && driftPress !== kart.driftPress));
     kart.driftHeld = controls.drift;
+    kart.driftPress = driftPress;
+    // Apply the release impulse before integrating longitudinal speed.
+    if (kart.drifting && (!controls.drift || !free || driftPressed)) endDrift(kart, free);
 
     // ---- speed along the heading ----
     let top = tuning.topSpeed * rules.speed * kart.pace;
@@ -657,10 +735,11 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     if (kart.boost > 0) top += DRIVE.boostBonus * kart.boostStrength;
     let speed = kart.speed;
     if (!kart.airborne) {
-      if (kart.boost > 0 && speed < top) speed = Math.min(top, speed + DRIVE.boostPush * dt);
+      // A boost lifts the speed ceiling but never defeats a brake command.
+      if (kart.boost > 0 && speed < top) speed = Math.min(top, speed + DRIVE.boostPush * (1 - brake) * dt);
       else if (throttle > 0 && speed < top)
         // Pick-up fades toward the top speed.
-        speed = Math.min(top, speed + tuning.acceleration * throttle * (1 - 0.55 * clamp(speed / top, 0, 1) ** 2) * dt);
+        speed = Math.min(top, speed + tuning.acceleration * throttle * (1 - brake) * (1 - 0.55 * clamp(speed / top, 0, 1) ** 2) * dt);
       if (brake > 0) {
         if (speed > 0.5) speed = Math.max(0, speed - DRIVE.braking * brake * dt);
         else if (throttle <= 0) speed = Math.max(-DRIVE.reverseSpeed, speed - tuning.acceleration * 0.7 * brake * dt);
@@ -698,11 +777,12 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
       emit('drift', { kart: kart.index });
     }
     if (kart.drifting) {
-      if (!controls.drift || !free) endDrift(kart, free);
-      else if (speed < 8) endDrift(kart, false);
+      if (speed < 8) endDrift(kart, false);
       else {
-        // Steering into the drift charges it faster.
-        kart.driftCharge += dt * tuning.driftCharge * (0.75 + 0.5 * Math.max(0, steer * kart.driftDir));
+        // Steering into the slide charges fastest; opening the arc can
+        // still hold a charge. A jump carries the level until landing.
+        if (!kart.airborne && !kart.grass && !kart.mud)
+          kart.driftCharge += dt * tuning.driftCharge * (0.85 + 0.4 * Math.max(0, steer * kart.driftDir));
         const level = DRIVE.driftLevels.filter((seconds) => kart.driftCharge >= seconds).length;
         if (level > kart.driftLevel) {
           kart.driftLevel = level;
@@ -712,21 +792,14 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     }
 
     // ---- turning ----
-    let yaw;
-    if (kart.drifting) yaw = kart.driftDir * (0.62 + 0.5 * steer * kart.driftDir) * tuning.turnRate * 1.08;
-    else {
-      // Steering needs some speed, but a kart held against a wall can still turn away from it.
-      const rolling = Math.max(clamp(Math.abs(speed) / 9, 0, 1), throttle > 0 || brake > 0 ? 0.4 : 0),
-        authority = rolling * (1 - 0.16 * clamp(Math.abs(speed) / tuning.topSpeed, 0, 1));
-      yaw = steer * tuning.turnRate * authority * (speed < -0.5 ? -1 : 1);
-    }
-    if (kart.airborne) yaw *= 0.45;
+    let yaw = steerKart(kart, track, controls, speed, free, dt);
     // On the somersault cloud the kart flies itself down the middle of the road.
     if (riding) {
       const point = track.sample(kart.s + 16, kart.lateral * 0.6, at);
       yaw = clamp(-wrapAngle(Math.atan2(point.x - kart.x, point.z - kart.z) - kart.heading) * 8, -4, 4);
       speed = Math.min(DRIVE.cloudSpeed, speed + 70 * dt);
     }
+    kart.yawRate = yaw;
     // World velocity before the turn, measured again along the new heading.
     let fx = Math.sin(kart.heading),
       fz = Math.cos(kart.heading);
@@ -738,10 +811,7 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     speed = vx * fx + vz * fz;
     let slip = vx * -fz + vz * fx;
     // Grip kills the sideways part; most of that speed carries into the new direction.
-    const before = Math.hypot(speed, slip),
-      grip =
-        (kart.airborne ? DRIVE.airGrip : kart.drifting ? DRIVE.driftGrip : DRIVE.grip) *
-        (kart.mud && !riding ? DRIVE.mudGrip : 1);
+    const before = Math.hypot(speed, slip), grip = tyreGrip(kart, riding);
     slip *= Math.exp(-grip * dt);
     const after = Math.hypot(speed, slip);
     if (after > 0.01 && !kart.airborne) {
@@ -789,8 +859,10 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     kart.grass = !at.bridge && Math.abs(at.lateral) > at.halfWidth + 0.7;
     kart.speed = speed;
     kart.slip = slip;
+    const prevX = kart.vx, prevZ = kart.vz;
     kart.vx = fx * speed - fz * slip;
     kart.vz = fz * speed + fx * slip;
+    suspension(kart, prevX, prevZ, fx, fz, dt);
 
     // ---- up and down ----
     if (kart.airborne) {
@@ -854,7 +926,13 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     const inMud = !kart.airborne && track.mud.some((mud) => Math.hypot(kart.x - mud.x, kart.z - mud.z) < mud.radius);
     if (inMud && !kart.mud && Math.abs(kart.speed) > 8) emit('mud', { kart: kart.index });
     kart.mud = inMud;
-    for (const lion of track.lions) bounceOff(kart, lion.x, lion.z, lion.radius, false);
+    const driving = kart.human && controls !== kart.controls && !kart.finished && !kart.airborne &&
+      throttle > 0 && !brake && kart.speed > 0;
+    let contact;
+    for (const lion of track.lions) {
+      if (bounceOff(kart, lion.x, lion.z, lion.radius, false, driving && lion === lastLion)) contact = lion;
+    }
+    if (kart.human) lastLion = contact;
     for (const drum of race.drums) if (bounceOff(kart, drum.x, drum.z, drum.radius, true) && !riding) hit(kart, 'spin');
 
     // ---- item boxes ----
@@ -868,6 +946,11 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     // ---- progress around the lap ----
     kart.total += clamp(track.delta(previous, kart.s), -25, 25);
     if (racing && !kart.finished) {
+      if (cleanExit(kart, at, previous, controls, track, bends)) {
+        emit('apex', { kart: kart.index });
+        boost(kart, 0.36, 0.4, 'apex');
+      }
+      stopwatch?.sample();
       const lap = Math.floor(kart.total / lapLength) + 1;
       if (lap > kart.lap) {
         if (kart.lap >= 1) {
@@ -879,6 +962,7 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
         if (lap > laps) {
           kart.finished = true;
           kart.finishTime = race.time;
+          if (trial) kart.bestLap = race.time;
           kart.lap = laps;
           kart.place = ++race.finishedCount;
           endDrift(kart, false);
@@ -889,10 +973,18 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
       const against = Math.cos(wrapAngle(kart.heading - at.heading)) < -0.3 && speed > 4;
       kart.wrongTime = against ? kart.wrongTime + dt : 0;
       kart.wrongWay = kart.wrongTime > 1;
-      // A rival that has stopped moving is put back on the road.
-      if (!kart.human || kart.finished) {
-        kart.stuck = Math.abs(speed) < 2.5 && kart.spin <= 0 ? kart.stuck + dt : 0;
-        if (kart.stuck > 2.2 || kart.wrongTime > 2.5) rescue(kart);
+      // Measure net progress so a rival rocking against a lion cannot
+      // reset its recovery timer just by going backwards and forwards.
+      if (!kart.human) {
+        const ai = kart.ai;
+        if (kart.total > ai.progress + 2 || kart.spin > 0) {
+          ai.progress = kart.total;
+          kart.stuck = 0;
+        } else {
+          if (kart.stuck < 0.65 && kart.stuck + dt >= 0.65 && Math.abs(speed) < 3) ai.reverse = 0.48;
+          kart.stuck += dt;
+        }
+        if (kart.stuck > 2.5 || kart.wrongTime > 2.5) rescue(kart);
       }
     }
   }
@@ -901,7 +993,7 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
    * Keep a kart out of a round obstacle at (x, z). Returns whether they touched.
    * A stone lion costs most of the kart's speed; a `soft` one (a drum) only shoves it aside.
    */
-  function bounceOff(kart, x, z, radius, soft) {
+  function bounceOff(kart, x, z, radius, soft, sliding = false) {
     const dx = kart.x - x,
       dz = kart.z - z,
       distance = Math.hypot(dx, dz),
@@ -913,6 +1005,13 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     kart.z += nz * (reach - distance);
     const into = -(kart.vx * nx + kart.vz * nz);
     if (into > 0) {
+      // The first impact has already taken its toll. Under steady throttle
+      // remove only the small inward velocity on subsequent contact ticks.
+      // Applying the impact loss at 120 Hz would erase all tangential motion.
+      if (sliding && into < 1.5) {
+        shove(kart, nx * into, nz * into);
+        return true;
+      }
       shove(kart, nx * into * 1.5, nz * into * 1.5);
       if (!soft) {
         kart.speed *= 0.6;
@@ -1010,8 +1109,9 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
   }
 
   function step(dt, humanControls) {
+    stopwatch?.check();
     if (race.state === 'countdown') {
-      race.countdown -= dt;
+      race.countdown = Math.max(0, Math.round(race.countdown * HZ) - 1) / HZ;
       const count = Math.ceil(race.countdown);
       if (count !== lastCount && count > 0) emit('count', { n: count });
       lastCount = count;
@@ -1029,11 +1129,13 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
           }
         }
       }
-    } else if (race.state === 'race') race.time += dt;
+    } else if (race.state === 'race') race.time = trial ? stopwatch.nextTime() : race.time + dt;
     race.clock += dt;
+    // Identical moving hazards at GO regardless of intro duration or seed.
+    const drumTime = trial ? DRIVE.countdown - race.countdown + race.time : race.clock;
     // Drums roll from one side of the road to the other and back.
     for (const drum of race.drums) {
-      const swing = (race.clock / drum.period) * Math.PI + drum.phase,
+      const swing = (drumTime / drum.period) * Math.PI + drum.phase,
         offset = Math.sin(swing) * drum.reach,
         at = track.sample(drum.s, offset, spot);
       drum.roll += (offset - drum.offset) / drum.radius;
@@ -1045,6 +1147,13 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     if (rocketWait > 0) rocketWait -= dt;
 
     const human = race.human;
+    if (trial) {
+      // An absent input sample cannot call the rival driver in a time trial.
+      stepKart(human, humanControls ?? human.controls, dt);
+      for (const coin of race.coins) if (coin.timer > 0) coin.timer -= dt;
+      if (human.finished) race.state = 'done';
+      return;
+    }
     for (const kart of race.karts) {
       // Rivals keep close to the player: quicker when behind, easing off when far ahead.
       if (!kart.human)
@@ -1084,11 +1193,20 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
     lastCount = 0;
   };
 
+  // Keep the fractional tick across display frames. Dividing each frame
+  // independently changes contacts, drift timing and the race's random
+  // sequence when the same session runs at 30 Hz instead of 60 Hz.
+  let pendingTicks = 0;
   /** Advance the race. `controls` drives the human kart; leave it out to let the game drive every kart. */
   race.update = (dt, controls) => {
-    // Small fixed-size steps keep the handling the same at any frame rate.
-    const steps = Math.max(1, Math.ceil(dt / (1 / 90)));
-    for (let i = 0; i < steps; i++) step(dt / steps, controls);
+    if (!(dt > 0) || !Number.isFinite(dt)) return;
+    pendingTicks += dt * HZ;
+    const steps = Math.floor(pendingTicks + 1e-9);
+    pendingTicks -= steps;
+    for (let i = 0; i < steps; i++) {
+      if (trial && race.state === 'done') break;
+      step(1 / HZ, controls);
+    }
   };
 
   /** Finishing order with times. Karts still out are placed by distance, with `time` undefined. */
@@ -1103,9 +1221,10 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1 }) {
       }));
 
   /** Hit a kart from outside the rules: for tests and for trying things in the browser console. */
-  race.hit = hit;
+  race.hit = trial ? () => false : hit;
   /** Hand a kart an item, likewise. */
   race.give = (kart, item) => {
+    if (trial) return;
     kart.item = item;
     kart.itemCount = ITEMS[item].count ?? 1;
   };

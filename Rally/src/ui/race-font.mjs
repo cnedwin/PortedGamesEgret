@@ -2,13 +2,15 @@
 // every changing HUD label uses native BitmapText geometry over the same page.
 import { createBitmapText, parseBitmapFont } from '@egret/engine/bitmapfont';
 import { ITEMS, TEXT } from '../data.mjs';
+import { TRIAL_TEXT } from './race-trial.mjs';
 
 const SOURCE_SIZE=64, LINE=88, BASE=68, PAD=5, ATLAS_WIDTH=1024;
 const FAMILY='900 '+SOURCE_SIZE+'px Arial, "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 export const glyphText=value=>String(value??'').replace(/\uFE0F/g,'');
 
 export function raceGlyphs() {
-  const values=['0123456789:/×!? —.-','◀▶▼★⤴','?'];
+  const values=['0123456789:/×!? —.+-','◀▶▼★⤴','?'];
+  for(const labels of Object.values(TRIAL_TEXT))values.push(...Object.values(labels));
   for(const t of Object.values(TEXT)) {
     values.push(t.lap,...t.place,t.go,t.finalLap,t.wrongWay,t.finish,t.kmh,t.coins,
       t.driftBuild,...t.driftTiers,t.driftRelease,...Object.values(t.popups).flat());

@@ -3,6 +3,7 @@
 // along the lap, offset from the centre line, road height) and the view
 // builds the road, walls and scenery from the same stations, so what is
 // drawn and what is driven on cannot drift apart.
+import { COURSES } from './course-routes.mjs';
 import { CatmullRomCurve3D } from '@egret/engine/world3d';
 
 /** Sizes in metres. Y is up; the circuit lies roughly in the XZ plane. */
@@ -132,8 +133,10 @@ function hills(x, z) {
  * `locate` (world point to track coordinates), `sample` (distance along the
  * lap to a world point) and `terrainHeight` (for the scenery).
  */
-export function createTrack() {
-  const curve = new CatmullRomCurve3D(POINTS, { closed: true, kind: 'centripetal' });
+export function createTrack(id = 'jiangnan') {
+  if (id !== 'qiantang' && id !== 'longjing') id = 'jiangnan';
+  const route = COURSES[id];
+  const curve = new CatmullRomCurve3D(route?.points ?? POINTS, { closed: true, kind: 'centripetal' });
   curve.arcLengthDivisions = 4000;
   const length = curve.getLength();
   const count = Math.round(length / TRACK.spacing);
@@ -185,7 +188,7 @@ export function createTrack() {
     limit[i] = halfWidth[i] + TRACK.shoulder * (1 - smooth(blend * 1.6)) + 0.4;
   }
 
-  const track = { length, count, step, px, py, pz, tx, tz, heading, curvature, halfWidth, limit, bridge, lakeDistance };
+  const track = { id, length, count, step, px, py, pz, tx, tz, heading, curvature, halfWidth, limit, bridge, lakeDistance };
 
   /**
    * Track coordinates of a world point. `hint` is the station found last time
@@ -219,6 +222,9 @@ export function createTrack() {
     // Project onto the segment before or after the nearest station.
     let i = best,
       along = (x - px[i]) * tx[i] + (z - pz[i]) * tz[i];
+    // A point exactly across from a station can dot to -1e-13 metres.
+    // Reprojecting it on the previous tangent shifts it metres in hairpins.
+    if (Math.abs(along) < 1e-8) along = 0;
     if (along < 0) {
       i = (i + count - 1) % count;
       along = Math.min(step, Math.max(0, (x - px[i]) * tx[i] + (z - pz[i]) * tz[i]));
@@ -275,44 +281,60 @@ export function createTrack() {
       beyond = Math.abs(at.lateral) - at.limit,
       basin = smooth((1.12 - lakeDistance(x, z)) / 0.3);
     // Level with the road out to the wall, then blend into the hills.
-    const land = at.y - 0.06 + (hills(x, z) - at.y) * smooth((beyond - 2) / 55);
+    let hill = hills(x, z);
+    if (id === 'longjing') {
+      // A single continuous ridge shared by the two switchbacks. Blend
+      // back to it before the nearest section of road changes sides.
+      const ridge = Math.exp(-(((x - 206) / 216) ** 2 + ((z + 65) / 139) ** 2));
+      hill = 12 + hill * 0.8 + ridge * 34;
+    }
+    const land = route
+      ? at.y - 0.19 + (hill - at.y) * smooth((beyond - 3) / (id === 'longjing' ? 36 : 55))
+      : at.y - 0.06 + (hill - at.y) * smooth((beyond - 2) / 55);
     // In the lake the bed drops away, also under the bridge.
     return land + (-6 - land) * basin;
   };
 
   // ---- features ---------------------------------------------------------------------
-  const place = (fraction, lateral) => {
-    const at = track.sample(fraction * length, lateral, {});
-    return { s: fraction * length, lateral, x: at.x, y: at.y, z: at.z, heading: at.heading };
+  // The original route uses fractions. New routes use metre marks.
+  const unit = route ? 1 : length;
+  const place = (mark, lateral) => {
+    const s = mark * unit;
+    const at = track.sample(s, lateral, {});
+    return { s, lateral, x: at.x, y: at.y, z: at.z, heading: at.heading };
   };
   /** Glowing strips that give a burst of speed. */
-  track.pads = BOOST_PADS.map(([fraction, lateral]) => ({ ...place(fraction, lateral), halfWidth: 2.4, halfLength: 4 }));
+  track.pads = (route?.pads ?? BOOST_PADS).map(([mark, lateral]) => ({
+    ...place(mark, lateral),
+    halfWidth: 2.4,
+    halfLength: 4,
+  }));
   /** Wooden ramps across the middle of the road. */
-  track.ramps = RAMPS.map((fraction) => ({ ...place(fraction, 0), halfWidth: 5.2, halfLength: 3.2 }));
+  track.ramps = (route?.ramps ?? RAMPS).map((mark) => ({ ...place(mark, 0), halfWidth: 5.2, halfLength: 3.2 }));
   /** Item boxes, in rows across the road. */
-  track.boxes = BOX_ROWS.flatMap((fraction) =>
+  track.boxes = (route?.boxes ?? BOX_ROWS).flatMap((mark) =>
     Array.from({ length: BOXES_PER_ROW }, (_, k) => {
-      const reach = track.locate(...xz(place(fraction, 0)), -1, {}).halfWidth - 2.2;
-      return place(fraction, -reach + (2 * reach * k) / (BOXES_PER_ROW - 1));
+      const reach = track.locate(...xz(place(mark, 0)), -1, {}).halfWidth - 2.2;
+      return place(mark, -reach + (2 * reach * k) / (BOXES_PER_ROW - 1));
     }),
   );
   /** Coins to collect; a full purse raises the top speed. */
-  track.coins = COIN_LINES.flatMap(([fraction, number, from, to]) =>
+  track.coins = (route?.coins ?? COIN_LINES).flatMap(([mark, number, from, to]) =>
     Array.from({ length: number }, (_, k) =>
-      place(fraction + (k * 4.2) / length, from + ((to - from) * k) / Math.max(1, number - 1)),
+      place(mark + (k * 4.2) / unit, from + ((to - from) * k) / Math.max(1, number - 1)),
     ),
   );
   /** Cloud gates: drive through the middle for a boost. */
-  track.gates = GATES.map(([fraction, lateral]) => ({ ...place(fraction, lateral), halfWidth: 2.7 }));
+  track.gates = (route?.gates ?? GATES).map(([mark, lateral]) => ({ ...place(mark, lateral), halfWidth: 2.7 }));
   /** Mud patches, stone lions and rolling drums. A drum's `reach` is how far it rolls either side of the centre line. */
-  track.mud = MUD.map(([fraction, lateral, radius]) => ({ ...place(fraction, lateral), radius }));
-  track.lions = LIONS.map(([fraction, lateral]) => ({ ...place(fraction, lateral), radius: 1.05 }));
-  track.drums = DRUMS.map(([fraction, period, phase]) => {
-    const at = place(fraction, 0);
+  track.mud = (route?.mud ?? MUD).map(([mark, lateral, radius]) => ({ ...place(mark, lateral), radius }));
+  track.lions = (route?.lions ?? LIONS).map(([mark, lateral]) => ({ ...place(mark, lateral), radius: 1.05 }));
+  track.drums = (route?.drums ?? DRUMS).map(([mark, period, phase]) => {
+    const at = place(mark, 0);
     return { ...at, period, phase, radius: 1.25, reach: track.locate(at.x, at.z, -1, {}).halfWidth - 1.6 };
   });
   /** Grid slot `index` (0 is pole): two staggered columns behind the start line. */
-  track.gridSlot = (index) => place(-(9 + index * 5.2) / length, index % 2 ? 3.2 : -3.2);
+  track.gridSlot = (index) => place(-(9 + index * 5.2) / unit, index % 2 ? 3.2 : -3.2);
 
   return track;
 }

@@ -220,8 +220,8 @@ export const ITEM_KEYS = Object.keys(ITEMS);
  * the player.
  */
 export const CLASSES = [
-  { id: 'stroll', name: { zh: '闲庭信步', en: 'Stroll' }, speed: 0.8, rivals: 0.9, skill: 0.55, catchUp: 0.08 },
-  { id: 'gallop', name: { zh: '策马奔腾', en: 'Gallop' }, speed: 0.92, rivals: 0.95, skill: 0.75, catchUp: 0.12 },
+  { id: 'stroll', name: { zh: '闲庭信步', en: 'Stroll' }, speed: 0.8, rivals: 0.81, skill: 0.55, catchUp: 0.08 },
+  { id: 'gallop', name: { zh: '策马奔腾', en: 'Gallop' }, speed: 0.92, rivals: 0.89, skill: 0.75, catchUp: 0.12 },
   { id: 'gale', name: { zh: '追风逐电', en: 'Gale' }, speed: 1, rivals: 1, skill: 0.95, catchUp: 0.15 },
 ];
 export const LAP_CHOICES = [1, 3, 5];
@@ -230,9 +230,9 @@ export const LAP_CHOICES = [1, 3, 5];
 export const TEXT = {
   zh: {
     title: '锦绣飞车',
-    subtitle: '山水环道',
-    tagline: '过石桥，闯祥云门。在弯道蓄能，出弯加速。',
-    engineCredit: '新白鹭引擎 · 3D 赛车演示',
+    subtitle: '江南烟雨',
+    tagline: '雨过长街，醒狮出发。',
+    engineCredit: '白鹭引擎 7  /  EGRET ENGINE',
     start: '开始',
     pressStart: '点击或按回车',
     choose: '选择车手',
@@ -269,13 +269,14 @@ export const TEXT = {
     qualities: { high: '高', medium: '中', low: '低' },
     language: 'English',
     help: 'W/↑ 油门　S/↓ 刹车　A D/← → 转向　空格 小跳与漂移　E 使用道具　C 回头看　Esc 暂停',
-    tip: '漂移时火花由蓝变橙再变紫，松开即可加速；倒数到“2”之后再踩油门可以弹射起步。捡铜钱提高极速，穿过祥云门加速，紧跟前车可借尾流；绕开泥潭、石狮和滚动的大鼓。',
+    tip: '向弯内转向，压过青金路标后回正，触发完美切弯。按住漂移蓄能，松开时喷射。',
     kmh: '公里/时',
     coins: '铜钱',
     driftBuild: '漂移蓄能',
     driftTiers: ['一档', '二档', '三档'],
     driftRelease: '松开漂移加速',
     popups: {
+      apex: '完美切弯！',
       start: '弹射起步！',
       turbo: ['小喷！', '大喷！', '极限喷射！'],
       trick: '腾空特技！',
@@ -289,9 +290,9 @@ export const TEXT = {
   },
   en: {
     title: 'Jinxiu Rally',
-    subtitle: 'Mountain and Water Circuit',
+    subtitle: 'Misty Jiangnan',
     tagline: 'Race across stone bridges and through cloud gates. Charge in the turns, boost out.',
-    engineCredit: 'A 3D racing demo built with Egret Rebuild',
+    engineCredit: 'EGRET ENGINE  7',
     start: 'Start',
     pressStart: 'Click or press Enter',
     choose: 'Choose your racer',
@@ -328,13 +329,14 @@ export const TEXT = {
     qualities: { high: 'High', medium: 'Medium', low: 'Low' },
     language: '中文',
     help: 'W/↑ accelerate   S/↓ brake   A D/← → steer   Space hop and drift   E use item   C look back   Esc pause',
-    tip: 'Drift sparks turn blue, orange, then purple: let go for a boost. Press the accelerator after the count reaches 2 for a rocket start. Coins raise your top speed, cloud gates give a boost and so does tucking in behind another kart; steer round mud, stone lions and rolling drums.',
+    tip: 'Steer inside the jade markers, then straighten for a perfect exit. Hold drift to charge, release to boost.',
     kmh: 'km/h',
     coins: 'Coins',
     driftBuild: 'Charging drift',
     driftTiers: ['Tier 1', 'Tier 2', 'Tier 3'],
     driftRelease: 'Release drift to boost',
     popups: {
+      apex: 'Perfect apex!',
       start: 'Rocket start!',
       turbo: ['Mini-turbo!', 'Super turbo!', 'Ultra turbo!'],
       trick: 'Air trick!',

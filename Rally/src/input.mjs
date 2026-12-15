@@ -1,7 +1,7 @@
 import { createGamepadInput } from '@egret/engine/input/gamepad';
 
-// The native UI owns each touch contact. Only held driving intentions are
-// merged here; physics, steering easing, auto-throttle and button indices are unchanged.
+// The native UI owns each contact. Send intent, including quick taps, to
+// the physics step so a slow display does not also change wheel response.
 const KEYS = {
   throttle: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'],
   left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
@@ -16,12 +16,15 @@ const PAD_COMMANDS = { 9: 'menu', 0: 'confirm', 1: 'back', 12: 'up', 13: 'down',
 const DRIVE_TOUCH = new Set(['left', 'right', 'drift', 'item', 'brake']);
 
 export function createInput({ browser = globalThis, page = globalThis.document, devices = globalThis.navigator } = {}) {
-  const down = new Set(), touches = new Set();
+  const down = new Set(), touches = new Set(), pending = new Set();
   const input = { onCommand: undefined, onClearTouch: undefined, touch: false };
-  let rumblePad, touchEnabled = false, keySteer = 0, stamp = 0;
-  const controls = { throttle: 0, brake: 0, steer: 0, drift: false, item: false, lookBack: false };
+  let rumblePad, touchEnabled = false, stamp = 0, pressId = 0;
+  const controls = {
+    throttle: 0, brake: 0, steer: 0, drift: false, item: false, lookBack: false,
+    itemPress: 0, driftPress: 0,
+  };
   const held = name => KEYS[name].some(code => down.has(code));
-  const touchHeld = name => touches.has(name);
+  const touchHeld = name => touches.has(name) || pending.has(name);
 
   // The engine supplies standard button edge detection for menus; raw analog values
   // below preserve the original driving curve and trigger behavior.
@@ -37,17 +40,23 @@ export function createInput({ browser = globalThis, page = globalThis.document, 
       ?.playEffect?.('dual-rumble', { duration: seconds * 1000, strongMagnitude: strength, weakMagnitude: strength * 0.6 })
       ?.catch?.(() => {});
   };
-  input.setTouchControl = (name, pressed) => {
+  input.setTouchControl = (name, pressed, detail) => {
     if (!DRIVE_TOUCH.has(name)) return;
     if (pressed && touchEnabled) {
       input.touch = true;
+      if (!touches.has(name)) pending.add(name);
       touches.add(name);
-    } else touches.delete(name);
+    } else {
+      touches.delete(name);
+      // Preserve a normal tap made entirely between render frames. A lost
+      // contact, canceled gesture or pause must never generate that pulse.
+      if (detail?.kind !== 'end') pending.delete(name);
+    }
   };
   function clearTouch() {
-    const steering = touchHeld('left') || touchHeld('right');
     touches.clear();
-    if (steering && !held('left') && !held('right')) keySteer = 0;
+    pending.clear();
+    controls.itemPress = controls.driftPress = 0;
     input.onClearTouch?.();
   }
   input.setTouchEnabled = enabled => {
@@ -60,6 +69,8 @@ export function createInput({ browser = globalThis, page = globalThis.document, 
     if (event.target?.tagName === 'INPUT') return;
     if (event.repeat) return;
     down.add(event.code);
+    if (touchEnabled && !touches.size && (held('throttle') || held('brake') || held('left') || held('right')))
+      input.touch = false;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
       // The native keyboard may already have consumed the command.
       // Keep its defaultPrevented state available to the menu dispatcher.
@@ -93,12 +104,9 @@ export function createInput({ browser = globalThis, page = globalThis.document, 
   };
 
   input.poll = dt => {
-    const wanted = (held('right') || touchHeld('right') ? 1 : 0) - (held('left') || touchHeld('left') ? 1 : 0);
-    keySteer += Math.max(-dt * 7, Math.min(dt * 7, wanted - keySteer));
-    if (wanted === 0 && Math.abs(keySteer) < 0.05) keySteer = 0;
-    controls.steer = keySteer;
+    controls.steer = Number(held('right') || touchHeld('right')) - Number(held('left') || touchHeld('left'));
     const touchBrake = touchHeld('brake');
-    controls.throttle = held('throttle') || (input.touch && !touchBrake) ? 1 : 0;
+    controls.throttle = held('throttle') ? 1 : 0;
     controls.brake = held('brake') || touchBrake ? 1 : 0;
     controls.drift = held('drift') || touchHeld('drift');
     controls.item = held('item') || touchHeld('item');
@@ -114,7 +122,14 @@ export function createInput({ browser = globalThis, page = globalThis.document, 
       controls.drift ||= button(5) > 0.5 || button(2) > 0.5;
       controls.item ||= button(4) > 0.5 || button(3) > 0.5;
       controls.lookBack ||= button(10) > 0.5 || button(11) > 0.5;
+      if (touchEnabled && !touches.size && (stick || button(0) || button(1) || button(6) || button(7))) input.touch = false;
     }
+    if (touchEnabled && input.touch && !controls.brake) controls.throttle = 1;
+    // On a long display frame a release and the next press may both
+    // arrive between polls. Distinguish a fresh tap from a continued hold.
+    if (pending.has('item')) controls.itemPress = ++pressId;
+    if (pending.has('drift')) controls.driftPress = ++pressId;
+    pending.clear();
     stamp += Math.max(dt, 0) * 1000;
     gamepad.sample(pad ? [{
       index: pad.index ?? 0, id: pad.id ?? '', mapping: pad.mapping ?? 'standard',

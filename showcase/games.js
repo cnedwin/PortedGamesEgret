@@ -273,28 +273,28 @@ export const GAMES = [
   {
     id: 'rally', folder: 'Rally', kind: '3d',
     scenes: [
-      { zh: "山水环道 · 牌楼下起跑", en: "Circuit · Starting under the gate" },
-      { zh: "红旗赛段 · 追赶前车", en: "Red-banner section · Chasing the kart ahead" },
-      { zh: "灯笼路段 · 加速冲刺", en: "Lantern section · Boosting through" },
+      { zh: "江南烟雨 · 醒狮冲出长街", en: "Misty Jiangnan · Racing down Lantern Street" },
+      { zh: "钱塘灯潮 · 月下穿灯门", en: "Tidal Lights · Through the moonlit gates" },
+      { zh: "龙井秋山 · 飞驰过茶田", en: "Tea Hills · Past the terraces" },
     ],
     zh: "锦绣飞车", en: "Jinxiu Rally",
     genre: { zh: "卡丁车竞速", en: "Kart racing" },
-    summary: { zh: "绕过牌楼、石桥和长城，用漂移、尾流和道具争抢第一。", en: "Drift past gates, bridges and the Great Wall, using items and slipstreams to race for first." },
+    summary: { zh: "开着醒狮赛车穿过江南雨巷、钱塘灯市和龙井茶山。贴弯反打，借尾流超车，或在计时赛里挑战自己的影车。", en: "Race a lion kart through misty streets, lantern gates and terraced tea fields. Slipstream rivals, nail the exit or chase your best lap." },
     features: [
       {
-        title: { zh: "赛道水面倒影", en: "Track water reflections" },
-        description: { zh: "湖面波浪来自引擎的水面网格，高画质下每三帧更新一次赛道倒影。", en: "The lake’s waves come from the engine’s water mesh, and on high quality its reflection of the track refreshes every third frame." },
-        source: 'src/scenery.mjs',
+        title: { zh: "雨后街景与动态雨丝", en: "Wet paving and local rain" },
+        description: { zh: "三条赛道各有一幅环景。切换赛道时按需载入远山天色，近处的雨丝用实例网格随车更新。", en: "Each circuit loads its own panorama on demand. A moving volume of instanced rain keeps the drizzle close to the camera." },
+        source: 'src/rain-pass.mjs',
       },
       {
-        title: { zh: "看台合批与实例化", en: "Merged and instanced grandstands" },
-        description: { zh: "看台观众合并成一个网格，旗帜、灯笼、花草和群山按实例逐个变换和着色。", en: "The crowd shares one merged mesh, and banners, lanterns, plants and mountains are instanced with their own transforms and colours." },
-        source: 'src/grandstand.mjs',
+        title: { zh: "弯心与出弯判定", en: "Racing the apex" },
+        description: { zh: "从赛道曲率找出弯心，结合车速、侧滑和行驶方向，判断车手是否贴住内线并顺利回正。", en: "Track curvature locates each apex. Speed, slip and heading tell whether the kart held the inside line and straightened out on exit." },
+        source: 'src/sim-apex.mjs',
       },
       {
-        title: { zh: "glTF 车手与赛道", en: "glTF racers and track" },
-        description: { zh: "车手、座驾、地标和道具是内嵌 PBR 贴图的 GLB，由白鹭载入后接进实时场景。", en: "Racers, karts, landmarks and props are GLBs with embedded PBR textures, loaded by Egret into the live scene." },
-        source: 'src/track-models.mjs',
+        title: { zh: "分段计时与影车", en: "Splits and ghost laps" },
+        description: { zh: "以物理时钟记录分段和车辆姿态。重跑时回放本机最佳圈，影车不碰撞也不抢拾取物。", en: "The simulation clock timestamps split times and kart poses. Your personal best returns as a ghost that cannot collide or take pickups." },
+        source: 'src/trial.mjs',
       },
       {
         title: { zh: "原生叠加界面与安全区", en: "Native overlay and safe areas" },
@@ -303,7 +303,7 @@ export const GAMES = [
       },
       {
         title: { zh: "多指操控与读屏", en: "Multi-touch driving and semantics" },
-        description: { zh: "方向、漂移和道具按键各占一个触点；菜单支持焦点导航，控件有给读屏用的名字。", en: "Steering, drift and items each keep their own contact, and menus support focus navigation with accessible names." },
+        description: { zh: "方向、漂移和道具按键各占一个触点。菜单支持焦点导航，控件有给读屏用的名字。", en: "Steering, drift and items each keep their own contact, and menus support focus navigation with accessible names." },
         source: 'src/ui/race-touch.mjs',
       },
     ],

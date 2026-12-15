@@ -1,3 +1,5 @@
+import { COURSES, courseById } from '../rally-courses.mjs';
+import {paintTitle,vignette} from './lettering.mjs';
 // Responsive native screens. The 3D scene stays mounted: the select preview is only a safe stage-space region.
 import { DisplayObjectContainer } from '@egret/engine';
 import { createUiLayerManager,createUiRoot,createUiScreenStack } from '@egret/engine/ui';
@@ -35,21 +37,30 @@ function framedPanel(k,box,{accent=true}={}){
 }
 function title(k,entry,screen,lang,changed,switchLanguage){
   const t=TEXT[lang],{settings,handlers}=entry.model,{width:w,height:h}=screen;
-  const wide=w>h*1.18,short=h<390,pad=short?14:22,gap=short?4:8;
-  const width=Math.min(w-20,wide?fit(w*.50,365,520):480);
-  const head=short?55:74,tag=short?36:46,credit=short?18:22;
-  const height=2*pad+24+head+tag+48+20+48+credit+6*gap;
-  const box=rect(wide?Math.max(10,w*.045):(w-width)/2,(h-height)/2,width,height);
-  framedPanel(k,box);
-  let y=box.y+pad,x=box.x+pad,inner=width-2*pad;
-  const row=(height)=>{const r=rect(x,y,inner,height);y+=height+gap;return r;};
-  block(k,t.subtitle,row(24),{size:16,color:T.coral,weight:800,family:FONT_SERIF});
-  block(k,t.title,row(head),{size:short?47:60,minSize:28,color:T.pale,weight:900,family:FONT_SERIF,role:'heading'});
-  block(k,t.tagline,row(tag),{size:17,weight:550,color:T.paper});
-  entry.primary=action(k,'start',t.start,row(48),handlers.onStart,true).id;entry.primaryAction=handlers.onStart;
-  block(k,t.pressStart,row(20),{size:13,color:T.muted});
-  settingsRow(k,t,settings,row(48),changed,switchLanguage);
-  block(k,t.engineCredit,row(credit),{size:12,color:T.muted});
+  const wide=w>h*1.18,zh=lang==='zh';
+  const width=Math.min(w*(wide?.406:.87),wide?496:418),x=wide?w*.057:(w-width)/2;
+  const logoH=width*120/418, buttonH=fit(h*.112,50,66);
+  const bylineH=fit(h*.042,20,26),trackH=fit(h*.071,25,43);
+  const gap=fit(h*.019,5,14),top=wide?Math.max(8,(h-logoH-bylineH-trackH-buttonH-48-6*gap)/2):h*.048;
+  vignette(k,rect(0,0,w,h),wide);
+  const silver=0xa3d9cb, header=rect(x,top,width,bylineH);
+  block(k,zh?'J I N X I U    /    R A L L Y':'JINXIU RALLY',header,
+    {size:zh?14:21,color:silver,weight:800,align:wide?'left':'center',wrap:false,role:'heading'});
+  const emblem=rect(x,top+bylineH+gap*.2,width,logoH);
+  paintTitle(k,emblem);
+  const lineY=top+bylineH+logoH+gap*1.3;
+  const rowY=wide?lineY:h-48-buttonH-trackH-gap*5;
+  const route=rect(x,rowY,width,trackH);
+  const course=courseById(settings.course),km=(handlers.length/1000).toFixed(2);
+  block(k,zh?course.zh.split('').join(' ')+'   /   '+km+' 公里':course.en.toUpperCase()+'    /    '+km+' KM',route,
+    {size:wide?19:17,color:T.pale,weight:800,align:wide?'left':'center',wrap:false});
+  const buttonY=rowY+trackH+(wide?2:1)*gap;
+  entry.primary=k.action({id:'start',text:zh?'开 始 比 赛':'START RACE',name:t.start,
+    rect:rect(x,buttonY,width,buttonH),onActivate:handlers.onStart,size:22,primary:true}).id;
+  entry.primaryAction=handlers.onStart;
+  settingsRow(k,t,settings,rect(x,buttonY+buttonH+gap,width,48),changed,switchLanguage);
+  if (wide && h>390) block(k,t.engineCredit,rect(x,h-39,width,22),{size:11,weight:600,color:silver});
+
 }
 function stat(k,label,value,box){
   const labelW=box.width*.55,gap=3,barW=(box.width-labelW-gap*5)/5;
@@ -72,24 +83,46 @@ function selection(k,entry,screen,lang,changed){
   const wide=w>=680&&w>h,short=h<390,pad=short?8:12,gap=short?3:6,margin=10;
   const panelW=wide?Math.min(660,Math.max(492,w*.62)):Math.min(650,w-2*margin);
   const cols=wide||panelW>=560?4:2,rows=Math.ceil(RACERS.length/cols),cardH=48;
-  const headH=short?26:32,cardsH=rows*cardH+(rows-1)*gap,detailH=short?42:panelW<560?68:60;
+  const headH=48,cardsH=rows*cardH+(rows-1)*gap,detailH=short?42:panelW<560?68:60;
   const separate=!wide&&panelW<560,optH=separate?2*48+gap:63;
   const panelH=2*pad+headH+cardsH+detailH+optH+48+4*gap;
   const panel=wide?rect(w-margin-panelW,(h-panelH)/2,panelW,panelH):rect((w-panelW)/2,h-margin-panelH,panelW,panelH);
   const previewSpace=wide?rect(margin,panel.y,Math.max(48,panel.x-margin-gap),panel.height):
     rect(panel.x,margin,panel.width,Math.max(70,panel.y-margin-gap));
-  const tipH=wide?Math.min(94,Math.max(60,previewSpace.height*.28)):fit(previewSpace.height*.32,45,78);
+  const tipH=wide && previewSpace.width>237?114:48;
   const preview=rect(previewSpace.x,previewSpace.y,previewSpace.width,Math.max(35,previewSpace.height-tipH-gap));
   const tipBox=rect(previewSpace.x,preview.y+preview.height+gap,previewSpace.width,tipH);
   entry.preview=preview;
   // A border marks the preview without drawing over its 3D model.
   k.panel(preview,{fill:T.ink,alpha:0,border:T.gold,radius:10});
-  k.panel(tipBox,{fill:T.ink,alpha:.9,border:T.border,radius:9});
-  block(k,t.tip,rect(tipBox.x+7,tipBox.y+4,tipBox.width-14,tipBox.height-8),{size:12,minSize:10,weight:500,color:T.muted});
+  const courseIndex=COURSES.indexOf(courseById(settings.course));
+  const full=tipBox.width>=265;
+  const rowCourse=rect(tipBox.x,tipBox.y,tipBox.width,48);
+  if(full){
+    k.choice({id:'course',name:lang==='zh'?'赛道':'Circuit',selected:courseIndex,
+      items:COURSES.map((route,i)=>({key:i,text:route[lang],rect:split(rowCourse,3,4)[i],size:14})),
+      onChange:i=>{settings.course=COURSES[Number(i)].id;changed();}});
+  }else{
+    action(k,'nextCourse',COURSES[courseIndex][lang]+'  ›',rowCourse,()=>{
+      settings.course=COURSES[(courseIndex+1)%COURSES.length].id;changed();
+    });
+  }
+  if(tipH>48){
+    const note=rect(tipBox.x,tipBox.y+52,tipBox.width,tipBox.height-52);
+    k.panel(note,{fill:T.ink,alpha:.94,border:T.border,radius:7});
+    const hint=settings.trial?(lang==='zh'?'单车计时，挑战三个赛段。用相同车手和级别再跑一圈，追赶自己的最佳影车。':'Three timed sectors. Race the same class and driver again to chase your best ghost.'):t.tip;
+    block(k,hint,rect(note.x+8,note.y+4,note.width-16,note.height-8),{size:13,minSize:10,weight:500,color:T.paper});
+  }
   framedPanel(k,panel,{accent:false});
   const inner=panel.width-2*pad,x=panel.x+pad;let y=panel.y+pad;
   const row=(height)=>{const r=rect(x,y,inner,height);y+=height+gap;return r;};
-  heading(k,t.choose,row(headH),short?25:30);
+  const header=row(headH),labelW=header.width*.42;
+  heading(k,t.choose,rect(header.x,header.y,labelW,headH),short?19:23);
+  const modes=lang==='zh'?['道具竞速','计时挑战']:['Item race','Time trial'];
+  const modesBox=rect(header.x+labelW,header.y,header.width-labelW,headH);
+  k.choice({id:'mode',name:lang==='zh'?'比赛模式':'Race mode',selected:settings.trial?1:0,
+    items:modes.map((name,i)=>({key:i,text:name,rect:split(modesBox,2,4)[i],size:15})),
+    onChange:index=>{settings.trial=Number(index)===1;changed();}});
   const cards=row(cardsH),cellW=(cards.width-(cols-1)*gap)/cols;
   const racerGroup=k.choice({id:'racers',name:t.choose,selected:settings.racer,
     items:RACERS.map((r,i)=>({key:i,text:r.name[lang],badge:r,size:13,
@@ -107,13 +140,18 @@ function selection(k,entry,screen,lang,changed){
     k.choice({id,name,selected:value,items:values.map((v,i)=>({key:String(i),text:names(v),rect:split(controls,values.length,3)[i],size:14})),
       onChange:index=>{set(Number(index));changed();}});
   }
+  function laps(box,label){
+    if (!settings.trial) {
+      choices('laps',t.laps,LAP_CHOICES,LAP_CHOICES.indexOf(settings.laps),String,box,i=>settings.laps=LAP_CHOICES[i],label);
+    } else block(k,lang==='zh'?'1 圈  /  3 赛段':'1 lap  /  3 sectors',box,{size:16,align:'center',weight:800,color:T.gold});
+  }
   if(separate){
     choices('class',t.klass,CLASSES,settings.klass,c=>c.name[lang],rect(optionsBox.x,optionsBox.y,optionsBox.width,48),i=>settings.klass=i,false);
-    choices('laps',t.laps,LAP_CHOICES,LAP_CHOICES.indexOf(settings.laps),String,rect(optionsBox.x,optionsBox.y+48+gap,optionsBox.width,48),i=>settings.laps=LAP_CHOICES[i],false);
+    laps(rect(optionsBox.x,optionsBox.y+48+gap,optionsBox.width,48),false);
   }else{
     const first=optionsBox.width*.61;
     choices('class',t.klass,CLASSES,settings.klass,c=>c.name[lang],rect(optionsBox.x,optionsBox.y,first-gap,63),i=>settings.klass=i);
-    choices('laps',t.laps,LAP_CHOICES,LAP_CHOICES.indexOf(settings.laps),String,rect(optionsBox.x+first,optionsBox.y,optionsBox.width-first,63),i=>settings.laps=LAP_CHOICES[i]);
+    laps(rect(optionsBox.x+first,optionsBox.y,optionsBox.width-first,63),true);
   }
   const [back,race]=split(row(48),2,6);
   action(k,'back',t.back,back,handlers.onBack);
@@ -126,14 +164,52 @@ function pause(k,entry,screen,lang,changed,switchLanguage){
   const x=box.x+pad,inner=width-2*pad;let y=box.y+pad;
   const row=height=>{const r=rect(x,y,inner,height);y+=height+gap;return r;};
   heading(k,t.paused,row(36),30);
-  entry.primary=action(k,'resume',t.resume,row(48),handlers.onResume,true).id;entry.primaryAction=handlers.onResume;
+  const [resume,assist]=split(row(48),2,6);
+  const label=lang==='zh'?'转向辅助':'Steering assist';
+  k.toggle({id:'steering',name:label,text:label+' · '+(settings.assist!==false?t.on:t.off),rect:assist,
+    checked:settings.assist!==false,onChange:enabled=>{settings.assist=enabled;changed();}});
+  entry.primary=action(k,'resume',t.resume,resume,handlers.onResume,true).id;entry.primaryAction=handlers.onResume;
   const [restart,quit]=split(row(48),2,6);
   action(k,'restart',t.restart,restart,handlers.onRestart);
   action(k,'quit',t.quit,quit,handlers.onQuit);
   settingsRow(k,t,settings,row(48),changed,switchLanguage);
-  block(k,t.help,row(54),{size:14,minSize:11,color:T.muted,weight:500});
+  const touchHelp=lang==='zh'?'自动油门 · 左手转向，右手按住漂移，出弯松开。点灯笼使用道具。':'Auto throttle. Steer with your left thumb. Hold drift, then release. Tap the lantern for an item.';
+  block(k,screen.touch?touchHelp:t.help,row(54),{size:14,minSize:11,color:T.muted,weight:500});
+}
+function trialResults(k,entry,screen,lang) {
+  const {game,handlers}=entry.model,data=game.trialData,t=TEXT[lang],zh=lang==='zh';
+  const width=Math.min(530,screen.width-20),h=Math.min(380,screen.height-16);
+  const box=centered(screen.width,screen.height,width,h);
+  framedPanel(k,box,{accent:false});
+  const x=box.x+16,w=box.width-32;
+  const title=data.record?(zh?'刷新个人纪录':'Personal best'):(zh?'计时挑战':'Time trial');
+  const label=courseById(game.track.id)[lang]+'  /  '+title;
+  heading(k,label,rect(x,box.y+10,w,32),23);
+  block(k,time(game.human.finishTime),rect(x,box.y+43,w,46),{size:39,weight:900,align:'center'});
+  const best=data.previousBest===null?(zh?'首次完赛':'First finish'):
+    (zh?'此前最佳  ':'Previous best  ')+time(data.previousBest);
+  const summary=best+'   /   '+(zh?'完美切弯  ':'Apexes  ')+data.apexCount+' / '+data.apexTotal;
+  block(k,summary,rect(x,box.y+91,w,24),{size:15,align:'center',color:T.muted});
+  const rh=(h-210)/3;
+  data.splits.forEach((seconds,index)=>{
+    const y=box.y+119+rh*index,prev=data.previousSplits[index];
+    const delta=prev===undefined?'—':((seconds>prev?'+':'')+(seconds-prev).toFixed(2)+' s');
+    k.panel(rect(x,y,w,rh-4),{fill:T.jade,border:T.jadeLight,radius:4});
+    for (const [i,value] of [(zh?'赛段 ':'Sector ')+(index+1),time(seconds),delta].entries())
+      block(k,value,rect(x+i*w/3,y,w/3,rh-4),{align:'center',size:16,weight:800,wrap:false,
+        color:i<2?T.paper:prev===undefined?T.muted:seconds>prev?T.coral:0x96f3d2});
+  });
+  const info=!data.valid?(zh?'本次成绩无效':'Invalid run'):data.record&&!data.saved?
+    (zh?'存储不可用，纪录未保存':'Storage unavailable. Record not saved.'):
+    (zh?'再来一局，挑战最佳影车':'Race your best ghost next time');
+  block(k,info,rect(x,box.y+h-88,w,22),{size:13,color:T.muted,align:'center'});
+  const [menu,again]=split(rect(x,box.y+h-61,w,48),2,7);
+  action(k,'menu',t.menu,menu,handlers.onQuit);
+  entry.primary=action(k,'again',t.again,again,handlers.onRestart,true).id;
+  entry.primaryAction=handlers.onRestart;
 }
 function results(k,entry,screen,lang){
+  if(entry.model.game.trial)return trialResults(k,entry,screen,lang);
   const t=TEXT[lang],{game,handlers}=entry.model,{width:w,height:h}=screen,pad=12,gap=5;
   const rows=game.results(),width=Math.min(680,w-20),rh=fit((h-2*pad-36-20-48-3*gap-20)/Math.max(8,rows.length),20,37);
   const height=2*pad+36+20+rh*rows.length+48+3*gap,box=centered(w,h,width,height);
@@ -219,7 +295,7 @@ export function createRallyMenus(host,{lang,onPreviewRect,onLanguage}={}){
   }
   async function render(entry,deferLayer=false){
     if(entry.closed)return;
-    const safe=host.metrics().safe,size={width:safe.width,height:safe.height},old=keyboard?.getSnapshot();
+    const safe=host.metrics().safe,size={width:safe.width,height:safe.height,touch:host.metrics().touch},old=keyboard?.getSnapshot();
     const ids=new Set(),version=++entry.version;
     const tree={kind:'leaf',id:'sheet',explicitWidth:size.width,explicitHeight:size.height,content:{
       revision:version,prepare(context){return {content:context.scope.use(new DisplayObjectContainer()),measuredHeight:size.height};},

@@ -105,9 +105,9 @@ Start at Xiaoxiami’s house, meet companions at the inn and preview the cost an
 
 ### 锦绣飞车 · Jinxiu Rally
 
-绕过牌楼、石桥和长城，用漂移、尾流和道具争抢第一。
+开着醒狮赛车穿过江南雨巷、钱塘灯市和龙井茶山。贴弯反打，借尾流超车，或在计时赛里挑战自己的影车。
 
-Drift past gates, bridges and the Great Wall, using items and slipstreams to race for first.
+Race a lion kart through misty streets, lantern gates and terraced tea fields. Slipstream rivals, nail the exit or chase your best lap.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Rally/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/rally) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/rally) · [游戏指南 / Guide](Rally/README.md)
 

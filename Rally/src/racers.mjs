@@ -7,7 +7,6 @@ import {
   Attribute3D,
   Mesh3D,
   Object3D,
-  createGlassMaterial3D,
   createLatheGeometry3D,
   createSphereGeometry3D,
   createStandardMaterial3D,
@@ -15,7 +14,7 @@ import {
   createUnlitMaterial3D,
 } from '@egret/engine/world3d';
 import { RACERS } from './data.mjs';
-import { BALL, BOX, CONE, CYLINDER, SPHERE, TORUS, build, canvasTexture, quads, shade } from './shapes.mjs';
+import { BALL, BOX, CONE, CYLINDER, SPHERE, TORUS, build, canvasTexture, paintTexture, quads, shade } from './shapes.mjs';
 import { addTrackModel } from './track-models.mjs';
 
 const DARK = 0x1c1c22,
@@ -111,13 +110,23 @@ function chassis(body, trim) {
  * Each racer's driver: `body` (torso and arms), `head`, and `extra`, the
  * ornament that marks out the kart.
  */
+const DRUM_BEAD=createTorusGeometry3D({radius:1,tube:.055,radialSegments:6,tubularSegments:32});
 const DRIVERS = {
   // A southern lion-dance head: red and gold, big eyes, a horn, fur trim and a white beard.
   lion: () => ({
     body: [
       ...torso(0xd8262c, GOLD, GOLD),
-      ...arms(0xf2c230, WHITE, RED),
-      ...[-0.2, 0, 0.2].map((x) => [SPHERE, [x, 0.98, 0.04], 0.05, GOLD]),
+      ...[-1,1].flatMap(side=>[
+        // Padded sleeves, woven cuffs, thumbs and a knotted red collar.
+        [SPHERE,[side*.353,1.055,-.058],[.157,.148,.285],0x9a2221,[.39,-side*.09,0]],
+        [SPHERE,[side*.36,.991,.18],[.129,.123,.19],0xd43721,[.06,-side*.34,0]],
+        [CYLINDER,[side*.318,.978,.279],[.124,.098,.124],0x134547,[1.53,0,side*.36]],
+        ...[0,1].map(n=>[CYLINDER,[side*(.333-n*.026),.978,.247+.066*n],[.129,.018,.129],0xf5b349,[1.53,0,side*.36]]),
+        [SPHERE,[side*.26,.978,.386],[.094,.113,.092],0xffe4b6],
+        [BALL,[side*.2,1.028,.37],[.042,.054,.051],0xfff1d4],
+        [SPHERE,[side*.157,1.188,-.043],[.25,.054,.064],0xffc761,[0,0,side*.52]],
+      ]),
+      ...[0,1,2].map(i=>[BALL,[0,.865+i*.093,.071],.034,0xd49b50]),
     ],
     head: [
       [SPHERE, [0, 1.6, -0.2], [0.56, 0.5, 0.52], RED],
@@ -143,7 +152,13 @@ const DRIVERS = {
       [CYLINDER, [0, 1.0, -0.86], [0.38, 0.03, 0.38], 0xf3e6c4, [HALF, 0, 0]],
       [CYLINDER, [0, 1.0, -1.3], [0.38, 0.03, 0.38], 0xf3e6c4, [HALF, 0, 0]],
       [TORUS, [0, 1.0, -0.9], [0.37, 0.37, 0.2], GOLD],
-      [TORUS, [0, 1.0, -1.26], [0.37, 0.37, 0.2], GOLD],
+      [CYLINDER,[0,1,-1.312],[.39,.042,.39],0xa62b1b,[HALF,0,0]],
+      [CYLINDER,[0,1,-1.335],[.302,.02,.302],0xf6dfb2,[HALF,0,0]],
+      [DRUM_BEAD,[0,1,-1.345],[.288,.288,.16],0xc8842f],
+      ...Array.from({length:14},(_,i)=>[SPHERE,[Math.sin(i*Math.PI/7)*.347,1+Math.cos(i*Math.PI/7)*.347,-1.334],.023,0xf5be69]),
+      // Embossed dancing-lion paw on the drum skin.
+      [SPHERE,[0,.94,-1.35],[.128,.1,.018],0xb42412],
+      ...[-1,0,1].map(i=>[SPHERE,[i*.119,1.12-.045*i*i,-1.35],[.046,.066,.02],0xb42412,[0,0,-i*.36]]),
       [CYLINDER, [0.44, 1.38, -1.08], [0.03, 0.6, 0.03], 0x8a5a2b, [0.3, 0, -0.3]],
       [SPHERE, [0.53, 1.66, -1.0], 0.07, RED],
       [CYLINDER, [-0.44, 1.38, -1.08], [0.03, 0.6, 0.03], 0x8a5a2b, [0.3, 0, 0.3]],
@@ -438,18 +453,23 @@ function wheelShape(radius, width) {
       [radius * 0.86, w],
       [radius * 0.56, w],
     ];
-  const tyre = createLatheGeometry3D(profile, { segments: 20 });
+  const tyre = createLatheGeometry3D(profile, { segments: 28 });
   const parts = [
-    [tyre, [0, 0, 0], [1, 1, 1], 0x17171b, [0, 0, HALF]],
-    [CYLINDER, [0, 0, 0], [radius * 0.58, width * 0.7, radius * 0.58], GOLD, [0, 0, HALF]],
-    [CYLINDER, [0, 0, 0], [radius * 0.24, width * 1.04, radius * 0.24], RED, [0, 0, HALF]],
+    [tyre, [0, 0, 0], [1, 1, 1], 0x323238, [0, 0, HALF]],
+    [CYLINDER,[0,0,0],[radius*.588,width*.85,radius*.588],0x44271d,[0,0,HALF]],
+    [CYLINDER,[0,0,0],[radius*.245,width*1.035,radius*.245],0xb22c1a,[0,0,HALF]],
+    [CYLINDER,[0,0,0],[radius*.118,width*1.075,radius*.118],0xfaaf4a,[0,0,HALF]],
   ];
-  for (let k = 0; k < 5; k++)
-    parts.push([BOX, [0, 0, 0], [width * 0.86, radius * 1.08, radius * 0.16], 0xd9a520, [(k * Math.PI) / 5, 0, 0]]);
-  // Tread blocks, so the spin shows.
-  for (let k = 0; k < 10; k++) {
-    const a = (k / 10) * Math.PI * 2;
-    parts.push([BOX, [0, Math.cos(a) * radius, Math.sin(a) * radius], [width * 0.9, 0.03, radius * 0.24], 0x2a2a30, [a, 0, 0]]);
+  for (const side of [-1,1]) parts.push([DRUM_BEAD,[side*w*.97,0,0],[radius*.54,radius*.54,radius*.54],0xe6ad58,[0,HALF,0]]);
+  for(let k=0;k<6;k++) {
+    const a = k*Math.PI/3;
+    parts.push([BOX,[0,Math.cos(a)*radius*.375,Math.sin(a)*radius*.375],
+      [width*.965,radius*.34,radius*.105],0xe7a649,[a+.14,0,0]]);
+  }
+  for(let k=0;k<24;k++) {
+    const a=k*Math.PI/12;
+    parts.push([BOX,[0,Math.cos(a)*radius*.984,Math.sin(a)*radius*.984],
+      [width*.66,.016,radius*.124],0x24262c,[a,0,0]]);
   }
   return build(parts);
 }
@@ -471,7 +491,7 @@ const darkMaterial = createStandardMaterial3D({ color: 0xffffff, vertexColors: t
 const clothMaterial = createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.62 });
 clothMaterial.sheen = 0.5;
 clothMaterial.sheenRoughness = 0.5;
-const wheelMaterial = createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.5, metallic: 0.35 });
+const wheelMaterial = createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.74, metallic: 0.13 });
 const lampMaterial = createUnlitMaterial3D({ color: [2.6, 2.3, 1.7] });
 const LAMPS = build([
   [BALL, [0.3, 0.47, 1.56], [0.09, 0.09, 0.05], WHITE],
@@ -504,7 +524,21 @@ const BADGES = quads([
     [0, 0.17, 0],
   ],
 ]);
-const DOME = createSphereGeometry3D({ radius: 1, widthSegments: 24, heightSegments: 14 });
+const DOME = createSphereGeometry3D({ radius: 1, widthSegments: 32, heightSegments: 24 });
+// Raised brass bands and a repeating cloud pattern on the bell. This uses
+// the transparent textured pass already used by the boost strips. There is
+// no first-use scene copy for glass refraction in the middle of a race.
+const goldBell = createUnlitMaterial3D({
+  color:[1.55,1.23,.57],alphaMode:'blend',depthWrite:false,side:'double',
+  map:paintTexture(256,128,(x,y)=>{
+    const a=x*Math.PI/16;
+    const band=Math.min(...[28,31,84,87,101].map(edge=>Math.abs(y-edge)));
+    const crest=Math.abs(y-92-4*Math.cos(a));
+    const glint=Math.max(0,Math.cos(a/2))**10;
+    const alpha=band<1?162:crest<1.1?146:18+glint*26+Math.max(0,24-y)*1.4;
+    return [255,224,137,alpha];
+  },{wrapS:'repeat',wrapT:'clamp'}),
+});
 const JADE_RING = createTorusGeometry3D({ radius: 1, tube: 0.06, radialSegments: 8, tubularSegments: 40 });
 // Neutral vertex color lets the charm use the opaque programs already drawn by the karts.
 JADE_RING.setAttribute('color', new Attribute3D(new Float32Array(JADE_RING.vertexCount * 3).fill(1), 3));
@@ -588,36 +622,36 @@ export function createKartModel(racerIndex, trackModels = {}) {
   };
   const importedKart = addTrackModel(lean, trackModels[racer.id + '-kart'], shapes.paint.boundingBox, { stretch: true });
   const driverArt = trackModels[racer.id + '-driver'];
+  const torsoPivot = new Object3D();
+  if (driverArt) lean.addChild(torsoPivot);
   const importedDriver = driverArt && addTrackModel(
-    lean, driverArt, (shapes.driverBounds ??= build([...shapes.driver.body, ...shapes.driver.head]).boundingBox),
+    torsoPivot, driverArt, (shapes.driverBounds ??= build([...shapes.driver.body, ...shapes.driver.head]).boundingBox),
   );
-  const shell = [
-    importedKart ?? layer(shapes.paint, paintMaterial),
-    layer(shapes.metal, metalMaterial),
-    layer(shapes.dark, darkMaterial),
-    importedDriver ?? layer(shapes.body, clothMaterial),
-  ];
-  if (importedDriver && shapes.driver.extra.length) shell.push(layer((shapes.ornaments ??= build(shapes.driver.extra)), clothMaterial));
-  shell.push(layer(BADGES, shapes.badge, lean, false), layer(LAMPS, lampMaterial, lean, false));
+  if (!importedKart) layer(shapes.paint, paintMaterial);
+  layer(shapes.metal, metalMaterial);
+  layer(shapes.dark, darkMaterial);
+  if (!importedDriver) layer(shapes.body, clothMaterial);
+  if (importedDriver && shapes.driver.extra.length) layer((shapes.ornaments ??= build(shapes.driver.extra)), clothMaterial);
+  layer(BADGES, shapes.badge, lean, false);
+  layer(LAMPS, lampMaterial, lean, false);
   // Tail lamps brighten under braking, so each kart has its own.
   const tail = layer(TAIL_LAMPS, createUnlitMaterial3D({ color: [0.9, 0.05, 0.03] }), lean, false);
-  shell.push(tail);
+
   neck.setPosition(NECK[0], NECK[1], NECK[2]);
   lean.addChild(neck);
   if (!importedDriver) {
     const importedHead = addTrackModel(neck, trackModels[racer.id + '-head'], shapes.head.boundingBox);
-    shell.push(importedHead ?? layer(shapes.head, clothMaterial, neck));
+    if (!importedHead) layer(shapes.head, clothMaterial, neck);
   }
   const wheels = WHEEL_PLACES.map(([x, y, z], index) => {
-    const wheel = layer(index < 2 ? FRONT_WHEEL : REAR_WHEEL, wheelMaterial);
+    const wheel = layer(index < 2 ? FRONT_WHEEL : REAR_WHEEL, wheelMaterial, node);
     wheel.setPosition(x, y, z);
     return wheel;
   });
 
   // The golden bell: a see-through dome shown while the item is active.
-  const dome = new Mesh3D(DOME, createGlassMaterial3D({ color: 0xffd76a, roughness: 0.1, opacity: 0.4 }));
-  dome.material.setEmissive([1, 0.75, 0.2]);
-  dome.material.emissiveIntensity = 0.6;
+  const dome = new Mesh3D(DOME,goldBell);
+  dome.receiveShadow=false;
   dome.castShadow = false;
   dome.visible = false;
   dome.setPosition(0, 1.1, -0.1);
@@ -686,17 +720,20 @@ export function createKartModel(racerIndex, trackModels = {}) {
     // Landing squashes the kart on its springs; a boost stretches it.
     if (wasAirborne && !kart.airborne) squashSpeed -= 5.5;
     wasAirborne = kart.airborne;
-    squashSpeed += (-squash * 190 - squashSpeed * 13) * dt;
-    squash = Math.max(-0.4, Math.min(0.3, squash + squashSpeed * dt));
+    for(let left=dt;left>0;left-=1/60){
+      const h=Math.min(left,1/60);
+      squashSpeed += (-squash*190 - squashSpeed*13)*h;
+      squash = Math.max(-.36,Math.min(.27,squash+squashSpeed*h));
+    }
     const stretch = kart.boost > 0 ? 0.07 : 0;
     lean.setScale(1 - squash * 0.4 - stretch * 0.4, 1 + squash, 1 - squash * 0.3 + stretch);
 
     // Lean out of corners, nose up under boost, and follow the slope.
-    const roll = kart.steer * Math.min(1, Math.abs(kart.speed) / 25) * 0.12 + (kart.drifting ? kart.driftDir * 0.16 : 0);
+    const roll = (kart.roll ?? kart.steer) * 0.098 + (kart.drifting ? kart.driftDir * 0.076 : 0);
     model.roll += (roll - model.roll) * ease;
     const tip =
       -Math.atan(kart.slope) -
-      (kart.boost > 0 ? 0.1 : 0) +
+      (kart.boost > 0 ? 0.04 : 0) - (kart.pitch ?? 0) * .04 +
       (kart.airborne ? -Math.max(-0.35, Math.min(0.35, kart.vy * 0.02)) : 0);
     model.tip += (tip - model.tip) * ease;
     lean.setRotation(model.tip + flip, 0, model.roll);
@@ -719,6 +756,10 @@ export function createKartModel(racerIndex, trackModels = {}) {
     neck.setRotation(nod + cheer * -1.5, look + dizzy, dizzy * 0.5 - model.roll * 0.6);
     neck.setPosition(NECK[0], NECK[1] + cheer, NECK[2]);
 
+    if (importedDriver) {
+      torsoPivot.setRotation(nod * .27 - cheer*.49, look*.36 + dizzy*.23, -model.roll*.5);
+      torsoPivot.setPosition(0,cheer,0);
+    }
     spin += kart.speed * dt;
     wheels.forEach((wheel, index) => wheel.setRotation(spin / (index < 2 ? 0.31 : 0.39), index < 2 ? -kart.steer * 0.42 : 0, 0));
     tail.material.setColor(
@@ -736,12 +777,21 @@ export function createKartModel(racerIndex, trackModels = {}) {
       cloud.setPosition(0, -0.35 - model.lift * 0.25, 0);
       cloud.setScale(0.9 + Math.sin(time * 9) * 0.04);
     }
-    // Blink while nothing can hit it after a knock.
-    const shown = !(kart.safe > 0 && kart.spin <= 0 && kart.bell <= 0 && kart.cloud <= 0 && Math.floor(time * 14) % 2 === 0);
-    for (const mesh of shell) mesh.visible = shown;
+    // Signal immunity without blinking the driver and body out of existence.
+    if (kart.safe>0 && kart.spin<=0 && kart.bell<=0 && kart.cloud<=0)
+      tail.material.setColor([.1,1.56+.55*Math.cos(time*9),1.44]);
+
   };
 
+  model.idle = time => {
+    const breath = Math.sin(time*2.6);
+    lean.setPosition(0, .007*breath, 0);
+    const driver = importedDriver ? torsoPivot : neck;
+    driver.setRotation(.018*breath, Math.sin(time*.83)*.052, Math.cos(time*1.32)*.014);
+    for (let i=0; i<2; i++) wheels[i].setRotation(0,.14,0);
+  };
   model.still = (x, y, z, heading) => {
+    model.heading=heading;
     node.setPosition(x, y, z);
     node.setRotation(0, heading, 0);
     node.setScale(1);
@@ -750,7 +800,6 @@ export function createKartModel(racerIndex, trackModels = {}) {
     neck.setRotation(0, 0, 0);
     dome.visible = cloud.visible = false;
     for (const ring of jade) ring.visible = false;
-    for (const mesh of shell) mesh.visible = true;
   };
 
   return model;
