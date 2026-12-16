@@ -58,8 +58,8 @@ export default {
       kind: 'body',
       title: { zh: '尸身', en: 'The body' },
       text: {
-        zh: '死者[[gesan]]，刻工，年四十二，从灰里扒出来，停在门板上。\n老秦撬开口齿看：口鼻里干干净净，没有一点[[soot]]。\n心口有一处刃伤，窄长，两头尖小，皮肉卷凸，四周血荫。左手掌心一道[[palmcut]]，是空手挡刀留下的。\n老秦说：“是[[fire|活活烧死]]，还是[[stabbed]]，看口鼻里有没有烟灰。”',
-        en: 'The dead man is [[gesan]], engraver, forty-two, dug out of the ashes and laid on a door.\nOld Qin prises the jaw open: the mouth and nose are clean, without a trace of [[soot]].\nOver the heart is a stab wound, long and narrow and pointed at both ends, the lips of it turned out and bruised all round. Across the left palm is a [[palmcut]], the kind a bare hand takes fending off a blade.\nOld Qin says: "[[fire|Burned alive]], or [[stabbed]]? The mouth and nose will tell, by whether there is soot in them."'
+        zh: '死者[[gesan]]，刻工，年四十二，从灰里扒出来，停在门板上。\n老秦撬开口齿看：口鼻里干干净净，没有一点[[soot]]。\n心口有一处刃伤，窄长，两头尖小，皮肉卷凸，四周血荫。左手的[[palmcut]]，是挡刀时留下的。\n老秦说：“是[[fire|活活烧死]]，还是[[stabbed]]，看口鼻里有没有烟灰。”',
+        en: 'The dead man is [[gesan]], engraver, forty-two, dug out of the ashes and laid on a door.\nOld Qin prises the jaw open: the mouth and nose are clean, without a trace of [[soot]].\nOver the heart is a stab wound, long and narrow and pointed at both ends, the lips of it turned out and bruised all round. The [[palmcut|cut on his left palm]] is the kind left by fending off a blade.\nOld Qin says: "[[fire|Burned alive]], or [[stabbed]]? The mouth and nose will tell, by whether there is soot in them."'
       },
       marks: [
         { side: 'front', x: 0.5, y: 0.105, zh: '口鼻无烟灰', en: 'No soot in mouth or nose' },
@@ -127,8 +127,8 @@ export default {
       kind: 'person',
       title: { zh: '胖子', en: 'The stout man' },
       text: {
-        zh: '胖胖的中年人，穿褐色绸袍，坐着自家的小轿来的。他说：“我来取订好的纸版，哪知道……”\n他右手虎口有一道新的[[handcut]]，用帕子裹着。',
-        en: 'A stout man in a brown silk robe, come in his own little sedan chair. "I came to collect some printing blocks I had ordered," he says, "and found this…"\nThere is a fresh [[handcut]] across the web of his right hand, wrapped in a handkerchief.'
+        zh: '胖胖的中年人，穿褐色绸袍，坐着自家的小轿来的。他说：“我来取订好的纸版，哪知道……”\n他右手用帕子裹着，[[handcut|虎口有一道新刀伤]]。',
+        en: 'A stout man in a brown silk robe, come in his own little sedan chair. "I came to collect some printing blocks I had ordered," he says, "and found this…"\nA handkerchief covers a [[handcut|fresh cut]] between his right thumb and forefinger.'
       }
     },
     laoguo: {

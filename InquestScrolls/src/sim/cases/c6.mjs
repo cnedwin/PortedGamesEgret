@@ -15,32 +15,32 @@ export default {
   intro: {
     zh: [
       '县尉韦衡死在自己的书房里，吊在梁上。押司冯禄三更来送公文，第一个发现。书案上摊着一份认罪书。',
-      '五份格目，五个死人，都是这个人签的押。如今他也死了。'
+      '前四案的格目上，都有他的签押。赵勇案里裹着会子的那一张，却一个字也没填。'
     ],
     en: [
       'Wei Heng, the sheriff, is dead in his own study, hanging from the beam. Feng Lu, the clerk, came with papers in the third watch and found him. On the desk lies a confession.',
-      'Five forms, five dead, every one of them signed by this man. Now he is dead too.'
+      'He signed the forms in the first four cases. The one wrapped around the notes in Zhao Yong’s case was left blank.'
     ]
   },
   outro: {
     zh: [
-      '冯禄进书房时，韦衡已经死了。他把那半封真遗书丢进火盆，照着自己代填格目的笔路，写了一份认罪书，好让所有罪名都落在一个死人身上。',
-      '他没想到，一个人的砚台干了，是写不出一份墨迹未干的信的。'
+      '冯禄进书房时，韦衡已经死了。他把遗书丢进火盆，另写了一份认罪书，好让所有罪名都落在一个死人身上。',
+      '他记得写下每一条罪名，却忘了看一眼县尉那方干透的砚台。'
     ],
     en: [
-      'When Feng Lu came into the study, Wei Heng was already dead. He threw the half of the real letter into the brazier and wrote a confession in the same hand he used for the forms, so that every crime would fall on a dead man.',
-      'He did not think that a man whose inkstone is dry cannot write a letter whose ink is wet.'
+      'When Feng Lu came into the study, Wei Heng was already dead. He threw the real letter into the brazier and wrote a confession to lay the blame on a dead man.',
+      'He remembered every charge. He forgot to look at the sheriff’s dry inkstone.'
     ]
   },
   ending: {
     zh: [
       '沈砚连夜带弓手围了广裕质库，在后堂夹壁里起出会子铜版两块、楮纸三百张、未用的假会子一千二百贯。陆承恩、冯禄下狱，依律论罪。',
-      '六份覆检格目，连同韦衡那半封残信的抄本，一并呈送朝省。格目末尾，沈砚添了一行：初检不实，致冤者五。',
+      '六案的格目，连同韦衡那半封残信的抄本，一并呈送朝省。末尾，沈砚添了一行：“前四案初检不实。弓手赵勇为查此事，亦遭灭口。”',
       '洗冤笔录，至此合卷。'
     ],
     en: [
       'That night Shen Yan surrounds the Guangyu pawnshop with constables. From behind a false wall in the back hall they bring out two copper note plates, three hundred sheets of mulberry paper and twelve hundred strings in forged notes never spent. Lu Cheng\'en and Feng Lu go to prison, to be judged by the law.',
-      'The six second-inquest forms, with a copy of Wei Heng\'s half-burned letter, go up to the court. At the foot of the forms Shen Yan adds one line: The first inquests were false, and five were wronged by them.',
+      'The reports on all six cases go to court with a copy of Wei Heng’s half-burned letter. At the foot of the last page Shen Yan adds a line. "The first four inquests were false. Constable Zhao Yong was killed for looking into them."',
       'The Inquest Scrolls are rolled up.'
     ]
   },
@@ -155,16 +155,16 @@ export default {
       kind: 'object',
       title: { zh: '书架', en: 'The shelf' },
       text: {
-        zh: '书架上一摞[[forms]]，五起案子的格目都在。字迹一模一样，都是押司的手笔；押字却是县尉的飞鹤。',
-        en: 'On the shelf is a stack of [[forms]], all five cases. The writing is the same throughout, the clerk\'s hand; the signature mark is the sheriff\'s flying crane.'
+        zh: '书架上一摞[[forms]]，前四案各一份。四份都是押司的手笔，末尾都押着县尉的飞鹤。',
+        en: 'On the shelf are [[forms]] from the first four cases. All four are in the clerk’s hand. Each bears the sheriff’s flying crane.'
       }
     },
     gatelog: {
       kind: 'doc',
       title: { zh: '门簿', en: 'The gate book' },
       text: {
-        zh: '县尉司门簿，门子[[liuzhong]]记：\n二更：县尉[[weiheng]]自渡口回，靴上有泥，入书房，闩门。\n三更：押司[[fenglu]]提灯笼入，称送公文。门闩着，押司在窗外喊人。\n三更二点：门子撞门。押司先入。门子去请夫人[[weifuren]]。\n本夜再无外人出入。',
-        en: 'Gate book of the sheriff\'s office, kept by the gatekeeper, [[liuzhong]]:\nSecond watch: the sheriff, [[weiheng]], back from the ferry, mud on his boots; into the study; bars the door.\nThird watch: the clerk, [[fenglu]], comes in with a lantern, saying he brings papers. The door is barred; the clerk calls for help at the window.\nThird watch, second mark: the gatekeeper breaks the door. The clerk goes in first. The gatekeeper fetches the lady, [[weifuren]].\nNo one else came in or out that night.'
+        zh: '县尉司门簿，门子[[liuzhong]]记：\n二更：县尉[[weiheng]]自渡口回，靴上有泥，入书房，闩门。\n三更：押司[[fenglu]]提灯笼入，称送公文。门闩着，押司在窗外喊人。\n三更二点：门子撞门。押司先入。门子去请[[weifuren]]。\n本夜再无外人出入。',
+        en: 'Gate book of the sheriff\'s office, kept by the gatekeeper, [[liuzhong]]:\nSecond watch: the sheriff, [[weiheng]], back from the ferry, mud on his boots; into the study; bars the door.\nThird watch: the clerk, [[fenglu]], comes in with a lantern, saying he brings papers. The door is barred; the clerk calls for help at the window.\nThird watch, second mark: the gatekeeper breaks the door. The clerk goes in first. The gatekeeper fetches [[weifuren]].\nNo one else came in or out that night.'
       }
     },
     fenglu: {

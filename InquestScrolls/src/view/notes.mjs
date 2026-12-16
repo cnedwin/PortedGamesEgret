@@ -53,7 +53,7 @@ export function openNotes(layer, app) {
   const panel = kit.panel(root, X, Y, W, H);
   hitBox(panel, 0, 0, W, H);
   game.onTap(panel, () => {});
-  const titleWidth = W - 2 * edge - (boardMode ? 168 : 330);
+  const titleWidth = W - 2 * edge - (boardMode ? 168 : 330) - (app.onArchive ? 132 : 0);
   const heading = app.say('notes') + ' · ' + app.case.title[lang];
   const headingSize = fitSize(type, heading, touch ? 38 : 34, titleWidth, true);
   if (touch && headingSize < 25) {
@@ -68,6 +68,9 @@ export function openNotes(layer, app) {
   const editBtn = boardMode ? null : kit.button(panel, app.say('edit'), {
     x: W - edge - 228, y: buttonY, w: 144, h: buttonHeight, size: buttonSize, dark: true
   }, edit);
+  const archiveBtn = app.onArchive && kit.button(panel, zh ? '前案' : 'Past cases', {
+    x: W - edge - (boardMode ? 216 : 372), y: buttonY, w: 120, h: buttonHeight, size: buttonSize
+  }, app.onArchive);
   const closeBtn = kit.button(panel, app.say('close'), {
     x: W - edge - 72, y: buttonY, w: 144, h: buttonHeight, size: buttonSize, primary: true
   }, close);
@@ -119,6 +122,7 @@ export function openNotes(layer, app) {
     number.setText(current + 1 + '/' + pages);
     focus.length = 0;
     if (editBtn) focus.push(editBtn.focusRecord);
+    if (archiveBtn) focus.push(archiveBtn.focusRecord);
     if (board) focus.push(...board.focus);
     if (current > 0) focus.push(prev.focusRecord);
     if (current + 1 < pages) focus.push(next.focusRecord);

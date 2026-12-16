@@ -118,8 +118,8 @@ export default {
       kind: 'person',
       title: { zh: '小伙计', en: 'The serving boy' },
       text: {
-        zh: '捧着茶盘的小伙计，十六岁，手上只有水渍。他说：“二掌柜叫我把黑盏端给吴先生，说吴先生爱用建盏。我一直在后头烧水，别的没看见。”',
-        en: 'The serving boy with the tray, sixteen. There is nothing on his hands but water. "The under-manager told me to take the black bowl to Mr Wu," he says. "He said Mr Wu liked a Jian bowl. I was boiling water at the back the whole time and saw nothing else."'
+        zh: '捧着茶盘的小伙计，十六岁，手上只有水渍。他说：“点茶时我在后头烧水。等我端茶，二掌柜就叫我把黑盏送给吴先生，说他爱用建盏。别的我没看见。”',
+        en: 'The serving boy with the tray, sixteen. There is nothing on his hands but water. "I was in the back boiling water while the tea was whisked," he says. "When I came for the tray, the under-manager told me to give Mr Wu the black bowl. Said he liked Jian ware. I saw nothing else."'
       }
     },
     lu: {

@@ -112,25 +112,93 @@ export function checkPage(st, c, pageId) {
 /** Every page sealed: the case is closed, or (for the last case) the verdict can be written. */
 export const pagesDone = (st, c) => c.pages.every((p) => st.sealed.includes(p.id));
 
+// The location can be a clue even where the exhibit title would give the answer away.
+const CLUES = {
+  'c2/boat': { zh: '岸边系缆处', en: 'The mooring by the bank' },
+  'c2/bales': { zh: '杜家纸坊的封条', en: 'The seal of the Du paper mill' },
+  'c3/ewer': { zh: '点茶用的器物', en: 'The vessel used to pour the tea' },
+  'c4/knives': { zh: '案头空着的一格', en: 'The empty slot on the workbench' },
+  'c5/purse': { zh: '死者腰间的物件', en: 'What hangs at the dead man’s waist' },
+  'c6/inkstone': { zh: '书案上磨墨的地方', en: 'Where ink is ground on the desk' },
+  'c6/brazier': { zh: '残信所在之处', en: 'Where the half-burned letter lay' }
+};
+
 /**
- * The next hint. It aims at the first blank of the first unsealed page that is still empty (or, when all are full,
- * the first blank there), and each further ask about the same blank goes one level deeper: 1 points at the area to
- * look, 2 names the evidence, 3 asks the question that leads to the answer. The answer itself is never given.
+ * A dossier can ask about a particular blank. When the first clue takes the player back to the scene,
+ * the next request follows the same unfinished page and blank, even after a reload. Never single out
+ * a wrong answer on a full page. Only the player may choose which filled blank to revisit.
  */
-export function nextHint(st, c, focusPage) {
-  const page = (focusPage && !st.sealed.includes(focusPage) ? pageOf(c, focusPage) : null) ?? c.pages.find((p) => !st.sealed.includes(p.id));
+export function nextHint(st, c, focusPage, focusBlank) {
+  const available = (id) => !st.sealed.includes(id) && pageOf(c, id);
+  const page = available(focusPage) || available(st.hint?.page) || c.pages.find((p) => available(p.id));
   if (!page) return null;
   const blanks = blanksOfPage(c, page.id);
   const filled = st.place[page.id] ?? {};
-  const blank = blanks.find((b) => !filled[b.id]) ?? blanks[0];
-  const same = st.hint?.page === page.id && st.hint?.blank === blank.id;
-  const level = same ? Math.min(HINT_LEVELS, st.hint.level + 1) : 1;
+  const previous = st.hint?.page === page.id && blanks.find((b) => b.id === st.hint.blank);
+  const chosen = focusPage === page.id && blanks.find((b) => b.id === focusBlank);
+  const blank = chosen || (previous && !filled[previous.id] && previous) || blanks.find((b) => !filled[b.id]) || previous || blanks[0];
+  const level = previous === blank ? Math.min(HINT_LEVELS, st.hint.level + 1) : 1;
+
+  // Some testimony proves a fact but only a register gives the collectible name.
+  // A narrow view can frame just the first exhibit, so lead with a source of the missing slip.
+  const spots = evidenceFor(c, blank);
+  if (!st.found.includes(blank.answer)) {
+    const offers = (id) => wordsOfSpot(c, id).includes(blank.answer);
+    const source = spots.find(offers) ?? Object.keys(c.spots).find(offers);
+    if (source && spots[0] !== source) {
+      if (spots.includes(source)) spots.splice(spots.indexOf(source), 1);
+      spots.unshift(source);
+    }
+  }
+  const names = spots.map((id) => CLUES[c.id + '/' + id] ?? c.spots[id].title);
+  const evidenceNames = { zh: names.map((s) => s.zh), en: names.map((s) => s.en) };
   st.hint = { page: page.id, blank: blank.id, level };
   st.hints++;
-  return { page: page.id, blank: blank.id, level, spots: evidenceFor(c, blank), why: blank.why };
+  return { ...st.hint, spots, evidenceNames, why: blank.why };
 }
 
-const squash = (s) => String(s ?? '').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+// Fold only spelling variants used by this casebook. Never change what the player wrote in the save.
+const VARIANTS = {
+  陸: '陆', 馮: '冯', 祿: '禄', 韋: '韦', 孫: '孙', 遠: '远', 錢: '钱', 張: '张',
+  吳: '吴', 謙: '谦', 鄭: '郑', 劉: '刘', 趙: '赵', 馬: '马', 滿: '满',
+  偽: '伪', 僞: '伪', 會: '会', 鈔: '钞', 殺: '杀', 滅: '灭', 謀: '谋', 財: '财',
+  檢: '检', 驗: '验', 屍: '尸', 實: '实', 書: '书', 並: '并', 無: '无', 沒: '没'
+};
+const normalize = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/\p{Script=Han}/gu, (ch) => VARIANTS[ch] ?? ch);
+const squash = (s) => s.toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+const denied = (s) => /不是|并非|未曾|没有|不曾|无罪|无关|否认|\b(?:no|not|never|neither|innocent|without|denied|didn't)\b/u.test(s);
+
+// The case defines the charge groups and threshold. Match stems only as complete words or phrases.
+// In particular, 自杀 is not a murder charge, and "discovery" and "information" do not allege false reports.
+const PHRASES = {
+  伪造会子: /(?:伪造|私印|印制|造假)(?:会子|纸币)|假钞/,
+  杀: /刺杀|杀害|杀死|暗杀|行凶/,
+  指使: /指使(?:他人|人)?(?:害人|行凶|行刺)/,
+  格目: /格目|(?:篡改|伪造|代填|改写)(?:检验)?(?:文书|供词|认罪书|案卷)/,
+  counterfeit: /\bcounterfeit(?:s|ing|ed)?\b/,
+  forgednote: /\bforged\s*(?:notes?|banknotes?|paper money|currency|bills?)\b/,
+  forgingnote: /\bforging\s*(?:notes?|banknotes?|paper money|currency|bills?)\b/,
+  fakenote: /\bfake\s*(?:notes?|banknotes?|paper money|currency|bills?)\b/,
+  murder: /\b(?:murder(?:s|ed|ing)?|homicide)\b/,
+  kill: /\bkill(?:s|ed|ing|ings)?\b/,
+  silenc: /\bsilenc(?:e|es|ed|ing)\b/,
+  cover: /\bcover(?:ed|ing)?\s*up\b/,
+  inquest: /\binquests?\b/,
+  form: /\bforms?\b/,
+  record: /\brecords?\b/,
+  report: /\breports?\b/
+};
+
+function countCharges(groups, answer) {
+  const clauses = answer.split(/[,.!?;，。！？；\n]+/).filter((s) => !denied(s));
+  const text = clauses.join(' ').replace(/[-‐–—]/gu, ' ');
+  const compact = squash(text);
+  return groups.filter((group) => group.some((word) => {
+    const pattern = PHRASES[word];
+    if (/^[a-z]/.test(word)) return pattern ? pattern.test(text) : text.split(/[^a-z]+/).includes(word);
+    return pattern ? pattern.test(compact) : compact.includes(word);
+  })).length;
+}
 
 /** Every person's name in the book, in both languages, squashed: no name field may hold someone else's as well. */
 const NAMES = [...new Set(CASES.flatMap((c) => Object.values(c.words).filter((w) => w.kind === 'person').flatMap((w) => [squash(w.zh), squash(w.en)])))];
@@ -144,12 +212,13 @@ export function judgeVerdict(c, answers) {
   const v = c.verdict;
   const fields = {};
   for (const f of v.fields) {
-    const said = squash(answers?.[f.id]);
-    if (f.groups) fields[f.id] = f.groups.filter((g) => g.some((w) => said.includes(squash(w)))).length >= f.need;
+    const written = normalize(answers?.[f.id]);
+    if (f.groups) fields[f.id] = countCharges(f.groups, written) >= f.need;
     else {
+      const said = squash(written);
       const accepted = f.accept.map(squash);
       const others = NAMES.filter((n) => !accepted.some((a) => a.includes(n) || n.includes(a)));
-      fields[f.id] = said.length > 0 && accepted.some((a) => said.includes(a)) && !others.some((n) => said.includes(n));
+      fields[f.id] = !denied(written) && said.length > 0 && accepted.some((a) => said.includes(a)) && !others.some((n) => said.includes(n));
     }
   }
   return { ok: Object.values(fields).every(Boolean), fields };
