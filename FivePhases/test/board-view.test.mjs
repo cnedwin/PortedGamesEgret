@@ -129,6 +129,9 @@ test('deep cascades replay every step within a presentation budget', () => {
   ]).flat();
   const shortTempo = cascadeTempo(events.slice(0, 12));
   for (let chain = 1; chain <= 6; chain += 1) assert.equal(shortTempo(chain), 1);
+  const eightStepTempo = cascadeTempo(events.slice(0, 16));
+  assert.equal(eightStepTempo(3), 4 / 5);
+  assert.equal(eightStepTempo(8), 1);
   const tempo = cascadeTempo(events);
   assert.equal(tempo(1), 1);
   assert.equal(tempo(2), 1);
@@ -146,4 +149,60 @@ test('deep cascades replay every step within a presentation budget', () => {
   assert.equal(bursts, 42);
   assert.equal(view.sprites[0].fills[0], ELEMENT_COLORS.earth.deep);
   assert.deepEqual(layer.children, new Set(view.sprites));
+});
+
+test('the strike lands at the peak before a special spawns, exactly once per clear', () => {
+  const { view, sequence } = setup();
+  const calls = [];
+  const sprite = view.sprites[1];
+  const event = { chain: 2, cleared: [{ index: 1, kind: 1 }], spawned: [{ index: 4, kind: 1, special: 1 }] };
+  const fx = {
+    strike(value, marks) {
+      assert.equal(value, event);
+      assert.deepEqual(marks.map(({ x, y, kind }) => [x, y, kind]), [[30, 10, 1]]);
+      assert(sprite.scaleX > 1);
+      assert.equal(sprite.alpha, 1);
+      calls.push('strike');
+    },
+  };
+  view.playClear(event, sequence, fx, 0.5, () => calls.push('cue'));
+  sequence.update(0.029);
+  assert.deepEqual(calls, []);
+  sequence.update(0.002);
+  assert.deepEqual(calls, ['strike', 'cue']);
+  sequence.update(0.128);
+  assert.equal(sequence.busy, true);
+  sequence.update(0.002);
+  assert.equal(sequence.busy, false);
+  assert.deepEqual(calls, ['strike', 'cue']);
+});
+
+test('a card clear reads the colours actually on screen after swaps and paint', () => {
+  const { board, view, sequence } = setup();
+  let cue = 0;
+  const strikes = [];
+  view.playSwap({ a: 0, b: 1 }, sequence);
+  view.playRepaint({ cells: [2], kind: 'wood' }, sequence);
+  view.playCleared({ cells: [0, 1, 2] }, sequence, {
+    strike(event, marks) { strikes.push(marks.map(mark => mark.kind)); },
+  }, () => ++cue);
+  board.kind.fill(3);
+  sequence.update(1);
+  assert.deepEqual(strikes, [[1, 0, 4]]);
+  assert.equal(cue, 1);
+});
+
+test('reduced motion keeps timing and fades in place even for double specials', () => {
+  const { view, sequence } = setup();
+  let cue = 0;
+  const target = view.sprites[0];
+  const fx = { reducedMotion: true, burst() { assert.fail('No particles'); }, strike() { assert.fail('No travelling light'); } };
+  view.playClear({ combo: true, cleared: [{ index: 0, kind: 0 }] }, sequence, fx, 1, () => ++cue);
+  sequence.update(0.1);
+  assert.equal(cue, 1);
+  assert.equal(target.scaleX, 1);
+  assert(target.alpha < 1);
+  assert.equal(sequence.busy, true);
+  sequence.update(0.161);
+  assert.equal(sequence.busy, false);
 });

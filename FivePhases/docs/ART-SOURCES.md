@@ -1,11 +1,26 @@
-# 美术与音频来源
-+
-立绘、封面、战斗背景与五行纹章为本项目生成的原创素材。四张立绘先完成整图，再切分图层、补关节重叠、打包图集。界面在 HTML 和 CSS 中排版，棋子和立绘由白鹭 WebGL2 渲染。
-+
-配乐与音效为本项目原创。四首循环曲分属标题、山魈、赤蛟和混沌，配合 22 个短音效。音频文件放在 `assets/audio/`，每次按场景加载。
-+
-以下为使用内置图像生成工具时的生成提示。
-+
+# 美术与音频来源 · Art and audio provenance
+
+立绘、封面、战斗背景与五行纹章是本项目的原创素材。立绘在完成整图后切分部件，补绘关节重叠，再打包图集。界面、棋子和立绘由白鹭 WebGL2 绘制。
+
+The portraits, cover, arena and elemental emblems are original project assets. The portraits were painted in full, cut into parts, extended across joints and packed into atlases. Egret WebGL2 draws the interface, tiles and portraits.
+
+标题配乐沿用本作原曲。三关战斗曲采用同一 D 羽五声音阶，山魈、赤蛟、混沌各有 32 小节和独立速度。32 个短音效覆盖普通消除、九级连锁、五行尾音、特殊块、攻击和结算。拨弦、管乐、鼓、锣和泛音均离线合成，未用外部采样库。[音频生成器](../tools/score.py)
+
+The original title theme is retained. Each encounter has its own 32-bar score and tempo, built on the same D pentatonic mode. The 32 cues cover matches, nine chain tiers, elemental tails, special tiles, attacks and results. Plucks, winds, drums, gongs and overtones are synthesized with no external samples. [Score and cue generator](../tools/score.py)
+
+## 五行纹章 · Element emblems
+
+火菱、土六角、金方、水圆与木叶各有独立轮廓和矿物色。五彩环为万能块，带四颗金白星的环为彩虹块。横消、竖消和炸弹的标记同时使用方向和形状。纹章由原创矢量路径、渐变与浮雕组成，共用一份源文件。`node FivePhases/tools/extract-ui-icons.mjs` 生成 768×512 棋子图集和五张手牌图标。
+
+Fire, Earth, Metal, Water and Wood use distinct silhouettes and mineral colors. The five-color ring is wild, and the four-star ring is the rainbow special. The line and bomb marks use direction and shape. The original vector paths, gradients and engravings share one source. The extraction tool rebuilds the tile atlas and the five hand emblems. [Source artwork](../tools/tile-emblems.svg) · [Build tool](../tools/extract-ui-icons.mjs)
+
+## 界面纹样 · Interface lettering and fittings
+
+书名逐笔绘制成矢量轮廓。云纹、铜边、印钮和牌框来自同一个离线出图工具。游戏内的状态数字、标题和操作标签由白鹭界面实时绘制。
+
+The title wordmark is drawn with original vector strokes. Cloud scrolls, bronze frames, seal buttons and card borders come from the same offline artwork builder. Egret renders live numbers, headings and control labels. [Interface artwork builder](../tools/render-hud-art.mjs)
+
+## 原始插画设计 · Original illustration briefs
 ## fire
 
 Premium original Chinese mythological tactical RPG, contemporary Asian illustration with richly rendered mineral pigments on silk, fine guohua ink lines, graphic dark mass and carefully controlled gold leaf, stylized anatomical design, subtly textured solid brushwork, impeccable legibility at phone scale. Palette of near-black ink, burnished muted gold, deep jade and cinnabar, luminous highlights, no modern objects, no lettering or watermarks. Final full standing 2D cutout portrait of 焰, an adult young woman fire talisman swordmaster. Tall elegant proportions and calm piercing amber eyes, raven-black high ponytail and slim gold clasp, vermilion layered wuxia duan-da coat with black lacquer shoulder pieces and embroidered flame hem, ivory collar, red waist ribbons, sturdy charcoal boots. She faces right in three-quarter view, one ornate narrow straight gold-and-bronze jian pointing diagonally up-right in her right hand, other arm relaxed and tilted visibly away from her torso. Put both arms in an open A pose with clean shoulder and elbow seams suitable for cutting; no arm crosses torso. The ponytail forms a distinct silhouette to the left of her shoulder. All anatomy and entire sword and feet in frame, image fills 88% of a vertical 2:3 canvas, zero environment or ground shadow. Render a genuine transparent background with no glow haze or sparks around outline. Focus on face, lacquer textures, and real readable costume construction. Single complete assembled character, no inset, no parts spread.
@@ -29,7 +44,3 @@ Premium original Chinese mythological tactical RPG, contemporary Asian illustrat
 ## arena
 
 Premium original Chinese mythological tactical RPG, contemporary Asian illustration with richly rendered mineral pigments on silk, fine guohua ink lines, graphic dark mass and carefully controlled gold leaf, stylized anatomical design, subtly textured solid brushwork, impeccable legibility at phone scale. Palette of near-black ink, burnished muted gold, deep jade and cinnabar, luminous highlights, no modern objects, no lettering or watermarks. Vertical 9:19 atmospheric environment background for an original Chinese five-element board/card battler. An ancient mountain altar with a round stone platform and engraved bronze ring visible at the top, shallow steps, layered moody black-jade mountain silhouettes, warm orange shrine candles and a quiet blue moon, fine mineral pigment and ink on silk. Make the center and entire lower two thirds smooth DARK charcoal/indigo mottled shade with only very faint brushed texture so HUD and a large geometric board read immediately. Upper half darker left and a muted moonglow at upper right to outline enemies. No prominent individual figures, no objects in front, no floating magical spells, no typography and no board diagram. Rich restrained light, thoughtfully painted. Portrait composition.
-
-## tiles
-
-A clean production 2D game sprite sheet of SIX standalone Chinese mineral talisman jewel icons, STRICT 3 columns × 2 rows; each of SIX identical cells centered with same scale and generous totally empty gutters. Transparent true background everywhere between icons. Exact order left-to-right: TOP ROW (1) deep cinnabar red DIAMOND gem with two golden flame tongues in its center, (2) golden ochre HEXAGON gem with a mountain relief of 3 peaks, (3) antique pale silver SQUARE gem with four neat diagonal engravings around a small center diamond. BOTTOM ROW (4) saturated cerulean circular sapphirine gem with two silver water crest lines, (5) fresh deep jade pointed LEAF-shaped gem with golden veins, (6) a circular obsidian ring with five colorful inlaid jewels red, ochre, silver, water blue, and jade green, with a dark hole. Each compact solid emblem fills 70% of its own cell. Chinese lacquer, fine gold edge lines, mineral pigment meets Tang dynasty metalwork, same noble quality as polished Asian myth card game. Makes each different shape immediately identifiable when reduced to 25 pixels wide. Real cutout PNG alpha, no rectangular cell backgrounds, no black environment, zero cast shadows or particle effects. Grid exact, no text, no glyphs or fake type. 3:2 landscape ratio.

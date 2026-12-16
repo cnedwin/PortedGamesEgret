@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { admitResourceManifest } from '../../vendor/contracts/dist/resources/index.js';
+import * as Core from '../../vendor/@esotericsoftware__spine-core/dist/index.js';
+import { buildPortrait } from '../view/portrait.mjs';
+import { portraitFromAtlas } from './atlas.mjs';
 import { MOTION_CLIPS } from './motion-clips.mjs';
 
 const { PNG } = createRequire(import.meta.url)('../../vendor/egret/third-party/pngjs/lib/png.js');
@@ -68,4 +71,72 @@ test('the 4.3 posing and named events retain the visual anchor and original clip
   const hit = skeleton.animations.hit.bones.root;
   assert.deepEqual(['translatex', 'translatey', 'rotate'].map((name) =>
     hit[name].find(({ time }) => time === 0.055).value), [-24, -7, 3.6]);
+});
+
+test('Core and the layered portrait lift the free hand together and reset it on completion or interruption', () => {
+  const atlas = new Core.TextureAtlas(read('assets/spine-43/fire.atlas').toString('utf8'));
+  const data = new Core.SkeletonJson(new Core.AtlasAttachmentLoader(atlas)).readSkeletonData(skeleton);
+  const native = new Core.Skeleton(data);
+  const state = new Core.AnimationState(new Core.AnimationStateData(data));
+  const events = [];
+  state.addListener({ event: (_, marker) => events.push(marker.data.name) });
+
+  // Only the display list is synthetic. Sample the real atlas rig with the normal fallback.
+  class Layer {
+    children = [];
+    addChild(child) { this.children.push(child); }
+    setChildIndex(child, index) {
+      this.children.splice(this.children.indexOf(child), 1);
+      this.children.splice(index, 0, child);
+    }
+  }
+  const png = read('assets/portraits/fire/atlas.png');
+  const portrait = portraitFromAtlas('fire', rig, png.readUInt32BE(16), png.readUInt32BE(20));
+  const fallback = buildPortrait({ portrait, Sprite: Layer, Bitmap: class {}, scope: { use: (item) => item } });
+  const sprites = fallback.holder.children[0].children;
+  const byName = new Map(rig.parts.map(({ id }, i) => [id, sprites[i]]));
+  const [anchorX, anchorY] = rig.anchor;
+
+  function sample(name, time, previous = 0) {
+    if (!previous) state.setAnimation(0, name, false);
+    state.update(time - previous);
+    state.apply(native);
+    native.updateWorldTransform(Core.Physics.pose);
+    fallback.sample(name, time);
+    for (const [index, slot] of native.drawOrder.appliedPose.entries()) {
+      const sprite = byName.get(slot.data.name);
+      assert.equal(sprites[index], sprite, `${name} draw order at ${time}`);
+      const { x, y } = slot.appliedPose.attachment;
+      const center = slot.bone.appliedPose.localToWorld({ x, y });
+      assert(Math.hypot(center.x + anchorX - sprite.x, anchorY - center.y - sprite.y) < .001,
+        `${name} / ${slot.data.name} at ${time}`);
+    }
+  }
+
+  const boots = byName.get('boots');
+  const hand = byName.get('far-bracer');
+  const torso = byName.get('torso');
+  const rest = [boots.x, boots.y, boots.rotation];
+  for (const [name, peak, duration] of [['gather', .14, 340], ['gatherBurst', .19, 460]]) {
+    events.length = 0;
+    for (let ms = 1; ms <= duration; ms++) {
+      sample(name, ms / 1000, (ms - 1) / 1000);
+      assert.deepEqual([boots.x, boots.y, boots.rotation], rest);
+      assert(Math.abs(byName.get('sword-hand').rotation) < 15);
+    }
+    assert.deepEqual(events, []);
+    assert(sprites.indexOf(hand) < sprites.indexOf(torso));
+    assert.equal(fallback.bones.get('elbow-far').rotation, 0);
+
+    for (const exit of ['idle', 'hit', 'attack']) {
+      sample(name, peak);
+      assert(sprites.indexOf(hand) > sprites.indexOf(torso));
+      assert(hand.rotation < -140);
+      assert.deepEqual(events, []);
+      sample(exit, exit === 'attack' ? .181 : .05);
+      assert(sprites.indexOf(hand) < sprites.indexOf(torso));
+      assert.equal(fallback.bones.get('elbow-far').rotation, 0);
+      assert.deepEqual(events, exit === 'attack' ? ['windup', 'impact'] : []);
+    }
+  }
 });

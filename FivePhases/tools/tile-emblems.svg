@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="256" viewBox="0 0 768 256">
+  <!-- Original art for Five Phases. Row 1 is shared with cards. Row 2 holds the
+       three overlays for earned tiles. -->
+  <defs>
+    <linearGradient id="rim" x1=".24" y1="0" x2=".74" y2="1">
+      <stop stop-color="#fff9bc"/><stop offset=".19" stop-color="#e6a349"/>
+      <stop offset=".37" stop-color="#ffe4a2"/><stop offset=".66" stop-color="#8b4a19"/>
+      <stop offset=".84" stop-color="#ffc667"/><stop offset="1" stop-color="#ffeca4"/>
+    </linearGradient>
+    <linearGradient id="relief" x1=".3" y1=".1" x2=".48" y2="1">
+      <stop stop-color="#fffdf2"/><stop offset=".31" stop-color="#ffec99"/>
+      <stop offset=".64" stop-color="#ffb234"/><stop offset="1" stop-color="#fff4ac"/>
+    </linearGradient>
+    <linearGradient id="pearl" x1=".2" y1=".1" x2=".74" y2="1">
+      <stop stop-color="#ffffff"/><stop offset=".55" stop-color="#ccf8ff"/>
+      <stop offset=".76" stop-color="#62d9ff"/><stop offset="1" stop-color="#18affc"/>
+    </linearGradient>
+    <radialGradient id="fire" cx=".32" cy=".23" r=".92">
+      <stop stop-color="#ff8547"/><stop offset=".27" stop-color="#fe3826"/>
+      <stop offset=".68" stop-color="#b50420"/><stop offset="1" stop-color="#530b28"/>
+    </radialGradient>
+    <radialGradient id="earth" cx=".43" cy=".18" r=".9">
+      <stop stop-color="#fff278"/><stop offset=".33" stop-color="#ffbd12"/>
+      <stop offset=".68" stop-color="#ef8210"/><stop offset="1" stop-color="#94420c"/>
+    </radialGradient>
+    <linearGradient id="metal" x1=".31" y1="0" x2=".74" y2="1">
+      <stop stop-color="#f5fff8"/><stop offset=".23" stop-color="#abb7cd"/>
+      <stop offset=".36" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3e3f6"/>
+      <stop offset=".87" stop-color="#7689a4"/><stop offset="1" stop-color="#c3e3ff"/>
+    </linearGradient>
+    <radialGradient id="water" cx=".38" cy=".2" r=".87">
+      <stop stop-color="#72f7ff"/><stop offset=".26" stop-color="#159eff"/>
+      <stop offset=".68" stop-color="#1349c2"/><stop offset="1" stop-color="#17175f"/>
+    </radialGradient>
+    <radialGradient id="wood" cx=".34" cy=".3" r=".86">
+      <stop stop-color="#99ee68"/><stop offset=".3" stop-color="#32d978"/>
+      <stop offset=".73" stop-color="#00814a"/><stop offset="1" stop-color="#003d41"/>
+    </radialGradient>
+    <radialGradient id="amethyst">
+      <stop stop-color="#ad8aff"/><stop offset=".52" stop-color="#572d88"/>
+      <stop offset="1" stop-color="#210e3d"/>
+    </radialGradient>
+    <path id="flash" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10" fill="#fffde1"/>
+    <path id="lozenge" d="M-4-50Q0-54 4-50L50-4Q54 0 50 4L4 50Q0 54-4 50L-50 4Q-54 0-50-4Z"/>
+    <path id="hexagon" d="M-4-48Q0-50 4-48L40-27Q43-25 43-21V21Q43 25 40 27L4 48Q0 50-4 48L-40 27Q-43 25-43 21V-21Q-43-25-40-27Z"/>
+    <path id="seal" d="M-34-42H34L42-34V34L34 42H-34L-42 34V-34Z"/>
+    <circle id="disc" r="46"/>
+    <path id="leaf" d="M-32 46C-33 32-50 16-40-12C-28-44 7-32 32-49C31-24 53-3 30 24C12 44-15 31-32 46Z"/>
+  </defs>
+
+  <!-- Cinnabar. A curled, forked flame cut through to the red centre. -->
+  <g transform="translate(64 64)" stroke-linejoin="round">
+    <use href="#lozenge" fill="#480718" stroke="#482011" stroke-width="5"/>
+    <use href="#lozenge" fill="url(#fire)" stroke="url(#rim)" stroke-width="4" transform="translate(0 -2) scale(.97)"/>
+    <path d="M-46-1L0-47L46-1L31-2L0-36L-31-2Z" fill="#ffab67"/>
+    <path d="M-46-1L-31-2L-2 28L0 44Z" fill="#ff3a23"/>
+    <path d="M46-1L31-2L-2 28L0 44Z" fill="#8d001e"/>
+    <use href="#lozenge" fill="url(#fire)" stroke="#8f1525" stroke-width="2" transform="translate(0 -1) scale(.78)"/>
+    <path d="M-28-5L-9-26L-12-15Q-19-5-28-5" fill="#ffd6aa" opacity=".6"/>
+    <path d="M-38-1L-30-5L-34-1L-30 3Z M38-1L30 3L34-1L30-5Z" fill="#ffdf90"/>
+    <path d="M-2 25C-22 18-26 3-16-9Q-15-4-11-3C-15-15 4-17-1-32
+      C15-23 16-12 11-5Q17-7 18-12C27 3 20 20 5 24
+      Q15 13 6 3Q7 9 3 10Q5 1-2-4C-1 4-17 8-2 25Z"
+      fill="url(#relief)" stroke="#9c1015" stroke-width="2.6"/>
+    <path d="M-15 0Q-10 2-9 8C-8-8 6-12 4-22C12-9-4-6-7 14Q-14 10-15 0" fill="#fff7bf"/>
+    <path d="M0 18Q-5 15 0 10Q5 15 0 18M0 38L-4 33L0 28L4 33Z" fill="#ffda83"/>
+    <use href="#flash" x="-24" y="-23"/>
+  </g>
+
+  <!-- Ochre. Two ridges catch the light, with a sun in the upper pass. -->
+  <g transform="translate(192 64)" stroke-linejoin="round">
+    <use href="#hexagon" fill="#5e2c0a" stroke="#432007" stroke-width="5"/>
+    <use href="#hexagon" fill="url(#earth)" stroke="url(#rim)" stroke-width="4" transform="translate(0 -2) scale(.97)"/>
+    <path d="M-39-22L0-46L39-23L32-18L0-36L-32-17Z" fill="#fff5a6"/>
+    <path d="M-39-22L-32-17V17L0 35V43L-39 20Z" fill="#ffbb31"/>
+    <path d="M39-23L32-18V17L0 35V43L39 20Z" fill="#b34f08"/>
+    <use href="#hexagon" transform="scale(.78)" fill="url(#earth)" stroke="#ce710d" stroke-width="2"/>
+    <path d="M-31 12L-18-8L-13-3L-3-23L9-2L17-11L32 12L0 30Z" fill="#803111"/>
+    <path d="M-31 12L-18-8L-13-3L-9-10L-21 12L-17 10L-20 15Z" fill="#ffe270"/>
+    <path d="M-23 12L-3-23L8-3L-3-11L-6 0L-2-2L-17 15Z" fill="#fff9c8"/>
+    <path d="M-11 18L17-11L32 12L17 1L16 7L20 9L4 11L10 7Z" fill="#ffefa6"/>
+    <path d="M-13 17Q2 18 22 13Q10 20 2 19L6 21L0 25Z" fill="#f8b427"/>
+    <circle cx="14" cy="-19" r="6" fill="#fffbd6"/>
+    <use href="#flash" x="-25" y="-30"/>
+  </g>
+
+  <!-- Silver. A pierced central lozenge and four chisel-cut facets. -->
+  <g transform="translate(320 64)" stroke-linejoin="round">
+    <use href="#seal" stroke="#49301a" stroke-width="5" fill="#5a4b47"/>
+    <use href="#seal" transform="translate(0 -2) scale(.97)" fill="url(#metal)" stroke="url(#rim)" stroke-width="4"/>
+    <path d="M-38-32L-32-40H32L38-32L30-30H-30Z" fill="#fffdf7"/>
+    <path d="M-38-32L-30-30V29L-38 30Z" fill="#b4d0dd"/>
+    <path d="M38-32L30-30V29L38 30Z" fill="#7184a1"/>
+    <path d="M38 30L32 36H-32L-38 30L-30 25H30Z" fill="#f4f9ff"/>
+    <g id="chisel">
+      <path d="M-31-10V-31H-10L-19-26H-25V-19Z" fill="#31415b"/>
+      <path d="M-31-10V-31H-10L-16-29H-29V-16Z" fill="#dba766"/>
+      <path d="M-29 0L-10-10L0-29V-9L-9 0Z" fill="#243655"/>
+      <path d="M-29 0L-10-10L0-29L-6-6Z" fill="#657694"/>
+      <path d="M-16-16L-23-20L-21-23L-18-22Z" fill="#8f6a41"/>
+    </g>
+    <use href="#chisel" transform="rotate(90)"/>
+    <use href="#chisel" transform="rotate(180)"/>
+    <use href="#chisel" transform="rotate(270)"/>
+    <path d="M0-12L12 0L0 12L-12 0Z" fill="url(#relief)" stroke="#604523" stroke-width="2"/>
+    <path d="M0-5L5 0L0 5L-5 0Z" fill="#72461e"/>
+    <use href="#flash" x="-13" y="-37"/>
+  </g>
+  <!-- Lapis. A single curling breaker with a pale crest. -->
+  <g transform="translate(448 64)">
+    <use href="#disc" stroke="#27213b" stroke-width="5" fill="#192744"/>
+    <use href="#disc" transform="translate(0 -2) scale(.97)" fill="url(#water)" stroke="url(#rim)" stroke-width="4"/>
+    <path d="M-41 2A41 41 0 0 1 40-10Q23-29-9-9T-41 2" fill="#a5fcff" opacity=".52"/>
+    <circle r="37" fill="url(#water)" stroke="#1c4d9f" stroke-width="1.5"/>
+    <path d="M-34 9C-11 5-13-26 14-25Q28-24 31-6L22-10Q7-13 7 0C7 10 22 11 31 4
+      C25 28-19 33-34 9Z" fill="#03378e"/>
+    <path d="M-34 7C-9 1-13-30 15-28Q29-26 31-10L24-15L24-9Q16-16 10-9
+      C14-7 14-4 11-3C5-2 3-11 12-16C-8-11 4 16 29 6Q24 12 13 14
+      Q-6 16-12 6Q-23 12-34 7Z" fill="url(#pearl)"/>
+    <path d="M-23 14C-9 7-3 23 25 16Q4 34-23 14Z" fill="url(#pearl)"/>
+    <path d="M-21 5C-9 2-6-9-4-12C-5 0 5 9 16 10Q-6 11-9 1Z" fill="#70dcff"/>
+    <path d="M-18-10Q-12-21-5-23Q-10-10-18-10" fill="#cdffff"/>
+    <circle cx="-26" cy="-14" r="3" fill="#eaffff"/>
+    <circle cx="22" cy="-1" r="2.7" fill="#a6e8ff"/>
+    <use href="#flash" x="-24" y="-32"/>
+  </g>
+
+  <!-- Jade. The stem curves to the upper right so the profile also reads in grey. -->
+  <g transform="translate(576 64)">
+    <use href="#leaf" stroke="#102c1f" stroke-width="5" fill="#1c361b" stroke-linejoin="round"/>
+    <use href="#leaf" transform="translate(0 -2) scale(.97)" fill="url(#wood)" stroke="url(#rim)" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M-30 33Q-52-6-18-24Q-39-6-30 33" fill="#dcfd84"/>
+    <path d="M-28 37Q-9-12 29-44C24-21 47-5 26 20C14 32-14 28-28 37" fill="#00643c"/>
+    <path d="M0 18Q21 10 33-9Q38 18 0 18" fill="#00a558"/>
+    <path d="M-33-3Q-21-31 21-35Q-7-27-9-20Q-29-12-33-3" fill="#dcff8a" opacity=".76"/>
+    <defs><path id="veins" d="M-34 42Q-33 31-26 19Q-18 10-28-2Q-17 4-18 9Q-10 0-11-15Q-7-11-9-3
+      Q8-16 23-34Q19-20 2-7Q19-10 27-18Q22-4-4-1L-15 13Q-9 9 13 7Q0 15-19 20Q-27 30-34 42Z"
+    /></defs>
+    <use href="#veins" fill="#00542a" transform="translate(2 2)"/>
+    <use href="#veins" fill="url(#relief)"/>
+    <path d="M5 22Q24 18 32 2Q29 23 5 22M-18-15Q-13-22 2-24Q-11-19-18-15" fill="#b0fa62"/>
+    <use href="#flash" x="-18" y="-24"/>
+  </g>
+
+  <!-- The five enamels flow clockwise around an amethyst heart. -->
+  <g transform="translate(704 63)" stroke-linejoin="round">
+    <circle r="48" fill="#412345" stroke="#33192a" stroke-width="3"/>
+    <circle cy="-2" r="46" fill="url(#amethyst)" stroke="url(#rim)" stroke-width="4"/>
+    <defs><g id="arc">
+      <path d="M-24.1-33.17A41 41 0 0 1 24.1-33.17Q7-27 17.12-5.56A18 18 0 0 0 0-18Q-23.52-15.01-24.1-33.17Z" stroke="#ffdf92" stroke-width="1.4"/>
+      <path d="M-19-32Q-6-42 13-36Q2-36-8-31T-19-32Z" fill="#fffdef" opacity=".7"/>
+    </g></defs>
+    <use href="#arc" fill="url(#fire)"/>
+    <use href="#arc" fill="url(#earth)" transform="rotate(72)"/>
+    <use href="#arc" fill="url(#metal)" transform="rotate(144)"/>
+    <use href="#arc" fill="url(#water)" transform="rotate(216)"/>
+    <use href="#arc" fill="url(#wood)" transform="rotate(288)"/>
+    <circle r="18" fill="url(#amethyst)" stroke="url(#rim)" stroke-width="2"/>
+    <use href="#flash" transform="scale(1.7)"/>
+    <use href="#flash" x="-27" y="-34"/>
+  </g>
+
+  <!-- Paired outward-pointing arrowheads. The opposed glow keeps the
+       silhouette visible against the dressed stone of the board. -->
+  <defs>
+    <linearGradient id="trail">
+      <stop stop-color="#ff960e"/><stop offset="1" stop-color="#ffb932" stop-opacity="0"/>
+    </linearGradient>
+    <g id="arrow" stroke-linejoin="round">
+      <path d="M4 64L4 26L49 29L50 99L4 102Z" fill="url(#trail)" opacity=".33"/>
+      <path d="M3 26L14 20L55 26L14 32Z M3 102L14 96L55 102L14 108Z" fill="url(#trail)"/>
+      <path d="M5 26L14 23L43 26L14 29Z M5 102L14 99L43 102L14 105Z" fill="#fff0bc"/>
+      <path d="M5 64L30 39L22 64L30 89Z" fill="url(#relief)" stroke="#2f1820" stroke-width="7"/>
+      <path d="M5 64L30 39L22 64L30 89Z" fill="url(#relief)" stroke="#ffe57c" stroke-width="2"/>
+      <path d="M6 64L28 42L17 64L28 86Z" fill="#fffef0"/>
+    </g>
+    <g id="row">
+      <use href="#arrow"/>
+      <use href="#arrow" transform="translate(128) scale(-1 1)"/>
+    </g>
+    <use id="column" href="#row" transform="rotate(90 64 64)"/>
+    <g id="flare" stroke-linejoin="round">
+      <path d="M8 8L33 14L26 20L36 36L20 26L14 33Z" fill="#fa3c16" stroke="#722413" stroke-width="5"/>
+      <path d="M8 8L33 14L26 20L36 36L20 26L14 33Z" fill="#fc4a1d" stroke="#ffc641" stroke-width="2.5"/>
+      <path d="M10 10L26 17L20 19L28 28L19 20L17 26Z" fill="#fffbd9"/>
+    </g>
+    <g id="bomb">
+      <use href="#flare"/>
+      <use href="#flare" transform="rotate(90 64 64)"/>
+      <use href="#flare" transform="rotate(180 64 64)"/>
+      <use href="#flare" transform="rotate(270 64 64)"/>
+    </g>
+  </defs>
+  <use href="#row" y="128"/>
+  <use href="#column" x="128" y="128"/>
+  <use href="#bomb" x="256" y="128"/>
+</svg>

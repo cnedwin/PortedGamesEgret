@@ -107,6 +107,20 @@ export function buildPortrait({ portrait, Sprite, scope, Bitmap, textureLease })
   holder.addChild(layer);
   const [anchorX, anchorY] = portrait.anchor ?? [512, 1150];
   const clips = MOTION_CLIPS[portrait.id] ?? {};
+  // 只在指定动作中改变前后遮挡。切换动作（含中途受击）时立即恢复原层序。
+  let raised;
+  function raiseSlot(change) {
+    if (raised?.change === change) return;
+    if (raised) layer.setChildIndex(raised.sprite, raised.index);
+    raised = undefined;
+    if (!change) return;
+    const index = drawn.findIndex(({ part }) => part.id === change.slot);
+    if (index < 0) return;
+    const { sprite } = drawn[index];
+    layer.setChildIndex(sprite, index + change.offset);
+    raised = { change, sprite, index };
+  }
+
   const animatedNames = new Set(Object.values(clips).flatMap((clip) => Object.keys(clip.tracks)));
   const animated = [...animatedNames].flatMap((name) => {
     const bone = bones.get(name);
@@ -130,6 +144,8 @@ export function buildPortrait({ portrait, Sprite, scope, Bitmap, textureLease })
     sample(name, seconds) {
       const clip = clips[name];
       if (!clip) return;
+      const { raise } = clip;
+      raiseSlot(raise && seconds >= raise.from && seconds < raise.until ? raise : undefined);
       for (const { bone, restX, restY } of animated) {
         const keys = clip.tracks[bone.id];
         if (!keys) {

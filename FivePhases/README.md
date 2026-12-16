@@ -39,6 +39,7 @@ npx serve .            # 或 python -m http.server，起在仓库根目录
 ```bash
 node --test FivePhases/test/*.test.mjs FivePhases/src/portrait/*.test.mjs FivePhases/src/view/*.test.mjs
 node FivePhases/tools/spine-export.mjs
+node FivePhases/tools/spine43-export.mjs
 node FivePhases/tools/parts-table.mjs
 ```
 
@@ -79,7 +80,9 @@ core/battle.mjs  ──事件表──▶  main.mjs  ──▶  sequence / fx / 
 
 查看 [30 个部件和 Spine 接入步骤](docs/PORTRAIT-PARTS.md)。预览页可切换四套骨架，并显示关节和轴心。标题与战斗的插画位于 `assets/art/`。素材与生成记录见 [美术与音频来源](docs/ART-SOURCES.md)。
 
-配乐随标题与三场战斗切换，覆盖战斗结果时淡出。音效按换位、消除、连锁、出牌、受击、奖励及结算触发。浏览器在第一次有效点击或触控后启用声音，静音设定在本机保留。
+棋盘和手牌共用同一套五行纹章。普通消除、行列扫击、炸弹、彩虹和双特殊各有自己的爆点。能量从消除中心飞向对应印记，到账时点亮同色可用手牌。首次有效点击或触控后启用声音，三关各有原创配乐，密集连锁时压低伴奏，静音设定在本机保留。
+
+The board and cards share the same elemental emblems. Ordinary matches, row and column strikes, bombs, rainbow clears and double specials each have their own impact. Energy travels from the cleared cells to its seal and lights playable cards of the same element. Sound starts after the first eligible input. Each encounter has an original score, and the mix briefly lowers music during dense chains. The mute preference is saved locally.
 
 ## 前期矢量版的引擎测量 · Earlier vector-rendering measurements
 
@@ -115,6 +118,7 @@ core/battle.mjs  ──事件表──▶  main.mjs  ──▶  sequence / fx / 
 | `createCanvasParagraphProvider`、`createParagraphCache` | 中文卡牌与规则多行排版 · wrapped Chinese card and guide text | `src/ui/hud.mjs` |
 | `Sprite`、`Bitmap`、`DisplayObjectContainer` | 棋盘格子池、立绘部件、粒子特效 · the pooled board tiles, portrait parts and particles | `src/view/board-view.mjs`、`src/view/portrait.mjs`、`src/view/fx.mjs` |
 | `Sprite.graphics` | 棋盘格的实心圆角块和特效形状 · solid rounded tiles and effect shapes | `src/view/draw.mjs` |
+| `createSharedGeometry2D`、`createSharedMaterial2D` | 复用消除碎光、横竖光刃和合击法阵 · shared shards, line strikes and fusion sigils | [棋盘特效 · Board effects](src/view/clear-fx.mjs) |
 | `@egret/spine`、`@egret/spine/web` | 公开试玩默认加载主角的 4.3 骨架，清单校验失败时切回分层立绘 · public play loads the protagonist’s 4.3 skeleton by default, with a layered fallback on manifest failure | [接入 · Adapter](src/view/spine43-portrait.mjs)、[实测 · Evidence](docs/SPINE43-VERIFICATION.md) |
 
 
@@ -133,7 +137,7 @@ core/battle.mjs  ──事件表──▶  main.mjs  ──▶  sequence / fx / 
 The playable UI is drawn through a single native Egret canvas. The original cover, battlefield, portraits, board, combat rules and sound preference remain. The five card emblems are cropped from the existing tile atlas via tools/extract-ui-icons.mjs; no new artwork provenance is introduced.
 ## 已验证 · Verified
 
-- 2026-12-16：主角的 Spine 4.3 待机、出招、命中、受击和损坏资源回退已在 PC 和 Fold7 私有评估环境通过。 · The protagonist’s Spine 4.3 motions, impact and damaged-asset fallback passed on PC and Fold7 in private evaluation. [验收记录 · Verification](docs/SPINE43-VERIFICATION.md)
+- 2026-12-16：主角的 Spine 4.3 待机、出招、命中、受击和损坏资源回退已在 PC 和 Fold7 的公开试玩页通过。 · The protagonist’s Spine 4.3 motions, impact and damaged-asset fallback passed on the public page on PC and Fold7. [验收记录 · Verification](docs/SPINE43-VERIFICATION.md)
 - 2026-11-28：WebKit 的标题及开阵战斗文字已回归，53 项目录 Node 测试通过。 · WebKit title and battle labels recovered; 53 directory Node tests passed. 使用 Windows Playwright WebKit 的 iPhone 15 Pro 配置，不是 iPhone 真机；详见 [QUALITY.md](QUALITY.md)。 · iPhone 15 Pro device profile on Windows Playwright WebKit, not a physical iPhone; see QUALITY.md.
 - 2026-11-26：官方 8e70dcb3 副本，单 Canvas 原生界面，保持原三关和美术、音频、静音偏好。80 项 Node 测试覆盖规则、原生指针会话、静音存储。
 - PC Edge 158 与 Galaxy Z Fold7/Chrome 157 真机完整自然通过三关；两次奖励承接和重开正常，零控制台错误。操作 rAF p95 4.3/16.7 ms，最大 20.9/34.6 ms。首领死亡语义树故障已修复；加高奖励卡在 Fold7 额外自然通过首关后验证。

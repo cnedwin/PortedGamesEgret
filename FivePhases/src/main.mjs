@@ -13,7 +13,7 @@
 // 演出是串行的：队列非空时锁输入。玩家连点会把几段演出叠在一起，
 // 画面立刻变成一团乱麻（设计文档 10.2）。
 
-import { Bitmap, DisplayObjectContainer, Sprite } from '@egret/engine';
+import { Bitmap, createSharedMaterial2D, DisplayObjectContainer, Sprite } from '@egret/engine';
 import { play as enginePlay } from '@egret/engine/play';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createUiTester } from '@egret/engine/ui/testing';
@@ -44,10 +44,10 @@ let currentRewards = [];
 const audio = createAudio();
 const sequence = createSequence();
 
-/** 震屏开关：系统设了"减少动态效果"就关掉。 */
-let shakeOn = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let shakeOn = !reducedMotion.matches;
 const shake = (power, seconds) => {
-  if (shakeOn) fx?.shake(power, seconds);
+  if (shakeOn && !reducedMotion.matches) fx?.shake(power, seconds);
 };
 
 // ── 状态 ────────────────────────────────────────────────────────
@@ -62,6 +62,8 @@ let enemySprite = null;
 const enemyRigs = new Map();
 const heroMotion = { name: 'idle', time: 0 };
 const enemyMotion = { name: 'idle', time: 0 };
+// The prepared motion peaks put the focus just above the open palm.
+const gatherSpots = { gather: { x: 194, y: 578 }, gatherBurst: { x: 182, y: 579 } };
 const bossAttacks = {
   shanjiao: { label: '山魈·沉肩', cue: 'guard', kind: 'wood', shake: 12 },
   chijiao: { label: '赤蛟·卷潮', cue: 'cast', kind: 'water', shake: 15 },
@@ -90,10 +92,35 @@ let lock = 'title';
 // ── 背景 ────────────────────────────────────────────────────────
 function paintBackdrop(g) {
   g.beginFill(0x080705, 0.52).drawEllipse(360, 309, 318, 36).endFill();
-  const side = BOARD.cell * BOARD.size;
-  g.beginFill(0x41352a, 0.96).drawRoundRect(BOARD.x - 15, BOARD.y - 15, side + 30, side + 30, 28).endFill();
-  g.beginFill(0x9b7950, 0.86).drawRoundRect(BOARD.x - 11, BOARD.y - 11, side + 22, side + 22, 22).endFill();
-  g.beginFill(0x11191b, 0.98).drawRoundRect(BOARD.x - 8, BOARD.y - 8, side + 16, side + 16, 18).endFill();
+}
+
+/** Bronze rim and engraved wells are static, below the moving tiles. */
+function paintBoardTray(g) {
+  const { x, y, cell, size } = BOARD;
+  const side = cell * size;
+  g.beginFill(0x090d0b).drawRoundRect(x - 18, y - 13, side + 36, side + 30, 28).endFill();
+  g.beginFill(0x51422d).drawRoundRect(x - 16, y - 15, side + 32, side + 27, 24).endFill();
+  g.beginFill(0xad8951).drawRoundRect(x - 13, y - 12, side + 26, side + 22, 21).endFill();
+  g.beginFill(0x293d34).drawRoundRect(x - 10, y - 9, side + 20, side + 16, 17).endFill();
+  g.beginFill(0x152321).drawRoundRect(x - 6, y - 5, side + 12, side + 9, 13).endFill();
+
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const left = x + col * cell + 3;
+      const top = y + row * cell + 3;
+      const span = cell - 6;
+      g.beginFill(0x0c1411).drawRoundRect(left, top, span, span, 16).endFill();
+      g.beginFill((row + col) % 2 === 0 ? 0x172825 : 0x1a2c29)
+        .drawRoundRect(left + 2, top + 3, span - 4, span - 6, 14).endFill();
+    }
+  }
+
+  // Small copper inlays mark the corners without encroaching on the puzzle cells.
+  for (const edge of [x - 11, x + side + 11]) {
+    for (const top of [y + 8, y + side - 9]) {
+      g.beginFill(0xe2bd7d).drawCircle(edge, top, 2.4).endFill();
+    }
+  }
 }
 
 // ── 搭台 ────────────────────────────────────────────────────────
@@ -112,7 +139,7 @@ function buildScene(game, atlases, arenaTexture, titleTexture) {
   battleArt = stage.addChild(scope.use(new DisplayObjectContainer()));
   coverBitmap(battleArt, scope, arenaTexture);
 
-  // 背景和整屏闪光固定在舞台上，避免震屏把贴边三角形裁成极细的碎片。
+  // 背景和整屏闪光固定在舞台上，避免贴边图形被镜头震动裁断。
   const backdrop = battleArt.addChild(scope.use(new Sprite()));
   paintBackdrop(backdrop.graphics);
   world = battleArt.addChild(scope.use(new DisplayObjectContainer()));
@@ -131,10 +158,12 @@ function buildScene(game, atlases, arenaTexture, titleTexture) {
   hero = createSpinePortrait({ game, fallback, holder, observe: observeSpine });
   hero.place(HERO_SPOT.x, HERO_SPOT.y, HERO_SPOT.width / hero.width);
 
+  const tray = world.addChild(scope.use(new Sprite()));
+  paintBoardTray(tray.graphics);
   boardLayer = world.addChild(scope.use(new DisplayObjectContainer()));
   fxLayer = world.addChild(scope.use(new DisplayObjectContainer()));
   flashLayer = battleArt.addChild(scope.use(new DisplayObjectContainer()));
-  fx = createFx({ Sprite, scope, world, layer: fxLayer, flashLayer });
+  fx = createFx({ Sprite, createSharedMaterial2D, scope, world, layer: fxLayer, flashLayer, reducedMotion: () => reducedMotion.matches });
 
   titleArt = stage.addChild(scope.use(new DisplayObjectContainer()));
   coverBitmap(titleArt, scope, titleTexture, 0.38);
@@ -279,25 +308,34 @@ const locked = () => lock !== null || hud?.modalOpen || !battle || sequence.busy
 // 按事件顺序排入队列。格子归属在各段开始或完成时更新，让下落能接上
 // 前一段刚生成的特殊块，也让下一次消除找到已经落定的方块。
 
-function playEnergy(event) {
+function showEnergy(event) {
   const index = ELEMENT_ORDER.indexOf(event.element);
   const slot = ENERGY_SLOTS[index] ?? ENERGY_SLOTS[0];
-  const from = event.from >= 0 ? cellCentre(event.from) : { x: STAGE.width / 2, y: BOARD.y + 40 };
-  sequence.call(() => {
-    fx.orb(from, slot, index, {
-      ms: 280,
-      onArrive: () => {
-        hud.pulse(event.element);
-        renderBattle();
-      },
-    });
-  });
+  const from = {
+    x: BOARD.x + (event.centre.x + .5) * BOARD.cell,
+    y: BOARD.y + (event.centre.y + .5) * BOARD.cell,
+  };
+  const shown = vitals;
+  const onArrive = () => {
+    if (vitals !== shown) return;
+    const previous = shown.energy[event.element];
+    const gain = event.total - previous;
+    if (gain <= 0) return;
+    shown.energy[event.element] = event.total;
+    hud.pulse(event.element);
+    if (!reducedMotion.matches && battle.hand.some(card => card.element === event.element && card.cost > previous && card.cost <= event.total)) {
+      hud.floater('+' + gain, { x: slot.x, y: slot.y - 29, kind: 'info', element: event.element });
+    }
+    renderBattle();
+  };
+  if (reducedMotion.matches) onArrive();
+  else fx.orb(from, slot, index, { ms: 280, via: gatherSpots[heroMotion.name], onArrive });
   // 球是并行飞的，不进队列等它——不然每消一次都要多等小半秒
 }
 
 function snapshotVitals() {
-  const { hero, enemy, turn, steps } = battle;
-  return { hero: { hp: hero.hp, shield: hero.shield }, enemy: { hp: enemy.hp, shield: enemy.shield }, turn, steps };
+  const { hero, enemy, energy, turn, steps } = battle;
+  return { hero: { hp: hero.hp, shield: hero.shield }, enemy: { hp: enemy.hp, shield: enemy.shield }, energy: { ...energy }, turn, steps };
 }
 
 // 逻辑已结算。画面上的血条和护盾沿演出队列逐次结算。
@@ -309,6 +347,8 @@ const renderBattle = () => hud.render(battle, {
 
 function play(events, before) {
   vitals = before;
+  const cast = events.find((event) => event.type === 'cast')?.card;
+  if (cast) vitals.energy[cast.element] -= cast.cost;
   const incoming = events.find((event) => event.type === 'damage' && event.to === 'hero');
   // 本次攻击播完再显示下一招和新回合，避免上下两处分别显示两招。
   enemyStrike = incoming ? { name: incoming.source, damage: incoming.total } : null;
@@ -316,7 +356,8 @@ function play(events, before) {
   const tempo = cascadeTempo(events);
   let strikeCard = null;
 
-  for (const event of events) {
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
     switch (event.type) {
       case 'swap':
         view.playSwap(event, sequence);
@@ -324,26 +365,30 @@ function play(events, before) {
         break;
 
       case 'combo':
-        sequence.call(() => {
-          audio.combo();
-          fx.flash(0.55, 0.3);
-          shake(20, 0.5);
-        });
+        sequence.call(() => audio.combo());
         break;
 
       case 'clearStep': {
         const chain = event.chain ?? 1;
         const durationScale = tempo(chain);
-        view.playClear(event, sequence, fx, durationScale);
-        // 快速连锁每三层报一次节拍，避免音效与反馈动画密集重叠。
-        if (durationScale === 1 || chain % 3 === 0) {
-          sequence.call(() => {
-            audio.clear(chain);
-            if (chain >= 2) hud.chain(chain);
-            if (event.combo) shake(16, 0.4);
-            else shake(2 + Math.min(chain, 6) * 2.2, 0.16);
-          });
-        }
+        const next = events[i + 1];
+        const charge = next?.type === 'energy' ? next : null;
+        if (charge) i++;
+        view.playClear(event, sequence, fx, durationScale, () => {
+          // 连锁中间层都显示到账，密集声画重音每三层触发一次。
+          const accent = durationScale >= .5 || chain % 3 === 0;
+          if (accent) gatherFromBoard(event.combo);
+          if (charge) showEnergy(charge);
+          if (!accent) return;
+          audio.clear(chain, event);
+          if (chain >= 2) hud.chain(chain);
+          if (event.combo) {
+            hud.combo(event.cleared.length);
+            shake(14, 0.25);
+          } else {
+            shake(1.5 + Math.min(chain, 6) * 1.6, 0.15);
+          }
+        });
         break;
       }
 
@@ -357,8 +402,10 @@ function play(events, before) {
         break;
 
       case 'clear':
-        view.playCleared(event, sequence, fx);
-        sequence.call(() => audio.boom());
+        view.playCleared(event, sequence, fx, () => {
+          gatherFromBoard(false);
+          audio.boom();
+        });
         break;
 
       case 'flood':
@@ -366,7 +413,7 @@ function play(events, before) {
         break;
 
       case 'energy':
-        playEnergy(event);
+        sequence.call(() => showEnergy(event));
         break;
 
       case 'cast':
@@ -543,6 +590,15 @@ function setMotion(motion, name) {
   motion.time = 0;
 }
 
+/** A match is a reaction on the pose clock. Only cards drive attack markers. */
+function gatherFromBoard(fusion) {
+  if (heroMotion.name === 'attack' || heroMotion.name === 'hit') return;
+  if (heroMotion.name !== 'idle' && !fusion) return;
+  const name = fusion && !reducedMotion.matches ? 'gatherBurst' : 'gather';
+  if (!hero.clips[name]) return;
+  setMotion(heroMotion, name);
+}
+
 function closeAttackCue() {
   hud?.clearAttackCue();
 }
@@ -576,8 +632,15 @@ function posePortrait(rig, motion, dt) {
   const duration = rig.clips[motion.name].duration;
   if (motion.name === 'idle') motion.time = (motion.time + dt) % duration;
   else if (motion.name !== 'attack') {
+    const prior = motion.time;
     motion.time = Math.min(duration, motion.time + dt);
-    if (motion.name === 'hit' && motion.time === duration) setMotion(motion, 'idle');
+    if (motion.name === 'gatherBurst' && prior < .19 && motion.time >= .19) {
+      const spot = gatherSpots.gatherBurst;
+      fx.ring(spot.x, spot.y, PALETTE.gold, 62);
+    }
+    if (motion.time === duration && (motion.name === 'hit' || motion.name.startsWith('gather'))) {
+      setMotion(motion, 'idle');
+    }
   }
   rig.sample(motion.name, motion.time);
 }
@@ -743,17 +806,18 @@ async function boot() {
   const step = (promise, label) => promise.then(value => {
     ++complete;
     // Late siblings of a refused asset must never replace the actionable error view.
-    if (hud.active === 'loading') hud.showLoading(complete / 7, label);
+    if (hud.active === 'loading') hud.showLoading(complete / 8, label);
     return value;
   });
   const texture = file => game.browser.loadTexture(new URL('../assets/art/' + file, import.meta.url).href);
-  const [tileTexture, arenaTexture, titleTexture] = await Promise.all([
+  const [tileTexture, arenaTexture, titleTexture, loadedPortraits] = await Promise.all([
     step(texture('tiles.png'), '棋子图集'),
     step(texture('arena.webp'), '战场绘卷'),
-    step(texture('title.webp'), '封面绘卷')
+    step(texture('title.webp'), '封面绘卷'),
+    Promise.all(ATLAS_PORTRAITS.map(id => step(loadPortraitAtlas(game.browser,id), '角色立绘'))),
+    step(hud.prepareArt(), '界面纹饰'),
   ]);
-  const loadedPortraits = await Promise.all(ATLAS_PORTRAITS.map(id => step(loadPortraitAtlas(game.browser,id), '角色立绘')));
-  paintTile = createTilePainter({ Bitmap, scope: gameScope, textureLease: tileTexture });
+  paintTile = createTilePainter({ Bitmap, Sprite, scope: gameScope, textureLease: tileTexture });
   const atlases = new Map(loadedPortraits.map(data => [data.portrait.id, data]));
   buildScene(game, atlases, arenaTexture, titleTexture);
   run = { index: 0, heroHp: 1000, extra: [], bestChain: 0 };
@@ -768,6 +832,9 @@ async function boot() {
   battleArt.visible = false;
   hud.setReady(true);
   hud.showTitle();
+  // Cached native images attach asynchronously to their panels. Let that frame
+  // paint before declaring the title ready for input and screenshot capture.
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   ready = true;
   if (observeSpine) window.__spine43 = Object.freeze({ snapshot: () => hero.snapshot() });
   void hero.load();

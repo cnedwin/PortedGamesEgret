@@ -282,12 +282,13 @@ test('手牌上限挡得住抽牌', () => {
   assert.ok(battle.hand.length <= HAND_CAP, `手牌不该超过 ${HAND_CAP}`);
 });
 
-test('能量总上限挡得住囤积', () => {
-  const battle = energise(ready(), ENERGY_CAP);
+test('能量到顶时，消除事件也报告截断后的实际总量', () => {
+  const battle = energise(ready({ seed: 1 }), ENERGY_CAP);
   assert.equal(totalEnergy(battle), ENERGY_CAP * 5);
-  // 棋盘上怎么消都只加不溢出单色上限
-  debugSetBoard(battle, ['0010234', '1234012', '2340123', '3401234', '4012340', '0123401', '1234012']);
-  swapAndSettle(battle, index(battle.board, 2, 0), index(battle.board, 3, 0));
+  const events = swapAndSettle(battle, 1, 8);
+  const charges = events.filter((event) => event.type === 'energy');
+  assert.ok(charges.length > 0);
+  for (const event of charges) assert.equal(event.total, ENERGY_CAP);
   for (const element of Object.keys(battle.energy)) assert.ok(battle.energy[element] <= ENERGY_CAP);
 });
 

@@ -61,12 +61,11 @@ function repack(portrait, source) {
 
 function exportSkeleton(portrait) {
   // Reuse the rig's established pivot-to-region math, then rebuild the 4.3 tracks from their authored curves.
-  const setup = toSpineSkeleton(portrait);
+  const setup = toSpineSkeleton(portrait, { clips: MOTION_CLIPS.fire });
   const [anchorX, anchorY] = portrait.anchor;
   const root = setup.bones.find((bone) => !bone.parent);
   root.x += portrait.canvas.width / 2 - anchorX;
   root.y += anchorY - portrait.canvas.height;
-  const events = {};
   const animations = {};
   for (const [name, clip] of Object.entries(MOTION_CLIPS.fire)) {
     const bones = {};
@@ -81,9 +80,8 @@ function exportSkeleton(portrait) {
       const moving = tracks.filter(([, timeline]) => timeline.some(({ value }) => value !== 0));
       if (moving.length) bones[bone] = Object.fromEntries(moving);
     }
-    const markers = (clip.events ?? []).map(([time, name]) => ({ time, name }));
-    for (const { name } of markers) events[name] = {};
-    animations[name] = { bones, ...(markers.length ? { events: markers } : {}) };
+    // Markers and slot order share the same timeline in both exports.
+    animations[name] = { ...setup.animations[name], bones };
   }
   return {
     skeleton: {
@@ -97,7 +95,7 @@ function exportSkeleton(portrait) {
     bones: setup.bones,
     slots: setup.slots,
     skins: setup.skins,
-    events,
+    events: setup.events,
     animations,
   };
 }

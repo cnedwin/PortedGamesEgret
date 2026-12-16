@@ -7,14 +7,17 @@ import { ENERGY_CAP, STEPS_PER_TURN } from '../core/battle.mjs';
 import { ENERGY_SLOTS, STAGE } from '../view/layout.mjs';
 
 const C = {
-  ink: 0x101918, jade: 0x172923, dark: 0x0e1917, edge: 0x7c694b,
-  gold: 0xd8b782, ivory: 0xf6e7c9, dim: 0xbeb09a, red: 0xd76b4f,
-  green: 0x75b485, redDeep: 0x963e2b, goldDeep: 0xa5804d, track: 0x39443f,
+  ink: 0x0b1718, jade: 0x112623, dark: 0x0b1416, edge: 0x997546,
+  gold: 0xf0c680, ivory: 0xffefd0, dim: 0xd4c7ae, red: 0xf1674b,
+  green: 0x64d0a7, redDeep: 0xad3425, track: 0x403d34,
 };
 const SKIN = {
-  text: C.ivory, panel: C.jade, panelAlpha: 0.96, button: 0x263a30, buttonText: C.ivory,
-  disabled: 0x43504a, accent: C.gold, track: C.track, radius: 6, size: 25, dim: 0.68,
+  text: C.ivory, panel: C.jade, panelAlpha: 1, button: 0x234740, buttonText: C.ivory,
+  disabled: 0x36433f, accent: C.gold, track: C.track, radius: 4, size: 25, dim: 0.72,
 };
+const DISPLAY = {fontFamily:'KaiTi',bold:true};
+const CENTER = {align:'center'};
+const ELEMENT_LIGHT = {fire:0xff9781, earth:0xffca6e, metal:0xdbe9fd, water:0x87ceff, wood:0x91e9a8};
 const ENCOUNTER = { shanjiao: '第一阵 · 守林', chijiao: '第二阵 · 断桥', hundun: '第三阵 · 阵眼' };
 const BOND_LABELS = { swordShield: '剑盾同源', samadhi: '三昧', echo: '残响', chainBody: '连锁体质', starlane: '星轨' };
 const FONTS = ['Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'sans-serif'];
@@ -27,38 +30,112 @@ function tint(a, b, n) {
 const box = (x,y,width,height,children=[],style={}) => ({type:'panel',x,y,width,height,children,...style});
 const word = (name,x,y,width,height,text,size=25,style={}) =>
   ({type:'text',...(name ? {name} : {}),x,y,width,height,text,size,...style});
-const button = (name,x,y,width,height,text,size=28,style={}) =>
-  ({type:'button',name,x,y,width,height,text,size,color:0x263a30,border:{color:C.edge,width:1.5},...style});
+const imageUrl = file => new URL('../../assets/art/ui/'+file,import.meta.url).href;
+const fittings = ['action','choice','edict','filigree','lettering','lintel','meridian','seal','sill','slip','tablet','vital'];
+const art = (file,x,y,width,height) => ({type:'image',x,y,width,height,src:imageUrl(file+'.webp'),
+  ...(file==='lettering'?{name:'title-mark',label:'五行牌阵'}:{semantic:false})});
+// The transparent fittings sit over standard controls. Their uncovered centres
+// keep the native disabled state, animated colour and live label visible.
+const button = (name,x,y,width,height,text,size=28,primary=false) => [
+  {type:'button',name,x,y,width,height,text,size,color:primary?C.redDeep:SKIN.button,textColor:C.ivory},
+  art(width<=96?'seal':width<300?'choice':'action',x,y,width,height),
+];
 const line = (x,y,width,color=C.edge) => box(x,y,width,2,[],{color});
 const root = children => box(0,0,STAGE.width,STAGE.height,children);
 const panelName = (name,x,y,w,h,style={}) => box(x,y,w,h,[],{name,...style});
 const health = (shown, max) => `${Math.max(0,Math.ceil(shown?.hp ?? 0))} / ${max ?? 0}`;
 const hpRatio = (shown,max) => clamp((shown?.hp ?? 0) / (max || 1));
 const cardDetail = card => `${card.cost} · ${ELEMENT_INFO[card.element].name}能量\n${card.text}`;
-const cardColor = (card, ready) => tint(C.dark, hex(ELEMENT_INFO[card.element].deep), ready ? .57 : .25);
+const shownEnergy = (state, element) => (state.vitals ?? state.battle)?.energy?.[element] ?? 0;
+const emblem = (element,x,y,size) => ({type:'image',x,y,width:size,height:size,semantic:false,
+  src:imageUrl(element+'.png')});
 
-const emblem = (element,x,y,size) => ({type:'image',x,y,width:size,height:size,
-  src:new URL('../../assets/art/ui/'+element+'.png',import.meta.url).href});
-/** Rich native card: the tappable, focusable panel is the only action; its image,
- * fee badge and wrapped words are decorative children, not extra hit targets. */
-function makeCard(card, name, x, y, width, height, { reward = false } = {}) {
-  const info=ELEMENT_INFO[card.element], color=hex(info.color);
-  const emblemSize=reward?68:42, badge=reward?42:29, titleY=reward?85:48;
-  const titleH=reward?43:32, elemY=titleY+titleH, elemH=reward?31:23, bodyY=elemY+elemH;
-  const bodyH=height-bodyY-5;
-  return box(x,y,width,height,[
-    box(4,4,width-8,height-8,[],{border:{color:tint(C.edge,color,.45),width:1}}),
-    box(9,6,width-18,2,[],{color}),
-    box(8,10,badge,badge,[],{color:0x121a18,border:{color:C.gold,width:1.5}}),
-    word(null,8,10,badge,badge,String(card.cost),reward?26:20,{bold:true,align:'center',color:C.gold}),
-    emblem(card.element,(width-emblemSize)/2,reward?13:8,emblemSize),
-    word(null,5,titleY,width-10,titleH,card.name,reward?33:28,{bold:true,align:'center'}),
-    word(null,5,elemY,width-10,elemH,info.name+' · 能量',reward?22:17,{color,align:'center'}),
-    word(null,8,bodyY,width-16,bodyH,card.text,reward?24:19,{
-      paragraph:paragraph(reward?28:21,reward?7:3),align:'left',color:C.ivory,
-    }),
-  ],{name,role:'button',label:card.name+' · '+cardDetail(card).replaceAll('\n',' · '),
-      color:cardColor(card,reward),alpha:.99,border:{color:card.ult?C.gold:tint(C.edge,color,.45),width:card.ult?3:2}});
+function sheet(top,height) {
+  const end=top+height;
+  return [
+    box(35,top+91,680,height-182,[],{color:C.jade}),
+    ...[37,713,46,704].map(x=>box(x-1.5,top+100,3,height-200,[],{color:C.edge})),
+    art('lintel',35,top,680,114),
+    art('sill',35,end-114,680,114),
+  ];
+}
+function spirits(y) {
+  return [
+    line(95,y+23,122),line(533,y+23,122),
+    ...ELEMENT_ORDER.map((element,index)=>emblem(element,230+index*60,y,50)),
+  ];
+}
+
+// The short face uses at most two lines. Keep the complete card rules on its
+// semantic button, the inspection sheet, and each reward candidate.
+function brief(effect) {
+  switch(effect.do) {
+    case 'damage':
+      if(effect.scaleShield)return `盾×${Math.round(effect.scaleShield*100)}%`;
+      return '伤害 '+effect.amount+(effect.hits?'×'+effect.hits:effect.pierce?' 穿盾':'');
+    case 'shield': return '护盾 '+effect.amount;
+    case 'heal': return '回复 '+effect.amount;
+    case 'regrow': return '回春 '+effect.amount;
+    case 'poison': return '毒 '+effect.amount+'×'+effect.turns;
+    case 'buff': return '攻击×'+effect.nextAttack;
+    case 'draw': return '抽 '+effect.n+' 张';
+    case 'flood': return '落水块';
+    case 'delay': return '推迟 '+effect.n+' 步';
+    case 'clear': return {row:'清底行',col:effect.where.count===2?'清两列':'清整列',
+      cross:'十字消',rows:'清两行'}[effect.where.type];
+    case 'paint': return ({all:'全盘',row:'底行',col:'左列'}[effect.where.type]??effect.where.count+'格')
+      +'染'+ELEMENT_INFO[effect.kind].name;
+  }
+}
+function makeCard(card,name,x,y,bindings) {
+  const w=134,h=172,info=ELEMENT_INFO[card.element],light=ELEMENT_LIGHT[card.element];
+  const ready=s=>shownEnergy(s,card.element)>=card.cost;
+  const effectLines=card.effects.map(brief);
+  const [primary,secondary]=card.effects;
+  // Both three-effect cards pair a strike or heal with a shield before their final effect.
+  if(effectLines.length===3 && secondary.do==='shield'){
+    const opening=primary.do==='heal'?'回':'伤';
+    effectLines.splice(0,2,`${opening}${primary.amount} 盾${secondary.amount}`);
+  }
+  if(effectLines.length===1) {
+    if(primary.perChain)effectLines.push('连锁 +'+primary.perChain);
+    if(primary.pierce)effectLines.splice(0,1,'伤害 '+primary.amount,'无视护盾');
+    if(primary.scaleShield)effectLines.push('造成伤害');
+  }
+  const status=name+'-status',ribbon=name+'-ribbon';
+  bindings[ribbon]={visible:ready};
+  bindings[status]={
+    text:s=>ready(s)?'可出牌':`差 ${card.cost-shownEnergy(s,card.element)} ${info.name}`,
+    color:s=>ready(s)?0x401f12:light,
+  };
+  const first=tint(C.ink,hex(info.deep),.52),charged=tint(C.ink,hex(info.deep),.97);
+  const pulse=tint(C.ink,light,.55);
+  bindings[name]={
+    color:s=>ready(s)?(s.pulse.has(card.element)?pulse:charged):first,
+  };
+  return box(x,y,w,h,[
+    art('slip',0,0,w,h),
+    emblem(card.element,19,8,42),
+    word(null,61,9,57,39,card.cost+' '+info.name,23,{...CENTER,bold:true,color:light}),
+    word(null,4,45,w-8,34,card.name,29,{...DISPLAY,...CENTER,color:card.ult?C.gold:C.ivory}),
+    ...effectLines.map((text,i)=>word(null,5,80+(effectLines.length===1?15:27*i),w-10,29,
+      text,text.length>7?18:22,{...CENTER,color:C.ivory})),
+    panelName(ribbon,10,134,w-20,28,{color:0xffce72}),
+    word(status,7,133,w-14,30,'',21,{...CENTER,bold:true}),
+  ],{name,role:'button',label:card.name+' · '+cardDetail(card).replaceAll('\n',' · '),color:first});
+}
+
+function rewardCard(card,name,x,y) {
+  const w=202,h=386,info=ELEMENT_INFO[card.element],light=ELEMENT_LIGHT[card.element];
+  return box(x,y,w,h,[
+    art('edict',0,0,w,h),
+    box(11,12,w-22,186,[],{color:hex(info.deep),alpha:.48}),
+    emblem(card.element,59,22,84),
+    word(null,7,110,w-14,46,card.name,36,{...DISPLAY,...CENTER,color:card.ult?C.gold:C.ivory}),
+    word(null,8,157,w-16,36,`${card.cost} ${info.name}能量`,23,{bold:true,...CENTER,color:light}),
+    line(19,197,w-38),
+    word(null,17,211,w-34,158,card.text,22,{paragraph:paragraph(26,6),...CENTER}),
+  ],{name,role:'button',label:card.name+' · '+cardDetail(card).replaceAll('\n',' · '),color:C.ink});
 }
 const guideLines = [
   ['消除','拖动或点选相邻两格。三个同色即可消除，四连出消行块，五连出彩虹块，L 形出炸弹。'],
@@ -83,9 +160,41 @@ export function createHud({
   let active = 'loading', handSignature = '', handView = null, overlay = null, sub = null, subKind = null;
   let handActive = null;
   const floats = [], specs = new Map();
+  let combat = null;
+  const missing = new Set();
+
+  // Share exact URLs with game.image. BrowserGame retains these leases in the
+  // game scope and limits concurrent decodes across scene art and HUD images.
+  async function prepareArt() {
+    const files=[...fittings.map(name=>name+'.webp'),...ELEMENT_ORDER.map(name=>name+'.png')];
+    await Promise.all(files.map(async file=>{
+      const url=imageUrl(file);
+      try {
+        await game.browser.loadTexture(url);
+      } catch {
+        missing.add(url);
+        console.warn('界面图片无法加载，使用简版界面',file);
+      }
+    }));
+  }
+  // Resolve unavailable decoration before mounting. All controls retain their
+  // positions, actions and labels. The wordmark always has a native text form.
+  function available(part) {
+    if(!missing.size)return part;
+    if(part.children)return {...part,children:part.children.map(available)};
+    if(part.type!=='image'||!missing.has(part.src))return part;
+    const {x,y,width,height}=part;
+    if(part.name==='title-mark'){
+      return word(part.name,x,y,width,height,part.label,91,{...DISPLAY,...CENTER,color:C.gold});
+    }
+    if(['tablet','vital','meridian','lintel','sill'].some(file=>part.src===imageUrl(file+'.webp'))){
+      return box(x,y,width,height,[],{color:C.jade,border:{color:C.edge,width:2}});
+    }
+    return {type:'space',x,y,width,height};
+  }
 
   function show(label, children, bindings={}, { modal=false, dim=SKIN.dim, initialFocus, dismiss, meta={}, gamepad=true }={}) {
-    const description = {label,area:'screen',modal,skin:{...SKIN,dim},root:root(children)};
+    const description = {label,area:'screen',modal,skin:{...SKIN,dim},root:available(root(children))};
     const parts=[];
     function visit(part) {
       if(part.type==='button'||part.type==='toggle'||(part.type==='panel'&&bindings[part.name]?.tap))parts.push(part);
@@ -120,7 +229,7 @@ export function createHud({
     releaseFloats();
   }
   function hideCombat() {
-    combat.hide();
+    combat?.hide();
     handView?.hide();
     syncHandAction();
     clearFeedback();
@@ -133,7 +242,7 @@ export function createHud({
     hideCombat();
   }
   function muteControl() {
-    return button('mute',630,27,88,88,'声音',24,{color:0x1b2c25,border:{color:C.gold,width:1.5}});
+    return button('mute',637,19,90,90,'声音',24);
   }
   const muteBind = {text:() => audio?.muted ? '静音' : '声音',tap:() => onToggleMute?.()};
   const actionLocked = s => !s.battle || s.resolving || s.battle.phase !== 'player' || s.battle.over !== null;
@@ -152,33 +261,36 @@ export function createHud({
   function bonds(s, start, end) {return (s.battle?.bonds ?? []).slice(start,end).map(x => BOND_LABELS[x] ?? x).join(' · ');}
 
   const combatParts = [
-    box(30,27,323,183,[],{color:C.ink,alpha:.9,border:{color:C.edge,width:1}}),
-    word('encounter',48,31,288,41,'',22,{color:C.gold}),
-    word('enemy-name',47,64,292,57,'',48,{bold:true}),
-    {type:'bar',name:'enemy-hp',label:'首领气血',x:49,y:125,width:278,height:12,value:1,color:C.red},
-    word('enemy-hp-text',48,138,288,31,'',24),
-    word('enemy-shield',203,138,124,30,'',20,{color:C.gold,align:'right'}),
-    word('enemy-intent',48,165,294,36,'',23,{color:C.gold,bold:true}),
-    box(493,40,131,55,[],{color:C.dark,alpha:.94,border:{color:C.edge,width:1.5}}),
-    word('turn',493,40,131,55,'',25,{align:'center'}),
-    muteControl(),
-    box(31,386,294,78,[],{color:C.jade,alpha:.93,border:{color:0x638a6d,width:1.5}}),
-    word('hero-hp-text',44,389,265,36,'',25,{color:0xc5e5bd}),
-    word('hero-shield',216,391,92,32,'',20,{color:C.gold,align:'right'}),
-    {type:'bar',name:'hero-hp',label:'主角气血',x:46,y:433,width:263,height:12,value:1,color:C.green},
-    word('energy-label',440,310,249,36,'五行能量',22,{align:'center',color:C.gold}),
-    word('bond-a',345,570,376,30,'',20,{color:C.gold,align:'right'}),
-    word('bond-b',345,601,376,28,'',20,{color:C.gold,align:'right'}),
-    button('hand-details',31,563,255,90,'查看手牌',28,{color:0x23372b}),
-    box(31,1530,688,90,[],{color:C.jade,alpha:.94,border:{color:C.edge,width:1}}),
-    word('steps',43,1530,405,86,'',28,{bold:true,color:C.gold}),
-    button('end-turn',472,1530,247,90,'结束回合',31,{color:C.goldDeep,textColor:0x241a12,border:{color:0xe6ca96,width:2}}),
-    panelName('banner-panel',31,334,405,45,{color:C.dark,alpha:.94,border:{color:C.edge,width:1}}),
-    word('banner',44,335,379,43,'',25,{color:C.gold,bold:true}),
-    panelName('attack-cue-panel',31,223,420,70,{color:0x59261e,alpha:.94,border:{color:C.gold,width:2}}),
-    word('attack-cue',45,224,392,68,'',27,{color:0xffde9d,bold:true}),
-    panelName('chain-panel',226,1073,298,83,{color:C.dark,alpha:.9,border:{color:C.gold,width:2}}),
-    word('chain',226,1073,298,83,'',39,{color:0xffdc8a,bold:true,align:'center'}),
+    // Enemy, next action and round share a single tablet clear of the boss's face.
+    art('tablet',18,16,346,204),
+    word('encounter',43,34,182,32,'',23,{color:C.gold}),
+    word('turn',217,34,123,32,'',22,{align:'right',color:C.dim}),
+    word('enemy-name',39,65,97,58,'',45,DISPLAY),
+    word('enemy-hp-text',197,74,139,42,'',24,{align:'right',bold:true}),
+    {type:'bar',name:'enemy-hp',label:'首领气血',x:44,y:126,width:293,height:14,value:1,color:C.red},
+    word('enemy-shield',134,76,62,38,'',19,{color:C.gold}),
+    box(41,152,298,43,[],{color:0x472823}),
+    word('enemy-intent',43,152,294,43,'',26,{...CENTER,color:C.gold,bold:true}),
+    ...muteControl(),
+    art('vital',18,355,328,86),
+    word('hero-hp-text',48,366,184,37,'',23,{bold:true,color:0xcaf8dc}),
+    word('hero-shield',232,366,85,37,'',21,{color:C.gold,align:'right'}),
+    {type:'bar',name:'hero-hp',label:'主角气血',x:47,y:405,width:270,height:13,value:1,color:C.green},
+    art('meridian',415,287,300,286),
+    word('energy-label',441,301,248,38,'五行能量',26,{...DISPLAY,...CENTER,color:C.gold}),
+    word('bond-a',346,568,380,34,'',21,{color:C.gold,align:'right'}),
+    word('bond-b',346,602,380,32,'',21,{color:C.gold,align:'right'}),
+    // Keep the hand inspection action reachable without covering the hero.
+    box(18,1529,714,94,[],{color:C.ink}),
+    word('steps',27,1530,233,90,'',26,{...CENTER,bold:true,color:C.gold}),
+    ...button('hand-details',262,1530,228,90,'查看手牌',27),
+    ...button('end-turn',501,1530,228,90,'结束回合',28,true),
+    panelName('banner-panel',23,280,399,58,{color:C.dark,alpha:.94,border:{color:C.edge,width:1.5}}),
+    word('banner',35,280,375,58,'',25,{...CENTER,color:C.gold,bold:true}),
+    panelName('attack-cue-panel',23,224,409,54,{color:0x59261e,alpha:.94,border:{color:C.gold,width:2}}),
+    word('attack-cue',35,224,385,54,'',26,{...CENTER,color:0xffde9d,bold:true}),
+    panelName('chain-panel',250,833,250,54,{color:C.dark,alpha:.94,border:{color:C.gold,width:2}}),
+    word('chain',250,833,250,54,'',27,{color:0xffdc8a,bold:true,align:'center'}),
   ];
   const combatBindings = {
     'encounter':{text:s=>ENCOUNTER[currentEnemy(s)?.id] ?? currentEnemy(s)?.title ?? ''},
@@ -204,17 +316,18 @@ export function createHud({
     chain:{text:s=>s.chainText,visible:s=>s.chainLeft>0},
   };
   for (const [i, element] of ELEMENT_ORDER.entries()) {
-    const info = ELEMENT_INFO[element], pos = ENERGY_SLOTS[i];
-    const x=pos.x-58,y=pos.y-29, bg='energy-bg-'+element,name='energy-'+element;
-    combatParts.push(panelName(bg,x,y,116,62,{color:tint(C.dark,hex(info.deep),.3),border:{color:hex(info.deep),width:1.5}}),
-      word(name,x,y,116,62,'',30,{align:'center',bold:true,color:hex(info.color)}));
-    combatBindings[bg] = {color:s=>s.pulse.has(element)?tint(C.dark,hex(info.color),.55):
-      tint(C.dark,hex(info.deep),(s.battle?.energy[element]??0)>=ENERGY_CAP?.85:.28)};
-    combatBindings[name] = {text:s=>`${info.name} ${s.battle?.energy[element]??0}`,
-      color:s=>(s.battle?.energy[element]??0)>=ENERGY_CAP?C.ivory:hex(info.color)};
+    const info=ELEMENT_INFO[element],pos=ENERGY_SLOTS[i],light=ELEMENT_LIGHT[element];
+    const x=pos.x-60,y=pos.y-28,bg='energy-bg-'+element,name='energy-'+element;
+    const base=tint(C.dark,hex(info.deep),.18),full=tint(C.dark,hex(info.deep),.95),flash=tint(C.dark,light,.6);
+    combatParts.push(
+      panelName(bg,x,y,120,56,{color:base,alpha:.65}),
+      emblem(element,x+3,y+6,44),
+      word(name,x+48,y,72,56,'',25,{...CENTER,bold:true,color:light}),
+    );
+    combatBindings[bg]={color:s=>s.pulse.has(element)?flash:shownEnergy(s,element)>=ENERGY_CAP?full:base};
+    combatBindings[name]={text:s=>`${info.name} ${shownEnergy(s,element)}`,
+      color:s=>shownEnergy(s,element)>=ENERGY_CAP?C.ivory:light};
   }
-  const combat = show('战斗界面',combatParts,combatBindings);
-  combat.hide();
 
   function syncHandAction() {
     if (!handView) return;
@@ -228,18 +341,17 @@ export function createHud({
     if (!state.hand.length) {
       close(handView);handView=null;handActive=null;return;
     }
-    const width=130,height=169,gap=8,left=(STAGE.width-(state.hand.length*width+(state.hand.length-1)*gap))/2;
+    const width=134,gap=6,left=(STAGE.width-(state.hand.length*width+(state.hand.length-1)*gap))/2;
     const parts=[], bindings={}, meta={};
     state.hand.forEach((card,index)=>{
       const name='hand-'+card.uid;
-      parts.push(makeCard(card,name,left+index*(width+gap),658,width,height));
-      bindings[name]={color:s=>actionLocked(s)?cardColor(card,false):cardColor(card,(s.battle?.energy[card.element]??0)>=card.cost),
-        tap:()=>{if(active==='battle' && !sub && !actionLocked(state))onCard?.(card.uid);}};
+      parts.push(makeCard(card,name,left+index*(width+gap),650,bindings));
+      bindings[name].tap=()=>{if(active==='battle' && !sub && !actionLocked(state))onCard?.(card.uid);};
       meta[name]={uid:card.uid,card:{...card}};
     });
     if(handView){
       // The engine retains rows whose key and authored geometry remain unchanged.
-      handView.replaceChildren('hand-collection',parts,bindings);
+      handView.replaceChildren('hand-collection',parts.map(available),bindings);
       specs.set(handView,{parts,bindings,meta});
     }else{
       handView=show('手牌',[box(0,0,STAGE.width,STAGE.height,parts,{name:'hand-collection',label:'当前手牌'})],bindings,{meta});
@@ -251,21 +363,25 @@ export function createHud({
 
   function openDetails() {
     if (!state.hand.length || sub || active!=='battle') return;
-    const height=180+state.hand.length*111;
+    const height=251+state.hand.length*132;
     const top=Math.round((STAGE.height-height)/2);
     const pieces=[
-      box(37,top,676,height,[],{color:C.jade,border:{color:C.gold,width:2}}),
-      word(null,63,top+24,497,76,'当前手牌',38,{bold:true}),
-      button('close',600,top+18,90,90,'×',45),
-      line(62,top+112,626),
+      ...sheet(top,height),
+      word(null,183,top+35,384,69,'当前手牌',47,{...DISPLAY,...CENTER}),
+      ...button('close',593,top+32,90,90,'×',42),
+      art('filigree',150,top+99,450,35),
     ];
     state.hand.forEach((card,index)=>{
-      const info=ELEMENT_INFO[card.element], y=top+121+index*111;
-      pieces.push(emblem(card.element,65,y,46),
-        word('detail-name-'+index,130,y,375,42,card.name,30,{bold:true}),
-        word('detail-cost-'+index,477,y,209,42,`${card.cost} ${info.name}能量`,24,{color:C.gold,align:'right'}),
-        word('detail-'+index,130,y+43,545,61,card.text,23,{paragraph:paragraph(27,3)}));
-      if(index<state.hand.length-1) pieces.push(line(62,y+105,626));
+      const info=ELEMENT_INFO[card.element], y=top+141+index*132;
+      const ready=shownEnergy(state,card.element)>=card.cost;
+      pieces.push(
+        box(63,y,624,120,[],{color:hex(info.deep),alpha:ready?.42:.14}),
+        emblem(card.element,77,y+23,72),
+        word('detail-name-'+index,165,y+3,230,45,card.name,34,DISPLAY),
+        word('detail-cost-'+index,393,y+5,272,41,`${card.cost} ${info.name}能量`,25,
+          {bold:true,color:ELEMENT_LIGHT[card.element],align:'right'}),
+        word('detail-'+index,165,y+51,507,65,card.text,24,{paragraph:paragraph(30,2)}));
+      if(index<state.hand.length-1) pieces.push(line(73,y+125,605));
     });
     subKind='details';
     sub = show('当前手牌',pieces,{close:{tap:closeDetails}},{modal:true,initialFocus:'close',dismiss:closeDetails});
@@ -274,21 +390,28 @@ export function createHud({
     if (sub || active!=='title') return;
     onGuide?.();
     const pieces=[
-      box(36,361,678,902,[],{color:C.jade,border:{color:C.gold,width:2}}),
-      word(null,70,389,610,75,'阵法说明',47,{bold:true,align:'center'}),
-      line(73,477,604),
+      ...sheet(292,1040),
+      word(null,150,327,450,78,'阵法说明',54,{...DISPLAY,...CENTER}),
+      art('filigree',105,410,540,42),
     ];
     guideLines.forEach(([heading,body],i)=>{
-      const y=505+i*153;
-      pieces.push(word('guide-heading-'+i,71,y,608,38,heading,28,{color:C.gold,bold:true}),
-        word('guide-body-'+i,71,y+41,608,90,body,27,{paragraph:paragraph(35,3)}));
+      const y=463+i*176;
+      pieces.push(
+        word(null,81,y+1,56,48,['壹','贰','叁','肆'][i],30,{...DISPLAY,...CENTER,color:0xc38b54}),
+        word('guide-heading-'+i,151,y,440,48,heading,35,{...DISPLAY,color:C.gold}),
+        word('guide-body-'+i,96,y+56,558,114,body,28,{paragraph:paragraph(36,3)}));
+      if(i<guideLines.length-1)pieces.push(line(95,y+167,560));
     });
-    pieces.push(button('close',235,1132,280,91,'返回',32,{color:C.goldDeep,textColor:0x241a12}));
+    pieces.push(...button('close',199,1172,352,96,'返回',34,true));
     subKind='guide';
     sub = show('阵法说明',pieces,{close:{tap:closeDetails}},{modal:true,initialFocus:'close',dismiss:closeDetails});
   }
   function render(battle,{vitals=battle,resolving=false,enemyStrike=null}={}) {
     state.battle=battle;state.vitals=vitals;state.resolving=resolving;state.enemyStrike=enemyStrike;state.hand=battle.hand;
+    if(!combat){
+      combat=show('战斗界面',combatParts,combatBindings);
+      if(active!=='battle')combat.hide();
+    }
     const next=battle.hand.map(card=>card.uid+':'+card.cost).join('|');
     if(next!==handSignature){
       const reopen=subKind==='details';
@@ -308,47 +431,46 @@ export function createHud({
     if(active==='loading'&&overlay)return;
     opening('loading');
     overlay=show('正在加载',[
-      box(42,1080,666,409,[],{color:C.dark,alpha:.97,border:{color:C.edge,width:2}}),
-      word(null,68,1100,614,114,'五行牌阵',72,{bold:true,align:'center'}),
-      word('loading-label',85,1233,580,70,'',31,{align:'center',color:C.gold}),
-      {type:'bar',name:'loading-progress',label:'加载进度',x:108,y:1328,width:534,height:19,value:0,color:C.gold},
-      word('loading-percent',85,1360,580,80,'0%',28,{align:'center'}),
+      line(209,635,332),
+      word(null,68,652,614,125,'五行牌阵',80,{...DISPLAY,...CENTER}),
+      word('loading-label',85,794,580,66,'',30,{...CENTER,color:C.gold}),
+      {type:'bar',name:'loading-progress',label:'加载进度',x:125,y:881,width:500,height:13,value:0,color:C.gold},
+      word('loading-percent',85,915,580,60,'0%',29,{...CENTER}),
     ],{'loading-label':{text:s=>s.loadingLabel},'loading-progress':{value:s=>s.progress},
       'loading-percent':{text:s=>Math.floor(s.progress*100)+'%'}},{modal:true,dim:0});
   }
   function showTitle() {
     opening('title');
     overlay=show('五行牌阵',[
-      // The title artwork remains in the world layer; this view supplies only border and lower title sheet.
-      box(16,16,718,1592,[],{border:{color:C.edge,width:1.5}}),
-      box(18,1100,714,506,[],{color:C.dark,alpha:.94}),
-      line(233,1120,42,C.gold),
-      ...ELEMENT_ORDER.map((element,index)=>emblem(element,288+index*38,1101,37)),
-      line(491,1120,42,C.gold),
-      word(null,27,1147,696,116,'五行牌阵',88,{bold:true,align:'center'}),
-      word(null,40,1262,670,55,'F I V E   P H A S E S',27,{color:C.gold,bold:true,align:'center'}),
-      word(null,40,1311,670,59,'消除聚灵，出牌破阵。',30,{color:C.gold,align:'center'}),
-      button('start',253,1378,244,88,'开阵',37,{color:C.redDeep,border:{color:0xdfa97e,width:2.5}}),
-      button('guide',239,1481,272,88,'阵法说明',28),
-      muteControl(),
+      // Let the existing cover fade through the lettering instead of cutting
+      // across the mountains with an opaque lower sheet.
+      ...spirits(940),
+      art('lettering',75,1006,600,180),
+      word(null,40,1184,670,48,'F I V E   P H A S E S',26,{...CENTER,bold:true,color:C.gold}),
+      word(null,40,1232,670,65,'消除聚灵，出牌破阵。',32,{...DISPLAY,...CENTER}),
+      ...button('start',199,1321,352,96,'开阵',42,true),
+      ...button('guide',199,1438,352,96,'阵法说明',31),
+      art('filigree',141,1552,468,37),
+      ...muteControl(),
     ],{start:{disabled:s=>!s.ready,text:s=>s.ready?'开阵':'正在备阵…',tap:()=>onStart?.()},
       guide:{tap:openGuide},mute:muteBind},{modal:true,dim:0,...(state.ready?{initialFocus:'start'}:{})});
   }
   function showReward({enemyName,heroHp,cards}) {
     opening('reward');
     const pieces=[
-      box(36,392,678,852,[],{color:C.jade,border:{color:C.gold,width:2}}),
-      word('reward-status',61,418,628,64,`${enemyName}已破　气血 ${heroHp}`,30,{color:C.gold,align:'center'}),
-      word(null,60,482,630,94,'择一张牌',65,{align:'center',bold:true}),
-      word('reward-explanation',60,582,630,55,'所选牌将加入下一阵的牌组。',27,{align:'center'}),
-      line(64,650,622),
-      button('skip-reward',196,1098,358,90,'不拿了，继续',31),muteControl(),
+      ...sheet(320,984),
+      word(null,133,353,484,84,'择一张牌',59,{...DISPLAY,...CENTER}),
+      word('reward-status',61,445,628,52,`${enemyName}已破　气血 ${heroHp}`,29,{...CENTER,color:C.gold}),
+      art('filigree',105,504,540,42),
+      word('reward-explanation',60,997,630,64,'所选牌将加入下一阵的牌组。',28,CENTER),
+      ...button('skip-reward',199,1114,352,96,'不拿了，继续',31),
+      ...muteControl(),
     ];
     const bindings={'skip-reward':{tap:()=>onSkip?.()},mute:muteBind},meta={};
-    const width=192,gap=15,left=(STAGE.width-(cards.length*width+(cards.length-1)*gap))/2;
+    const width=202,gap=11,left=(STAGE.width-(cards.length*width+(cards.length-1)*gap))/2;
     cards.forEach((card,index)=>{
       const name='reward-'+index;
-      pieces.push(makeCard(card,name,left+index*(width+gap),670,width,388,{reward:true}));
+      pieces.push(rewardCard(card,name,left+index*(width+gap),574));
       bindings[name]={tap:()=>onReward?.(card.id,card)};
       meta[name]={card:{...card}};
     });
@@ -356,14 +478,18 @@ export function createHud({
   }
   function showOver({result,index,enemyName,heroHp,bestChain}) {
     opening('over');
-    const won=result==='win',detail=won?`三关全破，剩余气血 ${Math.round(heroHp)}，最高连锁 ${bestChain} 层。`:
-      `倒在第 ${index+1} 关·${enemyName}，最高连锁 ${bestChain} 层。`;
+    const won=result==='win';
+    const progress=won?`三关全破，剩余气血 ${Math.round(heroHp)}`:`倒在第 ${index+1} 关 · ${enemyName}`;
+    const detail=`${progress}\n最高连锁 ${bestChain} 层`;
     overlay=show(won?'三关皆破':'倒下了',[
-      box(55,543,640,541,[],{color:C.jade,border:{color:won?C.gold:0xc57b55,width:2.5}}),
-      word(null,75,589,600,75,won?'✦ 阵成 ✦':'阵破',35,{color:C.gold,align:'center'}),
-      word(null,72,668,606,126,won?'三关皆破':'倒下了',70,{bold:true,align:'center'}),
-      word('result-detail',92,813,566,117,detail,31,{align:'center',paragraph:paragraph(41,3)}),
-      button('restart',200,956,350,97,'再来一局',36,{color:C.redDeep,border:{color:0xdfa97e,width:2}}),muteControl(),
+      ...sheet(455,714),
+      word(null,137,498,476,68,won?'阵成':'阵破',38,{...DISPLAY,...CENTER,color:won?C.gold:0xf79875}),
+      ...spirits(598),
+      word(null,72,668,606,119,won?'三关皆破':'倒下了',79,{...DISPLAY,...CENTER}),
+      art('filigree',105,796,540,42),
+      word('result-detail',94,852,562,123,detail,31,{...CENTER,paragraph:paragraph(41,3)}),
+      ...button('restart',199,1001,352,96,'再来一局',36,true),
+      ...muteControl(),
     ],{restart:{tap:()=>onRestart?.()},mute:muteBind},{modal:true,initialFocus:'restart'});
   }
   function setReady(ready=true) {
@@ -375,10 +501,14 @@ export function createHud({
     opening('error');
     const error=String(reason?.message??reason??'资源加载失败').slice(0,140);
     overlay=show('加载失败',[
-      box(45,573,660,478,[],{color:C.jade,border:{color:C.gold,width:2}}),
-      word(null,72,617,606,91,'备阵失败',48,{bold:true,align:'center'}),
-      word('error-detail',89,729,572,151,error,28,{paragraph:paragraph(38,4)}),
-      button('retry',205,923,340,90,'重新加载',32,{color:C.redDeep}),
+      // A load failure must keep a working retry path without any textures.
+      box(47,476,656,632,[],{color:C.jade,border:{color:C.gold,width:2}}),
+      box(58,487,634,610,[],{border:{color:C.edge,width:1.5}}),
+      word(null,72,520,606,90,'备阵失败',53,{...DISPLAY,...CENTER,color:C.gold}),
+      line(112,626,526),
+      word('error-detail',89,659,572,235,error,26,{paragraph:paragraph(33,7)}),
+      {type:'button',name:'retry',x:199,y:920,width:352,height:96,text:'重新加载',size:32,
+        color:C.redDeep,border:{color:C.gold,width:2}},
     ],{retry:{tap:()=>retry?.()}},{modal:true,initialFocus:'retry',dim:0});
   }
   function floater(value,{x=STAGE.width/2,y=780,kind='damage',element=null}={}) {
@@ -429,12 +559,14 @@ export function createHud({
 
   return {
     render,resetHand:()=>{handSignature='';},closeDetails,
-    floater,chain(count){if(count>=2){state.chainText=`连锁 ×${count}`;state.chainLeft=.9;}},
+    floater,
+    combo(count) {state.chainText=`五行合阵 · ${count} 格`;state.chainLeft=.75;},
+    chain(count){if(count>=2){state.chainText=`连锁 ×${count}`;state.chainLeft=.9;}},
     banner(text,ms=1400){state.bannerText=String(text);state.bannerLeft=ms/1000;},
     pulse(element){state.pulse.set(element,.42);},
     attackCue(text,boss){state.cue=String(text);state.cueBoss=boss;},
     clearAttackCue(){state.cue='';},
-    showLoading,showTitle,showReward,showOver,hideOverlays,setReady,showError,tick,rect,buttons,
+    prepareArt,showLoading,showTitle,showReward,showOver,hideOverlays,setReady,showError,tick,rect,buttons,
     get active(){return active;},get modalOpen(){return sub!==null;},
     get views(){return {combat,hand:handView,overlay,sub};},
   };

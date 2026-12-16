@@ -1,12 +1,37 @@
+import { ELEMENTS } from '../core/board.mjs';
 import { CUES } from './audio-cues.mjs';
 
 const ASSETS = new URL('../../assets/audio/', import.meta.url);
-const TRACKS = new Set(['title', 'shanjiao', 'chijiao', 'hundun']);
+const BATTLE_BPM = { shanjiao: 105, chijiao: 126, hundun: 144 };
+const TRACKS = new Set(['title', ...Object.keys(BATTLE_BPM)]);
 const MUTE_KEY = 'fivephases.audio.muted';
 const MUSIC_LEVEL = 0.38;
-const EFFECT_LEVEL = 0.73;
+const EFFECT_LEVEL = 0.67;
 const MAX_VOICES = 8;
 const FADE = 0.44;
+
+// The master compressor smooths sustained bursts. A final soft knee catches
+// simultaneous peaks during its attack, leaving small signals unchanged.
+function output(context) {
+  const limiter = context.createDynamicsCompressor();
+  limiter.threshold.value = -9;
+  limiter.knee.value = 7;
+  limiter.ratio.value = 9;
+  limiter.attack.value = 0.004;
+  limiter.release.value = 0.095;
+  if (!context.createWaveShaper) {
+    limiter.connect(context.destination);
+    return limiter;
+  }
+  const ceiling = context.createWaveShaper();
+  ceiling.curve = Float32Array.from({ length: 2049 }, (_, index) => {
+    const x = index / 1024 - 1;
+    if (Math.abs(x) <= 0.7) return x;
+    return Math.sign(x) * (0.7 + 0.25 * Math.tanh((Math.abs(x) - 0.7) / 0.25));
+  });
+  limiter.connect(ceiling).connect(context.destination);
+  return limiter;
+}
 
 function persistedMute() {
   try {
@@ -27,7 +52,9 @@ export function createAudio() {
   let pendingTrack = null;
   let bank = null;
   let bankLoad = null;
-  const voices = new Set();
+  const voices = new Map();
+  let duckUntil = 0;
+  let duckLevel = 1;
   const lastCue = new Map();
 
   const audible = () => context?.state === 'running' && !muted;
@@ -68,7 +95,8 @@ export function createAudio() {
   function syncMusic() {
     if (!audible() || !scene) {
       stopLoadingTrack();
-      fadeTrack(playing);
+      if (muted && playing) playing.source.stop(context.currentTime + 0.018);
+      else fadeTrack(playing);
       playing = null;
       return;
     }
@@ -85,6 +113,13 @@ export function createAudio() {
       const level = context.createGain();
       source.buffer = decoded;
       source.loop = true;
+      // Every battle score has 32 bars, plus 250 ms of wrapped audio
+      // at each end to keep MP3 priming and padding away from the splice.
+      const bpm = BATTLE_BPM[request.name];
+      if (bpm) {
+        source.loopStart = 0.25;
+        source.loopEnd = source.loopStart + 128 * 60 / bpm;
+      }
       source.connect(level).connect(music);
       source.onended = () => {
         source.disconnect();
@@ -93,7 +128,7 @@ export function createAudio() {
       const at = context.currentTime;
       level.gain.setValueAtTime(0, at);
       level.gain.linearRampToValueAtTime(1, at + FADE);
-      source.start(at);
+      source.start(at, bpm ? source.loopStart : 0);
       fadeTrack(playing);
       playing = { name: request.name, source, level };
     }).catch(() => {}).finally(() => {
@@ -119,23 +154,23 @@ export function createAudio() {
       if (!context) {
         const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext;
         if (!Audio) return;
-        context = new Audio();
-        const limiter = context.createDynamicsCompressor();
-        limiter.threshold.value = -9;
-        limiter.knee.value = 7;
-        limiter.ratio.value = 9;
-        limiter.attack.value = 0.004;
-        limiter.release.value = 0.095;
-        limiter.connect(context.destination);
-        master = context.createGain();
-        master.gain.value = muted ? 0 : 0.94;
-        master.connect(limiter);
-        music = context.createGain();
-        music.gain.value = MUSIC_LEVEL;
-        music.connect(master);
-        effects = context.createGain();
-        effects.gain.value = EFFECT_LEVEL;
-        effects.connect(master);
+        const candidate = new Audio();
+        try {
+          const limiter = output(candidate);
+          master = candidate.createGain();
+          master.gain.value = muted ? 0 : 0.94;
+          master.connect(limiter);
+          music = candidate.createGain();
+          music.gain.value = MUSIC_LEVEL;
+          music.connect(master);
+          effects = candidate.createGain();
+          effects.gain.value = EFFECT_LEVEL;
+          effects.connect(master);
+          context = candidate;
+        } catch {
+          candidate.close?.().catch(() => {});
+          return;
+        }
       }
       // An earlier resume can still be pending after an interruption. Keep later gestures eligible.
       Promise.resolve(context.resume()).then(activate).catch(() => {});
@@ -159,10 +194,15 @@ export function createAudio() {
     if (context) {
       const at = context.currentTime;
       master.gain.cancelScheduledValues(at);
-      master.gain.setTargetAtTime(muted ? 0 : 0.94, at, 0.014);
+      master.gain.setValueAtTime(master.gain.value, at);
+      master.gain.linearRampToValueAtTime(muted ? 0 : 0.94, at + 0.018);
       if (muted) {
-        for (const source of voices) source.stop(at + 0.036);
+        for (const source of voices.keys()) source.stop(at + 0.018);
+        voices.clear();
         lastCue.clear();
+        duckUntil = 0;
+        music.gain.cancelScheduledValues(at);
+        music.gain.setTargetAtTime(MUSIC_LEVEL, at, 0.01);
         syncMusic();
       } else {
         activate();
@@ -171,17 +211,32 @@ export function createAudio() {
     return muted;
   }
 
-  function effect(name, { family = name, gap = 0.055, priority = false } = {}) {
-    if (!audible() || !bank) return;
-    const at = context.currentTime;
-    if (at - (lastCue.get(family) ?? -Infinity) < gap) return;
-    if (voices.size >= MAX_VOICES) {
-      if (!priority) return;
-      const oldest = voices.values().next().value;
-      oldest.stop();
-      voices.delete(oldest);
-    }
+  function duck(at, level, hold) {
+    if (at < duckUntil && level >= duckLevel) return;
+    duckLevel = level;
+    duckUntil = at + hold;
+    music.gain.cancelScheduledValues(at);
+    music.gain.setTargetAtTime(MUSIC_LEVEL * level, at, 0.015);
+    music.gain.setTargetAtTime(MUSIC_LEVEL, duckUntil, 0.115);
+  }
 
+  // Optional detail is first to give way, then ordinary cues, clear attacks
+  // and finally major hits. At equal priority, retire the oldest tail.
+  function voice(name, at, priority) {
+    if (voices.size >= MAX_VOICES) {
+      if (!priority) return false;
+      let victim;
+      let lowest = Infinity;
+      for (const [source, rank] of voices) {
+        if (rank < lowest) {
+          victim = source;
+          lowest = rank;
+        }
+      }
+      if (lowest > priority) return false;
+      victim.stop();
+      voices.delete(victim);
+    }
     const [offset, duration] = CUES[name];
     const source = context.createBufferSource();
     source.buffer = bank;
@@ -190,15 +245,20 @@ export function createAudio() {
       voices.delete(source);
       source.disconnect();
     };
-    voices.add(source);
-    lastCue.set(family, at);
+    voices.set(source, priority);
     source.start(at, offset, duration);
+    return true;
+  }
 
-    if (priority) {
-      music.gain.cancelScheduledValues(at);
-      music.gain.setTargetAtTime(MUSIC_LEVEL * 0.59, at, 0.027);
-      music.gain.setTargetAtTime(MUSIC_LEVEL, at + Math.min(0.46, duration * 0.52), 0.14);
-    }
+  function effect(name, { family = name, gap = 0.055, priority = 1, accent } = {}) {
+    if (!audible() || !bank) return;
+    const at = context.currentTime;
+    if (at - (lastCue.get(family) ?? -Infinity) < gap) return;
+    if (!voice(name, at, priority)) return;
+    lastCue.set(family, at);
+    if (accent) voice(accent, at, 0);
+    if (priority >= 3) duck(at, 0.48, Math.min(0.46, CUES[name][1] * 0.52));
+    else if (priority === 2) duck(at, 0.71, 0.12);
   }
 
   return {
@@ -213,21 +273,32 @@ export function createAudio() {
     },
     swap: () => effect('swap'),
     refuse: () => effect('refuse'),
-    clear(chain = 1) {
-      const level = Math.max(1, Math.min(7, Math.floor(chain) || 1));
-      effect('clear-' + level, { family: 'clear', gap: 0.081 });
+    clear(chain = 1, event = {}) {
+      if (event.combo) {
+        effect('detonate', { priority: 3 });
+        return;
+      }
+      // Accelerated cascades report every third beat. Cycle the final
+      // three notes in groups of three so even these calls keep moving.
+      const step = Number.isFinite(chain) ? Math.max(1, Math.floor(chain)) : 1;
+      const level = step <= 9 ? step : 7 + Math.floor((step - 10) / 3) % 3;
+      const cells = event.cleared ?? [];
+      const kind = cells.find((cell) => ELEMENTS[cell.kind])?.kind;
+      const burst = event.triggered?.length || cells.length >= 6;
+      const accent = burst ? 'burst' : event.spawned?.length ? 'spawn' : ELEMENTS[kind];
+      effect('clear-' + level, { family: 'clear', gap: 0.081, priority: 2, accent });
     },
-    boom: () => effect('boom', { priority: true }),
-    combo: () => effect('combo', { priority: true }),
-    cast: (ult = false) => effect(ult ? 'ultimate' : 'cast', { priority: ult }),
+    boom: () => effect('boom', { priority: 3 }),
+    combo: () => effect('combo', { priority: 3 }),
+    cast: (ult = false) => effect(ult ? 'ultimate' : 'cast', { priority: ult ? 3 : 1 }),
     hit: () => effect('hit'),
     heal: () => effect('heal'),
     guard: () => effect('guard'),
-    enemyHit: () => effect('enemy-hit', { priority: true }),
-    draw: () => effect('draw'),
-    ui: () => effect('ui'),
+    enemyHit: () => effect('enemy-hit', { priority: 3 }),
+    draw: () => effect('draw', { priority: 0 }),
+    ui: () => effect('ui', { priority: 0 }),
     reward: () => effect('reward'),
-    win: () => effect('win', { priority: true }),
-    lose: () => effect('lose', { priority: true }),
+    win: () => effect('win', { priority: 3 }),
+    lose: () => effect('lose', { priority: 3 }),
   };
 }
