@@ -1,13 +1,12 @@
-import { AnimationMixer3D, Bone3D, Mesh3D, Object3D, Skeleton3D, createStandardMaterial3D } from '@egret/engine/world3d';
+import { AnimationMixer3D, Bone3D, Mesh3D, Object3D, Skeleton3D } from '@egret/engine/world3d';
 import { createFigureGeometry } from './figure-geometry.mjs';
 import { ACTIONS, ACTION_FADE, FADE, clipOf } from './figure-motion.mjs';
 import { figureStyle } from './figure-style.mjs';
+import { costumeMaterial } from './figure-portrait.mjs';
 
 export { ACTION_NAMES, STRIKE_OF } from './figure-motion.mjs';
 
-// Color planes carry the seams and shaded folds at a distance. A fine grid
-// sampled over the face and the edges of the hems would shimmer in the arena.
-const COSTUME = createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: .86, metallic: 0 });
+let costume;
 
 function createRig(w) {
   const bones = [];
@@ -43,7 +42,7 @@ export function createFigure({ color = 0x5b6c8a, school, female = false, rank = 
   const node = new Object3D();
   const rig = createRig(style.w);
   rig.body.updateWorldMatrices();
-  const mesh = new Mesh3D(createFigureGeometry(style, rig, weapon, quality), COSTUME);
+  const mesh = new Mesh3D(createFigureGeometry(style, rig, weapon, quality), costume ??= costumeMaterial());
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   node.addChild(mesh);

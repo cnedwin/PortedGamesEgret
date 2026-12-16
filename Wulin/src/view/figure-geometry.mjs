@@ -6,17 +6,19 @@ const weight = (bone) => [[bone, 1]];
 
 /** Assemble flexible surfaces and rigid accessories into the same skinned draw. */
 function skinWriter() {
-  const positions = [], normals = [], colors = [], indices = [], joints = [], weights = [];
+  const positions = [], uvs = [], normals = [], colors = [], indices = [], joints = [], weights = [];
   const putWeights = (shares) => {
     for (let j = 0; j < 4; j++) {
       joints.push(shares[j]?.[0].index ?? 0);
       weights.push(shares[j]?.[1] ?? 0);
     }
   };
-  const vertex = (at, normal, color, shares) => {
+  const vertex = (at, normal, color, shares, uv) => {
     positions.push(...at);
     normals.push(...normal);
     colors.push(...rgb(color));
+    if (uv) uvs.push(...uv);
+    else uvs.push(.75 + .42 * at[0] + .16 * at[2], .53 + .265 * at[1]);
     putWeights(shares);
   };
   // Rings are ordered from the hem upwards. Color can follow the angle round the body.
@@ -64,14 +66,14 @@ function skinWriter() {
       const start = positions.length / 3;
       for (let r = 0; r < rows.length; r++) {
         for (let k = 0; k < width; k++) {
-          const [at, tone, shares, lining] = rows[r][k];
+          const [at, tone, shares, lining, uv] = rows[r][k];
           const before = rows[r][Math.max(0, k - 1)][0], after = rows[r][Math.min(width - 1, k + 1)][0];
           const low = rows[Math.max(0, r - 1)][k][0], high = rows[Math.min(rows.length - 1, r + 1)][k][0];
           const dx = after[0] - before[0], dy = after[1] - before[1], dz = after[2] - before[2];
           const vx = high[0] - low[0], vy = high[1] - low[1], vz = high[2] - low[2];
           const normal = [dy * vz - dz * vy, dz * vx - dx * vz, dx * vy - dy * vx];
           const scale = face / (Math.hypot(...normal) || 1);
-          vertex(at, normal.map(value => value * scale), face === 1 ? tone : lining ?? shade(tone, .66), shares);
+          vertex(at, normal.map(value => value * scale), face === 1 ? tone : lining ?? shade(tone, .66), shares, uv);
           if (r && k) {
             const d = start + r * width + k, c = d - 1, b = d - width, a = b - 1;
             if (face === 1) indices.push(a, b, c, b, d, c);
@@ -90,6 +92,7 @@ function skinWriter() {
     const start = positions.length / 3;
     for (let i = 0; i < p.length; i += 3) {
       positions.push(p[i] + at[12], p[i + 1] + at[13], p[i + 2] + at[14]);
+      uvs.push(.75, .75);
       putWeights([[bone, 1]]);
     }
     for (const value of geometry.getAttribute('normal').data) normals.push(value);
@@ -98,8 +101,19 @@ function skinWriter() {
   }
   return {
     tube, panel, rigid,
+    // Scale the complete portrait around the chin, preserving the neckline
+    // and the relative positions of headwear, brows and facial hair.
+    portrait(scale, build) {
+      const first = positions.length;
+      build();
+      for (let i = first; i < positions.length; i += 3) {
+        positions[i] *= scale;
+        positions[i+1] = 1.541 + (positions[i+1] - 1.541) * scale;
+        positions[i+2] *= scale;
+      }
+    },
     geometry() {
-      const geometry = createGeometry3D({ positions, normals, colors, indices });
+      const geometry = createGeometry3D({ positions, normals, colors, uvs, indices });
       geometry.setAttribute('joints', new Attribute3D(new Uint16Array(joints), 4));
       geometry.setAttribute('weights', new Attribute3D(new Float32Array(weights), 4));
       return geometry;
@@ -132,18 +146,41 @@ export function createFigureGeometry(style, rig, weapon, quality) {
     [0, 1.474, 0, .100 * w, .086 * w, lapels(.61, .1), weight(chest)],
     [0, 1.505, .001, .057, .055, inner, weight(chest)],
   ], around);
+  // Raised stand collar and crossed lapels. The inner edge follows the
+  // breast contour, keeping a visible cloth boundary around the neck.
+  const collar = mix(outer, ink, .43);
+  cloth.tube([
+    [0,1.451,0,.131*w,.096*w,collar,weight(chest)],
+    [0,1.475,0,.097,.082,shade(outer,.9),weight(chest)],
+    [0,1.507,0,.071,.063,trim,weight(chest)],
+    [0,1.518,0,.057,.054,inner,weight(chest)],
+  ],around,false);
+  const lapelSides = cut === 'kasaya' || cut === 'lotus' ? [] : [-1,1];
+  for (const sign of lapelSides) {
+    const near = sign>0;
+    const edge = [
+      [near ? 1.03 : 1.283,near ? -.089 : 0,near ? .087 : .131],
+      [near ? 1.186 : 1.334,near ? -.052 : .019,.139],
+      [1.348,.026,.141],[1.423,.06,.113],[1.466,.064,.072],[1.497,.051,.039],
+    ];
+    cloth.panel(edge.map(([y,x,z],i)=>[-1,-.72,.32,.77,1].map((t,k)=>{
+      const dye=[ink,trim,inner,shade(inner,.84),collar][k];
+      const point=[(x*sign+.022*t)*w,y-t*sign*.008,z*w+.004*(near ? 2 : 0)+.008*(1-t*t)-t*x*.09*sign];
+      return [point,dye,i===0&&near?[[body,.35],[chest,.65]]:weight(chest)];
+    })));
+  }
   // Inner robe: let the skirt part toward the stepping leg rather than rotate as a solid cone.
   const skirt = (amount) => (side, front) => {
-    const left = Math.max(0, Math.min(1, .5 + side * .83));
-    const swing = amount * (Math.abs(front) > .5 ? .26 : .16);
+    const left = Math.max(0, Math.min(1, .5 + side * 1.35));
+    const swing = amount * (Math.abs(front) > .5 ? .10 : .07);
     return [[body, 1 - amount], [legL.hip, (amount - swing) * left], [legR.hip, (amount - swing) * (1 - left)], [front > 0 ? clothFront : clothBack, swing]];
   };
   const under = cut === 'hidden' || cut === 'flame' ? shade(outer, .60) : mix(inner, outer, .4);
   cloth.tube([
-    [0, hem + .02, 0, .228 * w, .162 * w, shade(under, .68), skirt(.84)],
-    [0, hem + .064, 0, .243 * w, .177 * w, folds(under, 6), skirt(.84)],
-    [0, hem + .19, 0, .216 * w, .165 * w, folds(under, 6), skirt(.72)],
-    [0, .79, 0, .193 * w, .142 * w, folds(under, 6), skirt(.39)],
+    [0, hem + .02, 0, .228 * w, .178 * w, shade(under, .68), skirt(.95)],
+    [0, hem + .064, 0, .243 * w, .185 * w, folds(under, 6), skirt(.95)],
+    [0, hem + .19, 0, .216 * w, .175 * w, folds(under, 6), skirt(.91)],
+    [0, .79, 0, .193 * w, .142 * w, folds(under, 6), skirt(.69)],
     [0, .93, 0, .161 * w, .118 * w, under, weight(body)],
   ], around, false);
 
@@ -153,10 +190,10 @@ export function createFigureGeometry(style, rig, weapon, quality) {
       const drapeBone = facing > 0 ? clothFront : clothBack;
       const leg = sign > 0 ? legL.hip : legR.hip;
       const rows = [
-        [hem + .012, .255, .189, .49, .47],
-        [hem + .048, .265, .194, .49, .45],
-        [hem + .18, .229, .190, .43, .38],
-        [.82, .196, .148, .19, .22],
+        [hem + .012, .255, .201, .80, .18],
+        [hem + .048, .265, .208, .80, .18],
+        [hem + .18, .229, .202, .74, .21],
+        [.82, .196, .163, .54, .20],
         [.951, .153, .124, 0, 0],
       ];
       const columns = [0, .08, .42, .77, .91, 1];
@@ -184,14 +221,14 @@ export function createFigureGeometry(style, rig, weapon, quality) {
       [x, .829, .003, .038, .039, trim, weight(elbow)],
       [x, cuff - .02, 0, .041, .041, wrap, weight(elbow)],
       [x, cuff, 0, .051 * sleeve, .054 * sleeve, shade(inner, .87), weight(elbow)],
-      [x, cuff + .014, 0, .08 * sleeve, .086 * sleeve, trim, weight(elbow)],
-      [x, cuff + .04, -.005, .08 * sleeve, .079 * sleeve, coat, weight(elbow)],
+      [x, cuff + .014, 0, .069 * sleeve, .072 * sleeve, trim, weight(elbow)],
+      [x, cuff + .04, -.005, .073 * sleeve, .075 * sleeve, coat, weight(elbow)],
       [x, 1.084, 0, .067 * sleeve, .071 * sleeve, coat, [[shoulder, .22], [elbow, .78]]],
-      [x, 1.145, 0, .066, .071, coat, [[shoulder, .55], [elbow, .45]]],
-      [x, 1.19, 0, .069, .073, coat, [[shoulder, .92], [elbow, .08]]],
+      [x, 1.145, -.004, .065, .070, folds(shade(outer,.85)), [[shoulder, .55], [elbow, .45]]],
+      [x, 1.19, 0, .070, .073, folds(shade(outer,.88)), [[shoulder, .92], [elbow, .08]]],
       [x, 1.323, -.004, .075, .082, coat, weight(shoulder)],
-      [x, 1.414, -.005, .077, .08, coat, [[shoulder, .74], [chest, .26]]],
-      [x, 1.457, -.005, .044, .048, outer, [[shoulder, .43], [chest, .57]]],
+      [x*.95, 1.404, -.005, .074, .076, coat, [[shoulder, .74], [chest, .26]]],
+      [x*.81, 1.454, -.005, .047, .046, shade(outer,1.07), [[shoulder, .43], [chest, .57]]],
     ], around);
   }
   for (const { hip, knee } of [legL, legR]) {
@@ -204,26 +241,25 @@ export function createFigureGeometry(style, rig, weapon, quality) {
       [x, .22, 0, .056, .055, shoe, weight(knee)],
       [x, .251, 0, .061, .061, trim, weight(knee)],
       [x, .271, 0, .066, .061, trousers, weight(knee)],
-      [x, .408, -.011, .065, .064, trousers, [[hip, .19], [knee, .81]]],
-      [x, .478, 0, .068, .069, trousers, [[hip, .58], [knee, .42]]],
-      [x, .555, 0, .073, .071, trousers, [[hip, .95], [knee, .05]]],
-      [x, .90, 0, .080, .075, ink, weight(hip)],
+      [x, .408, -.011, .060, .060, mix(trousers,under,.38), [[hip, .19], [knee, .81]]],
+      [x, .478, 0, .060, .062, mix(trousers,under,.48), [[hip, .58], [knee, .42]]],
+      [x, .555, 0, .066, .063, shade(under,.84), [[hip, .95], [knee, .05]]],
+      [x, .90, 0, .069, .066, shade(under,.80), weight(hip)],
     ], around);
   }
 
+  // Bind the collar end to the chest. Nodding or turning the head no
+  // longer separates a rigid tube from the robe.
   cloth.tube([
-    [0, 1.492, .008, .048, .044, shade(skin, .78), weight(head)],
-    [0, 1.551, .016, .052, .054, shade(skin, .85), weight(head)],
-    [0, 1.571, .028, .054, .068, shade(skin, .88), weight(head)],
-    [0, 1.599, .014, .083, .086, shade(skin, .96), weight(head)],
-    [0, 1.650, .006, .098, .096, skin, weight(head)],
-    [0, 1.705, -.004, .094, .096, skin, weight(head)],
-    [0, 1.745, -.011, .073, .074, shade(skin, 1.03), weight(head)],
-    [0, 1.763, -.018, .030, .045, shade(skin, 1.03), weight(head)],
-  ], quality === 'low' ? 12 : 16);
+    [0, 1.455, 0, .069, .063, shade(skin,.67), weight(chest)],
+    [0, 1.503, .002, .050, .048, shade(skin,.75), [[chest,.65],[head,.35]]],
+    [0, 1.549, .002, .045, .053, shade(skin,.78), weight(head)],
+    [0, 1.59, .008, .053, .061, shade(skin,.75), weight(head)],
+  ], 10, false);
   dressDetails(cloth, rig, style);
-  headDetails(cloth, head, style, quality);
-  limbDetails(cloth, rig, style, weapon);
-  cloth.rigid(grip, weaponDetails(weapon, style));
+  cloth.portrait(style.shaved ? 1.17 : 1.13, () => headDetails(cloth, head, style, quality));
+  const held = weaponDetails(weapon, style);
+  limbDetails(cloth, rig, style, held.length > 0);
+  cloth.rigid(grip, held);
   return cloth.geometry();
 }

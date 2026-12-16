@@ -211,6 +211,17 @@ function sceneTools(ctx,mode,label,children=[]) {
   return col([row([sceneAction('观景','command-toggle',{}, {width:upright(mode)?88:94,size:14,color:C.jade,textColor:C.cream,border:{color:C.goldLight,width:1}}),...buttons],{height:48,gap:4})],
     {width:upright(mode)?'96%':large(mode)?(children.length>1?346:220):beside?(children.length>1?'46%':'34%'):332,height:48,anchor:'top-left',x:8,y:upright(mode)?106:111});
 }
+function scenicTools({ui,picture},mode){
+  const en=ui.language==='en';
+  const light=(en?['Sunset','Night','Dawn','Live time']:['看夕照','看夜灯','看晨曦','随时辰'])[ui.scenicLight??0];
+  const hasSubject=!!picture.seat?.subject;
+  const next=(ui.scenicFrame??0)===0?0:ui.scenicFrame===1&&hasSubject?1:2;
+  const label=(en?['Hall','Close up','Return']:['看正殿','看人物','回原景'])[next];
+  const narrow=upright(mode);
+  const options={width:84,size:14,color:C.deep,textColor:C.goldLight,border:{color:C.bronzeLine,width:1}};
+  return (narrow?col:row)([sceneAction(light,'scenic-light',{},options),sceneAction(label,'scenic-frame',{},options)],
+    {width:narrow?84:172,height:narrow?100:48,gap:4,anchor:'bottom-left',x:8,y:8});
+}
 function seatScreen(ctx,mode) {
   const {world,ui,picture,helpers:h}=ctx, me=h.me(), b=h.books();
   const placeId=ui.place, place=world.places[placeId], spec=PLACE_BY_ID[placeId], sect=SECT_BY_ID[me];
@@ -283,6 +294,7 @@ function seatScreen(ctx,mode) {
   return transparent([
     ...(!picture.stage&&!picture.loading?[backdrop(ctx,'seat')]:[]),sceneTools(ctx,mode,'山门指令',[...(picture.stage?[action(seatCamera(ui).tags?'隐藏建筑名':'显示建筑名','tags',{},{width:'fill',size:15})]:[]),action(ui.language==='en'?'Handbook':'掌门手札','guide-open',{},{label:'掌门手札',width:'fill',size:15})]),
     ...(picture.stage?[zoomTools(ui,mode)]:[]),
+    ...(picture.stage&&ui.commandCollapsed?[scenicTools(ctx,mode)]:[]),
     ...(!ui.commandCollapsed?[windowPanel([location,categories,scrollBody(page)],mode,{staged:true})]:[])
   ]);
 }

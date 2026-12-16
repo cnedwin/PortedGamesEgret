@@ -107,50 +107,42 @@ export function pave(parts) {
   }
 }
 
-// A coarse canopy for the pine forest beyond the wall. Close leaves and
-// branches in the garden still use the source models.
-function firGeometry() {
-  const positions=[], normals=[], colors=[], indices=[], uvs=[];
-  const random=scatter(792);
-  for (const [level,base,width,tip,top] of [[0,-.08,.026,.69,.018],[1,.14,.34,.66,.02],[2,.36,.27,.82,.02],[3,.60,.20,1,.004]]) {
-    const sides=level ? 9 : 5, start=positions.length/3;
-    for (let i=0;i<sides;i++) {
-      const a=tau*i/sides+level, dx=Math.cos(a), dz=Math.sin(a);
-      const r=width*(.64+.53*random());
-      const sway = level ? .024*Math.sin(level*2) : 0;
-      for(const t of [0,.42,1]) {
-        const y=base+t*(tip-base) + (level && t!==1 ? .067*random() : 0);
-        const radius = t===1 ? top : t===0 ? r : r*.67;
-        positions.push(dx*radius+y*.047+sway,y,dz*radius+sway*.3);
-        normals.push(dx*.8,.6,dz*.8);
-        uvs.push(dx*radius*2,y*2);
-        colors.push(...rgb(level ? shade(t===1 ? 0x638978 : t>0 ? 0x426858 : 0x193a36,.81+random()*.31) : 0x483b32));
-      }
-      const p=start+i*3, q=start+((i+1)%sides)*3;
-      indices.push(p,p+1,q,q,p+1,q+1,p+1,p+2,q+1,q+1,p+2,q+2);
-    }
-  }
-  return createGeometry3D({positions,normals,colors,indices,uvs});
-}
-const fir = firGeometry();
+import { forest, ridgeLeaves } from './grove.mjs';
 
 export function mountainForest(node, height, low) {
-  const random = scatter(453), spots = [];
-  for (let i=0; i<(low ? 350 : 520);i++) {
-    const a = random()*tau;
-    const radius=(42 + random()**1.32 * 42) / Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));
-    const x=Math.cos(a)*radius, z=Math.sin(a)*radius;
-    if (Math.abs(x)<6 && z>0) continue;
-    const y=height(x,z), tall=(4.5+random()*7.4)*(1-Math.min(.52,y*.02));
-    if (z>35 && z<56) continue;
-    spots.push([x,y-.62,z,tall]);
+  const random=scatter(453), groups=[[],[]];
+  // Seed small families across each ridge. Clearings under the saddle keep
+  // the hillside visible and the front road clear at every angle.
+  const groveCount=low?71:106;
+  for(let i=0;i<groveCount;i++){
+    const a=2.4*i+random()*.14;
+    const side=Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));
+    const distance=47+random()**1.4*36;
+    const cx=Math.cos(a)*distance/side, cz=Math.sin(a)*distance/side;
+    const pine=random()<.55+(distance-47)*.008;
+    const scale=(.8+.33*random())*(1-(distance-47)*.006);
+    const gold=!pine && random()<.2;
+    for(let j=0;j<5;j++){
+      const angle=j*2.4+a+random()*.48;
+      const x=cx+Math.cos(angle)*Math.sqrt(j)*4.1, z=cz+Math.sin(angle)*Math.sqrt(j)*4.1;
+      if(Math.max(Math.abs(x),Math.abs(z))<41 || (z>35 && (Math.abs(x)<8 || z<56)))continue;
+      const y=height(x,z);
+      const conifer=random()<.84 ? pine : !pine;
+      const h=(conifer?10.8:7.4)*scale*(.74+random()*.51)*(1-Math.min(.37,y*.012));
+      const width=h*(conifer ? .76:.94)*(.8+.42*random());
+      const tint=.62+random()*.47;
+      const color=gold && !conifer ? [1.52*tint,.91*tint,.68*tint] : [tint*.9,tint,1.05*tint];
+      groups[conifer?0:1].push({point:[x,y-.28,z],scale:[width,h,width],yaw:random()*tau,color});
+    }
   }
-  const trees=instances(node,fir,FOLIAGE,spots.length), q=new Float32Array(4);
-  trees.receiveShadow=true;
-  spots.forEach(([x,y,z,h],i) => {
-    const s=.5+.64*random();
-    trees.setTransformAt(i,[x,y,z],quatFromEuler(q,0,random()*tau,0),[h*.79,h,h*.79]);
-    trees.setColorAt(i,s*.89,s,s*1.06);
+  const q=new Float32Array(4);
+  groups.forEach((spots,index)=>{
+    const trees=instances(node,forest[index],ridgeLeaves,spots.length);
+    trees.receiveShadow=true;
+    spots.forEach(({point,scale,yaw,color},i)=>{
+      trees.setTransformAt(i,point,quatFromEuler(q,0,yaw,0),scale);
+      trees.setColorAt(i,...color);
+    });
   });
 }
 
@@ -245,6 +237,6 @@ export function lanternLight(node, lamps) {
   return hour => {
     const dark = Math.max(0,Math.min(1,(Math.abs(hour-12.4)-4.9)/2));
     pools.visible = dark>0;
-    lamp.opacity = dark*.49;
+    lamp.opacity = dark*.26;
   };
 }

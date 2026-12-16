@@ -1,11 +1,13 @@
 // The four pitches meet at the same sampled hip line. Edge courses, timber
 // soffits and ridge caps follow that line, including the lift at the corners.
 import { Mesh3D, Object3D, createGeometry3D } from '@egret/engine/world3d';
-import { BOX, TAPER, SPIKE, TOON, beam, model, rgb, shade } from './shapes.mjs';
+import { BOX, TAPER, SPIKE, beam, rgb, shade } from './shapes.mjs';
+
+import { BRONZE, WOOD, atlasUV, crafted, joinery } from './craft.mjs';
 
 function panelMesh() {
   const positions = [], normals = [], colors = [], uvs = [], indices = [];
-  function panel(nx, ny, sample, pigment, tiles = false) {
+  function panel(nx, ny, sample, pigment, tileChannels = 0, cell = WOOD) {
     const start = positions.length / 3;
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
       const u = i / nx, v = j / ny, p = sample(u, v);
@@ -18,24 +20,46 @@ function panelMesh() {
       normals.push(X / length, Y / length, Z / length);
       colors.push(...rgb(pigment(u, v)));
       // Local UVs orient the tile channels downhill on *each* pitch.
-      uvs.push((Math.abs(x) > Math.abs(z) ? p[0] : p[2]) * .62, tiles ? v * ny * .34 : p[1] * .62);
+      if (tileChannels) {
+        const across = Math.abs(x)>Math.abs(z) ? p[0] : p[2];
+        uvs.push(across*tileChannels, v*2.65);
+      } else atlasUV(uvs,uvs.length,cell,u,v);
       if (i && j) {
         const k = start + j * (nx + 1) + i;
         indices.push(k-nx-2, k-nx-1, k-1, k-1, k-nx-1, k);
       }
     }
   }
-  return { panel, finish(material) {
+  // Shallow ceramic bosses on the ends of the barrel tiles. Only a visible
+  // face is needed here. Its rim sits directly on the dark fascia.
+  function endCap(p,side,end,center,rim) {
+    const start=positions.length/3;
+    const nx=end?side:0, nz=end?0:side;
+    const crown=rgb(center), edge=rgb(rim);
+    const sides=8;
+    for(let j=-1;j<sides;j++){
+      const angle=j*Math.PI*2/sides;
+      const a=j<0?0:Math.cos(angle),b=j<0?0:Math.sin(angle);
+      const depth=j<0?.044:.019;
+      positions.push(p[0]+nx*depth+nz*a*.069,p[1]-.067+b*.08,p[2]+nz*depth-nx*a*.069);
+      const forward=j<0?1:.8;
+      normals.push(nx*forward+nz*a*.6,b*.6,nz*forward-nx*a*.6);
+      colors.push(...(j<0?crown:edge));
+      atlasUV(uvs,uvs.length,BRONZE,.5+a*.48,.5+b*.48);
+      if(j>=0) indices.push(start,start+1+j,start+1+(j+1)%sides);
+    }
+  }
+  return { panel, endCap, finish(material) {
     const mesh = new Mesh3D(createGeometry3D({positions, normals, colors, uvs, indices}), material);
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   } };
 }
 
-export function seatRoof(w, d, rise, tile, y, {curl, wood, trim, material, main, low}) {
+export function seatRoof(w, d, rise, tile, y, {curl, wood, trim, material, main, low, overhang}) {
   const roof = new Object3D(), slopes = panelMesh(), edges = panelMesh(), parts = [];
   const x = w / 2, z = d / 2, ridge = Math.max(x * .14, x - z * .76);
-  const ink = shade(tile,.53), cap = shade(tile,1.32), bronze = main ? 0xe1b467 : 0x948267;
+  const ink = shade(tile,.47), cap = shade(tile,1.15), bronze = main ? 0xe1b467 : 0x948267;
   const lift = (u,v) => rise * (v * (.26 + .74 * v) + .44 * curl * Math.abs(2*u-1)**4 * (1-v)**3);
   const steps = main ? 9 : low ? 4 : 6;
   // Each face runs counter-clockwise, from the eave up to the central ridge.
@@ -45,16 +69,27 @@ export function seatRoof(w, d, rise, tile, y, {curl, wood, trim, material, main,
       const t = side * (2*u-1), width = x + (ridge-x)*v;
       return end ? [side*width, lift(u,v), -t*z*(1-v)] : [t*width, lift(u,v), side*z*(1-v)];
     }
+    const half=end?z:x;
+    const channels=Math.round(half/.294);
     // Stop the triangular sides under the hip cap before the apex to keep valid tangents.
-    slopes.panel(cols, steps, (u,v) => at(u, end ? v*.998 : v), (u,v) =>
-      shade(tile, (.79 + .47*v - .14*v**8) * (end ? .92 : 1) + (Math.round(u*cols)%2)*.05), true);
+    slopes.panel(cols,steps,(u,v)=>at(u,end?v*.998:v),(u,v)=>{
+      // The upper roof occludes the sky above the lower courses. Bake
+      // this cavity falloff where the phone has no shadow pass.
+      const inset=overhang?Math.min(1,v*2.15):v**6;
+      const base=(main?.79:.88)+.23*v-(overhang&&low?.45:.23)*inset;
+      const variation=(Math.round(u*cols)%2)*.05+.025*Math.sin(u*14+v*4);
+      return shade(tile,base*(end?.9:1)+variation);
+    },channels/(4*half));
+    if(main || !low)for(let i=0;i<channels*2;i++){
+      edges.endCap(at((i+.5)/(channels*2),0),side,end,cap,shade(tile,.63));
+    }
     const courses = [[0,.055,cap],[.055,.19,ink],[.19,.225,bronze],[.225,.30,trim]];
     for (const [a,b,tone] of courses) {
       edges.panel(cols,1,(u,v) => {
         const p = at(u,0);
         p[1] -= b-(b-a)*v;
         return p;
-      }, () => tone);
+      }, () => tone,0,tone===bronze?BRONZE:WOOD);
     }
     edges.panel(cols,1,(u,v) => {
       const p = at(u,0);
@@ -90,8 +125,9 @@ export function seatRoof(w, d, rise, tile, y, {curl, wood, trim, material, main,
       [SPIKE,[s*(ridge+.24),rise+.64,0],[.13,.4,.12],bronze,[0,0,s*.65]]);
   }
   roof.addChild(slopes.finish(material));
-  roof.addChild(edges.finish(TOON));
-  roof.addChild(model(parts));
+  roof.addChild(edges.finish(joinery()));
+  for (const part of parts)if(part[3]===bronze)part[5]=BRONZE;
+  roof.addChild(crafted(parts));
   roof.setPosition(0,y,0);
   return roof;
 }

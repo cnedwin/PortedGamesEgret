@@ -6,7 +6,7 @@ const BRASS = 0xb39762;
 // Robe, inner layer, binding and the cut of each school. The color of the
 // fighting side is still shown independently by the arena HUD and health bar.
 const SCHOOL_DRESS = {
-  shaolin:    { outer: 0xbb8236, inner: 0xdbccb1, trim: 0xbf9b55, belt: 0x6e3025, cut: 'kasaya', sleeve: 1.14, hem: .27, broad: 1.07 },
+  shaolin:    { outer: 0xbb8236, inner: 0xdbccb1, trim: 0xbf9b55, belt: 0x6e3025, cut: 'kasaya', sleeve: 1.04, hem: .27, broad: 1 },
   wudang:     { outer: 0x384f78, inner: 0xc4c1bd, trim: 0xb29869, belt: 0x302936, cut: 'priest', sleeve: 1.16, hem: .27 },
   emei:       { outer: 0x6a8d76, inner: 0xe4d6b7, trim: 0xbfb17b, belt: 0x364c43, cut: 'petals', sleeve: 1.02, hem: .24, broad: .95 },
   huashan:    { outer: 0x495971, inner: 0xbbaca0, trim: 0xb49a6c, belt: 0x4a3730, cut: 'mantle', sleeve: .83, hem: .31 },
@@ -22,7 +22,7 @@ const SCHOOL_DRESS = {
 
 const PORTRAIT_DETAILS = {
   'leader-shaolin': { beard: 'long', hair: 0xdcd3c4 },
-  'elder-shaolin-teaching': { beard: 'none', broad: 1.13 },
+  'elder-shaolin-teaching': { beard: 'none', broad: 1.04 },
   'leader-huashan': { beard: 'short', hair: 0x302c34, hairStyle: 'loose' },
   'elder-huashan-teaching': { beard: 'short', hair: 0x999295, hairStyle: 'loose' },
   'leader-wudang': { beard: 'long', hair: 0xd5cbd0 },
@@ -46,7 +46,7 @@ export function figureStyle({ color, school, female, rank, monk, age, seed, port
   const trim = rank >= 4 ? mix(dress.trim, BRASS, .24) : shade(dress.trim, .87);
   const shaved = monk || dress.cut === 'kasaya' || dress.cut === 'lotus';
   return {
-    ...dress, outer, trim, female, rank, shaved,
+    ...dress, outer, trim, female, rank, shaved, elder: ageYears >= 54,
     w: (female ? .88 : 1) * (named?.broad ?? dress.broad ?? 1) * (.95 + (seed % 7) * .015),
     height: (female ? .981 : 1) * (.957 + (seed % 13) * .008),
     skin: mix(seed % 3 === 0 ? 0xc59676 : 0xe3b995, 0xd8ad91, seed % 5 * .12),

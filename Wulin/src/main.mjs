@@ -150,7 +150,7 @@ const ui = {
   succession: false,
   ownName: '',
   ownLeader: '',
-  tags: true, scenicTags: false,
+  tags: true, scenicTags: false, scenicFrame: 0, scenicLight: 0,
   language:initialLanguage,
 };
 let world = null;
@@ -334,8 +334,10 @@ function syncPicture() {
     picture.seat.refresh();
   }
   const mode=seatCamera(ui,reduceMotion?.matches);
+  const scenic=ui.page==='seat'&&ui.commandCollapsed;
+  picture.seat.tour.set(scenic,ui.scenicFrame,ui.scenicLight,!!reduceMotion?.matches,picture.seat.subject);
   picture.seat.showTags=mode.tags;
-  stage.orbit.drift=mode.drift;
+  stage.orbit.drift=scenic && ui.scenicFrame!==0 ? 0 : mode.drift;
   picture.seat.selectedBuilding = ui.buildPlot === null ? ui.building : null;
   picture.seat.selectedPlot = ui.buildPlot;
 }
@@ -683,7 +685,10 @@ function render(){
   const beat=!world&&ui.page==='prologue'?ui.prologue:null;
   if(beat!==spokenPrologue){if(spokenPrologue!==null)voice.stop();spokenPrologue=beat;if(beat!==null)voice.say(prologue[beat].line,{clip:prologueVoice[beat]});}
   nativeUi?.request();speakSheet();
-  const hintKey=world&&ui.commandCollapsed&&!ui.sheet&&!ui.fight?ui.language+':'+ui.page:'';
+  // Touch controls are already labelled. The shortcut strip covers the feet
+  // of the portrait on narrow devices and repeats the pause button.
+  const quietShot=ui.page==='seat'&&(ui.scenicFrame!==0||globalThis.matchMedia?.('(pointer: coarse)').matches);
+  const hintKey=world&&ui.commandCollapsed&&!ui.sheet&&!ui.fight&&!quietShot?ui.language+':'+ui.page:'';
   if(hints&&hintKey!==lastHints){lastHints=hintKey;hints.set(hintKey?[{action:locale.translate('暂停'),key:'Space',pad:'Start',touch:locale.translate('暂停')},{action:locale.translate('返回指令'),key:'V',pad:'Y',touch:locale.translate('点按')}]:[]);}
 
   if(pendingSaveProblem){const problem=pendingSaveProblem;pendingSaveProblem='';nativeUi?.toast(problem==='write-failed'?'无法保存，请导出存档文件。':'存档无法读取。原档已保留。','warning');}
@@ -882,12 +887,27 @@ const actions = {
     if (data.go) ui.page = 'seat';
   },
   'seat-tab': (data) => (ui.seatTab = data.tab),
-  'command-toggle': () => (ui.commandCollapsed = !ui.commandCollapsed),
+  'command-toggle'() {
+    if(!ui.commandCollapsed)ui.scenicFrame=ui.scenicLight=0;
+    ui.commandCollapsed=!ui.commandCollapsed;
+  },
+  'scenic-frame'() {
+    if(ui.page!=='seat'||!ui.commandCollapsed)return;
+    ui.scenicFrame=(ui.scenicFrame+1)%(picture.seat?.subject?3:2);
+  },
+  'scenic-light'() {
+    if(ui.page==='seat'&&ui.commandCollapsed)ui.scenicLight=(ui.scenicLight+1)%4;
+  },
   mapmode: () => ((ui.map3d = !ui.map3d), (ui.commandCollapsed = false)),
   zoom(data) {
     if(ui.page==='world'&&picture.realmRequest)return;
     const orbit = picture.stage?.orbit;
     if (!orbit) return;
+    orbit.gestureVersion++;
+    if(data.dir==='reset'&&ui.page==='seat'&&ui.commandCollapsed&&ui.scenicFrame){
+      ui.scenicFrame=0;
+      return;
+    }
     orbit.distance = data.dir === 'reset' ? (ui.page === 'world' ? 150 : 50) : Math.max(orbit.minDistance, Math.min(orbit.maxDistance, orbit.distance * (data.dir === 'in' ? 0.78 : 1.28)));
   },
   building(data) {

@@ -9,6 +9,8 @@
 // gain a second roof. Anything that glows (lanterns, a forge's fire) is a
 // second mesh in a material that ignores the light, so it shines after dark.
 import { Mesh3D, Object3D } from '@egret/engine/world3d';
+export { updateLanterns } from './craft.mjs';
+import { BRONZE, COURSES, PAINT, PAPER as RICE_PAPER, PLASTER, SILK, STONE as GRANITE, crafted, glaze } from './craft.mjs';
 import { seatRoof } from './seat-roof.mjs';
 import { PLOT } from '../core/seat-layout.mjs';
 import { BALL, BOX, ROD, SPIKE, TAPER, beam, glow, grad, heightSurface, model, shade, toon } from './shapes.mjs';
@@ -98,10 +100,10 @@ const LANTERN = glow(0xff7a3a, 1.5),
  * A hipped roof with curved, upturned eaves. `w` by `d` is the footprint of
  * the eaves, `rise` the height of the ridge above them.
  */
-function roof(w, d, rise, tile, y, quality, main = false) {
-  if (ROOF !== 'hip') return plainRoof(w, d, rise, tile, y);
+function roof(w, d, rise, tile, y, quality, main = false, overhang = false) {
+  if (ROOF !== 'hip') return plainRoof(w, d, rise, tile, y, quality);
   if (quality) return seatRoof(w, d, rise, tile, y, {
-    curl: CURL, wood: WOOD, trim: BEAM, material: ROOF_MATERIAL, main, low: quality === 'low',
+    curl: CURL, wood: WOOD, trim: BEAM, material: glaze(), main, overhang, low: quality === 'low',
   });
   const hw = w / 2,
     hd = d / 2;
@@ -154,17 +156,26 @@ function roof(w, d, rise, tile, y, quality, main = false) {
 
 const STRAW = toon();
 /** The roofs that are not hipped: two straight slopes (plain, or between stepped end walls), thatch, or flat. */
-function plainRoof(w, d, rise, tile, y) {
+function plainRoof(w, d, rise, tile, y, quality) {
   const hw = w / 2,
     hd = d / 2,
     node = new Object3D();
   const parts = [];
+  function addFrame() {
+    if (quality) {
+      for (const part of parts) {
+        if (part[3]===WALL) part[5]=PLASTER;
+        else if (part[3]===GOLD) part[5]=BRONZE;
+      }
+      node.addChild(crafted(parts));
+    } else node.addChild(model(parts));
+  }
   if (ROOF === 'flat') {
     // A slab behind a parapet with a dark band, and a gilded ornament at each corner and in the middle.
     parts.push([BOX, [0, y + 0.1, 0], [w * 0.86, 0.2, d * 0.86], shade(WALL, 0.9)], [BOX, [0, y + 0.42, 0], [w * 0.9, 0.5, d * 0.9], tile], [BOX, [0, y + 0.72, 0], [w * 0.93, 0.12, d * 0.93], shade(WALL, 1.02)], [BOX, [0, y + 0.2, 0], [w * 0.91, 0.07, d * 0.91], GOLD]);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([ROD, [sx * hw * 0.84, y + 1.1, sz * hd * 0.84], [0.1, 0.7, 0.1], GOLD], [SPIKE, [sx * hw * 0.84, y + 1.6, sz * hd * 0.84], [0.14, 0.34, 0.14], GOLD]);
     if (w > 7) parts.push([ROD, [0, y + 1.1, 0], [0.5, 0.6, 0.5], GOLD], [SPIKE, [0, y + 1.9, 0], [0.5, 1.0, 0.5], GOLD], [BALL, [0, y + 2.5, 0], 0.14, GOLD]);
-    node.addChild(model(parts));
+    addFrame();
     return node;
   }
   const thatch = ROOF === 'thatch';
@@ -175,7 +186,16 @@ function plainRoof(w, d, rise, tile, y) {
   };
   const colour = thatch ? (x, z, h) => shade(tile, 0.78 + 0.34 * (h / rise) + (Math.round((x + z * 0.3) * 5) % 2 ? 0.07 : -0.03)) : (x, z, h) => (hd - Math.abs(z) < 0.16 ? shade(tile, 1.45) : shade(tile, 0.82 + 0.28 * (h / rise) + (Math.round(x * 3.2) % 2 ? 0.1 : -0.04)));
   const span = ROOF === 'steps' ? w * 0.9 : w;
-  const surface = new Mesh3D(heightSurface(span, d, 18, 14, height, colour), thatch ? STRAW : ROOF_MATERIAL);
+  const surface = new Mesh3D(heightSurface(span, d, 18, 14, height, colour), thatch ? STRAW : quality ? glaze() : ROOF_MATERIAL);
+  if (quality && !thatch) {
+    // Both gable pitches overlap from the ridge down toward each eave.
+    const uv=surface.geometry.getAttribute('uv').data;
+    const xyz=surface.geometry.getAttribute('position').data;
+    for(let i=0;i<xyz.length/3;i++){
+      uv[2*i]=xyz[3*i]*.85;
+      uv[2*i+1]=(hd-Math.abs(xyz[3*i+2]))*.72;
+    }
+  }
   surface.castShadow = true;
   surface.receiveShadow = true;
   surface.setPosition(0, y, 0);
@@ -200,12 +220,23 @@ function plainRoof(w, d, rise, tile, y) {
       }
     }
   }
-  node.addChild(model(parts));
+  addFrame();
   return node;
 }
 
 /** A latticed window, its middle at `x, y` on the plane `z`: frame, paper and bars. */
-function lattice(x, y, z, w, h) {
+function lattice(x, y, z, w, h, quality) {
+  if (quality) {
+    const edge=shade(WOOD,.64);
+    const frame=[
+      [BOX,[x,y,z-.022],[w+.145,h+.14,.065],edge],
+      [BOX,[x,y-h/2-.045,z+.04],[w+.21,.1,.17],shade(COLUMN,.8)],
+      [BOX,[x,y-h/2+.024,z+.038],[w+.03,.024,.054],0xc49b5c,null,BRONZE],
+      [BOX,[x,y,z+.036],[.038,h,.04],edge],
+      [BOX,[x,y,z+.036],[w,.038,.04],edge],
+    ];
+    return {frame,pane:[BOX,[x,y,z+.018],[w,h,.022],PAPER,null,RICE_PAPER]};
+  }
   const parts = [[BOX, [x, y, z - 0.02], [w + 0.16, h + 0.16, 0.06], shade(WOOD, 0.8)]];
   for (let i = -1; i <= 1; i++) parts.push([BOX, [x + (i * w) / 3.4, y, z + 0.04], [0.04, h, 0.03], shade(COLUMN, 0.8)]);
   for (const j of [-1, 1]) parts.push([BOX, [x, y + (j * h) / 4, z + 0.04], [w, 0.04, 0.03], shade(COLUMN, 0.8)]);
@@ -227,6 +258,13 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
     [BOX, [0, platform / 2, 0], [w + 1.2, platform, d + 1.2], grad(STONE, 0.78, 1.02)],
     [BOX, [0, platform - 0.04, 0], [w + 1.36, 0.1, d + 1.36], shade(STONE, 1.08)],
   ];
+  function stonework() {
+    // Stone members are identified before timber is added. Keep their pale
+    // highlights and darken the reveal in front of each riser.
+    for (const part of parts) part[5]=GRANITE;
+    parts[0][5]=COURSES;
+    parts[1][3]=grad(STONE,.73,.93);
+  }
   const glass = [],
     lit = [];
   if (!upper) {
@@ -256,11 +294,23 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
     run(-ex, ez, -1.5, ez);
     run(1.5, ez, ex, ez);
   }
+  if (quality) {
+    stonework();
+    if (!upper) {
+      const steps=Math.max(2,Math.round(platform/.2));
+      for(let i=0;i<steps;i++){
+        const y=platform*(1-i/steps), z=front+.6+(i+1)*.3;
+        parts.push([BOX,[0,y-.045,z+.007],[2.4,.035,.022],shade(STONE,.69),null,GRANITE],
+          [BOX,[0,y-.012,z+.014],[2.4,.026,.045],shade(STONE,1.11),null,GRANITE]);
+      }
+    }
+    parts.push([BOX,[0,platform-.14,0],[w+1.25,.085,d+1.25],shade(STONE,.62),null,GRANITE]);
+  }
   // Odd bay count keeps the stairs and door clear of the central post.
   const cols = quality ? (main ? 6 : w < 4 ? 2 : 4) : Math.max(2, Math.round(w / 2.2)) + 1;
   for (let i = 0; i < cols; i++) {
     const x = (i / (cols - 1) - 0.5) * w;
-    for (const z of [front, -front]) parts.push([ROD, [x, platform + h / 2, z], [0.16, h, 0.16], grad(COLUMN, 0.7, 1.08)], [BOX, [x, platform + 0.07, z], [0.44, 0.14, 0.44], STONE_DARK], [BOX, [x, top - 0.34, z], [0.36, 0.1, 0.36], BEAM]);
+    for (const z of [front, -front]) parts.push([ROD, [x, platform + h / 2, z], [0.16, h, 0.16], quality ? grad(COLUMN, .98, .66) : grad(COLUMN, .7, 1.08)], [BOX, [x, platform + 0.07, z], [0.44, 0.14, 0.44], STONE_DARK,null,GRANITE], [BOX, [x, top - 0.34, z], [0.36, 0.1, 0.36], BEAM]);
     if (quality) for (const side of [-1,1]) {
       const z = side * front;
       // Interlocking transverse and projecting arms beneath the purlin.
@@ -270,23 +320,43 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
         [BOX,[x, top-.01, z+side*.46],[.22,.17,.86],BEAM],
         [BOX,[x, top+.12, z+side*.76],[1.02,.11,.22],shade(BEAM,1.4)],
         [BOX,[x, top-.01, z+side*.9],[.15,.105,.04],GOLD],
-        [ROD,[x, platform+.2, z],[.19,.09,.19],0xb78846]);
+        [ROD,[x, platform+.2, z],[.19,.09,.19],0xb78846,null,BRONZE],
+        [BOX,[x,platform+.016,z],[.59,.022,.59],shade(STONE_DARK,.76),null,GRANITE],
+        [BOX,[x,top-.38,z],[.39,.036,.39],GOLD,null,BRONZE]);
+      if (main || side>0) {
+        // A pair of carved arms rise to meet the horizontal bearer.
+        for(const sign of [-1,1])parts.push(
+          [BOX,[x+sign*.188,top-.216,z+side*.39],[.39,.086,.14],shade(BEAM,1.5),[0,0,sign*.47]]);
+      }
     }
     // A lantern hangs from the beam between the front columns.
     if (lamps && i > 0 && (cols < 5 || i % 2 === 1) && !(Math.abs(x - w / (cols - 1) / 2) < 1.2 && cols % 2 === 0)) {
       const lx = x - w / (cols - 1) / 2;
       if (Math.abs(lx) > 1) {
         parts.push([ROD, [lx, top - 0.5, front + 0.12], [0.012, 0.36, 0.012], 0x2a2420], [ROD, [lx, top - 0.68, front + 0.12], [0.1, 0.03, 0.1], GOLD], [ROD, [lx, top - 1.06, front + 0.12], [0.1, 0.03, 0.1], GOLD], [SPIKE, [lx, top - 1.22, front + 0.12], [0.03, 0.26, 0.03], 0xc0282a, [Math.PI, 0, 0]]);
-        lit.push([BALL, [lx, top - 0.87, front + 0.12], quality ? [.214,.268,.214] : [0.2, 0.19, 0.2], 0xffffff]);
+        lit.push([BALL, [lx, top - 0.87, front + 0.12], quality ? [.235,.292,.235] : [0.2, 0.19, 0.2], 0xffffff, null, SILK]);
       }
     }
   }
   if (!open) {
     const wallZ = front - 0.8;
-    parts.push([BOX, [0, platform + h / 2, -0.25], [w - 0.4, h, d - 1.1], quality ? grad(WALL, .94, .54) : grad(WALL, 0.8, 1.04)], [BOX, [0, platform + 0.3, -0.25], [w - 0.34, 0.6, d - 1.04], shade(STONE, 0.9)]);
+    parts.push([BOX, [0, platform + h / 2, -0.25], [w - 0.4, h, d - 1.1], quality ? grad(WALL, .91, .66) : grad(WALL, 0.8, 1.04),null,PLASTER], [BOX, [0, platform + 0.3, -0.25], [w - 0.34, 0.6, d - 1.04], shade(STONE, 0.9),null,COURSES]);
     // Where houses are framed in timber, the frame shows dark against the infill.
     if (ROOF === 'gable' || ROOF === 'steps')
       for (let i = 0; i <= Math.round(w / 1.8); i++) parts.push([BOX, [(i / Math.round(w / 1.8) - 0.5) * (w - 0.5), platform + h / 2, front - 0.54], [0.1, h, 0.06], WOOD]);
+    if (quality && w>4) {
+      // Recessed side windows are set between the side posts. The thin
+      // stone ledges meet the plinth and leave the porch unobstructed.
+      for (const sign of [-1,1]) {
+        const x=sign*(w/2-.2),span=Math.min(d*.45,2.45), cy=platform+h*.55;
+        parts.push(
+          [BOX,[x,cy,-.25],[.084,h*.41,span+.18],shade(WOOD,.61)],
+          [BOX,[x+sign*.025,cy-h*.2,-.25],[.18,.12,span+.27],shade(STONE,.86),null,GRANITE],
+          [BOX,[x+sign*.07,cy,-.25],[.055,h*.38,.062],COLUMN],
+          [BOX,[x+sign*.07,cy,-.25],[.055,.055,span],COLUMN]);
+        glass.push([BOX,[x+sign*.048,cy,-.25],[.022,h*.35,span],PAPER,null,RICE_PAPER]);
+      }
+    }
     // Double doors with a frame, studs and ring handles.
     const dh = h * 0.84;
     parts.push([BOX, [0, platform + dh / 2, wallZ], [1.9, dh + 0.14, 0.1], shade(WOOD, 0.7)]);
@@ -300,7 +370,12 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
       // A pierced transom on the doors, a gold inlay on the plaque.
       for (const side of [-1,1]) {
         const x = side * .44;
-        parts.push([BOX,[x,platform + dh*.77,wallZ+.087],[.68,.28,.02],shade(WOOD,.52)]);
+        parts.push(
+          [BOX,[x,platform + dh*.77,wallZ+.087],[.68,.28,.02],shade(WOOD,.52)],
+          [BOX,[x,platform+dh*.124,wallZ+.086],[.68,.16,.04],shade(door,.69)],
+          [BOX,[x,platform+dh*.124,wallZ+.11],[.56,.099,.02],shade(door,1.16)]);
+        for(const offset of [-.362,.362])parts.push(
+          [BOX,[x+offset,platform+dh*.5,wallZ+.093],[.054,dh*.91,.04],shade(door,.73)]);
         for (const offset of [-.2,0,.2]) parts.push(
           [BOX,[x+offset,platform+dh*.77,wallZ+.106],[.12,.12,.03],0xcfae71,[0,0,Math.PI/4]]);
       }
@@ -313,7 +388,7 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
     const count = quality && main ? 2 : span > 3.4 ? 2 : span > 1.3 ? 1 : 0;
     for (const side of [-1, 1])
       for (let i = 0; i < count; i++) {
-        const made = lattice(side * (1.3 + (span * (i + 0.5)) / count), platform + h * 0.56, wallZ + 0.01, Math.min(1.3, span / count - 0.5), h * 0.36);
+        const made = lattice(side * (1.3 + (span * (i + 0.5)) / count), platform + h * 0.56, wallZ + 0.01, Math.min(1.3, span / count - 0.5), h * 0.36, quality);
         parts.push(...made.frame);
         glass.push(made.pane);
       }
@@ -328,18 +403,30 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
   }
   const brackets = Math.round(w / 0.7);
   for (let i = 0; i <= brackets; i++) for (const z of [front + 0.2, -front - 0.2]) parts.push([BOX, [(i / brackets - 0.5) * (w + 0.2), top + 0.12, z], [0.2, 0.24, 0.34], i % 2 ? BEAM : BEAM_2]);
-  node.addChild(model(parts));
-  if (glass.length) node.addChild(model(glass, WINDOW, false));
-  if (lit.length) node.addChild(model(lit, LANTERN, false));
+  if (quality) {
+    // Scrolling painted bay panels alternate with the projecting corbels.
+    for(let i=0;i<cols-1;i++){
+      const span=w/(cols-1), x=span*(i+.5)-w*.5;
+      parts.push([BOX,[x,top-.16,front+.116],[span-.28,.22,.02],0xffffff,null,PAINT]);
+    }
+    for(const part of parts)if(part[3]===GOLD || part[3]===0xcfae71 || part[3]===0xe3b967)part[5]=BRONZE;
+    node.addChild(crafted(parts));
+    if (lit.length||glass.length) node.addChild(crafted([...glass,...lit],true));
+  } else {
+    node.addChild(model(parts));
+    if (glass.length) node.addChild(model(glass, WINDOW, false));
+  }
+  node.lanterns = lit.map(part => part[1]);
+  if (!quality && lit.length) node.addChild(model(lit, LANTERN, false));
   const swept = quality && ROOF === 'hip';
   const doubleEave = main && swept && storeys === 1;
-  node.addChild(roof(w + 2.8, d + 2.8, h * (doubleEave ? .44 : .62), tile, top + (swept ? .54 : .2), quality, main));
+  node.addChild(roof(w + 2.8, d + 2.8, h * (doubleEave ? .44 : .62), tile, top + (swept ? .54 : .2), quality, main, doubleEave || storeys > 1));
   if (doubleEave) {
     const neck = top + 1.26;
-    node.addChild(model([
+    node.addChild(crafted([
       [BOX,[0,neck,0],[w*.73,1.1,d*.62],shade(WOOD,.68)],
       [BOX,[0,neck+.22,0],[w*.76,.25,d*.66],BEAM],
-      [BOX,[0,neck+.41,0],[w*.79,.09,d*.69],0xc29a51],
+      [BOX,[0,neck+.41,0],[w*.79,.09,d*.69],0xc29a51,null,BRONZE],
     ]));
     node.addChild(roof(w+.25,d+.36,h*.56,tile,neck+.82,quality,true));
   }
@@ -422,8 +509,19 @@ const KINDS = {
       ...[-4.4, 4.4].flatMap((x) => [[BOX, [x, 1.1, 0], [3, 2.2, 0.5], WALL], [BOX, [x, 0.3, 0], [3.06, 0.6, 0.56], shade(STONE, 0.9)], [BOX, [x, 2.32, 0], [3.3, 0.24, 0.9], TILE]]),
     ];
     const steps = [0, 1, 2].map((i) => [BOX, [0, 0.06 + i * 0.0, 1.0 + i * 0.5], [5, 0.12, 0.5], i % 2 ? STONE : shade(STONE, 0.93)]);
-    node.addChild(model([...parts, ...steps]));
-    node.addChild(model([-2.6, 2.6].map((x) => [BALL, [x, 2.7, 0.5], [0.24, 0.3, 0.24], 0xffffff]), LANTERN, false));
+    if (quality) {
+      for(const part of parts){
+        if(part[3]===GOLD)part[5]=BRONZE;
+        else if(part[3]===STONE||part[3]===STONE_DARK)part[5]=GRANITE;
+        else if(part[3]===WALL)part[5]=PLASTER;
+      }
+      for(const step of steps)step[5]=GRANITE;
+      parts.push([BOX,[0,3.2,.096],[2.19,.46,.025],0xffffff,null,PAINT]);
+      node.addChild(crafted([...parts,...steps]));
+    } else node.addChild(model([...parts, ...steps]));
+    node.lanterns = [-2.6, 2.6].map(x=>[x,2.7,.5]);
+    const shades=node.lanterns.map(pos => [BALL,pos,[.24,.3,.24],0xffffff,null,SILK]);
+    node.addChild(quality?crafted(shades,true):model(shades,LANTERN,false));
     node.addChild(roof(8.4, 2.8, 0.95 + level * 0.05, TILE, quality ? 4.2 : 4.05, quality));
     return node;
   },
@@ -573,7 +671,9 @@ const KINDS = {
  */
 export function createBuilding(kind, level = 1, style = null, seatQuality = null) {
   dress(style);
-  return (KINDS[kind] ?? KINDS.dorm)(level, seatQuality);
+  const node = (KINDS[kind] ?? KINDS.dorm)(level, seatQuality);
+  node.lanterns ??= [];
+  return node;
 }
 
 /** A realm owns its static building templates. Copies keep separate scene nodes

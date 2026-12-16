@@ -1,4 +1,4 @@
-import { createAnimationClip3D, quatFromEuler } from '@egret/engine/world3d';
+import { createAnimationClip3D, mat4Compose, mat4Multiply, quatFromEuler } from '@egret/engine/world3d';
 
 const REST = {
   lean: 0, twist: 0, tilt: 0, balance: 0, bob: 0, shift: 0, reach: 0,
@@ -45,19 +45,25 @@ const actions = {
   } },
   walk: { period: TAU / 7, pose(t) {
     const stride = Math.sin(t * 7), hips = Math.cos(t * 7);
-    return { legL: stride * .52, legR: -stride * .52, kneeL: Math.max(0, -stride) * .68,
-      kneeR: Math.max(0, stride) * .68, armL: -stride * .43, armR: stride * .43,
-      bob: -.015 + Math.abs(hips) * .018, lean: .075, twist: -stride * .12, balance: hips * .036,
-      clothFront: hips * .075, clothBack: -hips * .11, clothTurn: stride * .07 };
+    // Bend the knee of the advancing leg during the swing phase. The
+    // weight-bearing leg straightens gradually on its way past the hip.
+    const swingL = Math.max(0,hips), swingR = Math.max(0,-hips);
+    return { legL: stride * .39 + swingL * .30, legR: -stride * .39 + swingR * .30,
+      kneeL: .09 + swingL * .57, kneeR: .09 + swingR * .57,
+      armL: .12 + stride * .36, armR: .12 - stride * .36,
+      elbowL: .34 - stride * .11, elbowR: .34 + stride * .11,
+      lean: .065, twist: -stride * .10, balance: hips * .028,
+      clothFront: -.24 * Math.abs(stride) - .10, clothBack: .16 * Math.abs(stride), clothTurn: stride * .09 };
   } },
   run: { period: TAU / 10, pose(t) {
     const stride = Math.sin(t * 10), hips = Math.cos(t * 10);
-    return { legL: stride * .9, legR: -stride * .9,
-      kneeL: .13 + Math.max(0, -stride) * 1.08, kneeR: .13 + Math.max(0, stride) * 1.08,
-      armL: -.28 - stride * .76, armR: -.25 + stride * .72, elbowL: 1.06, elbowR: .98,
-      sideL: .23, sideR: .25, wrist: 4.05, bob: -.09 + Math.abs(hips) * .067,
-      lean: .39 + hips * .05, twist: -stride * .26, balance: hips * .06,
-      clothFront: .17 + hips * .105, clothBack: .25 - hips * .18, clothTurn: -stride * .15 };
+    const swingL = Math.max(0,hips), swingR = Math.max(0,-hips);
+    return { legL: stride * .60 + swingL * .62, legR: -stride * .60 + swingR * .62,
+      kneeL: .25 + swingL * 1.12, kneeR: .25 + swingR * 1.12,
+      armL: .14 + stride * .70, armR: .14 - stride * .70, elbowL: 1.06, elbowR: .98,
+      sideL: .23, sideR: .25, wrist: 4.05,
+      lean: .31 + hips * .05, twist: -stride * .22, balance: hips * .06,
+      clothFront: -.25 - Math.abs(stride) * .18, clothBack: .25 - hips * .18, clothTurn: -stride * .15 };
   } },
   guard: { period: TAU / 2.7, pose(t) {
     const breath = Math.sin(t * 2.7);
@@ -187,6 +193,25 @@ export const STRIKE_CONTACT = Object.fromEntries(Object.entries(actions).filter(
 export const FADE = .10;
 export const ACTION_FADE = { ...Object.fromEntries(Object.keys(STRIKE_CONTACT).map(name => [name, .06])), hit: .045, evade: .06, down: .08 };
 
+// Project the toe and heel of both feet into the clip's local ground
+// plane. This runs once when baking the shared clip, never per model/frame.
+function groundHeight(pose) {
+  const unit = [1,1,1], q = new Float32Array(4);
+  const local = (t,x,y,z) => mat4Compose(new Float32Array(16),t,quatFromEuler(q,x,y,z),unit);
+  const base = local([0,0,0],pose.lean*.36,pose.twist*.54,pose.balance*.56);
+  let lowest = 0;
+  for (const sign of [1,-1]) {
+    const suffix = sign>0 ? 'L' : 'R';
+    const thigh = local([sign*.09,-.02,0],-pose['leg'+suffix],0,sign*pose['spread'+suffix]);
+    const shin = local([0,-.45,0],pose['knee'+suffix],0,0);
+    mat4Multiply(thigh, base, thigh);
+    mat4Multiply(shin, thigh, shin);
+    // Support point of the elliptical sole.
+    lowest = Math.min(lowest,shin[13] - shin[5]*.45 + shin[9]*.054 - Math.hypot(shin[1]*.046,shin[9]*.101));
+  }
+  return -lowest;
+}
+
 const RATE = 48;
 const clips = new Map();
 /** Bake each action once for all figures. Its final frame holds while the mixer transitions out. */
@@ -200,7 +225,9 @@ export function clipOf(name) {
     const t = k * duration / count;
     times.push(t);
     const pose = { ...REST, ...action.pose(Math.min(t, span)) };
-    hips.push(pose.shift, .92 + pose.bob, pose.reach);
+    const ground = name==='walk'||name==='run' ? groundHeight(pose) : .92+pose.bob;
+    const flight = name==='run' ? .052*Math.max(0,1-2*Math.cos(t*10)**2) : 0;
+    hips.push(pose.shift, ground+flight, pose.reach);
     turn('hips', pose.lean * .36 + pose.tilt, pose.twist * .54, pose.balance * .56);
     turn('chest', pose.lean * .72, pose.twist * .53, pose.balance * .49);
     turn('head', pose.head - pose.lean * .58, pose.headTurn - pose.twist * .78, -pose.balance * .49);
