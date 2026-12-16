@@ -43,3 +43,41 @@ test('five portrait battle header actions keep 44 CSS px on a tall 360px phone',
  const plan=planView(description,{screen:safe,safe,orientation:'portrait'});
  for(const id of m.controls.map(c=>'battle-'+c.id)){const item=plan.parts.find(x=>x.part.name===id);assert(item&&item.rect.width*scale>=44-.01&&item.rect.height*scale>=44-.01,id);}
 });
+
+test('Phone rosters share the left edge, preserve an unobstructed middle and keep both unit heads tappable',async()=>{
+  const {planView}=await import('@egret/engine/web/view');
+  const {getLanguage,setLanguage}=await import('../src/i18n.mjs');
+  const before=getLanguage();
+  try{
+    for(const language of ['zh','en'])for(const scale of [1,44/48])for(const [w,h] of [[932,320],[844,390],[667,375],[568,320],[768,600],[390,844],[360,776],[1280,720]]){
+      setLanguage(language);
+      const store=createBattleHudModelStore(),m=fixture(),width=w/scale,height=h/scale;
+      m.controls=['bpause','bs0','bs1','bs2','leave-trial'].map(id=>makeBattleControl(id,id,()=>{}));
+      m.command.tools=['locate','overview','plan-mode'].map(id=>makeBattleControl(id,id,()=>{}));
+      m.enemy[0].portrait='b.png';
+      let chosen=false;m.enemy[0].select=()=>{chosen=true;};
+      store.update(m);
+      const layout=layoutBattleHud(width,height,scale),{top,own,enemy,command,feed}=layout;
+      const parts=[top,own,enemy,command,feed],safe={x:0,y:0,width,height};
+      for(const [i,a] of parts.entries())for(const b of parts.slice(i+1))
+        assert(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y,w+'×'+h);
+      if(!layout.wide&&!layout.portrait){
+        assert.equal(enemy.x,own.x);assert.equal(enemy.width,own.width);assert(enemy.y>own.y+own.height);
+        assert(enemy.x+enemy.width<=width*.3&&command.x>=width*.65);
+        assert(feed.y-top.height>=height*.5);
+      }
+      const {description,bind}=buildBattleHudDescription(store,layout);
+      const plan=planView(description,{screen:safe,safe,orientation:layout.portrait?'portrait':'landscape'});
+      const rect=id=>plan.parts.find(x=>x.part.name==='battle-'+id).rect;
+      for(const [unit,side] of [['unit-0','own'],['unit-1','enemy']]){
+        const head=rect(unit),clip=rect(side+'-rows');
+        assert(head.y>=clip.y&&head.y+head.height<=clip.y+clip.height+.01,w+'×'+h+' '+side);
+      }
+      for(const item of [...m.controls,...m.command.tools,{id:'unit-0'},{id:'unit-1'}]){
+        const r=rect(item.id);assert(r.width*scale>=43.99&&r.height*scale>=43.99,item.id+' at '+w+'×'+h);
+      }
+      assert.equal(bind['battle-overview'].label(),'overview');
+      bind['battle-unit-1'].tap();assert.equal(chosen,true);
+    }
+  }finally{setLanguage(before);}
+});

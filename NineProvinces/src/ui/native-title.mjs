@@ -1,3 +1,4 @@
+import { inlay, ruleOfGold, skyWash } from './lacquer.mjs';
 // Title, campaign preparation and independent registered-officer roster.
 // Rendered by Play's native data views; the existing world remains behind them.
 import { FACTIONS } from '../data/factions.mjs';
@@ -13,8 +14,8 @@ import { pair } from './text.mjs';
 import { createCampaignDraft, createOfficerDraft } from './native-title-model.mjs';
 import { gameAssetUrl } from '../launch-paths.mjs';
 
-const C={ink:0x18282d,slate:0x25393c,paper:0xf1e4c3,gold:0xcba567,muted:0xc4c6b6,selected:0x73532e,red:0x985043,edge:0x9b805a};
-const SKIN={panel:C.ink,panelAlpha:.95,text:C.paper,button:C.slate,buttonText:C.paper,disabled:0x566464,accent:C.gold,track:0x3b4847,radius:5,size:15,dim:.6};
+const C={ink:0x0b191f,slate:0x1c333c,paper:0xf1e4c3,gold:0xcba567,muted:0xc4c6b6,selected:0x8c3827,red:0x985043,edge:0x745c40};
+const SKIN={panel:C.ink,panelAlpha:.95,text:C.paper,button:C.slate,buttonText:C.paper,disabled:0x566464,accent:C.gold,track:0x3b4847,radius:2,size:15,dim:.6};
 const art=(i,kind='panel')=>gameAssetUrl(`portraits/${kind}/type-${i}.webp`).href;
 const p=(zh,en)=>pair([zh,en]);
 // Native single-line label fontFamily is a literal family, not a CSS list.
@@ -63,25 +64,28 @@ export function buildTitleView(app,handlers){
   let nanpi=null;
   if(typeof app.openNanpi==='function')nanpi=parts0.clickPanel('title-nanpi',p('夕照南皮','Nanpi at sunset'),[
     text(p('夕照南皮','Nanpi at sunset'),{name:'title-nanpi-caption',width:'fill',height:44,size:18,bold:true,fontFamily:titleFont(),semantic:false}),
-    text(p('3D 攻城演武','3D siege trial'),{name:'title-nanpi-detail',width:104,height:44,size:12,color:C.gold,align:'right',semantic:false})],()=>app.openNanpi(),{height:48,layout:'row',align:'center',padding:5,color:0x51362d,border:{color:0xa0754c,width:1}});
-  // Authored native text lines avoid a blank first-title frame while a longer
-  // paragraph raster is still being scheduled. The title's complete copy is
-  // retained, at mobile-friendly line lengths.
-  const subtitle=en?['In the first year of Zhongping,','the Yellow Turbans rose','in eight provinces.','Every lord in the realm','had a purpose of his own.']:['中平元年，黄巾起于八州。','天下诸侯，各怀其志。'];
+    text(p('3D 攻城演武','3D siege trial'),{name:'title-nanpi-detail',width:104,height:44,size:12,color:C.gold,align:'right',semantic:false})],()=>app.openNanpi(),{height:48,layout:'row',align:'center',padding:11,color:0x51362d,border:{color:0xa0754c,width:1}});
   const demo=en?['A game demo developed independently','on the new Egret engine']:['基于新白鹭引擎独立开发的游戏 Demo'];
   const noticeLines=app.notice?(en?String(app.notice).match(/.{1,30}(?:\s|$)|\S+/g)??[String(app.notice)]:Array.from({length:Math.ceil([...app.notice].length/16)},(_,i)=>[...app.notice].slice(i*16,i*16+16).join(''))):[];
   const notice=noticeLines.length?col(noticeLines.map((s,i)=>text(s.trim(),{height:18,size:12,color:0xffd98a,fontFamily:bodyFont(),semantic:false})),{name:'title-notice',label:String(app.notice),height:noticeLines.length*18+4,color:0x432d24,padding:2,gap:0}):null;
-  const line={type:'panel',color:0xa78957,alpha:.6,width:'100%',height:1,semantic:false};
   const make=(form,width,height,x=0)=>{
-    const upright=form==='portrait'||form==='tabletPortrait',wide=form==='tablet',big=wide||form==='tabletPortrait';
-    const titleSize=en?(big?29:20):(big?49:35),sealSize=big?46:36;
-    const seal=col([text(en?'✦':'烽',{name:'title-seal',width:'100%',height:sealSize-6,size:big?27:22,color:0xffe3a4,fontFamily:titleFont(),bold:true,align:'center'})],{color:0x8d4034,width:sealSize,height:sealSize,padding:3,border:{color:0xd5a76d,width:2}});
-    const head=row([seal,heading(t('title'),{name:'title-heading',height:big?64:48,size:titleSize,fontFamily:titleFont(),color:0xf4d698,align:'left'})],{height:big?64:52,align:'center',gap:10});
-    const body=[...subtitle.map((s,i)=>text(s,{name:'title-subtitle-'+i,height:en?18:23,size:en?13:16,fontFamily:bodyFont(),color:0xf1e5cd})),
-      primary,...chunks(compact,2).map(a=>row(a,{height:48,gap:7})),nanpi,...demo.map((s,i)=>text(s,{name:'title-demo-'+i,height:16,size:12,color:0xe0d4ba}))];
-    return root([col([line,head,notice,scroll(body),line],{name:'painted-panel',layout:'column',width,height,anchor:upright?'bottom':'left',x,y:upright?24:0,padding:6,gap:8})]);
+    const upright=form==='portrait'||form==='tabletPortrait',big=form==='tablet'||form==='tabletPortrait',compactWide=!upright&&!big;
+    const headHeight=compactWide?61:big?108:86;
+    const head=en?heading('Nine Provinces Ablaze',{name:'title-heading',height:headHeight,size:big?35:24,fontFamily:'Georgia',align:'center',color:0xffe2a6}):
+      image('title-heading',gameAssetUrl('inscription.webp').href,t('title'),{width:'100%',height:headHeight});
+    const legend=col([text(p('中 平 元 年    ·    洛 阳','LUOYANG    /    A.D. 184'),{height:19,size:13,align:'center',color:0xf4c57b,bold:true})],{height:21,gap:0});
+    const major={...primary,color:0x942e20,height:52,border:{color:0xe8bb73,width:1},textColor:0xffe8b3,size:19};
+    // Portrait uses design units. Reserve a little over 44 physical CSS px
+    // at a 360 px viewport, including the engine's safe-area scaling.
+    const actionHeight=upright?56:big?49:50;
+    const minor=compact.map(button=>({...button,color:0x162b31,height:actionHeight,border:{color:0x796341,width:1},size:14}));
+    const first=[{...major,height:Math.max(52,actionHeight)},nanpi?{...nanpi,height:actionHeight,color:0x4b3026,border:{color:0xbc9051,width:1}}:null];
+    const story=text(p('黄巾起于八州，天下诸侯各怀其志。','As the Yellow Turbans rise, the lords take sides.'),{name:'title-subtitle-0',align:'center',height:23,size:en?12:15,color:C.paper});
+    const body=[...first,...chunks(minor,2).map(a=>row(a,{height:actionHeight,gap:9})),story,
+      ...demo.map((s,i)=>text(s,{name:'title-demo-'+i,height:16,align:'center',size:12,color:0xbdb99f}))];
+    return root([col([legend,head,notice,scroll(body)],{name:'painted-panel',layout:'column',width,height,anchor:upright?'bottom':'left',x,y:upright?15:0,padding:6,gap:compactWide?3:8})]);
   };
-  return {description:{label:t('title'),root:make('landscape','46%','96%',12),portrait:make('portrait','94%',hasAuto?520:en?510:460),tablet:make('tablet',410,hasAuto?560:510,64),tabletPortrait:make('tabletPortrait','75%',hasAuto?560:510),skin:SKIN},bind};
+  return {description:{label:t('title'),root:make('landscape','44%','97%',17),portrait:make('portrait','92%',hasAuto?520:512),tablet:make('tablet',414,hasAuto?536:514,64),tabletPortrait:make('tabletPortrait','66%',535),skin:SKIN},bind};
 }
 
 function labelledField(P,name,label,value,edit,{maxLength=48,mode='text',live}={}){
@@ -145,7 +149,16 @@ export function buildSetupView(app,d,handlers){
     image('setup-ruler-art',portrait(chosen.ruler,96),generalName(chosen.ruler),{width:58,height:76}),
     col([note(summary.result,2,{name:'setup-summary',height:34,size:15,color:C.paper,bold:true}),note([t('factionCities',{n:selectedData?.cities??0}),t('factionGenerals',{n:selectedData?.generals??0}),t('factionTroops',{n:num(selectedData?.troops??0)})].join(' · '),2,{height:36,size:13})],{width:'fill',height:74,gap:2})
   ],{name:'setup-ruler-header',height:84,color:C.slate,padding:4,gap:7});
-  const content=[heading(t('newGame'),{name:'setup-title',size:24,height:35}),setupHeader,scroll([
+  // Keep the primary action and the three shortcuts within the safe area.
+  // Jump through the native focus manager so keyboard and touch use the same scroll.
+  const compact=(app.game?.screen?.height??720)<460;
+  const nav=row([
+    b('setup-era',p('一 · 年代','I   Era'),()=>handlers.jump('scenario-'+q.scenario)),
+    b('setup-origin',p('二 · 势力','II   Faction'),()=>handlers.jump('mode-'+q.mode)),
+    b('setup-terms',p('三 · 规则','III   Rules'),()=>handlers.jump('rule-lifespan-'+q.lifespan))
+  ],{name:'setup-title',height:48});
+  const brief=compact?note(summary.result,1,{name:'setup-summary',height:23,color:C.gold,bold:true}):setupHeader;
+  const content=[nav,brief,scroll([
     heading(p('选择年代','Starting year')),...scenarios,note(p('地图、人才和盟约为该时点的策略快照；之后由原有规则自由推演。','Territory, officers and pacts form a strategic snapshot. Existing rules determine what follows.'),3),
     heading(p('出身','Your beginning')),modes,
     q.scenario==='184'&&!custom?heading(t('chooseBranch')):null,...(q.scenario==='184'&&!custom?branches:[]),
@@ -195,9 +208,14 @@ export function createNativeTitleScreens(game,{app,stack,paragraphCache,onError=
     if(screen!=='title'){titleShade?.dispose();titleShade=null;shadeKey='';return;}
     if(!game.sprite||!game.screen)return;const r=game.screen,portrait=game.orientation==='portrait',key=[r.x,r.y,r.width,r.height,portrait].join('|');
     if(!titleShade){titleShade=game.sprite(undefined,game.ui);titleShade.touchEnabled=false;titleShade.touchChildren=false;}
+    const current=slot?.view;
+    inlay(game,current,{'title-new':app.slotSummary('auto')?'minor':'red','title-continue':'red','title-nanpi':'minor','title-load':'minor','title-language':'minor','title-roster':'minor','title-settings':'minor','title-sandbox':'minor'});
     if(key===shadeKey)return;shadeKey=key;titleShade.x=r.x;titleShade.y=r.y;const g=titleShade.graphics;
-    const stops=portrait?[{offset:0,color:0x101819,alpha:.12},{offset:.30,color:0x101819,alpha:.35},{offset:.55,color:0x101819,alpha:.87},{offset:1,color:0x101819,alpha:.99}]:[{offset:0,color:0x101819,alpha:.98},{offset:.26,color:0x101819,alpha:.95},{offset:.48,color:0x101819,alpha:.64},{offset:.78,color:0x101819,alpha:.06},{offset:1,color:0x101819,alpha:0}];
-    g.clear().beginLinearGradientFill(0,0,portrait?0:r.width,portrait?r.height:0,stops).drawRect(0,0,r.width,r.height).endFill();game.invalidate?.();
+    const stops=portrait?[{offset:0,color:0x07161c,alpha:.015},{offset:.30,color:0x07161c,alpha:.07},{offset:.55,color:0x07161c,alpha:.93},{offset:1,color:0x07161c,alpha:.99}]:[{offset:0,color:0x07161c,alpha:.98},{offset:.26,color:0x07161c,alpha:.98},{offset:.48,color:0x07161c,alpha:.64},{offset:.78,color:0x07161c,alpha:.06},{offset:1,color:0x07161c,alpha:0}];
+    g.clear();skyWash(g,r.width,r.height,portrait);
+    g.beginLinearGradientFill(0,0,portrait?0:r.width,portrait?r.height:0,stops).drawRect(0,0,r.width,r.height).endFill();
+    ruleOfGold(g,16,12,r.width-32);ruleOfGold(g,16,r.height-12,r.width-32);
+    game.invalidate?.();
   }
   const snapshot=()=>({screen,setup:setup?{pick:{...setup.pick},founding:{...setup.founding,companions:[...setup.founding.companions]},selected:[...setup.selected],summary:setup.summary(),valid:setup.validation().ok}:null,roster:roster?{draft:{...roster.draft,stats:{...roster.draft.stats}},budget:roster.budget(),message:roster.message(),count:roster.roster.length}:null,focus:slot?.view?.focused});
   function spec(){return screen==='title'?buildTitleView(app,handlers):screen==='setup'?buildSetupView(app,setup,handlers):screen==='roster'?buildRosterView(app,roster,handlers):null;}
@@ -224,7 +242,11 @@ export function createNativeTitleScreens(game,{app,stack,paragraphCache,onError=
       target.view.replaceChildren('page-body',plan.rows,plan.rowBind);return;
     }
     if(target.view){if(preserve){focus=target.view.focused;try{offset=target.view.scroll('page-body').offset;}catch{}}target.view.close();}
-    target.view=game.show(next.description,{bind:next.bind,paragraphCache,gamepad:true,built:()=>queueMicrotask(shade)});
+    target.view=game.show(next.description,{bind:next.bind,paragraphCache,gamepad:true,built:()=>queueMicrotask(()=>{
+      if(slot!==target)return;
+      shade();
+      if(screen!=='title')inlay(game,target.view,{'painted-panel':'board','setup-start':'red','setup-ruler-header':'board','roster-commit':'red'});
+    })});
     target.pageRevision=plan.revision;
     if(preserve&&offset)try{target.view.scroll('page-body').scrollTo(offset);}catch{}
     if(target.covered)target.view.cover();if(!target.active)target.view.deactivate();
@@ -234,7 +256,7 @@ export function createNativeTitleScreens(game,{app,stack,paragraphCache,onError=
   }
   const request=()=>{if(queued)return;queued=true;const token=revision;queueMicrotask(()=>{queued=false;if(token===revision&&slot&&screen){if(!slot.active||slot.covered){slot.pending=true;return;}try{mount(slot);}catch(error){onError(error);}}});};
   function enter(next,resume=null){
-    revision++;screen=next;app.screen=next;shade();
+    revision++;screen=next;app.screen=next;if(next!=='title'&&app.map?.postcard)app.map.frameCity(null);shade();
     const target={view:null,id:'nine-'+next,active:!stack,covered:false,pending:false,first:true,resume};
     if(stack){const def={id:target.id,layer:'page',back:'none',open(){if(slot!==target)return {};mount(target,false);return {show:()=>target.view?.show(),hide:()=>target.view?.hide(),close:()=>target.view?.close(),activate:()=>{target.active=true;target.view?.activate();if(target.first){target.first=false;focusDefault(target);}if(target.pending){target.pending=false;request();}},deactivate:()=>{target.active=false;target.view?.deactivate()},cover:()=>{target.covered=true;target.view?.cover()},reveal:()=>{target.covered=false;target.view?.reveal()}};}};target.def=def;slot=target;
       void (stack.snapshot().pages.length?stack.replace(def):stack.open(def)).catch(onError);
@@ -273,6 +295,6 @@ export function createNativeTitleScreens(game,{app,stack,paragraphCache,onError=
       commit(result);request();return;
     }}catch(error){onError(error);}
   }
-  const handlers={goSetup:showSetup,goRoster:showOfficerRoster,goTitle:()=>{if(typeof app.toTitle==='function')app.toTitle();else showTitle();},back,refresh:request,edit,select:choose,close};
+  const handlers={jump:name=>slot?.view?.focus(name),goSetup:showSetup,goRoster:showOfficerRoster,goTitle:()=>{if(typeof app.toTitle==='function')app.toTitle();else showTitle();},back,refresh:request,edit,select:choose,close};
   return {showTitle,showSetup,showOfficerRoster,refresh:request,close,snapshot,get view(){return slot?.view},get screen(){return screen}};
 }

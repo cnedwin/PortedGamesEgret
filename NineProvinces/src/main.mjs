@@ -1,3 +1,6 @@
+import { createTour } from './ui/city-tour.mjs';
+import { signFair } from './sim/fair.mjs';
+import { fairReceipt } from './ui/native-fair.mjs';
 // 页面入口：设置与语言、3D 天下（地形、城池、军团和名牌；战斗就在这张图上打）、声音、界面；时间按所选的快慢一天天
 // 推进（暂停、每秒半天到八天），每月一号自动存档；收件箱里的演义、交战、使者和俘虏一件件拿出来让玩家定夺。拖动平移、
 // 滚轮或双指缩放、空格暂停、1–5 调速度、方向键移动、+/- 缩放、H 归城、Esc 关闭。
@@ -93,6 +96,7 @@ const app = {
   },
   open: (name,args)=>{
     app.destinationPicker?.cancel();
+    if(name==='council')app.hud?.clearTransient?.();
     if(name==='chronicle'||name==='realm')app.game?.badges.clear('campaign/reports');
     if(name==='generals')app.game?.badges.clear('campaign/officers');
     return app.dialogs.open(name,args);
@@ -114,6 +118,9 @@ const app = {
     app.map.jumpTo(city, app.stageSize.width < app.stageSize.height ? 48 : 52);
     app.select({ node: city });
     app.sound.play('tap');
+  },
+  visitCity(id){
+    if(!app.tour)app.tour=createTour(app,id);
   },
   select(sel) {
     if(sel?.army!==app.sel?.army)app.destinationPicker?.cancel();
@@ -157,6 +164,7 @@ const app = {
     }
     if (key === 'reducedMotion') {
       app.map?.setReducedMotion?.(app.calm());
+      if(app.map?.postcard)app.map.frameCity({...app.map.postcard,motion:!app.calm()});
     }
   },
   setLanguage(language) {
@@ -295,7 +303,7 @@ function openNanpiTrial(){
   app.destinationPicker?.cancel();
   const {state,setup}=createNanpiTrial();closeNanpiView();nanpiResult=null;
   app.dialogs.close(true);app.nativeTitle?.close();app.screen='battle';frame.dataset.screen='battle';
-  app.map.setDrift(null);app.map.setTerritoryVisible(false);
+  app.map.frameCity(null);app.map.setDrift(null);app.map.setTerritoryVisible(false);
   // Supply the native World3D presentation adapter after B4 scene markers are integrated.
   app.battle=startBattle(app,setup,{state,onTrialExit:leaveNanpi,onTrialResult:showNanpiResult});
 }
@@ -350,6 +358,7 @@ async function boot() {
     uiParent: $('#stageHost'),
     getState: () => app.state ?? app.demoState,
     getPlayer: () => app.state?.player,
+    showCommerce: () => !app.lab && ['survey','play'].includes(app.screen),
     showMapMarkers: () => !app.lab && !app.dialogOpen && !app.game?.asking && ['setup','play'].includes(app.screen),
     // Native same-clock 3D submission and contextual map-label pacing. Keep
     // independent diagnostic opt-outs for matched comparisons.
@@ -438,6 +447,7 @@ async function boot() {
   const arrange = () => {
     const { width, height } = app.game.screen;
     app.stageSize = { width, height };
+    if(app.map.postcard)app.map.frameCity(app.map.postcard);
     nativeDialogs.resize?.();
   };
   arrange();
@@ -527,7 +537,7 @@ function bindKeys() {
   // The same native Play input snapshot drives battle and independent replay.
   // Native view focus consumes its own buttons; no separate window key listener.
   const combatActive=()=>!!(app.lab||app.battle)&&!app.game.asking&&(!app.dialogOpen||Boolean(app.lab));
-  for(const code of ['Digit1','Digit2','Digit3','Digit4','Escape'])keys.claim(code,combatActive);
+  for(const code of ['Digit1','Digit2','Digit3','Digit4','Escape'])keys.claim(code,()=>combatActive()||code==='Escape'&&!!app.tour&&!app.game.asking);
   for(const code of ['Space','Enter'])keys.claim(code,()=>combatActive()&&!app.battle?.nativeHud?.focus&&!app.battle?.view?.markers?.ownsFocus?.());
 
 }
@@ -560,6 +570,10 @@ function tick(dt) {
     if(!app.game.asking)for(const code of ['Escape','Enter','Space','Digit1','Digit2','Digit3','Digit4','ArrowLeft','ArrowRight','Home','End'])if(keys.pressed(code))controller.key?.(code);
     // A key may have closed or replaced the active controller this update.
     if((app.lab?.controller??app.battle)===controller)controller.update(dt);
+    return;
+  }
+  if(app.tour){
+    if(!app.game.asking&&app.game.keys?.pressed('Escape'))app.tour.close();
     return;
   }
   realmKeys(dt);
@@ -699,6 +713,11 @@ function act(kind, ...args) {
   const dropInbox = (pred) => (s.inbox = s.inbox.filter((m) => !pred(m)));
   let r;
   switch (kind) {
+    case 'fair':
+      r=signFair(s,args[0],args[1],args[2]);
+      app.hud.toast(fairReceipt(r),r.ok?'':'bad');
+      if(r.ok)app.sound.play('seal');
+      break;
     case 'work':
       r = startWork(s, P, args[0], args[1]);
       say(r, null, 'build');
@@ -916,6 +935,7 @@ function play(state, savedView = null) {
   app.destinationPicker?.cancel();
   const resume = restoreCampaignView(state, savedView);
   wake();
+  app.map.frameCity(null);
   app.map.setDrift(null);
   registerCustom(state);
   app.state = state;
@@ -973,9 +993,7 @@ function toTitle(confirmed = false, focusName = null) {
   app.map.setVisible(true);
   app.map.setTerritoryVisible(false);
   app.map.refreshLands(true);
-  app.map.jumpTo('luoyang', 95);
-  // The view drifts slowly over the land, unless motion is to be kept down.
-  app.map.setDrift(app.calm() ? null : { speed: 2.2, from: NODES.luoyang.x - 160, to: NODES.luoyang.x + 260 });
+  app.map.frameCity({id:'luoyang',kind:'title',motion:!app.calm()});
   app.nativeTitle?.showTitle(focusName);
   app.sound.theme('title');
 }
@@ -1041,6 +1059,7 @@ window.egretGame = {
   },
   /** Bring a place into the middle of the view at once (for tests and the console). */
   look(id, d = 70) {
+    app.map.frameCity(null);
     app.map.jumpTo(id, d);
   },
   get frames() {

@@ -9,7 +9,6 @@
 import {
   InstancedMesh3D,
   Mesh3D,
-  Object3D,
   Texture3D,
   createBoxGeometry3D,
   createGradientCubeTexture3D,
@@ -28,13 +27,15 @@ import { FERRY_HOLD_SECONDS } from '../sim/battle-ferry.mjs';
 import { HEX_W, hexCenter } from '../sim/hexgrid.mjs';
 import { FOOTPRINTS } from '../sim/land.mjs';
 import { wallTop } from './cities.mjs';
-import { figureOf, isSiegeFigure } from './troops.mjs';
+import { battleFigureOf, isSiegeFigure } from './troops.mjs';
 import {formationSlots, freshAttack, createSiegeLighting, battleCameraFrame} from './battle-staging.mjs';
 import { createNativeBattleMarkers } from './native-battle-markers.mjs';
 import {createBattleReframeGate,battleReframeIndices,chooseBattleLocateAnchor,locateCameraOffset} from './battle-viewport-reframe.mjs';
 import { catapultStone, CATAPULT_ARM_PIVOT, CATAPULT_LOAD_POINT, TOWER_DECK_PIVOT, TOWER_DECK_PITCH } from './siege-tall-equipment.mjs';
 import { catapultPitch, siegeMount, CATAPULT_RELEASE_PITCH, CATAPULT_RELEASE_TIME, CATAPULT_RESET_TIME } from './siege-motion.mjs';
 import { createSiegeShots } from './siege-shots.mjs';
+import { createSiegeAir } from './siege-air.mjs';
+import { createPortal, portalFrame } from './siege-portal.mjs';
 
 
 function softDot() {
@@ -59,6 +60,18 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
   const tacticalFormation = siegeSample || (b.setup.kind === 'field' && !b.setup.special);
   const sunset = siegeSample ? createGradientCubeTexture3D([83,103,137],[224,160,96],[109,91,69],32) : null;
   const lightLease = siegeSample ? createSiegeLighting(realm.stage,sunset) : null;
+  // The existing lighting lease restores every borrowed light and the
+  // environment when leaving this presentation. Lift the blue shadow fill
+  // so layered dark cloth remains visible against the amber field.
+  const dayFog = scene.fog;
+  const duskFog = {kind:'linear',color:[.89,.498,.281],near:0,far:0};
+  if (siegeSample && realm.stage?.sun && realm.stage.sky) {
+    realm.stage.sun.color.set([1,.58,.317]);
+    realm.stage.sky.color.set([.58,.684,.92]);
+    realm.stage.sky.groundColor.set([.46,.33,.288]);
+    realm.stage.sky.intensity=.82;
+    scene.environmentIntensity=.275;
+  }
   realm.select?.({});
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const isCalm = () => Boolean(calm?.() || reduced?.matches);
@@ -208,7 +221,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     routeLines.count=attackLine.count=0;
     previewLines.count=previewCells.count=0;
     targetable.clear();
-    if (!u || u.gone || u.pos < 0 || u.side !== side||viewPhase==='result') return;
+    if (study || !u || u.gone || u.pos < 0 || u.side !== side||viewPhase==='result') return;
     if (viewPhase === 'deploy') {
       putCells(rangeCells, pos.flatMap((_, i) => canDeploy?.(u, i) ? [i] : []));
       return;
@@ -240,27 +253,14 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     for(const o of b.units)if(o.side!==u.side&&tacticPreview(b,u,tc.id,o).valid)targetable.add(o.id);
     const preview=tacticPreview(b,u,tc.id,target);if(preview.valid)putCells(dangerCells,preview.hexes);
   }
+  const gateHex = b.gate ? pos[b.gate.at] : null;
+  const gateArt = gateHex && place?.kind==='city' ? portalFrame(place,gateHex) : gateHex;
+  const portal = gateArt && place?.kind==='city' ? createPortal(scene,gateArt) : null;
   let gateMesh = null, gateYaw = 0, gateImpact = 0, gateFall = 0;
-  const gateLeaves=[];
-  if (b.gate) {
-    const g = pos[b.gate.at];
-    gateYaw = place ? Math.atan2(g.x - place.x, g.z - place.z) : 0;
-    if(siegeSample){
-      gateMesh=new Object3D('group');gateMesh.name='battle-siege-gate';
-      const doorMaterial=createStandardMaterial3D({color:0x60402a,roughness:.85,metallic:.05});
-      const bandMaterial=createStandardMaterial3D({color:0x7d7964,roughness:.5,metallic:.6});
-      for(const side of[-1,1]){
-        const hinge=new Object3D('group');hinge.setPosition(side*.85,0,0);
-        const leaf=new Mesh3D(createBoxGeometry3D({width:.85,height:2.05,depth:.18}),doorMaterial);
-        leaf.setPosition(-side*.425,1.025,0);leaf.castShadow=true;hinge.addChild(leaf);
-        for(const y of[.35,1.1,1.8]){const band=new Mesh3D(createBoxGeometry3D({width:.85,height:.075,depth:.24}),bandMaterial);band.setPosition(-side*.425,y,0);hinge.addChild(band);}
-        gateMesh.addChild(hinge);gateLeaves.push(hinge);
-      }
-      gateMesh.setPosition(g.x,place?.level??g.y,g.z);
-    }else{
-      gateMesh = new Mesh3D(createBoxGeometry3D({ width: 0.95, height: 0.95, depth: 0.25 }), createStandardMaterial3D({ color: 0x5a3a22, roughness: 0.8, metallic: 0.1 }));
-      gateMesh.setPosition(g.x, (place?.level ?? g.y) + 0.47, g.z);
-    }
+  if (gateHex && !portal) {
+    gateYaw = place ? Math.atan2(gateHex.x - place.x, gateHex.z - place.z) : 0;
+    gateMesh = new Mesh3D(createBoxGeometry3D({ width: .95, height: .95, depth: .25 }), createStandardMaterial3D({ color: 0x5a3a22, roughness: .8, metallic: .1 }));
+    gateMesh.setPosition(gateHex.x, (place?.level ?? gateHex.y) + .47, gateHex.z);
     gateMesh.setRotation(0, gateYaw, 0);
     gateMesh.castShadow = true;
     scene.addChild(gateMesh);
@@ -271,6 +271,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
 
   // ——— Fire and dust ———
   const dot = softDot();
+  const sand = siegeSample ? createSiegeAir(scene,dot,b.wind,realm.stage?.app?.quality==='low') : null;
   const fires = new Map();
   const fireOptions = { capacity: 160, rate: 34, lifetime: [0.5, 1.1], speed: [0.4, 1.1], direction: [0, 1, 0], spread: 0.5, gravity: [0, 1.2, 0], drag: 0.6, startSize: 0.55, endSize: 0.15, startColor: [1, 0.62, 0.18], endColor: [0.55, 0.12, 0.04], startOpacity: 0.95, endOpacity: 0, shape: 'sphere', radius: 0.7, map: dot, blending: 'additive' };
   const smokeOptions = { capacity: 90, rate: 10, lifetime: [1.4, 2.6], speed: [0.4, 0.9], direction: [0, 1, 0], spread: 0.35, gravity: [0.3, 0.5, 0], drag: 0.3, startSize: 0.6, endSize: 2.2, startColor: [0.25, 0.22, 0.2], endColor: [0.45, 0.43, 0.42], startOpacity: 0.55, endOpacity: 0, shape: 'sphere', radius: 0.6, map: dot };
@@ -287,8 +288,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     fires.set(i, { flame, smoke });
   }
   const bursts = [];
-  function burst(i, colour, count = 28) {
-    const p = pos[i];
+  function burst(i, colour, count = 28, p = pos[i]) {
     if (!p) return;
     let item = bursts.find(o => o.life <= 0);
     if (!item) {
@@ -307,8 +307,8 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     ward: createRingGeometry3D({ innerRadius: .86, outerRadius: 1, thetaSegments: 6, thetaStart: Math.PI / 6 })
   };
   const pulses = [];
-  function pulse(i, colour = 0xe8c37c, kind = 'wave', strength = 1, heading = 0) {
-    const p = pos[i];if (!p) return;
+  function pulse(i, colour = 0xe8c37c, kind = 'wave', strength = 1, heading = 0, p = pos[i]) {
+    if (!p) return;
     let item = pulses.find(o => o.life <= 0 && o.kind === kind);
     if(!item){item=pulses.find(o=>o.life<=0);if(item){item.kind=kind;item.mesh.geometry=pulseGeometry[kind];item.mesh.name='battle-impact-'+kind;}}
     if (!item) {
@@ -342,8 +342,8 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
   // ——— Units as drawn ———
   const shown = b.units.map((u) => {
     const p = pos[u.pos] ?? centre;
-    return { x: p.x, z: p.z, y: p.y ?? 0, heading: 0, troops: u.troops, loss: 0, lossAt: 0, lunge: 0, attackStamp:null, attackPose:0, siegePose:0, hit:0, hitWait:0, colour:new Float32Array(3), slots:[], slotsKey:'',
-      cell: u.pos, climbPose: 0, deck: 0, throwAge: CATAPULT_RESET_TIME, stoneTarget: null };
+    return { x: p.x, z: p.z, y: p.y ?? 0, heading: 0, stride: 0, travel: 0, drill: 1, troops: u.troops, loss: 0, lossAt: 0, lunge: 0, attackStamp:null, attackPose:0, siegePose:0, hit:0, hitWait:0, colour:new Float32Array(3), slots:[], slotsKey:'',
+      cell: u.pos, trail: 0, climbPose: 0, deck: 0, throwAge: CATAPULT_RESET_TIME, stoneTarget: null };
   });
   const targetable=new Set();
   const nativeMarkers=createNativeBattleMarkers(realm.uiHost,{camera,canvasRect:realm.canvasRect,units:b.units,shown,colours,side,
@@ -371,6 +371,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     }
     return best;
   };
+  let study=null;
   let hoverHex = -1,
     selected = null,
     goalHex = -1,
@@ -387,6 +388,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       hoverHex = g ? nearestHex(g) : -1;
     },
     hexes() {
+      if(study)return {hover:null,chosen:null,grid:0};
       const sel = selected !== null ? b.units[selected] : null;
       const chosen = goalHex >= 0 ? pos[goalHex] : sel && sel.pos >= 0 ? pos[sel.pos] : null;
       return { hover: hoverHex >= 0 ? pos[hoverHex] : null, chosen, grid: siegeSample&&viewPhase==='fight'?0:1 };
@@ -396,7 +398,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       follow = null;
     },
     tap(hit) {
-      if (!hit) return;
+      if (study||!hit) return;
       if (hit.unit !== undefined) on.tapUnit(hit.unit);
       else on.tapHex(hit.hex);
     }
@@ -417,6 +419,11 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       if(indices.length){frameScene(indices,0);rig.snap();}
     }
     lightLease?.update(centre,land.heightAt(centre.x,centre.z));
+    if (siegeSample) {
+      duskFog.near = rig.view.d*.99+2;
+      duskFog.far = rig.view.d*1.98+19;
+      scene.fog=duskFog;
+    }
     // Events since the last frame.
     for (; seenEvents < b.events.length; seenEvents++) {
       const ev = b.events[seenEvents];
@@ -431,23 +438,25 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
         floatText(at.x, at.y + 2, at.z, nm({ zh: '夹击', en: 'Pincer' }), 'hit');
       }
       if (ev.kind === 'rout') { const u=b.units[ev.unit];if(u?.pos>=0){floatText(shown[u.id].x,shown[u.id].y+2,shown[u.id].z,nm(UNITS[u.kind]),'rout');pulse(u.pos,0xa88e78,'wave',1.7);} }
-      if (ev.kind === 'gateOpen' && gateMesh) {
-        if(!siegeSample)gateMesh.setRotation(Math.PI / 2.2, gateYaw, 0);
-        burst(b.gate.at, [0.8, 0.7, 0.5], 50);
-        pulse(b.gate.at,0xe8c37c,'wave',3);
+      if (ev.kind === 'gateOpen' && gateArt) {
+        if(gateMesh)gateMesh.setRotation(Math.PI / 2.2, gateYaw, 0);
+        if (!isCalm()) sand?.impact(gateArt,true);
+        burst(b.gate.at, [0.8, 0.7, 0.5], 50, gateArt);
+        pulse(b.gate.at,0xe8c37c,'wave',3,0,gateArt);
       }
       if(ev.kind==='structureHit'&&ev.structure==='gate'&&siegeSample){
         gateImpact=.3;const attacker=shown[ev.unit];if(attacker){attacker.siegePose=.42;attacker.attackPose=.42;}
-        burst(ev.at,[.78,.62,.38],16);pulse(ev.at,0xd7bd88,'wave',1.2);
+        if(!isCalm())sand?.impact(gateArt);
+        burst(ev.at,[.78,.62,.38],16,gateArt);pulse(ev.at,0xd7bd88,'wave',1.2,0,gateArt);
       }
       on.event?.(ev);
     }
     if (flankCues[0] !== null && time >= flankCues[0]) { flankOwn.count = 0; flankCues[0] = null; }
     if (flankCues[1] !== null && time >= flankCues[1]) { flankFoe.count = 0; flankCues[1] = null; }
-    if(gateMesh&&siegeSample){
+    if(portal){
       gateImpact=Math.max(0,gateImpact-dt);
       if(b.gate.open)gateFall=Math.min(1,gateFall+dt/(isCalm() ? .2 : .7));
-      for(const [index,leaf]of gateLeaves.entries())leaf.setRotation(-gateFall*Math.PI*.46,index?gateImpact*.12:-gateImpact*.12,0);
+      portal.pose(gateFall,isCalm() ? 0 : gateImpact);
     }
     if (keepRing) {
       const attacking = b.keepHeld > 0;
@@ -496,9 +505,21 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       if (u.kind === 'tower') {
         s.deck = isCalm() ? Number(Boolean(wall)) : Math.max(0, Math.min(1, s.deck + (wall ? dt : -dt) / .28));
       }
-      const k = 1 - Math.exp(-dt * 5);
       const dx = p.x - s.x,
         dz = p.z - s.z;
+      // Advance the stride by actual displayed displacement, including
+      // the last part of a move after the simulation path is already empty.
+      const remaining = Math.hypot(dx,dz);
+      const mounted = UNITS[u.kind].group === 'cav';
+      // Cap travel during ordinary turns so the first frame does not take
+      // most of a step. Accelerated battles can still catch up over long gaps.
+      const speed = Math.max(mounted ? 6.8 : 4.9, remaining * 1.85);
+      const k = remaining > 0 ? Math.min(1,dt*speed/remaining,1-Math.exp(-dt*12)) : 1;
+      const distanceMoved = remaining * k;
+      s.stride += Math.min(distanceMoved,dt*(mounted ? 7 : 5.4)) * (mounted ? 3.25 : 4.8);
+      s.drill = viewPhase==='deploy' ? 1 : isCalm() ? 0 : Math.max(0,s.drill-dt*3.4);
+      const pace = dt > 0 ? Math.min(1,distanceMoved / (dt * 2)) : 0;
+      s.travel += (pace-s.travel) * (1-Math.exp(-dt*14));
       s.x += dx * k;
       s.z += dz * k;
       s.y += (p.y - s.y) * k;
@@ -518,9 +539,11 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       s.attackPose=Math.max(0,s.attackPose-dt);s.siegePose=Math.max(0,s.siegePose-dt);
       let face = s.heading;
       if (wall) face = Math.atan2(wall.x - s.x, wall.z - s.z);
-      else if (Math.hypot(dx, dz) > 0.2) face = Math.atan2(dx, dz);
+      else if (remaining > 0.2) face = Math.atan2(dx, dz);
       else if (foe && foe.pos >= 0) face = Math.atan2(pos[foe.pos].x - s.x, pos[foe.pos].z - s.z);
-      if (u.routed) face += Math.PI;
+      // A routed company faces its route. Turn away only while stationary
+      // with a known opponent, otherwise it would spin with every update.
+      if (u.routed && foe?.pos >= 0 && remaining <= .2) face += Math.PI;
       let dh = face - s.heading;
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       s.heading += dh * Math.min(1, dt * 6);
@@ -540,8 +563,16 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       }
       // In melee: a lunge toward the foe and back.
       const melee = foe && foe.pos >= 0 && !foe.gone && distance(u.pos, foe.pos) <= 1;
-      if(attackTick&&melee)s.lunge=.45;else s.lunge*=Math.exp(-dt*10);
+      if (attackTick && melee) s.lunge=.38;
+      else s.lunge=Math.max(0,s.lunge-dt);
       drawUnit(u, s, i);
+      if (sand && viewPhase==='fight' && !isCalm() && !p.water && !u.onWall && distanceMoved>.001) {
+        s.trail+=distanceMoved;
+        if(s.trail>.69) {
+          sand.trail(s.x,s.y,s.z,s.heading,mounted || UNITS[u.kind].group==='siege');
+          s.trail%=.69;
+        }
+      }
       // Volleys from bows at their target.
       if (attackTick && foe && u.kind !== 'catapult' && UNITS[u.kind].range > 1 && foe.pos >= 0 && distance(u.pos, foe.pos) <= UNITS[u.kind].range && !u.routed) {
         const last = volleyAt.get(i) ?? -9;
@@ -573,6 +604,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       arrows.setMatrixAt(na++, m);
     }
     arrows.count = na;
+    sand?.frame(dt,camera,isCalm());
     // The view keeps a unit it was asked to look at in the middle, until the player moves it.
     if (follow !== null) {
       const fu = b.units[follow];
@@ -585,7 +617,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     // The ring under the chosen unit.
     const su = selected !== null ? b.units[selected] : null;
     refreshPreview();
-    ring.visible = Boolean(su && !su.gone && su.pos >= 0);
+    ring.visible = Boolean(!study && su && !su.gone && su.pos >= 0);
     if (ring.visible) {
       const s = shown[selected];
       ring.setPosition(s.x, s.y + 0.08, s.z);
@@ -596,35 +628,57 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
   let seenEvents = b.events.length;
 
   function drawUnit(u, s, i) {
-    const kind = figureOf(u.kind);
+    const kind = battleFigureOf(u.kind);
+    const quiet = isCalm();
     const baseColour = cols[u.side];
-    const flash = isCalm()?0:Math.min(.35,s.hit*1.6);
+    const flash = quiet ? 0 : Math.min(.35,s.hit*1.6);
     for(let c=0;c<3;c++)s.colour[c]=baseColour[c]*(1-flash)+flash;
     const colour = s.colour;
-    const S = siegeSample&&kind==='ram'?2.05:1.75;
     const engine = isSiegeFigure(kind);
-    const cap=kind==='boat'?2:engine?1:kind==='horse'||kind==='horsebow'?(siegeSample?10:6):siegeSample?16:9;
-    const count = Math.max(1, Math.min(cap, Math.ceil(u.troops / (kind === 'boat' ? 2500 : siegeSample&&!engine?350:700))));
-    const per = kind === 'boat' ? 2 : 3;
-    const gap = (kind === 'horse' || kind === 'horsebow' ? 0.5 : kind === 'boat' ? 0.75 : 0.4) * S;
-    const sin = Math.sin(s.heading),
-      cos = Math.cos(s.heading);
-    const lungeX = sin * s.lunge,
-      lungeZ = cos * s.lunge;
-    if(tacticalFormation&&!engine&&s.slotsKey!==u.formation+':'+count){s.slots=formationSlots(u.formation,count);s.slotsKey=u.formation+':'+count;}
+    const mounted = UNITS[u.kind].group === 'cav', ship = UNITS[u.kind].group === 'navy';
+    const cap = ship ? 2 : engine ? 1 : kind==='elephant' ? 3 : mounted ? 6 : siegeSample ? 16 : 9;
+    const count = Math.max(1, Math.min(cap, Math.ceil(u.troops / (ship ? 2500 : siegeSample&&!engine ? 350 : 700))));
+    const S = siegeSample&&kind==='ram' ? 2.05 : mounted ? 1.48 : ship ? 1.63 : 1.75;
+    const sin = Math.sin(s.heading), cos = Math.cos(s.heading);
+    const lunge = quiet ? 0 : Math.sin(s.lunge*Math.PI/.38);
+    const advance = lunge*.34, travel = quiet ? 0 : s.travel;
+    const slotsKey = u.formation+':'+count;
+    if(!engine && s.slotsKey!==slotsKey) {
+      // Preserve the formation silhouette but leave more room between
+      // mounted ranks. Put one commander at the front closest to centre.
+      s.slots=formationSlots(tacticalFormation ? u.formation : 'square',count);
+      if (mounted && u.formation==='arrowhead') {
+        // A partially filled rear rank must not pull the wedge to one side.
+        const ranks = new Map();
+        for (const slot of s.slots) {
+          const row=ranks.get(slot[1])??[];
+          row.push(slot);
+          ranks.set(slot[1],row);
+        }
+        for (const row of ranks.values()) {
+          const center=(row[0][0]+row[row.length-1][0])*.5;
+          for (const slot of row) slot[0]-=center;
+        }
+      }
+      s.slotsKey=slotsKey;
+      s.leader=0;
+      let best=-Infinity;
+      for(let j=0;j<count;j++) {
+        const [x,z]=s.slots[j], score=z-Math.abs(x)*.48;
+        if(score>best){best=score;s.leader=j;}
+      }
+    }
     for (let k = 0; k < count; k++) {
-      const c = (k % per) - (per - 1) / 2,
-        row = Math.floor(k / per);
-      let lx = engine ? 0 : tacticalFormation?s.slots[k][0]:c * gap + (row % 2) * gap * 0.3,
-        lz = engine ? 0 : tacticalFormation?s.slots[k][1]:(0.5 - row) * gap * 1.1;
+      let lx = engine ? 0 : ship ? (k-(count-1)*.5)*1.49 : s.slots[k][0] * (mounted ? 1.17 : 1);
+      let lz = engine || ship ? 0 : s.slots[k][1] * (mounted ? 1.65 : 1);
       if (u.routed) {
         lx += Math.sin(i * 7 + k * 3.1) * 0.6;
         lz += Math.cos(i * 5 + k * 2.3) * 0.6;
       }
-      const x = s.x + lx * cos + lz * sin + lungeX * (k % 2 ? 1 : 0.6),
-        z = s.z - lx * sin + lz * cos + lungeZ * (k % 2 ? 1 : 0.6);
+      const x = s.x + lx * cos + lz * sin + sin * advance * (k % 2 ? 1 : 0.6),
+        z = s.z - lx * sin + lz * cos + cos * advance * (k % 2 ? 1 : 0.6);
       const ground = b.tiles[u.pos] === 'wall' || u.onWall ? s.y : Math.max(0, land.heightAt(x, z));
-      const bob = engine ? 0 : Math.abs(Math.sin(time * (u.routed ? 11 : 7) + k * 1.7 + i)) * (u.path?.length || u.routed ? 0.05 : 0.012);
+      const phase = s.stride + k * 1.33 + i;
       if(siegeSample&&kind==='ram'){
         troops.add('ram-frame',x,ground,z,s.heading,colour,0,S);
         const stroke=isCalm()?0:Math.sin(Math.min(1,s.siegePose/.42)*Math.PI/2)*.36;
@@ -632,17 +686,16 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
         for (const direction of [-1, 1]) for (const rank of [-1, 1]) {
           const cx = direction * S * .46, cz = rank * S * .32;
           const crewX = x + cx * cos + cz * sin, crewZ = z - cx * sin + cz * cos;
-          troops.add('sword', crewX, Math.max(0, land.heightAt(crewX, crewZ)), crewZ, s.heading, colour, -stroke * .15, 1.35);
+          troops.add('sword', crewX, Math.max(0, land.heightAt(crewX, crewZ)), crewZ, s.heading, colour, stroke * .29, 1.35, phase+direction+rank, travel);
         }
       } else if (kind === 'catapult') {
-        const quiet = isCalm();
         const pitch = quiet ? 0 : catapultPitch(s.throwAge);
         const pivot = siegeMount(x, ground, z, s.heading, S, CATAPULT_ARM_PIVOT);
         troops.add('catapult-base', x, ground, z, s.heading, colour, 0, S);
-        troops.add('catapult-arm', ...pivot, s.heading, colour, pitch, S, true);
+        troops.add('catapult-arm', ...pivot, s.heading, colour, pitch, S);
         if (s.throwAge < CATAPULT_RELEASE_TIME || s.throwAge >= CATAPULT_RESET_TIME || quiet) {
           const loaded = siegeMount(x, ground, z, s.heading, S, CATAPULT_ARM_PIVOT, CATAPULT_LOAD_POINT, pitch);
-          troops.add('catapult-load', ...loaded, s.heading, colour, pitch, S, true);
+          troops.add('catapult-load', ...loaded, s.heading, colour, pitch, S);
         }
         if (s.stoneTarget !== null) {
           const release = siegeMount(x, ground, z, s.heading, S, CATAPULT_ARM_PIVOT, CATAPULT_LOAD_POINT, CATAPULT_RELEASE_PITCH);
@@ -653,16 +706,27 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
         troops.add(kind, x, ground, z, s.heading, colour, 0, S);
         const pivot = siegeMount(x, ground, z, s.heading, S, TOWER_DECK_PIVOT);
         const angle = TOWER_DECK_PITCH.idle + (TOWER_DECK_PITCH.deployed - TOWER_DECK_PITCH.idle) * s.deck;
-        troops.add('tower-board', ...pivot, s.heading, colour, angle, S, true);
+        troops.add('tower-board', ...pivot, s.heading, colour, angle, S);
       } else {
-        const braced=tacticalFormation&&kind==='spear'&&!u.routed&&(u.order==='hold'||s.attackPose>0);
-        const posed=braced?'spear-braced':tacticalFormation&&kind==='bow'&&s.attackPose>0?'bow-loose':kind;
-        const climb = isCalm() ? 0 : Math.sin(Math.PI * s.climbPose / .55);
-        troops.add(posed, x, (kind === 'boat' ? Math.max(ground, s.y) : ground) + (isCalm()?0:bob) + climb * .16,
-          z, s.heading + (u.routed ? Math.sin(k) * 0.6 : 0), colour, -s.lunge * .3 + (isCalm() ? 0 : s.hit * .6) - climb * .22, S);
+        const braced=viewPhase==='fight'&&kind==='spear'&&!u.routed&&(u.order==='hold'||s.attackPose>0);
+        const posed=braced?'spear-braced':kind==='bow'&&s.attackPose>0?'bow-loose':kind;
+        const climb = quiet ? 0 : Math.sin(Math.PI * s.climbPose / .55);
+        const leader = k===s.leader && !ship ? u.general : null;
+        const rhythm = quiet ? 0 : Math.sin(time*2.35+i+k*1.7);
+        const lean = quiet ? 0 : ship ? rhythm*.023 :
+          .022*rhythm + travel*.098 + lunge*.29 - s.hit*.84 + climb*.21;
+        const drill = s.drill * (mounted ? .54 : ship ? -.12 : -.21);
+        const heading = s.heading + drill + (u.routed ? Math.sin(k)*.48 : rhythm*.026);
+        const height = ship ? Math.max(ground,s.y)+rhythm*.023 : ground+climb*.16;
+        troops.add(posed,x,height,z,heading,colour,lean,S*(leader?1.14:1),phase,travel,leader);
       }
     }
-    if (u.general) troops.add('standard', s.x - cos * 0.2 - sin * 0.9, s.y, s.z + sin * 0.2 - cos * 0.9, s.heading, colour, 0, S * 0.9);
+    if (u.general) {
+      const x=s.x-cos*1.34-sin*.78, z=s.z+sin*1.34-cos*.78;
+      const y=u.onWall || ship || b.tiles[u.pos]==='wall' ? s.y : Math.max(0,land.heightAt(x,z));
+      // The silk follows a prevailing breeze, independently of unit heading.
+      troops.add('standard',x,y,z,-.28+(quiet?0:.14*Math.sin(time*2.7+i)),colour,0,1.48);
+    }
   }
 
   return {
@@ -684,13 +748,29 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     goal(hexIndex) {
       goalHex = hexIndex;
     },
-    lookAtHex(i) {
+    study(i){
+      study??={camera:{...rig.view},follow,followOffset};
+      previewKey='';
+      rig.inspect(true);
+      this.lookAtHex(i,true);
+    },
+    endStudy(overview){
+      if(!study)return;
+      rig.inspect(false);
+      const prior=study;
+      study=null;previewKey='';
+      if(overview){this.overview();return;}
+      follow=prior.follow;followOffset=prior.followOffset;
+      Object.assign(rig.view,prior.camera);
+    },
+    lookAtHex(i, inspect=false) {
       if (i < 0 || !pos[i]) return;
       const u=b.units.findIndex(o=>!o.gone&&o.pos===i),r=realm.canvasRect(),host=realm.uiHost;
-      const d=Math.min(rig.view.td,45);
+      const close=inspect&&u>=0;
+      const d=close?(r.width<r.height?19:r.height<=500?13:10):Math.min(rig.view.td,45);
       follow=u>=0?u:null;
-      followOffset={x:0,z:u>=0?2:0};
-      if(r.height<=500||r.height>r.width){
+      followOffset={x:0,z:close?0:u>=0?2:0};
+      if(!close&&(r.height<=500||r.height>r.width)){
         const mapper=host.mapper(),rectCss=box=>{
           const a=mapper.toScene(box.x,box.y),b=mapper.toScene(box.x+box.width,box.y+box.height);
           return {left:a.x,top:a.y,right:b.x,bottom:b.y};
@@ -700,7 +780,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
         if(anchor)followOffset=locateCameraOffset(field,d,anchor,u>=0?2.9:0);
       }
       const point=u>=0?shown[u]:pos[i];
-      rig.glideTo(point.x+followOffset.x,point.z+followOffset.z,d,.6);
+      rig.glideTo(point.x+followOffset.x,point.z+followOffset.z,d,isCalm()?0:.6);
     },
     overview(){
       if(siegeSample){frameScene([...b.units.filter(u=>!u.gone).map(u=>u.pos),b.gate?.at,b.keep].filter(Number.isInteger));return;}
@@ -721,6 +801,9 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       }
       for (const x of bursts) scene.removeChild(x.e);
       for (const p of pulses) scene.removeChild(p.mesh);
+      portal?.destroy();
+      sand?.dispose();
+      if(scene.fog===duskFog) scene.fog=dayFog;
       lightLease?.dispose();sunset?.dispose();
     }
   };

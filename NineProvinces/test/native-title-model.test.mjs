@@ -136,3 +136,14 @@ test('Selected historical ruler portrait and summary remain fixed above the long
     }
   }
 });
+test('Selecting a lord streams the same capital and zoom as campaign entry',()=>{
+  for(const [width,height,d] of [[932,320,52],[390,844,48]]){
+    const app=fixture(),jumps=[];
+    app.stageSize={width,height};
+    app.map.jumpTo=(...args)=>jumps.push(args);
+    const draft=createCampaignDraft(app,'liubei');
+    assert.deepEqual(jumps.at(-1),['pingyuan',d]);
+    draft.chooseBranch('caocao');
+    assert.deepEqual(jumps.at(-1),['qiao',d]);
+  }
+});

@@ -235,13 +235,13 @@ export const GAMES = [
   {
     id: 'nine', folder: 'NineProvinces', kind: '3d',
     scenes: [
-      { zh: "天下图 · 洛阳城墙、河道渡桥与连接各城的道路", en: "The realm · Luoyang's walls, river crossings and roads linking the cities" },
-      { zh: "南皮之战 · 关羽率枪兵攻城，战场上实时显示城门耐久", en: "The siege of Nanpi · Guan Yu leads his spearmen to the gate as its remaining strength updates live" },
-      { zh: "演武沙盘 · 鹤翼拒骑，黄忠选择百步穿杨的施策目标", en: "Tactical sandbox · In Crane Wing Defense, Huang Zhong selects a target for his Hundred-Pace Shot" },
+      { zh: "中平元年 · 夕照映入洛阳南北双宫", en: "AD 184 · Sunset over the twin palaces of Luoyang" },
+      { zh: "巡城 · 建业江防船坞，水门内停着楼船", en: "City tour · A tower ship at the naval yard in Jianye" },
+      { zh: "夕照南皮 · 暂停阅阵，近看关羽和麾下枪兵", en: "Nanpi at sunset · Inspect Guan Yu and his spearmen before battle" },
     ],
     zh: "九州烽烟", en: "Nine Provinces Ablaze",
-    genre: { zh: "三国即时大战略", en: "Three Kingdoms real-time grand strategy" },
-    summary: { zh: "从中平元年黄巾起事到太康元年：执掌三十四路诸侯之一，经营城池、招揽五百多位武将、研究科技树、合纵连横；整个天下是一张可以缩放旋转的三维六角地图，军团按天行军，交兵时就在地图上那片地方亲自指挥即时战斗，攻城要先破城门；六条演义各有剧情树与抉择。", en: "From the Yellow Turbans in 184 to the Jin in 280: lead one of thirty-four lords, run cities, win over five hundred officers, climb a tree of inventions and make alliances. The whole realm is one 3D map of hexes to zoom and turn; armies march day by day, battles are commanded in real time on the very ground where they meet, and a siege must break the gate first; six tales branch with events and choices." },
+    genre: { zh: "三国沙盒大战略", en: "Three Kingdoms sandbox strategy" },
+    summary: { zh: "从五个年代入局，执掌诸侯或自立旗号。在七十六城间巡看洛阳双宫和建业船坞，核算秋收前的军费，权衡卖粮、赈济与请匠的时机。军团在三维六角天下图上逐日行进，交锋时就地展开即时战场。也可直入「夕照南皮」，在落日前争夺城门与本营。", en: "Start in one of five eras as a historical lord or founder of your own faction. Visit 76 cities, from the palaces of Luoyang to the shipyards of Jianye. Budget for the months before harvest and weigh grain sales against relief and public works. Armies march across a 3D hex map and fight in real time where they meet. Jump straight into Nanpi for a race to capture the keep before sunset." },
     features: [
       {
         title: { zh: "流式六角地形", en: "Streamed hex terrain" },
@@ -249,19 +249,19 @@ export const GAMES = [
         source: 'src/view3d/terrain.mjs',
       },
       {
-        title: { zh: "代码搭出的城池", en: "Cities built in code" },
-        description: { zh: "七十六座城由几何构建器拼成，原生 prepareGeometries 分批准备细节，期间保留低精度模型；城旗共用实例化网格。", en: "Seventy-six cities are assembled by the geometry builder; native prepareGeometries stages detailed meshes while retaining visible proxies, and banners share an instanced mesh." },
+        title: { zh: "七十六城巡览", en: "Tour the 76 cities" },
+        description: { zh: "三种镜头和夕照、晴昼、暮蓝三套光照展现地域建筑。近景分批准备城楼、街坊和码头，远景保留城郭轮廓。", en: "Three camera angles and sunset, daylight and twilight lighting reveal regional architecture. Towers, wards and docks load in batches as the camera approaches." },
         source: 'src/view3d/cities.mjs',
       },
       {
-        title: { zh: "在天下图上开战", en: "Battles on the map itself" },
-        description: { zh: "两军相遇处切出 22×14 格的战场，小兵实例化绘制，名牌用屏幕标记跟随，射线拾取六角格。", en: "Where armies meet, a 22 by 14 patch of hexes becomes the field: instanced troops, name plates on screen markers and hexes picked by ray." },
-        source: 'src/view3d/battle3d.mjs',
+        title: { zh: "四时市集与治略", en: "Seasonal fairs and the council" },
+        description: { zh: "预看一年钱粮，挑一座城立下季券。三十日后交割，围城、易主和邻城关系都可能改变收益。", en: "Review a year of projected accounts and sign one charter per season. Settlement takes 30 days and depends on sieges, ownership and neighboring relations." },
+        source: 'src/sim/fair.mjs',
       },
       {
-        title: { zh: "海、湖与河", en: "Sea, lakes and rivers" },
-        description: { zh: "海是带浪的水面网格，江河沿刻出的河床铺成水带，湖按湖岸铺平；低画质换成不折射的水面。", en: "The sea is one wave mesh, rivers are ribbons along carved beds and lakes level sheets; low quality swaps in water without refraction." },
-        source: 'src/view3d/water.mjs',
+        title: { zh: "就地交战与阅阵", en: "Command and inspect" },
+        description: { zh: "在交锋地点展开 22×14 格战场，实例化绘制部队。阅阵时暂停战局，切换到军旗下的近景，再返回原指挥视角。", en: "Fight on a 22 by 14 grid with instanced units. Pause to inspect your companies under their banners, then return to your command view." },
+        source: 'src/view3d/battle3d.mjs',
       },
       {
         title: { zh: "原生叠加界面与统一时钟", en: "Native overlay and shared clock" },

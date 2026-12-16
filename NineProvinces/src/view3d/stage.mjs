@@ -6,6 +6,7 @@
 // place; a point on the screen can be turned into a point on the ground.
 import { createRealmRenderer } from './native-renderer.mjs';
 import { Raycaster3D, Scene3D, createDirectionalLight3D, createGradientCubeTexture3D, createHemisphereLight3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
+import { campaignPitch, lights, STUDY_DISTANCE } from './city-camera.mjs';
 import { MAP } from '../data/map.mjs';
 
 export const ZOOM = { near: 20, far: 300 };
@@ -43,20 +44,25 @@ export async function createStage(canvas, { quality, onError } = {}) {
   // ——— The camera over the realm ———
   const view = { x: 1300, z: 1000, d: 160, tx: 1300, tz: 1000, td: 160, glide: 0 };
   /** How far the camera tilts: steep when far, lower when near. */
-  const pitchOf = (d) => (64 - 22 * (1 - (d - ZOOM.near) / (ZOOM.far - ZOOM.near)) ** 1.6) * (Math.PI / 180);
+  let inspecting=false, framing=null, minDistance=ZOOM.near, elapsed=0;
   let groundAt = () => 0;
   function place() {
-    const pitch = pitchOf(view.d);
-    const gy = groundAt(view.x, view.z);
-    const cy = gy + Math.sin(pitch) * view.d,
-      cz = view.z + Math.cos(pitch) * view.d;
-    camera.setPosition(view.x, cy, cz);
-    camera.lookAt(view.x, gy, view.z);
+    const pitch = inspecting ? 11*Math.PI/180 : framing ? framing.pitch*Math.PI/180 : campaignPitch(view.d);
+    const yaw = inspecting ? .31 : framing ? framing.bearing+(framing.motion ? .092*Math.sin(elapsed*.135):0) : 0;
+    const dx=Math.sin(yaw), dz=Math.cos(yaw), lateral=(framing?.lateral??0)*view.d;
+    const x=view.x+dz*lateral, z=view.z-dx*lateral;
+    const gy = groundAt(view.x, view.z)+(inspecting?1.11:(framing?.rise??0)*view.d);
+    const flat=Math.cos(pitch)*view.d;
+    camera.setPosition(x+flat*dx,gy+Math.sin(pitch)*view.d,z+flat*dz);
+    camera.lookAt(x,gy,z);
     // The sun follows the view so its shadows cover what is seen.
-    sun.setPosition(view.x - 230, gy + 210, view.z + 120);
+    const light=framing&&lights[framing.light];
+    if(light) sun.setPosition(view.x+light.dir[0],gy+light.dir[1],view.z+light.dir[2]);
+    else sun.setPosition(view.x - 230, gy + 210, view.z + 120);
     sun.lookAt(view.x, gy, view.z);
     sun.shadow.cascadeDistance = Math.min(320, view.d * 2.2 + 40);
-    scene.fog = { kind: 'linear', color: hazeColour, near: view.d * 1.4 + 60, far: view.d * 3.6 + 260 };
+    scene.fog = light ? {kind:'linear',color:light.haze,near:view.d*.65,far:view.d*1.82+36}
+      : { kind: 'linear', color: hazeColour, near: view.d * 1.4 + 60, far: view.d * 3.6 + 260 };
   }
   const clampView = (v) => {
     v.x = Math.max(0, Math.min(MAP.width, v.x));
@@ -66,11 +72,30 @@ export async function createStage(canvas, { quality, onError } = {}) {
   const rig = {
     view,
     /** The ground height the camera should look at (the land's, once it is made). */
+    inspect(on){inspecting=on;},
+    setCombat(on){
+      if(!on)inspecting=false;
+      minDistance=on?STUDY_DISTANCE:ZOOM.near;
+      if(!on) view.td=Math.max(view.td,minDistance);
+    },
+    setFrame(spec){
+      framing=spec;elapsed=0;
+      const light=spec&&lights[spec.light];
+      sky.intensity=light?.bounce??.30;
+      sun.intensity=light?.strength??2.9;
+      const skyColour=light?.sky??[.72,.78,.86];
+      for(let i=0;i<3;i++){
+        sky.color[i]=skyColour[i];
+        if(light)sun.color[i]=light.sun[i];
+      }
+    },
+    get frame(){return framing;},
     setGround(fn) {
       groundAt = fn;
     },
     /** Move toward the target each frame; a glide eases, otherwise the view follows closely. */
     update(seconds) {
+      if(framing?.motion) elapsed+=seconds;
       const k = view.glide > 0 ? 1 - Math.exp(-seconds * 3.2) : 1 - Math.exp(-seconds * 14);
       view.x += (view.tx - view.x) * k;
       view.z += (view.tz - view.z) * k;
@@ -96,7 +121,7 @@ export async function createStage(canvas, { quality, onError } = {}) {
     zoomBy(factor, about) {
       view.glide = 0;
       const before = view.td;
-      view.td = Math.max(ZOOM.near, Math.min(ZOOM.far, view.td / factor));
+      view.td = Math.max(minDistance, Math.min(ZOOM.far, view.td / factor));
       // Zoom toward the point under the pointer.
       if (about && before !== view.td) {
         const k = 1 - view.td / before;
@@ -107,7 +132,7 @@ export async function createStage(canvas, { quality, onError } = {}) {
     glideTo(x, z, d = view.td, seconds = 1.2) {
       view.tx = x;
       view.tz = z;
-      view.td = Math.max(ZOOM.near, Math.min(ZOOM.far, d));
+      view.td = Math.max(minDistance, Math.min(ZOOM.far, d));
       view.glide = seconds;
     },
     jumpTo(x, z, d = view.td) {

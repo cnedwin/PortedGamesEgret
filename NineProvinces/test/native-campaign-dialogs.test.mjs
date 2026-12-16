@@ -9,17 +9,17 @@ const {ADJACENT}=await import('../src/data/map.mjs');
 const {createSandboxSetup}=await import('../src/sim/battle-sandbox.mjs');
 const {setLanguage}=await import('../src/i18n.mjs');
 
-const dialogNames=['muster','pickOfficer','transfer','general','generals','diplomacy','tech','realm','chronicle','confirmProgress','saves','settings','story','envoy','captive','battle','battleResult','ending'];
+const dialogNames=['council','fair','muster','pickOfficer','transfer','general','generals','diplomacy','tech','realm','chronicle','confirmProgress','saves','settings','story','envoy','captive','battle','battleResult','ending'];
 const flatten=part=>[part,...(part.children??[]).flatMap(flatten)];
 const shapes=[{width:1280,height:720},{width:390,height:844},{width:873,height:325}];
 
-test('all eighteen native dialog names publish unique data parts and bindings in both languages and three screen profiles',()=>{
+test('all twenty native dialog names publish unique data parts and bindings in both languages and three screen profiles',()=>{
  assert.deepEqual(Object.keys(nativeBuilders).sort(),dialogNames.slice().sort());
  for(const language of ['zh','en']){setLanguage(language);for(const size of shapes){
   const f=make(),s=f.state,setup=createSandboxSetup({}),result={winner:0,why:'keep',seconds:10,units:setup.units.map(u=>({troops:u.troops,morale:70,fates:{}}))},event=EVENTS.find(e=>e.branch===s.branch),prisoner=Object.keys(s.generals).find(id=>id!==f.ruler&&s.generals[id].status==='serving');
   const captive={...f.app,state:structuredClone(s)};captive.state.generals[prisoner].status='captive';captive.state.generals[prisoner].captor=s.player;
   const ending={...f.app,state:{...s,over:{kind:'fallen'}}};
-  const cases=[['settings',{}],['saves',{}],['confirmProgress',{reason:'leave',proceed(){}}],['muster',{from:f.capital}],['pickOfficer',{at:f.capital,purpose:'search'}],['transfer',{from:f.capital}],['general',{id:f.ruler}],['generals',{tab:'ours'}],['generals',{tab:'all'}],['diplomacy',{}],['tech',{}],['realm',{}],['chronicle',{tab:'log'}],['chronicle',{tab:'tree'}],['story',{event:event.id,told:true}],['envoy',{message:{faction:f.others[0].id,offer:'ally'}}],['captive',{general:prisoner},captive],['battle',{setup}],['battleResult',{setup,result}],['ending',{},ending]];
+  const cases=[['council',{}],['fair',{}],['settings',{}],['saves',{}],['confirmProgress',{reason:'leave',proceed(){}}],['muster',{from:f.capital}],['pickOfficer',{at:f.capital,purpose:'search'}],['transfer',{from:f.capital}],['general',{id:f.ruler}],['generals',{tab:'ours'}],['generals',{tab:'all'}],['diplomacy',{}],['tech',{}],['realm',{}],['chronicle',{tab:'log'}],['chronicle',{tab:'tree'}],['story',{event:event.id,told:true}],['envoy',{message:{faction:f.others[0].id,offer:'ally'}}],['captive',{general:prisoner},captive],['battle',{setup}],['battleResult',{setup,result}],['ending',{},ending]];
   for(const [name,args,app=f.app] of cases){const built=buildDialog(name,app,args,()=>{},size,{importSave(){},edit(){}});assert(built,`${name} has a view`);const root=built.description.root,parts=flatten(root),names=parts.map(p=>p.name).filter(Boolean),unique=new Set(names);
    assert.equal(unique.size,names.length,`${name} has unique native names`);assert(unique.has(built.initialFocus),`${name} publishes initial focus`);assert.equal(built.description.modal,true);
    assert(root.width<=size.width&&root.height<=size.height,`${name} lies in the safe dimensions`);assert(parts.length<=1024,`${name} respects native part limit`);

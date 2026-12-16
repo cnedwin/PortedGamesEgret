@@ -7,6 +7,7 @@ import { UNITS } from '../data/battle.mjs';
 import { GENERALS } from '../data/generals.mjs';
 import { ADJACENT, NODES } from '../data/map.mjs';
 import { autoBattle } from './battle.mjs';
+import { cancelLostFair } from './fair.mjs';
 import { clamp, generalEffect, note, random, serving, stat, techEffect } from './core.mjs';
 import { capture, die } from './people.mjs';
 import { HEX_W, hexAt } from './hexgrid.mjs';
@@ -503,6 +504,7 @@ function take(state, a, at) {
   tally.taken = (tally.taken ?? 0) + 1;
   if (!old) tally.takenNeutral = (tally.takenNeutral ?? 0) + 1;
   node.owner = a.faction;
+  cancelLostFair(state);
   node.governor = null;
   node.work = null;
   node.siege = null;

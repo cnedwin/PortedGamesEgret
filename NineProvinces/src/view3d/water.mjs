@@ -3,10 +3,58 @@
 // Water: the seas to the east and south are one wide surface with waves; each river is a ribbon laid along its bed, its
 // level falling from source to mouth; each lake a level sheet within its shore. At low quality the water is a simple
 // surface without refraction.
-import { Mesh3D, createGeometry3D, createStandardMaterial3D, createWater3D, createWaterMaterial3D } from '@egret/engine/world3d';
+import { Mesh3D, createCustomShader3D, createGeometry3D, createStandardMaterial3D, createWater3D, createWaterMaterial3D } from '@egret/engine/world3d';
 import { MAP } from '../data/map.mjs';
 import { LAKE_SHAPES, RIVER_LINES } from '../sim/land.mjs';
 import {spatialGeometryBatches} from './static-triangle-batches.mjs';
+
+// A single opaque pass for low quality and distant views. Static glints stay fixed
+// to world coordinates across cell boundaries. The existing ribbon UV gives the
+// cross-stream distance, so both banks brighten without a depth or colour copy.
+const GLINT_GLSL = /* glsl */ `
+vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
+  vec2 p = worldPosition.xz;
+  float pixel = max(length(dFdx(p)), length(dFdy(p)));
+  float detail = 1.0 - smoothstep(0.065, 0.23, pixel);
+  float wind = sin(dot(p, vec2(0.24, -0.43)));
+  float swell = sin(dot(p, vec2(0.55, 1.41)) + 1.7 * wind);
+  float wave = sin(dot(p, vec2(-1.12, 7.8)) + wind + 1.3 * swell);
+  float ripple = sin(dot(p, vec2(2.36, 9.1)) - 1.7 * swell);
+  float shoal = abs(uv.x * 2.0 - 1.0) * uCustom[0].x;
+  float bank = smoothstep(0.19, 0.83, shoal + 0.064 * swell);
+  float fringe = smoothstep(0.62, 0.77, shoal + wave * 0.036 * detail);
+  float sparkle = smoothstep(1.65, 2.02, wave + ripple + 0.22 * swell) * detail * (0.69 + 0.31 * wind);
+  vec3 surface = color.rgb * (0.91 + 0.096 * wind + 0.10 * swell + detail * (0.092 * wave + 0.067 * ripple));
+  surface = mix(surface, vec3(0.13, 0.31, 0.242), bank * 0.54);
+  surface += vec3(0.38, 0.44, 0.34) * (sparkle * 0.45 + fringe * (0.13 + 0.075 * swell));
+  return vec4(surface, color.a);
+}`;
+const GLINT_WGSL = /* wgsl */ `
+fn customFragment(color: vec4f, worldPosition: vec3f, normal: vec3f, uv: vec2f) -> vec4f {
+  let p = worldPosition.xz;
+  let pixel = max(length(dpdx(p)), length(dpdy(p)));
+  let detail = 1.0 - smoothstep(0.065, 0.23, pixel);
+  let wind = sin(dot(p, vec2f(0.24, -0.43)));
+  let swell = sin(dot(p, vec2f(0.55, 1.41)) + 1.7 * wind);
+  let wave = sin(dot(p, vec2f(-1.12, 7.8)) + wind + 1.3 * swell);
+  let ripple = sin(dot(p, vec2f(2.36, 9.1)) - 1.7 * swell);
+  let shoal = abs(uv.x * 2.0 - 1.0) * material.custom[0].x;
+  let bank = smoothstep(0.19, 0.83, shoal + 0.064 * swell);
+  let fringe = smoothstep(0.62, 0.77, shoal + wave * 0.036 * detail);
+  let sparkle = smoothstep(1.65, 2.02, wave + ripple + 0.22 * swell) * detail * (0.69 + 0.31 * wind);
+  var surface = color.rgb * (0.91 + 0.096 * wind + 0.10 * swell + detail * (0.092 * wave + 0.067 * ripple));
+  surface = mix(surface, vec3f(0.13, 0.31, 0.242), bank * 0.54);
+  surface += vec3f(0.38, 0.44, 0.34) * (sparkle * 0.45 + fringe * (0.13 + 0.075 * swell));
+  return vec4f(surface, color.a);
+}`;
+
+function paintedWater(color, bank) {
+  const material = createStandardMaterial3D({ color, roughness: 0.42, metallic: 0 });
+  material.shader = createCustomShader3D({
+    key: 'nine-water-glints', glsl: GLINT_GLSL, wgsl: GLINT_WGSL, uniforms: [bank]
+  });
+  return material;
+}
 
 function ribbon(line, stride = 1) {
   const samples = [];
@@ -55,6 +103,8 @@ function sheet(lake) {
     indices = [];
   positions.set([lake.cx, lake.level, lake.cz], 0);
   normals[1] = 1;
+  // A half-ribbon from lake centre to shore. Near refractive water uses world space.
+  uvs[0] = 0.5;
   for (let i = 0; i < n; i++) {
     const p = lake.poly[i];
     // A little beyond the shore, under the banks.
@@ -63,7 +113,7 @@ function sheet(lake) {
       d = Math.hypot(dx, dz) || 1;
     positions.set([p[0] + (dx / d) * 1.2, lake.level, p[1] + (dz / d) * 1.2], (i + 1) * 3);
     normals[(i + 1) * 3 + 1] = 1;
-    uvs.set([dx / 8, dz / 8], (i + 1) * 2);
+    uvs.set([1, dz / 8], (i + 1) * 2);
     indices.push(0, 1 + ((i + 1) % n), 1 + i);
   }
   return createGeometry3D({ positions, normals, uvs, indices });
@@ -74,8 +124,8 @@ export function createWaters(scene, { quality = 'medium', spatialBatches=true } 
   const fancy = quality !== 'low';
   const SEA = 0x376b76,
     RIVER = 0x527d72;
-  const simpleSea = createStandardMaterial3D({ color: 0x355e6a, roughness: 0.35, metallic: 0 });
-  const simpleRiver = createStandardMaterial3D({ color: 0x48776d, roughness: 0.35, metallic: 0 });
+  const simpleSea = paintedWater(0x2e5365, 0);
+  const simpleRiver = paintedWater(0x335b5b, 1);
   let sea, riverMaterial;
   if (fancy) {
     sea = createWater3D({

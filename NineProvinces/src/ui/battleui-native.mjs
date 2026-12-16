@@ -1,3 +1,4 @@
+import {studyRoster,showStudy} from './battle-study.mjs';
 // 亲自指挥的战斗，就在天下图上打：先布阵（每支部队的阵型，可在己方阵地内换位置），再开战。顶上是日落前的时间、
 // 风向、城门或粮仓的耐久、暂停与快慢、撤退；左边是己方各部的牌子（兵力、士气、怒气、异常、战法按钮、坚守与自动），
 // 右边是敌军。点己方部队选中，再点格子移动、点敌军进攻；怒气满时点战法，或交给自动。
@@ -39,7 +40,8 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
   const side = setup.factions.indexOf(s.player);
   const fieldCommand = !trial && setup.kind === 'field' && !setup.special && side >= 0;
   const colours = setup.factions.map((f, i) => (f ? s.factions[f].colour : i ? 0x8a7d66 : 0x6a5a4a));
-  const hud = createNativeBattleHud(app.uiHost,{onError:presentation.onError??console.error});
+  const makeHud = () => createNativeBattleHud(app.uiHost,{onError:presentation.onError??console.error});
+  let study=null,hud=makeHud();
   let selected = null,
     armed = null,
     phase = 'deploy',
@@ -66,7 +68,7 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
     side,
     rulers: app.rulers(),
     calm: () => app.calm(),
-    showMarkers:()=>!ending&&!ended&&!app.dialogOpen&&!app.lab,
+    showMarkers:()=>!study&&!ending&&!ended&&!app.dialogOpen&&!app.lab,
     canDeploy,
     on: {
       focusUnit(i){return hud.view?.focus('battle-unit-'+i)??false;},
@@ -390,7 +392,25 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
     if(mine&&phase==='deploy')for(const f of Object.values(FORMATIONS).filter(f=>formationAllowed(u.kind,f.id)))actions.push(keyButton('formation-'+u.id+'-'+f.id,nm(f),()=>{issue(u.id,'formation',f.id);draw(true);},{title:formationText(f),kind:u.formation===f.id?'on':''}));
     return {id:u.id,name:unitName(u),type:armName(u)+(mine?' · '+nm(FORMATIONS[u.formation]):''),portrait:u.general?portrait(u.general,30):null,troops:u.gone?(u.end==='fled'?t('fled'):t('destroyed')):num(u.troops),morale:u.morale,rage:u.rage,share:u.troops/u.start,status:[...(u.routed?[t('routed')]:[]),...Object.keys(u.status).map(m=>t('st_'+m))],selected:selected===u.id,gone:u.gone,select:()=>activateUnit(u.id),actions};
   }
+  function endStudy(overview=false){
+    if(!study)return;
+    study.close();study=null;
+    view.endStudy(overview);
+    hud=makeHud();
+    draw(true);
+  }
+  function inspect(chosen){
+    if(!view.study){view.lookAtHex(chosen.pos);return;}
+    if(study||ended||ending)return;
+    const roster=studyRoster(b.units,side,chosen.id);
+    const show=id=>view.study(b.units[id].pos);
+    const caption=id=>unitName(b.units[id])+' · '+armName(b.units[id]);
+    study=showStudy(app.uiHost,roster,caption,words,show,endStudy);
+    hud.close();
+    show(chosen.id);
+  }
   function draw(force=false){
+    if(study)return;
     if(ending){renderEnding();return;}
     const key=JSON.stringify([phase,paused,speed,selected,armed,commandNotice,planReceipt,tempoNotice,milestonePauses,Math.ceil(executionLeft??-1),Math.floor(b.time),b.units.map(u=>[Math.round(u.troops/50),Math.round(u.morale/4),Math.floor(u.rage/10),u.order,u.autoTactic,u.formation,u.intent,u.intentAnchor,Object.keys(u.status).join(),u.gone,u.routed]),Math.round(b.gate?.hp??0),Math.round(b.depot?.hp??0),Math.round(b.keepHeld),b.ferry?.engaged,Math.floor(b.ferry?.secured??0),feed.length&&feed[0].at,getLanguage()]);
     if(!force&&key===shownKey)return;shownKey=key;const place=setup.place.node?placeName(setup.place.node):placeName(setup.place.link[0]);const left=Math.max(0,b.limit-b.time);
@@ -398,7 +418,7 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
     const commandText=armed?nm(TACTICS[armed.tactic])+' · '+tacticPresentation(TACTICS[armed.tactic],aimPreview.reach,{language:getLanguage()}).detail:phase==='deploy'?words('基础作战照旧；战法由你施展，也可交还自动。','Ordinary combat continues automatically. Use tactics yourself, or delegate them.'):orderStatus(chosen);
     const objectives=[b.gate?{id:'gate',label:t('gate'),share:Math.max(0,b.gate.hp)/(1500+setup.wall*60),text:b.gate.open?t('gateOpen'):num(b.gate.hp),color:0x95948c}:null,b.depot?{id:'depot',label:t('depot'),share:Math.max(0,b.depot.hp)/1000,text:b.depot.burnt?t('depotBurnt'):num(b.depot.hp),color:0xb97b51}:null,b.ferry?crossingStatus():b.keep!==null?{id:'keep',label:t('keepHold'),share:b.keepHeld/10,text:nanpi&&b.gate?.open?Math.min(10,Math.floor(b.keepHeld))+' / 10 '+words('秒','s'):''}:null].filter(Boolean);
     const controls=[...(phase==='fight'?[keyButton('bpause',paused?t('resume'):t('pause'),()=>setPaused(!paused),{kind:paused?'main':''}),...SPEEDS.map((v,i)=>keyButton('bs'+i,v+'×',()=>setSpeed(i),{kind:speed===i?'on':''}))]:[]),trial?keyButton('leave-trial',words('离开演武','Leave trial'),leaveTrial):phase==='fight'?keyButton('retreat',t('retreat'),()=>end({winner:1-side,why:'retreat'})):null].filter(Boolean);
-    const tools=[keyButton('locate',words('定位','Locate'),()=>{if(active)view.lookAtHex(chosen.pos);},{why:active?null:words('先选择己方部队','Select your unit first')}),keyButton('overview',words('俯视','Overview'),()=>view.overview()),fieldCommand&&phase==='fight'&&!armed?keyButton('plan-mode',draft?words('退出拟令','Leave planning'):words('协同下令','Plan orders'),()=>{changePlanMode(!draft);draw(true);},{kind:draft?'on':'main'}):null].filter(Boolean);
+    const tools=[keyButton('locate',view.study?words('阅阵','Inspect'):words('定位','Locate'),()=>{if(active)inspect(chosen);},{why:active?null:words('先选择己方部队','Select your unit first')}),keyButton('overview',words('俯视','Overview'),()=>view.overview()),fieldCommand&&phase==='fight'&&!armed?keyButton('plan-mode',draft?words('退出拟令','Leave planning'):words('协同下令','Plan orders'),()=>{changePlanMode(!draft);draw(true);},{kind:draft?'on':'main'}):null].filter(Boolean);
     const rows=[planReceipt?line('plan-receipt',planReceipt,{tone:'good',lines:2}):null,tempoNotice?line('tempo-cue',tempoNotice,{tone:'gold',lines:3}):null,
       b.ferry&&!draft&&!armed?keyButton('ferry-locate',words('定位渡口','Locate crossing'),()=>view.lookAtHex(b.ferry.at)):null,
       line('command-hint',commandText,{lines:4}),commandNotice?line('command-feedback',commandNotice,{tone:commandBad?'bad':'good',lines:3}):null,
@@ -489,6 +509,7 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
     app.endBattle({ setup, result, tape, report });
   }
   function cleanBattle() {
+    study?.close();study=null;
     view.destroy();
     hud.close();
   }
@@ -505,7 +526,7 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
   app.sound.theme('battle');
   return {
     update(dt) {
-      if (ended) return;
+      if (ended||study) return;
       if(ending){ending.left-=dt;if(ending.left<=0)completeEnding();return;}
       if (phase === 'fight' && !paused) {
         acc += dt * SPEEDS[speed];
@@ -546,6 +567,10 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
       draw();
     },
     key(code) {
+      if(study){
+        if(code==='Escape'){endStudy();return true;}
+        return false;
+      }
       if(ending){if(['Enter','Space','Escape'].includes(code)){completeEnding();return true;}return false;}
       // Native focused controls consume their own Enter/Space activation.
       if ((code === 'Space' || code === 'Enter') && (hud.view?.focused||view.markers?.ownsFocus?.())) return false;
@@ -566,7 +591,7 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
     zoomBy: (f) => app.map.zoomBy(f),
     panBy: (x, y) => app.map.panBy(x, y),
     get nativeHud(){return hud.snapshot()},
-    get nativeView(){return hud.view},
+    get nativeView(){return study?.panel??hud.view},
     get battle() {
       return b;
     },

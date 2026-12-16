@@ -378,6 +378,10 @@ export const WORDS = {
   off: { zh: '关', en: 'Off' },
   keysHelp: { zh: '快捷键：空格 暂停 · 1–5 速度 · 方向键 移动地图 · +/- 缩放 · Esc 关闭', en: 'Keys: Space pause · 1–5 speed · arrows move the map · +/- zoom · Esc close' },
   // The log.
+  logFair: { zh: '{place}市集 · {kind} · {result}', en: '{place} fair · {kind} · {result}' },
+  fairSell: { zh: '出粟', en: 'Sell grain' },
+  fairBuy: { zh: '籴粮', en: 'Buy grain' },
+  fairAid: { zh: '赈济', en: 'Relief' },
   logStart: { zh: '{faction}起兵，天下大乱。', en: '{faction} takes up arms; the realm is in turmoil.' },
   logHunger: { zh: '粮草断绝，士卒逃散。', en: 'Grain has run out; soldiers desert.' },
   logTech: { zh: '研究完成：{tech}', en: 'Invention complete: {tech}' },

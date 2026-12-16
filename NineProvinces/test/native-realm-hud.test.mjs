@@ -39,7 +39,9 @@ test('first-month coach renders a native named fixed footer without spending day
  app.minimap={snapshot:()=>({box:{width:130,height:100}})};
  const game={show(description,options){const parts=namedParts(description);last={description,options,parts};return {close(){},visibleRect(){return undefined}}},fromStage:(x,y)=>({x,y})};
  const host={game,topInset:160,metrics:()=>({scale:1,uiScale:1,safe:{x:0,y:0,width:390,height:844},portrait:true}),addLayout(fn){fn();return ()=>{}}};
- const c=createCampaignCoach(app,host);c.refreshFirst();
+ const c=createCampaignCoach(app,host);
+ app.sel={node:'pingyuan'};c.refreshFirst();assert.equal(last,undefined,'a city sheet must not be hidden under opening advice');
+ app.sel=null;c.refreshFirst();
  assert(last.parts.has('coach-dismiss'));assert(last.parts.has('coach-start'));const day=s.day;
  last.options.bind['coach-start'].tap();assert(app.firstMonth.dismissed);assert.equal(paused,false);assert.equal(s.day,day);c.dispose();
 });

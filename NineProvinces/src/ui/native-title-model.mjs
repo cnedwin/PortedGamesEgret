@@ -30,7 +30,16 @@ export function createCampaignDraft(app, pickedBranch=null) {
     if(pick.mode==='custom')reconcileFounding(demo,roster(),founding);
     const keep=new Set(roster().map(g=>g.id)); for(const id of selected)if(!keep.has(id))selected.delete(id);
   }
-  function focus(){const n=NODES[pick.mode==='custom'?founding.town:demo.factions[pick.faction]?.capital];if(n)app.map?.focus(n.id,90);}
+  function focus(){
+    const id=pick.mode==='custom'?founding.town:demo.factions[pick.faction]?.capital;
+    if(!NODES[id]||!app.map)return;
+    // The preparation sheet is opaque over the centre. Flyovers behind it
+    // queued terrain that was gone by the time the worker returned it.
+    // Start streaming the actual opening footprint as soon as a lord is chosen.
+    const size=app.stageSize;
+    if(app.map.jumpTo)app.map.jumpTo(id,size&&size.width<size.height?48:52);
+    else app.map.focus(id,90);
+  }
   function applyDemo(next){demo=next;app.demoState=demo;app.map?.refreshLands?.(true);reconcile();focus();}
   applyDemo(demo);
   return {

@@ -52,10 +52,20 @@ export function siegeRam(detail, includeStriker) {
     const panels = detail ? 6 : 3;
     for (let i = 0; i < panels; i++) {
       const z = (i + .5) * 1.11 / panels - .555;
-      const material = i % 3 === 1 ? C.linen : i % 3 === 2 ? 0xb3966a : C.hide;
+      const material = i % 3 === 1 ? C.linen : i % 3 === 2 ? 0x934f38 : C.hide;
       block(material, [side * .147, .719, z], [.327, .027, 1.11 / panels - .004], slope);
     }
-    block(C.edgeWood, [side * .31, .646, 0], [.032, .051, 1.174]);
+    // Lacquer ridge, gilt rain caps and two broad sleeves of faction silk.
+    block(C.iron, [side * .31, .646, 0], [.032, .051, 1.174]);
+    for (const d of [-1,1]) {
+      const z=d*.375;
+      cloth(C.flag,[side*.151,.747,z],[.331,.021,.114],slope);
+      block(C.bronze,[side*.151,.76,z+d*.062],[.334,.013,.016],slope);
+      if(detail) {
+        block(C.bronze,[side*.151,.76,z-d*.062],[.334,.013,.016],slope);
+        block(C.bronze,[side*.311,.655,d*.538],[.049,.06,.087]);
+      }
+    }
     cloth(C.flag, [side * .311, .58, -.035], [.016, .117, .49]);
     cloth(C.flagTrim, [side * .313, .52, -.035], [.018, .026, .49]);
     // Rolled canvas ties at the ends, above the wheels.
@@ -63,7 +73,14 @@ export function siegeRam(detail, includeStriker) {
       round(C.rope, [side * .309, .626, z], .02, .02, .145, 6);
     }
   }
-  block(C.edgeWood, [0, .781, 0], [.069, .044, 1.175]);
+  block(C.iron, [0, .802, 0], [.071, .056, 1.175]);
+  for(const d of [-1,1]) {
+    block(C.bronze,[0,.81,d*.52],[.091,.082,.071]);
+    const z=d*.588;
+    block(C.iron,[0,.68,z],[.145,.145,.028],[0,0,Math.PI/4]);
+    block(C.bronze,[0,.68,z+d*.024],[.101,.101,.023],[0,0,Math.PI/4]);
+    cloth(C.flag,[0,.68,z+d*.044],[.058,.058,.022],[0,0,Math.PI/4]);
+  }
   for (const z of [-.464, .464]) block(C.darkWood, [0, .18, z], [.6, .105, .072]);
   if (includeStriker) striker(rig, detail);
   return rig.finish();

@@ -1,3 +1,5 @@
+import {fairMapInfo} from './native-fair.mjs';
+import {inlay} from './lacquer.mjs';
 // Native, retained city/army side sheet, journal and transient game feedback.
 // The simulation provides every quote, availability and receipt; no rules live here.
 import { UNITS, FORMATIONS } from '../data/battle.mjs';
@@ -11,7 +13,7 @@ import { factionName, generalName, placeName } from '../view/names.mjs';
 import { portrait } from '../view/portrait.mjs';
 import { dayWords, logLine, pair, treatyAt } from './text.mjs';
 
-const C = { ink:0x1a282c, frame:0xa58c55, panel:0x304344, paper:0xf4e7c9, gold:0xe2bd83, soft:0xb9c9c4, red:0x9c4a40, green:0x69ca9c, gray:0x546061 };
+const C = { ink:0x0d2027, frame:0x94764b, panel:0x1c3940, paper:0xf4e7c9, gold:0xe2bd83, soft:0xb9c9c4, red:0x973d2b, green:0x69ca9c, gray:0x546061 };
 const skin = { panel:C.ink,panelAlpha:.98,text:C.paper,button:C.panel,buttonText:C.paper,disabled:C.gray,accent:C.gold,track:0x30433d,radius:4,size:14,dim:.5 };
 const word = (zh,en)=>pair([zh,en]);
 const tabs = [['overview',()=>word('概况','Overview')],['works',()=>t('works')],['orders',()=>t('orders')],['officers',()=>word('武将','Officers')]];
@@ -29,7 +31,7 @@ function controls(){
   const bind={};
   const action=(name,label,tap,{why='',main=false,selected=false,role,width='fill',height=48,...extra}={})=>{
     bind[name]={label:()=>label,disabled:()=>Boolean(why),tap:()=>{if(!why)tap()},...(role==='tab'?{selected:()=>selected}:{})};
-    return {type:'button',name,text:label,height,width,size:14,color:main?C.red:selected?0x816339:C.panel,border:{color:C.frame,width:1},...(role?{role,selected}:{}),...extra};
+    return {type:'button',name,text:label,height,width,size:14,color:main?C.red:selected?0x27605d:C.panel,border:{color:C.frame,width:1},...(role?{role,selected}:{}),...extra};
   };
   const chip=(name,id,tap,info='')=>{
     bind[name]={label:()=>generalName(id)+(info?' · '+info:''),tap};
@@ -136,6 +138,14 @@ export function buildRealmSheet(app,section,layout,onTab) {
   const head=row([{type:'panel',width:38,height:38,color:spec.owner?.colour??0x6a6a60,children:[txt(mark||'—',{width:38,height:38,bold:true,size:20,align:'center'})]},column([txt(spec.heading,{size:20,bold:true,color:C.gold,height:28}),txt(spec.subtitle,{size:12,height:18,color:C.soft})],{height:48,width:'fill',gap:0}),c.action('realm-close',t('close'),()=>app.select(null),{width:48})],{height:50});
   const tabRow=spec.mine&&sel.node?row(tabs.map(([id,label])=>c.action('realm-tab-'+id,label(),()=>onTab(id),{role:'tab',selected:section===id,size:13})),{name:'realm-tabs',role:'tablist',label:word('城务','City management')}):null;
   c.bind['realm-shell']={pointerOnly:true,tapTargetOnly:true,tap:(_s,a)=>a?.stopPropagation?.()};
+  const city=sel.node&&NODES[sel.node]?.kind==='city';
+  const info=city&&spec.mine?fairMapInfo(app.state,sel.node):null;
+  if(city&&(!spec.mine||section==='overview')){
+    const actions=row([c.action('realm-tour',word('巡城','City tour'),()=>app.visitCity?.(sel.node),{color:0x22524e}),
+      info?c.action('realm-fair',info.action,()=>app.open('fair',{node:sel.node,kind:info.kind}),{main:true}):null]);
+    spec.body.unshift(actions);
+    if(info)spec.body.push(title(info.title),note(info.detail,3));
+  }
   const body=spec.body.flat().filter(Boolean).map((p,i)=>p.name?p:{...p,name:'side-row-'+i});
   const root=column([head,tabRow,column(body,{name:'realm-body',scroll:'vertical',height:'fill',padding:2,gap:5})],{name:'realm-shell',anchor:layout.portrait?'bottom':'top-left',x:layout.portrait?0:6,y:layout.portrait?4:layout.top+6,width:layout.width,height:layout.height,padding:6,gap:4,card:true,color:C.ink,border:{color:C.frame,width:2}});
   return {description:{label:spec.heading,skin,root},bind:c.bind};
@@ -161,6 +171,7 @@ export function createNativeRealmHud(app,host) {
     const offset=sameSelection?(side?.scroll('realm-body')?.offset??0):0;
     const built=buildRealmSheet(app,section,gutter,selectTab);
     side?.close();side=game.show(built.description,{bind:built.bind,paragraphCache:host.paragraphCache,gamepad:true});
+    inlay(game,side,{'realm-shell':'board','realm-tour':'minor','realm-fair':'red'});
     if(offset)try{side.scroll('realm-body').scrollTo(offset)}catch{}
     if(focus && Object.hasOwn(built.bind,focus))side.focus(focus);
     sideKey=stamp;

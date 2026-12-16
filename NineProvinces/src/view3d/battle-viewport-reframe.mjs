@@ -1,3 +1,4 @@
+import {campaignPitch} from './city-camera.mjs';
 // Presentation-only resize gate. Ordinary address-bar jitter and unchanged
 // frames retain the camera; a real orientation/aspect change is applied once
 // after two equal settled viewport observations and no captured pointer.
@@ -53,7 +54,7 @@ export function chooseBattleLocateAnchor({width,height,safe,obstacles},fullWidth
 // for a plate's authored world-space height above the focused unit.
 export function locateCameraOffset({width,height},distance,anchor,lift=2.9){
  if(!anchor)return {x:0,z:2};
- const pitch=(64-22*(1-(distance-20)/280)**1.6)*Math.PI/180;
+ const pitch=campaignPitch(distance);
  const pixels=height/(2*distance*Math.tan(19*Math.PI/180));
  return {x:(width/2-anchor.x)/pixels,z:((height/2-anchor.y)/pixels-lift*Math.cos(pitch))/Math.sin(pitch)};
 }

@@ -6,16 +6,16 @@ import {
 } from '@egret/engine/world3d';
 
 export const SIEGE_COLORS = {
-  timber: 0x815632,
-  darkWood: 0x3e2b21,
-  edgeWood: 0xab7546,
-  planks: [0x684831, 0x94613a, 0x794d30, 0x9e6d43],
-  iron: 0x3b4444,
+  timber: 0x754133,
+  darkWood: 0x392529,
+  edgeWood: 0xac5f39,
+  planks: [0x5f3731, 0x91512f, 0x673622, 0x975c36],
+  iron: 0x293444,
   ironEdge: 0x778080,
-  bronze: 0xad8450,
+  bronze: 0xd1994c,
   rope: 0xc5aa7c,
-  linen: 0xcdb28a,
-  hide: 0xa18256,
+  linen: 0xae754d,
+  hide: 0x85523a,
   flag: 0xf5eee0,
   flagTrim: 0xb5a990
 };
