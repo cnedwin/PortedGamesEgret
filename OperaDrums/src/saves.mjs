@@ -16,6 +16,8 @@ export const freshSave = (language = 'zh') => ({
   settings: { language, sound: true, music: 0.8, speed: 1.5, offset: 0, reducedMotion: false }
 });
 
+// Numeric arrays silently discard song and difficulty keys when serialised.
+const isMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isBest = (entry) => entry && typeof entry === 'object' && RANKS.includes(entry.rank) && Number.isFinite(entry.score) && Number.isInteger(entry.combo);
 
 /** Open the save in `storage`. `onProblem` hears of a save that could not be read or written. */
@@ -27,9 +29,9 @@ export function openSave(storage, language = 'zh', onProblem = () => {}) {
     storage,
     onProblem,
     validate: (data) => {
-      if (!data || typeof data !== 'object' || !data.best || typeof data.best !== 'object' || !Number.isInteger(data.plays)) return false;
+      if (!isMap(data) || !isMap(data.best) || !Number.isInteger(data.plays)) return false;
       for (const song of Object.values(data.best)) {
-        if (!song || typeof song !== 'object') return false;
+        if (!isMap(song)) return false;
         for (const entry of Object.values(song)) if (!isBest(entry)) return false;
       }
       const s = data.settings;

@@ -63,15 +63,17 @@ export function rollAt(run, time) {
 }
 
 /**
- * A stroke of `kind` (`drum` or `gong`) at `time`, by `hand` (any name for the key or finger, so two hands on a big
+ * A stroke of `kind` (`drum` or `gong`) at `time`, by `hand` (the logical pad, so two hands on a big
  * note can be told apart). Returns what it was: `{ type: 'judged', judgement, note }`, `{ type: 'double', note }`,
  * `{ type: 'roll', note }` or `{ type: 'empty' }`.
  */
-export function strike(run, kind, time, hand = kind) {
+export function strike(run, kind, time, hand = kind, pressMs = time * 1000) {
   if (run.done) return { type: 'empty' };
   // The second hand on a big note just struck doubles it and is not a stroke of its own.
+  // The audio position estimates chart timing. Two contacts with one device timestamp
+  // may sample different mixer quanta, so measure their separation on the input clock.
   const big = run.lastBig;
-  if (big && big.kind === kind && big.hand !== hand && time - big.time <= DOUBLE) {
+  if (big && big.kind === kind && big.hand !== hand && pressMs >= big.pressMs && pressMs - big.pressMs <= DOUBLE * 1000) {
     run.lastBig = null;
     run.doubles++;
     run.score += SCORE[big.judgement];
@@ -101,7 +103,7 @@ export function strike(run, kind, time, hand = kind) {
     const judgement = note.kind !== kind ? (off <= WINDOW.ok ? 'miss' : null) : off <= WINDOW.great ? 'great' : off <= WINDOW.ok ? 'ok' : 'miss';
     if (judgement) {
       judgeNote(run, note, judgement);
-      run.lastBig = note.big && judgement !== 'miss' ? { note, kind, hand, time, judgement } : null;
+      run.lastBig = note.big && judgement !== 'miss' ? { note, kind, hand, pressMs, judgement } : null;
       return { type: 'judged', judgement, note, off: time - note.t };
     }
   }

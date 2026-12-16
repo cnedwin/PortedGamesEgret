@@ -91,3 +91,17 @@ test('a storage that refuses to write does not stop the game', () => {
   assert.equal(save.data.settings.sound, false);
   assert.ok(problems.includes('write-failed'));
 });
+
+test('malformed arrays cannot silently drop a new score on reload', () => {
+  for (const best of [[], { qiba: [] }]) {
+    const raw = JSON.stringify({ version: 1, savedAt: '', data: { ...freshSave(), best } });
+    const storage = memory({ [SAVE_KEY]: raw });
+    const save = openSave(storage);
+    assert.deepEqual(save.data.best, {});
+    assert.ok([...storage.items].some(([key, value]) => key !== SAVE_KEY && value === raw));
+    assert.equal(save.update((data) => {
+      recordRun(data, 'qiba', 'easy', { rank: 'clear', score: 4600, maxCombo: 8 });
+    }), true);
+    assert.equal(openSave(storage).data.best.qiba.easy.score, 4600);
+  }
+});

@@ -2,7 +2,10 @@
 // and every instrument and the fixed calibration click stays finite and below full scale.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RATE, SCALE, backingOf, ban, cai, cang, clicksOf, drum, effectsOf, fiddle, ling, peakOf, tai } from '../src/audio/synth.mjs';
+import {
+  RATE, SCALE, STROKE_SOUND, backingOf, ban, cai, cang, clicksOf, drum, effectsOf,
+  fiddle, ling, mix, peakOf, renderTracks, tai
+} from '../src/audio/synth.mjs';
 import { LEAD, buildChart, timeAt, timelineOf } from '../src/sim/chart.mjs';
 import { ENCORE_SONG } from '../src/sim/encore.mjs';
 import { SONGS } from '../src/sim/songs.mjs';
@@ -109,4 +112,116 @@ test('corresponding encore cues have quiet, distinct envelopes and fast gongs re
   assert.ok(rapid.length < full.length * 0.3);
   assert.deepEqual(rapid.subarray(0, 0.11 * RATE), full.subarray(0, 0.11 * RATE));
   assert.equal(rapid.at(-1), 0);
+});
+
+test('each act quotes its own opening and every drum and gong has one centred attack and two reflections', () => {
+  const tracks = renderTracks();
+  const quotes = SONGS.map(({ id }) => tracks['select-' + id][0]);
+  for (const [index, samples] of quotes.entries()) {
+    assert.ok(samples.length > RATE && samples.length < 2 * RATE);
+    assert.ok(finite(samples) && peakOf(samples) < 0.5);
+    assert.ok(peakOf(samples.subarray(0, RATE * 0.05)) > 0.05);
+    assert.equal(samples.at(-1), 0);
+    for (const previous of quotes.slice(0, index)) {
+      assert.notDeepEqual(samples.subarray(0, RATE), previous.subarray(0, RATE));
+    }
+  }
+  const dry = effectsOf(), attack = Math.round(RATE * 0.012);
+  for (const name of [...Object.values(STROKE_SOUND), 'double', 'cangRapid']) {
+    const [left, right] = tracks[name];
+    for (const side of [left, right]) {
+      assert.equal(side.length, dry[name].length);
+      assert.ok(finite(side) && peakOf(side) <= 0.85, name);
+      assert.deepEqual(side.subarray(0, attack), dry[name].subarray(0, attack));
+    }
+    assert.notDeepEqual(left.subarray(attack), right.subarray(attack));
+  }
+});
+
+test('full backing with hard charts, ten roll taps a second and double gongs leaves room below full scale', () => {
+  const tracks = renderTracks();
+  const energy = (samples, start) => {
+    let sum = 0;
+    for (let i = start; i < start + RATE * 0.02; i++) sum += samples[i] ** 2;
+    return sum;
+  };
+  // Offline unity-gain stress pass, including unchoked previous gong tails.
+  // Fixed rates and fixed second-hand delay make the pre-limiter peaks repeatable.
+  for (const song of [...SONGS, ENCORE_SONG]) {
+    const [score] = renderTracks(song).score;
+    const chart = buildChart(song, 'hard');
+    for (const side of [0, 1]) {
+      const out = score.slice();
+      let lastGong = -Infinity;
+      for (const note of chart.notes) {
+        const { t, big, roll, syllable } = note;
+        const name = big && t - lastGong < 0.34 ? 'cangRapid' : STROKE_SOUND[syllable];
+        const effect = tracks[name][side];
+        // At least 3 dB above the accompaniment during the first 20 ms.
+        assert.ok(energy(effect, 0) > 2 * energy(score, Math.round(t * RATE)), song.id + ': ' + name);
+        mix(out, effect, t);
+        if (big) {
+          lastGong = t;
+          mix(out, tracks.double[side], t + 0.01);
+        }
+        for (let dt = 0.1; dt < roll; dt += 0.1) mix(out, tracks.roll[side], t + dt);
+      }
+      assert.ok(peakOf(out) < 1, song.id + ' side ' + side);
+    }
+  }
+});
+
+test('a pause keeps a gong ringing but leaving the stage silences every strike', async (t) => {
+  await import('../vendor/node-register.mjs');
+  const { createSound } = await import('../src/audio/sound.mjs');
+  // An inert Web Audio output lets the real mixer count voices at a fixed instant.
+  // It never claims to measure sound or to exercise a device's audio driver.
+  class Output extends EventTarget {
+    currentTime = 0;
+    sampleRate = 48000;
+    state = 'running';
+    destination = {};
+    async suspend() { this.state = 'suspended'; }
+    async resume() { this.state = 'running'; }
+    async close() { this.state = 'closed'; }
+    createDynamicsCompressor() {
+      return { threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect() {}, disconnect() {} };
+    }
+    createGain() {
+      const gain = { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} };
+      return { gain, connect() {}, disconnect() {} };
+    }
+    createBufferSource() { return { playbackRate: {}, connect() {}, disconnect() {}, start() {}, stop() {} }; }
+    async decodeAudioData(bytes) {
+      const wav = new DataView(bytes);
+      return {
+        duration: wav.getUint32(40, true) / wav.getUint32(28, true),
+        numberOfChannels: wav.getUint16(22, true),
+        sampleRate: wav.getUint32(24, true)
+      };
+    }
+  }
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'AudioContext', original);
+    else delete globalThis.AudioContext;
+  });
+  globalThis.AudioContext = Output;
+  const scope = { signal: new AbortController().signal, use(value) { t.after(() => value.dispose()); return value; } };
+  const sound = createSound(scope);
+  const voices = () => ['music', 'effects'].map(name => sound.mixer.bus(name).voices);
+  await sound.start(ENCORE_SONG);
+  sound.context.currentTime = 4.78;
+  sound.strike('cang');
+  sound.context.currentTime += 0.012;
+  sound.strike('double');
+  sound.context.currentTime += 0.008;
+  sound.pause();
+  assert.deepEqual(voices(), [1, 2]);
+  sound.resume();
+  assert.deepEqual(voices(), [1, 2]);
+  sound.stop();
+  assert.deepEqual(voices(), [0, 0]);
+  sound.cue('clear');
+  assert.deepEqual(voices(), [0, 1]);
 });

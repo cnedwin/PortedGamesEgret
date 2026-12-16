@@ -18,7 +18,7 @@ Opera Drums is a Peking opera rhythm game demo made independently with [Egret Re
 |---|---|---|
 | 红色方印 · Red square | 八、大 · ba, da（单皮鼓 · the drum） | 敲鼓 · the drum |
 | 金色菱形 · Gold diamond | 才、台、令 · cai, tai, ling（铙钹、小锣 · cymbals, small gong） | 敲锣 · the gongs |
-| 大金菱形 · Big gold diamond | 仓 · cang（大锣与铙钹齐响 · big gong with cymbals） | 敲锣；两只手在 50 毫秒内一起敲，得分加倍 · the gongs; both hands within 50 ms for double points |
+| 大金菱形 · Big gold diamond | 仓 · cang（大锣与铙钹齐响 · big gong with cymbals） | 左右锣各敲一下，间隔不超过 50 毫秒可得双倍分 · hit opposite gongs within 50 ms for double points |
 | 金色长条 · Gold bar | 嘟 · du（滚奏 · a roll） | 条上一直敲，每下 100 分 · strike as often as you can, 100 points each |
 
 **判定 · Judging**：差 45 毫秒以内是「好」，100 毫秒以内是「可」，再远、敲错种类、或者漏掉是「失」。「好」「可」接连击，连击每满 10 加 10 分（最多 100）。 · Within 45 ms is "Bravo", within 100 ms "Good"; further, the wrong kind, or let pass is a "Miss". Bravo and Good build the combo, which adds 10 points for every 10 (up to 100).
@@ -34,9 +34,10 @@ Opera Drums is a Peking opera rhythm game demo made independently with [Egret Re
 
 **设置 · Settings**（标题和暂停菜单里 · on the title and in the pause menu）：声音开关、伴奏音量、音符流速（×1 到 ×3）、延迟校准（±10 毫秒一档，或者「跟着板敲来测」：跟着 16 下板声敲，须跟准至少 8 拍，每拍只计一次，取偏移的中位数）、减弱动画（系统设了「减少动态效果」时自动减弱）、中英文。英文下音符上写拼音（cang、tai…）。 · Sound, backing volume, note speed (×1 to ×3), delay (in steps of 10 ms, or measured with 16 clapper beats, accepting one strike per beat and taking the median of at least eight), reduced motion, and the language. In English the notes show the syllables in pinyin.
 
-## 跟练与压轴 · Lesson and encore
+## 跟练、回板与压轴 · Lesson, phrase practice and encore
 
 - 「先跟练」沿用正式谱面的判定和击打声。跟板声依次练习单皮鼓、打锣、双手合击和滚奏，击打时会提示早、晚、漏拍或敲错的乐器；结尾可直接点没练成的项目只练该步。练习不写入曲目成绩。 · The lesson uses the same timing and strike sounds, teaches four skills with explicit feedback, and lets you retry an unfinished skill separately. It leaves regular scores alone.
+- 曲终如有失误，点「回板练习」重练最需要的一段。先选失误最多的连续八拍，再比较「可」的数量。滚奏不会被截断。四拍预备后照原速练，结尾可比较原曲和回板的「好、可、失」、重练或回到整曲。练习不写入整曲成绩。 · After a run, practise the eight beats with the most misses. Good grades break ties. The phrase keeps rolls intact and starts with a four-beat count-in at the original tempo. Compare all three timing grades before and after practice, repeat the phrase or return to the full song. Practice leaves the scorebook untouched.
 - 《起霸》易通关后可从结算页直接接打「压轴挑战」。压轴是独立的短谱。精准敲击蓄鼓势，蓄满后用双手敲中「仓」开启七秒基础分翻倍。鼓势蓄满时两侧锣键亮起，爆发中显示倒数与加成，漏拍与倒数结束有独立提示。单独保存压轴最好成绩。 · After clearing The General Arms on Easy, start the short encore from the curtain call. Build power with accurate strikes, then hit a big gong with both hands for up to seven seconds of doubled base points. Both gong pads highlight at full power, and the countdown distinguishes a missed note from a completed rally. The encore has its own best score.
 
 ## 锣鼓经与曲目 · The score and the songs
@@ -59,7 +60,9 @@ gong pull, torn edge, a drum figure, and the bridge. Each piece has a written pe
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
-| `play`（`@egret/engine/play`）：`fit: 'expand'`、`portrait`、`transparent`、`renderMode: 'on-demand'`、`audio: false` | 铺满窗口的透明画布，横屏按 960×680、竖屏按 540×960 排版；不变就不重画；不建引擎自己的声音输出 · a clear canvas over the window, laid out at 960 × 680 wide or 540 × 960 tall, drawn only when something changes, with no sound output of its own | `src/main.mjs` |
+| `play`（`@egret/engine/play`）：`fit: 'expand'`、`portrait`、`transparent: false`、`renderMode: 'on-demand'`、`audio: false` | 引擎合成戏台、演员和界面，横屏按 960×680、竖屏按 540×960 排版；不变就不重画；不建引擎自己的声音输出 · a single canvas for theatre, actors and controls, laid out at 960 × 680 wide or 540 × 960 tall, drawn only when something changes, with no sound output of its own | `src/main.mjs` |
+| `Bitmap.sourceRect`, `createSharedMaterial2D` | 一张图集分三行，各四个身段。按乐曲时钟、敲击和合击切换，减弱动画时保留判定及灯号。 · A single atlas drives three roles with four poses each, timed to the score and the strikes. Lamps and judgements remain visible with reduced motion. | [src/theatre.mjs](src/theatre.mjs) |
+| `game.show` · `root`, `tablet`, `portrait` | 手机横屏在顶栏显示提示，竖屏上下分锣鼓，桌面保留中央戏台。 · On landscape phones the hint sits in the header. Upright phones use two rows of pads. The desktop stage stays centred. | [src/ui/stage-ui.mjs](src/ui/stage-ui.mjs), [src/ui/screens.mjs](src/ui/screens.mjs) |
 | `game.show`（数据界面 · views described as data）：`panel`、`text`、`button`、`bar`、`toggle`、`image`，绑定 `text`、`color`、`visible`、`disabled`、`value`、`checked`、`tap`，皮肤 · bindings and skin | 标题、怎么敲、压轴说明、设置、延迟校准、暂停、结算、跟练结算、演出页的曲名、进度、得分、跟练提示和四块敲击区，横竖屏各一套部件 · the title, the guide, the encore notes, settings, delay, pause, the curtain calls and the performance page with its HUD, coach and four pads, in a wide and a tall set of parts | `src/ui/screens.mjs`, `src/ui/stage-ui.mjs`, `src/ui/skin.mjs` |
 | `view.get`、`view.rect` | 敲击区的精灵听按下；戏台画在 `stage` 部件的位置上 · the pads' sprites hear the press; the stage is drawn where the `stage` part is | `src/main.mjs` |
 | `createUiScreenStack`（`@egret/engine/ui`） | 页面和对话框的栈：对话框在页面上面打开、关掉后回到原页 · the stack of pages and dialogs | `src/ui/screens.mjs`, `src/main.mjs` |
@@ -79,20 +82,20 @@ gong pull, torn edge, a drum figure, and the bridge. Each piece has a written pe
 
 ## 美术与声音 · Art and audio
 
-- `assets/stage.webp` 是暖灯下的木构京剧戏台，漆柱、朱帘和雕花沿边布置，中央留给谱面。三张戏画分别是朱金披挂的《起霸》、墨青扬鞭的《趟马》和深靛武生的《急急风》。四张插画使用图像生成制作，打包为 WebP。 · The four original illustrations depict the carved theatre, a vermilion-armoured general, a teal rider and an indigo martial performer. The WebP artwork was created with image generation.
-- 京胡、单皮鼓、大小锣、铙钹、鼓板均为原创合成。网页 Worker 负责合成伴奏和音效，白鹭负责解码和混音。击打声即时播放，音符判定继续使用伴奏声部的时间戳。 · The score and acoustic-style percussion are synthesized in a worker and decoded and mixed by Egret. Strikes play immediately, and the backing remains the timing reference.
+- 主画、金字题签、木构戏台、三张戏画、角色身段和鼓锣按面为原创生成美术，采用 WebP。五连击点亮五盏台灯，双锣合击让角色亮相。 · The generated artwork includes the cover, brush lettering, painted theatre, three act portraits, character poses and instrument faces. Five consecutive hits light five lamps. A paired gong strike cues a flourish.
+- 选戏可试听乐句。京胡、笛、拨弦与笙分曲编配，单皮鼓和锣钹保留清晰起音。伴奏与打击声在 Worker 合成，白鹭负责播放和混音。判定沿用原来的伴奏时钟。 · Each act previews a phrase. Fiddle, flute, plucked strings and reed colours leave room for the drum and gong attacks. A worker synthesizes the score and strokes for Egret's mixer. The backing clock still drives judgement.
 
 ## 验证 · Verification
 - 2026-11-28: Windows WebKit iPhone 15 Pro 配置的本机候选首屏、触屏代表路径；非物理 iPhone；见 [QUALITY](QUALITY.md)。 · Candidate launch and representative touch route on Windows WebKit with the iPhone 15 Pro profile; not a physical iPhone. See [QUALITY](QUALITY.md).
 
-- 在游戏目录执行 `node --test test/*.test.mjs`：谱面、判定、声音、存档、中英文字（包括 `src/ui/` 里的界面文字）与引擎入口。2026-11-26 共 38 项全部通过。 · `node --test test/*.test.mjs` checks the charts, judging, sound, saves, both languages (the words in `src/ui/` included) and the engine entries; 38 passed on 2026-11-26.
-- 执行 `node test/accept.mjs`：在无头 Chromium 里按控件名字操作，查 Tab、Shift+Tab、Enter、Space、Esc 走完标题、设置、校准、暂停和结算，换语言后读屏名字跟着换，鼠标按住敲击区按按下的时刻判定，暂停和继续，整首曲子按时钟敲（几次跑下来偏差中位数 9–10 毫秒），每次点击后 30 毫秒敲来测延迟（几次量得 39–46 毫秒，页面一帧最多 17 毫秒），竖屏手机上两行两列的敲击区和手指敲击，坏档提示，语义树里没有按部件名读出的组，并比对标题与结算截图。2026-11-26 共 47 项全部通过。 · `node test/accept.mjs` drives headless Chromium by control names through the title, settings, delay, pause and curtain call by keyboard, the language change in the accessible names, a held mouse press judged at its start, pause and resume, a whole song struck by the clock (median 9–10 ms off over several runs), the tap measure with strokes 30 ms after each click (39–46 ms over several runs, a page frame being up to 17 ms), the tall phone layout with finger strikes, the broken-save notice, no group of the tree read by its part's name, and the title and curtain-call baselines; 47 of 47 passed on 2026-11-26.
+- `node --test test/*.test.mjs` 覆盖谱面、判定、失误选段、戏台反馈、合成音频、存档和本地化。 · Tests cover charts, timing, phrase selection, stage feedback, sound synthesis, saves and localization.
+- `node test/accept.mjs` 以真实浏览器输入和按时钟自动敲击检查《急急风》易、回板练习、整曲纪录、延迟校准、语言、触控与读屏名称。 · Browser input and an automated player cover Swift Wind on Easy, phrase practice, the scorebook, calibration, language, touch and accessible names.
+- `node vendor/egret.mjs verify --screens --play test/screen-route.mjs --out <new-directory>` 检查选戏、设置、演出、暂停与继续。 · Inspect the programme, settings, stage, pause and resume across screen profiles.
+- 2026-12-16 本地验收见 [QUALITY.md](QUALITY.md)，Windows PC 键盘和 Fold7 外屏触控分别完成三曲、压轴、暂停续奏及回板练习。 · Automated keyboard input on Windows and touch input on a physical Fold7 cover screen completed all three songs, the encore, pause and resume, and phrase practice.
 - 仓库根目录执行 `node tools/quality.mjs OperaDrums` 做自动品质检查，结果写在 [QUALITY.md](QUALITY.md)：自动项全部达标。 · `node tools/quality.mjs OperaDrums` writes [QUALITY.md](QUALITY.md); every automatic item passes.
 
 ## 已知问题 · Known issues
 
-- 没有在真机上运行过：手机和带显卡桌面上的触屏手感、帧时间、输出延迟和切回后的声音都「未运行」。延迟只在无头浏览器里量过，真机的耳机、蓝牙耳机延迟会大得多，要靠「跟着板敲来测」校准。 · Not run on a real device; output delay was measured only headless, and real headphones, Bluetooth above all, will be later — the tap measure is there for that.
-- 手机横着拿（例如 844×390）时用的是桌面那套部件，缩小以后标题和对话框的按钮只有约 25–30 像素高，比 44 像素的触控建议小（ENGINE-NOTES 18）。竖着拿时控件都在 44 像素以上。 · A phone held sideways (844 × 390, say) gets the desktop parts, and the title's and dialogs' buttons shrink to about 25–30 pixels, under the 44 advised for touch (item 18); held upright every control is above 44.
 - 无头环境检测到软件渲染时画布按 0.75 倍像素比画，字和线会略软；有显卡时不受影响。 · Under software rendering the canvas is drawn at a pixel ratio of 0.75 and looks a little soft; a GPU is not affected.
 - 界面文字都是无衬线字，没法用衬线字排标题（ENGINE-NOTES 7）。 · Every interface word is sans-serif; the title cannot be set in a serif face (item 7).
 - 用浏览器协议发出的按键时刻不是真人的时刻，所以验收只断言真按键「得到了判定」，准不准由页面里按时钟敲的那一段来量。 · Keys sent through the browser protocol do not carry a player's timing, so the acceptance only checks that real keys are judged.
@@ -101,13 +104,15 @@ gong pull, torn edge, a drum figure, and the bridge. Each piece has a written pe
 
 ## 已解决 · Solved
 
+- 双锣按左右位置和按下时间配对。暂停、离场时清掉待合击的第一手，离场还会收住上一曲的余音。Fold7 换曲时若音频输出延迟突然跳到十几秒，谱面沿用最近可信的延迟，直至读数稳定。 · Doubles use opposite pads and press timestamps. Pausing or leaving clears a pending pair. Leaving also cuts the previous act’s tails. If the Fold7 reports seconds of output latency on a song change, timing retains the last credible delay until the readings converge.
+
 - 所有界面从网页按钮和 CSS 改成引擎的数据界面、屏幕栈和语义树（引擎 `aab331d`）。标题、对话框、结算和演出页横竖屏各一套部件；载入失败时有「再试一次」。 · Every screen moved from page buttons and CSS to the engine's views, screen stack and semantic tree (engine `aab331d`), with a wide and a tall set of parts and a retry when loading fails.
 - 上线后发现英文下标题、开演按钮和戏名比部件宽、画到了旁边（ENGINE-NOTES 22、23）：量字改用引擎同样的字体，放不下的字缩小或在「 · 」处分两行；竖屏手机上三档难度和暂停菜单改成一行一个的大按钮，说明文字加大；戏台的音符在戏台边上截断。 · In English the title, the way in and the act names ran past their parts on the live page (items 22 and 23): words are measured in the engine's font and shrunk or broken at « · »; upright, the difficulties and the pause menu are full-width buttons and the words larger; notes are cut at the stage's edge.
 - 上线后发现读屏会念出 `readout-box`、`chosen-qiba` 这样的内部名字（ENGINE-NOTES 21）：需要绑定的面板都给了读得懂的名字，戏画当作装饰不进语义树，验收里加了这一项。 · Internal names such as `readout-box` reached screen readers on the live page (item 21): bound panels now have words for a person, the portraits are decoration, and the acceptance checks it.
 - 页面按钮上的 Tab 和 Space 失灵（ENGINE-NOTES 1）：引擎已修好；现在没有页面按钮，敲击键只读时间戳、不停止传播。 · Tab and Space on the page's buttons (item 1): fixed in the engine; no page buttons are left.
 - 透明画布下面是黑的（ENGINE-NOTES 2）：引擎已修好。 · The black holder (item 2): fixed in the engine.
 - 页面上两个音频输出（ENGINE-NOTES 5）：`play({ audio: false })`。 · Two sound outputs (item 5): `play({ audio: false })`.
-- 铺满窗口的画布让软件渲染下的帧时间变长（ENGINE-NOTES 19）：静止的戏台图交给页面画在透明画布下面，按需重画。 · The window-wide canvas cost frame time under software rendering (item 19): the still stage is painted by the page under the clear canvas, drawn on demand.
+- 通过白鹭的横屏手机、竖屏和大屏部件处理适配。Fold7 横屏暂停键原来只有 25.4 像素高，现在约 57 像素。 · Native layout variants increased Pause on the Fold7 cover in landscape from 25.4 to about 57 CSS pixels high.
 - 最密的谱上帧时间 p95 33 毫秒（ENGINE-NOTES 3）：音符改成方印（鼓）和菱形（锣），只用矩形，回到 16.7 毫秒；形状不同也让分不清红和金的人能区分两种音符。 · 33 ms p95 on the densest chart (item 3): the notes are rectangles now, which also tells them apart without colour.
 - 伴奏声部的位置比听到的早约 41 毫秒（ENGINE-NOTES 4）：用 `AudioContext.getOutputTimestamp()` 换算成「正在出声的那一秒」。 · The voice's position ahead of the sound (item 4), turned into what is heard.
 - `play` 返回前帧就开始了，入口里还没定义的常量被帧函数读到而报错：帧函数在入口准备好之前什么也不做。 · Frames began before the entry had finished; the frame does nothing until the page is ready.
@@ -116,23 +121,23 @@ gong pull, torn edge, a drum figure, and the bridge. Each piece has a written pe
 
 ## 未完成 · Unfinished
 
-- 真机验收（触屏、帧时间、延迟、声音、读屏软件）。 · Checks on real devices, a real screen reader included.
-- 手机横屏的大按钮版本，等引擎有按尺寸分的部件（ENGINE-NOTES 18）。 · Larger controls for a phone held sideways, once views have size classes (item 18).
+- 真机外放与蓝牙延迟、真手柄、读屏和新版在 iOS 上的验收。 · Speaker and Bluetooth latency, a physical gamepad, a screen reader and the new build on iOS still need checks.
 - 更多曲目，以及按真实曲牌写的京胡旋律。 · More songs, and fiddle melodies from real tunes.
-- 正式曲目的分段练习和放慢播放（跟练只练四种技巧）。 · Practising a song by section or slowed down; the lesson teaches only four skills.
+- 自选练习段和慢速播放。 · Manual loop selection and slower playback.
 
 ## 目录结构 · Layout
 
 | 路径 · Path | 用途 · Purpose |
 |---|---|
-| `index.html`, `style.css` | 页面、import map、画布下面的戏台图和开场的「载入中」 · the page, the import map, the stage picture under the canvas and the boot line |
+| `index.html`, `style.css` | 页面、导入表和载入提示 · page, import map and boot line |
 | `src/main.mjs` | 入口：存档、语言、`play`、载入、声音、击打、画面切换、校准、语义树 · the entry |
 | `src/ui/screens.mjs` | 标题、怎么敲、压轴、设置、校准、暂停、结算的数据界面和屏幕栈 · the views of the title, dialogs and curtain calls, and the screen stack |
 | `src/ui/stage-ui.mjs` | 演出页：曲名、进度、得分、跟练提示、读数和四块敲击区 · the performance page and its pads |
 | `src/ui/skin.mjs`, `src/ui/wrap.mjs` | 配色和皮肤；长句折行 · colours and skin; wrapping long sentences |
 | `src/view.mjs` | 高对比音符、节拍标线、乐器动画和判定 · moving notes, beat guides, instruments and judgement |
 | `src/encore-stage.mjs` | 压轴挑战的鼓势、爆发和倒数画面 · the encore's power, burst and countdown |
-| `assets/`, `src/stage-drawing.mjs` | 戏台与原创戏画、引擎绘制的谱字印章和器乐 · theatre paintings, note seals and instrument artwork |
+| `src/sim/reprise.mjs` | 按本局失误组成练习段 · build a practice phrase from the current run |
+| `assets/`, `src/theatre.mjs`, `src/stage-drawing.mjs` | 戏台与原创戏画、引擎绘制的谱字印章和器乐 · theatre paintings, note seals and instrument artwork |
 | `src/audio/synth.mjs`, `src/audio/render-audio.mjs` | 音乐与器乐合成、后台生成 · score and percussion synthesis and its worker |
 | `src/audio/sound.mjs` | 交给引擎混音器；曲子的时钟 · the engine's mixer; the song's clock |
 | `src/sim/songs.mjs` | 锣鼓经的点子和三首曲子 · the patterns and the songs |

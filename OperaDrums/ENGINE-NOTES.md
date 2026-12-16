@@ -12,9 +12,13 @@ The game later moved to `aab331d` and every screen was made again with the engin
 (`game.show`), its screen stack and its semantic tree; items 1, 2 and 5 say what the game does now, and items from 6 on
 were written during that work.
 
-本轮引擎集成：主干 `94bd70fb26b1f81794c9c6fbbb258c655fcd19df`（#502–#506），按需采用原生能力；下列原先的版本号保留作为问题发生时的历史。
+此前引擎集成：主干 `94bd70fb26b1f81794c9c6fbbb258c655fcd19df`（#502–#506），按需采用原生能力；下列原先的版本号保留作为问题发生时的历史。
 
-This integration vendors official main `94bd70fb26b1f81794c9c6fbbb258c655fcd19df` (#502–#506), adopting native capabilities where equivalent; older revisions below are historical evidence.
+An earlier integration used official main `94bd70fb26b1f81794c9c6fbbb258c655fcd19df` (#502–#506), adopting native capabilities where equivalent; older revisions below are historical evidence.
+
+当前版本使用白鹭 7.2.6（`ae9cdef4`）。原始环境和旧版本号保留作对照，最新实测见 [QUALITY.md](QUALITY.md)。
+
+The current version uses Egret 7.2.6 (`ae9cdef4`). Earlier environments and revisions are historical. See [QUALITY.md](QUALITY.md) for the latest checks.
 
 ### 1. `play` 让页面按钮上的 Tab 和 Space 失灵 · `play` takes Tab and Space from the page's buttons — 已在 `450bb9e` 解决 / resolved in `450bb9e`
 <!-- engine-note: {"id": "OperaDrums#1", "status": "resolved", "topic": "play-page-keys", "workaround": ["src/main.mjs"]} -->
@@ -48,6 +52,7 @@ This integration vendors official main `94bd70fb26b1f81794c9c6fbbb258c655fcd19df
 - 现象：音乐游戏要知道「这一下敲下去时，耳朵听到的是曲子的第几秒」。`voice.position` 按输出的时钟（`AudioContext.currentTime`）算，是交给输出的位置，不是正在出声的位置；无头 Chromium 里两者差 40–43 毫秒（中位 41.3 毫秒，`outputLatency` 0.032 s，`baseLatency` 0.01 s）。混音器也没有把它换成页面时间（`performance.now()` 或事件的 `timeStamp`）的办法，所以拿事件时间戳判定时没有对照。 · What happens: `voice.position` runs by `AudioContext.currentTime`, which is what was given to the output, not what is sounding; headless they differed by 40–43 ms (median 41.3). The mixer gives no mapping to page time, so an event's time stamp has nothing to be compared with.
 - 绕过办法：`src/audio/sound.mjs` 的 `heardAt(ms)`：用 `createBrowserAudio` 交出的 `context` 调 `getOutputTimestamp()`，得到「此刻正在出声的 contextTime 和它的 performanceTime」，于是 `position − (currentTime − contextTime) + (ms − performanceTime)/1000` 就是页面时刻 `ms` 听到的秒数；浏览器没有这个方法时退回减去 `outputLatency`。量得每帧取的值从不倒退，与页面时间的步差 p95 0.1 毫秒。 · Workaround: `heardAt(ms)` uses `getOutputTimestamp()` on the context to turn the position into the second heard at page time `ms`, falling back to `outputLatency`; it never ran backwards and stepped within 0.1 ms of page time.
 - 恢复播放时，iPhone Safari 可能短暂返回暂停前的输出时间戳。游戏记录恢复的页面时间与声部位置，旧采样期间改用音频输出延迟，推算值限定在已播放的区间内。当前谱面时钟保持单调，按键和触摸仍按事件时间回算。 · After resume, iPhone Safari can briefly return a pre-pause timestamp. The game uses output latency until a fresh sample arrives and bounds the estimate by the resume point and the current voice position. The live chart clock stays monotonic while input retains its event time.
+- 真机复现（Fold7，Android 17）：《起霸》约 18 秒时暂停退出，随后选《趟马》。浏览器的输出延迟和输出时间戳同时异常，前者报 18.544 秒，后者推得约 18.548 秒。只对比两者无法识别。游戏在 `src/audio/sound.mjs` 保留可信延迟，当任一读数超过半秒时暂时沿用；回落至与保留值相差 20 毫秒以内才重新跟踪。双锣间隔直接取输入时间戳，避免同一时刻的两个触点被换算成倒序。 · On a Fold7 running Android 17, leaving The General Arms after about 18 seconds and starting Riding Through produced an output latency of 18.544 s and a timestamp implying about 18.548 s. The two readings agreed but both were wrong. The game holds the last credible delay when either exceeds half a second and resumes tracking within 20 ms of that delay. Double hits use the original input timestamps to avoid inversion between mixer samples.
 - 建议：给声部一个 `heardPosition`，或给混音器一个 `positionAt(voice, pageMs)`，把输出延迟和页面时间的换算做进引擎；音频文档写明 `position` 不含输出延迟。 · Suggestion: a `heardPosition` on a voice, or `positionAt(voice, pageMs)` on the mixer, with the output delay and page time in the engine; say in the audio docs that `position` leaves the output delay out.
 - 状态：已写入文档（引擎 #485，`8637ace`）：引擎把这条写成 guide 卡片 rhythm-clock；声部的「听到的位置」仍要游戏自己换算。 · Documented (engine #485, `8637ace`): the engine wrote this up as its rhythm-clock guide card; the heard position of a voice is still worked out by the game.
 
@@ -156,20 +161,20 @@ This integration vendors official main `94bd70fb26b1f81794c9c6fbbb258c655fcd19df
 - 建议：`label` 可以是函数；行和列加 `collapse: true`，藏起来的部件不占位置。 · Suggestion: Allow a function for `label`; `collapse: true` on rows and columns so hidden parts take no room.
 - 状态：未解决 · Open.
 
-### 18. 只有横屏和竖屏两套部件 · Only a wide and a tall set of parts — 未解决 / open
-<!-- engine-note: {"id": "OperaDrums#18", "status": "open", "topic": "view-size-classes", "workaround": ["src/ui/screens.mjs"]} -->
+### 18. 只有横屏和竖屏两套部件 · Only a wide and a tall set of parts — 已解决 / resolved
+<!-- engine-note: {"id": "OperaDrums#18", "status": "resolved", "topic": "view-size-classes"} -->
 
 - 现象：竖屏部件按手机做，控件都放到 64 个单位以上（390 像素宽的手机上约 46 像素）。横屏部件按桌面 960×680 做；手机横着拿（844×390）时用的也是这一套，缩到 0.57 倍，标题和对话框的按钮只有约 25–30 像素高。原来的网页按钮按 CSS 像素定大小，横着拿也有 44 像素。 · What happens: The tall parts are made for a phone, every control at least 64 units (about 46 pixels on a 390-pixel phone). The wide parts are made for a 960 × 680 desktop; a phone held sideways (844 × 390) uses them too at 0.57, and the title's and dialogs' buttons are about 25–30 pixels tall. The old page buttons were sized in CSS pixels and kept 44 on their side.
-- 绕过办法：没有绕过；写进已知问题。 · Workaround: None; it is a known issue.
-- 建议：按尺寸分的变体（例如 `compact`：短边小于某个值时用），或者部件尺寸可以写成最小的屏幕像素。 · Suggestion: Variants by size (a `compact` set when the short side is small), or part sizes given as a least size in screen pixels.
-- 状态：未解决 · Open.
+- 游戏里 · In the game — `src/ui/screens.mjs`、`src/ui/stage-ui.mjs` 为手机横向、手机竖向和大屏选用 `root`、`portrait`、`tablet`。横屏手机将提示并入顶栏，给底部敲击区留出高度。 · The landscape phone folds the hint into the header to keep the pads clear of the home indicator.
+- 建议 · Suggestion — 为各尺寸提供同名部件，在转屏时保留焦点和绑定。 · Use the same named parts across variants to preserve focus and bindings on rotation.
+- 状态 · Status — 已在 7.2.6 副本验证。 · Resolved and verified with the 7.2.6 copy.
 
 ### 19. 全窗画布加界面，在软件渲染下更贵 · A window-wide canvas with views costs more under software rendering — 已写入文档 / documented
-<!-- engine-note: {"id": "OperaDrums#19", "status": "documented", "topic": "still-layer-cache", "workaround": ["src/main.mjs", "style.css"]} -->
+<!-- engine-note: {"id": "OperaDrums#19", "status": "documented", "topic": "still-layer-cache", "workaround": ["src/main.mjs", "src/theatre.mjs"]} -->
 
 - 现象：原来画布只盖戏台（960×540），背景是页面的 CSS。改成铺满窗口的画布、整屏戏台图由引擎每帧画以后，标题画面的帧时间 p50 约 100 ms，演出中的平均帧时间约 26 ms（原来 17.5 ms）。 · What happens: The canvas used to cover only the stage (960 × 540), with the page's CSS behind it. Spread over the window, with the full-screen stage picture drawn by the engine every frame, the title ran at about 100 ms p50 and a performance at about 26 ms mean (17.5 before).
-- 绕过办法：照 guide 卡片 still-background：画布透明，静止的戏台图由页面画在下面（菜单后面铺满窗口，演出时在 `stage` 部件的位置下面）；`renderMode: 'on-demand'`；软件渲染时 `pixelRatio: 0.75`。之后标题帧时间 p95 16.7 ms（`tools/quality.mjs` 的 F1），演出中平均约 17.3 ms。 · Workaround: As the still-background card says: a clear canvas with the still picture painted by the page under it (filling the window behind the menus, under the `stage` part in a performance); `renderMode: 'on-demand'`; `pixelRatio: 0.75` under software rendering. After that the title ran at 16.7 ms p95 (F1 of `tools/quality.mjs`) and a performance at about 17.3 ms mean.
-- 建议：同 LubanBridge 第 4 条：静止层烘成一张纹理，不变就只合成。 · Suggestion: As LubanBridge item 4: a still layer baked to one texture and only composited while it does not change.
+- 游戏里 · In the game — `src/theatre.mjs` 以共享纹理在引擎内合成画面，去掉网页底图。静止菜单使用按需绘制，软件渲染保留 0.75 像素比。 · The theatre uses shared textures within the engine. Static menus redraw on demand. Software rendering retains a 0.75 pixel ratio.
+- 建议 · Suggestion — 静止层只在内容有变化时重画。 · Repaint a cached layer only when its contents change.
 - 状态：已写入文档（引擎 #485，`8637ace`）：guide 卡片 still-background；静止层本身还没有。 · Documented (engine #485, `8637ace`): the still-background guide card; a still layer itself is not there yet.
 
 ### 20. `game.burst` 没有图层 · `game.burst` has no layer — 未解决 / open

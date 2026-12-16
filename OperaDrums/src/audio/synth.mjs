@@ -1,8 +1,10 @@
 // Game-authored opera instruments and arrangements. This module is also used by the score worker.
 import { LEAD, timeAt, timelineOf } from '../sim/chart.mjs';
 import { seeded } from '../sim/bot.mjs';
+import { SONGS } from '../sim/songs.mjs';
 
 export const RATE = 32000;
+export const STROKE_SOUND = { 仓: 'cang', 才: 'cai', 台: 'tai', 令: 'ling', 八: 'drum', 大: 'da', 嘟: 'roll' };
 const TAU = Math.PI * 2;
 const buffer = (seconds) => new Float32Array(Math.ceil(seconds * RATE));
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
@@ -14,7 +16,11 @@ export function mix(target, source, at, gain = 1) {
   return target;
 }
 
-export const peakOf = (samples) => samples.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
+export function peakOf(samples) {
+  let peak = 0;
+  for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+  return peak;
+}
 
 function level(samples, peak) {
   const most = peakOf(samples);
@@ -29,6 +35,7 @@ function fadeTail(samples, seconds) {
   const frames = Math.min(samples.length, Math.round(seconds * RATE));
   const start = samples.length - frames;
   for (let i = start; i < samples.length; i++) samples[i] *= (samples.length - 1 - i) / frames;
+  samples[samples.length - 1] = 0;
   return samples;
 }
 
@@ -62,7 +69,9 @@ function resonator(seconds, from, to, glide, modes) {
     let slide = from - to;
     const damp = Math.exp(-damping / RATE);
     const settle = Math.exp(-1 / (RATE * glide));
-    for (let i = 0; i < out.length; i++) {
+    // Keep the original clapper transients. Longer modes can stop at a single signed 16-bit step.
+    const count = seconds < 0.1 ? out.length : Math.min(out.length, Math.ceil(RATE * Math.log(gain * 32768) / damping));
+    for (let i = 0; i < count; i++) {
       phase += TAU * ratio * (to + slide) / RATE;
       out[i] += Math.sin(phase) * energy;
       slide *= settle;
@@ -88,26 +97,33 @@ function strikeShape(samples, gain, tail = 0.03) {
 }
 
 /** Danpi gu: the main skin stroke, a stronger centre stroke, and a short roll tap. */
-export function drum(gain = 0.73, stroke = 'ba') {
+export function drum(gain = 0.697, stroke = 'ba') {
   const deep = stroke === 'da', rim = stroke === 'roll';
   const random = seeded(deep ? 371 : rim ? 382 : 369);
-  const from = deep ? 530 : rim ? 735 : 650, to = deep ? 310 : rim ? 505 : 390;
-  const body = resonator(rim ? 0.125 : 0.208, from, to, 0.009, [
-    [0.59, deep ? 0.42 : 0.21, 42], [1, 1, rim ? 51 : 36], [1.57, 0.51, 62],
-    [2.13, 0.31, 81], [3.14, 0.18, 110]
+  // Short stick contact, then the shell and skin resonate independently. Only
+  // the body falls in pitch. A roll closes before the next rebound.
+  const from = deep ? 454 : rim ? 716 : 618, to = deep ? 254 : rim ? 506 : 379;
+  const body = resonator(rim ? 0.139 : 0.279, from, to, 0.004, [
+    [0.57, deep ? 0.49 : 0.18, 29], [1, 0.89, rim ? 52 : 30], [1.536, 0.64, 46],
+    [2.12, 0.41, 58], [2.67, 0.24, 79], [4.05, 0.17, 109]
   ]);
-  texture(body, 1900, 1.1, random, 0.69, 93);
-  texture(body, rim ? 4700 : 3650, 1.0, random, rim ? 0.82 : 0.45, 143);
+  const shell = resonator(body.length / RATE, 188, 188, 1, [
+    [1, deep ? 0.32 : 0.09, 22], [3.42, 0.18, 52], [6.59, 0.29, 104], [12.77, 0.21, 155]
+  ]);
+  mix(body, shell, 0.0018, rim ? 0.43 : 1);
+  texture(body, 1110, 2.6, random, 0.48, 34);
+  texture(body, 2160, 1.2, random, 1.19, 64);
+  texture(body, rim ? 4900 : 3670, 1.0, random, rim ? 1.15 : 0.89, 106);
   return strikeShape(body, gain);
 }
 
 /** A compact, bright small gong; the light touch is damped by the hand. */
 export function tai(gain = 0.56, light = false) {
-  const body = resonator(light ? 0.37 : 0.82, light ? 1060 : 1010, light ? 1071 : 1110, 0.065, [
-    [1, 0.93, light ? 14 : 5.5], [1.24, 0.19, 7], [1.92, 0.32, 9],
+  const body = resonator(light ? 0.37 : 0.82, light ? 1028 : 913, light ? 1060 : 1040, 0.082, [
+    [1, 0.93, light ? 14 : 6.5], [1.006, 0.24, 10], [1.24, 0.19, 7], [1.92, 0.32, 9],
     [2.17, 0.22, 13], [2.93, 0.17, 16], [3.53, 0.08, 26], [5.82, 0.035, 40]
   ]);
-  texture(body, 2850, 1.5, seeded(light ? 88 : 83), 0.26, 44);
+  texture(body, 2850, 1.5, seeded(light ? 88 : 83), 0.51, 44);
   return strikeShape(body, gain, 0.07);
 }
 export const ling = () => tai(0.40, true);
@@ -125,14 +141,18 @@ export function cai(gain = 0.56) {
 }
 
 /** Large gong and cymbals together. Keep the bronze body louder than the initial splash. */
-export function cang(gain = 0.81) {
-  const body = resonator(1.56, 207, 178, 0.19, [
-    [1, 0.88, 2.05], [1.19, 0.23, 2.8], [1.49, 0.57, 3.25], [2.03, 0.38, 4.2],
-    [2.45, 0.31, 4.8], [3.16, 0.24, 5.8], [4.07, 0.13, 8], [5.23, 0.09, 11],
-    [7.11, 0.06, 25], [11.4, 0.08, 38]
+export function cang(gain = 0.575) {
+  // Two neighbouring bronze modes beat against one another as the large plate
+  // settles. The cymbals arrive a few milliseconds after the mallet.
+  const body = resonator(1.56, 216, 164, 0.115, [
+    [1, 0.86, 2.94], [1.018, 0.35, 3.25], [1.29, 0.28, 4.7], [1.534, 0.49, 4.7],
+    [2.103, 0.38, 5.6], [2.445, 0.34, 6.4], [3.123, 0.31, 8.6],
+    [4.03, 0.22, 10], [5.478, 0.13, 12], [7.21, 0.14, 16], [11.4, 0.11, 30]
   ]);
-  texture(body, 1440, 1.3, seeded(787), 0.63, 9);
-  mix(body, cai(0.5), 0.004, 0.82);
+  const random = seeded(787);
+  texture(body, 880, 1.8, random, 0.67, 10);
+  texture(body, 2490, 0.88, random, 0.57, 15);
+  mix(body, cai(0.9), 0.005);
   return strikeShape(body, gain, 0.15);
 }
 
@@ -153,8 +173,8 @@ const makeCycle = (harmonics) => {
   });
   return level(table, 1);
 };
-const BODY = makeCycle([1, 0.49, 0.28, 0.155, 0.064, 0.04]);
-const REED = makeCycle([1, 0.33, 0.38, 0.27, 0.115, 0.068, 0.048, 0.022]);
+const BODY = makeCycle([1, 0.51, 0.36, 0.17, 0.094, 0.063, 0.048]);
+const REED = makeCycle([1, 0.56, 0.57, 0.41, 0.43, 0.35, 0.24, 0.15, 0.097, 0.07, 0.044]);
 
 /** A warm bowed line with selective bow bite and a slower vibrato on held notes. */
 export function fiddle(midi, seconds, gain = 0.27, slide = 0.026) {
@@ -163,21 +183,29 @@ export function fiddle(midi, seconds, gain = 0.27, slide = 0.026) {
   const horsehair = bandNoise(out.length, 2590, 1.55, seeded(midi * 17 + Math.round(seconds * 100)));
   let phase = 0, body = 0;
   const contour = Math.min(0.075, seconds * 0.27);
+  const speed = 5.33 + (midi % 5) * 0.11;
+  const settle = Math.exp(-1 / (RATE * 0.046));
+  const soften = Math.exp(-1 / (RATE * 0.053)), quiet = Math.exp(-1 / (RATE * 0.027));
+  let portamento = (seconds > 0.43 ? 1.55 : 0.73) * slide, bite = 0.54, noise = 0.169;
   for (let i = 0; i < out.length; i++) {
     const t = i / RATE;
     const swell = Math.sin(Math.PI * t / seconds);
     const breath = Math.max(0, Math.min(1, (t - 0.055) * 8));
-    const pitch = target * (1 - slide * Math.exp(-t / 0.046) +
-      (0.0044 * Math.sin(TAU * 4.7 * t) + 0.0012 * Math.sin(TAU * 7.2 * t)) * breath);
+    const pitch = target * (1 - portamento +
+      (0.0089 * Math.sin(TAU * speed * t) + 0.0022 * Math.sin(TAU * 7.2 * t)) * breath);
     phase = (phase + pitch * BODY.length / RATE) % BODY.length;
     const left = phase | 0, right = (left + 1) % BODY.length, fraction = phase - left;
     const warm = BODY[left] + (BODY[right] - BODY[left]) * fraction;
     const bright = REED[left] + (REED[right] - REED[left]) * fraction;
-    const bite = 0.24 + 0.24 * Math.exp(-t / 0.043) + 0.05 * swell;
-    const bow = warm * (1 - bite) + bright * bite + horsehair[i] * (0.028 + 0.074 * Math.exp(-t / 0.032));
-    body += (bow - body) * 0.54;
-    const envelope = Math.min(1, t / 0.034, (seconds - t) / contour) * (0.64 + 0.36 * swell);
-    out[i] = body * gain * envelope;
+    const edge = 0.18 + bite + 0.24 * swell;
+    const bow = warm * (1 - edge) + bright * edge + horsehair[i] * (0.089 + noise);
+    portamento *= settle;
+    bite *= soften;
+    noise *= quiet;
+    body += (bow - body) * 0.66;
+    const envelope = Math.min(1, t / 0.026, (seconds - t) / contour) * (0.61 + 0.39 * swell);
+    const pressure = 1 - breath * 0.085 * Math.sin(TAU * speed * t + 0.8);
+    out[i] = body * gain * envelope * pressure;
   }
   return out;
 }
@@ -200,10 +228,10 @@ function flute(midi, seconds) {
 function pluck(midi, seconds, mellow) {
   const pitch = hz(midi);
   const body = resonator(seconds, pitch * 1.006, pitch, 0.021, [
-    [1, 0.8, 7], [2, 0.48, 11], [3.007, mellow ? 0.19 : 0.31, 17],
-    [4.012, 0.225, 23], [5.018, 0.12, 33], [6.025, 0.061, 47]
+    [1, 0.78, 4.7], [2, 0.48, 8.5], [3.007, mellow ? 0.19 : 0.43, 12],
+    [4.012, 0.27, 15], [5.018, 0.2, 25], [6.025, 0.12, 28], [7.06, 0.085, 36]
   ]);
-  texture(body, mellow ? 1680 : 2370, 1.55, seeded(midi + 25), mellow ? 0.29 : 0.36, 108);
+  texture(body, mellow ? 1680 : 2370, 1.55, seeded(midi + 25), mellow ? 0.31 : 0.54, 66);
   return strikeShape(body, 0.8, 0.064);
 }
 
@@ -253,12 +281,57 @@ const ARRANGEMENT = {
   }
 };
 
+// A soft reedy fifth beneath the tune. A single cached breath per root
+// sustains the harmonic motion across plucked notes and the spaces between them.
+function sheng(midi, seconds) {
+  const out = buffer(seconds);
+  const base = TAU * hz(midi) / RATE;
+  const attack = RATE * 0.19, release = RATE * 0.25;
+  // These reeds hold a fixed pitch. Advance each sinusoid by recurrence
+  // instead of evaluating five trigonometric functions per sample.
+  for (const [ratio, amplitude] of [[1, 0.56], [2.003, 0.27], [1.499, 0.28], [3.004, 0.16], [4, 0.08]]) {
+    const step = base * ratio;
+    const twiceCos = 2 * Math.cos(step);
+    let previous = -amplitude * Math.sin(step), value = 0;
+    for (let i = 0; i < out.length; i++) {
+      out[i] += value;
+      const next = twiceCos * value - previous;
+      previous = value;
+      value = next;
+    }
+  }
+  for (let i = 0; i < out.length; i++) out[i] *= Math.min(1, i / attack, (out.length - 1 - i) / release);
+  return out;
+}
+
+const ENSEMBLE = {
+  qiba: { roots: [50, 47, 55, 50], response: 'bow', pedals: 0.094 },
+  tangma: { roots: [50, 57, 47, 50], response: 'flute', pedals: 0.072 },
+  jijifeng: { roots: [47, 50, 55, 57], response: 'pluck', pedals: 0.087 },
+  encore: { roots: [50, 47, 55, 50], response: 'bow', pedals: 0.092 }
+};
+
 function ringStage(out, start) {
-  const first = Math.round(RATE * 0.026), second = Math.round(RATE * 0.047);
-  // Reflect the harmonics below the stick attacks without moving a clapper off its beat.
-  for (let i = out.length - 1; i > start + second; i--) {
-    out[i] += 0.062 * out[i - first] + 0.031 * out[i - first - 1] +
-      0.035 * out[i - second] + 0.018 * out[i - second - 1];
+  // The music sits further back than a player's stroke. Keep the first direct
+  // wave intact, then feed a short pair of dark, non-coincident reflections.
+  const first = Math.round(RATE * 0.033), second = Math.round(RATE * 0.061);
+  let near = 0, far = 0;
+  for (let i = start + second; i < out.length; i++) {
+    near += 0.48 * (out[i - first] - near);
+    far += 0.32 * (out[i - second] - far);
+    out[i] += 0.165 * near + 0.127 * far;
+  }
+}
+
+function leaveSpace(out, song, beats) {
+  // Leave the clapper and played strokes a clear first 25 ms even on
+  // the densest chart. The count-in and calibration never enter this pass.
+  const advance = Math.round(0.052 * RATE), hold = Math.round(0.025 * RATE), release = Math.round(0.082 * RATE);
+  for (let beat = LEAD.beats; beat < beats; beat += 0.5) {
+    const at = Math.round(timeAt(song, beat) * RATE);
+    for (let i = -advance; i < release; i++) {
+      out[at + i] *= 1 - 0.46 * Math.min(1, 1 + i / advance, (release - i) / (release - hold));
+    }
   }
 }
 
@@ -266,6 +339,7 @@ function ringStage(out, start) {
 export function backingOf(song) {
   const { sections, beats } = timelineOf(song);
   const shape = ARRANGEMENT[song.id] ?? ARRANGEMENT.qiba;
+  const ensemble = ENSEMBLE[song.id] ?? ENSEMBLE.qiba;
   const out = buffer(timeAt(song, beats) + 2);
   const strong = ban(), weak = ban(false);
   const deep = drum(0.69, 'da'), tap = drum(0.42, 'roll');
@@ -277,15 +351,12 @@ export function backingOf(song) {
     const length = Math.max(0.07, seconds);
     const key = colour + ':' + midi + ':' + Math.round(length * 1000);
     if (!cache.has(key)) {
-      const made = colour === 'bow' ? fiddle(midi, length, 1) : colour === 'flute' ? flute(midi, length) : pluck(midi, length, colour === 'bass');
+      const made = colour === 'bow' ? fiddle(midi, length, 1)
+        : colour === 'flute' ? flute(midi, length)
+          : colour === 'sheng' ? sheng(midi, length) : pluck(midi, length, colour === 'bass');
       cache.set(key, made);
     }
     mix(out, cache.get(key), timeAt(song, beat), gain);
-  }
-
-  for (let beat = 0; beat < beats; beat++) {
-    const down = beat % 4 === 0;
-    mix(out, down ? strong : weak, timeAt(song, beat), beat < LEAD.beats ? 1 : down ? 0.53 : 0.42);
   }
 
   const bars = (beats - LEAD.beats) / 4;
@@ -301,21 +372,48 @@ export function backingOf(song) {
       const cycle = phrase % 8;
       const breath = cycle === 3 || cycle === 7;
       const arc = phrase === 0 ? 0.76 : phrase >= bars - 4 ? 1.07 : [0.8, 0.91, 1.0, 0.67, 0.91, 1.03, 1.09, 0.73][cycle];
+      const root = ensemble.roots[phraseBar];
+      const finalBar = beat + 4 === beats;
+      if (!breath || inBridge || finalBar) {
+        play(beat, finalBar ? 50 : root, beatSeconds * 4.12, ensemble.pedals * arc, 'sheng');
+      }
       for (const [at, bass, gain] of shape.bass) {
         if (breath && at > 2.5) continue;
-        const midi = phraseBar === 3 && bass === 50 ? 45 : bass;
+        const midi = (finalBar ? 50 : root) + bass - 50;
         play(beat + at, midi, Math.min(0.66, beatSeconds * 1.24), gain * arc * (inBridge ? 0.73 : 1), 'bass');
       }
 
       const bridgeVoice = shape.answer && phraseBar % 2 === 1 ? shape.answer : 'bow';
-      const voice = inBridge ? bridgeVoice : cycle === 2 || cycle === 6 ? 'bow' : 'pluck';
-      const line = shape.line * arc * (inBridge ? 1 : voice === 'bow' ? 0.72 : 0.8);
+      let voice = 'pluck';
+      if (inBridge) voice = bridgeVoice;
+      else if (cycle === 2 || cycle === 6) voice = 'bow';
+      else if (cycle === 4 || cycle === 5) voice = ensemble.response;
+      const line = shape.line * arc * (inBridge ? 1.08 : voice === 'bow' ? 0.88 : 0.93);
       for (const [at, duration, midi] of shape.bars[phraseBar]) {
         const accent = at === 0 || at === 2 ? 1 : 0.86;
         play(beat + at, midi, duration * beatSeconds, line * accent, voice);
+        // Pipa tremolo follows a long lead note. The final stroke is quiet
+        // enough to fall away before the next syllable.
+        if (duration >= 1.1 && (voice === 'pluck' || inBridge)) {
+          for (let j = 1; j <= 3; j++) {
+            play(beat + at + j * 0.167, midi, 0.23, line * (0.54 - j * 0.095), 'pluck');
+          }
+        }
         tune.push({ beat: beat + at, beats: duration, midi, voice, bridge: inBridge });
       }
 
+      // A second voice replies from the lower register, leaving a breath
+      // before the next downbeat. Each act has its own instrumental answer.
+      const notes = shape.bars[phraseBar];
+      if (!finalBar && (cycle % 2 || inBridge)) {
+        const pitch = notes.at(-1)[2] - 12;
+        if (ensemble.response === 'pluck') {
+          play(beat + 2.25, SCALE[SCALE.indexOf(notes.at(-1)[2]) - 2], beatSeconds * 0.8, 0.133 * arc, 'pluck');
+          play(beat + 2.75, pitch, beatSeconds * 1.25, 0.149 * arc, 'pluck');
+        } else {
+          play(beat + 2.25, pitch, beatSeconds * 1.67, 0.157 * arc, ensemble.response);
+        }
+      }
       if (inBridge) {
         bridgeBar++;
       } else {
@@ -337,7 +435,12 @@ export function backingOf(song) {
   });
   const finalPitch = shape.close.at(-1);
   mix(out, fiddle(finalPitch, 0.8, 0.19, 0.017), closeAt + 0.07);
-  ringStage(out, Math.round(timeAt(song, LEAD.beats + 1) * RATE));
+  ringStage(out, Math.round(timeAt(song, LEAD.beats) * RATE));
+  leaveSpace(out, song, beats);
+  for (let beat = 0; beat < beats; beat++) {
+    const down = beat % 4 === 0;
+    mix(out, down ? strong : weak, timeAt(song, beat), beat < LEAD.beats ? 1 : down ? 0.38 : 0.392);
+  }
   const peak = peakOf(out);
   if (peak > 0.91) level(out, 0.91);
   return { samples: out, tune };
@@ -388,13 +491,18 @@ export function cueOf(name) {
   return mix(out, pluck(69, 0.42, true), 0.09, 0.19);
 }
 
-export const double = () => tai(0.47, true);
+export function double() {
+  // A second hand adds a high, damped bronze shimmer to the large plate.
+  const out = tai(0.19, true);
+  mix(out, cai(0.29), 0);
+  return strikeShape(out, 0.208, 0.12);
+}
 
 export function effectsOf() {
   const bronze = cang();
   return {
     drum: drum(),
-    da: drum(0.82, 'da'),
+    da: drum(0.726, 'da'),
     roll: drum(0.49, 'roll'),
     double: double(),
     tai: tai(),
@@ -412,4 +520,60 @@ export function effectsOf() {
     'rally-end': cueOf('rally-end'),
     'rally-break': cueOf('rally-break')
   };
+}
+
+/** A short quotation at the act's own tempo. It never starts the score clock. */
+function previewOf(song) {
+  const beat = 60 / song.bpm, shape = ARRANGEMENT[song.id];
+  const answer = ENSEMBLE[song.id].response;
+  const out = buffer(Math.min(1.85, beat * 3.6));
+  mix(out, pluck(50, 0.65, true), 0, 0.13);
+  mix(out, sheng(50, out.length / RATE), 0, 0.085);
+  if (answer === 'bow') {
+    mix(out, pluck(74, 0.49, false), 0, 0.18);
+    mix(out, pluck(69, 0.36, true), beat * 0.75, 0.14);
+    mix(out, pluck(66, 0.36, true), beat, 0.13);
+  } else if (answer === 'flute') {
+    mix(out, pluck(57, 0.45, true), beat * 1.5, 0.15);
+    mix(out, pluck(62, 0.45, true), beat * 2, 0.11);
+  }
+  for (const [at, duration, pitch] of shape.bars[0]) {
+    const when = at * beat;
+    if (when >= out.length / RATE - 0.12) break;
+    const length = Math.min(0.94, (duration + 0.12) * beat);
+    if (answer === 'flute') mix(out, flute(pitch, length), when, 0.29);
+    else if (answer === 'bow') mix(out, fiddle(pitch, length, 0.246, 0.046), when);
+    else mix(out, pluck(pitch, length, false), when, 0.37);
+  }
+  ringStage(out, 0);
+  return fadeTail(out, 0.17);
+}
+
+// The drum and gong share a direct attack in the centre. Reflections from the
+// two sides of the stage reach the listener at different times. Bake these
+// into short effects only so each tap still starts one voice on the engine bus.
+function reflection(dry, side) {
+  const wet = dry.slice();
+  const near = Math.round((side ? 0.014 : 0.018) * RATE);
+  const far = Math.round((side ? 0.039 : 0.032) * RATE);
+  let wall = 0, ceiling = 0;
+  for (let i = near; i < wet.length; i++) {
+    wall += 0.49 * (dry[i - near] - wall);
+    if (i >= far) ceiling += 0.34 * (dry[i - far] - ceiling);
+    const tail = Math.min(1, (wet.length - 1 - i) / (RATE * 0.021));
+    wet[i] += (wall * 0.13 + ceiling * 0.076) * tail;
+  }
+  return wet;
+}
+
+export function renderTracks(song) {
+  if (song) return { score: [backingOf(song).samples] };
+  const tracks = {};
+  const drumSide = ['drum', 'da', 'roll'], gongSide = ['tai', 'ling', 'cai', 'double', 'cang', 'cangRapid'];
+  for (const [name, dry] of Object.entries(effectsOf())) {
+    const left = drumSide.includes(name);
+    tracks[name] = left || gongSide.includes(name) ? [reflection(dry, left), reflection(dry, !left)] : [dry];
+  }
+  for (const act of SONGS) tracks['select-' + act.id] = [previewOf(act)];
+  return tracks;
 }

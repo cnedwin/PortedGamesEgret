@@ -1,108 +1,236 @@
-// Static, etched stage furnishings and the rectangle-only travelling note artwork.
+// Lacquer rail and struck surfaces are static vector artwork. The travelling seals use only
+// coloured rectangles, so their gold rims, enamel and relief can share a batch.
 export const INK = 0x131c1b,
   LACQUER = 0x281820,
-  RED = 0xa8332d,
-  CORAL = 0xff8c6d,
-  GOLD = 0xf1c777,
-  IVORY = 0xffedd0,
-  BRONZE = 0x9b6838,
-  JADE = 0x77c3ab,
-  ASH = 0xe6a9a1,
+  RED = 0xb52c21,
+  CORAL = 0xff7855,
+  GOLD = 0xf7c160,
+  IVORY = 0xfff1d5,
+  BRONZE = 0xa76a35,
+  JADE = 0x75d6b3,
+  ASH = 0xffb8ae,
   NOTE_HALF = 23;
 
 export const rect = (g, color, x, y, width, height, alpha = 1) =>
   g.beginFill(color, alpha).drawRect(x, y, width, height).endFill();
 
-const ellipse = (g, color, x, y, width, height, alpha = 1) =>
-  g.beginFill(color, alpha).drawEllipse(x, y, width, height).endFill();
 const stops = (light, middle, dark) => [
   { offset: 0, color: light }, { offset: 0.53, color: middle }, { offset: 1, color: dark }
 ];
+const dot = (g, color, x, y, radius, alpha = 1) =>
+  g.beginFill(color, alpha).drawCircle(x, y, radius).endFill();
 
-export function drawLane(g, { laneTop, laneBottom, laneY, hitX }) {
-  const height = laneBottom - laneTop;
-  rect(g, 0x0b1010, 0, laneTop - 5, 960, height + 14, 0.92);
-  rect(g, 0x22302d, 0, laneTop, 960, height, 0.95);
-  rect(g, INK, 0, laneY - 35, 960, 70, 0.88);
-  rect(g, 0x2b2320, 0, laneTop, hitX + 64, height, 0.76);
-  rect(g, BRONZE, 0, laneTop - 3, 960, 2, 0.88);
-  rect(g, GOLD, 0, laneBottom, 960, 2, 0.61);
-  rect(g, GOLD, 0, laneY - 1, 960, 2, 0.12);
-  rect(g, GOLD, hitX + 64, laneTop + 1, 1, height - 2, 0.29);
-  for (const y of [laneTop + 8, laneBottom - 12]) {
-    rect(g, BRONZE, 14, y, 70, 2, 0.65);
-    rect(g, GOLD, 14, y + 3, 42, 1, 0.32);
-    for (const x of [88, 94, 100, 916, 922, 928]) rect(g, BRONZE, x, y, 2, 2);
-  }
+function lozenge(g, color, x, y, w, h) {
+  g.beginFill(color).moveTo(x - w, y).lineTo(x, y - h).lineTo(x + w, y).lineTo(x, y + h).endFill();
 }
 
-/** Only plain rectangles enter the moving-note batch, including a gong's rotated seal. */
-export function drawSeal(g, note) {
-  const half = note.big ? 28 : note.kind === 'gong' ? 19 : NOTE_HALF;
-  const face = note.kind === 'gong' ? 0xa46a2d : RED;
-  const edge = note.kind === 'gong' ? 0xe8ba69 : 0xe77966;
-  rect(g, 0x100d0d, -half - 2, -half + 1, 2 * half + 4, 2 * half + 4);
-  rect(g, IVORY, -half, -half, 2 * half, 2 * half);
-  rect(g, face, -half + 2.5, -half + 2.5, 2 * half - 5, 2 * half - 5);
-  if (note.big) {
-    rect(g, GOLD, -half + 6, -half + 6, 2 * half - 12, 2 * half - 12);
-    rect(g, 0x7c4926, -half + 8, -half + 8, 2 * half - 16, 2 * half - 16);
+// A pair of embroidered cloud curls beside the target. Keep the route to its right clear.
+function cloud(g, x, y, side) {
+  g.lineStyle(1.6, GOLD, 0.56)
+    .moveTo(x, y).lineTo(x + 21, y)
+    .cubicCurveTo(x + 25, y - 14 * side, x + 42, y - 16 * side, x + 46, y - 1 * side)
+    .curveTo(x + 57, y - 6 * side, x + 60, y + 3 * side)
+    .lineTo(x + 83, y + 3 * side)
+    .moveTo(x + 7, y + 5 * side).lineTo(x + 38, y + 5 * side)
+    .cubicCurveTo(x + 46, y + 5 * side, x + 38, y - 11 * side, x + 31, y - 3 * side)
+    .moveTo(x + 14, y + 10 * side).lineTo(x + 60, y + 10 * side)
+    .lineStyle(0);
+}
+
+export function drawLane(g, { laneTop, laneBottom, laneY, hitX }) {
+  const h = laneBottom - laneTop;
+  rect(g, 0x100a0d, 0, laneTop - 6, 960, h + 15, 0.9);
+  g.beginLinearGradientFill(0, laneTop, 0, laneBottom, stops(0x090e19, 0x182c30, 0x0b141d))
+    .drawRect(0, laneTop, 960, h).endFill();
+  // Dusk-red silk backing, with a brass binding shaped around the stationary drum.
+  g.beginLinearGradientFill(6, 0, hitX + 46, 0, stops(0x51171a, 0x7e241e, 0x301316))
+    .drawRect(0, laneTop, hitX, h).endFill();
+  for (const [y, side] of [[laneTop, 1], [laneBottom, -1]]) {
+    rect(g, 0x6a1a15, 0, y - 4, 960, 8);
+    rect(g, 0xe47a3e, 0, y - 3, 960, 2);
+    rect(g, GOLD, 0, y, 960, 1.5, 0.93);
+    rect(g, 0xffdc83, 0, y + 8 * side, 960, 1, 0.49);
+    for (let x = 269; x < 960; x += 124) {
+      rect(g, BRONZE, x - 21, y + 7 * side, 42, 1, 0.73);
+      lozenge(g, GOLD, x, y + 8 * side, 7, 2.5);
+    }
+    cloud(g, 7, y + 31 * side, side);
   }
-  g.beginFill(edge, 0.8)
-    .drawRect(-half + 4, -half + 4, 7, 1.5)
-    .drawRect(-half + 4, -half + 4, 1.5, 7)
-    .drawRect(half - 11, half - 5.5, 7, 1.5)
-    .drawRect(half - 5.5, half - 11, 1.5, 7)
+  rect(g, GOLD, 0, laneY - 1, 960, 2, 0.13);
+  lozenge(g, BRONZE, 56, laneY, 38, 4);
+  lozenge(g, GOLD, 68, laneY, 12, 2);
+  lozenge(g, IVORY, 99, laneY, 6, 4);
+  // Dark silk behind the readout keeps the characters distinct from the stage painting.
+  g.beginLinearGradientFill(0, laneBottom, 0, laneBottom + 80, [
+    { offset: 0, color: 0x130c11, alpha: 0.91 },
+    { offset: 0.79, color: 0x170f11, alpha: 0.74 },
+    { offset: 1, color: 0x170f11, alpha: 0 }
+  ]).drawRect(0, laneBottom + 5, 960, 76).endFill();
+}
+
+const halfOf = note => note.big ? 27 : note.kind === 'gong' ? 19 : NOTE_HALF;
+const halfSpan = note => (halfOf(note) + 1) * (note.kind === 'gong' ? Math.SQRT2 : 1);
+
+/** Keep the centres at the chart time. At a slow scroll speed leave daylight even between
+ * two consecutive large gongs or the sixteenth-note drum fills in a hard chart. */
+export function sealScale(notes, i, speed) {
+  const n = notes[i], before = notes[i - 1], after = notes[i + 1];
+  const r = halfSpan(n);
+  const left = before ? ((n.t - before.t) * speed - 3) / (r + halfSpan(before)) : 1;
+  const right = after ? ((after.t - n.t) * speed - 3) / (r + halfSpan(after)) : 1;
+  return Math.min(1, left, right);
+}
+
+export function drawSeal(g, note) {
+  const h = halfOf(note), w = 2 * h;
+  const gong = note.kind === 'gong';
+  const face = gong ? 0x854315 : RED;
+  const edge = gong ? 0xffbd42 : 0xffab7d;
+  rect(g, 0x0d080d, -h - 1, -h - 1, w + 2, w + 2);
+  rect(g, edge, -h, -h, w, w);
+  rect(g, IVORY, -h, -h, w, 2);
+  rect(g, gong ? 0xffdf84 : 0xff7045, -h + 1, -h + 2, w - 2, w - 5);
+  rect(g, gong ? 0x59281a : 0x6c1018, -h + 2, -h + 3, w - 4, w - 5);
+  rect(g, face, -h + 3, -h + 3, w - 6, w - 8);
+  rect(g, gong ? 0xffbc42 : 0xff7158, -h + 3, -h + 3, w - 6, h - 4, 0.27);
+  // The big gong's second gilded rim is legible even with the English syllable.
+  if (note.big) {
+    rect(g, GOLD, -h + 5, -h + 5, w - 10, w - 10);
+    rect(g, 0x843a13, -h + 7, -h + 7, w - 14, w - 14);
+  }
+  const m = h - 4;
+  g.beginFill(gong ? 0xffec9b : 0xffc697, 0.94)
+    .drawRect(-m, -m, 6, 2).drawRect(-m, -m + 2, 2, 4)
+    .drawRect(m - 6, m - 2, 6, 2).drawRect(m - 2, m - 6, 2, 4)
     .endFill();
 }
 
 /** The roll strip is 100 units wide here and is scaled to the remaining time by the view. */
 export function drawStrip(g) {
-  rect(g, 0x170d0e, 0, -18, 100, 38, 0.95);
+  rect(g, 0x130f13, 0, -19, 100, 39);
   rect(g, GOLD, 0, -17, 100, 34);
-  rect(g, 0x92392c, 0, -14, 100, 28);
-  rect(g, 0xe39f68, 0, -10, 100, 3);
-  rect(g, 0x602425, 0, 8, 100, 4);
+  rect(g, 0xbd4128, 0, -14, 100, 28);
+  rect(g, 0xeb8251, 0, -12, 100, 5);
+  rect(g, 0x802125, 0, 6, 100, 8);
+  rect(g, 0xffde86, 0, -3, 100, 5);
 }
 
 export function drawReceiver(g) {
-  ellipse(g, 0x130d11, -49, -46, 98, 98);
-  ellipse(g, 0x87583e, -46, -46, 92, 92);
-  g.beginRadialGradientFill(9, -12, 59, stops(0x6a4933, 0x3b2928, 0x241819))
-    .drawCircle(0, 0, 42)
-    .endFill();
-  g.lineStyle(1.5, IVORY, 0.5).drawCircle(0, 0, 40).lineStyle(0);
-  g.lineStyle(2, GOLD, 0.82).drawCircle(0, 0, 32).lineStyle(0);
-  g.lineStyle(1, BRONZE, 0.8).drawCircle(0, 0, 25).lineStyle(0);
-  for (let i = 0; i < 8; i++) {
-    const angle = i * Math.PI / 4;
-    ellipse(g, GOLD, 43 * Math.cos(angle) - 1.5, 43 * Math.sin(angle) - 1.5, 3, 3);
+  dot(g, 0x150c12, 0, 2, 57);
+  g.beginLinearGradientFill(-15, -50, 20, 50, stops(0xffdf8b, 0x944513, 0xedb357))
+    .drawCircle(0, 0, 53).endFill();
+  dot(g, 0x3e1516, 0, 0, 50);
+  g.beginRadialGradientFill(-7, -14, 57, stops(0xb34c2c, 0x6d2523, 0x271223))
+    .drawCircle(0, 0, 45).endFill();
+  g.lineStyle(2, GOLD, 0.88).drawCircle(0, 0, 43).lineStyle(0);
+  g.lineStyle(1, GOLD, 0.56).drawCircle(0, 0, 39).lineStyle(0);
+  dot(g, 0x220f19, 0, 0, 29, 0.67);
+  g.lineStyle(1, GOLD, 0.73).drawCircle(0, 0, 29).lineStyle(0);
+  for (let i = 0; i < 24; i++) {
+    const angle = i * Math.PI / 12;
+    const x = 47 * Math.cos(angle), y = 47 * Math.sin(angle);
+    lozenge(g, i % 3 === 0 ? IVORY : GOLD, x, y, i % 3 === 0 ? 4 : 2, 2.2);
   }
-  rect(g, GOLD, -1, -55, 2, 110, 0.67);
-  rect(g, IVORY, -6, -53, 12, 3);
-  rect(g, IVORY, -6, 50, 12, 3);
-  rect(g, IVORY, -5, -1, 10, 2, 0.62);
+  rect(g, GOLD, -1.5, -54, 3, 108, 0.93);
+  rect(g, IVORY, -0.5, -54, 1, 108);
+  for (const side of [-1, 1]) {
+    const y = side * 55;
+    g.beginFill(IVORY).moveTo(-9, y).lineTo(9, y).lineTo(0, y - side * 12).endFill();
+    lozenge(g, IVORY, side * 34, 0, 6, 3);
+  }
+  lozenge(g, IVORY, 0, 0, 10, 5);
+}
+
+/** Gold fittings above the instrument painting, in the same 960 by 540 space. */
+export function drawMount(g) {
+  // A skin stretched over two rows of brass trim.
+  g.lineStyle(1.2, IVORY, 0.76).drawEllipse(84, 370, 70, 28).lineStyle(0);
+  g.lineStyle(1, BRONZE).drawEllipse(89, 372, 60, 24).lineStyle(0);
+  for (let i = -4; i <= 4; i++) {
+    const y = 406 - i * i * 0.34;
+    dot(g, 0x721716, 119 + i * 7.8, y, 2.4);
+    dot(g, GOLD, 119 + i * 7.8, y - 0.9, 1.5);
+  }
+  // The top rail and the two feet carry the same lacquer and binding.
+  rect(g, BRONZE, 179, 348, 92, 8);
+  rect(g, RED, 179, 350, 92, 5);
+  rect(g, GOLD, 177, 348, 96, 1.5);
+  for (const x of [186, 264]) {
+    rect(g, GOLD, x - 5, 351, 10, 2);
+    rect(g, BRONZE, x - 3.5, 356, 1.5, 68);
+    rect(g, GOLD, x - 7, 425, 14, 2);
+    rect(g, BRONZE, x - 9, 427, 18, 2);
+    const tx = x + (x === 186 ? -8 : 8);
+    rect(g, BRONZE, tx - 1, 348, 2, 16);
+    lozenge(g, GOLD, tx, 361, 3.5, 5);
+    g.beginFill(RED).moveTo(tx, 364).lineTo(tx - 4, 384).lineTo(tx + 4, 384).endFill();
+    rect(g, CORAL, tx - 1, 366, 1.5, 16);
+    rect(g, GOLD, tx - 2, 366, 4, 2);
+  }
+  g.lineStyle(1.3, IVORY, 0.81).drawCircle(225, 395, 27).lineStyle(0);
+  g.lineStyle(1, BRONZE, 0.76).drawCircle(225, 395, 22).lineStyle(0);
+  dot(g, BRONZE, 225, 393, 8);
+  dot(g, GOLD, 225, 392, 6);
+  dot(g, IVORY, 224, 390, 2, 0.8);
 }
 
 export function drawStick(g, gong) {
-  rect(g, 0x2b1719, 0, -2, 39, 4);
-  rect(g, 0xbe7343, 0, -2, 39, 1.5);
+  const length = gong ? 47 : 42;
+  rect(g, 0x160d12, -4, -3, length + 5, 7);
+  rect(g, 0xa85125, -3, -2, length + 4, 5);
+  rect(g, 0xffd382, -3, -2, length + 3, 2);
+  rect(g, RED, 0, -2, 12, 5);
+  rect(g, GOLD, 10, -2, 2, 5);
   if (gong) {
-    rect(g, 0x7b3633, 32, -6, 12, 12);
-    rect(g, 0xcb6854, 34, -5, 8, 3);
-  } else rect(g, IVORY, 29, -2, 11, 2.5);
+    dot(g, 0x67151d, length, 0, 7);
+    dot(g, 0xe44e30, length, -1, 5.5);
+    dot(g, IVORY, length, -3, 2);
+  } else rect(g, IVORY, length - 7, -2, 8, 4);
 }
 
+// A square red stamp for drum hits, a ringing bronze disc for gongs.
 export function drawImpact(g, kind, big) {
-  const color = kind === 'drum' ? CORAL : GOLD;
-  const radius = big ? 53 : 40;
-  g.lineStyle(big ? 3.5 : 3, color, 0.93).drawCircle(0, 0, radius).lineStyle(0);
-  g.lineStyle(1.5, IVORY, 0.62).drawCircle(0, 0, radius - 8).lineStyle(0);
-  g.lineStyle(2, color, 0.9);
-  for (let i = 0; i < (big ? 8 : 4); i++) {
-    const angle = (i + 0.5) * (big ? Math.PI / 4 : Math.PI / 2);
-    g.moveTo(Math.cos(angle) * (radius + 5), Math.sin(angle) * (radius + 5))
-      .lineTo(Math.cos(angle) * (radius + 13), Math.sin(angle) * (radius + 13));
+  const drum = kind === 'drum';
+  const color = drum ? CORAL : GOLD;
+  const r = big ? 48 : 39;
+  g.beginRadialGradientFill(0, 0, r, [
+    { offset: 0, color: IVORY, alpha: 0.95 },
+    { offset: 0.42, color, alpha: 0.66 },
+    { offset: 1, color, alpha: 0.03 }
+  ]).drawCircle(0, 0, r).endFill();
+  if (drum) {
+    g.lineStyle(3, CORAL).drawRoundRect(-34, -34, 68, 68, 12).lineStyle(0);
+    g.lineStyle(1.5, IVORY).drawRoundRect(-31, -31, 62, 62, 9).lineStyle(0);
+  } else {
+    g.lineStyle(big ? 4 : 2.5, color).drawCircle(0, 0, r).lineStyle(0);
+    g.lineStyle(1.5, IVORY).drawCircle(0, 0, r - 5).lineStyle(0);
   }
-  g.lineStyle(0);
+}
+
+export function drawFlecks(g, kind, big) {
+  // Fling gold leaf into the wake to the left, never over the notes to come.
+  const n = big ? 17 : 10;
+  for (let i = 0; i < n; i++) {
+    const angle = (0.59 + 0.82 * i / (n - 1)) * Math.PI;
+    const x = Math.cos(angle), y = Math.sin(angle);
+    const radius = 42 + (i * 17 % 23), length = i % 3 ? 5 + i : 22;
+    const color = i % 2 ? IVORY : kind === 'drum' ? CORAL : GOLD;
+    const thickness = i % 3 ? 1.4 : 2.3;
+    const cx = x * radius, cy = y * radius * 0.69;
+    g.beginFill(color).moveTo(cx - y * thickness, cy + x * thickness)
+      .lineTo(cx + x * length, cy + y * length * 0.69)
+      .lineTo(cx + y * thickness, cy - x * thickness).endFill();
+    if (i % 3 === 0) lozenge(g, GOLD, cx * 1.42, cy * 1.42, 2.7, 2);
+  }
+}
+
+// The hit and the bloom share the same point on the painted instrument face.
+export function drawResonance(g, gong) {
+  const ry = gong ? 27 : 11;
+  g.beginRadialGradientFill(0, 0, 34, [
+    { offset: 0, color: IVORY, alpha: 0.94 },
+    { offset: 0.4, color: GOLD, alpha: 0.58 },
+    { offset: 1, color: gong ? GOLD : CORAL, alpha: 0 }
+  ], ry).drawEllipse(-34, -ry, 68, ry * 2).endFill();
+  g.lineStyle(1.6, IVORY, 0.9).drawEllipse(-30, -ry, 60, ry * 2).lineStyle(0);
 }

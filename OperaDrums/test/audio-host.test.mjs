@@ -43,3 +43,33 @@ test('without output timestamps the audio latency fallback still handles delayed
   const context = { baseLatency: 0.03 };
   assert.ok(Math.abs(heardPosition(context, 2, 980, null, 1000) - 1.95) < 1e-8);
 });
+
+test('an output device restart cannot send the next score back by an entire song', () => {
+  const context = { currentTime: 109.4, outputLatency: 0.04 };
+  for (const stamp of [
+    { contextTime: 0, performanceTime: 127000 },
+    { contextTime: 109.36, performanceTime: 236400 },
+    { contextTime: NaN, performanceTime: 127000 }
+  ]) {
+    context.getOutputTimestamp = () => stamp;
+    assert.ok(Math.abs(heardPosition(context, 0.10, 126980, null, 127000) - 0.04) < 1e-8);
+  }
+  context.getOutputTimestamp = () => ({ contextTime: 109.37, performanceTime: 127000 });
+  assert.ok(Math.abs(heardPosition(context, 0.10, 126980, null, 127000) - 0.05) < 1e-8);
+});
+
+test('a new song follows its voice when both phone latency readings count down together', () => {
+  const clock = {};
+  const sample = (position, lag, reported = lag) => {
+    const currentTime = 30.27 + position, now = 40193 + position * 1000;
+    const context = { currentTime, outputLatency: reported, baseLatency: 0.003,
+      getOutputTimestamp: () => ({ contextTime: currentTime - lag, performanceTime: now }) };
+    return heardPosition(context, position, now, null, now, clock);
+  };
+  sample(0, 0.024);
+  for (const [t, delay] of [[0.01, 18.544], [3, 15.52], [18.1, 0.444], [18.4, 0.144]]) {
+    assert.ok(Math.abs(sample(t, delay) - (t - 0.024)) < 1e-8);
+  }
+  assert.ok(Math.abs(sample(18.55, 0.012) - 18.538) < 1e-8);
+  assert.ok(Math.abs(sample(19, 0.13) - 18.87) < 1e-8);
+});

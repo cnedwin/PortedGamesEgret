@@ -141,3 +141,19 @@ test('a steady player clears every chart; random striking clears none', () => {
       assert.ok(!playOut(chart, { mash: 12, seed: 4 }).cleared, `${song.id} ${difficulty} mashed fast`);
     }
 });
+
+test('a delayed timestamp cannot pair a gong with a later strike', () => {
+  const run = createRun(chartOf([{ t: 1, kind: 'gong', big: true }]));
+  strike(run, 'gong', 1, 'd');
+  assert.equal(strike(run, 'gong', 0.99, 'k').type, 'empty');
+  assert.equal(run.doubles, 0);
+});
+
+test('the two gong pads use input timestamps even when the audio estimate slips', () => {
+  for (const [side, ms, expected] of [['k', 0, 1], ['k', 50, 1], ['k', 51, 0], ['k', -1, 0], ['d', 0, 0]]) {
+    const run = createRun(chartOf([{ t: 1, kind: 'gong', big: true }]));
+    strike(run, 'gong', 1, 'd', 12000);
+    strike(run, 'gong', 0.998, side, 12000 + ms);
+    assert.equal(run.doubles, expected, side + ' at ' + ms + ' ms');
+  }
+});
