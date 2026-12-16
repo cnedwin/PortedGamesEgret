@@ -1,10 +1,10 @@
 dummy.png
-size: 561,162
+size: 561,198
 filter: Linear,Linear
 repeat: none
 pma: false
 post
-bounds: 2,2,24,156
+bounds: 2,2,24,192
 body
 bounds: 28,2,96,135
 head

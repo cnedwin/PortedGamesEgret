@@ -1,5 +1,5 @@
 erlang.png
-size: 978,576
+size: 996,582
 filter: Linear,Linear
 repeat: none
 pma: false
@@ -25,15 +25,17 @@ armF1
 bounds: 662,2,51,87
 armB1
 bounds: 715,2,51,84
+waist
+bounds: 768,2,69,78
 armB2
-bounds: 768,2,48,78
+bounds: 839,2,48,78
 armF2
-bounds: 818,2,60,66
+bounds: 889,2,60,66
 plume1
-bounds: 880,2,42,63
+bounds: 951,2,42,63
 plume2
-bounds: 924,2,51,48
+bounds: 2,532,51,48
 footB
-bounds: 2,532,72,42
+bounds: 55,532,72,42
 footF
-bounds: 76,532,72,42
+bounds: 129,532,72,42

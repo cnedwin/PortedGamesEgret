@@ -1,5 +1,5 @@
 fanner.png
-size: 1002,336
+size: 999,336
 filter: Linear,Linear
 repeat: none
 pma: false
@@ -23,15 +23,17 @@ armF1
 bounds: 612,2,51,87
 armB1
 bounds: 665,2,51,84
+waist
+bounds: 718,2,69,78
 armB2
-bounds: 718,2,48,78
+bounds: 789,2,48,78
 armF2
-bounds: 768,2,60,66
+bounds: 839,2,60,66
 plume1
-bounds: 830,2,42,63
+bounds: 901,2,42,63
 plume2
-bounds: 874,2,51,48
+bounds: 945,2,51,48
 footB
-bounds: 927,2,72,42
-footF
 bounds: 2,292,72,42
+footF
+bounds: 76,292,72,42

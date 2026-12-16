@@ -19,25 +19,29 @@ legB1
 bounds: 638,2,48,84
 legF1
 bounds: 688,2,48,84
-ring
-bounds: 738,2,72,81
 skirt
-bounds: 812,2,93,78
+bounds: 738,2,93,78
 legB2
-bounds: 907,2,45,78
+bounds: 833,2,45,78
 legF2
-bounds: 954,2,45,78
+bounds: 880,2,45,78
+ring
+bounds: 927,2,72,72
 armF1
 bounds: 2,484,45,72
 armB1
 bounds: 49,484,48,69
+waist
+bounds: 99,484,63,66
 armB2
-bounds: 99,484,36,63
+bounds: 164,484,36,63
 armF2
-bounds: 137,484,60,60
+bounds: 202,484,60,60
 sash1
-bounds: 199,484,69,51
+bounds: 264,484,69,51
 sash2
-bounds: 270,484,69,48
+bounds: 335,484,69,48
 sash3
-bounds: 341,484,60,48
+bounds: 406,484,60,48
+handB
+bounds: 468,484,30,33

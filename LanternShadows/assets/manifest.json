@@ -10,31 +10,29 @@
   "entries": [
     {
       "id": "e_alchemist",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_alchemist",
         "path": "sources/alchemist.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "d9050013c6fb78ea7677f8d5f873d278886112cd0906450f0bb72494c68af0b1",
-        "byteLength": 16364
+        "sha256": "ef889ad50fa2074d4997712fccf2c418dbb3689f2c925f1d7a93c0f77b7946d4",
+        "byteLength": 18875
       },
       "artifact": {
         "id": "f_asset_alchemist",
         "path": "files/alchemist.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "d9050013c6fb78ea7677f8d5f873d278886112cd0906450f0bb72494c68af0b1",
-        "byteLength": 16364
+        "sha256": "ef889ad50fa2074d4997712fccf2c418dbb3689f2c925f1d7a93c0f77b7946d4",
+        "byteLength": 18875
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_alchemist_atlas"
@@ -44,39 +42,38 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "793b628e3c54abf9e80a26c42e4dbb27114b5a1a0e97707353f6c68fb7041ec1",
-      "runtimeIdentity": "12587cfc0a37815aa40554ba3f597c74b8451846799db5df6a3b18eb22db5085"
+      "buildKey": "7c11d186bdb4bd207dd6c0932cd02b28a4ab66ed353f357c90bb576e48f31736",
+      "runtimeIdentity": "27210e62d2082500e50eb83a6599a092e919dfbe8f2f7fd0d925ecdd28fcb6e2"
     },
     {
       "id": "e_alchemist_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_alchemist_atlas",
         "path": "sources/alchemist.atlas",
         "role": "source",
         "mediaType": "text/plain",
-        "sha256": "619eed32708d4e403ca075a1652c844196f44cc25455c2cb9c488f371dfb7b39",
-        "byteLength": 497
+        "sha256": "57aec8a3e0e8a0092033b837a71e657d1f6285f9a5a6a521b9f6df5c0706e5f0",
+        "byteLength": 523
       },
       "artifact": {
         "id": "f_asset_alchemist_atlas",
         "path": "files/alchemist.atlas",
         "role": "asset",
         "mediaType": "text/plain",
-        "sha256": "619eed32708d4e403ca075a1652c844196f44cc25455c2cb9c488f371dfb7b39",
-        "byteLength": 497
+        "sha256": "57aec8a3e0e8a0092033b837a71e657d1f6285f9a5a6a521b9f6df5c0706e5f0",
+        "byteLength": 523
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "alchemist.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_alchemist_page"
@@ -86,8 +83,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "02c62d1e57a2e7ecf3a0bc061e0b63c1a227162914b34e5376fda4713251f2a8",
-      "runtimeIdentity": "d5dfba38a4150a5b9c7f2ce689a1b3e05c73e8dbd19eb7aebcffd4ad55a83114"
+      "buildKey": "0737d274587f39bd02ad8fd6ad7499366748ff07687b21fbde70a352f18d76de",
+      "runtimeIdentity": "14ea23d9ea48f24e166ca2db77c1a62a65ea83945676c5bbdbd0538570638804"
     },
     {
       "id": "e_alchemist_page",
@@ -97,16 +94,16 @@
         "path": "sources/alchemist.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "a79e855d0b507e830ff6a25319bd9c735d1e256d91c1cd07ce5841c88d3c6907",
-        "byteLength": 70513
+        "sha256": "04a6c02a483c08d686d478ba02a96fce379d411a57c9bc825714ca32c80b268b",
+        "byteLength": 67493
       },
       "artifact": {
         "id": "f_asset_alchemist_page",
         "path": "files/alchemist.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "a79e855d0b507e830ff6a25319bd9c735d1e256d91c1cd07ce5841c88d3c6907",
-        "byteLength": 70513
+        "sha256": "04a6c02a483c08d686d478ba02a96fce379d411a57c9bc825714ca32c80b268b",
+        "byteLength": 67493
       },
       "importer": {
         "id": "egret.png",
@@ -121,36 +118,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "49ce9092de295efc92c14d6990688afb24ab5f81f11b9b79acd30211f1f9ce64",
-      "runtimeIdentity": "d1fa990985d019868e773ddbcec7db484f5e51d8d80db270eba87d1404fdba35"
+      "buildKey": "31c4f2e8e50597da32f591f61a9a3e4999df6c9b17ce64002e02fa951fea5e46",
+      "runtimeIdentity": "000d6a6f899cca774319c9b0e60aab7e2eef49d5abe5b6812ca2169d6705b6f8"
     },
     {
       "id": "e_archer",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_archer",
         "path": "sources/archer.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "6184b5223b470c507d3b73d2dcac7c2065cb376520a8b7b6f06c8db1de2fcc85",
-        "byteLength": 15722
+        "sha256": "011351f94f5ea34795c5840b020cf92232a9b5e884aa3a8b7967bf1a9ecd08e1",
+        "byteLength": 18218
       },
       "artifact": {
         "id": "f_asset_archer",
         "path": "files/archer.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "6184b5223b470c507d3b73d2dcac7c2065cb376520a8b7b6f06c8db1de2fcc85",
-        "byteLength": 15722
+        "sha256": "011351f94f5ea34795c5840b020cf92232a9b5e884aa3a8b7967bf1a9ecd08e1",
+        "byteLength": 18218
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_archer_atlas"
@@ -160,39 +155,38 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "530e7c33c9e9cdc0acf9287ae97a652ec92d561183f4f0d2e73a5ee400417b6f",
-      "runtimeIdentity": "9fea4c2fcabd59361e99a17dbc16ea4fe229dd1422b81ac8b5f4d728c8832dbe"
+      "buildKey": "479be085c1ec7fedbb25f57f45c2e7e9627dc78e41cb3e2b22ee69c4e7fb6155",
+      "runtimeIdentity": "6115926e57a97f4a811085ecf403399dc9eb8f04f96d948704d5993e9ff5cd6c"
     },
     {
       "id": "e_archer_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_archer_atlas",
         "path": "sources/archer.atlas",
         "role": "source",
         "mediaType": "text/plain",
-        "sha256": "11202e0decf83b848a3125713fcbf696e756e22b98ca6f930ac807174552f11f",
-        "byteLength": 494
+        "sha256": "5e3dcf336ab2aa68ccc047eea83da148691f2a030ad0961fd27f454ffd7f84c9",
+        "byteLength": 519
       },
       "artifact": {
         "id": "f_asset_archer_atlas",
         "path": "files/archer.atlas",
         "role": "asset",
         "mediaType": "text/plain",
-        "sha256": "11202e0decf83b848a3125713fcbf696e756e22b98ca6f930ac807174552f11f",
-        "byteLength": 494
+        "sha256": "5e3dcf336ab2aa68ccc047eea83da148691f2a030ad0961fd27f454ffd7f84c9",
+        "byteLength": 519
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "archer.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_archer_page"
@@ -202,8 +196,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "d69e3083d27cc948c79320f102d99f0125d2f8aebe9fc94a9a0801f807fa2817",
-      "runtimeIdentity": "89ba9f297f0ea443678202797775c6d52dae03870c32cbe1a9da78298176afe8"
+      "buildKey": "fb7696644f5c6ed1788d4f0f6f6a05d530823d83f2c604cfb40e14d75bf41da6",
+      "runtimeIdentity": "f588abbd5733b056e2c2ea85942b2bd333d2e8885d56844cd65c94c4cad85b3b"
     },
     {
       "id": "e_archer_page",
@@ -213,16 +207,16 @@
         "path": "sources/archer.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "35bf8cfbd5cb508fe0239ae550e2826c38044cddaa3903839777cf5192077eab",
-        "byteLength": 77878
+        "sha256": "14b35ddd13d0881f05aae4c2df416af49e078e2111aabc707e9d58c841421173",
+        "byteLength": 72918
       },
       "artifact": {
         "id": "f_asset_archer_page",
         "path": "files/archer.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "35bf8cfbd5cb508fe0239ae550e2826c38044cddaa3903839777cf5192077eab",
-        "byteLength": 77878
+        "sha256": "14b35ddd13d0881f05aae4c2df416af49e078e2111aabc707e9d58c841421173",
+        "byteLength": 72918
       },
       "importer": {
         "id": "egret.png",
@@ -237,36 +231,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "995158219424cb90ec03bd9d7f304a69eed4c9939ee46292eb092b7ee7eac745",
-      "runtimeIdentity": "b729d610081543d562833ca89ac84e42a95d4675f1a8cad3f6c2b1c6a060de98"
+      "buildKey": "3139f1ea27790193a20f45e482ab5b2f95ebceea2006e9206540c7e9880c059a",
+      "runtimeIdentity": "e276a1c6f8e37271a58c2e339a1d74f9e650790d0c6cc8a1a5333c08def2b087"
     },
     {
       "id": "e_crane",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_crane",
         "path": "sources/crane.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "12e9ff5c14088945520d03de9b03a7faa136df3b6daf656350619f43575087c8",
-        "byteLength": 9307
+        "sha256": "25c6e32521a96b45f0ab8a5417b4a2c3a2c98d50b8d1e95e77df5387784e71eb",
+        "byteLength": 10238
       },
       "artifact": {
         "id": "f_asset_crane",
         "path": "files/crane.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "12e9ff5c14088945520d03de9b03a7faa136df3b6daf656350619f43575087c8",
-        "byteLength": 9307
+        "sha256": "25c6e32521a96b45f0ab8a5417b4a2c3a2c98d50b8d1e95e77df5387784e71eb",
+        "byteLength": 10238
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_crane_atlas"
@@ -276,12 +268,12 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "a16c0d79e1f9bca3a63410dc13fc4e145d51810d80c242418a0c2cbbf7b084c7",
-      "runtimeIdentity": "d98e597652f5d133615b1c7fd25adbd63a34cd51b29811bc917e786d5075cc2a"
+      "buildKey": "9821e1b4ee3e989bb683f3903ea2204ada435dbb2440a013d39a279e2c2b3124",
+      "runtimeIdentity": "355ad5a9ac84980b85c1dde1ae0585d6f00ac04d94fe284185b303533d99d537"
     },
     {
       "id": "e_crane_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_crane_atlas",
         "path": "sources/crane.atlas",
@@ -299,16 +291,15 @@
         "byteLength": 329
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "crane.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_crane_page"
@@ -318,8 +309,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "5308396c7bdba5413a5944d8f2262fce3f2fe40512a38d3440bb06718ddc07bd",
-      "runtimeIdentity": "f60a8720fcc79bc186ef4cfe225b1a2669efd77e9981795b4d96896b6a634ce8"
+      "buildKey": "cf3fb600e8884bb1892e5a6dc644d74ebe264f66f1430719f644de7608a38b37",
+      "runtimeIdentity": "7bb58c98f7245c449a1960d8ccfb53929a954a4f2eb36d753d0a7faca05e1013"
     },
     {
       "id": "e_crane_page",
@@ -329,16 +320,16 @@
         "path": "sources/crane.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "98e9d631c39982842e1e69909d6a5b836fe60b32bdc9e1298909eb3bf5836573",
-        "byteLength": 48395
+        "sha256": "a5b4dcbdf668cea004e81e62f2f0e134478db9d34199c1e53c9a71c1eb80e7e9",
+        "byteLength": 43472
       },
       "artifact": {
         "id": "f_asset_crane_page",
         "path": "files/crane.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "98e9d631c39982842e1e69909d6a5b836fe60b32bdc9e1298909eb3bf5836573",
-        "byteLength": 48395
+        "sha256": "a5b4dcbdf668cea004e81e62f2f0e134478db9d34199c1e53c9a71c1eb80e7e9",
+        "byteLength": 43472
       },
       "importer": {
         "id": "egret.png",
@@ -353,36 +344,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "bd0f4f39142f65424230498578f01bfd157336dca1888bedd662f8933f032c79",
-      "runtimeIdentity": "c9a75ec07191a9799bfb58db9a8c49d757b6162488fa546ba55a671e7baf0c4e"
+      "buildKey": "78fe3f9306354e35078e95a713ce08ef6a424e5e905045f75e6a9eeb22220e71",
+      "runtimeIdentity": "53f7ea14f637c25d8dd22523af71a56b94f5037813fecc6743fcf93c08e61ada"
     },
     {
       "id": "e_dummy",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_dummy",
         "path": "sources/dummy.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "24b1fa0c4ad29e3ff62d12f183c7448772d43a7b18505d22eeec91026ee7e2c5",
-        "byteLength": 10460
+        "sha256": "cf4869c7076d93eb6aafa9833a6ae1d090af8d14653a5d4f634bfc5bf8a4a714",
+        "byteLength": 10469
       },
       "artifact": {
         "id": "f_asset_dummy",
         "path": "files/dummy.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "24b1fa0c4ad29e3ff62d12f183c7448772d43a7b18505d22eeec91026ee7e2c5",
-        "byteLength": 10460
+        "sha256": "cf4869c7076d93eb6aafa9833a6ae1d090af8d14653a5d4f634bfc5bf8a4a714",
+        "byteLength": 10469
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_dummy_atlas"
@@ -392,18 +381,18 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "2a1918d035022a404ce409d3cf4e9880701b08e235c4d1f311383a49b6356f57",
-      "runtimeIdentity": "5d3675117afd135d252acfd0f6bf6326294af8520e696cf3fdce581d0994449b"
+      "buildKey": "8a4c2a95dfdc870f92c216e7506b5d186605a7fdbce321d96d2283386aa90902",
+      "runtimeIdentity": "918429c6c148d0d95aef8884ab19938bd82ba665f342510235dc8b0ef205a33d"
     },
     {
       "id": "e_dummy_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_dummy_atlas",
         "path": "sources/dummy.atlas",
         "role": "source",
         "mediaType": "text/plain",
-        "sha256": "1e21bc20feffed8bbce4bfb3ad74642bad23d98be0e256b185cca9a295255950",
+        "sha256": "0bc46c2c2847bc8d200c1d7b3d05a1d58be1911bf5ee317d29e354a0c0569d0e",
         "byteLength": 274
       },
       "artifact": {
@@ -411,20 +400,19 @@
         "path": "files/dummy.atlas",
         "role": "asset",
         "mediaType": "text/plain",
-        "sha256": "1e21bc20feffed8bbce4bfb3ad74642bad23d98be0e256b185cca9a295255950",
+        "sha256": "0bc46c2c2847bc8d200c1d7b3d05a1d58be1911bf5ee317d29e354a0c0569d0e",
         "byteLength": 274
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "dummy.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_dummy_page"
@@ -434,8 +422,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "80def5b26e5abd085e5feadbcfbe96d263d094b09b415780fa67a0464b591613",
-      "runtimeIdentity": "9414ca3f5496ae4e0faf6979848be185ff87575abf7c7cca1b67f2b1cad265b2"
+      "buildKey": "5f0af77a8353583d926e3bc95da7ca1c42039ec00bb94a0a4f4fba9ef5f4e6c9",
+      "runtimeIdentity": "98f62f2512265ad212dbc17cb5563ff78263839408d557def3c3bbec431cc5ca"
     },
     {
       "id": "e_dummy_page",
@@ -445,16 +433,16 @@
         "path": "sources/dummy.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "444f9ea7c20ac616b6e95f9d047589d0e0a799c42941f55b87601d53b262a455",
-        "byteLength": 36531
+        "sha256": "c2cec34aac75b26b3d894b61f9fe51c85e59e9833f7a9eac243d3d97315a6c75",
+        "byteLength": 31839
       },
       "artifact": {
         "id": "f_asset_dummy_page",
         "path": "files/dummy.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "444f9ea7c20ac616b6e95f9d047589d0e0a799c42941f55b87601d53b262a455",
-        "byteLength": 36531
+        "sha256": "c2cec34aac75b26b3d894b61f9fe51c85e59e9833f7a9eac243d3d97315a6c75",
+        "byteLength": 31839
       },
       "importer": {
         "id": "egret.png",
@@ -469,36 +457,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "83acd03122fa7b98ba89be3a5e4884898790a1e68d5e8ebadf852d130c428309",
-      "runtimeIdentity": "ee5a3bcf972518c5ef7599690ab82d38a39d9ff22f98bbac0c7e7cfbd5c60cac"
+      "buildKey": "11571c0040cad1c0f5c52468c222f73634907d27b50d285e0c89f862a4203dce",
+      "runtimeIdentity": "5df23ab12f5981ff9289e3184aafbb43fe196eaa5517638491824d5148abf64e"
     },
     {
       "id": "e_erlang",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_erlang",
         "path": "sources/erlang.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "9f20f1a836dae6b53660e5477769339cb92a64ebe402c3f0aa2616ca583a7ab6",
-        "byteLength": 28657
+        "sha256": "eed090c731b04f7bcdf092cd19f47fa2a83a426560335a75d46d6106acd9627c",
+        "byteLength": 37530
       },
       "artifact": {
         "id": "f_asset_erlang",
         "path": "files/erlang.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "9f20f1a836dae6b53660e5477769339cb92a64ebe402c3f0aa2616ca583a7ab6",
-        "byteLength": 28657
+        "sha256": "eed090c731b04f7bcdf092cd19f47fa2a83a426560335a75d46d6106acd9627c",
+        "byteLength": 37530
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_erlang_atlas"
@@ -508,39 +494,38 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "5b3617a4a1300de2a206c7c36fa6adc3bcbeff818dc47ee7fe1f7b4fb1b59ff9",
-      "runtimeIdentity": "c1bdb8a623f89f2c6685dfe16d10767f4a11a40580fe9973a6620d061d9d8705"
+      "buildKey": "136fcd02ac88bf45d76246a3740af4be444feec37bb45bd98ac9928bbce28c4b",
+      "runtimeIdentity": "d60b4b0b34448a26f0b7fe75247e361c915390c390c1e55bf6d5f21ff46dc3ec"
     },
     {
       "id": "e_erlang_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_erlang_atlas",
         "path": "sources/erlang.atlas",
         "role": "source",
         "mediaType": "text/plain",
-        "sha256": "5de47cf4a5a6d31f6813ad600aeb6437eafc4e87c3d5b9492e4196bde0c074e3",
-        "byteLength": 521
+        "sha256": "cb352f2f336158b33d684a1565861b34df0dfb7d3c6bc3befa084f4c350bdd15",
+        "byteLength": 549
       },
       "artifact": {
         "id": "f_asset_erlang_atlas",
         "path": "files/erlang.atlas",
         "role": "asset",
         "mediaType": "text/plain",
-        "sha256": "5de47cf4a5a6d31f6813ad600aeb6437eafc4e87c3d5b9492e4196bde0c074e3",
-        "byteLength": 521
+        "sha256": "cb352f2f336158b33d684a1565861b34df0dfb7d3c6bc3befa084f4c350bdd15",
+        "byteLength": 549
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "erlang.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_erlang_page"
@@ -550,8 +535,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "5fb08370239ba815f8b661c70c71c01a6c6d23a726bc02e6ee29c2af4900068d",
-      "runtimeIdentity": "24e64fccf3bad5e659d44bfc2c40273980f1da33aa9842baac041aa889ec57ba"
+      "buildKey": "bb60c11c2f16a9164df0ff0d4a28e5b221194b102da63149a03d9c712d2101bb",
+      "runtimeIdentity": "3c3bc26e0a03863d5543e8e870c748bdb01e12ce0fee376606ebffc2b4b24431"
     },
     {
       "id": "e_erlang_page",
@@ -561,16 +546,16 @@
         "path": "sources/erlang.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "e036f7aa1413be7cd20f993ce5df2f9b785b3165c23b45cd9a459d55b0392c05",
-        "byteLength": 102870
+        "sha256": "f22fc4d1ff9796927b47e3634dcbf1724dbed2cdb450d4c942254c2c44aa8a3d",
+        "byteLength": 88159
       },
       "artifact": {
         "id": "f_asset_erlang_page",
         "path": "files/erlang.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "e036f7aa1413be7cd20f993ce5df2f9b785b3165c23b45cd9a459d55b0392c05",
-        "byteLength": 102870
+        "sha256": "f22fc4d1ff9796927b47e3634dcbf1724dbed2cdb450d4c942254c2c44aa8a3d",
+        "byteLength": 88159
       },
       "importer": {
         "id": "egret.png",
@@ -585,36 +570,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "0a75a3892ee1eb9d1826c9d9c30950576ec07e1f2102b4370e2774c59867b670",
-      "runtimeIdentity": "c67996a3a64d330516942d396ebe03e8aac561cb2ab2f6a5f929bc95dcfc459a"
+      "buildKey": "b88c533860bde692d88d42ce74ef4663603618f6b2211ca8af1dbfe67e3ed81b",
+      "runtimeIdentity": "d21a02a9fabf41558ad7232b189e310f4ca7a51eb4bea5e7c5fd22f96939701c"
     },
     {
       "id": "e_fanner",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_fanner",
         "path": "sources/fanner.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "07b148c690f7636fb5f377506d28efa691aa3db36070d3603068fea22b5eef20",
-        "byteLength": 16362
+        "sha256": "573ee1ab3e17e63924855e7358faa787ca7dd9194c7813b80ac43aebf06a213e",
+        "byteLength": 18727
       },
       "artifact": {
         "id": "f_asset_fanner",
         "path": "files/fanner.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "07b148c690f7636fb5f377506d28efa691aa3db36070d3603068fea22b5eef20",
-        "byteLength": 16362
+        "sha256": "573ee1ab3e17e63924855e7358faa787ca7dd9194c7813b80ac43aebf06a213e",
+        "byteLength": 18727
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_fanner_atlas"
@@ -624,39 +607,38 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "1de1eb1cabb21b6d840ef5cf71f5948b5428cb8d5188bff368b46d51867d9a5f",
-      "runtimeIdentity": "94b9f550e234517eeecb4b9d706573ca3c65ac5cbbb61491e346e29428741a4d"
+      "buildKey": "10a36030b3f4e0bf7fc68852a686deeb2f777f75af6792787a3109ba8e73eaa1",
+      "runtimeIdentity": "327fdacf2a60482cd442e736bf23f37c3f1c5e180e32117b132d9c98a18332e8"
     },
     {
       "id": "e_fanner_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_fanner_atlas",
         "path": "sources/fanner.atlas",
         "role": "source",
         "mediaType": "text/plain",
-        "sha256": "436fd6d5f6dadd6d5c33942663a379f2b4bfa3f88381754725fd270c740cefc0",
-        "byteLength": 496
+        "sha256": "901c5dc77dbd70095eccda57be48d847fa6ff7f5d1cb0e2a3dd19b41e5c3a276",
+        "byteLength": 522
       },
       "artifact": {
         "id": "f_asset_fanner_atlas",
         "path": "files/fanner.atlas",
         "role": "asset",
         "mediaType": "text/plain",
-        "sha256": "436fd6d5f6dadd6d5c33942663a379f2b4bfa3f88381754725fd270c740cefc0",
-        "byteLength": 496
+        "sha256": "901c5dc77dbd70095eccda57be48d847fa6ff7f5d1cb0e2a3dd19b41e5c3a276",
+        "byteLength": 522
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "fanner.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_fanner_page"
@@ -666,8 +648,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "20a97046fbed0a449294bc1bb4c216db2e29121f8aae87380ca6f36d15dba29b",
-      "runtimeIdentity": "a09351975ff13b99e45c816c3daf87434feea4d52582df86601f05fd306536ce"
+      "buildKey": "2d87f277e42cad7b08d0e25a3192e46c03597775c6437a6f4b799b73652dd159",
+      "runtimeIdentity": "521eb514006b781c32f6db4f342036a7e31e94484204eacbdce079e980b428f5"
     },
     {
       "id": "e_fanner_page",
@@ -677,16 +659,16 @@
         "path": "sources/fanner.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "3436d7d3d19c6c9e41c599bb99a0844073020ff415f85813346b81c3748d73a9",
-        "byteLength": 93525
+        "sha256": "9ab4ebbfa5cbdc0639b2a76f6ee86f596527a3ca2bbf47c4c3a520ee8a743c0a",
+        "byteLength": 80908
       },
       "artifact": {
         "id": "f_asset_fanner_page",
         "path": "files/fanner.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "3436d7d3d19c6c9e41c599bb99a0844073020ff415f85813346b81c3748d73a9",
-        "byteLength": 93525
+        "sha256": "9ab4ebbfa5cbdc0639b2a76f6ee86f596527a3ca2bbf47c4c3a520ee8a743c0a",
+        "byteLength": 80908
       },
       "importer": {
         "id": "egret.png",
@@ -701,36 +683,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "26c8d6cd0f2ab04b65714022aa240d6f48b94c5faa7ffc2115494f2a2bbd61d9",
-      "runtimeIdentity": "6e6f5802718a99d41ca426cf184884d62a0fdbd1933f3659d29e1bff26336904"
+      "buildKey": "372c056b123aab29668ada2050dfcca05321f465f1e526916c26981028419130",
+      "runtimeIdentity": "6f9d2312438a8bc07e97b88a920f50c6c89bbc52d56144d91a4ea884b9a15e46"
     },
     {
       "id": "e_guard",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_guard",
         "path": "sources/guard.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "f8fda0154c9a6a11513764f4bfb2b9d2360dc6f99289f7bae141f1094961c165",
-        "byteLength": 23002
+        "sha256": "bd81290cbbf8196f529227d9e70b414b50de5472e6cc649c15e3db41f12958d8",
+        "byteLength": 29827
       },
       "artifact": {
         "id": "f_asset_guard",
         "path": "files/guard.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "f8fda0154c9a6a11513764f4bfb2b9d2360dc6f99289f7bae141f1094961c165",
-        "byteLength": 23002
+        "sha256": "bd81290cbbf8196f529227d9e70b414b50de5472e6cc649c15e3db41f12958d8",
+        "byteLength": 29827
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_guard_atlas"
@@ -740,39 +720,38 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "15544adab9315deaba70f1eaf21af2f8f4aaa6fab317176dd52e792e982b9f2c",
-      "runtimeIdentity": "b439ebb5a515d0a853bb074840d937ae65855ec14f781130ec7419f9522f8d90"
+      "buildKey": "fc09775f7822e70ca9317f419357fddb29362f5be85dc6ce237a894a6636da2d",
+      "runtimeIdentity": "4ddc2f1fc8c961b41c7d98b6f7cac6f55a20c6f99470aa6d8681fa9ff9d723af"
     },
     {
       "id": "e_guard_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_guard_atlas",
         "path": "sources/guard.atlas",
         "role": "source",
         "mediaType": "text/plain",
-        "sha256": "caa69ca0bd6f8a802fd579d9d581cd6c1d975d124210abe993a86dc923aed928",
-        "byteLength": 521
+        "sha256": "a909da1e1246b0834bd9875b8780d2fc4cc7a762cb241ce04ecdf05123d890ec",
+        "byteLength": 548
       },
       "artifact": {
         "id": "f_asset_guard_atlas",
         "path": "files/guard.atlas",
         "role": "asset",
         "mediaType": "text/plain",
-        "sha256": "caa69ca0bd6f8a802fd579d9d581cd6c1d975d124210abe993a86dc923aed928",
-        "byteLength": 521
+        "sha256": "a909da1e1246b0834bd9875b8780d2fc4cc7a762cb241ce04ecdf05123d890ec",
+        "byteLength": 548
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "guard.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_guard_page"
@@ -782,8 +761,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "1578d43a5a1cf79dbc7c30ff286d866a103f3770882af1048c5314cc75f62ad3",
-      "runtimeIdentity": "8dfb9fb7ab1a731bcd36efca985f0971d84910a67e146da930eae4d1dae3ec54"
+      "buildKey": "7e6f01a87c4baf3437981a01d0bb4f098a42f41413668a805fa9e60182cf9024",
+      "runtimeIdentity": "57be3f1ff172007a35ca150368e3cbc85818c585af8d79d5a45f6144b588f585"
     },
     {
       "id": "e_guard_page",
@@ -793,16 +772,16 @@
         "path": "sources/guard.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "65f667db4a25e085c1181d65d7abd7f06f4d383ba840035f9cfcaf2e6dd491bf",
-        "byteLength": 87530
+        "sha256": "ed881e3bb141fe3b81c183e27e0b35826044a8d567c477c458d8c5253104b6f6",
+        "byteLength": 78181
       },
       "artifact": {
         "id": "f_asset_guard_page",
         "path": "files/guard.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "65f667db4a25e085c1181d65d7abd7f06f4d383ba840035f9cfcaf2e6dd491bf",
-        "byteLength": 87530
+        "sha256": "ed881e3bb141fe3b81c183e27e0b35826044a8d567c477c458d8c5253104b6f6",
+        "byteLength": 78181
       },
       "importer": {
         "id": "egret.png",
@@ -817,36 +796,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "272b67c12936ca0899aa204b8898249a8d3d4c793b6dcfb3e37ceabc469dfe0b",
-      "runtimeIdentity": "e63935f59ff8f0fed65029ee16bf70d61252c2fa59860a874b2b89a885b79ebe"
+      "buildKey": "6e386d8a1f211abc77f9a47094893998b4c5ad1f99a627c7f0800a29c6bf42bc",
+      "runtimeIdentity": "287b5efa63c286f45e79ee99821bf215aaa8f80f46e65ff50f6ba827216c6e46"
     },
     {
       "id": "e_hawk",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_hawk",
         "path": "sources/hawk.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "6918a8dae007684992153571fa87754ed7443ed0adbb3ed60375438d6315d160",
-        "byteLength": 9276
+        "sha256": "dad397de34c3dc318bc997688f3d1ee3d562de4a4c25afa5d00c726cb597b98f",
+        "byteLength": 10207
       },
       "artifact": {
         "id": "f_asset_hawk",
         "path": "files/hawk.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "6918a8dae007684992153571fa87754ed7443ed0adbb3ed60375438d6315d160",
-        "byteLength": 9276
+        "sha256": "dad397de34c3dc318bc997688f3d1ee3d562de4a4c25afa5d00c726cb597b98f",
+        "byteLength": 10207
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_hawk_atlas"
@@ -856,12 +833,12 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "47882d16125a53591265e3f65b92eb98bad3c75fa26760c4680041ee7515b742",
-      "runtimeIdentity": "17ef91738a2fbc7d32980744c279eeb16d0fba636bf59e66c21cfde9c48253f3"
+      "buildKey": "e52a5f6a3a4e3829366bfd614e6aee40ebc382222a6dcfc52965f3d49ead653d",
+      "runtimeIdentity": "cb6345965c533dbf065f596566b09b6041d50a212f14bbddbdde90284ec8eeee"
     },
     {
       "id": "e_hawk_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_hawk_atlas",
         "path": "sources/hawk.atlas",
@@ -879,16 +856,15 @@
         "byteLength": 332
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "hawk.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_hawk_page"
@@ -898,8 +874,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "ce95b872596953f9371608c23f3397ed196f47b998a11d8163114800248930de",
-      "runtimeIdentity": "028b3febcdbf392458d8dae2123e48efd0a05441aad3e366a27e6e4fba2df5ed"
+      "buildKey": "70860679115a376b915eda33f8d668007b95e3b7bb0d439b3c27c1884c5b13fb",
+      "runtimeIdentity": "d223b5b94220265333896d7afe484f46fae9425c23824c111330875075ed8b68"
     },
     {
       "id": "e_hawk_page",
@@ -909,16 +885,16 @@
         "path": "sources/hawk.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "a847659944cf614989e4d45abfe5e809fd737e07ea18a486e0b28ed390bf02e2",
-        "byteLength": 55082
+        "sha256": "2e32f0d1d6000d3ff0c0b893073f577be3349e5075df3cbef9752edf57139293",
+        "byteLength": 50264
       },
       "artifact": {
         "id": "f_asset_hawk_page",
         "path": "files/hawk.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "a847659944cf614989e4d45abfe5e809fd737e07ea18a486e0b28ed390bf02e2",
-        "byteLength": 55082
+        "sha256": "2e32f0d1d6000d3ff0c0b893073f577be3349e5075df3cbef9752edf57139293",
+        "byteLength": 50264
       },
       "importer": {
         "id": "egret.png",
@@ -933,36 +909,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "7fcf0a06c4c6eb42fa0c470cfe04bec53d3891171aa1dddb13fd4f5e0ad15414",
-      "runtimeIdentity": "ec31ad16e5a8caf80d3ca884ef17df740a10e57e21a64f7515619e63b7657797"
+      "buildKey": "bf37c7ba4cbe4f55e81fbfcf18877425afb8fbb94dd91930e61431e79acdde65",
+      "runtimeIdentity": "920be2e90078b0c335faad67d1aab9edfc56fb1455f2d7add35e4e3a6e29a340"
     },
     {
       "id": "e_hound",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_hound",
         "path": "sources/hound.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "199c58b548029271ced9036db6b8821d812da900a3777aaea5454f508b085f28",
-        "byteLength": 11271
+        "sha256": "50f1a3fb37b13698dc691741646bcdbd5bc3c1ff21896eb9eabb92b9c3b5eb70",
+        "byteLength": 13482
       },
       "artifact": {
         "id": "f_asset_hound",
         "path": "files/hound.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "199c58b548029271ced9036db6b8821d812da900a3777aaea5454f508b085f28",
-        "byteLength": 11271
+        "sha256": "50f1a3fb37b13698dc691741646bcdbd5bc3c1ff21896eb9eabb92b9c3b5eb70",
+        "byteLength": 13482
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_hound_atlas"
@@ -972,12 +946,12 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "0234c6d0a0d3ea5b7337b6260bbe0c3c7a2d41daca4b9040f8b10d0f5c4c1f60",
-      "runtimeIdentity": "0e4bc40f8216597f101584e815b3f846fa7a6bb6d9854022f923b4cb2c15eea8"
+      "buildKey": "bd39b62df32adb8a78d45456bb19335ea9b24d92872d53883609aa733cd684e4",
+      "runtimeIdentity": "70db6c187dc5001dfce364b5c956ff7906a17c75e9794ef0d9a01cdac34e9c6d"
     },
     {
       "id": "e_hound_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_hound_atlas",
         "path": "sources/hound.atlas",
@@ -995,16 +969,15 @@
         "byteLength": 433
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "hound.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_hound_page"
@@ -1014,8 +987,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "ac6423b28366000634839c8dea83fd67ee07fd9cecd2bbb46a938b9cd9ff0410",
-      "runtimeIdentity": "65a8edb0cf348f8d94f8d50018134155c84f0bfb8cb4b57b46814499307bd1c8"
+      "buildKey": "2c705ed120b4d9ef0fc4891acef8370f9479b762dc9b85ac83f9c792af0f8647",
+      "runtimeIdentity": "fdd7be1aaff0e2abfe973d5d707409a48f8afe51e34ddc1b35e59f73e664fa02"
     },
     {
       "id": "e_hound_page",
@@ -1025,16 +998,16 @@
         "path": "sources/hound.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "ac5ee536df3afdaa299bb81bb83c5f147739a1f6399b0361e517bb9071141f64",
-        "byteLength": 28048
+        "sha256": "a5b32cf284a7635a3564034903beaef8b1afe0301c14e4e8b09504bf0d087480",
+        "byteLength": 23139
       },
       "artifact": {
         "id": "f_asset_hound_page",
         "path": "files/hound.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "ac5ee536df3afdaa299bb81bb83c5f147739a1f6399b0361e517bb9071141f64",
-        "byteLength": 28048
+        "sha256": "a5b32cf284a7635a3564034903beaef8b1afe0301c14e4e8b09504bf0d087480",
+        "byteLength": 23139
       },
       "importer": {
         "id": "egret.png",
@@ -1049,36 +1022,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "e7b0cafc51893593e29776ff55276cb09742a65f29922330c723bd2f039545c1",
-      "runtimeIdentity": "5ae9ef776f9f0daafb2f61771525008ee29326a13faf38237da15c9a4b99f2fa"
+      "buildKey": "25196bc716cd87db6e8448ee4c067dfae05bb820061e871430285d64ae517b28",
+      "runtimeIdentity": "435a89f9084077fa44ce4ac1f7f7e88d35369ff9a7015cdd5c40585a192a2938"
     },
     {
       "id": "e_laozi",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_laozi",
         "path": "sources/laozi.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "5d645af6f5b6147a9facd7901de1a74cf9078793724462096bbe636e1a7e307d",
-        "byteLength": 28474
+        "sha256": "1b1e3b161b5a040eb17adb89329f72c0e204a62fee5f1f87f89ce79abbea19e0",
+        "byteLength": 36884
       },
       "artifact": {
         "id": "f_asset_laozi",
         "path": "files/laozi.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "5d645af6f5b6147a9facd7901de1a74cf9078793724462096bbe636e1a7e307d",
-        "byteLength": 28474
+        "sha256": "1b1e3b161b5a040eb17adb89329f72c0e204a62fee5f1f87f89ce79abbea19e0",
+        "byteLength": 36884
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_laozi_atlas"
@@ -1088,39 +1059,38 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "d34c4e6cb67f899883467498d24e8a8b483e22f41a87779c8bccb1732db05b1a",
-      "runtimeIdentity": "0bf0f299b40cfec986264953751c406c7639e8d80183e24f22ac1b3ab397e89e"
+      "buildKey": "3e808ee47782d8bbe2d60cea5fa31d9d5bb22285992af53d43fbbf8af62df64a",
+      "runtimeIdentity": "4dc361c43ade363b0484022e780f1125b977888b46e3fb0938d3baaab14d0ce3"
     },
     {
       "id": "e_laozi_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_laozi_atlas",
         "path": "sources/laozi.atlas",
         "role": "source",
         "mediaType": "text/plain",
-        "sha256": "8e7c04dc944f257b54bb4bd67813bf8cb3f8f6ee0029cd29bda9c32b0bf91d04",
-        "byteLength": 493
+        "sha256": "bb5c614bd48ee14ed22fec303f5d7c25b64d240e2839afcbfb4d498066efb9d9",
+        "byteLength": 547
       },
       "artifact": {
         "id": "f_asset_laozi_atlas",
         "path": "files/laozi.atlas",
         "role": "asset",
         "mediaType": "text/plain",
-        "sha256": "8e7c04dc944f257b54bb4bd67813bf8cb3f8f6ee0029cd29bda9c32b0bf91d04",
-        "byteLength": 493
+        "sha256": "bb5c614bd48ee14ed22fec303f5d7c25b64d240e2839afcbfb4d498066efb9d9",
+        "byteLength": 547
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "laozi.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_laozi_page"
@@ -1130,8 +1100,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "2027c6bcab55387a312c43cd2a21508e6ede9fd678d8bf3ecfea9d2814647784",
-      "runtimeIdentity": "84ba6249ba05247ee86b2dbddab06697cc8d55b8e6ed5894d0d8e1665d2bc817"
+      "buildKey": "e1fea40e3645ff50e9347e3694f3a72a9bb515ccbceea07c2a4252554e742c29",
+      "runtimeIdentity": "2e4064caa07025e050ad5858c9748042eb1fb100064b732133a301e5b1332a47"
     },
     {
       "id": "e_laozi_page",
@@ -1141,16 +1111,16 @@
         "path": "sources/laozi.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "4dbebc636c0ba7ad3823f832722ddfdb1ea0a5bfca538379777ae16da446f11e",
-        "byteLength": 85847
+        "sha256": "4a2850b19650d1f1d111e240360127f77de26f11cc3593aac877409ef8b20b20",
+        "byteLength": 77908
       },
       "artifact": {
         "id": "f_asset_laozi_page",
         "path": "files/laozi.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "4dbebc636c0ba7ad3823f832722ddfdb1ea0a5bfca538379777ae16da446f11e",
-        "byteLength": 85847
+        "sha256": "4a2850b19650d1f1d111e240360127f77de26f11cc3593aac877409ef8b20b20",
+        "byteLength": 77908
       },
       "importer": {
         "id": "egret.png",
@@ -1165,36 +1135,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "9f797afc64fbf150c80f723e4028c44ede7ef9dad8a830e85c3e75a460a3df98",
-      "runtimeIdentity": "160d32212f236c51762ab996816141bb1b12a265db646a8e8a4bbc6db9b642f0"
+      "buildKey": "f48a8acf2a59bccaad6599b728f0024fb597ce5f93026d6cd2a6814c2bd17a93",
+      "runtimeIdentity": "e57fb6a487095d9e982d0fc8d8837ba343f510bdaeaf05a3b7a7cf2964f46cce"
     },
     {
       "id": "e_nezha",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_nezha",
         "path": "sources/nezha.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "0e5dea81e44b13a2ae6e44c2c7ed8447ed9d2d04c872c3704f8d90f34638ef0a",
-        "byteLength": 47553
+        "sha256": "c5e87602a94dec74380008312fc6d494bfce6d010c4506d8de93eed275304bac",
+        "byteLength": 51753
       },
       "artifact": {
         "id": "f_asset_nezha",
         "path": "files/nezha.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "0e5dea81e44b13a2ae6e44c2c7ed8447ed9d2d04c872c3704f8d90f34638ef0a",
-        "byteLength": 47553
+        "sha256": "c5e87602a94dec74380008312fc6d494bfce6d010c4506d8de93eed275304bac",
+        "byteLength": 51753
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_nezha_atlas"
@@ -1204,39 +1172,38 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "7d45e94aa5bfa175dd34c659b005a456b3f02e60260ccec2727e1424ac0744ea",
-      "runtimeIdentity": "c599dc3c71e80f437625c2286eca9343fd982839bb7b838d0b3576f1fb25e4e8"
+      "buildKey": "7baf2625f2195117eab5f3c7a3a3958049ac0fe5f568deb4c84222c8c846dbf0",
+      "runtimeIdentity": "5735672ee781b622e832f13ee8d142dca10c11ddf911a10067d54657cfa7eb5e"
     },
     {
       "id": "e_nezha_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_nezha_atlas",
         "path": "sources/nezha.atlas",
         "role": "source",
         "mediaType": "text/plain",
-        "sha256": "a4337f9e8cb9aae4c4f47641b0935d0f4d4fecbe9f4570e96306bb276d01f604",
-        "byteLength": 575
+        "sha256": "02311e415306f2d8a26d82f38b6facb147f926e0fb8ff5600a58295e65078533",
+        "byteLength": 631
       },
       "artifact": {
         "id": "f_asset_nezha_atlas",
         "path": "files/nezha.atlas",
         "role": "asset",
         "mediaType": "text/plain",
-        "sha256": "a4337f9e8cb9aae4c4f47641b0935d0f4d4fecbe9f4570e96306bb276d01f604",
-        "byteLength": 575
+        "sha256": "02311e415306f2d8a26d82f38b6facb147f926e0fb8ff5600a58295e65078533",
+        "byteLength": 631
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "nezha.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_nezha_page"
@@ -1246,8 +1213,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "a1b343edfd57ba2a05c3599aea1e04bb21397e1592821551b6bfd100d76044e4",
-      "runtimeIdentity": "0cfb161425646b37253af2f988bb4f31b861b52f0331708c3617fa2875342a7b"
+      "buildKey": "272a96cd51c883391cf63bf7546ca32717f8a6d555193fc822fca272ad80da2d",
+      "runtimeIdentity": "a6d3aa8de8bd596eccdd1e0d15bff555af5ee1ab9c706aca67acc26f51176299"
     },
     {
       "id": "e_nezha_page",
@@ -1257,16 +1224,16 @@
         "path": "sources/nezha.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "7e80cab868b945bdc36cc7465d6dd4ec82bfd31a844190c9dfc09231a108ff15",
-        "byteLength": 120820
+        "sha256": "3b5d9c99de9af118b960d85b87cdb34a705ec7ede2d1c3b9d0d53cb3d89f3da0",
+        "byteLength": 105084
       },
       "artifact": {
         "id": "f_asset_nezha_page",
         "path": "files/nezha.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "7e80cab868b945bdc36cc7465d6dd4ec82bfd31a844190c9dfc09231a108ff15",
-        "byteLength": 120820
+        "sha256": "3b5d9c99de9af118b960d85b87cdb34a705ec7ede2d1c3b9d0d53cb3d89f3da0",
+        "byteLength": 105084
       },
       "importer": {
         "id": "egret.png",
@@ -1281,36 +1248,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "55e2054b3cd3ef280208e336d292a91683ba768b25cf4df4532d7846004122a0",
-      "runtimeIdentity": "128dddbe14a089bc32f2774b4c721c7e7b980364cf32858fad842acb4f8dea50"
+      "buildKey": "3093045d76f9963d7dcbe0f2423e7586ba19ba1d65474776cdd674ee3d3942f9",
+      "runtimeIdentity": "bc089f59200859274bfe44126a4542832bba90b4093f4fa92d377abb8e0444ad"
     },
     {
       "id": "e_spearman",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_spearman",
         "path": "sources/spearman.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "34cd5eac5e237f4058134bb59a2d7a2c0aaec2549285028739416107d6fdf67c",
-        "byteLength": 19219
+        "sha256": "de389a176f7915d7a05c02d1b369646d8626d0da8e06dffc7cd5da15a96b79c1",
+        "byteLength": 22304
       },
       "artifact": {
         "id": "f_asset_spearman",
         "path": "files/spearman.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "34cd5eac5e237f4058134bb59a2d7a2c0aaec2549285028739416107d6fdf67c",
-        "byteLength": 19219
+        "sha256": "de389a176f7915d7a05c02d1b369646d8626d0da8e06dffc7cd5da15a96b79c1",
+        "byteLength": 22304
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_spearman_atlas"
@@ -1320,39 +1285,38 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "46090b95c278ebf09cf0e3d7fdd131a4f07d54de43c3aff3bb5d966bc7f275d4",
-      "runtimeIdentity": "a06e28f137a0df98757f477bffb3a7f0c56b188910b8b2db3ef1e20581a6c00d"
+      "buildKey": "18df2717e1b3100afa07b640f4fc36b54ce3386e9fd1dd5da1fe3b2f809b94bd",
+      "runtimeIdentity": "08c53379aa1b0193220308ef7c1a159410260954039eda7e01a80ee82f97553d"
     },
     {
       "id": "e_spearman_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_spearman_atlas",
         "path": "sources/spearman.atlas",
         "role": "source",
         "mediaType": "text/plain",
-        "sha256": "dd31860fe870b3ba9c55bb3bb318e9113da59c2a24cb8ca2861579f45076a109",
-        "byteLength": 495
+        "sha256": "0488d39e8f57408d58d5fa09ef43612358b5c2c2c269c0b37d4255ef37bdb77f",
+        "byteLength": 521
       },
       "artifact": {
         "id": "f_asset_spearman_atlas",
         "path": "files/spearman.atlas",
         "role": "asset",
         "mediaType": "text/plain",
-        "sha256": "dd31860fe870b3ba9c55bb3bb318e9113da59c2a24cb8ca2861579f45076a109",
-        "byteLength": 495
+        "sha256": "0488d39e8f57408d58d5fa09ef43612358b5c2c2c269c0b37d4255ef37bdb77f",
+        "byteLength": 521
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "spearman.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_spearman_page"
@@ -1362,8 +1326,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "b6eeb84ed2a02df2eb8660d1f91de728f6736f6af4afb28c272a81da5bf7a47d",
-      "runtimeIdentity": "908cad538c55428a7b49b2fa5862046e024bf05efb23db407341d1cd444c4819"
+      "buildKey": "40b411d498fdef3bbb6edec5f2dc7c861c9d59b63a541cf52cef8504535cff5f",
+      "runtimeIdentity": "77ce30e702c04453bdd5448cd9b2fe41a6b246903d9826f7419f2919124daa60"
     },
     {
       "id": "e_spearman_page",
@@ -1373,16 +1337,16 @@
         "path": "sources/spearman.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "a0d50864af2dc68b85c8e174d0ad70ba5587173044ac9ccc8a10e293679c4de5",
-        "byteLength": 81890
+        "sha256": "0fa10ab6e565f0170d34d0c59a388745241364054fda773357848580073f2ef1",
+        "byteLength": 71817
       },
       "artifact": {
         "id": "f_asset_spearman_page",
         "path": "files/spearman.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "a0d50864af2dc68b85c8e174d0ad70ba5587173044ac9ccc8a10e293679c4de5",
-        "byteLength": 81890
+        "sha256": "0fa10ab6e565f0170d34d0c59a388745241364054fda773357848580073f2ef1",
+        "byteLength": 71817
       },
       "importer": {
         "id": "egret.png",
@@ -1397,36 +1361,34 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "ada6e3998da4dc218936838a89ecfc0fa820fed07602461244b454e1051d1216",
-      "runtimeIdentity": "0292340dfdfe1268ab997c476a17718b3746107a947139dbe2cfff3d8c90d879"
+      "buildKey": "ac67fc066ae4077ae0223141a50f47e34ac715ddc45d053feedc92de813b29c9",
+      "runtimeIdentity": "80acf3b24f19fc89e39631cb981964db57ad45d59f3785eb6be6db71eb7e8f63"
     },
     {
       "id": "e_wukong",
-      "resourceKind": "spine",
+      "resourceKind": "bones",
       "source": {
         "id": "f_source_wukong",
         "path": "sources/wukong.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "464719d46a6642f9645a6e2b4ed71c68e98c05246726665ca1c739c91f5d0fc1",
-        "byteLength": 63242
+        "sha256": "211b3272755404ebaac20135229ca3ee7846dc2051fe67513b00bd1203dcfec7",
+        "byteLength": 73254
       },
       "artifact": {
         "id": "f_asset_wukong",
         "path": "files/wukong.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "464719d46a6642f9645a6e2b4ed71c68e98c05246726665ca1c739c91f5d0fc1",
-        "byteLength": 63242
+        "sha256": "211b3272755404ebaac20135229ca3ee7846dc2051fe67513b00bd1203dcfec7",
+        "byteLength": 73254
       },
       "importer": {
-        "id": "egret.spine-json",
+        "id": "egret.bones-json",
         "version": "1.0.0"
       },
-      "settings": {
-        "coreVersion": "4.3.13"
-      },
-      "artifactFormatVersion": "spine-json/4.3-1",
+      "settings": {},
+      "artifactFormatVersion": "egret.bones/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_wukong_atlas"
@@ -1436,12 +1398,12 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "be1a0be077ceb2455c9b6dd780568897a5b73c5103a3a857228aebaefb88b454",
-      "runtimeIdentity": "765c6e2307145487c7e45ade4f3138897a5d67cb8dc31200236c9bd6a83869c4"
+      "buildKey": "957d74b35d1392bfc06d1ae229f0039a851f412c6d4a728a91cb3cdb061365bd",
+      "runtimeIdentity": "79135b798b5624267ab44b7317ad43c02f02ce0e1678c72818b34eeb7364c350"
     },
     {
       "id": "e_wukong_atlas",
-      "resourceKind": "spine-atlas",
+      "resourceKind": "bones-atlas",
       "source": {
         "id": "f_source_wukong_atlas",
         "path": "sources/wukong.atlas",
@@ -1459,16 +1421,15 @@
         "byteLength": 735
       },
       "importer": {
-        "id": "egret.spine-atlas",
+        "id": "egret.bones-atlas",
         "version": "1.0.0"
       },
       "settings": {
-        "coreVersion": "4.3.13",
         "pageNames": [
           "wukong.png"
         ]
       },
-      "artifactFormatVersion": "spine-atlas/4.3-1",
+      "artifactFormatVersion": "egret.bones-atlas/1",
       "targetProfile": "web-shared/1",
       "dependencies": [
         "e_wukong_page"
@@ -1478,8 +1439,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "c672aaa5081988d60d966148cd769aeb60c27894e9c0f86d3412178b9e4e62b0",
-      "runtimeIdentity": "581f7f2a02c805ca54769414159d25ca979207ee9699270c758f91a22238253c"
+      "buildKey": "36fd8ab97591723c82657912a83493856794106225780e4fbc5bdac1a2ccde38",
+      "runtimeIdentity": "f703df4f1d7cee0f1d724d1170edd72467f10adf0cfe5651c31a5fc6ca0428b9"
     },
     {
       "id": "e_wukong_page",
@@ -1489,16 +1450,16 @@
         "path": "sources/wukong.png",
         "role": "source",
         "mediaType": "image/png",
-        "sha256": "2376373f6ad6854ad448d7d719c50553149f1919ba4dc71358bdfb477bb8a3a7",
-        "byteLength": 122978
+        "sha256": "eb50378eca821017f49f135d8bbeaae4207f72fdc779c4c7dbcecfe787109763",
+        "byteLength": 106696
       },
       "artifact": {
         "id": "f_asset_wukong_page",
         "path": "files/wukong.png",
         "role": "asset",
         "mediaType": "image/png",
-        "sha256": "2376373f6ad6854ad448d7d719c50553149f1919ba4dc71358bdfb477bb8a3a7",
-        "byteLength": 122978
+        "sha256": "eb50378eca821017f49f135d8bbeaae4207f72fdc779c4c7dbcecfe787109763",
+        "byteLength": 106696
       },
       "importer": {
         "id": "egret.png",
@@ -1513,8 +1474,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "90b0b3e2c50bb526a4e5008393868474d585aee9ada9fc6161912b796cef0932",
-      "runtimeIdentity": "2c23714665128108dede54e9b7b319e2764a3de362a5cf065f5de7321a8c32fa"
+      "buildKey": "9c89dbf5b084c883fee371807f4691214a0e775bb93c17fe5aa165b37717eec1",
+      "runtimeIdentity": "6dc5065643b3cfe39619d038195d3db46feac3cdf62a1a3150ba8a858c165e9b"
     }
   ]
 }

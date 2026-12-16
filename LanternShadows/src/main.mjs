@@ -8,7 +8,7 @@
 //   rules/laozi.mjs  Laozi, his snare and his furnace
 //   rules/clones.mjs the hairs he blows into copies of himself
 //   rules/level.mjs  the ground, read from the level's Tiled map
-//   puppets.mjs      Spine skeletons, loaded as the engine's manifest lists them
+//   puppets.mjs      Egret Bones skeletons, loaded as the engine's manifest lists them
 //   pictures.mjs     pictures read in the way every browser allows
 //   input.mjs        keyboard, gamepad and touch as one answer a step
 //   sound.mjs        the stage score and foley mix
@@ -28,6 +28,7 @@ import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { createLanternUi } from './native-ui.mjs';
 import { createInput } from './input.mjs';
 import { createPictures, readJson, watchReading } from './pictures.mjs';
+import { prepareClones } from './clone-cache.mjs';
 import { createPuppet, loadPuppets } from './puppets.mjs';
 import { FURNACE, VENT, createAct, remaining, stepAct, tuftReady } from './rules/act.mjs';
 import { BOSS, bossAnimation, present } from './rules/boss.mjs';
@@ -89,7 +90,7 @@ function recoverRender(cause) {
   return true;
 }
 // Only settle presentation transforms just before a newly admitted capture.
-// The game clock, rules, input, Spine events and all animation updates still run.
+// The game clock, rules, input, Egret Bones events and all animation updates still run.
 function settleRetryView() {
   if (settleView) {
     for (const node of [world, far, drift]) {
@@ -240,7 +241,9 @@ scenery.blendMode = ground.blendMode = shadowBlend;
 const cast = layer(world),
   flights = layer(world),
   effects = layer(world);
-cast.blendMode = flights.blendMode = shadowBlend;
+// Cutouts and live Mesh2D actors need the same source-over compositing.
+// Multiplying a hundred overlapping doubles turns the crowd black.
+flights.blendMode = shadowBlend;
 
 // Each cutout is drawn once and reused. Only the player's strike gets a long trail.
 function cutout(paint, color, opacity, [head, ...rest]) {
@@ -354,22 +357,21 @@ function dress() {
   tiles.display.scaleX = tiles.display.scaleY = CELL / mapSource.tilewidth;
   tiles.display.blendMode = shadowBlend;
   ground.addChild(tiles.display);
-  const stand = (name, bones, size = 1) => {
-    const puppet = createPuppet(puppetOf(name), scope);
-    puppet.bones = bones;
+  const stand = (name, size = 1) => {
+    const puppet = createPuppet(puppetOf(name));
     puppet.scale(size);
     troupe.addChild(puppet.node);
     dressed.push({ node: puppet.node, parent: troupe, puppet });
     return puppet;
   };
   posts = act.posts.map(post => {
-    const puppet = stand('dummy', 8);
+    const puppet = stand('dummy');
     puppet.node.x = post.x;
     puppet.node.y = post.y;
     puppet.play('idle', { loop: true });
     return { puppet, blows: 0 };
   });
-  soldiers = act.foes.map(foe => ({ puppet: foe.flies ? stand(foe.kind, 11, 1.2) : stand(foe.kind, 18) }));
+  soldiers = act.foes.map(foe => ({ puppet: stand(foe.kind, foe.flies ? 1.2 : 1) }));
   // Grates lie on the floor; a furnace stands on its feet, and is turned about them when it is knocked over.
   ventsShown = act.vents.map(vent => {
     hang(flights, art.vent, vent.x - 32, vent.y - 14, 64);
@@ -411,8 +413,7 @@ function undress() {
   tiles.dispose();
 }
 // Nezha waits out of sight until he is called down.
-const nezha = createPuppet(puppetOf('nezha'), scope);
-nezha.bones = 21;
+const nezha = createPuppet(puppetOf('nezha'));
 nezha.node.visible = false;
 // He is a boy, and drawn small; on the stage he is shown a quarter larger, as the rules measure him.
 nezha.scale(1.25);
@@ -420,9 +421,8 @@ nezha.layer(1, 'calm', 0);
 nezha.layer(2, 'held', 0);
 cast.addChild(nezha.node);
 // Erlang, the hawk he becomes, and his hound wait out of sight too.
-const [erlang, hawk, hound] = [['erlang', 18], ['hawk', 11], ['hound', 15]].map(([name, bones]) => {
-  const puppet = createPuppet(puppetOf(name), scope);
-  puppet.bones = bones;
+const [erlang, hawk, hound] = ['erlang', 'hawk', 'hound'].map(name => {
+  const puppet = createPuppet(puppetOf(name));
   puppet.node.visible = false;
   cast.addChild(puppet.node);
   return puppet;
@@ -430,8 +430,7 @@ const [erlang, hawk, hound] = [['erlang', 18], ['hawk', 11], ['hound', 15]].map(
 hawk.scale(1.5);
 hound.scale(1.3);
 // Laozi, and the staff his snare may take, standing where it was flung.
-const sage = createPuppet(puppetOf('laozi'), scope);
-sage.bones = 18;
+const sage = createPuppet(puppetOf('laozi'));
 sage.scale(1.2);
 sage.node.visible = false;
 cast.addChild(sage.node);
@@ -448,20 +447,17 @@ ringShown.visible = false;
 // The clones stand between the soldiers and the Monkey King himself. Their puppets are made a few a frame once
 // the stage is up, so that a hundred skeletons are waiting by the time a tuft can be plucked.
 const mob = layer(cast);
-mob.blendMode = shadowBlend;
 const crowd = [];
 function warm(some) {
   for (; some > 0 && crowd.length < TUFT; some--) {
-    const puppet = createPuppet(puppetOf('wukong'), scope);
-    puppet.bones = 25;
+    const puppet = createPuppet(puppetOf('wukong'), { clone: true });
     puppet.scale(HAIRS.scale);
     puppet.node.visible = false;
     mob.addChild(puppet.node);
     crowd.push(puppet);
   }
 }
-const wukong = createPuppet(puppetOf('wukong'), scope);
-wukong.bones = 25;
+const wukong = createPuppet(puppetOf('wukong'));
 cast.addChild(wukong.node);
 wukong.play('idle', { loop: true });
 wukong.layer(1, 'held', 0);
@@ -1185,6 +1181,15 @@ play.world.visible=true;
 await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 play.world.visible=false;
 staged=true; state.ready=true; speak();
+// Let the playbill accept input before warming the derived clone page.
+if (!query.has('liveClones')) {
+  const monkey = puppetOf('wukong');
+  requestAnimationFrame(() => {
+    if (scope.state !== 'open') return;
+    prepareClones(engine, scope, monkey).then(cache => { monkey.cache = cache; })
+      .catch(cause => console.warn('Using live clone meshes', cause));
+  });
+}
 /** Raises the curtain while retaining the rules and original sound cues. */
 function raise(name=openingAct,where,solo=false) {
   if(name!==onStage||where!==from||solo!==act.solo||act.result)setAct(name,where,solo);
@@ -1225,7 +1230,7 @@ globalThis.__lantern = {
   get boss() {
     return act.boss;
   },
-  crowd: () => ({ made: crowd.length, carried, frameMs, poseMs }),
+  crowd: () => ({ made: crowd.length, carried, frameMs, poseMs, cache: !!puppetOf('wukong').cache }),
   tap: action => input.tap(action),
   hold: (action, down) => input.hold(action, down),
   sounds: () => sound.ready,

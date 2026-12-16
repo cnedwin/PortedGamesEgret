@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { buildResourceManifest } from '../vendor/contracts/dist/resources/index.js';
+
 import { toTiled } from './level.mjs';
 import { SCENERY } from './scenery.mjs';
 
@@ -24,7 +24,7 @@ const SCALE = 3,
   PAD = 2;
 const PUPPETS = ['wukong', 'dummy', 'spearman', 'archer', 'nezha', 'guard', 'crane', 'erlang', 'hawk', 'hound', 'fanner', 'alchemist', 'laozi'],
   LEVELS = ['act1', 'act2', 'act3'];
-export const SPINE = '4.3.13';
+export const BONES = 'egret.bones/1';
 
 const rad = Math.PI / 180,
   round = (value, places = 3) => Number(value.toFixed(places));
@@ -113,7 +113,8 @@ export function skeletonOf(puppet, boxes) {
     origin = puppet.bones[0][2],
     byName = new Map(bones.map(bone => [bone.name, bone.world ?? { x: 0, y: 0, angle: 0 }]));
   return {
-    skeleton: { spine: SPINE },
+    format: BONES,
+    skeleton: {},
     bones: bones.map(({ world, ...bone }) => bone),
     slots: puppet.parts.map(([name, bone]) => ({ name, bone, attachment: name })),
     skins: [{ name: 'default', attachments: Object.fromEntries(puppet.parts.map(([name, bone]) => [name, { [name]: attachment(boxes[name], byName.get(bone), origin) }])) }],
@@ -255,6 +256,8 @@ async function poseSheet(browser, puppet, name, moments = ONLY ? 11 : 7) {
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
 async function main() {
+  await import('../vendor/node-register.mjs');
+  const { buildResourceManifest } = await import('@egret/contracts/resources');
   const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright');
   const browser = await chromium.launch();
   const files = new Map(),
@@ -273,8 +276,8 @@ async function main() {
     files.set(name + '.atlas', Buffer.from(atlasText(name + '.png', drawn.width, drawn.height, drawn.places)));
     files.set(name + '.json', Buffer.from(JSON.stringify(skeletonOf(puppet, drawn.boxes))));
     row(`e_${name}_page`, name + '.png', 'image', 'egret.png', 'png/1', 'image/png', []);
-    row(`e_${name}_atlas`, name + '.atlas', 'spine-atlas', 'egret.spine-atlas', 'spine-atlas/4.3-1', 'text/plain', [`e_${name}_page`], { coreVersion: SPINE, pageNames: [name + '.png'] });
-    row(`e_${name}`, name + '.json', 'spine', 'egret.spine-json', 'spine-json/4.3-1', 'application/json', [`e_${name}_atlas`], { coreVersion: SPINE });
+    row(`e_${name}_atlas`, name + '.atlas', 'bones-atlas', 'egret.bones-atlas', 'egret.bones-atlas/1', 'text/plain', [`e_${name}_page`], { pageNames: [name + '.png'] });
+    row(`e_${name}`, name + '.json', 'bones', 'egret.bones-json', BONES, 'application/json', [`e_${name}_atlas`]);
     console.log(`${name}: ${puppet.parts.length} pieces, ${puppet.bones.length} bones, ${Object.keys(puppet.animations).length} animations, page ${drawn.width}×${drawn.height}`);
   }
   const result = buildResourceManifest({
@@ -285,7 +288,9 @@ async function main() {
     entries
   });
   if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
-  fs.rmSync(OUT, { recursive: true, force: true });
+  // Music and UI are independently authored. Never erase their source or output files.
+  for (const directory of ['files', 'sources', 'scene', 'levels'])
+    fs.rmSync(path.join(OUT, directory), { recursive: true, force: true });
   for (const entry of result.value.entries)
     for (const file of [entry.source, entry.artifact]) {
       fs.mkdirSync(path.dirname(path.join(OUT, file.path)), { recursive: true });

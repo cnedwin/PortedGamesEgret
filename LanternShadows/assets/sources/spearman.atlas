@@ -1,5 +1,5 @@
 spearman.png
-size: 987,498
+size: 984,540
 filter: Linear,Linear
 repeat: none
 pma: false
@@ -23,15 +23,17 @@ armF1
 bounds: 522,2,51,87
 armB1
 bounds: 575,2,51,84
+waist
+bounds: 628,2,69,78
 armB2
-bounds: 628,2,48,78
+bounds: 699,2,48,78
 armF2
-bounds: 678,2,60,66
+bounds: 749,2,60,66
 plume1
-bounds: 740,2,42,63
+bounds: 811,2,42,63
 plume2
-bounds: 784,2,51,48
+bounds: 855,2,51,48
 footB
-bounds: 837,2,72,42
+bounds: 908,2,72,42
 footF
-bounds: 911,2,72,42
+bounds: 2,496,72,42

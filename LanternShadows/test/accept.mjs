@@ -354,6 +354,29 @@ async function loadingFailure() {
     await page.context().close();
   }
 }
+// Explicit stress fixture. Hold the count constant, then redress the stage
+// repeatedly to catch stale bindings, missing layers and broken camera triggers.
+async function bonesScenes(page) {
+  await wait(page, () => __lantern.crowd().cache);
+  await click(page, 'start');
+  await wait(page, () => __lantern.act.time > .1 && __lantern.crowd().made === 100);
+  await page.evaluate(() => { __lantern.act.hairs = 30; __lantern.hero.safe = 10; });
+  await page.keyboard.press('i');
+  await wait(page, () => __lantern.act.clones.filter(actor => actor.state !== 'wait').length === 100);
+  await wait(page, () => __lantern.ui.snapshot().crowd.includes('100'));
+  assert.equal(await page.evaluate(() => __lantern.crowd().carried), 100);
+  for (const [name, stage] of [['nezha', 'act1'], ['erlang', 'act2'], ['laozi', 'act3']]) {
+    await page.evaluate(scene => __lantern.begin(scene), name);
+    await page.keyboard.down('d');
+    try { await wait(page, () => __lantern.boss.state !== 'wait'); }
+    finally { await page.keyboard.up('d'); }
+    await wait(page, () => __lantern.boss.state === 'attack');
+    const scene = await page.evaluate(() => [__lantern.stage, __lantern.boss.kind, __lantern.act.clones.length, __lantern.ui.snapshot().error]);
+    assert.deepEqual(scene, [stage, name, 0, '']);
+  }
+  log('Egret Bones cast of 100 with the derived page and three active boss encounters');
+}
+
 const seedRecords = page => page.addInitScript(fixtures => {
   if (sessionStorage.getItem('lantern-acceptance-seeded')) return;
   for (const [key,value] of Object.entries(fixtures)) localStorage.setItem(key,value);
@@ -374,6 +397,7 @@ try {
     await inPage(url(''), {width:960,height:540,reducedMotion:true}, keyboardTitle);
     await inPage(url(''), {width:390,height:844,touch:true,reducedMotion:true}, narrowTouch);
     await inPage(url('&dev'), {width:960,height:540,reducedMotion:true,before:seedRecords}, development);
+    await inPage(url('&clones=100'), {width:960,height:540}, bonesScenes);
     await loadingFailure();
   }
   await inPage(url('').replace('lang=en','lang=zh'), {

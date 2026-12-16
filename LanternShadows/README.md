@@ -6,20 +6,24 @@
 
 Lantern Shadows is an independently developed 2D side-scrolling action demo built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild), played as a shadow-puppet show: a lamp behind a cloth, carved and dyed leather puppets against it, and the Monkey King fighting his way to the Southern Gate of Heaven. Three acts are here. **Act one, the Southern Gate**: ten soldiers of heaven hold the road, and Nezha comes down on his wheels of wind and fire to bar the gate. **Act two, the Peach Orchard**: shield-bearers among the trees, cranes that stoop out of the air, peaches on the boughs to knock down and eat, and Erlang with his hound holding the way out. **Act three, the Tushita Palace**: Laozi's furnace room, where grates in the floor breathe fire by turns, a furnace can be knocked over to burn whoever is beyond it, a boy fans the flames and an alchemist throws pills, and at the end Laozi himself, with his Diamond Snare and the Eight Trigrams Furnace. Each is four or five minutes, and when all three are played their seals are told together. [Play online](https://cnedwin.github.io/PortedGamesEgret/LanternShadows/)
 
+三幕的 13 具皮偶都由白鹭龙骨 7（Egret Bones）驱动。悟空翻身时的翎子、二郎神的披风、老君的长须和盾卫手中的盾牌都能独立转动。想看清一套动作，可以用[四分之一速试玩](https://cnedwin.github.io/PortedGamesEgret/LanternShadows/?slow=0.25)。
+
+Egret Bones powers all 13 puppets across the three acts. Watch the Monkey King’s feathers, Erlang’s cloak, Laozi’s beard and the guard’s shield move on their own joints in [quarter-speed play](https://cnedwin.github.io/PortedGamesEgret/LanternShadows/?slow=0.25).
+
 ## 玩法 · How to play
 
 | | 键盘 · Keyboard | 手柄 · Gamepad | 触屏 · Touch |
 |---|---|---|---|
 | 走 · Move | A D，或左右方向键 · A D or Left/Right | 左摇杆、十字键 · left stick, D-pad | 横向摇杆 · horizontal stick |
 | 跳 · Jump | 空格 · Space | A | 跳 · Jump |
-| 棍 · Staff | J | X | 棍 · Staff |
-| 筋斗云 · Cloud roll | L，或 Shift · L or Shift | B | 闪 · Roll |
+| 棍 · Staff | J / Z | X | 棍 · Staff |
+| 筋斗云 · Cloud roll | L / Shift / X | B | 闪 · Roll |
 | 身外身 · Clones | I，或 C · I or C | Y | 变 · Hairs |
 
-- 连按三下棍是一套连击：平扫、上挑、劈砸，一下比一下重。击中时分别是竹木、上挑的短响和鼓皮般的重击，格挡和卸开飞来的兵器另有不同的声音。
+- 连按三下棍是一套连击：平扫、上挑、劈砸，一下比一下重。跳和棍同时按会先起跳再出棍，筋斗云收招前的 0.12 秒内也能预按下一棍。击中时分别是竹木、上挑的短响和鼓皮般的重击，格挡和卸开飞来的兵器另有不同的声音。
 - 跳键按得久跳得高，轻点是小跳；云朵可以从下面跳上去，石台要跳上去。
 - 筋斗云贴地翻出一段，空中可以用一次；翻滚途中什么都伤不到他，枪尖和箭都能穿过去。一棍打中之后可以用它收招。
-- **身外身**：他自己打中的每一棍都攒一根毫毛，攒满三十根（桃子下面那条金线满了），就能拔一把毫毛吹出一百个小悟空。它们翻着筋斗落地，扑向附近的天兵或哪吒围着打，七秒后变回毫毛；附近没有敌人时就在他身边跑跳。分身打中的也计入连击，但不攒毫毛。施法的那一下谁也伤不到他。分身在场时，台口会写出分身数、正在推进的骨骼数和每秒帧数。
+- **身外身**：他自己打中的每一棍都攒一根毫毛，攒满三十根（桃子下面那条金线满了），就能拔一把毫毛吹出一百个小悟空。它们翻着筋斗落地，扑向附近的天兵或哪吒围着打，七秒后变回毫毛；附近没有敌人时就在他身边跑跳。分身打中的也计入连击，但不攒毫毛。施法的那一下谁也伤不到他。分身在场时，台口会写出可见分身数、参与更新的皮偶所含的骨骼总数和帧率。
 - **枪兵**先把枪放平后撤（这是预警），再一步刺出。预警时打他能打断；已经刺出就只有重击才拦得住，最好翻过去。
 - **弓手**站着不动，拉满弓后放箭。箭可以跳过、翻过，也可以一棍打落。
 - 五个桃是他的体力，挨一下少一个；吃完就倒，随后在上一面红旗（歇脚处）重新站起来。
@@ -68,10 +72,10 @@ Lantern Shadows is an independently developed 2D side-scrolling action demo buil
 - 轻击打不动他，一套连击的最后一下劈砸能把他打得踉跄，这是多打几下的机会；刚踉跄过的他一时不会再中招。
 - 悟空在院子里倒下，会在院口的红旗处站起来，哪吒的体力回到当前这一段的开头。
 
-- Three presses of the staff make a combination: a level sweep, a lift, and a smash, each heavier than the last. Every blow that lands has its beat: clappers for the sweep, the small gong for the lift, the great gong for the smash.
+- Three presses of the staff make a combination: a level sweep, a lift, and a smash, each heavier than the last. Press Jump and Staff together for a jumping strike. Press Staff during the final 0.12 seconds of a roll to queue a blow when the roll ends.
 - Hold jump to go higher; a tap is a hop. Clouds can be jumped onto from below; a stone step has to be jumped up.
 - The cloud roll carries him a set distance along the ground, and may be used once in the air. Nothing can hurt him while he rolls: it goes through a spear point and through an arrow. After a blow has landed it may cut the blow short.
-- **The body beyond the body**: every blow of his own that lands is a hair, and with thirty of them (the gold line under the peaches is full) he can pluck a tuft and blow it into a hundred small Monkey Kings. They tumble out, make for the soldiers near him or for Nezha, and beat them in a crowd; after seven seconds they are hairs again. With no enemy near they run and hop about him. What the clones land is added to the count of blows but grows no hairs. Nothing can hurt him at the moment he works it. While they are out, the foot of the booth says how many there are, how many bones are being moved, and how many frames a second are drawn.
+- **The body beyond the body**: every blow of his own that lands is a hair, and with thirty of them (the gold line under the peaches is full) he can pluck a tuft and blow it into a hundred small Monkey Kings. They tumble out, make for the soldiers near him or for Nezha, and beat them in a crowd; after seven seconds they are hairs again. With no enemy near they run and hop about him. What the clones land is added to the count of blows but grows no hairs. Nothing can hurt him at the moment he works it. The display shows the visible clone count, the total bones in the active rigs and the frame rate.
 - A **spearman** levels his spear and draws it back, which is the warning, and then steps into a thrust. Struck during the warning he is stopped; once he is thrusting only the heaviest blow stops him, and it is better to roll through.
 - An **archer** stands where he is, draws, and looses. An arrow can be jumped, rolled through, or knocked out of the air with the staff.
 - Five peaches are his strength, and each blow he takes eats one. When they are gone he falls, and is stood up again at the last red pennant he passed.
@@ -118,14 +122,27 @@ New in **act three**:
 - A light blow does not move him. The smash that ends the combination staggers him, which is the moment to land more; having just been staggered, he is not staggered again at once.
 - If the Monkey King falls in the court he is stood up at the pennant at its entrance, and Nezha’s strength goes back to the start of the part it had reached.
 
-地址参数 · Address options：`?act=2`、`?act=3` 从第二、三幕演起；默认用 WebGL2，`?backend=webgpu` 改用 WebGPU，`?stats` 显示帧率与骨骼数，`?slow=0.25` 以四分之一速度播放（看动作用），`?from=nezha` 从门前的院子演起（`?from=erlang`、`?from=laozi` 从第二、三幕的院子），`?clones=200` 设定一把毫毛变出多少个分身（10 到 400，默认 100），`?lang=en` 以英文开始，`?dev` 不用打包好的文件而逐个加载 `src/` 与 `vendor/` 里的模块（改代码时用）。画面太慢时会自动收回一部分分身，写了 `?clones` 就一个不收。
-`?act=2` and `?act=3` begin with the second and third acts; WebGL2 is the default and `?backend=webgpu` draws with WebGPU instead, `?stats` shows the frame rate and bone count, `?slow=0.25` plays at quarter speed (to watch the motion), `?from=nezha` begins at the court before the gate (and `?from=erlang` and `?from=laozi` at the second and third acts'), `?clones=200` sets how many clones a tuft makes (10 to 400, a hundred unless said), `?lang=en` starts in English, and `?dev` loads the modules in `src/` and `vendor/` one by one instead of the packed file (for working on the code). When the stage is drawn too slowly some of the clones are sent back; with `?clones` given, none are.
+### 地址参数 · URL options
+
+| 参数 · Option | 效果 · Effect |
+|---|---|
+| `?act=2` / `?act=3` | 从第二幕或第三幕开场。 · Start in act two or three. |
+| `?from=nezha` / `?from=erlang` / `?from=laozi` | 从对应首领的院口开始。 · Start at the chosen boss court. |
+| `?lang=en` | 英文界面。 · Start in English. |
+| `?slow=0.25` | 四分之一速度，便于看清动作。 · Play at quarter speed. |
+| `?clones=100` | 指定分身数（10–400，默认 100），关闭自动减少显示数量的策略。 · Set the cast size and disable automatic crowd thinning. |
+| `?liveClones` | 小分身也全程实时求姿。可用 `?clones=100&liveClones` 与同数量的默认渲染对照。 · Force live poses for every clone. Combine with a fixed count for comparisons. |
+| `?stats` | 显示后端、帧率、皮偶数和姿势处理耗时等。 · Show backend, frame rate, puppet count and animation timing. |
+| `?backend=webgpu` | 选择 WebGPU，默认 WebGL2。 · Select WebGPU. WebGL2 is the default. |
+| `?dev` | 按导入映射直接运行源码。 · Run the source modules through the import map. |
+
+带 `slow` 或 `clones` 参数时不写成绩。 · Runs with `slow` or `clones` do not save records.
 
 ## 美术是怎么来的 · Where the art comes from
 
-没有一张手绘位图。每片皮的轮廓、染色和镂空花纹都写在 `tools/puppets/` 里，由 `tools/author.mjs` 画成矢量图、拼成图集，并写出把它们重新连起来的 Spine 骨骼与动画；幕布、戏台、布景和地面的瓦片出自 `tools/scenery.mjs`；关卡在 `tools/levels/` 里用字母格子摆出来，写成 Tiled 地图。皮影本来就是关节相连的平面偶，所以骨骼动画在这里就是它本来的动法。
+每片皮的轮廓、染色和镂空花纹都写在 [tools/puppets/](tools/puppets/)。[tools/author.mjs](tools/author.mjs) 将矢量皮片排入单页图集，为每具皮偶生成 `egret.bones/1` 骨架、动作、图集索引和 PNG。悟空和天兵的腿部角度由 [footwork.mjs](tools/puppets/footwork.mjs) 按髋部和落脚点在生成时解算。幕布、戏台、布景和地面的瓦片出自 `tools/scenery.mjs`，关卡由 `tools/levels/` 的字母格子生成 Tiled 地图。
 
-No picture here was painted by hand. The outline, dye and carving of every piece of leather is written in `tools/puppets/`; `tools/author.mjs` draws them as vectors, packs them into an atlas, and writes the Spine skeleton and animations that join them again. The cloth, the booth, the scenery and the tiles of the ground come from `tools/scenery.mjs`, and a level is laid out as a grid of letters in `tools/levels/` and written as a Tiled map. A shadow puppet is a flat figure jointed at the limbs, so skeletal animation is simply how it moves.
+Each puppet starts with vector outlines, dyes and cutouts in `tools/puppets/`. The authoring tool packs the pieces into a single PNG per puppet and writes its atlas index, skeleton and animation timelines. It solves the Monkey King’s and soldiers’ knee and ankle angles from the hip and foot marks during generation. The scenery comes from `tools/scenery.mjs` and letter grids in `tools/levels/` become Tiled maps.
 
 ```
 node tools/author.mjs                重新生成 assets/ · rebuilds assets/
@@ -138,9 +155,9 @@ Drawing needs Playwright with Chromium (set `PLAYWRIGHT` to its module path if i
 
 ## 加载 · Loading
 
-页面加载的是 `build/lantern.js`：`tools/bundle.mjs` 把游戏自己的模块和 `vendor/` 里的引擎运行库打成一个压缩过的文件，两百六十个模块变成一次请求。它还在 `index.html` 里列出第一幕要读的每个文件，让浏览器在代码还没到时就开始取；开锣键下面的金线随文件到齐而填满。幕布是唯一不透明的大图，存成 JPEG。
+`index.html` 优先预加载压缩入口 `build/lantern.js`。原生戏单出现后，游戏并行读取三幕地图、布景、皮偶和 HUD 装饰，开锣前预绘一次场景。配乐在进场时按需加载。`tools/bundle.mjs` 以 esbuild 打包源码与引擎，并把输入指纹、模块数和字节数写入 [build/lantern.json](build/lantern.json)。
 
-The page loads `build/lantern.js`: `tools/bundle.mjs` packs the game's own modules and the engine runtime in `vendor/` into one minified file, so that two hundred and sixty modules are one request. It also lists in `index.html` every file the first act reads, so that the browser starts on them while the code is still on its way; the gold line under the gong fills as they arrive. The cloth is the one large picture with nothing to see through, and is kept as a JPEG.
+The page preloads the minified game module first. With the native playbill on screen, it loads all three maps, scenery, puppets and HUD art in parallel, then renders the stage behind the playbill before enabling Begin. Music loads on entry to an act. The esbuild step records the input hash, module count and size in `build/lantern.json`.
 
 ```
 node tools/bundle.mjs                改过 src/、vendor/ 或 assets/ 之后重新打包 · packs again after a change under src/, vendor/ or assets/
@@ -158,25 +175,40 @@ python tools/compose-score.py ./score-export --ffmpeg ffmpeg
 
 ## 运行与测试 · Run and test
 
+从仓库根目录恢复共享引擎文件并启动 HTTP 服务。 · Restore the shared engine snapshot and serve the game from the repository root.
+
+```sh
+node tools/engine-files.mjs hydrate --game LanternShadows
+python3 -m http.server 4180
 ```
-python3 -m http.server 4180        在仓库根目录执行，然后打开 /LanternShadows/ · from the repository root, then open /LanternShadows/
-node --test test/*.test.mjs        在本目录执行 · from this folder
+
+打开 [本地试玩](http://localhost:4180/LanternShadows/)。在另一个终端进入 `LanternShadows/` 运行检查。 · Open the [local game](http://localhost:4180/LanternShadows/) and run the checks from `LanternShadows/` in another terminal.
+
+```sh
+node --test test/*.test.mjs
+node test/accept.mjs
 ```
+
+[test/puppet-motion.test.mjs](test/puppet-motion.test.mjs) 直接采样原画姿态，检查支撑脚偏移、面部遮挡、翎子高度和皮偶连接。浏览器验收使用 Playwright 和 Chromium。百身术的固定步长测试与全实时对照见 [test/perf](test/perf/README.md)。
+
+The motion tests sample authored poses for foot drift, face clearance, feather height and joint behavior. Browser acceptance uses Playwright and Chromium. The [profiling guide](test/perf/README.md) covers fixed-step and fully live clone runs.
 
 ## 许可 · Licences
 
-游戏代码与生成的美术以 Apache-2.0 发布。引擎运行库与其依赖的许可见 `vendor/NOTICE`；其中 Spine 运行库按 Spine Runtimes License Agreement 使用，要求使用者持有 Spine 编辑器授权。
+游戏代码、生成的美术和白鹭龙骨播放器采用 Apache-2.0。引擎及依赖的来源和许可见 [vendor/SOURCE.md](vendor/SOURCE.md) 与 [vendor/NOTICE](vendor/NOTICE)。本版不再分发 Spine 运行库。
 
-The game's code and its generated art are released under Apache-2.0. The engine runtime and its dependencies are listed in `vendor/NOTICE`; the Spine runtime among them is used under the Spine Runtimes License Agreement, which requires a Spine Editor license of whoever uses it.
+The game code, generated art and Egret Bones player use Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) and [vendor/NOTICE](vendor/NOTICE) for engine and dependency notices. This release no longer ships the Spine runtime.
 
 ## 用到的引擎能力 · What it uses of the engine
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
-| Spine 骨骼动画 · Spine skeletal animation (`@egret/spine`) | 十种皮偶（第二幕添了力士、仙鹤、二郎神、他变的鹰和 15 根骨骼的哮天犬；鹰与仙鹤骨骼同名，共用一套动画；二郎神法天象地时整副骨骼按比例放大），其中：悟空 25 根骨骼、24 片皮、12 段动画；哪吒 21 根骨骼、19 片皮、17 段动画；枪兵与弓手各 18 根骨骼；木人桩 8 根。一幕里同台 14 个，只推进镜头附近的；使出身外身时再加一百个悟空，一共两千五百多根骨骼同时在动。动画之间有混合，受击时整台戏定格几帧。 · Ten puppets (act two adds the shield-bearer, the crane, Erlang, the hawk he becomes and a hound of 15 bones; the hawk has the crane's bones under other feathers and moves by the crane's animations; and when Erlang grows, his whole skeleton is scaled), among them the Monkey King with 25 bones, 24 pieces and 12 animations; Nezha with 21 bones, 19 pieces and 17 animations; a spearman and an archer with 18 bones each; and a post with 8. Fourteen share the stage in an act, and only those near the camera are moved on; the body beyond the body adds a hundred Monkey Kings, more than two and a half thousand bones moving at once. Animations blend into one another, and the whole stage holds still for a few frames when a blow lands. | `src/puppets.mjs` |
+| 白鹭龙骨 7 · Egret Bones (`egret.bones/1`) | 13 具皮偶合计 220 根骨骼、209 个槽、97 段动画（含独立轨）。其中悟空 25 根骨骼、24 片皮、14 段动画，哪吒 21 根骨骼、21 片皮、17 段动画。 · The 13 authored rigs contain 220 bones, 209 slots and 97 clips, including overlay tracks. Wukong has 25 bones and 14 clips. Nezha has 21 bones and 17 clips. | [src/puppets.mjs](src/puppets.mjs) |
+| 逐骨绘制 · Live poses | 同种皮偶共享骨架和贴图，各自维护播放时间、混合与事件。实时姿态按皮片顺序合并到每个角色的 `Mesh2D`。 · Actors share the rig and texture and keep independent clocks, transitions and events. Each live actor draws its ordered pieces in one `Mesh2D`. | [src/bones-runtime/](src/bones-runtime/), [src/puppets.mjs](src/puppets.mjs) |
+| 分身图集 · Clone atlas | 戏单可操作后，用同一骨架求值器采样待机、跑、跳、下落和三段连击，共 92 帧，排进一张内存图集。仅小分身单独播放这七段动作时取最近一帧。分身过渡、翻身及主角和首领全程实时求姿。 · Once the playbill accepts input, the same rig evaluator generates 92 samples across seven clips. Small clones use the nearest sample during steady playback. Transitions, tumbles, the hero and bosses use live poses. | [src/clone-cache.mjs](src/clone-cache.mjs) |
 | 多轨动画 · Animation tracks | 悟空的金箍棒在不在手里是单独一条轨（被金刚琢套走时收起）。哪吒同时放三条轨：第一条是他在做什么，第二条收放三头六臂，第三条管乾坤圈在不在手里。后两条只动自己那块骨头，其余照旧。 · Whether the staff is in the Monkey King's hand is a track of its own (it is put away when the snare takes it). Nezha plays three tracks at once: what he is doing on the first, his three heads and six arms shown or put away on the second, and whether the ring is in his hand on the third. The upper two move only their own bone and leave the rest as it was. | `src/puppets.mjs` |
 | 瓦片地图 · Tile map (`@egret/engine/tilemap`) | 每一幕是一张 Tiled 地图，各用自己的一套瓦片（南天门的石台与云，蟠桃园的草地与树枝，兜率宫的地板与回廊）：引擎用它画地面，规则读同一个文件里的实心格、可以站的格和摆放的东西。换幕时拆掉上一幕的地图、布景和皮偶，搭起下一幕的。 · Each act is a Tiled map with a tile set of its own (stone and cloud for the gate, turf and boughs for the orchard, boards and galleries for the palace): the engine draws the ground from it, and the rules read the solid cells, the cells that can be stood on and the things placed in the same file. Between acts the last one's map, scenery and puppets are taken down and the next one's put up. | `src/main.mjs` |
-| 资源清单 · Resource manifest | 骨骼、图集和贴图由清单登记，按清单里的校验和核对后加载。图片由浏览器自带的图片解码读入（`src/pictures.mjs`），这条路在各家手机浏览器上都走得通。 · Skeletons, atlases and their pages are listed in a manifest and checked against its checksums as they load. Pictures are decoded by the browser's own image element (`src/pictures.mjs`), a way that works in every phone browser. | `src/pictures.mjs` |
+| 资源清单 · Resource manifest | 检查骨架、图集与贴图依赖，在浏览器支持 `crypto.subtle` 时核对清单中的 SHA-256。图片由浏览器图像元素解码。 · The loader validates rig, atlas and page dependencies and checks SHA-256 where Web Crypto is available. The browser decodes images. | [src/pictures.mjs](src/pictures.mjs), [src/puppets.mjs](src/puppets.mjs) |
 | 混合模式 · Blend modes | 皮偶与布景用正片叠底画在幕布上：皮只会让透过它的光变暗，两片叠着的地方更暗；火星用相加。 · Puppets and scenery are multiplied onto the cloth, since leather only darkens the light that passes through it, and where two pieces overlap it is darker still. Sparks are added. | `src/main.mjs` |
 | 2D 摄像机 · 2D camera | 跟随、前瞻、边界、多层视差、受击震动与重击时的推近。 · Following with a lead, bounds, parallax layers, a shake when a blow lands and a push-in on the heaviest. | `src/main.mjs` |
 | 粒子 · Particles | 火星、稻草屑、脚下的尘，风火轮上和它碾过的地面上的火，丹房里炉口的火柱、打翻的炉火、扇出的火舌与风。 · Sparks, straw, dust underfoot, the fire on the wheels and on the ground they have crossed, and in the palace the columns over the grates, the spilled furnace fire, and the fan's flame and wind. | `src/main.mjs` |
@@ -184,13 +216,19 @@ The game's code and its generated art are released under Apache-2.0. The engine 
 | 输入 · Input | 键盘、手柄（带震动）、触屏。 · Keyboard, gamepad with rumble, and touch. | `src/input.mjs` |
 | 渲染后端 · Renderers | 默认 WebGL2，可选 WebGPU。 · WebGL2 by default, WebGPU on request. | `src/main.mjs` |
 
-## 已验证 · Verified
+## 验证记录 · Verification
+
+当前版本的测试结果与覆盖范围见 [QUALITY.md](QUALITY.md)。以下为 2026 年 11 月迁移前的 Spine 版记录，设备、计时和版本均以当次实测为准。
+
+See [QUALITY.md](QUALITY.md) for current test coverage. The November 2026 results below were collected with the earlier Spine runtime.
+
+### 迁移前的记录 · Archived results
 
 - 2026-11-27：固定百身术 100 分身、同逻辑进度 Fold7 严格 A/B/B/A 与低开销 B/A/B；共同准入的几何准备 p95 12.0 → 7.8 ms、低探针候选两轮密集 p95 33.2 ms，原版 49.7 ms。更新后的集成候选真实 PC/Fold7 与 Node 90/90、浏览器 13/13 通过，未改变规则和资源。详见 [QUALITY.md](QUALITY.md) 与 [本地复现](test/perf/tail-20261127/README.md)。 · Matched physical-device clone geometry work decreases; all original counts, state, events and rules retained.
 
 - 2026-11-26：使用引擎主干 8e70dcb3 的官方生成副本，重建轻量单文件及开发模式的入口映射。89 项游戏 Node 测试全部通过，保持三幕规则、资源校验、历史通关记录和独立单棒试演。 · Official engine copy 8e70dcb3; rebuilt the compact package and development import map. All 89 Node tests passed, including three-act rules, resource integrity, campaign records and separate staff trials.
 
-- 2026-11-21 引擎副本升级到 `b5628eb`、重新打包后：85 项 Node 测试通过；无头 Chromium 下打包页面和 `?dev` 都能开始，第一幕和第三幕各打 20 秒无控制台错误（`?clones=200` 时的 Spine 实例上限报错升级前后都有，见已知问题）。 · After the engine update and a new pack: 85 tests pass, both the packed page and ?dev start, and acts one and three play clean.
+- 2026-11-21 引擎副本升级到 `b5628eb`、重新打包后：85 项 Node 测试通过；无头 Chromium 下打包页面和 `?dev` 都能开始，第一幕和第三幕各打 20 秒无控制台错误（`?clones=200` 时的 Spine 实例上限报错升级前后都有，见当时的 [ENGINE-NOTES 第 3 条](ENGINE-NOTES.md)）。 · After the engine update and a new pack: 85 tests pass, both the packed page and ?dev start, and acts one and three play clean.
 - 2026-11-21 在提交 `fc1dacb`、Node 22.23.4 下运行 `node --test test/*.test.mjs`：85 项全部通过（三幕的规则、Boss、分身、资源清单与校验和、打包文件不比源码旧）。 · `node --test` at commit `fc1dacb` with Node 22.23.4: all 85 tests pass, including the check that the packed file is not older than its sources.
 - 2026-11-20 `node tools/quality.mjs LanternShadows` 在无头 Chromium + SwiftShader 下测了 16 个自动项，结果见 [QUALITY.md](QUALITY.md)；软件渲染下桌面帧时间 p95 为 66.7 ms，不代表真显卡。 · The 16 automatic quality items in headless Chromium with software rendering; the frame time there says nothing of a real GPU.
 
@@ -202,23 +240,23 @@ The game's code and its generated art are released under Apache-2.0. The engine 
 
 - 2026-11-26 原生 UI：89 项 Node、12 项浏览器验收全部通过；PC 和 Fold7 真机按正常规则实打三幕，原生触控会话、结算、记录刷新、单棒试演通过。PC 分身独立短测 p95 16.8 ms；Fold7 普通战斗仍为 16.7 ms，密集分身 p95 49.7 ms。详见 [QUALITY.md](QUALITY.md)。 · Native UI migration: 89 Node and 12 browser checks pass; real PC and Fold7 clear all acts, with records and trial. Isolated desktop clone p95 16.8 ms; Fold7 ordinary 16.7 ms and dense 49.7 ms. See QUALITY.md.
 
-- 2026-11-26 百身术专项：Fold7 固定场景 100 分身实测九块（共 2,970 帧）；原生 HUD 共享装饰图集减少实际 draw calls 中位 43→33、提交间隔中位 33.1→17.8 ms，密集 p95 仍约 49.7 ms。最终正式包真实触控短测、90 项 Node、12 项浏览器验收通过。可公开复现见 [test/perf](test/perf/README.md)。 · Controlled 100-clone profiling and native HUD atlas reduce median rendering cost; tail remains open.
+- 2026-11-26 百身术专项：Fold7 固定场景 100 分身实测九块（共 2,970 帧）；原生 HUD 共享装饰图集减少实际 draw calls 中位 43→33、提交间隔中位 33.1→17.8 ms，密集 p95 仍约 49.7 ms。最终正式包真实触控短测、90 项 Node、12 项浏览器验收通过。历史数据和对应脚本版本见 [test/perf](test/perf/README.md#history)。 · Controlled 100-clone profiling and native HUD atlas reduce median rendering cost; tail remains open.
 
 
-- Fold7 最新百身术受控 A/B/A：拆开 Spine 动画/骨骼语义与网格发布，延期可省去背压跳过帧的网格工作；但真实提交间隔 p50 16.7→33.1→16.7 ms，因此保留生产同步发布。完整逐帧严格等价检查及 990 帧数据在 [test/perf](test/perf/README.md)，正式版 100 分身、规则与引擎副本未改。 · Controlled physical-device A/B/A found that mesh deferral saved rejected-frame CPU but worsened cadence. The release is unchanged; see the detailed reproducer and evidence.
+- Fold7 旧版百身术受控 A/B/A：拆开 Spine 动画/骨骼语义与网格发布，延期可省去背压跳过帧的网格工作；但真实提交间隔 p50 16.7→33.1→16.7 ms，因此保留生产同步发布。完整逐帧严格等价检查及 990 帧数据在 [test/perf](test/perf/README.md#history)，正式版 100 分身、规则与引擎副本未改。 · Controlled physical-device A/B/A found that mesh deferral saved rejected-frame CPU but worsened cadence. The release is unchanged; see the detailed reproducer and evidence.
 
 - 2026-11-27 引擎升级：90/90 Node、13/13 浏览器验收全部通过，既有标题/暂停画面基线差异 0.67%/1.87%。真实 PC/Fold7 普通输入短路线及单独 100 分身诊断通过；没有重新把三幕全部通关，也不宣称密集性能已根治。见 QUALITY.md。 · Engine refresh: 90 Node and 13 browser checks pass; existing title and pause baselines remain within tolerance. Physical short routes and a separately identified 100-clone diagnostic passed; no claim of a new three-act run or universal frame-rate uplift.
 
+- 旧版密集百身术的严格候选曾记录 66.3 ms 长帧。Fold7 自然路线比较中，早期界面与原生界面的 rAF p95 分别约为 33.2–33.3 ms 和 49.7 ms。固定同尺寸画布后两版的实际提交间隔 p95 均约为 50 ms。旧版 Spine 实例上限、同步网格发布和 WebGL2 计时见 [引擎笔记](ENGINE-NOTES.md) 第 3、9、10 条。 · The prior dense test saw a 66.3 ms frame. Fold7 natural runs showed different tails with the two HUDs, while matched backing sizes gave submission p95 near 50 ms for both. Engine notes 3, 9 and 10 cover those historical measurements.
+- 旧版以 `?clones=200` 触发过 Spine 的第 129 个实例创建失败（`SPINE_INSTANCE_LIMIT_FAILED`）。 · The old Spine loader rejected instance 129 in the 200-clone run.
+- 2026-11-26 历史统一品质基线：[QUALITY.md](QUALITY.md)，当时 14/16 达标；F1 无头软件渲染 p95 17.5 ms、L1 限速通用首屏 3.3 s 略超阈值（此前 16.7 ms / 3.1 s）。真实 Fold7 同场景 A/B 单列，不将通用软件测试当真机。 · The historical generic software F1 and startup proxy exceeded their thresholds; this refresh uses targeted acceptance and physical-device routes, not a new full quality-table run.
+
 ## 已知问题 · Known issues
 
-- 百身术密集长尾仍非完全解决：严格候选一次 66.3 ms，余下主要为 Spine 同步发布与 WebGL2 提交波动；集中退场的独立粒子热点已解决（ENGINE-NOTES #9、#13）。 · Residual synchronous Spine and WebGL2 submission variance; no universal FPS claim.
-
-- Fold7 原生 UI 密集百身术仍存在帧率差距，此前自然路线 rAF p95 旧版 33.2–33.3 ms、新版 49.7 ms；本轮固定同背板测量旧新实际提交 p95 均约 50 ms，Atlas 已降低中位开销但尾部仍待优化；已验证 backing 和幕布裁切对照，保留全部分身，详见 ENGINE-NOTES 第 9 条。 · Native UI dense clone p95 remains higher on Fold7; the measured backing and clip comparison did not restore the old result. All clones are retained; see engine note 9.
-
-- `?clones` 设得太大（例如 200）时，同台的 Spine 实例超过引擎每个骨骼的 128 个上限，多出的分身建不出来，控制台报 `SPINE_INSTANCE_LIMIT_FAILED`（ENGINE-NOTES 第 3 条）；默认的一百个不会碰到。 · A large `?clones` (200, say) passes the engine's limit of 128 Spine instances; the default hundred does not.
-- 画面太慢时会自动收回一部分分身（写了 `?clones` 就不收），所以慢的设备上身外身的分身数会少于一百。 · On a slow device some clones are sent back, so fewer than a hundred appear unless `?clones` is given.
-- 第一次加载页面要先下载打包文件和第一幕的全部文件，改过 `src/`、`vendor/` 或 `assets/` 后必须重新运行 `tools/bundle.mjs`，否则页面跑的是旧代码（测试会指出来）。 · After a change under `src/`, `vendor/` or `assets/` the page runs old code until `tools/bundle.mjs` is run again (a test says so).
-- 2026-11-26 历史统一品质基线：[QUALITY.md](QUALITY.md)，当时 14/16 达标；F1 无头软件渲染 p95 17.5 ms、L1 限速通用首屏 3.3 s 略超阈值（此前 16.7 ms / 3.1 s）。真实 Fold7 同场景 A/B 单列，不将通用软件测试当真机。 · The historical generic software F1 and startup proxy exceeded their thresholds; this refresh uses targeted acceptance and physical-device routes, not a new full quality-table run.
+- 默认 100 个分身。在持续慢帧时，游戏可减少显示数量，最少显示到 20 个。`?clones=100` 可固定数量，便于复测。分身计数旁的骨骼数按参与更新的骨架汇总，含使用图集的分身。 · The default cast has 100 doubles. On sustained slow frames the game may reduce the display budget to as few as 20. A fixed `clones` count disables this adjustment. The bone counter includes active rigs represented by cached images.
+- 分身图集在本机生成，无需额外下载。在图集就绪前或生成失败时，分身会使用实时网格。全实时模式的耗时与默认模式需分别测量。 · The clone sheet needs no extra download. The game uses live meshes until the sheet is ready or if creation fails. Measure this path separately from default rendering.
+- 本版已迁离有 128 个实例上限的旧版 Spine 加载器，高数量参数仍需按设备测量。 · The former 128-instance ceiling belonged to the retired Spine loader. Test larger casts on the intended device.
+- 改动 `src/`、`vendor/` 或 `assets/` 后需重新打包。 · Rebuild the bundle after changes under `src/`, `vendor/` or `assets/`.
 
 ## 已解决 · Solved
 
@@ -233,12 +271,11 @@ The game's code and its generated art are released under Apache-2.0. The engine 
 
 - 短横屏落幕上下裁切：印章与统计并排，操作区和挑战完整显示；Fold7 实打第三幕落幕验证 12/12 内容及入口可见/命中。仍有 2 CSS px 装饰性滚动余量。 · Short landscape result clipping fixed; 12/12 result items and control centers were in bounds in a physical-device win, with a 2 px scroll remainder.
 
-- 引擎现在原生处理空的非交互状态文字与独立标签；正常首幕不发布空 Boss/分身占位符（ENGINE-NOTES 7、11）。官方 renderRetry/ beforeRender 替代游戏侧循环重启，仍只允许原有的特定 WebGL2 精度拒绝和限次相机呈现补偿，不延迟任何 Spine 更新（ENGINE-NOTES 12）。 · Native empty text and independent accessible names; bounded render-only recovery replaces the custom loop restart, without deferring Spine.
+- 引擎现在原生处理空的非交互状态文字与独立标签；正常首幕不发布空 Boss/分身占位符（ENGINE-NOTES 7、11）。官方 renderRetry/ beforeRender 替代游戏侧循环重启，仍只允许原有的特定 WebGL2 精度拒绝和限次相机呈现补偿，保持动画时钟与事件顺序（ENGINE-NOTES 12）。 · Native empty text and independent accessible names; bounded render-only recovery replaces the custom loop restart, preserving playback clocks and event order.
 
 ## 未完成 · Unfinished
 
-- iPhone Safari、实体手柄、真实扬声器音质，以及剩余长帧的 GPU 执行与呈现归因尚未验证。 · iPhone Safari, a physical gamepad, acoustic speaker quality and remaining GPU/presentation tail attribution remain unverified.
-- 中端设备、独立扬声器试听和失效资源重试仍需独立验收。 · Mid-range phones, acoustic listening and failed-resource retry need separate acceptance.
+- 实体手柄、扬声器音质、中端机表现、失效资源重试和 GPU 呈现耗时需要独立验收。各机型和浏览器已覆盖的项目见 [QUALITY.md](QUALITY.md)。 · Physical gamepads, speaker quality, mid-range hardware, asset failure recovery and GPU presentation timing require separate checks. See [QUALITY.md](QUALITY.md) for device-specific coverage.
 
 ## 目录 · Layout
 
@@ -255,6 +292,8 @@ src/rules/hero.mjs      悟空的移动、连击与受伤（不含绘制）· ho
 src/rules/foes.mjs      枪兵、弓手、力士、仙鹤、扇火童子与炼丹道士 · the spearman, the archer, the shield-bearer, the crane, the boy with the fan and the alchemist
 src/rules/level.mjs     地面与碰撞，读自关卡地图 · the ground and what stops a body, read from the level's map
 src/puppets.mjs         加载并操纵皮偶 · loads and plays the puppets
+src/bones-runtime/      白鹭龙骨播放器、姿态求值器和图集读取 · Egret Bones player, pose evaluator and atlas reader
+src/clone-cache.mjs     小分身内存图集 · in-memory sheet for small doubles
 src/pictures.mjs        读入图片 · reads pictures in
 src/input.mjs           键盘、手柄、触屏 · keyboard, gamepad, touch
 src/joystick.mjs        横向屏幕摇杆 · horizontal on-screen stick
@@ -269,10 +308,20 @@ test/                   规则与资源的检查 · checks of the rules and the 
 
 ## 引擎副本 · Engine copy
 
-游戏的全部可互动界面由白鹭 Play 的原生视图绘制，使用语义树提供键盘焦点、无障碍名称及浏览器验收入口。扩展屏幕布局在竖屏上将 HUD 和按键安排在皮影幕布之外；原有规则、三幕场景、成绩键和音频混音不改变。横向模拟摇杆和长按跳跃由白鹭原生指针会话处理。只有引擎尚未运行时的可恢复启动提示留在网页中。
+游戏的全部可互动界面由白鹭 Play 的原生视图绘制，使用语义树提供键盘焦点、无障碍名称及浏览器验收入口。扩展屏幕布局在竖屏上将 HUD 和按键安排在皮影幕布之外；三幕共用这套布局。横向模拟摇杆和长按跳跃由白鹭原生指针会话处理。只有引擎尚未运行时的可恢复启动提示留在网页中。
 
-All playable screens use native Egret Play views, with a semantic tree for keyboard focus, accessibility names and browser acceptance. Expanded screen layout keeps the portrait HUD and controls outside the shadow cloth. The original rules, three stages, record keys and audio mix remain unchanged. Horizontal analog input and held jumping use native engine pointer sessions. Only the pre-engine recoverable boot notice remains in HTML.
+All playable screens use native Egret Play views, with a semantic tree for keyboard focus, accessibility names and browser acceptance. Expanded screen layout keeps the portrait HUD and controls outside the shadow cloth. All three acts use this layout. Horizontal analog input and held jumping use native engine pointer sessions. Only the pre-engine recoverable boot notice remains in HTML.
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎和龙骨播放器均取自 [Egret_rebuild 提交 `9c9f7580cfd1b59da43e94e8185f0d555d4efbd9`](https://github.com/cnedwin/Egret_rebuild/commit/9c9f7580cfd1b59da43e94e8185f0d555d4efbd9)。引擎仓库的 `tools/vendor-game.mjs` 生成 [vendor/SOURCE.md](vendor/SOURCE.md) 所列模块。Wing 的播放器单独保存在 `src/bones-runtime/`，游戏仓库已包含这三份文件。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ae9cdef4c91847a6694d1d07277a66910f3e0c0b` (v7.2.6), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine modules and Bones player come from the same commit. The engine vendor tool supplies the modules listed in `vendor/SOURCE.md`. The game also checks in three Wing runtime modules under `src/bones-runtime/`.
+
+更新引擎副本后，可在本目录运行以下命令。同步脚本按 `vendor/SOURCE.md` 记录的提交从本地引擎仓库读取 `Wing/public/runtime/` 的播放器、姿态求值器和图集读取器。 · After updating the engine copy, run these commands from the game directory. The sync script reads the three committed files from the engine checkout at the revision pinned in `vendor/SOURCE.md`.
+
+```sh
+node tools/sync-bones.mjs /path/to/Egret_rebuild
+node tools/author.mjs
+node tools/bundle.mjs
+node --test test/*.test.mjs
+node test/accept.mjs
+```

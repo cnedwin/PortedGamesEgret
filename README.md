@@ -158,9 +158,9 @@ Slam, roll and upgrade toys as a jiggly panda holding off a candy horde.
 
 ### 灯影·闹天宫 · Lantern Shadows
 
-在皮影幕布上挥棍、上挑、召分身，闯过南天门、蟠桃园和兜率宫。
+一声锣响，十三具彩绘皮偶登台。挥棍闯南天门，吹毫毛闹蟠桃园，在兜率宫夺回金箍棒。
 
-Sweep, lift and summon doubles on the shadow-puppet screen across three heavenly stages.
+A gong calls thirteen painted puppets to the stage. Break through the Southern Gate, summon doubles in the Peach Orchard and reclaim your staff in the Tushita Palace.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/LanternShadows/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/lantern) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/lantern) · [游戏指南 / Guide](LanternShadows/README.md)
 
