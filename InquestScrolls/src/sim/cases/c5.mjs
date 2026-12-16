@@ -27,14 +27,14 @@ export default {
   },
   outro: {
     zh: [
-      '屠二招认：有人给了他三十贯新会子，叫他“收拾那个多事的弓手”。给钱的人他没看清脸，只记得那人穿着青色公服，提着县衙的灯笼。',
+      '屠二招认：“他追着我要那三贯钱，我早就恨上他了。偏有人送来三十贯新会子，叫我收拾那个多事的弓手。”给钱的人，他只记得一身青色公服、一盏县衙的灯笼。',
       '包会子的那张空白格目，编号盈字第三十号。格目由提刑司印造，三纸一副，按千字文编号发到县里，只有县尉司收着。沈砚命人去请县尉韦衡问话。',
-      '弓手回来报：县尉昨夜在书房里，悬梁了。'
+      '三更过后，弓手才捎回一句话：“县尉死了，就在他自己的书房里。”'
     ],
     en: [
-      'Tu Er confesses. Someone gave him thirty strings in new notes to "deal with that meddling constable". He never saw the man\'s face; he remembers only a blue-green office robe and a county lantern.',
+      'Tu Er confesses. "He kept after me for those three strings. I already hated him. Then a man offered me thirty in new notes to deal with that meddling constable." All he remembers of the man is a blue-green robe and a county lantern.',
       'The blank form the notes were wrapped in is numbered Ying 30. The forms are printed by the intendant\'s office in sets of three, numbered by the Thousand Character Classic, and sent to the county, where only the sheriff\'s office keeps them. Shen Yan sends for Wei Heng, the sheriff.',
-      'The constables come back with word: last night, in his study, the sheriff hanged himself.'
+      'Only after the third watch comes a short message from the constables. "The sheriff is dead. In his own study."'
     ]
   },
   words: {
@@ -105,8 +105,8 @@ export default {
       kind: 'object',
       title: { zh: '灶后的竹筐', en: 'The basket behind the stove' },
       text: {
-        zh: '弓手从屠二家灶后搜出一只竹筐，里面一包崭新的[[notes]]，三十贯。会子上的号，又是“天字三百二十号”。\n包着它的是一张[[wrapper]]，印着“白蘋县尉司检验格目”的抬头，千字文编号：盈字第三十号。',
-        en: 'From behind Tu Er\'s stove the constables bring out a bamboo basket. In it, a bundle of [[notes]], thirty strings, brand new. The number on them is "Tian 320" again.\nThe bundle is wrapped in a [[wrapper]], headed "Baipin sheriff\'s office: inquest form" and numbered by the Thousand Character Classic: Ying 30.'
+        zh: '弓手从屠二家灶后搜出一只竹筐，里面藏着一包[[notes]]，足有三十贯。会子上的号，又是“天字三百二十号”。\n包着它的是一张[[wrapper]]，印着“白蘋县尉司检验格目”的抬头，千字文编号：盈字第三十号。',
+        en: 'From behind Tu Er\'s stove the constables bring out a bamboo basket. Inside is a bundle of [[notes]] worth thirty strings. The number on them is "Tian 320" again.\nThe bundle is wrapped in a [[wrapper]], headed "Baipin sheriff\'s office: inquest form" and numbered by the Thousand Character Classic: Ying 30.'
       }
     },
     zhaosao: {

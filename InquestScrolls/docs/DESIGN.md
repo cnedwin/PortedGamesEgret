@@ -42,9 +42,10 @@ it does not reason for the player. Such games are well liked for a few reasons, 
 | 看证物 · Looking | 点开过的证物才能收它的词；带下划线的字一点即收 · words can be collected only from evidence that has been opened | `rules.mjs` `seeSpot` `collect` |
 | 填空 · Filling | 只接受同类、已收的词；盖印的页锁定；点已填的空清掉它 · a blank takes only a collected word of its kind; a sealed page is locked | `placeWord` |
 | 核验 · Checking | 一页填满才能核验：全对盖印；错 1–2 处只说“尚有两处以内不实”；错更多只说“不实” · a full page only: all right seals it; one or two wrong says only that; more says only "not true" | `checkPage`（`NEAR = 2`） |
-| 提示 · Hints | 对准第一个空着的空，连要三次逐级加深：1 指出该看的区域（现场里亮起证物），2 说出相关证物的名字，3 问一个引向答案的问题；永远不说答案 · aimed at the first empty blank: 1 lights the area, 2 names the evidence, 3 asks a question; never the answer | `nextHint`（`HINT_LEVELS = 3`） |
+| 提示 · Hints | 优先跟随选中的空位，回现场或续读时保留。未收集的词会指向可摘词的证物。按区域、证物、问题逐级引导 · Follow the chosen blank across screens and reloads. Point to a source of the missing slip, progressing from area to evidence to question. | `nextHint`（`HINT_LEVELS = 3`） |
 | 结案 · Closing | 所有页盖印即结案，下一案解锁；最后一案还要写判词 · all pages sealed closes the case and opens the next; the last also needs the verdict | `pagesDone` `unlocked` |
-| 判词 · Verdict | 主使、同谋、罪名三栏亲手写；名字栏写对一种写法（陆承恩 / 承恩 / Lu Cheng'en…）且不夹带别人的名字才算；罪名分三组要点（伪造会子 / 杀人灭口 / 格目不实），写中两组即可；忽略大小写、空格和标点；只回答“成立 / 不成立” · three fields written by hand; a name counts in any accepted spelling and only if no other person is named with it; two of three groups of charges; case, spaces and punctuation ignored; only "holds" or "does not" | `judgeVerdict` |
+| 前案 · Archive | 从笔录或判词只读查阅已结前案，只展示已经发现的对勘结论 · Review closed cases from notes or the verdict. Only discovered comparisons appear. | `openArchive` |
+| 判词 · Verdict | 三栏边写边存，允许翻阅已盖印的本案。主使、同谋各写一人，罪名三组中至少两组成立。按词组判定，排除常见否定和误含词根的字眼 · Save committed input and allow rereading sealed pages. Name one principal and one accomplice, with two of three charge groups. Phrase checks exclude common denials and accidental matches. | `judgeVerdict` |
 | 笔录与存档 · Notes and save | 每案的进度、看过的证物、词囊、已填的空、盖印、提示次数、笔录和判词随时写入存档，退出后接着玩；坏档另存后重开 · everything of each case is saved as it changes; a broken save is set aside | `saves.mjs` |
 
 ## 3. 谜题的数据与审计 · Puzzle data and the audit

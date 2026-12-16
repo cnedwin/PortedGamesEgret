@@ -41,6 +41,10 @@ findings are "too clean", and with Old Qin, his coroner's aide, reopens them one
 
 Red marks indicate unread exhibits. Jade marks indicate uncollected words. Use the edge arrows to find more evidence. Each case has an optional question. Compare any two inspected sources and revisit a discovered contradiction without spending a hint or filling any blank. Excerpts copy collected words and inspected marks, or a full statement if there are no words to collect. Identical excerpts are skipped. Select a blank to filter slips by category and undo edits before sealing the page.
 
+**遇到疑点 · Stuck on a clue?** 点一下卷宗里拿不准的空位再要提示。回到现场后，后两次提示仍围绕这个空位。第二案起，在笔录或判词里点「前案」，可以翻看已结案件的结案文、自己发现的疑点和笔录。写判词时点「查卷」重读本案，点「写判词」回来接着写，已确认输入的内容自动保存。
+
+Select an empty space before asking for a hint. The next two hints stay with it even after you return to the scene. From case two, open Past cases in your notes or verdict to revisit closed cases, discoveries and personal notes. In the final case, use Dossier to check the sealed pages and return to the verdict. The game saves committed text as you write.
+
 | 输入 · Input | 操作 · Controls |
 |---|---|
 | 鼠标 · Mouse | 点人、点物、点词；拖动画面平移，滚轮缩放；把词签拖到空位，或先点词签再点空位；点已填的空清掉它；悬停时显示证物名 · click people, things and words; drag to pan, scroll to zoom; drag a slip onto a blank, or click the slip then the blank; click a filled blank to empty it; hover names the evidence |
@@ -96,7 +100,7 @@ On LAN HTTP, browsers without `crypto.subtle.digest` use engine labels for parag
 ## 已验证 · Verified
 - 2026-11-28: Windows WebKit iPhone 15 Pro 配置的本机候选首屏、触屏代表路径；非物理 iPhone；见 [QUALITY](QUALITY.md)。 · Candidate launch and representative touch route on Windows WebKit with the iPhone 15 Pro profile; not a physical iPhone. See [QUALITY](QUALITY.md).
 
-- `node --test InquestScrolls/test/*.test.mjs`：41 项通过（Node 24）。案卷审计——六案在中英两套案卷里各自可解、每个空的答案唯一、词囊里没有能同时填进两个空的词，且审计能抓出改坏的案卷；规则（收词、填空、核验的三种结果、三级提示、判词按关键词判定）；存档（新档、坏档、版本）；文字表中英齐全；字体子集盖住全部用字；引擎副本与 import map 一致、规则不碰引擎和页面。 · 41 tests pass in Node 24: the case audit (each case solvable in both languages, every blank with one answer, no word fitting two blanks, a broken case caught), the rules, the save, the word table, the font subset and the engine copy.
+- `node --test InquestScrolls/test/*.test.mjs`：48 项通过（Node 24）。案卷审计——六案在中英两套案卷里各自可解、每个空的答案唯一、词囊里没有能同时填进两个空的词，且审计能抓出改坏的案卷；规则（收词、填空、核验的三种结果、三级提示、判词按关键词判定）；存档（新档、坏档、版本）；文字表中英齐全；字体子集盖住全部用字；引擎副本与 import map 一致、规则不碰引擎和页面。 · 48 tests pass in Node 24: the case audit (each case solvable in both languages, every blank with one answer, no word fitting two blanks, a broken case caught), the rules, the save, the word table, the font subset and the engine copy.
 - `node InquestScrolls/test/accept.mjs`：无头 Chromium（SwiftShader 软件渲染）里走完标题 → 序 → 案情 → 第一案：鼠标点掉老秦、点尸身、点词收进词囊，J 打开卷宗，用鼠标把词签拖进空位，先错一处得到“尚有两处以内不实”，改对盖印，人物页对上名字后结案；第二案连要三级提示；在原生文本框里写笔录并存档；设置里关音乐、切英文；最后一案用画布文字输入写判词、呈上、看到终卷；不用 CanvasKit、用字盘的小游戏模式下证物、笔录和判词都能完成；坏档重开；竖屏 720×1280 打开案件。标题与盖印的卷宗两张截图基线一致，没有控制台错误。 · The whole walk in headless Chromium with software rendering, as listed, with two matching baselines and a clean console.
 - 历史验收 · Earlier build only · 微信小游戏：`tools/wechat.mjs` 导出（主包 2.20 MB，合计 11.57 MB），`node InquestScrolls/test/minigame.mjs` 在引擎的微信替身里（GameGlobal 只有 wx、控制台和计时器，390×844 竖屏，鼠标当手指）从标题一路点进第一案、点尸身收词、在卷宗里填空并点核验盖印、用字盘写笔录、在最后一案用字盘写判词并呈上结案；页面上没有多出元素，没有错误。 · Exported and played in the engine's WeChat stand-in, as listed, with no element leaked and no error.
 - `node tools/check-standard.mjs InquestScrolls --strict`、`npm run check:showcase`、`node tools/capability-matrix.mjs --check` 通过。 · The standard, showcase and capability checks pass.
@@ -124,8 +128,8 @@ On LAN HTTP, browsers without `crypto.subtle.digest` use engine labels for parag
 ## 未完成 · Unfinished
 
 - 竖排文字：引擎段落不支持竖排，横屏标题逐字排列书法标签，卷宗正文仍是横排（第 1 条）。 · Vertical text: the engine's paragraphs do not set text vertically; the wide title stacks individual brush labels and the dossier stays horizontal (item 1).
-- 英文版的判词只认少数几种写法（名字的拼写、罪名关键词），没有做更宽的同义词。 · The English verdict accepts only a few spellings and keywords.
-- 没有读屏语义树：画布上的按钮还不能被读屏软件读出。 · No semantic tree yet: screen readers cannot name the canvas buttons.
+- 判词按关键词和词组判断，支持部分繁体写法与英文词形。复杂否定、同义改写仍可能误判。 · Verdict checking uses keywords, some traditional character variants and English word forms. Unusual paraphrases or complex negation may be misread.
+- 网页版将控件名称和前案正文投影到语义树，尚未用读屏软件跑完六案。 · The browser exposes control names and archive text through its accessibility tree. A full screen reader run is pending.
 
 ## 目录结构 · Layout
 

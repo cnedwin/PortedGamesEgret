@@ -12,6 +12,7 @@ import { caseState, collect, nextHint, pagesDone, seeSpot, wordsOfSpot } from '.
 import { openCard } from './card.mjs';
 import { openDossier } from './dossier.mjs';
 import { openReview } from './review.mjs';
+import { openArchive } from './archive.mjs';
 import { openNotes } from './notes.mjs';
 import { openVerdict } from './verdict.mjs';
 import { buildScene } from './scene.mjs';
@@ -66,7 +67,10 @@ export async function caseScreen(app, layer, caseId) {
   });
   let pinchFrom = 1;
   game.gestures(input, {
-    drag: (d) => scene.pan(d.dx, d.dy),
+    drag: (d) => {
+      hintStrip.visible = false;
+      scene.pan(d.dx, d.dy);
+    },
     pinch: (p) => {
       if (p.phase === 'start' || p.scale === 1) pinchFrom = 1;
       scene.zoomBy(p.scale / pinchFrom);
@@ -154,8 +158,9 @@ export async function caseScreen(app, layer, caseId) {
   layer.addChild(hintStrip);
   hintStrip.visible = false;
   const hintScope = game.engine.createScope();
-  let hintPara = null;
+  let hintPara = null, fadeHint, hintSpots = [];
   async function showHintText(text) {
+    fadeHint?.stop();
     for (const ch of kids(hintStrip)) type.discard(ch);
     hintStrip.graphics.clear();
     const w = Math.min(game.screen.width - 40, 900);
@@ -164,7 +169,13 @@ export async function caseScreen(app, layer, caseId) {
     if (disposed || own !== hintPara || !m) return;
     const h = m.height + 36;
     hintStrip.x = (game.screen.width - w) / 2;
-    hintStrip.y = (portrait ? game.screen.height - bottomH : game.screen.height) - h - 76;
+    // Leave the lower foreground (especially the fifth case) free to inspect.
+    // Reserve the opposite edge when the clue itself points at a high object.
+    const high = st.hint && hintSpots.some(id => {
+      const spot = scene.spots.find(s => s.id === id);
+      return spot && scene.toStage(spot.pin.x, spot.pin.y)[1] < topH + h + 48;
+    });
+    hintStrip.y = high ? area.h - h - 34 : topH + 16;
     hintStrip.graphics.beginFill(PAPER, 0.97).drawRect(0, 0, w, h).endFill();
     hintStrip.graphics.beginFill(0xc9a75a, 1).drawRect(0, 0, 6, h).endFill();
     hintStrip.graphics.lineStyle(1, 0x6b5236, 0.8).drawRect(0, 0, w, h);
@@ -175,9 +186,14 @@ export async function caseScreen(app, layer, caseId) {
     hitBox(hintStrip, 0, 0, w, h);
     hintStrip.visible = true;
     hintStrip.alpha = 1;
-    game.tween(hintStrip).wait(9).to({ alpha: 0 }, 0.6).call(() => (hintStrip.visible = false));
+    fadeHint = game.tween(hintStrip).wait(9).to({ alpha: 0 }, 0.6).call(() => (hintStrip.visible = false));
   }
-  game.onTap(hintStrip, () => (hintStrip.visible = false));
+  game.onTap(hintStrip, () => {
+    hintStrip.visible = false;
+    const [sx, sy] = scene.toScene(game.pointer.x - game.screen.x, game.pointer.y - game.screen.y);
+    const hit = scene.spotAt(sx, sy);
+    if (hit) openSpot(hit.id);
+  });
 
   const qin = new Sprite();
   layer.addChild(qin);
@@ -192,6 +208,7 @@ export async function caseScreen(app, layer, caseId) {
     st,
     lang: app.lang,
     case: c,
+    onArchive: caseId === 'c1' ? undefined : () => openPast(overlay?.kind),
     picture: (spotId) => pictureOf(caseId, spotId),
     onClose: () => {
       overlay = null;
@@ -234,9 +251,26 @@ export async function caseScreen(app, layer, caseId) {
     overlay.kind = 'card';
     app.setFocus(overlay.focus);
   }
+  // Reading a closed file must not select a different case or move the save's resume point.
+  function openPast(from, saved) {
+    if (disposed) return;
+    overlay?.close?.();
+    const book = openArchive(overlayLayer, {
+      ...common,
+      onClose() {
+        common.onClose();
+        if (disposed) return;
+        if (from === 'verdict') openVerdictNow();
+        else openNotesNow();
+      }
+    }, saved);
+    book.from = from;
+    overlay = book;
+    app.setFocus(book.focus);
+  }
   async function openDossierNow(page) {
     if (overlay && overlay.kind !== 'card') return;
-    if (c.verdict && pagesDone(st, c) && !st.solved) return openVerdictNow();
+    if (!page && c.verdict && pagesDone(st, c) && !st.solved) return openVerdictNow();
     overlay?.close?.();
     overlay = { kind: 'dossier' };
     dismissLesson();
@@ -250,7 +284,8 @@ export async function caseScreen(app, layer, caseId) {
         onFocus: (list) => app.setFocus(list),
         onSealed: finishCase,
         onChecked: (result) => result === 'near' && teach('near', true),
-        onHint: (pageId) => hint(pageId)
+        onHint: hint,
+        onVerdict: openVerdictNow
       },
       page
     );
@@ -288,6 +323,10 @@ export async function caseScreen(app, layer, caseId) {
     overlay = openVerdict(overlayLayer, c, {
       ...common,
       board: app.board,
+      onDossier() {
+        overlay?.close?.();
+        void openDossierNow(c.pages.at(-1).id);
+      },
       onDone: () => {
         if (disposed) return;
         app.sound.music('closed');
@@ -320,8 +359,8 @@ export async function caseScreen(app, layer, caseId) {
       if (!disposed) void app.go('outro', caseId);
     });
   }
-  function hint(pageId) {
-    const h = nextHint(st, c, pageId);
+  function hint(pageId, blankId) {
+    const h = nextHint(st, c, pageId, blankId);
     app.save();
     if (!h) return void showHintText(app.say('hintNone'));
     app.sound.play('hint');
@@ -330,11 +369,12 @@ export async function caseScreen(app, layer, caseId) {
     const where = app.say('hintFor', { page: page.title[lang] });
     let text;
     if (h.level === 1) text = `${where}：${app.say('hintArea')}`;
-    else if (h.level === 2) text = `${where}：${app.say('hintSpots', { spots: h.spots.map((s) => c.spots[s].title[lang]).join(lang === 'zh' ? '、' : ', ') })}`;
+    else if (h.level === 2) text = `${where}：${app.say('hintSpots', { spots: h.evidenceNames[lang].join(lang === 'zh' ? '、' : ', ') })}`;
     else text = `${where}：${app.say('hintWhy', { why: h.why[lang] })}`;
     if (lang === 'en') text = text.replace('：', ': ');
     if (h.level < 3) scene.showSpots(h.spots);
     if (overlay?.kind === 'dossier') return void overlay.showHint(text);
+    hintSpots = h.spots;
     void showHintText(text);
   }
 
@@ -465,15 +505,17 @@ export async function caseScreen(app, layer, caseId) {
       return {
         pendingOutro: !alreadySolved && st.solved, cam: { ...scene.cam }, kind: overlay?.kind,
         spotId: overlay?.spotId, page: overlay?.page, picks: overlay?.picks?.(),
+        archive: overlay?.bookmark?.(), from: overlay?.from,
         lesson: qin.visible ? lessonStep : undefined
       };
     },
-    async restore({ cam, kind, spotId, page, picks, lesson }) {
+    async restore({ cam, kind, spotId, page, picks, lesson, archive, from }) {
       Object.assign(scene.cam, cam);
       scene.setArea(area);
       if (kind === 'card' && spotId) await openSpot(spotId, page);
       if (kind === 'dossier') await openDossierNow(page);
       if (kind === 'notes') openNotesNow();
+      if (kind === 'archive') openPast(from, archive);
       if (kind === 'review') openReviewNow(picks);
       if (kind === 'menu') openMenu();
       if (kind === 'verdict' && !st.solved) openVerdictNow();
@@ -495,8 +537,8 @@ export async function caseScreen(app, layer, caseId) {
     keys: {
       e: () => overlay?.kind === 'review' ? overlay.close() : openReviewNow(),
       j: () => (overlay?.kind === 'dossier' ? overlay.close?.() : openDossierNow()),
-      n: () => (overlay?.kind === 'notes' ? overlay.close?.() : openNotesNow()),
-      h: () => { if (!overlay || overlay.kind === 'dossier') hint(overlay?.page); }
+      n: () => { if (!overlay) openNotesNow(); else if (overlay.kind === 'notes') overlay.close(); },
+      h: () => { if (!overlay || overlay.kind === 'dossier') hint(overlay?.page, overlay?.hintBlank); }
     },
     pan: (dx, dy) => !overlay && scene.pan(dx, dy),
     zoom: (f) => !overlay && scene.zoomBy(f),
@@ -510,6 +552,7 @@ export async function caseScreen(app, layer, caseId) {
       disposed = true;
       overlay?.close?.();
       for (const node of spotNodes) node.remove();
+      fadeHint?.stop();
       hintScope.dispose();
       hoverScope.dispose();
       pictureScope.dispose();

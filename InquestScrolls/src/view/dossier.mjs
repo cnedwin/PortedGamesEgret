@@ -3,7 +3,7 @@
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { Sprite } from '@egret/engine';
 import { KINDS, KIND_ORDER } from '../sim/kinds.mjs';
-import { blanksOfPage, checkPage, pageFull } from '../sim/rules.mjs';
+import { blanksOfPage, checkPage, pageFull, pagesDone } from '../sim/rules.mjs';
 import { draftEdits, passage, slipPages, tapArea } from './dossier-tools.mjs';
 import { INK, PAPER, VERMILION } from './type.mjs';
 import { RULE, WOOD, at, fitSize, hitBox, kids, shown, touchHeight } from './ui.mjs';
@@ -31,6 +31,8 @@ export async function openDossier(layer, c, app, startPage) {
   const edits = draftEdits(st, c);
   let current = startPage && c.pages.some((p) => p.id === startPage) ? startPage : (c.pages.find((p) => !st.sealed.includes(p.id)) ?? c.pages[0]).id;
   const sealed = () => st.sealed.includes(current);
+  const mayWrite = () => !!c.verdict && !st.solved && pagesDone(st, c);
+  const hintBlank = () => wanted?.pageId === current && !sealed() ? wanted.blank : undefined;
   const fit = (text, width, size, brush = false) => fitSize(type, text, size, width, brush);
   const label = (holder, word, x, y, opts) => at(type.label(holder, word, { middle: true, ...opts }), x, y);
 
@@ -55,7 +57,7 @@ export async function openDossier(layer, c, app, startPage) {
   const titleW = portrait ? W - 318 : zh ? 162 : 274;
   label(panel, c.title[lang], 34, rowY, { size: fit(c.title[lang], titleW, 35, true), brush: true, colour: PAPER });
   const closeBtn = kit.button(panel, app.say('close'), { x: W - 82, y: rowY, w: 118, h: touch, size: compact ? 28 : 22, dark: true }, close);
-  const hintBtn = kit.button(panel, app.say('hint'), { x: W - 210, y: rowY, w: 118, h: touch, size: compact ? 28 : 22, dark: true }, () => app.onHint(current));
+  const hintBtn = kit.button(panel, app.say('hint'), { x: W - 210, y: rowY, w: 118, h: touch, size: compact ? 28 : 22, dark: true }, () => app.onHint(current, hintBlank()));
   const tabsX = portrait ? 24 : titleW + 62;
   const tabsY = rowY + (portrait ? touch + gap : 0);
   const available = W - tabsX - (portrait ? 24 : 290) - gap * (c.pages.length - 1);
@@ -87,6 +89,8 @@ export async function openDossier(layer, c, app, startPage) {
   panel.addChild(foot);
   foot.graphics.beginFill(gold, 0.8).drawRect(0, -10, page.w, 2).endFill();
   const checkBtn = kit.button(foot, app.say('check'), { x: page.w - 74, y: touch / 2, w: 148, h: touch, primary: true, size: compact ? 30 : 25 }, () => {
+    if (closed) return;
+    if (mayWrite()) return app.onVerdict();
     if (!sealed()) return check();
     const next = c.pages.find(p => !st.sealed.includes(p.id));
     if (next) show(next.id);
@@ -103,8 +107,10 @@ export async function openDossier(layer, c, app, startPage) {
     result.dropSemantic = () => status.remove();
   }
   function refreshActions() {
-    checkBtn.setText(sealed() ? (zh ? '下一页' : 'Next') : app.say('check'));
-    checkBtn.setEnabled(!sealed() || c.pages.some(p => !st.sealed.includes(p.id)));
+    const done = pagesDone(st, c);
+    checkBtn.setText(mayWrite() ? app.say('verdict') : sealed() ? (zh ? '下一页' : 'Next') : app.say('check'));
+    checkBtn.setEnabled(!done || mayWrite());
+    hintBtn.setEnabled(!done);
     undoBtn.setEnabled(edits.canUndo(current));
     updateTabs();
   }
@@ -157,6 +163,8 @@ export async function openDossier(layer, c, app, startPage) {
   }
   const empty = type.paragraph(scope, { text: app.say('pouchEmpty'), width: pouch.w - 16, size: compact ? 26 : 21, locale: lang, colour: RULE });
   chips.addChild(empty.holder);
+  const missing = app.say('noWordOfKind');
+  const emptyKind = label(chips, missing, 0, rowH / 2, { size: fit(missing, pouch.w - 8, compact ? 26 : 21), colour: RULE });
   function layoutSlips() {
     const items = [...chipSprites].filter(([id]) => !wanted || kindOf(id) === wanted.kind).map(([id, s]) => ({ id, w: s.slipWidth }));
     pages = slipPages(items, pouch.w, pouch.h - rowH - 14, rowH, gap);
@@ -166,7 +174,8 @@ export async function openDossier(layer, c, app, startPage) {
       s.alpha = !selected || id === selected ? 1 : 0.52;
     }
     for (const { id, x, y } of pages[sheet]) at(chipSprites.get(id), x, y).visible = true;
-    empty.holder.visible = !items.length;
+    empty.holder.visible = !items.length && !wanted;
+    emptyKind.visible = !items.length && !!wanted;
     cancel.visible = kindTitle.visible = !!wanted;
     pouchTitle.visible = !wanted;
     if (wanted) {
@@ -240,7 +249,7 @@ export async function openDossier(layer, c, app, startPage) {
     refreshActions();
     layoutSlips();
     buildTargets();
-    refreshFocus();
+    refreshFocus(!!wanted);
     result.setText(sealed() ? app.say('pageSealed') : '');
     paintTargets();
   }
@@ -317,7 +326,7 @@ export async function openDossier(layer, c, app, startPage) {
     g.clear();
     for (const t of targets) {
       const colour = KINDS[t.kind].colour;
-      const hot = wanted === t || hovered === t;
+      const hot = hintBlank() === t.blank || hovered === t;
       const want = !sealed() && (hot || (selected && kindOf(selected) === t.kind));
       for (const r of t.rects) {
         g.beginFill(colour, want ? 0.23 : t.word ? 0.06 : 0.12).drawRect(r.x, r.y, r.w, r.h).endFill();
@@ -327,7 +336,9 @@ export async function openDossier(layer, c, app, startPage) {
     }
     if (sealed()) return;
     result.setColour(wanted || selected || pageFull(st, c, current) ? VERMILION : WOOD);
-    if (wanted) result.setText(zh ? '点词签填入 · 再点空位取消' : 'Pick a slip or tap again');
+    if (wanted) result.setText(emptyKind.visible
+      ? (zh ? '点提示，回现场查证' : 'Use Hint to investigate')
+      : (zh ? '选词填入 · 或点提示' : 'Pick a slip or use Hint'));
     else if (selected) result.setText(zh ? '点同色空位 · 再点词签取消' : 'Pick a matching blank');
     else if (pageFull(st, c, current)) result.setText(zh ? '已填满，可以核验' : 'Ready to check');
     else result.setText(zh ? '点空位选词 · 点已填处清空' : 'Tap a blank to filter slips');
@@ -379,11 +390,7 @@ export async function openDossier(layer, c, app, startPage) {
     app.dismissLesson?.();
     if (selected && kindOf(selected) === t.kind) return put(t, selected);
     if (t.word && !selected) return put(t, null);
-    if (wanted === t) return resetChoice();
-    if (!st.found.some(w => kindOf(w) === t.kind)) {
-      kit.toast(app.say('noWordOfKind'));
-      return;
-    }
+    if (hintBlank() === t.blank) return resetChoice();
     selected = null;
     wanted = t;
     sheet = 0;
@@ -391,15 +398,18 @@ export async function openDossier(layer, c, app, startPage) {
     paintTargets();
     refreshFocus(true);
   }
-  function afterEdit(id) {
+  function afterEdit(id, cleared) {
     app.sound?.play(id ? 'place' : 'paper');
     app.save();
-    selected = wanted = null;
+    // A cleared guess stays selected through reflow, even before its replacement has been collected.
+    selected = null;
+    wanted = cleared ? { pageId: current, blank: cleared.blank, kind: cleared.kind } : null;
+    if (wanted) sheet = 0;
     void render();
   }
   function put(t, wordId) {
     if (closed || current !== t.pageId || !edits.put(current, t.blank, wordId)) return false;
-    afterEdit(wordId);
+    afterEdit(wordId, wordId === null && t.kind ? t : null);
     return true;
   }
   function check() {
@@ -447,15 +457,19 @@ export async function openDossier(layer, c, app, startPage) {
     const fields = sealed() ? [] : targets.map((t, i) => ({
       sprite: targetSprites[i], ...t.hit, activate: () => tapTarget(t)
     }));
+    const done = pagesDone(st, c);
+    const hintFirst = slipsFirst && wanted && !slips.length;
     focusList = [
+      ...(hintFirst ? [hintBtn.focusRecord] : []),
       ...(slipsFirst ? slips : []),
-      ...tabButtons.map(b => b.focusRecord), ...fields, checkBtn.focusRecord,
+      ...tabButtons.map(b => b.focusRecord), ...fields,
+      ...(!done || mayWrite() ? [checkBtn.focusRecord] : []),
       ...(edits.canUndo(current) ? [undoBtn.focusRecord] : []),
       ...(wanted ? [cancel.focusRecord] : []),
       ...(!slipsFirst ? slips : []),
       ...(sheet > 0 ? [prev.focusRecord] : []),
       ...(sheet < pages.length - 1 ? [next.focusRecord] : []),
-      hintBtn.focusRecord, closeBtn.focusRecord
+      ...(!hintFirst && !done ? [hintBtn.focusRecord] : []), closeBtn.focusRecord
     ];
     if (!slipsFirst) {
       // Continue with the next open field in reading order, then the seal, even on a gamepad.
@@ -505,6 +519,9 @@ export async function openDossier(layer, c, app, startPage) {
     lessonArea: { x: 12 + page.x, y: 12 + page.y, w: page.w, h: page.h },
     get page() {
       return current;
+    },
+    get hintBlank() {
+      return hintBlank();
     },
     get focus() {
       return focusList;

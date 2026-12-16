@@ -263,6 +263,21 @@ try {
   }
   check(levels.join() === '1,2,3', `three hints go area, evidence, question (${levels.join()})`);
 
+  // Changing the target starts at the first level. The next hints come from the scene.
+  await page.keyboard.press('j');
+  await until(page, () => window.egretGame.view.overlay?.kind === 'dossier', 60);
+  await clickNamed(page, '谁，为什么');
+  await view(page, () => window.egretGame.view.overlay.settled());
+  await clickNamed(page, 'dossier-slot-b6');
+  const focused = [];
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('h');
+    await settle(page, 300);
+    const { page: id, blank, level } = await view(page, () => window.egretGame.app.progress().cases.c2.hint);
+    focused.push([id, blank, level].join('/'));
+  }
+  check(focused.join() === 'p2/b6/1,p2/b6/2,p2/b6/3', 'the selected blank stays the hint target after leaving the dossier');
+
   // Notes: the native editor, written into and kept.
   const notesPoint = await pointOfButton(page, '笔录');
   await page.mouse.click(notesPoint.x, notesPoint.y);
@@ -295,6 +310,15 @@ try {
   check(await view(page, (value) => document.activeElement.value === value, note), 'clicking the writing area reopens the saved text');
   await page.mouse.click(closeNote.x, closeNote.y);
   await until(page, () => !window.egretGame.view.overlay && !document.querySelector('textarea'), 20);
+
+  await clickNamed(page, '笔录');
+  await clickNamed(page, '前案');
+  await until(page, () => window.egretGame.view.overlay?.kind === 'archive', 60);
+  check(await view(page, () => window.egretGame.view.overlay.bookmark().caseId === 'c1'), 'only the prior solved case is available from notes');
+  await clickNamed(page, '返回');
+  await until(page, () => window.egretGame.view.overlay?.kind === 'notes', 60);
+  check(await view(page, (value) => window.egretGame.app.progress().cases.c2.notes === value, note), 'returning to notes keeps the current case and text');
+  await clickNamed(page, '合上');
 
   // Settings: music off, then English.
   await view(page, () => window.egretGame.app.overlay('settings'));
@@ -330,13 +354,22 @@ try {
   await view(page, () => window.egretGame.app.go('case', 'c6'));
   await until(page, () => window.egretGame.view?.overlay?.kind === 'verdict', 120);
   for (const [field, text] of [['chief', '陆承恩'], ['partner', '冯禄'], ['crimes', '伪造会子，杀人灭口，伪造格目']]) {
-    await view(page, (f) => window.egretGame.view.overlay.focusField(f), field);
+    await clickNamed(page, 'verdict-' + field);
     await until(page, () => !!document.querySelector('input, textarea'), 30);
     await page.keyboard.insertText(text);
+    if (field === 'chief') {
+      await until(page, () => JSON.parse(localStorage.getItem('inquest-scrolls')).data.progress.cases.c6.verdict?.answers?.chief === '陆承恩', 20);
+      check(await view(page, () => document.activeElement?.value === '陆承恩'), 'the draft is saved while the editor still has focus');
+    }
     await page.keyboard.press(field === 'crimes' ? 'Control+Enter' : 'Enter');
     await settle(page, 300);
   }
   check((await view(page, () => window.egretGame.app.progress().cases.c6.verdict?.answers?.chief)) === '陆承恩', 'the verdict is typed into the canvas text input');
+  await clickNamed(page, '查卷');
+  await until(page, () => window.egretGame.view.overlay?.page === 'p2', 60);
+  await clickNamed(page, '写判词');
+  await until(page, () => window.egretGame.view.overlay?.kind === 'verdict', 60);
+  check(await view(page, () => window.egretGame.app.progress().cases.c6.verdict.answers.crimes === '伪造会子，杀人灭口，伪造格目'), 'sealed pages can be read without losing the verdict');
   check(await view(page, () => {
     const sheet = window.egretGame.view.overlay;
     sheet.send();
@@ -392,6 +425,7 @@ try {
   });
   await until(board, () => window.egretGame.view?.overlay?.kind === 'verdict', 60);
   const tapped = await view(board, () => window.egretGame.view.overlay.boardWrite({ chief: '陆承恩', partner: '冯禄', crimes: '伪造会子杀人' }));
+  check(await view(board, () => JSON.parse(localStorage.getItem('inquest-scrolls')).data.progress.cases.c6.verdict?.answers?.partner === '冯禄'), 'board input also persists before submission');
   check(tapped && (await view(board, () => !document.querySelector('textarea, input'))), 'the word board writes a verdict without any text field');
   await view(board, () => window.egretGame.view.overlay.send());
   await until(board, () => window.egretGame.screen === 'outro', 60);

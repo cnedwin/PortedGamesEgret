@@ -12,7 +12,7 @@ export const QUESTIONS = {
     '灯盏还稳，梁柱却先从墙角塌下。两处烧得并不一样。', 'The lamp stood upright. The beams failed first in the corner. The damage tells two stories.'],
   c5: ['flysickle', 'roll', '谁能替镰柄上的记号作证？', 'Where could the mark on the handle be checked?',
     '名册记得清楚。认刀之前，先分清刻上去的和缠上去的。', 'Check the register carefully. A carved mark and a tied cord are not the same.'],
-  c6: ['inkstone', 'desk', '这份字供，是在这张书案上写的吗？', 'Was the confession written at this desk?',
+  c6: ['inkstone', 'desk', '这份认罪书真是县尉亲笔吗？', 'Did the sheriff really write this confession?',
     '纸上墨还湿，笔毫却早已硬结。再看末尾少了什么。', 'The ink is wet, the brush already stiff. What is missing at the end?']
 };
 

@@ -56,8 +56,8 @@ export default {
       kind: 'body',
       title: { zh: '尸身', en: 'The body' },
       text: {
-        zh: '死者[[laohe]]，苇渡艄公，年五十三。卯时被人从[[reeds]]里捞起，停在岸边。那片芦苇丛的水是清的，没有血。\n他肚腹不胀，拍之不响；口鼻里没有水沫；十指甲缝干干净净，没有一粒沙泥；两手散开，不曾拳握。\n脑后有一处[[headwound]]，方圆一寸二分，紫黯微肿，四周有血荫。\n老秦说：“活着落水的，和[[struck]]的，口鼻、指甲、肚腹都不一样。”',
-        en: 'The dead man is [[laohe]], the ferryman at Reed Ferry, fifty-three. He was pulled from the [[reeds]] at dawn and laid on the bank. The water there is clear; there is no blood in it.\nHis belly is flat and does not sound when tapped. There is no froth at his mouth or nose. The nails of all ten fingers are clean, without a grain of sand. His hands are open, not clenched.\nOn the back of his head is a [[headwound]], round, an inch across, dark and slightly swollen, with a bruise all round it.\nOld Qin says: "A man who goes into the water alive and a man [[struck]] are not alike at the mouth, the nails or the belly."'
+        zh: '死者[[laohe]]，苇渡艄公，年五十三。卯时被人从[[reeds]]里捞起，停在岸边。那片芦苇丛的水是清的，没有血。\n他肚腹不胀，拍之不响；口鼻里没有水沫；十指甲缝干干净净，没有一粒沙泥；两手散开，不曾拳握。\n他有一处[[headwound]]，方圆一寸二分，紫黯微肿，四周有血荫。\n老秦说：“活着落水的，和[[struck]]的，口鼻、指甲、肚腹都不一样。”',
+        en: 'The dead man is [[laohe]], the ferryman at Reed Ferry, fifty-three. He was pulled from the [[reeds]] at dawn and laid on the bank. The water there is clear; there is no blood in it.\nHis belly is flat and does not sound when tapped. There is no froth at his mouth or nose. The nails of all ten fingers are clean, without a grain of sand. His hands are open, not clenched.\nThe [[headwound]] is at the back of his skull. It is round, just over an inch across, dark and swollen, with bruising around it.\nOld Qin says: "A man who goes into the water alive and a man [[struck]] are not alike at the mouth, the nails or the belly."'
       },
       marks: [
         { side: 'front', x: 0.5, y: 0.105, zh: '口鼻无水沫', en: 'No froth at mouth or nose' },
@@ -169,8 +169,8 @@ export default {
       id: 'p2',
       title: { zh: '谁，为什么', en: 'Who, and why' },
       text: {
-        zh: '{{b5}}说他昨夜宿在客店，可他的鞋湿到脚踝，秤砣的铜钩里还卡着{{b6}}。他要老何连夜把{{b7}}运过河，塞给老何一张{{b8}}；老何看出纸里有{{b9}}，不肯再运，他便下了手。',
-        en: '{{b5}} says he slept at the inn, yet his shoes are wet to the ankle and {{b6}} are caught in the hook of his weight. He wanted Old He to carry the {{b7}} across that night and gave him a {{b8}}. Old He saw the {{b9}} in the paper and would go no further, so he killed him.'
+        zh: '{{b5}}说他昨夜宿在客店，可他的鞋湿到脚踝，秤砣的铜钩里还卡着{{b6}}。他要老何连夜把{{b7}}运过河，塞给老何一张{{b8}}；老何看出纸里有{{b9}}，不肯再运，便遭了他的毒手。',
+        en: '{{b5}} says he slept at the inn, yet his shoes are wet to the ankle and {{b6}} are caught in the hook of his weight. He wanted Old He to carry the {{b7}} across that night and gave him a {{b8}}. When Old He saw the {{b9}} in the paper and refused to go on, the merchant killed him.'
       },
       blanks: {
         b5: { answer: 'qianwu', needs: { alive: 'yes', wetshoes: 'yes' }, why: { zh: '昨夜谁到过水边？看鞋。', en: 'Who was at the water last night? Look at the shoes.' } },

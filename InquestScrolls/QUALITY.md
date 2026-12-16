@@ -7,7 +7,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 ## 测量环境 · Where it was measured
 
-- 日期 · Date: 2026-12-15
+- 日期 · Date: 2026-12-16
 - 浏览器 · Browser: 无头 Chromium 159.0.8154.59，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
 - 机器 · Machine: Windows PC · win32 x64, Node v24.24.0
 - 首屏一项的限速 · Start-up throttling: 下行 10 Mbps、上行 5 Mbps、往返 40 ms，CPU 降速 ×4 · down 10 Mbps, up 5 Mbps, 40 ms round trip, CPU slowed ×4
@@ -20,9 +20,9 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 5 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 4.3 ms over 961 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 4.3 ms over 962 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
-| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 2.9 s to the first playable screen, 3.6 MB |
+| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 2.8 s to the first playable screen, 3.7 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
 | I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
 | I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
@@ -43,6 +43,13 @@ this file; items by hand or on a device are marked not run until someone runs th
 自动项不达标 · Automatic items failing: 无 · none。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
 
 ## 人工与真机结果 · By hand and on devices
+
+### 2026-12-16 第二案至终卷 · Cases two to six
+
+- 公开版从第一案实玩到终卷。第二至六案从末页选空再问三次，提示跳回人物页，等级为 1、1、2。第五案 PC 提示纸条遮挡前景证物。终案输入未失焦即刷新会掉字，返回卷宗又被送回判词。 · Both public runs reached the ending. In cases two to six the hint left the selected page and advanced 1, 1, 2. A hint also covered a foreground exhibit on PC. The last draft could disappear before blur and reopening the dossier sent the player straight back to the verdict.
+- 修订版分别续读两台设备在公开版留下的第二案入口存档。各查 55 处、收 88 签、完成 5 次对勘、逐案重读笔录、试错并核验 15 页。提示跟随所选空位升到 1、2、3。终案写一栏即刷新，查前案、转屏、重查本案、驳回不足的判词后续写，结局刷新仍保留六案。 · Each revised run used its own public case-two save. Each inspected 55 sources, collected 88 slips, solved five comparisons, reloaded notes per case, tested incorrect entries and sealed 15 pages. Hints stayed on target at levels 1, 2, 3. Reloading during input, reading earlier files, rotating or resizing, reviewing sealed pages and correcting a rejected verdict all preserved progress through the ending.
+- Windows Chrome 159（1280×720），Galaxy Z Fold7（SM-F966U1，Android 17，Chrome 158，411×960 ↔ 960×411）。浏览器调试协议发送鼠标、触点和已提交的中文文本。未测手工拼音选字、实体手柄、读屏软件、Safari、Firefox 和微信。 · Browser automation drove pointer, touch and committed Chinese text on the Windows PC and physical phone. Manual IME composition, hardware controllers, screen readers, Safari, Firefox and WeChat were not tested.
+- Node 48 项、无头 Chromium 59 项通过，截图基线未变。上表帧间隔和载入时间来自本机自动检查。 · 48 Node tests and 59 headless browser checks passed with unchanged screenshot baselines. Frame and load times above are from local automated checks.
 
 ### 2026-12-16 雨夜重勘 · Rainy-night investigation
 
