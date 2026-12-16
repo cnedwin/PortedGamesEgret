@@ -50,7 +50,7 @@ Aim for the gold type above each inkstone. Hold jump as you approach it. Finish 
 
 - `node --test test/*.test.mjs` 覆盖 12 关的山风双路、计时、印记、模型、资源、中英文字表和存档。首关使用相同输入带回放 30、60、120 Hz 显示节奏。
 - `node test/accept.mjs` 走正式入口，检查卷首和第一跳图像、焦点、暂停与恢复、切换语言、重试和选卷。需在仓库根安装 Playwright 与 Chromium。
-- Edge PC 已从首关开版跑完两条路线，iPhone Safari 复测了首关触控、拾字、展翼和结算。详情见 [QUALITY.md](QUALITY.md)。
+- Edge PC 和 iPhone 15 Pro Max Safari 均已从开版跑完首关山、风两路，验证拾字、展翼和结算。iPhone 山路后半平均从 26.41 提至 32.33 FPS，仍有个别时段低于 30 FPS。详情见 [QUALITY.md](QUALITY.md)。
 
 ## 已知问题 · Known issues
 
@@ -59,6 +59,8 @@ Aim for the gold type above each inkstone. Hold jump as you approach it. Finish 
 ## 已解决 · Solved
 
 分岔存档点移到合流后的共用平台。旧版成绩与新版计时分开，保留字印并隔离旧路线残影。延长风线落点，修复连跳越过平台的问题。修正铜印与爪子的连接、标题处折桥遮挡和选卷焦点。残影共享几何与贴图，进入路线前准备透明材质，避免首次分岔重新建模。
+
+高密度触屏复用现有模型预填深度，减少被遮挡材质的运算。横屏把计时和进度移至窄幅白鹭图层，保留原采样密度。
 
 ## 未完成 · Unfinished
 
