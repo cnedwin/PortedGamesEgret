@@ -33,6 +33,7 @@
       <a data-baseline></a>
       <span data-t="pins">各游戏的运行版本以各自的引擎副本为准。</span>
     </p>
+    <p><a href="#coverage-review" data-t="reviewLink">查看逐项复核与推荐案例</a></p>
     <div class="matrix-filters" role="group" aria-label="矩阵筛选">
       <label>
         <span data-t="search">查找能力</span>
@@ -48,6 +49,10 @@
       </label>
     </div>
     <p class="matrix-results" data-results role="status"></p>
+    <p class="matrix-key">
+      <span><i class="matrix-dot" aria-hidden="true"></i><span data-t="directKey">直接导入或调用</span></span>
+      <span><i class="matrix-dot is-via" aria-hidden="true"></i><span data-t="viaKey">经已核对的上层接口使用</span></span>
+    </p>
     <section data-section="entry" aria-labelledby="matrix-entries">
       <h2 id="matrix-entries" data-t="entries">引擎与 Spine 入口</h2>
       <div class="matrix-scroll" tabindex="0" role="region" aria-labelledby="matrix-entries" data-table="entry"></div>
@@ -59,6 +64,12 @@
     <section data-section="other" aria-labelledby="matrix-other">
       <h2 id="matrix-other" data-t="other">其他相关入口</h2>
       <div class="matrix-scroll" tabindex="0" role="region" aria-labelledby="matrix-other" data-table="other"></div>
+    </section>
+    <section id="coverage-review" class="coverage-review" aria-labelledby="coverage-review-title">
+      <h2 id="coverage-review-title" data-t="reviewTitle">源码覆盖复核</h2>
+      <p data-review-summary></p>
+      <p><a data-review-base data-t="reviewBase">查看复核前的矩阵</a></p>
+      <div data-review></div>
     </section>
   </main>
 

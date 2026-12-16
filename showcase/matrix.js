@@ -15,7 +15,7 @@ const WORDS = {
     langButton: 'EN',
     langLabel: 'Switch to English',
     title: '引擎能力矩阵',
-    lead: '查找各款游戏使用的模块入口和关键 API。圆点链接到检测到导入或调用的源码。运行效果、性能和真机兼容性以各案例的验收记录为准。',
+    lead: '查找各款游戏使用的模块入口和关键 API。圆点链接到直接使用或经上层接口使用的游戏源码。运行效果、性能和真机兼容性以各案例的验收记录为准。',
     baseline: '入口清单基准',
     pins: '各游戏的运行版本以各自的引擎副本为准。',
     search: '查找能力',
@@ -33,6 +33,18 @@ const WORDS = {
     capability: '能力',
     count: '案例数',
     used: (game, file) => game + ' 的源码示例 ' + file,
+    via: (via) => '，经 ' + via,
+    directKey: '直接导入或调用',
+    viaKey: '经已核对的上层接口使用',
+    reviewLink: '查看逐项复核与推荐案例',
+    reviewTitle: '源码覆盖复核',
+    reviewBase: '查看复核前的矩阵',
+    reviewSummary: (total, covered, pending) => '复核原来标为暂无案例的 ' + total + ' 项，补录 ' + covered + ' 项，待验证 ' + pending + ' 项。',
+    reviewed: '已有源码案例',
+    recheck: '需要重新核对',
+    priority: { 1: 'P1 · 优先验证', 2: 'P2 · 后续验证', 3: 'P3 · 有明确需求再验证' },
+    recommended: '推荐案例',
+    plan: '验证路线',
     foot: '由 tools/capability-matrix.mjs 从游戏源码生成，排除引擎副本、测试、工具和构建产物。',
     summary: (games, total, multiple, single, none) => games + ' 款游戏 · ' + total + ' 项能力 · ' + multiple + ' 项有多个案例 · ' + single + ' 项有一个案例 · ' + none + ' 项暂无案例',
     results: (count) => count ? '显示 ' + count + ' 项能力' : '没有符合条件的能力，请调整筛选。',
@@ -45,7 +57,7 @@ const WORDS = {
     langButton: '中文',
     langLabel: '切换到中文',
     title: 'Engine capability matrix',
-    lead: 'Find the module entry points and key APIs used by each game. Each dot links to source with a detected import or call. See each case’s verification records for runtime behavior, performance and device compatibility.',
+    lead: 'Find the module entry points and key APIs used by each game. Each dot links to game source that imports, calls or reaches the capability through a public interface. See the case’s verification records for runtime behavior, performance and device compatibility.',
     baseline: 'Export list baseline',
     pins: 'Each game runs on its own pinned engine copy.',
     search: 'Find a capability',
@@ -63,6 +75,18 @@ const WORDS = {
     capability: 'Capability',
     count: 'Examples',
     used: (game, file) => game + ' source example ' + file,
+    via: (via) => ' via ' + via,
+    directKey: 'Direct import or call',
+    viaKey: 'Reviewed use through a public interface',
+    reviewLink: 'See the coverage review and recommended games',
+    reviewTitle: 'Source coverage review',
+    reviewBase: 'See the pre-review matrix',
+    reviewSummary: (total, covered, pending) => 'Reviewed ' + total + ' items previously listed with no examples. Added evidence for ' + covered + ', with ' + pending + ' awaiting validation.',
+    reviewed: 'Existing source examples',
+    recheck: 'Evidence to recheck',
+    priority: { 1: 'P1 · Validate first', 2: 'P2 · Validate next', 3: 'P3 · Validate when needed' },
+    recommended: 'Recommended game',
+    plan: 'Validation route',
     foot: 'Generated from game source by tools/capability-matrix.mjs, excluding engine copies, tests, tools and build output.',
     summary: (games, total, multiple, single, none) => games + ' games · ' + total + ' capabilities · ' + multiple + ' with multiple examples · ' + single + ' with one example · ' + none + ' with none found',
     results: (count) => count ? 'Showing ' + count + (count === 1 ? ' capability' : ' capabilities') : 'No matching capabilities. Try adjusting the filters.',
@@ -101,12 +125,13 @@ function table(rows, folders) {
   const t = WORDS[lang];
   const head = folders.map((folder) => '<th scope="col"><span>' + escape(nameOf(folder)) + '</span></th>').join('');
   const body = rows.map((row) => {
-    const uses = new Map(row.games.map(({ game, file }) => [game, file]));
+    const uses = new Map(row.games.map((evidence) => [evidence.game, evidence]));
     const cells = folders.map((folder) => {
-      const file = uses.get(folder);
-      if (!file) return '<td></td>';
-      const label = escape(t.used(nameOf(folder), file));
-      return '<td><a class="mark" href="' + REPO + escape(file) + '" title="' + label + '" aria-label="' + label + '"></a></td>';
+      const use = uses.get(folder);
+      if (!use) return '<td></td>';
+      const label = escape(t.used(nameOf(folder), use.file) + (use.via ? t.via(use.via) : ''));
+      return '<td><a class="mark' + (use.via ? ' is-via' : '') + '" href="' + REPO + escape(use.file) +
+        '" title="' + label + '" aria-label="' + label + '"></a></td>';
     }).join('');
     return '<tr><th scope="row">' + escape(row.label) + '</th><td class="count">' + row.games.length + '</td>' + cells + '</tr>';
   }).join('');
@@ -116,7 +141,7 @@ function table(rows, folders) {
 
 function renderTables() {
   const query = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const folders = game.value ? [game.value] : MATRIX.games;
+  const folders = coverage.value === 'none' ? [] : game.value ? [game.value] : MATRIX.games;
   const rows = MATRIX.rows.filter((row) => {
     const text = (row.label + ' ' + row.id).toLowerCase();
     return query.every((term) => text.includes(term)) &&
@@ -129,6 +154,36 @@ function renderTables() {
     node.innerHTML = hits.length ? table(hits, folders) : '';
   }
   $('[data-results]').textContent = WORDS[lang].results(rows.length);
+}
+
+function renderReview() {
+  if (!MATRIX.review) return;
+  const t = WORDS[lang];
+  const rows = new Map(MATRIX.rows.map((row) => [row.id, row]));
+  const items = MATRIX.review.items.map((item) => ({ ...item, uses: rows.get(item.id)?.games ?? [] }));
+  const covered = items.filter((item) => item.uses.length);
+  const pending = items.filter((item) => !item.uses.length);
+  $('[data-review-summary]').textContent = t.reviewSummary(items.length, covered.length, pending.length);
+  $('[data-review-base]').href = REPO.replace(/main\/$/, MATRIX.review.base + '/') + 'CAPABILITIES.md';
+  const group = (title, records) => {
+    if (!records.length) return '';
+    return '<h3>' + title + '</h3><ul class="coverage-items">' + records.map((item) => {
+      const links = item.uses.map((use) =>
+        '<a href="' + REPO + escape(use.file) + '">' + escape(nameOf(use.game)) + '</a>' +
+        (use.via ? ' <code>' + escape(use.via) + '</code>' : '')).join(' · ');
+      const candidate = item.candidate;
+      const plan = candidate
+        ? '<p><strong>' + t.recommended + '</strong> <a href="' + REPO + escape(candidate.file) + '">' +
+          escape(nameOf(candidate.game)) + '</a></p><p><strong>' + t.plan + '</strong> ' + escape(candidate.route[lang]) + '</p>'
+        : '';
+      return '<li><code class="coverage-id">' + escape(item.id) + '</code><p>' + escape(item.note[lang]) + '</p>' +
+        (links ? '<p class="coverage-evidence">' + links + '</p>' : plan) + '</li>';
+    }).join('') + '</ul>';
+  };
+  $('[data-review]').innerHTML = group(t.reviewed, covered) +
+    Object.entries(t.priority).map(([priority, title]) =>
+      group(title, pending.filter((item) => item.priority === Number(priority)))).join('') +
+    group(t.recheck, pending.filter((item) => !item.priority));
 }
 
 function render() {
@@ -157,6 +212,7 @@ function render() {
   setOptions(game, [['', t.all], ...MATRIX.games.map((folder) => [folder, nameOf(folder)])]);
   setOptions(coverage, [['', t.any], ...Object.keys(counts).map((kind) => [kind, t[kind]])]);
   renderTables();
+  renderReview();
 }
 
 search.addEventListener('input', renderTables);
