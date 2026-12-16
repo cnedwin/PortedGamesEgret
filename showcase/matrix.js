@@ -41,10 +41,12 @@ const WORDS = {
     reviewLink: '查看逐项复核与推荐案例',
     reviewTitle: '源码覆盖复核',
     reviewBase: '查看复核前的矩阵',
-    reviewSummary: (total, covered, measured, pending) => '复核原来标为暂无案例的 ' + total + ' 项，补录 ' + covered + ' 项公开源码案例、' + measured + ' 项私有评估实测，待验证 ' + pending + ' 项。',
+    reviewSummary: (total, covered, measured, pending) => '复核原来标为暂无案例的 ' + total + ' 项，补录 ' + covered + ' 项公开源码案例' +
+      (measured ? '、' + measured + ' 项私有评估实测' : '') + '，待验证 ' + pending + ' 项。',
     reviewed: '已有源码案例',
     measured: '私有评估已实测',
     sourceEvidence: '接入源码',
+    verification: '验收记录',
     recheck: '需要重新核对',
     priority: { 1: 'P1 · 优先验证', 2: 'P2 · 后续验证', 3: 'P3 · 有明确需求再验证' },
     recommended: '推荐案例',
@@ -87,10 +89,12 @@ const WORDS = {
     reviewLink: 'See the coverage review and recommended games',
     reviewTitle: 'Source coverage review',
     reviewBase: 'See the pre-review matrix',
-    reviewSummary: (total, covered, measured, pending) => 'Reviewed ' + total + ' items previously listed with no examples. Added ' + covered + ' public source cases and ' + measured + ' private evaluation results. ' + pending + ' await validation.',
+    reviewSummary: (total, covered, measured, pending) => 'Reviewed ' + total + ' items previously listed with no examples. Added ' + covered + ' public source cases' +
+      (measured ? ' and ' + measured + ' private evaluation results' : '') + '. ' + pending + ' await validation.',
     reviewed: 'Existing source examples',
     measured: 'Verified in private evaluation',
     sourceEvidence: 'Integration source',
+    verification: 'Verification record',
     recheck: 'Evidence to recheck',
     priority: { 1: 'P1 · Validate first', 2: 'P2 · Validate next', 3: 'P3 · Validate when needed' },
     recommended: 'Recommended game',
@@ -187,13 +191,15 @@ function renderReview() {
           REPO + escape(use.file) + '">' + t.sourceEvidence + '</a>'
         : '<a href="' + REPO + escape(use.file) + '">' + escape(nameOf(use.game)) + '</a>' +
           (use.via ? ' <code>' + escape(use.via) + '</code>' : '')).join(' · ');
+      const verification = item.verification
+        ? ' · <a href="' + REPO + escape(item.verification) + '">' + t.verification + '</a>' : '';
       const candidate = item.candidate;
       const plan = candidate
         ? '<p><strong>' + t.recommended + '</strong> <a href="' + REPO + escape(candidate.file) + '">' +
           escape(nameOf(candidate.game)) + '</a></p><p><strong>' + t.plan + '</strong> ' + escape(candidate.route[lang]) + '</p>'
         : '';
       return '<li><code class="coverage-id">' + escape(item.id) + '</code><p>' + escape(item.note[lang]) + '</p>' +
-        (links ? '<p class="coverage-evidence">' + links + '</p>' : plan) + '</li>';
+        (links ? '<p class="coverage-evidence">' + links + verification + '</p>' : plan) + '</li>';
     }).join('') + '</ul>';
   };
   $('[data-review]').innerHTML = group(t.reviewed, covered) + group(t.measured, measured) +

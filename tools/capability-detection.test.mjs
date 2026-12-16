@@ -133,6 +133,13 @@ test('coverage review includes all 19 baseline rows and links each proposal to i
   for (const entry of COVERAGE_REVIEW) {
     const row = rows.get(entry.id);
     assert(row, entry.id);
+    if (entry.verification) {
+      const review = MATRIX.review.items.find((item) => item.id === entry.id);
+      const folder = entry.verification.split('/')[0];
+      assert.equal(review.verification, entry.verification, entry.id);
+      assert(existsSync(new URL('../' + review.verification, import.meta.url)), review.verification);
+      assert(row.games.some((use) => use.game === folder && !use.via && !use.evaluation), entry.id);
+    }
     for (const example of entry.examples ?? []) {
       const folder = example.file.split('/')[0];
       assert(row.games.some((use) => use.game === folder && (use.via ? use.file === example.file : true)), entry.id);

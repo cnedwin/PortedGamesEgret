@@ -27,7 +27,13 @@ export const MAP = {
   "@egret/engine/ui/testing": "./engine/dist/ui/testing.js",
   "@egret/engine/web/semantics": "./engine/dist/web/semantics.js",
   "@egret/engine/web/gestures": "./engine/dist/web/gestures.js",
-  "@egret/engine/web/paragraph": "./engine/dist/web/paragraph.js"
+  "@egret/engine/web/paragraph": "./engine/dist/web/paragraph.js",
+  "@esotericsoftware/spine-core": "./@esotericsoftware__spine-core/dist/index.js",
+  "@egret/engine/resources": "./engine/dist/resources.js",
+  "@egret/spine": "./spine/dist/index.js",
+  "#egret-manifest-resources": "./engine/dist/assets/manifestResourceState.js",
+  "@egret/engine/web/resources": "./engine/dist/web/resources.js",
+  "@egret/spine/web": "./spine/dist/web.js"
 };
 export function resolve(specifier, context, next) {
   const file = MAP[specifier];

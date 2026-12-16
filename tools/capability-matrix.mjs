@@ -185,9 +185,10 @@ function markdown({ commit, games, rows }) {
       const evidence = examples.map((use) => use.evaluation
         ? `[${use.game} · 私有评估实测 / private evaluation](${use.evaluation}) · [源码 / source](${use.file})`
         : `[${use.game}](${use.file})${use.via ? ` · \`${use.via}\`` : ''}`).join('<br>');
+      const verification = item.verification ? `<br>[验收记录 / Verification record](${item.verification})` : '';
       const candidate = item.candidate;
       const plan = candidate ? `P${item.priority} · [${candidate.game}](${candidate.file})<br>${candidate.route.zh}<br>${candidate.route.en}` : '';
-      return `| \`${item.id}\` | ${item.note.zh}<br>${item.note.en} | ${evidence || plan || '暂无案例 · None found'} |`;
+      return `| \`${item.id}\` | ${item.note.zh}<br>${item.note.en} | ${evidence ? evidence + verification : plan || '暂无案例 · None found'} |`;
     }),
     ''
   ].join('\n');
@@ -199,7 +200,7 @@ function showcase({ commit, games, rows }) {
     rows: rows.map(({ id, kind, label, games: used }) => ({ id, kind, label: label.replaceAll('`', ''), games: used })),
     review: {
       base: REVIEW_BASE,
-      items: COVERAGE_REVIEW.map(({ id, note, priority, candidate }) => ({ id, note, priority, candidate }))
+      items: COVERAGE_REVIEW.map(({ id, note, priority, candidate, verification }) => ({ id, note, priority, candidate, verification }))
     }
   };
   return (
