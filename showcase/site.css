@@ -480,6 +480,7 @@ h1:focus, h2:focus, main:focus { outline: none; }
 }
 .matrix thead th span {
   display: inline-block;
+  min-width: 5em;
   max-width: 9em;
   white-space: normal;
   line-height: 1.3;
@@ -519,10 +520,67 @@ h1:focus, h2:focus, main:focus { outline: none; }
   border-radius: 50%;
   background: var(--reed);
 }
+.matrix .mark.is-via::before,
+.matrix-dot.is-via {
+  background: transparent;
+  border: 2px solid var(--reed);
+}
+.matrix > .matrix-key,
+.matrix-key > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.matrix > .matrix-key {
+  max-width: none;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 14px;
+}
+.matrix-dot {
+  flex: 0 0 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--reed);
+}
 .matrix .mark:hover,
 .matrix .mark:focus-visible {
   outline: 2px solid var(--egret);
   outline-offset: 3px;
+}
+.coverage-review {
+  max-width: 940px;
+  scroll-margin-top: 80px;
+}
+.coverage-review > p, .coverage-items p {
+  color: var(--muted);
+}
+.coverage-review h3 {
+  margin: 24px 0 8px;
+  font-size: 16px;
+  color: var(--egret);
+}
+.coverage-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.coverage-items li {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.coverage-items p {
+  margin: 4px 0 0;
+}
+.coverage-items code {
+  overflow-wrap: anywhere;
+}
+.coverage-id, .coverage-items strong {
+  color: var(--egret);
+}
+.coverage-evidence {
+  font-size: 14px;
 }
 @media (max-width: 640px) {
   .matrix-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

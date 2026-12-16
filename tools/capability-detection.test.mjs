@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, unlinkSync, rmdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, unlinkSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { detectCapabilities, sourceScripts } from './capability-detection.mjs';
+import { COVERAGE_REVIEW, REVIEW_BASE, hasReviewSignals } from './capability-coverage.mjs';
 import { MATRIX } from '../showcase/capabilities.js';
 
 test('counts actual import statements with either quote, dynamic and side-effect imports', () => {
@@ -104,11 +105,38 @@ test('source traversal excludes bundled output, vendor, test and asset scripts',
 test('every matrix source link contains evidence for its capability', () => {
   for (const row of MATRIX.rows) {
     assert.equal(new Set(row.games.map(({game}) => game)).size, row.games.length);
-    for (const {game, file} of row.games) {
+    for (const { game, file, via } of row.games) {
       assert(file.startsWith(game + '/'), file);
       assert(!file.split('/').some(part => ['vendor','build','bundle','dist','test','tests','tools','bones-runtime'].includes(part)), file);
       assert(!/\.(?:test|spec)\.[cm]?[jt]s$/.test(file), file);
-      assert(detectCapabilities(readFileSync(new URL('../' + file, import.meta.url), 'utf8')).has(row.id), row.id + ': ' + file);
+      const source = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+      if (via) {
+        const example = COVERAGE_REVIEW.find((item) => item.id === row.id)?.examples?.find((use) => use.file === file && use.via === via);
+        assert(example && hasReviewSignals(example, source), row.id + ': ' + file);
+      } else {
+        assert(detectCapabilities(source).has(row.id), row.id + ': ' + file);
+      }
+    }
+  }
+});
+
+test('coverage review includes all 19 baseline rows and links each proposal to its game', () => {
+  assert.equal(MATRIX.review.base, REVIEW_BASE);
+  assert.equal(new Set(MATRIX.review.items.map(({ id }) => id)).size, 19);
+  const rows = new Map(MATRIX.rows.map((row) => [row.id, row]));
+  for (const entry of COVERAGE_REVIEW) {
+    const row = rows.get(entry.id);
+    assert(row, entry.id);
+    for (const example of entry.examples ?? []) {
+      const folder = example.file.split('/')[0];
+      assert(row.games.some((use) => use.game === folder && (use.via ? use.file === example.file : true)), entry.id);
+    }
+    if (!row.games.length) {
+      assert([1, 2, 3].includes(entry.priority), entry.id);
+      assert(MATRIX.games.includes(entry.candidate.game), entry.id);
+      assert(entry.candidate.file.startsWith(entry.candidate.game + '/'), entry.id);
+      assert(existsSync(new URL('../' + entry.candidate.file, import.meta.url)), entry.id);
+      assert(entry.candidate.route.zh && entry.candidate.route.en, entry.id);
     }
   }
 });
