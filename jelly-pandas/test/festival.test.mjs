@@ -113,3 +113,50 @@ test('five real pickups drive two bounded streams and broadcast the scoring burs
   assert.ok(rush().every(n=>n.count===0));
   assert.ok(view.rings.every(r=>!r.mesh.visible));
 });
+
+test('real drum and triple rebound light the route, draw a bounded sash and retire on restart',()=>{
+  const scene=new Scene3D(), view=createView(scene,{reflectionSize:0,jelly:true});
+  const geometry=createIslandGeometry();
+  view.attachIsland(geometry);
+  const options={party:[{skin:0,human:true}],seed:7,islandGeometry:geometry};
+  const game=createGame({...options,mode:'lantern'}), p=game.pandas[0];
+  const node=name=>scene.children.find(n=>n.name===name);
+  view.attach(game);
+  let drumSeen=false, launched=false, tail;
+  for(let frame=0;frame<520;frame++){
+    while(game.waitingForChoice())assert.ok(game.choose(p.index,0));
+    const a=game.lantern.trail[0];
+    const dx=a?a.x-p.x:0, dz=a?a.z-p.z:0, d=Math.max(.01,Math.hypot(dx,dz));
+    game.update(1/30,{moveX:dx/d,moveZ:dz/d,jump:p.rebound>.117,roll:false,slam:false});
+    launched ||= game.events.some(e=>e.type==='rebound'&&e.drum);
+    view.consume(game.events);
+    game.events.length=0;
+    view.update(1/30,game);
+    const drum=node('Gold star spring drum'), target=game.lantern.drum;
+    assert.equal(drum?.count??0,Number(!!target));
+    if(target){
+      drumSeen=true;
+      assert.ok(target.gold && game.lantern.trail.includes(target));
+      const m=drum.instanceMatrices;
+      assert.ok(Math.abs(m[12]-target.x)<.0001&&Math.abs(m[14]-target.z)<.0001);
+      assert.equal(drum.layers,2);
+    }
+    const candy=node('Sugar star relay');
+    assert.ok(candy && candy.count<=112 && !candy.castShadow);
+    tail=node('Rainbow rebound silk');
+    if(tail?.visible)break;
+  }
+  assert.ok(drumSeen&&launched&&tail?.visible&&p.bestCombo>=3);
+  const pos=tail.geometry.getAttribute('position');
+  assert.equal(pos.count,32*7);
+  assert.ok(pos.data.every(Number.isFinite));
+  const held=pos.data.slice();
+  view.update(0,game);
+  assert.deepEqual(held,pos.data);
+  view.attach(createGame(options));
+  assert.equal(tail.visible,false);
+  assert.equal(node('Sugar star relay').count,0);
+  assert.equal(node('Gold star spring drum').count,0);
+  disposeSubtree3D(scene);
+  assert.ok(tail.geometry.isDisposed&&tail.material.isDisposed);
+});

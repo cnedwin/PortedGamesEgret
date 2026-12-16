@@ -133,12 +133,13 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
   const stick = stickHolder.addChild(own(new Sprite()));
   const thumb = stickHolder.addChild(own(new Sprite()));
   const actions = {}, holders = {}, labels = {}, semanticHandles = [];
+  let bump=false,perfect=false;
   let active = false, current = { x: 0, y: 0 }, stickPressed = false;
   const pressed = Object.fromEntries(ACTIONS.map(key=>[key,false]));
   root.visible = false;
   const makeLabel = async (key, holder) => {
     const label = await game.createLabel({
-      scope, text: t(key), fontSize: 14, fontWeight: 700, color: 0xfff6e4,
+      scope, text: t(key), fontSize: 13, fontWeight: 700, color: 0xfff6e4,
       fontFamily: 'Arial',
     });
     holder.addChild(label.display);
@@ -151,33 +152,50 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
     actions[key] = holder.addChild(own(new Sprite()));
     labels[key] = await makeLabel(key,holder);
   }
+  // Prepare both labels once. Ground/air transitions must not race asynchronous
+  // font uploads or replace the control owning the active contact.
+  const ground=await makeLabel('trickBump',holders.slam);
+  ground.display.visible=false;
   function paintStick() {
     const box = stick.hitArea;
     if (!box) return;
     const w = box.width, radius = w * 0.31;
     stick.graphics.clear().lineStyle(2, stickPressed ? 0xffe29d : 0xaafde4, 0.87)
-      .beginFill(stickPressed ? 0x17766b : 0x073e4d, 0.74).drawCircle(w/2,w/2,w/2-2).endFill();
-    thumb.graphics.clear().lineStyle(2,0xfff4c3,1).beginFill(0x18b993)
+      .beginFill(stickPressed ? 0x374785 : 0x382455, 0.74).drawCircle(w/2,w/2,w/2-2).endFill();
+    thumb.graphics.clear().lineStyle(2,0xfff4c3,1).beginFill(0x17beae)
       .drawCircle(0,0,w*.195).endFill();
     thumb.x = w/2 + current.x * radius; thumb.y = w/2 + current.y * radius;
   }
   function paintAction(key) {
     const face = actions[key], box = face.hitArea;
     if (!box) return;
-    const accent = {jump:0xffdd82,slam:0xffb68c,roll:0x9de9fc,pause:0x9af5cf}[key];
-    const fill = {jump:0xb4391f,slam:0x943527,roll:0x13577a,pause:0x073e4d}[key];
-    const g = face.graphics.clear().lineStyle(2,pressed[key]?0xffffff:accent,.96)
-      .beginFill(pressed[key]?0x17766b:fill,.84);
-    if (key === 'pause') g.drawRoundRect(1,1,box.width-2,box.height-2,16,16);
-    else g.drawCircle(box.width/2,box.height/2,box.width/2-2);
-    g.endFill();
+    const accent = {jump:0xffea9f,slam:0xffcfff,roll:0xa5ffff,pause:0xffda86}[key];
+    const [bright,dark] = {jump:[0xff783d,0xd62148],slam:[0xc769d6,0x67278d],roll:[0x18bfb6,0x00638a],pause:[0x6f4fa2,0x311d59]}[key];
+    const r=box.width/2,v=box.height/2,hot=key==='jump'&&perfect;
+    const g=face.graphics.clear().lineStyle(hot?3:2,pressed[key]?0xffffff:accent,.98)
+      .beginLinearGradientFill(0,0,0,box.height,[
+        {offset:0,color:hot?0x39e6b4:pressed[key]?dark:bright,alpha:.93},
+        {offset:1,color:hot?0x0b798b:pressed[key]?bright:dark,alpha:.97}
+      ]);
+    if (key === 'pause') g.drawRoundRect(1,1,box.width-2,box.height-2,24,24);
+    else g.drawCircle(r,r,r-2);
+    g.endFill().lineStyle();
     if(key!=='pause'){
-      const r=box.width/2;
-      g.lineStyle(1,accent,.59).drawCircle(r,r,r-5);
-      g.beginFill(0xffffff,.22).drawRoundRect(.66*r,.24*r,.68*r,.085*r,3).endFill();
+      g.beginFill(0xffffff,pressed[key]?.18:.59).drawRoundRect(.63*r,.26*r,.66*r,.1*r,3).endFill();
+      if(hot)g.beginFill(0xffe66c).drawCircle(r,5,4).endFill();
     }
-    const label = labels[key].display;
-    label.x = (box.width - label.width)/2; label.y = (box.height - label.height)/2;
+    const position=label=>{
+      label.scaleX=label.scaleY=1;
+      const k=Math.min(1,(box.width-8)/Math.max(1,label.width));
+      label.scaleX=label.scaleY=k;
+      label.x=(box.width-label.width)/2;
+      label.y=v-label.height/2+(pressed[key]?2:0);
+    };
+    position(labels[key].display);
+    if(key==='slam'){
+      position(ground.display);
+      ground.display.visible=bump;labels.slam.display.visible=!bump;
+    }
   }
   const native = bindNativeTouchControls({
     pointer, stick, actions, scale: game.screen.scale,
@@ -197,7 +215,7 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
     for (const key of ACTIONS) {
       semanticHandles.push(semantics.add({
         id: 'touch-'+key, parent:'touch-controls', role:'button',
-        describe: () => ({ name:t(key), bounds:semanticBoundsOf(actions[key]), disabled:!active }),
+        describe: () => ({ name:t(key==='slam'&&bump?'trickBump':key), bounds:semanticBoundsOf(actions[key]), disabled:!active }),
         onActivate: () => native.activate(key),
       }));
     }
@@ -206,21 +224,22 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
     const safe=screen.safe, scale=screen.scale, width=safe.width*scale, height=safe.height*scale;
     const short=width>height && height<=430, narrow=Math.min(width,height);
     root.x=safe.x; root.y=safe.y; root.scaleX=root.scaleY=1/scale;
-    const size=clamp(narrow*.13,48,64), pad=short?clamp(narrow*.20,70,86):clamp(narrow*.24,86,110);
+    const pocket=width>height&&(height<287||width<560);
+    const size=pocket?46:clamp(narrow*.13,48,64), pad=pocket?58:short?clamp(narrow*.20,70,86):clamp(narrow*.24,86,110);
     const gap=clamp(narrow*.02,6,12);
     // Leave space for a full build (six toys and six charms), even if a tiny
     // logical width forces the HUD chips onto two lines.
     const chipSize=safe.width<560?25:28, columns=Math.max(1,Math.floor((safe.width-16)/chipSize));
     const gearRows=Math.ceil((RUN.toySlots+RUN.charmSlots)/columns);
-    const bottom=Math.max(short?42:52,(8+gearRows*chipSize)*scale+4);
-    stickHolder.x=12; stickHolder.y=height-bottom-pad;
+    const bottom=pocket?Math.max(23,(4+gearRows*chipSize*.62)*scale+3):Math.max(short?42:52,(8+gearRows*chipSize)*scale+4);
+    stickHolder.x=pocket?6:12; stickHolder.y=height-bottom-pad;
     stick.hitArea={x:0,y:0,width:pad,height:pad};
     for (const [i,key] of ACTIONS.slice(0,3).entries()) {
       holders[key].x=width-12-(3-i)*size-(2-i)*gap; holders[key].y=height-bottom-size;
       actions[key].hitArea={x:0,y:0,width:size,height:size};
     }
-    holders.pause.x=12; holders.pause.y=42;
-    actions.pause.hitArea={x:0,y:0,width:54,height:45};
+    holders.pause.x=pocket?5:12; holders.pause.y=pocket?4:42;
+    actions.pause.hitArea={x:0,y:0,width:pocket?46:54,height:45};
     native.layout(scale);
     paintStick(); for (const key of ACTIONS) paintAction(key); onChanged();
   }
@@ -230,7 +249,8 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
       actions[key].name=t(key);
       labels[key].text=t(key);
     }
-    await Promise.all(ACTIONS.map(key=>labels[key].ready));
+    ground.text=t('trickBump')==='Belly bump'?'Bump':t('trickBump');
+    await Promise.all([ground.ready,...ACTIONS.map(key=>labels[key].ready)]);
     for (const key of ACTIONS) paintAction(key); onChanged();
   }
   layout(); await refreshLanguage();
@@ -240,9 +260,18 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
       active=next; root.visible=active; native.setActive(active); onChanged();
     },
     layout, refreshLanguage,
+    update(panda){
+      if(!active||!panda)return;
+      if(bump!==panda.grounded){
+        bump=panda.grounded;actions.slam.name=t(bump?'trickBump':'slam');
+        paintAction('slam');onChanged();
+      }
+      const available=panda.rebound>0;
+      if(available!==perfect){perfect=available;paintAction('jump');game.invalidate();}
+    },
     dispose() {
       active=false; root.visible=false;
-      native.dispose();
+      native.dispose();ground.dispose();
       for (const handle of semanticHandles.reverse()) handle.remove();
       for (const label of Object.values(labels)) label.dispose();
     },

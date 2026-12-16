@@ -12,10 +12,11 @@ import { createEngine } from '@egret/engine';
 import { createWorld3DOverlay } from '@egret/engine/webgl2/world3d';
 import { loadSettings, saveSettings, bestScore, submitScore } from './save.mjs';
 import { Scene3D, createFollowCamera3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
+import { createJournal } from './journal.mjs';
 import { createAudio } from './audio.mjs';
 import { createHud } from './hud.mjs';
 import { createInput } from './input.mjs';
-import { createIslandGeometry } from './island.mjs';
+import { createIslandGeometry, groundHeight } from './island.mjs';
 import { createGame } from './sim.mjs';
 import { createStats } from './stats.mjs';
 import { createView } from './view.mjs';
@@ -45,6 +46,7 @@ globalThis.__jellyPandas = status;
 // The repository's startup contract means an actual playable or recoverable
 // screen, not merely a canvas that has been allocated.
 let bootReady=false;
+const garden = globalThis.egretGame?.garden;
 globalThis.egretGame=Object.freeze({
   get ready(){
     if(bootReady)return true;
@@ -103,7 +105,8 @@ async function main() {
 
   const storage=()=>{try{return globalThis.localStorage;}catch{return undefined;}};
   const settings = loadSettings(storage());
-  const view = createView(scene, { shadowSize: Number(params.get('shadowSize')) || 2048 });
+  const journal = createJournal(storage());
+  let view;
   /**
    * Picture quality. High: see-through pandas, contact shading, water mirror.
    * Medium: drops the contact shading and the mirror. Low: also drops
@@ -120,10 +123,7 @@ async function main() {
     view.setReflect(high && !off('reflect'));
     view.jelly = !low && !off('jelly');
   }
-  applyQuality();
-  // One island geometry serves the drawn mesh and every game's collision shape.
-  const islandGeometry = createIslandGeometry();
-  view.attachIsland(islandGeometry);
+
 
   const audio = createAudio();
   const input = createInput(canvas);
@@ -167,6 +167,9 @@ async function main() {
   const overlay=await createWorld3DOverlay(canvas,{
     width:960,height:540,portrait:{width:390,height:760},fit:'expand',
     uiScale:{min:1,max:1.25},renderMode:'on-demand',hover:true,
+    // Let WebGL2 sample the native sRGB glyph and sticker pages in hardware.
+    // This does not change either canvas scale or any World3D quality settings.
+    webgl2Sampling:'hardware',
     pixelRatio:Math.min(devicePixelRatio||1,Number(params.get('ratio'))||2),
     update:()=>hud?.tick(),onError:fail,
     ...(diagnostics?{onFrameTiming:capture('ui'),measureSharedFrames:true}:{})
@@ -183,10 +186,17 @@ async function main() {
   // The engine owns this canvas and its responsive holder for the entire game.
   overlay.canvas.parentElement.style.zIndex='2';
   scope.use({dispose:()=>{void overlay.dispose();}});
-  hud=await createHud(overlay,{canvas,input,camera,lang:params.get('lang')??undefined,onError:fail,
+  const preparingHud = createHud(overlay,{canvas,input,camera,follow,lang:params.get('lang')??undefined,onError:fail,
     onTitleLayout(layout){titleLayout=layout??titleLayout;if(mode==='title')titleSnap=true;},
     onFailureReady(handler){nativeFailure=(cause)=>{mode="error";input.enabled=false;input.setTouchEnabled(false);input.release();handler(cause);};}
   });
+  // Let the overlay fetch its atlases while building the shared mesh and
+  // materials. The visible controls still commit before the loop starts.
+  const gardenPixels = await garden;
+  view = createView(scene, { gardenPixels, shadowSize: Number(params.get('shadowSize')) || 2048 });
+  const islandGeometry = createIslandGeometry();
+  view.attachIsland(islandGeometry);
+  hud = await preparingHud;
   status.ui=hud;status.input=input;status.follow=follow;status.camera=camera;
   let debugLabel,debugText='';
   if(params.get('stats')==='1') {
@@ -202,7 +212,7 @@ async function main() {
     hud.setTouchControls(!!playing&&input.touchMode,input.touchMode);
   }
   input.onJumpCancel = () => {
-    if(human){human.jumpHeld=false;human.charge=0;}
+    if(human){human.jumpHeld=false;human.jumpBuffer=human.charge=0;}
   };
 
   const setMode = (next) => {
@@ -248,6 +258,7 @@ async function main() {
     hud.showTitle(settings, {
       onPlay: () => start('classic'),
       onRush: () => start('lantern'),
+      journal: () => journal.summary(hud.lang),
       best: () => bestScore(storage(),settings.party),
       onSqueeze(held) {
         if(mode!=='title'||reducedMotion)return;
@@ -285,8 +296,9 @@ async function main() {
     setMode('play');
     endAt = 0;
     follow.yaw = 0;
-    follow.distance = 10.6;
-    follow.pitch = 0.395;
+    // Bring the elastic silhouette forward, while retaining the manual orbit and zoom.
+    follow.distance = game.lantern ? 8.25 : 9.25;
+    follow.pitch = game.lantern ? .35 : .418;
     hud.startPlay();
     hud.update(game,now,input.captured||input.touchMode);
     canvas.focus();
@@ -342,6 +354,10 @@ async function main() {
     }
   }
 
+  // Switching tabs may interrupt a jump, or leave an unattended phone running.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && mode === 'play' && !cardsShown && game.state === 'play') setPaused(true);
+  });
   input.onCommand = (command) => {
     audio.unlock();
     if(hud.handleCommand(command))return true;
@@ -418,7 +434,8 @@ async function main() {
       if (game.state !== 'play' && !endAt) {
         syncTouchControls();
         endAt = now + 1.6;
-        if(game.lantern) result=submitScore(storage(),game.pandas.length,game.lantern.score);
+        result = game.lantern ? submitScore(storage(), game.pandas.length, game.lantern.score) : {};
+        result.journal = journal.settle(game, hud.lang);
         audio.play(game.state === 'won' ? 'won' : 'lost');
       }
       if (endAt && now >= endAt) {
@@ -438,19 +455,19 @@ async function main() {
       view.consume(events);
       if (mode !== 'title') {
         hud.consume(events, game, now);
-        for (const event of events) audio.play(event.type, event);
+        for (const event of events) {
+          audio.play(event.type, event);
+          if (event.type === 'rebound' && event.panda === human.index && input.touchMode &&
+              !reducedMotion && !settings.muted && navigator.userActivation?.hasBeenActive) {
+            navigator.vibrate?.(event.combo === 3 ? [15, 32, 11] : 9);
+          }
+        }
       }
       events.length = 0;
     }
 
     const effectsEnd=phaseTime();
-    // 4. Draw state. A paused game holds its pose.
-    const poster = mode==='title'&&titleLayout.illustrated&&!prepareOpeningEffects&&!(prepareOpeningReflection&&view.reflect);
-    scene.visible=!poster;
-    if(!poster)view.update(mode === 'paused'||(mode==='title'&&reducedMotion&&!previewRelease) ? 0 : dt, game);
-    const modelsEnd=phaseTime();
-
-    // 5. Camera: follow the player, or a standing friend while the player is down.
+    // 4. Camera: follow the player, or a standing friend while the player is down.
     //    Leave room for the title panel when it overlays the full-screen canvas.
     const watched = human.down ? (game.pandas.find((panda) => !panda.down) ?? human) : human;
     // Preview rect is in the overlay's current stage units; shift the camera's target,
@@ -471,10 +488,14 @@ async function main() {
     }
     const ease = snapTitle?1:Math.min(1, real * 12),
       // Look a little ahead of a moving panda so more of what is coming is in view.
-      lead = mode === 'play' && !watched.down ? Math.min(1.6, watched.speedNow * 0.14) : 0;
+      lead = mode === 'play' && !watched.down ? Math.min(1.35, watched.speedNow * .128) : 0;
     target[0] += (watched.x + watched.headingX * lead + Math.cos(follow.yaw) * aside - target[0]) * ease;
     target[2] += (watched.z + watched.headingZ * lead - Math.sin(follow.yaw) * aside - target[2]) * ease;
-    target[1] += (watched.y+vertical-target[1])*(snapTitle?1:Math.min(1,real*5));
+    // Follow the foot of the jump more closely than its apex. A small amount of
+    // parallax makes a rebound read even when the background is all blue sky.
+    const lift=mode==='title'?0:Math.max(0,watched.y-groundHeight(watched.x,watched.z));
+    const drop=Math.min(.32*lift,1.3,Math.max(0,follow.distance-3)*.29);
+    target[1] += (watched.y-drop+vertical-target[1])*(snapTitle?1:Math.min(1,real*(lift>1?7:5)));
     follow.update(snapTitle?0:real);
     titleSnap=false;
     // The view widens with speed: rolling, diving and big jumps feel faster.
@@ -493,12 +514,18 @@ async function main() {
     camera.updateViewMatrices();
 
     const cameraEnd=phaseTime();
+    // 5. Cull against the current camera, including manual pans and zoom. A paused game holds its pose.
+    const poster = mode==='title'&&titleLayout.illustrated&&!prepareOpeningEffects&&!(prepareOpeningReflection&&view.reflect);
+    scene.visible=!poster;
+    if(!poster)view.update(mode === 'paused'||(mode==='title'&&reducedMotion&&!previewRelease) ? 0 : dt, game);
+    const modelsEnd=phaseTime();
+
     // 6. Page and music. The tune is calm on the title and picks up for surges and bosses.
     if (mode==='play'&&!cardsShown) hud.update(game,now,input.captured||input.touchMode);
     const hudEnd=phaseTime();
     const playing=mode==='play'&&!cardsShown&&game.state==='play';
     const urgent=game.t<game.surgeUntil||game.t<game.lantern?.until||human.hp<human.maxHp*.25;
-    audio.music(!playing?0:game.boss?3:urgent?2:1,playing?human.charge:0);
+    audio.music(!playing?0:game.boss?3:urgent?2:1,playing?human.charge:0, playing && human.rainbow > 0);
     stats.lap('view');
     const musicEnd=phaseTime();
 
@@ -522,8 +549,8 @@ async function main() {
     if(captureGame){
       const end=performance.now();
       captureGame({id:status.frames,callbackStartMs:started,callbackEndMs:end,
-        rulesMs:rulesEnd-started,effectsMs:effectsEnd-rulesEnd,modelsMs:modelsEnd-effectsEnd,
-        cameraMs:cameraEnd-modelsEnd,hudMs:hudEnd-cameraEnd,musicMs:musicEnd-hudEnd,reflectionMs:end-reflectionStart});
+        rulesMs:rulesEnd-started,effectsMs:effectsEnd-rulesEnd,modelsMs:modelsEnd-cameraEnd,
+        cameraMs:cameraEnd-effectsEnd,hudMs:hudEnd-modelsEnd,musicMs:musicEnd-hudEnd,reflectionMs:end-reflectionStart});
     }
   }
 

@@ -53,7 +53,7 @@ test('a partial trail relocates only the missing lights and turns inland near th
   }
 });
 
-test('five quick lights heal once, refill the roll and send four pulses before the next trail', () => {
+test('five quick lights heal once, refill the roll and send four pulses while the next trail is live', () => {
   const game = lantern(), p = game.pandas[0], r = game.lantern;
   advanceLanternRun(game);
   p.hp = p.maxHp - 3;
@@ -74,7 +74,7 @@ test('five quick lights heal once, refill the roll and send four pulses before t
   assert.equal(p.stamina, 2.5);
   for (game.t = 5; game.t < 18; game.t += .25) {
     advanceLanternRun(game);
-    assert.equal(r.trail.length, 0);
+    assert.equal(r.trail.length, game.t < 6.5 ? 0 : 5);
   }
   assert.deepEqual(events(game, 'lanternPulse').map(e => e.radius), [8,5,5,5]);
   advanceLanternRun(game);
@@ -128,8 +128,20 @@ test('natural defeat freezes score and time without a survival bonus', () => {
   assert.equal(game.lantern.score, score);
 });
 
-test('survival is sufficient even when the optional boss is alive at the bell', () => {
+test('a full clock alone cannot win Lantern Run, even with a boss bonus', () => {
   const game = lantern();
+  game.lantern.bossCleared = true;
+  game.t = FESTIVAL.seconds - .01;
+  game.update(1 / 30, idle);
+  assert.equal(game.state, 'lost');
+  assert.equal(game.lantern.score, 1500);
+  assert.equal(events(game, 'lost').length, 1);
+});
+
+test('five strings plus survival wins even when the optional boss is alive at the bell', () => {
+
+  const game = lantern();
+  game.lantern.chains = 5;
   game.t = FESTIVAL.seconds - .01;
   game.update(1 / 30, idle);
   assert.ok(game.boss && !game.boss.dead);
@@ -187,7 +199,8 @@ test('solo 180-second replay with real movement, upgrades, three surges and a si
   assert.ok(defeated && r.bossCleared);
   assert.equal(collected, r.chains * 5 + r.count);
   assert.equal(bursts, r.chains);
-  assert.ok(bursts >= 8 && pulses >= (bursts - 1) * 4);
+  assert.ok(bursts >= 12 && pulses >= bursts && pulses <= bursts * 4);
+  assert.ok(r.drums > 0 && p.bestCombo > 0);
   assert.ok(game.level > 1 && p.hp > 0);
   const final = r.score;
   game.update(dt, idle);

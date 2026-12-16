@@ -11,6 +11,9 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
     spot.y = (spot.y - 0.63 * spot.x) * 2.75;
     float softBox = 1.0 - smoothstep(0.012, 0.037, dot(spot, spot));
     float bead = 1.0 - smoothstep(0.001, 0.004, dot(n.xy - vec2(-0.655, 0.436), n.xy - vec2(-0.655, 0.436)));
+    vec2 windowRay = n.xy - vec2(0.49, 0.31);
+    windowRay.x = (windowRay.x + 0.47 * windowRay.y) * 3.4;
+    float reflection = 1.0 - smoothstep(0.008, 0.047, dot(windowRay, windowRay));
     float glint = (softBox + bead) * 1.43;
     vec2 face = (uv - vec2(0.25, 0.456)) * vec2(6.6, 4.4);
     float milk = 1.0 - smoothstep(0.1, 0.89, dot(face, face));
@@ -20,6 +23,7 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
     vec3 gel = color.rgb * (1.0 - 0.69 * band + milk * 0.27);
     gel += vec3(0.32,0.23,0.14) * milk * smoothstep(0.16,0.44,dot(color.rgb, vec3(0.5)));
     gel += glint + bounce + rim * rim * vec3(0.54, 0.84, 1.0);
+    gel += vec3(0.31,0.59,0.75) * reflection + vec3(0.26,0.07,0.02) * band * (1.0 - edge);
     return vec4(gel, color.a * (0.12 + 0.8 * band));
 }`;
 const wgsl = /* wgsl */ `
@@ -31,6 +35,9 @@ fn customFragment(color: vec4f, worldPosition: vec3f, normal: vec3f, uv: vec2f) 
     spot.y = (spot.y - 0.63 * spot.x) * 2.75;
     let softBox = 1.0 - smoothstep(0.012, 0.037, dot(spot, spot));
     let bead = 1.0 - smoothstep(0.001, 0.004, dot(n.xy - vec2f(-0.655, 0.436), n.xy - vec2f(-0.655, 0.436)));
+    var windowRay = n.xy - vec2f(0.49, 0.31);
+    windowRay.x = (windowRay.x + 0.47 * windowRay.y) * 3.4;
+    let reflection = 1.0 - smoothstep(0.008, 0.047, dot(windowRay, windowRay));
     let glint = (softBox + bead) * 1.43;
     let face = (uv - vec2f(0.25, 0.456)) * vec2f(6.6, 4.4);
     let milk = 1.0 - smoothstep(0.1, 0.89, dot(face, face));
@@ -40,6 +47,7 @@ fn customFragment(color: vec4f, worldPosition: vec3f, normal: vec3f, uv: vec2f) 
     var gel = color.rgb * (1.0 - 0.69 * band + milk * 0.27);
     gel += vec3f(0.32,0.23,0.14) * milk * smoothstep(0.16,0.44,dot(color.rgb, vec3f(0.5)));
     gel += vec3f(glint) + bounce + rim * rim * vec3f(0.54, 0.84, 1.0);
+    gel += vec3f(0.31,0.59,0.75) * reflection + vec3f(0.26,0.07,0.02) * band * (1.0 - edge);
     return vec4f(gel, color.a * (0.12 + 0.8 * band));
 }`;
 

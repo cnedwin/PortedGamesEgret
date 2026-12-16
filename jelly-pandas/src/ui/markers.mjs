@@ -1,6 +1,7 @@
 // Native World3D overlay markers. Every number and rescue sign borrows one
 // immutable glyph page; a hit only updates a bounded, retained display.
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
+import { frustumIntersectsSphere } from '@egret/engine/world3d';
 import { createBitmapText } from '@egret/engine/bitmapfont';
 import { createOverlayScreenMarkers3D } from '@egret/engine/webgl2/world3d';
 
@@ -90,11 +91,18 @@ export async function createJellyMarkers(overlay,camera,sceneCanvas) {
     const state=!!value;if(state===visible)return;
     visible=state;if(!visible){all.forEach(off);flush();}
   }
+  const hitBounds=[0,0,0,2];
   function consume(events,now){
     if(!visible)return;
     let used=0;
     for(const ev of events){
       if(ev.type!=='hit'||(ev.amount<4&&!ev.crit)||used>=5)continue;
+      // Reserve the five available receipts for on-screen hits. Keep two
+      // metres of margin for movement through the edge of the viewport.
+      if(camera?.frustum){
+        hitBounds[0]=ev.x;hitBounds[1]=ev.y;hitBounds[2]=ev.z;
+        if(!frustumIntersectsSphere(camera.frustum,hitBounds))continue;
+      }
       used++;
       const e=damage[next++%damage.length];
       e.began=now;e.expires=now+LIFE;e.crit=!!ev.crit;

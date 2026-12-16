@@ -3,6 +3,7 @@
 // reads the simulation each frame and turns its events into particles.
 import {
   InstancedMesh3D,
+  frustumIntersectsSphere,
   Mesh3D,
   Texture3D,
   createAmbientLight3D,
@@ -30,7 +31,7 @@ import { ENEMIES, SKINS } from './data.mjs';
 import { ISLAND, groundHeight } from './island.mjs';
 import { buildShape, createPanda, linear } from './panda.mjs';
 import { createWind } from './wind.mjs';
-import { createFestival, createPrizeLantern, createLanternHalo } from './festival.mjs';
+import { createParade, createFestival, createSweetTin, createPrizeLantern, createLanternHalo } from './festival.mjs';
 import { FESTIVAL } from './lantern-run.mjs';
 import { createGardenTexture, paintGarden } from './garden.mjs';
 
@@ -341,6 +342,14 @@ function sparkleTexture() {
   return new Texture3D({width:size,height:size,data},{name:'Candy star'});
 }
 
+// Matrix updates and colour updates have separate revision counters in 7.2.6.
+// Compare the exact float32 value in the packed slot, including reorderings.
+function setTint(mesh,index,r,g,b) {
+  const colors=mesh.instanceColors, offset=index*mesh.instanceColorSize;
+  if(colors && colors[offset]===Math.fround(r) && colors[offset+1]===Math.fround(g) && colors[offset+2]===Math.fround(b))return;
+  mesh.setColorAt(index,r,g,b);
+}
+
 /**
  * Fill `scene` with the island and everything that moves on it. Options:
  * `jelly` (see-through pandas), `shadowSize`, `reflect` and `reflectionSize`.
@@ -351,15 +360,15 @@ export function createView(scene, options = {}) {
   const view = { pandas: [], bossNodes: new Map(), rings: [], time: 0, shake: 0, freeze: 0, jelly };
 
   // ---- sky, light, island, sea -------------------------------------------------------
-  const sky = createGradientCubeTexture3D([0, 127, 254], [155, 232, 255], [122, 176, 175], 64);
+  const sky = createGradientCubeTexture3D([42, 130, 245], [152, 226, 255], [136, 167, 175], 64);
   scene.background = sky;
   scene.environment = sky;
-  scene.environmentIntensity = 0.54;
-  scene.fog = { kind: 'linear', color: [0.68, 0.83, 1], near: 42, far: 177 };
-  scene.addChild(createHemisphereLight3D({ color: 0xe8f6ff, groundColor: 0xa582ab, intensity: 0.61 }));
+  scene.environmentIntensity = 0.43;
+  scene.fog = { kind: 'linear', color: [0.68, 0.83, 1], near: 44, far: 172 };
+  scene.addChild(createHemisphereLight3D({ color: 0xd3eeff, groundColor: 0xb98bb2, intensity: 0.58 }));
   scene.addChild(createAmbientLight3D({ intensity: 0.075 }));
-  const sun = createDirectionalLight3D({ color: 0xffebca, intensity: 1.66, castShadow: true });
-  sun.setPosition(19, 31, 17).lookAt(0, 0, 0);
+  const sun = createDirectionalLight3D({ color: 0xffe7bd, intensity: 1.72, castShadow: true });
+  sun.setPosition(-25, 26, 12).lookAt(0, 0, 0);
   Object.assign(sun.shadow, { cascades: 2, cascadeDistance: 48, mapSize: options.shadowSize ?? 2048 });
   scene.addChild(sun);
 
@@ -372,7 +381,7 @@ export function createView(scene, options = {}) {
       return;
     }
     island = new Mesh3D(geometry, createStandardMaterial3D({
-      color: 0xffffff, map:createGardenTexture(), vertexColors: true, roughness: 0.9,
+      color: 0xffffff, map:createGardenTexture(options.gardenPixels), vertexColors: true, roughness: 0.9,
     }));
     island.name='Jade court and meadow';
     island.castShadow = false;
@@ -454,6 +463,20 @@ export function createView(scene, options = {}) {
   scene.addChild(seaBed);
 
   const camera=scene.children.find(node=>node.viewProjectionMatrix);
+  // These instanced meshes have no per-instance frustum test in the renderer.
+  // Keep the silhouette and its entire potential ground shadow. For the latter,
+  // enclose the sun ray as far as the sea in a second conservative sphere.
+  const bounds = [0,0,0,0];
+  function visible(x,y,z,r,shadow) {
+    if (!camera?.frustum) return true;
+    bounds[0]=x; bounds[1]=y; bounds[2]=z; bounds[3]=r;
+    if (frustumIntersectsSphere(camera.frustum,bounds)) return true;
+    if (!shadow) return false;
+    const fall = .5 * Math.max(0,y+r-ISLAND.sea);
+    bounds[0]+=fall*25/26; bounds[1]-=fall; bounds[2]-=fall*12/26;
+    bounds[3]+=fall*1.47;
+    return frustumIntersectsSphere(camera.frustum,bounds);
+  }
   const wind = createWind();
   const festival = createFestival(scene, wind, sea, camera);
   const pushers = [];
@@ -492,8 +515,8 @@ export function createView(scene, options = {}) {
     scene.addChild(mesh);
     return mesh;
   };
-  // Two lazy instance streams, reused between runs. In campaign mode no
-  // draw, shadow draw or reflection pass is added even after visiting Rush.
+  const parade=createParade(scene,instanced,camera);
+  // Lazy lamp and footprint streams never draw during campaign.
   let prizes, halos;
   function resetLanterns() {
     if(prizes)prizes.count=halos.count=0;
@@ -517,8 +540,10 @@ export function createView(scene, options = {}) {
     for(let i=0;i<count;i++){
       const {x,y,z,slot}=run.trail[i], phase=time*3-slot*.87;
       position[0]=x;position[2]=z;
-      position[1]=y+1.01+.084*Math.sin(phase);
-      prizes.setTransformAt(i,position,yawQuat(.33*Math.sin(phase*.68)),1);
+      const gold=run.trail[i].gold;
+      position[1]=y+(gold?1.67:1.01)+.084*Math.sin(phase);
+      prizes.setTransformAt(i,position,yawQuat(.33*Math.sin(phase*.68)),gold?1.26:1);
+      setTint(prizes,i,gold?1.6:1,gold?8:1,gold?.33:1);
       // Keep each halo locally tangent to the sampled terrain under its lamp.
       position[1]=y+.073;
       const pitch=Math.atan((groundHeight(x,z-.6)-groundHeight(x,z+.6))/1.2);
@@ -816,7 +841,9 @@ export function createView(scene, options = {}) {
   const trailFor = (owner, color, width, lifetime) => {
     let entry = trailOf.get(owner);
     if (!entry) {
-      entry = trails.find((candidate) => !candidate.owner && candidate.trail.pointCount === 0);
+      // Trail3D retains its head after the last segment fades. A lone head
+      // is invisible and will be cleared below before the next owner uses it.
+      entry = trails.find((candidate) => !candidate.owner && candidate.trail.pointCount <= 1);
       if (!entry) {
         if (trails.length >= 40) return undefined;
         entry = addTrail();
@@ -903,16 +930,7 @@ export function createView(scene, options = {}) {
       indices: ballPositions.index.data,
     });
   })();
-  const barrelShape = buildShape([
-    [
-      createCylinderGeometry3D({ radiusTop: 0.62, radiusBottom: 0.62, height: 1.25, radialSegments: 14 }),
-      [0, 0, 0],
-      [1, 1, 1],
-      [0.72, 0.45, 0.22],
-    ],
-    [cylinder, [0, 0.38, 0], [0.65, 0.1, 0.65], [0.35, 0.36, 0.4]],
-    [cylinder, [0, -0.38, 0], [0.65, 0.1, 0.65], [0.35, 0.36, 0.4]],
-  ]);
+  const barrelShape = createSweetTin();
 
   // ---- per-game objects --------------------------------------------------------------------------
   const gameNodes = [], propNodes=[];
@@ -928,6 +946,7 @@ export function createView(scene, options = {}) {
     for (const node of gameNodes) node.removeFromParent();
     gameNodes.length = 0;propNodes.length=0;
     resetLanterns();
+    parade.reset();
     // The title may not advance any time (reduced motion). Release old round
     // effects now, rather than relying on age-based visibility next frame.
     trailOf.clear();
@@ -1029,6 +1048,8 @@ export function createView(scene, options = {}) {
         drawBoss(e, time);
         continue;
       }
+      // Cues, boss behaviour and all collisions remain independent of view.
+      if (!visible(e.x,e.y+e.r,e.z,e.r*(e.elite||e.air||e.flash>0?4.8:3.2),true)) continue;
       const kind = horde[e.kind],
         mesh = kind.mesh,
         index = mesh.count;
@@ -1054,8 +1075,7 @@ export function createView(scene, options = {}) {
       mesh.setTransformAt(index, position, quat, scale);
       const tint = kind.tint,
         flash = e.flash > 0 ? 2.4 : 1;
-      mesh.setColorAt(
-        index,
+      setTint(mesh,index,
         tint[0] * flash + (flash > 1 ? 0.5 : 0),
         tint[1] * flash + (flash > 1 ? 0.5 : 0),
         tint[2] * flash + (flash > 1 ? 0.5 : 0),
@@ -1082,7 +1102,8 @@ export function createView(scene, options = {}) {
       boxCount = 0,
       topCount = 0;
     const putBall = (x, y, z, size, color, stretch) => {
-      if (ballCount >= balls.capacity) return;
+      if (ballCount >= balls.capacity ||
+          !visible(x,y,z,size*Math.max(1,stretch||1),true)) return;
       position[0] = x;
       position[1] = y;
       position[2] = z;
@@ -1091,7 +1112,7 @@ export function createView(scene, options = {}) {
         scale[1] = size * stretch;
         balls.setTransformAt(ballCount, position, IDENTITY, scale);
       } else balls.setTransformAt(ballCount, position, IDENTITY, size);
-      balls.setColorAt(ballCount++, color[0], color[1], color[2]);
+      setTint(balls,ballCount++, color[0], color[1], color[2]);
     };
     const chain = (ax, ay, az, bx, by, bz, step, size, color) => {
       const dx = bx - ax,
@@ -1225,16 +1246,18 @@ export function createView(scene, options = {}) {
     let gemCount = 0;
     for (const gem of game.gems) {
       if (gemCount >= gems.capacity) break;
+      if (!visible(gem.x,gem.y,gem.z,.55,false)) continue;
       position[0] = gem.x;
       position[1] = gem.y + Math.sin(gem.t * 3) * 0.08;
       position[2] = gem.z;
       const tier = gem.value >= 12 ? 3 : gem.value >= 5 ? 2 : gem.value >= 2 ? 1 : 0,
         color = GEM_COLORS[tier];
       gems.setTransformAt(gemCount, position, yawQuat(gem.t * 2), 1 + tier * 0.35);
-      gems.setColorAt(gemCount++, color[0], color[1], color[2]);
+      setTint(gems,gemCount++, color[0], color[1], color[2]);
     }
     gems.count = gemCount;
     showLanterns(game.lantern,time);
+    parade.update(game.lantern,watched,time,dt);
     let heartCount = 0,
       chestCount = 0;
     for (const pickup of game.pickups) {
@@ -1317,7 +1340,13 @@ export function createView(scene, options = {}) {
           burst(stars,x,y+.17,z,7,.22);
           burst(confetti[1],x,y+.2,z,6,.23);
           break;
+        case 'rebound':
+          parade.burst(event);
+          ring(x,y,z,event.radius,.41,event.drum?[1,.6,.1]:[.38,.93,1],.54,true);
+          burst(stars,x,y+.35,z,event.combo>=3?18:8,.58);
+          break;
         case 'festival':
+          parade.burst(event);
           // Five small firework rosettes, one per lantern. All use existing pools.
           for(let i=0;i<FESTIVAL.length;i++){
             const a=i*2*Math.PI/FESTIVAL.length;
@@ -1334,7 +1363,9 @@ export function createView(scene, options = {}) {
           burst(sparks,x,y+.6,z,18,.54);
           break;
         case 'hit':
-          if (hits++ < 10) burst(event.crit || event.big ? stars : sparks, x, y - 0.3, z, event.crit ? 6 : 2, 0.2);
+          if (hits >= 10 || !visible(x,y,z,4,false)) break;
+          hits++;
+          burst(event.crit || event.big ? stars : sparks, x, y - 0.3, z, event.crit ? 6 : 2, 0.2);
           break;
         case 'bonk':
           burst(stars, x, y, z, 3, 0.2);
@@ -1347,6 +1378,7 @@ export function createView(scene, options = {}) {
             view.shake = 1;
             view.freeze = Math.max(view.freeze, 0.3);
           } else {
+            if (!visible(x,y,z,6+event.radius,false)) break;
             // Blobs of the candy's own colour fly the way it was moving.
             const blobs = goo[event.kind];
             blobs.direction[0] = event.vx * 0.15;
@@ -1452,6 +1484,7 @@ export function createView(scene, options = {}) {
           // The state-following native warning above replaces the old unrelated shrinking ring.
           break;
         case 'won':
+          parade.burst(event);
           party(x, y + 2, z, 400);
           break;
         default:

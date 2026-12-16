@@ -237,6 +237,16 @@ export function createGame(options = {}) {
       peakY: 0,
       charge: 0,
       jumpHeld: false,
+      jumpBuffer: 0,
+      springFlight: false,
+      rebound: 0,
+      combo: 0,
+      bestCombo: 0,
+      rainbow: 0,
+      springLock: 0,
+      impact: 0,
+      impactX: 0,
+      impactZ: 0,
       hurtFlash: 0,
       pendingPicks: 0,
       offer: undefined,
@@ -247,6 +257,7 @@ export function createGame(options = {}) {
       kills: 0,
       brain: { t: 0, x: 0, z: 0, hop: 0 },
     };
+    watchContacts(panda);
     game.pandas.push(panda);
     refreshStats(panda);
     addToy(panda, TOY_BY_KEY[skin.start]);
@@ -649,6 +660,7 @@ export function createGame(options = {}) {
     if (panda.hp <= 0) {
       panda.hp = 0;
       panda.down = true;
+      resetSpring(panda);
       panda.revive = 0;
       panda.offer = undefined;
       panda.openingOffer = false;
@@ -693,7 +705,8 @@ export function createGame(options = {}) {
     const ball = i % 2 === 0,
       angle = (i / 12) * Math.PI * 2 + 0.4,
       reach = 9 + (i % 4) * 6,
-      x = Math.cos(angle) * reach,
+      // Keep the first lamp string clear of the nearby beach ball.
+      x = arcade && i === 8 ? -5.2 : Math.cos(angle) * reach,
       z = Math.sin(angle) * reach;
     const body = world.createBody(
       ball
@@ -1172,6 +1185,109 @@ export function createGame(options = {}) {
   // ---- pandas -------------------------------------------------------------------------
   const bodyDamage = (panda) =>
     (9 + game.level * 1.4) * (1 + 0.2 * (panda.charms.get(CHARM_BY_KEY.jelly) ?? 0)) * (1 + panda.stats.might * 0.5);
+  function resetSpring(p) {
+    p.jumpBuffer = p.rebound = p.combo = p.rainbow = p.springLock = p.impact = p.charge = 0;
+    p.springFlight = p.jumpHeld = p.slamming = p.rolling = false;
+    p.bumpT = 0;
+    p.contact = null;
+  }
+
+  // A timed release spends the compression of a real landing. Further bounces
+  // grow in strength up to three, then extend the rainbow without power creep.
+  function rebound(p, drum) {
+    p.combo++;
+    p.bestCombo = Math.max(p.bestCombo, p.combo);
+    const tier = Math.min(3, p.combo);
+    if (tier === 3) p.rainbow = 2.8;
+    p.stamina = Math.min(2.5, p.stamina + .35 + tier * .12);
+    p.springFlight = true;
+    p.rebound = p.jumpBuffer = p.charge = 0;
+    const radius = 2.1 + tier * .65;
+    const power = bodyDamage(p) * (.62 + tier * .24);
+    emit('jump', p.x, p.y, p.z, { panda: p.index, power: 1 });
+    emit('rebound', p.x, p.y, p.z, { panda: p.index, combo: p.combo, radius, drum });
+    game.eachEnemyNear(p.x, p.z, radius, (enemy, d) => {
+      if (Math.abs(enemy.y - p.y) > 2.5) return;
+      const k = (6 + tier * 2) * (1 + p.stats.knock) / (d || 1);
+      game.damage(enemy, power, p, (enemy.x - p.x) * k, (enemy.z - p.z) * k, 4 + tier);
+    });
+    game.pushProps(p.x, p.z, radius, 4 + tier, 3);
+    return (10.3 + tier * 1.15) * (1 + p.stats.speed * .4);
+  }
+
+  // A drum is resolved after the step. Apply one vertical impulse to the
+  // existing capsule, never advance the motor twice or teleport the panda.
+  game.spring = (p) => {
+    if (game.state !== 'play' || p.down || p.springLock > 0 || !p.grounded) return false;
+    p.springLock = .35;
+    p.peakY = p.y;
+    p.grounded = p.slamming = false;
+    p.motor.velocity[1] = Math.max(13.6, rebound(p, true));
+    return true;
+  };
+
+  // Keep Egret's built-in support/platform and pushing logic intact. The motor
+  // may probe a body several times, so keep only the strongest lateral contact.
+  function watchContacts(p) {
+    const controller = p.motor.controller;
+    const motorContact = controller.onContact;
+    controller.onContact = (body, nx, ny, nz, depth) => {
+      // Controls can be handed to or from the AI without replacing the motor.
+      if (p.human && body.layer === LAYER_PROP && Math.abs(ny) < .5 && !p.down && !p.impact) {
+        const length = span(nx, nz) || 1;
+        const v = p.motor.velocity, u = body.linearVelocity;
+        const speed = ((v[0] - u[0]) * nx + (v[2] - u[2]) * nz) / length;
+        if (speed > 5 && speed > (p.contact?.speed ?? 0)) {
+          p.contact = { body, speed, x: nx / length, z: nz / length };
+        }
+      }
+      motorContact?.(body, nx, ny, nz, depth);
+    };
+  }
+
+  function deflect(p, nx, nz, impulse) {
+    const v = p.motor.velocity;
+    v[0] -= nx * impulse;
+    v[2] -= nz * impulse;
+    p.impact = .32;
+    p.impactX = -nx;
+    p.impactZ = -nz;
+    p.bumpT = 0;
+  }
+
+  function ricochet(p) {
+    const { body, x, z, speed } = p.contact;
+    p.contact = null;
+    const v = p.motor.velocity;
+    const kick = Math.min(8, speed * .49);
+    // Reverse the incoming normal speed only. Glancing hits keep their slide.
+    deflect(p, x, z, Math.max(0, v[0] * x + v[2] * z + kick));
+    body.applyImpulse(x * kick * body.mass, body.mass * 2, z * kick * body.mass);
+    emit('ricochet', p.x + x * PANDA_RADIUS, p.y + .7, p.z + z * PANDA_RADIUS, { panda: p.index, speed });
+  }
+
+  // Deliberately rolling into a friend transfers momentum. Walking through
+  // a crowded party stays easy, and idle AI cannot knock the player around.
+  function bumpFriends() {
+    for (const p of game.pandas) {
+      if (!p.human || p.down || p.impact || !(p.rolling || p.bumpT > 0)) continue;
+      for (const q of game.pandas) {
+        if (p === q || q.down || q.impact || Math.abs(q.y - p.y) > 1) continue;
+        const dx = q.x - p.x, dz = q.z - p.z;
+        const d = span(dx, dz);
+        if (d >= 2 * PANDA_RADIUS || !d) continue;
+        const nx = dx / d, nz = dz / d;
+        const a = p.motor.velocity, b = q.motor.velocity;
+        const speed = (a[0] - b[0]) * nx + (a[2] - b[2]) * nz;
+        if (speed < 5 || a[0] * nx + a[2] * nz < 3) continue;
+        deflect(p, nx, nz, speed * .88);
+        deflect(q, -nx, -nz, speed * .88);
+        emit('ricochet', p.x + dx * .5, p.y + .7, p.z + dz * .5, { panda: p.index, friend: q.index, speed });
+        break;
+      }
+    }
+  }
+
   function markTrick(panda, kind) {
     const tricks = panda.tricks;
     if (!tricks || tricks[kind]) return;
@@ -1296,6 +1412,13 @@ export function createGame(options = {}) {
     if (panda.iframe > 0) panda.iframe -= dt;
     if (panda.hurtFlash > 0) panda.hurtFlash -= dt;
     if (panda.bumpCd > 0) panda.bumpCd -= dt;
+    if (panda.impact > 0) panda.impact = Math.max(0, panda.impact - dt);
+    if (panda.rainbow > 0) panda.rainbow = Math.max(0, panda.rainbow - dt);
+    if (panda.springLock > 0) panda.springLock = Math.max(0, panda.springLock - dt);
+    if (panda.rebound > 0) {
+      panda.rebound = Math.max(0, panda.rebound - dt);
+      if (!panda.rebound) panda.combo = 0;
+    }
     const wasGrounded = panda.grounded;
     if (panda.down) {
       motor.update(dt, 0, 0, false);
@@ -1336,11 +1459,20 @@ export function createGame(options = {}) {
       panda.charge = Math.min(0.75, panda.charge + dt);
       if (panda.charge > 0.18) speed *= 0.55;
     }
-    if (panda.jumpHeld && !input.jump && panda.grounded) {
+    const released = panda.jumpHeld && !input.jump;
+    // Preserve one early release while descending. Always show at least one
+    // compressed contact frame, even when the player taps before touchdown.
+    if (released && panda.human && !panda.grounded && v[1] <= 0) panda.jumpBuffer = .13;
+    if (panda.grounded && (released || panda.jumpBuffer > 0)) {
       jump = true;
-      const k = Math.max(0, panda.charge - 0.12) / 0.63;
-      motor.jumpSpeed = (8.8 + 8.6 * k) * (1 + stats.speed * 0.5);
-      emit('jump', panda.x, panda.y, panda.z, { panda: panda.index, power: k });
+      panda.jumpBuffer = 0;
+      panda.springFlight = panda.human;
+      if (panda.rebound > 0) motor.jumpSpeed = rebound(panda, false);
+      else {
+        const k = Math.max(0, panda.charge - 0.12) / 0.63;
+        motor.jumpSpeed = (8.8 + 8.6 * k) * (1 + stats.speed * 0.5);
+        emit('jump', panda.x, panda.y, panda.z, { panda: panda.index, power: k });
+      }
     }
     if (!input.jump) panda.charge = 0;
     panda.jumpHeld = input.jump;
@@ -1388,11 +1520,16 @@ export function createGame(options = {}) {
     }
     motor.update(dt, wx, wz, jump);
     syncPanda(panda);
+    if (panda.contact) ricochet(panda);
+    if (panda.jumpBuffer > 0 && !motor.isGrounded) panda.jumpBuffer = Math.max(0, panda.jumpBuffer - dt);
     panda.speedNow = span(v[0], v[2]);
     panda.grounded = motor.isGrounded;
     if (!panda.grounded) panda.peakY = wasGrounded ? panda.y : Math.max(panda.peakY, panda.y);
     else if (!wasGrounded) {
       const fall = Math.max(0, panda.peakY - panda.y);
+      if (panda.springFlight && fall > .55) panda.rebound = .22;
+      else panda.combo = 0;
+      panda.springFlight = false;
       if (panda.slamming) {
         const radius = 3 + Math.min(3.5, fall * 0.3),
           damage = bodyDamage(panda) * (1.6 + fall * 0.14);
@@ -1411,9 +1548,9 @@ export function createGame(options = {}) {
           hit = true;
         });
         if (hit) markTrick(panda, 'slam');
-        if(arcade)touchLanterns(game,panda,radius);
         game.pushProps(panda.x, panda.z, radius, 9, 6);
         emit('slam', panda.x, panda.y, panda.z, { panda: panda.index, radius, fall });
+        if (arcade) touchLanterns(game, panda, radius);
       } else if (fall > 1) emit('land', panda.x, panda.y, panda.z, { panda: panda.index, fall });
       panda.slamming = false;
     }
@@ -1439,6 +1576,7 @@ export function createGame(options = {}) {
     // The sea stings: a dunked panda is tossed back toward the island.
     if (panda.y < ISLAND.sea - 0.55) {
       panda.iframe = 0;
+      resetSpring(panda);
       hurt(panda, 8, panda.x * 2, panda.z * 2);
       const r = span(panda.x, panda.z) || 1;
       v[0] = (-panda.x / r) * 11;
@@ -1450,7 +1588,7 @@ export function createGame(options = {}) {
     if (panda.y < -30 || !Number.isFinite(panda.y)) motor.teleport(0, groundHeight(0, 0) + 3, 0);
     // Sprinkles in reach fly to the panda.
     const festival=arcade && game.t<game.lantern.until;
-    const reach = (festival?15:arcade?4.4:2.8) * (1 + stats.magnet);
+    const reach = (festival ? 15 : panda.rainbow > 0 ? 9 : arcade ? 4.4 : 2.8) * (1 + stats.magnet);
     for (const gem of game.gems)
       if (!gem.pull && (gem.x - panda.x) ** 2 + (gem.z - panda.z) ** 2 < reach * reach) gem.pull = panda;
     for (const toy of panda.toys) {
@@ -1549,6 +1687,7 @@ export function createGame(options = {}) {
     rebuildGrid();
     world.step(dt);
     for (const panda of game.pandas) updatePanda(panda, dt, panda.human ? input : botInput(panda, dt, botScratch));
+    if (game.pandas.length > 1) bumpFriends();
     updateSpawner(dt);
     updateEnemies(dt);
     updateShots(game, dt);

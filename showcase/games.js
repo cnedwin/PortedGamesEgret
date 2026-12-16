@@ -460,11 +460,11 @@ export const GAMES = [
     scenes: [
       { zh: "竹湾灯会 · 从八只果冻熊猫中选出主角", en: "Lanterns on the Bay · Choose from eight jelly pandas" },
       { zh: "追灯赛 · 沿金环追逐红灯笼", en: "Lantern Run · Follow the gold rings to collect red lanterns" },
-      { zh: "经典生存 · 在竹湾迎战糖果大军", en: "Survival · Take on the candy horde in Bamboo Bay" },
+      { zh: "经典生存 · 连弹三次，跃出彩虹", en: "Survival · Chain three rebounds for a rainbow leap" },
     ],
     zh: "果冻熊猫", en: "Jelly Pandas",
     genre: { zh: "动作生存", en: "Action survival" },
-    summary: { zh: "带果冻熊猫闯进竹湾灯会。三分钟追灯赛，集齐五盏灯，开启八秒狂欢。经典生存里，翻滚、下砸、升级玩具，守住小岛十五分钟，击败三位糖果首领。", en: "Join the lantern festival in Bamboo Bay. Collect five lanterns for an eight-second burst in the three-minute Lantern Run. In Survival, roll, slam and upgrade your toys to hold the island for 15 minutes and defeat three candy bosses." },
+    summary: { zh: "踩着金鼓跃起，等熊猫落地压扁时松开跳跃键，连弹三次就能飞出一道彩虹。追灯赛每五盏灯为一串，点亮至少五串并坚持三分钟即可过关。经典生存里，升级玩具，守住竹湾，迎战三位糖果首领。", en: "Step on a golden drum and release Jump as your panda squashes on landing. Chain three rebounds for a rainbow leap. In Lantern Run, light at least five strings of five lanterns and survive three minutes. In Survival, upgrade your toys and defend Bamboo Bay against three candy bosses." },
     features: [
       {
         title: { zh: "果冻形变与表情", en: "Jelly motion and expressions" },
@@ -483,8 +483,8 @@ export const GAMES = [
       },
       {
         title: { zh: "原生 3D 叠加界面", en: "Native 3D overlay UI" },
-        description: { zh: "原生叠加层在追灯赛中显示点亮的灯笼、得分和狂欢倒计时，切换到经典生存后记录三项动作挑战。", en: "The native overlay tracks lit lanterns, score and burst time in Lantern Run. In Survival it tracks three movement challenges." },
-        source: 'src/hud.mjs',
+        description: { zh: "原生界面用五盏小灯记录当前灯串，随进度切换通关、银星和金星目标。方向箭头指向身后的灯笼，落地时跳跃键亮起，提示连弹时机。", en: "Five lights track the current string as the goal advances from a clear to silver and gold. An arrow points toward lanterns behind you. The Jump button lights up on landing to cue the next rebound." },
+        source: 'src/ui/play-hud.mjs',
       },
       {
         title: { zh: "多指触控与读屏", en: "Multi-touch and semantics" },

@@ -6,9 +6,11 @@ import { createActionControl, createControlKeys, createHoverControl, createSelec
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { CHARMS, CHARM_BY_KEY, PLAY_STYLES, RUN, SKINS, TOY_BY_KEY, TOYS } from '../data.mjs';
 
-const C = { ink: 0x073d49, panel: 0x0a5964, panelInner: 0x073f50, border: 0x57b8b2, cream: 0xfff9dc, hint: 0xb9f3e6,
-  gold: 0xffdf7d, green: 0x99f6c9, grove: 0xab3838, surface: 0x126e77, hover: 0x218783, held: 0x09495b,
-  red: 0xffb1a7, blue: 0x8fd4ff };
+import { addSticker } from './stickers.mjs';
+
+const C = { ink: 0x341946, panel: 0x523173, panelInner: 0x342759, border: 0xb6a4ed, cream: 0xfff9df, hint: 0xe0dafd,
+  gold: 0xffdc66, green: 0x94ffe4, grove: 0xd8454a, surface: 0x6141a2, hover: 0x9667cf, held: 0x342759,
+  red: 0xffb1a7, blue: 0x8fd4ff, plum:0x42224f };
 const TRICKS = ['slam', 'bump', 'roll'];
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const DELTA = {
@@ -22,6 +24,11 @@ const DELTA = {
 const rect = (g, x, y, w, h, fill, radius = 10, alpha = 1) => {
   if (w <= 0 || h <= 0) return;
   g.beginFill(fill, alpha).drawRoundRect(x, y, w, h, radius, radius).endFill();
+};
+const glaze = (g,x,y,w,h,top,bottom,r) => {
+  if(w<=0||h<=0)return;
+  g.beginLinearGradientFill(0,y,0,y+h,[{offset:0,color:top},{offset:1,color:bottom}])
+    .drawRoundRect(x,y,w,h,r,r).endFill();
 };
 const box = (x, y, width, height) => ({ x, y, width, height });
 const sum = (arr, key, gap) => arr.reduce((v,a)=>v+a[key],0) + Math.max(0,arr.length-1)*gap;
@@ -43,10 +50,12 @@ function textLine(text,x,y,w,h,size=16,color=C.cream,options={}) {
 function paragraph(text,x,y,w,h,size=14,color=C.hint,options={}) {
   return [{...textLine(text,x,y,w,h,size,color,options),paragraph:true}];
 }
-export function createMenus(game, { semantics, atlas, poster, locale, hover=game.hover, onError, onTitleLayout,
+export function createMenus(game, { semantics, atlas, stickers, poster, locale, hover=game.hover, onError, onTitleLayout,
   getTouchMode=()=>false, getGamepadMode=()=>false, onChanged=()=>{}, focusCanvas=()=>{} } = {}) {
   const t=key=>locale.t(key),name=def=>locale.name(def),describe=def=>locale.describe(def),zh=()=>locale.zh();
   const stack=game.scope.use(createUiScreenStack({onError}));
+  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches||
+    new URLSearchParams(globalThis.location?.search).get('reduceMotion')==='1';
   const pages=new Map();
   let wanted, generation=0, ready=Promise.resolve(), closed=false, titleModel, lastFocus='',lastDevice='';
   let offerStatus='',offerStatusBounds=box(0,0,1,1);
@@ -69,7 +78,6 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
     void ready.catch(cause=>{if(!closed)onError?.(cause);});
     return ready;
   }
-  const record=(page,id)=>page.records.get(id);
   function refresh(page) {
     for(const group of page.groups.values()) {
       if(group.control.enabled!==page.active)group.control.setEnabled(page.active);
@@ -99,22 +107,45 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
     const flags=[enabled,focused,pressed,over,selected,spec.primary,spec.evo,spec.accent,spec.panel].join(':');
     if(rec.last===flags)return;
     rec.last=flags;
+    if(rec.check)rec.check.visible=selected;
     const g=surface.graphics;g.clear();
     if(!spec.action && !spec.panel)return;
+    const helper=spec.utility;
     const primary=spec.primary, hot=primary||selected, edge=spec.accent??C.border;
     const rim=focused?0xffffff:hot||spec.evo?C.gold:edge;
-    const fill=primary?(pressed?C.grove:over?0xff7942:0xe44731):
-      !enabled&&spec.action?C.held:pressed?C.held:over?C.hover:selected?0x12755c:spec.panel?C.panelInner:C.surface;
-    const r=Math.min(17,h*.35);
-    rect(g,0,2,w,h-2,primary?0x84312b:C.ink,r);
-    rect(g,0,0,w,h-3,rim,r,(!enabled&&spec.action)?.4:1);
-    const d=focused?3:hot?2.6:1.4;
-    rect(g,d,d,w-2*d,h-3-2*d,fill,r-1);
-    if(!spec.panel&&!pressed){
-      rect(g,4,3,w-8,h*.39,0xffffff,r-3,primary?.125:.058);
-      rect(g,r,3,w-r*2,1.5,0xffffff,2,hot?.57:.21);
+    const r=Math.min(24,h*.47);
+    // A dark lower lip makes the pressed state read on top of the bright island.
+    if(helper&&!focused&&!pressed&&!over){
+      rect(g,0,0,w,h,0x2c1b46,28,.34);
+      return;
     }
-    if(selected)rect(g,w-14,5,9,9,C.gold,9);
+    const down=pressed?2:0;
+    rect(g,0,3,w,h-3,primary?0xa93447:C.ink,r);
+    rect(g,0,down,w,h-4,rim,r,(!enabled&&spec.action)?.55:1);
+    const d=focused?3:hot?2.6:1.5;
+    const card=spec.group==='offer';
+    const [light,dark]=card?[over?0xffffff:0xfffdef,pressed?0xffb070:spec.evo?0xffd975:0xffe4b1]:
+      primary?[over?0xff9632:0xff733e,pressed?0xc42b4b:0xf52b51]:
+      !enabled&&spec.action||pressed?[C.held,C.held]:
+      selected?[0x00b49d,0x066475]:spec.panel?[0x38245d,0x442f72]:
+      over?[0xa370f5,0x5d37bc]:spec.ocean?[0x12b8b6,0x016595]:[0x7854b5,0x56358e];
+    glaze(g,d,d+down,w-2*d,h-4-2*d,light,dark,r-2);
+    if(card){
+      const art=spec.stickers[0],cx=art.x+art.size/2,cy=art.y+art.size/2;
+      g.beginFill(spec.accent,.44).drawCircle(cx,cy,art.size*.52).endFill();
+      for(const sx of [-1,1]){
+        const px=cx+sx*art.size*.54,py=cy-sx*art.size*.25;
+        rect(g,px-1,py-5,2,10,C.cream,2);
+        rect(g,px-5,py-1,10,2,C.cream,2);
+      }
+    }else if(!spec.panel&&!pressed){
+      rect(g,4,3,w-8,h*.37,0xffffff,r-4,primary?.15:.08);
+      rect(g,r,3,w-r*2,2,0xffffff,2,hot?.68:.28);
+    }
+    if(selected&&spec.group!=='skin'){
+      g.beginFill(C.gold).drawCircle(w-10,10,8).endFill();
+      g.lineStyle(2,C.plum).moveTo(w-14,10).lineTo(w-11,13).lineTo(w-6,7).lineStyle();
+    }
   }
   async function addText(scope,surface,line) {
     if(line.paragraph){
@@ -170,7 +201,7 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
     const id=`menu-${page.kind}-${key}`;
     spec={...spec,id,w,h};
     page.nextSpecs.set(id,spec);
-    const signature=JSON.stringify([w,h,spec.lines,spec.image,spec.action?true:false,!!spec.panel,spec.group,locale.lang]);
+    const signature=JSON.stringify([w,h,spec.lines,spec.image,spec.stickers,spec.action?true:false,!!spec.panel,spec.group,locale.lang]);
     let source=page.sources.get(id);
     if(source?.signature!==signature) {
       const content={
@@ -184,6 +215,19 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
           drawCard(rec,spec);
           const lines=(spec.lines??[]).map(line=>addText(scope,surface,line));
           const [labels]=await Promise.all([Promise.all(lines),spec.image?addPortrait(scope,surface,spec.image):undefined]);
+          if(spec.group==='skin'){
+            const badge=scope.use(new Sprite());
+            badge.graphics.beginFill(C.gold).drawCircle(w-11,11,9).endFill()
+              .lineStyle(2.3,C.ink).moveTo(w-16,11).lineTo(w-12,14).lineTo(w-6,7);
+            rec.check=surface.addChild(badge);
+          }
+          for(const sticker of spec.stickers??[]){
+            const art=addSticker(scope,surface,stickers,sticker);
+            if(art&&page.kind==='end'){
+              surface.setChildIndex(art,0);
+              if(!reduced&&key==='heading')(rec.crowns??=[]).push(art);
+            }
+          }
           rec.labels=labels.map(label=>label.display);
           // Draw a background even for a fallback portrait after preparing.
           rec.last='';drawCard(rec,spec);
@@ -272,62 +316,129 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
       },{role:'radio',group:'party',parent:'menu-title-party',checked:state.party===size,size:13});
     }));
   }
-  function roster(page,w,cardH) {
+  function roster(page,w,cardH,journal) {
     const state=page.model.state;
     const cardW=evenly(w,4,5);
     const cards=SKINS.map((skin,index)=>{
       const toy=TOYS[TOY_BY_KEY[skin.start]], ownName=name(skin), toyName=name(toy);
-      const face=Math.min(cardH-24,cardW-10);
+      const face=Math.min(cardH-22,cardW-9),hasSeal=journal?.collection&(1<<index);
       return button(page,`skin-${skin.key}`,cardW,cardH,ownName,()=>{
         page.live=true;state.skin=index;page.model.handlers.onChange?.();rerender(page);
       },{name:`${ownName} · ${toyName}`,role:'radio',group:'skin',parent:'menu-title-skins',checked:state.skin===index,accent:skin.body,
-        image:{index,x:0,y:4,w:cardW,h:face},
-        lines:[textLine(ownName,3,face+3,cardW-6,cardH-face-7,14,C.cream,{bold:true})]});
+        image:{index,x:0,y:4,w:cardW,h:face-4},
+        stickers:hasSeal?[{key:'bonus',x:0,y:0,size:22}]:[],
+        lines:[textLine(ownName,3,face,cardW-6,cardH-face-5,14,C.cream,{bold:true})]});
     });
     return column('roster',[row('roster-row-a',cards.slice(0,4),5),row('roster-row-b',cards.slice(4),5)],5);
   }
   function profile(page,w,h) {
     const index=page.model.state.skin,skin=SKINS[index],toy=TOYS[TOY_BY_KEY[skin.start]];
-    const imageW=Math.min(54,h-10);
+    const side=Math.min(48,h-8,w*.18);
     return leaf(page,'profile',w,h,{panel:true,accent:skin.body,
       semanticText:`${name(skin)} · ${name(toy)} · ${name(PLAY_STYLES[skin.key])}`,
-      image:{index,x:6,y:4,w:imageW,h:h-9},
-      lines:[textLine(`${name(skin)}  ·  ${name(toy)}`,imageW+14,4,w-imageW-22,18,16,C.gold,{bold:true,align:'left'}),
-        ...paragraph(name(PLAY_STYLES[skin.key]),imageW+14,24,w-imageW-22,h-28,13,C.cream,{align:'left'})]});
+      stickers:[{key:toy.key,x:4,y:(h-side)/2-1,size:side}],
+      lines:[textLine(`${name(skin)}  ·  ${name(toy)}`,side+10,4,w-side-18,16,16,C.gold,{bold:true,align:'left'}),
+        ...paragraph(name(PLAY_STYLES[skin.key]),side+10,22,w-side-16,h-27,13,C.cream,{align:'left',vcenter:true})]});
+  }
+  // A very short landscape WebView cannot fit a poster, a four-column
+  // roster and the mode buttons side by side. Keep both starts directly
+  // accessible and switch the same native page to a full-size crew picker.
+  function pocketTitle(page,safe,journal){
+    const {width:sw,height:sh}=safe, portrait=sh>sw;
+    const {state,handlers}=page.model, margin=8;
+    const w=Math.floor(Math.min(332,sw-22,Math.max(page.crew?248:191,sw*(portrait?.9:.58))));
+    const toggle=()=>{page.crew=!page.crew;rerender(page);};
+    const children=[];
+    const spec=(key,label)=>button(page,key,44,44,label,()=>openPopup(key),
+      stickers?{utility:true,stickers:[{key,x:7,y:6,size:30}],lines:[]}:{size:11});
+    if(page.crew){
+      const face=Math.min(73,Math.max(44,Math.floor((sh-74)/2)));
+      children.push(roster(page,w,face,journal));
+      children.push(row('crew-actions',[partyButtons(page,w-54,44,4),
+        button(page,'done',50,44,words('Done','完成'),toggle,{primary:true,size:13})],4));
+    }else{
+      children.push(row('mast',[
+        spec('settings',words('Settings','设置')),
+        label(page,'logo',w-96,42,t('title'),22,C.cream,{stroke:1.2}),
+        spec('help',words('How to play','玩法说明'))
+      ],4));
+      const title=name(SKINS[state.skin])+' · '+(state.party===1?t('solo'):'+'+(state.party-1)+' '+t(state.party===2?'friend':'friends'));
+      children.push(button(page,'crew',w,46,words('Change squad','选择队伍'),toggle,{
+        image:{index:state.skin,x:6,y:4,w:34,h:34},
+        lines:[textLine(title,43,2,w-49,20,14,C.cream,{bold:true}),
+          textLine(words('Change squad ›','选熊猫和伙伴 ›'),43,22,w-49,18,12,C.gold)]
+      }));
+      if(sh>=252)children.push(profile(page,w,51));
+      if(journal&&sh>=198)children.push(label(page,'daily',w,21,journal.daily,12,C.gold));
+      const start=(key,full,text,duration,action,primary)=>button(page,key,evenly(w,2,4),46,full,action,{
+        primary,ocean:!primary,lines:[textLine(text,3,3,evenly(w,2,4)-6,21,16,C.cream,{bold:true}),
+          textLine(duration,3,24,evenly(w,2,4)-6,15,13,C.cream)]
+      });
+      children.push(row('title-actions',[
+        start('rush',words('Lantern Run','追灯赛'),words('Lantern Run','追灯赛'),'3:00',handlers.onRush,true),
+        start('play',t('play'),words('Survival','经典生存'),'15:00',handlers.onPlay,false)
+      ],4));
+    }
+    const tree=column('body',children,4);
+    const W=tree.explicitWidth+margin*2,H=tree.explicitHeight+margin*2;
+    const x=safe.x+(portrait?(sw-W)/2:sw-W-4),y=safe.y+(portrait?sh-H-4:(sh-H)/2);
+    return {tree,panel:box(x,y,W,H),origin:box(x+margin,y+margin,tree.explicitWidth,tree.explicitHeight),
+      preview:portrait?box(safe.x,safe.y,sw,Math.max(0,y-safe.y-4)):box(safe.x,safe.y,Math.max(0,x-safe.x-4),sh),portrait};
   }
   function titleLayout(page,safe) {
-    const sw=safe.width,sh=safe.height,portrait=sh>sw,short=sh<405&&!portrait;
-    const w=Math.floor(portrait?Math.min(498,sw-38):Math.min(short?505:500,sw*.56,sw-120));
-    const gap=short?5:7,margin=short?10:13,cap=short?44:52;
-    const tool=Math.min(short?78:90,Math.floor(w*.205)),logoW=w-2*tool-12;
-    const logo=(dy,fill,stroke,outline)=>textLine(t('title'),0,dy,logoW,cap-4,zh()?39:34,fill,{bold:true,stroke,outline});
+    const sw=safe.width,sh=safe.height,portrait=sh>sw,short=sh<510&&!portrait;
+    const w=Math.floor(portrait?Math.min(498,sw-38):Math.min(short?524:510,sw*.58,sw-120));
+    const log=page.model.handlers.journal??page.model.state.journal;
+    const journal=typeof log==='function'?log():log;
+    if((short&&(w<291||sh<285))||(portrait&&sh<451))return pocketTitle(page,safe,journal);
+    page.crew=false;
+    const gap=short?4:7,margin=short?9:13,cap=short?44:54;
+    const tool=Math.min(short?68:84,Math.floor(w*.18)),logoW=w-2*tool-12;
+    const logo=(dy,fill,stroke,outline)=>textLine(t('title'),0,dy,logoW,cap-4,zh()?40:34,fill,{bold:true,stroke,outline});
+    const utility=(key,word)=>button(page,key,tool,44,word,()=>openPopup(key),
+      stickers?{utility:true,stickers:[{key,x:(tool-30)/2,y:5,size:30}],lines:[]}:{size:14});
     const children=[row('mast',[
-      button(page,'settings',tool,44,words('Settings','设置'),()=>openPopup('settings'),{size:14}),
+      utility('settings',words('Settings','设置')),
       leaf(page,'logo',logoW,cap,{semanticText:t('title'),semanticRole:'heading',
-        lines:[logo(3,0xffb330,2,0x052d3e),logo(0,0xfff9dc,1.7,0xb24223)]}),
-      button(page,'help',tool,44,words('How to play','玩法说明'),()=>openPopup('help'),{size:14})
+        lines:[logo(3,0xff9d23,2.6,0x32113e),logo(-1,0xfff9dc,1.75,0xb62e56)]}),
+      utility('help',words('How to play','玩法说明'))
     ])];
     if(short) {
-      const left=Math.floor(w*.56),right=w-left-6;
-      const info=column('summary-short',[profile(page,right,56),partyButtons(page,right,44,2,1),partyButtons(page,right,44,2,3)],4);
-      children.push(row('title-body',[roster(page,left,73),info]));
+      const left=Math.max(191,Math.floor(w*.55)),right=w-left-6;
+      const cardH=Math.min(94,Math.max(64,Math.floor((sh-161)/2)));
+      const info=column('summary-short',[profile(page,right,cardH*2+5-96),partyButtons(page,right,44,2,1),partyButtons(page,right,44,2,3)],4);
+      children.push(row('title-body',[roster(page,left,cardH,journal),info]));
     } else {
-      const available=portrait?sh*.64:sh-16;
-      const cardH=Math.max(61,Math.min(94,Math.floor((available-294)/2)));
-      children.push(roster(page,w,cardH));
-      children.push(profile(page,w,56));
+      const available=portrait?sh*.63:sh-18;
+      const cardH=Math.max(62,Math.min(94,Math.floor((available-330)/2)));
+      children.push(roster(page,w,cardH,journal));
+      children.push(profile(page,w,55));
       children.push(partyButtons(page,w,45,4));
     }
-    const h=short?55:64, half=evenly(w,2),best=page.model.handlers.best();
-    const mode=(id,word,detail,fn,primary)=>button(page,id,half,h,word,fn,{
-      name:primary?words('Lantern Run','追灯赛'):t('play'),primary,accent:primary?C.gold:0x70e7c5,
-      lines:[textLine(word,6,3,half-12,h*.52,short?19:22,C.cream,{bold:true,stroke:.65,outline:primary?0x982c1d:C.ink}),
-        textLine(detail,6,h*.52,half-12,h*.4,13,primary?0xfff2ad:C.hint,{bold:true})]});
+    if(journal){
+      const h=short?24:30,side=h-2,cut=w*.61;
+      const daily=typeof journal.daily==='string'?journal.daily:name(journal.daily);
+      children.push(leaf(page,'journal',w,h,{
+        stickers:[{key:'medal',x:0,y:0,size:side}],
+        lines:[textLine(daily,side+3,0,cut-side-5,h,14,C.cream,{align:'left',bold:true}),
+          textLine(words('Lv.','等级 ')+journal.rank+'  ★ '+journal.stars+words('  Badges ','  徽章 ')+journal.medals+'/'+journal.total,cut,0,w-cut,h,13,C.gold,{bold:true})]
+      }));
+    }
+    const h=short?52:67, best=page.model.handlers.best();
+    const mode=(id,word,detail,fn,primary,width)=>{
+      const art=width>169?Math.min(h-10,width*.21):0,x=art?art+6:5;
+      return button(page,id,width,h,word,fn,{
+        name:primary?words('Lantern Run','追灯赛'):t('play'),primary,ocean:!primary,accent:primary?C.gold:0x7efaea,
+        stickers:art?[{key:primary?'lamp':'crown',x:6,y:(h-art)/2-2,size:art}]:[],
+        lines:[textLine(word,x,3,width-x-6,h*.52,primary?24:19,C.cream,{bold:true,stroke:.9,outline:primary?0x9e2640:C.ink}),
+          textLine(detail,x,h*.52,width-x-6,h*.37,13,primary?0xfff4a9:0xcfedff,{bold:true})]});
+    };
+    const first=Math.floor(w*.58);
     children.push(row('title-actions',[
-      mode('rush',words('Lantern Run  3:00','追灯赛  3:00'),best?words('Best  ','最佳  ')+best:words('Chain 5 for a burst!','集齐五灯 · 开启狂欢'),()=>page.model.handlers.onRush(),true),
-      mode('play',words('Survival  15:00','经典生存  15:00'),words('Face 3 candy bosses','守住小岛 · 挑战三首领'),()=>page.model.handlers.onPlay(),false)
+      mode('rush',words('Lantern Run  3:00','追灯赛  3:00'),best?words('Best  ','最佳  ')+best:words('Light 5 sets & survive','点亮五串 · 坚持到底'),()=>page.model.handlers.onRush(),true,first),
+      mode('play',words('Survival  15:00','经典生存  15:00'),words('Beat 3 bosses','挑战三首领'),()=>page.model.handlers.onPlay(),false,w-first-6)
     ]));
-    if(!short&&!portrait&&sh>=503)children.push(textBlock(page,'guide',w,33,guide(),12,C.hint,{vcenter:true}));
+    if(!short&&!portrait&&sh>=558)children.push(textBlock(page,'guide',w,33,guide(),12,C.hint,{vcenter:true}));
     const tree=column('body',children,gap),W=tree.explicitWidth+margin*2,H=tree.explicitHeight+margin*2;
     const x=portrait?safe.x+(sw-W)/2:safe.x+sw-W-Math.max(8,sw*.023);
     const y=portrait?safe.y+sh-H-7:safe.y+(sh-H)/2;
@@ -335,15 +446,15 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
       preview:portrait?box(safe.x,safe.y,sw,Math.max(0,y-safe.y-4)):box(safe.x,safe.y,Math.max(0,x-safe.x-6),sh),portrait};
   }
   function cardInfo(card,panda) {
-    if(card.type==='heal')return {icon:'🎋',title:t('heal'),tag:'',text:t('healDesc')};
-    if(card.type==='bonus')return {icon:'✨',title:t('bonus'),tag:'',text:t('bonusDesc')};
+    if(card.type==='heal')return {icon:'heal',title:t('heal'),tag:'',text:t('healDesc')};
+    if(card.type==='bonus')return {icon:'bonus',title:t('bonus'),tag:'',text:t('bonusDesc')};
     let info;
-    if(card.type==='charm') {const def=CHARMS[card.id];info={icon:def.icon,title:name(def),tag:card.level===1?t('newCharm'):`${t('level')} ${card.level}`,text:describe(def)};}
+    if(card.type==='charm') {const def=CHARMS[card.id];info={icon:def.key,title:name(def),tag:card.level===1?t('newCharm'):`${t('level')} ${card.level}`,text:describe(def)};}
     else {
       const def=TOYS[card.id];
-      if(card.type==='evo')info={icon:def.icon,title:name(def.evo),tag:t('evolve'),text:describe(def.evo),evo:true};
-      else if(card.level===1)info={icon:def.icon,title:name(def),tag:t('newToy'),text:describe(def)};
-      else info={icon:def.icon,title:name(def),tag:`${t('level')} ${card.level}${card.level===RUN.maxToyLevel?' · '+t('toyMax'):''}`,
+      if(card.type==='evo')info={icon:def.key,title:name(def.evo),tag:t('evolve'),text:describe(def.evo),evo:true};
+      else if(card.level===1)info={icon:def.key,title:name(def),tag:t('newToy'),text:describe(def)};
+      else info={icon:def.key,title:name(def),tag:`${t('level')} ${card.level}${card.level===RUN.maxToyLevel?' · '+t('toyMax'):''}`,
         text:Object.entries(def.levels[card.level-2]).map(([key,v])=>DELTA[key]?.(v,zh())??key).join(zh()?'，':', ')};
     }
     if(panda.openingOffer) {
@@ -360,28 +471,34 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
   function upgradeLayout(page,safe) {
     const panda=page.model.panda,portrait=safe.height>safe.width&&safe.width<650,
       w=Math.floor(Math.min(portrait?520:790,safe.width-34)),cardW=portrait?w:evenly(w,3,8);
-    const cardH=portrait?Math.max(111,Math.min(142,Math.floor((safe.height-142)/3))):Math.min(254,Math.floor(safe.height-140));
+    const tiny=safe.height<260;
+    const cardH=tiny?Math.max(96,safe.height-70):portrait?Math.max(95,Math.min(142,Math.floor((safe.height-147)/3))):Math.min(254,Math.floor(safe.height-140));
     const cards=panda.offer.map((card,i)=>{
       const info=cardInfo(card,panda), number=getTouchMode()?'':`${i+1} · `,icon=info.icon;
-      const lines=portrait?[
-        textLine(icon,9,11,58,60,34,C.cream),
-        textLine(number+info.title,73,6,cardW-82,24,17,C.cream,{bold:true,align:'left'}),
-        textLine(info.tag,73,31,cardW-82,18,11,C.gold,{align:'left'}),
-        ...paragraph(info.text,73,51,cardW-84,cardH-55,13,C.cream,{align:'left',vcenter:true})
+      const size=tiny?Math.min(46,cardH*.24):portrait?64:Math.min(97,cardH*.36);
+      const art={key:icon,size,x:portrait?7:(cardW-size)/2,y:portrait?(cardH-size)/2:7};
+      const accent=info.evo?0xffad31:card.type==='charm'?0xc481ee:card.level===1?0x59c8f4:0x57e5c0;
+      const lines=tiny?[
+        textLine(number+info.title,4,size+7,cardW-8,16,13,C.plum,{bold:true}),
+        textLine(info.tag,4,size+23,cardW-8,13,11,0xb22948,{bold:true}),
+        ...paragraph(info.text,5,size+37,cardW-10,cardH-size-43,11,C.plum,{vcenter:true})
+      ]:portrait?[
+        textLine(number+info.title,78,7,cardW-87,24,19,C.plum,{bold:true,align:'left'}),
+        textLine(info.tag,78,31,cardW-87,19,13,0xb22948,{align:'left',bold:true}),
+        ...paragraph(info.text,78,51,cardW-88,cardH-58,14,C.plum,{align:'left',vcenter:true})
       ]:[
-        textLine(icon,4,5,cardW-8,Math.min(70,cardH*.29),Math.min(47,cardH*.22)),
-        textLine(number+info.title,6,Math.min(75,cardH*.29+7),cardW-12,25,17,C.cream,{bold:true}),
-        textLine(info.tag,6,Math.min(101,cardH*.29+33),cardW-12,22,11,C.gold),
-        ...paragraph(info.text,9,Math.min(126,cardH*.29+57),cardW-18,cardH-Math.min(126,cardH*.29+57)-8,13,C.cream,{vcenter:true})
+        textLine(number+info.title,6,size+9,cardW-12,24,19,C.plum,{bold:true}),
+        textLine(info.tag,6,size+33,cardW-12,19,13,0xb22948,{bold:true}),
+        ...paragraph(info.text,10,size+54,cardW-20,cardH-size-65,15,C.plum,{vcenter:true})
       ];
       return button(page,`offer-${i+1}`,cardW,cardH,info.title,()=>page.model.handlers.onPick(i),
-        {name:`${i+1}. ${info.title}`,group:'offer',evo:info.evo,lines,semanticDetail:2,
+        {name:`${i+1}. ${info.title}`,group:'offer',evo:info.evo,lines,semanticDetail:1,stickers:[art],accent,
           semanticText:[info.title,info.tag,info.text].filter(Boolean).join(' · ')});
     });
-    const children=[label(page,'heading',w,34,t('levelUp'),30,C.gold),portrait?column('deck',cards,7):row('deck',cards,8)];
+    const children=[...(tiny?[]:[label(page,'heading',w,34,t('levelUp'),30,C.gold)]),portrait?column('deck',cards,7):row('deck',cards,8)];
     children.push(button(page,'reroll',Math.min(w,250),46,`${t(getTouchMode()?'rerollTouch':'reroll')} ×${panda.rerolls}`,
       ()=>page.model.handlers.onReroll(),{disabled:panda.rerolls<=0,size:16}));
-    if(panda.openingOffer)children.push(label(page,'reroll-tip',w,16,t('starterReroll'),12,C.hint));
+    if(panda.openingOffer&&!tiny)children.push(label(page,'reroll-tip',w,16,t('starterReroll'),12,C.hint));
     return centerPanel(column('body',children,5),safe,8);
   }
   function centerPanel(tree,safe,padding=12) {
@@ -391,33 +508,49 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
   }
   function simpleLayout(page,safe) {
     const w=Math.floor(Math.min(440,safe.width-42)),h=46, children=[];
-    const model=page.model, kind=page.kind, compact=safe.height<405;
+    const model=page.model, kind=page.kind, compact=safe.height<405,tiny=safe.height<277;
     if(kind==='settings') {
       const state=titleModel.state, change=()=>{titleModel.handlers.onChange?.();rerender(page);};
       children.push(label(page,'heading',w,34,words('Settings','设置'),27,C.green));
-      children.push(button(page,'language',w,h,words('Language: English','语言：中文'),()=>{
+      const side=tiny?evenly(w,2):w;
+      children.push(button(page,'language',side,h,words('Language: English','语言：中文'),()=>{
         locale.setLang(zh()?'en':'zh');rerender(pages.get('jelly-title'));rerender(page);
       }));
-      children.push(button(page,'sound',w,h,`${words('Sound','声音')} · ${state.muted?words('Off','关'):words('On','开')}`,()=>{
+      children.push(button(page,'sound',side,h,`${words('Sound','声音')} · ${state.muted?words('Off','关'):words('On','开')}`,()=>{
         state.muted=!state.muted;change();
       },{name:words('Sound','声音'),role:'switch',checked:!state.muted}));
-      children.push(button(page,'quality',w,h,`${t('quality')}${t('quality_'+state.quality)}`,()=>{
+      children.push(button(page,'quality',side,h,`${t('quality')}${t('quality_'+state.quality)}`,()=>{
         state.quality={high:'medium',medium:'low',low:'high'}[state.quality]??'high';change();
       }));
-      children.push(button(page,'close',w,h,words('Close','关闭'),closePopup,{primary:true}));
+      children.push(button(page,'close',side,h,words('Close','关闭'),closePopup,{primary:true}));
+      if(tiny){
+        const [,a,b,c,d]=children;
+        children.splice(1,4,row('preferences-a',[a,b]),row('preferences-b',[c,d]));
+      }
     } else if(kind==='help') {
-      children.push(label(page,'heading',w,34,words('How to play','玩法说明'),26,C.gold));
-      children.push(textBlock(page,'goal',w,compact?44:64,words('Press the panda to squish it! Collect 5 lanterns for an 8s burst, or survive 15 minutes and beat 3 bosses.','按住首页熊猫，松手看它回弹！追灯赛集五灯狂欢八秒，连拾加分。经典生存守岛十五分钟，击败三位首领。'),14,C.cream,{vcenter:true}));
-      children.push(textBlock(page,'moves',w,compact?110:160,guide().split(' · ').join('\n'),compact?13:15,C.cream,{vcenter:true}));
+      if(!tiny)children.push(label(page,'heading',w,34,words('How to play','玩法说明'),26,C.gold));
+      children.push(textBlock(page,'goal',w,tiny?40:compact?44:64,words('Light 5 sets of 5 and survive 3 minutes. Release Jump as you land to bounce again. Three bounces earn a rainbow! In Survival, beat 3 bosses in 15 minutes.','追灯赛每五盏为一串，集满五串并坚持三分钟。踩金鼓跳起，落地瞬间松开跳跃键，连弹三次触发彩虹！经典生存守岛十五分钟，击败三位首领。'),14,C.cream,{vcenter:true}));
+      children.push(textBlock(page,'moves',w,tiny?62:compact?110:160,tiny?guide():guide().split(' · ').join('\n'),compact?13:15,C.cream,{vcenter:true}));
       children.push(button(page,'close',w,h,words('Close','关闭'),closePopup,{primary:true}));
     } else if(kind==='pause') {
       children.push(label(page,'heading',w,36,t('paused'),30,C.green));
       for(const [key,fn]of [['resume',model.handlers.onResume],['restart',model.handlers.onRestart],['quit',model.handlers.onQuit]])
-        children.push(button(page,key,w,h,t(key),fn,{primary:key==='resume'}));
+        children.push(button(page,key,tiny?evenly(w,3):w,h,t(key),fn,{primary:key==='resume'}));
+      if(tiny)children.push(row('pause-actions',children.splice(1)));
       children.push(textBlock(page,'guide',w,compact?44:70,guide(),12.5,C.hint));
     } else if(kind==='end') {
       const sim=model.sim,won=sim.state==='won',human=sim.pandas.find(p=>p.human)??sim.pandas[0];
-      children.push(label(page,'heading',w,37,t(won?'victory':'defeat'),26,won?C.green:C.red));
+      const log=model.handlers.result?.journal;
+      const notEnough=sim.lantern&&!won&&sim.lantern.chains<sim.lantern.goal;
+      const title=notEnough?words('Light '+(sim.lantern.goal-sim.lantern.chains)+' more sets next time!','还差 '+(sim.lantern.goal-sim.lantern.chains)+' 串灯笼！'):
+        sim.lantern&&won?words('The bay is alight!','灯火满竹湾！'):t(won?'victory':'defeat');
+      const art=won&&stickers;
+      const inset=art?39:0;
+      children.push(leaf(page,'heading',w,37,{
+        semanticRole:'heading',semanticText:title,
+        stickers:art?[{key:'crown',x:0,y:0,size:36},{key:'crown',x:w-36,y:0,size:36}]:[],
+        lines:[textLine(title,inset,0,w-2*inset,37,27,won?C.gold:C.red,{bold:true,stroke:1})]
+      }));
       const values=[[t('survived'),clock(sim.t)],[t('level'),sim.level],[t('kills'),sim.kills]];
       if(sim.lantern) {
         const {record,best}=model.handlers.result??{};
@@ -425,28 +558,46 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
           [record?words('New best!','新纪录！'):words('Score','本局得分'),sim.lantern.score],
           [words('Squad best','同队人数最佳'),best||'–']);
       } else if(human.tricks)values.push([t('trickTitle'),`${TRICKS.filter(key=>human.tricks[key]).length}/3`]);
-      children.push(leaf(page,'stats',w,compact?70:100,{panel:true,lines:values.flatMap(([key,value],i)=>{
-        const lineH=(compact?70:100)/values.length;
-        return [textLine(key,12,i*lineH,w*.68-12,lineH,14,C.hint,{align:'left'}),
-          textLine(String(value),w*.68,i*lineH,w*.32-12,lineH,17,C.cream,{bold:true})];
+      values.push([words('Best bounce','最高连弹'),human.bestCombo||0]);
+      const listH=tiny?70:compact?76:119;
+      children.push(leaf(page,'stats',w,listH,{panel:true,lines:values.flatMap(([key,value],i)=>{
+        const lineH=(listH-8)/values.length;
+        return [textLine(key,12,3+i*lineH,w*.68-12,lineH,14,C.hint,{align:'left'}),
+          textLine(String(value),w*.68,3+i*lineH,w*.32-12,lineH,17,i===2?C.gold:C.cream,{bold:true})];
       }),semanticText:values.map(([key,value])=>`${key}: ${value}`).join(' · ')}));
-      const build=[...human.toys.map(toy=>`${TOYS[toy.id].icon}${toy.evo?'★':toy.level}`),
-        ...[...human.charms].map(([id,level])=>`${CHARMS[id].icon}${level}`)].join('  ');
-      if(build)children.push(leaf(page,'build',w,compact?34:49,{
-        lines:paragraph(build,2,1,w-4,(compact?34:49)-2,19,C.gold),
-        semanticText:[...human.toys.map(toy=>`${name(toy.evo?TOYS[toy.id].evo:TOYS[toy.id])} ${t('level')} ${toy.level}`),
-          ...[...human.charms].map(([id,level])=>`${name(CHARMS[id])} ${t('level')} ${level}`)].join(' · ')
-      }));
+      if(log&&safe.height>=230){
+        const awards=(log.awards??[]).map(a=>typeof a==='string'?a:name(a));
+        const daily=typeof log.daily==='string'?log.daily:name(log.daily);
+        const banner=words('Lv.','等级 ')+log.rank+'    ★ +'+log.gained+words('    Medals ','    徽章 ')+log.medals+'/'+log.total;
+        const details=awards.length?awards.join(' · '):daily;
+        const summary=awards.length>3?awards.slice(0,3).join(' · ')+'  +'+(awards.length-3):details;
+        children.push(leaf(page,'rewards',w,compact?40:55,{
+          semanticText:banner+' · '+details,
+          lines:[textLine(banner,0,0,w,21,18,C.gold,{bold:true}),
+            textLine(summary,0,21,w,compact?18:29,15,C.green,{bold:true})]
+        }));
+      }
+      const build=[...human.toys.map(a=>({def:TOYS[a.id],level:a.evo?'★':a.level,evo:a.evo})),
+        ...[...human.charms].map(([id,level])=>({def:CHARMS[id],level}))];
+      // Each item is a managed leaf. Keeping the full twelve-item build in
+      // a single display tree would exceed Egret's 32-object limit per leaf.
+      const side=Math.floor(Math.min(compact?30:42,w/Math.max(1,build.length)));
+      if(build.length&&stickers&&!tiny)children.push(row('build-strip',build.map(({def,evo,level},i)=>
+        leaf(page,i?'build-'+i:'build',side,side,{
+          stickers:[{key:def.key,x:0,y:0,size:side-2}],
+          lines:[textLine(String(level),side*.52,side*.55,side*.48,side*.45,15,C.gold,{bold:true,stroke:1.5})],
+          semanticText:name(evo?def.evo:def)+' '+t('level')+' '+level
+        })),0));
       children.push(row('end-actions',[
         button(page,'again',evenly(w,2),h,t('again'),model.handlers.onRestart,{primary:true}),
         button(page,'quit',evenly(w,2),h,t('quit'),model.handlers.onQuit)
       ]));
     } else if(kind==='failure') {
       children.push(label(page,'heading',w,36,words('Could not load the island','玩具岛加载失败'),25,C.red));
-      children.push(textBlock(page,'detail',w,compact?92:132,String(model.error?.message??model.error),14,C.cream));
+      children.push(textBlock(page,'detail',w,tiny?56:compact?92:132,String(model.error?.message??model.error),14,C.cream));
       children.push(button(page,'reload',w,h,words('Reload','重新加载'),model.reload,{primary:true}));
     }
-    return centerPanel(column('body',children,compact?5:8),safe,12);
+    return centerPanel(column('body',children,tiny?4:compact?5:8),safe,tiny?7:12);
   }
   function paintBackdrop(page, layout) {
     const screen=game.screen,{panel:p}=layout;
@@ -469,14 +620,17 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
         lake.scaleX=-scale;lake.scaleY=scale;
         lake.x=edge+image.naturalWidth*scale;
       }
-      if(image.visible&&layout.portrait)g.beginFill(0x147780).drawRect(0,y+16,screen.width,screen.height-y-16).endFill();
+      if(image.visible&&layout.portrait)g.beginFill(0x3c255b).drawRect(0,y+16,screen.width,screen.height-y-16).endFill();
     }
-    if(page.kind!=='title')g.beginFill(0x042533,.7).drawRect(0,0,screen.width,screen.height).endFill();
-    rect(g,x-2,y+4,w+4,h,C.ink,25,.69);
-    rect(g,x,y,w,h,0xffeaa1,24);
-    rect(g,x+2.5,y+2.5,w-5,h-5,0x32b4a5,22);
-    rect(g,x+4,y+5,w-8,h-9,C.panel,21);
-    rect(g,x+6,y+6,w-12,Math.min(64,h/3),0x1c847f,18,.6);
+    if(page.kind!=='title')g.beginFill(0x1c103b,.63).drawRect(0,0,screen.width,screen.height).endFill();
+    rect(g,x-2,y+4,w+4,h,C.ink,33,.72);
+    glaze(g,x,y,w,h,0xfff9c8,0xffa655,31);
+    rect(g,x+2.5,y+2.5,w-5,h-6,0xd55654,29);
+    glaze(g,x+5,y+5,w-10,h-11,0x7750aa,0x342053,26);
+    rect(g,x+7,y+6,w-14,Math.min(41,h/4),0xf9bdff,22,.1);
+    for(const dx of [x+6,x+w-6]){
+      for(const dy of [y+h*.39,y+h*.61])g.beginFill(C.gold).drawCircle(dx,dy,4).endFill();
+    }
     page.backdrop.hitArea=box(0,0,screen.width,screen.height);
     if(page.squeeze)page.squeeze.hitArea=layout.preview;
 
@@ -532,6 +686,15 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
     return [...page.specs.keys()].find(id=>page.records.get(id)?.enabled);
   }
   async function render(page) {
+    // Level-up and pause can open with a thumb still on the stick. Disabling
+    // the control clears motion but does not retire the pointer session.
+    // Wait for the host to resume before binding a new native root.
+    if (!page.root) {
+      while (page.scope.state === 'open' && game.pointer.state === 'suspended')
+        await new Promise(requestAnimationFrame);
+      if (page.scope.state !== 'open') return;
+      if (game.pointer.contacts.length) game.pointer.cancelAll('suspended');
+    }
     if(page.scope.state!=='open')return;
     const priorFocus=game.keyboard?.getSnapshot();
     page.nextSpecs=new Map();
@@ -668,7 +831,8 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
     if(!wanted)return false;
     if(!page?.active)return true;
     if(command==='menu'||command==='back'){
-      if(['settings','help'].includes(page.kind))closePopup();
+      if(page.kind==='title'&&page.crew){page.crew=false;rerender(page);}
+      else if(['settings','help'].includes(page.kind))closePopup();
       else if(page.kind==='pause')page.model.handlers.onResume();
       return true;
     }
@@ -703,6 +867,18 @@ export function createMenus(game, { semantics, atlas, poster, locale, hover=game
     update(){
       const page=current();
       if(page?.active){
+        // Animate only the two decorative crowns. Control geometry and the
+        // semantic heading stay fixed, then the result becomes static again.
+        if(page.kind==='end'&&!page.celebrated){
+          const crowns=page.records.get('menu-end-heading')?.crowns;
+          const started=page.startAt??=performance.now();
+          const t=Math.min(1,(performance.now()-started)/690);
+          if(crowns){
+            for(const icon of crowns)icon.y=t===1?0:-12*(1-t)*Math.abs(Math.sin(3*Math.PI*t));
+            game.invalidate();
+          }
+          if(!crowns||t===1)page.celebrated=true;
+        }
         for(const rec of page.records.values())rec.paint();
         const state=game.keyboard?.getSnapshot(), focus=`${state?.focusedId??''}:${state?.focusVisible??false}`;
         if(focus!==lastFocus){lastFocus=focus;publish();}

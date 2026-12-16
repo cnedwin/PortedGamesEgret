@@ -13,7 +13,7 @@ import { createJellyMarkers } from './ui/markers.mjs';
 const canvasName=lang=>lang==='zh'?'果冻熊猫：WASD 移动，鼠标转视角，空格跳跃，Ctrl 或 Q 下砸，Shift 或 E 翻滚。':'Jelly Pandas: WASD move, mouse look, Space jump, Ctrl or Q slam, Shift or E roll.';
 const chooseLang=lang=>lang==='zh'||lang==='en'?lang:(navigator.language??'en').toLowerCase().startsWith('zh')?'zh':'en';
 
-export async function createHud(overlay,{canvas,input,camera,lang,onError,onTitleLayout,onFailureReady}) {
+export async function createHud(overlay,{canvas,input,camera,follow,lang,onError,onTitleLayout,onFailureReady}) {
   const game=overlay.game,scope=game.scope,semantics=createUiSemantics();
   let language=chooseLang(lang),needsPublish=true,disposed=false,play,touch,menus,startupError,atlas,markers;
   const table=createTextTable({languages:Object.fromEntries(['en','zh'].map(lang=>[lang,Object.fromEntries(Object.entries(TEXT).map(([key,value])=>[key,value[lang]]))])),language,fallback:'en'});
@@ -50,11 +50,12 @@ export async function createHud(overlay,{canvas,input,camera,lang,onError,onTitl
   }
   const onChanged=()=>{mark();game.invalidate();};
   const focusCanvas=()=>overlay.canvas.focus?.({preventScroll:true});
+  const stickers=game.loadTexture(new URL('../assets/festival-icons.webp',import.meta.url).href).catch(()=>null);
   const art=game.loadTexture(new URL('../assets/lantern-bay.webp',import.meta.url).href).catch(()=>null);
   try{atlas=await game.loadTexture(new URL('../assets/panda-roster.webp',import.meta.url).href);}
   catch(error){startupError=error;}
   // Create the native recovery menu before any optional HUD/glyph resources.
-  menus=await createMenus(game,{semantics,atlas,poster:await art,locale,hover,onError,onTitleLayout,
+  menus=await createMenus(game,{semantics,atlas,stickers:await stickers,poster:await art,locale,hover,onError,onTitleLayout,
     getTouchMode:()=>input.touchMode,getGamepadMode:()=>!!input.gamepadMode,onChanged,focusCanvas});
   const failure=(cause)=>{
     play?.hide();touch?.setActive(false);markers?.setVisible(false);
@@ -65,7 +66,7 @@ export async function createHud(overlay,{canvas,input,camera,lang,onError,onTitl
     try {
       markers=await createJellyMarkers(overlay,camera,canvas);
       scope.use({dispose:()=>markers?.dispose()});
-      play=await createPlayHud(game,{root:playRoot,atlas,locale,semantics,onChanged,onError});
+      play=await createPlayHud(game,{root:playRoot,atlas,stickers:await stickers,follow,locale,semantics,onChanged,onError});
       touch=await createTouchUi({game,root:touchRoot,semantics,t:locale.t,onChanged},input);
       touch.setActive(false);
     } catch(error){startupError=error;}
@@ -104,6 +105,7 @@ export async function createHud(overlay,{canvas,input,camera,lang,onError,onTitl
     },
     update(sim,now,captured){
       play?.update(sim,now,captured);
+      if(touchMode)touch?.update?.(sim.pandas.find(p=>p.human));
       const snapshot=semantics.snapshot;
       if(snapshot!==previousRectSnapshot){previousRectSnapshot=snapshot;protectedRects=snapshot.nodes.filter(n=>!n.inert&&(n.id!=='jelly-announcement'||!!n.name)&&(
         ['play-hud','jelly-boss','jelly-announcement','jelly-tricks','jelly-build','touch-move','touch-jump','touch-slam','touch-roll','touch-pause'].includes(n.id)||n.id.startsWith('jelly-party-')
