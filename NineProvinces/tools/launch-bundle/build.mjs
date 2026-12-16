@@ -26,7 +26,7 @@ if(existsSync(output))for(const name of readdirSync(output)){
 const imports=JSON.parse(source('vendor/importmap.json')).imports;
 const result=await build({
   absWorkingDir:root,entryPoints:['src/main.mjs'],outdir:output,bundle:true,splitting:true,
-  format:'esm',platform:'browser',target:'es2022',minify:true,keepNames:true,write:false,metafile:true,
+  format:'esm',platform:'browser',target:'es2022',minify:true,write:false,metafile:true,
   outExtension:{'.js':'.mjs'},entryNames:'[name]-[hash]',chunkNames:'chunk-[hash]',legalComments:'inline',
   banner:{js:'// Generated ESM from NineProvinces and its vendored Egret sources. See vendor/LICENSE and vendor/NOTICE.'},
   plugins:[{name:'resolve-vendored-entries',setup(plugin){

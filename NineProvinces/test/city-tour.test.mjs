@@ -63,3 +63,58 @@ test('Painted title retains the eye line across wide, tablet and tall screens',a
     assert.ok(eyeX>.54&&eyeX<.77&&eyeY>.14&&eyeY<.42);
   }
 });
+
+test('Street cameras stay above the terrain around all south gates, even at the ends of the orbit',async()=>{
+  const {streetApproach}=await import('../src/view3d/city-camera.mjs');
+  const {landAt}=await import('../src/sim/land.mjs');
+  const {HEX_H}=await import('../src/sim/hexgrid.mjs');
+  const sample={},height=(x,z)=>landAt(x,z,sample).height;
+  for(const id of atlasOrder)for(const aspect of [.46,1,1.78,2.913]){
+    const f=FOOTPRINTS[id],x=f.x,z=f.z+f.b*HEX_H+.69;
+    const frame=vista(f,aspect,'tour',3),s=streetApproach(frame,x,z,height);
+    assert.ok(s.street&&s.d>=6.3&&s.d<=frame.d&&s.pitch>=frame.pitch&&s.pitch<70,id);
+    assert.ok(Math.abs(frame.rise*frame.d-s.rise*s.d)<1e-6);
+    const pitch=s.pitch*Math.PI/180,r=s.d*Math.cos(pitch);
+    for(const pan of [-.06,0,.06]){
+      const yaw=s.bearing+pan,eye=height(x,z)+s.d*(s.rise+Math.sin(pitch));
+      const floor=height(x+r*Math.sin(yaw),z+r*Math.cos(yaw));
+      assert.ok(eye-floor>.42,id+' '+aspect+' '+(eye-floor));
+    }
+  }
+});
+
+test('Inspection has three distinct distances for leaders, vehicles and ordinary groups. Calm shots hold still',async()=>{
+  const {inspectionShot,clearBearing}=await import('../src/view3d/city-camera.mjs');
+  const leader=Object.freeze({x:2,y:1,z:0,heading:0});
+  const subject=Object.freeze({...leader,portrait:leader});
+  for(const aspect of [.46,1,1.778,2.912])for(const vehicle of [null,'tower','catapult','ram','']){
+    const spec={vehicle,subject,quiet:true,short:aspect>2,group:vehicle!==null};
+    const [normal,close,wide]=[0,1,2].map(shot=>{
+      const settings=Object.freeze({...spec,shot});
+      const start=inspectionShot(settings,aspect,0);
+      assert.deepEqual(inspectionShot(settings,aspect,60),start);
+      return start;
+    });
+    assert.ok(close.d<normal.d&&normal.d<wide.d,vehicle+' '+aspect);
+  }
+  const spec={subject,quiet:true,shot:0},shot=inspectionShot(spec,1,0);
+  const wall={x:shot.x+Math.sin(shot.yaw)*2,z:shot.z+Math.cos(shot.yaw)*2,r:1,wall:true};
+  assert.notEqual(clearBearing(spec,1,[wall],()=>0),shot.yaw);
+});
+
+test('One retained roadside mesh stays off the market and waits for all four terrain corners',async()=>{
+  const {Scene3D}=await import('@egret/engine/world3d');
+  const {createRoadside}=await import('../src/view3d/roadside.mjs');
+  const scene=new Scene3D(),view={x:21,z:37};
+  let ready=false;
+  const land={heightAt:()=>1,ready:(x,z)=>x<21||z<37||ready};
+  const patch=createRoadside(scene,land,{vergeAt:()=>()=>2},true);
+  patch.update(view,true,true);assert.equal(scene.children.length,0);
+  ready=true;patch.update(view,true,true);
+  assert.equal(scene.children.length,1);
+  const mesh=scene.children[0],pos=mesh.geometry.getAttribute('position').data;
+  for(let i=0;i<pos.length;i+=3)assert.ok(Math.abs(pos[i])>=4.76||pos[i+2]<-.04||pos[i+2]>2.63);
+  patch.update(view,true,true);assert.equal(scene.children[0],mesh);
+  patch.update(view,false);assert.equal(scene.children.length,0);
+  assert.ok(mesh.material.isDisposed&&mesh.geometry.isDisposed);patch.dispose();
+});

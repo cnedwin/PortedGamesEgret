@@ -214,7 +214,7 @@ export function createFairCaravan(stage) {
     // Portrait tours back the camera up to fit the complete city. Follow the
     // requested City / Close shot there, and omit the wide Land shot.
     const focused = postcard
-      ? postcard.kind === 'tour' && postcard.id === order.place && (postcard.frame === 0 || postcard.frame === 1)
+      ? postcard.kind === 'tour' && postcard.id === order.place && (postcard.frame === 0 || postcard.frame === 1 || postcard.frame === 3)
       : f && view.d <= 86 && Math.abs(view.x - f.x) <= f.halfX + 4 && Math.abs(view.z - f.z) <= f.halfZ + 4;
     const near = !hidden && f?.kind === 'city' && focused;
     if (near && !mesh) {

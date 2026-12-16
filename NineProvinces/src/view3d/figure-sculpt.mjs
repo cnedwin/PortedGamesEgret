@@ -11,12 +11,29 @@ function ink(hex) {
 function surface() {
   const positions = [],
     indices = [],
-    colors = [];
+    colors = [],
+    uvs = [];
+  let finish = 'hide';
+  function paint(name) {
+    finish = name;
+  }
+  // Curve the texture around a sleeve or breastplate. Place the seam at
+  // the back of closed volumes, away from the face and visible trim.
+  function uv([x, y, z], i = 0, n = 0, v = 0) {
+    if (finish === 'plates') {
+      uvs.push(0.2 * (i > n * 0.5 ? i - n : i) + 0.03125, (2 + 27 * v) / 128);
+    } else {
+      const band = finish === 'hair' ? 64 : finish === 'silk' ? 32 : 96;
+      const u = finish === 'hair' && n ? (i > n * 0.5 ? i - n : i) * 0.046 : x * 4.8 + z * 2.8;
+      uvs.push(u, (band + 16 + 13 * Math.sin(37 * y + 3 * z)) / 128);
+    }
+  }
   function face(hex, ...corners) {
     const start = positions.length / 3,
       rgb = ink(hex);
     for (const p of corners) {
       positions.push(...p);
+      uv(p);
       colors.push(...rgb);
     }
     for (let i = 2; i < corners.length; i++) indices.push(start, start + i - 1, start + i);
@@ -32,15 +49,16 @@ function surface() {
 
   // Keep the seam closed and share normals around each volume, but split
   // its caps so the sole, collar, etc. retain a defined hard edge.
-  function loft(color, rings, caps = false) {
+  function loft(color, rings, caps = false, open = false) {
     const n = rings[0].length,
       start = positions.length / 3;
     const dye = (i, j) => (typeof color === 'function' ? color(i, j) : Array.isArray(color) ? color[i % color.length] : color);
     for (let r = 0; r < rings.length; r++) {
       for (let i = 0; i < n; i++) {
         positions.push(...rings[r][i]);
+        uv(rings[r][i], i, open ? Infinity : n, r / (rings.length - 1));
         colors.push(...ink(dye(i, r)));
-        if (r > 0) {
+        if (r > 0 && (!open || i + 1 < n)) {
           const a = start + (r - 1) * n + i,
             b = start + (r - 1) * n + ((i + 1) % n);
           indices.push(a, b, b + n, a, b + n, a + n);
@@ -91,7 +109,16 @@ function surface() {
     face(color, d, c, b, a);
   }
 
-  return { face, band, loft, profile, limb, cloth, build: () => (indices.length ? createGeometry3D({ positions, indices, colors }) : null) };
+  return {
+    paint,
+    face,
+    band,
+    loft,
+    profile,
+    limb,
+    cloth,
+    build: () => (indices.length ? createGeometry3D({ positions, indices, colors, uvs }) : null)
+  };
 }
 
 export function sculpt() {

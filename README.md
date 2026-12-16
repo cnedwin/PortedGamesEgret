@@ -102,9 +102,9 @@ The Morningstar Kingdom and the Nightraven Duchy meet on a floating diorama: rec
 
 ### 九州烽烟 · Nine Provinces Ablaze
 
-从五个年代入局，执掌诸侯或自立旗号。沿车辙穿过田垄，巡看七十六城中的洛阳双宫与建业船坞，核算秋收前的军费，权衡卖粮、赈济与请匠的时机。军团在三维六角天下图上逐日行进，交锋时就地展开即时战场。也可直入「夕照南皮」，近看关羽、黄忠麾下的军阵，再鸣鼓争夺城门和本营。
+从五个年代入局，执掌诸侯或自立旗号。走进洛阳城门下的街市，巡视建业船坞，算清秋收前的军费，决定何时卖粮、赈济与请匠。七十六城连成一片三维天下，军团相遇就地交锋。也可直入「夕照南皮」，近看关羽、黄忠与冲车队，鸣鼓争夺城门和本营。
 
-Start in one of five eras as a historical lord or founder of your own faction. Follow rutted roads across farmland to 76 cities, from the palaces of Luoyang to the shipyards of Jianye. Budget for the months before harvest and weigh grain sales against relief and public works. Armies march across a 3D hex map and fight in real time where they meet. At Nanpi, inspect the ranks of Guan Yu and Huang Zhong before the race to capture the keep at sunset.
+Choose one of five eras and lead a faction or raise your own banner. Walk through Luoyang’s market, survey the docks at Jianye and budget for the autumn harvest. Armies fight where they meet in a 3D realm of 76 cities. For a standalone siege, inspect Guan Yu, Huang Zhong and the convoy at Nanpi before the drums sound.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/NineProvinces/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/nine) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/nine) · [游戏指南 / Guide](NineProvinces/README.md)
 

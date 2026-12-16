@@ -287,6 +287,23 @@ export function createRoads(scene,{spatialBatches=true,nearSpatialBatches=spatia
   return {
     stats,
     mesh:farMeshes[0],
+    // Only collect the local strip once on entering a street or inspecting
+    // a formation. The playable road and the visible clear path coincide.
+    vergeAt(x,z){
+      const close=[];
+      for(const road of roads)for(const p of road.points){
+        if(Math.abs(p.x-x)<10&&Math.abs(p.z-z)<10&&p.open)
+          close.push({x:p.x,z:p.z,width:road.width});
+      }
+      return (x,z)=>{
+        let distance=2;
+        for(const p of close){
+          const dx=p.x-x,dz=p.z-z;
+          distance=Math.min(distance,Math.sqrt(dx*dx+dz*dz)-p.width);
+        }
+        return distance;
+      };
+    },
     update(zoom, forceDetail = false, view = null) {
       const detailed = forceDetail || zoom < (near ? 150 : 120);
       if (detailed !== near) {

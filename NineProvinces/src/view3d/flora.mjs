@@ -244,15 +244,15 @@ export function createFlora(scene, { quality = 'medium', spatialBatches = true, 
   }
   return {
     stats,
-    update(view, forceDetail = false, portraitEye = null) {
+    update(view, forceDetail = false, portraitEye = null, street = false) {
       // A locked orbit may pass through a hillside grove. Cut only the near
       // foreground in those shots, leaving the static instance buffers intact.
       // The eye can move without moving the target, so refresh before LOD reuse.
       const uniforms = material.shader.uniforms;
-      if (portraitEye && !forceDetail) {
+      if (portraitEye) {
         uniforms[4] = portraitEye[0];
         uniforms[6] = portraitEye[2];
-        uniforms[7] = Math.min(15, view.d * 0.58);
+        uniforms[7] = street ? 15 : Math.min(15, view.d * 0.58);
       } else uniforms[7] = 0;
       if (!topologyDirty && view.x === lastX && view.z === lastZ && view.d === lastDistance && forceDetail === lastForce) return;
       topologyDirty = false;

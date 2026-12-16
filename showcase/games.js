@@ -241,7 +241,7 @@ export const GAMES = [
     ],
     zh: "九州烽烟", en: "Nine Provinces Ablaze",
     genre: { zh: "三国沙盒大战略", en: "Three Kingdoms sandbox strategy" },
-    summary: { zh: "从五个年代入局，执掌诸侯或自立旗号。沿车辙穿过田垄，巡看七十六城中的洛阳双宫与建业船坞，核算秋收前的军费，权衡卖粮、赈济与请匠的时机。军团在三维六角天下图上逐日行进，交锋时就地展开即时战场。也可直入「夕照南皮」，近看关羽、黄忠麾下的军阵，再鸣鼓争夺城门和本营。", en: "Start in one of five eras as a historical lord or founder of your own faction. Follow rutted roads across farmland to 76 cities, from the palaces of Luoyang to the shipyards of Jianye. Budget for the months before harvest and weigh grain sales against relief and public works. Armies march across a 3D hex map and fight in real time where they meet. At Nanpi, inspect the ranks of Guan Yu and Huang Zhong before the race to capture the keep at sunset." },
+    summary: { zh: "从五个年代入局，执掌诸侯或自立旗号。走进洛阳城门下的街市，巡视建业船坞，算清秋收前的军费，决定何时卖粮、赈济与请匠。七十六城连成一片三维天下，军团相遇就地交锋。也可直入「夕照南皮」，近看关羽、黄忠与冲车队，鸣鼓争夺城门和本营。", en: "Choose one of five eras and lead a faction or raise your own banner. Walk through Luoyang’s market, survey the docks at Jianye and budget for the autumn harvest. Armies fight where they meet in a 3D realm of 76 cities. For a standalone siege, inspect Guan Yu, Huang Zhong and the convoy at Nanpi before the drums sound." },
     features: [
       {
         title: { zh: "流式六角地形", en: "Streamed hex terrain" },
@@ -250,7 +250,7 @@ export const GAMES = [
       },
       {
         title: { zh: "七十六城巡览", en: "Tour the 76 cities" },
-        description: { zh: "三种镜头和夕照、晴昼、暮蓝三套光照展现地域建筑。近景分批准备城楼、街坊和码头，远景保留城郭轮廓。", en: "Three camera angles and sunset, daylight and twilight lighting reveal regional architecture. Towers, wards and docks load in batches as the camera approaches." },
+        description: { zh: "四种镜头配合夕照、晴昼、暮蓝。街巷镜头沿南门外的地势取景，行人与推车穿过市集，炊烟从瓦屋升起。商约改变摊位，围城则闭市。", en: "Four camera angles show the city at sunset, by day or at twilight. Street view follows the slope below the gate. Carts and people pass the stalls as smoke rises from tiled roofs. Charters change the stalls and sieges close the market." },
         source: 'src/view3d/cities.mjs',
       },
       {
@@ -260,7 +260,7 @@ export const GAMES = [
       },
       {
         title: { zh: "就地交战与阅阵", en: "Command and inspect" },
-        description: { zh: "在交锋地点展开 22×14 格战场，实例化绘制部队。阅阵时暂停战局，切换到军旗下的近景，再返回原指挥视角。", en: "Fight on a 22 by 14 grid with instanced units. Pause to inspect your companies under their banners, then return to your command view." },
+        description: { zh: "22×14 格战场可随时暂停阅阵。切换临阵、近观和全军，看清将领衣甲与冲车木纹。返回指挥后，车队扬尘、城门震动和战场火光跟随交锋变化。", en: "Pause a 22 by 14 battle to inspect a commander’s armour, the weathered timber of the convoy or the full formation. Return to command to see dust trail the wheels and the gate shake on impact." },
         source: 'src/view3d/battle3d.mjs',
       },
       {
