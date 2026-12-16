@@ -8,26 +8,21 @@
 // it always agrees with where the strongholds are. The scene reads the world
 // and never changes it; `refresh` repaints the lands and banners when
 // strongholds have changed hands.
-import { InstancedMesh3D, Mesh3D, Object3D, Scene3D, createGeometry3D, createPerspectiveCamera3D, createStandardMaterial3D, quatFromEuler } from '@egret/engine/world3d';
-import { PLACES, PLACE_BY_ID } from '../data/places.mjs';
+import { InstancedMesh3D, Mesh3D, Object3D, Scene3D, createGeometry3D, createPerspectiveCamera3D, createStandardMaterial3D, createUnlitMaterial3D, quatFromEuler } from '@egret/engine/world3d';
+import { PLACES } from '../data/places.mjs';
 import { SECT_BY_ID } from '../data/sects.mjs';
 import { createRealmBuildingPool } from './buildings.mjs';
 import { boatParts } from './seat.mjs';
-import { BALL, BOX, PYRAMID, ROD, SPIKE, TAPER, TOON, build, hexOf, mix, model, rgb, scatter, shade } from './shapes.mjs';
+import { BALL, BOX, PYRAMID, ROD, SPIKE, TAPER, TOON, FOLIAGE, build, hexOf, mix, model, rgb, scatter, shade } from './shapes.mjs';
+import { approachHeight } from './camera-mode.mjs';
 import { lightScene } from './stage.mjs';
 
-/** Metres of the model for one step of the map's 0 to 100 grid. */
-const S = 3;
-/** The land is modelled a little beyond the map on every side. */
-const SPAN = 132;
+import { S, SPAN, kindOf, smooth, lerp, noise, inland, reliefRows, sampler } from './realm-relief.mjs';
+import { woodland } from './realm-woods.mjs';
+import { waterSurface, valleyMist } from './realm-water.mjs';
+
 /** How fine the land is, how many trees stand on it and how much is built, by picture quality. */
 const DETAIL = { high: { grid: 320, trees: 16000, towns: 3 }, medium: { grid: 240, trees: 9000, towns: 2 }, low: { grid: 140, trees: 2600, towns: 1 } };
-
-const CITIES = new Set(['shuntian', 'yingtian', 'yangzhou', 'yuzhou', 'quanzhou']);
-const TOWNS = new Set(['dongting', 'lingnan', 'guilin', 'dali']);
-const kindOf = (id) => (CITIES.has(id) ? 'city' : TOWNS.has(id) ? 'town' : 'mountain');
-/** The height each kind of stronghold stands at. */
-const GROUND = { city: 1.5, town: 1.8, mountain: 6.5 };
 
 /** Rounds the corners of a path of straight pieces, keeping its two ends. */
 function rounded(path, times = 3) {
@@ -45,7 +40,7 @@ function rounded(path, times = 3) {
 }
 /** The two great rivers, as points on the map's grid, from source to sea. */
 const RIVERS = [
-  [[8, 49], [20, 53], [30, 62], [37, 60.5], [43, 60.5], [50, 63], [57, 65.5], [63, 64], [68, 57], [73, 52.5], [78, 48.5], [84, 47.5], [96, 46]],
+  [[8, 49], [20, 53], [30, 62], [37, 60.5], [43, 60.5], [50, 63], [57, 65.5], [63, 64], [68, 57], [73, 54], [77, 53.7], [81, 49.3], [84, 47.5], [96, 46]],
   [[6, 27], [18, 29], [28, 24], [38, 21], [44, 26], [47.5, 32], [53, 35], [61, 34], [68, 29], [78, 27.5], [96, 25]],
 ].map((path) => rounded(path));
 
@@ -70,24 +65,7 @@ const LAKE = [61.5, 65.5, 3.4];
 /** The frontier wall, west to east. */
 const WALL = [[30, 15], [40, 12], [50, 14], [60, 11.5], [70, 13], [80, 10.5]];
 /** Where boats sail: down the long river, and along the coast. */
-const SAILS = [RIVERS[0].slice(Math.floor(RIVERS[0].length * 0.24)), [[93, 40], [92, 55], [90, 68], [85, 80], [72, 92], [60, 94]]];
-
-const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-const lerp = (a, b, t) => a + (b - a) * t;
-
-/** Smooth noise from 0 to 1, the same everywhere for the same point. */
-function noise(x, y) {
-  const hash = (i, j) => {
-    const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-    return n - Math.floor(n);
-  };
-  const ix = Math.floor(x),
-    iy = Math.floor(y),
-    fx = smooth(x - ix),
-    fy = smooth(y - iy);
-  return lerp(lerp(hash(ix, iy), hash(ix + 1, iy), fx), lerp(hash(ix, iy + 1), hash(ix + 1, iy + 1), fx), fy);
-}
-const rough = (x, y) => noise(x, y) * 0.5 + noise(x * 2.1, y * 2.1) * 0.27 + noise(x * 4.3, y * 4.3) * 0.15 + noise(x * 8.9, y * 8.9) * 0.08;
+const SAILS = [RIVERS[0].slice(Math.floor(RIVERS[0].length * 0.24)), rounded([[99, 37], [97, 55], [98, 68], [94, 80], [89, 95], [77, 98], [60, 98]])];
 
 /** Exact distance inside a river's cutting margin; farther points cannot affect the terrain. */
 export function createCutDistance(path, margin) {
@@ -108,10 +86,17 @@ export function createCutDistance(path, margin) {
   };
 }
 const riverCuts=RIVERS.map(river=>createCutDistance(river,3));
+const pathLengths = new WeakMap();
 /** The point a share `t` of the way along a path, and the way it is heading there. */
 function along(path, t) {
-  const lengths = path.slice(1).map(([x, y], i) => Math.hypot(x - path[i][0], y - path[i][1]));
-  let left = t * lengths.reduce((a, b) => a + b, 0);
+  let distances = pathLengths.get(path);
+  if (!distances) {
+    const lengths = path.slice(1).map(([x, y], i) => Math.hypot(x - path[i][0], y - path[i][1]));
+    distances = { lengths, total: lengths.reduce((a, b) => a + b, 0) };
+    pathLengths.set(path, distances);
+  }
+  const { lengths, total } = distances;
+  let left = t * total;
   for (let i = 0; i < lengths.length; i++) {
     if (left <= lengths[i] || i === lengths.length - 1) {
       const k = Math.min(1, left / lengths[i]);
@@ -121,103 +106,8 @@ function along(path, t) {
   }
 }
 
-/** How far inland a point is, in grid steps; below zero is sea. The coast runs down the east and along the south. */
-const inland = (u, v) => Math.min(91 + 3 * Math.sin(v * 0.11) - Math.max(0, v - 62) * 0.22 - u, 91 + 2.5 * Math.sin(u * 0.13) - v, u + 30, v + 30) + (noise(u * 0.4, v * 0.4) - 0.5) * 5;
-
-/** The height of the land at a point of the map's grid, in metres of the model; the sea is at zero. */
-function heightOf(u, v) {
-  const n = rough(u * 0.11, v * 0.11),
-    ridge = 1 - Math.abs(2 * rough(u * 0.06 + 7.3, v * 0.06 + 3.1) - 1);
-  // Where the mountains are: the western highlands, the southern hills, and round every mountain seat.
-  let mountains = 0.5 * smooth((36 - u) / 28) + 0.22 * smooth((v - 52) / 22) * smooth((72 - u) / 30) + 0.12;
-  let flat = 0;
-  for (const place of PLACES) {
-    const d = Math.hypot(u - place.at.x, v - place.at.y),
-      kind = kindOf(place.id);
-    if (kind === 'mountain') mountains += Math.exp(-((d / (place.id === 'kunlun' ? 15 : 8)) ** 2)) * (place.id === 'kunlun' || place.id === 'changbai' ? 1.1 : 0.75);
-    else flat = Math.max(flat, Math.exp(-((d / 8) ** 2)));
-  }
-  mountains = Math.min(1.5, mountains) * (1 - 0.85 * flat);
-  let y = 1.3 + n * 1.5 + mountains * (3 + ridge * ridge * 13.5);
-  y = lerp(-4 + n * 1.5, y, smooth(inland(u, v) / 5));
-  // The rivers and the lake cut down to the water.
-  for (const distance of riverCuts) {
-    const d = distance(u, v);
-    if (d < 3) y = lerp(Math.min(y, -0.5), y, smooth((d - 0.5) / 2.4));
-  }
-  const lake = Math.hypot(u - LAKE[0], (v - LAKE[1]) * 1.25);
-  if (lake < LAKE[2] + 2) y = lerp(Math.min(y, -0.6), y, smooth((lake - LAKE[2] + 0.6) / 2));
-  // Every stronghold stands on level ground.
-  for (const place of PLACES) {
-    const d = Math.hypot(u - place.at.x, v - place.at.y);
-    if (d < 3.6) y = lerp(GROUND[kindOf(place.id)] + (place.id === 'kunlun' ? 3 : 0), y, smooth((d - 1.5) / 2.1));
-  }
-  return y;
-}
-
-/** The colour of the land before any sect's tint: by height, by how far north or west, with fields round the towns. */
-function landColour(u, v, y) {
-  const speckle = noise(u * 1.7, v * 1.7);
-  if (y < -0.05) return mix(0x597b70, 0x2f4f66, Math.min(1, -y / 2.5));
-  if (y < 0.45) return mix(0xa39675, 0x8f876e, speckle);
-  const snowLine = 19.5 - Math.max(0, 30 - v) * 0.32 + speckle * 1.6;
-  if (y > snowLine) return mix(0xd1dce0, 0xffffff, speckle);
-  const dry = smooth((30 - u) / 22) * 0.85 + smooth((24 - v) / 20) * 0.45;
-  let grass = mix(mix(0x607262, 0x3d5b51, smooth((v - 40) / 40)), 0x7f7866, Math.min(1, dry));
-  grass = shade(grass, 0.88 + speckle * 0.24);
-  // Fields in strips and squares on the low ground near towns and cities.
-  let near = 99;
-  if (y < 2.6) for (const place of PLACES) if (kindOf(place.id) !== 'mountain') near = Math.min(near, Math.hypot(u - place.at.x, v - place.at.y));
-  if (y < 2.6 && near < 7.5 && near > 1.6) {
-    const patch = Math.sin(Math.floor(u * 1.4) * 12.9898 + Math.floor(v * 1.4) * 78.233) * 43758.5453;
-    const pick = patch - Math.floor(patch);
-    grass = mix(grass, pick < 0.3 ? 0x938266 : pick < 0.6 ? 0x66765d : pick < 0.8 ? 0x566d60 : 0x807461, 0.75 * smooth((7.5 - near) / 2));
-  }
-  if (y > 7.5) return mix(grass, mix(0x697678, 0x4d5b61, speckle), smooth((y - 7.5) / 6));
-  return grass;
-}
-
-/** Pure terrain generation: the visual lattice and claims do not depend on the live world. */
-function* terrainRows(quality) {
-  const n=(DETAIL[quality]??DETAIL.medium).grid, count=(n+1)*(n+1),step=(SPAN/n)*S;
-  const gridU=i=>50-SPAN/2+(i/n)*SPAN;
-  const heights=new Float32Array(count);
-  for(let j=0;j<=n;j++){
-    for(let i=0;i<=n;i++) heights[j*(n+1)+i]=heightOf(gridU(i),gridU(j));
-    yield;
-  }
-  const positions=[],normals=[],indices=[],base=[];
-  const first=new Int16Array(count).fill(-1),second=new Int16Array(count).fill(-1),firstDistance=new Float64Array(count),secondDistance=new Float64Array(count);
-  for(let j=0;j<=n;j++){
-    for(let i=0;i<=n;i++){
-      const k=j*(n+1)+i,y=heights[k],u=gridU(i),v=gridU(j);
-      positions.push((u-50)*S,y,(v-50)*S);
-      const dx=(heights[j*(n+1)+Math.min(n,i+1)]-heights[j*(n+1)+Math.max(0,i-1)])/(2*step),
-        dz=(heights[Math.min(n,j+1)*(n+1)+i]-heights[Math.max(0,j-1)*(n+1)+i])/(2*step),
-        length=Math.hypot(dx,1,dz);
-      normals.push(-dx/length,1/length,-dz/length);
-      const colour=landColour(u,v,y);
-      base.push(y>0.5&&length>1.45?mix(colour,0x556167,Math.min(0.85,(length-1.45)*1.6)):colour);
-      // Claim boundaries depend on geography; calculate the original nearest-two ordering once.
-      if(y>0.3){
-        let d1=99,d2=99,a=-1,b=-1;
-        for(let index=0;index<PLACES.length;index++){
-          const place=PLACES[index],d=Math.hypot(u-place.at.x,v-place.at.y);
-          if(d<d1){b=a;d2=d1;a=index;d1=d;}else if(d<d2){b=index;d2=d;}
-        }
-        first[k]=a;second[k]=b;firstDistance[k]=d1;secondDistance[k]=d2;
-      }
-    }
-    yield;
-  }
-  for(let j=0;j<n;j++){
-    for(let i=0;i<n;i++){
-      const a=j*(n+1)+i;
-      indices.push(a,a+n+1,a+1,a+1,a+n+1,a+n+2);
-    }
-    yield;
-  }
-  return {n,heights,positions,normals,indices,base,first,second,firstDistance,secondDistance};
+function terrainRows(quality) {
+  return reliefRows((DETAIL[quality] ?? DETAIL.medium).grid, riverCuts, LAKE);
 }
 function drainRows(rows){let row;do{row=rows.next();}while(!row.done);return row.value;}
 /** The model inspection tool still assembles a complete scene synchronously. */
@@ -257,41 +147,33 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
   yield;
 
   // ---- the land: heights once, colours whenever lands change hands ----------------------------------------
-  const {n,heights,positions,normals,indices,base,first,second,firstDistance,secondDistance}=terrain?.n===detail.grid?terrain:buildRealmTerrain(stage.quality);
-  /** The height of the land under a point of the model. */
-  const groundAt = (x, z) => {
-    const fi = Math.max(0, Math.min(n - 0.001, ((x / S + SPAN / 2) / SPAN) * n)),
-      fj = Math.max(0, Math.min(n - 0.001, ((z / S + SPAN / 2) / SPAN) * n));
-    const i = Math.floor(fi),
-      j = Math.floor(fj),
-      a = j * (n + 1) + i;
-    return lerp(lerp(heights[a], heights[a + 1], fi - i), lerp(heights[a + n + 1], heights[a + n + 2], fi - i), fj - j);
-  };
-  // The land is shaded smoothly, unlike the figures and buildings, so that slopes read as slopes.
-  const landMaterial = createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.96, metallic: 0 });
-  let land = null;
+  const surface = terrain?.n === detail.grid ? terrain : buildRealmTerrain(stage.quality);
+  const { n, heights, positions, normals, indices, uvs, base, first, second, firstDistance, secondDistance, paths, cuts } = surface;
+  const groundAt = sampler(n, heights), roadCut = sampler(n, cuts);
+  const land = new Mesh3D(createGeometry3D({ positions, normals, colors: new Float32Array(base.length * 3), uvs, indices }), TOON);
+  land.receiveShadow = true;
+  land.castShadow = stage.quality === 'high';
+  scene.addChild(land);
   function paintLand(owners) {
-    const colors=new Float32Array(base.length*3);
+    const colorAttribute = land.geometry.getAttribute('color');
+    const colors = colorAttribute.data;
+    const tints = owners.map(owner => owner ? shade(hexOf(SECT_BY_ID[owner].color), 0.87) : 0);
     for(let k=0;k<base.length;k++){
       let colour=base[k];
       const a=first[k],b=second[k],owner=a<0?null:owners[a],d1=firstDistance[k],d2=secondDistance[k];
       if(owner&&d1<14.6){
-        const tint=hexOf(SECT_BY_ID[owner].color);
+        const tint = tints[a];
         const edge=b>=0&&owners[b]!==owner?0.2*smooth(1-(d2-d1)/3):0.2*smooth((d1-11)/3.6);
-        colour=mix(colour,shade(tint,0.9),0.2+edge);
+        colour = mix(colour, tint, 0.115 + edge * 0.7);
       }
       const c=rgb(colour);colors[k*3]=c[0];colors[k*3+1]=c[1];colors[k*3+2]=c[2];
     }
-    if (land) scene.removeChild(land);
-    land = new Mesh3D(createGeometry3D({ positions, normals, colors, indices }), landMaterial);
-    land.receiveShadow = true;
-    land.castShadow = stage.quality === 'high';
-    scene.addChild(land);
+    colorAttribute.touch();
   }
-
-  // The water is one sheet at sea level; the rivers and the lake are where the land dips under it.
-  const water = new Mesh3D(createGeometry3D({ positions: [-900, 0, -900, 900, 0, -900, -900, 0, 900, 900, 0, 900], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 2, 1, 1, 2, 3] }), createStandardMaterial3D({ color: 0x2e566e, roughness: 0.4, metallic: 0, opacity: 0.9, alphaMode: 'blend' }));
+  yield;
+  const water = yield* waterSurface(surface);
   scene.addChild(water);
+  yield;
 
   /** Adds a flat ribbon along `points` ([x, y, z] each) to the lists of a mesh being built. */
   const ribbon = (out, points, width, colourOf) => {
@@ -302,7 +184,7 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
       const length = Math.hypot(bx - ax, bz - az) || 1,
         ox = (-(bz - az) / length) * width,
         oz = ((bx - ax) / length) * width;
-      out.p.push(x - ox, y, z - oz, x + ox, y, z + oz);
+      out.p.push(x - ox, groundAt(x - ox, z - oz) + 0.11, z - oz, x + ox, groundAt(x + ox, z + oz) + 0.11, z + oz);
       out.n.push(0, 1, 0, 0, 1, 0);
       const c = rgb(colourOf(y, i));
       out.c.push(...c, ...c);
@@ -311,56 +193,6 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
   };
   const meshOf = (out, material) => new Mesh3D(createGeometry3D({ positions: out.p, normals: out.n, colors: out.c, indices: out.i }), material);
 
-  // ---- river banks: the grid is too coarse to cut a clean shore, so each bank is modelled along the stream ---
-  {
-    const out = { p: [], n: [], c: [], i: [] };
-    for (const river of RIVERS) {
-      // Finer points along the stream than the path itself has.
-      const line = [];
-      for (let i = 0; i < river.length - 1; i++)
-        for (let k = 0; k < 4; k++) line.push([lerp(river[i][0], river[i + 1][0], k / 4), lerp(river[i][1], river[i + 1][1], k / 4)]);
-      line.push(river[river.length - 1]);
-      for (const side of [-1, 1]) {
-        const rows = line.map(([u, v], i) => {
-          const [au, av] = line[Math.max(0, i - 1)],
-            [bu, bv] = line[Math.min(line.length - 1, i + 1)];
-          const length = Math.hypot(bu - au, bv - av) || 1,
-            nu = (-(bv - av) / length) * side,
-            nv = ((bu - au) / length) * side;
-          // From under the water, up over the shoreline, and down into the land behind it.
-          return [0.55, 0.95, 1.3, 1.75].map((d, k) => {
-            const x = (u + nu * d - 50) * S,
-              z = (v + nv * d - 50) * S,
-              ground = groundAt(x, z);
-            return [x, k === 0 ? -0.35 : k === 3 ? ground - 0.25 : Math.max(ground + 0.1, k === 1 ? 0.1 : 0.34), z];
-          });
-        });
-        const tones = [0x527e72, 0xa1977d, 0x888c73, 0x64735e];
-        // Where the stream meets the sea there is no bank to model.
-        const dry = line.map(([u, v]) => inland(u, v) > 2.5);
-        const start = out.p.length / 3;
-        rows.forEach((row, i) => {
-          row.forEach(([x, y, z], k) => {
-            out.p.push(x, y, z);
-            out.n.push(0, 1, 0);
-            out.c.push(...rgb(tones[k]));
-          });
-          if (i && dry[i] && dry[i - 1])
-            for (let k = 0; k < 3; k++) {
-              const a = start + (i - 1) * 4 + k,
-                b = start + i * 4 + k;
-              if (side > 0) out.i.push(a, a + 1, b, a + 1, b + 1, b);
-              else out.i.push(a, b, a + 1, a + 1, b, b + 1);
-            }
-        });
-      }
-    }
-    const banks = meshOf(out, landMaterial);
-    banks.receiveShadow = true;
-    scene.addChild(banks);
-  }
-
-  yield;
   // ---- borders: a clean line wherever two sects' lands meet, and round the rim of each sect's reach --------
   const borderMaterial = createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.8, metallic: 0 });
   let borders = null;
@@ -369,14 +201,18 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
     const out = { p: [], n: [], c: [], i: [] };
     /** Whether a point belongs to this stronghold's claim: on land, and no other stronghold nearer. */
     const nearest = (u, v, mine, also = null) => {
-      const d = Math.hypot(u - mine.u, v - mine.v);
-      return owned.every((other) => other === mine || other === also || Math.hypot(u - other.u, v - other.v) >= d - 0.001);
+      const threshold = Math.max(0, Math.hypot(u - mine.u, v - mine.v) - 0.001) ** 2;
+      for (const other of owned) {
+        if (other === mine || other === also) continue;
+        if ((u - other.u) ** 2 + (v - other.v) ** 2 < threshold) return false;
+      }
+      return true;
     };
     const lay = (points, colour) => {
       // Cut the line wherever it leaves the claim or runs into water.
       let run = [];
       const flush = () => {
-        if (run.length > 1) ribbon(out, run, 0.34, () => colour);
+        if (run.length > 1) ribbon(out, run, 0.19, () => colour);
         run = [];
       };
       for (const point of points) {
@@ -393,11 +229,11 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
     };
     for (const mine of owned) {
       if (!mine.owner) continue;
-      const colour = shade(hexOf(SECT_BY_ID[mine.owner].color), 1.05);
+      const colour = mix(hexOf(SECT_BY_ID[mine.owner].color), 0x684c2b, 0.22);
       // The rim of its reach, where nobody else's claim comes first.
       const rim = [];
-      for (let k = 0; k <= 120; k++) {
-        const angle = (k / 120) * Math.PI * 2,
+      for (let k = 0; k <= 360; k++) {
+        const angle = (k / 360) * Math.PI * 2,
           u = mine.u + Math.sin(angle) * 14.6,
           v = mine.v + Math.cos(angle) * 14.6;
         rim.push(nearest(u, v, mine) ? lift(u, v) : null);
@@ -412,8 +248,8 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
           dv = (other.v - mine.v) / gap,
           reach = Math.sqrt(Math.max(0, 14.6 * 14.6 - (gap / 2) ** 2));
         const line = [];
-        for (let k = 0; k <= 60; k++) {
-          const t = (k / 60) * 2 - 1,
+        for (let k = 0; k <= 150; k++) {
+          const t = (k / 150) * 2 - 1,
             u = mine.u + du * (gap / 2 - 0.16) - dv * t * reach,
             v = mine.v + dv * (gap / 2 - 0.16) + du * t * reach;
           line.push(nearest(u, v, mine, other) ? lift(u, v) : null);
@@ -434,40 +270,40 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
       nrm = [],
       col = [],
       idx = [];
-    const strip = (points, width, colourOf) => {
-      const start = p.length / 3;
-      points.forEach(([x, y, z], i) => {
-        const [ax, , az] = points[Math.max(0, i - 1)],
-          [bx, , bz] = points[Math.min(points.length - 1, i + 1)];
-        const length = Math.hypot(bx - ax, bz - az) || 1,
-          ox = (-(bz - az) / length) * width,
-          oz = ((bx - ax) / length) * width;
-        p.push(x - ox, y, z - oz, x + ox, y, z + oz);
-        nrm.push(0, 1, 0, 0, 1, 0);
-        const c = rgb(colourOf(y, i));
-        col.push(...c, ...c);
-        if (i) idx.push(start + i * 2 - 2, start + i * 2 - 1, start + i * 2, start + i * 2 - 1, start + i * 2 + 1, start + i * 2);
-      });
-    };
-    for (const place of PLACES)
-      for (const other of place.roads.filter((id) => id > place.id)) {
-        const a = place.at,
-          b = PLACE_BY_ID[other].at;
-        const length = Math.hypot(b.x - a.x, b.y - a.y),
-          bend = (random() - 0.5) * 0.16 * length,
-          steps = Math.ceil(length * 2.4);
-        const points = [];
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps,
-            swing = Math.sin(t * Math.PI) * bend + Math.sin(t * Math.PI * 3) * 0.5;
-          const x = (lerp(a.x, b.x, t) - ((b.y - a.y) / length) * swing - 50) * S,
-            z = (lerp(a.y, b.y, t) + ((b.x - a.x) / length) * swing - 50) * S;
-          // Over water the road is a bridge, held level above it.
-          points.push([x, Math.max(groundAt(x, z), 0.55) + 0.32, z]);
+    const piers = [];
+    const strip = (points, width, wall = false) => {
+      for (let i = 0; i < points.length; i++) {
+        const [x, y, z] = points[i], a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
+        const yaw = Math.atan2(b[0] - a[0], b[2] - a[2]);
+        const nx = Math.cos(yaw), nz = -Math.sin(yaw);
+        const bridge = !wall && y < 0.99;
+        const first = p.length / 3;
+        for (const edge of [-1, -0.65, 0.65, 1]) {
+          const px = x + nx * edge * width, pz = z + nz * edge * width;
+          const py = wall || bridge ? y : Math.max(0.84, groundAt(px, pz) + 0.15);
+          p.push(px, py, pz);
+          nrm.push(0, 1, 0);
+          const tone = wall ? 0x797468 : bridge ? (i % 2 ? 0x9e7047 : 0xb58e5c) : 0xc6a778;
+          col.push(...rgb(Math.abs(edge) === 1 ? shade(tone, 0.58) : tone));
         }
-        roadPaths[place.id + '|' + other] = points;
-        strip(points, 0.6, (y) => (y < 0.9 ? 0x6b5140 : 0xab9874));
+        if (i > 0) for (let j = first; j < first + 3; j++) idx.push(j - 4, j, j - 3, j - 3, j, j + 1);
+        if (bridge) for (const side of [-1, 1]) {
+          const xx = x + nx * side * width, zz = z + nz * side * width;
+          if (i % 3 === 0) piers.push([BOX, [xx, 0.41, zz], [0.15, 1.9, 0.15], 0x68432d, [0, yaw, 0]]);
+          piers.push([BOX, [xx, y + 0.28, zz], [0.08, 0.09, 0.71], 0x8a3621, [0, yaw, 0]]);
+        }
       }
+    };
+    for (const [key, line] of Object.entries(paths)) {
+      const points = line.map(([u, v]) => {
+        const x = (u - 50) * S, z = (v - 50) * S;
+        return [x, Math.max(0.84, groundAt(x, z) + 0.15), z];
+      });
+      roadPaths[key] = points;
+      strip(points, 0.49);
+      yield;
+    }
+    yield;
     // The frontier wall follows the ridges.
     const wallPoints = [];
     for (let t = 0; t <= 1.0001; t += 1 / 90) {
@@ -476,11 +312,11 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
         z = (at.v + Math.sin(t * 40) * 0.35 - 50) * S;
       wallPoints.push([x, groundAt(x, z) + 0.9, z]);
     }
-    strip(wallPoints, 0.5, () => 0x8f8a7c);
-    const roads = new Mesh3D(createGeometry3D({ positions: p, normals: nrm, colors: col, indices: idx }), landMaterial);
+    strip(wallPoints, 0.5, true);
+    const roads = new Mesh3D(createGeometry3D({ positions: p, normals: nrm, colors: col, indices: idx }), borderMaterial);
     roads.receiveShadow = true;
     scene.addChild(roads);
-    const towers = [];
+    const towers = piers;
     wallPoints.forEach(([x, y, z], i) => {
       towers.push([BOX, [x, y - 0.55, z], [1.1, 1.3, 1.1], 0x9a9485]);
       if (i % 9 === 0) towers.push([BOX, [x, y + 0.6, z], [1.7, 2.6, 1.7], 0xa39d8d], [PYRAMID, [x, y + 2.3, z], [1.5, 0.9, 1.5], 0x4a4f55, [0, Math.PI / 4, 0]]);
@@ -492,7 +328,9 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
   // ---- strongholds ------------------------------------------------------------------------------------------
   /** Houses everywhere are two instanced shapes: a body and a roof. */
   const houses = [];
-  const house = (x, z, size, turn, wall, roof) => houses.push({ x, z, size, turn, wall, roof });
+  const house = (x, z, size, turn, wall, roof, inside = false) => {
+    if (groundAt(x, z) > 0.55 && (inside || roadCut(x, z) < 0.995)) houses.push({ x, z, size, turn, wall, roof });
+  };
   const fixed = [];
   const sites = {};
   const mapBuilding = createRealmBuildingPool();
@@ -505,7 +343,8 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
     const put = (what, dx, dz, scale, turn = 0) => {
       if (detail.towns < 2 && what !== 'hall') return;
       const node = mapBuilding(what, what === 'hall' ? 3 : 2, assemblyOwners[place.id]);
-      node.setPosition(cx + dx, groundAt(cx + dx, cz + dz), cz + dz);
+      const floor = kind === 'mountain' ? (what === 'gate' ? 0.2 : 0.4) : 0;
+      node.setPosition(cx + dx, y + floor, cz + dz);
       node.setScale(scale);
       node.setRotation(0, turn, 0);
       scene.addChild(node);
@@ -513,17 +352,24 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
     if (kind === 'city') {
       // A walled square with gate towers, streets of houses and a keep in the middle.
       const r = 4.6;
-      for (const [dx, dz, w, d] of [[0, -r, 2 * r, 0.5], [0, r, 2 * r, 0.5], [-r, 0, 0.5, 2 * r], [r, 0, 0.5, 2 * r]]) fixed.push([BOX, [cx + dx, y + 0.55, cz + dz], [w, 1.1, d], 0xb9b3a2], [BOX, [cx + dx, y + 1.15, cz + dz], [w + 0.2, 0.14, d + 0.2], 0x4a4f55]);
+      for (const [dx, dz, w, d] of [[0, -r, 2 * r, 0.5], [-2.77, r, 3.66, 0.5], [2.77, r, 3.66, 0.5], [-r, 0, 0.5, 2 * r], [r, 0, 0.5, 2 * r]]) fixed.push([BOX, [cx + dx, y + 0.55, cz + dz], [w, 1.1, d], 0xb9b3a2], [BOX, [cx + dx, y + 1.15, cz + dz], [w + 0.2, 0.14, d + 0.2], 0x4a4f55]);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) fixed.push([BOX, [cx + sx * r, y + 0.9, cz + sz * r], [1.1, 1.8, 1.1], 0xc2bcab], [PYRAMID, [cx + sx * r, y + 2.1, cz + sz * r], [1.1, 0.7, 1.1], 0x4a4f55, [0, Math.PI / 4, 0]]);
       put('hall', 0, -0.6, 0.3);
-      put('gate', 0, r, 0.26);
+      put('gate', 0, r, 0.36);
+      fixed.push([BOX, [cx, y - 0.57, cz], [9.45, 1.14, 9.45], 0x968974],
+        [BOX, [cx, y + 0.04, cz], [8.8, 0.08, 8.8], 0xb3a17c]);
+      for (let j = -6; j <= 6; j++) for (const side of [-1, 1]) {
+        const d = j * 0.61;
+        if (side < 0 || Math.abs(d) > 1.2) fixed.push([BOX, [cx + d, y + 1.32, cz + side * r], [0.34, 0.25, 0.45], 0x878984]);
+        fixed.push([BOX, [cx + side * r, y + 1.32, cz + d], [0.45, 0.25, 0.34], 0x878984]);
+      }
       put('library', 2.6, 1.6, 0.24);
       put('tower', -r, -r, 0.2);
       for (let i = 0; i < 26 * detail.towns; i++) {
         const dx = (random() - 0.5) * 2 * (r - 0.9),
           dz = (random() - 0.5) * 2 * (r - 0.9);
-        if (Math.abs(dx) < 1.9 && Math.abs(dz + 0.6) < 1.5) continue;
-        house(cx + Math.round(dx / 0.85) * 0.85, cz + Math.round(dz / 0.85) * 0.85, 0.5 + random() * 0.2, 0, 0xe6dfcd, random() < 0.25 ? 0x7a4a3a : 0x4f565c);
+        if (Math.abs(dx) < 0.75 || Math.abs(dx) < 1.9 && Math.abs(dz + 0.6) < 1.5) continue;
+        house(cx + Math.round(dx / 0.85) * 0.85, cz + Math.round(dz / 0.85) * 0.85, 0.5 + random() * 0.2, 0, 0xe6dfcd, random() < 0.25 ? 0x7a4a3a : 0x4f565c, true);
       }
       // Houses spill outside the walls along the roads.
       for (let i = 0; i < 10 * detail.towns; i++) {
@@ -534,11 +380,26 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
     } else if (kind === 'mountain') {
       // A hall on a terrace with side halls, a gate at the foot of the steps and a pagoda above.
       fixed.push([BOX, [cx, y + 0.2, cz], [7.4, 0.4, 5.6], 0xbdb7a6], [BOX, [cx, y + 0.1, cz + 3.6], [1.6, 0.2, 1.8], 0xa9a394]);
-      put('hall', 0, -0.9, 0.3);
+      put('hall', 0, -0.96, 0.37);
+      for (const side of [-1, 1]) {
+        fixed.push([BOX, [cx + side * 3.55, y + 0.62, cz + 0.18], [0.16, 0.44, 4.9], 0x9a4430],
+          [BOX, [cx + side * 3.55, y + 0.89, cz + 0.18], [0.26, 0.12, 5.05], 0x263d46],
+          [BOX, [cx + side * 2.2, y + 0.62, cz + 2.55], [2.7, 0.44, 0.16], 0x9a4430],
+          [BOX, [cx + side * 2.2, y + 0.89, cz + 2.55], [2.86, 0.12, 0.26], 0x263d46]);
+      }
+      for (let k = 0; k < 4; k++) fixed.push([BOX, [cx, y + 0.36 - k * 0.09, cz + 2.84 + k * 0.55], [1.6, 0.1, 0.55], 0xc5b488]);
       put('dorm', -2.7, 0.9, 0.2, 0.3);
       put('dorm', 2.7, 0.9, 0.2, -0.3);
-      put('gate', 0, 3.4, 0.22);
-      for (let i = 0; i < 5; i++) fixed.push([TAPER, [cx + 3.6, y + 0.6 + i * 0.95, cz - 2.6], [0.85 - i * 0.12, 0.7, 0.85 - i * 0.12], 0xd8cfb8], [PYRAMID, [cx + 3.6, y + 1.05 + i * 0.95, cz - 2.6], [1.25 - i * 0.16, 0.34, 1.25 - i * 0.16], 0x4a4f55, [0, Math.PI / 4, 0]]);
+      put('gate', 0, 3.4, 0.29);
+      // Octagonal pagoda, darker eaves and a gilded finial above the roof.
+      const tx = cx + 3.8, tz = cz - 2.8;
+      for (let i = 0; i < 5; i++) {
+        const w = 0.74 - i * 0.085, h = y + i * 0.92;
+        fixed.push([TAPER, [tx, h + 0.39, tz], [w, 0.84, w], 0xe2c89c],
+          [ROD, [tx, h + 0.58, tz], [w * 0.82, 0.2, w * 0.82], 0x882d1c],
+          [SPIKE, [tx, h + 0.92, tz], [w * 1.55, 0.47, w * 1.55], 0x25404a]);
+      }
+      fixed.push([SPIKE, [tx, y + 5.2, tz], [0.15, 0.96, 0.15], 0xe7b969]);
       for (let i = 0; i < 4 * detail.towns; i++) house(cx + (random() - 0.5) * 9, cz + 4.5 + random() * 2.5, 0.42, random() * 3, 0xd9cfb6, 0x5a5148);
     } else {
       // A stockaded town: a hall, a market of houses, and a jetty where there is water.
@@ -586,7 +447,12 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
         cy = groundAt(cx, cz);
       if (cy < 0.9 || cy > 5 || Object.values(sites).some((site) => Math.hypot(cx - site.x, cz - site.z) < 12)) continue;
       for (let i = 0; i < 3 + Math.floor(random() * 3); i++) house(cx + (random() - 0.5) * 3.4, cz + (random() - 0.5) * 3.4, 0.5 + random() * 0.2, random() * 3.14, 0xd8cdb4, random() < 0.5 ? 0x4a4f55 : 0x7a5a3e);
-      fixed.push([BOX, [cx + 2.6, cy + 0.06, cz + 1.2], [2.2, 0.06, 1.6], 0x76866a, [0, random(), 0]], [BOX, [cx - 2.4, cy + 0.06, cz - 1.6], [1.8, 0.06, 2.0], 0x988963, [0, random(), 0]]);
+      for (const [x, z, tone] of [[cx + 2.6, cz + 1.2, 0x78865a], [cx - 2.4, cz - 1.6, 0xbb9448]]) {
+        const level = groundAt(x, z);
+        if (level < 0.65 || roadCut(x, z) > 0.93) continue;
+        const tilt = Math.max(Math.abs(groundAt(x + 1, z) - groundAt(x - 1, z)), Math.abs(groundAt(x, z + 1) - groundAt(x, z - 1)));
+        if (tilt < 0.35) fixed.push([BOX, [x, level - 0.06, z], [2.1, 0.26, 1.65], tone]);
+      }
     }
   }
   // Pagodas on the hills, tier upon tier; a pavilion by the lake; beacons along the coast.
@@ -652,13 +518,6 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
   yield;
   // ---- forests ------------------------------------------------------------------------------------------------
   {
-    const pine = build([[TAPER, [0, 0.25, 0], [0.09, 0.5, 0.09], 0x6e4a2b], [SPIKE, [0, 0.95, 0], [0.42, 1.1, 0.42], 0x203b35], [SPIKE, [0, 1.45, 0], [0.3, 0.8, 0.3], 0x294841]]),
-      leafy = build([[TAPER, [0, 0.25, 0], [0.09, 0.5, 0.09], 0x6e4a2b], [BALL, [0, 0.85, 0], [0.5, 0.45, 0.5], 0x315045], [BALL, [0.18, 1.1, 0.05], [0.34, 0.3, 0.34], 0x3f5e52]]);
-    const maple = build([[TAPER, [0, 0.25, 0], [0.08, 0.5, 0.08], 0x5a3a24], [BALL, [0, 0.85, 0], [0.48, 0.42, 0.48], 0xa34b3a], [BALL, [0.16, 1.08, 0.04], [0.32, 0.28, 0.32], 0xba684d]]),
-      blossom = build([[TAPER, [0, 0.22, 0], [0.07, 0.44, 0.07], 0x4a3428], [BALL, [0, 0.74, 0], [0.44, 0.36, 0.44], 0xc58b94], [BALL, [0.18, 0.92, 0.06], [0.3, 0.24, 0.3], 0xe1b9b2]]),
-      bamboo = build([[ROD, [0, 0.7, 0], [0.035, 1.4, 0.035], 0x647f63], [ROD, [0.14, 0.6, 0.08], [0.03, 1.2, 0.03], 0x728a67], [ROD, [-0.1, 0.55, -0.1], [0.03, 1.1, 0.03], 0x597659], [BALL, [0, 1.4, 0], [0.34, 0.3, 0.34], 0x50765d], [BALL, [0.16, 1.2, 0.1], [0.26, 0.24, 0.26], 0x63846c]]),
-      reed = build([[SPIKE, [0, 0.3, 0], [0.05, 0.6, 0.05], 0x82906b], [SPIKE, [0.1, 0.26, 0.05], [0.05, 0.52, 0.05], 0x6e7e5b], [SPIKE, [-0.08, 0.24, -0.06], [0.05, 0.48, 0.05], 0x8f9677]]),
-      boulder = build([[BALL, [0, 0.14, 0], [0.5, 0.34, 0.42], 0x737b79], [BALL, [0.3, 0.08, 0.2], [0.26, 0.2, 0.24], 0x636a6b]]);
     const spots = [[], [], [], [], [], [], []];
     const towns = Object.values(sites);
     // Reeds stand at the water's edge and boulders lie on the high ground.
@@ -669,6 +528,7 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
         x = (u - 50) * S,
         z = (v - 50) * S,
         y = groundAt(x, z);
+      if (roadCut(x, z) > 0.93) continue;
       if (y > 0.12 && y < 0.6 && inland(u, v) > 3) spots[5].push([x, y, z]);
       else if (y > 7.5 && y < 17 && random() < 0.5) spots[6].push([x, y, z]);
     }
@@ -679,27 +539,29 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
         x = (u - 50) * S,
         z = (v - 50) * S,
         y = groundAt(x, z);
-      if (y < 0.7 || y > 11.5) continue;
+      if (y < 0.7 || y > 16 || roadCut(x, z) > 0.93) continue;
       // Woods gather in drifts, thicker in the south and on the hills, thin in the dry north-west and on farmland.
       const thick = noise(u * 0.23 + 4, v * 0.23 + 9) * (0.55 + smooth((v - 30) / 40) * 0.5 + smooth((y - 2.5) / 4) * 0.35) * (1 - 0.8 * smooth((30 - u) / 22));
-      if (random() > thick * 1.7 - 0.3) continue;
-      if (towns.some((site) => Math.hypot(x - site.x, z - site.z) < 6.5)) continue;
+      if (random() > thick * 1.94 - 0.29) continue;
+      let nearest = Infinity;
+      for (const site of towns) nearest = Math.min(nearest, (x - site.x) ** 2 + (z - site.z) ** 2);
+      if (nearest < 58) continue;
       // Blossom round the towns, bamboo in the warm south, maples turning red across the middle of the land.
-      const near = towns.some((site) => Math.hypot(x - site.x, z - site.z) < 13);
+      const near = nearest < 169;
       const kind = near && random() < 0.32 ? 3 : v > 66 && y < 4.5 && random() < 0.45 ? 4 : v > 26 && v < 50 && random() < 0.2 ? 2 : v > 46 + random() * 14 && y < 6 ? 1 : 0;
       spots[kind].push([x, y, z]);
     }
     const turned = new Float32Array(4);
-    const geometries=[pine,leafy,maple,blossom,bamboo,reed,boulder];
+    const geometries = woodland();
     for(let kind=0;kind<geometries.length;kind++){
       if(!spots[kind].length) continue;
-      const trees=new InstancedMesh3D(geometries[kind],TOON,spots[kind].length);
+      const trees=new InstancedMesh3D(geometries[kind], kind < 5 ? FOLIAGE : TOON, spots[kind].length);
       for(let i=0;i<spots[kind].length;i++){
         if(i&&i%256===0) yield;
         const [x,y,z]=spots[kind][i];
-        trees.setTransformAt(i, [x, y - 0.05, z], quatFromEuler(turned, 0, random() * 6.28, 0), 0.75 + random() * 0.6);
-        const tone = kind === 4 ? 0.5 + random() * 0.2 : (kind > 1 ? 0.82 : 0.7) + random() * (kind > 1 ? 0.18 : 0.3);
-        trees.setColorAt(i, tone, tone, tone * (kind > 1 ? 1 : 0.9));
+        trees.setTransformAt(i, [x, y - 0.05, z], quatFromEuler(turned, 0, random() * 6.28, 0), 0.72 + random() * 0.8);
+        const tone = 0.73 + random() * 0.4;
+        trees.setColorAt(i, tone, tone, tone * (kind > 1 ? 1 : 0.94));
       }
       trees.castShadow = stage.quality === 'high' && kind < 5;
       scene.addChild(trees);
@@ -712,13 +574,23 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
   // A river junk: a hull high at bow and stern, a cabin under matting, and two sails of brown matting stiffened with battens.
   const sail = (z, tall, wide) => [[ROD, [0, tall / 2 + 0.2, z], [0.03, tall + 0.3, 0.03], 0x4a3a2a], [BOX, [0, tall / 2 + 0.36, z + 0.03], [wide, tall * 0.84, 0.03], 0xb5884a, [0, 0.25, 0]], ...[0.2, 0.4, 0.6, 0.8].map((k) => [BOX, [0, 0.36 + tall * 0.84 * k + tall * 0.08 - tall * 0.42 + tall / 2 - tall * 0.08, z + 0.05], [wide + 0.06, 0.025, 0.035], 0x6a4a2a, [0, 0.25, 0]])];
   const boatShape = build([...boatParts(0, 0, 0, 0.62).slice(0, 6), ...sail(0.35, 1.5, 0.95), ...sail(-0.75, 1.0, 0.66), [BOX, [0, 0.3, -1.02], [0.05, 0.3, 0.3], 0x5a4632]]);
-  const fleet = Array.from({ length: stage.quality === 'low' ? 6 : 14 }, (_, i) => ({ path: SAILS[i % 3 === 2 ? 1 : 0], t: random(), pace: (0.004 + random() * 0.004) * (random() < 0.5 ? 1 : -1) }));
+  // Convoys keep a fixed headway on each passage. The offshore leg stays
+  // outside the capes even on the coarsest coastline.
+  const fleet = SAILS.flatMap((path, leg) => {
+    const count = (stage.quality === 'low' ? [4, 2] : [10, 4])[leg];
+    return Array.from({ length: count }, (_, i) => ({
+      path, t: (i + 0.42) / count, pace: leg === 0 ? 0.005 : -0.006,
+    }));
+  });
   const boats = new InstancedMesh3D(boatShape, TOON, fleet.length);
+  boats.name = 'realm-shipping';
   scene.addChild(boats);
-  // Water that moves: pale streaks carried down each river, surf that comes and goes along the shore,
-  // and a fall where the long river drops out of the western hills.
+  // Pale streaks travel downstream and surf breaks along the coast.
   const foam = createStandardMaterial3D({ color: 0xc9dcd9, roughness: 0.6, metallic: 0, opacity: 0.5, alphaMode: 'blend' });
-  const streakShape = build([[BOX, [0, 0, 0], [0.16, 0.02, 1.5], 0xffffff]]);
+  const streakShape = createGeometry3D({
+    positions: [0, 0, -1, -0.065, 0, 0, 0, 0, 1, 0.065, 0, 0],
+    normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 3, 1, 2, 3],
+  });
   const flow = RIVERS.flatMap((river, r) => Array.from({ length: stage.quality === 'low' ? 26 : 70 }, () => ({ river, t: random(), off: (random() - 0.5) * 1.1, pace: 0.02 + random() * 0.012 + r * 0.004 })));
   const streaks = new InstancedMesh3D(streakShape, foam, flow.length);
   streaks.castShadow = false;
@@ -728,14 +600,14 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
     const u = 50 - SPAN / 2 + random() * SPAN,
       v = 50 - SPAN / 2 + random() * SPAN,
       d = inland(u, v);
-    if (d > -0.3 || d < -1.5) continue;
+    if (d > 2.6 || d < 0.8) continue;
     // Which way the land lies, so that the surf runs along the shore and rolls towards it.
     const gu = inland(u + 0.5, v) - inland(u - 0.5, v),
       gv = inland(u, v + 0.5) - inland(u, v - 0.5),
       g = Math.hypot(gu, gv) || 1;
     shore.push({ x: (u - 50) * S, z: (v - 50) * S, nx: gu / g, nz: gv / g, phase: random() * 6.283, long: 1.4 + random() * 2 });
   }
-  const surf = new InstancedMesh3D(build([[BOX, [0, 0, 0], [1.5, 0.02, 0.2], 0xffffff]]), foam, shore.length);
+  const surf = new InstancedMesh3D(streakShape, foam, shore.length);
   surf.castShadow = false;
   scene.addChild(surf);
   // Flights of birds cross the land in arrowheads.
@@ -743,22 +615,26 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
   const flock = new InstancedMesh3D(build([[BOX, [0.22, 0, 0], [0.44, 0.03, 0.16], 0x2a2a30, [0, 0.5, 0]], [BOX, [-0.22, 0, 0], [0.44, 0.03, 0.16], 0x2a2a30, [0, -0.5, 0]]]), TOON, flights.length * 7);
   flock.castShadow = false;
   scene.addChild(flock);
-  const cloudMaterial = createStandardMaterial3D({ color: 0xffffff, roughness: 1, opacity: 0.3, alphaMode: 'blend' });
-  const clouds = Array.from({ length: stage.quality === 'low' ? 0 : 9 }, () => {
-    const node = model([[BALL, [0, 0, 0], [9 + random() * 8, 1.6, 5 + random() * 4], 0xffffff], [BALL, [4, 0.6, 1], [5, 1.4, 3.5], 0xffffff]], cloudMaterial, false);
-    const cloud = { node, x: (random() - 0.5) * 520, y: 30 + random() * 8, z: (random() - 0.5) * 420 };
-    scene.addChild(node);
-    return cloud;
-  });
+  const cloudCount = stage.quality === 'low' ? 0 : 28;
+  const veil = cloudCount ? valleyMist() : null;
+  const cloudMesh = veil ? new InstancedMesh3D(veil.geometry, veil.material, cloudCount) : null;
+  if (cloudMesh) {
+    cloudMesh.castShadow = false;
+    scene.addChild(cloudMesh);
+  }
+  const clouds = Array.from({ length: cloudCount }, () => ({
+    x: (random() - 0.5) * 380, y: 9 + random() * 13, z: (random() - 0.5) * 310,
+    angle: (random() - 0.5) * 0.65, size: [24 + random() * 21, 1, 6 + random() * 6],
+  }));
   // A band of light round the chosen stronghold.
   const band = { positions: [], normals: [], indices: [] };
   for (let i = 0; i <= 64; i++) {
     const angle = (i / 64) * Math.PI * 2;
-    band.positions.push(Math.cos(angle) * 7.1, 0, Math.sin(angle) * 7.1, Math.cos(angle) * 7.9, 0, Math.sin(angle) * 7.9);
+    band.positions.push(Math.cos(angle) * 5.84, 0, Math.sin(angle) * 5.84, Math.cos(angle) * 6.1, 0, Math.sin(angle) * 6.1);
     band.normals.push(0, 1, 0, 0, 1, 0);
     if (i) band.indices.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
   }
-  const ring = new Mesh3D(createGeometry3D(band), createStandardMaterial3D({ color: 0xf6dc8c, emissive: 0xf6dc8c, roughness: 1 }));
+  const ring = new Mesh3D(createGeometry3D(band), createStandardMaterial3D({ color: 0xdaa353, emissive: 0x8e5416, roughness: 1 }));
   scene.addChild(ring);
 
   // Carts on the roads that are traded along, and a column of fighters when someone marches.
@@ -777,6 +653,28 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
       b = path[i + 1];
     return { x: lerp(a[0], b[0], f - i), y: lerp(a[1], b[1], f - i), z: lerp(a[2], b[2], f - i), heading: Math.atan2(b[0] - a[0], b[2] - a[2]) };
   };
+  // The journey can be cleared or replaced independently of selection.
+  // Both the travelling beads and the goal use the same coordinates as a march.
+  const journey = new InstancedMesh3D(BALL, createUnlitMaterial3D({ color: [2.5, 0.81, 0.12] }), 7);
+  const pennant = model([
+    [ROD, [0, 2.75, 0], [0.07, 5.5, 0.07], 0x744020],
+    [BOX, [0, 4.46, 0], [1.7, 2.1, 0.06], 0xffc14e],
+    [BOX, [0, 4.46, 0], [1.46, 1.88, 0.09], 0xad2812],
+    [BOX, [0, 4.5, 0], [0.67, 0.67, 0.12], 0xffcf5f, [0, 0, Math.PI / 4]],
+    [SPIKE, [0, 5.93, 0], [0.22, 0.85, 0.22], 0xffcc55],
+  ], TOON, false);
+  journey.castShadow = journey.visible = pennant.visible = false;
+  scene.addChild(journey);
+  scene.addChild(pennant);
+  let itinerary;
+  function setJourney(fromId, toId) {
+    if (itinerary && fromId === itinerary.fromId && toId === itinerary.toId) return;
+    const destination = sites[toId];
+    const path = destination && sites[fromId] ? roadBetween(fromId, toId) : [];
+    itinerary = destination ? { fromId, toId, path, destination } : null;
+    journey.visible = path.length > 1;
+    pennant.visible = !!itinerary;
+  }
   const troop = new Object3D();
   troop.visible = false;
   scene.addChild(troop);
@@ -846,9 +744,10 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
     camera,
     light,
     /** Thin air: the land is seen from far above. */
-    mist: 0.0005,
+    mist: 0.00042,
     refresh,
     setTrade,
+    setJourney,
     soundSources() {
       const [x, , z] = stage.orbit.target;
       const river = closestRiverPoint(x, z);
@@ -906,10 +805,12 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
         if (visible) { onSelect(visible.id); return; }
         let closest, distance = 26;
         for (const tag of Object.values(tags)) {
-          const at = stage.orbit.project(...tag.target);
-          if (!at?.onScreen) continue;
-          const near = Math.hypot(at.x-x, at.y-y);
-          if (near < distance) { distance = near; closest = tag.id; }
+          const site = sites[tag.id];
+          for (const at of [stage.orbit.project(...tag.target), stage.orbit.project(site.x, site.y + 1, site.z)]) {
+            if (!at?.onScreen) continue;
+            const near = Math.hypot(at.x - x, at.y - y);
+            if (near < distance) { distance = near; closest = tag.id; }
+          }
         }
         if (closest) onSelect(closest);
       } : null;
@@ -933,14 +834,17 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
         if (Math.hypot(glide.x - orbit.target[0], glide.z - orbit.target[2]) < 0.5) glide = null;
       }
       // The camera looks at the ground, not through it, and is lifted clear of any mountain it would sink into.
-      orbit.target[1] += (Math.max(0, groundAt(orbit.target[0], orbit.target[2])) - orbit.target[1]) * Math.min(1, dt * 5);
+      orbit.target[1] = approachHeight(orbit.target[1], Math.max(0, groundAt(orbit.target[0], orbit.target[2])), dt);
       orbit.apply(camera, dt);
       for (let tries = 0; tries < 12 && orbit.position[1] < groundAt(orbit.position[0], orbit.position[2]) + 4 && orbit.pitch < orbit.maxPitch; tries++) {
         orbit.pitch = Math.min(orbit.maxPitch, orbit.pitch + 0.04);
         orbit.apply(camera, 0);
       }
       // The light swings from morning to evening and back; the map is never left in the dark.
-      light.setHour(12.2 + 5.6 * Math.sin(clock / 75));
+      light.setHour(12.2 + 4.6 * Math.sin(clock / 75 - 0.9));
+      scene.fog.near = orbit.distance * 0.89;
+      scene.fog.far = orbit.distance * 1.75 + 137;
+      water.material.map.offset[1] = (clock * 0.064) % 1;
       light.aim(orbit.target[0], 0, orbit.target[2]);
       flow.forEach((streak, i) => {
         streak.t = (streak.t + streak.pace * dt) % 1;
@@ -950,12 +854,12 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
           z = (at.v - 50) * S - Math.sin(at.heading) * side;
         // A streak shows only where there is water under it, and fades in and out along its run.
         const wet = groundAt(x, z) < -0.05 ? Math.sin(((streak.t * 9) % 1) * Math.PI) : 0;
-        streaks.setTransformAt(i, [x, 0.05, z], quatFromEuler(turned, 0, at.heading, 0), [1, 1, 0.2 + wet]);
+        streaks.setTransformAt(i, [x, 0.05, z], quatFromEuler(turned, 0, at.heading, 0), [1, 1, 0.02 + wet]);
       });
       shore.forEach((wave, i) => {
         const roll = (clock * 0.22 + wave.phase) % 1,
           reach = (1 - roll) * 1.6;
-        surf.setTransformAt(i, [wave.x + wave.nx * (1.0 - reach), 0.05, wave.z + wave.nz * (1.0 - reach)], quatFromEuler(turned, 0, Math.atan2(wave.nx, wave.nz), 0), [wave.long * (0.3 + roll * 0.5), 1, 0.4 + roll * 0.8]);
+        surf.setTransformAt(i, [wave.x + wave.nx * (1.0 - reach), 0.05, wave.z + wave.nz * (1.0 - reach)], quatFromEuler(turned, 0, Math.atan2(wave.nx, wave.nz) + Math.PI / 2, 0), [1.6 * Math.sin(roll * Math.PI), 1, wave.long * (0.3 + roll * 0.5)]);
       });
       flights.forEach((flight, f) => {
         flight.x += Math.sin(flight.heading) * 7 * dt;
@@ -975,9 +879,21 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
         boats.setTransformAt(i, [(at.u - 50) * S, 0.05 + Math.sin(clock * 1.7 + i) * 0.04, (at.v - 50) * S], quatFromEuler(turned, 0, at.heading + (boat.pace < 0 ? Math.PI : 0), Math.sin(clock * 1.3 + i) * 0.05), 1.5);
       });
       clouds.forEach((cloud, i) => {
-        cloud.x = ((cloud.x + dt * (1.2 + (i % 4) * 0.4) + 260) % 520) - 260;
-        cloud.node.setPosition(cloud.x, cloud.y, cloud.z);
+        cloud.x = ((cloud.x + dt * (0.45 + (i % 4) * 0.12) + 190) % 380) - 190;
+        cloudMesh.setTransformAt(i, [cloud.x, cloud.y, cloud.z], quatFromEuler(turned, 0, cloud.angle, 0), cloud.size);
       });
+      if (itinerary) {
+        const { path, destination } = itinerary;
+        const scale = Math.max(0.72, Math.min(1.65, orbit.distance / 135));
+        pennant.setPosition(destination.x + 4.45, destination.y, destination.z + 1);
+        pennant.setRotation(0, orbit.yaw, 0);
+        pennant.setScale(scale);
+        if (journey.visible) for (let i = 0; i < journey.count; i++) {
+          const phase = (clock * 0.35 + i / journey.count) % 1;
+          const at = spotOn(path, 0.14 + phase * 0.72);
+          journey.setTransformAt(i, [at.x, at.y + 0.56, at.z], [0, 0, 0, 1], (i === 0 ? 0.52 : 0.31) * scale);
+        }
+      }
       trade.forEach((cart, i) => {
         cart.t = (cart.t + cart.pace * dt + 1) % 1;
         const at = spotOn(cart.path, cart.t);
@@ -1012,7 +928,7 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
       onAudio?.(realm, dt);
       const site = sites[chosen];
       ring.visible = !!site;
-      if (site) ring.setPosition(site.x, site.y + 0.9, site.z), ring.setScale(1 + 0.05 * Math.sin(clock * 3));
+      if (site) ring.setPosition(site.x, site.y + 0.25, site.z), ring.setScale(1 + 0.018 * Math.sin(clock * 3));
       // Stronghold seals retain their colours and use the native scene
       // projection, clipping at the safe area on every screen shape.
       if (marks) {

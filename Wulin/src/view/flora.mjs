@@ -21,6 +21,9 @@ export const VARIANTS = {
   ginkgo: { leaves: 0xdcae34, leaves_dark: 0xc08a2a },
   blossom: { leaves: 0xf3bccb, leaves_dark: 0xe79db4, trunk: 0x4a3428 },
   moss: { Gray: 0x7f8672 },
+  spring: { leaves: 0x93ad57, leaves_dark: 0x56744e },
+  summer: { leaves: 0x5d965b, leaves_dark: 0x315d48 },
+  frost: { leaves: 0xd8ded9, leaves_dark: 0x7e9695 },
   white: { Red: 0xf6f0e4 },
   pink: { Red: 0xf2a8c0, Purple: 0xf2a8c0, Blue: 0xf7d0d8 },
 };

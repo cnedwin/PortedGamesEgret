@@ -19,6 +19,7 @@ import { resolveBattle } from './battle.mjs';
 import { TRAITS, autoWheel, equipFor, gainXp, growTo, hpMax, learnableArts, makeLeader, practise, prowess, rollPerson, trainingRate } from './persons.mjs';
 import { BOOK_PRICE, addManual, heldArts, lackingArts, lootManuals } from './library.mjs';
 import { clamp, createRng } from './rng.mjs';
+import { visitPost } from './journey.mjs';
 import { availablePlots } from './seat-layout.mjs';
 
 export const SAVE_VERSION = 1;
@@ -232,6 +233,15 @@ function adopt(state, person) {
 function note(state, type, text, data = {}) {
   state.log.push({ day: state.day, type, text, ...data });
   if (state.log.length > LOG_LIMIT) state.log.splice(0, state.log.length - LOG_LIMIT);
+}
+
+export function deliverLetter(state, order) {
+  const result = visitPost(state, order);
+  if (result?.done) {
+    const place = state.journey.road.at(-1);
+    note(state, 'event', '江湖行帖 · ' + PLACE_BY_ID[place].name + ' · 三驿已达', { sect: state.playerSect, place });
+  }
+  return result;
 }
 
 // ---- reading the state ----------------------------------------------------------------------------

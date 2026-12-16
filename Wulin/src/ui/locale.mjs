@@ -9,6 +9,8 @@ import { RUNTIME_TERMS } from './locale-runtime.mjs';
 
 const EXTRA = parsePairs(`
 武林天下|Wulin
+江湖行帖|Wayfarer
+三驿已达|Three posts reached
 大昭|Great Zhao
 承和元年|First Chenghe year
 禁武令已下。山门未闭。|The Edict against Arms has fallen. Our gates remain open.

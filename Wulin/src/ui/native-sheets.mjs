@@ -18,7 +18,7 @@ import { TEACHING, teachingOffers } from '../core/library.mjs';
 import { SEAT_PLOTS, availablePlots } from '../core/seat-layout.mjs';
 import { beds, buildAvailability, canFallBackAtHome, ledger, membersOf, openingProtection, placesOf, recruitAvailability, residents, strength, usedCells } from '../core/world.mjs';
 import { portraitUrl } from '../../art-handoff/assets.mjs';
-import { text, button, row, col, image, bar, field, choice, COLORS, TITLE_FONT } from './native-kit.mjs';
+import { text, button, row, col, image, ink, bar, field, choice, COLORS, TITLE_FONT } from './native-kit.mjs';
 
 const INK=COLORS.ink, GOLD=COLORS.gold, CINNABAR=COLORS.vermillion, GREEN=COLORS.jade;
 const fmt = new Intl.NumberFormat('zh-CN');
@@ -28,7 +28,7 @@ const para = (value, props = {}) => text(value, { size: 16, lines: 2, ...props }
 const lead = (value, props = {}) => para(value, { bold: true, size: 18, ...props });
 const note = (value, props = {}) => para(value, { size: 15, color: COLORS.muted, fontWeight: 500, ...props });
 const warn = (value, props = {}) => para(value, { color: CINNABAR, ...props });
-const heading = value => row([col([],{width:4,height:23,color:CINNABAR,semantic:false}),text(value,{bold:true,size:20,fontFamily:TITLE_FONT,color:INK,height:32,width:'fill'}),col([],{width:24,height:1,color:GOLD,semantic:false})],{height:36,gap:6,padding:2,color:COLORS.wash,card:true,border:{color:COLORS.edge,width:1}});
+const heading = value => row([ink('seal',20),text(value,{bold:true,size:20,fontFamily:TITLE_FONT,color:INK,height:32,width:'fill'}),col([],{width:24,height:1,color:GOLD,semantic:false})],{height:36,gap:9,padding:2,align:'center'});
 const close = (label = '取消') => button(label, 'close', {}, { kind: 'outline' });
 const primary = (label, act, data = {}, props = {}) => button(label, act, data, { kind: 'primary', ...props });
 const secondary = (label, act, data = {}, props = {}) => button(label, act, data, { kind: 'outline', ...props });
@@ -81,7 +81,7 @@ export function createSheet(ctx) {
   const face = (person, view = 'bust', width = 88, height = 104) => {
     const src = person && art ? portraitUrl(art, person, { view }) : undefined;
     return src ? image(src, { width, height, label: person.name }) :
-      col([text(ui.language === 'en' ? '◆' : (person?.name ?? '？')[0], { size: 34, color: GOLD, align: 'center', height: 'fill' })], { width, height, card: true });
+      col([text('◆', { size: 34, color: GOLD, align: 'center', height: 'fill' })], { width, height, card: true });
   };
   const personCard = (person, act = 'person') => row([
     face(person, 'bust', 62, 84),
@@ -91,9 +91,9 @@ export function createSheet(ctx) {
     }),
   ], { height: 90, gap: 7, padding: 3, card: true, color:COLORS.panel,border:{color:COLORS.edge,width:1} });
   const portraitBlock = (p, copy, view = 'bust') => row([
-    face(p, view, view === 'full' ? 120 : 88, view === 'full' ? 166 : 126),
-    col(flat(lead(`${p.name} · ${gradeName(p)}`, { lines:2 }), para(copy, { lines: 4 })), { width: 'fill', gap: 4 }),
-  ], { height: view === 'full' ? 180 : 166, gap: 12, card: true, color:COLORS.panel,border:{color:COLORS.goldLight,width:1},padding: 6 });
+    face(p, view, view === 'full' ? 120 : 115, view === 'full' ? 166 : 126),
+    col(flat(lead(`${p.name} · ${gradeName(p)}`, { lines:2, size:19, fontFamily:TITLE_FONT }), para(copy, { lines:3, color:COLORS.muted })), { width: 'fill', gap: 4 }),
+  ], { height: view === 'full' ? 180 : 148, gap: 12, align:'center', card: true, color:COLORS.foam,border:{color:COLORS.goldLight,width:1},padding: 6 });
   const formation = (party) => form('阵法', 'formation', formationsFor(me(), party).map((id) => [id, `${FORMATIONS[id].name}：${FORMATIONS[id].does}`]), books().formation ?? 'line');
   const movesOf = (person) => Object.keys(person.arts).filter((id) => CLASSES[ART_BY_ID[id].klass].combat)
     .flatMap((id) => ART_BY_ID[id].moves.map((move, slot) => ({ id, slot, move })))
@@ -119,12 +119,13 @@ export function createSheet(ctx) {
       const stepButton = ([title, copy, tab, label], i) => button(label, 'guide-go', { tab }, {
         name: i === 0 ? 'guide-first-step' : `guide-step-${tab}`,
         kind: i === 0 ? 'primary' : 'outline',
-        detail: `第 ${i + 1} 步 · ${title}。 ${copy}`,
-        height: i === 0 ? 104 : 112, lines: 3,
+        detail: ui.language==='en'?`Step ${i+1} · ${title}。 ${copy}`:`第 ${i + 1} 步 · ${title}。 ${copy}`,
+        height: ui.language==='en'?118:98, lines: ui.language==='en'?4:3, size:18,
       });
       return sheet('掌门手札', [
         stepButton(steps[0], 0),
-        lead((leader ? `你已接掌本派，现任掌门是${leader.name}。` : '本派暂缺掌门。') + '先把山门安顿好，再决定何时出山。', { lines: 2 }),
+        row([face(leader,'bust',78,86),lead((leader ? `你已接掌本派，现任掌门是${leader.name}。` : '本派暂缺掌门。') + '先把山门安顿好，再决定何时出山。', { lines: ui.language==='en'?5:3,size:16 })],
+          {height:ui.language==='en'?134:98,padding:6,gap:10,align:'center',color:COLORS.foam}),
         protection?.active && warn(`立足期余 ${num(protection.daysLeft)} 日。若你先对某派出兵，会提前结束和对方的开局休战。`, { lines: 3 }),
         steps.slice(1).map((step, i) => stepButton(step, i + 1)),
         later.length && [heading('日后开放'), note('山门立稳之后，这些事会一样一样交到你手上。'), pageRows(ui,'future',later,f=>pair(f.name,f.hint),5)],
@@ -245,6 +246,7 @@ export function createSheet(ctx) {
       const many = placesOf(world, me()).length > 1, elders = all.filter(m=>m.rank>=4&&m.id!==p.id), master = world.persons[p.master];
       return sheet(p.name, [
         portraitBlock(p,`${RANKS[p.rank].name} · ${p.origin} · ${p.female?'女':'男'} · ${p.age} 岁 · ${p.level} 级` + (p.laurels ? ` · 论剑魁首 ×${p.laurels}` : ''),'full'),
+        row([primary('修练武学','page',{page:'arts'}),secondary('改派差事','sheet',{kind:'job'})],{height:48,gap:8}),
         heading('气血与修为'), fact('气血', hpMax(p)), bar(1-(p.wounds??0),{height:12,color:GREEN}), fact('忠诚', Math.round(p.loyalty)), bar(p.loyalty/100,{height:12,color:GOLD}),
         fact('战力',prowess(p)), fact('差事',jobText(p)), fact('所长',bestArtText(p)), fact('师承',master?.name??'无'),
         para(STAT_KEYS.map(key=>`${STAT_NAMES[key]} ${Math.round(p.stats[key])}`).join('　'),{lines:3}),
@@ -253,7 +255,6 @@ export function createSheet(ctx) {
         para(`资质：${Object.entries(p.apt).map(([k,v])=>`${APT_NAMES[k]} ${v}`).join('　')}　评 ${aptitudeScore(p)}（${gradeName(p)}）`,{lines:3}),
         para(`性情：${traits(p)}`,{lines:4}), para('武学：'+(Object.entries(p.arts).sort((a,b)=>ART_BY_ID[b[0]].tier-ART_BY_ID[a[0]].tier).slice(0,8).map(([id,points])=>`${ART_BY_ID[id].name} ${levelOf(points)}重`).join('　')||'尚未习武'), {lines:5}),
         heading('事务'),
-        primary('修练武学','page',{ page:'arts' }), secondary('改派差事','sheet',{kind:'job'}),
         open('wheel')&&secondary('出招与站位','sheet',{kind:'wheel'}), open('gear')&&secondary('装备丹药','sheet',{kind:'gear'}), open('meridian')&&secondary('经脉','sheet',{kind:'meridian'}),
         p.rank>=3&&secondary('自创武学','sheet',{kind:'create'}), p.rank<4&&secondary('晋升','promote',{id:p.id}),
         p.rank<4&&elders.length&&open('master')&&secondary('拜师','sheet',{kind:'master'}),many&&secondary('调往','sheet',{kind:'move'}),

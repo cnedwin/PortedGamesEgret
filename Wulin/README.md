@@ -10,6 +10,16 @@ Wulin is an independently developed wuxia sect management demo being built for [
 >
 > The rules, numbers, saves and the editor are in place. The native interface uses the portraits and scene paintings in `art-handoff/`, and the sect's seat and its fights are drawn in 3D with the engine from models made in code; people are skinned bodies on a skeleton, their actions baked into animation clips and played through a mixer. Where a device cannot draw 3D, a painting stands in for the seat and fights are settled in writing. The map of the realm is a 3D model: mountains, two great rivers, a lake and the sea, walled cities and mountain seats, roads, forests, farmland and a frontier wall, with each sect's lands tinted in its colour (`tools/realm.html` shows it on its own). Roads between a sect's own strongholds, and to those of friendly sects, are trade routes that bring silver every ten days, with carts on them in the model; a column marches up the road when you attack. Each of the twelve sects builds in its own manner (red walls and yellow tiles for Shaolin, flat roofs and white walls for Kunlun, white walls, black tiles and stepped gables for the Cao Gang, thatch for the Beggars, and so on) and has its own landmark in a corner of its seat; trees and plants come from CC0 model files (see ASSETS.md). The seat is laid out on an axis: the hall on a terrace at the head of an avenue, the drill yards either side of it, living quarters to the east and workshops to the west, with a pond, a bridge, a bamboo grove, lanterns and flower beds inside the wall; banners, smoke, birds, falling petals and carp move, and the light turns with the hour from dawn to night. Surfaces are matt and lit, each with a grain made in code (plaster, courses of tile, weave, clumps of leaves) and colour that shades from foot to top; the sun, the moon and the stars are in the sky, there is mist and shafts of light at dawn and dusk, and shadows have soft edges. The model of the realm has hamlets, pagodas, paddies and five kinds of tree, rivers that run and surf on the shore. The game is one screen: the 3D picture fills it, and the matter in hand, the panel of orders and the lists sit over the picture; nothing scrolls as a page. Space holds or releases time and the keys 1 to 3 set its pace. People are shown on the same name plate wherever they are listed, and open the same panel; each season ends with a report, and great matters (a stronghold taken or lost, a succession, the summit) are each announced on a sheet of their own. The title, realm and battles have separate original scores. The prologue, report cues and martial art names include a Taiwanese Mandarin female voice. The browser can read dynamic details using a Taiwan Mandarin system voice when available. Wind, birds and insects follow the visual clock in the seat. The 3D model and painted map share wind and water, with footfalls and gear during a visible march. Each weapon family and impact has its own sound. Music, ambience and combat effects dip during narration. Music, ambience, effects and narration have separate volume and mute settings.
 
+## 江湖行帖与观景 · Wayfarer and scenic views
+
+从山门的「建筑」或「江湖」打开「江湖行帖」。每季任选一条路线，第二条优先找新印。沿金色路标走过三驿，每驿可帮当地人解难，或经商换银两和当地物产。三次行义另奖 2 威望，三次经商另奖 50 两，兼而有之另得 6 粮。第三驿统一结算。每五枚不同的印记另奖 5 威望，总威望上限 1000。集齐二十枚后仍可接帖。交帖后下季从终点接力，未交的旧帖过季作废。中途可存档。
+
+在山门或江湖点「观景」或按 `V` 收起经营界面。左上角可返回，右上角控制时间，右下角可拉近、拉远和恢复全景。山门观景时默认藏起建筑名，镜头缓缓绕行。打开建筑名或系统的减少动态效果即可停下自动运镜。经营时镜头停在手动选定的位置。
+
+Open **Wayfarer** under Seat → Build or on the realm map. Choose a route once per season. The second favours missing seals. Follow the gold guide to three posts and help or trade at each one. Three favours add 2 renown, three trades add 50 silver, and mixing the two adds 6 grain. Settle at the third stop. Every five distinct seals add 5 renown up to the 1,000 cap. Collect all twenty and keep travelling. The courier resumes at the last delivery. Unfinished letters expire at the season change. You can save along the way.
+
+Press `V` or choose the scenic view on the seat or realm map to hide the command panels. Return at top left, change the pace at top right and zoom or reset at bottom right. At the seat, enabling building names or reduced motion stops the automatic orbit. The management camera stays put.
+
 ## 寻艺 · Finding arts
 
 武学要有来历才能学：本派绝学、门中有人练到六重的武学、藏经阁里有抄本的武学。其余的要从书贩手里买、向友好门派求授、从攻下的藏经阁带走，或者由带艺来投的人传下。数值的全局推演见 `tools/audit.mjs` 与 `docs/数据设定.md`。
@@ -99,6 +109,10 @@ There are seventy-two arts in twelve classes and five tiers, three moves each. T
 
 ## 开发 · Development
 
+日常调试可加 `?dev` 直接运行源码。发布入口默认使用 `build/`。先在仓库根目录运行 `node tools/engine-files.mjs hydrate --game Wulin`，再从本目录运行 `node tools/bundle.mjs`。构建使用 esbuild 0.28.2，可通过环境变量 `ESBUILD` 指向其 `lib/main.js` 的绝对路径。修改源码或引擎后，连同 `index.html` 和 `build/` 一起更新。运行 `node --test test/bundle.test.mjs` 核对输入和产物。
+
+Use `?dev` for source modules. The default entry loads `build/`. Run `node tools/engine-files.mjs hydrate --game Wulin` at the repository root, then `node tools/bundle.mjs` here with esbuild 0.28.2 available. Optionally point `ESBUILD` to its absolute `lib/main.js` path. After changing source or the engine, refresh both `index.html` and `build/`. Check them with `node --test test/bundle.test.mjs`.
+
 ```sh
 # 在 Wulin 目录下 · from the Wulin folder
 node --test                     # 规则与场景测试 · rule and scene tests
@@ -178,7 +192,7 @@ Serve this folder with any static file server to run it, for example `npx serve 
 
 ## 未完成 · Unfinished
 
-- 物理手柄、真实读屏、原生中文输入法选词、Safari、Firefox、微信及完整长期战役的验收尚未运行。 · Physical controller, real screen reader, native Chinese IME candidates, Safari, Firefox, WeChat and whole long campaigns remain untested.
+- iPhone Safari 已验证开局、山门经营与观景、弟子名册、江湖行帖。物理手柄、真实读屏、原生中文输入法选词、Firefox、微信及完整长期战役仍待验收。 · iPhone Safari covered the opening, seat, scenic mode, roster and a full letter. Physical controller, screen reader, native Chinese IME candidates, Firefox, WeChat and a full campaign remain unverified.
 - 本轮原生音频与界面升级尚不等同于完整 WebGPU 或物理扬声器实听验收；具体已测设备及未覆盖条件见 [QUALITY.md](QUALITY.md)。 · The native audio and interface follow-up does not requalify full WebGPU or physical speaker listening; see QUALITY.md for the tested devices and outstanding conditions.
 
 ## 目录结构 · Layout

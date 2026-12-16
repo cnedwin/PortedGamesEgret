@@ -4,6 +4,7 @@
 // sect's seat (seat.mjs) and a fight (arena.mjs). `show` swaps between them.
 import { createEngine } from '@egret/engine';
 import { InstancedMesh3D, Mesh3D, Scene3D, createAmbientLight3D, createDirectionalLight3D, createHemisphereLight3D, createPerspectiveCamera3D, createUnlitMaterial3D } from '@egret/engine/world3d';
+import { sceneRatio } from './camera-mode.mjs';
 import { createOrbit } from './orbit.mjs';
 import { makeSceneMarkers } from './scene-markers.mjs';
 import { createScenePreparation, canPrepareRealmGeometry, canDeferRealmDraw } from './scene-preparation.mjs';
@@ -24,7 +25,7 @@ export function pickQuality(params = new URLSearchParams(globalThis.location?.se
  * Starts the renderer on a canvas.
  * @returns the stage, or `null` when the device cannot draw 3D (the game then stays with its panels)
  */
-export async function createStage(canvas, { onError = () => {}, onPresented = () => {}, quality = pickQuality(), webgpu = false, game, pointerSurface } = {}) {
+export async function createStage(canvas, { onError = () => {}, onPresented = () => {}, quality = pickQuality(), autoPhone = false, webgpu = false, game, pointerSurface } = {}) {
   let backend, engine, renderer;
   // Touch hardware keeps its measured original order even if high quality is requested.
   const desktopDraw = globalThis.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches === true && (globalThis.navigator?.maxTouchPoints ?? 0) === 0;
@@ -48,15 +49,15 @@ export async function createStage(canvas, { onError = () => {}, onPresented = ()
   Object.assign(renderer.postProcess, {
     enabled: quality !== 'low',
     bloom: quality === 'high',
-    bloomThreshold: 1.2,
-    bloomIntensity: 0.35,
+    bloomThreshold: 1.32,
+    bloomIntensity: 0.27,
     fxaa: true,
     saturation: 1.0,
-    contrast: 1.08,
-    vignette: 0.16,
+    contrast: 1.115,
+    vignette: 0.21,
     ssao: quality === 'high',
-    ssaoRadius: 1.1,
-    ssaoIntensity: 1.0,
+    ssaoRadius: 1.35,
+    ssaoIntensity: 1.12,
   });
 
   // Haze that lies in the hollows and shafts of light when the sun is low; a scene's light says how much of each.
@@ -123,7 +124,6 @@ export async function createStage(canvas, { onError = () => {}, onPresented = ()
         current = next ?? blank;
         presented = false;
         if (game) stage.orbit.setInputEnabled(false);
-        viewOptions.maxPixelRatio = quality === 'high' ? 1.5 : quality === 'low' ? current.lowPixelRatio ?? 1 : 1;
         view.scene = current.scene;
         view.camera = current.camera;
         stage.orbit.onTap = null;
@@ -180,7 +180,7 @@ export async function createStage(canvas, { onError = () => {}, onPresented = ()
     renderer,
     scene: blank.scene,
     camera: blank.camera,
-    maxPixelRatio: quality === 'high' ? 1.5 : 1,
+    get maxPixelRatio() { return sceneRatio(quality, current.lowPixelRatio, autoPhone, canvas.clientWidth, canvas.clientHeight); },
     onUpdate(dt, time) {
       stats?.begin();
       stage.frames++;
@@ -235,8 +235,8 @@ const HOURS = [
   { hour: 0, light: [150, 175, 255], sun: 0.3, top: [10, 16, 40], rim: [38, 52, 92], below: [24, 30, 44], sky: [110, 135, 215], fill: 0.3, haze: [40, 52, 86] },
   { hour: 4.6, light: [150, 175, 255], sun: 0.3, top: [14, 22, 52], rim: [70, 78, 120], below: [30, 36, 50], sky: [120, 140, 215], fill: 0.32, haze: [58, 68, 104] },
   { hour: 5.6, light: [255, 170, 120], sun: 0.9, top: [58, 84, 150], rim: [250, 178, 132], below: [112, 100, 96], sky: [255, 214, 190], fill: 0.4, haze: [238, 196, 170] },
-  { hour: 7.5, light: [255, 226, 186], sun: 1.7, top: [66, 126, 214], rim: [236, 226, 214], below: [126, 142, 118], sky: [226, 234, 250], fill: 0.36, haze: [222, 226, 228] },
-  { hour: 12, light: [255, 244, 222], sun: 2.05, top: [52, 114, 214], rim: [220, 234, 248], below: [128, 148, 120], sky: [214, 232, 255], fill: 0.38, haze: [214, 230, 245] },
+  { hour: 7.5, light: [255, 215, 166], sun: 1.82, top: [66, 126, 214], rim: [236, 226, 214], below: [126, 142, 118], sky: [180, 217, 248], fill: 0.34, haze: [195, 218, 220] },
+  { hour: 12, light: [255, 244, 222], sun: 2.05, top: [52, 114, 214], rim: [220, 234, 248], below: [128, 148, 120], sky: [193, 226, 250], fill: 0.37, haze: [196, 221, 233] },
   { hour: 16, light: [255, 232, 196], sun: 1.9, top: [60, 112, 204], rim: [232, 226, 220], below: [128, 142, 116], sky: [226, 230, 246], fill: 0.36, haze: [222, 226, 232] },
   { hour: 18.2, light: [255, 176, 112], sun: 1.5, top: [70, 84, 150], rim: [250, 186, 130], below: [120, 104, 96], sky: [255, 216, 186], fill: 0.32, haze: [240, 200, 168] },
   { hour: 19.4, light: [200, 170, 200], sun: 0.3, top: [30, 38, 86], rim: [150, 110, 130], below: [50, 48, 60], sky: [170, 160, 220], fill: 0.34, haze: [110, 96, 124] },

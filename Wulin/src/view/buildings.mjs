@@ -9,6 +9,7 @@
 // gain a second roof. Anything that glows (lanterns, a forge's fire) is a
 // second mesh in a material that ignores the light, so it shines after dark.
 import { Mesh3D, Object3D } from '@egret/engine/world3d';
+import { seatRoof } from './seat-roof.mjs';
 import { PLOT } from '../core/seat-layout.mjs';
 import { BALL, BOX, ROD, SPIKE, TAPER, beam, glow, grad, heightSurface, model, shade, toon } from './shapes.mjs';
 
@@ -97,8 +98,11 @@ const LANTERN = glow(0xff7a3a, 1.5),
  * A hipped roof with curved, upturned eaves. `w` by `d` is the footprint of
  * the eaves, `rise` the height of the ridge above them.
  */
-function roof(w, d, rise, tile, y) {
+function roof(w, d, rise, tile, y, quality, main = false) {
   if (ROOF !== 'hip') return plainRoof(w, d, rise, tile, y);
+  if (quality) return seatRoof(w, d, rise, tile, y, {
+    curl: CURL, wood: WOOD, trim: BEAM, material: ROOF_MATERIAL, main, low: quality === 'low',
+  });
   const hw = w / 2,
     hd = d / 2;
   const ridge = Math.max(0, hw - hd) * 0.9;
@@ -215,7 +219,7 @@ function lattice(x, y, z, w, h) {
  * @param spec.rail      a balustrade round the platform
  * @param spec.plaque    the colour of the board over the door, or null
  */
-function hall({ w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false, door = COLUMN, rail = false, plaque = null, lamps = true, upper = false }) {
+function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false, door = COLUMN, rail = false, plaque = null, lamps = true, upper = false }) {
   const node = new Object3D();
   const front = d / 2,
     top = platform + h;
@@ -240,7 +244,7 @@ function hall({ w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false,
       for (let i = 0; i <= count; i++) {
         const x = ax + ((bx - ax) * i) / count,
           z = az + ((bz - az) * i) / count;
-        parts.push([BOX, [x, platform + 0.3, z], [0.13, 0.6, 0.13], STONE], [BALL, [x, platform + 0.66, z], [0.09, 0.1, 0.09], shade(STONE, 1.1)]);
+        parts.push([BOX, [x, platform + 0.3, z], [0.13, 0.6, 0.13], STONE], [quality ? TAPER : BALL, [x, platform + 0.66, z], quality ? [.115,.17,.115] : [0.09, 0.1, 0.09], shade(STONE, 1.1)]);
       }
       parts.push(beam([ax, platform + 0.48, az], [bx, platform + 0.48, bz], 0.045, shade(STONE, 0.94)), beam([ax, platform + 0.2, az], [bx, platform + 0.2, bz], 0.035, shade(STONE, 0.94)));
     };
@@ -252,22 +256,34 @@ function hall({ w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false,
     run(-ex, ez, -1.5, ez);
     run(1.5, ez, ex, ez);
   }
-  const cols = Math.max(2, Math.round(w / 2.2)) + 1;
+  // Odd bay count keeps the stairs and door clear of the central post.
+  const cols = quality ? (main ? 6 : w < 4 ? 2 : 4) : Math.max(2, Math.round(w / 2.2)) + 1;
   for (let i = 0; i < cols; i++) {
     const x = (i / (cols - 1) - 0.5) * w;
     for (const z of [front, -front]) parts.push([ROD, [x, platform + h / 2, z], [0.16, h, 0.16], grad(COLUMN, 0.7, 1.08)], [BOX, [x, platform + 0.07, z], [0.44, 0.14, 0.44], STONE_DARK], [BOX, [x, top - 0.34, z], [0.36, 0.1, 0.36], BEAM]);
+    if (quality) for (const side of [-1,1]) {
+      const z = side * front;
+      // Interlocking transverse and projecting arms beneath the purlin.
+      parts.push(
+        [BOX,[x, top-.26, z+side*.12],[.46,.17,.54],shade(BEAM, .7)],
+        [BOX,[x, top-.13, z+side*.33],[.82,.14,.20],BEAM_2],
+        [BOX,[x, top-.01, z+side*.46],[.22,.17,.86],BEAM],
+        [BOX,[x, top+.12, z+side*.76],[1.02,.11,.22],shade(BEAM,1.4)],
+        [BOX,[x, top-.01, z+side*.9],[.15,.105,.04],GOLD],
+        [ROD,[x, platform+.2, z],[.19,.09,.19],0xb78846]);
+    }
     // A lantern hangs from the beam between the front columns.
     if (lamps && i > 0 && (cols < 5 || i % 2 === 1) && !(Math.abs(x - w / (cols - 1) / 2) < 1.2 && cols % 2 === 0)) {
       const lx = x - w / (cols - 1) / 2;
       if (Math.abs(lx) > 1) {
         parts.push([ROD, [lx, top - 0.5, front + 0.12], [0.012, 0.36, 0.012], 0x2a2420], [ROD, [lx, top - 0.68, front + 0.12], [0.1, 0.03, 0.1], GOLD], [ROD, [lx, top - 1.06, front + 0.12], [0.1, 0.03, 0.1], GOLD], [SPIKE, [lx, top - 1.22, front + 0.12], [0.03, 0.26, 0.03], 0xc0282a, [Math.PI, 0, 0]]);
-        lit.push([BALL, [lx, top - 0.87, front + 0.12], [0.2, 0.19, 0.2], 0xffffff]);
+        lit.push([BALL, [lx, top - 0.87, front + 0.12], quality ? [.214,.268,.214] : [0.2, 0.19, 0.2], 0xffffff]);
       }
     }
   }
   if (!open) {
     const wallZ = front - 0.8;
-    parts.push([BOX, [0, platform + h / 2, -0.25], [w - 0.4, h, d - 1.1], grad(WALL, 0.8, 1.04)], [BOX, [0, platform + 0.3, -0.25], [w - 0.34, 0.6, d - 1.04], shade(STONE, 0.9)]);
+    parts.push([BOX, [0, platform + h / 2, -0.25], [w - 0.4, h, d - 1.1], quality ? grad(WALL, .94, .54) : grad(WALL, 0.8, 1.04)], [BOX, [0, platform + 0.3, -0.25], [w - 0.34, 0.6, d - 1.04], shade(STONE, 0.9)]);
     // Where houses are framed in timber, the frame shows dark against the infill.
     if (ROOF === 'gable' || ROOF === 'steps')
       for (let i = 0; i <= Math.round(w / 1.8); i++) parts.push([BOX, [(i / Math.round(w / 1.8) - 0.5) * (w - 0.5), platform + h / 2, front - 0.54], [0.1, h, 0.06], WOOD]);
@@ -276,13 +292,25 @@ function hall({ w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false,
     parts.push([BOX, [0, platform + dh / 2, wallZ], [1.9, dh + 0.14, 0.1], shade(WOOD, 0.7)]);
     for (const side of [-1, 1]) {
       parts.push([BOX, [side * 0.44, platform + dh / 2, wallZ + 0.04], [0.84, dh, 0.08], door]);
-      for (const sx of [-0.2, 0.2]) for (const k of [0.25, 0.5, 0.75]) parts.push([BALL, [side * 0.44 + sx, platform + dh * k, wallZ + 0.09], 0.035, GOLD]);
+      for (const sx of [-0.2, 0.2]) for (const k of [0.25, 0.5, 0.75]) parts.push([quality ? BOX : BALL, [side * 0.44 + sx, platform + dh * k, wallZ + 0.09], quality ? .064 : 0.035, GOLD]);
       parts.push([ROD, [side * 0.12, platform + dh * 0.5, wallZ + 0.1], [0.05, 0.02, 0.05], GOLD, [Math.PI / 2, 0, 0]]);
     }
     if (plaque !== null) parts.push([BOX, [0, top - 0.52, front + 0.14], [1.7, 0.56, 0.08], GOLD], [BOX, [0, top - 0.52, front + 0.17], [1.5, 0.4, 0.06], plaque]);
+    if (quality) {
+      // A pierced transom on the doors, a gold inlay on the plaque.
+      for (const side of [-1,1]) {
+        const x = side * .44;
+        parts.push([BOX,[x,platform + dh*.77,wallZ+.087],[.68,.28,.02],shade(WOOD,.52)]);
+        for (const offset of [-.2,0,.2]) parts.push(
+          [BOX,[x+offset,platform+dh*.77,wallZ+.106],[.12,.12,.03],0xcfae71,[0,0,Math.PI/4]]);
+      }
+      if (plaque) for (const dx of [-.4,0,.4]) parts.push(
+        [BOX,[dx,top-.52,front+.21],[.21,.21,.03],0xe3b967,[0,0,Math.PI/4]],
+        [BOX,[dx,top-.52,front+.23],[.105,.105,.02],plaque,[0,0,Math.PI/4]]);
+    }
     // Windows either side of the door, and along the sides of a wide hall.
     const span = (w - 2.6) / 2;
-    const count = span > 3.4 ? 2 : span > 1.3 ? 1 : 0;
+    const count = quality && main ? 2 : span > 3.4 ? 2 : span > 1.3 ? 1 : 0;
     for (const side of [-1, 1])
       for (let i = 0; i < count; i++) {
         const made = lattice(side * (1.3 + (span * (i + 0.5)) / count), platform + h * 0.56, wallZ + 0.01, Math.min(1.3, span / count - 0.5), h * 0.36);
@@ -293,15 +321,31 @@ function hall({ w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false,
   // The beam over the columns, and the band of painted brackets that carries the eaves.
   for (const z of [front, -front]) parts.push([BOX, [0, top - 0.14, z], [w + 0.3, 0.28, 0.22], BEAM], [BOX, [0, top - 0.02, z], [w + 0.34, 0.05, 0.26], GOLD]);
   for (const x of [w / 2, -w / 2]) parts.push([BOX, [x, top - 0.14, 0], [0.22, 0.28, d + 0.3], BEAM]);
+  if (quality && ROOF === 'hip') {
+    for (const side of [-1,1]) parts.push(
+      [BOX,[0,top+.2,side*(front+.78)],[w+1.1,.16,.25],shade(WOOD,.75)],
+      [BOX,[side*(w/2+.52),top+.16,0],[.21,.18,d+1.6],shade(WOOD,.64)]);
+  }
   const brackets = Math.round(w / 0.7);
   for (let i = 0; i <= brackets; i++) for (const z of [front + 0.2, -front - 0.2]) parts.push([BOX, [(i / brackets - 0.5) * (w + 0.2), top + 0.12, z], [0.2, 0.24, 0.34], i % 2 ? BEAM : BEAM_2]);
   node.addChild(model(parts));
   if (glass.length) node.addChild(model(glass, WINDOW, false));
   if (lit.length) node.addChild(model(lit, LANTERN, false));
-  node.addChild(roof(w + 2.8, d + 2.8, h * 0.62, tile, top + 0.2));
+  const swept = quality && ROOF === 'hip';
+  const doubleEave = main && swept && storeys === 1;
+  node.addChild(roof(w + 2.8, d + 2.8, h * (doubleEave ? .44 : .62), tile, top + (swept ? .54 : .2), quality, main));
+  if (doubleEave) {
+    const neck = top + 1.26;
+    node.addChild(model([
+      [BOX,[0,neck,0],[w*.73,1.1,d*.62],shade(WOOD,.68)],
+      [BOX,[0,neck+.22,0],[w*.76,.25,d*.66],BEAM],
+      [BOX,[0,neck+.41,0],[w*.79,.09,d*.69],0xc29a51],
+    ]));
+    node.addChild(roof(w+.25,d+.36,h*.56,tile,neck+.82,quality,true));
+  }
   if (storeys > 1) {
-    const above = hall({ w: w * 0.62, d: d * 0.62, h: h * 0.7, tile, platform: 0.2, door, lamps: false, upper: true });
-    above.setPosition(0, top + h * 0.34, 0);
+    const above = hall({ quality, w: w * 0.62, d: d * 0.62, h: h * 0.7, tile, platform: 0.2, door, lamps: false, upper: true });
+    above.setPosition(0, top + h * (swept ? .48 : .34), 0);
     node.addChild(above);
   }
   return node;
@@ -363,8 +407,8 @@ const pitMouth = (z) => [[BOX, [-0.8, 1.0, z], [0.22, 2.0, 0.22], WOOD], [BOX, [
 
 /** How each building kind looks. Level raises a hall or adds a storey. */
 const KINDS = {
-  hall: (level) => hall({ w: 8.4, d: 5.6, h: 3 + level * 0.15, tile: level >= 4 ? TILE_GOLD : TILE_GREEN, storeys: level >= 3 ? 2 : 1, platform: 1.1, rail: true, plaque: 0x1f2a44 }),
-  gate(level) {
+  hall: (level, quality) => hall({ quality, main: true, w: 8.4, d: 5.6, h: 3 + level * 0.15, tile: level >= 4 ? TILE_GOLD : TILE_GREEN, storeys: level >= 3 ? 2 : 1, platform: 1.1, rail: true, plaque: 0x1f2a44 }),
+  gate(level, quality) {
     const node = new Object3D();
     const parts = [
       ...[-2.6, 2.6].flatMap((x) => [[ROD, [x, 2.1, 0], [0.26, 4.2, 0.26], COLUMN], [BOX, [x, 0.25, 0], [0.84, 0.5, 0.84], STONE_DARK], [BOX, [x, 3.5, 0], [0.5, 0.14, 0.5], BEAM]]),
@@ -380,7 +424,7 @@ const KINDS = {
     const steps = [0, 1, 2].map((i) => [BOX, [0, 0.06 + i * 0.0, 1.0 + i * 0.5], [5, 0.12, 0.5], i % 2 ? STONE : shade(STONE, 0.93)]);
     node.addChild(model([...parts, ...steps]));
     node.addChild(model([-2.6, 2.6].map((x) => [BALL, [x, 2.7, 0.5], [0.24, 0.3, 0.24], 0xffffff]), LANTERN, false));
-    node.addChild(roof(8.4, 2.8, 0.95 + level * 0.05, TILE, 4.05));
+    node.addChild(roof(8.4, 2.8, 0.95 + level * 0.05, TILE, quality ? 4.2 : 4.05, quality));
     return node;
   },
   board: () =>
@@ -396,30 +440,30 @@ const KINDS = {
       [BOX, [0.68, 1.15, 0.07], [0.3, 0.42, 0.02], 0xf6f0dc],
       [BOX, [0, 0.06, 0], [2.6, 0.12, 0.8], STONE_DARK],
     ]),
-  dorm: (level) => hall({ w: 6.4, d: 3.8, h: 2.3 + level * 0.25, tile: TILE, platform: 0.4, door: WOOD }),
-  mess(level) {
-    const node = hall({ w: 7, d: 4.4, h: 2.6 + level * 0.2, tile: TILE, platform: 0.4, door: WOOD });
+  dorm: (level, quality) => hall({ quality, w: 6.4, d: 3.8, h: 2.3 + level * 0.25, tile: TILE, platform: 0.4, door: WOOD }),
+  mess(level, quality) {
+    const node = hall({ quality, w: 7, d: 4.4, h: 2.6 + level * 0.2, tile: TILE, platform: 0.4, door: WOOD });
     // A chimney at the back, and stores stacked by the door.
     node.addChild(model([[BOX, [2.6, 2.8 + level * 0.2, -1.6], [0.7, 3.4, 0.7], 0x8f8a7c], [BOX, [2.6, 4.56 + level * 0.2, -1.6], [0.9, 0.16, 0.9], 0x5a5653], ...barrel(-4.1, 2.4), ...barrel(-4.7, 2.0, 0.9), ...sack(4.2, 2.6), ...sack(4.6, 2.2), ...sack(4.4, 2.44).map((part) => [part[0], [part[1][0], part[1][1] + 0.3, part[1][2]], part[2], part[3]])]));
     node.smoke = [2.6, 4.8 + level * 0.2, -1.6];
     return node;
   },
-  store(level) {
-    const node = hall({ w: 5.6, d: 4.6, h: 2.8 + level * 0.2, tile: TILE, platform: 0.6, door: 0x4a3a2a });
+  store(level, quality) {
+    const node = hall({ quality, w: 5.6, d: 4.6, h: 2.8 + level * 0.2, tile: TILE, platform: 0.6, door: 0x4a3a2a });
     node.addChild(model([...crate(-3.9, 2.6), ...crate(-3.9, 2.6, 0.8, 0.5).map((part) => [part[0], [part[1][0], part[1][1] + 0.6, part[1][2]], part[2], part[3], part[4]]), ...crate(-4.6, 1.9, 0.9, 0.3), ...barrel(3.8, 2.7), ...barrel(4.4, 2.5), ...barrel(4.1, 2.1, 0.85)]));
     return node;
   },
-  library: (level) => hall({ w: 5.4, d: 5.4, h: 2.7, tile: TILE_GREEN, storeys: 2, platform: 0.8 + level * 0.05, rail: true, plaque: 0x24402f }),
-  clinic(level) {
-    const node = hall({ w: 5.6, d: 4, h: 2.5, tile: TILE_GREEN, platform: 0.4, door: 0x3d7a4a, plaque: 0x24402f });
+  library: (level, quality) => hall({ quality, w: 5.4, d: 5.4, h: 2.7, tile: TILE_GREEN, storeys: 2, platform: 0.8 + level * 0.05, rail: true, plaque: 0x24402f }),
+  clinic(level, quality) {
+    const node = hall({ quality, w: 5.6, d: 4, h: 2.5, tile: TILE_GREEN, platform: 0.4, door: 0x3d7a4a, plaque: 0x24402f });
     // Herbs drying on racks in front.
     node.addChild(model([-1, 1].flatMap((s) => [[ROD, [s * 3.6, 0.5, 2.8], [0.04, 1.0, 0.04], WOOD], [ROD, [s * 3.6, 0.5, 3.8], [0.04, 1.0, 0.04], WOOD], [BOX, [s * 3.6, 0.95, 3.3], [0.9, 0.05, 1.3], 0xb39a62], ...[-0.3, 0, 0.3].map((dz, i) => [BALL, [s * 3.6, 1.02, 3.3 + dz], [0.3, 0.06, 0.14], [0x6f9a4a, 0xb9a23a, 0x8a5a3a][(i + level) % 3]])])));
     return node;
   },
-  council: () => hall({ w: 7.2, d: 4.8, h: 3, tile: TILE, platform: 0.8, rail: true, plaque: 0x3a1f1f }),
-  cell: () => hall({ w: 3, d: 3, h: 2.2, tile: TILE, platform: 0.3, door: WOOD, lamps: false }),
-  forge(level) {
-    const node = hall({ w: 5.4, d: 4.2, h: 2.6, tile: TILE, platform: 0.3, open: true, lamps: false });
+  council: (_, quality) => hall({ quality, w: 7.2, d: 4.8, h: 3, tile: TILE, platform: 0.8, rail: true, plaque: 0x3a1f1f }),
+  cell: (_, quality) => hall({ quality, w: 3, d: 3, h: 2.2, tile: TILE, platform: 0.3, door: WOOD, lamps: false }),
+  forge(level, quality) {
+    const node = hall({ quality, w: 5.4, d: 4.2, h: 2.6, tile: TILE, platform: 0.3, open: true, lamps: false });
     node.addChild(
       model([
         [BOX, [0, 0.8, -0.6], [1.6, 1.0, 1.2], 0x4a4744],
@@ -439,8 +483,8 @@ const KINDS = {
     node.smoke = [2.3, 4.7 + level * 0.1, -1.6];
     return node;
   },
-  loom(level) {
-    const node = hall({ w: 5.4, d: 4.2, h: 2.5 + level * 0.05, tile: TILE, platform: 0.3, open: true, lamps: false });
+  loom(level, quality) {
+    const node = hall({ quality, w: 5.4, d: 4.2, h: 2.5 + level * 0.05, tile: TILE, platform: 0.3, open: true, lamps: false });
     node.addChild(
       model([
         // A loom with its warp, and dyed cloth hung out on lines.
@@ -457,8 +501,8 @@ const KINDS = {
     );
     return node;
   },
-  still(level) {
-    const node = hall({ w: 4.6, d: 4.6, h: 2.6 + level * 0.05, tile: TILE_GREEN, platform: 0.5, open: true, lamps: false });
+  still(level, quality) {
+    const node = hall({ quality, w: 4.6, d: 4.6, h: 2.6 + level * 0.05, tile: TILE_GREEN, platform: 0.5, open: true, lamps: false });
     node.addChild(model([[BALL, [0, 1.2, 0], [0.75, 0.8, 0.75], 0x8a6a3a], [ROD, [0, 1.2, 0], [0.77, 0.08, 0.77], GOLD], [ROD, [0, 0.65, 0], [0.5, 0.35, 0.5], 0x4a4744], [SPIKE, [0, 2.15, 0], [0.5, 0.5, 0.5], 0x8a6a3a], [BALL, [0, 2.44, 0], 0.09, GOLD], ...[0, 2.1, 4.2].map((a) => [ROD, [Math.sin(a) * 0.6, 0.45, Math.cos(a) * 0.6], [0.07, 0.4, 0.07], 0x8a6a3a]), ...[-1.5, -1.1, 1.1, 1.5].map((x, i) => [ROD, [x, 0.72, -1.6], [0.14, 0.34, 0.14], [0x7a9a8a, 0xa9a69c, 0x9a7a5a, 0x7a9a8a][i]])]));
     node.addChild(model([[ROD, [0, 0.52, 0], [0.4, 0.06, 0.4], 0xffffff]], FIRE, false));
     node.smoke = [0, 3.4, 0];
@@ -501,7 +545,7 @@ const KINDS = {
       [BOX, [4.1, 1.2, 3.9], [0.5, 0.6, 0.1], 0x7a5a8a],
       ...barrel(-4.1, 3.9, 1.1),
     ]),
-  tower(level) {
+  tower(level, quality) {
     const node = new Object3D();
     const h = 5 + level;
     node.addChild(
@@ -517,7 +561,7 @@ const KINDS = {
         [ROD, [1.3, h + 3.4, 1.3], [0.035, 2.4, 0.035], WOOD],
       ]),
     );
-    node.addChild(roof(4.6, 4.6, 1.3, TILE, h + 1.7));
+    node.addChild(roof(4.6, 4.6, 1.3, TILE, h + 1.7, quality));
     return node;
   },
 };
@@ -527,9 +571,9 @@ const KINDS = {
  * `style` is the sect whose manner it is built in (see STYLES); without one it is built plainly.
  * A building with a fire burning in it carries `smoke`: where its smoke rises from, as [x, y, z].
  */
-export function createBuilding(kind, level = 1, style = null) {
+export function createBuilding(kind, level = 1, style = null, seatQuality = null) {
   dress(style);
-  return (KINDS[kind] ?? KINDS.dorm)(level);
+  return (KINDS[kind] ?? KINDS.dorm)(level, seatQuality);
 }
 
 /** A realm owns its static building templates. Copies keep separate scene nodes

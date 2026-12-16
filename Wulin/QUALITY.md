@@ -5,7 +5,31 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Wulin`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
-## 测量环境 · Where it was measured
+## 山门和行帖改版 · Seat and courier release
+
+基线为 `cc1ae236`。后续展示站改动到 `d63e241a` 未改动 Wulin。浏览器从默认入口加载，未改动引擎副本。下方旧记录按原环境保留。
+
+- Mac mini M4 Pro，macOS 27.2.1，Node 26.7.0。160 项游戏单测通过。浏览器验收覆盖标题、传承、山门、招贤、弟子、指派、江湖、战阵指令、纪事、设置与存读档。更新的标题和传承图已人工查看。独立验证键盘、V 键观景、资源失败重试、导入导出、自定义门派和修改器。行帖覆盖两条候选路线、三驿决策、旧档、畸形档、中途读取、跨季、重复输入、封顶与 12 派集齐 20 印。
+- Edge 159.0.4402.55，Metal，390 × 844 模拟触屏，减少动态效果，种子 7。本机静态服务器，下载 10 Mbps、上传 5 Mbps、延迟 40 ms、CPU 降速 4 倍。每次新建上下文，按旧、新、新、旧、旧、新运行。标题可用取首次观察到 `egretGame.ready` 的动画帧。三次中位数为 4933.6 → 2553.2 ms。再等 420 ms 读取资源计时，313 → 29 项，响应体合计 3,942,469 → 1,981,965 字节。数字只覆盖首屏。另跑 `node tools/quality.mjs Wulin --no-write`，启动 2.5 秒，横竖屏尺寸、存档故障、离开恢复、失败重试通过。
+
+### iPhone Safari · Physical device
+
+iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2，横屏视口 932 × 320，自动画质，种子 7，局域网同一路线。每个状态采样约四秒。下表为 3D 场景计数器每秒增量和浏览器帧回调间隔 p95。两项独立计算，不能作为屏幕实际呈现帧率或长时间温控表现。
+
+| 场景 · Scene | 旧版 932 × 320 | 新版 1398 × 480 | 旧 → 新 p95 (ms) |
+| --- | ---: | ---: | ---: |
+| 山门经营 · Seat | 20.32 | 50.92 | 52 → 23 |
+| 收起面板观景 · Scenic | — | 59.99 | — → 17 |
+| 弟子页背后的 3D · Behind roster | 24.14 | 0 | 44 → 18 |
+| 江湖沙盘 · Realm | 50.69 | 44.23 | 35 → 27 |
+
+单独在旧渲染密度开关镜头缓移并恢复，山门依次为 20.40、54.20、19.95 次更新/秒。经营时停住镜头，观景时收起指令和建筑名，名册遮挡时停止后台 3D。保留 1 倍密度的两轮中间版本测得山门 55.61–55.86、沙盘 52.95–52.96。小屏自动档最终采用 1.5 倍边长，改善檐口和石阶清晰度，代价是沙盘更新频率有下降。手动低档仍可选 1 倍。
+
+真机从新局到少林山门，进入和退出观景，查看弟子与江湖，走完恒山、顺天府、长白山，确认入账银 60、粮 6、威望 2、铁矿和木材各 2。一次 SafariDriver 未建立会话，一次观景触控等待超时，保留失败样本并另开会话重测。另一次完整跑通包含额外六轮观景往返，未再超时。该轮山门 43.47、观景 59.99、名册后台 0、沙盘 43.84 次更新/秒，保留轮间波动。验证只关闭本次自动化页面，恢复原方向。未覆盖完整长期战役、持续热负载、实机 WebGPU 或原生打包。
+
+The table reports scene updates per second and p95 browser callback intervals in separate four-second windows. The roster stops hidden 3D work. Automatic density increases pixel count 2.25× on this phone at some cost to realm throughput. The desktop cold-start comparison covers the title only. Three cold runs per version on Edge used a fresh context, 10/5 Mbps, 40 ms latency and 4× CPU throttling. Browser and device tests included a complete three-stop delivery. A session startup failure and one scenic-view timeout were followed by a successful repeat. No sustained thermal, full campaign, device WebGPU or native package claim is made.
+
+## 既往测量环境 · Previous measurements
 
 - 日期 · Date: 2026-11-28
 - 浏览器 · Browser: 无头 Chromium 157.0.8103.6，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU

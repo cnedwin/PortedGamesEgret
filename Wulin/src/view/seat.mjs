@@ -5,11 +5,13 @@
 // the world has moved on; it rebuilds the buildings only if they changed and
 // keeps the figures in step with who lives here and what they are doing.
 import { InstancedMesh3D, Mesh3D, Object3D, Raycaster3D, Scene3D, createPerspectiveCamera3D, createStandardMaterial3D, createUnlitMaterial3D, quatFromEuler } from '@egret/engine/world3d';
-import { GATE_AT, HALL_AT, PLOT, SEAT_PLOTS, YARD, seatLayout } from '../core/seat-layout.mjs';
+import { HALL_AT, PLOT, SEAT_PLOTS, YARD, seatLayout } from '../core/seat-layout.mjs';
 import { ART_BY_ID, CLASSES } from '../data/arts.mjs';
 import { PLACE_BY_ID } from '../data/places.mjs';
 import { SECT_BY_ID } from '../data/sects.mjs';
-import { TREE_KINDS, createBuilding, treeParts } from './buildings.mjs';
+import { batchSeatBuilding, plantVisibility } from './seat-batches.mjs';
+import { gardenLots, lanternLight, mountainForest, pave, pondWater, shadows, smokePlumes } from './seat-garden.mjs';
+import { createBuilding, treeParts } from './buildings.mjs';
 import { STRIKE_OF, createFigure } from './figure.mjs';
 import { floraGeometry, hasFlora, whenFlora } from './flora.mjs';
 import { BALL, BOX, FOLIAGE, ROD, SPIKE, TAPER, TOON, grad, beam, build, glow, heightSurface, hexOf, mix, model, scatter, shade } from './shapes.mjs';
@@ -32,36 +34,29 @@ const PLOT_INK = createUnlitMaterial3D({ color: 0xffffff, vertexColors: true });
 /** Hills round the yard, by how mountainous the place is. */
 function ground(spec, random) {
   const steep = spec.resources.stone + spec.resources.iron >= 3 ? 1.5 : 1;
-  const bumps = Array.from({ length: 9 }, () => [random() * 6.28, 20 + random() * 30, 0.5 + random()]);
+  const phase = random() * 6.28;
   const height = (x, z) => {
     const far = Math.max(Math.abs(x), Math.abs(z)) - YARD;
     if (far <= 0) return 0;
-    const angle = Math.atan2(z, x);
-    let lift = 0;
-    for (const [at, , tall] of bumps) lift += tall * Math.max(0, Math.cos(angle - at)) ** 6;
-    // The front, where the gate is, stays low so the road can leave.
-    const front = z > 0 ? Math.max(0.15, 1 - Math.exp(-((x / 26) ** 2))) : 1;
-    return Math.min(60, far * far * 0.012 * (0.6 + lift) * steep * front);
+    const a = Math.atan2(z,x);
+    const front = z > 0 ? 1 - Math.exp(-((x/18)**2)) : 1;
+    const folds = Math.sin(7*a + phase + far*.024) + Math.cos(11*a-.21*far)*.38 + .28*Math.sin(x*.36+z*.27);
+    const range = .43 + .34*Math.sin(a*4+phase)**2 + .27*folds;
+    return Math.max(0,range)*front*steep * Math.min(1,far*.033)**2 * (13+Math.min(far,85)*.28);
   };
-  // Pine ink grades into slate along the mountains, with warm clay confined to the court.
-  const grass = spec.resources.herb >= 2 ? 0x344d42 : 0x495d49;
-  const colour = (x, z, y) => {
-    if (y > 26) return mix(0x65747a, 0xdce3e5, Math.min(1, (y - 26) / 16));
-    if (y > 0.2) return mix(grass, 0x69756e, Math.min(1, y / 26));
-    const inside = Math.abs(x) < YARD - 6 && Math.abs(z) < YARD - 6;
-    // The avenue from the gate to the hall is paved in slabs with a darker kerb, and widens into a court before the hall.
-    const half = z < HALL_AT.z + 15 && z > HALL_AT.z + 5 ? 9 : 2.8;
-    if (Math.abs(x) < half && z > HALL_AT.z && z < 62) return Math.abs(x) > half - 0.35 ? 0x596868 : (Math.round(x / 1.4) + Math.round(z / 1.4)) % 2 ? 0x8b938b : 0x79827c;
-    if (inside) {
-      // Lanes of beaten earth run between the rows of buildings; the rest is rough grass, worn thin where people walk.
-      const lane = [-11.5, -0.5, 10.5].some((row) => Math.abs(z - row) < 1.1);
-      if (lane) return (Math.round(x * 1.3) + Math.round(z * 1.3)) % 3 ? 0x827560 : 0x786d59;
-      const patch = Math.sin(x * 0.9) * Math.cos(z * 0.8) + Math.sin(x * 0.31 + z * 0.27);
-      return patch > 0.5 ? mix(grass, 0x786d59, 0.35) : patch > -0.4 ? 0x7d705e : 0x716759;
+  const grass = spec.resources.herb >= 2 ? 0x314d3e : 0x445d46;
+  const colour = (x,z,y) => {
+    const patch = Math.sin(x*.26)*Math.cos(z*.32) + .63*Math.sin(x*.48+z*.08);
+    if (Math.abs(x)<36 && Math.abs(z)<36) {
+      const worn = Math.max(.04,Math.min(.9,.42 + patch*.26));
+      const wall = Math.max(Math.abs(x),Math.abs(z)) > 32;
+      return shade(mix(0x48653c,0x8d805b,worn),wall ? .72 : .93);
     }
-    return shade(grass, 0.92 + 0.16 * Math.abs(Math.sin(x * 0.7) * Math.cos(z * 0.6)));
+    if (Math.abs(x) < 2.95 && z>35) return 0x8c8266;
+    const stone = mix(0x355355,0xa6b6ae,Math.min(1,y/44));
+    return shade(mix(grass,stone,Math.min(1,y/9)),.93+patch*.09);
   };
-  const mesh = new Mesh3D(heightSurface(360, 360, 144, 144, height, colour), TOON);
+  const mesh = new Mesh3D(heightSurface(276, 276, 128, 128, height, colour), TOON);
   mesh.receiveShadow = true;
   return { mesh, height };
 }
@@ -140,8 +135,6 @@ export function boatParts(x, y, z, size = 1, turn = 0) {
     beam(at(-1.2, 0.5, 0.3), at(-2.3, 0.05, 0.6), 0.025 * size, 0x8a6a48),
   ];
 }
-const WATER = createStandardMaterial3D({ color: 0x3b6d73, roughness: 0.25, metallic: 0, opacity: 0.86, alphaMode: 'blend' });
-const SMOKE = createStandardMaterial3D({ color: 0xc4d2ca, roughness: 1, metallic: 0, opacity: 0.26, alphaMode: 'blend' });
 const CLOUD = createStandardMaterial3D({ color: 0xffffff, roughness: 1, metallic: 0, opacity: 0.8, alphaMode: 'blend' });
 /** Where the pond lies, in the front corner west of the gate. */
 const POND = { x: -22, z: 29, rx: 7.5, rz: 3.6 };
@@ -152,7 +145,7 @@ const POND = { x: -22, z: 29, rx: 7.5, rz: 3.6 };
  * with a stone table, beds of flowers, and the trees, shrubs and rocks inside and outside the wall.
  * @returns `{ node, lamps, banners, censer }`: the model, and the things in it that move or smoke
  */
-function surroundings(height, random, sectColor, sectId = null) {
+function surroundings(height, random, sectColor, sectId = null, low = false) {
   const node = new Object3D();
   const parts = [],
     greens = [],
@@ -163,14 +156,15 @@ function surroundings(height, random, sectColor, sectId = null) {
   wall(-edge, 0, 0.7, edge * 2);
   wall(edge, 0, 0.7, edge * 2);
   for (const sx of [-1, 1]) wall(sx * (edge / 2 + 3.6), edge, edge - 7.2, 0.7);
-  // The avenue and the court before the hall are laid in stone, with a kerb; lanes of beaten earth run between the rows.
-  parts.push([BOX, [0, 0.03, 9.5], [5.6, 0.06, 53], 0x7a8582], [BOX, [0, 0.036, 9.5], [4.9, 0.06, 53], 0x929a90], [BOX, [0, 0.03, HALL_AT.z + 10.5], [19, 0.06, 8], 0x7a8582], [BOX, [0, 0.036, HALL_AT.z + 10.5], [18.3, 0.06, 7.3], 0x929a90]);
-  for (let z = -16; z < 36; z += 2.6) parts.push([BOX, [0, 0.07, z], [4.9, 0.012, 0.06], 0x79827c]);
-  for (const row of [-11.5, -0.5, 10.5]) for (const sx of [-1, 1]) parts.push([BOX, [sx * 18.4, 0.02, row], [31, 0.04, 2.2], 0x857861]);
+  pave(parts);
+  const shadowsAt = [[0,HALL_AT.z-1,14.5,10,.03,1],[0,HALL_AT.z+11.5,1.8,1.6,.101,.85]];
+  for (const sign of [-1,1]) {
+    shadowsAt.push([sign*edge,0,2.7,46,.015,.95],[0,sign*edge,46,2.7,.015,.95]);
+  }
   // A turret at each corner of the wall.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([BOX, [sx * edge, 1.9, sz * edge], [2.4, 3.8, 2.4], 0xbdb8a6], [BOX, [sx * edge, 3.9, sz * edge], [3.0, 0.24, 3.0], 0x364953], [SPIKE, [sx * edge, 4.7, sz * edge], [2.0, 1.5, 2.0], 0x364953, [0, Math.PI / 4, 0]], [BALL, [sx * edge, 5.5, sz * edge], 0.16, 0xc59e5b]);
   // The terrace the hall stands on, with broad steps down to the court.
-  parts.push([BOX, [0, 0.3, HALL_AT.z - 1], [22, 0.6, 15], 0xa9ad9f], [BOX, [0, 0.58, HALL_AT.z - 1], [22.4, 0.08, 15.4], 0xb9bcb1]);
+  parts.push([BOX, [0, 0.3, HALL_AT.z - 1], [22, 0.6, 15], 0xa9ad9f], [BOX, [0, 0.58, HALL_AT.z - 1], [22.4, 0.08, 15.4], 0x848779]);
   for (let i = 0; i < 3; i++) parts.push([BOX, [0, 0.5 - i * 0.2, HALL_AT.z + 6.8 + i * 0.45], [9, 0.2, 0.5], i % 2 ? 0xa2a89d : 0xa9ad9f]);
   for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) parts.push([BOX, [sx * (5 + i * 1.2), 0.9, HALL_AT.z + 6.4], [0.14, 0.7, 0.14], 0xa9ad9f], [BALL, [sx * (5 + i * 1.2), 1.3, HALL_AT.z + 6.4], 0.1, 0xb9bcb1]);
   for (const sx of [-1, 1]) parts.push(beam([sx * 5, 1.1, HALL_AT.z + 6.4], [sx * 11, 1.1, HALL_AT.z + 6.4], 0.05, 0xa2a89d));
@@ -185,6 +179,7 @@ function surroundings(height, random, sectColor, sectId = null) {
       parts.push([BOX, [x, 0.12, z], [0.6, 0.24, 0.6], 0x8f8a7c], [ROD, [x, 0.7, z], [0.13, 0.95, 0.13], 0xa9a69c], [BOX, [x, 1.22, z], [0.5, 0.1, 0.5], 0xa9a69c], [SPIKE, [x, 1.92, z], [0.5, 0.36, 0.5], 0x5c5a60, [0, Math.PI / 4, 0]], ...[-1, 1].flatMap((a) => [-1, 1].map((b) => [BOX, [x + a * 0.17, 1.5, z + b * 0.17], [0.05, 0.46, 0.05], 0x8f8a7c])));
       lit.push([BOX, [x, 1.5, z], [0.3, 0.4, 0.3], 0xffffff]);
       lamps.push([x, 1.5, z]);
+      shadowsAt.push([x,z,.97,.86]);
     }
   // Beds of flowers between the lanterns.
   for (const z of [0, 8, 16, 24])
@@ -196,17 +191,21 @@ function surroundings(height, random, sectColor, sectId = null) {
   for (const part of landmark(sectId, LANDMARK_AT.x, LANDMARK_AT.z, random)) (part.lit ? lit : parts).push(part.lit ?? part);
   for (const part of furnishings(-24, HALL_AT.z - 5)) parts.push(part);
   // The pond: a rim of rocks, lily pads, reeds, and a bridge arched over its narrow end.
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * 6.283,
-      big = 0.5 + random() * 0.6;
-    parts.push([BALL, [POND.x + Math.cos(a) * (POND.rx + 0.3), 0.14, POND.z + Math.sin(a) * (POND.rz + 0.3)], [big, 0.3 + random() * 0.4, big * 0.8], shade(0x9a978d, 0.85 + random() * 0.3)]);
+  for (let i = 0; i < 29; i++) {
+    const a = (i / 29) * 6.283,
+      big = .4 + random() * .84;
+    const x=POND.x + Math.cos(a)*(POND.rx+.2), z=POND.z+Math.sin(a)*(POND.rz+.2);
+    if(Math.abs(x-(POND.x+3.4))<.95) continue;
+    const stone=floraGeometry('stone_'+(i%3+1),'moss') ?? BALL;
+    parts.push([stone,[x,-.11,z],[big*.85,big*.87,big*.69],grad(shade(0x7d887b,.76+random()*.37)),[.13,i,.19]]);
+    shadowsAt.push([x,z,big*1.55,big*1.45]);
   }
   for (let i = 0; i < 9; i++) {
     const a = random() * 6.283,
       r = Math.sqrt(random()) * 0.8;
     const x = POND.x + Math.cos(a) * POND.rx * r,
       z = POND.z + Math.sin(a) * POND.rz * r;
-    parts.push([ROD, [x, 0.075, z], [0.34, 0.02, 0.34], i % 3 ? 0x506f5b : 0x698270]);
+    parts.push([ROD, [x, 0.092, z], [0.34, 0.02, 0.34], i % 3 ? 0x506f5b : 0x698270]);
     if (i % 3 === 0) parts.push([BALL, [x + 0.1, 0.16, z], [0.13, 0.1, 0.13], 0xf2a8c0], [SPIKE, [x + 0.1, 0.22, z], [0.07, 0.12, 0.07], 0xf7d0d8]);
   }
   for (let i = 0; i < 14; i++) {
@@ -215,13 +214,11 @@ function surroundings(height, random, sectColor, sectId = null) {
   }
   for (let i = -4; i <= 4; i++) {
     const lift = 0.95 - (i * i) / 16 * 0.75;
-    parts.push([BOX, [POND.x + 3.4, lift, POND.z + i * 0.9], [1.5, 0.12, 0.95], 0xa68255, [(i / 4) * 0.36, 0, 0]]);
-    if (i % 2 === 0) for (const sx of [-1, 1]) parts.push([ROD, [POND.x + 3.4 + sx * 0.72, lift + 0.35, POND.z + i * 0.9], [0.05, 0.7, 0.05], 0x9c2f24]);
+    parts.push([BOX, [POND.x + 3.4, lift, POND.z + i * 0.9], [1.5, 0.12, 0.95], 0x825437, [(i / 4) * 0.36, 0, 0]]);
+    if (i % 2 === 0) for (const sx of [-1, 1]) parts.push([ROD, [POND.x + 3.4 + sx * 0.72, lift + 0.35, POND.z + i * 0.9], [0.077, 0.76, 0.077], 0x9c2f24]);
   }
-  for (const sx of [-1, 1]) for (let i = -4; i < 4; i++) parts.push(beam([POND.x + 3.4 + sx * 0.72, 1.55 - (i * i) / 16 * 0.75, POND.z + i * 0.9], [POND.x + 3.4 + sx * 0.72, 1.55 - ((i + 1) * (i + 1)) / 16 * 0.75, POND.z + (i + 1) * 0.9], 0.035, 0x9c2f24));
-  const pond = new Mesh3D(build([[ROD, [POND.x, 0.06, POND.z], [POND.rx, 0.02, POND.rz], 0xffffff]]), WATER);
-  pond.receiveShadow = true;
-  node.addChild(pond);
+  for (const sx of [-1, 1]) for (let i = -4; i < 4; i++) parts.push(beam([POND.x + 3.4 + sx * 0.72, 1.55 - (i * i) / 16 * 0.75, POND.z + i * 0.9], [POND.x + 3.4 + sx * 0.72, 1.55 - ((i + 1) * (i + 1)) / 16 * 0.75, POND.z + (i + 1) * 0.9], 0.074, 0x9c2f24));
+  const ripples = pondWater(node,POND);
   // East of the gate: a bamboo grove with a stone table and stools, and a rockery.
   for (let i = 0; i < 9; i++) for (const part of treeParts(15 + random() * 15, 26 + random() * 7, 0.9 + random() * 0.5, 'bamboo')) greens.push(part);
   parts.push([ROD, [20, 0.4, 25.5], [0.9, 0.12, 0.9], 0xa9a69c], [ROD, [20, 0.2, 25.5], [0.3, 0.4, 0.3], 0x8f8a7c], ...[0, 1.57, 3.14, 4.71].map((a) => [ROD, [20 + Math.cos(a) * 1.4, 0.2, 25.5 + Math.sin(a) * 1.4], [0.26, 0.4, 0.26], 0x9a978d]));
@@ -238,7 +235,8 @@ function surroundings(height, random, sectColor, sectId = null) {
   const pick = (stem, count) => `${stem}_${1 + Math.floor(random() * count)}`;
   // Trees inside the wall, along it and in the corners; blossom and maple nearest the hall.
   const plant = (x, z, size, kind) => {
-    const modelled = { pine: () => set(pick('pine_tree', 3), 'pine', x, z, size * 5.4, 0.1), round: () => set(pick('common_tree', 3), 'plain', x, z, size * 4.6, 0.1), maple: () => set(pick('common_tree', 3), random() < 0.3 ? 'ginkgo' : 'maple', x, z, size * 4.4, 0.1), blossom: () => set('common_tree_2', 'blossom', x, z, size * 3.3, 0.1) }[kind];
+    shadowsAt.push([x,z,size*2.3,size*2.1,.018,.94]);
+    const modelled = { pine: () => set(pick('pine_tree', 3), 'pine', x, z, size * 5.4, 0.1), round: () => set(pick('common_tree', 3), 'plain', x, z, size * 4.6, 0.1), maple: () => set(pick('common_tree', 3), random() < 0.3 ? 'ginkgo' : 'maple', x, z, size * 4.4, 0.1), blossom: () => set('common_tree_2', 'blossom', x, z, size * 5.02, 0.1) }[kind];
     if (modelled?.()) return;
     const y = height(x, z);
     for (const part of treeParts(x, z, size, kind)) greens.push([part[0], [part[1][0], part[1][1] + y, part[1][2]], part[2], part[3], part[4]]);
@@ -246,7 +244,7 @@ function surroundings(height, random, sectColor, sectId = null) {
   /** Whether a spot in the yard is open ground: not paved, not built on, not water. */
   const open = (x, z) => Math.abs(x) > 3.6 && !(Math.abs(x) < 12 && z < HALL_AT.z + 15) && ![-11.5, -0.5, 10.5].some((row) => Math.abs(z - row) < 1.4) && !SEAT_PLOTS.some((plot) => Math.abs(x - plot.x) < 5.4 && Math.abs(z - plot.z) < 5.4) && ((x - POND.x) / (POND.rx + 1)) ** 2 + ((z - POND.z) / (POND.rz + 1)) ** 2 > 1;
   // Grass in tufts, wild flowers and leafy plants wherever the yard is left alone, and thicker outside the wall.
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < (low ? 300 : 500); i++) {
     const x = (random() - 0.5) * 2 * (edge - 1),
       z = (random() - 0.5) * 2 * (edge - 1);
     if (!open(x, z)) continue;
@@ -255,23 +253,24 @@ function surroundings(height, random, sectColor, sectId = null) {
     else if (roll < 0.86) set(pick('flower', 3), ['plain', 'white', 'pink'][Math.floor(random() * 3)], x, z, 0.4 + random() * 0.25);
     else set(pick('plant', 3), 'plain', x, z, 0.45 + random() * 0.4);
   }
-  for (let i = 0; i < 380; i++) {
-    const angle = random() * 6.283,
-      radius = YARD + 1 + random() * 46,
-      x = Math.cos(angle) * radius,
-      z = Math.sin(angle) * radius;
-    if ((Math.abs(x) < 4 && z > 0) || height(x, z) > 14) continue;
-    const roll = random();
-    if (roll < 0.7) set(pick('grass', 4), 'plain', x, z, 0.5 + random() * 0.6);
-    else if (roll < 0.9) set(pick('flower', 3), ['plain', 'white', 'pink'][Math.floor(random() * 3)], x, z, 0.5 + random() * 0.3);
-    else set(random() < 0.5 ? 'tree_stump_1' : pick('plant', 3), 'plain', x, z, 0.5 + random() * 0.4);
+  for (const s of [-1,1]) {
+    for (const z of [-27,-23,-20]) {
+      set('bush_2','moss',s*11.2,z,1+random(),.08);
+      set('stone_3','moss',s*(11.6+random()),z-.4,.9+random(),.22);
+    }
+    for (const z of [0,8,16,24]) for (let j=-2;j<=2;j++) {
+      set('bush_4','plain',s*4.3,z+j*.53,.55+random()*.18,.05);
+    }
+  }
+  for(const [x,z] of [[-29,27],[-27,25.5],[-18,24.7],[-16,26],[-14,31],[-24,32.7]]) {
+    for(let j=0;j<4;j++) set('bush_2','moss',x+random()*1.7,z+random(),.82+random()*.77,.13);
   }
   for (const sx of [-1, 1]) {
     plant(sx * 13.5, HALL_AT.z + 4.5, 1.25, 'blossom');
     plant(sx * 15.5, HALL_AT.z - 6, 1.5, 'maple');
-    for (const z of [-30, -12, 0, 12]) plant(sx * (edge - 2.4), z + random() * 3, 1.2 + random() * 0.5, ['pine', 'round', 'willow', 'pine'][Math.floor(random() * 4)]);
+    for (const z of [-30, -12, 0, 12]) plant(sx * (edge - 2.4), z + random() * 3, 1.2 + random() * 0.5, ['pine', 'round', 'round', 'pine'][Math.floor(random() * 4)]);
   }
-  plant(POND.x - 6.5, POND.z + 2.4, 1.5, 'willow');
+  plant(POND.x - 6.5, POND.z + 2.4, 1.5, 'round');
   plant(POND.x - 1, POND.z - 4.4, 1.1, 'blossom');
   // Shrubs against the walls and tufts of grass in the yard's quiet corners.
   for (let i = 0; i < 60; i++) {
@@ -281,36 +280,8 @@ function surroundings(height, random, sectColor, sectId = null) {
     if (set(pick('bush', 5), 'plain', x, z, 0.8 + random() * 0.7, 0.05)) continue;
     greens.push([BALL, [x, 0.35, z], [0.6 + random() * 0.5, 0.45 + random() * 0.3, 0.6 + random() * 0.5], grad(shade(0x416450, 0.8 + random() * 0.4), 0.6, 1.15)]);
   }
-  // Outside: forest on the slopes, thicker lower down, with rocks and scrub among it.
-  for (let i = 0; i < 230; i++) {
-    const angle = random() * 6.283,
-      radius = YARD + 3 + random() * 90,
-      x = Math.cos(angle) * radius,
-      z = Math.sin(angle) * radius,
-      y = height(x, z);
-    if (y > 32 || (Math.abs(x) < 7 && z > 0)) continue;
-    const kind = y > 16 ? 'pine' : TREE_KINDS[Math.floor(random() * random() * TREE_KINDS.length)];
-    plant(x, z, 1.4 + random() * 1.8, kind === 'bamboo' && y > 4 ? 'pine' : kind);
-  }
-  for (let i = 0; i < 170; i++) {
-    const angle = random() * 6.283,
-      radius = YARD + 1 + random() * 70,
-      x = Math.cos(angle) * radius,
-      z = Math.sin(angle) * radius,
-      y = height(x, z);
-    if (Math.abs(x) < 5 && z > 0) continue;
-    if (i % 3 === 0 ? set(pick('stone', 5), random() < 0.4 ? 'moss' : 'plain', x, z, 0.7 + random() * 1.9, 0.15) : set(i % 11 === 0 ? 'dead_tree_1' : pick('bush', 5), 'plain', x, z, i % 11 === 0 ? 3 + random() * 2 : 0.9 + random() * 1.1, 0.05)) continue;
-    if (i % 3 === 0) parts.push([BALL, [x, y + 0.3, z], [0.8 + random() * 1.6, 0.6 + random() * 1.2, 0.8 + random() * 1.4], shade(0x65747a, 0.8 + random() * 0.4)]);
-    else greens.push([BALL, [x, y + 0.4, z], [0.9 + random(), 0.6 + random() * 0.5, 0.9 + random()], grad(shade(0x365b4c, 0.75 + random() * 0.5), 0.6, 1.15)]);
-  }
-  // Far ranges ring the valley, each paler than the one before it as the haze takes them.
-  for (const [radius, tall, tone] of [[210, 60, 0x496362], [265, 88, 0x6c8389], [320, 120, 0x96a8b1]])
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * 6.283 + random() * 0.2,
-        wide = 34 + random() * 30,
-        high = tall * (0.55 + random() * 0.6);
-      parts.push([SPIKE, [Math.cos(a) * radius, high / 2 - 8, Math.sin(a) * radius], [wide, high, wide * (0.7 + random() * 0.5)], grad(tone, 0.82, 1.18), [0, random() * 3, 0]]);
-    }
+  mountainForest(node,height,low);
+  shadows(node,shadowsAt);
   // The road out of the gate, with milestones.
   for (const z of [44, 54, 64]) for (const sx of [-1, 1]) parts.push([BOX, [sx * 3.4, height(sx * 3.4, z) + 0.4, z], [0.4, 0.8, 0.3], 0x9a978d]);
   // Poles for the banners; the cloth itself is hung separately so that it can move.
@@ -338,7 +309,7 @@ function surroundings(height, random, sectColor, sectId = null) {
     node.addChild(grown);
   }
   node.addChild(model(lit, LAMP, false));
-  return { node, lamps, banners, censer: [censer[0], 1.5, censer[2]] };
+  return { node, lamps, banners, ripples, plants: low ? plantVisibility(node) : null, glow: lanternLight(node,lamps), censer: [censer[0], 1.5, censer[2]] };
 }
 
 /** What someone with a job does on screen: where they stand and which actions they cycle through. */
@@ -377,10 +348,12 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   const scene = new Scene3D();
   const camera = createPerspectiveCamera3D({ fov: 42, near: 0.5, far: 700 });
   scene.addChild(camera);
-  const light = lightScene(scene, 'day', stage.quality);
+  const light = lightScene(scene, 'day', stage.quality, { sun: 1.09, fill: .88 });
+  scene.fog = { ...scene.fog, near: 53, far: 176 };
+  if (stage.quality !== 'low') light.sun.shadow.cascadeDistance = 96;
   light.aim(0, 0, 0);
   // The day turns in about four minutes; it begins at a different hour in every place.
-  let hour = 7 + ((spec.at.x * 7 + spec.at.y * 3) % 9);
+  let hour = 8 + ((spec.at.x * 7 + spec.at.y * 3) % 7) * .4;
   const land = ground(spec, random);
   scene.addChild(land.mesh);
 
@@ -391,10 +364,8 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   scene.addChild(built);
   /** Where smoke rises from: chimneys, fires and the censer. */
   let smokes = [];
-  const PUFFS = 6;
-  const smoke = new InstancedMesh3D(BALL, SMOKE, 8 * PUFFS);
-  smoke.castShadow = false;
-  scene.addChild(smoke);
+  const smoke = smokePlumes(scene);
+  const feet = shadows(scene, Array.from({length:CROWD[stage.quality] ?? 12}, () => [0,0,.85,.62]));
   // Clouds drift across; birds wheel over the yard; petals fall from the trees by the hall; carp swim in the pond.
   const clouds = Array.from({ length: stage.quality === 'low' ? 5 : 11 }, () => {
     const cloud = new Mesh3D(build([0, 1, 2, 3].map((i) => [BALL, [(i - 1.5) * 9 + random() * 4, random() * 2.5, random() * 5], [8 + random() * 7, 2.6 + random() * 2, 5 + random() * 4], 0xffffff])), CLOUD);
@@ -418,7 +389,6 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   petals.castShadow = false;
   scene.addChild(petals);
   const drift = Array.from({ length: PETALS }, (_, i) => ({ x: (i % 2 ? 1 : -1) * 13.5 + (random() - 0.5) * 9, z: HALL_AT.z + 4.5 + (random() - 0.5) * 9, y: random() * 5, spin: random() * 6.283, pace: 0.5 + random() * 0.5 }));
-  drift.forEach((petal, i) => petals.setColorAt(i, ...(i % 3 ? [0.93, 0.56, 0.66] : [0.97, 0.82, 0.86])));
   const carp = new InstancedMesh3D(build([[BALL, [0, 0, 0], [0.09, 0.05, 0.3], 0xffffff], [SPIKE, [0, 0, -0.36], [0.1, 0.16, 0.02], 0xffffff, [-Math.PI / 2, 0, 0]]]), TOON, 5);
   carp.castShadow = false;
   scene.addChild(carp);
@@ -451,6 +421,15 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     });
   }
 
+  let lots, lotPlants, season = -1;
+  function plantLots(layout) {
+    if (lots) scene.removeChild(lots);
+    lots = new Object3D();
+    gardenLots(lots,layout,season);
+    if (stage.quality === 'low') lotPlants = plantVisibility(lots);
+    scene.addChild(lots);
+  }
+
   function layBuildings(place) {
     scene.removeChild(built);
     built = new Object3D();
@@ -460,9 +439,10 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     tags = [];
     const layout = seatLayout(place.buildings);
     emptyPlots = layout.emptyPlots;
+    plantLots(layout);
     smokes = [];
     for (const { building, index, at } of layout.placements) {
-      const node = createBuilding(building.kind, building.level, place.owner);
+      const node = batchSeatBuilding(createBuilding(building.kind, building.level, place.owner, stage.quality));
       // The hall stands on its terrace. Buildings beside the avenue face it; those behind them face south.
       const turn = at.column === 1 ? -Math.sign(at.x) * (Math.PI / 2) : 0,
         scale = building.kind === 'hall' ? 1.35 : 1;
@@ -529,11 +509,18 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       owner = place.owner;
       signature = null;
       if (dressing) scene.removeChild(dressing.node);
-      dressing = surroundings(land.height, scatter(spec.at.x * 131 + spec.at.y), owner ? hexOf(SECT_BY_ID[owner].color) : 0x8a8474, owner);
+      dressing = surroundings(land.height, scatter(spec.at.x * 131 + spec.at.y), owner ? hexOf(SECT_BY_ID[owner].color) : 0x8a8474, owner, stage.quality === 'low');
       scene.addChild(dressing.node);
     }
     const now = place.buildings.map((b) => b.kind + b.level + (b.plot ?? '')).join();
+    const previousSeason = season;
+    season = Math.floor(world().day / 90) % 4;
     if (now !== signature) (signature = now), layBuildings(place);
+    else if (previousSeason !== season) plantLots(seatLayout(place.buildings));
+    if (season !== previousSeason) {
+      const tints = [[.96,.58,.67],[.44,.69,.36],[.92,.38,.095],[.86,.94,.99]];
+      drift.forEach((_,i) => petals.setColorAt(i,...tints[season]));
+    }
 
     // Leaders and elders are always shown; the rest fill the remaining places.
     const here = Object.values(world().persons)
@@ -549,12 +536,12 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     const wanted = new Set(here.map((person) => person.id));
     for (const [id, actor] of cast) if (!wanted.has(id)) scene.removeChild(actor.figure.node), cast.delete(id);
     for (const person of here) {
-      const jobKey = JSON.stringify([person.job?.kind, person.job?.art, person.job?.res, person.job?.make, person.rank, weaponSlotOf(person)]);
+      const jobKey = JSON.stringify([signature, person.job?.kind, person.job?.art, person.job?.res, person.job?.make, person.rank, weaponSlotOf(person)]);
       let actor = cast.get(person.id);
       if (actor && actor.gearKey !== `${person.rank}|${weaponSlotOf(person)}`) scene.removeChild(actor.figure.node), (actor = null);
       if (!actor) {
         const figure = createFigure({ color: hexOf(SECT_BY_ID[person.school].color), school: person.school, female: person.female, rank: person.rank, weapon: weaponSlotOf(person), seed: person.id, portraitId: person.portraitId, age: person.age, quality: stage.quality });
-        actor = { figure, gearKey: `${person.rank}|${weaponSlotOf(person)}`, x: (random() - 0.5) * 8, z: GATE_AT.z + random() * 4, heading: Math.PI, wait: random() * 2, step: 0 };
+        actor = { figure, gearKey: `${person.rank}|${weaponSlotOf(person)}`, x: (random() - 0.5) * 3.8, z: person.rank >= 5 ? HALL_AT.z+9.2 : 19 - ((cast.size*2.7) % 25), heading: person.rank >=5 ? 0 : Math.PI, wait: random() * 2, step: 0 };
         scene.addChild(figure.node);
         cast.set(person.id, actor);
       }
@@ -580,11 +567,21 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
         across = Math.cos(angle) * radius,
         deep = Math.sin(angle) * radius * (plan.front ? 0.35 : 1);
       actor.goal = plan.front ? { x: plan.at.x + fx * (out + deep) + fz * across, z: plan.at.z + fz * (out + deep) - fx * across } : { x: plan.at.x + across, z: plan.at.z + deep };
+      // Patrols and runners stay in the open avenue. Workshops behind the
+      // first row are approached along a paved cross street.
+      if (plan.roam && !plan.front) actor.goal.x = Math.max(-2.28,Math.min(2.28,actor.goal.x));
+      actor.via = null;
+      if (Math.abs(actor.goal.x)>12 && Math.abs(actor.x)<4) {
+        const lane = Math.round((actor.goal.z+.5)/11)*11-.5;
+        actor.via = { x: Math.sign(actor.goal.x)*1.85, z: lane };
+      }
     }
-    const dx = actor.goal.x - actor.x,
-      dz = actor.goal.z - actor.z,
+    if (actor.via && Math.hypot(actor.via.x-actor.x,actor.via.z-actor.z)<.23) actor.via=null;
+    const target = actor.via ?? actor.goal;
+    const dx = target.x - actor.x,
+      dz = target.z - actor.z,
       gap = Math.hypot(dx, dz);
-    if (gap > 0.25) {
+    if (gap > 0.2) {
       const running = plan.actions[0] === 'run',
         pace = running ? 5 : 1.7;
       actor.heading = Math.atan2(dx, dz);
@@ -605,7 +602,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
         if (random() < 0.06 && next !== 'sit') actor.goal = null;
       }
     }
-    figure.node.setPosition(actor.x, 0, actor.z);
+    figure.node.setPosition(actor.x, .085, actor.z);
     figure.node.setRotation(0, actor.heading, 0);
     figure.node.setScale(FIGURE_SCALE);
     figure.update(dt);
@@ -639,12 +636,22 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     },
     enter() {
       marks ??= stage.markers?.(camera, layer) ?? null;
-      stage.orbit.set({ target: [0, 1, -2], yaw: 0.45, pitch: 0.55, distance: 50, minDistance: 14, maxDistance: 120, minPitch: 0.2, maxPitch: 1.3, reach: 38, drift: 0.02, dragPans: false });
+      stage.orbit.set({ target: [0, 2.1, -5.5], yaw: -0.32, pitch: 0.49, distance: 48, minDistance: 14, maxDistance: 120, minPitch: 0.2, maxPitch: 1.3, reach: 38, drift: 0.02, dragPans: false });
       if (onSelect) stage.orbit.onTap = pick;
     },
     update(dt) {
-      for (const actor of cast.values()) direct(actor, dt);
+      feet.count = cast.size;
+      let index = 0;
+      for (const actor of cast.values()) {
+        direct(actor, dt);
+        feet.setTransformAt(index++, [actor.x,.145,actor.z], [0,0,0,1], [.81,1,.63]);
+      }
       stage.orbit.apply(camera, dt);
+      if (dressing?.plants) {
+        camera.updateViewMatrices();
+        dressing.plants(camera.frustum);
+        lotPlants?.(camera.frustum);
+      }
       clock += dt;
       // The day moves on, quicker through the night; shadows follow whatever the camera is looking at.
       hour = (hour + dt * (light.night ? 0.3 : 0.075)) % 24;
@@ -656,14 +663,9 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       dressing?.banners.forEach((flag, i) => flag.setRotation(0, 0.35 * Math.sin(clock * 1.7 + i * 1.3) + 0.12 * Math.sin(clock * 4.1 + i), 0.05 * Math.sin(clock * 2.3 + i)));
       // Smoke rises from every fire and from the censer, thinning as it goes.
       const sources = [...smokes, ...(dressing ? [dressing.censer] : [])].slice(0, 8);
-      smoke.count = sources.length * PUFFS;
-      sources.forEach((from, s) => {
-        for (let k = 0; k < PUFFS; k++) {
-          const age = (clock * 0.22 + k / PUFFS + s * 0.37) % 1,
-            thin = s === sources.length - 1 && dressing ? 0.45 : 1;
-          smoke.setTransformAt(s * PUFFS + k, [from[0] + Math.sin(age * 5 + s) * age * 1.2 + age * 1.6, from[1] + age * 6.5 * thin, from[2] + Math.cos(age * 4 + s) * age * 0.6], quatFromEuler(turned, 0, age * 3, 0), (0.2 + age * 0.9) * thin * (1 - age * 0.4));
-        }
-      });
+      smoke(sources,stage.orbit.yaw,clock,light.night);
+      dressing?.ripples(clock);
+      dressing?.glow(light.hour);
       clouds.forEach((cloud) => {
         cloud.x += cloud.pace * dt;
         if (cloud.x > 230) cloud.x = -230;
@@ -686,7 +688,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       for (let i = 0; i < 5; i++) {
         const a = clock * (0.25 + i * 0.04) * (i % 2 ? 1 : -1) + i * 1.3,
           r = 0.35 + (i % 3) * 0.22;
-        carp.setTransformAt(i, [POND.x + Math.cos(a) * POND.rx * r, 0.03, POND.z + Math.sin(a) * POND.rz * r], quatFromEuler(turned, 0, -a + (i % 2 ? 0 : Math.PI), 0), 1.1);
+        carp.setTransformAt(i, [POND.x + Math.cos(a) * POND.rx * r, 0.054, POND.z + Math.sin(a) * POND.rz * r], quatFromEuler(turned, 0, -a + (i % 2 ? 0 : Math.PI), 0), 1.1);
       }
       const showPlots = canBuild();
       plotFrames.visible = showPlots && emptyPlots.length > 0;
