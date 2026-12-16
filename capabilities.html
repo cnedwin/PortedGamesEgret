@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101412">
   <title>引擎能力矩阵 · 新白鹭引擎游戏案例</title>
-  <meta name="description" content="查看各款游戏使用的白鹭引擎 7.2.6 模块入口与关键 API，直接打开对应源码。">
+  <meta name="description" content="按游戏和能力查找白鹭引擎模块入口与关键 API，直接打开对应源码。">
   <link rel="icon" href="showcase/egret.svg" type="image/svg+xml">
   <link rel="stylesheet" href="showcase/site.css">
 </head>
@@ -27,14 +27,39 @@
   <main class="matrix">
     <h1 data-t="title">引擎能力矩阵</h1>
     <p class="matrix-lead" data-t="lead"></p>
-    <p class="matrix-lead" data-summary></p>
-    <h2 data-t="entries">入口</h2>
-    <div class="matrix-scroll" tabindex="0" data-table="entries"></div>
-    <h2 data-t="apis">关键 API</h2>
-    <div class="matrix-scroll" tabindex="0" data-table="apis"></div>
-    <h2 data-t="gaps">缺口</h2>
-    <p data-t="gapsLead"></p>
-    <ul class="matrix-gaps"></ul>
+    <p class="matrix-summary" data-summary></p>
+    <p class="matrix-baseline" data-baseline-row hidden>
+      <span data-t="baseline">入口清单基准</span>
+      <a data-baseline></a>
+      <span data-t="pins">各游戏的运行版本以各自的引擎副本为准。</span>
+    </p>
+    <div class="matrix-filters" role="group" aria-label="矩阵筛选">
+      <label>
+        <span data-t="search">查找能力</span>
+        <input type="search" data-filter="search" autocomplete="off">
+      </label>
+      <label>
+        <span data-t="game">游戏</span>
+        <select data-filter="game"></select>
+      </label>
+      <label>
+        <span data-t="coverage">源码案例</span>
+        <select data-filter="coverage"></select>
+      </label>
+    </div>
+    <p class="matrix-results" data-results role="status"></p>
+    <section data-section="entry" aria-labelledby="matrix-entries">
+      <h2 id="matrix-entries" data-t="entries">引擎与 Spine 入口</h2>
+      <div class="matrix-scroll" tabindex="0" role="region" aria-labelledby="matrix-entries" data-table="entry"></div>
+    </section>
+    <section data-section="api" aria-labelledby="matrix-apis">
+      <h2 id="matrix-apis" data-t="apis">关键 API</h2>
+      <div class="matrix-scroll" tabindex="0" role="region" aria-labelledby="matrix-apis" data-table="api"></div>
+    </section>
+    <section data-section="other" aria-labelledby="matrix-other">
+      <h2 id="matrix-other" data-t="other">其他相关入口</h2>
+      <div class="matrix-scroll" tabindex="0" role="region" aria-labelledby="matrix-other" data-table="other"></div>
+    </section>
   </main>
 
   <footer class="foot">

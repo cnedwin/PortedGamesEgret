@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // 引擎能力矩阵：每个游戏（不含 vendor/）从哪些 @egret/... 入口导入、用了哪些关键 API、用在哪个文件。
 // 行是能力，列是游戏，格子链接到用这项能力的文件；README 能力对照表里写了文件的，优先用 README 写的。
-// 能力全列表以引擎 packages/engine/package.json 的 exports 为准，没有游戏用到的也列出；少于两款游戏用到的单列在「缺口」一节。
+// 模块入口基于固定引擎提交的引擎和 Spine 导出，案例稀少的项目列在「案例覆盖」一节。
 //   node tools/capability-matrix.mjs            生成 CAPABILITIES.md 和 showcase/capabilities.js
 //   node tools/capability-matrix.mjs --check    两份文件与现在的代码不一致时报错
 //   --engine <引擎仓库>                         读那里的 package.json；默认 ../Egret_rebuild，找不到时用 tools/engine-exports.json
 //
 // The engine capability matrix: which @egret/... entries each game imports (vendor/ left out), which key APIs it calls,
 // and in which file. Rows are capabilities, columns games, and each cell links the file that uses it, the file named in
-// the game's README capability table first. The full list of entries is the engine's package.json exports, used or not;
-// those fewer than two games use are listed again under "Gaps". `--check` fails when the files are out of date.
+// the game's README capability table first. The entry baseline is the pinned engine and Spine exports.
+// Rows with limited source evidence are listed under "Source coverage". `--check` detects stale outputs.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -30,26 +30,24 @@ function engineEntries() {
   if (check && !engineAt && existsSync(CACHE)) return JSON.parse(readFileSync(CACHE, 'utf8'));
   const roots = engineAt ? [engineAt] : ['Egret_rebuild', 'egret_rebuild'].map((name) => resolve(ROOT, '..', name));
   for (const root of roots) {
-    const file = join(root, 'packages', 'engine', 'package.json');
-    if (!existsSync(file)) continue;
-    const entries = Object.keys(JSON.parse(readFileSync(file, 'utf8')).exports).map((key) => (key === '.' ? '@egret/engine' : '@egret/engine/' + key.slice(2)));
-    const spine = join(root, 'packages', 'spine', 'package.json');
-    if (existsSync(spine)) entries.push(...Object.keys(JSON.parse(readFileSync(spine, 'utf8')).exports ?? { '.': 0 }).map((key) => (key === '.' ? '@egret/spine' : '@egret/spine/' + key.slice(2))));
-    let commit = null;
-    try {
-      // A linked worktree has a .git file. Let Git resolve it and any packed refs.
-      if (existsSync(join(root, '.git'))) {
-        commit = execFileSync('git', ['-C', root, 'rev-parse', '--verify', 'HEAD'], {
-          encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']
-        }).trim();
-      }
-    } catch {
-      commit = null;
+    if (!existsSync(join(root, '.git'))) continue;
+    const git = (...flags) => execFileSync('git', ['-C', root, ...flags], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+    });
+    const commit = git('rev-parse', '--verify', 'HEAD').trim();
+    // Read the manifests from this exact commit, including in linked or sparse worktrees.
+    const entries = [];
+    for (const name of ['engine', 'spine']) {
+      const path = `packages/${name}/package.json`;
+      if (name === 'spine' && !git('ls-tree', commit, '--', path).trim()) continue;
+      const manifest = JSON.parse(git('show', `${commit}:${path}`));
+      entries.push(...Object.keys(manifest.exports).map((key) => key === '.' ? manifest.name : manifest.name + '/' + key.slice(2)));
     }
     const cached = { commit, entries };
     if (!check) writeFileSync(CACHE, JSON.stringify(cached, null, 2) + '\n');
     return cached;
   }
+  if (engineAt) throw new Error(`--engine 须指向引擎 Git 检出 · --engine must point to an engine Git checkout: ${engineAt}`);
   if (existsSync(CACHE)) return JSON.parse(readFileSync(CACHE, 'utf8'));
   throw new Error('找不到引擎的 package.json，也没有 tools/engine-exports.json · no engine package.json and no cached list; pass --engine <path>.');
 }
@@ -121,36 +119,40 @@ function markdown({ commit, games, rows }) {
     `|---|:-:|${games.map(() => ':-:').join('|')}|`,
     ...list.map((row) => `| ${row.label} | ${row.games.length} | ${games.map((game) => cell(row, game)).join(' | ')} |`)
   ];
-  const gaps = rows.filter((row) => row.kind !== 'other' && row.games.length < 2);
+  const limited = rows.filter((row) => row.games.length < 2);
+  const baseline = commit ? ` [${commit.slice(0, 7)}](https://github.com/cnedwin/Egret_rebuild/commit/${commit})` : '';
   return [
     '# 引擎能力矩阵 · Engine capability matrix',
     '',
-    '由 `node tools/capability-matrix.mjs` 生成，不要手改；`--check` 检查它是否过期。行是引擎能力，列是游戏，✔ 链接到检测到导入或调用的源码（README 能力对照表所列文件也包含对应证据时优先）。入口的全列表取自引擎 `packages/engine/package.json` 的 `exports`' + (commit ? `（引擎提交 \`${commit.slice(0, 7)}\`）` : '') + '，没有游戏用到的也列出；只统计游戏自己的源码，不含 `vendor/`、测试、工具和生成的构建包。统计是静态源码证据，不等同于运行时或真机验收。',
+    '由 `node tools/capability-matrix.mjs` 生成，用 `--check` 检查是否与源码同步。✔ 链接到检测到导入或调用的游戏源码。若 README 所列文件含有对应证据，则优先链接该文件。扫描排除引擎副本、测试、工具和构建产物。运行效果、性能和真机兼容性以各案例的验收记录为准。',
     '',
-    'Made by `node tools/capability-matrix.mjs`; do not edit by hand, and `--check` says whether it is out of date. Rows are',
-    'engine capabilities and columns games; each ✔ links source with a detected import or call (the README capability',
-    'table takes priority when that file contains the evidence). The entries are the `exports` of the engine\'s `packages/engine/package.json`' + (commit ? ` (engine commit \`${commit.slice(0, 7)}\`)` : '') + ',',
-    'used or not. Only game source is counted, not `vendor/`, tests, tools or generated bundles. Static source evidence is',
-    'not runtime or device acceptance. The same table is on the showcase site',
-    '(`capabilities.html`).',
+    'Generated by `node tools/capability-matrix.mjs`. Use `--check` to detect drift. Each ✔ links to a detected import or call in game source. The file named in the game’s README takes priority when it contains the evidence. The scan excludes engine copies, tests, tools and build output. Runtime behavior, performance and device compatibility are recorded in each case’s verification notes.',
     '',
-    '## 入口 · Entries',
+    '入口清单取自引擎与 Spine 的导出' + (baseline ? '，基准为' + baseline : '') + '。各游戏的运行版本以各自的引擎副本为准。',
     '',
-    ...table(rows.filter((row) => row.kind !== 'api')),
+    'The entry list comes from the Engine and Spine exports' + (baseline ? ' at' + baseline : '') + '. Each game runs on its own pinned engine copy.',
+    '',
+    '## 引擎与 Spine 入口 · Engine and Spine entries',
+    '',
+    ...table(rows.filter((row) => row.kind === 'entry')),
     '',
     '## 关键 API · Key APIs',
     '',
     ...table(rows.filter((row) => row.kind === 'api')),
     '',
-    '## 缺口 · Gaps',
+    '## 其他相关入口 · Other related entries',
     '',
-    '少于两款游戏用到的能力：只有一款游戏是例子，或者还没有例子。新游戏优先选这些能力来做。',
+    ...table(rows.filter((row) => row.kind === 'other')),
     '',
-    'Capabilities fewer than two games use: one example at most. A new game is a good place to show them.',
+    '## 案例覆盖 · Source coverage',
+    '',
+    '以下是扫描中只找到一个案例或暂未找到案例的能力，供后续挑选展示案例。',
+    '',
+    'The scan found one example or none for the capabilities below. Use this list when selecting future showcase cases.',
     '',
     '| 能力 · Capability | 用到的游戏 · Used by |',
     '|---|---|',
-    ...gaps.map((row) => `| ${row.label} | ${row.games.length ? row.games.map((g) => `[${g.game}](${g.file})`).join(', ') : '无 · none'} |`),
+    ...limited.map((row) => `| ${row.label} | ${row.games.length ? `[${row.games[0].game}](${row.games[0].file})` : '暂无案例 · None found'} |`),
     ''
   ].join('\n');
 }
@@ -169,7 +171,7 @@ const outputs = [
   [SHOWCASE, showcase(matrix)]
 ];
 if (check) {
-  const stale = outputs.filter(([file, text]) => !existsSync(file) || readFileSync(file, 'utf8') !== text).map(([file]) => posix(relative(ROOT, file)));
+  const stale = outputs.filter(([file, text]) => !existsSync(file) || readFileSync(file, 'utf8').replaceAll('\r\n', '\n') !== text).map(([file]) => posix(relative(ROOT, file)));
   if (stale.length) {
     console.error(`能力矩阵过期 · The capability matrix is out of date: ${stale.join(', ')}\n运行 · Run: node tools/capability-matrix.mjs`);
     process.exit(1);
@@ -177,6 +179,7 @@ if (check) {
   console.log(`能力矩阵是最新的 · The capability matrix is up to date (${matrix.rows.length} rows, ${matrix.games.length} games).`);
 } else {
   for (const [file, text] of outputs) writeFileSync(file, text);
-  const gaps = matrix.rows.filter((row) => row.kind !== 'other' && row.games.length < 2).length;
-  console.log(`写好 · Wrote CAPABILITIES.md and showcase/capabilities.js: ${matrix.rows.length} rows, ${matrix.games.length} games, ${gaps} gaps.`);
+  const none = matrix.rows.filter((row) => row.games.length === 0).length;
+  const single = matrix.rows.filter((row) => row.games.length === 1).length;
+  console.log(`写好 · Wrote CAPABILITIES.md and showcase/capabilities.js: ${matrix.rows.length} rows, ${matrix.games.length} games, ${single} with one example and ${none} with none found.`);
 }
