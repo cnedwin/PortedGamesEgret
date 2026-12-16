@@ -1600,13 +1600,25 @@ export const MATRIX = {
    "id": "@egret/spine",
    "kind": "entry",
    "label": "@egret/spine",
-   "games": []
+   "games": [
+    {
+     "game": "FivePhases",
+     "file": "FivePhases/src/view/spine43-portrait.mjs",
+     "evaluation": "FivePhases/docs/SPINE43-VERIFICATION.md"
+    }
+   ]
   },
   {
    "id": "@egret/spine/web",
    "kind": "entry",
    "label": "@egret/spine/web",
-   "games": []
+   "games": [
+    {
+     "game": "FivePhases",
+     "file": "FivePhases/src/view/spine43-portrait.mjs",
+     "evaluation": "FivePhases/docs/SPINE43-VERIFICATION.md"
+    }
+   ]
   },
   {
    "id": "@egret/contracts",
@@ -1624,6 +1636,10 @@ export const MATRIX = {
    "kind": "other",
    "label": "@egret/contracts/resources",
    "games": [
+    {
+     "game": "FivePhases",
+     "file": "FivePhases/src/view/spine43-portrait.mjs"
+    },
     {
      "game": "InquestScrolls",
      "file": "InquestScrolls/src/view/type.mjs"
@@ -1744,7 +1760,13 @@ export const MATRIX = {
    "id": "Spine",
    "kind": "api",
    "label": "Spine 运行时接入 · Spine runtime integration (Spine)",
-   "games": []
+   "games": [
+    {
+     "game": "FivePhases",
+     "file": "FivePhases/src/view/spine43-portrait.mjs",
+     "evaluation": "FivePhases/docs/SPINE43-VERIFICATION.md"
+    }
+   ]
   },
   {
    "id": "EgretBones",
@@ -2549,8 +2571,8 @@ export const MATRIX = {
    {
     "id": "@egret/spine",
     "note": {
-     "zh": "《五行牌阵》有 Spine 4.1 导出和游戏内自有播放器，当前公开案例未接入白鹭的 Spine 4.3 运行时。",
-     "en": "Five Phases has a Spine 4.1 export and its own in-game player. The current public cases have yet to integrate Egret’s Spine 4.3 runtime."
+     "zh": "《五行牌阵》的主角使用现有立绘和动作生成 4.3 骨架，在私有评估环境创建实例并绘制蒙皮。公开试玩使用原有骨骼播放器。",
+     "en": "Five Phases generates a 4.3 skeleton from its existing protagonist art and motions, and instantiates and draws it in a private evaluation. Public play uses the existing portrait player."
     },
     "priority": 1,
     "candidate": {
@@ -2565,8 +2587,8 @@ export const MATRIX = {
    {
     "id": "@egret/spine/web",
     "note": {
-     "zh": "当前未发现使用浏览器 Spine 清单加载器的上线案例，与同一套立绘的运行时接入一起做。",
-     "en": "No current public case uses the browser Spine manifest loader. Validate it with the same portrait as the runtime integration."
+     "zh": "同一立绘使用白鹭的浏览器清单加载器加载骨架、图集和纹理。损坏的骨架响应会触发原播放器回退。",
+     "en": "The same portrait loads its skeleton, atlas and texture through the Egret browser manifest loader. A damaged skeleton response activates the existing player as fallback."
     },
     "priority": 1,
     "candidate": {
@@ -2581,8 +2603,8 @@ export const MATRIX = {
    {
     "id": "Spine",
     "note": {
-     "zh": "现有立绘切片和导出文件可以作为素材起点。《灯影·闹天宫》的旧 Spine 路径已归档，现用白鹭龙骨。",
-     "en": "The existing portrait slices and exports provide a starting point. Lantern Shadows archived its old Spine path and now uses Egret Bones."
+     "zh": "《五行牌阵》在原战斗流程中验证待机、出招、命中事件、受击和回到待机。命中计时与战斗判定仍由原演出队列控制。",
+     "en": "Five Phases validates idle, attack, the impact event, hit response and return to idle in its existing combat flow. The original presentation timeline continues to own the impact timing and combat result."
     },
     "priority": 1,
     "candidate": {

@@ -105,7 +105,7 @@ test('source traversal excludes bundled output, vendor, test and asset scripts',
 test('every matrix source link contains evidence for its capability', () => {
   for (const row of MATRIX.rows) {
     assert.equal(new Set(row.games.map(({game}) => game)).size, row.games.length);
-    for (const { game, file, via } of row.games) {
+    for (const { game, file, via, evaluation } of row.games) {
       assert(file.startsWith(game + '/'), file);
       assert(!file.split('/').some(part => ['vendor','build','bundle','dist','test','tests','tools','bones-runtime'].includes(part)), file);
       assert(!/\.(?:test|spec)\.[cm]?[jt]s$/.test(file), file);
@@ -115,6 +115,12 @@ test('every matrix source link contains evidence for its capability', () => {
         assert(example && hasReviewSignals(example, source), row.id + ': ' + file);
       } else {
         assert(detectCapabilities(source).has(row.id), row.id + ': ' + file);
+      }
+      if (evaluation) {
+        const review = COVERAGE_REVIEW.find((item) => item.id === row.id)?.evaluation;
+        assert.equal(review?.file, file, row.id);
+        assert.equal(review?.report, evaluation, row.id);
+        assert(existsSync(new URL('../' + evaluation, import.meta.url)), evaluation);
       }
     }
   }

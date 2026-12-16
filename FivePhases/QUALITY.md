@@ -1,5 +1,9 @@
 # 品质验收 · Quality — FivePhases · 五行牌阵
 
+主角 Spine 4.3 的 Windows Edge / RTX 5090 与 Fold7 实测、损坏回退和发布范围见 [专项验收记录](docs/SPINE43-VERIFICATION.md)。
+
+See the [Spine 4.3 verification](docs/SPINE43-VERIFICATION.md) for the Windows Edge / RTX 5090 and Fold7 results, asset fallback and release scope.
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs FivePhases` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs FivePhases`, which writes
