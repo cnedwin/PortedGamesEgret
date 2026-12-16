@@ -101,6 +101,10 @@ export const MATRIX = {
      "file": "OneScroll/src/main.mjs"
     },
     {
+     "game": "OperaDrums",
+     "file": "OperaDrums/src/theatre.mjs"
+    },
+    {
      "game": "PeachCreek",
      "file": "PeachCreek/src/inspector.mjs"
     },

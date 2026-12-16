@@ -1,9 +1,9 @@
 // The engine mixes the pre-rendered accompaniment and independent strikes. The backing voice is the chart's clock.
 import { encodeWav } from '@egret/engine/kit';
 import { createBrowserAudio } from '@egret/engine/web/audio';
-import { RATE, backingOf, clicksOf, effectsOf } from './synth.mjs';
+import { RATE, clicksOf, renderTracks } from './synth.mjs';
 
-export const STROKE_SOUND = { 仓: 'cang', 才: 'cai', 台: 'tai', 令: 'ling', 八: 'drum', 大: 'da', 嘟: 'roll' };
+export { STROKE_SOUND } from './synth.mjs';
 
 async function renderAudio(signal, song) {
   if (signal.aborted) throw signal.reason;
@@ -34,18 +34,38 @@ async function renderAudio(signal, song) {
       // The same score also works on hosts where module workers are unavailable.
     }
   }
-  return song ? { score: backingOf(song).samples } : effectsOf();
+  return renderTracks(song);
 }
 
 // WebKit can briefly return the last output sample from before a pause. Extrapolating
 // it across the pause skips notes. A strike may be older than the frame reading it,
 // so bound it by this playback interval, never by the previous frame's reading.
-export function heardPosition(context, position, ms, resumed, now = performance.now()) {
+export function heardPosition(context, position, ms, resumed, now = performance.now(), clock = {}) {
   const stamp = context.getOutputTimestamp?.();
   const fresh = stamp && stamp.performanceTime > 0 && (!resumed || stamp.performanceTime >= resumed.time);
-  const heard = fresh
-    ? position - (context.currentTime - stamp.contextTime) + (ms - stamp.performanceTime) / 1000
-    : position - (context.outputLatency || context.baseLatency || 0) + (ms - now) / 1000;
+  // On some Android restarts the reported latency and the timestamp are wrong
+  // together. They can both count down from the length of the preceding song.
+  const base = context.baseLatency;
+  const output = context.outputLatency;
+  const reported = output > 0 && output <= 0.5 ? output : 0;
+  const fallback = clock.stable ?? (reported || (base > 0 && base <= 0.5 ? base : 0));
+  // The first output sample after changing songs can pair the new wall clock with
+  // an old audio clock. Check the implied output delay now, not the age of a hit.
+  const lag = fresh ? context.currentTime - stamp.contextTime : NaN;
+  const delay = fresh ? lag - (Math.max(now, ms) - stamp.performanceTime) / 1000 : NaN;
+  if (output > 0.5 || delay > 0.5) {
+    clock.stable = fallback;
+    clock.recovering = true;
+  }
+  // Keep the last credible delay until the two clocks meet again. Switching
+  // back at the half-second threshold would freeze the chart for half a second.
+  if (clock.recovering && !(output > 0.5) && Math.abs(delay - fallback) <= 0.02) clock.recovering = false;
+  const coherent = !clock.recovering && delay >= -0.05 && delay <= 0.5;
+  const latency = !clock.recovering && reported ? reported : fallback;
+  if (coherent) clock.stable = Math.max(0, delay);
+  const heard = coherent
+    ? position - lag + (ms - stamp.performanceTime) / 1000
+    : position - latency + (ms - now) / 1000;
   return Math.min(position, resumed ? Math.max(resumed.position, heard) : heard);
 }
 
@@ -64,20 +84,27 @@ export function createSound(scope, { on = true, music = 0.8 } = {}) {
   }));
   const { mixer, context } = audio;
   mixer.master.setMuted(!on);
-  const decode = (samples) => mixer.decode(encodeWav([samples], RATE));
+  const decode = (channels) => mixer.decode(encodeWav(channels, RATE));
 
   const effects = new Map();
   const effectsReady = renderAudio(scope.signal).then((samples) => Promise.all(
-    Object.entries(samples).map(async ([name, channel]) => effects.set(name, await decode(channel)))
+    Object.entries(samples).map(async ([name, channels]) => effects.set(name, await decode(channels)))
   ));
   // The title does not wait for this job. A run and calibration do, before starting the clock.
   effectsReady.catch(() => {});
   const backings = new Map();
   const variations = [1, 1.017, 0.988, 1.008];
   const strikeCounts = new Map();
-  let voice = null;
+  let voice = null, preview = null;
+  let selection = 0;
+  function endPreview() {
+    selection++;
+    preview?.stop({ fade: 0.012 });
+    preview = null;
+  }
   let resumed = null;
   let lastFrame = -Infinity;
+  const outputClock = {};
   let clickAsset = null;
   let playback = 0;
   let lastGongAt = -Infinity, ringingGong = null;
@@ -101,9 +128,22 @@ export function createSound(scope, { on = true, music = 0.8 } = {}) {
         ringingGong = rapid ? null : hit;
       }
     },
+    endPreview,
     cue(name) {
       if (mixer.master.muted) return;
-      const effect = effects.get(name);
+      const audition = name.startsWith('select-');
+      if (audition || name === 'open') endPreview();
+      if (audition && mixer.bus('music').volume > 0) {
+        // A fast first selection can precede worker decoding. A later selection,
+        // opening a score or muting invalidates that request even while loading.
+        const current = selection;
+        effectsReady.then(() => {
+          if (current === selection && effects.has(name)) {
+            preview = mixer.play(effects.get(name), { bus: 'music', maxInstances: 1 });
+          }
+        }).catch(() => {});
+      }
+      const effect = effects.get(audition ? 'select' : name);
       if (effect) mixer.play(effect, { bus: 'effects', maxInstances: 1 });
     },
     prepare(song) {
@@ -128,7 +168,7 @@ export function createSound(scope, { on = true, music = 0.8 } = {}) {
     async clicks(beats, gap, lead) {
       sound.stop();
       const request = playback;
-      const [clicks] = await Promise.all([decode(clicksOf(beats, gap, lead)), effectsReady]);
+      const [clicks] = await Promise.all([decode([clicksOf(beats, gap, lead)]), effectsReady]);
       if (request !== playback) {
         clicks.release();
         return null;
@@ -139,9 +179,12 @@ export function createSound(scope, { on = true, music = 0.8 } = {}) {
       return voice;
     },
     stop() {
+      endPreview();
       playback++;
       lastGongAt = -Infinity;
       ringingGong = null;
+      // Suspended strikes survive a pause. Retire their tails before the next scene sounds.
+      mixer.stopAll({ bus: 'effects' });
       voice?.stop();
       voice = null;
       resumed = null;
@@ -158,7 +201,7 @@ export function createSound(scope, { on = true, music = 0.8 } = {}) {
       const position = voice.position;
       if (mixer.state !== 'running') return position;
       const now = performance.now();
-      const heard = heardPosition(context, position, ms ?? now, resumed, now);
+      const heard = heardPosition(context, position, ms ?? now, resumed, now, outputClock);
       // Only the live chart must advance monotonically. Events carry their own earlier times.
       if (ms !== undefined) return heard;
       lastFrame = Math.max(lastFrame, heard);
@@ -169,8 +212,14 @@ export function createSound(scope, { on = true, music = 0.8 } = {}) {
       if (voice) resumed = { time: performance.now(), position: voice.position };
       mixer.resume('game');
     },
-    setOn: (value) => mixer.master.setMuted(!value),
-    setMusic: (value) => mixer.bus('music').setVolume(value),
+    setOn(value) {
+      if (!value) endPreview();
+      mixer.master.setMuted(!value);
+    },
+    setMusic(value) {
+      if (value === 0) endPreview();
+      mixer.bus('music').setVolume(value);
+    },
     get state() {
       return mixer.state;
     }

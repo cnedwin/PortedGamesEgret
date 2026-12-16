@@ -914,13 +914,13 @@ export const GAMES = [
   {
     id: 'drums', folder: 'OperaDrums', kind: '2d',
     scenes: [
-      { zh: "急急风 · 难", en: "Swift Wind · Hard" },
-      { zh: "起霸 · 撕边的滚奏", en: "The General Arms · The opening roll" },
-      { zh: "趟马 · 英文下的拼音谱字", en: "Riding Through · Pinyin syllables in English" },
+      { zh: "选戏 · 起霸、趟马与急急风", en: "Choose a piece · Three Peking opera portraits" },
+      { zh: "趟马 · 水袖亮相，五灯齐明", en: "Riding Through · Flowing sleeves under five lit lanterns" },
+      { zh: "压轴挑战 · 双锣合击，七秒翻倍", en: "Encore · Strike both gongs for seven seconds of double points" },
     ],
     zh: "锣鼓经", en: "Opera Drums",
     genre: { zh: "京剧锣鼓节奏", en: "Opera percussion rhythm" },
-    summary: { zh: "坐上京剧鼓师之位，跟着锣鼓经敲鼓打锣。", en: "Take the drummer's seat of a Peking opera band and strike the percussion score." },
+    summary: { zh: "跟着京剧锣鼓经打出满堂灯，双锣合击挑战压轴，失手的八拍可以单独重练。", en: "Light five lanterns to the beat of Peking opera. Strike both gongs in the encore or practise your trickiest eight beats." },
     features: [
       {
         title: { zh: "引擎混音器与曲子时钟", en: "The mixer as the song’s clock" },
@@ -938,9 +938,9 @@ export const GAMES = [
         source: 'src/main.mjs',
       },
       {
-        title: { zh: "判定与谱面", en: "Judging and charts" },
-        description: { zh: "锣鼓经的点子按难度排谱，判定、连击和彩槽都能在 Node 里由电脑玩家整首打完。", en: "Patterns become charts by difficulty, judged with combo and gauge, all playable by a bot in Node." },
-        source: 'src/sim/judge.mjs',
+        title: { zh: "图集身段与连击灯", en: "Stage poses and combo lights" },
+        description: { zh: "白鹭按节拍和落槌切换图集里的戏曲身段。连续击中五次，五盏灯笼全部点亮。", en: "Egret selects poses from a sprite sheet on beats and strikes. Five hits in a row light all five lanterns." },
+        source: 'src/theatre.mjs',
       },
       {
         title: { zh: "数据界面与读屏", en: "Views as data, read aloud" },

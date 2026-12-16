@@ -246,9 +246,9 @@ Spread coloured sand to paint three ink landscapes. Collect the pigments one lay
 
 ### 锣鼓经 · Opera Drums
 
-坐上京剧鼓师之位，跟着锣鼓经敲鼓打锣。
+跟着京剧锣鼓经打出满堂灯，双锣合击挑战压轴，失手的八拍可以单独重练。
 
-Take the drummer's seat of a Peking opera band and strike the percussion score.
+Light five lanterns to the beat of Peking opera. Strike both gongs in the encore or practise your trickiest eight beats.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/OperaDrums/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/drums) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/drums) · [游戏指南 / Guide](OperaDrums/README.md)
 

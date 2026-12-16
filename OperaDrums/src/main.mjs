@@ -25,6 +25,8 @@ import { DIFFICULTIES, SONGS } from './sim/songs.mjs';
 import { createScreens } from './ui/screens.mjs';
 import { SKIN } from './ui/skin.mjs';
 import { PADS, drawStageFrame, openPlayPage } from './ui/stage-ui.mjs';
+import { chooseReprise } from './sim/reprise.mjs';
+import { SCENERY, createTheatre } from './theatre.mjs';
 import { INSTRUMENTS, createView } from './view.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -80,6 +82,8 @@ const app = {
   cal: { running: false, message: '', beat: false },
   /** The judged strokes of the current run, with how far off each was: for tests and for the curious. */
   strokes: [],
+  judgements: [],
+  reprise: null,
   portrait: () => game?.orientation === 'portrait',
   get notice() {
     return notice;
@@ -88,23 +92,20 @@ const app = {
 
 // ---- The engine: play makes the canvas, fits it to any screen, runs the frames, and draws the views. ----
 const semantics = createUiSemantics();
-let game, view, sound, screens, playPage = null, stageRoot, projection, projected = '';
+let game, view, sound, screens, theatre, company, playPage = null, stageRoot, projection, projected = '';
 let ready = false;
 // Every picture the views and the stage show, loaded two at a time before the first screen and kept: the engine
 // refuses a fifth image while four are loading (ENGINE-NOTES.md), and the title alone shows three. The views ask for
 // the same addresses and share them.
-const PICTURES = ['assets/qiba.webp', 'assets/tangma.webp', 'assets/jijifeng.webp', INSTRUMENTS];
-// The illustrated stage never moves, so the page paints it once under the clear canvas, as the engine's guide advises
-// for a still background (ENGINE-NOTES.md): behind the menus it fills the window, and in a performance it sits under
-// the part of the view named `stage`.
-const backdrop = document.querySelector('#backdrop'),
-  ground = document.querySelector('#ground');
+const PICTURES = [...SCENERY, 'assets/qiba.webp', 'assets/tangma.webp', 'assets/jijifeng.webp', INSTRUMENTS, 'assets/pad-drum.webp', 'assets/pad-gong.webp'];
 
 /** The stage of the performance: its frame, then the lane, notes and instruments of src/view.mjs, in stage units. */
 function buildWorld() {
+  theatre = createTheatre(game, loaded.slice(1, 1 + SCENERY.length));
   stageRoot = game.sprite();
   // The canvas covers the window, so notes coming in from the right are cut at the stage's edge.
   stageRoot.clipRect = { x: -2, y: -2, width: 964, height: 544 };
+  company = theatre.dress(stageRoot);
   game.sprite(drawStageFrame, stageRoot);
   view = createView(game, {
     words: t,
@@ -119,28 +120,18 @@ function buildWorld() {
 function arrange() {
   const screen = game.screen,
     performing = Boolean(stageRoot?.visible);
-  document.documentElement.dataset.mode = performing ? 'play' : 'menu';
-  ground.hidden = !performing || !playPage;
+  theatre?.fit(performing);
   if (playPage) {
     const r = playPage.rect('stage');
     stageRoot.x = r.x;
     stageRoot.y = r.y;
     stageRoot.scaleX = stageRoot.scaleY = r.width / 960;
-    // The same place in the page's pixels: the canvas spans the screen.
-    const box = game.canvas.getBoundingClientRect(),
-      unit = box.width / screen.width;
-    Object.assign(ground.style, {
-      left: `${box.left + (r.x - screen.x) * unit}px`,
-      top: `${box.top + (r.y - screen.y) * unit}px`,
-      width: `${r.width * unit}px`,
-      height: `${r.height * unit}px`
-    });
   }
   // The projection for assistive technology maps the canvas to the stage, whose size follows the screen.
   const size = `${Math.round(screen.width)}x${Math.round(screen.height)}`;
   if (size !== projected) {
     projected = size;
-    projection?.dispose();
+    if (projection) return projection.sync({ width: screen.width, height: screen.height });
     try {
       projection = createBrowserSemantics({ semantics, canvas: game.canvas, width: screen.width, height: screen.height, label: t('stage'), onError: (cause) => console.warn('semantics', cause) });
     } catch (cause) {
@@ -183,7 +174,7 @@ await play({
   height: 680,
   portrait: { width: 540, height: 960 },
   fit: 'expand',
-  transparent: true,
+  transparent: false,
   ...(softwareRendering() ? { pixelRatio: 0.75 } : {}),
   // Menus stand still most of the time: a frame is drawn only when something on the screen changed.
   renderMode: 'on-demand',
@@ -228,20 +219,22 @@ function say(words) {
 
 // ---- Strokes. ----
 const KEYS = { KeyD: ['gong', 'd'], KeyF: ['drum', 'f'], KeyJ: ['drum', 'j'], KeyK: ['gong', 'k'] };
-const PAD_KEYS = { 'pad:a': ['drum', 'pa'], 'pad:down': ['drum', 'pd'], 'pad:b': ['gong', 'pb'], 'pad:left': ['gong', 'pl'] };
+const PAD_KEYS = { 'pad:a': ['drum', 'j'], 'pad:down': ['drum', 'f'], 'pad:b': ['gong', 'k'], 'pad:left': ['gong', 'd'] };
 
 /** A stroke of `kind` by `hand` at page time `ms`. */
 function strikeAt(kind, hand, ms) {
   if (app.screen === 'cal') return calTap(ms, kind);
   if (app.screen !== 'play' || !app.run) return;
   const time = sound.heardAt(ms) - settings().offset / 1000;
-  const result = strike(app.run, kind, time, hand);
+  const result = strike(app.run, kind, time, hand, ms);
   const met = result.type === 'judged' && result.judgement !== 'miss' && result.note.kind === kind;
   const free = kind === 'drum' ? 'drum' : 'tai';
   const effect = met ? STROKE_SOUND[result.note.syllable]
     : result.type === 'double' ? 'double'
     : result.type === 'roll' && kind === 'drum' ? 'roll' : free;
   sound.strike(effect);
+  if (result.type === 'judged') app.judgements[result.note.index] = result.judgement;
+  company.strike(time, result);
   if (result.type === 'judged' && app.strokes.length < 2000) app.strokes.push({ judgement: result.judgement, off: result.off, at: time });
   const feedback = explainStrike(result, kind, time, app.chart.notes[app.run.next], lastMissed);
   view.struck(kind, result, feedback ? t(feedback.key, feedback) : '');
@@ -273,7 +266,8 @@ function padBuilt(made) {
       held.add(contact.session.pointerId);
       app.hud.padsDown[p.hand] = held.size;
       app.padPresses++;
-      strikeAt(p.kind, `${p.hand}${contact.session.pointerId}`, contact.timestamp);
+      // Pointer ids own the pressed appearance. Only the opposite pad can complete a big note.
+      strikeAt(p.kind, p.hand, contact.timestamp);
     });
     const release = (event) => {
       held.delete(event.payload.session.pointerId);
@@ -289,6 +283,7 @@ function padActivated(p, activation) {
   strikeAt(p.kind, p.hand, performance.now());
 }
 function releasePads() {
+  if (app.run) app.run.lastBig = null;
   for (const [hand, held] of contacts) {
     held.clear();
     app.hud.padsDown[hand] = 0;
@@ -311,6 +306,7 @@ window.addEventListener(
 );
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'hidden') return;
+  sound.endPreview?.();
   releasePads();
   if (app.screen === 'play') openMenu();
 });
@@ -327,9 +323,11 @@ function frame(seconds) {
   const missed = advance(app.run, time);
   if (missed.length) {
     lastMissed = missed.at(-1);
+    for (const note of missed) app.judgements[note.index] = 'miss';
     view.missed();
     if (app.lessonSkills) setLessonFeedback({ key: 'timingMissedHint' });
   }
+  company.frame(time, app.song.bpm, app.run.combo);
   view.show(app.run, time, speedOf(), seconds);
   app.hud.scoreLine = t('score', { n: app.run.score });
   app.hud.progress = Math.max(0, Math.min(1, time / app.chart.end));
@@ -399,6 +397,13 @@ function paintCoach(time) {
     coach.barShown = false;
     return;
   }
+  if (app.mode === 'reprise') {
+    coach.label = t('repriseBeats', app.reprise);
+    coach.hint = t('repriseHint');
+    coach.phase = 'lesson';
+    coach.barShown = false;
+    return;
+  }
   const { charge, activeUntil, bonus } = app.encore;
   const { phase, notice: last, bonusStart } = encoreFeedback;
   const age = last ? time - last.time : Infinity;
@@ -436,6 +441,7 @@ function showMenus() {
 function showTitle(focusName) {
   app.screen = 'title';
   app.run = null;
+  app.reprise = null;
   sound.stop();
   if (game.paused) game.resume();
   playPage = null;
@@ -495,19 +501,20 @@ function resetHud() {
   paintReadout();
 }
 
-async function startSong(id, difficulty, { step = null, completed = [] } = {}) {
+async function startSong(id, difficulty, { step = null, completed = [], reprise = null } = {}) {
   if (app.screen === 'loading') return;
   const lesson = id === LESSON_SONG.id;
   const encore = id === ENCORE_SONG.id;
   const song = lesson ? LESSON_SONG : encore ? ENCORE_SONG : songOf(id);
-  app.mode = lesson ? 'lesson' : encore ? 'encore' : 'song';
+  app.reprise = reprise;
+  app.mode = reprise ? 'reprise' : lesson ? 'lesson' : encore ? 'encore' : 'song';
   if (app.mode === 'song') {
     app.chosenAct = song;
     app.chosenLevel = difficulty;
   }
   if (notice === 'audioError') notice = null;
   if (game.paused) game.resume();
-  ground.dataset.act = encore ? 'jijifeng' : song.id;
+  company.start(song.id, songName(song.id), t('stageLights'));
   app.song = song;
   app.difficulty = difficulty;
   app.lessonStep = lesson ? step : null;
@@ -516,9 +523,10 @@ async function startSong(id, difficulty, { step = null, completed = [] } = {}) {
   lessonCounts = lesson ? { drum: 0, gong: 0, roll: 0 } : null;
   lastMissed = null;
   lastLessonFeedback = { key: 'timingReady' };
-  app.encore = encore ? createEncore() : null;
-  encoreFeedback = encore ? { phase: 'charge', notice: null, readyAt: null, bonusStart: 0 } : null;
-  app.chart = lesson ? buildLesson(step) : buildChart(song, difficulty);
+  app.encore = encore && !reprise ? createEncore() : null;
+  encoreFeedback = app.encore ? { phase: 'charge', notice: null, readyAt: null, bonusStart: 0 } : null;
+  app.chart = reprise ? reprise.chart : lesson ? buildLesson(step) : buildChart(song, difficulty);
+  app.judgements = [];
   app.time = 0;
   app.run = null;
   app.result = null;
@@ -530,7 +538,7 @@ async function startSong(id, difficulty, { step = null, completed = [] } = {}) {
   screens.stack.open(screens.SCREENS.play);
   arrange();
   try {
-    const [voice] = await game.loading([lesson ? sound.clicks(app.chart.beats + 2, 60 / song.bpm, LEAD.seconds) : sound.start(song)], { label: t('loading') });
+    const [voice] = await game.loading([lesson || reprise ? sound.clicks(app.chart.beats + 2, 60 / song.bpm, LEAD.seconds) : sound.start(song)], { label: t('loading') });
     if (!voice) throw new Error('The backing voice did not start.');
   } catch (cause) {
     console.warn('Opera Drums score could not start', cause);
@@ -570,11 +578,14 @@ function finish() {
   const result = resultOf(app.run);
   let best = false;
   const isLesson = app.mode === 'lesson';
-  const kept = isLesson || save.update((data) => {
+  // A targeted drill can only change its own report, never the scorebook.
+  const drill = app.mode === 'reprise';
+  const kept = isLesson || drill || save.update((data) => {
     best = recordRun(data, app.song.id, app.difficulty, result, { count: app.mode === 'song' });
   });
   if (!kept) notice = 'saveRefused';
-  app.result = { ...result, best, kept, mode: app.mode, skills: [...(app.lessonSkills ?? [])] };
+  const passage = isLesson ? null : drill ? app.reprise : chooseReprise(app.chart, app.judgements);
+  app.result = { ...result, best, kept, passage, mode: app.mode, skills: [...(app.lessonSkills ?? [])] };
   app.screen = 'end';
   sound.stop();
   sound.cue?.(isLesson || result.cleared ? 'clear' : 'retry');
@@ -582,7 +593,7 @@ function finish() {
   showMenus();
   screens.stack.closeAll();
   screens.stack.open(screens.SCREENS.end);
-  say(isLesson ? t('practiceLearned', { n: app.result.skills.length }) : `${t(result.rank)}, ${t('score', { n: result.score })}`);
+  say(drill ? t('repriseReport', { before: passage.original.great, after: result.counts.great, n: result.counts.miss }) : isLesson ? t('practiceLearned', { n: app.result.skills.length }) : `${t(result.rank)}, ${t('score', { n: result.score })}`);
   focusSoon(app.result.mode === 'lesson' ? 'play-song' : app.result.cleared && app.result.mode === 'song' && app.song.id === 'qiba' && app.difficulty === 'easy' ? 'encore-next' : 'again');
 }
 
@@ -679,7 +690,7 @@ const act = {
   openOptions,
   chooseAct(id) {
     app.chosenAct = songOf(id);
-    sound.cue?.('select');
+    sound.cue?.('select-' + id);
   },
   chooseLevel(level) {
     app.chosenLevel = level;
@@ -719,9 +730,11 @@ const act = {
   resume: () => closeMenu(),
   restart() {
     sound.resume();
-    startSong(app.song.id, app.difficulty, { step: app.lessonStep, completed: app.lessonCompletedBefore });
+    startSong(app.song.id, app.difficulty, { step: app.lessonStep, completed: app.lessonCompletedBefore, reprise: app.reprise });
   },
-  again: () => startSong(app.song.id, app.difficulty),
+  again: () => startSong(app.song.id, app.difficulty, { reprise: app.reprise }),
+  drill: () => startSong(app.song.id, app.difficulty, { reprise: app.result.passage }),
+  fullSong: () => startSong(app.song.id, app.difficulty),
   quit(focusName) {
     sound.resume();
     showTitle(focusName);
@@ -767,6 +780,7 @@ onLanguage(() => {
   game.canvas.setAttribute('aria-label', t('stage'));
   if (app.mode === 'lesson' && app.run) setLessonFeedback(lastLessonFeedback);
   else if (app.run) paintReadout();
+  if (app.song) company.relabel(songName(app.song.id), t('stageLights'));
   if (app.song) app.hud.songLine = app.mode === 'song' ? `${songName(app.song.id)} · ${levelName(app.difficulty)}` : songName(app.song.id);
   relabel();
 });

@@ -123,10 +123,20 @@ try {
   await unnamed();
   const pad = await placeOf('Strike the drum (F)');
   check(pad && pad.height >= 44, `the F drum pad is on the page where the tree says (${pad && Math.round(pad.width)}×${pad && Math.round(pad.height)} px)`);
-  const before = await state(() => window.operaDrums.sound.heardAt());
+  // Wait for an unplayed drum. The gap after the fourth key contains several
+  // big gongs, where a drum press correctly produces no new drum judgement.
   await page.mouse.move(pad.x, pad.y);
+  const drumTime = await state(() => {
+    const { app, sound } = window.operaDrums;
+    return app.chart.notes.find(n => n.kind === 'drum' && !n.roll && n.t > sound.heardAt() + 0.15).t;
+  });
+  await page.waitForFunction(t => window.operaDrums.sound.heardAt() >= t - 0.025, drumTime, { timeout: 5000, polling: 'raf' });
+  const before = await state(() => window.operaDrums.sound.heardAt());
   await page.mouse.down();
   await page.waitForTimeout(60);
+  check(await state(({ before, drumTime }) => window.operaDrums.app.strokes.some(s =>
+    s.at >= before - 0.04 && Math.abs(s.at - drumTime) < 0.1 && s.judgement !== 'miss'), { before, drumTime }),
+    'the press itself was judged before release on the intended drum');
   check(await state(() => window.operaDrums.app.hud.padsDown.f === 1), 'a pressed pad lights at once');
   const lit = await page.screenshot({ clip: { x: pad.x - 20, y: pad.y + pad.height / 2 - 14, width: 40, height: 10 } });
   await page.mouse.move(5, 5);
@@ -135,7 +145,6 @@ try {
   check(await state(() => window.operaDrums.app.hud.padsDown.f === 0), 'release outside clears the held pad');
   const plain = await page.screenshot({ clip: { x: pad.x - 20, y: pad.y + pad.height / 2 - 14, width: 40, height: 10 } });
   check(!lit.equals(plain), 'the engine draws the held pad lighter than the free one');
-  check(await state((t) => window.operaDrums.app.strokes.some((s) => s.at >= t - 0.1), before), 'the press itself was judged, at the moment it went down');
 
   await page.keyboard.press('p');
   await until(page, () => window.operaDrums.screen === 'menu' && window.operaDrums.game.paused);
@@ -213,6 +222,26 @@ try {
   const end = await matchBaseline(page, GAME, 'end', { limit: 0.03 });
   check(end.written || end.passed, `the end looks as its baseline (${(end.share * 100).toFixed(2)}% differs; the numbers change a little from run to run)`);
   check(/^Play it again$/.test(await focused()), `the end offers the song again first (${await focused()})`);
+  if (result.passage) {
+    const stored = await state(() => localStorage.getItem('opera-drums'));
+    check(await tabTo(/^Practise beats /), 'the curtain call offers the weakest phrase');
+    await page.keyboard.press('Enter');
+    await until(page, () => window.operaDrums.screen === 'play' && window.operaDrums.app.mode === 'reprise', 15);
+    check(await state(() => {
+      const { app } = window.operaDrums;
+      return app.chart === app.reprise.chart && app.chart.notes.length > 0 && app.chart.notes[0].beat >= 4;
+    }), 'the isolated phrase has a fresh count-in');
+    await until(page, () => window.operaDrums.screen === 'end', 22);
+    await page.waitForTimeout(420);
+    check((await shown()).some(line => line.includes('Practice only')), 'the drill reports its own result');
+    const grades = await state(() => {
+      const { passage, counts } = window.operaDrums.app.result;
+      return ['great', 'ok', 'miss'].map(key => `${passage.original[key]} → ${counts[key]}`);
+    });
+    const labels = await shown();
+    check(grades.every(grade => labels.some(label => label.includes(grade))), 'the practice report compares every timing grade with the original phrase');
+    check(await state(() => localStorage.getItem('opera-drums')) === stored, 'practice leaves the whole scorebook untouched');
+  }
   check(await tabTo(/^Back to the songs$/), 'Tab reaches the way back');
   await page.keyboard.press('Enter');
   await until(page, () => window.operaDrums.screen === 'title');

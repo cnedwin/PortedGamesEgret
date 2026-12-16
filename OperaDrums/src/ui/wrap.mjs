@@ -4,7 +4,9 @@
 let context = null;
 function measurer() {
   if (context) return context;
-  const canvas = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(8, 8) : document.createElement('canvas');
+  // A detached canvas shares the browser's fallback fonts. OffscreenCanvas can
+  // choose a narrower Latin face on a system whose default language is Chinese.
+  const canvas = typeof document === 'undefined' ? new OffscreenCanvas(8, 8) : document.createElement('canvas');
   context = canvas.getContext('2d');
   return context;
 }

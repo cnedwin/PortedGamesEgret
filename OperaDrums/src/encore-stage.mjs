@@ -30,6 +30,26 @@ function seal(g, color, radius, strong) {
   rect(g, color, radius - 2, -3, strong ? 4 : 3, 6);
 }
 
+// Two small hanging gongs at the left of the judgement line mark the unlocked
+// two-hand stroke. They stay off the travelling notation.
+function pairOfGongs(g, lit) {
+  rect(g, 0x42171a, 17, -15, 78, 30);
+  rect(g, BRASS, 22, -18, 68, 3);
+  rect(g, IVORY, 27, -18, 58, 1);
+  for (const x of [39, 73]) {
+    rect(g, GOLD, x - 1, -16, 2, 9);
+    g.beginFill(0x4b250f).drawCircle(x, 2, 13).endFill();
+    g.lineStyle(2, GOLD).drawCircle(x, 2, 13).lineStyle(0);
+    g.beginFill(lit ? BRIGHT : BRASS).drawCircle(x, 2, 10).endFill();
+    g.beginFill(lit ? IVORY : GOLD).drawCircle(x, 2, 5).endFill();
+  }
+}
+
+function trace(g) {
+  for (let i = 0; i < 6; i++) rect(g, GOLD, -12 * (i + 1), -1, 12, 2, 0.9 - i * 0.13);
+  g.beginFill(IVORY).moveTo(-13, 0).lineTo(0, -3).lineTo(8, 0).lineTo(0, 3).endFill();
+}
+
 /** The Encore accents sit beneath the seals. All geometry is built once and the lane itself stays still. */
 export function createEncoreStage(game, layer, layout) {
   function pair(lineColor, ringColor, radius, strong) {
@@ -44,6 +64,14 @@ export function createEncoreStage(game, layer, layout) {
   const active = pair(GOLD, BRIGHT, 52, true);
   const flare = pair(BRIGHT, IVORY, 55, true);
   const release = pair(ROSE, ROSE, 52, false);
+  const waiting = game.sprite(g => pairOfGongs(g, false), layer);
+  const ringing = game.sprite(g => pairOfGongs(g, true), layer);
+  waiting.y = ringing.y = layout.laneY;
+  const top = game.sprite(trace, layer);
+  const bottom = game.sprite(trace, layer);
+  top.y = layout.laneTop + 8;
+  bottom.y = layout.laneBottom - 8;
+  waiting.visible = ringing.visible = top.visible = bottom.visible = false;
   let phase = 'charge';
   let pulse = null;
   let age = 0;
@@ -54,6 +82,9 @@ export function createEncoreStage(game, layer, layout) {
     phase = next;
     show(ready, phase === 'ready');
     show(active, phase === 'active');
+    waiting.visible = phase === 'ready';
+    ringing.visible = phase === 'active';
+    if (phase !== 'active') top.visible = bottom.visible = false;
   }
 
   function paintPulse() {
@@ -61,6 +92,11 @@ export function createEncoreStage(game, layer, layout) {
     const { art, duration, strength, startScale, endScale } = pulse;
     const fraction = Math.min(1, age / duration);
     const reduced = game.reducedMotion;
+    top.visible = bottom.visible = !reduced && pulse.kind === 'start' && phase === 'active' && fraction < 1;
+    if (top.visible) {
+      top.x = bottom.x = layout.hitX + 72 + (880 - layout.hitX) * (1 - (1 - fraction) ** 2);
+      top.alpha = bottom.alpha = Math.min(1, (1 - fraction) * 4);
+    }
     const remaining = 1 - fraction;
     art.edge.alpha = remaining * strength * (reduced ? 0.64 : 1);
     art.rim.alpha = art.edge.alpha;
@@ -77,7 +113,7 @@ export function createEncoreStage(game, layer, layout) {
       if (!CUES[kind]) return;
       if (pulse) show(pulse.art, false);
       const art = kind === 'break' ? release : flare;
-      pulse = { art, ...CUES[kind] };
+      pulse = { kind, art, ...CUES[kind] };
       age = 0;
       show(art, true);
       paintPulse();

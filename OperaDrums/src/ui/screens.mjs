@@ -21,6 +21,16 @@ const RANKS = ['fail', 'clear', 'fullCombo', 'perfect'];
 const WIDEST_SCORE = 888888;
 /** The widths the views are laid out at, at the least: the wide design, and a phone held upright. */
 const WIDE = 960, TALL = 540;
+// Landscape phones can have just 325 CSS pixels for the full 680-unit page.
+const THUMB = 94;
+function phoneType(part) {
+  // Live labels are measured against the widest score and all three titles.
+  // Use the same type size to lay them out and to draw the bound value.
+  if (part.name?.startsWith('level-') || ['start', 'encore', 'about', 'bpm'].includes(part.name)) return part;
+  if (part.type === 'button' || part.type === 'toggle') return { ...part, size: Math.max(22, part.size ?? 0) };
+  if (part.type === 'text' && part.height >= 26 && !part.text.includes('\n')) return { ...part, size: Math.max(19, part.size ?? SKIN.size) };
+  return part.children ? { ...part, children: part.children.map(phoneType) } : part;
+}
 const card = (more) => ({ type: 'panel', card: true, color: C.sheet, border: BRASS, ...more });
 const text = (name, words, more = {}) => ({ type: 'text', ...(name === undefined ? {} : { name }), text: words, ...more });
 
@@ -42,7 +52,8 @@ export function createScreens(game, { words, app, act, semantics }) {
     const page = game.show({
       skin: SKIN,
       ...description,
-      root: fitWords(description.root, WIDE, SKIN),
+      root: fitWords(phoneType(description.root), WIDE, SKIN),
+      ...(description.tablet ? { tablet: fitWords(description.tablet, WIDE, SKIN) } : {}),
       ...(description.portrait ? { portrait: fitWords(description.portrait, TALL, SKIN) } : {})
     }, options);
     // A single delayed present keeps static WebKit menus visible without a continuous loop.
@@ -66,7 +77,7 @@ export function createScreens(game, { words, app, act, semantics }) {
   const actWidth = (shape) => (PROGRAM[shape] - 20) / 3;
   const actNameSize = (shape) => fitSize(ACT_IDS.map((id) => words.songName(id)), actWidth(shape) - 14, 21, { bold: true, min: 12 });
   // Upright, the three difficulties stand one above another, each the width of the page.
-  const levelRoom = (shape) => (shape === 'tall' ? PROGRAM.tall : (PROGRAM.wide - 16) / 3) - 16;
+  const levelRoom = (shape) => (PROGRAM[shape] - 16) / 3 - 16;
   const bestLines = [t('bestNone'), ...RANKS.map((rank) => t('bestOf', { rank: t(rank), score: WIDEST_SCORE }))];
   const levelWords = (level, best, chosen) => `${chosen ? '✓ ' : ''}${words.levelName(level)} · ${best}`;
   const levelSize = (shape) => fitBroken(LEVELS.flatMap((level) => bestLines.map((best) => levelWords(level, best, true))), levelRoom(shape), shape === 'tall' ? 19 : 17, { bold: true, min: 11 });
@@ -82,18 +93,20 @@ export function createScreens(game, { words, app, act, semantics }) {
       children: [
         // The picture says nothing the act's name does not; it stays out of the tree.
         { type: 'image', src: `assets/${id}.webp`, width: 'fill', height: 'fill' },
-        { type: 'panel', anchor: 'bottom', width: 'fill', height: 40, color: 0x120f0d, alpha: 0.86, children: [
+        { type: 'panel', anchor: 'bottom', width: 'fill', height: 40, color: 0x090e1a, alpha: 0.92, children: [
           text('act-name-' + id, words.songName(id), { anchor: 'center', width: 'fill', height: 40, size: nameSize, bold: true, align: 'center' })
         ] },
-        { type: 'panel', name: 'chosen-' + id, label: t('chosen'), anchor: 'top-right', x: 6, y: 6, width: 66, height: 26, color: C.gold, alpha: 1, children: [
-          text(undefined, t('chosen'), { anchor: 'center', width: 'fill', height: 26, size: 14, bold: true, align: 'center', color: C.gongText })
+        { type: 'panel', name: 'chosen-' + id, label: t('chosen'), width: 'fill', height: 'fill', border: { color: C.bright, width: 3 }, children: [
+          { type: 'panel', anchor: 'top-right', x: 6, y: 6, width: 66, height: 26, color: C.bright, alpha: 1, children: [
+            text(undefined, t('chosen'), { anchor: 'center', width: 'fill', height: 26, size: 14, bold: true, align: 'center', color: C.gongText })
+          ] }
         ] }
       ]
     };
   }
   const titleHead = (shape, h) => ({ type: 'panel', layout: 'row', gap: 10, height: Math.max(44, h), align: 'center', children: [
     text('songs', t('songs'), { width: 'fill', height: 32, size: 24, bold: true, color: C.gold }),
-    button('encore', t('encore'), { width: encoreWidth[shape], height: h, size: encoreSize(shape), color: 0x38251c, textColor: C.gold })
+    button('encore', t('encore'), { width: encoreWidth[shape], height: h, size: encoreSize(shape), color: 0x263546, textColor: C.gold })
   ] });
   const titleActs = (shape, height) => ({ type: 'panel', layout: 'row', gap: 10, height, children: ACT_IDS.map((id) => actCard(id, height, actNameSize(shape))) });
   const notes = () => ACT_IDS.map((id) => (words.language() === 'zh' ? songOf(id).noteZh : songOf(id).noteEn));
@@ -102,8 +115,8 @@ export function createScreens(game, { words, app, act, semantics }) {
     text('bpm', '', { width: 150, height: 26, size: 15, color: C.gold, align: 'right' })
   ] });
   const titleLevels = (shape, height) => ({ type: 'panel', name: 'levels', label: t('chooseLevel'), gap: 8,
-    ...(shape === 'tall' ? { layout: 'column', height: LEVELS.length * height + (LEVELS.length - 1) * 8 } : { layout: 'row', height }),
-    children: LEVELS.map((level) => button('level-' + level, words.levelName(level), { width: 'fill', height, size: levelSize(shape), color: 0x1f1c16 })) });
+    layout: 'row', height,
+    children: LEVELS.map((level) => button('level-' + level, words.levelName(level), { width: 'fill', height, size: levelSize(shape), color: C.well })) });
   // The way in names the act and the difficulty; where that is too long for one line it takes two.
   const titleLaunch = (shape, h) => ({ type: 'panel', layout: 'row', gap: 12, height: h, align: 'center', children: [
     button('practice', t('practice'), { width: 150, height: Math.max(48, h), textColor: C.gold }),
@@ -118,33 +131,41 @@ export function createScreens(game, { words, app, act, semantics }) {
   const noticeLines = (width) => (app.notice ? wrapLines(t(app.notice), width, 14).join('\n') : '');
 
   function openTitle(context) {
-    const landscape = {
+    const mark = (width) => words.language() === 'zh'
+      ? { type: 'image', name: 'brand', src: 'assets/brush-title.webp', width, height: Math.round(width / 3) }
+      : brand(width, width > 280 ? 65 : 50, 2);
+    const tools = (height) => ({ type: 'panel', layout: 'row', gap: 10, width: 250, height, children: [
+      button('guide', t('howTitle'), { width: 132, height, size: 18 }),
+      button('options', t('settings'), { width: 108, height, size: 18 })
+    ] });
+    const programme = (shape, tall) => [
+      titleHead(shape, tall ? 70 : 52), titleActs(shape, tall ? 236 : 266), titleAbout(shape),
+      titleLevels(shape, tall ? 70 : 60), titleLaunch(shape, tall ? 76 : 64)
+    ];
+    const landscape = (phone) => ({
       type: 'panel', width: 'fill', height: 'fill', children: [
-        { type: 'panel', anchor: 'left', x: 52, width: 300, height: 440, layout: 'column', gap: 10, align: 'start', children: [
-          { type: 'panel', width: 78, height: 4, color: C.red, alpha: 1 },
-          brand(300, 92, 2),
-          text('tagline', t('tagline'), { width: 300, height: 28, size: 20, color: C.muted }),
-          { type: 'panel', layout: 'row', gap: 8, width: 300, height: 44, children: [
-            button('guide', t('howTitle'), { width: 120, height: 44, size: 16 }),
-            button('options', t('settings'), { width: 96, height: 44, size: 16 })
-          ] },
-          text('notice', '', { width: 300, height: 70, size: 14, color: C.cream })
+        { type: 'panel', anchor: 'bottom-left', x: 36, y: 24, width: 316, height: 280, layout: 'column', gap: 10, justify: 'end', align: 'start', children: [
+          mark(310),
+          text('tagline', t('tagline'), { width: 312, height: 30, size: 22, color: C.paper, bold: true }),
+          tools(phone ? THUMB : 52)
         ] },
-        { type: 'panel', anchor: 'right', x: 44, width: 560, height: 520, layout: 'column', gap: 10, children: [
-          titleHead('wide', 48), titleActs('wide', 256), titleAbout('wide'), titleLevels('wide', 58), titleLaunch('wide', 56)
-        ] }
+        text('notice', '', { anchor: 'top-left', x: 28, y: 20, width: 322, height: 72, size: 16, color: C.cream }),
+        { type: 'panel', anchor: 'right', x: 22, width: 584, height: phone ? 628 : 560, color: C.night, alpha: .85, border: BRASS,
+          padding: 12, layout: 'column', gap: 14, justify: 'center', children: phone
+            ? [titleHead('wide', THUMB), titleActs('wide', 234), titleAbout('wide'), titleLevels('wide', THUMB), titleLaunch('wide', THUMB)]
+            : programme('wide', false) }
       ]
-    };
+    });
     const portrait = {
-      type: 'panel', width: 'fill', height: 'fill', padding: 18, layout: 'column', gap: 10, justify: 'center', children: [
-        { type: 'panel', layout: 'row', gap: 8, height: 72, align: 'center', children: [
-          { ...brand(PROGRAM.tall - 110 - 88 - 16, 60, 1), width: 'fill', height: 72 },
-          button('guide', t('howTitle'), { width: 110, height: 64, size: 16 }),
-          button('options', t('settings'), { width: 88, height: 64, size: 16 })
+      type: 'panel', width: 'fill', height: 'fill', children: [
+        { type: 'panel', anchor: 'top-right', x: 16, y: 42, width: 256, height: 280, layout: 'column', gap: 10, justify: 'center', children: [
+          mark(250),
+          text('tagline', t('tagline'), { height: 30, size: 18, color: C.paper, bold: true }),
+          tools(70)
         ] },
-        text('tagline', t('tagline'), { height: 26, size: 18, color: C.muted }),
-        text('notice', '', { height: 52, size: 14, color: C.cream }),
-        titleHead('tall', 64), titleActs('tall', 214), titleAbout('tall'), titleLevels('tall', 62), titleLaunch('tall', 64)
+        { type: 'panel', anchor: 'bottom', y: 18, width: 528, height: 572, padding: 12, layout: 'column', gap: 14, justify: 'center',
+          color: C.night, alpha: .95, border: BRASS, children: programme('tall', true) },
+        text('notice', '', { anchor: 'bottom', y: 595, width: 500, height: 46, size: 16, bold: true, align: 'center', color: C.cream })
       ]
     };
     const chosen = (id) => app.chosenAct.id === id;
@@ -167,10 +188,10 @@ export function createScreens(game, { words, app, act, semantics }) {
     for (const level of LEVELS)
       bind['level-' + level] = {
         text: () => breakAtDot(levelWords(level, bestLine(app.chosenAct.id, level), app.chosenLevel === level), levelRoom(shape()), levelSize(shape()), { bold: true }),
-        color: () => (app.chosenLevel === level ? C.chosen : 0x1f1c16),
+        color: () => (app.chosenLevel === level ? C.chosen : C.well),
         tap: () => act.chooseLevel(level)
       };
-    return view({ label: t('title'), root: landscape, portrait }, { bind, gamepad: true });
+    return view({ label: t('title'), root: landscape(true), tablet: landscape(false), portrait }, { bind, gamepad: true });
   }
 
   // ---- How to strike, and the encore: words and two buttons. ----
@@ -192,7 +213,7 @@ export function createScreens(game, { words, app, act, semantics }) {
       ] }
     ] });
     const sized = (part) => ({ ...part, height: part.children.reduce((sum, child) => sum + child.height, 0) + (part.children.length - 1) * part.gap + part.padding * 2 });
-    return modal(context, { label: t('howTitle'), root: sized(describe(520, 44, 16)), portrait: sized(describe(452, 64, 18)) }, { bind: {
+    return modal(context, { label: t('howTitle'), root: sized(describe(790, THUMB, 20)), tablet: sized(describe(520, 44, 16)), portrait: sized(describe(452, 70, 18)) }, { bind: {
       'sample-drum': { tap: () => act.sample('drum') },
       'sample-gong': { tap: () => act.sample('tai') },
       lesson: { tap: () => act.startLesson() },
@@ -212,7 +233,7 @@ export function createScreens(game, { words, app, act, semantics }) {
         ] }
       ] });
     };
-    return modal(context, { label: t('encore'), root: describe(480, 50, 17), portrait: describe(452, 64, 19) }, { bind: {
+    return modal(context, { label: t('encore'), root: describe(720, THUMB, 20), tablet: describe(480, 50, 17), portrait: describe(452, 70, 19) }, { bind: {
       'encore-start': { tap: () => act.startEncore() },
       close: { tap: () => context.close() }
     } });
@@ -229,7 +250,7 @@ export function createScreens(game, { words, app, act, semantics }) {
   }
   function openOptions(context) {
     const fromTitle = context.params?.from !== 'pause';
-    const describe = (width, h) => {
+    const describe = (width, h, split = false) => {
       const rows = [
         text('heading', t('settings'), { height: 44, size: 32, bold: true }),
         { type: 'toggle', name: 'sound', text: t('sound'), height: h },
@@ -244,6 +265,12 @@ export function createScreens(game, { words, app, act, semantics }) {
         ...(fromTitle ? [button('calibrate', t('calibrate'), { height: h, size: 16 })] : []),
         primary('close', t('close'), { height: Math.max(50, h) })
       ];
+      if (split) {
+        // Keep the three steppers in one column and the toggles in the other.
+        const columns = [rows.splice(1, 3), rows.splice(1, 3)];
+        rows.splice(1, 0, { type: 'panel', layout: 'row', gap: 14, height: (h + 2) * 3 + 16,
+          children: columns.map(children => ({ type: 'panel', layout: 'column', width: 'fill', height: 'fill', gap: 8, children })) });
+      }
       return card({ anchor: 'center', width: width + 48, padding: 24, layout: 'column', gap: 8,
         height: rows.reduce((sum, row) => sum + row.height, 0) + (rows.length - 1) * 8 + 48, children: rows });
     };
@@ -264,7 +291,7 @@ export function createScreens(game, { words, app, act, semantics }) {
       close: { tap: () => context.close() }
     };
     if (fromTitle) bind.calibrate = { tap: () => act.openCalibration() };
-    return modal(context, { label: t('settings'), root: describe(440, 44), portrait: describe(444, 64) }, { bind });
+    return modal(context, { label: t('settings'), root: describe(896, THUMB, true), tablet: describe(440, 44), portrait: describe(444, 70) }, { bind });
   }
 
   // ---- The delay: strokes with the clapper's clicks. ----
@@ -275,7 +302,7 @@ export function createScreens(game, { words, app, act, semantics }) {
         text('heading', t('calTitle'), { height: 44, size: 32, bold: true }),
         how,
         text('count', '', { height: 52, size: 16, color: C.gold }),
-        { type: 'panel', name: 'tap', role: 'button', label: t('calTap'), height: 84, color: C.drum, alpha: 1, border: BRASS, children: [
+        { type: 'panel', name: 'tap', role: 'button', label: t('calTap'), height: Math.max(84, h), color: C.drum, alpha: 1, border: BRASS, children: [
           text('tap-word', t('calTap'), { anchor: 'center', width: 'fill', height: 40, size: 22, bold: true, align: 'center', color: C.cream })
         ] },
         ...(settings().sound ? [] : [wrapped('needs-sound', t('calNeedsSound'), width, { size: size - 1, color: C.rose })]),
@@ -287,7 +314,7 @@ export function createScreens(game, { words, app, act, semantics }) {
       return card({ anchor: 'center', width: width + 48, padding: 24, layout: 'column', gap: 10,
         height: rows.reduce((sum, row) => sum + row.height, 0) + (rows.length - 1) * 10 + 48, children: rows });
     };
-    return modal(context, { label: t('calTitle'), root: describe(440, 50, 16), portrait: describe(444, 64, 18) }, { bind: {
+    return modal(context, { label: t('calTitle'), root: describe(700, THUMB, 20), tablet: describe(440, 50, 16), portrait: describe(444, 70, 18) }, { bind: {
       // The engine omits empty optional text from semantic publication.
       count: { text: () => app.cal.message },
       // The pad stands there from the start, dim until the clapper plays, so the dialog does not change its shape.
@@ -314,7 +341,7 @@ export function createScreens(game, { words, app, act, semantics }) {
       return card({ anchor: 'center', width: width + 48, padding: 24, layout: 'column', gap: 10,
         height: rows.reduce((sum, row) => sum + row.height, 0) + (rows.length - 1) * 10 + 48, children: rows });
     };
-    return modal(context, { label: t('paused'), root: describe(480, 52, false), portrait: describe(452, 64, true) }, {
+    return modal(context, { label: t('paused'), root: describe(680, THUMB, false), tablet: describe(480, 52, false), portrait: describe(452, 70, true) }, {
       dismiss: () => act.resume(),
       resume: () => act.resume(),
       bind: {
@@ -329,21 +356,23 @@ export function createScreens(game, { words, app, act, semantics }) {
   // ---- The curtain call, and the end of the lesson. ----
   function openEnd() {
     const r = app.result;
-    const portraitId = r.mode === 'encore' ? 'jijifeng' : app.song.id;
+    const drill = r.mode === 'reprise';
+    const portraitId = app.song.id === 'encore' ? 'jijifeng' : app.song.id;
     const nextEncore = r.cleared && r.mode === 'song' && app.song.id === 'qiba' && app.difficulty === 'easy';
-    const stat = (key, value, small) => ({ type: 'panel', name: 'stat-' + key, label: t(key), card: true, color: C.cell, layout: 'column', padding: 6, height: 'fill', width: 'fill', children: [
+    const stat = (key, value, small) => ({ type: 'panel', name: 'stat-' + key, label: t(key) + ' ' + value, card: true, color: C.cell, layout: 'column', padding: 6, height: 'fill', width: 'fill', children: [
       text('stat-value-' + key, String(value), { height: 'fill', size: 21, bold: true, align: 'center' }),
       text('stat-name-' + key, t(key), { height: small + 8, size: small, align: 'center', color: C.muted })
     ] });
     // `small` is the size of the least words: larger upright, where the page is drawn smaller.
     const describe = (width, leadHeight, h, small) => {
       const notes = [
+        ...(drill ? [wrapped('reprise-report', t('repriseCompare', r.passage), width, { size: small + 1, color: C.gold })] : []),
         ...(r.kept ? [] : [wrapped('save-notice', t('saveRefused'), width, { size: small, color: C.cream })]),
         ...(nextEncore ? [wrapped('encore-hint', t('encoreNextHint'), width, { size: small + 1, color: C.gold })] : [])
       ];
       const rows = [
         { type: 'panel', layout: 'row', gap: 12, height: 44, align: 'center', children: [
-          text('heading', t('curtainCall'), { width: 'fill', height: 44, size: 32, bold: true }),
+          text('heading', t(drill ? 'reprise' : 'curtainCall'), { width: 'fill', height: 44, size: 32, bold: true }),
           text('subtitle', r.mode === 'encore' ? words.songName('encore') : t('resultTitle', { song: words.songName(app.song.id), level: words.levelName(app.difficulty) }),
             { width: 300, height: 26, size: 15, align: 'right', color: C.gold })
         ] },
@@ -357,14 +386,17 @@ export function createScreens(game, { words, app, act, semantics }) {
           ] }
         ] },
         { type: 'panel', layout: 'column', gap: 6, height: 2 * 66 + 6, children: [
-          { type: 'panel', layout: 'row', gap: 6, height: 66, children: [stat('great', r.counts.great, small), stat('ok', r.counts.ok, small), stat('miss', r.counts.miss, small)] },
+          { type: 'panel', layout: 'row', gap: 6, height: 66, children: ['great', 'ok', 'miss'].map(key =>
+            stat(key, drill ? `${r.passage.original[key]} → ${r.counts[key]}` : r.counts[key], small)) },
           { type: 'panel', layout: 'row', gap: 6, height: 66, children: [stat('maxCombo', r.maxCombo, small), stat('rollCount', r.rolls, small), stat('doubleCount', r.doubles, small)] }
         ] },
         ...notes,
+        ...(r.passage && !drill ? [button('drill', t('repriseAction', r.passage), { width: 'fill', height: h, color: 0x13423e, textColor: C.paper })] : []),
         { type: 'panel', layout: 'row', gap: 10, height: h, children: [
+          ...(drill ? [button('full-song', t('repriseWhole'), { width: 'fill', height: h })] : []),
           ...(nextEncore ? [primary('encore-next', t('encoreNext'), { width: 'fill', height: h })] : []),
           (nextEncore ? button : primary)('again', t('again'), { width: 'fill', height: h }),
-          button('quit', t('quit'), { width: nextEncore ? 'fill' : 190, height: h })
+          button('quit', t('quit'), { width: nextEncore || drill ? 'fill' : 190, height: h })
         ] }
       ];
       return card({ anchor: 'center', width: width + 48, padding: 22, layout: 'column', gap: 12,
@@ -374,8 +406,10 @@ export function createScreens(game, { words, app, act, semantics }) {
       again: { tap: () => act.again() },
       quit: { tap: () => act.quit() }
     };
+    if (drill) bind['full-song'] = { tap: () => act.fullSong() };
+    else if (r.passage) bind.drill = { tap: () => act.drill() };
     if (nextEncore) bind['encore-next'] = { tap: () => act.startEncore() };
-    return view({ label: t('curtainCall'), root: describe(620, 170, 52, 14), portrait: describe(452, 150, 64, 16) }, { bind, gamepad: true });
+    return view({ label: t('curtainCall'), root: describe(780, 160, THUMB, 18), tablet: describe(620, 156, 50, 14), portrait: describe(452, 150, 70, 16) }, { bind, gamepad: true });
   }
 
   function openLessonEnd() {
@@ -413,7 +447,7 @@ export function createScreens(game, { words, app, act, semantics }) {
       quit: { tap: () => act.quit('practice') }
     };
     for (const id of ['drum', 'gong', 'double', 'roll']) if (!done.has(id)) bind['retry-' + id] = { tap: () => act.retryStep(id) };
-    return view({ label: t('practiceDone'), root: describe(560, 2, 44), portrait: describe(452, 1, 64) }, { bind, gamepad: true });
+    return view({ label: t('practiceDone'), root: describe(840, 2, THUMB), tablet: describe(560, 2, 44), portrait: describe(452, 1, 70) }, { bind, gamepad: true });
   }
 
   const SCREENS = {
