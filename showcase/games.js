@@ -236,12 +236,12 @@ export const GAMES = [
     id: 'nine', folder: 'NineProvinces', kind: '3d',
     scenes: [
       { zh: "开篇插画 · 烽火映都城，主将回望", en: "Illustrated title screen · A commander looks back at the burning capital" },
-      { zh: "巡城 · 建业江防船坞，水门内停着楼船", en: "City tour · A tower ship at the naval yard in Jianye" },
-      { zh: "夕照南皮 · 暂停阅阵，近看关羽和麾下枪兵", en: "Nanpi at sunset · Inspect Guan Yu and his spearmen before battle" },
+      { zh: "洛阳南门 · 暮色里的商摊、挑夫和推车", en: "Luoyang at dusk · Traders, porters and a cart outside the south gate" },
+      { zh: "夕照南皮 · 冲车帘上的云纹与随车护卫", en: "Nanpi at sunset · The escort and its cloud-embroidered carriage" },
     ],
     zh: "九州烽烟", en: "Nine Provinces Ablaze",
     genre: { zh: "三国沙盒大战略", en: "Three Kingdoms sandbox strategy" },
-    summary: { zh: "从五个年代入局，执掌诸侯或自立旗号。走进洛阳城门下的街市，巡视建业船坞，算清秋收前的军费，决定何时卖粮、赈济与请匠。七十六城连成一片三维天下，军团相遇就地交锋。也可直入「夕照南皮」，近看关羽、黄忠与冲车队，鸣鼓争夺城门和本营。", en: "Choose one of five eras and lead a faction or raise your own banner. Walk through Luoyang’s market, survey the docks at Jianye and budget for the autumn harvest. Armies fight where they meet in a 3D realm of 76 cities. For a standalone siege, inspect Guan Yu, Huang Zhong and the convoy at Nanpi before the drums sound." },
+    summary: { zh: "暮色中的洛阳还在开市，南皮城下已经列阵。选一个年代，领一方诸侯或自立旗号，在七十六座城之间调粮、立券、用人。军团在哪里相遇，战场就在哪里展开。也能从「夕照南皮」直接入战，走近关羽、黄忠和冲车队，再回到阵前下令。", en: "The market is still open in Luoyang as armies gather outside Nanpi. Choose one of five eras, command a faction or raise your own banner. Move grain, sign charters and appoint officers across 76 cities. Battles unfold where armies meet. Jump straight into Nanpi at sunset to inspect Guan Yu, Huang Zhong and the convoy before taking command." },
     features: [
       {
         title: { zh: "流式六角地形", en: "Streamed hex terrain" },
@@ -250,7 +250,7 @@ export const GAMES = [
       },
       {
         title: { zh: "七十六城巡览", en: "Tour the 76 cities" },
-        description: { zh: "四种镜头配合夕照、晴昼、暮蓝。街巷镜头沿南门外的地势取景，行人与推车穿过市集，炊烟从瓦屋升起。商约改变摊位，围城则闭市。", en: "Four camera angles show the city at sunset, by day or at twilight. Street view follows the slope below the gate. Carts and people pass the stalls as smoke rises from tiled roofs. Charters change the stalls and sieges close the market." },
+        description: { zh: "沿石路走近南门，看挑夫在摊前停步、货车随坡道起伏。临崖的街市筑有挡墙和护栏。切换夕照、晴昼与暮蓝，观察商约和围城怎样改变市集。", en: "Follow the stone road to the south gate. Porters pause at stalls and carts follow the grade. Retaining walls line cliffside markets. Switch between sunset, daylight and twilight to see how trade and sieges change the stalls." },
         source: 'src/view3d/cities.mjs',
       },
       {
@@ -260,7 +260,7 @@ export const GAMES = [
       },
       {
         title: { zh: "就地交战与阅阵", en: "Command and inspect" },
-        description: { zh: "22×14 格战场可随时暂停阅阵。切换临阵、近观和全军，看清将领衣甲与冲车木纹。返回指挥后，车队扬尘、城门震动和战场火光跟随交锋变化。", en: "Pause a 22 by 14 battle to inspect a commander’s armour, the weathered timber of the convoy or the full formation. Return to command to see dust trail the wheels and the gate shake on impact." },
+        description: { zh: "暂停战局，在临阵、近观和全军间切换。近看主将的须发和冠饰、护卫的叠甲与车帘云纹。回到指挥视角，追踪军阵穿过烟尘、抵达城门的过程。", en: "Pause and switch between the ranks, a close-up and the whole formation. Look for individual headdresses, layered armour and embroidered curtains. Return to command and follow the convoy through the dust to the city gate." },
         source: 'src/view3d/battle3d.mjs',
       },
       {

@@ -1,3 +1,4 @@
+import {mantle,streamer} from './siege-drapery.mjs';
 import { siegeBuilder, SIEGE_COLORS as C } from './siege-kit.mjs';
 
 const FORWARD = [Math.PI / 2, 0, 0];
@@ -32,7 +33,7 @@ function striker({ block, round, cloth }, detail) {
 /** Covered ram with a separate timber and metal striker for the battle animation. */
 export function siegeRam(detail, includeStriker, split=false) {
   const rig = siegeBuilder(detail);
-  const { block, round, beam, cloth, wheels } = rig;
+  const { block, round, beam, fabric, wheels } = rig;
 
   wheels(RIM.x, [-RIM.z,RIM.z], RIM.radius,split);
   for (const side of [-1, 1]) {
@@ -71,12 +72,7 @@ export function siegeRam(detail, includeStriker, split=false) {
       block(C.iron,[side*.322,.61,z],[.044,.082,.031]);
       if(detail&&Math.abs(z)>.3)block(C.bronze,[side*.345,.613,z],[.009,.016,.016]);
     }
-    // Slashed hems, knotted ends and wrapped posts break up the silhouette.
-    for(let i=-1;i<=1;i++){
-      const h=.162+.019*(i===0?2:i*side);
-      cloth(C.flag,[side*.306,.604-h/2,i*.155],[.012,h,.15],[0,0,side*.062]);
-      cloth(C.flagTrim,[side*.312,.62-h,i*.155],[.013,.013,.15]);
-    }
+    fabric(mantle(side,detail),true);
     for(const z of [-.4,.4]){
       for(const y of (detail?[.494,.522]:[.51])){
         block(C.rope,[side*.239,y,z],[.082,detail?.023:.036,.085],[0,0,side*.035]);
@@ -95,7 +91,7 @@ export function siegeRam(detail, includeStriker, split=false) {
     }
     block(C.iron,[0,.593,d*.571],[.494,.029,.013]);
     for(const sign of [-1,1]){
-      cloth(C.flag,[sign*.211,.502,d*.58],[.058,.156,.013],[0,0,.04*sign]);
+      fabric(streamer(d,sign));
       block(C.iron,[sign*.21,.586,d*.59],[.066,.054,.015]);
       if(detail)block(C.bronze,[sign*.21,.59,d*.602],[.018,.018,.01]);
     }

@@ -101,6 +101,7 @@ function ramparts(b, f, level, hx, hz, style, flags, coarse) {
         rot,
         tiers: tall ? 2 : 1,
         ornate: mainGate,
+        gate: mainGate,
         coarse
       });
     }

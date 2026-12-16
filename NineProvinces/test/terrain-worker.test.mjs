@@ -106,3 +106,23 @@ test('per-request native cancellation retires exactly the signaled worker jobs',
   kept.abort();assert.equal(pool.cancelled,2);
  }finally{pool.dispose();}
 });
+
+test('leaving a close view restores the map grid and both selections without replacing the soil texture',()=>{
+ const land=createLand(new Scene3D(),{quality:'low',samplerOptions:{WorkerClass:null}});
+ try{
+  const material=land.material, soil=material.occlusionMap, u=material.shader.uniforms;
+  const select=()=>land.setHexes({x:3,z:7},{x:23,z:37},.75);
+  select();
+  const prior=u.slice();
+  const subject={x:100,z:200,heading:Math.PI/2};
+  land.setHexes(null,null,0,{subject,vehicle:'ram'});
+  assert.deepEqual(Array.from(u.slice(0,3)),[100,200,-2]);
+  assert.ok(Math.abs(u[4]-1)<1e-6 && Math.abs(u[5])<1e-6);
+  assert.equal(u[6]+u[7],0);
+  land.setHexes(null,null,0,{subject});
+  assert.equal(u[2],-1);
+  select();
+  assert.deepEqual(u,prior);
+  assert.equal(material.occlusionMap,soil);
+ }finally{land.dispose();}
+});

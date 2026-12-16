@@ -35,6 +35,9 @@ test('sample light lease restores all owned stage values exactly and dispose is 
   const snapshot=()=>JSON.stringify(stage);
   const before=snapshot(),lease=createSiegeLighting(stage,{id:'sunset'});
   lease.update({x:10,z:20},3);assert.notEqual(snapshot(),before);assert.equal(stage.scene.background.id,'sunset');
+  const overview=snapshot();
+  lease.update({x:10,z:20},3,0);assert.notEqual(snapshot(),overview);
+  lease.update({x:10,z:20},3);assert.equal(snapshot(),overview);
   lease.dispose();assert.equal(snapshot(),before);lease.dispose();assert.equal(snapshot(),before);
 });
 

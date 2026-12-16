@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-27 个游戏、307 条笔记：未解决 76，部分解决 26，游戏侧绕过 24，已写入文档 43，已解决 138。
+27 个游戏、307 条笔记：未解决 75，部分解决 26，游戏侧绕过 24，已写入文档 43，已解决 139。
 
-307 notes from 27 games: 76 open, 26 partly resolved, 24 worked around in the game, 43 documented, 138 resolved.
+307 notes from 27 games: 75 open, 26 partly resolved, 24 worked around in the game, 43 documented, 139 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -124,7 +124,6 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `view-label-binding` | OperaDrums#17 组的读屏名字不能绑定，隐藏的部件仍占位置 · Group names cannot be bound, and hidden parts keep their room | 未解决 · open |
 | `view-press-down` | OperaDrums#11 界面的点按在抬起时才算 · A view's tap counts when the finger lifts | 部分解决 · partly |
 | `view-selected-state` | OperaDrums#12 选中状态进不了语义树 · A chosen part cannot say it is chosen | 未解决 · open |
-| `view-size-classes` | OperaDrums#18 只有横屏和竖屏两套部件 · Only a wide and a tall set of parts | 未解决 · open |
 | `view-text-fit` | OperaDrums#23 放不下的字不缩小，多行字只能整块居中 · Words that do not fit are not shrunk, and lines are centred only as a block | 未解决 · open |
 | `view-text-wrap` | OperaDrums#6 文字部件不按宽度折行 · A text part is not wrapped to its width | 未解决 · open |
 | `web-text-fractional-stroke` | SnowTemple#5 小数描边宽度导致原生图集文字失败 · Fractional outline width rejects native atlas text | 未解决 · open |
@@ -164,7 +163,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `ae9cdef` |
 | [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `ae9cdef` |
 | [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `ae9cdef` |
-| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 14 | 1 | 1 | 3 | 5 | 0 | `ae9cdef` |
+| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 13 | 1 | 1 | 3 | 6 | 0 | `ae9cdef` |
 | [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `ae9cdef` |
 | [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `ae9cdef` |
 | [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `ae9cdef` |

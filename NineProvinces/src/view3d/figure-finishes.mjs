@@ -46,7 +46,7 @@ export function figureFinishes() {
       } else if (y < 96) {
         const strand = x + 0.83 * Math.sin(h * 0.24 + 0.45 * Math.sin(x * 0.29));
         value = 179 + Math.sin(strand * 2.85) * 59 + Math.sin(strand * 1.18) * 47 + grain * 24;
-        rough = 179 + grain * 24;
+        rough = 225 + grain * 31;
       } else {
         // Scuffs, skin pores and mottled hide; no large polished highlights.
         value = 225 + grain * 46 + stain * 10;

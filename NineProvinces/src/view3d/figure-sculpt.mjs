@@ -20,7 +20,11 @@ function surface() {
   // Curve the texture around a sleeve or breastplate. Place the seam at
   // the back of closed volumes, away from the face and visible trim.
   function uv([x, y, z], i = 0, n = 0, v = 0) {
-    if (finish === 'plates') {
+    if (finish === 'strand') {
+      // Fine beard strips run lengthwise across the loft. Limit the
+      // sampling footprint to avoid a dotted highlight on grazing curves.
+      uvs.push(x * 3.8 + z * 1.2, (68 + 23 * y) / 128);
+    } else if (finish === 'plates') {
       uvs.push(0.2 * (i > n * 0.5 ? i - n : i) + 0.03125, (2 + 27 * v) / 128);
     } else {
       const band = finish === 'hair' ? 64 : finish === 'silk' ? 32 : 96;

@@ -267,7 +267,16 @@ function laneRoof() {
 }
 UNIT.laneRoof = laneRoof();
 
-export function roofAt(builder, at, w, d, rise, colour, rotation = 0, { coarse = false, lower = false, gable = false, ridgeGold = false } = {}) {
+export function roofAt(
+  builder,
+  at,
+  w,
+  d,
+  rise,
+  colour,
+  rotation = 0,
+  { coarse = false, lower = false, gable = false, ridgeGold = false } = {}
+) {
   const type = w / d < 1.28 ? 0 : w / d < 2 ? 1 : 2;
   const shape = coarse ? (gable ? UNIT.gable : UNIT.hip) : gable ? UNIT.laneRoof : canopies[type][Number(lower)];
   const rotationY = [0, rotation, 0];
@@ -301,7 +310,7 @@ export function pavilion(
   w,
   d,
   h,
-  { tiers = 1, roof = 0x253942, body = 0xbca381, rot = 0, coarse = false, ornate = false, overhang = 0.28 } = {}
+  { tiers = 1, roof = 0x253942, body = 0xbca381, rot = 0, coarse = false, ornate = false, gate = false, overhang = 0.28 } = {}
 ) {
   const cosine = Math.cos(rot),
     sine = Math.sin(rot),
@@ -381,6 +390,30 @@ export function pavilion(
         block(0, base + height * 0.51, wallPlane + 0.018, 0.045, height * 0.72, 0.043, 0x2a2019);
         block(0, base + height * 0.83, d * 0.5 + 0.13, (w / bays) * 0.81, 0.154, 0.049, 0x402c22);
         block(0, base + height * 0.83, d * 0.5 + 0.16, (w / bays) * 0.56, 0.054, 0.022, 0xab7035);
+        // Gilded bosses, a carved lintel and a gallery rail. These details
+        // belong only to the southern gatehouse of the full miniature.
+        if (gate)
+          for (const sign of [-1, 1]) {
+            const bay = (sign * w) / bays;
+            for (const side of [0.09, 0.29])
+              for (const row of [0.24, 0.46, 0.68]) {
+                b.body.add(UNIT.crown, {
+                  position: at(bay * side, base + height * row, wallPlane + 0.021),
+                  rotation,
+                  scale: [0.037, 0.037, 0.029],
+                  color: 0xe0b560
+                });
+              }
+            const rail = d * 0.5 + 0.151;
+            block(bay, base + 0.145, rail, w / bays - 0.047, 0.032, 0.04, 0x954126);
+            for (const offset of [-0.34, -0.17, 0, 0.17, 0.34]) {
+              panel(bay + (offset * w) / bays, base + 0.108, rail + 0.023, 0.023, 0.122, 0xb2642b);
+            }
+            for (const fraction of [0.23, 0.52, 0.77]) {
+              const u = sign * fraction * w * 0.5;
+              panel(u, base + height * 0.83, d * 0.5 + 0.125, 0.076, 0.046, 0x603524);
+            }
+          }
         for (let j = 0; j < bays; j++) {
           const offset = w * ((j + 0.5) / bays - 0.5);
           if (!offset) continue;

@@ -145,3 +145,51 @@ export const woodFinish = (tile) =>
   vec3 surface = color.rgb*max(.20,pigment)+vec3(1.0,.317,.069)*lamp*(.67+.58*tooth.x);
 `
   );
+
+// One shared surface for the dyed market canopies and their forecourt.
+// Gate-relative coordinates keep the ruts aligned on either side of the
+// sill even as each settlement gets its own world-space weathering.
+export const marketFinish = (tile) =>
+  finish(
+    tile,
+    'nine-forecourt',
+    0.9,
+    /* glsl */ `
+  vec2 here = p.xz-uCustom[0].xy;
+  vec2 grain = texture(uOcclusionMap,p.xz*vec2(.28,.31)).gb-vec2(.5);
+  float offset = abs(here.x);
+  float path = 1.0-smoothstep(.81,1.1,offset+grain.y*.15);
+  float crossway = 1.0-smoothstep(3.23,3.51,here.y);
+  float stone = max(path,crossway);
+  float course = here.y*3.43 + .046*tooth.y+.071*grain.x;
+  float row = floor(course);
+  float bond = here.x*(1.67+fract(row*.821)*.84)+fract(row*.62);
+  float block = fract(floor(bond)*.437+row*.797+fract(floor(bond)*.167)*row);
+  vec2 joint = abs(fract(vec2(bond,course))-.5) + vec2(.057,.094)*tooth.x;
+  float seam = max(smoothstep(.462,.502,joint.x),smoothstep(.417,.501,joint.y));
+  float glint = smoothstep(.79,.89,fract(course))*(1.0-smoothstep(.88,.964,fract(course)));
+  float rim = smoothstep(.685,.742,offset)*(1.0-smoothstep(.879,.935,offset));
+  float ruts = abs(offset-.325+grain.x*.074+.02*tooth.y);
+  float cart = smoothstep(.014,.05,ruts)-smoothstep(.051,.096,ruts);
+  float polish = .29*cart-.55*(1.0-smoothstep(.021,.079,ruts));
+  float trail = abs(abs(here.y-2.504)-.29+grain.x*.09);
+  float worn = (1.0-smoothstep(.0,.182,trail))*crossway;
+  float scuff = .91+.48*tooth.z+.76*grain.x+.61*tooth.x+.26*grain.y;
+  float paving = (.55*(block-.5)+.27*glint-.52*seam)*(1.0-.64*worn)+.13*worn;
+  float awning = smoothstep(1.16,1.65,offset)*(1.0-smoothstep(1.55,2.42,here.y+grain.x*.23));
+  float wear = scuff + stone*paving + path*polish - .42*rim - .4*awning;
+  vec3 dust = mix(vec3(1.03,.81,.61),vec3(.82,.95,1.1),stone);
+  vec3 slabs = dust * max(.18,wear) * (1.0+path*.295);
+  float lane = step(1.662,here.y)*step(.73,n.y)*step(p.y-uCustom[0].z,.48+max(0.0,here.y-3.3));
+  vec3 weave = vec3(.94+.25*tooth.x+.32*tooth.y+.13*tooth.z);
+  float below = p.y-uCustom[0].z;
+  float retaining = step(3.26,here.y)*step(abs(n.y),.32)*step(below,.091);
+  float tier = below*5.6+.028*tooth.x;
+  vec2 cut = abs(fract(vec2(faceU*1.87+.53*floor(tier),tier))-.5);
+  float edge = max(smoothstep(.466,.498,cut.x),smoothstep(.384,.499,cut.y));
+  float brick = fract(floor(tier)*.774 + floor(faceU*1.87+.53*floor(tier))*.649);
+  vec3 wall = vec3(max(.18,1.05+.6*tooth.x+.53*tooth.y+.48*brick-.74*edge));
+  vec3 finish = mix(mix(weave,slabs,lane),wall,retaining);
+  vec3 surface = color.rgb * mix(vec3(.96),finish,detail);
+`
+  );

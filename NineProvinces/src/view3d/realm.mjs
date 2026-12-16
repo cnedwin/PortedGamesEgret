@@ -342,7 +342,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
     verge.update(rig.view,Boolean(rig.inspection||rig.frame?.street),rig.frame?.street);
     ambient.update(dt, rig.view, reducedMotion, Boolean(postcard));
     caravan.update(s, rig.view, battleDetail || !showCommerce(), postcard);
-    troops.begin();
+    troops.begin(rig.inspection?.subject);
     layArmies(visible ? s : null, frac, dt, time);
     for (const fn of extra) fn(dt, time);
     troops.end();
@@ -376,7 +376,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
     if (postcard) land.setHexes(null,null,0);
     else if (mode) {
       const m = mode.hexes();
-      land.setHexes(m.hover, m.chosen, m.grid);
+      land.setHexes(m.hover, m.chosen, m.grid, rig.inspection);
     } else {
       const hx = hovered?.ground ? hexAt(hovered.ground.x, hovered.ground.z) : null;
       const grid = 0.56 * Math.min(1, Math.max(0, (138 - d) / 64));

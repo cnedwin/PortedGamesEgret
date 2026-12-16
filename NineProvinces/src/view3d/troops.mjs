@@ -160,13 +160,15 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
   }
   const contactMaterial = createUnlitMaterial3D({ vertexColors: true, alphaMode: 'blend', depthWrite: false });
   const kinds = new Map();
-  function batch(kind) {
+  function batch(kind, close) {
     // Most battles have only three or four classes. Never reserve GPU streams
     // or construct high-detail geometry for classes absent from this session.
-    const shape = buildFigure(kind, detail);
+    // Keep close portraits lazy. Each variation is shared by all nearby
+    // guards of that build, with no duplicate head left in the field batch.
+    const shape = close ? portrait(kind, detail, close) : buildFigure(kind, detail);
     const legs = kind === 'fetlock' || kind === 'elephant-leg',
       contact = kind === 'contact';
-    const cap = kind === 'ram-wheel' ? 4*Math.ceil(capacity/6) : legs
+    const cap = close ? Math.min(capacity, 64) : kind === 'ram-wheel' ? 4*Math.ceil(capacity/6) : legs
       ? capacity * 4
       : kind === 'boot' || kind === 'thigh'
         ? capacity * 2
@@ -176,7 +178,7 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
     function addMesh(geometry, material, suffix) {
       if (!geometry) return null;
       const mesh = new InstancedMesh3D(geometry, material, cap);
-      mesh.name = 'troops-' + kind + '-' + suffix;
+      mesh.name = 'troops-' + kind + (close ? '-study' + close : '') + '-' + suffix;
       mesh.count = 0;
       mesh.castShadow = detail && !contact;
       mesh.receiveShadow = !contact;
@@ -193,7 +195,7 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
     const plain = addMesh(shape.plain, contact ? contactMaterial : equipment ? vehicleSurface() : dressed ? surface(kind) : plainMaterial, 'plain');
     const coat = addMesh(shape.coat, equipment ? vehicleSurface() : dressed ? surface('coat') : coatMaterial, 'coat');
     const k = { plain, coat, cap, n: 0, flutter: kind === 'standard' ? breezeFor(shape) : null };
-    kinds.set(kind, k);
+    kinds.set(close ? kind + close : kind, k);
     return k;
   }
   const m = new Float32Array(16),
@@ -201,8 +203,10 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
     pitch = [0, 0, 0, 1],
     at = [0, 0, 0],
     size = [1, 1, 1];
-  function instance(kind, x, y, z, yaw, colour, lean, scale, depth = scale, height = scale, tone = 1) {
-    const k = kinds.get(kind) ?? batch(kind);
+  function instance(kind, x, y, z, yaw, colour, lean, scale, depth = scale, height = scale, tone = 1, close = 0) {
+    let k = kinds.get(close ? kind + close : kind) ?? batch(kind, close);
+    // Keep crowded formations complete even when a study stream fills.
+    if (close && k.n >= k.cap) k = kinds.get(kind) ?? batch(kind);
     if (k.n >= k.cap) return;
     quatFromEuler(q, 0, yaw, 0);
     if (lean) {
@@ -231,6 +235,7 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
     k.n++;
   }
 
+  let subject;
   function add(kind, x, y, z, yaw, colour, lean = 0, scale = 1, phase = 0, travel = 0, leader = null, wind = 0, gaze = 0, seed = 0) {
     const mounted = riders.has(kind),
       tall = kind === 'elephant';
@@ -294,9 +299,12 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
       // the heel forward. Plant the lower sole edge after ankle rotation,
       // then join each knee to the shared pelvis, without a per-frame rig.
       const rest = 1 - travel,
-        stagger = leader ? -0.056 : 0.013 + 0.052 * bearing;
-      const stance = (leader ? 0.051 : 0.036 + 0.007 * build) * rest + 0.031 * travel;
-      const height = hip - (0.006 + 0.015 * step * step) * travel - 0.003 * rest;
+        stagger = leader ? -0.061 : 0.004 + 0.068 * bearing;
+      // A longer planted step lowers the pelvis. Bend the trailing knee,
+      // leaving the leading foot almost flat under the weight of the body.
+      const stance = (leader ? 0.045 : 0.039 + 0.006 * build) * rest + 0.033 * travel;
+      const settle = 0.004 + 2.7 * stagger * stagger;
+      const height = hip - (0.006 + 0.015 * step * step) * travel - settle * rest;
       pivot = height * scale;
       for (let side = -1; side <= 1; side += 2) {
         const recovery = Math.max(0, side * passing) * travel;
@@ -304,7 +312,8 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
         // The shin rolls over the planted toe, then folds sharply on
         // recovery. The second harmonic smooths the heel strike.
         const stride = step * side;
-        const pitch = rest * (0.013 - 2.8 * side * stagger) + travel * (0.39 - 0.62 * stride + 0.034 * stride * stride) + 0.4 * recovery;
+        const planted = 0.008 + Math.max(0, -side * stagger) * 3.9 - Math.max(0, side * stagger) * 0.82;
+        const pitch = rest * planted + travel * (0.39 - 0.62 * stride + 0.034 * stride * stride) + 0.4 * recovery;
         const ankle = Math.sin(pitch);
         const clearance = SOLE_OFFSET * ankle + SOLE_DEPTH * Math.abs(ankle);
         const h = KNEE * Math.cos(pitch) + clearance + 0.051 * recovery;
@@ -334,14 +343,16 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
     const bx = x + bodySin * shift,
       bz = z + bodyCos * shift,
       by = y + pivot - Math.cos(lean) * hip * scale;
-    instance(kind, bx, by, bz, yaw, colour, lean, scale, scale, scale, dye);
+    const breadth = mounted || leader ? 1 : 0.982 + 0.073 * build;
+    instance(kind, bx, by, bz, yaw, colour, lean, scale * breadth, scale * (0.6 + 0.4 * breadth), scale, dye);
     const offset = Math.sin(lean) * seat * scale;
     const hx = bx + bodySin * offset,
       hy = by + Math.cos(lean) * seat * scale,
       hz = bz + bodyCos * offset;
+    const near = subject && (x - subject.x) ** 2 + (z - subject.z) ** 2 < 2.7 ** 2;
     if (leader) {
       const style = leader === 'guanyu' || leader === 'huangzhong' ? leader : 'commander';
-      instance(style, hx, hy, hz, yaw, colour, lean, scale);
+      instance(style, hx, hy, hz, yaw, colour, lean, scale, scale, scale, 1, near ? 1 : 0);
       const trail = (Math.sin(lean) * 0.489 - Math.cos(lean) * 0.035) * scale;
       instance(
         'mantle',
@@ -356,25 +367,31 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
     } else {
       const archer = kind === 'bow' || kind === 'bow-loose' || kind === 'horsebow' || kind === 'whitehorse';
       const light = archer ? bearing > -0.81 : bearing > 0.95;
+      // Turn at the collar, keeping both ends of the neck on the same
+      // centre line when a leaning guard glances across the formation.
+      const look = yaw + gaze - travel * step * 0.09 - bearing * 0.086;
+      const neck = (0.505 * Math.sin(lean) + 0.012 * Math.cos(lean)) * scale;
       instance(
         light ? 'topknot' : 'helm',
-        hx,
+        hx + (bodySin - Math.sin(look)) * neck,
         hy,
-        hz,
-        yaw + gaze - travel * step * 0.09 - bearing * 0.086,
+        hz + (bodyCos - Math.cos(look)) * neck,
+        look,
         colour,
         lean,
         scale,
         scale,
         scale,
-        dye
+        dye,
+        near ? (bearing > 0.5 ? 2 : bearing < -0.5 ? 3 : 1) : 0
       );
     }
     instance('contact', x, y + 0.021, z, yaw, colour, 0, scale * (tall ? 0.33 : mounted ? 0.23 : 0.188), scale * (mounted ? 0.46 : 0.156));
   }
 
   return {
-    begin() {
+    begin(inspection) {
+      subject = inspection?.portrait ?? inspection;
       for (const k of kinds.values()) k.n = 0;
     },
     add,

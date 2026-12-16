@@ -4,7 +4,6 @@ import {
   InstancedMesh3D,
   Mesh3D,
   Texture3D,
-  createGeometryBuilder3D,
   createQuadGeometry3D,
   createStandardMaterial3D,
   createUnlitMaterial3D,
@@ -12,19 +11,20 @@ import {
   quatFromEuler,
   quatMultiply
 } from '@egret/engine/world3d';
-import { landAt } from '../sim/land.mjs';
+import { marketStreet } from './city-street.mjs';
 import { HEX_H } from '../sim/hexgrid.mjs';
-import { UNIT, tint } from './city-architecture.mjs';
+import { marketFinish } from './city-finishes.mjs';
 import { cityIdentity } from './city-landmarks.mjs';
 import { market, citizen, handcart, wheel, leg } from './city-market.mjs';
 
 const PI = Math.PI;
 const sides = [-1, 1];
+const stature = [0.95, 1.05, 0.89, 1.09, 0.97];
 const palette = [
   [0.73, 0.34, 0.26],
-  [0.32, 0.58, 0.83],
+  [0.42, 0.59, 0.81],
   [0.84, 0.68, 0.52],
-  [0.35, 0.56, 0.47],
+  [0.45, 0.56, 0.47],
   [0.94, 0.73, 0.43]
 ];
 
@@ -39,16 +39,6 @@ function softness() {
     data[4 * i + 3] = 255 * Math.pow(Math.max(0, 1 - 4 * (x * x + y * y)), 3);
   }
   return new Texture3D({ width: n, height: n, data }, { colorSpace: 'linear', mipmaps: true });
-}
-
-// A raised band bridges uneven ground at the road fan. Its inner edge meets
-// the existing threshold. The narrow ledge returns to the terrain in steps.
-function causeway(x, y, z, width, style) {
-  const b = createGeometryBuilder3D();
-  b.add(UNIT.box, { position: [x, y - 1.217, z + 2.443], scale: [width, 2.6, 1.55], color: style.wall });
-  b.add(UNIT.box, { position: [x, y + 0.082, z + 2.443], scale: [width + 0.076, 0.038, 1.55], color: tint(style.paving, 0.87) });
-  b.add(UNIT.box, { position: [x, y - 1.243, z + 3.28], scale: [width + 0.05, 2.591, 0.133], color: style.edging });
-  return b.build();
 }
 
 // Constant speed straights joined by semicircles. The loop and its derivative
@@ -82,7 +72,11 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
     z = f.z + f.b * HEX_H;
   const high = f.a >= 3;
   const width = high ? 9.4 : 7.04;
-  const front = market(f, style, day, siege, fair, low);
+  const lane = !siege && !fair;
+  const street = lane ? marketStreet(x, y, z, width, style) : null;
+  const deck = marketFinish(stone.occlusionMap);
+  deck.shader.uniforms.set([x, z, y]);
+  const front = market(f, style, day, siege, fair, low, street);
   const stamp = softness(),
     light = createUnlitMaterial3D({ map: stamp, alphaMode: 'blend', depthWrite: false });
   const fabric = createStandardMaterial3D({ vertexColors: true, roughness: 0.95, metallic: 0 });
@@ -92,7 +86,7 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
     mesh.userData = { landscape: 'gate-market', city: f.id, part: id };
     mesh.pickable = false;
     mesh.receiveShadow = material !== light;
-    mesh.castShadow = !low && material === fabric;
+    mesh.castShadow = !low && (material === fabric || id === 'stalls');
     if (capacity) {
       mesh.count = 0;
       mesh.frustumCulled = false;
@@ -101,21 +95,12 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
     parts.push(mesh);
     return mesh;
   }
-  const shops = add('stalls', front.geometry);
+  const shops = add('stalls', front.geometry, 0, deck);
   shops.setPosition(x, y, z);
-  const lane = !siege && !fair;
-  let rise = 0;
-  if (lane) {
-    // Uphill exits can overtop a fixed kerb. Raise the whole slab and its
-    // traffic together, sampling the outward edge only once per visit.
-    const sample = {};
-    for (let i = -4; i <= 4; i++) rise = Math.max(rise, landAt(x + (width * i) / 8, z + 3.2, sample).height - y - 0.077);
-    add('paving', causeway(x, y + rise, z, width, style), 0, stone);
-  }
-  const road = 0.103 + rise;
+  if (lane) add('paving', street.geometry, 0, deck);
   const people = lane ? (low ? 4 : high ? 8 : 6) : 0;
   const villagers = lane ? add('villagers', citizen(false), 16) : null;
-  const carriers = lane ? add('carriers', citizen(true), 1) : null;
+  const carriers = lane ? add('carriers', citizen(true), 8) : null;
   const feet = lane ? add('feet', leg(), 36) : null;
   const wheels = lane ? add('wheels', wheel(), 2) : null;
   const cart = lane ? add('handcart', handcart(front.cloth), 1) : null;
@@ -124,7 +109,11 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
     orientation = [0, 0, 0, 1],
     pos = [0, 0, 0],
     scale = [1, 1, 1];
-  const floor = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2];
+  const flat = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2];
+  const incline = [0, 0, 0, 1],
+    floor = [0, 0, 0, 1];
+  quatFromEuler(incline, street?.pitch ?? 0, 0, 0);
+  quatFromEuler(floor, (street?.pitch ?? 0) - PI / 2, 0, 0);
   const billboard = [0, 0, 0, 1],
     yaw = [0, 0, 0, 1],
     axis = [0, 0, 0, 1];
@@ -132,7 +121,8 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
     // Spin on the wheel's local axle, then turn that axle with the cart.
     quatFromEuler(yaw, 0, bearing, 0);
     quatFromEuler(axis, angle, 0, 0);
-    quatMultiply(orientation, yaw, axis);
+    quatMultiply(orientation, incline, yaw);
+    quatMultiply(orientation, orientation, axis);
   }
   function place(mesh, px, py, pz, q, w = 1, h = 1, d = 1) {
     pos[0] = x + px;
@@ -149,7 +139,7 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
     air.setColorAt(air.count - 1, r, g, b, a);
   }
   function shadow(u, h, v, r) {
-    halo(u, h + 0.006, v, floor, r, r * 0.804, 0.012, 0.008, 0.013, 0.62);
+    halo(u, h + 0.006, v, v > 1.67 ? floor : flat, r, r * 0.804, 0.012, 0.008, 0.013, 0.62);
   }
   function person(u, h, v, bearing, i, stride, carrier = false) {
     const torso = carrier ? carriers : villagers;
@@ -158,15 +148,36 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
       dz = -Math.sin(bearing);
     // Local X is the hip axis. Keep the upper body over the planted foot.
     const sway = stride * 0.009;
-    const bob = Math.abs(stride) * 0.012;
+    const bob = (1 - stride * stride) * 0.007;
+    const size = i === 0 ? 1 : stature[(i + day) % stature.length];
+    const girth = size * (i % 3 === 0 ? 1.06 : 0.95);
     quatFromEuler(orientation, 0, bearing, -stride * 0.037);
-    place(torso, u + sway * dx, h + bob, v + sway * dz, orientation);
-    if (!carrier) torso.setColorAt(torso.count - 1, dye[0], dye[1], dye[2]);
+    place(torso, u + sway * dx, h + bob, v + sway * dz, orientation, girth, size, girth);
+    if (carrier)
+      torso.setColorAt(torso.count - 1, i === 0 ? 1 : dye[0] + 0.25, i === 0 ? 0.91 : dye[1] + 0.23, i === 0 ? 0.9 : dye[2] + 0.19);
+    else torso.setColorAt(torso.count - 1, ...dye);
     for (const sign of sides) {
-      roll(bearing, sign * stride * 0.417);
-      place(feet, u + sign * 0.041 * dx, h + 0.147 - bob, v + sign * 0.041 * dz, orientation);
+      const angle = sign * stride * 0.421;
+      roll(bearing, angle);
+      const hip = v + sign * 0.036 * dz * girth;
+      const legHeight = 0.147 * Math.cos(angle) + 0.048 * Math.abs(Math.sin(angle));
+      place(
+        feet,
+        u + sign * 0.036 * dx * girth,
+        h + legHeight * size + (v > 1.67 ? street.top(hip) - h : 0),
+        hip,
+        orientation,
+        size,
+        size,
+        size
+      );
     }
-    shadow(u, h, v, 0.43);
+    shadow(u, h, v, 0.39 * size);
+    if (v > 1.67) {
+      const offset = lastLight === 2 ? -0.155 : 0.177;
+      const vz = v + (lastLight === 1 ? -0.116 : 0.101);
+      halo(u + offset, street.top(vz) + 0.004, vz, floor, 0.88, 0.34, 0.027, 0.017, 0.034, lastLight === 2 ? 0.21 : 0.33);
+    }
   }
   const route = {},
     r = 0.29,
@@ -197,7 +208,7 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
       villagers.count = carriers.count = feet.count = wheels.count = cart.count = 0;
       for (let i = 0; i < front.keepers.length; i++) {
         const [u, h, v, a] = front.keepers[i];
-        person(u, v > 1.67 ? road : h, v, a + 0.27 * Math.sin(time * 1.39 + i * 3.12), i, 0);
+        person(u, v > 1.67 ? street.top(v) : h, v, a + 0.27 * Math.sin(time * 1.39 + i * 3.12), i + 1, 0, v < 1.6 && i % 2 === 0);
       }
       // Pause at the counter, then move on. Keep spacing and wheel travel
       // tied to physical arc length even as the pace changes.
@@ -206,28 +217,53 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
         const s = phase + (i * perimeter) / people + 0.118 * Math.cos(i * 2.41 + time * 1.71);
         pass(route, s % perimeter, length, r);
         const { x: u, z: v, heading: a } = route;
+        const road = street.top(v);
         const stride = Math.sin(19 * s + i * 1.7);
         if (i > 0) {
-          person(u, road, v, a, i + 1, stride);
+          const stroll = 0.032 * Math.sin(time * 1.52 + i * 1.49);
+          person(u, street.top(v + stroll), v + stroll, a + 0.119 * Math.cos(time + i), i + 1, stride, i === 2);
           continue;
         }
         const du = Math.sin(a),
           dv = Math.cos(a);
-        quatFromEuler(orientation, 0, a, 0);
+        roll(a, 0);
         place(cart, u, road + 0.002, v, orientation);
+        // Derive each hub from the tilted bed's right and up vectors.
+        // Spin only after positioning the axle, so both tyres stay planted.
+        const bed = cart.instanceMatrices;
+        roll(a, s / 0.151);
         for (const sign of sides) {
-          roll(a, s / 0.151);
-          place(wheels, u + sign * 0.208 * dv, road + 0.153, v - sign * 0.208 * du, orientation);
+          const side = sign * 0.208;
+          place(
+            wheels,
+            u + side * bed[0] + 0.151 * bed[4],
+            road + 0.002 + side * bed[1] + 0.151 * bed[5],
+            v + side * bed[2] + 0.151 * bed[6],
+            orientation
+          );
         }
         shadow(u, road, v, 0.81);
-        person(u - du * 0.56, road, v - dv * 0.56, a, i, stride, true);
+        person(u - du * 0.56, street.top(v - dv * 0.56), v - dv * 0.56, a, i, stride, true);
       }
     }
     const lamp = lightIndex === 1 ? 0.15 : lightIndex === 2 ? 0.68 : 0.51;
-    for (const [u, h, v] of front.lamps) {
+    for (const [u, h, v, k] of front.lamps) {
       const flame = lamp * (0.957 + 0.043 * Math.sin(4.12 * time + u));
-      halo(u, h, v + 0.102, billboard, 0.218, 0.323, 2.2, 0.58, 0.107, 0.86 * flame);
-      halo(u, h, v + 0.137, billboard, 0.916, 0.876, 1.76, 0.388, 0.057, 0.206 * flame);
+      const sidewalk = v > 1.67 && street;
+      halo(
+        u,
+        sidewalk ? street.top(v + 0.18) + 0.004 : 0.096,
+        v + 0.18,
+        sidewalk ? floor : flat,
+        1.18 * k,
+        1.16 * k,
+        1.42,
+        0.41,
+        0.091,
+        0.27 * flame
+      );
+      halo(u, h, v + 0.102 * k, billboard, 0.218 * k, 0.323 * k, 2.2, 0.58, 0.107, 0.86 * flame);
+      halo(u, h, v + 0.137 * k, billboard, 0.916 * k, 0.876 * k, 1.76, 0.388, 0.057, 0.206 * flame);
     }
     const n = low ? 7 : 11;
     for (let i = 0; i < stats.fires; i++) {
@@ -259,6 +295,7 @@ export function createCityLife(scene, f, day, siege, fair, low, stone, hearths) 
       m.geometry.dispose();
     }
     parts.length = 0;
+    deck.dispose();
     fabric.dispose();
     light.dispose();
     stamp.dispose();
