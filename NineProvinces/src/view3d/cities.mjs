@@ -12,9 +12,7 @@ import {
   createConeGeometry3D,
   createGeometry3D,
   createGeometryBuilder3D,
-  createCustomShader3D,
   createStandardMaterial3D,
-  createSurfaceMaterial3D,
   linearColor3D,
   mat4Compose,
   quatFromEuler
@@ -24,6 +22,7 @@ import { UNIT, pavilion, roofAt } from './city-architecture.mjs';
 import { buildCityWards } from './city-wards.mjs';
 import { FOOTPRINTS, landAt, noise } from '../sim/land.mjs';
 import { cityIdentity, landmarkLayout, buildCityLandmarks, buildCityHarbour, buildOutlyingLandmarks } from './city-landmarks.mjs';
+import { roofFinish, stoneFinish, woodFinish } from './city-finishes.mjs';
 import { createGeometryPrimer } from './geometry-primer.mjs';
 
 const STONE = 0x78674d,
@@ -33,19 +32,6 @@ const STONE = 0x78674d,
   ROOF = 0x293b44,
   PLANK = 0x6b5038,
   PLANK_DARK = 0x4a3726;
-
-// Roof tiles: grooves running down the slope and courses across it, fading where a pixel is larger than a tile.
-const ROOF_GLSL = /* glsl */ `
-vec4 customFragment(vec4 color, vec3 wp, vec3 n, vec2 uv) {
-  float slope = smoothstep(0.15, 0.3, n.y) * (1.0 - smoothstep(0.92, 0.99, n.y));
-  float along = abs(n.x) > abs(n.z) ? wp.z : wp.x;
-  float pixel = max(length(dFdx(wp)), length(dFdy(wp)));
-  float fine = 1.0 - smoothstep(0.025, 0.09, pixel);
-  float groove = smoothstep(0.3, 0.5, abs(fract(along * 8.0) - 0.5));
-  float course = smoothstep(0.4, 0.5, abs(fract(wp.y * 11.0) - 0.5));
-  float k = 1.0 - (groove * 0.23 + course * 0.095) * fine * slope;
-  return vec4(color.rgb * k, color.a);
-}`;
 
 /** Three builders, one for each material: stone, roof tiles, and timber and plaster. */
 function builders() {
@@ -199,26 +185,32 @@ export function wallTop(f) {
 function flagShape() {
   const b = createGeometryBuilder3D();
   b.add(UNIT.box, { position: [0, 0.787, 0], scale: [0.047, 1.575, 0.047], color: 0x352614 });
-  const vertices = [];
-  function face(a, c, d) {
-    vertices.push(...a, ...c, ...d, ...a, ...d, ...c);
+  // Alternate raised warp and shadowed folds, with a dark sewn hem. All
+  // the colours are relative to the owner's existing instance tint.
+  const vertices=[], colors=[];
+  function face(a,b,c,v) {
+    vertices.push(...a,...b,...c,...a,...c,...b);
+    for(let i=0;i<6;i++)colors.push(v,v,v*.95);
   }
-  const upper = [
-    [0, 1.48, 0],
-    [0.37, 1.51, 0.09],
-    [0.68, 1.44, 0.04]
-  ];
-  const lower = upper.map(([x, y, z]) => [x, y - 0.53, z]);
-  for (let i = 0; i < 2; i++) {
-    face(lower[i], lower[i + 1], upper[i + 1]);
-    face(lower[i], upper[i + 1], upper[i]);
+  const top=[[0,1.488,0],[.081,1.463,.032],[.227,1.445,.109],[.421,1.477,.076],[.574,1.427,-.01],[.698,1.439,-.031]];
+  const bands=[0,.033,.056,.463,.484,.521];
+  const shades=[.115,.74,.414,.735,.418];
+  const point=(i,v)=>[top[i][0]+v*i*.009,top[i][1]-v,top[i][2]-v*i*.011];
+  for(let i=0;i<top.length-1;i++){
+    for(let j=1;j<bands.length;j++){
+      const a=point(i,bands[j-1]), d=point(i+1,bands[j-1]), b=point(i,bands[j]), c=point(i+1,bands[j]);
+      const k=shades[i]*[0,.18,1.23,1,1.23,.18][j];
+      face(a,b,c,k);face(a,c,d,k);
+    }
   }
-  face(upper[2], [0.94, 1.51, -0.06], [0.68, 1.24, 0.04]);
-  face(lower[2], [0.94, 1.02, -0.06], [0.68, 1.1, 0.04]);
-  const cloth = createGeometry3D({ positions: vertices });
-  b.add(cloth, { color: 0xffffff });
-  cloth.dispose();
-  b.add(createConeGeometry3D({ radius: 0.066, height: 0.15, radialSegments: 4 }), { position: [0, 1.62, 0], color: 0xc9a24a });
+  face(point(5,0),[1.045,1.482,.07],point(5,.158),.492);
+  face(point(5,.204),[.891,1.203,.022],point(5,.315),.363);
+  face(point(5,.521),[.979,.971,.052],point(5,.369),.51);
+  const cloth=createGeometry3D({positions:vertices,colors});
+  const tip=createConeGeometry3D({radius:.058,height:.162,radialSegments:6});
+  b.add(cloth,{keepColors:true,color:0xffffff});
+  b.add(tip,{position:[0,1.62,0],color:0xb68b48});
+  cloth.dispose();tip.dispose();
   return b.build();
 }
 
@@ -227,10 +219,7 @@ function flagShape() {
  * `update(x, z, reach)` to build what has come near, and `recolour()` after places change hands.
  */
 export function createPlaces(scene, { quality = 'medium', colourOf, renderer, prepareGeometry = true }) {
-  const material = createStandardMaterial3D({ vertexColors: true, roughness: 0.86, metallic: 0 });
-  const stoneMaterial = createSurfaceMaterial3D({ surface: 'brick', scale: 2.75, strength: 0.32, bump: 0.1, roughness: 0.92, metallic: 0 });
-  const roofMaterial = createStandardMaterial3D({ vertexColors: true, roughness: 0.7, metallic: 0 });
-  roofMaterial.shader = createCustomShader3D({ key: 'nine-roof', glsl: ROOF_GLSL });
+  const material = woodFinish(), stoneMaterial = stoneFinish(), roofMaterial = roofFinish();
   const built = new Map();
   const levels = new Map();
   const anchors = Object.values(FOOTPRINTS);

@@ -25,3 +25,19 @@ test('saturated effect slots yield an ordinary float before losing named calligr
  assert.equal(oldestOrdinaryFloat([{id:0,brush:true,age:1.8},{id:1,brush:false,age:.2},{id:2,brush:false,age:.8}]),2);
  assert.equal(oldestOrdinaryFloat([{id:0,brush:true,age:1.8}]),null);
 });
+
+test('Hover skips empty stage space and leaves overlapping UI to the native hit test',async()=>{
+  const {hoverPlate}=await import('../src/view3d/native-battle-markers.mjs');
+  const marker={},plate={stageBounds:{x:11,y:13,width:44,height:44},visible:true,id:0,marker};
+  const plates=new Map([[0,plate]]);
+  let hits=0,front=marker;
+  const layer={hitTest(){hits++;return front;}};
+  assert.equal(hoverPlate(plates,layer,{x:10,y:30}),undefined);
+  assert.equal(hits,0);
+  assert.equal(hoverPlate(plates,layer,{x:11,y:13}),0);
+  front=null;
+  assert.equal(hoverPlate(plates,layer,{x:31,y:31}),undefined);
+  plate.visible=false;
+  assert.equal(hoverPlate(plates,layer,{x:31,y:31}),undefined);
+  assert.equal(hits,2);
+});

@@ -1,5 +1,18 @@
 # 品质验收 · Quality — 九州烽烟 · Nine Provinces Ablaze
 
+## 主将题画、军阵与七十六城 · Illustrated opening and field inspection
+
+白鹭 7.2.6（`ae9cdef4`）。发布图 `main-VKHKZ4KH.mjs`，30 个 ESM 文件合计 2,575,588 字节，19 项启动预加载。三张美术 WebP 独立加载，阅阵天空在第一次进入时才请求。未改引擎副本、存档结构与战斗数值。
+
+- 原生开场菜单使用原创插画和题字。加载成功时暂停被遮住的世界绘制，退出恢复原场景。Edge Metal 人工阻断封面请求及模拟切入新征程后才返回，均可进入准备界面。城防与兵阵截图来自游戏内手动可达的 3D 镜头，阅阵的远天使用绘制在场景深处的贴图。
+- 76 座城市的详模各用 3 批，最高 19,818 个三角面。南皮仅兵模高档 40,837 → 120,086 面，低档 21,352 → 66,956 面，低档 67 人、22 批。标牌仅提交避让后的落点，紧凑模式将隐藏文字移入固定包围盒，避免字形吸附让整幅界面持续重绘。没有移除名牌的交互、焦点或无障碍信息。
+- Mac M4 Pro，发布包构建一致，353 项 Node 测试、58 项 Chromium / SwiftShader 主流程检查与仓库 59 项测试通过。更新了标题、设置与战场三个视觉基线，复测差异分别为 0.00%、0.00%、0.15%，阈值未修改。新增 `node test/battle-retention-accept.mjs` 检查紧凑和完整名牌同时出现时的交互边界与界面提交、阅阵远天显隐、返回和继续指挥。Edge Metal 另测巡城循环、阅阵切换与返回，确认巡览不改变战役，阅阵不改变战局。
+- iPhone 15 Pro Max，iOS 27.2.1 Safari，自动低档，横屏 932 × 320，竖屏 430 × 775。局域网发布包实点阅阵、换队、开战、退出、刘备开局、平原巡城、换景、立券、治略、转竖屏和返回。战斗前 5 秒的首次复测只有 18.7 FPS，已加载的天下与巡城约 60 FPS。
+- 独立真机计时复测开启 `perfMeasure=1`。暂停时 96 次界面更新全部复用，恢复头一段 156 次更新中 141 次复用。恢复后连续四段各约 4 秒，实测 35.9、34.0、34.7、34.2 FPS，RAF 间隔 P95 为 46、50、47、49 ms。部署、暂停仍有明显长帧。两轮预热时间和记录方式不同，不能据此计算帧率提升百分比或保证全局稳定 30。另一次 SafariDriver 首次连接失败，未打开游戏，重连后完成测量。每轮保存证据、核对测试页关闭与原方向恢复。
+- Edge Metal 1280 × 800 高档首页约 60 FPS，319 个间隔 P95 16.8 ms。自动工具 `node tools/quality.mjs NineProvinces --no-write` 的 T2 通过，英文竖屏七个触控目标达到 44 × 44 CSS px。F1 软件渲染 P95 66.7 ms（目标 16.7），L1 限速启动 4.5 秒（目标 3 秒，10/5 Mbps、40 ms、CPU ×4），均未达标。
+
+The title screen uses original generated art. The armies, buildings and terrain are rendered in real time with a painted sky behind the inspection view. The hardware run, software renderer and phone tests are separate. Physical Safari reached 34–36 FPS in four consecutive short combat samples after warm-up. Early combat reached only 18.7 FPS in another run. The software frame-time and throttled startup targets remain open.
+
 ## 七十六城、阅阵与市集 · City tour, inspection and fairs (2026-12-16)
 
 白鹭 7.2.6，副本 `ae9cdef4`。默认发布图 30 个 ESM 块，共 2,562,186 字节，19 个启动预加载项。引擎副本未修改。原始过程截图与测试日志存放在仓库外。仓库内保留三张展示图和三张浏览器断言基线。

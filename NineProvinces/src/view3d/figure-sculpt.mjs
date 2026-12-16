@@ -1,4 +1,4 @@
-// Small, flat-shaded silhouettes. Adjacent panels may have different light
+// Smooth, indexed volumes alongside sharply cut trim. Neighbouring rings share light
 // and dye, but share a single Egret geometry for each of the two materials.
 import { createGeometry3D, linearColor3D } from '@egret/engine/world3d';
 
@@ -30,19 +30,40 @@ function surface() {
     }
   }
 
-  // Tailored cross-sections: height, half-width, half-depth, centre z, centre x.
-  function profile(color, sections, n = 6, caps = true) {
-    let ring;
-    for (const [y, rx, rz, z = 0, x = 0] of sections) {
-      const next = Array.from({ length: n }, (_, i) => {
-        const a = ((2 * i - 1) * Math.PI) / n;
-        return [x + Math.sin(a) * rx, y, z + Math.cos(a) * rz];
-      });
-      if (ring) band(color, ring, next);
-      else if (caps) face(Array.isArray(color) ? color[0] : color, ...next.slice().reverse());
-      ring = next;
+  // Keep the seam closed and share normals around each volume, but split
+  // its caps so the sole, collar, etc. retain a defined hard edge.
+  function loft(color, rings, caps = false) {
+    const n = rings[0].length,
+      start = positions.length / 3;
+    const dye = (i, j) => (typeof color === 'function' ? color(i, j) : Array.isArray(color) ? color[i % color.length] : color);
+    for (let r = 0; r < rings.length; r++) {
+      for (let i = 0; i < n; i++) {
+        positions.push(...rings[r][i]);
+        colors.push(...ink(dye(i, r)));
+        if (r > 0) {
+          const a = start + (r - 1) * n + i,
+            b = start + (r - 1) * n + ((i + 1) % n);
+          indices.push(a, b, b + n, a, b + n, a + n);
+        }
+      }
     }
-    if (caps) face(Array.isArray(color) ? color[0] : color, ...ring);
+    if (caps) {
+      face(dye(0, 0), ...rings[0].slice().reverse());
+      face(dye(0, rings.length - 1), ...rings[rings.length - 1]);
+    }
+  }
+
+  // Height, half-width, half-depth, centre z, centre x. The last
+  // optional function allows local folds and asymmetric cloth hems.
+  function profile(color, sections, n = 6, caps = true, warp = null) {
+    const rings = sections.map(([y, rx, rz, z = 0, x = 0], r) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = ((2 * i - 1) * Math.PI) / n;
+        const pt = [x + Math.sin(a) * rx, y, z + Math.cos(a) * rz];
+        return warp ? warp(pt, i, r, a) : pt;
+      })
+    );
+    loft(color, rings, caps);
   }
 
   // Between two joints. With no end caps the joint is buried in the next volume.
@@ -62,11 +83,7 @@ function surface() {
       a.push(from.map((e, k) => e + p[k] * r));
       b.push(to.map((e, k) => e + p[k] * tip));
     }
-    band(color, a, b);
-    if (caps) {
-      face(color, ...a.reverse());
-      face(color, ...b);
-    }
+    loft(color, [a, b], caps);
   }
 
   function cloth(color, a, b, c, d) {
@@ -74,7 +91,7 @@ function surface() {
     face(color, d, c, b, a);
   }
 
-  return { face, band, profile, limb, cloth, build: () => (indices.length ? createGeometry3D({ positions, indices, colors }) : null) };
+  return { face, band, loft, profile, limb, cloth, build: () => (indices.length ? createGeometry3D({ positions, indices, colors }) : null) };
 }
 
 export function sculpt() {

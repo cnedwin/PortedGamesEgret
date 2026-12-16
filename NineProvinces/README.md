@@ -139,9 +139,9 @@ tally {"siegeWon":580,"ratio":12790.834146808944,"taken":692,"takenNeutral":55,"
 | `encodeWav`（`@egret/engine/kit`） | 19 类短音效由代码合成，多种命中声带变体 · 19 synthesized cue types, with variations for repeated impacts | `src/audio/synthesis.mjs` |
 | `createSaveStore` + `browserSaveStorage`（`@egret/engine/kit`、`web/kit`） | 设置一处、三个存档位和自动存档各一处：有版本号，坏档另放一边，浏览器拒绝写入时提示 · settings in one place, three slots and the autosave each in their own: versioned, a broken save set aside, a refusing browser told | `src/saves.mjs`, `src/main.mjs` |
 
-城市远近景用同一份城郭尺寸。巡城相机根据视场角、屏幕宽高比与雾面边界确定地形流范围。兵种、城郭与商队沿用白鹭 World3D 网格、静态合批与实例化。标题题字由 `node tools/ink-mark.mjs` 的原创笔画曲线生成，山影、纹样、战斗面板均走引擎原生 UI。使用 `node tools/launch-bundle/build.mjs` 构建，`--check` 检查发布图与源码是否匹配。试玩默认使用发布包，开发时用 `?raw=1`。
+城市远近景用同一份城郭尺寸。巡城相机根据视场角、屏幕宽高比与雾面边界确定地形流范围。兵种、城郭与商队沿用白鹭 World3D 网格、静态合批与实例化。开篇插画、题字与阅阵远天是用内置图像生成工具制作的原创图稿，分别在 `assets/banner.webp`、`gold.webp` 和 `horizon.webp`。完整插画加载后暂停其后方的天下图绘制，离开时恢复。载图失败仍会显示洛阳。阅阵的远天由相机下的单张深度测试网格绘制，城楼、军阵、田垄和车辙为实时 3D，按钮、纹样和战斗面板均为原生 UI。使用 `node tools/launch-bundle/build.mjs` 构建，`--check` 检查发布图与源码是否匹配。试玩默认使用发布包，开发时用 `?raw=1`。
 
-City vistas bound the terrain stream by their field of view, aspect and fog plane. Troops, buildings and caravans use World3D. The original title strokes are reproducible with `node tools/ink-mark.mjs`. Hills, ornaments and command panels use native Play UI. Build with `node tools/launch-bundle/build.mjs` and pass `--check` to verify the shipped chunks.
+City vistas bound the terrain stream by their field of view, aspect and fog plane. Troops, buildings and caravans use World3D. The key art, calligraphy and distant Nanpi sky are original AI-generated illustrations in `assets`. The painted menu suspends the covered map after loading. It restores the scene on exit and falls back to Luoyang on a failed image request. The sky is a depth-tested backdrop behind real-time 3D troops and buildings. Ornaments and command panels use native Play UI. Build with `node tools/launch-bundle/build.mjs` and pass `--check` to verify the shipped chunks.
 
 ## 已验证 · Verified
 

@@ -6,6 +6,7 @@
 // place; a point on the screen can be turned into a point on the ground.
 import { createRealmRenderer } from './native-renderer.mjs';
 import { Raycaster3D, Scene3D, createDirectionalLight3D, createGradientCubeTexture3D, createHemisphereLight3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
+import { createHorizon } from './horizon.mjs';
 import { campaignPitch, lights, STUDY_DISTANCE } from './city-camera.mjs';
 import { MAP } from '../data/map.mjs';
 
@@ -19,6 +20,7 @@ export async function createStage(canvas, { quality, onError } = {}) {
   const scene = new Scene3D();
   const camera = createPerspectiveCamera3D({ fov: 38, near: 1, far: 2400 });
   scene.addChild(camera);
+  const horizon=createHorizon(camera);
   scene.background = createGradientCubeTexture3D([92, 128, 168], [196, 206, 210], [120, 124, 112], 32);
   scene.environment = scene.background;
   scene.environmentIntensity = 0.18;
@@ -47,7 +49,8 @@ export async function createStage(canvas, { quality, onError } = {}) {
   let inspecting=false, framing=null, minDistance=ZOOM.near, elapsed=0;
   let groundAt = () => 0;
   function place() {
-    const pitch = inspecting ? 11*Math.PI/180 : framing ? framing.pitch*Math.PI/180 : campaignPitch(view.d);
+    if(inspecting)horizon.place();
+    const pitch = inspecting ? 7.6*Math.PI/180 : framing ? framing.pitch*Math.PI/180 : campaignPitch(view.d);
     const yaw = inspecting ? .31 : framing ? framing.bearing+(framing.motion ? .092*Math.sin(elapsed*.135):0) : 0;
     const dx=Math.sin(yaw), dz=Math.cos(yaw), lateral=(framing?.lateral??0)*view.d;
     const x=view.x+dz*lateral, z=view.z-dx*lateral;
@@ -72,9 +75,9 @@ export async function createStage(canvas, { quality, onError } = {}) {
   const rig = {
     view,
     /** The ground height the camera should look at (the land's, once it is made). */
-    inspect(on){inspecting=on;},
+    inspect(on){inspecting=on;horizon.set(on);},
     setCombat(on){
-      if(!on)inspecting=false;
+      if(!on)rig.inspect(false);
       minDistance=on?STUDY_DISTANCE:ZOOM.near;
       if(!on) view.td=Math.max(view.td,minDistance);
     },
@@ -160,5 +163,5 @@ export async function createStage(canvas, { quality, onError } = {}) {
     }
   };
   place();
-  return { app, scene, camera, sun, sky, rig, haze: hazeColour };
+  return { app, scene, camera, sun, sky, rig, horizon, haze: hazeColour };
 }

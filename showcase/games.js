@@ -235,13 +235,13 @@ export const GAMES = [
   {
     id: 'nine', folder: 'NineProvinces', kind: '3d',
     scenes: [
-      { zh: "中平元年 · 夕照映入洛阳南北双宫", en: "AD 184 · Sunset over the twin palaces of Luoyang" },
+      { zh: "开篇插画 · 烽火映都城，主将回望", en: "Illustrated title screen · A commander looks back at the burning capital" },
       { zh: "巡城 · 建业江防船坞，水门内停着楼船", en: "City tour · A tower ship at the naval yard in Jianye" },
       { zh: "夕照南皮 · 暂停阅阵，近看关羽和麾下枪兵", en: "Nanpi at sunset · Inspect Guan Yu and his spearmen before battle" },
     ],
     zh: "九州烽烟", en: "Nine Provinces Ablaze",
     genre: { zh: "三国沙盒大战略", en: "Three Kingdoms sandbox strategy" },
-    summary: { zh: "从五个年代入局，执掌诸侯或自立旗号。在七十六城间巡看洛阳双宫和建业船坞，核算秋收前的军费，权衡卖粮、赈济与请匠的时机。军团在三维六角天下图上逐日行进，交锋时就地展开即时战场。也可直入「夕照南皮」，在落日前争夺城门与本营。", en: "Start in one of five eras as a historical lord or founder of your own faction. Visit 76 cities, from the palaces of Luoyang to the shipyards of Jianye. Budget for the months before harvest and weigh grain sales against relief and public works. Armies march across a 3D hex map and fight in real time where they meet. Jump straight into Nanpi for a race to capture the keep before sunset." },
+    summary: { zh: "从五个年代入局，执掌诸侯或自立旗号。沿车辙穿过田垄，巡看七十六城中的洛阳双宫与建业船坞，核算秋收前的军费，权衡卖粮、赈济与请匠的时机。军团在三维六角天下图上逐日行进，交锋时就地展开即时战场。也可直入「夕照南皮」，近看关羽、黄忠麾下的军阵，再鸣鼓争夺城门和本营。", en: "Start in one of five eras as a historical lord or founder of your own faction. Follow rutted roads across farmland to 76 cities, from the palaces of Luoyang to the shipyards of Jianye. Budget for the months before harvest and weigh grain sales against relief and public works. Armies march across a 3D hex map and fight in real time where they meet. At Nanpi, inspect the ranks of Guan Yu and Huang Zhong before the race to capture the keep at sunset." },
     features: [
       {
         title: { zh: "流式六角地形", en: "Streamed hex terrain" },

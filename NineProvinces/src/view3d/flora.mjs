@@ -66,6 +66,7 @@ function distantTree(conifer) {
 
 const FOLIAGE_GLSL = /* glsl */ `
 vec4 customFragment(vec4 color, vec3 wp, vec3 normal, vec2 uv) {
+  if (uCustom[1].w > 0.0 && distance(wp.xz, uCustom[1].xz) < uCustom[1].w) discard;
   float leaf = smoothstep(0.0, 0.05, color.g - color.r * 1.05);
   vec3 tint = mix(vec3(1.0), uCustom[0].rgb, leaf);
   vec3 c = color.rgb * tint;
@@ -73,6 +74,17 @@ vec4 customFragment(vec4 color, vec3 wp, vec3 normal, vec2 uv) {
   float snow = uCustom[0].w * clamp(north + smoothstep(14.0, 27.0, wp.y) * 0.6, 0.0, 1.0);
   c = mix(c, vec3(0.72, 0.79, 0.77), snow * leaf * smoothstep(0.3, 0.85, normal.y) * 0.86);
   return vec4(c, color.a);
+}`;
+
+const FOLIAGE_WGSL = /* wgsl */ `
+fn customFragment(color: vec4f, wp: vec3f, normal: vec3f, uv: vec2f) -> vec4f {
+  let eye = material.custom[1];
+  if (eye.w > 0.0 && distance(wp.xz, eye.xz) < eye.w) { discard; }
+  let leaf = smoothstep(0.0, 0.05, color.g - color.r * 1.05);
+  let tint = mix(vec3f(1.0), material.custom[0].rgb, leaf);
+  let north = 1.0 - smoothstep(1050.0, 2050.0, wp.z);
+  let snow = material.custom[0].w * clamp(north + smoothstep(14.0, 27.0, wp.y) * 0.6, 0.0, 1.0);
+  return vec4f(mix(color.rgb * tint, vec3f(0.72, 0.79, 0.77), snow * leaf * smoothstep(0.3, 0.85, normal.y) * 0.86), color.a);
 }`;
 
 // A tile/species still selects exactly the original mixed-order prefix. Split
@@ -158,7 +170,7 @@ export function createFlora(scene, { quality = 'medium', spatialBatches = true, 
   const kinds = [...(quality === 'low' ? [plainPine(), plainBroadleaf()] : [pine(), broadleaf()]), reeds()];
   const proxies = [distantTree(true), distantTree(false)];
   const material = createStandardMaterial3D({ vertexColors: true, roughness: 0.9, metallic: 0, flatShading: true });
-  material.shader = createCustomShader3D({ key: 'nine-canopy-season', glsl: FOLIAGE_GLSL, uniforms: [1, 1, 1, 0] });
+  material.shader = createCustomShader3D({ key: 'nine-canopy-season', glsl: FOLIAGE_GLSL, wgsl: FOLIAGE_WGSL, uniforms: [1, 1, 1, 0] });
   const spacing = quality === 'low' ? 1.9 : quality === 'medium' ? 1.15 : 1.0;
   const reach = quality === 'low' ? 85 : quality === 'medium' ? 170 : 220;
   const byTile = new Map();
@@ -232,7 +244,16 @@ export function createFlora(scene, { quality = 'medium', spatialBatches = true, 
   }
   return {
     stats,
-    update(view, forceDetail = false) {
+    update(view, forceDetail = false, portraitEye = null) {
+      // A locked orbit may pass through a hillside grove. Cut only the near
+      // foreground in those shots, leaving the static instance buffers intact.
+      // The eye can move without moving the target, so refresh before LOD reuse.
+      const uniforms = material.shader.uniforms;
+      if (portraitEye && !forceDetail) {
+        uniforms[4] = portraitEye[0];
+        uniforms[6] = portraitEye[2];
+        uniforms[7] = Math.min(15, view.d * 0.58);
+      } else uniforms[7] = 0;
       if (!topologyDirty && view.x === lastX && view.z === lastZ && view.d === lastDistance && forceDetail === lastForce) return;
       topologyDirty = false;
       lastX = view.x; lastZ = view.z; lastDistance = view.d; lastForce = forceDetail;

@@ -8,6 +8,19 @@ import {battlePlateModel,battlePlateWidth,floatStyle,floatFrame,createFloatSlots
 import {layoutBattlePlates} from './battle-plate-layout.mjs';
 import {inside,intersects} from './map-marker-math.mjs';
 
+// Native hit testing resolves overlays and clipping. Avoid traversing the
+// whole stage while the pointer is outside every admitted interaction rect.
+export function hoverPlate(plates,layer,point){
+ const {x,y}=point;
+ for(const plate of plates.values()){
+   const b=plate.stageBounds;
+   if(!plate.visible||!b||x<b.x||y<b.y||x>b.x+b.width||y>b.y+b.height)continue;
+   const hit=layer.hitTest(x,y);
+   for(const p of plates.values())if(p.marker===hit&&p.visible)return p.id;
+   return;
+ }
+}
+
 function makePlate(host,layer,id,portraits,onTap,onFocus){
  const {game,semantics}=host;
  const root=game.scope.use(new Sprite());root.visible=false;root.touchChildren=false;root.touchEnabled=false;
@@ -40,6 +53,9 @@ function makePlate(host,layer,id,portraits,onTap,onFocus){
    const now=[data.staticKey,data.key,mode,w,Boolean(lease),focused()].join('|');if(now===painted)return;painted=now;
    root.hitArea={x:0,y:0,width:w,height:44};root.alpha=data.routed ? .55 : 1;
    const g=root.graphics;g.clear();
+   // Keep the native holder anchored to the same 44px box as its hit area.
+   // A glyph snapping to adjacent device pixels must not change its centre.
+   g.beginFill(0,0).drawRect(0,0,w,44).endFill();
    const compact=mode==='compact',cx=compact?22:19,cy=compact?19:22,r=17,face=14.5;
    const edge=data.chosen?0xffe8a5:data.targetable?0xf0c06c:data.full?0xf3c55e:focused()?0xfff2b8:data.colour;
    const border=data.chosen||data.targetable||data.full||focused()?2:1;
@@ -52,11 +68,15 @@ function makePlate(host,layer,id,portraits,onTap,onFocus){
    }else g.beginFill(0x263238).drawCircle(cx,cy,face).endFill();
    symbol.x=cx;symbol.y=cy;symbol.visible=!lease;
    label.visible=count.visible=!compact;
+   // Invisible children still contribute to Sprite.getBounds(). Anchor hidden
+   // text inside the compact badge, including after switching from full mode.
+   label.x=count.x=compact?22:44;
+   label.y=compact?19:12;count.y=compact?19:25;
+   label.scaleX=count.scaleX=compact?0:1;
    const x=compact?5:42,barW=compact?34:w-48,barY=compact?38:34;
    if(!compact){
      g.beginFill(0x14181e,.85).drawRect(38,3,w-38,38).endFill()
       .beginFill(data.colour).drawRect(38,3,2,38).endFill();
-     label.x=44;label.y=12;count.x=44;count.y=25;
    }
    g.beginFill(0xffffff,.16).drawRect(x,barY,barW,2).drawRect(x,barY+3,barW,2).endFill();
    if(data.health>0)g.beginFill(data.mine?0x7fb4ff:0xf07a62).drawRect(x,barY,barW*data.health,2).endFill();
@@ -142,6 +162,7 @@ export function createNativeBattleMarkers(host,{camera,canvasRect,units,shown,co
      }
      for(const [id,p] of plates)if(!chosen.has(id))p.hide();
      const actual=[];
+     // Commit only the collision-resolved position to avoid two invalidations.
      plateLayer.update(candidates=>{
        const byMarker=new Map(candidates.map(c=>[c.marker,c]));
        for(const {visual,point} of placements.values()){
@@ -151,11 +172,13 @@ export function createNativeBattleMarkers(host,{camera,canvasRect,units,shown,co
          if(!inside(safe,rect)||obstacles.some(x=>intersects(x,rect))||actual.some(x=>intersects(x,rect))){candidate.hide();continue;}
          visual.placed(b);actual.push(rect);active++;
        }
-     });
+     },{deferredPlacement:true});
      for(const {visual} of placements.values())if(!visual.visible)visual.hide();
-     const {x,y,down}=game.pointer,stagePoint=game.toStage(x,y),hit=plateLayer.hitTest(stagePoint.x,stagePoint.y);
-     const id=[...plates.values()].find(p=>p.marker===hit&&p.visible)?.id;
-     if(!down&&id!==hovered){hovered=id;if(id!==undefined)onHover?.(id);}
+     const {x,y,down}=game.pointer;
+     if(!down){
+       const id=hoverPlate(plates,plateLayer,game.toStage(x,y));
+       if(id!==hovered){hovered=id;if(id!==undefined)onHover?.(id);}
+     }
    }else clear();
 
    fxCount=0;

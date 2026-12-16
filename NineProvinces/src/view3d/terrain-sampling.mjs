@@ -2,7 +2,7 @@ import { project } from '../data/map.mjs';
 import { landAt } from '../sim/land.mjs';
 
 // Pure deterministic height and colour sampling. Shared by main-thread fallback
-// and the worker; simulation terrain and published mesh colours are unchanged.
+// and the worker. Colouring changes the surface only, never simulation terrain.
 export const TILE = 64;
 export const COLUMNS = TILE + 1;
 
@@ -10,27 +10,28 @@ const lin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4
 /** sRGB 0..255 triple to linear. */
 const C = (r, g, b) => [lin(r / 255), lin(g / 255), lin(b / 255)];
 const PAL = {
-  grass: C(83, 115, 78),
-  meadow: C(111, 136, 87),
-  farm: C(155, 140, 101),
-  steppe: C(150, 140, 84),
-  sand: C(218, 164, 91),
-  sandShade: C(150, 95, 51),
-  duneCrest: C(236, 187, 112),
-  loess: C(168, 136, 92),
+  grass: C(60, 90, 65),
+  meadow: C(101, 126, 72),
+  farm: C(134, 108, 77),
+  steppe: C(132, 117, 72),
+  sand: C(192, 146, 91),
+  sandShade: C(138, 83, 48),
+  duneCrest: C(212, 170, 109),
+  loess: C(153, 113, 76),
   plateau: C(69, 89, 114),
   scree: C(122, 140, 157),
-  basin: C(65, 115, 74),
-  basinField: C(118, 143, 83),
-  plain: C(184, 161, 103),
-  plainField: C(157, 151, 96),
+  basin: C(53, 96, 71),
+  basinField: C(95, 122, 73),
+  plain: C(143, 119, 83),
+  plainField: C(107, 114, 68),
   rock: C(104, 96, 88),
   snow: C(236, 238, 242),
-  forest: C(49, 76, 58),
-  beach: C(196, 178, 134),
+  forest: C(39, 62, 51),
+  beach: C(169, 144, 107),
   marsh: C(96, 112, 74),
   bed: C(88, 96, 84),
-  town: C(150, 136, 114),
+  tread: C(101, 77, 52),
+  town: C(123, 101, 78),
   seabed: C(70, 96, 104)
 };
 const mix = (out, c, t) => {
@@ -49,15 +50,6 @@ function zone(x, z, centre, width, depth) {
   return 1 - clamp01((d - 0.43) / 0.65);
 }
 
-/** The near patterns use world coordinates without changing relief or rules. */
-function fieldPattern(x, z) {
-  const lane = (x + z * 0.28) / 11;
-  const strip = (z - x * 0.1) / 6.5;
-  const value = (Math.floor(lane) * 17 + Math.floor(strip) * 13) & 7;
-  const furrow = Math.abs(strip - Math.floor(strip) - 0.5) > 0.42;
-  return value / 11 + (furrow ? 0.3 : 0);
-}
-
 /** The ground colour at a point, linear RGB, from what the land is there and how steep. */
 export function groundColour(s, slope, x, z, out) {
   const south = clamp01((z - 900) / 1200);
@@ -67,7 +59,8 @@ export function groundColour(s, slope, x, z, out) {
   mix(out, PAL.grass, 0.35 + south * 0.65);
   // Patches of meadow and field in the lowland.
   const patch = (Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) + Math.sin(z * 0.13 + x * 0.03)) * 0.25 + 0.5;
-  mix(out, patch > 0.55 ? PAL.meadow : PAL.farm, 0.25);
+  mix(out, PAL.meadow, patch * 0.32);
+  mix(out, PAL.farm, (1 - patch) * 0.23);
   if (s.steppe > 0) mix(out, PAL.steppe, s.steppe);
   // The loess country west of the Taihang and the plateaux.
   const loess = clamp01((1900 - x) / 500) * (1 - south) * 0.7;
@@ -77,10 +70,10 @@ export function groundColour(s, slope, x, z, out) {
   const plain = Math.max(zone(x, z, NORTH_PLAIN, 410, 252), zone(x, z, GUANZHONG, 163, 76)) * lowland;
   if (basin > 0) {
     mix(out, PAL.basin, basin * 0.93);
-    mix(out, PAL.basinField, basin * (0.15 + 0.68 * fieldPattern(x, z)) * (1 - s.forest));
+    mix(out, PAL.basinField, basin * (0.15 + 0.68 * patch) * (1 - s.forest));
   } else if (plain > 0) {
     mix(out, PAL.plain, plain * 0.84);
-    mix(out, PAL.plainField, plain * fieldPattern(x, z) * 0.83);
+    mix(out, PAL.plainField, plain * patch * 0.83);
   }
   if (s.plateau > 0) {
     const plateau = s.plateau * (1 - s.desert);
@@ -105,6 +98,12 @@ export function groundColour(s, slope, x, z, out) {
   if (s.water === 1) mix(out, PAL.seabed, clamp01(-s.height / 3));
   if (s.river < 1.3) mix(out, s.river < 1 ? PAL.bed : PAL.beach, s.river < 1 ? 0.9 : 0.5);
   if (s.water === 2) mix(out, PAL.bed, 0.8);
+  // Feather the worn ground into verges, even where the road mesh is
+  // subpixel. Keep the simulation's coast, bridges and route centres intact.
+  if (!s.water && s.road < 2.7) {
+    const wear = clamp01((2.15 + patch * 0.55 - s.road) / 1.75);
+    mix(out, PAL.tread, wear * wear * 0.78);
+  }
   if (s.place > 0) mix(out, PAL.town, s.place * 0.85);
   return out;
 }

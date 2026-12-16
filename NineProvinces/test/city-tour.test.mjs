@@ -52,3 +52,14 @@ test('The locked camera covers its fog plane even on an ultrawide display',()=>{
     }
   }
 });
+
+test('Painted title retains the eye line across wide, tablet and tall screens',async()=>{
+  const {titleCrop}=await import('../src/ui/title-tableau.mjs');
+  for(const [w,h] of [[1440,900],[932,320],[1024,768],[768,1024],[430,932],[320,690]]){
+    const {width,height,x,y}=titleCrop(w,h);
+    assert.ok(Math.abs(width/height-1672/941)<1e-5);
+    assert.ok(x<=0&&y<=0&&width+x>=w-.01&&height+y>=(h>w?h*.67:h)-.01);
+    const eyeX=(x+width*.66)/w,eyeY=(y+height*.27)/h;
+    assert.ok(eyeX>.54&&eyeX<.77&&eyeY>.14&&eyeY<.42);
+  }
+});
