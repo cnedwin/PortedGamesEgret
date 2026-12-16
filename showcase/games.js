@@ -838,9 +838,9 @@ export const GAMES = [
   {
     id: 'peach', folder: 'PeachCreek', kind: '2d',
     scenes: [
-      { zh: "横屏县城 · 水彩溪流与十二坊", en: "County panorama · Watercolour creek and twelve wards" },
-      { zh: "营建 · 当前建筑与下一级预览", en: "Construction · Current building and next level preview" },
-      { zh: "民情 · 在两项决策之间取舍", en: "Petition · Weighing two decisions for the county" },
+      { zh: "卷首 · 月下赴任，灯火满桃溪", en: "Opening · Lanterns light the way to Peach Creek" },
+      { zh: "南堤春色 · 桃花夹岸，商船过桥", en: "Spring on the south quay · Trading boats and peach blossoms" },
+      { zh: "街坊絮语 · 沈禾娘的春分青团要送给谁？", en: "A neighbour’s invitation · Who should share Shen Heniang’s spring equinox rice cakes?" },
     ],
     zh: "桃溪县令", en: "Magistrate of Peach Creek",
     genre: { zh: "宋代放置经营", en: "Song-dynasty idle city-builder" },
@@ -852,8 +852,8 @@ export const GAMES = [
         source: 'src/screens.mjs',
       },
       {
-        title: { zh: "静态县城上的动态层", en: "A live layer over a still county" },
-        description: { zh: "县城由页面画布画一次，行人、小船、天气和飘字交给叠在上面的透明引擎画布。", en: "The county is painted once on a page canvas, and people, boats, weather and floating numbers move on a clear engine canvas above it." },
+        title: { zh: "昼夜流转的桃溪县", en: "A county from dawn to dusk" },
+        description: { zh: "县城底图按需在后台重绘。白鹭透明舞台叠加行人、小船与雨雪，百姓随时辰出门、劳作和归家。", en: "The map redraws in the background as needed. A transparent Egret stage animates villagers, boats, rain and snow as the town wakes, works and heads home." },
         source: 'src/view.mjs',
       },
       {
