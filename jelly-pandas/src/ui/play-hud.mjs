@@ -132,7 +132,9 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
     const node=group(party),background=sprite(node);
     const head=atlas?node.addChild(hold(new Bitmap(atlas))):sprite(node);
     if(atlas)head.sourceRect=faceRect(0);
-    const title=await label(node,'',12,C.cream),hp=bar(node,C.green),hpNumber=number(node,0,14),stamina=bar(node,C.blue,true);
+    // The party row exposes rounded HP (or down status) through hpNumber.
+    // Keep animating the fill every frame without publishing fractional regen.
+    const title=await label(node,'',12,C.cream),hp=bar(node,C.green,true),hpNumber=number(node,0,14),stamina=bar(node,C.blue,true);
     rows.push({node,background,head,title,hp,hpNumber,stamina,skin:-1});
   }
   // Slots do not overlap. Draw their frames, stickers and digits in three
@@ -149,19 +151,30 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
   keepSemantic(semantics.add({id:'jelly-xp',parent:'play-hud',role:'progressbar',describe:()=>({name:t('level')+' '+(current?.level??1),bounds:semanticBoundsOf(xp.track),range:{min:0,max:Math.max(1,current?.xpNeed??1),now:Math.max(0,Math.min(current?.xp??0,Math.max(1,current?.xpNeed??1)))}})}));
   keepSemantic(semantics.add({id:'jelly-time',parent:'play-hud',role:'group',describe:()=>({name:(locale.zh()?'计时 ':'Time ')+clock(current?.lantern?Math.ceil(FESTIVAL.seconds-current.t):current?.t??0),bounds:semanticBoundsOf(timer.display)})}));
   keepSemantic(semantics.add({id:'jelly-kills',parent:'play-hud',role:'group',describe:()=>({name:t('kills')+' '+(current?.kills??0),bounds:semanticBoundsOf(killNumber.display)})}));
-  keepSemantic(semantics.add({id:'jelly-boss',parent:'play-hud',role:'progressbar',describe:()=>({name:current?.boss?name(current.boss.def):(locale.zh()?'首领':'Boss'),bounds:semanticBoundsOf(boss),hidden:!boss.visible,range:{min:0,max:Math.max(1,current?.boss?.maxHp??1),now:Math.max(0,Math.min(current?.boss?.hp??0,Math.max(1,current?.boss?.maxHp??1)))}})}));
+  keepSemantic(semantics.add({id:'jelly-boss',parent:'play-hud',role:'progressbar',describe:()=>!boss.visible?{hidden:true}:({name:current?.boss?name(current.boss.def):(locale.zh()?'首领':'Boss'),bounds:semanticBoundsOf(boss),range:{min:0,max:Math.max(1,current?.boss?.maxHp??1),now:Math.max(0,Math.min(current?.boss?.hp??0,Math.max(1,current?.boss?.maxHp??1)))}})}));
   keepSemantic(semantics.add({id:'jelly-announcement',parent:'play-hud',role:'status',describe:()=>({name:announcement.visible?announceText:'',bounds:semanticBoundsOf(announcement),hidden:!visible})}));
-  keepSemantic(semantics.add({id:'jelly-tricks',parent:'play-hud',role:'group',describe:()=>({name:current?.lantern?(locale.zh()?'追灯赛 ':'Lantern Run ')+current.lantern.chains+'/'+current.lantern.goal+' ★ '+current.lantern.score:t('trickTitle')+' '+TRICKS.filter(([key])=>current?.pandas.find(p=>p.human)?.tricks?.[key]).length+'/3',bounds:semanticBoundsOf(challenge),hidden:!challenge.visible})}));
+  keepSemantic(semantics.add({id:'jelly-tricks',parent:'play-hud',role:'group',describe:()=>!challenge.visible?{hidden:true}:({name:current?.lantern?(locale.zh()?'追灯赛 ':'Lantern Run ')+current.lantern.chains+'/'+current.lantern.goal+' ★ '+current.lantern.score:t('trickTitle')+' '+TRICKS.filter(([key])=>current?.pandas.find(p=>p.human)?.tricks?.[key]).length+'/3',bounds:semanticBoundsOf(challenge)})}));
   for(let i=0;i<rows.length;i++)keepSemantic(semantics.add({id:'jelly-party-'+i,parent:'play-hud',role:'group',describe:()=>{
-    const panda=current?.pandas[i];return {name:panda?name(SKINS[panda.skin])+' '+(panda.down?t('down'):Math.ceil(panda.hp)):'',bounds:semanticBoundsOf(rows[i].node),hidden:!panda||!rows[i].node.visible};
+    const panda=current?.pandas[i];
+    if(!panda||!rows[i].node.visible)return {hidden:true};
+    return {name:name(SKINS[panda.skin])+' '+(panda.down?t('down'):Math.ceil(panda.hp)),bounds:semanticBoundsOf(rows[i].node)};
   }}));
   keepSemantic(semantics.add({id:'jelly-build',parent:'play-hud',role:'group',describe:()=>{
-    const p=current?.pandas.find(x=>x.human)??current?.pandas[0];
-    return {name:p?buildName:'',bounds:semanticBoundsOf(build),hidden:!p};
+    // The slot geometry is stable between upgrades and screen layouts.
+    if(!current?.pandas.length)return {hidden:true};
+    return {name:buildName,bounds:buildBounds??=semanticBoundsOf(build)};
   }}));
-  let itemCount=0,partyCount=0,short=false;
+  let itemCount=0,partyCount=0,short=false,buildBounds;
+  function placeBuild(){
+    const {x,y,width:w,height:h}=screen.safe;
+    const chipSize=w<560?25:28,cols=Math.max(1,Math.floor((w-16)/chipSize));
+    const nrows=Math.max(1,Math.ceil(itemCount/cols)),maxCols=Math.min(itemCount,cols);
+    const scale=build.scaleX;
+    place(build,x+w/2-maxCols*chipSize*(scale/2),y+h-nrows*chipSize*scale-(scale===1?8:3));
+    return {chipSize,cols};
+  }
   function layout(next=game.screen){
-    screen=next;
+    screen=next;buildBounds=undefined;
     const s=screen.safe,x=s.x,y=s.y,w=s.width,h=s.height,b=y+h,r=x+w,mid=x+w/2;
     const narrow=w<560;short=!narrow&&h<430;
     const pocket=w>h&&(h<287||w<560);
@@ -206,10 +219,7 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
       row.hpNumber.at(rowW-5,rowH-17,'right');
       row.stamina.layout(textX,rowH-3,rowW-textX-4,3);
     });
-    const chipSize=narrow?25:28,cols=Math.max(1,Math.floor((w-2*pad)/chipSize));
-    const nrows=Math.max(1,Math.ceil(itemCount/cols));
-    const maxCols=Math.min(itemCount,cols);
-    place(build,mid-maxCols*chipSize/2,b-pad-nrows*chipSize);
+    const {chipSize,cols}=placeBuild();
     chips.forEach((chip,i)=>{
       const u=(i%cols)*chipSize,v=Math.floor(i/cols)*chipSize;
       place(chip.background,u,v);
@@ -241,7 +251,6 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
       if(killIcon)place(killIcon,statusWidth-94,27);
       place(challenge,r-122,y+4);
       place(party,x+6,y+53);
-      place(build,mid-maxCols*chipSize*.31,b-nrows*chipSize*.62-3);
       place(boss,mid-bossW*.345,y+76);
       place(announcement,mid,y+Math.min(h*.46,104));
       announcementText.at(0,0,'center',w*.65);
@@ -290,14 +299,21 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
     buildName=(locale.zh()?'本局构筑：':'Build: ')+human.toys.map(a=>name(TOYS[a.id])+' '+a.level)
       .concat([...human.charms].map(([id,l])=>name(CHARMS[id])+' '+l)).join(', ');
     const list=human.toys.map(a=>({slot:a.id,icon:TOYS[a.id].key,level:a.evo?'★':a.level,evo:a.evo})).concat([...human.charms].map(([id,l])=>({slot:TOYS.length+id,icon:CHARMS[id].key,level:l,charm:true})));
-    itemCount=list.length;layoutChanged=true;
+    // Slot positions are already laid out for the entire inventory. An upgrade
+    // changes the contents and possibly the row origin, never the whole HUD.
+    if(itemCount!==list.length){
+      itemCount=list.length;
+      if(!layoutChanged)placeBuild();
+    }
+    buildBounds=undefined;mark();
     chips.forEach((chip,i)=>{
       const def=list[i];
       setVisible(chip.background,!!def);setVisible(chip.level.display,!!def);
       if(chip.icon)setVisible(chip.icon,!!def);
       if(!def)return;
+      if(chip.icon&&chip.slot!==def.slot)chip.icon.sourceRect=stickerFrame(def.icon);
       chip.slot=def.slot;chip.rank=def.evo?-1:def.level;
-      if(chip.icon)chip.icon.sourceRect=stickerFrame(def.icon);chip.level.set(def.level,def.evo?C.green:def.charm?C.blue:C.gold);
+      chip.level.set(def.level,def.evo?C.green:def.charm?C.blue:C.gold);
     });
   }
   function setChallenge(human,gameState){

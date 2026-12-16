@@ -16,8 +16,8 @@ import { createJournal } from './journal.mjs';
 import { createAudio } from './audio.mjs';
 import { createHud } from './hud.mjs';
 import { createInput } from './input.mjs';
-import { createIslandGeometry, groundHeight } from './island.mjs';
-import { createGame } from './sim.mjs';
+import { groundHeight } from './island.mjs';
+import { createGame, prepareIsland } from './sim.mjs';
 import { createStats } from './stats.mjs';
 import { createView } from './view.mjs';
 
@@ -194,8 +194,8 @@ async function main() {
   // materials. The visible controls still commit before the loop starts.
   const gardenPixels = await garden;
   view = createView(scene, { gardenPixels, shadowSize: Number(params.get('shadowSize')) || 2048 });
-  const islandGeometry = createIslandGeometry();
-  view.attachIsland(islandGeometry);
+  const island = prepareIsland();
+  view.attachIsland(island.geometry);
   hud = await preparingHud;
   status.ui=hud;status.input=input;status.follow=follow;status.camera=camera;
   let debugLabel,debugText='';
@@ -225,7 +225,7 @@ async function main() {
   };
 
   function newGame(party, seed, previewMode = false) {
-    game = createGame({ party, seed, islandGeometry, mode:previewMode?'classic':runMode });
+    game = createGame({ party, seed, island, mode:previewMode?'classic':runMode });
     human = game.pandas.find((panda) => panda.human) ?? game.pandas[0];
     applyQuality();
     hitStop=0;

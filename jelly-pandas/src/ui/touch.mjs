@@ -156,19 +156,34 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
   // font uploads or replace the control owning the active contact.
   const ground=await makeLabel('trickBump',holders.slam);
   ground.display.visible=false;
+  // The stick's ring is fixed. Button outlines change only on repaint.
+  const controlBounds = new Map();
+  function boundsOf(node) {
+    if (!controlBounds.has(node)) controlBounds.set(node, semanticBoundsOf(node));
+    return controlBounds.get(node);
+  }
+  let ringWidth,ringPressed;
   function paintStick() {
     const box = stick.hitArea;
     if (!box) return;
     const w = box.width, radius = w * 0.31;
-    stick.graphics.clear().lineStyle(2, stickPressed ? 0xffe29d : 0xaafde4, 0.87)
-      .beginFill(stickPressed ? 0x374785 : 0x382455, 0.74).drawCircle(w/2,w/2,w/2-2).endFill();
-    thumb.graphics.clear().lineStyle(2,0xfff4c3,1).beginFill(0x17beae)
-      .drawCircle(0,0,w*.195).endFill();
+    // A drag only translates the thumb. Retain both native circle meshes.
+    if (ringWidth !== w || ringPressed !== stickPressed) {
+      stick.graphics.clear().lineStyle(2, stickPressed ? 0xffe29d : 0xaafde4, 0.87)
+        .beginFill(stickPressed ? 0x374785 : 0x382455, 0.74).drawCircle(w/2,w/2,w/2-2).endFill();
+      ringPressed = stickPressed;
+    }
+    if (ringWidth !== w) {
+      thumb.graphics.clear().lineStyle(2,0xfff4c3,1).beginFill(0x17beae)
+        .drawCircle(0,0,w*.195).endFill();
+      ringWidth = w;
+    }
     thumb.x = w/2 + current.x * radius; thumb.y = w/2 + current.y * radius;
   }
   function paintAction(key) {
     const face = actions[key], box = face.hitArea;
     if (!box) return;
+    controlBounds.delete(face);
     const accent = {jump:0xffea9f,slam:0xffcfff,roll:0xa5ffff,pause:0xffda86}[key];
     const [bright,dark] = {jump:[0xff783d,0xd62148],slam:[0xc769d6,0x67278d],roll:[0x18bfb6,0x00638a],pause:[0x6f4fa2,0x311d59]}[key];
     const r=box.width/2,v=box.height/2,hot=key==='jump'&&perfect;
@@ -210,17 +225,18 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
     }));
     semanticHandles.push(semantics.add({
       id: 'touch-move', parent: 'touch-controls', role: 'group',
-      describe: () => ({ name: t('touchMove'), bounds: semanticBoundsOf(stick) }),
+      describe: () => ({ name: t('touchMove'), bounds: boundsOf(stick) }),
     }));
     for (const key of ACTIONS) {
       semanticHandles.push(semantics.add({
         id: 'touch-'+key, parent:'touch-controls', role:'button',
-        describe: () => ({ name:t(key==='slam'&&bump?'trickBump':key), bounds:semanticBoundsOf(actions[key]), disabled:!active }),
+        describe: () => ({ name:t(key==='slam'&&bump?'trickBump':key), bounds:boundsOf(actions[key]), disabled:!active }),
         onActivate: () => native.activate(key),
       }));
     }
   }
   function layout(screen = game.screen) {
+    controlBounds.clear();
     const safe=screen.safe, scale=screen.scale, width=safe.width*scale, height=safe.height*scale;
     const short=width>height && height<=430, narrow=Math.min(width,height);
     root.x=safe.x; root.y=safe.y; root.scaleX=root.scaleY=1/scale;
@@ -267,7 +283,8 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
         paintAction('slam');onChanged();
       }
       const available=panda.rebound>0;
-      if(available!==perfect){perfect=available;paintAction('jump');game.invalidate();}
+      // The perfect-jump rim grows by one pixel, changing accessible bounds.
+      if(available!==perfect){perfect=available;paintAction('jump');onChanged();}
     },
     dispose() {
       active=false; root.visible=false;
