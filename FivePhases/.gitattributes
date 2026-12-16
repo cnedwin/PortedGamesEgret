@@ -3,3 +3,8 @@
 /src/portrait/motion-clips.mjs text eol=lf
 /assets/spine-43/*.json text eol=lf
 /assets/spine-43/*.atlas text eol=lf
+
+# Keep the tested generated runtime and upstream license byte-exact.
+/vendor/spine/** -text
+/vendor/@esotericsoftware__spine-core/** -text
+/docs/SPINE-RUNTIMES-LICENSE.txt -text

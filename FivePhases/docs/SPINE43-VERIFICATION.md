@@ -16,7 +16,7 @@ PC 和 Fold7 均用相同牌盘种子走原战斗流程。「焚心」在 0.18 �
 
 Both devices use the same board seed and normal battle inputs. The fire card deals 91 damage at 0.18 s and the boss counter deals 85 at 0.30 s, leaving 429 and 915 HP respectively. Spine delivers one windup and one impact at 0.180000007 s. The game rules and presentation queue provide the combat outcome. A 1.6 s PC manifest delay lets the board open with the existing portrait and switches at an idle cycle boundary once the assets are ready.
 
-## 实测环境 · Measured environments
+## 首轮私有评估 · Initial private evaluation
 
 2026-12-16，固定白鹭提交 ae9cdef4c91847a6694d1d07277a66910f3e0c0b，Spine Core 4.3.13，两端 WebGL2。样本为前台浏览器 rAF 帧间隔，覆盖操作和采图，适用于本次短路线。
 
@@ -30,24 +30,32 @@ Both devices use the same board seed and normal battle inputs. The fire card dea
 | Fold7，Android 17 / Chrome 158 | Spine 正常 · ready | 607 | 16.7 / 17.8 ms |
 | Fold7，Android 17 / Chrome 158 | 损坏资源回退 · fallback | 643 | 16.7 / 18.0 ms |
 
-Fold7 竖屏实机 411×813 CSS 像素、DPR 2.625，由浏览器调试接口注入触屏操作。PC 使用带窗口的 Edge 和鼠标事件。另跑了无 Spine 模块的公开配置，原播放器完成同一路线。此次覆盖首关代表性战斗、正常加载、骨架长度拒绝和 PC 慢加载。Safari、其他机型和全三关的 Spine 长时间运行仍待验证。
+Fold7 竖屏实机 411×813 CSS 像素、DPR 2.625，由浏览器调试接口注入触屏操作。PC 使用带窗口的 Edge 和鼠标事件。另跑了当时不含 Spine 模块的公开配置，原播放器完成同一路线。首轮覆盖首关代表性战斗、正常加载、骨架长度拒绝和 PC 慢加载。Safari、其他机型和全三关的 Spine 长时间运行仍待验证。
 
-Fold7 runs in portrait at 411×813 CSS pixels and DPR 2.625, using browser-injected touch on the physical phone. PC uses headed Edge and mouse input. The standard public configuration without Spine modules completes the same route with the existing player. This round covers a representative first-battle route, normal loading, skeleton length rejection and delayed loading on PC. Safari, other phones and a full three-stage Spine session remain outside this run.
+Fold7 runs in portrait at 411×813 CSS pixels and DPR 2.625, using browser-injected touch on the physical phone. PC uses headed Edge and mouse input. The earlier public configuration completed the same route with the layered portrait. The initial run covers a representative first-battle route, normal loading, skeleton length rejection and delayed loading on PC. Safari, other phones and a full three-stage Spine session remain outside this run.
 
 [设备实测记录 · Device evidence](../test/evidence/spine43-devices.json) · [浏览器验收路线 · Browser route](../test/spine-route.mjs) · [人物接入 · Portrait adapter](../src/view/spine43-portrait.mjs)
 
+## Pages 发布候选实测 · Packaged Pages candidate
+
+Windows Edge 159 / RTX 5090 Laptop 使用压缩后的 Pages 产物。普通入口成功读取运行时、骨架、图集和纹理。验收路线的正常、损坏骨架、清单延迟 1.6 秒三组分别采到 1,083、1,189、671 个 rAF 帧间隔，p95 分别为 8.3、4.3、9.7 ms。三组的命中时点和剩余气血一致。
+
+Windows Edge 159 with an RTX 5090 Laptop tested the compacted Pages artifact. The regular entry fetched the runtime, skeleton, atlas and texture. The healthy, damaged-skeleton and 1.6 s manifest-delay runs collected 1,083, 1,189 and 671 rAF intervals with p95 values of 8.3, 4.3 and 9.7 ms. Hit timing and remaining health matched across all three runs.
+
 ## 复跑和发布范围 · Reproduction and release scope
 
-1. 用仓库的引擎还原工具恢复 FivePhases 的原副本，运行下方导出命令可重建四个资源文件。 · Hydrate the original FivePhases engine copy and regenerate the four assets with the export command below.
-2. 在隔离的评估目录中，用对应引擎提交的 vendor-game 工具生成 README 列出的入口，加上 @egret/spine 和 @egret/spine/web。用生成的 import map 替换评估副本的 import map，并通过仅本机可达的 HTTP 服务启动游戏。 · In an isolated evaluation copy, vendor the README entries plus @egret/spine and @egret/spine/web from the pinned engine. Use the generated import map and serve the copy over loopback HTTP.
-3. 用已安装 Playwright 的环境执行浏览器路线。真机可在同一局域回环服务上使用相同路线和触控驱动。 · Run the browser route with Playwright installed. A physical device can use the same route and touch driver with the loopback service forwarded to the phone.
+普通试玩页首次备好阵地时会加载主角 Spine 立绘。原分层立绘可在加载中或资源异常时继续显示，Spine 资源到齐后在待机周期边界切换。开发诊断参数 `?spine-check` 仅显示播放状态和事件。
+
+The public game begins loading the Spine portrait after its board is ready. The layered portrait stays available during loading and on asset failure. Spine takes over at an idle boundary when its assets are ready. The `?spine-check` parameter exposes playback state and events for verification.
+
+在本地还原后可重建四个资源文件。浏览器复跑需要 Playwright，路线会测试正常加载和一次仅在测试浏览器中注入的损坏骨架响应。
+
+Hydrate a local copy to rebuild the four assets. The Playwright route tests healthy loading and a damaged skeleton response injected in its own browser.
 
 ~~~sh
 node tools/engine-files.mjs hydrate --game FivePhases
 node FivePhases/tools/spine43-export.mjs
-node FivePhases/test/spine-route.mjs --headed --delay-ms 1600 --url http://127.0.0.1:8123/FivePhases/
+node FivePhases/test/spine-route.mjs --headed --delay-ms 1600 --url https://cnedwin.github.io/PortedGamesEgret/FivePhases/
 ~~~
 
-GitHub Pages 发布项目自有的资产、接入源码和实测证据。普通试玩用原立绘播放器，白鹭 Spine 接入在安装相应模块的评估环境启用。面向社区玩家启用 Spine 前，需要核对该项目的 Spine Editor 授权和公开分发条件。 [Spine Runtimes 许可](https://en.esotericsoftware.com/spine-runtimes-license) · [Spine Editor 第 2 节](https://en.esotericsoftware.com/spine-editor-license#2-spine-runtimes)
-
-GitHub Pages publishes the project-owned assets, integration source and evaluation evidence. Public play uses the existing portrait player. The Egret Spine path is active in an evaluation environment with the corresponding modules installed. Enabling it for community players requires confirmation of the project’s Spine Editor license and distribution terms. [Runtime license](https://en.esotericsoftware.com/spine-runtimes-license) · [Editor license, section 2](https://en.esotericsoftware.com/spine-editor-license#2-spine-runtimes)
+GitHub Pages 公开试玩随附 [Spine Core 4.3.13 原始许可及版权](../vendor/@esotericsoftware__spine-core/LICENSE) 与 [运行时许可文本](SPINE-RUNTIMES-LICENSE.txt)。 · The public game includes the [original Spine Core 4.3.13 license and copyright](../vendor/@esotericsoftware__spine-core/LICENSE) and the [runtime license agreement](SPINE-RUNTIMES-LICENSE.txt).

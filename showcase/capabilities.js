@@ -1603,8 +1603,7 @@ export const MATRIX = {
    "games": [
     {
      "game": "FivePhases",
-     "file": "FivePhases/src/view/spine43-portrait.mjs",
-     "evaluation": "FivePhases/docs/SPINE43-VERIFICATION.md"
+     "file": "FivePhases/src/view/spine43-portrait.mjs"
     }
    ]
   },
@@ -1615,8 +1614,7 @@ export const MATRIX = {
    "games": [
     {
      "game": "FivePhases",
-     "file": "FivePhases/src/view/spine43-portrait.mjs",
-     "evaluation": "FivePhases/docs/SPINE43-VERIFICATION.md"
+     "file": "FivePhases/src/view/spine43-portrait.mjs"
     }
    ]
   },
@@ -1763,8 +1761,7 @@ export const MATRIX = {
    "games": [
     {
      "game": "FivePhases",
-     "file": "FivePhases/src/view/spine43-portrait.mjs",
-     "evaluation": "FivePhases/docs/SPINE43-VERIFICATION.md"
+     "file": "FivePhases/src/view/spine43-portrait.mjs"
     }
    ]
   },
@@ -2571,8 +2568,8 @@ export const MATRIX = {
    {
     "id": "@egret/spine",
     "note": {
-     "zh": "《五行牌阵》的主角使用现有立绘和动作生成 4.3 骨架，在私有评估环境创建实例并绘制蒙皮。公开试玩使用原有骨骼播放器。",
-     "en": "Five Phases generates a 4.3 skeleton from its existing protagonist art and motions, and instantiates and draws it in a private evaluation. Public play uses the existing portrait player."
+     "zh": "《五行牌阵》公开试玩为主角创建 Spine 4.3 实例和显示对象，用现有立绘和动作绘制骨骼动画。",
+     "en": "The public Five Phases demo creates a Spine 4.3 instance and display object for its protagonist, animating the existing portrait and motions."
     },
     "priority": 1,
     "candidate": {
@@ -2582,7 +2579,8 @@ export const MATRIX = {
       "zh": "选一套有权使用的立绘重新导出 4.3，验证骨架实例创建、蒙皮和首帧姿态。",
       "en": "Re-export one authorized portrait in 4.3 and verify skeleton instantiation, skinning and the first pose."
      }
-    }
+    },
+    "verification": "FivePhases/docs/SPINE43-VERIFICATION.md"
    },
    {
     "id": "@egret/spine/web",
@@ -2598,13 +2596,14 @@ export const MATRIX = {
       "zh": "从网页清单加载骨架和图集，核对完整资源、缺页或坏摘要时的回退，以及离开战斗后的释放。",
       "en": "Load a skeleton and atlas from a browser manifest. Verify intact assets, fallback on missing pages or a bad digest, and disposal on leaving combat."
      }
-    }
+    },
+    "verification": "FivePhases/docs/SPINE43-VERIFICATION.md"
    },
    {
     "id": "Spine",
     "note": {
-     "zh": "《五行牌阵》在原战斗流程中验证待机、出招、命中事件、受击和回到待机。命中计时与战斗判定仍由原演出队列控制。",
-     "en": "Five Phases validates idle, attack, the impact event, hit response and return to idle in its existing combat flow. The original presentation timeline continues to own the impact timing and combat result."
+     "zh": "《五行牌阵》把 Spine 的待机、出招和受击动作接入原战斗流程。命中计时与战斗判定由原演出队列控制。",
+     "en": "Five Phases uses Spine for idle, attack and hit response in its existing combat flow. The original presentation timeline controls impact timing and the combat result."
     },
     "priority": 1,
     "candidate": {
@@ -2614,7 +2613,8 @@ export const MATRIX = {
       "zh": "用同一套立绘跑完待机、出招、命中事件、受击和重置，核对音画时点和缺资源时的替代演出。",
       "en": "Run idle, attack, impact event, hit and reset on the same portrait. Check audio-visual cues and the fallback when assets are missing."
      }
-    }
+    },
+    "verification": "FivePhases/docs/SPINE43-VERIFICATION.md"
    },
    {
     "id": "@egret/engine/ui/editing",

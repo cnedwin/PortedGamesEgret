@@ -115,7 +115,7 @@ core/battle.mjs  ──事件表──▶  main.mjs  ──▶  sequence / fx / 
 | `createCanvasParagraphProvider`、`createParagraphCache` | 中文卡牌与规则多行排版 · wrapped Chinese card and guide text | `src/ui/hud.mjs` |
 | `Sprite`、`Bitmap`、`DisplayObjectContainer` | 棋盘格子池、立绘部件、粒子特效 · the pooled board tiles, portrait parts and particles | `src/view/board-view.mjs`、`src/view/portrait.mjs`、`src/view/fx.mjs` |
 | `Sprite.graphics` | 棋盘格的实心圆角块和特效形状 · solid rounded tiles and effect shapes | `src/view/draw.mjs` |
-| `@egret/spine`、`@egret/spine/web` | 主角 4.3 骨架、清单加载与分层回退，PC 和 Fold7 私有评估已实测 · protagonist skeleton, manifest loading and layered fallback in private PC and Fold7 evaluation | [接入 · Adapter](src/view/spine43-portrait.mjs)、[实测 · Evidence](docs/SPINE43-VERIFICATION.md) |
+| `@egret/spine`、`@egret/spine/web` | 公开试玩默认加载主角的 4.3 骨架，清单校验失败时切回分层立绘 · public play loads the protagonist’s 4.3 skeleton by default, with a layered fallback on manifest failure | [接入 · Adapter](src/view/spine43-portrait.mjs)、[实测 · Evidence](docs/SPINE43-VERIFICATION.md) |
 
 
 ### 原生界面迁移 · Native UI migration
@@ -161,7 +161,6 @@ The playable UI is drawn through a single native Egret canvas. The original cove
 
 ## 未做的部分 · Not done yet
 
-- 普通公开试玩启用 Spine 需核对本项目的运行时分发授权。 · Public Spine playback awaits confirmation of the runtime distribution license for this game. [发布范围 · Release scope](docs/SPINE43-VERIFICATION.md#复跑和发布范围--reproduction-and-release-scope)
 - 关间地图与事件节点（现在是固定三关）
 - 存档与卡组成长（奖励只在单局内有效）
 
@@ -188,3 +187,7 @@ The playable UI is drawn through a single native Egret canvas. The original cove
 引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6），由引擎仓库的 `tools/vendor-game.mjs` 复制（入口为 Play、原生 UI、语义树、段落及相关浏览器模块），见 [vendor/SOURCE.md](vendor/SOURCE.md)。2026-11-21 之前的副本没有记录提交号，早于引擎 `66f7c59`。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `ae9cdef4c91847a6694d1d07277a66910f3e0c0b` (v7.2.6), copied by the engine's `tools/vendor-game.mjs` (Play, UI, semantics, paragraph and related browser entries); see [vendor/SOURCE.md](vendor/SOURCE.md). The copy before 2026-11-21 had no recorded commit and predated engine `66f7c59`.
+
+主角使用同一引擎提交的 Spine 适配器和 Esoteric Software Spine Core 4.3.13。发布包随附 [Core 包原始许可及版权](vendor/@esotericsoftware__spine-core/LICENSE) 与 [Spine Runtimes License Agreement](docs/SPINE-RUNTIMES-LICENSE.txt)。
+
+The protagonist uses the Spine adapter from that same engine revision and Esoteric Software Spine Core 4.3.13. The release includes the [original Core package license and copyright](vendor/@esotericsoftware__spine-core/LICENSE) and the [Spine Runtimes License Agreement](docs/SPINE-RUNTIMES-LICENSE.txt).
