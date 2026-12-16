@@ -6,6 +6,7 @@
 import {
   ELEMENTS,
   EMPTY,
+  FIRE,
   PLAIN,
   WILD,
   adjacent,
@@ -515,7 +516,7 @@ export function swapAndSettle(battle, a, b) {
     events.push({ type: 'clearStep', chain: 1, cleared: cells, spawned: [], triggered: [], combo: true });
   } else {
     events.push({ type: 'clearStep', chain: 1, ...result });
-    applyClearEnergy(battle, [events.at(-1)]);
+    applyClearEnergy(battle, result.cleared, events);
   }
 
   events.push(...settle(battle, 1));
@@ -542,7 +543,7 @@ export function settle(battle, startChain = 1) {
     if (!result) break;
     chain += 1;
     events.push({ type: 'clearStep', chain, ...result });
-    applyClearEnergy(battle, [events.at(-1)]);
+    applyClearEnergy(battle, result.cleared, events);
     clearedSteps += 1;
   }
 
@@ -559,29 +560,21 @@ export function settle(battle, startChain = 1) {
 }
 
 /** 把一步消掉的格子折成能量，顺手结算星轨。 */
-function applyClearEnergy(battle, events) {
-  let clearedTotal = 0;
-  let wildCleared = 0;
-  let colour = -1;
-  for (const event of events) {
-    const cells = event.cleared ?? [];
-    for (const cell of cells) {
-      clearedTotal += 1;
-      if (cell.kind === WILD) wildCleared += 1;
-      else if (colour < 0) colour = cell.kind;
-    }
-  }
-  if (!clearedTotal) return;
+function applyClearEnergy(battle, cells, events) {
+  if (!cells.length) return;
 
   // 能量给"这一步消得最多的那种颜色"——玩家消什么就攒什么，因果才对得上
   const tally = new Map();
-  for (const event of events) {
-    for (const cell of event.cleared ?? []) {
-      if (cell.kind === WILD) continue;
-      tally.set(cell.kind, (tally.get(cell.kind) ?? 0) + 1);
-    }
+  let wildCleared = false;
+  let centreX = 0;
+  let centreY = 0;
+  for (const cell of cells) {
+    centreX += cell.x;
+    centreY += cell.y;
+    if (cell.kind === WILD) wildCleared = true;
+    else tally.set(cell.kind, (tally.get(cell.kind) ?? 0) + 1);
   }
-  let best = colour >= 0 ? colour : 0;
+  let best = FIRE;
   let count = -1;
   for (const [value, n] of tally) {
     if (n > count) {
@@ -590,18 +583,13 @@ function applyClearEnergy(battle, events) {
     }
   }
 
-  const gain = energyFor(clearedTotal);
+  const gain = energyFor(cells.length);
   const element = ELEMENTS[best];
   battle.energy[element] = Math.min(ENERGY_CAP, battle.energy[element] + gain);
 
-  // 能量球的起点取这一手消掉格子的重心：眼睛要看到"我消的是这儿，能量飞到那儿"
-  let sum = 0;
-  let n = 0;
-  for (const event of events) for (const cell of event.cleared ?? []) {
-    sum += cell.index;
-    n += 1;
-  }
-  events.push({ type: 'energy', element, amount: gain, from: n ? Math.round(sum / n) : -1 });
+  // 能量从消除区域的几何中心飞出，跨行的连锁也能找到起点。
+  events.push({ type: 'energy', element, amount: gain, total: battle.energy[element],
+    centre: { x: centreX / cells.length, y: centreY / cells.length } });
 
   if (wildCleared && battle.bonds.includes('starlane')) {
     const candidates = battle.hand.filter((card) => card.cost > 1);

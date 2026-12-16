@@ -69,7 +69,9 @@ test('checked-in Spine files have the current motion tracks and cues for all por
     const portrait = portraitFromAtlas(id, JSON.parse(rig), png.readUInt32BE(16), png.readUInt32BE(20));
     const images = `../portraits/${id}/parts/`;
     const actual = JSON.parse(exported);
-    assert.deepEqual(Object.keys(actual.animations).sort(), ['attack', 'hit', 'idle', 'lose', 'win'], id);
+    const names = ['attack', 'hit', 'idle', 'lose', 'win'];
+    if (id === 'fire') names.push('gather', 'gatherBurst');
+    assert.deepEqual(Object.keys(actual.animations).sort(), names.sort(), id);
     assert.deepEqual(actual, toSpineSkeleton(portrait, { images, clips: MOTION_CLIPS[id] }), id);
   }
 });

@@ -24,8 +24,8 @@
         "path": "assets/spine-43/fire.skeleton.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "37c8a337f2bf6aaff855266df9796258d12292d95d7052bbd9ed6a8c9eb21fe0",
-        "byteLength": 24885
+        "sha256": "ad96e3dbf7a72294c5ce28fdcc2ffdf1001eb37b84c342ad6dd36c9b73ba449c",
+        "byteLength": 45533
       },
       "importer": {
         "id": "egret.spine-json",
@@ -43,10 +43,10 @@
         "origin": "Original Five Phases character, cutout atlas and motion clips",
         "rigPath": "assets/portraits/fire/rig.json",
         "motionPath": "src/portrait/motion-clips.mjs",
-        "motionSha256": "df8a73ea1fab812ef6e3123439e55afc80e4235c9efbb06a5173f12e4b779294"
+        "motionSha256": "f123c55b52748664235414d516cf01a999feccb504417c1121a0672eeb813c6a"
       },
-      "buildKey": "44fef3a672a0d0dea824250e45534247f22142a73901d9954625799c68c63977",
-      "runtimeIdentity": "d18b6d55a0cb5a1c6f310fb6eb97d8db2221b8622cb1333f1efe232f515473bc"
+      "buildKey": "9d657a5d6a78f931d707acfa87bf1125365a09edb2df6204301ed3f3c3e67e13",
+      "runtimeIdentity": "ad2b2a8bcaef60fcc756a6dc4ad1dd81fd94b6c9b016282ddbdf3c0adc9c9442"
     },
     {
       "id": "e_fire_atlas",
@@ -86,10 +86,10 @@
         "origin": "Original Five Phases character, cutout atlas and motion clips",
         "rigPath": "assets/portraits/fire/rig.json",
         "motionPath": "src/portrait/motion-clips.mjs",
-        "motionSha256": "df8a73ea1fab812ef6e3123439e55afc80e4235c9efbb06a5173f12e4b779294"
+        "motionSha256": "f123c55b52748664235414d516cf01a999feccb504417c1121a0672eeb813c6a"
       },
-      "buildKey": "2141830b54a71a14dc6a4ae88ae66ddc47927ad029c56944f868f33f24826133",
-      "runtimeIdentity": "36d0b69a3eada8eb8c1038847bf095b6b2c57256a001d2138b760e729af66d48"
+      "buildKey": "9a32edca677f807847d6d7a78a99e5a995dc6fe6d6fcccf786798556d11c7988",
+      "runtimeIdentity": "6f716622f071264d9a2a8fe266957c16fa18c13a6827e6bb440c95fb9229fe15"
     },
     {
       "id": "e_fire_png",
@@ -122,10 +122,10 @@
         "origin": "Original Five Phases character, cutout atlas and motion clips",
         "rigPath": "assets/portraits/fire/rig.json",
         "motionPath": "src/portrait/motion-clips.mjs",
-        "motionSha256": "df8a73ea1fab812ef6e3123439e55afc80e4235c9efbb06a5173f12e4b779294"
+        "motionSha256": "f123c55b52748664235414d516cf01a999feccb504417c1121a0672eeb813c6a"
       },
-      "buildKey": "c2c19854e29644b25e8081b80e46c02cfeb5e7c9823cbf78d09ca9ce2ed6c817",
-      "runtimeIdentity": "3010fa171eea6fdb0f895fed119572a00dc5410d1ec7a134c9c9733c34046bb5"
+      "buildKey": "9c51fd9092fb7c604a2c8120ef2f4f043f7fcbac82d972732e33b9736bff1f6b",
+      "runtimeIdentity": "0d4513e4d0c1cf4a09d562cfda7c846d2f5e107f2b9de3704a56777cf131efc0"
     }
   ]
 }

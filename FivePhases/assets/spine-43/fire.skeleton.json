@@ -447,6 +447,1034 @@
         }
       }
     },
+    "gather": {
+      "bones": {
+        "hip": {
+          "translatex": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.055,
+              "value": -2
+            },
+            {
+              "time": 0.11,
+              "value": -4
+            },
+            {
+              "time": 0.14,
+              "value": -4
+            },
+            {
+              "time": 0.18,
+              "value": -3
+            },
+            {
+              "time": 0.27,
+              "value": 0
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ],
+          "translatey": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.055,
+              "value": -6
+            },
+            {
+              "time": 0.11,
+              "value": -12
+            },
+            {
+              "time": 0.14,
+              "value": -11
+            },
+            {
+              "time": 0.18,
+              "value": -9
+            },
+            {
+              "time": 0.27,
+              "value": 1
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        },
+        "chest": {
+          "translatex": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.06,
+              "value": 0
+            },
+            {
+              "time": 0.14,
+              "value": -1
+            },
+            {
+              "time": 0.18,
+              "value": -1
+            },
+            {
+              "time": 0.27,
+              "value": 0
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ],
+          "translatey": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.06,
+              "value": -2
+            },
+            {
+              "time": 0.14,
+              "value": -3
+            },
+            {
+              "time": 0.18,
+              "value": -2
+            },
+            {
+              "time": 0.27,
+              "value": 0
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ],
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.06,
+              "value": -1.5
+            },
+            {
+              "time": 0.14,
+              "value": 3
+            },
+            {
+              "time": 0.18,
+              "value": 2.5
+            },
+            {
+              "time": 0.27,
+              "value": -0.5
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        },
+        "head": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.08,
+              "value": -2.5
+            },
+            {
+              "time": 0.14,
+              "value": -5
+            },
+            {
+              "time": 0.18,
+              "value": -4
+            },
+            {
+              "time": 0.27,
+              "value": 0.6
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        },
+        "elbow-far": {
+          "translatex": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.035,
+              "value": 0
+            },
+            {
+              "time": 0.085,
+              "value": 1
+            },
+            {
+              "time": 0.115,
+              "value": 1
+            },
+            {
+              "time": 0.14,
+              "value": 1
+            },
+            {
+              "time": 0.18,
+              "value": 1
+            },
+            {
+              "time": 0.22,
+              "value": 1
+            },
+            {
+              "time": 0.29,
+              "value": 0
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ],
+          "translatey": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.035,
+              "value": -1
+            },
+            {
+              "time": 0.085,
+              "value": -2
+            },
+            {
+              "time": 0.115,
+              "value": -3
+            },
+            {
+              "time": 0.14,
+              "value": -3
+            },
+            {
+              "time": 0.18,
+              "value": -3
+            },
+            {
+              "time": 0.22,
+              "value": -2
+            },
+            {
+              "time": 0.29,
+              "value": -1
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ],
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.035,
+              "value": 22
+            },
+            {
+              "time": 0.085,
+              "value": 109
+            },
+            {
+              "time": 0.115,
+              "value": 140
+            },
+            {
+              "time": 0.14,
+              "value": 147
+            },
+            {
+              "time": 0.18,
+              "value": 143
+            },
+            {
+              "time": 0.22,
+              "value": 111
+            },
+            {
+              "time": 0.29,
+              "value": 18
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        },
+        "shoulder-near": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.06,
+              "value": -2
+            },
+            {
+              "time": 0.14,
+              "value": -3
+            },
+            {
+              "time": 0.24,
+              "value": -1
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        },
+        "elbow-near": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.06,
+              "value": 1
+            },
+            {
+              "time": 0.14,
+              "value": 3
+            },
+            {
+              "time": 0.24,
+              "value": 1
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        },
+        "hand-near": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.06,
+              "value": -1
+            },
+            {
+              "time": 0.14,
+              "value": 4
+            },
+            {
+              "time": 0.18,
+              "value": 4.5
+            },
+            {
+              "time": 0.28,
+              "value": -0.5
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        },
+        "hair-tail": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.075,
+              "value": -3.5
+            },
+            {
+              "time": 0.14,
+              "value": 3
+            },
+            {
+              "time": 0.19,
+              "value": 5
+            },
+            {
+              "time": 0.275,
+              "value": -1.4
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        },
+        "skirt-r": {
+          "translatex": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.14,
+              "value": 1
+            },
+            {
+              "time": 0.25,
+              "value": 0
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ],
+          "translatey": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.14,
+              "value": 2
+            },
+            {
+              "time": 0.25,
+              "value": -1
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ],
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.14,
+              "value": 0
+            },
+            {
+              "time": 0.25,
+              "value": -0.4
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        },
+        "sash": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.08,
+              "value": -1.5
+            },
+            {
+              "time": 0.14,
+              "value": 2
+            },
+            {
+              "time": 0.19,
+              "value": 3
+            },
+            {
+              "time": 0.285,
+              "value": -0.8
+            },
+            {
+              "time": 0.34,
+              "value": 0
+            }
+          ]
+        }
+      },
+      "drawOrder": [
+        {
+          "time": 0.0625,
+          "offsets": [
+            {
+              "slot": "far-bracer",
+              "offset": 1
+            }
+          ]
+        },
+        {
+          "time": 0.25
+        }
+      ]
+    },
+    "gatherBurst": {
+      "bones": {
+        "hip": {
+          "translatex": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.08,
+              "value": -4
+            },
+            {
+              "time": 0.15,
+              "value": -8
+            },
+            {
+              "time": 0.19,
+              "value": -8
+            },
+            {
+              "time": 0.24,
+              "value": -7
+            },
+            {
+              "time": 0.35,
+              "value": 0
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ],
+          "translatey": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.08,
+              "value": -9
+            },
+            {
+              "time": 0.15,
+              "value": -19
+            },
+            {
+              "time": 0.19,
+              "value": -18
+            },
+            {
+              "time": 0.24,
+              "value": -15
+            },
+            {
+              "time": 0.35,
+              "value": 2
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        },
+        "chest": {
+          "translatex": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.07,
+              "value": 0
+            },
+            {
+              "time": 0.15,
+              "value": -1
+            },
+            {
+              "time": 0.19,
+              "value": -2
+            },
+            {
+              "time": 0.24,
+              "value": -2
+            },
+            {
+              "time": 0.355,
+              "value": 0
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ],
+          "translatey": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.07,
+              "value": -2
+            },
+            {
+              "time": 0.15,
+              "value": -4
+            },
+            {
+              "time": 0.19,
+              "value": -4
+            },
+            {
+              "time": 0.24,
+              "value": -3
+            },
+            {
+              "time": 0.355,
+              "value": 0
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ],
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.07,
+              "value": -2.5
+            },
+            {
+              "time": 0.15,
+              "value": 3
+            },
+            {
+              "time": 0.19,
+              "value": 5
+            },
+            {
+              "time": 0.24,
+              "value": 4.5
+            },
+            {
+              "time": 0.355,
+              "value": -0.75
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        },
+        "head": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.09,
+              "value": -3
+            },
+            {
+              "time": 0.19,
+              "value": -8
+            },
+            {
+              "time": 0.24,
+              "value": -6
+            },
+            {
+              "time": 0.35,
+              "value": 1.5
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        },
+        "elbow-far": {
+          "translatex": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.035,
+              "value": 0
+            },
+            {
+              "time": 0.075,
+              "value": 0
+            },
+            {
+              "time": 0.125,
+              "value": 1
+            },
+            {
+              "time": 0.16,
+              "value": 1
+            },
+            {
+              "time": 0.19,
+              "value": 1
+            },
+            {
+              "time": 0.235,
+              "value": 1
+            },
+            {
+              "time": 0.29,
+              "value": 1
+            },
+            {
+              "time": 0.38,
+              "value": 0
+            },
+            {
+              "time": 0.425,
+              "value": 0
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ],
+          "translatey": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.035,
+              "value": 0
+            },
+            {
+              "time": 0.075,
+              "value": -1
+            },
+            {
+              "time": 0.125,
+              "value": -2
+            },
+            {
+              "time": 0.16,
+              "value": -3
+            },
+            {
+              "time": 0.19,
+              "value": -3
+            },
+            {
+              "time": 0.235,
+              "value": -3
+            },
+            {
+              "time": 0.29,
+              "value": -3
+            },
+            {
+              "time": 0.38,
+              "value": -1
+            },
+            {
+              "time": 0.425,
+              "value": 0
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ],
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.035,
+              "value": -6
+            },
+            {
+              "time": 0.075,
+              "value": 24
+            },
+            {
+              "time": 0.125,
+              "value": 114
+            },
+            {
+              "time": 0.16,
+              "value": 152
+            },
+            {
+              "time": 0.19,
+              "value": 159
+            },
+            {
+              "time": 0.235,
+              "value": 157
+            },
+            {
+              "time": 0.29,
+              "value": 131
+            },
+            {
+              "time": 0.38,
+              "value": 29
+            },
+            {
+              "time": 0.425,
+              "value": 4
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        },
+        "shoulder-near": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.08,
+              "value": -2.5
+            },
+            {
+              "time": 0.19,
+              "value": -5
+            },
+            {
+              "time": 0.27,
+              "value": -4
+            },
+            {
+              "time": 0.37,
+              "value": 0.7
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        },
+        "elbow-near": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.08,
+              "value": 2
+            },
+            {
+              "time": 0.19,
+              "value": 5
+            },
+            {
+              "time": 0.28,
+              "value": 4
+            },
+            {
+              "time": 0.37,
+              "value": -0.7
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        },
+        "hand-near": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.08,
+              "value": -1.5
+            },
+            {
+              "time": 0.19,
+              "value": 8
+            },
+            {
+              "time": 0.24,
+              "value": 9
+            },
+            {
+              "time": 0.37,
+              "value": -1
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        },
+        "hair-tail": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.1,
+              "value": -5
+            },
+            {
+              "time": 0.19,
+              "value": 7
+            },
+            {
+              "time": 0.24,
+              "value": 8.5
+            },
+            {
+              "time": 0.36,
+              "value": -3
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        },
+        "skirt-r": {
+          "translatex": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.19,
+              "value": 2
+            },
+            {
+              "time": 0.32,
+              "value": 0
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ],
+          "translatey": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.19,
+              "value": 4
+            },
+            {
+              "time": 0.32,
+              "value": -1
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ],
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.19,
+              "value": 0.65
+            },
+            {
+              "time": 0.32,
+              "value": -0.8
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        },
+        "sash": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.095,
+              "value": -2
+            },
+            {
+              "time": 0.19,
+              "value": 3.7
+            },
+            {
+              "time": 0.25,
+              "value": 4.5
+            },
+            {
+              "time": 0.38,
+              "value": -1.2
+            },
+            {
+              "time": 0.46,
+              "value": 0
+            }
+          ]
+        }
+      },
+      "drawOrder": [
+        {
+          "time": 0.09375,
+          "offsets": [
+            {
+              "slot": "far-bracer",
+              "offset": 1
+            }
+          ]
+        },
+        {
+          "time": 0.375
+        }
+      ]
+    },
     "attack": {
       "bones": {
         "root": {

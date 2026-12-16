@@ -45,6 +45,10 @@ function toSpineAnimations(portrait, boneById, clips) {
     const markers = (clip.events ?? []).map(([time, eventName]) => ({ time, name: eventName }));
     for (const marker of markers) events[marker.name] = {};
     animations[name] = { bones, ...(markers.length ? { events: markers } : {}) };
+    if (clip.raise) {
+      const { from, until, slot, offset } = clip.raise;
+      animations[name].drawOrder = [{ time: from, offsets: [{ slot, offset }] }, { time: until }];
+    }
   }
   return { ...(Object.keys(events).length ? { events } : {}), animations };
 }

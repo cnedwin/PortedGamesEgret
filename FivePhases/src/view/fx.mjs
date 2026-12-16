@@ -7,16 +7,9 @@
 // 那是"整个屏幕在动"；世界容器抖，只有战场在动，UI 是稳的。
 
 import { ELEMENT_COLORS, ELEMENT_KEYS, PALETTE } from './draw.mjs';
+import { createClearFx } from './clear-fx.mjs';
 import { ease } from './sequence.mjs';
 
-// 每种颜色备多少颗。五色 + 金色，一共 PER_COLOUR * 6 个 Sprite。
-//
-// 这里踩过一个坑：一开始是"一个池子、每次炸开时重画粒子的图形"。
-// 重画会让引擎在那一帧重新准备几何，一次消除几十颗就是几十次；
-// 连着几轮连锁，就把每帧的几何预算（prepared vertices）吃满，
-// 引擎直接抛 WEBGL2_GEOMETRY_RANGE，帧循环停在 failed，整局冻结。
-// 现在每个粒子的图形只画一次，之后只改位置、缩放、透明度——一帧里几何零变化。
-const PER_COLOUR = 10;
 const RINGS = 4;
 // 三种出手的剪影预先烘在显示对象上，命中时只动位置、缩放和透明度。
 const BOSS_MARKS = {
@@ -46,10 +39,10 @@ const BOSS_MARKS = {
   },
 };
 
-export function createFx({ Sprite, scope, world, layer, flashLayer }) {
+export function createFx({ Sprite, createSharedMaterial2D, scope, world, layer, flashLayer, reducedMotion = () => false }) {
   // 分项开关：几何预算出问题时要能一项一项关掉，才知道是谁吃掉的
   const enabled = { burst: true, ring: true, flash: true, orb: true };
-  const particles = [];
+  const clearFx = createClearFx({ Sprite, createSharedMaterial2D, scope, layer, enabled });
   const rings = [];
   const bossMarks = new Map();
   let shakePower = 0;
@@ -57,18 +50,6 @@ export function createFx({ Sprite, scope, world, layer, flashLayer }) {
   let flashSprite = null;
 
   const PARTICLE_COLOURS = [...ELEMENT_KEYS.map((key) => ELEMENT_COLORS[key].color), PALETTE.gold];
-
-  for (const colour of PARTICLE_COLOURS) {
-    for (let i = 0; i < PER_COLOUR; i += 1) {
-      const sprite = new Sprite();
-      scope.use(sprite);
-      sprite.alpha = 0;
-      // 图形只画这一次：10×10 的方块，大小靠 scale 调
-      sprite.graphics.beginFill(colour, 0.95).drawRect(-5, -5, 10, 10).endFill();
-      layer.addChild(sprite);
-      particles.push({ sprite, colour, life: 0, maxLife: 0, vx: 0, vy: 0, spin: 0 });
-    }
-  }
 
   // 光环同理：描一圈固定半径的圆，之后只改缩放，不再重画。
   // 描边的圆是这套引擎里最贵的一类几何，每帧重画几个就够呛。
@@ -103,41 +84,11 @@ export function createFx({ Sprite, scope, world, layer, flashLayer }) {
     mark.sprite.visible = true;
   }
 
-  /** 先找同色的空粒子，没有再退而求其次——颜色对不上也比不炸强。 */
-  const takeParticle = (colour) =>
-    particles.find((item) => item.life <= 0 && item.colour === colour) ?? particles.find((item) => item.life <= 0);
   const takeRing = () => rings.find((item) => item.life <= 0);
 
   function colourFor(kind) {
     if (kind === null || kind === undefined || kind < 0) return PALETTE.gold;
     return ELEMENT_COLORS[ELEMENT_KEYS[kind]]?.color ?? PALETTE.gold;
-  }
-
-  /** 在 (x, y) 炸一簇粒子。`kind` 是五行下标，`count` 是颗数。 */
-  function burst(x, y, kind, count = 9) {
-    if (!enabled.burst) return;
-    const colour = colourFor(kind);
-    for (let i = 0; i < count; i += 1) {
-      const particle = takeParticle(colour);
-      if (!particle) return;
-      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
-      const speed = 90 + Math.random() * 190;
-      particle.sprite.alpha = 1;
-      particle.sprite.x = x;
-      particle.sprite.y = y;
-      particle.sprite.alpha = 1;
-      particle.sprite.rotation = Math.random() * 360;
-      particle.vx = Math.cos(angle) * speed;
-      particle.vy = Math.sin(angle) * speed - 60;
-      particle.spin = (Math.random() - 0.5) * 720;
-      particle.life = 0.45 + Math.random() * 0.25;
-      particle.maxLife = particle.life;
-      // 粒子只有 6~14 像素，圆和叶在这里都是一个点。画成小方块：
-      // 两个三角形对六十几个，一次消除几十颗粒子时这是能省下最多的地方。
-      const size = (6 + Math.random() * 8) / 10;
-      particle.base = size;
-      particle.sprite.scaleX = particle.sprite.scaleY = size;
-    }
   }
 
   /** 一圈扩散的光环，给特殊块和连携用。 */
@@ -181,22 +132,7 @@ export function createFx({ Sprite, scope, world, layer, flashLayer }) {
   let flashStrength = 0;
 
   function update(dt) {
-    for (const particle of particles) {
-      if (particle.life <= 0) continue;
-      particle.life -= dt;
-      if (particle.life <= 0) {
-        particle.sprite.alpha = 0;
-        continue;
-      }
-      particle.vy += 900 * dt;
-      particle.sprite.x += particle.vx * dt;
-      particle.sprite.y += particle.vy * dt;
-      particle.sprite.rotation += particle.spin * dt;
-      const k = particle.life / particle.maxLife;
-      particle.sprite.alpha = k;
-      particle.sprite.scaleX = particle.sprite.scaleY = (particle.base ?? 1) * (0.4 + k * 0.6);
-    }
-
+    clearFx.update(dt);
     for (const item of rings) {
       if (item.life <= 0) continue;
       item.life -= dt;
@@ -268,9 +204,9 @@ export function createFx({ Sprite, scope, world, layer, flashLayer }) {
     }
   }
 
-  function orb(from, to, kind, { ms = 280, onArrive } = {}) {
+  function orb(from, to, kind, { ms = 280, via, onArrive } = {}) {
     const colour = colourFor(kind);
-    const slot = orbFree.find((item) => item.colour === colour) ?? orbFree[0];
+    const slot = orbFree.find((item) => item.colour === colour);
     if (!slot) return;
     orbFree.splice(orbFree.indexOf(slot), 1);
     const sprite = slot.sprite;
@@ -278,13 +214,16 @@ export function createFx({ Sprite, scope, world, layer, flashLayer }) {
     sprite.x = from.x;
     sprite.y = from.y;
 
-    const control = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 150 };
+    const midpoint = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    const control = via
+      ? { x: via.x * 2 - midpoint.x, y: via.y * 2 - midpoint.y }
+      : { x: midpoint.x, y: Math.min(from.y, to.y) - 150 };
     let t = 0;
     return {
       update(dt) {
         t += dt / (ms / 1000);
         const k = Math.min(1, t);
-        const e = ease.outQuad(k);
+        const e = via ? k : ease.outQuad(k);
         const a = (1 - e) * (1 - e);
         const b = 2 * (1 - e) * e;
         const c = e * e;
@@ -309,14 +248,17 @@ export function createFx({ Sprite, scope, world, layer, flashLayer }) {
   const orbs = [];
 
   return {
-    burst,
+    get reducedMotion() { return reducedMotion(); },
+    strike: clearFx.strike,
+    burst: clearFx.burst,
     ring,
     bossImpact,
     shake,
     flash,
     orb(from, to, kind, options) {
-      if (!enabled.orb) return;
-      orbs.push(orb(from, to, kind, options));
+      const flight = enabled.orb && orb(from, to, kind, options);
+      if (flight) orbs.push(flight);
+      else options?.onArrive?.();
     },
     configure(next) {
       Object.assign(enabled, next);
@@ -326,10 +268,7 @@ export function createFx({ Sprite, scope, world, layer, flashLayer }) {
       for (let i = orbs.length - 1; i >= 0; i -= 1) if (orbs[i].update(dt)) orbs.splice(i, 1);
     },
     clear() {
-      for (const particle of particles) {
-        particle.life = 0;
-        particle.sprite.alpha = 0;
-      }
+      clearFx.clear();
       for (const item of rings) {
         item.life = 0;
         item.sprite.alpha = 0;

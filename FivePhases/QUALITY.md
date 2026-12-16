@@ -4,6 +4,25 @@
 
 See the [Spine 4.3 verification](docs/SPINE43-VERIFICATION.md) for the Windows Edge / RTX 5090 and Fold7 results, asset fallback and release scope.
 
+## 棋盘、聚气与界面 · Board, gathering and interface (2026-12-16)
+
+固定牌盘种子 1，仅通过界面操作复跑普通三消、四连锁及双特殊合击。合击路线先后交换 `[2,9]`、`[39,46]`、`[24,31]`，第三步首轮消 49 格。新版在消除爆点开始播放 Spine 聚气，能量经过手心飞往对应印记。步数、牌盘、特殊块、能量和气血逐项与同种子的规则结算相同。
+
+Seed 1 is played through visible controls. The route covers an ordinary match, a four-step cascade and a fusion that clears all 49 cells on its first beat. The fusion uses swaps `[2,9]`, `[39,46]` and `[24,31]`. Gathering begins at the clear impact. Energy passes near the palm before arriving at its seal. Moves, tile and special state, energy and health match the seeded rules result.
+
+| 实测项目 · Measured | 原版 · Before | 新版 · After |
+|---|---:|---:|
+| PC Edge / RTX 5090 Laptop，八连锁到解锁 · Eight-step input to ready | 4.51 s | 3.92 s |
+| Fold7 / Android 17 / Chrome 158，八连锁到解锁 · Eight-step input to ready | 5.00 s | 4.33 s |
+| Fold7，49 格合击段 rAF p95 / 最大 · Fusion rAF p95 / max | 16.7 / 16.7 ms | 16.7 / 49.7 ms |
+| Fold7，合击段可观察的 Spine 动作帧 · Observed Spine pose frames during fusion | — | 蓄势 25、聚气 55 · 25 burst, 55 gather |
+
+PC 新版 3.92 秒样本来自无截帧的八连锁段，截图发生在同路线的普通消除和双特殊阶段。Fold7 使用真机自动触控，测量含到解锁的轮询时间。新版 Fold7 三段均无 ≥50 ms 的浏览器帧间隔，p95 为 16.7 ms。Chrome 实际调度全盘音效，静音与恢复通过。手机扬声器声学表现、Safari 实机及新的三关完整真机长跑未覆盖。
+
+The 3.92 s PC sample is from the eight-step segment with no screenshots in that segment. The Fold7 used automated touch on a physical device, and completion time includes polling. No new Fold7 interval reached 50 ms on the three swaps. Chrome scheduled the distinct fusion cue and passed mute and resume. Acoustic speaker output, physical Safari and a full three-stage device soak with this build were outside the run.
+
+冷启动将重绘的字标延迟 1.2 秒以及返回坏图做对照。前者在标题就绪时显示完整贴图，后者显示原生标题文字。标题和手牌详情截图基线逐张重拍。 · With a 1.2 s wordmark delay the first ready title has the illustrated mark. A rejected image uses native title text. The title and hand-detail baselines were reviewed and recaptured.
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs FivePhases` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs FivePhases`, which writes

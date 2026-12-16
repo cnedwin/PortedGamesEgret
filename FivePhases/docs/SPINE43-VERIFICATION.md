@@ -2,9 +2,9 @@
 
 ## 接入范围 · Integration scope
 
-主角「焰」使用现有 12 根骨骼、11 个部件和五段动作。导出器从本作关节、贴图和动作数据生成 4.3 JSON。官方 Core 4.3.13 解析通过。图集重排为 1024×837，逐部件保留 RGBA、2 像素采样边和绘制层序。资源清单记录文件长度和 SHA-256。
+主角「焰」使用 12 根骨骼、11 个部件和七段动作，其中普通聚气和合阵聚气由棋盘消除触发。导出器从本作关节、贴图和动作数据生成 4.3 JSON。官方 Core 4.3.13 解析通过。图集重排为 1024×837，逐部件保留 RGBA、2 像素采样边和绘制层序。资源清单记录文件长度和 SHA-256。
 
-The protagonist uses the original 12 bones, 11 parts and five motions. The exporter builds 4.3 JSON from the game’s rig, atlas and motion data, validated with official Spine Core 4.3.13. Atlas repacking to 1024×837 preserves each region, its two-pixel gutter and drawing order. The manifest records asset lengths and SHA-256 digests.
+The protagonist uses 12 bones, 11 parts and seven motions. The two gathering motions respond to board matches and double specials. The exporter builds 4.3 JSON from the game’s rig, atlas and motion data, validated with official Spine Core 4.3.13. Atlas repacking to 1024×837 preserves each region, its two-pixel gutter and drawing order. The manifest records asset lengths and SHA-256 digests.
 
 | 项目 · Entry | 实测结果 · Result |
 |---|---|
@@ -41,6 +41,19 @@ Fold7 runs in portrait at 411×813 CSS pixels and DPR 2.625, using browser-injec
 Windows Edge 159 / RTX 5090 Laptop 使用压缩后的 Pages 产物。普通入口成功读取运行时、骨架、图集和纹理。验收路线的正常、损坏骨架、清单延迟 1.6 秒三组分别采到 1,083、1,189、671 个 rAF 帧间隔，p95 分别为 8.3、4.3、9.7 ms。三组的命中时点和剩余气血一致。
 
 Windows Edge 159 with an RTX 5090 Laptop tested the compacted Pages artifact. The regular entry fetched the runtime, skeleton, atlas and texture. The healthy, damaged-skeleton and 1.6 s manifest-delay runs collected 1,083, 1,189 and 671 rAF intervals with p95 values of 8.3, 4.3 and 9.7 ms. Hit timing and remaining health matched across all three runs.
+
+## 公开版复测 · Public release follow-up
+
+2026-12-16，[PR #392](https://github.com/cnedwin/PortedGamesEgret/pull/392) 合并后，PC 在 Pages 提交 `da0b3a0` 上复测。Fold7 使用下一次 Pages 部署 `6b1465f`，两次部署的 FivePhases 文件、固定引擎与矩阵相同。PC 普通入口不带诊断参数也加载四份 Spine 资源。两端均用正常和损坏骨架各复跑一次，主角 915、山魈 429，出招时点为 0.18 秒，反击时点为 0.30 秒。Fold7 通过调试接口向实机 Chrome 注入触屏操作。
+
+On 2026-12-16, PC tested Pages revision `da0b3a0` after PR #392. Fold7 used the next deployment, `6b1465f`, with identical FivePhases files, engine pin and matrix. The regular PC entry fetched the four Spine resources without diagnostics enabled. Both devices completed the healthy and damaged-skeleton routes with 915 and 429 HP and impact times of 0.18 and 0.30 s. The physical Fold7 used browser-injected touch.
+
+| 设备 · Device | 正常 · Healthy rAF p95 / max | 回退 · Fallback rAF p95 / max |
+|---|---:|---:|
+| Windows Edge 159 / RTX 5090 Laptop | 9.7 / 95.9 ms, 715 samples | 9.7 / 114.5 ms, 734 samples |
+| Fold7 / Android 17 / Chrome 158 | 16.7 / 16.7 ms, 731 samples | 16.7 / 49.8 ms, 696 samples |
+
+帧间隔包含验收点击和采图。 · Frame intervals include automated actions and captures.
 
 ## 复跑和发布范围 · Reproduction and release scope
 

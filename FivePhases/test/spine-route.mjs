@@ -68,6 +68,8 @@ async function swap(driver, pair) {
   await waitFor(driver, idle, Boolean, 'legal swap settled');
   const after = await driver.evaluate(snapshot);
   assert.equal(after.steps, before.steps - 1, 'A swap should spend exactly one move');
+  assert.equal(after.enemyHp, before.enemyHp, 'A match must not apply card damage');
+  assert.deepEqual(after.impact, before.impact, 'A match must not emit a combat impact');
 }
 
 async function observeFrames(driver) {
@@ -93,7 +95,7 @@ async function observeFrames(driver) {
 }
 
 /** The same game route accepts a PC mouse or the touchscreen on a physical device. */
-export async function runSpine43Route(driver, { expected = 'ready' } = {}) {
+export async function runSpine43Route(driver, { expected = 'ready', expectGather = false } = {}) {
   await waitFor(driver, () => window.fivephases?.ready && window.fivephases.lock === 'title',
     Boolean, 'the title');
   await tapControl(driver, 'start');
@@ -160,7 +162,8 @@ export async function runSpine43Route(driver, { expected = 'ready' } = {}) {
     assert(!finished.cardIds.includes('fire-spark'), 'The real card play consumes the card');
 
     const frames = await driver.evaluate(() => window.__fivePhasesSpineObservation.read());
-    for (const clip of ['idle', 'attack', 'hit']) {
+    const clips = expectGather ? ['idle', 'gather', 'attack', 'hit'] : ['idle', 'attack', 'hit'];
+    for (const clip of clips) {
       assert(frames.clips[clip]?.gameFrames > 0, 'Observed game frame for ' + clip);
       if (expected === 'ready') assert(frames.clips[clip].spineFrames > 0, 'Observed Spine frame for ' + clip);
     }
@@ -255,7 +258,7 @@ async function runDesktop() {
           evaluate: (read, arg) => page.evaluate(read, arg),
           tap: (x, y) => page.mouse.click(x, y),
           shot: out ? (name) => page.screenshot({ path: resolve(out, label + '-' + name + '.png') }) : null,
-        }, { expected });
+        }, { expected, expectGather: args.includes('--expect-gather') });
         if (expected === 'fallback') assert(corrupted >= 1, 'Deliver corrupt bytes to the actual browser loader');
         if (label === 'delayed') {
           assert(delayed >= 1, 'Delay the actual manifest response');

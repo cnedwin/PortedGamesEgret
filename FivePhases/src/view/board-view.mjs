@@ -16,10 +16,10 @@ export const SPAWN_MS = 150;
 // 极小或近透明的方块不可见，跳过会因浮点精度而退化的三角形。
 const MIN_VISIBLE_FRACTION = 0.03;
 
-/** 超长连锁完整播放首两层和收尾，其余层共用六层的演出时间。 */
+/** 长连锁完整播放首两层和收尾，其余层共用四层的演出时间。 */
 export function cascadeTempo(events) {
   const last = events.findLast((event) => event.type === 'clearStep')?.chain ?? 0;
-  const middleScale = Math.min(1, 6 / Math.max(1, last - 3));
+  const middleScale = Math.min(1, 4 / Math.max(1, last - 3));
   return (chain) => (chain > 2 && chain < last ? middleScale : 1);
 }
 
@@ -33,6 +33,8 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
   const board = battle.board;
   const sprites = new Array(board.size * board.size).fill(null);
   const size = cell * 0.94;
+  // 卡牌事件只有格号。视图里的棋子仍在交换、改色，逻辑棋盘却已经补完了。
+  const paintedKinds = new WeakMap();
 
   const centreOf = (i) => ({
     x: x + (i % board.size) * cell + cell / 2,
@@ -46,6 +48,7 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
     }
     sprite.visible = true;
     paintTile(sprite, { kind, special, size });
+    paintedKinds.set(sprite, kind);
   }
 
   // 方块走对象池。一场战斗会消掉上千个方块，每次都 new 一个 Sprite 的话，
@@ -134,43 +137,51 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
     });
   }
 
-  /**
-   * 清空。分两拍：先鼓一下（1.0 → 1.28），再缩没（→ 0）。
-   * 只缩不放的话，消掉的瞬间像被抠掉了，没有"炸开"的感觉。
-   */
-  function playClear(event, sequence, fx, durationScale = 1) {
-    const cells = event.cleared ?? [];
+  /** 蓄力和爆点共用原来的消除时间。双特殊从中心向外炸开，单特殊从触发格起爆。 */
+  function playClear(event, sequence, fx, durationScale = 1, onImpact) {
+    const cells = event.cleared ?? (event.cells ?? []).map(index => ({ index }));
+    const ms = (event.combo ? 260 : event.cells ? 180 : CLEAR_MS) * durationScale;
+    const peak = event.combo ? 1.36 : 1.22 + Math.min(5, (event.chain ?? 1) - 1) * 0.025;
+    let reduced;
     if (cells.length) {
       const targets = [];
-      const big = event.combo ? 1.6 : 1.28;
-      const ms = (event.combo ? 260 : CLEAR_MS) * durationScale;
       sequence.call(() => {
+        reduced = fx.reducedMotion;
+        const origin = event.combo ? Math.floor(sprites.length / 2) : event.triggered?.[0]?.index;
+        const source = origin === undefined ? null : centre(origin);
         for (const info of cells) {
           const sprite = sprites[info.index];
           if (!sprite) continue;
-          targets.push({ sprite, info });
+          const at = centre(info.index);
+          const distance = source ? Math.hypot(at.x - source.x, at.y - source.y) / cell : 0;
+          const delay = reduced ? 0 : Math.min(ms * 0.42, distance * (event.combo ? 24 : 10) * durationScale);
+          targets.push({ sprite, index: info.index, kind: info.kind ?? paintedKinds.get(sprite), ...at, delay });
           sprites[info.index] = null;
         }
       });
       sequence.tween(ms * 0.35, (t) => {
-        for (const { sprite } of targets) {
-          sprite.scaleX = sprite.scaleY = 1 + (big - 1) * t;
+        if (reduced) return;
+        // 顶峰停一拍，音效、光刃和碎片在同一次回调起动。
+        const scale = 1 + (peak - 1) * Math.min(1, t * 1.14);
+        for (const { sprite } of targets) sprite.scaleX = sprite.scaleY = scale;
+      }, { done() {
+        if (!reduced) {
+          if (fx.strike) fx.strike(event, targets, { cell, centre, size: board.size, durationScale });
+          else for (const { x, y, kind } of targets) fx.burst(x, y, kind);
         }
-      });
-      sequence.tween(ms * 0.65, (t) => {
-        const k = 1 - t;
-        for (const { sprite } of targets) {
-          sprite.scaleX = sprite.scaleY = big * k;
+        onImpact?.();
+      } });
+      sequence.tween(ms * 0.65, (_, raw) => {
+        for (const { sprite, delay } of targets) {
+          const t = Math.max(0, (ms * 0.65 * raw - delay) / (ms * 0.65 - delay));
+          const k = 1 - ease.outQuad(t);
+          if (!reduced) sprite.scaleX = sprite.scaleY = peak * k;
           sprite.alpha = k;
           sprite.visible = k > MIN_VISIBLE_FRACTION;
         }
       });
       sequence.call(() => {
-        for (const { sprite, info } of targets) {
-          release(sprite);
-          const at = centre(info.index);
-          fx.burst(at.x, at.y, info.kind, event.combo ? 18 : 9);
-        }
+        for (const { sprite } of targets) release(sprite);
       });
     }
 
@@ -182,7 +193,8 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
           // 普通块保留在特殊块的生成格，原地重画可避免把旧块留在显示列表中。
           const sprite = sprites[spawn.index] ?? makeSprite(spawn.kind, spawn.special, centre(spawn.index));
           if (sprites[spawn.index]) paint(sprite, spawn.kind, spawn.special);
-          sprite.scaleX = sprite.scaleY = 0;
+          sprite.scaleX = sprite.scaleY = reduced ? 1 : 0;
+          sprite.alpha = reduced ? 0 : 1;
           sprite.visible = false;
           sprites[spawn.index] = sprite;
         }
@@ -191,8 +203,9 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
         const k = ease.outBack(t);
         for (const spawn of spawned) {
           const sprite = sprites[spawn.index];
-          sprite.scaleX = sprite.scaleY = k;
-          sprite.visible = k > MIN_VISIBLE_FRACTION;
+          if (reduced) sprite.alpha = t;
+          else sprite.scaleX = sprite.scaleY = k;
+          sprite.visible = (reduced ? t : k) > MIN_VISIBLE_FRACTION;
         }
       });
     }
@@ -259,33 +272,9 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
     });
   }
 
-  /** 卡牌清了一整行/列：先亮再消失，然后交给下落。 */
-  function playCleared(event, sequence, fx) {
-    const cells = event.cells ?? [];
-    if (!cells.length) return;
-    const targets = [];
-    sequence.call(() => {
-      for (const i of cells) {
-        const sprite = sprites[i];
-        if (!sprite) continue;
-        targets.push({ sprite, i });
-        sprites[i] = null;
-      }
-    });
-    sequence.tween(180, (t) => {
-      for (const { sprite } of targets) {
-        sprite.scaleX = sprite.scaleY = 1 + 0.3 * t;
-        sprite.alpha = 1 - t;
-        sprite.visible = sprite.alpha > MIN_VISIBLE_FRACTION;
-      }
-    });
-    sequence.call(() => {
-      for (const { sprite, i } of targets) {
-        release(sprite);
-        const at = centre(i);
-        fx.burst(at.x, at.y, 0, 4);
-      }
-    });
+  /** 牌技清除跟普通消除共用爆点，以保留格子的实际颜色和声音时机。 */
+  function playCleared(event, sequence, fx, onImpact) {
+    playClear(event, sequence, fx, 1, onImpact);
   }
 
   function highlight(cells, on) {
