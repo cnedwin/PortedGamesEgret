@@ -112,6 +112,12 @@ async function desktop(page) {
   assert.equal((await snapshot(page)).screen, 'play');
   await hiddenRect(page, 'start');
   // The beginning of the Southern Gate, stopped by the same pause control a player uses.
+  // Native control bounds are published before the corresponding WebGL frame reaches the compositor.
+  // Allow the two pending frames to drain and a paused frame to reach the display.
+  await page.evaluate(() => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  }));
+  assert.equal(await page.evaluate(() => __lantern.paused), true);
   const scene = await matchBaseline(page, gameDir, 'gate-paused', { limit: 0.04 });
   checks.push([scene.written || scene.passed, 'paused starting scene screenshot (' + (scene.share * 100).toFixed(2) + '% changed)']);
   await click(page, 'paused');

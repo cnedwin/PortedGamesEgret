@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-27 个游戏、305 条笔记：未解决 75，部分解决 26，游戏侧绕过 23，已写入文档 43，已解决 138。
+27 个游戏、306 条笔记：未解决 76，部分解决 26，游戏侧绕过 23，已写入文档 43，已解决 138。
 
-305 notes from 27 games: 75 open, 26 partly resolved, 23 worked around in the game, 43 documented, 138 resolved.
+306 notes from 27 games: 76 open, 26 partly resolved, 23 worked around in the game, 43 documented, 138 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -46,6 +46,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `atlas-label-leaf-ownership` | jelly-pandas#11 菜单图集文字的位图缺少叶节点归属 · Missing leaf ownership for atlas text | 未解决 · open |
 | `audio-custom-source-ducking-spatial-filter` | Wulin#3 声音混音与定位 · Audio mixing and localization | 部分解决 · partly |
 | `body-angle-degrees` | LubanBridge#2 刚体的 `angle` 是角度，文档和类型都没说 · A body's `angle` is in degrees, which neither the documents nor the types say | 未解决 · open |
+| `bones-rigid-region-instancing` | LanternShadows#14 单骨皮片的实例化仍需接入共享绘制 · Instancing rigid cutouts in shared drawing | 未解决 · open |
 | `browser-game-css-fit-pixel-ratio` | FengshenChronicle#5 固定 DPR 与 CSS 放大后的画质 · Fixed DPR and CSS-upscaled field quality | 已在游戏侧绕过 · worked around |
 | `browser-pointer-delivery-order` | FiveRegiments#11 浏览器迟到触点会关闭整套输入 · A delayed browser sample retires the pointer surface | 已在游戏侧绕过 · worked around |
 | `browser-save-storage-readable-quota` | SnowTemple#11 浏览器存储探测会隐藏可读的旧档 · Write probe hides readable saves | 未解决 · open |
@@ -154,7 +155,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `8335e0d` |
 | [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `ae9cdef` |
 | [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `ae9cdef` |
-| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 13 | 2 | 1 | 3 | 2 | 5 | 0 | `9c9f758` |
+| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 14 | 3 | 1 | 3 | 2 | 5 | 0 | `04067ee` |
 | [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `78e6468` |
 | [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 8 | 3 | 0 | 3 | 1 | 1 | 0 | `ae9cdef` |
 | [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `ae9cdef` |

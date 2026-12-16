@@ -43,7 +43,15 @@ export function installDenseClient(){
     let out=0,minX=Infinity,maxX=-Infinity;
     for(const c of clones){if(c.state!=='wait'){out++;minX=Math.min(minX,c.x);maxX=Math.max(maxX,c.x);}}
     const c=g.crowd(),camera=g.camera()?.center;
-    meta={...data,actTime:a.time,clones:clones.length,out,shown:data.shown??null,posedClones,cachedClones,moving:data.moving??null,bones:data.bones??null,carried:c.carried,made:c.made,age:clones.length?7-a.crowd.left:null,left:clones.length?a.crowd.left:null,casts:a.crowd.casts,hero:[a.hero.x,a.hero.y,a.hero.health],camera:[camera?.x,camera?.y],cloneRange:out?[minX,maxX]:null,actState:a.state,screen:g.stage};
+    // Include every clone's motion and every soldier's health, not just a headcount.
+    let hash = 2166136261;
+    for(const c of clones) {
+      hash = Math.imul(hash ^ Math.round(c.x*1024),16777619);
+      hash = Math.imul(hash ^ Math.round(c.y*1024),16777619);
+      hash = Math.imul(hash ^ c.serial ^ c.facing ^ c.state.charCodeAt(0),16777619);
+    }
+    for(const foe of a.foes)hash=Math.imul(hash ^ foe.health ^ Math.round(foe.x*1024),16777619);
+    meta={...data,ruleDigest:hash>>>0,randomState:seed,actTime:a.time,clones:clones.length,out,shown:data.shown??null,posedClones,cachedClones,moving:data.moving??null,bones:data.bones??null,carried:c.carried,made:c.made,age:clones.length?7-a.crowd.left:null,left:clones.length?a.crowd.left:null,casts:a.crowd.casts,hero:[a.hero.x,a.hero.y,a.hero.health],camera:[camera?.x,camera?.y],cloneRange:out?[minX,maxX]:null,actState:a.state,screen:g.stage};
   }
   function render(data){if(recording())renderMeta={...data};}
   function backpressure(data){if(recording())backpressureMeta={...data};}

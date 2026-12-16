@@ -4,6 +4,8 @@
 
 The diagnostic builds measure the current Egret Bones game. The [Fold7 captures](#history) belong to an earlier Spine implementation and have separate protocols. Keep these builds and their test hooks off the public game site.
 
+同一份悟空的逐槽求值、实机换播放器和 GPU 实验见 [受控对照](SOLVER.md)。 · See the [controlled comparison](SOLVER.md) for per-slot evaluation, player substitution and the standalone GPU probe.
+
 ## 1. 构建 · Build
 
 先从仓库根目录运行 `node tools/engine-files.mjs hydrate --game LanternShadows` 恢复引擎。进入 `LanternShadows`，使用 Node 和本地 esbuild，或将 `ESBUILD` 指向 esbuild 的模块入口文件。本次使用 Node 26.7.0、esbuild 0.28.2。

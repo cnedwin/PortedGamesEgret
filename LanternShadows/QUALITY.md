@@ -231,3 +231,33 @@ A 实际提交的稳态 CPU p50/p95：动画 update 0.1/0.3 ms、apply 0.4/1.0�
 - Chromium 153 软件渲染的独立全实时验证在开、关、再开精确姿势共享时，每轮 548 帧、436 次动画事件。状态、事件和三个姿势检查点一致。该测试采用独立仪表构建，性能不与真机数值混用。
 
 The iPhone comparison used a controlled cast with all 100 doubles retained. It measures observed game updates, not display presentation. The three boss checks entered their arenas from test checkpoints and confirmed attacks, not campaign wins. The cache speeds up common poses at the cost of one runtime page. Transitions still use live bone meshes and slow frames remain possible.
+
+### 百身术受控对照 · Controlled clone comparison
+
+[复现方法与边界](test/perf/SOLVER.md) · [引擎改动](https://github.com/cnedwin/Egret_rebuild/pull/875)。iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2，WebGL2。单台设备，以下三种测试分别解读。此前 6.95 与 38.25 的测量同时改变了引擎、播放器和缓存，不能用来推算播放器本身的性能差距。
+
+**独立求值**　同一份悟空资产、独立角色时钟、24 个槽位直接输出，预热两轮后交错测六轮。每轮每个播放器执行 100 × 168 步。表中为每个姿势的摊销耗时中位数，单位为微秒。
+
+| 方式 | 龙骨 32ad45a1 | 同轮 Spine 4.3.13 | 龙骨 04067ee4 | 同轮 Spine 4.3.13 |
+| --- | ---: | ---: | ---: | ---: |
+| 直接切换 | 122.23 | 61.88 | 59.08 | 61.73 |
+| 0.05 秒混合 | 126.90 | 63.90 | 62.02 | 63.78 |
+
+第一幕回放对齐无事件片段的循环边界，零混合的 39,574 个姿势最大 XY 差 0.000586，436 个事件一致。连续打断混合时有 552 个姿势超差，故同场性能对照只在分身上关闭混合。游戏保持原来的过渡。不同场景与终端须重测。
+
+**同场运行**　固定种子 734、步长 1/60 秒、画布 2795 × 960。每轮取 100 个分身全部在场的连续 330 步。下列每行各有 660 次实际提交。对照组的战斗摘要、绘制次数、顶点和统一缓冲上传量逐步相同。帧间隔来自 rAF，不代表面板呈现。分段为 CPU 均值，单位为毫秒。
+
+| 路径 | 每秒提交 | 帧间隔 P95 | 动画与网格发布 | 几何准备 | 打包 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 新引擎全实时，龙骨 | 8.45 | 131 | 20.32 | 63.30 | 16.73 |
+| 新引擎全实时，Spine | 8.56 | 132 | 20.19 | 62.20 | 16.64 |
+| 默认图集，9c9f7580 | 30.80 | 49 | 2.99 | 9.67 | 3.42 |
+| 默认图集，04067ee4 | 34.11 | 44 | 2.49 | 8.00 | 2.13 |
+
+全实时顺序为 Spine、龙骨、龙骨、Spine，使用 8351c748 的求值及渲染改动。合入独立包的事件范围保护后，重测独立求值及默认图集。图集对照在手机休息后按旧、新、新、旧运行。两条路径之间不做播放器优劣比较。连续压测后的本地正式包，固定保留 100 分身、临时保护和补充毫毛，触控施法的 131 个样本约 23.93 次游戏更新/秒。不能保证持续 30 FPS。
+
+**GPU 独立实验**　每帧 4,800 个三角形，100 个不同相位，预先准备好骨矩阵。12 轮各 48 帧，含同步等待的每帧均值为 CPU 合批 2.486 ms、GPU 逐对象 1.061 ms、GPU 实例化 1.014 ms。CPU 到 GPU 每帧动态上传由 76,800 降为 60,000 字节。GPU 两种方式像素相同，和 CPU 相比 6,220,800 个像素里有 325 个差异，最大单通道差 2/255。一次自动化等待超时后关闭页面，延长等待单独复测成功。实例化仍为独立实验。
+
+**回归**　117 项 Node 测试和浏览器验收通过。初次暂停场景截图差异 4.75%，在暂停状态发布后等待合成，原图与 4% 阈值不变，复测 0.62%。真机触控验证开场、移动松手、跳跃、出棍、百身术、暂停与恢复。通过测试入口抵达三处关前，再移动触发三个首领，未作自然通关统计。保存证据后关闭各批测试标签并核对方向恢复。
+
+The direct-slot benchmark isolates evaluation on one puppet. Full live clones use a common Mesh2D path. The separate atlas comparison measures the default rendering configuration under fixed steps. Each pair uses reversed order. Device state affected throughput across sessions. The independent WebGL2 probe measures batched wall time including synchronization. The game retains the original rendering path and visual settings.
