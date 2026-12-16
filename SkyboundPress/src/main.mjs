@@ -217,7 +217,7 @@ async function boot(){
   fox.root.setPosition(x,y,z).setRotation(0,yaw,0);
   fox.update(step,{...s,mode,time,reduced:opt.reducedMotion});
   ghost(x,y,z,step);
-  world.update(step,{time,x,y,z,mode,cover:t,course:s.course});
+  world.update(step,{time,x,y,z,mode,cover:t,course:s.course,replay:shade?.root.visible?shade.root.position:null});
   const view={...s,x,y,z,mode,time};
   press.update(step,view);
   trail.update(view,!title&&!result,opt.reducedMotion||opt.comfort);
@@ -233,7 +233,7 @@ async function boot(){
  const record=data.records[data.checkpoint?.index??0];
  [ui,score]=await Promise.all([uiWork,scoreWork,warmGhost(record?.revision===s.course.revision?record.trace:null)]);
  score?.sync(mode,opt);
- createWorld3DView(engine,scope,{scene,camera,renderer,maxPixelRatio:1.75,onUpdate:frame,onError:fail});
+ createWorld3DView(engine,scope,{scene,camera,renderer,maxPixelRatio:1.75,updateParticles:false,onUpdate:frame,onError:fail});
  globalThis.egretGame={status,get mode(){return mode;},get screen(){return mode;},get ready(){return status.ready;},
   get game(){return s;},get info(){return renderer.info;},get progress(){return data;},ui};
  window.addEventListener('pagehide',event=>{

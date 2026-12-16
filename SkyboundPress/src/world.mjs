@@ -1,7 +1,7 @@
 // Scenery has no physics. The near islands sit beyond the traversal corridor,
 // the sky follows the eye, and each fixed landmark wraps only behind the eye.
 import {
-  Object3D, Mesh3D, createStandardMaterial3D, createUnlitMaterial3D,
+  Object3D, Mesh3D, createCustomShader3D, createStandardMaterial3D, createUnlitMaterial3D,
   createAmbientLight3D, createDirectionalLight3D, createHemisphereLight3D,
   createGradientCubeTexture3D, disposeSubtree3D
 } from '@egret/engine/world3d';
@@ -15,6 +15,34 @@ import { kite, flock, lanterns, cascade, wind } from './world/drift.mjs';
 
 const span=192;
 const wrapped=(z,player)=>z+Math.floor((player+31-z)/span)*span;
+
+// An island's bounding sphere can be much wider than the sun's whole tile.
+// Project its local box onto each axis of the orthographic light before
+// batching. Keep clearance for flapping wings, pennants and filtered edges.
+function insideSun(mesh,light,axis,limit) {
+  const a=light[axis],b=light[axis+1],c=light[axis+2];
+  const w=mesh.matrixWorld, box=mesh.geometry.boundingBox;
+  let lo=a*(w[12]-light[12])+b*(w[13]-light[13])+c*(w[14]-light[14]);
+  let hi=lo;
+  for(let i=0;i<3;i++) {
+    const j=i*4, k=a*w[j]+b*w[j+1]+c*w[j+2];
+    const x=k*box[i],y=k*box[i+3];
+    lo+=Math.min(x,y);
+    hi+=Math.max(x,y);
+  }
+  return lo<=limit && hi>=-limit;
+}
+
+// Support of the oriented box on the XY plane, along (a,b).
+function projectionMax(mesh,a,b) {
+  const w=mesh.matrixWorld,box=mesh.geometry.boundingBox;
+  let high=a*w[12]+b*w[13];
+  for(let i=0;i<3;i++) {
+    const k=a*w[i*4]+b*w[i*4+1];
+    high+=Math.max(k*box[i],k*box[i+3]);
+  }
+  return high;
+}
 
 export function createWorld(scene,renderer,{chapter=0,reduced=false,touchAA=false}={}) {
   const root=new Object3D(), ch=chapter, night=ch===1, sky=weather[ch];
@@ -53,11 +81,28 @@ export function createWorld(scene,renderer,{chapter=0,reduced=false,touchAA=fals
   const models=[island(ch,0),island(ch,1),island(ch,2),island(ch,3,false)];
   const distant=[island(ch,0,false),island(ch,1,false),island(ch,2,false)];
   const wheel=night?null:dial(ch),fall=cascade(ch);
-  const blocks=[],actors=[];
+  const blocks=[],actors=[],casters=[];
+  // Prime the existing depth buffer before the expensive wood and stone
+  // shaders. Identical vertices (including moving pennants), one shared
+  // material, no depth texture or readback. Offset away from the camera so
+  // the original opaque surface always wins the colour pass.
+  const pre=touchAA?createUnlitMaterial3D({side:'double',fog:false}):null;
+  if(pre) {
+    pre.polygonOffset=[0,1];
+    pre.shader=createCustomShader3D({key:'press-depth',glslVertex:lit.shader.glslVertex});
+  }
   const add=(parent,geometry,material,name)=>{
     const mesh=new Mesh3D(geometry,material);
     mesh.name=name;
     mesh.receiveShadow=false;
+    if(pre&&material===lit){
+      const mask=new Mesh3D(geometry,pre);
+      mask.castShadow=mask.receiveShadow=false;
+      mask.name='Opaque depth';
+      mask.renderOrder=-1;
+      mesh.addChild(mask);
+    }
+    casters.push(mesh);
     parent.addChild(mesh);
     return mesh;
   };
@@ -132,7 +177,7 @@ export function createWorld(scene,renderer,{chapter=0,reduced=false,touchAA=fals
     actors.push({bird,x:(i%2?1:-1)*(10+roll()*22),y:-10+24*roll(),z:-roll()*span,p:roll()*6,lamp:true});
   }
   let active=true, clock=0;
-  function update(dt,{time,x=0,y=0,z=0,course,cover=0}={}) {
+  function update(dt,{time,x=0,y=0,z=0,course,cover=0,replay}={}) {
     if(!active) return;
     clock=time??clock+dt;
     const t=reduced?0:clock;
@@ -142,6 +187,7 @@ export function createWorld(scene,renderer,{chapter=0,reduced=false,touchAA=fals
     fill.setPosition(x+11,y+6,z+11).lookAt(x,y,z);
     fall.material.shader.uniforms[0]=t;
     lit.shader.uniforms[3]=t;
+    if(pre)pre.shader.uniforms[3]=t;
     glide.shader.uniforms[0]=t;
     if(course!==activeCourse) {
       activeCourse=course;
@@ -215,6 +261,24 @@ export function createWorld(scene,renderer,{chapter=0,reduced=false,touchAA=fals
       const rise=lamp || flock ? 0 : clamp((26+at-z)/17);
       bird.setPosition(actor.x+dx,actor.y+Math.sin(a)*(lamp?2.4:.54)+rise*rise*8,at);
       bird.setRotation(.16*Math.cos(a),flock?.18*Math.cos(a):.24*Math.sin(a),lamp?.14*Math.sin(a):.22*Math.sin(a*1.12)-.16);
+    }
+    // Only trim shadow submissions. Leave colour visibility, receivers,
+    // and the original shadow resolution untouched, including on rewinds.
+    root.updateWorldMatrices();
+    const limit=key.shadow.extent+1.5;
+    // With light travelling along (19,-19,11), x increases, y decreases,
+    // and x+y stays fixed. The press (including its tilted and sinking
+    // platforms) fits inside x <= 10, y >= -6, x+y >= -13. Also enclose
+    // both foxes, including a falling player or a replay on the other path.
+    const gx=replay?.[0]??x,gy=replay?.[1]??y;
+    const right=Math.max(10,x+3,gx+3),floor=Math.min(-6,y-3,gy-3);
+    const diagonal=Math.min(-13,x+y-5,gx+gy-5);
+    for(const mesh of casters) {
+      if(!mesh.visible || !mesh.parent.visible) continue;
+      mesh.castShadow=insideSun(mesh,key.matrixWorld,0,limit) &&
+        insideSun(mesh,key.matrixWorld,4,limit) &&
+        projectionMax(mesh,-1,0)>=-right && projectionMax(mesh,0,1)>=floor &&
+        projectionMax(mesh,1,1)>=diagonal;
     }
   }
   update(0);

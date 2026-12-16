@@ -223,30 +223,30 @@ function proof(ui,parent,course,compact){
   };
 }
 
-export function hud(ui,vm) {
-  const {w,h,tall,root,group,t,name,label,action,counter}=ui;
+export function hud(ui,vm,band=ui) {
+  const {w,h,tall,root,group,t,label,action}=ui;
   const course=vm.s.course,idx=course.index,margin=tall?14:34,top=tall?10:15;
   wash(root.graphics,0,tall?w*.84:Math.min(w*.49,610),tall?222:249);
   wash(root.graphics,w,tall?-w*.9:-Math.min(w*.49,636),tall?167:195);
-  const left=group(root,margin,top+22);
+  const left=band.group(band.root,margin,top+22);
   const titleW=tall?121:158;
   const g=left.graphics;
   box(g,0,-12,27,24,cinnabar);
   g.lineStyle(1,gold,.7).drawRect(1.5,-10.5,24,21).lineStyle(0);
-  label(left,ordinal(idx),13.5,0,16,paper,21);
-  label(left,name(idx),36,0,tall?18:22,silk,titleW-36,'left',true);
-  const timer=counter(left,tall?0:titleW+1,tall?35:3,tall?22:25,silk,0);
-  const track=route(ui,group(left,5,tall?62:35),course,tall?150:245);
-  const speed=speedometer(ui,group(left,0,tall?107:90),tall);
-  const collect=collection(ui,group(root,w-margin-(tall?65:75),top+23),tall,course);
+  band.label(left,ordinal(idx),13.5,0,16,paper,21);
+  band.label(left,band.name(idx),36,0,tall?18:22,silk,titleW-36,'left',true);
+  const timer=band.counter(left,tall?0:titleW+1,tall?35:3,tall?22:25,silk,0);
+  const track=route(band,band.group(left,5,tall?62:35),course,tall?150:245);
+  const speed=speedometer(band,band.group(left,0,tall?107:90),tall);
+  const collect=collection(band,band.group(band.root,w-margin-(tall?65:75),top+23),tall,course);
   action(root,w-(tall?10:25)-54,top,54,54,'','pause',{icon:'pause'});
 
-  const print=proof(ui,group(root,w-margin,top+81),course,tall);
-  const toast=group(root,w-margin,top+122);
+  const print=proof(band,band.group(band.root,w-margin,top+81),course,tall);
+  const toast=band.group(band.root,w-margin,top+122);
   gradient(toast.graphics,-210,0,210,0,[[0,dark,0],[.25,dark,.73],[.9,dark,.88],[1,ink,.7]]);
   polygon(toast.graphics,[-210,-11,-111,-17,-6,-16,0,-11,-3,13,-119,17,-202,12,-181,10]);
   lozenge(toast.graphics,-15,0,5,gold);
-  const toastText=label(toast,t('checkpoint'),-29,0,18,silk,144,'right');
+  const toastText=band.label(toast,t('checkpoint'),-29,0,18,silk,144,'right');
   const guideW=tall?Math.min(w-40,368):444;
   const help=group(root,(w-guideW)/2,h-66);
   gradient(help.graphics,0,-46,0,114,[[0,dark,0],[.55,dark,.63],[1,dark,.94]],true);

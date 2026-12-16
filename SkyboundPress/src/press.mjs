@@ -3,7 +3,7 @@
 // depression of the key. All animation follows that same plane.
 import {
   Object3D, InstancedMesh3D, Mesh3D, createStandardMaterial3D,
-  createUnlitMaterial3D, createCustomShader3D, disposeSubtree3D, quatFromEuler
+  createUnlitMaterial3D, createCustomShader3D, disposeSubtree3D, mat4Compose, quatFromEuler
 } from '@egret/engine/world3d';
 import { platform, typeface, sealCase, wingCase, markPlane, linear, boat, escapement } from './press/die.mjs';
 import { plates, stain, dryBrush } from './press/grain.mjs';
@@ -13,11 +13,28 @@ import { randomFrom } from './press/cuts.mjs';
 
 const ink=linear(0x1a3d43), cinnabar=linear(0xb62218), fresh=linear(0x172330);
 const jade=linear(0x095661), gold=[2.9,1.24,.18], warm=[1.18,.98,.76];
-const identity=[0,0,0,1];
-function place(mesh,x,y,z,w,h,d,tint,rot=identity) {
-  const i=mesh.count++;
-  mesh.setTransformAt(i,[x,y,z],rot,[w,h,d]);
-  if (tint) mesh.setColorAt(i,tint[0],tint[1],tint[2]);
+// Egret tracks instance transforms and colours independently. Compare the
+// actual float32 values in this slot, even when a scroll reorders the pool.
+const flat=new Float32Array(16),tilted=new Float32Array(16);
+flat[15]=1;
+function place(mesh,x,y,z,w,h,d,tint,rot) {
+  const i=mesh.count++,m=mesh.instanceMatrices,j=i*16;
+  const next=rot?tilted:flat;
+  if(rot)mat4Compose(tilted,[x,y,z],rot,[w,h,d]);
+  else {
+    flat[0]=w;flat[5]=h;flat[10]=d;
+    flat[12]=x;flat[13]=y;flat[14]=z;
+  }
+  // A glyph slot can switch from a rotating seal to a flat impression.
+  for(let k=14;k>=0;k--)if(m[j+k]!==next[k]){
+    mesh.setMatrixAt(i,next);
+    break;
+  }
+  if(tint){
+    const c=mesh.instanceColors,k=i*3;
+    if(c[k]!==Math.fround(tint[0])||c[k+1]!==Math.fround(tint[1])||c[k+2]!==Math.fround(tint[2]))
+      mesh.setColorAt(i,tint[0],tint[1],tint[2]);
+  }
 }
 function underfoot(state) {
   if (state.grounded && state.standing>=0) return state.tiles[state.standing];
@@ -127,17 +144,29 @@ function powder(root,batch,reduced,plane,layouts){
   return {burst,update};
 }
 
+const behind=15,forward=80;
+// Course rows are ordered by decreasing z. Budget the busiest fixed span,
+// plus every moving platform in case it crosses either edge of the span.
+function windowCapacity(tiles){
+  const fixed=tiles.filter(t=>t.motion==='fixed');
+  let first=0,peak=0;
+  for(let last=0;last<fixed.length;last++){
+    while(fixed[first].z-fixed[last].z>behind+forward)first++;
+    peak=Math.max(peak,last-first+1);
+  }
+  return peak+(tiles.length-fixed.length);
+}
+
 export function createPress(scene,course,{reduced=false}={}) {
   const {chapter=0,tiles}=course;
   const root=new Object3D();
   root.name='Skybound · type chase';
   scene.addChild(root);
-  const batches=[];
-  function batch(name,geometry,material,capacity=tiles.length,colored=false){
+  const batches=[],slots=windowCapacity(tiles);
+  function batch(name,geometry,material,capacity=slots,colored=false){
     const mesh=new InstancedMesh3D(geometry,material,capacity);
     mesh.name=name;
     mesh.count=0;
-    mesh.frustumCulled=false;
     mesh.visible=false;
     if(colored) mesh.setColorAt(0,1,1,1);
     root.addChild(mesh);batches.push(mesh);
@@ -151,12 +180,16 @@ export function createPress(scene,course,{reduced=false}={}) {
     name:'Ink relief',vertexColors:true,map:dryBrush(),alphaMode:'mask',alphaCutoff:.64,roughness:.78,metallic:.025,side:'double'
   });
   const layouts=tiles.map(t=>compose(t,chapter));
-  const centres=batch('Book hand',sortMesh(false),board,tiles.length*3,true);
-  const margins=batch('Commentary',sortMesh(true),board,tiles.length*8,true);
+  const centres=batch('Book hand',sortMesh(false),board,slots*3,true);
+  const margins=batch('Commentary',sortMesh(true),board,slots*8,true);
+  // Keep the distant types in separate batches so the shadow frustum can
+  // reject them. Both ranges share the same geometry, material and level of detail.
+  const farCentres=batch('Distant book hand',centres.geometry,board,slots*3,true);
+  const farMargins=batch('Distant commentary',margins.geometry,board,slots*8,true);
   const bodies=new Map(),letters=new Map();
   const groupKey=t=>layouts[t.id]?t.kind+'-tray':t.kind;
   function letter(glyph) {
-    if(!letters.has(glyph))letters.set(glyph,batch('Type · '+glyph,typeface(glyph),pigment,tiles.length*3+3,true));
+    if(!letters.has(glyph))letters.set(glyph,batch('Type · '+glyph,typeface(glyph),pigment,slots*3+3,true));
     return letters.get(glyph);
   }
   for(const t of tiles){
@@ -167,13 +200,15 @@ export function createPress(scene,course,{reduced=false}={}) {
     if(t.stamp)letter(t.stamp);
     if(t.well?.glyph)letter(t.well.glyph);
   }
+  const basic=bodies.get('type-tray');
+  const farTypes=basic&&batch('Chase · distant type-tray',basic.geometry,board);
   const wings=batch('Winged type',wingCase(),createUnlitMaterial3D({vertexColors:true,side:'double'}),9);
-  const cases=batch('Floating seal',sealCase(),board,tiles.length);
+  const cases=batch('Floating seal',sealCase(),board);
   const ferry=chapter===1 ? batch('Lantern boat',boat(),board) : null;
   const dial=chapter===2 ? batch('Escapement',escapement(),board) : null;
   const plane=markPlane();
   const dust=powder(root,batch,reduced,plane,layouts);
-  const folds=makeFolds(batch,place,board,reduced,tiles.length,chapter);
+  const folds=makeFolds(batch,place,board,reduced,slots,chapter);
   const present=new Uint8Array(tiles.length);
   let live=true;
   function update(dt,state){
@@ -185,15 +220,16 @@ export function createPress(scene,course,{reduced=false}={}) {
     for(const t of state.tiles){
       const {x,y,z,w,d,kind,press=0}=t;
       const ahead=state.z-z;
-      if(!t.visible||ahead>80||ahead< -15)continue;
+      if(!t.visible||ahead>forward||ahead< -behind)continue;
       if(!folds.visible(t))continue;
       const layout=layouts[t.id];
       if(ahead>=-6 && ahead<10)folds.wet(t,time,!!layout);
       if(layout){
         const idle=y+.1*Math.sin(press*Math.PI);
-        place(bodies.get(groupKey(t)),x,idle-.22,z,w/4,1,d/5);
+        const near=ahead<34;
+        place(!near&&kind==='type'?farTypes:bodies.get(groupKey(t)),x,idle-.22,z,w/4,1,d/5);
         stepCells(layout,state.mode==='pause'?0:dt,t,state,reduced);
-        drawCells(layout,place,centres,margins,letters,t,ahead<34);
+        drawCells(layout,place,near?centres:farCentres,near?margins:farMargins,letters,t,near);
       }else{
         place(bodies.get(kind),x,y,z,w/4,1-.08*Math.sin(press*Math.PI),d/5);
       }
