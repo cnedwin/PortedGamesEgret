@@ -22,7 +22,13 @@ export function wrapText(value, width, size, bold = false) {
   return words.split('\n').flatMap((paragraph) => {
     const lines = [];
     let current = '';
+    // Attach closing punctuation to the previous word before measuring the line.
+    const units = [];
     for (const { segment } of breaks.get(language).segment(paragraph)) {
+      if (units.length && /^[，。！？、；：）》」』…,.!?;:]+$/u.test(segment)) units[units.length - 1] += segment;
+      else units.push(segment);
+    }
+    for (const segment of units) {
       if (current && measure.measureText(current + segment).width > width) {
         lines.push(current.trimEnd());
         current = segment.trimStart();
@@ -53,10 +59,10 @@ function wordsOf(entry) {
   return String(entry.text ?? entry.children.map(wordsOf).join(' '));
 }
 
-function layout(parts, width, compact, imageFor, allowPointer) {
+function layout(parts, width, compact, imageFor, allowPointer, touch, tall) {
   const items = [];
   let actionIndex = 0, artIndex = 0, textIndex = 0;
-  const font = compact ? 18 : 15;
+  const font = compact ? 22 : 16;
   function text(value, x, y, w, { size = font, color = INK, bold = false, align = 'left', name = 'sheet-text-' + ++textIndex, role, semantic = true } = {}) {
     const lines = wrapText(value, w - 4, size, bold), h = Math.ceil(size * 1.38);
     lines.forEach((line, i) => items.push(child('text', x, y + h * i, w, h, {
@@ -76,10 +82,11 @@ function layout(parts, width, compact, imageFor, allowPointer) {
     const notes = entry.children.slice(1).map((line) => ({ text: wordsOf(line), color: line.appearance === 'planScore' ? JADE : style.textColor }))
       .filter(({ text }) => text);
     const position = items.length;
-    const linesH = text(heading, x + 10, y + 6, contentWidth, { color: style.textColor, bold: true, size: compact ? 18 : 16, semantic: false });
+    const linesH = text(heading, x + 10, y + 6, contentWidth, { color: style.textColor, bold: true, size: compact ? 22 : 17, semantic: false });
     let contentH = linesH;
-    for (const note of notes) contentH += text(note.text, x + 10, y + 7 + contentH, contentWidth, { color: note.color, size: compact ? 15 : 12, semantic: false });
-    const h = Math.max(compact ? 62 : 46, contentH + 15);
+    for (const note of notes) contentH += text(note.text, x + 10, y + 7 + contentH, contentWidth, { color: note.color, size: compact ? 20 : 14, semantic: false });
+    const h = Math.max(touch, contentH + 15);
+    if (h > contentH + 15) for (const item of items.slice(position)) item.y += (h - contentH - 15) / 2;
     if (disabled) for (const item of items.slice(position)) item.alpha = 0.58;
     items.splice(position, 0, child('button', x, y, w, h, {
       name, text: '', label: [heading, ...notes.map((note) => note.text)].join(' · '), ...style, disabled, selected: pressed,
@@ -117,14 +124,39 @@ function layout(parts, width, compact, imageFor, allowPointer) {
       items.push(child('panel', x, y + h + 4, 35, 2, { color: RED }));
       return h + 11;
     }
-    if (type === 'subheading') return 5 + text(value, x, y + 5, w, { color: JADE, size: 17, bold: true, role: 'heading' });
+    if (type === 'subheading') return 5 + text(value, x, y + 5, w, { color: JADE, size: font + 2, bold: true, role: 'heading' });
     if (type === 'paragraph' || type === 'label' || type === 'strong' || type === 'note' || (type === 'group' && entry.text !== undefined)) {
       if (!value) return 0;
       return text(value, x, y, w, {
         color: appearance === 'planScore' ? JADE : appearance === 'petitionSeason' ? RED : ['muted', 'stats'].includes(appearance) ? SOFT : INK,
-        size: type === 'note' || appearance === 'stats' ? 13 : font,
+        size: type === 'note' || appearance === 'stats' ? font - 2 : font,
         bold: type === 'strong' || appearance === 'planScore'
       });
+    }
+    if (appearance === 'neighbors') return columns(children, x, y, w, getLanguage() === 'zh' ? 4 : 2);
+    if (type === 'keepsake') {
+      const side = tall ? 144 : 92;
+      const left = x + side + 23, room = w - side - 36;
+      const pos = items.length;
+      const title = text(entry.name, left, y + 12, room, { color: RED, size: font + 3, bold: true });
+      const lines = text(entry.text, left, y + 16 + title, room, { color: INK });
+      const h = Math.max(side + 20, lines + title + 26);
+      items.splice(pos, 0, background(x, y, w, h, 0xfff5e2),
+        background(x + 9, y + (h - side) / 2, side, side, 0xfff6e7, { name: 'gift-' + entry.tile, decorate: entry.decorate }));
+      return h + 4;
+    }
+    if (type === 'portraitCard') {
+      const side = tall ? 179 : 112;
+      const left = x + side + 19, room = w - side - 30;
+      const pos = items.length;
+      const pad = tall ? 34 : 10;
+      let body = text(entry.stamp, left, y + pad, room, { color: 0xf5c687, size: font - 2, bold: true });
+      body += text(entry.caption, left, y + body + pad + 2, room, { size: font + 6, color: 0xfff3cd, bold: true });
+      body += text(entry.name, left, y + body + pad + 5, room, { color: 0xf1ead3 });
+      const h = Math.max(side + 16, body + 2 * pad + 2);
+      items.splice(pos, 0, background(x, y, w, h, 0x173d3d),
+        background(x + 8, y + (h - side) / 2, side, side, 0xe4d5b8, { name: 'letter-portrait-' + entry.key, decorate: entry.decorate }));
+      return h + 4;
     }
     if (appearance === 'architecture') {
       const cardW = (w - 7 * (children.length - 1)) / children.length;
@@ -133,11 +165,11 @@ function layout(parts, width, compact, imageFor, allowPointer) {
         const left = x + (cardW + 7) * index;
         const [picture, caption] = figure.children;
         const name = 'sheet-art-' + artIndex++;
-        items.push(background(left, y + 2, cardW, pictureH + 25, 0xe7ecdd, { name, decorate: imageFor(picture.image, pictureH) }),
-          background(left + 1, y + pictureH + 2, cardW - 2, 23, 0xf8f1df));
-        text(wordsOf(caption), left + 3, y + pictureH + 3, cardW - 6, { size: 13, align: 'center', color: SOFT });
+        items.push(background(left, y + 2, cardW, pictureH + font + 11, 0xe7ecdd, { name, decorate: imageFor(picture.image, pictureH) }),
+          background(left + 1, y + pictureH + 2, cardW - 2, font + 9, 0xf8f1df));
+        text(wordsOf(caption), left + 3, y + pictureH + 3, cardW - 6, { size: font - 2, align: 'center', color: SOFT });
       });
-      return pictureH + 29;
+      return pictureH + font + 14;
     }
     if (appearance === 'choices' || (appearance === 'row' && children.length > 1)) return columns(children, x, y, w);
     if (appearance === 'petition') return section(entry, x, y, w, 12, 0xf5e7cb);
@@ -146,20 +178,21 @@ function layout(parts, width, compact, imageFor, allowPointer) {
       const [portrait, detail] = children;
       const colors = { 'r-clerk': 0x697d7b, 'r-able': 0x557f65, 'r-worthy': 0x56738b, 'r-hero': 0xa15839 };
       const index = items.length;
-      const h = Math.max(56, flow(detail.children, x + 56, y + 7, w - 63, 1) + 14);
+      const side = compact ? 96 : 74;
+      const h = Math.max(side + 14, flow(detail.children, x + side + 21, y + 7, w - side - 30, 1) + 14);
       items.splice(index, 0, background(x, y, w, h, 0xedf0e8));
-      items.push(background(x + 7, y + (h - 42) / 2, 42, 42, colors[portrait.appearance.split(' ')[1]], { card: { radius: 21 } }));
-      text(wordsOf(portrait), x + 7, y + h / 2 - 15, 42, { size: 23, color: 0xffffff, bold: true, align: 'center' });
+      items.push(background(x + 8, y + (h - side) / 2, side, side, colors[portrait.appearance.split(' ')[1]],
+        { name: 'clerk-art-' + artIndex++, decorate: portrait.decorate }));
       return h;
     }
     if (appearance === 'needs') {
       return children.reduce((used, row) => {
         const [name, meter, counts] = row.children;
         const y0 = y + used;
-        text(wordsOf(name), x, y0, 84, { size: 14 });
-        text(wordsOf(counts), x + w - 93, y0, 93, { size: 14, align: 'right' });
-        items.push(child('bar', x + 89, y0 + 7, w - 187, 8, { color: row.appearance === 'met' ? 0x527a68 : 0x9d7438, value: meter.value }));
-        return used + 24;
+        text(wordsOf(name), x, y0, 84, { size: font - 2 });
+        text(wordsOf(counts), x + w - 119, y0, 119, { size: font - 2, align: 'right' });
+        items.push(child('bar', x + 89, y0 + 7, w - 214, 8, { color: row.appearance === 'met' ? 0x527a68 : 0x9d7438, value: meter.value }));
+        return used + (compact ? 55 : 38);
       }, 0);
     }
     if (appearance === 'almanacSeason') return section(entry, x, y, w, 9, 0xe9ead5);
@@ -185,7 +218,7 @@ function layout(parts, width, compact, imageFor, allowPointer) {
 }
 
 /** An Egret scroll panel owns clipping and input. The county supplies the parchment thumb. */
-export function createInspector(game, ui, { close, compact, allowPointer }) {
+export function createInspector(game, ui, { close, frame, allowPointer }) {
   let model = null, geometry, scroll, scrollbar, paintedOffset, paintedMaximum;
   const previews = new Map();
   const bitmaps = new WeakMap();
@@ -237,15 +270,23 @@ export function createInspector(game, ui, { close, compact, allowPointer }) {
     };
   }
   function setContent(parts) {
-    const small = compact();
-    const x = small ? 772 : 852, y = small ? 120 : 113, w = small ? 490 : 410, h = small ? 506 : 521;
-    geometry = { x, y, w, h, inset: 18, height: h - 32, closeHeight: small ? 62 : 38 };
-    model = layout(parts, w - 39, small, imageFor, allowPointer);
+    const { height, left, right, tabY, base, touch, small, tall } = frame();
+    const w = tall ? right - left : small ? 572 : 468;
+    const x = right - w;
+    const page = parts.find((item) => item?.type === 'heading');
+    const letter = parts.some((item) => item?.type === 'portraitCard');
+    model = layout(parts.filter((item) => item !== page), w - 39, small, imageFor, allowPointer, touch, tall);
+    const header = touch + 24;
+    const available = tall ? Math.min(tabY - base - 10, height * (letter ? .73 : .6)) : tabY - base - 10;
+    const h = tall ? Math.min(available, model.height + header + 36) : available;
+    const y = tabY - h - 10;
+    geometry = { x, y, w, h, inset: 18, height: h - header - 16, closeHeight: touch, header, small };
+    model.title = page?.text ?? '';
     render();
   }
   function render() {
     if (!model) return;
-    const { x, y, w, h, inset, height, closeHeight } = geometry;
+    const { x, y, w, h, inset, height, closeHeight, header, small } = geometry;
     const previous = scroll?.offset ?? 0;
     const content = model.items.map((item, index) => ({
       ...item, parent: 'sheet-content', name: item.name ?? '_sheet-' + index,
@@ -253,16 +294,20 @@ export function createInspector(game, ui, { close, compact, allowPointer }) {
     }));
     const items = [
       background(x, y, w, h, PAPER, { name: 'sheet', intercept: true, decorate: parchment, role: 'dialog' }),
-      child('panel', x + inset, y + 14, w - 36, height, { name: 'sheet-content', scroll: 'vertical' }),
+      child('text', x + inset, y + 10, w - closeHeight - 74, closeHeight, {
+        name: 'sheet-heading', role: 'heading', color: JADE, bold: true, text: model.title, label: model.title, size: small ? 28 : 23
+      }),
+      child('panel', x + inset, y + header - 6, w - 36, 1, { color: 0xc5a26d }),
+      child('panel', x + inset, y + header, w - 36, height, { name: 'sheet-content', scroll: 'vertical' }),
       ...content,
       child('space', 0, model.height, 1, 4, { parent: 'sheet-content' }),
-      child('panel', x + w - 10, y + 14, 4, height, { name: 'sheet-scrollbar', decorative: true }),
-      child('button', x + w - (closeHeight + 42), y + 13, closeHeight + 29, closeHeight, {
-        name: 'sheetClose', text: t('close'), size: 16, color: PAPER, textColor: INK, card: paper,
+      child('panel', x + w - 10, y + header, 4, height, { name: 'sheet-scrollbar', decorative: true }),
+      child('button', x + w - (closeHeight + 42), y + 10, closeHeight + 29, closeHeight, {
+        name: 'sheetClose', text: t('close'), size: small ? 21 : 16, color: 0x234c46, textColor: PAPER, card: paper,
         action: close
       })
     ];
-    const view = ui.show('inspector', { label: model.items.find((item) => item.name === 'sheet-heading')?.label, items });
+    const view = ui.show('inspector', { label: model.title, items });
     scroll = view.scroll('sheet-content');
     scroll.scrollTo(previous);
     scrollbar = view.get('sheet-scrollbar');

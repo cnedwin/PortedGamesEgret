@@ -2,7 +2,10 @@
 // Match its physical backing pixels to the fitted viewport, not merely to the device DPR.
 // The host fixes density at creation, so reserve the larger of both orientations for touch devices.
 export function uiRenderDensity({ width, height, dpr = 1, coarse = false, screenWidth, screenHeight }, design = { width: 1280, height: 720 }, unit = 0.75) {
-  const fit = (w, h) => Math.min(Math.max(1, w) / design.width, Math.max(1, h) / design.height);
+  const fit = (w, h) => {
+    const size = h > w ? { width: 600, height: 896 } : design;
+    return Math.min(Math.max(1, w) / size.width, Math.max(1, h) / size.height);
+  };
   let scale = fit(width, height);
   if (coarse) {
     scale = Math.max(scale, fit(height, width));

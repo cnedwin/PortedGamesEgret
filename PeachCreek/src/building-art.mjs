@@ -1,15 +1,82 @@
 // Layered watercolor miniatures. Geometry is drawn once per kind/level/season;
 // the town blits small sprites when a map repaint is needed.
-import { YAMEN_SIGN } from './i18n.mjs';
+import { YAMEN_SIGN } from './sim/i18n.mjs';
 
-const W = 104, H = 88, DETAIL_SCALE = 2;
+const W = 104, H = 88, DETAIL_SCALE = 3;
 const MAX_SPRITES = 148;
 const sheets = new Map();
+import { drawQuay } from './riverfront.mjs';
+export { landmarkKey, paintAtmosphere } from './riverfront.mjs';
+
+export function paintLandmarks(g, state, season) {
+  drawQuay(g, state, season, (kind, x, y, width) => {
+    paintBuilding(g, kind, state.rank + 1, { x: x - width / 2, y: y - 65, w: width, h: 65 }, season, { scenic: true });
+  }, illustrations.get('tokens'));
+}
+
+const subjects = [
+  'house', 'manor', 'paddy', 'mulberry', 'teaGarden', 'brewery', 'loom', 'kiln',
+  'market', 'teahouse', 'inn', 'dock', 'clinic', 'school', 'temple', 'theatre',
+  'garden', 'pagoda', 'granary', 'forest', 'quarry', 'clay', 'iron', 'yamen'
+];
+// Boundaries follow the eaves, not exact thirds of a sheet.
+const cuts = [[0, 314, 650, 1024], [0, 304, 681, 1024]];
+const illustrations = new Map();
+let loading;
+export function loadBuildings() {
+  return loading ??= Promise.all([0, 1, 'tokens'].map(async sheet => {
+    try {
+      const asset = sheet === 'tokens' ? 'keepsakes' : 'architecture-' + sheet;
+      const url = new URL('../assets/' + asset + '.webp', import.meta.url);
+      const response = await fetch(url);
+      if (!response.ok) return false;
+      const image = await createImageBitmap(await response.blob());
+      illustrations.set(sheet, image);
+      sheets.clear();
+      return true;
+    } catch {
+      // Vector miniatures remain available when image decoding is unavailable.
+      return false;
+    }
+  })).then(results => results.every(Boolean));
+}
+
+function vignette(g, kind, form, season) {
+  const index = subjects.indexOf(kind), sheet = Math.floor(index / 12);
+  const image = illustrations.get(sheet);
+  if (!image) return false;
+  const row = Math.floor(index % 12 / 4), sy = cuts[sheet][row], sh = cuts[sheet][row + 1] - sy;
+  const official = kind === 'yamen', cx = official ? 134 : 52, foot = official ? 73 : 80;
+  const scale = Math.min((official ? 109 : 100) / 384, (official ? 72 : 79) / sh)
+    * (.85 + .15 * Math.sqrt(form.stage / 8));
+  const w = 384 * scale, h = sh * scale;
+  if (!official) {
+    shade(g, cx - 3, foot - 6, w * .57, 11);
+    if (form.stage >= 2) terrace(g, cx, foot - 1, Math.min(w, 90), form);
+    if (form.stage >= 4) {
+      hall(g, { cx: 77, base: 46, w: 37, h: 15, upper: true }, form, season);
+      if (form.stage >= 6) hall(g, { cx: 25, base: 43, w: 32, h: 14 }, form, season);
+    }
+    foliage(g, 13, 63, 8 + form.stage * .76, season, true);
+  }
+  g.drawImage(image, index % 4 * 384 + 2, sy + 1, 380, sh - 2, cx - w / 2, foot - h, w, h);
+  if (!official) {
+    if (form.stage >= 1) pottery(g, 15, 79, 2.9 + form.pace);
+    if (form.stage >= 3) flag(g, 91, 76, 22 + form.stage, form.stage >= 7 ? GOLD : LACQUER);
+    if (form.stage >= 5) lanternglow(g, 10, 62);
+    if (form.stage >= 7) lanternglow(g, 89, 59);
+  }
+  if (season === SEASONS[3]) {
+    for (let i = 0; i < 12; i++) oval(g, cx + (rhythm(i, 42) - .5) * w, foot - rhythm(i, 3) * 4, 3, .9, '#f8f9ef');
+  }
+  return true;
+}
+
 const TAU = Math.PI * 2;
-const INK = '#53625d';
-const WOOD = '#927457';
-const GOLD = '#b79653';
-const LACQUER = '#ad6154';
+const INK = '#263d38';
+const WOOD = '#75432e';
+const GOLD = '#e3b153';
+const LACQUER = '#c74329';
 const SEASONS = [
   { leaves: '#95ad80', light: '#bdca99', blossom: '#e7a5a9', water: '#91bcb0' },
   { leaves: '#749b7b', light: '#a3bb8e', blossom: '#dbb998', water: '#82b7b3' },
@@ -17,11 +84,11 @@ const SEASONS = [
   { leaves: '#9baaa3', light: '#e7ebd9', blossom: '#c5ccd0', water: '#bdcfcc' }
 ];
 const ROOFS = {
-  slate: ['#b3bdad', '#78918b', '#506e69'],
-  blue: ['#b4c9c4', '#7a969f', '#506f7d'],
-  warm: ['#dfbf8b', '#bb8d65', '#8b6655'],
-  red: ['#dca18c', '#ab655c', '#865047'],
-  olive: ['#c0c09a', '#8d9a73', '#627761']
+  slate: ['#709185', '#456963', '#213f40'],
+  blue: ['#6c9b96', '#345e66', '#1b353c'],
+  warm: ['#deae66', '#b47646', '#76432c'],
+  red: ['#df875e', '#b74f36', '#773927'],
+  olive: ['#a4b781', '#627e57', '#355044']
 };
 
 function path(g, points, fill, stroke, width = .65) {
@@ -102,42 +169,65 @@ function plinth(g, x, foot, w, depth, step, stone = '#c6b697') {
 
 /** Each clay tile row follows the slope and curved eaves. */
 function roof(g, x, y, w, rise, colors, stage, winter) {
-  const ridgeY = y - rise;
-  const left = x + w * .17, right = x + w * .8;
-  const ridge = tone(g, x, ridgeY, x + 3, y + 2, ...colors);
-  path(g, [[x - 3, y - .9], [left, ridgeY], [right, ridgeY], [x + w + 1, y - 1]], ridge);
-  path(g, [[right, ridgeY], [x + w + 5, y - 6], [x + w + 7, y - 1.4], [x + w + 1, y + 1]], colors[2], '#526761');
-  g.beginPath();
-  g.moveTo(x - 4, y - 2);
-  g.quadraticCurveTo(x + w * .08, y + 1.3, left, ridgeY);
-  g.lineTo(right, ridgeY);
-  g.quadraticCurveTo(x + w * .93, y + 1.5, x + w + 3.8, y - 2);
-  g.quadraticCurveTo(x + w * .50, y + 5, x - 4, y - 2);
-  g.fillStyle = ridge;
+  const left = x + w * .21, right = x + w * .81, ridge = y - rise;
+  const flare = Math.min(6, rise * .43);
+  const edge = (dy) => {
+    g.beginPath();
+    g.moveTo(x - 5, y - flare + dy);
+    g.bezierCurveTo(x + w * .03, y + 3 + dy, x + w * .91, y + 3 + dy, x + w + 5, y - flare + dy);
+  };
+  path(g, [[x - 3, y - 2], [x + w + 6, y - 6], [x + w + 8, y - 2], [x + w, y + 2],
+    [x + 1, y + 2.6]], '#422f23', '#483121');
+  path(g, [[right, ridge], [x + w + 5, y - 8], [x + w + 8, y - 2.4],
+    [x + w + 2, y + 1]], colors[2], '#324939');
+  edge(0);
+  g.quadraticCurveTo(x + w * .95, y - 1, right, ridge);
+  g.lineTo(left, ridge);
+  g.quadraticCurveTo(x + w * .06, y - 1, x - 5, y - flare);
+  g.closePath();
+  g.fillStyle = tone(g, x, ridge, x + 2, y + 3, ...colors);
   g.fill();
-  const tiles = Math.ceil(w / 4);
-  for (let i = 1; i < tiles; i++) {
-    const t = i / tiles, tile = x + w * t;
-    path(g, [[left + (right - left) * t, ridgeY + 1], [tile + (0.5 - t) * 2, y + .8]], null, i % 3 ? '#f3e7c456' : '#3b565755', .57);
-  }
-  g.strokeStyle = '#4f645bcc';
-  g.lineWidth = 1.25;
-  g.beginPath();
-  g.moveTo(x - 4, y - 1.6);
-  g.quadraticCurveTo(x + w / 2, y + 4.1, x + w + 4, y - 1.6);
+  g.strokeStyle = colors[2];
+  g.lineWidth = .96;
   g.stroke();
-  path(g, [[left - 2, ridgeY + 1], [left + 1, ridgeY - 1.2], [right, ridgeY - 1.2], [right + 2, ridgeY]], null, stage >= 3 ? '#6e7157' : colors[2], 1.2);
-  if (winter) path(g, [[left + .8, ridgeY + .25], [right - .3, ridgeY + .3]], null, '#f8f2ddcb', 1.9);
-  if (stage >= 4) {
-    oval(g, left, ridgeY - .9, 1.2, 1.1, GOLD);
-    oval(g, right, ridgeY - .9, 1.2, 1.1, GOLD);
+  g.save();
+  g.clip();
+  const tiles = Math.ceil(w / 2.8);
+  for (let i = 0; i <= tiles; i++) {
+    const t = i / tiles, start = left + (right - left) * t, end = x - 4 + (w + 8) * t;
+    path(g, [[start - .5, ridge], [end - 1, y + 1.4]], null, '#213c3e9a', .9);
+    path(g, [[start, ridge], [end - .18, y + 1.4]], null, i % 3 ? '#f9e7c378' : '#e5f1dd98', .57);
+  }
+  for (let i = 1; i < rise / 3; i++) {
+    g.beginPath();
+    g.moveTo(x, ridge + 3 * i);
+    g.quadraticCurveTo(x + w / 2, ridge + 3 * i + 2, x + w, ridge + 3 * i);
+    g.strokeStyle = '#122b343e';
+    g.lineWidth = .62;
+    g.stroke();
+  }
+  g.restore();
+  for (const [dy, width, color] of [[.9, 2.4, '#2b3630'], [0, 1, winter ? '#f8fcf5' : '#cfb582']]) {
+    edge(dy);
+    g.lineWidth = width;
+    g.strokeStyle = color;
+    g.stroke();
+  }
+  const crest = [[left - 3, ridge - 2.6], [left, ridge], [right, ridge], [right + 3, ridge - 2.6]];
+  path(g, crest, null, colors[2], 2.7);
+  path(g, crest.map(([px, py]) => [px, py - .95]), null, winter ? '#f6faf2' : stage >= 3 ? '#e2b861' : '#c6ccae', winter ? 1.7 : .84);
+  if (w > 22) {
+    for (const [px, side] of [[left, -1], [right, 1]]) {
+      path(g, [[px + 2 * side, ridge], [px + 3.6 * side, ridge - 3.6], [px, ridge - 1.8]], colors[2]);
+      if (stage >= 4) oval(g, px, ridge - 2, 1.3, 1.3, GOLD);
+    }
   }
 }
 
 function lattice(g, x, y, w, h, wood = WOOD, curtain = null) {
-  g.fillStyle = '#63736a';
+  g.fillStyle = '#44372b';
   g.fillRect(x, y, w, h);
-  g.fillStyle = curtain ?? '#e4caa0';
+  g.fillStyle = curtain ?? '#f5d390';
   g.fillRect(x + .7, y + .7, w - 1.4, h * .53);
   g.strokeStyle = wood;
   g.lineWidth = .48;
@@ -149,9 +239,11 @@ function lattice(g, x, y, w, h, wood = WOOD, curtain = null) {
 
 function lanternglow(g, x, y, color = LACQUER) {
   path(g, [[x, y - 6], [x, y + 3.3]], null, '#986e44', .55);
-  oval(g, x, y, 2.15, 2.8, color);
-  oval(g, x - .32, y -.25, 1.2, 1.65, '#ecc192');
-  path(g, [[x - .8, y - 2.4], [x + .7, y - 2.4]], null, '#81663e', .5);
+  oval(g, x + .7, y + .4, 3.1, 4.1, '#632b1f');
+  oval(g, x, y, 3, 4, color);
+  oval(g, x - .8, y - .1, 1.4, 3.2, '#f88a39');
+  path(g, [[x - 1.2, y - 3.6], [x + 1, y - 3.6]], null, '#f6c76e', 1);
+  path(g, [[x, y + 3.5], [x - .2, y + 6]], null, '#db952e', .9);
 }
 function pottery(g, x, base, radius, color = '#a77456') {
   shade(g, x + 1, base, radius * 1.7, radius * .51);
@@ -167,21 +259,25 @@ function flag(g, x, foot, height, color) {
 }
 
 function hall(g, { cx, base, w, h, roofKind = 'slate', plaster = '#f1dec0', post = WOOD, door = true, steps = 0, lanterns = false, upper = false, pitch = 1 }, form, season) {
-  const depth = w * .17, x = cx - w / 2, top = base - h;
+  const depth = Math.min(12, w * .17), x = cx - w / 2, top = base - h;
   plinth(g, x, base, w, depth, steps);
   path(g, [[x + w, top + 2], [x + w + depth, top - depth * .49], [x + w + depth, base - depth * .47 - 1], [x + w, base - 2]], tone(g, x + w, base, x + w + depth, top, '#b7ad8e', '#d2c5a4'), '#8e886c85');
   const sideX = x + w + depth * .49;
   if (depth >= 6) lattice(g, sideX - 1, top + h * .29 - 1.5, Math.min(6, depth * .42), h * .26, '#867761');
-  g.fillStyle = tone(g, x, top, x + w, base, plaster, '#dfc99f');
+  g.fillStyle = tone(g, x, top, x, base, '#806246', plaster, '#fff2cc');
   g.fillRect(x, top, w, h - 2);
   g.fillStyle = post;
   g.fillRect(x, top + 1, w, 1.5);
   g.fillRect(x, base - 3, w, 1.1);
-  const bays = w >= 63 ? 5 : 3;
+  const bays = w >= 88 ? 7 : w >= 54 ? 5 : 3;
   for (let i = 0; i <= bays; i++) {
     const column = x + w * i / bays;
     g.fillStyle = post;
-    g.fillRect(column - .68, top, 1.35, h - 2);
+    const pillar = w > 54 ? 2.54 : 1.87;
+    g.fillRect(column - pillar * .5, top, pillar, h - 2);
+    g.fillRect(column - pillar * 1.15, top + .8, pillar * 2.3, 2.6);
+    g.fillStyle = '#4e4937';
+    g.fillRect(column - pillar * .85, base - 4.5, pillar * 1.7, 1.9);
     g.fillStyle = '#f4d9a86e';
     g.fillRect(column -.28, top + 1, .35, h - 3);
   }
@@ -189,7 +285,7 @@ function hall(g, { cx, base, w, h, roofKind = 'slate', plaster = '#f1dec0', post
     const col = x + w * (i + .5) / bays;
     const wide = w / bays * .52;
     if (door && i === Math.floor(bays / 2)) {
-      g.fillStyle = '#5f6554';
+      g.fillStyle = '#2e3029';
       g.fillRect(col - wide / 2, base - h * .69, wide, h * .67 - 1);
       for (const side of [-1, 1]) path(g, [[col + side * .8, base - h * .62], [col + side * .8, base - 3.1]], null, '#dac69d', .52);
       path(g, [[col - wide * .64, base - h * .71], [col + wide * .64, base - h * .71]], null, '#aa9265', .98);
@@ -251,7 +347,7 @@ function court(g, cx, foot, w, h, form, season, { roofKind = 'slate', plaster, p
 }
 
 const HALLS = {
-  house: { w: 41, h: 22, roofKind: 'slate', pitch: 1.15 },
+  house: { w: 55, h: 25, roofKind: 'slate', pitch: 1.43, lanterns: true },
   manor: { w: 57, h: 25, roofKind: 'blue', wings: true, lanterns: true },
   brewery: { w: 47, h: 20, roofKind: 'warm', plaster: '#e7c9a4' },
   loom: { w: 55, h: 22, roofKind: 'olive', plaster: '#e3d0b8', pitch: .81 },
@@ -281,7 +377,14 @@ function drawHall(g, kind, form, season) {
   }
   court(g, 49, 70, w, h, form, season, style);
   if (kind === 'house' || kind === 'manor') {
-    pottery(g, 21, 72, 2.8, '#b18464');
+    path(g, [[10, 71], [10, 63], [24, 65], [35, 65], [35, 74]], '#f5e1b9', '#786553');
+    path(g, [[9, 63], [24, 65], [36, 65]], null, '#365048', 2.6);
+    for (let xx = 63; xx < 88; xx += 6) {
+      path(g, [[xx, 75], [xx, 68]], null, WOOD, 1.3);
+    }
+    path(g, [[61, 71], [89, 71]], null, '#a17042', 1.9);
+    pottery(g, 26, 73, 3.8, '#aa6038');
+    pottery(g, 19, 74, 2.3, '#a6834d');
     if (form.stage >= 1) foliage(g, 84, 70, 5.8, season, true);
   }
   if (kind === 'brewery') {
@@ -353,14 +456,17 @@ function drawHall(g, kind, form, season) {
 }
 
 function crops(g, kind, form, season) {
-  const span = 62 + form.pace * 20, extent = 31 + form.pace * 16;
+  const span = 76 + form.pace * 7, extent = 43 + form.pace * 9;
   const front = 72, upper = front - extent, left = (W - span) / 2 - 4, right = left + span;
-  const rows = 3 + Math.floor(form.stage / 2), soil = kind === 'paddy' ? season.water : '#cdb783';
+  const rows = 4 + Math.floor(form.stage / 2);
+  const soil = kind === 'paddy' ? tone(g, left, upper, left + 4, front, '#658d78', season.water, '#d8d393') : '#cdb783';
+  const rice = ['#77a331', '#4a943e', '#cf891c', '#90aba6'][SEASONS.indexOf(season)];
   terrace(g, 50, 73, span, form, '#d1b782');
-  path(g, [[left, front - 3], [right, front - 3], [right + 10, upper], [left + 12, upper]], soil, '#8e997889', .9);
+  path(g, [[left, front - 3], [right, front - 3], [right + 10, upper], [left + 12, upper]], soil, '#817747', 2.2);
+  path(g, [[left, front - 2], [left + 11, upper], [right + 10, upper]], null, '#f1d688', 1.6);
   for (let row = 0; row < rows; row++) {
     const t = row / rows, y = upper + (t + .56 / rows) * (extent - 3), offset = (1 - t) * 10;
-    const green = kind === 'teaGarden' ? '#71967b' : kind === 'paddy' && season === SEASONS[2] ? '#c39f59' : season.leaves;
+    const green = kind === 'teaGarden' ? '#477855' : rice;
     const x = left + 3 + offset;
     path(g, [[x, y - 2.5], [right - 3 + offset, y - 2.5]], null, kind === 'paddy' ? '#f4edc9b0' : '#9a8b66', kind === 'paddy' ? .64 : .85);
     const plants = kind === 'mulberry' ? 5 : 10;
@@ -370,12 +476,26 @@ function crops(g, kind, form, season) {
       else if (kind === 'teaGarden') {
         oval(g, px, y, 2.55, 1.85, green, -.12);
         oval(g, px - 1, y - .45, 1.25, .62, season.light);
-      } else path(g, [[px - 1.25, y - 2.8], [px, y + .1], [px + .75, y - 3.3]], null, green, .82);
+      } else {
+        const height = (season === SEASONS[3] ? 3 : season === SEASONS[0] ? 6 : 8) + rhythm(i, row) * 3;
+        oval(g, px + 1, y, 3.4, 1.3, '#254b354c');
+        path(g, [[px - 3, y - height * .69], [px, y + .2], [px + 2, y - height]], null, '#385e32', 1.6);
+        path(g, [[px - 1, y - height], [px, y - 1], [px + 3.3, y - height * .64]], null, green, 1.8);
+        path(g, [[px - 2.1, y - height], [px + .1, y - 2]], null, season === SEASONS[3] ? '#f8f8ef' : '#deeb75', .95);
+        if (season === SEASONS[2]) oval(g, px + 1.9, y - height, 2.7, 1.5, '#f9ce49', .65);
+      }
     }
   }
   const bank = upper + 1;
   path(g, [[left + 12, bank], [right + 10, bank], [right, front - 3]], null, '#ead4a0', 1.58);
   if (form.stage >= 1) hall(g, { cx: left + 12, base: bank + 7, w: 15 + form.pace * 5, h: 9, roofKind: 'warm' }, form, season);
+  else {
+    // A thatched rain shelter and a straw hat on the narrow bank.
+    path(g, [[13, bank + 12], [15, bank - 2], [27, bank - 3], [25, bank + 9]], null, WOOD, 1.75);
+    roof(g, 12, bank, 14, 7, ROOFS.warm, 0, false);
+    oval(g, 76, 41, 2.8, 5.7, '#644f37', -.23);
+    oval(g, 75, 35, 5.4, 2.5, '#ead29b', -.13);
+  }
   if (form.stage >= 2) {
     path(g, [[right + 7, bank + 3], [right - 3, front - 3]], null, '#72a9a9', 2);
     pottery(g, right - 8, front - 1, 2.2, '#b88c62');
@@ -400,12 +520,21 @@ function stall(g, x, base, w, awning, goods) {
   for (let i = 0; i < 4; i++) oval(g, x + 4 + i * (w - 8) / 3, base - 8 + i % 2 * .4, 1.47, 1.16, goods[i % 2]);
 }
 function market(g, form, season) {
-  const span = 58 + form.pace * 23;
+  const span = 75 + form.pace * 8;
   terrace(g, 50, 75, span, form);
-  if (form.stage >= 2) hall(g, { cx: 51, base: 52, w: 35 + form.pace * 14, h: 15, roofKind: 'warm', lanterns: true }, form, season);
-  const awnings = ['#c88474', '#c6a675', '#85a19a'];
+  hall(g, { cx: 48, base: 53, w: 40 + form.pace * 14, h: 19, roofKind: 'slate', lanterns: true }, form, season);
+  if (form.stage >= 2) hall(g, { cx: 75, base: 48, w: 22, h: 14, roofKind: 'warm' }, form, season);
+  const awnings = ['#bd4531', '#da9c40', '#39796d'];
   const count = form.stage >= 1 ? 3 : 2, w = span / count - 2.5;
-  for (let i = 0; i < count; i++) stall(g, 50 - span / 2 + i * (w + 4), 68 + (i % 2) * 3, w, awnings[i], ['#c2a567', '#839878']);
+  for (let i = 0; i < count; i++) {
+    stall(g, 50 - span / 2 + i * (w + 4), 68 + (i % 2) * 3, w, awnings[i], ['#ffb73c', '#94b542']);
+  }
+  for (const [x, y, robe] of [[18, 74, '#783e24'], [40, 76, '#2e5952'], [74, 74, '#b14029']]) {
+    oval(g, x + 1, y, 4.1, 1.5, '#775a3766');
+    oval(g, x, y - 4, 2.6, 4.9, robe);
+    oval(g, x, y - 9, 2.2, 2.5, '#e4ac70');
+    oval(g, x, y - 11, 2.4, 1.6, '#352e28');
+  }
   if (form.stage >= 3) {
     path(g, [[22, 72], [45, 72], [61, 74], [79, 74]], null, '#be9273', 2.7);
     for (const x of [19, 82]) {
@@ -590,67 +719,80 @@ function tent(g, x, foot, width, height) {
   path(g, [[x + width * .7, ridge - 4], [x + width * .73, foot - .7]], null, '#e9d6ac', .65);
 }
 
+// The county hall has its own wide canvas so rafters, doors and the gilded
+// plaque retain the same proportions as their counterparts in the town.
 function yamen(g, form, season) {
-  const width = 53 + form.pace * 7;
-  const axial = 52;
-  const post = '#8f5c4c';
-  shade(g, axial, 76, 50, 10);
-  path(g, [[2, 81], [96, 81], [102, 29], [11, 29]], '#c9b790', '#968a71', .66);
-  path(g, [[6, 78], [94, 78], [98, 31], [12, 31]], tone(g, 22, 32, 82, 79, '#e9d8b0', '#d6c498'), '#b7aa87', .65);
-  const sideWall = '#c9bf9d', coping = '#7e8f83';
-  path(g, [[6, 76], [13, 29], [100, 29]], null, sideWall, 4.5);
-  path(g, [[6, 73.5], [13, 27], [100, 27]], null, coping, 1.3);
-  path(g, [[94, 79], [100, 29]], null, sideWall, 4.1);
-  path(g, [[94, 76.5], [100, 26.7]], null, coping, 1.25);
-  path(g, [[40, 75], [65, 75], [61, 39], [44, 39]], '#ece1bd', '#c3b58f', .52);
-  for (let i = 0; i < 6; i++) {
-    path(g, [[41 + i * .52, 71 - i * 5], [64 - i * .53, 71 - i * 5]], null, '#b4a688', .42);
+  const axial = 134, post = '#a63521', winter = season === SEASONS[3];
+  const span = 88 + form.pace * 17;
+  shade(g, axial, 76, 133, 16);
+  path(g, [[5, 82], [21, 26], [250, 26], [263, 82]], '#b49870', '#695945', 1.5);
+  path(g, [[8, 79], [23, 28], [249, 28], [258, 79]], tone(g, 88, 30, 89, 81, '#ac9171', winter ? '#e9efe1' : '#dfc392'));
+  for (let i = 0; i < 5; i++) {
+    const y = 48 + i * 7;
+    path(g, [[21, y], [251, y]], null, '#7e674847', .85);
   }
-  for (const xx of [29, 78]) {
-    foliage(g, xx, 63, 5.5 + form.pace * 2.3, season);
-    path(g, [[xx - 5, 67], [xx + 4, 67], [xx + 6, 63], [xx - 3, 63]], '#a9a081', '#a79c7e', .45);
+  for (const side of [-1, 1]) {
+    const x = axial + side * 90;
+    path(g, [[x - side * 27, 39], [x + side * 25, 39], [x + side * 32, 74]], null, '#e2c598', 11);
+    path(g, [[x - side * 27, 33], [x + side * 25, 33], [x + side * 32, 68]], null, '#384e48', 4.5);
+    hall(g, { cx: x, base: 57, w: 46, h: 19, roofKind: 'slate', pitch: 1.1, post }, form, season);
+    if (form.level >= 5) {
+      hall(g, { cx: x + side * 8, base: 39, w: 28 + 7 * form.pace, h: 13, roofKind: 'slate', upper: true }, form, season);
+    }
+    foliage(g, x - side * 22, 60, 8, season, true);
   }
-  const side = 16.5 + form.pace * 5;
-  hall(g, { cx: 19, base: 60, w: side, h: 12 + form.pace * 2, roofKind: 'slate', post }, form, season);
-  hall(g, { cx: 83, base: 59, w: side, h: 12 + form.pace * 2, roofKind: 'slate', post }, form, season);
-  if (form.level >= 5) hall(g, { cx: 19, base: 43, w: side + 3, h: 11, roofKind: 'slate', post, upper: true }, form, season);
-  if (form.level >= 10) hall(g, { cx: 84, base: 43, w: side + 3, h: 12, roofKind: 'slate', post, upper: true }, form, season);
   if (form.level >= 18) {
-    hall(g, { cx: axial, base: 25, w: width * .63, h: 8.7, roofKind: 'blue', post, pitch: 1.24, upper: true }, form, season);
+    hall(g, { cx: axial, base: 28, w: span * .64, h: 12, roofKind: 'blue', post, pitch: 1.2, upper: true }, form, season);
   }
-  hall(g, { cx: axial, base: 43, w: width, h: 20, roofKind: 'blue', post, pitch: 1.1, steps: 2 }, form, season);
-  if (form.level >= 25) {
-    for (const x of [34, 70]) {
-      path(g, [[x - 2.8, 56], [x + 2.8, 56], [x + 2.4, 51], [x - 2.4, 51]], '#ada587', '#968c73');
-      oval(g, x, 49.6, 2.5, 1.9, '#9b947b');
+  if (!vignette(g, 'yamen', form, season)) hall(g, { cx: axial, base: 53, w: span, h: 23, roofKind: 'blue', post, pitch: 1.28, steps: 3, lanterns: true }, form, season);
+  if (form.level >= 10) {
+    for (const dx of [-38, 38]) {
+      flag(g, axial + dx, 57, 32, '#b73020');
+      if (form.level >= 25) flag(g, axial + dx - 8, 55, 29, '#c8883a');
     }
   }
-  for (const [from, to] of [[6, 37], [67, 94]]) {
-    path(g, [[from, 78], [to, 78], [to, 70], [from, 70]], '#e4d5b4', '#aa9d7e', .5);
-    path(g, [[from, 69], [to, 69]], null, coping, 1.66);
-    for (let x = from + 5; x < to; x += 7) path(g, [[x, 70.4], [x, 78]], null, '#9e8b6a65', .55);
-  }
-  if (form.level >= 50) {
-    roof(g, 11, 69, 13, 5, ROOFS.slate, form.stage, season === SEASONS[3]);
-    roof(g, 79, 69, 12, 5, ROOFS.slate, form.stage, season === SEASONS[3]);
-  }
-  if (form.level >= 75) {
-    for (const x of [29, 75]) {
-      path(g, [[x - 1.6, 81], [x + 1.6, 81], [x + 1.1, 71], [x - 1.1, 71]], '#b2aa92', '#979076', .42);
-      oval(g, x, 70.5, 1.9, 1.2, '#cec3a2');
+  for (const side of [-1, 1]) {
+    const edge = axial + side * 124, near = axial + side * 24;
+    path(g, [[near, 78], [edge, 78], [edge, 66], [near, 66]], '#f1dfb8', '#887352', 1.1);
+    path(g, [[edge, 75], [near, 75]], null, '#b5976c', 2.8);
+    path(g, [[edge + side * 2, 66], [near, 66]], null, '#273f3a', 4.1);
+    path(g, [[edge + side * 2, 64.2], [near, 64.2]], null, winter ? '#f5f3e7' : '#71867a', 1.4);
+    for (let i = 0; i < 8; i++) {
+      const x = near + side * (8 + i * 12);
+      path(g, [[x, 67], [x, 78]], null, '#917a524f', 1);
     }
+    if (form.level >= 50) hall(g, { cx: edge - side * 16, base: 76, w: 21, h: 15, roofKind: 'slate', post }, form, season);
+    const px = axial + side * 36;
+    path(g, [[px - 5, 81], [px + 5, 81], [px + 4, 75], [px - 4, 75]], '#97967a', '#756b53');
+    oval(g, px, 73, 4.1, 3.5, '#9a977e');
+    oval(g, px - side * 2, 70, 2.8, 2.5, '#b6b599');
+    if (form.level >= 75) lanternglow(g, edge - side * 29, 72);
   }
-  hall(g, { cx: axial, base: 80, w: 30 + form.pace * 3.4, h: 12, roofKind: 'blue', post, pitch: .96 }, form, season);
-  path(g, [[44, 69.6], [60, 69.6], [60, 73.6], [44, 73.6]], '#435254', '#a48a50', .49);
-  g.save();
-  g.font = '600 3.3px "Noto Serif CJK SC", SimSun, serif';
-  g.fillStyle = '#e3c78a';
+  hall(g, { cx: axial, base: 81, w: 50 + form.pace * 4, h: 18, roofKind: 'slate', post, pitch: 1.11, lanterns: true }, form, season);
+  path(g, [[115, 33], [153, 33], [153, 44], [115, 44]], '#183333', '#e6b65d', 1.25);
+  g.font = '700 8.3px "Noto Serif CJK SC", SimSun, serif';
+  g.fillStyle = '#ffdb86';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(YAMEN_SIGN, axial, 71.7, 14.4);
-  g.restore();
-  oval(g, 35, 81.5, 2.4, 1.2, '#9c8d70');
-  oval(g, 68.8, 81.5, 2.4, 1.2, '#9c8d70');
+  g.fillText(YAMEN_SIGN, axial, 39, 34);
+}
+
+// Colonnades belong to the northern wall walk, outside the buildable lots.
+function gallery(g, form, season) {
+  const winter = season === SEASONS[3];
+  shade(g, 52, 74, 57, 8);
+  for (let i = 0; i <= 6; i++) {
+    const x = 10 + 14 * i;
+    path(g, [[x, 72], [x, 55]], null, '#843f24', 2.2);
+    if (i % 2 === 0) lanternglow(g, x + 4, 61);
+  }
+  path(g, [[10, 67], [94, 67]], null, '#a85234', 1.8);
+  path(g, [[6, 73], [97, 73]], null, '#a29372', 3.2);
+  roof(g, 8, 54, 88, 12, ROOFS.slate, 0, winter);
+}
+
+export function paintGallery(g, x, y, season) {
+  g.drawImage(sprite('gallery', 1, season), x - 52, y - 73, W, H);
 }
 
 function gatehouse(g, form, season) {
@@ -670,15 +812,17 @@ function gatehouse(g, form, season) {
   g.lineTo(38, y - 12);
   g.bezierCurveTo(38, y - 23, 62, y - 23, 62, y - 12);
   g.lineTo(62, y - 3);
-  g.fillStyle = '#676853';
+  g.fillStyle = '#2e3a34';
   g.fill();
   g.strokeStyle = '#d0bf98';
   g.lineWidth = 1.45;
   g.stroke();
+  hall(g, { cx: 50, base: 30, w: w * (.53 + form.pace * .08), h: 11, roofKind: 'blue', pitch: 1.18, post: '#94412b', upper: true }, form, season);
+  hall(g, { cx: 50, base: y - 23, w: w * .94, h: 17 + form.pace * 3, roofKind: 'blue', pitch: 1.32, post: '#94412b', lanterns: true }, form, season);
   if (form.stage >= 2) {
-    hall(g, { cx: 49.5, base: 32, w: w * .46, h: 10, roofKind: 'blue', pitch: 1.18, upper: true }, form, season);
+    path(g, [[24, 46], [77, 46]], null, '#a7492e', 1.9);
+    for (let px = 25; px < 78; px += 6) path(g, [[px, 45], [px, 50]], null, '#8a3e24', 1.3);
   }
-  hall(g, { cx: 50, base: y - 23, w: w * .83, h: 14 + form.pace * 6, roofKind: 'blue', pitch: 1.21, post: '#7d7361', lanterns: true }, form, season);
   for (const xx of [19, 82]) {
     flag(g, xx, y - 3, 21 + form.pace * 11, '#8ba39a');
   }
@@ -735,7 +879,7 @@ function scenery(g, kind, form, season) {
   if (form.stage >= 3) flag(g, 84, 72, 25 + form.pace * 6, '#9b9b6e');
 }
 
-const LANDMARKS = { yamen, gate: gatehouse, camp };
+const LANDMARKS = { yamen, gate: gatehouse, camp, gallery };
 
 function sprite(kind, level, seasonNumber) {
   const key = `${kind}/${level}/${seasonNumber}`;
@@ -745,15 +889,19 @@ function sprite(kind, level, seasonNumber) {
     sheets.set(key, available);
     return available;
   }
+  const width = (kind === 'yamen' ? 268 : W) * DETAIL_SCALE;
   const layer = typeof OffscreenCanvas === 'function'
-    ? new OffscreenCanvas(W * DETAIL_SCALE, H * DETAIL_SCALE)
-    : Object.assign(document.createElement('canvas'), { width: W * DETAIL_SCALE, height: H * DETAIL_SCALE });
-  const g = layer.getContext('2d');
+    ? new OffscreenCanvas(width, H * DETAIL_SCALE)
+    : Object.assign(document.createElement('canvas'), { width, height: H * DETAIL_SCALE });
+  // These small sprites are sampled repeatedly by a CPU map surface.
+  const g = layer.getContext('2d', { willReadFrequently: true });
   g.scale(DETAIL_SCALE, DETAIL_SCALE);
   g.lineJoin = 'round';
   g.lineCap = 'round';
   const season = SEASONS[seasonNumber] ?? SEASONS[0], form = growth(level);
-  if (HALLS[kind]) drawHall(g, kind, form, season);
+  if (kind === 'yamen') yamen(g, form, season);
+  else if (vignette(g, kind, form, season)) { /* Illustrated lot. */ }
+  else if (HALLS[kind]) drawHall(g, kind, form, season);
   else if (CROPS.has(kind)) crops(g, kind, form, season);
   else if (SPECIAL[kind]) SPECIAL[kind](g, form, season);
   else if (LANDMARKS[kind]) LANDMARKS[kind](g, form, season);
@@ -762,34 +910,37 @@ function sprite(kind, level, seasonNumber) {
   sheets.set(key, layer);
   return layer;
 }
-function badge(g, rect, level) {
-  const wide = level >= 10 ? 18 : 12;
-  g.fillStyle = '#f8efcfed';
-  g.beginPath();
-  g.roundRect(rect.x + 2, rect.y + 1, wide, 11, 4);
-  g.fill();
+export function paintLevelBadge(g, rect, level) {
+  const wide = level >= 10 ? 23 : 16;
   g.fillStyle = INK;
-  g.font = '600 8.5px system-ui, sans-serif';
+  g.beginPath();
+  g.roundRect(rect.x + 1, rect.y + 1, wide, 15, 5);
+  g.fill();
+  g.lineWidth = 1.2;
+  g.strokeStyle = '#edc87b';
+  g.stroke();
+  g.fillStyle = '#fff0bc';
+  g.font = '700 11.5px system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(String(level), rect.x + 2 + wide / 2, rect.y + 6.8);
+  g.fillText(String(level), rect.x + 1 + wide / 2, rect.y + 9);
 }
 function paint(g, kind, architectureLevel, rect, season, displayLevel) {
   const layer = sprite(kind, architectureLevel, season);
-  const aspect = kind === 'yamen' ? 2.95 : kind === 'camp' ? 2.1 : 1.53;
+  const aspect = kind === 'yamen' ? 3.4 : kind === 'camp' ? 2.1 : 1.53;
   const w = Math.min(rect.w, rect.h * aspect);
-  const h = Math.min(rect.h + (kind === 'yamen' || kind === 'camp' ? 2 : 5), w * .9);
+  const h = Math.min(rect.h + (kind === 'yamen' || kind === 'camp' ? 2 : 7), w * .9);
   g.save();
   g.drawImage(layer, rect.x + (rect.w - w) * .5, rect.y + rect.h - h + 1, w, h);
-  if (displayLevel > 0) badge(g, rect, displayLevel);
+  if (displayLevel > 0) paintLevelBadge(g, rect, displayLevel);
   g.restore();
 }
 
-export function paintBuilding(g, kind, level, rect, season) {
-  paint(g, kind, Math.max(1, level), rect, season, level);
+export function paintBuilding(g, kind, level, rect, season, { scenic = false } = {}) {
+  paint(g, kind, Math.max(1, level), rect, season, scenic ? 0 : level);
 }
-export function paintFacility(g, kind, level, rect, season) {
-  const displayLevel = ['yamen', 'gate', 'camp'].includes(kind) ? 0 : level;
+export function paintFacility(g, kind, level, rect, season, { scenic = false } = {}) {
+  const displayLevel = scenic || ['yamen', 'gate', 'camp'].includes(kind) ? 0 : level;
   const architectureLevel = kind === 'yamen' ? [1, 5, 10, 18, 25, 50, 75][level] ?? level : level + 1;
   paint(g, kind, architectureLevel, rect, season, displayLevel);
 }
