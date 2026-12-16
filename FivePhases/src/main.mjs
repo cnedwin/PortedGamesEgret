@@ -31,11 +31,13 @@ import { createFx } from './view/fx.mjs';
 import { BOARD, ENEMY_SPOT, ENERGY_SLOTS, HERO_SPOT, STAGE, cellCentre } from './view/layout.mjs';
 import { buildPortrait } from './view/portrait.mjs';
 import { createSequence, ease } from './view/sequence.mjs';
+import { createSpinePortrait } from './view/spine43-portrait.mjs';
 import { createTilePainter } from './view/tile-atlas.mjs';
 
 const canvas = document.querySelector('#stage');
 const stageBox = document.querySelector('#stage-box');
 const semantics = createUiSemantics({ maxNodes: 2048 });
+const observeSpine = new URLSearchParams(location.search).has('spine-check');
 let boardInput, titleArt, battleArt, ready = false;
 let currentRewards = [];
 
@@ -124,8 +126,9 @@ function buildScene(game, atlases, arenaTexture, titleTexture) {
   }
 
   const heroLayer = world.addChild(scope.use(new DisplayObjectContainer()));
-  hero = buildPortrait({ ...atlases.get('fire'), Bitmap, Sprite, scope });
-  heroLayer.addChild(hero.holder);
+  const fallback = buildPortrait({ ...atlases.get('fire'), Bitmap, Sprite, scope });
+  const holder = heroLayer.addChild(scope.use(new DisplayObjectContainer()));
+  hero = createSpinePortrait({ game, fallback, holder, observe: observeSpine });
   hero.place(HERO_SPOT.x, HERO_SPOT.y, HERO_SPOT.width / hero.width);
 
   boardLayer = world.addChild(scope.use(new DisplayObjectContainer()));
@@ -766,6 +769,8 @@ async function boot() {
   hud.setReady(true);
   hud.showTitle();
   ready = true;
+  if (observeSpine) window.__spine43 = Object.freeze({ snapshot: () => hero.snapshot() });
+  void hero.load();
 
   function start() {
     if (!ready || (lock !== 'title' && lock !== 'over')) return;

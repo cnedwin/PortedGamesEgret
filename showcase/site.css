@@ -525,6 +525,16 @@ h1:focus, h2:focus, main:focus { outline: none; }
   background: transparent;
   border: 2px solid var(--reed);
 }
+.matrix .mark.is-evaluation,
+.matrix-dot.is-evaluation {
+  color: var(--reed);
+  background: transparent;
+  font-size: 16px;
+  line-height: 12px;
+}
+.matrix .mark.is-evaluation::before {
+  display: none;
+}
 .matrix > .matrix-key,
 .matrix-key > span {
   display: flex;

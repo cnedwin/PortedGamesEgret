@@ -1,0 +1,254 @@
+{
+  "scope": "Private evaluation with a loopback browser server, not a public runtime deployment.",
+  "baseGameCommit": "d63e241a5da5cdf31ae6280f155104756116af50",
+  "engine": "ae9cdef4c91847a6694d1d07277a66910f3e0c0b",
+  "spineCore": "4.3.13",
+  "seed": 7,
+  "assets": {
+    "fire.skeleton.json": {
+      "bytes": 24885,
+      "sha256": "37c8a337f2bf6aaff855266df9796258d12292d95d7052bbd9ed6a8c9eb21fe0"
+    },
+    "fire.atlas": {
+      "bytes": 459,
+      "sha256": "bd20ffdbbd6f521873b1606f6f232e162b04914d3d6296c3e80ad0e03427b9af"
+    },
+    "fire.png": {
+      "bytes": 721849,
+      "sha256": "684803efedcc686e98690fa77d8e670e1d382d49ff0956c11c34d6bb9a696e7f"
+    },
+    "fire.manifest.json": {
+      "bytes": 4500,
+      "sha256": "f33d6ee3475172060edaf598449046327ac745b1748d14437065cec0a98b8439"
+    }
+  },
+  "pc": {
+    "platform": "Windows",
+    "browser": "Microsoft Edge 159.0.4402.55",
+    "renderer": "NVIDIA RTX 5090 Laptop GPU, ANGLE D3D11",
+    "controls": "browser mouse events",
+    "runs": {
+      "ready": {
+        "state": "ready",
+        "backend": "webgl2",
+        "clips": {
+          "idle": {
+            "gameFrames": 929,
+            "spineFrames": 929
+          },
+          "attack": {
+            "gameFrames": 137,
+            "spineFrames": 137
+          },
+          "hit": {
+            "gameFrames": 95,
+            "spineFrames": 95
+          }
+        },
+        "markers": [
+          {
+            "name": "windup",
+            "kind": "event",
+            "animation": "attack",
+            "time": 0
+          },
+          {
+            "name": "impact",
+            "kind": "event",
+            "animation": "attack",
+            "time": 0.18000000715255737
+          }
+        ],
+        "geometry": {
+          "commands": 1,
+          "vertices": 44,
+          "indices": 66
+        },
+        "board": {
+          "heroHp": 915,
+          "enemyHp": 429,
+          "playerImpactSeconds": 0.18,
+          "bossImpactSeconds": 0.3
+        },
+        "frames": {
+          "samples": 1160,
+          "p95Ms": 4.3,
+          "maxMs": 83.4
+        }
+      },
+      "fallback": {
+        "state": "fallback",
+        "backend": "webgl2",
+        "clips": {
+          "idle": {
+            "gameFrames": 933,
+            "spineFrames": 0
+          },
+          "attack": {
+            "gameFrames": 136,
+            "spineFrames": 0
+          },
+          "hit": {
+            "gameFrames": 95,
+            "spineFrames": 0
+          }
+        },
+        "markers": [],
+        "geometry": null,
+        "board": {
+          "heroHp": 915,
+          "enemyHp": 429,
+          "playerImpactSeconds": 0.18,
+          "bossImpactSeconds": 0.3
+        },
+        "frames": {
+          "samples": 1163,
+          "p95Ms": 4.3,
+          "maxMs": 104.2
+        },
+        "refusal": "WEB_RESOURCE_LENGTH_MISMATCH"
+      },
+      "delayed": {
+        "state": "ready",
+        "backend": "webgl2",
+        "clips": {
+          "idle": {
+            "gameFrames": 917,
+            "spineFrames": 917
+          },
+          "attack": {
+            "gameFrames": 137,
+            "spineFrames": 137
+          },
+          "hit": {
+            "gameFrames": 95,
+            "spineFrames": 95
+          }
+        },
+        "markers": [
+          {
+            "name": "windup",
+            "kind": "event",
+            "animation": "attack",
+            "time": 0
+          },
+          {
+            "name": "impact",
+            "kind": "event",
+            "animation": "attack",
+            "time": 0.18000000715255737
+          }
+        ],
+        "geometry": {
+          "commands": 1,
+          "vertices": 44,
+          "indices": 66
+        },
+        "board": {
+          "heroHp": 915,
+          "enemyHp": 429,
+          "playerImpactSeconds": 0.18,
+          "bossImpactSeconds": 0.3
+        },
+        "frames": {
+          "samples": 1148,
+          "p95Ms": 4.3,
+          "maxMs": 75
+        }
+      }
+    }
+  },
+  "fold7": {
+    "platform": "Galaxy Z Fold7, Android 17",
+    "browser": "Chrome 158",
+    "viewportCss": [
+      411,
+      813
+    ],
+    "devicePixelRatio": 2.625,
+    "controls": "CDP touch input on physical device",
+    "runs": {
+      "ready": {
+        "state": "ready",
+        "backend": "webgl2",
+        "clips": {
+          "idle": {
+            "gameFrames": 550,
+            "spineFrames": 550
+          },
+          "attack": {
+            "gameFrames": 34,
+            "spineFrames": 34
+          },
+          "hit": {
+            "gameFrames": 24,
+            "spineFrames": 24
+          }
+        },
+        "markers": [
+          {
+            "name": "windup",
+            "kind": "event",
+            "animation": "attack",
+            "time": 0
+          },
+          {
+            "name": "impact",
+            "kind": "event",
+            "animation": "attack",
+            "time": 0.18000000715255737
+          }
+        ],
+        "geometry": {
+          "commands": 1,
+          "vertices": 44,
+          "indices": 66
+        },
+        "board": {
+          "heroHp": 915,
+          "enemyHp": 429,
+          "playerImpactSeconds": 0.18,
+          "bossImpactSeconds": 0.3
+        },
+        "frames": {
+          "samples": 607,
+          "p95Ms": 16.7,
+          "maxMs": 17.8
+        }
+      },
+      "fallback": {
+        "state": "fallback",
+        "backend": "webgl2",
+        "clips": {
+          "idle": {
+            "gameFrames": 586,
+            "spineFrames": 0
+          },
+          "attack": {
+            "gameFrames": 34,
+            "spineFrames": 0
+          },
+          "hit": {
+            "gameFrames": 24,
+            "spineFrames": 0
+          }
+        },
+        "markers": [],
+        "geometry": null,
+        "board": {
+          "heroHp": 915,
+          "enemyHp": 429,
+          "playerImpactSeconds": 0.18,
+          "bossImpactSeconds": 0.3
+        },
+        "frames": {
+          "samples": 643,
+          "p95Ms": 16.7,
+          "maxMs": 18
+        },
+        "refusal": "WEB_RESOURCE_LENGTH_MISMATCH"
+      }
+    },
+    "deviceRestored": true
+  }
+}

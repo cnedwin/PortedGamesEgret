@@ -1,0 +1,5 @@
+# The Spine manifest binds these files to their exact SHA-256 byte identities.
+/assets/portraits/fire/rig.json text eol=lf
+/src/portrait/motion-clips.mjs text eol=lf
+/assets/spine-43/*.json text eol=lf
+/assets/spine-43/*.atlas text eol=lf
