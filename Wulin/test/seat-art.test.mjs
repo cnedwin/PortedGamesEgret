@@ -124,3 +124,20 @@ test('turning back restores every plant with its original position and tint', ()
   assert.deepEqual(group.instanceMatrices, matrices);
   assert.deepEqual(group.instanceColors, colors);
 });
+
+test('the shadow pass keeps off-camera casters while ordinary grass is culled',()=>{
+  const root=new Object3D();
+  const make=cast=>{
+    const group=root.addChild(new InstancedMesh3D(BOX,FOLIAGE,2,4));
+    group.castShadow=cast;
+    group.setTransformAt(0,[0,0,-6]);
+    group.setTransformAt(1,[30,0,-6]);
+    return group;
+  };
+  const trees=make(true),grass=make(false);
+  const eye=createPerspectiveCamera3D({fov:40,aspect:1,near:.05,far:90});
+  eye.updateViewMatrices();
+  plantVisibility(root,true)(eye.frustum);
+  assert.equal(trees.count,2);
+  assert.equal(grass.count,1);
+});

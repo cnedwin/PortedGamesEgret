@@ -421,12 +421,12 @@ export const GAMES = [
     id: 'wulin', folder: 'Wulin', kind: '3d',
     scenes: [
       { zh: "雨夜山门 · 开创新局", en: "The moonlit gate · Start a campaign" },
-      { zh: "武当山 · 夕照太极殿", en: "Mount Wudang · The Taiji hall at sunset" },
+      { zh: "峨嵋 · 双瀑映金顶", en: "Mount Emei · Twin falls at the Golden Summit" },
       { zh: "恒山 · 江湖行帖第一驿", en: "Mount Heng · The first courier stop" },
     ],
     zh: "武林天下", en: "Wulin",
     genre: { zh: "武侠门派经营", en: "Wuxia sect management" },
-    summary: { zh: "执掌十二派之一，建山门、育弟子。登武当太极台，访峨嵋金顶钟楼，看昆仑雪岭与唐门机关。每季走三驿，行义或经商由你决定。", en: "Build a home for one of twelve sects, from the Taiji court of Wudang to the snow peaks of Kunlun. Train disciples and choose whom to help or trade with on three seasonal stops." },
+    summary: { zh: "执掌十二派之一。看弟子晨练、扫庭、入坊当值，选两人参加每季会课。收到来帖，送物资解邻派之急，或循地图走入秘境。", en: "Lead one of twelve sects. Watch students train and work, then pair two for a seasonal trial. Send aid to a visiting school or follow its map to a hidden retreat." },
     features: [
       {
         title: { zh: "大地图实例化", en: "Instanced realm map" },
@@ -444,9 +444,9 @@ export const GAMES = [
         source: 'src/view/figure.mjs',
       },
       {
-        title: { zh: "山门晨昏光影", en: "From dawn to lantern light" },
-        description: { zh: "看各派正殿、人物与地标，预览晨曦、夕照与夜灯。手机低档按日照方向投射屋檐、树木与人影。", en: "Frame each sect’s hall, residents and landmark at dawn, sunset or night. On low settings, eaves, trees and people cast moving shadows on the courtyard floor." },
-        source: 'src/view/seat-light.mjs',
+        title: { zh: "山门四时与天气", en: "Courtyard weather and light" },
+        description: { zh: "在正殿、人物和后院镜头里切换晨昏与天气。雾气、雨丝、落雪和地面涟漪共用场景的深度遮挡。", en: "Frame the hall, a resident or a landmark. Mist, rain, snow and ripples share the scene’s depth test as the light changes." },
+        source: 'src/view/court-sky.mjs',
       },
       {
         title: { zh: "原生经营界面与三维同钟", en: "Native management UI and shared 3D clock" },

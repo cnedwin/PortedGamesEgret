@@ -35,7 +35,9 @@ export async function createStage(canvas, { onError = () => {}, onPresented = ()
     engine = game?.engine ?? await createEngine({ host: backend.createWorld3DHost(canvas) });
     renderer = webgpu
       ? await backend.createWebGPURenderer3D({ canvas, antialias: quality !== 'low', toneMapping: 'aces', onDeviceLost: (message) => onError(message || 'device lost') })
-      : backend.createWebGL2Renderer3D({ canvas, antialias: quality !== 'low', toneMapping: 'aces', onContextLost: () => lost(), onContextRestored: () => restored() });
+      // HDR scene geometry is drawn to the post chain with FXAA. A
+      // multisampled default buffer only resolves the full-screen copy.
+      : backend.createWebGL2Renderer3D({ canvas, antialias: false, toneMapping: 'aces', onContextLost: () => lost(), onContextRestored: () => restored() });
   } catch (cause) {
     onError(cause);
     return null;
@@ -117,11 +119,13 @@ export async function createStage(canvas, { onError = () => {}, onPresented = ()
     /** The camera rig the scenes share; each sets its own view of things when shown. */
     orbit: createOrbit(canvas, { game, pointerSurface }),
     show(next, { prepareGeometry = false } = {}) {
+      next ??= blank;
       if (current === next && !resumePreparation) return stage.ready;
       if (current !== next) {
         preparation.cancel();
         current.leave?.();
-        current = next ?? blank;
+        stage.orbit.releaseCamera();
+        current = next;
         presented = false;
         if (game) stage.orbit.setInputEnabled(false);
         view.scene = current.scene;
@@ -133,6 +137,14 @@ export async function createStage(canvas, { onError = () => {}, onPresented = ()
       }
       resumePreparation = false;
       const ticket = ++generation;
+      if (current === blank) {
+        // Returning to the title releases the old camera, scene and
+        // marker layer even if shader preparation has yet to finish.
+        warming = false;
+        view.paused = asleep || !!renderer.isContextLost;
+        stage.ready = Promise.resolve();
+        return stage.ready;
+      }
       if (renderer.isContextLost) {
         resumePreparation = true;
         warming = false;
@@ -177,6 +189,9 @@ export async function createStage(canvas, { onError = () => {}, onPresented = ()
     },
   };
   const viewOptions = {
+    // Smoke, petals, weather and arena effects are all updated by their
+    // owning scenes. No ParticleEmitter3D needs a second full traversal.
+    updateParticles:false,
     renderer,
     scene: blank.scene,
     camera: blank.camera,
@@ -297,6 +312,7 @@ export function lightScene(scene, mood = 'day', quality = 'high', { sun: sunScal
   let at = [0, 0, 0],
     from = [0.4, 0.8, 0.45],
     painted = -99;
+  let paintedCloud=0;
   const light = {
     sun,
     hour: mood === 'dusk' ? 17.6 : 9.5,
@@ -329,6 +345,16 @@ export function lightScene(scene, mood = 'day', quality = 'high', { sun: sunScal
           now.rim=blend(now.rim,tint,.48*daylight);
           now.sky=blend(now.sky,tint,.21*daylight);
         }
+        const cloud=light.cloud??0;
+        if(cloud){
+          const grey=now.night?[32,45,72]:[148,174,193];
+          now.top=blend(now.top,grey,.68*cloud);
+          now.rim=blend(now.rim,grey,.55*cloud);
+          now.haze=blend(now.haze,grey,.57*cloud);
+          now.light=blend(now.light,[187,213,234],.65*cloud);
+          now.sun*=1-.51*cloud;
+        }
+        disc.visible=cloud<.85;
         now.fill*=1.08;
         now.sun*=.94+.25*soft;
       }
@@ -347,7 +373,8 @@ export function lightScene(scene, mood = 'day', quality = 'high', { sun: sunScal
       hemisphere.intensity = now.fill * fillScale;
       scene.fog = { ...scene.fog, color: now.haze.map((v) => linear(v / 255)) };
       // The sky is repainted only when the hour has moved enough to show.
-      if (Math.abs(light.hour - painted) > 0.12) {
+      if (Math.abs(light.hour - painted) > 0.12 || paintedCloud!==(light.cloud??0)) {
+        paintedCloud=light.cloud??0;
         painted = light.hour;
         const old = scene.background;
         const sky = skyOf(now.top, now.rim, now.below);

@@ -19,6 +19,7 @@ import { resolveBattle } from './battle.mjs';
 import { TRAITS, autoWheel, equipFor, gainXp, growTo, hpMax, learnableArts, makeLeader, practise, prowess, rollPerson, trainingRate } from './persons.mjs';
 import { BOOK_PRICE, addManual, heldArts, lackingArts, lootManuals } from './library.mjs';
 import { clamp, createRng } from './rng.mjs';
+import { seasonalNews } from './rites.mjs';
 import { visitPost } from './journey.mjs';
 import { availablePlots } from './seat-layout.mjs';
 
@@ -1030,6 +1031,8 @@ export function advanceDay(state) {
   if (state.day % DAYS_PER_XUN === 0) endOfXun(state, rng);
   if (state.day % DAYS_PER_YEAR === 0) endOfYear(state, rng);
   dayOfTourney(state);
+  const news=seasonalNews(state);
+  if(news)note(state,'pact',news);
   const alive = SECTS.filter((sect) => state.sects[sect.id].alive);
   if (!state.outcome && alive.length === 1) state.outcome = { result: alive[0].id === state.playerSect ? 'won-conquest' : 'lost', day: state.day, by: alive[0].id };
   state.rng = rng.state;

@@ -9,7 +9,12 @@ import { RUNTIME_TERMS } from './locale-runtime.mjs';
 
 const EXTRA = parsePairs(`
 武林天下|Wulin
+同门会课，结为知己|Became friends at a school trial
+同门会课，相约再比|Became rivals at a school trial
 江湖行帖|Wayfarer
+与同门入秘境，合拓残卷|Made a rubbing of the scroll with a fellow student
+相约守望一季|Formed a seasonal pact
+争夺山中物产|Contested the mountain resources
 三驿已达|Three posts reached
 大昭|Great Zhao
 承和元年|First Chenghe year

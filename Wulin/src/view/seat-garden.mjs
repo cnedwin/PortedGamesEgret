@@ -1,9 +1,11 @@
 // Seat-only landscape. The ink wash, smoke and water all fade at their edges
 // through vertex alpha, without allocating render targets or loading textures.
-import { InstancedMesh3D, Mesh3D, createGeometry3D, createUnlitMaterial3D, createStandardMaterial3D, quatFromEuler } from '@egret/engine/world3d';
+import { InstancedMesh3D, createGeometry3D, createUnlitMaterial3D, quatFromEuler } from '@egret/engine/world3d';
 import { BOX, FOLIAGE, mix, rgb, scatter, shade } from './shapes.mjs';
+import { outerClearance } from './court-relief.mjs';
 import { SEAT_PLOTS } from '../core/seat-layout.mjs';
 import { floraGeometry } from './flora.mjs';
+import { weatherPaving } from './seat-patina.mjs';
 
 const tau = 2 * Math.PI, identity = [0,0,0,1];
 function rings(bands, sides, stretch = 1) {
@@ -49,7 +51,7 @@ export function shadows(node, spots) {
 
 // A ribbon carried by a changing wind. Its two long edges and both ends
 // disappear into the air. Every source shares the same stream of vertices.
-export function smokePlumes(node) {
+function smokeRibbon() {
   const positions = [], colors = [], indices = [];
   for (let j=0;j<=16;j++) {
     const t = j/16;
@@ -63,7 +65,11 @@ export function smokePlumes(node) {
       }
     }
   }
-  const mesh = instances(node,createGeometry3D({positions,colors,indices}),soft(0xf5eee1,.42),16);
+  return createGeometry3D({positions,colors,indices});
+}
+let ribbon;
+export function smokePlumes(node) {
+  const mesh = instances(node,ribbon??=smokeRibbon(),soft(0xf5eee1,.42),16);
   const q = new Float32Array(4);
   return (sources,cameraYaw,time,night) => {
     mesh.count = sources.length*2;
@@ -80,18 +86,52 @@ export function smokePlumes(node) {
 
 // Staggered ashlar, with a darker stone margin and small gaps of mortar.
 // Everything goes into the existing architecture batch.
-export function pave(parts,region) {
+export function stoneCourses(parts,region) {
   const random = scatter(1729);
+  const lumber=region.id==='caobang'||region.id==='gaibang';
+  // Four clipped corners and real shoulders. Only top and sides are visible
+  // above the mortar bed, so each stone uses 12 vertices and 16 triangles.
+  const slabs=Array.from({length:6},(_,i)=>{
+    const positions=[],normals=[],uvs=[],indices=[];
+    const a=.037+.097*random(),b=.033+.065*random();
+    for(const inner of [false,true]){
+      const k=inner ? .479:.5;
+      const points=[[k,k-a],[k,-k],[-k+b,-k],[-k,-k+b],[-k,k],[k-a,k]];
+      for(let j=0;j<6;j++){
+        const [u,v]=points[j];
+        const x=i&1?v:u,z=i&1?-u:v;
+        positions.push(x,inner ? .5:-.5,z);
+        // Scaled when the component is merged. In object space the steep
+        // shoulder normals counterbalance a slab only a few cm thick.
+        normals.push(inner?0:x,inner?1:.026,inner?0:z);
+        uvs.push(.5+x,.5+z);
+      }
+    }
+    for(let j=0;j<6;j++){
+      const k=(j+1)%6;
+      indices.push(j,k,j+6,k,k+6,j+6);
+      if(j>0&&j<5)indices.push(6,6+j,7+j);
+    }
+    return createGeometry3D({positions,normals,uvs,indices});
+  });
   function paving(x,z,w,d,columns,rows,tone,y) {
     const width=w/columns, depth=d/rows;
     parts.push([BOX,[x,y*.5-.012,z],[w+.19,y,d+.19],shade(tone,.63)]);
     for (let j=0; j<rows;j++) {
-      const shift = j%2 ? .5 : 0;
+      const timber=lumber&&x===0;
+      const shift = j%2 && !timber ? .5 : 0;
+      let left=0;
       for(let i=0;i<columns+shift;i++) {
-        const left = Math.max(0,i-shift), right=Math.min(columns,i+1-shift);
-        const color = mix(tone,0xbda57f, random()*.16);
-        parts.push([BOX,[x-w/2+(left+right)*width/2,y-.014,z-d/2+(j+.5)*depth],
-          [(right-left)*width-.037,.028,depth-.033],shade(color,.90+.17*random())]);
+        const wobble=timber ? 0 : (random()-.5)*.175;
+        const right=i+1>=columns+shift ? columns : i+1-shift+wobble;
+        const weathered=region.id==='kunlun'?0xe3f4ff:region.id==='mingjiao'?0x984627:0x737951;
+        const color=mix(tone,random()<.51 ? weathered : 0xbda57f,random()*.224);
+        const face=shade(color,.88+.211*random());
+        const slab=timber?BOX:slabs[Math.floor(random()*slabs.length)];
+        const tint=timber ? face : {foot:mix(shade(face,.59),weathered,.12),top:face};
+        parts.push([slab,[x-w/2+(left+right)*width/2,y-.015,z-d/2+(j+.5)*depth],
+          [(right-left)*width-.021,.03,depth-.022],tint]);
+        left=right;
       }
     }
   }
@@ -111,15 +151,24 @@ export function pave(parts,region) {
   }
 }
 
+export function pave(parts,region) {
+  const start=parts.length;
+  stoneCourses(parts,region);
+  weatherPaving(parts,region,start);
+}
+
+import { poolSurface } from './seat-reflection.mjs';
+import { mountainAir } from './seat-air.mjs';
 import { addRange } from './ridge-landscapes.mjs';
-import { forest, ridgeLeaves } from './grove.mjs';
+import { forest, ridgeLeaves,canopyBreeze } from './grove.mjs';
 
 export function mountainForest(node, height, low, sectId) {
-  const random=scatter(453), groups=[[],[]];
-  const [,,evergreen,deciduous,pineShare,scaleTree]=addRange(node,sectId,low,groups);
+  const random=scatter(453), groups=[[],[]],motion=[];
+  const [,,evergreen,deciduous,pineShare,scaleTree]=addRange(node,sectId,low,groups,motion);
   // Seed small families across each ridge. Clearings under the saddle keep
   // the hillside visible and the front road clear at every angle.
   const groveCount=low?54:82;
+  const clearance=outerClearance(sectId);
   for(let i=0;i<groveCount;i++){
     const a=2.4*i+random()*.14;
     const side=Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));
@@ -132,6 +181,7 @@ export function mountainForest(node, height, low, sectId) {
       const angle=j*2.4+a+random()*.48;
       const x=cx+Math.cos(angle)*Math.sqrt(j)*4.1, z=cz+Math.sin(angle)*Math.sqrt(j)*4.1;
       if(Math.max(Math.abs(x),Math.abs(z))<41 || (z>35 && (Math.abs(x)<8 || z<56)))continue;
+      if(clearance(x,z)<6.5)continue;
       // Leave a gap along the river and the waterfall escarpments.
       if(z<-42 && sectId==='caobang' && Math.abs(x)<56)continue;
       if(z<-43 && sectId==='emei' && (Math.abs(x+30)<5 || Math.abs(x-10)<3))continue;
@@ -154,6 +204,12 @@ export function mountainForest(node, height, low, sectId) {
       trees.setColorAt(i,...color);
     });
   });
+  const air=mountainAir(node,sectId,low);
+  if(air)motion.push(air);
+  motion.push(canopyBreeze(node,low));
+  return (time,hour=12)=>{
+    for(const update of motion)update(time,hour);
+  };
 }
 
 // Lots can be reassigned after a save, an upgrade or construction. Only the
@@ -194,47 +250,34 @@ export function gardenLots(node, layout, season, region) {
     spots.forEach(([x,z,h,turn],i)=>bed.setTransformAt(i,[x,-.07,z],quatFromEuler(q,0,turn,0),h));
   }
   for(const {building:{kind},at} of layout.placements) {
-    if (kind==='hall') shadeSpots.push([at.x,at.z,10.5,7.5,.64,1]);
+    if (kind==='hall') {
+      shadeSpots.push([at.x,at.z,10.5,7.5,.64,1],
+        [at.x,at.z+7.66,6.29,.85,.105,.89]);
+      for (const side of [-1,1]) shadeSpots.push([side*7.56,at.z+6.64,4.76,1.35,.102,.89]);
+    }
     else if(kind==='gate') shadeSpots.push([at.x,at.z,7.1,2.8,.11,.92]);
     else if(kind==='board') shadeSpots.push([at.x,at.z,1.4,2.1]);
-    else shadeSpots.push([at.x,at.z,6.1,5.8,.029,1]);
+    else {
+      shadeSpots.push([at.x,at.z,6.1,5.8,.029,1]);
+      if (!['yard','range','garden','quarry','lumber','goldPit','ironPit'].includes(kind)) {
+        shadeSpots.push([at.x,at.z+3.17,5.34,1.63,.036,.88]);
+      }
+    }
   }
   shadows(node,shadeSpots);
 }
 
-export function pondWater(node,pond) {
+export function pondWater(node,pond,id) {
   const {x,z,rx,rz}=pond;
-  const positions=[], indices=[], normals=[], colors=[];
-  const sides=56;
-  for (const [r,tone] of [[0,0x15454b],[.48,0x175960],[.76,0x367b76],[.90,0x588b74],[1,0x233f39]]) {
-    const base=positions.length/3;
-    for (let i=0;i<sides;i++) {
-      const a=tau*i/sides;
-      const radius=r*(1+.034*Math.sin(a*6)+.048*Math.sin(a*3));
-      const dx=Math.cos(a)*rx*radius, dz=Math.sin(a)*rz*radius;
-      positions.push(x+dx,.068,z+dz);
-      normals.push(.032*Math.cos(dx*.8),1,.032*Math.sin(dz*1.7));
-      const bridge=Math.exp(-((dx-3.4)**2)*.72);
-      colors.push(...rgb(shade(tone,1-.46*bridge+.07*Math.sin(dx+dz))));
-      if(base) {
-        const p=base+i,q=base+(i+1)%sides;
-        indices.push(p-sides,q,p,p-sides,q-sides,q);
-      }
-    }
-  }
-  const pool=new Mesh3D(createGeometry3D({positions,indices,normals,colors}),createStandardMaterial3D({
-    color:0xffffff, vertexColors:true, roughness:.32,metallic:0,opacity:.88,alphaMode:'blend',
-  }));
-  pool.castShadow = false;
-  pool.receiveShadow = true;
-  node.addChild(pool);
+  const surface=poolSurface(node,pond,id);
   const ripples=instances(node,ripple,glint,9);
-  return time=>{
+  return (time,hour=12,orbit)=>{
+    surface(time,hour,orbit);
     for(let i=0;i<9;i++) {
       const a=i*2.43,t=(i*.376 + time*.29)%1;
-      const r=.08+.76*t;
-      ripples.setTransformAt(i,[x+rx*.63*Math.cos(a),.086,z+rz*.6*Math.sin(a)],identity,[r,1,r]);
-      ripples.setColorAt(i,1,1,1,Math.sin(Math.PI*t));
+      const r=.052+.76*t;
+      ripples.setTransformAt(i,[x+rx*.63*Math.cos(a),.086,z+rz*.6*Math.sin(a)],identity,[r*(.88+.13*Math.sin(a+time)),1,r]);
+      ripples.setColorAt(i,1,1,1,.61*Math.sin(Math.PI*t));
     }
   };
 }

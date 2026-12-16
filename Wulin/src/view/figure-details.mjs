@@ -1,8 +1,10 @@
+import { coiffure } from './figure-coiffure.mjs';
+import { brocade } from './figure-silk.mjs';
 import { sculptHead } from './figure-portrait.mjs';
 import { createGeometry3D, createSphereGeometry3D } from '@egret/engine/world3d';
 import { BALL, BOX, ROD, beam, grad, mix, shade } from './shapes.mjs';
 
-const BEAD = createSphereGeometry3D({ radius:1,widthSegments:7,heightSegments:4 });
+const BEAD = createSphereGeometry3D({ radius:1,widthSegments:6,heightSegments:3 });
 const ROSARY = createSphereGeometry3D({radius:1,widthSegments:6,heightSegments:3});
 const BRASS = 0xb99a60;
 const STEEL = 0xadbfc5;
@@ -21,6 +23,7 @@ const LOZENGE = createGeometry3D({
 export function dressDetails(cloth, rig, style) {
   const { body, chest, armL, armR, legL, legR, clothFront, clothBack } = rig;
   const { w, cut, rank, outer, inner, trim, belt, ink } = style;
+  const silk=brocade(style.school);
   const sash = [
     [ROD, [0, .031, .002], [.169 * w, .073, .131 * w], grad(belt, .76, 1.18)],
     [ROD, [0, .009, .002], [.172 * w, .014, .133 * w], shade(belt, .67)],
@@ -77,7 +80,7 @@ export function dressDetails(cloth, rig, style) {
     }
     for (let row = 0; row < 3; row++) {
       for (let col = -2; col <= 2; col++) {
-        torso.push([BOX, [col * .058 * w, .17 + row * .064, (.149 - Math.abs(col) * .007) * w], [.055 * w, .061, .018], shade(outer, .78 + row * .17), [0, col * .14, 0]]);
+        torso.push([BOX, [col * .058 * w, .17 + row * .064, (.164 - Math.abs(col) * .007) * w], [.055 * w, .061, .018], shade(outer, .78 + row * .17), [0, col * .14, 0]]);
       }
     }
   }
@@ -112,7 +115,7 @@ export function dressDetails(cloth, rig, style) {
   if (hasMantle) {
     const cape = cut === 'mantle' ? mix(outer, inner, .21) : cut === 'lamellar' ? shade(outer, .75) : outer;
     for (const sign of [-1, 1]) {
-      torso.push([LOZENGE, [sign * .141 * w, .36, -.025], [.214 * w, .176, .248], grad(cape, .68, 1.17), [.15, .08 * sign, .52 * sign]], [BEAD, [sign * .117 * w, .351, .124 * w], [.021, .023, .011], trim]);
+      torso.push([LOZENGE, [sign * .144 * w, .36, -.025], [.214 * w, .176, .248], grad(cape, .68, 1.17), [.15, .08 * sign, .52 * sign]], [BEAD, [sign * .117 * w, .351, .124 * w], [.021, .023, .011], trim]);
       const columns = sign < 0 ? [0, .12, .45, .76, .93, 1] : [1, .93, .76, .45, .12, 0];
       const skirtLine = cut === 'mantle' ? -.064 : cut === 'flame' ? .12 : cut === 'petals' ? -.08 : .035;
       const hem = rank >= 4 ? style.hem + skirtLine : .71;
@@ -128,8 +131,40 @@ export function dressDetails(cloth, rig, style) {
         const x = sign * width * w * t;
         const color = row === 1 || t === .93 ? mix(trim, cape, .45) : shade(cape, t === .45 ? 1.15 : .80 + .21 * t);
         const trailingEdge = row < 2 ? wave * 1.75 + (cut === 'mantle' || cut === 'flame' ? sign * .044 + t * .115 : .044 * t) : 0;
-        return [[x, y + trailingEdge, depth + t * t * .057 + wave], color, shares, shade(mix(cape, inner, .48), .66)];
+        return [[x, y + trailingEdge, depth + t * t * .057 + wave], color, shares, shade(mix(cape, inner, .48), .66),silk(t,[0,.08,.47,.88,1][row])];
       })), [-1, 1]);
+    }
+  }
+  // Shoulder pieces follow the clavicle and blend into a short turned
+  // collar. Their outline remains distinct even from the command camera.
+  if(rank>=3||cut==='petals'||cut==='hidden'){
+    const profiles={
+      priest:[.269,.145,0x344358],petals:[.252,.187,0xb4d3be],
+      mantle:[.296,.212,0x415774],flame:[.29,.162,0x542b27],
+      lamellar:[.278,.188,0xe7dbbf],hidden:[.289,.192,0x312946],
+      lotus:[.233,.134,0x8d3541],kasaya:[.248,.097,0xad5d2b],
+      river:[.259,.163,0x395362],herbal:[.244,.125,0x869156],
+      patchwork:[.24,.122,0x886747]
+    };
+    const [span,drop,hue]=profiles[cut];
+    const accent=style.school==='quanzhen'?0x635d85:hue;
+    for(const s of [-1,1]){
+      if(s<0 && (cut==='kasaya'||cut==='lotus'||cut==='patchwork'))continue;
+      const arm=s>0?armL:armR;
+      const xs=s<0?[1,.93,.76,.56,.4,.19,.05,0]:[0,.05,.19,.4,.56,.76,.93,1];
+      const layers=[[1,.006,.146],[.953,.001,.139],[.847,.008,.133],[.44,.018,.087],
+        [.049,.018,.019],[0,.016,.005],[.42,.016,-.096],[.84,.005,-.148],[.89,.003,-.151]];
+      cloth.panel(layers.map(([v,lift,depth],j)=>xs.map(t=>{
+        const brim=(cut==='petals'?Math.cos(t*Math.PI*4)*.02:cut==='hidden' ? .062*Math.sin(3*t):0)*v;
+        const x=(.033+.069*(1-v)+t*(span-.022-.05*(1-v)))*w;
+        const reach=Math.min(1,Math.max(0,(x/w-.152)*8));
+        const ash=shade(accent,.84+.22*Math.sin(t*13+j*.24));
+        const tone=(j===1||j===7||t===.05||t===.93)?trim:j===0?ink:ash;
+        const share=reach?[[chest,1-.64*reach],[arm.shoulder,.64*reach]]:[[chest,1]];
+        const y=1.481-drop*v*(.59+.40*Math.cos(4*t))+lift-.085*t*t+brim;
+        const z=depth*w*(1-.6*t*t)+(depth>0?1:-1)*(.008+.015*Math.sin(Math.PI*t));
+        return [[s*x,y,z],tone,share,shade(accent,.88)];
+      })));
     }
   }
   // Two trailing ends of the belt move on the front cloth joint.
@@ -138,9 +173,9 @@ export function dressDetails(cloth, rig, style) {
     const width = rank >= 3 ? .037 : .024;
     const mid = sign * .035;
     cloth.panel([
-      [.565 + sign * .047, mid + sign * .04, .179 * w, [[body, .15], [clothFront, .85]]],
-      [.727, mid + sign * .035, .179 * w, [[body, .24], [clothFront, .76]]],
-      [.852, mid * 1.6, .163 * w, [[body, .62], [clothFront, .38]]],
+      [.565 + sign * .047, mid + sign * .04, .230 * w, [[body, .15], [clothFront, .85]]],
+      [.727, mid + sign * .035, .211 * w, [[body, .24], [clothFront, .76]]],
+      [.852, mid * 1.6, .179 * w, [[body, .62], [clothFront, .38]]],
       [.956, .024 + mid * .17, .139 * w, [[body, 1]]],
     ].map(([y, center, z, shares], index) => [
       [[center - width * .55, y, z], shade(ribbon, .68), shares],
@@ -164,63 +199,22 @@ export function dressDetails(cloth, rig, style) {
 }
 
 export function headDetails(cloth, head, style, quality) {
-  const { hair, skin, trim, outer, inner, shaved, female, rank, cut, beard, hairStyle } = style;
+  const { hair, skin, female, beard } = style;
   const low = quality === 'low', share = [[head, 1]], face = [];
   sculptHead(cloth, head, style, low);
   // Curved ridges, warm inside and cooler around the cartilage.
   for (const sign of [-1,1]) {
-    const root = (female ? .071 : .077) * sign;
+    const root = (female ? .074 : .078) * sign;
     cloth.tube([
-      [root,1.587,.009,.006,.006, shade(skin,.85),share],
-      [root+sign*.006,1.600,.003,.010,.012,mix(skin,0xbf7055,.42),share],
-      [root+sign*.008,1.620,-.003,.013,.017,shade(skin,.96),share],
-      [root+sign*.006,1.630,-.004,.009,.011,skin,share],
+      [root,1.588,.009,.005,.006, shade(skin,.85),share],
+      [root+sign*.006,1.601,.006,.009,.013,mix(skin,0xbf7055,.42),share],
+      [root+sign*.008,1.622,.003,.012,.017,shade(skin,.96),share],
+      [root+sign*.006,1.632,.002,.008,.011,skin,share],
     ],6);
+    cloth.panel([[.001,1.593,.012],[.012,1.607,.016],[.014,1.621,.014],[.008,1.627,.012]].map(([x,y,z])=>[-1,1].map(t=>[
+      [root+sign*x+.003*t,y,z+.0035*t*sign],t*sign>0?skin:mix(skin,0x983f35,.54),share])),[1]);
   }
-  if (!shaved) {
-    const swept = female || hairStyle === 'loose';
-    const half = low ? 8 : 12;
-    const crown = [];
-    for (let j=0;j<=6;j++) {
-      const row = [];
-      for(let k=-half;k<=half;k++) {
-        const a = Math.PI*k/half, side = Math.sin(a), front = Math.cos(a);
-        // V-shaped temples sweep to a nape behind the ears.
-        const edge = .086 + .066*front + .008*Math.sin(Math.abs(a)*3) - .008*Math.max(0,1-Math.abs(a)*3);
-        const radius = [.43,1,1.06,1.11,1.07,.83,.005][j];
-        const z = -.014 + front * .103 * radius;
-        const y = 1.52 + edge + (.245-edge)*[.16,0,.09,.35,.68,.89,1][j];
-        row.push([[side*.088*radius,y,z],shade(hair,(.76+.095*j)*(k%2 ? 1.09 : .94)),share]);
-      }
-      crown.push(row);
-    }
-    cloth.panel(crown,[1]);
-    for (const sign of [-1, 1]) {
-      const locks = [
-        [swept ? .029 : .085,.074,.032,.001,.003],
-        [.106,.078,.036,.008,.012],
-        [.143,.072,.046,.012,.016],
-        [.173,.052,.062,.018,.013],
-        [.190,.021,.063,.012,.009],
-      ];
-      cloth.tube(locks.map(([h,x,z,rx,rz],i)=>[sign*x,h+1.52,z,rx,rz,shade(hair,.87+.07*i),share]),6);
-    }
-    const high = hairStyle === 'crown' ? .274 : .253;
-    face.push([BALL,[.011,high,-.044],[.047,.050,.051],grad(hair,.71,1.21)],
-      [ROD,[.011,.239,-.044],[.050,.029,.054],rank>=3?trim:shade(outer,1.17)]);
-    if (rank >= 4 || female) face.push(beam([-.054, high + .004, -.059], [.075, high + .042, -.062], .006, trim), [BEAD, [.075, high + .041, -.062], .011, cut === 'petals' ? 0xb3949a : trim]);
-    if (hairStyle==='braid'||hairStyle==='loose') {
-      const loose = hairStyle === 'loose';
-      const braid = [
-        [-.205,.088,-.154,.005],[-.163,.102,-.159,.018],[-.113,.111,-.164,.026],
-        [-.018,.095,-.147,.036],[.066,.054,-.121,.039],[.170,.009,-.079,.034]
-      ];
-      cloth.tube(braid.map(([y,x,z,r],i)=>[loose?-x*.42:x,y+1.52,z,r*(loose?2:1),r,
-        shade(hair,.88+.22*(i%2)),share]),low?6:9);
-      if(!loose) face.push([BEAD,[.102,-.163,-.159],.021,trim]);
-    } else if (rank <= 1) face.push([ROD, [0, .183, -.009], [.104, .016, .110], shade(outer, 1.15), [.11, 0, -.05]]);
-    if (cut === 'river' && rank >= 3) face.push([LOZENGE, [.02, .108, -.166], [.078, .225, .035], shade(inner, .85), [.27, .16, .32]]);
-  }
+  coiffure(cloth,head,style,low);
   if (beard !== 'none' && !female) {
     const long = beard === 'long', full = beard === 'full';
     for (const sign of [-1,1]) {
@@ -247,10 +241,10 @@ export function headDetails(cloth, head, style, quality) {
       })),[1]);
     } else {
       const tuft = [
-        [full ? -.023 : -.002,.106,.006,.004],
+        [full ? -.015 : .004,.095,.005,.004],
         [.009,.102,.023,.018],
-        [.023,.081,full ? .060 : .039,.025],[.036,.077,full ? .069 : .043,.021],
-        [.041,.069,full ? .065 : .039,.017],
+        [.023,.081,full ? .042 : .031,.023],[.036,.077,full ? .055 : .035,.021],
+        [.041,.069,full ? .052 : .033,.016],
       ];
       cloth.tube(tuft.map(([y,z,rx,rz])=>[0,1.52+y,z,rx,rz,(a)=>shade(hair,.85+.12*Math.cos(5*a)),share]),low?8:12);
     }

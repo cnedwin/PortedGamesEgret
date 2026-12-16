@@ -1,8 +1,9 @@
 // Beyond the north wall. Three-dimensional spurs have a different profile
 // from the sides, and share one opaque, non-interactive mesh with any bridges,
-// torrents or buildings. Nothing here requires a frame callback or an image.
-import { Mesh3D, createGeometry3D, mergeGeometries3D } from '@egret/engine/world3d';
-import { BOX, ROD, SPIKE, beam, build, mix, rgb, scatter, shade, toon } from './shapes.mjs';
+// torrents or buildings. A separate batched air layer animates over the rock.
+import { Mesh3D, InstancedMesh3D, quatFromEuler, createGeometry3D, mergeGeometries3D, createStandardMaterial3D } from '@egret/engine/world3d';
+import { strata } from './seat-natural.mjs';
+import { BOX, ROD, SPIKE, beam, build, mix, rgb, scatter, shade } from './shapes.mjs';
 
 // Bedrock, weathered top, forest, deciduous foliage, conifer fraction and
 // tree height. Both camera presets draw the same silhouettes at the skyline.
@@ -20,11 +21,12 @@ const ranges = {
   quanzhen:   [0x414454,0x838593,0x294243,0x999269,.76,.84],
   tangmen:    [0x242337,0x514960,0x203539,0x5b4267,.53,.87]
 };
-const stone=toon({side:'double',normalScale:.28,roughness:.97});
+let fleetGeometry;
+const stone=createStandardMaterial3D({vertexColors:true,side:'double',map:strata(),roughness:.98});
 const tau=Math.PI*2;
 const clamp=x=>Math.min(1,Math.max(0,x));
 
-export function addRange(node,id,low,groups) {
+export function addRange(node,id,low,groups,motion=[]) {
   const colours=ranges[id]??ranges.shaolin;
   if(!Object.hasOwn(ranges,id))return colours;
   const [rock,crest,green]=colours;
@@ -34,44 +36,58 @@ export function addRange(node,id,low,groups) {
   function point(x,y,z,tone) {
     const index=positions.length/3;
     positions.push(x,y,z);
-    uvs.push((x+z*.7)*.34,y*.17);
+    uvs.push((x+z*.54)*.105,y*.072+z*.036);
     colors.push(...rgb(tone));
     return index;
   }
 
-  // Correlated folds run from foot to summit. Taper controls the height
-  // of the shoulders: cliffs keep a broad shelf; glaciers split into teeth.
+  // Erosion scars follow the fall line. Nearby crags carry forested
+  // shelves; distant peaks converge to a blue, low-contrast silhouette.
   function spur(x,z,h,w,taper=.3,snow=2,tone=crest) {
-    const distant=z<-68, n=distant?15:25,steps=distant?7:11,phase=tau*rand();
-    const lean=(rand()-.5)*w*(snow<1?1.36:.37);
-    const jagged=snow<1 || id==='huashan' || id==='quanzhen';
-    const canPlant=!distant && snow>1 && id!=='mingjiao';
-    const folds=Array.from({length:n},()=>.68+rand()*.55);
+    const distant=z<-68,n=distant?16:26,steps=distant?6:11,phase=tau*rand();
+    const alpine=snow<1,cliff=taper<=.26;
+    const canPlant=!distant && !alpine && id!=='mingjiao';
+    const lean=(rand()-.5)*w*(alpine?1.24:.59);
+    const ridges=Array.from({length:n},(_,i)=>{
+      const a=i*tau/n+phase;
+      const shoulder=.21*Math.sin(a*3)+.16*Math.sin(a*5+phase);
+      const split=Math.pow(rand(),2);
+      return {a,fold:1+shoulder*.57-split*.23,split,tilt:.05*rand()+.07*Math.cos(a*2)};
+    });
+    const skirt=mix(rock,green,.31);
     for(let j=0;j<=steps;j++){
       const u=j/steps;
-      const breadth=(1-u*(jagged ? .87:.989))**taper;
-      const r=w*breadth*(1+Math.sin(phase+j*1.8)*.08);
+      const breadth=cliff ? (1-.26*u-.33*Math.pow(u,9)) : (1-u*.975)**taper;
+      const shelf=.09*Math.sin(phase+u*4.6)+.04*Math.cos(phase*2+j*1.75);
       const base=positions.length/3;
       for(let i=0;i<n;i++){
-        const a=i*tau/n+phase;
-        const radius=r*folds[i]*(.81+rand()*.37);
-        const t=u+(.48-rand())*.7/steps;
-        const crag=.13+.8*Math.abs(Math.sin(a*2+phase))+.17*Math.cos(j+a*3);
-        const y=t*(h+3)-3-u*(jagged ? .195:.091)*h*crag;
-        const sediment=id==='mingjiao'?(.85+.22*Math.sin(j*2.28)):1;
-        const grain=(.46+.58*rand()+.91*(folds[i]-.88))*sediment;
-        const color=shade(mix(rock,tone,clamp(t*.85+(j===steps ? .33:0))),grain);
-        const cap=clamp((t-snow+(folds[i]-.92)*1.61)*10);
-        const px=x+Math.cos(a)*radius+lean*u+Math.sin(j*.86+phase)*w*.044,pz=z+Math.sin(a)*radius*.73;
-        const face=mix(color,mix(0x406396,0xfffdf5,clamp(grain-.2)),cap);
-        const haze=clamp(.67-y*.061+.143*Math.sin(px*.31));
-        point(px,y,pz,mix(face,id==='tangmen'?0xb5a5be:0xb3ced4,haze));
-        // Plant on actual shelf vertices. Separate random streams keep the
-        // low and high geometry identical when thinning the tree line.
-        if(canPlant && j>=steps-3 && i%4===j%4 && Math.sin(a)>.23 && (!low || j%2===1)){
-          const size=.82+plant()*1.27;
-          groups[0].push({point:[px-Math.cos(a)*.28,y-.15,pz-Math.sin(a)*.37],scale:[size*.68,size,size*.74],
-            color:rgb(shade(green,1.16*plant()+.57)),yaw:a});
+        const {a,fold,split,tilt}=ridges[i],ca=Math.cos(a),sa=Math.sin(a);
+        const bench=.033*Math.sin(phase+j*2.7+ca)+.027*(rand()-.5);
+        const step=.06*Math.sin(i*.51+j*2.4)+.033*Math.sin(i*5.2-j*.78);
+        const radius=w*breadth*(fold+bench+shelf+step+.22*Math.pow(1-u,3));
+        const edge=u*(1-u);
+        const y=u*(h+3)-3+h*(tilt*edge*3-.23*split*u*u+.046*(rand()-.5));
+        const px=x+ca*radius+lean*u,pz=z+sa*radius*.705;
+        // Keep the front lip behind the cascade, even on a wide spur.
+        const lip=id==='emei'&&((px>-33&&px<-27.1)||(px>8.5&&px<11.8));
+        const ridge=.5+.5*Math.sin(a*3+phase*2);
+        const sediment=id==='mingjiao' ? .82+.25*(j%3)*.52 : 1;
+        const sun=clamp(.53-.27*ca+.19*ridge-.55*split);
+        let colour=shade(mix(skirt,tone,clamp(.16+u*.69)),(.63+sun*.78)*sediment);
+        if(alpine){
+          const field=clamp((u-snow+.31*ridge-.43*split+step)*8.1);
+          const ice=mix(0x5280aa,0xfffdf5,clamp(sun*.89+.32*u));
+          colour=mix(colour,ice,field);
+        }else if(canPlant){
+          const moss=clamp((u-.77)*4+ridge*.54-split);
+          colour=mix(colour,shade(green,.79+sun*.77),moss);
+        }
+        const haze=clamp(.55-y*.067+.08*Math.sin(px*.28)+(distant ? .25:0));
+        point(px,y,lip?Math.min(-51.98,pz):pz,mix(colour,id==='tangmen'?0x9684ab:0x92b2c0,haze));
+        if(canPlant && !lip && j>=steps-2 && j%2 && i%3===j%3 && sa>.12 && (!low || j===steps)){
+          const size=.82+plant()*1.21;
+          groups[0].push({point:[px-ca*.16,y-.16,pz-sa*.22],scale:[size*.73,size,size*.83],
+            color:rgb(shade(green,.65+.86*plant())),yaw:a});
         }
         if(j) {
           const p=base+i, q=base+(i+1)%n;
@@ -79,7 +95,7 @@ export function addRange(node,id,low,groups) {
         }
       }
     }
-    const top=point(x+lean,h*1.009,z,snow<1?0xfefefe:tone);
+    const top=point(x+lean,h,z,alpine?0xfefefe:canPlant?green:tone);
     for(let i=0;i<n;i++)indices.push(top-n+i,top,top-n+(i+1)%n);
   }
   function column(x,z,y,wide,high,deep,c,rot=0){
@@ -157,26 +173,61 @@ export function addRange(node,id,low,groups) {
     for(let i=0;i<n;i++)indices.push(top-n+i,top,top-n+(i+1)%n);
   }
 
-  function junk(x,z,r) {
-    const hull=0x4c2e22;
-    column(x,z,.85,8*r,.95*r,2*r,hull);
-    column(x-1.5*r,z,1.67*r,2.9*r,1.1*r,1.61*r,0x966039);
-    for(const side of [-1,1]){
-      const h=(side>0?8.1:6.3)*r, bx=x+side*r*1.97;
-      column(bx,z+r,1.7+h*.5,.18,h+1,.18,hull);
-      parts.push(beam([bx,1.7+h,z+r],[x+side*r*4,1.28,z+r],.062,hull,BOX));
-      for(let j=0;j<8;j++){
-        const t=j/7,y=1.75*r+(h-.93)*t;
-        const u=bx-1.45*r+t*.72*r,v=z+Math.sin(t*3.14)*.88*r;
-        const w=(3.26-.61*t)*r;
-        const a=point(u,y,v,side>0?0xb45024:0xe6bc78);
-        point(u+w,y,v+.14,0xffebae);
-        if(j)triangles(a-2,a-1,a+1,a);
-        column(u+w*.5,v+.18,y,w,.084,.09,hull);
+  // Shoreline depth and crossed wakes break up the river. Give the flat
+  // surface its own along-stream UVs instead of stretching a box texture.
+  function river(){
+    const cols=44,rows=20;
+    const tide=scatter(99);
+    for(let j=0;j<=rows;j++){
+      const depth=j/rows;
+      for(let i=0;i<=cols;i++){
+        const x=(i/cols-.5)*128,z=-45.5-depth*33;
+        const tint=mix(0x468681,0x315367,Math.min(1,depth*1.55));
+        const streak=.85+tide()*.15+.16*Math.sin(.37*x+.78*z);
+        const v=point(x,.31,z,shade(tint,streak));
+        uvs[2*v]=x*.055+z*.013;
+        uvs[2*v+1]=z*.82+.11*Math.sin(1.33*x)+.26*tide();
+        if(i&&j)triangles(v-cols-2,v-cols-1,v,v-1);
       }
     }
   }
 
+  function fleet(){
+    const pieces=[],hull=0x4c2e22;
+    const box=(x,y,z,w,h,d,c,turn=0)=>pieces.push([BOX,[x,y,z],[w,h,d],c,[0,0,turn]]);
+    box(0,.63,0,6.4,.78,1.78,hull);
+    box(-.85,1.31,0,2.8,.72,1.23,0x844732);
+    box(-.85,1.72,0,3.25,.13,1.71,0x30292b);
+    for(const side of [-1,1]){
+      box(side*3.67,.92,0,1.66,.87,1.72,hull,.34*side);
+      box(side*3.67,1.39,0,1.74,.12,1.79,0xb1814e,.34*side);
+      box(0,1.07,side*.91,6.46,.126,.089,0xbf845e);
+      const h=side>0?8.1:6.3,bx=side*1.97;
+      box(bx,1.32+h*.5,0,.137,h+1,.137,hull);
+      pieces.push(beam([bx,1.76+h,0],[side*4,1.28,0],.047,hull,BOX));
+      for(let j=0;j<7;j++){
+        const t=j/6,run=(h-1.08)/6,y=2.11+run*j;
+        const x=bx-.28+t*.36,z=-.17+.47*Math.sin(t*2.5);
+        const w=3.42-.84*t;
+        box(x,y,z,w,run+.044,.12,side>0?0xeacfa0:0xb99b6b);
+        box(x,y-.5*run,z+.097,w+.26,.068,.082,hull);
+      }
+    }
+    const ships=new InstancedMesh3D(fleetGeometry??=build(pieces),stone,4);
+    ships.castShadow=ships.receiveShadow=ships.pickable=false;
+    const fleet=[[-38,-61,.84],[-27,-53,1.12],[9,-58,1.03],[23,-52,.7]];
+    const q=new Float32Array(4),point=[0,0,0];
+    const drift=time=>{
+      for(let i=0;i<fleet.length;i++){
+        const [x,z,r]=fleet[i],t=time*.063+i*.592;
+        point[0]=x+4.76*Math.sin(t);point[1]=.045*Math.sin(t*17);point[2]=z+.92*Math.sin(t*1.4);
+        ships.setTransformAt(i,point,quatFromEuler(q,0,.25*Math.sin(t*1.27),.016*Math.sin(t*14)),r);
+      }
+    };
+    drift(0);
+    motion.push(drift);
+    return ships;
+  }
   // Long, low secondary ridges in the haze. The outer two wrap towards
   // the camera so the silhouette still works when the player turns it.
   const flat=id==='caobang'||id==='gaibang';
@@ -190,6 +241,9 @@ export function addRange(node,id,low,groups) {
       for(const [x,h,w] of [[-47,16,8],[-38,17,6],[-29,12,6.4],[-10,8,6],[12,14,7],[24,20,4],[29,17,6]]){
         spur(x,-61,h,w,.26,2,green);
       }
+      for(const [x,h,w] of [[-25,10,2.2],[-19,6,3.9],[-33,7.4,2.5],[18,13,2.1],[22.4,12.8,1.7],[14.6,8.8,3.2]]){
+        spur(x,-54,h,w,.22,2,green);
+      }
       tower(-29,-61,11.35,1.45,2,0xd7a739);
       tower(12,-61,13.3,1.6);
       span(-38,-29,-58.9,9.8,1.8);
@@ -197,6 +251,10 @@ export function addRange(node,id,low,groups) {
     case 'emei':
       for(const [x,h] of [[-45,19],[-31,14.5],[-17,10],[8,14],[20,17],[35,13]]){
         spur(x,-60,h,12,.16,2,green);
+      }
+      // Lower outcrops break up the continuous rim below the falls.
+      for(const [x,h,w] of [[-39,11,6],[-35.6,7.8,3.8],[-24.5,8.2,3.7],[-18,5.2,3.5],[6,9.2,3.2],[14.9,11,3.6],[20,7.6,3]]){
+        spur(x,-52.5,h,w,.23,2,green);
       }
       falls(-31,-51,13.8,2.9);
       falls(-28.6,-51.4,13.6,.82);
@@ -222,9 +280,8 @@ export function addRange(node,id,low,groups) {
       }
       break;
     case 'caobang':
-      column(0,-62,.26,128,.13,33,0x518c92);
-      for(let i=0;i<104;i++)column(rand()*108-54,-48-rand()*26,.34,rand()*6+.5,.018,.12,0x97c9bf);
-      for(const [x,r] of [[-38,.84],[-27,1.12],[9,1.03],[23,.7]])junk(x,-55+rand()*6,r);
+      river();
+
       break;
     case 'gaibang':
       for(let i=0;i<12;i++){
@@ -257,5 +314,6 @@ export function addRange(node,id,low,groups) {
   const mesh=new Mesh3D(parts.length?mergeGeometries3D([mountains,build(parts)]):mountains,stone);
   mesh.castShadow=mesh.receiveShadow=mesh.pickable=false;
   node.addChild(mesh);
+  if(id==='caobang')node.addChild(fleet());
   return colours;
 }

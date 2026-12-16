@@ -40,6 +40,25 @@ function finish(width,height,albedo,heightMap,repeat) {
   return { map:texture(width,height,albedo,false,repeat), normalMap:texture(width,height,normal,true,repeat) };
 }
 
+// The top face of a flagstone gets a local patch of slate. Broken seams
+// and pale mineral veins survive at medium distances in the albedo as well
+// as in the relief. Dirt accumulates only inside joints and cracked corners.
+function rock(u,v,grain,cloud,courses){
+  const band=Math.sin(31*u-44*v+.67*cloud);
+  const edge=Math.min(u,v,1-u,1-v);
+  const seam=clamp(1.03-30*edge+.48*grain+.11*cloud);
+  const fracture=Math.abs(u+.49*v-.508+.044*cloud+.015*band+.014*grain);
+  const vein=clamp(1-45*fracture)*clamp(1.41-v*2.53);
+  const fault=clamp(1-67*Math.abs(u-.31*v+.147+.024*cloud+.027*grain))*clamp(v*5-2.89);
+  const jointV=frac(3*v),jointU=frac(4*u+Math.floor(v*3)*.5);
+  const grout=courses?clamp(1-14*Math.min(jointV,1-jointV,jointU,1-jointU)+grain*.4):0;
+  const damp=clamp(1-edge*8+.32*grain-.32*cloud);
+  const pit=clamp((grain-.34)*5.8)*clamp(.56-.47*cloud);
+  const tone=.829+.033*cloud+.104*grain+.027*band+.17*vein-.21*fault-.157*pit-.176*seam-.324*grout-.073*damp;
+  const h=.032*cloud+.076*grain+.036*band+.045*vein-.153*fault-.13*pit-.37*grout-.21*seam;
+  return {tone,h,rough:.66+.146*damp+.075*grain+.134*pit+.056*grout};
+}
+
 function prepare(){
   const color = new Uint8ClampedArray(WIDTH*HEIGHT*4), mr=new Uint8Array(color.length);
   const heights = new Float32Array(WIDTH*HEIGHT);
@@ -54,32 +73,37 @@ function prepare(){
     let h=0, tone=1, r=1,g=1,b=1, rough=.88,metal=0;
     if(cell===WOOD){
       // Longitudinal grain and fine checks follow the longest dimension.
-      const line=Math.sin(101*u+1.4*Math.sin(12*v+9*u)+.42*cloud);
-      h=.031*line+.025*fleck;
-      tone=.915+.053*line+.074*fleck+.025*cloud-.11*(1-clamp(edge*21));
-      rough=.48+.07*line+.04*cloud;
+      const knot=Math.sqrt((u-.27)**2+(v-.63)**2*2.7);
+      const bend=1.8*clamp(1-knot*6)+.33*Math.sin(8*v+9*u);
+      const line=Math.sin(92*u+1.4*Math.sin(12*v+9*u)+.46*cloud+bend);
+      const grain=clamp(.87*Math.sin(143*u+7*line+v)+.38+.19*cloud);
+      const check=clamp(1-Math.abs(u-.766-.012*line-.014*cloud)*53)*clamp(1-v*2.07);
+      const edgeWear=1-clamp(edge*26+.21*cloud+.35*fleck);
+      h=.042*line+.058*fleck-.095*grain-.13*check-.07*edgeWear;
+      tone=.933+.083*line+.096*fleck+.046*cloud-.087*grain-.26*check-.156*edgeWear;
+      rough=.44+.084*line+.04*cloud+.083*grain;
+      g=.988+.041*edgeWear;b=.951+.105*edgeWear;
     }else if(cell===STONE||cell===COURSES){
-      const course=Math.floor(v*3);
-      const joint=Math.max(Math.abs(frac(v*3)-.5),Math.abs(frac(u*6+course*.5)-.5));
-      const mortar=cell===COURSES?clamp((joint-.396)*10):0;
-      const bevel=clamp(1-edge*25);
-      tone=.78+.035*cloud+.1*fleck-.34*mortar-.12*bevel;
-      h=.021*cloud+.058*fleck-.39*mortar-.19*bevel;
-      b=1.035;
+      ({tone,h,rough}=rock(u,v,fleck,cloud,cell===COURSES));
+      b=1.041;
     }else if(cell===BRONZE){
       const patina=clamp(-.65*cloud+fleck-.53);
       tone=.99+.07*fleck-.21*patina; r=1-.47*patina; b=1+.23*patina;
       h=.05*fleck-.10*patina;
       rough=.36+.3*patina+.08*fleck; metal=.68-.35*patina;
     }else if(cell===PLASTER){
-      const stain=clamp(1-v*4+.12*cloud);
-      tone=.965+.015*cloud+.04*fleck-.26*stain-.21*v**4;
+      const stain=clamp(1-v*4+.21*cloud+.23*fleck);
+      tone=.972+.032*cloud+.084*fleck-.26*stain-.22*v**4;
       h=.022*fleck+.014*cloud; b=1+.09*stain;
     }else if(cell===PAINT){
       // Gold lozenges and cloud-scroll borders on the lintel.
       const lozenge=Math.abs(u-.5)+Math.abs(v-.5);
-      const line=Math.abs(lozenge-.31)<.038||lozenge<.1||Math.abs(v-.5)>.425||
-        Math.abs(Math.abs(u-.5)-.39)<.025&&Math.abs(v-.5)<.25;
+      const a=Math.abs(u-.5),d=Math.abs(v-.5);
+      const flower=Math.hypot(a-.105,d-.114);
+      const line=Math.abs(lozenge-.39)<.031||lozenge<.084||d>.448||
+        Math.abs(flower-.085)<.025||
+        (a>.214&&Math.abs(d-.072-.073*Math.sin(32*a))<.028)||
+        (a>.329&&d<.36&&Math.abs(a-.413)<.019);
       r=line?.98:.15; g=line?.73:.34; b=line?.38:.35;
       tone=.93+.09*fleck;h=line?.14:0;rough=line?.42:.67;metal=line?.58:0;
     }else if(cell===PAPER){
@@ -125,11 +149,14 @@ export function crafted(parts,light=false) {
   const mesh=model(parts,light?glass:craft,!light);
   const uv=mesh.geometry.getAttribute('uv').data;
   let index=0;
-  for(const [shape,,scale,,,cell=WOOD] of parts){
+  for(const [shape,at,scale,,,cell=WOOD] of parts){
     const source=shape.getAttribute('uv').data;
-    const cross=cell===WOOD && (scale[0]>scale[1]||scale[2]>scale[1]);
+    const broad=cell===STONE||cell===WOOD;
+    const variant=broad?Math.floor(8*frac(17.37*at[0]+9.33*at[2]+.52*at[1])):0;
+    const cross=cell===WOOD ? (scale[0]>scale[1]||scale[2]>scale[1]) : (variant&4)!==0;
     for(let i=0;i<source.length;i+=2){
-      atlasUV(uv,index,cell,source[i+(cross?1:0)],source[i+(cross?0:1)]);
+      const u=source[i+(cross?1:0)],v=source[i+(cross?0:1)];
+      atlasUV(uv,index,cell,variant&1?1-u:u,variant&2?1-v:v);
       index+=2;
     }
   }
@@ -146,10 +173,16 @@ export function glaze(){
     const cap=Math.sqrt(Math.max(0,1-(d/.195)**2));
     const seam=clamp(1-Math.abs(d-.218)*23);
     const lip=clamp(1-v*12), joint=clamp((v-.91)*11);
-    const noise=.025*Math.sin(13*x+79*y)+.04*Math.sin((x+4*y)*tau/n);
-    const value=.79+.18*cap-.22*seam+.13*lip-.19*joint+noise;
-    h[i]=cap*1.07-.1*seam+.36*lip-.15*joint+.08*d+.17*noise;
-    colors[i*4]=value*255;colors[i*4+1]=value*251;colors[i*4+2]=value*245;colors[i*4+3]=255;
+    const variation=Math.sin(77*Math.floor(x/32)+39*Math.floor(y/32));
+    const noise=.042*Math.sin(13*x+79*y)+.027*Math.sin((x+4*y)*tau/n);
+    const gutter=clamp((d-.238)*4);
+    const weather=clamp((noise+.15*variation+.1)*3.9)*gutter;
+    const value=.771+.213*cap-.273*seam+.16*lip-.248*joint+noise+.081*variation+.089*gutter;
+    h[i]=cap*1.13-.153*seam+.39*lip-.26*joint+.19*gutter+.23*noise;
+    colors[i*4]=value*(247-42*weather);
+    colors[i*4+1]=value*(254-9*weather);
+    colors[i*4+2]=value*(255-58*weather);
+    colors[i*4+3]=255;
   }
   tile=createStandardMaterial3D({name:'Seat glazed tile',vertexColors:true,
     roughness:.54,metallic:.035,...finish(n,n,new Uint8Array(colors.buffer),h,true)});

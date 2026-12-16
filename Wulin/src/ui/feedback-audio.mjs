@@ -15,6 +15,8 @@ const CUES = Object.freeze({
   confirm: { priority: 1, gap: .20, notes: [[WOOD, 245, 0, .081, .09], [STRING, 349, .029, .172, .110], [BRONZE, 523, .074, .33, .118]], brush: [1120, 1.1, 0, .041, .055] },
   reject:  { priority: 1, gap: .20, notes: [[WOOD, 231, 0, .093, .112], [WOOD, 155, .074, .159, .106]], brush: [660, 1, .065, .057, .072] },
   notice:  { priority: 1, gap: .26, notes: [[BRONZE, 440, 0, .31, .109], [BRONZE, 659, .083, .41, .086]] },
+  lesson:  { priority: 2, gap: .32, notes: [[WOOD, 196, 0, .10, .10], [STRING, 294, .061, .26, .122], [STRING, 440, .163, .49, .115]], brush: [1750, .67, 0, .083, .08] },
+  mastery: { priority: 3, gap: .50, notes: [[STRING, 294, 0, .36, .118], [STRING, 392, .084, .28, .103], [BRONZE, 494, .167, .43, .097], [BRONZE, 587, .31, .69, .129]] },
   victory: { priority: 2, gap: .52, notes: [[WOOD, 147, 0, .133, .118], [STRING, 294, .029, .24, .107], [STRING, 392, .132, .27, .105], [BRONZE, 587, .232, .56, .135]], brush: [1300, .77, .207, .091, .067] },
   defeat:  { priority: 2, gap: .52, notes: [[STRING, 349, 0, .202, .091], [WOOD, 220, .125, .215, .107], [BRONZE, 147, .229, .49, .111]] },
 });
@@ -81,8 +83,13 @@ export function createFeedbackAudio(storage, clips) {
       for (const source of active) try { source.stop(clips.context.currentTime); } catch {}
       last = { at: -Infinity, priority: -1, gap: 0 };
     },
-    play(cue, { preview = false } = {}) {
-      const sound = Object.hasOwn(CUES, cue) && CUES[cue];
+    play(cue, { preview = false, pattern } = {}) {
+      // The displayed order and the audible order come from the same puzzle.
+      // A silent player can still read the sequence before the first move.
+      const echo=cue==='echo'&&Array.isArray(pattern)&&[1,3].includes(pattern.length)&&pattern.every(k=>k===0||k===1);
+      const sound = echo ? {priority:2,gap:.15,
+        notes:pattern.map((k,i)=>[k?WOOD:BRONZE,k?293.66:587.33,i*.36,k ? .23 : .49,.105])}
+        : Object.hasOwn(CUES, cue) && CUES[cue];
       const context = clips.context;
       if (!on || !volume || !sound || hidden || !clips.ready || !context) return false;
       master ??= clips.createInput('effects', { volume });

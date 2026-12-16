@@ -2,6 +2,8 @@ import { Attribute3D, createGeometry3D } from '@egret/engine/world3d';
 import { build, mix, rgb, shade } from './shapes.mjs';
 import { dressDetails, headDetails, limbDetails, weaponDetails } from './figure-details.mjs';
 
+import { brocade } from './figure-silk.mjs';
+
 const weight = (bone) => [[bone, 1]];
 
 /** Assemble flexible surfaces and rigid accessories into the same skinned draw. */
@@ -18,7 +20,7 @@ function skinWriter() {
     normals.push(...normal);
     colors.push(...rgb(color));
     if (uv) uvs.push(...uv);
-    else uvs.push(.75 + .42 * at[0] + .16 * at[2], .53 + .265 * at[1]);
+    else uvs.push(.75 + .42 * at[0] + .16 * at[2], .518 + .049 * at[1]);
     putWeights(shares);
   };
   // Rings are ordered from the hem upwards. Color can follow the angle round the body.
@@ -92,7 +94,7 @@ function skinWriter() {
     const start = positions.length / 3;
     for (let i = 0; i < p.length; i += 3) {
       positions.push(p[i] + at[12], p[i + 1] + at[13], p[i + 2] + at[14]);
-      uvs.push(.75, .75);
+      uvs.push(.75, .55);
       putWeights([[bone, 1]]);
     }
     for (const value of geometry.getAttribute('normal').data) normals.push(value);
@@ -126,7 +128,9 @@ export function createFigureGeometry(style, rig, weapon, quality) {
   const { body, chest, head, armL, armR, legL, legR, grip, clothFront, clothBack } = rig;
   const { outer, inner, belt, trim, ink, skin, sleeve, hem, w, cut, rank, seed } = style;
   const cloth = skinWriter();
-  const around = quality === 'low' ? 10 : 14;
+  const low=quality==='low';
+  const around = low ? 10 : 14;
+  const silk = brocade(style.school);
   const folds = (color, count = 4) => (a, side, front) => shade(color, .95 + .13 * Math.cos(a * count + seed) + .08 * front);
   const coat = folds(outer);
   const lapels = (spread, offset) => (a, side, front) => {
@@ -145,7 +149,7 @@ export function createFigureGeometry(style, rig, weapon, quality) {
     [0, 1.42, -.005, .202 * w, .121 * w, lapels(.40, .04), weight(chest)],
     [0, 1.474, 0, .100 * w, .086 * w, lapels(.61, .1), weight(chest)],
     [0, 1.505, .001, .057, .055, inner, weight(chest)],
-  ], around);
+  ], around,false);
   // Raised stand collar and crossed lapels. The inner edge follows the
   // breast contour, keeping a visible cloth boundary around the neck.
   const collar = mix(outer, ink, .43);
@@ -159,15 +163,15 @@ export function createFigureGeometry(style, rig, weapon, quality) {
   for (const sign of lapelSides) {
     const near = sign>0;
     const edge = [
-      [near ? 1.03 : 1.283,near ? -.089 : 0,near ? .087 : .131],
+      [near ? .955 : 1.283,near ? -.108 : 0,near ? .090 : .131],
       [near ? 1.186 : 1.334,near ? -.052 : .019,.139],
-      [1.348,.026,.141],[1.423,.06,.113],[1.466,.064,.072],[1.497,.051,.039],
+      [1.348,.026,.141],[1.423,.06,.113],[1.466,.064,.072],[1.487,.047,.056],[1.502,.038,.043],
     ];
     cloth.panel(edge.map(([y,x,z],i)=>[-1,-.72,.32,.77,1].map((t,k)=>{
-      const dye=[ink,trim,inner,shade(inner,.84),collar][k];
-      const point=[(x*sign+.022*t)*w,y-t*sign*.008,z*w+.004*(near ? 2 : 0)+.008*(1-t*t)-t*x*.09*sign];
+      const dye=[ink,mix(trim,ink,.19),near?collar:inner,near?shade(outer,.92):shade(inner,.84),trim][k];
+      const point=[(x*sign+.036*t)*w,y-t*sign*.008,z*w+.004*(near ? 2 : 0)+.002*(1-t*t)-t*x*.26*sign];
       return [point,dye,i===0&&near?[[body,.35],[chest,.65]]:weight(chest)];
-    })));
+    })),[1]);
   }
   // Inner robe: let the skirt part toward the stepping leg rather than rotate as a solid cone.
   const skirt = (amount) => (side, front) => {
@@ -177,10 +181,10 @@ export function createFigureGeometry(style, rig, weapon, quality) {
   };
   const under = cut === 'hidden' || cut === 'flame' ? shade(outer, .60) : mix(inner, outer, .4);
   cloth.tube([
-    [0, hem + .02, 0, .228 * w, .178 * w, shade(under, .68), skirt(.95)],
-    [0, hem + .064, 0, .243 * w, .185 * w, folds(under, 6), skirt(.95)],
-    [0, hem + .19, 0, .216 * w, .175 * w, folds(under, 6), skirt(.91)],
-    [0, .79, 0, .193 * w, .142 * w, folds(under, 6), skirt(.69)],
+    [0, hem + .02, 0, .211 * w, .15 * w, shade(under, .68), skirt(.95)],
+    [0, hem + .064, 0, .216 * w, .155 * w, folds(under, 6), skirt(.95)],
+    [0, hem + .19, 0, .202 * w, .146 * w, folds(under, 6), skirt(.91)],
+    [0, .79, 0, .182 * w, .138 * w, folds(under, 6), skirt(.69)],
     [0, .93, 0, .161 * w, .118 * w, under, weight(body)],
   ], around, false);
 
@@ -200,11 +204,11 @@ export function createFigureGeometry(style, rig, weapon, quality) {
       if (sign * facing < 0) columns.reverse();
       cloth.panel(rows.map(([y, width, depth, followLeg, followCloth], row) => columns.map((t) => {
         const tail = row < 3 ? (.046 * Math.cos(t * 8 + seed) + sign * .016 + (facing < 0 ? -.025 : 0)) * (1 - row * .19) : 0;
-        const x = sign * w * (t * width - .039 * (1 - t));
-        const z = facing * depth * (1 - t * t * .86) + (t === .42 ? .021 * facing : 0);
+        const x = sign * w * (t * width - .021 * (1 - t));
+        const z = facing * (depth * (1 - t * t * .80) + (t===.42 ? .013 : 0) + .004*sign*(1-t))*w;
         const border = row === 1 || t === .08 || t === .91;
-        const color = border ? trim : row === 0 ? shade(outer, .66) : shade(outer, t === .42 ? 1.15 : .91 + .13 * t);
-        return [[x, y + tail, z], color, [[body, 1 - followLeg - followCloth], [leg, followLeg], [drapeBone, followCloth]], inner];
+        const color = border ? mix(trim,outer,.41) : row === 0 ? shade(outer,.62) : shade(outer, t === .42 ? 1.27 : .97 + .16 * t);
+        return [[x, y + tail, z], color, [[body, 1 - followLeg - followCloth], [leg, followLeg], [drapeBone, followCloth]], inner,silk(t,[0,.076,.40,.83,1][row])];
       })), facing > 0 ? [1, -1] : [-1, 1]);
     }
   }
@@ -229,7 +233,7 @@ export function createFigureGeometry(style, rig, weapon, quality) {
       [x, 1.323, -.004, .075, .082, coat, weight(shoulder)],
       [x*.95, 1.404, -.005, .074, .076, coat, [[shoulder, .74], [chest, .26]]],
       [x*.81, 1.454, -.005, .047, .046, shade(outer,1.07), [[shoulder, .43], [chest, .57]]],
-    ], around);
+    ], low?9:11,false);
   }
   for (const { hip, knee } of [legL, legR]) {
     const x = hip.position[0];
@@ -245,15 +249,15 @@ export function createFigureGeometry(style, rig, weapon, quality) {
       [x, .478, 0, .060, .062, mix(trousers,under,.48), [[hip, .58], [knee, .42]]],
       [x, .555, 0, .066, .063, shade(under,.84), [[hip, .95], [knee, .05]]],
       [x, .90, 0, .069, .066, shade(under,.80), weight(hip)],
-    ], around);
+    ], low?8:9,false);
   }
 
   // Bind the collar end to the chest. Nodding or turning the head no
   // longer separates a rigid tube from the robe.
   cloth.tube([
-    [0, 1.455, 0, .069, .063, shade(skin,.67), weight(chest)],
-    [0, 1.503, .002, .050, .048, shade(skin,.75), [[chest,.65],[head,.35]]],
-    [0, 1.549, .002, .045, .053, shade(skin,.78), weight(head)],
+    [0, 1.455, 0, .061, .061, shade(skin,.67), weight(chest)],
+    [0, 1.503, .002, .045, .048, shade(skin,.75), [[chest,.65],[head,.35]]],
+    [0, 1.549, .002, .042, .049, shade(skin,.78), weight(head)],
     [0, 1.59, .008, .053, .061, shade(skin,.75), weight(head)],
   ], 10, false);
   dressDetails(cloth, rig, style);

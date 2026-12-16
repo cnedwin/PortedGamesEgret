@@ -20,17 +20,17 @@ export const VARIANTS = {
   snow: {Gray:0xb8cedb,leaves:0xd6e2e9,Green:0x86a4ab,DarkGreen:0x517184},
   rust: {Gray:0x8d4833,leaves:0xa3673c,Green:0xa95d32,DarkGreen:0x753821},
   whiteBloom: {leaves:0xffecdf,leaves_dark:0xf5b6ae,trunk:0x543a36},
-  willow: {leaves:0x789a5b,leaves_dark:0x496d54},
+  willow: {leaves:0x9eb868,leaves_dark:0x445e40,weeping:true},
   plum: {leaves:0xb04070,leaves_dark:0x612550,trunk:0x291f30},
   copper: {leaves:0xd46425,leaves_dark:0x9a381c,trunk:0x552d23},
-  pine: { leaves: 0x3a6040, leaves_dark: 0x2c4c34 },
+  pine: { leaves: 0x34674d, leaves_dark: 0x1f4338, trunk:0x4e3928 },
   maple: { leaves: 0xc65a2c, leaves_dark: 0xa5412a },
   ginkgo: { leaves: 0xdcae34, leaves_dark: 0xc08a2a },
   blossom: { leaves: 0xf3bccb, leaves_dark: 0xe79db4, trunk: 0x4a3428 },
   moss: { Gray: 0x7f8672 },
   spring: { leaves: 0x93ad57, leaves_dark: 0x56744e },
   summer: { leaves: 0x5d965b, leaves_dark: 0x315d48 },
-  frost: { leaves: 0xd8ded9, leaves_dark: 0x7e9695 },
+  frost: { leaves: 0xf0f9ff, leaves_dark: 0x6795ac, trunk:0x433a3c },
   white: { Red: 0xf6f0e4 },
   pink: { Red: 0xf2a8c0, Purple: 0xf2a8c0, Blue: 0xf7d0d8 },
 };
@@ -38,8 +38,9 @@ export const VARIANTS = {
 /** The raw shapes, by file name: `{ positions, normals, indices, materials: [{ name, start, count }] }`. */
 const shapes = new Map();
 const built = new Map();
-const waiting = [];
-let ready = false;
+// Scenes only sample this counter while active. Never retain callbacks
+// into an old campaign if requests fail, stall or outlive its courtyard.
+export let floraRevision = 0;
 
 /** Reads a binary glTF file into one shape: every mesh of every node, moved to where its node puts it. */
 export function readGlb(buffer) {
@@ -112,24 +113,25 @@ export function addFlora(name, buffer) {
   for (const key of built.keys()) if (key.startsWith(name + '|')) built.delete(key);
 }
 
-/** Fetches every model from a folder; resolves when all that could be had are in. Scenery made before then is told. */
+/** Publish one change per successful batch, including a partial recovery. */
 export async function loadFlora(folder) {
+  let added = false;
   await Promise.all(
     FLORA_FILES.map(async (name) => {
       try {
         const response = await fetch(new URL(name + '.glb', folder));
-        if (response.ok) addFlora(name, await response.arrayBuffer());
+        if (response.ok) {
+          addFlora(name, await response.arrayBuffer());
+          added = true;
+        }
       } catch {
         // A model that cannot be had is done without.
       }
     }),
   );
-  ready = shapes.size > 0;
-  waiting.splice(0).forEach((tell) => tell());
-  return ready;
+  if (added) floraRevision++;
+  return shapes.size > 0;
 }
-/** Calls `tell` once the models are in, if they are not already. */
-export const whenFlora = (tell) => (ready ? undefined : waiting.push(tell));
 const generatedTree = name => /^(?:common|pine)_tree_[123]$/.test(name);
 export const hasFlora = (name) => shapes.has(name) || generatedTree(name);
 

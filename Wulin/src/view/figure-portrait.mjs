@@ -3,6 +3,8 @@
 import { Texture3D, createStandardMaterial3D } from '@egret/engine/world3d';
 import { shade as tint } from './shapes.mjs';
 
+import { dyeSilk } from './figure-silk.mjs';
+
 const SIDE = 256, HALF = SIDE / 2;
 const clamp = v => Math.min(1, Math.max(0, v));
 const stroke = (d, width) => clamp(.5 + width - Math.abs(d));
@@ -26,7 +28,7 @@ function paintFace(colour, surface, female, elder) {
     r = 255; g = 255; b = 255;
     // Cheek wash and warmer shadows around the eye.
     const soft = (cx, cy, w, h) => clamp(1 - ((d - cx) / w) ** 2 - ((y - cy) / h) ** 2);
-    wash(0xff7c7b, soft(46, 48, 33, 22) * (female ? .28 : .16));
+    wash(0xff968c, soft(47, 52, 30, 20) * (female ? .28 : .16));
     wash(0x954942, soft(34, 79, 32, 15) * .35);
     wash(0xa56457, soft(13, 58, 7, 18) * .21);
     if (elder) {
@@ -42,22 +44,22 @@ function paintFace(colour, surface, female, elder) {
       }
       wash(0x703b31, stroke(d-6-.20*(y-98),1.3)*soft(6,94,8,13)*.49);
     }
-    const t = (d - 33) / (female ? 18 : 17);
+    const t = (d - 33) / (female ? 20.8 : 18.8);
     const lid = clamp(1 - t * t);
     const line = 72 + t * (female ? 3.1 : 2.4) - (elder ? 1.4 : 0);
-    const upper = line + lid * (female ? 6.5 : elder ? 4.4 : 5);
+    const upper = line + lid * (female ? 7 : elder ? 4.4 : 5.6);
     const lower = line - lid * (female ? 3.8 : 3.1);
     if (Math.abs(t) < 1.35) {
       const wing = clamp((1.3 - t) * 4) * clamp((1 + t) * 4);
       const cover = clamp(y - lower + .65) * clamp(upper - y + .65) * wing;
-      wash(0xfffefe, cover);
+      wash(0xfff8ee, cover);
       // The pupil meets the upper eyelid. Its highlight stays on one side
       // of the iris on both eyes, rather than mirroring the light.
       const radius = Math.hypot(d - 32, y - 73);
       wash(0x361c1b, clamp((female ? 7.6 : 7) - radius) * cover);
-      wash(0x925d4a, soft(32, 69, 5, 3) * cover);
+      wash(0xb57f62, soft(32, 70, 6, 4) * cover);
       wash(0x170f17, clamp(4.4 - radius) * cover);
-      wash(0xffffff, clamp(2 - Math.hypot(d - 32 + Math.sign(x) * 2, y - 74)) * cover);
+      wash(0xffffff, clamp(2.4 - Math.hypot(d - 32 + Math.sign(x) * 2, y - 74)) * cover);
       wash(0x8e4e49, stroke(y - lower, .9) * lid);
       wash(0x49242a, stroke(y - upper - 3.5, .63) * lid * .58);
       wash(0x231522, stroke(y - upper - .5, (female ? 1.7 : 1.3) * wing) * wing);
@@ -73,10 +75,10 @@ function paintFace(colour, surface, female, elder) {
     }
     wash(0x9d5552, soft(0, 42, 13, 3.7) * .63);
     wash(0x582c27, soft(7, 43.2, 3.8, 1.9));
-    if (d < 25) {
-      const u = d / 25, fullness = 1 - u * u;
-      const centre = 24 - .48 * Math.cos(6 * u) + 1.3 * u;
-      wash(female ? 0xce5866 : 0xab6258, clamp(centre - y + fullness * (4 + soft(6, 27, 6, 6))) *
+    if (d < 28) {
+      const u = d / 28, fullness = 1 - u * u;
+      const centre = 25 - .56 * Math.cos(6 * u) + (female ? 2.6 : 1.6) * u;
+      wash(female ? 0xb74a59 : 0xa05856, clamp(centre - y + fullness * (4.6 + soft(6, 27, 6, 6))) *
         clamp(y - centre + fullness * 5) * (female ? .95 : .74));
       wash(0x873d43, stroke(y - centre, .8) * clamp(4 * fullness));
       wash(0xffdfc3, soft(3, 21.8, 6, 1.65) * .8);
@@ -97,13 +99,7 @@ export function costumeMaterial() {
   paintFace(colour, surface, false, false);
   paintFace(colour, surface, true, false);
   paintFace(colour, surface, false, true);
-  for (let y = HALF; y < SIDE; y++) for (let x = HALF; x < SIDE; x++) {
-    const at = (y * SIDE + x) * 4;
-    // Fine slubs in the cloth become an even shade when the figure recedes.
-    const shade = 248 + ((x * 31 + y * 11 + x * y) % 7) - (y % 3 ? 0 : 3);
-    colour[at] = colour[at+1] = colour[at+2] = shade;
-    surface[at+1] = 242;
-  }
+  dyeSilk(colour,surface);
   const texture = (data, colorSpace) => new Texture3D({width:SIDE,height:SIDE,data}, {
     wrapS:'clamp', wrapT:'clamp', colorSpace, flipY:false,
   });
@@ -144,7 +140,7 @@ export function sculptHead(cloth, head, style, low) {
   const rise = [0,0,0,0,.001,.004,.007,.011,.012,.008,0,-.005,-.008,-.009];
   const jaw = [1,1,1,.95,.89,.90,.93,.97,.98,.95,.94,.95,1,1];
   const rings = skull.map(([h, width, front, back, bridge, socket], i) => {
-    const y = h + base + (mature ? rise[i] : 0);
+    const y = h + base + (mature ? rise[i] : Math.min(i,9) * .00089);
     if (mature) {
       width *= jaw[i];
       if (i === 8) front += .003;
@@ -153,17 +149,18 @@ export function sculptHead(cloth, head, style, low) {
     }
     return sweep.map(a => {
       const side = Math.sin(a), depth = Math.cos(a), rad = Math.abs(a);
-      const x = width * side * narrow * (female && i < 5 ? .92 : 1);
-      const nose = clamp(1 - rad / .226);
+      const taper=female && i<7 ? .85+.021*i : 1;
+      const x = width*side*narrow*taper;
+      const nose = Math.exp(-((rad/.15)**2));
       const orbit = clamp(1 - Math.abs(rad - .405) / .3);
-      const z = depth > 0 ? front - (1 - depth) * width * .85 +
-        bridge * nose * (female ? .84 : 1) - socket * orbit : front - width * .85 + depth * (front - width * .85 - back);
-      const shade = (i <= 1 ? .68 : i === 2 ? .86 : .98) * (shaved && h > .14 ? .94 : 1);
+      const z = depth > 0 ? front - (1 - depth) * width * .89 +
+        bridge * nose * (female ? .75 : .93) - socket * orbit : front - width * .89 + depth * (front - width * .89 - back);
+      const shade = (i <= 1 ? .785 : i === 2 ? .908 : 1.01) * (shaved && h > .14 ? .94 : 1);
       const temple = mature ? 1 - Math.min(1, rad) * (i === 7 || i === 4 ? .12 : .06) : 1;
       const pigment = tint(skin,shade*temple);
       // Both rear quarters stay inside the clear gutter, avoiding a second
       // set of features at the back of a shaved head.
-      const texX = Math.sign(a) * Math.min(90,rad*(79+Math.abs(style.seed%6)));
+      const texX = Math.sign(a) * Math.min(90,rad*(female ? 72+Math.abs(style.seed%4) : 77+Math.abs(style.seed%5)));
       const u = (female ? .75 : .25) + texX / 384;
       const v = (!female && elder ? .5 : 0) + Math.min(182,h*1000+20) / 384;
       return [[x,y,z],pigment,share,undefined,[u,v]];

@@ -63,6 +63,7 @@ import { createSoundtrack } from './ui/soundtrack.mjs';
 import { courtyardTrack, createCombatAudio, createWorldAmbience } from './ui/world-audio.mjs';
 import { createSpatialAudio } from './ui/spatial-audio.mjs';
 import { prologue } from './ui/opening.mjs';
+import { riteView, currentVisit, beginRite, playRite, answerRite, visitRetreat } from './core/rites.mjs';
 import { journeyView, takeLetter } from './core/journey.mjs';
 import { deliverLetter } from './core/world.mjs';
 import { claimGoal, goalView, startGoals } from './core/goals.mjs';
@@ -236,7 +237,8 @@ async function startPicture() {
     picture.modules = { ...stageModule, ...seatModule, ...arenaModule, ...realmModule };
     picture.timing.modules = performance.now();
     // Trees and plants come from model files; scenes are planted from them when they arrive.
-    import('./view/flora.mjs').then((flora) => flora.loadFlora(new URL('./assets/flora/', location.href)));
+    void import('./view/flora.mjs').then((flora) => flora.loadFlora(new URL('./assets/flora/', location.href)))
+      .catch(cause=>console.warn('Optional garden models unavailable',cause));
     const stored = storedQuality(), params = new URLSearchParams(location.search);
     const quality = picture.modules.pickQuality(params, stored);
     const autoPhone = !params.has('quality') && !stored && quality === 'low' && globalThis.matchMedia?.('(pointer: coarse)').matches;
@@ -281,12 +283,23 @@ function syncPicture() {
   const { stage } = picture;
   if(picture.realmRequest&&(picture.realmRequest.world!==world||picture.realmRequest.stage!==stage||ui.page!=='world'||!ui.map3d))picture.realmRequest=null;
   if(picture.realm&&picture.realm.world!==world)picture.realm=null;
-  if (!stage || !world) { stage?.setInputEnabled?.(false);stage?.sleep(true); return; }
+  if(!world){
+    stage?.setInputEnabled?.(false);
+    stage?.show(null);
+    picture.seat?.dispose?.();
+    picture.seat=null;
+    stage?.sleep(true);
+    return;
+  }
+  if(!stage)return;
   if(ui.page==='world'&&!ui.map3d){stage.setInputEnabled?.(false);stage.sleep(true);return;}
   // Rosters, records, orders and saves keep a still of the courtyard. Let
   // a fresh scene finish its first draw (including context restoration), then
   // stop spending a full 3D frame behind the management panel.
-  if (!isStaged() && stage.presented && stage.current === picture.seat && picture.seat?.world === world) {
+  const behindSheet=ui.sheet&&!ui.fight&&ui.sheet.kind!=='guide';
+  const seatReady=stage.current===picture.seat&&picture.seat?.world===world&&picture.seat.placeId===ui.place;
+  const matching=stagedScene()==='realm'?stage.current===picture.realm&&picture.realm?.world===world:seatReady;
+  if (stage.presented && (behindSheet&&matching||!isStaged()&&seatReady)) {
     stage.setInputEnabled(false);
     stage.sleep(true);
     return;
@@ -309,12 +322,15 @@ function syncPicture() {
     for (const move of world.marches ?? []) if (move.day > (picture.realm.seen ?? world.day - 10) && move.from) picture.realm.parade(move.from, move.to, colorOf(move.by));
     picture.realm.seen = world.day;
     picture.realm.select(ui.mapPlace);
+    const visitor=currentVisit(world).guest;
+    picture.realm.setVisitor?.(visitor&&world.places[SECT_BY_ID[visitor].seat].owner===visitor?SECT_BY_ID[visitor].seat:undefined);
     const journey = journeyView(world);
     if (journey?.phase === 'travel') picture.realm.setJourney?.(journey.from, journey.target);
     else picture.realm.setJourney?.();
     return;
   }
   if (picture.seat?.placeId !== ui.place || picture.seat.world !== world) {
+    const retired=picture.seat;
     picture.seat = picture.modules.createSeat(stage, () => world, ui.place, {
       nameOf: (kind) => BUILDINGS[kind].name, onHour: syncSeatAmbience, onAudio: updateSpatialAudio,
       canBuild: () => ui.page === 'seat' && ui.seatTab === 'build' && !ui.commandCollapsed,
@@ -329,6 +345,7 @@ function syncPicture() {
     });
     picture.seat.world = world;
     stage.show(picture.seat);
+    retired?.dispose?.();
   } else {
     if (stage.current !== picture.seat) stage.show(picture.seat);
     picture.seat.refresh();
@@ -336,6 +353,7 @@ function syncPicture() {
   const mode=seatCamera(ui,reduceMotion?.matches);
   const scenic=ui.page==='seat'&&ui.commandCollapsed;
   picture.seat.tour.set(scenic,ui.scenicFrame,ui.scenicLight,!!reduceMotion?.matches,picture.seat.subject);
+  picture.seat.weatherMode(scenic?ui.weather??0:0,!!reduceMotion?.matches);
   picture.seat.showTags=mode.tags;
   stage.orbit.drift=scenic && ui.scenicFrame!==0 ? 0 : mode.drift;
   picture.seat.selectedBuilding = ui.buildPlot === null ? ui.building : null;
@@ -351,6 +369,7 @@ function updateSpatialAudio(scene, dt) {
   if (spatialElapsed < .10) return;
   spatialElapsed = 0;
   spatialAudio.update(picture.stage.orbit);
+  worldAmbience.weather?.(scene.weather);
 }
 
 function syncSpatialAudio() {
@@ -372,6 +391,7 @@ function syncSeatAmbience(hour) {
 }
 
 function syncAmbience() {
+  music.school?.(world && ui.page==='seat' && !ui.fight ? me() : undefined);
   if (world && ui.page === 'seat' && !ui.fight) {
     lastSeatTrack = courtyardTrack(picture.seat?.light.hour ?? 12);
     worldAmbience.select(lastSeatTrack);
@@ -632,7 +652,7 @@ function announceUnlocks() {
 
 // ---- the chronicle and the saves -----------------------------------------------------------------------
 
-const LOG_TYPES = { moment: '弟子', tourney: '论剑', 'tourney-call': '论剑', start: '立派', conquer: '征伐', repel: '守御', fallback: '退守', fall: '覆灭', settle: '分舵', death: '讣告', desert: '叛离', insight: '领悟', succession: '传位', summit: '大会', event: '奇遇', intel: '情报', hostilities: '交战', court: '朝廷', join: '来投' };
+const LOG_TYPES = { pact: '门派往来', moment: '弟子', tourney: '论剑', 'tourney-call': '论剑', start: '立派', conquer: '征伐', repel: '守御', fallback: '退守', fall: '覆灭', settle: '分舵', death: '讣告', desert: '叛离', insight: '领悟', succession: '传位', summit: '大会', event: '奇遇', intel: '情报', hostilities: '交战', court: '朝廷', join: '来投' };
 
 const PERSON_SHEETS = new Set(['job','wheel','gear','meridian','create','master','move']);
 /** Has the narrator read a sheet aloud the first time it is shown. */
@@ -867,7 +887,7 @@ const actions = {
   quit() {
     slots.write('auto', world, autoLabel());
     world = null;
-    Object.assign(ui, { page: 'title', speed: 0, fight: null, sheet: null });
+    Object.assign(ui, { page: 'title', speed: 0, fight: null, sheet: null,weather:0 });
   },
   speed: (data) => ((ui.speed = Number(data.speed)), (ui.resume = 0)),
   // Five quick taps on the date open the editor where there is no keyboard.
@@ -888,7 +908,7 @@ const actions = {
   },
   'seat-tab': (data) => (ui.seatTab = data.tab),
   'command-toggle'() {
-    if(!ui.commandCollapsed)ui.scenicFrame=ui.scenicLight=0;
+    if(!ui.commandCollapsed)ui.weather=ui.scenicFrame=ui.scenicLight=0;
     ui.commandCollapsed=!ui.commandCollapsed;
   },
   'scenic-frame'() {
@@ -897,6 +917,9 @@ const actions = {
   },
   'scenic-place'() {
     if(ui.page==='seat'&&ui.commandCollapsed)ui.scenicFrame=ui.scenicFrame===3 ? 0 : 3;
+  },
+  'scenic-sky'() {
+    if(ui.page==='seat'&&ui.commandCollapsed)ui.weather=((ui.weather??0)+1)%6;
   },
   'scenic-light'() {
     if(ui.page==='seat'&&ui.commandCollapsed)ui.scenicLight=(ui.scenicLight+1)%4;
@@ -984,6 +1007,37 @@ const actions = {
   },
   'train-art': (data) => say(setJob(world, picked().id, { kind: ART_BY_ID[data.id].tier === 5 ? 'seclude' : 'train', art: data.id }), `${picked().name}已开始修练。`),
 
+  'rite-pick'(data) {
+    if(ui.sheet?.kind!=='rites')return;
+    Object.assign(ui.sheet,{lead:Number(data.lead),mate:Number(data.mate)});
+  },
+  'rite-begin'(data) {
+    if(ui.sheet?.kind!=='rites'||!beginRite(world,data))return;
+    const v=riteView(world);
+    if(v.mode==='echo')feedbackAudio.play('echo',{pattern:v.code});
+    else feedbackAudio.play('lesson');
+  },
+  'rite-play'(data) {
+    if(ui.sheet?.kind!=='rites'||!playRite(world,data))return;
+    if(world.rites.receipt)feedbackAudio.play(world.rites.receipt.won?'mastery':'lesson');
+    else if(riteView(world).mode==='echo')feedbackAudio.play('echo',{pattern:[Number(data.move)]});
+    else feedbackAudio.play('lesson');
+  },
+  'rite-reply'(data) {
+    if(ui.sheet?.kind==='rites'&&answerRite(world,data))feedbackAudio.play('lesson');
+  },
+  'rite-site'(data) {
+    if(ui.page==='world'&&!ui.sheet&&ui.mapPlace===data.place&&visitRetreat(world,data))feedbackAudio.play('mastery');
+  },
+  'rite-map'(data) {
+    if(ui.sheet?.kind!=='rites')return;
+    const v=riteView(world);
+    if(v?.phase!=='done'||!v.guest||v.guest!==data.guest||v.season!==Number(data.season))return;
+    ui.sheet=null;
+    ui.page='world';
+    ui.speed=0;
+    actions.place({place:SECT_BY_ID[v.guest].seat});
+  },
   'journey-open'() {
     const view=journeyView(world);
     if(!view||ui.fight||ui.sheet)return;
@@ -1328,7 +1382,7 @@ function openSeason() {
     kind: 'season', was, now, growth, pace: ui.speed,
     title: `承和 ${1 + Math.floor((world.day - 1) / 360)} 年 · ${'春夏秋冬'[Math.floor(((world.day - 1) % 360) / 90) % 4]}季报`,
     mine: since.filter((r) => r.sect === me()).slice(-6),
-    abroad: since.filter((r) => r.sect !== me() && ['conquer', 'fall', 'summit', 'settle', 'succession'].includes(r.type)).slice(-5),
+    abroad: since.filter((r) => r.sect !== me() && ['conquer', 'fall', 'summit', 'settle', 'succession', 'pact'].includes(r.type)).slice(-5),
   };
   ui.speed = 0;
 }

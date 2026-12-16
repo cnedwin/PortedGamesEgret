@@ -46,10 +46,10 @@ export function figureStyle({ color, school, female, rank, monk, age, seed, port
   const trim = rank >= 4 ? mix(dress.trim, BRASS, .24) : shade(dress.trim, .87);
   const shaved = monk || dress.cut === 'kasaya' || dress.cut === 'lotus';
   return {
-    ...dress, outer, trim, female, rank, shaved, elder: ageYears >= 54,
+    ...dress, school, outer, trim, female, rank, shaved, elder: ageYears >= 54,
     w: (female ? .88 : 1) * (named?.broad ?? dress.broad ?? 1) * (.95 + (seed % 7) * .015),
     height: (female ? .981 : 1) * (.957 + (seed % 13) * .008),
-    skin: mix(seed % 3 === 0 ? 0xc59676 : 0xe3b995, 0xd8ad91, seed % 5 * .12),
+    skin: mix(female ? 0xf4ceb5 : seed % 3 === 0 ? 0xc59676 : 0xe3b995, 0xd8ad91, seed % 5 * .12),
     hair: named?.hair ?? mix(seed % 3 === 0 ? 0x332831 : 0x24262d, 0xd4cbc1, grey * .83),
     beard: named?.beard ?? (!female && ageYears >= 43 && (!shaved || ageYears >= 62) ? (ageYears >= 57 ? 'long' : 'short') : 'none'),
     hairStyle: named?.hairStyle ?? (female && seed % 2 ? 'braid' : rank >= 5 ? 'crown' : 'knot'),

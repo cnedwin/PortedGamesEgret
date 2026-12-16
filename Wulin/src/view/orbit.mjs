@@ -45,6 +45,9 @@ export function createOrbit(canvas, { game, pointerSurface } = {}) {
       camera.lookAt(...orbit.target);
       appliedCamera = camera;
     },
+    // The camera's parent owns the whole scene. Release it on a scene
+    // change, even if the title will never call apply() again.
+    releaseCamera() { appliedCamera = undefined; },
     /**
      * Where a point of the world is on the canvas, in CSS pixels from its top
      * left corner; `null` when it is behind the camera.

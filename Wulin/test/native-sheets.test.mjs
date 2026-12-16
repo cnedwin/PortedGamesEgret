@@ -39,7 +39,7 @@ function fixture(kind, data = {}) {
 }
 
 test('each original Wulin sheet has a native description', () => {
-  const kinds = 'guide guard goal load build applicant job batch wheel master move settle march event person assign moment unlock tourney duel season herald outcome siege gear pills meridian create offices retreat fight diplomacy teaching settings editor'.split(' ');
+  const kinds = 'guide rites guard goal load build applicant job batch wheel master move settle march event person assign moment unlock tourney duel season herald outcome siege gear pills meridian create offices retreat fight diplomacy teaching settings editor'.split(' ');
   assert.deepEqual(new Set(SHEET_KINDS), new Set(kinds));
   for (const kind of kinds) {
     const ctx = fixture(kind);

@@ -31,13 +31,32 @@ Wulin is an independently developed wuxia sect management demo being built for [
 
 All sects share the same construction plots. Building on a plot beside the hall replaces its ornament until the plot is vacant again. A captured seat takes on the style of its current owner.
 
+## 山门会课与来帖 · Trials and visiting schools
+
+在「山门 → 建筑 → 山门会课」选两名健康的同门。每季九十日，每季能完成一次。两人资质之和达到 134 时各多得 5 点经验。换人不需要花钱，开课后可以合上窗口、存档，以后在同一季接着玩。
+
+- 武当、丐帮、药王谷调节气息、柴火或炉温，三步后达到目标值。
+- 少林、峨嵋、崇圣寺先记下三声次序，第一声过后余音提示会隐去。
+- 华山、昆仑、漕帮要选三次快慢。快行依次前进二、三、四步，缓行始终一步。
+- 明教、全真教、唐门在七格环上正转或反转，三次分别移动一、二、三格。
+
+胜课结为知己，失手相约再比。两种结果都能积累经验与交情，个人经历会留下记录。两人合作越多，奖励越高，最多三层。连续三季胜课会额外增加威望，跳过一季或中途弃课会中断连胜。
+
+每季访客在自己的总舵插上拜帖。课后可选择将物资送给对方，换取交情和对方九十日内不主动进攻的承诺。也可用粮食换取当地物产，点「前往秘境」到江湖地图，让两位弟子合拓残卷，或把原卷归还来客。物资不足时可在当季稍后答复。总舵易主后无法继续该处的邀约。参加过会课后，季报也能读到其他门派的结盟和争夺消息。
+
+Choose **Seat → Build → School trials**. Pair two healthy students for one three-turn trial per 90-day season. A combined aptitude of 134 grants 5 extra XP each. Save and resume within the season. Schools ask you to balance a value, recall a sequence, pace a crossing or rotate around seven positions. Both success and failure develop the pair. Three consecutive winning seasons add renown.
+
+The visiting sect marks its home on the map. Send aid to improve ties and prevent that visitor from initiating raids for 90 days, or exchange grain for supplies. Choose **Enter retreat** on the map to study a scroll together or return it to the visitors. A captured home closes this invitation. Seasonal reports include pacts and disputes among other schools after you join the trials.
+
 ## 江湖行帖与观景 · Wayfarer and scenic views
 
 从山门的「建筑」或「江湖」打开「江湖行帖」。每季任选一条路线，第二条优先找新印。沿金色路标走过三驿，每驿可帮当地人解难，或经商换银两和当地物产。三次行义另奖 2 威望，三次经商另奖 50 两，兼而有之另得 6 粮。第三驿统一结算。每五枚不同的印记另奖 5 威望，总威望上限 1000。集齐二十枚后仍可接帖。交帖后下季从终点接力，未交的旧帖过季作废。中途可存档。
 
 在山门或江湖点「观景」或按 `V` 收起经营界面。左上角可返回，右上角控制时间，右下角可拉近、拉远和恢复全景。山门观景时默认藏起建筑名，镜头缓缓绕行。打开建筑名或系统的减少动态效果即可停下自动运镜。经营时镜头停在手动选定的位置。
 
-山门观景左下角有三个按钮。第一个依次预览夕照、夜灯、晨曦，再回到当前时辰。第二个可看正殿和院内人物，再回到原机位。第三个以本派地标命名，点它可看后院，再点「回原景」返回。拖动或缩放可以接管镜头。切换光照不会改动日期或推进经营。点「山门指令」回到进入观景前的视角。
+山门观景左下角有四个按钮。第一个依次预览夕照、夜灯、晨曦，再回到当前时辰。第二个可看正殿和院内人物，再回到原机位。第三个以本派地标命名，点它可看后院，再点「回原景」返回。第四个切换山雾、细雨、雨霁、飞雪、晴空和当地节气。拖动或缩放可以接管镜头。切换光照不会改动日期或推进经营。点「山门指令」回到进入观景前的视角。
+
+在观景中看一天的变化。清晨有人扫地和晨练，午间会去用膳，午后有货车停在南门外，夜里有巡逻和打坐。白天可在工坊附近看到当值的弟子。货车的旗色和货物随访客与回帖改变。场景时间与经营日历互相独立。
 
 山门的木雕、石阶、旧金、彩绘、窗纸和织物共用材质图集。近景可看人物的眉眼、衣褶与步态。低画质设备按太阳方向把建筑、树木和人物投影到庭院地面，夜间用殿灯和炉火照亮近处。
 
@@ -45,7 +64,7 @@ Open **Wayfarer** under Seat → Build or on the realm map. Choose a route once 
 
 Press `V` or choose the scenic view on the seat or realm map to hide the command panels. Return at top left, change the pace at top right and zoom or reset at bottom right. At the seat, enabling building names or reduced motion stops the automatic orbit. The management camera stays put.
 
-In scenic mode at the seat, the lower left controls cycle through sunset, night, dawn and live time, or frame the hall and a resident before returning to your original view. The third control takes you to the landmark named on the button. Choose Return to go back. Drag or zoom to interrupt a camera move. Changing light leaves the campaign clock alone. Returning to commands restores your camera.
+In scenic mode at the seat, the lower left controls cycle through sunset, night, dawn and live time, or frame the hall and a resident before returning to your original view. The third control takes you to the landmark named on the button. Choose Return to go back. The fourth previews mist, rain, wet paving after rain, snow and clear skies before returning to local weather. Drag or zoom to interrupt a camera move. Changing light leaves the campaign clock alone. Returning to commands restores your camera.
 
 Carved wood, stone, aged metal, painted trim, paper and silk share a material atlas. The close shot reveals painted faces, layered robes and footsteps. On low settings, sunlight projects buildings, trees and people onto the courtyard floor. Lanterns and the censer cast local light at night.
 

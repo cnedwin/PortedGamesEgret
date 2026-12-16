@@ -3,6 +3,7 @@
 import { BOX, BALL, ROD, shade, mix } from './shapes.mjs';
 import { BRONZE, STONE, SILK, WOOD, crafted } from './craft.mjs';
 import { votive, pavementSeal } from './seat-relics.mjs';
+import { cloisters } from './seat-cloisters.mjs';
 import { gardenPath } from './seat-approach.mjs';
 import { pave } from './seat-garden.mjs';
 
@@ -13,6 +14,7 @@ export function processionalCourt(hallZ,censerZ,region,lit){
   for(const p of parts)p[5]=timber&&Math.abs(p[1][0])<2.52 ? WOOD : STONE;
   pavementSeal(parts,region);
   gardenPath(parts,region,lit);
+  cloisters(parts,lit,region,hallZ);
   const stone=(x,y,z,w,h,d,tint)=>parts.push([BOX,[x,y,z],[w,h,d],mix(tint,region.slate,.58),null,STONE]);
   stone(0,.3,hallZ-1,22,.6,15,0x86877c);
   stone(0,.56,hallZ-1,22.4,.12,15.4,0xa8ab9d);

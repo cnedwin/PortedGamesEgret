@@ -6,6 +6,8 @@ import { costumeMaterial } from './figure-portrait.mjs';
 
 export { ACTION_NAMES, STRIKE_OF } from './figure-motion.mjs';
 
+import { errands } from './figure-errands.mjs';
+
 let costume;
 
 function createRig(w) {
@@ -51,6 +53,7 @@ export function createFigure({ color = 0x5b6c8a, school, female = false, rank = 
   mesh.bind(new Skeleton3D(rig.bones));
   node.setScale(style.height);
 
+  const updateErrands=errands(rig,style.w,!!weapon);
   const mixer = new AnimationMixer3D(node);
   let playing = null;
   const start = (name) => {
@@ -73,6 +76,7 @@ export function createFigure({ color = 0x5b6c8a, school, female = false, rank = 
     base: 'idle',
     play(name, { base } = {}) {
       if (!ACTIONS[name]) return;
+      if (name===figure.action && !ACTIONS[name].length) return;
       if (base) figure.base = base;
       if (figure.action === 'down' && name !== 'idle' && name !== 'guard') return;
       if (ACTIONS[name].length === undefined) figure.base = name;
@@ -92,6 +96,7 @@ export function createFigure({ color = 0x5b6c8a, school, female = false, rank = 
         start(figure.action);
       }
       mixer.update(dt);
+      updateErrands(figure.action,figure.time,dt);
     },
   };
   start('idle');

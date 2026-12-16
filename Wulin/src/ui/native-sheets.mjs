@@ -8,6 +8,7 @@ import { PLACES, PLACE_BY_ID, RESOURCE_NAMES, RESOURCES } from '../data/places.m
 import { OFFICES, RANKS, SECTS, SECT_BY_ID } from '../data/sects.mjs';
 import { describeItem } from '../core/editor.mjs';
 import { CUSTOM_ART_LIMIT, SPY_COST, gearOffer, innerLevels, meridianNeed } from '../core/extras.mjs';
+import { riteSheet, bondRows } from './rite-ui.mjs';
 import { goalView } from '../core/goals.mjs';
 import { formationsFor, pendingView } from '../core/jianghu.mjs';
 import { APT_NAMES, STAT_NAMES, STAT_KEYS, TRAITS, hpMax, prowess } from '../core/persons.mjs';
@@ -49,7 +50,7 @@ const pillText = (pill) => {
   return e.hp ? '疗伤' : e.nei ? '增长修为' : e.cure ? '解毒' : e.stat ? '臂腰腿内各 +1（每人限二十颗）' : e.aptitude ? '最弱的一项资质 +5' : e.insight ? '闭关时服用，更易有悟' : '';
 };
 const commonJobs = [...RESOURCES.map((key) => [`gather:${key}`, `采集${RESOURCE_NAMES[key]}`]), ['craft:weapon','铸造兵器'], ['craft:armor','织造护具'], ['craft:pill','炼丹'], ['patrol','行侠仗义'], ['extort','欺压良民'], ['travel','下山历练（三十日，长进快而有险）'], ['rest','休息']];
-const LOG_TYPES = { moment: '弟子', tourney: '论剑', 'tourney-call': '论剑', start: '立派', conquer: '征伐', repel: '守御', fallback: '退守', fall: '覆灭', settle: '分舵', death: '讣告', desert: '叛离', insight: '领悟', succession: '传位', summit: '大会', event: '奇遇', intel: '情报', hostilities: '交战', court: '朝廷', join: '来投' };
+const LOG_TYPES = { pact: '门派往来', moment: '弟子', tourney: '论剑', 'tourney-call': '论剑', start: '立派', conquer: '征伐', repel: '守御', fallback: '退守', fall: '覆灭', settle: '分舵', death: '讣告', desert: '叛离', insight: '领悟', succession: '传位', summit: '大会', event: '奇遇', intel: '情报', hostilities: '交战', court: '朝廷', join: '来投' };
 const onOff = [['on','开启'], ['off','静音']];
 const volumes = Array.from({ length: 21 }, (_, i) => [String(i / 20), `${i * 5}%`]);
 const volumeOf = (source) => String(Math.round(source.volume * 20) / 20);
@@ -69,7 +70,7 @@ function pageRows(ui, id, items, draw, size = 10, empty = '暂无记录。') {
   ], { height: 48, gap: 5 })];
 }
 
-export const SHEET_KINDS = Object.freeze('guide guard goal load build applicant job batch wheel master move settle march event person assign moment unlock tourney duel season herald outcome siege gear pills meridian create offices retreat fight diplomacy teaching settings editor'.split(' '));
+export const SHEET_KINDS = Object.freeze('guide rites guard goal load build applicant job batch wheel master move settle march event person assign moment unlock tourney duel season herald outcome siege gear pills meridian create offices retreat fight diplomacy teaching settings editor'.split(' '));
 
 export function createSheet(ctx) {
   const { world, ui, picture, art, slots, music, voice, worldAmbience, feedbackAudio, storage, helpers } = ctx;
@@ -100,6 +101,7 @@ export function createSheet(ctx) {
     .filter(({ id, move }) => levelOf(person.arts[id]) >= move.level);
 
   switch (kind) {
+    case 'rites': return riteSheet(ctx);
     case 'guide': {
       const home = world.places[ui.place];
       if (!home) return sheet('掌门手札', para('据点已失，可在纪事查看局势。'), close('合上手札'));
@@ -258,6 +260,7 @@ export function createSheet(ctx) {
         open('wheel')&&secondary('出招与站位','sheet',{kind:'wheel'}), open('gear')&&secondary('装备丹药','sheet',{kind:'gear'}), open('meridian')&&secondary('经脉','sheet',{kind:'meridian'}),
         p.rank>=3&&secondary('自创武学','sheet',{kind:'create'}), p.rank<4&&secondary('晋升','promote',{id:p.id}),
         p.rank<4&&elders.length&&open('master')&&secondary('拜师','sheet',{kind:'master'}),many&&secondary('调往','sheet',{kind:'move'}),
+        ...bondRows(world,p,ui.language==='en'),
         heading('生平'), pageRows(ui,'biography',(p.life??[]).slice(-12).reverse(),e=>pair(dayText(e.day),e.text),4,p.rank>=4?'入门已久，旧事不必细表。':'入门时日尚浅，还没有值得一记的事。'),
       ],close('关闭'));
     }

@@ -116,3 +116,14 @@ Engine copy: official main `a0fb4e6c40a93156acd49f78ebf622375193a92c` (including
 - **建议 / Proposal**：引擎异步资源就绪后保证最后接收帧正常交给合成器；测试静止首屏不点击即呈现，且呈现后不再连续提交。 · Ensure the last accepted asynchronously populated frame is presented; verify an untouched static page becomes visible and then stays on demand.
 - **公网补测 / Public follow-up**：序章资源较慢时，标题修复后仍可复现背景图缺失（10 s，帧使用 5 页/10 区域/7,233,232 B、拒绝帧 0）；单次 invalidate 即呈现且使用量不变。静态背景的额外重绘现绑定到真实共享纹理加载承诺，取消过期页面，仅一次补帧。用 WebKit 延迟原生背景资源 5 s 的路线上实拍完整序章，背景 HTTP 读取恰为一次。 · An asynchronous image can finish after mount-time invalidation; schedule the bounded retry after the actual shared texture settles. A five-second delayed native image fetch is visible in the final scene and issued just once.
 - **状态 / Status**：两种有限补帧已在 Windows WebKit 实拍验证，未验证实体 iPhone。 · Bounded mount and late-image presentation workarounds verified on Windows WebKit; physical iOS remains unverified.
+
+### 14. 场景离场与独有几何的归属 · Ownership of scene geometry — 已在游戏侧绕过 / worked around
+<!-- engine-note: {"id":"Wulin#14","status":"worked-around","topic":"world3d-scene-geometry-ownership","workaround":["src/view/seat.mjs","test/scene-lifecycle.test.mjs"]} -->
+
+在引擎副本 `ae9cdef4`、Mac Edge 159 WebGL2 上，种子 7 进武当，保存、退出至标题、读档，重复五次。用 `renderer.geometryMemory.totalBytes` 记录渲染器的顶点和索引缓冲。该计数排除了实例流、纹理和驱动开销。
+
+- 在 `105963ff` 上，高档从 11,237,618 B 增至 62,431,668 B。原代码移除显示对象后没有释放独有几何，合批、人物和山体的缓冲仍在缓存中。
+- 游戏在真正换场或退出时调用独有几何的 `dispose()`，重建房屋、替换人物和植被加载完成时也清理被替换部分。切到名册再回来会复用场景。实例共用的草木、器具和人物道具保留。相同路线高档每次进场为 11,898,884 B，回标题为 1,136,068 B。
+- 建议引擎示例演示如何把新建几何交给场景作用域并标明借用的共享模板。换场前后可在调试面板分开查看静态几何与实例缓冲。这里记录的是游戏侧的资源管理问题，没有确认引擎泄漏。
+
+On Edge 159, repeating five save, title and reload cycles grew resident geometry buffers on the old build. Disposing only owned geometry stabilised the high profile at 11,898,884 bytes in the courtyard and 1,136,068 at the title. This measures vertex and index buffers only. A lifecycle example distinguishing owned geometry from borrowed instances would help other games adopt the same pattern.
