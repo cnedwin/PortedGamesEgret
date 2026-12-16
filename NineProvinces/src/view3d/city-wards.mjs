@@ -69,22 +69,27 @@ function ramparts(b, f, level, hx, hz, style, flags, coarse) {
           const wing = gap - 0.53;
           block(b.stone, sign * (0.53 + wing * 0.5), wh * 0.5 - 0.16, 0, wing + 0.12, wh + 0.32, 1.64, stone, UNIT.batter);
           block(b.stone, sign * 0.545, wh * 0.41, 0.76, 0.115, wh * 0.82, 0.15, shadow);
-          block(b.body, sign * 0.23, wh * 0.36, 0.425, 0.44, wh * 0.72, 0.08, 0x46221c);
-          block(b.body, sign * 0.075, wh * 0.42, 0.48, 0.066, 0.066, 0.04, 0xc89a4d);
+          // Fold the two leaves back against the inner reveals at the south gate.
+          // A besieged town can close the remaining gap in the visit batch.
           if (mainGate) {
-            block(b.body, sign * 0.604, 0.511, 0.833, 0.106, 1.058, 0.093, 0x34241c);
-            block(b.stone, sign * 0.681, 0.191, 0.8, 0.224, 0.366, 0.247, shadow, UNIT.batter);
-            for (const y of [0.25, 0.51, 0.78]) for (const dx of [0.149, 0.389]) block(b.body, sign * dx, y, 0.466, 0.04, 0.04, 0.046, 0xa58148);
-            for (const fraction of [0.18, 0.61]) block(b.body, sign * 0.23, wh * fraction, 0.476, 0.41, 0.048, 0.035, 0x211a19);
-            block(b.body, sign * 0.87, wh * 0.78, 0.845, 0.14, 0.43, 0.1, 0x672419);
-            block(b.body, sign * 0.87, wh * 0.79, 0.895, 0.075, 0.21, 0.04, 0x93612e);
+            block(b.body, sign * 0.427, wh * 0.34, 0.032, 0.094, wh * 0.68, 1.32, 0x411f16);
+            for (const fraction of [0.18, 0.55]) block(b.body, sign * 0.416, wh * fraction, 0.04, 0.114, 0.057, 1.34, 0x231819);
+            block(b.body, sign * 0.597, wh * 0.265, 0.83, 0.119, wh * 0.533, 0.085, 0x48251b);
+            block(b.stone, sign * 0.606, 0.191, 0.822, 0.218, 0.366, 0.226, shadow, UNIT.batter);
+          } else {
+            block(b.body, sign * 0.23, wh * 0.36, 0.425, 0.44, wh * 0.72, 0.08, 0x46221c);
+            block(b.body, sign * 0.075, wh * 0.42, 0.48, 0.066, 0.066, 0.04, 0xc89a4d);
           }
         }
-        // A recessed wooden portal and lintel instead of a black decal on the wall.
-        block(b.body, 0, wh * 0.42, 0.24, 1.18, wh * 0.86, 0.24, 0x201c1a);
-        block(b.stone, 0, wh * 0.87, 0, 1.23, wh * 0.26, 1.55, shadow);
+        if (mainGate) {
+          b.stone.add(UNIT.vault, { position: here(0, 0, 0), scale: [1, wh, 1], color: stone, keepColors: true });
+          block(b.stone, 0, 0.031, -0.03, 0.94, 0.114, 1.35, shadow);
+        } else {
+          block(b.body, 0, wh * 0.42, 0.24, 1.18, wh * 0.86, 0.24, 0x201c1a);
+          block(b.stone, 0, wh * 0.87, 0, 1.23, wh * 0.26, 1.55, shadow);
+        }
         block(b.stone, 0, wh + 0.015, 0, gap * 2 + 0.12, 0.19, 1.76, cap);
-        block(b.body, 0, wh - 0.16, 0.82, 1.28, 0.22, 0.13, 0x492820);
+        block(b.body, 0, wh - 0.16, 0.82, 1.28, mainGate ? 0.116 : 0.22, 0.13, 0x492820);
         for (const sign of sides) {
           block(b.body, sign * 0.37, wh - 0.16, 0.9, 0.18, 0.09, 0.05, 0xc7974d);
           flags.push(here(sign * (gap - 0.12), wh + 0.1, 0.68));
@@ -163,24 +168,12 @@ export function buildCityWards(b, f, level, style, layout, flags, { coarse = fal
   // Traffic is confined to the forecourt and the space between the last
   // two rows of houses. Preserve shop thresholds and the central sightline.
   if (!coarse) {
-    // A porter and two travellers pass one another beside the gate.
-    // The threshold, road endpoint and all interaction targets stay unchanged.
-    const porch = hz + 1.218;
-    vendor(b.body, at(-0.599, 0.093, porch), 1, 0.14);
-    vendor(b.body, at(0.514, 0.093, porch - 0.133), 0, 2.821);
-    vendor(b.body, at(0.769, 0.093, porch + 0.192), 2, -2.291);
-    block(-0.599, 0.369, porch, 0.793, 0.032, 0.044, 0x65422a);
-    b.body.add(UNIT.post, { position: at(-0.599, 0.469, porch), scale: [0.323, 0.04, 0.323], color: 0x9f753e });
-    b.body.add(UNIT.crown, { position: at(-0.599, 0.494, porch), scale: [0.264, 0.129, 0.252], color: 0xb28c57 });
-    for (const sign of sides) {
-      block(-0.599 + sign * 0.337, 0.286, porch, 0.019, 0.172, 0.019, 0x523620);
-      block(-0.599 + sign * 0.337, 0.196, porch, 0.185, 0.132, 0.201, 0x946539);
-      block(-0.599 + sign * 0.337, 0.238, porch, 0.193, 0.035, 0.211, 0x492d1b);
-    }
+    // Leave room for the gate market on the outer threshold.
+    b.hearths = [];
     const procession = [
-      [-0.34, 0.83, 1, 0.29],
+      [-0.22, 1.18, 1, 0.29],
       [0.13, 1.152, 2, -0.55],
-      [0.448, 0.713, 0, -1.23],
+      [0.457, 1.016, 0, -1.23],
       [-0.52, 1.713, 2, 2.6]
     ];
     for (const [dx, dz, variant, bearing] of procession) {
@@ -203,13 +196,20 @@ export function buildCityWards(b, f, level, style, layout, flags, { coarse = fal
       b.body.add(shape, { position: at(x + dx, y, front), scale: [width, height, 1], color });
     b.body.add(UNIT.room, { position: at(x, h * 0.5 + 0.034, z), scale: [w - 0.24, h, d - 0.242], color: wall, keepColors: true });
     roofAt(b.roof, at(x, h + 0.034, z), span, depth, 0.22 + depth * 0.139 + pitched * 0.061, colour, turn ? Math.PI / 2 : 0, { gable: true });
+    // Retain roof positions from real lots, never from a ceremonial courtyard.
+    if (b.hearths.length < 10 && (shop || row === 1)) b.hearths.push(at(x, h + 0.2 + depth * 0.139, z));
     block(x, 0.074, z, w - 0.166, 0.119, d - 0.158, 0x504137);
     block(x, h - 0.031, z, w - 0.079, 0.084, d - 0.082, 0x38241f);
     panel(0, 0.049 + h * 0.394, Math.min(0.39, w * 0.322), Math.min(0.528, h * 0.788), 0x271d1a);
     if (w > 1.22)
       for (const side of sides) {
         panel(side * w * 0.277, h * 0.562, w * 0.18, h * 0.327, 0x90704a, UNIT.lattice);
-        block(x + side * (w * 0.5 - 0.133), h * 0.51, front, 0.048, h * 0.91, 0.047, 0x50291e);
+        b.body.add(UNIT.pillar, {
+          position: at(x + side * (w * 0.5 - 0.133), h * 0.51, front),
+          scale: [0.048, h * 0.91, 0.047],
+          color: 0x65301e,
+          keepColors: true
+        });
       }
     if (h > 0.84) {
       block(x, h * 0.637, z, w - 0.025, 0.067, d - 0.038, 0x3b261c);

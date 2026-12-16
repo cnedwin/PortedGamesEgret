@@ -19,14 +19,18 @@ runs on to 280.
 
 ## 这一局从哪开始 · A first campaign on Egret 7.2.6
 
-1. **只想打仗**　从标题进入「夕照南皮」。选择我军，点「阅阵」收起军令与格线，左右切换各队。返回或按 Esc 恢复原镜头，俯视则回到战场全景。阅阵期间战局冻结，返回后沿用原先的暂停状态和待发军令。
+1. **只想打仗**　从标题进入「夕照南皮」。选择我军，点「阅阵」收起军令与格线。左右切换各队，点「临阵」依次切到「近观」「全军」。从关羽开始向右两次，可沿车队近看冲车。返回或按 Esc 恢复原镜头，俯视则回到战场全景。阅阵期间战局冻结，返回后沿用原先的暂停状态和待发军令。
 2. **想经营一方**　新征程里从年代、势力、规则三个入口定位。试试 184 年刘备，在平原看「治略」的逐月收支。秋收前可能先断粮，即使年末预算有余。点建议可以查账、看城或复核政令，需自行决定是否执行。
 3. **让一城的选择改变下一季**　点「四时市集」查本地乡愿，每季全势力只能立一券。签约立即付款，城门外会出现商队。交割要等 30 天，失城会毁约，被围可能只交一半。足额满足乡愿，下一季可从相邻城请匠，与本城工程并行。详见[数值、对照组与复跑说明](BALANCE.md)。
-4. **沿途看城**　从天下图或城面板打开「巡城」，点编号直达任一城。切换城郭、近景、山河与夕照、晴昼、暮蓝。返回会恢复原选中对象、位置和缩放，只有「入城」会切换至新地点。城景按地域与地标创作，不作考古复原。
+4. **沿途看城**　从天下图或城面板打开「巡城」，点编号直达任一城。在「城郭」「近景」「山河」「街巷」之间切换，搭配夕照、晴昼和暮蓝。市集会随围城与商约改变。返回会恢复原选中对象、位置和缩放，只有「入城」会切换至新地点。城景按地域与地标创作，不作考古复原。
 
-Start with **Nanpi at sunset** for a standalone siege. Inspect cycles through your companies while combat is suspended. Back or Esc restores the command camera, and Wide reframes the field. For a longer game, try Liu Bei in 184. Read the council's month-by-month accounts before spending the treasury. A single charter per season can cover grain sales, purchases or relief. Payment is immediate, delivery takes 30 days, and a siege or a lost city can spoil the bargain. Meet local demand to invite a neighboring guild next season. Open the city tour and use its number to visit any of 76 cities without advancing the campaign. Only Enter changes the map destination.
+Start with **Nanpi at sunset** for a standalone siege. Inspect suspends combat. Cycle through your companies and tap Ranks for Detail and Group views. From Guan Yu, advance twice to inspect the vehicle and its escort. Back or Esc restores the command camera, and Wide reframes the field. For a longer game, try Liu Bei in 184. Read the council's month-by-month accounts before spending the treasury. A single charter per season can cover grain sales, purchases or relief. Payment is immediate, delivery takes 30 days, and a siege or a lost city can spoil the bargain. Meet local demand to invite a neighboring guild next season. Open the city tour and use its number to visit any of 76 cities without advancing the campaign. Cycle from City through Close and Land to Street. A siege closes the market. Only Enter changes the map destination.
 
 ## 美术与声音 · Art and sound
+
+- 巡城「街巷」会根据南门地形选取视线。砖墙、瓦垄、木梁按地域着色，当前城市近景才绘制摊位、行人、推车、灯火与炊烟。切换到山河或离开巡城会释放街市近景。
+- 「夕照南皮」中，关羽和黄忠有独立面部、盔饰与衣甲。冲车、井阑与投石车共用旧木、铁、皮革与织物纹理。冲车的轮子随行进转动，车队扬尘、门楼烟火与交战反馈跟随战场事件。阅阵、暂停与减少动态效果保留相应的静止画面。
+- 远天和开篇使用插画。地形、军阵、车队与城楼均由实时三维场景绘制，阅阵不改变战局、指令或战果。
 
 - 566 位预设武将的头像和档案立绘统一使用日韩二次元线稿与块面上色。63 位拥有专属绘制，包含 34 路初始势力的主公。其余武将按身份、阵营和个人特征，从 24 套角色原型制作差异化版本。头像与立绘分别按需要加载。
 - 天下随游戏日历换季。林冠、芦苇、水面、城池木构、关隘和军队装备由原生 World3D 绘制。鸟群与沿河航行的帆船属于环境演出。「减少动态效果」会冻结环境运动。
@@ -221,7 +225,7 @@ City vistas bound the terrain stream by their field of view, aspect and fog plan
 - 没有武将单挑和舌战，特性里的「单挑」效果暂时只影响战斗攻击。 · No duels or debates; the duel effect of traits counts only in battle for now.
 - 没有官职、爵位和婚姻；武将忠诚只随赏赐、俘虏和君主更替变化。 · No offices, titles or marriages; loyalty moves only with gifts, captivity and a change of lord.
 - 天下图有四季，天气和昼夜尚未接入。乌巢使用独立的夜战表现。 · The realm has four seasons. Weather and a day-night cycle are pending. Wuchao has a dedicated night battle presentation.
-- 兵模是固定姿势的小件，靠整体起伏与前冲表现动作，没有骨骼动画。 · Soldiers are rigid figures that move as a whole, bobbing and lunging, with no skeletal animation.
+- 将士采用分段实例和程序步态。近距离仍能看见多边形轮廓，未使用全身蒙皮或动作捕捉。 · Troops use articulated instances with procedural footfalls. Close shots show faceted contours. The models have no full-body skinning or motion capture.
 
 ## 目录结构 · Layout
 

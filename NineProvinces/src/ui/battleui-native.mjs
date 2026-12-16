@@ -68,6 +68,7 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
     side,
     rulers: app.rulers(),
     calm: () => app.calm(),
+    isPaused: () => paused,
     showMarkers:()=>!study&&!ending&&!ended&&!app.dialogOpen&&!app.lab,
     canDeploy,
     on: {
@@ -403,7 +404,7 @@ export function startBattle(app, setup, { state: s = app.state, onTrialResult, o
     if(!view.study){view.lookAtHex(chosen.pos);return;}
     if(study||ended||ending)return;
     const roster=studyRoster(b.units,side,chosen.id);
-    const show=id=>view.study(b.units[id].pos);
+    const show=(id,shot=0)=>view.study(b.units[id].pos,shot);
     const caption=id=>unitName(b.units[id])+' · '+armName(b.units[id]);
     study=showStudy(app.uiHost,roster,caption,words,show,endStudy);
     hud.close();

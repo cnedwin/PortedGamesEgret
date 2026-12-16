@@ -44,10 +44,29 @@ try{
   if(data.steady<24||JSON.stringify(data.before)!==JSON.stringify(data.after))console.log(JSON.stringify(data));
   check(data.steady>=24&&JSON.stringify(data.before)===JSON.stringify(data.after),'stationary nameplates keep stable interaction bounds');
   check(data.world>=36&&data.retained>=36,`World3D kept drawing while 2D stayed retained (${data.world} world, ${data.retained} retained)`);
+  const commandState=()=>page.evaluate(()=>{
+    const {battle}=egretGame.app;
+    const selected=battle.nativeHud.units.find(u=>u.selected)?.id;
+    return JSON.stringify({selected,phase:battle.phase,tempo:battle.tempo,battle:battle.battle});
+  });
+  const beforeStudy=await commandState();
   await nativePart(page,'battle-locate');
   await until(page,()=>egretGame.app.map.camera.children.some(c=>c.name==='battle-horizon'&&c.visible),15);
+  // Read the actual camera subject after each pointer action. The three
+  // lenses can frame an officer and a crew differently on a short screen.
+  for(const kind of ['spear','archer','ram']){
+    if(kind!=='spear')await nativePart(page,'battle-study-next');
+    for(const [step,shot] of [0,1,2,0].entries()){
+      if(step)await nativePart(page,'battle-study-lens');
+      await page.waitForFunction(({kind,shot})=>{
+        const {map,battle}=egretGame.app,view=map.rig.inspection;
+        return view?.shot===shot&&battle.battle.units.some(u=>u.side===0&&u.kind===kind&&u.pos===view.subject.cell);
+      },{kind,shot},{timeout:10000});
+    }
+  }
   await nativePart(page,'battle-study-back');
   await until(page,()=>!egretGame.app.map.camera.children.some(c=>c.name==='battle-horizon'&&c.visible),15);
+  check(await commandState()===beforeStudy,'cycling all three lenses for infantry, archers and ram preserves the battle, orders and selection');
   check(await page.evaluate(()=>egretGame.app.battle.tempo.paused),'inspect restores the paused command view and hides the sky');
   await nativePart(page,'battle-bpause');
   await until(page,()=>egretGame.app.battle.battle.time>0,10);

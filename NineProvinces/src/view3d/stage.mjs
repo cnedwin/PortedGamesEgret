@@ -7,7 +7,7 @@
 import { createRealmRenderer } from './native-renderer.mjs';
 import { Raycaster3D, Scene3D, createDirectionalLight3D, createGradientCubeTexture3D, createHemisphereLight3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
 import { createHorizon } from './horizon.mjs';
-import { campaignPitch, lights, STUDY_DISTANCE } from './city-camera.mjs';
+import { campaignPitch, lights, STUDY_DISTANCE, inspectionShot } from './city-camera.mjs';
 import { MAP } from '../data/map.mjs';
 
 export const ZOOM = { near: 20, far: 300 };
@@ -38,6 +38,10 @@ export async function createStage(canvas, { quality, onError } = {}) {
   sun.shadow.radius = 1.5;
   scene.addChild(sun);
 
+  // Narrow warm edge opposite the cool ambient fill. Only active in
+  // low-angle inspection and street shots, never another shadow map.
+  const rim=createDirectionalLight3D({color:[1,.54,.214],intensity:1.47,castShadow:false});
+  rim.visible=false;scene.addChild(rim);
   const post = app.renderer.postProcess;
   if (post && app.quality !== 'low') {
     Object.assign(post, { bloomThreshold: 1.3, bloomIntensity: 0.32, saturation: 1.08, contrast: 1.06, vignette: 0.22, ssaoRadius: 0.9, ssaoIntensity: 0.7 });
@@ -49,22 +53,29 @@ export async function createStage(canvas, { quality, onError } = {}) {
   let inspecting=false, framing=null, minDistance=ZOOM.near, elapsed=0;
   let groundAt = () => 0;
   function place() {
-    if(inspecting)horizon.place();
-    const pitch = inspecting ? 7.6*Math.PI/180 : framing ? framing.pitch*Math.PI/180 : campaignPitch(view.d);
-    const yaw = inspecting ? .31 : framing ? framing.bearing+(framing.motion ? .092*Math.sin(elapsed*.135):0) : 0;
+    const shot=inspecting?inspectionShot(inspecting,camera.aspect,elapsed):null;
+    const pitch = shot ? shot.pitch : framing ? framing.pitch*Math.PI/180 : campaignPitch(view.d);
+    const yaw = shot ? shot.yaw : framing ? framing.bearing+(framing.motion ? (framing.street?.06:.092)*Math.sin(elapsed*.135):0) : 0;
     const dx=Math.sin(yaw), dz=Math.cos(yaw), lateral=(framing?.lateral??0)*view.d;
-    const x=view.x+dz*lateral, z=view.z-dx*lateral;
-    const gy = groundAt(view.x, view.z)+(inspecting?1.11:(framing?.rise??0)*view.d);
-    const flat=Math.cos(pitch)*view.d;
-    camera.setPosition(x+flat*dx,gy+Math.sin(pitch)*view.d,z+flat*dz);
+    const x=shot?.x??(view.x+dz*lateral), z=shot?.z??(view.z-dx*lateral);
+    const gy = shot?.y??(groundAt(view.x,view.z)+(framing?.rise??0)*view.d);
+    const distance=shot?.d??view.d;
+    const flat=Math.cos(pitch)*distance;
+    camera.setPosition(x+flat*dx,gy+Math.sin(pitch)*distance,z+flat*dz);
     camera.lookAt(x,gy,z);
+    rim.visible=Boolean(shot||framing?.street&&framing.light===0);
+    if(shot||framing?.street)horizon.place(pitch,shot?yaw-(inspecting.bearing??yaw):yaw-framing.bearing);
+    if(rim.visible){
+      rim.setPosition(x+80*dz-105*dx,gy+17,z-80*dx-105*dz);
+      rim.lookAt(x,gy,z);
+    }
     // The sun follows the view so its shadows cover what is seen.
     const light=framing&&lights[framing.light];
     if(light) sun.setPosition(view.x+light.dir[0],gy+light.dir[1],view.z+light.dir[2]);
     else sun.setPosition(view.x - 230, gy + 210, view.z + 120);
     sun.lookAt(view.x, gy, view.z);
     sun.shadow.cascadeDistance = Math.min(320, view.d * 2.2 + 40);
-    scene.fog = light ? {kind:'linear',color:light.haze,near:view.d*.65,far:view.d*1.82+36}
+    scene.fog = light ? {kind:'linear',color:framing.street?light.streetHaze:light.haze,near:view.d*.76,far:view.d*1.82+36}
       : { kind: 'linear', color: hazeColour, near: view.d * 1.4 + 60, far: view.d * 3.6 + 260 };
   }
   const clampView = (v) => {
@@ -75,7 +86,11 @@ export async function createStage(canvas, { quality, onError } = {}) {
   const rig = {
     view,
     /** The ground height the camera should look at (the land's, once it is made). */
-    inspect(on){inspecting=on;horizon.set(on);},
+    inspect(spec){
+      inspecting=spec||false;elapsed=0;
+      horizon.set(Boolean(spec));
+    },
+    get inspection(){return inspecting;},
     setCombat(on){
       if(!on)rig.inspect(false);
       minDistance=on?STUDY_DISTANCE:ZOOM.near;
@@ -83,6 +98,7 @@ export async function createStage(canvas, { quality, onError } = {}) {
     },
     setFrame(spec){
       framing=spec;elapsed=0;
+      horizon.set(Boolean(spec?.street),spec?.light);
       const light=spec&&lights[spec.light];
       sky.intensity=light?.bounce??.30;
       sun.intensity=light?.strength??2.9;
@@ -98,7 +114,7 @@ export async function createStage(canvas, { quality, onError } = {}) {
     },
     /** Move toward the target each frame; a glide eases, otherwise the view follows closely. */
     update(seconds) {
-      if(framing?.motion) elapsed+=seconds;
+      if(framing?.motion||inspecting) elapsed+=seconds;
       const k = view.glide > 0 ? 1 - Math.exp(-seconds * 3.2) : 1 - Math.exp(-seconds * 14);
       view.x += (view.tx - view.x) * k;
       view.z += (view.tz - view.z) * k;
@@ -141,7 +157,7 @@ export async function createStage(canvas, { quality, onError } = {}) {
     jumpTo(x, z, d = view.td) {
       view.tx = x;
       view.tz = z;
-      view.td = Math.max(ZOOM.near, Math.min(ZOOM.far, d));
+      view.td = Math.max(framing?.street?6:ZOOM.near, Math.min(ZOOM.far, d));
       rig.snap();
     },
     /** The ground point under a point of the canvas (CSS pixels from its corner), or null. */

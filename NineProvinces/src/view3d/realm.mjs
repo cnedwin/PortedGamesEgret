@@ -8,14 +8,15 @@ import { createFatLine3D, createRingGeometry3D, createStandardMaterial3D, linear
 import { createGestures } from '@egret/engine/web/gestures';
 import { FACTIONS, LATER } from '../data/factions.mjs';
 import { NODES, project } from '../data/map.mjs';
-import { hexAt, hexCenter } from '../sim/hexgrid.mjs';
-import { vista, vistaReach } from './city-camera.mjs';
-import { FOOTPRINTS } from '../sim/land.mjs';
+import { hexAt, hexCenter, HEX_H } from '../sim/hexgrid.mjs';
+import { streetApproach, vista, vistaReach } from './city-camera.mjs';
+import { FOOTPRINTS, landAt } from '../sim/land.mjs';
 import { speedOf } from '../sim/military.mjs';
 import { createPlaces } from './cities.mjs';
 import { createFlora } from './flora.mjs';
 import { useSpatialFlora } from './canvas-policy.mjs';
 import { createRoads, along, routeLine } from './routes.mjs';
+import { createRoadside } from './roadside.mjs';
 import { createStage } from './stage.mjs';
 import { createRealmHost } from './native-host.mjs';
 import { createNativeMapMarkers } from './native-map-markers.mjs';
@@ -62,6 +63,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
   const caravan = createFairCaravan(stage);
   const ambient = createAmbient(scene, { quality: app.quality });
   const roads = createRoads(scene,{spatialBatches:performanceOptions?.spatialBatches!==false,nearSpatialBatches:performanceOptions?.nearSpatialBatches!==false});
+  const verge=createRoadside(scene,land,roads,app.quality==='low');
   const ownerColour = (id) => {
     const s = getState();
     const owner = s?.nodes[id]?.owner;
@@ -305,6 +307,10 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
       rig.view.tz += Math.sin(time * 0.05) * dt * drift.speed * 0.3;
       if (rig.view.tx > drift.to) rig.view.tx = drift.from;
     }
+    if(postcard){
+      const bounds=size();
+      if(Math.abs(bounds.width/Math.max(1,bounds.height)-rig.frame.aspect)>.035)view.frameCity(postcard);
+    }
     rig.update(dt);
     const s = getState();
     const day = Math.floor(s?.day ?? 0);
@@ -328,10 +334,12 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
     const reach = Math.min(290, rig.view.d * 1.5 + 100, rig.frame?.reach??Infinity);
     land.update(rig.view.x, rig.view.z, reach);
     const battleDetail = Boolean(mode);
-    flora.update(rig.view, battleDetail, postcard ? camera.position : null);
+    flora.update(rig.view, battleDetail, postcard||rig.inspection ? camera.position : null,rig.frame?.street);
     places.update(rig.view.x, rig.view.z, reach, rig.view.d, battleDetail,postcard?.id);
+    places.visit?.(postcard,s,dt,reducedMotion,camera);
     waters.update(dt, rig.view.d, battleDetail);
     roads.update(rig.view.d, battleDetail, rig.view);
+    verge.update(rig.view,Boolean(rig.inspection||rig.frame?.street),rig.frame?.street);
     ambient.update(dt, rig.view, reducedMotion, Boolean(postcard));
     caravan.update(s, rig.view, battleDetail || !showCommerce(), postcard);
     troops.begin();
@@ -492,11 +500,16 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
     frameCity(spec) {
       postcard=spec;
       seasonDay=-1;
-      if(!spec){rig.setFrame(null);return;}
+      if(!spec){rig.setFrame(null);places.visit?.(null,null,0,true,camera);return;}
       const f=FOOTPRINTS[spec.id],bounds=size();
-      const framing=vista(f,bounds.width/Math.max(1,bounds.height),spec.kind,spec.frame);
-      rig.setFrame({...framing,reach:vistaReach(framing,bounds.width/Math.max(1,bounds.height)),light:spec.light??0,motion:spec.motion&&!reducedMotion});
-      rig.jumpTo(f.x,f.z,Math.max(20,framing.d));
+      let framing=vista(f,bounds.width/Math.max(1,bounds.height),spec.kind,spec.frame);
+      const z=framing.street?f.z+f.b*HEX_H+.69:f.z;
+      if(framing.street){
+        const sample={};
+        framing=streetApproach(framing,f.x,z,(x,z)=>landAt(x,z,sample).height);
+      }
+      rig.setFrame({...framing,aspect:bounds.width/Math.max(1,bounds.height),reach:vistaReach(framing,bounds.width/Math.max(1,bounds.height)),light:spec.light??0,motion:spec.motion&&!reducedMotion});
+      rig.jumpTo(f.x,z,framing.d);
     },
     get postcard(){return postcard;},
     setMode(m) {
@@ -513,7 +526,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
   try {
     uiHost=await createRealmHost({canvas,uiParent,owner:app,scene,camera,frame,onError,performanceOptions});
     view.uiHost=uiHost;
-    app.scope.use(stage.horizon);app.scope.use(caravan);app.scope.use(land);app.scope.use(places);
+    app.scope.use(verge);app.scope.use(stage.horizon);app.scope.use(caravan);app.scope.use(land);app.scope.use(places);
     mapMarkers=createNativeMapMarkers(uiHost,{camera,sceneCanvas:canvas,deferredPlacement:performanceOptions?.markerPlacement!==false,onNode:id=>on.tapNode?.(id),onArmy:id=>on.tapArmy?.(id)});
     view.mapMarkers=mapMarkers;
     for(const n of Object.values(NODES)){

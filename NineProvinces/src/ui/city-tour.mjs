@@ -58,30 +58,31 @@ export function createTour(app,id){
     const who=node.owner?factionName(app.state,node.owner):say('无主','Independent');
     const line=say(...PROVINCES[city.prov])+'   /   '+who+'   /   '+(fair?fair.title:say('人口 ','Pop. ')+num(node.people??city.people));
     const lights=[say('夕照','Dusk'),say('晴昼','Day'),say('暮蓝','Twilight')];
-    const views=[say('城郭','City'),say('近景','Close'),say('山河','Land')];
+    const views=[say('城郭','City'),say('近景','Close'),say('山河','Land'),say('街巷','Street')];
     map.frameCity({kind:'tour',id,frame,light,motion:!app.calm()&&frame!==2});
     const bind={};
     function button(name,text,tap,props={}){
       const key='tour-'+name;bind[key]={tap:()=>{if(!ended&&!choosing)tap();}};
       return {type:'button',name:key,text,width:'fill',height:46,color:0x1b373a,border:{color:C.edge,width:1},size:14,...props};
     }
-    const page=wide=>{
+    const metrics=app.uiHost.metrics(),available=metrics.safe.width/metrics.uiScale;
+    const page=(wide,compact=false)=>{
       const header=row([
         button('prev',say('上城','Prev'),()=>cycle(-1),{width:50}),
         col([txt(caption,wide?20:getLanguage()==='en'?13:16,26,C.gold,{bold:true,fontFamily:getLanguage()==='en'?'Georgia':'KaiTi'}),txt(line,12,20,C.soft)],{height:46}),
         button('next',say('下城','Next'),()=>cycle(1),{width:50})
-      ],{anchor:'top',name:'tour-heading',width:wide?600:'98%',height:58,y:8,color:C.ink,alpha:.9,padding:6,border:{color:C.edge,width:1}});
+      ],{anchor:'top',name:'tour-heading',width:wide?600:compact&&available>620?580:'98%',height:58,y:8,color:C.ink,alpha:.9,padding:6,border:{color:C.edge,width:1}});
       const footer=row([
         button('list',number+' / 76',choose),
-        button('frame',views[frame],()=>{frame=(frame+1)%3;refresh('frame');}),
+        button('frame',views[frame],()=>{frame=(frame+1)%views.length;refresh('frame');}),
         button('light',lights[light],()=>{light=(light+1)%3;refresh('light');}),
         button('enter',say('入城','Enter'),()=>finish(true),{color:0x913526}),
         button('back',say('返回','Back'),()=>finish())
-      ],{anchor:'bottom',name:'tour-bar',width:wide?530:'98%',height:58,y:8,padding:6,color:C.ink,alpha:.94});
+      ],{anchor:'bottom',name:'tour-bar',width:wide?530:compact&&available>560?530:'98%',height:58,y:8,padding:6,color:C.ink,alpha:.94});
       return {type:'panel',layout:'free',width:'100%',height:'100%',children:[header,footer]};
     };
     panel?.close();
-    panel=game.show({label:caption,skin,root:page(false),portrait:page(false),tablet:page(true),tabletPortrait:page(false)},{bind,gamepad:true});
+    panel=game.show({label:caption,skin,root:page(false,true),portrait:page(false),tablet:page(true),tabletPortrait:page(false)},{bind,gamepad:true});
     inlay(game,panel,{'tour-heading':'board','tour-enter':'red','tour-bar':'board'});
     if(focus)panel.focus?.('tour-'+focus);
   }

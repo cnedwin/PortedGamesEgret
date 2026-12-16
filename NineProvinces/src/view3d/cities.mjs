@@ -22,7 +22,8 @@ import { UNIT, pavilion, roofAt } from './city-architecture.mjs';
 import { buildCityWards } from './city-wards.mjs';
 import { FOOTPRINTS, landAt, noise } from '../sim/land.mjs';
 import { cityIdentity, landmarkLayout, buildCityLandmarks, buildCityHarbour, buildOutlyingLandmarks } from './city-landmarks.mjs';
-import { roofFinish, stoneFinish, woodFinish } from './city-finishes.mjs';
+import { roofFinish, stoneFinish, woodFinish, weathering } from './city-finishes.mjs';
+import { createCityLife } from './city-life.mjs';
 import { createGeometryPrimer } from './geometry-primer.mjs';
 
 const STONE = 0x78674d,
@@ -110,6 +111,7 @@ function passFort(f, level, flags) {
   b.stone.add(UNIT.box, { position: [f.x, y0 + WH / 2 - 0.3, f.z], scale: [3.2, WH + 1.2, T + 0.8], rotation: [0, rot, 0], color: STONE_DARK });
   b.add(UNIT.box, { position: [f.x, y0 + 0.5, f.z], scale: [1.0, 1.1, T + 0.9], rotation: [0, rot, 0], color: ARCH });
   pavilion(b, [f.x, y0 + WH + 0.3, f.z], 2.4, 1.2, 0.8, { tiers: 2, rot });
+  const ornament = createConeGeometry3D({ radius: 0.21, height: 0.25, radialSegments: 6 });
   // Timber braces and a defended approach distinguish a mountain pass from a small town.
   for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
@@ -123,13 +125,17 @@ function passFort(f, level, flags) {
     }
     const x = f.x + Math.cos(rot) * side * 2.3,
       z = f.z - Math.sin(rot) * side * 2.3;
-    b.add(createConeGeometry3D({ radius: 0.21, height: 0.25, radialSegments: 6 }), {
+    b.add(ornament, {
       position: [x, y0 + WH + 0.16, z],
       rotation: [Math.PI, 0, 0],
       color: 0x777853
     });
   }
-  flags.push([f.x + Math.cos(rot) * 1.9, y0 + WH + 0.3, f.z - Math.sin(rot) * 1.9], [f.x - Math.cos(rot) * 1.9, y0 + WH + 0.3, f.z + Math.sin(rot) * 1.9]);
+  ornament.dispose();
+  flags.push(
+    [f.x + Math.cos(rot) * 1.9, y0 + WH + 0.3, f.z - Math.sin(rot) * 1.9],
+    [f.x - Math.cos(rot) * 1.9, y0 + WH + 0.3, f.z + Math.sin(rot) * 1.9]
+  );
   return b;
 }
 
@@ -187,30 +193,64 @@ function flagShape() {
   b.add(UNIT.box, { position: [0, 0.787, 0], scale: [0.047, 1.575, 0.047], color: 0x352614 });
   // Alternate raised warp and shadowed folds, with a dark sewn hem. All
   // the colours are relative to the owner's existing instance tint.
-  const vertices=[], colors=[];
-  function face(a,b,c,v) {
-    vertices.push(...a,...b,...c,...a,...c,...b);
-    for(let i=0;i<6;i++)colors.push(v,v,v*.95);
+  const vertices = [],
+    colors = [];
+  function face(a, b, c, v) {
+    vertices.push(...a, ...b, ...c, ...a, ...c, ...b);
+    for (let i = 0; i < 6; i++) colors.push(v, v, v * 0.95);
   }
-  const top=[[0,1.488,0],[.081,1.463,.032],[.227,1.445,.109],[.421,1.477,.076],[.574,1.427,-.01],[.698,1.439,-.031]];
-  const bands=[0,.033,.056,.463,.484,.521];
-  const shades=[.115,.74,.414,.735,.418];
-  const point=(i,v)=>[top[i][0]+v*i*.009,top[i][1]-v,top[i][2]-v*i*.011];
-  for(let i=0;i<top.length-1;i++){
-    for(let j=1;j<bands.length;j++){
-      const a=point(i,bands[j-1]), d=point(i+1,bands[j-1]), b=point(i,bands[j]), c=point(i+1,bands[j]);
-      const k=shades[i]*[0,.18,1.23,1,1.23,.18][j];
-      face(a,b,c,k);face(a,c,d,k);
+  const top = [
+    [0, 1.488, 0],
+    [0.081, 1.463, 0.032],
+    [0.227, 1.445, 0.109],
+    [0.421, 1.477, 0.076],
+    [0.574, 1.427, -0.01],
+    [0.698, 1.439, -0.031]
+  ];
+  const bands = [0, 0.033, 0.056, 0.463, 0.484, 0.521];
+  const shades = [0.115, 0.74, 0.414, 0.735, 0.418];
+  const point = (i, v) => [top[i][0] + v * i * 0.009, top[i][1] - v, top[i][2] - v * i * 0.011];
+  for (let i = 0; i < top.length - 1; i++) {
+    for (let j = 1; j < bands.length; j++) {
+      const a = point(i, bands[j - 1]),
+        d = point(i + 1, bands[j - 1]),
+        b = point(i, bands[j]),
+        c = point(i + 1, bands[j]);
+      const k = shades[i] * [0, 0.18, 1.23, 1, 1.23, 0.18][j];
+      face(a, b, c, k);
+      face(a, c, d, k);
     }
   }
-  face(point(5,0),[1.045,1.482,.07],point(5,.158),.492);
-  face(point(5,.204),[.891,1.203,.022],point(5,.315),.363);
-  face(point(5,.521),[.979,.971,.052],point(5,.369),.51);
-  const cloth=createGeometry3D({positions:vertices,colors});
-  const tip=createConeGeometry3D({radius:.058,height:.162,radialSegments:6});
-  b.add(cloth,{keepColors:true,color:0xffffff});
-  b.add(tip,{position:[0,1.62,0],color:0xb68b48});
-  cloth.dispose();tip.dispose();
+  // A lozenge woven across the fold, on both faces of the standard.
+  // The centre and both edges follow the original piecewise cloth profile.
+  for (const offset of [-0.007, 0.007]) {
+    const weave = (u, v) => {
+      const i = Math.floor(u),
+        a = point(i, v),
+        b = point(i + 1, v);
+      return a.map((d, j) => d + (b[j] - d) * (u - i) + (j === 2 ? offset : 0));
+    };
+    for (const side of [-1, 1]) {
+      const corner = weave(3 + side * 0.879, 0.262),
+        core = weave(3 + side * 0.43, 0.262);
+      for (const sign of [-1, 1]) {
+        const edge = weave(3, 0.262 + sign * 0.172),
+          inner = weave(3, 0.262 + sign * 0.081);
+        face(edge, corner, core, 0.121);
+        face(inner, edge, core, 0.121);
+        face(weave(3, 0.262), inner, core, 1.37);
+      }
+    }
+  }
+  face(point(5, 0), [1.045, 1.482, 0.07], point(5, 0.158), 0.492);
+  face(point(5, 0.204), [0.891, 1.203, 0.022], point(5, 0.315), 0.363);
+  face(point(5, 0.521), [0.979, 0.971, 0.052], point(5, 0.369), 0.51);
+  const cloth = createGeometry3D({ positions: vertices, colors });
+  const tip = createConeGeometry3D({ radius: 0.058, height: 0.162, radialSegments: 6 });
+  b.add(cloth, { keepColors: true, color: 0xffffff });
+  b.add(tip, { position: [0, 1.62, 0], color: 0xb68b48 });
+  cloth.dispose();
+  tip.dispose();
   return b.build();
 }
 
@@ -219,13 +259,18 @@ function flagShape() {
  * `update(x, z, reach)` to build what has come near, and `recolour()` after places change hands.
  */
 export function createPlaces(scene, { quality = 'medium', colourOf, renderer, prepareGeometry = true }) {
-  const material = woodFinish(), stoneMaterial = stoneFinish(), roofMaterial = roofFinish();
+  const tile = weathering();
+  const material = woodFinish(tile),
+    stoneMaterial = stoneFinish(tile),
+    roofMaterial = roofFinish(tile);
   const built = new Map();
   const levels = new Map();
   const anchors = Object.values(FOOTPRINTS);
-  let admissionOrder = anchors, previousFocus = null;
+  let admissionOrder = anchors,
+    previousFocus = null;
   const proxyMaterial = createStandardMaterial3D({ vertexColors: true, roughness: 0.94, metallic: 0, flatShading: true });
   const stats = {
+    market: null,
     detailed: 0,
     proxy: 0,
     hidden: 0,
@@ -253,8 +298,7 @@ export function createPlaces(scene, { quality = 'medium', colourOf, renderer, pr
     const node = NODES[f.id];
     const level = (f.level ?? landAt(f.x, f.z, {}).height) + 0.02;
     const spots = [];
-    const parts =
-      node.kind === 'city' ? walledCity(f, level, spots) : node.kind === 'pass' ? passFort(f, level, spots) : harbour(f, level, spots);
+    const parts = node.kind === 'city' ? walledCity(f, level, spots) : node.kind === 'pass' ? passFort(f, level, spots) : harbour(f, level, spots);
     const group = [];
     for (const [builder, mat] of [
       [parts.stone, stoneMaterial],
@@ -276,7 +320,7 @@ export function createPlaces(scene, { quality = 'medium', colourOf, renderer, pr
       group.push(mesh);
     }
     built.set(f.id, group);
-    return { meshes: group, spots };
+    return { meshes: group, spots, hearths: parts.hearths ?? [] };
   }
   function publishFlags(id, spots) {
     for (const p of spots) {
@@ -328,8 +372,43 @@ export function createPlaces(scene, { quality = 'medium', colourOf, renderer, pr
     const [r, g, b] = c === null || c === undefined ? [0.55, 0.53, 0.5] : linearColor3D(c);
     flags.setColorAt(i, r, g, b);
   }
+  let life = null;
+  function leave() {
+    life?.dispose();
+    life = stats.market = null;
+    material.shader.uniforms[0] = 0;
+  }
+  function visit(view, state, dt, reduced, camera) {
+    if (retired) return;
+    const town = view?.kind === 'tour' && (view.frame === 0 || view.frame === 1 || view.frame === 3) ? FOOTPRINTS[view.id] : null;
+    if (town?.kind !== 'city' || !levels.get(town.id)?.showing) {
+      if (life) leave();
+      return;
+    }
+    const day = Math.floor(state?.day ?? 0);
+    // The campaign clock is stopped during a visit. Sample its market and
+    // siege records once, including a newly started visit to the same town.
+    if (life?.stats.city !== town.id || life.stats.day !== day) {
+      leave();
+      const order = state?.fair?.records?.[0];
+      const fair = !!(
+        order?.place === town.id &&
+        !order.outcome &&
+        !state.over &&
+        state.fair.owner === state.player &&
+        state.nodes[town.id]?.owner === state.player &&
+        state.factions[state.player]?.alive
+      );
+      const siege = !!(state?.nodes?.[town.id]?.siege || Object.values(state?.armies ?? {}).some((a) => a.troops > 0 && a.besieging === town.id));
+      life = createCityLife(scene, town, day, siege, fair, quality === 'low', stoneMaterial, levels.get(town.id).hearths);
+      stats.market = life.stats;
+    }
+    material.shader.uniforms[0] = view.light === 2 ? 0.716 : view.light === 1 ? 0.046 : 0.396;
+    life.update(dt, reduced || view.motion === false, camera, view.light ?? 0);
+  }
   return {
     meshes: built,
+    visit,
     stats,
     /** Build the places within `reach` of (x, z). */
     update(x, z, reach, zoom = 70, forceDetail = false, focusId = null) {
@@ -369,6 +448,7 @@ export function createPlaces(scene, { quality = 'medium', colourOf, renderer, pr
           for (const mesh of record.detail) mesh.visible = false;
           const geometries = [...record.detail.map((mesh) => mesh.geometry), flags.geometry];
           record.spots = detail.spots;
+          record.hearths = detail.hearths;
           primer.enqueue(geometries, () => {
             if (!retired) record.prepared = true;
           });
@@ -410,6 +490,7 @@ export function createPlaces(scene, { quality = 'medium', colourOf, renderer, pr
       if (retired) return;
       retired = true;
       primer.dispose();
+      leave();
       // These merged place geometries and shared materials belong to this
       // realm. Module-level primitive templates are borrowed, not disposed.
       for (const record of levels.values()) {
@@ -424,6 +505,7 @@ export function createPlaces(scene, { quality = 'medium', colourOf, renderer, pr
       flags.geometry.dispose();
       flags.material.dispose();
       for (const mat of [material, stoneMaterial, roofMaterial, proxyMaterial]) mat.dispose();
+      tile.dispose();
       levels.clear();
       built.clear();
       flagSpots.length = 0;
