@@ -2,6 +2,7 @@
 export const PLOT = 11;
 export const YARD = 42;
 export const HALL_AT = Object.freeze({ x: 0, z: -24 });
+export const LANDMARK_AT = Object.freeze({ x: 24, z: HALL_AT.z - 5 });
 export const GATE_AT = Object.freeze({ x: 0, z: YARD - 6 });
 
 /** Keep historical save indices in the same order as the courtyard plots. */

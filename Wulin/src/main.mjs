@@ -893,7 +893,10 @@ const actions = {
   },
   'scenic-frame'() {
     if(ui.page!=='seat'||!ui.commandCollapsed)return;
-    ui.scenicFrame=(ui.scenicFrame+1)%(picture.seat?.subject?3:2);
+    ui.scenicFrame=ui.scenicFrame===3 ? 1 : (ui.scenicFrame+1)%(picture.seat?.subject?3:2);
+  },
+  'scenic-place'() {
+    if(ui.page==='seat'&&ui.commandCollapsed)ui.scenicFrame=ui.scenicFrame===3 ? 0 : 3;
   },
   'scenic-light'() {
     if(ui.page==='seat'&&ui.commandCollapsed)ui.scenicLight=(ui.scenicLight+1)%4;

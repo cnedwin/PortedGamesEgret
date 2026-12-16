@@ -10,13 +10,34 @@ Wulin is an independently developed wuxia sect management demo being built for [
 >
 > The rules, numbers, saves and the editor are in place. The native interface uses the portraits and scene paintings in `art-handoff/`, and the sect's seat and its fights are drawn in 3D with the engine from models made in code; people are skinned bodies on a skeleton, their actions baked into animation clips and played through a mixer. Where a device cannot draw 3D, a painting stands in for the seat and fights are settled in writing. The map of the realm is a 3D model: mountains, two great rivers, a lake and the sea, walled cities and mountain seats, roads, forests, farmland and a frontier wall, with each sect's lands tinted in its colour (`tools/realm.html` shows it on its own). Roads between a sect's own strongholds, and to those of friendly sects, are trade routes that bring silver every ten days, with carts on them in the model; a column marches up the road when you attack. Each of the twelve sects builds in its own manner (red walls and yellow tiles for Shaolin, flat roofs and white walls for Kunlun, white walls, black tiles and stepped gables for the Cao Gang, thatch for the Beggars, and so on) and has its own landmark in a corner of its seat; trees and plants come from CC0 model files (see ASSETS.md). The seat is laid out on an axis: the hall on a terrace at the head of an avenue, the drill yards either side of it, living quarters to the east and workshops to the west, with a pond, a bridge, a bamboo grove, lanterns and flower beds inside the wall; banners, smoke, birds, falling petals and carp move, and the light turns with the hour from dawn to night. Surfaces are matt and lit, each with a grain made in code (plaster, courses of tile, weave, clumps of leaves) and colour that shades from foot to top; the sun, the moon and the stars are in the sky, there is mist and shafts of light at dawn and dusk, and shadows have soft edges. The model of the realm has hamlets, pagodas, paddies and five kinds of tree, rivers that run and surf on the shore. The game is one screen: the 3D picture fills it, and the matter in hand, the panel of orders and the lists sit over the picture; nothing scrolls as a page. Space holds or releases time and the keys 1 to 3 set its pace. People are shown on the same name plate wherever they are listed, and open the same panel; each season ends with a report, and great matters (a stronghold taken or lost, a succession, the summit) are each announced on a sheet of their own. The title, realm and battles have separate original scores. The prologue, report cues and martial art names include a Taiwanese Mandarin female voice. The browser can read dynamic details using a Taiwan Mandarin system voice when available. Wind, birds and insects follow the visual clock in the seat. The 3D model and painted map share wind and water, with footfalls and gear during a visible march. Each weapon family and impact has its own sound. Music, ambience and combat effects dip during narration. Music, ambience, effects and narration have separate volume and mute settings.
 
+## 十二派山门 · The twelve courtyards
+
+| 门派 · Sect | 正殿与远景 · Hall and skyline | 观景地标 · Landmark |
+|---|---|---|
+| 少林寺 · Shaolin | 重檐金瓦、秋林 · Golden eaves and autumn trees | 塔林 · Pagoda grove |
+| 武当派 · Wudang | 八角青瓦、云峰 · Octagonal crown and misty peaks | 太极台 · Taiji court |
+| 峨嵋派 · Emei | 金顶莲瓣、双瀑 · Gilded lotus and twin falls | 金顶钟楼 · Belfry |
+| 华山派 · Huashan | 石脊、绝壁 · Stone ridges and sheer cliffs | 剑冢 · Sword mound |
+| 丐帮 · Beggars’ Guild | 茅檐、村舍 · Thatch and village roofs | 义营 · Camp |
+| 明教 · Ming | 赤瓦、丹霞 · Crimson tiles and red cliffs | 圣火坛 · Flame altar |
+| 昆仑派 · Kunlun | 白墙金顶、雪岭 · White walls and snow peaks | 白塔 · Stupa |
+| 漕帮 · Canal Guild | 马头墙、江帆 · Stepped gables and river sails | 码头 · Wharf |
+| 药王谷 · Medicine Valley | 青瓦、梯田 · Green tiles and terraces | 药庐 · Herbal workshop |
+| 崇圣寺 · Chongsheng | 金脊塔冠、山塔 · Gilded spires and hill pagodas | 三塔 · Three pagodas |
+| 全真教 · Quanzhen | 双阁、苍松 · Twin towers and pines | 碑林 · Stone inscriptions |
+| 唐门 · Tang | 悬楼铜轮、索桥 · Brass gears and suspension bridges | 机关台 · Gearworks |
+
+各派沿用相同的建设地块。正殿两侧的陈设会在动工时让位，拆除后恢复。占领分舵后，山门风格随当前归属变化。
+
+All sects share the same construction plots. Building on a plot beside the hall replaces its ornament until the plot is vacant again. A captured seat takes on the style of its current owner.
+
 ## 江湖行帖与观景 · Wayfarer and scenic views
 
 从山门的「建筑」或「江湖」打开「江湖行帖」。每季任选一条路线，第二条优先找新印。沿金色路标走过三驿，每驿可帮当地人解难，或经商换银两和当地物产。三次行义另奖 2 威望，三次经商另奖 50 两，兼而有之另得 6 粮。第三驿统一结算。每五枚不同的印记另奖 5 威望，总威望上限 1000。集齐二十枚后仍可接帖。交帖后下季从终点接力，未交的旧帖过季作废。中途可存档。
 
 在山门或江湖点「观景」或按 `V` 收起经营界面。左上角可返回，右上角控制时间，右下角可拉近、拉远和恢复全景。山门观景时默认藏起建筑名，镜头缓缓绕行。打开建筑名或系统的减少动态效果即可停下自动运镜。经营时镜头停在手动选定的位置。
 
-山门观景左下角有两个按钮。左侧依次预览夕照、夜灯、晨曦，再回到当前时辰。右侧可看正殿和院内人物，再回到原机位。拖动或缩放可以接管镜头。切换光照不会改动日期或推进经营。点「山门指令」回到进入观景前的视角。
+山门观景左下角有三个按钮。第一个依次预览夕照、夜灯、晨曦，再回到当前时辰。第二个可看正殿和院内人物，再回到原机位。第三个以本派地标命名，点它可看后院，再点「回原景」返回。拖动或缩放可以接管镜头。切换光照不会改动日期或推进经营。点「山门指令」回到进入观景前的视角。
 
 山门的木雕、石阶、旧金、彩绘、窗纸和织物共用材质图集。近景可看人物的眉眼、衣褶与步态。低画质设备按太阳方向把建筑、树木和人物投影到庭院地面，夜间用殿灯和炉火照亮近处。
 
@@ -24,7 +45,7 @@ Open **Wayfarer** under Seat → Build or on the realm map. Choose a route once 
 
 Press `V` or choose the scenic view on the seat or realm map to hide the command panels. Return at top left, change the pace at top right and zoom or reset at bottom right. At the seat, enabling building names or reduced motion stops the automatic orbit. The management camera stays put.
 
-In scenic mode at the seat, the lower left controls cycle through sunset, night, dawn and live time, or frame the hall and a resident before returning to your original view. Drag or zoom to interrupt a camera move. Changing light leaves the campaign clock alone. Returning to commands restores your camera.
+In scenic mode at the seat, the lower left controls cycle through sunset, night, dawn and live time, or frame the hall and a resident before returning to your original view. The third control takes you to the landmark named on the button. Choose Return to go back. Drag or zoom to interrupt a camera move. Changing light leaves the campaign clock alone. Returning to commands restores your camera.
 
 Carved wood, stone, aged metal, painted trim, paper and silk share a material atlas. The close shot reveals painted faces, layered robes and footsteps. On low settings, sunlight projects buildings, trees and people onto the courtyard floor. Lanterns and the censer cast local light at night.
 

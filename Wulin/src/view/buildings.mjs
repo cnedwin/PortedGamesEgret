@@ -11,6 +11,7 @@
 import { Mesh3D, Object3D } from '@egret/engine/world3d';
 export { updateLanterns } from './craft.mjs';
 import { BRONZE, COURSES, PAINT, PAPER as RICE_PAPER, PLASTER, SILK, STONE as GRANITE, crafted, glaze } from './craft.mjs';
+import { hallArt, hallWindow, decorateFront, crown } from './hall-art.mjs';
 import { seatRoof } from './seat-roof.mjs';
 import { PLOT } from '../core/seat-layout.mjs';
 import { BALL, BOX, ROD, SPIKE, TAPER, beam, glow, grad, heightSurface, model, shade, toon } from './shapes.mjs';
@@ -75,10 +76,11 @@ export const STYLES = {
 };
 const PLAIN = { wall: 0xe9e1cf, column: 0x9c2f24, tile: 0x3f4a52, hall: 0x3f6a55, stone: 0xbdb7a6, wood: 0x6e4a2b, beam: 0x2f6f73, beam2: 0x2f4f8f, roof: 'hip', curl: 1 };
 /** Sets the palette and the roof for the buildings that follow. */
-function dress(style) {
+function dress(style, hall = false) {
   const look = { ...PLAIN, ...(STYLES[style] ?? {}) };
-  WALL = look.wall;
-  COLUMN = look.column;
+  const art = hall ? hallArt[style] : null;
+  WALL = art?.wall ?? look.wall;
+  COLUMN = art?.column ?? look.column;
   TILE = look.tile;
   TILE_GREEN = look.hall;
   TILE_GOLD = look.roof === 'thatch' ? look.hall : 0xad9053;
@@ -101,7 +103,7 @@ const LANTERN = glow(0xff7a3a, 1.5),
  * the eaves, `rise` the height of the ridge above them.
  */
 function roof(w, d, rise, tile, y, quality, main = false, overhang = false) {
-  if (ROOF !== 'hip') return plainRoof(w, d, rise, tile, y, quality);
+  if (ROOF !== 'hip') return plainRoof(w, d, rise, tile, y, quality, main);
   if (quality) return seatRoof(w, d, rise, tile, y, {
     curl: CURL, wood: WOOD, trim: BEAM, material: glaze(), main, overhang, low: quality === 'low',
   });
@@ -156,7 +158,7 @@ function roof(w, d, rise, tile, y, quality, main = false, overhang = false) {
 
 const STRAW = toon();
 /** The roofs that are not hipped: two straight slopes (plain, or between stepped end walls), thatch, or flat. */
-function plainRoof(w, d, rise, tile, y, quality) {
+function plainRoof(w, d, rise, tile, y, quality, main) {
   const hw = w / 2,
     hd = d / 2,
     node = new Object3D();
@@ -174,7 +176,7 @@ function plainRoof(w, d, rise, tile, y, quality) {
     // A slab behind a parapet with a dark band, and a gilded ornament at each corner and in the middle.
     parts.push([BOX, [0, y + 0.1, 0], [w * 0.86, 0.2, d * 0.86], shade(WALL, 0.9)], [BOX, [0, y + 0.42, 0], [w * 0.9, 0.5, d * 0.9], tile], [BOX, [0, y + 0.72, 0], [w * 0.93, 0.12, d * 0.93], shade(WALL, 1.02)], [BOX, [0, y + 0.2, 0], [w * 0.91, 0.07, d * 0.91], GOLD]);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([ROD, [sx * hw * 0.84, y + 1.1, sz * hd * 0.84], [0.1, 0.7, 0.1], GOLD], [SPIKE, [sx * hw * 0.84, y + 1.6, sz * hd * 0.84], [0.14, 0.34, 0.14], GOLD]);
-    if (w > 7) parts.push([ROD, [0, y + 1.1, 0], [0.5, 0.6, 0.5], GOLD], [SPIKE, [0, y + 1.9, 0], [0.5, 1.0, 0.5], GOLD], [BALL, [0, y + 2.5, 0], 0.14, GOLD]);
+    if (w > 7 && !(quality && main)) parts.push([ROD, [0, y + 1.1, 0], [0.5, 0.6, 0.5], GOLD], [SPIKE, [0, y + 1.9, 0], [0.5, 1.0, 0.5], GOLD], [BALL, [0, y + 2.5, 0], 0.14, GOLD]);
     addFrame();
     return node;
   }
@@ -250,7 +252,8 @@ function lattice(x, y, z, w, h, quality) {
  * @param spec.rail      a balustrade round the platform
  * @param spec.plaque    the colour of the board over the door, or null
  */
-function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false, door = COLUMN, rail = false, plaque = null, lamps = true, upper = false }) {
+function hall({ quality, main = false, school = null, capRise = null, w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false, door = COLUMN, rail = false, plaque = null, lamps = true, upper = false }) {
+  const art = main && quality && hallArt[school];
   const node = new Object3D();
   const front = d / 2,
     top = platform + h;
@@ -365,7 +368,7 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
       for (const sx of [-0.2, 0.2]) for (const k of [0.25, 0.5, 0.75]) parts.push([quality ? BOX : BALL, [side * 0.44 + sx, platform + dh * k, wallZ + 0.09], quality ? .064 : 0.035, GOLD]);
       parts.push([ROD, [side * 0.12, platform + dh * 0.5, wallZ + 0.1], [0.05, 0.02, 0.05], GOLD, [Math.PI / 2, 0, 0]]);
     }
-    if (plaque !== null) parts.push([BOX, [0, top - 0.52, front + 0.14], [1.7, 0.56, 0.08], GOLD], [BOX, [0, top - 0.52, front + 0.17], [1.5, 0.4, 0.06], plaque]);
+    if (plaque !== null && !art) parts.push([BOX, [0, top - 0.52, front + 0.14], [1.7, 0.56, 0.08], GOLD], [BOX, [0, top - 0.52, front + 0.17], [1.5, 0.4, 0.06], plaque]);
     if (quality) {
       // A pierced transom on the doors, a gold inlay on the plaque.
       for (const side of [-1,1]) {
@@ -379,19 +382,43 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
         for (const offset of [-.2,0,.2]) parts.push(
           [BOX,[x+offset,platform+dh*.77,wallZ+.106],[.12,.12,.03],0xcfae71,[0,0,Math.PI/4]]);
       }
-      if (plaque) for (const dx of [-.4,0,.4]) parts.push(
+      if (plaque && !art) for (const dx of [-.4,0,.4]) parts.push(
         [BOX,[dx,top-.52,front+.21],[.21,.21,.03],0xe3b967,[0,0,Math.PI/4]],
         [BOX,[dx,top-.52,front+.23],[.105,.105,.02],plaque,[0,0,Math.PI/4]]);
     }
     // Windows either side of the door, and along the sides of a wide hall.
     const span = (w - 2.6) / 2;
     const count = quality && main ? 2 : span > 3.4 ? 2 : span > 1.3 ? 1 : 0;
+    const windowMaker = art ? hallWindow.bind(null, school) : lattice;
     for (const side of [-1, 1])
       for (let i = 0; i < count; i++) {
-        const made = lattice(side * (1.3 + (span * (i + 0.5)) / count), platform + h * 0.56, wallZ + 0.01, Math.min(1.3, span / count - 0.5), h * 0.36, quality);
+        const made = windowMaker(side * (1.3 + (span * (i + 0.5)) / count), platform + h * 0.56, wallZ + 0.01, Math.min(1.3, span / count - 0.5), h * 0.36, quality);
         parts.push(...made.frame);
         glass.push(made.pane);
       }
+  }
+  const swept = quality && ROOF === 'hip';
+  const roofBase = top + (swept ? .54 : .2);
+  const upperY = top + h * (swept ? .48 : .34);
+  if (art) {
+    const detail = [];
+    decorateFront(detail, school, platform, top, front, w);
+    node.addChild(crafted(detail));
+    if (art.crown !== 'double') {
+      const cap = [], panes = [];
+      // High-level halls keep the same crest on their narrower upper floor.
+      const k = storeys === 1 ? 1 : .7;
+      const base = storeys === 1 ? roofBase : upperY + .2 + h*k + (swept ? .54 : .2)
+        + (ROOF === 'flat' ? .78*(1-k) : 0);
+      crown(school, cap, { rise:h*art.rise, tile, top:0,
+        width:w+2.8, depth:d+2.8, roof:ROOF, windowLight:panes });
+      for (const [,p,s] of [...cap,...panes]) {
+        for (let i=0;i<3;i++) { p[i]*=k; s[i]*=k; }
+        p[1]+=base;
+      }
+      glass.push(...panes);
+      node.addChild(crafted(cap));
+    }
   }
   // The beam over the columns, and the band of painted brackets that carries the eaves.
   for (const z of [front, -front]) parts.push([BOX, [0, top - 0.14, z], [w + 0.3, 0.28, 0.22], BEAM], [BOX, [0, top - 0.02, z], [w + 0.34, 0.05, 0.26], GOLD]);
@@ -418,9 +445,8 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
   }
   node.lanterns = lit.map(part => part[1]);
   if (!quality && lit.length) node.addChild(model(lit, LANTERN, false));
-  const swept = quality && ROOF === 'hip';
-  const doubleEave = main && swept && storeys === 1;
-  node.addChild(roof(w + 2.8, d + 2.8, h * (doubleEave ? .44 : .62), tile, top + (swept ? .54 : .2), quality, main, doubleEave || storeys > 1));
+  const doubleEave = main && swept && storeys === 1 && (!art || art.crown === 'double');
+  node.addChild(roof(w + 2.8, d + 2.8, h * (capRise ?? (art && storeys === 1 ? art.rise : doubleEave ? .44 : .62)), tile, roofBase, quality, main || (ROOF === 'flat' && capRise != null), doubleEave || storeys > 1));
   if (doubleEave) {
     const neck = top + 1.26;
     node.addChild(crafted([
@@ -431,8 +457,8 @@ function hall({ quality, main = false, w, d, h, tile = TILE, storeys = 1, platfo
     node.addChild(roof(w+.25,d+.36,h*.56,tile,neck+.82,quality,true));
   }
   if (storeys > 1) {
-    const above = hall({ quality, w: w * 0.62, d: d * 0.62, h: h * 0.7, tile, platform: 0.2, door, lamps: false, upper: true });
-    above.setPosition(0, top + h * (swept ? .48 : .34), 0);
+    const above = hall({ quality, capRise: art && art.crown !== 'double' ? art.rise : null, w: w * 0.62, d: d * 0.62, h: h * 0.7, tile, platform: 0.2, door, lamps: false, upper: true });
+    above.setPosition(0, upperY, 0);
     node.addChild(above);
   }
   return node;
@@ -494,7 +520,7 @@ const pitMouth = (z) => [[BOX, [-0.8, 1.0, z], [0.22, 2.0, 0.22], WOOD], [BOX, [
 
 /** How each building kind looks. Level raises a hall or adds a storey. */
 const KINDS = {
-  hall: (level, quality) => hall({ quality, main: true, w: 8.4, d: 5.6, h: 3 + level * 0.15, tile: level >= 4 ? TILE_GOLD : TILE_GREEN, storeys: level >= 3 ? 2 : 1, platform: 1.1, rail: true, plaque: 0x1f2a44 }),
+  hall: (level, quality, school) => hall({ quality, school, main: true, w: 8.4, d: 5.6, h: 3 + level * 0.15, tile: level >= 4 && !(quality && hallArt[school]) ? TILE_GOLD : TILE_GREEN, storeys: level >= 3 ? 2 : 1, platform: 1.1, rail: true, plaque: 0x1f2a44 }),
   gate(level, quality) {
     const node = new Object3D();
     const parts = [
@@ -670,8 +696,8 @@ const KINDS = {
  * A building with a fire burning in it carries `smoke`: where its smoke rises from, as [x, y, z].
  */
 export function createBuilding(kind, level = 1, style = null, seatQuality = null) {
-  dress(style);
-  const node = (KINDS[kind] ?? KINDS.dorm)(level, seatQuality);
+  dress(style, kind === 'hall' && seatQuality);
+  const node = (KINDS[kind] ?? KINDS.dorm)(level, seatQuality, style);
   node.lanterns ??= [];
   return node;
 }

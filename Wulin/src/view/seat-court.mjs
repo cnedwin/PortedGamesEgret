@@ -1,14 +1,19 @@
 // The main approach shares the hall's stone, silk and bronze atlas.
 // Jointed risers and reliefs read at the low camera angle in the portrait view.
-import { BOX, BALL, ROD, shade } from './shapes.mjs';
-import { BRONZE, STONE, SILK, crafted } from './craft.mjs';
+import { BOX, BALL, ROD, shade, mix } from './shapes.mjs';
+import { BRONZE, STONE, SILK, WOOD, crafted } from './craft.mjs';
+import { votive, pavementSeal } from './seat-relics.mjs';
+import { gardenPath } from './seat-approach.mjs';
 import { pave } from './seat-garden.mjs';
 
-export function processionalCourt(hallZ,censerZ){
+export function processionalCourt(hallZ,censerZ,region,lit){
   const parts=[];
-  pave(parts);
-  for (const p of parts) p[5]=STONE;
-  const stone=(x,y,z,w,h,d,tint)=>parts.push([BOX,[x,y,z],[w,h,d],tint,null,STONE]);
+  pave(parts,region);
+  const timber=['caobang','gaibang'].includes(region.id);
+  for(const p of parts)p[5]=timber&&Math.abs(p[1][0])<2.52 ? WOOD : STONE;
+  pavementSeal(parts,region);
+  gardenPath(parts,region,lit);
+  const stone=(x,y,z,w,h,d,tint)=>parts.push([BOX,[x,y,z],[w,h,d],mix(tint,region.slate,.58),null,STONE]);
   stone(0,.3,hallZ-1,22,.6,15,0x86877c);
   stone(0,.56,hallZ-1,22.4,.12,15.4,0xa8ab9d);
   for(let i=0;i<3;i++){
@@ -32,6 +37,8 @@ export function processionalCourt(hallZ,censerZ){
       }
     }
   }
+  const relic=votive(parts,lit,region.id,censerZ);
+  if(!relic.classic)return {mesh:crafted(parts),smoke:relic.smoke};
   stone(0,.196,censerZ,1.54,.31,1.54,0x74796e);
   stone(0,.37,censerZ,1.7,.09,1.7,0xb1af96);
   const bronze=(shape,x,y,dz,scale,c)=>parts.push([shape,[x,y,censerZ+dz],scale,c,null,BRONZE]);
@@ -53,11 +60,11 @@ export function processionalCourt(hallZ,censerZ){
     bronze(ROD,Math.sin(a)*.127,1.62,Math.cos(a)*.127,[.012,.45,.012],0x754027);
     bronze(BALL,Math.sin(a)*.127,1.85,Math.cos(a)*.127,.02,0xff9856);
   }
-  return crafted(parts);
+  return {mesh:crafted(parts),smoke:relic.smoke};
 }
 
-export function banner(color) {
-  const parts=[],gold=0xf0ca7b,ink=0x293939;
+export function banner(color,region) {
+  const parts=[],gold=region.accent,ink=shade(region.border,.58);
   function stripe(x,y,w,h,d,tint,roll=0){
     parts.push([BOX,[x,y,0],[w,h,d],tint,[0,0,roll],SILK]);
   }
@@ -68,9 +75,17 @@ export function banner(color) {
     stripe(.5,s*.84,1,.031,.05,gold);
     stripe(.5,s*.53,.053,.32,.04,gold);
   }
-  stripe(.5,0,.57,.57,.05,gold,Math.PI/4);
-  stripe(.5,0,.486,.486,.059,ink,Math.PI/4);
-  stripe(.5,0,.23,.23,.068,gold,Math.PI/4);
-  stripe(.5,0,.092,.092,.074,ink);
+  if(region.id==='wudang'||region.id==='quanzhen'){
+    for(let i=-1;i<=1;i++)stripe(.5,i*.18,.67,.074,.06,gold);
+    stripe(.5,0,.094,.088,.071,ink);
+  }else if(['huashan','kunlun','mingjiao'].includes(region.id)){
+    for(let i=-1;i<=1;i++)stripe(.5+i*.21,0,.085,i?.42:.86,.058,gold,-i*.32);
+  }else{
+    const spin=region.id==='caobang'||region.id==='gaibang'?0:Math.PI/4;
+    stripe(.5,0,.57,.57,.05,gold,spin);
+    stripe(.5,0,.486,.486,.059,ink,spin);
+    stripe(.5,0,.23,.23,.068,gold,spin);
+    stripe(.5,0,.092,.092,.074,ink);
+  }
   return crafted(parts);
 }

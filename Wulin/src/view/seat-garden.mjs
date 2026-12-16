@@ -80,7 +80,7 @@ export function smokePlumes(node) {
 
 // Staggered ashlar, with a darker stone margin and small gaps of mortar.
 // Everything goes into the existing architecture batch.
-export function pave(parts) {
+export function pave(parts,region) {
   const random = scatter(1729);
   function paving(x,z,w,d,columns,rows,tone,y) {
     const width=w/columns, depth=d/rows;
@@ -95,43 +95,53 @@ export function pave(parts) {
       }
     }
   }
-  paving(0,12.5,4.96,47,3,38,0x8c978e,.084);
-  paving(0,-14.15,17.8,6.3,10,5,0x90998e,.09);
+  const course={
+    caobang:[1,68,6,12], gaibang:[2,46,6,8], tangmen:[4,37,13,4],
+    kunlun:[2,26,6,4],chongsheng:[3,36,11,6],wudang:[2,29,8,5],
+  }[region.id]??[3,38,10,5];
+  paving(0,12.5,4.96,47,course[0],course[1],region.slate,.084);
+  paving(0,-14.15,17.8,6.3,course[2],course[3],shade(region.slate,1.06),.09);
   for(const s of [-1,1]) {
-    parts.push([BOX,[s*2.71,.044,12.5],[.34,.09,47],0x546264],
-      [BOX,[s*2.56,.095,12.5],[.083,.021,47],0xb6b493]);
+    parts.push([BOX,[s*2.71,.044,12.5],[.34,.09,47],region.border],
+      [BOX,[s*2.56,.095,12.5],[.083,.021,47],region.accent]);
     for (const z of [-11.5,-.5,10.5,21.5]) {
       const start = z < -10 ? 9 : 2.94;
-      paving(s*(34+start)/2,z,34-start,1.58,Math.round((34-start)/1.7),2,0x7b8071,.055);
+      paving(s*(34+start)/2,z,34-start,1.58,Math.round((34-start)/1.7),2,shade(region.slate,.86),.055);
     }
   }
 }
 
+import { addRange } from './ridge-landscapes.mjs';
 import { forest, ridgeLeaves } from './grove.mjs';
 
-export function mountainForest(node, height, low) {
+export function mountainForest(node, height, low, sectId) {
   const random=scatter(453), groups=[[],[]];
+  const [,,evergreen,deciduous,pineShare,scaleTree]=addRange(node,sectId,low,groups);
   // Seed small families across each ridge. Clearings under the saddle keep
   // the hillside visible and the front road clear at every angle.
-  const groveCount=low?71:106;
+  const groveCount=low?54:82;
   for(let i=0;i<groveCount;i++){
     const a=2.4*i+random()*.14;
     const side=Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));
     const distance=47+random()**1.4*36;
     const cx=Math.cos(a)*distance/side, cz=Math.sin(a)*distance/side;
-    const pine=random()<.55+(distance-47)*.008;
+    const pine=random()<pineShare;
     const scale=(.8+.33*random())*(1-(distance-47)*.006);
-    const gold=!pine && random()<.2;
+    const pale=random()<.3;
     for(let j=0;j<5;j++){
       const angle=j*2.4+a+random()*.48;
       const x=cx+Math.cos(angle)*Math.sqrt(j)*4.1, z=cz+Math.sin(angle)*Math.sqrt(j)*4.1;
       if(Math.max(Math.abs(x),Math.abs(z))<41 || (z>35 && (Math.abs(x)<8 || z<56)))continue;
+      // Leave a gap along the river and the waterfall escarpments.
+      if(z<-42 && sectId==='caobang' && Math.abs(x)<56)continue;
+      if(z<-43 && sectId==='emei' && (Math.abs(x+30)<5 || Math.abs(x-10)<3))continue;
       const y=height(x,z);
       const conifer=random()<.84 ? pine : !pine;
-      const h=(conifer?10.8:7.4)*scale*(.74+random()*.51)*(1-Math.min(.37,y*.012));
-      const width=h*(conifer ? .76:.94)*(.8+.42*random());
-      const tint=.62+random()*.47;
-      const color=gold && !conifer ? [1.52*tint,.91*tint,.68*tint] : [tint*.9,tint,1.05*tint];
+      const h=(conifer?8.4:6.8)*scaleTree*scale*(.58+random()*.61)*(1-Math.min(.37,y*.012));
+      const width=h*(conifer ? .83:1.13)*(.8+.42*random());
+      const tint=.83+random()*.39;
+      const leaf=conifer?evergreen:deciduous;
+      const color=rgb(shade(pale?mix(leaf,0xfef1c1,.23):leaf,tint));
       groups[conifer?0:1].push({point:[x,y-.28,z],scale:[width,h,width],yaw:random()*tau,color});
     }
   }
@@ -148,7 +158,7 @@ export function mountainForest(node, height, low) {
 
 // Lots can be reassigned after a save, an upgrade or construction. Only the
 // unoccupied perimeter carries planting, and the centre remains free to tap.
-export function gardenLots(node, layout, season) {
+export function gardenLots(node, layout, season, region) {
   const beds = new Map(), shadeSpots = [];
   const place = (name,variant,x,z,h,turn) => {
     const shape=floraGeometry(name,variant);
@@ -163,7 +173,8 @@ export function gardenLots(node, layout, season) {
     if (index%3!==1 || column===1) {
       const variant = (index%5===0 || index===1) ? ['blossom','summer','maple','frost'][season] : ['spring','summer','ginkgo','frost'][season];
       const tall = (column===1 ? 4.4 : 6.1) + random()*1.6;
-      place('common_tree_2',variant,bx,bz,tall,random()*tau);
+      const tree=region && (season===0 || region.id==='kunlun' || region.id==='mingjiao') ? (index%2?region.near:region.far) : variant;
+      place(tree==='pine'?'pine_tree_1':'common_tree_2',tree,bx,bz,tall,random()*tau);
       shadeSpots.push([bx,bz,3.1,2.45,.02,.9]);
     }
     for (let i=0; i<18; i++) {

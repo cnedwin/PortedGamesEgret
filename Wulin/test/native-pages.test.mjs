@@ -214,7 +214,7 @@ test('scenic views keep the way back, names and zoom without the handbook or dip
     const ctx=context(page);
     ctx.ui.commandCollapsed=true;
     const s=descriptor(ctx);
-    for(const a of ['command-toggle','zoom',...(page==='seat'?['tags']:[])]) assert.ok(s.includes('"'+a+'"'),a);
+    for(const a of ['command-toggle','zoom',...(page==='seat'?['tags','scenic-frame','scenic-light','scenic-place']:[])]) assert.ok(s.includes('"'+a+'"'),a);
     assert.doesNotMatch(s,/guide-open|diplomacy|seat-tab/);
   }
 });

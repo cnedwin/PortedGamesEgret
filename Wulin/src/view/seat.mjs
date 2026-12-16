@@ -5,25 +5,27 @@
 // the world has moved on; it rebuilds the buildings only if they changed and
 // keeps the figures in step with who lives here and what they are doing.
 import { InstancedMesh3D, Mesh3D, Object3D, Raycaster3D, Scene3D, createPerspectiveCamera3D, createStandardMaterial3D, createUnlitMaterial3D, quatFromEuler } from '@egret/engine/world3d';
-import { HALL_AT, PLOT, SEAT_PLOTS, YARD, seatLayout } from '../core/seat-layout.mjs';
+import { LANDMARK_AT, HALL_AT, PLOT, SEAT_PLOTS, YARD, seatLayout } from '../core/seat-layout.mjs';
 import { ART_BY_ID, CLASSES } from '../data/arts.mjs';
 import { PLACE_BY_ID } from '../data/places.mjs';
 import { SECT_BY_ID } from '../data/sects.mjs';
 import { batchSeatBuilding, plantVisibility } from './seat-batches.mjs';
 import { gardenLots, lanternLight, mountainForest, pondWater, shadows, smokePlumes } from './seat-garden.mjs';
+import { regionOf, ridgeHeight } from './seat-region.mjs';
+import { gardenWater } from './seat-approach.mjs';
+import { sectPavilions } from './sect-pavilions.mjs';
 import { processionalCourt, banner } from './seat-court.mjs';
 import { courtLamps, courtSun, lightFootprint } from './seat-light.mjs';
 import { createBuilding, treeParts, updateLanterns } from './buildings.mjs';
 import { STRIKE_OF, createFigure } from './figure.mjs';
 import { floraGeometry, hasFlora, whenFlora } from './flora.mjs';
-import { BALL, BOX, FOLIAGE, ROD, SPIKE, TAPER, TOON, grad, beam, build, glow, heightSurface, hexOf, mix, model, scatter, shade } from './shapes.mjs';
+import { BALL, BOX, FOLIAGE, ROD, SPIKE, TOON, grad, beam, build, glow, heightSurface, hexOf, mix, model, scatter, shade } from './shapes.mjs';
 import { createCourtTour } from './court-tour.mjs';
 import { lightScene } from './stage.mjs';
 
 /** How many people are shown at once, by picture quality. */
 const CROWD = { high: 22, medium: 14, low: 9 };
 
-const LANDMARK_AT = { x: 24, z: HALL_AT.z - 5 };
 /** People and buildings are drawn larger than life so they read from above. */
 const FIGURE_SCALE = 1.5;
 const PLOT_HALF = (PLOT - 2.6) / 2;
@@ -35,9 +37,9 @@ const PLOT_FRAME = build([-1, 1].flatMap(x => [-1, 1].flatMap(z => [
 const PLOT_INK = createUnlitMaterial3D({ color: 0xffffff, vertexColors: true });
 
 /** Hills round the yard, by how mountainous the place is. */
-function ground(spec, random) {
+function ground(spec, phase, region) {
   const steep = spec.resources.stone + spec.resources.iron >= 3 ? 1.5 : 1;
-  const phase = random() * 6.28;
+
   const height = (x, z) => {
     const far = Math.max(Math.abs(x), Math.abs(z)) - YARD;
     if (far <= 0) return 0;
@@ -45,18 +47,19 @@ function ground(spec, random) {
     const front = z > 0 ? 1 - Math.exp(-((x/18)**2)) : 1;
     const folds = Math.sin(7*a + phase + far*.024) + Math.cos(11*a-.21*far)*.38 + .28*Math.sin(x*.36+z*.27);
     const range = .43 + .34*Math.sin(a*4+phase)**2 + .27*folds;
-    return Math.max(0,range)*front*steep * Math.min(1,far*.033)**2 * (13+Math.min(far,85)*.28);
+    const y = Math.max(0,range)*front*steep * Math.min(1,far*.033)**2 * (13+Math.min(far,85)*.28);
+    return ridgeHeight(z,y*region.relief,region);
   };
-  const grass = spec.resources.herb >= 2 ? 0x314d3e : 0x445d46;
+  const grass = region.field;
   const colour = (x,z,y) => {
     const patch = Math.sin(x*.26)*Math.cos(z*.32) + .63*Math.sin(x*.48+z*.08);
     if (Math.abs(x)<36 && Math.abs(z)<36) {
       const worn = Math.max(.04,Math.min(.9,.42 + patch*.26));
       const wall = Math.max(Math.abs(x),Math.abs(z)) > 32;
-      return shade(mix(0x48653c,0x8d805b,worn),wall ? .72 : .93);
+      return shade(mix(grass,region.earth,worn),wall ? .72 : .93);
     }
-    if (Math.abs(x) < 2.95 && z>35) return 0x8c8266;
-    const stone = mix(0x355355,0xa6b6ae,Math.min(1,y/44));
+    if (Math.abs(x) < 2.95 && z>35) return region.earth;
+    const stone = mix(region.rock,region.summit,Math.min(1,y/26));
     return shade(mix(grass,stone,Math.min(1,y/9)),.93+patch*.09);
   };
   const mesh = new Mesh3D(heightSurface(276, 276, 128, 128, height, colour), TOON);
@@ -80,46 +83,6 @@ function furnishings(x, z) {
   return [...longTable(x - 3, z + 1.5), ...longTable(x + 2.5, z + 1.5), ...teaTable(x - 4, z - 3), ...teaTable(x + 0.5, z - 3.4), ...armsRack(x + 6, z - 3.6), ...drum(x + 6.4, z + 1.6),
     // A shade of oiled paper on a post over the tea tables.
     [ROD, [x - 1.8, 1.5, z - 3.2], [0.05, 3, 0.05], 0x6a4428], [SPIKE, [x - 1.8, 3.0, z - 3.2], [2.6, 0.6, 2.6], 0xb9502a], [ROD, [x - 1.8, 2.74, z - 3.2], [2.6, 0.03, 2.6], 0x8a3a22]];
-}
-
-/**
- * The thing a sect is known by, built in the back corner of its seat. Parts that give their own
- * light (flames, lamps) come as `{ lit: part }`.
- */
-function landmark(sectId, x, z, random) {
-  const stone = 0xa9a69c;
-  const stupa = (px, pz, tall) => [[BOX, [px, 0.25, pz], [1.1, 0.5, 1.1], stone], ...Array.from({ length: Math.round(tall) }, (_, i) => [[BOX, [px, 0.75 + i * 0.5, pz], [0.8 - i * 0.07, 0.4, 0.8 - i * 0.07], shade(stone, 1.05)], [BOX, [px, 0.98 + i * 0.5, pz], [1.0 - i * 0.07, 0.08, 1.0 - i * 0.07], shade(stone, 0.8)]]).flat(), [SPIKE, [px, 0.9 + tall * 0.5, pz], [0.2, 0.6, 0.2], shade(stone, 0.8)]];
-  const stele = (px, pz, tall, turn = 0) => [[BOX, [px, 0.2, pz], [1.0, 0.4, 0.6], shade(stone, 0.8), [0, turn, 0]], [BOX, [px, 0.4 + tall / 2, pz], [0.7, tall, 0.2], stone, [0, turn, 0]], [BALL, [px, 0.4 + tall, pz], [0.36, 0.18, 0.12], shade(stone, 0.9), [0, turn, 0]]];
-  const flame = (px, py, pz, size = 0.4) => [{ lit: [SPIKE, [px, py + size * 0.7, pz], [size * 0.6, size * 1.6, size * 0.6], 0xffffff] }, { lit: [BALL, [px, py, pz], [size * 0.7, size * 0.5, size * 0.7], 0xffffff] }];
-  const brazier = (px, pz, size = 1) => [[ROD, [px, 0.5 * size, pz], [0.12 * size, 1.0 * size, 0.12 * size], 0x3a3836], [TAPER, [px, 1.1 * size, pz], [0.5 * size, 0.3 * size, 0.5 * size], 0x4a4744, [Math.PI, 0, 0]], ...flame(px, 1.35 * size, pz, 0.4 * size)];
-  const set = {
-    // A forest of stone stupas over the ashes of abbots.
-    shaolin: () => [[-4, -1, 3], [-1.6, 1.2, 5], [0.6, -1.4, 4], [2.8, 0.8, 6], [5, -0.8, 3], [-2.6, -2.6, 2], [3.6, -2.8, 2]].flatMap(([dx, dz, tall]) => stupa(x + dx, z + dz, tall)),
-    // A round terrace laid out as the two fishes of yin and yang, with a bronze censer on it.
-    wudang: () => [[ROD, [x, 0.2, z], [4.2, 0.4, 4.2], stone], [ROD, [x, 0.41, z], [3.9, 0.02, 3.9], 0xf1eee6], [ROD, [x - 0.01, 0.42, z + 1.95], [1.95, 0.02, 1.95], 0x2a2a2e], [ROD, [x, 0.43, z - 1.95], [1.95, 0.02, 1.95], 0xf1eee6], [ROD, [x, 0.44, z + 1.95], [0.5, 0.02, 0.5], 0xf1eee6], [ROD, [x, 0.44, z - 1.95], [0.5, 0.02, 0.5], 0x2a2a2e], ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [BOX, [x + Math.cos(i * 0.785) * 4.6, 0.6, z + Math.sin(i * 0.785) * 4.6], [0.3, 1.2, 0.3], stone])],
-    // A bell tower: a great bronze bell under a roof on four posts.
-    emei: () => [[BOX, [x, 0.3, z], [5, 0.6, 5], stone], ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => [ROD, [x + sx * 1.9, 2.4, z + sz * 1.9], [0.18, 3.6, 0.18], 0x6a3a26])), [BOX, [x, 4.2, z], [4.6, 0.3, 4.6], 0x5e4028], [SPIKE, [x, 5.2, z], [3.8, 1.8, 3.8], 0xb99a3a, [0, Math.PI / 4, 0]], [BALL, [x, 6.2, z], 0.2, 0xc59e5b], [TAPER, [x, 2.6, z], [0.95, 1.8, 0.95], 0x8a7440], [ROD, [x, 1.72, z], [1.0, 0.1, 1.0], 0x6a5a34], [BALL, [x, 3.5, z], [0.6, 0.3, 0.6], 0x8a7440], beam([x - 2.4, 2.6, z + 1.0], [x - 0.9, 2.6, z + 0.2], 0.1, 0x6a4428)],
-    // Swords of stone set point down in a rock, and a tablet cut with the sect's rule.
-    huashan: () => [[BALL, [x, 0.7, z], [3.4, 1.4, 2.6], 0x65747a], [BALL, [x + 2.4, 0.4, z + 1.2], [1.6, 0.8, 1.3], 0x7d7a70], ...[[-1.6, 0.2, 0.2], [0, -0.3, -0.12], [1.4, 0.3, 0.16], [0.4, 1.0, -0.3]].flatMap(([dx, dz, lean]) => [[BOX, [x + dx, 3.0, z + dz], [0.16, 3.4, 0.05], 0xcfd3da, [0, 0, lean]], [BOX, [x + dx - Math.sin(lean) * 1.8, 4.75, z + dz], [0.6, 0.1, 0.1], 0x8a7440, [0, 0, lean]], [ROD, [x + dx - Math.sin(lean) * 2.1, 5.1, z + dz], [0.05, 0.6, 0.05], 0x3a2418, [0, 0, lean]]]), ...stele(x - 4.6, z + 1.6, 2.4, 0.3)],
-    // A camp: patched tents, a fire with a pot over it, bowls and sticks.
-    gaibang: () => [...[[-3.6, -1.4, 0x8a7a5a], [3.4, -1.8, 0x7a6a52], [0.4, -3.4, 0x9a8a62]].flatMap(([dx, dz, cloth]) => [[SPIKE, [x + dx, 1.1, z + dz], [1.9, 2.2, 1.9], cloth, [0, Math.PI / 4, 0]], [BOX, [x + dx + 0.5, 0.9, z + dz + 0.9], [0.5, 0.5, 0.04], shade(cloth, 0.7), [0.6, 0.6, 0]], [ROD, [x + dx, 2.3, z + dz], [0.04, 0.5, 0.04], 0x5e4228]]), [ROD, [x, 0.1, z + 1], [0.9, 0.2, 0.9], 0x5a5653], ...[0, 2.1, 4.2].map((a) => beam([x + Math.cos(a) * 0.9, 0, z + 1 + Math.sin(a) * 0.9], [x, 1.7, z + 1], 0.04, 0x5e4228)), [BALL, [x, 0.95, z + 1], [0.4, 0.34, 0.4], 0x2e2e33], ...flame(x, 0.3, z + 1, 0.45), ...[0, 1, 2, 3].map((i) => [ROD, [x + 1.6 + (i % 2) * 0.4, 0.08, z + 2 + i * 0.3], [0.16, 0.1, 0.16], 0x8a6a48]), ...[0, 1, 2].map((i) => [ROD, [x - 2 + i * 0.25, 0.8, z + 2.6], [0.03, 1.6, 0.03], 0x7a9a4a, [0.2, 0, 0.3 - i * 0.2]])],
-    // The sacred fire on a stepped altar of stone, with lesser fires at its corners.
-    mingjiao: () => [...[0, 1, 2].map((i) => [BOX, [x, 0.3 + i * 0.6, z], [6 - i * 1.6, 0.6, 6 - i * 1.6], shade(0xb9b3a4, 1 - i * 0.05)]), [TAPER, [x, 2.3, z], [1.1, 0.8, 1.1], 0x8a7440, [Math.PI, 0, 0]], ...flame(x, 2.8, z, 1.5), ...[-1, 1].flatMap((sx) => [-1, 1].flatMap((sz) => brazier(x + sx * 3.6, z + sz * 3.6, 1.2)))],
-    // A cairn of carved stones, a tall pole, and lines of prayer flags running out from it.
-    kunlun: () => [[ROD, [x, 0.5, z], [2.2, 1.0, 2.2], 0xeeeae0], [ROD, [x, 1.3, z], [1.6, 0.6, 1.6], 0xeeeae0], [BALL, [x, 2.0, z], [1.1, 0.9, 1.1], 0xeeeae0], [ROD, [x, 2.9, z], [0.5, 0.5, 0.5], 0xc59e5b], [SPIKE, [x, 4.0, z], [0.36, 1.8, 0.36], 0xc59e5b], [ROD, [x, 1.02, z], [2.24, 0.14, 2.24], 0x7a2a26], ...[0, 1, 2, 3].flatMap((k) => { const a = k * 1.571 + 0.5, ex = x + Math.cos(a) * 7, ez = z + Math.sin(a) * 5; return [beam([x, 4.6, z], [ex, 1.2, ez], 0.012, 0x3a3836), [ROD, [ex, 0.6, ez], [0.05, 1.2, 0.05], 0x5e4228], ...[0.15, 0.27, 0.39, 0.51, 0.63, 0.75, 0.87].map((t, i) => [BOX, [x + (ex - x) * t, 4.6 + (1.2 - 4.6) * t - 0.2, z + (ez - z) * t], [0.3, 0.36, 0.02], [0x3f6fbf, 0xf1eee6, 0xc0282a, 0x4f9a4a, 0xe8c23a][i % 5], [0, -a, 0]])]; })],
-    // A quay with bollards, cargo stacked on it, and a boat hauled out for mending.
-    caobang: () => [[BOX, [x, 0.25, z], [9, 0.5, 4], 0x8a7a62], ...[-4, -2, 0, 2, 4].map((dx) => [ROD, [x + dx, 0.75, z + 1.8], [0.14, 0.6, 0.14], 0x4a3a2e]), ...boatParts(x - 1, 0.9, z - 0.4, 1.5, 0.2), ...[[2.6, -1], [3.3, -0.4], [3.0, 0.9], [3.8, 0.6]].flatMap(([dx, dz], i) => [[BOX, [x + dx, 0.8 + (i === 1 ? 0.6 : 0), z + dz], [0.6, 0.6, 0.6], i % 2 ? 0x8a6a48 : 0x7a5632, [0, i * 0.4, 0]]]), ...[0, 1, 2].map((i) => [ROD, [x + 1.7, 0.75 + i * 0.0, z + 1.1 - i * 0.6], [0.28, 0.5, 0.28], 0x7a5632]), beam([x - 4, 1.0, z + 1.8], [x + 4, 1.0, z + 1.8], 0.03, 0xb39a62)],
-    // A great cauldron for decoctions, racks of herbs drying, and jars in rows.
-    yaowang: () => [[ROD, [x, 0.3, z], [1.8, 0.6, 1.8], stone], [BALL, [x, 1.4, z], [1.3, 1.1, 1.3], 0x6a5a34], [ROD, [x, 2.2, z], [1.34, 0.12, 1.34], 0x8a7440], ...[0, 2.1, 4.2].map((a) => [ROD, [x + Math.cos(a) * 0.9, 0.9, z + Math.sin(a) * 0.9], [0.12, 0.6, 0.12], 0x6a5a34]), ...flame(x, 0.6, z, 0.4), ...[-5, 4].flatMap((dx) => [[ROD, [x + dx, 0.9, z - 1.2], [0.05, 1.8, 0.05], 0x5e4228], [ROD, [x + dx + 1.6, 0.9, z - 1.2], [0.05, 1.8, 0.05], 0x5e4228], ...[0.7, 1.2, 1.7].flatMap((py, i) => [[BOX, [x + dx + 0.8, py, z - 1.2], [1.7, 0.05, 0.8], 0xb39a62], [BALL, [x + dx + 0.8, py + 0.06, z - 1.2], [0.7, 0.06, 0.3], [0x6f9a4a, 0xb9a23a, 0x8a5a3a][i]]])]), ...[0, 1, 2, 3, 4, 5].map((i) => [ROD, [x - 2.4 + i * 0.9, 0.35, z + 2.6], [0.26, 0.7, 0.26], i % 2 ? 0x7a5a3a : 0x5a6a5a])],
-    // Three pagodas: one tall in front, two shorter behind.
-    chongsheng: () => [[0, 0.6, 1.5], [-3.6, -2.2, 1], [3.6, -2.2, 1]].flatMap(([dx, dz, big]) => [[BOX, [x + dx, 0.3, z + dz], [2.4 * big, 0.6, 2.4 * big], stone], ...Array.from({ length: big > 1 ? 9 : 6 }, (_, i) => [[BOX, [x + dx, 1.0 + i * 0.9 * big * 0.75, z + dz], [(1.5 - i * 0.07) * big, 0.66 * big * 0.75, (1.5 - i * 0.07) * big], 0xf1ece0], [BOX, [x + dx, 1.36 + i * 0.9 * big * 0.75, z + dz], [(1.8 - i * 0.07) * big, 0.1, (1.8 - i * 0.07) * big], 0x9a9488]]).flat(), [SPIKE, [x + dx, 1.3 + (big > 1 ? 9 : 6) * 0.9 * big * 0.75, z + dz], [0.3 * big, 1.4 * big, 0.3 * big], 0xc59e5b]]),
-    // A forest of tablets, and cranes of bronze among them.
-    quanzhen: () => [...[[-4, -1, 2.6, 0.2], [-2, 1, 2.0, -0.1], [0, -1.6, 3.0, 0], [2, 0.8, 2.2, 0.15], [4, -1.2, 2.6, -0.2], [-0.6, 2.6, 1.6, 0.3]].flatMap(([dx, dz, tall, turn]) => stele(x + dx, z + dz, tall, turn)), ...[[-3, 2.6], [3.4, 2.4]].flatMap(([dx, dz]) => [[ROD, [x + dx, 0.5, z + dz], [0.03, 1.0, 0.03], 0x6a5a34], [BALL, [x + dx, 1.2, z + dz], [0.2, 0.26, 0.4], 0x8a7440], [ROD, [x + dx, 1.7, z + dz + 0.3], [0.03, 0.8, 0.03], 0x8a7440, [0.4, 0, 0]], [SPIKE, [x + dx, 2.06, z + dz + 0.62], [0.03, 0.3, 0.03], 0x8a7440, [1.6, 0, 0]]])],
-    // A proving ground for hidden weapons: scaffolds of bamboo, swinging targets and a wall bristling with darts.
-    tangmen: () => [[BOX, [x - 4, 1.6, z - 2], [0.4, 3.2, 5], 0x4a3a34], ...Array.from({ length: 14 }, () => [SPIKE, [x - 3.7, 0.6 + random() * 2.4, z - 4 + random() * 4], [0.04, 0.4, 0.04], 0xcfd3da, [0, 0, -Math.PI / 2]]), ...[-1, 1].flatMap((sx) => [beam([x + 1 + sx * 2.6, 0, z - 2.4], [x + 1 + sx * 2.6, 4.4, z - 2.4], 0.07, 0x7aa04a), beam([x + 1 + sx * 2.6, 0, z + 1.6], [x + 1 + sx * 2.6, 4.4, z + 1.6], 0.07, 0x7aa04a)]), beam([x - 1.6, 4.2, z - 2.4], [x + 3.6, 4.2, z - 2.4], 0.06, 0x7aa04a), beam([x - 1.6, 4.2, z + 1.6], [x + 3.6, 4.2, z + 1.6], 0.06, 0x7aa04a), beam([x + 1, 4.2, z - 2.4], [x + 1, 4.2, z + 1.6], 0.06, 0x7aa04a), ...[-1.2, 1, 3].flatMap((dx, i) => [beam([x + dx, 4.2, z - 0.4], [x + dx, 2.4 - i * 0.2, z - 0.4], 0.015, 0x3a3836), [ROD, [x + dx, 2.1 - i * 0.2, z - 0.4], [0.4, 0.06, 0.4], 0xd9c79a, [Math.PI / 2, 0, 0]], [ROD, [x + dx, 2.1 - i * 0.2, z - 0.36], [0.16, 0.06, 0.16], 0x5a2d6e, [Math.PI / 2, 0, 0]]])],
-  }[sectId];
-  // A place nobody holds has only a tablet to say whose it was.
-  return set ? set() : stele(x, z, 2.2);
 }
 
 /** A boat as parts for `build`: a hull that rises at bow and stern, a deck, a cabin with a mat roof, and an oar. */
@@ -153,8 +116,8 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
   const parts = [],
     greens = [],
     lit = [];
-  const edge = YARD - 6;
-  const wall = (x, z, w, d) => parts.push([BOX, [x, 1.3, z], [w, 2.6, d], 0xd1c6ad], [BOX, [x, 0.3, z], [w + 0.12, 0.6, d + 0.12], 0x9f9e92], [BOX, [x, 2.75, z], [w + 0.6, 0.3, d + 0.6], 0x364953], [BOX, [x, 2.96, z], [w + 0.2, 0.16, d + 0.2], 0x293941]);
+  const edge = YARD - 6, region=regionOf(sectId);
+  const wall = (x, z, w, d) => parts.push([BOX, [x, 1.3, z], [w, 2.6, d], region.wall], [BOX, [x, 0.3, z], [w + 0.12, 0.6, d + 0.12], shade(region.slate,.86)], [BOX, [x, 2.75, z], [w + 0.6, 0.3, d + 0.6], shade(region.border,1.1)], [BOX, [x, 2.96, z], [w + 0.2, 0.16, d + 0.2], region.border]);
   wall(0, -edge, edge * 2, 0.7);
   wall(-edge, 0, 0.7, edge * 2);
   wall(edge, 0, 0.7, edge * 2);
@@ -165,9 +128,10 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
     shadowsAt.push([sign*edge,0,2.7,46,.015,.95],[0,sign*edge,46,2.7,.015,.95]);
   }
   // A turret at each corner of the wall.
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([BOX, [sx * edge, 1.9, sz * edge], [2.4, 3.8, 2.4], 0xbdb8a6], [BOX, [sx * edge, 3.9, sz * edge], [3.0, 0.24, 3.0], 0x364953], [SPIKE, [sx * edge, 4.7, sz * edge], [2.0, 1.5, 2.0], 0x364953, [0, Math.PI / 4, 0]], [BALL, [sx * edge, 5.5, sz * edge], 0.16, 0xc59e5b]);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([BOX, [sx * edge, 1.9, sz * edge], [2.4, 3.8, 2.4], 0xbdb8a6], [BOX, [sx * edge, 3.9, sz * edge], [3.0, 0.24, 3.0], shade(region.border,1.1)], [SPIKE, [sx * edge, 4.7, sz * edge], [2.0, 1.5, 2.0], 0x364953, [0, Math.PI / 4, 0]], [BALL, [sx * edge, 5.5, sz * edge], 0.16, 0xc59e5b]);
   const censer = [0, 0, HALL_AT.z + 11.5];
-  node.addChild(processionalCourt(HALL_AT.z,censer[2]));
+  const ceremony=processionalCourt(HALL_AT.z,censer[2],region,lit);
+  node.addChild(ceremony.mesh);
   // Stone lanterns down both sides of the avenue.
   const lamps = [];
   for (const z of [-4, 4, 12, 20, 28])
@@ -185,7 +149,7 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
       for (let i = 0; i < 7; i++) parts.push([BALL, [sx * 4.3 + (random() - 0.5) * 0.6, 0.38, z + (i - 3) * 0.42], [0.2, 0.18, 0.2], [0xbb625f, 0xd4a358, 0xe6dbc7, 0xa2778c, 0x6c8971, 0x849e7a][Math.floor(random() * 6)]]);
     }
   // What the sect is known by stands in the back corner east of the hall; tables and benches are set out in the west one.
-  for (const part of landmark(sectId, LANDMARK_AT.x, LANDMARK_AT.z, random)) (part.lit ? lit : parts).push(part.lit ?? part);
+  const setLots=sectPavilions(node,sectId,low);
   for (const part of furnishings(-24, HALL_AT.z - 5)) parts.push(part);
   // The pond: a rim of rocks, lily pads, reeds, and a bridge arched over its narrow end.
   for (let i = 0; i < 29; i++) {
@@ -215,7 +179,9 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
     if (i % 2 === 0) for (const sx of [-1, 1]) parts.push([ROD, [POND.x + 3.4 + sx * 0.72, lift + 0.35, POND.z + i * 0.9], [0.077, 0.76, 0.077], 0x9c2f24]);
   }
   for (const sx of [-1, 1]) for (let i = -4; i < 4; i++) parts.push(beam([POND.x + 3.4 + sx * 0.72, 1.55 - (i * i) / 16 * 0.75, POND.z + i * 0.9], [POND.x + 3.4 + sx * 0.72, 1.55 - ((i + 1) * (i + 1)) / 16 * 0.75, POND.z + (i + 1) * 0.9], 0.074, 0x9c2f24));
-  const ripples = pondWater(node,POND);
+  const stream=pondWater(node,POND);
+  const harbour=gardenWater(node,region,parts,lamps,shadowsAt);
+  const ripples=harbour ? t=>{stream(t);harbour(t);} : stream;
   // East of the gate: a bamboo grove with a stone table and stools, and a rockery.
   for (let i = 0; i < 9; i++) for (const part of treeParts(15 + random() * 15, 26 + random() * 7, 0.9 + random() * 0.5, 'bamboo')) greens.push(part);
   parts.push([ROD, [20, 0.4, 25.5], [0.9, 0.12, 0.9], 0xa9a69c], [ROD, [20, 0.2, 25.5], [0.3, 0.4, 0.3], 0x8f8a7c], ...[0, 1.57, 3.14, 4.71].map((a) => [ROD, [20 + Math.cos(a) * 1.4, 0.2, 25.5 + Math.sin(a) * 1.4], [0.26, 0.4, 0.26], 0x9a978d]));
@@ -237,6 +203,7 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
     shadowsAt.push([x,z,size*2.3,size*2.1,.018,.94]);
     const modelled = { pine: () => set(pick('pine_tree', 3), 'pine', x, z, size * 5.4, 0.1), round: () => set(pick('common_tree', 3), 'plain', x, z, size * 4.6, 0.1), maple: () => set(pick('common_tree', 3), random() < 0.3 ? 'ginkgo' : 'maple', x, z, size * 4.4, 0.1), blossom: () => set('common_tree_2', 'blossom', x, z, size * 5.02, 0.1) }[kind];
     if (modelled?.()) return;
+    if (set('common_tree_2',kind,x,z,size*5.1,.1)) return;
     const y = height(x, z);
     for (const part of treeParts(x, z, size, kind)) greens.push([part[0], [part[1][0], part[1][1] + y, part[1][2]], part[2], part[3], part[4]]);
   };
@@ -246,47 +213,51 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
   for (let i = 0; i < (low ? 300 : 500); i++) {
     const x = (random() - 0.5) * 2 * (edge - 1),
       z = (random() - 0.5) * 2 * (edge - 1);
-    if (!open(x, z)) continue;
+    if (!open(x, z) || (Math.abs(x-LANDMARK_AT.x)<7.7 && z<LANDMARK_AT.z+6.7)) continue;
+    if (sectId==='kunlun' || (sectId==='mingjiao' && random()<.75)) {
+      set('stone_3',sectId==='mingjiao'?'rust':'snow',x,z,.2+random()*.58,.12);
+      continue;
+    }
     const roll = random();
     if (roll < 0.72) set(pick('grass', 4), 'plain', x, z, 0.35 + random() * 0.4);
     else if (roll < 0.86) set(pick('flower', 3), ['plain', 'white', 'pink'][Math.floor(random() * 3)], x, z, 0.4 + random() * 0.25);
     else set(pick('plant', 3), 'plain', x, z, 0.45 + random() * 0.4);
   }
   for (const s of [-1,1]) {
-    for (const z of [-27,-23,-20]) {
-      set('bush_2','moss',s*11.2,z,1+random(),.08);
+    for (const z of [-30,-27,-23]) {
+      set('bush_2',sectId==='kunlun'?'snow':sectId==='mingjiao'?'rust':'moss',s*11.2,z,1+random(),.08);
       set('stone_3','moss',s*(11.6+random()),z-.4,.9+random(),.22);
     }
     for (const z of [0,8,16,24]) for (let j=-2;j<=2;j++) {
-      set('bush_4','plain',s*4.3,z+j*.53,.55+random()*.18,.05);
+      set('bush_4',sectId==='kunlun'?'snow':'plain',s*4.3,z+j*.53,.55+random()*.18,.05);
     }
   }
   for(const [x,z] of [[-29,27],[-27,25.5],[-18,24.7],[-16,26],[-14,31],[-24,32.7]]) {
     for(let j=0;j<4;j++) set('bush_2','moss',x+random()*1.7,z+random(),.82+random()*.77,.13);
   }
   for (const sx of [-1, 1]) {
-    plant(sx * 13.5, HALL_AT.z + 4.5, 1.25, 'blossom');
-    plant(sx * 15.5, HALL_AT.z - 6, 1.5, 'maple');
-    for (const z of [-30, -12, 0, 12]) plant(sx * (edge - 2.4), z + random() * 3, 1.2 + random() * 0.5, ['pine', 'round', 'round', 'pine'][Math.floor(random() * 4)]);
+    plant(sx * 16.4, HALL_AT.z + 3.5, 1.32, region.near);
+    plant(sx * 14, HALL_AT.z - 6, 1.53, region.far);
+    for (const z of [-30, -12, 0, 12]) plant(sx * (edge - 2.4), z + random() * 3, 1.2 + random() * 0.5, random()<.65?region.far:region.near);
   }
-  plant(POND.x - 6.5, POND.z + 2.4, 1.5, 'round');
-  plant(POND.x - 1, POND.z - 4.4, 1.1, 'blossom');
+  plant(POND.x - 6.5, POND.z + 2.4, 1.5, region.far);
+  plant(POND.x - 1, POND.z - 4.4, 1.1, region.near);
   // Shrubs against the walls and tufts of grass in the yard's quiet corners.
   for (let i = 0; i < 60; i++) {
     const along = (random() - 0.5) * 2 * (edge - 2),
       sx = random() < 0.5 ? -1 : 1;
     const [x, z] = random() < 0.6 ? [sx * (edge - 1.2), along] : [along, -(edge - 1.2)];
-    if (set(pick('bush', 5), 'plain', x, z, 0.8 + random() * 0.7, 0.05)) continue;
+    if (set(pick('bush', 5), sectId==='kunlun'?'snow':sectId==='mingjiao'?'rust':'plain', x, z, 0.8 + random() * 0.7, 0.05)) continue;
     greens.push([BALL, [x, 0.35, z], [0.6 + random() * 0.5, 0.45 + random() * 0.3, 0.6 + random() * 0.5], grad(shade(0x416450, 0.8 + random() * 0.4), 0.6, 1.15)]);
   }
-  mountainForest(node,height,low);
+  mountainForest(node,height,low,sectId);
   shadows(node,shadowsAt);
   // The road out of the gate, with milestones.
   for (const z of [44, 54, 64]) for (const sx of [-1, 1]) parts.push([BOX, [sx * 3.4, height(sx * 3.4, z) + 0.4, z], [0.4, 0.8, 0.3], 0x9a978d]);
   // Poles for the banners; the cloth itself is hung separately so that it can move.
   const banners = [];
   const flags = [...[-6, 8, 22].flatMap((z) => [-1, 1].map((sx) => [sx * 5.4, z])), [-6.5, edge + 0.5], [6.5, edge + 0.5]];
-  const cloth = banner(sectColor);
+  const cloth = banner(sectColor,region);
   for (const [x, z] of flags) {
     parts.push([ROD, [x, 2.6, z], [0.06, 5.2, 0.06], 0x5a4632], [BALL, [x, 5.25, z], 0.11, 0xc59e5b], [BOX, [x, 0.15, z], [0.5, 0.3, 0.5], 0x8f8a7c]);
     const flag = new Mesh3D(cloth.geometry, cloth.material);
@@ -308,7 +279,7 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
     node.addChild(grown);
   }
   node.addChild(model(lit, LAMP, false));
-  return { node, lamps, trees, banners, ripples, plants: low ? plantVisibility(node) : null, glow: lanternLight(node,lamps), censer: [censer[0], 1.86, censer[2]] };
+  return { node, lamps, trees, banners, setLots, ripples, plants: low ? plantVisibility(node) : null, glow: lanternLight(node,lamps), censer: ceremony.smoke ? [censer[0], ceremony.smoke, censer[2]] : null };
 }
 
 /** What someone with a job does on screen: where they stand and which actions they cycle through. */
@@ -347,20 +318,21 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   const scene = new Scene3D();
   const camera = createPerspectiveCamera3D({ fov: 42, near: 0.5, far: 700 });
   scene.addChild(camera);
-  const tour=createCourtTour(stage.orbit,stage.canvas);
+  let hallLevel=1;
+  const tour=createCourtTour(stage.orbit,stage.canvas,()=>owner,()=>hallLevel);
   const light = lightScene(scene, 'day', stage.quality, { sun: 1.04, fill: .86, courtyard:true });
   scene.fog = { ...scene.fog, near: 53, far: 176 };
   if (stage.quality !== 'low') light.sun.shadow.cascadeDistance = 96;
   light.aim(0, 0, 0);
   // The day turns in about four minutes; it begins at a different hour in every place.
   let hour = 7.05 + ((spec.at.x * 7 + spec.at.y * 3) % 7) * .21;
-  const land = ground(spec, random);
-  scene.addChild(land.mesh);
+  const phase = random()*6.28;
+  let land, region;
 
   let dressing = null,
     built = new Object3D(),
     signature = null,
-    owner = null;
+    owner;
   scene.addChild(built);
   /** Where smoke rises from: chimneys, fires and the censer. */
   let smokes = [];
@@ -426,7 +398,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   function plantLots(layout) {
     if (lots) scene.removeChild(lots);
     lots = new Object3D();
-    gardenLots(lots,layout,season);
+    gardenLots(lots,layout,season,region);
     if (stage.quality === 'low') lotPlants = plantVisibility(lots);
     scene.addChild(lots);
   }
@@ -441,6 +413,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     tags.forEach(tag => tag.marker?.dispose());
     tags = [];
     const layout = seatLayout(place.buildings);
+    dressing?.setLots?.(layout);
     emptyPlots = layout.emptyPlots;
     plantLots(layout);
     smokes = [];
@@ -517,8 +490,16 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
 
   function refresh() {
     const place = world().places[placeId];
-    if (place.owner !== owner) {
+    const previousOwner=owner;
+    if (!land || place.owner !== owner) {
       owner = place.owner;
+      if (region!==regionOf(owner)) {
+        region=regionOf(owner);
+        if (land) scene.removeChild(land.mesh);
+        land=ground(spec,phase,region);
+        scene.addChild(land.mesh);
+        light.mist=region.mist;
+      }
       signature = null;
       if (dressing) scene.removeChild(dressing.node);
       dressing = surroundings(land.height, scatter(spec.at.x * 131 + spec.at.y), owner ? hexOf(SECT_BY_ID[owner].color) : 0x8a8474, owner, stage.quality === 'low');
@@ -527,11 +508,16 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     const now = place.buildings.map((b) => b.kind + b.level + (b.plot ?? '')).join();
     const previousSeason = season;
     season = Math.floor(world().day / 90) % 4;
-    if (now !== signature) (signature = now), layBuildings(place);
+    if (now !== signature) {
+      signature=now;
+      hallLevel=place.buildings.find(b=>b.kind==='hall')?.level??1;
+      layBuildings(place);
+    }
     else if (previousSeason !== season) plantLots(seatLayout(place.buildings));
-    if (season !== previousSeason) {
+    if (season !== previousSeason || previousOwner!==owner) {
       const tints = [[.96,.58,.67],[.44,.69,.36],[.92,.38,.095],[.86,.94,.99]];
-      drift.forEach((_,i) => petals.setColorAt(i,...tints[season]));
+      const flecks={kunlun:[.95,.99,1],mingjiao:[1,.31,.055],quanzhen:[1,.68,.16],shaolin:[.97,.74,.12],wudang:[.51,.81,.6],huashan:[.92,.23,.1],tangmen:[.85,.19,.53]};
+      drift.forEach((_,i) => petals.setColorAt(i,...(flecks[owner]??tints[season])));
     }
 
     // Leaders and elders are always shown; the rest fill the remaining places.
@@ -676,9 +662,9 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       light.setHour(tour.hour??hour);
       const range=stage.orbit.distance;
       scene.fog.near=range*.78+6;
-      scene.fog.far=range+94-19*light.low;
+      scene.fog.far=range+126-13*light.low;
       updateLanterns(light.hour);
-      lamplight?.(light.hour,stage.orbit.yaw,clock);
+      lamplight?.(light.hour,stage.orbit.yaw,clock,stage.orbit.target);
       castSun?.(light,cast);
       onHour(light.hour);
       onAudio?.(scene3, dt);
@@ -686,7 +672,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       // Banners stir in the wind.
       dressing?.banners.forEach((flag, i) => flag.setRotation(0, 0.35 * Math.sin(clock * 1.7 + i * 1.3) + 0.12 * Math.sin(clock * 4.1 + i), 0.05 * Math.sin(clock * 2.3 + i)));
       // Smoke rises from every fire and from the censer, thinning as it goes.
-      const sources = [...smokes, ...(dressing ? [dressing.censer] : [])].slice(0, 8);
+      const sources = [...smokes, ...(dressing?.censer ? [dressing.censer] : [])].slice(0, 8);
       smoke(sources,stage.orbit.yaw,clock,light.night);
       dressing?.ripples(clock);
       dressing?.glow(light.hour);
@@ -699,15 +685,22 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
         const a = bird.phase + clock * bird.pace;
         bird.node.setPosition(bird.cx + Math.cos(a) * bird.radius, bird.height + Math.sin(clock * 0.6 + bird.phase) * 1.5, bird.cz + Math.sin(a) * bird.radius);
         bird.node.setRotation(0, -a + (bird.pace > 0 ? 0 : Math.PI), Math.sign(bird.pace) * 0.25);
-        bird.node.setScale(1.6);
+        // Keep a circling bird from filling a telephoto portrait or
+        // crossing the lens as the player moves between the two courts.
+        const [x,y,z]=bird.node.position,eye=camera.position;
+        const range=Math.hypot(x-eye[0],y-eye[1],z-eye[2]);
+        const fade=Math.min(1,Math.max(0,(range-13)/32));
+        bird.node.visible=fade>0;
+        if(bird.node.visible)bird.node.setScale(1.6*fade*fade);
         const flap = Math.sin(clock * 9 + bird.phase) * 0.7;
         bird.wings[0].setRotation(0, 0, flap);
         bird.wings[1].setRotation(0, 0, -flap);
       });
+      const snow=owner==='kunlun',embers=owner==='mingjiao';
       drift.forEach((petal, i) => {
         petal.y -= petal.pace * dt;
         if (petal.y < 0.05) petal.y = 4 + (i % 5) * 0.5;
-        petals.setTransformAt(i, [petal.x + Math.sin(clock * 0.8 + petal.spin) * 1.2 + clock * 0.0, petal.y, petal.z + Math.cos(clock * 0.6 + petal.spin) * 0.9], quatFromEuler(turned, clock * 1.3 + petal.spin, clock + i, petal.spin), 1);
+        petals.setTransformAt(i, [petal.x + Math.sin(clock * 0.8 + petal.spin) * 1.2, embers?5-petal.y:petal.y, petal.z + Math.cos(clock * 0.6 + petal.spin) * 0.9], quatFromEuler(turned, clock * 1.3 + petal.spin, clock + i, petal.spin), snow ? .62:1);
       });
       for (let i = 0; i < 5; i++) {
         const a = clock * (0.25 + i * 0.04) * (i % 2 ? 1 : -1) + i * 1.3,

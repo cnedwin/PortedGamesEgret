@@ -2,6 +2,8 @@
 // eaves, trees and moving figures onto it without re-rendering the scene.
 import { Mesh3D, InstancedMesh3D, createGeometry3D, createUnlitMaterial3D, createPointLight3D, quatFromEuler } from '@egret/engine/world3d';
 
+import { LANDMARK_AT } from '../core/seat-layout.mjs';
+
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));
 export function lanternStrength(hour) {
@@ -163,9 +165,10 @@ export function courtLamps(scene,buildings,avenue,low) {
     scene.addChild(source);
     lights.push(source);
   }
+  let ember;
   if(hall) {
     // Bounce from the amber coals onto nearby faces.
-    const ember=createPointLight3D({color:0xffb879,range:5.8});
+    ember=createPointLight3D({color:0xffb879,range:5.8});
     ember.setPosition(hall.x,2.3,hall.z+12.4);
     scene.addChild(ember);
     lights.push(ember);
@@ -187,12 +190,20 @@ export function courtLamps(scene,buildings,avenue,low) {
   });
   const rot=new Float32Array(4);
   let lastYaw=Infinity;
-  return (hour,yaw,clock)=>{
+  return (hour,yaw,clock,target)=>{
     const strength=lanternStrength(hour);
     glows.visible=spills.visible=strength>.002;
     const pulse=strength*(1+.024*Math.sin(clock*3.76)+.012*Math.sin(clock*6.31));
     lights.forEach((p,i)=>{p.visible=glows.visible;p.intensity=(i<2?8.6:i===2?4.3:2.3)*pulse;});
     if(!glows.visible)return;
+    // Move the existing fill to the stone lanterns for the east garden.
+    // Fade across the cut rather than adding another per-pixel light.
+    if(ember){
+      const k=target ? smooth((12-Math.hypot(target[0]-LANDMARK_AT.x,target[2]-LANDMARK_AT.z))/11) : 0;
+      if(k>.5)ember.setPosition(LANDMARK_AT.x,3.45,LANDMARK_AT.z+2);
+      else ember.setPosition(hall.x,2.3,hall.z+12.4);
+      ember.intensity=(k>.5?10.2:4.3)*pulse*Math.abs(2*k-1);
+    }
     haze.opacity=pulse*.62;
     radii.opacity=pulse*.34;
     if(Math.abs(lastYaw-yaw)<.015)return;

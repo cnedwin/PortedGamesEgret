@@ -5,6 +5,30 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Wulin`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
+## 十二派山门 · Twelve distinctive seats
+
+基线为 `effb45c8`。本轮改动集中在山门的美术与镜头，沿用原有存档、地块、经营规则和引擎。山势与后院道具是静态网格，漕帮港池水纹、昆仑飘雪、明教飞烬等由场景时钟驱动。
+
+- Mac mini M4 Pro，macOS 27.2.1，Node 26.7.0。181 项单测通过。检查各派正殿几何轮廓、景物占地与拆建恢复、灯数、手动接管和相机复位。`accept`、`keyboard`、`asset-retry` 分别通过，包含旧存档和资源失败恢复。
+- Edge 159，Metal，种子 7。十二派各在高、低档检查正殿、掌门及夜景或地标，共 72 张。另在 1280 × 720 与 390 × 844 检查一级、五级正殿的 48 个视图，投影最小横屏上边距 24.4 px，竖屏侧边距 14.0 px。修复飞鸟遮挡竖屏近景后复查。正式包再走武当宽屏、峨嵋竖屏和少林三驿。
+- Edge 390 × 844 模拟触屏，10/5 Mbps、40 ms、CPU 降速四倍。新旧交错各冷启三次，标题可用中位数 2583.6 → 2565.6 ms。就绪后 420 ms 内资源计时共 29 项，响应体总量 1,983,195 → 1,983,833 字节。单独运行 `node tools/quality.mjs Wulin --no-write` 测得首屏 2.5 秒，桌面帧时间 p95 为 16.7 ms。
+
+### 真机 · iPhone 15 Pro Max · iOS 27.2.1 · Safari 27.2
+
+局域网场景查看器横屏 814 × 320，低档。十二派各验证正殿夕照、人物晨曦、正殿夜景、后院地标，共 48 个状态，保存 24 张正殿与地标原图。正殿夕照 47–65 次绘制，后院地标 25–34 次。另以少林开局，在正式构建用真实触控操作观景、返回经营、名册、地图和三驿，核对银两奖励 60。首次正式包验证在新建 Safari 会话前连接失败，无遗留测试页，重连后完整通过。各轮均留证、关闭测试页并恢复原屏幕方向。
+
+以下是相同种子 7、局域网正式构建、横屏 932 × 320 和 1398 × 480 画布的短采样。每段约 4 秒，分别记录场景帧计数和浏览器回调间隔。数字无法代表屏幕实际呈现帧率或长时间温控表现。
+
+| 场景 · Scene | 旧 → 新 3D 更新次数/秒 | 旧 → 新 回调间隔 p95 (ms) |
+|---|---:|---:|
+| 山门经营 · Commands | 51.53 → 49.85 | 23 → 23 |
+| 自动观景 · Orbit | 59.99 → 59.99 | 17 → 17 |
+| 正殿夜灯 · Night | 59.99 → 59.99 | 17 → 17 |
+| 弟子名册 · Roster | 0 → 0 | 17 → 17 |
+| 江湖地图 · Realm | 51.37 → 51.00 | 23 → 23 |
+
+All twelve schools were checked in the scene viewer on desktop and on a physical iPhone. The production touch route used Shaolin, from the opening through the three courier stops. Samples measure scene updates and browser callbacks over four seconds. The roster suspends 3D updates. A full campaign, Android hardware and sustained thermal performance were outside this pass.
+
 ## 山门晨昏、人物与材质 · The courtyard at different hours
 
 与 `31bdc705` 比较，种子 7，少林。引擎副本、存档与经营规则不变。桌面与手机各走一次开局、入主山门、观景、返回经营、江湖三驿及结算。切换夕照、夜灯、晨曦和随时辰时，暂停状态下的日期始终为第 0 天。此轮只检查了三驿路线，未重新通关整个经营战役。
