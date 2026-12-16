@@ -15,38 +15,52 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
     hover:true,onError:fail,
   });
   const {game}=overlay;
-  let title,seal,numbers;
+  const font={characters:'0123456789:./×%',fontFamily:'Arial',fontSize:54,fontWeight:700};
+  let title,seal,numbers,strip,digits;
+  // The bottom edge of a landscape notice is at 15 + 122 + 17 = 154.
+  // Reserve a landscape width on portrait starts. Wider resizes keep one stage.
+  const stripHeight=160;
+  const stripWidth=game.screen.orientation==='landscape'?Math.ceil(game.screen.safe.width)+1:2048;
   try {
     [title,seal,numbers]=await Promise.all([
       game.loadTexture(new URL('../../assets/press/title.png',import.meta.url).href),
       game.loadTexture(new URL('../../assets/press/seal.png',import.meta.url).href),
-      game.createGlyphFont({characters:'0123456789:./×%',fontFamily:'Arial',fontSize:54,fontWeight:700}),
+      game.createGlyphFont(font),
     ]);
+    // Only the upper readouts change every frame. A narrow, noninteractive
+    // second stage keeps the same pixel grid without resolving a phone-sized
+    // transparent canvas on each timer tick.
+    if(matchMedia('(pointer: coarse)').matches&&devicePixelRatio>=1.75&&stripWidth>1) {
+      try {
+        strip=await createWorld3DOverlay(overlay.canvas,{
+          width:stripWidth,height:stripHeight,fit:'stretch',pixelRatio:2,
+          blendSpace:'srgb',passThrough:false,renderMode:'on-demand',webgl2PageBatching:'single-page',
+          onError:fail,
+        });
+        strip.canvas.style.pointerEvents='none';
+        strip.canvas.style.transformOrigin='0 0';
+        strip.canvas.style.visibility='hidden';
+        digits=await strip.game.createGlyphFont(font);
+      } catch {
+        // A device without room for another WebGL context can still use the full HUD.
+        await strip?.dispose();
+        strip=undefined;
+      }
+    }
   } catch(err) {
     await overlay.dispose(); throw err;
   }
   let live=true,page,screenKey='',lastMode,vm,enteredAt=0;
   const change=game.onScreenChange(()=>{screenKey='';if(vm)update(vm);});
-  function makePage(mode,initial) {
-    const scope=game.engine.createScope();
+  function surface(game,numbers,scope,safe,language) {
     const own=v=>scope.use(v);
     const root=game.stage.addChild(own(new Sprite()));
-    const safe=game.screen.safe, w=safe.width,h=safe.height;
     root.x=safe.x; root.y=safe.y;
-    const language=vm.settings.language;
-    const nodes=[];
     const active=()=>live&&!scope.signal.aborted;
     const refresh=()=>{if(active())game.invalidate();};
-    let focus=initial;
     function group(parent=root,x=0,y=0) {
       const obj=parent.addChild(own(new Sprite()));
       obj.x=x;obj.y=y;
-      return obj;
-    }
-    function bitmap(parent,image,x,y,w) {
-      const src=image==='title'?title:seal;
-      const obj=parent.addChild(own(new Bitmap(src)));
-      obj.x=x;obj.y=y;obj.scaleX=obj.scaleY=w/(image==='title'?1350:256);
       return obj;
     }
     function label(parent,words,x,y,size,color=ink,width=Infinity,align='center',serif=false,weight=700) {
@@ -90,6 +104,22 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
         text.text=last=String(value);text.display.x=x-align*text.width*ratio;refresh();
       };
     }
+    return {root,group,label,counter,refresh,active,own,...textFor(language)};
+  }
+  function makePage(mode,initial) {
+    const scope=game.engine.createScope();
+    const {width,height,safe}=game.screen,w=safe.width,h=safe.height;
+    const language=vm.settings.language;
+    const stage=surface(game,numbers,scope,safe,language);
+    const {group,label,refresh,active,own}=stage;
+    const nodes=[];
+    let focus=initial;
+    function bitmap(parent,image,x,y,w) {
+      const src=image==='title'?title:seal;
+      const obj=parent.addChild(own(new Bitmap(src)));
+      obj.x=x;obj.y=y;obj.scaleX=obj.scaleY=w/(image==='title'?1350:256);
+      return obj;
+    }
     function setFocus(index) {
       if(!nodes.length)return;
       const old=focus;
@@ -124,8 +154,22 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
       if(icon)emblem(group(obj).graphics,icon,words?26:w/2,h/2,paper);
       return obj;
     }
-    const ui={root,group,label,counter,bitmap,action,w,h,tall:h>w,refresh,enteredAt,...textFor(language)};
-    const screen=mode==='play'?hud(ui,vm):menus(ui,vm);
+    const ui={...stage,bitmap,action,w,h,tall:h>w,enteredAt};
+    let band;
+    if(strip&&mode==='play'&&vm.touch&&w+1<=stripWidth&&w>h) {
+      // Both canvases follow the same CSS rectangle. Move whole design units
+      // to the compositor and keep fractional inset pixels on the Egret stage.
+      const x=Math.floor(safe.x),y=Math.floor(safe.y);
+      strip.canvas.style.transform=`translate(${100*x/width}%,${100*y/height}%) scale(${stripWidth/width},${stripHeight/height})`;
+      strip.canvas.style.visibility='visible';
+      const stripScope=strip.game.engine.createScope();
+      own({dispose(){
+        strip.canvas.style.visibility='hidden';
+        stripScope.dispose();
+      }});
+      band=surface(strip.game,digits,stripScope,{x:safe.x-x,y:safe.y-y},language);
+    }
+    const screen=mode==='play'?hud(ui,vm,band):menus(ui,vm);
     if(nodes.length&&focus>=nodes.length)setFocus(0);
     return {
       update:screen?.update,dispose:()=>scope.dispose(),get focus(){return focus;},
@@ -166,6 +210,6 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
   }
   return {update,pad:()=>padPosition(game.screen,overlay.canvas.getBoundingClientRect()),command:key=>page?.command(key)??false,async dispose(){
     if(!live)return;
-    live=false;change();page?.dispose();await overlay.dispose();
+    live=false;change();page?.dispose();await Promise.all([strip?.dispose(),overlay.dispose()]);
   }};
 }
