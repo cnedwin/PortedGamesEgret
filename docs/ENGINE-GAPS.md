@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-27 个游戏、306 条笔记：未解决 76，部分解决 26，游戏侧绕过 23，已写入文档 43，已解决 138。
+27 个游戏、307 条笔记：未解决 76，部分解决 26，游戏侧绕过 24，已写入文档 43，已解决 138。
 
-306 notes from 27 games: 76 open, 26 partly resolved, 23 worked around in the game, 43 documented, 138 resolved.
+307 notes from 27 games: 76 open, 26 partly resolved, 24 worked around in the game, 43 documented, 138 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -141,6 +141,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `world3d-native-marker-overlay-batching` | jelly-pandas#9 原生浮字触发整层界面提交 · Animated native markers wake the full overlay | 未解决 · open |
 | `world3d-overlay-frame-tail` | jelly-pandas#8 软件渲染下 3D 与原生叠加层的帧尾延迟 · Frame-tail latency with the native 3D overlay under software rendering | 部分解决 · partly |
 | `world3d-prepare-internal-passes` | FiveRegiments#8 World3D 预热入口尚不覆盖内置场景与后处理通道 · World3D preparation does not yet expose built-in scene and post passes | 未解决 · open |
+| `world3d-scene-geometry-ownership` | Wulin#14 场景离场与独有几何的归属 · Ownership of scene geometry | 已在游戏侧绕过 · worked around |
 | `world3d-screen-markers-safe-insets` | TeaHorseRoad#29 3D DOM 标记不能分边避让安全区 · 3D DOM markers cannot respect per-edge safe areas | 已在游戏侧绕过 · worked around |
 
 ## 4. 各游戏 · By game
@@ -173,4 +174,4 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `ae9cdef` |
 | [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `ae9cdef` |
 | [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 6 | 1 | 1 | 7 | 18 | 0 | `ae9cdef` |
-| [Wulin](../Wulin/ENGINE-NOTES.md) | 13 | 3 | 3 | 0 | 0 | 7 | 0 | `ae9cdef` |
+| [Wulin](../Wulin/ENGINE-NOTES.md) | 14 | 3 | 3 | 1 | 0 | 7 | 0 | `ae9cdef` |

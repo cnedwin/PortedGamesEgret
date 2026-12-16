@@ -225,7 +225,7 @@ export function createNativeUi(game,{context,locale,dispatch,change,onClose,onEr
         const next=makeSlot('page',id,raw,ctx.ui.page);pageSlot=next;scopeKey=id;void (screens.snapshot().pages.length?screens.replace(next.screen):screens.open(next.screen)).catch(onError);
       }else if(!modalSlot)mount(pageSlot,raw,ctx.ui.page);
       const sheet=ctx.ui.sheet?createSheet(ctx):null;
-      if(sheet){const key='sheet-'+ctx.ui.sheet.kind,root={root:modal(ctx,sheet,'phone'),portrait:modal(ctx,sheet,'phone-portrait'),tablet:modal(ctx,sheet,'tablet'),tabletPortrait:modal(ctx,sheet,'tablet-portrait')};if(key!==sheetScopeKey||!modalSlot){
+      if(sheet){const key='sheet-'+ctx.ui.sheet.kind+(sheet.section?'-'+sheet.section:''),root={root:modal(ctx,sheet,'phone'),portrait:modal(ctx,sheet,'phone-portrait'),tablet:modal(ctx,sheet,'tablet'),tabletPortrait:modal(ctx,sheet,'tablet-portrait')};if(key!==sheetScopeKey||!modalSlot){
           if(modalSlot)await screens.closeAll('modal');sheetScopeKey=key;modalSlot=makeSlot('modal',key,root,sheet.title);void screens.open(modalSlot.screen).catch(onError);
         }else mount(modalSlot,root,sheet.title);
       }else if(modalSlot){await screens.closeAll('modal');modalSlot=null;sheetScopeKey='';}

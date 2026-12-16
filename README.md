@@ -142,9 +142,9 @@ Lead three six-wheel trucks from tea gardens to a snowy pass. Race to deliver me
 
 ### 武林天下 · Wulin
 
-执掌十二派之一，建山门、育弟子。登武当太极台，访峨嵋金顶钟楼，看昆仑雪岭与唐门机关。每季走三驿，行义或经商由你决定。
+执掌十二派之一。看弟子晨练、扫庭、入坊当值，选两人参加每季会课。收到来帖，送物资解邻派之急，或循地图走入秘境。
 
-Build a home for one of twelve sects, from the Taiji court of Wudang to the snow peaks of Kunlun. Train disciples and choose whom to help or trade with on three seasonal stops.
+Lead one of twelve sects. Watch students train and work, then pair two for a seasonal trial. Send aid to a visiting school or follow its map to a hidden retreat.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Wulin/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/wulin) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/wulin) · [游戏指南 / Guide](Wulin/README.md)
 

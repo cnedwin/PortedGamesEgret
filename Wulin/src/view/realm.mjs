@@ -18,6 +18,7 @@ import { approachHeight } from './camera-mode.mjs';
 import { lightScene } from './stage.mjs';
 
 import { S, SPAN, kindOf, smooth, lerp, noise, inland, reliefRows, sampler } from './realm-relief.mjs';
+import { REALM_FOV, addSeatLandmark, createVisitingCard, placeVisitingCard } from './realm-keepsakes.mjs';
 import { woodland } from './realm-woods.mjs';
 import { waterSurface, valleyMist } from './realm-water.mjs';
 
@@ -136,7 +137,7 @@ export async function prepareRealmTerrain(quality,options){return runRows(terrai
 function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain } = {}) {
   const detail = DETAIL[stage.quality] ?? DETAIL.medium;
   const scene = new Scene3D();
-  const camera = createPerspectiveCamera3D({ fov: 38, near: 4, far: 1400 });
+  const camera = createPerspectiveCamera3D({ fov: REALM_FOV, near: 4, far: 1400 });
   scene.addChild(camera);
   // The whole model is seen from above in full sun, so the lights are turned down a little.
   const light = lightScene(scene, 'day', stage.quality, { sun: 0.76, fill: 0.72 });
@@ -415,6 +416,7 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
         house(cx + Math.cos(angle) * far * 1.1, cz + Math.sin(angle) * far * 0.9 + 0.5, 0.48 + random() * 0.18, random() * 3, 0xe0d6bd, random() < 0.4 ? 0x7a5a3c : 0x4f565c);
       }
     }
+    addSeatLandmark(fixed, place.id, sites[place.id], groundAt, roadCut);
     // The villages that answer to the place stand a little way off, each with its own few houses.
     const count = Array.isArray(place.villages) ? place.villages.length : place.villages ?? 0;
     for (let k = 0; k < count; k++) {
@@ -666,7 +668,13 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
   journey.castShadow = journey.visible = pennant.visible = false;
   scene.addChild(journey);
   scene.addChild(pennant);
-  let itinerary;
+  const card = createVisitingCard();
+  scene.addChild(card);
+  let itinerary, visitor;
+  function setVisitor(placeId) {
+    visitor = Object.hasOwn(sites, placeId) ? placeId : null;
+    if (!visitor) card.visible = false;
+  }
   function setJourney(fromId, toId) {
     if (itinerary && fromId === itinerary.fromId && toId === itinerary.toId) return;
     const destination = sites[toId];
@@ -748,6 +756,7 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
     refresh,
     setTrade,
     setJourney,
+    setVisitor,
     soundSources() {
       const [x, , z] = stage.orbit.target;
       const river = closestRiverPoint(x, z);
@@ -882,6 +891,7 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
         cloud.x = ((cloud.x + dt * (0.45 + (i % 4) * 0.12) + 190) % 380) - 190;
         cloudMesh.setTransformAt(i, [cloud.x, cloud.y, cloud.z], quatFromEuler(turned, 0, cloud.angle, 0), cloud.size);
       });
+      if (visitor) placeVisitingCard(card, tags[visitor].target, orbit, stage.canvas, itinerary?.toId === visitor, tags[visitor].detail.length);
       if (itinerary) {
         const { path, destination } = itinerary;
         const scale = Math.max(0.72, Math.min(1.65, orbit.distance / 135));
@@ -931,7 +941,7 @@ function* realmAssembly(stage, world, { layer = null, onAudio, onSelect, terrain
       if (site) ring.setPosition(site.x, site.y + 0.25, site.z), ring.setScale(1 + 0.018 * Math.sin(clock * 3));
       // Stronghold seals retain their colours and use the native scene
       // projection, clipping at the safe area on every screen shape.
-      if (marks) {
+      if (marks && (marks.changed?.(signature,chosen)??true)) {
         const compact = orbit.distance > 210 || (stage.canvas?.clientWidth ?? Infinity) < 575;
         for (const tag of Object.values(tags)) {
           const options = { detail: tag.detail, accent: tag.accent, selected: tag.id === chosen, compact };

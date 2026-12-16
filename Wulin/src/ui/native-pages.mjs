@@ -1,5 +1,7 @@
 // The native page descriptions do not own simulation state; every control invokes
 // the same command used by the world controller. All layouts use the safe view box.
+import { retreatRows } from './rite-ui.mjs';
+import { currentVisit } from '../core/rites.mjs';
 import { ART_BY_ID, ARTS, CLASSES, CLASS_KEYS, levelOf, unmetNeeds } from '../data/arts.mjs';
 import { DIFFICULTIES, FOCUSES, RELICS, SCENARIOS } from '../data/extras.mjs';
 import { BUILDINGS, ECONOMY } from '../data/goods.mjs';
@@ -220,14 +222,15 @@ const landmarkNames={
 function scenicTools({ui,picture},mode,school){
   const en=ui.language==='en';
   const light=(en?['Sunset','Night','Dawn','Live time']:['看夕照','看夜灯','看晨曦','随时辰'])[ui.scenicLight??0];
+  const sky=(en?['Mist','Rain','After rain','Snow','Clear','Local sky']:['看山雾','看细雨','看雨霁','看飞雪','看晴空','随节气'])[ui.weather??0];
   const hasSubject=!!picture.seat?.subject;
   const next=!ui.scenicFrame||ui.scenicFrame===3?0:ui.scenicFrame===1&&hasSubject?1:2;
   const destination=ui.scenicFrame===3 ? (en?'Return':'回原景') : (landmarkNames[school]??['后院','Garden'])[en?1:0];
   const label=(en?['Hall','Close up','Return']:['看正殿','看人物','回原景'])[next];
   const narrow=upright(mode);
   const options={width:84,size:14,color:C.deep,textColor:C.goldLight,border:{color:C.bronzeLine,width:1}};
-  return (narrow?col:row)([sceneAction(light,'scenic-light',{},options),sceneAction(label,'scenic-frame',{},options),sceneAction(destination,'scenic-place',{},options)],
-    {width:narrow?84:260,height:narrow?152:48,gap:4,anchor:'bottom-left',x:8,y:8});
+  return (narrow?col:row)([sceneAction(light,'scenic-light',{},options),sceneAction(label,'scenic-frame',{},options),sceneAction(destination,'scenic-place',{},options),sceneAction(sky,'scenic-sky',{},options)],
+    {width:narrow?84:348,height:narrow?204:48,gap:4,anchor:'bottom-left',x:8,y:8});
 }
 function seatScreen(ctx,mode) {
   const {world,ui,picture,helpers:h}=ctx, me=h.me(), b=h.books();
@@ -247,7 +250,8 @@ function seatScreen(ctx,mode) {
         picked?.level<kind.max?primary(ui.language==='en'?'Lv. '+(picked.level+1)+' · '+n(cost)+' silver':'升至 '+(picked.level+1)+' 级 '+n(cost)+' 两','upgrade',{index:ui.building},{disabled:!expansion.ok,width:'55%',size:14,height:46}):caption('已满级',{width:'40%',height:46})],{height:46,gap:5}),
         caption(kind.does+' · 占地 '+kind.cells+' 格',{lines:ui.language==='en'?2:1,height:ui.language==='en'?43:24,size:14}),
       ],{padding:7,gap:4,color:C.panel,border:{color:C.edge,width:1}}),
-      sceneAction('兴建建筑','sheet',{kind:'build'},{color:C.jade}),
+      row([sceneAction('兴建建筑','sheet',{kind:'build'},{color:C.jade}),
+        primary(ui.language==='en'?'School trials':'山门会课','sheet',{kind:'rites'},{size:15})],{gap:6,height:48}),
       ...journeyLink(ctx),
       ...(!expansion.ok&&picked?.level<kind.max?[copy(expansion.why,2,{color:C.red})]:[]),
       ...(!['hall','gate'].includes(picked?.kind)?[choiceRows('迁建','plot',picked?.plot??'',[['','由管事安排'],...SEAT_PLOTS.map((_,i)=>[i,plotLabel(i)])])]:[]),
@@ -432,9 +436,14 @@ function worldPage(ctx,mode){
     open:[primary('开设分舵（'+n(ECONOMY.settleCost??1500)+'两）','sheet',{kind:'settle',place:spec.id})],
     foe:[primary('商议出兵','sheet',{kind:'march',place:spec.id}),action('馈赠 500 两','gift',{sect:place.owner})]
   }[deal.kind]:deal.kind==='mine'?[primary('前往此处山门','look',{place:spec.id,go:'1'})]:[];
+  const trial=currentVisit(world);
+  const host=owner&&trial?.guest===owner.id&&owner.seat===spec.id;
   const detail=[
     copy(spec.note,ui.language==='en'?2:1,{size:15}),
-    ...journeyRows(ctx),...actionsFor,
+    ...(host&&trial.receipt?.reply==='explore'?retreatRows(world,spec.id,ui.language==='en'):[]),
+    ...journeyRows(ctx),
+    ...(host?[action(ui.language==='en'?'Visiting school · Trials':'本季访客 · 山门会课','sheet',{kind:'rites'})]:[]),
+    ...actionsFor,
     ...(!unlocked?[copy(ui.language==='en'?'Browse only. Branches, gifts and campaigns unlock after the first 10 days or first objective.':'先观览天下：首旬或完成首项要务后，开放分舵、馈赠和出兵。',ui.language==='en'?4:2,{size:15,color:C.gold})]:[]),
     facts('地块容量',spec.cells+' 格'),facts('物产',RESOURCES.filter(key=>spec.resources[key]>=2).map(key=>RESOURCE_NAMES[key]).join('、')||'平平'),
     ...(owner?[facts('守卫',guard.length+' 人 · 战力 '+n(strength(guard)))]:[]),
@@ -516,7 +525,7 @@ function battlePage(ctx,mode){
   ]);
 }
 
-const LOG_TYPES = { moment: '弟子', tourney: '论剑', 'tourney-call': '论剑', start: '立派', conquer: '征伐', repel: '守御', fallback: '退守', fall: '覆灭', settle: '分舵', death: '讣告', desert: '叛离', insight: '领悟', succession: '传位', summit: '大会', event: '奇遇', intel: '情报', hostilities: '交战', court: '朝廷', join: '来投' };
+const LOG_TYPES = { pact: '门派往来', moment: '弟子', tourney: '论剑', 'tourney-call': '论剑', start: '立派', conquer: '征伐', repel: '守御', fallback: '退守', fall: '覆灭', settle: '分舵', death: '讣告', desert: '叛离', insight: '领悟', succession: '传位', summit: '大会', event: '奇遇', intel: '情报', hostilities: '交战', court: '朝廷', join: '来投' };
 function chronicle(ctx,mode){
   const {world,ui,helpers:h}=ctx,me=h.me();
   const records=chronicleEntries(world).filter(r=>ui.logFilter==='全部'||(ui.logFilter==='本派')===(r.sect===me||r.type==='start')).slice(-160).reverse();

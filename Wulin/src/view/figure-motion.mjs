@@ -38,33 +38,78 @@ function strike(length, contact, load, impact, follow) {
     [contact + (length - contact) * .42, follow], [length, {}]], { contact });
 }
 
+// The supporting foot travels backwards at a constant speed relative to
+// the hips. The free foot clears the ground and swings through to the next
+// step. Solve the two-link chain in the sagittal plane before baking.
+function gait(t,running=false) {
+  const phase=t*(running?10:7), stride=Math.sin(phase), roll=Math.cos(phase);
+  const halfStep=running ? .47:.254;
+  const pose={};
+  for(const [side,start] of [['L',0],['R',.5]]){
+    const cycle=(phase/TAU+start+.75)%1;
+    const support=running ? .4:.5;
+    const swing=Math.max(0,(cycle-support)/(1-support));
+    const progress=cycle<support ? 1-2*cycle/support : 2*ease(swing)-1;
+    const z=progress*halfStep;
+    const lift=Math.sin(Math.PI*swing)**2;
+    const h=Math.sqrt((running ? .848:.891)**2-z*z)-lift*(running ? .216:.103);
+    const bend=Math.acos(Math.min(1,Math.hypot(h,z)/.9));
+    pose['leg'+side]=Math.atan2(z,h)+bend;
+    pose['knee'+side]=2*bend;
+  }
+  const clothLag=Math.sin(phase-.46);
+  return {...pose,
+    armL:.105+stride*(running ? .69:.34), armR:.105-stride*(running ? .69:.34),
+    elbowL:running?1.04:.36-stride*.11, elbowR:running ? .99:.36+stride*.11,
+    sideL:running ? .23:.14,sideR:running ? .25:.14,wrist:running?4.05:0,
+    lean:running ? .29+.023*Math.cos(phase*2):.052,twist:-stride*(running ? .21:.094),
+    balance:roll*(running ? .052:.023),shift:-roll*(running ? .018:.012),
+    clothFront:-(running ? .23:.11)-.16*clothLag**2,
+    clothBack:(running ? .37:.082)+.075*Math.cos(2*phase-.83),
+    clothTurn:clothLag*(running ? .21:.116)};
+}
+const folded={armL:-.47,armR:-.47,elbowL:1.9,elbowR:1.9,
+  shoulderTurnL:-.697,shoulderTurnR:.697,sideL:.115,sideR:.115};
 const actions = {
-  idle: { period: TAU / 1.6, pose(t) {
-    const breath = Math.sin(t * 1.6);
-    return { bob: breath * .008, armL: .08 + breath * .025, armR: .1 - breath * .025, clothBack: breath * .025 };
+  idle: { period: TAU / .62, pose(t) {
+    const breath = Math.sin(t * 1.86), weight=Math.sin(t*.62);
+    return {lean:.016+breath*.009, shift:.009*weight, balance:-.009*weight,
+      headTurn:.086*Math.sin(t*1.24),head:.016*Math.cos(t*1.86),
+      armL: .08 + breath * .025, armR: .1 - breath * .025,
+      clothBack:.032+breath*.025,clothTurn:.032*weight,clothFront:-.018+.024*weight};
   } },
-  walk: { period: TAU / 7, pose(t) {
-    const stride = Math.sin(t * 7), hips = Math.cos(t * 7);
-    // Bend the knee of the advancing leg during the swing phase. The
-    // weight-bearing leg straightens gradually on its way past the hip.
-    const swingL = Math.max(0,hips), swingR = Math.max(0,-hips);
-    return { legL: stride * .39 + swingL * .30, legR: -stride * .39 + swingR * .30,
-      kneeL: .09 + swingL * .57, kneeR: .09 + swingR * .57,
-      armL: .12 + stride * .36, armR: .12 - stride * .36,
-      elbowL: .34 - stride * .11, elbowR: .34 + stride * .11,
-      lean: .065, twist: -stride * .10, balance: hips * .028,
-      clothFront: -.24 * Math.abs(stride) - .10, clothBack: .16 * Math.abs(stride), clothTurn: stride * .09 };
-  } },
-  run: { period: TAU / 10, pose(t) {
-    const stride = Math.sin(t * 10), hips = Math.cos(t * 10);
-    const swingL = Math.max(0,hips), swingR = Math.max(0,-hips);
-    return { legL: stride * .60 + swingL * .62, legR: -stride * .60 + swingR * .62,
-      kneeL: .25 + swingL * 1.12, kneeR: .25 + swingR * 1.12,
-      armL: .14 + stride * .70, armR: .14 - stride * .70, elbowL: 1.06, elbowR: .98,
-      sideL: .23, sideR: .25, wrist: 4.05,
-      lean: .31 + hips * .05, twist: -stride * .22, balance: hips * .06,
-      clothFront: -.25 - Math.abs(stride) * .18, clothBack: .25 - hips * .18, clothTurn: -stride * .15 };
-  } },
+  walk:{period:TAU/7,pose:t=>gait(t)},
+  run:{period:TAU/10,pose:t=>gait(t,true)},
+  bow:keyed(1.5,REST,[
+    [0,{}],[.32,{...folded,head:.085}],
+    [.74,{...folded,lean:.55,head:.27,clothBack:.19,clothFront:-.15}],
+    [.94,{...folded,lean:.54,head:.26,clothBack:.23,clothFront:-.18}],
+    [1.27,{...folded,head:.025,clothBack:.05,clothFront:-.08}],[1.5,{}]
+  ]),
+  pray:{period:4.8,pose(t){
+    const inhale=Math.sin(t*TAU/4.8);
+    return {...folded,lean:.041+.021*inhale,head:.15+.038*inhale,clothFront:-.06+.017*inhale};
+  }},
+  talk:{period:5,pose(t){
+    const a=t*TAU/5,b=(1-Math.cos(a))*.5, nod=Math.sin(a*3);
+    return {lean:.049*b, head:.06*nod,headTurn:.16*Math.sin(a),twist:-.14*b,
+      elbowL:.32+1.09*b,armL:.052-.52*b,sideL:.15+.29*b,
+      shoulderTurnL:-.29*b,elbowR:.33+.16*b,clothTurn:.055*Math.sin(a)};
+  }},
+  carry:{period:TAU/7,pose(t){
+    const walk=gait(t);
+    return {...walk,armL:-.115,armR:-.115,elbowL:1.48,elbowR:1.48,
+      sideL:.22,sideR:.22,shoulderTurnL:-.336,shoulderTurnR:.336,
+      lean:.031,twist:walk.twist*.28,head:.075};
+  }},
+  sweeping:{period:2.6,pose(t){
+    const a=TAU*t/2.6,s=Math.sin(a);
+    return {armR:-.38-.09*s,armL:-.16,sideR:.15-.43*s,sideL:.16,
+      elbowR:.57+.072*Math.cos(a),elbowL:.43,head:.26,headTurn:.24*s,
+      lean:.31+.023*Math.cos(a),twist:-.23*s,shift:.035*s,
+      kneeL:.16,kneeR:.16,legL:.268,legR:.268,spreadL:.13,spreadR:.13,
+      clothFront:-.12,clothTurn:-.1*s,clothBack:.095};
+  }},
   guard: { period: TAU / 2.7, pose(t) {
     const breath = Math.sin(t * 2.7);
     return { ...GUARD, bob: GUARD.bob + breath * .01, armL: GUARD.armL + breath * .03,
@@ -191,7 +236,8 @@ export const STRIKE_OF = { fist: 'punch', palm: 'palm', leg: 'kick', point: 'poi
 export const STRIKE_CONTACT = Object.fromEntries(Object.entries(actions).filter(([, action]) => action.contact)
   .map(([name, action]) => [name, action.contact]));
 export const FADE = .10;
-export const ACTION_FADE = { ...Object.fromEntries(Object.keys(STRIKE_CONTACT).map(name => [name, .06])), hit: .045, evade: .06, down: .08 };
+const everyday=new Set(['bow','sweeping','pray','talk','carry','idle','walk','run']);
+export const ACTION_FADE = {idle:.18,bow:.17,pray:.28,carry:.18,talk:.23,sweeping:.19,walk:.13, ...Object.fromEntries(Object.keys(STRIKE_CONTACT).map(name => [name, .06])), hit: .045, evade: .06, down: .08 };
 
 // Project the toe and heel of both feet into the clip's local ground
 // plane. This runs once when baking the shared clip, never per model/frame.
@@ -225,7 +271,8 @@ export function clipOf(name) {
     const t = k * duration / count;
     times.push(t);
     const pose = { ...REST, ...action.pose(Math.min(t, span)) };
-    const ground = name==='walk'||name==='run' ? groundHeight(pose) : .92+pose.bob;
+    if(name==='bow'||name==='pray')pose.legL=pose.legR=pose.lean*.36;
+    const ground = everyday.has(name) ? groundHeight(pose) : .92+pose.bob;
     const flight = name==='run' ? .052*Math.max(0,1-2*Math.cos(t*10)**2) : 0;
     hips.push(pose.shift, ground+flight, pose.reach);
     turn('hips', pose.lean * .36 + pose.tilt, pose.twist * .54, pose.balance * .56);

@@ -11,6 +11,7 @@
 import { Mesh3D, Object3D } from '@egret/engine/world3d';
 export { updateLanterns } from './craft.mjs';
 import { BRONZE, COURSES, PAINT, PAPER as RICE_PAPER, PLASTER, SILK, STONE as GRANITE, crafted, glaze } from './craft.mjs';
+import { carvedStair, gallery, upperBalcony } from './seat-carving.mjs';
 import { hallArt, hallWindow, decorateFront, crown } from './hall-art.mjs';
 import { seatRoof } from './seat-roof.mjs';
 import { PLOT } from '../core/seat-layout.mjs';
@@ -252,7 +253,7 @@ function lattice(x, y, z, w, h, quality) {
  * @param spec.rail      a balustrade round the platform
  * @param spec.plaque    the colour of the board over the door, or null
  */
-function hall({ quality, main = false, school = null, capRise = null, w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false, door = COLUMN, rail = false, plaque = null, lamps = true, upper = false }) {
+function hall({ quality, main = false, school = null, level = 1, capRise = null, w, d, h, tile = TILE, storeys = 1, platform = 0.5, open = false, door = COLUMN, rail = false, plaque = null, lamps = true, upper = false }) {
   const art = main && quality && hallArt[school];
   const node = new Object3D();
   const front = d / 2,
@@ -275,7 +276,7 @@ function hall({ quality, main = false, school = null, capRise = null, w, d, h, t
     parts.push([BOX, [0, platform * 0.16, 0], [w + 1.9, platform * 0.32, d + 1.9], STONE_DARK]);
     const steps = Math.max(2, Math.round(platform / 0.2));
     for (let i = 0; i < steps; i++) parts.push([BOX, [0, (platform * (steps - i - 0.5)) / steps, front + 0.6 + 0.3 * (i + 0.5)], [2.4, platform / steps, 0.3], i % 2 ? STONE : shade(STONE, 0.93)]);
-    for (const side of [-1, 1]) parts.push([BOX, [side * 1.32, platform * 0.5, front + 0.6 + steps * 0.15], [0.2, platform, steps * 0.3], STONE_DARK]);
+    if(!art) for (const side of [-1, 1]) parts.push([BOX, [side * 1.32, platform * 0.5, front + 0.6 + steps * 0.15], [0.2, platform, steps * 0.3], STONE_DARK]);
   }
   if (rail) {
     // Posts with carved heads and a rail between them, left open in front of the steps.
@@ -402,6 +403,11 @@ function hall({ quality, main = false, school = null, capRise = null, w, d, h, t
   const upperY = top + h * (swept ? .48 : .34);
   if (art) {
     const detail = [];
+    // Newel lamps go into the visible light batch, not the point-light
+    // source list. The main lanterns remain the two eave fixtures.
+    carvedStair(detail,glass,{id:school,level,front,platform,stone:STONE,wood:WOOD,seal:art.seal});
+    gallery(detail,{level,front,width:w,top,wood:WOOD,seal:art.seal,roof:ROOF});
+    if(storeys>1)upperBalcony(detail,{level,y:upperY,w,d,seal:art.seal,wood:WOOD});
     decorateFront(detail, school, platform, top, front, w);
     node.addChild(crafted(detail));
     if (art.crown !== 'double') {
@@ -446,7 +452,8 @@ function hall({ quality, main = false, school = null, capRise = null, w, d, h, t
   node.lanterns = lit.map(part => part[1]);
   if (!quality && lit.length) node.addChild(model(lit, LANTERN, false));
   const doubleEave = main && swept && storeys === 1 && (!art || art.crown === 'double');
-  node.addChild(roof(w + 2.8, d + 2.8, h * (capRise ?? (art && storeys === 1 ? art.rise : doubleEave ? .44 : .62)), tile, roofBase, quality, main || (ROOF === 'flat' && capRise != null), doubleEave || storeys > 1));
+  const pitch=art ? (storeys===1 ? art.rise : swept ? .52 : .34) : (doubleEave ? .44 : .62);
+  node.addChild(roof(w + 2.8, d + 2.8, h * (capRise ?? pitch), tile, roofBase, quality, main || (ROOF === 'flat' && capRise != null), doubleEave || storeys > 1));
   if (doubleEave) {
     const neck = top + 1.26;
     node.addChild(crafted([
@@ -520,7 +527,7 @@ const pitMouth = (z) => [[BOX, [-0.8, 1.0, z], [0.22, 2.0, 0.22], WOOD], [BOX, [
 
 /** How each building kind looks. Level raises a hall or adds a storey. */
 const KINDS = {
-  hall: (level, quality, school) => hall({ quality, school, main: true, w: 8.4, d: 5.6, h: 3 + level * 0.15, tile: level >= 4 && !(quality && hallArt[school]) ? TILE_GOLD : TILE_GREEN, storeys: level >= 3 ? 2 : 1, platform: 1.1, rail: true, plaque: 0x1f2a44 }),
+  hall: (level, quality, school) => hall({ quality, school, level, main: true, w: 8.4, d: 5.6, h: 3 + level * 0.15, tile: level >= 4 && !(quality && hallArt[school]) ? TILE_GOLD : TILE_GREEN, storeys: level >= 3 ? 2 : 1, platform: 1.1, rail: true, plaque: 0x1f2a44 }),
   gate(level, quality) {
     const node = new Object3D();
     const parts = [

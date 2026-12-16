@@ -6,6 +6,7 @@ const WORLD_AUDIO = new URL('../../assets/audio/world/', import.meta.url);
 const LOOP_LEVELS = {
   courtyard: 1, 'courtyard-dusk': .94, 'courtyard-night': .90, realm: .94, march: 1,
 };
+const SKY_BEDS = new Set(['rain', 'mist', 'snow', 'after']);
 const STRIKES = ['sword', 'saber', 'fist', 'palm', 'kick', 'point', 'spear', 'staff', 'dart'];
 const EFFECTS = [...STRIKES, 'hit', 'heal', 'miss'];
 const STRIKE_LIMIT = 3;
@@ -23,7 +24,8 @@ export function courtyardTrack(hour) {
   return 'courtyard';
 }
 
-function createLoopLayer(clips, fadeSeconds, getLevel, getDuck) {
+function createLoopLayer(clips, fadeSeconds, getLevel, getDuck,
+  load = track => clips.load(new URL(track + '.mp3', WORLD_AUDIO))) {
   let wanted, pending, playing, retiring, input;
   let retryAfter = 0;
 
@@ -53,10 +55,11 @@ function createLoopLayer(clips, fadeSeconds, getLevel, getDuck) {
       retire(immediate);
       return;
     }
-    if (playing?.track === track || pending?.track === track || clips.context.currentTime < retryAfter) return;
+    if (playing?.track === track) { pending = undefined; return; }
+    if (pending?.track === track || clips.context.currentTime < retryAfter) return;
     const request = { track };
     pending = request;
-    void clips.load(new URL(track + '.mp3', WORLD_AUDIO)).then(buffer => {
+    void load(track).then(buffer => {
       if (request !== pending || wanted !== track) return;
       const context = clips.context;
       const source = context.createBufferSource();
@@ -78,7 +81,11 @@ function createLoopLayer(clips, fadeSeconds, getLevel, getDuck) {
       };
       source.start();
     }).catch(() => {
-      if (pending === request) retryAfter = clips.context.currentTime + 2;
+      if (pending !== request) return;
+      // Do not loop the previous location indefinitely when its
+      // replacement fails to load. A stale failure cannot stop a new bed.
+      retryAfter = clips.context.currentTime + 2;
+      retire();
     }).finally(() => {
       if (pending === request) pending = undefined;
     });
@@ -117,9 +124,17 @@ export function createWorldAmbience(storage, clips) {
   const sceneLayer = createLoopLayer(clips, .85, track => volume * LOOP_LEVELS[track], () => ducked ? .38 : 1);
   const marchLayer = createLoopLayer(clips, .23, track => volume * LOOP_LEVELS[track], () => ducked ? .25 : 1);
 
+  let weather;
+  const skyLayer = createLoopLayer(clips, .58, () => volume, () => ducked ? .28 : 1, async sky => {
+    const { weatherBed } = await import('./court-score.mjs');
+    if (hidden || !on || !volume || weather !== sky) return;
+    return weatherBed(clips.context, sky);
+  });
+
   function sync() {
     const enabled = clips.ready && on && volume > 0 && !hidden;
     sceneLayer.select(enabled ? sceneTrack : undefined, hidden);
+    skyLayer.select(enabled ? weather : undefined, hidden || !on || !volume);
     marchLayer.select(enabled && sceneTrack === 'realm' && marching ? 'march' : undefined, hidden);
     if (enabled && sceneTrack === 'realm' && !marchWarm) {
       marchWarm = clips.load(new URL('march.mp3', WORLD_AUDIO)).catch(() => { marchWarm = undefined; });
@@ -130,6 +145,7 @@ export function createWorldAmbience(storage, clips) {
     if (!clips.context) return;
     sceneLayer.mix();
     marchLayer.mix();
+    skyLayer.mix();
   }
 
   return {
@@ -142,7 +158,18 @@ export function createWorldAmbience(storage, clips) {
       sync();
       mix();
     },
-    select(track, march = false) { sceneTrack = track; marching = march; sync(); },
+    select(track, march = false) {
+      sceneTrack = track;
+      if (!track?.startsWith('courtyard')) weather = undefined;
+      marching = march;
+      sync();
+    },
+    weather(sky) {
+      const next = sceneTrack?.startsWith('courtyard') && SKY_BEDS.has(sky) ? sky : undefined;
+      if (next === weather) return;
+      weather = next;
+      sync();
+    },
     setHidden(value) { hidden = value; sync(); },
     refresh() { sync(); mix(); },
     duck(value) { ducked = value; mix(); },

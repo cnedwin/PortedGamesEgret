@@ -3,6 +3,7 @@
 import { createGeometry3D } from '@egret/engine/world3d';
 import { toon, mix, rgb, scatter, shade } from './shapes.mjs';
 
+const canopy = new WeakSet();
 const tau = 2 * Math.PI;
 const around = ([x,y,z], angle, width, rise) => [x + width*Math.cos(angle), y + rise, z + width*Math.sin(angle)];
 
@@ -19,7 +20,7 @@ function tree(seed, bark) {
   }
 
   // Cross sections perpendicular to each segment, even on horizontal twigs.
-  function twig(a,b,base,tip,sides=5) {
+  function twig(a,b,base,tip,sides=5,tint=bark) {
     let dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2];
     const length=Math.hypot(dx,dy,dz);
     dx/=length; dy/=length; dz/=length;
@@ -29,7 +30,7 @@ function tree(seed, bark) {
     for(let i=0;i<sides;i++){
       const angle=i*tau/sides, c=Math.cos(angle), s=Math.sin(angle);
       const nx=c*ux-s*uz*dy, ny=s*(uz*dx-ux*dz), nz=c*uz+s*ux*dy;
-      const tone=shade(bark,.79+.42*random());
+      const tone=shade(tint,.79+.42*random());
       vertex([a[0]+nx*base,a[1]===0 ? 0 : a[1]+ny*base,a[2]+nz*base],nx,ny,nz,tone,i/sides,0);
       vertex([b[0]+nx*tip,b[1]+ny*tip,b[2]+nz*tip],nx,ny,nz,tone,i/sides,length);
       const p=start+2*i,q=start+2*((i+1)%sides);
@@ -37,28 +38,37 @@ function tree(seed, bark) {
     }
   }
 
-  // Vary both the height and the silhouette of each group of leaves.
-  // Offset the texture coordinates vertically as well as across the crown
-  // so side-on leaves don't smear into streaks in a shallow camera.
+  // One broken canopy per twig: dense, shaded inner growth under a skirt
+  // of folded sprays. The alternate short bays keep air between the leaves.
   function spray([x,y,z], radius, depth, tone, sides) {
-    const skew=.64+random()*.47, tilt=random()*.38-.19, spin=tau*random();
-    const light=mix(tone,0xffedb2,.21);
-    const base=vertex([x,y-depth*.66,z],0,-1,0,shade(tone,.62),.5,.1);
-    const top=vertex([x+radius*.16,y+depth,z],0,1,0,light,.6,.97);
-    for(let i=0;i<sides;i++){
-      const a=tau*i/sides+spin, dx=Math.cos(a), dz=Math.sin(a);
-      const r=radius*(.82+random()*.43), tiltY=tilt*dx*r;
-      const h=depth*(random()*.47-.16)+tiltY;
-      const value=shade(tone,.83+random()*.26);
-      vertex([x+r*dx*.81,y+h-depth*.37,z+r*dz*skew*.81],dx,-.43,dz,shade(value,.76),
-        dx*.42+.5,.34+dz*.27);
-      vertex([x+r*dx,y+h,z+r*dz*skew],dx,.47,dz,value,
-        dx*.58+.5,.57+dz*.32);
-      const shoulder=radius*(.49+random()*.34);
-      vertex([x+shoulder*dx,y+h*.7+depth*.62,z+shoulder*dz*skew],dx,1.42,dz,
-        mix(value,light,random()*.85),dx*.38+.5,.79+dz*.22);
-      const p=top+1+3*i,q=top+1+3*((i+1)%sides);
-      indices.push(base,p,q,p,p+1,q,q,p+1,q+1,p+1,p+2,q+1,q+1,p+2,q+2,p+2,top,q+2);
+    const skew=.69+random()*.41,tilt=random()*.4-.2,spin=tau*random();
+    const bright=mix(tone,0xfff3b8,.19),curl=depth/radius;
+    const base=vertex([x,y-depth*.46,z],0,-1,0,shade(tone,.58),.16,.12);
+    const top=vertex([x+radius*.09,y+depth*.83,z],0,1,0,bright,.27,.52);
+    const n=sides*2;
+    for(let i=0;i<n;i++){
+      const a=tau*i/n+spin,dx=Math.cos(a),dz=Math.sin(a);
+      const r=radius*(i%2 ? .68+random()*.24 : .84+random()*.28);
+      const h=depth*(random()*.77-.25)+tilt*dx*r;
+      const value=shade(tone,.79+random()*.32);
+      const color=i%2 ? shade(value,.8) : mix(value,bright,random()*.65);
+      vertex([x+r*dx,y+h,z+r*dz*skew],dx*curl,.46,dz*curl,color,.25+dx*.23,.24+dz*.19);
+      const p=top+1+i,q=top+1+(i+1)%n;
+      indices.push(base,p,q,p,top,q);
+    }
+    // Split the outer rim into tiny secondary fans. Each fan shares the
+    // central stem; the raised tip also reads against a bright background.
+    for(let i=0;i<sides-2;i++){
+      const a=tau*(i+.1)/sides+spin,dx=Math.cos(a),dz=Math.sin(a);
+      const tip=1.01+.25*random(),base=.45+.24*random(),h=depth*(random()-.2);
+      const color=mix(tone,bright,random());
+      const blade=(d,s,l,c)=>vertex([x+radius*(dx*d-dz*s),y+h+l*depth,z+radius*skew*(dz*d+dx*s)],
+        dx+s,.98+l,dz-s,c,.22+d*.19,.32+s*.36);
+      const p=blade(base,0,0,shade(tone,.77));
+      blade(tip*.77,-.24,.22,color);
+      blade(tip,0,.16+.54*random(),bright);
+      blade(tip*.71,.19,-.08,tone);
+      indices.push(p,p+1,p+2,p,p+2,p+3);
     }
   }
   // Small satellite clusters soften the angular outline, with closed
@@ -86,8 +96,8 @@ function tree(seed, bark) {
 export function courtyardTree(name,palette) {
   const pine=name.startsWith('pine'), index=Number(name.at(-1));
   const {random,twig,spray,bud,finish}=tree(127+index*71+(pine?133:0),palette.trunk);
-  const spine=[[0,0,0]], lean=pine ? .045:.115;
-  const width=pine ? .29:.36+index*.027;
+  const spine=[[0,0,0]], lean=pine ? .092:.125;
+  const width=pine ? .31:.36+index*.027;
   const count=pine?9:8;
   for(let i=0;i<6;i++){
     const a=i*tau/6;
@@ -108,14 +118,24 @@ export function courtyardTree(name,palette) {
     twig(base,joint,.021-t*.013,.014-t*.009);
     twig(joint,end,.014-t*.009,.004);
     const color=mix(palette.leaves_dark,palette.leaves,.28+t*.61);
-    const size=width*(pine ? .55-t*.25:.43-t*.09);
-    spray(end,size,size*(pine ? .42:.64),color,8);
+    const size=width*(pine ? .59-t*.25:.51-t*.08);
+    spray(end,size,size*(pine ? .34:.56),color,8);
     for(const side of [-1,1]){
       const fork=around(joint,a+side*(.73+random()*.45),spread*(.39+.28*random()),.06+random()*.06);
       twig(joint,fork,.009,.002,4);
       const tone=mix(color,palette.leaves,random());
-      spray(fork,size*.83,size*(pine ? .37:.52),tone,7);
-      if(!pine)for(let j=0;j<3;j++){
+      spray(fork,size*.83,size*(pine ? .32:.53),tone,7);
+      if(palette.weeping&&!pine){
+        // Tapered strands bend down from the outer branches of river willows.
+        for(let j=0;j<2;j++){
+          const b=a+side*(.52+j*.77);
+          const edge=around(fork,b,size*.77,0);
+          const elbow=around(edge,b,.03,-.08);
+          const tip=around(elbow,b+.72,.016,-Math.min(edge[1]-.12,.12+random()*.174));
+          twig(edge,elbow,.017,.012,3,tone);
+          twig(elbow,tip,.012,.002,3,palette.leaves);
+        }
+      }else if(!pine)for(let j=0;j<3;j++){
         const dir=a+side*(.5+j*.8);
         bud(around(fork,dir,size*(j===1 ? .73:.62),size*(j===1 ? .18:.32)),size*(j===2 ? .15:.23),tone);
       }
@@ -123,7 +143,32 @@ export function courtyardTree(name,palette) {
     }
   }
   spray(spine.at(-1),width*.35,.118,palette.leaves,8);
-  return finish();
+  const shape=finish();
+  canopy.add(shape);
+  return shape;
+}
+
+// Bend local up, keeping each trunk's foot fixed. Read only the visible
+// matrices after mobile frustum compaction, never the shared tree geometry.
+export function canopyBreeze(node,low){
+  let batches,last=-1;
+  return time=>{
+    const frame=Math.floor(time*(low?21:32));
+    if(frame===last)return;
+    last=frame;
+    batches??=node.children.filter(mesh=>mesh.instanceMatrices && canopy.has(mesh.geometry));
+    for(const mesh of batches){
+      if(!mesh.count)continue;
+      const m=mesh.instanceMatrices;
+      for(let i=0;i<mesh.count;i++){
+        const j=i*16,phase=m[j+12]*.212+m[j+14]*.162;
+        const gust=.017*Math.sin(1.71*time+phase)+.008*Math.sin(2.94*time+2*phase);
+        m[j+4]=m[j+5]*gust;
+        m[j+6]=m[j+5]*.009*Math.sin(time*1.59-phase);
+      }
+      mesh.instanceVersion++;
+    }
+  };
 }
 
 // Foliage in silhouette. Use a bent trunk and separate fans, so the

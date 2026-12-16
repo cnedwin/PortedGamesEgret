@@ -9,6 +9,23 @@ const FAR = [100000, 100000, 100000];
 const FLOAT_COLORS = { dealt: 0xffffff, taken: 0xff8d7a, crit: 0xffd84a, heal: 0x8be29a, miss: 0xcfd6de };
 const fontWidth = (text, size) => [...text].reduce((w, c) => w + (c.codePointAt(0) > 127 ? size : size * .60), 0);
 
+// Stationary buildings and cities need no per-frame text measurement or
+// projection. Moving labels in the arena always go through the live path.
+export function fixedMarkerChanges(stage,camera){
+  let previous;
+  return (...revisions)=>{
+    const {orbit,canvas,game}=stage,screen=game.browser.screen;
+    const safe=screen.safeArea??screen.safe??{};
+    const a=canvas.getBoundingClientRect(),b=game.canvas.getBoundingClientRect();
+    const next=[...revisions,...orbit.position,...orbit.target,camera.aspect,camera.fov,
+      a.left,a.top,a.width,a.height,b.left,b.top,b.width,b.height,
+      screen.width,screen.height,safe.x,safe.y,safe.width,safe.height,stage.translate('无主')];
+    if(previous&&previous.length===next.length&&previous.every((n,i)=>n===next[i]))return false;
+    previous=next;
+    return true;
+  };
+}
+
 export function makeSceneMarkers(stage, camera, toolLayer, backend) {
   const game = stage.game;
   if (!game) {
@@ -50,6 +67,7 @@ export function makeSceneMarkers(stage, camera, toolLayer, backend) {
     return box.width > 0 ? screen.width / box.width : 1;
   };
   return {
+    changed:fixedMarkerChanges(stage,camera),
     add(initial, target = FAR, options = {}) {
       const { kind = 'tag', anchorY = kind === 'float' ? .5 : 1 } = options;
       const art = new Sprite(), plate = art.addChild(new Sprite());

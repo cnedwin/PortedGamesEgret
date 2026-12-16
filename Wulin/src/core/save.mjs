@@ -3,6 +3,7 @@
 // hand one to the player as a file, or take one back.
 import { applyIdentity } from '../data/sects.mjs';
 import { registerCustom } from './extras.mjs';
+import { validRites } from './rites.mjs';
 import { validJourney } from './journey.mjs';
 import { SAVE_VERSION } from './world.mjs';
 
@@ -52,7 +53,7 @@ export function deserialize(text) {
     if (!step) return { ok: false, why: `无法升级第 ${state.version} 版存档` };
     step(state);
   }
-  if (!validJourney(state.journey, state.day)) return { ok: false, why: '存档已损坏' };
+  if (!validRites(state.rites,state.day,state.playerSect) || !validJourney(state.journey, state.day)) return { ok: false, why: '存档已损坏' };
   // A world carries the arts its sects founded and, perhaps, a sect's own name; make them known.
   registerCustom(state);
   applyIdentity(state.options?.custom);

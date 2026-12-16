@@ -24,6 +24,51 @@ export function createSoundtrack(storage, clips) {
   const active = new Set();
   let revision = 0;
 
+  let school, phrase, requestPhrase, previousSchool, lastEntry = -Infinity, greeted = false;
+
+  function silencePhrase(immediate) {
+    requestPhrase = undefined;
+    if (phrase) fadeOut(phrase, immediate ? 0 : .14);
+    phrase = undefined;
+  }
+
+  async function enterSchool() {
+    if (!school || greeted || !on || hidden || !volume || !clips.ready || track !== 'explore' ||
+        current?.track !== 'explore' || requestPhrase || phrase) return;
+    const context = clips.context;
+    // Opening a panel or returning from the map must not re-trigger the theme.
+    if (school === previousSchool && context.currentTime - lastEntry < 55) {
+      greeted = true;
+      return;
+    }
+    const ticket = requestPhrase = {};
+    try {
+      const {schoolPhrase} = await import('./court-score.mjs');
+      if (requestPhrase !== ticket || !clips.ready) return;
+      const buffer = schoolPhrase(context, school);
+      if (!buffer) return;
+      const source = context.createBufferSource(), gain = context.createGain();
+      source.buffer = buffer;
+      source.connect(gain).connect(bus.input);
+      source.onended = () => {
+        if (phrase?.source === source) phrase = undefined;
+        active.delete(source);
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start(context.currentTime + .04);
+      active.add(source);
+      phrase = { source, gain };
+      previousSchool = school;
+      greeted = true;
+      lastEntry = context.currentTime;
+    } catch {
+      // The recorded music remains playable if synthesis is unavailable.
+    } finally {
+      if (requestPhrase === ticket) requestPhrase = undefined;
+    }
+  }
+
   function fadeOut(old, seconds) {
     const now = clips.context.currentTime;
     if (seconds === 0) { old.source.stop(now); return; }
@@ -40,6 +85,7 @@ export function createSoundtrack(storage, clips) {
 
   async function sync() {
     if (!on || hidden || volume === 0) {
+      silencePhrase(true);
       revision++;
       pending = null;
       if (current) fadeOut(current, hidden ? 0 : .24);
@@ -48,6 +94,7 @@ export function createSoundtrack(storage, clips) {
     }
     if (!clips.ready) return;
     if (current?.track === track) {
+      void enterSchool();
       if (pending) revision++;
       pending = null;
       return;
@@ -76,8 +123,13 @@ export function createSoundtrack(storage, clips) {
       source.start();
       if (current) fadeOut(current, .85);
       current = { source, gain, track };
+      void enterSchool();
     } catch {
-      // A missing or interrupted track cannot prevent the game from running.
+      // Leave silence instead of looping the previous scene's score.
+      if (request === revision && current && current.track !== track) {
+        fadeOut(current, .24);
+        current = null;
+      }
     } finally {
       if (request === revision) pending = null;
     }
@@ -94,8 +146,16 @@ export function createSoundtrack(storage, clips) {
       applyVolume();
       sync();
     },
+    school(next) {
+      if (next === school) return;
+      silencePhrase(false);
+      school = next;
+      greeted = false;
+      void enterSchool();
+    },
     select(next) {
       if (next === track) return;
+      silencePhrase(false);
       track = next;
       sync();
     },

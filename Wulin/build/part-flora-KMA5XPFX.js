@@ -1,2 +1,0 @@
-/*! Wulin / Egret Rebuild (Apache-2.0). Original modules, licenses and notices in src/ and vendor/. */
-import{c as a,d as b,e as c,f as d,g as e,h as f,i as g,j as h}from"./part-chunk-WO2XYTRI.js";import"./part-chunk-HQ4XZ6Q7.js";import"./part-chunk-W56STO4H.js";import"./part-chunk-5AVUTXJQ.js";export{a as FLORA_FILES,b as VARIANTS,d as addFlora,h as floraGeometry,g as hasFlora,e as loadFlora,c as readGlb,f as whenFlora};

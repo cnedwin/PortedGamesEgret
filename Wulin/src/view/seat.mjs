@@ -9,8 +9,11 @@ import { LANDMARK_AT, HALL_AT, PLOT, SEAT_PLOTS, YARD, seatLayout } from '../cor
 import { ART_BY_ID, CLASSES } from '../data/arts.mjs';
 import { PLACE_BY_ID } from '../data/places.mjs';
 import { SECT_BY_ID } from '../data/sects.mjs';
+import { currentVisit } from '../core/rites.mjs';
+import { createCourtEnvoy } from './court-envoy.mjs';
 import { batchSeatBuilding, plantVisibility } from './seat-batches.mjs';
 import { gardenLots, lanternLight, mountainForest, pondWater, shadows, smokePlumes } from './seat-garden.mjs';
+import { courtBoundary, courtRelief } from './court-relief.mjs';
 import { regionOf, ridgeHeight } from './seat-region.mjs';
 import { gardenWater } from './seat-approach.mjs';
 import { sectPavilions } from './sect-pavilions.mjs';
@@ -18,9 +21,11 @@ import { processionalCourt, banner } from './seat-court.mjs';
 import { courtLamps, courtSun, lightFootprint } from './seat-light.mjs';
 import { createBuilding, treeParts, updateLanterns } from './buildings.mjs';
 import { STRIKE_OF, createFigure } from './figure.mjs';
-import { floraGeometry, hasFlora, whenFlora } from './flora.mjs';
+import { floraGeometry, hasFlora, floraRevision } from './flora.mjs';
 import { BALL, BOX, FOLIAGE, ROD, SPIKE, TOON, grad, beam, build, glow, heightSurface, hexOf, mix, model, scatter, shade } from './shapes.mjs';
 import { createCourtTour } from './court-tour.mjs';
+import { assignment, watchOf, station, courtRoute, walk } from './court-life.mjs';
+import { courtSky, skyAt } from './court-sky.mjs';
 import { lightScene } from './stage.mjs';
 
 /** How many people are shown at once, by picture quality. */
@@ -38,17 +43,18 @@ const PLOT_INK = createUnlitMaterial3D({ color: 0xffffff, vertexColors: true });
 
 /** Hills round the yard, by how mountainous the place is. */
 function ground(spec, phase, region) {
+  const relief=courtRelief(region.id);
   const steep = spec.resources.stone + spec.resources.iron >= 3 ? 1.5 : 1;
 
   const height = (x, z) => {
     const far = Math.max(Math.abs(x), Math.abs(z)) - YARD;
-    if (far <= 0) return 0;
+    if (far <= 0) return relief(x,z,0);
     const a = Math.atan2(z,x);
     const front = z > 0 ? 1 - Math.exp(-((x/18)**2)) : 1;
     const folds = Math.sin(7*a + phase + far*.024) + Math.cos(11*a-.21*far)*.38 + .28*Math.sin(x*.36+z*.27);
     const range = .43 + .34*Math.sin(a*4+phase)**2 + .27*folds;
     const y = Math.max(0,range)*front*steep * Math.min(1,far*.033)**2 * (13+Math.min(far,85)*.28);
-    return ridgeHeight(z,y*region.relief,region);
+    return relief(x,z,ridgeHeight(z,y*region.relief,region));
   };
   const grass = region.field;
   const colour = (x,z,y) => {
@@ -59,6 +65,7 @@ function ground(spec, phase, region) {
       return shade(mix(grass,region.earth,worn),wall ? .72 : .93);
     }
     if (Math.abs(x) < 2.95 && z>35) return region.earth;
+    if(y<0)return shade(mix(grass,region.rock,Math.min(1,-y*.48)),.98+patch*.09+Math.max(-.39,y*.05));
     const stone = mix(region.rock,region.summit,Math.min(1,y/26));
     return shade(mix(grass,stone,Math.min(1,y/9)),.93+patch*.09);
   };
@@ -117,18 +124,8 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
     greens = [],
     lit = [];
   const edge = YARD - 6, region=regionOf(sectId);
-  const wall = (x, z, w, d) => parts.push([BOX, [x, 1.3, z], [w, 2.6, d], region.wall], [BOX, [x, 0.3, z], [w + 0.12, 0.6, d + 0.12], shade(region.slate,.86)], [BOX, [x, 2.75, z], [w + 0.6, 0.3, d + 0.6], shade(region.border,1.1)], [BOX, [x, 2.96, z], [w + 0.2, 0.16, d + 0.2], region.border]);
-  wall(0, -edge, edge * 2, 0.7);
-  wall(-edge, 0, 0.7, edge * 2);
-  wall(edge, 0, 0.7, edge * 2);
-  for (const sx of [-1, 1]) wall(sx * (edge / 2 + 3.6), edge, edge - 7.2, 0.7);
-
+  courtBoundary(parts,region,low);
   const shadowsAt = [[0,HALL_AT.z-1,14.5,10,.03,1],[0,HALL_AT.z+11.5,1.8,1.6,.101,.85]];
-  for (const sign of [-1,1]) {
-    shadowsAt.push([sign*edge,0,2.7,46,.015,.95],[0,sign*edge,46,2.7,.015,.95]);
-  }
-  // A turret at each corner of the wall.
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([BOX, [sx * edge, 1.9, sz * edge], [2.4, 3.8, 2.4], 0xbdb8a6], [BOX, [sx * edge, 3.9, sz * edge], [3.0, 0.24, 3.0], shade(region.border,1.1)], [SPIKE, [sx * edge, 4.7, sz * edge], [2.0, 1.5, 2.0], 0x364953, [0, Math.PI / 4, 0]], [BALL, [sx * edge, 5.5, sz * edge], 0.16, 0xc59e5b]);
   const censer = [0, 0, HALL_AT.z + 11.5];
   const ceremony=processionalCourt(HALL_AT.z,censer[2],region,lit);
   node.addChild(ceremony.mesh);
@@ -143,7 +140,7 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
       shadowsAt.push([x,z,.97,.86]);
     }
   // Beds of flowers between the lanterns.
-  for (const z of [0, 8, 16, 24])
+  for (const z of [1.7, 8, 16, 24])
     for (const sx of [-1, 1]) {
       parts.push([BOX, [sx * 4.3, 0.1, z], [1.1, 0.2, 3.2], 0x8f8a7c], [BOX, [sx * 4.3, 0.2, z], [0.86, 0.1, 2.96], 0x5e4a30]);
       for (let i = 0; i < 7; i++) parts.push([BALL, [sx * 4.3 + (random() - 0.5) * 0.6, 0.38, z + (i - 3) * 0.42], [0.2, 0.18, 0.2], [0xbb625f, 0xd4a358, 0xe6dbc7, 0xa2778c, 0x6c8971, 0x849e7a][Math.floor(random() * 6)]]);
@@ -179,9 +176,9 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
     if (i % 2 === 0) for (const sx of [-1, 1]) parts.push([ROD, [POND.x + 3.4 + sx * 0.72, lift + 0.35, POND.z + i * 0.9], [0.077, 0.76, 0.077], 0x9c2f24]);
   }
   for (const sx of [-1, 1]) for (let i = -4; i < 4; i++) parts.push(beam([POND.x + 3.4 + sx * 0.72, 1.55 - (i * i) / 16 * 0.75, POND.z + i * 0.9], [POND.x + 3.4 + sx * 0.72, 1.55 - ((i + 1) * (i + 1)) / 16 * 0.75, POND.z + (i + 1) * 0.9], 0.074, 0x9c2f24));
-  const stream=pondWater(node,POND);
+  const stream=pondWater(node,POND,sectId);
   const harbour=gardenWater(node,region,parts,lamps,shadowsAt);
-  const ripples=harbour ? t=>{stream(t);harbour(t);} : stream;
+  const ripples=harbour ? (t,h,o)=>{stream(t,h,o);harbour(t,h,o);} : stream;
   // East of the gate: a bamboo grove with a stone table and stools, and a rockery.
   for (let i = 0; i < 9; i++) for (const part of treeParts(15 + random() * 15, 26 + random() * 7, 0.9 + random() * 0.5, 'bamboo')) greens.push(part);
   parts.push([ROD, [20, 0.4, 25.5], [0.9, 0.12, 0.9], 0xa9a69c], [ROD, [20, 0.2, 25.5], [0.3, 0.4, 0.3], 0x8f8a7c], ...[0, 1.57, 3.14, 4.71].map((a) => [ROD, [20 + Math.cos(a) * 1.4, 0.2, 25.5 + Math.sin(a) * 1.4], [0.26, 0.4, 0.26], 0x9a978d]));
@@ -189,10 +186,13 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
   // Things grown from model files are set out here and drawn together, each kind in one go.
   const planted = new Map();
   const set = (name, variant, x, z, tall, sink = 0) => {
+    // Keep the placement stream, and hence the existing tree shadows,
+    // identical whether each grass or rock file arrived early or late.
+    const yaw = random() * 6.283;
     if (!hasFlora(name)) return false;
     const key = name + '|' + variant;
     if (!planted.has(key)) planted.set(key, []);
-    planted.get(key).push([x, height(x, z) - sink, z, tall, random() * 6.283]);
+    planted.get(key).push([x, height(x, z) - sink, z, tall, yaw]);
     return true;
   };
   const pick = (stem, count) => `${stem}_${1 + Math.floor(random() * count)}`;
@@ -228,7 +228,7 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
       set('bush_2',sectId==='kunlun'?'snow':sectId==='mingjiao'?'rust':'moss',s*11.2,z,1+random(),.08);
       set('stone_3','moss',s*(11.6+random()),z-.4,.9+random(),.22);
     }
-    for (const z of [0,8,16,24]) for (let j=-2;j<=2;j++) {
+    for (const z of [1.7,8,16,24]) for (let j=-2;j<=2;j++) {
       set('bush_4',sectId==='kunlun'?'snow':'plain',s*4.3,z+j*.53,.55+random()*.18,.05);
     }
   }
@@ -250,13 +250,13 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
     if (set(pick('bush', 5), sectId==='kunlun'?'snow':sectId==='mingjiao'?'rust':'plain', x, z, 0.8 + random() * 0.7, 0.05)) continue;
     greens.push([BALL, [x, 0.35, z], [0.6 + random() * 0.5, 0.45 + random() * 0.3, 0.6 + random() * 0.5], grad(shade(0x416450, 0.8 + random() * 0.4), 0.6, 1.15)]);
   }
-  mountainForest(node,height,low,sectId);
+  const landscape=mountainForest(node,height,low,sectId);
   shadows(node,shadowsAt);
   // The road out of the gate, with milestones.
   for (const z of [44, 54, 64]) for (const sx of [-1, 1]) parts.push([BOX, [sx * 3.4, height(sx * 3.4, z) + 0.4, z], [0.4, 0.8, 0.3], 0x9a978d]);
   // Poles for the banners; the cloth itself is hung separately so that it can move.
   const banners = [];
-  const flags = [...[-6, 8, 22].flatMap((z) => [-1, 1].map((sx) => [sx * 5.4, z])), [-6.5, edge + 0.5], [6.5, edge + 0.5]];
+  const flags = [...[-6, 8, 22.55].flatMap((z) => [-1, 1].map((sx) => [sx * 5.4, z])), [-6.5, edge + 0.5], [6.5, edge + 0.5]];
   const cloth = banner(sectColor,region);
   for (const [x, z] of flags) {
     parts.push([ROD, [x, 2.6, z], [0.06, 5.2, 0.06], 0x5a4632], [BALL, [x, 5.25, z], 0.11, 0xc59e5b], [BOX, [x, 0.15, z], [0.5, 0.3, 0.5], 0x8f8a7c]);
@@ -279,7 +279,7 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
     node.addChild(grown);
   }
   node.addChild(model(lit, LAMP, false));
-  return { node, lamps, trees, banners, setLots, ripples, plants: low ? plantVisibility(node) : null, glow: lanternLight(node,lamps), censer: ceremony.smoke ? [censer[0], ceremony.smoke, censer[2]] : null };
+  return { node, lamps, trees, banners, setLots, ripples, landscape, plants: plantVisibility(node,!low), glow: lanternLight(node,lamps), censer: ceremony.smoke ? [censer[0], ceremony.smoke, censer[2]] : null };
 }
 
 /** What someone with a job does on screen: where they stand and which actions they cycle through. */
@@ -294,8 +294,8 @@ function routine(person, sites) {
     const strike = STRIKE_OF[klass] ?? 'punch';
     return { at: near(CLASSES[klass]?.family === 'hand' ? ['yard', 'range'] : ['range', 'yard'], court), actions: [strike, 'guard', strike, strike === 'slash' ? 'thrust' : 'guard'], spread: 3.6 };
   }
-  if (job.kind === 'seclude') return { at: near(['cell'], { x: -8, z: -12 }), actions: ['sit'], spread: 2 };
-  if (job.kind === 'gather') return { at: near([{ gold: 'goldPit', wood: 'lumber', stone: 'quarry', iron: 'ironPit', herb: 'garden' }[job.res]], { x: 26, z: 20 }), actions: ['work'], spread: 3.4 };
+  if (job.kind === 'seclude') return { at: near(['cell'], { x: -2, z: -7 }), actions: ['sit'], spread: 2 };
+  if (job.kind === 'gather') return { at: near([{ gold: 'goldPit', wood: 'lumber', stone: 'quarry', iron: 'ironPit', herb: 'garden' }[job.res]], { x: 2, z: 20 }), actions: ['work'], spread: 3.4 };
   if (job.kind === 'craft') return { at: near([{ weapon: 'forge', armor: 'loom', pill: 'still' }[job.make]], court), actions: ['work'], spread: 2.6, front: true };
   if (job.kind === 'patrol' || job.kind === 'extort') return { at: { x: 0, z: 14 }, actions: ['walk'], spread: 9, roam: true };
   return { at: near(['mess', 'dorm'], court), actions: ['idle', 'walk'], spread: 4, roam: true, front: true };
@@ -327,6 +327,10 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   // The day turns in about four minutes; it begins at a different hour in every place.
   let hour = 7.05 + ((spec.at.x * 7 + spec.at.y * 3) % 7) * .21;
   const phase = random()*6.28;
+  const atmosphere=courtSky(scene,stage.quality==='low');
+  const envoy=createCourtEnvoy(scene,stage.quality==='low');
+  let weather='clear',preview=0,still=false;
+
   let land, region;
 
   let dressing = null,
@@ -381,6 +385,24 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   scene.addChild(plotFrames);
   /** Figures by person id. */
   const cast = new Map();
+  let disposed = false;
+  // These two local construction roots contain fresh merged meshes.
+  // Their instance batches use shared foliage, effects and boat templates.
+  // Keep this away from the scene root (sun, stars and plot markers),
+  // and from actors whose hand props are shared with other characters.
+  function retireConstruction(root) {
+    scene.removeChild(root);
+    const owned = new Set();
+    root.traverse(node => {
+      if (node instanceof Mesh3D && !(node instanceof InstancedMesh3D)) owned.add(node.geometry);
+    });
+    for (const geometry of owned) geometry.dispose();
+    root.removeChildren();
+  }
+  function retireActor(actor) {
+    scene.removeChild(actor.figure.node);
+    actor.figure.mesh.geometry.dispose();
+  }
   let seniorId;
 
   function addTag(type, id, at, y, text) {
@@ -394,7 +416,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     });
   }
 
-  let lots, lotPlants, season = -1;
+  let lots, lotPlants, plantedRevision, season = -1;
   function plantLots(layout) {
     if (lots) scene.removeChild(lots);
     lots = new Object3D();
@@ -406,7 +428,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   let lamplight, castSun;
   function layBuildings(place) {
     const architecture=[];
-    scene.removeChild(built);
+    retireConstruction(built);
     built = new Object3D();
     scene.addChild(built);
     sites = {};
@@ -491,20 +513,30 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   function refresh() {
     const place = world().places[placeId];
     const previousOwner=owner;
-    if (!land || place.owner !== owner) {
+    const newOwner = !land || place.owner !== owner;
+    const newPlants = plantedRevision !== floraRevision;
+    if (newOwner) {
       owner = place.owner;
       if (region!==regionOf(owner)) {
         region=regionOf(owner);
-        if (land) scene.removeChild(land.mesh);
+        if (land) {
+          scene.removeChild(land.mesh);
+          land.mesh.geometry.dispose();
+        }
         land=ground(spec,phase,region);
         scene.addChild(land.mesh);
         light.mist=region.mist;
       }
       signature = null;
-      if (dressing) scene.removeChild(dressing.node);
+    }
+    if (newOwner || newPlants) {
+      if (dressing) retireConstruction(dressing.node);
       dressing = surroundings(land.height, scatter(spec.at.x * 131 + spec.at.y), owner ? hexOf(SECT_BY_ID[owner].color) : 0x8a8474, owner, stage.quality === 'low');
       scene.addChild(dressing.node);
+      plantedRevision = floraRevision;
     }
+    const visit=owner===world().playerSect&&SECT_BY_ID[owner]?.seat===placeId?currentVisit(world()):null;
+    envoy.setVisit(owner,visit?.guest,visit?.receipt?.reply);
     const now = place.buildings.map((b) => b.kind + b.level + (b.plot ?? '')).join();
     const previousSeason = season;
     season = Math.floor(world().day / 90) % 4;
@@ -513,7 +545,11 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       hallLevel=place.buildings.find(b=>b.kind==='hall')?.level??1;
       layBuildings(place);
     }
-    else if (previousSeason !== season) plantLots(seatLayout(place.buildings));
+    else if (newPlants || previousSeason !== season) {
+      const layout = seatLayout(place.buildings);
+      if (newPlants) dressing.setLots(layout);
+      plantLots(layout);
+    }
     if (season !== previousSeason || previousOwner!==owner) {
       const tints = [[.96,.58,.67],[.44,.69,.36],[.92,.38,.095],[.86,.94,.99]];
       const flecks={kunlun:[.95,.99,1],mingjiao:[1,.31,.055],quanzhen:[1,.68,.16],shaolin:[.97,.74,.12],wudang:[.51,.81,.6],huashan:[.92,.23,.1],tangmen:[.85,.19,.53]};
@@ -533,87 +569,83 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       if (job?.kind === 'craft' && job.make === 'weapon') forgeActivity += .12;
     }
     const wanted = new Set(here.map((person) => person.id));
-    for (const [id, actor] of cast) if (!wanted.has(id)) scene.removeChild(actor.figure.node), cast.delete(id);
-    for (const person of here) {
+    for (const [id, actor] of cast) if (!wanted.has(id)) retireActor(actor), cast.delete(id);
+    const posts=new Map();
+    for (const [slot,person] of here.entries()) {
       const jobKey = JSON.stringify([signature, person.job?.kind, person.job?.art, person.job?.res, person.job?.make, person.rank, weaponSlotOf(person)]);
       let actor = cast.get(person.id);
-      if (actor && actor.gearKey !== `${person.rank}|${weaponSlotOf(person)}`) scene.removeChild(actor.figure.node), (actor = null);
+      if (actor && actor.gearKey !== `${person.rank}|${weaponSlotOf(person)}`) retireActor(actor), (actor = null);
       if (!actor) {
         const figure = createFigure({ color: hexOf(SECT_BY_ID[person.school].color), school: person.school, female: person.female, rank: person.rank, weapon: weaponSlotOf(person), seed: person.id, portraitId: person.portraitId, age: person.age, quality: stage.quality });
         actor = { figure, gearKey: `${person.rank}|${weaponSlotOf(person)}`, x: person.rank>=5 ? -2.16 : (random() - 0.5) * 3.8, z: person.rank >= 5 ? HALL_AT.z+9.7 : 19 - ((cast.size*2.7) % 25), heading: person.rank >=5 ? 0 : Math.PI, wait: random() * 2, step: 0 };
         scene.addChild(figure.node);
         cast.set(person.id, actor);
       }
-      if (actor.jobKey !== jobKey) {
-        actor.jobKey = jobKey;
-        // The head of the sect stands before the hall; everyone else follows their job.
-        actor.routine = person.rank >= 5 ? { at: { x: -2.16, z: HALL_AT.z + 9.7 }, actions: ['idle'], spread: 0 } : routine(person, sites);
-        actor.goal = null;
+      actor.person=person;
+      if (actor.jobKey!==jobKey||slot!==actor.slot) {
+        actor.slot=slot;
+        actor.jobKey=jobKey;
+        actor.job=routine(person,sites);
+        actor.job.front=actor.job.at.fx!==undefined;
+        actor.watch=null;
+      }
+      if(actor.job.front&&!actor.job.roam){
+        const door=actor.job.at,queue=(posts.get(door)??0)+1;
+        posts.set(door,queue);
+        if(actor.job.queue!==queue)actor.watch=null;
+        actor.job.queue=queue;
       }
     }
   }
 
-  /** Walks an actor to a spot near their station, then has them act there for a while. */
-  function direct(actor, dt) {
-    const { figure, routine: plan } = actor;
-    if (!actor.goal) {
-      const angle = random() * 6.28,
-        radius = Math.sqrt(random()) * plan.spread;
-      // Someone working at a building stands in front of it, spread along its face.
-      const fx = plan.front ? (plan.at.fx ?? 0) : 0,
-        fz = plan.front ? (plan.at.fz ?? 1) : 0,
-        out = plan.front ? PLOT / 2 + 0.5 : 0,
-        across = Math.cos(angle) * radius,
-        deep = Math.sin(angle) * radius * (plan.front ? 0.35 : 1);
-      actor.goal = plan.front ? { x: plan.at.x + fx * (out + deep) + fz * across, z: plan.at.z + fz * (out + deep) - fx * across } : { x: plan.at.x + across, z: plan.at.z + deep };
-      // Patrols and runners stay in the open avenue. Workshops behind the
-      // first row are approached along a paved cross street.
-      if (plan.roam && !plan.front) actor.goal.x = Math.max(-2.28,Math.min(2.28,actor.goal.x));
-      actor.via = null;
-      if (Math.abs(actor.goal.x)>12 && Math.abs(actor.x)<4) {
-        const lane = Math.round((actor.goal.z+.5)/11)*11-.5;
-        actor.via = { x: Math.sign(actor.goal.x)*1.85, z: lane };
+  function direct(actor,dt,watch){
+    const {figure}=actor;
+    if(actor.watch!==watch){
+      actor.watch=watch;
+      actor.routine=assignment(actor.person,actor.slot,watch,actor.job,sites);
+      actor.path=null;
+      actor.wait=0;
+      actor.step=0;
+    }
+    const plan=actor.routine;
+    if(!actor.path){
+      const goal=station(plan,actor.step,random);
+      actor.path=courtRoute(actor,goal);
+      actor.leg=0;
+      actor.arrived=false;
+    }
+    if(!actor.arrived)actor.arrived=!walk(actor,cast,dt);
+    if(actor.arrived){
+      if(plan.heading!==undefined){
+        const turn=plan.heading-actor.heading;
+        actor.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*9);
+      }
+      actor.wait-=dt;
+      if(plan.roam){
+        if(figure.action!=='idle')figure.play('idle');
+        if(actor.wait<=0){actor.path=null;actor.step++;actor.wait=1+random()*2;}
+      }else if(!figure.busy&&actor.wait<=0){
+        const next=plan.actions[actor.step++%plan.actions.length];
+        if(figure.action!==next)figure.play(next,{base:'idle'});
+        actor.wait=1.22+random()*1.48;
+        if(plan.spread>1&&random()<.1&&next!=='sit')actor.path=null;
       }
     }
-    if (actor.via && Math.hypot(actor.via.x-actor.x,actor.via.z-actor.z)<.23) actor.via=null;
-    const target = actor.via ?? actor.goal;
-    const dx = target.x - actor.x,
-      dz = target.z - actor.z,
-      gap = Math.hypot(dx, dz);
-    if (gap > 0.2) {
-      const running = plan.actions[0] === 'run',
-        pace = running ? 5 : 1.7;
-      actor.heading = Math.atan2(dx, dz);
-      actor.x += (dx / gap) * Math.min(gap, pace * dt);
-      actor.z += (dz / gap) * Math.min(gap, pace * dt);
-      if (figure.action !== (running ? 'run' : 'walk')) figure.play(running ? 'run' : 'walk');
-    } else if (plan.roam) {
-      actor.wait -= dt;
-      if (figure.action !== 'idle') figure.play('idle');
-      if (actor.wait <= 0) (actor.goal = null), (actor.wait = 1 + random() * 4);
-    } else if (!figure.busy) {
-      actor.wait -= dt;
-      if (actor.wait <= 0) {
-        const next = plan.actions[actor.step++ % plan.actions.length];
-        figure.play(next, { base: next === 'sit' || next === 'work' ? next : 'guard' });
-        actor.wait = 0.5 + random() * 1.2;
-        // Now and then they shift to a new spot.
-        if (random() < 0.06 && next !== 'sit') actor.goal = null;
-      }
-    }
-    figure.node.setPosition(actor.x, .085, actor.z);
-    figure.node.setRotation(0, actor.heading, 0);
-    figure.node.setScale(FIGURE_SCALE);
+    figure.node.setPosition(actor.x,.085,actor.z);
+    figure.node.setRotation(0,actor.heading,0);
+    figure.node.setScale(FIGURE_SCALE*(figure.height??1));
     figure.update(dt);
   }
 
   refresh();
-  // When the model files arrive, the grounds are planted again from them.
-  whenFlora(() => ((owner = undefined), (signature = null), refresh()));
   const scene3 = {
     showTags: true,
+    weatherMode(mode,reduce=false){preview=mode;still=reduce;},
+    get weather(){return weather;},
     tour,
     get subject(){return cast.get(seniorId);},
+    get watch(){return watchOf(tour.hour??hour);},
+    residents(){return Array.from(cast,([id,a])=>({id,x:a.x,z:a.z,action:a.figure.action}));},
     selectedBuilding: null,
     selectedPlot: null,
     emptyPlots: () => emptyPlots.slice(),
@@ -641,7 +673,11 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       if (onSelect) stage.orbit.onTap = pick;
     },
     update(dt) {
-      for (const actor of cast.values()) direct(actor, dt);
+      // A seat that was asleep when downloads finished catches up here.
+      // Abandoned seats never rebuild and cannot read the next campaign.
+      if (plantedRevision !== floraRevision) refresh();
+      const watch=watchOf(tour.hour??hour);
+      for (const actor of cast.values()) direct(actor,dt,watch);
       tour.tick(dt);
       let index = 0;
       for (const actor of cast.values()) {
@@ -659,10 +695,15 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       // The day moves on, quicker through the night; shadows follow whatever the camera is looking at.
       const night=hour<5.1||hour>19.4;
       hour = (hour + dt * (night ? 0.3 : 0.075)) % 24;
+      weather=skyAt(owner??'shaolin',world().day,preview);
+      light.cloud=weather==='rain'?1:weather==='snow' ? .48:weather==='mist' ? .17:0;
       light.setHour(tour.hour??hour);
+      envoy.update(light.hour,still);
+      atmosphere(clock,weather,light,stage.orbit,still);
+      dressing?.landscape?.(still?0:clock,light.hour);
       const range=stage.orbit.distance;
       scene.fog.near=range*.78+6;
-      scene.fog.far=range+126-13*light.low;
+      scene.fog.far=range+126-13*light.low-light.cloud*31;
       updateLanterns(light.hour);
       lamplight?.(light.hour,stage.orbit.yaw,clock,stage.orbit.target);
       castSun?.(light,cast);
@@ -674,9 +715,14 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       // Smoke rises from every fire and from the censer, thinning as it goes.
       const sources = [...smokes, ...(dressing?.censer ? [dressing.censer] : [])].slice(0, 8);
       smoke(sources,stage.orbit.yaw,clock,light.night);
-      dressing?.ripples(clock);
+      dressing?.ripples(still?0:clock,light.hour,stage.orbit);
       dressing?.glow(light.hour);
       clouds.forEach((cloud) => {
+        // Pull the cloud out of the sightline before the camera climbs
+        // through its lower surface. A steep view must leave every lot clear.
+        const clearance=cloud.y-camera.position[1];
+        cloud.node.visible=clearance>8;
+        if(cloud.node.visible)cloud.node.setScale(Math.min(1,(clearance-8)/16));
         cloud.x += cloud.pace * dt;
         if (cloud.x > 230) cloud.x = -230;
         cloud.node.setPosition(cloud.x, cloud.y, cloud.z);
@@ -712,7 +758,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       if (highlightedPlot !== scene3.selectedPlot) paintPlotFrames(scene3.selectedPlot);
       // Native marker placement follows the updated 3D camera and safe
       // screen. Every label stays behind the command panels.
-      if (marks) {
+      if (marks && (marks.changed?.(tags,showPlots,scene3.showTags,scene3.selectedBuilding,scene3.selectedPlot)??true)) {
         for (const tag of tags) {
           const plot = tag.type === 'plot', selected = tag.id === (plot ? scene3.selectedPlot : scene3.selectedBuilding);
           tag.marker ??= marks.add(tag.text, tag.target, {kind: plot ? 'plot' : 'tag', selected});
@@ -721,6 +767,29 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
         }
         marks.update();
       }
+    },
+    // Called after stage.show() has detached this seat for good. leave()
+    // alone is reversible: management and map visits reuse the seat.
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      envoy.dispose();
+      retireConstruction(built);
+      retireConstruction(dressing.node);
+      for (const actor of cast.values()) retireActor(actor);
+      cast.clear();
+      land.mesh.geometry.dispose();
+      for (const cloud of clouds) cloud.node.geometry.dispose();
+      birdShape.dispose();
+      wingShape.dispose();
+      petals.geometry.dispose();
+      carp.geometry.dispose();
+      // A renderer may keep instance buffers until its next pruning pass.
+      // Break the links from those batches back to the rest of the scene.
+      scene.removeChildren();
+      // lightScene paints a private sky cube for this courtyard. The
+      // environment points at the same cube and does not own a second one.
+      scene.background?.dispose?.();
     },
     leave() {
       tour.leave();

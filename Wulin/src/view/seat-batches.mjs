@@ -61,9 +61,11 @@ function plantGroup(mesh) {
 }
 
 /** Capture the unmodified matrix streams once, when the garden is planted. */
-export function plantVisibility(node) {
+// With real shadows, a tree outside the picture may still cast onto
+// the paving. Only compact non-casters when the sun has a shadow map.
+export function plantVisibility(node, preserveCasters=false) {
   const groups = node.children
-    .filter(child => child instanceof InstancedMesh3D && child.count > 1 && child.material.alphaMode === 'opaque')
+    .filter(child => child instanceof InstancedMesh3D && (!preserveCasters || !child.castShadow) && child.count > 1 && child.material.alphaMode === 'opaque')
     .map(plantGroup);
   const previous = new Float32Array(24).fill(NaN);
   return frustum => {
