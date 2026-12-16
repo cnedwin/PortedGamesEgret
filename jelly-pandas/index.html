@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Jelly Pandas</title>
-  <meta name="description" content="Jelly Pandas, a 3D action game demo built with Egret Rebuild. / 果冻熊猫：基于新白鹭引擎开发的 3D 动作游戏 Demo。">
+  <meta name="description" content="Jelly Pandas · Bounce through Bamboo Bay in Lantern Run and Survival. 果冻熊猫 · 竹湾灯会，追灯、弹跳、守岛。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='4' cy='4' r='3' fill='%231f6b3a'/%3E%3Ccircle cx='12' cy='4' r='3' fill='%231f6b3a'/%3E%3Ccircle cx='8' cy='9' r='6.5' fill='%238fe6a0'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
   <!-- Announce pending readiness before the dynamic engine import begins. -->
@@ -44,6 +44,9 @@
       }
     }
   </script>
+  <link rel="modulepreload" href="./src/main.mjs">
+  <link rel="modulepreload" href="./src/view.mjs">
+  <link rel="modulepreload" href="./src/hud.mjs">
 </head>
 <body>
   <canvas id="stage" tabindex="0" aria-label="Jelly Pandas game"></canvas>

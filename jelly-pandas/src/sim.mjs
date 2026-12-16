@@ -1,3 +1,4 @@
+import { FESTIVAL, createLanternRun, touchLanterns, advanceLanternRun, tally } from './lantern-run.mjs';
 // The game simulation. It needs no page: pandas walk on the engine's physics
 // world, candy enemies follow a lighter model of their own on the same
 // island, and everything the screen should show or play is queued in
@@ -53,7 +54,10 @@ export function createGame(options = {}) {
     layer: LAYER_GROUND,
   });
 
+  const arcade=options.mode==='lantern';
   const game = {
+    lantern:arcade?createLanternRun():null,
+    bossTimes:arcade?[FESTIVAL.bossTime]:RUN.bossTimes,
     random,
     world,
     islandGeometry,
@@ -74,8 +78,8 @@ export function createGame(options = {}) {
     boss: undefined,
     bossIndex: 0,
     bossWarned: -1,
-    nextElite: RUN.firstElite,
-    nextSurge: RUN.firstSurge,
+    nextElite: arcade?FESTIVAL.firstElite:RUN.firstElite,
+    nextSurge: arcade?FESTIVAL.firstSurge:RUN.firstSurge,
     surgeUntil: 0,
     spawnDebt: 0,
     nextId: 1,
@@ -443,7 +447,7 @@ export function createGame(options = {}) {
   /** Put an enemy on the island. `more` may mark it elite, make it a boss or drop it from the air. */
   function spawnEnemy(kind, x, z, more = {}) {
     const def = more.boss ?? ENEMIES[kind],
-      scale = 1 + (game.t / 60) * 0.32 + (game.pandas.length - 1) * 0.4;
+      scale = 1 + (game.t / 60) * 0.32 + (game.pandas.length - 1) * (arcade?.72:.4);
     const elite = !!more.elite,
       hp = def.hp * (more.boss ? 1 + (game.pandas.length - 1) * 1.5 : scale * (elite ? 14 : 1)),
       radius = def.radius * (elite ? 1.7 : 1),
@@ -587,6 +591,7 @@ export function createGame(options = {}) {
       vz: enemy.vz,
     });
     if (enemy.boss) {
+      if(arcade)game.lantern.bossCleared=true;
       for (let i = 0; i < 40; i++) dropGem(enemy.x + (random() - 0.5) * 8, enemy.z + (random() - 0.5) * 8, 5);
       game.pickups.push({ kind: 'chest', x: enemy.x, y: groundHeight(enemy.x, enemy.z), z: enemy.z, t: 0 });
       game.boss = undefined;
@@ -626,6 +631,8 @@ export function createGame(options = {}) {
   function hurt(panda, amount, fromX, fromZ, shove = 0) {
     if (panda.down || panda.iframe > 0 || game.state !== 'play') return false;
     amount *= 1 - Math.min(0.6, panda.stats.armor);
+    // Solo players have no rescuer. Ease them into the first surge.
+    if(arcade&&party.length===1)amount*=.9-.24*Math.max(0,1-game.t/90);
     panda.hp -= amount;
     panda.iframe = 0.5;
     panda.hurtFlash = 0.3;
@@ -754,25 +761,26 @@ export function createGame(options = {}) {
       near = living[(random() * living.length) | 0] ?? game.pandas[0];
     for (let attempt = 0; attempt < 8; attempt++) {
       const angle = random() * Math.PI * 2,
-        reach = 17 + random() * 9;
+        reach = arcade?10+random()*6:17+random()*9;
       out[0] = near.x + Math.cos(angle) * reach;
       out[2] = near.z + Math.sin(angle) * reach;
       clampToLand(out, ISLAND.playRadius + 1.5);
       // Never right on top of a panda.
-      if (game.pandas.every((panda) => span(panda.x - out[0], panda.z - out[2]) > 11)) break;
+      if (game.pandas.every((panda) => span(panda.x - out[0], panda.z - out[2]) > (arcade?8:11))) break;
     }
     return out;
   }
   const point = [0, 0, 0];
   /** Choose an enemy kind by weight from those unlocked so far; newly unlocked kinds show up more for a minute. */
   function pickKind() {
+    const time=arcade?game.t*4:game.t;
     let total = 0;
-    for (const def of ENEMIES) if (game.t >= def.from) total += def.weight * (game.t - def.from < 60 ? 1.6 : 1);
+    for (const def of ENEMIES) if (time >= def.from) total += def.weight * (time - def.from < 60 ? 1.6 : 1);
     let roll = random() * total;
     for (let i = 0; i < ENEMIES.length; i++) {
       const def = ENEMIES[i];
-      if (game.t < def.from) continue;
-      roll -= def.weight * (game.t - def.from < 60 ? 1.6 : 1);
+      if (time < def.from) continue;
+      roll -= def.weight * (time - def.from < 60 ? 1.6 : 1);
       if (roll <= 0) return i;
     }
     return 0;
@@ -781,8 +789,8 @@ export function createGame(options = {}) {
   function updateSpawner(dt) {
     const t = game.t,
       size = game.pandas.length;
-    if (game.bossIndex < BOSSES.length) {
-      const due = RUN.bossTimes[game.bossIndex];
+    if (game.bossIndex < game.bossTimes.length) {
+      const due = game.bossTimes[game.bossIndex];
       if (t >= due - 10 && game.bossWarned < game.bossIndex) {
         game.bossWarned = game.bossIndex;
         emit('announce', 0, 0, 0, { key: 'bossIncoming', name: BOSSES[game.bossIndex] });
@@ -801,20 +809,21 @@ export function createGame(options = {}) {
       }
     }
     if (t >= game.nextSurge) {
-      game.nextSurge += RUN.surgeEvery;
-      game.surgeUntil = t + RUN.surgeSeconds;
+      game.nextSurge += arcade?FESTIVAL.surgeEvery:RUN.surgeEvery;
+      game.surgeUntil = t + (arcade?FESTIVAL.surgeSeconds:RUN.surgeSeconds);
       emit('announce', 0, 0, 0, { key: 'surge' });
     }
     if (t >= game.nextElite) {
-      game.nextElite += RUN.eliteEvery;
+      game.nextElite += arcade?72:RUN.eliteEvery;
       spawnPoint(point);
       spawnEnemy(pickKind(), point[0], point[2], { elite: true });
       emit('announce', 0, 0, 0, { key: 'elite' });
     }
     let wanted = (12 + (t / 60) * 12 + Math.pow(t / 60, 1.5) * 2) * (1 + (size - 1) * 0.7);
+    if (arcade) wanted=(16+t*.33)*(1+(size-1)*.42);
     if (t < game.surgeUntil) wanted *= 1.6;
     if (game.boss) wanted *= 0.55;
-    wanted = Math.min(wanted, RUN.maxEnemies);
+    wanted = Math.min(wanted, arcade?108:RUN.maxEnemies);
     let alive = 0;
     for (const enemy of game.enemies) if (!enemy.dead) alive++;
     if (alive >= wanted) return;
@@ -1402,6 +1411,7 @@ export function createGame(options = {}) {
           hit = true;
         });
         if (hit) markTrick(panda, 'slam');
+        if(arcade)touchLanterns(game,panda,radius);
         game.pushProps(panda.x, panda.z, radius, 9, 6);
         emit('slam', panda.x, panda.y, panda.z, { panda: panda.index, radius, fall });
       } else if (fall > 1) emit('land', panda.x, panda.y, panda.z, { panda: panda.index, fall });
@@ -1439,13 +1449,14 @@ export function createGame(options = {}) {
     }
     if (panda.y < -30 || !Number.isFinite(panda.y)) motor.teleport(0, groundHeight(0, 0) + 3, 0);
     // Sprinkles in reach fly to the panda.
-    const reach = 2.8 * (1 + stats.magnet);
+    const festival=arcade && game.t<game.lantern.until;
+    const reach = (festival?15:arcade?4.4:2.8) * (1 + stats.magnet);
     for (const gem of game.gems)
       if (!gem.pull && (gem.x - panda.x) ** 2 + (gem.z - panda.z) ** 2 < reach * reach) gem.pull = panda;
     for (const toy of panda.toys) {
       updateToyState(game, panda, toy, dt);
       if (!toy.s.cooldown) continue;
-      toy.cd -= dt;
+      toy.cd -= festival?dt*1.45:dt;
       if (toy.cd <= 0) {
         if (fireToy(game, panda, toy)) toy.cd += toy.s.cooldown;
         else toy.cd = 0.25;
@@ -1544,6 +1555,10 @@ export function createGame(options = {}) {
     updateBullets(dt);
     updateProps();
     updatePickups(dt);
+    if(arcade){
+      if(game.state==='play')advanceLanternRun(game);
+      else tally(game);
+    }
   };
   syncAll();
   /** Bring derived state up to date before the first step. */

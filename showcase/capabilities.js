@@ -246,7 +246,7 @@ export const MATRIX = {
     },
     {
      "game": "jelly-pandas",
-     "file": "jelly-pandas/src/island.mjs"
+     "file": "jelly-pandas/src/festival.mjs"
     },
     {
      "game": "JY",
@@ -2050,7 +2050,7 @@ export const MATRIX = {
     },
     {
      "game": "jelly-pandas",
-     "file": "jelly-pandas/src/view.mjs"
+     "file": "jelly-pandas/src/festival.mjs"
     },
     {
      "game": "JY",

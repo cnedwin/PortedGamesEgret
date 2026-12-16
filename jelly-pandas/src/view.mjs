@@ -4,7 +4,6 @@
 import {
   InstancedMesh3D,
   Mesh3D,
-  Object3D,
   Texture3D,
   createAmbientLight3D,
   createBoxGeometry3D,
@@ -19,6 +18,7 @@ import {
   createParticleEmitter3D,
   createTrail3D,
   createWater3D,
+  quatFromEuler,
   createPlaneGeometry3D,
   createRingGeometry3D,
   createSphereGeometry3D,
@@ -30,6 +30,9 @@ import { ENEMIES, SKINS } from './data.mjs';
 import { ISLAND, groundHeight } from './island.mjs';
 import { buildShape, createPanda, linear } from './panda.mjs';
 import { createWind } from './wind.mjs';
+import { createFestival, createPrizeLantern, createLanternHalo } from './festival.mjs';
+import { FESTIVAL } from './lantern-run.mjs';
+import { createGardenTexture, paintGarden } from './garden.mjs';
 
 const rgb = (hex) => [linear(((hex >> 16) & 255) / 255), linear(((hex >> 8) & 255) / 255), linear((hex & 255) / 255)];
 const lin = (color) => color.map(linear);
@@ -53,12 +56,10 @@ const fineSphere = createSphereGeometry3D({ radius: 1, widthSegments: 20, height
 const cylinder = createCylinderGeometry3D({ radiusTop: 1, radiusBottom: 1, height: 1, radialSegments: 14 });
 const cone = createConeGeometry3D({ radius: 1, height: 1, radialSegments: 12 });
 const box = createBoxGeometry3D({ width: 1, height: 1, depth: 1 });
-// Coarser versions for things only ever seen small: eyes, petals, grass blades, stems, shots.
+// Coarser versions for things only ever seen small: eyes, stems and shots.
 const bead = createSphereGeometry3D({ radius: 1, widthSegments: 7, heightSegments: 4 });
-const petal = createSphereGeometry3D({ radius: 1, widthSegments: 5, heightSegments: 3 });
 const puff = createSphereGeometry3D({ radius: 1, widthSegments: 10, heightSegments: 6 });
 const shot = createSphereGeometry3D({ radius: 1, widthSegments: 9, heightSegments: 6 });
-const blade = createConeGeometry3D({ radius: 1, height: 1, radialSegments: 3 });
 const stem = createCylinderGeometry3D({ radiusTop: 1, radiusBottom: 1, height: 1, radialSegments: 5 });
 const torus = createTorusGeometry3D({ radius: 1, tube: 0.42, radialSegments: 10, tubularSegments: 20 });
 const WHITE = [1, 1, 1],
@@ -74,21 +75,40 @@ const eyes = (y, z, gap, size) => [
 
 /** One shape per candy kind, sized for a radius of 0.5 and standing on y = 0. */
 function enemyShapes() {
+  const petal = createSphereGeometry3D({ radius: 1, widthSegments: 5, heightSegments: 3 });
+  // Paint the features into the existing instanced geometry. Vertex colours
+  // get multiplied by the candy tint, so lift the tiny sugar glints first.
+  const candyFace = (y, z, gap, size, surprised = false) => [
+    ...eyes(y, z, gap, size).map(([shape, at, extent, color], index) => {
+      if (index < 2) return [shape, at, extent, [1.24, 1.75, 1.66]];
+      return [shape, at, [size * 0.77, size * 0.88, size * 0.34], color];
+    }),
+    ...[-1, 1].map((side) => [
+      petal,
+      [side * gap - size * 0.23, y + size * 0.41, z + size * 0.761],
+      size * 0.26,
+      [1.7, 2.5, 2.1],
+    ]),
+    [bead, [0, y - size * 1.27, z + size * 0.51], [size * 0.57, size * (surprised ? 0.72 : 0.4), size * 0.36], 0x451435],
+  ];
+  const sugar = [1.35, 2.13, 1.81];
   return {
     gumdrop: buildShape([
-      [sphere, [0, 0.3, 0], [0.5, 0.62, 0.5], WHITE],
-      [cylinder, [0, 0.06, 0], [0.52, 0.12, 0.52], [0.85, 0.85, 0.85]],
-      ...eyes(0.5, 0.4, 0.17, 0.1),
+      [sphere, [0, 0.392, 0], [0.509, 0.536, 0.509], WHITE],
+      [sphere, [0, 0.111, 0], [0.527, 0.153, 0.527], [0.96, 0.77, 0.83]],
+      [bead, [-0.187, 0.809, 0.235], [0.099, 0.038, 0.059], sugar, [0.47, 0, 0.43]],
+      ...candyFace(0.524, 0.466, 0.173, 0.112, true),
     ]),
     bean: buildShape([
       [
-        createCapsuleGeometry3D({ radius: 0.5, height: 1.5, radialSegments: 10, capSegments: 4 }),
-        [0, 0.5, 0],
-        [0.75, 0.68, 0.62],
+        createCapsuleGeometry3D({ radius: 0.5, height: 0.78, radialSegments: 10, capSegments: 3 }),
+        [0, 0.542, 0],
+        [0.858, 0.688, 0.764],
         WHITE,
         [0, 0, 0.35],
       ],
-      ...eyes(0.62, 0.3, 0.13, 0.08),
+      [bead, [0.074, 0.996, 0.17], [0.105, 0.04, 0.06], sugar, [0.49, 0, 0.61]],
+      ...candyFace(0.631, 0.351, 0.149, 0.102),
     ]),
     corn: buildShape([
       [cylinder, [0, 0.16, 0], [0.5, 0.32, 0.5], [1, 0.82, 0.1]],
@@ -98,14 +118,16 @@ function enemyShapes() {
         [0.5, 0.4, 0.5],
         [1, 0.5, 0.08],
       ],
-      [cone, [0, 0.95, 0], [0.31, 0.46, 0.31], [1, 0.98, 0.9]],
-      ...eyes(0.5, 0.42, 0.15, 0.09),
+      [puff, [0, 0.724, 0], [0.317, 0.396, 0.317], [1.19, 1.51, 2.95]],
+      ...candyFace(0.511, 0.403, 0.15, 0.104),
+      ...[-1, 1].map((side) => [petal, [side * 0.169, 0.667, 0.301], [0.125, 0.048, 0.048], DARK, [0, 0, side * 0.42]]),
     ]),
     pop: buildShape([
       [stem, [0, 0.35, 0], [0.06, 0.7, 0.06], [0.95, 0.95, 0.95]],
       [cylinder, [0, 1.05, 0], [0.55, 0.2, 0.55], WHITE, [Math.PI / 2, 0, 0]],
       [torus, [0, 1.05, 0.1], [0.3, 0.3, 0.12], [1, 1, 0.7]],
-      ...eyes(1.1, 0.14, 0.2, 0.1),
+      [bead, [0, 1.563, 0], [0.166, 0.119, 0.148], [1, 0.37, 0.42]],
+      ...candyFace(1.111, 0.154, 0.18, 0.112, true),
     ]),
     floss: buildShape([
       [cone, [0, 0.22, 0], [0.12, 0.5, 0.12], [0.9, 0.85, 0.7], [Math.PI, 0, 0]],
@@ -113,7 +135,7 @@ function enemyShapes() {
       [puff, [0.3, 0.6, 0.05], 0.3, WHITE],
       [puff, [-0.3, 0.62, 0], 0.3, WHITE],
       [puff, [0.05, 1, -0.05], 0.3, WHITE],
-      ...eyes(0.72, 0.36, 0.15, 0.09),
+      ...candyFace(0.747, 0.389, 0.154, 0.1),
     ]),
     mint: buildShape([
       [cylinder, [0, 0.5, 0], [0.5, 0.22, 0.5], WHITE, [Math.PI / 2, 0, 0]],
@@ -124,13 +146,17 @@ function enemyShapes() {
         [0.9, 0.12, 0.2],
         [0, 0, (i * Math.PI) / 2 + 0.4],
       ]),
-      ...eyes(0.52, 0.12, 0.14, 0.09),
+      ...candyFace(0.532, 0.127, 0.142, 0.093, true),
     ]),
     mallow: buildShape([
       [cylinder, [0, 0.5, 0], [0.5, 0.78, 0.5], WHITE],
       [puff, [0, 0.9, 0], [0.5, 0.16, 0.5], WHITE],
       [puff, [0, 0.12, 0], [0.5, 0.16, 0.5], WHITE],
-      ...eyes(0.6, 0.47, 0.17, 0.08),
+      ...[-1, 1].flatMap((side) => [
+        [puff, [side * 0.229, 1.071, 0], [0.113, 0.232, 0.091], WHITE, [0, 0, -side * 0.2]],
+        [bead, [side * 0.235, 1.12, 0.065], [0.069, 0.139, 0.053], PINK, [0, 0, -side * 0.2]],
+      ]),
+      ...candyFace(0.588, 0.474, 0.174, 0.11),
       [bead, [-0.3, 0.45, 0.42], [0.08, 0.05, 0.03], PINK],
       [bead, [0.3, 0.45, 0.42], [0.08, 0.05, 0.03], PINK],
     ]),
@@ -138,6 +164,28 @@ function enemyShapes() {
 }
 /** Boss shapes, sized for a radius of 1. */
 function bossShapes() {
+  const cakeTier = createCylinderGeometry3D({ radiusTop: 1, radiusBottom: 1, height: 1, radialSegments: 32 });
+  const gold = 0xffb41b,
+    ruby = 0xca1832,
+    jade = 0x009984,
+    cocoa = 0x4a1925;
+  const faces = (y, z, gap, size) => [
+    ...eyes(y, z, gap, size).map(([, at, scale, tint], i) => [
+      puff,
+      at,
+      i < 2 ? scale : [size * 0.71, size * 0.82, size * 0.56],
+      tint,
+    ]),
+    ...[-1, 1].flatMap((side) => [
+      [bead, [side * gap - size * 0.22, y + size * 0.32, z + size * 0.947], 0.032, WHITE],
+      [puff, [side * gap, y + size * 1.1, z + 0.012], [size * 1.24, 0.05, 0.065], cocoa, [0, 0, side * 0.34]],
+    ]),
+  ];
+  const pearls = (count, y, radius, size, tint) =>
+    Array.from({ length: count }, (_, i) => {
+      const a = (i * Math.PI * 2) / count;
+      return [bead, [Math.cos(a) * radius, y, Math.sin(a) * radius], size, tint];
+    });
   const candles = [0, 1, 2, 3, 4].flatMap((i) => {
     const a = (i / 5) * 6.28;
     return [
@@ -154,8 +202,12 @@ function bossShapes() {
         [1, 0.8, 0.35],
       ],
       [cylinder, [0, 1.04, 0], [0.64, 0.1, 0.64], [0.45, 0.2, 0.05]],
-      [sphere, [0, 1.22, 0], 0.16, [0.9, 0.05, 0.1]],
-      ...eyes(0.62, 0.88, 0.26, 0.13),
+      [puff, [0, 1.099, 0], [0.56, 0.225, 0.56], ruby],
+      [sphere, [0, 1.352, 0], 0.127, gold],
+      [bead, [0, 1.146, 0.544], 0.109, jade],
+      ...pearls(16, 1.075, 0.605, 0.064, gold),
+      ...faces(0.617, 0.747, 0.24, 0.166),
+      ...[-1, 1].map((side) => [puff, [side * 0.188, 0.327, 0.864], [0.215, 0.069, 0.079], cocoa, [0, 0, -side * 0.22]]),
     ]),
     donut: buildShape([
       [
@@ -170,7 +222,7 @@ function bossShapes() {
         [1, 1, 0.9],
         [1, 0.5, 0.72],
       ],
-      ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [
+      ...[0, 1, 3, 4, 5, 6, 7].map((i) => [
         box,
         [Math.cos(i * 0.785) * 0.68, 1 + Math.sin(i * 0.785) * 0.68, 0.4],
         [0.16, 0.05, 0.05],
@@ -182,17 +234,34 @@ function bossShapes() {
         ][i % 4],
         [0, 0, i * 1.3],
       ]),
-      ...eyes(1.72, 0.3, 0.2, 0.11),
+      ...[-1, 1].flatMap((side) => [
+        [puff, [side * 0.61, 1.799, 0], [0.195, 0.198, 0.134], ruby],
+        [puff, [side * 0.605, 1.797, 0.093], [0.119, 0.131, 0.077], gold],
+        [puff, [side * 0.293, 1.7, 0.313], [0.225, 0.218, 0.083], ruby],
+      ]),
+      [puff, [0, 1.96, 0.033], [0.124, 0.132, 0.13], jade],
+      [puff, [0, 1.532, 0.37], [0.148, 0.083, 0.067], cocoa],
+      ...faces(1.715, 0.384, 0.273, 0.134),
     ]),
     cake: buildShape([
-      [cylinder, [0, 0.32, 0], [1, 0.64, 1], [1, 0.93, 0.8]],
-      [cylinder, [0, 0.67, 0], [1.03, 0.1, 1.03], [1, 0.55, 0.7]],
-      [cylinder, [0, 0.98, 0], [0.74, 0.56, 0.74], [1, 0.93, 0.8]],
-      [cylinder, [0, 1.28, 0], [0.77, 0.09, 0.77], [0.55, 0.3, 0.15]],
+      [cakeTier, [0, 0.32, 0], [1, 0.64, 1], [1, 0.93, 0.8]],
+      [cakeTier, [0, 0.67, 0], [1.03, 0.1, 1.03], [1, 0.55, 0.7]],
+      [cakeTier, [0, 0.98, 0], [0.74, 0.56, 0.74], [1, 0.93, 0.8]],
+      [cakeTier, [0, 1.28, 0], [0.77, 0.09, 0.77], [0.55, 0.3, 0.15]],
       [cylinder, [0, 1.5, 0], [0.46, 0.4, 0.46], [1, 0.93, 0.8]],
       [cylinder, [0, 1.7, 0], [0.48, 0.06, 0.48], [1, 1, 1]],
       ...candles,
-      ...eyes(1.0, 0.72, 0.24, 0.12),
+      ...pearls(28, 0.64, 0.965, 0.104, 0xffa3ad),
+      ...pearls(20, 1.301, 0.693, 0.087, gold),
+      ...pearls(10, 1.691, 0.43, 0.076, ruby),
+      ...[-1, 1].flatMap((side) => [
+        [puff, [side * 0.595, 1.525, 0], [0.295, 0.104, 0.116], cocoa, [0, 0, side * 0.21]],
+        [bead, [side * 0.838, 1.577, 0], 0.083, gold],
+      ]),
+      [puff, [0, 1.507, 0.46], [0.146, 0.14, 0.08], ruby],
+      [bead, [0, 1.507, 0.533], 0.072, gold],
+      ...faces(0.983, 0.72, 0.239, 0.143),
+      [puff, [0, 0.817, 0.743], [0.103, 0.06, 0.034], cocoa],
     ]),
   };
 }
@@ -243,51 +312,20 @@ export function describeHazardCue(enemy) {
   return undefined;
 }
 
-/** A subtle seamless hand-painted grain. The existing island's vertex colours still supply grass and sand. */
-function meadowTexture() {
-  const size = 128, data = new Uint8Array(size * size * 4), turn = Math.PI * 2;
-  let seed = 0x713abe;
-  const next = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const grain = new Float32Array(size * size);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    // Periodic broad washes wrap at every tile edge; fine grain does not form a grid.
-    const wash = Math.sin(turn*x/size*3 + Math.cos(turn*y/size*2)) *
-      Math.cos(turn*y/size*4 - Math.sin(turn*x/size*2));
-    grain[y*size+x] = 240 + wash*6 + next()*9;
-  }
-  // Seeded small grass-like strokes are softly edged, and wrap cleanly over seams.
-  for (let i = 0; i < 96; i++) {
-    const x = Math.floor(next()*size), y = Math.floor(next()*size), angle = next()*turn;
-    const length = 2 + Math.floor(next()*4), dx = Math.cos(angle), dy = Math.sin(angle);
-    for (let j = 0; j < length; j++) {
-      const strength = Math.sin(Math.PI*(j+0.5)/length) * (5+next()*7);
-      const px = (Math.round(x+dx*j)+size)%size, py = (Math.round(y+dy*j)+size)%size;
-      grain[py*size+px] -= strength;
-      grain[py*size+(px+1)%size] -= strength*.32;
-    }
-  }
-  for (let i=0;i<grain.length;i++) {
-    const c = Math.max(219, Math.min(255, Math.round(grain[i])));
-    data.set([c,c,c,255],i*4);
-  }
-  return new Texture3D({width:size,height:size,data}, {
-    name:'Island meadow grain',wrapS:'repeat',wrapT:'repeat',mipmaps:true,anisotropy:4,
-  });
-}
-
-/** A curved, closed frond with a raised ridge instead of a flat conical leaf. */
-function curvedFrond(steps=6) {
-  const positions=[],indices=[];
-  for(let i=0;i<=steps;i++) {
-    const t=i/steps,z=2.18*t,y=.42*Math.sin(Math.PI*t)-.35*t*t;
-    const width=.016+.29*Math.pow(Math.sin(Math.PI*t),.8),ridge=.02+.09*Math.sin(Math.PI*t);
-    positions.push(-width,y,z,0,y+ridge,z,width,y,z,0,y-ridge*.38,z);
-  }
-  for(let i=0;i<steps;i++) for(let side=0;side<4;side++) {
-    const a=i*4+side,b=i*4+(side+1)%4,c=a+4,d=b+4;
-    indices.push(a,c,b,b,c,d);
-  }
-  return createGeometry3D({positions,indices});
+// A friendly bowling ball travelling back at a low camera can fill the
+// screen. Project it onto the panda-to-eye segment and contract just its
+// picture as it crosses the silhouette. The physical radius never changes.
+export function bowlingVisibility(shot,panda,eye) {
+  if(!eye||!panda)return 1;
+  const y=panda.y+.92;
+  const dx=eye[0]-panda.x, dy=eye[1]-y, dz=eye[2]-panda.z;
+  const x=shot.x-panda.x, h=shot.y-y, z=shot.z-panda.z;
+  const t=(x*dx+h*dy+z*dz)/Math.max(.01,dx*dx+dy*dy+dz*dz);
+  if(t<=0||t>=1.1)return 1;
+  const distance=Math.hypot(x-t*dx,h-t*dy,z-t*dz);
+  const gap=distance-.87*Math.max(0,1-t);
+  const k=clamp01(gap/Math.max(.05,shot.r));
+  return k*k*(3-2*k);
 }
 
 /** A white candy-star texture; the native emitter still supplies its tint and lifetime. */
@@ -313,22 +351,31 @@ export function createView(scene, options = {}) {
   const view = { pandas: [], bossNodes: new Map(), rings: [], time: 0, shake: 0, freeze: 0, jelly };
 
   // ---- sky, light, island, sea -------------------------------------------------------
-  const sky = createGradientCubeTexture3D([57, 135, 247], [210, 235, 255], [73, 187, 169], 64);
+  const sky = createGradientCubeTexture3D([0, 127, 254], [155, 232, 255], [122, 176, 175], 64);
   scene.background = sky;
   scene.environment = sky;
-  scene.environmentIntensity = 0.52;
-  scene.fog = { kind: 'linear', color: [0.54, 0.77, 1], near: 84, far: 260 };
-  scene.addChild(createHemisphereLight3D({ color: 0xd7ebff, groundColor: 0x82b86c, intensity: 0.6 }));
+  scene.environmentIntensity = 0.54;
+  scene.fog = { kind: 'linear', color: [0.68, 0.83, 1], near: 42, far: 177 };
+  scene.addChild(createHemisphereLight3D({ color: 0xe8f6ff, groundColor: 0xa582ab, intensity: 0.61 }));
   scene.addChild(createAmbientLight3D({ intensity: 0.075 }));
-  const sun = createDirectionalLight3D({ color: 0xffefd3, intensity: 1.58, castShadow: true });
-  sun.setPosition(22, 34, 14).lookAt(0, 0, 0);
+  const sun = createDirectionalLight3D({ color: 0xffebca, intensity: 1.66, castShadow: true });
+  sun.setPosition(19, 31, 17).lookAt(0, 0, 0);
   Object.assign(sun.shadow, { cascades: 2, cascadeDistance: 48, mapSize: options.shadowSize ?? 2048 });
   scene.addChild(sun);
 
   /** Add the island mesh; the same geometry is the collision shape in the simulation. */
-  const meadow = meadowTexture();
+  let island;
   view.attachIsland = (geometry) => {
-    const island = new Mesh3D(geometry, createStandardMaterial3D({ color: 0xffffff, map:meadow, vertexColors: true, roughness: 0.9 }));
+    paintGarden(geometry);
+    if(island) {
+      island.geometry=geometry;
+      return;
+    }
+    island = new Mesh3D(geometry, createStandardMaterial3D({
+      color: 0xffffff, map:createGardenTexture(), vertexColors: true, roughness: 0.9,
+    }));
+    island.name='Jade court and meadow';
+    island.castShadow = false;
     island.receiveShadow = true;
     scene.addChild(island);
   };
@@ -337,12 +384,14 @@ export function createView(scene, options = {}) {
     width: 520,
     depth: 520,
     segments: 104,
-    color: 0x39b7df,
-    deepColor: 0x1765ad,
+    color: 0x209cb2,
+    deepColor: 0x0b607e,
     depthFade: 5.5,
     foamWidth: 0.67,
-    caustics: 0.5,
-    rippleStrength: 0.16,
+    caustics: 0.37,
+    rippleStrength: 0.071,
+    rippleLength: 1.36,
+    roughness: 0.13,
     amplitude: 0.1,
     wavelength: 10,
     clarity: 0.78,
@@ -398,264 +447,15 @@ export function createView(scene, options = {}) {
       for (const mesh of samples.values()) mesh.removeFromParent();
     }
   };
-  const seaBed = new Mesh3D(createPlaneGeometry3D({ width: 600, height: 600 }), createUnlitMaterial3D({ color: 0x1b6fb8 }));
+  const seaBed = new Mesh3D(createPlaneGeometry3D({ width: 600, height: 600 }), createUnlitMaterial3D({ color: 0x197aa8 }));
+  seaBed.castShadow = false;
   seaBed.setRotation(-Math.PI / 2, 0, 0);
   seaBed.setPosition(0, -4.6, 0);
   scene.addChild(seaBed);
 
-  // Bent palms, ringed bamboo, and stamped toy blocks are still one instanced draw per kind.
-  const frond = curvedFrond(), bambooFrond=curvedFrond(4);
-  const trunkCylinder=createCylinderGeometry3D({radiusTop:1,radiusBottom:1,height:1,radialSegments:8});
-  const bambooCylinder=createCylinderGeometry3D({radiusTop:1,radiusBottom:1,height:1,radialSegments:6});
-  // A thin embossed hexagonal inlay is enough at these shore landmarks; no sphere per pip.
-  const stampPoints=[0,0,0],stampIndices=[];
-  for(let i=0;i<6;i++){const a=i*Math.PI/3;stampPoints.push(Math.cos(a),Math.sin(a),0);stampIndices.push(0,i+1,1+(i+1)%6);}
-  const toyStamp=createGeometry3D({positions:stampPoints,indices:stampIndices});
-  const trunk = [];
-  const trunkPoint = (i) => [0.38*(i/5)**2, i*.66, .1*Math.sin(i*.48)];
-  for (let i=0;i<5;i++) {
-    const a=trunkPoint(i),b=trunkPoint(i+1),dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
-    const radius=.19-.012*i,mid=a.map((v,k)=>(v+b[k])/2);
-    trunk.push([trunkCylinder,mid,[radius,Math.hypot(dx,dy,dz)+.035,radius],[.62+i*.027,.39+i*.025,.22+i*.019],
-      [Math.atan2(dz,dy),0,-Math.atan2(dx,dy)]]);
-    if(i>0)trunk.push([trunkCylinder,a,[radius*1.09,.042,radius*1.09],[.77,.55,.32]]);
-  }
-  const crown=trunkPoint(5),greens=[[.15,.58,.29],[.25,.74,.33],[.39,.85,.42],[.2,.68,.35]];
-  const palmShape=buildShape([
-    ...trunk,
-    ...Array.from({length:8},(_,i)=>[
-      frond,[crown[0],crown[1]+.04+(i%2)*.16,crown[2]],i%2? [.86,.88,.88]:[1.05,1,1.07],greens[i%greens.length],
-      [i%2?-.25:.03,i*Math.PI/4,Math.sin(i*1.6)*.08],
-    ]),
-    ...Array.from({length:3},(_,i)=>[
-      petal,[crown[0]+Math.cos(i*2.09)*.2,crown[1]-.16,crown[2]+Math.sin(i*2.09)*.2],
-      [.17,.2,.17],[.47,.31,.16],
-    ]),
-  ]);
-  const bambooShape=buildShape(
-    [0,1,2,3,4].flatMap((i)=>{
-      const x=Math.cos(i*2.4)*.35,z=Math.sin(i*2.4)*.35,h=2.4+(i%3)*.7,r=.075;
-      const stalk=[[bambooCylinder,[x,h/2,z],[r,h,r],[.37+i*.035,.66+i*.035,.22]]];
-      for(let j=1;j<=4;j++)stalk.push([bambooCylinder,[x,h*j/5,z],[r*1.18,.055,r*1.18],[.46,.81,.31]]);
-      for(let j=0;j<3;j++)stalk.push([
-        bambooFrond,[x,h*(.59+j*.14),z],[.28,.31,.32+j*.05],[.24,.68+.06*j,.27],
-        [-.22+j*.14,i*2.1+j*2.15,0],
-      ]);
-      return stalk;
-    })
-  );
-  const blockShape=buildShape([
-    [box,[0,.5,0],[1,1,1],WHITE],
-    [box,[0,.91,0],[1.03,.10,1.03],[.93,.93,.96]],
-    [box,[0,.08,0],[1.03,.12,1.03],[.72,.68,.82]],
-    [box,[0,1.27,0],[.66,.57,.66],[1,.88,.62]],
-    [trunkCylinder,[0,1.595,0],[.20,.10,.20],WHITE],
-    // Raised toy studs on all four sides, in the familiar die pattern.
-    ...[0,1,2,3].flatMap((side)=> {
-      const a=side*Math.PI/2,nx=Math.sin(a),nz=Math.cos(a),rx=Math.cos(a),rz=-Math.sin(a);
-      return [[-.22,.34],[0,.52],[.22,.70]].map(([u,y])=>[
-        toyStamp,[nx*.509+rx*u,y,nz*.509+rz*u],.087,
-        [.97,.96,.82],[0,a,0],
-      ]);
-    }),
-  ]);
-
-  /** Scatter `count` copies of a shape; `place(i)` returns [x, z, size, turn]. */
+  const camera=scene.children.find(node=>node.viewProjectionMatrix);
   const wind = createWind();
-  const decor = (shape, count, place, tint, sway) => {
-    const material = createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.8 });
-    if (sway) wind.apply(material, sway);
-    const mesh = new InstancedMesh3D(shape, material, count);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    for (let i = 0; i < count; i++) {
-      const [x, z, size, turn] = place(i);
-      mesh.setTransformAt(i, [x, groundHeight(x, z) - 0.05, z], yawQuat(turn), size);
-      if (tint) mesh.setColorAt(i, ...tint(i));
-    }
-    mesh.count = count;
-    scene.addChild(mesh);
-  };
-  /** Evenly spaced points around the coast at about `reach` metres from the middle. */
-  const shore = (i, count, reach, phase) => {
-    const a = (i / count) * 6.283 + phase,
-      r = reach + Math.sin(i * 7.3) * 1.2;
-    return [Math.cos(a) * r, Math.sin(a) * r];
-  };
-  // Palms and bamboo are too big to push over, but they lean with the wind.
-  decor(palmShape, 11, (i) => [...shore(i, 11, 37.2, 0.3), 0.9 + (i % 3) * 0.18, i * 1.7], undefined, {
-    height: 4.2,
-    strength: 0.32,
-    radius: 0,
-  });
-  decor(bambooShape, 9, (i) => [...shore(i, 9, 36.6, 1.1), 1 + (i % 2) * 0.3, i * 2.1], undefined, {
-    height: 3.8,
-    strength: 0.45,
-    radius: 0,
-  });
-  const blockColors = [
-    [1, 0.4, 0.4],
-    [0.4, 0.7, 1],
-    [1, 0.85, 0.3],
-    [0.5, 0.9, 0.5],
-    [0.85, 0.55, 1],
-  ].map(lin);
-  decor(
-    blockShape,
-    10,
-    (i) => [...shore(i, 10, 38, 2.0), 0.9 + (i % 3) * 0.35, i * 0.9],
-    (i) => blockColors[i % 5],
-  );
-
-  // Grass tufts, flowers, rocks and clouds: small things that make the island feel lived in.
-  // Their places come from a fixed sequence so the island looks the same every visit.
-  let seed = 12345;
-  const chance = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  /** A random spot on dry land within `reach` of the middle, as [x, z]. */
-  const onLand = (reach, least = 0.25) => {
-    for (;;) {
-      const angle = chance() * 6.283,
-        distance = Math.sqrt(chance()) * reach,
-        x = Math.cos(angle) * distance,
-        z = Math.sin(angle) * distance;
-      if (groundHeight(x, z) > least) return [x, z];
-    }
-  };
-  const tuftShape = buildShape(
-    [0, 1, 2, 3, 4].map((i) => [
-      blade,
-      [Math.cos(i * 1.3) * 0.09, 0.16, Math.sin(i * 1.3) * 0.09],
-      [0.035, 0.32 + (i % 3) * 0.08, 0.035],
-      WHITE,
-      [Math.sin(i * 1.3) * 0.35, 0, -Math.cos(i * 1.3) * 0.35],
-    ]),
-  );
-  const flowerShape = buildShape([
-    [stem, [0, 0.13, 0], [0.015, 0.26, 0.015], [0.35, 0.7, 0.3]],
-    ...[0, 1, 2, 3, 4].map((i) => [
-      petal,
-      [Math.cos(i * 1.257) * 0.07, 0.28, Math.sin(i * 1.257) * 0.07],
-      [0.055, 0.025, 0.055],
-      WHITE,
-    ]),
-    [bead, [0, 0.29, 0], 0.04, [1, 0.85, 0.2]],
-  ]);
-  const rockShape = buildShape([
-    [sphere, [0, 0.25, 0], [0.6, 0.38, 0.5], [0.62, 0.62, 0.66]],
-    [sphere, [0.4, 0.15, 0.2], [0.3, 0.22, 0.28], [0.55, 0.55, 0.6]],
-  ]);
-  const cloudShape = buildShape([
-    [sphere, [0, 0, 0], [5, 2.2, 3], WHITE],
-    [sphere, [3.8, -0.3, 0.6], [3.4, 1.6, 2.4], WHITE],
-    [sphere, [-3.6, -0.2, -0.4], [3.6, 1.8, 2.6], WHITE],
-    [sphere, [1, 1.2, 0], [2.8, 1.6, 2.2], WHITE],
-  ]);
-  const scatter = (shape, material, count, fill, shadow = false) => {
-    const mesh = new InstancedMesh3D(shape, material, count);
-    mesh.castShadow = shadow;
-    // Plants take the shadows of whatever passes over them.
-    mesh.receiveShadow = true;
-    if (!shadow) mesh.layers = DETAIL;
-    mesh.frustumCulled = false;
-    for (let i = 0; i < count; i++) fill(mesh, i);
-    mesh.count = count;
-    scene.addChild(mesh);
-    return mesh;
-  };
-  // Grass and flowers sway, and part around anything walking through them.
-  const grassy = wind.apply(createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.9 }), {
-    height: 0.48,
-    strength: 0.13,
-    radius: 1.5,
-  });
-  const flowery = wind.apply(createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.9 }), {
-    height: 0.32,
-    strength: 0.09,
-    radius: 1.5,
-  });
-  scatter(tuftShape, grassy, 1300, (mesh, i) => {
-    const [x, z] = onLand(36.5),
-      shade = 0.85 + chance() * 0.4;
-    mesh.setTransformAt(i, [x, groundHeight(x, z) - 0.02, z], yawQuat(chance() * 6.28), 0.55 + chance() * 0.6);
-    mesh.setColorAt(i, linear(0.36) * shade, linear(0.78) * shade, linear(0.32) * shade);
-  });
-  const petals = [
-    [1, 1, 1],
-    [1, 0.7, 0.8],
-    [1, 0.9, 0.4],
-    [0.75, 0.7, 1],
-    [1, 0.55, 0.5],
-  ].map(lin);
-  scatter(flowerShape, flowery, 320, (mesh, i) => {
-    const [x, z] = onLand(35),
-      petal = petals[i % petals.length];
-    mesh.setTransformAt(i, [x, groundHeight(x, z) - 0.02, z], yawQuat(chance() * 6.28), 0.9 + chance() * 0.7);
-    mesh.setColorAt(i, petal[0], petal[1], petal[2]);
-  });
-  scatter(
-    rockShape,
-    createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.85, flatShading: true }),
-    16,
-    (mesh, i) => {
-      const [x, z] = shore(i, 16, 37.4, 0.7);
-      mesh.setTransformAt(i, [x, groundHeight(x, z) - 0.1, z], yawQuat(i * 2.3), 0.8 + (i % 4) * 0.35);
-    },
-    true,
-  );
-  // Clouds ride a slowly turning ring far above the sea.
-  const sky3 = new Object3D();
-  scene.addChild(sky3);
-  const clouds = new InstancedMesh3D(
-    cloudShape,
-    createUnlitMaterial3D({
-      color: 0xffffff,
-      vertexColors: true,
-      opacity: 0.92,
-      alphaMode: 'blend',
-      depthWrite: false,
-      fog: false,
-    }),
-    18,
-  );
-  clouds.castShadow = false;
-  clouds.frustumCulled = false;
-  for (let i = 0; i < 18; i++) {
-    const angle = (i / 18) * 6.283 + chance(),
-      distance = 90 + chance() * 110;
-    clouds.setTransformAt(
-      i,
-      [Math.cos(angle) * distance, 34 + chance() * 30, Math.sin(angle) * distance],
-      yawQuat(angle + 1.57),
-      1.6 + chance() * 2.4,
-    );
-  }
-  clouds.count = 18;
-  sky3.addChild(clouds);
-  view.sky = sky3;
-  // Butterflies circle over the flowers; each keeps to its own patch.
-  const wingShape = buildShape([
-    [box, [-0.07, 0, 0], [0.13, 0.008, 0.1], WHITE, [0, 0.3, 0]],
-    [box, [0.07, 0, 0], [0.13, 0.008, 0.1], WHITE, [0, -0.3, 0]],
-    [box, [0, 0, 0], [0.02, 0.02, 0.12], DARK],
-  ]);
-  const butterflies = scatter(
-    wingShape,
-    createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.6, side: 'double' }),
-    14,
-    (mesh, i) => {
-      const wing = petals[(i * 3 + 1) % petals.length];
-      mesh.setColorAt(i, wing[0], wing[1], wing[2]);
-    },
-  );
-  butterflies.receiveShadow = false;
-  const flights = Array.from({ length: 14 }, () => {
-    const [x, z] = onLand(30);
-    return { x, z, reach: 1.5 + chance() * 3, pace: 0.4 + chance() * 0.5, phase: chance() * 6.28 };
-  });
+  const festival = createFestival(scene, wind, sea, camera);
   const pushers = [];
 
   // ---- candy horde: one instanced mesh per kind -------------------------------------------
@@ -692,6 +492,43 @@ export function createView(scene, options = {}) {
     scene.addChild(mesh);
     return mesh;
   };
+  // Two lazy instance streams, reused between runs. In campaign mode no
+  // draw, shadow draw or reflection pass is added even after visiting Rush.
+  let prizes, halos;
+  function resetLanterns() {
+    if(prizes)prizes.count=halos.count=0;
+  }
+  function showLanterns(run,time) {
+    if(!run?.trail.length) {
+      resetLanterns();
+      return;
+    }
+    if(!prizes){
+      prizes=instanced(createPrizeLantern(),createStandardMaterial3D({
+        color:0xffffff,vertexColors:true,roughness:.29,side:'double',
+      }),FESTIVAL.length);
+      halos=instanced(createLanternHalo(),createUnlitMaterial3D({
+        color:0xffffff,vertexColors:true,side:'double',
+      }),FESTIVAL.length);
+      prizes.name='Rush silk lanterns';
+      halos.name='Rush gold star guides';
+    }
+    const count=Math.min(run.trail.length,prizes.capacity);
+    for(let i=0;i<count;i++){
+      const {x,y,z,slot}=run.trail[i], phase=time*3-slot*.87;
+      position[0]=x;position[2]=z;
+      position[1]=y+1.01+.084*Math.sin(phase);
+      prizes.setTransformAt(i,position,yawQuat(.33*Math.sin(phase*.68)),1);
+      // Keep each halo locally tangent to the sampled terrain under its lamp.
+      position[1]=y+.073;
+      const pitch=Math.atan((groundHeight(x,z-.6)-groundHeight(x,z+.6))/1.2);
+      const bank=Math.atan((groundHeight(x+.6,z)-groundHeight(x-.6,z))/1.2);
+      quatFromEuler(quat,pitch,0,bank);
+      halos.setTransformAt(i,position,quat,1+.089*Math.sin(phase*1.6));
+    }
+    prizes.count=halos.count=count;
+  }
+
   // Wind-up feedback is a bounded pair of native instanced draws. Dashes
   // point in the current announced direction; the dashed bomb edge is the
   // rule's exact horizontal radius. Each segment samples the real island.
@@ -838,8 +675,19 @@ export function createView(scene, options = {}) {
     view.rings.push({ mesh, t: 1, life: 1, from: 0, to: 1 });
   }
   /** Start a ring growing (or shrinking) from radius `from` to `to` over `life` seconds, reusing the most finished one. */
-  const ring = (x, y, z, to, life, color, from = 0.3) => {
+  const ring = (x, y, z, to, life, color, from = 0.3, followLand = false) => {
     const slot = view.rings.reduce((a, b) => (a.t / a.life >= b.t / b.life ? a : b));
+    if(followLand && slot.mesh.geometry===ringGeometry) {
+      // A pooled pulse needs writable positions independent of overlapping FX.
+      slot.mesh.geometry=createRingGeometry3D({innerRadius:.82,outerRadius:1,thetaSegments:64});
+      slot.mesh.geometry.getAttribute('position').dynamic=true;
+    }
+    if(slot.followLand&&!followLand){
+      const attr=slot.mesh.geometry.getAttribute('position');
+      for(let i=2;i<attr.data.length;i+=3)attr.data[i]=0;
+      attr.touch();
+    }
+    slot.followLand=followLand;
     slot.t = 0;
     slot.life = life;
     slot.from = from;
@@ -1079,6 +927,7 @@ export function createView(scene, options = {}) {
   view.attach = (game) => {
     for (const node of gameNodes) node.removeFromParent();
     gameNodes.length = 0;propNodes.length=0;
+    resetLanterns();
     // The title may not advance any time (reduced motion). Release old round
     // effects now, rather than relying on age-based visibility next frame.
     trailOf.clear();
@@ -1145,7 +994,7 @@ export function createView(scene, options = {}) {
     view.time += dt;
     const time = view.time;
     sea.update(dt);
-    view.sky.setRotation(0, time * 0.006, 0);
+
     // Plants part around pandas on the ground, a boss, and props that are rolling.
     pushers.length = 0;
     for (const panda of game.pandas) if (panda.y - groundHeight(panda.x, panda.z) < 1.2) pushers.push(panda.x, panda.z);
@@ -1157,23 +1006,7 @@ export function createView(scene, options = {}) {
       if (Math.hypot(speed[0], speed[2]) > 1 && at[1] - groundHeight(at[0], at[2]) < 1.6) pushers.push(at[0], at[2]);
     }
     wind.update(time, pushers);
-    flights.forEach((flight, i) => {
-      const turn = time * flight.pace + flight.phase,
-        x = flight.x + Math.cos(turn) * flight.reach,
-        z = flight.z + Math.sin(turn * 1.3) * flight.reach;
-      position[0] = x;
-      position[1] = Math.max(groundHeight(x, z), ISLAND.sea) + 0.9 + Math.sin(turn * 2.1) * 0.35;
-      position[2] = z;
-      // Wings beat by squeezing the shape sideways.
-      scale[0] = 0.25 + Math.abs(Math.sin(time * 14 + flight.phase)) * 0.9;
-      scale[1] = scale[2] = 1;
-      butterflies.setTransformAt(
-        i,
-        position,
-        yawQuat(Math.atan2(-Math.sin(turn) * flight.reach, Math.cos(turn * 1.3) * 1.3 * flight.reach)),
-        scale,
-      );
-    });
+    festival.update(time,dt,game.pandas.find(p=>p.human) ?? game.pandas[0]);
     game.pandas.forEach((panda, index) => {
       const model=view.pandas[index];
       if(!model)return;
@@ -1275,10 +1108,13 @@ export function createView(scene, options = {}) {
         case 'bomblet':
           putBall(shot.x, shot.y, shot.z, shot.r, SHOT_COLORS[shot.kind]);
           break;
-        case 'bowl':
-          putBall(shot.x, shot.y, shot.z, shot.r, SHOT_COLORS.bowl);
-          trailFor(shot, TRAIL.bowl, shot.r * 0.9, 0.22)?.push(shot.x, shot.y, shot.z);
+        case 'bowl': {
+          const fraction=bowlingVisibility(shot,watched,camera?.position);
+          if(fraction>.02)putBall(shot.x, shot.y, shot.z, shot.r*fraction, SHOT_COLORS.bowl);
+          if(fraction>.5)trailFor(shot, TRAIL.bowl, shot.r * 0.9*fraction, 0.22)?.push(shot.x, shot.y, shot.z);
+          else trailOf.get(shot)?.trail.clear();
           break;
+        }
         case 'rocket':
           putBall(shot.x, shot.y, shot.z, 0.22, SHOT_COLORS.rocket, 2.6);
           trailFor(shot, TRAIL.rocket, 0.45, 0.5)?.push(shot.x, shot.y, shot.z);
@@ -1398,6 +1234,7 @@ export function createView(scene, options = {}) {
       gems.setColorAt(gemCount++, color[0], color[1], color[2]);
     }
     gems.count = gemCount;
+    showLanterns(game.lantern,time);
     let heartCount = 0,
       chestCount = 0;
     for (const pickup of game.pickups) {
@@ -1420,7 +1257,17 @@ export function createView(scene, options = {}) {
       slot.t += dt;
       const k = Math.min(1, slot.t / slot.life),
         ease = 1 - (1 - k) * (1 - k);
-      slot.mesh.setScale(slot.from + (slot.to - slot.from) * ease);
+      const radius=slot.from+(slot.to-slot.from)*ease;
+      slot.mesh.setScale(radius);
+      if(slot.followLand) {
+        const attr=slot.mesh.geometry.getAttribute('position'), p=attr.data, center=slot.mesh.position;
+        // The ring is rotated -90° about X. Local Z becomes world height.
+        for(let i=0;i<attr.count;i++){
+          const h=groundHeight(center[0]+radius*p[i*3],center[2]-radius*p[i*3+1]);
+          p[i*3+2]=(Math.max(h,ISLAND.sea)+.13-center[1])/radius;
+        }
+        attr.touch();
+      }
       slot.mesh.material.opacity = (1 - k) * 0.85;
     }
     view.shake = Math.max(0, view.shake - dt * 2.4);
@@ -1464,6 +1311,28 @@ export function createView(scene, options = {}) {
     for (const event of events) {
       const { x, y, z } = event;
       switch (event.type) {
+        case 'lantern':
+          // A small inward flash at the collected light, then a spray of warm stars.
+          ring(x,y,z,.12,.24,[1,.72,.13],.83);
+          burst(stars,x,y+.17,z,7,.22);
+          burst(confetti[1],x,y+.2,z,6,.23);
+          break;
+        case 'festival':
+          // Five small firework rosettes, one per lantern. All use existing pools.
+          for(let i=0;i<FESTIVAL.length;i++){
+            const a=i*2*Math.PI/FESTIVAL.length;
+            const px=x+1.58*Math.cos(a),pz=z+1.58*Math.sin(a),py=y+1.4+.41*(i%2);
+            burst(confetti[i%2],px,py,pz,event.perfect?14:9,.27);
+            burst(stars,px,py,pz,5,.25);
+          }
+          ring(x,y+.2,z,2.8,.62,[1,.32,.09]);
+          break;
+        case 'lanternPulse':
+          // The radius is owned by the rule that actually damaged the enemies.
+          ring(x,y,z,event.radius,.48,[1,.68,.09],.3,true);
+          ring(x,y+.05,z,event.radius,.66,[1,.98,.59],.66,true);
+          burst(sparks,x,y+.6,z,18,.54);
+          break;
         case 'hit':
           if (hits++ < 10) burst(event.crit || event.big ? stars : sparks, x, y - 0.3, z, event.crit ? 6 : 2, 0.2);
           break;

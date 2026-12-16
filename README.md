@@ -150,9 +150,9 @@ Lead one of twelve sects. Watch students train and work, then pair two for a sea
 
 ### 果冻熊猫 · Jelly Pandas
 
-用会回弹的果冻熊猫下砸、翻滚、升级玩具，顶住糖果大军。
+带果冻熊猫闯进竹湾灯会。三分钟追灯赛，集齐五盏灯，开启八秒狂欢。经典生存里，翻滚、下砸、升级玩具，守住小岛十五分钟，击败三位糖果首领。
 
-Slam, roll and upgrade toys as a jiggly panda holding off a candy horde.
+Join the lantern festival in Bamboo Bay. Collect five lanterns for an eight-second burst in the three-minute Lantern Run. In Survival, roll, slam and upgrade your toys to hold the island for 15 minutes and defeat three candy bosses.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/pandas) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/pandas) · [游戏指南 / Guide](jelly-pandas/README.md)
 

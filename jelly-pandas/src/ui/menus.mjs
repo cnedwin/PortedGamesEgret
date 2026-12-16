@@ -6,9 +6,9 @@ import { createActionControl, createControlKeys, createHoverControl, createSelec
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { CHARMS, CHARM_BY_KEY, PLAY_STYLES, RUN, SKINS, TOY_BY_KEY, TOYS } from '../data.mjs';
 
-const C = { ink: 0x271633, panel: 0x291938, panelInner: 0x20132e, border: 0x77538e, cream: 0xfff5e5, hint: 0xd6c4e8,
-  gold: 0xffdf92, green: 0x79e68c, grove: 0x247b57, surface: 0x47305e, hover: 0x5c4177, held: 0x39224c,
-  red: 0xff899f, blue: 0x8fd4ff };
+const C = { ink: 0x073d49, panel: 0x0a5964, panelInner: 0x073f50, border: 0x57b8b2, cream: 0xfff9dc, hint: 0xb9f3e6,
+  gold: 0xffdf7d, green: 0x99f6c9, grove: 0xab3838, surface: 0x126e77, hover: 0x218783, held: 0x09495b,
+  red: 0xffb1a7, blue: 0x8fd4ff };
 const TRICKS = ['slam', 'bump', 'roll'];
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const DELTA = {
@@ -43,7 +43,7 @@ function textLine(text,x,y,w,h,size=16,color=C.cream,options={}) {
 function paragraph(text,x,y,w,h,size=14,color=C.hint,options={}) {
   return [{...textLine(text,x,y,w,h,size,color,options),paragraph:true}];
 }
-export function createMenus(game, { semantics, atlas, locale, hover=game.hover, onError, onTitleLayout,
+export function createMenus(game, { semantics, atlas, poster, locale, hover=game.hover, onError, onTitleLayout,
   getTouchMode=()=>false, getGamepadMode=()=>false, onChanged=()=>{}, focusCanvas=()=>{} } = {}) {
   const t=key=>locale.t(key),name=def=>locale.name(def),describe=def=>locale.describe(def),zh=()=>locale.zh();
   const stack=game.scope.use(createUiScreenStack({onError}));
@@ -101,14 +101,19 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
     rec.last=flags;
     const g=surface.graphics;g.clear();
     if(!spec.action && !spec.panel)return;
-    const primary=spec.primary, accent=spec.accent??(spec.evo?C.gold:C.border);
-    const rim=focused?C.green:selected?C.gold:spec.evo?C.gold:accent;
-    const fill=primary?(pressed?C.grove:over?0x49bc72:0x359a60):
-      !enabled&&spec.action?0x332640:pressed?C.held:over?C.hover:selected?0x5a4169:spec.panel?C.panelInner:C.surface;
-    rect(g,0,0,w,h,rim,13,(!enabled&&spec.action)?0.4:1);
-    rect(g,focused?3:1.5,focused?3:1.5,w-(focused?6:3),h-(focused?6:3),fill,11,1);
-    // A light edge and a candy-coloured stripe keep portrait selection clear.
-    if(spec.accent && spec.action)rect(g,5,5,w-10,3,spec.accent,3,0.9);
+    const primary=spec.primary, hot=primary||selected, edge=spec.accent??C.border;
+    const rim=focused?0xffffff:hot||spec.evo?C.gold:edge;
+    const fill=primary?(pressed?C.grove:over?0xff7942:0xe44731):
+      !enabled&&spec.action?C.held:pressed?C.held:over?C.hover:selected?0x12755c:spec.panel?C.panelInner:C.surface;
+    const r=Math.min(17,h*.35);
+    rect(g,0,2,w,h-2,primary?0x84312b:C.ink,r);
+    rect(g,0,0,w,h-3,rim,r,(!enabled&&spec.action)?.4:1);
+    const d=focused?3:hot?2.6:1.4;
+    rect(g,d,d,w-2*d,h-3-2*d,fill,r-1);
+    if(!spec.panel&&!pressed){
+      rect(g,4,3,w-8,h*.39,0xffffff,r-3,primary?.125:.058);
+      rect(g,r,3,w-r*2,1.5,0xffffff,2,hot?.57:.21);
+    }
     if(selected)rect(g,w-14,5,9,9,C.gold,9);
   }
   async function addText(scope,surface,line) {
@@ -130,13 +135,14 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
     const label=await game.createAtlasLabel({scope,text:String(line.text),fontFamily,
       // A regular CJK body avoids the synthetic-heavy 1x raster observed
       // with small 600-weight Chinese descriptions; headings remain bold.
-      fontSize:Math.max(8,line.size),fontWeight:line.bold?800:zh()?400:600,color:line.color,locale:locale.lang});
+      fontSize:Math.min(60,Math.round(Math.max(8,line.size)*2)),fontWeight:line.bold?800:zh()?400:600,color:line.color,locale:locale.lang,
+      ...(line.stroke?{strokeWidth:Math.round(line.stroke*4)*.5,strokeColor:line.outline??C.ink}:{})});
     await label.ready;
     // 7.2.4 scopes the atlas sprite but not its raster children. Each menu
     // line is immutable, so the leaf can own the finished display tree.
     for(let i=0;i<label.display.numChildren;i++)scope.use(label.display.getChildAt(i));
     const bounds=label.bounds;
-    const scale=Math.min(1,line.w/Math.max(1,bounds.width),line.h/Math.max(1,bounds.height));
+    const scale=Math.min(.5,line.w/Math.max(1,bounds.width),line.h/Math.max(1,bounds.height));
     label.display.scaleX=label.display.scaleY=scale;
     label.display.x=line.x+(line.align==='left'?0:(line.w-bounds.width*scale)/2)-bounds.x*scale;
     label.display.y=line.y+(line.h-bounds.height*scale)/2-bounds.y*scale;
@@ -152,9 +158,7 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
       return;
     }
     const bitmap=scope.use(new Bitmap(lease));
-    const full=image.full;
-    bitmap.sourceRect={x:(image.index%4)*384+(full?0:32),y:Math.floor(image.index/4)*512+(full?0:24),
-      width:full?384:320,height:full?512:320};
+    bitmap.sourceRect={x:image.index%4*256+2,y:Math.floor(image.index/4)*256+2,width:252,height:252};
     const factor=Math.min(image.w/bitmap.naturalWidth,image.h/bitmap.naturalHeight);
     bitmap.scaleX=bitmap.scaleY=factor;
     bitmap.x=image.x+(image.w-bitmap.naturalWidth*factor)/2;
@@ -264,7 +268,7 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
     return row(`party-${first}`,Array.from({length:count},(_,n)=>{
       const size=first+n, text=size===1?t('solo'):`+${size-1} ${t(size===2?'friend':'friends')}`;
       return button(page,`party-${size}`,evenly(w,count),h,text,()=>{
-        if(state.party===size)return;state.party=size;page.model.handlers.onChange?.();rerender(page);
+        page.live=true;state.party=size;page.model.handlers.onChange?.();rerender(page);
       },{role:'radio',group:'party',parent:'menu-title-party',checked:state.party===size,size:13});
     }));
   }
@@ -273,52 +277,60 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
     const cardW=evenly(w,4,5);
     const cards=SKINS.map((skin,index)=>{
       const toy=TOYS[TOY_BY_KEY[skin.start]], ownName=name(skin), toyName=name(toy);
-      const face=Math.min(cardH-29,cardW-12,cardH>75?50:34);
+      const face=Math.min(cardH-24,cardW-10);
       return button(page,`skin-${skin.key}`,cardW,cardH,ownName,()=>{
-        if(state.skin===index)return;state.skin=index;page.model.handlers.onChange?.();rerender(page);
+        page.live=true;state.skin=index;page.model.handlers.onChange?.();rerender(page);
       },{name:`${ownName} · ${toyName}`,role:'radio',group:'skin',parent:'menu-title-skins',checked:state.skin===index,accent:skin.body,
-        image:{index,x:0,y:5,w:cardW,h:face},
-        lines:[textLine(ownName,3,face+4,cardW-6,15,13,C.cream,{bold:true}),
-          textLine(`${toy.icon} ${toyName}`,3,face+18,cardW-6,cardH-face-20,10.5,C.hint)]});
+        image:{index,x:0,y:4,w:cardW,h:face},
+        lines:[textLine(ownName,3,face+3,cardW-6,cardH-face-7,14,C.cream,{bold:true})]});
     });
     return column('roster',[row('roster-row-a',cards.slice(0,4),5),row('roster-row-b',cards.slice(4),5)],5);
   }
   function profile(page,w,h) {
     const index=page.model.state.skin,skin=SKINS[index],toy=TOYS[TOY_BY_KEY[skin.start]];
-    const imageW=Math.min(54,Math.floor(h*0.72));
+    const imageW=Math.min(54,h-10);
     return leaf(page,'profile',w,h,{panel:true,accent:skin.body,
       semanticText:`${name(skin)} · ${name(toy)} · ${name(PLAY_STYLES[skin.key])}`,
-      image:{index,full:true,x:5,y:3,w:imageW,h:h-6},
-      lines:[textLine(`${name(skin)} · ${name(toy)}`,imageW+10,4,w-imageW-16,18,15,skin.body,{bold:true,align:'left'}),
-        ...paragraph(name(PLAY_STYLES[skin.key]),imageW+10,24,w-imageW-16,h-28,13,C.cream,{align:'left'})]});
+      image:{index,x:6,y:4,w:imageW,h:h-9},
+      lines:[textLine(`${name(skin)}  ·  ${name(toy)}`,imageW+14,4,w-imageW-22,18,16,C.gold,{bold:true,align:'left'}),
+        ...paragraph(name(PLAY_STYLES[skin.key]),imageW+14,24,w-imageW-22,h-28,13,C.cream,{align:'left'})]});
   }
   function titleLayout(page,safe) {
-    const sw=safe.width,sh=safe.height, portrait=sh>sw, short=sh<415&&!portrait;
-    const w=Math.floor(portrait?Math.min(538,sw-24):Math.min(short?615:590,sw-(short?142:110)));
-    const gap=short?5:7, controlH=46, bodyW=w;
-    const children=[label(page,'logo',w,short?29:44,t('title'),short?29:42,C.green)];
-    children.push(label(page,'tag',w,short?17:23,t('tagline'),short?11.5:14,C.hint));
+    const sw=safe.width,sh=safe.height,portrait=sh>sw,short=sh<405&&!portrait;
+    const w=Math.floor(portrait?Math.min(498,sw-38):Math.min(short?505:500,sw*.56,sw-120));
+    const gap=short?5:7,margin=short?10:13,cap=short?44:52;
+    const tool=Math.min(short?78:90,Math.floor(w*.205)),logoW=w-2*tool-12;
+    const logo=(dy,fill,stroke,outline)=>textLine(t('title'),0,dy,logoW,cap-4,zh()?39:34,fill,{bold:true,stroke,outline});
+    const children=[row('mast',[
+      button(page,'settings',tool,44,words('Settings','设置'),()=>openPopup('settings'),{size:14}),
+      leaf(page,'logo',logoW,cap,{semanticText:t('title'),semanticRole:'heading',
+        lines:[logo(3,0xffb330,2,0x052d3e),logo(0,0xfff9dc,1.7,0xb24223)]}),
+      button(page,'help',tool,44,words('How to play','玩法说明'),()=>openPopup('help'),{size:14})
+    ])];
     if(short) {
-      const left=Math.floor(bodyW*.55),right=bodyW-left-8;
-      const r=roster(page,left,72);
-      const p=column('summary-short',[profile(page,right,62),partyButtons(page,right,44,2,1),partyButtons(page,right,44,2,3)],5);
-      children.push(row('title-body',[r,p],8));
+      const left=Math.floor(w*.56),right=w-left-6;
+      const info=column('summary-short',[profile(page,right,56),partyButtons(page,right,44,2,1),partyButtons(page,right,44,2,3)],4);
+      children.push(row('title-body',[roster(page,left,73),info]));
     } else {
-      children.push(label(page,'pick',w,18,t('pick'),15,C.gold));
-      children.push(roster(page,w,portrait?79:89));
-      children.push(profile(page,w,portrait?67:75));
-      children.push(label(page,'party-label',w,17,t('party'),14,C.gold));
-      children.push(partyButtons(page,w,46,4));
+      const available=portrait?sh*.64:sh-16;
+      const cardH=Math.max(61,Math.min(94,Math.floor((available-294)/2)));
+      children.push(roster(page,w,cardH));
+      children.push(profile(page,w,56));
+      children.push(partyButtons(page,w,45,4));
     }
-    const actions=[button(page,'play',Math.floor(w*.36),controlH,t('play'),()=>page.model.handlers.onPlay(),{primary:true,size:22}),
-      button(page,'settings',Math.floor(w*.31)-6,controlH,words('Settings','设置'),()=>openPopup('settings'),{size:15}),
-      button(page,'help',w-Math.floor(w*.36)-Math.floor(w*.31)-6,controlH,words('How to play','玩法说明'),()=>openPopup('help'),{size:15})];
-    children.push(row('title-actions',actions,6));
-    if(!short && !portrait)children.push(textBlock(page,'guide',w,34,guide(),11.5,C.hint));
-    const tree=column('body',children,gap),margin=12, W=tree.explicitWidth+margin*2,H=tree.explicitHeight+margin*2;
-    const x=portrait?safe.x+(sw-W)/2:safe.x+sw-W-10;
-    // Leave the selected panda's live preview clear above the panel on an upright phone.
-    const y=portrait?safe.y+sh-H-8:safe.y+(sh-H)/2;
+    const h=short?55:64, half=evenly(w,2),best=page.model.handlers.best();
+    const mode=(id,word,detail,fn,primary)=>button(page,id,half,h,word,fn,{
+      name:primary?words('Lantern Run','追灯赛'):t('play'),primary,accent:primary?C.gold:0x70e7c5,
+      lines:[textLine(word,6,3,half-12,h*.52,short?19:22,C.cream,{bold:true,stroke:.65,outline:primary?0x982c1d:C.ink}),
+        textLine(detail,6,h*.52,half-12,h*.4,13,primary?0xfff2ad:C.hint,{bold:true})]});
+    children.push(row('title-actions',[
+      mode('rush',words('Lantern Run  3:00','追灯赛  3:00'),best?words('Best  ','最佳  ')+best:words('Chain 5 for a burst!','集齐五灯 · 开启狂欢'),()=>page.model.handlers.onRush(),true),
+      mode('play',words('Survival  15:00','经典生存  15:00'),words('Face 3 candy bosses','守住小岛 · 挑战三首领'),()=>page.model.handlers.onPlay(),false)
+    ]));
+    if(!short&&!portrait&&sh>=503)children.push(textBlock(page,'guide',w,33,guide(),12,C.hint,{vcenter:true}));
+    const tree=column('body',children,gap),W=tree.explicitWidth+margin*2,H=tree.explicitHeight+margin*2;
+    const x=portrait?safe.x+(sw-W)/2:safe.x+sw-W-Math.max(8,sw*.023);
+    const y=portrait?safe.y+sh-H-7:safe.y+(sh-H)/2;
     return {tree,panel:box(x,y,W,H),origin:box(x+margin,y+margin,tree.explicitWidth,tree.explicitHeight),
       preview:portrait?box(safe.x,safe.y,sw,Math.max(0,y-safe.y-4)):box(safe.x,safe.y,Math.max(0,x-safe.x-6),sh),portrait};
   }
@@ -395,7 +407,7 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
       children.push(button(page,'close',w,h,words('Close','关闭'),closePopup,{primary:true}));
     } else if(kind==='help') {
       children.push(label(page,'heading',w,34,words('How to play','玩法说明'),26,C.gold));
-      children.push(textBlock(page,'goal',w,compact?29:44,t('tagline'),16,C.cream,{vcenter:true}));
+      children.push(textBlock(page,'goal',w,compact?44:64,words('Press the panda to squish it! Collect 5 lanterns for an 8s burst, or survive 15 minutes and beat 3 bosses.','按住首页熊猫，松手看它回弹！追灯赛集五灯狂欢八秒，连拾加分。经典生存守岛十五分钟，击败三位首领。'),14,C.cream,{vcenter:true}));
       children.push(textBlock(page,'moves',w,compact?110:160,guide().split(' · ').join('\n'),compact?13:15,C.cream,{vcenter:true}));
       children.push(button(page,'close',w,h,words('Close','关闭'),closePopup,{primary:true}));
     } else if(kind==='pause') {
@@ -407,7 +419,12 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
       const sim=model.sim,won=sim.state==='won',human=sim.pandas.find(p=>p.human)??sim.pandas[0];
       children.push(label(page,'heading',w,37,t(won?'victory':'defeat'),26,won?C.green:C.red));
       const values=[[t('survived'),clock(sim.t)],[t('level'),sim.level],[t('kills'),sim.kills]];
-      if(human.tricks)values.push([t('trickTitle'),`${TRICKS.filter(key=>human.tricks[key]).length}/3`]);
+      if(sim.lantern) {
+        const {record,best}=model.handlers.result??{};
+        values.splice(1,2,[words('Lantern bursts','狂欢次数'),sim.lantern.chains],
+          [record?words('New best!','新纪录！'):words('Score','本局得分'),sim.lantern.score],
+          [words('Squad best','同队人数最佳'),best||'–']);
+      } else if(human.tricks)values.push([t('trickTitle'),`${TRICKS.filter(key=>human.tricks[key]).length}/3`]);
       children.push(leaf(page,'stats',w,compact?70:100,{panel:true,lines:values.flatMap(([key,value],i)=>{
         const lineH=(compact?70:100)/values.length;
         return [textLine(key,12,i*lineH,w*.68-12,lineH,14,C.hint,{align:'left'}),
@@ -434,11 +451,35 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
   function paintBackdrop(page, layout) {
     const screen=game.screen,{panel:p}=layout;
     const g=page.backdrop.graphics;g.clear();
-    g.beginFill(0x130b21,page.kind==='title'?0.08:0.72).drawRect(0,0,screen.width,screen.height).endFill();
     const x=p.x,y=p.y,w=p.width,h=p.height;
-    rect(g,x,y+4,w,h-4,C.ink,23,0.9);rect(g,x,y,w,h,C.border,23);
-    rect(g,x+1.5,y+1.5,w-3,h-3,C.panel,21);
+    if(page.art){
+      const image=page.art;
+      image.visible=!page.live;
+      const scale=Math.max((layout.portrait?screen.width:screen.width*.7)/image.naturalWidth,
+        (layout.portrait?y+20:screen.height)/image.naturalHeight);
+      image.scaleX=image.scaleY=scale;
+      image.x=Math.min(0,Math.max((layout.portrait?screen.width:x)-image.naturalWidth*scale,
+        (layout.portrait?screen.width:x)*.52-image.naturalWidth*scale*.33));
+      image.y=Math.min(0,((layout.portrait?y+20:screen.height)-image.naturalHeight*scale)*.37);
+      // Mirror the lake behind the panel at wide aspect ratios only.
+      const lake=page.lake,edge=image.x+image.naturalWidth*scale;
+      lake.visible=image.visible&&edge<screen.width;
+      if(lake.visible){
+        lake.y=image.y;
+        lake.scaleX=-scale;lake.scaleY=scale;
+        lake.x=edge+image.naturalWidth*scale;
+      }
+      if(image.visible&&layout.portrait)g.beginFill(0x147780).drawRect(0,y+16,screen.width,screen.height-y-16).endFill();
+    }
+    if(page.kind!=='title')g.beginFill(0x042533,.7).drawRect(0,0,screen.width,screen.height).endFill();
+    rect(g,x-2,y+4,w+4,h,C.ink,25,.69);
+    rect(g,x,y,w,h,0xffeaa1,24);
+    rect(g,x+2.5,y+2.5,w-5,h-5,0x32b4a5,22);
+    rect(g,x+4,y+5,w-8,h-9,C.panel,21);
+    rect(g,x+6,y+6,w-12,Math.min(64,h/3),0x1c847f,18,.6);
     page.backdrop.hitArea=box(0,0,screen.width,screen.height);
+    if(page.squeeze)page.squeeze.hitArea=layout.preview;
+
   }
   function syncGroups(page) {
     const entries=new Map();
@@ -517,7 +558,7 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
       const focus=page.records.get(priorFocus.focusedId)?.enabled?priorFocus.focusedId:firstEligible(page);
       if(focus)game.keyboard?.focus(focus,{visible:priorFocus.focusVisible});
     }
-    if(page.kind==='title')onTitleLayout?.({portrait:layout.portrait,previewRect:layout.preview,panelRect:layout.panel});
+    if(page.kind==='title')onTitleLayout?.({illustrated:!!page.art&&!page.live,portrait:layout.portrait,previewRect:layout.preview,panelRect:layout.panel});
     announceOffer(page);
     publish();
     // A prepared static page may need one more presentation; never repaint it continuously.
@@ -543,7 +584,9 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
   }
   function enablePage(page,on) {
     if(page.active===on)return;
+    if(!on)page.press?.setEnabled(false);
     page.active=on;
+    if(on)page.press?.setEnabled(true);
     if(!on)page.savedFocus=game.keyboard?.getSnapshot().focusedId;
     refresh(page);
     if(on) {
@@ -559,9 +602,30 @@ export function createMenus(game, { semantics, atlas, locale, hover=game.hover, 
     const opened=new Promise((resolve,reject)=>{resolveOpened=resolve;rejectOpened=reject;});
     const lifetime=stack.open({id,layer,back:layer==='modal'?'close':'none',async open(){
       const scope=game.engine.createScope(),backdrop=scope.use(new Sprite());backdrop.touchEnabled=true;backdrop.touchChildren=false;
+      const art=kind==='title'&&poster?game.stage.addChild(scope.use(new Bitmap(poster))):null;
+      const lake=art?game.stage.addChild(scope.use(new Bitmap(poster))):null;
       game.stage.addChild(backdrop);
-      const page={id,kind,model,scope,backdrop,semanticId:`menu-screen-${kind}`,sources:new Map(),specs:new Map(),
+      const page={id,kind,model,scope,backdrop,art,lake,live:kind==='title'&&(model.state.skin!==0||model.state.party>1),semanticId:`menu-screen-${kind}`,sources:new Map(),specs:new Map(),
         records:new Map(),groups:new Map(),prepared:new WeakMap(),active:false};
+      if(kind==='title'){
+        // Native capture keeps a finger that started on the panda separate
+        // from menu buttons, even if it moves across them before release.
+        const pad=page.squeeze=game.stage.addChild(scope.use(new Sprite()));
+        pad.touchEnabled=true;
+        const squeeze=createActionControl({input:game.pointer,target:pad,onPressChange(held){
+          if(!page.active||!page.layout)return;
+          if(held&&!page.live){
+            page.live=true;
+            if(page.art)page.art.visible=page.lake.visible=false;
+            paintBackdrop(page,page.layout);
+            onTitleLayout?.({portrait:page.layout.portrait,previewRect:page.layout.preview,panelRect:page.layout.panel,illustrated:false});
+            publish();
+          }
+          model.handlers.onSqueeze?.(held);
+        }});
+        scope.use({dispose:()=>squeeze.dispose()});
+        page.press=squeeze;
+      }
       pages.set(id,page);addGroups(page);
       try {await render(page);}
       catch(cause){pages.delete(id);scope.dispose();rejectOpened(cause);throw cause;}

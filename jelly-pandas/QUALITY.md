@@ -1,5 +1,25 @@
 # 品质验收 · Quality — Jelly Pandas · 果冻熊猫
 
+## 2026-12-16 竹湾灯会 · Bamboo Bay
+
+本轮使用白鹭 7.2.6（引擎提交 `ae9cdef4`）。原有经典生存保留，新增追灯赛、可按压的标题预览、分段回弹、岛屿和角色美术、动态音乐。下方旧版记录供追溯。
+This edition keeps Survival and adds Lantern Run, a squeezable preview, delayed ear motion and a new island score. Earlier checks below refer to previous builds.
+
+| 验证范围 | 方法与实测结果 |
+| --- | --- |
+| 游戏逻辑和模型 | `node --test test/*.test.mjs` 共 71 项通过。八只熊猫分别覆盖高低档和 20、30、60 Hz。检查横向扩张、离地、落地、耳朵延迟和复原。另对青竹复算顶点，防止角色动作和引擎速度变化重复施力。 |
+| 形变复查 | Mac M4 Pro，Edge 159.0.4402.55，Metal，1920 × 1080。经典生存实景，每 16 ms 推进一帧，两档各 172 帧。按世界矩阵和白鹭 Jelly3D 着色器参数计算 6,759 个顶点的高度。高档蓄力、起跳、接地、回弹各为常态 55.9%、133.7%、55.2%、112.9%，低档对应 55.9%、133.6%、55.2%、112.9%。受控时钟只用于检查动作。 |
+| 玩法 | `node test/lantern-browser.mjs` 用真实按键和点击测试首串、选牌、结算、纪录、重开和切回经典。中段用原规则加速推进，无血量或时间直写。不同输入时刻分别覆盖胜负，完整胜局 180 秒、13 次狂欢。 |
+| 浏览器 | Edge 159 通过 CHROMIUM_PATH 选择 Metal 硬件模式，原版 `node test/accept.mjs` 169 项通过，含原生控件、键鼠、触摸模拟、旋转、升级与资源失败重试。`node test/visual-accept.mjs` 40 项通过。WebGPU 另查标题、换角和角色外观。 |
+| 声音 | Chromium 153.0.8010.12，`node test/audio-browser.mjs`，48 kHz 实时压力测试，静音后活动声源归零，恢复播放通过。12 种音色缓存合计 1,112,640 字节 PCM。 |
+| 真机 | iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2。430 × 775 竖屏切换到 932 × 320 横屏。按压预览、首串五连、蓄跳和下砸、翻滚、选牌、暂停继续、薄荷经典开局与转回竖屏均通过。实战蓄跳和下砸高度约 56.5% 至 136.3%，最后回到 100.8%。选牌打断过一次自动翻滚，按实际弹层先选牌再翻滚后复测通过。保存证据后按窗口句柄关闭专用标签，检查器确认没有残留测试网址，方向已恢复。 |
+| 性能 | Mac Edge Metal 高档 1280 × 720，种子 7，经典生存推进到第 285 秒，240 帧中游戏回调间隔 p50 为 16.7 ms、p95 为 18.4 ms。iPhone 两个约 5 秒的连续战斗片段，追灯和经典分别每秒更新 51.66、57.02 次。选牌暂停窗口单列，未用来估算战斗帧率。未作手机整局或中端机持续帧率承诺。 |
+| 限制 | 通用软件渲染检查 16 项中 14 项通过，F1 的 p95 为 50.1 ms（81 帧），L1 在 10/5 Mbps、40 ms 延迟和 4 倍 CPU 降速下首次可玩耗时 21.3 秒（3.3 MB），均未达到目标。无头 Chromium 壳缺少鼠标锁定，Edge 软件渲染的连续验收末尾曾超时，独立运行段落渲染器故障用例约 2.8 秒出现重载提示。 |
+
+Desktop and real-device tests are separate. The browser route advances the long middle section with the original simulation. Phone coverage is limited to the opening and mode changes. Recorded frame intervals measure callbacks rather than compositor output.
+
+## 历史通用检查 · Earlier checks
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs jelly-pandas` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs jelly-pandas`, which writes

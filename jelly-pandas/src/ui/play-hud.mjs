@@ -2,15 +2,16 @@
 import { Bitmap, DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createBitmapText } from '@egret/engine/bitmapfont';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
+import { FESTIVAL } from '../lantern-run.mjs';
 import { CHARMS, RUN, SKINS, TOYS } from '../data.mjs';
 
-const C={ink:0x2a1838,panel:0x241637,cream:0xfff6e4,muted:0xe3d7ef,green:0xb5ff9a,gold:0xffd878,red:0xff7a8f,blue:0x59d7ff};
+const C={ink:0x073745,panel:0x064054,cream:0xfff6e4,muted:0xc4f5ed,green:0x8bf3b2,gold:0xffd878,red:0xff7a8f,blue:0x59d7ff};
 const TRICKS=[['slam','trickSlam'],['bump','trickBump'],['roll','trickRoll']];
 const FAMILY='Arial';
 const clamp=(x)=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
 const clock=(s)=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const assign=(obj,key,value)=>{if(obj[key]===value)return false;obj[key]=value;return true;};
-const faceRect=i=>({x:i%4*384+32,y:Math.floor(i/4)*512+24,width:320,height:320});
+const faceRect=i=>({x:i%4*256+2,y:Math.floor(i/4)*256+2,width:252,height:252});
 
 /** All UI art is drawn by the native stage. Positions and widths are stage units, kept inside the current safe part. */
 export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,onError}) {
@@ -32,12 +33,12 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
   const setVisible=(node,on)=>{if(assign(node,'visible',!!on))mark();};
   const place=(node,x,y)=>{if(assign(node,'x',x)|assign(node,'y',y))mark();};
   const label=async(parent,words='',size=13,color=C.cream,weight=700)=>{
-    const native=await game.createAtlasLabel({scope,text:words,fontFamily:FAMILY,fontSize:size,fontWeight:weight,color,locale:locale.lang,strokeWidth:.75,strokeColor:C.ink});
+    const native=await game.createAtlasLabel({scope,text:words,fontFamily:FAMILY,fontSize:size*2,fontWeight:weight,color,locale:locale.lang,strokeWidth:size>=20?3:1.5,strokeColor:C.ink});
     parent.addChild(native.display);
     let text=words,tint=color,lang=locale.lang,anchor=[0,0,'left',Infinity],generation=0;
     const position=()=>{
       if(native.display.isDisposed)return;
-      const b=native.bounds,scale=Math.min(1,anchor[3]/Math.max(1,b.width));
+      const b=native.bounds,scale=Math.min(.5,anchor[3]/Math.max(1,b.width));
       assign(native.display,'scaleX',scale);assign(native.display,'scaleY',scale);
       const x=anchor[0]-(anchor[2]==='center'?b.width*scale/2:anchor[2]==='right'?b.width*scale:0)-b.x*scale;
       const y=anchor[1]-b.y*scale;
@@ -69,7 +70,7 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
   const bar=(parent,colour)=>{
     const holder=group(parent),track=sprite(holder),fill=sprite(holder);
     let width=1,height=1,value=0,tint=colour;
-    const paint=()=>{draw(track,width,height,{fill:0x160b28,alpha:.88,stroke:1,radius:height/2});
+    const paint=()=>{draw(track,width,height,{fill:0x052f40,alpha:.88,stroke:1,radius:height/2});
       fill.graphics.clear();fill.graphics.beginFill(tint).drawRoundRect(0,0,Math.max(1,width-2),Math.max(1,height-2),Math.max(1,height/2-1)).endFill();
       fill.x=1;fill.y=1;fill.scaleX=value;mark();};
     return {holder,track,fill,layout(x,y,w,h){place(holder,x,y);if(w!==width||h!==height){width=w;height=h;paint();}},set(v,c=tint){
@@ -77,11 +78,19 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
   };
 
   const vignette=sprite(),top=group(),xp=bar(top,C.green),levelWord=await label(top,t('level'),12,C.cream),
-    levelNumber=number(top,1,18),timer=number(top,'0:00',34),killIcon=await label(top,'🍬',20),killNumber=number(top,0,26);
+    levelNumber=number(top,1,18),timer=number(top,'0:00',32),killIcon=await label(top,'🍬',20),killNumber=number(top,0,26);
   const boss=group(),bossName=await label(boss,'',16,C.red,800),bossHP=bar(boss,C.red);
-  const announcement=group(),announcementText=await label(announcement,'',28,C.cream,900);
+  const announcement=group(),announcementText=await label(announcement,'',23,C.cream,900);
   const challenge=group(),challengePlate=sprite(challenge),challengeTitle=await label(challenge,t('trickTitle'),15,C.gold,800),
     challengeCount=number(challenge,'0/3',19,C.gold),challengeGoal=await label(challenge,t('trickGoal'),11,C.muted,600);
+  const lanterns = group(challenge), tally=number(lanterns,0,21,C.gold);
+  const beads = Array.from({length:FESTIVAL.length},()=>{
+    const lamp=sprite(lanterns),g=lamp.graphics;
+    g.beginFill(0xffcd52).drawRoundRect(-5,-9,10,17,2).drawRect(-1,7,2,4).endFill();
+    g.beginFill(0xff562d).drawCircle(0,0,8).endFill();
+    g.beginFill(0xffea8c).drawCircle(-2,-2,3).endFill();
+    return lamp;
+  });
   const challengeSteps=[];
   for(const [key,word] of TRICKS) {const bg=sprite(challenge),text=await label(challenge,t(word),11,C.cream);challengeSteps.push({key,word,bg,text});}
   const party=group(),rows=[];
@@ -104,7 +113,7 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
   keepSemantic(semantics.add({id:'jelly-kills',parent:'play-hud',role:'group',describe:()=>({name:t('kills')+' '+(current?.kills??0),bounds:semanticBoundsOf(killNumber.display)})}));
   keepSemantic(semantics.add({id:'jelly-boss',parent:'play-hud',role:'progressbar',describe:()=>({name:current?.boss?name(current.boss.def):(locale.zh()?'首领':'Boss'),bounds:semanticBoundsOf(boss),hidden:!boss.visible,range:{min:0,max:Math.max(1,current?.boss?.maxHp??1),now:Math.max(0,Math.min(current?.boss?.hp??0,Math.max(1,current?.boss?.maxHp??1)))}})}));
   keepSemantic(semantics.add({id:'jelly-announcement',parent:'play-hud',role:'status',describe:()=>({name:announcement.visible?announceText:'',bounds:semanticBoundsOf(announcement),hidden:!visible})}));
-  keepSemantic(semantics.add({id:'jelly-tricks',parent:'play-hud',role:'group',describe:()=>({name:t('trickTitle')+' '+TRICKS.filter(([key])=>current?.pandas.find(p=>p.human)?.tricks?.[key]).length+'/3',bounds:semanticBoundsOf(challenge),hidden:!challenge.visible})}));
+  keepSemantic(semantics.add({id:'jelly-tricks',parent:'play-hud',role:'group',describe:()=>({name:current?.lantern?(locale.zh()?'追灯赛 ':'Lantern Run ')+current.lantern.count+'/5 ★ '+current.lantern.score:t('trickTitle')+' '+TRICKS.filter(([key])=>current?.pandas.find(p=>p.human)?.tricks?.[key]).length+'/3',bounds:semanticBoundsOf(challenge),hidden:!challenge.visible})}));
   for(let i=0;i<rows.length;i++)keepSemantic(semantics.add({id:'jelly-party-'+i,parent:'play-hud',role:'group',describe:()=>{
     const panda=current?.pandas[i];return {name:panda?name(SKINS[panda.skin])+' '+(panda.down?t('down'):Math.ceil(panda.hp)):'',bounds:semanticBoundsOf(rows[i].node),hidden:!panda||!rows[i].node.visible};
   }}));
@@ -123,23 +132,25 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
     timer.at(mid,y+29,'center');killIcon.at(r-pad-87,y+31);killNumber.at(r-pad,y+29,'right');
     const bossW=Math.min(w-2*pad,Math.max(130,w*(narrow?.75:.46)));
     place(boss,mid-bossW/2,y+65);bossName.at(bossW/2,0,'center',bossW);bossHP.layout(0,21,bossW,13);
-    const chW=Math.min(narrow?Math.max(140,w*.56):286,w-2*pad),chH=66;
-    const chX=short?mid-chW/2:r-pad-chW,chY=y+(short?63:narrow?82:78);
-    place(challenge,chX,chY);draw(challengePlate,chW,chH,{fill:C.panel,alpha:.9,border:0xa987cb,stroke:1,radius:12});
+    const chW=Math.min(narrow?Math.max(140,w*.56):short?Math.min(225,w*.34):254,w-2*pad),chH=66;
+    const chX=short?x+pad:r-pad-chW,chY=y+(short?94:narrow?82:78);
+    place(challenge,chX,chY);draw(challengePlate,chW,chH,{fill:C.panel,alpha:.9,border:0xffdb81,stroke:1,radius:12});
     challengeTitle.at(8,4,'left',chW-63);challengeCount.at(chW-8,0,'right');
     const cell=(chW-20)/3;challengeSteps.forEach((a,i)=>{
-      place(a.bg,6+i*(cell+3),25);draw(a.bg,cell,21,{fill:0x6f4b82,alpha:.75,stroke:0,radius:7});
+      place(a.bg,6+i*(cell+3),25);draw(a.bg,cell,21,{fill:0x147a83,alpha:.75,stroke:0,radius:7});
       a.text.at(6+i*(cell+3)+cell/2,28,'center',cell-5);
     });
+    beads.forEach((lamp,i)=>place(lamp,18+i*Math.min(29,(chW-110)/4),34));
+    tally.at(chW-8,23,'right');
     challengeGoal.at(chW/2,49,'center',chW-14);
     // The compact landscape moves the party to the upper-right, keeping the two thumbs free.
     const rowW=narrow?Math.min(140,w*.38):short?153:180,rowH=short?31:38, gap=4;
     const partyY=touch?(short?y+62:y+(screen.orientation==='portrait'?108:90)):Math.max(y+95,b-pad-partyCount*(rowH+gap)-25);
     place(party,touch&&short?r-pad-rowW:x+pad,partyY);
     rows.forEach((row,i)=>{
-      place(row.node,0,i*(rowH+gap));draw(row.background,rowW,rowH,{fill:0x1c102e,alpha:.82,radius:10});
+      place(row.node,0,i*(rowH+gap));draw(row.background,rowW,rowH,{fill:0x063946,alpha:.82,radius:10});
       place(row.head,4,4);
-      if(atlas)row.head.scaleX=row.head.scaleY=(rowH-8)/320;
+      if(atlas)row.head.scaleX=row.head.scaleY=(rowH-8)/252;
       else draw(row.head,rowH-8,rowH-8,{fill:0x6ad5a6,radius:10});
       const textX=rowH+1;
       row.title.at(textX,2,'left',rowW-textX-4);
@@ -153,7 +164,7 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
     place(build,mid-maxCols*chipSize/2,b-pad-nrows*chipSize);
     chips.forEach((chip,i)=>{
       place(chip.node,(i%cols)*chipSize,Math.floor(i/cols)*chipSize);
-      draw(chip.background,chipSize-2,chipSize-2,{fill:0x3a2353,alpha:.94,border:0x936da8,stroke:1,radius:7});
+      draw(chip.background,chipSize-2,chipSize-2,{fill:0x074554,alpha:.94,border:0x64caae,stroke:1,radius:7});
       chip.icon.at((chipSize-2)/2,0,'center',chipSize-6);chip.level.at(chipSize-4,chipSize-15,'right');
     });
     // Native radial gradient covers the whole stage, including under safe-area bars.
@@ -161,7 +172,9 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
     vg.beginRadialGradientFill(screen.width/2,screen.height/2,Math.max(1,screen.width/2),[
       {offset:0,color:0xa61937,alpha:0},{offset:.56,color:0xa61937,alpha:0},{offset:1,color:0xd72858,alpha:.74}
     ],Math.max(1,screen.height/2)).drawRect(0,0,screen.width,screen.height).endFill();
-    announcementText.at(mid,y+Math.max(104,h*.23),'center',w-20);
+    // Keep the world-space feedback clear of the quest and party panels.
+    announcementText.at(mid,y+(short?109:narrow?Math.max(160,h*.31):Math.max(145,h*.24)),
+      'center',short?w*.37:narrow?w*.78:w*.55);
     hint.at(mid,y+h*.7,'center',w-20);
     layoutChanged=false;mark();flush();
   }
@@ -199,6 +212,28 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
     });
   }
   function setChallenge(human,gameState){
+    const run=gameState.lantern;
+    if(mask===-1){
+      setVisible(lanterns,run);
+      for(const step of challengeSteps){setVisible(step.bg,!run);setVisible(step.text.display,!run);}
+    }
+    if(run){
+      const burst=run.until>gameState.t;
+      const next=burst?FESTIVAL.length:run.count;
+      if(mask!==next){
+        mask=next;
+        beads.forEach((lamp,i)=>{lamp.alpha=i<next?1:.27;});
+        challengeTitle.set(locale.zh()?(burst?'灯火狂欢':'追灯赛'):(burst?'Lantern burst':'Lantern Run'),burst?C.green:C.gold);
+        mark();
+      }
+      const wait=!burst&&!run.trail.length;
+      challengeGoal.set(locale.zh()?(burst?'自动吸取 · 玩具加速':wait?'跳起后下砸，震开糖果':'沿路集五灯 · 连拾加分'):
+        (burst?'Magnet + rapid fire':wait?'Jump and slam to clear candy':'Chain 5 lanterns for a burst'));
+      challengeCount.set(burst?'0:0'+Math.ceil(run.until-gameState.t):next+'/5');
+      tally.set(run.score);
+      setVisible(challenge,gameState.state==='play'&&!gameState.boss);
+      return;
+    }
     const next=TRICKS.reduce((m,[key],i)=>m|(human.tricks?.[key]?1<<i:0),0);
     if(next!==mask){
       mask=next;const count=TRICKS.filter(([key])=>human.tricks?.[key]).length;
@@ -225,6 +260,9 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
   }
   function consume(events,gameState,when){
     for(const ev of events)switch(ev.type){
+      case 'festival':
+        say(locale.zh()?(ev.perfect?'完美连灯！ +300':'五灯齐亮！ +125'):(ev.perfect?'Perfect chain! +300':'Lantern burst! +125'),when,1.6,'good');
+        break;
       case 'announce':
         if(ev.key==='bossIncoming')say(name(ev.name)+' '+t('bossIncoming'),when,3.5,'danger');
         else if(ev.key==='bossDown')say(name(ev.name)+' ✔',when,3,'good');
@@ -242,7 +280,9 @@ export async function createPlayHud(game,{root,atlas,locale,semantics,onChanged,
     if(!visible)return;current=gameState;now=when;
     const human=gameState.pandas.find(p=>p.human)??gameState.pandas[0];
     if(!human)return;
-    timer.set(clock(gameState.t),RUN.bossTimes[gameState.bossIndex]-gameState.t>0&&RUN.bossTimes[gameState.bossIndex]-gameState.t<10?C.red:C.cream);
+    const remaining = gameState.lantern?Math.ceil(FESTIVAL.seconds-gameState.t):gameState.t;
+    const due = gameState.bossTimes[gameState.bossIndex]-gameState.t;
+    timer.set(clock(remaining),(due>0&&due<10)||(gameState.lantern&&remaining<=10)?C.red:C.cream);
     killNumber.set(gameState.kills);levelNumber.set(gameState.level);xp.set(gameState.xp/gameState.xpNeed);
     setPlayers(gameState);setBuild(human);setChallenge(human,gameState);
     setVisible(boss,!!gameState.boss);

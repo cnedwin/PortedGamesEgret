@@ -113,3 +113,94 @@ test('hit flash and deformation recover instead of accumulating between blows', 
   next();
   assert.ok(body.material.emissiveIntensity > resting + 0.5);
 });
+
+test('all skins keep a volume-preserving bounce and delayed ears at 20, 30 and 60 Hz, with or without refraction',()=>{
+  for(const skin of SKINS)for(const glossy of [true,false])for(const hz of [20,30,60]){
+    const model=createPanda(skin,glossy),pose=model.node.children[0];
+    const ear=model.jelly.meshes.find(m=>m.position[0]>.4&&m.position[1]>.3);
+    const original=ear.scale[1], dt=1/hz;
+    let t=0;
+    function frame(state){
+      model.update(dt,state,t+=dt);
+      const [x,y,z]=pose.scale;
+      assert.ok(Math.abs(x*y*z-1)<1e-5,'a compressed panda must spread out');
+      return y;
+    }
+    for(let i=0;i<hz;i++)frame({...idle,charge:.75});
+    assert.ok(pose.scale[1]<.62);
+    model.launch(1);
+    assert.ok(frame({...idle,grounded:false})>1.19);
+    for(let i=0;i<hz/3;i++)frame({...idle,grounded:false,slamming:true});
+    model.land(9,true);
+    const impact=frame(idle);
+    assert.ok(impact<.64);
+    let torso=0,ears=0,bodyPeak=0,earPeak=0;
+    for(let i=1;i<hz;i++){
+      const h=frame(idle);
+      if(h>torso){torso=h;bodyPeak=i;}
+      if(ear.scale[1]>ears){ears=ear.scale[1];earPeak=i;}
+    }
+    assert.ok(torso>1.13&&ears>original*1.035);
+    assert.ok(earPeak>bodyPeak,'ear tips should rise after the body');
+    assert.ok(Math.abs(pose.scale[1]-1)<.005);
+    assert.ok(Math.abs(ear.scale[1]-original)<.005);
+  }
+});
+
+// Evaluate the vertical component of Egret 7.2.6 Jelly3D.customVertex.
+// A pose-only check misses a second squash from automatic velocity impulses.
+function silhouetteHeight(model){
+  let bottom=Infinity, top=-Infinity;
+  model.node.traverse(mesh=>{
+    if(!mesh.visible || !mesh.geometry)return;
+    mesh.updateWorldMatrix();
+    const m=mesh.matrixWorld,u=mesh.material.shader.uniforms;
+    const points=mesh.geometry.getAttribute('position').data;
+    for(let i=0;i<points.length;i+=3){
+      const x=points[i],y=points[i+1],z=points[i+2];
+      const dx=m[0]*x+m[4]*y+m[8]*z+m[12]-u[8];
+      const dy=m[1]*x+m[5]*y+m[9]*z+m[13]-u[9];
+      const dz=m[2]*x+m[6]*y+m[10]*z+m[14]-u[10];
+      const dot=dx*u[0]+dy*u[1]+dz*u[2];
+      const rise=Math.min(1,Math.max(0,(dx*u[12]+dy*u[13]+dz*u[14])*u[7]));
+      const h=u[9]+(dy-u[1]*dot)*u[11]+u[1]*dot*u[3]+u[5]*rise*rise;
+      bottom=Math.min(bottom,h);top=Math.max(top,h);
+    }
+  });
+  return top-bottom;
+}
+
+test('vertical travel never cancels a charged launch or crushes the silhouette on contact',()=>{
+  for (const high of [true,false]) for(const hz of [20,30,60]){
+    const panda=createPanda(SKINS[0],high),dt=1/hz;
+    let t=0;
+    const frame=(state={})=>{
+      panda.update(dt,{...idle,...state},t+=dt);
+      return silhouetteHeight(panda);
+    };
+    const rest=frame();
+    for(let i=0;i<hz*.8;i++)frame({charge:.75});
+    assert.ok(silhouetteHeight(panda)<rest*.71);
+    panda.launch(1);
+    let y=0;
+    for(let i=0;i<Math.round(hz*.2);i++){
+      y+=dt*12;
+      const h=frame({grounded:false,y});
+      if(i*dt<.05)assert.ok(h>rest*1.12);
+    }
+    while(y>0){
+      const h=frame({grounded:false,y,slamming:true});
+      assert.ok(h<rest*1.59);
+      y-=dt*26;
+    }
+    panda.land(9,true);
+    let peak=0;
+    for(let i=0;i<hz/2;i++){
+      const h=frame()/rest;
+      assert.ok(h>.43&&h<1.45,'unexpected projected height '+h);
+      if(!i)assert.ok(h<.74);
+      peak=Math.max(peak,h);
+    }
+    assert.ok(peak>1.08);
+  }
+});
