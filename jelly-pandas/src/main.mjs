@@ -10,7 +10,7 @@
 //   input.mjs, audio.mjs  devices and sound
 import { createEngine } from '@egret/engine';
 import { createWorld3DOverlay } from '@egret/engine/webgl2/world3d';
-import { loadSettings, saveSettings } from './save.mjs';
+import { loadSettings, saveSettings, bestScore, submitScore } from './save.mjs';
 import { Scene3D, createFollowCamera3D, createPerspectiveCamera3D } from '@egret/engine/world3d';
 import { createAudio } from './audio.mjs';
 import { createHud } from './hud.mjs';
@@ -133,7 +133,7 @@ async function main() {
   const target = [0, 1, 0];
   const follow = createFollowCamera3D(camera, target, {
     distance: 12,
-    minDistance: 5,
+    minDistance: 3.5,
     maxDistance: 22,
     height: 1.3,
     pitch: 0.5,
@@ -144,7 +144,7 @@ async function main() {
   const simInput = { moveX: 0, moveZ: 0, jump: false, slam: false, roll: false };
 
   // ---- game flow: title -> play <-> paused -> over ----------------------------------------
-  let hitStop = 0;
+  let hitStop = 0, runMode = 'classic', result;
   let mode = 'title',
     game,
     human,
@@ -215,7 +215,7 @@ async function main() {
   };
 
   function newGame(party, seed, previewMode = false) {
-    game = createGame({ party, seed, islandGeometry });
+    game = createGame({ party, seed, islandGeometry, mode:previewMode?'classic':runMode });
     human = game.pandas.find((panda) => panda.human) ?? game.pandas[0];
     applyQuality();
     hitStop=0;
@@ -227,7 +227,10 @@ async function main() {
     status.game = game;
   }
   /** A still scene behind the title: the chosen panda and its friends on the island. */
+  let pressedPreview=false, previewRelease=0;
   function preview() {
+    pressedPreview=false;
+    previewRelease=0;
     newGame(
       Array.from({ length: settings.party }, (_, index) => ({ skin: (settings.skin + index) % 8, human: index === 0 })),
       1,
@@ -243,7 +246,19 @@ async function main() {
     input.release();
     preview();
     hud.showTitle(settings, {
-      onPlay: start,
+      onPlay: () => start('classic'),
+      onRush: () => start('lantern'),
+      best: () => bestScore(storage(),settings.party),
+      onSqueeze(held) {
+        if(mode!=='title'||reducedMotion)return;
+        pressedPreview=held;
+        if(held){
+          audio.unlock();
+          audio.play('charge',{stage:1});
+          previewRelease=now+.145;
+          human.charge=.75;
+        }
+      },
       onChange() {
         saveSettings(storage(),settings);
         audio.setMuted(settings.muted);
@@ -253,10 +268,12 @@ async function main() {
       },
     });
   }
-  function start() {
+  function start(nextMode=runMode) {
+    runMode=nextMode;
+    result=undefined;
     prepareOpeningEffects = false;
     audio.unlock();
-    audio.play('levelup');
+    audio.play('start');
     // Friends get skins other than the player's, in a random order.
     const others = [0, 1, 2, 3, 4, 5, 6, 7].filter((index) => index !== settings.skin).sort(() => Math.random() - 0.5);
     const party = Array.from({ length: settings.party }, (_, index) => ({
@@ -267,8 +284,9 @@ async function main() {
     cardsShown = false;
     setMode('play');
     endAt = 0;
-    follow.distance = 12;
-    follow.pitch = 0.5;
+    follow.yaw = 0;
+    follow.distance = 10.6;
+    follow.pitch = 0.395;
     hud.startPlay();
     hud.update(game,now,input.captured||input.touchMode);
     canvas.focus();
@@ -291,13 +309,13 @@ async function main() {
   }
   function pickCard(index) {
     if (!game.choose(human.index, index)) return;
-    audio.play('click');
+    audio.play('pick');
     if (game.waitingForChoice()) openCards();
     else closeCards();
   }
   function rerollCards() {
     if (!game.reroll(human.index)) return;
-    audio.play('click');
+    audio.play('reroll');
     openCards();
   }
 
@@ -316,7 +334,12 @@ async function main() {
         showTitle();
       },
     });
-    if(!on)canvas.focus({preventScroll:true});
+    if(!on){
+      canvas.focus({preventScroll:true});
+      // A direct Resume gesture can restore mouse look immediately. Browsers
+      // that deny this still allow a fresh click in the world.
+      if(navigator.userActivation?.isActive)capturePointer();
+    }
   }
 
   input.onCommand = (command) => {
@@ -369,7 +392,15 @@ async function main() {
     follow.distance += pad.zoom * 1.2;
 
     // 2. Rules.
-    if (mode === 'title') {if(!reducedMotion)follow.yaw += real * 0.2;}
+    if (mode === 'title') {
+      follow.yaw=reducedMotion?0:.26*Math.sin(now*.53);
+      if(settings.party===1)human.facing=follow.yaw+(titleLayout.portrait?0:.32);
+      if(!pressedPreview&&previewRelease&&now>=previewRelease){
+        previewRelease=human.charge=0;
+        view.pandas[0]?.launch(1);
+        audio.play('jump',{power:1});
+      }
+    }
     else if (mode === 'play') {
       if (game.state === 'play' && game.waitingForChoice()) {
         if (!cardsShown) openCards();
@@ -387,13 +418,14 @@ async function main() {
       if (game.state !== 'play' && !endAt) {
         syncTouchControls();
         endAt = now + 1.6;
+        if(game.lantern) result=submitScore(storage(),game.pandas.length,game.lantern.score);
         audio.play(game.state === 'won' ? 'won' : 'lost');
       }
       if (endAt && now >= endAt) {
         setMode('over');
         input.release();
         cardsShown = false;
-        hud.showEnd(game, { onRestart: start, onQuit: showTitle });
+        hud.showEnd(game, { result, onRestart: () => start(), onQuit: showTitle });
       }
     }
 
@@ -413,7 +445,9 @@ async function main() {
 
     const effectsEnd=phaseTime();
     // 4. Draw state. A paused game holds its pose.
-    view.update(mode === 'paused'||(mode==='title'&&reducedMotion) ? 0 : dt, game);
+    const poster = mode==='title'&&titleLayout.illustrated&&!prepareOpeningEffects&&!(prepareOpeningReflection&&view.reflect);
+    scene.visible=!poster;
+    if(!poster)view.update(mode === 'paused'||(mode==='title'&&reducedMotion&&!previewRelease) ? 0 : dt, game);
     const modelsEnd=phaseTime();
 
     // 5. Camera: follow the player, or a standing friend while the player is down.
@@ -429,7 +463,7 @@ async function main() {
       if(titleLayout.portrait&&p&&p.height>0){
         follow.distance=Math.max(8,Math.min(22,3.35*s.height/p.height));
         follow.pitch=Math.min(.6,.32+.075*Math.max(0,s.height/p.height-2));
-      } else {follow.distance=7.5;follow.pitch=.32;}
+      } else {follow.distance=settings.party===1?4.2:7.5;follow.pitch=settings.party===1?.2:.32;}
       const span=2*follow.distance*Math.tan(55*Math.PI/360);
       if(p){aside=Math.max(-12,Math.min(12,(.5-(p.x+p.width*.5)/s.width)*span*s.width/s.height));
         vertical=Math.max(-12,Math.min(4,((p.y+p.height*(titleLayout.portrait?.5:.55))/s.height-.5)*span-(titleLayout.portrait?0:.9)));}
@@ -462,7 +496,9 @@ async function main() {
     // 6. Page and music. The tune is calm on the title and picks up for surges and bosses.
     if (mode==='play'&&!cardsShown) hud.update(game,now,input.captured||input.touchMode);
     const hudEnd=phaseTime();
-    audio.music(mode === 'title' || mode === 'over' ? 0 : game.boss || game.t < game.surgeUntil ? 2 : 1);
+    const playing=mode==='play'&&!cardsShown&&game.state==='play';
+    const urgent=game.t<game.surgeUntil||game.t<game.lantern?.until||human.hp<human.maxHp*.25;
+    audio.music(!playing?0:game.boss?3:urgent?2:1,playing?human.charge:0);
     stats.lap('view');
     const musicEnd=phaseTime();
 
@@ -482,7 +518,7 @@ async function main() {
     const warmReflection = prepareOpeningReflection && mode === 'title' && view.reflect;
     if (warmReflection) prepareOpeningReflection = false;
     const reflectionStart=phaseTime();
-    view.renderReflection(renderer, camera, warmReflection);
+    if(!poster)view.renderReflection(renderer, camera, warmReflection);
     if(captureGame){
       const end=performance.now();
       captureGame({id:status.frames,callbackStartMs:started,callbackEndMs:end,
@@ -509,6 +545,9 @@ async function main() {
       renderer.render(scene, camera);
     });
   showTitle();
+  // Commit the native controls before the first expensive 3D shader warmup.
+  // A failed text provider must also be able to show its recovery notice.
+  await hud.menus.ready.catch(()=>{});
   startWorld3DLoop(engine, fail, diagnostics?{onFrameTiming:capture('world')}:undefined);
 }
 

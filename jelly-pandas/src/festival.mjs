@@ -1,0 +1,460 @@
+// Bamboo Bay. Each family of scenery is a single native mesh or instance stream.
+// All geometry is local to this view and lives in the scene's normal disposal tree.
+import {
+  InstancedMesh3D, Mesh3D, createGeometry3D, createStandardMaterial3D,
+  createUnlitMaterial3D, quatFromEuler,
+} from '@egret/engine/world3d';
+import { groundHeight, ISLAND } from './island.mjs';
+
+const { sin, cos, PI } = Math, TAU = 2 * PI;
+const jade = 0x136070, lapis = 0x20355f, tile = 0x25868a, honey = 0xffb343;
+const lacquer = 0xb32b42, rose = 0xff5365, wood = 0x763049, cream = 0xffedc1;
+const foam = 0xc6dfcf, stone = 0x7092aa;
+const linear = c => Math.pow(c / 255, 2.2);
+const tint = hex => [linear(hex >> 16), linear((hex >> 8) & 255), linear(hex & 255)];
+const seeded = (seed) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+
+// Surfaces are indexed strips with shared normals and colours. The first row
+// runs clockwise from above, the second runs upward (or toward the centre).
+function sculpture() {
+  const positions = [], colors = [], indices = [];
+  function point(x,y,z,hex,light=1) {
+    positions.push(x,y,z);
+    const [r,g,b]=tint(hex);
+    colors.push(r*light,g*light,b*light);
+  }
+  function strip(cols, rows, place, loop=true, rounded=false) {
+    const base=positions.length/3, n=cols+Number(!loop);
+    for(let j=0;j<=rows;j++) for(let i=0;i<n;i++) {
+      place(i/cols,j/rows,i,j);
+      if(!j) continue;
+      if(i===cols) continue;
+      const a=base+(j-1)*n+i, b=base+(j-1)*n+(i+1)%n;
+      // A sphere has one triangle per longitude at either pole.
+      if(!rounded || j>1)indices.push(a,a+n,b);
+      if(!rounded || j<rows)indices.push(b,a+n,b+n);
+    }
+  }
+  function body(x,y,z,rx,ry,rz,color,cols=8,rows=5,top=color) {
+    strip(cols,rows,(s,t)=>{
+      const a=s*TAU, b=(t-.5)*PI, r=cos(b);
+      point(x+cos(a)*r*rx,y+sin(b)*ry,z+sin(a)*r*rz,t>.6?top:color,.73+.33*t);
+    },true,true);
+  }
+  // Revolved sections can carry a different silk, enamel or metal band per row.
+  function lathe(x,y,z,sections,n=10,pleat=0) {
+    strip(n,sections.length-1,(s,t,i,j)=>{
+      const [dy,r,c,k=1]=sections[j], scale=i%2 ? 1-pleat : 1;
+      point(x+r*cos(TAU*s)*scale,y+dy,z+r*sin(TAU*s)*scale,c,k*scale);
+    });
+  }
+  // Sweep an open tube along the line between two sockets.
+  function pole(a,b,r,c,n=6,r2=r) {
+    const dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2];
+    const len=Math.hypot(dx,dy,dz), d=Math.hypot(dx,dz);
+    const ux=d?dz/d:1, uz=d?-dx/d:0;
+    const vx=-dy*uz/len, vy=(dx*uz-dz*ux)/len, vz=dy*ux/len;
+    strip(n,1,(s,t)=>{
+      const p=t?b:a, h=t?r2:r, u=cos(TAU*s)*h,v=sin(TAU*s)*h;
+      point(p[0]+ux*u+vx*v,p[1]+vy*v,p[2]+uz*u+vz*v,c);
+    });
+  }
+  function post(x,y,z,h,r,c,n=8) {pole([x,y,z],[x,y+h,z],r,c,n);}
+  function finish(){return createGeometry3D({positions,colors,indices});}
+  return {point, strip, body, lathe, pole, post, finish};
+}
+
+function lantern(g,x,y,z,r,bright=false) {
+  const silk=bright?0xff922b:0xff253d, glow=bright?0xffde65:0xff6641;
+  const band=0xffca54;
+  g.lathe(x,y,z,[
+    [-1.95,.14,rose],[-1.37,.10,honey],[-1.25,.16,band],[-1.07,.12,wood],
+    [-1.05,.36,honey],[-.91,.36,honey],[-.85,.69,silk],[-.71,.83,silk],[-.68,.86,band],[-.61,.91,band],[-.58,.93,silk],
+    [0,1.06,glow,1.28],[.58,.93,silk],[.61,.91,band],[.68,.86,band],[.71,.83,silk],[.85,.69,silk],[.91,.36,honey],
+    [1.09,.35,band],[1.1,0,wood],
+  ].map(([dy,w,c,k])=>[dy*r,w*r,c,k]),12,.095);
+}
+
+function festoon() {
+  const g=sculpture();
+  const rope=x=>[x,5.6+2.05*(x/13)**2,0];
+  for(const x of [-13,13]){
+    g.lathe(x,0,0,[
+      [-.6,.34,stone],[.82,.32,foam],[.92,.36,honey],[1.03,.36,honey],
+      [1.15,.16,wood],[7.1,.13,lacquer],[7.18,.17,honey],[7.3,.17,honey],
+      [7.34,.14,lacquer],[7.8,.14,wood],[7.82,.28,honey],[8,.28,honey],[8.08,0,honey],
+    ],8);
+    g.body(x,8.22,0,.22,.29,.22,honey,7,4);
+  }
+  for(let i=0;i<20;i++)g.pole(rope(-13+1.3*i),rope(-13+1.3*(i+1)),.045,wood,4);
+  for(let i=-4;i<=4;i++){
+    const [x,y,z]=rope(2.72*i), r=i%2 ? .55 : .81;
+    g.post(x,y-.4,z,.43,.034,wood,5);
+    lantern(g,x,y-.36-r,z,r,!!(i%2));
+    if(i!==4){
+      const [u,v]=rope(x+1.36);
+      g.body(u,v,0,.135,.16,.135,0xffe571,6,3);
+    }
+  }
+  return g.finish();
+}
+
+// A four-sided concave hip roof. Eave height is a separate curve so the
+// corners flick upward while the centre of each tiled face sags.
+function roof(g,x,y,z,w,h) {
+  const at=(side,u,t)=>{
+    const r=w*(1-.86*t), lift=.24*w*u**4*(1-t)**2;
+    const a=side*PI/2;
+    return [x+r*(u*cos(a)+sin(a)), y+lift+h*(.24*t+.76*t*t), z+r*(cos(a)-u*sin(a))];
+  };
+  for(let side=0;side<4;side++) {
+    const row=(u,t)=>at(side,u,t);
+    g.strip(12,5,(s,t,i,j)=>{
+      const p=row(1-2*s,t);
+      g.point(...p,[lapis,jade,tile,jade,jade,lapis][j],i%2?1.14:.88);
+    },false);
+    g.strip(12,2,(s,t,i,j)=>{
+      const [a,b,c]=row(1-2*s,0);
+      g.point(a,b-w*(1-t)*.115,c,[wood,lacquer,honey][j]);
+    },false);
+    for(let i=0;i<12;i++)g.pole(row(1-i/6,0),row(1-(i+1)/6,0),.037*w,honey,5);
+    for(let i=0;i<5;i++)g.pole(row(1,i/5),row(1,(i+1)/5),w*.038,honey,5);
+    const [a,b,c]=row(1,0);
+    g.body(a,b+.15,c,.045*w,.09*w,.045*w,honey,6,3);
+    g.pole([x,y,z],row(1,0),.06*w,wood,6);
+    g.strip(4,1,(s,t)=>{
+      const [a,b,c]=row(2*s-1,0);
+      g.point(x+(a-x)*(1-t),b-w*.115-.28*t,z+(c-z)*(1-t),wood);
+    },false);
+  }
+}
+
+function pavilion(g,x,y,z,w,tiers) {
+  g.lathe(x,y,z,[[-4,w*.97,stone],[-.8,w*.93,foam],[-.58,w,cream],[-.36,w,jade],
+    [-.18,w*1.04,lapis],[0,w*1.04,honey],[.04,0,cream]],12);
+  for(let k=0;k<tiers;k++){
+    const h=w*(k ? .51 : .71);
+    g.lathe(x,y,z,[[0,.51*w,wood],[.19*h,.51*w,lacquer],[.25*h,.51*w,honey],
+      [.31*h,.51*w,0xff913e],[.64*h,.51*w,cream,1.25],[.86*h,.51*w,honey],[h,.51*w,wood]],8);
+    for(let i=0;i<8;i++){
+      const a=i*PI/4,dx=cos(a),dz=sin(a);
+      g.post(x+dx*w*.52,y,z+dz*w*.52,h,.036*w,wood);
+      g.post(x+cos(a+.393)*w*.485,y,z+sin(a+.393)*w*.485,h,.012*w,lacquer,4);
+    }
+    for(const dx of [-1,1]) for(const dz of [-1,1]){
+      const a=x+dx*w*.59, b=z+dz*w*.59;
+      g.lathe(a,y,b,[[0,w*.09,jade],[.13*h,w*.09,honey],[.17*h,w*.062,lacquer],
+        [.83*h,w*.062,lacquer],[.88*h,w*.075,honey],[h,w*.12,wood]],8);
+      if(!k)lantern(g,x+dx*w*.59,y+h*.58,z+dz*w*.88,w*.112);
+    }
+    y+=h;
+    roof(g,x,y,z,w,w*.51);
+    y+=w*.45; w*=.75;
+  }
+  g.lathe(x,y,z,[[0,w*.28,jade],[.18*w,w*.31,honey],[.23*w,w*.11,wood],
+    [.47*w,w*.23,honey],[.64*w,.11*w,honey],[1.05*w,0,honey]]);
+}
+
+// Both parapets, the vault and the road follow the same elliptical arch.
+function bridge(g,x,z,span) {
+  const deck=u=>3.95-3.38*u*u, vault=u=>-1.9+5*Math.sqrt(Math.max(0,1-u*u));
+  for(const side of [-1,1]) {
+    const end=(u,d)=>[x+span*u,deck(u)+d,z+side*1.6];
+    g.strip(36,4,(t,f,i,j)=>{
+      const u=side*(2*t-1), l=vault(u), h=deck(u);
+      g.point(x+span*u,[l,l+.23,h-.35,h-.18,h][j],z+side*1.57,[stone,cream,foam,stone,cream][j]);
+    },false);
+    for(let i=0;i<=16;i++) {
+      const u=i/8-1, foot=end(u,0), head=end(u,1.12);
+      g.pole(foot,head,.116,foam,6);
+      g.body(...head,.16,.2,.16,honey,6,3);
+      if(i<16) {
+        for(const h of [.4,.99])g.pole(end(u,h),end(u+.125,h),.08,lacquer,5);
+      }
+      if(i===0||i===16) g.body(...foot,3,2.6,3.3,stone,10,5,0x43aa83);
+    }
+  }
+  for(const arch of [false,true])g.strip(32,1,(s,t)=>{
+    const u=2*s-1;
+    g.point(x+span*u,arch?vault(u):deck(u),z+(arch?-1:1)*(2*t-1)*1.57,arch?stone:cream);
+  },false);
+}
+
+function waterfront() {
+  const g=sculpture();
+  bridge(g,-7,-55,13);
+  pavilion(g,-23,1,-55,5.6,2);
+  pavilion(g,10,.7,-55,5.2,1);
+  bridge(g,6,56,14);
+  pavilion(g,23,1.4,56,6,2);
+  pavilion(g,-10,1.2,56,4.6,1);
+  pavilion(g,55,2,6,6.8,3);
+  pavilion(g,-54,1,-7,6.4,2);
+  return g.finish();
+}
+
+function barge() {
+  const g=sculpture();
+  // The keel tapers toward both raised ends.
+  g.strip(12,6,(s,t,i,j)=>{
+    const u=s*2-1;
+    g.point(u*3.3,.57*u**4+[-.16,.25,.38,.44,.57,.63,.64][j],
+      (1-.94*u**4)*[.42,.75,.82,.82,.84,.85,0][j],[lapis,wood,lacquer,honey,wood,honey,cream][j]);
+  },false);
+  g.strip(12,6,(s,t,i,j)=>{
+    const u=1-s*2;
+    g.point(u*3.3,.57*u**4+[-.16,.25,.38,.44,.57,.63,.64][j],
+      -(1-.94*u**4)*[.42,.75,.82,.82,.84,.85,0][j],[lapis,wood,lacquer,honey,wood,honey,cream][j]);
+  },false);
+  g.strip(10,6,(s,t,i,j)=>{
+    const a=PI*s;
+    g.point(1.7-2.8*t,.62+1.53*sin(a),-.77*cos(a),j%3===0?honey:0x269599);
+  },false);
+  g.post(-2.36,.67,0,2.15,.062,wood);
+  g.pole([-2.83,2.82,0],[-1.95,2.82,0],.055,honey);
+  lantern(g,-2.8,2.37,0,.35);
+  return g.finish();
+}
+
+function grove() {
+  const g=sculpture(), random=seeded(728);
+  for(let i=0;i<5;i++){
+    const a=i*2.4;
+    g.body(cos(a)*1.7,-.24,sin(a)*1.28,1.45,.8+random()*.54,1.18,stone,7,4,0x58b58b);
+  }
+  // The trunk forks before the crown. Smaller blossoms sit on the rim
+  // of each bough, with pale buds at the highest, sun-facing points.
+  const root=[-.25,0,0], fork=[-1,2.29,0];
+  g.pole(root,fork,.52,wood,8,.34);
+  for(let i=0;i<5;i++) {
+    const a=i*2.42,r=i===4 ? .35 : 2.1;
+    const elbow=[-1+.47*r*cos(a),3.16+i*.31,.51*r*sin(a)];
+    const x=-1+r*cos(a), y=3.47+i*.65, z=r*sin(a), tip=[x,y,z];
+    g.pole(fork,elbow,.26,wood,6,.19);
+    g.pole(elbow,tip,.2,wood,6,.09);
+    g.body(x,y,z,1.95,1.21,1.82,0xef5081,9,5,0xff96b6);
+    for(let j=0;j<5;j++){
+      const t=TAU*j/5, dx=cos(t), dz=sin(t);
+      g.body(x+1.45*dx,y+random()*.68,z+1.36*dz,.98,.91,.86,0xff6993,7,5,0xffb7bd);
+      g.body(x+2.21*dx,y+.36+random()*.41,z+2.08*dz,.31,.29,.31,0xffecce,5,3);
+    }
+  }
+  for(let i=0;i<4;i++){
+    const x=1.76+cos(i*2.4)*.62,z=sin(i*2.4)*.88,h=5.9+i*.83;
+    const stem=t=>[x+.36*i*t,h*t,z-.21*t];
+    g.pole(stem(0),stem(1),.118,0x31894e,6,.087);
+    for(let j=1;j<=6;j++){
+      g.pole(stem(j/6-.013),stem(j/6),.132,0x9fe354,6);
+      if(j<3) continue;
+      for(let k=0;k<3;k++){
+        const [a,b,c]=stem(j/6), t=j*3.71+i*1.43+1.18*k;
+        g.strip(2,4,(s,u)=>{
+          const d=u*1.72,w=(s*2-1)*.245*sin(u*PI);
+          g.point(a+d*cos(t)-w*sin(t),b+sin(u*PI)*.42+u*(k-1)*.46+.14*(s===.5),
+            c+d*sin(t)+w*cos(t),[0x32ae70,0x84d250,0x2d9459][k]);
+        },false);
+      }
+    }
+  }
+  return g.finish();
+}
+
+function karst() {
+  const g=sculpture(), random=seeded(3651);
+  // Two overlapping mountain ranges. The white tide line remains legible at
+  // low quality with all screen-space effects and the mirror switched off.
+  for(let j=0;j<2;j++)for(let i=0;i<29;i++){
+    const a=TAU*(i+.51*j)/29, r=87+random()*14+j*33, h=5+random()*13+j*10;
+    const w=5+random()*7.5;
+    const x=r*sin(a),z=r*cos(a);
+    const shades=j?[0xa3cee8,0x498bc7,0x79acee]:[0x9ddace,0x2c8fa7,0x53bd99];
+    g.strip(10,7,(s,t)=>{
+      const u=s*TAU;
+      t=sin(t*PI/2);
+      const d=w*(1-t*.51)*Math.sqrt(1-t**3)*(1+.14*sin(u*3+i));
+      g.point(x+d*cos(u)+w*t*.46, -2+h*t,z+d*sin(u), shades[t<.27?0:t>.76?2:1],.86+.13*cos(u));
+    });
+    if(i%2)continue;
+    const b=3+random()*h*1.04;
+    for(let n=0;n<3;n++){
+      const size=(n===1?1:.68)*(1+random()*.5);
+      g.body(x+(n-1)*5,b+(n===1?1:0),z+5,5*size,2.2*size,4.7*size,0xc3f4ff,9,6,0xfff6e7);
+    }
+    g.body(x,b-1,z+5,12,.65,5,0xfff8ec,9,4);
+  }
+  return g.finish();
+}
+
+function grass() {
+  const g=sculpture();
+  for(let i=0;i<4;i++){
+    const a=2.39*i;
+    g.strip(1,2,(s,t)=>{
+      const d=.04+t*t*.17,w=(2*s-1)*.052*(1-t*t);
+      g.point(cos(a)*d+sin(a)*w,t*(.24+i*.042),sin(a)*d-cos(a)*w,t>.5?0xd3f669:0x43af68);
+    },false);
+  }
+  return g.finish();
+}
+function blossom() {
+  const g=sculpture();
+  g.post(0,0,0,.26,.023,0x509c47,4);
+  for(let j=0;j<5;j++){
+    const a=j*TAU/5;
+    g.body(.09*cos(a),.26,.09*sin(a),.083,.041,.083,0xffffff,4,2);
+  }
+  g.body(0,.29,0,.066,.06,.066,honey,5,2);
+  return g.finish();
+}
+
+function petal() {
+  const g=sculpture();
+  g.strip(2,4,(s,t)=>{
+    const w=(s*2-1)*sin(PI*t)*.079;
+    g.point(w,.045*t*t-.31*Math.abs(w),.22*(t-.5),t>.46?0xffd5c5:0xfa6a91);
+  },false);
+  return g.finish();
+}
+
+export function createFestival(scene,wind,sea,camera) {
+  const random=seeded(4743), turn=[0,0,0,1], pos=[0,0,0], size=[1,1,1];
+  const yaw=a=>quatFromEuler(turn,0,a,0);
+  function draw(name,geometry,count=0,{shadow=false,detail=false,sway,unlit=false}={}) {
+    const make=unlit?createUnlitMaterial3D:createStandardMaterial3D;
+    const mat=make({color:0xffffff,vertexColors:true,roughness:.78,side:'double'});
+    if(sway)wind.apply(mat,sway);
+    const mesh=count?new InstancedMesh3D(geometry,mat,count):new Mesh3D(geometry,mat);
+    mesh.name=name;
+    mesh.castShadow=shadow;
+    mesh.receiveShadow=!unlit;
+    if(detail)mesh.layers=2;
+    scene.addChild(mesh);
+    return mesh;
+  }
+  draw('Moon bridge and waterside pavilions',waterfront());
+  draw('Cloud sea and karst peaks',karst(),0,{unlit:true});
+  const trees=draw('Peach and bamboo islets',grove(),10,{shadow:true,sway:{height:8,strength:.22,radius:0}});
+  const lights=draw('Silk lantern strings',festoon(),7);
+  const boats=draw('Lantern barges',barge(),7);
+  const blades=draw('Bamboo grass',grass(),1030,{detail:true,sway:{height:.4,strength:.095,radius:1.5}});
+  const flowers=draw('Meadow blossoms',blossom(),218,{detail:true,sway:{height:.31,strength:.072,radius:1.5}});
+  const petals=draw('Falling peach petals',petal(),122,{detail:true});
+  const stems=[], anchored=[];
+  for(const mesh of [trees,lights])for(let i=0;i<mesh.count;i++){
+    const tree=mesh===trees;
+    // Leave the two moongates and the main bridge visible from the court.
+    const angle=tree ? .32+i*TAU/mesh.count+sin(i*27)*.061-(i===9 ? .4 : 0)
+                     : i*TAU/mesh.count-.22;
+    const radius=tree?38.4+random()*1.24:41;
+    const x=radius*sin(angle), z=-radius*cos(angle), y=tree?Math.max(groundHeight(x,z),ISLAND.sea)-.12:ISLAND.sea;
+    const scale=tree ? .87+random()*.39 : 1;
+    const a=-angle+(tree?i*1.9:0);
+    mesh.setTransformAt(i,[x,y,z],yaw(a),scale);
+    anchored.push({mesh,i,x,y,z,a,scale,lift:1});
+    if(tree)stems.push([x,z]);
+  }
+  const palette=[0xffb0ab,0xffe584,0xfff0cc,0xff849f,0xf4bcea].map(tint);
+  for(const mesh of [blades,flowers])for(let i=0;i<mesh.count;i++) {
+    const a=TAU*random(),r=Math.sqrt(18+random()*1230);
+    const x=r*cos(a),z=r*sin(a);
+    mesh.setTransformAt(i,[x,groundHeight(x,z)-.015,z],yaw(random()*TAU),.68+random()*.73);
+    if(mesh===flowers)mesh.setColorAt(i,...palette[i%5]);
+    else {
+      const f=.77+random()*.35;
+      mesh.setColorAt(i,f,f,f);
+    }
+  }
+  const drift=Array.from({length:petals.count},(_,i)=>{
+    const close=i%3===0, [x,z]=stems[i%stems.length], radius=close?random()*14:random()*4;
+    const a=TAU*random();
+    return {x:(close?0:x)+cos(a)*radius,z:(close?0:z)+sin(a)*radius,
+      pace:.078+random()*.081,phase:random(),size:.42+random()*.55};
+  });
+  let lastTime;
+  sea.updateWorldMatrix();
+  function update(time,dt,player){
+    if(time===lastTime)return;
+    lastTime=time;
+    // Only shorten nearby foreground scenery when it lies between camera
+    // and player. Never hide a hazard, change the land or touch simulation.
+    if(camera&&player){
+      const dx=camera.position[0]-player.x, dz=camera.position[2]-player.z;
+      const span=Math.max(.01,dx*dx+dz*dz);
+      for(const item of anchored) {
+        const {x,y,z,a,scale,mesh,i}=item;
+        const u=Math.min(1,Math.max(0,((x-player.x)*dx+(z-player.z)*dz)/span));
+        const gap=Math.hypot(x-player.x-u*dx,z-player.z-u*dz);
+        const target=gap<(mesh===trees?5:13)&&u>.01 ? .001 : 1;
+        if(item.lift===target)continue;
+        item.lift+=(target-item.lift)*Math.min(1,dt*16);
+        if(Math.abs(item.lift-target)<.01)item.lift=target;
+        pos[0]=x;pos[1]=y;pos[2]=z;
+        size[0]=size[2]=scale;size[1]=scale*item.lift;
+        mesh.setTransformAt(i,pos,yaw(a),size);
+      }
+    }
+    for(let i=0;i<boats.count;i++){
+      const a=i*TAU/boats.count+.05+time*.014;
+      const x=46.5*sin(a),z=-46.5*cos(a);
+      pos[0]=x;pos[1]=sea.heightAt(x,z)-.075;pos[2]=z;
+      const slope=(sea.heightAt(x+1.8*cos(a),z+1.8*sin(a))-sea.heightAt(x-1.8*cos(a),z-1.8*sin(a)))/3.6;
+      quatFromEuler(turn,.018*sin(time+i),-a,Math.atan(slope));
+      boats.setTransformAt(i,pos,turn,1);
+    }
+    for(let i=0;i<drift.length;i++){
+      const d=drift[i], t=(time*d.pace+d.phase)%1, a=TAU*t;
+      pos[0]=d.x+3*t+sin(a)*.71;pos[2]=d.z+.84*cos(a+d.z);
+      pos[1]=Math.max(ISLAND.sea,groundHeight(pos[0],pos[2]))+6.3*(1-t);
+      quatFromEuler(turn,.6*sin(a*3),a*2,a*1.5);
+      petals.setTransformAt(i,pos,turn,d.size*Math.min(1,t*9,(1-t)*8));
+    }
+  }
+  update(0,0);
+  return {update};
+}
+
+// Raised four-point star. Two mirrored fans catch the light from either
+// approach, including a camera pointed back along a partly collected trail.
+function star(g,x,y,z,a,r,ink) {
+  for(const side of [-1,1])g.strip(8,1,(s,t,i)=>{
+    const d=i%2 ? .34 : 1;
+    const dx=cos(s*TAU)*r*d*(1-t),dy=sin(s*TAU)*r*d*(1-t),dz=t*side*r*.25;
+    g.point(x+cos(a)*dx+sin(a)*dz,y+dy,z-sin(a)*dx+cos(a)*dz,
+      t?cream:ink,t?2.4:1.5);
+  });
+}
+
+/** Collectible silk lantern. The gold frame and star medallions are part
+ * of its mesh. Its footprint is independent so it never bobs off the ground. */
+export function createPrizeLantern() {
+  const g=sculpture();
+  g.lathe(0,0,0,[
+    [-.68,.084,0xff472b],[-.51,.048,honey],[-.47,.068,0xffe876],
+    [-.42,.047,lacquer],[-.4,.16,honey],[-.35,.16,0xffef78],
+    [-.33,.26,0xc31532],[-.26,.35,0xff1734],[-.23,.37,honey],
+    [-.20,.389,0xffea6b],[-.18,.40,0xff1828],
+    [0,.445,0xff4319,1.58],[.18,.40,0xff1828],
+    [.2,.389,honey],[.23,.37,0xffef78],[.26,.35,0xfd1036],
+    [.33,.26,0xce0a24],[.35,.18,honey],[.4,.18,0xfff493],[.402,0,honey],
+  ],24,.06);
+  for(let i=0;i<4;i++){
+    const a=PI*i/2;
+    star(g,.445*sin(a),0,.445*cos(a),a,.145,0xffdc3f);
+  }
+  const handle=a=>[.109*cos(a),.455+.109*sin(a),0];
+  for(let j=0;j<8;j++)g.pole(handle(j*PI/8),handle((j+1)*PI/8),.025,honey);
+  return g.finish();
+}
+
+export function createLanternHalo() {
+  const g=sculpture();
+  g.strip(32,3,(s,t,i,j)=>{
+    const d=[.55,.586,.64,.682][j];
+    g.point(d*cos(TAU*s),.02,d*sin(TAU*s),[0xec640e,0xffc41b,0xffff9c,0xe17f1d][j],j===2?1.82:1);
+  });
+  for(let i=0;i<5;i++){
+    const a=i*TAU/5,y=.54+(i%3)*.42;
+    star(g,.6*sin(a),y,.6*cos(a),a,.09+(i%3)*.032,honey);
+  }
+  return g.finish();
+}

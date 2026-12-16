@@ -50,10 +50,11 @@ export async function createHud(overlay,{canvas,input,camera,lang,onError,onTitl
   }
   const onChanged=()=>{mark();game.invalidate();};
   const focusCanvas=()=>overlay.canvas.focus?.({preventScroll:true});
+  const art=game.loadTexture(new URL('../assets/lantern-bay.webp',import.meta.url).href).catch(()=>null);
   try{atlas=await game.loadTexture(new URL('../assets/panda-roster.webp',import.meta.url).href);}
   catch(error){startupError=error;}
   // Create the native recovery menu before any optional HUD/glyph resources.
-  menus=await createMenus(game,{semantics,atlas,locale,hover,onError,onTitleLayout,
+  menus=await createMenus(game,{semantics,atlas,poster:await art,locale,hover,onError,onTitleLayout,
     getTouchMode:()=>input.touchMode,getGamepadMode:()=>!!input.gamepadMode,onChanged,focusCanvas});
   const failure=(cause)=>{
     play?.hide();touch?.setActive(false);markers?.setVisible(false);

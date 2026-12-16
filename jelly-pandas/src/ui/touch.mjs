@@ -155,20 +155,27 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
     const box = stick.hitArea;
     if (!box) return;
     const w = box.width, radius = w * 0.31;
-    stick.graphics.clear().lineStyle(2, stickPressed ? 0xffe29d : 0xd7b5f0, 0.87)
-      .beginFill(stickPressed ? 0x53376f : 0x211134, 0.74).drawCircle(w/2,w/2,w/2-2).endFill();
-    thumb.graphics.clear().lineStyle(2,0xe8c5ff,1).beginFill(0xc59afa)
+    stick.graphics.clear().lineStyle(2, stickPressed ? 0xffe29d : 0xaafde4, 0.87)
+      .beginFill(stickPressed ? 0x17766b : 0x073e4d, 0.74).drawCircle(w/2,w/2,w/2-2).endFill();
+    thumb.graphics.clear().lineStyle(2,0xfff4c3,1).beginFill(0x18b993)
       .drawCircle(0,0,w*.195).endFill();
     thumb.x = w/2 + current.x * radius; thumb.y = w/2 + current.y * radius;
   }
   function paintAction(key) {
     const face = actions[key], box = face.hitArea;
     if (!box) return;
-    const g = face.graphics.clear().lineStyle(2,pressed[key]?0xffe29d:0xd7b5f0,0.87)
-      .beginFill(pressed[key]?0x53376f:0x211134,0.77);
+    const accent = {jump:0xffdd82,slam:0xffb68c,roll:0x9de9fc,pause:0x9af5cf}[key];
+    const fill = {jump:0xb4391f,slam:0x943527,roll:0x13577a,pause:0x073e4d}[key];
+    const g = face.graphics.clear().lineStyle(2,pressed[key]?0xffffff:accent,.96)
+      .beginFill(pressed[key]?0x17766b:fill,.84);
     if (key === 'pause') g.drawRoundRect(1,1,box.width-2,box.height-2,16,16);
     else g.drawCircle(box.width/2,box.height/2,box.width/2-2);
     g.endFill();
+    if(key!=='pause'){
+      const r=box.width/2;
+      g.lineStyle(1,accent,.59).drawCircle(r,r,r-5);
+      g.beginFill(0xffffff,.22).drawRoundRect(.66*r,.24*r,.68*r,.085*r,3).endFill();
+    }
     const label = labels[key].display;
     label.x = (box.width - label.width)/2; label.y = (box.height - label.height)/2;
   }

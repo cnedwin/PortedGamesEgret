@@ -458,37 +458,37 @@ export const GAMES = [
   {
     id: 'pandas', folder: 'jelly-pandas', kind: '3d',
     scenes: [
-      { zh: "玩具岛 · 下砸击退糖果群", en: "Toy island · Slamming into the candy horde" },
-      { zh: "果冻熊猫 · 角色与初始玩具", en: "Jelly Pandas · Panda selection and starter toys" },
-      { zh: "玩具岛 · 蓄力跃起", en: "Toy island · Charged jump" },
+      { zh: "竹湾灯会 · 从八只果冻熊猫中选出主角", en: "Lanterns on the Bay · Choose from eight jelly pandas" },
+      { zh: "追灯赛 · 沿金环追逐红灯笼", en: "Lantern Run · Follow the gold rings to collect red lanterns" },
+      { zh: "经典生存 · 在竹湾迎战糖果大军", en: "Survival · Take on the candy horde in Bamboo Bay" },
     ],
     zh: "果冻熊猫", en: "Jelly Pandas",
     genre: { zh: "动作生存", en: "Action survival" },
-    summary: { zh: "用会回弹的果冻熊猫下砸、翻滚、升级玩具，顶住糖果大军。", en: "Slam, roll and upgrade toys as a jiggly panda holding off a candy horde." },
+    summary: { zh: "带果冻熊猫闯进竹湾灯会。三分钟追灯赛，集齐五盏灯，开启八秒狂欢。经典生存里，翻滚、下砸、升级玩具，守住小岛十五分钟，击败三位糖果首领。", en: "Join the lantern festival in Bamboo Bay. Collect five lanterns for an eight-second burst in the three-minute Lantern Run. In Survival, roll, slam and upgrade your toys to hold the island for 15 minutes and defeat three candy bosses." },
     features: [
       {
-        title: { zh: "果冻形变", en: "Jelly deformation" },
-        description: { zh: "玻璃材质加引擎的果冻形变，蓄力、跳跃、翻滚和受击都让半透明的身体软弹回弹。", en: "Glass materials and the engine’s jelly deformation make the see-through bodies squash and rebound on charges, jumps, rolls and hits." },
+        title: { zh: "果冻形变与表情", en: "Jelly motion and expressions" },
+        description: { zh: "蓄力时熊猫压低身体，翻滚时收起四肢，落地时耳朵跟着回弹。转弯时，眼睛先看向前方，脑袋再跟上。", en: "Pandas squash down to charge, tuck their paws in to roll and bounce their ears on landing. Their eyes lead each turn before the head follows." },
         source: 'src/panda.mjs',
       },
       {
         title: { zh: "角色控制与刚体", en: "Character motor and rigid bodies" },
-        description: { zh: "熊猫由角色控制器行走跳跃，糖果敌群是刚体球，沙滩球和木桶可以推着走。", en: "Pandas walk and jump on a character motor, the candy horde are rigid spheres, and beach balls and barrels can be pushed around." },
+        description: { zh: "角色控制器带熊猫跑过起伏的草地。推开木桶和沙滩球，跃起下砸，还能震退围上来的糖果。", en: "A character motor carries each panda over rolling hills. Push barrels and beach balls out of the way, then jump and slam to scatter the candy horde." },
         source: 'src/sim.mjs',
       },
       {
-        title: { zh: "实例化敌群与粒子", en: "Instanced horde and particles" },
-        description: { zh: "敌群、弹丸、糖粒、树木和范围预警按实例逐个着色，特效由引擎粒子发射。", en: "The horde, shots, sprinkles, trees and hazard telegraphs are instanced with per-instance colour, and effects come from engine particles." },
+        title: { zh: "灯笼实例与贴地冲击波", en: "Instanced lanterns and shock waves" },
+        description: { zh: "红灯笼和金环分两批绘制。拾灯时星光迸出，五灯齐亮后，金色冲击波贴着坡面一圈圈扩散。", en: "Two instanced draws render the red lanterns and their gold rings. Each pickup scatters stars. Collect all five and golden shock waves ripple over the hills." },
         source: 'src/view.mjs',
       },
       {
         title: { zh: "原生 3D 叠加界面", en: "Native 3D overlay UI" },
-        description: { zh: "HUD、菜单和伤害浮字都由透明原生叠加层绘制，复用引擎字形页，静止时保留上一帧。", en: "HUD, menus and floating damage are drawn by the native overlay, sharing engine glyph pages and retaining static frames." },
+        description: { zh: "原生叠加层在追灯赛中显示点亮的灯笼、得分和狂欢倒计时，切换到经典生存后记录三项动作挑战。", en: "The native overlay tracks lit lanterns, score and burst time in Lantern Run. In Survival it tracks three movement challenges." },
         source: 'src/hud.mjs',
       },
       {
         title: { zh: "多指触控与读屏", en: "Multi-touch and semantics" },
-        description: { zh: "摇杆和跳跃、翻滚按键各自独占一根手指；控件发布到读屏语义树，并按名字验收。", en: "The stick and the jump and roll buttons each keep their own finger, and controls are published to the semantic tree and tested by name." },
+        description: { zh: "一根手指操纵摇杆，另一根手指可同时蓄力跳跃、下砸或翻滚。读屏软件能按名称识别各个控件。", en: "Steer with one finger while another charges a jump, slams or rolls. Screen readers can identify each control by name." },
         source: 'src/ui/touch.mjs',
       },
     ],

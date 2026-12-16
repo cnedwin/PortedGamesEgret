@@ -1,241 +1,309 @@
-// Sound effects made on the spot with Web Audio: short tones, sweeps and
-// noise bursts. Nothing is loaded, and nothing plays before the first input.
+// 竹湾灯会 · Lanterns on the Bay. All timing is in audio-clock seconds.
+// The game calls music() once per frame, including when its rules pause.
+import { scoreStep, sixteenth } from './score.mjs';
+import { sampleBank } from './timbres.mjs';
+
+const melodyBus = new Set(['dizi', 'pipa', 'glass', 'strings']);
+const limit = (n, max) => Math.max(0, Math.min(n, max));
+const rateAt = (key, base) => 2 ** ((key - base) / 12);
+const lanternKeys = [62, 66, 69, 71, 74];
+const rewardKeys = [74, 76, 78, 81, 83, 86];
+
+// Signature phrases are kept separate from the score. Reward messages are
+// short enough to hear the next input. The two endings complete the hook.
+const cadences = {
+  start:   [62, 66, 69, 71, 74],
+  levelup: [69, 74, 78, 81],
+  evolve:  [62, 69, 74, 78, 81, 86],
+  chest:   [66, 69, 71, 74, 81],
+  revived: [62, 64, 66, 69, 74],
+  down:    [71, 69, 66, 59],
+  festival:[62, 66, 69, 74, 78, 81, 86],
+  won:     [62, 66, 69, 71, 69, 74, 78, 81, 86],
+  lost:    [69, 66, 64, 62, 57, 50],
+};
+
+// Delay between identical cues, group. The short, frequent bed of enemy
+// noises cannot use up the slots needed for input or clear a reward.
+const rules = {
+  hit: [.09, 0], death: [.117, 0], gem: [.095, 0], splat: [.15, 0],
+  pop: [.12, 0], popper: [.155, 0], bite: [.14, 0], bonk: [.13, 0],
+  thud: [.16, 0], boom: [.19, 0], ring: [.27, 0], spring: [.17, 0],
+  scoop: [.16, 0], inhale: [.36, 0], splash: [.22, 0], volley: [.26, 0],
+  jump: [.11, 1], land: [.11, 1], slam: [.18, 1], bump: [.13, 1],
+  hurt: [.24, 1], charge: [.09, 1], heal: [.25, 1], shock: [.22, 1],
+  telegraph: [.36, 1], click: [.045, 1], pick: [.07, 1], reroll: [.1, 1],
+  lantern: [.077, 1], lanternPulse: [.95, 0], announce: [.4, 1],
+  start: [.36, 2], levelup: [.45, 2], evolve: [.65, 2], chest: [.56, 2],
+  down: [.75, 2], revived: [.75, 2], bossSpawn: [1, 2],
+  festival: [1.2, 2], won: [2, 2], lost: [2, 2],
+};
 
 export function createAudio() {
-  let context, master, noise;
+  let context, master, music, lead, effects, sample;
+  const audio = { muted: false, volume: .5 };
+  const voices = [[], [], [], []], caps = [4, 8, 12, 18];
   const last = new Map();
-  const audio = { muted: false, volume: 0.5 };
-  /** Create the audio graph; call from a click or key press. */
+  let step = 0, next = 0, tick = 0, level = -1, target = -1;
+  let chargeStage = 0, litUntil = 0, endUntil = 0, gems = 0, variation = 0;
+
+  function graph(ctx) {
+    const gain = (value, output) => {
+      const node = ctx.createGain();
+      node.gain.value = value;
+      node.connect(output);
+      return node;
+    };
+    // Smooth saturation on the loudest combined peaks. No compressor
+    // make-up gain or latency on a quiet title / an isolated button.
+    const guard = ctx.createWaveShaper();
+    guard.curve = Float32Array.from({ length: 1025 }, (_, i) => .93 * Math.tanh((i / 512 - 1) / .93));
+    guard.connect(ctx.destination);
+    master = gain(audio.muted ? 0 : audio.volume, guard);
+    effects = gain(1.35, master);
+    music = gain(0, master);
+    lead = gain(1, music);
+    // Two quiet early reflections on melodies only. No feedback loop,
+    // convolution, or per-note pan graph on mobile.
+    if (ctx.createStereoPanner) {
+      for (const [pan, delay, volume] of [[-.85, .102, .215], [.78, .19, .158]]) {
+        const side = ctx.createStereoPanner(), tap = ctx.createDelay(.25);
+        side.pan.value = pan;
+        tap.delayTime.value = delay;
+        lead.connect(tap).connect(side).connect(gain(volume, music));
+      }
+    }
+    sample = sampleBank(ctx);
+  }
+
   audio.unlock = () => {
-    if (context) {
-      if (context.state === 'suspended') context.resume();
+    if (!context || context.state === 'closed') {
+      const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+      if (!AudioContext || audio.muted) return;
+      try {
+        context = new AudioContext();
+        graph(context);
+      } catch {
+        context?.close().catch(() => {});
+        context = undefined;
+        return;
+      }
+    }
+    if (context.state === 'suspended' || context.state === 'interrupted')
+      context.resume().catch(() => {});
+  };
+
+  function voice(group, name, key, start, duration, volume, endKey, bend = .1) {
+    const pool = voices[group], now = context.currentTime;
+    // onended callbacks can arrive late after a long render or a modal.
+    for (let i = pool.length - 1; i >= 0; i--) if (pool[i].end <= now) pool.splice(i, 1);
+    if (pool.length >= caps[group]) return;
+    const { key: base, buffer } = sample(name);
+    const source = context.createBufferSource(), env = context.createGain();
+    const end = start + duration;
+    const attack = name === 'strings' ? .148 : name === 'dizi' ? .026 : name === 'gong' ? .015 : .002;
+    const release = Math.min(duration * .35, name === 'strings' ? .225 : name === 'dizi' ? .082 : .035);
+    source.buffer = buffer;
+    source.playbackRate.setValueAtTime(rateAt(key, base), start);
+    if (endKey != null)
+      source.playbackRate.exponentialRampToValueAtTime(rateAt(endKey, base), start + Math.min(duration, bend));
+    env.gain.setValueAtTime(0, start);
+    env.gain.linearRampToValueAtTime(volume, start + attack);
+    env.gain.setValueAtTime(volume, end - release);
+    env.gain.linearRampToValueAtTime(0, end);
+    source.connect(env).connect(group === 3 ? (melodyBus.has(name) ? lead : music) : effects);
+    const entry = { source, end };
+    pool.push(entry);
+    source.onended = () => {
+      source.disconnect();
+      env.disconnect();
+      const i = pool.indexOf(entry);
+      if (i >= 0) pool.splice(i, 1);
+    };
+    source.start(start);
+    source.stop(end);
+  }
+
+  function hush(group, now) {
+    for (const { source } of voices[group]) source.stop(now + .022);
+    voices[group].length = 0;
+  }
+
+  function duck(now, duration, factor) {
+    // Only duck the score, never the follow-up input or warning.
+    music.gain.cancelScheduledValues(now);
+    music.gain.setTargetAtTime(Math.max(0, target) * factor, now, .026);
+    music.gain.setTargetAtTime(Math.max(0, target), now + duration, .18);
+  }
+
+  audio.play = (type, event = {}) => {
+    if (!context || audio.muted || context.state !== 'running' || !Object.hasOwn(rules, type)) return;
+    const now = context.currentTime;
+    const [cooldown, priority] = rules[type];
+    const remote = event.panda > 0 || (type === 'land' && event.panda == null);
+    if (remote && (priority === 2 || type === 'hurt')) return;
+    const group = remote ? 0 : priority;
+    const id = remote ? 'party' : type;
+    const gap = now - (last.get(id) ?? -10);
+    if (gap < (remote ? .21 : cooldown) || (now < endUntil && type !== 'click' && type !== 'start')) return;
+    last.set(id, now);
+    const play = (name, key, length, gain, delay = 0, to, bend) =>
+      voice(group, name, key, now + delay, length, gain * (remote ? .32 : 1), to, bend);
+    const chime = (keys, gap, volume, instrument = 'glass') =>
+      keys.forEach((key, i) => play(instrument, key, i === keys.length - 1 ? .62 : .32, volume, i * gap));
+    if (Object.hasOwn(cadences, type)) {
+      const end = type === 'won' || type === 'lost';
+      const descending = type === 'lost' || type === 'down';
+      if (end) {
+        endUntil = now + 1.55;
+        hush(2, now);
+      }
+      if (type === 'start') endUntil = litUntil = 0;
+      if (type === 'festival') litUntil = now + (event.duration ?? 8);
+      const keys = cadences[type];
+      chime(keys, end ? .157 : descending ? .145 : .078, .145, descending ? 'pipa' : 'glass');
+      play(type === 'festival' || end ? 'gong' : 'pipa', descending ? 47 : 50, 1, .21);
+      play('bass', descending ? 35 : 38, .48, .176, .034);
+      if (type === 'festival' && event.perfect) {
+        play('dizi', 81, .43, .119, .46);
+        play('dizi', 86, .56, .128, .76);
+      }
+      duck(now, end ? 1.46 : .37, end ? .08 : .49);
       return;
     }
-    const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-    if (!AudioContext) return;
-    try {
-      context = new AudioContext();
-      master = context.createGain();
-      master.gain.value = audio.volume;
-      master.connect(context.destination);
-      noise = context.createBuffer(1, context.sampleRate * 0.5, context.sampleRate);
-      const data = noise.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    } catch {
-      context = undefined;
+    // Small variations are independent of the seeded game simulation.
+    const colour = [0, 3, -2, 2, -1][variation++ % 5];
+    switch (type) {
+      case 'click':
+        play('block', 68, .07, .146);
+        play('drop', 76, .078, .105, .012, 81, .052);
+        break;
+      case 'pick': chime([74, 81, 86], .049, .14); break;
+      case 'reroll':
+        play('sand', 53, .14, .15);
+        chime([76, 69, 74], .055, .135, 'pipa');
+        break;
+      case 'charge':
+        play('glass', [62, 69, 74][event.stage - 1], .23, .096);
+        play('drop', 47 + event.stage * 5, .139, .093, 0, 59 + event.stage * 5);
+        break;
+      case 'jump': {
+        const power = limit(event.power ?? 0, 1);
+        play('boing', 49, .24, .225, 0, 73 + power * 12, .178);
+        play('drop', 69, .154, .095, .06, 81 + power * 7);
+        if (power > .77) play('glass', 86, .38, .105, .115);
+        break;
+      }
+      case 'land':
+        play('drum', 43, .14, .091 + .015 * limit(event.fall ?? 1, 9));
+        play('boing', 60, .117, .107, .013, 42, .055);
+        break;
+      case 'slam':
+        play('drum', 36, .36, .39);
+        play('brush', 51, .27, .208);
+        play('boing', 64, .215, .178, .012, 40);
+        play('drop', 62, .13, .132, .109, 74);
+        duck(now, .135, .62);
+        break;
+      case 'bump': play('boing', 64, .185, .21, 0, 51, .071); break;
+      case 'lantern': {
+        const k = lanternKeys[limit((event.count ?? 1) - 1, lanternKeys.length - 1)];
+        play('pipa', k, .34, .153);
+        play('glass', k + 12, .46, .089 + .008 * limit(event.streak ?? 1, 5), .055);
+        break;
+      }
+      case 'lanternPulse':
+        if (now - (last.get('festival') ?? -10) > .8) play('drop', 49, .32, .154, 0, 71, .26);
+        break;
+      case 'gem':
+        gems = gap > .59 ? 0 : (gems + 1) % rewardKeys.length;
+        play('glass', rewardKeys[gems], .199, .088);
+        break;
+      case 'heal': chime([66, 71, 78], .084, .13); break;
+      case 'hurt':
+        play('boing', 55, .24, .247, 0, 37);
+        play('block', 51, .125, .208);
+        duck(now, .145, .58);
+        break;
+      case 'bossSpawn':
+        play('gong', 46, 1.86, .33);
+        play('drum', 33, .4, .31);
+        play('drum', 38, .32, .27, .225);
+        play('drum', 34, .39, .37, .345);
+        duck(now, .6, .44);
+        break;
+      case 'announce':
+        if (event.key === 'trickReward' || event.key === 'bossDown') chime([69, 71, 74], .081, .154);
+        else chime([59, 66, 59], .12, .159, 'pipa');
+        break;
+      case 'telegraph':
+        play('gong', 60, .74, .207, 0, 66, .54);
+        play('block', 56, .14, .231, .26);
+        break;
+      case 'volley': play('brush', 59, .296, .166, 0, 47); break;
+      case 'shock': play('drum', 32, .44, .347); play('gong', 48, .81, .182); break;
+      case 'hit': play('block', 60 + colour, .079, .097); break;
+      case 'death': play('drop', 74 + colour, .128, .116, 0, 51, .084); break;
+      case 'ring': play('glass', 66, .289, .113, 0, 78, .163); break;
+      case 'spring': play('boing', 51, .197, .136, 0, 79, .14); break;
+      case 'inhale': play('brush', 48, .337, .093, 0, 69, .24); break;
+      case 'splash':
+        play('brush', 55, .29, .154);
+        play('drop', 57, .16, .116, .064, 74);
+        break;
+      case 'splat': play('brush', 47, .127, .116); break;
+      case 'boom': play('drum', 34, .249, .181); break;
+      case 'scoop': play('drop', 55, .136, .103, 0, 71); break;
+      case 'pop': play('drop', 77 + colour, .084, .112, 0, 60); break;
+      case 'popper': play('sand', 52, .122, .144); break;
+      case 'bite': play('block', 72 + colour, .074, .093); break;
+      case 'bonk': play('boing', 59 + colour, .117, .13, 0, 47); break;
+      case 'thud': play('drum', 43, .157, .138); break;
     }
   };
-  /** A tone sliding from `from` to `to` hertz. */
-  const tone = (from, to, seconds, volume = 0.2, type = 'sine', delay = 0) => {
-    const start = context.currentTime + delay,
-      oscillator = context.createOscillator(),
-      gain = context.createGain();
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(from, start);
-    oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, to), start + seconds);
-    gain.gain.setValueAtTime(volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + seconds);
-    oscillator.connect(gain).connect(master);
-    oscillator.start(start);
-    oscillator.stop(start + seconds + 0.02);
-  };
-  /** Filtered noise, for splashes and thumps. */
-  const hiss = (frequency, seconds, volume = 0.2, kind = 'lowpass') => {
-    const source = context.createBufferSource(),
-      filter = context.createBiquadFilter(),
-      gain = context.createGain(),
-      start = context.currentTime;
-    source.buffer = noise;
-    filter.type = kind;
-    filter.frequency.value = frequency;
-    gain.gain.setValueAtTime(volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + seconds);
-    source.connect(filter).connect(gain).connect(master);
-    source.start(start);
-    source.stop(start + seconds);
-  };
-  const SOUNDS = {
-    hit: [0.05, () => tone(520 + Math.random() * 200, 240, 0.06, 0.06, 'triangle')],
-    death: [0.04, () => tone(700 + Math.random() * 300, 180, 0.09, 0.07, 'square')],
-    gem: [0.05, () => tone(880 + Math.random() * 500, 1500, 0.07, 0.05)],
-    jump: [0.1, (event) => tone(260, 520 + (event.power ?? 0) * 500, 0.18, 0.14)],
-    slam: [
-      0.1,
-      () => {
-        hiss(220, 0.35, 0.5);
-        tone(140, 40, 0.3, 0.3);
-      },
-    ],
-    bump: [
-      0.1,
-      () => {
-        hiss(900, 0.12, 0.2, 'bandpass');
-        tone(300, 120, 0.12, 0.15, 'triangle');
-      },
-    ],
-    land: [0.1, () => hiss(300, 0.1, 0.12)],
-    hurt: [0.15, () => tone(300, 90, 0.22, 0.22, 'sawtooth')],
-    splash: [0.1, () => hiss(1800, 0.4, 0.25, 'bandpass')],
-    splat: [0.08, () => hiss(700, 0.15, 0.15)],
-    boom: [
-      0.06,
-      () => {
-        hiss(180, 0.4, 0.45);
-        tone(110, 35, 0.35, 0.25);
-      },
-    ],
-    ring: [0.1, () => tone(180, 620, 0.3, 0.14, 'triangle')],
-    shock: [
-      0.1,
-      () => {
-        hiss(140, 0.6, 0.6);
-        tone(90, 30, 0.6, 0.35);
-      },
-    ],
-    spring: [0.08, () => tone(200, 900, 0.16, 0.15, 'square')],
-    pop: [0.06, () => tone(900, 300, 0.07, 0.12)],
-    popper: [0.08, () => hiss(3000, 0.12, 0.16, 'highpass')],
-    bite: [0.07, () => tone(1200, 600, 0.03, 0.06, 'square')],
-    bonk: [0.06, () => tone(420 + Math.random() * 120, 160, 0.08, 0.1, 'triangle')],
-    thud: [0.08, () => hiss(260, 0.12, 0.2)],
-    levelup: [0.3, () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 0.14, 'triangle', i * 0.07))],
-    evolve: [0.5, () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f * 1.01, 0.22, 0.14, 'triangle', i * 0.08))],
-    chest: [0.3, () => [659, 784, 988, 1319].forEach((f, i) => tone(f, f, 0.14, 0.13, 'square', i * 0.06))],
-    heal: [
-      0.3,
-      () => {
-        tone(440, 880, 0.3, 0.14);
-        tone(660, 1320, 0.3, 0.08, 'sine', 0.08);
-      },
-    ],
-    down: [0.5, () => [440, 370, 311, 220].forEach((f, i) => tone(f, f * 0.97, 0.25, 0.18, 'sawtooth', i * 0.14))],
-    revived: [0.5, () => [330, 440, 554, 659].forEach((f, i) => tone(f, f, 0.18, 0.15, 'triangle', i * 0.08))],
-    bossSpawn: [
-      1,
-      () => {
-        tone(70, 50, 1.4, 0.4, 'sawtooth');
-        hiss(120, 1.2, 0.4);
-      },
-    ],
-    announce: [
-      0.5,
-      ({ key }) => {
-        if (key === 'trickReward') {
-          [659, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 0.14, 'triangle', i * 0.075));
-          return;
-        }
-        tone(392, 392, 0.14, 0.12, 'square');
-        tone(523, 523, 0.2, 0.12, 'square', 0.15);
-      },
-    ],
-    telegraph: [0.3, () => tone(200, 800, 0.8, 0.15, 'sawtooth')],
-    volley: [0.2, () => tone(900, 300, 0.25, 0.14, 'square')],
-    won: [2, () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.26, 0.16, 'triangle', i * 0.13))],
-    lost: [2, () => [392, 330, 262, 196, 131].forEach((f, i) => tone(f, f * 0.96, 0.4, 0.2, 'sawtooth', i * 0.2))],
-    click: [0.03, () => tone(660, 880, 0.05, 0.1, 'triangle')],
-  };
-  /** Play the sound of an event, unless the same sound played a moment ago. */
-  audio.play = (type, event = {}) => {
-    const sound = SOUNDS[type];
-    if (!sound || !context || audio.muted || context.state !== 'running') return;
+
+  // 0 menu, 1 run, 2 surge / danger, 3 boss. Charge is in simulation
+  // seconds. Never replay a backlog after tab suspension or slow frames.
+  const scoreVoice = (name, key, duration, volume, delay = 0) =>
+    voice(3, name, key, next + delay, duration, volume);
+  audio.music = (state, charge = 0) => {
+    if (!context || audio.muted || context.state !== 'running') return;
     const now = context.currentTime;
-    if (now - (last.get(type) ?? -9) < sound[0]) return;
-    last.set(type, now);
-    try {
-      sound[1](event);
-    } catch {
-      /* a sound that cannot play is not worth stopping the game for */
+    const stage = charge >= .735 ? 3 : charge >= .45 ? 2 : charge >= .18 ? 1 : 0;
+    if (stage > chargeStage) audio.play('charge', { stage });
+    chargeStage = stage;
+    if (level !== state) {
+      level = state;
+      target = level < 0 ? 0 : level === 0 ? .71 : .95;
+      music.gain.cancelScheduledValues(now);
+      music.gain.setTargetAtTime(target, now, level < 0 ? .037 : .154);
     }
-  };
-  // ---- music ---------------------------------------------------------------------------
-  // A short tune made of notes scheduled a little ahead of time: bass, a plucked
-  // melody and light drums. `level` 0 is the calm title mix, 1 the run, 2 adds
-  // drive for surges and bosses.
-  const SCALE = [0, 2, 4, 7, 9]; // major pentatonic
-  const BASS = [0, 0, 5, 5, 3, 3, 4, 4]; // one root per bar, as scale degrees of C major
-  const ROOTS = [130.81, 146.83, 164.81, 174.61, 196.0, 220.0, 246.94];
-  const TUNE = [0, 2, 4, 2, 3, 4, 2, 0, 1, 2, 4, 3, 2, 1, 0, -1, 0, 2, 4, 5, 4, 2, 3, 1, 2, 4, 3, 2, 1, 0, 1, -1];
-  let musicGain,
-    musicLevel = -1,
-    nextStep = 0,
-    step = 0;
-  const pitch = (degree, octave) =>
-    261.63 * Math.pow(2, octave + (SCALE[((degree % 5) + 5) % 5] + 12 * Math.floor(degree / 5)) / 12);
-  const note = (frequency, at, seconds, volume, type) => {
-    const oscillator = context.createOscillator(),
-      gain = context.createGain();
-    oscillator.type = type;
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(volume, at + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-    oscillator.connect(gain).connect(musicGain);
-    oscillator.start(at);
-    oscillator.stop(at + seconds + 0.03);
-  };
-  const drum = (at, frequency, seconds, volume, kind) => {
-    const source = context.createBufferSource(),
-      filter = context.createBiquadFilter(),
-      gain = context.createGain();
-    source.buffer = noise;
-    filter.type = kind;
-    filter.frequency.value = frequency;
-    gain.gain.setValueAtTime(volume, at);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
-    source.connect(filter).connect(gain).connect(musicGain);
-    source.start(at);
-    source.stop(at + seconds);
-  };
-  /** Keep the tune playing at the given level; call every frame. A level below 0 lets it fall silent. */
-  audio.music = (level) => {
-    if (!context || context.state !== 'running') return;
-    if (!musicGain) {
-      musicGain = context.createGain();
-      musicGain.gain.value = 0;
-      musicGain.connect(master);
-    }
-    if (level !== musicLevel) {
-      musicLevel = level;
-      musicGain.gain.setTargetAtTime(audio.muted || level < 0 ? 0 : level === 0 ? 0.35 : 0.5, context.currentTime, 0.4);
-    }
-    if (level < 0 || audio.muted) return;
-    // Sixteenth notes; the tempo rises with the level.
-    const beat = 60 / (level === 2 ? 148 : level === 1 ? 126 : 96) / 4,
-      now = context.currentTime;
-    if (nextStep < now) nextStep = now + 0.05;
-    while (nextStep < now + 0.25) {
-      const bar = Math.floor(step / 16) % BASS.length,
-        inBar = step % 16,
-        at = nextStep;
-      if (inBar % 4 === 0) note(ROOTS[BASS[bar]] / 2, at, beat * 3.6, 0.2, 'triangle');
-      if (level > 0 && inBar % 4 === 2) note(ROOTS[BASS[bar]], at, beat * 1.5, 0.07, 'triangle');
-      if (inBar % 2 === 0) {
-        const degree = TUNE[(step / 2) % TUNE.length] + (BASS[bar] % 2);
-        if (degree >= 0)
-          note(
-            pitch(degree, level === 0 ? 0 : 1),
-            at,
-            beat * (level === 0 ? 3.5 : 1.8),
-            level === 0 ? 0.06 : 0.07,
-            level === 0 ? 'sine' : 'square',
-          );
-      }
-      if (level > 0) {
-        if (inBar % 8 === 0) {
-          note(110, at, 0.14, 0.3, 'sine');
-          drum(at, 140, 0.12, 0.25, 'lowpass');
-        }
-        if (inBar % 8 === 4) drum(at, 1800, 0.1, 0.12, 'bandpass');
-        if (level === 2 || inBar % 4 === 2) drum(at, 7000, 0.03, 0.05, 'highpass');
-      }
-      nextStep += beat;
+    if (level < 0) return;
+    if (next < now || !tick) next = now + .029;
+    const goal = sixteenth(level);
+    while (next < now + .185) {
+      // Ease into tempo changes without resetting beat or phrase. Each
+      // long / short pair still adds up to two straight sixteenths.
+      tick = tick ? tick + (goal - tick) * .21 : goal;
+      scoreStep(step, level, now < litUntil, tick, scoreVoice);
+      next += tick * (step % 2 ? .93 : 1.07);
       step++;
     }
   };
 
   audio.setMuted = (muted) => {
+    if (audio.muted === muted) return;
     audio.muted = muted;
-    musicLevel = -2; // the next music() call applies the new volume
+    if (!context) return;
+    const now = context.currentTime;
+    master.gain.setTargetAtTime(muted ? 0 : audio.volume, now, .004);
+    if (muted) {
+      for (let i = 0; i < voices.length; i++) hush(i, now);
+      last.clear();
+      chargeStage = 0;
+      next = endUntil = litUntil = 0;
+    }
+    level = -1;
   };
   return audio;
 }

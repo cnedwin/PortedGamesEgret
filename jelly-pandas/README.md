@@ -1,12 +1,47 @@
 # Jelly Pandas · 果冻熊猫
 
+![青竹跃过竹湾灯会的水面 · Bamboo leaps across the bay at the lantern festival](assets/lantern-bay.webp)
+
 ## 简介 · Introduction
 
-果冻熊猫是基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild)独立开发的 3D 动作生存游戏 Demo。半透明的果冻熊猫要在玩具岛上抵挡越来越多的糖果大军十五分钟：玩具自动开火，软弹的身体本身也是武器，每次升级选一张强化卡，第 5、10、15 分钟各有一个 Boss。 [在线试玩](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
+《果冻熊猫》是用[白鹭 Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild)开发的原创 3D 动作生存游戏。竹湾灯会开场了，玩具会自动迎击糖果大军。你负责带熊猫穿过灯阵，翻滚突围，或从空中砸开一条路。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
 
-Jelly Pandas is an independently developed 3D action survival demo built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild). See-through jelly pandas hold a toy island for fifteen minutes against a growing candy horde: toys fire on their own, the wobbly body is a weapon too, every level brings an upgrade card, and a boss arrives at 5, 10 and 15 minutes. [Play online](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
+Jelly Pandas is an original 3D action survival game built with [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild). The lantern festival is underway in Bamboo Bay. Your toys fire automatically while you steer a panda through the lights, roll past the candy horde or jump and slam a path through it. [Play online](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
 
 ## 玩法 · How to play
+
+按住封面上的熊猫就能试手感。它会变成一团扁扁的果冻，松手后身子先弹起，耳朵和头饰再轻轻晃一下。低画质也保留弹性。系统开启减少动态效果时，点击封面可查看静态模型。
+
+Hold the panda on the cover to squash it. Release to watch its ears catch up with the bounce. The spring motion works on Low too. Reduced motion shows a still preview.
+
+在标题页挑一只熊猫，再选单人或带 1 至 3 位电脑伙伴。切换角色或队伍人数后，插画会换成岛上的 3D 实景预览。头像下方显示初始玩具和打法。选好后直接点模式开局。
+
+Pick a panda and go solo or bring up to three AI companions. Changing the panda or party size switches the illustrated title to a live 3D preview of the island. Check the starter toy and tip below the portraits, then choose a mode to start.
+
+| 模式 · Mode | 过关条件 · How to win | 首领 · Bosses |
+|---|---|---|
+| **追灯赛 · Lantern Run** | 撑满 180 秒，倒计时归零即过关。 · Survive until the three-minute countdown reaches zero. | 第 132 秒（剩 48 秒）出现布丁男爵。击败它可加分，仍要撑到终点。 · The Pudding Baron arrives with 48 seconds left. Beating it is optional and earns bonus points. The clock keeps running. |
+| **经典生存 · Survival** | 守住小岛，击败最终首领蛋糕大帝。 · Hold the island and defeat the Cake Emperor. | 第 5、10、15 分钟依次迎战布丁男爵、甜甜圈碾压者和蛋糕大帝。 · Face the Pudding Baron, Donut Roller and Cake Emperor at minutes 5, 10 and 15. |
+
+### 第一串灯怎么追 · Your first lantern trail
+
+1. **往前跑。** 认准带金色星星、下方有光圈的红灯笼。只有你操控的熊猫能收灯。翻滚和肚皮撞能扩大拾取范围，空中下砸还可以一次震亮好几盏。
+
+   **Run forward.** Look for red lanterns with gold stars and a glowing ring underneath. Only your own panda collects them. Rolling or belly-bumping widens your reach. A slam can light several lanterns on landing.
+
+2. **每串撞亮五盏。** 尽量在两秒内接上下一盏，完美五连可额外得分。断连会保留已点亮的灯数。错过的灯稍后会在前方重新排好，靠近海边时灯路会折向岛内。
+
+   **Light five per trail.** Aim for less than two seconds between pickups for a perfect-chain bonus. If the streak breaks, you keep your progress toward five. Missed lanterns regroup ahead of you after a short delay. Near the shore the trail turns inland.
+
+3. **趁狂欢清场。** 第五盏灯会回复生命、补满翻滚体力，并开启 **8 秒灯火狂欢**。熊猫向四周发出冲击波，全队吸取经验糖粒的范围扩大，玩具冷却加快。
+
+   **Use the burst.** The fifth lantern restores some health, refills your roll stamina and triggers an **eight-second burst**. Shockwaves spread from your panda. The whole party attracts XP from farther away and toys recharge faster.
+
+点灯、击败糖果和坚持到终场都能得分。追灯赛面板显示灯数、分数和狂欢倒计时，首领战时会让位给首领血条。结算页列出狂欢次数、得分和同队人数最佳成绩。纪录按队伍人数保存在当前浏览器本地。
+
+Earn points for lighting lanterns, defeating candy and surviving to the bell. The Lantern Run panel shows your lights, score and burst timer. It gives way to the boss health bar during the fight. Results show your burst count, score and best score for that party size. Records are stored locally in the current browser.
+
+### 操作 · Controls
 
 | | 键盘和鼠标 · Keyboard and mouse | 手柄 · Gamepad | 触屏 · Touch |
 |---|---|---|---|
@@ -18,41 +53,50 @@ Jelly Pandas is an independently developed 3D action survival demo built with [E
 | 选卡，重抽 · Pick a card, reroll | 1 2 3，R | 方向键 ← ↑ → · direction pad，Y | 点卡片或重抽 · tap the card or Reroll |
 | 菜单 · Menu | Esc / P | Start | 原生暂停键 · native Pause |
 
-- 八只熊猫拥有各自的立绘、脸部表情、肚皮花纹和初始玩具。选角会显示玩具打法。可单人游玩，也可带一到三位由游戏操控的伙伴，站到倒下的熊猫身边可以救起它。[角色设计稿](CHARACTER-DESIGN.md)
+### 伙伴与升级 · Companions and upgrades
+
+- 八只熊猫各有配饰、腹纹和初始玩具。青竹头顶双叶芽，蜜桃戴桃花，海盐戴锦鲤。跟在身后也能看见背纹和随动作飘起的围巾。站到倒下的队友身旁可以救起它。[角色与玩具](CHARACTER-DESIGN.md)
 - 「果冻三连」奖励尝试三种主动动作。空中下砸、地面肚皮撞和翻滚各命中一次，就能拿到一次共享经验。
 - 首轮升级可在强化初始玩具、搭配进化护符和换一种新玩具之间选择。精英和首领掉落的宝箱会给已有装备升级，升满之后仍有经验。
-- 十二种玩具，各有八级和一次进化（升到满级并拥有对应护符）；十二种护符，各有五级。
-- 七种糖果敌人、戴皇冠的精英、定时出现的狂潮和三个 Boss。
-- 敌人都是物理刚体：会挤成一堆、被打飞、互相撞伤、摔伤、掉进海里；沙滩球和木桶可以推进敌群。
+- 12 种玩具各有 8 级，满级并拥有对应护符后可进化一次。12 种护符各有 5 级。
+- 七种糖果敌人中有会冲刺的玉米糖和会爆炸的薄荷糖。留意地面箭头和范围圈，避开攻击再反击。
+- 糖果会挤成一堆，互相撞伤或从高处摔伤。试试推着沙滩球和木桶，把敌人撞进海里。
 
-- Eight pandas with their own portraits, expressions, belly stamps and starter toys. The picker shows how each toy plays. Go solo or bring one to three AI friends, and stand beside fallen pandas to revive them. [Character designs](CHARACTER-DESIGN.md)
+- Each of the eight pandas has a signature ornament, belly stamp and starter toy. Look for Bamboo’s two leaves, Peach’s blossom or Ocean’s koi. From behind, follow the matching back stamp and fluttering scarf. Stand beside a fallen teammate to revive them. [Characters and toys](CHARACTER-DESIGN.md)
 - The Jelly Hat Trick awards shared XP once per run for landing an air slam, a belly bump and a roll.
 - Your first upgrade offers a starter upgrade, its evolution charm or a new toy. Elite and boss chests upgrade gear you already own or grant XP when the build is maxed.
 - Twelve toys with eight levels and an evolution each (reach the top level and own the matching charm), and twelve charms with five levels.
-- Seven kinds of candy, crowned elites, timed surges and three bosses.
-- Every enemy is a physics body: they pile up, get thrown, hurt each other when they collide, take fall damage and drown in the sea; beach balls and barrels can be shoved into the crowd.
+- The seven candy types include charging Candy Corn and exploding Peppermint. Watch the arrows and circles on the ground to dodge their attacks.
+- Crowds pile up, collide and take fall damage. Shove a beach ball or barrel into the crowd to knock candy into the sea.
 
-游戏支持键鼠、手柄和手机触屏。音乐和音效都由 Web Audio 实时生成。标题界面可以切换画质（高、中、低），帧率不足时请调低。
+### 画面与音乐 · Picture and sound
 
-The game supports keyboard and mouse, gamepad, and mobile touch controls. Music and sound effects are generated with Web Audio. The title screen has a quality setting (high, medium, low); lower it if the frame rate drops.
+竹湾的月桥、亭台和桃林围着场地，花瓣随风飘落，灯船跟着海浪起伏。在「设置」里可切换中英文、声音和画质。高画质开启水面倒影和环境遮蔽。中画质保留果冻折射。低画质关闭折射、阴影和后处理，保留果冻形变和边缘高光。
+
+A moon bridge, pavilions and peach groves frame the court. Petals drift by as lantern barges ride the waves. Open Settings to change language, sound or picture quality. High adds water reflections and ambient occlusion. Medium keeps refraction. Low drops refraction, shadows and post-processing while preserving the jelly motion and rim highlights.
+
+原创配乐《竹湾灯会》由竹笛和琵琶轮流领奏。标题页节奏舒缓，狂潮、灯火狂欢或低血量时节奏加快，首领登场有专门的锣鼓和追逐旋律。每盏灯的提示音逐级升高，完美五连会多响两声笛音。首次交互后，浏览器通过 Web Audio 合成并缓存各乐器音色，无需下载音频文件。
+
+Dizi and pipa trade the melody in the original score, *Lanterns on the Bay*. A quiet menu arrangement gives way to a faster pulse during surges, lantern bursts and low health. Gongs and drums introduce a separate boss theme. Each pickup sounds a higher note, with a two-note flute flourish for a perfect chain. After your first interaction, Web Audio synthesizes and caches the instruments locally without separate audio downloads.
 
 ## 运行与开发 · Run and develop
 
-游戏是纯静态页面，无需构建。在本目录启动任意静态文件服务器，然后打开显示的地址：
+游戏是纯静态页面，无需构建。在本目录启动静态文件服务器，然后打开显示的地址。
 
-The game is a static page with no build step. Start any static file server in this folder and open the address it prints:
+The game is a static page with no build step. Start a static file server in this folder and open the address it prints.
 
 ```sh
 npx serve .
 ```
 
-地址参数 · Address options：
+### 地址参数 · Address options
 
 | 参数 · Option | 作用 · Effect |
 |---|---|
 | `?lang=zh` / `?lang=en` | 界面语言 · interface language |
 | `?backend=webgpu` | 使用 WebGPU 绘制 · draw with WebGPU |
-| `?jelly=0` | 用普通光泽材质代替透明身体 · plain glossy pandas instead of see-through ones |
+| `?jelly=0` | 关闭果冻折射，保留弹性形变与高光 · disable refraction while keeping jelly motion and highlights |
+| `?reduceMotion=1` | 固定选角预览并关闭镜头震动，也可使用系统的减少动态效果设置 · hold the preview still and disable camera shake, also available via the system reduced-motion preference |
 | `?post=0` / `?ssao=0` / `?shadows=0` / `?reflect=0` | 关闭后处理、环境遮蔽、阴影、水面倒影 · turn off post-processing, ambient occlusion, shadows, water reflection |
 | `?ratio=1` | 限制像素比以提高帧率 · cap the pixel ratio for a higher frame rate |
 | `?seed=123` | 固定随机种子 · fix the random seed |
@@ -61,34 +105,55 @@ npx serve .
 
 ### 测试 · Tests
 
-使用 Node.js 22 或更新版本，在本目录运行：
-
-Use Node.js 22 or later and run from this folder:
+在本目录使用 Node.js 22 或更新版本运行全部单元测试。 · Run all unit tests from this folder with Node.js 22 or later.
 
 ```sh
-node --test
+node --test test/*.test.mjs
 ```
 
-不开页面打完一整局（参数为队伍人数、种子、分钟数，均可省略），每分钟输出一行，适合检查规则和数值改动：
+仅复测灯会相关改动时，下面的命令覆盖追灯赛规则、180 秒单人回放、场景资源、角色换肤、配乐和本地纪录。回放通过正常移动、翻滚、下砸和选卡推进。
 
-Play a whole run without a page (party size, seed and minutes are optional). It prints one line per minute and suits checking changes to rules and numbers:
+The focused tests cover lantern rules, scenery, character rigs, music and local records. The solo replay runs for 180 seconds using movement, rolls, slams and upgrade choices.
+
+```sh
+node --test test/lantern-run.test.mjs test/festival.test.mjs test/panda-cast.test.mjs test/audio.test.mjs test/save.test.mjs
+```
+
+经典生存可以无界面模拟，每分钟输出一行。三个可选参数依次为队伍人数、种子和模拟分钟数。
+
+Simulate Survival without a browser. The optional arguments are party size, seed and maximum minutes. The script prints one line per minute.
 
 ```sh
 node tools/headless.mjs 4 7 17
 ```
 
-原生界面验收、多屏检查与性能对照（需要仓库根目录的 Playwright 依赖）。 · Native UI acceptance, multi-screen verification and performance sampling (requires the repository Playwright dependency):
+浏览器测试需要仓库根目录的 Playwright 依赖。追灯赛专项使用 macOS 上的 Microsoft Edge，并核对 WebGL2 画布使用 Metal。脚本通过界面开局，按键追完首串灯，再加速推进规则，检查升级、结算、重开、切换经典生存和刷新后的本地纪录。
 
-~~~sh
-node --test test/*.test.mjs
+Browser tests require Playwright at the repository root. The Lantern Run test uses Microsoft Edge on macOS and checks that WebGL2 runs on Metal. It opens the game through the menu, collects the first five lights with keyboard input, then advances the simulation between checks for upgrades, results, replay, switching to Survival and record persistence across reloads.
+
+```sh
+node test/lantern-browser.mjs
+```
+
+声音专项使用 Chromium，检查交互解锁、密集音效、静音和恢复，并离线渲染配乐与提示音。给脚本追加一个输出目录即可保存 WAV 和 JSON。
+
+The Chromium audio test checks gesture unlock, dense effects, mute and resume, then renders the music and cues offline. Pass an output directory as an optional argument to save WAV files and a JSON report.
+
+```sh
+node test/audio-browser.mjs
+```
+
+原生界面验收、多屏检查与性能采样 · Native UI acceptance, multi-screen checks and performance sampling
+
+```sh
 node test/accept.mjs
 node test/visual-accept.mjs
 node vendor/egret.mjs verify
-node vendor/egret.mjs verify --screens --play test/screen-route.mjs --out <output>
+node vendor/egret.mjs verify --screens --play test/screen-route.mjs --out "${TMPDIR:-/tmp}/jelly-screens"
 node test/performance.mjs
-~~~
+```
 
-[UI-MIGRATION.md](UI-MIGRATION.md) 记录界面迁移对应表和复跑参数；[QUALITY.md](QUALITY.md) 记录实测结果及限制。 · The migration map and rerun parameters are in UI-MIGRATION; measured results and limitations are in QUALITY.
+[UI-MIGRATION.md](UI-MIGRATION.md) 记录界面迁移与复跑参数。[QUALITY.md](QUALITY.md) 记录各版本的实测条件和限制。 · See the migration guide for rerun options and the quality log for test environments and limitations by version.
 
 ## 引擎用法 · How it uses the engine
 
@@ -103,7 +168,8 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 | `createMeshShape3D` 静态三角网格 · static triangle mesh | 岛屿碰撞 · Island collision | `src/sim.mjs` |
 | 球体与凸包刚体 · sphere and convex-hull rigid bodies | 沙滩球和木桶 · Beach balls and barrels | `src/sim.mjs` |
 | `createGlassMaterial3D` + 程序生成的花纹纹理 · generated pattern textures | 果冻身体、独立清漆高光、缓存花纹 · Jelly bodies, clearcoat highlights and cached belly stamps | `src/panda.mjs` |
-| `createJelly3D` | 蓄力、跳跃、翻滚、受击与回弹 · Charged jump, roll, impact and rebound | `src/panda.mjs` |
+| `createJelly3D` 与 GLSL / WGSL 片元着色器 · fragment shaders | 蓄力、回弹、围巾跟随和视角高光 · Squash, rebound, trailing scarves and view-dependent highlights | `src/panda.mjs`, `src/panda-gel.mjs` |
+| `InstancedMesh3D` | 分别批量绘制追灯赛灯笼与贴地光圈 · Two instance batches for the lanterns and terrain-aligned rings | `src/view.mjs`, `src/festival.mjs` |
 | `createTrail3D` | 拖尾 · Trails | `src/view.mjs` |
 | `createCustomShader3D` 顶点钩子 · vertex hook | 植被随风摆动、被角色拨开 · Plants swaying in the wind and parting around characters | `src/wind.mjs` |
 | `InstancedMesh3D` 逐实例颜色 · per-instance colour | 敌群、弹丸、糖粒、树木和真实范围/方向预警 · Horde, shots, sprinkles, trees and rule-linked hazard telegraphs | `src/view.mjs` |
@@ -122,11 +188,13 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 | Engine 时钟 · Engine clock，`createWorld3DView`，`startWorld3DLoop` | 帧循环与可选时序观测 · Frame loop and opt-in timing observers | `src/main.mjs` |
 | 级联阴影、天空环境光、环境遮蔽、泛光、FXAA · cascaded shadows, sky lighting, ambient occlusion, bloom, FXAA | 画面 · Look | `src/view.mjs` |
 
-模型、3D 纹理和音效由代码生成，选角与队伍头像共用一张角色概念图。
+模型、3D 纹理和音效由代码生成。标题插画和角色头像各用一张 WebP，选角与队伍栏共用头像图集。
 
-3D models, 3D textures and sounds are generated in code. The picker and party portraits share one concept art atlas.
+3D models, textures and sounds are generated in code. The two WebP assets are the title illustration and a portrait atlas shared by the picker and party display.
 
-## 已验证 · Verified
+## 历史验证记录 · Earlier verification results
+
+以下数据对应标注的历史版本。竹湾灯会版的验证请使用上方测试命令。 · The figures below apply to the dated builds. Use the commands above to check the festival edition.
 
 - 2026-11-28：同步引擎 [#545](https://github.com/cnedwin/Egret_rebuild/pull/545) 正式主干 `8424ff2a`。49/49 Node、168/168 浏览器验收、7/7 引擎 verify；旧标题/结算基线仍通过（0.55% / 0.40% 差异），无需更新。原生标记、多指控件、文字和字形替换均保留旧规则/存档。九规格 108 检查点预验收全通过；真实 RTX 5090 PC 与 Fold7 对照数据及最终手机连接限制见 [QUALITY.md](QUALITY.md)。 · The merged engine runtime passed all game unit, functional-browser and basic verify checks. The reviewed existing screenshot baselines still pass. Nine-device-profile prequalification and physical hardware A/B evidence are recorded separately.
 - 2026-11-27 独立画质版：44/44 Node、163/163 浏览器及 40/40 视觉专项；同场景 RTX 5090 中/高画质 p95 6.1 ms；Fold7 新版流程 48/48 与标题修正 20/20、密集采样 p95 28.0 ms、RAF p95 16.7 ms；硬件 WebGPU 启动、移动、暂停 smoke 通过，未跑整局。见 [QUALITY.md](QUALITY.md)。 · Separate visual pass: 44 Node, 163 browser and 40 visual assertions, hardware RTX p95 6.1 ms, 48+20 Fold7 physical assertions, dense p95 28.0 ms and RAF p95 16.7 ms; hardware WebGPU startup/movement/pause smoke only.
@@ -139,7 +207,7 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 - 提交 `ddd18ce` 记录的测量：高画质、约 190 个敌人的忙碌时刻，每帧三角形从 480 万降到 100 万以下，绘制次数从约 500 降到约 340；四只熊猫无页面整局的规则每步从 1.59 ms 降到 1.28 ms。测量的设备和浏览器没有记录。 · Recorded in `ddd18ce`: triangles a frame from 4.8 million to under 1 million and draw calls from about 500 to 340 in a busy moment; a rules step from 1.59 to 1.28 ms. The device used was not recorded.
 - 2026-11-20 `node tools/quality.mjs jelly-pandas` 在无头 Chromium + SwiftShader 下测了 16 个自动项，结果见 [QUALITY.md](QUALITY.md)；软件渲染下帧时间一项不代表真机。 · The 16 automatic quality items in headless Chromium; its frame time says nothing of real devices.
 
-## 已知问题 · Known issues
+## 已知限制与历史问题 · Limitations and earlier issues
 
 - 海面倒影里不画阴影和小物件（植物、敌群、弹丸、拾取物、粒子），这是为了省绘制而有意去掉的。 · The sea's mirror leaves out shadows and small things on purpose, to save drawing.
 - 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-11-28，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 320.8 ms over 27 frames）；L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4）（10.4 s to the first playable screen, 3.2 MB）。
@@ -153,7 +221,7 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 - 第一次出现的特效、倒影里熊猫的脸、宝石和弹丸各自要新编译管线，开局卡顿：在标题画面里先画一遍，并让弹丸、宝石沿用敌群的顶点布局（`f3cbec0`、`d016836`、`e5ca02e`、`13783f8`，ENGINE-NOTES 第 1、2 条）。 · First-use effects, the face in the mirror, gems and shots each compiled a pipeline; they are drawn on the title, and shots and gems share the horde's vertex layout (items 1 and 2).
 - 触屏拖动会被别的控件抢走（`e5da770`）；触屏上第二根手指可以暂停（`46a3909`）；启动时设置页面语言（`4a6e4e9`）；升级卡片在触屏上更易读（`94bb21a`）。 · Touch drags stay with the control they began on; a second finger pauses; the page language is set at launch; upgrade cards read better on touch.
 
-## 未完成 · Unfinished
+## 旧版待验证项 · Open checks from earlier builds
 
 - 软件 Chromium 的叠加层帧尾长延迟，见 ENGINE-NOTES 第 8 条；RTX 5090/D3D11 硬件对照 p95 6.0 ms，未复现软件长尾，其他 GPU 与 WebGPU 整局/性能尚待验收。 · Software-overlay tail latency remains open; RTX 5090/D3D11 passed the hardware p95 sample at 6.0 ms; other GPUs and WebGPU whole-run/performance remain unqualified.
 - 真机触控整局、物理手柄、实际读屏软件、Safari、Firefox、微信内置浏览器及其他硬件 GPU、WebGPU 整局与性能验收。 · Whole-run physical touch, physical controller, assistive technology, Safari, Firefox, WeChat browser and other GPU and WebGPU whole-run/performance qualification.
@@ -164,13 +232,17 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 |---|---|
 | `index.html`, `style.css` | 全屏画布与启动失败纯文本；浮字也由引擎绘制 · Full-screen canvas and bootstrap error; the engine also renders floating markers |
 | `src/main.mjs` | 启动与每帧流程 · start-up and the frame |
-| `src/sim.mjs`, `src/toys.mjs` | 游戏规则，不依赖页面 · the rules, no page needed |
+| `src/sim.mjs`, `src/toys.mjs` | 两种模式共用的战斗、物理与升级规则 · Shared combat, physics and upgrades |
+| `src/lantern-run.mjs` | 灯路生成、连灯、狂欢、计时与得分 · Trails, chains, bursts, clock and scoring |
 | `src/data.mjs` | 熊猫、玩具、护符、敌人、Boss 和双语文字 · pandas, toys, charms, enemies, bosses and text in both languages |
 | `src/island.mjs` | 绘制与碰撞共用的岛屿高度网格 · the island height grid shared by drawing and collision |
-| `src/view.mjs`, `src/panda.mjs`, `src/wind.mjs` | 3D 画面与植被的风 · everything drawn in 3D, and the wind in the plants |
+| `src/view.mjs`, `src/festival.mjs`, `src/garden.mjs`, `src/wind.mjs` | 竹湾场景、灯笼、植被、敌群和特效 · Bamboo Bay scenery, lanterns, plants, enemies and effects |
+| `src/panda.mjs`, `src/panda-charms.mjs`, `src/panda-gel.mjs` | 角色动作、配饰和果冻材质 · Character animation, ornaments and jelly shading |
 | `src/hud.mjs`, `src/ui/` | 原生叠加层、菜单、HUD、标记及触屏 · Native overlay, menus, HUD, markers and touch |
-| `src/input.mjs`, `src/audio.mjs`, `src/save.mjs` | 输入、音效及旧设置存档 · Input, sound and compatible settings |
-| `assets/panda-roster.webp` | 角色设定和头像图集 · character concepts and portrait atlas |
+| `src/input.mjs`, `src/save.mjs` | 输入、兼容旧版的设置及分队伍人数的本地纪录 · Input, compatible settings and local records by party size |
+| `src/audio.mjs`, `src/score.mjs`, `src/timbres.mjs` | 音效调度、配乐谱面和乐器合成 · Sound cues, musical score and instrument synthesis |
+| `assets/lantern-bay.webp` | 竹湾灯会标题插画 · Festival title illustration |
+| `assets/panda-roster.webp` | 选角和队伍头像图集 · picker and party portrait atlas |
 | `tools/`, `test/` | 无页面运行与规则测试 · headless run and rule tests |
 | `vendor/` | 引擎运行时副本 · the engine runtime copy |
 

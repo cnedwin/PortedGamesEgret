@@ -19,3 +19,21 @@ export function saveSettings(storage,settings) {
   try{storage?.setItem(STORAGE_KEY,JSON.stringify(validateSettings(settings)));return !!storage;}
   catch{return false;}
 }
+
+// Local records have a separate namespace. Adding a bot changes the difficulty.
+const recordKey = size => STORAGE_KEY+'-lantern-v1-'+size;
+export function bestScore(storage, size) {
+  try {
+    const value = Number(storage?.getItem(recordKey(size)));
+    return Number.isSafeInteger(value) && value > 0 ? value : 0;
+  } catch {return 0;}
+}
+export function submitScore(storage, size, score) {
+  const best = bestScore(storage,size);
+  if(!Number.isSafeInteger(score) || score <= best)return {best,record:false};
+  try {
+    storage?.setItem(recordKey(size),String(score));
+    if(storage)return {best:score,record:true};
+  } catch { /* Keep the round playable in private mode. */ }
+  return {best,record:false};
+}
