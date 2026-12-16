@@ -104,12 +104,12 @@ export function vault(root,chapter) {
   });
   const sky=new Mesh3D(createSphereGeometry3D({radius:267,widthSegments:32,heightSegments:18}),material);
   sky.name='Cloud sea';
-  sky.receiveShadow=false;
+  sky.castShadow=sky.receiveShadow=false;
   sky.renderOrder=50;
   root.addChild(sky);
   const peaks=new Mesh3D(ridgelines(chapter,weather[chapter]),createUnlitMaterial3D({vertexColors:true,side:'double',fog:false}));
   peaks.name='Receding ridgelines';
-  peaks.receiveShadow=false;
+  peaks.castShadow=peaks.receiveShadow=false;
   peaks.renderOrder=40;
   root.addChild(peaks);
   return (x,y,z,time,cover)=>{

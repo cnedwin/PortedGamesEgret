@@ -16,6 +16,23 @@ import { kite, flock, lanterns, cascade, wind } from './world/drift.mjs';
 const span=192;
 const wrapped=(z,player)=>z+Math.floor((player+31-z)/span)*span;
 
+// An island's bounding sphere can be much wider than the sun's whole tile.
+// Project its local box onto each axis of the orthographic light before
+// batching. Keep clearance for flapping wings, pennants and filtered edges.
+function insideSun(mesh,light,axis,limit) {
+  const a=light[axis],b=light[axis+1],c=light[axis+2];
+  const w=mesh.matrixWorld, box=mesh.geometry.boundingBox;
+  let lo=a*(w[12]-light[12])+b*(w[13]-light[13])+c*(w[14]-light[14]);
+  let hi=lo;
+  for(let i=0;i<3;i++) {
+    const j=i*4, k=a*w[j]+b*w[j+1]+c*w[j+2];
+    const x=k*box[i],y=k*box[i+3];
+    lo+=Math.min(x,y);
+    hi+=Math.max(x,y);
+  }
+  return lo<=limit && hi>=-limit;
+}
+
 export function createWorld(scene,renderer,{chapter=0,reduced=false,touchAA=false}={}) {
   const root=new Object3D(), ch=chapter, night=ch===1, sky=weather[ch];
   root.name='Skybound Press · '+['开版','灯河','铜漏'][ch];
@@ -53,11 +70,12 @@ export function createWorld(scene,renderer,{chapter=0,reduced=false,touchAA=fals
   const models=[island(ch,0),island(ch,1),island(ch,2),island(ch,3,false)];
   const distant=[island(ch,0,false),island(ch,1,false),island(ch,2,false)];
   const wheel=night?null:dial(ch),fall=cascade(ch);
-  const blocks=[],actors=[];
+  const blocks=[],actors=[],casters=[];
   const add=(parent,geometry,material,name)=>{
     const mesh=new Mesh3D(geometry,material);
     mesh.name=name;
     mesh.receiveShadow=false;
+    casters.push(mesh);
     parent.addChild(mesh);
     return mesh;
   };
@@ -215,6 +233,15 @@ export function createWorld(scene,renderer,{chapter=0,reduced=false,touchAA=fals
       const rise=lamp || flock ? 0 : clamp((26+at-z)/17);
       bird.setPosition(actor.x+dx,actor.y+Math.sin(a)*(lamp?2.4:.54)+rise*rise*8,at);
       bird.setRotation(.16*Math.cos(a),flock?.18*Math.cos(a):.24*Math.sin(a),lamp?.14*Math.sin(a):.22*Math.sin(a*1.12)-.16);
+    }
+    // Only trim shadow submissions. Leave colour visibility, receivers,
+    // and the original shadow resolution untouched, including on rewinds.
+    root.updateWorldMatrices();
+    const limit=key.shadow.extent+1.5;
+    for(const mesh of casters) {
+      if(!mesh.visible || !mesh.parent.visible) continue;
+      mesh.castShadow=insideSun(mesh,key.matrixWorld,0,limit) &&
+        insideSun(mesh,key.matrixWorld,4,limit);
     }
   }
   update(0);

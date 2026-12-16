@@ -82,7 +82,7 @@ export function mistBanks(root,ch) {
     }
     const layer=new Mesh3D(createGeometry3D({positions,indices,uvs,colors}),material);
     layer.name='Drifting cloud bank';
-    layer.receiveShadow=false;
+    layer.castShadow=layer.receiveShadow=false;
     layer.renderOrder=3;
     root.addChild(layer);
     layers.push(layer);
