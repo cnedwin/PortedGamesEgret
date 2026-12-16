@@ -22,3 +22,26 @@ test('Cloud backdrops never enter the sun pass, distant gates recover their shad
     } finally {world.dispose();}
   }
 });
+
+test('Dense-touch depth fill shares the opaque set, motion and lifetime without producing shadows',()=>{
+  for(const touchAA of [false,true]) {
+    const world=createWorld(new Scene3D(),null,{touchAA});
+    const board=world.root.getObjectByName('Drying room');
+    const mask=board.getObjectByName('Opaque depth');
+    try {
+      assert.equal(!!mask,touchAA);
+      if(!touchAA)continue;
+      assert.equal(mask.geometry,board.geometry);
+      assert.equal(mask.parent,board);
+      assert.ok(mask.renderOrder<board.renderOrder);
+      assert.equal(mask.castShadow,false);
+      assert.equal(mask.receiveShadow,false);
+      assert.equal(mask.material.shader.glslVertex,board.material.shader.glslVertex);
+      world.update(.04,{time:3.25});
+      assert.equal(mask.material.shader.uniforms[3],3.25);
+      assert.equal(world.root.getObjectByName('Drifting cloud bank').children.length,0);
+      assert.equal(world.root.getObjectByName('Runoff').children.length,0);
+    } finally {world.dispose();}
+    if(mask)assert.ok(mask.material.isDisposed&&mask.geometry.isDisposed);
+  }
+});

@@ -217,7 +217,7 @@ async function boot(){
   fox.root.setPosition(x,y,z).setRotation(0,yaw,0);
   fox.update(step,{...s,mode,time,reduced:opt.reducedMotion});
   ghost(x,y,z,step);
-  world.update(step,{time,x,y,z,mode,cover:t,course:s.course});
+  world.update(step,{time,x,y,z,mode,cover:t,course:s.course,replay:shade?.root.visible?shade.root.position:null});
   const view={...s,x,y,z,mode,time};
   press.update(step,view);
   trail.update(view,!title&&!result,opt.reducedMotion||opt.comfort);
