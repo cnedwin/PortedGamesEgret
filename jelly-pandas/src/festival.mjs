@@ -2,7 +2,7 @@
 // All geometry is local to this view and lives in the scene's normal disposal tree.
 import {
   InstancedMesh3D, Mesh3D, createGeometry3D, createStandardMaterial3D,
-  createUnlitMaterial3D, quatFromEuler,
+  createUnlitMaterial3D, quatFromEuler, frustumIntersectsBox,
 } from '@egret/engine/world3d';
 import { groundHeight, ISLAND } from './island.mjs';
 
@@ -72,7 +72,7 @@ function lantern(g,x,y,z,r,bright=false) {
     [-1.05,.36,honey],[-.91,.36,honey],[-.85,.69,silk],[-.71,.83,silk],[-.68,.86,band],[-.61,.91,band],[-.58,.93,silk],
     [0,1.06,glow,1.28],[.58,.93,silk],[.61,.91,band],[.68,.86,band],[.71,.83,silk],[.85,.69,silk],[.91,.36,honey],
     [1.09,.35,band],[1.1,0,wood],
-  ].map(([dy,w,c,k])=>[dy*r,w*r,c,k]),12,.095);
+  ].map(([dy,w,c,k])=>[dy*r,w*r,c,k]),8,.065);
 }
 
 function festoon() {
@@ -180,9 +180,93 @@ function bridge(g,x,z,span) {
   },false);
 }
 
+// Floating festival stalls, each with a scalloped awning and two bamboo
+// baskets of glazed hawthorn skewers, clear of the playable shore.
+function market(g,x,z,w,shade) {
+  const y=.45, frame=shade?0xe34746:0x1fa89c;
+  g.lathe(x,0,z,[[-3,w*.87,lapis],[-.39,w,wood],[-.12,w,honey],[.12,w*.96,lacquer],
+    [.28,w,wood],[.46,w,honey],[.5,0,cream]],16);
+  for(const side of [-1,1]){
+    const u=x+side*w*.65;
+    g.lathe(u,y,z,[[0,.32,jade],[.45,.32,honey],[.55,.13,wood],
+      [3.7,.13,lacquer],[4.12,.23,honey]],7);
+    lantern(g,u,3.31,z+w*.42,.42,!shade);
+    g.post(u,3.72,z+w*.42,.56,.05,wood);
+  }
+  g.lathe(x,y,z,[[0,w*.6,wood],[.88,w*.63,frame],[1,w*.66,wood],
+    [1.13,w*.7,honey],[1.13,0,cream]],12);
+  for(let j=0;j<12;j++){
+    const r=t=>w*(1-.95*t);
+    g.strip(3,4,(s,t)=>{
+      const a=(j+s)*TAU/12, h=3.24+t*t*1.45+.12*(1-t)*cos(s*TAU);
+      g.point(x+r(t)*cos(a),y+h,z+r(t)*sin(a),j%2?cream:frame,.78+.25*t);
+    },false);
+    g.strip(4,1,(s,t)=>{
+      const a=(j+s)*TAU/12;
+      g.point(x+w*cos(a),y+3.24+.12*cos(s*TAU)-.41*(1-t),z+w*sin(a),t?(j%2?cream:frame):honey);
+    },false);
+  }
+  g.body(x,5.2,z,.25,.37,.25,honey);
+  for(const sign of [-1,1]){
+    const u=x+sign*w*.31;
+    g.lathe(u,y+1.13,z,[[0,.53,honey],[.39,.53,0xce622d],[.42,.54,cream],[.42,0,honey]],10);
+    for(let i=-1;i<=1;i++){
+      const tip=[u+.47*i,3.33-.24*Math.abs(i),z+.36*i];
+      g.pole([u,1.8,z],tip,.04,honey,4);
+      for(let k=0;k<3;k++)g.body(u+.47*i*(1-.23*k),tip[1]-.33*k,tip[2]-.086*i*k,.2,.21,.2,rose,6,3,0xff9350);
+    }
+  }
+}
+
+// Bronze cloud rims and green-glaze petals are part of the static scenery.
+// Lay them over the baked path: coarse texels out on the grass never soften
+// the silhouette and no second material or collision plane is necessary.
+function inlay(g) {
+  for(let j=0;j<3;j++)for(let i=0;i<9;i++){
+    const a=j*TAU/3-PI/2,d=4.78+i*1.47, dx=cos(a), dz=sin(a);
+    g.strip(20,4,(s,t,k,row)=>{
+      const angle=s*TAU, r=[1,.96,.88,.85,.78][row];
+      const u=.69*r*cos(angle),v=1.013*r*sin(angle);
+      const x=(d+u)*dx-v*dz, z=(d+u)*dz+v*dx;
+      const y=groundHeight(x,z)+.029+.017*sin(t*PI);
+      g.point(x,y,z,[0xba7438,0xffe0a4,0xffe696,0xc39b57,0xfff2ca][row],k%3?.94:1);
+    });
+    g.strip(20,3,(s,t,k,row)=>{
+      const r=[1,.91,.48,.012][row]*(k%2?.51:1);
+      const x=d*dx+.463*cos(TAU*s)*r, z=d*dz+.463*sin(TAU*s)*r;
+      g.point(x,groundHeight(x,z)+.037,z,[honey,0x92d7bc,0x6ccab7,cream][row]);
+    });
+  }
+}
+
+// A round, lacquered sweet tin wrapped in bamboo slats, sized to match
+// the normal 1.25 x 1.24 rolling prop hull. It never triggers a launch.
+export function createSweetTin(){
+  const g=sculpture();
+  g.lathe(0,0,0,[[-.597,0,cream],[-.6,.2,honey],[-.6,.25,0xf29a26],
+    [-.6,.46,cream],[-.623,.49,jade],[-.625,.57,tile],[-.621,.613,honey],
+    [-.55,.618,honey],[-.52,.62,wood],[-.48,.64,tile],[-.385,.64,jade],[-.363,.61,honey],
+    [-.33,.61,0xbc5c28],[0,.628,0xffba53],[.33,.61,0xbc5c28],
+    [.363,.61,honey],[.385,.64,jade],[.48,.64,tile],[.52,.62,wood],[.55,.618,honey],
+    [.621,.613,honey],[.625,.57,tile],[.623,.49,jade],[.6,.46,cream],[.6,.25,0xf29a26],
+    [.6,.2,honey],[.597,0,cream]],16,.018);
+  for(let i=0;i<12;i++) {
+    const t=TAU*i/12;
+    g.post(.621*cos(t),-.35,.621*sin(t),.7,.011,0x993924,4);
+  }
+  for(const sign of [-1,1])g.strip(10,1,(s,t,k)=>{
+    const radius=(1-t)*(k%2?.174:.365),a=sign*s*TAU;
+    g.point(radius*cos(a),sign*(.608+t*.02),radius*sin(a),t?tile:jade);
+  });
+  return g.finish();
+}
+
 function waterfront() {
   const g=sculpture();
+  inlay(g);
   bridge(g,-7,-55,13);
+  for(const [x,z,w,d] of [[-29,-31,3.8,1],[26,-34,3.3,0],[24,35,3.8,1],[-37,21,3.7,0]])
+    market(g,x,z,w,d);
   pavilion(g,-23,1,-55,5.6,2);
   pavilion(g,10,.7,-55,5.2,1);
   bridge(g,6,56,14);
@@ -278,9 +362,9 @@ function karst() {
     const b=3+random()*h*1.04;
     for(let n=0;n<3;n++){
       const size=(n===1?1:.68)*(1+random()*.5);
-      g.body(x+(n-1)*5,b+(n===1?1:0),z+5,5*size,2.2*size,4.7*size,0xc3f4ff,9,6,0xfff6e7);
+      g.body(x+(n-1)*5,b+(n===1?1:0),z+5,5*size,2.2*size,4.7*size,0xffdfce,8,4,0xfff6e7);
     }
-    g.body(x,b-1,z+5,12,.65,5,0xfff8ec,9,4);
+    g.body(x,b-1,z+5,12,.65,5,0xffede3,8,3);
   }
   return g.finish();
 }
@@ -298,12 +382,15 @@ function grass() {
 }
 function blossom() {
   const g=sculpture();
-  g.post(0,0,0,.26,.023,0x509c47,4);
+  g.post(0,0,0,.265,.023,0x509c47,4);
   for(let j=0;j<5;j++){
     const a=j*TAU/5;
-    g.body(.09*cos(a),.26,.09*sin(a),.083,.041,.083,0xffffff,4,2);
+    g.strip(2,1,(s,t)=>{
+      const d=t?.018:.159+.038*sin(PI*s), b=(s-.5)*1.19+a;
+      g.point(d*cos(b),t?.27:.345-.034*sin(PI*s),d*sin(b),t?0xff9a69:0xffffff,t?1:1.24);
+    },false);
   }
-  g.body(0,.29,0,.066,.06,.066,honey,5,2);
+  g.body(0,.31,0,.078,.066,.078,honey,5,2);
   return g.finish();
 }
 
@@ -314,6 +401,50 @@ function petal() {
     g.point(w,.045*t*t-.31*Math.abs(w),.22*(t-.5),t>.46?0xffd5c5:0xfa6a91);
   },false);
   return g.finish();
+}
+
+// The ground cover is absent from both the mirror and the shadow map. Cull
+// it against the actual main camera in small plots, preserving authored order.
+// Keep immutable transform/colour pairs. Only a change of visible plots can
+// dirty a GPU stream, not movement of the camera inside that visible set.
+function fieldPlots(mesh, margin) {
+  const m=mesh.instanceMatrices.slice(), c=mesh.instanceColors.slice();
+  const cells=new Map(), plots=[], membership=[];
+  for(let i=0;i<mesh.capacity;i++){
+    const x=m[i*16+12],y=m[i*16+13],z=m[i*16+14];
+    const key=Math.floor(x/6)+32*Math.floor(z/6);
+    let plot=cells.get(key);
+    if(!plot){
+      plot={bounds:[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity],show:true};
+      cells.set(key,plot);
+      plots.push(plot);
+    }
+    membership.push(plot);
+    const b=plot.bounds;
+    b[0]=Math.min(b[0],x-margin); b[3]=Math.max(b[3],x+margin);
+    b[1]=Math.min(b[1],y-2.4); b[4]=Math.max(b[4],y+.85);
+    b[2]=Math.min(b[2],z-margin); b[5]=Math.max(b[5],z+margin);
+  }
+  // The stock whole-mesh bounds only account for undeformed geometry.
+  mesh.frustumCulled=false;
+  return frustum=>{
+    let dirty=false;
+    for(let i=0;i<plots.length;i++){
+      const plot=plots[i], show=frustumIntersectsBox(frustum,plot.bounds);
+      if(show!==plot.show){plot.show=show;dirty=true;}
+    }
+    if(!dirty)return;
+    let n=0;
+    const matrices=mesh.instanceMatrices, colors=mesh.instanceColors;
+    for(let i=0;i<membership.length;i++){
+      if(!membership[i].show)continue;
+      for(let j=0;j<16;j++)matrices[n*16+j]=m[i*16+j];
+      for(let j=0;j<3;j++)colors[n*3+j]=c[i*3+j];
+      n++;
+    }
+    mesh.count=n;
+    mesh.instanceVersion++;
+  };
 }
 
 export function createFestival(scene,wind,sea,camera) {
@@ -337,7 +468,7 @@ export function createFestival(scene,wind,sea,camera) {
   const lights=draw('Silk lantern strings',festoon(),7);
   const boats=draw('Lantern barges',barge(),7);
   const blades=draw('Bamboo grass',grass(),1030,{detail:true,sway:{height:.4,strength:.095,radius:1.5}});
-  const flowers=draw('Meadow blossoms',blossom(),218,{detail:true,sway:{height:.31,strength:.072,radius:1.5}});
+  const flowers=draw('Meadow blossoms',blossom(),365,{detail:true,sway:{height:.31,strength:.072,radius:1.5}});
   const petals=draw('Falling peach petals',petal(),122,{detail:true});
   const stems=[], anchored=[];
   for(const mesh of [trees,lights])for(let i=0;i<mesh.count;i++){
@@ -345,19 +476,28 @@ export function createFestival(scene,wind,sea,camera) {
     // Leave the two moongates and the main bridge visible from the court.
     const angle=tree ? .32+i*TAU/mesh.count+sin(i*27)*.061-(i===9 ? .4 : 0)
                      : i*TAU/mesh.count-.22;
-    const radius=tree?38.4+random()*1.24:41;
+    const radius=tree?37.6+random()*1.24:41;
     const x=radius*sin(angle), z=-radius*cos(angle), y=tree?Math.max(groundHeight(x,z),ISLAND.sea)-.12:ISLAND.sea;
-    const scale=tree ? .87+random()*.39 : 1;
+    const scale=tree ? 1.08+random()*.42 : 1;
     const a=-angle+(tree?i*1.9:0);
     mesh.setTransformAt(i,[x,y,z],yaw(a),scale);
-    anchored.push({mesh,i,x,y,z,a,scale,lift:1});
+    // A string must be invisible both directly AND in the planar reflection.
+    // Enclose the full 26m festoon and its image beneath the water plane.
+    const w=13*Math.abs(cos(a))+1.2, d=13*Math.abs(sin(a))+1.2;
+    anchored.push({mesh,i,x,y,z,a,scale,lift:1,slot:i,
+      bounds:tree?null:[x-w,y-9,z-d,x+w,y+9,z+d]});
     if(tree)stems.push([x,z]);
   }
-  const palette=[0xffb0ab,0xffe584,0xfff0cc,0xff849f,0xf4bcea].map(tint);
+  const palette=[0xff7f79,0xffdf5e,0xfff4dc,0xf54e86,0xed9eeb].map(tint);
   for(const mesh of [blades,flowers])for(let i=0;i<mesh.count;i++) {
-    const a=TAU*random(),r=Math.sqrt(18+random()*1230);
-    const x=r*cos(a),z=r*sin(a);
-    mesh.setTransformAt(i,[x,groundHeight(x,z)-.015,z],yaw(random()*TAU),.68+random()*.73);
+    const meadow=mesh===flowers&&i%3!==0;
+    const lane=TAU*(i%17)/17;
+    const a=meadow?lane+.22*(random()-.5):TAU*random();
+    const r=meadow?15.4+1.8*sin(3*a)+.8*sin(5*a)+1.8*(random()-.5):Math.sqrt(18+random()*1230);
+    const onPath=r<18&&Math.abs(sin((a+PI/2)*1.5))*r<2.1;
+    const offset=onPath?.19:0;
+    const x=r*cos(a+offset),z=r*sin(a+offset);
+    mesh.setTransformAt(i,[x,groundHeight(x,z)-.015,z],yaw(random()*TAU),(meadow?1.08:.82)+random()*.87);
     if(mesh===flowers)mesh.setColorAt(i,...palette[i%5]);
     else {
       const f=.77+random()*.35;
@@ -370,28 +510,46 @@ export function createFestival(scene,wind,sea,camera) {
     return {x:(close?0:x)+cos(a)*radius,z:(close?0:z)+sin(a)*radius,
       pace:.078+random()*.081,phase:random(),size:.42+random()*.55};
   });
+  // Include the shader's bend, gust and all six possible plant pushes,
+  // even at maximum scale. See wind.mjs (push <= .55 * bend per pusher).
+  const frustum=camera?.frustum;
+  const trimGrass=frustum&&fieldPlots(blades,3.6);
+  const trimFlowers=frustum&&fieldPlots(flowers,4.95);
+  const prior=frustum&&new Float32Array(24);
+  for(const d of drift)d.bounds=[d.x-1,-2,d.z-1.2,d.x+4,10,d.z+1.2];
   let lastTime;
   sea.updateWorldMatrix();
   function update(time,dt,player){
-    if(time===lastTime)return;
+    let moved=false;
+    if(frustum)for(let i=0;i<24;i++)if(prior[i]!==frustum[i]){
+      prior.set(frustum);moved=true;break;
+    }
+    if(time===lastTime&&!moved)return;
+    if(moved){trimGrass(frustum);trimFlowers(frustum);}
     lastTime=time;
     // Only shorten nearby foreground scenery when it lies between camera
     // and player. Never hide a hazard, change the land or touch simulation.
     if(camera&&player){
       const dx=camera.position[0]-player.x, dz=camera.position[2]-player.z;
       const span=Math.max(.01,dx*dx+dz*dz);
+      let shown=0;
       for(const item of anchored) {
-        const {x,y,z,a,scale,mesh,i}=item;
+        const {x,y,z,a,scale,mesh}=item;
+        const priorSlot=item.slot;
+        if(mesh===lights){
+          item.slot=frustum&&!camera.customProjection&&!frustumIntersectsBox(frustum,item.bounds)?-1:shown++;
+        }
         const u=Math.min(1,Math.max(0,((x-player.x)*dx+(z-player.z)*dz)/span));
         const gap=Math.hypot(x-player.x-u*dx,z-player.z-u*dz);
         const target=gap<(mesh===trees?5:13)&&u>.01 ? .001 : 1;
-        if(item.lift===target)continue;
+        if(item.lift===target&&priorSlot===item.slot)continue;
         item.lift+=(target-item.lift)*Math.min(1,dt*16);
         if(Math.abs(item.lift-target)<.01)item.lift=target;
         pos[0]=x;pos[1]=y;pos[2]=z;
         size[0]=size[2]=scale;size[1]=scale*item.lift;
-        mesh.setTransformAt(i,pos,yaw(a),size);
+        if(item.slot>=0)mesh.setTransformAt(item.slot,pos,yaw(a),size);
       }
+      lights.count=shown;
     }
     for(let i=0;i<boats.count;i++){
       const a=i*TAU/boats.count+.05+time*.014;
@@ -401,13 +559,19 @@ export function createFestival(scene,wind,sea,camera) {
       quatFromEuler(turn,.018*sin(time+i),-a,Math.atan(slope));
       boats.setTransformAt(i,pos,turn,1);
     }
+    let fallen=0;
     for(let i=0;i<drift.length;i++){
-      const d=drift[i], t=(time*d.pace+d.phase)%1, a=TAU*t;
+      const d=drift[i];
+      // Test the complete flight envelope before any trigonometry or wave
+      // queries. Animation is absolute-time so returning petals stay in sync.
+      if(frustum&&!frustumIntersectsBox(frustum,d.bounds))continue;
+      const t=(time*d.pace+d.phase)%1, a=TAU*t;
       pos[0]=d.x+3*t+sin(a)*.71;pos[2]=d.z+.84*cos(a+d.z);
       pos[1]=Math.max(ISLAND.sea,groundHeight(pos[0],pos[2]))+6.3*(1-t);
       quatFromEuler(turn,.6*sin(a*3),a*2,a*1.5);
-      petals.setTransformAt(i,pos,turn,d.size*Math.min(1,t*9,(1-t)*8));
+      petals.setTransformAt(fallen++,pos,turn,d.size*Math.min(1,t*9,(1-t)*8));
     }
+    petals.count=fallen;
   }
   update(0,0);
   return {update};
@@ -457,4 +621,198 @@ export function createLanternHalo() {
     star(g,.6*sin(a),y,.6*cos(a),a,.09+(i%3)*.032,honey);
   }
   return g.finish();
+}
+
+// A shallow, enamelled launch drum. The top badge is visible from above and
+// the contrasting waist, gold studs and rim read from the low chase camera.
+function springDrum() {
+  const g=sculpture();
+  g.lathe(0,0,0,[
+    [-.28,.91,wood],[.06,1.01,wood],[.09,1.11,honey],[.15,1.11,honey],
+    [.2,1.05,lacquer],[.28,1.13,0xe41028],[.42,1.13,0xff4738],[.48,1.1,lacquer],
+    [.5,1.15,honey],[.56,1.15,0xffda52],[.6,1.09,honey],[.62,1.06,0x791c39],
+    [.62,1.01,rose],[.62,.94,0xffcc58],[.63,.89,cream],[.638,.68,cream],
+    [.64,.66,0xf98818],[.64,.58,honey],[.64,.56,rose],[.641,0,0xe7221d],
+  ],28);
+  for(let i=0;i<16;i++){
+    const t=i*TAU/16;
+    g.body(1.14*cos(t),.34,1.14*sin(t),.08,.08,.08,0xffd34b,5,3,cream);
+    g.body(.79*cos(t),.64,.79*sin(t),.051,.014,.051,wood,5,2);
+  }
+  g.strip(10,1,(s,t,i)=>{
+    const r=t?0:i%2?.244:.517;
+    g.point(r*cos(TAU*s-PI/2),.655+t*.027,r*sin(TAU*s-PI/2),t?cream:honey,1.33);
+  });
+  return g.finish();
+}
+
+function toffeeStar(){
+  const g=sculpture();
+  for(const sign of [-1,1])g.strip(10,2,(s,t,i)=>{
+    const d=(i%2?.53:1)*(1-t*t);
+    g.point(d*cos(s*TAU),d*sin(s*TAU),t*sign*.375,0xffffff,t===.5?1.31:t===1?2.1:.6);
+  });
+  return g.finish();
+}
+
+// A single vertex-colour strip follows the last half second of *actual*
+// movement, including a curved takeoff and landing. Pausing, entering cards
+// or restarting must never record a new point at a discontinuous position.
+function rainbowSash(scene,camera) {
+  const ink=[0xfa5b7b,0xffac49,0xffed57,0x63f791,0x37dbff,0x9a73f6,0xff8cc9].map(tint);
+  const samples=32, width=ink.length, positions=new Float32Array(samples*width*3);
+  const trail=new Float32Array(samples*7), colors=[], indices=[];
+  for(let i=0;i<samples;i++)for(let j=0;j<width;j++){
+    colors.push(...ink[j]);
+    const k=i*width+j;
+    if(i&&j)indices.push(k-width-1,k-width,k,k-width-1,k,k-1);
+  }
+  const geom=createGeometry3D({positions,colors,indices,normals:new Float32Array(positions.length).fill(.57735)});
+  const attr=geom.getAttribute('position');
+  attr.dynamic=true;
+  const mesh=new Mesh3D(geom,createUnlitMaterial3D({
+    vertexColors:true,color:0xffffff,side:'double',alphaMode:'blend',opacity:.83,depthWrite:false,
+  }));
+  mesh.name='Rainbow rebound silk';
+  mesh.castShadow=mesh.receiveShadow=mesh.frustumCulled=mesh.visible=false;
+  mesh.layers=2;
+  scene.addChild(mesh);
+  let read=0, count=0, previous=-Infinity;
+  function reset(){mesh.visible=false;count=read=0;previous=-Infinity;}
+  function update(p,time) {
+    if(previous===time)return;
+    previous=time;
+    while(count>0&&time-trail[read*7+6]>.48){read=(read+1)%samples;count--;}
+    if(p&&!p.down&&p.rainbow>0){
+      const k=((read+count)%samples)*7, prev=(k+trail.length-7)%trail.length;
+      if(!count||(p.x-trail[prev])**2+(p.z-trail[prev+2])**2+(p.y+.69-trail[prev+1])**2>.003){
+        trail[k]=p.x;trail[k+1]=p.y+.69;trail[k+2]=p.z;
+        // The sash runs across the line of sight and the travel tangent.
+        // Keep the same edge facing the same way when cresting a jump.
+        const eye=camera?.position, dx=p.x-trail[prev],dy=p.y+.69-trail[prev+1],dz=p.z-trail[prev+2];
+        const ex=eye?eye[0]-p.x:0,ey=eye?eye[1]-p.y-.69:1,ez=eye?eye[2]-p.z:1;
+        const u=dy*ez-dz*ey,v=dz*ex-dx*ez,w=dx*ey-dy*ex;
+        const length=count?Math.hypot(u,v,w):0;
+        const align=u*trail[prev+3]+v*trail[prev+4]+w*trail[prev+5];
+        const unit=(align<0?-1:1)/(length||1);
+        trail[k+3]=length>.001?u*unit:1;
+        trail[k+4]=length>.001?v*unit:0;
+        trail[k+5]=length>.001?w*unit:0;
+        trail[k+6]=time;
+        if(count<samples)count++;
+        else read=(read+1)%samples;
+      }
+    }
+    mesh.visible=count>1;
+    if(!mesh.visible)return;
+    for(let i=0;i<count;i++){
+      const k=((read+i)%samples)*7;
+      const t=(time-trail[k+6])/.48, w=1.13*(1-t*t)*Math.min(1,i*.28);
+      for(let j=0;j<width;j++){
+        const at=(i*width+j)*3, s=(j/(width-1)-.5)*w;
+        attr.data[at]=trail[k]+trail[k+3]*s;
+        attr.data[at+1]=trail[k+1]+trail[k+4]*s;
+        attr.data[at+2]=trail[k+2]+trail[k+5]*s;
+      }
+    }
+    // Collapse unused rows to the final row so no stale triangles can show.
+    const edge=count*width*3;
+    for(let i=edge;i<attr.data.length;i+=width*3)attr.data.copyWithin(i,edge-width*3,edge);
+    attr.touch();
+  }
+  return {update,reset};
+}
+
+// Two bounded streams draw the route and celebration, even while overlapping.
+// No simulated object is spawned and the procedural effects consume no RNG.
+export function createParade(scene,instanced,camera) {
+  const fireworks=[0xff2654,0xffbb1f,0xffe85f,0x4ddcfd,0x8bf63e,0xa873fd].map(tint);
+  const turn=[0,0,0,1], pos=[0,0,0],size=[1,1,1];
+  const events=Array.from({length:3},()=>({age:2}));
+  let drum, stars, sash, cursor=0, total=0;
+  function shine(x,y,z,s,a,c) {
+    if(total>=stars.capacity)return;
+    pos[0]=x;pos[1]=y;pos[2]=z;
+    quatFromEuler(turn,.42,a*.49,a);
+    stars.setTransformAt(total,pos,turn,s);
+    stars.setColorAt(total++,c[0],c[1],c[2]);
+  }
+  function reset(){
+    for(const e of events)e.age=2;
+    if(drum)drum.count=0;
+    if(stars)stars.count=0;
+    sash?.reset();
+  }
+  function burst({x,y,z,type,combo=0}){
+    const f=events[cursor++%events.length];
+    f.x=x;f.y=y;f.z=z;f.age=0;f.finale=type==='festival'||type==='won';
+    f.count=f.finale?24:combo>=3?14:8;
+  }
+  function update(run,player,time,dt){
+    const next=run?.drum;
+    if(next){
+      if(!drum) {
+        drum=instanced(springDrum(),createStandardMaterial3D({color:0xffffff,vertexColors:true,roughness:.35,side:'double'}),1);
+        drum.name='Gold star spring drum';
+      }
+      const {x,y,z}=next;
+      pos[0]=x;pos[1]=y;pos[2]=z;
+      size[0]=size[2]=1.13;size[1]=.87+.13*cos(time*9);
+      quatFromEuler(turn,Math.atan((groundHeight(x,z-1)-groundHeight(x,z+1))*.5),0,
+        Math.atan((groundHeight(x+1,z)-groundHeight(x-1,z))*.5));
+      drum.setTransformAt(0,pos,turn,size);
+      drum.count=1;
+    }else if(drum)drum.count=0;
+    if(player?.rainbow>0&&!sash)sash=rainbowSash(scene,camera);
+    sash?.update(player,time);
+    if(!stars){
+      if(!run?.trail.length&&!events.some(e=>e.age<1.2)&&!(player?.rebound>0||player?.rainbow>0))return;
+      stars=instanced(toffeeStar(),createUnlitMaterial3D({color:0xffffff,vertexColors:true,side:'double'}),112);
+      stars.name='Sugar star relay';
+    }
+    total=0;
+    if(player&&!player.down&&run?.trail.length) {
+      // Follow the first lamp rather than snapping to the closest one when
+      // the route doubles back. The travelling pearls lead back into frame.
+      let from=player;
+      for(let i=0;i<run.trail.length;i++){
+        const to=run.trail[i],dx=to.x-from.x,dz=to.z-from.z;
+        const d=Math.hypot(dx,dz),n=Math.min(i?4:10,Math.floor(d*1.6));
+        for(let j=0;j<n;j++) {
+          const u=(j+(time*3%1))/n;
+          if(u*d<(i?.63:.97)||(1-u)*d<.6)continue;
+          const x=from.x+u*dx,z=from.z+u*dz;
+          shine(x,groundHeight(x,z)+.29+.16*sin(u*PI),z,i?.073:.138,time*4+j*.38,fireworks[2]);
+        }
+        from=to;
+      }
+    }
+    if(player&&!player.down&&player.rainbow>0){
+      for(let i=0;i<6;i++){
+        const a=i*TAU/6+time*5, radius=1.11+.18*sin(a*2);
+        shine(player.x+radius*cos(a),player.y+.82+.51*sin(a+time*4),player.z+radius*sin(a),
+          .083+sin(a)*.032,a,fireworks[i]);
+      }
+    }
+    if(player&&!player.down&&player.rebound>0){
+      for(let j=0;j<7;j++){
+        const angle=j*TAU/7+time*6;
+        shine(player.x+cos(angle),player.y+.22,player.z+sin(angle),.106,angle,fireworks[player.combo>=2?j%6:2]);
+      }
+    }
+    for(const e of events){
+      if(e.age>=1.2)continue;
+      e.age=Math.min(1.2,e.age+dt);
+      for(let j=0;j<e.count;j++){
+        const t=e.age/(e.finale?1.17:.69)-.037*(j%4);
+        if(t<0||t>=1)continue;
+        const a=j*2.39996, radius=.45+(e.finale?4.6:2.5)*(1-(1-t)**3);
+        const y=e.y+.65+(e.finale?3:1.5)*4*t*(1-t)*(1-.14*(j%5));
+        shine(e.x+radius*cos(a),y,e.z+radius*sin(a),(.18+.068*(j%3))*(1-t*t),
+          t*7+a,fireworks[j%6]);
+      }
+    }
+    stars.count=total;
+  }
+  return {reset,burst,update};
 }

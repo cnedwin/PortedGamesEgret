@@ -20,7 +20,7 @@ Pick a panda and go solo or bring up to three AI companions. Changing the panda 
 
 | 模式 · Mode | 过关条件 · How to win | 首领 · Bosses |
 |---|---|---|
-| **追灯赛 · Lantern Run** | 撑满 180 秒，倒计时归零即过关。 · Survive until the three-minute countdown reaches zero. | 第 132 秒（剩 48 秒）出现布丁男爵。击败它可加分，仍要撑到终点。 · The Pudding Baron arrives with 48 seconds left. Beating it is optional and earns bonus points. The clock keeps running. |
+| **追灯赛 · Lantern Run** | 点亮至少 5 串灯，再坚持到 180 秒。 · Complete at least five strings and survive three minutes. | 第 132 秒（剩 48 秒）出现布丁男爵。击败它可加分，仍要撑到终点。 · The Pudding Baron arrives with 48 seconds left. Beating it is optional and earns bonus points. The clock keeps running. |
 | **经典生存 · Survival** | 守住小岛，击败最终首领蛋糕大帝。 · Hold the island and defeat the Cake Emperor. | 第 5、10、15 分钟依次迎战布丁男爵、甜甜圈碾压者和蛋糕大帝。 · Face the Pudding Baron, Donut Roller and Cake Emperor at minutes 5, 10 and 15. |
 
 ### 第一串灯怎么追 · Your first lantern trail
@@ -37,9 +37,19 @@ Pick a panda and go solo or bring up to three AI companions. Changing the panda 
 
    **Use the burst.** The fifth lantern restores some health, refills your roll stamina and triggers an **eight-second burst**. Shockwaves spread from your panda. The whole party attracts XP from farther away and toys recharge faster.
 
-点灯、击败糖果和坚持到终场都能得分。追灯赛面板显示灯数、分数和狂欢倒计时，首领战时会让位给首领血条。结算页列出狂欢次数、得分和同队人数最佳成绩。纪录按队伍人数保存在当前浏览器本地。
+4. **借金鼓起跳。** 从第二串起，每串第三盏都有金鼓。贴地踏中鼓面会自动弹起。空中沿灯路滑过，能从更远处收灯。连着收完下一串会刷新狂欢时间。
 
-Earn points for lighting lanterns, defeating candy and surviving to the bell. The Lantern Run panel shows your lights, score and burst timer. It gives way to the boss health bar during the fight. Results show your burst count, score and best score for that party size. Records are stored locally in the current browser.
+   **Ride the drum.** From the second string on, step on the gold drum under the third light. Follow the trail as you fly to collect lanterns from farther away. Finishing a new string refreshes your burst.
+
+### 连弹与手账 · Rebounds and stamps
+
+落地前按住跳跃，看到熊猫被压扁时松开。接连三次踩准节拍就会触发 **2.8 秒彩虹飞跃**，沿途的经验糖粒会被吸过来。下落时提前约 0.13 秒松手也能接上，落地后还有约 0.22 秒。
+
+Hold Jump on the way down and release as the panda squashes against the ground. Chain three rebounds for **2.8 seconds of rainbow flight** with a wider XP pickup radius. Release up to 0.13 seconds before landing or 0.22 seconds after contact.
+
+过关时累计 12 串获银星，25 串获金星。点灯、击败糖果和坚持到终场都能得分。结算时会更新每日挑战、九枚徽章和八只熊猫的收集进度。手账与各队伍人数的最高分都保存在当前浏览器中，收集奖励不改变战斗属性。
+
+Finish with 12 strings for silver or 25 for gold. Lights, candy defeats and survival all add to your score. Results update a daily challenge, nine badges and eight panda stamps. The journal and best score for each party size stay in your browser. Collecting stamps does not affect combat stats.
 
 ### 操作 · Controls
 
@@ -48,7 +58,7 @@ Earn points for lighting lanterns, defeating candy and surviving to the bell. Th
 | 移动 · Move | W A S D / ↑ ↓ ← → | 左摇杆 · left stick | 白鹭原生左摇杆 · native Egret left stick |
 | 视角 · Look | 鼠标 · mouse | 右摇杆 · right stick | 拖动右侧空白处 · drag an open area on the right |
 | 跳跃，长按蓄力大跳 · Jump, hold for a super jump | Space | A | 原生跳跃键（长按）· native Jump (hold) |
-| 空中下砸，地面肚皮撞 · Slam in the air, belly bump on the ground | Ctrl / 左键 left click / Q | B | 原生下砸键 · native Slam |
+| 空中下砸，地面肚皮撞 · Slam in the air, belly bump on the ground | Ctrl / 左键 left click / Q | B | 原生肚皮撞／下砸键 · native Bump / Slam |
 | 翻滚 · Roll | Shift / 右键 right click / E | X | 移动时按住原生翻滚键 · hold native Roll while moving |
 | 选卡，重抽 · Pick a card, reroll | 1 2 3，R | 方向键 ← ↑ → · direction pad，Y | 点卡片或重抽 · tap the card or Reroll |
 | 菜单 · Menu | Esc / P | Start | 原生暂停键 · native Pause |
@@ -116,7 +126,7 @@ node --test test/*.test.mjs
 The focused tests cover lantern rules, scenery, character rigs, music and local records. The solo replay runs for 180 seconds using movement, rolls, slams and upgrade choices.
 
 ```sh
-node --test test/lantern-run.test.mjs test/festival.test.mjs test/panda-cast.test.mjs test/audio.test.mjs test/save.test.mjs
+node --test test/lantern-run.test.mjs test/festival.test.mjs test/panda-cast.test.mjs test/audio.test.mjs test/save.test.mjs test/journal.test.mjs test/festival-culling.test.mjs test/stickers.test.mjs test/panda-elastic.test.mjs
 ```
 
 经典生存可以无界面模拟，每分钟输出一行。三个可选参数依次为队伍人数、种子和模拟分钟数。
@@ -133,6 +143,7 @@ Browser tests require Playwright at the repository root. The Lantern Run test us
 
 ```sh
 node test/lantern-browser.mjs
+node test/held-stick-browser.mjs
 ```
 
 声音专项使用 Chromium，检查交互解锁、密集音效、静音和恢复，并离线渲染配乐与提示音。给脚本追加一个输出目录即可保存 WAV 和 JSON。
@@ -188,9 +199,9 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 | Engine 时钟 · Engine clock，`createWorld3DView`，`startWorld3DLoop` | 帧循环与可选时序观测 · Frame loop and opt-in timing observers | `src/main.mjs` |
 | 级联阴影、天空环境光、环境遮蔽、泛光、FXAA · cascaded shadows, sky lighting, ambient occlusion, bloom, FXAA | 画面 · Look | `src/view.mjs` |
 
-模型、3D 纹理和音效由代码生成。标题插画和角色头像各用一张 WebP，选角与队伍栏共用头像图集。
+模型、3D 纹理和音效由代码生成。标题插画、头像和玩法图标各用一张 WebP。选角与队伍栏共用头像图集。
 
-3D models, textures and sounds are generated in code. The two WebP assets are the title illustration and a portrait atlas shared by the picker and party display.
+3D models, textures and sounds are generated in code. The title illustration, portrait atlas and gameplay icons use three WebP files. The picker and party display share the portrait atlas.
 
 ## 历史验证记录 · Earlier verification results
 
@@ -207,8 +218,9 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 - 提交 `ddd18ce` 记录的测量：高画质、约 190 个敌人的忙碌时刻，每帧三角形从 480 万降到 100 万以下，绘制次数从约 500 降到约 340；四只熊猫无页面整局的规则每步从 1.59 ms 降到 1.28 ms。测量的设备和浏览器没有记录。 · Recorded in `ddd18ce`: triangles a frame from 4.8 million to under 1 million and draw calls from about 500 to 340 in a busy moment; a rules step from 1.59 to 1.28 ms. The device used was not recorded.
 - 2026-11-20 `node tools/quality.mjs jelly-pandas` 在无头 Chromium + SwiftShader 下测了 16 个自动项，结果见 [QUALITY.md](QUALITY.md)；软件渲染下帧时间一项不代表真机。 · The 16 automatic quality items in headless Chromium; its frame time says nothing of real devices.
 
-## 已知限制与历史问题 · Limitations and earlier issues
+## 已知问题 · Known issues
 
+- iPhone 高画质追灯赛后段仍有长帧。详见 [真机分段数据](QUALITY.md)。 · Frame times still rise late in Lantern Run on iPhone at High. See the [device report](QUALITY.md).
 - 海面倒影里不画阴影和小物件（植物、敌群、弹丸、拾取物、粒子），这是为了省绘制而有意去掉的。 · The sea's mirror leaves out shadows and small things on purpose, to save drawing.
 - 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-11-28，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 320.8 ms over 27 frames）；L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4）（10.4 s to the first playable screen, 3.2 MB）。
 
@@ -221,10 +233,10 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 - 第一次出现的特效、倒影里熊猫的脸、宝石和弹丸各自要新编译管线，开局卡顿：在标题画面里先画一遍，并让弹丸、宝石沿用敌群的顶点布局（`f3cbec0`、`d016836`、`e5ca02e`、`13783f8`，ENGINE-NOTES 第 1、2 条）。 · First-use effects, the face in the mirror, gems and shots each compiled a pipeline; they are drawn on the title, and shots and gems share the horde's vertex layout (items 1 and 2).
 - 触屏拖动会被别的控件抢走（`e5da770`）；触屏上第二根手指可以暂停（`46a3909`）；启动时设置页面语言（`4a6e4e9`）；升级卡片在触屏上更易读（`94bb21a`）。 · Touch drags stay with the control they began on; a second finger pauses; the page language is set at launch; upgrade cards read better on touch.
 
-## 旧版待验证项 · Open checks from earlier builds
+## 未完成 · Unfinished
 
 - 软件 Chromium 的叠加层帧尾长延迟，见 ENGINE-NOTES 第 8 条；RTX 5090/D3D11 硬件对照 p95 6.0 ms，未复现软件长尾，其他 GPU 与 WebGPU 整局/性能尚待验收。 · Software-overlay tail latency remains open; RTX 5090/D3D11 passed the hardware p95 sample at 6.0 ms; other GPUs and WebGPU whole-run/performance remain unqualified.
-- 真机触控整局、物理手柄、实际读屏软件、Safari、Firefox、微信内置浏览器及其他硬件 GPU、WebGPU 整局与性能验收。 · Whole-run physical touch, physical controller, assistive technology, Safari, Firefox, WeChat browser and other GPU and WebGPU whole-run/performance qualification.
+- 经典生存的手机整局、物理手柄、实际读屏软件、Firefox、微信内置浏览器及其他硬件 GPU、WebGPU 整局与性能验收仍待补齐。 · Full Survival on a phone, physical controllers, screen readers, Firefox, WeChat, other GPUs and WebGPU still need full-session checks.
 
 ## 目录 · Layout
 
@@ -233,6 +245,8 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 | `index.html`, `style.css` | 全屏画布与启动失败纯文本；浮字也由引擎绘制 · Full-screen canvas and bootstrap error; the engine also renders floating markers |
 | `src/main.mjs` | 启动与每帧流程 · start-up and the frame |
 | `src/sim.mjs`, `src/toys.mjs` | 两种模式共用的战斗、物理与升级规则 · Shared combat, physics and upgrades |
+| `src/journal.mjs` | 每日挑战、徽章与收集进度 · Daily challenges, badges and stamps |
+| `src/garden-pixels.mjs`, `src/paint-worker.mjs` | 地表纹理生成与工作线程 · Ground texture generation and worker |
 | `src/lantern-run.mjs` | 灯路生成、连灯、狂欢、计时与得分 · Trails, chains, bursts, clock and scoring |
 | `src/data.mjs` | 熊猫、玩具、护符、敌人、Boss 和双语文字 · pandas, toys, charms, enemies, bosses and text in both languages |
 | `src/island.mjs` | 绘制与碰撞共用的岛屿高度网格 · the island height grid shared by drawing and collision |

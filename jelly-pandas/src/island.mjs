@@ -110,14 +110,14 @@ export function createIslandGeometry() {
       const angle=Math.atan2(z,x), distance=Math.hypot(x,z);
       const ringRadius=18+1.8*Math.sin(angle*3)+.8*Math.sin(angle*5);
       const ring=1-smooth(1.05,2.35,Math.abs(distance-ringRadius));
-      const radial=Math.abs(Math.sin((angle+.32)*1.5))*distance;
+      const radial=Math.abs(Math.sin((angle+Math.PI/2)*1.5))*distance;
       const spoke=(1-smooth(.75,1.8,radial))*smooth(2.5,5,distance)*(1-smooth(15,19,distance));
       const landing=(1-smooth(2.3,4.5,distance))*.7;
-      const trail=Math.max(ring,spoke*.78,landing)*(1-beach);
+      const trail=Math.max(ring,spoke*.94,landing)*(1-beach);
       const meadow=.5+.5*Math.sin(x*.12+z*.15);
-      let r=.32+.10*patch+.05*meadow,
-        g=.67+.08*patch+.05*meadow,
-        b=.38+.07*(1-meadow);
+      let r=.22+.19*patch+.09*meadow,
+        g=.575+.18*patch+.076*meadow,
+        b=.31+.15*(1-meadow);
       r+=(.82+.025*patch-r)*trail;
       g+=(.73+.025*patch-g)*trail;
       b+=(.55+.035*patch-b)*trail;

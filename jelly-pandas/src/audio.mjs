@@ -30,7 +30,7 @@ const rules = {
   pop: [.12, 0], popper: [.155, 0], bite: [.14, 0], bonk: [.13, 0],
   thud: [.16, 0], boom: [.19, 0], ring: [.27, 0], spring: [.17, 0],
   scoop: [.16, 0], inhale: [.36, 0], splash: [.22, 0], volley: [.26, 0],
-  jump: [.11, 1], land: [.11, 1], slam: [.18, 1], bump: [.13, 1],
+  ricochet: [.16, 1], rebound: [.16, 1], jump: [.11, 1], land: [.11, 1], slam: [.18, 1], bump: [.13, 1],
   hurt: [.24, 1], charge: [.09, 1], heal: [.25, 1], shock: [.22, 1],
   telegraph: [.36, 1], click: [.045, 1], pick: [.07, 1], reroll: [.1, 1],
   lantern: [.077, 1], lanternPulse: [.95, 0], announce: [.4, 1],
@@ -160,8 +160,15 @@ export function createAudio() {
       }
       if (type === 'start') endUntil = litUntil = 0;
       if (type === 'festival') litUntil = now + (event.duration ?? 8);
-      const keys = cadences[type];
+      // Closely spaced strings get a compact answer, leaving the long fanfare
+      // for a new burst or the fifth string that secures the objective.
+      const relay = type === 'festival' && gap < 8 && !event.goal;
+      const keys = relay ? [74, 78, 81] : cadences[type];
       chime(keys, end ? .157 : descending ? .145 : .078, .145, descending ? 'pipa' : 'glass');
+      if (relay) {
+        play('drum', 42, .29, .18);
+        return;
+      }
       play(type === 'festival' || end ? 'gong' : 'pipa', descending ? 47 : 50, 1, .21);
       play('bass', descending ? 35 : 38, .48, .176, .034);
       if (type === 'festival' && event.perfect) {
@@ -187,6 +194,24 @@ export function createAudio() {
         play('glass', [62, 69, 74][event.stage - 1], .23, .096);
         play('drop', 47 + event.stage * 5, .139, .093, 0, 59 + event.stage * 5);
         break;
+      case 'ricochet':
+        play('block', event.friend ? 69 : 62, .085, .1);
+        play('boing', 45, .21, .14, .014, 65 + limit(event.speed ?? 5, 12), .13);
+        break;
+      case 'rebound': {
+        // The normal jump cue supplies the rubber transient. Answer it with a
+        // drum at the feet and a rising pentatonic phrase above the character.
+        const tier = limit((event.combo ?? 1) - 1, 4);
+        const key = lanternKeys[tier];
+        play(event.drum ? 'drum' : 'block', event.drum ? 38 : key, .28, event.drum ? .32 : .13);
+        play('pipa', key, .36, .17, .031);
+        play('glass', key + 12, .49, .12, .096);
+        if (event.combo === 3) {
+          play('dizi', 81, .55, .14, .19, 86, .18);
+          duck(now, .22, .62);
+        }
+        break;
+      }
       case 'jump': {
         const power = limit(event.power ?? 0, 1);
         play('boing', 49, .24, .225, 0, 73 + power * 12, .178);
@@ -266,7 +291,7 @@ export function createAudio() {
   // seconds. Never replay a backlog after tab suspension or slow frames.
   const scoreVoice = (name, key, duration, volume, delay = 0) =>
     voice(3, name, key, next + delay, duration, volume);
-  audio.music = (state, charge = 0) => {
+  audio.music = (state, charge = 0, rainbow = false) => {
     if (!context || audio.muted || context.state !== 'running') return;
     const now = context.currentTime;
     const stage = charge >= .735 ? 3 : charge >= .45 ? 2 : charge >= .18 ? 1 : 0;
@@ -285,7 +310,7 @@ export function createAudio() {
       // Ease into tempo changes without resetting beat or phrase. Each
       // long / short pair still adds up to two straight sixteenths.
       tick = tick ? tick + (goal - tick) * .21 : goal;
-      scoreStep(step, level, now < litUntil, tick, scoreVoice);
+      scoreStep(step, level, level > 0 && now < litUntil, tick, scoreVoice, rainbow);
       next += tick * (step % 2 ? .93 : 1.07);
       step++;
     }

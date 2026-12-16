@@ -72,17 +72,30 @@ const chase = phrase('BBGAFBGA',
   'b-D- E--. D-b- a-f-',
   'e--- a--- .... fedl');
 
+// A dancing answer in the same key, eight bars. A long streak moves
+// between this melody and the island hook instead of looping the danger cue.
+const parade = phrase('DGBADGAD',
+  'd-fa b-.a f-d. e-f-',
+  'a--b D--. b-a- f---',
+  'b-d- f-a. D-b. a-f-',
+  'e--- ..fe a--- .def',
+  'a-b- D-E. F--E D--.',
+  'b-a. f-a. b--- .a-b',
+  'D--- E-D. a-f. e---',
+  'd--- ---- .l-d e-f-');
+
 const form = [call, answer, crossing, returnHome, answer, call, crossing, returnHome];
 const tempo = [94, 119, 132, 143];
 export const sixteenth = level => 15 / tempo[level];
 
 // 'play' receives a sample, MIDI key, length in seconds and velocity,
 // optionally a start delay. Groove and harmonic changes share one clock.
-export function scoreStep(step, level, lit, tick, play) {
+export function scoreStep(step, level, lit, tick, play, rainbow = false) {
   const bar = Math.floor(step / 16), i = step % 16, row = bar % 8;
   const quiet = level === 0, urgent = level >= 2, boss = level === 3;
   const part = Math.floor(bar / 8);
-  const tune = boss ? chase : urgent ? crossing : form[part % form.length];
+  const tune = boss ? chase : lit && !quiet ? (part % 2 ? parade : answer)
+    : urgent ? crossing : form[part % form.length];
   const { chord, notes } = tune[row];
   const flute = (Math.floor(bar / 4) + Math.floor(part / 8)) % 2 === 0;
   const note = notes[i];
@@ -92,7 +105,7 @@ export function scoreStep(step, level, lit, tick, play) {
     const length = tick * beats * (wind ? .97 : .87) + (wind ? 0 : .12);
     const velocity = (beats === 1 ? .092 : beats > 3 ? .166 : .145) * (key > 74 ? .83 : 1);
     play(wind ? 'dizi' : 'pipa', key, length, velocity);
-    if ((lit || (part % 4 === 3 && row >= 4)) && beats >= 3)
+    if ((lit || (part % 4 === 3 && row >= 4)) && (beats >= 3 || (lit && i === 0)))
       play('glass', key + 12, .42, .068, .022);
   }
   // A round pizzicato bass. Leave off the kick at the ends of phrases.
@@ -117,6 +130,10 @@ export function scoreStep(step, level, lit, tick, play) {
   if (row % 2 && (i === 12 || i === 14) && !notes[i])
     play('glass', chord[i === 12 ? 3 : 4] + 12, .46, .054);
   if (quiet) return;
+  if (rainbow && i % 4 === 1) {
+    // Syncopated glints announce the short score-multiplier window.
+    play('glass', chord[2 + ((i >> 2) % 3)] + 24, tick * 2.3, .089, .015);
+  }
   if (i === 0 || (i === 8 && row % 4 !== 3) || (i === 6 && (urgent || row % 2)) || (boss && i === 11))
     play('drum', i === 0 ? 36 : 38, .28, i === 0 ? .221 : .165);
   if (i === 4 || i === 12) {

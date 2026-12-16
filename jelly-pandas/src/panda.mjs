@@ -362,6 +362,13 @@ const spark = buildShape([
   [bead, [-0.019, 0.041, 0.049], [0.031, 0.03, 0.011], [1.62, 1.58, 1.5]],
   [fleck, [0.034, -0.035, 0.049], 0.015, 0xffffff],
 ]);
+// A four-point reflection replaces the two round catchlights during a trick.
+// Shared by the whole party, using the existing draw and material.
+const star = buildShape([
+  [fleck, [-.014, .026, .051], [.024, .067, .011], [1.8, 1.58, .95]],
+  [fleck, [-.014, .026, .051], [.054, .025, .011], [1.8, 1.58, .95]],
+  [fleck, [.036, -.037, .049], .017, 0xffffff],
+]);
 function nose(sprout) {
   return buildShape([
     ...[-1, 1].map((side) => [
@@ -560,6 +567,7 @@ export function createPanda(skin, jelly = true) {
   gelFinish(wobble, [...glowing, earL, earR, ...paws, ...feet]);
   // The jelly gave each mesh its own material; these are the ones that flash when hurt.
   const glowMaterials = glowing.map((mesh) => mesh.material);
+  const prism = [0, 0, 0];
   const UP = [0, 1, 0],
     knock = [0, 0, 0];
 
@@ -571,6 +579,10 @@ export function createPanda(skin, jelly = true) {
     rollTuck = 0,
     headFollowPitch = 0,
     headFollowSway = 0,
+    pirouette = 1,
+    spinSign = 1,
+    shining = false,
+    momentum = 0,
     takeoffAge = RESTED,
     takeoffStretch = 0,
     landingAge = RESTED,
@@ -645,6 +657,8 @@ export function createPanda(skin, jelly = true) {
         wobble.reset();
         takeoffAge = landingAge = hurtAge = RESTED;
         gait = forwardLean = turnBank = rollTuck = headFollowPitch = headFollowSway = this.roll = 0;
+        pirouette = 1;
+        momentum = 0;
         wasGrounded = state.grounded;
       }
       seen = true;
@@ -660,6 +674,21 @@ export function createPanda(skin, jelly = true) {
         loading = state.grounded && state.charge > 0,
         dive = state.slamming && !state.down;
       const motionEase = ease(16, dt);
+      // Momentum lingers briefly when braking. Compress along the horizontal
+      // contact normal, letting the back of the body catch up before settling.
+      const coast = Math.min(1.2, state.speedNow / 10);
+      const braking = state.grounded && !state.down ? Math.max(0, momentum - coast) : 0;
+      momentum += (coast - momentum) * ease(9, dt);
+      const collision = state.impact > 0 ? rebound(.32 - state.impact, 5.2, 12, .034) : 0;
+      const trick = state.combo > 0 && !state.grounded && !state.rolling && !dive && !state.down;
+      if (takeoffAge === 0 && trick && pirouette === 1) {
+        pirouette = 0;
+        spinSign = state.combo % 2 ? 1 : -1;
+      }
+      // Face the camera near the apex. Complete the turn promptly on a slam.
+      pirouette = Math.min(1, pirouette + dt * (trick ? 1.12 : 5));
+      const spin = pirouette < 1 ? spinSign * TURN *
+        (pirouette + .063 * Math.sin(pirouette * TURN) - .043 * Math.sin(pirouette * TURN * 2)) : 0;
       gait += ((stepping ? pace : 0) - gait) * motionEase;
       this.step = (this.step + dt * gait * (6 + state.speedNow * 0.9)) % TURN;
       const swing = Math.sin(this.step) * gait,
@@ -700,22 +729,25 @@ export function createPanda(skin, jelly = true) {
                 ? 1 - 0.018 * gait
                 : 1 + Math.min(0.1, rising * 0.008);
       this.stretch += (rest - this.stretch) * motionEase;
+      const cosYaw = Math.cos(this.yaw), sinYaw = Math.sin(this.yaw);
+      const knockSide = collision ? (state.impactX * cosYaw - state.impactZ * sinYaw) * collision : 0;
+      const knockForward = collision ? (state.impactX * sinYaw + state.impactZ * cosYaw) * collision : 0;
+      const inertia = collision * .095 - braking * .095;
       const stride = gait * (loading ? 0.017 : 0.066),
-        height = Math.max(0.55, Math.min(1.42, this.stretch - stride * footfall + takeoff + landing - flinch * 0.11)),
+        height = Math.max(0.55, Math.min(1.42, this.stretch - stride * footfall + takeoff + landing - flinch * 0.11 + inertia)),
         wide = 1 / Math.sqrt(height),
         // Preserve approximate volume while letting the forward axis
         // stretch slightly in flight/roll, rather than only scaling a sphere.
-        directional = 1 + rollTuck * 0.11 + Math.max(0, takeoff) * 0.22 - Math.max(0, -landing) * 0.18;
+        directional = 1 + rollTuck * 0.11 + Math.max(0, takeoff) * 0.22 - Math.max(0, -landing) * 0.18
+          - braking * .15 + (Math.abs(knockSide) - Math.abs(knockForward)) * .28;
       pose.setScale(wide / Math.sqrt(directional), height, wide * Math.sqrt(directional));
 
-      const cosYaw = Math.cos(this.yaw),
-        sinYaw = Math.sin(this.yaw),
-        awaySide = hurtX * cosYaw - hurtZ * sinYaw,
+      const awaySide = hurtX * cosYaw - hurtZ * sinYaw,
         awayForward = hurtX * sinYaw + hurtZ * cosYaw,
-        pitch = forwardLean + awayForward * flinch * 0.34,
-        sway = swing * 0.1 + (1 - gait) * Math.sin(time * 1.8) * 0.02 + turnBank - awaySide * flinch * 0.34,
+        pitch = forwardLean + awayForward * flinch * 0.34 + knockForward * .24 + braking * .17,
+        sway = swing * 0.1 + (1 - gait) * Math.sin(time * 1.8) * 0.02 + turnBank - awaySide * flinch * 0.34 - knockSide * .24,
         bob = gait * (1 - footfall) * 0.028;
-      pivot.setRotation(this.roll + pitch - this.lie * 1.45, 0, sway);
+      pivot.setRotation(this.roll + pitch - this.lie * 1.45, spin, sway);
       pivot.setPosition(0, 0.78 + bob + landing * 0.07 - this.lie * 0.42, 0);
       // The head's inertia follows the torso instead of moving as a joined
       // solid toy. It recovers fast enough to keep the face readable.
@@ -734,7 +766,7 @@ export function createPanda(skin, jelly = true) {
       armR.setPosition(0.507 - rollTuck * 0.14, 0.025 - rollTuck * 0.13, 0.118 + rollTuck * 0.22);
       legL.setPosition(-0.3 + rollTuck * 0.08, -0.52 + rollTuck * 0.09, 0.04 + rollTuck * 0.15);
       legR.setPosition(0.3 - rollTuck * 0.08, -0.52 + rollTuck * 0.09, 0.04 + rollTuck * 0.15);
-      const airborneSplay = state.grounded ? 0 : 0.6;
+      const airborneSplay = state.grounded ? 0 : trick ? 1.2 : 0.6;
       armL.setRotation(swing * 0.8 + reach - rollTuck * 0.8, 0, -0.25 - airborneSplay + rollTuck * 0.55);
       const greet =
         !state.grounded || state.down || state.hurtFlash > 0
@@ -749,8 +781,8 @@ export function createPanda(skin, jelly = true) {
         0,
         0.25 + airborneSplay - rollTuck * 0.55 + greet * (0.68 + Math.sin(time * 14) * 0.26),
       );
-      legL.setRotation(-swing * 0.7 - rollTuck * 0.85, 0, 0);
-      legR.setRotation(swing * 0.7 - rollTuck * 0.85, 0, 0);
+      legL.setRotation(-swing * 0.7 - rollTuck * 0.85 - (trick ? .5 : 0), 0, trick ? -.28 : 0);
+      legR.setRotation(swing * 0.7 - rollTuck * 0.85 + (trick ? .33 : 0), 0, trick ? .28 : 0);
       // The wave travels from feet to ear tips. The extra delay is in
       // seconds, so at 20 Hz the second motion still gets a distinct frame.
       // Both ears carry their own decorations, including the bamboo sprout.
@@ -783,12 +815,14 @@ export function createPanda(skin, jelly = true) {
         pupil.geometry = winkNow ? lid : iris;
         pupil.setPosition(focus, lift, 0.023);
         pupil.setScale(0.951, winkNow ? 1.68 : 0.95, 1);
+        light.geometry = trick || state.rainbow > 0 ? star : spark;
         light.setPosition(focus, lift, 0.023);
         light.visible = white.visible = !winkNow;
       }
       const delight = !state.grounded && !state.rolling && !dive;
       const smileHeight = shut || dive ? 0.05 : delight ? 0.091 : (0.037 + smile * 1.47 + gait * 0.014) * (1 - charge * 0.6);
-      mouth.setScale(shut || dive ? 0.047 : 0.102 - 0.013 * charge, smileHeight, 1);
+      const cheering = trick && !shut;
+      mouth.setScale(shut || dive ? 0.047 : cheering ? .127 : 0.102 - 0.013 * charge, smileHeight, 1);
       mouth.setPosition(0, -0.145 - smileHeight * 0.72, 0.603);
       mouth.setRotation(0.26, 0, 0);
       scarf.setRotation(0, swing * 0.04, -0.048 * sway);
@@ -799,7 +833,20 @@ export function createPanda(skin, jelly = true) {
       );
       // A quick bloom follows the hit without obscuring the recovery or the face.
       const flash = Math.max(0, 1 - hurtAge / 0.22);
-      const glow = GLOW + 0.88 * hurtStrength * flash * flash;
+      // Swept colour on the three existing gel cores. No extra transparent
+      // layers and no new shader permutations on low-end phones.
+      const rainbow = state.rainbow > 0 ? Math.min(1, state.rainbow * 3.5) : 0;
+      if (rainbow) {
+        const phase = time * 7;
+        for (let i = 0; i < 3; i++) prism[i] = .5 + .5 * Math.cos(phase - i * TURN / 3);
+        for (const material of glowMaterials) material.setEmissive(prism);
+        shining = true;
+      } else if (shining) {
+        for (const material of glowMaterials) material.setEmissive(tint);
+        shining = false;
+      }
+      const glow = GLOW + 0.88 * hurtStrength * flash * flash + rainbow * .21
+        + (state.rebound > 0 ? state.rebound * .95 : 0);
       for (const material of glowMaterials) material.emissiveIntensity = glow;
       root.visible = state.down || !(state.iframe > 0.5 && Math.floor(time * 14) % 2 === 0);
       if (dt > 0) {

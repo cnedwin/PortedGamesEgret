@@ -8,7 +8,26 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='4' cy='4' r='3' fill='%231f6b3a'/%3E%3Ccircle cx='12' cy='4' r='3' fill='%231f6b3a'/%3E%3Ccircle cx='8' cy='9' r='6.5' fill='%238fe6a0'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
   <!-- Announce pending readiness before the dynamic engine import begins. -->
-  <script>globalThis.egretGame = { ready: false };</script>
+  <script>
+    // Start the procedural 1024² court while the module graph travels over
+    // the network. Transfer its buffer once, then retire the worker. The
+    // view can also build the exact same texture synchronously.
+    globalThis.egretGame = { ready: false, garden: new Promise(resolve => {
+      let worker, timeout;
+      const finish = pixels => {
+        clearTimeout(timeout);
+        worker?.terminate();
+        resolve(pixels);
+      };
+      try {
+        worker = new Worker('./src/paint-worker.mjs', { type: 'module' });
+        worker.onmessage = e => finish(e.data);
+        worker.onerror = e => { e.preventDefault(); finish(); };
+        worker.onmessageerror = () => finish();
+        timeout = setTimeout(finish, 4000);
+      } catch { finish(); }
+    }) };
+  </script>
 
   <!-- The engine is a copy inside this folder (see vendor/SOURCE.md), so the game runs from any static host. -->
   <script type="importmap">
@@ -47,6 +66,10 @@
   <link rel="modulepreload" href="./src/main.mjs">
   <link rel="modulepreload" href="./src/view.mjs">
   <link rel="modulepreload" href="./src/hud.mjs">
+  <!-- Match the Egret texture loader's same-origin fetch mode. -->
+  <link rel="preload" href="./assets/panda-roster.webp" as="fetch" crossorigin>
+  <link rel="preload" href="./assets/lantern-bay.webp" as="fetch" crossorigin>
+  <link rel="preload" href="./assets/festival-icons.webp" as="fetch" crossorigin>
 </head>
 <body>
   <canvas id="stage" tabindex="0" aria-label="Jelly Pandas game"></canvas>

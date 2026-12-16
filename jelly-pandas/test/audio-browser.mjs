@@ -95,7 +95,8 @@ try {
       const cues = [
         [0, 'click'], [.32, 'reroll'], [.72, 'pick'], [1.21, 'start'],
         [3, 'jump', { power: 1 }], [3.65, 'land', { panda: 0, fall: 8 }],
-        [4.12, 'jump', { power: .32 }], [4.6, 'slam'], [5.09, 'splash'],
+        [3.69, 'rebound', {combo:1, drum:true}], [4.02, 'ricochet'],
+        [4.12, 'jump', { power: .32 }], [4.6, 'slam'], [4.71,'rebound',{combo:3}], [5.09, 'splash'],
         [5.69, 'hit'], [5.89, 'death'], [6.17, 'spring'], [6.48, 'bonk'],
         ...Array.from({length:6}, (_,i) => [6.84 + i * .135, 'gem']),
         [8.04, 'levelup'], [8.93, 'evolve'], [9.93, 'chest'],
@@ -110,7 +111,7 @@ try {
         const from = performance.now();
         if (name === 'bay') {
           if (i === 29 * 60) player.play('festival', { duration: 7 });
-          player.music(clock < 10 ? 0 : clock < 36 ? 1 : clock < 44 ? 2 : clock < 52 ? 3 : clock < 59.4 ? 1 : -1);
+          player.music(clock < 10 ? 0 : clock < 36 ? 1 : clock < 44 ? 2 : clock < 52 ? 3 : clock < 59.4 ? 1 : -1, 0, clock > 30 && clock < 33);
         } else if (name === 'cues') {
           while (cues.length && cues[0][0] <= clock) {
             const [, type, info] = cues.shift();
