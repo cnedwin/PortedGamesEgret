@@ -34,13 +34,17 @@ const WORDS = {
     count: '案例数',
     used: (game, file) => game + ' 的源码示例 ' + file,
     via: (via) => '，经 ' + via,
+    evaluation: (game) => game + ' 的私有评估实测记录',
     directKey: '直接导入或调用',
     viaKey: '经已核对的上层接口使用',
+    evaluationKey: '私有评估实测',
     reviewLink: '查看逐项复核与推荐案例',
     reviewTitle: '源码覆盖复核',
     reviewBase: '查看复核前的矩阵',
-    reviewSummary: (total, covered, pending) => '复核原来标为暂无案例的 ' + total + ' 项，补录 ' + covered + ' 项，待验证 ' + pending + ' 项。',
+    reviewSummary: (total, covered, measured, pending) => '复核原来标为暂无案例的 ' + total + ' 项，补录 ' + covered + ' 项公开源码案例、' + measured + ' 项私有评估实测，待验证 ' + pending + ' 项。',
     reviewed: '已有源码案例',
+    measured: '私有评估已实测',
+    sourceEvidence: '接入源码',
     recheck: '需要重新核对',
     priority: { 1: 'P1 · 优先验证', 2: 'P2 · 后续验证', 3: 'P3 · 有明确需求再验证' },
     recommended: '推荐案例',
@@ -76,13 +80,17 @@ const WORDS = {
     count: 'Examples',
     used: (game, file) => game + ' source example ' + file,
     via: (via) => ' via ' + via,
+    evaluation: (game) => game + ' private evaluation results',
     directKey: 'Direct import or call',
     viaKey: 'Reviewed use through a public interface',
+    evaluationKey: 'Private evaluation result',
     reviewLink: 'See the coverage review and recommended games',
     reviewTitle: 'Source coverage review',
     reviewBase: 'See the pre-review matrix',
-    reviewSummary: (total, covered, pending) => 'Reviewed ' + total + ' items previously listed with no examples. Added evidence for ' + covered + ', with ' + pending + ' awaiting validation.',
+    reviewSummary: (total, covered, measured, pending) => 'Reviewed ' + total + ' items previously listed with no examples. Added ' + covered + ' public source cases and ' + measured + ' private evaluation results. ' + pending + ' await validation.',
     reviewed: 'Existing source examples',
+    measured: 'Verified in private evaluation',
+    sourceEvidence: 'Integration source',
     recheck: 'Evidence to recheck',
     priority: { 1: 'P1 · Validate first', 2: 'P2 · Validate next', 3: 'P3 · Validate when needed' },
     recommended: 'Recommended game',
@@ -129,6 +137,11 @@ function table(rows, folders) {
     const cells = folders.map((folder) => {
       const use = uses.get(folder);
       if (!use) return '<td></td>';
+      if (use.evaluation) {
+        const label = escape(t.evaluation(nameOf(folder)));
+        return '<td><a class="mark is-evaluation" href="' + REPO + escape(use.evaluation) +
+          '" title="' + label + '" aria-label="' + label + '">△</a></td>';
+      }
       const label = escape(t.used(nameOf(folder), use.file) + (use.via ? t.via(use.via) : ''));
       return '<td><a class="mark' + (use.via ? ' is-via' : '') + '" href="' + REPO + escape(use.file) +
         '" title="' + label + '" aria-label="' + label + '"></a></td>';
@@ -161,16 +174,19 @@ function renderReview() {
   const t = WORDS[lang];
   const rows = new Map(MATRIX.rows.map((row) => [row.id, row]));
   const items = MATRIX.review.items.map((item) => ({ ...item, uses: rows.get(item.id)?.games ?? [] }));
-  const covered = items.filter((item) => item.uses.length);
+  const covered = items.filter((item) => item.uses.some((use) => !use.evaluation));
+  const measured = items.filter((item) => item.uses.length && item.uses.every((use) => use.evaluation));
   const pending = items.filter((item) => !item.uses.length);
-  $('[data-review-summary]').textContent = t.reviewSummary(items.length, covered.length, pending.length);
+  $('[data-review-summary]').textContent = t.reviewSummary(items.length, covered.length, measured.length, pending.length);
   $('[data-review-base]').href = REPO.replace(/main\/$/, MATRIX.review.base + '/') + 'CAPABILITIES.md';
   const group = (title, records) => {
     if (!records.length) return '';
     return '<h3>' + title + '</h3><ul class="coverage-items">' + records.map((item) => {
-      const links = item.uses.map((use) =>
-        '<a href="' + REPO + escape(use.file) + '">' + escape(nameOf(use.game)) + '</a>' +
-        (use.via ? ' <code>' + escape(use.via) + '</code>' : '')).join(' · ');
+      const links = item.uses.map((use) => use.evaluation
+        ? '<a href="' + REPO + escape(use.evaluation) + '">' + escape(t.evaluation(nameOf(use.game))) + '</a> · <a href="' +
+          REPO + escape(use.file) + '">' + t.sourceEvidence + '</a>'
+        : '<a href="' + REPO + escape(use.file) + '">' + escape(nameOf(use.game)) + '</a>' +
+          (use.via ? ' <code>' + escape(use.via) + '</code>' : '')).join(' · ');
       const candidate = item.candidate;
       const plan = candidate
         ? '<p><strong>' + t.recommended + '</strong> <a href="' + REPO + escape(candidate.file) + '">' +
@@ -180,7 +196,7 @@ function renderReview() {
         (links ? '<p class="coverage-evidence">' + links + '</p>' : plan) + '</li>';
     }).join('') + '</ul>';
   };
-  $('[data-review]').innerHTML = group(t.reviewed, covered) +
+  $('[data-review]').innerHTML = group(t.reviewed, covered) + group(t.measured, measured) +
     Object.entries(t.priority).map(([priority, title]) =>
       group(title, pending.filter((item) => item.priority === Number(priority)))).join('') +
     group(t.recheck, pending.filter((item) => !item.priority));

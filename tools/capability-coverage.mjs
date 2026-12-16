@@ -4,6 +4,10 @@ export const REVIEW_BASE = '6b2e9d0e7efac5c986882fa47ea209a55c4aa982';
 const text = (zh, en) => ({ zh, en });
 const use = (file, via, ...signals) => ({ file, via, signals });
 const candidate = (game, file, zh, en) => ({ game, file, route: text(zh, en) });
+const spineEvaluation = {
+  file: 'FivePhases/src/view/spine43-portrait.mjs',
+  report: 'FivePhases/docs/SPINE43-VERIFICATION.md',
+};
 
 export const COVERAGE_REVIEW = [
   {
@@ -104,8 +108,9 @@ export const COVERAGE_REVIEW = [
   {
     id: '@egret/spine',
     priority: 1,
-    note: text('《五行牌阵》有 Spine 4.1 导出和游戏内自有播放器，当前公开案例未接入白鹭的 Spine 4.3 运行时。',
-      'Five Phases has a Spine 4.1 export and its own in-game player. The current public cases have yet to integrate Egret’s Spine 4.3 runtime.'),
+    evaluation: spineEvaluation,
+    note: text('《五行牌阵》的主角使用现有立绘和动作生成 4.3 骨架，在私有评估环境创建实例并绘制蒙皮。公开试玩使用原有骨骼播放器。',
+      'Five Phases generates a 4.3 skeleton from its existing protagonist art and motions, and instantiates and draws it in a private evaluation. Public play uses the existing portrait player.'),
     candidate: candidate('FivePhases', 'FivePhases/src/view/portrait.mjs',
       '选一套有权使用的立绘重新导出 4.3，验证骨架实例创建、蒙皮和首帧姿态。',
       'Re-export one authorized portrait in 4.3 and verify skeleton instantiation, skinning and the first pose.'),
@@ -113,8 +118,9 @@ export const COVERAGE_REVIEW = [
   {
     id: '@egret/spine/web',
     priority: 1,
-    note: text('当前未发现使用浏览器 Spine 清单加载器的上线案例，与同一套立绘的运行时接入一起做。',
-      'No current public case uses the browser Spine manifest loader. Validate it with the same portrait as the runtime integration.'),
+    evaluation: spineEvaluation,
+    note: text('同一立绘使用白鹭的浏览器清单加载器加载骨架、图集和纹理。损坏的骨架响应会触发原播放器回退。',
+      'The same portrait loads its skeleton, atlas and texture through the Egret browser manifest loader. A damaged skeleton response activates the existing player as fallback.'),
     candidate: candidate('FivePhases', 'FivePhases/tools/spine-export.mjs',
       '从网页清单加载骨架和图集，核对完整资源、缺页或坏摘要时的回退，以及离开战斗后的释放。',
       'Load a skeleton and atlas from a browser manifest. Verify intact assets, fallback on missing pages or a bad digest, and disposal on leaving combat.'),
@@ -122,8 +128,9 @@ export const COVERAGE_REVIEW = [
   {
     id: 'Spine',
     priority: 1,
-    note: text('现有立绘切片和导出文件可以作为素材起点。《灯影·闹天宫》的旧 Spine 路径已归档，现用白鹭龙骨。',
-      'The existing portrait slices and exports provide a starting point. Lantern Shadows archived its old Spine path and now uses Egret Bones.'),
+    evaluation: spineEvaluation,
+    note: text('《五行牌阵》在原战斗流程中验证待机、出招、命中事件、受击和回到待机。命中计时与战斗判定仍由原演出队列控制。',
+      'Five Phases validates idle, attack, the impact event, hit response and return to idle in its existing combat flow. The original presentation timeline continues to own the impact timing and combat result.'),
     candidate: candidate('FivePhases', 'FivePhases/src/view/portrait.mjs',
       '用同一套立绘跑完待机、出招、命中事件、受击和重置，核对音画时点和缺资源时的替代演出。',
       'Run idle, attack, impact event, hit and reset on the same portrait. Check audio-visual cues and the fallback when assets are missing.'),

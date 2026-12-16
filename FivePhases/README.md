@@ -115,6 +115,7 @@ core/battle.mjs  ──事件表──▶  main.mjs  ──▶  sequence / fx / 
 | `createCanvasParagraphProvider`、`createParagraphCache` | 中文卡牌与规则多行排版 · wrapped Chinese card and guide text | `src/ui/hud.mjs` |
 | `Sprite`、`Bitmap`、`DisplayObjectContainer` | 棋盘格子池、立绘部件、粒子特效 · the pooled board tiles, portrait parts and particles | `src/view/board-view.mjs`、`src/view/portrait.mjs`、`src/view/fx.mjs` |
 | `Sprite.graphics` | 棋盘格的实心圆角块和特效形状 · solid rounded tiles and effect shapes | `src/view/draw.mjs` |
+| `@egret/spine`、`@egret/spine/web` | 主角 4.3 骨架、清单加载与分层回退，PC 和 Fold7 私有评估已实测 · protagonist skeleton, manifest loading and layered fallback in private PC and Fold7 evaluation | [接入 · Adapter](src/view/spine43-portrait.mjs)、[实测 · Evidence](docs/SPINE43-VERIFICATION.md) |
 
 
 ### 原生界面迁移 · Native UI migration
@@ -132,6 +133,7 @@ core/battle.mjs  ──事件表──▶  main.mjs  ──▶  sequence / fx / 
 The playable UI is drawn through a single native Egret canvas. The original cover, battlefield, portraits, board, combat rules and sound preference remain. The five card emblems are cropped from the existing tile atlas via tools/extract-ui-icons.mjs; no new artwork provenance is introduced.
 ## 已验证 · Verified
 
+- 2026-12-16：主角的 Spine 4.3 待机、出招、命中、受击和损坏资源回退已在 PC 和 Fold7 私有评估环境通过。 · The protagonist’s Spine 4.3 motions, impact and damaged-asset fallback passed on PC and Fold7 in private evaluation. [验收记录 · Verification](docs/SPINE43-VERIFICATION.md)
 - 2026-11-28：WebKit 的标题及开阵战斗文字已回归，53 项目录 Node 测试通过。 · WebKit title and battle labels recovered; 53 directory Node tests passed. 使用 Windows Playwright WebKit 的 iPhone 15 Pro 配置，不是 iPhone 真机；详见 [QUALITY.md](QUALITY.md)。 · iPhone 15 Pro device profile on Windows Playwright WebKit, not a physical iPhone; see QUALITY.md.
 - 2026-11-26：官方 8e70dcb3 副本，单 Canvas 原生界面，保持原三关和美术、音频、静音偏好。80 项 Node 测试覆盖规则、原生指针会话、静音存储。
 - PC Edge 158 与 Galaxy Z Fold7/Chrome 157 真机完整自然通过三关；两次奖励承接和重开正常，零控制台错误。操作 rAF p95 4.3/16.7 ms，最大 20.9/34.6 ms。首领死亡语义树故障已修复；加高奖励卡在 Fold7 额外自然通过首关后验证。
@@ -159,6 +161,7 @@ The playable UI is drawn through a single native Egret canvas. The original cove
 
 ## 未做的部分 · Not done yet
 
+- 普通公开试玩启用 Spine 需核对本项目的运行时分发授权。 · Public Spine playback awaits confirmation of the runtime distribution license for this game. [发布范围 · Release scope](docs/SPINE43-VERIFICATION.md#复跑和发布范围--reproduction-and-release-scope)
 - 关间地图与事件节点（现在是固定三关）
 - 存档与卡组成长（奖励只在单局内有效）
 

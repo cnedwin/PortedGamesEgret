@@ -1,0 +1,28 @@
+fire.png
+size: 1024,837
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+pma: false
+ponytail
+  bounds: 785,2,224,322
+boots
+  bounds: 262,710,298,125
+robe
+  bounds: 2,2,430,545
+far-sleeve
+  bounds: 436,387,155,198
+far-bracer
+  bounds: 122,551,136,161
+torso
+  bounds: 600,381,382,352
+near-sleeve
+  bounds: 262,551,134,155
+near-bracer
+  bounds: 400,589,100,83
+sword-hand
+  bounds: 600,2,181,375
+face
+  bounds: 2,551,116,181
+waist-sash
+  bounds: 436,2,160,381
