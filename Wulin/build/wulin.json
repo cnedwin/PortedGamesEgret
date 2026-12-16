@@ -1,6 +1,6 @@
 {
   "version": "0.28.2",
-  "inputs": "86539e16be41a738d8d279a590fc48273bae03b4acf8736989017b2a722682c8",
+  "inputs": "ce880ebe9988ec3ea92103c5867e84ce018c1b3640c4508ce3c8f08a97ef03fb",
   "initial": [
     "./build/main.js?v=f57cb08110e5",
     "./build/part-chunk-Z5BB5PHY.js",
