@@ -21,16 +21,21 @@ function facets() {
     indices = [];
   function face(shade, ...points) {
     const start = positions.length / 3;
-    for (const p of points) {
-      positions.push(...p);
-      colors.push(shade, shade, shade);
+    for (const [x, y, z, ao = 1] of points) {
+      positions.push(x, y, z);
+      colors.push(shade * ao, shade * ao, shade * ao);
     }
     for (let i = 2; i < points.length; i++) indices.push(start, start + i - 1, start + i);
   }
-  return { face, build: () => createGeometry3D({ positions, colors, indices }) };
+  return {
+    face,
+    build: (joinery = false) => createGeometry3D({ positions, colors, indices, uvs: joinery ? new Float32Array((positions.length / 3) * 2) : undefined })
+  };
 }
 
-function taperedBase() {
+// Four exposed sides with an ambient shadow below the roof line, or an
+// opaque cap on top of a tapered podium. Neither form needs buried faces.
+function taperedBase(r = 0.43, closed = true) {
   const { face, build } = facets();
   const sides = [
     [1, 1],
@@ -39,16 +44,57 @@ function taperedBase() {
     [-1, 1]
   ];
   const ring = (y, r) => sides.map(([x, z]) => [x * r, y, z * r]);
-  const top = ring(0.5, 0.43),
+  const top = ring(0.5, r),
     base = ring(-0.5, 0.5);
+  if (!closed) for (const v of top) v.push(0.33);
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
     face(1, base[i], base[j], top[j], top[i]);
   }
-  face(1, ...top);
-  return build();
+  if (closed) face(1, ...top);
+  return build(true);
 }
 UNIT.batter = taperedBase();
+UNIT.room = taperedBase(0.497, false);
+UNIT.coping = taperedBase(0.465);
+const opening = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0];
+UNIT.panel = createGeometry3D({ positions: opening, indices: [0, 1, 2, 0, 2, 3], uvs: new Float32Array(8) });
+UNIT.lattice = createGeometry3D({ positions: opening, indices: [0, 1, 2, 0, 2, 3], uvs: [-1, 0, -1, 0, -1, 1, -1, 1] });
+
+// Projecting brackets in two steps. Hidden ends join directly to the beam.
+function cantilever() {
+  const { face, build } = facets();
+  const path = [
+    [-0.5, -0.5],
+    [-0.5, 0.5],
+    [0.5, 0.5],
+    [0.5, 0.16],
+    [0.16, 0.16],
+    [0.16, -0.16],
+    [-0.13, -0.16],
+    [-0.13, -0.5]
+  ];
+  for (let i = 0; i < path.length - 1; i++) {
+    const [a, h] = path[i],
+      [b, k] = path[i + 1];
+    face(i % 2 === 0 ? 0.85 : 1.47, [-0.5, h, a], [-0.5, k, b], [0.5, k, b], [0.5, h, a]);
+  }
+  for (const sign of [-1, 1])
+    for (let i = 2; i <= 6; i += 2) {
+      const [z, y] = path[i],
+        [, bottom] = path[i + 1],
+        x = sign * 0.5;
+      const side = [
+        [x, bottom, -0.5],
+        [x, y, -0.5],
+        [x, y, z],
+        [x, bottom, z]
+      ];
+      face(0.96, ...(sign > 0 ? side : side.reverse()));
+    }
+  return build(true);
+}
+UNIT.bracket = cantilever();
 
 // A long ridge, a shallow sweep near the eaves, a steeper upper slope and raised
 // ridges on all four hips. On lower storeys the centre is an opening for the next
@@ -67,13 +113,13 @@ function tileCanopy(ridge, lower) {
     [-1, -1],
     [-1, 0]
   ];
-  const point = ([x, z], t, y) => [x * (0.5 * (1 - t) + t * ridge), y + Math.pow(Math.abs(x * z), 4) * (1 - t) * 0.23, z * (1 - t) * 0.5];
+  const point = ([x, z], t, y) => [x * (0.5 * (1 - t) + t * ridge), y + Math.pow(Math.abs(x * z), 4) * (1 - t) * 0.292, z * (1 - t) * 0.5];
   const ring = (t, y) => perimeter.map((p) => point(p, t, y));
-  const drip = ring(0, -0.11),
+  const drip = ring(0, -0.154),
     lip = ring(0, -0.04),
     edge = ring(0, 0),
-    sweep = ring(0.32, 0.18);
-  const crest = lower ? ring(0.63, 0.54) : ring(1, 1);
+    sweep = ring(0.36, 0.151);
+  const crest = lower ? ring(0.68, 0.526) : ring(1, 1);
   function connect(a, b, shade) {
     for (let i = 0; i < perimeter.length; i++) {
       const j = (i + 1) % perimeter.length;
@@ -82,16 +128,25 @@ function tileCanopy(ridge, lower) {
       face(shade, ...points);
     }
   }
-  connect(drip, lip, 0.44);
-  connect(lip, edge, 1.65);
+  connect(drip, lip, 0.255);
+  connect(lip, edge, 1.72);
   connect(edge, sweep, 0.9);
-  connect(sweep, crest, 1);
+  const shoulder = !lower && ridge > 0.15 ? ring(0.72, 0.538) : null;
+  if (shoulder) {
+    connect(sweep, shoulder, 0.96);
+    connect(shoulder, crest, 1.09);
+  } else connect(sweep, crest, 1);
   for (const i of [0, 3, 5, 8]) {
     const [sx, sz] = perimeter[i];
     const high = ([x, y, z]) => [x, y + 0.067, z];
     for (const [a, b] of [
       [edge[i], sweep[i]],
-      [sweep[i], crest[i]]
+      ...(shoulder
+        ? [
+            [sweep[i], shoulder[i]],
+            [shoulder[i], crest[i]]
+          ]
+        : [[sweep[i], crest[i]]])
     ]) {
       const p = high(a),
         q = high(b);
@@ -126,14 +181,35 @@ function plainRoof(r) {
 }
 UNIT.hip = plainRoof(0.22);
 UNIT.gable = plainRoof(0.5);
+// Short end hips and a swept skirt. Give even the smallest house a dark
+// fascia below its projecting tiles without paying for a pavilion roof.
+function laneRoof() {
+  const { face, build } = facets();
+  for (const s of [-1, 1]) {
+    const a = [-0.5 * s, 0, 0.5 * s],
+      b = [0.5 * s, 0, 0.5 * s],
+      left = [-0.459 * s, 0.215, 0.32 * s],
+      right = [0.459 * s, 0.215, 0.32 * s];
+    const l = [-0.399 * s, 1, 0],
+      r = [0.399 * s, 1, 0],
+      c = [0.5 * s, 0, -0.5 * s];
+    face(0.24, [-0.5 * s, -0.162, 0.5 * s], [0.5 * s, -0.162, 0.5 * s], b, a);
+    face(0.83, a, b, right, left);
+    face(1, left, right, r, l);
+    face(0.6, b, c, [0.459 * s, 0.215, -0.32 * s], right);
+    face(0.79, right, [0.459 * s, 0.215, -0.32 * s], r);
+  }
+  return build();
+}
+UNIT.laneRoof = laneRoof();
 
 export function roofAt(builder, at, w, d, rise, colour, rotation = 0, { coarse = false, lower = false, gable = false, ridgeGold = false } = {}) {
   const type = w / d < 1.28 ? 0 : w / d < 2 ? 1 : 2;
-  const shape = gable ? UNIT.gable : coarse ? UNIT.hip : canopies[type][Number(lower)];
+  const shape = coarse ? (gable ? UNIT.gable : UNIT.hip) : gable ? UNIT.laneRoof : canopies[type][Number(lower)];
   const rotationY = [0, rotation, 0];
   builder.add(shape, { position: at, rotation: rotationY, scale: [w, rise, d], color: colour, keepColors: true });
   if (coarse || lower) return;
-  const length = gable ? w : w * [0.22, 0.42, 0.58][type];
+  const length = gable ? w * 0.809 : w * [0.22, 0.42, 0.58][type];
   const [x, y, z] = at;
   const cap = (dx, h, width, height, depth, color) =>
     builder.add(UNIT.box, {
@@ -142,13 +218,13 @@ export function roofAt(builder, at, w, d, rise, colour, rotation = 0, { coarse =
       scale: [width, height, depth],
       color
     });
-  cap(0, rise + 0.016, length + 0.06, 0.076, 0.09, ridgeGold ? 0x94703b : tint(colour, 1.46));
+  cap(0, rise + 0.016, length + 0.06, 0.076, 0.09, ridgeGold ? 0x756047 : tint(colour, 1.28));
   if (!gable && w > 1.75) {
     for (const sign of [-1, 1]) {
-      cap(sign * length * 0.5, rise + 0.063, 0.085, 0.19, 0.1, ridgeGold ? 0xbc8c4d : 0x73664d);
+      cap(sign * length * 0.5, rise + 0.063, 0.085, 0.19, 0.1, ridgeGold ? 0x957048 : 0x73664d);
       if (ridgeGold) {
         cap(sign * (length * 0.5 + 0.062), rise + 0.118, 0.105, 0.08, 0.115, 0x885426);
-        cap(sign * (length * 0.5 + 0.102), rise + 0.169, 0.051, 0.117, 0.088, 0xbe8636);
+        cap(sign * (length * 0.5 + 0.102), rise + 0.169, 0.051, 0.117, 0.088, 0x9f7137);
       }
     }
   }
@@ -175,50 +251,80 @@ export function pavilion(
       color
     });
   let base = 0;
-  const column = ornate ? 0x912e1a : 0x6a3524;
+  const column = ornate ? 0x652516 : 0x502b21;
+  const panel = (px, py, pz, width, height, color, shape = UNIT.panel) =>
+    b.body.add(shape, { position: at(px, py, pz), scale: [width, height, 1], rotation, color });
   for (let i = 0; i < tiers; i++) {
     const height = i === 0 ? h : Math.max(0.59, h * 0.79),
       lower = i < tiers - 1;
     const rw = w + 2 * overhang,
       rd = d + 2 * overhang;
-    const rise = Math.min(rd * 0.43, w * 0.44, 1.24);
-    block(0, base + height * 0.5, 0, w, height, d, body);
+    const rise = Math.min(rd * 0.399, w * 0.45, 1.29);
+    const inset = coarse ? 0 : Math.min(0.21, d * 0.13);
+    if (coarse) block(0, base + height * 0.5, 0, w, height, d, body);
+    else
+      b.body.add(UNIT.room, {
+        position: at(0, base + height * 0.5, -inset * 0.5),
+        scale: [w - 0.07, height, d - inset],
+        rotation,
+        color: tint(body, 0.74),
+        keepColors: true
+      });
     if (!coarse) {
       const bays = w > 3.2 ? 5 : w > 1.2 ? 3 : 1;
       // Broad dark openings contrast with the posts even on the small gate towers.
-      block(0, base + height * 0.51, d * 0.5 + 0.011, w * 0.87, height * 0.72, 0.032, 0x352224);
-      block(0, base + height * 0.92, 0, w + 0.17, 0.12, d + 0.16, column);
-      block(0, base + height * 0.83, d * 0.5 + 0.085, w + 0.19, 0.042, 0.07, ornate ? 0xc88940 : 0x996143);
+      const wallPlane = d * 0.5 - inset + 0.009;
+      panel(0, base + height * 0.49, wallPlane, w * 0.932, height * 0.846, 0x241918);
+      block(0, base + 0.037, 0, w + 0.224, 0.081, d + 0.33, 0x48352b);
+      block(0, base + height * 0.928, 0, w + 0.31, 0.127, d + 0.31, 0x37221c);
+      block(0, base + height * 0.83, d * 0.5 + 0.085, w + 0.19, 0.042, 0.07, ornate ? 0xa37a42 : 0x76442a);
       for (let j = 0; j <= bays; j++) {
         const offset = w * (j / bays - 0.5);
-        block(offset, base + height * 0.49, d * 0.5 + 0.07, 0.088, height, 0.09, column);
-        if (ornate || w > 1.75) block(offset, base + height - 0.075, d * 0.5 + 0.12, 0.16, 0.1, 0.21, 0x643223);
+        block(offset, base + height * 0.49, d * 0.5 + 0.07, ornate ? 0.116 : 0.083, height, ornate ? 0.118 : 0.093, column);
+        if (ornate) {
+          b.body.add(UNIT.bracket, {
+            position: at(offset, base + height - 0.135, d * 0.5 + 0.121),
+            scale: [0.197, 0.173, 0.279],
+            rotation,
+            color: 0x805332,
+            keepColors: true
+          });
+          block(offset, base + 0.101, d * 0.5 + 0.07, 0.142, 0.068, 0.145, 0x765337);
+        }
+        if (!ornate && w > 1.75) block(offset, base + height - 0.075, d * 0.5 + 0.12, 0.16, 0.1, 0.21, 0x643223);
       }
       if (w > 1.75) {
         // End windows face the oblique street-level camera on a city visit.
         for (const sign of [-1, 1]) {
-          block(sign * w * 0.5, base + height * 0.5, 0, 0.035, height * 0.55, d * 0.68, 0x402722);
-          for (const along of [-1, 1]) block(sign * (w * 0.5 + 0.02), base + height * 0.5, d * along * 0.18, 0.042, height * 0.58, 0.058, column);
+          b.body.add(UNIT.lattice, {
+            position: at(sign * (w * 0.5 - 0.031), base + height * 0.53, -inset * 0.5),
+            rotation: [0, rot + (sign * Math.PI) / 2, 0],
+            scale: [d * 0.62, height * 0.46, 1],
+            color: 0x865d39
+          });
+          for (const along of [-1, 1])
+            block(sign * (w * 0.5 - 0.015), base + height * 0.5, d * along * 0.322 - inset * 0.5, 0.067, height * 0.89, 0.063, column);
         }
       }
       if (ornate) {
-        block(0, base + height * 0.51, d * 0.5 + 0.033, (w / bays) * 0.82, height * 0.73, 0.025, 0x512519);
-        block(0, base + height * 0.51, d * 0.5 + 0.051, 0.045, height * 0.72, 0.043, 0x2a2019);
+        panel(0, base + height * 0.47, wallPlane + 0.007, (w / bays) * 0.83, height * 0.77, 0x60271b);
+        block(0, base + height * 0.51, wallPlane + 0.018, 0.045, height * 0.72, 0.043, 0x2a2019);
         block(0, base + height * 0.83, d * 0.5 + 0.13, (w / bays) * 0.81, 0.154, 0.049, 0x402c22);
         block(0, base + height * 0.83, d * 0.5 + 0.16, (w / bays) * 0.56, 0.054, 0.022, 0xab7035);
         for (let j = 0; j < bays; j++) {
           const offset = w * ((j + 0.5) / bays - 0.5);
           if (!offset) continue;
           const bw = w / bays;
-          block(offset, base + height * 0.55, d * 0.5 + 0.038, bw * 0.63, height * 0.42, 0.032, 0x996039);
-          for (const sign of [-1, 1]) block(offset + sign * bw * 0.125, base + height * 0.55, d * 0.5 + 0.059, 0.035, height * 0.42, 0.03, 0x442324);
+          panel(offset, base + height * 0.53, wallPlane + 0.008, bw * 0.78, height * 0.55, 0xb0723a, UNIT.lattice);
+          block(offset, base + height * 0.264, wallPlane + 0.026, bw * 0.872, 0.055, 0.069, 0x673b24);
+          if (i > 0) block(offset, base + 0.147, d * 0.5 + 0.136, bw, 0.053, 0.051, 0x6b311a);
         }
       }
-      if (i > 0) block(0, base + 0.19, 0, w + 0.14, 0.085, d + 0.15, 0x9b5530);
+      if (i > 0) block(0, base + 0.109, 0, w + 0.222, 0.061, d + 0.29, 0x70452b);
     }
     roofAt(b.roof, at(0, base + height, 0), rw, rd, rise, roof, rot, { coarse, lower, ridgeGold: ornate });
     if (!lower) return y + base + height + rise;
-    base += height + rise * 0.24;
+    base += height + rise * 0.355;
     w *= 0.77;
     d *= 0.76;
     overhang *= 0.93;
@@ -231,12 +337,14 @@ function treeShape(cypress) {
   const layers = cypress
     ? [
         [0, 0.8, 0, 0.6, 1, 0.6, 0.54],
-        [0.025, 1.25, 0.01, 0.42, 1, 0.44, 0.84]
+        [0.025, 1.25, 0.01, 0.42, 0.915, 0.44, 0.84],
+        [-0.113, 0.971, 0.077, 0.429, 0.551, 0.435, 0.76]
       ]
     : [
         [-0.22, 0.75, 0, 0.88, 0.7, 0.83, 0.7],
         [0.19, 0.85, 0.07, 0.77, 0.65, 0.68, 0.9],
-        [-0.025, 1.09, -0.07, 0.79, 0.63, 0.74, 1.13]
+        [-0.025, 1.09, -0.07, 0.71, 0.54, 0.695, 1.03],
+        [-0.168, 0.965, 0.238, 0.49, 0.418, 0.498, 0.98]
       ];
   for (const [x, y, z, w, h, d, v] of layers) b.add(UNIT.crown, { position: [x, y, z], scale: [w, h, d], color: [v, v, v * 0.92] });
   return b.build();

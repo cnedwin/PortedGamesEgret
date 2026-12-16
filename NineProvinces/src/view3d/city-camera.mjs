@@ -1,6 +1,6 @@
 // Compass on the miniature. The normal campaign remains north-up. Offsetting
 // the *aim*, not the viewport, keeps projection and ray picking reciprocal.
-export const STUDY_DISTANCE=10;
+export const STUDY_DISTANCE=7.8;
 const radians=Math.PI/180;
 export function campaignPitch(d){
   if(d<20)return (30+12*Math.max(0,(d-STUDY_DISTANCE)/(20-STUDY_DISTANCE)))*radians;

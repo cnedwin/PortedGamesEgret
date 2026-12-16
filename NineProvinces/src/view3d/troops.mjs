@@ -13,9 +13,10 @@ import { UNITS } from '../data/battle.mjs';
 import { siegeRam, siegeRamBeam } from './siege-ram.mjs';
 import { siegeTower, catapult, catapultBase, catapultArm, catapultStone, towerBoardingDeck } from './siege-tall-equipment.mjs';
 import { sculpt } from './figure-sculpt.mjs';
-import { soldier, boot, commandDress, HIP, SADDLE, ELEPHANT_SEAT } from './figure-company.mjs';
+import { soldier, boot, SOLE_DEPTH, SOLE_OFFSET, HIP, SADDLE, ELEPHANT_SEAT } from './figure-company.mjs';
+import { portrait, mantle } from './figure-portrait.mjs';
 import { mount, mountLeg, MOUNT_HIP, MOUNT_WIDTH, MOUNT_SPAN } from './figure-mounts.mjs';
-import { boat, standard } from './figure-standards.mjs';
+import { boat, standard, breezeFor } from './figure-standards.mjs';
 
 export function figureOf(unit) {
   const u = UNITS[unit];
@@ -65,10 +66,16 @@ function buildFigure(kind, detail) {
     case 'fetlock':
     case 'elephant-leg':
       return mountLeg(kind === 'elephant-leg', detail);
+    case 'helm':
+    case 'topknot':
     case 'commander':
     case 'guanyu':
     case 'huangzhong':
-      return commandDress(kind, detail);
+      return portrait(kind, detail);
+    case 'cape-guanyu':
+    case 'cape-huangzhong':
+    case 'cape-commander':
+      return mantle(kind.slice(5), detail);
     case 'boat':
     case 'louchuan':
       return boat(detail, kind === 'louchuan');
@@ -103,12 +110,18 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
   const detail = quality !== 'low';
   const plainMaterial = createStandardMaterial3D({
     vertexColors: true,
-    roughness: 0.78,
-    metallic: 0.09,
-    emissive: 0x3b2f2b,
-    emissiveIntensity: 0.29
+    roughness: 0.72,
+    metallic: 0.18,
+    emissive: 0x543d33,
+    emissiveIntensity: 0.19
   });
-  const coatMaterial = createStandardMaterial3D({ vertexColors: true, roughness: 0.92, metallic: 0, emissive: 0x30251f, emissiveIntensity: 0.25 });
+  const coatMaterial = createStandardMaterial3D({
+    vertexColors: true,
+    roughness: 0.92,
+    metallic: 0,
+    emissive: 0x30251f,
+    emissiveIntensity: 0.25
+  });
   const contactMaterial = createUnlitMaterial3D({ vertexColors: true, alphaMode: 'blend', depthWrite: false });
   const kinds = new Map();
   function batch(kind) {
@@ -121,7 +134,7 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
       ? capacity * 4
       : kind === 'boot'
         ? capacity * 2
-        : riders.has(kind) || infantry.has(kind) || contact
+        : riders.has(kind) || infantry.has(kind) || kind === 'helm' || kind === 'topknot' || contact
           ? capacity
           : Math.ceil(capacity / 6);
     function addMesh(geometry, material, suffix) {
@@ -138,7 +151,7 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
     }
     const plain = addMesh(shape.plain, contact ? contactMaterial : plainMaterial, 'plain');
     const coat = addMesh(shape.coat, coatMaterial, 'coat');
-    const k = { plain, coat, cap, n: 0 };
+    const k = { plain, coat, cap, n: 0, flutter: kind === 'standard' ? breezeFor(shape) : null };
     kinds.set(kind, k);
     return k;
   }
@@ -164,12 +177,16 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
     k.plain.setMatrixAt(k.n, m);
     if (k.coat) {
       k.coat.setMatrixAt(k.n, m);
-      k.coat.setColorAt(k.n, colour[0], colour[1], colour[2]);
+      // Vegetable dyes under a warm grazing light. Preserve the faction
+      // hue on silk without the full display saturation used by UI markers.
+      const silk = kind === 'standard';
+      const intensity = silk ? 0.21 : 0.2;
+      k.coat.setColorAt(k.n, 0.014 + intensity * colour[0], 0.016 + intensity * 0.68 * colour[1], 0.029 + intensity * 0.92 * colour[2]);
     }
     k.n++;
   }
 
-  function add(kind, x, y, z, yaw, colour, lean = 0, scale = 1, phase = 0, travel = 0, leader = null) {
+  function add(kind, x, y, z, yaw, colour, lean = 0, scale = 1, phase = 0, travel = 0, leader = null, wind = 0, gaze = 0) {
     const mounted = riders.has(kind),
       tall = kind === 'elephant';
     if (!mounted && !infantry.has(kind)) {
@@ -177,6 +194,7 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
         instance('contact', x, y + 0.026, z, yaw, colour, 0, scale * 0.54, scale * 0.72);
       }
       instance(kind, x, y, z, yaw, colour, lean, scale);
+      if (kind === 'standard') kinds.get(kind).flutter(phase);
       return;
     }
     const sin = Math.sin(yaw),
@@ -184,14 +202,15 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
     const hip = mounted ? MOUNT_HIP : HIP,
       seat = tall ? ELEPHANT_SEAT : mounted ? SADDLE : 0;
     const span = tall ? 0.213 : mounted ? MOUNT_SPAN : 0;
-    const width = tall ? 0.128 : mounted ? MOUNT_WIDTH : 0.049;
+    const width = tall ? 0.128 : mounted ? MOUNT_WIDTH : leader ? 0.051 : 0.043;
     // Legs move in opposing pairs around the local hip. The stance side
     // follows the ground while the returning foot clears it.
-    const swing = (mounted ? 0.046 : 0.085) + Math.sin(phase) * travel * (tall ? 0.24 : mounted ? 0.46 : 0.53);
+    const swing =
+      (mounted ? 0.046 : 0.115 + 0.064 * Math.sin(phase) * (1 - travel)) + Math.sin(phase) * travel * (tall ? 0.24 : mounted ? 0.46 : 0.53);
     const pivot = hip * scale * Math.cos(swing),
       lift = Math.cos(phase) * travel * scale * (mounted ? 0.065 : 0.053);
-    const soleDepth = tall ? 0.082 * Math.cos(Math.PI / 6) : mounted ? 0.051 * Math.SQRT1_2 : (detail ? 0.074 : 0.063) * Math.SQRT1_2;
-    const soleOffset = tall ? 0 : mounted ? 0.011 : detail ? 0.021 : 0.018;
+    const soleDepth = tall ? 0.082 * Math.cos(Math.PI / 6) : mounted ? 0.051 * Math.SQRT1_2 : SOLE_DEPTH;
+    const soleOffset = tall ? 0 : mounted ? 0.011 : SOLE_OFFSET;
     const leg = tall ? 'elephant-leg' : mounted ? 'fetlock' : 'boot';
     for (let side = -1; side <= 1; side += 2) {
       for (let rank = 1; rank >= (mounted ? -1 : 1); rank -= 2) {
@@ -205,7 +224,7 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
           x + dx * cos + dz * sin,
           y + pivot + clearance * scale + Math.max(0, -sign * lift),
           z - dx * sin + dz * cos,
-          yaw,
+          yaw + (mounted ? 0 : side * 0.135 * (1 - 0.72 * travel)),
           colour,
           sign * swing,
           scale
@@ -217,10 +236,27 @@ export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}
       bz = z + cos * shift,
       by = y + pivot - Math.cos(lean) * hip * scale;
     instance(kind, bx, by, bz, yaw, colour, lean, scale);
+    const offset = Math.sin(lean) * seat * scale;
+    const hx = bx + sin * offset,
+      hy = by + Math.cos(lean) * seat * scale,
+      hz = bz + cos * offset;
     if (leader) {
       const style = leader === 'guanyu' || leader === 'huangzhong' ? leader : 'commander';
-      const offset = Math.sin(lean) * seat * scale;
-      instance(style, bx + sin * offset, by + Math.cos(lean) * seat * scale, bz + cos * offset, yaw, colour, lean, scale);
+      instance(style, hx, hy, hz, yaw, colour, lean, scale);
+      const trail = (Math.sin(lean) * 0.474 - Math.cos(lean) * 0.04) * scale;
+      instance(
+        'cape-' + style,
+        hx + sin * trail,
+        hy + (0.474 * Math.cos(lean) + 0.04 * Math.sin(lean)) * scale,
+        hz + cos * trail,
+        yaw + wind * 0.12,
+        colour,
+        lean + 0.28 * travel + 0.13 * wind,
+        scale
+      );
+    } else {
+      const light = kind === 'bow' || kind === 'bow-loose' || kind === 'horsebow' || kind === 'whitehorse';
+      instance(light ? 'topknot' : 'helm', hx, hy, hz, yaw + gaze, colour, lean, scale);
     }
     instance('contact', x, y + 0.021, z, yaw, colour, 0, scale * (tall ? 0.33 : mounted ? 0.23 : 0.188), scale * (mounted ? 0.46 : 0.156));
   }

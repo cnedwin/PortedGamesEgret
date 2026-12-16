@@ -27,7 +27,7 @@ const north = {
   houseWalls: [0x9a805e, 0x8e7a60, 0xaf9d7f, 0x947255],
   trees: [0x384e30, 0x56683a, 0x736625],
   cloth: [0x85351b, 0xa87936, 0x365153, 0x8e4f2b],
-  bloom: 0xbd7764
+  bloom: 0x975e55
 };
 const south = {
   ...north,
@@ -44,7 +44,7 @@ const south = {
   houseWalls: [0xb2a581, 0xb8ad95, 0x9a886f, 0xb7a58a],
   trees: [0x2c5232, 0x3c602d, 0x586331],
   cloth: [0xa04a26, 0x285e62, 0xa97c35, 0x813c32],
-  bloom: 0xc67873
+  bloom: 0x9f6156
 };
 const west = {
   ...north,
@@ -64,15 +64,23 @@ const west = {
   frontier: true,
   bloom: null
 };
-const shu = { ...south, region: 'shu', roof: 0x21453d, gateRoof: 0x324638, trees: [0x46662b, 0x48712f, 0x2b4b32], bloom: 0xd37e71 };
-const coastal = { ...south, region: 'coast', court: 'market', roof: 0x243b4a, gateRoof: 0x2b3741, wall: 0x776d59, cloth: [0x935039, 0x425878, 0xb98b51, 0x336c68] };
+const shu = { ...south, region: 'shu', roof: 0x21453d, gateRoof: 0x324638, trees: [0x46662b, 0x48712f, 0x2b4b32], bloom: 0xa25751 };
+const coastal = {
+  ...south,
+  region: 'coast',
+  court: 'market',
+  roof: 0x243b4a,
+  gateRoof: 0x2b3741,
+  wall: 0x776d59,
+  cloth: [0x935039, 0x425878, 0xb98b51, 0x336c68]
+};
 const march = { ...north, region: 'march', court: 'frontier', roof: 0x3b3441, gateRoof: 0x3c3437, frontier: true, bloom: null };
 const provinces = { yi: shu, yang: coastal, jing: south, jiao: south, liang: west, yong: west, bing: march, you: march, qing: coastal, xu: coastal };
 export const CITY_IDENTITIES = {
   changan: {
     ...west,
     id: 'western-capital',
-    roof: 0x423644,
+    roof: 0x302833,
     gateRoof: 0x42302a,
     frontier: false,
     landmarks: ['未央宫高台', '长乐宫院', '汉式双阙'],
@@ -82,7 +90,7 @@ export const CITY_IDENTITIES = {
   luoyang: {
     ...north,
     id: 'eastern-capital',
-    roof: 0x1f454a,
+    roof: 0x202e35,
     gateRoof: 0x283642,
     landmarks: ['南北双宫', '两宫复道', '宫阙礼制院'],
     palace: 'twin-palaces',
@@ -101,7 +109,7 @@ export const CITY_IDENTITIES = {
   xiakou: { ...south, id: 'river-fortress', roof: 0x25404e, landmarks: ['夏口江防望楼', '水军营院'], palace: 'river-watch', harbour: 'naval' },
   guangling: { ...coastal, id: 'canal-market', roof: 0x484332, landmarks: ['广陵粮仓', '漕运商院'], palace: 'granaries', harbour: 'grain' },
   nanhai: { ...south, id: 'maritime-trade', roof: 0x66432d, landmarks: ['南海商仓', '海贸船场'], palace: 'maritime-market', harbour: 'sea' },
-  chengdu: { ...shu, id: 'brocade-city', roof: 0x285137, landmarks: ['蜀锦作坊', '官署庭院', '锦坊花圃'], palace: 'brocade', harbour: false },
+  chengdu: { ...shu, id: 'brocade-city', roof: 0x1c352d, landmarks: ['蜀锦作坊', '官署庭院', '锦坊花圃'], palace: 'brocade', harbour: false },
   xuchang: { ...north, id: 'court-city', roof: 0x343347, landmarks: ['官署三院', '许县双阙'], palace: 'court', harbour: false },
   ye: { ...north, id: 'northern-seat', roof: 0x26344a, landmarks: ['邺城台榭', '漳滨仓院'], palace: 'terrace', harbour: false },
   wuwei: { ...west, id: 'hexi-frontier', landmarks: ['河西烽燧链', '边郡戍院'], palace: 'frontier', harbour: false },
@@ -243,7 +251,7 @@ function prismHull() {
     positions.push(...keel[i], ...top[i], ...top[j], ...keel[i], ...top[j], ...keel[j]);
     positions.push(0, 0.3, 0, ...top[j], ...top[i]);
   }
-  return createGeometry3D({ positions });
+  return createGeometry3D({ positions, uvs: new Float32Array((positions.length / 3) * 2) });
 }
 const hull = prismHull();
 
@@ -253,9 +261,9 @@ export function buildCityLandmarks(b, f, level, kit, { coarse = false, layout = 
   const sides = [-1, 1];
   const at = (x, y, z) => [f.x + x, level + y, f.z + z];
   const block = (builder, x, y, z, w, h, d, color, shape = UNIT.box) => builder.add(shape, { position: at(x, y, z), scale: [w, h, d], color });
-  const clay = tint(style.wall, 1.25),
-    slab = tint(style.wall, 1.42),
-    wood = 0x71311d;
+  const clay = tint(style.wall, 1.065),
+    slab = tint(style.wall, 1.232),
+    wood = 0x53281a;
   const plant = (x, z, size, blossom = false) => tree(b.body, at(x, 0.12, z), size, (blossom && style.bloom) || style.trees[0], !blossom);
   function hall(x, z, w, d, height, { base = 0.27, tiers = 1, body = style.plaster, ornate = true, roof = style.roof } = {}) {
     block(b.stone, x, base * 0.5, z, w + 0.62, base, d + 0.62, clay, UNIT.batter);
@@ -285,7 +293,7 @@ export function buildCityLandmarks(b, f, level, kit, { coarse = false, layout = 
     else {
       beam(0.17, length, 0.27, 0.78, clay);
       beam(height - 0.08, length, 0.16, 0.63, wood);
-      beam(0.42, length, 0.16, 0.65, 0x944023);
+      beam(0.42, length, 0.16, 0.65, 0x5a2c1e);
       const bays = Math.ceil(length / 0.75);
       for (let i = 0; i <= bays; i++) beam(height * 0.5, 0.125, height, 0.57, wood, length * (i / bays - 0.5));
     }
@@ -318,6 +326,18 @@ export function buildCityLandmarks(b, f, level, kit, { coarse = false, layout = 
       block(b.body, px, 0.52, pz + l * 0.43, w * 0.134, 0.42, 0.16, 0x78371d);
       block(b.body, px, 1.39, pz, 0.076, 1.85, 0.076, 0x543b29);
       block(b.body, px, 2.13, pz, w * 0.24, 0.067, 0.061, 0x52362a);
+      for (const end of sides) {
+        const reach = end * l * 0.378;
+        b.body.add(UNIT.box, {
+          position: at(px, 1.413, pz + reach * 0.5),
+          scale: [0.026, Math.hypot(1.4, reach), 0.026],
+          rotation: [-Math.atan2(reach, 1.4), 0, 0],
+          color: 0x33281e
+        });
+        for (const dx of sides) block(b.body, px + dx * w * 0.084, 0.807, pz + end * l * 0.304, 0.061, 0.341, 0.061, 0x673a1f);
+        block(b.body, px, 0.992, pz + end * l * 0.304, w * 0.209, 0.058, 0.076, 0x886443);
+      }
+      block(b.body, px, 0.69, pz, w * 0.141, 0.043, l * 0.498, 0x432a1c);
       block(b.body, px + w * 0.056, 2.17, pz + 0.025, w * 0.16, 0.18, 0.045, 0x9f391c);
     }
   }
@@ -331,17 +351,19 @@ export function buildCityLandmarks(b, f, level, kit, { coarse = false, layout = 
     enclosure(p);
     if (kind === 'north-palace' || kind === 'south-palace') {
       const north = kind === 'north-palace',
-        base = north ? 0.95 : 0.53;
+        base = north ? 1.238 : 0.651;
       const az = z - d * 0.17,
         aw = w * (north ? 0.67 : 0.59),
-        ad = d * 0.355;
-      hall(x, az, aw, ad, north ? 1.14 : 0.81, { base, tiers: 2, body: 0x88311c });
+        ad = d * 0.397;
+      hall(x, az, aw, ad, north ? 1.238 : 0.887, { base, tiers: 2, body: 0x62251a });
       if (!coarse) {
         steps(x, az + ad * 0.5 + 0.31, aw * 0.49, base, north ? 6 : 4);
         for (const side of sides) {
           const px = x + side * w * 0.365;
           plant(px, az + d * 0.16, north ? 1.12 : 0.87);
           que(x + side * w * 0.285, z + d * 0.365, north ? 1.85 : 1.29);
+          block(b.stone, x + side * aw * 0.364, base + 0.127, az + ad * 0.5 + 0.228, aw * 0.208, 0.075, 0.086, slab);
+          for (const rail of sides) block(b.stone, x + side * aw * (0.364 + rail * 0.094), base + 0.142, az + ad * 0.5 + 0.228, 0.085, 0.284, 0.085, slab);
           block(b.body, x + side * w * 0.11, 0.113, z + d * 0.35, 0.078, 0.028, d * 0.3, style.edging);
         }
       }
@@ -358,15 +380,15 @@ export function buildCityLandmarks(b, f, level, kit, { coarse = false, layout = 
           plant(x + side * w * 0.399, z + d * 0.185, 1.36);
         }
       }
-      hall(x, az, aw, ad, 1.24, { base: 1.43, tiers: 2, body: 0x873019 });
+      hall(x, az, aw, ad, 1.24, { base: 1.43, tiers: 2, body: 0x65281b });
     } else if (kind === 'changle') {
-      hall(x, z - d * 0.22, w * 0.62, d * 0.32, 0.9, { base: 0.53, body: 0x9a4627 });
+      hall(x, z - d * 0.22, w * 0.62, d * 0.32, 0.9, { base: 0.53, body: 0x672e1d });
       for (const side of sides) {
         gallery(x + side * w * 0.35, z + d * 0.21, d * 0.39, 0.82);
         if (!coarse) plant(x + side * w * 0.165, z + d * 0.21, 0.83);
       }
     } else if (kind === 'administration') {
-      hall(x, z - d * 0.276, w * 0.6, d * 0.204, 1.05, { base: 0.73, tiers: 2, body: 0x803027 });
+      hall(x, z - d * 0.276, w * 0.6, d * 0.204, 1.05, { base: 0.73, tiers: 2, body: 0x612218 });
       for (const side of sides) {
         hall(x + side * w * 0.329, z + d * 0.058, w * 0.18, d * 0.27, 0.65, { base: 0.23, ornate: false });
         que(x + side * w * 0.24, z + d * 0.373, 1.94);
@@ -378,6 +400,10 @@ export function buildCityLandmarks(b, f, level, kit, { coarse = false, layout = 
       if (!coarse) {
         steps(x, z - d * 0.15, 2.27, 0.74);
         gallery(x, z + d * 0.24, w * 0.316, 0.68, false);
+        for (const side of sides) {
+          for (let i = 0; i < 4; i++) vendor(b.body, at(x + side * w * 0.063, 0.107, z + d * (0.041 * i + 0.008)), (i + 1) % 3, side * 2.8);
+          block(b.stone, x + side * w * 0.111, 0.117, z + d * 0.052, 0.099, 0.039, d * 0.223, slab);
+        }
       }
     } else if (kind === 'river-court') {
       const along = z - d * 0.14;
@@ -424,12 +450,25 @@ export function buildCityLandmarks(b, f, level, kit, { coarse = false, layout = 
         vendor(b.body, at(x - w * 0.13, 0.108, z + d * 0.402), 1, 0.51);
         vendor(b.body, at(x - w * 0.07, 0.108, z + d * 0.415), 0, -1.62);
       }
-      const silks = [0x276179, 0xa33125, 0x72324d, 0xc18022, 0x286657];
+      const silks = [0x234454, 0x792617, 0x49233a, 0x935f24, 0x234f44];
       for (let i = 0; i < silks.length; i++) {
         const px = x + (i - 2) * w * 0.113;
         block(b.body, px, 0.88, z + d * 0.123, w * 0.096, 0.04, d * 0.443, silks[i]);
         if (coarse) continue;
-        block(b.body, px, 0.65, z + d * 0.343, w * 0.096, 0.5, 0.043, silks[i]);
+        block(b.body, px, 0.621, z + d * 0.343, w * 0.096, 0.54, 0.043, silks[i]);
+        // Alternating brocade borders cast across the loom and down the hanging end.
+        for (const sign of sides) {
+          block(b.body, px + sign * w * 0.039, 0.903, z + d * 0.123, w * 0.006, 0.009, d * 0.432, 0x986a3c);
+          block(b.body, px + sign * w * 0.039, 0.626, z + d * 0.343 + 0.023, w * 0.006, 0.519, 0.009, 0xa17644);
+        }
+        for (let j = -2; j <= 2; j++) {
+          b.body.add(UNIT.box, {
+            position: at(px, 0.905, z + d * (0.123 + j * 0.053)),
+            scale: [w * 0.021, 0.011, w * 0.021],
+            rotation: [0, Math.PI / 4, 0],
+            color: j % 2 === 0 ? 0xac8348 : 0x7a5637
+          });
+        }
         for (const end of sides) {
           block(b.body, px, 0.47, z + d * (0.123 + end * 0.213), 0.067, 0.92, 0.062, 0x604228);
           for (const k of [0, 1]) block(b.body, px, 0.909, z + d * (0.123 + end * (0.17 + k * 0.023)), w * 0.096, 0.02, 0.076, 0xb89459);

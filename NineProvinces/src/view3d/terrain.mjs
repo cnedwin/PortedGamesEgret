@@ -12,16 +12,60 @@ import { TILE, COLUMNS, ROCK, sampleTerrainTile } from './terrain-sampling.mjs';
 import { createTerrainSampler } from './terrain-sampler.mjs';
 export { TILE, groundColour } from './terrain-sampling.mjs';
 
+// One tileable 256 KiB data map for the entire realm. The standard material
+// uses R for occlusion (neutral here); G holds earth clumps, B the exposed
+// edges of gravel, and A broken straw. Native mip levels filter the grain.
+function soilTexture() {
+  const size=256, n=size*size, data=new Uint8ClampedArray(n*4);
+  const sample=(x,z)=>((z&255)<<8)+(x&255);
+  let seed=0x75a21b;
+  function random() {
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  }
+  // Periodic midpoint displacement. Start with independent 32-texel cells
+  // and displace their shared centres down to individual grains.
+  const dirt=new Float32Array(n);
+  for(let z=0;z<size;z+=32)for(let x=0;x<size;x+=32)dirt[sample(x,z)]=random();
+  let amplitude=0.81;
+  for(let step=32;step>1;step/=2) {
+    const h=step/2;
+    for(let z=0;z<size;z+=step)for(let x=0;x<size;x+=step) {
+      const a=dirt[sample(x,z)], b=dirt[sample(x+step,z)], c=dirt[sample(x,z+step)];
+      dirt[sample(x+h,z)]=(a+b)*0.5+(random()-0.5)*amplitude;
+      dirt[sample(x,z+h)]=(a+c)*0.5+(random()-0.5)*amplitude;
+      dirt[sample(x+h,z+h)]=(a+b+c+dirt[sample(x+step,z+step)])*0.25+(random()-0.5)*amplitude;
+    }
+    amplitude*=0.73;
+  }
+  for(let z=0;z<size;z++)for(let x=0;x<size;x++) {
+    const i=sample(x,z), j=i*4;
+    const slope=dirt[sample(x+1,z+1)]-dirt[sample(x-1,z-1)];
+    data[j]=255;
+    data[j+1]=dirt[i]*255;
+    data[j+2]=128+slope*300+(random()-0.5)*95;
+    data[j+3]=128;
+  }
+  // Paired dark and sunlit flecks on pebbles and clumps of short stubble.
+  for(let i=0;i<1300;i++) {
+    const x=random()*size|0,z=random()*size|0,dx=random()*2-1,dz=random()-0.5;
+    const length=1+random()*4;
+    for(let j=0;j<length;j++) {
+      const u=x+Math.round(dx*j),v=z+Math.round(dz*j);
+      data[sample(u,v)*4+3]=30;
+      data[sample(u,v-1)*4+3]=245;
+    }
+  }
+  return new Texture3D({width:size,height:size,data:new Uint8Array(data.buffer)},
+    {colorSpace:'linear',mipmaps:true,wrapS:'repeat',wrapT:'repeat'});
+}
+
 // The ground material: grain by pixel, then the grid and its highlights, on top of the lit colour.
 const GROUND_GLSL = /* glsl */ `
 float gHash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
   q += dot(q, q.yzx + 33.33);
   return fract((q.x + q.y) * q.z);
-}
-float gNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), u.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 // Distance from a point to the edge of its hex, and that hex's centre.
 vec3 hexEdge(vec2 p) {
@@ -70,41 +114,49 @@ float domainFrontier(vec2 atlas, vec2 px) {
 vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
   vec2 p = worldPosition.xz;
   float pixel = max(length(dFdx(p)), length(dFdy(p)));
-  // Fine grain, fading where a pixel covers more than the grain.
-  float fine = 1.0 - smoothstep(0.08, 0.5, pixel);
-  float g1 = gNoise(p * 0.9), g2 = gNoise(p * 3.7 + 11.0), g3 = gNoise(p * 0.18 - 5.0);
-  float level = smoothstep(0.75, 0.95, normal.y);
-  float g4 = gNoise(p * 0.045 + 3.0);
-  vec3 c = color.rgb * (0.8 + g3 * 0.26 + (g4 - 0.5) * 0.25) * (1.0 + ((g1 - 0.5) * 0.22 + (g2 - 0.5) * 0.18 * fine) * mix(0.6, 1.0, level));
-  // Tufts on flat lowland.
-  float tuft = smoothstep(0.72, 0.9, gNoise(p * 6.5 - 3.0)) * fine * level;
-  c *= 1.0 - tuft * 0.13;
-  // Irregular parcels, raised dykes and narrow irrigation channels. All
-  // coordinates are continuous across tile boundaries. Derivative filtering
-  // fades planting rows before they can shimmer on the campaign map.
-  vec2 plot = mat2(.955,.296,-.296,.955) * p;
-  plot += vec2(1.6*g4+.44*g3,2.2*g3+.06*g1);
-  vec2 q = plot * vec2(.15,.29);
-  q.x += floor(q.y)*.47;
+  // Three octaves from the same seamless sheet. Rotate each layer so
+  // scuffs and loose gravel never line up with the planting or the hexes.
+  vec2 district = mat2(0.8,0.6,-0.6,0.8)*p;
+  vec3 land = texture(uOcclusionMap,district/157.0).gba;
+  vec3 loam = texture(uOcclusionMap,mat2(0.96,-0.28,0.28,0.96)*p/24.7).gba;
+  vec3 earth = texture(uOcclusionMap,p/4.9).gba;
+  float humus = loam.x;
+  float level = smoothstep(0.75,0.95,normal.y);
+  float tuft = smoothstep(0.34,0.68,land.x*0.56+humus*0.3+earth.x*0.14);
+  float clods = smoothstep(0.23,0.72,earth.x*0.56+humus*0.44);
+  vec3 c = color.rgb * mix(vec3(0.93,0.80,0.79),vec3(0.68,0.91,0.75),tuft*level);
+  c *= 0.75 + 0.26*land.x + 0.16*(humus-0.5);
+  // Small groups of worked strips in open lowlands. Staggered lengths,
+  // a broken ditch and weathered headlands merge back into rough pasture.
+  vec2 plot = mat2(0.91,0.415,-0.415,0.91)*p;
+  plot += vec2(1.3,-1.7)*land.x+vec2(0.11,0.19)*humus;
+  vec2 q = plot*vec2(0.10,0.207);
+  q.x += floor(q.y)*0.381;
   float crop = gHash(floor(q));
-  vec2 edge = (.5-abs(fract(q)-.5))*vec2(6.666,3.448);
-  float along = mix(plot.x,plot.y,step(.48,crop));
-  float rows = abs(fract(along*3.75)-.5)*2.;
-  float dike = 1.-smoothstep(.028,.105+pixel,min(edge.x,edge.y));
-  float checkered = smoothstep(.24,.62,g4+.13*g3)
-    * smoothstep(.88,.992,normal.y) * smoothstep(.25,1.1,worldPosition.y)
-    * (1.-smoothstep(7.,15.,worldPosition.y)) * (1.-smoothstep(.23,.62,pixel));
-  float wet = (1.-smoothstep(.16,.23,crop)) * (1.-uCustom[3].y*.74);
-  vec3 fieldDye = mix(vec3(.52,.76,.61),vec3(1.07,.92,.64),crop);
-  fieldDye = mix(fieldDye,vec3(.48,.77,.94),wet);
-  fieldDye *= 1.+(rows-.50)*.29*(1.-smoothstep(.04,.13,pixel));
-  fieldDye = mix(fieldDye,vec3(.385,.41,.32),dike*.85);
-  c *= mix(vec3(1.),fieldDye,.76*checkered);
-  // Broad patches of cloud shade and close broken turf share the noise
-  // samples above. Cooler hollows preserve the colours of the painted map.
-  float shade = smoothstep(.27,.72,g4*.66+g3*.30+g1*.04);
-  c *= mix(vec3(.59,.70,.81),vec3(1.05,1.04,1.),shade);
-  c *= 1. - .16 * smoothstep(.6,.85,g1*.55+g2*.45) * fine;
+  vec2 rim = (0.5-abs(fract(q)-0.5))*vec2(10.0,4.83);
+  float edge = min(rim.x,rim.y)+(earth.x-0.5)*0.16;
+  float head = smoothstep(0.0,0.24+pixel,edge);
+  float ditch = (1.0-smoothstep(0.06,0.16+pixel,edge))*smoothstep(-0.1,0.05,edge);
+  float worked = smoothstep(0.38,0.63,land.x*0.74+humus*0.26)
+    * smoothstep(0.91,0.986,normal.y) * smoothstep(0.35,1.15,worldPosition.y)
+    * (1.0-smoothstep(7.0,14.0,worldPosition.y)) * (1.0-smoothstep(0.22,0.63,pixel))
+    * smoothstep(0.29,0.42,crop);
+  float along = mix(plot.x,plot.y,step(0.48,crop))+(earth.x-0.5)*0.05;
+  float row = fract(along*3.6);
+  float furrow = smoothstep(0.06,0.29,row)*(1.0-smoothstep(0.32,0.92,row));
+  vec3 dye = mix(vec3(0.49,0.80,0.54),vec3(1.32,1.06,0.70),smoothstep(0.48,0.91,crop));
+  dye *= 1.0+(furrow-0.42)*0.59*(1.0-smoothstep(0.055,0.145,pixel));
+  c *= mix(vec3(1.0),dye,head*worked);
+  c *= 1.0 - 0.52*ditch*worked;
+  // Relief in the dry soil comes from broken rims at two physical scales.
+  // Filtering at grazing angles is left to the GPU's mip chain.
+  float grit = (loam.y-0.5)*0.50 + (earth.y-0.5)*0.84;
+  float stubble = (earth.z-0.5)*(0.48+0.79*tuft)+(loam.z-0.5)*0.32;
+  c *= max(0.26,0.82+0.32*clods+(grit+stubble)*(1.0-0.42*smoothstep(0.04,0.19,pixel)));
+  // The last few centimetres of gravel only resolve in a close study.
+  float nearby=1.0-smoothstep(0.015,0.07,pixel);
+  vec2 grain=texture(uOcclusionMap,district/1.83).ba-0.5;
+  c *= 1.0 + nearby*(grain.x*0.69+grain.y*0.60);
   // Date-driven seasons occupy the three unused ground uniforms. No tile rebuild.
   float vegetation = smoothstep(-0.025, 0.08, color.g - color.r * 0.82);
   c = mix(c, c * vec3(1.35, 0.89, 0.65), uCustom[3].y * vegetation * 0.72);
@@ -113,27 +165,26 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
   float warm = smoothstep(0.12, 0.46, c.r - c.b);
   float snow = uCustom[3].z * clamp(north * 0.32 + smoothstep(12.0, 31.0, worldPosition.y) * 0.55, 0.0, 0.82);
   snow *= 1.0 - warm * 0.73;
-  float snowPatch = smoothstep(0.15, 0.7, g3) * smoothstep(0.55, 0.93, normal.y);
+  float snowPatch = smoothstep(0.15, 0.7, humus) * smoothstep(0.55, 0.93, normal.y);
   c = mix(c, vec3(0.72, 0.78, 0.77), snow * snowPatch * step(0.35, worldPosition.y));
   // Cold raised ground retains a slate midtone and exposes its rocky folds.
   float upland = smoothstep(0.025, 0.19, c.b - c.r) * smoothstep(10.0, 18.5, worldPosition.y);
   c *= mix(vec3(1.0), vec3(0.65, 0.73, 0.89), upland * (0.53 + 0.32 * (1.0 - level)));
   // The hex grid: thin pale lines, faded out when far.
   vec3 hx = hexEdge(p);
-  float width = 0.025 + pixel * 0.3;
-  float line = 1.0 - smoothstep(width, width + pixel * 1.1, hx.x);
+  float width = 0.008 + pixel * 0.24;
+  float line = 1.0 - smoothstep(width, width + pixel * 0.68, hx.x);
   float gridFade = (1.0 - smoothstep(0.1, 0.24, pixel)) * uCustom[1].w;
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
   vec3 lineCol = c * 1.25 + vec3(lum) * 0.5 + 0.02;
   // The battlefield: inside its bounds the grid is brighter, outside the land is dimmed.
-  float field = 1.0;
+  gridFade *= mix(0.26,1.0,uCustom[3].x);
   if (uCustom[3].x > 0.5) {
     vec2 lo = uCustom[2].xy, hi = uCustom[2].zw;
     vec2 dd = max(lo - p, p - hi);
     float outside = smoothstep(0.0, 2.5, max(dd.x, dd.y));
-    field = 1.0 - outside;
     c *= mix(1.0, 0.62, outside);
-    gridFade *= mix(1.35, 0.35, outside);
+    gridFade *= mix(1.62, 0.08, outside);
   }
   c = mix(c, lineCol, line * gridFade * 0.24);
   // The hex under the pointer and the chosen hex.
@@ -173,6 +224,8 @@ export function createLand(scene, { quality = 'medium', onTile, samplerOptions }
   const material = createStandardMaterial3D({ vertexColors: true, roughness: 0.92, metallic: 0 });
   const atlas = new Texture3D({ width: 1, height: 1, data: new Uint8Array(4) },
     { wrapS: 'clamp', wrapT: 'clamp', mipmaps: false });
+  const soil = soilTexture();
+  material.occlusionMap = soil;
   material.emissiveMap = atlas;
   material.shader = createCustomShader3D({ key:'nine-ground-domains', glsl:GROUND_GLSL });
   const u = material.shader.uniforms;
@@ -283,7 +336,7 @@ export function createLand(scene, { quality = 'medium', onTile, samplerOptions }
     dispose(){
       if(retired)return;retired=true;
       try{stream.dispose();}finally{
-        sampler.dispose();stream.removeFromParent();material.dispose();atlas.dispose();
+        sampler.dispose();stream.removeFromParent();material.dispose();atlas.dispose();soil.dispose();
       }
     }
   };

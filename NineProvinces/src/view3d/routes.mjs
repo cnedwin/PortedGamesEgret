@@ -6,15 +6,46 @@ import { HEX_H, HEX_W } from '../sim/hexgrid.mjs';
 import { along, routeLine } from '../sim/ways.mjs';
 import {spatialGeometryBatches} from './static-triangle-batches.mjs';
 export { along, routeLine };
-const SOIL = linearColor3D(0x846b49), VERGE = linearColor3D(0x7b7758), DECK = linearColor3D(0x806140);
+const SOIL = linearColor3D(0x886342), VERGE = linearColor3D(0x614933), DECK = linearColor3D(0x806140);
 
 const TRACK_GLSL = /* glsl */ `
+float trackHash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx)*0.1031);
+  q += dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float trackNoise(vec2 p) {
+  vec2 i=floor(p),f=fract(p);
+  vec2 u=f*f*(3.0-2.0*f);
+  return mix(mix(trackHash(i),trackHash(i+vec2(1.0,0.0)),u.x),
+             mix(trackHash(i+vec2(0.0,1.0)),trackHash(i+vec2(1.0)),u.x),u.y);
+}
 vec4 customFragment(vec4 color, vec3 wp, vec3 normal, vec2 uv) {
-  float pixel = max(length(dFdx(wp)), length(dFdy(wp)));
-  float detail = 1.0 - smoothstep(0.08, 0.4, pixel);
-  float tracks = exp(-pow((uv.x - 0.27) * 22.0, 2.0)) + exp(-pow((uv.x - 0.73) * 22.0, 2.0));
-  float grain = sin(wp.x * 29.0 + sin(wp.z * 17.0)) * sin(wp.z * 37.0);
-  return vec4(color.rgb * (1.0 - tracks * 0.15 * detail + grain * 0.045 * detail), color.a);
+  // The cross-section is in UV space. Weathering is anchored in map
+  // coordinates, so it remains continuous when roads split for culling.
+  float pixel=max(length(dFdx(wp.xz)),length(dFdy(wp.xz)));
+  float edgeAA=min(0.17,fwidth(uv.x)*1.3);
+  float detail=1.0-smoothstep(0.065,0.30,pixel);
+  float grit=1.0-smoothstep(0.008,0.041,pixel);
+  float soil=trackNoise(wp.xz*1.72)-0.5;
+  float clod=(trackNoise(wp.xz*8.7)-0.5)*(1.0-smoothstep(0.045,0.19,pixel));
+  float sand=(trackNoise(mat2(0.8,-0.6,0.6,0.8)*wp.xz*46.0)-0.5)*grit;
+  float dust=(trackHash(floor(wp.xz*92.0))-0.5)*(1.0-smoothstep(0.005,0.019,pixel));
+  float s=uv.x*2.0-1.0;
+  float wobble=soil*0.085+clod*0.062+sand*0.025;
+  float margin=abs(s)+(soil*0.19+clod*0.23+sand*0.09)*detail;
+  // A chipped shoulder exposes actual ground, never an alpha-blended strip.
+  if(margin>1.0-0.10*detail)discard;
+  float verge=smoothstep(0.61,0.94,margin);
+  float rut=abs(s+wobble)-0.45;
+  float trough=1.0-smoothstep(0.034,0.094+edgeAA,abs(rut));
+  float lip=1.0-smoothstep(0.018,0.058+edgeAA,abs(rut-0.097));
+  float nick=1.0-smoothstep(0.006,0.038+edgeAA,abs(rut+0.11));
+  float worn=(trough*0.56-lip*0.36+nick*0.31)*(0.79-0.46*clod);
+  float grain=soil*0.35+clod*0.48+sand*0.51+dust*0.34;
+  float crown=(1.0-smoothstep(0.04,0.33,abs(s)+wobble))*(0.1+soil*0.23);
+  vec3 c=color.rgb*max(0.18,1.0+grain-worn*detail-crown-0.23*verge);
+  return vec4(c*mix(vec3(1.0),vec3(0.78,1.0,0.82),verge),color.a);
 }`;
 
 /** Real land links, once each. River/sea links never enter the rendered road network. */
@@ -127,7 +158,8 @@ function roadGeometry(roads, gates, coarse) {
         const edge = Math.abs(side);
         if (p.bridge) colors.push(...DECK);
         else for (let channel = 0; channel < 3; channel++) colors.push(SOIL[channel] + (VERGE[channel] - SOIL[channel]) * edge);
-        uvs.push((side + 1) / 2, p.distance);
+        // A deck is continuous across its width: no dirt ruts or torn verge.
+        uvs.push(p.bridge ? 0.5 : (side + 1) / 2, p.distance);
       }
       if (previous >= 0) {
         for (let side = 0; side < cross.length - 1; side++) indices.push(previous + side, previous + side + 1, base + side, previous + side + 1, base + side + 1, base + side);

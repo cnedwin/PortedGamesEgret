@@ -93,6 +93,8 @@ try {
   // between bounded stream admissions. This is a screenshot-only gate; the
   // production title and buttons do not wait for every surrounding tile.
   await waitForCompleteTerrain(page);
+  await until(page,()=>!!window.egretGame.app.nativeTitle.illustrated);
+  check(await state(page,()=>!window.egretGame.app.map.scene.visible),'illustrated title covers inactive terrain');
   await capture(page,'title');
   const title = await matchBaseline(page, GAME, 'title', {update:process.argv.includes('--update-shell')||process.argv.includes('--update')});
   check(title.written || title.passed, `the title looks as its baseline (${(title.share * 100).toFixed(2)}% differs)`);
@@ -134,6 +136,7 @@ try {
   check(await state(page, () => window.egretGame.app.nativeTitle.snapshot().setup.pick.faction === 'liubei'), "Liu Bei's tale is played as Liu Bei");
   await portraitResponse;
   await page.waitForTimeout(500);
+  check(await state(page,()=>window.egretGame.app.map.scene.visible),'leaving the title restores the 3D map');
   await capture(page,'setup-liubei');
   check(await state(page,()=>Boolean(window.egretGame.app.nativeTitle.view?.visibleRect('setup-ruler-art'))), 'campaign setup loads the assigned Liu Bei illustration');
   await native(page, 'button:开始', {part:'setup-start'});

@@ -1,6 +1,6 @@
 // A presentation-only roster. Selection, queued orders and the simulation clock
 // remain owned by the battle controller and are never changed here.
-import {inlay,skyWash} from './lacquer.mjs';
+import {inlay} from './lacquer.mjs';
 
 export function studyRoster(units,side,selected){
   const ids=units.filter(u=>!u.gone&&u.pos>=0&&u.side===side).map(u=>u.id);
@@ -34,17 +34,7 @@ export function showStudy(host,roster,title,words,show,leave){
       ]}
     ]};
   }
-  const hills=game.sprite(undefined,game.ui);
-  hills.touchEnabled=hills.touchChildren=false;
-  function resize(){
-    const {x,y,width,height}=game.screen;
-    hills.x=x;hills.y=y;
-    hills.graphics.clear();
-    skyWash(hills.graphics,width,height,false);
-  }
-  resize();
-  const off=host.addLayout(resize);
   panel=game.show({label:words('阅阵 · 暂停','Inspect · Paused'),skin,root:page(false),tablet:page(true),tabletPortrait:page(false),portrait:page(false)},{bind,gamepad:true});
   inlay(game,panel,{'study-bar':'board','battle-study-back':'red'});
-  return {panel,close(){off();hills.dispose();panel.close();}};
+  return {panel,close(){panel.close();}};
 }

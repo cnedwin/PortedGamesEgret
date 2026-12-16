@@ -100,6 +100,21 @@ test('all 76 cities fit the LOD budgets with unchanged anchors and a finite, thr
       places.update(f.x, f.z, 0, 180, false, f.id);
       const detail = places.meshes.get(f.id);
       assert.equal(detail?.length, 3, f.id);
+      // Merging even one component without UVs drops this attribute for the
+      // entire batch, silently turning the windows back into solid walls.
+      const joinery = detail.find((m) => m.material.shader?.key === 'nine-joinery');
+      const uv = joinery?.geometry.getAttribute('uv');
+      assert(uv && uv.count === joinery.geometry.vertexCount && uv.data.some((value) => value < 0), f.id);
+      assert.deepEqual(
+        detail.map((m) => m.material.shader.key),
+        ['nine-masonry', 'nine-roof', 'nine-joinery']
+      );
+      for (const { material } of detail) {
+        assert.equal(material.alphaMode, 'opaque');
+        assert.match(material.shader.glsl, /vec4 customFragment/);
+        assert.match(material.shader.wgsl, /fn customFragment/);
+        assert.doesNotMatch(material.shader.wgsl, /dFdx|dFdy|\bfloat\b/);
+      }
       assert(
         detail.every((m) => m.visible && m.userData.cityIdentity === cityIdentity(f.id).id),
         f.id

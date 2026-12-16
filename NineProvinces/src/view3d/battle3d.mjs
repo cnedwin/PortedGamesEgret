@@ -26,6 +26,7 @@ import { distance, neighbours, ring as hexRing, tacticPreview } from '../sim/bat
 import { FERRY_HOLD_SECONDS } from '../sim/battle-ferry.mjs';
 import { HEX_W, hexCenter } from '../sim/hexgrid.mjs';
 import { FOOTPRINTS } from '../sim/land.mjs';
+import { STUDY_DISTANCE } from './city-camera.mjs';
 import { wallTop } from './cities.mjs';
 import { battleFigureOf, isSiegeFigure } from './troops.mjs';
 import {formationSlots, freshAttack, createSiegeLighting, battleCameraFrame} from './battle-staging.mjs';
@@ -64,6 +65,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
   // environment when leaving this presentation. Lift the blue shadow fill
   // so layered dark cloth remains visible against the amber field.
   const dayFog = scene.fog;
+  const studyHaze=[.475,.218,.102],fieldHaze=[.89,.498,.281];
   const duskFog = {kind:'linear',color:[.89,.498,.281],near:0,far:0};
   if (siegeSample && realm.stage?.sun && realm.stage.sky) {
     realm.stage.sun.color.set([1,.58,.317]);
@@ -420,8 +422,9 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     }
     lightLease?.update(centre,land.heightAt(centre.x,centre.z));
     if (siegeSample) {
+      duskFog.color=study?studyHaze:fieldHaze;
       duskFog.near = rig.view.d*.99+2;
-      duskFog.far = rig.view.d*1.98+19;
+      duskFog.far = study ? rig.view.d*3.2+37 : rig.view.d*1.98+19;
       scene.fog=duskFog;
     }
     // Events since the last frame.
@@ -464,7 +467,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       keepRing.material.opacity = .5 + Math.min(1, progress) * .4;
       keepRing.material.setColor(attacking ? 0x9bd5cf : progress > 0 ? 0x8bb8d4 : 0xd4b16f);
       const p = pos[b.keep];
-      troops.add('standard', p.x, p.y, p.z, 0, cols[attacking ? 0 : 1], 0, 1.2);
+      troops.add('standard', p.x, p.y, p.z, 0, cols[attacking ? 0 : 1], 0, 1.2, isCalm()?0:time);
     }
     // Fires.
     for (const [i, f] of fires) {
@@ -671,6 +674,13 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     for (let k = 0; k < count; k++) {
       let lx = engine ? 0 : ship ? (k-(count-1)*.5)*1.49 : s.slots[k][0] * (mounted ? 1.17 : 1);
       let lz = engine || ship ? 0 : s.slots[k][1] * (mounted ? 1.65 : 1);
+      // Fixed personal spacing avoids a locked grid without jittering
+      // between frames or changing the simulation's formation slots.
+      const seed=i*13.37+k*7.71;
+      if(!engine&&!ship){
+        lx+=.046*Math.sin(seed*1.51);
+        lz+=.057*Math.cos(seed*1.87)+(k===s.leader && u.general ? .13 : 0);
+      }
       if (u.routed) {
         lx += Math.sin(i * 7 + k * 3.1) * 0.6;
         lz += Math.cos(i * 5 + k * 2.3) * 0.6;
@@ -712,20 +722,22 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
         const posed=braced?'spear-braced':kind==='bow'&&s.attackPose>0?'bow-loose':kind;
         const climb = quiet ? 0 : Math.sin(Math.PI * s.climbPose / .55);
         const leader = k===s.leader && !ship ? u.general : null;
-        const rhythm = quiet ? 0 : Math.sin(time*2.35+i+k*1.7);
+        const rhythm = quiet ? 0 : Math.sin(time*(2.1+.21*Math.sin(seed))+i+k*1.7);
+        const breeze=quiet?0:Math.sin(time*3.12-lx*1.34+i)*.61+Math.sin(time*1.53-lz)*.39;
+        const gaze=Math.sin(seed)*.115+rhythm*.043;
         const lean = quiet ? 0 : ship ? rhythm*.023 :
-          .022*rhythm + travel*.098 + lunge*.29 - s.hit*.84 + climb*.21;
+          .013*rhythm + .043 + .029*Math.sin(seed*2.5)+travel*.098 + lunge*.29 - s.hit*.84 + climb*.21;
         const drill = s.drill * (mounted ? .54 : ship ? -.12 : -.21);
-        const heading = s.heading + drill + (u.routed ? Math.sin(k)*.48 : rhythm*.026);
+        const heading = s.heading + drill + (u.routed ? Math.sin(k)*.48 : rhythm*.026 + (ship ? 0 : leader ? .095 : .11*Math.sin(seed*1.82)));
         const height = ship ? Math.max(ground,s.y)+rhythm*.023 : ground+climb*.16;
-        troops.add(posed,x,height,z,heading,colour,lean,S*(leader?1.14:1),phase,travel,leader);
+        troops.add(posed,x,height,z,heading,colour,lean,S*(leader?1.19:ship?1:.99+.049*Math.cos(seed*1.84)),phase,travel,leader,breeze,gaze);
       }
     }
     if (u.general) {
       const x=s.x-cos*1.34-sin*.78, z=s.z+sin*1.34-cos*.78;
       const y=u.onWall || ship || b.tiles[u.pos]==='wall' ? s.y : Math.max(0,land.heightAt(x,z));
       // The silk follows a prevailing breeze, independently of unit heading.
-      troops.add('standard',x,y,z,-.28+(quiet?0:.14*Math.sin(time*2.7+i)),colour,0,1.48);
+      troops.add('standard',x,y,z,-.28+(quiet?0:.14*Math.sin(time*2.7+i)),colour,0,1.48,quiet?0:time);
     }
   }
 
@@ -767,7 +779,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       if (i < 0 || !pos[i]) return;
       const u=b.units.findIndex(o=>!o.gone&&o.pos===i),r=realm.canvasRect(),host=realm.uiHost;
       const close=inspect&&u>=0;
-      const d=close?(r.width<r.height?19:r.height<=500?13:10):Math.min(rig.view.td,45);
+      const d=close?(r.width<r.height?14:r.height<=500?9.3:STUDY_DISTANCE):Math.min(rig.view.td,45);
       follow=u>=0?u:null;
       followOffset={x:0,z:close?0:u>=0?2:0};
       if(!close&&(r.height<=500||r.height>r.width)){

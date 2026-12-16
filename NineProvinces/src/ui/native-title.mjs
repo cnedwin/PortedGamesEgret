@@ -1,4 +1,5 @@
-import { inlay, ruleOfGold, skyWash } from './lacquer.mjs';
+import { inlay } from './lacquer.mjs';
+import { createTableau } from './title-tableau.mjs';
 // Title, campaign preparation and independent registered-officer roster.
 // Rendered by Play's native data views; the existing world remains behind them.
 import { FACTIONS } from '../data/factions.mjs';
@@ -70,22 +71,22 @@ export function buildTitleView(app,handlers){
   const notice=noticeLines.length?col(noticeLines.map((s,i)=>text(s.trim(),{height:18,size:12,color:0xffd98a,fontFamily:bodyFont(),semantic:false})),{name:'title-notice',label:String(app.notice),height:noticeLines.length*18+4,color:0x432d24,padding:2,gap:0}):null;
   const make=(form,width,height,x=0)=>{
     const upright=form==='portrait'||form==='tabletPortrait',big=form==='tablet'||form==='tabletPortrait',compactWide=!upright&&!big;
-    const headHeight=compactWide?61:big?108:86;
+    const headHeight=compactWide?74:big?134:104;
     const head=en?heading('Nine Provinces Ablaze',{name:'title-heading',height:headHeight,size:big?35:24,fontFamily:'Georgia',align:'center',color:0xffe2a6}):
-      image('title-heading',gameAssetUrl('inscription.webp').href,t('title'),{width:'100%',height:headHeight});
-    const legend=col([text(p('中 平 元 年    ·    洛 阳','LUOYANG    /    A.D. 184'),{height:19,size:13,align:'center',color:0xf4c57b,bold:true})],{height:21,gap:0});
-    const major={...primary,color:0x942e20,height:52,border:{color:0xe8bb73,width:1},textColor:0xffe8b3,size:19};
+      image('title-heading',gameAssetUrl('gold.webp').href,t('title'),{width:'100%',height:headHeight});
+    const legend=col([text(p('东  汉  末  年     ·     群  雄  并  起','E A S T E R N   H A N    /    A D   1 8 4'),{height:19,size:13,align:'center',color:0xf4c57b,bold:true})],{height:21,gap:0});
+    const major={...primary,color:0x892017,height:55,border:{color:0xe8bb73,width:1},textColor:0xffe8b3,size:19};
     // Portrait uses design units. Reserve a little over 44 physical CSS px
     // at a 360 px viewport, including the engine's safe-area scaling.
     const actionHeight=upright?56:big?49:50;
-    const minor=compact.map(button=>({...button,color:0x162b31,height:actionHeight,border:{color:0x796341,width:1},size:14}));
-    const first=[{...major,height:Math.max(52,actionHeight)},nanpi?{...nanpi,height:actionHeight,color:0x4b3026,border:{color:0xbc9051,width:1}}:null];
-    const story=text(p('黄巾起于八州，天下诸侯各怀其志。','As the Yellow Turbans rise, the lords take sides.'),{name:'title-subtitle-0',align:'center',height:23,size:en?12:15,color:C.paper});
+    const minor=compact.map(button=>({...button,color:0x161514,height:actionHeight,border:{color:0x57452f,width:1},size:en?15:17}));
+    const first=[{...major,height:Math.max(52,actionHeight)},nanpi?{...nanpi,height:actionHeight,color:0x37251c,border:{color:0xbc9051,width:1}}:null];
+    const story=text(p('苍天已死，黄天当立。','The Yellow Turbans rise.'),{name:'title-subtitle-0',align:'center',height:23,size:en?13:16,color:0xefcc90});
     const body=[...first,...chunks(minor,2).map(a=>row(a,{height:actionHeight,gap:9})),story,
-      ...demo.map((s,i)=>text(s,{name:'title-demo-'+i,height:16,align:'center',size:12,color:0xbdb99f}))];
+      ...demo.map((s,i)=>text(s,{name:'title-demo-'+i,height:16,align:'center',size:12,color:0xc5b69c}))];
     return root([col([legend,head,notice,scroll(body)],{name:'painted-panel',layout:'column',width,height,anchor:upright?'bottom':'left',x,y:upright?15:0,padding:6,gap:compactWide?3:8})]);
   };
-  return {description:{label:t('title'),root:make('landscape','44%','97%',17),portrait:make('portrait','92%',hasAuto?520:512),tablet:make('tablet',414,hasAuto?536:514,64),tabletPortrait:make('tabletPortrait','66%',535),skin:SKIN},bind};
+  return {description:{label:t('title'),root:make('landscape','40%','98%',27),portrait:make('portrait','92%',hasAuto?531:528),tablet:make('tablet',428,hasAuto?552:549,66),tabletPortrait:make('tabletPortrait','66%',550),skin:SKIN},bind};
 }
 
 function labelledField(P,name,label,value,edit,{maxLength=48,mode='text',live}={}){
@@ -201,21 +202,13 @@ export function buildRosterView(app,r,handlers){
 // while its native view is rebuilt for structural changes; this preserves the
 // stack's modal priority and leaves the 3D world/session untouched.
 export function createNativeTitleScreens(game,{app,stack,paragraphCache,onError=error=>console.error(error)}){
-  let screen=null,setup=null,roster=null,returnTo='title',slot=null,queued=false,revision=0,titleShade=null,shadeKey='',setupResume=null;
+  let screen=null,setup=null,roster=null,returnTo='title',slot=null,queued=false,revision=0,titleShade=null,setupResume=null;
   function shade(){
-    // A native gradient, not a DOM backing layer. Keep the living map visible
-    // through the edge as on the original title composition.
-    if(screen!=='title'){titleShade?.dispose();titleShade=null;shadeKey='';return;}
-    if(!game.sprite||!game.screen)return;const r=game.screen,portrait=game.orientation==='portrait',key=[r.x,r.y,r.width,r.height,portrait].join('|');
-    if(!titleShade){titleShade=game.sprite(undefined,game.ui);titleShade.touchEnabled=false;titleShade.touchChildren=false;}
-    const current=slot?.view;
-    inlay(game,current,{'title-new':app.slotSummary('auto')?'minor':'red','title-continue':'red','title-nanpi':'minor','title-load':'minor','title-language':'minor','title-roster':'minor','title-settings':'minor','title-sandbox':'minor'});
-    if(key===shadeKey)return;shadeKey=key;titleShade.x=r.x;titleShade.y=r.y;const g=titleShade.graphics;
-    const stops=portrait?[{offset:0,color:0x07161c,alpha:.015},{offset:.30,color:0x07161c,alpha:.07},{offset:.55,color:0x07161c,alpha:.93},{offset:1,color:0x07161c,alpha:.99}]:[{offset:0,color:0x07161c,alpha:.98},{offset:.26,color:0x07161c,alpha:.98},{offset:.48,color:0x07161c,alpha:.64},{offset:.78,color:0x07161c,alpha:.06},{offset:1,color:0x07161c,alpha:0}];
-    g.clear();skyWash(g,r.width,r.height,portrait);
-    g.beginLinearGradientFill(0,0,portrait?0:r.width,portrait?r.height:0,stops).drawRect(0,0,r.width,r.height).endFill();
-    ruleOfGold(g,16,12,r.width-32);ruleOfGold(g,16,r.height-12,r.width-32);
-    game.invalidate?.();
+    if(screen!=='title'){titleShade?.close();titleShade=null;return;}
+    if(!game.sprite||!game.screen||!game.browser?.loadTexture)return;
+    if(!titleShade)titleShade=createTableau(game,app);
+    titleShade.layout();
+    inlay(game,slot?.view,{'title-new':app.slotSummary('auto')?'tab':'red','title-continue':'red','title-nanpi':'minor','title-load':'tab','title-language':'tab','title-roster':'tab','title-settings':'tab','title-sandbox':'tab'});
   }
   const snapshot=()=>({screen,setup:setup?{pick:{...setup.pick},founding:{...setup.founding,companions:[...setup.founding.companions]},selected:[...setup.selected],summary:setup.summary(),valid:setup.validation().ok}:null,roster:roster?{draft:{...roster.draft,stats:{...roster.draft.stats}},budget:roster.budget(),message:roster.message(),count:roster.roster.length}:null,focus:slot?.view?.focused});
   function spec(){return screen==='title'?buildTitleView(app,handlers):screen==='setup'?buildSetupView(app,setup,handlers):screen==='roster'?buildRosterView(app,roster,handlers):null;}
@@ -296,5 +289,5 @@ export function createNativeTitleScreens(game,{app,stack,paragraphCache,onError=
     }}catch(error){onError(error);}
   }
   const handlers={jump:name=>slot?.view?.focus(name),goSetup:showSetup,goRoster:showOfficerRoster,goTitle:()=>{if(typeof app.toTitle==='function')app.toTitle();else showTitle();},back,refresh:request,edit,select:choose,close};
-  return {showTitle,showSetup,showOfficerRoster,refresh:request,close,snapshot,get view(){return slot?.view},get screen(){return screen}};
+  return {showTitle,showSetup,showOfficerRoster,refresh:request,close,snapshot,get illustrated(){return !!titleShade?.loaded},get view(){return slot?.view},get screen(){return screen}};
 }

@@ -328,7 +328,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
     const reach = Math.min(290, rig.view.d * 1.5 + 100, rig.frame?.reach??Infinity);
     land.update(rig.view.x, rig.view.z, reach);
     const battleDetail = Boolean(mode);
-    flora.update(rig.view, battleDetail);
+    flora.update(rig.view, battleDetail, postcard ? camera.position : null);
     places.update(rig.view.x, rig.view.z, reach, rig.view.d, battleDetail,postcard?.id);
     waters.update(dt, rig.view.d, battleDetail);
     roads.update(rig.view.d, battleDetail, rig.view);
@@ -513,7 +513,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
   try {
     uiHost=await createRealmHost({canvas,uiParent,owner:app,scene,camera,frame,onError,performanceOptions});
     view.uiHost=uiHost;
-    app.scope.use(caravan);app.scope.use(land);app.scope.use(places);
+    app.scope.use(stage.horizon);app.scope.use(caravan);app.scope.use(land);app.scope.use(places);
     mapMarkers=createNativeMapMarkers(uiHost,{camera,sceneCanvas:canvas,deferredPlacement:performanceOptions?.markerPlacement!==false,onNode:id=>on.tapNode?.(id),onArmy:id=>on.tapArmy?.(id)});
     view.mapMarkers=mapMarkers;
     for(const n of Object.values(NODES)){

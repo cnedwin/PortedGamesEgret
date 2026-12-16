@@ -9,9 +9,9 @@ const choose = (items, v) => items[Math.min(items.length - 1, Math.floor(v * ite
 
 function ramparts(b, f, level, hx, hz, style, flags, coarse) {
   const wh = f.a >= 3 ? 1.45 : 1.15;
-  const stone = style.wall,
+  const stone = tint(style.wall, 0.84),
     shadow = tint(stone, 0.69),
-    cap = tint(stone, 1.19);
+    cap = tint(stone, 1.12);
   const frontier = style.frontier;
   const point = (x, y, z) => [f.x + x, level + y, f.z + z];
   for (const side of sides) {
@@ -53,7 +53,9 @@ function ramparts(b, f, level, hx, hz, style, flags, coarse) {
           const width = span - gap - 0.47,
             x = sign * (gap + width / 2);
           block(b.stone, x, wh / 2 - 0.28, 0, width + 0.17, wh + 0.56, 1.08, stone);
-          block(b.stone, x, 0.06, 0, width + 0.17, 0.38, 1.24, shadow);
+          block(b.stone, x, 0.148, 0, width + 0.17, 0.546, 1.29, shadow, UNIT.coping);
+          block(b.stone, x, 0.41, 0, width + 0.118, 0.048, 1.186, stone);
+          block(b.body, x, wh - 0.18, 0.573, width + 0.148, 0.066, 0.055, style.gateRoof);
           block(b.stone, x, wh - 0.14, 0, width + 0.17, 0.125, 1.15, shadow);
           block(b.stone, x, wh, 0, width + 0.12, 0.1, 1.16, cap);
           // The dark inner lip separates the defenders' walkway from the courtyards.
@@ -62,7 +64,7 @@ function ramparts(b, f, level, hx, hz, style, flags, coarse) {
           const count = Math.max(3, Math.round(width / 0.52));
           for (let i = 0; i < count; i++) {
             const offset = sign * (gap + (width * (i + 0.5)) / count);
-            block(b.stone, offset, wh + 0.285, 0.45, 0.295, 0.21, 0.23, stone);
+            block(b.stone, offset, wh + 0.285, 0.45, 0.307, 0.238, 0.235, i % 3 === 0 ? tint(stone, 0.943) : stone, UNIT.batter);
           }
           const wing = gap - 0.53;
           block(b.stone, sign * (0.53 + wing * 0.5), wh * 0.5 - 0.16, 0, wing + 0.12, wh + 0.32, 1.64, stone, UNIT.batter);
@@ -70,9 +72,12 @@ function ramparts(b, f, level, hx, hz, style, flags, coarse) {
           block(b.body, sign * 0.23, wh * 0.36, 0.425, 0.44, wh * 0.72, 0.08, 0x46221c);
           block(b.body, sign * 0.075, wh * 0.42, 0.48, 0.066, 0.066, 0.04, 0xc89a4d);
           if (mainGate) {
+            block(b.body, sign * 0.604, 0.511, 0.833, 0.106, 1.058, 0.093, 0x34241c);
+            block(b.stone, sign * 0.681, 0.191, 0.8, 0.224, 0.366, 0.247, shadow, UNIT.batter);
+            for (const y of [0.25, 0.51, 0.78]) for (const dx of [0.149, 0.389]) block(b.body, sign * dx, y, 0.466, 0.04, 0.04, 0.046, 0xa58148);
             for (const fraction of [0.18, 0.61]) block(b.body, sign * 0.23, wh * fraction, 0.476, 0.41, 0.048, 0.035, 0x211a19);
-            block(b.body, sign * 0.87, wh * 0.78, 0.845, 0.14, 0.43, 0.1, 0x842b1d);
-            block(b.body, sign * 0.87, wh * 0.79, 0.895, 0.075, 0.21, 0.04, 0xca8e3a);
+            block(b.body, sign * 0.87, wh * 0.78, 0.845, 0.14, 0.43, 0.1, 0x672419);
+            block(b.body, sign * 0.87, wh * 0.79, 0.895, 0.075, 0.21, 0.04, 0x93612e);
           }
         }
         // A recessed wooden portal and lintel instead of a black decal on the wall.
@@ -155,24 +160,64 @@ export function buildCityWards(b, f, level, style, layout, flags, { coarse = fal
     const blossom = style.bloom && random() > 0.73;
     tree(b.body, at(x, 0.035, z), size, blossom ? style.bloom : choose(style.trees, random()), !blossom && (style.frontier || random() > 0.58));
   }
+  // Traffic is confined to the forecourt and the space between the last
+  // two rows of houses. Preserve shop thresholds and the central sightline.
+  if (!coarse) {
+    // A porter and two travellers pass one another beside the gate.
+    // The threshold, road endpoint and all interaction targets stay unchanged.
+    const porch = hz + 1.218;
+    vendor(b.body, at(-0.599, 0.093, porch), 1, 0.14);
+    vendor(b.body, at(0.514, 0.093, porch - 0.133), 0, 2.821);
+    vendor(b.body, at(0.769, 0.093, porch + 0.192), 2, -2.291);
+    block(-0.599, 0.369, porch, 0.793, 0.032, 0.044, 0x65422a);
+    b.body.add(UNIT.post, { position: at(-0.599, 0.469, porch), scale: [0.323, 0.04, 0.323], color: 0x9f753e });
+    b.body.add(UNIT.crown, { position: at(-0.599, 0.494, porch), scale: [0.264, 0.129, 0.252], color: 0xb28c57 });
+    for (const sign of sides) {
+      block(-0.599 + sign * 0.337, 0.286, porch, 0.019, 0.172, 0.019, 0x523620);
+      block(-0.599 + sign * 0.337, 0.196, porch, 0.185, 0.132, 0.201, 0x946539);
+      block(-0.599 + sign * 0.337, 0.238, porch, 0.193, 0.035, 0.211, 0x492d1b);
+    }
+    const procession = [
+      [-0.34, 0.83, 1, 0.29],
+      [0.13, 1.152, 2, -0.55],
+      [0.448, 0.713, 0, -1.23],
+      [-0.52, 1.713, 2, 2.6]
+    ];
+    for (const [dx, dz, variant, bearing] of procession) {
+      if (!layout.some((p) => Math.abs(p.x - dx) < p.w * 0.5 + 0.124 && Math.abs(p.z - hz + dz) < p.d * 0.5 + 0.099))
+        vendor(b.body, at(dx, 0.078, hz - dz), variant, bearing);
+    }
+  }
   let customers = 0;
   function house(x, z, w, d, row) {
-    const h = 0.41 + random() * 0.31;
-    const wall = choose(style.houseWalls, random()),
-      colour = choose(style.houseRoofs, random());
+    const pitched = random();
+    const h = 0.475 + pitched * 0.24 + (pitched > 0.838 && w > 1.265 ? 0.355 : 0);
+    const wall = tint(choose(style.houseWalls, random()), 0.82),
+      colour = tint(choose(style.houseRoofs, random()), 0.81);
     const turn = w < 1.12 && d > w,
       span = turn ? d : w,
       depth = turn ? w : d;
     const shop = row === 0 && random() > 0.22;
-    block(x, 0.03 + h * 0.5, z, w - 0.17, h, d - 0.17, wall);
-    roofAt(b.roof, at(x, h + 0.03, z), span, depth, 0.26 + depth * 0.093, colour, turn ? Math.PI / 2 : 0, { gable: true });
-    block(x, h * 0.38, z + d / 2 - 0.072, w * 0.23, h * 0.74, 0.034, 0x432f24);
-    if (w > 1.4) {
-      for (const side of sides) block(x + side * w * 0.278, h * 0.6, z + d / 2 - 0.069, w * 0.17, h * 0.34, 0.033, 0x554439);
+    const front = z + d * 0.5 - 0.107;
+    const panel = (dx, y, width, height, color, shape = UNIT.panel) =>
+      b.body.add(shape, { position: at(x + dx, y, front), scale: [width, height, 1], color });
+    b.body.add(UNIT.room, { position: at(x, h * 0.5 + 0.034, z), scale: [w - 0.24, h, d - 0.242], color: wall, keepColors: true });
+    roofAt(b.roof, at(x, h + 0.034, z), span, depth, 0.22 + depth * 0.139 + pitched * 0.061, colour, turn ? Math.PI / 2 : 0, { gable: true });
+    block(x, 0.074, z, w - 0.166, 0.119, d - 0.158, 0x504137);
+    block(x, h - 0.031, z, w - 0.079, 0.084, d - 0.082, 0x38241f);
+    panel(0, 0.049 + h * 0.394, Math.min(0.39, w * 0.322), Math.min(0.528, h * 0.788), 0x271d1a);
+    if (w > 1.22)
+      for (const side of sides) {
+        panel(side * w * 0.277, h * 0.562, w * 0.18, h * 0.327, 0x90704a, UNIT.lattice);
+        block(x + side * (w * 0.5 - 0.133), h * 0.51, front, 0.048, h * 0.91, 0.047, 0x50291e);
+      }
+    if (h > 0.84) {
+      block(x, h * 0.637, z, w - 0.025, 0.067, d - 0.038, 0x3b261c);
+      panel(0, h * 0.774, w * 0.657, 0.147, 0x9a6339, UNIT.lattice);
     }
     if (!shop) return;
     const toward = z < 0 ? 1 : -1;
-    const awning = choose(style.cloth, random());
+    const awning = tint(choose(style.cloth, random()), 0.747);
     b.body.add(UNIT.box, {
       position: at(x, h * 0.78, z + toward * (d / 2 + 0.093)),
       scale: [w * 0.89, 0.045, 0.39],
@@ -181,7 +226,7 @@ export function buildCityWards(b, f, level, style, layout, flags, { coarse = fal
     });
     block(x, h * 0.69, z + toward * (d / 2 + 0.28), w * 0.885, 0.11, 0.035, tint(awning, 0.77));
     for (const side of sides) block(x + side * w * 0.38, h * 0.35, z + toward * (d / 2 + 0.24), 0.045, h * 0.7, 0.045, 0x543923);
-    if (customers < 5 && Math.abs(x) > 1.8) {
+    if (customers < 8 && Math.abs(x) > 1.8) {
       vendor(b.body, at(x + 0.11, 0.07, z + toward * (d / 2 + 0.55)), customers % 3, toward === 1 ? 2.75 : 0.34);
       customers++;
     }
@@ -210,12 +255,12 @@ export function buildCityWards(b, f, level, style, layout, flags, { coarse = fal
           while (x < to - 0.49) {
             const remaining = to - x;
             const garden = remaining < 0.96 || random() > (style.frontier ? 0.92 : 0.76);
-            const lot = garden ? Math.min(remaining, 0.86) : remaining < 2.42 ? remaining : 1.17 + 0.65 * random();
+            const lot = garden ? Math.min(remaining, 0.86) : remaining < 2.55 ? remaining : 1.24 + 0.71 * random();
             const mid = x + lot / 2;
             if (garden) plant(mid, z, 0.72 + random() * 0.58);
             else {
-              const d = depth * (0.63 + random() * 0.19);
-              house(mid, z + (random() - 0.5) * 0.13, lot - 0.087, d, row);
+              const d = depth * (0.591 + random() * 0.252);
+              house(mid, z + (random() - 0.5) * 0.209, lot - 0.122, d, row);
             }
             x += lot;
           }

@@ -309,7 +309,7 @@ export const MATRIX = {
     },
     {
      "game": "NineProvinces",
-     "file": "NineProvinces/src/view3d/native-battle-markers.mjs"
+     "file": "NineProvinces/src/view3d/horizon.mjs"
     },
     {
      "game": "OneScroll",

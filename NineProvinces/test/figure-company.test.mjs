@@ -46,15 +46,97 @@ test('battle variants keep strategic spacing categories and the full roster has 
   }
 });
 
-test('mobile infantry including both boots and the contact patch stay below the original smallest model', () => {
+test('indexed soldier, head, jointed boots and contact patch stay within their per-quality mesh budgets', () => {
   const low = company('low'),
     high = company('high');
-  for (const kind of ['spear', 'spear-braced', 'sword', 'bow', 'bow-loose', 'halberd', 'horse', 'horsebow', 'heavyhorse', 'whitehorse', 'elephant']) {
+  for (const kind of [
+    'spear',
+    'spear-braced',
+    'sword',
+    'bow',
+    'bow-loose',
+    'halberd',
+    'horse',
+    'horsebow',
+    'heavyhorse',
+    'whitehorse',
+    'elephant'
+  ]) {
     const foot = ['spear', 'spear-braced', 'sword', 'bow', 'bow-loose', 'halberd'].includes(kind);
     const lite = total(low.place(kind)),
       full = total(high.place(kind));
-    assert(lite < full && lite <= (foot ? 294 : 820), kind + ' low ' + lite);
-    assert(full <= (foot ? 550 : 1150), kind + ' high ' + full);
+    assert(lite < full && lite <= (foot ? 860 : 1250), kind + ' low ' + lite);
+    assert(full <= (foot ? 1650 : 1900), kind + ' high ' + full);
+  }
+});
+
+test('the seated and standing commander replace the ranker head, with a separate pinned mantle', () => {
+  const { scene, troops } = company('high');
+  for (const [kind, chief] of [
+    ['spear', 'guanyu'],
+    ['horsebow', 'huangzhong']
+  ]) {
+    const pose = (wind) => {
+      troops.begin();
+      troops.add(kind, 0, 0, 0, 0.1, [0.07, 0.41, 0.11], 0.15, 1.7, 0.43, 0, chief, wind);
+      troops.end();
+      const active = scene.children.filter((m) => m.visible);
+      assert(!active.some((m) => /troops-(helm|topknot)-/.test(m.name)), 'no doubled face');
+      const matrix = (key) => active.find((m) => m.name === 'troops-' + key + '-plain').instanceMatrices.slice(0, 16);
+      assert(total(active) < 3400);
+      return { head: matrix(chief), cloth: matrix('cape-' + chief) };
+    };
+    const start = pose(-0.7),
+      end = pose(0.7);
+    assert.deepEqual(start.head, end.head);
+    assert.deepEqual(start.cloth.slice(12), end.cloth.slice(12));
+    assert.notDeepEqual(start.cloth.slice(0, 12), end.cloth.slice(0, 12));
+  }
+});
+
+test('a folded field standard animates from a fixed bind pose in shared batches and can settle', () => {
+  const { scene, troops } = company('high');
+  const pose = (t) => {
+    troops.begin();
+    for (let i = 0; i < 4; i++) troops.add('standard', i, 0, 0, 0.2, [0.2, 0.4, 0.1], 0, 1, t);
+    troops.end();
+    assert.equal(scene.children.length, 2);
+    assert(scene.children.every((m) => m.count === 4));
+    return scene.getObjectByName('troops-standard-plain').geometry.getAttribute('position');
+  };
+  const first = pose(0),
+    original = first.data.slice(),
+    start = first.version;
+  const second = pose(0.6);
+  assert.equal(second.version, start + 1, 'one mesh refresh across all flags');
+  assert.notDeepEqual(original, second.data);
+  assert.deepEqual(original.slice(0, 36), second.data.slice(0, 36), 'pole stays fixed');
+  assert.equal(pose(0.601).version, start + 1);
+  assert.deepEqual(pose(0).data, original);
+});
+
+test('a complete Nanpi infantry display uses bounded triangle and submission counts', () => {
+  for (const quality of ['high', 'low']) {
+    const scene = new Scene3D(),
+      troops = createTroops(scene, { quality, capacity: 96 });
+    troops.begin();
+    const tint = [0.13, 0.37, 0.2];
+    for (const [kind, n, chief] of [
+      ['spear', 16, 'guanyu'],
+      ['bow', 16, 'huangzhong'],
+      ['bow', 15, 'yuanshao'],
+      ['sword', 16, 'qianzhao'],
+      ['sword', 4, null]
+    ]) {
+      for (let i = 0; i < n; i++) troops.add(kind, i, 0, 0, 0, tint, 0.05, 1.7, i, 0, i === 0 ? chief : null);
+    }
+    for (let i = 0; i < 5; i++) troops.add('standard', i, 0, 0, 0, tint);
+    for (const kind of ['ram-frame', 'ram-beam']) troops.add(kind, 0, 0, 0, 0, tint);
+    troops.end();
+    const active = scene.children.filter((m) => m.visible);
+    assert.equal(active.find((m) => m.name === 'troops-boot-plain').count, 134);
+    assert(active.length <= 22, active.length + ' visible batches');
+    assert(total(active) <= (quality === 'low' ? 70000 : 122000), quality + ' ' + total(active));
   }
 });
 
