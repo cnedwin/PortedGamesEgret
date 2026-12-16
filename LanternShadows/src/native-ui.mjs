@@ -43,15 +43,119 @@ function paintCurtain(g,w,h){
     g.beginFill(0x170302,dim).drawRect(0,start,w,end-start).endFill();
   }
 }
+// Title art is drawn once when the view is sized. The controls keep their own hit areas and focus rings.
+const colorsOf=(...colors)=>colors.map((color,i)=>({offset:i/(colors.length-1),color}));
+function diamond(g,x,y,r,color){
+  g.beginFill(color).moveTo(x-r,y).lineTo(x,y-r).lineTo(x+r,y).lineTo(x,y+r).endFill();
+}
+function hangingLamp(g,x,y,r){
+  const gold=0xffcf70;
+  g.lineStyle(r*.055,0xbd6b36).moveTo(x,10).lineTo(x,y+r*1.3).lineStyle();
+
+  g.beginFill(0xe64421).moveTo(x,y+r).lineTo(x+r*.18,y+r*1.96).lineTo(x,y+r*1.86).lineTo(x-r*.18,y+r*1.96).endFill();
+  g.beginFill(gold).drawCircle(x,y+r*1.16,r*.095).endFill();
+  g.beginRadialGradientFill(x,y,r,colorsOf(0xffea84,0xff822d,0xd62a1c),r*.86)
+    .drawEllipse(x-r,y-r*.84,2*r,1.68*r).endFill();
+  g.lineStyle(r*.032,0xffc15c,.84);
+  for(const span of [.38,.74])g.drawEllipse(x-span*r,y-r*.83,span*2*r,1.66*r);
+  g.lineStyle();
+  for(const sign of [-1,1]){
+    const k=y+sign*r*.83;
+    g.beginFill(0x52160f).drawRect(x-r*.56,k-r*.11,r*1.12,r*.22).endFill();
+    g.beginFill(gold).drawRect(x-r*.54,k-r*.07,r*1.08,r*.056).endFill();
+  }
+}
+function cloudLine(g,x,y,s){
+  g.lineStyle(Math.abs(s)*1.8,0xf7b858,.72,{caps:'round'})
+    .moveTo(x-85*s,y).lineTo(x+32*s,y)
+    .cubicCurveTo(x+66*s,y,x+59*s,y-36,x+29*s,y-24)
+    .cubicCurveTo(x+27*s,y-56,x-26*s,y-49,x-17*s,y-23)
+    .cubicCurveTo(x-12*s,y-9,x+13*s,y-21,x+3*s,y-29)
+    .moveTo(x-58*s,y-8).lineTo(x-41*s,y-8)
+    .cubicCurveTo(x-58*s,y-18,x-40*s,y-36,x-27*s,y-25)
+    .moveTo(x+12*s,y-10).lineTo(x+31*s,y-10).curveTo(x+46*s,y-13,x+36*s,y-17)
+    .moveTo(x-18*s,y+9).lineTo(x+62*s,y+9).lineStyle();
+}
+function paintPlaybill(g,a,top,startY,gongH){
+  const {w,h,portrait:p}=a,cx=a.left+a.sw/2,cy=startY+gongH/2;
+  const gold=0xf3be62,shade=0x300e19,margin=Math.min(w*.24,260),r=p?59:36;
+  g.beginLinearGradientFill(0,0,w,0,colorsOf(0x430e1b,0x781620,0xa02621,0x781620,0x430e1b))
+    .drawRect(0,0,w,h).endFill();
+  // Soft pleats follow the wing curtains. Keep the centre clear for the lettering.
+  for(let i=0;i<8;i++){
+    const x=i*w/8;
+    g.beginFill(shade,.065).drawRect(x,0,w/16,h).endFill();
+  }
+  for(const sign of [1,-1]){
+    const edge=sign===1?0:w,x=d=>edge+sign*d;
+    const sleeve=p?Math.max(126,top*.78):92;
+    for(let i=0;i<3;i++){
+      const span=margin*(1.34-i*.22),drop=sleeve*(1-i*.22);
+      g.beginFill([0x64101a,0x8d181b,0xb12b22][i])
+        .moveTo(edge,0).lineTo(x(span),0).curveTo(x(span*.62),drop*.95,edge,drop).endFill();
+      g.lineStyle(i===0?2.8:1.6,gold,i===0?.9:.55)
+        .moveTo(x(span),0).curveTo(x(span*.62),drop*.95,edge,drop).lineStyle();
+    }
+    const lampX=x(p?w*.123:Math.min(w*.147,202)),lampY=p?Math.max(a.target+76,top-25):top+107;
+    hangingLamp(g,lampX,lampY,r);
+    if(p&&top>232)hangingLamp(g,x(w*.275),top*.45,r*.66);
+    cloudLine(g,x(p?w*.21:Math.min(w*.258,347)),cy+22,(p?1.34:1)*sign);
+
+    // The silhouettes in the footlights echo the Southern Gate.
+    const base=h-13,templeX=x(w*.14),u=p?1.72:.86;
+    const roof=(y,span)=>{
+      const half=span*u;
+      g.beginFill(0x350e18).moveTo(templeX-half,y-17*u)
+        .curveTo(templeX-half*.73,y,templeX-half*.34,y-30*u)
+        .lineTo(templeX+half*.34,y-30*u)
+        .curveTo(templeX+half*.73,y,templeX+half,y-17*u)
+        .curveTo(templeX+half*.94,y+2*u,templeX,y)
+        .curveTo(templeX-half*.94,y+2*u,templeX-half,y-17*u).endFill();
+      g.lineStyle(1.6*u,0xe29448,.7).moveTo(templeX-half*.87,y-9*u)
+        .curveTo(templeX,y-4*u,templeX+half*.87,y-9*u).lineStyle();
+    };
+    g.beginFill(0x39101b).drawRect(templeX-43*u,base-63*u,86*u,63*u).endFill();
+    for(let j=-3;j<=3;j++)g.beginFill(0xbc5831,.66).drawRect(templeX+(j*11-2.5)*u,base-42*u,5*u,24*u).endFill();
+    roof(base-47*u,85);roof(base-73*u,62);
+    diamond(g,templeX,base-107*u,6*u,gold);
+    g.beginFill(0x2c0e1b).moveTo(edge,base-55*u).curveTo(x(w*.19),base,x(w*.52),base)
+      .lineTo(x(w*.52),h).lineTo(edge,h).endFill();
+    g.lineStyle(2,0xe6aa5a,.68).moveTo(x(10),h-68).lineTo(x(64),h-14)
+      .moveTo(x(20),h-39).lineTo(x(20),h-23).lineTo(x(36),h-23).lineStyle();
+    const from=cx+sign*gongH*.65,to=cx+sign*gongH*(p?.87:1.36);
+    g.lineStyle(1.8,gold,.9).moveTo(from,cy).lineTo(to,cy).lineStyle();
+    diamond(g,from,cy,p?8:5,gold);
+    for(let j=0;j<8;j++){
+      const px=x(w*(.043+.29*((j*7)%9)/9)),py=cy+(j%4-2)*.28*gongH;
+      diamond(g,px,py,(p?3:1.7)+(j%3),0xed9e42);
+    }
+  }
+  g.lineStyle(2,gold,.82).drawRect(10,10,w-20,h-24).lineStyle();
+  g.beginFill(0xb66d34).drawRect(0,h-6,w,6).endFill();
+}
 function paintGong(g,size){
-  const c=size/2,r=c-3;
-  g.beginFill(0x623b0e).drawCircle(c,c,r).endFill();
-  g.beginFill(0xf6d68d).drawCircle(c,c,r-2).endFill();
-  g.beginFill(0x8a581a).drawCircle(c,c,r-5).endFill();
-  const face=r-10,stops=[[0,0xb57921],[.45,0xc99631],[.72,0xf3c85b],[1,0xffefa6]];
-  for(let i=0;i<28;i++){
-    const t=i/27,rad=face*(1-.78*t);
-    g.beginFill(sample(stops,t)).drawCircle(c-face*.24*t,c-face*.30*t,rad).endFill();
+  const c=size/2,r=c-2;
+  g.beginFill(0x461311).drawCircle(c,c,r).endFill();
+  g.beginFill(0xffce68)
+    .drawCircle(c,c,r*.976).endFill();
+  g.beginFill(0x8f4313).drawCircle(c,c,r*.922).endFill();
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12;
+    g.beginFill(0xffdb81).drawCircle(c+Math.cos(a)*r*.857,c+Math.sin(a)*r*.857,r*.022).endFill();
+  }
+  g.beginRadialGradientFill(c-r*.15,c-r*.26,r,colorsOf(0xfff4b9,0xffcf68,0xb46313))
+    .drawCircle(c,c,r*.796).endFill();
+}
+function paintPlaque(g,w,h,trial){
+  const edge=trial?0xffda79:0xd99850,t=Math.min(h*.2,13);
+  g.beginFill(0x32121a).drawRoundRect(0,0,w,h,11).endFill();
+  g.beginFill(trial?0x174f4c:0x541719)
+    .drawRoundRect(2,2,w-4,h-4,9).endFill();
+  g.lineStyle(1.7,edge).drawRoundRect(2,2,w-4,h-4,9).lineStyle();
+  for(const side of [-1,1]){
+    const x=side<0?t:w-t;
+    g.lineStyle(1.5,edge,.92).moveTo(x+side*3,6).lineTo(x+side*3,t).lineTo(x-side*4,t)
+      .moveTo(x+side*3,h-6).lineTo(x+side*3,h-t).lineTo(x-side*4,h-t).lineStyle();
   }
 }
 function paintPeach(g,size){
@@ -166,15 +270,15 @@ export function createLanternUi(play,state,cb) {
     const total=head+gongH+entryH+rowH+foot+gap*3+extra;
     const top=a.top+Math.max(8,(a.sh-total)/2),cx=a.left+a.sw/2;
     const startY=top+head,entryY=startY+gongH+gap,trialY=entryY+entryH+gap;
-    const parts=[...curtain(a,'curtain'),
-      text(null,left,top,width,p?58:33,tr('灯影','Lantern Shadows'),p?45:29,{align:'center',color:C.gold,bold:true}),
-      text(null,left,top+(p?58:30),width,p?94:56,tr('闹天宫','Havoc in Heaven'),p?(english()?67:88):(english()?60:66),{bold:true,align:'center'}),
+    const parts=[box(0,0,a.w,a.h,[],{name:'curtain',color:C.deep}),
+      text(null,left,top,width,p?58:33,tr('灯影','Lantern Shadows'),p?45:24,{align:'center',color:C.gold,bold:true}),
+      text(null,left,top+(p?58:30),width,p?94:56,tr('闹天宫','Havoc in Heaven'),p?(english()?67:88):(english()?56:58),{bold:true,align:'center'}),
       text(null,left,top+(p?152:86),width,p?46:28,
         tr('南天门　蟠桃园　兜率宫','The Southern Gate · The Peach Orchard · The Tushita Palace'),
         p?(english()?27:33):20,{align:'center',color:C.pale}),
-      button('start',cx-gongH/2,startY,gongH,gongH,tr('开锣','Begin'),p?52:36,
-        {color:0xa66a23,textColor:0x261409,border:undefined}),
-      button('lang',a.left+a.sw-target-13,a.top+10,target,target,tr('EN','中文'),p?32:23,{color:C.deep}),
+      button('start',cx-gongH/2,startY,gongH,gongH,tr('开锣','Begin'),p?52:(english()?27:33),
+        {color:0x581815,textColor:0x261409,border:undefined}),
+      button('lang',a.left+a.sw-target-13,a.top+10,target,target,tr('EN','中文'),Math.min(p?32:23,target*.39),{color:C.deep,border:undefined}),
     ];
     const bindings={
       start:{visible:s=>!s.error,disabled:s=>!ready(s),tap:()=>cb.start?.(state.openingAct||'act1',state.openingFrom)},
@@ -185,11 +289,11 @@ export function createLanternUi(play,state,cb) {
       const row=Math.floor(i/cols),count=Math.min(cols,5-row*cols),dx=(width-count*bw-(count-1)*gap)/2;
       parts.push(button(name,left+dx+(i%cols)*(bw+gap),entryY+row*(rowH+gap),bw,rowH,label,
         p?(english()?32:35):(english()?Math.max(15,label.length>31?16:19):23),
-        {color:C.deep,border:{color:0xad7340,width:1}}));
+        {color:C.deep,border:undefined}));
       bindings[name]={disabled:s=>!ready(s),tap:()=>cb.start?.(act,from)};
     });
     parts.push(button('trial-picker',cx-Math.min(width, p?430:260)/2,trialY,Math.min(width,p?430:260),rowH,
-      tr('单棒试演','Staff Trial'),p?37:25,{color:0x4d2418,border:{color:C.gold,width:1.5}}));
+      tr('单棒试演','Staff Trial'),p?37:25,{color:0x4d2418,border:undefined}));
     bindings['trial-picker']={visible:s=>s.recordsEnabled!==false,disabled:s=>!ready(s),tap:openTrials};
     const recordY=trialY+rowH+6;
     parts.push(text('show-records',left,recordY,width,p?72:36,'—',p?32:20,{align:'center',color:C.gold,
@@ -204,7 +308,10 @@ export function createLanternUi(play,state,cb) {
     bindings.status={text:s=>s.error||(!s.ready?tr('正在挂灯、理线……','Hanging the lamp…'):''),visible:s=>!s.ready||Boolean(s.error)};
     bindings.reload={visible:s=>Boolean(s.error),tap:()=>cb.reload?.()};
     const native=make(tr('戏单','Playbill'),parts,bindings,{modal:true,dim:0,skin:{radius:gongH/2}});
-    decorate(native,'curtain',g=>paintCurtain(g,a.w,a.h));
+    decorate(native,'curtain',g=>paintPlaybill(g,a,top,startY,gongH));
+    decorate(native,'lang',g=>g.lineStyle(1.6,C.gold).drawCircle(target/2,target/2,target/2-2).lineStyle());
+    for(const [,name] of labels())decorate(native,name,g=>paintPlaque(g,bw,rowH,false));
+    decorate(native,'trial-picker',g=>paintPlaque(g,Math.min(width,p?430:260),rowH,true));
     decorate(native,'start',g=>paintGong(g,gongH));
     return native;
   }
@@ -316,8 +423,8 @@ export function createLanternUi(play,state,cb) {
 
     const comboX=p?a.left+a.sw*.55:cx+718,comboY=p?cy+105:cy+Math.max(126,target+84),comboWidth=p?a.sw*.41:202;
     comboBaseX=comboX;comboW=comboWidth;
-    parts.push(text('combo',comboX,comboY,comboWidth,p?68:50,'—',p?48:37,{align:'right',bold:true,color:0xf4b75b}),
-      text('best',comboX,comboY+(p?76:62),comboWidth,p?43:31,'—',p?29:20,{align:'right',color:C.gold}));
+    parts.push(text('combo',comboX,comboY,comboWidth,p?68:50,'—',p?48:37,{align:'right',bold:true,color:p?0xf4b75b:C.red}),
+      text('best',comboX,comboY+(p?76:62),comboWidth,p?43:31,'—',p?29:20,{align:'right',color:p?C.gold:C.ink}));
     bind.combo={text:s=>typeof s.combo==='number'?(s.combo>=2?s.combo+' '+tr('连击','hits'):''):s.combo};
     bind.best={text:s=>s.best};
     // Put the compact readout on the wooden apron, not over actors' bodies.

@@ -70,7 +70,7 @@ export const MATRIX = {
     },
     {
      "game": "LanternShadows",
-     "file": "LanternShadows/src/main.mjs"
+     "file": "LanternShadows/src/clone-cache.mjs"
     },
     {
      "game": "LoveElective",
@@ -161,7 +161,7 @@ export const MATRIX = {
    "games": [
     {
      "game": "InquestScrolls",
-     "file": "InquestScrolls/src/view/dossier.mjs"
+     "file": "InquestScrolls/src/view/casebook.mjs"
     },
     {
      "game": "NightWardens",
@@ -1513,12 +1513,7 @@ export const MATRIX = {
    "id": "@egret/spine",
    "kind": "entry",
    "label": "@egret/spine",
-   "games": [
-    {
-     "game": "LanternShadows",
-     "file": "LanternShadows/src/puppets.mjs"
-    }
-   ]
+   "games": []
   },
   {
    "id": "@egret/spine/web",
@@ -1662,12 +1657,7 @@ export const MATRIX = {
    "id": "Spine",
    "kind": "api",
    "label": "Spine 骨骼动画 · Spine skeletons (Spine)",
-   "games": [
-    {
-     "game": "LanternShadows",
-     "file": "LanternShadows/src/puppets.mjs"
-    }
-   ]
+   "games": []
   },
   {
    "id": "touch-input-factories",

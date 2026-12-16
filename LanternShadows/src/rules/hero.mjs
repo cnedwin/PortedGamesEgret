@@ -146,9 +146,13 @@ export function stepHero(hero, input, dt, level) {
       hero.state = 'move';
       hero.grace = !hero.bare && hero.attack < ATTACKS.length - 1 ? CHAIN_GRACE : 0;
     }
+    // A cancelled or finished combination cannot carry its next blow into a roll or jump.
+    if (hero.state === 'move') hero.queued = false;
   }
   if (hero.state === 'dash') {
     hero.time += dt;
+    // A late tap can follow the roll, but never shortens it.
+    if (input.attack && hero.time >= TUNE.dash.seconds - TUNE.buffer) hero.queued = true;
     hero.vx = hero.facing * TUNE.dash.speed;
     hero.vy = 0;
     if (hero.time >= TUNE.dash.seconds) {
@@ -162,12 +166,13 @@ export function stepHero(hero, input, dt, level) {
     hero.vx = toward(hero.vx, goal, rate * dt);
     if (mayDash) {
       if (!hero.grounded) hero.airDash = false;
-      Object.assign(hero, { state: 'dash', time: 0, vx: hero.facing * TUNE.dash.speed, vy: 0, dashCooldown: TUNE.dash.cooldown, serial: hero.serial + 1 });
+      Object.assign(hero, { state: 'dash', time: 0, vx: hero.facing * TUNE.dash.speed, vy: 0, queued: false, dashCooldown: TUNE.dash.cooldown, serial: hero.serial + 1 });
       events.push({ type: 'dash' });
     } else if (hero.buffer > 0 && (hero.grounded || hero.coyote > 0)) {
-      Object.assign(hero, { vy: -TUNE.jump, grounded: false, coyote: 0, buffer: 0, cut: false });
+      // Jump gets the first step of a simultaneous jump and staff press.
+      Object.assign(hero, { vy: -TUNE.jump, grounded: false, coyote: 0, buffer: 0, cut: false, queued: hero.queued || !!input.attack });
       events.push({ type: 'jump' });
-    } else if (input.attack) beginAttack(hero, hero.grace > 0 ? hero.attack + 1 : 0, input, events);
+    } else if (input.attack || hero.queued) beginAttack(hero, hero.grace > 0 ? hero.attack + 1 : 0, input, events);
   }
 
   if (hero.state !== 'dash') {

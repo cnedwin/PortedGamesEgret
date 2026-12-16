@@ -71,7 +71,7 @@ async function main() {
     charset: 'utf8',
     legalComments: 'none',
     metafile: true,
-    banner: { js: '/*! Lantern Shadows, with the Egret Rebuild runtime (Apache-2.0) and spine-core (Spine Runtimes License Agreement). Sources: src/ and vendor/; notices: vendor/NOTICE, vendor/SOURCE.md. Packed by tools/bundle.mjs. */' },
+    banner: { js: '/*! Lantern Shadows, with Egret Rebuild and Egret Bones (Apache-2.0). Sources: src/ and vendor/; notices: vendor/NOTICE, vendor/SOURCE.md. Packed by tools/bundle.mjs. */' },
     plugins: [
       {
         // Bare names are found as the page's import map finds them.

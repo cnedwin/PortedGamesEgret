@@ -54,43 +54,49 @@ export const parts = [
   ['foreF2', 'foreF2', leg([[112, 186], [111.6, 193], [111, 198]], [2.3, 2, 1.7]) + paw(111, 198)]
 ];
 
-/** All four legs: `fore` and `hind` are keys of `[fraction, upper, lower]`; the far legs follow a little behind the near ones. */
-const legs = (fore, hind) => ({
-  foreF1: { rot: fore.map(([t, upper]) => [t, upper]) },
-  foreF2: { rot: fore.map(([t, , lower]) => [t, lower]) },
-  foreB1: { rot: fore.map(([t, upper]) => [t, upper * 0.84 - 6]) },
-  foreB2: { rot: fore.map(([t, , lower]) => [t, lower * 0.84]) },
-  hindF1: { rot: hind.map(([t, upper]) => [t, upper]) },
-  hindF2: { rot: hind.map(([t, , lower]) => [t, lower]) },
-  hindB1: { rot: hind.map(([t, upper]) => [t, upper * 0.84 + 6]) },
-  hindB2: { rot: hind.map(([t, , lower]) => [t, lower * 0.84]) }
-});
+// The far pair touch down just before the near pair. Use the same easing at knee and shoulder.
+const legs = (fore, hind, lead = 0) => {
+  const limb = (keys, far, tip) => keys.map(([time, upper, lower, ...ease]) => {
+    const t = time === 0 || time === 1 || !far ? time : time - lead;
+    const angle = tip ? lower : upper;
+    return [t, far ? angle * 0.94 : angle, ...ease];
+  });
+  return {
+    foreF1: { rot: limb(fore, false, false) }, foreF2: { rot: limb(fore, false, true) },
+    foreB1: { rot: limb(fore, true, false) }, foreB2: { rot: limb(fore, true, true) },
+    hindF1: { rot: limb(hind, false, false) }, hindF2: { rot: limb(hind, false, true) },
+    hindB1: { rot: limb(hind, true, false) }, hindB2: { rot: limb(hind, true, true) }
+  };
+};
 
 export const animations = {
   // At full stretch: all four out, and all four gathered under it.
   run: {
     seconds: 0.34,
     bones: {
-      body: { pos: [[0, 0, 4], [0.5, 0, -2], [1, 0, 4]], rot: [[0, 6], [0.5, -7], [1, 6]] },
+      body: { pos: [[0, 0, 3], [0.25, 0, 1], [0.5, 0, 4], [0.75, 0, -1], [1, 0, 3]], rot: [[0, 4], [0.25, -5], [0.5, -7], [0.75, 8], [1, 4]] },
       neck: { rot: [[0, -8], [0.5, 6], [1, -8]] },
       head: { rot: [[0, -4], [0.5, 4], [1, -4]] },
       jaw: { rot: [[0, -14], [0.5, -6], [1, -14]] },
-      tail1: { rot: [[0, -24], [0.5, -6], [1, -24]] },
-      tail2: { rot: [[0, -30], [0.5, 4], [1, -30]] },
-      ...legs([[0, 62, -8], [0.5, -44, -58], [1, 62, -8]], [[0, -58, 24], [0.5, 46, -30], [1, -58, 24]])
+      tail1: { rot: [[0, -24], [0.31, -15], [0.57, -4], [0.78, -26], [1, -24]] },
+      tail2: { rot: [[0, -30], [0.42, -8], [0.68, 3], [0.87, -21], [1, -30]] },
+      ...legs(
+        [[0, 60, -6], [0.19, 24, -5, 'in'], [0.31, -16, -6, 'lin'], [0.48, -41, -53], [0.71, 24, -91], [0.9, 56, -20], [1, 60, -6]],
+        [[0, -64, 18], [0.28, -16, -61], [0.52, 52, -32], [0.67, 25, -18, 'in'], [0.79, -9, -2, 'lin'], [1, -64, 18]], 0.065
+      )
     }
   },
   // Showing itself before it runs: down on its forelegs, teeth bared. It holds its last pose.
   crouch: {
     seconds: 0.44,
     bones: {
-      body: { pos: [[0, 0, 0], [0.7, -3, -7, 'out'], [1, -3, -7]], rot: [[0, 0], [0.7, -13, 'out'], [1, -13]] },
+      body: { pos: [[0, 0, 0], [0.7, -3, -2, 'out'], [1, -3, -2]], rot: [[0, 0], [0.7, -7, 'out'], [1, -7]] },
       neck: { rot: [[0, 0], [0.7, -16, 'out'], [1, -16]] },
       head: { rot: [[0, 0], [0.7, 22, 'out'], [1, 22]] },
       jaw: { rot: [[0, 0], [0.7, -24, 'out'], [0.85, -14], [1, -24]] },
       tail1: { rot: [[0, 0], [0.7, -40, 'out'], [1, -40]] },
       tail2: { rot: [[0, 0], [0.7, -30, 'out'], [0.85, -18], [1, -30]] },
-      ...legs([[0, 0, 0], [0.7, 44, -64, 'out'], [1, 44, -64]], [[0, 0, 0], [0.7, 20, -26, 'out'], [1, 20, -26]])
+      ...legs([[0, 0, 0], [0.7, 50, -67, 'out'], [1, 50, -67]], [[0, 0, 0], [0.7, 20, -30, 'out'], [1, 20, -30]])
     }
   },
   // Struck: it is thrown up off its forelegs and backs away.

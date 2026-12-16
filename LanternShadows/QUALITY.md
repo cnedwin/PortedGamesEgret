@@ -213,3 +213,21 @@ A 实际提交的稳态 CPU p50/p95：动画 update 0.1/0.3 ms、apply 0.4/1.0�
 
 - Windows Playwright WebKit 26.6、iPhone 15 Pro 配置（393×659 CSS px）：公开旧版标题有原生控件形状但菜单文字不可见；通过正式工具更新引擎副本并重建发行 bundle 后，标题文字恢复。真实触屏点击「开锣」，入场画面和 HUD 可读；JS、控制台、HTTP 错误 0；Node 90/90（含 bundle 一致性测试）通过。 · Official engine delivery and rebuilding the production bundle restore visible labels and initial play, verified with browser screenshots and touch.
 - 未测实体 iPhone、三幕完整通关、声音实听或手机性能。 · The test is Windows WebKit with an iPhone profile, not physical iOS acceptance.
+
+## 白鹭龙骨重制 · Egret Bones
+
+本轮从游戏提交 `04a60eb6` 对照到白鹭 `9c9f7580` 构建。旧版实测与下方候选均使用同一台 iPhone 15 Pro Max、iOS 27.2.1、Safari 27.2、WebGL2、横屏 932 × 320 CSS 像素。通过局域网提供发布包。没有安装原生应用。
+
+| 首幕固定 100 分身 | 游戏更新采样数 | 平均更新帧率 | 帧间隔中位数 | P95 | 最长间隔 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 旧版 Spine | 41 | 6.95 FPS | 144 ms | 150 ms | 151 ms |
+| 中间版，全实时龙骨 | 53 | 8.86 FPS | 114 ms | 118 ms | 119 ms |
+| 龙骨与分身姿势缓存 | 232 | 38.25 FPS | 24 ms | 40 ms | 82 ms |
+
+- SafariDriver 真触点开锣，第一幕定点，`?clones=100&lang=zh` 固定数量。测试设置 30 毫毛和临时保护，再触摸「变」。取每次采集期间已全部登场、保留 100 个分身的连续区间。列中的 FPS 为浏览器 rAF 读到的游戏帧耗时更新次数除以首末样本时间差，扣掉首个样本。样本数因浏览器帧速及游戏限步而异。截屏安排在采样区间外。
+- 同一段开始后前 4.8 秒，旧版与新版分别约 6.96 和 39.99 FPS。施法前 1.8 秒分别约 60 和 60 FPS。每个版本一轮，数据描述这台手机本次运行，不代表 GPU 呈现帧数、整关均值或最低帧率保证。密集切换仍有长帧。
+- 开锣、摇杆拖动和松开、跳跃、出棍、暂停、继续均已操作。通过公开的调试入口进入三处关前，再以触摸摇杆走进触发区。三个首领均进入 attack，未记录渲染恢复。没有按从头到尾自然通关计。保存截图和采样后关闭自动化标签，复核无匹配测试页，恢复竖屏。
+- 92 个缓存姿势来自当前白鹭龙骨求值器。单张 2048 × 1872 的 RGBA 页面约 14.6 MiB，不随下载包发送。过渡中的分身仍走完整网格。图集不可用时走实时路径。仅开启 `?liveClones` 可对照全实时绘制，保留同样的技能判定、动作时长和动画事件。
+- Chromium 153 软件渲染的独立全实时验证在开、关、再开精确姿势共享时，每轮 548 帧、436 次动画事件。状态、事件和三个姿势检查点一致。该测试采用独立仪表构建，性能不与真机数值混用。
+
+The iPhone comparison used a controlled cast with all 100 doubles retained. It measures observed game updates, not display presentation. The three boss checks entered their arenas from test checkpoints and confirmed attacks, not campaign wins. The cache speeds up common poses at the cost of one runtime page. Transitions still use live bone meshes and slow frames remain possible.

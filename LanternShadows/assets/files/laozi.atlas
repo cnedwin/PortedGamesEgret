@@ -1,37 +1,41 @@
 laozi.png
-size: 1023,234
+size: 1005,276
 filter: Linear,Linear
 repeat: none
 pma: false
 weapon
 bounds: 2,2,75,228
-head
-bounds: 79,2,87,198
 legF1
-bounds: 168,2,57,120
+bounds: 79,2,57,120
+beard
+bounds: 138,2,57,120
 legB1
-bounds: 227,2,54,120
+bounds: 197,2,54,120
+head
+bounds: 253,2,87,117
 torso
-bounds: 283,2,93,111
+bounds: 342,2,93,111
 legF2
-bounds: 378,2,45,105
+bounds: 437,2,45,105
 legB2
-bounds: 425,2,39,105
+bounds: 484,2,39,105
 skirt
-bounds: 466,2,90,99
+bounds: 525,2,90,99
 armF1
-bounds: 558,2,51,87
+bounds: 617,2,51,87
 armB1
-bounds: 611,2,51,84
+bounds: 670,2,51,84
+waist
+bounds: 723,2,69,78
 armB2
-bounds: 664,2,48,78
+bounds: 794,2,48,78
 armF2
-bounds: 714,2,60,66
+bounds: 844,2,60,66
 plume1
-bounds: 776,2,42,63
+bounds: 906,2,42,63
 plume2
-bounds: 820,2,51,48
+bounds: 950,2,51,48
 footB
-bounds: 873,2,72,42
+bounds: 2,232,72,42
 footF
-bounds: 947,2,72,42
+bounds: 76,232,72,42

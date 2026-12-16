@@ -53,7 +53,7 @@ function testPage(html){
     .replace('<script type="module">','<script src="./profile-client.js"></script>\n  <script type="module">')
     .replace('<head>','<head>\n  <!-- Diagnostic profile only; not for publication. -->');
 }
-export async function buildProfile({root=DEFAULT_ROOT,out,compact=false,backpressure=false,spineDetail=false}={}){
+export async function buildProfile({root=DEFAULT_ROOT,out,compact=false,backpressure=false,bonesDetail=false}={}){
   root=await fs.realpath(path.resolve(root));
   const {html,map}=await readMap(root);
   if(!(await exists(path.join(root,'src/main.mjs'))) || !(await exists(path.join(root,'vendor/SOURCE.md'))))throw Error('Expected a LanternShadows game source checkout');
@@ -69,13 +69,13 @@ export async function buildProfile({root=DEFAULT_ROOT,out,compact=false,backpres
   const esbuildRef=process.env.ESBUILD??'esbuild';
   const esbuild=await import(await exists(esbuildRef)?pathToFileURL(path.resolve(esbuildRef)).href:esbuildRef);
   await fs.mkdir(path.join(out,'build'));
-  const clientSource=spineDetail?(await import("./dense-spine-harness.mjs")).denseClientSource:denseClientSource;
-  const instrument=spineDetail?(await import("./spine-instrument.mjs")).instrumentEnginePlugin:instrumentEnginePlugin;
-  if(spineDetail)backpressure=true;
+  const clientSource=bonesDetail?(await import("./dense-bones-harness.mjs")).denseClientSource:denseClientSource;
+  const instrument=bonesDetail?(await import("./bones-instrument.mjs")).instrumentEnginePlugin:instrumentEnginePlugin;
+  if(bonesDetail)backpressure=true;
   const result=await esbuild.build({
     entryPoints:[path.join(root,'src/main.mjs')],outfile:path.join(out,'build/lantern.js'),
     bundle:true,format:'esm',target:'es2022',minify:true,keepNames:true,legalComments:'none',metafile:true,
-    banner:{js:'/*! Lantern Shadows isolated diagnostic build; engine and Spine notices in vendor/; not a release bundle. */'},
+    banner:{js:'/*! Lantern Shadows isolated diagnostic build; Egret Engine and Egret Bones, Apache-2.0. Notices in vendor/. */'},
     plugins:[{
       name:'game-import-map',setup(build){build.onResolve({filter:/^[^./]/},a=>{
         if(a.kind==='entry-point')return;
@@ -95,7 +95,7 @@ export async function buildProfile({root=DEFAULT_ROOT,out,compact=false,backpres
     const input=path.join(root,'vendor',name);
     if(await exists(input))await fs.copyFile(input,path.join(out,'vendor',name));
   }
-  for(const name of ['@esotericsoftware__spine-core','robust-predicates']){
+  for(const name of ['robust-predicates']){
     for(const entry of ['LICENSE','LICENSE.md','LICENSE.txt','NOTICE']){
       const input=path.join(root,'vendor',name,entry);
       if(await exists(input)){await fs.mkdir(path.join(out,'vendor',name),{recursive:true});await fs.copyFile(input,path.join(out,'vendor',name,entry));}
@@ -104,13 +104,14 @@ export async function buildProfile({root=DEFAULT_ROOT,out,compact=false,backpres
   const sourceMd=await fs.readFile(path.join(root,'vendor/SOURCE.md'),'utf8');
   const packed=await fs.readFile(path.join(out,'build/lantern.js'));
   if(startHash!==await fingerprint(root,map))throw Error('Input changed during the diagnostic build');
-  const record={diagnostic:true,compact,backpressure,engineCommit:sourceMd.match(/commit `([0-9a-f]{40})`/)?.[1]??null,gameInputs:startHash,esbuild:esbuild.version,modules:Object.keys(result.metafile.inputs).length,bytes:packed.length,bundleSha256:sha(packed),profileSha256:sha(clientSource),...(spineDetail?{spineDetail:true,protocol:"lantern-dense-fixed-step/2"}:{})};
+  const record={diagnostic:true,compact,backpressure,engineCommit:sourceMd.match(/commit `([0-9a-f]{40})`/)?.[1]??null,gameInputs:startHash,esbuild:esbuild.version,modules:Object.keys(result.metafile.inputs).length,bytes:packed.length,bundleSha256:sha(packed),profileSha256:sha(clientSource),bonesDetail,protocol:bonesDetail?'lantern-dense-bones/2':'lantern-dense-bones/1'};
   await fs.writeFile(path.join(out,'build/profile.json'),JSON.stringify(record,null,2)+'\n');
   return {out,record};
 }
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.ogg':'audio/ogg','.atlas':'text/plain; charset=utf-8','.wasm':'application/wasm'};
 export async function serveProfile(root,{host='127.0.0.1',port=0}={}){
   root=await fs.realpath(root);
+  const {bonesDetail} = JSON.parse(await fs.readFile(path.join(root,'build/profile.json'),'utf8'));
   const server=createServer(async(req,res)=>{
     try{
       const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
@@ -123,12 +124,14 @@ export async function serveProfile(root,{host='127.0.0.1',port=0}={}){
     }catch{res.writeHead(404).end();}
   });
   await new Promise((done,fail)=>server.once('error',fail).listen(port,host,done));
-  return {server,url:'http://'+host+':'+server.address().port+'/?clones=100&lang=en&seed=734'};
+  return {server,url:'http://'+host+':'+server.address().port+'/?clones=100&lang=en&seed=734'+(bonesDetail?'&liveClones':'')};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
-  if(args.includes('--help')){console.log('node build-profile.mjs [--root GAME] [--out NEW_DIRECTORY] [--serve] [--host 127.0.0.1] [--port 0] [--compact] [--backpressure] [--spine-detail]');}
+  const flags = ['--help','--root','--out','--serve','--host','--port','--compact','--backpressure','--bones-detail'];
+  for (const arg of args) if (arg.startsWith('--') && !flags.includes(arg)) throw Error('Unknown option ' + arg);
+  if(args.includes('--help')){console.log('node build-profile.mjs [--root GAME] [--out NEW_DIRECTORY] [--serve] [--host 127.0.0.1] [--port 0] [--compact] [--backpressure] [--bones-detail]');}
   else{
-    const built=await buildProfile({root:option('--root',DEFAULT_ROOT),out:option('--out'),compact:args.includes('--compact'),backpressure:args.includes('--backpressure'),spineDetail:args.includes('--spine-detail')});
+    const built=await buildProfile({root:option('--root',DEFAULT_ROOT),out:option('--out'),compact:args.includes('--compact'),backpressure:args.includes('--backpressure'),bonesDetail:args.includes('--bones-detail')});
     console.log(JSON.stringify(built,null,2));
     if(args.includes('--serve')){
       const {url}=await serveProfile(built.out,{host:option('--host','127.0.0.1'),port:Number(option('--port','0'))});

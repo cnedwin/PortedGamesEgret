@@ -1,5 +1,5 @@
 alchemist.png
-size: 1017,129
+size: 1014,171
 filter: Linear,Linear
 repeat: none
 pma: false
@@ -23,15 +23,17 @@ armF1
 bounds: 552,2,51,87
 armB1
 bounds: 605,2,51,84
+waist
+bounds: 658,2,69,78
 armB2
-bounds: 658,2,48,78
+bounds: 729,2,48,78
 armF2
-bounds: 708,2,60,66
+bounds: 779,2,60,66
 plume1
-bounds: 770,2,42,63
+bounds: 841,2,42,63
 plume2
-bounds: 814,2,51,48
+bounds: 885,2,51,48
 footB
-bounds: 867,2,72,42
+bounds: 938,2,72,42
 footF
-bounds: 941,2,72,42
+bounds: 2,127,72,42

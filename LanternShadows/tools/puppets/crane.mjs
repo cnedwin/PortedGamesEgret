@@ -37,12 +37,17 @@ export const parts = [
 ];
 
 /** Both wings beating: `keys` are `[fraction, shoulder, tip]`, and the far wing follows a little behind the near one. */
-const beat = keys => ({
-  wingF1: { rot: keys.map(([t, shoulder]) => [t, shoulder]) },
-  wingF2: { rot: keys.map(([t, , tip]) => [t, tip]) },
-  wingB1: { rot: keys.map(([t, shoulder]) => [t, shoulder * 0.9 + 6]) },
-  wingB2: { rot: keys.map(([t, , tip]) => [t, tip * 0.9 + 4]) }
-});
+const beat = keys => {
+  const wing = (far, tip) => keys.map(([time, shoulder, end, ...ease]) => {
+    const angle = tip ? end : shoulder;
+    // Let each wrist trail its shoulder and let the far wing catch up just before the next beat.
+    const delay = (far ? 0.06 : 0) + (tip ? 0.052 : 0);
+    const t = time === 0 || time === 1 ? time : time + delay;
+    return [t, far ? angle * 0.9 + (tip ? 4 : 6) : angle, ...ease];
+  });
+  return { wingF1: { rot: wing(false, false) }, wingF2: { rot: wing(false, true) },
+    wingB1: { rot: wing(true, false) }, wingB2: { rot: wing(true, true) } };
+};
 
 export const animations = {
   // Keeping its place in the air.
@@ -54,7 +59,7 @@ export const animations = {
       neck2: { rot: [[0, 6], [0.5, -4], [1, 6]] },
       tail: { rot: [[0, -8], [0.5, 8], [1, -8]] },
       legs: { rot: [[0, 4], [0.5, -6], [1, 4]] },
-      ...beat([[0, -34, -22], [0.5, 96, 30], [1, -34, -22]])
+      ...beat([[0, -34, -22], [0.19, 24, -35, 'in'], [0.38, 94, 12, 'lin'], [0.51, 91, 35], [0.73, 22, 42], [1, -34, -22]])
     }
   },
   // The warning before it stoops: it rears, wings high, and draws its neck back. It holds its last pose.
@@ -67,7 +72,7 @@ export const animations = {
       head: { rot: [[0, 0], [1, -64, 'out']] },
       tail: { rot: [[0, 0], [1, 20]] },
       legs: { rot: [[0, 0], [1, 30]] },
-      ...beat([[0, -34, -22], [1, -56, -30, 'out']])
+      ...beat([[0, -34, -22], [0.54, -8, -10, 'out'], [1, -20, -4]])
     }
   },
   // The stoop: beak first, wings laid back.
@@ -80,7 +85,7 @@ export const animations = {
       head: { rot: [[0, 16], [1, 16]] },
       tail: { rot: [[0, 8], [0.5, 14], [1, 8]] },
       legs: { rot: [[0, 14], [1, 14]] },
-      ...beat([[0, 30, 52], [0.5, 38, 60], [1, 30, 52]])
+      ...beat([[0, 46, 44], [0.5, 54, 49], [1, 46, 44]])
     }
   },
   hurt: {

@@ -11,7 +11,7 @@ export function installDenseClient(){
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   function check(condition,message){if(!condition)throw Error(message);}
   function fail(message){issues.push(String(message));phase='failed';finishedAt=now();Math.random=nativeRandom}
-  function markGeometry(){const c=document.querySelector('#stage')||document.querySelector('canvas');const r=c?.getBoundingClientRect();return {viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,canvasCss:r&&[r.x,r.y,r.width,r.height],canvasBacking:c&&[c.width,c.height],backend:G()?.backend,blend:new URL(location.href).searchParams.get("profileBlend")==="linear"?"linear":"srgb"};}
+  function markGeometry(){const c=document.querySelector('#stage')||document.querySelector('canvas');const r=c?.getBoundingClientRect();return {viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,canvasCss:r&&[r.x,r.y,r.width,r.height],canvasBacking:c&&[c.width,c.height],backend:G()?.backend,liveClones:new URL(location.href).searchParams.has('liveClones'),blend:new URL(location.href).searchParams.get("profileBlend")==="linear"?"linear":"srgb"};}
   function begin(name){
     if(!recording())return null;
     const parent=stack[stack.length-1];const token={name,start:now(),children:0,parent,runId,frame:rafIndex};stack.push(token);return token;
@@ -26,14 +26,24 @@ export function installDenseClient(){
     a[0]++;a[1]+=t;a[2]+=Math.max(0,t-token.children);spanAgg.set(token.name,a);
   }
   globalThis.__lanternProfiler={begin,end};
-  function frame(data){
+  const live = new Set(), cached = new Set();
+  function sampledPose(puppet) { if (recording()) live.add(puppet); }
+  function cachedPose(puppet) { if (recording()) cached.add(puppet); }
+  function frame(data, crowd = []){
+    let posedClones = 0, cachedClones = 0;
+    for (const puppet of crowd) {
+      if (live.has(puppet)) posedClones++;
+      if (cached.has(puppet)) cachedClones++;
+    }
+    live.clear();
+    cached.clear();
     if(!recording())return;
     const g=G(),a=g?.act;if(!a)return;
     const clones=a.clones??[];
     let out=0,minX=Infinity,maxX=-Infinity;
     for(const c of clones){if(c.state!=='wait'){out++;minX=Math.min(minX,c.x);maxX=Math.max(maxX,c.x);}}
     const c=g.crowd(),camera=g.camera()?.center;
-    meta={...data,actTime:a.time,clones:clones.length,out,shown:data.shown??null,posedClones:data.posedClones??null,moving:data.moving??null,bones:data.bones??null,carried:c.carried,made:c.made,age:clones.length?7-a.crowd.left:null,left:clones.length?a.crowd.left:null,casts:a.crowd.casts,hero:[a.hero.x,a.hero.y,a.hero.health],camera:[camera?.x,camera?.y],cloneRange:out?[minX,maxX]:null,actState:a.state,screen:g.stage};
+    meta={...data,actTime:a.time,clones:clones.length,out,shown:data.shown??null,posedClones,cachedClones,moving:data.moving??null,bones:data.bones??null,carried:c.carried,made:c.made,age:clones.length?7-a.crowd.left:null,left:clones.length?a.crowd.left:null,casts:a.crowd.casts,hero:[a.hero.x,a.hero.y,a.hero.health],camera:[camera?.x,camera?.y],cloneRange:out?[minX,maxX]:null,actState:a.state,screen:g.stage};
   }
   function render(data){if(recording())renderMeta={...data};}
   function backpressure(data){if(recording())backpressureMeta={...data};}
@@ -93,13 +103,13 @@ export function installDenseClient(){
   function group(input){
     const keys=[...new Set(input.flatMap(r=>Object.keys(r.spans)))].sort();
     return {frames:input.length,raf:stats(input.map(r=>r.rafMs).filter(Number.isFinite)),spans:Object.fromEntries(keys.map(k=>[k,{count:input.reduce((s,r)=>s+(r.spans[k]?.[0]||0),0),inclusive:stats(input.map(r=>r.spans[k]?.[1]||0)),exclusive:stats(input.map(r=>r.spans[k]?.[2]||0))}])),
-      shown:stats(input.map(r=>r.shown).filter(Number.isFinite)),posedClones:stats(input.map(r=>r.posedClones).filter(Number.isFinite)),moving:stats(input.map(r=>r.moving).filter(Number.isFinite)),bones:stats(input.map(r=>r.bones).filter(Number.isFinite)), render:Object.fromEntries(['drawCalls','batchRanges','width','height','commands'].map(k=>[k,stats(input.map(r=>r.render?.[k]).filter(Number.isFinite))]))};
+      shown:stats(input.map(r=>r.shown).filter(Number.isFinite)),posedClones:stats(input.map(r=>r.posedClones).filter(Number.isFinite)),cachedClones:stats(input.map(r=>r.cachedClones).filter(Number.isFinite)),moving:stats(input.map(r=>r.moving).filter(Number.isFinite)),bones:stats(input.map(r=>r.bones).filter(Number.isFinite)), render:Object.fromEntries(['drawCalls','batchRanges','width','height','commands'].map(k=>[k,stats(input.map(r=>r.render?.[k]).filter(Number.isFinite))]))};
   }
   function start(options={}){
     if(running())throw Error('fixture already running');
     const g=G();check(g&&g.act&&g.backend==='webgl2','game not ready / backend mismatch');
     check(new URL(location.href).searchParams.get('clones')==='100','fixture requires ?clones=100 (prevents adaptive crowd cap/persistence)');
-    mode=options.mode??'native-on';check(['native-on','native-static','old','native-off'].includes(mode),'unknown mode');
+    mode=options.mode??'native-on';check(['native-on','native-static','native-off'].includes(mode),'unknown mode');
     step=options.fixedDt??1/60;check(Number.isFinite(step)&&step>0&&step<=.1,'invalid fixed dt');
     runId++;rows=[];issues=[];stack=[];spanAgg=new Map();meta=null;renderMeta=null;backpressureMeta=null;observedCast=false;observedFull=false;fullRows=0;castTime=null;afterAt=null;geometry=markGeometry();initial=null;warmCount=0;finishedAt=0;startedAt=now();seed=734;Math.random=random;phase='warm';
     // Existing test hook; not a natural player run. This still instantiates rules and scene normally.
@@ -113,8 +123,8 @@ export function installDenseClient(){
     const baseline=rows.filter(r=>r.phase==='baseline'&&r.actTime>=.35&&r.actTime<1.1);
     const dense=rows.filter(r=>r.clones===100&&r.out===100&&r.shown===100&&r.carried===100&&r.made===100&&r.age>=1&&r.age<6.5);
     const full=rows.filter(r=>r.clones===100&&r.out===100&&r.shown===100&&r.carried===100&&r.made===100);
-    return {protocol:'lantern-dense-fixed-step/1',status:status(),geometry,initial,summary:{baseline:group(baseline),dense:group(dense),full:group(full),window:{baselineActSec:[.35,1.1],denseCloneAgeSec:[1,6.5]},counts:{fullRows:full.length,fullPoseRows:full.filter(r=>r.posedClones===100).length,denseRows:dense.length,denseFullPoseRows:dense.filter(r=>r.posedClones===100).length,denseHostRows:dense.filter(r=>r.render&&Number.isFinite(r.render.drawCalls)).length,denseBackpressureRows:dense.filter(r=>r.backpressure).length,allRows:rows.length},firstFullAge:full[0]?.age,lastFullAge:full.at(-1)?.age},rows};
+    return {protocol:'lantern-dense-bones/1',fixedDt:step,status:status(),geometry,initial,summary:{baseline:group(baseline),dense:group(dense),full:group(full),window:{baselineActSec:[.35,1.1],denseCloneAgeSec:[1,6.5]},counts:{fullRows:full.length,fullPoseRows:full.filter(r=>r.posedClones===100).length,denseRows:dense.length,denseFullPoseRows:dense.filter(r=>r.posedClones===100).length,denseAccountedRows:dense.filter(r=>r.posedClones+r.cachedClones===100).length,denseHostRows:dense.filter(r=>r.render&&Number.isFinite(r.render.drawCalls)).length,denseBackpressureRows:dense.filter(r=>r.backpressure).length,allRows:rows.length},firstFullAge:full[0]?.age,lastFullAge:full.at(-1)?.age},rows};
   }
-  Object.defineProperty(globalThis,'__lanternDenseProfile',{value:{start,status,result,stop,frame,render,backpressure,get active(){return recording()},get fixedDt(){return running()?step:undefined},get mode(){return mode}}});
+  Object.defineProperty(globalThis,'__lanternDenseProfile',{value:{start,status,result,stop,sampledPose,cachedPose,frame,render,backpressure,get active(){return recording()},get fixedDt(){return running()?step:undefined},get mode(){return mode}}});
 }
 export const denseClientSource='('+installDenseClient.toString()+')();';

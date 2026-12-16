@@ -6,7 +6,7 @@ import path from 'node:path';
 export const targets=[
   'vendor/engine/dist/web/platform/BrowserFrameLoop.js','vendor/engine/dist/web/play/BrowserPlay.js',
   'vendor/engine/dist/web/platform/BrowserSemantics.js','vendor/engine/dist/core/Engine.js',
-  'vendor/engine/dist/web/webgl2/WebGL2Host.js','src/main.mjs'
+  'vendor/engine/dist/web/webgl2/WebGL2Host.js','src/main.mjs','src/puppets.mjs'
 ];
 const legacy=new Map(targets.slice(0,5).map(file=>[file.replace(/\/(platform|play|core|webgl2)\//,'/'),file]));
 export function profileTarget(file) {return legacy.get(file) ?? file;}
@@ -76,10 +76,13 @@ export function transformSource(relative,original,{compact=false,backpressure=fa
       s=wrap(s,'function update(seconds) {','\n}\n\n// How fast the stage','demo.frame.update');
       s=one(s,'while (carry >= STEP && freeze <= 0) {',prefix('demo.rules')+'while (carry >= STEP && freeze <= 0) {');
       s=one(s,'happen(stepAct(act, asked, STEP));\n      }','happen(stepAct(act, asked, STEP));\n      }'+suffix('demo.rules'));
-      s=one(s,'let shown = 0;','let shown = 0, posedClones = 0;');
-      s=one(s,'if (inView(clone.x, centre)) moving.push(puppet);','if (inView(clone.x, centre)) { moving.push(puppet); posedClones++; }');
-      s=one(s,'for (const puppet of moving) puppet.advance(tick);',"__lpMeasure('demo.spine.advance',()=>{ for (const puppet of moving) puppet.advance(tick); });");
-      s=one(s,'measure(shown, moving, performance.now() - before);','measure(shown, moving, performance.now() - before);\n  globalThis.__lanternDenseProfile?.frame?.({shown,posedClones,moving:moving.length,bones:moving.reduce((sum,puppet)=>sum+puppet.bones,0),actTime:act.time,stage:onStage,playing,paused});');
+      // The clock derives deltaSeconds by subtraction. Supply an exact interval
+      // to the fixture and a single shared tick to all actors for this frame.
+      s=one(s,'const dt = Math.min(tick?.deltaSeconds ?? seconds, 0.1) * PACE;',
+        'const __lpFixed=globalThis.__lanternDenseProfile?.fixedDt; const dt = (__lpFixed ?? Math.min(tick?.deltaSeconds ?? seconds, 0.1)) * PACE;');
+      s=one(s,'for (const puppet of moving) puppet.advance(tick);',
+        "const __lpTick=__lpFixed===undefined?tick:{...tick,deltaSeconds:__lpFixed}; __lpMeasure('demo.bones.advance',()=>{ for (const puppet of moving) puppet.advance(__lpTick); });");
+      s=one(s,'measure(shown, moving, performance.now() - before);','measure(shown, moving, performance.now() - before);\n  globalThis.__lanternDenseProfile?.frame?.({shown,moving:moving.length,bones:moving.reduce((sum,puppet)=>sum+puppet.bones,0),actTime:act.time,stage:onStage,playing,paused}, crowd);');
       if(s.includes('ui.refresh()')) {
         s=s.replace(/\bui(?:\?\.|\.)refresh\(\)/g,()=> "__lpMeasure('demo.ui.refresh',()=>ui?.refresh())");
         s=one(s,"state.stickAxis=input.stickState().shift; state.heldActions=input.heldActions(); __lpMeasure('demo.ui.refresh',()=>ui?.refresh());","state.stickAxis=input.stickState().shift; state.heldActions=input.heldActions(); __lpMeasure('demo.ui.refresh',()=>ui?.refresh());\n  if (globalThis.__lanternDenseProfile?.mode==='native-off' && playing) { for(const view of Object.values(ui.views)) if(view?.visible) view.hide(); }");
@@ -93,6 +96,14 @@ export function transformSource(relative,original,{compact=false,backpressure=fa
           s=one(s,'pixelRatio: Math.min(2, Math.max(1, (devicePixelRatio || 1) * 0.75)),','pixelRatio: 1.58, /* QA matched 16:9 backing */');
         }
       }
+      break;
+    }
+    case targets[6]: {
+      // Count real pose samples. A visible clone may be drawn from an atlas.
+      const geometry = 'const data = mesh(actor.pose());';
+      const cached = 'if (frame !== cached) {';
+      s = one(s, cached, 'globalThis.__lanternDenseProfile?.cachedPose(puppet);\n        ' + cached);
+      s = one(s, geometry, geometry + '\n      globalThis.__lanternDenseProfile?.sampledPose(puppet);');
       break;
     }
   }

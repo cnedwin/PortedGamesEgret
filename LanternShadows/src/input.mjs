@@ -12,21 +12,28 @@ const PAD = { jump: 'a', attack: 'x', dash: 'b', special: 'y' };
 
 export function createInput({ active = () => true, target = window } = {}) {
   const owners = Object.fromEntries(Object.keys(KEYS).map(action => [action, new Set()]));
-  const pressed = { jump: false, attack: false, dash: false, special: false };
+  // Keep the sources of an unread press. A normal release preserves a tap, but a
+  // cancelled session must be able to withdraw its own press during hit stop.
+  const pressed = Object.fromEntries(Object.keys(PAD).map(action => [action, new Set()]));
   const pad = { jump: false, attack: false, dash: false, special: false };
   const contacts = new Map(), stick = createStick();
   let keyboardUi = false;
   const held = action => owners[action].size > 0;
   const set = (action, source, down) => {
     if (down) {
-      if (!held(action) && action in pressed) pressed[action] = true;
+      if (action in pressed && (!held(action) || pressed[action].size)) pressed[action].add(source);
       owners[action].add(source);
     } else owners[action].delete(source);
+  };
+  const consume = action => {
+    if (!pressed[action].size) return false;
+    pressed[action].clear();
+    return true;
   };
   const clear = () => {
     stick.clear(); contacts.clear(); keyboardUi = false;
     for (const sources of Object.values(owners)) sources.clear();
-    for (const action in pressed) pressed[action] = false;
+    for (const sources of Object.values(pressed)) sources.clear();
   };
   const key = down => event => {
     if (down && event.code === 'Tab') { keyboardUi = true; return; }
@@ -44,10 +51,11 @@ export function createInput({ active = () => true, target = window } = {}) {
   target.addEventListener('keydown', key(true), true);
   target.addEventListener('keyup', key(false), true);
   target.addEventListener('blur', clear);
+  target.addEventListener('pagehide', clear);
   document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 
   let gamepads;
-  try { gamepads = createBrowserGamepadInput({ deadZone: 0.28 }); } catch { /* No pad available. */ }
+  try { gamepads = createBrowserGamepadInput({ deadZone: 0.28, optional: true }); } catch { /* No pad available. */ }
 
   return {
     get gamepads() { return gamepads; },
@@ -57,7 +65,10 @@ export function createInput({ active = () => true, target = window } = {}) {
       if (kind === 'end' || kind === 'cancel') {
         const action = contacts.get(id);
         if (action === 'stick') stick.end(id);
-        else if (action) set(action, id, false);
+        else if (action) {
+          set(action, id, false);
+          if (kind === 'cancel') pressed[action].delete(id);
+        }
         contacts.delete(id);
         return;
       }
@@ -76,30 +87,33 @@ export function createInput({ active = () => true, target = window } = {}) {
       const action = name === 'dodge' ? 'dash' : name;
       if (action && action in pressed) { contacts.set(id, action); set(action, id, true); }
     },
-    stickState() { return { held: stick.held, axis: stick.move, shift: stick.shift, jumpHeld: held('jump') || pad.jump }; },
+    stickState() { return { held: stick.held, axis: stick.move, shift: stick.shift, jumpHeld: held('jump') }; },
     heldActions() { return { jump: held('jump'), attack: held('attack'), dodge: held('dash'), special: held('special') }; },
     read() {
-      let move = held('right') || held('left') ? Number(held('right')) - Number(held('left')) : stick.move,
-        jumpHeld = held('jump');
+      let move = held('right') || held('left') ? Number(held('right')) - Number(held('left')) : stick.move;
       const first = gamepads?.input.pads[0];
       if (first) {
         const axis = first.stick('left').x,
           sideways = (first.pressed('right') ? 1 : 0) - (first.pressed('left') ? 1 : 0);
         if (move === 0) move = sideways || (Math.abs(axis) > 0.3 ? Math.sign(axis) : 0);
-        for (const [action, button] of Object.entries(PAD)) {
-          const down = first.pressed(button);
-          if (down && !pad[action]) pressed[action] = true;
-          pad[action] = down;
-        }
-        jumpHeld ||= pad.jump;
       }
-      const out = { move, jump: pressed.jump, jumpHeld, attack: pressed.attack, dash: pressed.dash, special: pressed.special };
-      pressed.jump = pressed.attack = pressed.dash = pressed.special = false;
-      return out;
+      return { move, jump: consume('jump'), jumpHeld: held('jump'), attack: consume('attack'), dash: consume('dash'), special: consume('special') };
     },
     hold(action, down) { if (action in owners) set(action, 'check', down); },
-    tap(action) { if (action in pressed) pressed[action] = true; },
+    tap(action) { if (action in pressed) pressed[action].add('check'); },
     clear,
-    poll(timestamp) { gamepads?.poll(timestamp); }
+    // Frames still poll during hit stop, even when there is no simulation step.
+    // Track physical buttons across clear() so a held button cannot fire on resume.
+    poll(timestamp) {
+      gamepads?.poll(timestamp);
+      const first = gamepads?.input.pads[0];
+      for (const action in PAD) {
+        const down = first?.pressed(PAD[action]) ?? false;
+        if (down === pad[action]) continue;
+        pad[action] = down;
+        if (!down || active()) set(action, 'pad', down);
+        if (!first) pressed[action].delete('pad');
+      }
+    }
   };
 }

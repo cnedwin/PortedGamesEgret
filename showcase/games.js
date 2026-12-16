@@ -496,23 +496,23 @@ export const GAMES = [
   {
     id: 'lantern', folder: 'LanternShadows', kind: '2d',
     scenes: [
-      { zh: "蟠桃园 · 悟空以身外身迎战天兵", en: "Peach Orchard · Sun Wukong and his doubles battle the heavenly guards" },
+      { zh: "蟠桃园 · 落英间跃过二郎神", en: "Peach Orchard · Wukong leaps past Erlang under the falling petals" },
       { zh: "南天门 · 悟空对阵脚踏风火轮的哪吒", en: "Southern Gate · Sun Wukong faces Nezha on his Wind-Fire Wheels" },
       { zh: "兜率宫 · 炉火旁迎战太上老君", en: "Tushita Palace · Sun Wukong faces Laozi by the flames" },
     ],
     zh: "灯影·闹天宫", en: "Lantern Shadows",
     genre: { zh: "皮影横版动作", en: "Shadow-puppet action" },
-    summary: { zh: "在皮影幕布上挥棍、上挑、召分身，闯过南天门、蟠桃园和兜率宫。", en: "Sweep, lift and summon doubles on the shadow-puppet screen across three heavenly stages." },
+    summary: { zh: "一声锣响，十三具彩绘皮偶登台。挥棍闯南天门，吹毫毛闹蟠桃园，在兜率宫夺回金箍棒。", en: "A gong calls thirteen painted puppets to the stage. Break through the Southern Gate, summon doubles in the Peach Orchard and reclaim your staff in the Tushita Palace." },
     features: [
       {
-        title: { zh: "Spine 皮偶骨骼", en: "Spine puppet rigs" },
-        description: { zh: "十种皮偶是 Spine 骨骼动画，悟空 25 根骨骼、24 片皮；鹰与仙鹤共用一套动画。", en: "Ten puppets are Spine skeletons, the Monkey King with 25 bones and 24 pieces of leather; the hawk and the crane share one set of clips." },
+        title: { zh: "白鹭龙骨皮影戏", en: "Shadow play with Egret Bones" },
+        description: { zh: "13 具皮偶、220 根骨骼、97 段动作。悟空的翎羽随步伐摆动，二郎神的披风和老君的长须也有独立关节。", en: "Thirteen puppets perform 97 clips on 220 bones. Separate joints animate Wukong’s plumes, Erlang’s cloak and Laozi’s beard." },
         source: 'src/puppets.mjs',
       },
       {
-        title: { zh: "多轨动画", en: "Animation tracks" },
-        description: { zh: "哪吒同时放三条轨：在做什么、三头六臂和乾坤圈，各管各的骨头，互不打断。", en: "Nezha plays three tracks at once, for what he is doing, his extra arms and his ring, each moving only its own bones." },
-        source: 'src/puppets.mjs',
+        title: { zh: "动作分层与百身术", en: "Layered actions and a hundred doubles" },
+        description: { zh: "哪吒变身、掷圈时脚步不停。百个分身各自计时，常用姿势共享一张内存图集，动作过渡仍实时计算。", en: "Nezha keeps moving as he transforms and throws his ring. A hundred doubles share a pose atlas while keeping independent clocks and live transitions." },
+        source: 'src/clone-cache.mjs',
       },
       {
         title: { zh: "Tiled 瓦片地图", en: "Tiled tile maps" },
@@ -521,7 +521,7 @@ export const GAMES = [
       },
       {
         title: { zh: "粒子与正片叠底", en: "Particles and multiply blending" },
-        description: { zh: "皮偶与布景用正片叠底画在幕布上，像透光的皮；火星、尘土和风火轮的火是 2D 粒子。", en: "Puppets and scenery are multiplied onto the screen like leather against a lamp; sparks, dust and the wheels’ fire are 2D particles." },
+        description: { zh: "布景以正片叠底透出幕布纹理。分身交叠时保持本色，火星、尘土和风火轮的火用粒子绘制。", en: "Multiply blending reveals the cloth beneath the scenery. Overlapping doubles keep their colours, with particles for sparks, dust and the wheels of fire." },
         source: 'src/main.mjs',
       },
       {

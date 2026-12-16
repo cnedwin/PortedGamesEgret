@@ -17,7 +17,7 @@ const straw = (points, widths) => leather({ shape: ribbon(points, widths), fill:
 
 export const parts = [
   ['base', 'root', leather({ shape: poly([[84, 200], [116, 200], [110, 192], [90, 192]]), fill: DYE.black, holes: [slit([92, 196.4], [108, 196.4], 0.7)] })],
-  ['post', 'post', leather({ shape: poly([[97.6, 196], [102.4, 196], [102.4, 148], [97.6, 148]]), fill: DYE.black, holes: [slit([100, 156], [100, 190], 0.5)], opacity: 0.94 })],
+  ['post', 'post', leather({ shape: poly([[97.6, 196], [102.4, 196], [102.4, 136], [97.6, 136]]), fill: DYE.black, holes: [slit([100, 156], [100, 190], 0.5)], opacity: 0.94 })],
   ['armL', 'armL', straw([[96, 121], [85, 123], [74, 126]], [3.4, 3, 2.2]) + line('M96 121L76 125.6', 1)],
   ['armR', 'armR', straw([[104, 121], [115, 123], [126, 126]], [3.4, 3, 2.2]) + line('M104 121L124 125.6', 1)],
   [
@@ -72,12 +72,12 @@ export const animations = {
       plume2: { rot: settle(44, [0.24, 0.48, 0.72, 0.9, 1]) }
     }
   },
-  // Lifted by a blow from below: it jumps on its stake.
+  // Only the straw bundle slides along the stake. Local x on the post points up.
   lift: {
     seconds: 0.56,
     bones: {
-      post: { rot: settle(-3), pos: [[0, 0, 0], [0.2, 0, 13, 'out'], [0.46, 0, 0, 'in'], [0.6, 0, 3, 'out'], [0.74, 0, 0, 'in'], [1, 0, 0]] },
-      body: { rot: settle(-9) },
+      post: { rot: settle(-3) },
+      body: { rot: settle(-9), pos: [[0, 0, 0], [0.2, 13, 0, 'out'], [0.46, 0, 0, 'in'], [0.6, 3, 0, 'out'], [0.74, 0, 0, 'in'], [1, 0, 0]] },
       head: { rot: settle(12, [0.2, 0.44, 0.66, 0.86, 1]) },
       armL: { rot: settle(-38, [0.22, 0.48, 0.7, 0.88, 1]) },
       armR: { rot: settle(38, [0.22, 0.48, 0.7, 0.88, 1]) },
@@ -89,8 +89,8 @@ export const animations = {
   slam: {
     seconds: 0.7,
     bones: {
-      post: { rot: settle(-8), pos: [[0, 0, 0], [0.1, 0, -9, 'out'], [0.3, 0, 2], [0.5, 0, -1], [1, 0, 0]] },
-      body: { rot: settle(-24) },
+      post: { rot: settle(-8) },
+      body: { rot: settle(-24), pos: [[0, 0, 0], [0.1, -9, 0, 'out'], [0.3, 2, 0], [0.5, -1, 0], [1, 0, 0]] },
       head: { rot: settle(-30, [0.16, 0.4, 0.64, 0.86, 1]) },
       armL: { rot: settle(48, [0.18, 0.44, 0.68, 0.88, 1]) },
       armR: { rot: settle(52, [0.18, 0.44, 0.68, 0.88, 1]) },

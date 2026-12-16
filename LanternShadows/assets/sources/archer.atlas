@@ -1,5 +1,5 @@
 archer.png
-size: 1002,258
+size: 999,300
 filter: Linear,Linear
 repeat: none
 pma: false
@@ -23,15 +23,17 @@ armF1
 bounds: 537,2,51,87
 armB1
 bounds: 590,2,51,84
+waist
+bounds: 643,2,69,78
 armB2
-bounds: 643,2,48,78
+bounds: 714,2,48,78
 armF2
-bounds: 693,2,60,66
+bounds: 764,2,60,66
 plume1
-bounds: 755,2,42,63
+bounds: 826,2,42,63
 plume2
-bounds: 799,2,51,48
+bounds: 870,2,51,48
 footB
-bounds: 852,2,72,42
+bounds: 923,2,72,42
 footF
-bounds: 926,2,72,42
+bounds: 2,256,72,42
