@@ -1,5 +1,5 @@
 {
-  "commit": "ae9cdef4c91847a6694d1d07277a66910f3e0c0b",
+  "commit": "32ad45a19d19a95ff7fbc16a8cf566ad7c176bc2",
   "entries": [
     "@egret/engine",
     "@egret/engine/webgpu",

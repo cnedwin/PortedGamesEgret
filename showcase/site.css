@@ -412,6 +412,43 @@ h1:focus, h2:focus, main:focus { outline: none; }
   max-width: 68ch;
   color: var(--muted);
 }
+.matrix > .matrix-summary {
+  max-width: none;
+  color: var(--mist);
+  font-weight: 600;
+}
+.matrix-baseline a {
+  margin-inline: 0.35em;
+}
+.matrix-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 24px 12px;
+}
+.matrix-filters label {
+  display: grid;
+  gap: 5px;
+  color: var(--mist);
+  font-size: 14px;
+}
+.matrix-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--egret);
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  color-scheme: dark;
+}
+.matrix-results {
+  margin-block: 0;
+  font-size: 14px;
+}
 /* Wide tables scroll sideways inside their own box, so the page itself never does. */
 .matrix-scroll {
   overflow-x: auto;
@@ -457,6 +494,10 @@ h1:focus, h2:focus, main:focus { outline: none; }
   font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   background: var(--ink-2);
   color: var(--egret);
+  min-width: 10rem;
+  max-width: 18rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .matrix thead th:first-child {
   font-family: var(--sans);
@@ -464,43 +505,30 @@ h1:focus, h2:focus, main:focus { outline: none; }
 .matrix td.count {
   color: var(--muted);
 }
-.matrix tr.thin th[scope='row'] {
-  box-shadow: inset 3px 0 0 var(--reed);
-}
 .matrix .mark {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  vertical-align: middle;
+}
+.matrix .mark::before {
+  content: '';
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--reed);
-  vertical-align: middle;
 }
 .matrix .mark:hover,
 .matrix .mark:focus-visible {
   outline: 2px solid var(--egret);
   outline-offset: 3px;
 }
-.matrix-gaps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  columns: 2 22em;
-  column-gap: 32px;
+@media (max-width: 640px) {
+  .matrix-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .matrix-filters label:first-child { grid-column: 1 / -1; }
+  .matrix th[scope='row'], .matrix thead th:first-child { max-width: 11rem; }
 }
-.matrix-gaps li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-  break-inside: avoid;
-}
-.matrix-gaps code {
-  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: var(--egret);
-}
-.matrix-gaps em {
-  color: var(--muted);
-  font-style: normal;
+@media (pointer: coarse) {
+  .matrix .mark { width: 44px; height: 44px; }
 }

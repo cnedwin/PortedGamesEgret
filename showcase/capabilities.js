@@ -1,6 +1,6 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "ae9cdef4c91847a6694d1d07277a66910f3e0c0b",
+ "commit": "32ad45a19d19a95ff7fbc16a8cf566ad7c176bc2",
  "games": [
   "CanalWatch",
   "FengshenChronicle",
@@ -1656,8 +1656,19 @@ export const MATRIX = {
   {
    "id": "Spine",
    "kind": "api",
-   "label": "Spine 骨骼动画 · Spine skeletons (Spine)",
+   "label": "Spine 运行时接入 · Spine runtime integration (Spine)",
    "games": []
+  },
+  {
+   "id": "EgretBones",
+   "kind": "api",
+   "label": "白鹭龙骨 7 独立播放器 · Standalone Egret Bones 7 player (EgretBones)",
+   "games": [
+    {
+     "game": "LanternShadows",
+     "file": "LanternShadows/src/puppets.mjs"
+    }
+   ]
   },
   {
    "id": "touch-input-factories",
@@ -1823,6 +1834,254 @@ export const MATRIX = {
     {
      "game": "Wulin",
      "file": "Wulin/src/view/scene-markers.mjs"
+    }
+   ]
+  },
+  {
+   "id": "native-screen-markers",
+   "kind": "api",
+   "label": "原生 World3D 屏幕标记 · Native World3D screen markers (native-screen-markers)",
+   "games": [
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/ui/markers.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/native-battle-markers.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/ui/markers.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/view/scene-markers.mjs"
+    }
+   ]
+  },
+  {
+   "id": "play3dAttached",
+   "kind": "api",
+   "label": "现有 World3D 渲染器接入 Play · Attach Play to an existing World3D renderer (play3dAttached)",
+   "games": [
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/main.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/main.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/native-host.mjs"
+    },
+    {
+     "game": "OneScroll",
+     "file": "OneScroll/src/main.mjs"
+    },
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/main.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createTerrainStream3D",
+   "kind": "api",
+   "label": "流式地形 · Terrain streaming (createTerrainStream3D)",
+   "games": [
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/terrain.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/world/land.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createWater3D",
+   "kind": "api",
+   "label": "World3D 水面 · World3D water (createWater3D)",
+   "games": [
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/view.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/water.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/scenery.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/world/water.mjs"
+    }
+   ]
+  },
+  {
+   "id": "InstancedMesh3D",
+   "kind": "api",
+   "label": "World3D 网格实例化 · World3D mesh instancing (InstancedMesh3D)",
+   "games": [
+    {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/river/actors.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/asset-models.mjs"
+    },
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/view.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/scene/native-battle-outdoor.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/flora.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/scenery.mjs"
+    },
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/effects.mjs"
+    },
+    {
+     "game": "SkyboundPress",
+     "file": "SkyboundPress/src/press.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/view/effects.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/view/effects.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/world/flora.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/view/realm.mjs"
+    }
+   ]
+  },
+  {
+   "id": "Skeleton3D",
+   "kind": "api",
+   "label": "World3D 骨骼与蒙皮 · World3D skeletons and skinning (Skeleton3D)",
+   "games": [
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/view/figure-body.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/soldier-skin.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/actors/dream-beast-sculpt.mjs"
+    },
+    {
+     "game": "OneScroll",
+     "file": "OneScroll/src/figures.mjs"
+    },
+    {
+     "game": "SkyboundPress",
+     "file": "SkyboundPress/src/fox.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/view/figures.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/view/assets.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/models/figures.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/view/figure.mjs"
+    }
+   ]
+  },
+  {
+   "id": "preparePrograms",
+   "kind": "api",
+   "label": "World3D 着色程序预热 · World3D shader program preparation (preparePrograms)",
+   "games": [
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/main.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/view.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/scene/native-inn-view.mjs"
+    },
+    {
+     "game": "SkyboundPress",
+     "file": "SkyboundPress/src/fox.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/view/view.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/view/stage.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/world/programs.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/view/scene-preparation.mjs"
+    }
+   ]
+  },
+  {
+   "id": "prepareGeometries",
+   "kind": "api",
+   "label": "World3D 网格分批预上传 · Batched World3D geometry preparation (prepareGeometries)",
+   "games": [
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/scene/prepare-battle-resources.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/geometry-primer.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/main.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/view/scene-preparation.mjs"
     }
    ]
   },
