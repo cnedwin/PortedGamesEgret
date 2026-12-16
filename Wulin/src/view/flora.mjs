@@ -1,4 +1,4 @@
-// Trees, shrubs, stones, grass and flowers from model files (see ASSETS.md for
+// Shrubs, stones, grass and flowers from model files (see ASSETS.md for
 // where they came from). Each file is read once and turned into a geometry
 // the rest of the scenery can use like any other: coloured at the vertices,
 // one unit tall, standing on the origin.
@@ -7,10 +7,11 @@
 // and nothing else is taken from them but shape: the colours are this game's
 // own, so one tree can be had green, turning, or in blossom.
 import { createGeometry3D } from '@egret/engine/world3d';
+import { courtyardTree } from './grove.mjs';
 import { rgb, shade } from './shapes.mjs';
 
 /** The model files, by the name the scenery asks for them by. */
-export const FLORA_FILES = ['common_tree_1', 'common_tree_2', 'common_tree_3', 'pine_tree_1', 'pine_tree_2', 'pine_tree_3', 'bush_1', 'bush_2', 'bush_3', 'bush_4', 'bush_5', 'stone_1', 'stone_2', 'stone_3', 'stone_4', 'stone_5', 'grass_1', 'grass_2', 'grass_3', 'grass_4', 'flower_1', 'flower_2', 'flower_3', 'plant_1', 'plant_2', 'plant_3', 'tree_stump_1', 'dead_tree_1'];
+export const FLORA_FILES = ['bush_1', 'bush_2', 'bush_3', 'bush_4', 'bush_5', 'stone_1', 'stone_2', 'stone_3', 'stone_4', 'stone_5', 'grass_1', 'grass_2', 'grass_3', 'grass_4', 'flower_1', 'flower_2', 'flower_3', 'plant_1', 'plant_2', 'plant_3', 'tree_stump_1', 'dead_tree_1'];
 
 /** The colour of each named material, as 0xRRGGBB; a variant replaces some of them. */
 const COLOURS = { leaves: 0x5f8f48, leaves_dark: 0x426f3a, trunk: 0x6a4a30, trunk_inner: 0xc9a26a, DarkGreen: 0x4d7d3e, Gray: 0x8f8c82, grass: 0x73a04e, Green: 0x4f8a3f, Red: 0xd04a52, Yellow: 0xf0c040, Black: 0x3a2a20, Purple: 0xb866c8, Blue: 0x6f8fe0, Brown: 0x7a5a3e, DarkBrown: 0x4a3428 };
@@ -102,6 +103,7 @@ export function readGlb(buffer) {
 /** Takes in a file that has been fetched. */
 export function addFlora(name, buffer) {
   shapes.set(name, readGlb(buffer));
+  for (const key of built.keys()) if (key.startsWith(name + '|')) built.delete(key);
 }
 
 /** Fetches every model from a folder; resolves when all that could be had are in. Scenery made before then is told. */
@@ -122,7 +124,8 @@ export async function loadFlora(folder) {
 }
 /** Calls `tell` once the models are in, if they are not already. */
 export const whenFlora = (tell) => (ready ? undefined : waiting.push(tell));
-export const hasFlora = (name) => shapes.has(name);
+const generatedTree = name => /^(?:common|pine)_tree_[123]$/.test(name);
+export const hasFlora = (name) => shapes.has(name) || generatedTree(name);
 
 /**
  * The geometry of a model in a variant of its colours: one unit tall, its foot on the origin.
@@ -132,7 +135,12 @@ export function floraGeometry(name, variant = 'plain') {
   const key = name + '|' + variant;
   if (built.has(key)) return built.get(key);
   const shape = shapes.get(name);
-  if (!shape) return null;
+  if (!shape) {
+    if (!generatedTree(name)) return null;
+    const tree = courtyardTree(name, { ...COLOURS, ...VARIANTS[variant] });
+    built.set(key, tree);
+    return tree;
+  }
   const { positions, normals, indices, materials } = shape;
   let low = Infinity,
     high = -Infinity,

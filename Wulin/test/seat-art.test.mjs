@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { register } from 'node:module';
 import test from 'node:test';
 
@@ -7,7 +6,6 @@ register('../tools/egret-resolve.mjs', import.meta.url);
 const { Object3D } = await import('@egret/engine/world3d');
 const { STYLES, createBuilding } = await import('../src/view/buildings.mjs');
 const { gardenLots, smokePlumes } = await import('../src/view/seat-garden.mjs');
-const { addFlora } = await import('../src/view/flora.mjs');
 const { seatLayout } = await import('../src/core/seat-layout.mjs');
 
 test('all sect halls have finite, indexed seat geometry with a separate realm model', () => {
@@ -28,9 +26,7 @@ test('all sect halls have finite, indexed seat geometry with a separate realm mo
     createBuilding('hall', 1, 'huashan').children.length);
 });
 
-test('garden plots follow four seasons and leave their site on construction', async () => {
-  const file = await readFile(new URL('../assets/flora/common_tree_2.glb', import.meta.url));
-  addFlora('common_tree_2', file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+test('garden plots follow four seasons and leave their site on construction', () => {
   const empty = seatLayout([]), colors = new Set();
   for (let season = 0; season < 4; season++) {
     const node = new Object3D();

@@ -16,9 +16,17 @@ Wulin is an independently developed wuxia sect management demo being built for [
 
 在山门或江湖点「观景」或按 `V` 收起经营界面。左上角可返回，右上角控制时间，右下角可拉近、拉远和恢复全景。山门观景时默认藏起建筑名，镜头缓缓绕行。打开建筑名或系统的减少动态效果即可停下自动运镜。经营时镜头停在手动选定的位置。
 
+山门观景左下角有两个按钮。左侧依次预览夕照、夜灯、晨曦，再回到当前时辰。右侧可看正殿和院内人物，再回到原机位。拖动或缩放可以接管镜头。切换光照不会改动日期或推进经营。点「山门指令」回到进入观景前的视角。
+
+山门的木雕、石阶、旧金、彩绘、窗纸和织物共用材质图集。近景可看人物的眉眼、衣褶与步态。低画质设备按太阳方向把建筑、树木和人物投影到庭院地面，夜间用殿灯和炉火照亮近处。
+
 Open **Wayfarer** under Seat → Build or on the realm map. Choose a route once per season. The second favours missing seals. Follow the gold guide to three posts and help or trade at each one. Three favours add 2 renown, three trades add 50 silver, and mixing the two adds 6 grain. Settle at the third stop. Every five distinct seals add 5 renown up to the 1,000 cap. Collect all twenty and keep travelling. The courier resumes at the last delivery. Unfinished letters expire at the season change. You can save along the way.
 
 Press `V` or choose the scenic view on the seat or realm map to hide the command panels. Return at top left, change the pace at top right and zoom or reset at bottom right. At the seat, enabling building names or reduced motion stops the automatic orbit. The management camera stays put.
+
+In scenic mode at the seat, the lower left controls cycle through sunset, night, dawn and live time, or frame the hall and a resident before returning to your original view. Drag or zoom to interrupt a camera move. Changing light leaves the campaign clock alone. Returning to commands restores your camera.
+
+Carved wood, stone, aged metal, painted trim, paper and silk share a material atlas. The close shot reveals painted faces, layered robes and footsteps. On low settings, sunlight projects buildings, trees and people onto the courtyard floor. Lanterns and the censer cast local light at night.
 
 ## 寻艺 · Finding arts
 
@@ -137,7 +145,7 @@ Serve this folder with any static file server to run it, for example `npx serve 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
 | `@egret/engine` `createEngine`；`createWorld3DHost` | 引擎、时钟和 3D 宿主 · the engine, its clock and the 3D host | `src/view/stage.mjs` |
-| `@egret/engine/webgl2/world3d` `createWebGL2Renderer3D`；`@egret/engine/webgpu/world3d` `createWebGPURenderer3D` | 默认 WebGL2，可选 WebGPU；按设备分画质，手机不开阴影和后期 · WebGL2 by default, WebGPU on request; phones get no shadows or post-processing | `src/view/stage.mjs` |
+| `@egret/engine/webgl2/world3d` `createWebGL2Renderer3D`；`@egret/engine/webgpu/world3d` `createWebGPURenderer3D` | 默认 WebGL2，可选 WebGPU。低档山门用地面投影，关闭阴影贴图和后期 · WebGL2 by default, WebGPU on request. Low settings use courtyard floor projections and skip shadow maps and post-processing | `src/view/stage.mjs` |
 | `@egret/engine/play`、`play`、`createWorld3DView` | 透明原生 UI 与 3D 共用引擎时钟 · native transparent UI and 3D share a clock | `src/main.mjs` |
 | `game.show`、`createUiScreenStack`、`game.confirm`、`game.badges`、`game.hints` | 具名数据界面、模态、指引、可直达事务的待办数 · named data views, modals, guidance and actionable pending counts | [`src/ui/native-shell.mjs`](src/ui/native-shell.mjs) |
 | `game.toast`、`PlayToastHandle`、`placement` | 安全区内的原生通知、前景层、对比色与关闭句柄 · native safe-area notifications, foreground placement, contrast and dismissible handles | [`src/ui/native-notice.mjs`](src/ui/native-notice.mjs) |

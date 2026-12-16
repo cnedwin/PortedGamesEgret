@@ -421,12 +421,12 @@ export const GAMES = [
     id: 'wulin', folder: 'Wulin', kind: '3d',
     scenes: [
       { zh: "雨夜山门 · 开创新局", en: "The moonlit gate · Start a campaign" },
-      { zh: "嵩山少林 · 山门观景", en: "Mount Song · A tour of Shaolin" },
+      { zh: "嵩山少林 · 夕照金殿", en: "Mount Song · Shaolin at sunset" },
       { zh: "恒山 · 江湖行帖第一驿", en: "Mount Heng · The first courier stop" },
     ],
     zh: "武林天下", en: "Wulin",
     genre: { zh: "武侠门派经营", en: "Wuxia sect management" },
-    summary: { zh: "执掌十二派之一，建设山门、培养弟子。每季选一条路，沿途三驿，行义或经商由你决定。", en: "Lead one of twelve sects, build its halls and train disciples. Follow a new route each season and choose whom to help or trade with at three stops." },
+    summary: { zh: "执掌十二派之一，建山门、育弟子。看夕阳落在金瓦上，等满院灯火亮起。每季行走三驿，行义或经商由你决定。", en: "Lead one of twelve sects, train disciples and see your halls by sunset or lantern light. Each season, help or trade at three courier stops." },
     features: [
       {
         title: { zh: "大地图实例化", en: "Instanced realm map" },
@@ -444,9 +444,9 @@ export const GAMES = [
         source: 'src/view/figure.mjs',
       },
       {
-        title: { zh: "随时辰转动的光", en: "Light that follows the hour" },
-        description: { zh: "山门、天下地图和战阵三个场景的日光与天光随时辰转动；手机上不开阴影和后期。", en: "Sun and sky light turn with the hour across the seat, the realm map and the arena; phones skip shadows and post-processing." },
-        source: 'src/view/stage.mjs',
+        title: { zh: "山门晨昏光影", en: "From dawn to lantern light" },
+        description: { zh: "切至正殿或人物近景，预览晨曦、夕照与夜灯。手机低档按日照方向投射屋檐、树木与人影。", en: "Frame the hall or a resident at dawn, sunset or night. On low settings, eaves, trees and people cast moving shadows on the courtyard floor." },
+        source: 'src/view/seat-light.mjs',
       },
       {
         title: { zh: "原生经营界面与三维同钟", en: "Native management UI and shared 3D clock" },

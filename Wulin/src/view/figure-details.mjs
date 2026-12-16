@@ -1,6 +1,9 @@
-import { createGeometry3D } from '@egret/engine/world3d';
+import { sculptHead } from './figure-portrait.mjs';
+import { createGeometry3D, createSphereGeometry3D } from '@egret/engine/world3d';
 import { BALL, BOX, ROD, beam, grad, mix, shade } from './shapes.mjs';
 
+const BEAD = createSphereGeometry3D({ radius:1,widthSegments:7,heightSegments:4 });
+const ROSARY = createSphereGeometry3D({radius:1,widthSegments:6,heightSegments:3});
 const BRASS = 0xb99a60;
 const STEEL = 0xadbfc5;
 const EDGE = 0xe4e7de;
@@ -22,29 +25,52 @@ export function dressDetails(cloth, rig, style) {
     [ROD, [0, .031, .002], [.169 * w, .073, .131 * w], grad(belt, .76, 1.18)],
     [ROD, [0, .009, .002], [.172 * w, .014, .133 * w], shade(belt, .67)],
     [ROD, [0, .059, .002], [.172 * w, .014, .133 * w], mix(belt, trim, .57)],
-    [BALL, [.018 * w, .032, .135 * w], [.034, .027, .019], trim],
-    [BALL, [.018 * w, .032, .148 * w], [.017, .013, .012], cut === 'petals' ? 0x6fa697 : ink],
+    [BEAD, [.018 * w, .032, .135 * w], [.034, .027, .019], trim],
+    [BEAD, [.018 * w, .032, .148 * w], [.017, .013, .012], cut === 'petals' ? 0x6fa697 : ink],
   ];
   const torso = [];
   if (cut === 'kasaya' || cut === 'lotus') {
     // The patched kasaya falls from the left shoulder. Beads frame the two collars.
     const wrap = cut === 'kasaya' ? 0x8d4931 : 0x8e3447;
-    torso.push([BOX, [.024 * w, .255, .141 * w], [.128 * w, .347, .013], grad(wrap), [.10, -.13, -.53]]);
-    for (let index = 0; index < 5; index++) {
-      torso.push([BOX, [(.092 - index * .037) * w, .39 - index * .062, .153 * w], [.092 * w, .046, .010], index % 2 ? wrap : mix(wrap, trim, .53), [.10, -.13, -.53]]);
-    }
-    const beads = rank >= 4 ? 10 : 7;
+    const braid = mix(trim,0xffcc71,.62);
+    const drape = [
+      [.984,-.158,-.035,.165,.117],[1.05,-.155,.019,.17,.122],
+      [1.12,-.143,.075,.18,.132],[1.18,-.108,.125,.193,.143],
+      [1.26,-.071,.163,.204,.15],[1.335,-.035,.19,.216,.155],
+      [1.40,.016,.209,.243,.144],[1.442,.063,.212,.25,.116],
+      [1.47,.074,.20,.25,.025],[1.452,.062,.20,.24,-.09],
+      [1.35,.028,.18,.21,-.133]
+    ];
+    cloth.panel(drape.map(([y,from,to,width,depth],row) =>
+      [0,.041,.087,.31,.48,.67,.90,.96,1].map((t,i)=>{
+        const x = from + (to-from)*t;
+        const z = depth*Math.sqrt(Math.max(.11,1-(x/width)**2)) + .003*Math.sin(t*12);
+        const edge = i===1 || i===7;
+        const tone = edge ? braid : row%3===2 ? mix(wrap,trim,.50) : shade(wrap,[.62,1,.71,1.09,.84,1.15,.83,1,.63][i]);
+        return [[x*w,y - .036*t,z*w + Math.sign(depth)*.011],tone,row ? [[chest,1]] : [[body,.8],[chest,.2]]];
+      })),[1]);
+    const beads = rank >= 4 ? 17 : 15;
+    const cord = [];
     for (let index = 0; index < beads; index++) {
-      const angle = .21 + index * (Math.PI - .42) / (beads - 1);
-      const x = Math.cos(angle) * .105 * w, y = .456 - Math.sin(angle) * .203;
-      torso.push([BALL, [x, y, (.106 + .05 * Math.sin(angle)) * w], rank >= 4 ? .022 : .014, grad(index % 4 === 1 ? 0x815c42 : 0x48302a)]);
+      const angle = Math.PI * index / (beads - 1), arc = Math.sin(angle);
+      const x = Math.cos(angle)*.12*w, y = .438 - arc*.214;
+      // Allow extra clearance where the raised, gold-edged sash crosses
+      // the monk's left shoulder. Keep the thread in the same plane.
+      const z = (.075 + .106*arc + (x>0 ? .048 : .015)*Math.sin(Math.PI*arc))*w;
+      const scale = rank >= 4 ? .020 : .016;
+      cord.push([-.003,.003].map(offset=>[[
+        x+offset*Math.cos(angle), 1.02+y-offset*arc,z
+      ],0x955e34,[[chest,1]]]));
+      torso.push([ROSARY,[x,y,z],scale,
+        grad(index===(beads-1)/2 ? braid : index%4===1 ? 0x986143 : 0x4f2b20)]);
     }
+    cloth.panel(cord);
     sash.push([BOX, [-.08 * w, -.087, .126 * w], [.032, .20, .012], wrap, [.14, 0, -.16]]);
   }
   if (cut === 'lamellar') {
     // Bright fur picks out the shoulder silhouette over the horizontal armor plates.
     for (const sign of [-1, 1]) {
-      torso.push([BALL, [sign * .162 * w, .402, -.034], [.114 * w, .071, .112], grad(inner, .66, 1.15)]);
+      torso.push([BEAD, [sign * .162 * w, .402, -.034], [.114 * w, .071, .112], grad(inner, .66, 1.15)]);
       for (let i = 0; i < 4; i++) {
         torso.push([LOZENGE, [sign * (.143 + i * .027) * w, .39 + .024 * Math.sin(i), .045], [.075, .156, .04], shade(inner, .87 + i * .08), [-.65, .18 * sign, .31 * sign]]);
       }
@@ -57,10 +83,10 @@ export function dressDetails(cloth, rig, style) {
   }
   if (cut === 'patchwork' || cut === 'herbal') {
     const gourd = cut === 'patchwork' ? 0xa57639 : 0xb59955;
-    sash.push([BALL, [-.182 * w, -.109, .076], [.058, .076, .047], grad(gourd)], [BALL, [-.174 * w, -.045, .076], [.039, .044, .033], grad(gourd)], [ROD, [-.169 * w, -.016, .076], [.019, .024, .016], shade(gourd, .65)]);
+    sash.push([BEAD, [-.182 * w, -.109, .076], [.058, .076, .047], grad(gourd)], [BEAD, [-.174 * w, -.045, .076], [.039, .044, .033], grad(gourd)], [ROD, [-.169 * w, -.016, .076], [.019, .024, .016], shade(gourd, .65)]);
     if (cut === 'patchwork') {
       torso.push([BOX, [-.095 * w, .20, .138 * w], [.087, .094, .013], 0x9d8262, [.14, -.17, .17]], [BOX, [-.092 * w, .25, .139 * w], [.082, .009, .013], 0x514438, [.14, -.17, .17]]);
-      if (rank >= 4) torso.push([BALL, [.089 * w, .31, -.118 * w], [.195, .205, .046], grad(0x90744a), [.19, .21, 0]], [ROD, [.087 * w, .32, -.146 * w], [.148, .019, .153], 0xa48a59, [Math.PI / 2, .15, .16]]);
+      if (rank >= 4) torso.push([BEAD, [.089 * w, .31, -.118 * w], [.195, .205, .046], grad(0x90744a), [.19, .21, 0]], [ROD, [.087 * w, .32, -.146 * w], [.148, .019, .153], 0xa48a59, [Math.PI / 2, .15, .16]]);
     } else {
       torso.push([BOX, [.038 * w, .22, .137 * w], [.047, .32, .015], 0xa28758, [0, -.13, -.55]]);
       sash.push([BOX, [.162 * w, -.103, -.045], [.119, .167, .113], grad(0x8e7345), [0, .15, .17]]);
@@ -68,7 +94,7 @@ export function dressDetails(cloth, rig, style) {
   }
   if (cut === 'river') {
     for (let index = 0; index < 4; index++) {
-      torso.push([BOX, [.021 * w, .17 + .052 * index, .145 * w], [.093, .012, .009], 0xad9170, [0, 0, -.1]], [BALL, [.063 * w, .17 + .052 * index, .146 * w], .012, trim]);
+      torso.push([BOX, [.021 * w, .17 + .052 * index, .145 * w], [.093, .012, .009], 0xad9170, [0, 0, -.1]], [BEAD, [.063 * w, .17 + .052 * index, .146 * w], .012, trim]);
     }
   }
   if (cut === 'hidden' || cut === 'flame') {
@@ -79,14 +105,14 @@ export function dressDetails(cloth, rig, style) {
     }
   }
   if (cut === 'petals' || cut === 'priest') {
-    sash.push([BALL, [-.105 * w, -.075, .137 * w], [.029, .039, .016], cut === 'petals' ? 0x679f8f : trim], [BOX, [-.105 * w, -.151, .136 * w], [.019, .12, .012], inner, [.11, 0, .09]]);
+    sash.push([BEAD, [-.105 * w, -.075, .137 * w], [.029, .039, .016], cut === 'petals' ? 0x679f8f : trim], [BOX, [-.105 * w, -.151, .136 * w], [.019, .12, .012], inner, [.11, 0, .09]]);
   }
   // Across the torso use broad color planes that still read at the arena camera distance.
   const hasMantle = rank >= 4 || cut === 'mantle' || cut === 'flame' || cut === 'lamellar' || cut === 'petals';
   if (hasMantle) {
     const cape = cut === 'mantle' ? mix(outer, inner, .21) : cut === 'lamellar' ? shade(outer, .75) : outer;
     for (const sign of [-1, 1]) {
-      torso.push([LOZENGE, [sign * .141 * w, .36, -.025], [.214 * w, .176, .248], grad(cape, .68, 1.17), [.15, .08 * sign, .52 * sign]], [BALL, [sign * .117 * w, .351, .124 * w], [.021, .023, .011], trim]);
+      torso.push([LOZENGE, [sign * .141 * w, .36, -.025], [.214 * w, .176, .248], grad(cape, .68, 1.17), [.15, .08 * sign, .52 * sign]], [BEAD, [sign * .117 * w, .351, .124 * w], [.021, .023, .011], trim]);
       const columns = sign < 0 ? [0, .12, .45, .76, .93, 1] : [1, .93, .76, .45, .12, 0];
       const skirtLine = cut === 'mantle' ? -.064 : cut === 'flame' ? .12 : cut === 'petals' ? -.08 : .035;
       const hem = rank >= 4 ? style.hem + skirtLine : .71;
@@ -138,46 +164,96 @@ export function dressDetails(cloth, rig, style) {
 }
 
 export function headDetails(cloth, head, style, quality) {
-  const { hair, skin, trim, ink, outer, inner, shaved, female, rank, cut, beard, hairStyle } = style;
-  const face = [];
-  const black = 0x302127;
-  for (const sign of [-1, 1]) {
-    face.push([BALL, [sign * .09, .119, .003], [.020, .033, .021], grad(skin, .75, 1.04)]);
-    face.push([LOZENGE, [sign * .039, .139, .086], [.060, .021, .014], black, [0, sign * .28, sign * .10]]);
-    face.push([LOZENGE, [sign * .039, .137, .094], [.037, .010, .006], 0xd9c9b8, [0, sign * .28, sign * .10]]);
-    face.push([BOX, [sign * .035, .138, .099], [.014, .013, .006], 0x48312a, [0, sign * .24, 0]]);
-    face.push([LOZENGE, [sign * .040, .160, .092], [.061, female ? .015 : .020, .012], shaved ? mix(hair, black, .3) : hair, [0, sign * .28, sign * (female ? -.05 : -.13)]]);
+  const { hair, skin, trim, outer, inner, shaved, female, rank, cut, beard, hairStyle } = style;
+  const low = quality === 'low', share = [[head, 1]], face = [];
+  sculptHead(cloth, head, style, low);
+  // Curved ridges, warm inside and cooler around the cartilage.
+  for (const sign of [-1,1]) {
+    const root = (female ? .071 : .077) * sign;
+    cloth.tube([
+      [root,1.587,.009,.006,.006, shade(skin,.85),share],
+      [root+sign*.006,1.600,.003,.010,.012,mix(skin,0xbf7055,.42),share],
+      [root+sign*.008,1.620,-.003,.013,.017,shade(skin,.96),share],
+      [root+sign*.006,1.630,-.004,.009,.011,skin,share],
+    ],6);
   }
-  face.push([LOZENGE, [0, .112, .101], [.034, .064, .030], grad(skin, .83, 1.06), [-.24, 0, 0]], [LOZENGE, [0, .076, .096], [.050, female ? .012 : .010, .01], female ? 0xa86560 : shade(skin, .65)]);
   if (!shaved) {
-    const top = [[0, .142, -.039, .095, .070, shade(hair, .66)], [0, .193, -.013, .106, .099, hair], [0, .231, -.018, .084, .084, shade(hair, 1.14)], [0, .259, -.031, .047, .060, shade(hair, 1.27)]];
-    cloth.tube(top.map(([x, y, z, rx, rz, color]) => [x, y + 1.52, z, rx, rz, color, [[head, 1]]]), quality === 'low' ? 10 : 14);
     const swept = female || hairStyle === 'loose';
-    for (const sign of [-1, 1]) {
-      face.push([LOZENGE, [sign * .055, .201, .072], [.094, .115, .064], grad(hair, .72, 1.18), [.23, sign * .47, sign * (swept ? .64 : .34)]]);
-      face.push([LOZENGE, [sign * .09, swept ? .128 : .151, .042], [.046, swept ? .159 : .115, .057], grad(hair, .61, 1.17), [-.13, sign * .38, sign * .23]]);
-      if (swept) face.push([LOZENGE, [sign * .079, .079, -.061], [.074, .215, .073], grad(hair, .68, 1.12), [.3, sign * .29, sign * .24]]);
+    const half = low ? 8 : 12;
+    const crown = [];
+    for (let j=0;j<=6;j++) {
+      const row = [];
+      for(let k=-half;k<=half;k++) {
+        const a = Math.PI*k/half, side = Math.sin(a), front = Math.cos(a);
+        // V-shaped temples sweep to a nape behind the ears.
+        const edge = .086 + .066*front + .008*Math.sin(Math.abs(a)*3) - .008*Math.max(0,1-Math.abs(a)*3);
+        const radius = [.43,1,1.06,1.11,1.07,.83,.005][j];
+        const z = -.014 + front * .103 * radius;
+        const y = 1.52 + edge + (.245-edge)*[.16,0,.09,.35,.68,.89,1][j];
+        row.push([[side*.088*radius,y,z],shade(hair,(.76+.095*j)*(k%2 ? 1.09 : .94)),share]);
+      }
+      crown.push(row);
     }
-    const high = hairStyle === 'crown' ? .289 : .266;
-    face.push([BALL, [.011, high, -.059], [.053, .056, .057], grad(hair, .71, 1.17)], [ROD, [.011, high - .023, -.054], [.047, .024, .049], rank >= 3 ? trim : shade(outer, 1.17)]);
-    if (rank >= 4 || female) face.push(beam([-.054, high + .004, -.059], [.075, high + .042, -.062], .008, trim), [BALL, [.075, high + .041, -.062], .015, cut === 'petals' ? 0xb3949a : trim]);
-    if (hairStyle === 'braid') {
-      face.push([LOZENGE, [.060, .065, -.13], [.071, .25, .071], grad(hair, .78, 1.19), [.26, -.07, .3]], [LOZENGE, [.111, -.108, -.124], [.054, .201, .056], grad(hair, .65, 1.15), [-.18, .02, .22]], [BALL, [.121, -.174, -.121], .019, trim]);
-    } else if (hairStyle === 'loose') {
-      face.push([LOZENGE, [-.044, -.025, -.128], [.122, .284, .07], grad(hair, .67, 1.23), [.44, .04, -.24]]);
-    } else if (rank <= 1) face.push([ROD, [0, .176, -.009], [.108, .017, .099], shade(outer, 1.15), [.11, 0, -.05]]);
+    cloth.panel(crown,[1]);
+    for (const sign of [-1, 1]) {
+      const locks = [
+        [swept ? .029 : .085,.074,.032,.001,.003],
+        [.106,.078,.036,.008,.012],
+        [.143,.072,.046,.012,.016],
+        [.173,.052,.062,.018,.013],
+        [.190,.021,.063,.012,.009],
+      ];
+      cloth.tube(locks.map(([h,x,z,rx,rz],i)=>[sign*x,h+1.52,z,rx,rz,shade(hair,.87+.07*i),share]),6);
+    }
+    const high = hairStyle === 'crown' ? .274 : .253;
+    face.push([BALL,[.011,high,-.044],[.047,.050,.051],grad(hair,.71,1.21)],
+      [ROD,[.011,.239,-.044],[.050,.029,.054],rank>=3?trim:shade(outer,1.17)]);
+    if (rank >= 4 || female) face.push(beam([-.054, high + .004, -.059], [.075, high + .042, -.062], .006, trim), [BEAD, [.075, high + .041, -.062], .011, cut === 'petals' ? 0xb3949a : trim]);
+    if (hairStyle==='braid'||hairStyle==='loose') {
+      const loose = hairStyle === 'loose';
+      const braid = [
+        [-.205,.088,-.154,.005],[-.163,.102,-.159,.018],[-.113,.111,-.164,.026],
+        [-.018,.095,-.147,.036],[.066,.054,-.121,.039],[.170,.009,-.079,.034]
+      ];
+      cloth.tube(braid.map(([y,x,z,r],i)=>[loose?-x*.42:x,y+1.52,z,r*(loose?2:1),r,
+        shade(hair,.88+.22*(i%2)),share]),low?6:9);
+      if(!loose) face.push([BEAD,[.102,-.163,-.159],.021,trim]);
+    } else if (rank <= 1) face.push([ROD, [0, .183, -.009], [.104, .016, .110], shade(outer, 1.15), [.11, 0, -.05]]);
     if (cut === 'river' && rank >= 3) face.push([LOZENGE, [.02, .108, -.166], [.078, .225, .035], shade(inner, .85), [.27, .16, .32]]);
-  } else if (quality !== 'low') {
-    for (const x of [-.026, 0, .026]) face.push([BOX, [x, .222, .073], [.01, .009, .008], shade(skin, .58), [.23, 0, 0]]);
   }
-  if (beard !== 'none') {
+  if (beard !== 'none' && !female) {
     const long = beard === 'long', full = beard === 'full';
-    for (const sign of [-1, 1]) {
-      face.push([LOZENGE, [sign * .026, .076, .105], [.069, .024, .017], hair, [0, sign * .30, sign * .38]]);
-      face.push([LOZENGE, [sign * .057, .057, .064], [full ? .065 : .050, full ? .10 : .065, .051], grad(hair, .70, 1.13), [.13, sign * .30, sign * .20]]);
+    for (const sign of [-1,1]) {
+      cloth.tube([
+        [sign*(long ? .044 : .036),long ? 1.534 : 1.554,.099,.002,.003,shade(hair,.79),share],
+        [sign*.031,1.564,.093,.011,.009,shade(hair,.87),share],
+        [sign*.013,1.572,.096,.012,.007,hair,share],
+        [sign*.008,1.578,.094,.006,.003,hair,share],
+      ],6);
     }
-    face.push([LOZENGE, [0, long ? -.037 : .038, .090], [long ? .104 : full ? .103 : .069, long ? .235 : full ? .11 : .072, .050], grad(hair, .66, 1.14), [.18, 0, .06]]);
-    if (long) face.push([LOZENGE, [.019, -.065, .102], [.058, .222, .024], shade(hair, 1.13), [.20, 0, -.1]]);
+    if (long) {
+      // Curved, layered locks break the silhouette of the flowing beard.
+      const locks = [[1.395,.141,.021,.006],[1.458,.126,.027,.016],[1.494,.107,.032,.018],
+        [1.532,.091,.041,.019],[1.550,.079,.049,.021],[1.562,.063,.049,.021]];
+      const sweep = [.015,.002,-.004,0,0,0];
+      cloth.tube(locks.map(([y,z,rx,rz],i)=>[sweep[i],y+(i?0:.022),z,rx*(i ? .91 : .14),rz,
+        a=>shade(hair,.72+.11*Math.sin(5*a)),share]),low?7:10);
+      const streaks = [.81,.99,1.06,.82,1.02,1.09,.94,1.03,1.12,.92,1.05,.93,.76];
+      cloth.panel(locks.map(([y,z,rx,rz],row)=>streaks.map((tone,i)=>{
+        const t=i/6-1;
+        const ragged = row ? 0 : .027*(1-Math.cos(t*13))*.5 + .033*t*t;
+        return [[sweep[row]+rx*t+.004*Math.sin(8*t+row)*(!row?1:.6),y+ragged+Math.max(0,row-3)*.007*t*t,
+          z+rz*Math.sqrt(1-t*t)+.003*tone-ragged*.36-Math.max(0,row-3)*.008*t*t],shade(hair,tone*(row<2?1.18:1)),share];
+      })),[1]);
+    } else {
+      const tuft = [
+        [full ? -.023 : -.002,.106,.006,.004],
+        [.009,.102,.023,.018],
+        [.023,.081,full ? .060 : .039,.025],[.036,.077,full ? .069 : .043,.021],
+        [.041,.069,full ? .065 : .039,.017],
+      ];
+      cloth.tube(tuft.map(([y,z,rx,rz])=>[0,1.52+y,z,rx,rz,(a)=>shade(hair,.85+.12*Math.cos(5*a)),share]),low?8:12);
+    }
   }
   cloth.rigid(head, face);
 }
@@ -185,16 +261,66 @@ export function headDetails(cloth, head, style, quality) {
 export function limbDetails(cloth, rig, { skin, ink, trim, cut }, weapon) {
   const { armL, armR, legL, legR } = rig;
   for (const arm of [armL, armR]) {
-    const hand = arm === armR && weapon ? -.319 : -.342;
-    cloth.rigid(arm.elbow, [[BALL, [0, hand, .007], [.038, .046, .032], grad(skin, .78, 1.02)], [LOZENGE, [arm === armL ? .028 : -.028, hand - .007, .021], [.026, .065, .027], grad(skin, .80, 1.05), [0, 0, arm === armL ? .48 : -.48]]]);
+    const sign = arm===armL ? 1 : -1;
+    const grasp = arm===armR && weapon;
+    const hand = grasp ? .821 : .791;
+    const x = arm.shoulder.position[0];
+    const bare = [[arm.elbow,1]];
+    if (grasp) {
+      cloth.tube([
+        [x,hand-.045,.023,.014,.019,shade(skin,.73),bare],
+        [x,hand-.034,.021,.028,.036,shade(skin,.89),bare],
+        [x,hand-.009,.015,.033,.044,skin,bare],
+        [x,hand+.018,.012,.029,.035,shade(skin,.93),bare],
+        [x,hand+.040,.006,.025,.027,shade(skin,.70),bare]
+      ],8);
+      cloth.tube([
+        [x-sign*.009,hand-.021,.047,.007,.009,shade(skin,.81),bare],
+        [x-sign*.019,hand-.012,.043,.013,.012,skin,bare],
+        [x-sign*.020,hand+.013,.025,.012,.016,skin,bare],
+      ],6);
+      continue;
+    }
+    // Relaxed hand. Index and little finger lengths differ and each tip
+    // curls toward the thigh. Flattening the palm keeps its edge readable.
+    cloth.tube([
+      [x,hand-.023,.014,.015,.029,shade(skin,.84),bare],
+      [x,hand-.009,.014,.021,.042,skin,bare],
+      [x,hand+.018,.012,.024,.035,shade(skin,.93),bare],
+      [x,hand+.048,.006,.025,.027,shade(skin,.76),bare],
+    ],6);
+    cloth.tube([
+      [x-sign*.019,hand-.032,.054,.005,.006,shade(skin,.79),bare],
+      [x-sign*.014,hand-.012,.05,.012,.012,skin,bare],
+      [x-sign*.011,hand+.015,.029,.013,.016,skin,bare],
+    ],4);
+    for (let i=0; i<4; i++) {
+      const z = .042 - i*.019;
+      const reach = [.077,.082,.073,.061][i];
+      const turn = sign * (.016 + .005*i);
+      cloth.tube([
+        [x-turn,hand-reach,z+.003,.003,.004,shade(skin,.70),bare],
+        [x-turn*.31,hand-.050,z,.011,.009,shade(skin,.93),bare],
+        [x,hand-.010,z,.015,.012,skin,bare]
+      ],4,false);
+    }
   }
   const wrap = cut === 'kasaya' || cut === 'lotus';
   const boot = wrap ? 0x675444 : shade(ink, .76);
-  for (const { knee } of [legL, legR]) {
-    const parts = [[LOZENGE, [0, -.421, .039], [.103, .209, .081], grad(boot, .66, 1.18), [Math.PI / 2, 0, 0]], [BOX, [0, -.44, .045], [.102, .02, .175], wrap ? 0xb4a283 : shade(ink, .52)], [LOZENGE, [0, -.399, .088], [.084, .112, .032], wrap ? 0x9a8468 : shade(boot, 1.23), [Math.PI / 2, 0, 0]]];
-    const binding = wrap ? 0xbdae91 : shade(trim, .72);
-    for (const [i, y] of [-.32, -.28, -.24].entries()) parts.push([BOX, [0, y, .047], [.093, .012, .019], binding, [0, 0, i % 2 ? .23 : -.23]]);
-    cloth.rigid(knee, parts);
+  const binding = wrap ? 0xbdae91 : shade(trim, .72);
+  for (const { hip,knee } of [legL, legR]) {
+    const x = hip.position[0], foot = [[knee,1]];
+    // Flat sole, leather welt, rounded toe and rising instep. The lowest
+    // points are shared with the footfall calculation in the motion clips.
+    cloth.tube([
+      [x,0,.054,.046,.101,shade(boot,.56),foot],
+      [x,.010,.054,.050,.109,binding,foot],
+      [x,.020,.054,.052,.110,shade(boot,.82),foot],
+      [x,.049,.054,.053,.104,boot,foot],
+      [x,.062,.026,.052,.079,shade(boot,1.12),foot],
+      [x,.086,.002,.047,.054,boot,foot],
+    ],9);
+    cloth.rigid(knee,[-.32,-.28,-.24].map((y,i)=>[BOX,[0,y,.047],[.093,.012,.019],binding,[0,0,i%2 ? .23 : -.23]]));
   }
 }
 

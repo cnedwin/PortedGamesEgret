@@ -10,11 +10,14 @@ import { ART_BY_ID, CLASSES } from '../data/arts.mjs';
 import { PLACE_BY_ID } from '../data/places.mjs';
 import { SECT_BY_ID } from '../data/sects.mjs';
 import { batchSeatBuilding, plantVisibility } from './seat-batches.mjs';
-import { gardenLots, lanternLight, mountainForest, pave, pondWater, shadows, smokePlumes } from './seat-garden.mjs';
-import { createBuilding, treeParts } from './buildings.mjs';
+import { gardenLots, lanternLight, mountainForest, pondWater, shadows, smokePlumes } from './seat-garden.mjs';
+import { processionalCourt, banner } from './seat-court.mjs';
+import { courtLamps, courtSun, lightFootprint } from './seat-light.mjs';
+import { createBuilding, treeParts, updateLanterns } from './buildings.mjs';
 import { STRIKE_OF, createFigure } from './figure.mjs';
 import { floraGeometry, hasFlora, whenFlora } from './flora.mjs';
 import { BALL, BOX, FOLIAGE, ROD, SPIKE, TAPER, TOON, grad, beam, build, glow, heightSurface, hexOf, mix, model, scatter, shade } from './shapes.mjs';
+import { createCourtTour } from './court-tour.mjs';
 import { lightScene } from './stage.mjs';
 
 /** How many people are shown at once, by picture quality. */
@@ -156,21 +159,15 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
   wall(-edge, 0, 0.7, edge * 2);
   wall(edge, 0, 0.7, edge * 2);
   for (const sx of [-1, 1]) wall(sx * (edge / 2 + 3.6), edge, edge - 7.2, 0.7);
-  pave(parts);
+
   const shadowsAt = [[0,HALL_AT.z-1,14.5,10,.03,1],[0,HALL_AT.z+11.5,1.8,1.6,.101,.85]];
   for (const sign of [-1,1]) {
     shadowsAt.push([sign*edge,0,2.7,46,.015,.95],[0,sign*edge,46,2.7,.015,.95]);
   }
   // A turret at each corner of the wall.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push([BOX, [sx * edge, 1.9, sz * edge], [2.4, 3.8, 2.4], 0xbdb8a6], [BOX, [sx * edge, 3.9, sz * edge], [3.0, 0.24, 3.0], 0x364953], [SPIKE, [sx * edge, 4.7, sz * edge], [2.0, 1.5, 2.0], 0x364953, [0, Math.PI / 4, 0]], [BALL, [sx * edge, 5.5, sz * edge], 0.16, 0xc59e5b]);
-  // The terrace the hall stands on, with broad steps down to the court.
-  parts.push([BOX, [0, 0.3, HALL_AT.z - 1], [22, 0.6, 15], 0xa9ad9f], [BOX, [0, 0.58, HALL_AT.z - 1], [22.4, 0.08, 15.4], 0x848779]);
-  for (let i = 0; i < 3; i++) parts.push([BOX, [0, 0.5 - i * 0.2, HALL_AT.z + 6.8 + i * 0.45], [9, 0.2, 0.5], i % 2 ? 0xa2a89d : 0xa9ad9f]);
-  for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) parts.push([BOX, [sx * (5 + i * 1.2), 0.9, HALL_AT.z + 6.4], [0.14, 0.7, 0.14], 0xa9ad9f], [BALL, [sx * (5 + i * 1.2), 1.3, HALL_AT.z + 6.4], 0.1, 0xb9bcb1]);
-  for (const sx of [-1, 1]) parts.push(beam([sx * 5, 1.1, HALL_AT.z + 6.4], [sx * 11, 1.1, HALL_AT.z + 6.4], 0.05, 0xa2a89d));
-  // A bronze censer in the court before the hall.
   const censer = [0, 0, HALL_AT.z + 11.5];
-  parts.push([BOX, [0, 0.2, censer[2]], [1.6, 0.4, 1.6], 0x8f8a7c], [BALL, [0, 1.0, censer[2]], [0.7, 0.55, 0.7], 0x6a5a34], [ROD, [0, 1.36, censer[2]], [0.74, 0.08, 0.74], 0x8a7440], ...[0, 2.1, 4.2].map((a) => [ROD, [Math.sin(a) * 0.5, 0.52, censer[2] + Math.cos(a) * 0.5], [0.07, 0.36, 0.07], 0x6a5a34]), ...[-1, 1].map((sx) => [BOX, [sx * 0.76, 1.3, censer[2]], [0.08, 0.36, 0.3], 0x8a7440]));
+  node.addChild(processionalCourt(HALL_AT.z,censer[2]));
   // Stone lanterns down both sides of the avenue.
   const lamps = [];
   for (const z of [-4, 4, 12, 20, 28])
@@ -234,7 +231,9 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
   };
   const pick = (stem, count) => `${stem}_${1 + Math.floor(random() * count)}`;
   // Trees inside the wall, along it and in the corners; blossom and maple nearest the hall.
+  const trees=[];
   const plant = (x, z, size, kind) => {
+    if (low && Math.max(Math.abs(x),Math.abs(z))<35) trees.push([x,z,size]);
     shadowsAt.push([x,z,size*2.3,size*2.1,.018,.94]);
     const modelled = { pine: () => set(pick('pine_tree', 3), 'pine', x, z, size * 5.4, 0.1), round: () => set(pick('common_tree', 3), 'plain', x, z, size * 4.6, 0.1), maple: () => set(pick('common_tree', 3), random() < 0.3 ? 'ginkgo' : 'maple', x, z, size * 4.4, 0.1), blossom: () => set('common_tree_2', 'blossom', x, z, size * 5.02, 0.1) }[kind];
     if (modelled?.()) return;
@@ -287,10 +286,10 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
   // Poles for the banners; the cloth itself is hung separately so that it can move.
   const banners = [];
   const flags = [...[-6, 8, 22].flatMap((z) => [-1, 1].map((sx) => [sx * 5.4, z])), [-6.5, edge + 0.5], [6.5, edge + 0.5]];
-  const cloth = build([[BOX, [0.5, 0, 0], [1.0, 2.0, 0.04], sectColor], [BOX, [0.5, 0.86, 0.001], [1.0, 0.16, 0.05], shade(sectColor, 0.6)], [BOX, [0.5, -0.9, 0.001], [1.0, 0.12, 0.05], 0xc59e5b]]);
+  const cloth = banner(sectColor);
   for (const [x, z] of flags) {
     parts.push([ROD, [x, 2.6, z], [0.06, 5.2, 0.06], 0x5a4632], [BALL, [x, 5.25, z], 0.11, 0xc59e5b], [BOX, [x, 0.15, z], [0.5, 0.3, 0.5], 0x8f8a7c]);
-    const flag = new Mesh3D(cloth, TOON);
+    const flag = new Mesh3D(cloth.geometry, cloth.material);
     flag.castShadow = true;
     flag.setPosition(x + 0.05, 4.0, z);
     node.addChild(flag);
@@ -309,7 +308,7 @@ function surroundings(height, random, sectColor, sectId = null, low = false) {
     node.addChild(grown);
   }
   node.addChild(model(lit, LAMP, false));
-  return { node, lamps, banners, ripples, plants: low ? plantVisibility(node) : null, glow: lanternLight(node,lamps), censer: [censer[0], 1.5, censer[2]] };
+  return { node, lamps, trees, banners, ripples, plants: low ? plantVisibility(node) : null, glow: lanternLight(node,lamps), censer: [censer[0], 1.86, censer[2]] };
 }
 
 /** What someone with a job does on screen: where they stand and which actions they cycle through. */
@@ -348,12 +347,13 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   const scene = new Scene3D();
   const camera = createPerspectiveCamera3D({ fov: 42, near: 0.5, far: 700 });
   scene.addChild(camera);
-  const light = lightScene(scene, 'day', stage.quality, { sun: 1.09, fill: .88 });
+  const tour=createCourtTour(stage.orbit,stage.canvas);
+  const light = lightScene(scene, 'day', stage.quality, { sun: 1.04, fill: .86, courtyard:true });
   scene.fog = { ...scene.fog, near: 53, far: 176 };
   if (stage.quality !== 'low') light.sun.shadow.cascadeDistance = 96;
   light.aim(0, 0, 0);
   // The day turns in about four minutes; it begins at a different hour in every place.
-  let hour = 8 + ((spec.at.x * 7 + spec.at.y * 3) % 7) * .4;
+  let hour = 7.05 + ((spec.at.x * 7 + spec.at.y * 3) % 7) * .21;
   const land = ground(spec, random);
   scene.addChild(land.mesh);
 
@@ -409,6 +409,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   scene.addChild(plotFrames);
   /** Figures by person id. */
   const cast = new Map();
+  let seniorId;
 
   function addTag(type, id, at, y, text) {
     tags.push({ type, id, text, target: [at.x, y, at.z], marker: null });
@@ -430,7 +431,9 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     scene.addChild(lots);
   }
 
+  let lamplight, castSun;
   function layBuildings(place) {
+    const architecture=[];
     scene.removeChild(built);
     built = new Object3D();
     scene.addChild(built);
@@ -451,6 +454,11 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       node.setScale(scale);
       built.addChild(node);
       buildingIndices.set(node, index);
+      if (node.lanterns?.length || stage.quality==='low') {
+        const sample=lightFootprint(node, at, turn, scale);
+        if (['yard','range','quarry','garden','goldPit','ironPit','lumber'].includes(building.kind))sample.h=0;
+        architecture.push(sample);
+      }
       const fx = Math.sin(turn),
         fz = Math.cos(turn);
       if (node.smoke) smokes.push([at.x + (node.smoke[0] * fz + node.smoke[2] * fx) * scale, node.smoke[1] * scale, at.z + (-node.smoke[0] * fx + node.smoke[2] * fz) * scale]);
@@ -458,6 +466,9 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       const labelY = building.kind === 'hall' || building.kind === 'tower' ? 9 : 5;
       addTag('building', index, at, labelY, nameOf(building.kind) + (building.level > 1 ? ' ' + building.level : ''));
     }
+    const low=stage.quality==='low';
+    lamplight=courtLamps(built,architecture,dressing?.lamps??[],low);
+    if(low)castSun=courtSun(built,architecture,dressing?.trees??[],CROWD.low);
     plotFrames.count = emptyPlots.length;
     emptyPlots.forEach((plot, i) => {
       const at = SEAT_PLOTS[plot];
@@ -485,6 +496,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     if (stage.game) {
       let best = hit?.distance ?? groundDistance, personId;
       for (const [id, actor] of cast) {
+        if (!actor.figure.node.visible) continue;
         const found = ray.intersect(actor.figure.node, {firstHitOnly: true, far: best})[0];
         if (found && found.distance < best) best = found.distance, personId = id;
       }
@@ -527,6 +539,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       .filter((person) => person.place === placeId && person.school === place.owner)
       .sort((a, b) => b.rank - a.rank || a.id - b.id)
       .slice(0, CROWD[stage.quality] ?? 12);
+    seniorId = here[0]?.id;
     drillActivity = .76;
     forgeActivity = .76;
     for (const { job } of here) {
@@ -541,14 +554,14 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       if (actor && actor.gearKey !== `${person.rank}|${weaponSlotOf(person)}`) scene.removeChild(actor.figure.node), (actor = null);
       if (!actor) {
         const figure = createFigure({ color: hexOf(SECT_BY_ID[person.school].color), school: person.school, female: person.female, rank: person.rank, weapon: weaponSlotOf(person), seed: person.id, portraitId: person.portraitId, age: person.age, quality: stage.quality });
-        actor = { figure, gearKey: `${person.rank}|${weaponSlotOf(person)}`, x: (random() - 0.5) * 3.8, z: person.rank >= 5 ? HALL_AT.z+9.2 : 19 - ((cast.size*2.7) % 25), heading: person.rank >=5 ? 0 : Math.PI, wait: random() * 2, step: 0 };
+        actor = { figure, gearKey: `${person.rank}|${weaponSlotOf(person)}`, x: person.rank>=5 ? -2.16 : (random() - 0.5) * 3.8, z: person.rank >= 5 ? HALL_AT.z+9.7 : 19 - ((cast.size*2.7) % 25), heading: person.rank >=5 ? 0 : Math.PI, wait: random() * 2, step: 0 };
         scene.addChild(figure.node);
         cast.set(person.id, actor);
       }
       if (actor.jobKey !== jobKey) {
         actor.jobKey = jobKey;
         // The head of the sect stands before the hall; everyone else follows their job.
-        actor.routine = person.rank >= 5 ? { at: { x: 0, z: HALL_AT.z + 9 }, actions: ['idle'], spread: 1.5 } : routine(person, sites);
+        actor.routine = person.rank >= 5 ? { at: { x: -2.16, z: HALL_AT.z + 9.7 }, actions: ['idle'], spread: 0 } : routine(person, sites);
         actor.goal = null;
       }
     }
@@ -613,6 +626,8 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
   whenFlora(() => ((owner = undefined), (signature = null), refresh()));
   const scene3 = {
     showTags: true,
+    tour,
+    get subject(){return cast.get(seniorId);},
     selectedBuilding: null,
     selectedPlot: null,
     emptyPlots: () => emptyPlots.slice(),
@@ -640,12 +655,14 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       if (onSelect) stage.orbit.onTap = pick;
     },
     update(dt) {
-      feet.count = cast.size;
+      for (const actor of cast.values()) direct(actor, dt);
+      tour.tick(dt);
       let index = 0;
       for (const actor of cast.values()) {
-        direct(actor, dt);
-        feet.setTransformAt(index++, [actor.x,.145,actor.z], [0,0,0,1], [.81,1,.63]);
+        actor.figure.node.visible = !tour.obstructs(actor);
+        if (actor.figure.node.visible) feet.setTransformAt(index++, [actor.x,.145,actor.z], [0,0,0,1], [.81,1,.63]);
       }
+      feet.count = index;
       stage.orbit.apply(camera, dt);
       if (dressing?.plants) {
         camera.updateViewMatrices();
@@ -654,8 +671,15 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       }
       clock += dt;
       // The day moves on, quicker through the night; shadows follow whatever the camera is looking at.
-      hour = (hour + dt * (light.night ? 0.3 : 0.075)) % 24;
-      light.setHour(hour);
+      const night=hour<5.1||hour>19.4;
+      hour = (hour + dt * (night ? 0.3 : 0.075)) % 24;
+      light.setHour(tour.hour??hour);
+      const range=stage.orbit.distance;
+      scene.fog.near=range*.78+6;
+      scene.fog.far=range+94-19*light.low;
+      updateLanterns(light.hour);
+      lamplight?.(light.hour,stage.orbit.yaw,clock);
+      castSun?.(light,cast);
       onHour(light.hour);
       onAudio?.(scene3, dt);
       light.aim(stage.orbit.target?.[0] ?? 0, 0, stage.orbit.target?.[2] ?? 0);
@@ -706,6 +730,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
       }
     },
     leave() {
+      tour.leave();
       if (stage.orbit.onTap === pick) stage.orbit.onTap = null;
       marks?.dispose();
       marks = null;

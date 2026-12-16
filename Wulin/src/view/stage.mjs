@@ -268,7 +268,7 @@ export function lightAt(hour) {
  * @returns `{ sun, aim(x, y, z), setHour(hour), hour, night }`: `aim` points the
  *   shadows at what the scene is showing, `setHour` moves the day on.
  */
-export function lightScene(scene, mood = 'day', quality = 'high', { sun: sunScale = 1, fill: fillScale = 1 } = {}) {
+export function lightScene(scene, mood = 'day', quality = 'high', { sun: sunScale = 1, fill: fillScale = 1, courtyard = false } = {}) {
   scene.fog = { kind: 'linear', color: [1, 1, 1], near: 150, far: 480 };
   const hemisphere = createHemisphereLight3D({ color: 0xd6e8ff, groundColor: 0x7c8f5e, intensity: 0.5 });
   scene.addChild(hemisphere);
@@ -312,6 +312,19 @@ export function lightScene(scene, mood = 'day', quality = 'high', { sun: sunScal
       const now = lightAt(hour);
       light.hour = ((hour % 24) + 24) % 24;
       light.night = now.night;
+      if(courtyard){
+        // Cool skylight in the shadows. The rising or setting sun stays
+        // amber without dyeing every plane in the courtyard orange.
+        const grazing=1-Math.min(1,now.from[1]);
+        const dusk=Math.max(0,1-Math.abs(light.hour-18.3)/2.7);
+        const dawn=Math.max(0,1-Math.abs(light.hour-6.15)/3.3);
+        const soft=Math.max(dawn,dusk);
+        now.haze=blend(now.haze,[116,161,175],.22+.46*soft);
+        now.sky=blend(now.sky,[136,182,236],.32+.51*soft);
+        now.light=blend(now.light,[255,194,132],grazing*.38);
+        now.fill*=1.08;
+        now.sun*=.94+.25*soft;
+      }
       from = now.from;
       /** For the haze and the shafts of light: which way the light travels, the haze's colour, and how low the sun is. */
       light.travels = [-from[0], -from[1], -from[2]];

@@ -5,6 +5,31 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Wulin`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
+## 山门晨昏、人物与材质 · The courtyard at different hours
+
+与 `31bdc705` 比较，种子 7，少林。引擎副本、存档与经营规则不变。桌面与手机各走一次开局、入主山门、观景、返回经营、江湖三驿及结算。切换夕照、夜灯、晨曦和随时辰时，暂停状态下的日期始终为第 0 天。此轮只检查了三驿路线，未重新通关整个经营战役。
+
+- Mac mini M4 Pro，macOS 27.2.1，Node 26.7.0。173 项单测，包括十二派人物与殿宇、朝夕投影、人物遮挡、灯数、运镜打断和竖屏取景。浏览器覆盖新旧存档、经营、战阵、键盘、故障恢复。Edge 159.0.4402.55，Metal，1440 × 900 和 393 × 852 触屏模拟，检查正殿、人物、全景与退出后的原机位。
+- 少林查看工具，1120 × 670，9:30，原机位。低档绘制调用 91 → 93，三角形 233,270 → 243,326。高档调用 105 → 106。人物保留单蒙皮和 14 骨骼。低档在平面庭院上投影，无法逐级贴合台阶。极近处可见多边形轮廓。
+- 移除六个树模共 1,175,532 字节。局域网 iPhone 从加载到首次山门采样时，资源计时条目 126 → 120，累计响应体 8,862,070 → 7,713,740 字节。首屏单独测量结果见下。
+- Edge 159，模拟 390 × 844，下载 10 Mbps、上传 5 Mbps、延迟 40 ms、CPU 降速四倍。旧新交错各三次冷启动，标题就绪中位数 2641.8 → 2649.3 毫秒，响应体 1,981,965 → 1,983,195 字节。独立运行 `node tools/quality.mjs Wulin --no-write`，首个可玩界面 2.5 秒。 同一自动化脚本的桌面 p95 为 16.8 毫秒，脚本对 16.7 毫秒目标保留 0.5 毫秒容差。
+
+### iPhone 15 Pro Max · Safari 27.2 · iOS 27.2.1
+
+局域网，横屏视口 932 × 320，自动低档 1398 × 480，使用 SafariDriver 真机触控。每段约 4 秒，3D 场景更新次数与浏览器回调间隔独立采样。不能据此推断屏幕实际显示帧率或长时间温控表现。
+
+| 场景 · Scene | 旧版 · updates/s | 新版 · updates/s | 旧 → 新 p95 (ms) |
+| --- | ---: | ---: | ---: |
+| 山门经营 · Seat | 52.29 | 51.11 | 23 → 23 |
+| 观景全景 · Overview | 59.99 | 59.99 | 17 → 17 |
+| 夜灯正殿 · Hall at night | — | 59.99 | — → 18 |
+| 弟子 · Roster | 0 | 0 | 17 → 17 |
+| 江湖 · Realm | 51.26 | 51.00 | 24 → 24 |
+
+保存原图和采样后关闭本次标签，独立复核匹配数为零，恢复竖屏。本次没有安装应用或 Runner。
+
+Seed 7 at Shaolin, against `31bdc705`. The same camera was used for the rendering comparison. Tests include an actual phone, desktop Edge and a separate emulated portrait viewport. Three courier stops paid out once. Previewing light did not advance the paused calendar. The table reports stage updates and browser callback timing for short windows. Lower settings use flat projected shadows. All test tabs were closed and the original orientation restored. No app was installed.
+
 ## 山门和行帖改版 · Seat and courier release
 
 基线为 `cc1ae236`。后续展示站改动到 `d63e241a` 未改动 Wulin。浏览器从默认入口加载，未改动引擎副本。下方旧记录按原环境保留。
