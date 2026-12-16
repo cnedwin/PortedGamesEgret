@@ -61,7 +61,8 @@ function sculpture() {
   }
   function post(x,y,z,h,r,c,n=8) {pole([x,y,z],[x,y+h,z],r,c,n);}
   function finish(){return createGeometry3D({positions,colors,indices});}
-  return {point, strip, body, lathe, pole, post, finish};
+  function mark(ends){ends.push({index:indices.length,position:positions.length});}
+  return {point, strip, body, lathe, pole, post, finish, mark};
 }
 
 function lantern(g,x,y,z,r,bright=false) {
@@ -261,19 +262,23 @@ export function createSweetTin(){
   return g.finish();
 }
 
-function waterfront() {
+function waterfront(ends) {
   const g=sculpture();
-  inlay(g);
-  bridge(g,-7,-55,13);
+  function section(sculpt,...args){
+    sculpt(g,...args);
+    g.mark(ends);
+  }
+  section(inlay);
+  section(bridge,-7,-55,13);
   for(const [x,z,w,d] of [[-29,-31,3.8,1],[26,-34,3.3,0],[24,35,3.8,1],[-37,21,3.7,0]])
-    market(g,x,z,w,d);
-  pavilion(g,-23,1,-55,5.6,2);
-  pavilion(g,10,.7,-55,5.2,1);
-  bridge(g,6,56,14);
-  pavilion(g,23,1.4,56,6,2);
-  pavilion(g,-10,1.2,56,4.6,1);
-  pavilion(g,55,2,6,6.8,3);
-  pavilion(g,-54,1,-7,6.4,2);
+    section(market,x,z,w,d);
+  section(pavilion,-23,1,-55,5.6,2);
+  section(pavilion,10,.7,-55,5.2,1);
+  section(bridge,6,56,14);
+  section(pavilion,23,1.4,56,6,2);
+  section(pavilion,-10,1.2,56,4.6,1);
+  section(pavilion,55,2,6,6.8,3);
+  section(pavilion,-54,1,-7,6.4,2);
   return g.finish();
 }
 
@@ -343,7 +348,7 @@ function grove() {
   return g.finish();
 }
 
-function karst() {
+function karst(ends) {
   const g=sculpture(), random=seeded(3651);
   // Two overlapping mountain ranges. The white tide line remains legible at
   // low quality with all screen-space effects and the mirror switched off.
@@ -358,13 +363,14 @@ function karst() {
       const d=w*(1-t*.51)*Math.sqrt(1-t**3)*(1+.14*sin(u*3+i));
       g.point(x+d*cos(u)+w*t*.46, -2+h*t,z+d*sin(u), shades[t<.27?0:t>.76?2:1],.86+.13*cos(u));
     });
-    if(i%2)continue;
+    if(i%2){g.mark(ends);continue;}
     const b=3+random()*h*1.04;
     for(let n=0;n<3;n++){
       const size=(n===1?1:.68)*(1+random()*.5);
       g.body(x+(n-1)*5,b+(n===1?1:0),z+5,5*size,2.2*size,4.7*size,0xffdfce,8,4,0xfff6e7);
     }
     g.body(x,b-1,z+5,12,.65,5,0xffede3,8,3);
+    g.mark(ends);
   }
   return g.finish();
 }
@@ -447,6 +453,50 @@ function fieldPlots(mesh, margin) {
   };
 }
 
+// Each static set spans the entire island. Keep a single draw, but compact
+// its index stream only when a complete landmark leaves or enters both the
+// main view and its water mirror. These opaque meshes receive shadows but
+// never cast them. Keep all source vertices, normals and triangle order.
+function landmarkPlots(mesh, ends) {
+  const geometry=mesh.geometry, p=geometry.getAttribute('position').data;
+  const index=geometry.index, source=index.data.slice();
+  const plots=ends.map((end,i)=>{
+    const faces=source.subarray(ends[i-1]?.index??0,end.index);
+    const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+    for(let at=ends[i-1]?.position??0;at<end.position;at+=3) {
+      for(let k=0;k<3;k++) {
+        const x=p[at+k];
+        if(x<b[k])b[k]=x;
+        if(x>b[k+3])b[k+3]=x;
+      }
+    }
+    // Mirroring across the flat water plane only changes the Y extent.
+    const height=Math.max(ISLAND.sea-b[1],b[4]-ISLAND.sea);
+    b[1]=ISLAND.sea-height;
+    b[4]=ISLAND.sea+height;
+    for(let k=0;k<3;k++){b[k]-=.1;b[k+3]+=.1;}
+    return {faces,b,shown:true};
+  });
+  // A single engine material slot lets the draw use only the live prefix.
+  mesh.material=[mesh.material];
+  index.dynamic=true;
+  return camera=>{
+    let dirty=false;
+    for(const plot of plots){
+      const show=!!camera.customProjection||frustumIntersectsBox(camera.frustum,plot.b);
+      if(show!==plot.shown){plot.shown=show;dirty=true;}
+    }
+    if(!dirty)return;
+    let count=0;
+    for(const plot of plots)if(plot.shown){
+      index.data.set(plot.faces,count);
+      count+=plot.faces.length;
+    }
+    index.touch();
+    geometry.clearGroups().addGroup(0,count);
+  };
+}
+
 export function createFestival(scene,wind,sea,camera) {
   const random=seeded(4743), turn=[0,0,0,1], pos=[0,0,0], size=[1,1,1];
   const yaw=a=>quatFromEuler(turn,0,a,0);
@@ -462,8 +512,11 @@ export function createFestival(scene,wind,sea,camera) {
     scene.addChild(mesh);
     return mesh;
   }
-  draw('Moon bridge and waterside pavilions',waterfront());
-  draw('Cloud sea and karst peaks',karst(),0,{unlit:true});
+  const quayEnds=[],peakEnds=[];
+  const quay=draw('Moon bridge and waterside pavilions',waterfront(quayEnds));
+  const peaks=draw('Cloud sea and karst peaks',karst(peakEnds),0,{unlit:true});
+  const trimQuay=camera?.frustum&&landmarkPlots(quay,quayEnds);
+  const trimPeaks=camera?.frustum&&landmarkPlots(peaks,peakEnds);
   const trees=draw('Peach and bamboo islets',grove(),10,{shadow:true,sway:{height:8,strength:.22,radius:0}});
   const lights=draw('Silk lantern strings',festoon(),7);
   const boats=draw('Lantern barges',barge(),7);
@@ -517,6 +570,7 @@ export function createFestival(scene,wind,sea,camera) {
   const trimFlowers=frustum&&fieldPlots(flowers,4.95);
   const prior=frustum&&new Float32Array(24);
   for(const d of drift)d.bounds=[d.x-1,-2,d.z-1.2,d.x+4,10,d.z+1.2];
+  const boatBox=new Float32Array(6);
   let lastTime;
   sea.updateWorldMatrix();
   function update(time,dt,player){
@@ -525,7 +579,7 @@ export function createFestival(scene,wind,sea,camera) {
       prior.set(frustum);moved=true;break;
     }
     if(time===lastTime&&!moved)return;
-    if(moved){trimGrass(frustum);trimFlowers(frustum);}
+    if(moved){trimGrass(frustum);trimFlowers(frustum);trimQuay(camera);trimPeaks(camera);}
     lastTime=time;
     // Only shorten nearby foreground scenery when it lies between camera
     // and player. Never hide a hazard, change the land or touch simulation.
@@ -551,14 +605,24 @@ export function createFestival(scene,wind,sea,camera) {
       }
       lights.count=shown;
     }
-    for(let i=0;i<boats.count;i++){
-      const a=i*TAU/boats.count+.05+time*.014;
+    let afloat=0;
+    for(let i=0;i<boats.capacity;i++){
+      const a=i*TAU/boats.capacity+.05+time*.014;
       const x=46.5*sin(a),z=-46.5*cos(a);
       pos[0]=x;pos[1]=sea.heightAt(x,z)-.075;pos[2]=z;
+      // The whole rotating hull, mast and lantern fit within 5.1m of
+      // the origin. Cover the wave displacement and mirrored image too.
+      if(frustum&&!camera.customProjection){
+        const h=5.2+Math.abs(pos[1]-ISLAND.sea);
+        boatBox[0]=x-5.2;boatBox[1]=ISLAND.sea-h;boatBox[2]=z-5.2;
+        boatBox[3]=x+5.2;boatBox[4]=ISLAND.sea+h;boatBox[5]=z+5.2;
+        if(!frustumIntersectsBox(frustum,boatBox))continue;
+      }
       const slope=(sea.heightAt(x+1.8*cos(a),z+1.8*sin(a))-sea.heightAt(x-1.8*cos(a),z-1.8*sin(a)))/3.6;
       quatFromEuler(turn,.018*sin(time+i),-a,Math.atan(slope));
-      boats.setTransformAt(i,pos,turn,1);
+      boats.setTransformAt(afloat++,pos,turn,1);
     }
+    boats.count=afloat;
     let fallen=0;
     for(let i=0;i<drift.length;i++){
       const d=drift[i];

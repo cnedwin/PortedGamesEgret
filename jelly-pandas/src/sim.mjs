@@ -7,11 +7,11 @@ import {
   createCharacterMotor3D,
   createConvexHullShape3D,
   createCylinderGeometry3D,
-  createMeshShape3D,
   createPhysicsWorld3D,
 } from '@egret/engine/world3d';
 import { BOSSES, CHARMS, CHARM_BY_KEY, ENEMIES, RUN, SKINS, TOYS, TOY_BY_KEY, experienceFor } from './data.mjs';
 import { ISLAND, clampToLand, createIslandGeometry, groundHeight, isWater, span } from './island.mjs';
+import { createIslandCollision } from './island-collision.mjs';
 import { fireToy, updateShots, updateToyState } from './toys.mjs';
 
 // Collision layers: pandas walk through the horde, everything else collides.
@@ -38,18 +38,23 @@ function createRandom(seed) {
   };
 }
 
+/** Build the static collision index once for the lifetime of this displayed island. */
+export function prepareIsland(geometry = createIslandGeometry()) {
+  return { geometry, collision: createIslandCollision(geometry) };
+}
+
 /**
  * Start a run. `options.party` lists the pandas as `{ skin, human }`; `seed`
- * makes the run repeatable; `islandGeometry` reuses a geometry already built
- * for drawing. Returns the game state with `update`, `choose` and `reroll`.
+ * makes the run repeatable. Pass a prepared `island` to share its static mesh
+ * across runs, or `islandGeometry` to build a fresh collision index. Returns the game state with `update`, `choose` and `reroll`.
  */
 export function createGame(options = {}) {
   const random = createRandom(options.seed ?? 20261112);
   const world = createPhysicsWorld3D({ gravity: [0, -GRAVITY, 0] });
-  const islandGeometry = options.islandGeometry ?? createIslandGeometry();
+  const { geometry: islandGeometry, collision } = options.island ?? prepareIsland(options.islandGeometry);
   world.createBody({
     type: 'static',
-    shape: { type: 'mesh', mesh: createMeshShape3D(islandGeometry) },
+    shape: { type: 'mesh', mesh: collision },
     friction: 0.9,
     layer: LAYER_GROUND,
   });

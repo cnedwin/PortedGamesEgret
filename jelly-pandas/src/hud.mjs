@@ -44,9 +44,10 @@ export async function createHud(overlay,{canvas,input,camera,follow,lang,onError
   function publish(force=false){
     if(disposed||(!needsPublish&&!force))return;
     needsPublish=false;
-    const previous=semantics.snapshot;
-    const next=semantics.publish();
-    if(force||previous!==next)projection.sync({width:game.screen.width,height:game.screen.height});
+    // BrowserSemantics already observes each changed snapshot. Re-check CSS
+    // transforms and stage size only on layout or an explicit tester flush.
+    semantics.publish();
+    if(force)projection.sync({width:game.screen.width,height:game.screen.height});
   }
   const onChanged=()=>{mark();game.invalidate();};
   const focusCanvas=()=>overlay.canvas.focus?.({preventScroll:true});
