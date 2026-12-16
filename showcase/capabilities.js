@@ -451,6 +451,10 @@ export const MATRIX = {
      "game": "LubanBridge",
      "file": "LubanBridge/src/view/screens.mjs",
      "via": "@egret/engine/web/view → planView"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/ui/native-fit.mjs"
     }
    ]
   },

@@ -9,7 +9,7 @@ try{
  async function editField(id,value,match={}){
    await activate(page,'@field',{id,...match});
    await page.waitForFunction(()=>document.activeElement?.matches('input,textarea'));
-   await page.keyboard.press('Control+a');await page.keyboard.insertText(value);await page.keyboard.press('Enter');await page.waitForTimeout(300);
+   await page.keyboard.press('ControlOrMeta+a');await page.keyboard.insertText(value);await page.keyboard.press('Enter');await page.waitForTimeout(300);
    await page.evaluate(()=>__wulin.native.game.canvas.focus());
  }
  await editField('own-name','照影门');await editField('own-leader','顾照影');

@@ -59,7 +59,7 @@ const launchTests = [
   'CanalWatch/test/bundle.test.mjs',
   'FPS/test/bundle.test.mjs', 'FiveRegiments/test/bundle.test.mjs', 'LanternShadows/test/assets.test.mjs',
   'NezhaSea/test/bundle.test.mjs', 'NineProvinces/test/launch-manifest.test.mjs', 'StarBanner/test/bundle.test.mjs',
-  'Shanhai/test/bundle.test.mjs', 'TeaHorseRoad/test/bundle.test.mjs',
+  'Shanhai/test/bundle.test.mjs', 'TeaHorseRoad/test/bundle.test.mjs', 'Wulin/test/bundle.test.mjs',
 ];
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const { values: { commit } } = parseArgs({ options: { commit: { type: 'string' } } });

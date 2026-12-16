@@ -57,11 +57,14 @@ import { createVoice } from './ui/voice.mjs';
 import { createFeedbackAudio } from './ui/feedback-audio.mjs';
 import { createBrowserAudio } from '@egret/engine/web/audio';
 import { createAudioGraph } from './ui/audio-graph.mjs';
+import { seatCamera } from './view/camera-mode.mjs';
 import { createPictureLoading, pictureStatus } from './view/loading-picture.mjs';
 import { createSoundtrack } from './ui/soundtrack.mjs';
 import { courtyardTrack, createCombatAudio, createWorldAmbience } from './ui/world-audio.mjs';
 import { createSpatialAudio } from './ui/spatial-audio.mjs';
 import { prologue } from './ui/opening.mjs';
+import { journeyView, takeLetter } from './core/journey.mjs';
+import { deliverLetter } from './core/world.mjs';
 import { claimGoal, goalView, startGoals } from './core/goals.mjs';
 
 const storage = browserSaveStorage();
@@ -147,7 +150,7 @@ const ui = {
   succession: false,
   ownName: '',
   ownLeader: '',
-  tags: true,
+  tags: true, scenicTags: false,
   language:initialLanguage,
 };
 let world = null;
@@ -213,6 +216,8 @@ const leaderOf = (sectId) => world.persons[world.sects[sectId].leaderId];
 
 /** `stage` is null until a game starts, and stays null where 3D cannot be drawn. */
 const picture = { stage: null, seat: null, realm: null, realmRequest: null, tried: false, loading: false, modules: null };
+const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+reduceMotion?.addEventListener?.('change',()=>{if(world&&ui.page==='seat')syncPicture();});
 const storedQuality = () => {
   try {
     return storage.getItem('wulin-quality');
@@ -232,8 +237,10 @@ async function startPicture() {
     picture.timing.modules = performance.now();
     // Trees and plants come from model files; scenes are planted from them when they arrive.
     import('./view/flora.mjs').then((flora) => flora.loadFlora(new URL('./assets/flora/', location.href)));
-    const quality = picture.modules.pickQuality(undefined, storedQuality());
-    picture.stage = await picture.modules.createStage(document.querySelector('#stage'), { game, pointerSurface, quality, webgpu: new URLSearchParams(location.search).get('backend')==='webgpu', onError: (cause) => console.warn('3D:', cause), onPresented: () => queueMicrotask(render) });
+    const stored = storedQuality(), params = new URLSearchParams(location.search);
+    const quality = picture.modules.pickQuality(params, stored);
+    const autoPhone = !params.has('quality') && !stored && quality === 'low' && globalThis.matchMedia?.('(pointer: coarse)').matches;
+    picture.stage = await picture.modules.createStage(document.querySelector('#stage'), { game, pointerSurface, quality, autoPhone, webgpu: params.get('backend')==='webgpu', onError: (cause) => console.warn('3D:', cause), onPresented: () => queueMicrotask(render) });
     picture.stage?.setTranslator?.(value=>locale.translate(value));
     picture.timing.stage = performance.now();
   } catch (cause) {
@@ -276,6 +283,14 @@ function syncPicture() {
   if(picture.realm&&picture.realm.world!==world)picture.realm=null;
   if (!stage || !world) { stage?.setInputEnabled?.(false);stage?.sleep(true); return; }
   if(ui.page==='world'&&!ui.map3d){stage.setInputEnabled?.(false);stage.sleep(true);return;}
+  // Rosters, records, orders and saves keep a still of the courtyard. Let
+  // a fresh scene finish its first draw (including context restoration), then
+  // stop spending a full 3D frame behind the management panel.
+  if (!isStaged() && stage.presented && stage.current === picture.seat && picture.seat?.world === world) {
+    stage.setInputEnabled(false);
+    stage.sleep(true);
+    return;
+  }
   stage.sleep(false);
   stage.setInputEnabled?.(stage.presented && !ui.sheet && !confirming && isStaged());
   if (ui.page==='battle' && ui.fight) return void (stage.current!==ui.fight.arena && stage.show(ui.fight.arena));
@@ -294,6 +309,9 @@ function syncPicture() {
     for (const move of world.marches ?? []) if (move.day > (picture.realm.seen ?? world.day - 10) && move.from) picture.realm.parade(move.from, move.to, colorOf(move.by));
     picture.realm.seen = world.day;
     picture.realm.select(ui.mapPlace);
+    const journey = journeyView(world);
+    if (journey?.phase === 'travel') picture.realm.setJourney?.(journey.from, journey.target);
+    else picture.realm.setJourney?.();
     return;
   }
   if (picture.seat?.placeId !== ui.place || picture.seat.world !== world) {
@@ -315,7 +333,9 @@ function syncPicture() {
     if (stage.current !== picture.seat) stage.show(picture.seat);
     picture.seat.refresh();
   }
-  picture.seat.showTags = ui.tags;
+  const mode=seatCamera(ui,reduceMotion?.matches);
+  picture.seat.showTags=mode.tags;
+  stage.orbit.drift=mode.drift;
   picture.seat.selectedBuilding = ui.buildPlot === null ? ui.building : null;
   picture.seat.selectedPlot = ui.buildPlot;
 }
@@ -664,7 +684,7 @@ function render(){
   if(beat!==spokenPrologue){if(spokenPrologue!==null)voice.stop();spokenPrologue=beat;if(beat!==null)voice.say(prologue[beat].line,{clip:prologueVoice[beat]});}
   nativeUi?.request();speakSheet();
   const hintKey=world&&ui.commandCollapsed&&!ui.sheet&&!ui.fight?ui.language+':'+ui.page:'';
-  if(hints&&hintKey!==lastHints){lastHints=hintKey;hints.set(hintKey?[{action:locale.translate('暂停'),key:'Space',pad:'Start',touch:locale.translate('暂停')},{action:locale.translate('返回指令'),key:'Tab',pad:'D-pad',touch:locale.translate('点按')}]:[]);}
+  if(hints&&hintKey!==lastHints){lastHints=hintKey;hints.set(hintKey?[{action:locale.translate('暂停'),key:'Space',pad:'Start',touch:locale.translate('暂停')},{action:locale.translate('返回指令'),key:'V',pad:'Y',touch:locale.translate('点按')}]:[]);}
 
   if(pendingSaveProblem){const problem=pendingSaveProblem;pendingSaveProblem='';nativeUi?.toast(problem==='write-failed'?'无法保存，请导出存档文件。':'存档无法读取。原档已保留。','warning');}
 }
@@ -688,7 +708,7 @@ function enter(next, text = '', { guide = false } = {}) {
   if (guide && !world.unlocks) (startUnlocks(world), checkUnlocks(world));
   Object.assign(ui, {
     page: 'seat', sheet: guide ? { kind: 'guide' } : null, place: null, building: 0, buildPlot: null,
-    seatTab: 'build', commandCollapsed: false, person: books().leaderId, mapPlace: null,
+    seatTab: 'build', commandCollapsed: false, person: books().leaderId, mapPlace: null, journeyOpen: false,
     fight: null, lastFight: null, speed: 0, resume: 0, notice: '', only: '', book: 'annals',
   });
   ui.batch.clear();
@@ -941,6 +961,27 @@ const actions = {
   },
   'train-art': (data) => say(setJob(world, picked().id, { kind: ART_BY_ID[data.id].tier === 5 ? 'seclude' : 'train', art: data.id }), `${picked().name}已开始修练。`),
 
+  'journey-open'() {
+    const view=journeyView(world);
+    if(!view||ui.fight||ui.sheet)return;
+    actions.page({page:'world'});
+    ui.speed=0;
+    ui.journeyOpen=true;
+    actions.place({place:view.target??view.road?.at(-1)??view.home});
+  },
+  'journey-fold':()=>{ui.journeyOpen=false;},
+  'journey-take'(data) {
+    if(ui.page!=='world'||ui.sheet||!ui.journeyOpen||!takeLetter(world,data))return;
+    ui.speed=0;
+    actions.place({place:journeyView(world).target});
+  },
+  'journey-visit'(data) {
+    if(ui.page!=='world'||ui.sheet||!ui.journeyOpen||data.target!==ui.mapPlace)return;
+    const result=deliverLetter(world,data);
+    if(!result)return;
+    if(!result.done)actions.place({place:journeyView(world).target});
+    else toast(ui.language==='en'?'Letter delivered. Rewards received.':'行帖已交，所得已入库。','success');
+  },
   place: (data) => ((ui.mapPlace = data.place), (ui.commandCollapsed = false)),
   mapzoom: (data) => (data.dir === 'reset' ? ((ui.map = { zoom: 1, x: 0, y: 0 }), placeMap()) : zoomMap(data.dir === 'in' ? 1.3 : 1 / 1.3)),
   settle: (data) => say(settle(world, me(), data.place), '分舵已立。') && (ui.sheet = null),
@@ -1001,7 +1042,7 @@ const actions = {
   },
   shop: () => say(openShop(world, me(), ui.place), '店铺开张了。'),
   donate: () => say(donate(world, me()), '银两散出，本派声名更著。'),
-  tags: () => (ui.tags = !ui.tags),
+  tags: () => { const key=ui.commandCollapsed?'scenicTags':'tags';ui[key]=!ui[key]; },
   'gear-up': () => say(upgradeGear(world, picked().id), '新兵器与护具已送到。'),
   relic: (data) => say(giveRelic(world, picked().id, data.id), `已将${RELIC_BY_ID[data.id].name}赐予${picked().name}。`),
   'pill-use': (data) => say(usePill(world, picked().id, data.id), `${picked().name}服下了${PILLS[data.id].name}。`),
@@ -1221,6 +1262,10 @@ function updateInput(){
   }
   if(!world)return;
   if(ui.sheet)return;
+  if(!ui.fight && (ui.page==='seat'||ui.page==='world') && game.keys.pressed('v','pad:y')){
+    actions['command-toggle']();
+    render();
+  }
   if(game.keys.pressed('space','pad:start')){if(ui.fight)actions['fight-pause']();else actions.speed({speed:ui.speed?0:1});render();}
   if(!ui.fight){for(const [key,speed] of [['1',1],['2',4],['3',16],['Backquote',0]])if(game.keys.pressed(key)){actions.speed({speed});render();}}
 }
@@ -1356,9 +1401,18 @@ try{
  // images. A rejected request reaches the native retry view, not Play's fatal
  // asynchronous image-binding failure path.
  const loaded=await game.loading([async()=>{
-   const manifest=await loadArt(),title=artUrl(manifest.assets?.title);
-   if(!title)throw Error('Wulin title artwork missing from its manifest.');
-   await Promise.all([game.browser.loadTexture(COMMAND_SEAL_URL),game.browser.loadTexture(title)]);
+   const ink=['line','seal','dusk','mist'];
+   if(ui.language!=='en')ink.push('wulin');
+   const [manifest]=await Promise.all([
+     loadArt().then(async m=>{
+       const url=artUrl(m.assets?.title);
+       if(!url)throw Error('Wulin title artwork missing from its manifest.');
+       await game.browser.loadTexture(url);
+       return m;
+     }),
+     game.browser.loadTexture(COMMAND_SEAL_URL),
+     ...ink.map(key=>game.browser.loadTexture('./src/ui/ink/'+key+'.png')),
+   ]);
    return manifest;
  }],{label:locale.translate('正在展开画卷')});art=loaded[0];
  if(fatal)throw Error('The startup screen could not be constructed.');

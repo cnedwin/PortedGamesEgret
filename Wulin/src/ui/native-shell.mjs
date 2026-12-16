@@ -3,11 +3,13 @@ import {wrapPlayWords} from '@egret/engine/play';
 import {createUiScreenStack} from '@egret/engine/ui';
 import {createCanvasParagraphProvider} from '@egret/engine/web/paragraph';
 import {createParagraphCache} from '@egret/engine/paragraph';
+import {fitNativeLabels,commandSection} from './native-fit.mjs';
 import {createPage} from './native-pages.mjs';
 import {createSheet} from './native-sheets.mjs';
 import {createNativeNotices} from './native-notice.mjs';
+import {createImagePresentation} from './native-images.mjs';
 import {createBackdropPresentation} from './backdrop-presentation.mjs';
-import {COLORS,SKIN,BODY_FONT,TITLE_FONT,commandSeal,text,button,row,col,scroll,space,compile,createParagraphDensity} from './native-kit.mjs';
+import {COLORS,SKIN,BODY_FONT,TITLE_FONT,ink,text,button,row,col,scroll,compile,createParagraphDensity} from './native-kit.mjs';
 import {SECT_BY_ID} from '../data/sects.mjs';
 import {dateText} from '../core/world.mjs';
 import {goalView} from '../core/goals.mjs';
@@ -19,17 +21,36 @@ const n=v=>Math.round(v??0).toLocaleString('en-US');
 function makeHud(ctx,mode){
   const {world,ui,helpers}=ctx,b=helpers.books(),sect=SECT_BY_ID[helpers.me()];
   const upright=mode.includes('portrait');
-  const darkText=(v,p={})=>text(v,{color:COLORS.paper,size:14,height:23,...p});
-  const pace=[[0,'暂停'],[1,'行'],[4,'快'],[16,'疾']].map(([v,label])=>button(label,'speed',{speed:v},{selected:ui.speed===v,width:'fill',height:44,size:14}));
-  const resources=[['银两',b.silver],['粮草',b.grain],['威望',b.renown],['正邪',b.virtue]].map(([label,value])=>col([darkText(label,{align:'center',height:17}),darkText(n(value),{align:'center',size:16,bold:true,height:25})],{width:'fill',height:44,gap:0}));
-  const date=button(ui.language==='en'?('Y'+(1+Math.floor(world.day/360))+' M'+(1+Math.floor(world.day%360/30))+' D'+(1+world.day%30)):dateText(world),'date',{}, {name:'date',kind:'scene',height:44,width:upright?'fill':174,size:14});
-  const identity=row([commandSeal({width:22,height:22}),darkText(sect.name,{size:17,bold:true,fontFamily:TITLE_FONT,width:'fill',height:44,align:'center'})],{width:upright?'fill':104,height:44,gap:3});
-  const top={type:'panel',layout:upright?'column':'row',width:'100%',height:upright?140:52,anchor:'top',color:COLORS.dark,alpha:1,border:{color:COLORS.bronzeLine,width:1},padding:4,gap:upright?1:5,children:[
-    row([identity,date],{width:upright?'100%':284,height:44,gap:4}),
-    row(resources,{width:'fill',height:44,gap:3}),
-    row(pace,{width:upright?'100%':212,height:44,gap:3}),
-  ]};
-  const watch=attention(world,helpers.me()),english=ui.language==='en';
+  const desktop=mode==='tablet'&&ctx.viewport.width>=1030,english=ui.language==='en';
+  if(ui.commandCollapsed && (ui.page==='seat'||ui.page==='world')){
+    const label=ui.speed ? (english?'Pause':'暂停') : (english?'Play':'行');
+    return free([button(label,'speed',{speed:ui.speed?0:1},{
+      width:68,height:48,anchor:'top-right',x:8,y:8,kind:'scene',
+      color:COLORS.deep,textColor:COLORS.goldLight,border:{color:COLORS.bronzeLine,width:1}})]);
+  }
+  const darkText=(v,p={})=>text(v,{color:COLORS.cream,size:14,height:23,...p});
+  const pace=[[0,'暂停'],[1,'行'],[4,'快'],[16,'疾']].map(([v,label])=>{
+    const selected=ui.speed===v;
+    return button(label,'speed',{speed:v},{width:'fill',height:44,size:15,selected,
+      color:selected?COLORS.goldLight:COLORS.dark,textColor:selected?COLORS.ink:COLORS.cream,
+      border:{color:selected?COLORS.goldLight:COLORS.dark,width:1}});
+  });
+  const resources=[['silver','银两',b.silver],['grain','粮草',b.grain],['renown','威望',b.renown],['virtue',english?'Virtue':'正邪',b.virtue]]
+    .map(([key,label,value])=>row([
+      ink(key,desktop?25:1,{visible:desktop}),
+      col([darkText(label,{align:'center',height:18,size:upright?12:13,color:COLORS.goldLight}),
+        darkText(n(value),{align:'center',size:upright?15:17,bold:true,height:24})],{width:desktop?72:'fill',height:42,gap:0})
+    ],{width:'fill',height:44,align:'center',justify:'center',gap:0}));
+  const date=button(english?('Y'+(1+Math.floor(world.day/360))+' M'+(1+Math.floor(world.day%360/30))+' D'+(1+world.day%30)):dateText(world),
+    'date',{}, {name:'date',height:44,width:upright?'fill':144,size:14,color:COLORS.deep,border:{color:COLORS.sea,width:1}});
+  const identity=row([ink('seal',25),darkText(sect.name,{size:english?15:18,bold:true,fontFamily:TITLE_FONT,width:'fill',height:44,align:'center'})],
+    {width:'fill',height:44,align:'center',gap:2});
+  const top=row([
+    col([identity,date],{layout:upright?'column':'row',width:upright?'34%':desktop?285:252,height:'fill',gap:4}),
+    col([row(resources,{width:'fill',height:44,gap:1}),row(pace,{width:upright?'fill':desktop?240:186,height:44,gap:2})],
+      {layout:upright?'column':'row',width:'fill',height:'fill',gap:4}),
+  ],{height:upright?100:52,anchor:'top',color:COLORS.deep,padding:4,gap:6,border:{color:COLORS.bronzeLine,width:1}});
+  const watch=attention(world,helpers.me());
   const shortNames={seat:'Seat',disciples:'Pupils',world:'Map',battle:'Battle',chronicle:'Logs',saves:'Saves'};
   const nav=navs.map(([id,label])=>{
     const count=id==='seat'?watch.callers:id==='disciples'?watch.idle.length+watch.promotable.length:id==='world'&&world.pending?1:0;
@@ -45,15 +66,23 @@ function makeHud(ctx,mode){
     return button(word+(count?' '+(count>99?'99+':count):''),'page',{page:id,nav:'1'},{name:'nav-'+id,label:explanation??(english&&id==='disciples'?'Disciples':english&&id==='chronicle'?'Chronicle':word),selected,role:'tab',width:'fill',height:48,size:upright?12:16,
       // One continuous ink-wood rail: a gilded current plaque, subdued
       // cinnabar for pending affairs, and recessed ordinary or locked plaques.
-      color:selected?0x345443:count?0x57352e:COLORS.deep,
-      textColor:locked&&!selected?0xe2cfaa:COLORS.cream,
-      border:{color:selected?COLORS.goldLight:count?0x754437:COLORS.deep,width:selected?2:1},
+      color:selected?COLORS.jade:count?0x733a31:COLORS.deep,
+      textColor:locked&&!selected?0xc2ccc4:COLORS.cream,
+      border:{color:selected?COLORS.goldLight:count?COLORS.vermillion:COLORS.deep,width:selected?2:1},
     });
   });
   nav.push(button(english?'Setup':'设置','sheet',{kind:'settings'},{name:'nav-settings',label:english?'Settings':'设置',width:'fill',height:48,size:upright?12:16,color:COLORS.deep,textColor:COLORS.goldLight,border:{color:COLORS.deep,width:1}}));
-  const bottom=row(nav,{name:'navigation',role:'tablist',label:'主要功能',width:'100%',height:54,anchor:'bottom',y:ui.commandCollapsed&&!ui.sheet?38:0,color:COLORS.deep,alpha:1,padding:3,gap:1,border:{color:COLORS.bronzeLine,width:1}});
+  const bottom=free([
+    row(nav,{name:'navigation',role:'tablist',label:'主要功能',height:48,gap:1}),
+    row([...navs,['settings']].map(([id])=>free([ink(id,24,{anchor:'left',x:12})],{width:'fill',height:48})),
+      {height:48,gap:1,visible:desktop,semantic:false}),
+  ],{height:54,anchor:'bottom',color:COLORS.deep,padding:3,border:{color:COLORS.bronzeLine,width:1}});
   const goal=goalView(world);
-  const mission=goal&&!world.outcome&&!ui.fight&&helpers.isStaged()?button('要务'+(goal.done?' · 可领赏':''),'goal-open',{}, {name:'goal',width:upright?108:202,height:48,anchor:'top-left',x:upright?180:5,y:upright?201:56,kind:goal.done?'primary':'scene',badge:'goal'}):null;
+  const mission=goal&&!world.outcome&&!ui.fight&&helpers.isStaged()?button(
+    goal.done?'要务 · 可领赏':goal.last?goal.title:goal.title+'  '+goal.now+' / '+goal.wanted,'goal-open',{}, {
+      name:'goal',label:goal.done?'要务 · 可领赏':'要务',size:upright?14:16,width:upright?Math.max(100,ctx.viewport.width-189):desktop?248:194,
+      height:46,anchor:'top-left',x:upright?181:8,y:upright?160:59,kind:goal.done?'primary':'scene',badge:'goal',
+      border:{color:COLORS.goldLight,width:1}}):null;
   return free([top,bottom,mission].filter(Boolean));
 }
 function pickMode(game){const s=game.screen, scale=s.scale??(game.canvas.clientWidth/s.width);return (Math.min(s.width,s.height)*scale>=600?'tablet':'phone')+(game.orientation==='portrait'?'-portrait':'');}
@@ -64,10 +93,10 @@ export function createNativeUi(game,{context,locale,dispatch,change,onClose,onEr
   const values=new Map(); let scopeKey='',sheetScopeKey='',pageSlot,modalSlot,choiceAbort,queued=false,running=false,pending=false,failed=false;
   let lastSheet=null, lastPage=null;
   const currentMode=()=>pickMode(game);
+  const viewport=()=>({width:game.safe.width/(game.uiScale||1),height:game.safe.height/(game.uiScale||1)});
   const paragraphDensity=createParagraphDensity();
   const translate=value=>locale.translate(value);
   const notices=createNativeNotices(game,{context,translate,wrap:wrapPlayWords,onChange:request});
-  const fieldId=data=>data?.id;
   const saveValue=(id,value)=>{if(id)values.set(id,String(value??''));};
   function getValue(id,fallback=''){if(!values.has(id))saveValue(id,fallback);return values.get(id)??'';}
   const read=id=>values.get(id.replace(/^#/,''));
@@ -114,14 +143,27 @@ export function createNativeUi(game,{context,locale,dispatch,change,onClose,onEr
   function closeChoice(){const previous=choiceAbort;choiceAbort=null;previous?.abort();}
   function makeSlot(kind,id,raw,label){
     const slot={kind,id,raw,label,view:null,revision:'',screen:null,live:{current:{},next:{}}};
+    slot.images=createImagePresentation({invalidate:()=>game.invalidate()});
     slot.backdrop=createBackdropPresentation({load:url=>game.browser.loadTexture(url),invalidate:()=>game.invalidate(),active:()=>!failed&&(pageSlot===slot||modalSlot===slot)});
     const def={id,layer:kind,back:kind==='modal'?()=>{onClose();return true;}: 'none',open(){
-      mount(slot,slot.raw,slot.label);return {show:()=>slot.view?.show(),hide:()=>slot.view?.hide(),close:()=>{slot.backdrop.dispose();slot.view?.close();},cover:()=>slot.view?.cover(),reveal:()=>slot.view?.reveal(),activate:()=>slot.view?.activate(),deactivate:()=>slot.view?.deactivate()};
+      mount(slot,slot.raw,slot.label);return {show:()=>slot.view?.show(),hide:()=>slot.view?.hide(),close:()=>{slot.images.dispose();slot.backdrop.dispose();slot.view?.close();},cover:()=>slot.view?.cover(),reveal:()=>slot.view?.reveal(),activate:()=>slot.view?.activate(),deactivate:()=>slot.view?.deactivate()};
     }};
     slot.screen=def;return slot;
   }
   function mount(slot,raw,label){
-    slot.live.next={};const hasVariants=Object.hasOwn(raw,'root');const first=hasVariants?raw.root:raw;const c=compileFor(first,slot);const variants={};if(hasVariants){for(const k of ['portrait','tablet','tabletPortrait'])if(raw[k])variants[k]=compileFor(raw[k],slot).root;}const revision=JSON.stringify({root:c.root,...variants});slot.live.current=slot.live.next;
+    const section=slot.kind==='page'?commandSection(context()):null;
+    const restart=section!==null&&slot.section!==section;
+    slot.section=section;
+    mountView(slot,raw,label);
+    slot.images.sync(slot.view,slot.live.current);
+    if(restart&&slot.view)slot.view.scroll('page-rows').scrollTo(0);
+  }
+  function mountView(slot,raw,label){
+    slot.live.next={};const hasVariants=Object.hasOwn(raw,'root');const first=hasVariants?raw.root:raw;const c=compileFor(first,slot);const variants={};if(hasVariants){for(const k of ['portrait','tablet','tabletPortrait'])if(raw[k])variants[k]=compileFor(raw[k],slot).root;}
+    const display=variant({root:c.root,...variants},currentMode());
+    fitNativeLabels(display,slot.live.next,viewport());
+    const revision=JSON.stringify({root:c.root,...variants});
+    slot.live.current=slot.live.next;
     // The title is already preloaded; later artwork can settle after the mount-time redraw.
     if(slot.kind==='page'&&slot.id!=='page-title')slot.backdrop.request(slot.live.current['scene-backdrop']?.src);
     if(slot.revision===revision&&slot.view){slot.view.refresh();return;}
@@ -146,30 +188,29 @@ export function createNativeUi(game,{context,locale,dispatch,change,onClose,onEr
     if(!hasVariants&&slot.view&&slot.rootProps===JSON.stringify(({...c.root,children:undefined}))&&c.root.type==='panel'&&c.root.children.every(x=>x.name)){
       try{slot.view.replaceChildren(c.root.name,c.root.children,c.bind);slot.revision=revision;return;}catch(error){/* Different authored layout: rebuild the view, not the stage. */}
     }
-    const old=slot.view,focus=old?.focused, offsets={};
+    const old=slot.view,focus=old?.focused,offsets={};
     if(old){for(const key of ['page-rows','roster-controls','sheet-content','sheet-footer'])try{offsets[key]=old.scroll(key).offset}catch{};old.close();}
     slot.view=game.show({label:translate(label),root:c.root,...variants,skin:SKIN,modal:slot.kind==='modal'}, {bind:c.bind,paragraphCache:cache,gamepad:true,dismiss:slot.kind==='modal'?()=>onClose():undefined});
     slot.rootProps=JSON.stringify({...c.root,children:undefined});slot.description=nextDesc;slot.revision=revision;
     for(const [key,offset] of Object.entries(offsets))try{slot.view.scroll(key).scrollTo(offset);}catch{}
     if(focus)try{slot.view.focus(focus)}catch{}
     notices.sync(true);
-    // Give a newly opened on-demand page one further presentation after mounting.
-    if(!old)setTimeout(()=>{if(!failed&&(pageSlot===slot||modalSlot===slot))game.invalidate();},250);
+
   }
   function modal(ctx,content,mode){
     const upright=mode.includes('portrait'),tablet=mode.startsWith('tablet'),short=mode==='phone';
-    const foot=content.footer??[],frame={color:COLORS.deep,card:true,border:{color:COLORS.goldLight,width:1},padding:3,gap:5};
+    const foot=content.footer??[],frame={color:COLORS.paper,padding:3,gap:8};
     const footer=foot.length?(!upright&&foot.length<=4?row(foot,{name:'sheet-footer',height:54,...frame}):scroll(foot,{name:'sheet-footer',height:Math.min(short?58:132,foot.length*54),...frame})):null;
     // Brief decisions read like a sealed note rather than a full-page form.
     // Keep the same bounded scroll viewport and reserve a short status row.
     const known=content.children.every(part=>typeof part.height==='number'&&Number.isFinite(part.height));
     const total=known?52+(footer?.height??0)+16+18+48+content.children.reduce((sum,part)=>sum+part.height,0)+Math.max(0,content.children.length-1)*7:Infinity;
     const compact=!short&&total<=460;
-    const header=row([commandSeal({width:upright?26:34,height:upright?26:34}),
+    const header=row([ink('seal',upright?26:30),
       text(content.title,{fontFamily:TITLE_FONT,size:22,bold:true,color:COLORS.cream,height:44,width:'fill'}),
       button('关闭','close',{}, {name:'sheet-close',width:64,height:44,kind:'danger',size:15})],
-      {height:52,gap:7,padding:3,color:COLORS.deep,card:true,border:{color:COLORS.goldLight,width:1}});
-    return col([header,notices.inline(mode),scroll(content.children,{name:'sheet-content',height:'fill',padding:3,gap:7}),footer].filter(Boolean),
+      {height:52,gap:10,padding:4,align:'center',color:COLORS.deep,card:true,border:{color:COLORS.goldLight,width:1}});
+    return col([header,notices.inline(mode),scroll(content.children,{name:'sheet-content',height:'fill',padding:6,gap:8}),footer].filter(Boolean),
       {name:'sheet-root',width:upright?'100%':tablet?(compact?560:720):'94%',height:compact?Math.max(240,total):'96%',anchor:'center',card:true,color:COLORS.paper,alpha:1,padding:8,gap:6,border:{color:COLORS.goldLight,width:2}});
   }
   async function refresh(){
@@ -178,7 +219,7 @@ export function createNativeUi(game,{context,locale,dispatch,change,onClose,onEr
     try{do{pending=false;const ctx=context(), mode=currentMode();badges();if(choiceAbort){pending=false;break;}if(!ctx.ui.sheet&&modalSlot){await screens.closeAll('modal');modalSlot=null;sheetScopeKey='';}
       if(lastPage!==ctx.ui.page){lastPage=ctx.ui.page;values.clear();}
       if(lastSheet!==ctx.ui.sheet){lastSheet=ctx.ui.sheet;for(const key of [...values.keys()])if(!['own-name','own-leader','search-person'].includes(key))values.delete(key);}
-      const pageDesc=createPage(ctx);const raw={};for(const [key,m] of [['root','phone'],['portrait','phone-portrait'],['tablet','tablet'],['tabletPortrait','tablet-portrait']]){const pageRoot=pageDesc[key]??pageDesc.root;raw[key]=free([pageRoot,...(ctx.world&&!ctx.ui.fight?[makeHud(ctx,m)]:[])],{name:'page-root'});}
+      const pageDesc=createPage({...ctx,viewport:viewport()});const raw={};for(const [key,m] of [['root','phone'],['portrait','phone-portrait'],['tablet','tablet'],['tabletPortrait','tablet-portrait']]){const pageRoot=pageDesc[key]??pageDesc.root;raw[key]=free([pageRoot,...(ctx.world&&!ctx.ui.fight?[makeHud({...ctx,viewport:viewport()},m)]:[])],{name:'page-root'});}
       const id='page-'+ctx.ui.page;
       if(scopeKey!==id||!pageSlot){if(modalSlot){await screens.closeAll('modal');modalSlot=null;sheetScopeKey='';}
         const next=makeSlot('page',id,raw,ctx.ui.page);pageSlot=next;scopeKey=id;void (screens.snapshot().pages.length?screens.replace(next.screen):screens.open(next.screen)).catch(onError);

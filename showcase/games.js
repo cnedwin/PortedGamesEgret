@@ -420,13 +420,13 @@ export const GAMES = [
   {
     id: 'wulin', folder: 'Wulin', kind: '3d',
     scenes: [
-      { zh: "华山 · 山门与建筑布局", en: "Mount Hua · Sect grounds and building layout" },
-      { zh: "江湖大地图", en: "Realm map" },
-      { zh: "华山 · 掌门陆孤舟档案", en: "Mount Hua · Sect leader Lu Guzhou’s dossier" },
+      { zh: "雨夜山门 · 开创新局", en: "The moonlit gate · Start a campaign" },
+      { zh: "嵩山少林 · 山门观景", en: "Mount Song · A tour of Shaolin" },
+      { zh: "恒山 · 江湖行帖第一驿", en: "Mount Heng · The first courier stop" },
     ],
     zh: "武林天下", en: "Wulin",
     genre: { zh: "武侠门派经营", en: "Wuxia sect management" },
-    summary: { zh: "执掌山门、经营产业、招徒布阵，在江湖大地图上决定和战。", en: "Build a sect, run its businesses and train disciples before choosing war or peace." },
+    summary: { zh: "执掌十二派之一，建设山门、培养弟子。每季选一条路，沿途三驿，行义或经商由你决定。", en: "Lead one of twelve sects, build its halls and train disciples. Follow a new route each season and choose whom to help or trade with at three stops." },
     features: [
       {
         title: { zh: "大地图实例化", en: "Instanced realm map" },

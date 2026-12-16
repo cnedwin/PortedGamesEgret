@@ -13,8 +13,10 @@ import { TOURNEY, eligible as tourneyEligible, nextTourney } from '../core/tourn
 import { BOOK_LEVEL, TEACH_LEVEL, bookOffers, commonArts, heldArts } from '../core/library.mjs';
 import { SEAT_PLOTS } from '../core/seat-layout.mjs';
 import { SHOP_LIMIT, beds, ledger, membersOf, openingPeaceYears, openingProtection, placesOf, residents, strength, upgradeAvailability, usedCells } from '../core/world.mjs';
+import { seatCamera } from '../view/camera-mode.mjs';
+import { journeyLink, journeyRows } from './journey-ui.mjs';
 import { prologue } from './opening.mjs';
-import { text, button, row, col, scroll, image, bar, field, choice, COLORS, TITLE_FONT, commandSeal } from './native-kit.mjs';
+import { text, button, row, col, scroll, image, ink, space, bar, field, choice, COLORS, TITLE_FONT } from './native-kit.mjs';
 
 const C={...COLORS,red:COLORS.vermillion,green:COLORS.jade,line:COLORS.edge,night:COLORS.deep};
 const SERIF=TITLE_FONT;
@@ -23,12 +25,12 @@ const heading = (title, props={}) => text(title,{size:24,height:34,bold:true,fon
 const caption = (value, props={}) => text(value,{size:15,height:46,lines:2,color:C.muted,...props});
 const copy = (value, lines=2, props={}) => text(value,{size:17,height:Math.max(30,Math.ceil((props.size??17)*1.5)*lines+2),lines,color:C.ink,...props});
 const action = (label,act,data={},props={}) => button(label, act, data, {kind:'paper',height:48, ...props});
-const tab = (label,act,data,active,props={}) => action(label,act,data,{role:'tab',selected:active,color:active?C.gold:C.wash,textColor:active?C.cream:C.ink,border:{color:active?C.goldLight:C.edge,width:active?2:1},...props});
-const inkTab=(label,act,data,active,props={})=>tab(label,act,data,active,{color:active?C.gold:C.dark,textColor:C.cream,border:{color:active?C.goldLight:0x76865e,width:active?2:1},...props});
+const tab = (label,act,data,active,props={}) => action(label,act,data,{role:'tab',selected:active,...props});
+const inkTab=(label,act,data,active,props={})=>tab(label,act,data,active,{kind:'scene',border:{color:active?C.goldLight:C.sea,width:1},...props});
 const sceneAction=(label,act,data={},props={})=>action(label,act,data,{kind:'scene',...props});
-const primary = (label,act,data={},props={}) => action(label,act,data,{kind:'primary',color:C.gold,textColor:C.cream,border:{color:C.goldLight,width:2},...props});
+const primary = (label,act,data={},props={}) => action(label,act,data,{kind:'primary',...props});
 const warn = (label,act,data={},props={}) => action(label,act,data,{kind:'danger',color:C.red,textColor:C.cream,...props});
-const facts = (label,value) => row([text(label,{size:15,width:'40%',height:'fill',color:C.muted}),copy(String(value),2,{width:'fill',height:'fill',bold:true})],{height:48,gap:8});
+const facts = (label,value) => row([text(label,{size:15,width:'38%',height:'fill',color:C.muted}),text(String(value),{width:'fill',height:'fill',bold:true,align:'right'})],{height:34,gap:8,padding:4});
 const listRows = (items, empty='暂无记录。') => items.length?items:[caption(empty)];
 const transparent = (children, props={}) => col(children,{layout:'free',width:'100%',height:'100%',...props});
 const batches = (items, columns) => {
@@ -37,9 +39,14 @@ const batches = (items, columns) => {
   return rows;
 };
 const strip = (items, columns=2) => batches(items,columns);
-const backdrop = (ctx, name, mode) => {
-  const url=ctx.helpers.sceneUrl(name);
-  return url?image(url,{name:'scene-backdrop',width:mode==='portrait'?1500:mode==='tabletPortrait'?1850:'100%',height:mode==='wide'?640:'100%',anchor:'center'}):col([],{width:'100%',height:'100%',anchor:'center',color:C.dark});
+// Images in a native view are aspect-fit. Supply a covering frame so a
+// tall safe area keeps the gate and the courier in the visible part of the art.
+const backdrop=(ctx,name,mode)=>{
+  const src=ctx.helpers.sceneUrl(name);
+  if(!src)return col([],{width:'100%',height:'100%',anchor:'center',color:C.dark});
+  const {width:w,height:h}=ctx.viewport??{width:1280,height:800};
+  const height=Math.ceil(Math.max(h,w*9/16))+2,width=Math.ceil(height*16/9);
+  return image(src,{name:'scene-backdrop',width,height,anchor:'center',x:name==='title'&&upright(mode)?-Math.round((width-w)*.34):0});
 };
 const portrait = (ctx,p,view='bust',props={}) => {
   const url=ctx.helpers.faceUrl(p,view);
@@ -54,20 +61,16 @@ function layouts(build){return {root:build('wide'),portrait:build('portrait'),ta
 const upright=mode=>mode==='portrait'||mode==='tabletPortrait';
 const large=mode=>mode==='tablet'||mode==='tabletPortrait';
 function framedHeading(part){
-  return row([commandSeal({width:30,height:30}),{...part,width:'fill',height:38,color:C.cream,bold:true,fontWeight:700},col([],{width:5,height:27,color:C.vermillion,semantic:false})],
-    {height:46,padding:4,gap:7,color:C.deep,card:true,border:{color:C.goldLight,width:1}});
+  return row([ink('seal',25),{...part,width:'fill',height:36,color:C.cream,bold:true,fontWeight:700},
+    ink('world',26)],{height:44,padding:4,gap:9,align:'center',color:C.deep});
 }
 function windowPanel(children, mode, {staged=false}={}) {
   const [first,...rest]=children;
-  let content=children;
-  if(first?.type==='text')content=[framedHeading(first),...rest];
-  else if(first?.type==='panel'&&first.scroll&&first.children?.[0]?.type==='text'){
-    content=[{...first,children:[framedHeading(first.children[0]),...first.children.slice(1)]},...rest];
-  }
-  return col(content,{card:true,color:C.paper,alpha:1,border:{color:C.goldLight,width:2},padding:9,gap:8,
-    width:staged?(upright(mode)?'96%':large(mode)?440:350):upright(mode)?'96%':'94%',
-    height:staged?(upright(mode)?'53%':large(mode)?'72%':'62%'):(large(mode)||upright(mode)?'72%':'64%'),
-    anchor:staged&&!upright(mode)?'bottom-right':'bottom',y:61,x:staged&&!upright(mode)?8:0});
+  const content=first?.type==='text'?[framedHeading(first),...rest]:children;
+  return col(content,{card:true,color:C.paper,alpha:.98,border:{color:C.bronzeLine,width:1},padding:7,gap:6,
+    width:staged?(upright(mode)?'96%':large(mode)?394:334):upright(mode)?'96%':'91%',
+    height:staged?(upright(mode)?'42%':large(mode)?'69%':'60%'):(large(mode)||upright(mode)?'74%':'61%'),
+    anchor:staged&&!upright(mode)?'bottom-right':'bottom',y:62,x:staged&&!upright(mode)?10:0});
 }
 function scrollBody(children){return scroll(children,{width:'100%',height:'fill',name:'page-rows',gap:7,padding:3});}
 function pageHeader(title,description,body,mode,{actions=[]}={}) {
@@ -75,93 +78,138 @@ function pageHeader(title,description,body,mode,{actions=[]}={}) {
 }
 
 function title(ctx,mode) {
-  const {ui,music}=ctx, narrow=upright(mode), short=mode==='wide';
-  const lang=row([inkTab('中文','language',{language:'zh'},ui.language!=='en'),inkTab('English','language',{language:'en'},ui.language==='en')],{height:48,gap:5,role:'tablist',width:'fill'});
-  return transparent([backdrop(ctx,'title',mode),col([scroll([
-    row([commandSeal({width:34,height:34}),text('大昭 · 承和元年',{size:15,height:34,color:C.goldLight,fontFamily:SERIF,width:'fill',bold:true})],{height:34,gap:8}),
-    text('武林天下',{size:large(mode)?58:short?42:46,height:short?54:76,color:C.cream,fontFamily:SERIF,bold:true,fontWeight:700}),
-    row([col([],{width:56,height:3,color:C.vermillion,semantic:false}),col([],{width:'fill',height:1,color:C.goldLight,semantic:false})],{height:3,gap:5}),
-    text(ui.language==='en'?'The edict falls. The gate stands.':'禁武令已下。山门未闭。',{size:18,height:32,color:C.paper,lines:1}),
-    row([primary('开创新局','page',{page:'prologue'}),sceneAction('载入存档','sheet',{kind:'load'})],{layout:short?'row':'column',height:short?48:101,gap:5}),
-    row([sceneAction(music.on&&music.unlocked?'静音背景音乐':'开启背景音乐','title-music'),lang],{layout:short?'row':'column',height:short?48:101,gap:5}),
-  ],{height:'fill',width:'100%',gap:7,justify:'center'})],
-    {card:true,color:C.deep,alpha:0.91,border:{color:C.goldLight,width:1},padding:15,gap:7,width:narrow?'92%':short?390:340,
-      height:narrow?420:large(mode)?430:'96%',anchor:narrow?'bottom':'left',x:narrow?0:18,y:narrow?14:0,justify:'center'})]);
+  const {ui,music}=ctx, narrow=upright(mode), short=mode==='wide',en=ui.language==='en';
+  const depth=Math.ceil((ctx.viewport?.height??800)*(narrow?.8:1.02));
+  const language=(word,id)=>inkTab(word,'language',{language:id},(en?'en':'zh')===id,
+    {height:44,size:14,kind:'scene',color:(en?'en':'zh')===id?C.jade:C.deep,
+      border:{color:(en?'en':'zh')===id?C.goldLight:C.deep,width:1}});
+  const height=short?272:narrow?364:396;
+  const titleHeight=short?82:narrow?90:116;
+  const logo=en?text('Wulin',{size:short?66:86,height:titleHeight,color:C.cream,fontFamily:SERIF,bold:true,align:'center'}):
+    ink('wulin','fill',{height:titleHeight,label:'武林天下',semantic:undefined});
+  return transparent([backdrop(ctx,'title',mode),
+    ink('mist',depth,{visible:!narrow,anchor:'left'}),ink('dusk',depth,{visible:narrow,anchor:'bottom'}),
+    col([
+      row([ink('seal',short?20:25),text('大昭 · 承和元年',{size:short?14:16,height:26,color:C.goldLight,fontFamily:SERIF,width:en?234:114,bold:true})],
+        {height:26,gap:10,justify:'center',align:'center'}),
+      logo,ink('line','fill',{height:18}),
+      text(en?'The edict falls. The gate stands.':'禁武令已下。山门未闭。',{size:short?16:18,height:30,color:C.paper,fontFamily:SERIF,align:'center'}),
+      space({height:'fill'}),
+      row([primary('开创新局','page',{page:'prologue'},{height:short?48:56,size:short?18:21,fontFamily:SERIF}),
+        sceneAction('载入存档','sheet',{kind:'load'},{height:short?48:56,size:short?17:19,fontFamily:SERIF,border:{color:C.bronzeLine,width:1}})],
+        {height:short?48:56,gap:10}),
+      row([sceneAction(music.on&&music.unlocked?'静音背景音乐':'开启背景音乐','title-music',{}, {height:44,size:14,color:C.deep,border:{color:C.deep,width:1}}),
+        row([language('中文','zh'),language('English','en')],{height:44,gap:2,role:'tablist',width:'fill'})],{height:44,gap:8}),
+    ],{width:narrow?'88%':short?320:396,height,anchor:narrow?'bottom':'left',
+      x:narrow?0:short?26:Math.round((ctx.viewport?.width??1280)*.065),y:narrow?30:0,gap:short?3:9})
+  ]);
 }
 function prologuePage(ctx,mode) {
-  const {ui}=ctx;
-  const chapter=prologue[ui.prologue];
-  const last=ui.prologue===prologue.length-1;
-  const english=ui.language==='en', compact=upright(mode), storyLines=english?(compact?13:9):6;
+  const {ui}=ctx,chapter=prologue[ui.prologue],last=ui.prologue===prologue.length-1;
+  const english=ui.language==='en',compact=upright(mode),short=mode==='wide';
   const p={portraitId:chapter.portrait,name:chapter.speaker};
-  return transparent([backdrop(ctx,chapter.scene,mode),col([
-    heading(chapter.chapter,{size:29,color:C.goldLight,height:42}),
-    scrollBody([row([portrait(ctx,p,'bust',{width:compact?64:84,height:118}),col([
-      text(chapter.speaker,{size:20,bold:true,color:C.goldLight,height:30}),copy(chapter.line,storyLines,{color:C.paper})
-    ],{width:'fill',height:'fill',gap:5})],{height:storyLines*26+42,gap:10})]),
-    row([text('第 '+(ui.prologue+1)+' 幕 / '+prologue.length,{size:16,color:C.goldLight,width:'fill',height:48}),primary(last?'踏入江湖':'继续','prologue-next',{}, {width:'50%'})],{height:48,gap:6}),
-    row([sceneAction('返回标题','page',{page:'title'}),sceneAction('跳过序章','skip-prologue')],{height:48,gap:6}),
-  ],{card:true,color:C.dark,border:{color:C.gold,width:1},padding:12,gap:7,width:upright(mode)?'96%':large(mode)?760:'94%',height:upright(mode)?'56%':large(mode)?310:'94%',anchor:'bottom',y:8})]);
+  const lines=english?(compact?11:5):compact?6:3;
+  const size=compact?16:18;
+  return transparent([backdrop(ctx,chapter.scene,mode),
+    col([
+      row([ink('seal',28),heading(chapter.chapter,{size:compact?22:26,color:C.goldLight,height:34}),
+        text('第 '+(ui.prologue+1)+' 幕 / '+prologue.length,{size:15,color:C.goldLight,width:96,height:34,align:'right'})],
+        {height:36,gap:10,align:'center'}),
+      bar((ui.prologue+1)/prologue.length,{height:2,color:C.vermillion}),
+      scrollBody([row([portrait(ctx,p,'bust',{width:compact?65:100,height:compact?94:128}),
+        col([text(chapter.speaker,{size:17,bold:true,color:C.goldLight,height:25}),copy(chapter.line,lines,{size,color:C.paper})],
+          {width:'fill',height:'fill',gap:5})],{height:Math.max(128,lines*Math.ceil(size*1.5)+34),gap:12})]),
+      row([sceneAction('返回标题','page',{page:'title'},{size:14}),sceneAction('跳过序章','skip-prologue',{}, {size:14}),
+        primary(last?'踏入江湖':'继续','prologue-next',{}, {size:17})],{height:48,gap:8})
+    ],{card:true,color:C.deep,alpha:.94,border:{color:C.bronzeLine,width:1},padding:short?9:14,gap:short?4:8,
+      width:compact?'96%':large(mode)?'82%':'95%',height:compact?(english?446:340):short?'78%':english?320:278,anchor:'bottom',y:short?8:18})
+  ]);
 }
 
 function sectPage(ctx,mode) {
   const {ui,helpers:h}=ctx;
   const sect=SECT_BY_ID[ui.chosen], seat=PLACE_BY_ID[sect.seat], own=ui.founding;
   const tall=upright(mode), spacious=large(mode)&&!tall;
-  const selections=SECTS.map(s=>inkTab((own?PLACE_BY_ID[s.seat].name:s.name)+(ui.language==='en'?'':' · '+(own?CLASSES[s.main].name:PLACE_BY_ID[s.seat].name)),'choose-sect',{sect:s.id},s.id===sect.id,{
-    size:15,border:{color:s.id===sect.id?C.goldLight:0x46554a,width:1}}));
+  const en=ui.language==='en',tight=mode==='wide';
+  const selections=SECTS.map(s=>tab((own?PLACE_BY_ID[s.seat].name:s.name)+(en?'':' · '+(own?CLASSES[s.main].name:PLACE_BY_ID[s.seat].name)),'choose-sect',{sect:s.id},s.id===sect.id,{
+    size:tall?14:16,fontFamily:SERIF}));
   const founder=own?{portraitId:'founder-male',name:'开山掌门'}:h.founder(sect);
-  const summary=scroll([
-    row([portrait(ctx,founder,'full',{width:spacious?'100%':90,height:spacious?320:134}),
-      col([heading(own?seat.name:sect.name,{color:C.goldLight,height:32,size:22}),
-        caption(seat.name+' · '+(own?'立派之地':'总舵'),{color:C.goldLight,height:23,lines:1,size:14}),
-        copy(own?'以此地的山门和武学为基础，另立门派。':'掌门 · '+sect.leader.name+'（'+sect.leader.age+' 岁）',2,{color:C.paper,size:15}),
-        copy(sect.role+' · 主修'+CLASSES[sect.main].name+'，兼修'+CLASSES[sect.second].name,3,{color:C.paper,size:14})
-      ],{width:'fill',height:spacious?206:'fill',gap:5})
-    ],{layout:spacious?'column':'row',height:spacious?554:180,gap:8})
-  ],{width:tall?'100%':'40%',height:tall?200:'fill',card:true,color:0x182823,border:{color:C.gold,width:1},padding:8,gap:5,name:'sect-profile'});
-  const chooser=scroll([
-    ...(own?[field('门派名号','own-name',ui.ownName,{maxLength:6}),field('掌门姓名','own-leader',ui.ownLeader,{maxLength:6}),caption('择一处山门作为起点',{color:C.goldLight})]:[]),
-    ...strip(selections,2),
-  ],{name:'sect-selection',width:'fill',height:'fill',padding:5,gap:7});
-  const background=backdrop(ctx,'world',mode);
-  return transparent([background,
+  const info=col([
+    heading(own?seat.name:sect.name,{color:C.goldLight,height:32,size:23}),
+    caption(seat.name+' · '+(own?'立派之地':'总舵'),{color:C.goldLight,height:22,lines:1,size:14}),
+    copy(own?'以此地的山门和武学为基础，另立门派。':'掌门 · '+sect.leader.name+'（'+sect.leader.age+' 岁）',2,{color:C.paper,size:15}),
+    copy(sect.role+' · 主修'+CLASSES[sect.main].name+'，兼修'+CLASSES[sect.second].name,3,{color:C.paper,size:14})
+  ],{width:'fill',height:spacious?190:184,gap:3,color:C.deep,alpha:.94,padding:7});
+  const summary=col([
+    portrait(ctx,founder,'full',{width:spacious?'100%':tall?100:84,height:spacious?'fill':'100%'}),
+    info
+  ],{layout:spacious?'column':'row',width:tall?'100%':'41%',height:tall?190:'fill',gap:4,
+    color:C.deep,alpha:spacious?.48:.93,name:'sect-profile'});
+  const chooser=col([
+    row([ink('seal',26),heading('立足江湖',{size:tight?22:26,height:32})],{height:32,align:'center',gap:9}),
+    row([tab('接掌门派','choose-founding',{own:'false'},!own),tab('自立门户','choose-founding',{own:'true'},own)],{height:48,gap:8,role:'tablist'}),
+    scroll([
+      ...(own?[field('门派名号','own-name',ui.ownName,{maxLength:6}),field('掌门姓名','own-leader',ui.ownLeader,{maxLength:6}),caption('择一处山门作为起点',{height:26,lines:1})]:[]),
+      ...strip(selections,2)
+    ],{name:'sect-selection',height:'fill',padding:1,gap:spacious?10:5})
+  ],{width:'fill',height:'fill',color:C.paper,alpha:.97,padding:tight?6:12,gap:spacious?14:6});
+  return transparent([backdrop(ctx,'world',mode),
     col([
-      heading('立足江湖',{color:C.goldLight,size:30,height:40}),
-      row([tab('接掌门派','choose-founding',{own:'false'},!own),tab('自立门户','choose-founding',{own:'true'},own)],{height:48,gap:8,role:'tablist'}),
-      row([chooser,summary],{layout:tall?'column':'row',width:'fill',height:'fill',gap:10}),
-      row([action('返回序章','page',{page:'prologue'}),primary('定下传承','sect-next')],{height:48,gap:8})
-    ],{card:true,color:C.dark,border:{color:C.goldLight,width:2},padding:14,gap:9,width:tall?'96%':spacious?928:'92%',height:'95%',anchor:'center'})
+      row([chooser,summary],{layout:tall?'column':'row',width:'fill',height:'fill',gap:8}),
+      row([sceneAction('返回序章','page',{page:'prologue'}),primary('定下传承','sect-next')],{height:48,gap:8})
+    ],{color:C.deep,alpha:.7,border:{color:C.goldLight,width:1},padding:8,gap:8,
+      width:tall?'96%':spacious?'81%':'94%',height:spacious?Math.min(628,(ctx.viewport?.height??800)*.94):'95%',anchor:'center'})
   ]);
 }
 function legacyPage(ctx,mode) {
-  const {ui}=ctx, sect=SECT_BY_ID[ui.chosen];
+  const {ui}=ctx,sect=SECT_BY_ID[ui.chosen],en=ui.language==='en',tall=upright(mode),short=mode==='wide';
+  const founder=ui.founding?{portraitId:'founder-male',name:'开山掌门'}:ctx.helpers.founder(sect);
+  const seat=[ui.founding?ui.ownName.trim():sect.name,ui.founding?ui.ownLeader.trim():sect.leader.name,PLACE_BY_ID[sect.seat].name].join(' · ');
+  const option=(enabled,title,desc)=>col([
+    tab(title,'succession',{enabled:String(enabled)},ui.succession===enabled,{size:en?14:17,fontFamily:SERIF}),
+    caption(desc,{lines:tall?4:3,height:tall?92:70,size:15})
+  ],{width:'fill',height:'fill',gap:8});
   const rules=[
-    tab('一代宗师','succession',{enabled:'false'},!ui.succession),
-    caption('人物年龄照常增长，年迈不会导致离世。'),
-    tab('世代传承','succession',{enabled:'true'},ui.succession),
-    caption('年迈的门人可能离世，掌门离世后由门中后继者继任。'),
-    heading('天下局势与对手',{size:20,height:30}),
+    row([option(false,'一代宗师','人物年龄照常增长，年迈不会导致离世。'),
+      option(true,'世代传承','年迈的门人可能离世，掌门离世后由门中后继者继任。')],{height:tall?148:126,gap:12}),
+    heading('天下局势与对手',{size:19,height:30}),
     choiceRows('开局局势','scenario',ui.scenario,Object.entries(SCENARIOS).map(([id,sc])=>[id,sc.name])),
+    copy(SCENARIOS[ui.scenario].does,en?3:2,{size:15,color:C.muted}),
     choiceRows('对手强弱','difficulty',ui.difficulty,DIFFICULTIES.map((d,i)=>[i,d.name])),
-    copy(SCENARIOS[ui.scenario].does,2),
-    copy('开局有 '+openingPeaceYears(ui.difficulty)+' 年立足期。若先对某派出兵，对方可反击。',3)
+    copy('开局有 '+openingPeaceYears(ui.difficulty)+' 年立足期。若先对某派出兵，对方可反击。',3,{size:15,color:C.muted})
   ];
   return transparent([backdrop(ctx,'seat',mode),col([
-    heading('山门传承'),caption([ui.founding?ui.ownName.trim():sect.name,ui.founding?ui.ownLeader.trim():sect.leader.name,PLACE_BY_ID[sect.seat].name].join(' · '),{height:44}),
+    row([portrait(ctx,founder,'bust',{width:short?54:85,height:short?52:80}),
+      col([heading('山门传承',{size:short?21:25,height:short?28:36,color:C.goldLight}),
+        caption(seat,{height:short?24:34,lines:1,color:C.paper})],{width:'fill',gap:0})],
+      {height:short?58:88,align:'center',padding:3,color:C.deep,gap:10}),
     scrollBody(rules),row([action('重择门派','sect-back'),primary(ui.founding?'开山立派':'入主山门','new')],{height:48,gap:7})
-  ],{card:true,color:C.paper,border:{color:C.gold,width:2},padding:13,gap:7,width:upright(mode)?'96%':large(mode)?610:'76%',height:'94%',anchor:'center'})]);
+  ],{card:true,color:C.paper,alpha:.98,border:{color:C.bronzeLine,width:1},padding:10,gap:10,width:tall?'96%':large(mode)?526:'79%',
+    height:large(mode)?Math.min(630,(ctx.viewport?.height??800)*.94):'94%',anchor:tall||short?'center':'right',x:tall||short?0:40})]);
 }
 function zoomLine(act='zoom') {
   return row([sceneAction('＋',''+act,{dir:'in'},{label:'拉近',width:48}),sceneAction('−',act,{dir:'out'},{label:'拉远',width:48}),sceneAction('全景',act,{dir:'reset'},{width:60})],{height:48,gap:5});
 }
+function zoomTools(ui, mode, act) {
+  const position=ui.commandCollapsed ? {anchor:'bottom-right',x:8,y:8}
+    : {anchor:upright(mode)?'top-left':'bottom-left',x:8,y:upright(mode)?160:64};
+  return col([zoomLine(act)],{width:166,height:48,...position});
+}
 function sceneTools(ctx,mode,label,children=[]) {
+  if(ctx.ui.commandCollapsed){
+    // Keep the horizon clear, with a real touch target back to the command card.
+    const names=children.find(c=>c._action==='tags');
+    const back=sceneAction(ctx.ui.language==='en'?'Back':label,'command-toggle',{},{
+      width:92,size:14,color:C.jade,textColor:C.cream,border:{color:C.goldLight,width:1}});
+    return row([back,...(names?[{...names,width:108,color:C.deep,textColor:C.cream}]:[])],
+      {width:names?204:92,height:48,anchor:'top-left',x:8,y:8,gap:4});
+  }
   // The safe width shrinks on a notched landscape display; command cards
   // occupy its right side. Keep all left controls inside that remaining strip.
-  const beside = !upright(mode) && !ctx.ui.commandCollapsed;
-  const buttons=children.map(child=>({...child,color:C.deep,textColor:C.cream,border:{color:0x516a51,width:1},...(beside?{width:'fill'}:{})}));
-  return col([row([sceneAction(ctx.ui.commandCollapsed?label:'观景','command-toggle',{}, {width:96,color:C.jade,textColor:C.cream,border:{color:C.goldLight,width:1}}),...buttons],{height:48,gap:4})],
-    {width:upright(mode)?'96%':large(mode)?(children.length>1?'32%':'25%'):(children.length>1?'46%':'34%'),height:48,anchor:'top-left',x:8,y:upright(mode)?148:112});
+  const beside = !upright(mode);
+  const buttons=children.map(child=>({...child,color:C.deep,textColor:C.cream,border:{color:C.sea,width:1},width:'fill'}));
+  return col([row([sceneAction('观景','command-toggle',{}, {width:upright(mode)?88:94,size:14,color:C.jade,textColor:C.cream,border:{color:C.goldLight,width:1}}),...buttons],{height:48,gap:4})],
+    {width:upright(mode)?'96%':large(mode)?(children.length>1?346:220):beside?(children.length>1?'46%':'34%'):332,height:48,anchor:'top-left',x:8,y:upright(mode)?106:111});
 }
 function seatScreen(ctx,mode) {
   const {world,ui,picture,helpers:h}=ctx, me=h.me(), b=h.books();
@@ -177,23 +225,27 @@ function seatScreen(ctx,mode) {
   const build=()=>{
     const cost=kind.cost*((picked?.level??0)+1);
     return [
-      row([text(kind.name+' · '+(picked?.level??0)+' 级',{width:'fill',height:48,size:15,lines:2,bold:true,fontFamily:SERIF}),
-        picked?.level<kind.max?primary('升至 '+(picked.level+1)+' 级 '+n(cost)+' 两','upgrade',{index:ui.building},{disabled:!expansion.ok,width:'54%',size:14}):caption('已满级',{width:'40%',height:48})],{height:48,gap:5}),
-      caption(kind.does+' · 占地 '+kind.cells+' 格'),
-      primary('兴建建筑','sheet',{kind:'build'}),
+      col([row([text(kind.name+' · '+(ui.language==='en'?'Lv. '+(picked?.level??0):(picked?.level??0)+' 级'),{width:'fill',height:46,size:17,bold:true,fontFamily:SERIF}),
+        picked?.level<kind.max?primary(ui.language==='en'?'Lv. '+(picked.level+1)+' · '+n(cost)+' silver':'升至 '+(picked.level+1)+' 级 '+n(cost)+' 两','upgrade',{index:ui.building},{disabled:!expansion.ok,width:'55%',size:14,height:46}):caption('已满级',{width:'40%',height:46})],{height:46,gap:5}),
+        caption(kind.does+' · 占地 '+kind.cells+' 格',{lines:ui.language==='en'?2:1,height:ui.language==='en'?43:24,size:14}),
+      ],{padding:7,gap:4,color:C.panel,border:{color:C.edge,width:1}}),
+      sceneAction('兴建建筑','sheet',{kind:'build'},{color:C.jade}),
+      ...journeyLink(ctx),
       ...(!expansion.ok&&picked?.level<kind.max?[copy(expansion.why,2,{color:C.red})]:[]),
       ...(!['hall','gate'].includes(picked?.kind)?[choiceRows('迁建','plot',picked?.plot??'',[['','由管事安排'],...SEAT_PLOTS.map((_,i)=>[i,plotLabel(i)])])]:[]),
-      caption(picture.stage?'点建筑可扩建，点空地上的「＋」可兴建。':'现有建筑'),
-      ...strip(place.buildings.map((item,i)=>tab(BUILDINGS[item.kind].name+' '+item.level,'building',{index:i},i===ui.building)),2),
+      caption(picture.stage?'点建筑可扩建，点空地上的「＋」可兴建。':'现有建筑',{height:ui.language==='en'?42:24,lines:ui.language==='en'?2:1,size:14}),
+      ...strip(place.buildings.map((item,i)=>tab(BUILDINGS[item.kind].name+' '+item.level,'building',{index:i},i===ui.building,{size:14})),ui.language==='en'?2:3),
     ];
   };
   const recruit=()=>[
-    heading('招贤榜'),copy((leader?'你是掌门「'+leader.name+'」'+(leader.place===placeId?'，可在此面试':'，现驻 '+(PLACE_BY_ID[leader.place]?.name??'外地')):'掌门暂缺')+' · 空铺 '+Math.max(0,lodging-here.length)+' 张',3),
+    copy(ui.language==='en'?
+      (leader?leader.name+(leader.place===placeId?' · available to interview':' · '+(PLACE_BY_ID[leader.place]?.name??'Away')):'No leader')+' · '+Math.max(0,lodging-here.length)+' free beds':
+      (leader?'你是掌门「'+leader.name+'」'+(leader.place===placeId?'，可在此面试':'，现驻 '+(PLACE_BY_ID[leader.place]?.name??'外地')):'掌门暂缺')+' · 空铺 '+Math.max(0,lodging-here.length)+' 张',2,{size:15}),
     ...listRows(place.applicants.slice(0,4).map((p,i)=>{
       const [apt,score]=Object.entries(p.apt).sort((a,b)=>b[1]-a[1])[0];
-      return row([portrait(ctx,p,'bust',{width:58,height:70}),col([
+      return row([portrait(ctx,p,'bust',{width:62,height:80}),col([
         text(p.name+' · '+qName(p),{height:27,size:18,bold:true}),caption(p.origin+' · '+p.age+'岁 · '+APT_NAMES[apt]+' '+score,{height:43})
-      ],{width:'fill',height:'fill',gap:2}),action('会见','sheet',{kind:'applicant',index:i},{width:68})],{height:76,gap:6,card:true,color:0xe4d8bf,padding:5});
+      ],{width:'fill',height:'fill',gap:2}),primary('会见','sheet',{kind:'applicant',index:i},{width:68})],{height:96,align:'center',gap:8,card:true,color:C.panel,padding:7,border:{color:C.edge,width:1}});
     }),'榜前无人。威望越高，来投的人越多、资质越好。')
   ];
   const local=()=>[
@@ -218,16 +270,20 @@ function seatScreen(ctx,mode) {
     copy('散银 '+n(ECONOMY.donation)+' 两，威望 +'+ECONOMY.donationRenown+'（至 '+ECONOMY.donationCeiling+' 为止）',2),
     primary('布施','donate')
   ];
-  const page=[heading(spec.name+' · '+seat),caption(h.b_status(place,here)+' · '+(h.hourText?.()??''),{height:30,lines:1}),
+  const location=row([ink('seat',26),heading(spec.name+' · '+seat,{size:ui.language==='en'?15:18,height:38,color:C.cream}),
+    text([h.b_status(place,here),h.hourText?.()].filter(Boolean).join(' · '),{size:13,height:38,color:C.goldLight,width:'52%',align:'right'})],
+    {height:44,align:'center',padding:5,gap:7,color:C.deep});
+  const categories=row(tabs.map(([id,label])=>tab(label,'seat-tab',{tab:id},ui.seatTab===id,{size:ui.language==='en'?13:15,height:44})),
+    {height:44,gap:4,role:'tablist'});
+  const page=[
     ...strip(mine.length>1?mine.map(id=>tab(PLACE_BY_ID[id].name,'look',{place:id},id===placeId)):[],2),
-    ...strip(tabs.map(([id,label])=>tab(label,'seat-tab',{tab:id},ui.seatTab===id)),2),
     ...({build,recruit,here:local,affairs}[ui.seatTab]??build)(),
-    ...(protection?.active?[caption('立足期余 '+n(protection.daysLeft)+' 日',{color:C.green})]:[])
+    ...(protection?.active?[caption('立足期余 '+n(protection.daysLeft)+' 日',{color:C.green,height:25,lines:1})]:[])
   ];
   return transparent([
-    ...(!picture.stage&&!picture.loading?[backdrop(ctx,'seat')]:[]),sceneTools(ctx,mode,'山门指令',[...(picture.stage?[action(ui.tags?'隐藏建筑名':'显示建筑名','tags',{},{width:'fill',size:15})]:[]),action(ui.language==='en'?'Handbook':'掌门手札','guide-open',{},{label:'掌门手札',width:'fill',size:15})]),
-    ...(picture.stage?[col([zoomLine()],{width:166,height:48,anchor:upright(mode)?'top-left':'bottom-left',x:8,y:upright(mode)?201:ctx.ui.commandCollapsed?104:64})]:[]),
-    ...(!ui.commandCollapsed?[windowPanel([scrollBody(page)],mode,{staged:true})]:[])
+    ...(!picture.stage&&!picture.loading?[backdrop(ctx,'seat')]:[]),sceneTools(ctx,mode,'山门指令',[...(picture.stage?[action(seatCamera(ui).tags?'隐藏建筑名':'显示建筑名','tags',{},{width:'fill',size:15})]:[]),action(ui.language==='en'?'Handbook':'掌门手札','guide-open',{},{label:'掌门手札',width:'fill',size:15})]),
+    ...(picture.stage?[zoomTools(ui,mode)]:[]),
+    ...(!ui.commandCollapsed?[windowPanel([location,categories,scrollBody(page)],mode,{staged:true})]:[])
   ]);
 }
 
@@ -283,16 +339,16 @@ function disciples(ctx,mode){
     const detailHeight=detailLines*23+2,nameHeight=46,summaryHeight=spacious&&!english?28:48,jobHeight=27;
     const cardHeight=nameHeight+summaryHeight+detailHeight+jobHeight+8+4*4+4+12;
     return row([
-      portrait(ctx,p,'bust',{width:tall?64:76,height:tall?92:112,border:{color:C.goldLight,width:1}}),
-      col([action((selected?'✓ ':'')+suffix,ui.picking?'batch-toggle':'person',{id:p.id},{name:'disciple-'+p.id,selected,color:selected?C.gold:C.panel,textColor:selected?C.cream:C.ink,border:{color:selected?C.goldLight:C.edge,width:selected?2:1},height:nameHeight,size:17}),
+      portrait(ctx,p,'bust',{width:tall?82:122,height:tall?115:140}),
+      col([action((selected?'✓ ':'')+suffix,ui.picking?'batch-toggle':'person',{id:p.id},{name:'disciple-'+p.id,selected,color:selected?C.jade:C.foam,textColor:selected?C.cream:C.ink,border:{color:selected?C.goldLight:C.edge,width:selected?2:1},height:nameHeight,size:17}),
         caption(line+' · '+art,{height:summaryHeight,lines:summaryHeight>28?2:1}),
         copy(values,detailLines,{height:detailHeight,color:C.ink,size:15}),
         caption(job+' · 忠诚 '+n(p.loyalty)+' %',{height:jobHeight,lines:1}),
         bar(Math.max(0,Math.min(1,p.loyalty/100)),{height:8,label:'忠诚',color:p.loyalty<30?C.red:C.green})],
       {width:'fill',height:'fill',gap:4,padding:2})
-    ],{height:cardHeight,card:true,color:C.wash,border:{color:C.edge,width:1},gap:8,padding:6,name:'disciple-row-'+p.id});
+    ],{height:cardHeight,card:true,color:C.panel,border:{color:C.edge,width:1},align:'center',gap:8,padding:6,name:'disciple-row-'+p.id});
   };
-  const filters=scroll([...common],{name:'roster-controls',width:upright(mode)?'100%':'40%',height:upright(mode)?'45%':'100%',gap:6,padding:4,color:C.wash,card:true,border:{color:C.edge,width:1}});
+  const filters=scroll([...common],{name:'roster-controls',width:upright(mode)?'100%':'33%',height:upright(mode)?'39%':'100%',gap:6,padding:4,color:C.foam,card:true,border:{color:C.edge,width:1}});
   const entries=scrollBody([text(list.length+' / '+all.length+' 人',{size:16,height:27,bold:true,color:C.gold}),
     ...listRows(paginate(ctx,'roster',list,card,5),'暂无符合条件的弟子。')]);
   return windowPanel([heading('门中弟子',{height:30,size:22}),
@@ -332,7 +388,7 @@ function arts(ctx,mode){
   const offered=offers.map(offer=>{
     const a=ART_BY_ID[offer.id];
     return row([col([text('《'+a.name+'》',{size:18,height:28,bold:true}),caption(CLASSES[a.klass].name+' · '+a.tier+'阶 · 抄本 '+BOOK_LEVEL+' 重',{height:38,size:13,lines:1})],{width:'fill',height:'fill'}),
-      action(n(offer.price)+' 两','buy-book',{id:a.id},{width:116,disabled:h.books().silver<offer.price})],{height:76,padding:4,gap:6,card:true,color:0xe4d9c4});
+      action(n(offer.price)+' 两','buy-book',{id:a.id},{width:116,disabled:h.books().silver<offer.price})],{height:76,padding:4,gap:6,card:true,color:C.foam});
   });
   return pageHeader('藏经阁','通用武学已得 '+got+' / '+common.length+' 门，本门绝学 '+ARTS.filter(a=>a.sect===me||a.custom&&held.has(a.id)).length+' 门。未得之艺，要从江湖上寻来。',[
     ...controls,...detail,
@@ -358,13 +414,14 @@ function worldPage(ctx,mode){
     foe:[primary('商议出兵','sheet',{kind:'march',place:spec.id}),action('馈赠 500 两','gift',{sect:place.owner})]
   }[deal.kind]:deal.kind==='mine'?[primary('前往此处山门','look',{place:spec.id,go:'1'})]:[];
   const detail=[
-    heading(spec.name+' · '+(owner?.name??'无主')),copy(spec.note,3),
-    ...(!unlocked?[copy(ui.language==='en'?'Browse only. Branches, gifts and campaigns unlock after the first 10 days or first objective.':'先观览天下：首旬或完成首项要务后，开放分舵、馈赠和出兵。',4,{color:C.gold})]:[]),
+    copy(spec.note,ui.language==='en'?2:1,{size:15}),
+    ...journeyRows(ctx),...actionsFor,
+    ...(!unlocked?[copy(ui.language==='en'?'Browse only. Branches, gifts and campaigns unlock after the first 10 days or first objective.':'先观览天下：首旬或完成首项要务后，开放分舵、馈赠和出兵。',ui.language==='en'?4:2,{size:15,color:C.gold})]:[]),
     facts('地块容量',spec.cells+' 格'),facts('物产',RESOURCES.filter(key=>spec.resources[key]>=2).map(key=>RESOURCE_NAMES[key]).join('、')||'平平'),
     ...(owner?[facts('守卫',guard.length+' 人 · 战力 '+n(strength(guard)))]:[]),
     ...(relation!==null?[facts('与本派关系',relation)]:[]),
     facts('与本派',{mine:spec.id===SECT_BY_ID[me].seat?'本派总舵':'本派分舵',far:'未接壤',open:'接壤',foe:'接壤'}[deal.kind]),
-    ...actionsFor,heading('通达据点'),
+    heading('通达据点'),
     ...spec.roads.map(id=>action(PLACE_BY_ID[id].name+' · '+(SECT_BY_ID[world.places[id].owner]?.name??'无主'),'place',{place:id})),
     heading('天下据点'),
     ...paginate(ctx,'strongholds',PLACES,s=>tab(s.name+' · '+(SECT_BY_ID[world.places[s.id].owner]?.name??'无主'),'place',{place:s.id},s.id===ui.mapPlace,{name:'stronghold-'+s.id}))
@@ -380,13 +437,13 @@ function worldPage(ctx,mode){
       ...(picture.stage?[action('改看沙盘','mapmode',{}, {width:112})]:[]),
       ...(unlocked&&h.open('diplomacy')?[action('门派往来','sheet',{kind:'diplomacy'},{width:112})]:[])
     ]),
-    col([zoomLine('mapzoom')],{width:166,height:48,anchor:upright(mode)?'top-left':'bottom-left',x:8,y:upright(mode)?201:ctx.ui.commandCollapsed?104:64}),
-    ...(!ui.commandCollapsed?[windowPanel([scrollBody(detail)],mode,{staged:true})]:[])]);
+    zoomTools(ui,mode,'mapzoom'),
+    ...(!ui.commandCollapsed?[windowPanel([heading(spec.name+' · '+(owner?.name??'无主'),{size:20}),scrollBody(detail)],mode,{staged:true})]:[])]);
   }
   return transparent([
     sceneTools(ctx,mode,'据点详情',[action('画卷','mapmode',{},{width:78}),...(unlocked&&h.open('diplomacy')?[action('门派往来','sheet',{kind:'diplomacy'},{width:130})]:[])]),
-    col([zoomLine()],{width:166,height:48,anchor:upright(mode)?'top-left':'bottom-left',x:8,y:upright(mode)?201:ctx.ui.commandCollapsed?104:64}),
-    ...(!ui.commandCollapsed?[windowPanel([scrollBody(detail)],mode,{staged:true})]:[])
+    zoomTools(ui,mode),
+    ...(!ui.commandCollapsed?[windowPanel([heading(spec.name+' · '+(owner?.name??'无主'),{size:20}),scrollBody(detail)],mode,{staged:true})]:[])
   ]);
 }
 
@@ -499,7 +556,7 @@ function savesPage(ctx,mode){
   const cards=['1','2','3','auto'].map(slot=>col([heading(slot==='auto'?'自动存档':'存档位 '+slot,{size:22}),
     copy(saved[slot]?.label??'空卷',2),
     row([...(slot!=='auto'?[primary('保存','save',{slot})]:[]),action('读取','load',{slot},{disabled:!saved[slot]})],{height:48,gap:5})],
-    {height:159,padding:9,gap:5,color:0xe6dac2,card:true}));
+    {height:159,padding:9,gap:5,color:C.panel,card:true}));
   return pageHeader('江湖卷宗','三个手动存档位和一个自动存档，保存在这个浏览器里。',[
     ...cards,heading('存档文件'),
     copy('清除浏览器数据会一并清掉存档，重要的进度请导出为文件。'+(world.flags.editorUsed?'此存档使用过修改器。':''),4),

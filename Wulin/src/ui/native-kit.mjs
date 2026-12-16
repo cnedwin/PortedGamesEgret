@@ -1,14 +1,15 @@
 // Declarative controls shared by all Wulin screens; no browser layout or widget tree.
 export const COLORS = Object.freeze({
-  paper:0xf7ecd6,panel:0xf9f0dc,wash:0xeadfc3,ink:0x182922,muted:0x46534b,
-  dark:0x26392f,deep:0x14251f,jade:0x3e6652,gold:0x895d2b,goldLight:0xd9b575,
-  vermillion:0x8a352d,cream:0xfff1d4,edge:0xb59b70,bronzeLine:0xc19b5b,
+  paper:0xf5f1e4,panel:0xfffcf3,wash:0xe8e6d6,ink:0x132e32,muted:0x415956,
+  dark:0x183b40,deep:0x0c252c,jade:0x215c59,gold:0x795324,goldLight:0xe6c78c,
+  vermillion:0x9f382c,cream:0xfff8e4,edge:0xc5b99a,bronzeLine:0xb69561,
+  focus:0xf2d79f,sea:0x326263,foam:0xe2ebe4,
 });
-export const BODY_FONT = 'Microsoft YaHei';
-export const TITLE_FONT = 'SimSun';
+export const BODY_FONT = 'sans-serif';
+export const TITLE_FONT = 'serif';
 export const SKIN = Object.freeze({
   text:COLORS.ink,panel:COLORS.paper,panelAlpha:1,button:COLORS.dark,buttonText:COLORS.cream,
-  disabled:0x586254,accent:COLORS.gold,track:0xd6c8aa,radius:8,size:16,dim:.72,
+  disabled:0x526463,accent:COLORS.vermillion,track:0xded9c3,radius:2,size:16,dim:.62,
 });
 const paragraphFonts=family=>[...new Set([family??BODY_FONT,'Noto Sans SC','Noto Sans CJK SC','sans-serif'])];
 const childrenOf = values => values.flat(Infinity).filter(value=>value && typeof value==='object');
@@ -23,11 +24,13 @@ export function text(value,props={}) {
 }
 export function button(label,act,data={},props={}) {
   const {kind,selected,disabled,detail,lines,badge,bold,...rest}=props;
-  const primary=kind==='primary'||kind==='gold-button'||selected,light=kind==='outline'||kind==='paper';
-  return {type:'button',text:String(label??''),width:'fill',height:detail?88:48,size:16,fontFamily:BODY_FONT,fontWeight:700,
-    color:kind==='danger'?COLORS.vermillion:primary?COLORS.gold:light?COLORS.wash:COLORS.dark,
-    textColor:disabled||primary||!light||kind==='danger'?COLORS.cream:COLORS.ink,
-    border:{color:primary?COLORS.goldLight:light?COLORS.edge:0x7c8b65,width:primary?2:1},...rest,
+  const primary=kind==='primary'||kind==='gold-button', danger=kind==='danger', light=kind==='outline'||kind==='paper';
+  const color=danger?COLORS.vermillion:selected?COLORS.jade:primary?COLORS.goldLight:light?COLORS.panel:COLORS.dark;
+  const edge=danger?COLORS.vermillion:selected?COLORS.jade:primary?COLORS.bronzeLine:light?COLORS.edge:COLORS.sea;
+  return {type:'button',text:String(label??''),width:'fill',height:detail?88:48,size:16,fontFamily:BODY_FONT,fontWeight:600,
+    color,textColor:disabled||danger||selected||(!primary&&!light)?COLORS.cream:COLORS.ink,
+    border:{color:edge,width:1},...rest,
+    ...(disabled?{textColor:COLORS.cream,border:{color:SKIN.disabled,width:1}}:{}),
     ...(rest.role==='tab'?{selected:!!selected}:{}),
     _action:act,_data:data,_disabled:!!disabled,_badge:badge,_detail:detail,_lines:lines??3};
 }
@@ -42,6 +45,8 @@ export const row=(children,props={})=>panel('row',children,props);
 export const col=(children,props={})=>panel('column',children,props);
 export const scroll=(children,props={})=>panel('column',children,{height:'fill',scroll:'vertical',...props});
 export const image=(src,props={})=>({type:'image',width:'fill',height:96,...(src?{src:String(src)}:{}),...props});
+// The small brush marks, title lettering and line icons are original to Wulin.
+export const ink=(key,size,props={})=>image('./src/ui/ink/'+key+'.png',{width:size,height:size,semantic:false,...props});
 // The seal is decorative: it never becomes a semantic or actionable control.
 export const COMMAND_SEAL_URL='./assets/ui/command-seal.png';
 export const commandSeal=(props={})=>image(COMMAND_SEAL_URL,{width:32,height:32,semantic:false,...props});

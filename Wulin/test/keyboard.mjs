@@ -39,6 +39,12 @@ try{
   await advance('入主山门',()=>__wulin.native.semantics.snapshot.nodes.some(n=>n.name==='确认'&&!n.hidden&&!n.inert));
   await advance('确认',()=>__wulin.ui.page==='seat'&&__wulin.ui.sheet?.kind==='guide'&&__wulin.picture.stage?.frames>0&&!__wulin.picture.stage.preparing);
   await advance('查看山门',()=>__wulin.ui.page==='seat'&&!__wulin.ui.sheet);
+  for(const scenic of [true,false]){
+    await page.keyboard.press('v');
+    await page.waitForFunction(v=>__wulin.ui.commandCollapsed===v &&
+      __wulin.native.semantics.snapshot.nodes.some(n=>!n.hidden&&!n.inert&&n.name===(v?'山门指令':'观景')),scenic,{timeout:12000});
+    result.steps.push({key:'V',scenic});
+  }
   await advance('山门',()=>__wulin.ui.page==='seat'&&__wulin.ui.seatTab==='recruit','seat');
   await advance('弟子',()=>__wulin.ui.page==='disciples','disciples');
   await advance('江湖',()=>__wulin.ui.page==='world'&&!__wulin.world.unlocks?.world,'world');
