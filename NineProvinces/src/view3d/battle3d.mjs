@@ -66,7 +66,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
   // environment when leaving this presentation. Lift the blue shadow fill
   // so layered dark cloth remains visible against the amber field.
   const dayFog = scene.fog;
-  const studyHaze=[.35,.15,.079],fieldHaze=[.89,.498,.281];
+  const studyHaze=[.241,.121,.112],fieldHaze=[.89,.498,.281];
   const duskFog = {kind:'linear',color:[.89,.498,.281],near:0,far:0};
   if (siegeSample && realm.stage?.sun && realm.stage.sky) {
     realm.stage.sun.color.set([1,.58,.317]);
@@ -431,11 +431,11 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       const indices=battleReframeIndices(b,{selected,preview:pendingOrder,includeObjectives:siegeSample});
       if(indices.length){frameScene(indices,0);rig.snap();}
     }
-    lightLease?.update(centre,land.heightAt(centre.x,centre.z));
+    lightLease?.update(centre,land.heightAt(centre.x,centre.z),rig.inspection?.bearing);
     if (siegeSample) {
       duskFog.color=study?studyHaze:fieldHaze;
-      duskFog.near = rig.view.d*.99+2;
-      duskFog.far = study ? rig.view.d*3.2+24 : rig.view.d*1.98+19;
+      duskFog.near = study ? rig.view.d*.81 : rig.view.d*.99+2;
+      duskFog.far = study ? rig.view.d*3.2+22 : rig.view.d*1.98+19;
       scene.fog=duskFog;
     }
     // Events since the last frame.
@@ -712,12 +712,21 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
         const stroke=isCalm()?0:Math.sin(Math.min(1,s.siegePose/.42)*Math.PI/2)*.36;
         troops.add('ram-beam',x+sin*stroke,ground,z+cos*stroke,s.heading,colour,0,S);
         for (const direction of [-1, 1]) for (const rank of [-1, 1]) {
-          // Keep the forward pair clear of the projecting stone footings
-          // in the paused portal shot. Grid positions stay untouched.
-          const line = study?.gatePose===s && rank>0 ? .163 : rank*.472;
-          const cx=direction*S*.535,cz=line*S+direction*.066;
+          // Keep the forward pair behind the stone footings at the gate.
+          // Stagger both files permanently, so turning and halting preserve
+          // the same spacing, gait and build for each of the four escorts.
+          const front = rank > 0, near = direction < 0;
+          const line = front ? (study?.gatePose===s ? .116 : near ? .388 : .496) : near ? -.423 : -.43;
+          const cx = direction * S * (front ? .566 : .575), cz = line * S + direction * .047;
           const crewX = x + cx * cos + cz * sin, crewZ = z - cx * sin + cz * cos;
-          troops.add('sword', crewX, Math.max(0, land.heightAt(crewX, crewZ)), crewZ, s.heading+direction*(rank>0?.22:.39), colour, stroke * .23, 1.63, phase+direction+rank, travel,null,0,0,direction*5+rank);
+          const look = front ? (near ? .13 : -.37) : (near ? .31 : -.25);
+          const turn = direction * (front ? (near ? .1 : .16) : (near ? .79 : .23));
+          const stature = front ? (near ? 1.58 : 1.72) : (near ? 1.68 : 1.61);
+          const breathe = quiet ? 0 : .013 * Math.sin(time * 2.2 + direction + rank * 1.73);
+          const lean = (front ? .117 : .035) + breathe + travel * .067 + stroke * .19;
+          troops.add('sword', crewX, Math.max(0, land.heightAt(crewX, crewZ)), crewZ,
+            s.heading + turn * (1 - .78 * travel), colour, lean, stature, phase + direction * 1.63 + rank * .75,
+            travel, null, 0, look * (1 - .78 * travel) + breathe, direction * 5 + rank);
         }
       } else if (kind === 'catapult') {
         const pitch = quiet ? 0 : catapultPitch(s.throwAge);

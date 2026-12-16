@@ -96,3 +96,24 @@ test('march, breach and clash remain bounded, freeze without uploads, and neithe
     dot.dispose();
   }
 });
+
+test('low drifting dust keeps its transparent edge above level ground through a full wind cycle', () => {
+  for(const low of [true,false]){
+    const {air,meshes,dot}=field(low);
+    const haze=meshes[1];
+    let patches=0;
+    try{
+      for(let step=0;step<92;step++){
+        air.frame(.087,camera,false,company);
+        for(let i=0;i<haze.count;i++){
+          if(haze.instanceColors[4*i]<1)continue; // exclude distant tower smoke
+          const m=haze.instanceMatrices,j=16*i;
+          const lower=m[j+13]-.5*(Math.abs(m[j+1])+Math.abs(m[j+5]));
+          assert.ok(lower>company.y);
+          patches++;
+        }
+      }
+      assert.ok(patches>250);
+    }finally{air.dispose();dot.dispose();}
+  }
+});

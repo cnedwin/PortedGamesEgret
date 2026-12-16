@@ -1,3 +1,4 @@
+import {embroidery} from './siege-drapery.mjs';
 // Four padded material strips: weathered oak, oxidised iron, stitched hide
 // and vegetable-dyed cloth. Generated once on the first visible equipment.
 // The world and the battle use the same UV convention at both detail levels.
@@ -39,7 +40,8 @@ export function siegeFinishes() {
       if(v<16)a*=.62+.023*v;
       warm=grain*19;rough=206+grain*48;
     }
-    albedo[i]=a+warm;albedo[i+1]=a;albedo[i+2]=a-warm;
+    if(row===3&&x<162)albedo.set(embroidery(x,v,grain,a),i);
+    else {albedo[i]=a+warm;albedo[i+1]=a;albedo[i+2]=a-warm;}
     surface[i]=255;surface[i+1]=rough;surface[i+2]=metal;
     surface[i+3]=albedo[i+3]=255;
   }

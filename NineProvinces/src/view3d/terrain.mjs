@@ -170,6 +170,30 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
   // Cold raised ground retains a slate midtone and exposes its rocky folds.
   float upland = smoothstep(0.025, 0.19, c.b - c.r) * smoothstep(10.0, 18.5, worldPosition.y);
   c *= mix(vec3(1.0), vec3(0.65, 0.73, 0.89), upland * (0.53 + 0.32 * (1.0 - level)));
+  // In the low camera, expose the trampled soil below the grass.
+  // Share the filtered gravel and clod samples with the wide shot.
+  if (uCustom[0].z < -0.5) {
+    vec2 rel = p - uCustom[0].xy;
+    float cut = smoothstep(0.19, 0.77, earth.x + 0.36*grain.x + 0.32*grit);
+    float dirtMix = smoothstep(0.25, 0.78, humus + 0.23*cut - 0.12 + 0.18*stubble);
+    vec3 soil = mix(vec3(0.291,0.259,0.287),vec3(0.50,0.424,0.39),dirtMix);
+    soil *= 0.92+cut*0.19;
+    float nearField = 1.0-smoothstep(0.018,0.19,pixel);
+    c *= mix(vec3(0.48,0.414,0.401),soil,nearField);
+    if(uCustom[0].z < -1.5){
+      vec2 forward = uCustom[1].xy;
+      vec2 local = vec2(dot(rel,forward.yx*vec2(1.0,-1.0)),dot(rel,forward));
+      float scuff = abs(abs(local.x)-0.675+(earth.x-0.5)*0.074);
+      float groove = 1.0-smoothstep(0.018,0.085+pixel,scuff);
+      float rut = (0.68*groove-0.13*(1.0-smoothstep(0.082,0.143+pixel,scuff))) * cut;
+      c *= 1.0 - rut * smoothstep(-4.8,-1.25,local.y)*(1.0-smoothstep(0.43,0.86,local.y));
+      vec2 base = local * vec2(1.04,0.685);
+      c *= 0.55 + 0.45*smoothstep(0.12,1.8,dot(base,base));
+    }
+    // Skylight scattered in the dust keeps the deep red shadow from
+    // losing all detail on the high-contrast sunset preset.
+    c += vec3(0.034,0.029,0.033)*(0.84+0.42*cut);
+  }
   // The hex grid: thin pale lines, faded out when far.
   vec3 hx = hexEdge(p);
   float width = 0.008 + pixel * 0.24;
@@ -311,7 +335,16 @@ export function createLand(scene, { quality = 'medium', onTile, samplerOptions }
       stream.update(x, z);
     },
     /** The hex under the pointer and the chosen hex (centres, or null), and how strong the grid is. */
-    setHexes(hover, chosen, grid = 1) {
+    setHexes(hover, chosen, grid = 1, inspection = null) {
+      // The close-up has no selection. Reuse the two hex centres for
+      // origin and heading and a negative hover flag to mark this mode.
+      if (inspection?.subject) {
+        const {x,z,heading}=inspection.subject;
+        u[0]=x; u[1]=z; u[2]=inspection.vehicle ? -2 : -1;
+        u[4]=Math.sin(heading); u[5]=Math.cos(heading);
+        u[6]=u[7]=0;
+        return;
+      }
       u[0] = hover?.x ?? 0;
       u[1] = hover?.z ?? 0;
       u[2] = hover ? 1 : 0;

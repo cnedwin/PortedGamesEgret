@@ -70,3 +70,32 @@ test('each siege figure keeps both instance surfaces and scales down geometry at
       triangles(siegeRam(detail, true)), 'Splitting the moving striker preserves the model budget');
   }
 });
+
+test('painted canopy draws two pleated sides from the silk inset and keeps dyed ribbons separate', async () => {
+  const { mantle } = await import('../src/view3d/siege-drapery.mjs');
+  for (const detail of [false, true]) {
+    const {plain, coat}=siegeRam(detail, false);
+    const expected=mantle(1, detail).getAttribute('position').data.length/3;
+    const uv=plain.getAttribute('uv').data;
+    let painted=0;
+    for(let i=0;i<uv.length;i+=2){
+      if(uv[i+1]<.75)continue;
+      painted++;
+      assert.ok(uv[i]>.015 && uv[i]<.62);
+    }
+    assert.equal(painted,2*expected);
+    const dyes=coat.getAttribute('uv').data;
+    for(let i=0;i<dyes.length;i+=2)assert.ok(dyes[i]>.64 && dyes[i]<1 && dyes[i+1]>.75 && dyes[i+1]<1);
+    for(const side of [-1,1]){
+      const panel=mantle(side,detail);
+      const pos=panel.getAttribute('position').data;
+      const normals=panel.getAttribute('normal').data;
+      const hem=[];
+      for(let i=0;i<pos.length;i+=3){
+        assert.ok(normals[i]*side>0);
+        if(pos[i+1]<.39)hem.push(pos[i]);
+      }
+      assert.ok(Math.max(...hem)-Math.min(...hem)>.012);
+    }
+  }
+});

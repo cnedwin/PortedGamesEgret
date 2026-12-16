@@ -65,9 +65,15 @@ export function createSiegeLighting(stage, sunset) {
   if (sky) {sky.color.set([.57,.64,.78]); sky.groundColor.set([.38,.29,.21]); sky.intensity=.48;}
   if (post) Object.assign(post,{bloomIntensity:.28,contrast:1.1,saturation:1.02,vignette:.2});
   return {
-    update(centre, ground) {
+    update(centre, ground, bearing) {
       if (disposed || !sun) return;
-      sun.setPosition(centre.x-120,ground+75,centre.z+110);
+      if(Number.isFinite(bearing)){
+        // Raking side light opposite the warm edge, held still while
+        // the camera drifts. Keep the existing shadow map and restore
+        // the overview on the first frame after inspection.
+        const x=Math.sin(bearing), z=Math.cos(bearing);
+        sun.setPosition(centre.x-97*z+129*x,ground+69,centre.z+97*x+129*z);
+      }else sun.setPosition(centre.x-120,ground+75,centre.z+110);
       sun.lookAt(centre.x,ground,centre.z);
     },
     dispose() {

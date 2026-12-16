@@ -229,17 +229,23 @@ export function createWatch(scene, gate, wallY, dot, dust, wx, wz, low) {
         z = p.z + along * wz - wx * across;
       const back = saturate((p.x - x) * basis[8] + (p.z - z) * basis[10]);
       const scale = 2.6 + fract(i * 0.35) * 3;
+      // A camera-facing cloud centred at ankle height cuts a sharp
+      // horizontal seam into the ground. Keep its soft edge above the
+      // soil even at full roll, and the foreground below the faces.
+      const height = scale * (0.086 + 0.19 * back);
+      const roll = 0.048 * Math.cos(i + time);
+      const lift = 0.5 * (height + scale * Math.abs(roll));
       smoke.draw(
         x,
-        p.y + 0.13 + 0.15 * Math.cos(t * 6.28 + i),
+        p.y + lift + 0.062 + 0.05 * Math.cos(t * 6.28 + i),
         z,
         scale,
-        scale * (0.21 + 0.27 * back),
-        0.086 * Math.cos(i + time),
+        height,
+        roll,
         1.08,
         0.54,
         0.22,
-        fade(t) * (0.12 + 0.23 * back)
+        fade(t) * (0.093 + 0.23 * back)
       );
     }
   }

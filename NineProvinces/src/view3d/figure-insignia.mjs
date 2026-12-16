@@ -25,39 +25,72 @@ export function insignia({ plain: p, coat: c }, kind, y, detail) {
     if (detail) p.limb(GOLD, [0.111, y + 0.461, -0.096], [0.119, y + 0.481, -0.098], 0.052, 0.053, 5);
     for (const d of [-1, 1]) p.limb(IVORY, [0.111 + d * 0.021, y + 0.476, -0.097], [0.148 + d * 0.021, y + 0.549, -0.1], 0.007, 0.01, 3, true);
   } else if (kind === 'sword') {
+    // The unit's lacquered crest. Apply the same slant and wear to every
+    // layer, keeping small details on the opaque, shared character mesh.
     const outer = [
-      [-0.23, 0.19],
-      [-0.111, 0.145],
-      [-0.01, 0.19],
-      [-0.012, 0.421],
-      [-0.113, 0.488],
-      [-0.228, 0.42]
+      [-0.105, -0.12],
+      [0, -0.158],
+      [0.105, -0.12],
+      [0.103, 0.109],
+      [0, 0.159],
+      [-0.103, 0.109]
     ];
-    const panel = (scale, z) => outer.map(([x, h]) => [-0.12 + (x + 0.12) * scale, y + 0.315 + (h - 0.315) * scale, z + (x + 0.12) * 0.16]);
-    const rim = panel(1, 0.15),
-      back = panel(1, 0.118);
+    const motif = (u, v, depth) => [-0.124 + 0.89 * u - 0.09 * v, y + 0.308 + 0.9 * v + 0.09 * u, depth + 0.31 * u - 0.105 * v];
+    const panel = (scale, depth) => outer.map(([u, v]) => motif(scale * u, scale * v, depth));
+    const rim = panel(1, 0.145),
+      back = panel(1, 0.124);
     p.face(HIDE, ...back.slice().reverse());
     p.band(INK, back, rim);
-    p.face(0x735235, ...rim);
-    c.face(DYE, ...panel(0.943, 0.155));
-    p.face(0x3e2d26, ...panel(0.81, 0.16));
-    // Painted cloud scrolls around a tarnished medallion. Keep the
-    // ornament in the existing opaque surface, including on small screens.
-    const stroke=(d,u,v)=>[-.12+d*u,y+.315+v,.164+d*u*.16];
-    for(const d of [-1,1]){
-      const leaf=(a,b,c)=>p.face(0x966c40,...(d===1?[a,b,c]:[c,b,a]).map(([u,v])=>stroke(d,u,v)));
-      for(const h of [1,-1]){
-        const a=[.068,.087*h],b=[.039,.062*h],c=[.003,.099*h],e=[.003,.116*h];
-        if(h>0){leaf(a,c,b);if(detail)leaf(a,e,c);}
-        else{leaf(c,a,b);if(detail)leaf(e,a,c);}
-        if(detail&&h===1)leaf([.073,-.071],[.073,.071],[.054,.0]);
+    p.face(0x59432f, ...rim);
+    c.face(DYE, ...panel(0.955, 0.148));
+    p.face(0x302321, ...panel(0.866, 0.151));
+    if (detail) {
+      p.band([0x543323, 0x6e4627, 0x463021], panel(0.872, 0.152), panel(0.832, 0.154));
+      p.face(0x361d1a, ...panel(0.833, 0.154));
+    }
+    // Worn pairs of hooked cloud scrolls above and below a dark inset.
+    for (const d of [-1, 1]) {
+      for (const h of [-1, 1]) {
+        const line = (points) => points.map(([u, v]) => motif(d * u, h * v, 0.157));
+        const inside = line(
+          detail
+            ? [
+                [0.002, 0.113],
+                [0.056, 0.087],
+                [0.049, 0.061],
+                [0.035, 0.071],
+                [0.047, 0.078]
+              ]
+            : [
+                [0.001, 0.111],
+                [0.046, 0.081],
+                [0.03, 0.057]
+              ]
+        );
+        const outside = line(
+          detail
+            ? [
+                [0.002, 0.127],
+                [0.074, 0.093],
+                [0.052, 0.04],
+                [0.024, 0.071],
+                [0.044, 0.085]
+              ]
+            : [
+                [0.001, 0.123],
+                [0.07, 0.089],
+                [0.05, 0.043]
+              ]
+        );
+        const tint = h === 1 ? 0x7d512f : 0x613722;
+        p.loft(tint, h * d > 0 ? [inside, outside] : [outside, inside], false, true);
       }
     }
-    const centre = [-0.12, y + 0.316, 0.191];
-    const diamond = panel(0.32, 0.169);
-    for (let i = 0; i < 6; i++) p.face(i % 2 ? 0x765439 : 0x574139, diamond[i], diamond[(i + 1) % 6], centre);
-    p.limb(EDGE, [0.12, y + 0.36, 0.102], [0.171, y + 0.562, 0.233], 0.017, 0.009, 4, true);
-    p.limb(BRASS, [0.089, y + 0.38, 0.139], [0.181, y + 0.366, 0.132], 0.01, 0.01, 4, true);
+    const centre = motif(0, 0, 0.182),
+      inset = panel(0.37, 0.159);
+    for (let i = 0; i < 6; i++) p.face(i < 3 ? 0x342b22 : 0x58452f, inset[i], inset[(i + 1) % 6], centre);
+    p.limb(0x5a6264, [0.12, y + 0.36, 0.102], [0.171, y + 0.562, 0.233], 0.017, 0.009, 4, true);
+    p.limb(0x62452f, [0.089, y + 0.38, 0.139], [0.181, y + 0.366, 0.132], 0.01, 0.01, 4, true);
   } else {
     const angle = braced ? 1.43 : mounted ? 0.76 : 0.19,
       rise = Math.cos(angle),
