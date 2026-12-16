@@ -1,4 +1,4 @@
-// The scenery and interface share the county's 1280 × 720 design coordinates.
+// Native bounds and scenery both use the expanded frame, including the portrait extension.
 // The Egret surface runs at three quarters of that size.
 const UNIT = 0.75;
 const bridges = new WeakMap();
@@ -71,10 +71,10 @@ function plan({ label, modal = false, items, skin }) {
     parent.children.push(row.part);
   }
   const description = { label, modal, area: 'screen', root };
-  if (skin !== undefined) description.skin = {
-    ...skin,
-    ...(skin.radius === undefined ? {} : { radius: skin.radius * UNIT }),
-    ...(skin.size === undefined ? {} : { size: skin.size * UNIT })
+  description.skin = {
+    accent: 0xc08b49, ...skin,
+    ...(skin?.radius === undefined ? {} : { radius: skin.radius * UNIT }),
+    ...(skin?.size === undefined ? {} : { size: skin.size * UNIT })
   };
   const signature = JSON.stringify([description, [...entries.values()].map(({ item, name }) => [
     name, !!item.action, !!item.intercept, !!item.focusable, !!item.onDisabledTap, item.badge !== undefined, item.role, !!styleOf(item)
@@ -96,13 +96,13 @@ export function createUi(game, semantics, onVisualChange = () => {}) {
   function bounds(record, entry) {
     const native = record.view.visibleRect(entry.name);
     if (!native) return rectangle(0, 0, 0, 0);
-    return rectangle((native.x - game.ui.x) / UNIT, (native.y - game.ui.y) / UNIT,
+    return rectangle(native.x / UNIT, native.y / UNIT,
       native.width / UNIT, native.height / UNIT);
   }
   const control = ({ item }) => item.focusable || (switches.has(item.type) && !!item.action);
 
   function eligible(record, entry) {
-    if (!entry || !record.view.shows(entry.name) || (modal !== null && record.key !== modal) ||
+    if (record.parked || !entry || !record.view.shows(entry.name) || (modal !== null && record.key !== modal) ||
       read(entry.item.disabled) === true) return false;
     const rect = bounds(record, entry);
     return rect.w > 0 && rect.h > 0;
@@ -110,6 +110,7 @@ export function createUi(game, semantics, onVisualChange = () => {}) {
 
   function find(name, active = false) {
     for (const record of [...layers.values()].reverse()) {
+      if (record.parked) continue;
       const entry = record.entries.get(name);
       if (entry && (!active || eligible(record, entry))) return { record, entry };
     }
@@ -125,6 +126,8 @@ export function createUi(game, semantics, onVisualChange = () => {}) {
       return;
     }
     outline.visible = true;
+    outline.x = game.screen.x;
+    outline.y = game.screen.y;
     const { x, y, w, h } = bounds(record, entry);
     outline.graphics.clear()
       .lineStyle(2.25, 0x9d7438)
@@ -285,7 +288,7 @@ export function createUi(game, semantics, onVisualChange = () => {}) {
     const records = [...layers.values()];
     modal = records.findLast(record => record.modal)?.key ?? null;
     for (const record of records) {
-      if (modal !== null && modal !== record.key) record.view.deactivate();
+      if (record.parked || (modal !== null && modal !== record.key)) record.view.deactivate();
       else record.view.activate();
     }
     const record = layers.get(selected?.key), entry = record?.entries.get(selected?.name);
@@ -334,6 +337,17 @@ export function createUi(game, semantics, onVisualChange = () => {}) {
     return record.view;
   }
 
+  // Retain the native hit grid while its whole layer is covered. No
+  // pointer, keyboard or accessibility action may reach it while hidden.
+  function setShown(key, visible) {
+    const record = layers.get(key);
+    if (!record || Boolean(record.parked) === !visible) return;
+    record.parked = !visible;
+    if (visible) record.view.show();
+    else record.view.hide();
+    sync();
+  }
+
   function hide(key) {
     const record = layers.get(key);
     if (!record) return;
@@ -375,7 +389,7 @@ export function createUi(game, semantics, onVisualChange = () => {}) {
   canvas.addEventListener('keydown', keydown, true);
   canvas.addEventListener('pointerdown', pointerdown);
   return {
-    show, hide, focus, activate, arrange, refreshFocus: paintFocus,
+    show, hide, setShown, focus, activate, arrange, refreshFocus: paintFocus,
     get(name) {
       const found = find(name);
       return found?.record.view.get(name);

@@ -7,6 +7,7 @@ import {
   BUILDINGS, BUILDING_STAT, DEFENCE, FINAL_RANK, GOODS, HOUR, MILESTONES, NODES, OFFICES, PEOPLE, PETITIONS, PROMOTION,
   RAIDS, RANKS, RARITY, RECRUIT, RESOURCES, SEASONS, START, SURVEY_COST, SURVEY_ORDER, SURVEY_TIME, TALENTS, ZONES, ZONE_BONUS
 } from './data.mjs';
+import { carryAlbums, onCountyAction } from './governance.mjs';
 
 export const DISTRICT_COLS = 3;
 export const DISTRICT_ROWS = 2;
@@ -501,6 +502,9 @@ function finishWork(state, work) {
   }
   const completed = { type: work.type, key: work.key, level: work.level };
   if (work.type === 'plot') completed.kind = state.plots[work.key].kind;
+  if (work.type === 'plot' || work.type === 'node') {
+    onCountyAction(state, 'build', completed.kind ?? state.nodes[work.key].kind, work.key);
+  }
   state.log.unshift({ at: work.ends, type: 'done', work: completed });
   state.log.length = Math.min(state.log.length, 40);
 }
@@ -621,6 +625,10 @@ export function upgrade(state, target) {
   const work = { type: target.type, key: workKey(state, target), level: q.level, starts: null, ends: null, duration: q.time };
   state.works.push(work);
   startQueued(state);
+  if (work.type === 'plot' || work.type === 'node') {
+    const site = work.type === 'plot' ? state.plots[work.key] : state.nodes[work.key];
+    onCountyAction(state, 'start', site.kind, work.key);
+  }
   return { work };
 }
 
@@ -628,7 +636,9 @@ export function upgrade(state, target) {
 export function zone(state, ward, zoneKey) {
   if (!wardIsOpen(state, ward)) return { why: 'closed' };
   if (zoneKey !== null && !ZONES.includes(zoneKey)) return { why: 'none' };
+  const changed = state.districts[ward].zone !== zoneKey;
   state.districts[ward].zone = zoneKey;
+  if (changed) onCountyAction(state, 'zone', zoneKey);
   return {};
 }
 
@@ -701,7 +711,10 @@ export function collectTax(state) {
   const amount = Math.floor(state.pendingTax);
   state.res.coin += amount;
   state.pendingTax -= amount;
-  if (amount > 0) state.stats.taxTaps++;
+  if (amount > 0) {
+    state.stats.taxTaps++;
+    onCountyAction(state, 'tax', null);
+  }
   return amount;
 }
 
@@ -748,8 +761,10 @@ export function recruit(state) {
 export function post(state, id, place) {
   const talent = state.talents.find((t) => t.id === id);
   if (!talent) return { why: 'none' };
+  const changed = place && (talent.post?.type !== place.type || talent.post.key !== place.key);
   if (place) for (const other of state.talents) if (other.post && other.post.type === place.type && other.post.key === place.key) other.post = null;
   talent.post = place;
+  if (changed && place.type === 'office') onCountyAction(state, 'post', place.key);
   return {};
 }
 
@@ -830,7 +845,9 @@ function recruitFree(state) {
 /** Begin a new term after the county reached 州: talents and the rank of office carry over. */
 export function promote(state, now) {
   if (!state.termDone) return null;
-  return createCounty({ seed: state.seed + 1, now, term: state.term + 1, talents: state.talents.map((t) => ({ ...t })) });
+  const next = createCounty({ seed: state.seed + 1, now, term: state.term + 1, talents: state.talents.map((t) => ({ ...t })) });
+  carryAlbums(state, next);
+  return next;
 }
 
 // ——— Goals for the first steps ———

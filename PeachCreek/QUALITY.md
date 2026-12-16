@@ -5,6 +5,83 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs PeachCreek`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
+## 测量环境 · Where it was measured
+
+- 日期 · Date: 2026-12-16
+- 浏览器 · Browser: 无头 Chromium 156.0.8078.4，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
+- 机器 · Machine: Windows x64, Node v24.24.0
+- 首屏一项的限速 · Start-up throttling: 下行 10 Mbps、上行 5 Mbps、往返 40 ms，CPU 降速 ×4 · down 10 Mbps, up 5 Mbps, 40 ms round trip, CPU slowed ×4
+- 帧时间是软件渲染下的数字，只说明无头环境里的情况，不代表真机 · Frame times are from software rendering and say nothing of real devices.
+
+## 结果 · Results
+
+| 编号 · Item | 标准 · Standard | 方式 · How | 结果 · Result | 测量 · Measured |
+|---|---|---|---|---|
+| T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
+| T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 3 controls, all at least 44×44 |
+| T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 4.2 ms over 962 frames |
+| F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
+| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.5 s to the first playable screen, 3.1 MB |
+| O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
+| I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
+| I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
+| I3 | 长英文不溢出 · Long English does not overflow | 自动 · automatic | 达标 · pass | no page text cut off at 390 px in English |
+| A1 | 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows | 自动 · automatic | 达标 · pass | Tab → "设置" (owned active descendant) |
+| A1m | 只用键盘走完主流程 · The whole game by keyboard alone | 人工 · by hand | 未运行 · not run |  |
+| A2 | 读屏读出主要按钮 · A screen reader names the main buttons | 自动 · automatic | 达标 · pass | 3 named controls, e.g. button "赴任", button "设置", button "切换到英文" |
+| A3 | 尊重 prefers-reduced-motion · prefers-reduced-motion is honoured | 自动 · automatic | 达标 · pass | the code reads prefers-reduced-motion or offers a setting |
+| S1 | 存档损坏不崩溃 · A broken save does not crash | 自动 · automatic | 达标 · pass | unreadable text; started without an uncaught error (keys: peach-creek) |
+| S2 | 存档版本不匹配不崩溃 · A save of another version does not crash | 自动 · automatic | 达标 · pass | a save from a newer version; started without an uncaught error (keys: peach-creek) |
+| S3 | 存储不可用不崩溃 · Refused storage does not crash | 自动 · automatic | 达标 · pass | storage refused: started without an uncaught error |
+| S4 | 存档出问题时提示并可重开 · A save problem is told and a fresh start offered | 人工 · by hand | 未运行 · not run |  |
+| E1 | 无控制台错误 · No console errors | 自动 · automatic | 达标 · pass | 0 errors |
+| E2 | 资源失败有错误界面和重试 · A failed file shows an error and a retry | 自动 · automatic | 达标 · pass | 9 files refused; no uncaught error; offers to try again |
+| E3 | 切到后台再回来不出错 · Hidden and shown again without errors | 自动 · automatic | 达标 · pass | no errors; the game or the engine loop watches visibility |
+| E4 | 切回后声音和计时正常 · Sound and timers right after coming back | 真机 · device | 未运行 · not run |  |
+
+自动项不达标 · Automatic items failing: 无 · none。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
+
+## 人工与真机结果 · Desktop and device checks
+
+### 2026-12-16 · 街坊、南堤和四季 / Neighbours, quay and seasons
+
+- 本地白鹭 7.2.6。86 项 Node 测试、72 项浏览器断言、72 组局部重绘对照、19 组后台绘图对照通过。复跑用 `node --test test/*.test.mjs`、`node test/accept.mjs`、`node test/county-map-render.mjs`、`node test/county-map-worker.mjs`。这一轮未更换截图基线。默认的无头浏览器路径不存在，使用已安装的 Chromium 156 指定 `CHROMIUM_PATH` 复跑。
+- Local Egret 7.2.6. The commands above passed 86 unit tests, 72 browser assertions, 72 partial redraw comparisons and 19 worker comparisons. No screenshot baseline was replaced in this pass. The default browser executable was absent, so the runs used the installed Chromium 156 via `CHROMIUM_PATH`.
+- 第一阶段检查了两张图集、四位来信人和职业行人。第二阶段核对六个时段的去处、雨伞、回信和同行亲友。第三阶段验证预览与生产日历隔离、减弱动态、天气和人物同步。第四阶段用独立测试档覆盖下县到州七级南堤。第五阶段用正常开局走沈禾娘两封信、开田、划坊、赴约、节气回应、选择信物、存档重读。其他三家及升迁继承由规则测试覆盖。
+- Reviews covered both architecture sheets, named and working residents, six periods of the day, weather, family visits, reduced motion and preview isolation. A separate fixture covered all seven riverfront ranks. Normal play covered Shen’s two letters, paddy, zoning, invitation, seasonal choice, gift display and reload. Rule tests cover the other households and succession.
+- Windows PC 有窗口 Chromium，RTX 5090 Laptop，1280×720；Galaxy Z Fold7 SM-F966U1，Android 17，Chrome 外屏 411×960 与 960×411，DPR 2.625。独立本地测试页，PC 由脚本发送鼠标点击，手机通过调试协议在真机上注入触摸，核对状态及截图。手机正常等待稻田完工。另测横屏从赏景直达南堤，回到县城中心后点县衙进入，横竖屏下信物册和读档信息一致。
+- Windowed desktop Chromium on Windows with an RTX 5090 Laptop at 1280×720. Physical Galaxy Z Fold7 SM-F966U1, Android 17, Chrome cover display at 411×960 and 960×411, DPR 2.625. Isolated local sessions used scripted mouse input and device touches sent through Chrome debugging. The phone waited for real construction. Checks included both routes to the quay, album rotation and restored progress.
+
+同一设备分别跑改造前的本地副本和本次版本。种子 1、10 时、新档、同镜头，先赏景和切灯，再回城。单独调整测试档的开局时间，每次减 1800 秒后调用一次正常更新，依次过四季。每步前静置 320 毫秒，PC 两轮、手机一轮。表内是每个场景内的最大值，单位为毫秒。夜景指从白天切到灯火。
+
+Both builds used seed 1, 10:00, a fresh town and the same camera. Enter Scenic, switch to lamplight, switch back and return to town. For seasonal measurements only, move the test start time back 1,800 seconds before each of four ordinary ticks. Wait 320 ms before each operation. Two desktop passes and one phone pass per build. Values are maxima in milliseconds.
+
+| 设备与操作 · Device and action | 主线程调用 旧 → 新 · Main call | 最长帧间隔 旧 → 新 · Largest rAF gap | 新版地图绘制就绪 · New map ready |
+|---|---:|---:|---:|
+| PC 换季 · seasons | 54.8 → 2.5 | 60.8 → 14.1 | 123.1 |
+| PC 赏灯 · night | 3.6 → 0.7 | 17.5 → 5.7 | 39.1 |
+| PC 回城 · return | 12.2 → 7.3 | 27.9 → 23.7 | 53.4 |
+| Fold7 换季 · seasons | 90.9 → 5.0 | 98.5 → 22.5 | 119.5 |
+| Fold7 赏灯 · night | 15.3 → 4.0 | 41.4 → 21.8 | 59.3 |
+| Fold7 回城 · return | 39.3 → 18.0 | 61.1 → 41.8 | 72.3 |
+
+- 就绪时间从发起操作计到后台绘制结果写回画布，含排队、计算与传递；不含屏幕实显测量。旧版为同步发出画布命令，无法单独比较实显延迟。新版以额外一幅仅赏景时保留的底图换取较快的光影切换，当前画面可继续平移。切换仍有等待，尤其是回城。本组样本不足以代表长时帧率。
+- Ready time includes queuing, painting, transfer and the canvas update. Display scan-out was not measured. The synchronous baseline issued draw commands directly. A single unlit scene retained during sightseeing reduces the cost of light changes. The last frame stays interactive. Returning still has a visible frame gap and these short samples do not establish sustained performance.
+- 复核时修正了信物边缘、硬件加速下建筑小图采样差异、夜景信物过暗和南堤屋檐遮挡。信物对照剩 1 个像素通道最大差 5，测试阈值未放宽。真机转屏后县衙可能停在顶栏下，新增赏景直达南堤并复测县城归中。手机首轮调试连接失效后重连，另一次返回桌面状态回报滞后，核对前后前台一致并独立复跑通过。未测内屏、中端机、iOS、微信、手指实按或完整真实时间升州。
+- Fixes addressed token edges, hardware sprite sampling, dim gifts and occluded quay roofs. The remaining token comparison differed at one pixel by at most five channel values under the original threshold. Rotation could leave the hall behind the bar, so the scenic shortcut and camera reset were checked. A failed debugger connection was retried and a delayed launcher receipt was checked against the foreground state before a clean repeat. No inner display, midrange device, iOS, WeChat, manual finger input or full real-time promotion run.
+
+### 2026-12-16 · 桃溪来信与赏景 / County letters and scenic mode
+
+- 本地版本使用白鹭 7.2.6（`ae9cdef4`）。70 项 Node 测试、64 项浏览器验收、64 组县城绘图对照与 16 项自动品质检查通过。标题与设置的旧基线分别有 92.97%、80.30% 的像素不同。复核新封面、标题、按钮和设置底图后重建这两张并独立复跑，两图差异均为 0%。竖屏初测时物理像素不足，改为按横竖两套设计尺寸计算，转屏等待引擎完成布局后再次核对。
+- The local build uses Egret 7.2.6 (`ae9cdef4`). All 70 Node tests, 64 browser assertions, 64 map rendering comparisons and 16 automated quality checks passed. The cover, typography, controls and settings backdrop changed 92.97% and 80.30% of the title and settings baselines. Both were reviewed before replacement and matched exactly on a separate run. The first portrait run exposed an undersized backing surface. Density now includes the portrait design, and rotation assertions wait for the engine layout.
+- Windows PC，Chrome 159，RTX 5090 Laptop GPU。鼠标完成沈禾娘两封来信、实际开田、划农坊、收取青稻穗与分水竹签，重载后第二件信物仍在。另以受控离线时间检查人才图、招募及落成。首轮脚本额外点了一次已自动收起的坊区面板，修正步骤后通过。
+- Windows PC with Chrome 159 and an RTX 5090 Laptop GPU. Mouse input completed both of Shen Heniang’s letters, planting, zoning and both keepsakes. Reload restored both. Recruitment and portraits also ran with simulated time away. The initial route assumed an extra close after zoning. The panel already closes automatically.
+- 三星 Fold7（SM-F966U1，Android 17），Chrome 外屏全屏 411×960 / 960×411 CSS 像素，DPR 2.625。独立标签以协议注入触控，存储隔离到该标签。设置、第二槽、第一封信、31 号地实际落成（从点击到观察到完成 21.25 秒）、收信、重载、切换夜景、信物册及转屏往返正常。首次横屏锁定的异步返回超时，改用浏览器方向和游戏视口共同确认旋转，后续两轮通过。已恢复临时端口与保持唤醒设置。
+- Samsung Fold7 (SM-F966U1, Android 17), Chrome, cover display at 411×960 and 960×411 CSS pixels, DPR 2.625. Protocol-injected touch in a new tab with isolated session storage tested settings, slot two, the first letter, live construction on plot 31 (21.25 seconds from tap to observed completion), reward, reload, night preview, album and rotation. The first landscape lock promise timed out. Both reruns checked the actual browser and game viewport instead. Temporary forwarding and wake settings were restored.
+- 地图对照使用默认无头 Chromium，在 2960×1620 和 3420×1872 两种画布比对局部更新与整图重画，含像素读回。局部升级样本 2.6–3.9 毫秒，夜景首绘和整图换季仍有 115–145 毫秒。该数据与上表标题页的帧时间、手机帧率属不同测量。未实测内屏、手指长时间游玩、全部分支的真机表现、扬声器听感、读屏软件、Safari、Firefox 或微信。本轮仅为本地预览。
+- Default headless Chromium compared partial and full redraws at 2960×1620 and 3420×1872, including pixel readback. Single upgrades took 2.6–3.9 ms in the sample. First night draws and full season changes still took 115–145 ms. These are distinct from the automated title frame times above and from phone FPS. No inner display, long manual touch run, exhaustive device routes, speaker listening, screen reader, Safari, Firefox, WeChat or public deployment check.
+
 ## 94bd70fb 文字清晰度与原生 UI 适配 · Text clarity and native UI integration
 
 2026-11-27，合并后的白鹭 main `94bd70fb26b1f81794c9c6fbbb258c655fcd19df`。未修改县城规则、数值、存档格式或布局。 · This integration uses merged Egret main at the recorded commit; county rules, values, saves and layout are unchanged.
@@ -17,43 +94,6 @@ this file; items by hand or on a device are marked not run until someone runs th
 - 最终三组设备截图读数：PC 最大 1 个文字图集页，Fold7 两种方向最大 2 页；采样点的文字栅格拒绝、待处理均为 0。 · Settled label observations show one atlas page on PC, two on Fold7, and zero refusal or pending counts at the sampled captures.
 - 实测范围：标题、设置、三个存档槽入口、县城、五个标签、英文滚动清单、点地块建造及存读档；实际截图检查中英文文字。没有宣称 GPU 执行耗时、全三天经营、扬声器实听或其他手机/浏览器。旧竖屏 44 CSS px 触控目标限制仍存在，推荐横握。 · Scope: title, settings, slots, town, all five tabs, long English scroll list, plot build and reload; inspect bilingual screenshots. No claim about GPU execution time, full three-day term, speaker listening or other hardware; the existing small portrait touch targets remain.
 
-
-## 测量环境 · Where it was measured
-
-- 日期 · Date: 2026-11-26
-- 浏览器 · Browser: 无头 Chromium 158.0.4370.33，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
-- 机器 · Machine: Linux 容器 · a Linux container, win32 x64, Node v26.7.0
-- 首屏一项的限速 · Start-up throttling: 下行 10 Mbps、上行 5 Mbps、往返 40 ms，CPU 降速 ×4 · down 10 Mbps, up 5 Mbps, 40 ms round trip, CPU slowed ×4
-- 帧时间是软件渲染下的数字，只说明无头环境里的情况，不代表真机 · Frame times are from software rendering and say nothing of real devices.
-
-## 结果 · Results
-
-| 编号 · Item | 标准 · Standard | 方式 · How | 结果 · Result | 测量 · Measured |
-|---|---|---|---|---|
-| T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
-| T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 不达标 · fail | 3 of 3 under 44×44: Take office 91×19; Settings 44×13; Switch to Chines 44×13 |
-| T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 4.2 ms over 961 frames |
-| F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
-| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.5 s to the first playable screen, 3.2 MB |
-| O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
-| I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
-| I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
-| I3 | 长英文不溢出 · Long English does not overflow | 自动 · automatic | 达标 · pass | no page text cut off at 390 px in English |
-| A1 | 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows | 自动 · automatic | 达标 · pass | Tab → "桃溪县令" (focus drawn by the game) |
-| A1m | 只用键盘走完主流程 · The whole game by keyboard alone | 人工 · by hand | 未运行 · not run |  |
-| A2 | 读屏读出主要按钮 · A screen reader names the main buttons | 自动 · automatic | 达标 · pass | 3 named controls, e.g. button "赴任", button "设置", button "切换到英文" |
-| A3 | 尊重 prefers-reduced-motion · prefers-reduced-motion is honoured | 自动 · automatic | 达标 · pass | the code reads prefers-reduced-motion or offers a setting |
-| S1 | 存档损坏不崩溃 · A broken save does not crash | 自动 · automatic | 达标 · pass | unreadable text; started without an uncaught error (keys: peach-creek) |
-| S2 | 存档版本不匹配不崩溃 · A save of another version does not crash | 自动 · automatic | 达标 · pass | a save from a newer version; started without an uncaught error (keys: peach-creek) |
-| S3 | 存储不可用不崩溃 · Refused storage does not crash | 自动 · automatic | 达标 · pass | storage refused: started without an uncaught error |
-| S4 | 存档出问题时提示并可重开 · A save problem is told and a fresh start offered | 人工 · by hand | 未运行 · not run |  |
-| E1 | 无控制台错误 · No console errors | 自动 · automatic | 达标 · pass | 0 errors |
-| E2 | 资源失败有错误界面和重试 · A failed file shows an error and a retry | 自动 · automatic | 达标 · pass | 3 files refused; no uncaught error; offers to try again |
-| E3 | 切到后台再回来不出错 · Hidden and shown again without errors | 自动 · automatic | 达标 · pass | no errors; the game or the engine loop watches visibility |
-| E4 | 切回后声音和计时正常 · Sound and timers right after coming back | 真机 · device | 未运行 · not run |  |
-
-自动项不达标 · Automatic items failing: T2。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
 
 ## 历史验收记录 · Historical integration records
 

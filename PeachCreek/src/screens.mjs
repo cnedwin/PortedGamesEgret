@@ -4,8 +4,6 @@ import { alignLabelPixels } from './display-density.mjs';
 import { amount, getLanguage, t } from './i18n.mjs';
 
 const SCALE = 0.75;
-const WIDTH = 1280;
-const HEIGHT = 720;
 const PAPER = 0xfcf8ee;
 const INK = 0x293b38;
 const SOFT = 0x586e65;
@@ -16,7 +14,7 @@ const LINE = 0xdbceb5;
 const TITLE_SEAL = String.fromCodePoint(0x6843);
 const SANS = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
 const FONTS = {
-  serif: ['Noto Serif SC', 'Songti SC', 'STSong', 'Noto Serif TC', 'SimSun', 'Georgia', 'Noto Serif'],
+  serif: ['STKaiti', 'KaiTi', 'Noto Serif SC', 'Songti SC', 'STSong', 'Noto Serif TC', 'SimSun', 'Georgia', 'Noto Serif'],
   sans: ['Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans', 'Roboto', 'Arial']
 };
 const SAVE_FAILURES = ['corrupt', 'unreadable', 'invalid', 'too-new', 'too-old', 'migration-failed'];
@@ -37,10 +35,10 @@ function plainButton(node, { w, h }) {
 function primaryButton(node, { w, h }) {
   const inset = 4 * SCALE;
   node.graphics.clear()
-    .lineStyle(SCALE, 0xa8794d)
-    .beginLinearGradientFill(0, 0, 0, h, [stop(0, 0xab5c46), stop(1, 0x873f33)])
+    .lineStyle(SCALE, 0xffda8c)
+    .beginLinearGradientFill(0, 0, 0, h, [stop(0, 0xc74e2e), stop(1, 0x8d281e)])
     .drawRoundRect(0, 0, w, h, 16 * SCALE).endFill()
-    .lineStyle(SCALE, 0xe9bd86, 0.66)
+    .lineStyle(SCALE, 0xffd779, 0.66)
     .drawRoundRect(inset, inset, w - 2 * inset, h - 2 * inset, 11 * SCALE);
 }
 
@@ -66,13 +64,12 @@ async function loadIllustration(game, layer) {
   const lease = await game.browser.loadTexture(new URL('../assets/title-watercolor.webp', import.meta.url).href);
   const bitmap = game.scope.use(new Bitmap(lease));
   bitmap.sharedMaterial = TITLE_MATERIAL;
-  bitmap.scaleX = WIDTH * SCALE / bitmap.width;
-  bitmap.scaleY = HEIGHT * SCALE / bitmap.height;
+  // Cover cropping follows the expanded frame, including portrait.
   layer.addChild(bitmap);
 }
 
 /** Title, save slots, settings and offline harvest, using the engine's screen stack. */
-export function createScreens(game, ui, { slots, problems, preferences, uiDensity, isPlaying, isCompact, onEnter, onSetting, onReturnTitle, onAwayClose }) {
+export function createScreens(game, ui, { slots, problems, preferences, uiDensity, isPlaying, isCompact, onOpen, onEnter, onSetting, onReturnTitle, onAwayClose }) {
   const screens = createUiScreenStack({ onError: console.error });
   // Public WebKit can retain an artwork-only frame when the first retry precedes
   // async label admission. Wait for the real native label queue, then present once more.
@@ -99,12 +96,6 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
   const finish = game.sprite(undefined, art);
   game.ui.setChildIndex(art, 0);
   art.visible = false;
-  art.graphics.beginFill(0xe3ecdc).drawRect(0, 0, WIDTH * SCALE, HEIGHT * SCALE).endFill();
-  finish.graphics
-    .beginLinearGradientFill(0, 0, WIDTH * SCALE, 0, [stop(0, 0xfff6e3), stop(.23, 0xfffaec, .85), stop(.47, 0xfffaf0, .21), stop(.65, 0xfffaf0, 0)])
-    .drawRect(0, 0, WIDTH * SCALE, HEIGHT * SCALE).endFill()
-    .lineStyle(SCALE, 0x846e4c, .58)
-    .drawRect(22 * SCALE, 22 * SCALE, (WIDTH - 44) * SCALE, (HEIGHT - 44) * SCALE);
   let titleVisible = false;
   let current = null;
   let returnPending = false;
@@ -215,67 +206,128 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
 
   function menuButton(name, x, y, w, h, words, action, extra = {}) {
     return button(name, x, y, w, h, words, action, { ...extra, hideText: true,
-      decorate: nativeLabel(words, 16, 20, { family: 'sans', weight: 600, align: 'center', color: extra.textColor,
+      decorate: nativeLabel(words, isCompact() ? 18 : 16, isCompact() ? 23 : 20, { family: 'sans', weight: 600, align: 'center', color: extra.textColor,
         decorate: plainButton }) });
   }
 
-  function renderTitle() {
-    const zh = getLanguage() === 'zh';
-    const warnings = [SAVE_FAILURES.some((problem) => problems.has(problem)) ? t('saveBroken') : '', problems.has('write-failed') ? t('saveRefused') : ''].filter(Boolean);
-    const notice = wrap(warnings.join(' '), 16, 360);
-    const warningH = notice ? 22 * notice.split('\n').length + 15 : 0;
-    const y = (zh ? 148 : 119) - warningH / 2;
-    const titleH = zh ? 82 : 112;
-    const tagY = y + 92 + titleH;
-    const tagline = wrap(t('tagline'), 18, 370);
-    const tagH = (zh ? 2 : 3) * 28;
-    const startY = tagY + tagH + 24 + warningH;
-    const title = zh ? t('title') : t('title').replace(/ (Peach Creek)$/u, '\n$1');
-    const start = slots.some((slot) => slot.data.county) ? t('continue') : t('start');
-    const coverNeedsAttention = artworkStatus !== 'ready';
-    document.title = t('pageTitle');
-    const items = [
-      panel('titleSeal', 70, y, 58, 62, nativeLabel(TITLE_SEAL, 37, 44, { color: 0xfff1dc, align: 'center', decorate(node, { w, h }) {
-        node.graphics.clear().lineStyle(2 * SCALE, 0x873f37).beginFill(RED).drawRoundRect(0, 0, w, h, 8 * SCALE).endFill()
-          .lineStyle(2 * SCALE, 0xeed8b4).drawRect(4 * SCALE, 4 * SCALE, w - 8 * SCALE, h - 8 * SCALE);
-      } })),
-      text('titleName', 70, y + 77, 520, titleH, t('title'), zh ? 76 : 52, { hideText: true, role: 'heading', level: 1,
-        decorate: nativeLabel(title, zh ? 76 : 52, zh ? 82 : 56, { weight: 800 }) }),
-      bodyText('tagline', 70, tagY, 370, tagH, tagline, 18, { color: SOFT, lineHeight: 28 }),
-      button('startButton', 70, startY, 300, 62, start, openSlots, {
-        size: 22, textColor: 0xfff8ef, color: RED, hideText: true,
-        decorate: nativeLabel(start, 22, 28, { color: 0xfff8ef, align: 'center', decorate: primaryButton })
-      }),
-      menuButton('titleSettings', 70, startY + 70, 146, 44, t('settings'), () => openSettings('titleSettings')),
-      menuButton('languageButton', 224, startY + 70, 146, 44, languageValue(), () => { onSetting('language'); refresh(); }, { label: t('switchLanguage') }),
-      bodyText('demoLine', 70, startY + (coverNeedsAttention ? 194 : 142), 500, 18, t('demo'), 12, { color: SOFT })
-    ];
-    if (coverNeedsAttention) items.push(menuButton('retryTitleArtwork', 70, startY + 122, 300, 44,
-      t(artworkStatus === 'failed' ? 'retryTitleArtwork' : 'loadingTitleArtwork'), () => { void retryIllustration(); },
-      { disabled: artworkStatus === 'loading' }));
-    if (notice) items.push(bodyText('saveNotice', 70, tagY + tagH + 10, 360, warningH - 15, notice, 16, { color: RED }));
-    ui.show('title', { label: t('title'), items });
+  function placeCover() {
+    const { x, y, width, height } = game.screen;
+    const upright = height > width;
+    art.x = x; art.y = y;
+    const image = artwork.numChildren ? artwork.getChildAt(0) : null;
+    const dark = 0x071f25;
+    art.graphics.clear().beginFill(dark).drawRect(0, 0, width, height).endFill();
+    if (image) {
+      image.scaleX = image.scaleY = 1;
+      const originalW = image.width, originalH = image.height;
+      const scale = Math.max(width / originalW, height * (upright ? .75 : 1) / originalH);
+      image.scaleX = image.scaleY = scale;
+      image.x = (width - originalW * scale) * (upright ? .98 : .5);
+      image.y = upright ? 0 : (height - originalH * scale) * .5;
+    }
+    const gradient = upright
+      ? [stop(0, dark, 0), stop(.37, dark, 0), stop(.61, dark, .72), stop(.745, dark), stop(1, 0x102d30)]
+      : [stop(0, dark, .62), stop(.28, dark, .32), stop(.58, dark, 0), stop(1, dark, 0)];
+    const g = finish.graphics.clear().beginLinearGradientFill(0, 0, upright ? 0 : width, upright ? height : 0, gradient);
+    g.drawRect(0, 0, width, height).endFill().lineStyle(.9, 0xeac17b, .61).drawRect(12,12,width-24,height-24);
+    for (const dx of [-1,1]) for (const dy of [-1,1]) {
+      const x0 = dx < 0 ? width-16 : 16, y0 = dy < 0 ? height-16 : 16;
+      g.lineStyle(1,0xf5ce8a,.88).moveTo(x0,y0+30*dy).lineTo(x0,y0).lineTo(x0+30*dx,y0)
+        .moveTo(x0,y0+8*dy).lineTo(x0+8*dx,y0+8*dy).lineTo(x0+8*dx,y0);
+    }
   }
 
+  function renderTitle() {
+    placeCover();
+    const w = game.screen.width / SCALE, h = game.screen.height / SCALE;
+    const tall = h > w, zh = getLanguage() === 'zh', compact = isCompact() || tall;
+    const warnings = [SAVE_FAILURES.some((problem) => problems.has(problem)) ? t('saveBroken') : '', problems.has('write-failed') ? t('saveRefused') : ''].filter(Boolean);
+    const area = tall ? Math.min(500, w - 80) : Math.min(500, w * .39);
+    const left = tall ? (w - area) / 2 : w * .068;
+    const notice = wrap(warnings.join(' '), 17, area);
+    const warningH = notice ? 24 * notice.split('\n').length + 10 : 0;
+    const needsArt = artworkStatus !== 'ready';
+    const target = Math.max(44, Math.ceil(44 * w / game.canvas.getBoundingClientRect().width));
+    const bh = Math.max(compact ? 78 : 62, target);
+    const small = Math.max(compact ? 72 : 48, target);
+    const bottom = Math.max(55, (game.screen.y + game.screen.height - game.safe.y - game.safe.height) / SCALE + 24);
+    const y = (tall ? h - bottom - bh - small - 60 : h * .59) - (needsArt ? small+9 : 0) - warningH;
+    const middle = tall ? 'center' : 'left';
+    const titleH = zh ? 118 : 141;
+    const top = y - (tall ? 121 : 132) - titleH;
+    const title = zh ? t('title') : t('title').replace(/ (Peach Creek)$/u, '\n$1');
+    const start = slots.some((slot) => slot.data.county) ? t('continue') : t('start');
+    const gold = 0xffdf99, white = 0xfff3d5;
+    const motif = (node, { w, h }) => {
+      const g = node.graphics.clear().lineStyle(1,0xefd498,.75);
+      for (const d of [-1,1]) {
+        const mid = w / 2;
+        g.moveTo(mid + 81*d, h/2).lineTo(mid + 126*d,h/2);
+        g.lineStyle(0).beginFill(0xe5bb6a).moveTo(mid+129*d,h/2-3).lineTo(mid+132*d,h/2).lineTo(mid+129*d,h/2+3).lineTo(mid+126*d,h/2).endFill();
+        g.lineStyle(1,0xefd498,.75);
+      }
+    };
+    const rowW = Math.min(area, tall ? 450 : 376), x = left + (tall ? (area-rowW)/2 : 0);
+    const normal = (name, u, v, width, words, action, extra) => button(name,u,v,width,small,words,action,{
+      hideText:true, color:0x123638, ...extra,
+      decorate:nativeLabel(words,compact?23:18,32,{family:'sans',color:white,align:'center',
+        decorate(node,{w,h}){
+          node.graphics.clear().lineStyle(1,0xc39b5e).beginFill(0x0e3537).drawRoundRect(0,0,w,h,8).endFill();
+        }})
+    });
+    document.title = t('pageTitle');
+    const items = [
+      text('era',left,top-45,area,36,t('era'),20,{hideText:true,
+        decorate:nativeLabel(t('era'),zh?21:17,31,{color:gold,align:middle,decorate:tall?motif:undefined})}),
+      text('titleName',left,top,area,titleH,t('title'),65,{hideText:true,role:'heading',level:1,
+        decorate:nativeLabel(title,zh?Math.min(108,area/4.36):62,zh?115:68,{color:white,align:middle,weight:800})}),
+      ...(!tall && zh ? [panel('titleSeal',left+446,top+16,43,46,nativeLabel(TITLE_SEAL,27,35,{color:white,align:'center',decorate(node,{w,h}){
+        node.graphics.clear().lineStyle(1,0xe9b675).beginFill(0xad3527).drawRect(0,0,w,h).endFill()
+          .lineStyle(1,0xf8bd90,.8).drawRect(3,3,w-6,h-6);
+      }}))]:[]),
+      text('tagline',left,top+titleH+8,area,78,t('tagline'),21,{hideText:true,
+        decorate:nativeLabel(t('tagline'),zh?24:20,34,{color:0xffdfb3,align:middle,weight:500})}),
+      button('startButton',x,y+warningH,rowW,bh,start,openSlots,{hideText:true,color:RED,
+        decorate:nativeLabel(start,compact?31:26,38,{color:white,align:'center',decorate:primaryButton})}),
+      normal('titleSettings',x,y+warningH+bh+12,(rowW-12)/2,t('settings'),()=>openSettings('titleSettings')),
+      normal('languageButton',x+(rowW+12)/2,y+warningH+bh+12,(rowW-12)/2,languageValue(),()=>{onSetting('language');refresh()},{label:t('switchLanguage')}),
+      text('demoLine',left,h-bottom-10,area,26,t('demo'),13,{hideText:true,
+        decorate:nativeLabel(t('demo'),tall?16:14,23,{color:0xc4d4c5,weight:400,family:'sans',align:middle})})
+    ];
+    if(needsArt)items.push(normal('retryTitleArtwork',x,y+warningH+bh+small+24,rowW,t(artworkStatus==='failed'?'retryTitleArtwork':'loadingTitleArtwork'),
+        ()=>void retryIllustration(),{disabled:artworkStatus==='loading'}));
+    if(notice)items.push(bodyText('saveNotice',left,y-10,area,warningH,notice,17,{color:white,lineHeight:24}));
+    ui.show('title', { label:t('title'),items });
+  }
   function languageValue() { return getLanguage() === 'zh' ? t('english') : t('chinese'); }
 
   function modalCard(key, title, height, rows, heading = title) {
-    const x = 420, y = (HEIGHT - height) / 2;
+    const width = game.screen.width / SCALE, surface = game.screen.height / SCALE;
+    const scale = Math.min((width - 36) / 440, (surface - 24) / height,
+      width < surface ? 1.28 : isCompact() ? 1.5 : 1.05);
+    const x = (width - scale * 440) / 2, y = (surface - height * scale) / 2;
+    const place = item => ({
+      ...item, x: x + item.x * scale, y: y + item.y * scale, w: item.w * scale, h: item.h * scale,
+      decorate(node) {
+        node.scaleX = node.scaleY = scale;
+        item.decorate(node, { w:item.w * SCALE, h:item.h * SCALE });
+      }
+    });
     const extraHeading = 40 * (heading.split('\n').length - 1);
     ui.show(key, { modal: true, label: title, skin: { dim: 0 }, items: [
-      panel(`${key}Shade`, 0, 0, WIDTH, HEIGHT, (node, { w, h }) => {
-        node.graphics.clear().beginFill(0x203229, .396).drawRect(0, 0, w, h).endFill();
+      panel(`${key}Shade`, 0, 0, width, surface, (node, { w, h }) => {
+        node.graphics.clear().beginFill(0x051c1e, .63).drawRect(0, 0, w, h).endFill();
       }),
-      panel(`${key}Paper`, x, y, 440, height, modalPaper),
-      text(`${key}Title`, x + 25, y + 24, 390, 39 + extraHeading, title, 27, { hideText: true, role: 'heading',
+      ...[panel(`${key}Paper`, 0, 0, 440, height, modalPaper),
+      text(`${key}Title`, 25, 24, 390, 39 + extraHeading, title, 27, { hideText: true, role: 'heading',
         decorate: nativeLabel(heading, 27, 39) }),
-      ...rows(x + 25, y + 79 + extraHeading)
+      ...rows(25, 79 + extraHeading)].map(place)
     ] });
   }
 
   function renderSlots(context) {
     const compact = isCompact();
-    const rowH = compact ? 82 : 68, closeH = compact ? 62 : 44;
+    const rowH = compact ? 82 : 68, closeH = compact ? 68 : 44;
     modalCard('slots', t('saveSlotsTitle'), compact ? 450 : 396, (x, y) => [
       ...slots.flatMap((slot, index) => {
         const county = slot.data.county;
@@ -293,7 +345,7 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
           bodyText(undefined, x + 17, top + (compact ? 43 : 37), 356, 24, detail, compact ? 18 : 15, { color: SOFT })
         ];
       }),
-      menuButton('closeSaveSlots', x, y + 3 * (rowH + 9) + 8, 61, closeH, t('close'), () => context.close())
+      menuButton('closeSaveSlots', x, y + 3 * (rowH + 9) + 8, compact ? 80 : 61, closeH, t('close'), () => context.close())
     ]);
   }
 
@@ -310,26 +362,26 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
 
   function renderSettings(context) {
     const compact = isCompact();
-    const h = compact ? 62 : 44;
+    const h = compact ? 68 : 44;
     const rows = ['sound', 'music', 'reducedMotion', 'language'];
-    modalCard('settings', t('settings'), compact ? 451 : 361, (x, y) => [
+    modalCard('settings', t('settings'), compact ? 472 : 361, (x, y) => [
       ...rows.flatMap((key, i) => {
         const label = key === 'language' ? t('switchLanguage') : t(key);
         const value = key === 'language' ? languageValue() : t(preferences.data[key] ? 'on' : 'off');
         const top = y + i * (h + 8);
         const name = `setting${key[0].toUpperCase()}${key.slice(1)}`;
-        return [bodyText(undefined, x, top, 285, h, label, 16),
-          menuButton(name, x + 298, top, 92, h, value, () => { onSetting(key); refresh(); }, { label: `${label} ${value}` })];
+        return [bodyText(undefined, x, top, 275, h, label, compact ? 18 : 16),
+          menuButton(name, x + (compact ? 278 : 298), top, compact ? 112 : 92, h, value, () => { onSetting(key); refresh(); }, { label: `${label} ${value}` })];
       }),
-      menuButton('closeSettings', x, y + 4 * (h + 8) + 5, 61, h, t('close'), () => context.close()),
-      ...(isPlaying() ? [menuButton('returnToTitle', x + 68, y + 4 * (h + 8) + 5, 216, h, t('returnToTitle'), () => {
+      menuButton('closeSettings', x, y + 4 * (h + 8) + 5, compact ? 80 : 61, h, t('close'), () => context.close()),
+      ...(isPlaying() ? [menuButton('returnToTitle', x + (compact ? 90 : 68), y + 4 * (h + 8) + 5, 216, h, t('returnToTitle'), () => {
         void returnToTitle().catch(console.error);
       }, { textColor: JADE, disabled: returnPending })] : [])
     ]);
   }
 
   function renderAway(context) {
-    const closeH = isCompact() ? 62 : 44;
+    const closeH = isCompact() ? 72 : 44;
     const title = t('welcomeBack');
     const zh = getLanguage() === 'zh';
     const heading = zh ? title : title.replace(/ (Creek)$/u, '\n$1');
@@ -347,7 +399,7 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
         top += line.height + 19;
         return item;
       });
-      return [...items, menuButton('awayOk', x, top, zh ? 46 : 54, closeH, t('ok'), () => context.close())];
+      return [...items, menuButton('awayOk', x, top, isCompact() ? 96 : zh ? 46 : 54, closeH, t('ok'), () => context.close())];
     }, heading);
   }
 
@@ -376,6 +428,7 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
 
   function openSlots() {
     if (screens.isOpen(slotsModal)) return;
+    onOpen?.();
     void screens.open(slotsModal).then((result) => {
       if (result) onEnter(result.index, result.keyboard);
       else ui.focus('startButton');

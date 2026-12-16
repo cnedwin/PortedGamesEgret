@@ -1,7 +1,11 @@
 // The map is painted at world size. The main view scrolls the painting, hit areas
 // and Egret effects together, so a camera move does not rasterize the city again.
-import { CORE_WARDS, NODE_SLOTS, PLOT_COLS, PLOTS_PER_DISTRICT, PLOT_ROWS, RIVERSIDE, WARD_POSITIONS, wardRecommendation } from './sim/world.mjs';
-import { paintBuilding, paintFacility, paintWallDetail } from './building-art.mjs';
+import { NODE_SLOTS, PLOT_COLS, PLOTS_PER_DISTRICT, PLOT_ROWS, RIVERSIDE, WARD_POSITIONS, wardRecommendation } from './sim/world.mjs';
+import {
+  landmarkKey, loadBuildings, paintAtmosphere, paintBuilding, paintFacility, paintGallery,
+  paintLandmarks, paintLevelBadge, paintWallDetail
+} from './building-art.mjs';
+import { clearPlot, plotMarker, restingPlot, villageGround, foothills, groveTree as meadowTree, hedgerow, paving, pleasureBoat, roadsideLantern, stoneCrossing, wilderness } from './county-landscape.mjs';
 
 export const STAGE = { width: 1280, height: 720 };
 export const MAP = { width: 2960, height: 1620 };
@@ -13,15 +17,34 @@ const CENTER = { x: (CITY.left + CITY.right) / 2, y: (CITY.top + CITY.bottom) / 
 const TERRAIN_URL = new URL('../assets/creek-landscape.webp', import.meta.url);
 let terrain;
 
-export async function loadTerrain() {
-  const image = new Image();
-  image.src = TERRAIN_URL.href;
+let terrainReady;
+export function loadTerrain() {
+  return terrainReady ??= decodeLandscape();
+}
+
+// Both rendering paths must use the same terrain and building sprites.
+// The main thread only needs these map assets when running without a worker.
+let assetsReady;
+export async function loadMapAssets() {
+  return assetsReady ??= Promise.all([loadTerrain(), loadBuildings()]);
+}
+
+async function decodeLandscape() {
   try {
-    await image.decode();
-    terrain = image;
+    if (typeof Image === 'function') {
+      const image = new Image();
+      image.src = TERRAIN_URL.href;
+      await image.decode();
+      terrain = image;
+    } else {
+      // Dedicated workers can decode an image without touching the document.
+      const response = await fetch(TERRAIN_URL);
+      if (response.ok) terrain = await createImageBitmap(await response.blob());
+    }
   } catch {
-    // Drawing by code is also the fallback for unsupported or unavailable art.
+    // The painted fallback also covers missing images and unsupported codecs.
   }
+  return Boolean(terrain);
 }
 
 /** Geometry shared by the map painting, transparent controls, and effects. */
@@ -90,19 +113,9 @@ const SEASON = [
   { grass: '#e7ecec', grass2: '#d9e2e3', hill: '#dfe6ea', tree: '#9fb7b4', bloom: '#ffffff', water: '#627d974d' }
 ];
 const C = {
-  ink: '#4c5a5c',
   zone: { home: '#efe0c4', market: '#f1d9b0', farm: '#cfe3b0', craft: '#d9cfc2', garden: '#d4e8cf' }
 };
 
-function round(g, x, y, w, h, r) {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}
 function blob(g, x, y, r, color, alpha = 1) {
   const opacity = g.globalAlpha;
   g.globalAlpha = opacity * alpha;
@@ -144,70 +157,11 @@ function wash(g, x, y, w, h, color, seed = 1) {
   }
 }
 
-function tree(g, x, y, r, color, bloom = null) {
-  g.fillStyle = 'rgba(84,97,70,.18)';
-  g.beginPath();
-  g.ellipse(x + r * .58, y + r * .96, r * 1.04, r * .34, -.24, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = '#82694f';
-  g.lineWidth = Math.max(1, r * .1);
-  g.beginPath();
-  g.moveTo(x, y + r * .95);
-  g.quadraticCurveTo(x - r * .14, y + r * .34, x + r * .05, y - r * .68);
-  g.moveTo(x, y + r * .53);
-  g.lineTo(x - r * .58, y - r * .26);
-  g.moveTo(x, y + r * .30);
-  g.lineTo(x + r * .45, y - r * .40);
-  g.stroke();
-  for (let i = 0; i < 14; i++) {
-    const angle = i * 2.4, distance = r * (i % 7) / 8;
-    const px = x + Math.cos(angle) * distance, py = y + Math.sin(angle) * distance * .68;
-    blob(g, px, py, r * (.31 + (i % 4) * .095), i % 4 === 0 ? '#617d68' : color, .57);
-  }
-  if (bloom) {
-    for (let i = 0; i < 15; i++) {
-      const a = i * 2.67, rr = r * (.35 + (i % 6) * .12);
-      blob(g, x + Math.cos(a) * rr, y + Math.sin(a) * rr * .72, Math.max(1.1, r * (i % 3 + 2) * .039), bloom, .78);
-    }
-  }
-}
-
 function oval(g, x, y, rx, ry, color, tilt = 0) {
   g.beginPath();
   g.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
   g.fillStyle = color;
   g.fill();
-}
-
-function meadowTree(g, x, y, r, season, accent = false) {
-  if (season === 3) {
-    oval(g, x + r * .32, y + r * .84, r * 1.12, r * .30, '#f6faf7d9', -.13);
-    if (accent) {
-      const foot = y + r * .79;
-      strokePath(g, [[x - r * .3, foot], [x, y + r * .18], [x - r * .09, y - r * .76]], '#777873', r * .13);
-      for (const [dx, dy] of [[-.55, -.26], [.45, -.45], [-.34, -.72], [.38, -.85]]) {
-        strokePath(g, [[x, y + r * Math.abs(dx) * .18], [x + r * dx * .57, y + r * dy * .68], [x + r * dx, y + r * dy]], '#8b8980', r * .066);
-        strokePath(g, [[x + r * dx * .61, y + r * dy * .70], [x + r * dx * .93, y + r * dy * .89]], '#e6eee9', r * .059);
-      }
-      return;
-    }
-    tree(g, x, y, r, '#859d93');
-    for (let i = 0; i < 5; i++) {
-      const dx = (i - 2) * r * .30;
-      oval(g, x + dx, y - r * (.34 + (i % 3) * .13), r * (.25 + i % 2 * .11), r * .16, '#f4f7eee3', .13);
-    }
-    return;
-  }
-  if (season === 2) {
-    const amber = accent || Math.floor(x) % 3 === 0;
-    tree(g, x, y, r, amber ? '#b76f4d' : '#c59349', amber ? '#d29a57' : '#e7b75e');
-    for (let i = 0; i < 8; i++) {
-      oval(g, x + r * (i * .28 - .82), y + r * (.73 + i % 3 * .13), r * .079, r * .036, i % 2 ? '#ba784db3' : '#daa44da6', i);
-    }
-    return;
-  }
-  const { tree: canopy, bloom } = SEASON[season];
-  tree(g, x, y, r, season === 0 && accent ? '#cc949d' : canopy, accent ? bloom : null);
 }
 
 function willow(g, x, y, r, season) {
@@ -243,16 +197,28 @@ function willow(g, x, y, r, season) {
   }
 }
 
-function drawNode(g, kind, level, found, r, season) {
+function drawNode(g, kind, level, found, r, season, scenic) {
   if (found) {
-    paintFacility(g, kind, level, r, season);
+    paintFacility(g, kind, level, r, season, { scenic: true });
     return;
   }
   const cx = r.x + r.w / 2, y = r.y + r.h - 28;
-  blob(g, cx - 14, y, 18, '#e9eef0', .55);
-  blob(g, cx + 10, y + 4, 20, '#e9eef0', .55);
-  g.fillStyle = C.ink;
-  g.font = '600 18px serif';
+  meadowTree(g, cx - 19, y - 10, 23, season, false);
+  meadowTree(g, cx + 19, y - 17, 18, season, true);
+  if (scenic) {
+    hedgerow(g, cx - 59, y - 17, 115, 48, season);
+    return;
+  }
+  polygon(g, [[cx - 16, y + 14], [cx - 9, y - 1], [cx + 5, y - 10], [cx + 20, y + 14]], '#728077');
+}
+
+function surveyMarker(g, r) {
+  const cx = r.x + r.w / 2, y = r.y + r.h - 28;
+  blob(g, cx + 1, y + 4, 16, '#413321', .3);
+  blob(g, cx, y, 16, '#f7db9c');
+  blob(g, cx, y, 14, '#365450');
+  g.fillStyle = '#ffedb8';
+  g.font = '600 21px serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText('?', cx, y);
@@ -272,9 +238,11 @@ function strokePath(g, points, color, width) {
 function road(g, points, width) {
   g.lineJoin = 'round';
   g.lineCap = 'round';
-  strokePath(g, points, 'rgba(136,113,70,.23)', width + 5);
-  strokePath(g, points, 'rgba(234,217,177,.84)', width);
-  strokePath(g, points, 'rgba(255,248,220,.27)', width * .52);
+  strokePath(g, points, '#8b77485c', width + 5);
+  strokePath(g, points, '#f4dba7', width + 1);
+  strokePath(g, points, '#d4b684', width - 2);
+  strokePath(g, points, '#efce9e', width - 4);
+  paving(g, points, width);
   g.lineCap = 'butt';
 }
 
@@ -353,17 +321,17 @@ let inletArt;
 
 function inletTexture(season, span, depth) {
   if (inletArt?.season === season && inletArt.source === terrain) return inletArt.canvas;
-  const canvas = document.createElement('canvas');
-  canvas.width = span + 224;
-  canvas.height = depth + 18;
-  const g = canvas.getContext('2d');
+  const canvas = typeof OffscreenCanvas === 'function'
+    ? new OffscreenCanvas(span + 224, depth + 18)
+    : Object.assign(document.createElement('canvas'), { width: span + 224, height: depth + 18 });
+  const g = canvas.getContext('2d', { willReadFrequently: true });
   const { width, height } = canvas;
   const shallows = ['#9dc4b5', '#89b6aa', '#b1b897', '#c4dadd'][season];
   const deep = ['#709c96', '#5f9da2', '#859c85', '#829da8'][season];
   g.fillStyle = gradient(g, 0, 0, 0, height, deep, shallows);
   g.fillRect(0, 0, width, height);
   if (terrain) {
-    const { naturalWidth: tw, naturalHeight: th } = terrain;
+    const { naturalWidth: tw = terrain.width, naturalHeight: th = terrain.height } = terrain;
     g.globalAlpha = .74;
     g.drawImage(terrain, tw * .20, th * .881, tw * .59, th * .071, 0, 0, width, height);
     g.globalAlpha = 1;
@@ -493,10 +461,14 @@ function groundDrifts(g, season) {
     [1672, 1047, 66], [1980, 1029, 62], [2254, 1051, 51], [2450, 1007, 62], [2733, 1030, 62], [2920, 990, 65],
     [318, 1255, 80], [650, 1260, 52], [990, 1230, 47], [1220, 1260, 52], [1802, 1233, 64], [2210, 1231, 52],
     [2490, 1251, 86], [2855, 1283, 65], [2704, 1534, 58], [367, 1530, 62]]) {
-    const paint = g.createRadialGradient(x, y, 2, x, y, r);
-    paint.addColorStop(0, color);
-    paint.addColorStop(1, 'transparent');
-    oval(g, x, y, r, r * .42, paint, -.07);
+    g.save();
+    g.translate(x, y);
+    g.scale(1, .42);
+    const spread = g.createRadialGradient(0, 0, 2, 0, 0, r);
+    spread.addColorStop(0, color);
+    spread.addColorStop(1, color.slice(0, 7) + '00');
+    oval(g, 0, 0, r, r, spread);
+    g.restore();
     if (season === 3) oval(g, x - r * .15, y + 3, r * .32, r * .08, '#f8faf5b4', -.07);
   }
 }
@@ -507,7 +479,7 @@ function landscape(g, season) {
   const { y: riverY, h: riverHeight } = LAYOUT.river;
   if (terrain) {
     const { width: coreWidth, height: coreHeight } = CORE_BOUNDS;
-    const { naturalWidth: tw, naturalHeight: th } = terrain;
+    const { naturalWidth: tw = terrain.width, naturalHeight: th = terrain.height } = terrain;
     const sliceWidth = tw * CORE_X / coreWidth;
     g.drawImage(terrain, CORE_X, 0, coreWidth, coreHeight);
     // Continue the river and mountain wash along the county's edges.
@@ -566,22 +538,14 @@ function landscape(g, season) {
   waterScenery(g, season);
 }
 
-function bridge(g) {
-  const x = CENTER.x, y = LAYOUT.river.y - 14;
-  const end = LAYOUT.river.y + LAYOUT.river.h + 18;
-  polygon(g, [[x - 29, y - 4], [x + 27, y - 4], [x + 33, end], [x - 35, end]],
-    gradient(g, x, y, x + 35, end, '#eedbb1', '#b9a582'), 'rgba(110,95,68,.44)');
-  for (let yy = y + 10; yy < end; yy += 13) {
-    strokePath(g, [[x - 29, yy], [x + 29, yy + 1]], 'rgba(123,97,67,.34)', 1);
-  }
-  strokePath(g, [[x - 28, y], [x - 32, end]], '#897052', 4);
-  strokePath(g, [[x + 28, y], [x + 32, end]], '#897052', 4);
-  for (let yy = y + 1; yy < end; yy += 26) {
-    for (const sign of [-1, 1]) {
-      g.fillStyle = '#a0855d';
-      g.fillRect(x + sign * 30 - 2, yy - 6, 5, 9);
-    }
-  }
+const BOATS = [[348, .25, .65, true], [888, .77, .94, false], [1173, .20, .83, true],
+  [1725, .78, 1.1, true], [2066, .28, .93, false], [2635, .74, .92, true]];
+const GALLERIES = [847, 930, 1013, 1158, 1773, 1856, 1939];
+
+function riverTraffic(g) {
+  const { y, h } = LAYOUT.river;
+  for (const [x, lane, size, sail] of BOATS) pleasureBoat(g, x, y + lane * h, size, x < CENTER.x, sail);
+  stoneCrossing(g, CENTER.x, y - 14, h + 32);
 }
 
 function wallPiece(g, x1, y1, x2, y2, level, season) {
@@ -589,20 +553,27 @@ function wallPiece(g, x1, y1, x2, y2, level, season) {
   const height = 16 + Math.min(level, 15) * .72;
   const horizontal = y1 === y2;
   const frost = season === 3;
-  const top = frost ? '#dde7e0' : level ? '#c9c8b6' : '#cbbfa2';
-  const face = level ? '#a9ab9d' : '#aa9c7d';
+  const top = frost ? '#dde7e0' : level ? '#a9b5a1' : '#bfb695';
+  const face = level ? '#667774' : '#807961';
+  const shadow = '#4c4a33a6';
+  strokePath(g, [[x1 + 4, y1 + height], [x2 + 5, y2 + height]], shadow, horizontal ? 7 : width);
   g.lineWidth = 1;
   if (horizontal) {
     polygon(g, [[x1, y1], [x2, y2], [x2, y2 + height], [x1, y1 + height]],
       gradient(g, x1, y1, x1, y1 + height, top, face), 'rgba(100,99,77,.46)');
     polygon(g, [[x1, y1 - width], [x2, y2 - width], [x2, y2], [x1, y1]],
       gradient(g, x1, y1 - width, x1, y1, frost ? '#f1f5ed' : '#ece3ca', top), 'rgba(111,106,81,.46)');
+    strokePath(g, [[x1, y1], [x2, y2]], '#5c6253', 3.5);
+    strokePath(g, [[x1, y1 - 2], [x2, y2 - 2]], '#e2d5ac', 1.7);
+    strokePath(g, [[x1, y1 + height * .48], [x2, y2 + height * .48]], '#7e745c', 1);
     for (let x = x1 + 4; x < x2 - 8; x += 26) {
       g.fillStyle = top;
       g.fillRect(x, y1 - width - 5, 12, 9);
       g.fillStyle = 'rgba(113,109,88,.5)';
       g.fillRect(x + 11, y1 - width - 5, 2, 9);
-      strokePath(g, [[x, y1 + height * .48], [x + 21, y1 + height * .48]], 'rgba(120,114,90,.28)', 1);
+      g.fillStyle = frost ? '#fffdf4' : '#e6dabc';
+      g.fillRect(x - 1, y1 - width - 5, 14, 2.5);
+      strokePath(g, [[x, y1], [x, y1 + height * .48], [x + 13, y1 + height * .48], [x + 13, y1 + height]], '#5d594c77', .95);
     }
   } else {
     polygon(g, [[x1 - width * .48, y1 - 11], [x1 + width * .52, y1 - 11], [x2 + width * .52, y2 - 11], [x2 - width * .48, y2 - 11]],
@@ -617,7 +588,7 @@ function wallPiece(g, x1, y1, x2, y2, level, season) {
   }
 }
 
-function drawSide(g, side, defence, season, words) {
+function drawSide(g, side, defence, season) {
   const gate = LAYOUT.gates[side];
   const x = gate.x + gate.w / 2;
   const y = gate.y + gate.h / 2;
@@ -651,6 +622,11 @@ function drawSide(g, side, defence, season, words) {
     g.fillRect(xx - 1.6, foot - 8, 3.3, 7.5);
     blob(g, xx, foot - 9.8, 1.7, '#eacfa3');
   }
+}
+
+function gateMarker(g, gate, side, words) {
+  const x = gate.x + gate.w / 2, foot = gate.y + gate.h - 7;
+  const roofWidth = side % 2 ? 75 : 98;
   if (words) {
     const textWidth = Math.max(44, Math.min(124, words.length * 7.5 + 13));
     const sign = side === 0
@@ -660,85 +636,100 @@ function drawSide(g, side, defence, season, words) {
   }
 }
 
-function drawCourtyard(g, state, season, words) {
+function drawCourtyard(g, state, season) {
   const { yamen, camp } = LAYOUT;
-  round(g, yamen.x + 2, yamen.y + 38, yamen.w - 4, yamen.h - 38, 7);
-  g.fillStyle = season === 3 ? '#edf0df' : 'rgba(243,229,197,.95)';
-  g.fill();
-  for (let x = yamen.x + 12; x < yamen.x + yamen.w - 10; x += 14) {
-    strokePath(g, [[x, yamen.y + yamen.h - 17], [x + 1, yamen.y + yamen.h - 4]], 'rgba(135,114,77,.24)', 1);
+  for (let i = 0; i < 31; i++) {
+    const x = 740 + i * 49;
+    if (Math.abs(x - CENTER.x) < 155 || (state.defence.camp && Math.abs(x - camp.x - 92) < 104)) continue;
+    meadowTree(g, x, 295 + i % 4 * 4, 15 + i * 7 % 16, season, i % 3 === 0);
+  }
+  for (const x of GALLERIES) paintGallery(g, x, 327, season);
+  if (!state.defence.camp) paintGallery(g, 2113, 326, season);
+  for (const [x, y, size] of [[778, 312, 23], [899, 315, 16], [1073, 301, 32], [1108, 308, 23], [1208, 308, 20],
+    [1280, 310, 23], [1325, 306, 28], [1639, 294, 26], [1677, 308, 27], [1822, 311, 17], [2197, 307, 28]]) {
+    meadowTree(g, x, y, size, season, size % 2 === 0);
   }
   paintFacility(g, 'yamen', state.rank, yamen, season);
   if (state.defence.camp) paintFacility(g, 'camp', state.defence.camp, camp, season);
-  for (const [dx, dy, size] of [[-190, 282, 26], [-148, 261, 18], [165, 263, 22], [225, 284, 26], [-684, 270, 30], [-620, 267, 20], [610, 276, 24]]) {
-    meadowTree(g, CENTER.x + dx, dy + 32, size, season, Math.abs(dx) < 250);
-  }
-  if (words) {
-    const w = Math.min(106, Math.max(51, words.length * 8 + 10));
-    badge(g, words, { x: yamen.x + yamen.w - w - 6, y: yamen.y + yamen.h - 22, w, h: 19 }, true);
-  }
 }
 
-function badge(g, text, rect, open) {
-  round(g, rect.x, rect.y, rect.w, rect.h, 5);
-  g.fillStyle = open ? 'rgba(253,244,216,.96)' : 'rgba(234,231,209,.84)';
-  g.fill();
-  g.lineWidth = 1;
-  g.strokeStyle = 'rgba(126,111,74,.42)';
-  g.stroke();
-  g.fillStyle = '#4d5e4c';
-  g.font = '600 14px "Noto Serif SC", "Songti SC", serif';
+function mapMarkers(g, state, frame) {
+  const { yamen } = LAYOUT;
+  const words = frame.yamen;
+  if (words) {
+    const w = Math.min(106, Math.max(54, words.length * 8 + 10));
+    badge(g, words, { x: yamen.x + yamen.w - w - 6, y: yamen.y + yamen.h - 20, w, h: 23 }, true);
+  }
+  LAYOUT.gates.forEach((gate, i) => gateMarker(g, gate, i, frame.sides[i]));
+  state.nodes.forEach((node, i) => {
+    if (!node.found) surveyMarker(g, LAYOUT.nodes[i]);
+    else if (node.level) paintLevelBadge(g, LAYOUT.nodes[i], node.level);
+  });
+  LAYOUT.wards.forEach((ward, i) => {
+    const access = frame.access[i];
+    badge(g, frame.wards[i], ward.label, access !== 'locked', access === 'available');
+  });
+  state.plots.forEach((plot, i) => {
+    const rect = LAYOUT.plots[i];
+    if (plot?.level > 0) paintLevelBadge(g, rect, plot.level);
+    else if (!plot?.kind && (frame.guide === i || (frame.planning && frame.access[Math.floor(i / PLOTS_PER_DISTRICT)] === 'owned'))) {
+      plotMarker(g, rect, frame.guide === i);
+    }
+  });
+}
+
+function badge(g, text, rect, open, accessible = false) {
+  const { x, y, w, h } = rect, long = w > 128;
+  const outline = (offset) => {
+    const edge = Math.min(5, h * .24);
+    return [[x + edge, y + offset], [x + w - edge, y + offset], [x + w - offset, y + edge],
+      [x + w - offset, y + h - edge], [x + w - edge, y + h - offset], [x + edge, y + h - offset],
+      [x + offset, y + h - edge], [x + offset, y + edge]];
+  };
+  g.lineWidth = 1.6;
+  polygon(g, outline(0), open ? accessible ? '#8e532c' : '#254942' : '#52665c', '#765939aa');
+  g.lineWidth = .8;
+  polygon(g, outline(2), 'transparent', '#f3ce87');
+  if (long) {
+    const cx = x + 13, cy = y + h * .5;
+    polygon(g, [[cx - 5, cy], [cx, cy - 6], [cx + 5, cy], [cx, cy + 6]], '#e8bf77');
+    blob(g, cx, cy, 2.5, accessible ? '#fdf1ca' : '#b34e32');
+  }
+  g.fillStyle = '#fff2cc';
+  g.font = '600 ' + Math.round(h * .63) + 'px "Noto Serif SC", "Songti SC", serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(text, rect.x + rect.w / 2, rect.y + rect.h / 2 + .5, rect.w - 9);
+  g.fillText(text, x + w / 2 + (long ? 7 : 0), y + h / 2 + .5, w - (long ? 29 : 10));
 }
 
-function wardGround(g, ward, access, recommendation, outer, index) {
-  if (!outer && access === 'owned') return;
-  const x = ward.x + 5, y = ward.y + 33, w = ward.w - 10, h = ward.h - 34;
-  const available = access === 'available';
-  if (outer) {
-    wash(g, x - 22, y - 12, w + 44, h + 24, '#899878', index + 10);
-    const line = [[x + 15, y + 1], [x + w - 12, y], [x + w, y + 14], [x + w - 4, y + h - 11],
-      [x + w - 16, y + h], [x + 8, y + h - 3], [x, y + h - 17], [x + 3, y + 14]];
-    polygon(g, line, available ? 'rgba(237,224,163,.58)' : 'rgba(190,199,155,.32)');
-    g.setLineDash(available ? [7, 4] : []);
-    strokePath(g, [...line, line[0]], available ? 'rgba(167,120,64,.82)' : 'rgba(117,134,94,.36)', available ? 2.5 : 1.4);
-    g.setLineDash([]);
-    if (recommendation === 'farm' && access !== 'owned') {
-      for (let i = 1; i < 9; i++) {
-        const ry = y + 10 + i * 23;
-        g.beginPath();
-        g.moveTo(x + 19, ry);
-        g.quadraticCurveTo(x + w * .50, ry - 12, x + w - 19, ry + 4);
-        g.strokeStyle = 'rgba(124,140,84,.35)';
-        g.lineWidth = 1.3;
-        g.stroke();
-      }
-    }
-  } else {
-    g.fillStyle = 'rgba(221,224,201,.36)';
-    round(g, x, y, w, h, 15);
-    g.fill();
+function plotGround(g, r, open, hasBuilding, riverside, kind, season, index, frame) {
+  if (open && !hasBuilding) {
+    if (frame.planning) clearPlot(g, r, season, riverside ? 'quay' : kind, index);
+    else restingPlot(g, r, season, index, riverside, frame.guide === index);
   }
+  if (hasBuilding) {
+    const x = r.x, y = r.y;
+    polygon(g, [[x + 4, y + 69], [x + 95, y + 69], [x + 101, y + 19], [x + 11, y + 16]],
+      season === 3 ? '#eaf1e6b6' : '#cfb87e9b');
+    meadowTree(g, x + (index % 2 ? 14 : 87), y + 24, 17 + index % 7, season, index % 3 !== 0);
+    if (index % 3 === 0) meadowTree(g, x + (index % 2 ? 90 : 11), y + 35, 16, season, true);
+  } else if (riverside && !open) {
+    g.fillStyle = '#78b4aad9';
+    g.fillRect(r.x + 3, r.y + 5, r.w - 6, r.h - 9);
+    meadowTree(g, r.x + 72, r.y + 49, 15 + index % 6, season, index % 2 === 0);
+  }
+  if (riverside) quayEdge(g, r);
 }
 
-function plotGround(g, r, open, hasBuilding, riverside, tone) {
-  const x = r.x + 3, y = r.y + 6, w = r.w - 7, h = r.h - 10;
-  const fill = hasBuilding ? 'rgba(186,159,107,.33)' :
-    riverside ? '#b4d7ccbc' : tone;
-  polygon(g, [[x + 5, y], [x + w, y + 2], [x + w - 4, y + h], [x, y + h - 1]], fill);
-  if (riverside) quayEdge(g, r);
-  if (!open && !hasBuilding) return;
-  g.lineWidth = .9;
-  g.setLineDash(hasBuilding ? [] : [4, 4]);
-  strokePath(g, [[x + 5, y], [x + w, y + 2], [x + w - 4, y + h], [x, y + h - 1], [x + 5, y]], 'rgba(118,108,68,.46)', 1.1);
-  g.setLineDash([]);
-  if (!hasBuilding) {
-    const cx = x + w / 2, cy = y + h / 2 + 1;
-    blob(g, cx, cy, 10, '#f6edc9', .57);
-    strokePath(g, [[cx - 5, cy], [cx + 5, cy]], 'rgba(119,103,64,.54)', 1.15);
-    strokePath(g, [[cx, cy - 5], [cx, cy + 5]], 'rgba(119,103,64,.54)', 1.15);
+function streetTrees(g, ward, season, index) {
+  hedgerow(g, ward.x + 142, ward.y - 1, 231, 50, season);
+  hedgerow(g, ward.x + 305, ward.y + 5, 161, 37, season);
+  roadsideLantern(g, ward.x + 178, ward.y + 32);
+  roadsideLantern(g, ward.x + 441, ward.y + 33);
+  for (const [i, dx] of [193, 227, 277, 349, 418, 446].entries()) {
+    if (dx === 227 && Math.abs(ward.x + dx - CENTER.x) < 29) continue;
+    const w = 11 + ((index * 13 + i * 7) % 11);
+    meadowTree(g, ward.x + dx, ward.y + 15 + ((index + i * 7) % 9), w, season, (i + index) % 3 === 1);
   }
 }
 
@@ -756,77 +747,305 @@ function scaffold(g, r, newBuild) {
   polygon(g, [[x, top], [x + 13, top + 3], [x + 1, top + 9]], '#bf6e58');
 }
 
-/** Draw the county at its full world extent. The camera only changes the layer transforms. */
-export function paintCounty(g, { state, season, night = 0, wardOpen, labels, building, wardState }) {
-  if (!Number.isInteger(season) || season < 0 || season >= SEASON.length) season = 0;
+// The map is owned by one canvas for its lifetime. Keep only the last visible
+// inputs for that context. The canvas itself holds every unchanged pixel.
+// Resizing, restoring the context or decoding new terrain invalidates the view.
+const painted = new WeakMap();
+
+function captureCounty(g, { state, season, night, weather, labels, building, wardOpen, wardState, planning, scenic }) {
+  const transform = g.getTransform();
+  const { width, height } = g.canvas;
+  const access = LAYOUT.wards.map((_, i) => wardState?.(i) ?? (wardOpen(i) ? 'owned' : 'locked'));
+  const wards = LAYOUT.wards.map((_, i) => scenic ? '' : labels.ward(i));
+  const sides = LAYOUT.gates.map((_, i) => scenic ? '' : labels.side?.(i));
+  const yamen = scenic ? '' : labels.yamen?.();
+  const guide = scenic || planning ? -1 : state.plots.findIndex((plot, index) =>
+    !plot?.kind && access[Math.floor(index / PLOTS_PER_DISTRICT)] === 'owned');
+  const ground = JSON.stringify([width, height, transform.a, transform.b, transform.c, transform.d,
+    transform.e, transform.f, season, state.defence.wall, sides, scenic, landmarkKey(state)]);
+  const world = JSON.stringify([ground, night, weather]);
+  return {
+    world, ground, transform, terrain, access, wards, sides, yamen, guide, planning, scenic,
+    offices: JSON.stringify([state.rank, yamen]), camp: state.defence.camp,
+    towers: LAYOUT.gates.map((_, i) => JSON.stringify([state.defence.tower[i], state.defence.troops?.[i]])),
+    nodes: state.nodes.map(node => JSON.stringify([node.kind, node.level, node.found])),
+    // Entering construction replaces only the open wards. The river,
+    // mountains, closed wards and outer signs stay on the existing canvas.
+    districts: wards.map((name, i) => JSON.stringify([name, access[i], state.districts[i]?.zone,
+      planning && access[i] === 'owned'])),
+    plots: state.plots.map((plot, i) => JSON.stringify([plot?.kind, plot?.level, building?.has(i), i === guide]))
+  };
+}
+
+function patchList(previous, next) {
+  const t = next.transform;
+  if (!previous || previous.world !== next.world || previous.terrain !== next.terrain ||
+      t.b || t.c || t.a <= 0 || t.d <= 0) return null;
+  const parts = [];
+  // Allow for eaves, canopies, lantern bloom and raised quays. Snap outward in
+  // backing pixels: a fractional clip edge would compound paint on each visit.
+  const add = (r, pad, above = pad) => {
+    const x = Math.floor((r.x - pad) * t.a + t.e);
+    const y = Math.floor((r.y - above) * t.d + t.f);
+    const right = Math.ceil((r.x + r.w + pad) * t.a + t.e);
+    const bottom = Math.ceil((r.y + r.h + pad) * t.d + t.f);
+    parts.push({ x, y, w: right - x, h: bottom - y });
+  };
+  if (previous.offices !== next.offices) add(LAYOUT.yamen, 31);
+  if (previous.camp !== next.camp) add(LAYOUT.camp, 63);
+  // A simultaneous garrison transfer changes opposite ends of the walls.
+  // Repaint the perimeter as a whole in that case to keep stair step edges
+  // and bridge railings at the gates on the original raster grid.
+  const changedGates = LAYOUT.gates.filter((_, i) => next.towers[i] !== previous.towers[i]);
+  if (changedGates.length > 1) return null;
+  if (changedGates.length) add(changedGates[0], 46);
+  next.nodes.forEach((value, i) => {
+    if (value !== previous.nodes[i]) add(LAYOUT.nodes[i], 24);
+  });
+  next.districts.forEach((value, i) => {
+    if (value !== previous.districts[i]) add(LAYOUT.wards[i], 36, 63);
+  });
+  next.plots.forEach((value, i) => {
+    const ward = Math.floor(i / PLOTS_PER_DISTRICT);
+    if (value !== previous.plots[i] && next.districts[ward] === previous.districts[ward]) {
+      add(LAYOUT.plots[i], 25, RIVERSIDE.has(i) ? 82 : 25);
+    }
+  });
+  if (parts.length < 2) return parts;
+  // Collapse simultaneous changes to a single rectangular clip. Some raster
+  // backends antialias a multi-path clip even on whole pixel boundaries.
+  const x = Math.min(...parts.map(r => r.x)), y = Math.min(...parts.map(r => r.y));
+  const w = Math.max(...parts.map(r => r.x + r.w)) - x;
+  const h = Math.max(...parts.map(r => r.y + r.h)) - y;
+  return w * h > MAP.width * MAP.height * t.a * t.d * .5 ? null : [{ x, y, w, h }];
+}
+
+/** Return the changed rectangle in backing pixels, or null on a cache hit. */
+export function paintCounty(g, options) {
+  const season = Number.isInteger(options.season) && options.season >= 0 && options.season < SEASON.length ? options.season : 0;
+  const scenic = Boolean(options.scenic);
+  const inputs = { ...options, season, scenic, planning: !scenic && Boolean(options.planning) };
+  const next = captureCounty(g, inputs);
+  const patches = patchList(painted.get(g), next);
+  if (patches?.length === 0) return null;
+  if (!painted.has(g)) {
+    const forget = () => painted.set(g, null);
+    g.canvas.addEventListener('contextlost', forget);
+    g.canvas.addEventListener('contextrestored', forget);
+  }
   g.save();
+  try {
+    if (patches) {
+      g.resetTransform();
+      g.beginPath();
+      for (const r of patches) g.rect(r.x, r.y, r.w, r.h);
+      g.clip();
+      g.setTransform(next.transform);
+    }
+    drawCounty(g, inputs, next, !patches);
+    painted.set(g, next);
+    return patches ? patches[0] : { x: 0, y: 0, w: g.canvas.width, h: g.canvas.height };
+  } catch (error) {
+    painted.set(g, null);
+    throw error;
+  } finally {
+    g.restore();
+  }
+}
+
+function drawGround(g, { state, season, building }, frame) {
   landscape(g, season);
+  foothills(g, season);
   const { left, right, top, bottom } = CITY;
   const roadY = LAYOUT.roads.rows[1];
   road(g, [[0, roadY - 2], [MAP.width, roadY - 2]], 21);
-  road(g, [[CENTER.x, 118], [CENTER.x, top + 24]], 33);
+  road(g, [[CENTER.x - 88, 164], [CENTER.x - 48, 166], [CENTER.x - 12, 182], [CENTER.x, 204], [CENTER.x, top + 24]], 22);
+  for (let i = 0; i < 12; i++) {
+    const dx = i < 6 ? -120 + i * 17 : 29 + (i - 6) * 19;
+    meadowTree(g, CENTER.x + dx, 177 + (i % 3) * 12, 20 + (i % 4) * 5, season, i % 3 === 0);
+  }
   for (const yy of [LAYOUT.roads.rows[0], LAYOUT.roads.rows[2]]) road(g, [[left + 13, yy], [right - 10, yy]], 21);
   for (const x of LAYOUT.roads.spines) road(g, [[x, LAYOUT.roads.rows[0]], [x, LAYOUT.roads.rows[2]]], x === CENTER.x ? 21 : 13);
   road(g, [[CENTER.x, 941], [CENTER.x, LAYOUT.river.y - 10]], 39);
   outlyingRoads(g, season);
-  bridge(g);
-  drawSide(g, 0, state.defence, season, labels.side?.(0));
-  drawSide(g, 1, state.defence, season, labels.side?.(1));
-  drawSide(g, 3, state.defence, season, labels.side?.(3));
-  state.nodes.forEach((node, i) => drawNode(g, node.kind, node.level, node.found, LAYOUT.nodes[i], season));
-  drawCourtyard(g, state, season, labels.yamen?.());
+  riverTraffic(g);
+  for (const side of [0, 1, 3]) drawSide(g, side, state.defence, season);
+  state.nodes.forEach((node, i) => drawNode(g, node.kind, node.level, node.found, LAYOUT.nodes[i], season, frame.scenic));
+  drawCourtyard(g, state, season);
 
   LAYOUT.wards.forEach((ward, i) => {
-    const access = wardState?.(i) ?? (wardOpen(i) ? 'owned' : 'locked');
+    const access = frame.access[i];
     const open = access === 'owned';
     const recommendation = wardRecommendation(i);
     const zone = state.districts[i]?.zone;
-    const farmland = ['#d3e2ac66', '#c2d79c72', '#e0bc7980', '#e6eee273'];
-    const tone = recommendation === 'market' ? 'rgba(248,219,167,.36)' :
-      recommendation === 'farm' ? farmland[season] : 'rgba(247,234,196,.30)';
-    wardGround(g, ward, access, recommendation, i >= CORE_WARDS, i);
+    if (open) villageGround(g, ward, season, zone ?? recommendation);
+    else wilderness(g, ward, season, i, !frame.scenic && access === 'available', RIVERSIDE.has(i * PLOTS_PER_DISTRICT));
+    streetTrees(g, ward, season, i);
+    if (frame.scenic) {
+      hedgerow(g, ward.x + 2, ward.y - 1, 150, 50, season);
+      meadowTree(g, ward.x + 60 + i % 3 * 35, ward.y + 12, 15 + i % 5, season, i % 2 === 0);
+    }
     for (let p = 0; p < PLOTS_PER_DISTRICT; p++) {
       const index = i * PLOTS_PER_DISTRICT + p;
       const plot = state.plots[index];
       const rect = LAYOUT.plots[index];
       const riverfront = RIVERSIDE.has(index);
-      plotGround(g, rect, open, plot?.kind, riverfront, tone);
+      plotGround(g, rect, open, plot?.kind, riverfront, zone ?? recommendation ?? 'home', season, index, frame);
       if (plot?.kind) {
         if (riverfront && plot.kind === 'dock' && plot.level > 0) dockJetty(g, rect, plot.level, season);
-        if (plot.level > 0) paintBuilding(g, plot.kind, plot.level, rect, season);
+        if (plot.level > 0) paintBuilding(g, plot.kind, plot.level, rect, season, { scenic: true });
         if (building?.has(index)) scaffold(g, rect, plot.level === 0);
-      } else if (!open && (p + i) % 3 === 0) {
-        meadowTree(g, rect.x + 42, rect.y + 43, 10, season, (p + i) % 2 === 0);
       }
     }
-    if (zone) wash(g, ward.x + 13, ward.y + 9, 155, 16, C.zone[zone], i + 13);
-    badge(g, labels.ward(i), ward.label, access !== 'locked');
+    if (zone && !frame.scenic) wash(g, ward.x + 13, ward.y + 9, 155, 16, C.zone[zone], i + 13);
   });
   for (let i = 0; i < 15; i++) {
     const x = CORE_X + 208 + i * 98;
     if (Math.abs(x - CENTER.x) < 54) continue;
-    meadowTree(g, x, bottom - 34, 12 + (i % 4) * 2, season, i % 4 !== 1);
+    hedgerow(g, x - 63, bottom - 45, 143, 47, season);
+    meadowTree(g, x, bottom - 34, 17 + (i % 4) * 3, season, i % 4 !== 1);
+    meadowTree(g, x + 31, bottom - 37, 11 + (i % 3) * 4, season, i % 3 === 1);
   }
-  drawSide(g, 2, state.defence, season, labels.side?.(2));
+  drawSide(g, 2, state.defence, season);
+  // Shops are on the near bank. Their eaves project in front of the parapet.
+  g.save();
+  paintLandmarks(g, state, season);
+  g.restore();
+}
 
-  if (night > 0) {
-    g.fillStyle = `rgba(45,61,91,${night * .35})`;
-    g.fillRect(0, 0, MAP.width, MAP.height);
-    g.globalCompositeOperation = 'lighter';
-    const glow = (x, y, radius) => {
-      const light = g.createRadialGradient(x, y, 0, x, y, radius);
-      light.addColorStop(0, `rgba(251,173,94,${.44 * night})`);
-      light.addColorStop(1, 'rgba(255,196,110,0)');
-      g.fillStyle = light;
-      g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-    };
-    state.plots.forEach((plot, i) => {
-      if (!plot.kind || !plot.level || FIELDS.has(plot.kind)) return;
-      const r = LAYOUT.plots[i];
-      glow(r.x + r.w / 2, r.y + r.h - 24, 28);
-    });
-    glow(CENTER.x, LAYOUT.yamen.y + 54, 52);
-    for (const gate of LAYOUT.gates) glow(gate.x + gate.w / 2, gate.y + gate.h - 30, 33);
+// A single unlit surface is retained only while sightseeing. It cannot be
+// reused after a partial repaint, a change of county, or a new season.
+function drawCounty(g, inputs, frame, full) {
+  const { state, season, weather = 'clear', night = 0, daylight } = inputs;
+  let base = null;
+  if (daylight) {
+    if (full && frame.scenic) {
+      const key = JSON.stringify([frame.ground, frame.offices, frame.camp, frame.towers,
+        frame.nodes, frame.districts, frame.plots]);
+      if (!daylight.surface) {
+        const canvas = new OffscreenCanvas(g.canvas.width, g.canvas.height);
+        daylight.surface = canvas.getContext('2d', { willReadFrequently: true });
+      }
+      const ctx = daylight.surface;
+      if (ctx && !ctx.isContextLost?.()) {
+        if (key !== daylight.key || frame.terrain !== daylight.terrain) {
+          ctx.save();
+          try {
+            ctx.setTransform(frame.transform);
+            drawGround(ctx, inputs, frame);
+            daylight.key = key;
+            daylight.terrain = frame.terrain;
+          } finally { ctx.restore(); }
+        }
+        base = ctx.canvas;
+      }
+    } else if (daylight.surface) {
+      daylight.surface.canvas.width = 0;
+      daylight.surface = daylight.key = daylight.terrain = null;
+    }
+  }
+  if (base) {
+    g.save();
+    g.resetTransform();
+    g.drawImage(base, 0, 0);
+    g.restore();
+  } else drawGround(g, inputs, frame);
+  if (night > 0) nightfall(g, state, night);
+  g.save();
+  paintAtmosphere(g, { weather, season, night, state });
+  g.restore();
+  if (!frame.scenic) mapMarkers(g, state, frame);
+}
+
+// The moon, windows and hanging lights share the same light level as the
+// ambient wash. Reflections follow their sources rather than the camera.
+function nightfall(g, state, night) {
+  g.save();
+  g.globalAlpha *= night;
+  const shade = g.createLinearGradient(0, 0, 0, MAP.height);
+  for (const [stop, tone] of [[0, '#142451'], [.13, '#384d7c'], [.34, '#7798b4'], [.55, '#6685a0'],
+    [.67, '#274971'], [.73, '#2e6381'], [.85, '#57768e'], [1, '#324567']]) shade.addColorStop(stop, tone);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = shade;
+  g.fillRect(0, 0, MAP.width, MAP.height);
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = '#173b615e';
+  g.fillRect(0, 0, MAP.width, MAP.height);
+  g.globalCompositeOperation = 'lighter';
+
+  const glow = (x, y, radius, warm = true) => {
+    const lamp = g.createRadialGradient(x, y, 0, x, y, radius);
+    lamp.addColorStop(0, warm ? '#ffaf58b3' : '#ffedb586');
+    lamp.addColorStop(.27, warm ? '#ff883753' : '#c5edf940');
+    lamp.addColorStop(.63, warm ? '#fc723b1c' : '#87c1d721');
+    lamp.addColorStop(1, '#ff914100');
+    g.fillStyle = lamp;
+    g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  };
+  const lantern = (x, y, size) => {
+    glow(x, y, size);
+    oval(g, x, y, 2.1, 3, '#ffc060c0');
+  };
+  const reflection = (x, y, depth, w, moon = false) => {
+    const bottom = Math.min(y + depth, LAYOUT.river.y + LAYOUT.river.h - 10);
+    for (let py = y, i = 0; py < bottom; py += 3.1, i++) {
+      const t = (py - y) / depth;
+      const dx = w * (.2 + Math.cos(i * 3.2) * .08) * Math.sin(i * 4.5);
+      const width = w * (.15 + Math.cos(i * 12.8) ** 2 * .4) * (1 - t * .6);
+      const color = moon ? '179,228,242' : '255,165,72';
+      oval(g, x + dx, py, width, i % 3 ? .84 : 1.26, 'rgba(' + color + ',' + (.52 - t * .40) + ')', -.03);
+    }
+  };
+  const moonX = 1845;
+  glow(moonX, 65, 118, false);
+  blob(g, moonX, 65, 19, '#fff9dc', .72);
+  for (let i = 0; i < 57; i++) {
+    const px = 763 + (i * 337) % 1419;
+    const py = 9 + (i * 53) % 76;
+    if (Math.abs(px - moonX) > 48) blob(g, px, py, i % 6 ? .94 : 1.7, '#feffc6', .36 + (i % 5) * .085);
+  }
+  reflection(moonX, LAYOUT.river.y + 9, 129, 57, true);
+
+  for (const [x, lane, size] of BOATS) {
+    const pos = x + (x < CENTER.x ? -6 : 6) * size;
+    const y = LAYOUT.river.y + lane * LAYOUT.river.h;
+    lantern(pos, y - 12 * size, 29 * size);
+    reflection(pos, y + 4, 36, 18);
+  }
+  for (const side of [-1, 1]) {
+    const x = CENTER.x + side * 22;
+    lantern(x, LAYOUT.river.y - 35, 31);
+    lantern(x, LAYOUT.river.y + LAYOUT.river.h - 10, 25);
+    reflection(CENTER.x + side * 46, LAYOUT.river.y + 5, 66, 15);
+  }
+  state.plots.forEach((plot, i) => {
+    if (!plot.kind || !plot.level || FIELDS.has(plot.kind)) return;
+    const r = LAYOUT.plots[i], x = r.x + r.w / 2, y = r.y + r.h - 22;
+    glow(x, y, 37);
+    if (['house', 'manor', 'teahouse', 'school', 'inn', 'clinic', 'temple'].includes(plot.kind)) {
+      for (const dx of [-15, 9]) {
+        g.fillStyle = '#ffc87790';
+        g.fillRect(x + dx - 2, y - 4, 4, 6);
+      }
+    } else if (plot.kind === 'market') {
+      lantern(x + 20, y - 16, 22);
+    }
+  });
+  for (const ward of LAYOUT.wards) {
+    for (const dx of [185, 448]) lantern(ward.x + dx, ward.y + 11, 31);
+  }
+  const galleries = state.defence.camp ? GALLERIES : [...GALLERIES, 2113];
+  for (const x of galleries) {
+    for (const dx of [-38, -10, 18, 46]) lantern(x + dx, 315, 23);
+  }
+  const cx = CENTER.x, y = LAYOUT.yamen.y;
+  for (const dx of [-88, -30, 30, 88]) lantern(cx + dx, y + 38, 36);
+  glow(cx, y + 54, 56);
+  for (const dx of [-18, 18]) lantern(cx + dx, y + 65, 25);
+  for (const gate of LAYOUT.gates) {
+    const mid = gate.x + gate.w * .48;
+    for (const dx of [-.2, .2]) lantern(mid + dx * gate.w, gate.y + gate.h * .48, 32);
+    glow(mid, gate.y + gate.h - 22, 29);
   }
   g.restore();
 }

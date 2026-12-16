@@ -5,13 +5,27 @@
 // talents and petitions are here too.
 import { createTextTable, pickLanguage } from '@egret/engine/kit';
 
-export const YAMEN_SIGN = '桃溪縣署';
+export { YAMEN_SIGN } from './sim/i18n.mjs';
 
 export const WORDS = {
   zh: {
+    hour0: '晨雾', hour1: '早市', hour2: '午间', hour3: '午后', hour4: '黄昏', hour5: '入夜',
+    lookSeason: '换季 · {season}', sky_clear: '天晴', sky_mist: '薄雾', sky_rain: '细雨', sky_snow: '飞雪',
+    visitTown: '寻访街坊', visitPerson: '走访{who}', visitBack: '回到来信', neighborTitle: '街坊絮语', bondLevel: '{bond} · {n}/5',
+    meetHere: '相约在{place}', yourMemories: '共同的回忆', keepsakeHere: '信物留在南堤', showQuay: '看看南堤',
+    riverStage0: '溪畔初居', riverStage1: '早市开张', riverStage2: '茶棚迎客', riverStage3: '画舫归来', riverStage4: '水榭听曲', riverStage5: '南堤灯会', riverStage6: '一河星火',
+    scenic: '赏景', returnCounty: '回城', tryMorning: '看晨光', tryNight: '赏灯火',
+    postTitle: '桃溪来信', post_new: '百姓来信  ›', post_active: '约定在心  ›', post_ready: '回信已至  ›', post_done: '信物册  ›',
+    chapter1: '初见', chapter2: '再访', sealed: '已收讫', openReply: '拆阅回信，收下信物',
+    nextLetter: '读下一封来信', closeChapter: '翻至终章', againLetter: '重读此卷，另作选择',
+    keepAlbum: '保留所有信物。相同结局只得一次酬谢。', personalGifts: '已珍藏 {n} / 6 件信物',
+    emptyAlbum: '回一封信，替乡亲把事办成。回信里的信物会珍藏在这里。', collected: '此信物已入册',
+    albumTitle: '信物册', backToPost: '返回来信', changeRuling: '改判', guideLetter: '前往办理',
+    guideNote: '先查看地点与花费，再决定是否办理。', waitingForWork: '已动工 · 落成后收信',
     pageTitle: '桃溪县令 · Magistrate of Peach Creek',
     title: '桃溪县令',
-    tagline: '一溪绕城，四时入画。择地安居、通市理县，守住桃溪的灯火。',
+    era: '大 宋   ·   桃 溪 县',
+    tagline: '愿一城灯火，皆有归处。',
     mapOverview: '全县',
     mapCounty: '县城',
     expandLand: '拓地',
@@ -51,7 +65,7 @@ export const WORDS = {
     supplyFar: '供应较远或缺少支援',
     smokeNearby: '受邻近烟尘影响',
     haulCost: '运费 {n}/时',
-    demo: '基于新白鹭引擎独立开发的游戏 Demo',
+    demo: '白鹭引擎 7　·　桃溪志',
     start: '赴任',
     continue: '回到桃溪',
     saveSlotsTitle: '选择存档',
@@ -287,9 +301,23 @@ export const WORDS = {
     zoomHint: '拖动看全城，点地块营建'
   },
   en: {
+    hour0: 'Dawn', hour1: 'Morning', hour2: 'Noon', hour3: 'Afternoon', hour4: 'Sunset', hour5: 'Night',
+    lookSeason: 'View · {season}', sky_clear: 'Clear sky', sky_mist: 'Mist', sky_rain: 'Rain', sky_snow: 'Snow',
+    visitTown: 'Find locals', visitPerson: 'Visit {who}', visitBack: 'Back to letters', neighborTitle: 'By the creek', bondLevel: '{bond} · {n}/5',
+    meetHere: 'Meet at {place}', yourMemories: 'Shared memories', keepsakeHere: 'Displayed on the south quay', showQuay: 'See the quay',
+    riverStage0: 'A first landing', riverStage1: 'Morning market', riverStage2: 'A pot of tea', riverStage3: 'Pleasure boats', riverStage4: 'Songs by the water', riverStage5: 'Lantern fair', riverStage6: 'A river of stars',
+    scenic: 'Scenic', returnCounty: 'Back to town', tryMorning: 'Morning', tryNight: 'Lamplight',
+    postTitle: 'County letters', post_new: 'New letter  ›', post_active: 'A promise to keep  ›', post_ready: 'Reply received  ›', post_done: 'Keepsakes  ›',
+    chapter1: 'First letter', chapter2: 'Follow-up', sealed: 'Received', openReply: 'Read the reply and keep the gift',
+    nextLetter: 'Next letter', closeChapter: 'Epilogue', againLetter: 'Reopen this story',
+    keepAlbum: 'All gifts stay in your collection. Each ending pays only once.', personalGifts: '{n} of 6 keepsakes',
+    emptyAlbum: 'Answer a letter, then fulfil your promise. Gifts from the replies will appear here.', collected: 'Already collected',
+    albumTitle: 'Keepsakes', backToPost: 'Back to letters', changeRuling: 'Instead', guideLetter: 'Go to the task',
+    guideNote: 'Review the site and costs before giving an order.', waitingForWork: 'Work underway · Await a reply',
     pageTitle: 'Magistrate of Peach Creek · 桃溪县令',
     title: 'Magistrate of Peach Creek',
-    tagline: 'A quiet creek, four changing seasons. Lay out your town and keep the lights of Peach Creek burning.',
+    era: 'SONG   /   PEACH CREEK',
+    tagline: 'A welcome light in every window.',
     mapOverview: 'County map',
     mapCounty: 'Town',
     expandLand: 'Expand',
@@ -329,7 +357,7 @@ export const WORDS = {
     supplyFar: 'Distant or missing links',
     smokeNearby: 'Exposed to nearby smoke',
     haulCost: '{n}/h hauling cost',
-    demo: 'A game demo developed independently on the new Egret engine',
+    demo: 'EGRET 7    /    PEACH CREEK CHRONICLES',
     start: 'Take office',
     continue: 'Back to Peach Creek',
     saveSlotsTitle: 'Choose a save',

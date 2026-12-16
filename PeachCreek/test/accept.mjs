@@ -32,8 +32,8 @@ async function bounds(page, name) {
     const logical = ui.rect(name);
     if (!logical?.width || !logical.height) return null;
     const surface = game.canvas.getBoundingClientRect();
-    const sx = surface.width / 1280;
-    const sy = surface.height / 720;
+    const sx = surface.width * .75 / game.screen.width;
+    const sy = surface.height * .75 / game.screen.height;
     return {
       x: surface.left + logical.x * sx, y: surface.top + logical.y * sy,
       width: logical.width * sx, height: logical.height * sy
@@ -393,11 +393,100 @@ try {
   check(portraitFits, 'a narrow portrait viewport retains its full frame and a tappable title');
   check(await coverage(phone) >= .999, '3x portrait keeps the UI backing at physical resolution');
   await pickSlot(phone, 2, true);
+  const tap = name => press(phone, name, true);
+  const keep = () => state(phone, () => window.peach.app.state.mail?.[0]);
+  const landscape = () => state(phone, () => window.peach.game.screen.width > window.peach.game.screen.height);
+  await tap('scenicButton');
+  await tap('alterLight');
+  check(!await bounds(phone, 'tab-city') && !await bounds(phone, 'map-yamen-0') && !!await bounds(phone, 'returnCounty'),
+    'scenery keeps the light and return controls without live plot targets');
+  await tap('returnCounty');
+  const settledMap = async () => {
+    await state(phone, () => window.peach.app.countyRenderer.ready());
+    await settle(phone);
+  };
+  const pick = async name => {
+    await phone.evaluate(key => window.peach.app.inspector.reveal(key), name);
+    await settle(phone);
+    await tap(name);
+  };
+  await tap('scenicButton');
+  check(await state(phone, () => !window.peach.ui.activate('map-yamen-0') && !window.peach.app.sheet),
+    'the retained grid cannot activate a map control behind the scenic layer');
+  await tap('scenicQuay');
+  check(!!await bounds(phone, 'lifeHours') && !await bounds(phone, 'sheet'), 'the quay opens directly without the county hall');
+  await tap('weatherCycle');
+  await tap('weatherCycle');
+  await settledMap();
+  check(await state(phone, () => window.peach.app.view.people().every(p => p.prop === 'umbrella') &&
+    window.peach.app.view.sky().weather === 'rain'), 'rain and umbrellas arrive together');
+  await tap('lifeCycle');
+  await tap('lifeHours');
+  await settledMap();
+  check(await state(phone, () => window.peach.app.view.sky().hour === 12), 'the walk can move from morning to noon');
+  await tap('visitNow');
+  await pick('answer-1');
+  check(await state(phone, () => window.peach.app.state.neighbors[0].meet === 1), 'the farmer remembers the first meeting');
+  await pick('backLetter');
+  await tap('reply0');
+  check((await keep()).choice === 0 && !(await keep()).pending.length, 'replying alone spends nothing and starts no work');
+  await tap('guideLetter');
+  await tap('build-paddy');
+  check((await keep()).pending.length === 1, 'the suggested paddy uses a real construction order');
+  await tap('sheetClose');
+  await state(phone, () => window.peach.away(30));
+  await tap('lettersButton');
+  await tap('claimLetter');
+  check(!!await bounds(phone, 'gift-0') && (await keep()).album[0] === 0, 'the first reply carries the sprig of rice');
+  await tap('nextLetter');
+  await pick('visitNeighbor');
+  await pick('answer-0');
+  await pick('answer-0');
+  await pick('answer-1');
+  check(await state(phone, () => window.peach.app.state.neighbors[0].event === 1 &&
+    window.peach.app.state.neighbors[0].season === 0), 'the invitation records the actual season and decision');
+  await pick('backLetter');
+  await tap('reply0');
+  await tap('guideLetter');
+  await tap('zone-farm');
+  await tap('lettersButton');
+  await tap('claimLetter');
+  await pick('visitNeighbor');
+  await pick('answer-1');
+  await pick('seeGift');
+  for (let step = 0; step < 3; step++) await tap('seasonCycle');
+  await tap('alterLight');
+  await settledMap();
+  check(await state(phone, () => {
+    const { app, rules } = window.peach;
+    return app.view.sky().weather === 'snow' && app.view.sky().hour === 21 && rules.seasonOf(app.state) === 0 &&
+      app.state.neighbors[0].tile === 2;
+  }), 'the gift is displayed in winter lamplight while the simulation stays in spring');
+  await tap('returnCounty');
+  await settledMap();
+  await tap('lettersButton');
+  await tap('resident-0');
+  await pick('keepsakes');
+  check(!await landscape() && (await keep()).album.join() === '0,2', 'the follow-up gives a second keepsake in the same album');
+
   await phone.setViewportSize({ width: 844, height: 390 });
-  await until(phone, () => matchMedia('(orientation: landscape)').matches, 4);
+  await until(phone, () => matchMedia('(orientation: landscape)').matches &&
+    window.peach.game.screen.width > window.peach.game.screen.height, 4);
   check(await state(phone, () => window.peach.app.state.plots.length === 144), 'landscape resize keeps the county open');
-  // Real phone rotation can change the usable viewport thanks to browser chrome. The logical surface is fixed.
+  check(await state(phone, () => window.peach.app.sheet?.album === true) && (await keep()).album.join() === '0,2',
+    'rotating with the album open preserves the current family and keepsakes');
+  // Real phone rotation can change the usable viewport thanks to browser chrome. Wait for the expanded frame.
   check(await coverage(phone) >= .999, '3x landscape keeps physical UI resolution after rotation');
+  await phone.setViewportSize({ width: 411, height: 813 });
+  await until(phone, () => window.peach.game.screen.width < window.peach.game.screen.height, 4);
+  await phone.reload();
+  await ready(phone);
+  await pickSlot(phone, 2, true);
+  check((await keep()).album.join() === '0,2', 'reloading the second slot restores both gifts');
+  check(await state(phone, () => {
+    const entry = window.peach.app.state.neighbors[0];
+    return entry.tile === 2 && entry.meet === 1 && entry.invitation === 0 && entry.event === 1;
+  }), 'the second slot restores the family, seasonal memory and displayed gift');
 } catch (error) {
   check(false, 'the walk stopped: ' + error.message.split('\n')[0]);
 } finally {

@@ -1,4 +1,12 @@
 // The county clock, world camera, native UI and persistence meet here.
+import { quayCenter } from './riverfront.mjs';
+import { daylight } from './folk-life.mjs';
+import { weatherAt, nextWeather } from './climate.mjs';
+import { neighbors, visitNeighbor, carryNeighbors } from './sim/neighbors.mjs';
+import { memoryOf } from './sim/keepsakes.mjs';
+import { letters, chooseLetter, claimLetter, restartLetter } from './sim/governance.mjs';
+import { portrait } from './portraits.mjs';
+import { letterTarget } from './letter-guide.mjs';
 import { play } from '@egret/engine/play';
 import { createScrollControl } from '@egret/engine/ui';
 import { uiRenderDensity } from './display-density.mjs';
@@ -9,8 +17,9 @@ import { createScreens } from './screens.mjs';
 import { bridgeUiSemantics, createUi } from './ui.mjs';
 import { browserSaveStorage } from '@egret/engine/web/kit';
 import { amount, buildingAbout, buildingName, duration, getLanguage, onLanguage, setLanguage, startLanguage, t } from './i18n.mjs';
-import { CORE_BOUNDS, LAYOUT, MAP, loadTerrain, paintCounty, STAGE } from './paint.mjs';
-import { paintBuilding, paintFacility } from './building-art.mjs';
+import { CORE_BOUNDS, LAYOUT, MAP, STAGE } from './paint.mjs';
+import { createMapRenderer } from './map-renderer.mjs';
+import { loadBuildings, landmarkKey, paintBuilding, paintFacility } from './building-art.mjs';
 import { openSaveSlots, recordTerm } from './saves.mjs';
 import { createSound } from './sound.mjs';
 import { BUILDINGS, DEFENCE, FINAL_RANK, HOUR, MILESTONES, NODES, OFFICES, RAIDS, RANKS, RECRUIT, SURVEY_COST, SURVEY_TIME, TALENTS, ZONES } from './sim/data.mjs';
@@ -32,29 +41,39 @@ const now = () => Date.now() / 1000 + app.offset;
 let stageScale = 1;
 
 // ——— Sizing ———
-function fit() {
-  const s = Math.min(innerWidth / STAGE.width, innerHeight / STAGE.height),
-    left = (innerWidth - STAGE.width * s) / 2,
-    top = (innerHeight - STAGE.height * s) / 2;
-  stageScale = s;
-  $('#frame').classList.toggle('compact', s < 0.72);
-  $('#frame').classList.toggle('portrait-view', innerHeight > innerWidth);
-  $('#back').style.transform = `translate(${left}px, ${top}px) scale(${s})`;
-  Object.assign($('#stage').style, {
-    left: left + 'px', top: top + 'px', width: STAGE.width * s + 'px', height: STAGE.height * s + 'px'
-  });
-}
-addEventListener('resize', () => {
-  fit();
-  app.screens?.refresh();
-  if (app.screen === 'play') { paintTop(); paintSheet(); }
-  app.semanticSurface?.sync();
-});
+let overviewZoom = .4, coreZoom = .6;
+const camera = { x: 0, y: 0, zoom: coreZoom };
 
-// Painted terrain, animated residents and native map targets share one camera.
-const overviewZoom = Math.min(STAGE.width / MAP.width, (STAGE.height - 114) / MAP.height);
-const coreZoom = Math.min(STAGE.width / CORE_BOUNDS.width, STAGE.height / CORE_BOUNDS.height);
-const camera = { x: 0, y: 0, zoom: overviewZoom };
+// Share the engine's expanded frame between native views and the static terrain.
+// The map stays under the same logical point when the player turns the device.
+function reframe(game) {
+  const { screen, safe } = game;
+  const width = screen.width / .75, height = screen.height / .75;
+  const centerX = camera.x + STAGE.width / (2 * camera.zoom), centerY = camera.y + STAGE.height / (2 * camera.zoom);
+  const full = camera.zoom === overviewZoom;
+  const near = camera.zoom === coreZoom;
+  STAGE.width = width;
+  STAGE.height = height;
+  STAGE.edge = {
+    left: Math.ceil((safe.x - screen.x) / .75), top: Math.ceil((safe.y - screen.y) / .75),
+    right: Math.ceil((screen.x + screen.width - safe.x - safe.width) / .75),
+    bottom: Math.ceil((screen.y + screen.height - safe.y - safe.height) / .75)
+  };
+  stageScale = host.clientWidth / width;
+  const back = $('#back');
+  Object.assign(back.style, { width: width + 'px', height: height + 'px', transform: 'scale(' + stageScale + ')' });
+  overviewZoom = Math.min(width / MAP.width, (height - 114) / MAP.height);
+  coreZoom = Math.max(width / MAP.width, height / MAP.height, Math.min(width / CORE_BOUNDS.width, height / CORE_BOUNDS.height));
+  const zoom = full ? overviewZoom : near ? coreZoom : Math.max(overviewZoom, camera.zoom);
+  if (app.view) {
+    if (near && !app.state) showCounty();
+    else setCamera(centerX - width / (2 * zoom), centerY - height / (2 * zoom), zoom);
+  }
+  app.ui?.arrange();
+  app.screens?.refresh();
+  if (app.screen === 'play') { buildHits(); paintTop(); paintSheet(); paintNotices(); }
+  app.semanticSurface?.sync({ width: screen.width, height: screen.height });
+}
 const host = $('#stage');
 let drag = null, suppressPointerUntil = 0, sheetPointer = null;
 
@@ -81,6 +100,11 @@ function zoomAround(zoom, screenX = STAGE.width / 2, screenY = STAGE.height / 2)
   setCamera(camera.x + screenX / camera.zoom - screenX / next, camera.y + screenY / camera.zoom - screenY / next, next);
 }
 function showCounty() {
+  if (STAGE.height > STAGE.width) {
+    const home = LAYOUT.plots[0];
+    const scale = Math.min(1.4, Math.max(coreZoom, 1.16));
+    return setCamera(home.x + home.w / 2 - STAGE.width * .29 / scale, 0, scale);
+  }
   setCamera(CORE_BOUNDS.x + (CORE_BOUNDS.width - STAGE.width / coreZoom) / 2,
     CORE_BOUNDS.y + (CORE_BOUNDS.height - STAGE.height / coreZoom) / 2, coreZoom);
 }
@@ -119,7 +143,7 @@ host.addEventListener('pointerdown', (event) => {
     return;
   }
   const region = inPart('resources', point) && resourceScroll.maximum > 0 ? isScroll && 'resources'
-    : !['top', 'tabs', 'mapTools', 'goalCard', 'taxBubble', 'petitionCall', 'raidBanner'].some((key) => inPart(key, point)) && 'map';
+    : !['top', 'tabs', 'scenicButton', 'returnCounty', 'alterLight', 'lifeCycle', 'scenicQuay', 'lifeHours', 'visitNow', 'seasonCycle', 'weatherCycle', 'zoomIn', 'zoomOut', 'mapTools', 'lettersButton', 'goalCard', 'taxBubble', 'petitionCall', 'raidBanner'].some((key) => inPart(key, point)) && 'map';
   if (region) drag = { id: event.pointerId, region, x: event.clientX, y: event.clientY, moving: false };
 });
 host.addEventListener('pointermove', (event) => {
@@ -148,8 +172,14 @@ function endDrag(event) {
   if (event.pointerId === undefined || event.pointerId === sheetPointer) sheetPointer = null;
   if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.id)) return;
   if (drag.moving) suppressPointerUntil = performance.now() + 120;
+  const stroll = scenic && drag.region === 'map' && !drag.moving && event.type === 'pointerup';
   drag = null;
   host.classList.remove('dragging');
+  if (stroll) {
+    const { x, y } = canvasPoint(event);
+    const local = app.view.personAt(camera.x + x / camera.zoom, camera.y + y / camera.zoom, 8 / camera.zoom);
+    if (local) walkTo(local.id);
+  }
 }
 for (const event of ['pointerup', 'pointercancel', 'blur']) addEventListener(event, endDrag);
 host.addEventListener('lostpointercapture', endDrag);
@@ -172,34 +202,131 @@ mapCanvas.height = Math.ceil(MAP.height * mapScale);
 mapCanvas.style.width = `${MAP.width}px`;
 mapCanvas.style.height = `${MAP.height}px`;
 const mapG = mapCanvas.getContext('2d');
+const countyRenderer = app.countyRenderer = createMapRenderer(mapG);
 // `?hour=10` pins the time of day (for tests and screenshots); otherwise the player's own clock lights the lanterns.
+// A quiet view changes the light and camera only. The simulation always follows local time.
+let scenic = false, previewHour = null, seasonPreview = null, weatherPreview = null, visitor = 0;
+function scenery(enabled) {
+  scenic = enabled;
+  weatherPreview = seasonPreview = null;
+  visitor = 0;
+  previewHour = null;
+  app.sound.play('paper');
+  paintMap();
+  buildHits();
+  paintTop();
+  paintNotices();
+  app.ui.focus(enabled ? 'returnCounty' : 'scenicButton');
+}
+function paintScenery({ right, left, top, foot, small, font, touch }) {
+  const y = foot - touch;
+  const darkNow = nightOf() >= .5;
+  const choices = [
+    ['returnCounty', t('returnCounty'), () => scenery(false)],
+    ['alterLight', t(darkNow ? 'tryMorning' : 'tryNight'), () => {
+      previewHour = darkNow ? 6.75 : 21;
+      paintMap();
+      paintTop();
+    }],
+    ['zoomOut', '−', () => zoomAround(camera.zoom / 1.2)],
+    ['zoomIn', '+', () => zoomAround(camera.zoom * 1.2)]
+  ];
+  const labelW = Math.min((right - left - 2 * touch - 24) / 2, small ? 171 : 128);
+  let x = (left + right) / 2 - labelW - touch - 12;
+  const items = choices.map(([id, text, action], i) => {
+    const w = i < 2 ? labelW : touch;
+    const item = control(id, text, action, x, y, w, touch, {
+      ...dark, size: i < 2 ? font : font + 8,
+      ...(i >= 2 ? { label: t(i === 2 ? 'mapZoomOut' : 'mapZoomIn') } : {})
+    });
+    x += w + 8;
+    return item;
+  });
+  const refresh = () => { paintMap(); paintTop(); };
+  const step = Math.min((right - left - 16) / 3, small ? 204 : 154);
+  const cx = (left + right) / 2;
+  const extras = [
+    ['seasonCycle', t('lookSeason', { season: t('season' + currentSeason()) }), () => {
+      seasonPreview = (currentSeason() + 1) % 4;
+      weatherPreview = null;
+      refresh();
+    }],
+    ['weatherCycle', t('sky_' + currentWeather()), () => {
+      weatherPreview = nextWeather(currentWeather(), currentSeason());
+      refresh();
+    }],
+    ['lifeCycle', t('visitTown'), () => {
+      const people = app.view.people();
+      const person = people[visitor++ % people.length];
+      if (!person) return;
+      setCamera(person.x - STAGE.width / 2.8, person.y - STAGE.height / 2.8, 1.4);
+      app.view.float(neighbors(app.state, getLanguage())[person.id].name, person.x, person.y - person.h);
+      paintTop();
+    }]
+  ];
+  extras.forEach(([id, text, action], i) => items.push(control(id, text, action,
+    cx - step / 2 + (i - 1) * (step + 8), top, step, touch, { ...dark, size: font })));
+  const card = visitor ? neighbors(app.state, getLanguage())[(visitor - 1) % 4] : null;
+  const w = Math.min(right - left - step - 8, step * (card ? 1.7 : 1.16));
+  items.push(control(card ? 'visitNow' : 'scenicQuay', card ? t('visitPerson', { who: card.name }) : t('showQuay'),
+    () => card ? walkTo(card.id) : exploreQuay(),
+    cx - (w + step) / 2 - 4, top + touch + 8, w, touch, { ...dark, size: font }));
+  const n = ['dawn', 'morning', 'noon', 'afternoon', 'evening', 'night'].indexOf(daylight(civilHour()));
+  items.push(control('lifeHours', t('hour' + n), () => {
+    previewHour = [6.75, 10, 12, 15, 18.75, 21][(n + 1) % 6];
+    refresh();
+  }, cx + (w - step) / 2 + 4, top + touch + 8, step, touch, { ...dark, size: font }));
+  app.ui.show('county', { label: t('scenic'), items });
+}
 const pinnedHour = params.has('hour') ? Number(params.get('hour')) : null;
+const civilHour = () => {
+  if (previewHour !== null) return previewHour;
+  if (pinnedHour !== null) return pinnedHour;
+  const time = new Date(now() * 1000);
+  return time.getHours() + time.getMinutes() / 60;
+};
 const nightOf = () => {
-  const h = pinnedHour ?? new Date(now() * 1000).getHours() + new Date(now() * 1000).getMinutes() / 60;
+  const h = civilHour();
   if (h >= 20 || h < 5) return 1;
   if (h >= 18) return (h - 18) / 2;
   if (h < 7) return 1 - (h - 5) / 2;
   return 0;
 };
+const currentSeason = () => seasonPreview ?? seasonOf(app.state);
+function currentWeather() {
+  return weatherPreview ?? weatherAt(app.state, currentSeason(), civilHour());
+}
+
 function paintMap(force = false) {
   const s = app.state;
-  if (!s || app.screen !== 'play') return;
+  if (!s || (app.screen !== 'play' && app.screen !== 'entering')) return;
   const building = new Set(s.works.filter((w) => w.type === 'plot').map((w) => w.key));
+  const planning = app.sheet?.tab === 'build' || (app.sheet?.type === 'plot' && !s.plots[app.sheet.key].kind);
+  const season = currentSeason(), weather = currentWeather();
   const night = Math.round(nightOf() * 4) / 4,
-    key = JSON.stringify([s.plots, s.nodes, s.districts, s.defence, s.rank, seasonOf(s), night, [...building], getLanguage()]);
-  if (!force && key === app.lastPaint) return;
+    key = JSON.stringify([s.plots, s.nodes, s.districts, s.defence, landmarkKey(s), season, weather, night, planning, scenic, [...building], getLanguage()]);
+  if (!force && key === app.lastPaint) {
+    if (app.sky === key) app.view.setLife({ hour: civilHour(), weather });
+    return;
+  }
   app.lastPaint = key;
   mapG.setTransform(mapScale, 0, 0, mapScale, 0, 0);
-  paintCounty(mapG, {
-    state: s,
-    season: seasonOf(s),
+  return countyRenderer.paint({
+    state: s, planning, scenic, season, weather,
     night,
     building,
     wardOpen: (i) => rules.wardIsOpen(s, i),
     wardState: (i) => wardState(s, i),
     labels: { ward: wardLabel, side: sideName, yamen: () => t('yamenName') }
+  }).then(shown => {
+    if (!shown) {
+      if (app.lastPaint === key && !countyRenderer.status().pending) app.lastPaint = '';
+      return;
+    }
+    app.view?.setWeather(season, night);
+    app.sky = key;
+    app.view.setLife({ hour: civilHour(), weather });
   });
-  app.view?.setWeather(seasonOf(s), night);
 }
 function wardLabel(i) {
   const s = app.state,
@@ -221,6 +348,14 @@ const targetName = (target) => target.type === 'camp' ? t('camp') : `${sideName(
 // Each target keeps its world rectangle as the camera pans.
 const mapName = ({ type, key = 0 }) => 'map-' + type + '-' + key;
 function buildHits() {
+  if (scenic) return app.ui.setShown('map', false);
+  const layoutKey = STAGE.width + '/' + STAGE.height + '/' + hitsKey();
+  if (app.gridKey === layoutKey) {
+    app.ui.setShown('map', true);
+    positionTargets();
+    return;
+  }
+  app.gridKey = layoutKey;
   const items = [
     { type: 'panel', name: 'mapViewport', x: 0, y: 0, w: STAGE.width, h: STAGE.height, clip: true },
     { type: 'panel', parent: 'mapViewport', name: 'mapTargets', x: 0, y: 0, w: MAP.width, h: MAP.height }
@@ -252,6 +387,7 @@ function buildHits() {
     }
   });
   app.ui.show('map', { label: t('mapControls'), items });
+  app.ui.setShown('map', true);
   positionTargets();
 }
 
@@ -259,7 +395,7 @@ function buildHits() {
 const SHOWN = ['coin', 'grain', 'wood', 'stone', 'iron', 'silk', 'porcelain', 'tea', 'wine', 'mulberry', 'clay'];
 const TABS = ['city', 'build', 'talent', 'affairs', 'defence'];
 const CREAM = 0xf5e6c6, INK = 0x293b38, JADE = 0x345d4d;
-const BRASS = 0xc3a778, LACQUER = 0x293d32;
+const BRASS = 0xc3a778, LACQUER = 0x112f33;
 const label = (name, words, x, y, w, h, props = {}) => ({
   type: 'text', name, text: String(words), x, y, w, h, color: INK, ...props
 });
@@ -275,13 +411,20 @@ const TAB_ICONS = {
   affairs: [[17,9],[87,9],[87,21],[78,21],[78,79],[89,79],[89,93],[14,93],[14,79],[26,79],[26,21],[17,21]],
   defence: [[50,4],[89,17],[86,59],[71,81],[50,96],[29,81],[14,59],[11,17]]
 };
+function seal(node, { w, h }) {
+  const g = node.graphics.lineStyle(1, 0xffe6aa, .94);
+  g.drawRect(2, 2, w - 4, h - 4);
+  for (const p of [.29, .51, .71]) g.moveTo(4, h * p).lineTo(w - 4, h * p);
+  g.moveTo(w * .39, h * .29).lineTo(w * .39, h * .7);
+  g.moveTo(w * .62, h * .51).lineTo(w * .62, h - 3);
+}
 function lacquer(node, { w, h }) {
   node.graphics.clear().lineStyle(0.75, 0xc3a778)
-    .beginLinearGradientFill(0, 0, w, h, [{ offset: 0, color: 0x49614d }, { offset: .72, color: LACQUER }, { offset: 1, color: LACQUER }])
+    .beginLinearGradientFill(0, 0, w, h, [{ offset: 0, color: 0x23554e }, { offset: .72, color: LACQUER }, { offset: 1, color: LACQUER }])
     .drawRoundRect(0, 0, w, h, 13).endFill()
     .lineStyle(0.75, 0x907d55, .55).drawRoundRect(3, 3, w - 6, h - 6, 9);
 }
-function makeTabSkin(tab, active, labelWidth) {
+function makeTabSkin(tab, active, labelWidth, tall) {
   return (node, { w, h }) => {
     const color = active ? 0x764735 : CREAM;
     const g = node.graphics.clear();
@@ -290,10 +433,11 @@ function makeTabSkin(tab, active, labelWidth) {
         .beginLinearGradientFill(0, 0, 0, h, [{ offset: 0, color: 0xfdf0d4 }, { offset: 1, color: 0xe2cca2 }])
         .drawRoundRect(0, 0, w, h, 6).endFill();
     }
-    const iconX = Math.max(4, (w - (labelWidth + 24) * .75) / 2);
-    const iconY = (h - 12.75) / 2;
+    const iconX = tall ? (w - 21) / 2 : Math.max(4, (w - (labelWidth + 24) * .75) / 2);
+    const iconY = tall ? 7 : (h - 12.75) / 2;
+    const unit = tall ? .21 : .1275;
     const points = TAB_ICONS[tab];
-    const vertex = ([x, y]) => [iconX + x * .1275, iconY + y * .1275];
+    const vertex = ([x, y]) => [iconX + x * unit, iconY + y * unit];
     g.lineStyle(0).beginFill(color, .84).moveTo(...vertex(points[0]));
     for (const point of points.slice(1)) g.lineTo(...vertex(point));
     g.lineTo(...vertex(points[0])).endFill();
@@ -310,41 +454,58 @@ const resourceScroll = createScrollControl({
   axis: 'x', viewportLength: 1, contentLength: 0, onScroll: () => paintTop()
 });
 let paintingTop = false;
+function frame() {
+  const { width, height, edge } = STAGE;
+  const tall = height > width, small = stageScale < .79 || tall;
+  const touch = Math.max(46, Math.ceil(44 / stageScale));
+  const left = edge.left + 14, top = edge.top + 10, right = width - edge.right - 14;
+  const foot = height - edge.bottom - 12;
+  const row = small ? 40 : 32, font = small ? Math.max(22, Math.ceil(12 / stageScale)) : 16;
+  const bar = touch + row * (tall ? 2 : 1) + 16;
+  const base = top + bar + 10, tabs = Math.max(touch + 12, tall ? 94 : 62);
+  return { width, height, left, right, top, bar, touch, base, foot, tall, small, font, tabY: foot - tabs, tabs };
+}
+
 function paintTop() {
   if (paintingTop || app.screen !== 'play') return;
   paintingTop = true;
   try {
-    const s = app.state, r = rates(s);
-    const compact = stageScale < 0.72, zh = getLanguage() === 'zh';
+    if (scenic) return paintScenery(frame());
+    const s = app.state, r = rates(s), zh = getLanguage() === 'zh';
+    const { left, right, top, bar, touch, base, tall, small, font, tabY, tabs } = frame();
+    const span = right - left, center = (left + right) / 2;
     const season = seasonOf(s), term = s.term ? t('term', { n: s.term + 1 }) : '';
     const county = t('countyLine', { rank: t('r' + s.rank) });
-    const countyWidth = Math.min(420, Math.ceil(widthOf(county, zh ? 25 : 21)) + 12);
-    const termWidth = term ? widthOf(term, 15) + 16 : 0;
-    const almanacX = 65 + countyWidth + termWidth;
     const seasonWord = t('season' + season);
-    const almanacW = Math.max(61, widthOf(seasonWord, 18) + 31);
+    const seasonW = Math.max(touch, widthOf(seasonWord, font) + 29);
+    const prefW = Math.max(touch, widthOf(t('settings'), font) + 36);
+    const settingsX = right - prefW - 11;
+    const countyW = Math.min(tall ? span - prefW - seasonW - 87 : span * .34, widthOf(county, 28) + 22);
+    const calX = tall ? settingsX - seasonW - 10 : left + 56 + countyW;
+    const termX = tall ? left + 50 + countyW : calX + seasonW + 12;
+    const statsX = tall ? left + 18 : termX + (term ? widthOf(term, font) + 18 : 0);
+    const vitals = t('pop') + ' ' + amount(s.pop) + ' / ' + amount(r.house) + '     ' + t('life') + ' ' + Math.round(s.life) + '     ' + t('fame') + ' ' + amount(s.fame);
     const items = [
-      panel('top', 18, 12, 1244, 90, LACQUER, { card: hudCard, intercept: true, decorate: lacquer }),
-      panel('countySeal', 32, 31, 19, 23, 0xa65745, { card: { radius: 3, border: 0xce9770 } }),
-      label('county', county, 62, 22, countyWidth, 42, { size: zh ? 25 : 21, color: CREAM, bold: true, role: 'heading' }),
-      control('almanac', seasonWord, () => openTarget({ type: 'almanac' }), almanacX, 20, almanacW, 44, {
-        ...dark, color: [0x526f52, 0x325e60, 0x795838, 0x465e6d][season],
-        label: t('almanacLabel', { season: seasonWord })
+      panel('top', left, top, span, bar, LACQUER, { card: hudCard, intercept: true, decorate: lacquer }),
+      panel('countySeal', left + 20, top + 8 + (touch - 27) / 2, 21, 27, 0xb54e32, { card: { radius: 3, border: 0xefbe78 }, decorate: seal }),
+      label('county', county, left + 53, top + 8, countyW, touch, { size: zh ? 27 : 23, color: CREAM, bold: true, role: 'heading' }),
+      control('almanac', seasonWord, () => openTarget({ type: 'almanac' }), calX, top + 8, seasonW, touch, {
+        ...dark, size: font, color: [0x487059, 0x236364, 0x805232, 0x465e6d][season], label: t('almanacLabel', { season: seasonWord })
       }),
-      control('settingsButton', t('settings'), () => app.screens.openSettings('settingsButton'), 1138, 20, 108, 44, dark),
-      label('vitals', t('pop') + ' ' + amount(s.pop) + ' / ' + amount(r.house) + '    ' + t('life') + ' ' + Math.round(s.life) + '    ' + t('fame') + ' ' + amount(s.fame),
-        720, 20, 401, 44, { color: CREAM, size: 16, align: 'right' })
+      control('settingsButton', t('settings'), () => app.screens.openSettings('settingsButton'), settingsX, top + 8, prefW, touch, { ...dark, size: font }),
+      label('vitals', vitals, statsX, tall ? top + 8 + touch : top + 8, tall ? span - 36 : settingsX - 18 - statsX, tall ? 36 : touch,
+        { color: CREAM, size: font, align: tall ? 'left' : 'right' })
     ];
-    if (term) items.push(label('term', term, 62 + countyWidth, 26, termWidth, 33, { color: CREAM, size: 15 }));
-    const resourceWidth = compact ? 540 : 1217;
-    items.push(panel('resources', 31, 69, resourceWidth, 30, LACQUER, { clip: true }));
+    if (term) items.push(label('term', term, termX, top + 8, tall ? calX - termX - 5 : widthOf(term, font) + 12, touch, { color: CREAM, size: font - 2 }));
+    const resourceWidth = span - 28, rh = small ? 34 : 26;
+    items.push(panel('resources', left + 14, top + bar - rh - 9, resourceWidth, rh, LACQUER, { clip: true }));
     const net = (k) => k === 'coin' ? r.tax + r.coin + r.salary : (r.make[k] ?? 0) - (r.use[k] ?? 0);
     let resourceX = 0;
     const resourceItems = [];
     for (const k of SHOWN.filter((key) => key === 'coin' || key === 'grain' || s.res[key] > 0 || (r.make[key] ?? 0) > 0)) {
       const delta = net(k);
       const itemText = t(k) + '  ' + amount(s.res[k]) + '  ' + (delta >= 0 ? '+' : '') + amount(delta) + '/h';
-      const size = compact ? 16 : 14, w = Math.ceil(widthOf(itemText, size)) + 20;
+      const size = small ? 20 : 15, w = Math.ceil(widthOf(itemText, size)) + 20;
       resourceItems.push({ k, delta, itemText, size, w, x: resourceX });
       resourceX += w + 9;
     }
@@ -353,65 +514,86 @@ function paintTop() {
       const offset = x - resourceScroll.offset;
       if (offset + w <= 0 || offset >= resourceWidth) continue;
       const parent = 'resources';
-      items.push(panel('resource-card-' + k, offset, 0, w, 26, k === 'coin' || k === 'grain' ? 0xf4e9cf : 0xe9ebde, { parent, card: { radius: 5, border: 0xb7b594 } }),
-        label('resource-' + k, itemText, offset + 8, 0, w - 16, 26, { parent, size, color: delta < 0 ? 0x9c493b : INK }));
+      items.push(panel('resource-card-' + k, offset, 0, w, rh, k === 'coin' || k === 'grain' ? 0xf4e9cf : 0xe9ebde, { parent, card: { radius: 5, border: 0xb7b594 } }),
+        label('resource-' + k, itemText, offset + 8, 0, w - 16, rh, { parent, size, color: delta < 0 ? 0x9c493b : INK }));
     }
+    let auxY = base;
     const tax = Math.floor(s.pendingTax);
-    if (tax >= 1) items.push(control('taxBubble', '⊙ ' + amount(tax), collect, 18, compact ? 120 : 112, 104, compact ? 62 : 49, {
-      color: 0xf9e8bb, textColor: 0x624a24, size: 18, label: t('collect') + ' · ' + t('taxWaiting', { n: amount(tax) })
+    if (tax >= 1) {
+      items.push(control('taxBubble', '⊙ ' + amount(tax), collect, left, auxY, small ? 145 : 115, touch, {
+        color: 0xfce4ad, textColor: 0x624a24, size: font + 2, label: t('collect') + ' · ' + t('taxWaiting', { n: amount(tax) })
+      }));
+      auxY += touch + 8;
+    }
+    if (s.petition) items.push(control('petitionCall', t('petitionWaiting'), openPetition, left, auxY, small ? 176 : 152, touch, {
+      color: 0x884335, textColor: 0xfff0d2, size: font
     }));
     const goal = GOALS[s.goal], done = Boolean(goal?.check(s));
-    if (goal && !app.sheet) {
-      const y = compact ? 120 : 112;
-      const goalWords = t('g_' + goal.id);
-      const lines = wrapText(goalWords, 252, 16);
-      const h = 36 + lines.length * 21 + (done ? 45 : 0);
-      items.push(panel('goalCard', 983, y, 278, h, 0xfcf8ee, { intercept: true, card: { radius: 13, border: 0xf9f5e8 } }),
-        label('goalLabel', t('goal'), 996, y + 7, 251, 21, { color: JADE, size: 13, bold: true }),
-        ...lines.map((line, i) => label('goalText-' + i, line, 996, y + 28 + i * 21, 252, 21, { size: 16, bold: true })));
-      if (done) items.push(control('claimButton', t('claim') + ' · ' + rewardWords(goal.reward), claim, 996, y + h - 44, 251, 36, { color: JADE, textColor: 0xffffff, size: 15 }));
-    }
     const soon = s.raid.next && s.raid.next - s.time < RAIDS.warn * 2;
-    if (soon) {
-      const raid = sideName(raidSide(s)) + ' · ' + t('nextRaid', { kind: t('raid_' + RAIDS.kinds[s.raid.n % RAIDS.kinds.length]), time: duration(s.raid.next - s.time) });
-      const y = compact ? 564 : 582, lines = wrapText(raid, 246, 16);
-      items.push(control('raidBanner', '', () => openTab('defence'), 983, y, 278, 50, { label: raid, color: 0xf8e5d7 }),
-        ...lines.map((line, i) => label('raid-line-' + i, line, 997, y + 4 + i * 20, 246, 20, { size: 16, color: 0x753c2e })));
+    const toolY = tabY - touch - 17;
+    const sideW = tall ? Math.min(360, span - 190) : small ? 380 : 316;
+    const side = right - sideW;
+    if (!app.sheet) {
+      if (goal) {
+        const lines = wrapText(t('g_' + goal.id), sideW - 34, font, true);
+        const h = 25 + font + lines.length * (font + 6) + (done ? touch + 7 : 0);
+        items.push(panel('goalCard', side, base, sideW, h, 0xfff6e1, { intercept: true, card: hudCard }),
+          label('goalLabel', t('goal'), side + 15, base + 8, sideW - 30, font + 2, { color: 0x994935, size: font - 2, bold: true }),
+          ...lines.map((line, i) => label('goalText-' + i, line, side + 15, base + font + 15 + i * (font + 6), sideW - 30, font + 6, { size: font, bold: true })));
+        if (done) items.push(control('claimButton', t('claim') + ' · ' + rewardWords(goal.reward), claim, side + 12, base + h - touch - 10, sideW - 24, touch, { color: JADE, textColor: 0xffffff, size: font - 1 }));
+      }
+      const mail = letters(s, getLanguage()), letter = firstLetter(mail);
+      const head = t('post_' + letter.phase);
+      const line = letter.working ? waitForLetter(s, letter) : zh ? letter.name + ' · ' + letter.title : letter.title;
+      const cardH = Math.max(touch + 10, small ? 89 : 76);
+      const y = (tall ? toolY : tabY) - cardH - 12;
+      const vistaW = small ? 156 : 103;
+      const vistaX = tall ? left : side - vistaW - 10;
+      items.push(control('scenicButton', t('scenic'), () => scenery(true), vistaX, y + cardH - touch, vistaW, touch,
+        { ...dark, size: font, decorate: lacquer }));
+      items.push(control('lettersButton', '', () => readLetter(letter.id), side, y, sideW, cardH,
+        { ...dark, label: head + ' · ' + line, decorate: lacquer }),
+        panel('correspondent-' + letter.id, side + 8, y + 8, cardH - 16, cardH - 16, 0xd3bf95,
+          { decorate: portrait(app.game, 'neighbor', letter.id) }),
+        label('delivery', head, side + cardH + 4, y + 6, sideW - cardH - 14, cardH * .43, { color: 0xffdb94, bold: true, size: font + 1 }),
+        label('sender', line, side + cardH + 4, y + cardH * .47, sideW - cardH - 14, cardH * .43, { color: CREAM, size: font - 1 }));
+      if (soon) {
+        const raid = sideName(raidSide(s)) + ' · ' + t('nextRaid', { kind: t('raid_' + RAIDS.kinds[s.raid.n % RAIDS.kinds.length]), time: duration(s.raid.next - s.time) });
+        items.push(control('raidBanner', raid, () => openTab('defence'), side, y - touch - 8, sideW, touch, { label: raid, color: 0x91392e, textColor: CREAM, size: font }));
+      }
     }
-    if (s.petition) items.push(control('petitionCall', t('petitionWaiting'), openPetition, 18, compact ? 190 : 174, 170, compact ? 62 : 45, {
-      color: 0x884d3e, textColor: 0xfff0d2, size: 17
-    }));
-    const toolY = compact ? 552 : 580, toolH = compact ? 62 : 44;
     const tools = [
       ['countyFocus', t('mapCounty'), showCounty], ['overview', t('mapOverview'), () => setCamera(0, 0, overviewZoom)],
       ['frontiers', t('expandLand'), () => openTarget({ type: 'frontier' })],
       ['zoomOut', '−', () => zoomAround(camera.zoom / 1.2)], ['zoomIn', '+', () => zoomAround(camera.zoom * 1.2)]
     ];
-    const widths = tools.map(([, words]) => Math.max(compact ? 62 : 45, widthOf(words, compact ? 19 : 16) + 28));
-    items.push(panel('mapTools', 18, toolY - 4, widths.reduce((a, b) => a + b, 0) + 24, toolH + 8, LACQUER, { card: hudCard, intercept: true }));
-    let toolX = 22;
-    tools.forEach(([name, words, action], i) => {
-      items.push(control(name, words, action, toolX, toolY, widths[i], toolH, {
-        size: compact ? 19 : 16,
-        ...(i === 2 ? { color: 0x884d3e, textColor: CREAM } : {}),
-        ...(i >= 3 ? { disabled: i === 3 ? camera.zoom <= overviewZoom : camera.zoom >= 1.4, label: t(i === 3 ? 'mapZoomOut' : 'mapZoomIn') } : {})
-      }));
-      toolX += widths[i] + 4;
-    });
+    if (!tall || !app.sheet) {
+      const widths = tools.map(([, words], i) => tall ? (i < 3 ? (span - 24 - touch * 2) / 3 : touch) : Math.max(touch, widthOf(words, font) + 30));
+      items.push(panel('mapTools', left, toolY - 4, widths.reduce((a, b) => a + b, 0) + 24, touch + 8, LACQUER, { card: hudCard, intercept: true }));
+      let toolX = left + 4;
+      tools.forEach(([name, words, action], i) => {
+        items.push(control(name, words, action, toolX, toolY, widths[i], touch, {
+          size: i < 3 ? font : font + 8,
+          ...(i === 2 ? { color: 0x913f34, textColor: CREAM } : {}),
+          ...(i >= 3 ? { disabled: i === 3 ? camera.zoom <= overviewZoom : camera.zoom >= 1.4, label: t(i === 3 ? 'mapZoomOut' : 'mapZoomIn') } : {})
+        }));
+        toolX += widths[i] + 4;
+      });
+    }
     const activeDots = { talent: freeRecruit(s) || s.fame >= recruitPrice(s), affairs: Boolean(s.petition) || done, defence: Boolean(soon) };
-    const tabWidth = compact ? 710 : 644, tabHeight = compact ? 75 : 59, tabLeft = (1280 - tabWidth) / 2, tabY = 707 - tabHeight;
-    items.push(panel('tabs', tabLeft, tabY, tabWidth, tabHeight, LACQUER, { card: hudCard, intercept: true, role: 'tablist', label: county, decorate: lacquer }));
+    const tabWidth = tall ? span : Math.min(span, small ? 884 : 720), tabLeft = center - tabWidth / 2;
+    items.push(panel('tabs', tabLeft, tabY, tabWidth, tabs, LACQUER, { card: hudCard, intercept: true, role: 'tablist', label: county, decorate: lacquer }));
     const tabItemW = (tabWidth - 28) / TABS.length;
     TABS.forEach((tab, i) => {
-      const x = 6 + i * (tabItemW + 4), h = tabHeight - 12, size = compact ? 19 : 16;
+      const x = 6 + i * (tabItemW + 4), h = tabs - 12;
       const words = t('tab' + cap(tab)), active = app.tab === tab;
-      const labelWidth = widthOf(words, size);
-      const labelLeft = Math.max(5, (tabItemW - labelWidth - 24) / 2) + 24;
+      const labelWidth = widthOf(words, font);
+      const labelLeft = tall ? 0 : Math.max(5, (tabItemW - labelWidth - 24) / 2) + 24;
       items.push(control('tab-' + tab, '', () => openTab(tab), x, 6, tabItemW, h, {
-        parent: 'tabs', role: 'tab', label: words, selected: active, size,
-        badge: activeDots[tab] || undefined, decorate: makeTabSkin(tab, active, labelWidth)
-      }), label(undefined, words, x + labelLeft, 6, tabItemW - labelLeft - 2, h, {
-        parent: 'tabs', size, bold: true, color: active ? 0x764735 : CREAM
+        parent: 'tabs', role: 'tab', label: words, selected: active, size: font,
+        badge: activeDots[tab] || undefined, decorate: makeTabSkin(tab, active, labelWidth, tall)
+      }), label(undefined, words, x + labelLeft, tall ? 40 : 6, tabItemW - labelLeft - 2, tall ? h - 34 : h, {
+        parent: 'tabs', size: font, bold: true, align: tall ? 'center' : 'left', color: active ? 0x764735 : CREAM
       }));
     });
     app.ui.show('county', { label: county, items });
@@ -470,6 +652,7 @@ function rectOf(target) {
 }
 function openSheet(what) {
   app.sheet = what;
+  paintMap();
   app.inspector.reset();
   paintTop();
   paintSheet();
@@ -478,8 +661,14 @@ function openSheet(what) {
 function closeSheet(restoreFocus = true) {
   const was = app.sheet;
   app.sheet = null;
+  paintMap();
   app.inspector.hide();
   app.view?.focus(null);
+  if (was?.type === 'letters' || was?.type === 'neighbor') {
+    paintTop();
+    if (restoreFocus) app.ui.focus('lettersButton');
+    return;
+  }
   if (was?.tab) {
     app.tab = 'city';
     if (restoreFocus) app.ui.focus('tab-' + was.tab);
@@ -557,10 +746,11 @@ function expansionReason(quote) {
   return '';
 }
 
-function showOnMap(type, key) {
+function showOnMap(type, key, recommended) {
   const rect = rectOf({ type, key }), zoom = Math.max(coreZoom, camera.zoom);
-  setCamera(rect.x + rect.w / 2 - STAGE.width * 0.39 / zoom, rect.y + rect.h / 2 - STAGE.height / (2 * zoom), zoom);
-  openTarget({ type, key });
+  setCamera(rect.x + rect.w / 2 - STAGE.width * (frame().tall ? .5 : .34) / zoom,
+    rect.y + rect.h / 2 - STAGE.height * (frame().tall ? .26 : .5) / zoom, zoom);
+  openTarget({ type, key, recommended });
 }
 
 /** A line for what a building makes at a level (before talents and zones). */
@@ -613,7 +803,170 @@ function postLine(place) {
 }
 const talentLine = (talent) => t('talentLine', { rarity: t('rarity_' + TALENTS.find((x) => x.id === talent.id).rarity), level: talent.level, stars: talent.stars });
 
+function firstLetter(mail) {
+  for (const phase of ['ready', 'active', 'new']) {
+    const candidate = mail.find((page) => page.phase === phase);
+    if (candidate) return candidate;
+  }
+  return mail[0];
+}
+function waitForLetter(s, page) {
+  const site = page.choices[page.choice]?.kind === 'forest' ? 'node' : 'plot';
+  const project = s.works.find((w) => w.type === site && w.ends && s.mail[page.id].pending.includes(w.key));
+  return project ? t('inWorks', { time: duration(project.ends - s.time) }) : t('waitingForWork');
+}
+function readLetter(id, options = {}) {
+  app.sound.play(options.receipt ? 'seal' : 'letter');
+  openSheet({ type: 'letters', id, ...options });
+}
+function letterSheet({ id, receipt, album }) {
+  const s = app.state, mail = letters(s, getLanguage()), page = mail[id];
+  const picked = page.choices[page.choice];
+  const size = mail.reduce((count, item) => count + item.album.length, 0);
+  const openAlbum = () => readLetter(id, { album: !album });
+  const rows = [
+    part('heading', { text: t(album ? 'albumTitle' : 'postTitle') }),
+    part('group', { appearance: 'neighbors' }, ...mail.map((item) => part('action', {
+      name: 'resident-' + item.id, pressed: item.id === id, action: () => readLetter(item.id, { album })
+    }, part('label', { text: item.name + (item.phase === 'ready' ? ' •' : '') })))),
+    part('portraitCard', {
+      key: id, decorate: portrait(app.game, 'neighbor', id), name: page.name + ' · ' + page.job,
+      caption: album ? t('personalGifts', { n: page.album.length }) : receipt ? receipt.title : page.title,
+      stamp: t(receipt ? 'sealed' : album ? 'albumTitle' : 'chapter' + page.chapter)
+    })
+  ];
+  function choose(index) {
+    if (chooseLetter(s, id, index).why) return;
+    app.view.setCountyActivity(s);
+    persist(true);
+    readLetter(id);
+  }
+  function accept() {
+    const { reward, why } = claimLetter(s, id);
+    if (why) return;
+    app.view.setCountyActivity(s);
+    afterChange();
+    persist(true);
+    readLetter(id, { receipt: { title: page.title, tile: picked.tile, gift: picked.gift, result: picked.result, reward } });
+  }
+  function guide() {
+    const dest = letterTarget(s, picked);
+    if (dest.tab) return openTab(dest.tab);
+    showOnMap(dest.type, dest.key, picked.kind);
+  }
+  const keepsake = (item) => part('keepsake', {
+    tile: item.tile, name: item.gift, text: memoryOf(item.gift, getLanguage()),
+    decorate: portrait(app.game, 'keepsakes', item.tile)
+  });
+  if (album) {
+    if (!page.album.length) rows.push(part('paragraph', { text: t('emptyAlbum') }));
+    for (const memory of page.album) {
+      rows.push(keepsake(memory), part('paragraph', { text: memory.result }));
+    }
+  } else if (receipt) {
+    rows.push(keepsake(receipt), part('group', { appearance: 'petition' }, part('paragraph', { text: receipt.result }),
+      part('strong', { appearance: 'planScore', text: rewardWords(receipt.reward) || t('collected') })),
+    button(t(page.phase === 'done' ? 'closeChapter' : 'nextLetter'), () => readLetter(id), { name: 'nextLetter', kind: 'primary' }));
+  } else if (page.phase === 'done') {
+    rows.push(part('paragraph', { text: picked.result }),
+      button(t('againLetter'), () => {
+        if (!restartLetter(s, id).why) { persist(true); readLetter(id); }
+      }, { name: 'restartLetter', note: t('keepAlbum'), kind: 'jade' }));
+  } else {
+    rows.push(part('paragraph', { text: page.body }));
+    if (page.phase === 'new') {
+      rows.push(part('group', { appearance: 'choices' }, ...page.choices.map((option, i) =>
+        button(option.label, () => choose(i), { name: 'reply' + i, kind: i ? 'jade' : 'primary',
+          note: option.goal + '\n' + (rewardWords(option.reward) || t('collected')) }))));
+    } else if (page.phase === 'ready') {
+      rows.push(button(t('openReply'), accept, { name: 'claimLetter', kind: 'primary', note: picked.label + ' · ' + picked.goal }));
+    } else {
+      rows.push(part('group', { appearance: 'petition' }, part('strong', { text: picked.label }),
+        part('paragraph', { text: picked.goal })),
+      button(page.working ? waitForLetter(s, page) : t('guideLetter'), guide, {
+        name: 'guideLetter', kind: 'primary', disabled: page.working, note: page.working ? '' : t('guideNote')
+      }));
+      if (!page.working) rows.push(button(t('changeRuling') + ' · ' + page.choices[1 - page.choice].label, () => choose(1 - page.choice),
+        { name: 'changeRuling', note: page.choices[1 - page.choice].goal }));
+    }
+  }
+  rows.push(button(t('visitPerson', { who: page.name }), () => walkTo(id), { name: 'visitNeighbor', kind: 'jade' }));
+  rows.push(button(album ? t('backToPost') : t('albumTitle') + '    ' + size + ' / 24', openAlbum, { name: 'keepsakes', kind: 'jade' }));
+  return rows;
+}
+
+function exploreQuay(id) {
+  if (!scenic) {
+    closeSheet(false);
+    scenery(true);
+  }
+  const x = quayCenter(id);
+  setCamera(x - STAGE.width / 2.8, 1052 - STAGE.height / 2.8, 1.4);
+  if (id != null) {
+    visitor = id + 1;
+    app.view.float(neighbors(app.state, getLanguage())[id].token.gift, x, 1010);
+  } else app.view.float(t('riverStage' + app.state.rank), x, 1042);
+  paintTop();
+}
+
+function walkTo(id) {
+  if (scenic) scenery(false);
+  const card = neighbors(app.state, getLanguage())[id];
+  const person = app.view.people().find(p => p.id === id);
+  const rect = card.phase === 'visit' || !person ? rectOf(card.spot) :
+    { x: person.x - person.w / 2, y: person.y - person.h, w: person.w, h: person.h };
+  const zoom = 1.4, tall = frame().tall;
+  setCamera(rect.x + rect.w / 2 - STAGE.width * (tall ? .5 : .32) / zoom,
+    rect.y + rect.h / 2 - STAGE.height * (tall ? .24 : .49) / zoom, zoom);
+  app.view.focus(card.phase === 'visit' ? rect : null);
+  openSheet({ type: 'neighbor', id });
+}
+
+function neighborSheet({ id }) {
+  const card = neighbors(app.state, getLanguage())[id];
+  const rows = [
+    part('heading', { text: t('neighborTitle') }),
+    part('portraitCard', {
+      key: id, decorate: portrait(app.game, 'neighbor', id), name: card.name + ' · ' + card.job,
+      caption: card.title, stamp: t('bondLevel', { bond: card.bondName, n: card.bond })
+    }),
+    part('paragraph', { text: card.body })
+  ];
+  const answer = index => {
+    if (visitNeighbor(app.state, id, index).why) return;
+    app.sound.play(card.phase === 'place' ? 'seal' : 'letter');
+    persist(true);
+    app.view.setCountyActivity(app.state);
+    if (card.phase === 'invite') return walkTo(id);
+    app.view.focus(null);
+    openSheet({ type: 'neighbor', id });
+  };
+  const gift = item => part('keepsake', {
+    tile: item.tile, name: item.gift, text: memoryOf(item.gift, getLanguage()),
+    decorate: portrait(app.game, 'keepsakes', item.tile)
+  });
+  if (card.phase === 'visit') rows.push(part('strong', { text: t('meetHere', { place: card.place }) }));
+  if (card.phase === 'place') {
+    card.gifts.forEach((item, i) => rows.push(gift(item),
+      button(card.choices[i], () => answer(i), { name: 'answer-' + i, kind: 'primary' })));
+  } else if (card.choices.length) {
+    rows.push(part('group', { appearance: 'choices' }, ...card.choices.map((text, i) =>
+      button(text, () => answer(i), { name: 'answer-' + i, kind: i ? 'jade' : 'primary' }))));
+  }
+  if (card.token && card.phase === 'close') {
+    rows.push(gift(card.token), button(t('showQuay'), () => exploreQuay(id), { name: 'seeGift', kind: 'jade', note: t('keepsakeHere') }));
+  }
+  rows.push(button(t('visitBack'), () => { app.view.focus(null); readLetter(id); },
+    { name: 'backLetter', kind: card.phase === 'letter' ? 'primary' : 'jade', note: card.growth }));
+  if (card.notes.length) rows.push(part('group', { appearance: 'petition' },
+    part('strong', { text: t('yourMemories') }),
+    ...card.notes.map(text => part('paragraph', { text }))));
+  return rows;
+}
+
 const TARGET_SHEETS = {
+  neighbor: neighborSheet,
+  letters: letterSheet,
   harbor({ key }) {
     const s = app.state;
     const byWard = new Map();
@@ -661,12 +1014,12 @@ const TARGET_SHEETS = {
       part('paragraph', { appearance: 'muted', text: t('seasonAdvice' + current.season) })
     ];
   },
-  plot({ key }) {
+  plot({ key, recommended }) {
     const s = app.state,
       plot = s.plots[key],
       ward = Math.floor(key / PLOTS_PER_DISTRICT);
     if (!plot.kind) {
-      const choices = Object.keys(BUILDINGS).sort((a, b) => BUILDINGS[a].rank - BUILDINGS[b].rank);
+      const choices = Object.keys(BUILDINGS).sort((a, b) => Number(b === recommended) - Number(a === recommended) || BUILDINGS[a].rank - BUILDINGS[b].rank);
       return [
         part('heading', { text: `${t('ward', { n: ward + 1 })} · ${t('empty')} ${key % PLOTS_PER_DISTRICT + 1}` }),
         part('paragraph', { appearance: 'muted', text: t(rules.RIVERSIDE.has(key) ? 'riverPlotNote' : 'emptyNote') }),
@@ -679,7 +1032,7 @@ const TARGET_SHEETS = {
             const plan = plotPlan(s, key, kind);
             const disabled = Boolean(why || q?.why);
             return part('action', {
-              name: 'build-' + kind, appearance: 'choice', disabled,
+              name: 'build-' + kind, appearance: recommended === kind ? 'jade' : 'choice', disabled,
               onDisabledTap: disabled ? () => toast(note) : undefined,
               action: () => {
                 doUpgrade({ type: 'plot', key, kind });
@@ -708,7 +1061,7 @@ const TARGET_SHEETS = {
       }))
     ];
   },
-  ward({ key }) {
+  ward({ key, recommended }) {
     const s = app.state;
     const recommendation = rules.wardRecommendation(key);
     if (!rules.wardIsOpen(s, key)) {
@@ -734,9 +1087,9 @@ const TARGET_SHEETS = {
       recommendation ? part('paragraph', { appearance: 'planScore', text: t('recommend' + cap(recommendation)) }) : null,
       part('group',
         { appearance: 'choices' },
-        ...[...ZONES, null].map((zone) => {
+        ...[...ZONES, null].sort((a, b) => Number(b === recommended) - Number(a === recommended)).map((zone) => {
           return part('action', {
-            name: 'zone-' + (zone ?? 'none'), appearance: 'choice', pressed: s.districts[key].zone === zone,
+            name: 'zone-' + (zone ?? 'none'), appearance: recommended === zone ? 'primary' : 'choice', pressed: s.districts[key].zone === zone,
             action: () => {
               rules.zone(s, key, zone);
               app.sound.play('tap');
@@ -793,7 +1146,8 @@ const TARGET_SHEETS = {
       works = s.works.find((w) => w.type === 'rank');
     const parts = [
       part('heading', { text: t('yamenTitle', { rank: t('r' + s.rank) }) }),
-      architecture('yamen', s.rank, FINAL_RANK, { facility: true, rank: true })
+      architecture('yamen', s.rank, FINAL_RANK, { facility: true, rank: true }),
+      button(t('showQuay'), () => exploreQuay(), { name: 'showQuay', note: t('riverStage' + s.rank), kind: 'jade' })
     ];
     if (s.pendingTax >= 1) parts.push(button(t('collect'), collect, { note: t('taxWaiting', { n: amount(s.pendingTax) }), kind: 'jade' }));
     if (!need) {
@@ -947,7 +1301,7 @@ const TAB_SHEETS = {
         const spec = TALENTS.find((x) => x.id === talent.id);
         return part('group',
           { appearance: 'talent' },
-          part('label', { appearance: 'portrait r-' + spec.rarity, text: t('t_' + talent.id).slice(0, 1) }),
+          part('label', { appearance: 'portrait r-' + spec.rarity, decorate: portrait(app.game, 'talent', TALENTS.indexOf(spec)), text: t('t_' + talent.id).slice(0, 1) }),
           part('group',
             {},
             part('strong', { text: t('t_' + talent.id) }),
@@ -1033,7 +1387,7 @@ function collect() {
 function claim() {
   const goal = claimGoal(app.state);
   if (!goal) return;
-  app.sound.play('chime');
+  app.sound.play('harvest');
   toast(`${t('goalDone')} ${rewardWords(goal.reward)}`);
   afterChange();
 }
@@ -1071,6 +1425,7 @@ function promote() {
   const s = app.state,
     next = rules.promote(s, now());
   if (!next) return;
+  carryNeighbors(s, next);
   const county = JSON.parse(JSON.stringify(next));
   slots[app.slot].update((data) => {
     recordTerm(data, (s.time - s.started) / HOUR);
@@ -1084,15 +1439,17 @@ function promote() {
 // Short status notices remain in the game layer and its semantic tree.
 const notices = [];
 function paintNotices() {
-  if (!notices.length) return app.ui.hide('notices');
-  let y = 113;
+  if (scenic || !notices.length) return app.ui.hide('notices');
+  const { base, small, font } = frame();
+  let y = base + 4;
   const items = [];
   for (const notice of notices) {
-    const lines = wrapText(notice.words, 398, 16);
-    const height = lines.length * 22 + 16;
-    items.push(panel('notice-paper-' + notice.id, 425, y, 430, height, 0x334940, { card: { radius: 10 } }),
-      ...lines.map((line, i) => label('notice-' + notice.id + '-' + i, line, 441, y + 8 + i * 22, 398, 22, {
-        color: 0xfff8ec, size: 16, ...(i === 0 ? { role: 'status', label: notice.words } : {})
+    const lines = wrapText(notice.words, 398, font);
+    const lineStep = small ? 31 : 22;
+    const height = lines.length * lineStep + 16;
+    items.push(panel('notice-paper-' + notice.id, (STAGE.width - 430) / 2, y, 430, height, 0x334940, { card: { radius: 10 } }),
+      ...lines.map((line, i) => label('notice-' + notice.id + '-' + i, line, (STAGE.width - 398) / 2, y + 8 + i * lineStep, 398, lineStep, {
+        color: 0xfff8ec, size: font, ...(i === 0 ? { role: 'status', label: notice.words } : {})
       })));
     y += height + 6;
   }
@@ -1144,7 +1501,7 @@ function present(report) {
     } else if (work.type === 'node') app.view.built(LAYOUT.nodes[work.key]);
     else if (work.type === 'wall' || work.type === 'tower' || work.type === 'camp') app.view.built(rectOf(work));
     else if (work.type === 'rank') {
-      toast(t('rankUp', { rank: t('r' + work.level) }));
+      toast(t('rankUp', { rank: t('r' + work.level) }) + ' · ' + t('riverStage' + work.level));
       app.game?.flash(0xfff1c8, 0.3);
       for (let i = 0; i < 4; i++) app.game?.after(i * 0.25, () => app.view.coins(200 + i * 100, 360, 24));
       if (work.level === FINAL_RANK) toast(t('termDone'));
@@ -1204,7 +1561,6 @@ function updateLanguage() {
   document.documentElement.lang = getLanguage() === 'zh' ? 'zh-CN' : 'en';
   document.title = t('pageTitle');
   app.game?.canvas.setAttribute('aria-label', t('title'));
-  $('#rotateHint').textContent = t('rotateHint');
   app.screens?.refresh();
   if (app.screen === 'play') afterChange(true);
 }
@@ -1232,6 +1588,7 @@ async function returnToTitle() {
   app.screen = 'loading';
   $('#loading').hidden = false;
   try {
+    countyRenderer.dispose();
     app.semanticSurface.dispose();
     app.ui.dispose();
     app.inspector.dispose();
@@ -1243,18 +1600,28 @@ async function returnToTitle() {
   return true;
 }
 
-function enterCounty(index, keyboard) {
+async function enterCounty(index, keyboard) {
   if (app.screen !== 'title') return;
   const saved = slots[index].data.county;
   app.slot = index;
   app.state = saved ? JSON.parse(JSON.stringify(saved)) : rules.createCounty({
     seed: Number(params.get('seed') ?? Math.floor(Math.random() * 1e6)), now: now()
   });
-  app.screens.hideTitle();
   app.sound.start();
+  app.screen = 'entering';
+  // Keep the cover on screen until the first complete painting arrives.
+  // A short entry should not flash the boot screen.
+  const cover = $('#loading');
+  cover.classList.add('entering');
+  cover.hidden = false;
+  await paintMap(true);
+  cover.hidden = true;
+  cover.classList.remove('entering');
+  app.screens.hideTitle();
   app.screen = 'play';
+  showCounty();
   app.view.setCountyActivity(app.state);
-  afterChange(true);
+  afterChange();
   welcomeBack();
   if (app.screens.modal === 'away') return;
   if (keyboard && !app.ui.focus('taxBubble', { via: 'keyboard' })) app.ui.focus('map-yamen-0', { via: 'keyboard' });
@@ -1265,6 +1632,7 @@ function enterCounty(index, keyboard) {
 document.addEventListener('keydown', (event) => {
   if (!app.ui || event.defaultPrevented) return;
   if (event.key === 'Escape') {
+    if (scenic) { scenery(false); event.preventDefault(); return; }
     if (app.screens.back() || (app.sheet && (closeSheet(), true))) event.preventDefault();
     return;
   }
@@ -1280,17 +1648,17 @@ document.addEventListener('keydown', (event) => {
 }, true);
 
 async function boot() {
-  fit();
   const semantics = createUiSemantics({ maxNodes: 1024 });
   const bridge = bridgeUiSemantics(semantics);
   const uiDensity = uiRenderDensity({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio,
     coarse: matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0,
-    screenWidth: screen.width, screenHeight: screen.height }, STAGE);
+    screenWidth: screen.width, screenHeight: screen.height });
   const game = await play({
-    width: STAGE.width * 0.75, height: STAGE.height * 0.75, parent: host, transparent: true, semantics: bridge,
+    width: 960, height: 540, fit: 'expand', portrait: { width: 450, height: 672 },
+    parent: host, transparent: true, semantics: bridge,
     pixelRatio: uiDensity, audio: typeof globalThis.AudioContext === 'function',
     renderMode: 'on-demand',
-    arrange: () => app.ui?.arrange(),
+    arrange: reframe,
     update: (seconds) => {
       if (app.screen !== 'play') return;
       app.view.update(Math.min(0.1, seconds));
@@ -1300,6 +1668,7 @@ async function boot() {
   });
   game.reducedMotion = preferences.data.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   app.game = game;
+  reframe(game);
   app.view = createView(game);
   showCounty();
   app.sound = createSound(game, { sound: preferences.data.sound, music: preferences.data.music });
@@ -1309,11 +1678,11 @@ async function boot() {
     semantics, canvas: game.canvas, width: STAGE.width * 0.75, height: STAGE.height * 0.75, label: t('title')
   });
   app.inspector = createInspector(game, app.ui, {
-    close: () => closeSheet(), compact: () => stageScale < 0.72, allowPointer
+    close: () => closeSheet(), frame, allowPointer
   });
   app.screens = createScreens(game, app.ui, {
-    slots, problems, preferences, uiDensity, isPlaying: () => app.screen === 'play', isCompact: () => stageScale < 0.72,
-    onEnter: enterCounty, onSetting: changePreference, onReturnTitle: returnToTitle,
+    slots, problems, preferences, uiDensity, isPlaying: () => app.screen === 'play', isCompact: () => stageScale < .96,
+    onOpen: () => app.sound.start(), onEnter: enterCounty, onSetting: changePreference, onReturnTitle: returnToTitle,
     onAwayClose: () => app.ui.focus('taxBubble')
   });
   updateLanguage();
@@ -1323,8 +1692,11 @@ async function boot() {
   $('#loading').hidden = true;
   setInterval(tick, 1000);
   app.ready = true;
-  // Decode the county painting after the title controls are available.
-  requestAnimationFrame(() => { void loadTerrain().then(() => paintMap(true)); });
+  // The inspector and the worker decode their own atlas in parallel.
+  requestAnimationFrame(() => { void loadBuildings().then(() => {
+    previewCache.clear();
+    if (app.sheet) paintSheet();
+  }); });
 }
 
 
