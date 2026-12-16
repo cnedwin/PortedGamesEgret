@@ -167,9 +167,9 @@ export function mount(kind, detail) {
   else horse(b, kind, detail);
   soldier(b, kind === 'horsebow' || kind === 'whitehorse' ? 'bow' : 'spear', detail, y);
   for (const d of [-1, 1]) {
-    const knee = [d * (tall ? 0.164 : 0.128), y + 0.166, 0.071],
-      heel = [d * (tall ? 0.185 : 0.14), y + 0.06, -0.02];
-    b.coat.limb(WHITE, [d * 0.072, y + 0.242, 0], knee, 0.05, 0.042, 4, true);
+    const knee = [d * (tall ? 0.164 : 0.128), y + 0.205, 0.071],
+      heel = [d * (tall ? 0.185 : 0.14), y + 0.099, -0.02];
+    b.coat.limb(WHITE, [d * 0.072, y + 0.282, 0], knee, 0.05, 0.042, 4, true);
     b.plain.limb(BLACK, knee, heel, 0.037, 0.029, 4, true);
     b.plain.limb(BLACK, heel, [heel[0], heel[1], 0.039], 0.031, 0.021, 4, true);
     if (detail) b.plain.limb(GOLD, heel, [heel[0], heel[1] - 0.015, 0.026], 0.015, 0.013, 3);

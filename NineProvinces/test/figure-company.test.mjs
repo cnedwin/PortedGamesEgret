@@ -84,7 +84,7 @@ test('the seated and standing commander replace the ranker head, with a separate
       assert(!active.some((m) => /troops-(helm|topknot)-/.test(m.name)), 'no doubled face');
       const matrix = (key) => active.find((m) => m.name === 'troops-' + key + '-plain').instanceMatrices.slice(0, 16);
       assert(total(active) < 3400);
-      return { head: matrix(chief), cloth: matrix('cape-' + chief) };
+      return { head: matrix(chief), cloth: matrix('mantle') };
     };
     const start = pose(-0.7),
       end = pose(0.7);
@@ -239,5 +239,100 @@ test('city gate leaves and dust share a centred portal, including oblique approa
     portal.destroy();
     assert.equal(scene.children.length, 0);
     assert(root.children.every((m) => m.geometry.isDisposed && m.material.isDisposed));
+  }
+});
+
+test('every knee remains joined to its own moving thigh through stops, turns and full strides', async () => {
+  const { HIP, KNEE } = await import('../src/view3d/figure-company.mjs');
+  for (const quality of ['low', 'high']) {
+    const { place } = company(quality);
+    let min = Infinity,
+      max = -Infinity;
+    for (const travel of [0, 0.5, 1]) {
+      for (let i = 0; i < 24; i++) {
+        const active = place('spear', { phase: (i * Math.PI) / 12, yaw: 0.5 * i, travel, lean: 0.14 });
+        const matrices = (name) => active.find((m) => m.name === 'troops-' + name + '-plain').instanceMatrices;
+        const thigh = matrices('thigh'),
+          boot = matrices('boot');
+        for (const j of [0, 16]) {
+          for (let axis = 0; axis < 3; axis++) {
+            const knee = thigh[j + 12 + axis] + (KNEE - HIP) * thigh[j + 4 + axis];
+            assert(Math.abs(knee - boot[j + 12 + axis]) < 2e-6, 'unbroken joint in world space');
+          }
+          const dot = [4, 5, 6].reduce((v, k) => v + thigh[j + k] * boot[j + k], 0);
+          const norm = (a) => Math.hypot(...a.slice(j + 4, j + 7));
+          const cosine = dot / (norm(boot) * norm(thigh));
+          min = Math.min(min, cosine);
+          max = Math.max(max, cosine);
+        }
+      }
+    }
+    assert(min < 0.5 && max > 0.94, 'a bent recovery knee and an extended support leg');
+  }
+});
+
+test('officers retain distinct mantle dyes in a shared stream with local mipmapped fabric and metal', () => {
+  const { scene, troops } = company('high');
+  troops.begin();
+  for (const [i, leader] of ['guanyu', 'huangzhong', 'yuanshao'].entries()) {
+    troops.add(i ? 'bow' : 'spear', i, 0, 0, 0, [0.12, 0.6, 0.29], 0, 1, 0, 0, leader);
+  }
+  troops.end();
+  const cape = scene.getObjectByName('troops-mantle-plain');
+  assert.equal(cape.count, 3);
+  assert.equal(new Set([0, 3, 6].map((i) => cape.instanceColors[i])).size, 3);
+  const armour = scene.getObjectByName('troops-spear-plain').material;
+  assert.equal(armour.map, cape.material.map);
+  assert.equal(armour.metallicRoughnessMap, scene.getObjectByName('troops-huangzhong-plain').material.metallicRoughnessMap);
+  for (const texture of [armour.map, armour.metallicRoughnessMap]) {
+    assert.equal(texture.mipmaps, true);
+    assert(texture.source.data.byteLength <= 65536);
+  }
+  for (const mesh of scene.children.filter((m) => m.material.map)) {
+    const uv = mesh.geometry.getAttribute('uv');
+    assert.equal(uv.count, mesh.geometry.getAttribute('position').count);
+    assert(uv.data.every(Number.isFinite));
+  }
+});
+
+test('formation slot defines complexion and headdress independently of stride and gaze', () => {
+  const { scene, troops } = company('low');
+  const uniform = (phase) => {
+    troops.begin();
+    for (const [i, seed] of [0, 1.75, 7.71].entries()) {
+      troops.add('bow', i, 0, 0, 0, [0.12, 0.6, 0.29], 0, 1, phase, 1, null, 0, Math.sin(phase) * 0.15, seed);
+    }
+    troops.end();
+    const helmets = scene.getObjectByName('troops-helm-plain').count;
+    const knots = scene.getObjectByName('troops-topknot-plain').count;
+    const tones = scene.getObjectByName('troops-bow-plain').instanceColors.slice(0, 9);
+    assert.equal(helmets + knots, 3);
+    assert(helmets && knots);
+    assert.notEqual(tones[0], tones[3]);
+    return { helmets, knots, tones };
+  };
+  assert.deepEqual(uniform(0), uniform(2.3));
+});
+
+test('The four wheels share the vehicle finish, roll about fixed centres and add no per-frame geometry',()=>{
+  for(const q of ['high','low']){
+    const {place}=company(q);
+    const first=place('ram-frame'),wheel=first.find(m=>m.name==='troops-ram-wheel-plain');
+    const frame=first.find(m=>m.name==='troops-ram-frame-plain');
+    assert.equal(wheel.count,4);
+    assert.ok(frame.material.map&&frame.material.metallicRoughnessMap);
+    assert.equal(wheel.material,frame.material);
+    for(const m of [frame,wheel]){
+      const uv=m.geometry.getAttribute('uv').data;
+      assert.ok(uv.every(Number.isFinite));
+      assert.ok(uv.every((n,i)=>!(i%2)||n>0&&n<1));
+    }
+    const before=wheel.instanceMatrices.slice(0,64);
+    place('ram-frame',{phase:1.1});
+    for(let i=0;i<64;i+=16){
+      assert.notDeepEqual(wheel.instanceMatrices.slice(i,i+12),before.slice(i,i+12));
+      assert.deepEqual(wheel.instanceMatrices.slice(i+12,i+16),before.slice(i+12,i+16));
+    }
+    place('ram-frame');assert.deepEqual(wheel.instanceMatrices.slice(0,64),before);
   }
 });

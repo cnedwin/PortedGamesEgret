@@ -1,6 +1,12 @@
 // Reusable, local-space Han miniature parts. Bake the relief of the eaves into the same
 // geometry as the tiles, so a whole city still needs only three material submissions.
-import { createBoxGeometry3D, createCylinderGeometry3D, createGeometry3D, createGeometryBuilder3D, createIcosahedronGeometry3D } from '@egret/engine/world3d';
+import {
+  createBoxGeometry3D,
+  createCylinderGeometry3D,
+  createGeometry3D,
+  createGeometryBuilder3D,
+  createIcosahedronGeometry3D
+} from '@egret/engine/world3d';
 
 export const UNIT = {
   box: createBoxGeometry3D({ width: 1, height: 1, depth: 1 }),
@@ -29,7 +35,8 @@ function facets() {
   }
   return {
     face,
-    build: (joinery = false) => createGeometry3D({ positions, colors, indices, uvs: joinery ? new Float32Array((positions.length / 3) * 2) : undefined })
+    build: (joinery = false) =>
+      createGeometry3D({ positions, colors, indices, uvs: joinery ? new Float32Array((positions.length / 3) * 2) : undefined })
   };
 }
 
@@ -55,6 +62,60 @@ function taperedBase(r = 0.43, closed = true) {
   return build(true);
 }
 UNIT.batter = taperedBase();
+// Uncapped square posts meet the beam and sill. Their darker ends and a
+// narrow highlight on the arris bring the lacquer out of the shadow.
+function paintedPost() {
+  const { face, build } = facets();
+  for (const sign of [-0.5, 0.5]) {
+    face(1, [-sign, -0.5, sign, 0.72], [sign, -0.5, sign, 1.43], [sign, 0.5, sign, 0.73], [-sign, 0.5, sign, 0.32]);
+    face(1, [sign, -0.5, sign, 1.36], [sign, -0.5, -sign, 0.76], [sign, 0.5, -sign, 0.41], [sign, 0.5, sign, 0.53]);
+  }
+  return build(true);
+}
+UNIT.pillar = paintedPost();
+
+// Narrow segments follow the spring of the opening into a deep, dark tunnel.
+// The pale band projects past the arch, catching low sunlight along the rim.
+function gateVault() {
+  const { face, build } = facets();
+  const span = [
+    [-0.53, 0.48],
+    [-0.489, 0.614],
+    [-0.371, 0.724],
+    [-0.198, 0.802],
+    [0, 0.82],
+    [0.198, 0.802],
+    [0.371, 0.724],
+    [0.489, 0.614],
+    [0.53, 0.48]
+  ];
+  for (let i = 1; i < span.length; i++) {
+    const [x, h] = span[i - 1],
+      [u, k] = span[i];
+    for (const z of [-0.762, 0.762]) {
+      const wall = [
+        [x, h, z],
+        [u, k, z],
+        [u, 1, z],
+        [x, 1, z]
+      ];
+      face(0.96, ...(z > 0 ? wall : wall.reverse()));
+      const soffit = [
+        [x, h, z, 0.72],
+        [x, h, 0, 0.23],
+        [u, k, 0, 0.23],
+        [u, k, z, 0.72]
+      ];
+      face(0.58, ...(z > 0 ? soffit : soffit.reverse()));
+    }
+    const rim = (x, h) => [x * 1.2, h + 0.071, 0.844];
+    face(i % 2 ? 1.09 : 1.36, [x, h, 0.844], [u, k, 0.844], rim(u, k), rim(x, h));
+    face(0.61, [x, h, 0.844], [x, h, 0.762], [u, k, 0.762], [u, k, 0.844]);
+    face(0.87, rim(x, h), rim(u, k), [u * 1.2, k + 0.071, 0.762], [x * 1.2, h + 0.071, 0.762]);
+  }
+  return build(true);
+}
+UNIT.vault = gateVault();
 UNIT.room = taperedBase(0.497, false);
 UNIT.coping = taperedBase(0.465);
 const opening = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0];
@@ -128,7 +189,10 @@ function tileCanopy(ridge, lower) {
       face(shade, ...points);
     }
   }
-  connect(drip, lip, 0.255);
+  connect(drip, lip, 0.3);
+  // Return under the eaves to the timber beam. Without this face, street
+  // views look straight through the back of the roof above each bracket.
+  connect(ring(0.55, -0.166), drip, 0.42);
   connect(lip, edge, 1.72);
   connect(edge, sweep, 0.9);
   const shoulder = !lower && ridge > 0.15 ? ring(0.72, 0.538) : null;
@@ -251,7 +315,7 @@ export function pavilion(
       color
     });
   let base = 0;
-  const column = ornate ? 0x652516 : 0x502b21;
+  const column = ornate ? 0x86341f : 0x683425;
   const panel = (px, py, pz, width, height, color, shape = UNIT.panel) =>
     b.body.add(shape, { position: at(px, py, pz), scale: [width, height, 1], rotation, color });
   for (let i = 0; i < tiers; i++) {
@@ -280,7 +344,13 @@ export function pavilion(
       block(0, base + height * 0.83, d * 0.5 + 0.085, w + 0.19, 0.042, 0.07, ornate ? 0xa37a42 : 0x76442a);
       for (let j = 0; j <= bays; j++) {
         const offset = w * (j / bays - 0.5);
-        block(offset, base + height * 0.49, d * 0.5 + 0.07, ornate ? 0.116 : 0.083, height, ornate ? 0.118 : 0.093, column);
+        b.body.add(UNIT.pillar, {
+          position: at(offset, base + height * 0.49, d * 0.5 + 0.07),
+          rotation,
+          scale: [ornate ? 0.116 : 0.083, height, ornate ? 0.118 : 0.093],
+          color: column,
+          keepColors: true
+        });
         if (ornate) {
           b.body.add(UNIT.bracket, {
             position: at(offset, base + height - 0.135, d * 0.5 + 0.121),

@@ -6,19 +6,45 @@ import {
 } from '@egret/engine/world3d';
 
 export const SIEGE_COLORS = {
-  timber: 0x754133,
-  darkWood: 0x392529,
-  edgeWood: 0xac5f39,
-  planks: [0x5f3731, 0x91512f, 0x673622, 0x975c36],
-  iron: 0x293444,
-  ironEdge: 0x778080,
-  bronze: 0xd1994c,
-  rope: 0xc5aa7c,
-  linen: 0xae754d,
-  hide: 0x85523a,
-  flag: 0xf5eee0,
-  flagTrim: 0xb5a990
+  timber: 0x73503b,
+  darkWood: 0x4a3429,
+  edgeWood: 0x957055,
+  planks: [0x684a39, 0x76573e, 0x71513b, 0x815e42],
+  iron: 0x414448,
+  ironEdge: 0x77766d,
+  bronze: 0x9b7349,
+  rope: 0xb0956c,
+  linen: 0x88705a,
+  hide: 0x644535,
+  flag: 0xdecbae,
+  flagTrim: 0x9b866e
 };
+
+const C=SIEGE_COLORS;
+const metal=new Set([C.iron,C.ironEdge,C.bronze]);
+const hide=new Set([C.linen,C.hide,C.rope]);
+function finish(builder,parts){
+  const g=builder.build(), uv=g.getAttribute('uv').data;
+  let i=0;
+  for(const {source,row,length,offset,dim} of parts){
+    // Use local coordinates before joining, so grain follows each plank
+    // through its rotation. Separate UVs at each face keep the seams crisp.
+    const coords=source.getAttribute('position').data;
+    const axis=dim?dim.indexOf(Math.max(...dim)):0;
+    const normal=dim&&source.getAttribute('normal').data;
+    const a=(axis+1)%3,b=(axis+2)%3;
+    for(let j=0;j<coords.length;j+=3,i++){
+      let u=uv[2*i], v=uv[2*i+1];
+      if(dim){
+        const side=Math.abs(normal[j+a])>.5?b:a;
+        if(Math.abs(normal[j+axis])<.5){u=coords[j+axis]+.5;v=coords[j+side]+.5;}
+      }else if(row===0){[u,v]=[v,u];}
+      uv[2*i]=offset+u*length;
+      uv[2*i+1]=(row*64+4.5+v*55)/256;
+    }
+  }
+  return g;
+}
 
 const cube = createBoxGeometry3D();
 const axleTurn = [0, 0, Math.PI / 2];
@@ -26,8 +52,21 @@ const wheelTurn = [0, Math.PI / 2, 0];
 
 /** Bake all fixed surfaces and all faction-dyed cloth into two shared meshes. */
 export function siegeBuilder(detail) {
-  const plain = createGeometryBuilder3D();
-  const coat = createGeometryBuilder3D();
+  function layer(dyed) {
+    const builder=createGeometryBuilder3D(), parts=[];
+    return {
+      add(source,opts){
+        const c=opts.color, row=dyed?3:metal.has(c)?1:hide.has(c)?2:0;
+        const dim=source===cube?opts.scale:null;
+        const length=dim?Math.max(.27,Math.min(2,Math.max(...dim)*1.8)):1;
+        parts.push({source,row,dim,length,offset:(parts.length*.38197)%1});
+        builder.add(source,opts);
+      },
+      build:()=>finish(builder,parts)
+    };
+  }
+  const plain = layer(false);
+  const coat = layer(true);
   let clothCount = 0;
   const block = (color, position, scale, rotation) => plain.add(cube, { color, position, scale, rotation });
   const cloth = (color, position, scale, rotation) => {
@@ -50,32 +89,28 @@ export function siegeBuilder(detail) {
     plain.add(cube, { color, position, scale: [width, length, depth], quaternion });
   }
 
-  function wheels(x, zOffsets, radius) {
-    const { timber, darkWood, edgeWood, iron, ironEdge, bronze } = SIEGE_COLORS;
-    const rim = createTorusGeometry3D({ radius: radius * .86, tube: radius * .14, radialSegments: 4,
-      tubularSegments: detail ? 12 : 8 });
-    const band = createTorusGeometry3D({ radius: radius * .92, tube: radius * .065, radialSegments: 3,
-      tubularSegments: 12 });
-    for (const z of zOffsets) {
-      round(darkWood, [0, radius, z], .031, .031, x * 2, 6, axleTurn);
-      for (const side of [-1, 1]) {
-        const axle = side * x;
-        plain.add(rim, { position: [axle, radius, z], rotation: wheelTurn, scale: [1, 1, 1.35], color: iron });
-        if (detail) plain.add(band, { position: [axle + side * radius * .11, radius, z],
-          rotation: wheelTurn, color: ironEdge });
-        const spokes = detail ? 6 : 4;
-        for (let i = 0; i < spokes; i++) {
-          const angle = i * Math.PI * 2 / spokes;
-          beam(i % 2 ? timber : edgeWood, [axle, radius, z],
-            [axle, radius + Math.cos(angle) * radius * .8, z + Math.sin(angle) * radius * .8], radius * .2);
-        }
-        round(timber, [axle, radius, z], radius * .37, radius * .37, radius * .54, 8, axleTurn);
-        round(bronze, [axle + side * radius * .29, radius, z], radius * .22, radius * .22, radius * .105, 6, axleTurn);
-      }
+  function wheel(axle, y, z, radius, side) {
+    const { timber, darkWood, edgeWood, iron, bronze }=C;
+    const rim=createTorusGeometry3D({radius:radius*.855,tube:radius*.145,radialSegments:4,
+      tubularSegments:detail?16:12});
+    plain.add(rim,{position:[axle,y,z],rotation:wheelTurn,scale:[1,1,1.56],color:iron});
+    const spokes=detail?8:6;
+    for(let i=0;i<spokes/2;i++){
+      const angle=i*Math.PI*2/spokes;
+      beam(i%2?timber:edgeWood,[axle,y-Math.cos(angle)*radius*.85,z-Math.sin(angle)*radius*.85],
+        [axle,y+Math.cos(angle)*radius*.85,z+Math.sin(angle)*radius*.85],radius*.154);
+    }
+    round(darkWood,[axle,y,z],radius*.34,radius*.34,radius*.53,6,axleTurn);
+    round(bronze,[axle+side*radius*.28,y,z],radius*.196,radius*.235,radius*.14,5,axleTurn);
+  }
+  function wheels(x,zOffsets,radius,separate=false){
+    for(const z of zOffsets){
+      round(C.darkWood,[0,radius,z],.031,.031,x*2,6,axleTurn);
+      if(!separate)for(const side of [-1,1])wheel(side*x,radius,z,radius,side);
     }
   }
 
   // Moving timber/stone parts need no faction-cloth draw. Complete equipment
   // still returns its original two non-empty surfaces.
-  return { block, round, beam, cloth, wheels, finish: () => ({ plain: plain.build(), coat: clothCount ? coat.build() : null }) };
+  return { block, round, beam, cloth, wheel, wheels, finish: () => ({ plain: plain.build(), coat: clothCount ? coat.build() : null }) };
 }
