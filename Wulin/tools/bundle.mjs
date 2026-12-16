@@ -11,13 +11,19 @@ const from=name=>fs.readFileSync(at(name),'utf8');
 const digest=input=>createHash('sha256').update(input).digest('hex');
 const map=()=>JSON.parse(from('index.html').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
 
-export function sourceHash(){
+export function sourceHash(vendor=at('vendor')){
   const h=createHash('sha256');
-  for(const dir of ['src','vendor']){
-    for(const file of fs.readdirSync(at(dir),{recursive:true}).filter(f=>f.endsWith(dir==='src'?'.mjs':'.js')).sort()){
-      const name=dir+'/'+file.split(path.sep).join('/');
-      h.update(name).update(from(name));
-    }
+  const src=fs.readdirSync(at('src'),{recursive:true}).filter(f=>f.endsWith('.mjs'));
+  for(const file of src.map(name=>name.split(path.sep).join('/')).sort()){
+    const name='src/'+file;
+    h.update(name).update(from(name));
+  }
+  // Only the restored engine snapshot is a build input. A local sync client
+  // can leave unrelated copies next to modules. Missing declared files fail.
+  const manifest=JSON.parse(from('engine-files.json'));
+  const engine=manifest.files.filter(name=>name.endsWith('.js'));
+  for(const file of [...engine,'importmap.js'].sort()){
+    h.update('vendor/'+file).update(fs.readFileSync(path.join(vendor,file),'utf8'));
   }
   return h.update(from('art-handoff/assets.mjs')).update(JSON.stringify(map())).update(from('tools/bundle.mjs')).digest('hex');
 }
