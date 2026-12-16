@@ -289,6 +289,7 @@ try {
   // A phone held upright.
   phone = await openPage(browser, `${server.url}${path}/?seed=2&lang=zh&faction=caocao&branch=free`, { width: 390, height: 844, touch: true });
   await until(phone, () => window.egretGame?.ready && window.egretGame.screen === 'play');
+  if(await state(phone,()=>Boolean(egretGame.app.sel)))await native(phone,'button:关闭',{part:'realm-close',surface:'realm'});
   await native(phone,'button:收起首月建议',{part:'coach-dismiss',surface:'coach'});
   await phone.waitForTimeout(600);
   const qiao = await phone.evaluate(() => window.egretGame.nodeAt('qiao'));

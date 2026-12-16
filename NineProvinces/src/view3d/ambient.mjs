@@ -114,10 +114,10 @@ export function createAmbient(scene, { quality = 'medium' } = {}) {
 
   return {
     counts,
-    update(dt, view, reduced = false) {
+    update(dt, view, reduced = false, framed = false) {
       // Reduced motion freezes the decorative world without changing the calendar palette.
       if (!reduced) time += dt;
-      const viewKey = `${view.x.toFixed(1)}:${view.z.toFixed(1)}:${view.d.toFixed(1)}`;
+      const viewKey = `${framed}:${view.x.toFixed(1)}:${view.z.toFixed(1)}:${view.d.toFixed(1)}`;
       elapsed += dt;
       if (viewKey === previousView && (reduced || elapsed < 1 / 24)) return;
       previousView = viewKey;
@@ -155,6 +155,8 @@ export function createAmbient(scene, { quality = 'medium' } = {}) {
           const x = anchor.x + Math.cos(angle) * radius;
           const z = anchor.y + Math.sin(angle) * radius * 0.65;
           const y = Math.max(0, sample.height) + 10 + i * 0.65 + Math.sin(angle * 2) * 1.1;
+          // Keep flocks in the skyline, away from the low inspection lens.
+          if (framed && z > view.z + view.d * .26) continue;
           const heading = Math.atan2(-Math.sin(angle), Math.cos(angle) * 0.65);
           const flap = Math.sin(time * 7.5 + i * 0.85) * 0.5;
           place(bodies, birdCount, x, y, z, 0, heading, 0, 0.9, 0.85, 2.6);

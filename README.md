@@ -102,9 +102,9 @@ The Morningstar Kingdom and the Nightraven Duchy meet on a floating diorama: rec
 
 ### 九州烽烟 · Nine Provinces Ablaze
 
-从中平元年黄巾起事到太康元年：执掌三十四路诸侯之一，经营城池、招揽五百多位武将、研究科技树、合纵连横；整个天下是一张可以缩放旋转的三维六角地图，军团按天行军，交兵时就在地图上那片地方亲自指挥即时战斗，攻城要先破城门；六条演义各有剧情树与抉择。
+从五个年代入局，执掌诸侯或自立旗号。在七十六城间巡看洛阳双宫和建业船坞，核算秋收前的军费，权衡卖粮、赈济与请匠的时机。军团在三维六角天下图上逐日行进，交锋时就地展开即时战场。也可直入「夕照南皮」，在落日前争夺城门与本营。
 
-From the Yellow Turbans in 184 to the Jin in 280: lead one of thirty-four lords, run cities, win over five hundred officers, climb a tree of inventions and make alliances. The whole realm is one 3D map of hexes to zoom and turn; armies march day by day, battles are commanded in real time on the very ground where they meet, and a siege must break the gate first; six tales branch with events and choices.
+Start in one of five eras as a historical lord or founder of your own faction. Visit 76 cities, from the palaces of Luoyang to the shipyards of Jianye. Budget for the months before harvest and weigh grain sales against relief and public works. Armies march across a 3D hex map and fight in real time where they meet. Jump straight into Nanpi for a race to capture the keep before sunset.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/NineProvinces/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/nine) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/nine) · [游戏指南 / Guide](NineProvinces/README.md)
 

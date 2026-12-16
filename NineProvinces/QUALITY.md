@@ -1,5 +1,29 @@
 # 品质验收 · Quality — 九州烽烟 · Nine Provinces Ablaze
 
+## 七十六城、阅阵与市集 · City tour, inspection and fairs (2026-12-16)
+
+白鹭 7.2.6，副本 `ae9cdef4`。默认发布图 30 个 ESM 块，共 2,562,186 字节，19 个启动预加载项。引擎副本未修改。原始过程截图与测试日志存放在仓库外。仓库内保留三张展示图和三张浏览器断言基线。
+
+- Mac Apple M4 Pro，macOS 27.2.1。最终包 `node tools/launch-bundle/build.mjs --check`、348 项 Node 测试、`node test/accept.mjs` 56 项通过。后者为 Chromium SwiftShader，覆盖武将创建、存读档、战役、南皮部署与战斗、竖横屏。标题、设置和战场已按新画面更新基线，未改变比较阈值。
+- Edge 159.0.4402.55，Metal。巡城按顺序走完 76 城并回到起点，关闭后战役 JSON 逐字一致。验过南皮阅阵、换队、回指挥、开战、Esc 和退出，阅阵前后战局 JSON 一致。最后的开局镜头调整前还单测了原生键盘 / 模拟手柄 14 项、战斗 HUD 12 项、战斗界面 28 项、静态缓存 8 项与名牌保留 5 项。这些浏览器脚本与 iPhone 真机结果分开计。
+- 城景详模每城 3 批，最多 16,362 个三角面，远景 1 批最多 660 面。南皮部署时仅兵模低档由 24,013 降至 21,352 面，高档从 24,869 增至 40,837 面，批次由 12 增至 17。预算不含地形、UI 和阴影。开场固定镜头流入地形块从 29 减至 17（1280×800），37 减至 16（390×844）。前者同机截图中差值超过 40 的通道约 0.0082%，后者逐像素一致。
+- 真实 iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2，低档自动选择，横屏视口 932×320，竖屏 430×775。局域网默认包实点新征程、刘备、故事、平原、巡城、换城、时辰、市集、立券、治略、转竖屏及返回。平原出粟当日粮 15,000 → 13,200。另一次真机路径在改动开局定位前也覆盖南皮阅阵、切队、返回、鸣鼓开战和退出。只关闭本次创建的 Safari 标签，复核无匹配页面并恢复原方向。未安装 App 或 Runner。
+
+| 5 秒窗口 / 5 s window | 游戏帧计数速率 / frames per second | rAF 间隔 p95 / ms |
+| --- | ---: | ---: |
+| 原版首页 / Previous title | 49.6 | 60 |
+| 新首页 / Title | 56.4 | 17 |
+| 原版平原入场 / Previous Pingyuan entry | 55.0 | 18 |
+| 新平原入场 / Pingyuan entry | 51.6 | 23 |
+| 新平原地形就绪 / After streaming | 60.1 | 18 |
+| 巡城 / City tour | 60.2 | 17 |
+
+同种子、同主公、同镜头的入场窗口仍有回退。不要用就绪后的成绩替换入场成绩。Safari 以 `egretGame.frames` 差值计速，p95 来自 rAF。短窗口不是长期帧率或 GPU 呈现帧数。手机接触点以实际事件位置校准，误触小地图的首次旧版记录已淘汰。未跑完整个 184–280 年代或长期热稳测试。
+
+**仍待改善**　Edge Metal 桌面高档首页 1280×800 约 60 FPS，319 个间隔 p95 16.8 ms。仓库 `node tools/quality.mjs NineProvinces --no-write` 的独立 SwiftShader 指标 F1 旧版 33.4 ms，本轮 50.0 ms，目标 16.7 ms。L1 限速冷启动旧版 4.4 秒，本轮 4.5 秒（10/5 Mbps、40 ms、CPU ×4），目标 3 秒。T2 英文竖屏 7 个控件全部达到 44×44 CSS px。以上为最后调整开局选主公镜头之前的首页数据，未改检测阈值。模拟经济与非玩家势力边界见 [BALANCE.md](BALANCE.md)。
+
+The release bundle passed 348 Node tests and 56 Chromium acceptance checks. Short physical-device samples distinguish early streaming from a settled view. The desktop SwiftShader frame budget and throttled cold start remain above target. No full historical playthrough or sustained thermal run was performed.
+
 ## 天下图软件渲染剩余成本 · Remaining software-rendering cost (2026-11-29)
 
 已发布对照 `067087fddfe883f35d049dfcd1070ec3fb82d3d8` / 引擎 `80bd1ff2d75a49b7cf547ceb28fe376e8680b3c5`。固定已有画质档、镜头、地形与存档，以原生计时器抽样真实绘制，CPU 提交、GPU pass、RAF 间隔分开。以下零部件开关仅诊断，在每次 draw 后恢复，均不交付；各边际差异有遮挡交互，不可相加。 / Fixed published reference, same camera/quality and simulation. Native GPU timer samples actual rendering, not extra draws; CPU submission and browser frame intervals are distinct. Diagnostic visibility/feature switches are immediately restored and not shipped; marginal costs are not additive.

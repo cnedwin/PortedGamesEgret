@@ -49,6 +49,7 @@ export function openOfficerRoster(storage, onProblem) {
 }
 
 /** Whether something looks like a game this build can carry on with. */
+import { validFairSave } from './sim/fair.mjs';
 export function gameLooksRight(game) {
   return (
     Boolean(game) &&
@@ -59,7 +60,7 @@ export function gameLooksRight(game) {
     typeof game.nodes === 'object' &&
     typeof game.generals === 'object' &&
     Array.isArray(game.inbox) &&
-    Array.isArray(game.log)
+    Array.isArray(game.log) && validFairSave(game)
   );
 }
 

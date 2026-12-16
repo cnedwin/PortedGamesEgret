@@ -1,17 +1,10 @@
-// 兵：用代码搭的小兵模型——持枪戟的步卒、刀盾手、弓弩手、骑兵、冲车与器械、战船，每种两份实例网格：一份是本色的
-// 盔甲兵器，一份是染成本方颜色的战袍和旗。每帧把要画的兵重新排一遍：行军时上下起伏，交战时前冲后撤。
-// Troops: small soldiers made in code — foot with spears and halberds, sword-and-shield men, archers, horsemen, rams and
-// engines, ships — each kind as two instanced meshes: one for armour and weapons in their own colours, one for the coats
-// and flags dyed in the side's colour. Every frame the soldiers to be drawn are laid out afresh: bobbing on the march,
-// lunging and falling back in a fight.
+// Original miniatures shared by the realm and the battle. Materials and limbs
+// are instanced per silhouette, never allocated per soldier or per frame.
 import {
   InstancedMesh3D,
-  createBoxGeometry3D,
-  createConeGeometry3D,
-  createCylinderGeometry3D,
-  createGeometryBuilder3D,
-  createIcosahedronGeometry3D,
   createStandardMaterial3D,
+  createUnlitMaterial3D,
+  createGeometry3D,
   mat4Compose,
   quatFromEuler,
   quatMultiply
@@ -19,117 +12,11 @@ import {
 import { UNITS } from '../data/battle.mjs';
 import { siegeRam, siegeRamBeam } from './siege-ram.mjs';
 import { siegeTower, catapult, catapultBase, catapultArm, catapultStone, towerBoardingDeck } from './siege-tall-equipment.mjs';
+import { sculpt } from './figure-sculpt.mjs';
+import { soldier, boot, commandDress, HIP, SADDLE, ELEPHANT_SEAT } from './figure-company.mjs';
+import { mount, mountLeg, MOUNT_HIP, MOUNT_WIDTH, MOUNT_SPAN } from './figure-mounts.mjs';
+import { boat, standard } from './figure-standards.mjs';
 
-const SKIN = 0xc49a74,
-  IRON = 0x4f5c5b,
-  LEATHER = 0x5a3e2a,
-  WOOD = 0x6b4a2e,
-  HORSE = [0x6d4a32, 0x3b2b22, 0x8a6a4a],
-  WHITE = 0xffffff;
-
-const cyl = (r1, r2, h, n = 6) => createCylinderGeometry3D({ radiusTop: r1, radiusBottom: r2, height: h, radialSegments: n });
-const box = (w, h, d) => createBoxGeometry3D({ width: w, height: h, depth: d });
-const ball = (r) => createIcosahedronGeometry3D({ radius: r, detail: 0 });
-
-/** One soldier on foot, about 0.55 tall, facing +z; `arm` is what he carries. */
-function footman(arm) {
-  const plain = createGeometryBuilder3D(),
-    coat = createGeometryBuilder3D();
-  plain.add(cyl(0.035, 0.04, 0.2), { position: [-0.05, 0.1, 0], color: LEATHER });
-  plain.add(cyl(0.035, 0.04, 0.2), { position: [0.05, 0.1, 0], color: LEATHER });
-  coat.add(cyl(0.07, 0.1, 0.24, 7), { position: [0, 0.31, 0], color: WHITE });
-  plain.add(box(0.2, 0.09, 0.13), { position: [0, 0.37, 0], color: IRON });
-  plain.add(ball(0.06), { position: [0, 0.49, 0], color: SKIN });
-  plain.add(createConeGeometry3D({ radius: 0.075, height: 0.09, radialSegments: 6 }), { position: [0, 0.56, 0], color: IRON });
-  // Lamellar apron, bronze belt, shoulder guards and cheek plates read at close command distance.
-  plain.add(box(0.18, 0.025, 0.145), { position: [0, 0.305, 0], color: 0x9c8654 });
-  for (const side of [-1, 1]) {
-    plain.add(box(0.075, 0.06, 0.16), { position: [side * 0.105, 0.385, 0], rotation: [0, 0, side * 0.15], color: IRON });
-    plain.add(cyl(0.025, 0.022, 0.12, 4), { position: [side * 0.12, arm==='bow-loose'?0.39:0.32, arm==='spear-braced'?0.13:0.04], rotation: [arm==='spear-braced'?-1.1:arm==='bow-loose'?(side>0?1.3:-1.2):-0.3, 0, side * 0.12], color: LEATHER });
-    plain.add(box(0.025, 0.055, 0.07), { position: [side * 0.055, 0.48, 0.01], color: IRON });
-  }
-  for (let i = -1; i <= 1; i++) plain.add(box(0.042, 0.11, 0.025), { position: [i * 0.052, 0.25, 0.073], rotation: [-0.12, 0, 0], color: i % 2 ? 0x65716b : IRON });
-  plain.add(box(0.11, 0.016, 0.04), { position: [0, 0.52, 0.055], color: 0x9c956e });
-  if (arm === 'spear' || arm === 'halberd' || arm === 'spear-braced') {
-    const pitch=arm==='spear-braced'?1.28:.12;
-    plain.add(cyl(0.012, 0.012, 0.95, 4), { position: [0.11, 0.42, 0.06], rotation: [pitch, 0, 0], color: WOOD });
-    plain.add(createConeGeometry3D({ radius: 0.025, height: 0.1, radialSegments: 4 }), { position: [0.11, 0.42+Math.cos(pitch)*.51, 0.06+Math.sin(pitch)*.51], rotation: [pitch, 0, 0], color: IRON });
-    if (arm === 'halberd') plain.add(box(0.09, 0.03, 0.01), { position: [0.15, 0.86, 0.11], color: IRON });
-  } else if (arm === 'sword') {
-    plain.add(box(0.2, 0.26, 0.03), { position: [-0.1, 0.3, 0.09], rotation: [0, -0.3, 0], color: WOOD });
-    coat.add(box(0.1, 0.1, 0.01), { position: [-0.1, 0.32, 0.112], rotation: [0, -0.3, 0], color: WHITE });
-    plain.add(box(0.02, 0.24, 0.02), { position: [0.12, 0.38, 0.08], rotation: [0.6, 0, 0], color: 0xb8bcc2 });
-    plain.add(cyl(0.026, 0.026, 0.025, 6), { position: [-0.105, 0.32, 0.13], rotation: [Math.PI / 2, 0, 0], color: 0xa59360 });
-    plain.add(box(0.09, 0.018, 0.035), { position: [0.12, 0.31, 0.035], color: 0xa59360 });
-  } else if (arm === 'bow' || arm === 'bow-loose') {
-    plain.add(cyl(0.01, 0.01, 0.55, 4), { position: [-0.11, 0.38, 0.05], rotation: [0, 0, 0.15], color: WOOD });
-    plain.add(box(0.06, 0.18, 0.06), { position: [0.05, 0.34, -0.09], color: LEATHER });
-    plain.add(cyl(0.003, 0.003, 0.5, 3), { position: [-0.075, 0.38, 0.065], color: 0xbba985 });
-    for (const side of [-1, 1]) plain.add(box(0.014, 0.16, 0.025), { position: [-0.1, 0.38 + side * 0.18, 0.05], rotation: [0, 0, side * 0.27], color: 0x987b48 });
-    plain.add(cyl(0.005, 0.005, 0.2, 3), { position: [0.05, 0.47, -0.09], color: 0xc4b895 });
-    if(arm==='bow-loose')plain.add(cyl(.004,.004,.48,3),{position:[-.07,.44,.16],rotation:[Math.PI/2,0,0],color:0xd8c9a7});
-  }
-  return { plain: plain.build(), coat: coat.build() };
-}
-/** A horseman, about 0.8 tall and 0.7 long. */
-function horseman(arm) {
-  const plain = createGeometryBuilder3D(),
-    coat = createGeometryBuilder3D();
-  const hide = HORSE[0];
-  plain.add(box(0.16, 0.18, 0.5), { position: [0, 0.36, 0], color: hide });
-  plain.add(box(0.1, 0.22, 0.14), { position: [0, 0.48, 0.28], rotation: [0.6, 0, 0], color: hide });
-  plain.add(box(0.08, 0.08, 0.16), { position: [0, 0.56, 0.38], rotation: [0.2, 0, 0], color: hide });
-  plain.add(box(0.045, 0.19, 0.1), { position: [0, 0.51, 0.24], rotation: [0.6, 0, 0], color: 0x292e29 });
-  for (const side of [-1, 1]) {
-    plain.add(createConeGeometry3D({ radius: 0.023, height: 0.1, radialSegments: 4 }), { position: [side * 0.039, 0.63, 0.33], rotation: [-0.2, 0, side * -0.2], color: hide });
-    plain.add(box(0.015, 0.035, 0.16), { position: [side * 0.048, 0.565, 0.38], color: 0xbaa172 });
-    plain.add(box(0.027, 0.16, 0.14), { position: [side * 0.115, 0.38, -0.05], color: LEATHER });
-    plain.add(box(0.035, 0.15, 0.035), { position: [side * 0.08, 0.5, -0.015], color: IRON });
-  }
-  plain.add(box(0.22, 0.055, 0.17), { position: [0, 0.5, -0.04], color: 0x5a402b });
-  for (const [x, z] of [
-    [-0.06, 0.18],
-    [0.06, 0.18],
-    [-0.06, -0.18],
-    [0.06, -0.18]
-  ])
-    plain.add(cyl(0.025, 0.02, 0.28, 4), { position: [x, 0.14, z], color: hide });
-  plain.add(box(0.04, 0.12, 0.04), { position: [0, 0.36, -0.27], rotation: [-0.5, 0, 0], color: 0x2a1f18 });
-  coat.add(box(0.2, 0.06, 0.26), { position: [0, 0.47, 0], color: WHITE });
-  coat.add(cyl(0.06, 0.08, 0.2, 7), { position: [0, 0.6, -0.02], color: WHITE });
-  plain.add(ball(0.055), { position: [0, 0.75, -0.02], color: SKIN });
-  plain.add(createConeGeometry3D({ radius: 0.065, height: 0.08, radialSegments: 6 }), { position: [0, 0.81, -0.02], color: IRON });
-  if (arm === 'bow') plain.add(cyl(0.01, 0.01, 0.45, 4), { position: [-0.1, 0.64, 0.02], rotation: [0, 0, 0.2], color: WOOD });
-  else {
-    plain.add(cyl(0.012, 0.012, 1.0, 4), { position: [0.1, 0.72, 0.12], rotation: [1.15, 0, 0], color: WOOD });
-    plain.add(createConeGeometry3D({ radius: 0.025, height: 0.1, radialSegments: 4 }), { position: [0.1, 0.92, 0.58], rotation: [1.15, 0, 0], color: IRON });
-  }
-  return { plain: plain.build(), coat: coat.build() };
-}
-/** A war boat with a sail in the side's colour. */
-function boat() {
-  const plain = createGeometryBuilder3D(),
-    coat = createGeometryBuilder3D();
-  plain.add(box(0.5, 0.18, 1.3), { position: [0, 0.06, 0], color: 0x4a3524 });
-  plain.add(box(0.4, 0.08, 0.3), { position: [0, 0.14, 0.62], rotation: [0.5, 0, 0], color: 0x4a3524 });
-  plain.add(box(0.42, 0.22, 0.6), { position: [0, 0.24, -0.15], color: 0x6b5038 });
-  plain.add(cyl(0.015, 0.015, 0.9, 4), { position: [0, 0.6, 0.15], color: WOOD });
-  coat.add(box(0.5, 0.45, 0.02), { position: [0, 0.68, 0.15], color: WHITE });
-  return { plain: plain.build(), coat: coat.build() };
-}
-
-/** An army's great standard: a tall pole with a long banner in the side's colour. */
-function standard() {
-  const plain = createGeometryBuilder3D(),
-    coat = createGeometryBuilder3D();
-  plain.add(cyl(0.02, 0.025, 1.7, 5), { position: [0, 0.85, 0], color: 0x2a1d14 });
-  plain.add(createConeGeometry3D({ radius: 0.04, height: 0.12, radialSegments: 5 }), { position: [0, 1.76, 0], color: 0xc9a24a });
-  coat.add(box(0.03, 0.62, 0.42), { position: [0, 1.3, 0.22], color: WHITE });
-  coat.add(box(0.032, 0.06, 0.46), { position: [0, 1.63, 0.23], color: 0xe8e0c8 });
-  return { plain: plain.build(), coat: coat.build() };
-}
-
-/** What a kind of troops is drawn as. */
 export function figureOf(unit) {
   const u = UNITS[unit];
   if (!u) return 'spear';
@@ -141,80 +28,210 @@ export function figureOf(unit) {
   return u.weapon === 'halberd' ? 'halberd' : 'spear';
 }
 
-export const isSiegeFigure = figure => figure === 'ram' || figure === 'tower' || figure === 'catapult';
+// On the strategic map categories determine grid spacing. Only battle
+// formations use the larger silhouettes and the separate elite mounts.
+export function battleFigureOf(unit) {
+  if (unit === 'elephant' || unit === 'louchuan') return unit;
+  if (unit === 'baima') return 'whitehorse';
+  if (unit === 'heavycav' || unit === 'hubao' || unit === 'xiliang') return 'heavyhorse';
+  return figureOf(unit);
+}
+export const isSiegeFigure = (figure) => figure === 'ram' || figure === 'tower' || figure === 'catapult';
+const riders = new Set(['horse', 'horsebow', 'whitehorse', 'heavyhorse', 'elephant']);
+const infantry = new Set(['spear', 'spear-braced', 'halberd', 'bow', 'bow-loose', 'sword']);
 
-/** The soldiers of the world, laid out each frame. */
+// One fading oval at the soles, including on the mobile preset without
+// directional shadows. No texture, depth write, second canvas or post pass.
+function contactPatch() {
+  const positions = [0, 0, 0],
+    colors = [0.018, 0.01, 0.006, 0.62],
+    indices = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5;
+    positions.push(Math.sin(a), 0, Math.cos(a));
+    colors.push(0.018, 0.01, 0.006, 0);
+    indices.push(0, i + 1, ((i + 1) % 10) + 1);
+  }
+  return { plain: createGeometry3D({ positions, colors, indices }) };
+}
+
+function buildFigure(kind, detail) {
+  if (riders.has(kind)) return mount(kind, detail);
+  switch (kind) {
+    case 'contact':
+      return contactPatch();
+    case 'boot':
+      return boot(detail);
+    case 'fetlock':
+    case 'elephant-leg':
+      return mountLeg(kind === 'elephant-leg', detail);
+    case 'commander':
+    case 'guanyu':
+    case 'huangzhong':
+      return commandDress(kind, detail);
+    case 'boat':
+    case 'louchuan':
+      return boat(detail, kind === 'louchuan');
+    case 'standard':
+      return standard(detail);
+    case 'ram':
+    case 'ram-frame':
+      return siegeRam(detail, kind === 'ram');
+    case 'ram-beam':
+      return siegeRamBeam(detail);
+    case 'tower':
+      return siegeTower(detail);
+    case 'tower-board':
+      return towerBoardingDeck(detail);
+    case 'catapult':
+      return catapult(detail);
+    case 'catapult-base':
+      return catapultBase(detail);
+    case 'catapult-arm':
+      return catapultArm(detail);
+    case 'catapult-load':
+      return catapultStone(detail);
+    default: {
+      const b = sculpt();
+      soldier(b, kind, detail);
+      return b.finish();
+    }
+  }
+}
+
 export function createTroops(scene, { quality = 'medium', capacity = 2400 } = {}) {
   const detail = quality !== 'low';
-  const shapes = {
-    spear: footman('spear'),
-    'spear-braced': footman('spear-braced'),
-    halberd: footman('halberd'),
-    sword: footman('sword'),
-    bow: footman('bow'),
-    'bow-loose': footman('bow-loose'),
-    horse: horseman('spear'),
-    horsebow: horseman('bow'),
-    ram: siegeRam(detail, true),
-    'ram-frame': siegeRam(detail, false),
-    'ram-beam': siegeRamBeam(detail),
-    tower: siegeTower(detail),
-    'tower-board': towerBoardingDeck(detail),
-    catapult: catapult(detail),
-    'catapult-base': catapultBase(detail),
-    'catapult-arm': catapultArm(detail),
-    'catapult-load': catapultStone(detail),
-    boat: boat(),
-    standard: standard()
-  };
-  const plainMaterial = createStandardMaterial3D({ vertexColors: true, roughness: 0.75, metallic: 0.1 });
-  const coatMaterial = createStandardMaterial3D({ vertexColors: true, roughness: 0.85, metallic: 0 });
-  const kinds = {};
-  for (const [kind, shape] of Object.entries(shapes)) {
-    const cap = ['ram', 'tower', 'catapult'].includes(kind.split('-')[0]) || kind === 'boat' || kind === 'standard'
-      ? Math.ceil(capacity / 6) : capacity;
-    const plain = new InstancedMesh3D(shape.plain, plainMaterial, cap);
-    const coat = shape.coat ? new InstancedMesh3D(shape.coat, coatMaterial, cap) : null;
-    plain.name = 'troops-' + kind + '-plain';
-    if (coat) coat.name = 'troops-' + kind + '-coat';
-    for (const mesh of [plain, coat].filter(Boolean)) {
+  const plainMaterial = createStandardMaterial3D({
+    vertexColors: true,
+    roughness: 0.78,
+    metallic: 0.09,
+    emissive: 0x3b2f2b,
+    emissiveIntensity: 0.29
+  });
+  const coatMaterial = createStandardMaterial3D({ vertexColors: true, roughness: 0.92, metallic: 0, emissive: 0x30251f, emissiveIntensity: 0.25 });
+  const contactMaterial = createUnlitMaterial3D({ vertexColors: true, alphaMode: 'blend', depthWrite: false });
+  const kinds = new Map();
+  function batch(kind) {
+    // Most battles have only three or four classes. Never reserve GPU streams
+    // or construct high-detail geometry for classes absent from this session.
+    const shape = buildFigure(kind, detail);
+    const legs = kind === 'fetlock' || kind === 'elephant-leg',
+      contact = kind === 'contact';
+    const cap = legs
+      ? capacity * 4
+      : kind === 'boot'
+        ? capacity * 2
+        : riders.has(kind) || infantry.has(kind) || contact
+          ? capacity
+          : Math.ceil(capacity / 6);
+    function addMesh(geometry, material, suffix) {
+      if (!geometry) return null;
+      const mesh = new InstancedMesh3D(geometry, material, cap);
+      mesh.name = 'troops-' + kind + '-' + suffix;
       mesh.count = 0;
-      mesh.castShadow = quality !== 'low';
-      mesh.receiveShadow = true;
+      mesh.castShadow = detail && !contact;
+      mesh.receiveShadow = !contact;
       mesh.pickable = false;
       mesh.frustumCulled = false;
       scene.addChild(mesh);
+      return mesh;
     }
-    kinds[kind] = { plain, coat, cap, n: 0 };
+    const plain = addMesh(shape.plain, contact ? contactMaterial : plainMaterial, 'plain');
+    const coat = addMesh(shape.coat, coatMaterial, 'coat');
+    const k = { plain, coat, cap, n: 0 };
+    kinds.set(kind, k);
+    return k;
   }
   const m = new Float32Array(16),
     q = [0, 0, 0, 1],
     pitch = [0, 0, 0, 1],
-    one = [1, 1, 1];
+    at = [0, 0, 0],
+    size = [1, 1, 1];
+  function instance(kind, x, y, z, yaw, colour, lean, scale, depth = scale) {
+    const k = kinds.get(kind) ?? batch(kind);
+    if (k.n >= k.cap) return;
+    quatFromEuler(q, 0, yaw, 0);
+    if (lean) {
+      quatFromEuler(pitch, lean, 0, 0);
+      quatMultiply(q, q, pitch);
+    }
+    size[0] = size[1] = scale;
+    size[2] = depth;
+    at[0] = x;
+    at[1] = y;
+    at[2] = z;
+    mat4Compose(m, at, q, size);
+    k.plain.setMatrixAt(k.n, m);
+    if (k.coat) {
+      k.coat.setMatrixAt(k.n, m);
+      k.coat.setColorAt(k.n, colour[0], colour[1], colour[2]);
+    }
+    k.n++;
+  }
+
+  function add(kind, x, y, z, yaw, colour, lean = 0, scale = 1, phase = 0, travel = 0, leader = null) {
+    const mounted = riders.has(kind),
+      tall = kind === 'elephant';
+    if (!mounted && !infantry.has(kind)) {
+      if (isSiegeFigure(kind) || kind === 'ram-frame' || kind === 'catapult-base') {
+        instance('contact', x, y + 0.026, z, yaw, colour, 0, scale * 0.54, scale * 0.72);
+      }
+      instance(kind, x, y, z, yaw, colour, lean, scale);
+      return;
+    }
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
+    const hip = mounted ? MOUNT_HIP : HIP,
+      seat = tall ? ELEPHANT_SEAT : mounted ? SADDLE : 0;
+    const span = tall ? 0.213 : mounted ? MOUNT_SPAN : 0;
+    const width = tall ? 0.128 : mounted ? MOUNT_WIDTH : 0.049;
+    // Legs move in opposing pairs around the local hip. The stance side
+    // follows the ground while the returning foot clears it.
+    const swing = (mounted ? 0.046 : 0.085) + Math.sin(phase) * travel * (tall ? 0.24 : mounted ? 0.46 : 0.53);
+    const pivot = hip * scale * Math.cos(swing),
+      lift = Math.cos(phase) * travel * scale * (mounted ? 0.065 : 0.053);
+    const soleDepth = tall ? 0.082 * Math.cos(Math.PI / 6) : mounted ? 0.051 * Math.SQRT1_2 : (detail ? 0.074 : 0.063) * Math.SQRT1_2;
+    const soleOffset = tall ? 0 : mounted ? 0.011 : detail ? 0.021 : 0.018;
+    const leg = tall ? 'elephant-leg' : mounted ? 'fetlock' : 'boot';
+    for (let side = -1; side <= 1; side += 2) {
+      for (let rank = 1; rank >= (mounted ? -1 : 1); rank -= 2) {
+        const dx = width * scale * side,
+          dz = span * scale * rank,
+          sign = side * rank;
+        // A pitched toe otherwise penetrates the surface at stride extremes.
+        const clearance = Math.sin(swing * sign) * soleOffset + Math.abs(Math.sin(swing)) * soleDepth;
+        instance(
+          leg,
+          x + dx * cos + dz * sin,
+          y + pivot + clearance * scale + Math.max(0, -sign * lift),
+          z - dx * sin + dz * cos,
+          yaw,
+          colour,
+          sign * swing,
+          scale
+        );
+      }
+    }
+    const shift = -Math.sin(lean) * hip * scale;
+    const bx = x + sin * shift,
+      bz = z + cos * shift,
+      by = y + pivot - Math.cos(lean) * hip * scale;
+    instance(kind, bx, by, bz, yaw, colour, lean, scale);
+    if (leader) {
+      const style = leader === 'guanyu' || leader === 'huangzhong' ? leader : 'commander';
+      const offset = Math.sin(lean) * seat * scale;
+      instance(style, bx + sin * offset, by + Math.cos(lean) * seat * scale, bz + cos * offset, yaw, colour, lean, scale);
+    }
+    instance('contact', x, y + 0.021, z, yaw, colour, 0, scale * (tall ? 0.33 : mounted ? 0.23 : 0.188), scale * (mounted ? 0.46 : 0.156));
+  }
+
   return {
     begin() {
-      for (const k of Object.values(kinds)) k.n = 0;
+      for (const k of kinds.values()) k.n = 0;
     },
-    /** One soldier: its figure kind, place, heading (radians, 0 faces +z), colour (linear RGB) and lean. */
-    add(kind, x, y, z, yaw, colour, lean = 0, scale = 1, localPitch = false) {
-      const k = kinds[kind] ?? kinds.spear;
-      if (k.n >= k.cap) return;
-      if (localPitch && lean) {
-        quatFromEuler(q, 0, yaw, 0);
-        quatFromEuler(pitch, lean, 0, 0);
-        quatMultiply(q, q, pitch);
-      } else quatFromEuler(q, lean, yaw, 0);
-      one[0] = one[1] = one[2] = scale;
-      mat4Compose(m, [x, y, z], q, one);
-      k.plain.setMatrixAt(k.n, m);
-      if (k.coat) {
-        k.coat.setMatrixAt(k.n, m);
-        k.coat.setColorAt(k.n, colour[0], colour[1], colour[2]);
-      }
-      k.n++;
-    },
+    add,
     end() {
-      for (const k of Object.values(kinds)) {
+      for (const k of kinds.values()) {
         k.plain.count = k.n;
         k.plain.visible = k.n > 0;
         if (k.coat) {

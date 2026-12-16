@@ -17,6 +17,15 @@ runs on to 280.
 
 [在线试玩 · Play online](https://cnedwin.github.io/PortedGamesEgret/NineProvinces/)
 
+## 这一局从哪开始 · A first campaign on Egret 7.2.6
+
+1. **只想打仗**　从标题进入「夕照南皮」。选择我军，点「阅阵」收起军令与格线，左右切换各队。返回或按 Esc 恢复原镜头，俯视则回到战场全景。阅阵期间战局冻结，返回后沿用原先的暂停状态和待发军令。
+2. **想经营一方**　新征程里从年代、势力、规则三个入口定位。试试 184 年刘备，在平原看「治略」的逐月收支。秋收前可能先断粮，即使年末预算有余。点建议可以查账、看城或复核政令，需自行决定是否执行。
+3. **让一城的选择改变下一季**　点「四时市集」查本地乡愿，每季全势力只能立一券。签约立即付款，城门外会出现商队。交割要等 30 天，失城会毁约，被围可能只交一半。足额满足乡愿，下一季可从相邻城请匠，与本城工程并行。详见[数值、对照组与复跑说明](BALANCE.md)。
+4. **沿途看城**　从天下图或城面板打开「巡城」，点编号直达任一城。切换城郭、近景、山河与夕照、晴昼、暮蓝。返回会恢复原选中对象、位置和缩放，只有「入城」会切换至新地点。城景按地域与地标创作，不作考古复原。
+
+Start with **Nanpi at sunset** for a standalone siege. Inspect cycles through your companies while combat is suspended. Back or Esc restores the command camera, and Wide reframes the field. For a longer game, try Liu Bei in 184. Read the council's month-by-month accounts before spending the treasury. A single charter per season can cover grain sales, purchases or relief. Payment is immediate, delivery takes 30 days, and a siege or a lost city can spoil the bargain. Meet local demand to invite a neighboring guild next season. Open the city tour and use its number to visit any of 76 cities without advancing the campaign. Only Enter changes the map destination.
+
 ## 美术与声音 · Art and sound
 
 - 566 位预设武将的头像和档案立绘统一使用日韩二次元线稿与块面上色。63 位拥有专属绘制，包含 34 路初始势力的主公。其余武将按身份、阵营和个人特征，从 24 套角色原型制作差异化版本。头像与立绘分别按需要加载。
@@ -129,6 +138,10 @@ tally {"siegeWon":580,"ratio":12790.834146808944,"taken":692,"takenNeutral":55,"
 | `createBrowserAudio` + 混音器（`@egret/engine/web/audio`） | 音效和配乐两条总线，三首场景配乐按需解码并交叉淡入淡出 · separate effects and music buses, three on-demand scores with crossfades | `src/audio/sound.mjs` |
 | `encodeWav`（`@egret/engine/kit`） | 19 类短音效由代码合成，多种命中声带变体 · 19 synthesized cue types, with variations for repeated impacts | `src/audio/synthesis.mjs` |
 | `createSaveStore` + `browserSaveStorage`（`@egret/engine/kit`、`web/kit`） | 设置一处、三个存档位和自动存档各一处：有版本号，坏档另放一边，浏览器拒绝写入时提示 · settings in one place, three slots and the autosave each in their own: versioned, a broken save set aside, a refusing browser told | `src/saves.mjs`, `src/main.mjs` |
+
+城市远近景用同一份城郭尺寸。巡城相机根据视场角、屏幕宽高比与雾面边界确定地形流范围。兵种、城郭与商队沿用白鹭 World3D 网格、静态合批与实例化。标题题字由 `node tools/ink-mark.mjs` 的原创笔画曲线生成，山影、纹样、战斗面板均走引擎原生 UI。使用 `node tools/launch-bundle/build.mjs` 构建，`--check` 检查发布图与源码是否匹配。试玩默认使用发布包，开发时用 `?raw=1`。
+
+City vistas bound the terrain stream by their field of view, aspect and fog plane. Troops, buildings and caravans use World3D. The original title strokes are reproducible with `node tools/ink-mark.mjs`. Hills, ornaments and command panels use native Play UI. Build with `node tools/launch-bundle/build.mjs` and pass `--check` to verify the shipped chunks.
 
 ## 已验证 · Verified
 

@@ -9,6 +9,7 @@ import { createGestures } from '@egret/engine/web/gestures';
 import { FACTIONS, LATER } from '../data/factions.mjs';
 import { NODES, project } from '../data/map.mjs';
 import { hexAt, hexCenter } from '../sim/hexgrid.mjs';
+import { vista, vistaReach } from './city-camera.mjs';
 import { FOOTPRINTS } from '../sim/land.mjs';
 import { speedOf } from '../sim/military.mjs';
 import { createPlaces } from './cities.mjs';
@@ -22,6 +23,7 @@ import { wheelFactor, pinchStep } from './screen-math.mjs';
 import { createLand } from './terrain.mjs';
 import { createTroops, figureOf, isSiegeFigure } from './troops.mjs';
 import { createWaters } from './water.mjs';
+import { createFairCaravan } from './fair-caravan.mjs';
 import { createAmbient } from './ambient.mjs';
 import { seasonOf } from './seasons.mjs';
 
@@ -43,7 +45,7 @@ export function factionColour(state, id) {
  * The 3D realm with native map and battle nameplates. getState() gives the campaign or title realm, on
  * hears taps/hovering, and `tick(seconds)` is the one campaign frame.
  */
-export async function createRealmView({ canvas, uiParent, getState, getPlayer=()=>getState()?.player, showMapMarkers=()=>true, on, tick, quality, onError, performanceOptions }) {
+export async function createRealmView({ canvas, uiParent, getState, getPlayer=()=>getState()?.player, showCommerce=()=>false, showMapMarkers=()=>true, on, tick, quality, onError, performanceOptions }) {
   const stage = await createStage(canvas, { quality, onError });
   const { app, scene, camera, rig } = stage;
   const flora = createFlora(scene, { quality: app.quality, spatialBatches:useSpatialFlora({softwareRenderer:app.softwareRenderer,backend:app.backend,requested:performanceOptions?.floraSpatial}), spatialCellSize:performanceOptions?.floraCellSize });
@@ -57,6 +59,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
   }
   rig.setGround((x, z) => Math.max(0, land.heightAt(x, z)));
   const waters = createWaters(scene, { quality: app.quality, spatialBatches:performanceOptions?.spatialBatches!==false });
+  const caravan = createFairCaravan(stage);
   const ambient = createAmbient(scene, { quality: app.quality });
   const roads = createRoads(scene,{spatialBatches:performanceOptions?.spatialBatches!==false,nearSpatialBatches:performanceOptions?.nearSpatialBatches!==false});
   const ownerColour = (id) => {
@@ -243,7 +246,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
       // releases. The original six-CSS-pixel drag threshold is preserved.
       gestures=createGestures({engine:game.engine,scope:game.scope,input:game.browser.pointer,target,slop:6/scale,
         onTap(at){
-          if(!visible)return;
+          if(!visible||postcard)return;
           const p=clientAt(at.x,at.y),hit=pickAt(p.x,p.y);
           if(hit?.mode){mode?.tap(hit);return;}
           if(hit?.army)on.tapArmy?.(hit.army,hit);
@@ -251,13 +254,13 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
           else on.tapGround?.(hit);
         },
         onDrag(d){
-          if(!visible)return;
+          if(!visible||postcard)return;
           if(d.phase!=='start'&&d.phase!=='move')return;
           mode?.release?.();
           const from=pointAt({x:d.x-d.dx,y:d.y-d.dy}),to=pointAt(d);
           if(from&&to){rig.panBy(from.x-to.x,from.z-to.z);rig.snap();}
         },
-        onPinch(p){const next=pinchStep(pinch,p);pinch=next.previous;if(visible&&p.phase==='move')rig.zoomBy(next.factor);}
+        onPinch(p){const next=pinchStep(pinch,p);pinch=next.previous;if(visible&&!postcard&&p.phase==='move')rig.zoomBy(next.factor);}
       });
     });
     // The engine's routed contacts and wheel snapshot own all map actions.
@@ -287,17 +290,17 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
   let time = 0,
     frac = 0,
     visible = true,
-    drift = null;
+    drift = null, postcard=null;
   let season = seasonOf(0), seasonDay = -1;
   let reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const extra = new Set();
   function frame(seconds) {
     const dt = Math.min(seconds, 0.1);
     time += dt;
-    mapInput?.frame();
+    if(!postcard)mapInput?.frame();
     tick?.(dt);
     // On the title the view drifts slowly over the land.
-    if (drift) {
+    if (drift&&!postcard) {
       rig.view.tx += dt * drift.speed;
       rig.view.tz += Math.sin(time * 0.05) * dt * drift.speed * 0.3;
       if (rig.view.tx > drift.to) rig.view.tx = drift.from;
@@ -316,20 +319,21 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
         stage.haze[1] = 0.62 + season.winter * 0.06 + season.autumn * 0.015;
         stage.haze[2] = 0.66 + season.winter * 0.06 - season.autumn * 0.04;
       }
-      if (stage.sun) {
+      if (stage.sun&&!postcard) {
         stage.sun.color[0] = 1 - season.winter * 0.08;
         stage.sun.color[1] = 0.94 - season.autumn * 0.025;
         stage.sun.color[2] = 0.84 + season.winter * 0.12 - season.autumn * 0.07;
       }
     }
-    const reach = Math.min(290, rig.view.d * 1.5 + 100);
+    const reach = Math.min(290, rig.view.d * 1.5 + 100, rig.frame?.reach??Infinity);
     land.update(rig.view.x, rig.view.z, reach);
     const battleDetail = Boolean(mode);
     flora.update(rig.view, battleDetail);
-    places.update(rig.view.x, rig.view.z, reach, rig.view.d, battleDetail);
+    places.update(rig.view.x, rig.view.z, reach, rig.view.d, battleDetail,postcard?.id);
     waters.update(dt, rig.view.d, battleDetail);
     roads.update(rig.view.d, battleDetail, rig.view);
-    ambient.update(dt, rig.view, reducedMotion);
+    ambient.update(dt, rig.view, reducedMotion, Boolean(postcard));
+    caravan.update(s, rig.view, battleDetail || !showCommerce(), postcard);
     troops.begin();
     layArmies(visible ? s : null, frac, dt, time);
     for (const fn of extra) fn(dt, time);
@@ -343,7 +347,7 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
       const v = shown.get(selection.army);
       target = { x: v.x, z: v.z, r: 1.6 };
     }
-    ring.visible = Boolean(target);
+    ring.visible = !postcard&&Boolean(target);
     if (target) {
       // A thin ring whatever its size: remade when the size changes.
       if (Math.abs(target.r - ringRadius) > 0.01) {
@@ -354,13 +358,15 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
       ringMaterial.emissiveIntensity = 0.7 + Math.sin(time * 4) * 0.3;
     }
     paintRoute();
+    if(routeLineMesh)routeLineMesh.visible=!postcard;
     // Plates: the small ones give way when the view is far.
     const d = rig.view.d;
     const tint = 0.58 + Math.min(1, Math.max(0, (d - 48) / 120)) * 0.55;
     land.setTerritoryOpacity(territoryVisible && !mode ? tint : 0);
-    const show=visible&&showMapMarkers();
+    const show=visible&&!postcard&&showMapMarkers();
     mapMarkers.update({state:s,selection,player:getPlayer(),visible:show,distance:d,showRelief:show&&!mode&&d>=145});
-    if (mode) {
+    if (postcard) land.setHexes(null,null,0);
+    else if (mode) {
       const m = mode.hexes();
       land.setHexes(m.hover, m.chosen, m.grid);
     } else {
@@ -483,7 +489,19 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
       drift = d;
     },
     /** Lay a mode over the realm (a battle), or take it away with null. */
+    frameCity(spec) {
+      postcard=spec;
+      seasonDay=-1;
+      if(!spec){rig.setFrame(null);return;}
+      const f=FOOTPRINTS[spec.id],bounds=size();
+      const framing=vista(f,bounds.width/Math.max(1,bounds.height),spec.kind,spec.frame);
+      rig.setFrame({...framing,reach:vistaReach(framing,bounds.width/Math.max(1,bounds.height)),light:spec.light??0,motion:spec.motion&&!reducedMotion});
+      rig.jumpTo(f.x,f.z,Math.max(20,framing.d));
+    },
+    get postcard(){return postcard;},
     setMode(m) {
+      if(m&&postcard)view.frameCity(null);
+      rig.setCombat(Boolean(m));
       mode = m;
     },
     canvasRect: () => size(),
@@ -495,12 +513,12 @@ export async function createRealmView({ canvas, uiParent, getState, getPlayer=()
   try {
     uiHost=await createRealmHost({canvas,uiParent,owner:app,scene,camera,frame,onError,performanceOptions});
     view.uiHost=uiHost;
-    app.scope.use(land);app.scope.use(places);
+    app.scope.use(caravan);app.scope.use(land);app.scope.use(places);
     mapMarkers=createNativeMapMarkers(uiHost,{camera,sceneCanvas:canvas,deferredPlacement:performanceOptions?.markerPlacement!==false,onNode:id=>on.tapNode?.(id),onArmy:id=>on.tapArmy?.(id)});
     view.mapMarkers=mapMarkers;
     for(const n of Object.values(NODES)){
       const f=FOOTPRINTS[n.id];
-      mapMarkers.addPlace(n.id,[f.x,(f.level??.5)+(n.kind==='city'?2.6:2.2),f.z-f.halfZ*.4],{maxDistance:900});
+      mapMarkers.addPlace(n.id,[f.x,(f.level??.5)+(n.kind==='city'?3.6:2.2),f.z-f.halfZ*(n.kind==='city' ? .93:.4)],{maxDistance:900});
     }
     for(const [index,label] of RELIEF_LABELS.entries()){
       const at=project(label.lon,label.lat);

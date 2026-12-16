@@ -51,6 +51,15 @@ export function siegeTower(detail = true) {
     b.cloth(C.flagTrim, [x * 1.05, 1.22, -.02], [.02, .025, .21]);
   }
 
+  // A contrasting diamond crest and hanging tails identify the tower
+  // from either side of the formation.
+  for (const x of [-.274,.274]) {
+    b.cloth(C.flag,[x,1.228,.427],[.119,.419,.016]);
+    b.block(C.bronze,[x,1.067,.44],[.116,.024,.017]);
+    if(detail) b.block(C.iron,[x,1.314,.446],[.067,.067,.016],[0,0,Math.PI/4]);
+  }
+  b.block(C.iron,[0,1.315,.438],[.137,.137,.022],[0,0,Math.PI/4]);
+  b.block(C.bronze,[0,1.315,.456],[.083,.083,.022],[0,0,Math.PI/4]);
   // Rear ladder: rungs follow the same incline as the two rails.
   const foot = { y: .2, z: -.52 }, top = { y: 1.2, z: -.33 };
   for (const x of [-.18, .18]) b.beam(C.edgeWood, [x, foot.y, foot.z], [x, top.y, top.z], .035);
@@ -105,6 +114,10 @@ function catapultBody(b, detail) {
 
   for (const x of [-.33, .33]) {
     b.cloth(C.flag, [x, .39, .25], [.017, .13, .19]);
+    const side = Math.sign(x);
+    b.cloth(C.flag,[x,.739,-.071],[.021,.29,.142],[side*.15,0,0]);
+    b.block(C.bronze,[x,.636,-.071],[.032,.027,.161],[side*.15,0,0]);
+    if(detail) b.block(C.bronze,[x,.741,-.071],[.032,.071,.071],[Math.PI/4,0,0]);
     b.cloth(C.flagTrim, [x, .325, .25], [.019, .022, .19]);
   }
   if (detail) {

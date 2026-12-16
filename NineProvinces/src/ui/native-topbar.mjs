@@ -1,3 +1,5 @@
+import {fairLabel} from './native-fair.mjs';
+import {inlay} from './lacquer.mjs';
 // Native campaign header. Keep the original resource, clock and menu actions;
 // only the drawing, touch areas, names and responsive layout live here.
 import { NODES } from '../data/map.mjs';
@@ -10,7 +12,7 @@ import { dayWords, pair } from './text.mjs';
 import { markOf } from './seal-copy.mjs';
 
 export const CAMPAIGN_SPEEDS=[0.5,1,2,4,8];
-const C={ink:0x172529,slate:0x273c3d,paper:0xf2e6c7,gold:0xe2bd83,muted:0xc0cdbc,edge:0x93784d,bad:0xf5a49a};
+const C={ink:0x0a1b21,slate:0x142e35,paper:0xf2e6c7,gold:0xe2bd83,muted:0xc0cdbc,edge:0x775e3e,bad:0xf5a49a};
 const skin={panel:C.ink,panelAlpha:.96,text:C.paper,button:C.slate,buttonText:C.paper,disabled:0x667473,accent:C.gold,track:0x47534e,radius:3,size:14,dim:.55};
 const word=(zh,en)=>pair([zh,en]);
 const sign=n=>(n>=0?'+':'−')+num(Math.abs(n));
@@ -28,7 +30,7 @@ export function readCampaignHeader(app){
   const raw={coin:f.coin,grain:f.grain,troops:u.troops,cities:p.cities,fame:f.fame,netCoin:coin-u.coin,netGrain:grain-u.grain};
   return {raw,faction:factionName(s,s.player),flag:markOf(f),factionColour:f.colour??0x8a7d66,date:dayWords(s.day),season:t('season_'+seasonOf(s.day).name),
     research:tech?nm(tech):t('studyNone'),researchPercent:tech?Math.min(99,Math.floor((r.points/tech.cost)*100)):null,
-    home,homeName:home?placeName(home):'',territory:Boolean(app.settings.territoryMap),domains:domainOwners(s),paused:Boolean(app.paused),speed:app.speed,blocked:Boolean(app.dialogOpen),locale:getLanguage(),
+    fair:fairLabel(s),home,homeName:home?placeName(home):'',territory:Boolean(app.settings.territoryMap),domains:domainOwners(s),paused:Boolean(app.paused),speed:app.speed,blocked:Boolean(app.dialogOpen),locale:getLanguage(),
     values:{coin:num(raw.coin),grain:num(raw.grain),troops:num(raw.troops),cities:num(raw.cities),fame:num(raw.fame)},
     nets:{coin:t('netShort')+' '+sign(raw.netCoin),grain:t('netShort')+' '+sign(raw.netGrain)}};
 }
@@ -42,8 +44,8 @@ export function buildCampaignHeader(app,state,{selectSpeed}){
   const bind={},named=(name,get,props={})=>{bind[name]={text:()=>get()};return text(name,get(),props);};
   function dynamicButton(name,label,tap,props={}){
     const {semantic=label,disabled,selected, ...style}=props;
-    bind[name]={text:()=>label(),label:()=>semantic(),tap:()=>{if(!state.blocked&&!disabled?.())tap();},disabled:()=>state.blocked||Boolean(disabled?.()),...(selected?{color:()=>selected()?0x73582e:C.slate}:{})};
-    return {type:'button',name,text:label(),width:'fill',height:48,size:14,color:C.slate,border:{color:C.edge,width:1},...style};
+    bind[name]={text:()=>label(),label:()=>semantic(),tap:()=>{if(!state.blocked&&!disabled?.())tap();},disabled:()=>state.blocked||Boolean(disabled?.()),...(selected?{color:()=>selected()?(name==='campaign-pause'?0x9d3924:0x725030):C.slate}:{})};
+    return {type:'button',name,text:label(),width:'fill',height:48,size:14,color:C.slate,border:{color:0x29444a,width:1},...style};
   }
   const control=(name,key,action,props)=>dynamicButton(name,()=>t(key),action,props);
   const realmText=named('campaign-realm-name',()=>state.faction,{height:22,size:14,bold:true});
@@ -60,6 +62,12 @@ export function buildCampaignHeader(app,state,{selectSpeed}){
     const label=named('campaign-resource-'+key+'-label',()=>t(key),{height:12,size:11,color:C.muted});
     const value=named('campaign-resource-'+key,()=>state.values[key],{height:19,size:14,bold:true});
     let detail=null;if(key==='coin'||key==='grain'){const name='campaign-resource-'+key+'-net';detail=named(name,()=>state.nets[key],{height:12,size:11,color:C.muted});bind[name].color=()=>state.raw[key==='coin'?'netCoin':'netGrain']<0?C.bad:C.muted;}
+    if(key==='fame'){
+      const hint=word('治略  ›','Council  ›');
+      bind['campaign-council']={label:()=>word('治略','Council'),tap:()=>{if(!state.blocked)app.open('council');},disabled:()=>state.blocked};
+      return col([label,value,text('council-label',hint,{height:15,size:12,color:C.gold,bold:true})],
+        {name:'campaign-council',role:'button',color:0x204042,width:'fill',height:48,gap:0,justify:'center'});
+    }
     return col([label,value,...(detail?[detail]:[])],{width:'fill',height:48,gap:0,justify:'center'});
   });
   const resources=row(res,{height:48,width:'fill',gap:1});
@@ -68,6 +76,8 @@ export function buildCampaignHeader(app,state,{selectSpeed}){
   const home={type:'panel',name:'campaign-home',role:'button',label:t('returnHome'),color:C.slate,border:{color:C.edge,width:1},width:'fill',height:48,layout:'column',gap:0,padding:3,justify:'center',children:[named('campaign-home-label',()=>t('returnHome'),{height:20,size:14,bold:true}),named('campaign-home-target',()=>state.homeName,{height:13,size:10,color:C.muted})]};
   const menus=[
     home,
+    dynamicButton('campaign-tour',()=>word('巡城','Tour'),()=>app.visitCity?.(),{color:0x225455,textColor:0xffe6b7}),
+    dynamicButton('campaign-fair',()=>getLanguage()==='en'?'Fair':state.fair,()=>app.open('fair'),{color:0x79402a,textColor:0xffdf9c,semantic:()=>state.fair}),
     dynamicButton('campaign-territory',()=>word('势力图','Domains'),()=>app.setSetting('territoryMap',!app.settings.territoryMap),{selected:()=>state.territory}),
     control('campaign-generals','menuGenerals',()=>app.open('generals')),
     control('campaign-diplomacy','menuDiplomacy',()=>app.open('diplomacy')),
@@ -94,7 +104,7 @@ export function buildCampaignHeader(app,state,{selectSpeed}){
     // The wider variants show the research directly, as the original desktop
     // bar did. Compact variants retain the named technology button and status.
     const researchNow=tablet&&!portrait?research:{...research,width:0,visible:false};
-    const toolRows=portrait?[row(menus.slice(0,4)),row(menus.slice(4))]:[row(menus)];
+    const toolRows=portrait?[row(menus.slice(0,5)),row(menus.slice(5))]:[row(menus)];
     const children=portrait?[row([variantRealm,variantDate,pause,speed,researchNow]),resources,...toolRows]:[row([variantRealm,variantDate,resources,researchNow,pause,speed]),...toolRows];
     const bar=col(children,{name:'campaign-topbar',width:'100%',height:topHeight,anchor:'top',gap:3,padding:3,color:C.ink,alpha:.96,border:{color:C.edge,width:1}});
     return {type:'panel',name:'campaign-root',layout:'free',width:'100%',height:'100%',children:[bar,legend(topHeight)]};
@@ -105,6 +115,7 @@ export function buildCampaignHeader(app,state,{selectSpeed}){
 export function createNativeTopbar(app,host,{onGeometry=()=>{}}={}){
   const {game}=host;let state=null,view=null,visible=false,closed=false,lastKey='',lastLanguage='',geometry=null,selecting=false;
   function updateGeometry(){
+    if(visible)inlay(game,view,{'campaign-topbar':'board','campaign-home':'minor','campaign-fair':'minor','campaign-tour':'minor','campaign-pause':'tab','campaign-generals':'tab','campaign-saves':'tab','campaign-tech':'tab','campaign-settings':'tab','campaign-territory':'tab','campaign-diplomacy':'tab','campaign-chronicle':'tab'});
     const r=view?.visibleRect('campaign-topbar');if(!visible||!r){geometry=null;host.reserveTop?.(0);onGeometry({heightCss:0,rect:null,bottomDesign:host.metrics().screen.y});return;}
     const origin=game.fromStage(r.x,r.y),metrics=host.metrics(),bottomDesign=origin.y+r.height;
     geometry={rect:{...r},heightCss:Math.max(0,bottomDesign-metrics.screen.y)*metrics.scale,bottomDesign,topDesign:origin.y};

@@ -12,6 +12,8 @@ import { ADJACENT, NODES } from '../data/map.mjs';
 import { TECHS } from '../data/techs.mjs';
 import { TREASURES } from '../data/treasures.mjs';
 import { thinkAll } from './ai.mjs';
+import { processFair, cancelLostFair, reservedWork } from './fair.mjs';
+import { caps, workPrice } from './works.mjs';
 import { clamp, dateOf, DAYS_IN_MONTH, dayOf, END_YEAR, generalEffect, note, random, serving, stat, techEffect } from './core.mjs';
 import { monthlyDiplomacy, startingRelations } from './diplomacy.mjs';
 import { hostile, marchArmies } from './military.mjs';
@@ -23,14 +25,7 @@ import { checkStory } from './story.mjs';
 
 export const VERSION = 1;
 
-/** Ceilings of a place's four works: fields, markets, walls, offices. */
-export function caps(nodeId) {
-  const n = NODES[nodeId];
-  if (n.kind === 'pass') return { farm: 0, market: 0, wall: 40 + n.hard * 20, office: 0 };
-  if (n.kind === 'port') return { farm: 0, market: 20, wall: 30, office: 0 };
-  const walls = n.traits.includes('w') ? 20 : 0;
-  return { farm: 20 + n.size * 18, market: 20 + n.size * 18, wall: 30 + n.size * 14 + walls, office: 10 + n.size * 10 };
-}
+export { caps };
 
 /** Most people a city can hold. */
 export const peopleCap = (nodeId) => Math.round(NODES[nodeId].people * 1.8 + 40000);
@@ -195,13 +190,12 @@ function workSpeed(state, nodeId, kind) {
 /** Cost, time and the result of one level under current city conditions. */
 export function workQuote(state, nodeId, kind, { supervised = false } = {}) {
   const node = state.nodes[nodeId],
-    level = node[kind],
-    size = NODES[nodeId].size;
-  const coin = Math.round(120 + level * 14 + size * 30);
+    level = node[kind];
+  const coin = workPrice(nodeId, level);
   const governor = supervised && node.governor;
   const supervision = governor ? 1 + stat(state, governor, kind === 'wall' ? 'lead' : 'pol') / 250 : 1;
   const days = Math.max(6, Math.round(24 / (workSpeed(state, nodeId, kind) * supervision)));
-  const full = level >= caps(nodeId)[kind];
+  const full = level + Number(reservedWork(state, nodeId, kind)) >= caps(nodeId)[kind];
   const nextLevel = full ? level : level + 1;
   const resource = kind === 'farm' ? 'grain' : kind === 'market' ? 'coin' : null;
   const gain = resource && !full
@@ -374,7 +368,7 @@ function provinceWorkChoice(state, id, node, reserveCoin, military) {
     wall: frontier && node.wall < 18 + size * 2 ? -1.5 : node.wall / limits.wall + .5,
     office: node.office / limits.office + .25
   };
-  const choices = Object.keys(rank).filter(kind => node[kind] < limits[kind])
+  const choices = Object.keys(rank).filter(kind => node[kind] + Number(reservedWork(state, id, kind)) < limits[kind])
     .sort((a, b) => rank[a] - rank[b])
     .map(kind => ({ kind, ...workQuote(state, id, kind, { supervised: true }) }));
   const affordable = choices.find(work => faction.coin - work.coin >= reserveCoin);
@@ -556,6 +550,12 @@ export function upkeep(state, factionId) {
   return { grain: Math.round(troops / 16), coin: Math.round(troops / 60 + officers * 15), troops };
 }
 
+/** The eighth-month harvest at current field and population levels. */
+export function harvest(state, nodeId) {
+  const node = state.nodes[nodeId];
+  return Math.round(node.farm * 160 * Math.sqrt(node.people / 300000));
+}
+
 /** One month's settling: income, upkeep, growth, support and order, research, people. */
 function monthly(state) {
   const { month } = dateOf(state.day);
@@ -570,7 +570,7 @@ function monthly(state) {
       coin += i.coin;
       grain += i.grain;
       // The autumn harvest.
-      if (month === 8) grain += Math.round(node.farm * 160 * Math.sqrt(node.people / 300000));
+      if (month === 8) grain += harvest(state, id);
     }
     const u = upkeep(state, f.id);
     f.coin = Math.max(0, f.coin + coin - u.coin);
@@ -724,6 +724,8 @@ export function advance(state) {
   const { day, month } = dateOf(state.day);
   marchArmies(state);
   dailyWorks(state);
+  // Deliver in time for wages and food on the first of the month.
+  processFair(state);
   if (day === 1) {
     if (month === 1) {
       yearlyPeople(state);
@@ -732,6 +734,7 @@ export function advance(state) {
     comeOfAge(state);
     monthly(state);
     checkStory(state);
+    cancelLostFair(state);
     checkEnd(state);
   }
   processGovernorRecruitment(state);

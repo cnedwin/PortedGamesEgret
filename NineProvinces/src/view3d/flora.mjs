@@ -233,7 +233,7 @@ export function createFlora(scene, { quality = 'medium', spatialBatches = true, 
   return {
     stats,
     update(view, forceDetail = false) {
-      if (spatialBatches && !topologyDirty && view.x === lastX && view.z === lastZ && view.d === lastDistance && forceDetail === lastForce) return;
+      if (!topologyDirty && view.x === lastX && view.z === lastZ && view.d === lastDistance && forceDetail === lastForce) return;
       topologyDirty = false;
       lastX = view.x; lastZ = view.z; lastDistance = view.d; lastForce = forceDetail;
       stats.nearTiles = stats.farTiles = stats.trees = stats.reeds = stats.triangles = 0;

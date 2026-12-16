@@ -79,6 +79,32 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
   // Tufts on flat lowland.
   float tuft = smoothstep(0.72, 0.9, gNoise(p * 6.5 - 3.0)) * fine * level;
   c *= 1.0 - tuft * 0.13;
+  // Irregular parcels, raised dykes and narrow irrigation channels. All
+  // coordinates are continuous across tile boundaries. Derivative filtering
+  // fades planting rows before they can shimmer on the campaign map.
+  vec2 plot = mat2(.955,.296,-.296,.955) * p;
+  plot += vec2(1.6*g4+.44*g3,2.2*g3+.06*g1);
+  vec2 q = plot * vec2(.15,.29);
+  q.x += floor(q.y)*.47;
+  float crop = gHash(floor(q));
+  vec2 edge = (.5-abs(fract(q)-.5))*vec2(6.666,3.448);
+  float along = mix(plot.x,plot.y,step(.48,crop));
+  float rows = abs(fract(along*3.75)-.5)*2.;
+  float dike = 1.-smoothstep(.028,.105+pixel,min(edge.x,edge.y));
+  float checkered = smoothstep(.24,.62,g4+.13*g3)
+    * smoothstep(.88,.992,normal.y) * smoothstep(.25,1.1,worldPosition.y)
+    * (1.-smoothstep(7.,15.,worldPosition.y)) * (1.-smoothstep(.23,.62,pixel));
+  float wet = (1.-smoothstep(.16,.23,crop)) * (1.-uCustom[3].y*.74);
+  vec3 fieldDye = mix(vec3(.52,.76,.61),vec3(1.07,.92,.64),crop);
+  fieldDye = mix(fieldDye,vec3(.48,.77,.94),wet);
+  fieldDye *= 1.+(rows-.50)*.29*(1.-smoothstep(.04,.13,pixel));
+  fieldDye = mix(fieldDye,vec3(.385,.41,.32),dike*.85);
+  c *= mix(vec3(1.),fieldDye,.76*checkered);
+  // Broad patches of cloud shade and close broken turf share the noise
+  // samples above. Cooler hollows preserve the colours of the painted map.
+  float shade = smoothstep(.27,.72,g4*.66+g3*.30+g1*.04);
+  c *= mix(vec3(.59,.70,.81),vec3(1.05,1.04,1.),shade);
+  c *= 1. - .16 * smoothstep(.6,.85,g1*.55+g2*.45) * fine;
   // Date-driven seasons occupy the three unused ground uniforms. No tile rebuild.
   float vegetation = smoothstep(-0.025, 0.08, color.g - color.r * 0.82);
   c = mix(c, c * vec3(1.35, 0.89, 0.65), uCustom[3].y * vegetation * 0.72);

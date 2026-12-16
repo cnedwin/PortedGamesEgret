@@ -41,7 +41,10 @@ try{
  await keyPart('branch-liubei');await wait(()=>egretGame.app.nativeTitle.snapshot().setup.pick.faction==='liubei');check(true,'keyboard Tab chooses the native campaign branch');
  await keyPart('setup-start');await wait(()=>egretGame.app.dialogs.name==='story');check(await page.evaluate(()=>egretGame.state.player==='liubei'),'keyboard starts the intended original campaign');
  await keyPart('story-next');await wait(()=>!egretGame.app.dialogOpen);check(true,'keyboard closes the event with its normal action');
+ check(await page.evaluate(()=>!egretGame.app.coach.view&&!!egretGame.app.sel),'city selection leaves the map free of coaching overlays');
+ await keyPart('realm-close');await wait(()=>!!egretGame.app.coach.view);
  await keyPart('coach-dismiss');check(await page.evaluate(()=>egretGame.app.firstMonth.dismissed),'keyboard dismisses native first-month coach');
+ await page.keyboard.press('h');await wait(()=>egretGame.app.sel?.node==='pingyuan');
  await keyPart('realm-tab-orders');check(await page.evaluate(()=>egretGame.ui.state('tab:政令').selected),'keyboard reaches city orders');
  await keyPart('muster');await wait(()=>egretGame.app.dialogs.name==='muster');await keyPart('muster-confirm');await wait(()=>!egretGame.app.dialogOpen&&egretGame.app.sel?.army);const army=await page.evaluate(()=>egretGame.app.sel.army);check(Boolean(army),'keyboard confirms existing campaign modal');
  // Cancel is tested before dispatching the same normal destination by keyboard.

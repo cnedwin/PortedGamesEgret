@@ -66,6 +66,7 @@ export function logLine(state, entry) {
     else if (k === 'general') values[k] = GENERALS[v] ? generalName(v) : v;
     else if (FACTION_KEYS.has(k)) values[k] = factionName(state, v);
     else if (k === 'tech') values[k] = nm(TECHS[v]);
+    else if (k === 'result' && entry.key === 'logFair') values[k] = pair(v);
     else if (k === 'kind') values[k] = t(v);
     else if (k === 'event') values[k] = pair(EVENTS.find((e) => e.id === v)?.title);
     else if (k === 'unit') values[k] = nm(UNITS[v]);

@@ -1,0 +1,54 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import '../vendor/node-register.mjs';
+const {NODES}=await import('../src/data/map.mjs');
+const {FOOTPRINTS}=await import('../src/sim/land.mjs');
+const {cityScenery}=await import('../src/view3d/city-scenery.mjs');
+const {atlasOrder}=await import('../src/ui/city-tour.mjs');
+const {vista,vistaReach,campaignPitch,STUDY_DISTANCE}=await import('../src/view3d/city-camera.mjs');
+const {studyRoster}=await import('../src/ui/battle-study.mjs');
+
+test('Gazetteer covers each actual city exactly once, including both scripts and every framing',()=>{
+  const cities=Object.keys(NODES).filter(k=>NODES[k].kind==='city');
+  assert.equal(cities.length,76);
+  assert.deepEqual([...atlasOrder].sort(),cities.sort());
+  for(const lang of ['zh','en']){
+    const titles=atlasOrder.map(id=>cityScenery(id)[lang]);
+    assert.ok(titles.every(Boolean));
+    assert.equal(new Set(titles).size,cities.length);
+  }
+  for(const city of cities)for(const ratio of [.46,1,1.78,2.91]){
+    const [gate,close,overview]=[0,1,2].map(i=>vista(FOOTPRINTS[city],ratio,'tour',i));
+    for(const v of [gate,close,overview,vista(FOOTPRINTS[city],ratio,'title')])
+      assert.ok(Object.values(v).every(Number.isFinite),city);
+    assert.ok(close.d<gate.d&&overview.d>gate.d,city);
+  }
+});
+
+test('Camera tilt stays continuous at the normal campaign zoom limit',()=>{
+  const r=Math.PI/180;
+  assert.equal(campaignPitch(STUDY_DISTANCE),30*r);
+  assert.ok(Math.abs(campaignPitch(20-.0001)-campaignPitch(20))<.00001);
+  assert.equal(campaignPitch(20),42*r);
+});
+
+test('Inspection skips inactive and opposing units without writing to an army',()=>{
+  const army=[{side:0,pos:20},{side:1,pos:23},{side:0,pos:-1},{side:0,pos:13,gone:true},{side:0,pos:12},{side:0,pos:36}].map((u,id)=>Object.freeze({...u,id}));
+  const list=studyRoster(Object.freeze(army),0,4);
+  assert.deepEqual([list.current,list.step(1),list.step(1),list.step(-1)],[4,5,0,5]);
+  assert.equal(studyRoster([],1,null).step(1),undefined);
+});
+
+test('The locked camera covers its fog plane even on an ultrawide display',()=>{
+  for(const id of atlasOrder)for(const aspect of [.46,1.6,2.913]){
+    const frame=vista(FOOTPRINTS[id],aspect,'title');
+    const reach=vistaReach(frame,aspect);
+    const pitch=frame.pitch*Math.PI/180;
+    for(const z of [0,frame.d,frame.d*1.82+36])for(const h of [-1,1])for(const v of [-1,1]){
+      const half=z*Math.tan(19*Math.PI/180);
+      const x=frame.lateral*frame.d+half*aspect*h;
+      const y=(frame.d-z)*Math.cos(pitch)+half*v*Math.sin(pitch);
+      assert.ok(Math.hypot(x,y)<reach);
+    }
+  }
+});

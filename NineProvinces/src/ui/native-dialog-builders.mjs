@@ -1,3 +1,5 @@
+import {council} from './native-council.mjs';
+import {fair} from './native-fair.mjs';
 // Native campaign dialogs — authored game.show data; no visible HTML controls.
 import { getLanguage, nm, t } from '../i18n.mjs';
 import { FACTIONS } from '../data/factions.mjs';
@@ -8,7 +10,7 @@ import { progressPrompt } from './player-flow.mjs';
 import { campaignBuilders } from './native-campaign-builders.mjs';
 import { eventBuilders } from './native-campaign-event-builders.mjs';
 
-const C = { ink:0x18272a, panel:0x233337, border:0xa38651, text:0xf2e4c6, muted:0xb7b6a7,
+const C = { ink:0x0e2027, panel:0x1d3740, border:0x866a43, text:0xf2e4c6, muted:0xb7b6a7,
   gold:0xe7c78b, button:0x354747, active:0x825045, danger:0x9f3c36, disabled:0x515454, track:0x131f23 };
 export const dialogSkin = { text:C.text, panel:C.ink, panelAlpha:.98, button:C.button, buttonText:C.text,
   disabled:C.disabled, accent:C.gold, track:C.track, radius:5, size:18, dim:.58 };
@@ -107,7 +109,7 @@ function confirmProgress(app,args,again,b){
     b.act('dialog-cancel',t('cancel'),cancel),args.reason!=='overwrite'&&app.state?b.act('confirm-save-first',pair(['先去存档','Save first']),()=>app.open('saves')):null,
     b.act('confirm-proceed',prompt.action,()=>{app.dialogs.close(true);args.proceed();},{main:true})],initialFocus:'dialog-cancel',dismiss:cancel};
 }
-export const nativeBuilders = {settings,saves,confirmProgress,...campaignBuilders,...eventBuilders};
+export const nativeBuilders = {council,fair,settings,saves,confirmProgress,...campaignBuilders,...eventBuilders};
 
 /** Build native Play view data. Dimensions are the host's logical safe-area units. */
 export function buildDialog(name,app,args,again,viewport,host){

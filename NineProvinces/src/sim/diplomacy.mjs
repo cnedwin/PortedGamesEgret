@@ -22,7 +22,7 @@ export function startingRelations(state) {
 }
 
 export const regard = (state, a, b) => state.factions[a]?.relations[b] ?? 0;
-function shift(state, a, b, by) {
+export function shift(state, a, b, by) {
   const fa = state.factions[a],
     fb = state.factions[b];
   fa.relations[b] = clamp((fa.relations[b] ?? 0) + by, -100, 100);
