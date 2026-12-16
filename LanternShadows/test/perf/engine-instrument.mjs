@@ -69,7 +69,7 @@ export function transformSource(relative,original,{compact=false,backpressure=fa
       ]) s=expression(s,expr,'engine.webgl2.prepare.'+name);
       s=wrap(s,'submit(p) {','\n    }\n    prepareSurface(record)','engine.webgl2.submit');
       s=one(s,'for (let index = 0; index < p.projections.length; index++) {',prefix('engine.webgl2.upload')+'for (let index = 0; index < p.projections.length; index++) {');
-      s=one(s,'this.drawRecord(record, layout, p.arena);',suffix('engine.webgl2.upload')+"__lpMeasure('engine.webgl2.draw',()=>this.drawRecord(record, layout, p.arena));\n            globalThis.__lanternDenseProfile?.render?.({drawCalls:this.frameDrawCalls,batchRanges:p.arena.sharedRanges?.length,width,height,commands:p.storage.prepared.frame?.commands?.length});");
+      s=one(s,'this.drawRecord(record, layout, p.arena);',suffix('engine.webgl2.upload')+"__lpMeasure('engine.webgl2.draw',()=>this.drawRecord(record, layout, p.arena));\n            globalThis.__lanternDenseProfile?.render?.({vertexBytes:p.arena.vertexBytes,uniformBytes:p.arena.uniformBytes,drawCalls:this.frameDrawCalls,batchRanges:p.arena.sharedRanges?.length,width,height,commands:p.storage.prepared.frame?.commands?.length});");
       break;
     }
     case targets[5]: {
@@ -100,7 +100,7 @@ export function transformSource(relative,original,{compact=false,backpressure=fa
     }
     case targets[6]: {
       // Count real pose samples. A visible clone may be drawn from an atlas.
-      const geometry = 'const data = mesh(actor.pose());';
+      const geometry = s.includes('asset.auto.sample(actor)') ? 'const data = asset.auto && clone ? asset.auto.sample(actor) : mesh(actor.pose());' : 'const data = mesh(actor.pose());';
       const cached = 'if (frame !== cached) {';
       s = one(s, cached, 'globalThis.__lanternDenseProfile?.cachedPose(puppet);\n        ' + cached);
       s = one(s, geometry, geometry + '\n      globalThis.__lanternDenseProfile?.sampledPose(puppet);');

@@ -1,6 +1,6 @@
 # 引擎笔记 · Engine notes
 
-本版引擎与白鹭龙骨播放器均来自 [Egret_rebuild 提交 `9c9f7580cfd1b59da43e94e8185f0d555d4efbd9`](https://github.com/cnedwin/Egret_rebuild/commit/9c9f7580cfd1b59da43e94e8185f0d555d4efbd9)。[同步脚本](tools/sync-bones.mjs) 以 [vendor/SOURCE.md](vendor/SOURCE.md) 为准，从同一提交读取 Wing 播放器、姿态求值器和图集读取器。游戏目前使用 `egret.bones/1`，旧版 Spine 路径的实测记录保留在第 3、9、10 条。迁移只改变了本作的依赖，原路径的上游问题仍按当时确认的状态记录。
+本版引擎与白鹭龙骨播放器均来自 [Egret_rebuild 提交 `04067ee4004742824acf2e12d61ed15e7a759999`](https://github.com/cnedwin/Egret_rebuild/commit/04067ee4004742824acf2e12d61ed15e7a759999)。[同步脚本](tools/sync-bones.mjs) 以 [vendor/SOURCE.md](vendor/SOURCE.md) 为准，从同一提交读取 Wing 播放器、姿态求值器和图集读取器。游戏目前使用 `egret.bones/1`，旧版 Spine 路径的实测记录保留在第 3、9、10 条。迁移只改变了本作的依赖，原路径的上游问题仍按当时确认的状态记录。
 
 The engine and Egret Bones player share the revision pinned in [vendor/SOURCE.md](vendor/SOURCE.md). Entries 3, 9 and 10 preserve evidence from the retired Spine path. The migration provides no new evidence of upstream fixes for those reports.
 
@@ -133,3 +133,10 @@ These files now probe live Egret Bones pose and mesh sharing. The original defer
 - 游戏里 · In the game：`happen` 的每次 `dust.burst(4)` 需要保留发射地点、粒子种子序列、上限与屏幕演出，原每点 burst 重新生成全部存活粒子几何。现接入原生 burstAtMany，一次同序批包含 48 个位置并同步发布，其他 burst 不变。· The game now uses the native ordered multi-origin batch once, with unchanged positions and timing.
 - 建议 · Suggestion：提供同一发射器多地点批量 burst，按原顺序处理种子、容量与拒绝计数、最终发射器坐标，预校验整批输入，只在批结束同步发布一次精确网格；不改变单 burst 行为。· One synchronous mesh publication for a validated ordered batch; identical particles and cap semantics.
 - 状态 · Status：引擎 #508 已正式合入 83bec954；Fold7 同引擎 A/B/B 事件 CPU 40.0→2.2/5.4 ms，PC A/B/A 28.6→1.6→30.2 ms，真实发布 48→1，192 粒子保持且最终精确网格相同。见 [QUALITY.md](QUALITY.md) 与 [本地复现](test/perf/tail-20261127/expiry/README.md)。 · Resolved by the exact batched publication API; separate dense frame tails remain.
+
+### 14. 单骨皮片的实例化仍需接入共享绘制 · Instancing rigid cutouts in shared drawing — 未解决 / open
+<!-- engine-note: {"id":"LanternShadows#14","status":"open","topic":"bones-rigid-region-instancing","workaround":["src/puppets.mjs","test/perf/gpu-bench.mjs"]} -->
+
+- 第一幕固定回放中，100 个悟空分身各有 25 根骨骼、24 个皮片。关闭图集后，CPU 在提交前就要变换、裁切和打包三角形。共享 2D 绘制可合批，到这一步已经没有原始骨骼索引。游戏继续在动作过渡时实时绘制，其余符合条件的分身使用本机生成的图集。
+- [上游改动](https://github.com/cnedwin/Egret_rebuild/pull/875)提供可选单骨绑定、精确姿势缓存、顶点准备和上传优化。[独立实验](test/perf/SOLVER.md)验证了矩阵纹理与实例化。接入通用 Host 前还要保证透明绘制顺序、裁切、变形回退、资源预算和上下文恢复。游戏未增加第二个画布。
+- The shared 2D path receives expanded vertices. The separate WebGL2 probe retains slot bindings and instance transforms. Production keeps the existing atlas and live transitions until a Host path can preserve blending order, clipping, deform fallback, resource accounting and context recovery.
