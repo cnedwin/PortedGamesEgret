@@ -421,12 +421,12 @@ export const GAMES = [
     id: 'wulin', folder: 'Wulin', kind: '3d',
     scenes: [
       { zh: "雨夜山门 · 开创新局", en: "The moonlit gate · Start a campaign" },
-      { zh: "嵩山少林 · 夕照金殿", en: "Mount Song · Shaolin at sunset" },
+      { zh: "武当山 · 夕照太极殿", en: "Mount Wudang · The Taiji hall at sunset" },
       { zh: "恒山 · 江湖行帖第一驿", en: "Mount Heng · The first courier stop" },
     ],
     zh: "武林天下", en: "Wulin",
     genre: { zh: "武侠门派经营", en: "Wuxia sect management" },
-    summary: { zh: "执掌十二派之一，建山门、育弟子。看夕阳落在金瓦上，等满院灯火亮起。每季行走三驿，行义或经商由你决定。", en: "Lead one of twelve sects, train disciples and see your halls by sunset or lantern light. Each season, help or trade at three courier stops." },
+    summary: { zh: "执掌十二派之一，建山门、育弟子。登武当太极台，访峨嵋金顶钟楼，看昆仑雪岭与唐门机关。每季走三驿，行义或经商由你决定。", en: "Build a home for one of twelve sects, from the Taiji court of Wudang to the snow peaks of Kunlun. Train disciples and choose whom to help or trade with on three seasonal stops." },
     features: [
       {
         title: { zh: "大地图实例化", en: "Instanced realm map" },
@@ -445,7 +445,7 @@ export const GAMES = [
       },
       {
         title: { zh: "山门晨昏光影", en: "From dawn to lantern light" },
-        description: { zh: "切至正殿或人物近景，预览晨曦、夕照与夜灯。手机低档按日照方向投射屋檐、树木与人影。", en: "Frame the hall or a resident at dawn, sunset or night. On low settings, eaves, trees and people cast moving shadows on the courtyard floor." },
+        description: { zh: "看各派正殿、人物与地标，预览晨曦、夕照与夜灯。手机低档按日照方向投射屋檐、树木与人影。", en: "Frame each sect’s hall, residents and landmark at dawn, sunset or night. On low settings, eaves, trees and people cast moving shadows on the courtyard floor." },
         source: 'src/view/seat-light.mjs',
       },
       {

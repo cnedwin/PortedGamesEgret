@@ -322,6 +322,13 @@ export function lightScene(scene, mood = 'day', quality = 'high', { sun: sunScal
         now.haze=blend(now.haze,[116,161,175],.22+.46*soft);
         now.sky=blend(now.sky,[136,182,236],.32+.51*soft);
         now.light=blend(now.light,[255,194,132],grazing*.38);
+        if (light.mist!=null){
+          const tint=[light.mist>>16,(light.mist>>8)&255,light.mist&255];
+          const daylight=Math.min(1,Math.max(0,(light.hour-5)/1.6),Math.max(0,(20-light.hour)/1.8));
+          now.haze=blend(now.haze,tint,.46*daylight);
+          now.rim=blend(now.rim,tint,.48*daylight);
+          now.sky=blend(now.sky,tint,.21*daylight);
+        }
         now.fill*=1.08;
         now.sun*=.94+.25*soft;
       }

@@ -17,6 +17,12 @@ export const FLORA_FILES = ['bush_1', 'bush_2', 'bush_3', 'bush_4', 'bush_5', 's
 const COLOURS = { leaves: 0x5f8f48, leaves_dark: 0x426f3a, trunk: 0x6a4a30, trunk_inner: 0xc9a26a, DarkGreen: 0x4d7d3e, Gray: 0x8f8c82, grass: 0x73a04e, Green: 0x4f8a3f, Red: 0xd04a52, Yellow: 0xf0c040, Black: 0x3a2a20, Purple: 0xb866c8, Blue: 0x6f8fe0, Brown: 0x7a5a3e, DarkBrown: 0x4a3428 };
 export const VARIANTS = {
   plain: {},
+  snow: {Gray:0xb8cedb,leaves:0xd6e2e9,Green:0x86a4ab,DarkGreen:0x517184},
+  rust: {Gray:0x8d4833,leaves:0xa3673c,Green:0xa95d32,DarkGreen:0x753821},
+  whiteBloom: {leaves:0xffecdf,leaves_dark:0xf5b6ae,trunk:0x543a36},
+  willow: {leaves:0x789a5b,leaves_dark:0x496d54},
+  plum: {leaves:0xb04070,leaves_dark:0x612550,trunk:0x291f30},
+  copper: {leaves:0xd46425,leaves_dark:0x9a381c,trunk:0x552d23},
   pine: { leaves: 0x3a6040, leaves_dark: 0x2c4c34 },
   maple: { leaves: 0xc65a2c, leaves_dark: 0xa5412a },
   ginkgo: { leaves: 0xdcae34, leaves_dark: 0xc08a2a },

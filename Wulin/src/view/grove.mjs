@@ -126,37 +126,30 @@ export function courtyardTree(name,palette) {
   return finish();
 }
 
-// Each ring of branches folds back into a shaded, narrower ring. One
-// continuous surface keeps layers connected on a steep slope or in profile.
+// Foliage in silhouette. Use a bent trunk and separate fans, so the
+// valleys show through instead of forming rows of nested cones.
 function ridgeTree(pine) {
-  const {random,twig,vertex,indices,finish}=tree(pine?512:109,0x524334);
-  twig([0,-.2,0],[.043,.61,0],.035,.014,3);
-  const sides=pine?6:7, tiers=pine?5:4;
-  let base=vertex([0,pine ? .16:.24,0],0,-1,0,0x14372f,.5,0), first;
-  for(let i=0;i<tiers;i++){
-    const t=i/tiers, drift=i*2.4;
-    const radius=pine ? .42-.32*t:.345+.092*Math.sin(t*4);
-    const y=pine ? .19+.70*t:.265+.61*t;
-    const center=around([.06*y,y,0],drift,pine ? .031:.054,0);
-    const color=mix(0x1d4740,pine?0x376858:0x6a895a,t);
-    for(let j=0;j<sides;j++){
-      const a=tau*j/sides, dx=Math.cos(a),dz=Math.sin(a);
-      const r=radius*(.75+.48*random());
-      const h=(random()-.5)*.091+.038*Math.sin(a+drift);
-      const k=vertex(around(center,a,r,h),dx,.21,dz,shade(color,.74+.35*random()),.5+dx*r,y+h);
-      vertex(around(center,a,r*(pine ? .57:.75),h*.69+.093),dx,1,dz,
-        mix(color,0x97ad73,.16+random()*.12),.5+dx*r*.47,y+.12+h);
-      if(j===0)first=k;
-    }
-    for(let j=0;j<sides;j++){
-      const p=first+2*j,q=first+2*((j+1)%sides);
-      if(i===0)indices.push(base,p,q);
-      else indices.push(p-2*sides+1,p,q-2*sides+1,q-2*sides+1,p,q);
-      indices.push(p,p+1,q,q,p+1,q+1);
+  const {random,twig,vertex,indices,finish}=tree(pine?512:109,0x656059);
+  const stem=[.049,.48,.01];
+  twig([0,-.25,0],stem,.041,.031,3);
+  twig(stem,[-.04,.96,.009],.031,.009,3);
+  for(let i=0;i<4;i++){
+    const t=i/3,angle=2.4*i,dx=(.35-.25*t)*Math.cos(angle),dz=(.35-.25*t)*Math.sin(angle);
+    const start=[.04-.066*t,.31+.42*t,.013];
+    const end=[dx,.48+.44*t,dz];
+    twig(start,end,.023,.008,3);
+    const base=vertex([dx,end[1]-.081,dz],0,-1,0,0x747b7b,.5,.3);
+    const h=pine?.19:.29;
+    const top=vertex([dx-.03,end[1]+h,dz],0,1,0,0xffffff,.5,1);
+    for(let j=0;j<5;j++){
+      const a=tau*j/5+angle,ux=Math.cos(a),uz=Math.sin(a);
+      const reach=(.47-.17*t)*(.81+random()*.34);
+      vertex(around(end,a,reach,(random()-.5)*.13),ux,.16,uz,0xaeaeae,.5+ux*.5,.26+uz*.28);
+      vertex(around(end,a,reach*.55,h*(.48+.3*random())),ux,1.4,uz,0xe4e9e4,.5+ux*.33,.72+uz*.28);
+      const left=top+1+j*2,right=top+1+2*((j+1)%5);
+      indices.push(base,left,right,left,left+1,right,right,left+1,right+1,left+1,top,right+1);
     }
   }
-  const top=vertex([.081,pine ? .925:.885,0],0,1,0,pine?0x70947a:0x78945b,.55,1);
-  for(let j=0;j<sides;j++)indices.push(first+2*j+1,top,first+2*((j+1)%sides)+1);
   return finish();
 }
 export const forest=[ridgeTree(true),ridgeTree(false)];
