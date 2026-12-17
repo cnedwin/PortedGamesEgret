@@ -1,5 +1,13 @@
 # 品质验收 · Quality — Jelly Pandas · 果冻熊猫
 
+## 追灯赛第三波实测 · Lantern Run on iPhone
+
+设备为 iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2 横屏。合并前的本地候选版完成 180 秒触控对局，平均每秒更新 34.71 次，最后一分钟为 28.99 次。前一版在另一次触控对局中分别为 39.53 和 32.92 次。两局操作不同。固定路线回放第 154 至 166 秒时，候选版为 30.42 次，两次对照为 31.89 和 28.39 次。本轮无法确认真机提速或全程稳定 30 FPS。
+
+以上记录的是游戏更新频率。Mac Edge 159 / Metal 下跟随和变焦镜头共比对 720 帧 3D 画面摘要和 20 对整屏截图，均一致。保留原分辨率、阴影、反射、粒子和物理步频。引擎改动见 [Egret #886](https://github.com/cnedwin/Egret_rebuild/pull/886)。
+
+On iPhone 15 Pro Max with iOS 27.2.1 and Safari 27.2 in landscape, the local pre-merge build completed a 180-second touch run at 34.71 world updates/s and 28.99 in the final minute. A different touch run on the prior local build measured 39.53 and 32.92. In a fixed replay from 154 to 166 seconds the candidate measured 30.42 against two controls at 31.89 and 28.39. These results establish neither a device speedup nor sustained 30 FPS. On Mac Edge 159 with Metal all 720 scene frame hashes and 20 full-screen screenshot pairs matched across follow and zoom views.
+
 ## 持续负载与触控长帧复核
 
 在已还原引擎的游戏目录运行 `node test/lantern-wave.mjs --sustained`。保持种子、路线、选卡和 1/30 秒的模拟步长不变，从第 88 秒恢复渲染，记录后半程 2,700 次更新，并分别汇总最后一分钟、最后 30 秒和第 154 至 166 秒。省略参数仍执行原来的 360 次更新短测。用 `JELLY_GAME_DIR` 指定另一套游戏目录。在同一浏览器上对照时，先核对长测双方的 `stateSHA256` 和短测与长测重合区间的 `surge.stateSHA256`。摘要包含场上敌数、分数、击破数和飞行道具数。模拟步长固定，报告的 Hz 来自实测更新时间间隔，不能据此推算 GPU 耗时。
