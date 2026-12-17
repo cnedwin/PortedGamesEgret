@@ -7,6 +7,7 @@ import { FOES } from '../src/rules/foes.mjs';
 import * as wukong from '../tools/puppets/wukong.mjs';
 import * as spearman from '../tools/puppets/spearman.mjs';
 import * as guard from '../tools/puppets/guard.mjs';
+import * as fanner from '../tools/puppets/fanner.mjs';
 import * as nezha from '../tools/puppets/nezha.mjs';
 import * as erlang from '../tools/puppets/erlang.mjs';
 import * as laozi from '../tools/puppets/laozi.mjs';
@@ -59,6 +60,18 @@ test('the staff clears the face at rest, during the spell and while falling', ()
       const [c, d] = point(pose, 'staff', 124, 201);
       const u = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2)));
       assert.ok(Math.hypot(a + u * (c - a) - x, b + u * (d - b) - y) > 8, title + ' at ' + i);
+    }
+  }
+});
+
+test('the broad fan clears the eye as the attendant winds up and recovers', () => {
+  // In the drawing the fan leaf reaches 28 units from its centre. Follow the eye through the full sweep.
+  for (const title of ['attack', 'windup', 'idle']) {
+    for (let i = 0; i <= 120; i++) {
+      const pose = poseOf(fanner, fanner.animations[title], i / 120);
+      const [x, y] = point(pose, 'head', 108, 85.5);
+      const [a, b] = point(pose, 'weapon', 120, 84);
+      assert.ok(Math.hypot(x - a, y - b) > 28, title + ' at ' + i);
     }
   }
 });

@@ -473,6 +473,15 @@ ANIMATIONS.fan = { ...attendant, idle: { seconds: 2.4, bones: breath({
   armF1: { rot: [[0, 12], [0.48, 16], [1, 12]] },
   weapon: { rot: [[0, -44], [0.48, -56], [1, -44]] }
 }) } };
+// Keep the shared blow, but enter and leave it with the fan held clear of the face.
+// The glaive's upright grip puts the broad leaf over the eye.
+for (const [clip, end] of [['windup', 0], ['attack', -1]]) {
+  const motion = structuredClone(attendant[clip]);
+  for (const bone of ['armF1', 'weapon']) {
+    motion.bones[bone].rot.at(end)[1] = ANIMATIONS.fan.idle.bones[bone].rot[0][1];
+  }
+  ANIMATIONS.fan[clip] = motion;
+}
 ANIMATIONS.gourd = { ...attendant, idle: { seconds: 2.4, bones: breath({
   armF1: { rot: [[0, 28], [0.5, 36], [1, 28]] },
   armF2: { rot: [[0, 16], [0.4, 20], [1, 16]] },
