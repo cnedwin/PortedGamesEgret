@@ -46,7 +46,7 @@ async function fixture(t){
   let markers;t.after(async()=>{markers?.dispose();await engine.dispose();});
   markers=await createJellyMarkers({game,canvas},camera,canvas);
   markers.layout(screen);
-  return {engine,markers,screen,calls:()=>calls,invalidations:()=>invalidations};
+  return {engine,markers,screen,canvas,calls:()=>calls,invalidations:()=>invalidations};
 }
 const hit=(amount,crit=false)=>({type:'hit',amount,crit,x:0,y:0,z:-10});
 test('native damage and down pools reuse one immutable font, cap each hit batch and let every marker pass scene input',async t=>{
@@ -92,4 +92,30 @@ test('closing the native overlay engine directly retires the marker layer and it
   markers.update({pandas:[]},0,[]);
   await engine.dispose();
   assert.doesNotThrow(()=>markers.dispose());
+});
+test('pooled numbers keep their entire travel inside safe bounds and read the projection once per frame',async t=>{
+  const {engine,markers,screen,canvas}=await fixture(t);
+  const glyphs=walk(engine.stage,'jelly-marker-glyph');
+  let geometryReads=0;
+  const measure=canvas.getBoundingClientRect;
+  canvas.getBoundingClientRect=()=>{geometryReads++;return measure();};
+  markers.setVisible(true);
+  markers.consume([hit(17,true)],0);
+  markers.update({pandas:[]},0,[]);
+  const single=geometryReads;
+  assert.ok(single>0);
+  geometryReads=0;
+  for(let i=0;i<8;i++)markers.consume(Array.from({length:5},()=>hit(17,true)),.1);
+  markers.update({pandas:[]},.18,[]);
+  assert.equal(geometryReads,single,'one native projection for a full damage pool');
+  assert.equal(glyphs.filter(shown).length,40);
+  screen.safe={x:0,y:170,width:800,height:230};
+  markers.layout(screen);markers.update({pandas:[]},.2,[]);
+  assert.equal(glyphs.filter(shown).length,0,'reserve the vertical rise near the upper edge');
+  screen.safe={x:0,y:0,width:800,height:400};
+  markers.layout(screen);markers.update({pandas:[]},.3,[]);
+  assert.equal(glyphs.filter(shown).length,40);
+  markers.reset();markers.consume([{...hit(14,true),z:-191}],.31);
+  markers.update({pandas:[]},.32,[]);
+  assert.equal(glyphs.filter(shown).length,0,'maxDistance still excludes distant hits');
 });

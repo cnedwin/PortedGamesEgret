@@ -2,7 +2,7 @@
 // All geometry is local to this view and lives in the scene's normal disposal tree.
 import {
   InstancedMesh3D, Mesh3D, createGeometry3D, createStandardMaterial3D,
-  createUnlitMaterial3D, quatFromEuler, frustumIntersectsBox,
+  createUnlitMaterial3D, quatFromEuler, frustumIntersectsBox, frustumIntersectsSphere,
 } from '@egret/engine/world3d';
 import { groundHeight, ISLAND } from './island.mjs';
 
@@ -524,6 +524,8 @@ export function createFestival(scene,wind,sea,camera) {
   const flowers=draw('Meadow blossoms',blossom(),365,{detail:true,sway:{height:.31,strength:.072,radius:1.5}});
   const petals=draw('Falling peach petals',petal(),122,{detail:true});
   const stems=[], anchored=[];
+  const box=trees.geometry.boundingBox;
+  const reach=Math.hypot(Math.max(-box[0],box[3]),Math.max(-box[2],box[5]));
   for(const mesh of [trees,lights])for(let i=0;i<mesh.count;i++){
     const tree=mesh===trees;
     // Leave the two moongates and the main bridge visible from the court.
@@ -537,8 +539,13 @@ export function createFestival(scene,wind,sea,camera) {
     // A string must be invisible both directly AND in the planar reflection.
     // Enclose the full 26m festoon and its image beneath the water plane.
     const w=13*Math.abs(cos(a))+1.2, d=13*Math.abs(sin(a))+1.2;
-    anchored.push({mesh,i,x,y,z,a,scale,lift:1,slot:i,
-      bounds:tree?null:[x-w,y-9,z-d,x+w,y+9,z+d]});
+    // Retain both the grove and its image across the sea plane. The extra
+    // two metres cover wind, interaction and the shadow filter. Sweep the
+    // crown down the sun ray (25, -26, -12) to below the -4.6m sea floor.
+    const spread=reach*scale+2, top=y+scale*box[4]+2;
+    const height=top-ISLAND.sea, drop=top+5;
+    anchored.push({mesh,i,x,y,z,a,scale,lift:1,slot:i,hasLifted:false,
+      bounds:tree?[x-spread,ISLAND.sea-height,z-spread-drop*12/26,x+spread+drop*25/26,top,z+spread]:[x-w,y-9,z-d,x+w,y+9,z+d]});
     if(tree)stems.push([x,z]);
   }
   const palette=[0xff7f79,0xffdf5e,0xfff4dc,0xf54e86,0xed9eeb].map(tint);
@@ -570,7 +577,7 @@ export function createFestival(scene,wind,sea,camera) {
   const trimFlowers=frustum&&fieldPlots(flowers,4.95);
   const prior=frustum&&new Float32Array(24);
   for(const d of drift)d.bounds=[d.x-1,-2,d.z-1.2,d.x+4,10,d.z+1.2];
-  const boatBox=new Float32Array(6);
+  const boatBox=new Float32Array(6), petalSphere=[0,0,0,.18];
   let lastTime;
   sea.updateWorldMatrix();
   function update(time,dt,player){
@@ -586,29 +593,41 @@ export function createFestival(scene,wind,sea,camera) {
     if(camera&&player){
       const dx=camera.position[0]-player.x, dz=camera.position[2]-player.z;
       const span=Math.max(.01,dx*dx+dz*dz);
-      let shown=0;
+      let shown=0, groves=0;
       for(const item of anchored) {
         const {x,y,z,a,scale,mesh}=item;
         const priorSlot=item.slot;
-        if(mesh===lights){
-          item.slot=frustum&&!camera.customProjection&&!frustumIntersectsBox(frustum,item.bounds)?-1:shown++;
-        }
+        if(frustum&&!camera.customProjection&&!frustumIntersectsBox(frustum,item.bounds))item.slot=-1;
+        else item.slot=mesh===lights?shown++:groves++;
         const u=Math.min(1,Math.max(0,((x-player.x)*dx+(z-player.z)*dz)/span));
         const gap=Math.hypot(x-player.x-u*dx,z-player.z-u*dz);
         const target=gap<(mesh===trees?5:13)&&u>.01 ? .001 : 1;
         if(item.lift===target&&priorSlot===item.slot)continue;
+        // Preserve scalar scaling for untouched groves when a stream slot
+        // changes. Converting to a vector here changes float rounding.
+        if(item.lift!==target)item.hasLifted=true;
         item.lift+=(target-item.lift)*Math.min(1,dt*16);
         if(Math.abs(item.lift-target)<.01)item.lift=target;
         pos[0]=x;pos[1]=y;pos[2]=z;
         size[0]=size[2]=scale;size[1]=scale*item.lift;
-        if(item.slot>=0)mesh.setTransformAt(item.slot,pos,yaw(a),size);
+        if(item.slot>=0)mesh.setTransformAt(item.slot,pos,yaw(a),item.hasLifted?size:scale);
       }
-      lights.count=shown;
+      lights.count=shown;trees.count=groves;
     }
     let afloat=0;
+    // The sum of the four wave weights is 2.01. Include the water origin,
+    // the barge offset and both sides of the reflection plane.
+    const boatExtent=5.2+Math.abs(sea.matrixWorld[13]-ISLAND.sea)+.075+2.02*Math.abs(sea.amplitude);
     for(let i=0;i<boats.capacity;i++){
       const a=i*TAU/boats.capacity+.05+time*.014;
       const x=46.5*sin(a),z=-46.5*cos(a);
+      // The hull extends by at most 5.2m horizontally, regardless of wave height.
+      // Reject distant barges before sampling three wave heights.
+      if(frustum&&!camera.customProjection){
+        boatBox[0]=x-5.2;boatBox[1]=ISLAND.sea-boatExtent;boatBox[2]=z-5.2;
+        boatBox[3]=x+5.2;boatBox[4]=ISLAND.sea+boatExtent;boatBox[5]=z+5.2;
+        if(!frustumIntersectsBox(frustum,boatBox))continue;
+      }
       pos[0]=x;pos[1]=sea.heightAt(x,z)-.075;pos[2]=z;
       // The whole rotating hull, mast and lantern fit within 5.1m of
       // the origin. Cover the wave displacement and mirrored image too.
@@ -632,6 +651,12 @@ export function createFestival(scene,wind,sea,camera) {
       const t=(time*d.pace+d.phase)%1, a=TAU*t;
       pos[0]=d.x+3*t+sin(a)*.71;pos[2]=d.z+.84*cos(a+d.z);
       pos[1]=Math.max(ISLAND.sea,groundHeight(pos[0],pos[2]))+6.3*(1-t);
+      // Only the main view sees the petals. The complete rotated petal
+      // fits within .15m including maximum scale. Keep a rounding margin.
+      if(frustum&&!camera.customProjection){
+        petalSphere[0]=pos[0];petalSphere[1]=pos[1];petalSphere[2]=pos[2];
+        if(!frustumIntersectsSphere(frustum,petalSphere))continue;
+      }
       quatFromEuler(turn,.6*sin(a*3),a*2,a*1.5);
       petals.setTransformAt(fallen++,pos,turn,d.size*Math.min(1,t*9,(1-t)*8));
     }
@@ -793,13 +818,24 @@ export function createParade(scene,instanced,camera) {
   const fireworks=[0xff2654,0xffbb1f,0xffe85f,0x4ddcfd,0x8bf63e,0xa873fd].map(tint);
   const turn=[0,0,0,1], pos=[0,0,0],size=[1,1,1];
   const events=Array.from({length:3},()=>({age:2}));
-  let drum, stars, sash, cursor=0, total=0;
+  let drum, stars, sash, cursor=0, total=0, requested=0;
+  const starSphere=[0,0,0,0], drumTilt=[0,0,0,1];
+  let drumX,drumZ;
   function shine(x,y,z,s,a,c) {
-    if(total>=stars.capacity)return;
+    // Charge the original stream capacity even for clipped stars so that
+    // later bursts cannot displace the authored route or change ordering.
+    if(requested++>=stars.capacity)return;
+    if(camera?.frustum&&!camera.customProjection){
+      starSphere[0]=x;starSphere[1]=y;starSphere[2]=z;starSphere[3]=s*1.1+.01;
+      if(!frustumIntersectsSphere(camera.frustum,starSphere))return;
+    }
     pos[0]=x;pos[1]=y;pos[2]=z;
     quatFromEuler(turn,.42,a*.49,a);
     stars.setTransformAt(total,pos,turn,s);
-    stars.setColorAt(total++,c[0],c[1],c[2]);
+    const colors=stars.instanceColors,offset=total*3;
+    if(!colors||colors[offset]!==Math.fround(c[0])||colors[offset+1]!==Math.fround(c[1])||colors[offset+2]!==Math.fround(c[2]))
+      stars.setColorAt(total,c[0],c[1],c[2]);
+    total++;
   }
   function reset(){
     for(const e of events)e.age=2;
@@ -822,9 +858,12 @@ export function createParade(scene,instanced,camera) {
       const {x,y,z}=next;
       pos[0]=x;pos[1]=y;pos[2]=z;
       size[0]=size[2]=1.13;size[1]=.87+.13*cos(time*9);
-      quatFromEuler(turn,Math.atan((groundHeight(x,z-1)-groundHeight(x,z+1))*.5),0,
-        Math.atan((groundHeight(x+1,z)-groundHeight(x-1,z))*.5));
-      drum.setTransformAt(0,pos,turn,size);
+      if(drumX!==x||drumZ!==z){
+        drumX=x;drumZ=z;
+        quatFromEuler(drumTilt,Math.atan((groundHeight(x,z-1)-groundHeight(x,z+1))*.5),0,
+          Math.atan((groundHeight(x+1,z)-groundHeight(x-1,z))*.5));
+      }
+      drum.setTransformAt(0,pos,drumTilt,size);
       drum.count=1;
     }else if(drum)drum.count=0;
     if(player?.rainbow>0&&!sash)sash=rainbowSash(scene,camera);
@@ -834,7 +873,7 @@ export function createParade(scene,instanced,camera) {
       stars=instanced(toffeeStar(),createUnlitMaterial3D({color:0xffffff,vertexColors:true,side:'double'}),112);
       stars.name='Sugar star relay';
     }
-    total=0;
+    total=requested=0;
     if(player&&!player.down&&run?.trail.length) {
       // Follow the first lamp rather than snapping to the closest one when
       // the route doubles back. The travelling pearls lead back into frame.

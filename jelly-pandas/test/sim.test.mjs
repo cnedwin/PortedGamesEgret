@@ -296,3 +296,21 @@ test('three actual body hits earn the optional shared XP once, while misses earn
   assert.equal(game.xp, before + reward);
   assert.equal(notices.length, 1);
 });
+
+test('the enemy grid publishes all survivors in order on a sweep frame', () => {
+  const game = createGame({ mode: 'lantern', seed: 7 });
+  game.pandas[0].toys.length = 0;
+  const crowd = Array.from({ length: 40 }, (_, i) => game.spawnEnemy(0, 8 + i % 8, 10 + Math.floor(i / 8)));
+  for (let i = 1; i < crowd.length; i += 3) game.damage(crowd[i], 1e6, game.pandas[0]);
+  game.lastSweep = -3;
+  game.update(1 / 30, idle);
+  const survivors = crowd.filter(e => !e.dead);
+  assert.deepEqual(game.enemies.map(e => e.id), survivors.map(e => e.id));
+  assert.equal(game.aliveCount, survivors.length);
+  const seen = [];
+  game.eachEnemyNear(12, 12, 10, (enemy, distance) => {
+    seen.push(enemy.id);
+    assert.equal(distance, Math.sqrt((enemy.x - 12) ** 2 + (enemy.z - 12) ** 2));
+  });
+  assert.deepEqual(seen.sort((a,b) => a-b), survivors.map(e => e.id));
+});

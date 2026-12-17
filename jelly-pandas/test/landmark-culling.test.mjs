@@ -77,3 +77,44 @@ test('static landmark draws keep every potentially visible triangle and barge in
   assert.ok(hidden>0 && retained>0 && skippedBoats>0);
   for(const {scene} of [full,live])disposeSubtree3D(scene);
 });
+
+test('terrain uses a static index buffer and keeps the union of the camera and its reflection', async () => {
+  const {createIslandGeometry, createIslandWindow}=await import('../src/island.mjs');
+  const {Mesh3D,createStandardMaterial3D}=await import('@egret/engine/world3d');
+  const camera=createPerspectiveCamera3D({fov:55,aspect:2.91,near:.3,far:400});
+  const water=createWater3D({reflectionSize:512});
+  const g=createIslandGeometry(), land=new Mesh3D(g,createStandardMaterial3D());
+  land.castShadow=false;
+  const index=g.index, source=index.data.slice(), version=index.version;
+  const p=g.getAttribute('position').data;
+  const update=createIslandWindow(land);
+  let hidden=0;
+  for(let i=0;i<32;i++){
+    const a=i*Math.PI/8, x=23*Math.cos(i), z=18*Math.sin(i);
+    camera.aspect=i<16?2.91:.56;
+    camera.fov=44+i;
+    camera.updateProjectionMatrix();
+    camera.setPosition(x+10*Math.sin(a),i%3?5:1,z+10*Math.cos(a)).lookAt(x,1,z);
+    assert.ok(water.reflection.update(camera,[0,1,0,-ISLAND.sea]));
+    update(camera);
+    assert.equal(g.groups.length,1);
+    const group=g.groups[0], end=group.start+group.count;
+    assert.ok(group.count>0&&end<=index.count);
+    for(let k=0;k<index.count;k+=3){
+      if(k>=group.start&&k<end)continue;
+      const a=source[k]*3,b=source[k+1]*3,c=source[k+2]*3;
+      if(!clipped(camera.frustum,p,a,b,c)||!clipped(water.reflection.camera.frustum,p,a,b,c))
+        assert.fail('lost island triangle '+k/3+' at view '+i);
+      hidden++;
+    }
+    update(camera);
+    assert.equal(g.groups[0],group,'unchanged band does not allocate a group');
+  }
+  assert.ok(hidden>0);
+  update({customProjection:true});
+  assert.equal(g.groups[0].count,source.length);
+  assert.equal(g.index,index);
+  assert.equal(index.version,version);
+  assert.deepEqual(index.data,source);
+  water.dispose();
+});

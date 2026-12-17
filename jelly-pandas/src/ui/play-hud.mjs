@@ -54,6 +54,45 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
       at(x,y,align='left',maxWidth=Infinity){anchor=[x,y,align,maxWidth];position();}
     };
   };
+  // These two slots alternate short phrases several times a second. Keep only
+  // four native labels per slot, populated on demand, with the same atlas and
+  // scope as other HUD text. No glyphs are pre-rasterized for future messages.
+  async function phrases(parent,words,size,color,weight){
+    const pool=[];
+    for(let i=0;i<4;i++){
+      const item=await label(parent,i?'':words,size,color,weight);
+      item.display.visible=i===0;
+      pool.push({item,text:i?'':words,tint:color,lang:locale.lang});
+    }
+    let active=pool[0],generation=0;
+    return {
+      set(text,tint=color){
+        const lang=locale.lang;
+        if(active.text===text&&active.tint===tint&&active.lang===lang)return;
+        let index=pool.findIndex(x=>x.text===text&&x.tint===tint&&x.lang===lang);
+        let slot=pool[index];
+        if(!slot){
+          // Several messages may arrive while the atlas is updating. Keep
+          // the last visible label intact until its replacement is ready.
+          index=pool.length-1;
+          if(pool[index].item.display.visible)index--;
+          slot=pool[index];
+          slot.text=text;slot.tint=tint;slot.lang=lang;
+          slot.item.set(text,tint);
+        }
+        for(let i=index;i>0;i--)pool[i]=pool[i-1];
+        pool[0]=slot;
+        active=slot;
+        const token=++generation;
+        void slot.item.native.ready.then(()=>{
+          if(token!==generation||slot.item.display.isDisposed)return;
+          for(const entry of pool)setVisible(entry.item.display,entry===slot);
+          flush();
+        }).catch(onError);
+      },
+      at(...anchor){for(const entry of pool)entry.item.at(...anchor);}
+    };
+  }
   const number=(parent,value,size,color=C.cream)=>{
     const text=scope.use(createBitmapText({...numbers,text:String(value),color,
       // Keep the original compact counter advance with the engine's padded glyph page.
@@ -82,9 +121,9 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
   const vignette=sprite(),top=group(),xp=bar(top,C.green),levelWord=await label(top,t('level'),12,C.cream),
     levelNumber=number(top,1,18),clockPlate=sprite(top),scorePlate=sprite(top),timer=number(top,'0:00',32),killIcon=addSticker(scope,top,stickers,{key:'candy',x:0,y:0,size:27}),killNumber=number(top,0,26);
   const boss=group(),bossName=await label(boss,'',16,C.red,800),bossHP=bar(boss,C.red);
-  const announcement=group(),announcementText=await label(announcement,'',23,C.cream,900);
+  const announcement=group(),announcementText=await phrases(announcement,'',23,C.cream,900);
   const challenge=group(),challengePlate=sprite(challenge),challengeTitle=await label(challenge,t('trickTitle'),15,C.gold,800),
-    challengeCount=number(challenge,'0/3',19,C.gold),challengeGoal=await label(challenge,t('trickGoal'),11,C.muted,600);
+    challengeCount=number(challenge,'0/3',19,C.gold),challengeGoal=await phrases(challenge,t('trickGoal'),11,C.muted,600);
   const lanterns = group(challenge), tally=number(lanterns,0,17,C.gold);
   const beads = Array.from({length:FESTIVAL.length},()=>{
     if(stickers){

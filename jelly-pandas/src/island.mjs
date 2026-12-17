@@ -1,6 +1,6 @@
 // The toy island: one height grid shared by the drawn mesh, the physics
 // triangle mesh and the simulation's own ground queries, so all three agree.
-import { createGeometry3D } from '@egret/engine/world3d';
+import { createGeometry3D, frustumIntersectsBox } from '@egret/engine/world3d';
 
 export const ISLAND = Object.freeze({
   half: 56, // the grid covers [-half, half] on x and z
@@ -89,7 +89,9 @@ export function createIslandGeometry() {
   const positions = new Float32Array(STRIDE * STRIDE * 3),
     colors = new Float32Array(STRIDE * STRIDE * 3),
     uvs = new Float32Array(STRIDE * STRIDE * 2);
-  const indices = new Uint32Array(N * N * 6);
+  // The largest vertex index is 12,768 on the current grid.
+  const Index = STRIDE * STRIDE <= 65535 ? Uint16Array : Uint32Array;
+  const indices = new Index(N * N * 6);
   for (let j = 0; j <= N; j++)
     for (let i = 0; i <= N; i++) {
       const k = j * STRIDE + i,
@@ -147,6 +149,38 @@ export function createIslandGeometry() {
       indices[o++] = d;
     }
   return createGeometry3D({ positions, colors, uvs, indices });
+}
+
+/**
+ * Draw a contiguous strip of the static grid. A group changes the draw range
+ * without replacing or uploading the index buffer used to build collision.
+ * The ground stays at the origin and receives shadows without casting any.
+ */
+export function createIslandWindow(land) {
+  const grid = land.geometry;
+  land.material = [land.material];
+  const box = grid.boundingBox;
+  // Reflect the entire height range about the water, including the seabed.
+  const extent = Math.max(ISLAND.sea - box[1], box[4] - ISLAND.sea) + 0.1;
+  const bands = [], rows = 4, stride = N * 6;
+  for (let row = 0; row < N; row += rows) {
+    const z = -ISLAND.half + row * STEP;
+    bands.push([box[0] - 0.1, ISLAND.sea - extent, z - 0.1,
+      box[3] + 0.1, ISLAND.sea + extent, z + rows * STEP + 0.1]);
+  }
+  let first = -1, last = -1;
+  return camera => {
+    let lo = 0, hi = bands.length;
+    if (!camera.customProjection && !land.castShadow) {
+      while (lo < hi && !frustumIntersectsBox(camera.frustum, bands[lo])) lo++;
+      while (hi > lo && !frustumIntersectsBox(camera.frustum, bands[hi - 1])) hi--;
+    }
+    if (first === lo && last === hi) return;
+    first = lo;
+    last = hi;
+    const start = Math.min(N, lo * rows) * stride;
+    grid.clearGroups().addGroup(start, Math.min(N, hi * rows) * stride - start);
+  };
 }
 
 /**

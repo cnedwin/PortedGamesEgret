@@ -96,3 +96,62 @@ test('fractional healing still redraws, whole HP changes publish and upgrades on
   hud.layout(size(390,760));
   assert.ok(get('jelly-build').bounds.y>initial.bounds.y);
 });
+
+test('HUD reuses native text for repeating callouts and tips, with bounded slots and fresh locale and colour', async t => {
+  const {game,root,semantics}=await fixture(t);
+  const original=game.createAtlasLabel,labels=[],writes=[];
+  let resolve;
+  const delayed=new Promise(done=>{resolve=done;});
+  game.createAtlasLabel=async options=>{
+    const native=await original(options);
+    const item={...native,...options,set(next){
+      Object.assign(item,next);
+      item.ready=next.text==='delayed'?delayed:Promise.resolve();
+      writes.push(next);
+    }};
+    labels.push(item);
+    return item;
+  };
+  const language={...locale};
+  const hud=await createPlayHud(game,{root,semantics,locale:language,onChanged(){},onError:assert.fail});
+  const announcements=labels.filter(x=>x.fontSize===46);
+  const visible=()=>announcements.filter(x=>x.display.visible).map(x=>x.text);
+  assert.equal(announcements.length,4);
+  hud.start();
+  for(const text of ['burst','drum','burst','drum']){
+    hud.say(text,1,2,'good');
+    await Promise.resolve();
+    assert.deepEqual(visible(),[text]);
+  }
+  assert.equal(writes.length,2);
+  hud.say('drum',1,2,'danger');
+  await Promise.resolve();
+  assert.notEqual(writes[1].color,writes[2].color);
+  language.lang='zh';
+  hud.say('drum',1,2,'danger');
+  await Promise.resolve();
+  assert.equal(writes[3].locale,'zh');
+  const count=labels.length;
+  hud.say('delayed',1);
+  hud.say('newer',1);
+  await Promise.resolve();
+  resolve();
+  await Promise.resolve();
+  assert.deepEqual(visible(),['newer']);
+  for(let i=0;i<35;i++)hud.say('bonus '+i,1);
+  await Promise.resolve();
+  assert.deepEqual(visible(),['bonus 34']);
+  assert.equal(labels.length,count);
+
+  const human={human:true,skin:0,hp:100,maxHp:100,stamina:2.5,toys:[],charms:new Map()};
+  const run={trail:[],count:0,until:0,chains:3,goal:5,score:0};
+  const sim={state:'play',pandas:[human],t:7,bossTimes:[80],bossIndex:0,xp:20,xpNeed:30,level:2,kills:1,lantern:run};
+  for(const drum of [true,false,true,false]){
+    run.drum=drum;
+    hud.update(sim,7,true);
+    await Promise.resolve();
+  }
+  assert.equal(writes.filter(x=>x.text==='Hit the drum to bounce').length,1);
+  assert.equal(writes.filter(x=>x.text==='5 lights per set · survive').length,1);
+  assert.equal(labels.length,count);
+});

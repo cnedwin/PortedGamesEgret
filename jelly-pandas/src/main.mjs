@@ -16,7 +16,7 @@ import { createJournal } from './journal.mjs';
 import { createAudio } from './audio.mjs';
 import { createHud } from './hud.mjs';
 import { createInput } from './input.mjs';
-import { groundHeight } from './island.mjs';
+import { createIslandWindow, groundHeight } from './island.mjs';
 import { createGame, prepareIsland } from './sim.mjs';
 import { createStats } from './stats.mjs';
 import { createView } from './view.mjs';
@@ -195,7 +195,7 @@ async function main() {
   const gardenPixels = await garden;
   view = createView(scene, { gardenPixels, shadowSize: Number(params.get('shadowSize')) || 2048 });
   const island = prepareIsland();
-  view.attachIsland(island.geometry);
+  const updateIslandWindow = createIslandWindow(view.attachIsland(island.geometry));
   hud = await preparingHud;
   status.ui=hud;status.input=input;status.follow=follow;status.camera=camera;
   let debugLabel,debugText='';
@@ -517,7 +517,10 @@ async function main() {
     // 5. Cull against the current camera, including manual pans and zoom. A paused game holds its pose.
     const poster = mode==='title'&&titleLayout.illustrated&&!prepareOpeningEffects&&!(prepareOpeningReflection&&view.reflect);
     scene.visible=!poster;
-    if(!poster)view.update(mode === 'paused'||(mode==='title'&&reducedMotion&&!previewRelease) ? 0 : dt, game);
+    if (!poster) {
+      updateIslandWindow(camera);
+      view.update(mode === 'paused'||(mode==='title'&&reducedMotion&&!previewRelease) ? 0 : dt, game);
+    }
     const modelsEnd=phaseTime();
 
     // 6. Page and music. The tune is calm on the title and picks up for surges and bosses.

@@ -11,6 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const reviewed = new Map([
   // Only enable a snapshot after checking its dependency graph and the source-mode games.
+  ['f5c9d44c8b0ce01ba0e9a89b00d5eb9a3835b639', 'f33325063d8666cd5147b2a9630f90f310437da9c632828c0f13d7d60e2b9253'],
   ['ae9cdef4c91847a6694d1d07277a66910f3e0c0b', 'aedc58f82bb539d55ea2cd1c4913646bb1fd49274bfd7dfbb9b9bd2a9cbe0a98'],
   ['8335e0d4f3101576ac2642fe7428a27a67121666', 'a37a9eff355398486b6de1f5967be3c0078c9b354252627f83a8620ba338049a'],
 ]);

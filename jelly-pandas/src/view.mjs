@@ -378,7 +378,7 @@ export function createView(scene, options = {}) {
     paintGarden(geometry);
     if(island) {
       island.geometry=geometry;
-      return;
+      return island;
     }
     island = new Mesh3D(geometry, createStandardMaterial3D({
       color: 0xffffff, map:createGardenTexture(options.gardenPixels), vertexColors: true, roughness: 0.9,
@@ -387,6 +387,7 @@ export function createView(scene, options = {}) {
     island.castShadow = false;
     island.receiveShadow = true;
     scene.addChild(island);
+    return island;
   };
   // The sea: the engine's water surface, with waves, a see-through shallows and an optional mirror image.
   const sea = createWater3D({
@@ -477,6 +478,27 @@ export function createView(scene, options = {}) {
     bounds[3]+=fall*1.47;
     return frustumIntersectsSphere(camera.frustum,bounds);
   }
+  // A candy's shadow sweeps its entire bounding sphere along the directional sun.
+  // Keep the unbounded ray, not just the portion above the water. Intersect the
+  // valid ray intervals for all six planes, including a guard for shadow filtering.
+  function candyVisible(x,y,z,r) {
+    // At the 48 m far split, 1024 texels and the default PCF kernel,
+    // the 0.75 m margin covers the footprint up to 72 degrees at 3:1.
+    // Keep the existing broad visibility result for wider projections.
+    if(!camera?.frustum||camera.customProjection||camera.fov>72||camera.aspect>3||sun.shadow.mapSize<1024)return true;
+    const planes=camera.frustum;
+    let near=0,far=Infinity;
+    for(let i=0;i<24;i+=4){
+      const a=planes[i],b=planes[i+1],c=planes[i+2];
+      const distance=a*x+b*y+c*z+planes[i+3]+r+.75;
+      const travel=a*25-b*26-c*12;
+      if(travel>.001){
+        if(distance<0)near=Math.max(near,-distance/travel);
+      }else if(travel<-.001)far=Math.min(far,-distance/travel);
+      if(far<near)return false;
+    }
+    return true;
+  }
   const wind = createWind();
   const festival = createFestival(scene, wind, sea, camera);
   const pushers = [];
@@ -493,7 +515,8 @@ export function createView(scene, options = {}) {
     mesh.count = 0;
     mesh.setColorAt(0, 1, 1, 1);
     scene.addChild(mesh);
-    return { mesh, tint: rgb(def.color), def };
+    const sphere=mesh.geometry.boundingSphere;
+    return { mesh, tint: rgb(def.color), def, sphere, axisOffset:Math.hypot(sphere[0],sphere[2]) };
   });
   const crownShape = buildShape([
     [cylinder, [0, 0.08, 0], [0.3, 0.16, 0.3], [1, 0.82, 0.15]],
@@ -518,6 +541,7 @@ export function createView(scene, options = {}) {
   const parade=createParade(scene,instanced,camera);
   // Lazy lamp and footprint streams never draw during campaign.
   let prizes, halos;
+  const slopes=Array.from({length:FESTIVAL.length},()=>({x:NaN,z:NaN,rotation:[0,0,0,1]}));
   function resetLanterns() {
     if(prizes)prizes.count=halos.count=0;
   }
@@ -546,10 +570,14 @@ export function createView(scene, options = {}) {
       setTint(prizes,i,gold?1.6:1,gold?8:1,gold?.33:1);
       // Keep each halo locally tangent to the sampled terrain under its lamp.
       position[1]=y+.073;
-      const pitch=Math.atan((groundHeight(x,z-.6)-groundHeight(x,z+.6))/1.2);
-      const bank=Math.atan((groundHeight(x+.6,z)-groundHeight(x-.6,z))/1.2);
-      quatFromEuler(quat,pitch,0,bank);
-      halos.setTransformAt(i,position,quat,1+.089*Math.sin(phase*1.6));
+      const slope=slopes[i];
+      if(slope.x!==x||slope.z!==z){
+        slope.x=x;slope.z=z;
+        const pitch=Math.atan((groundHeight(x,z-.6)-groundHeight(x,z+.6))/1.2);
+        const bank=Math.atan((groundHeight(x+.6,z)-groundHeight(x-.6,z))/1.2);
+        quatFromEuler(slope.rotation,pitch,0,bank);
+      }
+      halos.setTransformAt(i,position,slope.rotation,1+.089*Math.sin(phase*1.6));
     }
     prizes.count=halos.count=count;
   }
@@ -573,26 +601,37 @@ export function createView(scene, options = {}) {
   const warningArrows=instanced(arrowShape,warningMaterial,warningLimit*3);
   warningRings.name='Candy wind-up rings';warningArrows.name='Candy wind-up direction';
   view.telegraphs={rings:warningRings,arrows:warningArrows};
+  const rim=Array.from({length:warningSegments},(_,i)=>{
+    const angle=i*Math.PI*2/warningSegments;
+    return {x:Math.cos(angle),z:Math.sin(angle),rotation:yawQuat(-angle-Math.PI/2).slice()};
+  });
+  // Progress only changes colour. Keep the last world pose of each slot,
+  // independently of the enemy that sorting places there on the next frame.
+  const ringPoses=Array.from({length:warningLimit},()=>({x:NaN,z:NaN,radius:0,thickness:0}));
   function warningColor(mesh,i,kind,lit) {
-    if(kind==='bomb')mesh.setColorAt(i,1,lit?.42:.055,lit?.1:.025);
-    else if(kind==='hop')mesh.setColorAt(i,.98,lit?.42:.19,.06);
-    else mesh.setColorAt(i,1,lit?.72:.23,lit?.16:.045);
+    if(kind==='bomb')setTint(mesh,i,1,lit?.42:.055,lit?.1:.025);
+    else if(kind==='hop')setTint(mesh,i,.98,lit?.42:.19,.06);
+    else setTint(mesh,i,1,lit?.72:.23,lit?.16:.045);
   }
   function showWarnings() {
     warningCues.sort((a,b)=>Number(!!b.enemy.boss)-Number(!!a.enemy.boss)||a.distance-b.distance);
     let rings=0,arrows=0;
     for(let c=0;c<Math.min(warningLimit,warningCues.length);c++){
       const {enemy,cue}=warningCues[c],radius=cue.radius,large=cue.kind==='hop';
-      const length=radius*2*Math.sin(Math.PI/warningSegments)*.79;
-      for(let i=0;i<warningSegments;i++){
-        const angle=i*Math.PI*2/warningSegments;
-        position[0]=enemy.x+Math.cos(angle)*radius;
-        position[2]=enemy.z+Math.sin(angle)*radius;
-        position[1]=Math.max(groundHeight(position[0],position[2]),ISLAND.sea)+.18;
-        scale[0]=length;scale[1]=1;scale[2]=large?.24:cue.kind==='bomb'?.17:.13;
-        warningRings.setTransformAt(rings,position,yawQuat(-angle-Math.PI/2),scale);
-        warningColor(warningRings,rings++,cue.kind,(i+.5)/warningSegments<=cue.progress);
+      const pose=ringPoses[c], thickness=large?.24:cue.kind==='bomb'?.17:.13;
+      if(pose.x!==enemy.x||pose.z!==enemy.z||pose.radius!==radius||pose.thickness!==thickness){
+        pose.x=enemy.x;pose.z=enemy.z;pose.radius=radius;pose.thickness=thickness;
+        scale[0]=radius*2*Math.sin(Math.PI/warningSegments)*.79;scale[1]=1;scale[2]=thickness;
+        for(let i=0;i<warningSegments;i++){
+          const sample=rim[i];
+          position[0]=enemy.x+sample.x*radius;
+          position[2]=enemy.z+sample.z*radius;
+          position[1]=Math.max(groundHeight(position[0],position[2]),ISLAND.sea)+.18;
+          warningRings.setTransformAt(rings+i,position,sample.rotation,scale);
+        }
       }
+      for(let i=0;i<warningSegments;i++)
+        warningColor(warningRings,rings++,cue.kind,(i+.5)/warningSegments<=cue.progress);
       if(cue.dx||cue.dz)for(let i=0;i<3;i++){
         const reach=enemy.r+.85+i*(cue.kind==='charge'?1.55:.9);
         position[0]=enemy.x+cue.dx*reach;position[2]=enemy.z+cue.dz*reach;
@@ -881,6 +920,7 @@ export function createView(scene, options = {}) {
     trail.push(0, 1, 0);
     trail.push(0.25, 1, 0);
     // Exercise the same native instanced unlit warning stream on a zero-area title sample.
+    ringPoses[0].x=NaN;
     warningRings.setTransformAt(0,[0,0,0],IDENTITY,0);
     warningArrows.setTransformAt(0,[0,0,0],IDENTITY,0);
     warningRings.count=warningArrows.count=1;
@@ -1025,7 +1065,8 @@ export function createView(scene, options = {}) {
       if (Math.hypot(speed[0], speed[2]) > 1 && at[1] - groundHeight(at[0], at[2]) < 1.6) pushers.push(at[0], at[2]);
     }
     wind.update(time, pushers);
-    festival.update(time,dt,game.pandas.find(p=>p.human) ?? game.pandas[0]);
+    const watched=game.pandas.find(p=>p.human)??game.pandas[0];
+    festival.update(time,dt,watched);
     game.pandas.forEach((panda, index) => {
       const model=view.pandas[index];
       if(!model)return;
@@ -1039,7 +1080,6 @@ export function createView(scene, options = {}) {
     for (const kind of horde) kind.mesh.count = 0;
     let crownCount = 0;
     warningCues.length=0;
-    const watched=game.pandas.find(p=>p.human)??game.pandas[0];
     for (const e of game.enemies) {
       if (e.dead) continue;
       const cue=describeHazardCue(e);
@@ -1071,7 +1111,14 @@ export function createView(scene, options = {}) {
         quat[2] = 0;
         quat[3] = Math.cos(spin / 2);
         position[1] += e.r;
-      } else yawQuat(e.yaw);
+      } else {
+        const b=kind.sphere;
+        // A yaw leaves the vertical centre unchanged. Inflate by the horizontal
+        // offset instead of rotating it. Keep crowns and saturated streams intact.
+        if(!e.elite&&game.enemies.length<=mesh.capacity&&!candyVisible(e.x,position[1]+b[1]*scale[1],e.z,
+          Math.max(scale[0],scale[1])*b[3]+kind.axisOffset*scale[0]))continue;
+        yawQuat(e.yaw);
+      }
       mesh.setTransformAt(index, position, quat, scale);
       const tint = kind.tint,
         flash = e.flash > 0 ? 2.4 : 1;
