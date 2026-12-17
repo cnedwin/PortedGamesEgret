@@ -581,16 +581,16 @@
         "path": "sources/fanner.json",
         "role": "source",
         "mediaType": "application/json",
-        "sha256": "573ee1ab3e17e63924855e7358faa787ca7dd9194c7813b80ac43aebf06a213e",
-        "byteLength": 18727
+        "sha256": "728a1c7cb432ee0c3afd3dc42cadc8a514e3445957f125e818052a7aa9a02269",
+        "byteLength": 18736
       },
       "artifact": {
         "id": "f_asset_fanner",
         "path": "files/fanner.json",
         "role": "asset",
         "mediaType": "application/json",
-        "sha256": "573ee1ab3e17e63924855e7358faa787ca7dd9194c7813b80ac43aebf06a213e",
-        "byteLength": 18727
+        "sha256": "728a1c7cb432ee0c3afd3dc42cadc8a514e3445957f125e818052a7aa9a02269",
+        "byteLength": 18736
       },
       "importer": {
         "id": "egret.bones-json",
@@ -607,8 +607,8 @@
         "license": "Apache-2.0",
         "notice": "Drawn and rigged by tools/author.mjs; not an Editor export."
       },
-      "buildKey": "10a36030b3f4e0bf7fc68852a686deeb2f777f75af6792787a3109ba8e73eaa1",
-      "runtimeIdentity": "327fdacf2a60482cd442e736bf23f37c3f1c5e180e32117b132d9c98a18332e8"
+      "buildKey": "c4c13731d85f0d6179bfa44502e3f751953533f2d05e9b4bb44f9495bb1417e5",
+      "runtimeIdentity": "242df5fd87fa38b715585b4e958d688df9af2c8755ab292fe243ff9b8a820fd3"
     },
     {
       "id": "e_fanner_atlas",
