@@ -49,6 +49,15 @@ test('bounded native instanced warnings are actual terrain-aligned ring and dire
   const m=rings.instanceMatrices,x=m[12],y=m[13],z=m[14];
   assert.ok(Math.abs(Math.hypot(x-mint.x,z-mint.z)-3.2)<1e-5,'real bomb blast edge');
   assert.ok(y>groundHeight(x,z),'surface marker is above actual terrain');
+  const stable=rings.instanceVersion, initialColors=rings.instanceColors.slice();
+  view.update(1/60,game);
+  assert.equal(rings.instanceVersion,stable,'stationary warnings need no matrix or colour edits');
+  mint.modeT=.1;
+  view.update(1/60,game);
+  assert.notDeepEqual(rings.instanceColors,initialColors,'progress still lights up new segments');
+  mint.x+=.25;
+  view.update(1/60,game);
+  assert.ok(Math.abs(m[12]-x-.25)<1e-5,'a shifted centre invalidates stationary ring positions');
   for(let i=0;i<36;i++) {
     const e=game.spawnEnemy(ENEMIES.findIndex(e=>e.bomb),p.x+3+(i%6)*.3,p.z+(i%4)*.6);
     e.mode=1;e.modeT=.6;
@@ -134,4 +143,67 @@ test('shore landmark upgrades preserve the original static draw count and a boun
   assert.equal(active.length,11);
   assert.ok(triangles(active)<=221118);
   assert.ok(triangles(active.filter(n=>n.castShadow))<=54338);
+});
+
+test('candy clipping preserves visible bodies, shadows, and the order and tint of packed instances',async()=>{
+  const {createPerspectiveCamera3D,frustumIntersectsSphere,disposeSubtree3D}=await import('@egret/engine/world3d');
+  const setup=shadowSize=>{
+    const scene=new Scene3D(),camera=createPerspectiveCamera3D({fov:55,aspect:2.91,near:.3,far:400});
+    scene.addChild(camera);
+    const view=createView(scene,{shadowSize,reflectionSize:0}),geometry=createIslandGeometry();
+    view.attachIsland(geometry);
+    const game=createGame({party:[{skin:0,human:true}],seed:7,islandGeometry:geometry});
+    view.attach(game);
+    for(let i=0;i<140;i++){
+      const e=game.spawnEnemy(i%ENEMIES.length,Math.cos(i)*14,Math.sin(i)*14);
+      e.flash=i%6?0:.14;e.air=i%13===0;e.elite=i%19===0;
+    }
+    return {scene,camera,view,game,meshes:scene.children.filter(n=>n.capacity===320)};
+  };
+  const reference=setup(512),live=setup(2048);
+  let skipped=0;
+  for(let i=0;i<12;i++){
+    for(const {camera,view,game} of [reference,live]){
+      camera.setPosition(8*Math.sin(i),5,8*Math.cos(i)).lookAt(0,1,0);
+      camera.updateViewMatrices();
+      view.update(1/30,game);
+    }
+    for(const [k,mesh] of live.meshes.entries()){
+      const src=reference.meshes[k],b=mesh.geometry.boundingSphere;
+      let slot=0;
+      for(let j=0;j<src.count;j++){
+        const m=src.instanceMatrices.subarray(j*16,j*16+16);
+        if(slot<mesh.count&&mesh.instanceMatrices[slot*16+12]===m[12]){
+          assert.deepEqual(mesh.instanceMatrices.subarray(slot*16,slot*16+16),m);
+          assert.deepEqual(mesh.instanceColors.subarray(slot*3,slot*3+3),src.instanceColors.subarray(j*3,j*3+3));
+          slot++;
+          continue;
+        }
+        skipped++;
+        const x=m[12]+b[0]*m[0]+b[2]*m[8],y=m[13]+b[1]*m[5],z=m[14]+b[0]*m[2]+b[2]*m[10];
+        const r=b[3]*Math.max(m[5],Math.hypot(m[0],m[2]));
+        for(let drop=0;drop<y+r+5;drop+=.25){
+          assert.equal(frustumIntersectsSphere(live.camera.frustum,[x+drop*25/26,y-drop,z-drop*12/26,r+.25]),false);
+        }
+      }
+      assert.equal(slot,mesh.count);
+    }
+  }
+  assert.ok(skipped>0);
+  // The fixed shadow guard only covers the normal chase camera. When
+  // zooming out or on an ultra-wide viewport preserve the original stream.
+  for(const [fov,aspect] of [[78,2.91],[65,3.5]]){
+    for(const {camera,view,game} of [reference,live]){
+      camera.fov=fov;camera.aspect=aspect;camera.updateProjectionMatrix();
+      camera.setPosition(0,5,8).lookAt(0,1,0);
+      camera.updateViewMatrices();
+      view.update(1/30,game);
+    }
+    for(const [k,mesh] of live.meshes.entries()){
+      const src=reference.meshes[k];
+      assert.equal(mesh.count,src.count);
+      assert.deepEqual(mesh.instanceMatrices.subarray(0,16*mesh.count),src.instanceMatrices.subarray(0,16*src.count));
+    }
+  }
+  for(const {scene} of [reference,live])disposeSubtree3D(scene);
 });

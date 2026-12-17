@@ -100,14 +100,17 @@ export function createGame(options = {}) {
   function rebuildGrid() {
     const list = game.enemies;
     if (list.length > gridNext.length) gridNext = new Int32Array(list.length * 2);
+    let alive = 0;
     cellHead.fill(-1);
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.dead) continue;
+      alive++;
       const c = cellOf(e.z) * GRID + cellOf(e.x);
       gridNext[i] = cellHead[c];
       cellHead[c] = i;
     }
+    return alive;
   }
   /** Call `visit(enemy, distance)` for every living enemy whose centre lies within `radius` plus its own radius. */
   game.eachEnemyNear = (x, z, radius, visit) => {
@@ -859,12 +862,8 @@ export function createGame(options = {}) {
   }
 
   /** Run a boss's attack pattern. Returns 0 while an attack holds it in place, 1 while it may walk. */
-  function updateBoss(enemy, dt, target) {
-    const def = enemy.def,
-      body = enemy.body,
-      dx = target.x - enemy.x,
-      dz = target.z - enemy.z,
-      d = span(dx, dz) || 1;
+  function updateBoss(enemy, dt, dx, dz, d) {
+    const def = enemy.def, body = enemy.body;
     enemy.timer -= dt;
     if (enemy.mode === 1) {
       // winding up a charge
@@ -1000,7 +999,6 @@ export function createGame(options = {}) {
       e.vx = v[0];
       e.vy = v[1];
       e.vz = v[2];
-      const ground = groundHeight(e.x, e.z);
       // Anything that ends up in the water is gone; bosses wade back out.
       if (e.y < ISLAND.sea - 0.35) {
         if (!e.boss) {
@@ -1035,7 +1033,8 @@ export function createGame(options = {}) {
         // Thrown: physics carries it. It has landed once it is slow and near something solid.
         e.airT += dt;
         e.fall = Math.max(e.fall, -e.vy);
-        const resting = e.airT > 0.15 && Math.abs(e.vy) < 1.2 && (e.y - ground < 0.2 || e.airT > 0.5);
+        const resting = e.airT > 0.15 && Math.abs(e.vy) < 1.2 &&
+          (e.airT > 0.5 || e.y - groundHeight(e.x, e.z) < 0.2);
         if (!resting) {
           if (e.airT > 6) e.air = false;
           continue;
@@ -1057,7 +1056,8 @@ export function createGame(options = {}) {
       if (!target) continue;
       const dx = target.x - e.x,
         dz = target.z - e.z,
-        d = span(dx, dz) || 1;
+        targetDistance = span(dx, dz),
+        d = targetDistance || 1;
       let pace = e.speed * (e.slow > 0 ? 0.5 : 1),
         dirX = dx / d,
         dirZ = dz / d;
@@ -1065,7 +1065,7 @@ export function createGame(options = {}) {
         e.stun -= dt;
         pace = 0;
       }
-      if (e.boss) pace *= updateBoss(e, dt, target);
+      if (e.boss) pace *= updateBoss(e, dt, dx, dz, d);
       else if (e.def.dash) {
         // Candy corn stops, shakes, then darts forward.
         e.timer -= dt;
@@ -1118,7 +1118,9 @@ export function createGame(options = {}) {
       const reach = e.r + PANDA_RADIUS;
       for (const panda of pandas) {
         if (panda.down) continue;
-        const gap = span(e.x - panda.x, e.z - panda.z);
+        // Only the nearest panda has an existing distance. Keep the true
+        // distance at coincident centres, where steering uses a unit divisor.
+        const gap = panda === target ? targetDistance : span(e.x - panda.x, e.z - panda.z);
         if (gap >= reach + 0.25 || Math.abs(panda.y - e.y) > 1.6 + e.r) continue;
         if (e.attackCd <= 0 && e.stun <= 0) {
           e.attackCd = 0.8;
@@ -1139,18 +1141,15 @@ export function createGame(options = {}) {
       body.wake();
       body.setLinearVelocity(e.vx + (wantX - e.vx) * steer, e.vy, e.vz + (wantZ - e.vz) * steer);
     }
-    rebuildGrid();
     // Drop the dead from the list every couple of seconds, keeping the order of the living.
     if (game.t - (game.lastSweep ?? 0) > 2) {
       game.lastSweep = game.t;
       let w = 0;
       for (let i = 0; i < list.length; i++) if (!list[i].dead) list[w++] = list[i];
       list.length = w;
-      rebuildGrid();
     }
-    let alive = 0;
-    for (const e of list) if (!e.dead) alive++;
-    game.aliveCount = alive;
+    // Publish the same pre-projectile count while indexing the final compacted order.
+    game.aliveCount = rebuildGrid();
   }
   /** A boss landing: a ring that hurts and throws every panda standing on the ground within `radius`. */
   function shockwave(enemy, radius, power) {
