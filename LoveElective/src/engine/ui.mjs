@@ -474,10 +474,12 @@ export function createUI(stage,layer) {
   ui.hovered=new Set();
   ui.updateCursor=()=>{canvas.style.cursor=ui.hovered.size?'pointer':'default';};
   ui.hover=createBrowserHoverInput({canvas,engine:stage.engine,scope:stage.native.browser.scope,width:stage.layout.w,height:stage.layout.h,size:()=>stage.native.screen,onError:stage.fail});
-  // A lost WebGL context suspends this adapter, and the restored context does not resume it.
-  const resumeHover=()=>{if(ui.hover.state==='suspended')ui.hover.setInteractive(true);};
-  canvas.addEventListener('webglcontextrestored',resumeHover);
-  stage.native.browser.scope.use({dispose:()=>canvas.removeEventListener('webglcontextrestored',resumeHover)});
+  // A lost WebGL context suspends this adapter, which the game made itself, so the engine leaves it suspended.
+  // Resume it once the game has drawn its first frame on the restored context. The game never suspends it otherwise.
+  const stopContextWatch=stage.native.browser.onContextChange(change=>{
+    if(change==='restored'&&ui.hover.state==='suspended')ui.hover.setInteractive(true);
+  });
+  stage.native.browser.scope.use({dispose:stopContextWatch});
   stage.on('up',(x,y)=>{if(!ui.locked&&x>=0)ui.background?.(x,y);});
   stage.on('key',(key,event)=>{if(!ui.locked)ui.keys?.(key,event);});
   stage.onTick(()=>{

@@ -227,6 +227,7 @@ node test/avatar-browser.mjs
 node test/outfits-browser.mjs
 node test/dye-browser.mjs
 node test/salon-browser.mjs
+node test/context-loss-browser.mjs
 ```
 
 使用 Node.js 22 或更新版本，在本目录运行：
