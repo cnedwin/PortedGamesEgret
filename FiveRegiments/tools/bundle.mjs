@@ -28,7 +28,11 @@ function relocateMeta(file, code) {
   // vendor files or weaken the core router's validation. Refuse to carry this
   // across an engine change until the upstream event clock has been reviewed.
   if (file === 'vendor/engine/dist/web/input/BrowserPointerInput.js') {
-    if (sha(Buffer.from(code)) !== '5fce7649452d052468d09c4126ab8b0bec62eb1049a046782afb8f427bea46e4')
+    const digest = sha(Buffer.from(code));
+    // Egret 7.3.0 keeps its own monotonic event clock and no longer retires the
+    // surface for a refused sample (ENGINE-NOTES item 11), so its adapter ships as is.
+    if (digest === 'ae2a0e442bcfe403ca8370fca87080f995024cd82afb6ad4de1be65337a94e03') return code;
+    if (digest !== '5fce7649452d052468d09c4126ab8b0bec62eb1049a046782afb8f427bea46e4')
       throw Error('Recheck FiveRegiments touch-time against the new browser pointer adapter.');
     const adapter = slash(path.relative(path.dirname(file), 'src/pointer-timeline.mjs'));
     return `import { createPointerTimeline } from '${adapter}';\n` + code
