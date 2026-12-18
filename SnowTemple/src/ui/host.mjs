@@ -22,6 +22,12 @@ export async function createSnowUiHost(worldCanvas,{locale,page,onError=console.
     label:locale?.t('风雪山神庙','Snow at the Mountain Temple')??'风雪山神庙',onError});
   const hover=game.hover??createBrowserHoverInput({engine:game.engine,scope,canvas:overlay.canvas,
     width:game.frame.width,height:game.frame.height,size:()=>game.frame,onError});
+  if(hover!==game.hover){
+    // A lost WebGL context suspends this hand-made adapter, and the restored context does not resume it.
+    const resume=()=>{if(hover.state==='suspended')hover.setInteractive(true);};
+    overlay.canvas.addEventListener('webglcontextrestored',resume);
+    scope.use({dispose:()=>overlay.canvas.removeEventListener('webglcontextrestored',resume)});
+  }
   const combatLayer=scope.use(new DisplayObjectContainer()),menuLayer=scope.use(new DisplayObjectContainer());
   stage.addChild(combatLayer);stage.addChild(menuLayer);
   const layouts=new Set(),painters=new Set(),updates=new Set(),pending=new Set();
