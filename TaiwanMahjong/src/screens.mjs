@@ -312,8 +312,9 @@ export function createScreens(game, ui, {
     const en = getLanguage() === 'en';
     const setup = save.data.setup;
     const warning = [
-      problems.some((code) => ['corrupt', 'unreadable', 'invalid'].includes(code)) ? t('saveBroken') : '',
-      problems.some((code) => ['write', 'refused'].includes(code)) ? t('saveRefused') : ''
+      // The kinds the engine's save store reports (createSaveStore onProblem).
+      problems.some((code) => ['unreadable', 'invalid'].includes(code)) ? t('saveBroken') : '',
+      problems.some((code) => code === 'write-failed') ? t('saveRefused') : ''
     ].filter(Boolean).join(' ');
     const choose = (key, value) => () => {
       if (save.data.setup[key] === value) return;
