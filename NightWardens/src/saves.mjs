@@ -16,7 +16,7 @@ export const freshSave = (language = 'zh') => ({
   settings: { language, sound: true, reducedMotion: false }
 });
 
-const validNight = (n) => n && typeof n === 'object' && Number.isInteger(n.stars) && n.stars >= 0 && n.stars <= 3 && (n.best === null || typeof n.best === 'number');
+const validNight = (n) => n && typeof n === 'object' && Number.isInteger(n.stars) && n.stars >= 0 && n.stars <= 3 && (n.best === null || Number.isFinite(n.best));
 
 /**
  * Open the save in `storage`: the page's (`browserSaveStorage()`), or one in memory for tests. `onProblem` hears of a
@@ -54,7 +54,8 @@ export function recordNight(data, night, { won, stars, seconds }) {
   if (!won) return { best: false, opened: false };
   const kept = (data.nights[night] ??= { stars: 0, best: null });
   kept.stars = Math.max(kept.stars, stars);
-  const best = kept.best === null || seconds < kept.best;
+  // A time that is not a finite number keeps the stars but is no record (JSON would store it as null).
+  const best = Number.isFinite(seconds) && (kept.best === null || seconds < kept.best);
   if (best) kept.best = Math.round(seconds);
   const opened = night < NIGHT_COUNT && data.open <= night;
   if (opened) data.open = night + 1;

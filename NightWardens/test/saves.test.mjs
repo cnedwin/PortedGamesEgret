@@ -90,3 +90,13 @@ test('an update written as an expression arrow is refused, as the engine documen
   assert.equal(save.update((data) => (data.plays = 5)), false);
   assert.equal(save.data.plays, 0);
 });
+
+test('a held night whose time is not a finite number keeps its stars and saves, without a best time', () => {
+  const data = freshSave('zh');
+  assert.deepEqual(recordNight(data, 1, { won: true, stars: 2, seconds: Number.NaN }), { best: false, opened: true });
+  assert.deepEqual(data.nights[1], { stars: 2, best: null });
+  const save = openSave(memory(), 'zh');
+  assert.equal(save.update((saved) => void recordNight(saved, 1, { won: true, stars: 2, seconds: Number.NaN })), true);
+  assert.equal(save.data.nights[1].best, null);
+  assert.equal(save.update((saved) => void (saved.nights[1].best = Number.NaN)), false);
+});
