@@ -5,9 +5,9 @@
 The faults found in the new Egret engine (first `b6a392a`, `b5628eb` since 2026-11-21) while making this game, and suggestions,
 written as in part 3 of [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md).
 
-本版引擎与骨骼运行模块均来自 `78e6468cbd3391b67903d3334e4523f7d71d4d64`，见 [引擎清单](vendor/SOURCE.md) 与 [骨骼模块来源](lib/egret-bones/source.json)。下文保留各问题发生时的版本号。
+本版引擎与骨骼运行模块均来自引擎 7.3.0，提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`，见 [引擎清单](vendor/SOURCE.md) 与 [骨骼模块来源](lib/egret-bones/source.json)。下文保留各问题发生时的版本号。
 
-The [engine](vendor/SOURCE.md) and [skeletal animation modules](lib/egret-bones/source.json) both use revision `78e6468cbd3391b67903d3334e4523f7d71d4d64`. Earlier revisions below identify the builds where issues occurred.
+The [engine](vendor/SOURCE.md) and [skeletal animation modules](lib/egret-bones/source.json) both use engine 7.3.0, revision `78a87ea3df23bc607fb483bd08fbf842ba49afab`. Earlier revisions below identify the builds where issues occurred.
 
 ### 1. 引擎时钟拒绝一次推进太长的时间 · The engine clock refuses a long step — 已在 `6805db7` 解决 / resolved in `6805db7`
 <!-- engine-note: {"id": "LoveElective#1", "status": "resolved", "topic": "clock-long-step", "workaround": ["src/engine/stage.mjs"]} -->

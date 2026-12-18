@@ -324,9 +324,9 @@ The game synthesises music and effects from its notes and plays them through the
 
 ## 引擎与许可 · Engine and license
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `78e6468cbd3391b67903d3334e4523f7d71d4d64`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+`vendor/` 中是新白鹭引擎 7.3.0 的运行时副本，采用 Apache-2.0 许可，引擎提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。`vendor/egret-copy.json` 是复制工具写入的文件清单，随副本一起提交。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `78e6468cbd3391b67903d3334e4523f7d71d4d64`.
+`vendor/` holds a copy of the Egret Rebuild 7.3.0 runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `78a87ea3df23bc607fb483bd08fbf842ba49afab`. `vendor/egret-copy.json` records the files the copy tool wrote and is committed with the copy.
 
 [龍骨執行檔來源與雜湊 · Bones sources and hashes](lib/egret-bones/source.json) · [授權 · License](vendor/LICENSE)
 
