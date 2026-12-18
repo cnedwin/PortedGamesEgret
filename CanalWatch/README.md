@@ -214,9 +214,9 @@ The 33 scripts total 1,615,729 bytes, or 566,078 bytes with gzip at level 9 per 
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.2.6，提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`。以下命令在引擎仓库内生成副本。常规开发只需按上文还原 `engine-files.json` 中登记的文件。引擎入口、来源和授权见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.0，提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`。以下命令在引擎仓库内生成副本。常规开发只需按上文还原 `engine-files.json` 中登记的文件。引擎入口、来源和授权见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The copy uses [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.2.6, commit `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`. The command below regenerates it from the engine repository. For routine development, hydrate the files listed in `engine-files.json` as shown above. See [vendor/SOURCE.md](vendor/SOURCE.md) for entries, provenance and licences.
+The copy uses [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.0, commit `78a87ea3df23bc607fb483bd08fbf842ba49afab`. The command below regenerates it from the engine repository. For routine development, hydrate the files listed in `engine-files.json` as shown above. See [vendor/SOURCE.md](vendor/SOURCE.md) for entries, provenance and licences.
 
 ```sh
 node tools/vendor-game.mjs ../PortedGamesEgret/CanalWatch @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/web/audio @egret/engine/world3d @egret/engine/webgl2/world3d

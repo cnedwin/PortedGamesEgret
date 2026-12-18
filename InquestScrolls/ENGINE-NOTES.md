@@ -1,8 +1,8 @@
 # 引擎笔记 · Engine notes
 
-做洗冤笔录时发现的新白鹭引擎（提交 `f0f2e01`，副本已升到 `8335e0d4`）的缺口与建议，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。凡是引擎做不到的，游戏都换了一个用引擎现有部件的做法，没有绕过引擎自己去画。
+做洗冤笔录时发现的新白鹭引擎（提交 `f0f2e01`，副本已升到 7.3.0 的 `78a87ea3`）的缺口与建议，格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。凡是引擎做不到的，游戏都换了一个用引擎现有部件的做法，没有绕过引擎自己去画。
 
-The gaps found in the new Egret engine (commit `f0f2e01`; the copy is now at `8335e0d4`) while making The Inquest Scrolls, and suggestions, written as
+The gaps found in the new Egret engine (commit `f0f2e01`; the copy is now at 7.3.0, `78a87ea3`) while making The Inquest Scrolls, and suggestions, written as
 in part 3 of docs/GAME-STANDARD.md. Wherever the engine could not do something, the game found another way with the
 engine's own parts instead of drawing around it.
 

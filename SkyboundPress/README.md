@@ -75,4 +75,6 @@ Aim for the gold type above each inkstone. Hold jump as you approach it. Finish 
 
 ## 引擎副本 · Engine copy
 
-开工时从 [Egret main](https://github.com/cnedwin/Egret_rebuild/commit/bbcaff3adf4e67ea956a3d88617ef3bff73ee1ef) 独立检出 `bbcaff3adf4e67ea956a3d88617ef3bff73ee1ef`。Node 26.7.0、pnpm 11.25.0。构建用 `pnpm install --offline --frozen-lockfile` 和 `pnpm build`。按 [vendor/SOURCE.md](vendor/SOURCE.md) 中列出的入口生成副本，已执行 `node tools/engine-files.mjs record SkyboundPress` 并还原 590 个文件。入口映射以 `vendor/importmap.json` 为准。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.0，提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`。引擎仓库的 `tools/vendor-game.mjs` 按 [vendor/SOURCE.md](vendor/SOURCE.md) 中列出的入口生成副本，`node tools/engine-files.mjs record SkyboundPress` 登记了 605 个文件。入口映射以 `vendor/importmap.json` 为准。最初的副本取自 main 提交 `bbcaff3a`。
+
+The engine copy comes from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.0, commit `78a87ea3df23bc607fb483bd08fbf842ba49afab`. The engine's `tools/vendor-game.mjs` generated the entries listed in [vendor/SOURCE.md](vendor/SOURCE.md), and `node tools/engine-files.mjs record SkyboundPress` registered 605 files. `vendor/importmap.json` is the entry map. The first copy came from main commit `bbcaff3a`.

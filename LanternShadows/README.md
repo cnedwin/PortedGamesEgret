@@ -312,7 +312,7 @@ test/                   规则与资源的检查 · checks of the rules and the 
 
 All playable screens use native Egret Play views, with a semantic tree for keyboard focus, accessibility names and browser acceptance. Expanded screen layout keeps the portrait HUD and controls outside the shadow cloth. All three acts use this layout. Horizontal analog input and held jumping use native engine pointer sessions. Only the pre-engine recoverable boot notice remains in HTML.
 
-引擎和龙骨播放器均取自 [Egret_rebuild 提交 `04067ee4004742824acf2e12d61ed15e7a759999`](https://github.com/cnedwin/Egret_rebuild/commit/04067ee4004742824acf2e12d61ed15e7a759999)。引擎仓库的 `tools/vendor-game.mjs` 生成 [vendor/SOURCE.md](vendor/SOURCE.md) 所列模块。Wing 的播放器单独保存在 `src/bones-runtime/`，游戏仓库已包含这三份文件。
+引擎和龙骨播放器均取自 [Egret_rebuild 提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`](https://github.com/cnedwin/Egret_rebuild/commit/78a87ea3df23bc607fb483bd08fbf842ba49afab)。引擎仓库的 `tools/vendor-game.mjs` 生成 [vendor/SOURCE.md](vendor/SOURCE.md) 所列模块。Wing 的播放器单独保存在 `src/bones-runtime/`，游戏仓库已包含这三份文件。
 
 The engine modules and Bones player come from the same commit. The engine vendor tool supplies the modules listed in `vendor/SOURCE.md`. The game also checks in three Wing runtime modules under `src/bones-runtime/`.
 

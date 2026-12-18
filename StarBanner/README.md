@@ -162,7 +162,7 @@ stronghold.
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 · Engine commit：`ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6，见 · see [vendor/SOURCE.md](vendor/SOURCE.md)；引擎 #528 merge `0e7b29321a07ec956f66efb293c79798270512bd`）。
+- 引擎提交 · Engine commit：`78a87ea3df23bc607fb483bd08fbf842ba49afab`（v7.3.0，见 · see [vendor/SOURCE.md](vendor/SOURCE.md)；引擎 #528 merge `0e7b29321a07ec956f66efb293c79798270512bd`）。
 - 生成命令 · Made with：`node tools/vendor-game.mjs ../PortedGamesEgret/StarBanner @egret/engine @egret/engine/world3d @egret/engine/webgpu/world3d @egret/engine/webgl2/world3d @egret/engine/kit @egret/engine/web/kit @egret/engine/audio @egret/engine/web/audio @egret/engine/input/gamepad @egret/engine/web/gamepad @egret/engine/input/hover @egret/engine/web/hover @egret/engine/ui/semantics @egret/engine/web/semantics @egret/engine/animation @egret/engine/ui @egret/engine/ui/testing`
 - 用到的入口 · Entries used：`@egret/engine/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/web/audio`、`@egret/engine/input/gamepad`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/web/semantics`、`@egret/engine/ui/testing`。
 - 生产交付 / Production delivery：固定开发期 esbuild 0.28.2，`npm ci --prefix tools/launch-bundle --ignore-scripts`，`node tools/launch-bundle/build.mjs`；更新引擎或修改游戏源码后重新生成 `bundle/`、入口 HTML 的 preload 和 manifest。普通用户直接打开网页，不需要 Node 或开发服务器。原 vendor/ 与可读 src/ 保留。 · Rebuild the content-hashed ESM outputs, HTML preloads and provenance manifest after source/vendor updates. The public player needs no Node or server; raw source and vendor remain available.

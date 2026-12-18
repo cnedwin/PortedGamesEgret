@@ -16,9 +16,9 @@ were written during that work.
 
 An earlier integration used official main `94bd70fb26b1f81794c9c6fbbb258c655fcd19df` (#502–#506), adopting native capabilities where equivalent; older revisions below are historical evidence.
 
-当前版本使用白鹭 7.2.6（`ae9cdef4`）。原始环境和旧版本号保留作对照，最新实测见 [QUALITY.md](QUALITY.md)。
+当前版本使用白鹭 7.3.0（`78a87ea3`）。原始环境和旧版本号保留作对照，最新实测见 [QUALITY.md](QUALITY.md)。
 
-The current version uses Egret 7.2.6 (`ae9cdef4`). Earlier environments and revisions are historical. See [QUALITY.md](QUALITY.md) for the latest checks.
+The current version uses Egret 7.3.0 (`78a87ea3`). Earlier environments and revisions are historical. See [QUALITY.md](QUALITY.md) for the latest checks.
 
 ### 1. `play` 让页面按钮上的 Tab 和 Space 失灵 · `play` takes Tab and Space from the page's buttons — 已在 `450bb9e` 解决 / resolved in `450bb9e`
 <!-- engine-note: {"id": "OperaDrums#1", "status": "resolved", "topic": "play-page-keys", "workaround": ["src/main.mjs"]} -->

@@ -139,9 +139,9 @@ The new *Ferry at Dawn* opens with plucked strings answered by flute, running wa
 
 ## 引擎副本 · Engine copy
 
-白鹭 7.2.6，提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`。生成记录、引擎 Apache-2.0 许可及第三方来源见 [vendor/SOURCE.md](vendor/SOURCE.md)。以下命令在引擎仓库中运行。
+白鹭 7.3.0，提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`。生成记录、引擎 Apache-2.0 许可及第三方来源见 [vendor/SOURCE.md](vendor/SOURCE.md)。以下命令在引擎仓库中运行。
 
-Egret 7.2.6 at `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`. See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance, the engine’s Apache-2.0 licence and third-party credits. The generation command runs in the engine repository.
+Egret 7.3.0 at `78a87ea3df23bc607fb483bd08fbf842ba49afab`. See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance, the engine’s Apache-2.0 licence and third-party credits. The generation command runs in the engine repository.
 
 ```sh
 node tools/vendor-game.mjs <PeachCreek> @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/web/audio

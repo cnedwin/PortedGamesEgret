@@ -142,7 +142,7 @@ PC 首领专项（同一公开运行时，Edge 158 / RTX 5090 Laptop / WebGPU）
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 的提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`（v7.2.6），生成记录见 [vendor/SOURCE.md](vendor/SOURCE.md)。集市与强化卡片使用原生标签绑定和多文字叶子按钮面板；仅 CSS 缩放由引擎 arrange 通知。 · Market and upgrade cards use native bound labels and leaf-button panels; the engine's arrange hook also covers CSS-only scaling.
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 的提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`（v7.3.0），生成记录见 [vendor/SOURCE.md](vendor/SOURCE.md)。集市与强化卡片使用原生标签绑定和多文字叶子按钮面板；仅 CSS 缩放由引擎 arrange 通知。 · Market and upgrade cards use native bound labels and leaf-button panels; the engine's arrange hook also covers CSS-only scaling.
 
 The runtime is from Egret Rebuild main at the commit above. Run the following command in the engine checkout to reproduce it.
 
