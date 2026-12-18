@@ -431,13 +431,15 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
     onOpen?.();
     void screens.open(slotsModal).then((result) => {
       if (result) onEnter(result.index, result.keyboard);
-      else ui.focus('startButton');
+      // A modal that waited behind this one (Away) may already be in front and hold the focus.
+      else if (!current) ui.focus('startButton');
     }).catch(console.error);
   }
 
   function openSettings(from = 'titleSettings') {
     if (screens.isOpen(settingsModal)) return;
-    void screens.open(settingsModal).then(() => ui.focus(from)).catch(console.error);
+    // Since Egret 7.3 a modal that waited behind Settings (Away) is in front before this runs; leave it the focus.
+    void screens.open(settingsModal).then(() => { if (!current) ui.focus(from); }).catch(console.error);
   }
 
   function refresh() {
