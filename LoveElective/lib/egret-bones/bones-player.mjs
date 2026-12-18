@@ -236,7 +236,33 @@ export function prepareBones(skeleton, atlasText) {
     if (candidate.length + atlasText.length <= 524288) source = candidate;
   }
   const size = { width: skeleton.skeleton?.width, height: skeleton.skeleton?.height };
-  return options => mountPrepared(options, rig, source, atlasText, size);
+  const mount = options => mountPrepared(options, rig, source, atlasText, size);
+  // An attack-only attachment (e.g. dragon breath) can dwarf the resting body.
+  // Evaluate once for the batch, only on opt-in. Never chase the animated bounds.
+  let bounds;
+  mount.idleBounds = () => {
+    if (bounds !== undefined) return bounds;
+    const idle = rig.animations.find(a => /^(idle|stand|wait|rest)/i.test(a.name));
+    if (!idle) return (bounds = null);
+    let left = Infinity,
+      right = -Infinity,
+      bottom = Infinity,
+      top = -Infinity;
+    for (const { positions } of rig.pose({ animation: idle.name, time: 0 }).draws) {
+      for (let i = 0; i < positions.length; i += 2) {
+        left = Math.min(left, positions[i]);
+        right = Math.max(right, positions[i]);
+        bottom = Math.min(bottom, positions[i + 1]);
+        top = Math.max(top, positions[i + 1]);
+      }
+    }
+    bounds =
+      left < right && bottom < top && Number.isFinite(left + right + top + bottom)
+        ? Object.freeze({ x: left, y: bottom, width: right - left, height: top - bottom })
+        : null;
+    return bounds;
+  };
+  return mount;
 }
 
 async function mountPrepared(
@@ -410,8 +436,14 @@ async function mountPrepared(
     for (const page of rig.pages) {
       const url = pageUrl(page.name);
       // RSDK must assign a physical project page as well as a logical texture lease.
-      if (nativeTextures && !page.pma) leases.push(await nativeTextures.loadTexture(url));
-      else if (nativeTextures) {
+      if (nativeTextures && !page.pma) {
+        const lease = await nativeTextures.loadTexture(url);
+        // Take ownership before inspecting the texture so failure releases every page.
+        leases.push(lease);
+        const texture = lease.value;
+        if (texture && (texture.width !== page.width || texture.height !== page.height))
+          throw new Error('Bones atlas size mismatch');
+      } else if (nativeTextures) {
         const image = await pixels(url, page.width, page.height, true);
         leases.push(await nativeTextures.textureFromPixels(image.width, image.height, image.pixels));
       } else leases.push(await pageLease(engine, egret, page, url));

@@ -1,6 +1,6 @@
 # Vendored engine
 
-- Egret Engine community rebuild, commit `78e6468cbd3391b67903d3334e4523f7d71d4d64`, copied by `tools/vendor-game.mjs`.
+- Egret Engine community rebuild, commit `78a87ea3df23bc607fb483bd08fbf842ba49afab`, copied by `tools/vendor-game.mjs`.
 - Entries: `@egret/engine`, `@egret/engine/webgl2`, `@egret/engine/webgpu`, `@egret/engine/web/loop`, `@egret/engine/web/pointer`, `@egret/engine/web/hover`, `@egret/engine/web/keyboard`, `@egret/engine/web/audio`, `@egret/engine/play`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/ui/testing`, `@egret/engine/web/semantics`. Only the JavaScript files they import are kept; source maps and declarations are left out.
 - Third-party packages, copied with their own licences: `robust-predicates` (Unlicense).
 - First-party engine code: Apache-2.0, see `LICENSE` and `NOTICE`.
