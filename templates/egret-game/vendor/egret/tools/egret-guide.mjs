@@ -365,7 +365,99 @@ export function projectNotice(card, project) {
   return 'Project: ' + project.summary + '.' + warning + '\n';
 }
 
-export function search(cards, query) {
+const DECLINED_RIG =
+  /(?:不(?:要|想|能|得|再)?|没(?:有)?|无需|无须|别|勿|禁止|禁用|避免|\b(?:without|no|do not use|don't use|avoid|skip))\s*(?:使用|采用|启用|用|an? |any )?\s*(?:白鹭龙骨|龙骨|骨骼(?:动画)?|角色动画|dragon ?bones|spine(?:2d)?|egret bones|bones|rig(?:ging)?|skeletal animation)/gi;
+
+/** Resolve a character performance even when the author never names an animation system.
+ * Wing can supply an existing project's dimension when the request omits it. */
+export function characterMotionGuide(query, mode) {
+  // A brief can mention both a waving actor and a menu button or a still portrait.
+  const brief = normal(query)
+    .split(/[，,。！？；;!?]/)
+    .filter(
+      part =>
+        !/按钮|界面|图标|菜单|弹窗|滚动条|静态(?:图|画|立绘|角色|头像)|\b(?:ui|buttons?|icons?|menus?|popup|static (?:portrait|image|sprite))\b/.test(
+          part
+        )
+    )
+    .join(' ');
+  if (/序列帧|逐帧绘制|\b(?:sprite sheet|frame by frame)\b/.test(brief)) return;
+  // An explicit alternative can supersede a rejected format. Gestures alone cannot.
+  const text = brief.replace(DECLINED_RIG, '');
+  const bones = /龙骨|骨骼动画|骨骼绑定|\b(?:dragon ?bones|egret bones|skeletal animation)\b/.test(text);
+  if (text !== brief && !bones) return;
+  const model =
+    mode === '3d' ||
+    /三维|\b(?:3d|play3d|world3d|glb|gltf|animationmixer3d|createsdfrig3d)\b|wing\.slot3d\b/.test(text);
+  const explicit =
+    bones ||
+    /动作精修|动作迁移|按画面精修|动作样张|导出角色包|\b(?:spine2d|spine|createbonessurface|animationmixer3d|createsdfrig3d)\b/.test(
+      text
+    ) ||
+    /\bwing\b.*(?:骨骼|skeletal|rigging)/.test(text);
+  const actor = /角色|人物|主角|宠物|狐狸|小人|英雄|怪物|\b(?:character|actor|hero|avatar|fox|pet|npc)\b/.test(text);
+  const gesture =
+    /挥手|招手|打招呼|抬手|挥拳|出拳|挥剑|挥刀|点头|抬头|摇尾|摆尾|\b(?:nods?|punch(?:es|ing)?)\b/.test(text) ||
+    /\bwav(?:e[sd]?|ing)\b(?! of\b)/.test(text.replace(/\b(?:sea|ocean|water) waves?\b/g, ''));
+  const face = /眨眼|口型|嘴型|表情切换|\b(?:blink(?:s|ing)?|lip[ -]?sync)\b/.test(text);
+  const wardrobe = /换装|换衣服|切换皮肤|\b(?:change|changes|changing|swap|swaps) (?:outfits?|costumes?|skins?)\b/.test(
+    text
+  );
+  const movement =
+    /边跑|奔跑|跑步|走路|行走|走动|待机|跳跃|滑步|起跳|转身|落地|受击|\b(?:runs?|running|walks?|walking|idle|jumps?|jumping)\b/.test(
+      text
+    );
+  const layered = Number(gesture) + Number(face) + Number(wardrobe) + Number(movement) >= 2;
+  const acting =
+    actor &&
+    (gesture ||
+      face ||
+      wardrobe ||
+      (movement && /动作|动画|步态|切换|过渡/.test(text)) ||
+      /角色动画|人物动画|主角动画|做动作|动起来|滑步|\b(?:animate|rigging|animation)\b/.test(text));
+  // A model can be asked to perform a move without the word “animation”.
+  const assetMove =
+    /模型|\b(?:glb|gltf|model)\b/.test(text) && (movement || /\b(?:turns?|turning|lands?|landing)\b/.test(text));
+  const clips =
+    model &&
+    (assetMove ||
+      /\bwing\.act\b/.test(text) ||
+      ((actor || /模型|\b(?:glb|gltf|model)\b/.test(text)) && /动作|动画|\b(?:clips?|animations?)\b/.test(text)));
+  if (explicit || acting || layered || clips) return model ? 'model-in-code' : 'wing-bones';
+}
+
+// A question about what a release changed: what changed or is new, an upgrade, release notes. Taken as one only with a
+// version (7.3) or the engine named, since a game's own upgrades and changes are asked in the same words.
+const RELEASE_QUESTION =
+  /\bwhat(?:'s| is| has)? (?:changed|new)\b|\b(?:new|changed?|changes|different) (?:in|since|from)\b|\bnew (?:apis?|names|options|features|defaults)\b|\bchanged defaults?\b|\bbreaking changes?\b|\brelease notes?\b|\bchangelog\b|\bupgrad(?:e|es|ed|ing)\b|\bmigrat(?:e|es|ed|ing) to\b|升级|迁移到|新功能|新增|新\s*(?:api|接口|方法|参数|选项)|有(?:什么|哪些)新|(?:什么|哪些)(?:变化|改动|变更|不同)|改了什么|默认值/i;
+const RELEASE_VERSION = /(?<![\d.])([7-9])\.(\d{1,2})(?:\.\d{1,3})?(?!\.?\d)/;
+const ENGINE_WORD = /\begret\b|\bengine\b|白鹭|引擎/i;
+// The same question asked with nothing else, as in `what changed`. The card has no trigger of these words, which a
+// game's own changes share.
+const RELEASE_ALONE =
+  /^[\s?？!！.。]*(?:what(?:'s| is| has)? (?:changed|new)|release notes?|changelog|changed defaults?|breaking changes?|new (?:apis?|names|features)|有什么(?:变化|改动|新功能)|新功能|改了什么|更新日志)[\s?？!！.。]*$/i;
+// Refreshing the engine copy in a game is its own task (vendor-engine).
+const ENGINE_COPY = /\bvendor\b|engine copy|引擎副本/i;
+
+/**
+ * The card of what a release changed, `changed-in-<major>-<minor>`, for a question about it: the release it names, or
+ * the newest one when it names the engine and no version. Undefined when the question is not one, or names a release
+ * no card is about.
+ */
+export function releaseCard(cards, text) {
+  if (!RELEASE_QUESTION.test(text) || ENGINE_COPY.test(text)) return undefined;
+  const version = RELEASE_VERSION.exec(text);
+  if (!version && !ENGINE_WORD.test(text) && !RELEASE_ALONE.test(text)) return undefined;
+  const releases = cards
+    .map(card => /^changed-in-(\d+)-(\d+)$/.exec(card.id))
+    .filter(Boolean)
+    .map(([id, major, minor]) => ({ id, major: Number(major), minor: Number(minor) }))
+    .sort((a, b) => b.major - a.major || b.minor - a.minor);
+  if (version) return releases.find(r => r.major === Number(version[1]) && r.minor === Number(version[2]))?.id;
+  return releases[0]?.id;
+}
+
+export function search(cards, query, mode) {
   const id = normal(query);
   const direct = cards.find(c => c.id === id);
   if (direct) return [{ card: direct, exact: true, score: 1000, overlap: 0 }];
@@ -417,6 +509,7 @@ export function search(cards, query) {
     ['egs-session', /\begs\b|\begret game server\b|登录领票|房间(?:断线)?重连/i],
     ...(workflow ? [[workflow, /./]] : []),
     ['wing-engine-selection', /\bwing\b.*(?:引擎版本|升级引擎|选择引擎|engine (?:selection|version|upgrade))/i],
+    [releaseCard(cards, host), /./],
     ['wing-balance-tables', /\bwing\b.*(?:修改表格|数值表|配表|balance (?:sheet|table))/i],
     ['rsdk-portable', /\brsdk\b|\begret runtime sdk\b|原生打包|原生宿主/i],
     [
@@ -428,12 +521,21 @@ export function search(cards, query) {
     const card = cards.find(c => c.id === product[0]);
     return card ? [{ card, score: 1000, overlap: 0, exact: false, routed: true }] : [];
   }
+  // A named API or product owns the task even if a character illustrates it.
+  // wing.act is shared by both dimensions, so a model must not inherit the 2D card.
+  const motion = characterMotionGuide(host, mode);
   if (names.size) {
-    const exact = namedCards();
+    const skipBones = motion === 'model-in-code' || (!motion && host.search(DECLINED_RIG) >= 0);
+    const exact = namedCards().filter(c => !skipBones || c.id !== 'wing-bones');
     if (exact.length) return rank(exact, query);
   }
+  if (motion) {
+    const card = cards.find(c => c.id === motion);
+    return card ? [{ card, score: 1000, overlap: 0, exact: false, routed: true }] : [];
+  }
   return rank(
-    cards.filter(card => !isPolish(card)),
+    // Generic words in the performance checklist (skin, key, wave) are not sufficient evidence.
+    cards.filter(card => !isPolish(card) && card.id !== 'wing-bones'),
     query
   );
 }

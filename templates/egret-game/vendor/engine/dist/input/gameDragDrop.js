@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Common game drag/drop. Consume the existing routed PointerInput; never create a second router or page listener.
 import { DisplayObject, EgretError, Stage } from '@egret/runtime';
+import { boundsOf } from '../internal/stageQueries.js';
 /** Whether a stage point is inside what an object draws, by its bounds on the stage. */
 function contains(node, x, y) {
     // Shown, with everything it is in, and on a stage.
@@ -13,7 +14,7 @@ function contains(node, x, y) {
     if (!(top instanceof Stage))
         return false;
     try {
-        const local = node.globalToLocal(x, y), bounds = node.getBounds();
+        const local = node.globalToLocal(x, y), bounds = boundsOf(node);
         return (local.x >= bounds.x &&
             local.y >= bounds.y &&
             local.x <= bounds.x + bounds.width &&

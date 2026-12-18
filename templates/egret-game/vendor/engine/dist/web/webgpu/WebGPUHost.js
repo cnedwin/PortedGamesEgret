@@ -2813,7 +2813,11 @@ class WebGPUHostImplementation {
             const source = draw.prepared, index = source.pageIndex, sampled = index !== undefined, role = this.sharedRole(draw, gate);
             const image = sampled ? (imageUse.hits.get(index) ?? imageUse.candidates.get(index).entry) : undefined;
             const view = sampled ? realized.get(index).view : undefined, sampler = sampled
-                ? this.sharedSamplers.get(source.material.filter + ':' + source.material.addressU + ':' + source.material.addressV)
+                ? this.sharedSamplers.get((source.material.filter === 'linear-srgb' ? 'nearest' : source.material.filter) +
+                    ':' +
+                    source.material.addressU +
+                    ':' +
+                    source.material.addressV)
                 : undefined;
             const key = {
                 session: this.imageEpoch,

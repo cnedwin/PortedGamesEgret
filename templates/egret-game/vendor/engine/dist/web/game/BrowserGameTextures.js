@@ -182,8 +182,10 @@ export function createGameTextures(engine, scope) {
                 texture.dispose();
         }
     });
-    // Textures painted in code: each call puts its texture under a key of its own, and its lease ends it.
-    const paintedType = createAssetType('egret.browser-game.painted', isTexture), painted = new Map();
+    // Textures painted in code: each call puts its texture under a key of its own, and its lease ends it. The key of a
+    // texture that has ended names a later one, so the keys, and the IDs the Engine keeps for them, are no more than the
+    // textures alive at once.
+    const paintedType = createAssetType('egret.browser-game.painted', isTexture), painted = new Map(), paintedKeys = new WeakMap(), freePaintedKeys = [];
     let paintedCount = 0;
     let staticGraphicsPending = false;
     engine.assets.register(paintedType, {
@@ -195,6 +197,11 @@ export function createGameTextures(engine, scope) {
             return texture;
         },
         dispose(texture) {
+            const key = paintedKeys.get(texture);
+            paintedKeys.delete(texture);
+            // Its entry has left the Engine's routing, so its key is free for a later texture.
+            if (key !== undefined)
+                freePaintedKeys.push(key);
             texture.dispose();
         }
     });
@@ -212,8 +219,9 @@ export function createGameTextures(engine, scope) {
             // Larger than the 2D image limits: 4,096 pixels on an edge, 4,194,304 in all.
             throw new EgretError('BROWSER_GAME_OPTIONS_INVALID', { cause });
         }
-        const key = 'painted-' + ++paintedCount;
+        const key = freePaintedKeys.pop() ?? 'painted-' + ++paintedCount;
         painted.set(key, texture);
+        paintedKeys.set(texture, key);
         try {
             const lease = await engine.assets.acquire(createAssetRef(paintedType, key), { signal: owner.signal });
             try {
@@ -225,9 +233,12 @@ export function createGameTextures(engine, scope) {
             }
         }
         finally {
-            // Not loaded (the scope ended first): the texture is ended here.
-            if (painted.delete(key))
+            // Not loaded (the scope ended first): the texture is ended here, and its key is free again.
+            if (painted.delete(key)) {
+                paintedKeys.delete(texture);
+                freePaintedKeys.push(key);
                 texture.dispose();
+            }
         }
     };
     return {

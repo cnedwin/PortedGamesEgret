@@ -8,7 +8,7 @@ import { registerResetLoader } from './resetAuthority.js';
 const APPLY = Reflect.apply, FREEZE = Object.freeze;
 const GROUP = Engine.prototype.createManifestGroup, USE = Scope.prototype.use;
 const SCOPE_STATE = Object.getOwnPropertyDescriptor(Scope.prototype, 'state').get;
-const REGISTER = AssetManager.prototype.register, ACQUIRE = AssetManager.prototype.acquire;
+const REGISTER = AssetManager.prototype.register, UNREGISTER = AssetManager.prototype.unregister, ACQUIRE = AssetManager.prototype.acquire;
 const VALUE = Object.getOwnPropertyDescriptor(AssetLease.prototype, 'value').get, RELEASE = AssetLease.prototype.release;
 function leaseValue(lease) {
     return APPLY(VALUE, lease, []);
@@ -375,6 +375,9 @@ export function createSpineContentLoader(engine, ownerScope, manifest, factory, 
         }
         finally {
             stages.clear();
+            // Nothing is loaded through this loader again. A value still lent is disposed by its provider when released.
+            for (const type of [textures, metadata, straight, setup])
+                APPLY(UNREGISTER, manager, [type]);
             dropPorts();
         }
     }

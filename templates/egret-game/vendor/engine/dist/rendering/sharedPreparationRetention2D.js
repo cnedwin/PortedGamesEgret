@@ -1,6 +1,6 @@
 import { isPreparedContainedQuad } from './prepareSharedDraws2D.js';
 /**
- * What one Host keeps of the last frame it prepared, so that a draw which is the same in the next frame is
+ * A Host keeps its last frame and at most one dormant background mesh. A repeated draw is
  * not clipped and packed again, and a batch that takes the same draws is not joined again: only the rows of
  * its draws that changed are written. A kept result is used only for a draw whose every input is the same
  * value, and only after its recorded charges fit the frame's budget, so a frame prepared with kept results
@@ -109,6 +109,8 @@ export class SharedPreparationRetention2D {
         return () => this.#completed;
     }
     #kept = [];
+    // One intermittently visible leading mesh, charged to the existing retention limits.
+    #backdrop;
     #next;
     #bytes = 0;
     #nextBytes = 0;
@@ -141,7 +143,7 @@ export class SharedPreparationRetention2D {
         return this.#batches.size;
     }
     get draws() {
-        let count = 0;
+        let count = this.#backdrop ? 1 : 0;
         for (const entry of this.#kept)
             if (entry !== undefined)
                 count++;
@@ -152,6 +154,7 @@ export class SharedPreparationRetention2D {
         this.measurement = undefined;
         this.#completed = undefined;
         this.#kept = [];
+        this.#backdrop = undefined;
         this.#next = undefined;
         this.#bytes = 0;
         this.#batches = new Map();
@@ -185,6 +188,9 @@ export class SharedPreparationRetention2D {
      * A kept draw answers one draw of a frame.
      */
     find(ordinal, command, material, region, page, geometry) {
+        if (this.#nextCount >= SHARED_RETAINED_DRAWS_2D)
+            return undefined;
+        const room = this.#limit - this.#nextBytes - this.#batchBytes;
         const kept = this.#kept, shift = this.#shift, tailShift = kept.length - this.#next.length, attempts = this.#unfound < 8 ||
             this.#unfound % 16 === 0 ||
             (shift !== tailShift && Math.abs(shift - tailShift) <= 2 && kept[ordinal + tailShift]?.changes === 0)
@@ -194,12 +200,26 @@ export class SharedPreparationRetention2D {
             const delta = shift + PLACES[attempt], candidate = kept[ordinal + delta];
             if (candidate === undefined ||
                 candidate.frame === this.#frame ||
+                candidate.bytes > room ||
                 !sameDraw(candidate, command, material, region, page, geometry))
                 continue;
             this.#shift = delta;
             this.#unfound = 0;
             candidate.frame = this.#frame;
             return candidate;
+        }
+        // A leading shape can be omitted entirely while the view is not flashing.
+        // Re-entry still requires every input to match, then both normal budget replays.
+        const backdrop = this.#backdrop;
+        if (ordinal === 0 &&
+            backdrop !== undefined &&
+            backdrop.bytes <= room &&
+            this.#frame - backdrop.frame <= 300 &&
+            sameDraw(backdrop, command, material, region, page, geometry)) {
+            this.#unfound = 0;
+            // A later command may refuse this frame. Keep the original record and
+            // expiry intact until commit, sharing only the immutable geometry and rows.
+            return { ...backdrop, frame: this.#frame };
         }
         this.#unfound++;
         return undefined;
@@ -344,6 +364,31 @@ export class SharedPreparationRetention2D {
     commit() {
         if (this.#next === undefined)
             return;
+        // A radial gradient can contain thousands of vertices. Preserve at most one
+        // absent, unclipped mesh on a single-texel page for up to 300 frames.
+        // A used entry is already accounted for in #next and must not be kept twice.
+        const first = this.#kept[0];
+        const candidate = first !== undefined &&
+            first.frame !== this.#frame &&
+            first.command.kind === 'mesh' &&
+            first.command.clips.length === 0 &&
+            first.page?.width === 1 &&
+            first.page.height === 1 &&
+            first.vertexCount >= 2048 &&
+            first.bytes <= 1536 * 1024
+            ? first
+            : this.#backdrop;
+        this.#backdrop = undefined;
+        if (candidate !== undefined &&
+            candidate.frame !== this.#frame &&
+            candidate.polygons !== this.#next[0]?.polygons &&
+            this.#frame - candidate.frame < 300 &&
+            this.#nextCount > 0 &&
+            this.#nextCount < SHARED_RETAINED_DRAWS_2D &&
+            candidate.bytes <= this.#limit - this.#nextBytes - this.#batchBytes) {
+            this.#backdrop = candidate;
+            this.#nextBytes += candidate.bytes;
+        }
         this.#kept = this.#next;
         this.#bytes = this.#nextBytes;
         this.#next = undefined;
@@ -384,6 +429,10 @@ export class SharedPreparationRetention2D {
         this.#nextBatches = new Map();
         this.#nextBatchBytes = 0;
     }
+    /** A batch may retain a whole draw only while its packed record is charged to the draw. */
+    holdsPacked(draw) {
+        return this.#kept[draw.prepared.command.ordinal]?.packed === draw;
+    }
     /** The kept batch whose first draw was at this place in its frame. */
     findBatch(ordinal) {
         return this.#batches.get(ordinal);
@@ -394,6 +443,8 @@ export class SharedPreparationRetention2D {
             return;
         if (this.measurement)
             this.measurement.reusedBatches++;
+        if (batch.bytes > this.#limit - this.#bytes - this.#nextBatchBytes)
+            return;
         this.#nextBatches.set(batch.ordinal, batch);
         this.#nextBatchBytes += batch.bytes;
     }
