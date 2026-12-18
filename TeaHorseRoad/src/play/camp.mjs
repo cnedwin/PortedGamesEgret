@@ -222,6 +222,11 @@ export function createCamp(scene, camera, canvas, { station, heightAt, saved }) 
       camera.lookAt(centre[0], centre[1], centre[2]);
       orbit = createOrbitControls3D(camera, canvas, { target: centre, minDistance: 6, maxDistance: 45, maxPolarAngle: 1.35, damping: 0.85 });
       controls = createTransformControls3D(camera, canvas, { size: 0.16 });
+      // The handles are tools, not part of the yard. Egret 7.3.0 leaves its rings, plane squares
+      // and centre casting shadows, which mark the ground under the piece being placed.
+      controls.gizmo.traverse((node) => {
+        if (node.castShadow) node.castShadow = false;
+      });
       controls.gizmo.translationSnap = 0.25;
       controls.gizmo.rotationSnap = Math.PI / 12;
       // A handle takes its press before the orbit camera sees it (ENGINE-NOTES.md, item 21); a piece let go settles.

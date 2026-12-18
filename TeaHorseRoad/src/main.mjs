@@ -853,7 +853,8 @@ function saveCamp(index) {
   hud.root.visible = true;
   lens.reset();
   state = 'station';
-  if (result && result.ok === false) say({ who: 'road', zh: '营地没能存下（浏览器拒绝了写入）。', en: 'The camp could not be saved (the browser refused).' }, 5);
+  // The save store answers false when the browser refused the write (or the camp was refused).
+  if (result === false) say({ who: 'road', zh: '营地没能存下（浏览器拒绝了写入）。', en: 'The camp could not be saved (the browser refused).' }, 5);
   else say({ who: 'drolma', zh: '营地搭好了，下回路过还在。', en: 'Camp is up; it will be here next time.' }, 4);
   stationCard(index);
 }
@@ -875,14 +876,19 @@ async function finish() {
   // Without the film on the server, the account of the journey follows at once.
   const present = await fetch(media('ending.mp4'), { method: 'HEAD' }).then((reply) => reply.ok, () => false);
   if (!present) return results(record);
-  screen = await filmScreen(ui, {
+  const film = await filmScreen(ui, {
     film: [
       { src: media('ending.webm'), type: 'video/webm; codecs="vp9"' },
       { src: media('ending.mp4'), type: 'video/mp4; codecs="avc1.42E01E"' }
     ],
     onDone: () => results(record)
   });
-  screen.focusFirst();
+  // A film that could not play has already handed over to the account; do not lay it over that.
+  if (film.finished) film.dispose();
+  else {
+    screen = film;
+    film.focusFirst();
+  }
 }
 
 async function results(record) {
