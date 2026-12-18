@@ -30,6 +30,12 @@ export async function createInterfaceHost(canvas, { label, onError = console.err
   // The overlay currently does not request a hover channel; create the normal browser adapter against its actual stage.
   const hover = game.hover ?? createBrowserHoverInput({ engine: game.engine, scope: game.scope, canvas: overlay.canvas,
     width: game.frame.width, height: game.frame.height, size: () => game.frame, onError });
+  if (hover !== game.hover) {
+    // A lost WebGL context suspends this hand-made adapter, and the restored context does not resume it.
+    const resume = () => { if (hover.state === 'suspended') hover.setInteractive(true); };
+    overlay.canvas.addEventListener('webglcontextrestored', resume);
+    game.scope.use({ dispose: () => overlay.canvas.removeEventListener('webglcontextrestored', resume) });
+  }
   const keyboard = game.keyboard, pending = new Set(), layouts = new Set(), painters = new Set(), textures = new Map();
   let dirty = true, closed = false, focusStamp = '', frameCount = 0;
   const requestPublish = () => { dirty = true; };

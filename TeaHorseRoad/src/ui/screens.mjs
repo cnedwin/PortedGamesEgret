@@ -282,6 +282,10 @@ export async function filmScreen(ui, { film, onDone }) {
   let waited = 0;
   return {
     kit,
+    /** True once the account has been asked for: at once, when no source of the film could play. */
+    get finished() {
+      return finished;
+    },
     focusFirst: () => skip.focus(false),
     confirm: done,
     update(seconds) {

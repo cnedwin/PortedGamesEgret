@@ -81,6 +81,12 @@ export async function caseScreen(app, layer, caseId) {
   const hoverScope = game.engine.createScope();
   try {
     hover = createBrowserHoverInput({ engine: game.engine, scope: hoverScope, canvas: game.canvas, width: game.screen.width, height: game.screen.height });
+    // A lost WebGL context suspends this adapter, and the restored context does not resume it.
+    const resume = () => {
+      if (hover.state === 'suspended') hover.setInteractive(true);
+    };
+    game.canvas.addEventListener('webglcontextrestored', resume);
+    hoverScope.use({ dispose: () => game.canvas.removeEventListener('webglcontextrestored', resume) });
     // Hover gives stage points; the scene works in the game's units.
     const inGame = (e) => {
       const o = layer.localToGlobal(0, 0);

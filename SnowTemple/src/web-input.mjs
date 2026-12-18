@@ -19,6 +19,11 @@ export function createSnowControls(engine, scope, page, ui, keys, onError) {
       queueMicrotask(() => ui.pointer.cancel(session, 'owner'));
     }
   });
-  scope.use({ dispose() { stopOverlay(); stopWorld(); } });
+  // A lost WebGL context suspends both adapters, and the restored context does not resume them.
+  const resume = () => {
+    for (const adapter of [hover, world]) if (adapter.state === 'suspended') adapter.setInteractive(true);
+  };
+  page.canvas.addEventListener('webglcontextrestored', resume);
+  scope.use({ dispose() { page.canvas.removeEventListener('webglcontextrestored', resume); stopOverlay(); stopWorld(); } });
   return input;
 }

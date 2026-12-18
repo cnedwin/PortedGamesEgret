@@ -128,6 +128,11 @@ function land(s,t){
  if(t.kind==='mountain'||t.kind==='wind'){
   const fork=t.row===17?0:1;
   s.choice=t.lane;s.choices[fork]=t.lane;s.wind=t.lane===1?3.1:0;note(s,t.kind);
+ }else if(t.lane){
+  // A runner who soared over the first row of a fork still took one of its routes.
+  // Record it here, or a later checkpoint stores an empty slot that resume refuses.
+  const fork=t.row<22?0:1;
+  if(s.choices[fork]===undefined){s.choice=t.lane;s.choices[fork]=t.lane;}
  }
  s.standing=t.id;s.row=t.row;s.grounded=true;s.safeY=s.y=t.y;s.vy=0;s.land=1;s.landedAt=s.time;
  s.coyote=0;s.glide=false;s.soaring=false;t.press=1;t.ink=true;

@@ -23,7 +23,7 @@
     "src/view/archive.mjs": "d86c0633c458ab2a857b3476610460c42940e4d7f21d791968c317a3debe38e5",
     "src/view/board.mjs": "6bb704fafc0ace1bb643d2215814c323beea86e714283d584d284f6294f6698e",
     "src/view/card.mjs": "7cec3b0e0b77ec81c88aa230543a9fc0b6957627808835dc9a630ef8286f75cd",
-    "src/view/casebook.mjs": "c24c6e90f1c8e9ea3f2ca66590b667d0a00e02c7dee94bb21198b55a929bc6b0",
+    "src/view/casebook.mjs": "14c3924d1a6c4d7e7ce7f266e15bda215e106e53ff799422771e0af8d07f8b5d",
     "src/view/dossier-tools.mjs": "a68fc25ccb082ec51c3d05139971c8cf58fd5578c27391bc9360c3b3491a5bb8",
     "src/view/dossier.mjs": "87ca4971ffc9a3890d3e67d12d341bb6039d7136fa5e24893451e6d33011bcf9",
     "src/view/notes.mjs": "1b61e2d9cee581bf6f7f7afb1f5b03febff821282ec96113d3a2f9fc1bccfbad",
@@ -342,5 +342,5 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2",
     "vendor/runtime/dist/ui/textEditState.js": "d4a4411f22140c60191c70551e3904164d1cc15153ae18c0f02acf1baace21b7"
   },
-  "entry": "ba9ca34baa90419918889a83ded2cb50f8e879bacdb9727eada395f028cb6754"
+  "entry": "4a5d69e2bd0a212e9b7004a7a71bf142faeb62480d99badbb582b2881e524b67"
 }

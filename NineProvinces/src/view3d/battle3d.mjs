@@ -145,6 +145,9 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
   const makeCells = (colour, opacity, through = false) => {
     const material = createStandardMaterial3D({ color: colour, emissive: colour, emissiveIntensity: .9, opacity, roughness: 1, depthWrite: false, depthTest: !through, side: 'double' });
     const mesh = new InstancedMesh3D(cellGeometry, material, n);
+    // Markings, not objects: since Egret 7.3 the shadow pass tests depth for every
+    // caster, so one that cast would print a hex ring or route on the ground.
+    mesh.castShadow = false;
     mesh.count = 0; mesh.pickable = false; mesh.frustumCulled = false;scene.addChild(mesh);own.push(mesh);return mesh;
   };
   const rangeCells = makeCells(0x84aeb2, .55), targetCells = makeCells(0xe8bb61, .9), dangerCells = makeCells(0xcb6650, .8, true);
@@ -152,6 +155,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
   const lineGeometry=createBoxGeometry3D({width:.075,height:.045,depth:1});
   const makeOrderLines=colour=>{
     const mesh=new InstancedMesh3D(lineGeometry,createStandardMaterial3D({color:colour,emissive:colour,emissiveIntensity:.8,roughness:1,depthTest:false,depthWrite:false}),n);
+    mesh.castShadow=false;
     mesh.count=0;mesh.pickable=false;mesh.frustumCulled=false;scene.addChild(mesh);own.push(mesh);return mesh;
   };
   const routeLines=makeOrderLines(0x9bd5cf),attackLine=makeOrderLines(0xe38462);

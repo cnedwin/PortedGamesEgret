@@ -24,6 +24,12 @@ export async function createRallyUiHost(canvas,{lang,label,onError=console.error
     label:label??(language==='en'?'Jinxiu Rally':'锦绣飞车'),onError});
   const hover=game.hover??createBrowserHoverInput({engine:game.engine,scope,canvas:overlay.canvas,
     width:game.frame.width,height:game.frame.height,size:()=>game.frame,onError});
+  if(hover!==game.hover){
+    // A lost WebGL context suspends this hand-made adapter, and the restored context does not resume it.
+    const resume=()=>{if(hover.state==='suspended')hover.setInteractive(true);};
+    overlay.canvas.addEventListener('webglcontextrestored',resume);
+    scope.use({dispose:()=>overlay.canvas.removeEventListener('webglcontextrestored',resume)});
+  }
   const raceLayer=scope.use(new DisplayObjectContainer());
   stage.addChild(raceLayer); // Managed menu layers are registered above this persistent racing layer.
   const layouts=new Set(),painters=new Set(),pending=new Set();

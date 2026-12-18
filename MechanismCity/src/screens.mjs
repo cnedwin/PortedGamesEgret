@@ -474,10 +474,11 @@ export async function levelScreen(app, { index }) {
     if (scope.state !== 'open') return;
     if (won) {
       let change = {};
-      save.update((data) => {
+      // False when the browser refused the write: the result says so rather than letting the stars seem kept.
+      const saved = save.update((data) => {
         change = recordClear(data, index, { stars, score: level.sim.state.score, seal: runChallenge.earned }, levels.length);
-      });
-      app.go('result', { index, won, stars, score: level.sim.state.score, shots: level.sim.state.shotsFired, seal: runChallenge.earned, change });
+      }) !== false;
+      app.go('result', { index, won, stars, score: level.sim.state.score, shots: level.sim.state.shotsFired, seal: runChallenge.earned, change, saved });
     } else app.go('result', { index, won, stars: 0, score: level.sim.state.score, shots: level.sim.state.shotsFired, change: {} });
   }
 
@@ -644,7 +645,7 @@ async function dialogue(app, scope, kit, lines, { onDone } = {}) {
 }
 
 // ── The result of a level ──────────────────────────────────────────────────────────────────
-export async function resultScreen(app, { index, won, stars, score, shots, seal = false, change }) {
+export async function resultScreen(app, { index, won, stars, score, shots, seal = false, change, saved = true }) {
   const scope = app.game.engine.createScope(),
     { game, save, semantics, levels, font, fontPages } = app,
     kit = createScreenKit(game, scope, { semantics, sound: app.sound, prefix: 'result' });
@@ -677,8 +678,11 @@ export async function resultScreen(app, { index, won, stars, score, shots, seal 
   scoreText.display.x = 230;
   scoreText.display.y = 258;
   const notes = [`用了 ${shots} 发，${levels[index].par} 发内开锁得三星`];
-  if (change.newBest) notes.push('新的最高分');
-  if (change.opened) notes.push('下一关已解锁');
+  if (!saved) notes.push('进度没能存下（浏览器拒绝写入）');
+  else {
+    if (change.newBest) notes.push('新的最高分');
+    if (change.opened) notes.push('下一关已解锁');
+  }
   await kit.label(ui, won ? notes.join('　') : '可以看全景找机关，或用提示试试首发角度', { x: 230, y: 316, size: 15, color: 0xc8bba0, family: SANS, align: 'center', width: 500 });
   const challenge = CHALLENGES[levels[index].id];
   const collected = save.data.levels[String(index + 1)]?.seal;
