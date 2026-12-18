@@ -197,12 +197,15 @@ export class Engine {
             captureCleanup: this.#context.captureCleanup
         }, assetGroupOperations);
         const assets = this.assets;
-        const register = assets.register;
+        const register = assets.register, unregister = assets.unregister;
         registerContentEngine(this, {
             assertOpen,
             isScope: (scope) => typeof scope === 'object' && scope !== null && this.#engineScopes.has(scope),
             register: (type, provider) => {
                 Reflect.apply(register, assets, [type, provider]);
+            },
+            unregister: (type) => {
+                Reflect.apply(unregister, assets, [type]);
             },
             group: (scope, manifest, roots, bindings, options) => this.#manifestAssetGroupOwner.create(scope, manifest, roots, bindings, options),
             own: (dispose) => {

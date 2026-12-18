@@ -2,11 +2,11 @@
 
 **[进入游戏展示库](https://cnedwin.github.io/PortedGamesEgret/) · [Browse and play the games](https://cnedwin.github.io/PortedGamesEgret/?lang=en)**
 
-引擎正式版 · Engine release [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.2.6) ([`ae9cdef4`](https://github.com/cnedwin/Egret_rebuild/commit/ae9cdef4c91847a6694d1d07277a66910f3e0c0b)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
+引擎正式版 · Engine release [Egret Rebuild 7.3.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.3.0) ([`78a87ea3`](https://github.com/cnedwin/Egret_rebuild/commit/78a87ea3df23bc607fb483bd08fbf842ba49afab)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
 
-《山海·夺天》使用白鹭主分支 [`8335e0d4`](https://github.com/cnedwin/Egret_rebuild/commit/8335e0d4f3101576ac2642fe7428a27a67121666)。各游戏的引擎版本见所在目录的 `vendor/SOURCE.md`。
+所有游戏都使用这一正式版。各游戏的引擎版本见所在目录的 `vendor/SOURCE.md`。
 
-Shanhai uses Egret main at `8335e0d4`. Each game records its engine revision in `vendor/SOURCE.md`.
+Every game uses this release. Each game records its engine revision in `vendor/SOURCE.md`.
 
 <!-- showcase-catalog:start -->
 <!-- Generated from showcase/games.js. Run npm run showcase:readme. -->

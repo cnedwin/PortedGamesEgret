@@ -1,10 +1,10 @@
 import { EgretError, Scope } from '@egret/runtime';
 import { observeRejectedResult } from '../internal/observeRejection.js';
+import { holdIn, leave } from '../internal/scopeHold.js';
 const MAX_SUBSCRIPTIONS = 256;
 /** The fastest the clock runs against the host: a sample then makes at most about 16 ticks. */
 const MAX_TIME_SCALE = 16;
 const scopeState = Object.getOwnPropertyDescriptor(Scope.prototype, 'state').get;
-const scopeUse = Scope.prototype.use;
 /** Admission retains only a frozen scalar, never the caller's option object. */
 export function admitGameClockOptions(value) {
     let maximum;
@@ -49,13 +49,19 @@ export function createGameClockOwner(context, options) {
     let busy = false;
     let idle;
     let releaseIdle;
-    // Slots retain only live registrations. Scope's historical handles remain its own.
+    // Slots retain only live registrations, and a Scope holds a subscription only until it is retired.
     const slots = new Array(MAX_SUBSCRIPTIONS).fill(undefined);
     function retire(record) {
         if (record.disposed)
             return;
         record.disposed = true;
         record.handler = undefined;
+        // The subscription is terminal from here: its scope stops holding it, and remains its owner.
+        const scope = record.scope, subscription = record.subscription;
+        record.scope = undefined;
+        record.subscription = undefined;
+        if (scope !== undefined && subscription !== undefined)
+            leave(scope, subscription);
         if (slots[record.slot] === record) {
             slots[record.slot] = undefined;
             liveCount--;
@@ -100,7 +106,14 @@ export function createGameClockOwner(context, options) {
             if (!Number.isSafeInteger(nextSequence) || nextSequence <= 0)
                 throw new EgretError('CLOCK_SUBSCRIPTION_ID_EXHAUSTED');
             const slot = slots.indexOf(undefined);
-            const record = { sequence: nextSequence, slot, disposed: false, handler };
+            const record = {
+                sequence: nextSequence,
+                slot,
+                disposed: false,
+                handler,
+                scope: undefined,
+                subscription: undefined
+            };
             const subscription = Object.freeze({
                 get isDisposed() {
                     if (this !== subscription)
@@ -114,13 +127,15 @@ export function createGameClockOwner(context, options) {
                 }
             });
             try {
-                Reflect.apply(scopeUse, scope, [subscription]);
+                holdIn(scope, subscription);
             }
             catch (cause) {
                 retire(record);
                 throw cause;
             }
             // No caller operation runs between intrinsic adoption and slot publication.
+            record.scope = scope;
+            record.subscription = subscription;
             slots[slot] = record;
             liveCount++;
             nextSequence++;

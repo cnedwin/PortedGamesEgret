@@ -1,10 +1,10 @@
 # 引擎笔记 · Engine notes
 
-本版引擎与白鹭龙骨播放器均来自 [Egret_rebuild 提交 `04067ee4004742824acf2e12d61ed15e7a759999`](https://github.com/cnedwin/Egret_rebuild/commit/04067ee4004742824acf2e12d61ed15e7a759999)。[同步脚本](tools/sync-bones.mjs) 以 [vendor/SOURCE.md](vendor/SOURCE.md) 为准，从同一提交读取 Wing 播放器、姿态求值器和图集读取器。游戏目前使用 `egret.bones/1`，旧版 Spine 路径的实测记录保留在第 3、9、10 条。迁移只改变了本作的依赖，原路径的上游问题仍按当时确认的状态记录。
+本版引擎与白鹭龙骨播放器均来自 [Egret_rebuild 提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`](https://github.com/cnedwin/Egret_rebuild/commit/78a87ea3df23bc607fb483bd08fbf842ba49afab)。[同步脚本](tools/sync-bones.mjs) 以 [vendor/SOURCE.md](vendor/SOURCE.md) 为准，从同一提交读取 Wing 播放器、姿态求值器和图集读取器。游戏目前使用 `egret.bones/1`，旧版 Spine 路径的实测记录保留在第 3、9、10 条。迁移只改变了本作的依赖，原路径的上游问题仍按当时确认的状态记录。
 
 The engine and Egret Bones player share the revision pinned in [vendor/SOURCE.md](vendor/SOURCE.md). Entries 3, 9 and 10 preserve evidence from the retired Spine path. The migration provides no new evidence of upstream fixes for those reports.
 
-早期引擎版本依次包括 `2fb4646`、`b5628eb`（2026-11-21）、`8e70dcb3`（2026-11-26）、`f0dfde36` 和 `ae9cdef4`。记录格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。 · Earlier revisions are identified in the individual reports. See the game standard, section 3, for the reporting format.
+早期引擎版本依次包括 `2fb4646`、`b5628eb`（2026-11-21）、`8e70dcb3`（2026-11-26）、`f0dfde36`、`ae9cdef4` 和 `04067ee4`。记录格式见 [docs/GAME-STANDARD.md](../docs/GAME-STANDARD.md) 第 3 节。 · Earlier revisions are identified in the individual reports. See the game standard, section 3, for the reporting format.
 
 ### 1. iPhone 上引擎的 PNG 读取拒绝画布，游戏停在加载 · On iPhone the engine's PNG reader refused the canvas and the game never left loading — 已在 `1878ad0` 解决 / resolved in `1878ad0`
 <!-- engine-note: {"id": "LanternShadows#1", "status": "resolved", "topic": "ios-png-reader", "workaround": ["src/pictures.mjs"]} -->

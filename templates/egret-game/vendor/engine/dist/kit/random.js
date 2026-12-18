@@ -48,7 +48,6 @@ export function createRandom(seed = Date.now()) {
         c = (c + t) | 0;
         return (t >>> 0) / 4294967296;
     }
-    let spare;
     const random = {
         next: step,
         range(min, max) {
@@ -99,20 +98,16 @@ export function createRandom(seed = Date.now()) {
             return out;
         },
         normal(mean = 0, deviation = 1) {
-            if (spare !== undefined) {
-                const value = spare;
-                spare = undefined;
-                return mean + deviation * value;
-            }
+            // The polar method: a point inside the unit circle gives two normal values. Only one is used. The other was
+            // once kept for the next call, outside the four words, so a state saved between the two did not continue the
+            // run. Nothing is kept now: the four words are the whole state.
             let u = 0, v = 0, s = 0;
             do {
                 u = step() * 2 - 1;
                 v = step() * 2 - 1;
                 s = u * u + v * v;
             } while (s >= 1 || s === 0);
-            const factor = Math.sqrt((-2 * Math.log(s)) / s);
-            spare = v * factor;
-            return mean + deviation * u * factor;
+            return mean + deviation * u * Math.sqrt((-2 * Math.log(s)) / s);
         },
         fork() {
             return createRandom([

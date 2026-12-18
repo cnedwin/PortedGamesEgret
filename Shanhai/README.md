@@ -480,7 +480,7 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 
 ## 引擎副本 · Engine copy
 
-副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/8335e0d4f3101576ac2642fe7428a27a67121666) `8335e0d4f3101576ac2642fe7428a27a67121666`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
+副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/78a87ea3df23bc607fb483bd08fbf842ba49afab) `78a87ea3df23bc607fb483bd08fbf842ba49afab`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
 
 See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance and licences. Run the following in the engine checkout with the game directory as the destination.
 

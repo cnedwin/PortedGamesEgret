@@ -153,10 +153,10 @@ On LAN HTTP, browsers without `crypto.subtle.digest` use engine labels for parag
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `8335e0d4f3101576ac2642fe7428a27a67121666`（main），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`（v7.3.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`8335e0d4f3101576ac2642fe7428a27a67121666` (main), copied by the engine's `tools/vendor-game.mjs`; see
+`78a87ea3df23bc607fb483bd08fbf842ba49afab` (v7.3.0), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md).
 
 ```sh

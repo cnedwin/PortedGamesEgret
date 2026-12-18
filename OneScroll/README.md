@@ -52,4 +52,4 @@ The first chapter is a portrait 3D ink-painting adventure built with Egret 7.2.6
 
 ## 引擎副本 · Engine copy
 
-来自 `v7.2.6` 提交 `ae9cdef4c91847a6694d1d07277a66910f3e0c0b`，由该版 `tools/vendor-game.mjs` 从官方发行模块生成。使用入口、依赖与许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+来自 `v7.3.0` 提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`，由该版 `tools/vendor-game.mjs` 从官方发行模块生成。使用入口、依赖与许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。

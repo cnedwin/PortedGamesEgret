@@ -25,7 +25,10 @@ export async function openBrowserAssetBundle(url, options = {}) {
         return body(response);
     };
     // Asks for bytes [start, end); returns them with where they start, or the whole file when the host ignored Range.
-    const fetchRange = async (start, end) => {
+    // `guess` says `end` is a guess at the size of what is wanted: a shorter answer is then the end of a small file, and
+    // the caller judges it by what it holds. A response from another origin shows `Content-Range` only when the server
+    // exposes it, so the end of the file cannot always be told from the header.
+    const fetchRange = async (start, end, guess = false) => {
         if (whole)
             return { bytes: whole, start: 0 };
         const response = await get(url, { headers: { Range: `bytes=${start}-${end - 1}` }, ...(signal ? { signal } : {}) });
@@ -36,7 +39,7 @@ export async function openBrowserAssetBundle(url, options = {}) {
             // A file shorter than the range asked for ends the answer early: that is the whole of what was asked.
             const total = range && range[3] !== '*' ? Number(range[3]) : undefined;
             const reachesEnd = total !== undefined && from + bytes.length === total;
-            if (from > start || (from + bytes.length < end && !reachesEnd))
+            if (from > start || (from + bytes.length < end && !reachesEnd && !(guess && total === undefined)))
                 throw new EgretError('ASSET_BUNDLE_RANGE_INVALID', {
                     cause: new Error(`asked ${start}-${end}, got ${from}+${bytes.length}`)
                 });
@@ -57,7 +60,7 @@ export async function openBrowserAssetBundle(url, options = {}) {
         }
         // The header and a guess at the index in one request; a second when the index is longer.
         const guess = 64 * 1024;
-        const first = await fetchRange(0, guess);
+        const first = await fetchRange(0, guess, true);
         if (first.bytes.length < ASSET_BUNDLE_HEADER_BYTES)
             throw new EgretError('ASSET_BUNDLE_FORMAT_INVALID');
         const { indexBytes } = readAssetBundleHeader(first.bytes);
@@ -105,7 +108,10 @@ export async function openBrowserAssetBundle(url, options = {}) {
         if (missing.length && offline)
             throw new EgretError('ASSET_BUNDLE_FETCH_FAILED', { cause: new Error('offline') });
         for (const range of planAssetBundleRanges(index, missing)) {
-            const got = await fetchRange(range.start, range.end);
+            // An empty entry holds no byte: nothing is asked for it, and what it gives is checked like any entry.
+            const got = range.end === range.start
+                ? { bytes: new Uint8Array(0), start: range.start }
+                : await fetchRange(range.start, range.end);
             for (const name of range.names) {
                 const bytes = sliceAssetBundle(index, name, got.bytes, got.start);
                 out.set(name, bytes);

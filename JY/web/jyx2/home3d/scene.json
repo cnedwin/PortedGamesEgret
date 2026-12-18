@@ -462,6 +462,7 @@
     "play/jyx2/scene/dream-interior.mjs",
     "play/jyx2/scene/dream-window-light.mjs",
     "play/jyx2/scene/native-room-details.mjs",
+    "vendor/engine/dist/rendering/world3d/composeAt3D.js",
     "vendor/engine/dist/rendering/world3d/cubeFace3D.js",
     "vendor/engine/dist/rendering/world3d/detail3D.js",
     "vendor/engine/dist/rendering/world3d/PhysicsQueries3D.js",
@@ -495,7 +496,9 @@
     "vendor/engine/dist/web/world3d/regionStream3D.js",
     "vendor/engine/dist/web/world3d/frameTrace3D.js",
     "vendor/engine/dist/web/world3d/adaptiveFrame3D.js",
+    "vendor/engine/dist/rendering/world3d/wireIndices3D.js",
     "vendor/engine/dist/web/world3d/textureResidency3D.js",
+    "vendor/engine/dist/rendering/world3d/shaderMath3D.js",
     "vendor/engine/dist/web/world3d/adaptiveQuality3D.js",
     "vendor/engine/dist/web/world3d/overlayScreenReport.js"
   ]

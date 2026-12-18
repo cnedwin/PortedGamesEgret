@@ -307,11 +307,18 @@ export function createGameLabels(context) {
     ATLAS_WAIT_FRAMES = 15, 
     // With this many pages, every label's words are packed again onto as few as they fit.
     ATLAS_COMPACT_PAGES = 16;
-    const atlasType = createAssetType('egret.browser-game.atlas-label', isTexture), atlasWaiting = new Map(), atlasPageOf = new WeakMap(), atlasHolders = new Set();
+    const atlasType = createAssetType('egret.browser-game.atlas-label', isTexture), atlasWaiting = new Map(), atlasPageOf = new WeakMap(), 
+    // The key of each texture placed. The key of a texture that has ended names a later one, so the keys, and the IDs
+    // the Engine keeps for them, are no more than the textures alive at once.
+    atlasKeyOf = new WeakMap(), atlasFreeKeys = [], atlasHolders = new Set();
     let atlasCount = 0, atlasPages = 0, atlasLabels = 0, atlasInFlight = 0, atlasQueue = [], atlasWaited = 0, atlasSoon = false;
     const releaseAtlas = (texture) => {
-        const page = atlasPageOf.get(texture);
+        const page = atlasPageOf.get(texture), key = atlasKeyOf.get(texture);
         atlasPageOf.delete(texture);
+        atlasKeyOf.delete(texture);
+        // Its entry has left the Engine's routing, so its key is free for a later texture.
+        if (key !== undefined)
+            atlasFreeKeys.push(key);
         texture.dispose();
         if (page !== undefined && --page.textures === 0)
             atlasPages--;
@@ -333,6 +340,8 @@ export function createGameLabels(context) {
         if (waiting === undefined)
             return;
         atlasWaiting.delete(key);
+        atlasKeyOf.delete(waiting.texture);
+        atlasFreeKeys.push(key);
         waiting.texture.dispose();
         if (--waiting.page.textures === 0)
             atlasPages--;
@@ -402,12 +411,11 @@ export function createGameLabels(context) {
             const page = { textures: 0 };
             atlasPages++;
             for (const { item, x: left, y: top } of placed) {
-                const key = 'atlas-' + ++atlasCount;
+                const key = atlasFreeKeys.pop() ?? 'atlas-' + ++atlasCount;
                 page.textures++;
-                atlasWaiting.set(key, {
-                    texture: createTexture(image, { x: left, y: top, width: item.width, height: item.height }),
-                    page
-                });
+                const texture = createTexture(image, { x: left, y: top, width: item.width, height: item.height });
+                atlasKeyOf.set(texture, key);
+                atlasWaiting.set(key, { texture, page });
                 item.resolve(key);
             }
         }

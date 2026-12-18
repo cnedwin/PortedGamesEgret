@@ -43,13 +43,12 @@ function compatible(a, b, previous) {
 }
 const NO_ROWS = new Float32Array(0);
 /**
- * What a kept batch holds of one of its draws. A record whose rows are a whole allocation is held itself: a
- * draw at rest has that same record in the next frame. The rows of any other record are a part of the rows
- * of its frame, which holding it would keep alive, so nothing is held for it; in the first place a record
- * without rows stands for it, because the draws of the next frame are compared with the first.
+ * Only keep records already charged to a draw. A new command can borrow a whole allocation
+ * of immutable rows without its block being kept. For the first draw keep the comparison
+ * record without its rows, so neither transient nor frame-sized allocations stay alive.
  */
-function held(draw, first) {
-    if (draw.data.byteLength === draw.data.buffer.byteLength)
+function held(kept, draw, first) {
+    if (kept.holdsPacked(draw))
         return draw;
     return first
         ? {
@@ -138,9 +137,11 @@ export function prepareSharedBatches2D(input, maxBufferSize, scratch, kept, page
                 if (same && scratch.reserve(plan, total)) {
                     for (let i = 0; i < differ; i++) {
                         const place = changed[2 * i], next = input[start + place];
-                        if (next.data.length > 0)
+                        // Membership and compatibility were checked above. The command may have changed
+                        // while still naming the same immutable rows at the same offset in this batch.
+                        if (next.data.length > 0 && next.data !== members[place]?.data)
                             old.data.set(next.data, changed[2 * i + 1]);
-                        members[place] = held(next, place === 0);
+                        members[place] = held(kept, next, place === 0);
                     }
                     // The joined draw names the record of the first draw; its block and pages are as they were.
                     const joined = old.prepared === first.prepared
@@ -220,7 +221,7 @@ export function prepareSharedBatches2D(input, maxBufferSize, scratch, kept, page
                     const count = end - start, members = new Array(count), lengths = new Uint32Array(count), memberPages = new Int32Array(count);
                     for (let i = 0; i < count; i++) {
                         const draw = input[start + i];
-                        members[i] = held(draw, i === 0);
+                        members[i] = held(kept, draw, i === 0);
                         lengths[i] = draw.data.length;
                         memberPages[i] = draw.prepared.pageIndex ?? -1;
                     }
