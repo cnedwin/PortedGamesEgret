@@ -639,7 +639,7 @@ export async function buildScreen(app, layer, levelId, resume) {
   // A mouse: hovering shows a member's length and price; the wheel zooms where it points; the right button takes down.
   if (game.canvas?.addEventListener && !app.miniGame) {
     try {
-      scope.use(
+      const hover = scope.use(
         createBrowserHoverInput({
           engine: game.engine,
           scope,
@@ -662,6 +662,12 @@ export async function buildScreen(app, layer, levelId, resume) {
           }
         })
       );
+      // A lost WebGL context suspends this adapter, and the restored context does not resume it.
+      const resume = () => {
+        if (hover.state === 'suspended') hover.setInteractive(true);
+      };
+      game.canvas.addEventListener('webglcontextrestored', resume);
+      scope.use({ dispose: () => game.canvas.removeEventListener('webglcontextrestored', resume) });
     } catch (cause) {
       console.warn('hover', cause);
     }
