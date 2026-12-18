@@ -2,9 +2,9 @@
   "schema": 1,
   "engine": "ae9cdef4c91847a6694d1d07277a66910f3e0c0b",
   "esbuild": "0.28.2",
-  "entry": "main-WIJULOXF.mjs",
+  "entry": "main-MAE2OS5L.mjs",
   "preload": [
-    "main-WIJULOXF.mjs",
+    "main-MAE2OS5L.mjs",
     "chunk-2ZX77CJ6.mjs",
     "chunk-4LTSYGX4.mjs",
     "chunk-52LJSSSZ.mjs",
@@ -123,7 +123,7 @@
     "src/view3d/battle-plate-layout.mjs": "6bacfd5d9db4b02a5e2dfdb76ab932df63e7de953168f2f5d09cb08d45d6f43a",
     "src/view3d/battle-staging.mjs": "187363ae51fc098eff6ea82e4022555f294e044da79eecb8afd410c6508fabae",
     "src/view3d/battle-viewport-reframe.mjs": "286b005bfdf91d0984ea3ae2b632192158977f88b38ddf7611c76d659f9838aa",
-    "src/view3d/battle3d.mjs": "e15e5e38bb7009efc236f44a760e40f7e88307cc99f5629052de2cd71ab94a9e",
+    "src/view3d/battle3d.mjs": "3c5b3ad525608d2dd3cd3b817f7f3b37d48cb033f07ed18be6f6390b5188e74d",
     "src/view3d/canvas-policy.mjs": "89c00d2fa106813e83c7c211df568f8f5c009d9e4a3377af7aab8767d3b0c5c0",
     "src/view3d/cities.mjs": "a61707b0ca58d17f8b50c671171368914babb7d9f392bf360bafb1128adc6c15",
     "src/view3d/city-architecture.mjs": "3edae9e572f6e0138abfc1656a3bd71e42eaf17ce982189807651b2e774d8834",
@@ -600,7 +600,7 @@
     "chunk-W6PAFNUP.mjs": "02c24de0d4f2b7f00f951af8feb0f1aab6bbea309444d53765d88edf547413bd",
     "chunk-XPJQT3EM.mjs": "c6ec07dc746f771dd04f84fa60ce4062597c5301aa017e61b1ba317217eb1919",
     "chunk-ZX7CGNU3.mjs": "83189ea180629aa7d7ab414d45ac932089138501ccc3ffcfd14018eda34480d6",
-    "main-WIJULOXF.mjs": "ca63e91d537814148c7d4916b1836aaba97d51a01275842406efb72ae24f086b"
+    "main-MAE2OS5L.mjs": "7388ebb796f53b774bae64536582f22b870e237a56ffe89299067b6fb65786b6"
   },
   "graph": {
     "chunk-2ZX77CJ6.mjs": {
@@ -1087,7 +1087,7 @@
         }
       ]
     },
-    "main-WIJULOXF.mjs": {
+    "main-MAE2OS5L.mjs": {
       "entry": "src/main.mjs",
       "dependencies": [
         {
