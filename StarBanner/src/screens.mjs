@@ -79,7 +79,11 @@ function createLayout(g) {
 export function createScreens(host, app) {
   const {game,semantics}=host, {engine,pointer,keyboard}=game;
   const entries=new Map();
-  const stack=createUiScreenStack({onError:cause=>console.error('screen stack',cause)});
+  // Every open is async and each page's show() lays its own layer on top. Make one
+  // screen at a time, as before Egret 7.3: at once, a later page finishing first
+  // would be covered by the earlier one and Escape would close the wrong layer.
+  // Older engines ignore the option.
+  const stack=createUiScreenStack({calls:'in-turn',onError:cause=>console.error('screen stack',cause)});
   let opening=0,managerSyncQueued=false,closed=false,relayout=false,layoutWork=Promise.resolve();
   const viewport=()=>{const {x,y,width,height}=host.metrics().safe;return {x,y,width,height};};
   const publish=()=>host.requestPublish?.();
