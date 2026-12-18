@@ -9,13 +9,17 @@ export const SAVE_KEY = 'mechanism-city';
 /** What someone who has never played has. */
 export const freshSave = () => ({ levels: {}, open: 1, seenIntro: false, settings: { effects: true, music: true } });
 
-/** Open the save in `storage`: the page's (from `browserSaveStorage()`), or one in memory for tests. */
-export function openSave(storage) {
+/**
+ * Open the save in `storage`: the page's (from `browserSaveStorage()`), or one in memory for tests.
+ * `onProblem` hears of a save that could not be read, or a write the browser refused.
+ */
+export function openSave(storage, onProblem = () => {}) {
   return createSaveStore({
     key: SAVE_KEY,
     version: 1,
     defaults: freshSave,
     storage,
+    onProblem,
     // A save that does not have the shape of this game's is started again; the old text is kept aside.
     validate: (data) => data && typeof data === 'object' && typeof data.levels === 'object' && Number.isInteger(data.open) && typeof data.settings === 'object'
   });

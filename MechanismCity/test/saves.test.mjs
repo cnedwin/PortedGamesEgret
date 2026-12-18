@@ -89,3 +89,11 @@ test('a change that returns a value instead of editing in place is refused and n
   assert.equal(save.data.open, 3);
   assert.equal(openSave(storage).data.open, 3);
 });
+
+test('a write the browser refuses is reported, and update answers false', () => {
+  const kinds = [],
+    storage = { ...memory(), setItem: () => { throw new Error('QuotaExceededError'); } },
+    save = openSave(storage, (problem) => kinds.push(problem.kind));
+  assert.equal(save.update((data) => { data.open = 2; }), false);
+  assert.ok(kinds.includes('write-failed'));
+});
