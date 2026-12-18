@@ -88,3 +88,18 @@ test('a real miss beyond a checkpoint respawns once and permits completion witho
  }
  assert.equal(s.mode,'result');assert.equal(s.falls,1);assert.deepEqual(s.stamps,[0,1,2]);
 });
+test('soaring over the first row of a fork still records the route, so the next checkpoint resumes',()=>{
+ const s=createRun(buildCourse());
+ // Arrive on the second row of the first fork from the air, as a runner who soared over its first row.
+ const t=s.tiles.find(t=>t.row===18&&t.lane===1);
+ Object.assign(s,{x:t.x,z:t.z,y:t.y+.5,vx:0,vz:0,vy:0,grounded:false,standing:-1,coyote:0,started:true});
+ for(let i=0;i<60&&!s.grounded;i++)tick(s,{});
+ assert.equal(s.standing,t.id);assert.deepEqual(s.choices,[1]);
+ let q=null;
+ // Stay on the right of the first fork, then take the left of the second.
+ for(let i=0;i<9000&&!q&&s.mode==='play';i++)
+  if(advance(s,DT,guide(s,s.row<22?1:-1)).includes('checkpoint')&&s.choices.length===2)q=checkpoint(s);
+ assert.ok(q,'reached a checkpoint after the second fork');assert.deepEqual(q.choices,[1,-1]);
+ const v=resume(buildCourse(),JSON.parse(JSON.stringify(q)));
+ assert.ok(v);assert.deepEqual(v.choices,[1,-1]);
+});
