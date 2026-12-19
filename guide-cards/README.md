@@ -45,12 +45,15 @@ then run `node --test tests/guide.test.mjs` and `node tools/egret-guide.mjs "<qu
 | [tile-board-camera](world3d/tile-board-camera.txt) | StarBanner | ENGINE-NOTES 4（软件渲染下镜头插值跟不上）；斜 45 度棋盘的点选、方向键随视角、头顶生命数字；`src/view/stage.mjs` | 已进引擎（[#485](https://github.com/cnedwin/Egret_rebuild/pull/485)，按当前引擎核对）· in the engine (#485, checked against the current engine) |
 | [light-colors-and-aim](world3d/light-colors-and-aim.txt) | SkyforgeBlitz | ENGINE-NOTES 1（`Light3D.color` / `groundColor` 为 `Float32Array`，须用 `setColor3D` 原地改色，平行光用三标量 `lookAt` 定向）；`src/view/world-view.mjs` | 草稿 · draft |
 | [destructible-25d-sdf](world3d/destructible-25d-sdf.txt) | SkyforgeBlitz | ENGINE-NOTES 2（分块 2D SDF 挤出 3D 可破坏浮空岛、GLSL/WGSL 双后端冲击波后处理与 `isSoftwareRendered3D()` 无参检测菜单帧缓存）；`src/view/terrain-mesh3d.mjs` | 草稿 · draft |
+| [sub-block-wall-ricochet](world3d/sub-block-wall-ricochet.txt) | IroncladBlitz | [ENGINE-NOTES 2](../IroncladBlitz/ENGINE-NOTES.md)（2×2×2 实例化微体素墙、接缝法线抑制跳弹、小尺寸水渠 `createWater3D` 参数） | 草稿 · draft |
 
 ## 给已有卡片加证据 · Evidence for existing cards
 
 | 引擎卡片 · Engine card | 来源游戏 · Game | 证据 · Evidence | 状态 · Status |
 |---|---|---|---|
 | gestures | OneScroll | [ENGINE-NOTES 1](../OneScroll/ENGINE-NOTES.md) · [拖动终点](../OneScroll/src/framing.mjs#L45)与[双指取消](../OneScroll/test/accept.mjs#L276)。在 iPhone 自动触摸中识别抬手回跳，在 Chromium 中验证第二指接管会清除预览。 · Detect a release that jumps back to the press on iPhone automation. Verify pinch cancellation in Chromium. | 待补证据 · proposed |
+| model-in-code | IroncladBlitz | [SDF 硬表面倒角装甲](../IroncladBlitz/src/view/tank-models.mjs#L67)：`sharp: true` 与 `edges: { amount: 0.42 }` 一次性构建底盘、炮塔与多部位陆地巡洋舰 Boss 共享网格并由 `prepareGeometries` 预热 · Bevelled hard-surface SDF tank hulls, turrets and Landcruiser boss shared across instances and prewarmed at boot. | 待补证据 · proposed |
+| toon-figure-hooks | IroncladBlitz | [双后端装甲边缘光与迷彩钩子](../IroncladBlitz/src/view/tank-models.mjs#L25)：同一 GLSL + WGSL `customFragment` 同时驱动菲涅尔冷暖边缘光、过载发光脉冲、受击闪白与潜行半透明 · One GLSL + WGSL fragment hook handles Fresnel rim light, overclock glow, hit flash and forest stealth cloak. | 待补证据 · proposed |
 | world3d-draw-cost | OneScroll | [ENGINE-NOTES 2](../OneScroll/ENGINE-NOTES.md) · [渡口倒影](../OneScroll/src/ink-light.mjs#L266)与[预绘次数测试](../OneScroll/test/ink-light.test.mjs#L36)。水面与湿石共用镜面，水纹逐帧更新，转身时及时刷新倒影。 · Water and paving share one mirror. Ripples animate between mirror passes and a turn refreshes the view. | 待补证据 · proposed |
 | choose-entry | TeaHorseRoad | ENGINE-NOTES 7：哪些 world3d 函数只在浏览器入口 · which world3d functions live only in the browser entry | 已提交引擎 PR |
 | world3d-draw-cost | TeaHorseRoad | ENGINE-NOTES 2：草木按地块远近切换，630 万 → 40 万三角形 · plants switched by distance per tile | 已提交引擎 PR |
@@ -116,6 +119,7 @@ then run `node --test tests/guide.test.mjs` and `node tools/egret-guide.mjs "<qu
 | choose-entry | NightWardens | `NightWardens/src/main.mjs:159`：`createBrowserGame` 的后端用 `auto`（有 WebGPU 适配器就用），`?backend=webgl2` 可指定 · `backend: 'auto'` with a `?backend=` override | 草稿，未提交引擎 · draft, not sent |
 | LubanBridge | 3（2 张新卡，1 条证据） | 都是草稿，还没提交引擎 · all drafts, not yet sent to the engine |
 | SkyforgeBlitz | 2（2 张新卡） | `Light3D` 线性颜色缓冲与分块 2.5D SDF 可破坏地形/双后端后处理草稿 · drafts for World3D lighting and 2.5D SDF terrain/post-FX |
+| IroncladBlitz | 3（1 张新卡，2 条证据） | 微体素跳弹与水渠参数新卡，以及 SDF 硬表面倒角与双后端装甲着色器证据 · sub-block ricochet & canal water draft plus SDF hard-surface and dual-backend shader evidence |
 
 注意：本目录的新卡草稿若一次全部加进引擎索引，`guide/index.txt` 会超出它的 token 上限（五张一起时 1565 token），提交引擎时需要合并或精简索引行；分批放进去时每批都通过了 `tests/guide.test.mjs`。
 

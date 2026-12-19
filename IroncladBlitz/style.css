@@ -1,0 +1,52 @@
+/* 全屏重装战区舞台：3D World3D 画布铺满视口，2D 战术叠加界面（createWorld3DOverlay）按安全区自适应覆盖其上。
+   Full-viewport 3D armored arena with Egret 7.3.0 World3DOverlay safe-area HUD mounted directly above. */
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: #09101d;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#frame {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 50% at 50% 60%, rgba(255, 146, 43, 0.14), rgba(9, 16, 29, 0)),
+    linear-gradient(180deg, #070d18 0%, #111c30 55%, #18253a 100%);
+}
+#world {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+}
+#loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 10px 20px;
+  border-radius: 10px;
+  background: rgba(11, 18, 34, 0.86);
+  border: 1px solid rgba(245, 176, 65, 0.45);
+  color: #f6ebd4;
+  font: 600 16px/1.4 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  z-index: 5;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
