@@ -3,18 +3,8 @@ name: Publish GitHub Pages
 on:
   push:
     branches: [main]
+  # A game-only change can exhaust the published site budget.
   pull_request:
-    paths:
-      - '.github/workflows/pages.yml'
-      - 'tools/pages-*.mjs'
-      - 'tools/engine-files*.mjs'
-      - 'tools/check-showcase.mjs'
-      - 'tools/update-showcase-readme.mjs'
-      - 'tools/showcase-admin/**'
-      - 'showcase/games.js'
-      - 'README.md'
-      - 'shared/egret/**'
-      - '*/engine-files.json'
   workflow_dispatch:
     inputs:
       verify_only:
@@ -63,6 +53,7 @@ jobs:
           node "$SITE_DIR/tools/check-showcase.mjs"
           node "$SITE_DIR/tools/check-engine-copies.mjs"
           node tools/pages-engine.mjs "$SITE_DIR"
+          node tools/pages-assets.mjs "$SITE_DIR"
           node tools/pages-release.mjs stamp "$SITE_DIR" "$commit"
           node tools/pages-release.mjs check-size "$SITE_DIR"
           printf 'version=%s\n' "$(cat "$SITE_DIR/pages-version.json")" >> "$GITHUB_OUTPUT"

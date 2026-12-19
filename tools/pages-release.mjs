@@ -18,6 +18,9 @@ export const VERIFIED_FILES = [
 
 const DEPLOY_TIMEOUT = 600_000;
 const PAGES_LIMIT_BYTES = 1_000_000_000;
+const MIB = 2 ** 20;
+const PLANNING_RESERVE = 50 * MIB;
+const EXAMPLE_GAME_SIZE = 50 * MIB;
 export const TEST_CAPTURE_DIRECTORIES = [
   'baseline',
   'engine-refresh-7fb371ac',
@@ -50,13 +53,34 @@ export function siteArchiveArgs(commit) {
   return ['archive', '--format=tar', commit, '--', '.', ':(exclude,glob)shared/egret/**', ...captures];
 }
 
-export async function checkSiteSize(directory, limit = PAGES_LIMIT_BYTES) {
+export async function checkSiteSize(directory, limit = PAGES_LIMIT_BYTES, report) {
   let bytes = 0;
   for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
     if (entry.isFile()) bytes += (await stat(join(entry.parentPath, entry.name))).size;
   }
+  // Report even a rejected build so its summary shows how many bytes to remove.
+  await report?.(bytes);
   if (bytes > limit) throw new Error(`Pages content is ${bytes} bytes, exceeding the limit of ${limit} bytes`);
   return bytes;
+}
+
+export function pagesBudget(bytes, actions = false) {
+  const remaining = PAGES_LIMIT_BYTES - bytes;
+  const format = n => `${n.toLocaleString('en-US')} ${n === 1 ? 'byte' : 'bytes'} (${(n / MIB).toFixed(2)} MiB)`;
+  const available = Math.max(0, remaining - PLANNING_RESERVE);
+  const status = remaining < 0 ? 'Blocked' : bytes >= 900_000_000 ? 'Critical' : bytes >= 850_000_000 ? 'Warning' : 'OK';
+  const space = remaining < 0 ? `${format(-remaining)} over the 1 GB limit.`
+    : `${format(remaining)} remaining before the 1 GB limit.`;
+  const note = `Pages payload: ${format(bytes)}. ${space}`;
+  const plan = remaining < 0 ? 'Reduce the staged files before publishing.'
+    : `With a ${PLANNING_RESERVE / MIB} MiB update reserve, ${format(available)} available for new games` +
+      ` (up to ${Math.floor(available / EXAMPLE_GAME_SIZE)} at ${EXAMPLE_GAME_SIZE / MIB} MiB each including screenshots and dependencies).`;
+  const severity = remaining < 0 ? 'error' : 'warning';
+  const prefix = actions && status !== 'OK' ? `::${severity} title=Pages capacity (${status})::` : '';
+  return {
+    log: `${prefix}[${status}] ${note}\n${plan}`,
+    summary: `### Pages capacity · ${status}\n\n${note}\n\n${plan}\n`,
+  };
 }
 
 export async function createRelease(directory, commit) {
@@ -233,12 +257,11 @@ async function main() {
     return;
   }
   if (command === 'check-size') {
-    const bytes = await checkSiteSize(directory);
-    const note = `Pages payload: ${bytes.toLocaleString('en-US')} bytes (${(bytes / 2 ** 20).toFixed(2)} MiB). ` +
-      `${(PAGES_LIMIT_BYTES - bytes).toLocaleString('en-US')} bytes remaining before the 1 GB limit.\n`;
-    console.log(note.trim());
-    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, note);
-    return;
+    return checkSiteSize(directory, PAGES_LIMIT_BYTES, async bytes => {
+      const { log, summary } = pagesBudget(bytes, process.env.GITHUB_ACTIONS === 'true');
+      console.log(log);
+      if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+    });
   }
   const expected = JSON.parse(process.env.PAGES_EXPECTED);
   checkCommit(expected.commit);

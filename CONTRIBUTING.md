@@ -25,6 +25,18 @@ Pages 打包跳过[发布脚本](tools/pages-release.mjs)列出的测试截图�
 
 Pages omits test images, animations and videos in the capture directories listed by the [release script](tools/pages-release.mjs). Keep playable media, showcase images and documentation assets in their own directories. Before upload, the workflow checks the packaged showcase entries and reports the uncompressed size and remaining space under the 1 GB limit.
 
+每个 PR 都会试打包。发布包达到 850 MB 和 900 MB 时分别预警，超过 1,000,000,000 字节则停止发布。摘要另外列出预留 50 MiB 后可用的容量。请把新增游戏、截图和新增依赖一起计入。删除分支或清理 Actions 缓存不会缩小发布包。
+
+Every PR builds a trial site. The workflow warns at 850 MB and 900 MB and blocks sites above 1,000,000,000 bytes. The summary also shows the budget after a 50 MiB planning reserve. Include screenshots and new dependencies when sizing games. Removing branches or Actions caches does not change the site size.
+
+只在临时发布目录中运行 [资源打包](tools/pages-assets.mjs)，顺序为引擎合并之后、写入版本记录之前。已核对的游戏将 GLB、BIN 逐文件 gzip 压缩，解压比对原始字节后仅发布 `.pack`。源码和本机开发仍用原件。游戏入口在首段脚本之前接入[同源文件表](tools/pages-transport.mjs)，按需解压，旧浏览器按需读入已有的 fflate。JY 在服务工作线程中处理虚拟路径，《山海·夺天》保留角色预取进度，《风雪山神庙》沿用完整文件响应。更新前一直打开的旧页面若遇到旧资源路径失效，请刷新页面。
+
+Run the [asset packer](tools/pages-assets.mjs) only in a temporary export after engine sharing and before stamping. For reviewed games it gzips each GLB and BIN, verifies the original bytes after inflation and publishes only the `.pack` file. Source and local development keep the originals. Entry pages install a [same-origin file table](tools/pages-transport.mjs) before game scripts, decoding on demand with a lazy fflate fallback. JY resolves virtual paths in its service worker, Shanhai keeps XHR progress and SnowTemple accepts full responses. If a tab left open across deployment requests an obsolete path, refresh the page.
+
+新增游戏默认保留原文件。把目录加入 `reviewed` 前，先检查入口、预取、子线程、分段请求和缓存。用 `node --test tools/pages-*.test.mjs` 复测，再按 [Pages 工作流](.github/workflows/pages.yml) 生成独立目录，从 HTTP 打开各入口验证首个模型和延迟加载。
+
+New games keep their original files by default. Check entry pages, preloads, workers, ranges and caching before adding a folder to `reviewed`. Run `node --test tools/pages-*.test.mjs`, build a separate export following the [Pages workflow](.github/workflows/pages.yml) and serve it over HTTP to check first and deferred loads.
+
 ### 测试媒体保留期 · Test media retention
 
 每款游戏单独计数。截图或录屏最后一次合入后，该游戏又有至少 **3 个**更新内容的 PR 合入 `origin/main`，即可清理这批旧媒体。沿主分支第一父线识别 GitHub 合并及压缩合并，同一 PR 改多处只算一次。计算范围包括游戏的 `src/`、`assets/`、`web/`、`media/`、`data/`、`index.html` 和 `style.css`。其他游戏、文档、测试、引擎副本整理和开发分支上的提交不计入。
