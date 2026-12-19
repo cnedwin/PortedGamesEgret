@@ -3,6 +3,7 @@
 
 import { createSaveStore, shapeOf } from '@egret/engine/kit';
 import { HERO_ORDER } from './sim/catalog.mjs';
+import { countMedals } from './sim/campaign.mjs';
 
 export const SAVE_KEY = 'ironclad-blitz';
 
@@ -13,6 +14,7 @@ export const freshSave = (language = 'zh') => ({
   unlockedStage: 1,
   bossClears: 0,
   trialsCleared: 0,
+  sectors: Array.from({ length: 12 }, () => ({ medals: 0, best: 0 })),
   plays: 0,
   selectedChassis: 'bulldog',
   settings: {
@@ -31,6 +33,9 @@ export const saveShape = shapeOf(freshSave, {
   unlockedStage: { int: true, min: 1, max: 12 },
   bossClears: { int: true, min: 0 },
   trialsCleared: { int: true, min: 0, max: 3 },
+  sectors: rows => Array.isArray(rows) && rows.length === 12,
+  'sectors.*.medals': [0, 1, 3, 5, 7],
+  'sectors.*.best': { min: 0 },
   plays: { int: true, min: 0 },
   selectedChassis: [...HERO_ORDER],
   'settings.language': ['zh', 'en'],
@@ -57,7 +62,7 @@ export function recordRound(data, seconds) {
 }
 
 /** Record battle result into save data; returns true when a new personal record is set. */
-export function recordBattleResult(data, { victory = false, mode = 'campaign', stage = 1, score = 0, wave = 1, seconds = 0, isBoss = false } = {}) {
+export function recordBattleResult(data, { victory = false, mode = 'campaign', stage = 1, score = 0, wave = 1, seconds = 0, isBoss = false, medals = 1 } = {}) {
   data.plays++;
   let isRecord = false;
   if (score > data.bestScore) {
@@ -74,8 +79,14 @@ export function recordBattleResult(data, { victory = false, mode = 'campaign', s
       data.best = roundedTime;
       isRecord = true;
     }
-    if ((mode === 'campaign' || mode === 'coop') && stage >= data.unlockedStage) {
-      data.unlockedStage = Math.min(12, stage + 1);
+    if ((mode === 'campaign' || mode === 'coop') && data.sectors[stage - 1]) {
+      const row = data.sectors[stage - 1];
+      row.medals |= 1 | (medals & 7);
+      if (!row.best || roundedTime < row.best) {
+        row.best = roundedTime;
+        isRecord = true;
+      }
+      if (stage >= data.unlockedStage) data.unlockedStage = Math.min(12, stage + 1);
     }
     if (isBoss || mode === 'boss' || stage === 12) {
       data.bossClears++;
@@ -85,4 +96,8 @@ export function recordBattleResult(data, { victory = false, mode = 'campaign', s
     }
   }
   return isRecord;
+}
+
+export function medalTotal(data) {
+  return data.sectors.reduce((sum, row) => sum + countMedals(row.medals), 0);
 }

@@ -1,293 +1,238 @@
-// 欧美重装工业电子 + 铜管战歌与物理炮击音效合成器（32 kHz 立体声 WAV 实时编码，零外部音频文件依赖）。
-// Procedural stereo audio synthesizer: Western industrial-brass battle & boss scores + punchy cannon, railgun, metallic ricochet ping, and masonry shatter foley.
-
-import { encodeWav } from '@egret/engine/kit';
+// The first gesture and every weapon are ready before the first screen.
+// The remaining effects and the requested score render off the frame loop.
+import { createAudioCues, encodeWav } from '@egret/engine/kit';
 import { createBrowserAudio } from '@egret/engine/web/audio';
+import { RATE } from './instruments.mjs';
+import { SOUNDS } from './effects.mjs';
 
-export const RATE = 32000;
+export { RATE, SOUNDS };
 
-function makeStereo(seconds) {
-  const len = Math.max(1, Math.round(seconds * RATE));
-  return [new Float32Array(len), new Float32Array(len)];
-}
+const core = ['tap', 'cannon', 'heavyCannon', 'railgun', 'flame'];
+const reports = new Set(['cannon', 'heavyCannon', 'railgun', 'flame', 'explode']);
+const loud = new Set(['ult', 'bossPartBreak', 'bossSpawn', 'hqHit', 'bossVentOpen']);
+const musicLevel = 0.449;
 
-function softClip(x) {
-  return Math.tanh(x);
-}
-
-/** Synthesize one-shot stereo combat foley. */
-export const SOUNDS = {
-  tap: () => {
-    const [L, R] = makeStereo(0.09);
-    for (let i = 0; i < L.length; i++) {
-      const t = i / RATE;
-      const env = Math.exp(-t * 48);
-      const s = (Math.sin(2 * Math.PI * 880 * t) + 0.35 * Math.sin(2 * Math.PI * 1760 * t)) * env * 0.28;
-      L[i] = s;
-      R[i] = s * 0.92;
-    }
-    return [L, R];
-  },
-  cannon: () => {
-    const [L, R] = makeStereo(0.38);
-    let nSeed = 1337;
-    for (let i = 0; i < L.length; i++) {
-      const t = i / RATE;
-      nSeed = (Math.imul(nSeed, 1664525) + 1013904223) >>> 0;
-      const noise = (nSeed / 2147483648 - 1);
-      const freq = 52 + 180 * Math.exp(-t * 28);
-      const sub = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 11);
-      const punch = noise * Math.exp(-t * 26) * 0.55;
-      const clack = Math.sin(2 * Math.PI * 620 * t) * Math.exp(-Math.abs(t - 0.04) * 95) * 0.22;
-      const s = softClip((sub * 0.85 + punch + clack) * 0.72);
-      L[i] = s;
-      R[i] = softClip(s * 0.96 + noise * Math.exp(-t * 32) * 0.08);
-    }
-    return [L, R];
-  },
-  heavyCannon: () => {
-    const [L, R] = makeStereo(0.56);
-    let nSeed = 9001;
-    for (let i = 0; i < L.length; i++) {
-      const t = i / RATE;
-      nSeed = (Math.imul(nSeed, 1664525) + 1013904223) >>> 0;
-      const noise = (nSeed / 2147483648 - 1);
-      const freq = 38 + 135 * Math.exp(-t * 18);
-      const boom = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 7.2);
-      const roar = noise * Math.exp(-t * 14) * 0.65;
-      const s = softClip((boom + roar) * 0.82);
-      L[i] = s;
-      R[i] = softClip(s * 0.94 - roar * 0.12);
-    }
-    return [L, R];
-  },
-  railgun: () => {
-    const [L, R] = makeStereo(0.34);
-    for (let i = 0; i < L.length; i++) {
-      const t = i / RATE;
-      const sweep = 2100 * Math.exp(-t * 9) + 240;
-      const zap = Math.sin(2 * Math.PI * sweep * t + Math.sin(2 * Math.PI * 140 * t) * 2.5);
-      const sub = Math.sin(2 * Math.PI * 95 * t) * Math.exp(-t * 14);
-      const env = Math.min(1, t * 500) * Math.exp(-t * 12);
-      L[i] = softClip((zap * 0.55 + sub * 0.5) * env * 0.65);
-      R[i] = softClip((zap * 0.5 + sub * 0.55) * env * 0.65);
-    }
-    return [L, R];
-  },
-  // Iconic Wii Tanks / arcade metallic ricochet ping!
-  ricochet: () => {
-    const [L, R] = makeStereo(0.28);
-    for (let i = 0; i < L.length; i++) {
-      const t = i / RATE;
-      const bend = 1 + 0.28 * Math.exp(-t * 24);
-      const p1 = Math.sin(2 * Math.PI * 1680 * bend * t);
-      const p2 = Math.sin(2 * Math.PI * 2640 * bend * t) * 0.55;
-      const p3 = Math.sin(2 * Math.PI * 3920 * t) * 0.25 * Math.exp(-t * 35);
-      const env = Math.min(1, t * 800) * Math.exp(-t * 15);
-      L[i] = (p1 + p2 + p3) * env * 0.34;
-      R[i] = (p1 * 0.9 + p2 * 1.1 + p3) * env * 0.34;
-    }
-    return [L, R];
-  },
-  brickBreak: () => {
-    const [L, R] = makeStereo(0.26);
-    let nSeed = 4242;
-    for (let i = 0; i < L.length; i++) {
-      const t = i / RATE;
-      nSeed = (Math.imul(nSeed, 1664525) + 1013904223) >>> 0;
-      const noise = (nSeed / 2147483648 - 1);
-      const grain = Math.sin(2 * Math.PI * (240 - t * 380) * t) * 0.45;
-      const pebbles = Math.sin(t * 290) > 0.2 ? 1 : 0.45;
-      const env = Math.exp(-t * 16) * pebbles;
-      L[i] = softClip((noise * 0.65 + grain) * env * 0.48);
-      R[i] = softClip((noise * 0.6 - grain * 0.8) * env * 0.48);
-    }
-    return [L, R];
-  },
-  explode: () => {
-    const [L, R] = makeStereo(0.75);
-    let nSeed = 7777;
-    let lpL = 0;
-    let lpR = 0;
-    for (let i = 0; i < L.length; i++) {
-      const t = i / RATE;
-      nSeed = (Math.imul(nSeed, 1664525) + 1013904223) >>> 0;
-      const n1 = nSeed / 2147483648 - 1;
-      nSeed = (Math.imul(nSeed, 1664525) + 1013904223) >>> 0;
-      const n2 = nSeed / 2147483648 - 1;
-      lpL += (n1 - lpL) * 0.14;
-      lpR += (n2 - lpR) * 0.14;
-      const sub = Math.sin(2 * Math.PI * (42 + 65 * Math.exp(-t * 9)) * t) * Math.exp(-t * 5.2);
-      const env = Math.min(1, t * 250) * Math.exp(-t * 4.8);
-      L[i] = softClip((lpL * 1.4 + sub * 0.9) * env * 0.82);
-      R[i] = softClip((lpR * 1.4 + sub * 0.9) * env * 0.82);
-    }
-    return [L, R];
-  },
-  powerup: () => {
-    const [L, R] = makeStereo(0.48);
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, idx) => {
-      const start = Math.round(idx * 0.08 * RATE);
-      for (let k = 0; k < Math.round(0.22 * RATE) && start + k < L.length; k++) {
-        const t = k / RATE;
-        const env = Math.min(1, t * 300) * Math.exp(-t * 14);
-        const v = (Math.sin(2 * Math.PI * freq * t) + 0.35 * Math.sin(2 * Math.PI * freq * 2 * t)) * env * 0.26;
-        L[start + k] += v * (idx % 2 === 0 ? 1.05 : 0.85);
-        R[start + k] += v * (idx % 2 === 1 ? 1.05 : 0.85);
-      }
-    });
-    return [L, R];
-  },
-  ult: () => {
-    const [L, R] = makeStereo(0.65);
-    for (let i = 0; i < L.length; i++) {
-      const t = i / RATE;
-      const f = 140 + 780 * (t / 0.65) ** 1.4;
-      const env = Math.min(1, t * 40) * Math.exp(-Math.max(0, t - 0.35) * 8);
-      const s = (Math.sin(2 * Math.PI * f * t) + 0.4 * Math.sin(2 * Math.PI * f * 1.5 * t)) * env * 0.35;
-      L[i] = softClip(s);
-      R[i] = softClip(s * 0.95);
-    }
-    return [L, R];
-  },
-  victory: () => {
-    const [L, R] = makeStereo(1.35);
-    const fanfare = [
-      [0.0, 392.0, 0.2],
-      [0.16, 523.25, 0.2],
-      [0.32, 659.25, 0.22],
-      [0.5, 783.99, 0.75]
-    ];
-    for (const [atSec, freq, dur] of fanfare) {
-      const start = Math.round(atSec * RATE);
-      const count = Math.round(dur * RATE);
-      for (let k = 0; k < count && start + k < L.length; k++) {
-        const t = k / RATE;
-        const env = Math.min(1, t * 180) * Math.exp(-t * 3.2);
-        const brass = (Math.sin(2 * Math.PI * freq * t) + 0.5 * Math.sin(2 * Math.PI * freq * 2 * t) + 0.25 * Math.sin(2 * Math.PI * freq * 3 * t)) * env * 0.26;
-        L[start + k] += brass;
-        R[start + k] += brass * 0.96;
-      }
-    }
-    return [L, R];
-  }
+// A salvo can contain several impacts in a single frame. Keep a few
+// distinct tails without allowing every fragment to start its own voice.
+const limits = {
+  cannon: [0.052, 3, 0.053], heavyCannon: [0.068, 3, 0.047],
+  railgun: [0.063, 3, 0.043], flame: [0.07, 3, 0.043],
+  explode: [0.084, 3, 0.072], brickBreak: [0.087, 2, 0.091],
+  tankHit: [0.103, 2, 0.083], ricochet: [0.071, 2, 0.044],
+  steelBreak: [0.14, 2, 0.057], armorPop: [0.118, 2, 0.041],
+  shieldBlock: [0.12, 2, 0.018], targetLock: [0.36, 1, 0],
+  hqHit: [0.68, 1, 0], bossSpawn: [1.2, 1, 0], medal: [0.43, 1, 0]
 };
 
-/** Synthesize a punchy 6.4-second seamless stereo industrial-brass battle loop (150 BPM, 16 beats). */
-function synthesizeMusicLoop(isBoss = false) {
-  const bpm = isBoss ? 156 : 144;
-  const stepSec = 60 / bpm / 2; // eighth-note grid
-  const totalSteps = 32;
-  const duration = totalSteps * stepSec;
-  const [L, R] = makeStereo(duration);
+// Some embedded browsers disallow module workers. In that case, yield
+// between cues and bars so a full arrangement never blocks a single frame.
+const yieldTask = () => new Promise(resolve => setTimeout(resolve, 0));
 
-  const bassPattern = isBoss
-    ? [73.42, 73.42, 87.31, 73.42, 110.0, 103.83, 87.31, 65.41]
-    : [82.41, 82.41, 98.0, 110.0, 123.47, 110.0, 98.0, 73.42];
-  const leadPattern = isBoss
-    ? [293.66, 0, 349.23, 329.63, 440.0, 0, 415.3, 349.23]
-    : [329.63, 0, 392.0, 440.0, 493.88, 440.0, 392.0, 329.63];
-
-  let nSeed = isBoss ? 5150 : 2049;
-  for (let step = 0; step < totalSteps; step++) {
-    const start = Math.round(step * stepSec * RATE);
-    const len = Math.min(L.length - start, Math.round(stepSec * RATE));
-    const bassFreq = bassPattern[step % bassPattern.length];
-    const leadFreq = step >= 16 ? leadPattern[step % leadPattern.length] : 0;
-    const isKick = step % 2 === 0;
-    const isSnare = step % 4 === 2;
-
-    for (let k = 0; k < len; k++) {
-      const t = k / RATE;
-      nSeed = (Math.imul(nSeed, 1664525) + 1013904223) >>> 0;
-      const noise = nSeed / 2147483648 - 1;
-
-      // Industrial saw-ish FM bass
-      const bassEnv = Math.min(1, t * 240) * Math.exp(-t * 9.5);
-      const bass = Math.sin(2 * Math.PI * bassFreq * t + 0.9 * Math.sin(2 * Math.PI * bassFreq * 2 * t)) * bassEnv * 0.22;
-
-      // Kick & Snare percussion
-      const kick = isKick ? Math.sin(2 * Math.PI * (52 + 120 * Math.exp(-t * 34)) * t) * Math.exp(-t * 16) * 0.26 : 0;
-      const snare = isSnare ? noise * Math.exp(-t * 24) * 0.14 : 0;
-      const hat = noise * Math.exp(-t * 68) * 0.04;
-
-      // Tactical brass lead on B-section
-      let leadL = 0;
-      let leadR = 0;
-      if (leadFreq > 0) {
-        const lEnv = Math.min(1, t * 140) * Math.exp(-t * 6.5);
-        const brass = (Math.sin(2 * Math.PI * leadFreq * t) + 0.45 * Math.sin(2 * Math.PI * leadFreq * 2 * t)) * lEnv * 0.11;
-        leadL = brass * 1.08;
-        leadR = brass * 0.88;
-      }
-
-      L[start + k] += softClip(bass + kick + snare + hat + leadL);
-      R[start + k] += softClip(bass * 0.98 + kick + snare * 0.92 + hat * 1.1 + leadR);
-    }
+// Egret 7.3 encodes 16-bit PCM with a 44-byte RIFF header. Keep its
+// quantisation and interleaving exact, but yield between two-second
+// sections. Only the two payload sizes differ from the opening header.
+export async function encodeScore(channels, closed = () => false) {
+  const frames = channels[0].length;
+  const part = RATE * 2;
+  const header = 44, stride = channels.length * 2;
+  const wav = new Uint8Array(header + frames * stride);
+  for (let start = 0; start < frames; start += part) {
+    if (start) await yieldTask();
+    if (closed()) throw new Error('Audio host closed');
+    const block = channels.map(channel => channel.subarray(start, start + part));
+    const bytes = encodeWav(block, RATE);
+    if (bytes.length !== header + block[0].length * stride) return encodeWav(channels, RATE);
+    if (start === 0) wav.set(bytes);
+    else wav.set(bytes.subarray(header), header + start * stride);
   }
-  return [L, R];
+  const view = new DataView(wav.buffer);
+  view.setUint32(4, wav.length - 8, true);
+  view.setUint32(40, wav.length - header, true);
+  return wav;
 }
 
-export async function createSound(scope, { on = true, musicOn = true } = {}) {
-  const audio = scope.use(
-      createBrowserAudio({
-        buses: [
-          { name: 'effects', volume: 0.82 },
-          { name: 'music', volume: 0.42 }
-        ],
-        limiter: true
-      })
-    ),
-    mixer = audio.mixer,
-    sounds = {};
+async function render(job, workers, closed, receive) {
+  if (typeof Worker === 'function') {
+    const completed = await new Promise(resolve => {
+      let worker;
+      try {
+        const url = new URL('./render-worker.mjs', import.meta.url);
+        url.search = new URL(import.meta.url).search;
+        worker = new Worker(url, { type: 'module' });
+      } catch {
+        return resolve(false);
+      }
+      const finish = ok => {
+        workers.delete(cancel);
+        worker.terminate();
+        resolve(ok);
+      };
+      const cancel = () => finish(false);
+      workers.add(cancel);
+      worker.onerror = event => {
+        event.preventDefault();
+        cancel();
+      };
+      worker.onmessageerror = cancel;
+      worker.onmessage = ({ data }) => {
+        if (data.done) finish(true);
+        else if (!closed()) receive(data.pcm, data.name);
+      };
+      worker.postMessage(job);
+    });
+    if (completed || closed()) return;
+  }
+  if (job.kind === 'effects') {
+    for (const name of job.names) {
+      await yieldTask();
+      if (closed()) return;
+      receive(SOUNDS[name](), name);
+    }
+  } else {
+    const { score } = await import('./score.mjs');
+    const bars = score(job.boss);
+    while (!closed()) {
+      await yieldTask();
+      if (closed()) return;
+      const step = bars.next();
+      if (step.done) {
+        receive(step.value);
+        break;
+      }
+    }
+  }
+}
 
-  await Promise.all(
-    Object.entries(SOUNDS).map(async ([name, make]) => {
-      sounds[name] = scope.use(await mixer.decode(encodeWav(make(), RATE)));
-    })
-  );
-  const battleTrack = scope.use(await mixer.decode(encodeWav(synthesizeMusicLoop(false), RATE)));
-  const bossTrack = scope.use(await mixer.decode(encodeWav(synthesizeMusicLoop(true), RATE)));
+export async function createSound(scope, { on = true, musicOn = true, context } = {}) {
+  const audio = scope.use(createBrowserAudio({
+    context,
+    buses: [
+      { name: 'effects', volume: 0.74, muted: !on },
+      { name: 'music', volume: musicLevel, muted: !musicOn }
+    ],
+    maxVoices: 12,
+    limiter: true
+  }));
+  const { mixer } = audio;
+  const effects = mixer.bus('effects'), music = mixer.bus('music');
+  const workers = new Set(), pending = new Set(), cues = new Map(), tracks = new Map();
+  const recent = new Map();
+  let requested = '', duckTimer, paused = false;
+  const closed = () => mixer.state === 'closed';
+  const report = error => {
+    if (!closed()) console.warn('Audio cue unavailable', error.code ?? error.name);
+  };
+  scope.use({
+    dispose() {
+      clearTimeout(duckTimer);
+      for (const cancel of workers) cancel();
+      recent.clear();
+    }
+  });
 
-  mixer.bus('effects').setMuted(!on);
-  mixer.bus('music').setMuted(!on || !musicOn);
+  async function prepare(name, pcm) {
+    if (pending.has(name) || cues.has(name) || closed()) return;
+    pending.add(name);
+    try {
+      const sound = scope.use(await mixer.decode(encodeWav(pcm, RATE)));
+      const [cooldown, maxVoices, spread] = limits[name] ?? [0.075, 2, 0];
+      cues.set(name, createAudioCues(mixer, {
+        [name]: { sounds: [sound], cooldown, maxVoices, rate: [1 - spread, 1 + spread] }
+      }, { now: () => audio.context.currentTime }));
+      // A non-weapon event may arrive while the secondary bank is warming.
+      // Only the most recent, still-relevant event may play after its decode.
+      const event = recent.get(name);
+      recent.delete(name);
+      if (event && performance.now() - event.at < 140) play(name, event.options);
+    } finally {
+      pending.delete(name);
+    }
+  }
+  await Promise.all(core.map(name => prepare(name, SOUNDS[name]())));
+  const extras = Object.keys(SOUNDS).filter(name => !core.includes(name));
+  void render({ kind: 'effects', names: extras }, workers, closed,
+    (pcm, name) => void prepare(name, pcm).catch(report)).catch(report);
 
-  let sfxEnabled = Boolean(on);
-  let bgmEnabled = Boolean(musicOn);
-  let currentTrack = '';
-  let activeMusicHandle = null;
+  function restoreBed() {
+    clearTimeout(duckTimer);
+    if (!closed()) music.setVolume(paused ? musicLevel * 0.31 : musicLevel, { fade: 0.26 });
+  }
 
-  function syncMutes() {
-    mixer.bus('effects').setMuted(!sfxEnabled);
-    mixer.bus('music').setMuted(!sfxEnabled || !bgmEnabled);
+  function play(name, { volume = 1, rate = 1, pan = 0 } = {}) {
+    if (!Object.hasOwn(SOUNDS, name) || closed()) return;
+    if (name === 'victory' || name === 'defeat' || name === 'draw') stopMusic();
+    if (effects.muted || mixer.state !== 'running') return;
+    const cue = cues.get(name);
+    if (!cue) {
+      recent.set(name, { at: performance.now(), options: { volume, rate, pan } });
+      return;
+    }
+    const voices = effects.voices;
+    // Share headroom across unrelated cues, in addition to the per-cue
+    // limit. Give the player's report precedence over incidental debris.
+    const priority = reports.has(name) && volume > 0.56;
+    const trim = 1 / Math.sqrt(1 + voices * (priority ? 0.32 : 0.61));
+    const voice = cue.play(name, { volume: volume * trim, rate, pan });
+    if (voice && loud.has(name) && !paused) {
+      clearTimeout(duckTimer);
+      music.setVolume(musicLevel * 0.63, { fade: 0.045 });
+      duckTimer = setTimeout(restoreBed, 339);
+    }
+  }
+
+  // Egret owns the music voice, including gesture unlock, looping and
+  // crossfading. A late decode must never restart an old scene's score.
+  function select(name) {
+    requested = name;
+    if (closed() || music.muted || pending.has(name)) return;
+    const sound = tracks.get(name);
+    if (sound) {
+      if (mixer.music?.sound !== sound) mixer.playMusic(sound, { fade: 0.38 });
+      return;
+    }
+    pending.add(name);
+    void render({ kind: 'music', boss: name === 'boss' }, workers, closed, pcm => {
+      void encodeScore(pcm, closed).then(bytes => mixer.decode(bytes)).then(clip => {
+        tracks.set(name, scope.use(clip));
+        pending.delete(name);
+        if (requested === name && !closed()) select(name);
+      }).catch(error => {
+        pending.delete(name);
+        report(error);
+      });
+    }).catch(error => {
+      pending.delete(name);
+      report(error);
+    });
+  }
+
+  function stopMusic() {
+    requested = '';
+    paused = false;
+    recent.clear();
+    restoreBed();
+    if (!closed()) mixer.stopMusic({ fade: 0.29 });
   }
 
   return {
-    play(name, { volume = 1, rate = 1 } = {}) {
-      if (sounds[name]) {
-        mixer.play(sounds[name], { bus: 'effects', volume, rate, maxInstances: 6 });
-      }
+    play,
+    startMusic(name = 'battle') {
+      select(name === 'boss' ? 'boss' : 'battle');
     },
-    startMusic(kind = 'battle') {
-      if (currentTrack === kind && activeMusicHandle) return;
-      activeMusicHandle?.stop?.();
-      currentTrack = kind;
-      const clip = kind === 'boss' ? bossTrack : battleTrack;
-      activeMusicHandle = mixer.play(clip, { bus: 'music', loop: true, volume: 0.85, maxInstances: 1 });
-    },
-    stopMusic() {
-      activeMusicHandle?.stop?.();
-      activeMusicHandle = null;
-      currentTrack = '';
+    stopMusic,
+    setPaused(value) {
+      paused = Boolean(value);
+      recent.clear();
+      restoreBed();
     },
     setOn(value) {
-      sfxEnabled = Boolean(value);
-      syncMutes();
+      recent.clear();
+      effects.setMuted(!value);
+      if (!value && !closed()) mixer.stopAll({ bus: 'effects' });
     },
     setMusicOn(value) {
-      bgmEnabled = Boolean(value);
-      syncMutes();
+      music.setMuted(!value);
+      if (value && requested) select(requested);
     }
   };
 }

@@ -117,6 +117,7 @@ async function show(name, next, resume) {
 }
 
 function frame(rawSeconds) {
+  if (document.hidden) return;
   const seconds = Math.min(rawSeconds, 1 / 20);
   browserActions?.poll();
   if (actions.justPressed('back')) {
@@ -128,7 +129,7 @@ function frame(rawSeconds) {
     semanticsDirty = true;
   }
   screen?.update?.(seconds);
-  app.scene3d?.renderFrame(seconds, app.world, { freezeTurntable });
+  app.scene3d?.renderFrame(seconds, app.world, { freezeTurntable, paused: !!screen?.paused });
 
   const focus = app.game?.keyboard?.getSnapshot();
   const key = `${focus?.focusedId}|${focus?.focusVisible}`;
@@ -152,13 +153,16 @@ function frame(rawSeconds) {
   actions.endFrame();
 }
 
+const progress = document.querySelector('#loading progress');
 async function boot() {
+  if (progress) progress.value = 2;
   app.scene3d = await createBattleScene3D(worldCanvas, {
     backendName: params.get('backend') ?? 'webgl2',
     quality: params.get('quality') ?? settings.quality ?? 'auto',
     reducedMotion: app.reducedMotion
   });
 
+  if (progress) progress.value = 3;
   app.overlay = await createWorld3DOverlay(worldCanvas, {
     width: 960,
     height: 540,
@@ -233,6 +237,8 @@ async function boot() {
   app.overlayCanvas.addEventListener('pointerdown', () => app.overlayCanvas.focus({ preventScroll: true }));
   app.overlayCanvas.focus({ preventScroll: true });
   document.addEventListener('visibilitychange', () => {
+    app.sound.setOn(!document.hidden && save.data.settings.sound);
+    app.sound.setMusicOn(!document.hidden && (save.data.settings.music ?? true));
     if (document.hidden && app.screenName === 'play') {
       screen?.pause?.();
     }
@@ -240,13 +246,15 @@ async function boot() {
 }
 
 await boot();
-document.querySelector('#loading')?.remove();
+if (progress) progress.value = 4;
 await app.go(params.get('screen') ?? 'title', {
   mode: params.get('mode') ?? 'campaign',
   stage: Number(params.get('stage') ?? save.data.unlockedStage ?? 1),
   trial: Number(params.get('trial') ?? 1)
 });
 
+if (!screen) throw new Error('Could not create the initial screen');
+document.querySelector('#loading')?.remove();
 window.egretGame = {
   app,
   get screen() {

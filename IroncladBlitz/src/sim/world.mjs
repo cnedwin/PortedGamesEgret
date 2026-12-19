@@ -3,6 +3,7 @@
 // 2x2x2 sub-block masonry destruction, chain-exploding fuel barrels, 6 classic power-ups, and multi-part Landcruiser Anvil Boss.
 
 import { computeAlliedBotCommand, computeEnemyAiCommand, predictAimPath } from './ai.mjs';
+import { beginMission, trackMission } from './campaign.mjs';
 import { ENEMY_ARCHETYPES, HERO_TANKS, POWERUP_KINDS, POWERUPS, effectiveWeaponStats } from './catalog.mjs';
 import {
   HALF_H,
@@ -61,6 +62,7 @@ export function createWorld(options = {}) {
     biome: biome.id,
     biomeTheme: biome,
     stageNumber: stageDef.id,
+    mission: mode === 'campaign' || mode === 'coop' ? beginMission(stageDef.id) : null,
     stageNameKey: stageDef.nameKey,
     isBossStage: Boolean(stageDef.isBossStage || mode === 'boss'),
     grid,
@@ -247,7 +249,9 @@ export function stepWorld(world, seconds = FIXED_DT, commandInput = {}) {
   const steps = Math.max(1, Math.min(6, Math.round(seconds / FIXED_DT)));
   const dt = seconds / steps;
   for (let s = 0; s < steps; s++) {
+    const from = world.events.length;
     stepFixedTick(world, dt, commandInput);
+    if (world.mission) trackMission(world, from);
     if (world.outcome !== 'playing') break;
   }
   return world.events;
@@ -324,7 +328,7 @@ function stepFixedTick(world, dt, commandInput) {
   for (let i = 0; i < world.tanks.length; i++) {
     const a = world.tanks[i];
     if (!a.alive) continue;
-    for (let j = i + 1; j < world.tanks.length; j++) {
+    for (let j = i + 1; a.alive && j < world.tanks.length; j++) {
       const b = world.tanks[j];
       if (!b.alive) continue;
       const dx = b.x - a.x;
@@ -348,9 +352,13 @@ function stepFixedTick(world, dt, commandInput) {
           applyDamageToTank(world, a, 46, b, { x: a.x, z: a.z, dirX: -nx, dirZ: -nz, isRam: true });
           b.ramTimer = 0;
         }
-        // Volatile Demo Carrier self-destructs on ramming an allied hero!
-        if (a.archetype === 'demo' && b.team === 'ally') triggerExplosion(world, a.x, a.z, 2.2, 42, 2, a);
-        if (b.archetype === 'demo' && a.team === 'ally') triggerExplosion(world, b.x, b.z, 2.2, 42, 2, b);
+        // A ram can have already killed the carrier. Only a live carrier
+        // detonates on contact, through the same one-shot destruction path.
+        const carrier = a.team === 'ally' ? b : b.team === 'ally' ? a : null;
+        if (carrier?.alive && carrier.archetype === 'demo') {
+          carrier.hp = 0;
+          handleTankDestroyed(world, carrier, carrier);
+        }
       }
     }
   }
@@ -534,6 +542,10 @@ function spawnShell(world, tank, angle, lateralOffset, stats, overrides = {}) {
     ownerId: tank.id,
     team: tank.team,
     chassis: tank.chassis ?? tank.archetype,
+    originX: tank.x,
+    originZ: tank.z,
+    moving: tank.speed > 1,
+    ice: tank.onIce,
     x: sx,
     z: sz,
     vx: dx * stats.shellSpeed,
@@ -764,6 +776,10 @@ function updateShells(world, dt) {
         z: hz,
         dirX: dx,
         dirZ: dz,
+        shot: world.mission && s.team === 'ally' ? {
+          team: s.team, moving: s.moving, ice: s.ice,
+          range: Math.hypot(tankHit.x - s.originX, tankHit.z - s.originZ)
+        } : null,
         bankShot: s.bouncedCount > 0
       });
       if (s.splash >= 0.9) {
@@ -893,7 +909,7 @@ function findOwner(world, id) {
 function detonateBarrel(world, barrel, attacker) {
   if (!barrel.alive) return;
   barrel.alive = false;
-  world.events.push({ kind: 'barrelExplode', x: barrel.x, z: barrel.z });
+  world.events.push({ kind: 'barrelExplode', x: barrel.x, z: barrel.z, team: attacker?.team });
   triggerExplosion(world, barrel.x, barrel.z, 2.65, 85, 2, attacker);
 }
 
@@ -1024,6 +1040,7 @@ function applyDamageToTank(world, victim, rawDamage, attacker, info = {}) {
     z: info.z ?? victim.z,
     damage: dmg,
     crit,
+    shot: info.shot,
     bankShot: Boolean(info.bankShot),
     tankId: victim.id
   });
@@ -1041,6 +1058,8 @@ function handleTankDestroyed(world, victim, attacker) {
     z: victim.z,
     color: victim.color,
     isBoss: victim.isBoss,
+    team: victim.team,
+    byAlly: attacker?.team === 'ally',
     tankId: victim.id
   });
   world.events.push({
@@ -1052,7 +1071,7 @@ function handleTankDestroyed(world, victim, attacker) {
   });
 
   if (victim.archetype === 'demo') {
-    triggerExplosion(world, victim.x, victim.z, 2.2, 40, 2, attacker, victim.id);
+    triggerExplosion(world, victim.x, victim.z, 2.2, attacker === victim ? 42 : 40, 2, attacker, victim.id);
   }
 
   if (victim.team === 'enemy' && !victim.isHumanVersus) {

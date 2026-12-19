@@ -37,6 +37,13 @@ export function pavement() {
       if(Math.abs(road-0.583)<0.164) value-=10;
       if(edge<0.49) value-=35*(1-edge/0.49);
       if((road<0.048&&(dx+dz)%1.36<0.69)&&wear+grit>-5) value+=44;
+      // Stencilled intersections, patch repairs and worn service-bay markings.
+      const across = Math.abs(z-2.79);
+      const along = Math.abs(dx-7.2);
+      if (along<1.31 && across>1.7 && across<2.07 && (dx%0.48)<0.29 && wear>-4) value+=40;
+      if (along<1.26 && Math.abs(dz-7.42+along*0.45)<0.093 && wear+grit>1) value+=47;
+      if (edge<1.25 && edge>0.7 && (dx+dz*0.75)%0.65<0.29) value-=24;
+      if (xJoint<0.19 && zJoint<0.19) value-=31;
       const stripe=(roadEdge<0.035||Math.abs(edge-0.392)<0.061)&&wear+grit>-8;
       const drain=edge<0.213 && (dx+dz)%0.24<0.11;
       const k=(i*width+j)*4;
@@ -64,7 +71,7 @@ export function barricade(metal) {
     // Hand-clipped capstones over a darker mortar bed.
     p(0x95867c,0,0,0,0.943,0.701,0.948);
     for(const s of SIDES) {
-      p(s>0?0xe9dacf:0xfffcfa,0,s*0.176,0,0.984,0.335,0.986,0,0,0,0.03);
+      p(s>0?0xe9dacf:0xfffcfa,0,s*0.176,0,0.978,0.333,0.981,0,0,0,0.036);
     }
   }
   return b.finish();
@@ -72,7 +79,47 @@ export function barricade(metal) {
 
 export function outpost() {
   const b=metalwork(), p=b.plate;
-  p(0x18222b,0,-1.7,0,176,0.5,186);
+  p(0x233140,0,-1.7,0,176,0.5,186);
+  // Recessed pump decks, inspection lights and service catwalks. Keep them
+  // below the sightline of the near wall and in the same static draw.
+  for (const s of SIDES) {
+    const light = s > 0 ? 0x62e4f5 : 0xff9e44;
+    for (const offset of [19.07,22.65,23.09]) {
+      b.drum(offset===22.65?0x89543d:gun,0,-0.39,s*offset,0.24,49,'x',8);
+    }
+    for (let i=-2; i<=2; i++) {
+      const x=i*8, z=s*20.835;
+      p(gun,x,-0.8,z,7.94,0.95,6.31,0.41);
+      for (const sign of SIDES) {
+        p(dark,x+sign*2.91,0.17,z,1.44,1.05,3.61,0.14);
+        p(steel,x+sign*2.91,0.71,z,1.19,0.055,3.18);
+        for(let j=-2;j<=2;j++) p(gun,x+sign*2.91,0.77,z+j*0.57,1.06,0.11,0.336);
+        p(light,x+sign*2.91,0.82,z-s*1.51,0.84,0.115,0.122);
+      }
+      b.arc(steel,x,1.881,z,1.25,0.103,0,TAU,24);
+      for(let j=0;j<8;j++) {
+        const a=TAU*j/8;
+        p(gun,x+Math.cos(a)*0.815,1.895,z+Math.sin(a)*0.815,0.91,0.045,0.31,0,0,0.38-a);
+      }
+      b.drum(paint,x,2.052,z,0.218,0.047,'y',8);
+      for(let j=-3;j<=3;j++) {
+        p(j===0?paint:gun,x+j*0.94,-0.13,s*25.4,0.87,1.88,2.71);
+        p(j===0?light:dark,x+j*0.94,0.823,s*25.4,0.74,0.036,0.24);
+      }
+      // Rail lamps pick out the boundaries of the playable field.
+      p(light,x,1.371,s*(HALF_H+0.618),1.073,0.043,0.154);
+    }
+    for (let i=-2;i<=2;i++) {
+      const x=s*21.46,z=i*5.28;
+      p(gun,x,0,z,2.78,2.49,4.85,0.25);
+      p(dark,x,1.26,z,2.47,0.117,4.23,0.16);
+      for(const t of SIDES) {
+        p(t===1?steel:paint,x,1.34,z+t*1.67,2.13,0.077,0.235);
+        p(steel,x+t*0.844,1.347,z,0.1,0.068,3.21);
+      }
+      for(let j=0;j<4;j++) p(gun,x,1.37,z-0.95+j*0.637,1.32,0.12,0.375);
+    }
+  }
   for(const s of SIDES) {
     for(let i=0;i<19;i++) {
       const x=(i-9)*2;
@@ -81,7 +128,7 @@ export function outpost() {
       for(const t of SIDES) p(i%3===0?paint:steel,x+t*0.727,1.34,s*(HALF_H+0.628),0.214,0.087,0.866);
       p(i%4===0?paint:gun,x,1.33,s*(HALF_H+0.608),1.076,0.047,0.222);
       if(i%2===0) p(dark,x,0.173,s*16.81,3.787,1.592,3.595,0.181,0,0,0.11);
-      if(i%4===0) {
+      if(i%4===1) {
         b.drum(gun,x,0.168,s*20.835,1.583,3.142,'y',16);
         b.drum(dark,x,1.789,s*20.835,1.432,0.165,'y',16);
         b.drum(gun,x,1.928,s*20.835,0.347,0.234,'y',8);

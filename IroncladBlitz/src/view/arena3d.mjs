@@ -259,8 +259,8 @@ export function createArena3D(scene) {
     const theme = world.biomeTheme;
     if (world.biome !== builtBiome) {
       builtBiome = world.biome;
-      setColor3D(floorMat.color, world.biome==='refinery'?0xb7a59a:world.biome==='foundry'?0x859ab3:0xb0c0d2);
-      setColor3D(brickMat.color, world.biome==='refinery'?0x9e5340:theme.brickColor);
+      setColor3D(floorMat.color, world.biome==='refinery'?0xaba69f:world.biome==='foundry'?0x859ab3:0xb0c0d2);
+      setColor3D(brickMat.color, world.biome==='refinery'?0xa9644d:theme.brickColor);
       setColor3D(steelMat.color, theme.steelColor);
     }
 
@@ -316,8 +316,10 @@ export function createArena3D(scene) {
             mat4Compose(TMP_MAT, TMP_POS, UNIT_QUAT, TMP_SCALE);
             const slot=t===TILE.STEEL?sCount++:bCount++;
             target.setMatrixAt(slot,TMP_MAT);
-            const shade=(layer===0 ? 0.65 : 0.86)+((idx*37+q*17)%11)*0.022;
-            target.setColorAt(slot,shade,shade,shade);
+            const grade = ((idx*37+q*17+c*r)%13)/12;
+            const shade = (layer===0 ? 0.58 : 0.78)+grade*0.28;
+            const fired = t === TILE.BRICK ? (grade-0.45)*0.34 : 0;
+            target.setColorAt(slot,shade,shade+fired,shade+fired*0.76);
           }
         }
       }
