@@ -1,106 +1,66 @@
-// 多层 3D 视差天穹背景、SDF 雕刻自然浮空山岩、精致蒸汽齿轮飞艇、反射风暴海（createWater3D）以及 HDR 沸腾熔岩海着色器：
-// 同时提供 GLSL 与 WGSL 着色代码，无缝运行在 WebGL2 与 WebGPU 双渲染后端。
-
+// The sky and cloud palette are expressed in linear colour. Perspective depth
+// separates painted cirrus, the island chain, the airship and the combat plane.
 import {
-  Mesh3D,
-  Object3D,
-  createBoxGeometry3D,
-  createConeGeometry3D,
-  createCustomShader3D,
-  createCylinderGeometry3D,
-  createPlaneGeometry3D,
-  createSdfGeometry3D,
-  createSphereGeometry3D,
-  createStandardMaterial3D,
-  createSurfaceMaterial3D,
-  createUnlitMaterial3D,
-  createWater3D,
-  linearColor3D,
-  sdfCone,
-  sdfDisplace,
-  sdfEllipsoid,
-  sdfUnion
+  Mesh3D, Object3D, createCustomShader3D, createPlaneGeometry3D,
+  createUnlitMaterial3D, createWater3D, disposeSubtree3D
 } from '@egret/engine/world3d';
+import { Cast, TAU, painted, enamel, joint, gold, gild, iron, copper } from './atelier3d.mjs';
 
 const SKY_GLSL = `
-float skyHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float skyNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), f.x),
-    mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
 vec4 customFragment(vec4 base, vec3 p, vec3 n, vec2 uv) {
-  float t = clamp(uv.y, 0.0, 1.0);
-  vec3 bottom = uCustom[0].xyz;
-  vec3 top = uCustom[1].xyz;
-  float time = uCustom[2].x;
-  float volcano = uCustom[2].y;
-
-  // 蔚蓝高天穹 → 金橙地平线电影级渐变
-  vec3 mid = volcano > 0.5 ? vec3(0.28, 0.08, 0.05) : vec3(0.24, 0.52, 0.88);
-  vec3 sky = t < 0.45
-    ? mix(bottom, mid, t / 0.45)
-    : mix(mid, top, (t - 0.45) / 0.55);
-
-  // 太阳暖金神圣光晕
-  vec2 sunUv = volcano > 0.5 ? vec2(0.55, 0.16) : vec2(0.82, 0.72);
-  float d = length((uv - sunUv) * vec2(1.6, 1.0));
-  vec3 sunTint = volcano > 0.5 ? vec3(1.9, 0.5, 0.1) : vec3(1.65, 1.25, 0.65);
-  sky += sunTint * exp(-d * 3.8) * 0.72;
-
-  // 立体层积云霞（复刻场景效果图暖白橙边云层！）
-  vec2 cq = uv * vec2(5.2, 3.2) + vec2(time * 0.02, 0.0);
-  float cn = skyNoise(cq) * 0.6 + skyNoise(cq * 2.3) * 0.4;
-  float cloud = smoothstep(0.5, 0.76, cn) * smoothstep(0.15, 0.42, t) * (1.0 - smoothstep(0.7, 0.96, t));
-  vec3 cloudCol = volcano > 0.5 ? vec3(0.42, 0.12, 0.06) : vec3(1.18, 1.04, 0.88);
-  sky = mix(sky, cloudCol, cloud * 0.48);
-  return vec4(sky, 1.0);
-}
-`;
+  vec4 data = uCustom[0];
+  vec2 q = (p.xy + vec2(0.0,data.w)) / data.z;
+  float y = q.y + 0.058 * sin(q.x * 4.0);
+  vec3 zenith = vec3(0.04,0.243,0.39);
+  vec3 mist = vec3(1.32,0.53,0.218);
+  vec3 low = vec3(0.49,0.167,0.146);
+  if(data.y>0.5) {
+    zenith = vec3(0.046,0.012,0.045);
+    mist = vec3(0.925,0.155,0.034);
+    low = vec3(0.105,0.014,0.034);
+  }
+  if(data.y>1.5) {
+    zenith = vec3(0.032,0.028,0.19);
+    mist = vec3(0.345,0.632,1.0);
+    low = vec3(0.108,0.19,0.39);
+  }
+  vec3 c = mix(mist,zenith,smoothstep(0.016,0.479,y));
+  c = mix(c,low,1.0-smoothstep(-0.52,-0.005,y));
+  vec2 v = q - vec2(0.56,0.261);
+  float d = length(v);
+  float disc = 1.0-smoothstep(0.082,0.084,d);
+  float shafts = 0.039 * pow(abs(cos(17.0 * v.x / max(0.001,d))), 2.0);
+  c += vec3(1.0,0.58,0.179) * (3.0*disc + 0.91*exp(-d*6.5) + shafts*exp(-d*2.4));
+  return vec4(c,1.0);
+}`;
 
 const SKY_WGSL = `
-fn skyHash(p: vec2f) -> f32 {
-  return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
-}
-fn skyNoise(p: vec2f) -> f32 {
-  let i = floor(p);
-  var f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(skyHash(i), skyHash(i + vec2f(1.0, 0.0)), f.x),
-    mix(skyHash(i + vec2f(0.0, 1.0)), skyHash(i + vec2f(1.0, 1.0)), f.x),
-    f.y
-  );
-}
 fn customFragment(base: vec4f, p: vec3f, n: vec3f, uv: vec2f) -> vec4f {
-  let t = clamp(uv.y, 0.0, 1.0);
-  let bottom = material.custom[0].xyz;
-  let top = material.custom[1].xyz;
-  let time = material.custom[2].x;
-  let volcano = material.custom[2].y;
-
-  let mid = select(vec3f(0.24, 0.52, 0.88), vec3f(0.28, 0.08, 0.05), volcano > 0.5);
-  var sky = select(mix(mid, top, (t - 0.45) / 0.55), mix(bottom, mid, t / 0.45), t < 0.45);
-
-  let sunUv = select(vec2f(0.82, 0.72), vec2f(0.55, 0.16), volcano > 0.5);
-  let d = length((uv - sunUv) * vec2f(1.6, 1.0));
-  let sunTint = select(vec3f(1.65, 1.25, 0.65), vec3f(1.9, 0.5, 0.1), volcano > 0.5);
-  sky += sunTint * exp(-d * 3.8) * 0.72;
-
-  let cq = uv * vec2f(5.2, 3.2) + vec2f(time * 0.02, 0.0);
-  let cn = skyNoise(cq) * 0.6 + skyNoise(cq * 2.3) * 0.4;
-  let cloud = smoothstep(0.5, 0.76, cn) * smoothstep(0.15, 0.42, t) * (1.0 - smoothstep(0.7, 0.96, t));
-  let cloudCol = select(vec3f(1.18, 1.04, 0.88), vec3f(0.42, 0.12, 0.06), volcano > 0.5);
-  sky = mix(sky, cloudCol, cloud * 0.48);
-  return vec4f(sky, 1.0);
-}
-`;
+  let data = material.custom[0];
+  let q = (p.xy + vec2f(0.0,data.w)) / data.z;
+  let y = q.y + 0.058 * sin(q.x * 4.0);
+  var zenith = vec3f(0.04,0.243,0.39);
+  var mist = vec3f(1.32,0.53,0.218);
+  var low = vec3f(0.49,0.167,0.146);
+  if(data.y>0.5) {
+    zenith = vec3f(0.046,0.012,0.045);
+    mist = vec3f(0.925,0.155,0.034);
+    low = vec3f(0.105,0.014,0.034);
+  }
+  if(data.y>1.5) {
+    zenith = vec3f(0.032,0.028,0.19);
+    mist = vec3f(0.345,0.632,1.0);
+    low = vec3f(0.108,0.19,0.39);
+  }
+  var c = mix(mist,zenith,smoothstep(0.016,0.479,y));
+  c = mix(c,low,1.0-smoothstep(-0.52,-0.005,y));
+  let v = q - vec2f(0.56,0.261);
+  let d = length(v);
+  let disc = 1.0-smoothstep(0.082,0.084,d);
+  let shafts = 0.039 * pow(abs(cos(17.0 * v.x / max(0.001,d))), 2.0);
+  c += vec3f(1.0,0.58,0.179) * (3.0*disc + 0.91*exp(-d*6.5) + shafts*exp(-d*2.4));
+  return vec4f(c,1.0);
+}`;
 
 const LAVA_GLSL = `
 float lavaHash(vec2 p) {
@@ -122,7 +82,7 @@ vec4 customFragment(vec4 base, vec3 p, vec3 n, vec2 uv) {
   float n2 = lavaNoise(q * 5.6 + vec2(n1 * 1.4, t * 0.22));
   float flow = n1 * 0.58 + n2 * 0.42;
   float crust = smoothstep(0.46, 0.72, flow);
-  vec3 magma = mix(vec3(3.3, 1.4, 0.2), vec3(1.9, 0.28, 0.03), smoothstep(0.15, 0.55, flow));
+  vec3 magma = mix(vec3(2.58, 0.878, 0.108), vec3(1.29, 0.143, 0.021), smoothstep(0.15, 0.55, flow));
   vec3 rock = vec3(0.1, 0.06, 0.07);
   vec3 col = mix(magma, rock, crust * 0.85);
   return vec4(col, 1.0);
@@ -150,131 +110,142 @@ fn customFragment(base: vec4f, p: vec3f, n: vec3f, uv: vec2f) -> vec4f {
   let n2 = lavaNoise(q * 5.6 + vec2f(n1 * 1.4, t * 0.22));
   let flow = n1 * 0.58 + n2 * 0.42;
   let crust = smoothstep(0.46, 0.72, flow);
-  let magma = mix(vec3f(3.3, 1.4, 0.2), vec3f(1.9, 0.28, 0.03), smoothstep(0.15, 0.55, flow));
+  let magma = mix(vec3f(2.58, 0.878, 0.108), vec3f(1.29, 0.143, 0.021), smoothstep(0.15, 0.55, flow));
   let rock = vec3f(0.1, 0.06, 0.07);
   let col = mix(magma, rock, crust * 0.85);
   return vec4f(col, 1.0);
 }
 `;
 
-export function createArenaScenery3D(scene, theme) {
+function dirigible(parent) {
+  const hull = joint(parent), spin = joint(hull,-3.72,0,0), b = new Cast(0.8);
+  const shaft = (c,x,y,z,length,r,end=r) => b.rod(c,[x,y,z],[x+length,y,z],r,end,24);
+  b.orb(0xffc983,0,0,0,3.48,1.308,1.312,0,32);
+  // Crown-to-keel fabric panels and tension straps.
+  for (let i=-4; i<=4; i++) {
+    const x = i*0.722;
+    const r = t => 1.334*Math.sqrt(1-t*t/12.2);
+    shaft(i%2 ? 0xb6271c : iron,x-0.121,0,0,0.242,r(x-0.121),r(x+0.121));
+    for(const s of [-1,1]) {
+      const u = x+s*0.113;
+      shaft(gold,u-0.032,0,0,0.064,r(u-0.032)+0.012,r(u+0.032)+0.012);
+    }
+  }
+  shaft(iron,3.159,0,0,0.354,0.663,0.368);
+  shaft(gold,3.45,0,0,0.414,0.395,0.063);
+  shaft(copper,-3.761,0,0,0.66,0.193,0.54);
+  for (const s of [-1,1]) {
+    b.plate(0xc32616,[[-2.04,0.72*s],[-3.095,1.717*s],[-3.73,1.69*s],[-3.209,0.352*s]],0,0.175);
+    b.rod(gild,[-2.04,0.72*s,0],[-3.095,1.717*s,0],0.075);
+    b.rod(iron,[s*1.233,-1.984,0.312],[s*2.315,-0.203,1.015],0.047);
+    b.rod(iron,[s*0.494,-1.773,0.412],[s*0.747,-0.774,1.029],0.042);
+    b.box(0xa82619,-2.937,0,s*1.131,0.735,0.132,1.793);
+  }
+  b.plate(0x58272a,[[-1.95,-1.579],[1.943,-1.579],[1.219,-2.28],[-1.22,-2.28]],0,0.95);
+  b.box(gold,0,-1.588,0,3.991,0.142,1.077);
+  b.box(iron,0,-2.241,0,2.637,0.136,0.846);
+  b.box(copper,0,-1.353,0,1.92,0.491,0.799);
+  for(let i=-3;i<=3;i++) b.orb(0xffca68,i*0.374,-1.912,0.477,0.117,0.132,0.025,0,9);
+  b.box(iron,0,-2.099,0,0.918,0.156,3.743);
+  shaft(iron,-0.573,-2.073,1.845,1.112,0.223,0.291);
+  shaft(gold,0.537,-2.073,1.845,0.36,0.291,0.023);
+  const m = enamel();
+  b.mesh(hull,m);
+  const blades = new Cast();
+  for(let i=0;i<3;i++) {
+    const t = i*TAU/3, y=Math.sin(t), z=Math.cos(t);
+    blades.rod(iron,[0,0,0],[0,y*1.21,z*1.21],0.069,0.172,7);
+    blades.rod(gild,[0,y*1.21,z*1.21],[0,y*1.424,z*1.424],0.173,0.139,7);
+  }
+  blades.orb(gold,0,0,0,0.299);
+  blades.mesh(spin,m);
+  return {hull,spin};
+}
+
+function archipelago(parent,showcase,lava,storm) {
+  const land = new Cast(0.48), fog = new Cast(0.46);
+  let seed=37;
+  const random = () => (seed = seed * 16807 % 2147483647)/2147483647;
+  // The battlements deliberately use less contrast with each plane of depth.
+  function isle(x,y,z,r,far) {
+    const stone = lava ? [0x893336,0x77343b,0x9c3934] : storm ?
+      [0x4f487b,0x676496,0x596a98] : far ?
+      [0xc57c6b,0xb07972,0xd18a6b] : [0x8a626a,0x936969,0xa9746a];
+    const roof = lava ? 0x73313d : far?0x9c736e:0x5e7272;
+    const cap = lava ? 0xbd5138 : storm?0x7ce8ff:far?0xf5a05a:0xc69154;
+    for(let i=-4; i<=4; i++) {
+      const u=i/4, d=(1.147-u*u*0.631)*r;
+      const X=x+u*r, Y=y+random()*r*0.119, Z=z+random()*r*0.41;
+      land.rod(stone[Math.floor(random()*3)],[X-u*r*0.362,Y-d*(1.216+random()),Z],[X,Y,Z],0.024*r,0.365*r,9);
+      land.orb(cap,X,Y,Z,r*0.324,r*0.119,r*0.239);
+      if (i%2===0) {
+        land.orb(lava?roof:far?0xaa735c:0x516c4b,X,Y+r*0.09,Z,r*0.179,r*0.24,r*0.19);
+        land.rod(stone[0],[X,Y-d*1.62,Z],[X,Y-d*1.91,Z],0.081*r,0.004*r,6);
+      }
+    }
+    for(let j=-1; j<=1; j++) {
+      const X=x+j*r*0.506, h=r*(j===0?1.016:0.347+random()*0.37);
+      const from = y+h, radius = (j===0?0.304:0.189)*r;
+      land.rod(lava?stone[1]:0xe5ac79,[X,y,z],[X,from,z],radius,radius*0.87,10);
+      land.rod(roof,[X,from,z],[X,from+radius*1.49,z],radius*1.231,lava?radius:0.008,10);
+      land.rod(stone[1],[X,from-0.111*r,z],[X,from,z],radius,radius,10);
+      for(const s of [-1,1]) land.box(lava?0xff6e1b:roof,X+s*radius*0.37,from-radius*0.786,z+radius*0.914,r*0.065,r*0.153,0.028);
+      if(!j) {
+        land.rod(roof,[X,from,z],[X,from+r*0.998,z],r*0.028);
+        land.plate(0xe04124,[[X,from+r*0.983],[X-r*0.531,from+r*0.898],[X,from+r*0.773]],z,0.034);
+      }
+    }
+  }
+  const specs = showcase ?
+    [[-3,-6,-18,2.07],[8.92,-5.248,-15,1.553],[11.1,-3.791,-19,0.698],[-0.61,-4.596,-28,0.821]] :
+    [[-31,5.453,-26,4.553],[-9,1.506,-32,2.746],[19,1.18,-29,1.702],[34,8.665,-23,3.678],[9,1.106,-19,1.165]];
+  for(const [x,y,z,r] of specs) isle(x,y,z,r,false);
+  for(let i=-5;i<=5;i++) {
+    const x=i*7.289;
+    isle(x,(showcase ? -11.511 : -7.688)+Math.cos(i*2)*2.858,-40,1.2+random()*2.936,true);
+  }
+  land.mesh(parent,painted());
+
+  // Layered, sunlit cumulus banks. A shared gradient keeps each bank cohesive.
+  const light = lava?[0.971,0.174,0.029]:storm?[0.249,0.382,0.712]:[1.95,0.949,0.361];
+  const dark = lava?[0.096,0.019,0.038]:storm?[0.091,0.123,0.256]:[0.404,0.165,0.215];
+  function cloud(x,y,z,r,layer) {
+    const k=fog.rgb.length;
+    fog.orb(0xffffff,x,y,z,r,r*(0.301+0.341*random()),r*0.585,0,18);
+    for(let i=k; i<fog.rgb.length; i+=3) {
+      const t=Math.min(1,Math.max(0,0.582+fog.n[i+1]*0.467+fog.n[i]*0.184-layer*0.09));
+      for(let j=0;j<3;j++) fog.rgb[i+j]=dark[j]+(light[j]-dark[j])*t*t;
+    }
+  }
+  for(let layer=0;layer<3;layer++) for(let i=-10;i<=10;i++) {
+    const z=[-45,-34,-14][layer], scale=showcase?0.546:1;
+    const x = i*4.04*scale;
+    const y = (showcase?z*0.111:0)+scale*(-3.686-layer*6.621+Math.sin(i*0.62)*3.353);
+    cloud(x,y,z,(3.496+random()*4.12)*scale,layer);
+    cloud(x+2*scale,y+1.597*scale,z+1.934,scale*(1.233+random()*3.387),layer);
+  }
+  for(let i=0;i<18;i++) {
+    const x = random()*96-48, y = random()*11+(showcase?0:7.392);
+    fog.orb(lava?0x9a4434:storm?0x7874af:0xffc483,x,y,-42,random()*4.763+0.842,0.03+random()*0.124,0.174,0.016);
+  }
+  return fog.mesh(parent,painted());
+}
+export function createArenaScenery3D(scene,theme,showcase=false) {
   const root = new Object3D();
   root.name = 'SkyforgeBackdrop3D';
   scene.addChild(root);
-
-  const isVolcano = theme.biome === 'volcano' || theme.biome === 'boss_volcano';
-  const bottomLin = linearColor3D(theme.skyBottom);
-  const topLin = linearColor3D(theme.skyTop);
-
-  // 1) 巨幅电影级天穹幕布
-  const skyMat = createUnlitMaterial3D({ color: 0xffffff, fog: false, depthWrite: false });
-  const skyShader = createCustomShader3D({
-    key: 'skyforge-sky-dome-v2',
-    glsl: SKY_GLSL,
-    wgsl: SKY_WGSL,
-    uniforms: [
-      bottomLin[0], bottomLin[1], bottomLin[2], 1,
-      topLin[0], topLin[1], topLin[2], 1,
-      0, isVolcano ? 1 : 0, 0, 0
-    ]
+  const lava = theme.liquidKind==='lava', storm = theme.liquidKind==='storm_sea';
+  const mat = createUnlitMaterial3D({ color:0xffffff, fog:false, depthWrite:false });
+  mat.shader = createCustomShader3D({
+    key:'skyforge-sunset-v3', glsl:SKY_GLSL, wgsl:SKY_WGSL,
+    uniforms:[0,lava?1:storm?2:0,showcase?33.3:57.5,showcase?5.4:0]
   });
-  skyMat.shader = skyShader;
-  const skyBackdrop = new Mesh3D(createPlaneGeometry3D({ width: 185, height: 105 }), skyMat);
-  skyBackdrop.setPosition(0, 7, -48);
-  root.addChild(skyBackdrop);
+  const sky = new Mesh3D(createPlaneGeometry3D({width:360,height:172}),mat);
+  sky.setPosition(0,0,-48);
+  root.addChild(sky);
+  const clouds = archipelago(root,showcase,lava,storm);
+  const ship = lava ? null : dirigible(root);
 
-  // 2) 使用白鹭 7.3.0 原生 SDF + sdfDisplace 雕刻自然有机奇幻浮空石峰（彻底替代生硬几何圆锥！）
-  const bgIslandShape = sdfUnion([
-    sdfDisplace(
-      sdfUnion([
-        sdfEllipsoid([2.8, 1.4, 2.4], { at: [0, 1.2, 0], color: isVolcano ? 0x3b2220 : 0x67758a }),
-        sdfCone(2.6, 0.25, 6.2, { at: [0, -2.1, 0], rotation: [Math.PI, 0, 0], color: isVolcano ? 0x2a1818 : 0x56647a })
-      ], { smooth: 0.45 }),
-      { amount: 0.42, frequency: 1.4, seed: 7 }
-    ),
-    sdfDisplace(
-      sdfEllipsoid([2.85, 0.65, 2.45], { at: [0, 2.15, 0], color: isVolcano ? 0x682a18 : 0x54b848 }),
-      { amount: 0.16, frequency: 2.2, seed: 11 }
-    )
-  ], { smooth: 0.18 });
-
-  const bgIslandGeom = createSdfGeometry3D(bgIslandShape, {
-    resolution: 34,
-    triangles: 1400,
-    occlusion: 0.55,
-    sharp: 42
-  });
-  const bgIslandMat = createStandardMaterial3D({
-    vertexColors: true,
-    roughness: 0.88
-  });
-
-  const bgSpireSpecs = [
-    { x: -24, y: 7.2, z: -27, s: 1.35, ry: 0.3 },
-    { x: -7.5, y: 5.4, z: -34, s: 0.92, ry: 1.4 },
-    { x: 13.5, y: 8.2, z: -30, s: 1.45, ry: 2.2 },
-    { x: 27.0, y: 5.8, z: -25, s: 1.15, ry: 3.8 }
-  ];
-  const floatingIsles = [];
-  for (const sp of bgSpireSpecs) {
-    const isle = new Mesh3D(bgIslandGeom, bgIslandMat);
-    isle.setPosition(sp.x, sp.y, sp.z);
-    isle.setScale(sp.s, sp.s, sp.s);
-    isle.setRotation(0, sp.ry, 0);
-    root.addChild(isle);
-    floatingIsles.push({ isle, baseY: sp.y, phase: sp.x * 0.3 });
-  }
-
-  // 3) 精致蒸汽朋克齿轮测风飞艇（带船帆背鳍、吊舱龙骨、船首撞角与双螺旋桨，高度避开中央岛水晶！）
-  let airship = null;
-  let propeller = null;
-  if (!isVolcano) {
-    airship = new Object3D();
-    airship.setPosition(5.4, 10.6, -15.0);
-    const woodMat = createSurfaceMaterial3D({ surface: 'wood', color: 0xb87638, roughness: 0.62, vertexColors: false });
-    const brassMat = createSurfaceMaterial3D({ surface: 'metal', color: 0xe6ac3c, metallic: 0.78, roughness: 0.28, vertexColors: false });
-    const sailMat = createStandardMaterial3D({ color: 0xf4dfb8, roughness: 0.75 });
-
-    // 主气囊与黄铜箍带
-    const balloon = new Mesh3D(createSphereGeometry3D({ radius: 1.7, widthSegments: 16, heightSegments: 12 }), woodMat);
-    balloon.setScale(1.85, 0.86, 0.86);
-    airship.addChild(balloon);
-
-    for (const rx of [-1.1, 0, 1.1]) {
-      const rib = new Mesh3D(createCylinderGeometry3D({ radiusTop: 1.44, radiusBottom: 1.44, height: 0.14, radialSegments: 16 }), brassMat);
-      rib.setRotation(0, 0, Math.PI / 2);
-      rib.setPosition(rx, 0, 0);
-      airship.addChild(rib);
-    }
-
-    // 下挂木质蒸汽船舱 + 黄铜船首撞角 + 背部风帆尾翼
-    const gondola = new Mesh3D(createBoxGeometry3D({ width: 2.3, height: 0.82, depth: 0.92 }), woodMat);
-    gondola.setPosition(0, -1.55, 0);
-    const cabinRoof = new Mesh3D(createBoxGeometry3D({ width: 1.1, height: 0.55, depth: 0.8 }), brassMat);
-    cabinRoof.setPosition(0.2, -0.95, 0);
-    const bowsprit = new Mesh3D(createConeGeometry3D({ radius: 0.22, height: 1.25, radialSegments: 8 }), brassMat);
-    bowsprit.setRotation(0, 0, -Math.PI / 2);
-    bowsprit.setPosition(3.35, 0, 0);
-    const dorsalSail = new Mesh3D(createConeGeometry3D({ radius: 0.9, height: 1.65, radialSegments: 4 }), sailMat);
-    dorsalSail.setPosition(-1.2, 1.75, 0);
-    dorsalSail.setScale(1.3, 1, 0.18);
-
-    propeller = new Object3D();
-    propeller.setPosition(-3.2, -0.2, 0);
-    const bladeA = new Mesh3D(createBoxGeometry3D({ width: 0.12, height: 1.85, depth: 0.24 }), brassMat);
-    const bladeB = new Mesh3D(createBoxGeometry3D({ width: 0.12, height: 0.24, depth: 1.85 }), brassMat);
-    propeller.addChild(bladeA);
-    propeller.addChild(bladeB);
-
-    airship.addChild(gondola);
-    airship.addChild(cabinRoof);
-    airship.addChild(bowsprit);
-    airship.addChild(dorsalSail);
-    airship.addChild(propeller);
-    root.addChild(airship);
-  }
-
-  // 4) 底部深渊平面：熔岩海 / 雷暴反射海（createWater3D）/ 暖金色体积云海
   let water = null;
   let lavaShader = null;
 
@@ -302,48 +273,27 @@ export function createArenaScenery3D(scene, theme) {
     });
     water.setPosition(0, -8.9, -8);
     root.addChild(water);
-  } else {
-    const cloudMat = createStandardMaterial3D({ color: 0xfbe6c8, roughness: 0.9, emissive: [0.16, 0.11, 0.06] });
-    for (let i = -5; i <= 5; i++) {
-      const puff = new Mesh3D(createSphereGeometry3D({ radius: 5.0 + (Math.abs(i) % 3) * 1.4, widthSegments: 14, heightSegments: 10 }), cloudMat);
-      puff.setScale(1.85, 0.55, 1.15);
-      puff.setPosition(i * 8.2, -9.5 - (Math.abs(i) % 2) * 0.6, -9 - (Math.abs(i) % 3) * 3.5);
-      root.addChild(puff);
-    }
   }
-
-  let shipX = 5.4;
 
   return {
     root,
-    update(dt, timeSeconds, wind = 0) {
-      skyShader.uniforms[8] = timeSeconds;
-      if (lavaShader) lavaShader.uniforms[0] = timeSeconds;
+    update(dt,t,wind=0,aspect=1.78) {
+      if (lavaShader) lavaShader.uniforms[0] = t;
       water?.update?.(dt);
-
-      for (const item of floatingIsles) {
-        item.isle.setPosition(
-          item.isle.position[0],
-          item.baseY + Math.sin(timeSeconds * 0.65 + item.phase) * 0.28,
-          item.isle.position[2]
-        );
-      }
-
-      if (airship) {
-        shipX += wind * 0.42 * dt;
-        if (shipX > 26) shipX = -26;
-        if (shipX < -26) shipX = 26;
-        const bobY = 10.6 + Math.sin(timeSeconds * 1.2) * 0.32;
-        airship.setPosition(shipX, bobY, -15.0);
-        airship.setScale(wind >= 0 ? 1 : -1, 1, 1);
-        propeller?.setRotation((1.8 + Math.abs(wind) * 2.8) * timeSeconds, 0, 0);
+      clouds.setPosition(Math.sin(t*0.073)*1.683,0,0);
+      if (ship) {
+        const portrait = showcase && aspect<1;
+        const size = portrait ? 0.229 : showcase ? 0.428 : 1.265;
+        const x = portrait ? 1.461 : showcase ? 0.067 : 7.871;
+        const y = portrait ? 3.645 : showcase ? 2.513 : 11.228;
+        ship.hull.setPosition(x+Math.sin(t*0.157)*size*0.511,y+Math.sin(t*0.89)*0.17*size,showcase?-9.753:-13);
+        ship.hull.setScale(size,size,size);
+        ship.hull.setRotation(0.114,-0.32,0.104+Math.sin(t*0.79)*0.036);
+        ship.spin.setRotation((4+Math.abs(wind)*2.8)*t,0,0);
       }
     },
     dispose() {
-      skyMat.dispose();
-      bgIslandGeom.dispose();
-      bgIslandMat.dispose();
-      water?.dispose?.();
+      disposeSubtree3D(root);
     }
   };
 }

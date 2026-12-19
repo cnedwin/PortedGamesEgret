@@ -24,6 +24,19 @@ try {
   const title = await matchBaseline(page, GAME, 'title');
   check(title.written || title.passed, `title 3D hangar looks as its baseline (${(title.share * 100).toFixed(2)}% differs)`);
 
+  // Navigate away in the same turn as a HUD text change, before it is laid out.
+  check(await page.evaluate(async () => {
+    const { game } = window.egretGame.app;
+    const { createScreenKit } = await import('./src/ui/kit.mjs');
+    const scope = game.engine.createScope();
+    const ui = createScreenKit(game, scope);
+    const line = await ui.label(game.stage, '01', { x: -200, width: 96 });
+    const pending = line.set('02');
+    ui.dispose();
+    await pending;
+    return line.display.isDisposed;
+  }), 'closing a screen while a label is changing releases it safely');
+
   // Settings: first control holds focus; Space toggles Battle SFX off and persists it.
   await page.evaluate(() => window.egretGame.app.go('settings'));
   await until(page, () => window.egretGame.ready && window.egretGame.screen === 'settings');
@@ -44,7 +57,7 @@ try {
   );
   check(/Done/.test(names) && !/[\u3400-\u9fff]/.test(names.replace('中文', '')), `buttons read in English: ${names}`);
 
-  // Play: deploy into Sector 1, drive the 3D tank right, fire main cannon, and clear the sector!
+  // Play: deploy into Sector 1, drive the 3D tank left, fire main cannon, and clear the sector!
   await page.evaluate(() => window.egretGame.app.switchLanguage('zh'));
   await until(page, () => window.egretGame.ready);
   await page.evaluate(() => window.egretGame.app.go('title'));
@@ -61,14 +74,43 @@ try {
     window.egretGame.app.world.chronoTimer = 0;
   });
 
+  // Compare the same driving interval even when the software renderer drops frames.
   const beforeX = await page.evaluate(() => window.egretGame.app.world.hero.x);
   await page.keyboard.down('KeyA');
   await page.keyboard.down('Space');
-  await page.waitForTimeout(900);
-  await page.keyboard.up('Space');
-  await page.keyboard.up('KeyA');
+  try {
+    const start = await page.evaluate(() => window.egretGame.app.world.time);
+    await page.waitForFunction(t => window.egretGame.app.world.time >= t + 0.9, start, { timeout: 5000 });
+  } finally {
+    await page.keyboard.up('Space');
+    await page.keyboard.up('KeyA');
+  }
   const afterX = await page.evaluate(() => window.egretGame.app.world.hero.x);
   check(afterX < beforeX - 0.8, `holding A turns and drives the 3D tank left (${beforeX.toFixed(2)} → ${afterX.toFixed(2)})`);
+
+  // Keep a running battle paused as both the aspect and the control layout change.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(350);
+  const paused = await page.evaluateHandle(() => {
+    const { world, overlay, game } = window.egretGame.app;
+    return { world, overlay, time: world.time, root: game.stage.getChildAt(0) };
+  });
+  for (const [width, height] of [[393, 852], [960, 540]]) {
+    await page.setViewportSize({ width, height });
+    await until(page, () => window.egretGame.ready &&
+      window.egretGame.app.game.screen.orientation === (innerHeight > innerWidth ? 'portrait' : 'landscape'));
+    await page.waitForTimeout(400);
+    const kept = await page.evaluate(prev => {
+      const { world, overlay } = window.egretGame.app;
+      return prev.world === world && prev.time === world.time && prev.overlay === overlay && prev.root.isDisposed;
+    }, paused);
+    check(kept, 'pause and sector survive rotation to ' + width);
+  }
+  const pauseTime = await paused.evaluate(prev => prev.time);
+  await paused.dispose();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check(await page.evaluate(t => window.egretGame.app.world.time > t, pauseTime), 'driving resumes after rotation');
 
   // Clear remaining hostiles to verify full round completion & persistent save update
   await page.evaluate(() => {

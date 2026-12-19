@@ -1,18 +1,13 @@
-// 2.5D 立体厚岩层可破坏地形网格构建器（Marching Squares 精确零等值面 + 三维斜面岩层挤出）：
-// 采用逐像素多面体玄武岩块面法线裂隙与锐利奥术晶脉着色器（GLSL + WGSL 双后端），
-// 彻底消除网格采样锯齿，呈现对标效果图的多层草甸垂檐、铆钉黄铜甲板、自发光晶脉及炽热熔岩裂纹弹坑！
-
 import {
   Attribute3D,
   Geometry3D,
   Mesh3D,
   Object3D,
-  createConeGeometry3D,
+  createStandardMaterial3D,
   createCustomShader3D,
-  createSurfaceMaterial3D,
-  createUnlitMaterial3D,
   linearColor3D
 } from '@egret/engine/world3d';
+import { Cast, gold, gild, iron, enamel } from './atelier3d.mjs';
 import { MATERIAL_KIND, sampleNormal } from '../sim/terrain-sdf.mjs';
 
 function clamp(v, lo, hi) {
@@ -51,59 +46,19 @@ float tNoise(vec2 p) {
     f.y
   );
 }
-// 逐像素沃罗诺伊岩石块面与锐利晶脉裂隙
-vec2 rockVoronoi(vec2 x) {
-  vec2 n = floor(x);
-  vec2 f = fract(x);
-  float md = 8.0;
-  float md2 = 8.0;
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 g = vec2(float(i), float(j));
-      vec2 o = vec2(tHash(n + g), tHash(n + g + vec2(17.0, 31.0)));
-      vec2 r = g + (0.18 + 0.64 * o) - f;
-      float d = dot(r, r);
-      if (d < md) {
-        md2 = md;
-        md = d;
-      } else if (d < md2) {
-        md2 = d;
-      }
-    }
-  }
-  return vec2(sqrt(md), sqrt(md2) - sqrt(md));
-}
-
 vec4 customFragment(vec4 lit, vec3 p, vec3 n, vec2 uv) {
   float time = uCustom[0].x;
-  float volcano = uCustom[0].y;
   float rockMask = uv.x;   // 1.0 = 下层玄武岩/黑曜石岩壁, 0.0 = 草皮/黄铜甲板
   float scorchHeat = uv.y; // 实时爆炸弹坑余烬热度
   vec3 c = lit.rgb;
 
-  // 1) 逐像素多面体玄武岩块面明暗与晶脉细缝（彻底告别网格块感！）
   if (rockMask > 0.15) {
-    vec2 vor = rockVoronoi(p.xy * 0.72 + vec2(p.z * 0.35, -p.z * 0.25));
-    float blockShade = 0.76 + 0.36 * smoothstep(0.05, 0.65, vor.x);
-    float darkCrevice = smoothstep(0.0, 0.11, vor.y);
-    c *= mix(1.0, blockShade * (0.58 + 0.42 * darkCrevice), rockMask);
-
-    // 仅在深部岩石裂隙处点亮纤细锐利的青色奥术晶脉 / 熔火金脉
-    float pocket = smoothstep(0.56, 0.82, tNoise(p.xy * 0.28 + vec2(3.7, -1.9)));
-    float thinCrack = (1.0 - smoothstep(0.0, 0.065, vor.y)) * pocket * rockMask;
-    if (thinCrack > 0.01) {
-      float pulse = 0.82 + 0.18 * sin(time * 2.8 + p.x * 0.8 + p.y);
-      vec3 veinCol = mix(vec3(0.06, 1.65, 2.55), vec3(2.55, 0.62, 0.08), volcano);
-      c += veinCol * thinCrack * pulse * 1.15;
-    }
+    float v = p.y + 0.24 * sin(p.x*1.36) + 0.25*tNoise(p.xy*2.1);
+    float bands = fract(v * 0.95);
+    float g = tHash(floor(vec2(p.x+0.27*v,v)*vec2(1.36,0.95)));
+    c *= mix(1.0, 0.67 + 0.37*g + 0.23*bands, rockMask);
+    c += vec3(0.015,0.006,0.01) * rockMask * (1.0-bands);
   }
-
-  // 2) 欧美潮玩立体边缘高光（Fresnel Rim）
-  float rim = pow(clamp(1.0 - abs(n.z), 0.0, 1.0), 2.4);
-  vec3 rimTint = mix(vec3(0.18, 0.38, 0.58), vec3(0.68, 0.24, 0.07), volcano);
-  c += rimTint * rim * 0.22;
-
-  // 3) 实时爆炸弹坑 HDR 白炽熔岩裂纹与焦黑炭化边缘
   if (scorchHeat > 0.01) {
     float nA = tNoise(p.xy * 3.8 + vec2(p.z * 1.9, -p.z * 1.4));
     float nB = tNoise(p.xy * 8.4 - vec2(p.z * 2.6, time * 0.15));
@@ -132,53 +87,19 @@ fn tNoise(p: vec2f) -> f32 {
     f.y
   );
 }
-fn rockVoronoi(x: vec2f) -> vec2f {
-  let n = floor(x);
-  let f = fract(x);
-  var md = 8.0;
-  var md2 = 8.0;
-  for (var j = -1; j <= 1; j++) {
-    for (var i = -1; i <= 1; i++) {
-      let g = vec2f(f32(i), f32(j));
-      let o = vec2f(tHash(n + g), tHash(n + g + vec2f(17.0, 31.0)));
-      let r = g + (0.18 + 0.64 * o) - f;
-      let d = dot(r, r);
-      if (d < md) {
-        md2 = md;
-        md = d;
-      } else if (d < md2) {
-        md2 = d;
-      }
-    }
-  }
-  return vec2f(sqrt(md), sqrt(md2) - sqrt(md));
-}
 fn customFragment(lit: vec4f, p: vec3f, n: vec3f, uv: vec2f) -> vec4f {
   let time = material.custom[0].x;
-  let volcano = material.custom[0].y;
   let rockMask = uv.x;
   let scorchHeat = uv.y;
   var c = lit.rgb;
 
   if (rockMask > 0.15) {
-    let vor = rockVoronoi(p.xy * 0.72 + vec2f(p.z * 0.35, -p.z * 0.25));
-    let blockShade = 0.76 + 0.36 * smoothstep(0.05, 0.65, vor.x);
-    let darkCrevice = smoothstep(0.0, 0.11, vor.y);
-    c *= mix(1.0, blockShade * (0.58 + 0.42 * darkCrevice), rockMask);
-
-    let pocket = smoothstep(0.56, 0.82, tNoise(p.xy * 0.28 + vec2f(3.7, -1.9)));
-    let thinCrack = (1.0 - smoothstep(0.0, 0.065, vor.y)) * pocket * rockMask;
-    if (thinCrack > 0.01) {
-      let pulse = 0.82 + 0.18 * sin(time * 2.8 + p.x * 0.8 + p.y);
-      let veinCol = mix(vec3f(0.06, 1.65, 2.55), vec3f(2.55, 0.62, 0.08), volcano);
-      c += veinCol * thinCrack * pulse * 1.15;
-    }
+    let v = p.y + 0.24 * sin(p.x*1.36) + 0.25*tNoise(p.xy*2.1);
+    let bands = fract(v * 0.95);
+    let g = tHash(floor(vec2f(p.x+0.27*v,v)*vec2f(1.36,0.95)));
+    c *= mix(1.0, 0.67 + 0.37*g + 0.23*bands, rockMask);
+    c += vec3f(0.015,0.006,0.01) * rockMask * (1.0-bands);
   }
-
-  let rim = pow(clamp(1.0 - abs(n.z), 0.0, 1.0), 2.4);
-  let rimTint = mix(vec3f(0.18, 0.38, 0.58), vec3f(0.68, 0.24, 0.07), volcano);
-  c += rimTint * rim * 0.22;
-
   if (scorchHeat > 0.01) {
     let nA = tNoise(p.xy * 3.8 + vec2f(p.z * 1.9, -p.z * 1.4));
     let nB = tNoise(p.xy * 8.4 - vec2f(p.z * 2.6, time * 0.15));
@@ -193,24 +114,118 @@ fn customFragment(lit: vec4f, p: vec3f, n: vec3f, uv: vec2f) -> vec4f {
 }
 `;
 
+// Decorations are owned by a dirty SDF chunk. A crater rebuild removes
+// attached plates, pebbles and tufts along with their supporting rock.
+function turbine(b,x,y,r,hot,ice) {
+  const z = 2.68;
+  for (const [size,depth,c] of [[1.1,0,iron],[0.914,0.092,0x52242e],[0.761,0.131,0xb9612a],[0.698,0.199,iron]]) {
+    b.rod(c,[x,y,z-0.894],[x,y,z+depth],size*r,size*r,32);
+  }
+  for (let i=0; i<12; i++) {
+    const a = i*Math.PI/6, u=Math.cos(a), v=Math.sin(a);
+    b.box(0x935229,x+u*r*1.061,y+v*r*1.061,z-0.052,r*0.329,r*0.312,0.175,a);
+    b.orb(gold,x+u*r*0.972,y+v*r*0.972,z+0.081,r*0.061);
+    b.box(0x935229,x+u*r*0.442,y+v*r*0.442,z+0.233,r*0.474,r*0.138,0.117,a+0.518);
+  }
+  b.rod(gold,[x,y,z+0.207],[x,y,z+0.352],0.3*r,0.272*r,12);
+  b.rod(hot?0xff4c10:ice?0x44beef:0x733528,[x,y,z+0.34],[x,y,z+0.386],r*0.167,r*0.166,10);
+}
+
+function outcrop(b,x,y,z,r,seed,color) {
+  // A chipped lip, shear face and two lighter sloping planes. Paint each
+  // facet separately so the rocks retain their shape at phone resolution.
+  const rim = [
+    [-0.687,-0.199],[-0.46,-0.702],[0.371,-0.561],[0.681,0.12],
+    [0.364,0.457],[-0.42,0.502]
+  ];
+  const n=rim.length;
+  for (let j=0;j<n;j++) {
+    const k=b.p.length/3, [u,v]=rim[j], [a,c]=rim[(j+1)%n];
+    const normal = [0,0.071,0.9975];
+    const intensity = [0.57,0.476,0.684,0.93,1.191,0.917][j];
+    b.vertex(x+u*r,y+(v*1.54+seed*u*0.39)*r,z-0.126,...normal,color,intensity);
+    b.vertex(x+a*r,y+(c*1.54+seed*a*0.39)*r,z-0.126,...normal,color,intensity);
+    b.vertex(x+(seed-0.42)*r*0.49,y+0.271*r,z+0.32*r,...normal,color,intensity);
+    b.idx.push(k,k+1,k+2);
+  }
+}
+
+function decorateChunk(terrain,theme,start,end,root,material) {
+  const {minX,minY,cell,cols,rows,sdf} = terrain;
+  const hot = theme.liquidKind==='lava', ice = theme.biome==='crystal';
+  const cast = new Cast(0.57);
+  for(let ix=start;ix<end;ix++) {
+    const x = minX+cell*(ix+0.5);
+    for(let iy=1;iy<rows-1;iy++) {
+      const i=iy*cols+ix, y=minY+cell*iy, a=sdf[i], b=sdf[i+cols];
+      if (a>0 || craterScarAt(terrain.craters,x,y)) continue;
+      const seed = hash2(ix,iy);
+      if (a<-0.61 && seed>0.951) {
+        const r = Math.min(-a*0.721,0.587+hash2(iy,ix)*1.585);
+        const c=hot ? 0x391f34 : ice ? 0x364879 : 0x5f4151;
+        outcrop(cast,x,y,frontReliefZ(x,y,a),r,hash2(x,y),c);
+      }
+      if (a<-1.38 && ix%24===11 && iy===31) {
+        const r = Math.min(1.168,-a*0.598);
+        const z = 2.617;
+        const radius = Math.min(-a*0.785,2.111);
+        for(const h of [-0.149,0.147]) {
+          cast.rod(0x965029,[x-radius,y+h,z-0.065],[x+radius,y+h,z-0.065],0.119);
+          for (const u of [-1,1]) {
+            const X = x+u*radius;
+            cast.rod(iron,[X-u*0.201,y+h,z-0.065],[X,y+h,z-0.065],0.144);
+            cast.rod(gold,[X-u*0.223,y+h,z-0.065],[X-u*0.162,y+h,z-0.065],0.151);
+            cast.rod(0x965029,[X,y+h,z-0.065],[X,y+h,z-1.091],0.111);
+          }
+        }
+        turbine(cast,x,y,r,hot,ice);
+      }
+      if (b<=0) continue;
+      const h = y+cell*a/(a-b);
+      if (sampleNormal(terrain,x,h).y<0.57) continue;
+      const deck = terrain.mat[i]===MATERIAL_KIND.BRASS_DECK || hot;
+      if (deck) {
+        if(ix%2)continue;
+        cast.box(0x673123,x,h-0.291,1.589,0.486,0.51,0.195);
+        cast.box(gold,x,h-0.203,1.717,0.46,0.286,0.119);
+        cast.box(gild,x,h-0.044,1.737,0.5,0.092,0.136);
+        cast.orb(iron,x,h-0.231,1.787,0.081,0.081,0.052);
+        cast.orb(gild,x,h-0.21,1.822,0.041);
+      } else {
+        const foliage = seed>0.573 ? (ice?0x438b90:0x38693a) : (ice?0x58bbb7:0x799028);
+        cast.orb(foliage,x,h-0.225,1.462,0.283,0.081+0.169*seed,0.099,seed*0.482);
+        if(seed>0.77) {
+          const length = 0.437+hash2(x,h)*0.893;
+          cast.rod(foliage,[x,h-0.054,1.51],[x-0.082,h-length,1.97],0.121,0.019);
+          for (let j=1;j<=4;j++) {
+            const side = j%2===0 ? -1 : 1;
+            cast.orb(foliage,x+0.097*side,h-length*0.228*j,1.47+j*0.143,0.086,0.181,0.062,side*0.547,9);
+          }
+        }
+        if(seed>0.384) for (const u of [-1,0,1]) {
+          cast.rod(u===0?0xd7c348:0x809928,[x,h-0.028,1.147],[x+u*0.138,h+0.295*seed-0.102*Math.abs(u),1.144],0.065,0.004,5);
+        }
+        if (seed>0.902) cast.orb(0xff9534,x,h+0.179,1.26,0.089);
+      }
+    }
+  }
+  return cast.idx.length ? cast.mesh(root,material) : null;
+}
+
 export function createTerrainView3D(terrain, theme) {
   const root = new Object3D();
   root.name = 'SkyforgeIslands3D';
   const isVolcano = theme.biome === 'volcano' || theme.biome === 'boss_volcano';
   const isCrystal = theme.biome === 'crystal';
 
-  const material = createSurfaceMaterial3D({
-    surface: 'stone',
-    scale: 1.65,
-    strength: 0.36,
-    bump: 0.68,
+  const material = createStandardMaterial3D({
     roughness: 0.76,
     metallic: 0.08,
     vertexColors: true
   });
 
   const shader = createCustomShader3D({
-    key: 'skyforge-terrain-voronoi-v2',
+    key: 'skyforge-strata-v3',
     glsl: TERRAIN_GLSL,
     wgsl: TERRAIN_WGSL,
     uniforms: [0, isVolcano ? 1 : 0, isCrystal ? 1 : 0, 0]
@@ -233,33 +248,8 @@ export function createTerrainView3D(terrain, theme) {
     chunkMeshes.push(mesh);
   }
 
-  // 在浮空岛岩壁底部点缀突出岩层的 3D 发光奥术水晶簇（复刻场景效果图的立体外露青晶簇！）
-  const crystalClusterMat = createUnlitMaterial3D({
-    color: isVolcano ? [2.6, 0.72, 0.12] : [0.18, 2.05, 2.85]
-  });
-  if (!isVolcano) {
-    const outcrops = [
-      { x: -17.5, y: -3.2, z: 1.35, rz: 2.35, s: 1.1 },
-      { x: -11.4, y: -3.8, z: 1.3, rz: -2.4, s: 0.95 },
-      { x: 11.8, y: -3.7, z: 1.3, rz: 2.4, s: 0.95 },
-      { x: 17.6, y: -3.1, z: 1.35, rz: -2.35, s: 1.15 }
-    ];
-    for (const oc of outcrops) {
-      const grp = new Object3D();
-      grp.setPosition(oc.x, oc.y, oc.z);
-      grp.setRotation(0.25, 0, oc.rz);
-      for (let k = -1; k <= 1; k++) {
-        const prism = new Mesh3D(
-          createConeGeometry3D({ radius: 0.36 * oc.s, height: (k === 0 ? 1.65 : 1.15) * oc.s, radialSegments: 5 }),
-          crystalClusterMat
-        );
-        prism.setPosition(k * 0.28, 0.4, 0);
-        prism.setRotation(0, k * 0.4, -k * 0.28);
-        grp.addChild(prism);
-      }
-      root.addChild(grp);
-    }
-  }
+  const trim = enamel();
+  const decoration = [];
 
   let syncedVersion = -1;
 
@@ -272,6 +262,11 @@ export function createTerrainView3D(terrain, theme) {
       const ixStart = c * colsPerChunk;
       const ixEnd = Math.min(terrain.cols - 1, (c + 1) * colsPerChunk);
       buildChunkGeometry(terrain, theme, ixStart, ixEnd, chunkMeshes[c]);
+      if (decoration[c]) {
+        root.removeChild(decoration[c]);
+        decoration[c].geometry.dispose();
+      }
+      decoration[c] = decorateChunk(terrain,theme,ixStart,ixEnd,root,trim);
     }
     syncedVersion = terrain.version;
   }
@@ -290,7 +285,8 @@ export function createTerrainView3D(terrain, theme) {
     dispose() {
       for (const m of chunkMeshes) m.geometry?.dispose();
       material.dispose();
-      crystalClusterMat.dispose();
+      for (const item of decoration) item?.geometry.dispose();
+      trim.dispose();
     }
   };
 }
@@ -337,27 +333,26 @@ function vertexShadeColor(terrain, theme, x, y, sdfVal, matKind, normalY) {
     hex = normalY > 0.35 ? 0x8cf4ff : 0x4cb8e8;
     rockMask = 0.2;
   } else if (matKind === MATERIAL_KIND.BRASS_DECK && !scarred) {
-    hex = normalY > 0.35 ? 0xd89932 : 0x996520;
+    hex = normalY > 0.35 ? 0xad541f : 0x6c341d;
     rockMask = 0.0;
   } else if (matKind === MATERIAL_KIND.BEDROCK_CORE) {
     hex = 0x2f2a32;
     rockMask = 0.85;
   } else if (matKind === MATERIAL_KIND.OBSIDIAN_FORGE || isVolcano) {
     if (normalY > 0.48 && !scarred && sdfVal > -0.55) {
-      hex = 0xb8822d; // 黑曜石平台顶层铆钉黄铜包边
+      hex = 0xb15629; // 黑曜石平台顶层铆钉黄铜包边
       rockMask = 0.0;
     } else {
-      hex = tone > 0.5 ? 0x2b2128 : 0x38282b;
+      hex = tone > 0.5 ? 0x261929 : 0x372031;
       rockMask = 1.0;
     }
   } else {
-    // 浮空飞艇岛 & 水晶群岛：利用连续法线与 SDF 深度平滑插值翠绿草皮 → 暖褐泥土 → 玄武岩，消除网格阶梯感
     const rockHex = isCrystal
       ? (tone > 0.5 ? 0x334463 : 0x26334d)
-      : (tone > 0.5 ? 0x4b5668 : 0x394252);
+      : (tone > 0.5 ? 0x533846 : 0x433041);
     if (!scarred && normalY > 0.08 && sdfVal > -1.05) {
-      const grassHex = tone > 0.45 ? 0x56cf3a : 0x38ab34;
-      const soilHex = 0x6e5136;
+      const grassHex = isCrystal ? 0x548891 : tone > 0.45 ? 0x889c2e : 0x48803b;
+      const soilHex = isCrystal ? 0x3f5b74 : 0x754633;
       const grassT = clamp((normalY - 0.34) * 3.2, 0, 1) * clamp((sdfVal + 0.78) * 1.9, 0, 1);
       const soilT = clamp((normalY - 0.1) * 2.6, 0, 1) * clamp((sdfVal + 1.02) * 1.8, 0, 1);
       const rLin = linearColor3D(rockHex);

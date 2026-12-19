@@ -12,6 +12,7 @@ import {
   createCylinderGeometry3D,
   createGpuParticles3D,
   createPointLight3D,
+  createRingGeometry3D,
   createSphereGeometry3D,
   createStandardMaterial3D,
   createTrail3D,
@@ -43,7 +44,7 @@ export function createCombatVfx3D(scene) {
   const emberGeo = createBoxGeometry3D({ width: 0.14, height: 0.14, depth: 0.14 });
   const shellGeo = createSphereGeometry3D({ radius: 0.17, widthSegments: 10, heightSegments: 8 });
   const blastSphereGeo = createSphereGeometry3D({ radius: 1.0, widthSegments: 16, heightSegments: 12 });
-  const shockRingGeo = createCylinderGeometry3D({ radiusTop: 1.0, radiusBottom: 1.0, height: 0.05, radialSegments: 24 });
+  const shockRingGeo = createRingGeometry3D({innerRadius:0.925,outerRadius:1,thetaSegments:32});
   const orbitalBeamGeo = createCylinderGeometry3D({ radiusTop: 0.36, radiusBottom: 0.62, height: 18, radialSegments: 14 });
 
   // Materials
@@ -76,6 +77,7 @@ export function createCombatVfx3D(scene) {
   metalMesh.count = 0;
 
   const emberMesh = root.addChild(new InstancedMesh3D(emberGeo, emberMat, MAX_EMBERS));
+  emberMesh.castShadow=false;
   emberMesh.count = 0;
 
   const makeChunkSlots = (n) =>
@@ -147,6 +149,7 @@ export function createCombatVfx3D(scene) {
     const mat = createUnlitMaterial3D({ color: 0xffd54f, toneMapped: false });
     const mesh = root.addChild(new Mesh3D(shellGeo, mat));
     mesh.visible = false;
+    mesh.castShadow=false;
     const trail = scene.addChild(
       createTrail3D({
         width: 0.24,
@@ -187,8 +190,12 @@ export function createCombatVfx3D(scene) {
     });
     const core = root.addChild(new Mesh3D(blastSphereGeo, coreMat));
     const ring = root.addChild(new Mesh3D(shockRingGeo, ringMat));
+    ring.setRotation(-Math.PI/2,0,0);
     const beam = root.addChild(new Mesh3D(orbitalBeamGeo, coreMat));
     const light = i < 6 ? root.addChild(createPointLight3D({ color: 0xff8a3d, intensity: 0, range: 10 })) : null;
+    core.castShadow = false;
+    ring.castShadow = false;
+    beam.castShadow = false;
     core.visible = false;
     ring.visible = false;
     beam.visible = false;
@@ -235,7 +242,7 @@ export function createCombatVfx3D(scene) {
     slot.emitter.restart();
   }
 
-  function spawnBlastVisual(x, z, radius = 1.4, colorCore = 0xfff3c4, colorRing = 0xff6d00, kind = 'blast') {
+  function spawnBlastVisual(x, z, radius = 1.4, colorCore = 0xfff3c4, colorRing = 0xff6d00, kind = 'blast', angle = 0) {
     const f = flashes[flashCursor++ % FLASH_POOL_SIZE];
     f.active = true;
     f.kind = kind;
@@ -243,14 +250,16 @@ export function createCombatVfx3D(scene) {
     f.z = z;
     f.radius = radius;
     f.age = 0;
-    f.duration = kind === 'orbital' ? 0.55 : 0.34 + radius * 0.08;
+    f.duration = kind === 'muzzle' ? 0.135 : kind === 'orbital' ? 0.55 : 0.34 + radius * 0.08;
     setColor3D(f.coreMat.color, colorCore);
     setColor3D(f.ringMat.color, colorRing);
-    f.core.setPosition(x, 0.48, z);
+    f.core.setRotation(0,-angle,0);
+    if (kind==='muzzle') f.core.setPosition(x+0.395*Math.cos(angle),0.762,z+0.395*Math.sin(angle));
+    else f.core.setPosition(x,0.48,z);
     f.ring.setPosition(x, 0.08, z);
     f.beam.setPosition(x, 9.0, z);
     f.core.visible = kind !== 'orbital';
-    f.ring.visible = true;
+    f.ring.visible = kind!=='muzzle';
     f.beam.visible = kind === 'orbital';
     if (f.light) {
       setColor3D(f.light.color, colorRing);
@@ -306,6 +315,8 @@ export function createCombatVfx3D(scene) {
     brickMesh,
     metalMesh,
     emberMesh,
+    sparkEmitter: sparkPool[0].emitter,
+    tracer: shellPool[0].trail,
     clear() {
       for (const s of brickSlots) s.active = false;
       for (const s of metalSlots) s.active = false;
@@ -322,6 +333,10 @@ export function createCombatVfx3D(scene) {
         if (slot.light) slot.light.intensity = 0;
       }
       activeShellMap.clear();
+      for (const slot of sparkPool) {
+        slot.active = false;
+        slot.emitter.visible = false;
+      }
       for (const f of flashes) {
         f.active = false;
         f.core.visible = false;
@@ -332,7 +347,7 @@ export function createCombatVfx3D(scene) {
     },
     consumeEvent(ev, arena, postFx) {
       if (ev.kind === 'fire') {
-        spawnBlastVisual(ev.x, ev.z, 0.45, 0xffffff, ev.color ?? 0xffb74d);
+        spawnBlastVisual(ev.x,ev.z,0.45,0xffefb8,ev.color??0xffb74d,'muzzle',ev.angle);
         spawnDebris('ember', ev.x, 0.5, ev.z, 4, 0.65);
       } else if (ev.kind === 'ricochet') {
         triggerSparkBurst(ev.x, 0.52, ev.z, ev.bossShield ? 0x40e0ff : 0xffd54f);
@@ -439,11 +454,12 @@ export function createCombatVfx3D(scene) {
           continue;
         }
         const coreS = f.radius * (0.35 + Math.sin(p * Math.PI) * 0.85);
-        f.core.setScale(coreS, coreS, coreS);
+        if (f.kind==='muzzle') f.core.setScale(coreS*1.32,coreS*0.42,coreS*0.42);
+        else f.core.setScale(coreS*0.76,coreS,coreS*0.76);
         f.coreMat.opacity = (1 - p) * 0.95;
 
         const ringS = f.radius * (0.4 + p * 1.65);
-        f.ring.setScale(ringS, 1, ringS);
+        f.ring.setScale(ringS,ringS,1);
         f.ringMat.opacity = (1 - p) * 0.85;
 
         if (f.kind === 'orbital') {

@@ -1,4 +1,4 @@
-// 对标并超越 Astra 6.3 的多层级 HDR 弹道与爆炸特效系统：
+// Dual trails, impact particles and element-specific lights.
 // 1) 双螺旋彩焰尾迹（createTrail3D 三轨螺旋盘绕 + 空气音爆烟环 + 实时飞行动态点光源 PointLight3D）；
 // 2) 四阶段立体爆轰（过曝星芒核 → 3D 透明冲击波球罩 → InstancedMesh3D 翻滚体积火云 → 与 2D SDF 地形真实二次弹跳的 3D 灼热碎石！）；
 // 3) 薇拉「天基轨道雷击」贯通光柱 & 雷克斯「奇点引力黑洞」吸积盘漩涡；
@@ -112,11 +112,10 @@ export function createBattleVfx3D(scene) {
   // 3) 拉弓/刻度瞄准 3D 渐隐预测弹道光珠链
   const aimDotMat = createUnlitMaterial3D({
     color: [0.42, 2.35, 3.1],
-    opacity: 0.85,
-    blending: 'additive'
+    opacity: 0.96
   });
   const aimDotsMesh = new InstancedMesh3D(
-    createSphereGeometry3D({ radius: 0.14, widthSegments: 8, heightSegments: 6 }),
+    createSphereGeometry3D({ radius: 0.119, widthSegments: 8, heightSegments: 6 }),
     aimDotMat,
     MAX_AIM_DOTS
   );
@@ -453,6 +452,7 @@ export function createBattleVfx3D(scene) {
       mesh: group,
       mat: ringMatA,
       extraMats: [blackMat, ringMatB],
+      ownedGeometries: [diskA.geometry, diskB.geometry],
       age: 0,
       life: 0.92,
       onStep(t, m) {
@@ -470,11 +470,11 @@ export function createBattleVfx3D(scene) {
     spawnOrbitalLance3D,
     spawnSingularityVortex3D,
     updateAimPreview(points, visible, element = 'plasma') {
-      const pal = ELEMENT_PALETTES[element] ?? ELEMENT_PALETTES.plasma;
-      setColor3D(aimDotMat.color, pal.helixA);
+      setColor3D(aimDotMat.color, element === 'fire' ? 0x652331 : 0x0b4b60);
       const count = visible ? Math.min(points.length, MAX_AIM_DOTS) : 0;
-      for (let i = 0; i < MAX_AIM_DOTS; i++) {
-        if (i < count && i > 0) {
+      aimDotsMesh.count = count;
+      for (let i = 0; i < count; i++) {
+        if (i > 0) {
           const pt = points[i];
           const fade = 1 - i / (count + 2);
           const s = (0.65 + fade * 0.75);
@@ -585,6 +585,7 @@ export function createBattleVfx3D(scene) {
           if (item.extraMats) {
             for (const em of item.extraMats) em.dispose?.();
           }
+          for (const geometry of item.ownedGeometries ?? []) geometry.dispose();
           transientMeshes.splice(i, 1);
         }
       }
@@ -606,6 +607,7 @@ export function createBattleVfx3D(scene) {
       }
 
       // 3) 更新 3D 灼热碎石物理（与 2D SDF 可破坏地形发生真实法线反弹与滚落！）
+      let debrisCount = 0;
       for (let i = 0; i < MAX_DEBRIS; i++) {
         const d = debrisPool[i];
         if (!d.alive) continue;
@@ -642,12 +644,14 @@ export function createBattleVfx3D(scene) {
         const shrink = d.scale * (1 - Math.pow(d.age / d.life, 2));
         quatFromEuler(tmpQuat, d.rx, d.ry, 0);
         mat4Compose(tmpMatrix, [d.x, d.y, d.z], tmpQuat, [shrink, shrink, shrink]);
+        debrisCount = i+1;
         debrisMesh.setMatrixAt(i, tmpMatrix);
       }
-      debrisMesh.instanceMatrices.touch?.();
+      debrisMesh.count = debrisCount;
       debrisMesh.instanceColors?.touch?.();
 
       // 4) 更新受光翻滚体积烟云
+      let smokeCount = 0;
       for (let i = 0; i < MAX_SMOKE; i++) {
         const s = smokePool[i];
         if (!s.alive) continue;
@@ -666,9 +670,10 @@ export function createBattleVfx3D(scene) {
         const sc = (s.startScale + (s.endScale - s.startScale) * Math.pow(t, 0.55)) * (1 - Math.pow(t, 3.2));
         quatFromEuler(tmpQuat, 0, 0, 0);
         mat4Compose(tmpMatrix, [s.x, s.y, s.z], tmpQuat, [sc, sc, sc]);
+        smokeCount = i+1;
         smokeMesh.setMatrixAt(i, tmpMatrix);
       }
-      smokeMesh.instanceMatrices.touch?.();
+      smokeMesh.count = smokeCount;
       smokeMesh.instanceColors?.touch?.();
     },
     dispose() {
@@ -679,6 +684,12 @@ export function createBattleVfx3D(scene) {
         view.helixB.dispose();
       }
       projectileViews.clear();
+      for (const item of transientMeshes) {
+        item.mat?.dispose();
+        for (const material of item.extraMats ?? []) material.dispose();
+        for (const geometry of item.ownedGeometries ?? []) geometry.dispose();
+      }
+      transientMeshes.length = 0;
       sphereGeom.dispose();
       rockGeom.dispose();
       ringGeom.dispose();
@@ -686,6 +697,7 @@ export function createBattleVfx3D(scene) {
       beamGeom.dispose();
       debrisMat.dispose();
       smokeMat.dispose();
+      aimDotsMesh.geometry.dispose();
       aimDotMat.dispose();
       windMotes.dispose();
     }

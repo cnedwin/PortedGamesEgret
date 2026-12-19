@@ -1,5 +1,5 @@
-// 欧美潮玩爆款风格（Supercell / Brawl Stars 质感）原生界面控件包：
-// 基于白鹭 7.3.0 @egret/engine/ui 与 @egret/engine/ui/semantics，完整支持键鼠、触屏、手柄焦点导航与读屏无障碍。
+// The brass, enamel and sapphire controls of the airborne foundry.
+import { seal } from './emblems.mjs';
 
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import {
@@ -13,8 +13,8 @@ import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 
 export const INK = 0x0a101d;
 export const SLATE = 0x18253d;
-export const GOLD = 0xf7b93e;
-export const CYAN = 0x22e6ff;
+export const GOLD = 0xffd16b;
+export const CYAN = 0x60f1ff;
 export const ORANGE = 0xff5e26;
 export const PURPLE = 0xb94cff;
 export const PAPER = 0xf6f8ff;
@@ -49,7 +49,8 @@ export function createScreenKit(game, scope, {
     family = SANS,
     weight = 700,
     align = 'left',
-    width
+    width,
+    maxWidth = width
   } = {}) {
     const made = await game.createLabel({
       text,
@@ -67,7 +68,12 @@ export function createScreenKit(game, scope, {
     });
     container.addChild(made.display);
     const place = () => {
-      const w = made.display.width;
+      // The font can finish loading after navigation or a screen rotation.
+      if (made.display.isDisposed) return;
+      made.display.scaleX = 1;
+      const natural = made.display.width;
+      const w = Math.min(natural, maxWidth ?? natural);
+      if (natural > w) made.display.scaleX = w / natural;
       made.display.x = align === 'center' ? x + ((width ?? 0) - w) / 2 : align === 'right' ? x - w : x;
       made.display.y = y;
     };
@@ -76,7 +82,7 @@ export function createScreenKit(game, scope, {
     return {
       display: made.display,
       async set(words) {
-        if (made.text === words) return;
+        if (made.display.isDisposed || made.text === words) return;
         made.text = words;
         await made.ready;
         place();
@@ -102,9 +108,12 @@ export function createScreenKit(game, scope, {
     name = text,
     primary = false,
     accent = null,
+    emblem,
+    mod,
     active = false,
     container = parent,
     small = false,
+    fontSize = small ? 17 : 21,
     disabledAlpha = 0.42
   }) {
     const id = `${prefix}-button-${++serial}`;
@@ -117,27 +126,17 @@ export function createScreenKit(game, scope, {
     face.touchEnabled = true;
     face.hitArea = { x: 0, y: 0, width, height };
 
-    const fontSize = small ? 16 : 20;
+    const left = emblem ? (width < 300 ? 55 : 86) : 0;
+    const right = emblem ? (width < 300 ? 9 : 45) : 0;
+    const wordsY = mod ? height - fontSize * 1.24 - 6 : sub ? (height - fontSize * 1.25 - (emblem ? 22 : 17)) / 2 : (height - fontSize * 1.25) / 2;
+    const subY = mod ? 6 : sub ? wordsY + fontSize * 1.25 + (emblem ? 3 : 0) : 0;
+    const format = { x: left, align: emblem ? 'left' : 'center', width: width - left - right, maxWidth: width - left - right - 8 };
     const words = await label(root, text, {
-      x: 0,
-      y: sub ? 7 : (height - fontSize * 1.26) / 2,
-      size: fontSize,
-      align: 'center',
-      width,
-      color: primary ? 0xfff9ea : PAPER,
-      weight: 800
+      ...format, y: wordsY, size: fontSize, color: primary ? 0x471f24 : PAPER, weight: 900
     });
-    const under = sub
-      ? await label(root, sub, {
-          x: 0,
-          y: height - 20,
-          size: 12,
-          align: 'center',
-          width,
-          color: primary ? 0xffe4b8 : 0x9ec4ec,
-          weight: 600
-        })
-      : null;
+    const under = sub ? await label(root, sub, {
+      ...format, x: mod ? 14 : left, y: subY, size: emblem ? 16 : 14, color: primary ? 0x772f23 : 0xc6dcf9, weight: 700
+    }) : null;
 
     const state = { enabled: true, active };
     const action = own(
@@ -159,52 +158,42 @@ export function createScreenKit(game, scope, {
       const focused = focusShown() && focusId() === id;
       g.clear();
 
-      let top = 0x243759;
-      let bottom = 0x131e33;
-      let border = 0x4b6e9e;
-      if (primary) {
-        top = 0xff7b29;
-        bottom = 0xd63619;
-        border = GOLD;
-      } else if (accent === 'boss') {
-        top = 0xb8293d;
-        bottom = 0x621324;
-        border = 0xff8547;
-      } else if (accent === 'pow') {
-        top = state.active ? 0xc84bff : 0x5c2c86;
-        bottom = state.active ? 0x711ec2 : 0x31154d;
-        border = state.active ? CYAN : 0x9c62d8;
-      } else if (state.active) {
-        top = 0x1a9cb8;
-        bottom = 0x0f5878;
-        border = CYAN;
-      }
-
-      // 潮玩厚底立体阴影层
-      if (!pressed) {
-        g.beginFill(0x060a14, 0.85).drawRoundRect(0, 4, width, height, 13, 13).endFill();
-      }
       const dy = pressed ? 3 : 0;
-      g.lineStyle(2.5, INK, 1);
-      g.beginLinearGradientFill(0, dy, 0, dy + height, stops([0, top], [1, bottom]))
-        .drawRoundRect(0, dy, width, height, 13, 13)
-        .endFill();
-
-      // 顶部高光玻璃条与金色/青色内衬框
-      g.lineStyle(0);
-      g.beginFill(0xffffff, primary || state.active ? 0.2 : 0.1)
-        .drawRoundRect(4, dy + 3, width - 8, Math.max(8, height * 0.34), 9, 9)
-        .endFill();
-      g.lineStyle(1.6, state.enabled ? border : 0x4e5668, state.enabled ? 0.9 : 0.45);
-      g.drawRoundRect(2.5, dy + 2.5, width - 5, height - 5, 10, 10).lineStyle(0);
-
-      ring.graphics.clear();
-      if (focused) {
-        ring.graphics.lineStyle(3.5, CYAN, 1).drawRoundRect(-4, -4, width + 8, height + 10, 16, 16).lineStyle(0);
+      const radius = emblem ? 24 : 12;
+      const [top, bottom, rim] = primary ? [0xffe991, 0xff9433, 0xfff4af]
+        : state.active ? [0x147f98, 0x0d496f, CYAN]
+        : accent === 'boss' ? [0x883753, 0x451d3e, 0xff926c]
+        : accent === 'pow' ? [0x692f7e, 0x352451, 0xbd81f7]
+        : [0x34436c, 0x182043, 0x84a4d7];
+      g.beginFill(0x140f27, 0.94).drawRoundRect(-1, 3, width + 2, height + 2, radius, radius).endFill();
+      g.lineStyle(2.4, 0x1b1833, 1)
+        .beginLinearGradientFill(0, dy, 0, dy + height, stops([0, top], [1, bottom]))
+        .drawRoundRect(0, dy, width, height, radius, radius).endFill().lineStyle(0);
+      g.lineStyle(primary || state.active ? 2.8 : 1.4, rim, primary || state.active ? 1 : 0.74)
+        .drawRoundRect(3, dy + 3, width - 6, height - 6, radius - 3, radius - 3).lineStyle(0);
+      if (mod) {
+        const color = mod === 'heal' ? 0x65f6ae : mod === 'pow' ? 0xffaaff
+          : mod === 'shield' || mod === 'blink' ? CYAN : GOLD;
+        seal(g, mod, width / 2 - (sub ? 13 : 0), dy + 16, 0.46, color, INK);
       }
+      if (emblem) {
+        const cy = height / 2 + dy;
+        const cx = left / 2 + 1;
+        const r = width < 300 ? 19 : 27;
+        const ink = primary ? 0x742d26 : 0x181c3d;
+        const mark = primary ? 0xffe594 : accent === 'boss' ? 0xff9f78 : 0x83f4fa;
+        g.lineStyle(2, mark, 0.85).beginFill(ink).drawCircle(cx, cy, r).endFill().lineStyle(0);
+        seal(g, emblem, cx, cy, r * 0.035, mark, ink);
+        if (width >= 300) {
+          g.lineStyle(4, primary ? ink : GOLD, 0.92).moveTo(width-31, cy-10)
+            .lineTo(width-21, cy).lineTo(width-31, cy+10).lineStyle(0);
+        }
+      }
+      ring.graphics.clear();
+      if (focused) ring.graphics.lineStyle(3.5, CYAN, 1).drawRoundRect(-4,-4,width+8,height+10,radius,radius).lineStyle(0);
       root.alpha = state.enabled ? 1 : disabledAlpha;
-      words.display.y = (sub ? 7 : (height - fontSize * 1.26) / 2) + dy;
-      if (under) under.display.y = height - 20 + dy;
+      words.display.y = wordsY + dy;
+      if (under) under.display.y = subY + dy;
     }
 
     painters.push(paint);
@@ -330,7 +319,8 @@ export function createScreenKit(game, scope, {
         y: (height - 20) / 2,
         size: 16,
         align: 'center',
-        width: each
+        width: each,
+        maxWidth: each - 20
       });
       faces.push({ key, face, words: made });
     }
@@ -356,7 +346,7 @@ export function createScreenKit(game, scope, {
         const on = group.selected === key;
         g.clear();
         g.lineStyle(2, INK, 1)
-          .beginFill(on ? 0x1a8fb0 : 0x182338, on ? 1 : 0.88)
+          .beginFill(on ? 0x136889 : 0x182338, on ? 1 : 0.88)
           .drawRoundRect(3, 0, each - 6, height, 11, 11)
           .endFill();
         if (on) g.lineStyle(2, CYAN, 0.95).drawRoundRect(5, 2, each - 10, height - 4, 9, 9);
@@ -424,11 +414,19 @@ export function createScreenKit(game, scope, {
     sprite.y = y;
     g.beginFill(0x050913, 0.55).drawRoundRect(0, 6, width, height, 18, 18).endFill();
     g.lineStyle(2.5, INK, 1);
-    g.beginLinearGradientFill(0, 0, 0, height, stops([0, 0x1d2d4a, alpha], [1, 0x0e1729, alpha]))
+    g.beginLinearGradientFill(0, 0, 0, height, stops([0, 0x292d52, alpha], [1, 0x151631, alpha]))
       .drawRoundRect(0, 0, width, height, 18, 18)
       .endFill();
     g.lineStyle(1.8, accentColor, 0.72).drawRoundRect(5, 5, width - 10, height - 10, 13, 13).lineStyle(0);
-    g.beginFill(accentColor, 0.95).drawRoundRect(26, 0, width - 52, 4, 2, 2).endFill();
+    const cx = width / 2;
+    g.beginFill(accentColor, 0.95).drawRoundRect(cx - width * 0.29, 0, width * 0.58, 4, 2, 2).endFill();
+    if (height > 200) {
+      for (const a of [16,width-16]) for (const b of [16,height-16]) {
+        g.lineStyle(2, INK).beginFill(accentColor).drawCircle(a,b,5).endFill().lineStyle(0);
+        g.beginFill(0xffffff,0.75).drawCircle(a-1,b-1,2).endFill();
+      }
+      seal(g, 'campaign', cx, 3, 1, accentColor, INK);
+    }
     return sprite;
   }
 
@@ -452,6 +450,9 @@ export function createScreenKit(game, scope, {
       }
       owned.length = 0;
       painters.length = 0;
+      // Every screen (including a pause overlay) has its own Engine scope.
+      // Unbind controls and labels first, then retire the complete display tree.
+      scope.dispose();
     }
   };
 }

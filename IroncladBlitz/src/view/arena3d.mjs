@@ -11,31 +11,24 @@ import {
   createOctahedronGeometry3D,
   createPlaneGeometry3D,
   createPointLight3D,
-  createSdfGeometry3D,
-  createSphereGeometry3D,
   createStandardMaterial3D,
-  createSurfaceMaterial3D,
   createUnlitMaterial3D,
   createWater3D,
   mat4Compose,
   quatFromEuler,
-  sdfBox,
-  sdfSphere,
-  sdfUnion,
   setColor3D
 } from '@egret/engine/world3d';
 import {
   COLS,
-  HALF_H,
-  HALF_W,
   ROWS,
-  SUB_SIZE,
   TILE,
   TILE_SIZE,
   subBlockCenterWorld,
   tileCenterWorld,
   tileIndex
 } from '../sim/destructible.mjs';
+import { barricade, factionBrackets, commandPost, foliage, fuelDrum, outpost, pavement, sightRing } from './foundry.mjs';
+import { groundStamp, rolledSteel } from './finishes.mjs';
 import { POWERUPS } from '../sim/catalog.mjs';
 import { predictAimPath } from '../sim/world.mjs';
 
@@ -52,101 +45,38 @@ export function createArena3D(scene) {
 
   // Shared geometries
   const floorGeo = createPlaneGeometry3D({ width: COLS * TILE_SIZE, height: ROWS * TILE_SIZE, widthSegments: 17, heightSegments: 13 });
-  const borderWallGeo = createBoxGeometry3D({ width: COLS * TILE_SIZE + 2.4, height: 1.8, depth: 1.2 });
-  const sideWallGeo = createBoxGeometry3D({ width: 1.2, height: 1.8, depth: ROWS * TILE_SIZE + 0.2 });
-
-  // Bevelled SDF 1m × 0.72m × 1m masonry & titanium sub-block geometry
-  const subBlockGeo = createSdfGeometry3D(sdfBox([0.96, 0.7, 0.96], { round: 0.06, color: 0xffffff }), {
-    resolution: 22,
-    sharp: true,
-    edges: { amount: 0.38 },
-    triangles: 420
-  });
-
-  // Sculpted stealth bush cluster
-  const bushGeo = createSdfGeometry3D(
-    sdfUnion(
-      [
-        sdfSphere(0.68, { at: [0, 0.45, 0], color: 0x2e8b57 }),
-        sdfSphere(0.52, { at: [0.42, 0.35, 0.32], color: 0x3cb371 }),
-        sdfSphere(0.48, { at: [-0.38, 0.38, -0.28], color: 0x276749 }),
-        sdfSphere(0.45, { at: [0.28, 0.32, -0.36], color: 0x48bb78 })
-      ],
-      { smooth: 0.14 }
-    ),
-    { resolution: 28, variation: { amount: 0.1, seed: 5 }, triangles: 680 }
-  );
-
+  const borderWallGeo = outpost();
+  const subBlockGeo = barricade(false);
+  const armorGeo = barricade(true);
+  const bushGeo = foliage();
+  const barrelGeo = fuelDrum();
+  const hqGeo = commandPost();
+  const haloGeo = sightRing();
   const iceTileGeo = createBoxGeometry3D({ width: TILE_SIZE - 0.04, height: 0.06, depth: TILE_SIZE - 0.04 });
-  const barrelGeo = createCylinderGeometry3D({ radiusTop: 0.48, radiusBottom: 0.5, height: 1.18, radialSegments: 14 });
   const mineGeo = createCylinderGeometry3D({ radiusTop: 0.32, radiusBottom: 0.38, height: 0.18, radialSegments: 12 });
   const crystalGeo = createOctahedronGeometry3D({ radius: 0.56, detail: 0 });
   const beamGeo = createBoxGeometry3D({ width: 1, height: 0.06, depth: 0.09 });
   const ringGeo = createCylinderGeometry3D({ radiusTop: 0.72, radiusBottom: 0.72, height: 0.05, radialSegments: 20 });
 
   // Materials
-  const floorMat = createSurfaceMaterial3D({
-    surface: 'stone',
-    color: 0x362b24,
-    scale: 1.5,
-    bump: 0.55,
-    strength: 0.42,
-    roughness: 0.84,
-    metallic: 0.08
-  });
-  const borderMat = createSurfaceMaterial3D({
-    surface: 'metal',
-    color: 0x384556,
-    scale: 2.0,
-    bump: 0.65,
-    strength: 0.45,
-    roughness: 0.38,
-    metallic: 0.68
-  });
-  const brickMat = createSurfaceMaterial3D({
-    surface: 'brick',
-    color: 0xb94e34,
-    vertexColors: true,
-    scale: 2.6,
-    bump: 0.82,
-    strength: 0.58,
-    roughness: 0.72,
-    metallic: 0.06
-  });
-  const steelMat = createSurfaceMaterial3D({
-    surface: 'metal',
-    color: 0x829ab1,
-    vertexColors: true,
-    scale: 3.0,
-    bump: 0.7,
-    strength: 0.45,
-    roughness: 0.26,
-    metallic: 0.82
-  });
-  const bushMat = createStandardMaterial3D({
-    color: 0xffffff,
-    vertexColors: true,
-    roughness: 0.78,
-    metallic: 0.02,
-    opacity: 0.86,
-    alphaMode: 'blend'
-  });
+  const slab = pavement();
+  const grain = rolledSteel();
+  const floorMat = createStandardMaterial3D({ map:slab, roughness:0.9, metallic:0.03 });
+  const borderMat = createStandardMaterial3D({ vertexColors:true, roughness:0.77, metallic:0.34 });
+  const brickMat = createStandardMaterial3D({ map:grain, vertexColors:true, roughness:0.86, metallic:0.03 });
+  const steelMat = createStandardMaterial3D({ vertexColors:true, roughness:0.41, metallic:0.56 });
+  const bushMat = createStandardMaterial3D({ vertexColors:true, roughness:0.88, side:'double' });
   const iceMat = createStandardMaterial3D({
-    color: 0x7be0ff,
-    roughness: 0.08,
+    color: 0x78b8dc,
+    roughness: 0.38,
+    map:grain,
     metallic: 0.18,
     emissive: 0x0088cc,
     emissiveIntensity: 0.22,
     opacity: 0.78,
     alphaMode: 'blend'
   });
-  const barrelMat = createStandardMaterial3D({
-    color: 0xd93829,
-    roughness: 0.34,
-    metallic: 0.48,
-    emissive: 0xff5500,
-    emissiveIntensity: 0.24
-  });
+  const barrelMat = createStandardMaterial3D({ vertexColors:true, roughness:0.53, metallic:0.27 });
   const firePoolMat = createUnlitMaterial3D({
     color: 0xff5722,
     opacity: 0.72,
@@ -168,38 +98,26 @@ export function createArena3D(scene) {
   floor.setRotation(-Math.PI / 2, 0, 0);
   floor.receiveShadow = true;
 
-  const northWall = root.addChild(new Mesh3D(borderWallGeo, borderMat));
-  northWall.setPosition(0, 0.75, -HALF_H - 0.6);
-  northWall.castShadow = true;
-  northWall.receiveShadow = true;
-
-  const southWall = root.addChild(new Mesh3D(borderWallGeo, borderMat));
-  southWall.setPosition(0, 0.75, HALF_H + 0.6);
-  southWall.castShadow = true;
-
-  const westWall = root.addChild(new Mesh3D(sideWallGeo, borderMat));
-  westWall.setPosition(-HALF_W - 0.6, 0.75, 0);
-  westWall.castShadow = true;
-  westWall.receiveShadow = true;
-
-  const eastWall = root.addChild(new Mesh3D(sideWallGeo, borderMat));
-  eastWall.setPosition(HALF_W + 0.6, 0.75, 0);
-  eastWall.castShadow = true;
-  eastWall.receiveShadow = true;
-
+  floor.castShadow=false;
+  const perimeter = root.addChild(new Mesh3D(borderWallGeo, borderMat));
+  perimeter.receiveShadow = true;
   // Instanced 2x2x2 sub-blocks (2 draw calls for the entire destructible battlefield!)
   const brickInstances = root.addChild(new InstancedMesh3D(subBlockGeo, brickMat, MAX_SUB_BLOCKS));
   brickInstances.castShadow = true;
   brickInstances.receiveShadow = true;
   brickInstances.count = 0;
 
-  const steelInstances = root.addChild(new InstancedMesh3D(subBlockGeo, steelMat, MAX_SUB_BLOCKS));
+  const steelInstances = root.addChild(new InstancedMesh3D(armorGeo, steelMat, MAX_SUB_BLOCKS));
   steelInstances.castShadow = true;
   steelInstances.receiveShadow = true;
   steelInstances.count = 0;
+  // Allocate the per-cell tint channel before program preparation. Live
+  // cells receive their terrain colors in loadStage, starting at slot zero.
+  for (const batch of [brickInstances, steelInstances]) batch.setColorAt(0, 1, 1, 1);
 
   const bushInstances = root.addChild(new InstancedMesh3D(bushGeo, bushMat, COLS * ROWS));
-  bushInstances.castShadow = false;
+  bushInstances.castShadow = true;
+  bushInstances.receiveShadow = true;
   bushInstances.count = 0;
 
   const iceInstances = root.addChild(new InstancedMesh3D(iceTileGeo, iceMat, COLS * ROWS));
@@ -207,14 +125,35 @@ export function createArena3D(scene) {
   iceInstances.count = 0;
 
   // Persistent Scorch Crater Marks & Dual Tank Tread Track Decals (Instanced ring buffer — zero per-frame allocations!)
+  // One contact batch for the destructible cover, another for moving actors.
+  // Keep circular team brackets clear of the laser path and unseen enemies.
+  const softMask = groundStamp();
+  const soot = groundStamp(true);
+  const stampGeo = createPlaneGeometry3D({width:1,height:1});
+  const down = new Float32Array([ -Math.SQRT1_2,0,0,Math.SQRT1_2 ]);
+  const shadowMat = createUnlitMaterial3D({
+    color:0x090d18,map:softMask,opacity:0.59,alphaMode:'blend',depthWrite:false
+  });
+  const tileShadows=root.addChild(new InstancedMesh3D(stampGeo,shadowMat,MAX_SUB_BLOCKS/2));
+  const contacts=root.addChild(new InstancedMesh3D(stampGeo,shadowMat,COLS*ROWS));
+  const bracketGeo=factionBrackets();
+  const bracketMat=createUnlitMaterial3D({color:0xffffff,toneMapped:false});
+  const badges=root.addChild(new InstancedMesh3D(bracketGeo,bracketMat,COLS*ROWS));
+  for(const batch of [tileShadows,contacts,badges]) {
+    batch.count=0;
+    batch.castShadow=false;
+  }
+
   const MAX_SCORCH = 96;
   const scorchMat = createUnlitMaterial3D({
     color: 0x10131a,
-    opacity: 0.66,
+    map: soot,
+    opacity: 0.81,
     alphaMode: 'blend',
     depthWrite: false
   });
-  const scorchInstances = root.addChild(new InstancedMesh3D(ringGeo, scorchMat, MAX_SCORCH));
+  const scorchInstances = root.addChild(new InstancedMesh3D(stampGeo, scorchMat, MAX_SCORCH));
+  scorchInstances.castShadow=false;
   scorchInstances.count = 0;
   let scorchCursor = 0;
 
@@ -225,8 +164,9 @@ export function createArena3D(scene) {
     alphaMode: 'blend',
     depthWrite: false
   });
-  const trackGeo = createBoxGeometry3D({ width: 0.34, height: 0.02, depth: 0.92 });
+  const trackGeo = createBoxGeometry3D({ width: 0.19, height: 0.012, depth: 0.33 });
   const trackInstances = root.addChild(new InstancedMesh3D(trackGeo, trackMat, MAX_TRACKS));
+  trackInstances.castShadow=false;
   trackInstances.count = 0;
   let trackCursor = 0;
 
@@ -236,12 +176,14 @@ export function createArena3D(scene) {
 
   // HQ Energy Citadel Core
   const hqGroup = root.addChild(new Object3D());
-  const hqPedestal = hqGroup.addChild(new Mesh3D(createBoxGeometry3D({ width: 1.75, height: 0.55, depth: 1.75 }), borderMat));
-  hqPedestal.setPosition(0, 0.27, 0);
+  const hqPedestal = hqGroup.addChild(new Mesh3D(hqGeo, borderMat));
+  hqPedestal.receiveShadow = true;
   hqPedestal.castShadow = true;
   const hqCoreMat = createUnlitMaterial3D({ color: 0x00e5ff, toneMapped: false });
   const hqCrystal = hqGroup.addChild(new Mesh3D(crystalGeo, hqCoreMat));
-  hqCrystal.setPosition(0, 1.25, 0);
+  hqCrystal.setScale(0.694, 0.983, 0.694);
+  const hqHalo = hqGroup.addChild(new Mesh3D(haloGeo,hqCoreMat));
+  hqHalo.setPosition(0,0.809,0);
   const hqLight = hqGroup.addChild(createPointLight3D({ color: 0x00e5ff, intensity: 3.4, range: 9 }));
   hqLight.setPosition(0, 1.6, 0);
 
@@ -275,7 +217,7 @@ export function createArena3D(scene) {
   });
   const laserSeg1 = root.addChild(new Mesh3D(beamGeo, laserMat1));
   const laserSeg2 = root.addChild(new Mesh3D(beamGeo, laserMat2));
-  const laserReticle = root.addChild(new Mesh3D(ringGeo, laserMat2));
+  const laserReticle = root.addChild(new Mesh3D(haloGeo, laserMat2));
   laserSeg1.visible = false;
   laserSeg2.visible = false;
   laserReticle.visible = false;
@@ -296,8 +238,8 @@ export function createArena3D(scene) {
     const theme = world.biomeTheme;
     if (world.biome !== builtBiome) {
       builtBiome = world.biome;
-      setColor3D(floorMat.color, theme.floorColor);
-      setColor3D(brickMat.color, theme.brickColor);
+      setColor3D(floorMat.color, world.biome==='refinery'?0xb7a59a:world.biome==='foundry'?0x859ab3:0xb0c0d2);
+      setColor3D(brickMat.color, world.biome==='refinery'?0x9e5340:theme.brickColor);
       setColor3D(steelMat.color, theme.steelColor);
     }
 
@@ -319,7 +261,11 @@ export function createArena3D(scene) {
             amplitude: 0.025,
             wavelength: 1.8,
             speed: 1.1,
-            roughness: 0.14,
+            roughness: 0.34,
+            clarity:0.19,
+            depthFade:0.102,
+            foamWidth:0.016,
+            caustics:0.12,
             reflectionSize: 0
           });
           water.setPosition(center.x, 0.04, center.z);
@@ -343,6 +289,7 @@ export function createArena3D(scene) {
   function rebuildDestructibleSubBlocks(grid) {
     let bCount = 0;
     let sCount = 0;
+    let shadows = 0;
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const idx = tileIndex(c, r);
@@ -356,16 +303,20 @@ export function createArena3D(scene) {
             const bit = 1 << (q + layer * 4);
             if ((mask & bit) === 0) continue;
             const pos = subBlockCenterWorld(c, r, q, layer);
+            if (layer===0) tileShadows.setTransformAt(shadows++,[pos.x-0.14,0.012,pos.z-0.13],down,1.985);
             TMP_POS[0] = pos.x;
             TMP_POS[1] = pos.y;
             TMP_POS[2] = pos.z;
             mat4Compose(TMP_MAT, TMP_POS, UNIT_QUAT, TMP_SCALE);
-            if (t === TILE.STEEL) target.setMatrixAt(sCount++, TMP_MAT);
-            else target.setMatrixAt(bCount++, TMP_MAT);
+            const slot=t===TILE.STEEL?sCount++:bCount++;
+            target.setMatrixAt(slot,TMP_MAT);
+            const shade=(layer===0 ? 0.65 : 0.86)+((idx*37+q*17)%11)*0.022;
+            target.setColorAt(slot,shade,shade,shade);
           }
         }
       }
     }
+    tileShadows.count = shadows;
     brickInstances.count = bCount;
     steelInstances.count = sCount;
     brickInstances.markInstancesDirty?.();
@@ -379,10 +330,7 @@ export function createArena3D(scene) {
     TMP_POS[0] = x;
     TMP_POS[1] = 0.025;
     TMP_POS[2] = z;
-    const s = Math.max(0.7, radius * 0.85);
-    const scale = [s, 1, s];
-    mat4Compose(TMP_MAT, TMP_POS, UNIT_QUAT, scale);
-    scorchInstances.setMatrixAt(idx, TMP_MAT);
+    scorchInstances.setTransformAt(idx,TMP_POS,down,Math.max(1.27,radius*2.14));
     scorchInstances.count = Math.min(MAX_SCORCH, scorchCursor);
     scorchInstances.markInstancesDirty?.();
   }
@@ -446,6 +394,34 @@ export function createArena3D(scene) {
         w.update?.(1 / 60);
       }
 
+      let shadowCount=0, badgeCount=0;
+      const shadow=(item,scale)=>{
+        if (shadowCount>=contacts.capacity) return;
+        TMP_POS[0]=item.x-0.072;
+        TMP_POS[1]=0.013;
+        TMP_POS[2]=item.z-0.075;
+        contacts.setTransformAt(shadowCount++,TMP_POS,down,scale);
+      };
+      for(const t of world.tanks) {
+        if(!t.alive) continue;
+        shadow(t,t.isBoss?5.25:2.81);
+        if ((t.concealed && t.team==='enemy') || badgeCount>=badges.capacity) continue;
+        const ally=t.team==='ally';
+        TMP_POS[0]=t.x;
+        TMP_POS[1]=0.108;
+        TMP_POS[2]=t.z;
+        quatFromEuler(TMP_QUAT,0,-t.hullAngle,0);
+        badges.setTransformAt(badgeCount,TMP_POS,TMP_QUAT,t.isBoss?1.965:1);
+        if(ally) badges.setColorAt(badgeCount,0.072,1,t.id==='p1'?1:0.313);
+        else badges.setColorAt(badgeCount,1,0.068,0.044);
+        badgeCount++;
+      }
+      for(const barrel of world.barrels) if(barrel.alive) shadow(barrel,1.727);
+      for(const bush of bushCoords) shadow(bush,2.542);
+      if(world.hq?.alive) shadow(world.hq,3.231);
+      contacts.count=shadowCount;
+      badges.count=badgeCount;
+
       // Animate swaying stealth bushes & part them when a tank drives through
       for (let i = 0; i < bushCoords.length; i++) {
         const b = bushCoords[i];
@@ -459,7 +435,7 @@ export function createArena3D(scene) {
         TMP_POS[0] = b.x + sway * 0.4;
         TMP_POS[1] = 0.02;
         TMP_POS[2] = b.z;
-        quatFromEuler(TMP_QUAT, 0, sway, sway * 0.5);
+        quatFromEuler(TMP_QUAT, 0, sway+i*1.976, sway * 0.5);
         mat4Compose(TMP_MAT, TMP_POS, TMP_QUAT, [pushScale, pushScale, pushScale]);
         bushInstances.setMatrixAt(i, TMP_MAT);
       }
@@ -471,6 +447,7 @@ export function createArena3D(scene) {
         hqGroup.visible = true;
         hqGroup.setPosition(world.hq.x, 0, world.hq.z);
         hqCrystal.setRotation(0.35, time * 1.9, 0.2);
+        hqHalo.setRotation(0,time*0.59,0);
         hqCrystal.setPosition(0, 1.22 + Math.sin(time * 3.2) * 0.12, 0);
         const fortified = world.hq.fortifyTimer > 0;
         const lowHp = world.hq.hp < world.hq.maxHp * 0.4;
@@ -544,7 +521,7 @@ export function createArena3D(scene) {
           const holder = root.addChild(new Object3D());
           const gem = holder.addChild(new Mesh3D(crystalGeo, mat));
           gem.setScale(0.75, 0.75, 0.75);
-          const halo = holder.addChild(new Mesh3D(ringGeo, mat));
+          const halo = holder.addChild(new Mesh3D(haloGeo, mat));
           halo.setPosition(0, -0.52, 0);
           const light = holder.addChild(createPointLight3D({ color: POWERUPS[p.kind]?.color ?? 0xffd54f, intensity: 2.2, range: 4.8 }));
           light.setPosition(0, 0.4, 0);
@@ -596,7 +573,17 @@ export function createArena3D(scene) {
       clearWater();
       floorGeo.dispose();
       borderWallGeo.dispose();
-      sideWallGeo.dispose();
+      armorGeo.dispose();
+      hqGeo.dispose();
+      haloGeo.dispose();
+      grain.dispose();
+      slab.dispose();
+      stampGeo.dispose();
+      soot.dispose();
+      softMask.dispose();
+      shadowMat.dispose();
+      bracketGeo.dispose();
+      bracketMat.dispose();
       subBlockGeo.dispose();
       bushGeo.dispose();
       iceTileGeo.dispose();

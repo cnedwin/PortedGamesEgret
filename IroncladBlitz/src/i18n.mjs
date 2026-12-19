@@ -3,6 +3,9 @@
 
 export const WORDS = {
   title: { zh: '钢铁狂潮：重装战区', en: 'Ironclad Blitz' },
+  logo: { zh: '钢铁狂潮', en: 'IRONCLAD BLITZ' },
+  edition: { zh: '重 装 战 区', en: 'HEAVY DIVISION' },
+  switchLanguage: { zh: 'English', en: '中文' },
   subtitle: { zh: '3D 几何跳弹 · 微体素破坏 · 重装首领突袭', en: '3D Ricochet · Sub-Block Shatter · Boss Raid' },
   stage: { zh: '钢铁狂潮：重装战区 · 3D 坦克战场', en: 'Ironclad Blitz · 3D Tank Arena' },
   start: { zh: '出击战役', en: 'Deploy Campaign' },
@@ -31,11 +34,15 @@ export const WORDS = {
   saveReset: { zh: '旧存档无法识别，已另存备份并启用新档案。', en: 'Unreadable save backed up; started a fresh profile.' },
   saveRefused: { zh: '当前浏览器限制本地存储，进度仅在本次会话保留。', en: 'Storage unavailable; progress lasts for this session.' },
   bestRecord: { zh: '最高战绩 {score} · 解锁战区 {stage}/12 · 首领击破 {boss}', en: 'High Score {score} · Sector {stage}/12 · Boss Kills {boss}' },
-  noRecord: { zh: '选择你的潮玩重装战车，守护基地核心或利用墙壁跳弹粉碎敌军！', en: 'Pick your heavy chassis, defend HQ Core and bank ricochet shots!' },
+  noRecord: { zh: '选定战车，守住基地，击退装甲军团。', en: 'Choose a tank and defend your HQ.' },
   chassisLabel: { zh: '出击战车', en: 'Chassis' },
   stageSelect: { zh: '作战战区 {stage}/12', en: 'Sector {stage}/12' },
   prevSector: { zh: '◀ 上一关', en: '◀ Prev' },
   nextSector: { zh: '下一关 ▶', en: 'Next ▶' },
+  hero_bulldog_short: { zh: '斗牛犬', en: 'M4' },
+  hero_mammoth_short: { zh: '猛犸', en: 'T90' },
+  hero_phantom_short: { zh: '幻影', en: 'X7' },
+  hero_badger_short: { zh: '地狱獾', en: 'Pyro' },
   hero_bulldog: { zh: '斗牛犬 M4', en: 'M4-Bulldog' },
   hero_bulldog_desc: { zh: '均衡跳弹主战 · 墙壁几何反弹 + 战术感应雷 + 超频风暴', en: 'Ricochet MBT · Wall Bank-Shots + Proximity Mine + Overclock' },
   hero_mammoth: { zh: '猛犸 T90', en: 'T90-Mammoth' },
@@ -57,10 +64,13 @@ export const WORDS = {
   hudSubWait: { zh: '副武 {sec}s', en: 'SUB {sec}s' },
   hudBoss: { zh: '铁砧号陆地巡洋舰 · 左炮 {l} · 右炮 {r}', en: 'LANDCRUISER ANVIL · L-GUN {l} · R-GUN {r}' },
   hudBossVent: { zh: '【首领散热核心敞开 · 2.3× 暴击窗口！】', en: '[BOSS FURNACE CORE EXPOSED · 2.3x CRIT!]' },
+  touchHint: { zh: '左侧摇杆驾驶 · 右侧开火与释放技能', en: 'Left stick to move · Fire and skills on the right' },
   controlsHint: {
     zh: 'WASD 驾驶 · 鼠标瞄准开火 · E 副武 · Q 大招',
     en: 'WASD Drive · Mouse Fire · E Sub · Q Ult'
   },
+  touchSubReady: { zh: '副武就绪', en: 'SUB READY' },
+  touchUltReady: { zh: '过载就绪', en: 'ULT READY' },
   touchFire: { zh: '开火', en: 'FIRE' },
   touchSub: { zh: '副武', en: 'SUB' },
   touchUlt: { zh: '大招', en: 'ULT' },
@@ -69,6 +79,9 @@ export const WORDS = {
   defeatTitle: { zh: '防线失守 · 作战失败', en: 'DEFENSE BREACHED · DEFEAT' },
   p1Wins: { zh: '1号指挥官获胜！', en: 'COMMANDER 1 WINS!' },
   p2Wins: { zh: '2号指挥官获胜！', en: 'COMMANDER 2 WINS!' },
+  summaryScore: { zh: '战功 {score}    击毁 {kills}', en: 'Score {score}    Kills {kills}' },
+  summaryDamage: { zh: '跳弹命中 {bank}    粉碎掩体 {bricks}', en: 'Bank hits {bank}    Blocks destroyed {bricks}' },
+  summaryTime: { zh: '作战用时 {time} 秒', en: 'Time {time}s' },
   summaryStats: {
     zh: '战功 {score} · 击毁敌坦 {kills} · 几何跳弹命中 {bank} · 粉碎掩体 {bricks} · 用时 {time}s',
     en: 'Score {score} · Kills {kills} · Bank Hits {bank} · Blocks Shattered {bricks} · Time {time}s'

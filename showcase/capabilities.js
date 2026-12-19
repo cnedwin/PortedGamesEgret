@@ -2609,6 +2609,10 @@ export const MATRIX = {
      "file": "SkyboundPress/src/ui/press-ui.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/main.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/ui/host.mjs"
     },

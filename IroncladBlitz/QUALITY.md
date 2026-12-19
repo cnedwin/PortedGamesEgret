@@ -8,8 +8,8 @@ this file; items by hand or on a device are marked not run until someone runs th
 ## 测量环境 · Where it was measured
 
 - 日期 · Date: 2026-12-19
-- 浏览器 · Browser: 无头 Chromium 156.0.8078.4，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
-- 机器 · Machine: Linux 容器 · a Linux container, win32 x64, Node v24.19.0
+- 浏览器 · Browser: 无头 Chromium 159.0.4402.55，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU
+- 机器 · Machine: Linux 容器 · a Linux container, win32 x64, Node v26.7.0
 - 首屏一项的限速 · Start-up throttling: 下行 10 Mbps、上行 5 Mbps、往返 40 ms，CPU 降速 ×4 · down 10 Mbps, up 5 Mbps, 40 ms round trip, CPU slowed ×4
 - 帧时间是软件渲染下的数字，只说明无头环境里的情况，不代表真机 · Frame times are from software rendering and say nothing of real devices.
 
@@ -20,14 +20,14 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 10 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 8.4 ms over 829 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 4.3 ms over 961 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
 | L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.5 s to the first playable screen, 3.2 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
 | I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
 | I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
 | I3 | 长英文不溢出 · Long English does not overflow | 自动 · automatic | 达标 · pass | no page text cut off at 390 px in English |
-| A1 | 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows | 自动 · automatic | 达标 · pass | Tab → "◀ 上一关" (owned active descendant) |
+| A1 | 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows | 自动 · automatic | 达标 · pass | Tab → "出击战役" (owned active descendant) |
 | A1m | 只用键盘走完主流程 · The whole game by keyboard alone | 人工 · by hand | 未运行 · not run |  |
 | A2 | 读屏读出主要按钮 · A screen reader names the main buttons | 自动 · automatic | 达标 · pass | 10 named controls, e.g. button "出击战役", button "◀ 上一关", button "下一关 ▶" |
 | A3 | 尊重 prefers-reduced-motion · prefers-reduced-motion is honoured | 自动 · automatic | 达标 · pass | the code reads prefers-reduced-motion or offers a setting |
@@ -44,10 +44,20 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 ## 人工与真机结果 · By hand and on devices
 
-- A1m、S4：由本目录的 `test/accept.mjs` 在无头 Chromium 里覆盖——只用键盘走完标题、设置、一局和结算，存档改坏后标题显示提示并重新开始。没有由人另做，也没有用真读屏。 · Covered by this folder's acceptance script in headless Chromium: the whole path by keyboard, and the notice after a broken save. Not done again by a person, nor with a real screen reader.
-- T1、F2、E4、I2：未运行 · not run.
+### 2026-12-19 · 立体场景与操作复测 · Scene and control checks
 
-## 负数触点回归 · Signed touch regression (2026-11-29)
+- Node 26.7.0，20 项单测。验收脚本覆盖转向、主炮、暂停、转屏和继续、中英切换、退出、坏档提示及异步文字释放。结算由测试局面触发。标题、设置和首战的三组同尺寸截图均已对照。 · 20 Node tests. The browser walk covers steering, the cannon, pause, rotation and resume, language changes, exit, broken saves and pending label disposal. A test fixture triggers victory. Title, settings and battle images were reviewed side by side.
+- PC Edge，WebGL2，1280×720。相同种子和战役入口，改版前后首战采样帧的 3D 绘制调用由 80 降到 59，帧间隔 p95 均为 4.3 ms。切到 393×852、873×269 再回到 1280×720，保持同一场战斗、界面舞台和渲染器。 · Edge on PC, WebGL2. At the same seed and campaign start, sampled 3D draw calls went from 80 to 59 with a p95 interval of 4.3 ms in both runs. The match, overlay and renderer survived all three resizes.
+- Galaxy Z Fold7，Android 17，Chrome 159，873×269。在独立标签中从标题触控进入战役，主炮发射后进入装填。首领场景直接进入。首战与首领帧间隔 p95 分别为 16.7 / 16.7 ms。 · Scripted touch on a physical Fold7 entered the campaign and fired the cannon and started reloading. The boss scene was opened directly. Campaign and boss p95 intervals were 16.7 / 16.7 ms.
+- 每段约 2.2 秒，记录浏览器动画回调间隔，最终 PC 和手机首领场景最长间隔分别为 4.4 和 33.2 ms。未覆盖整局手玩、中端手机续航、真手柄、读屏、后台声音和计时恢复。 · Each sample spans about 2.2 s of animation callbacks. The final boss samples peaked at 4.4 ms on PC and 33.2 ms on the phone. Full manual runs, sustained mid-range performance, physical gamepads, screen readers and background audio/timer recovery remain unverified.
+- 首领战曾出现 54.2 ms 的间隔。另一次从入场前记录 WebGL2 调用，发现反应装甲与跳弹火花在战斗中首次链接，两次同步状态查询分别耗时 256 和 53 ms。`src/view/scene3d.mjs` 将这两种材质加入预热。相同路线再测两次，每次从首领入场到其后 4.6 秒，均无新程序链接。 · A separate trace around boss entry caught reactive armor and ricochet sparks linking on first use, with synchronous status checks of 256 and 53 ms. Both variants are now prewarmed. Two repeat traces recorded zero new links through the first 4.6 seconds of the raid.
+- 可选 WebGPU，PC 从机库按 Enter 进入首战，旧版和换模后均观测到进入草地区域时临时创建半透明装甲管线。加入 `preparePipelines` 后，两轮各 5.2 秒的记录中，战斗就绪后未再创建渲染管线，帧间隔都未超过 25 ms。Fold7 以同一参数抽测首战和首领，帧间隔 p95 均为 16.7 ms。 · With `?backend=webgpu`, both builds created blended armor pipelines in combat before warmup. After adding `preparePipelines`, two 5.2 s PC runs recorded no pipeline creation after battle readiness and no frame interval above 25 ms. Fold7 samples had a p95 of 16.7 ms in the campaign and the raid.
+
+## 历史记录 · Earlier checks
+
+以下记录使用较早的引擎，当前版结果见上表。 · These earlier engine checks are separate from this revision.
+
+### 负数触点回归 · Signed touch regression (2026-11-29)
 
 - Node v26.7.0 通过 14 项测试。更新到 `af03b682` 后，Edge 158 / SwiftShader 的浏览器验收通过 9 项，标题和设置截图相对既有基线的差异为 0.93% 和 0.31%，与更新前相同。引擎验收没有警告或失败请求。 · The engine refresh passed 14 Node tests and all nine browser checks, with the same title and settings baseline diffs as before.
 - Edge 模拟触屏将 `-1900002345` 送到画布上的「设置」。旧副本留在标题页，新副本捕获并释放同一个 ID 后打开设置。此项使用桌面浏览器合成触点。 · Synthetic touch in desktop Edge reproduced the dropped tap before the upgrade and opened Settings after it, preserving the signed ID through capture and release.

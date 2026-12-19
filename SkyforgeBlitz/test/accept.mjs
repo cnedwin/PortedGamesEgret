@@ -24,6 +24,19 @@ try {
   const title = await matchBaseline(page, GAME, 'title');
   check(title.written || title.passed, `title looks as its baseline (${(title.share * 100).toFixed(2)}% differs)`);
 
+  // Navigate away in the same turn as a HUD text change, before it is laid out.
+  check(await page.evaluate(async () => {
+    const { game } = window.egretGame.app;
+    const { createScreenKit } = await import('./src/ui/kit.mjs');
+    const scope = game.engine.createScope();
+    const ui = createScreenKit(game, scope);
+    const line = await ui.label(game.stage, '01', { x: -200, width: 96 });
+    const pending = line.set('02');
+    ui.dispose();
+    await pending;
+    return line.display.isDisposed;
+  }), 'closing a screen while a label is changing releases it safely');
+
   // 设置面板：基线对比、Space 切换音效开关存档、切换英文检查无障碍按钮标签
   await page.evaluate(() => window.egretGame.app.go('settings'));
   await until(page, () => window.egretGame.ready && window.egretGame.screen === 'settings');
@@ -76,6 +89,25 @@ try {
   await until(page, () => (window.egretGame.app.match?.terrain.craters.length ?? 0) > 0, 15);
   const craterCount = await page.evaluate(() => window.egretGame.app.match.terrain.craters.length);
   check(craterCount >= 1, `Trident volley carved ${craterCount} molten 3D crater(s) into the SDF island`);
+
+  // The camera and the cratered island must survive a rotation mid-turn.
+  const shot = await page.evaluateHandle(() => {
+    const { match, overlay, worldView, game } = window.egretGame.app;
+    return { match, overlay, worldView, first: game.stage.getChildAt(0) };
+  });
+  for (const [width, height] of [[393, 852], [960, 540]]) {
+    await page.setViewportSize({width, height});
+    await until(page, () => window.egretGame.ready &&
+      window.egretGame.app.stage.orientation === (innerHeight > innerWidth ? 'portrait' : 'landscape'));
+    await page.waitForTimeout(350);
+    const retained = await page.evaluate(old => {
+      const { match, overlay, worldView } = window.egretGame.app;
+      return old.match === match && old.overlay === overlay && old.worldView === worldView &&
+        old.first.isDisposed && match.terrain.craters.length > 0;
+    }, shot);
+    check(retained, 'turning the device keeps the crater, match and camera at ' + width);
+  }
+  await shot.dispose();
 
   // 验证熔炉机械巨龙首领战（Boss Raid）场景、熔岩海着色器与巨龙多部位三维组装零报错渲染
   await page.evaluate(() => window.egretGame.app.go('play', { mode: 'boss', playerHeroes: ['buck', 'vex'] }));

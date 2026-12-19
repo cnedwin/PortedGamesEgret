@@ -5,20 +5,21 @@
 // controls (`createActionControl` pressed, `createToggleControl` on or off, `createRangeControl` a value,
 // `createSelectionGroup` the chosen one), their keys are bound by `createControlKeys`, and what a screen reader finds is
 // a node of the engine's semantic tree. This file only paints each state; a new game changes its colours and shapes here.
+import { cut, stencil } from './emblems.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createActionControl, createControlKeys, createRangeControl, createSelectionGroup, createToggleControl } from '@egret/engine/ui';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 /** The palette: a night blue, an amber accent, a red for the main button, a teal for what is on, and paper. */
 export const INK = 0x0e1420,
   NIGHT = 0x1d2a3e,
-  AMBER = 0xf0b85a,
+  AMBER = 0xffbf3c,
   RED = 0xb8503a,
-  TEAL = 0x3f9a92,
-  PAPER = 0xf3ead6;
+  TEAL = 0x18bfce,
+  PAPER = 0xf3f8ff;
 const GOLD = AMBER,
   LACQUER = RED;
 
-export const FONT = '"Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif';
+export const FONT = '"Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Segoe UI", system-ui, sans-serif';
 export const SANS = '"Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", sans-serif';
 
 const stops = (...pairs) => pairs.map(([offset, color, alpha = 1]) => ({ offset, color, alpha }));
@@ -38,12 +39,17 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
   const focusShown = () => keyboard?.getSnapshot().focusVisible;
 
   /** A line of text in the page's fonts, made by the game, placed when its words are ready. */
-  async function label(container, text, { x = 0, y = 0, size = 22, color = 0xf0e4c8, family = FONT, weight = 400, align = 'left', width } = {}) {
+  async function label(container, text, { x = 0, y = 0, size = 22, color = PAPER, family = FONT, weight = 700, align = 'left', width, maxWidth = width } = {}) {
     const made = await game.createLabel({ text, fontSize: size, color, fontFamily: family, fontWeight: weight, locale });
     own({ dispose: () => made.dispose() });
     container.addChild(made.display);
     const place = () => {
-      const w = made.display.width;
+      // The font can finish loading after navigation or a screen rotation.
+      if (made.display.isDisposed) return;
+      made.display.scaleX = 1;
+      const natural = made.display.width;
+      const w = Math.min(natural,maxWidth ?? natural);
+      if (natural > w) made.display.scaleX = w / natural;
       made.display.x = align === 'center' ? x + ((width ?? 0) - w) / 2 : align === 'right' ? x - w : x;
       made.display.y = y;
     };
@@ -52,6 +58,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
     return {
       display: made.display,
       async set(words) {
+        if (made.display.isDisposed || made.text === words) return;
         made.text = words;
         await made.ready;
         place();
@@ -71,7 +78,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
    * A lacquered button with words on it. `onActivate` runs on a press that is released on it, on Space or
    * Enter while it holds the focus, and when assistive technology activates it.
    */
-  async function button({ x, y, width = 160, height = 48, text, sub, onActivate, name = text, primary = false, container = parent, small = false, disabledAlpha = 0.45 }) {
+  async function button({ x, y, width = 160, height = 48, text, sub, onActivate, name = text, primary = false, container = parent, small = false, icon, size = small ? 16 : 22, disabledAlpha = 0.45 }) {
     const id = `${prefix}-button-${++serial}`;
     const root = container.addChild(scope.use(new DisplayObjectContainer())),
       ring = root.addChild(scope.use(new Sprite())),
@@ -80,8 +87,11 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
     root.y = y;
     face.touchEnabled = true;
     face.hitArea = { x: 0, y: 0, width, height };
-    const words = await label(root, text, { x: 0, y: (sub ? height * 0.1 : (height - (small ? 18 : 22) * 1.25) / 2), size: small ? 18 : 22, align: 'center', width, color: primary ? 0xfff2d6 : 0xf0e4c8, weight: 600 });
-    const under = sub ? await label(root, sub, { x: 0, y: height * 0.62, size: 12, align: 'center', width, color: 0xc8bba0, family: SANS }) : null;
+    const titleY = sub ? 5 : (height - size * 1.3) / 2;
+    const padding = icon ? 47 : 0;
+    const words = await label(root, text, { x: padding, y: titleY, size, align: icon ? 'left' : 'center', width,
+      maxWidth: width - padding - 12, color: primary ? 0x251b15 : PAPER, weight: 900 });
+    const under = sub ? await label(root, sub, { x: 0, y: height - 18, size: 12, align: 'center', width, color: PAPER, family: SANS }) : null;
     const state = { enabled: true };
     const action = own(createActionControl({ input, target: face, onActivate: () => {
         sound?.play('tap');
@@ -93,19 +103,29 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
         g = face.graphics,
         focused = focusShown() && focusId() === id;
       g.clear();
-      g.lineStyle(2, INK, 1);
-      const top = primary ? 0xb8503a : 0x2a3c56,
-        bottom = primary ? 0x6e2c20 : 0x151f30;
-      g.beginLinearGradientFill(0, 0, 0, height, stops([0, pressed ? bottom : top], [1, pressed ? top : bottom]))
-        .drawRoundRect(0, pressed ? 2 : 0, width, height, 10, 10)
-        .endFill();
-      g.lineStyle(1.5, state.enabled ? GOLD : 0x6a6050, state.enabled ? (primary ? 0.85 : 0.48) : 0.5);
-      g.drawRoundRect(4, (pressed ? 2 : 0) + 4, width - 8, height - 8, 7, 7);
-      g.lineStyle(0);
+      const y = pressed ? 2 : 0;
+      const top = primary ? 0xffdb56 : 0x30445a;
+      const bottom = primary ? 0xff9a17 : 0x142438;
+      g.lineStyle(2,INK).beginLinearGradientFill(0,0,0,height,stops([0,pressed?bottom:top],[1,pressed?top:bottom]));
+      cut(g,0,y,width,height,9).endFill().lineStyle(0);
+      g.lineStyle(1.2,primary ? 0xffec96 : 0x617d92,0.9);
+      cut(g,2,y+2,width-4,height-4,8).lineStyle(0);
+      if (icon) stencil(g,icon,24,y+height/2,icon === 'modeBoss' ? 0xff8860 : icon === 'go' ? INK : 0x8ce5ff);
+      if (icon === 'go') {
+        for(let i=0;i<4;i++) {
+          const a=width-68+i*11;
+          g.beginFill(0x85451d,0.36).moveTo(a,y+height-7).lineTo(a+18,y+7)
+            .lineTo(a+24,y+7).lineTo(a+6,y+height-7).lineTo(a,y+height-7).endFill();
+        }
+      }
       ring.graphics.clear();
-      if (focused) ring.graphics.lineStyle(3, 0xffe08a, 1).drawRoundRect(-4, -4, width + 8, height + 8, 14, 14).lineStyle(0);
+      if (focused) {
+        ring.graphics.lineStyle(3,AMBER,1);
+        cut(ring.graphics,-4,-4,width+8,height+8,10).lineStyle(0);
+      }
       root.alpha = state.enabled ? 1 : disabledAlpha;
-      words.display.y = (sub ? height * 0.1 : (height - (small ? 18 : 22) * 1.25) / 2) + (pressed ? 2 : 0);
+      words.display.y = titleY + y;
+      if (under) under.display.y = height - 18 + y;
     }
     painters.push(paint);
     paint();
@@ -240,7 +260,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
       face.x = index * each;
       face.touchEnabled = true;
       face.hitArea = { x: 0, y: 0, width: each, height };
-      const made = await label(root, words, { x: index * each, y: (height - 22) / 2, size: 17, align: 'center', width: each, family: SANS });
+      const made = await label(root, words, { x: index * each, y: (height - 19) / 2, size: 15, maxWidth: each - 12, weight: 800, align: 'center', width: each, family: SANS });
       faces.push({ key, face, words: made });
     }
     strip.hitArea = { x: 0, y: 0, width, height };
@@ -263,9 +283,9 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
         const g = face.graphics,
           on = group.selected === key;
         g.clear();
-        g.lineStyle(2, INK, 1).beginFill(on ? 0x2e8c86 : 0x1c2436, on ? 1 : 0.85).drawRoundRect(2, 0, each - 4, height, 10, 10).endFill();
-        if (on) g.lineStyle(1.5, GOLD, 0.9).drawRoundRect(5, 3, each - 10, height - 6, 7, 7);
-        g.lineStyle(0);
+        g.lineStyle(1.5, on ? GOLD : 0x536c80).beginFill(on ? 0x145770 : 0x142134, 0.96);
+        cut(g,3,1,each-6,height-2).endFill().lineStyle(0);
+        if (on) g.beginFill(AMBER).drawRect(10,height-5,each-22,4).endFill();
       }
       strip.graphics.clear();
       if (focused) strip.graphics.lineStyle(3, 0xffe08a, 1).drawRoundRect(-4, -4, width + 8, height + 8, 14, 14).lineStyle(0);
@@ -285,16 +305,24 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
     return { id, group, paint };
   }
 
-  /** A panel of paper and lacquer behind a part of the screen. */
+  /** Armor plating with a warning stripe on the upper edge. */
   function panel({ x, y, width, height, container = parent, alpha = 0.92 }) {
     const sprite = container.addChild(scope.use(new Sprite())),
       g = sprite.graphics;
     sprite.x = x;
     sprite.y = y;
-    g.lineStyle(3, INK, 1);
-    g.beginLinearGradientFill(0, 0, 0, height, stops([0, 0x26324c, alpha], [1, 0x121826, alpha])).drawRoundRect(0, 0, width, height, 16, 16).endFill();
-    g.lineStyle(1.5, GOLD, 0.6).drawRoundRect(8, 8, width - 16, height - 16, 10, 10).lineStyle(0);
-    g.beginFill(GOLD, 0.9).drawRect(20, 0, width - 40, 4).endFill();
+    g.lineStyle(2,INK).beginLinearGradientFill(0,0,0,height,stops([0,0x1e3448,alpha],[1,0x0a1422,alpha]));
+    cut(g,0,0,width,height,16).endFill().lineStyle(0);
+    g.lineStyle(1.5,0x56738b);
+    cut(g,4,4,width-8,height-8,14).lineStyle(0);
+    g.beginFill(GOLD).drawRect(20,0,width/3,4).endFill();
+    for (let n=0;n<5;n++) {
+      const a = width - 75 + 11*n;
+      g.beginFill(GOLD,0.84).moveTo(a,12).lineTo(a+5,4).lineTo(a+11,4).lineTo(a+6,12).lineTo(a,12).endFill();
+    }
+    for (const x of [13,width-18]) {
+      g.beginFill(0x577085).drawRect(x,height-17,5,5).endFill();
+    }
     return sprite;
   }
 
@@ -319,6 +347,9 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
       }
       owned.length = 0;
       painters.length = 0;
+      // Every screen (including a pause overlay) has its own Engine scope.
+      // Unbind controls and labels first, then retire the complete display tree.
+      scope.dispose();
     }
   };
 }

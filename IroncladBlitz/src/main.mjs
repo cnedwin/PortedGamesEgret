@@ -87,6 +87,7 @@ document.documentElement.lang = getLanguage() === 'zh' ? 'zh-CN' : 'en';
 if (problems.some((kind) => kind !== 'write-failed')) app.notice = t('saveReset');
 
 let screen = null;
+let currentOptions = {};
 let going = Promise.resolve();
 let projection = null;
 let browserActions = null;
@@ -95,12 +96,13 @@ let sinceSync = 0;
 let lastFocus = '';
 let semanticsDirty = true;
 
-async function show(name, next) {
+async function show(name, next, resume) {
   const old = screen;
   screen = null;
   old?.dispose();
   app.screenName = name;
-  screen = await SCREENS[name](app, next);
+  currentOptions = next;
+  screen = await SCREENS[name](app, next, resume);
   frameHost.dataset.screen = name;
   semanticsDirty = true;
   app.semantics.publish();
@@ -157,9 +159,10 @@ async function boot() {
     height: 540,
     portrait: { width: 390, height: 760 },
     fit: 'expand',
-    uiScale: { min: 1, max: 1.35 },
+    uiScale: { max: 1.35 },
     blendSpace: 'srgb',
     passThrough: true,
+    renderMode: 'on-demand',
     pixelRatio: app.scene3d.software ? 1 : 2,
     webgl2PageBatching: 'single-page',
     update: frame,
@@ -191,11 +194,21 @@ async function boot() {
       passKeys: ['Tab', 'F5', 'F11', 'F12']
     })
   );
-  app.game.onScreenChange(() => {
+  // Reposition controls without restarting the sector, advancing a paused
+  // simulation or resetting a selected vehicle during a browser-bar resize.
+  let layoutTimer;
+  app.stage = app.game.screen;
+  app.game.onScreenChange(plan => {
+    const previous = app.stage;
+    app.stage = plan;
     projection?.sync(app.game.frame);
-    if (screen && app.screenName !== 'play') {
-      void app.go(app.screenName);
-    }
+    if (previous.width === plan.width && previous.height === plan.height) return;
+    clearTimeout(layoutTimer);
+    layoutTimer = setTimeout(() => {
+      going = going.then(() => {
+        if (screen) return show(app.screenName, currentOptions, screen.resumeState?.());
+      }).catch(cause => console.error(cause));
+    }, 90);
   });
   app.overlayCanvas.addEventListener('pointerdown', () => app.overlayCanvas.focus({ preventScroll: true }));
   app.overlayCanvas.focus({ preventScroll: true });
