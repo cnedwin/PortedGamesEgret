@@ -8,7 +8,7 @@
 
 import { mountCrest } from './ui/emblems.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
-import { createActionControl } from '@egret/engine/ui';
+import { createActionControl, createRangeControl } from '@egret/engine/ui';
 import { createGestures } from '@egret/engine/web/gestures';
 import { CAMPAIGN_STAGES, TRICK_TRIALS } from './sim/arenas.mjs';
 import { HEROES, HERO_ORDER, MOD_ORDER, TACTICAL_MODS } from './sim/heroes.mjs';
@@ -23,7 +23,7 @@ import {
 } from './sim/match.mjs';
 import { COMMAND_TYPES } from './sim/protocol.mjs';
 import { getLanguage, t } from './i18n.mjs';
-import { recordMatchResult, totalCampaignStars } from './saves.mjs';
+import { campaignResult, captainBadge, earnedTactic, recordMatchResult, totalCampaignStars } from './saves.mjs';
 import { createCombatBitmapFont } from './ui/combat-font.mjs';
 import { CYAN, GOLD, INK, ORANGE, PURPLE, createScreenKit } from './ui/kit.mjs';
 
@@ -40,14 +40,28 @@ const HERO_KEYS = {
   rex: 'hero_rex'
 };
 
+function tacticName(id) {
+  return t('tactic_' + CAMPAIGN_STAGES.find(stage => stage.id === id).tactic);
+}
+
+function recordText(record) {
+  if (!record.bestShots) return t('noBest');
+  const team = [record.captain, record.partner].filter(Boolean).map(id => t(HERO_KEYS[id] + '_short')).join(' + ');
+  return t('bestRun', { shots: record.bestShots, team });
+}
+
 // Modal pages keep their designed proportions in the expanded logical viewport.
 function modalRoot(app, scope) {
   const tall = app.stage.height > app.stage.width;
   const width = tall ? 540 : 1280;
   const height = tall ? 960 : 720;
   const root = app.game.stage.addChild(scope.use(new DisplayObjectContainer()));
-  root.x = (app.stage.width - width) / 2;
-  root.y = (app.stage.height - height) / 2;
+  if (!tall && app.touch && app.stage.width > 1700) {
+    root.scaleX = 1.25;
+    root.scaleY = 1.08;
+  }
+  root.x = (app.stage.width - width * root.scaleX) / 2;
+  root.y = (app.stage.height - height * root.scaleY) / 2;
   return { root, width, remove: () => root.parent?.removeChild(root) };
 }
 
@@ -181,11 +195,12 @@ export async function setupScreen(app, options = {}, resume) {
   };
 
   const tall = app.stage.height > app.stage.width;
+  const paired = mode === 'campaign' || mode === 'boss';
   const outer = tall ? 14 : 140;
   const width = tall ? 512 : 1000;
   const x = tall ? 34 : 190;
   const inner = modal.width - x * 2;
-  const heroOptions = HERO_ORDER.map((id) => [id, t(HERO_KEYS[id] + (tall ? '_short' : ''))]);
+  const heroOptions = HERO_ORDER.map((id) => [id, t(HERO_KEYS[id] + (tall || paired ? '_short' : ''))]);
   kit.panel({ x: outer, y: tall ? 72 : 54, width, height: tall ? 810 : 612, alpha: 0.96, accentColor: GOLD });
 
   const headerMap = {
@@ -206,54 +221,89 @@ export async function setupScreen(app, options = {}, resume) {
   });
 
   const heroDescLabel = await kit.label(modal.root, t(`${HERO_KEYS[config.heroId]}_desc`), {
-    x,
-    y: tall ? 265 : 236,
-    width: inner,
-    align: 'center',
-    size: 16,
-    color: CYAN
+    x, y: paired ? (tall ? 230 : 219) : tall ? 265 : 236, width: inner,
+    align: 'center', size: paired ? 18 : 16, color: CYAN
   });
 
-  await kit.choice({
-    x,
-    y: tall ? 200 : 174,
-    width: inner,
-    text: t('pickHero'),
+  let partnerChoice, refreshStage;
+  const choiceWidth = paired && !tall ? inner / 2 - 12 : inner;
+  if (paired && config.heroId === config.secondHeroId) {
+    config.secondHeroId = HERO_ORDER.find(id => id !== config.heroId);
+  }
+  const captainChoice = await kit.choice({
+    x, y: paired ? (tall ? 176 : 158) : tall ? 200 : 174,
+    width: choiceWidth,
+    text: t(paired ? 'pickCaptain' : 'pickHero'),
     selected: config.heroId,
     options: heroOptions,
-    onChange: (id) => {
+    onChange: id => {
+      const previous = config.heroId;
       config.heroId = id;
+      if (id === config.secondHeroId) partnerChoice?.group.select(previous);
       void heroDescLabel.set(t(`${HERO_KEYS[id]}_desc`));
+      refreshStage?.();
     }
   });
+  if (paired) {
+    partnerChoice = await kit.choice({
+      x: tall ? x : x + choiceWidth + 24, y: tall ? 284 : 158,
+      width: choiceWidth, text: t('pickPartner'), selected: config.secondHeroId, options: heroOptions,
+      onChange: id => {
+        const previous = config.secondHeroId;
+        config.secondHeroId = id;
+        if (id === config.heroId) captainChoice.group.select(previous);
+      }
+    });
+  }
 
   if (mode === 'campaign') {
-    const stars = app.save.data.campaignStars ?? {};
+    const { campaignStars, stageRecords } = app.save.data;
     const cols = tall ? 2 : 3;
     const gap = tall ? 12 : 24;
     const itemW = (inner - gap * (cols-1)) / cols;
     const stageBtns = [];
-
-    await kit.label(modal.root, t('pickStage'), { x, y: tall ? 318 : 278, size: 17, color: GOLD });
-    for (const [i, st] of CAMPAIGN_STAGES.entries()) {
-        const stStars = '★'.repeat(stars[st.id] ?? 0) + '☆'.repeat(3 - (stars[st.id] ?? 0));
-        const btn = await kit.button({
-          x: x + (i % cols) * (itemW + gap),
-          y: (tall ? 358 : 312) + Math.floor(i / cols) * (tall ? 104 : 82),
-          width: itemW,
-          height: tall ? 88 : 68,
-          fontSize: tall ? 18 : 20,
-          text: t(`stage_${st.index}`),
-          sub: `${stStars} · ${t(`arena_${st.arenaId}`)}`,
-          active: config.stageId === st.id,
-          accent: st.isBossStage ? 'boss' : null,
-          onActivate: () => {
-            config.stageId = st.id;
-            for (const item of stageBtns) item.btn.setActive(item.id === st.id);
-          }
-        });
-        stageBtns.push({ id: st.id, btn });
+    let won = 0;
+    for (const {id} of CAMPAIGN_STAGES) {
+      for (const hero of HERO_ORDER) if (stageRecords[id].badges & captainBadge(hero)) won++;
     }
+    const labelY = tall ? 344 : 252;
+    await kit.label(modal.root, t('pickStage'), { x, y: labelY, size: 18, color: GOLD });
+    await kit.label(modal.root, t('badgeProgress', { won }), {
+      x: x+inner, y: labelY, size: 18, color: GOLD, align: 'right'
+    });
+    for (const [i, st] of CAMPAIGN_STAGES.entries()) {
+      const n = campaignStars[st.id];
+      const stars = '★'.repeat(n) + '☆'.repeat(3 - n);
+      const btn = await kit.button({
+        x: x + (i % cols) * (itemW + gap),
+        y: (tall ? 378 : 287) + Math.floor(i / cols) * 81,
+        width: itemW, height: 69, fontSize: tall ? 18 : 20,
+        text: t(`stage_${st.index}`), sub: stars,
+        active: config.stageId === st.id, accent: st.isBossStage ? 'boss' : null,
+        onActivate: () => { config.stageId = st.id; refreshStage(); }
+      });
+      stageBtns.push({ st, stars, btn });
+    }
+    const detail = (y, size, color) => kit.label(modal.root, '', { x, y, width: inner, align: 'center', size, color });
+    const tactic = await detail(tall ? 629 : 455, 21, GOLD);
+    const record = await detail(tall ? 670 : 490, 18, CYAN);
+    const rule = await detail(tall ? 704 : 523, 16, 0xd5e0ff);
+    refreshStage = () => {
+      const mask = captainBadge(config.heroId);
+      for (const { st, stars, btn } of stageBtns) {
+        const collected = stageRecords[st.id].badges & mask;
+        btn.setActive(config.stageId === st.id);
+        void btn.setSub(`${stars}  ${collected ? '◆' : '◇'} ${t('arena_' + st.arenaId)}`);
+      }
+      const current = stageRecords[config.stageId];
+      void tactic.set((current.badges & mask ? '◆ ' : '◇ ') + tacticName(config.stageId));
+      void record.set(recordText(current));
+      void rule.set(t('badgeRule'));
+    };
+    refreshStage();
+    await kit.label(modal.root, t('partnerHint'), {
+      x, y: tall ? 834 : 637, width: inner, align: 'center', size: 16, color: CYAN
+    });
   } else if (mode === 'boss') {
     kit.panel({ x, y: tall ? 345 : 294, width: inner, height: tall ? 240 : 185, alpha: 0.78, accentColor: ORANGE });
     await kit.label(modal.root, t('bossName'), {
@@ -367,7 +417,7 @@ export async function setupScreen(app, options = {}, resume) {
   }
 
   const startBattle = () => {
-    const second = HERO_ORDER.find((h) => h !== config.heroId) ?? 'vex';
+    const second = paired ? config.secondHeroId : HERO_ORDER.find(h => h !== config.heroId);
     app.go('play', {
       mode: config.mode,
       stageId: config.stageId,
@@ -420,6 +470,7 @@ export async function playScreen(app, matchOptions = {}, resume) {
 
   const {width: STAGE_W, height: STAGE_H} = app.stage;
   const tall = STAGE_H > STAGE_W;
+  const wide = app.touch && !tall && STAGE_W >= 1800;
   const bmpFont = await createCombatBitmapFont(app.game);
 
   // 建立确定性对局核心并挂载到 2.5D World3D 立体场景
@@ -467,57 +518,85 @@ export async function playScreen(app, matchOptions = {}, resume) {
       color,
       align: 'center'
     });
-    popups.push({
+    const popup = {
       node,
       worldX,
       worldY,
       rise: 0,
       age: 0,
       life: 1.15
-    });
+    };
+    popups.push(popup);
+    return popup;
   }
 
   app.onCombatToast = (ev) => {
-    if (ev.kind === 'floating_damage') {
-      const prefix = ev.weakPoint ? '★-' : ev.crit ? '!-' : '-';
-      const col = ev.weakPoint ? 0x28f4ff : ev.crit ? 0xffbf2e : 0xff6842;
-      spawnPopup(ev.x, ev.y + 0.6, `${prefix}${ev.amount}`, col, ev.crit || ev.weakPoint ? 34 : 26);
-      if (ev.airtimeBonus >= 15) {
-        spawnPopup(ev.x, ev.y + 1.45, `+${ev.airtimeBonus}%`, PURPLE, 21);
+    if (ev.kind === 'floating_damage' || ev.kind === 'damage') {
+      if (ev.chargedId) {
+        const recipient = match.actors.find(a => a.id === ev.chargedId);
+        app.sound.play('hit');
+        void bannerAlertLabel.set(t('aimRelay', { hero: t(HERO_KEYS[recipient.heroId] + '_short') }));
+        bannerAlertTimer = 2.2;
+      }
+      // One rolling number per target keeps a cluster readable and
+      // avoids creating a new bitmap text tree for every fragment.
+      const previous = popups.find(p => p.targetId === ev.targetId && p.age < 0.45);
+      const amount = ev.amount + (previous?.amount ?? 0);
+      const weak = ev.weakPoint || previous?.weak;
+      const crit = ev.crit || previous?.crit;
+      const prefix = weak ? '★-' : crit ? '!-' : '-';
+      const col = weak ? 0x28f4ff : crit ? 0xffbf2e : 0xff6842;
+      const text = prefix + amount;
+      const popup = previous ?? spawnPopup(ev.x, ev.y + 0.6, text, col, crit || weak ? 34 : 26);
+      Object.assign(popup, { targetId: ev.targetId, amount, weak, crit });
+      if (previous) {
+        popup.node.setText(text);
+        popup.node.setColor(col);
+        popup.worldX = ev.x;
+        popup.worldY = ev.y + 0.6;
+        popup.rise = popup.age = 0;
+      } else if (ev.airtimeBonus >= 15) {
+        spawnPopup(ev.x, ev.y + 1.45, '+' + ev.airtimeBonus + '%', PURPLE, 21);
       }
     } else if (ev.kind === 'pitfall_ko') {
       spawnPopup(ev.x, ev.y + 2.4, 'K.O.!', 0xff3b2f, 38);
     } else if (ev.kind === 'boss_part_shattered') {
-      spawnPopup(ev.x, ev.y + 1.2, `-${ev.bonusDamage}!`, CYAN, 36);
       void bannerAlertLabel.set(t('bossPartBrokenMsg'));
       bannerAlertTimer = 3.2;
     } else if (ev.kind === 'boss_staggered') {
+      app.sound.play('stagger');
       void bannerAlertLabel.set(t('bossStaggeredMsg'));
       bannerAlertTimer = 3.2;
     } else if (ev.kind === 'boss_telegraph') {
+      app.sound.play('warning');
       void bannerAlertLabel.set(t('bossAlertBreath'));
       bannerAlertTimer = 4.2;
+    } else if (ev.kind === 'support_used' && ev.modId === 'shield') {
+      app.sound.play('shield');
     } else if (ev.kind === 'support_used' && ev.modId === 'heal') {
+      app.sound.play('heal');
       spawnPopup(ev.x, ev.y + 0.8, `+${ev.amount}`, 0x4dff98, 28);
     }
   };
 
   // Wind, turn order and warnings share the center line on both orientations.
   const cx = STAGE_W / 2;
-  const deckX = tall ? cx - 270 : Math.max(0,(STAGE_W-1680)/2);
+  const deckX = tall ? cx - 270 : Math.max(0,(STAGE_W - (wide ? 2250 : 1680))/2);
   const deckY = STAGE_H - (tall ? 960 : 720);
   const spread = tall ? 0 : STAGE_W - 1280 - deckX * 2;
   const bannerY = tall ? 79 : 14;
-  const badgeW = tall ? 504 : 510;
-  const bossW = tall ? 504 : 640;
-  const bossY = bannerY + 82;
-  kit.panel({x: cx - badgeW/2, y: bannerY, width: badgeW, height: 72, alpha: 0.96, accentColor: CYAN});
+  const badgeW = wide ? 756 : tall ? 504 : 510;
+  const bossW = wide ? 756 : tall ? 504 : 640;
+  const hudH = wide ? 110 : 96;
+  const bossY = bannerY + hudH + 6;
+  kit.panel({x: cx - badgeW/2, y: bannerY, width: badgeW, height: hudH, alpha: 0.96, accentColor: CYAN});
   const hudLine = (text, x, y, width, size, color) => kit.label(app.game.stage, text, {
     x,y,width,align:'center',size,color,weight:800
   });
-  const windLabel = await hudLine(t('windCalm'),cx-237,bannerY+9,200,23,CYAN);
-  const turnStatusLabel = await hudLine('',cx-232,bannerY+41,464,16,0xf8eaf2);
-  const ctQueueLabel = await hudLine('',cx-20,bannerY+13,249,16,GOLD);
+  const windLabel = await hudLine(t('windCalm'), cx-badgeW/2+12, bannerY+7, badgeW*0.37, wide ? 29 : 23, CYAN);
+  const turnStatusLabel = await hudLine('', cx-badgeW/2+17, bannerY+(wide ? 43 : 37), badgeW-34, wide ? 23 : 18, 0xf8eaf2);
+  const ctQueueLabel = await hudLine('', cx-badgeW*0.08, bannerY+11, badgeW*0.54, wide ? 23 : 17, GOLD);
+  const tacticLabel = await hudLine('', cx-badgeW/2+17, bannerY+(wide ? 73 : 62), badgeW-34, wide ? 22 : 17, GOLD);
   let bossTitleLabel, bossSubLabel;
   if (match.boss) {
     kit.panel({x:cx-bossW/2,y:bossY,width:bossW,height:72,alpha:0.95,accentColor:ORANGE});
@@ -531,43 +610,62 @@ export async function playScreen(app, matchOptions = {}, resume) {
   alertPlate.visible = false;
   const bannerAlertLabel = await hudLine('',cx-alertW/2+12,alertY+11,alertW-24,18,GOLD);
 
+  const topStyle = { y:16, height:wide?76:50, small:true, fontSize:wide?25:18 };
   await kit.button({
-    x:deckX+18,y:16,width:tall?130:116,height:50,text:t('pauseExit'),small:true,onActivate:()=>app.go('title')
+    ...topStyle, x:deckX+18,width:wide?180:tall?130:116,text:t('pauseExit'),onActivate:()=>app.go('title')
   });
   await kit.button({
-    x:deckX+(tall?164:144),y:16,width:tall?174:138,height:50,text:t('zoomReset'),small:true,
+    ...topStyle, x:deckX+(wide?214:tall?164:144),width:wide?200:tall?174:138,text:t('zoomReset'),
     onActivate:()=>app.worldView.resetCameraFraming()
   });
   await kit.button({
-    x:deckX+(tall?354:1112+spread),y:16,width:tall?168:150,height:50,text:t('skipTurn'),small:true,
+    ...topStyle, x:deckX+(tall?354:(wide?1062:1112)+spread),width:wide?200:tall?168:150,text:t('skipTurn'),
     onActivate:()=>{
       const actor = getHumanControllableActor(match);
-      if (actor) applyTurnCommand(match, { actorId: actor.id, type: COMMAND_TYPES.SKIP, payload: {} });
+      if (actor && canHumanAct() && !dragAim && !chargingKey && !chargingButton) {
+        applyTurnCommand(match, { actorId: actor.id, type: COMMAND_TYPES.SKIP, payload: {} });
+      }
     }
   });
 
   // In portrait the eight tactical slots reflow to two rows above the movement and fire keys.
-  const barX = deckX + (tall ? 30 : 310);
-  const barY = deckY + (tall ? 796 : 651);
-  const barW = tall ? 480 : 682 + spread;
-  const barH = 20;
-  const meterY = barY + 31;
+  const barX = deckX + (tall ? 30 : wide ? 420 : 310);
+  const barY = deckY + (tall ? 796 : wide ? 641 : 651);
+  const barW = tall ? 480 : (wide ? 525 : 682) + spread;
+  const barH = wide ? 30 : 20;
+  const meterY = barY + barH + 11;
   const halfBar = (barW-20)/2;
-  const keysY = deckY + (tall ? 853 : 581);
-  kit.panel({x:deckX+(tall?12:18),y:deckY+(tall?638:568),width:tall?516:1244+spread,height:tall?310:140,alpha:0.96,accentColor:GOLD});
+  const keysY = deckY + (tall ? 853 : wide ? 550 : 581);
+  kit.panel({
+    x: deckX + (tall ? 12 : 18), y: deckY + (tall ? 638 : wide ? 537 : 568),
+    width: tall ? 516 : 1244 + spread, height: tall ? 310 : wide ? 171 : 140,
+    alpha: 0.96, accentColor: GOLD
+  });
   const keys = [
-    ['◀',()=>stepHumanMove(-1,0.24)], ['▶',()=>stepHumanMove(1,0.24)],
-    ['▲°',()=>adjustHumanAngle(2)], ['▼°',()=>adjustHumanAngle(-2)]
+    ['◀',()=>stepHumanMove(-1,0.18)], ['▶',()=>stepHumanMove(1,0.18)],
+    ['▲°',()=>adjustHumanAngle(1)], ['▼°',()=>adjustHumanAngle(-1)]
   ];
-  for (const [i,[text,onActivate]] of keys.entries()) {
+  let heldKey = null;
+  for (const [i,[text,step]] of keys.entries()) {
+    let repeated = false;
     await kit.button({
-      x:deckX+(tall?28:34)+i*65,y:keysY,width:58,height:tall?52:55,
-      text,small:true,fontSize:21,onActivate
+      x:deckX+(tall?28:34)+i*(wide?94:65),y:keysY,width:wide?86:58,height:wide?76:tall?52:55,
+      text,small:true,fontSize:wide?30:21,
+      onPressChange(pressed) {
+        if (pressed) {
+          repeated = false;
+          if (canHumanAct()) heldKey = {
+            i, turn: match.turnIndex, next: 0.32,
+            repeat() { step(); repeated = true; }
+          };
+        } else if (heldKey?.i === i) heldKey = null;
+      },
+      onActivate() { if (!repeated) step(); }
     });
   }
-  const readoutY = deckY + (tall ? 926 : 669);
-  const angleBmp = bmpFont.createText(app.game.stage,'42°',{ x:deckX+93,y:readoutY,size:28,color:CYAN });
-  const powerBmp = bmpFont.createText(app.game.stage,'62%',{ x:deckX+225,y:readoutY,size:28,color:GOLD });
+  const readoutY = deckY + (tall ? 926 : wide ? 665 : 669);
+  const angleBmp = bmpFont.createText(app.game.stage,'42°',{ x:deckX+(wide?125:93),y:readoutY,size:wide?40:28,color:CYAN });
+  const powerBmp = bmpFont.createText(app.game.stage,'62%',{ x:deckX+(wide?308:225),y:readoutY,size:wide?40:28,color:GOLD });
   kit.own(angleBmp);
   kit.own(powerBmp);
   const modButtons = new Map();
@@ -575,11 +673,12 @@ export async function playScreen(app, matchOptions = {}, resume) {
     const modId = MOD_ORDER[i];
     const modDef = TACTICAL_MODS[modId];
     const btn = await kit.button({
-      x:deckX+(tall ? 28 + (i % 4)*123 : 310+i*(86+spread/8)),
-      y:deckY+(tall ? 651 + Math.floor(i/4)*68 : 581),
-      width:tall ? 115 : 80+spread/8,height:tall ? 58 : 55,
-      mod:modId,text:t('mod_'+modId),sub:app.touch ? null : '['+modDef.slot+']',
-      fontSize:tall?19:app.touch && spread>150?20:16,small:true,accent:modId==='pow'?'pow':null,
+      x:tall ? deckX + 28 + (i % 4)*123 : barX + i*(barW+6)/8,
+      y:tall ? deckY + 651 + Math.floor(i/4)*68 : keysY,
+      width:tall ? 115 : (barW+6)/8-6,height:wide?76:tall?58:55,
+      mod:modId,text:t('mod_'+modId),sub:app.touch ? String(modDef.stamina) : '['+modDef.slot+']',
+      fontSize:wide?24:tall?19:app.touch && spread>150?20:16,
+      subSize:wide?22:tall?16:14,small:true,accent:modId==='pow'?'pow':null,
       onActivate:()=>triggerHumanMod(modId)
     });
     modButtons.set(modId,btn);
@@ -588,14 +687,15 @@ export async function playScreen(app, matchOptions = {}, resume) {
   // Reuse the same press target and power oscillator for keyboard and touch.
   const fireFace = app.game.stage.addChild(scope.use(new Sprite()));
   kit.own({ remove: () => fireFace.parent?.removeChild(fireFace) });
-  const fireW = tall ? 214 : 234;
-  const fireH = tall ? 80 : 111;
-  fireFace.x = deckX + (tall ? 298 : 1012 + spread);
+  const fireW = tall ? 214 : wide ? 281 : 234;
+  const fireH = tall ? 80 : wide ? 142 : 111;
+  fireFace.x = deckX + (tall ? 298 : (wide ? 965 : 1012) + spread);
   fireFace.y = keysY;
   fireFace.touchEnabled = true;
   fireFace.hitArea = { x:0, y:0, width:fireW, height:fireH };
   const holdKey = app.touch ? 'touchFire' : 'holdFire';
-  const fireCaption = await hudLine(t(holdKey),fireFace.x+10,keysY+fireH/2-14,fireW-20,21,0x471f24);
+  const fireCaption = await hudLine(t(holdKey),fireFace.x+10,keysY+fireH/2-(wide?33:24),fireW-20,wide?29:21,0x471f24);
+  const fireHint = await hudLine(t('aimSlide'),fireFace.x+10,keysY+fireH/2+(wide?7:4),fireW-20,wide?21:15,0x772f23);
 
   // 顶层前景计量条画布（挂载在底部与顶部面板之上，清晰绘制刻度力度槽、黄金记忆游标、体力槽、怒气槽与巨龙血条！）
   const foregroundHudSprite = app.game.stage.addChild(scope.use(new Sprite()));
@@ -613,6 +713,38 @@ export async function playScreen(app, matchOptions = {}, resume) {
   // The engine ends a press on both release and cancellation. Only an
   // accepted release activates the button, so a lost contact must not fire.
   let releasedPower = 0;
+  let heldFor = 0;
+  let lockedPower = resume?.lockedPower ?? null;
+  let powerTurn = match.turnIndex;
+  let lastAimDir = 0;
+  let keyAimTime = 0;
+  let campaignAwards = resume?.campaignAwards;
+
+  // Drag the actual HUD gauge to set power without committing a shot.
+  // Its input plane is independent of the battlefield's drag-to-fire plane.
+  const track = app.game.stage.addChild(scope.use(new Sprite()));
+  kit.own({ remove: () => track.parent?.removeChild(track) });
+  track.x = barX;
+  track.y = barY;
+  track.touchEnabled = true;
+  track.hitArea = { x: -6, y: -10, width: barW + 12, height: barH + 31 };
+  const powerSlider = kit.own(createRangeControl({
+    input: app.game.pointer, target: track, length: barW,
+    min: 0, max: 100, value: lockedPower ?? 62, step: 1,
+    onChange: setPower,
+    onDragChange: started => { if (started) setPower(powerSlider.value); }
+  }));
+  function setPower(value) {
+    if (!canHumanAct() || dragAim || chargingButton || chargingKey) return;
+    lockedPower = clamp(value, 6, 100);
+    if (angleSoundCooldown <= 0) {
+      app.sound.play('tick_angle', { volume: 0.36 });
+      angleSoundCooldown = 0.09;
+    }
+  }
+  const aimMirror = kit.own(bmpFont.createText(app.game.stage, '', {
+    x: cx, y: alertY + 22, size: wide ? 40 : 31, color: GOLD
+  }));
   const fireControl = kit.own(
     createActionControl({
       input: app.game.pointer,
@@ -620,9 +752,10 @@ export async function playScreen(app, matchOptions = {}, resume) {
       onPressChange: (pressed) => {
         if (pressed) {
           releasedPower = 0;
-          if (canHumanAct() && !chargingKey) {
+          if (canHumanAct() && !chargingKey && !dragAim && !powerSlider.dragging) {
             chargingButton = true;
-            chargePower = 6;
+            heldFor = 0;
+            chargePower = lockedPower ?? 6;
             chargeDir = 1;
           }
         } else if (chargingButton) {
@@ -650,7 +783,7 @@ export async function playScreen(app, matchOptions = {}, resume) {
     ]).drawRoundRect(0,dy,fireW,fireH,18,18).endFill();
     g.lineStyle(2.5,0xfff2be).drawRoundRect(4,dy+4,fireW-8,fireH-8,14,14).lineStyle(0);
     for (const dir of [-1,1]) {
-      const y = dy + fireH/2 + dir*(fireH/2-15);
+      const y = dy + fireH/2 + dir*(fireH/2-8);
       g.beginFill(0xa54a28,0.65).drawRect(fireW*0.28,y,fireW*0.44,2).endFill();
     }
     void fireControl;
@@ -673,7 +806,12 @@ export async function playScreen(app, matchOptions = {}, resume) {
       },
       onDrag: (gesture) => {
         const actor = getHumanControllableActor(match);
+        if (powerSlider.dragging || chargingKey || chargingButton) {
+          dragAim = null;
+          return;
+        }
         if (!actor || match.hotseatBannerPending) {
+          dragAim = null;
           // 非瞄准阶段拖拽可自由平移侦察全图
           if (gesture.phase === 'start' || gesture.phase === 'move') {
             app.worldView.panBy(-gesture.dx * 0.025, gesture.dy * 0.025);
@@ -691,10 +829,12 @@ export async function playScreen(app, matchOptions = {}, resume) {
           }
           const facing = pullX >= 0 ? 1 : -1;
           const rawDeg = (Math.atan2(pullY, Math.max(6, Math.abs(pullX))) * 180) / Math.PI;
-          const bounds = getActorAngleBounds(match, actor);
+          const bounds = getActorAngleBounds(match, { ...actor, facing });
           const angle = clamp(Math.round(rawDeg), bounds.minAngle, bounds.maxAngle);
           const power = clamp(Math.round(dist / 2.25), 8, 100);
-          applyTurnCommand(match, { actorId: actor.id, type: COMMAND_TYPES.AIM, payload: { angle, facing } });
+          if (actor.aimAngle !== angle || actor.facing !== facing) {
+            applyTurnCommand(match, { actorId: actor.id, type: COMMAND_TYPES.AIM, payload: { angle, facing } });
+          }
           dragAim = { facing, angle, power, active: true };
         } else if (gesture.phase === 'end') {
           if (dragAim && dragAim.active) {
@@ -714,6 +854,7 @@ export async function playScreen(app, matchOptions = {}, resume) {
       },
       onPinch: (pinch) => {
         if (pinch.phase === 'start') {
+          dragAim = null;
           lastPinchScale = 1;
         } else if (pinch.scale > 0.05) {
           const ratio = lastPinchScale / pinch.scale;
@@ -775,7 +916,7 @@ export async function playScreen(app, matchOptions = {}, resume) {
       type: cmdType,
       payload: { modId }
     });
-    if (res.ok) app.sound.play('mod_toggle');
+    if (res.ok && mod.kind === 'toggle') app.sound.play('mod_toggle');
   }
 
   function commitChargeFire(amount = chargePower) {
@@ -796,7 +937,8 @@ export async function playScreen(app, matchOptions = {}, resume) {
   // 键盘数字快捷键（1~4, F, Q, E, R）直接切换《弹弹堂》道具栏
   const onKeyDown = (event) => {
     if (match.hotseatBannerPending) {
-      match.hotseatBannerPending = false;
+      // Enter also goes through the shared confirm action in the frame.
+      if (event.code !== 'Enter') match.hotseatBannerPending = false;
       return;
     }
     const map = {
@@ -812,11 +954,16 @@ export async function playScreen(app, matchOptions = {}, resume) {
     const modId = map[event.code];
     if (modId) {
       event.preventDefault();
-      triggerHumanMod(modId);
-    } else if (event.code === 'Space' && !event.repeat && canHumanAct() && !chargingKey && !chargingButton) {
+      if (!event.repeat) triggerHumanMod(modId);
+    } else if (event.code === 'BracketLeft' || event.code === 'BracketRight') {
+      event.preventDefault();
+      const actor = getHumanControllableActor(match);
+      if (actor) setPower((lockedPower ?? actor.lastPower ?? 62) + (event.code === 'BracketLeft' ? -1 : 1));
+    } else if (event.code === 'Space' && !event.repeat && canHumanAct() && !chargingKey && !chargingButton && !dragAim && !powerSlider.dragging) {
       event.preventDefault();
       chargingKey = true;
-      chargePower = Math.max(5, chargePower || 5);
+      heldFor = 0;
+      chargePower = lockedPower ?? 6;
       chargeDir = 1;
       paintFireButton();
     }
@@ -836,11 +983,19 @@ export async function playScreen(app, matchOptions = {}, resume) {
     app.worldView.adjustZoom(event.deltaY > 0 ? 1.08 : 0.92);
   };
 
+  const cancelAim = () => {
+    chargingKey = chargingButton = false;
+    chargePower = releasedPower = 0;
+    dragAim = heldKey = null;
+    paintFireButton();
+  };
+  window.addEventListener('blur', cancelAim);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   app.worldCanvas.addEventListener('wheel', onWheel, { passive: false });
   kit.own({
     dispose: () => {
+      window.removeEventListener('blur', cancelAim);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       app.worldCanvas.removeEventListener('wheel', onWheel);
@@ -915,12 +1070,12 @@ export async function playScreen(app, matchOptions = {}, resume) {
       ? dragAim.power
       : (chargingKey || chargingButton)
         ? chargePower
-        : (activeHuman?.lastPower ?? 62);
+        : (lockedPower ?? activeHuman?.lastPower ?? 62);
 
     if (displayPower > 0) {
       const fillW = clamp(displayPower / 100, 0, 1) * (barW - 4);
-      const engaged = chargingKey || chargingButton || dragAim?.active;
-      const fillAlpha = (chargingKey || chargingButton || dragAim?.active || activeHuman?.lastPower !== null) ? 0.94 : 0.42;
+      const engaged = chargingKey || chargingButton || dragAim?.active || lockedPower !== null;
+      const fillAlpha = engaged || activeHuman?.lastPower != null ? 0.94 : 0.55;
       fg.beginLinearGradientFill(barX,0,barX+barW,0,[
         {offset:0,color:engaged?0xffef85:0x31b7ef,alpha:fillAlpha},
         {offset:1,color:engaged?0xff542a:0x3cfad6,alpha:fillAlpha}
@@ -933,6 +1088,14 @@ export async function playScreen(app, matchOptions = {}, resume) {
       fg.lineTo(tx, barY + barH - 2);
     }
     fg.lineStyle(0);
+
+    if (activeHuman) {
+      const tx = barX + displayPower * barW / 100;
+      const ty = barY + barH / 2;
+      fg.lineStyle(2.4, INK).beginFill(lockedPower !== null ? GOLD : CYAN)
+        .drawCircle(tx, ty, barH * 0.63).endFill().lineStyle(0);
+      fg.beginFill(INK, 0.9).drawCircle(tx, ty, barH * 0.27).endFill();
+    }
 
     // 上一发黄金记忆游标（▲）
     if (activeHuman && activeHuman.lastPower !== null) {
@@ -968,7 +1131,14 @@ export async function playScreen(app, matchOptions = {}, resume) {
   return {
     kit,
     escape: () => app.go('title'),
-    resumeState: () => ({ match, aiThinkTimer, endTransitionTimer }),
+    resumeState: () => ({ match, aiThinkTimer, endTransitionTimer, lockedPower, campaignAwards }),
+    confirm() {
+      if (match.hotseatBannerPending) match.hotseatBannerPending = false;
+      else if (canHumanAct() && !chargingButton && !chargingKey && !dragAim && !powerSlider.dragging &&
+               !app.game.keyboard?.getSnapshot().focusVisible) {
+        commitChargeFire(lockedPower ?? getActiveActor(match).lastPower ?? 62);
+      }
+    },
     update(rawDt) {
       angleSoundCooldown = Math.max(0, angleSoundCooldown - rawDt);
       alertPlate.visible = bannerAlertTimer > 0;
@@ -977,21 +1147,36 @@ export async function playScreen(app, matchOptions = {}, resume) {
         if (bannerAlertTimer <= 0) void bannerAlertLabel.set('');
       }
 
-      // 键盘持续走位与持续调角
-      if (canHumanAct() && !chargingKey && !chargingButton) {
-        const moveAxis = app.actions.value('walkX');
-        if (Math.abs(moveAxis) > 0.2) {
-          stepHumanMove(moveAxis > 0 ? 1 : -1, rawDt);
-        }
-        const aimAxis = -app.actions.value('walkY'); // W/Up = negative axis -> +1 抬高仰角
-        if (Math.abs(aimAxis) > 0.2) {
-          adjustHumanAngle(aimAxis * 48 * rawDt);
-        }
+      // Apply distinct single taps and repeat only after a deliberate hold.
+      const idle = canHumanAct() && !chargingKey && !chargingButton && !dragAim;
+      powerSlider.setEnabled(Boolean(idle));
+      if (!idle || heldKey?.turn !== match.turnIndex) heldKey = null;
+      if (heldKey && (heldKey.next -= rawDt) <= 0) {
+        heldKey.repeat();
+        heldKey.next += heldKey.i < 2 ? 0.15 : 0.058;
       }
+      if (idle) {
+        const moveAxis = app.actions.value('walkX');
+        if (Math.abs(moveAxis) > 0.2) stepHumanMove(moveAxis > 0 ? 1 : -1, rawDt);
+        const aimAxis = -app.actions.value('walkY');
+        const dir = Math.abs(aimAxis) > 0.2 ? Math.sign(aimAxis) : 0;
+        if (dir !== lastAimDir) {
+          if (dir) adjustHumanAngle(dir);
+          lastAimDir = dir;
+          keyAimTime = 0.19;
+        } else if (dir && (keyAimTime -= rawDt) <= 0) {
+          const steps = 1 + Math.floor(-keyAimTime * 36);
+          adjustHumanAngle(dir * steps);
+          keyAimTime += steps / 36;
+        }
+      } else lastAimDir = 0;
 
-      // 蓄力条往复推进
+      // A locked value is stable on a tap. Keep holding to resume the
+      // same charge oscillator, including the original release/cancel path.
       if (chargingKey || chargingButton) {
-        chargePower += chargeDir * 72 * rawDt;
+        heldFor += rawDt;
+        const before = chargePower;
+        if (lockedPower === null || heldFor > 0.32) chargePower += chargeDir * 72 * rawDt;
         if (chargePower >= 100) {
           chargePower = 100;
           chargeDir = -1;
@@ -999,9 +1184,10 @@ export async function playScreen(app, matchOptions = {}, resume) {
           chargePower = 6;
           chargeDir = 1;
         }
-        void fireCaption.set(t('releaseFire'));
-      } else {
-        void fireCaption.set(t(holdKey));
+        const tier = Math.floor(chargePower / 25);
+        if (tier > Math.floor(before / 25)) {
+          app.sound.play('charge', { rate: [1, 1.125, 1.335, 1.5][tier - 1] });
+        }
       }
 
       // AI 回合自动思考与执行
@@ -1022,12 +1208,26 @@ export async function playScreen(app, matchOptions = {}, resume) {
 
       // 计算 3D 渐隐预测弹道弧线显示状态
       const human = getHumanControllableActor(match);
-      if (human && !match.hotseatBannerPending) {
+      if (match.turnIndex !== powerTurn) {
+        if (chargingKey || chargingButton || dragAim) cancelAim();
+        powerTurn = match.turnIndex;
+        lockedPower = null;
+        heldKey = null;
+      }
+      const ready = human && !match.hotseatBannerPending;
+      const charging = chargingKey || chargingButton;
+      const caption = !ready ? 'aimWait' : charging ? 'releaseFire' : lockedPower !== null ? 'aimLocked' : holdKey;
+      void fireCaption.set(t(caption));
+      const hint = lockedPower !== null ? 'aimHold' : app.touch ? 'aimSlide' : 'aimKeys';
+      void fireHint.set(!ready || charging ? '' : t(hint));
+      fireFace.alpha = ready ? 1 : 0.62;
+      aimMirror.display.visible = Boolean(ready && (charging || dragAim || powerSlider.dragging || heldKey) && bannerAlertTimer <= 0);
+      if (ready) {
         const previewPower = dragAim?.active
           ? dragAim.power
           : (chargingKey || chargingButton)
             ? chargePower
-            : (human.lastPower ?? 62);
+            : (lockedPower ?? human.lastPower ?? 62);
         const element = human.activeMods.includes('blink')
           ? 'blink'
           : human.heroId === 'vex'
@@ -1044,6 +1244,9 @@ export async function playScreen(app, matchOptions = {}, resume) {
           facing: dragAim?.active ? dragAim.facing : human.facing,
           element
         };
+        if (aimMirror.display.visible) {
+          aimMirror.setText(`${human.facing > 0 ? '▶' : '◀'}  ${Math.round(human.aimAngle)}°   ${Math.round(previewPower)}%`);
+        }
         angleBmp.setText(`${Math.round(human.aimAngle)}°`);
         powerBmp.setText(`${Math.round(previewPower)}%`);
       } else {
@@ -1051,13 +1254,14 @@ export async function playScreen(app, matchOptions = {}, resume) {
       }
 
       // 同步顶部风向、CT 队列与道具栏激活态
+      const reverse = getActiveActor(match)?.facing === -1;
       const wVal = Math.abs(match.wind).toFixed(1);
       void windLabel.set(
         Math.abs(match.wind) < 0.05
           ? t('windCalm')
           : match.wind > 0
-            ? t('windRight', { val: wVal })
-            : t('windLeft', { val: wVal })
+            ? t(reverse ? 'windHeadRight' : 'windRight', { val: wVal })
+            : t(reverse ? 'windTailLeft' : 'windLeft', { val: wVal })
       );
 
       const queue = predictTurnOrder(match, 5)
@@ -1065,42 +1269,66 @@ export async function playScreen(app, matchOptions = {}, resume) {
         .join(' → ');
       void ctQueueLabel.set(queue);
 
+      let tacticText = '';
+      if (match.mode === 'campaign') {
+        const name = tacticName(match.stageId);
+        tacticText = earnedTactic(match) ? '◆ ' + t('aimGoal', { name }) : '◇ ' + name;
+      }
       if (match.hotseatBannerPending && human) {
         void turnStatusLabel.set(t('hotseatReady', { player: human.team === 0 ? '1P' : '2P' }));
       } else if (match.activeUnitId === 'mecha_drake') {
         void turnStatusLabel.set(t('bossTurn'));
-      } else if (active && active.controller === 'ai') {
+      } else if (match.phase === 'firing' || match.phase === 'settling') {
+        void turnStatusLabel.set(t('aimFiring'));
+      } else if (getActiveActor(match)?.controller === 'ai') {
         void turnStatusLabel.set(t('aiTurn'));
       } else if (human) {
-        const hName = t(HERO_KEYS[human.heroId]);
+        const hName = t(HERO_KEYS[human.heroId] + '_short');
         const key = match.mode === 'hotseat' ? (human.team === 0 ? 'p1Turn' : 'p2Turn') : 'yourTurn';
         const shotExtra = match.shotLimit !== null
           ? ` · ${t('shotsLeft', { left: Math.max(0, match.shotLimit - match.shotsFiredByPlayer), max: match.shotLimit })}`
           : '';
-        void turnStatusLabel.set(t(key, { hero: hName }) + shotExtra);
+        const has = mod => human.activeMods.includes(mod);
+        const burst = has('plus1') || has('plus2');
+        const hasPartner = match.actors.some(a => a.team === human.team && a !== human && a.alive);
+        const tip = has('blink') ? 'aimBlink' : has('pow') ? 'aimPow'
+          : has('trident') ? (burst ? 'aimSweep' : 'aimFan') : burst ? 'aimBurst'
+          : human.rage >= 100 ? 'powReady' : hasPartner ? 'aimSingle' : 'aimSolo';
+        const status = t('aimInfo', { sta: Math.floor(human.stamina), rage: human.rage });
+        void turnStatusLabel.set(t(key, { hero: hName }) + '   ·   ' + status + shotExtra);
+        if (!tacticText || human.activeMods.length || human.rage >= 100) {
+          tacticText = t(tip);
+        }
       }
+      void tacticLabel.set(tacticText);
 
       for (const modId of MOD_ORDER) {
         const btn = modButtons.get(modId);
         const mod = TACTICAL_MODS[modId];
         if (!btn) continue;
-        if (!human) {
+        if (!ready) {
           btn.setEnabled(false);
           btn.setActive(false);
         } else {
           const isOn = human.activeMods.includes(modId);
           const cd = human.cooldowns[modId] ?? 0;
           const enoughRage = !mod.rageCost || human.rage >= mod.rageCost;
-          const enoughSta = isOn || human.stamina >= mod.stamina || (mod.exclusiveWith ?? []).some((ex) => human.activeMods.includes(ex));
-          btn.setActive(isOn || (modId === 'pow' && human.rage >= 100));
-          btn.setEnabled(cd <= 0 && enoughRage && enoughSta);
+          const returned = (mod.exclusiveWith ?? []).reduce((s, ex) =>
+            s + (human.activeMods.includes(ex) ? TACTICAL_MODS[ex].stamina : 0), 0);
+          const enoughSta = isOn || human.stamina + returned >= mod.stamina;
+          btn.setActive(isOn);
+          const unavailable = modId === 'heal' && human.hp === human.maxHp;
+          btn.setEnabled(!unavailable && cd <= 0 && enoughRage && enoughSta);
+          void btn.setSub(cd ? t('aimCooldown', { n: cd }) : app.touch ? String(mod.stamina) : '[' + mod.slot + ']');
         }
       }
 
       if (match.boss && bossTitleLabel && bossSubLabel) {
         void bossTitleLabel.set(`${t('bossName')}  ${match.boss.hp}/${match.boss.maxHp}`);
         void bossSubLabel.set(
-          match.boss.parts.dorsal_turrets?.broken ? t('bossTurretsBroken') : t('bossTurretsIntact')
+          match.boss.coreExposed ? t('breathStatus', { hp: 460 - match.boss.staggerAccum })
+            : match.boss.parts.dorsal_turrets?.broken ? t('bossTurretsBroken')
+              : t('turretStatus', { hp: match.boss.parts.dorsal_turrets.hp })
         );
       }
 
@@ -1123,16 +1351,17 @@ export async function playScreen(app, matchOptions = {}, resume) {
       // 胜负结算延时跳转（留出 0.9s 欣赏终结爆破慢镜头）
       if (match.phase === 'ended') {
         if (endTransitionTimer === 0) {
+          campaignAwards = campaignResult(app.save.data, match);
           const kept = app.save.update((data) => {
             recordMatchResult(data, match);
           });
           if (!kept) app.notice = t('saveRefused');
-          if (match.outcome === 'victory') app.sound.play('victory');
+          app.sound.play(match.outcome);
         }
         endTransitionTimer += rawDt;
         if (endTransitionTimer >= 0.9) {
           endTransitionTimer = -999;
-          void app.go('end', { lastOptions: matchOptions });
+          void app.go('end', { lastOptions: matchOptions, campaignAwards });
         }
       }
     },
@@ -1153,93 +1382,71 @@ export async function endScreen(app, options = {}) {
   kit.own(modal);
 
   const tall = app.stage.height > app.stage.width;
-  const x = tall ? 18 : 310;
+  const x = tall ? 18 : 246;
   const width = modal.width - 2*x;
-  const y = tall ? 134 : 0;
+  const y = tall ? 183 : 80;
   const match = app.match;
   const victory = match?.outcome === 'victory';
   const headingKey = victory ? 'victoryTitle' : match?.outcome === 'draw' ? 'drawTitle' : 'defeatTitle';
-
-  kit.panel({
-    x,
-    y: y + 140,
-    width,
-    height: 430,
-    alpha: 0.93,
-    accentColor: victory ? GOLD : ORANGE
-  });
-
-  await kit.label(modal.root, t(headingKey), {
-    x,
-    y: y + 178,
-    width,
-    align: 'center',
-    size: 42,
-    color: victory ? GOLD : ORANGE,
-    weight: 900
-  });
-
-  const starStr = victory
-    ? '★'.repeat(match.stars || 1) + '☆'.repeat(3 - (match.stars || 1))
-    : '☆☆☆';
-  await kit.label(modal.root, t('starsEarned', { stars: starStr }), {
-    x,
-    y: y + 254,
-    width,
-    align: 'center',
-    size: 24,
-    color: CYAN
-  });
-
-  const st = match?.stats ?? { damageDealt: 0, shotsHit: 0, shotsFired: 0, pitfallKos: 0, turnsPlayed: 0 };
-  await kit.label(modal.root, t('resultSummary', {
-    dmg: st.damageDealt,
-    hits: st.shotsHit,
-    shots: st.shotsFired,
-    pitfalls: st.pitfallKos,
-    turns: st.turnsPlayed
-  }), {
-    x,
-    y: y + 318,
-    width,
-    align: 'center',
-    size: 16, maxWidth: width - 36,
-    color: 0xe6f0ff
-  });
-
-  const hasNextCampaign = victory && match?.mode === 'campaign' && match?.stageId && Number(match.stageId.split('-')[1]) < 6;
+  const campaign = match?.mode === 'campaign';
+  const earned = options.campaignAwards;
   const replayOpts = options.lastOptions ?? { mode: match?.mode ?? 'campaign', stageId: match?.stageId ?? 'stage-1' };
-
-  const primaryBtn = await kit.button({
-    x: x + 30,
-    y: y + 454,
-    width: (width - 80) / 2,
-    height: 62,
-    text: hasNextCampaign ? t('nextStage') : t('again'),
-    primary: true,
-    onActivate: () => {
-      if (hasNextCampaign) {
-        const nextNum = Number(match.stageId.split('-')[1]) + 1;
-        app.go('play', { ...replayOpts, stageId: `stage-${nextNum}` });
-      } else {
-        app.go('play', replayOpts);
-      }
-    }
+  const next = victory && campaign && Number(match.stageId.split('-')[1]) < 6;
+  const replay = () => app.go('play', replayOpts);
+  const proceed = next ? () => app.go('play', {
+    ...replayOpts, stageId: CAMPAIGN_STAGES[Number(match.stageId.split('-')[1])].id
+  }) : replay;
+  kit.panel({ x, y, width, height: 558, alpha: 0.96, accentColor: victory ? GOLD : ORANGE });
+  const line = (text, offset, size, color) => kit.label(modal.root, text, {
+    x, y: y + offset, width, maxWidth: width - 42, align: 'center', size, color, weight: 800
   });
-
-  await kit.button({
-    x: x + width/2 + 10,
-    y: y + 454,
-    width: (width - 80) / 2,
-    height: 62,
-    text: t('toTitle'),
-    onActivate: () => app.go('title')
-  });
+  await line(t(headingKey), 32, 42, victory ? GOLD : ORANGE);
+  const starStr = victory ? '★'.repeat(match.stars) + '☆'.repeat(3 - match.stars) : '☆☆☆';
+  await line(t('starsEarned', { stars: starStr }), 102, 25, GOLD);
+  const st = match.stats;
+  await line(t('resultSummary', {
+    dmg: st.damageDealt, hits: st.shotsHit, shots: st.shotsFired, pitfalls: st.pitfallKos,
+    turns: st.turnsPlayed + 1
+  }), 152, 19, 0xe6f0ff);
+  await line(t('directSummary', { hits: st.precisionHits, relay: st.relayHits }), 187, 18, CYAN);
+  kit.panel({ x: x+20, y: y+241, width: width-40, height: 112, alpha: 0.93, accentColor: CYAN });
+  if (campaign) {
+    const label = earned?.newBadge ? 'badgeNew' : earned?.badge ? 'badgeWon' : 'badgeTry';
+    await line((earned?.badge ? '◆ ' : '◇ ') + t(label) + ' · ' + tacticName(match.stageId), 259, 21, GOLD);
+    const pb = recordText(app.save.data.stageRecords[match.stageId]);
+    await line((earned?.newBest ? t('bestNew') + '  ' : '') + pb, 302, 20, CYAN);
+  } else {
+    await line(t('partnerHint'), 260, 20, GOLD);
+    await line(t('aimSlide'), 302, 20, CYAN);
+  }
+  const gap = 14;
+  const buttonW = (width - 60 - gap) / 2;
+  const actions = [
+    [next ? 'nextStage' : 'again', proceed],
+    [next ? 'again' : 'selectCrew', next ? replay : choose],
+    [next ? 'selectCrew' : 'toTitle', next ? choose : () => app.go('title')]
+  ];
+  if (next) actions.push(['toTitle', () => app.go('title')]);
+  function choose() {
+    app.go('setup', {
+      ...replayOpts, heroId: match.actors[0].heroId,
+      secondHeroId: match.actors[1]?.heroId
+    });
+  }
+  let primaryBtn;
+  for (const [i,[key,onActivate]] of actions.entries()) {
+    const btn = await kit.button({
+      x: x + 30 + (i%2)*(buttonW+gap), y: y + 379 + Math.floor(i/2)*81,
+      width: i === 2 && !next ? width - 60 : buttonW, height: 65,
+      text: t(key), primary: i === 0, onActivate
+    });
+    if (!i) primaryBtn = btn;
+  }
 
   return {
     kit,
     focusFirst: () => primaryBtn.focus(false),
-    confirm: () => app.go('play', replayOpts),
+    confirm: proceed,
     escape: () => app.go('title'),
     dispose: () => kit.dispose()
   };

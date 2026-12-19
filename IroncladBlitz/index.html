@@ -52,7 +52,11 @@
 <body>
   <main id="frame">
     <canvas id="world" tabindex="0"></canvas>
-    <p id="loading">装甲整备中 · Initializing Armored Systems…</p>
+    <div id="loading" role="status">
+      <b>IRONCLAD <em>BLITZ</em></b>
+      <progress max="4" value="1" aria-label="加载 · Loading"></progress>
+      <span>整备装甲 · Preparing armor</span>
+    </div>
   </main>
   <noscript>这个游戏需要 JavaScript · This game needs JavaScript.</noscript>
   <template id="load-failed">
@@ -60,6 +64,16 @@
       <a href="" onclick="event.preventDefault(); location.reload()" style="display:inline-block;padding:12px 8px;color:#ffda78;pointer-events:auto">重新加载 / Retry</a>
     </span>
   </template>
-  <script type="module" src="src/main.mjs" onerror="document.getElementById('loading').replaceChildren(document.getElementById('load-failed').content)"></script>
+  <script type="module">
+    const query = new URLSearchParams(location.search);
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    const source = query.has('source') || (local && !query.has('bundle'));
+    try {
+      await import(source ? './src/main.mjs' : './bundle/game.mjs?v=99fda9665cbdc879');
+    } catch (error) {
+      console.warn('Launch failed', error);
+      document.querySelector('#loading')?.replaceChildren(document.querySelector('#load-failed').content);
+    }
+  </script>
 </body>
 </html>

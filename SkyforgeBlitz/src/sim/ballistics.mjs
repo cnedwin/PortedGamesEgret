@@ -48,6 +48,7 @@ export function simulatePreviewTrajectory({
   power,
   facing,
   wind = 0,
+  blink = false,
   maxTime = 5.5,
   sampleEvery = 4,
   actors = [],
@@ -59,7 +60,7 @@ export function simulatePreviewTrajectory({
   let { vx, vy } = computeLaunchVelocity({ heroId, angleDeg, power, facing });
   let x = originX;
   let y = originY;
-  const ax = wind * WIND_ACCEL * hero.windFactor;
+  const ax = wind * WIND_ACCEL * hero.windFactor * (blink ? 0.6 : 1);
   const points = [{ x, y, t: 0 }];
   const steps = Math.floor(maxTime / FIXED_DT);
 
@@ -78,10 +79,10 @@ export function simulatePreviewTrajectory({
       return { points, hitKind: 'out', hitX: x, hitY: y, flightTime: t, hitTargetId: null };
     }
 
-    if (t > 0.08) {
+    if (t > 0.07 && !blink) {
       // 检测英雄碰撞
       for (const a of actors) {
-        if (!a.alive || a.id === shooterId) continue;
+        if (!a.alive || (a.id === shooterId && t < 0.32)) continue;
         if (Math.hypot(x - a.x, y - (a.y + 0.85)) <= (a.radius ?? 0.85)) {
           points.push({ x, y, t });
           return { points, hitKind: 'actor', hitX: x, hitY: y, flightTime: t, hitTargetId: a.id };
@@ -98,7 +99,7 @@ export function simulatePreviewTrajectory({
       // 检测交互机关/标靶
       for (const p of props) {
         if (!p.alive) continue;
-        if (Math.hypot(x - p.x, y - p.y) <= p.radius + 0.22) {
+        if (Math.hypot(x - p.x, y - p.y) <= p.radius + 0.25) {
           points.push({ x, y, t });
           return { points, hitKind: 'prop', hitX: x, hitY: y, flightTime: t, hitTargetId: p.id };
         }
@@ -150,7 +151,6 @@ export function stepProjectiles(match) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const proj = projectiles[i];
     proj.age += FIXED_DT;
-    const prevVy = proj.vy;
     proj.vx += match.wind * WIND_ACCEL * proj.windFactor * FIXED_DT;
     proj.vy -= GRAVITY * FIXED_DT;
     proj.x += proj.vx * FIXED_DT;
@@ -188,6 +188,7 @@ export function stepProjectiles(match) {
     // 碰撞检测：角色 / Boss / 交互机关 / 地形
     let impacted = false;
     let directBossPart = null;
+    let directTarget = null;
 
     if (proj.age > 0.07 && !proj.isBlink) {
       for (const actor of match.actors) {
@@ -195,6 +196,7 @@ export function stepProjectiles(match) {
         if (actor.id === proj.ownerId && proj.age < 0.32) continue;
         if (proj.fromBoss && actor.isBoss) continue;
         if (Math.hypot(proj.x - actor.x, proj.y - (actor.y + 0.85)) <= (actor.radius ?? 0.85)) {
+          directTarget = actor;
           impacted = true;
           break;
         }
@@ -222,7 +224,22 @@ export function stepProjectiles(match) {
 
     if (impacted) {
       projectiles.splice(i, 1);
-      resolveProjectileImpact(match, proj, directBossPart);
+      // Only a physical collision can prime an ultimate. Splash, a POW
+      // round, a volley, a split warhead and friendly fire never qualify.
+      if (proj.precision && (directBossPart || (directTarget && directTarget.team !== proj.ownerTeam))) {
+        const ally = match.actors.find(a => a.team === proj.ownerTeam && a.id !== proj.ownerId && a.alive);
+        const recipient = ally ?? match.actors.find(a => a.id === proj.ownerId && a.alive);
+        if (recipient) {
+          recipient.rage = 100;
+          if (ally) ally.relayFrom = proj.ownerId;
+          proj.chargedId = recipient.id;
+          if (proj.ownerTeam === 0) {
+            match.stats.precisionHits++;
+            if (proj.angleDeg >= 60) match.stats.highArcHits++;
+          }
+        }
+      }
+      resolveProjectileImpact(match, proj, directBossPart, directTarget);
     }
   }
 }
@@ -249,6 +266,9 @@ export function spawnProjectileFromSpec(match, spec) {
     airtimeScaleMax: spec.airtimeScaleMax ?? 0,
     chillsOnHit: Boolean(spec.chillsOnHit),
     isBlink: Boolean(spec.isBlink),
+    precision: Boolean(spec.precision),
+    relay: Boolean(spec.relay),
+    angleDeg: spec.angleDeg,
     isTrident: Boolean(spec.isTrident),
     powId: spec.powId ?? null,
     fromBoss: Boolean(spec.fromBoss),
@@ -273,7 +293,7 @@ export function spawnProjectileFromSpec(match, spec) {
   return proj;
 }
 
-function resolveProjectileImpact(match, proj, directBossPart) {
+function resolveProjectileImpact(match, proj, directBossPart, directTarget) {
   const { terrain } = match;
 
   // 1) 跃迁飞梭（纸飞机传送）：零伤害，安全落点瞬移
@@ -376,7 +396,10 @@ function resolveProjectileImpact(match, proj, directBossPart) {
     isPow: Boolean(proj.powId),
     ownerId: proj.ownerId,
     ownerTeam: proj.ownerTeam,
-    directBossPart
+    directBossPart,
+    directId: directTarget?.id ?? match.boss?.id,
+    chargedId: proj.chargedId,
+    relay: proj.relay
   });
 }
 
@@ -398,6 +421,9 @@ export function applyExplosion(match, {
   ownerId = null,
   ownerTeam = null,
   directBossPart = null,
+  directId = null,
+  chargedId = null,
+  relay = false,
   chainDepth = 0
 }) {
   const { terrain, rng } = match;
@@ -447,13 +473,18 @@ export function applyExplosion(match, {
       Math.round(damage * falloff * friendlyScale * (isCrit ? critMultiplier : 1) * armorMitigation * shieldScale)
     );
 
-    actor.hp = Math.max(0, actor.hp - finalDamage);
+    const dealt = Math.min(actor.hp, finalDamage);
+    actor.hp -= dealt;
     // 受击者与命中者双向积攒 POW 怒气（经典《弹弹堂》反杀怒气机制）
     actor.rage = clamp(actor.rage + Math.round(finalDamage * 0.11), 0, 100);
     if (shooter && shooter.team !== actor.team) {
       shooter.rage = clamp(shooter.rage + Math.round(finalDamage * 0.13), 0, 100);
-      match.stats.damageDealt += finalDamage;
-      match.stats.shotsHit++;
+      if (shooter.team === 0) {
+        match.stats.damageDealt += dealt;
+        match.stats.shotsHit++;
+        if (relay) match.stats.relayHits++;
+        if (element === 'barrel') match.stats.kegHits++;
+      }
     }
 
     if (freezeTarget) {
@@ -464,7 +495,7 @@ export function applyExplosion(match, {
 
     // 爆炸冲击波击退（配合脚下弹坑直接把边缘对手掀下万丈深渊！）
     const pushDirX = actor.x === x ? (actor.facing >= 0 ? -1 : 1) : (actor.x - x) / Math.max(0.25, dist);
-    const impulse = knockback * falloff * (actor.chilledTurns > 0 ? 1.32 : 1.0);
+    const impulse = knockback * (actor.shieldTurns > 0 ? 0.2 : 1) * falloff * (actor.chilledTurns > 0 ? 1.32 : 1.0);
     actor.vx += pushDirX * impulse;
     actor.vy = Math.max(actor.vy, 2.6 + impulse * 0.52);
     actor.grounded = false;
@@ -472,7 +503,7 @@ export function applyExplosion(match, {
     const killed = actor.hp <= 0;
     if (killed) {
       actor.alive = false;
-      if (shooter && shooter.team !== actor.team) match.stats.kills++;
+      if (shooter?.team === 0 && actor.team !== 0) match.stats.kills++;
     }
 
     match.events.push({
@@ -481,7 +512,8 @@ export function applyExplosion(match, {
       partId: null,
       x: actor.x,
       y: actor.y + 1.2,
-      amount: finalDamage,
+      amount: dealt,
+      chargedId: actor.id === directId ? chargedId : null,
       crit: isCrit,
       airtimeBonus: Math.round(airtimeBonus * 100),
       weakPoint: false,
@@ -524,10 +556,11 @@ export function applyExplosion(match, {
         Math.round(damage * bestFalloff * partMult * (isCrit && !isWeakPoint ? critMultiplier : 1) * armorScale)
       );
 
-      match.boss.hp = Math.max(0, match.boss.hp - bossDmg);
+      const previousHp = match.boss.hp;
+      match.boss.hp = Math.max(0, previousHp - bossDmg);
       if (shooter) {
         shooter.rage = clamp(shooter.rage + Math.round(bossDmg * 0.09), 0, 100);
-        match.stats.damageDealt += bossDmg;
+        if (relay) match.stats.relayHits++;
         match.stats.shotsHit++;
       }
 
@@ -547,6 +580,7 @@ export function applyExplosion(match, {
         bestHit.state.hp = Math.max(0, bestHit.state.hp - bossDmg);
         if (bestHit.state.hp <= 0) {
           bestHit.state.broken = true;
+          match.stats.turretsBroken++;
           const bonus = bestHit.def.shatterBonusDamage ?? 450;
           match.boss.hp = Math.max(0, match.boss.hp - bonus);
           bossDmg += bonus;
@@ -565,6 +599,8 @@ export function applyExplosion(match, {
         match.events.push({ kind: 'boss_enraged', x: match.boss.x, y: match.boss.y + 2.5 });
       }
 
+      bossDmg = previousHp - match.boss.hp;
+      if (shooter) match.stats.damageDealt += bossDmg;
       const killed = match.boss.hp <= 0;
       if (killed) {
         match.boss.alive = false;
@@ -578,6 +614,7 @@ export function applyExplosion(match, {
         x: bestHit.x,
         y: bestHit.y,
         amount: bossDmg,
+        chargedId,
         crit: isCrit,
         airtimeBonus: Math.round(airtimeBonus * 100),
         weakPoint: isWeakPoint,
@@ -672,8 +709,10 @@ export function stepActorsPhysics(match) {
       if (actor.y <= terrain.killY) {
         actor.alive = false;
         actor.hp = 0;
-        if (actor.team !== 0) match.stats.kills++;
-        match.stats.pitfallKos++;
+        if (actor.team !== 0) {
+          match.stats.kills++;
+          match.stats.pitfallKos++;
+        }
         match.events.push({
           kind: 'pitfall_ko',
           actorId: actor.id,

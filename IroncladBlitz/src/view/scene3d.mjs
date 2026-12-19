@@ -193,6 +193,7 @@ export async function createBattleScene3D(canvas, { backendName = 'webgl2', qual
   let camX = 0;
   let camZ = 4.5;
   let camHeight = 22.5;
+  let scale = 1;
   let shakeAmount = 0;
   let effectsTick = -1;
   let shakePhase = 0;
@@ -298,10 +299,16 @@ export async function createBattleScene3D(canvas, { backendName = 'webgl2', qual
         z: nearPt[2] + (farPt[2] - nearPt[2]) * t
       };
     },
-    renderFrame(dt, world, { freezeTurntable = false } = {}) {
+    renderFrame(dt, world, { freezeTurntable = false, paused = false } = {}) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const scale = dynamicRes ? dynamicRes.update(dt) : 1;
+      if (!paused) scale = dynamicRes ? dynamicRes.update(dt) : 1;
       const resized = renderer.resizeToDisplaySize(dpr * scale);
+      // Keep the last 3D image under the pause overlay. A rotation still
+      // needs a fresh projection, with zero time passed for particles.
+      if (paused && mode === 'battle') {
+        if (!resized && effectsTick === world?.tick) return;
+        dt = 0;
+      }
       if (resized) hangarFramesLeft = Math.max(hangarFramesLeft, 2);
       // On CPU software rendering (SwiftShader), retain the rendered 3D hangar image while static so menu p95 stays < 5ms!
       if (mode === 'hangar' && (software || reduced || freezeTurntable)) {

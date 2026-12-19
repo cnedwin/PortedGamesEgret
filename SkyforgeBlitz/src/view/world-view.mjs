@@ -102,6 +102,9 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
   let lookY = 2.0;
   let shakeAmp = 0;
   let slowMoTimer = 0;
+  let tracking = 0;
+  let impactTime = 0;
+  let impactX = 0, impactY = 0;
 
   function clearMounted() {
     if (!mounted) return;
@@ -209,7 +212,37 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
       void renderer.preparePrograms?.(requests)?.catch?.(() => {});
     }
 
-    mounted = { match, scenery, terrainView, propsView, heroViews, bossView, vfx };
+    tracking = impactTime = 0;
+    mounted = { match, scenery, terrainView, propsView, heroViews, bossView, vfx, aim: [] };
+  }
+
+  // The terrain, units and props can change even when the controls do not.
+  // Reuse the signature array, and always resample the dragon's moving parts.
+  function aimChanged(match, preview) {
+    const prev = mounted.aim;
+    let index = 0, changed = !!match.boss;
+    function sample(value) {
+      if (prev[index] !== value) changed = true;
+      prev[index++] = value;
+    }
+    sample(match.terrain.version);
+    sample(match.wind);
+    sample(match.activeUnitId);
+    sample(preview.angleDeg);
+    sample(preview.power);
+    sample(preview.facing);
+    sample(preview.element);
+    sample(getActiveActor(match)?.activeMods.includes('blink'));
+    for (const list of [match.actors, match.props]) {
+      sample(list.length);
+      for (const item of list) {
+        sample(item.alive);
+        sample(item.x);
+        sample(item.y);
+        sample(item.radius);
+      }
+    }
+    return changed;
   }
 
   function consumeMatchEvents(match, sound, reducedMotion, onUiToast) {
@@ -231,6 +264,11 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
         postFx.triggerSingularity(ev.x, ev.y);
         sound?.play('singularity', { pan: clamp(ev.x / 22, -0.85, 0.85) });
       } else if (ev.kind === 'explosion') {
+        if (!reducedMotion && !impactTime) {
+          impactTime = 0.32;
+          impactX = ev.x;
+          impactY = ev.y;
+        }
         mounted.vfx.spawnExplosion3D({
           x: ev.x,
           y: ev.y,
@@ -274,7 +312,6 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
         mounted.vfx.spawnExplosion3D({ x: ev.x, y: ev.y, radius: 1.7, element: 'plasma', isPow: false, reducedMotion });
         sound?.play('target_ding', { pan: clamp(ev.x / 22, -0.85, 0.85) });
       } else if (ev.kind === 'support_used') {
-        sound?.play('mod_toggle');
         onUiToast?.({ kind: 'support_used', ...ev });
       }
     }
@@ -299,12 +336,21 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
     let targetY = 2.2;
     let targetZ = 43.5 * userZoom;
 
+    // In narrow views the full-field camera makes even a direct hit tiny.
+    // Lead a shot into its landing, hold briefly, then restore the aiming view.
+    impactTime = reducedMotion ? 0 : Math.max(0, impactTime - dt);
+    const following = !reducedMotion && match && (match.projectiles.length || impactTime);
+    tracking += ((following ? 1 : 0) - tracking) * (1 - Math.exp(-dt * (following ? 6 : 9)));
     if (match && match.projectiles.length > 0) {
       // 炮弹升空时电影感平滑跟拍首枚主弹头！
       const lead = match.projectiles[0];
       targetX = clamp(lead.x * 0.68, -14, 14);
       targetY = clamp(lead.y * 0.52 + 1.4, 0.5, 11.5);
       targetZ = clamp(37.5 * userZoom + Math.max(0, lead.y - 6) * 0.9, 26, 56);
+    } else if (match && impactTime > 0) {
+      targetX = clamp(impactX * 0.68, -14, 14);
+      targetY = clamp(impactY * 0.52 + 1.4, 0.5, 11.5);
+      targetZ = 38 * userZoom;
     } else if (match) {
       const active = getActiveActor(match);
       if (active) {
@@ -337,10 +383,11 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
       shakeAmp = 0;
     }
 
-    const cameraCenter = clamp((aspect-1.61)/0.49 + (1-userZoom)*2.68,0,1);
-    const dist = Math.max(camZ, Math.min(158,71*userZoom/aspect));
+    const follow = tracking * clamp((1.78 - aspect) * 0.9, 0, 1);
+    const cameraCenter = Math.max(follow, clamp((aspect-1.61)/0.49 + (1-userZoom)*2.68,0,1));
+    const dist = Math.max(camZ, Math.min(158,71*userZoom/aspect) * (1 - follow * 0.36));
     const offset = Math.max(0,dist-camZ)*0.061;
-    const pan = (!match?.projectiles.length && cameraCenter<1) ? (1-cameraCenter)*panOffsetX : 0;
+    const pan = !following && !match?.projectiles.length ? (1-cameraCenter)*panOffsetX : 0;
     camera.setPosition(camX*cameraCenter + pan + sx, camY + sy - offset, dist);
     camera.lookAt(lookX*cameraCenter + pan + sx * 0.4, lookY + sy * 0.4 - offset, 0);
     camera.updateViewMatrices();
@@ -398,9 +445,12 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
         }
 
         if (aimPreviewState?.visible) {
-          const pts = getAimPreviewPoints(match, aimPreviewState);
-          mounted.vfx.updateAimPreview(pts, true, aimPreviewState.element);
-        } else {
+          if (aimChanged(match, aimPreviewState)) {
+            const pts = getAimPreviewPoints(match, aimPreviewState);
+            mounted.vfx.updateAimPreview(pts, true, aimPreviewState.element);
+          }
+        } else if (mounted.aim.length) {
+          mounted.aim.length = 0;
           mounted.vfx.updateAimPreview([], false);
         }
 

@@ -4,9 +4,9 @@
 
 Made by `node tools/duplication.mjs --write` from the `src/` of every game; do not edit by hand, and `--check` says whether it is out of date. Code three or more games each wrote belongs in the engine's kit or in the template; "Engine has" names what can replace it.
 
-29 个游戏，7676 段至少 40 个词元的顶层代码。名字、数字和字符串都换成同一个记号后，连续 8 个词元的 Jaccard 指数不小于 0.6 就算相同。
+29 个游戏，7712 段至少 40 个词元的顶层代码。名字、数字和字符串都换成同一个记号后，连续 8 个词元的 Jaccard 指数不小于 0.6 就算相同。
 
-29 games, 7676 top-level units of at least 40 tokens. With every name, number and string made one token, two units are alike when the Jaccard index of their runs of 8 tokens is 0.6 or more.
+29 games, 7712 top-level units of at least 40 tokens. With every name, number and string made one token, two units are alike when the Jaccard index of their runs of 8 tokens is 0.6 or more.
 
 ## 1. 3 个以上游戏写了几乎相同的代码 · Code that 3 or more games wrote nearly alike
 
@@ -36,14 +36,15 @@ One name is not always one piece of code: games write an `update` or a `draw` of
 | `finish` | 11 | – | CanalWatch, FivePhases, InquestScrolls, LoveElective, NezhaSea, NineProvinces, OperaDrums, SkyboundPress, StarBanner, TeaHorseRoad, Wulin |
 | `mix` | 11 | – | FiveRegiments, LanternShadows, LoveElective, LubanBridge, NightWardens, NineProvinces, OperaDrums, SandScroll, Shanhai, SkyboundPress, Wulin |
 | `createView` | 10 | – | CanalWatch, FPS, FengshenChronicle, NezhaSea, OperaDrums, PeachCreek, Rally, SnowTemple, TaiwanMahjong, jelly-pandas |
-| `EFFECTS` | 10 | – | CanalWatch, InquestScrolls, LoveElective, LubanBridge, MechanismCity, NineProvinces, OneScroll, SkyforgeBlitz, StarBanner, TaiwanMahjong |
 | `line` | 10 | – | CanalWatch, FPS, FiveRegiments, LoveElective, NineProvinces, OneScroll, PeachCreek, Rally, Shanhai, Wulin |
 | `seal` | 10 | – | CanalWatch, FiveRegiments, InquestScrolls, LoveElective, OperaDrums, PeachCreek, SandScroll, Shanhai, SkyboundPress, SkyforgeBlitz |
 | `box` | 9 | – | CanalWatch, FPS, FivePhases, FiveRegiments, LanternShadows, OneScroll, OperaDrums, SkyboundPress, TeaHorseRoad |
 | `C` | 9 | – | FPS, FivePhases, FiveRegiments, LanternShadows, LubanBridge, NineProvinces, OperaDrums, StarBanner, jelly-pandas |
+| `EFFECTS` | 9 | – | CanalWatch, InquestScrolls, LoveElective, LubanBridge, MechanismCity, NineProvinces, OneScroll, StarBanner, TaiwanMahjong |
 | `seeded` | 9 | `createRandom`, `hashSeed` (@egret/engine/kit) | CanalWatch, LoveElective, LubanBridge, MechanismCity, NezhaSea, OperaDrums, PeachCreek, TaiwanMahjong, TeaHorseRoad |
 | `settle` | 9 | – | FivePhases, FiveRegiments, MechanismCity, PeachCreek, SandScroll, SnowTemple, StarBanner, TeaHorseRoad, Wulin |
 | `SKIN` | 9 | – | CanalWatch, FPS, FivePhases, LanternShadows, LoveElective, NezhaSea, NineProvinces, OperaDrums, Wulin |
+| `SOUNDS` | 9 | `createAudioCues`, `encodeWav` (@egret/engine/kit) | FiveRegiments, IroncladBlitz, LanternShadows, NightWardens, NineProvinces, SandScroll, SkyboundPress, SkyforgeBlitz, TeaHorseRoad |
 | `text` | 9 | – | CanalWatch, FPS, FiveRegiments, LanternShadows, NineProvinces, OperaDrums, PeachCreek, TaiwanMahjong, Wulin |
 | `titleScreen` | 9 | – | InquestScrolls, IroncladBlitz, LoveElective, LubanBridge, MechanismCity, NightWardens, SandScroll, SkyforgeBlitz, TeaHorseRoad |
 | `button` | 8 | – | CanalWatch, FPS, FivePhases, LanternShadows, NezhaSea, PeachCreek, TaiwanMahjong, Wulin |
@@ -54,7 +55,6 @@ One name is not always one piece of code: games write an `update` or a `draw` of
 | `polygon` | 8 | – | CanalWatch, FengshenChronicle, FiveRegiments, LubanBridge, NineProvinces, PeachCreek, Rally, SkyboundPress |
 | `rgb` | 8 | – | FPS, LoveElective, Rally, Shanhai, SkyboundPress, SnowTemple, Wulin, jelly-pandas |
 | `ring` | 8 | – | CanalWatch, FiveRegiments, NezhaSea, NineProvinces, Shanhai, SkyboundPress, TaiwanMahjong, Wulin |
-| `SOUNDS` | 8 | `createAudioCues`, `encodeWav` (@egret/engine/kit) | FiveRegiments, IroncladBlitz, LanternShadows, NightWardens, NineProvinces, SandScroll, SkyboundPress, TeaHorseRoad |
 | `stroke` | 8 | – | CanalWatch, FPS, FengshenChronicle, LoveElective, Shanhai, SkyboundPress, SnowTemple, Wulin |
 | `tone` | 8 | `createAudioCues`, `encodeWav` (@egret/engine/kit) | FiveRegiments, MechanismCity, NightWardens, NineProvinces, PeachCreek, SandScroll, TeaHorseRoad, Wulin |
 | `act` | 7 | – | CanalWatch, LoveElective, NineProvinces, OperaDrums, StarBanner, TaiwanMahjong, Wulin |
@@ -81,6 +81,7 @@ One name is not always one piece of code: games write an `update` or a `draw` of
 | `pluck` | 6 | – | FiveRegiments, LubanBridge, MechanismCity, OperaDrums, SandScroll, TeaHorseRoad |
 | `poly` | 6 | – | FPS, LoveElective, LubanBridge, NightWardens, Shanhai, SnowTemple |
 | `rect` | 6 | – | LoveElective, LubanBridge, NineProvinces, OperaDrums, Shanhai, jelly-pandas |
+| `render` | 6 | – | FiveRegiments, IroncladBlitz, LoveElective, PeachCreek, SkyforgeBlitz, Wulin |
 | `route` | 6 | – | LoveElective, NineProvinces, OneScroll, Shanhai, SkyboundPress, jelly-pandas |
 | `row` | 6 | – | CanalWatch, FPS, FiveRegiments, LoveElective, NineProvinces, jelly-pandas |
 | `sheet` | 6 | – | CanalWatch, FivePhases, LubanBridge, NineProvinces, Shanhai, SkyboundPress |

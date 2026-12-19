@@ -30,19 +30,26 @@ body {
 }
 #loading {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  margin: 0;
-  padding: 10px 20px;
-  border-radius: 10px;
-  background: rgba(11, 18, 34, 0.86);
-  border: 1px solid rgba(245, 176, 65, 0.45);
-  color: #f6ebd4;
-  font: 600 16px/1.4 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
-  letter-spacing: 0.04em;
-  pointer-events: none;
-  z-index: 5;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 15px;
+  background: inherit;
+  color: #f6f8ff;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  pointer-events: auto;
+}
+#loading b {
+  font: italic 900 clamp(22px, 6vw, 40px)/1 system-ui, sans-serif;
+  letter-spacing: .04em;
+}
+#loading em { color: #ffbe4b; }
+#loading progress {
+  width: min(72%, 320px);
+  height: 8px;
+  accent-color: #ffbe4b;
 }
 @media (prefers-reduced-motion: reduce) {
   * {

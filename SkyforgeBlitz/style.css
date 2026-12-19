@@ -26,14 +26,26 @@ body {
 }
 #loading {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  margin: 0;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 15px;
+  background: inherit;
   color: #f6f8ff;
-  font: 700 17px/1.4 "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
-  letter-spacing: 0.04em;
-  pointer-events: none;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  pointer-events: auto;
+}
+#loading b {
+  font: italic 900 clamp(22px, 6vw, 40px)/1 system-ui, sans-serif;
+  letter-spacing: .04em;
+}
+#loading em { color: #81eeff; }
+#loading progress {
+  width: min(72%, 320px);
+  height: 8px;
+  accent-color: #81eeff;
 }
 @media (prefers-reduced-motion: reduce) {
   * {

@@ -6,11 +6,17 @@ import { mountBadge, cut } from './ui/emblems.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { projectToViewport3D } from '@egret/engine/world3d';
 import { getLanguage, t } from './i18n.mjs';
-import { recordBattleResult } from './saves.mjs';
+import { medalTotal, recordBattleResult } from './saves.mjs';
+import { countMedals, earnedMedals, sectorOrder } from './sim/campaign.mjs';
+import { createTargeting } from './ui/targeting.mjs';
+import { brief, hangarMedals, missionHud, missionReport } from './ui/mission.mjs';
 import { HERO_ORDER, HERO_TANKS, effectiveWeaponStats } from './sim/catalog.mjs';
 import { clamp } from './sim/rng.mjs';
 import { createWorld, stepWorld } from './sim/world.mjs';
 import { AMBER, INK, PAPER, RED, SANS, TEAL, createScreenKit } from './ui/kit.mjs';
+
+const combatCues = new Set(['shieldBlock', 'armorPop', 'steelBreak', 'bossVentOpen', 'bossPartBreak', 'hqHit',
+  'ramBoost', 'phaseDash', 'mineDrop', 'barrelDeploy', 'waveAdvance', 'bossSpawn', 'allyRespawn']);
 
 function stageLayout(app) {
   const screen = app.game.screen ?? { width: app.stage.width, height: app.stage.height };
@@ -22,6 +28,7 @@ function stageLayout(app) {
 
 /** Title & 3D Hangar Chassis Selection Screen: left command deck leaves right stage clear for the live 3D rotating tank! */
 export async function titleScreen(app) {
+  app.sound.stopMusic();
   const scope = app.game.engine.createScope();
   const root = app.game.stage.addChild(scope.use(new DisplayObjectContainer()));
   const kit = createScreenKit(app.game, scope, {
@@ -33,7 +40,7 @@ export async function titleScreen(app) {
   });
   const { w, h } = stageLayout(app);
   const data = app.save.data;
-  let chosenSector = clamp(app.selectedStage ?? data.unlockedStage ?? 1, 1, 12);
+  let chosenSector = clamp(Number.isInteger(app.selectedStage) ? app.selectedStage : data.unlockedStage, 1, 12);
   app.selectedStage = chosenSector;
 
   app.scene3d?.enterHangar(data.selectedChassis);
@@ -61,10 +68,15 @@ export async function titleScreen(app) {
     backdrop.beginFill(AMBER).drawRect(left-30,top+63,5,54).endFill();
   }
   await mountBadge(app.game,root,kit,left-5,compact ? 10 : top - 142,compact ? cardW-82 : Math.min(372,cardW + 14));
-  const recordText = data.plays > 0
-    ? t('bestRecord', { score: data.bestScore, stage: data.unlockedStage, boss: data.bossClears })
-    : t('noRecord');
-  const recordLbl = await kit.label(root, app.notice ?? recordText, {
+  const recordText = () => {
+    if (app.notice) return app.notice;
+    if (!data.plays) return t('noRecord');
+    const best = data.sectors[chosenSector - 1].best;
+    return t(best ? 'sectorRecord' : 'campaignRecord', {
+      score: data.bestScore, stage: data.unlockedStage, total: medalTotal(data), best: best.toFixed(1)
+    });
+  };
+  const recordLbl = await kit.label(root, recordText(), {
     x: left, y: compact ? h-36 : top-35, size: wideTouch ? 18 : 14, maxWidth: cardW, color: app.notice ? 0xffb49a : 0xc0d3e4
   });
 
@@ -84,13 +96,21 @@ export async function titleScreen(app) {
 
   const stageName = () => t('stage' + String(chosenSector).padStart(2, '0'));
   backdrop.beginFill(0x07101e,0.86).drawRect(left+46,top,cardW-92,48).endFill();
+  const drawMedals = hangarMedals(root, scope, left+63, top+14);
+  drawMedals(data.sectors[chosenSector - 1].medals);
   const sectorLbl = await kit.label(root, stageName(), {
-    x: left+50, y: top+12, width: cardW-100, align: 'center', size: wideTouch ? 21 : 18, weight: 800, color: PAPER
+    x: left+111, y: top+2, width: cardW-169, align: 'center', size: wideTouch ? 19 : 17, weight: 800, color: PAPER
+  });
+  const orderLbl = await kit.label(root, brief(sectorOrder(chosenSector)), {
+    x: left+55, y: top+25, width: cardW-110, align: 'center', size: wideTouch ? 16 : 14, color: 0xffdb81
   });
   const updateSector = (delta) => {
     chosenSector = clamp(chosenSector + delta, 1, 12);
     app.selectedStage = chosenSector;
     void sectorLbl.set(stageName());
+    drawMedals(data.sectors[chosenSector - 1].medals);
+    void orderLbl.set(brief(sectorOrder(chosenSector)));
+    void recordLbl.set(recordText());
   };
   const startBtn = await kit.button({
     x: left, y: top+59, width: cardW, height: 58, text: t('start'), icon: 'go', primary: true,
@@ -272,6 +292,7 @@ export async function playScreen(app, options = {}, resume) {
   if (!resume?.world) {
     app.scene3d?.enterBattle(world);
     app.sound.startMusic(world.isBossStage ? 'boss' : 'battle');
+    if (world.isBossStage) app.sound.play('bossSpawn');
   }
 
   // Use a second instrument row on narrow stages so the armor plate, wave and score stay legible.
@@ -286,7 +307,7 @@ export async function playScreen(app, options = {}, resume) {
   const metricsX = compact ? edge : edge + hudWidth * 0.552;
   const metricsW = compact ? w - 2*edge : hudWidth * 0.448;
   const metricsY = compact ? 106 : 8;
-  const bossY = compact ? 156 : 60;
+  const bossY = compact ? world.mission ? 190 : 156 : 60;
   const bossW = Math.min(446,w-2*edge);
   const bossX = (w-bossW)/2;
   const metersX = compact ? w/2 - 170 : edge;
@@ -352,6 +373,12 @@ export async function playScreen(app, options = {}, resume) {
   const ultLbl = await hudText(metersX+178,h-54,150,0xffdb68,13);
   const bossLbl = await hudText(bossX+8,bossY+5,bossW-16,0xffded8,14);
   const calloutLbl = await hudText(12,bossY+(world.isBossStage ? 47 : 5),w-24,0xffda6a,18);
+  // Keep the upper spawn lanes visible. On touch screens the space below
+  // belongs to weapons, while on desktop the right of the gauges is clear.
+  const dockOrders = !compact && !app.touch;
+  const orderWidth = compact ? w-2*edge : wideTouch ? 390 : dockOrders ? 262 : Math.min(250, bossX-edge-4);
+  const updateMission = world.mission ? await missionHud(root, scope, kit, world.mission,
+    dockOrders ? w-orderWidth-edge : edge, dockOrders ? h-52 : compact ? 154 : 56, orderWidth, wideTouch) : null;
 
   // Pooled 3D-projected floating combat damage numbers (4 slots, created once!)
   const floaters = [];
@@ -381,6 +408,7 @@ export async function playScreen(app, options = {}, resume) {
 
   const closePause = () => {
     app.touches?.clear();
+    if (paused) app.sound.setPaused?.(false);
     paused = false;
     for (const button of weapons) button.setEnabled(true);
     pauseKit?.dispose();
@@ -392,6 +420,7 @@ export async function playScreen(app, options = {}, resume) {
   const openPause = async () => {
     if (paused) return;
     paused = true;
+    app.sound.setPaused?.(true);
     clearInput();
     const pauseScope = app.game.engine.createScope();
     pauseLayer = app.game.stage.addChild(pauseScope.use(new DisplayObjectContainer()));
@@ -471,6 +500,7 @@ export async function playScreen(app, options = {}, resume) {
   let sampledHold = false;
   let releaseStick;
   let stickPointerId = null;
+  const targeting = app.touch ? createTargeting(app, world, root, scope, w, h, resume?.locked) : null;
   if (app.touch) {
     const pad = root.addChild(scope.use(new Sprite()));
     const padCx = compact ? 79 : wideTouch ? 112 : 94;
@@ -532,6 +562,22 @@ export async function playScreen(app, options = {}, resume) {
     weapons.push(fireBtn, subBtn, ultBtn);
     fireControl = fireBtn.action;
 
+    // Keep the targeting state and spare hulls in the thumb area. The thin
+    // unframed readout leaves the actual fire controls visually distinct.
+    const x = subBtn.root.x, width = subBtn.face.hitArea.width;
+    const cy = ultBtn.root.y + sideHeight/2;
+    const gap = wideTouch ? 14 : 10;
+    const readout = root.addChild(scope.use(new Sprite())).graphics;
+    const half = (world.hq ? gap : 0) + (wideTouch ? 18 : 13);
+    readout.beginFill(0x071321, 0.76);
+    cut(readout, x+2, cy-half, width-4, 2*half, 6).endFill();
+    const aimLabel = await hudText(x, cy-(world.hq ? gap : 0)-9, width, 0xffdb72, 15);
+    const reserves = world.hq ? await hudText(x, cy+gap-8, width, 0xc4eaff, 13) : null;
+    const ready = ultBtn.root.addChild(scope.use(new Sprite()));
+    const accent = ready.graphics;
+    accent.lineStyle(3, 0xffdc4e);
+    cut(accent, 1, 1, ultBtn.face.hitArea.width-2, sideHeight-2, 8).lineStyle(0);
+
     // The barrel still reloads between manual taps. Scale a single strip
     // using the simulation's timer, without queuing a shot after release.
     const track = fireBtn.root.addChild(scope.use(new Sprite()));
@@ -544,6 +590,10 @@ export async function playScreen(app, options = {}, resume) {
     let reload = effectiveWeaponStats(world.hero).reload;
     let remaining = world.hero.reloadLeft;
     showReload = hero => {
+      setCached('aim', aimLabel, t(targeting.locked ? 'aimLocked' : 'aimAuto'));
+      if (reserves) setCached('reserves', reserves, t('reserves', { n: world.playerLives }));
+      ready.visible = hero.overdrive >= 100;
+      if (ready.visible) ready.alpha = app.reducedMotion ? 1 : 0.8 + Math.cos(world.time*6)*0.2;
       if (hero.reloadLeft > remaining) reload = effectiveWeaponStats(hero).reload;
       remaining = hero.reloadLeft;
       track.visible = remaining > 0;
@@ -551,17 +601,22 @@ export async function playScreen(app, options = {}, resume) {
     };
 
     const onDown = (e) => {
-      if (paused || stickPointerId !== null || e.pointerType !== 'touch') return;
+      if (paused || e.pointerType !== 'touch') return;
       const rect = app.overlayCanvas.getBoundingClientRect();
       const sx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * w;
       const sy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * h;
       if (Math.hypot(sx - padCx, sy - padCy) <= padR * 1.45) {
+        if (stickPointerId !== null) return;
         stickPointerId = e.pointerId;
         const dx = clamp((sx - padCx) / padR, -1, 1);
         const dz = clamp((sy - padCy) / padR, -1, 1);
         touchState.moveX = dx;
         touchState.moveZ = dz;
         paintPad(dx, dz);
+      } else if (sy > (compact ? 148 : 52) && sy < h - 60) {
+        // Button touches stop in capture. A separate contact can aim while
+        // steering, without becoming a weapon press or stealing the stick.
+        targeting.begin(e, sx, sy);
       }
     };
     const onMove = (e) => {
@@ -584,6 +639,7 @@ export async function playScreen(app, options = {}, resume) {
     };
     const onUp = (e) => {
       if (e.pointerId === stickPointerId) releaseStick();
+      else targeting.finish(e);
     };
     window.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
@@ -608,6 +664,7 @@ export async function playScreen(app, options = {}, resume) {
     keysDown.clear();
     app.touches?.clear();
     clearPointerAim();
+    targeting?.cancel();
     releaseStick?.();
     sampledHold = touchState.fireMain = touchState.fireSub = touchState.fireUlt = false;
     for (const button of weapons) {
@@ -625,6 +682,8 @@ export async function playScreen(app, options = {}, resume) {
   // Touch taps also synthesize mouse events. Only a real mouse may take over aim.
   const onPointerMove = (e) => {
     if (paused || e.pointerType !== 'mouse') return;
+    targeting?.cancel();
+    targeting?.drop();
     pointerAim.active = true;
     pointerAim.clientX = e.clientX;
     pointerAim.clientY = e.clientY;
@@ -685,6 +744,7 @@ export async function playScreen(app, options = {}, resume) {
 
   function syncHudText() {
     const hero = world.hero;
+    updateMission?.();
     showReload?.(hero);
     setCached('hp', hpLbl, t('hudHp', { hp: Math.ceil(hero.hp), max: hero.maxHp }));
     setCached('star', starLbl, t('hudStar', { stars: hero.stars }));
@@ -752,16 +812,8 @@ export async function playScreen(app, options = {}, resume) {
     if (pointerAim.active && app.scene3d && world.hero) {
       const hit = app.scene3d.screenToBattlePlane(pointerAim.clientX, pointerAim.clientY);
       if (hit) p1Aim = Math.atan2(hit.z - world.hero.z, hit.x - world.hero.x);
-    } else if (app.touch && world.hero) {
-      // Touch smart auto-aim toward closest visible hostile or barrel
-      const hostiles = [
-        ...world.tanks.filter((u) => u.alive && u.team !== 'ally'),
-        ...world.barrels.filter((b) => b.alive)
-      ];
-      if (hostiles.length > 0) {
-        hostiles.sort((a, b) => Math.hypot(a.x - world.hero.x, a.z - world.hero.z) - Math.hypot(b.x - world.hero.x, b.z - world.hero.z));
-        p1Aim = Math.atan2(hostiles[0].z - world.hero.z, hostiles[0].x - world.hero.x);
-      }
+    } else if (targeting && world.hero) {
+      p1Aim = targeting.aim();
     }
 
     sampledHold = Boolean(fireControl?.pressed);
@@ -799,9 +851,10 @@ export async function playScreen(app, options = {}, resume) {
     kit,
     sectorTitle,
     get steering() { return stickPointerId !== null; },
+    get paused() { return paused; },
     get activeKit() { return paused ? pauseKit : kit; },
     clearInput,
-    resumeState: () => ({ world, paused }),
+    resumeState: () => ({ world, paused, locked: targeting?.locked }),
     pause: () => {
       if (!paused) void openPause();
     },
@@ -809,30 +862,51 @@ export async function playScreen(app, options = {}, resume) {
     update(dt) {
       if (paused) return;
       const cmds = buildPlayerCommands();
+      const priorProgress = world.mission?.progress;
+      const charged = world.hero.overdrive >= 100;
+      const reloading = world.hero.reloadLeft > 0;
       const events = stepWorld(world, dt, cmds);
+      // A quiet breech click between aimed shots. Sustained fire has its own
+      // cadence, and running out of shells must never sound like a reload.
+      if (reloading && world.hero.reloadLeft === 0 && !cmds[0].fireMain &&
+          world.hero.alive && world.ammoLeft > 0 && world.outcome === 'playing') {
+        app.sound.play('reload', { volume: 0.65 });
+      }
+      targeting?.sync(dt);
+      if (!charged && world.hero.overdrive >= 100) app.sound.play('ready');
+      if (world.mission && priorProgress < world.mission.goal && world.mission.progress === world.mission.goal) {
+        app.sound.play('medal');
+        showCallout(t('taskDone'), 1.4);
+      }
 
       for (const ev of events) {
+        const pan = clamp((ev.x ?? 0) / 20, -0.7, 0.7);
+        if (combatCues.has(ev.kind)) app.sound.play(ev.kind, { pan });
         if (ev.kind === 'fire') {
-          if (ev.chassis === 'phantom') app.sound.play('railgun', { volume: ev.team === 'ally' ? 0.85 : 0.45 });
-          else if (ev.chassis === 'mammoth' || ev.chassis === 'anvil') app.sound.play('heavyCannon', { volume: 0.9 });
-          else app.sound.play('cannon', { volume: ev.team === 'ally' ? 0.8 : 0.45 });
+          if (ev.chassis === 'badger') app.sound.play('flame', { pan });
+          else if (ev.chassis === 'phantom') app.sound.play('railgun', { pan, volume: ev.team === 'ally' ? 0.85 : 0.45 });
+          else if (ev.chassis === 'mammoth' || ev.chassis === 'anvil') app.sound.play('heavyCannon', { pan, volume: 0.9 });
+          else app.sound.play('cannon', { pan, volume: ev.team === 'ally' ? 0.8 : 0.45 });
         } else if (ev.kind === 'ricochet') {
-          app.sound.play('ricochet', { volume: 0.78, rate: 0.95 + (ev.bounce ?? 1) * 0.12 });
-        } else if (ev.kind === 'brickShatter' || ev.kind === 'steelBreak') {
-          app.sound.play('brickBreak', { volume: 0.65 });
+          app.sound.play('ricochet', { pan, volume: 0.78, rate: 0.95 + (ev.bounce ?? 1) * 0.12 });
+        } else if (ev.kind === 'brickShatter') {
+          app.sound.play('brickBreak', { pan, volume: 0.65 });
         } else if (ev.kind === 'explosion' || ev.kind === 'barrelExplode' || ev.kind === 'tankDestroy' || ev.kind === 'bossDestroy') {
-          app.sound.play('explode', { volume: ev.isBoss ? 1.0 : 0.82 });
+          app.sound.play('explode', { pan, volume: ev.isBoss ? 1.0 : 0.82 });
         } else if (ev.kind === 'powerupPickup') {
-          app.sound.play('powerup', { volume: 0.9 });
+          app.sound.play('powerup', { pan, volume: 0.9 });
           showCallout(t(`pow_${ev.powerKind}`), 2.4);
         } else if (ev.kind === 'ultCast') {
-          app.sound.play('ult', { volume: 0.95 });
+          app.sound.play('ult', { pan, volume: 0.95 });
         } else if (ev.kind === 'bossPartBreak') {
-          app.sound.play('explode', { volume: 0.95 });
           showCallout(t('calloutBossPart'), 2.5);
         } else if (ev.kind === 'hqHit') {
           showCallout(t('calloutHqAlert'), 2.0);
+        } else if (ev.kind === 'allyRespawn') {
+          showCallout(t('calloutRespawn', { n: ev.livesLeft }), 1.6);
+          if (ev.tankId === world.hero.id) targeting?.drop();
         } else if (ev.kind === 'tankHit') {
+          if (ev.damage >= 5 || ev.tankId === world.hero.id) app.sound.play('tankHit', { pan });
           spawnFloater(ev.x, ev.z, ev.crit ? `${ev.damage}!` : `${ev.damage}`);
           if (ev.bankShot) showCallout(t('calloutBank'), 1.6);
         }
@@ -840,7 +914,10 @@ export async function playScreen(app, options = {}, resume) {
 
       if (calloutTimer > 0) {
         calloutTimer -= dt;
-        if (calloutTimer <= 0) setCached('callout', calloutLbl, '');
+        if (calloutTimer <= 0) {
+          lastCallout = '';
+          void calloutLbl.set('');
+        }
       }
 
       // Update projected 3D -> 2D floating damage numbers
@@ -864,13 +941,16 @@ export async function playScreen(app, options = {}, resume) {
 
       if (world.outcome !== 'playing' && !endingTriggered) {
         endingTriggered = true;
-        if (world.outcome === 'victory') app.sound.play('victory');
+        app.sound.stopMusic();
+        app.sound.play(world.outcome === 'victory' ? 'victory' : 'defeat');
+        const previousRecord = { ...app.save.data.sectors[world.stageNumber - 1] };
         let isNewBest = false;
         const kept = app.save.update((data) => {
           isNewBest = recordBattleResult(data, {
             victory: world.outcome === 'victory',
             mode: world.mode,
             stage: world.stageNumber,
+            medals: earnedMedals(world),
             score: world.score,
             wave: world.wave,
             seconds: world.time,
@@ -881,6 +961,7 @@ export async function playScreen(app, options = {}, resume) {
         void app.go('end', {
           world,
           playOptions: options,
+          previousRecord,
           isNewBest
         });
       }
@@ -895,7 +976,7 @@ export async function playScreen(app, options = {}, resume) {
 }
 
 /** Post-Battle Tactical Debrief Screen (Victory / Defeat / Next Sector / Replay). */
-export async function endScreen(app, { world, playOptions = {}, isNewBest = false } = {}) {
+export async function endScreen(app, { world, playOptions = {}, isNewBest = false, previousRecord = {} } = {}) {
   const scope = app.game.engine.createScope();
   const root = app.game.stage.addChild(scope.use(new DisplayObjectContainer()));
   const kit = createScreenKit(app.game, scope, {
@@ -907,6 +988,7 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
   });
   const { w, h } = stageLayout(app);
   const victory = world?.outcome === 'victory';
+  const mission = world?.mission;
 
   const panelW = Math.min(540, w - 48);
   const scale = app.touch ? Math.max(1, Math.min((h - 24) / 320, (w - 12) / panelW, 1 / app.overlay.box.scale)) : 1;
@@ -929,15 +1011,34 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
 
   await kit.label(root, headline, {
     x: px + 18,
-    y: py + 32,
+    y: py + (mission ? 14 : 32),
     width: panelW - 36,
     align: 'center',
-    size: 28,
+    size: mission ? 24 : 28,
     weight: 700,
     color: victory ? 0xffe082 : 0xff8a80
   });
 
-  if (isNewBest) {
+  if (mission) {
+    const earned = earnedMedals(world);
+    const best = app.save.data.sectors[world.stageNumber - 1].best;
+    const total = medalTotal(app.save.data);
+    const n = countMedals(earned & ~previousRecord.medals);
+    const line = (text, dy, size, color) => kit.label(root, text, {
+      x: px+16, y: py+dy, width: panelW-32, align: 'center', size, weight: 700, color
+    });
+    await line(victory ? t(n ? 'resultsNew' : 'resultsTotal', { total, n })
+      : t(world.hq?.alive ? 'resultsLost' : 'resultsHq'), 47, 16, victory ? 0x6cf4d7 : 0xffc9aa);
+    await missionReport(root, scope, kit, mission, px+12, py+74, panelW-24, earned, previousRecord.medals);
+    await line(t('resultsStats', { score: world.score, kills: world.kills, bank: world.ricochetHits, blocks: world.bricksDestroyed }),
+      145, 16, PAPER);
+    const improved = victory && previousRecord.best && previousRecord.best > best;
+    const time = world.time.toFixed(1);
+    await line(best ? t(improved ? 'resultsFaster' : 'resultsTime', {
+      time, best: best.toFixed(1), delta: (previousRecord.best - best).toFixed(1)
+    }) : t('summaryTime', { time }), 168, 16, improved ? 0x6cf4d7 : AMBER);
+    await line(app.notice ?? t('medalsHint'), 193, 14, 0xbacfe4);
+  } else if (isNewBest) {
     await kit.label(root, t('newBestBanner'), {
       x: px,
       y: py + 76,
@@ -955,7 +1056,7 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
     t('summaryDamage', { bank: world?.ricochetHits ?? 0, bricks: world?.bricksDestroyed ?? 0 }),
     t('summaryTime', { time: (world?.time ?? 0).toFixed(1) })
   ];
-  for (const [n, words] of rows.entries()) {
+  for (const [n, words] of (mission ? [] : rows).entries()) {
     await kit.label(root, words, {
       x: px + 18, y: py + 107 + n*32, width: panelW - 36, align: 'center',
       size: n === 0 ? 18 : 16, weight: 700, color: n === 0 ? AMBER : PAPER
@@ -964,12 +1065,13 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
 
   const canAdvance = victory && (world?.mode === 'campaign' || world?.mode === 'coop') && (world?.stageNumber ?? 1) < 12;
   const canAdvanceTrial = victory && world?.mode === 'trial' && (world?.stageNumber ?? 1) < 3;
+  const buttonWidth = canAdvance ? (panelW - 56) / 3 : (panelW - 48) / 2;
 
   const primaryBtn = await kit.button({
     x: px + 18,
     y: py + 256 - buttonHeight / 2,
-    width: (panelW - 48) / 2,
-    small: panelW < 420,
+    width: buttonWidth,
+    small: panelW < 420 || canAdvance,
     height: buttonHeight,
     primary: true,
     text: canAdvance || canAdvanceTrial ? t('nextStage') : t('retry'),
@@ -985,11 +1087,20 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
     }
   });
 
-  await kit.button({
-    x: px + panelW / 2 + 6,
+  if (canAdvance) await kit.button({
+    x: px + (panelW - buttonWidth)/2,
     y: py + 256 - buttonHeight / 2,
-    width: (panelW - 48) / 2,
-    small: panelW < 420,
+    width: buttonWidth,
+    small: true,
+    height: buttonHeight,
+    text: t('repeat'),
+    onActivate: () => app.go('play', playOptions)
+  });
+  await kit.button({
+    x: px + panelW - 18 - buttonWidth,
+    y: py + 256 - buttonHeight / 2,
+    width: buttonWidth,
+    small: panelW < 420 || canAdvance,
     height: buttonHeight,
     text: t('backTitle'),
     onActivate: () => app.go('title')

@@ -54,6 +54,7 @@ function makeActor({
   terrain,
   facing,
   hpScale = 1.0,
+  shield = false,
   initialCt = 0
 }) {
   const hero = HEROES[heroId] ?? HEROES.buck;
@@ -80,11 +81,12 @@ function makeActor({
     maxHp,
     armor: hero.armor,
     rage: 25,
+    relayFrom: null,
     stamina: MAX_STAMINA,
     maxStamina: MAX_STAMINA,
     ct: initialCt,
     activeMods: [],
-    shieldTurns: 0,
+    shieldTurns: shield ? 1 : 0,
     chilledTurns: 0,
     frozenTurns: 0,
     cooldowns: { shield: 0, heal: 0 }
@@ -239,6 +241,7 @@ export function createMatch(options = {}) {
           terrain,
           facing: -1,
           hpScale: enemy.hpScale ?? 1.0,
+          shield: enemy.shield,
           initialCt: 32 + idx * 26
         })
       );
@@ -325,6 +328,11 @@ export function createMatch(options = {}) {
     stats: {
       shotsFired: 0,
       shotsHit: 0,
+      precisionHits: 0,
+      highArcHits: 0,
+      kegHits: 0,
+      relayHits: 0,
+      turretsBroken: 0,
       damageDealt: 0,
       kills: 0,
       pitfallKos: 0,
@@ -358,7 +366,7 @@ export function predictTurnOrder(match, count = 6) {
 
   const simPool = pool.map((u) => ({
     ...u,
-    ct: u.id === match.activeUnitId ? u.ct + u.baseDelay + match.turnDelayAccum : u.ct
+    ct: match.phase === 'aim' && u.id === match.activeUnitId ? u.ct + u.baseDelay + match.turnDelayAccum : u.ct
   }));
 
   while (order.length < count && simPool.length) {
@@ -480,6 +488,7 @@ export function applyTurnCommand(match, rawCommand) {
     const mod = TACTICAL_MODS[cmd.payload.modId];
     if (!mod || mod.kind !== 'support') return { ok: false, reason: 'invalid-support-mod' };
     if ((actor.cooldowns[mod.id] ?? 0) > 0) return { ok: false, reason: 'on-cooldown' };
+    if (mod.id === 'heal' && actor.hp >= actor.maxHp) return { ok: false, reason: 'full-health' };
     if (actor.stamina < mod.stamina) return { ok: false, reason: 'insufficient-stamina' };
 
     actor.stamina -= mod.stamina;
@@ -565,7 +574,11 @@ function launchActorVolley(match, actor, angleDeg, power) {
 
   const isBlink = mods.has('blink');
   const isPow = !isBlink && mods.has('pow') && actor.rage >= 100;
-  if (isPow) actor.rage = 0;
+  const relay = isPow && Boolean(actor.relayFrom);
+  if (isPow) {
+    actor.rage = 0;
+    actor.relayFrom = null;
+  }
 
   const waves = isBlink ? 1 : mods.has('plus2') ? 3 : mods.has('plus1') ? 2 : 1;
   const isTrident = !isBlink && mods.has('trident');
@@ -609,6 +622,10 @@ function launchActorVolley(match, actor, angleDeg, power) {
 
   for (let w = 0; w < waves; w++) {
     const waveDelay = w * 0.24;
+    // Trident salvos walk across the ground. The first fan is the aimed
+    // shot, then shorter and longer fans cover both sides of that crater.
+    const sweep = isTrident && w > 0;
+    const velocityScale = !sweep ? 1 : w === 1 ? 0.88 : 1.12;
     for (let s = 0; s < spread.length; s++) {
       const subAngle = clamp(angleDeg + spread[s], -25, 89);
       const { vx, vy } = computeLaunchVelocity({
@@ -623,14 +640,19 @@ function launchActorVolley(match, actor, angleDeg, power) {
         heroId: actor.heroId,
         x: origin.x,
         y: origin.y,
-        vx,
-        vy,
+        vx: vx * velocityScale,
+        vy: vy * velocityScale,
+        relay: relay && w === 0,
+        precision: !isBlink && !isPow && waves === 1 && !isTrident,
+        angleDeg: subAngle,
         windFactor: isBlink ? hero.windFactor * 0.6 : hero.windFactor,
-        damage,
+        damage: sweep ? damage * 0.6 : damage,
         blastRadius,
         craterRadius,
         craterAspectY: hero.craterAspectY,
-        knockback: hero.knockback,
+        // A fan splits the shell's impulse. Repeated grazing hits can
+        // strip a ledge, but do not stack nine full cannon shoves.
+        knockback: hero.knockback * (isTrident && waves > 1 ? 0.38 : 1),
         critChance: hero.critChance,
         critMultiplier: hero.critMultiplier,
         airtimeScaleMax: hero.airtimeScaleMax ?? 0,
@@ -705,7 +727,7 @@ function advanceToNextTurn(match, initial = false) {
   next.stamina = next.maxStamina;
   next.activeMods = [];
   if (next.shieldTurns > 0) next.shieldTurns--;
-  if (next.chilledTurns > 0 && !initial) next.chilledTurns--;
+
   for (const k of Object.keys(next.cooldowns)) {
     if (next.cooldowns[k] > 0) next.cooldowns[k]--;
   }
@@ -811,10 +833,16 @@ export function stepMatch(match, deltaSeconds) {
         // 冻结回合在自己回合结束时解除
         const prev = getActiveActor(match);
         if (prev && prev.frozenTurns > 0) prev.frozenTurns--;
+        if (prev && prev.chilledTurns > 0) prev.chilledTurns--;
         advanceToNextTurn(match, false);
       }
     } else if (match.phase === 'aim') {
-      checkMatchEnd(match);
+      // A gunner can walk off the edge while aiming. A surviving partner
+      // still gets a turn, even though nobody can fire the missing gun.
+      if (!checkMatchEnd(match) && !getActiveActor(match)) {
+        match.phase = 'settling';
+        match.settleTimer = 0.28;
+      }
     }
 
     if (match.phase === 'ended') break;
@@ -858,6 +886,7 @@ export function getAimPreviewPoints(match, { angleDeg, power, facing } = {}) {
     power: p,
     facing: f,
     wind: match.wind,
+    blink: actor.activeMods.includes('blink'),
     maxTime: 0.92,
     sampleEvery: 3,
     actors: match.actors,
@@ -889,6 +918,7 @@ export function exportMatchSnapshot(match) {
       hp: a.hp,
       maxHp: a.maxHp,
       rage: a.rage,
+      relayFrom: a.relayFrom ?? null,
       stamina: a.stamina,
       ct: a.ct,
       facing: a.facing,
