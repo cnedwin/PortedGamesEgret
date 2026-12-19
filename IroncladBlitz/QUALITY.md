@@ -20,9 +20,9 @@ this file; items by hand or on a device are marked not run until someone runs th
 | T1 | 触屏走完主流程 · The whole game by touch | 真机 · device | 未运行 · not run |  |
 | T2 | 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px | 自动 · automatic | 达标 · pass | 10 controls, all at least 44×44 |
 | T3 | 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom | 自动 · automatic | 达标 · pass | overscroll held, touch-action none, double-tap zoom off |
-| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 4.3 ms over 961 frames |
+| F1 | 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms | 自动 · automatic | 达标 · pass | p95 4.2 ms over 961 frames |
 | F2 | 中端手机帧时间 p95 ≤ 33 ms · Mid-range phone frame time p95 ≤ 33 ms | 真机 · device | 未运行 · not run |  |
-| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.5 s to the first playable screen, 3.2 MB |
+| L1 | 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) | 自动 · automatic | 达标 · pass | 1.5 s to the first playable screen, 1.2 MB |
 | O1 | 横竖屏与窗口尺寸 · Orientation and window sizes | 自动 · automatic | 达标 · pass | 1280×800, 390×844, 844×390, 768×1024 and live resizing: fits, no errors |
 | I1 | 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English | 自动 · automatic | 达标 · pass | html lang "en", no Chinese in page text or names |
 | I2 | 画布上的字也随语言切换 · Words drawn on the canvas follow the language | 人工 · by hand | 未运行 · not run |  |
@@ -43,6 +43,15 @@ this file; items by hand or on a device are marked not run until someone runs th
 自动项不达标 · Automatic items failing: 无 · none。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
 
 ## 人工与真机结果 · By hand and on devices
+
+### 2026-12-19 · 战术与启动包 · Tactics and launch build
+
+- 在本机运行打包版，PC 和 Fold7 均通过浏览器输入完成 12/12 关。脚本读取局面做决策，不修改敌人、血量、关卡或胜负。 · Local bundle. Browser automation cleared all 12 stages on each device using game state for decisions, without editing enemies, health, stages or outcomes.
+- PC · Edge 159, RTX 5090 Laptop, WebGL2, 960×540。单独复跑时各关的动画帧间隔 P95 为 4.3 ms，最大 25 ms。此前并发测试与截图时出现过逾 100 ms 的间隔，未将原因归于单一因素。 · The isolated run measured 4.3 ms p95 per stage and 25 ms worst. Concurrent tests with captures previously saw gaps over 100 ms. Their individual contributions have not been isolated.
+- Fold7 · SM-F966U1, Android 17, Chrome 159, Adreno 830。真机脚本触控，各关 P95 均为 16.7 ms。第 9、12 关各一次 66.3 ms，原因未定位。另测点选移动目标和解除锁定、双指移动开火、抬手与取消、暂停恢复。两次自然战败后分别重试和回机库，重载保留第 12 关。 · Scripted device touch, 16.7 ms p95 per sector. Sectors 9 and 12 each saw one 66.3 ms gap of unknown origin. Additional checks covered locking and releasing a moving tank, two-finger steering and fire, release, cancel, pause and resume. Retry and return to hangar worked after separate defeats. Sector 12 persisted across reload.
+- PC 冷启动对照 · 同一份源码，Edge 1280×720，新浏览上下文，回环地址，gzip，无缓存，每请求延迟 40 ms。两种入口各 3 次取中位数。导航至标题可操作 3527 → 492 ms，点出击至战斗界面后两帧 63 → 49 ms。仅比较源码入口与打包入口。 · Three cold contexts per entry on loopback, identical source, gzip, no cache, 40 ms added per response. Median navigation to ready title 3527 → 492 ms, deploy click to two frames after play starts 63 → 49 ms. This compares source modules to the bundle, not public network timings.
+- 28 项单测、严格检查、验收、操作、锁定与战败和浏览器音频测试通过。源码和打包入口各模拟一次 503，触屏重试保留原地址并到达标题。仅在对照工业地面、任务状态条与装填提示后更新 `test/baseline/combat.png`，标题、设置和判定阈值不变。 · 28 unit tests, strict checks, acceptance, controls, targeting and defeat and browser audio passed. Each entry recovered from an injected 503 via touch retry. Only the combat reference changed after visual review of the new scenery and HUD. Menu references and thresholds stayed intact.
+- 配乐与音效采用浏览器离线混音检查，未实听手机外放。未验证 iOS Safari、实体手柄、中端机或公网发布。 · Audio used offline browser mixes. Phone speakers, iOS Safari, physical controllers, mid-range hardware and public deployment remain unverified.
 
 ### 2026-12-19 · 战役操作与首次绘制 · Campaign input and first use
 
