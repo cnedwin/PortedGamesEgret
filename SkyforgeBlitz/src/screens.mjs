@@ -6,6 +6,7 @@
 // 4) endScreen:   星章战术评级与伤害统计结算界面；
 // 5) settingsScreen: 音效、战歌、减弱特效开关与帧同步协议状态面板。
 
+import { mountCrest } from './ui/emblems.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createActionControl } from '@egret/engine/ui';
 import { createGestures } from '@egret/engine/web/gestures';
@@ -30,8 +31,7 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-const STAGE_W = 1280;
-const STAGE_H = 720;
+
 
 const HERO_KEYS = {
   buck: 'hero_buck',
@@ -40,9 +40,21 @@ const HERO_KEYS = {
   rex: 'hero_rex'
 };
 
-export async function titleScreen(app) {
+// Modal pages keep their designed proportions in the expanded logical viewport.
+function modalRoot(app, scope) {
   const tall = app.stage.height > app.stage.width;
-  const kit = createScreenKit(app.game, app.game.scope, {
+  const width = tall ? 540 : 1280;
+  const height = tall ? 960 : 720;
+  const root = app.game.stage.addChild(scope.use(new DisplayObjectContainer()));
+  root.x = (app.stage.width - width) / 2;
+  root.y = (app.stage.height - height) / 2;
+  return { root, width, remove: () => root.parent?.removeChild(root) };
+}
+
+export async function titleScreen(app) {
+  const scope = app.game.engine.createScope();
+  const tall = app.stage.height > app.stage.width;
+  const kit = createScreenKit(app.game, scope, {
     semantics: app.semantics,
     sound: app.sound,
     prefix: 'title',
@@ -53,143 +65,76 @@ export async function titleScreen(app) {
   if (!app.match || app.screenName === 'title') {
     const diorama = createMatch({ mode: 'skirmish', arenaId: 'skyship_dock', teamSize: 2, seed: app.seed });
     app.dioramaMatch = diorama;
-    app.worldView.mountMatch(diorama);
+    app.worldView.mountMatch(diorama, { showcase: true });
     app.requestWorldDraw?.(3);
   }
   app.sound.playMusic('bgm_sky');
 
-  const panelX = tall ? 22 : 42;
-  const panelW = tall ? 496 : 516;
-  const innerX = panelX + 26;
-  const fullBtnW = panelW - 52;
-  const halfBtnW = Math.floor((fullBtnW - 16) / 2);
-
-  // 左侧（竖屏居中）潮玩半透明指挥舱面板，展现后方 3D 浮空水晶群岛与巡航蒸汽飞艇！
-  kit.panel({ x: panelX, y: tall ? 110 : 34, width: panelW, height: tall ? 730 : 652, alpha: 0.88, accentColor: GOLD });
-
-  await kit.label(app.game.stage, t('title'), {
-    x: innerX,
-    y: tall ? 136 : 58,
-    size: tall ? 32 : 38,
-    color: GOLD,
-    weight: 900
-  });
-  await kit.label(app.game.stage, t('subtitle'), {
-    x: innerX + 2,
-    y: tall ? 182 : 108,
-    size: tall ? 13 : 15,
-    color: CYAN,
-    weight: 700
-  });
+  const stage = app.game.stage;
+  const deck = stage.addChild(scope.use(new Sprite()));
+  kit.own({ remove: () => deck.parent?.removeChild(deck) });
+  const g = deck.graphics;
+  const shade = (x1, y1, x2, y2, strength) => {
+    g.beginLinearGradientFill(x1,y1,x2,y2,[
+      { offset: 0, color: 0x171535, alpha: strength },
+      { offset: 0.55, color: 0x211735, alpha: strength * 0.66 },
+      { offset: 1, color: 0x231539, alpha: 0 }
+    ]).drawRect(0,0,app.stage.width,app.stage.height).endFill();
+  };
+  const { width: w, height: h } = app.stage;
+  const shiftY = tall ? h - 960 : (h - 720) / 2;
+  const cx = tall ? w / 2 : Math.max(268, w * 0.20);
+  if (tall) shade(0,h,0,h-560,0.96);
+  else shade(0,0,cx+410,0,0.93);
+  const full = tall ? 496 : 422;
+  const left = cx - full / 2;
+  const firstY = shiftY + (tall ? 559 : 219);
+  await mountCrest(app.game, kit, cx, tall ? h * 0.014 : shiftY + 16, tall ? 356 : 473);
 
   const saveData = app.save.data;
-  await kit.label(app.game.stage, t('careerStats', {
-    stars: totalCampaignStars(saveData),
-    boss: saveData.bossClears,
-    wins: saveData.wins,
-    pitfalls: saveData.pitfallKos
-  }), {
-    x: innerX + 2,
-    y: tall ? 208 : 136,
-    size: 12,
-    color: 0xd0e2ff,
-    weight: 600
-  });
+  const statsY = shiftY + (tall ? 510 : 653);
+  g.beginFill(0x1a1834, 0.77).drawRoundRect(left, statsY, full, 40, 20, 20).endFill();
+  await kit.label(stage, t('careerStats', {
+    stars: totalCampaignStars(saveData), boss: saveData.bossClears,
+    wins: saveData.wins, pitfalls: saveData.pitfallKos
+  }), { x: left + 7, y: statsY + 9, width: full - 14, align: 'center', size: 17, color: 0xffe6ad });
 
-  const baseY = tall ? 246 : 174;
   const btnCampaign = await kit.button({
-    x: innerX,
-    y: baseY,
-    width: fullBtnW,
-    height: 68,
-    text: t('modeCampaign'),
-    sub: t('modeCampaignSub'),
-    primary: true,
+    x: left, y: firstY, width: full, height: 88, fontSize: 30, emblem: 'campaign',
+    text: t('modeCampaign'), sub: t('modeCampaignSub'), primary: true,
     onActivate: () => app.go('setup', { mode: 'campaign' })
   });
-
-  await kit.button({
-    x: innerX,
-    y: baseY + 80,
-    width: halfBtnW,
-    height: 66,
-    text: t('modeBoss'),
-    sub: t('modeBossSub'),
-    accent: 'boss',
-    onActivate: () => app.go('setup', { mode: 'boss' })
-  });
-
-  await kit.button({
-    x: innerX + halfBtnW + 16,
-    y: baseY + 80,
-    width: halfBtnW,
-    height: 66,
-    text: t('modeSkirmish'),
-    sub: t('modeSkirmishSub'),
-    onActivate: () => app.go('setup', { mode: 'skirmish' })
-  });
-
-  await kit.button({
-    x: innerX,
-    y: baseY + 158,
-    width: halfBtnW,
-    height: 66,
-    text: t('modeHotseat'),
-    sub: t('modeHotseatSub'),
-    onActivate: () => app.go('setup', { mode: 'hotseat' })
-  });
-
-  await kit.button({
-    x: innerX + halfBtnW + 16,
-    y: baseY + 158,
-    width: halfBtnW,
-    height: 66,
-    text: t('modeRange'),
-    sub: t('modeRangeSub'),
-    onActivate: () => app.go('setup', { mode: 'range' })
-  });
-
-  // 四大英雄速览铭牌
-  const infoY = baseY + 236;
-  kit.panel({ x: innerX, y: infoY, width: fullBtnW, height: 176, alpha: 0.72, accentColor: CYAN });
-  let hy = infoY + 16;
-  for (const hid of HERO_ORDER) {
-    await kit.label(app.game.stage, `${t(HERO_KEYS[hid])} — ${t(`${HERO_KEYS[hid]}_desc`)}`, {
-      x: innerX + 14,
-      y: hy,
-      size: tall ? 12 : 13,
-      color: 0xeaf2ff,
-      weight: 600
+  for (const [i, mode] of ['boss', 'skirmish', 'hotseat', 'range'].entries()) {
+    const key = 'mode' + mode[0].toUpperCase() + mode.slice(1);
+    const half = (full - 14) / 2;
+    await kit.button({
+      x: left + (tall ? (i % 2) * (half + 14) : 0),
+      y: firstY + 101 + (tall ? Math.floor(i / 2) * 94 : i * 82),
+      width: tall ? half : full, height: tall ? 80 : 70,
+      fontSize: tall ? 22 : 24, emblem: mode,
+      text: t(key), sub: t(key + 'Sub'), accent: mode === 'boss' ? 'boss' : null,
+      onActivate: () => app.go('setup', { mode })
     });
-    hy += 38;
   }
-
+  const optionsY = tall ? shiftY + 863 : 29;
+  const optionsX = tall ? left : w - 309;
+  const optionsW = tall ? (full - 14) / 2 : 124;
   await kit.button({
-    x: innerX,
-    y: infoY + 192,
-    width: halfBtnW,
-    height: 66,
-    text: t('settings'),
-    onActivate: () => app.go('settings')
+    x: optionsX, y: optionsY, width: optionsW, height: tall ? 66 : 54,
+    text: t('settings'), onActivate: () => app.go('settings')
   });
-
   await kit.button({
-    x: innerX + halfBtnW + 16,
-    y: infoY + 192,
-    width: halfBtnW,
-    height: 66,
-    text: t('language'),
-    name: t('languageName'),
-    onActivate: () => app.switchLanguage()
+    x: optionsX + optionsW + 14, y: optionsY, width: optionsW, height: tall ? 66 : 54,
+    text: t('language'), name: t('languageName'), onActivate: () => app.switchLanguage()
   });
 
   if (app.notice) {
-    const nx = tall ? 22 : 588;
-    const ny = tall ? 856 : 616;
+    const nx = tall ? left : w - 692;
+    const ny = tall ? shiftY + 430 : h - 104;
     const nw = tall ? 496 : 650;
     kit.panel({ x: nx, y: ny, width: nw, height: 68, alpha: 0.92, accentColor: ORANGE });
     await kit.label(app.game.stage, app.notice, {
-      x: nx + 20,
+      x: nx + 20, maxWidth: nw - 40,
       y: ny + 22,
       size: 13,
       color: 0xffe3b8
@@ -210,14 +155,18 @@ export async function titleScreen(app) {
   };
 }
 
-export async function setupScreen(app, options = {}) {
-  const mode = options.mode ?? 'campaign';
-  const kit = createScreenKit(app.game, app.game.scope, {
+export async function setupScreen(app, options = {}, resume) {
+  const scope = app.game.engine.createScope();
+  const mode = resume?.config?.mode ?? options.mode ?? 'campaign';
+  const modal = modalRoot(app, scope);
+  const kit = createScreenKit(app.game, scope, {
+    parent: modal.root,
     semantics: app.semantics,
     sound: app.sound,
     prefix: 'setup',
     locale: getLanguage()
   });
+  kit.own(modal);
 
   const config = {
     mode,
@@ -227,10 +176,17 @@ export async function setupScreen(app, options = {}) {
     secondHeroId: options.secondHeroId ?? 'vex',
     arenaId: options.arenaId ?? 'skyship_dock',
     aiDifficulty: options.aiDifficulty ?? 'veteran',
-    teamSize: options.teamSize ?? 1
+    teamSize: options.teamSize ?? 1,
+    ...resume?.config
   };
 
-  kit.panel({ x: 140, y: 54, width: 1000, height: 612, alpha: 0.93, accentColor: GOLD });
+  const tall = app.stage.height > app.stage.width;
+  const outer = tall ? 14 : 140;
+  const width = tall ? 512 : 1000;
+  const x = tall ? 34 : 190;
+  const inner = modal.width - x * 2;
+  const heroOptions = HERO_ORDER.map((id) => [id, t(HERO_KEYS[id] + (tall ? '_short' : ''))]);
+  kit.panel({ x: outer, y: tall ? 72 : 54, width, height: tall ? 810 : 612, alpha: 0.96, accentColor: GOLD });
 
   const headerMap = {
     campaign: 'modeCampaign',
@@ -239,32 +195,32 @@ export async function setupScreen(app, options = {}) {
     hotseat: 'modeHotseat',
     range: 'modeRange'
   };
-  await kit.label(app.game.stage, t(headerMap[mode] ?? 'modeCampaign'), {
-    x: 140,
-    y: 78,
-    width: 1000,
+  await kit.label(modal.root, t(headerMap[mode] ?? 'modeCampaign'), {
+    x: outer,
+    y: tall ? 104 : 78,
+    width,
     align: 'center',
     size: 32,
     color: GOLD,
     weight: 900
   });
 
-  const heroDescLabel = await kit.label(app.game.stage, t(`${HERO_KEYS[config.heroId]}_desc`), {
-    x: 190,
-    y: 236,
-    width: 900,
+  const heroDescLabel = await kit.label(modal.root, t(`${HERO_KEYS[config.heroId]}_desc`), {
+    x,
+    y: tall ? 265 : 236,
+    width: inner,
     align: 'center',
     size: 16,
     color: CYAN
   });
 
   await kit.choice({
-    x: 190,
-    y: 174,
-    width: 900,
+    x,
+    y: tall ? 200 : 174,
+    width: inner,
     text: t('pickHero'),
     selected: config.heroId,
-    options: HERO_ORDER.map((id) => [id, t(HERO_KEYS[id])]),
+    options: heroOptions,
     onChange: (id) => {
       config.heroId = id;
       void heroDescLabel.set(t(`${HERO_KEYS[id]}_desc`));
@@ -273,20 +229,20 @@ export async function setupScreen(app, options = {}) {
 
   if (mode === 'campaign') {
     const stars = app.save.data.campaignStars ?? {};
-    const row1 = CAMPAIGN_STAGES.slice(0, 3);
-    const row2 = CAMPAIGN_STAGES.slice(3, 6);
+    const cols = tall ? 2 : 3;
+    const gap = tall ? 12 : 24;
+    const itemW = (inner - gap * (cols-1)) / cols;
     const stageBtns = [];
 
-    await kit.label(app.game.stage, t('pickStage'), { x: 190, y: 278, size: 17, color: GOLD });
-    for (const [rIdx, list] of [row1, row2].entries()) {
-      for (let i = 0; i < list.length; i++) {
-        const st = list[i];
+    await kit.label(modal.root, t('pickStage'), { x, y: tall ? 318 : 278, size: 17, color: GOLD });
+    for (const [i, st] of CAMPAIGN_STAGES.entries()) {
         const stStars = '★'.repeat(stars[st.id] ?? 0) + '☆'.repeat(3 - (stars[st.id] ?? 0));
         const btn = await kit.button({
-          x: 190 + i * 308,
-          y: 312 + rIdx * 82,
-          width: 284,
-          height: 68,
+          x: x + (i % cols) * (itemW + gap),
+          y: (tall ? 358 : 312) + Math.floor(i / cols) * (tall ? 104 : 82),
+          width: itemW,
+          height: tall ? 88 : 68,
+          fontSize: tall ? 18 : 20,
           text: t(`stage_${st.index}`),
           sub: `${stStars} · ${t(`arena_${st.arenaId}`)}`,
           active: config.stageId === st.id,
@@ -297,30 +253,30 @@ export async function setupScreen(app, options = {}) {
           }
         });
         stageBtns.push({ id: st.id, btn });
-      }
     }
   } else if (mode === 'boss') {
-    kit.panel({ x: 190, y: 294, width: 900, height: 185, alpha: 0.78, accentColor: ORANGE });
-    await kit.label(app.game.stage, t('bossName'), {
-      x: 190,
-      y: 320,
-      width: 900,
+    kit.panel({ x, y: tall ? 345 : 294, width: inner, height: tall ? 240 : 185, alpha: 0.78, accentColor: ORANGE });
+    await kit.label(modal.root, t('bossName'), {
+      x,
+      y: tall ? 377 : 320,
+      width: inner,
       align: 'center',
       size: 24,
       color: GOLD
     });
-    await kit.label(app.game.stage, t('bossAlertBreath'), {
-      x: 190,
-      y: 368,
-      width: 900,
+    await kit.label(modal.root, t('bossAlertBreath'), {
+      x,
+      y: tall ? 449 : 368,
+      maxWidth: inner - 28,
+      width: inner,
       align: 'center',
       size: 16,
       color: 0xffc8a2
     });
-    await kit.label(app.game.stage, t('bossTurretsIntact'), {
-      x: 190,
-      y: 412,
-      width: 900,
+    await kit.label(modal.root, t('bossTurretsIntact'), {
+      x,
+      y: tall ? 515 : 412,
+      width: inner,
       align: 'center',
       size: 15,
       color: CYAN
@@ -328,14 +284,14 @@ export async function setupScreen(app, options = {}) {
   } else if (mode === 'range') {
     const tStars = app.save.data.trialStars ?? {};
     const trialBtns = [];
-    await kit.label(app.game.stage, t('pickTrial'), { x: 190, y: 294, size: 17, color: GOLD });
+    await kit.label(modal.root, t('pickTrial'), { x, y: tall ? 322 : 294, size: 17, color: GOLD });
     for (let i = 0; i < TRICK_TRIALS.length; i++) {
       const tr = TRICK_TRIALS[i];
       const earned = '★'.repeat(tStars[tr.id] ?? 0) + '☆'.repeat(3 - (tStars[tr.id] ?? 0));
       const btn = await kit.button({
-        x: 190 + i * 308,
-        y: 332,
-        width: 284,
+        x: tall ? x : 190 + i * 308,
+        y: tall ? 360 + i * 100 : 332,
+        width: tall ? inner : 284,
         height: 84,
         text: t(`trial_${tr.index}`),
         sub: earned,
@@ -350,9 +306,9 @@ export async function setupScreen(app, options = {}) {
   } else {
     // skirmish 或 hotseat
     await kit.choice({
-      x: 190,
-      y: 310,
-      width: 900,
+      x,
+      y: tall ? 367 : 310,
+      width: inner,
       text: t('pickArena'),
       selected: config.arenaId,
       options: [
@@ -367,9 +323,9 @@ export async function setupScreen(app, options = {}) {
 
     if (mode === 'skirmish') {
       await kit.choice({
-        x: 190,
-        y: 416,
-        width: 430,
+        x,
+        y: tall ? 480 : 416,
+        width: tall ? inner : 430,
         text: t('pickAi'),
         selected: config.aiDifficulty,
         options: [
@@ -382,9 +338,9 @@ export async function setupScreen(app, options = {}) {
         }
       });
       await kit.choice({
-        x: 660,
-        y: 416,
-        width: 430,
+        x: tall ? x : 660,
+        y: tall ? 590 : 416,
+        width: tall ? inner : 430,
         text: t('pickTeamSize'),
         selected: String(config.teamSize),
         options: [
@@ -397,12 +353,12 @@ export async function setupScreen(app, options = {}) {
       });
     } else {
       await kit.choice({
-        x: 190,
-        y: 416,
-        width: 900,
-        text: '2P Hero',
+        x,
+        y: tall ? 513 : 416,
+        width: inner,
+        text: t('pickSecondHero'),
         selected: config.secondHeroId,
-        options: HERO_ORDER.map((id) => [id, t(HERO_KEYS[id])]),
+        options: heroOptions,
         onChange: (id) => {
           config.secondHeroId = id;
         }
@@ -425,9 +381,9 @@ export async function setupScreen(app, options = {}) {
   };
 
   const launchBtn = await kit.button({
-    x: 490,
-    y: 572,
-    width: 340,
+    x: tall ? 219 : 490,
+    y: tall ? 754 : 572,
+    width: tall ? 287 : 340,
     height: 64,
     text: t('deploy'),
     primary: true,
@@ -435,16 +391,17 @@ export async function setupScreen(app, options = {}) {
   });
 
   await kit.button({
-    x: 190,
-    y: 578,
-    width: 180,
-    height: 52,
+    x,
+    y: tall ? 754 : 578,
+    width: tall ? 163 : 180,
+    height: tall ? 64 : 52,
     text: t('back'),
     onActivate: () => app.go('title')
   });
 
   return {
     kit,
+    resumeState: () => ({ config: { ...config } }),
     focusFirst: () => launchBtn.focus(false),
     confirm: startBattle,
     escape: () => app.go('title'),
@@ -452,19 +409,21 @@ export async function setupScreen(app, options = {}) {
   };
 }
 
-export async function playScreen(app, matchOptions = {}) {
-  const kit = createScreenKit(app.game, app.game.scope, {
+export async function playScreen(app, matchOptions = {}, resume) {
+  const scope = app.game.engine.createScope();
+  const kit = createScreenKit(app.game, scope, {
     semantics: app.semantics,
     sound: app.sound,
     prefix: 'play',
     locale: getLanguage()
   });
 
-  const bmpFont = await createCombatBitmapFont(app.game, app.game.scope);
-  kit.own({ dispose: () => {} });
+  const {width: STAGE_W, height: STAGE_H} = app.stage;
+  const tall = STAGE_H > STAGE_W;
+  const bmpFont = await createCombatBitmapFont(app.game);
 
   // 建立确定性对局核心并挂载到 2.5D World3D 立体场景
-  const match = createMatch({
+  const match = resume?.match ?? createMatch({
     seed: app.seed,
     mode: matchOptions.mode ?? 'campaign',
     stageId: matchOptions.stageId ?? 'stage-1',
@@ -477,26 +436,27 @@ export async function playScreen(app, matchOptions = {}) {
   });
   app.match = match;
   app.dioramaMatch = null;
-  app.worldView.mountMatch(match);
+  if (!resume?.match) app.worldView.mountMatch(match);
 
   const isBossTheme = match.theme.biome === 'volcano' || match.theme.biome === 'boss_volcano';
-  app.sound.playMusic(isBossTheme ? 'bgm_boss' : 'bgm_sky');
+  if (!resume?.match) app.sound.playMusic(isBossTheme ? 'bgm_boss' : 'bgm_sky');
 
   // 1) 底层全屏手势层（支持触屏/鼠标反向拉弓瞄准 & 双指捏合缩放看全图）
-  const aimSurface = app.game.stage.addChild(app.game.scope.use(new Sprite()));
+  const aimSurface = app.game.stage.addChild(scope.use(new Sprite()));
   kit.own({ remove: () => aimSurface.parent?.removeChild(aimSurface) });
   aimSurface.touchEnabled = true;
   aimSurface.hitArea = { x: 0, y: 0, width: STAGE_W, height: STAGE_H };
   aimSurface.graphics.beginFill(0x000000, 0.001).drawRect(0, 0, STAGE_W, STAGE_H).endFill();
 
   // 2) 动态战斗矢量叠加画布（世界坐标投影角色血条、仰角扇区量角器、力度蓄力槽与上次力度游标）
-  const worldHudSprite = app.game.stage.addChild(app.game.scope.use(new Sprite()));
+  const worldHudSprite = app.game.stage.addChild(scope.use(new Sprite()));
   kit.own({ remove: () => worldHudSprite.parent?.removeChild(worldHudSprite) });
 
   // 3) 浮动位图伤害数字容器
-  const popupLayer = app.game.stage.addChild(app.game.scope.use(new DisplayObjectContainer()));
+  const popupLayer = app.game.stage.addChild(scope.use(new DisplayObjectContainer()));
   kit.own({ remove: () => popupLayer.parent?.removeChild(popupLayer) });
   const popups = [];
+  kit.own({ dispose() { for (const popup of popups) popup.node.dispose(); } });
 
   function spawnPopup(worldX, worldY, text, color = 0xffe45e, scale = 28) {
     const pt = app.projectWorldToStage(worldX, worldY);
@@ -542,190 +502,103 @@ export async function playScreen(app, matchOptions = {}) {
     }
   };
 
-  // 4) 顶部《弹弹堂》风向罗盘 + CT 行动顺序条 + 撤退/镜头复位
-  kit.panel({ x: 420, y: 12, width: 440, height: 64, alpha: 0.88, accentColor: CYAN });
-  const windLabel = await kit.label(app.game.stage, t('windCalm'), {
-    x: 436,
-    y: 23,
-    width: 196,
-    align: 'center',
-    size: 20,
-    color: CYAN,
-    weight: 900
+  // Wind, turn order and warnings share the center line on both orientations.
+  const cx = STAGE_W / 2;
+  const deckX = tall ? cx - 270 : Math.max(0,(STAGE_W-1680)/2);
+  const deckY = STAGE_H - (tall ? 960 : 720);
+  const spread = tall ? 0 : STAGE_W - 1280 - deckX * 2;
+  const bannerY = tall ? 79 : 14;
+  const badgeW = tall ? 504 : 510;
+  const bossW = tall ? 504 : 640;
+  const bossY = bannerY + 82;
+  kit.panel({x: cx - badgeW/2, y: bannerY, width: badgeW, height: 72, alpha: 0.96, accentColor: CYAN});
+  const hudLine = (text, x, y, width, size, color) => kit.label(app.game.stage, text, {
+    x,y,width,align:'center',size,color,weight:800
   });
-  const turnStatusLabel = await kit.label(app.game.stage, '', {
-    x: 436,
-    y: 49,
-    width: 408,
-    align: 'center',
-    size: 13,
-    color: 0xdceaff,
-    weight: 700
-  });
-  const ctQueueLabel = await kit.label(app.game.stage, '', {
-    x: 636,
-    y: 25,
-    width: 212,
-    align: 'center',
-    size: 13,
-    color: GOLD,
-    weight: 800
-  });
-
-  // 顶部中央巨兽 Boss 血条与破招预警条
-  let bossPanel = null;
-  let bossTitleLabel = null;
-  let bossSubLabel = null;
+  const windLabel = await hudLine(t('windCalm'),cx-237,bannerY+9,200,23,CYAN);
+  const turnStatusLabel = await hudLine('',cx-232,bannerY+41,464,16,0xf8eaf2);
+  const ctQueueLabel = await hudLine('',cx-20,bannerY+13,249,16,GOLD);
+  let bossTitleLabel, bossSubLabel;
   if (match.boss) {
-    bossPanel = kit.panel({ x: 310, y: 82, width: 660, height: 54, alpha: 0.88, accentColor: ORANGE });
-    bossTitleLabel = await kit.label(app.game.stage, `${t('bossName')}  ${match.boss.hp}/${match.boss.maxHp}`, {
-      x: 326,
-      y: 90,
-      width: 628,
-      align: 'center',
-      size: 15,
-      color: GOLD,
-      weight: 900
-    });
-    bossSubLabel = await kit.label(app.game.stage, t('bossTurretsIntact'), {
-      x: 326,
-      y: 113,
-      width: 628,
-      align: 'center',
-      size: 12,
-      color: CYAN
-    });
+    kit.panel({x:cx-bossW/2,y:bossY,width:bossW,height:72,alpha:0.95,accentColor:ORANGE});
+    bossTitleLabel = await hudLine(t('bossName'),cx-bossW/2+12,bossY+7,bossW-24,17,GOLD);
+    bossSubLabel = await hudLine(t('bossTurretsIntact'),cx-bossW/2+12,bossY+30,bossW-24,15,CYAN);
   }
-  void bossPanel;
-
   let bannerAlertTimer = 0;
-  const bannerAlertLabel = await kit.label(app.game.stage, '', {
-    x: 200,
-    y: match.boss ? 142 : 84,
-    width: 880,
-    align: 'center',
-    size: 17,
-    color: 0xffd166,
-    weight: 900
-  });
+  const alertW = Math.min(STAGE_W-36,840);
+  const alertY = match.boss ? bossY+80 : bossY;
+  const alertPlate = kit.panel({x:cx-alertW/2,y:alertY,width:alertW,height:48,accentColor:ORANGE});
+  alertPlate.visible = false;
+  const bannerAlertLabel = await hudLine('',cx-alertW/2+12,alertY+11,alertW-24,18,GOLD);
 
   await kit.button({
-    x: 18,
-    y: 16,
-    width: 116,
-    height: 44,
-    text: t('pauseExit'),
-    small: true,
-    onActivate: () => app.go('title')
+    x:deckX+18,y:16,width:tall?130:116,height:50,text:t('pauseExit'),small:true,onActivate:()=>app.go('title')
   });
-
   await kit.button({
-    x: 144,
-    y: 16,
-    width: 124,
-    height: 44,
-    text: t('zoomReset'),
-    small: true,
-    onActivate: () => app.worldView.resetCameraFraming()
+    x:deckX+(tall?164:144),y:16,width:tall?174:138,height:50,text:t('zoomReset'),small:true,
+    onActivate:()=>app.worldView.resetCameraFraming()
   });
-
   await kit.button({
-    x: 1132,
-    y: 16,
-    width: 130,
-    height: 44,
-    text: t('skipTurn'),
-    small: true,
-    onActivate: () => {
+    x:deckX+(tall?354:1112+spread),y:16,width:tall?168:150,height:50,text:t('skipTurn'),small:true,
+    onActivate:()=>{
       const actor = getHumanControllableActor(match);
-      if (actor) {
-        applyTurnCommand(match, { actorId: actor.id, type: COMMAND_TYPES.SKIP, payload: {} });
-      }
+      if (actor) applyTurnCommand(match, { actorId: actor.id, type: COMMAND_TYPES.SKIP, payload: {} });
     }
   });
 
-  // 5) 底部《弹弹堂》双模式战术控制台（左侧走位与仰角微调 + 中部力度蓄力槽 & 8 格战术道具栏 + 右侧蓄力发射巨钮）
-  kit.panel({ x: 18, y: 586, width: 1244, height: 122, alpha: 0.9, accentColor: GOLD });
-
-  // 触屏/鼠标友好的走位与精确调角按钮
-  await kit.button({
-    x: 34,
-    y: 602,
-    width: 58,
-    height: 46,
-    text: '◀',
-    small: true,
-    onActivate: () => stepHumanMove(-1, 0.24)
-  });
-  await kit.button({
-    x: 98,
-    y: 602,
-    width: 58,
-    height: 46,
-    text: '▶',
-    small: true,
-    onActivate: () => stepHumanMove(1, 0.24)
-  });
-  await kit.button({
-    x: 168,
-    y: 602,
-    width: 58,
-    height: 46,
-    text: '▲°',
-    small: true,
-    onActivate: () => adjustHumanAngle(2)
-  });
-  await kit.button({
-    x: 232,
-    y: 602,
-    width: 58,
-    height: 46,
-    text: '▼°',
-    small: true,
-    onActivate: () => adjustHumanAngle(-2)
-  });
-
-  const angleBmp = bmpFont.createText(app.game.stage, '42°', { x: 105, y: 676, size: 24, color: CYAN });
-  const powerBmp = bmpFont.createText(app.game.stage, '62%', { x: 230, y: 676, size: 24, color: GOLD });
-
-  // 8 格战术增幅道具栏（+1 / +2 / 三叉戟 / 过载 / 跃迁飞梭 / 护盾 / 急救 / POW 必杀）
+  // In portrait the eight tactical slots reflow to two rows above the movement and fire keys.
+  const barX = deckX + (tall ? 30 : 310);
+  const barY = deckY + (tall ? 796 : 651);
+  const barW = tall ? 480 : 682 + spread;
+  const barH = 20;
+  const meterY = barY + 31;
+  const halfBar = (barW-20)/2;
+  const keysY = deckY + (tall ? 853 : 581);
+  kit.panel({x:deckX+(tall?12:18),y:deckY+(tall?638:568),width:tall?516:1244+spread,height:tall?310:140,alpha:0.96,accentColor:GOLD});
+  const keys = [
+    ['◀',()=>stepHumanMove(-1,0.24)], ['▶',()=>stepHumanMove(1,0.24)],
+    ['▲°',()=>adjustHumanAngle(2)], ['▼°',()=>adjustHumanAngle(-2)]
+  ];
+  for (const [i,[text,onActivate]] of keys.entries()) {
+    await kit.button({
+      x:deckX+(tall?28:34)+i*65,y:keysY,width:58,height:tall?52:55,
+      text,small:true,fontSize:21,onActivate
+    });
+  }
+  const readoutY = deckY + (tall ? 926 : 669);
+  const angleBmp = bmpFont.createText(app.game.stage,'42°',{ x:deckX+93,y:readoutY,size:28,color:CYAN });
+  const powerBmp = bmpFont.createText(app.game.stage,'62%',{ x:deckX+225,y:readoutY,size:28,color:GOLD });
+  kit.own(angleBmp);
+  kit.own(powerBmp);
   const modButtons = new Map();
-  for (let i = 0; i < MOD_ORDER.length; i++) {
+  for (let i=0;i<MOD_ORDER.length;i++) {
     const modId = MOD_ORDER[i];
     const modDef = TACTICAL_MODS[modId];
     const btn = await kit.button({
-      x: 310 + i * 86,
-      y: 598,
-      width: 80,
-      height: 50,
-      text: t(`mod_${modId}`),
-      sub: `[${modDef.slot}]`,
-      small: true,
-      accent: modId === 'pow' ? 'pow' : null,
-      onActivate: () => triggerHumanMod(modId)
+      x:deckX+(tall ? 28 + (i % 4)*123 : 310+i*(86+spread/8)),
+      y:deckY+(tall ? 651 + Math.floor(i/4)*68 : 581),
+      width:tall ? 115 : 80+spread/8,height:tall ? 58 : 55,
+      mod:modId,text:t('mod_'+modId),sub:app.touch ? null : '['+modDef.slot+']',
+      fontSize:tall?19:app.touch && spread>150?20:16,small:true,accent:modId==='pow'?'pow':null,
+      onActivate:()=>triggerHumanMod(modId)
     });
-    modButtons.set(modId, btn);
+    modButtons.set(modId,btn);
   }
 
-  // 右侧「按住蓄力松手开火」主按钮（支持鼠标/触屏长按蓄力松手即射，与 Space 同步！）
-  const fireFace = app.game.stage.addChild(app.game.scope.use(new Sprite()));
+  // Reuse the same press target and power oscillator for keyboard and touch.
+  const fireFace = app.game.stage.addChild(scope.use(new Sprite()));
   kit.own({ remove: () => fireFace.parent?.removeChild(fireFace) });
-  fireFace.x = 1012;
-  fireFace.y = 598;
+  const fireW = tall ? 214 : 234;
+  const fireH = tall ? 80 : 111;
+  fireFace.x = deckX + (tall ? 298 : 1012 + spread);
+  fireFace.y = keysY;
   fireFace.touchEnabled = true;
-  fireFace.hitArea = { x: 0, y: 0, width: 234, height: 96 };
-  const fireCaption = await kit.label(app.game.stage, t('holdFire'), {
-    x: 1012,
-    y: 634,
-    width: 234,
-    align: 'center',
-    size: 17,
-    color: 0xfff8ea,
-    weight: 900
-  });
+  fireFace.hitArea = { x:0, y:0, width:fireW, height:fireH };
+  const holdKey = app.touch ? 'touchFire' : 'holdFire';
+  const fireCaption = await hudLine(t(holdKey),fireFace.x+10,keysY+fireH/2-14,fireW-20,21,0x471f24);
 
   // 顶层前景计量条画布（挂载在底部与顶部面板之上，清晰绘制刻度力度槽、黄金记忆游标、体力槽、怒气槽与巨龙血条！）
-  const foregroundHudSprite = app.game.stage.addChild(app.game.scope.use(new Sprite()));
+  const foregroundHudSprite = app.game.stage.addChild(scope.use(new Sprite()));
   kit.own({ remove: () => foregroundHudSprite.parent?.removeChild(foregroundHudSprite) });
 
   let chargingKey = false;
@@ -733,9 +606,9 @@ export async function playScreen(app, matchOptions = {}) {
   let chargePower = 0;
   let chargeDir = 1;
   let dragAim = null; // { facing, angle, power, active }
-  let aiThinkTimer = 0;
+  let aiThinkTimer = resume?.aiThinkTimer ?? 0;
   let angleSoundCooldown = 0;
-  let endTransitionTimer = 0;
+  let endTransitionTimer = resume?.endTransitionTimer ?? 0;
 
   const fireControl = kit.own(
     createActionControl({
@@ -761,12 +634,16 @@ export async function playScreen(app, matchOptions = {}) {
     const active = chargingButton || chargingKey;
     const g = fireFace.graphics;
     g.clear();
-    g.beginFill(0x060a14, 0.85).drawRoundRect(0, 4, 234, 96, 16, 16).endFill();
-    g.lineStyle(2.5, INK, 1)
-      .beginFill(active ? 0xff3b1f : 0xff6e24, 1)
-      .drawRoundRect(0, active ? 2 : 0, 234, 96, 16, 16)
-      .endFill();
-    g.lineStyle(2, GOLD, 0.95).drawRoundRect(3, (active ? 2 : 0) + 3, 228, 90, 13, 13).lineStyle(0);
+    const dy = active ? 3 : 0;
+    g.beginFill(0x110e22).drawRoundRect(0,5,fireW,fireH,18,18).endFill();
+    g.lineStyle(2.5,INK).beginLinearGradientFill(0,dy,0,dy+fireH,[
+      {offset:0,color:active?0xffab45:0xffed94},{offset:1,color:active?0xff623e:0xff9628}
+    ]).drawRoundRect(0,dy,fireW,fireH,18,18).endFill();
+    g.lineStyle(2.5,0xfff2be).drawRoundRect(4,dy+4,fireW-8,fireH-8,14,14).lineStyle(0);
+    for (const dir of [-1,1]) {
+      const y = dy + fireH/2 + dir*(fireH/2-15);
+      g.beginFill(0xa54a28,0.65).drawRect(fireW*0.28,y,fireW*0.44,2).endFill();
+    }
     void fireControl;
   }
   paintFireButton();
@@ -776,7 +653,7 @@ export async function playScreen(app, matchOptions = {}) {
   kit.own(
     createGestures({
       engine: app.game.engine,
-      scope: app.game.scope,
+      scope,
       input: app.game.pointer,
       target: aimSurface,
       slop: 10,
@@ -974,16 +851,27 @@ export async function playScreen(app, matchOptions = {}) {
     // 1) 绘制每位存活角色的悬浮血条、护盾/冻结标记
     for (const actor of match.actors) {
       if (!actor.alive) continue;
-      const headPt = app.projectWorldToStage(actor.x, actor.y + 2.85);
-      const barW = 76;
-      const barH = 9;
+      const headPt = app.projectWorldToStage(actor.x, actor.y + 3.22);
+      const barW = tall ? 55 : 76;
+      const barH = tall ? 7 : 9;
       const bx = headPt.x - barW * 0.5;
       const by = headPt.y;
       const ratio = clamp(actor.hp / actor.maxHp, 0, 1);
-      const barColor = actor.team === 0 ? 0x35f08a : 0xff4c42;
+      const barColor = actor.team === 0 ? 0x43f0af : 0xff514a;
 
       g.beginFill(0x070d19, 0.88).drawRoundRect(bx - 2, by - 2, barW + 4, barH + 4, 5, 5).endFill();
       g.beginFill(barColor, 0.96).drawRoundRect(bx, by, Math.max(2, barW * ratio), barH, 3, 3).endFill();
+      g.lineStyle(1.1,INK,0.52);
+      for (let n=1;n<4;n++) {
+        const tickX = bx+barW*n/4;
+        g.moveTo(tickX,by).lineTo(tickX,by+barH);
+      }
+      g.lineStyle(0);
+      if (actor === activeHuman) {
+        const x = headPt.x;
+        g.lineStyle(2,INK).beginFill(GOLD).moveTo(x-8,by-16).lineTo(x+8,by-16)
+          .lineTo(x,by-6).lineTo(x-8,by-16).endFill().lineStyle(0);
+      }
       if (actor.shieldTurns > 0) {
         g.lineStyle(2, CYAN, 0.95).drawRoundRect(bx - 3, by - 3, barW + 6, barH + 6, 6, 6).lineStyle(0);
       }
@@ -993,7 +881,7 @@ export async function playScreen(app, matchOptions = {}) {
     if (activeHuman) {
       const center = app.projectWorldToStage(activeHuman.x, activeHuman.y + 1.32);
       const bounds = getActorAngleBounds(match, activeHuman);
-      const r = 68;
+      const r = tall ? 43 : 68;
       const dir = activeHuman.facing >= 0 ? 1 : -1;
 
       g.lineStyle(2, CYAN, 0.48);
@@ -1011,10 +899,7 @@ export async function playScreen(app, matchOptions = {}) {
     }
 
     // 3) 底部前景力度蓄力槽（含上回合黄金力度记忆游标 ▲，以及体力槽、POW 怒气槽）
-    const barX = 310;
-    const barY = 658;
-    const barW = 682;
-    const barH = 20;
+
 
     fg.lineStyle(2, 0x3b5884, 0.95).beginFill(0x091120, 0.96).drawRoundRect(barX, barY, barW, barH, 8, 8).endFill().lineStyle(0);
     const displayPower = dragAim?.active
@@ -1025,9 +910,12 @@ export async function playScreen(app, matchOptions = {}) {
 
     if (displayPower > 0) {
       const fillW = clamp(displayPower / 100, 0, 1) * (barW - 4);
-      const fillCol = (chargingKey || chargingButton || dragAim?.active) ? ORANGE : 0x1eaad6;
+      const engaged = chargingKey || chargingButton || dragAim?.active;
       const fillAlpha = (chargingKey || chargingButton || dragAim?.active || activeHuman?.lastPower !== null) ? 0.94 : 0.42;
-      fg.beginFill(fillCol, fillAlpha).drawRoundRect(barX + 2, barY + 2, Math.max(4, fillW), barH - 4, 6, 6).endFill();
+      fg.beginLinearGradientFill(barX,0,barX+barW,0,[
+        {offset:0,color:engaged?0xffef85:0x31b7ef,alpha:fillAlpha},
+        {offset:1,color:engaged?0xff542a:0x3cfad6,alpha:fillAlpha}
+      ]).drawRoundRect(barX + 2, barY + 2, Math.max(4, fillW), barH - 4, 6, 6).endFill();
     }
     fg.lineStyle(1.2, 0xffffff, 0.28);
     for (let tick = 10; tick < 100; tick += 10) {
@@ -1052,21 +940,18 @@ export async function playScreen(app, matchOptions = {}) {
     if (activeAny) {
       const staRatio = clamp(activeAny.stamina / activeAny.maxStamina, 0, 1);
       const rageRatio = clamp(activeAny.rage / 100, 0, 1);
-      fg.lineStyle(1, 0x2e4a72, 0.8).beginFill(0x09101d, 0.95).drawRoundRect(barX, 686, 330, 11, 5, 5).endFill().lineStyle(0);
-      fg.beginFill(0x2ee6a6, 0.96).drawRoundRect(barX + 1, 687, Math.max(2, 328 * staRatio), 9, 4, 4).endFill();
-
-      fg.lineStyle(1, 0x2e4a72, 0.8).beginFill(0x09101d, 0.95).drawRoundRect(barX + 352, 686, 330, 11, 5, 5).endFill().lineStyle(0);
-      fg.beginFill(rageRatio >= 1 ? PURPLE : GOLD, 0.96)
-        .drawRoundRect(barX + 353, 687, Math.max(2, 328 * rageRatio), 9, 4, 4)
-        .endFill();
+      for (const [x, ratio, color] of [[barX,staRatio,0x2ee6a6],[barX+halfBar+20,rageRatio,rageRatio>=1?PURPLE:GOLD]]) {
+        fg.lineStyle(1,0x476189).beginFill(0x09101d).drawRoundRect(x,meterY,halfBar,11,5,5).endFill().lineStyle(0);
+        if (ratio > 0) fg.beginFill(color).drawRoundRect(x+1,meterY+1,Math.max(2,(halfBar-2)*ratio),9,4,4).endFill();
+      }
     }
 
     // Boss 顶部前景进度血条绘制
     if (match.boss && match.boss.alive) {
       const bRatio = clamp(match.boss.hp / match.boss.maxHp, 0, 1);
-      fg.beginFill(0x13080e, 0.92).drawRoundRect(334, 126, 612, 8, 4, 4).endFill();
+      fg.beginFill(0x13080e, 0.92).drawRoundRect(cx-bossW/2+16,bossY+53,bossW-32, 8, 4, 4).endFill();
       fg.beginFill(match.boss.coreExposed ? CYAN : 0xff4626, 0.98)
-        .drawRoundRect(335, 127, Math.max(4, 610 * bRatio), 6, 3, 3)
+        .drawRoundRect(cx-bossW/2+17,bossY+54,Math.max(4,(bossW-34)*bRatio), 6, 3, 3)
         .endFill();
     }
   }
@@ -1074,8 +959,10 @@ export async function playScreen(app, matchOptions = {}) {
   return {
     kit,
     escape: () => app.go('title'),
+    resumeState: () => ({ match, aiThinkTimer, endTransitionTimer }),
     update(rawDt) {
       angleSoundCooldown = Math.max(0, angleSoundCooldown - rawDt);
+      alertPlate.visible = bannerAlertTimer > 0;
       if (bannerAlertTimer > 0) {
         bannerAlertTimer -= rawDt;
         if (bannerAlertTimer <= 0) void bannerAlertLabel.set('');
@@ -1105,7 +992,7 @@ export async function playScreen(app, matchOptions = {}) {
         }
         void fireCaption.set(t('releaseFire'));
       } else {
-        void fireCaption.set(t('holdFire'));
+        void fireCaption.set(t(holdKey));
       }
 
       // AI 回合自动思考与执行
@@ -1217,7 +1104,7 @@ export async function playScreen(app, matchOptions = {}) {
         p.node.setPosition(pt.x, pt.y - p.rise);
         p.node.display.alpha = Math.max(0, 1 - p.age / p.life);
         if (p.age >= p.life) {
-          p.node.display.parent?.removeChild(p.node.display);
+          p.node.dispose();
           popups.splice(i, 1);
         }
       }
@@ -1245,30 +1132,38 @@ export async function playScreen(app, matchOptions = {}) {
 }
 
 export async function endScreen(app, options = {}) {
-  const kit = createScreenKit(app.game, app.game.scope, {
+  const scope = app.game.engine.createScope();
+  const modal = modalRoot(app, scope);
+  const kit = createScreenKit(app.game, scope, {
+    parent: modal.root,
     semantics: app.semantics,
     sound: app.sound,
     prefix: 'end',
     locale: getLanguage()
   });
+  kit.own(modal);
 
+  const tall = app.stage.height > app.stage.width;
+  const x = tall ? 18 : 310;
+  const width = modal.width - 2*x;
+  const y = tall ? 134 : 0;
   const match = app.match;
   const victory = match?.outcome === 'victory';
   const headingKey = victory ? 'victoryTitle' : match?.outcome === 'draw' ? 'drawTitle' : 'defeatTitle';
 
   kit.panel({
-    x: 310,
-    y: 140,
-    width: 660,
+    x,
+    y: y + 140,
+    width,
     height: 430,
     alpha: 0.93,
     accentColor: victory ? GOLD : ORANGE
   });
 
-  await kit.label(app.game.stage, t(headingKey), {
-    x: 310,
-    y: 178,
-    width: 660,
+  await kit.label(modal.root, t(headingKey), {
+    x,
+    y: y + 178,
+    width,
     align: 'center',
     size: 42,
     color: victory ? GOLD : ORANGE,
@@ -1278,28 +1173,28 @@ export async function endScreen(app, options = {}) {
   const starStr = victory
     ? '★'.repeat(match.stars || 1) + '☆'.repeat(3 - (match.stars || 1))
     : '☆☆☆';
-  await kit.label(app.game.stage, t('starsEarned', { stars: starStr }), {
-    x: 310,
-    y: 254,
-    width: 660,
+  await kit.label(modal.root, t('starsEarned', { stars: starStr }), {
+    x,
+    y: y + 254,
+    width,
     align: 'center',
     size: 24,
     color: CYAN
   });
 
   const st = match?.stats ?? { damageDealt: 0, shotsHit: 0, shotsFired: 0, pitfallKos: 0, turnsPlayed: 0 };
-  await kit.label(app.game.stage, t('resultSummary', {
+  await kit.label(modal.root, t('resultSummary', {
     dmg: st.damageDealt,
     hits: st.shotsHit,
     shots: st.shotsFired,
     pitfalls: st.pitfallKos,
     turns: st.turnsPlayed
   }), {
-    x: 310,
-    y: 318,
-    width: 660,
+    x,
+    y: y + 318,
+    width,
     align: 'center',
-    size: 16,
+    size: 16, maxWidth: width - 36,
     color: 0xe6f0ff
   });
 
@@ -1307,9 +1202,9 @@ export async function endScreen(app, options = {}) {
   const replayOpts = options.lastOptions ?? { mode: match?.mode ?? 'campaign', stageId: match?.stageId ?? 'stage-1' };
 
   const primaryBtn = await kit.button({
-    x: 360,
-    y: 454,
-    width: 260,
+    x: x + 30,
+    y: y + 454,
+    width: (width - 80) / 2,
     height: 62,
     text: hasNextCampaign ? t('nextStage') : t('again'),
     primary: true,
@@ -1324,9 +1219,9 @@ export async function endScreen(app, options = {}) {
   });
 
   await kit.button({
-    x: 660,
-    y: 454,
-    width: 260,
+    x: x + width/2 + 10,
+    y: y + 454,
+    width: (width - 80) / 2,
     height: 62,
     text: t('toTitle'),
     onActivate: () => app.go('title')
@@ -1342,20 +1237,30 @@ export async function endScreen(app, options = {}) {
 }
 
 export async function settingsScreen(app) {
-  const kit = createScreenKit(app.game, app.game.scope, {
+  const scope = app.game.engine.createScope();
+  const modal = modalRoot(app, scope);
+  const kit = createScreenKit(app.game, scope, {
+    parent: modal.root,
     semantics: app.semantics,
     sound: app.sound,
     prefix: 'settings',
     locale: getLanguage()
   });
+  kit.own(modal);
   const settings = app.save.data.settings;
+  const tall = app.stage.height > app.stage.width;
+  const left = tall ? 16 : 320;
+  const width = modal.width - left*2;
+  const inner = tall ? 436 : 460;
+  const x = (modal.width-inner) / 2;
+  const y = tall ? 104 : 0;
 
-  kit.panel({ x: 320, y: 110, width: 640, height: 500, alpha: 0.93, accentColor: CYAN });
+  kit.panel({ x: left, y: y + 110, width, height: 500, alpha: 0.93, accentColor: CYAN });
 
-  await kit.label(app.game.stage, t('settings'), {
-    x: 320,
-    y: 142,
-    width: 640,
+  await kit.label(modal.root, t('settings'), {
+    x: left,
+    y: y + 142,
+    width,
     align: 'center',
     size: 32,
     color: GOLD,
@@ -1363,44 +1268,44 @@ export async function settingsScreen(app) {
   });
 
   const firstSwitch = await kit.toggle({
-    x: 410,
-    y: 222,
-    width: 460,
+    x,
+    y: y + 222,
+    width: inner,
     text: t('sound'),
     checked: settings.sound,
     onChange: (on) => app.setSetting('sound', on)
   });
 
   await kit.toggle({
-    x: 410,
-    y: 286,
-    width: 460,
+    x,
+    y: y + 286,
+    width: inner,
     text: t('music'),
     checked: settings.music,
     onChange: (on) => app.setSetting('music', on)
   });
 
   await kit.toggle({
-    x: 410,
-    y: 350,
-    width: 460,
+    x,
+    y: y + 350,
+    width: inner,
     text: t('reducedMotion'),
     checked: settings.reducedMotion,
     onChange: (on) => app.setSetting('reducedMotion', on)
   });
 
-  await kit.label(app.game.stage, t('netSeamNote'), {
-    x: 340,
-    y: 428,
-    width: 600,
+  await kit.label(modal.root, t('aimHint'), {
+    x: left + 20,
+    y: y + 428,
+    width: width - 40,
     align: 'center',
     size: 13,
     color: CYAN
   });
 
   await kit.button({
-    x: 410,
-    y: 494,
+    x,
+    y: y + 494,
     width: 210,
     height: 56,
     text: t('language'),
@@ -1409,8 +1314,8 @@ export async function settingsScreen(app) {
   });
 
   await kit.button({
-    x: 660,
-    y: 494,
+    x: x + inner - 210,
+    y: y + 494,
     width: 210,
     height: 56,
     text: t('close'),

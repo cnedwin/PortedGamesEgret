@@ -12,6 +12,7 @@ import {
   projectToViewport3D,
   setColor3D
 } from '@egret/engine/world3d';
+import { createPodium3D } from './podium3d.mjs';
 import { getActiveActor, getAimPreviewPoints } from '../sim/match.mjs';
 import { createArenaPropsView3D, createHeroActor3D, createMechaDrakeBoss3D } from './heroes3d.mjs';
 import { installSkyforgePostFx } from './post-fx.mjs';
@@ -73,6 +74,13 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
 
   function clearMounted() {
     if (!mounted) return;
+    if (mounted.showcase) {
+      mounted.scenery.dispose();
+      mounted.podium.dispose();
+      mounted.pilot.dispose();
+      mounted = null;
+      return;
+    }
     scene.removeChild(mounted.scenery.root);
     scene.removeChild(mounted.terrainView.root);
     scene.removeChild(mounted.propsView.root);
@@ -92,23 +100,34 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
     mounted = null;
   }
 
-  function mountMatch(match) {
+  function mountMatch(match, { showcase = false } = {}) {
     clearMounted();
     const { theme } = match;
     const isVolcano = theme.biome === 'volcano' || theme.biome === 'boss_volcano';
 
     scene.background = linearColor3D(theme.skyTop);
-    setColor3D(ambientLight.color, isVolcano ? 0xff9b6a : 0xd8ebff);
-    ambientLight.intensity = isVolcano ? 0.5 : 0.42;
+    setColor3D(ambientLight.color, isVolcano ? 0xe5d9ff : 0xd8ebff);
+    ambientLight.intensity = isVolcano ? 0.58 : 0.22;
     setColor3D(hemiLight.color, theme.ambientSky);
     setColor3D(hemiLight.groundColor, theme.ambientGround);
-    hemiLight.intensity = isVolcano ? 1.18 : 1.08;
-    setColor3D(sunLight.color, theme.sunColor);
-    sunLight.intensity = isVolcano ? 2.35 : 2.75;
-    sunLight.setPosition(isVolcano ? -12 : 18, 25, 24);
+    hemiLight.intensity = isVolcano ? 0.73 : 0.71;
+    setColor3D(sunLight.color, isVolcano ? 0xffc986 : theme.sunColor);
+    sunLight.intensity = isVolcano ? 1.61 : 1.82;
+    sunLight.setPosition(isVolcano ? -14 : -18, 29, 27);
     sunLight.lookAt(0, 1, 0);
+    sunLight.shadow.extent = showcase ? 5 : 28;
 
-    const scenery = createArenaScenery3D(scene, theme);
+    const scenery = createArenaScenery3D(scene, theme, showcase);
+    if (showcase) {
+      const actor = match.actors.find(a=>a.heroId==='buck') ?? match.actors[0];
+      const podium = createPodium3D();
+      const pilot = createHeroActor3D(actor, true);
+      scene.addChild(podium.root);
+      scene.addChild(pilot.root);
+      pilot.sync(actor,0,0,false);
+      mounted = { showcase, actor, scenery, podium, pilot };
+      return;
+    }
     const terrainView = createTerrainView3D(match.terrain, theme);
     scene.addChild(terrainView.root);
 
@@ -141,7 +160,7 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
     lookX = 0;
     lookY = 2.0;
 
-    // 使用白鹭 7.3.0 原生网格与着色器预热 API 彻底消除第一炮编译掉帧！
+    // Warm static geometry and shader variants before the first shot.
     const geometries = [];
     const requests = [];
     const visit = (node) => {
@@ -172,7 +191,7 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
       const ev = match.events.shift();
       if (ev.kind === 'shot_fired') {
         const hv = mounted.heroViews.get(ev.actorId);
-        hv?.kickRecoil(ev.isPow ? 0.56 : 0.38);
+        hv?.kickRecoil(ev.isPow ? 0.56 : 0.38, reducedMotion);
         sound?.play(ev.isBlink ? 'blink_launch' : ev.isPow ? 'pow_launch' : 'cannon_fire', { pan: clamp(ev.x / 22, -0.85, 0.85) });
       } else if (ev.kind === 'cluster_split') {
         mounted.vfx.spawnExplosion3D({ x: ev.x, y: ev.y, radius: 1.8, element: 'fire', isPow: true, reducedMotion });
@@ -235,6 +254,20 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
   }
 
   function updateCamera(dt, match, reducedMotion) {
+    const aspect = Math.max(0.3, canvas.clientWidth / Math.max(1,canvas.clientHeight));
+    camera.aspect = aspect;
+    if (mounted?.showcase) {
+      const tall = aspect < 1;
+      const height = tall ? Math.max(5.67,3.07/aspect) : Math.max(3.31,5.51/aspect);
+      const x = tall ? -0.124 : height*aspect*0.173;
+      const y = tall ? 0.99-height*0.122 : 1.017;
+      mounted.pilot.root.setPosition(x,0,0);
+      mounted.podium.root.setPosition(x,0,0);
+      camera.setPosition(0,y+0.701,height/(2*Math.tan(35*Math.PI/360)));
+      camera.lookAt(0,y,0);
+      camera.updateViewMatrices();
+      return;
+    }
     let targetX = 0;
     let targetY = 2.2;
     let targetZ = 43.5 * userZoom;
@@ -277,9 +310,12 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
       shakeAmp = 0;
     }
 
-    camera.aspect = Math.max(0.6, canvas.clientWidth / Math.max(1, canvas.clientHeight));
-    camera.setPosition(camX + sx, camY + sy, camZ);
-    camera.lookAt(lookX + sx * 0.4, lookY + sy * 0.4, 0);
+    const cameraCenter = clamp((aspect-1.61)/0.49 + (1-userZoom)*2.68,0,1);
+    const dist = Math.max(camZ, Math.min(158,71*userZoom/aspect));
+    const offset = Math.max(0,dist-camZ)*0.061;
+    const pan = (!match?.projectiles.length && cameraCenter<1) ? (1-cameraCenter)*panOffsetX : 0;
+    camera.setPosition(camX*cameraCenter + pan + sx, camY + sy - offset, dist);
+    camera.lookAt(lookX*cameraCenter + pan + sx * 0.4, lookY + sy * 0.4 - offset, 0);
     camera.updateViewMatrices();
   }
 
@@ -317,7 +353,10 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
         timeSeconds += simDt;
       }
 
-      if (mounted && match) {
+      if (mounted?.showcase) {
+        mounted.scenery.update(simDt,timeSeconds,0,canvas.clientWidth / Math.max(1,canvas.clientHeight));
+        mounted.pilot.sync(mounted.actor,simDt,timeSeconds,false);
+      } else if (mounted && match) {
         consumeMatchEvents(match, sound, reducedMotion, onUiToast);
         mounted.scenery.update(simDt, timeSeconds, match.wind);
         mounted.terrainView.sync(timeSeconds, false);

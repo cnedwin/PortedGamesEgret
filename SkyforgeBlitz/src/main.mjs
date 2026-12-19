@@ -117,17 +117,17 @@ let projection = null;
 let browserActions = null;
 let currentOptions = {};
 
-async function show(name, next) {
+async function show(name, next, resume) {
   const old = screen;
   screen = null;
   old?.dispose?.();
   app.screenName = name;
   currentOptions = next;
   app.requestWorldDraw(4);
-  screen = await SCREENS[name](app, next);
+  screen = await SCREENS[name](app, next, resume);
   frameHost.dataset.screen = name;
   app.semantics.publish();
-  projection?.sync?.();
+  projection?.sync(app.game.frame);
   screen.focusFirst?.();
 }
 
@@ -142,21 +142,33 @@ function syncRendererViewport() {
 }
 
 async function mountOverlayStage() {
-  const tall = (frameHost.clientHeight || window.innerHeight) > (frameHost.clientWidth || window.innerWidth);
-  app.stage = tall ? { width: 540, height: 960 } : { width: 1280, height: 720 };
-
+  // The overlay ratio multiplies stage units, not CSS pixels. On a narrow
+  // landscape phone expand can already yield more than 2,300 logical units.
+  // Keep the HUD supersampled without allocating a 4,672 × 1,440 surface.
+  const smallTouch = app.touch && Math.min(frameHost.clientWidth, frameHost.clientHeight) < 500;
+  const pixelRatio = params.get('hq') === '1' ? 2 : app.isSoftware ? 1 : smallTouch ? 1.5 : 2;
   app.overlay = await backend.createWorld3DOverlay(worldCanvas, {
     width: app.stage.width,
     height: app.stage.height,
-    fit: 'contain',
+    portrait: { width: 540, height: 960 },
+    fit: 'expand',
     passThrough: true,
-    pixelRatio: app.isSoftware && params.get('hq') !== '1' ? 1 : 2,
+    renderMode: 'on-demand',
+    pixelRatio,
     blendSpace: 'srgb',
     webgl2PageBatching: 'single-page',
     update: (seconds) => frame(Math.min(seconds, 1 / 20))
   });
 
   app.game = app.overlay.game;
+  app.stage = app.game.screen;
+  app.game.onScreenChange(plan => {
+    const previous = app.stage;
+    app.stage = plan;
+    syncRendererViewport();
+    projection?.sync(app.game.frame);
+    if (plan.width !== previous.width || plan.height !== previous.height) scheduleLayout();
+  });
   app.sound = await createSound(app.game.scope, {
     soundOn: settings.sound && !document.hidden,
     musicOn: settings.music && !document.hidden
@@ -252,7 +264,7 @@ function frame(seconds) {
   if (sinceSync > 0.1) {
     sinceSync = 0;
     app.semantics.publish();
-    projection?.sync?.();
+    projection?.sync(app.game.frame);
   }
   actions.endFrame();
 }
@@ -269,25 +281,19 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-let resizeTimer = null;
-window.addEventListener('resize', () => {
-  syncRendererViewport();
-  projection?.sync?.();
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    const tall = (frameHost.clientHeight || window.innerHeight) > (frameHost.clientWidth || window.innerWidth);
-    if (tall === (app.stage.height > app.stage.width)) return;
-    going = going.then(async () => {
-      const keepName = app.screenName;
-      const keepOpts = currentOptions;
-      screen?.dispose?.();
-      screen = null;
-      await app.overlay?.dispose?.();
-      await mountOverlayStage();
-      await show(keepName, keepOpts);
-    }).catch((cause) => console.error(cause));
-  }, 200);
-});
+// Reattach controls to the current simulation only after the viewport settles.
+// Orientation changes must never roll a new match or replace the audio context.
+let layoutTimer;
+function scheduleLayout() {
+  clearTimeout(layoutTimer);
+  layoutTimer = setTimeout(() => {
+    going = going.then(() => {
+      if (!screen) return;
+      const state = screen.resumeState?.();
+      return show(app.screenName, currentOptions, state);
+    }).catch(cause => console.error(cause));
+  }, 90);
+}
 
 await boot();
 document.querySelector('#loading')?.remove();

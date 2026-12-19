@@ -1,4 +1,4 @@
-// 屏幕空间次世代后处理管线（ACES + 4 级 HDR Bloom + 自定义 GLSL/WGSL 双后端冲击波与引力透镜）：
+// 屏幕空间次世代后处理管线（ACES + 3 级 HDR Bloom + 自定义 GLSL/WGSL 双后端冲击波与引力透镜）：
 // uPostCustom[0]: (shockUvX, shockUvY, shockRadius, shockStrength) -> 爆炸空气折射冲击波 + 径向色差撕裂
 // uPostCustom[1]: (vortexUvX, vortexUvY, vortexRadius, vortexStrength) -> 雷克斯必杀「奇点引力黑洞」视界旋转扭曲
 // uPostCustom[2]: (flashBoost, dramaVignette, aspect, time) -> 白炽爆轰闪光增益与电影级暗角
@@ -9,8 +9,8 @@ const POST_GLSL = `
 vec3 customPost(vec3 color, vec2 uv) {
   vec4 shock = uPostCustom[0];
   vec4 vortex = uPostCustom[1];
-  vec4 meta = uPostCustom[2];
-  float aspect = max(0.5, meta.z);
+  vec4 screenFx = uPostCustom[2];
+  float aspect = max(0.5, screenFx.z);
   vec2 sampleUv = uv;
   vec3 c = color;
 
@@ -52,12 +52,12 @@ vec3 customPost(vec3 color, vec2 uv) {
   }
 
   // 3) 瞬时爆轰白炽曝光脉冲与高抛绝杀镜头暗角
-  if (meta.x > 0.002) {
-    c *= 1.0 + meta.x * 0.65;
+  if (screenFx.x > 0.002) {
+    c *= 1.0 + screenFx.x * 0.65;
   }
-  if (meta.y > 0.002) {
+  if (screenFx.y > 0.002) {
     float edge = length((uv - vec2(0.5)) * vec2(1.15, 1.35));
-    c *= 1.0 - smoothstep(0.38, 0.92, edge) * meta.y * 0.45;
+    c *= 1.0 - smoothstep(0.38, 0.92, edge) * screenFx.y * 0.45;
   }
   return c;
 }
@@ -67,8 +67,8 @@ const POST_WGSL = `
 fn customPost(color: vec3f, uv: vec2f) -> vec3f {
   let shock = params.custom[0];
   let vortex = params.custom[1];
-  let meta = params.custom[2];
-  let aspect = max(0.5, meta.z);
+  let screenFx = params.custom[2];
+  let aspect = max(0.5, screenFx.z);
   var sampleUv = uv;
   var c = color;
 
@@ -108,12 +108,12 @@ fn customPost(color: vec3f, uv: vec2f) -> vec3f {
     }
   }
 
-  if (meta.x > 0.002) {
-    c *= 1.0 + meta.x * 0.65;
+  if (screenFx.x > 0.002) {
+    c *= 1.0 + screenFx.x * 0.65;
   }
-  if (meta.y > 0.002) {
+  if (screenFx.y > 0.002) {
     let edge = length((uv - vec2f(0.5)) * vec2f(1.15, 1.35));
-    c *= 1.0 - smoothstep(0.38, 0.92, edge) * meta.y * 0.45;
+    c *= 1.0 - smoothstep(0.38, 0.92, edge) * screenFx.y * 0.45;
   }
   return c;
 }
@@ -121,7 +121,7 @@ fn customPost(color: vec3f, uv: vec2f) -> vec3f {
 
 export function installSkyforgePostFx(renderer, createCustomPost3D) {
   const custom = createCustomPost3D({
-    key: 'skyforge-shockwave-post-v1',
+    key: 'skyforge-shockwave-post-v2',
     glsl: POST_GLSL,
     wgsl: POST_WGSL,
     uniforms: new Float32Array(16)
@@ -130,14 +130,14 @@ export function installSkyforgePostFx(renderer, createCustomPost3D) {
   Object.assign(renderer.postProcess, {
     enabled: true,
     bloom: true,
-    bloomLevels: 4,
+    bloomLevels: 3,
     bloomThreshold: 0.92,
     bloomKnee: 0.45,
-    bloomIntensity: 0.46,
+    bloomIntensity: 0.198,
     fxaa: true,
-    saturation: 1.08,
+    saturation: 1.04,
     contrast: 1.06,
-    brightness: 1.02,
+    brightness: 0.982,
     vignette: 0.2,
     custom
   });

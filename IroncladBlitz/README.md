@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《钢铁狂潮：重装战区》是一款基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.0 开发的欧美潮玩重装风 3D 坦克大战游戏。本作融合了经典《Battle City》（保卫基地核心、五维地形微破坏、六大逆转道具与同屏双人守家）、《Wii Play: Tanks!》（360° 底盘差速转向 + 360° 独立炮塔激光瞄准 + 墙壁几何跳弹反射 + 战术布雷）以及欧美爆款载具竞技的四大英雄战车与巨型多炮塔陆地巡洋舰首领战。视觉层采用 SDF 倒角硬表面建模、`InstancedMesh3D` 2×2×2 微体素物理飞溅掩体、屏幕分块多光源与 WebGL2 / WebGPU 双后端空气折射冲击波后处理。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/)
+《钢铁狂潮：重装战区》是基于[白鹭引擎 7.3.0](https://github.com/cnedwin/Egret_rebuild)开发的立体坦克对战游戏。选择四款战车之一，在巷道中转向、布雷，借钢墙反弹炮弹或打穿砖墙保护基地。机库中的装甲、履带和主炮会跟随战车进入战场。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/)
 
-Ironclad Blitz is a Western stylized 3D arcade tank battle game built on [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.0. Blending classic *Battle City* HQ defense, five tactical terrain types, six iconic power-ups and 2-player local co-op with *Wii Play: Tanks!* 360° independent turret aiming, geometric wall-ricochet bank shots, proximity mines, four playable hero chassis and a multi-part Landcruiser Anvil boss raid, it pairs deterministic Node-tested combat rules with SDF bevelled armor, 2×2×2 rigid-body shattering masonry, tiled dynamic lighting and dual WebGL2/WebGPU shockwave refraction post-processing. [Play online](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/)
+Ironclad Blitz is a tank defense game built on [Egret Engine 7.3.0](https://github.com/cnedwin/Egret_rebuild). Pick one of four chassis, lay mines, bank shots off steel or punch a route through the masonry. The same articulated armor, tracks and guns appear on the lift and in combat. [Play online](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/)
 
 ## 玩法与操作 · How to play
 
@@ -33,27 +33,27 @@ Ironclad Blitz is a Western stylized 3D arcade tank battle game built on [Egret 
 |---|---|---|
 | `createWebGL2Renderer3D` / `createWebGPURenderer3D` | 默认 WebGL2 渲染 3D 机库与立体战场，地址栏加 `?backend=webgpu` 无缝切换至 WebGPU 3D 后端 · WebGL2 3D rendering by default, switching to WebGPU via `?backend=webgpu` | `src/view/scene3d.mjs` |
 | `createWorld3DOverlay` | 在 3D 画布上方铺设透明高分 2D 战术叠加层，按 `expand` 安全区自适应排版并透传战场鼠标点击 · Transparent high-DPI 2D UI overlay above the 3D canvas with safe-area expansion and pointer pass-through | `src/main.mjs`, `src/screens.mjs` |
-| `createSdfGeometry3D`（`sdfUnion` / `sdfSubtract` / `sdfMirror` / `sharp` / `edges`） | 程序化雕刻带掉漆磨损高光倒角的四大重装底盘、炮塔、多炮塔陆地巡洋舰 Boss、微体素砖块与灌木 · Bevelled hard-surface SDF tank hulls, turrets, Landcruiser boss, masonry sub-blocks and stealth bushes | `src/view/tank-models.mjs`, `src/view/arena3d.mjs` |
-| `createSurfaceMaterial3D` | 为地面岩层、2×2×2 红砖掩体与复合钛钢防爆墙生成双后端程序化凹凸法线与材质纹理 · Procedural normal-mapped stone, brick and metallic relief materials in GLSL and WGSL | `src/view/arena3d.mjs` |
+| `createGeometry3D`, `InstancedMesh3D` | 四种底盘、独立炮塔与逐节转动的履带，机库和战场按镜头距离分配细节 · Four chassis, independent turrets and linked treads with separate detail budgets for preview and combat | `src/view/armor.mjs`, `src/view/workshop.mjs` |
+| `Texture3D`, `createStandardMaterial3D` | 固定种子的表面颗粒与顶点色区分钢板、地面和掩体 · Seeded grain and vertex colors distinguish armor, flooring and cover | `src/view/finishes.mjs`, `src/view/arena3d.mjs` |
 | `createCustomShader3D`（GLSL + WGSL） | 战车装甲菲涅尔冷暖边缘高光、过载发光脉冲、受击瞬时闪白与树林潜行半透明迷彩 · Dual-language armor fragment hook for Fresnel rim light, overclock pulse, hit flash and stealth cloak | `src/view/tank-models.mjs` |
 | `InstancedMesh3D` | 两批次绘制全图 1768 个可破坏砖钢微体素，并驱动 600+ 刚体弹跳碎砖、飞脱装甲片、火星、履带印与焦痕 · Two-batch destructible sub-block walls plus 600+ bouncing debris chunks, tread tracks and scorch marks | `src/view/arena3d.mjs`, `src/view/shatter-vfx.mjs` |
 | `createTrail3D` + `createGpuParticles3D` | 飞行炮弹挂载加法混合曳光彩带；几何跳弹与殉爆瞬间迸发受重力地面反弹的 GPU 金属火花束 · Additive projectile tracer ribbons and floor-bouncing GPU metallic ricochet spark bursts | `src/view/shatter-vfx.mjs` |
 | `createWater3D` | 霓虹兵工厂与要塞战壕中的动态波纹水面 · Animated water canals blocking hulls while letting shells streak overhead | `src/view/arena3d.mjs` |
 | `createCustomPost3D` + `postProcess`（ACES + Bloom + SSAO + FXAA） | 双后端球形空气折射冲击波环、爆炸径向色差撕裂、时空怀表冰蓝凝滞调色与四级 HDR 泛光 · Dual-backend spherical shockwave UV refraction, radial chromatic aberration, Chrono Stasis grading and 4-level HDR bloom | `src/view/post-fx.mjs` |
-| `prepareGeometries` + `preparePrograms` + `createDynamicResolution3D` | 启动期预上传重型 SDF 网格并预链接着色程序消除首炮卡顿，自动画质档按帧率平滑伸缩渲染倍率 · Startup geometry/shader prewarming and frame-rate-driven dynamic resolution scaling | `src/view/scene3d.mjs` |
+| `prepareGeometries`, `preparePrograms`, `createDynamicResolution3D` | 预备车体、隐蔽装甲、履带和掩体材质，自动调整渲染倍率 · Prepare body, cloaked armor, tread and cover variants and adjust resolution dynamically | `src/view/scene3d.mjs` |
 | `createPointLight3D` + `renderer.tiledLights` | 开启屏幕分块多光源，让飞行曳光弹、爆炸火球、能量基地与首领敞开熔炉核心同时实时照亮战场 · Screen-tiled dynamic point lights on flying shells, blasts, power-ups, HQ core and Boss furnace vents | `src/view/scene3d.mjs`, `src/view/shatter-vfx.mjs` |
 | `createBrowserAudio` + `encodeWav` | 实时合成 32 kHz 立体声工业铜管战斗曲、首领战配乐，以及主炮、磁轨炮、清脆金属跳弹声与砖墙崩解音效 · Procedural 32 kHz stereo industrial-brass scores and cannon/railgun/ricochet/shatter foley | `src/audio/sound.mjs` |
 | `createSaveStore` + `shapeOf` + `createUiSemantics` | 版本化存档校验（战役解锁、首领击破、最高战功与画质语言设置）及无障碍 DOM 语义树同步 · Schema-validated persistent progress/settings and screen-reader DOM semantics projection | `src/saves.mjs`, `src/main.mjs`, `src/ui/kit.mjs` |
 
 ## 已验证 · Verified
 
-- `node --test test/*.test.mjs`（Node 24）：通过 17 项测试——确定性帧同步状态校验和、远程指令包编解码、2×2×2 半墙微破坏、几何跳弹反射通关靶场、陆地巡洋舰正面推土铲弹开/侧翼副炮击毁/散热核心 2.3× 暴击、基地钢化道具与 AI 自动通关第 1 战区、存档升级与坏档恢复、中英双语占位符及引擎副本 import map 一致性 · 17 Node tests covering deterministic lockstep checksums, remote packet serialization, 2×2×2 partial wall carving, wall-ricochet puzzle solving, multi-part Boss hitboxes, HQ steel fortification, save migration/recovery, bilingual table integrity and import map parity.
-- `node vendor/egret.mjs check --strict`：24 个源码文件、20 处引擎导入，0 错误 0 警告 · 0 errors and 0 warnings across 24 files and 20 engine imports.
-- `node test/accept.mjs` & `node vendor/egret.mjs verify`：无头 Chromium（SwiftShader 软件渲染）走完 3D 机库标题 → 战术设置（关音效存档、切英文无障碍按钮校验）→ 出击第 1 战区驾驶与开火 → 歼灭敌军结算写档 → Esc 返回机库 → 坏档恢复提示，截图基线比对一致，0 控制台错误与 0 引擎告警 · Headless Chromium (SwiftShader) full acceptance walk, baseline comparison and engine verification with 0 console errors and 0 engine warnings.
+- `node --test test/*.test.mjs`：通过 20 项测试——确定性帧同步状态校验和、远程指令包编解码、2×2×2 半墙微破坏、几何跳弹反射通关靶场、陆地巡洋舰正面推土铲弹开/侧翼副炮击毁/散热核心 2.3× 暴击、基地钢化道具与 AI 自动通关第 1 战区、存档升级与坏档恢复、中英双语占位符及引擎副本 import map 一致性 · 17 Node tests covering deterministic lockstep checksums, remote packet serialization, 2×2×2 partial wall carving, wall-ricochet puzzle solving, multi-part Boss hitboxes, HQ steel fortification, save migration/recovery, bilingual table integrity and import map parity.
+- `node vendor/egret.mjs check --strict` 核验游戏与引擎入口。 · Validate source and engine imports.
+- `node test/accept.mjs` 对比机库、设置和首战，验证移动、开火、存读与坏档隔离。结算用测试局面触发。 · Checks cover driving, weapons, a staged victory, saves and damaged data.
 
 ## 已知问题 · Known issues
 
-- 真机（手机触屏、桌面独立显卡 WebGPU）尚未人工实测；当前帧时间与截图均采集自无头 Chromium + SwiftShader 软件渲染环境 · Not yet tested on physical mobile devices or discrete desktop WebGPU hardware; frame timings and captures come from headless Chromium with SwiftShader software rendering.
+- Fold7 抽测首战和首领场景，尚未覆盖全战役和中端机长局。 · Fold7 checks cover opening combat and a boss encounter. Full campaigns and extended sessions on mid-range phones remain untested.
 
 ## 已解决 · Solved
 
@@ -73,7 +73,7 @@ Ironclad Blitz is a Western stylized 3D arcade tank battle game built on [Egret 
 | `src/main.mjs` | 组装 `World3D`、`createWorld3DOverlay`、存档、声音、无障碍语义树与输入循环 · Main entry wiring World3D, 2D overlay, save store, audio, semantics and input loop |
 | `src/sim/world.mjs`, `src/sim/destructible.mjs` | 确定性 3D 坦克物理、弹簧悬挂、无缝跳弹射线、2×2×2 微体素破坏、道具与胜负结算 · Deterministic tank simulation, spring suspension, wall ricochets, 2×2×2 sub-block destruction and rules |
 | `src/sim/ai.mjs`, `src/sim/catalog.mjs`, `src/sim/stages.mjs` | 跳弹反解战术 AI、陆地巡洋舰多部位首领决策、四大战车数值与 12 战役 + 3 靶场 + 对决蓝图 · Tactical bank-shot AI, Boss controller, chassis catalog and stage blueprints |
-| `src/sim/protocol.mjs`, `src/sim/rng.mjs` | 预留联机扩展的帧指令序列化协议、状态哈希校验与确定性 PRNG · Lockstep multiplayer command protocol, FNV-1a state checksum and seeded PRNG |
+| `src/view/scene3d.mjs`, `src/view/hangar.mjs`, `src/view/tank-models.mjs` | 机库、镜头、战车悬挂、分件装甲、首领与履带 · Hangar, camera, suspension, armor, boss and track motion |
 | `src/view/scene3d.mjs`, `src/view/tank-models.mjs` | 3D 机库展示台与俯仰动态战斗相机、SDF 倒角战车与首领模型、双语菲涅尔装甲着色器 · World3D scene/camera manager, SDF bevelled tank & boss rigs, dual GLSL/WGSL armor shader |
 | `src/view/arena3d.mjs`, `src/view/shatter-vfx.mjs`, `src/view/post-fx.mjs` | 实例化微体素地形、水面、激光跳弹线、刚体飞溅碎块、曳光尾迹、GPU 火花与空气折射冲击波后处理 · Instanced sub-block arena, water, laser sight, bouncing debris, trails, GPU sparks and shockwave post-FX |
 | `src/screens.mjs`, `src/ui/kit.mjs`, `src/i18n.mjs` | 机库标题、设置、战斗 HUD、触屏摇杆、结算页与中英双语词表 · Overlay UI screens, keyboard/screen-reader widgets and bilingual word table |

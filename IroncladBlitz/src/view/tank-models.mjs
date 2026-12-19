@@ -1,26 +1,10 @@
-// 欧美潮玩重装战车与「铁砧号」陆地巡洋舰 SDF 硬表面倒角三维模型库：
-// 使用白鹭 7.3.0 createSdfGeometry3D(sharp + edges 掉漆磨损高光) + 双语(GLSL/WGSL)菲涅尔边缘光与受击闪白着色器。
-// Western stylized heavy tank & Landcruiser Anvil Boss 3D models sculpted via Egret 7.3.0 SDF bevelled hard-surface fields.
-
+// Articulated rig, shared indexed geometry, dual-backend armour lighting.
 import {
-  Mesh3D,
-  Object3D,
-  createBoxGeometry3D,
-  createCustomShader3D,
-  createCylinderGeometry3D,
-  createPointLight3D,
-  createSdfGeometry3D,
-  createSphereGeometry3D,
-  createStandardMaterial3D,
-  createUnlitMaterial3D,
-  sdfBox,
-  sdfCylinder,
-  sdfMirror,
-  sdfSphere,
-  sdfSubtract,
-  sdfUnion,
-  setColor3D
+  Mesh3D, InstancedMesh3D, Object3D, createBoxGeometry3D, createCustomShader3D, createPointLight3D,
+  createSphereGeometry3D, createStandardMaterial3D, createUnlitMaterial3D, setColor3D
 } from '@egret/engine/world3d';
+import { rolledSteel } from './finishes.mjs';
+import { shoeCount, syncShoes, trackShoe, vehicleParts } from './armor.mjs';
 
 const ARMOR_GLSL = `
 vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
@@ -30,7 +14,7 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
   float overclock = uCustom[0].y;
   float cloak = uCustom[0].z;
   vec3 rimColor = uCustom[1].rgb;
-  vec3 c = color.rgb + rimColor * fresnel * (0.34 + overclock * 0.55);
+  vec3 c = color.rgb + rimColor * fresnel * (0.046 + overclock * 0.55);
   c += rimColor * overclock * 0.18;
   c = mix(c, vec3(2.2, 2.1, 1.9), clamp(flash, 0.0, 0.88));
   float alpha = mix(color.a, 0.35 + fresnel * 0.45, cloak);
@@ -46,7 +30,7 @@ fn customFragment(color: vec4f, worldPosition: vec3f, normal: vec3f, uv: vec2f) 
   let overclock = material.custom[0].y;
   let cloak = material.custom[0].z;
   let rimColor = material.custom[1].xyz;
-  var c = color.rgb + rimColor * fresnel * (0.34 + overclock * 0.55);
+  var c = color.rgb + rimColor * fresnel * (0.046 + overclock * 0.55);
   c += rimColor * overclock * 0.18;
   c = mix(c, vec3f(2.2, 2.1, 1.9), clamp(flash, 0.0, 0.88));
   let alpha = mix(color.a, 0.35 + fresnel * 0.45, cloak);
@@ -60,128 +44,26 @@ function hexToRgbLinear(hex) {
   return out;
 }
 
-/** Build and cache shared bevelled SDF tank hull, turret and prop geometries once per renderer session. */
 export function createTankGeometryLibrary() {
-  // Separate dark gunmetal Track Pods + Roadwheels from painted Faction Armor so every tank pops with 5-tone contrast!
-  const wheels = [];
-  for (const wx of [-0.48, -0.16, 0.16, 0.48]) {
-    wheels.push(
-      sdfCylinder(0.14, 0.16, { at: [wx, 0.15, 0.67], rotation: [Math.PI / 2, 0, 0], round: 0.03, color: 0x7c8b9e })
-    );
-  }
-  const singleTrackSide = sdfUnion(
-    [
-      sdfSubtract(
-        sdfBox([1.5, 0.44, 0.34], { at: [0, 0.24, 0.55], round: 0.09, color: 0x262d3a }),
-        sdfBox([1.22, 0.2, 0.14], { at: [0, 0.14, 0.68], round: 0.02, color: 0x131720 })
-      ),
-      ...wheels
-    ],
-    { smooth: 0.015 }
-  );
-  const trackGeo = createSdfGeometry3D(sdfMirror(singleTrackSide, { axis: 'z' }), {
-    resolution: 44,
-    sharp: true,
-    edges: { amount: 0.38 },
-    triangles: 2200
-  });
-
-  const hullCore = sdfUnion(
-    [
-      sdfBox([1.36, 0.38, 0.8], { at: [-0.04, 0.31, 0], round: 0.08, color: 0xe6eef8 }),
-      // Sloped front glacis plate + armored headlight bumper
-      sdfBox([0.5, 0.25, 0.76], { at: [0.56, 0.27, 0], rotation: [0, 0, -0.28], round: 0.05, color: 0xffffff }),
-      // Rear raised engine deck block
-      sdfBox([0.44, 0.16, 0.64], { at: [-0.46, 0.5, 0], round: 0.04, color: 0xaab8c8 })
-    ],
-    { smooth: 0.03 }
-  );
-  const standardHullGeo = createSdfGeometry3D(hullCore, {
-    resolution: 42,
-    sharp: true,
-    edges: { amount: 0.46 },
-    variation: { amount: 0.06, seed: 3 },
-    triangles: 2000
-  });
-
-  // Heavy Siege Hull (Mammoth & Juggernaut) with V-Dozer front plow
-  const heavyDozer = sdfBox([0.26, 0.36, 1.42], { at: [0.85, 0.22, 0], rotation: [0, 0, 0.24], round: 0.04, color: 0xfff3d1 });
-  const heavyHullGeo = createSdfGeometry3D(sdfUnion([hullCore, heavyDozer], { smooth: 0.025 }), {
-    resolution: 44,
-    sharp: true,
-    edges: { amount: 0.48 },
-    variation: { amount: 0.07, seed: 9 },
-    triangles: 2400
-  });
-
-  // Rounded Western Tactical Turret with gun mantlet & commander hatch
-  const turretBody = sdfUnion(
-    [
-      sdfBox([0.88, 0.38, 0.8], { at: [-0.05, 0.2, 0], round: 0.13, color: 0xffffff }),
-      sdfBox([0.26, 0.26, 0.46], { at: [0.36, 0.2, 0], round: 0.06, color: 0xd8e4f0 }),
-      sdfBox([0.38, 0.26, 0.58], { at: [-0.47, 0.24, 0], round: 0.06, color: 0xb0bfd0 }),
-      sdfCylinder(0.19, 0.15, { at: [-0.1, 0.43, 0.16], round: 0.04, color: 0xe2ecf5 })
-    ],
-    { smooth: 0.035 }
-  );
-  const standardTurretGeo = createSdfGeometry3D(turretBody, {
-    resolution: 40,
-    sharp: true,
-    edges: { amount: 0.45 },
-    triangles: 1800
-  });
-
-  // Colossal Boss Landcruiser Anvil Hull
-  const bossTracks = sdfMirror(
-    sdfBox([3.1, 0.78, 0.68], { at: [0, 0.4, 1.24], round: 0.1, color: 0x1c2029 }),
-    { axis: 'z' }
-  );
-  const bossDeck = sdfUnion(
-    [
-      sdfBox([2.85, 0.74, 1.88], { at: [-0.1, 0.52, 0], round: 0.1, color: 0x3b4252 }),
-      // Massive Frontal Alloy Bulldozer Shield
-      sdfBox([0.42, 0.86, 2.95], { at: [1.54, 0.48, 0], rotation: [0, 0, 0.26], round: 0.06, color: 0xf59e0b }),
-      // Upper Citadel Superstructure
-      sdfBox([1.55, 0.52, 1.32], { at: [-0.22, 1.02, 0], round: 0.08, color: 0x4c566a })
-    ],
-    { smooth: 0.04 }
-  );
-  const bossHullGeo = createSdfGeometry3D(sdfUnion([bossDeck, bossTracks], { smooth: 0.03 }), {
-    resolution: 54,
-    sharp: true,
-    edges: { amount: 0.48 },
-    variation: { amount: 0.08, seed: 21 },
-    triangles: 4800
-  });
-
+  const cache = new Map();
+  const paint = rolledSteel();
   const shieldSphereGeo = createSphereGeometry3D({ radius: 1.18, widthSegments: 20, heightSegments: 14 });
-  const barrelCylGeo = createCylinderGeometry3D({ radiusTop: 0.085, radiusBottom: 0.105, height: 1.05, radialSegments: 12 });
-  const muzzleGeo = createBoxGeometry3D({ width: 0.24, height: 0.22, depth: 0.24 });
-  const plateGeo = createBoxGeometry3D({ width: 0.42, height: 0.26, depth: 0.12 });
-  const starPipGeo = createSphereGeometry3D({ radius: 0.09, widthSegments: 8, heightSegments: 6 });
-
+  const plateGeo = createBoxGeometry3D({ width: 0.434, height: 0.251, depth: 0.162 });
+  const starPipGeo = createBoxGeometry3D({ width: 0.052, height: 0.015, depth: 0.11 });
+  const nearShoe = trackShoe(true), farShoe = trackShoe(false);
   return {
-    trackGeo,
-    standardHullGeo,
-    heavyHullGeo,
-    standardTurretGeo,
-    bossHullGeo,
-    shieldSphereGeo,
-    barrelCylGeo,
-    muzzleGeo,
-    plateGeo,
-    starPipGeo,
+    paint, shieldSphereGeo, plateGeo, starPipGeo,
+    model(tank) {
+      const close = tank.id === 'hangar-preview';
+      const key = [close,tank.chassis,tank.archetype,tank.color,tank.accent,tank.glow].join('/');
+      if (!cache.has(key)) cache.set(key, vehicleParts(tank,close));
+      return { ...cache.get(key), shoe: close ? nearShoe : farShoe };
+    },
     dispose() {
-      trackGeo.dispose();
-      standardHullGeo.dispose();
-      heavyHullGeo.dispose();
-      standardTurretGeo.dispose();
-      bossHullGeo.dispose();
-      shieldSphereGeo.dispose();
-      barrelCylGeo.dispose();
-      muzzleGeo.dispose();
-      plateGeo.dispose();
-      starPipGeo.dispose();
+      for (const parts of cache.values()) for (const geo of Object.values(parts)) geo.dispose();
+      for (const geo of [nearShoe,farShoe,shieldSphereGeo,plateGeo,starPipGeo]) geo.dispose();
+      paint.dispose();
+      cache.clear();
     }
   };
 }
@@ -191,11 +73,11 @@ function makeArmorMaterial(baseColorHex, rimColorHex) {
   const mat = createStandardMaterial3D({
     color: baseColorHex,
     vertexColors: true,
-    metallic: 0.54,
-    roughness: 0.36
+    metallic: 0.35,
+    roughness: 0.52
   });
   mat.shader = createCustomShader3D({
-    key: 'ironclad-armor-v1',
+    key: 'ironclad-armor-v2',
     glsl: ARMOR_GLSL,
     wgsl: ARMOR_WGSL,
     uniforms: [0, 0, 0, 0, rim[0], rim[1], rim[2], 1]
@@ -209,68 +91,30 @@ export function createTankActor3D(lib, tank) {
   root.name = `tank-${tank.id}`;
 
   const suspension = root.addChild(new Object3D());
-  const isHeavy = tank.chassis === 'mammoth' || tank.archetype === 'juggernaut' || tank.archetype === 'siege';
-  const armorMat = makeArmorMaterial(tank.color, tank.glow ?? tank.accent);
-  const accentMat = createStandardMaterial3D({
-    color: tank.accent,
-    metallic: 0.65,
-    roughness: 0.28,
-    emissive: tank.glow ?? tank.accent,
-    emissiveIntensity: 0.32
-  });
-  const glowMat = createUnlitMaterial3D({
-    color: tank.glow ?? 0x40c4ff,
-    toneMapped: false
-  });
-  const gunmetalMat = createStandardMaterial3D({
-    color: 0xffffff,
-    vertexColors: true,
-    metallic: 0.62,
-    roughness: 0.42
-  });
-  const darkBarrelMat = createStandardMaterial3D({
-    color: 0x2c3545,
-    metallic: 0.78,
-    roughness: 0.28
-  });
+  const parts = lib.model(tank);
+  const armorMat = makeArmorMaterial(0xffffff, tank.glow ?? tank.accent);
+  armorMat.map=lib.paint;
+  const accentMat = createStandardMaterial3D({ color:tank.accent,metallic:0.42,roughness:0.38 });
+  const glowMat = createUnlitMaterial3D({ color:tank.glow, toneMapped:false });
+  const lamps = createUnlitMaterial3D({ color:0xffffff, vertexColors:true, toneMapped:false });
+  const size = tank.isBoss ? 2.03 : tank.chassis==='mammoth' ? 1.067 : tank.archetype==='scout' ? 0.92 : 1;
+  const height = tank.isBoss ? 1.76 : size;
+  const mount = (parent,geo,mat=armorMat) => {
+    const mesh = parent.addChild(new Mesh3D(geo,mat));
+    mesh.castShadow = mat===armorMat;
+    mesh.receiveShadow = mat===armorMat;
+    return mesh;
+  };
 
-  if (!tank.isBoss) {
-    const trackMesh = suspension.addChild(new Mesh3D(lib.trackGeo, gunmetalMat));
-    trackMesh.castShadow = true;
-    trackMesh.receiveShadow = true;
-  }
-
-  const hullGeo = tank.isBoss ? lib.bossHullGeo : isHeavy ? lib.heavyHullGeo : lib.standardHullGeo;
-  const hullMesh = suspension.addChild(new Mesh3D(hullGeo, armorMat));
-  hullMesh.castShadow = true;
-  hullMesh.receiveShadow = true;
-
-  // Front armored twin headlights
-  if (!tank.isBoss) {
-    for (const side of [-0.26, 0.26]) {
-      const lamp = suspension.addChild(new Mesh3D(lib.starPipGeo, glowMat));
-      lamp.setPosition(0.74, 0.34, side);
-      lamp.setScale(0.7, 0.7, 0.7);
-    }
-  }
-
-  // Rear glowing plasma engine core vent
-  const engineGlow = suspension.addChild(new Mesh3D(lib.muzzleGeo, glowMat));
-  if (tank.isBoss) {
-    engineGlow.setPosition(-1.38, 0.75, 0);
-    engineGlow.setScale(1.2, 1.5, 4.2);
-  } else {
-    engineGlow.setPosition(-0.7, 0.34, 0);
-    engineGlow.setScale(0.45, 0.55, 1.9);
-  }
-
-  // Volatile Demo Carrier carries an oversized glowing orange fuel drum on its rear deck!
-  if (tank.archetype === 'demo') {
-    const drum = suspension.addChild(new Mesh3D(lib.barrelCylGeo, glowMat));
-    drum.setPosition(-0.38, 0.62, 0);
-    drum.setRotation(Math.PI / 2, 0, 0);
-    drum.setScale(2.8, 0.72, 2.8);
-  }
+  mount(suspension,parts.hull).setScale(size,height,size);
+  mount(suspension,parts.lights,lamps).setScale(size,height,size);
+  const shoes=suspension.addChild(new InstancedMesh3D(parts.shoe,armorMat,shoeCount*2));
+  shoes.setScale(size,height,size);
+  shoes.castShadow=false;
+  shoes.receiveShadow=true;
+  let lastPhase=tank.trackPhase??0, lastAngle=tank.hullAngle??0;
+  let travel=0, turn=0;
+  syncShoes(shoes,travel,turn);
 
   // Detachable ERA Reactive Armor Plates (for 4-tier Juggernaut & Boss!)
   const plateNodes = [];
@@ -280,7 +124,7 @@ export function createTankActor3D(lib, tank) {
     const side = i % 2 === 0 ? 1 : -1;
     const xOff = i < 2 ? 0.32 : -0.28;
     const scale = tank.isBoss ? 2.1 : 1.0;
-    p.setPosition(xOff * scale, (tank.isBoss ? 0.74 : 0.38), side * (tank.isBoss ? 1.48 : 0.72));
+    p.setPosition(xOff * scale, (tank.isBoss ? 0.74 : 0.38), side * (tank.isBoss ? 1.58 : 0.779));
     p.setScale(scale, scale, scale);
     p.castShadow = true;
     plateNodes.push(p);
@@ -295,99 +139,41 @@ export function createTankActor3D(lib, tank) {
     const makeSponson = (zSide) => {
       const sp = suspension.addChild(new Object3D());
       sp.setPosition(0.15, 0.92, zSide * 1.15);
-      const body = sp.addChild(new Mesh3D(lib.standardTurretGeo, accentMat));
-      body.setScale(0.75, 0.75, 0.75);
-      body.castShadow = true;
-      const gun = sp.addChild(new Mesh3D(lib.barrelCylGeo, armorMat));
-      gun.setPosition(0.55, 0.18, 0);
-      gun.setRotation(0, 0, -Math.PI / 2);
-      gun.setScale(0.9, 0.85, 0.9);
+      mount(sp,parts.turret).setScale(0.79,0.86,0.79);
+      const gun=mount(sp,parts.gun);
+      gun.setPosition(0.22,0.16,0);
+      gun.setScale(0.83,0.76,0.79);
       return sp;
     };
     sponsonLNode = makeSponson(-1);
     sponsonRNode = makeSponson(1);
 
-    const coreMat = createUnlitMaterial3D({ color: 0xff5500, toneMapped: false });
+    const coreMat = glowMat;
     furnaceCore = suspension.addChild(new Mesh3D(lib.shieldSphereGeo, coreMat));
-    furnaceCore.setPosition(-0.25, 1.32, 0);
+    furnaceCore.setPosition(-0.95, 1.68, 0);
     furnaceCore.setScale(0.48, 0.32, 0.48);
     furnaceLight = suspension.addChild(createPointLight3D({ color: 0xff5500, intensity: 0, range: 8.5 }));
-    furnaceLight.setPosition(-0.25, 1.8, 0);
+    furnaceLight.setPosition(-0.95, 1.95, 0);
   }
 
   // Independent 360° Turret Pivot
   const turretPivot = suspension.addChild(new Object3D());
-  turretPivot.setPosition(0, tank.isBoss ? 1.24 : 0.46, 0);
-  const turretMesh = turretPivot.addChild(new Mesh3D(lib.standardTurretGeo, armorMat));
-  if (tank.isBoss) turretMesh.setScale(1.65, 1.45, 1.65);
-  else if (tank.chassis === 'mammoth') turretMesh.setScale(1.18, 1.08, 1.22);
-  else if (tank.chassis === 'phantom') turretMesh.setScale(1.08, 0.86, 0.92);
-  turretMesh.castShadow = true;
-  turretMesh.receiveShadow = true;
-
-  // Recoiling Cannon Barrel Assembly (local +X points out along aim ray!)
+  turretPivot.setPosition(-0.063*size,0.573*height,0);
+  if (tank.isBoss) turretPivot.setScale(1.66,1.53,1.66);
+  else if (tank.chassis === 'mammoth') turretPivot.setScale(1.17,1.11,1.21);
+  else if (tank.chassis === 'phantom') turretPivot.setScale(1.04,0.82,0.97);
+  mount(turretPivot,parts.turret);
+  mount(turretPivot,parts.optics,lamps);
   const barrelPivot = turretPivot.addChild(new Object3D());
-  barrelPivot.setPosition(0.32, 0.2, 0);
-
-  if (tank.chassis === 'mammoth' || tank.isBoss) {
-    // Twin heavy siege barrels!
-    const spread = tank.isBoss ? 0.34 : 0.19;
-    const scale = tank.isBoss ? 1.65 : 1.18;
-    for (const s of [-1, 1]) {
-      const b = barrelPivot.addChild(new Mesh3D(lib.barrelCylGeo, darkBarrelMat));
-      b.setPosition(0.46 * scale, 0, s * spread);
-      b.setRotation(0, 0, -Math.PI / 2);
-      b.setScale(1.3 * scale, scale, 1.3 * scale);
-      b.castShadow = true;
-      const tip = barrelPivot.addChild(new Mesh3D(lib.muzzleGeo, accentMat));
-      tip.setPosition(0.95 * scale, 0, s * spread);
-      tip.setScale(scale * 0.85, scale * 0.85, scale * 0.85);
-    }
-  } else if (tank.chassis === 'phantom') {
-    // Split twin electromagnetic rails + glowing cyan plasma core!
-    for (const s of [-0.11, 0.11]) {
-      const rail = barrelPivot.addChild(new Mesh3D(lib.muzzleGeo, darkBarrelMat));
-      rail.setPosition(0.58, 0, s);
-      rail.setScale(5.2, 0.42, 0.38);
-      rail.castShadow = true;
-    }
-    const core = barrelPivot.addChild(new Mesh3D(lib.muzzleGeo, glowMat));
-    core.setPosition(0.54, 0, 0);
-    core.setScale(4.8, 0.24, 0.32);
-  } else if (tank.chassis === 'badger') {
-    // Wide shrouded flame mortar + rear twin napalm canisters
-    const shroud = barrelPivot.addChild(new Mesh3D(lib.barrelCylGeo, accentMat));
-    shroud.setPosition(0.42, 0, 0);
-    shroud.setRotation(0, 0, -Math.PI / 2);
-    shroud.setScale(1.65, 0.88, 1.65);
-    shroud.castShadow = true;
-    const tip = barrelPivot.addChild(new Mesh3D(lib.muzzleGeo, darkBarrelMat));
-    tip.setPosition(0.86, 0, 0);
-    tip.setScale(0.75, 0.95, 0.95);
-  } else {
-    // Precision AP Ricochet Cannon with gunmetal barrel, amber collar & dark muzzle brake
-    const barrel = barrelPivot.addChild(new Mesh3D(lib.barrelCylGeo, darkBarrelMat));
-    barrel.setPosition(0.48, 0, 0);
-    barrel.setRotation(0, 0, -Math.PI / 2);
-    barrel.castShadow = true;
-    const collar = barrelPivot.addChild(new Mesh3D(lib.muzzleGeo, accentMat));
-    collar.setPosition(0.18, 0, 0);
-    collar.setScale(0.85, 0.85, 0.95);
-    const brake = barrelPivot.addChild(new Mesh3D(lib.muzzleGeo, darkBarrelMat));
-    brake.setPosition(0.98, 0, 0);
-    brake.setScale(0.85, 0.78, 0.92);
-  }
-  // Turret glowing optics visor
-  const visor = turretPivot.addChild(new Mesh3D(lib.muzzleGeo, glowMat));
-  visor.setPosition(0.4, 0.33, -0.18);
-  visor.setScale(0.35, 0.28, 0.55);
+  mount(barrelPivot,parts.gun);
 
   // Weapon Tier Star Pips floating neatly on turret bustle (1★..3★ visual feedback)
   const starPips = [];
   if (tank.team === 'ally' || tank.isHumanVersus) {
     for (let i = 0; i < 3; i++) {
       const pip = turretPivot.addChild(new Mesh3D(lib.starPipGeo, glowMat));
-      pip.setPosition(-0.42, 0.44, (i - 1) * 0.22);
+      pip.setPosition(-0.53, 0.373, (i - 1) * 0.17);
+      pip.castShadow = false;
       starPips.push(pip);
     }
   }
@@ -402,6 +188,7 @@ export function createTankActor3D(lib, tank) {
     toneMapped: false
   });
   const shieldMesh = root.addChild(new Mesh3D(lib.shieldSphereGeo, shieldMat));
+  shieldMesh.castShadow=false;
   shieldMesh.setPosition(0, tank.isBoss ? 0.9 : 0.48, 0);
   if (tank.isBoss) shieldMesh.setScale(2.1, 1.4, 2.1);
 
@@ -431,6 +218,18 @@ export function createTankActor3D(lib, tank) {
       // yaw around +Y by `-angle` rotates local +X (1, 0, 0) onto (cos(angle), 0, sin(angle))!
       root.setRotation(0, -state.hullAngle, 0);
 
+      // Preview rotation moves the entire lift. Only driving turns the links.
+      const angle=state.hullAngle;
+      if (tank.id!=='hangar-preview' && (state.trackPhase!==lastPhase || angle!==lastAngle)) {
+        const forward=state.vx*Math.cos(angle)+state.vz*Math.sin(angle);
+        travel+=(state.trackPhase-lastPhase)*(forward<0?-1:1)/(1.6*size);
+        // Follow the short arc even where the simulation wraps -pi to +pi.
+        turn+=Math.atan2(Math.sin(angle-lastAngle),Math.cos(angle-lastAngle));
+        syncShoes(shoes,travel,turn);
+        lastPhase=state.trackPhase;
+        lastAngle=angle;
+      }
+
       // Apply 2nd-order spring suspension pitch (around local Z) and roll (around local X)
       suspension.setRotation(state.roll, 0, state.pitch);
 
@@ -439,7 +238,7 @@ export function createTankActor3D(lib, tank) {
       turretPivot.setRotation(0, -relTurret, 0);
 
       // Hydraulic cannon recoil kickback along local -X
-      barrelPivot.setPosition(0.32 - state.barrelRecoil * 0.36, 0.2, 0);
+      barrelPivot.setPosition(0.39 - state.barrelRecoil * 0.19, 0.196, 0);
 
       // Custom shader uniforms: flash, overclock, cloak
       const u = armorMat.shader.uniforms;
@@ -474,6 +273,8 @@ export function createTankActor3D(lib, tank) {
 
       // Boss multi-part state
       if (state.isBoss) {
+        sponsonLNode.setRotation(0,-relTurret+0.14,0);
+        sponsonRNode.setRotation(0,-relTurret-0.14,0);
         if (sponsonLNode) sponsonLNode.visible = Boolean(state.sponsonL?.alive);
         if (sponsonRNode) sponsonRNode.visible = Boolean(state.sponsonR?.alive);
         if (furnaceCore && furnaceLight) {
@@ -488,8 +289,7 @@ export function createTankActor3D(lib, tank) {
       armorMat.dispose();
       accentMat.dispose();
       glowMat.dispose();
-      gunmetalMat.dispose();
-      darkBarrelMat.dispose();
+      lamps.dispose();
       shieldMat.dispose();
     }
   };

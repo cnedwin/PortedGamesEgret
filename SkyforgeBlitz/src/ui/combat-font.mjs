@@ -20,7 +20,14 @@ function makeOffscreen(w, h) {
   return c;
 }
 
-export async function createCombatBitmapFont(game, scope) {
+// The texture lease belongs to the game. Its text meshes belong to the active battle.
+const fonts = new WeakMap();
+export function createCombatBitmapFont(game) {
+  if (!fonts.has(game)) fonts.set(game, bakeCombatFont(game));
+  return fonts.get(game);
+}
+
+async function bakeCombatFont(game) {
   const fontSpec = `900 ${SOURCE_SIZE}px "Arial Black", "Impact", "Microsoft YaHei UI", sans-serif`;
   const measureCtx = makeOffscreen(4, 4).getContext('2d');
   measureCtx.font = fontSpec;
@@ -80,16 +87,14 @@ export async function createCombatBitmapFont(game, scope) {
 
   return {
     createText(parent, text = '', { x = 0, y = 0, size = 24, color = 0xffffff, align = 'center' } = {}) {
-      const node = scope.use(
-        createBitmapText({
-          font,
-          pages: [page],
-          text: String(text),
-          color,
-          fallback: '?',
-          kerning: false
-        })
-      );
+      const node = createBitmapText({
+        font,
+        pages: [page],
+        text: String(text),
+        color,
+        fallback: '?',
+        kerning: false
+      });
       parent.addChild(node.display);
       let curX = x;
       let curY = y;
@@ -108,6 +113,10 @@ export async function createCombatBitmapFont(game, scope) {
 
       return {
         display: node.display,
+        dispose() {
+          node.display.parent?.removeChild(node.display);
+          node.dispose();
+        },
         setText(next) {
           const s = String(next);
           if (s !== node.text) {

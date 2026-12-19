@@ -3,20 +3,22 @@
 
 export const WORDS = {
   title: { zh: '天穹轰炸：奥术铁砧', en: 'Skyforge Blitz' },
+  logo: { zh: '天穹轰炸', en: 'SKYFORGE BLITZ' },
+  edition: { zh: '奥 术 铁 砧', en: 'ARCANE ANVIL' },
   docTitle: { zh: '天穹轰炸：奥术铁砧 · Skyforge Blitz', en: 'Skyforge Blitz' },
   subtitle: { zh: '欧美潮玩 2.5D 立体破坏弹道对战 · 白鹭 7.3.0', en: '2.5D Stylized Destructible Artillery · Egret 7.3.0' },
   stage: { zh: '天穹轰炸：奥术铁砧', en: 'Skyforge Blitz' },
 
   // 主菜单与导航
   modeCampaign: { zh: '浮空远征战役', en: 'Sky Campaign' },
-  modeCampaignSub: { zh: '6 大关卡 · 迎战巨龙', en: '6 Stages · Boss Finale' },
+  modeCampaignSub: { zh: '穿越六座浮岛，迎战机械巨龙', en: '6 Stages · Boss Finale' },
   modeBoss: { zh: '巨兽首领突袭', en: 'Colossal Boss Raid' },
   modeBossSub: { zh: '讨伐熔炉机械巨龙', en: 'Slay the Mecha-Drake' },
-  modeSkirmish: { zh: '高智商 AI 对抗', en: 'Tactical AI Duel' },
-  modeSkirmishSub: { zh: '1v1 / 2v2 · 三档难度', en: '1v1 / 2v2 · 3 AI Tiers' },
-  modeHotseat: { zh: '双人同屏热座', en: '2P Pass & Play' },
+  modeSkirmish: { zh: '战术对决', en: 'Tactical AI Duel' },
+  modeSkirmishSub: { zh: '1v1 / 2v2 · 三档 AI', en: '1v1 / 2v2 · 3 AI Tiers' },
+  modeHotseat: { zh: '双人同屏', en: '2P Pass & Play' },
   modeHotseatSub: { zh: '好友同机轮流轰炸', en: 'Local Same-Screen Duel' },
-  modeRange: { zh: '神射特训靶场', en: 'Trick-Shot Range' },
+  modeRange: { zh: '神射靶场', en: 'Trick-Shot Range' },
   modeRangeSub: { zh: '高抛算风精准试炼', en: 'High-Arc Wind Trials' },
   settings: { zh: '设置', en: 'Settings' },
   language: { zh: 'English', en: '中文' },
@@ -30,8 +32,8 @@ export const WORDS = {
 
   // 生涯统计与存档提示
   careerStats: {
-    zh: '战役星章 {stars}/18 ★ · 巨龙讨伐 {boss} · 胜场 {wins} · 挖坑秒杀 {pitfalls}',
-    en: 'Campaign {stars}/18 ★ · Boss Clears {boss} · Wins {wins} · Pitfall K.O.s {pitfalls}'
+    zh: '★ {stars}/18    讨龙 {boss}    胜场 {wins}    坠渊击杀 {pitfalls}',
+    en: '★ {stars}/18    Boss {boss}    Wins {wins}    Pitfalls {pitfalls}'
   },
   saveRefused: {
     zh: '浏览器未允许写入本地存储（如隐私模式），本次进度仅在当前页面有效。',
@@ -46,12 +48,13 @@ export const WORDS = {
   sound: { zh: '战斗音效', en: 'Sound Effects' },
   music: { zh: '背景战歌', en: 'Battle Music' },
   reducedMotion: { zh: '减弱震屏与扭曲特效', en: 'Reduce Motion & Distortion' },
-  netSeamNote: {
-    zh: '架构状态：确定性帧同步指令协议 v1 已就绪（预留 EGS 联机扩展）',
-    en: 'Architecture: Deterministic Lockstep Command Protocol v1 Active (EGS-Ready)'
+  aimHint: {
+    zh: '按住蓄力，松开发射。也可以在战场上反向拖拽瞄准。',
+    en: 'Hold to charge, release to fire, or drag back to aim.'
   },
 
   // 战前整备
+  pickSecondHero: { zh: '2P 出战英雄', en: '2P Hero' },
   pickHero: { zh: '出战英雄', en: 'Select Hero' },
   pickArena: { zh: '立体战场', en: 'Battle Arena' },
   pickAi: { zh: 'AI 战术智商', en: 'AI Intelligence' },
@@ -65,6 +68,10 @@ export const WORDS = {
   team_2v2: { zh: '2v2 团战', en: '2v2 Squad' },
 
   // 四大潮玩英雄
+  hero_buck_short: { zh: '巴克', en: 'Buck' },
+  hero_vex_short: { zh: '薇拉', en: 'Vex' },
+  hero_fizz_short: { zh: '菲兹', en: 'Fizz' },
+  hero_rex_short: { zh: '雷克斯', en: 'Rex' },
   hero_buck: { zh: '巴克 · 爆破矮人', en: 'Boomer Buck' },
   hero_buck_desc: { zh: '大半径挖坑蒸汽重炮 · 必杀：五弹集束核爆', en: 'Wide Crater Mortar · POW: 5-Way Cluster Nuke' },
   hero_vex: { zh: '薇拉 · 电浆狙击', en: 'Volt Vex' },
@@ -107,6 +114,7 @@ export const WORDS = {
   staminaReadout: { zh: '体力 {cur}/{max}', en: 'STA {cur}/{max}' },
   rageReadout: { zh: '怒气 {cur}%', en: 'POW {cur}%' },
   shotsLeft: { zh: '剩余弹药 {left}/{max}', en: 'SHOTS {left}/{max}' },
+  touchFire: { zh: '按住蓄力', en: 'HOLD TO FIRE' },
   holdFire: { zh: '按住蓄力开火 (Space)', en: 'HOLD TO FIRE (Space)' },
   releaseFire: { zh: '松手发射！', en: 'RELEASE TO FIRE!' },
   skipTurn: { zh: '跳过回合', en: 'Pass Turn' },

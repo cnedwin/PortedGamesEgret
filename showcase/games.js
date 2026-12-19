@@ -6,17 +6,17 @@ export const GAMES = [
   {
     id: 'ironclad', folder: 'IroncladBlitz', kind: '3d',
     scenes: [
-      { zh: "折射回廊 · 斗牛犬主战坦克借钛钢墙几何跳弹轰击掩体与高爆油桶", en: "Ricochet Alley · M4-Bulldog banks shells off titanium walls into brick cover and fuel barrels" },
-      { zh: "装甲机库 · 四大潮玩重装底盘在双色聚光旋转展台上整备待命", en: "Armored Hangar · Four stylized heavy chassis ready on a dual-lit turntable" },
-      { zh: "终章讨伐 · 幻影磁轨战车迂回痛击「铁砧号」陆地巡洋舰敞开的炽热熔炉核心", en: "Finale Raid · X7-Phantom flanks Landcruiser Anvil as its molten furnace core opens" },
+      { zh: "野战机库 · 斗牛犬 M4 在整备台上待命", en: "Field hangar · M4 Bulldog on the service lift" },
+      { zh: "峡谷前哨 · 坦克击碎砖墙，在基地左侧打开火力通道", en: "Canyon Outpost · Opening a firing lane through the wall beside the base" },
+      { zh: "终章讨伐 · 幻影 X7 穿过炮火迎战陆地巡洋舰", en: "Final raid · X7 Phantom faces the Landcruiser across a shattered barricade" },
     ],
     zh: "钢铁狂潮：重装战区", en: "Ironclad Blitz",
     genre: { zh: "3D 坦克射击", en: "3D tank battle" },
     summary: { zh: "驾驶四大欧美潮玩重装战车守护基地能量核心。利用 360° 独立炮塔与墙壁几何跳弹隔墙狙杀，一炮削开 2×2×2 红砖掩体、引爆链式油桶，同屏双人并肩迎战多炮塔陆地巡洋舰首领。", en: "Command four stylized heavy tanks to defend your HQ Core. Bank 360° ricochet shots around titanium corners, shatter 2×2×2 brick cover into bouncing debris, chain-detonate fuel barrels, and team up in 2P co-op against the multi-turret Landcruiser Anvil boss." },
     features: [
       {
-        title: { zh: "SDF 倒角重装与多部位首领", en: "SDF bevelled armor and multi-part boss" },
-        description: { zh: "四大战车与陆地巡洋舰由有符号距离场硬表面倒角雕刻而成，带二阶弹簧悬挂俯仰、液压炮管复进、逐层崩飞的反应装甲与双后端菲涅尔边缘光。", en: "Tanks and the Landcruiser boss are sculpted from bevelled hard-surface SDF fields with spring suspension, recoiling barrels, detachable reactive plates and dual-backend Fresnel rim shaders." },
+        title: { zh: "分件装甲与独立履带", en: "Articulated armor and track links" },
+        description: { zh: "四款底盘和陆地巡洋舰共用分件网格。左右履带按车速与转向独立滚动，开火时炮管后坐，受击时装甲板可以脱落。", en: "Four tanks and the Landcruiser use articulated meshes. Track links respond to travel and turning, barrels recoil and reactive plates break away on impact." },
         source: 'src/view/tank-models.mjs',
       },
       {
@@ -1066,9 +1066,9 @@ export const GAMES = [
   {
     id: 'skyforge', folder: 'SkyforgeBlitz', kind: '3d',
     scenes: [
-      { zh: "齿轮飞艇船坞 · 巴克轰出三叉戟双螺旋彩焰，对岸浮空岛留下炽热熔岩裂纹弹坑", en: "Skyship Gear Dock · Boomer Buck fires a Trident double-helix volley as a glowing molten crater scars the opposite island" },
-      { zh: "终焉巨龙熔炉塔 · 机械熔岩龙敞开胸腔炉芯蓄力，薇拉召唤天基轨道雷击破招", en: "Mecha-Drake Citadel · Ignis-09 exposes its blazing chest furnace over the lava sea as Volt Vex strikes with an Orbital Plasma Lance" },
-      { zh: "雷暴水晶石拱岛 · 奇点引力黑洞扭曲视界，将悬崖边的强敌拽入深渊", en: "Tempest Crystal Arch · A Gravity Singularity warps space beside the stone arch above the storm sea" },
+      { zh: "奥术铁砧 · 巴克带着转轮炮登上浮空平台", en: "Arcane Anvil · Buck and his rotary cannon above the floating islands" },
+      { zh: "飞艇船坞 · 三叉戟炮弹越过浮岛", en: "Skyship dock · A Trident volley arcs over the islands" },
+      { zh: "熔炉塔 · 巴克与薇拉合战机械巨龙伊格尼斯", en: "Furnace tower · Buck and Vex challenge the Mecha-Drake Ignis" },
     ],
     zh: "天穹轰炸：奥术铁砧", en: "Skyforge Blitz",
     genre: { zh: "2.5D 立体破坏弹射对战", en: "2.5D destructible artillery tactics" },
@@ -1076,12 +1076,12 @@ export const GAMES = [
     features: [
       {
         title: { zh: "立体岩层挖坑与熔岩焦痕", en: "3D SDF craters and molten rims" },
-        description: { zh: "分块 2D 有符号距离场实时挤出带厚度的三维岛屿与天然石拱桥；逐像素沃罗诺伊着色器描绘玄武岩晶脉，每次爆炸切开的立体截面都会亮起随回合冷却的炽热余烬裂纹。", en: "A chunked 2D signed distance field extrudes thick 3D islands and stone arches on the fly, while a per-pixel Voronoi shader lights arcane crystal veins and cooling molten fissures around every fresh crater." },
+        description: { zh: "炮弹在距离场中挖开弹坑，岩层和装饰跟着缺口变化。切面上的余烬会随回合冷却。", en: "Shots carve a signed distance field. Cliffs and attached details follow the cut, and embers cool along the crater rim." },
         source: 'src/view/terrain-mesh3d.mjs',
       },
       {
-        title: { zh: "潮玩骨骼英雄与机械巨龙", en: "SDF-rigged heroes and the Mecha-Drake" },
-        description: { zh: "四位火炮手由引擎的 SDF 蒙皮骨架生成，炮管随脚下坡度仰角精确俯仰并带开火后坐力；熔炉铁塔上的巨型机械熔岩龙拥有独立计伤的背部火炮阵列与胸腔弱点。", en: "Four chunky gunners are sculpted and skinned in code with recoiling cannons constrained by terrain slope, facing a multi-part Mecha-Drake whose dorsal turrets shatter and chest core staggers under high-arc fire." },
+        title: { zh: "关节炮手与熔炉巨龙", en: "Articulated gunners and a furnace-powered dragon" },
+        description: { zh: "四名炮手用独立关节表现踏步、瞄准和后坐。机械巨龙的头部、背炮和胸炉分别对准战斗判定位置。", en: "Four gunners step, aim and recoil at separate joints. The dragon’s head, dorsal battery and furnace line up with their individual hit zones." },
         source: 'src/view/heroes3d.mjs',
       },
       {

@@ -2,6 +2,7 @@
 // 严格执行按需挂载与原地更新：不同界面切换彻底卸载旧节点，战斗中所有标签与血条仅初始化一次，杜绝 FRAME_BUDGET_EXCEEDED。
 // Egret 7.3.0 2D overlay screens: Hangar Title, Settings, Combat HUD + Touch Pads, Pause Modal, and Battle Summary.
 
+import { mountBadge, cut } from './ui/emblems.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { projectToViewport3D } from '@egret/engine/world3d';
 import { getLanguage, t } from './i18n.mjs';
@@ -21,8 +22,9 @@ function stageLayout(app) {
 
 /** Title & 3D Hangar Chassis Selection Screen: left command deck leaves right stage clear for the live 3D rotating tank! */
 export async function titleScreen(app) {
-  const root = app.game.stage.addChild(app.game.scope.use(new DisplayObjectContainer()));
-  const kit = createScreenKit(app.game, app.game.scope, {
+  const scope = app.game.engine.createScope();
+  const root = app.game.stage.addChild(scope.use(new DisplayObjectContainer()));
+  const kit = createScreenKit(app.game, scope, {
     semantics: app.semantics,
     sound: app.sound,
     parent: root,
@@ -36,140 +38,91 @@ export async function titleScreen(app) {
 
   app.scene3d?.enterHangar(data.selectedChassis);
 
-  const compact = w < 560;
-  const leftX = compact ? 14 : 24;
-  const cardW = Math.min(476, w - leftX * 2);
-  kit.panel({ x: leftX, y: 18, width: cardW, height: h - 36, alpha: 0.9 });
-
-  await kit.label(root, t('title'), { x: leftX + 20, y: 32, size: compact ? 22 : 27, weight: 700, color: 0xffe4a3 });
-  await kit.label(root, t('subtitle'), { x: leftX + 20, y: 66, size: compact ? 11 : 13, family: SANS, color: 0x9ec5e8 });
-
-  const recordText =
-    data.plays > 0
-      ? t('bestRecord', { score: data.bestScore, stage: data.unlockedStage, boss: data.bossClears })
-      : t('noRecord');
+  const compact = h > w;
+  const wideTouch = !compact && app.touch && w > 1250;
+  const cardW = compact ? Math.min(440, w - 32) : wideTouch ? 408 : 340;
+  const left = compact ? (w - cardW) / 2 : Math.max(30, w*0.195 - cardW/2);
+  const top = compact ? h - 329 : Math.max(156, (h - 236) / 2);
+  const railW = compact ? cardW : Math.min((w * 0.7 - cardW - 45) * 2, w*0.6-36, 530);
+  const railX = compact ? left : w * 0.7 - railW / 2;
+  const railY = compact ? top - 65 : h - 69;
+  const backdrop = root.addChild(scope.use(new Sprite())).graphics;
+  function shade(x1,y1,x2,y2,alpha) {
+    backdrop.beginLinearGradientFill(x1,y1,x2,y2,[
+      {offset: 0, color: 0x060c15, alpha},
+      {offset: 0.51, color: 0x091525, alpha: alpha*0.91},
+      {offset: 1, color: 0x0a1320, alpha: 0}
+    ]).drawRect(0,0,w,h).endFill();
+  }
+  if (compact) shade(0,h-235,0,railY-95,1);
+  else {
+    shade(0,0,left+462,65,0.99);
+    shade(0,h,0,h-146,0.97);
+    backdrop.beginFill(AMBER).drawRect(left-30,top+63,5,54).endFill();
+  }
+  await mountBadge(app.game,root,kit,left-5,compact ? 10 : top - 142,compact ? cardW-82 : Math.min(372,cardW + 14));
+  const recordText = data.plays > 0
+    ? t('bestRecord', { score: data.bestScore, stage: data.unlockedStage, boss: data.bossClears })
+    : t('noRecord');
   const recordLbl = await kit.label(root, app.notice ?? recordText, {
-    x: leftX + 20,
-    y: 90,
-    size: compact ? 11 : 12,
-    family: SANS,
-    color: app.notice ? 0xffb49a : 0xd8cdb4
+    x: left, y: compact ? h-36 : top-35, size: wideTouch ? 18 : 14, maxWidth: cardW, color: app.notice ? 0xffb49a : 0xc0d3e4
   });
 
-  // 4-Hero Chassis Selection Group (updates 3D Hangar tank immediately!)
-  const chassisDesc = await kit.label(root, t(`hero_${data.selectedChassis}_desc`), {
-    x: leftX + 20,
-    y: 188,
-    size: compact ? 10 : 12,
-    family: SANS,
-    color: 0xffd584
+  // Keep the live preview and its four-way selector in the same field of view.
+  const chassisDesc = await kit.label(root, t('hero_' + data.selectedChassis + '_desc'), {
+    x: railX, y: railY-28, width: railW, align: 'center', size: compact ? 13 : wideTouch ? 19 : 15, color: 0xffe2a2
   });
-
   await kit.choice({
-    x: leftX + 18,
-    y: 134,
-    width: cardW - 36,
-    height: 46,
-    text: '',
-    options: HERO_ORDER.map((id) => [id, t(`hero_${id}`)]),
-    selected: data.selectedChassis,
+    x: railX, y: railY, width: railW, height: 48,
+    options: HERO_ORDER.map((id) => [id, t('hero_' + id + (compact ? '_short' : ''))]), selected: data.selectedChassis,
     onChange: (chassisId) => {
-      app.save.update((d) => {
-        d.selectedChassis = chassisId;
-      });
+      app.save.update((d) => { d.selectedChassis = chassisId; });
       app.scene3d?.enterHangar(chassisId);
-      void chassisDesc.set(t(`hero_${chassisId}_desc`));
+      void chassisDesc.set(t('hero_' + chassisId + '_desc'));
     }
   });
 
-  // Sector picker + Primary Campaign Deploy button
-  const sectorLbl = await kit.label(
-    root,
-    `${t('stageSelect', { stage: chosenSector })} · ${t(`stage${String(chosenSector).padStart(2, '0')}`)}`,
-    { x: leftX + 20, y: 214, size: compact ? 13 : 15, weight: 600, family: SANS, color: PAPER }
-  );
-
+  const stageName = () => t('stage' + String(chosenSector).padStart(2, '0'));
+  backdrop.beginFill(0x07101e,0.86).drawRect(left+46,top,cardW-92,48).endFill();
+  const sectorLbl = await kit.label(root, stageName(), {
+    x: left+50, y: top+12, width: cardW-100, align: 'center', size: wideTouch ? 21 : 18, weight: 800, color: PAPER
+  });
   const updateSector = (delta) => {
     chosenSector = clamp(chosenSector + delta, 1, 12);
     app.selectedStage = chosenSector;
-    void sectorLbl.set(`${t('stageSelect', { stage: chosenSector })} · ${t(`stage${String(chosenSector).padStart(2, '0')}`)}`);
+    void sectorLbl.set(stageName());
   };
-
   const startBtn = await kit.button({
-    x: leftX + 18,
-    y: 242,
-    width: cardW - 168,
-    height: 50,
-    text: t('start'),
-    primary: true,
+    x: left, y: top+59, width: cardW, height: 58, text: t('start'), icon: 'go', primary: true,
     onActivate: () => app.go('play', { mode: 'campaign', stage: chosenSector })
   });
-  await kit.button({
-    x: leftX + cardW - 142,
-    y: 242,
-    width: 58,
-    height: 50,
-    small: true,
-    text: '◀',
-    name: t('prevSector'),
-    onActivate: () => updateSector(-1)
-  });
-  await kit.button({
-    x: leftX + cardW - 76,
-    y: 242,
-    width: 58,
-    height: 50,
-    small: true,
-    text: '▶',
-    name: t('nextSector'),
-    onActivate: () => updateSector(1)
-  });
-
-  // Mode Grid: 3x2 in landscape, 2x3 in narrow portrait so every button is >= 48px tall and wide!
-  const cols = compact ? 2 : 3;
-  const cellW = Math.floor((cardW - 36 - (cols - 1) * 8) / cols);
-  const modes = [
-    { label: t('modeBoss'), go: () => app.go('play', { mode: 'boss', stage: 12 }) },
-    { label: t('modeCoop'), go: () => app.go('play', { mode: 'coop', stage: chosenSector }) },
-    { label: t('modeVersus'), go: () => app.go('play', { mode: 'versus' }) },
-    { label: t('modeEndless'), go: () => app.go('play', { mode: 'endless', stage: 5 }) },
-    { label: t('modeTrial'), go: () => app.go('play', { mode: 'trial', trial: 1 }) },
-    { label: t('settings'), go: () => app.go('settings') }
-  ];
-
-  for (let i = 0; i < modes.length; i++) {
-    const col = i % cols;
-    const row = Math.floor(i / cols);
+  for(const dir of [-1,1]) {
     await kit.button({
-      x: leftX + 18 + col * (cellW + 8),
-      y: 304 + row * 54,
-      width: cellW,
-      height: 48,
-      small: true,
-      text: modes[i].label,
-      onActivate: modes[i].go
+      x: dir < 0 ? left : left+cardW-50, y: top, width: 50, height: 48, small: true,
+      text: dir < 0 ? '◀' : '▶', name: t(dir < 0 ? 'prevSector' : 'nextSector'),
+      onActivate: () => updateSector(dir)
     });
   }
 
-  // Quick Language Toggle in bottom strip of command card
-  await kit.button({
-    x: leftX + 18,
-    y: h - 76,
-    width: 112,
-    height: 46,
-    small: true,
-    text: getLanguage() === 'zh' ? 'English' : '中文',
-    onActivate: () => app.switchLanguage()
-  });
-
-  if (!compact) {
-    await kit.label(root, t('controlsHint'), {
-      x: leftX + 140,
-      y: h - 62,
-      size: 12,
-      family: SANS,
-      color: 0xb6c4d8
+  const modes = [
+    ['modeBoss', { mode: 'boss', stage: 12 }], ['modeCoop', { mode: 'coop' }],
+    ['modeVersus', { mode: 'versus' }], ['modeEndless', { mode: 'endless', stage: 5 }],
+    ['modeTrial', { mode: 'trial', trial: 1 }], ['settings', null]
+  ];
+  const half = (cardW - 10) / 2;
+  for (const [i,[icon, opts]] of modes.entries()) {
+    await kit.button({
+      x: left+(i%2)*(half+10), y: top+130+Math.floor(i/2)*55, width: half, height: 47, small: true,
+      icon, size: wideTouch ? 20 : 16, text: t(icon), onActivate: () => opts ? app.go('play', opts.mode === 'coop' ? {...opts, stage: chosenSector} : opts) : app.go('settings')
     });
+  }
+
+  await kit.button({
+    x: w-(compact ? 102 : 133), y: 22, width: compact ? 88 : 108, height: 44, small: true,
+    text: t('switchLanguage'), onActivate: () => app.switchLanguage()
+  });
+  if (!compact) {
+    await kit.label(root, t(app.touch ? 'touchHint' : 'controlsHint'), { x: left, y: top+316, size: wideTouch ? 18 : 14, maxWidth: cardW, color: 0x9eb8cf });
   }
 
   return {
@@ -186,8 +139,9 @@ export async function titleScreen(app) {
 
 /** Settings Screen: Sound switch holds initial keyboard focus so Space toggles SFX immediately in accessibility & automated checks. */
 export async function settingsScreen(app) {
-  const root = app.game.stage.addChild(app.game.scope.use(new DisplayObjectContainer()));
-  const kit = createScreenKit(app.game, app.game.scope, {
+  const scope = app.game.engine.createScope();
+  const root = app.game.stage.addChild(scope.use(new DisplayObjectContainer()));
+  const kit = createScreenKit(app.game, scope, {
     semantics: app.semantics,
     sound: app.sound,
     parent: root,
@@ -198,15 +152,16 @@ export async function settingsScreen(app) {
   const settings = app.save.data.settings;
   app.scene3d?.enterHangar(app.save.data.selectedChassis);
 
-  const px = w < 560 ? 14 : 24;
-  const panelW = Math.min(500, w - px * 2);
-  kit.panel({ x: px, y: 18, width: panelW, height: h - 36, alpha: 0.92 });
+  const panelW = Math.min(404, w - 32);
+  const px = w < 740 ? (w - panelW)/2 : Math.max(24, w*0.2-panelW/2);
+  const slideY = (h-540)/2;
+  kit.panel({ x: px, y: slideY + 18, width: panelW, height: 504, alpha: 0.92 });
 
-  await kit.label(root, t('settings'), { x: px + 20, y: 34, size: 25, weight: 700, color: 0xffe4a3 });
+  await kit.label(root, t('settings'), { x: px + 20, y: slideY + 34, size: 25, weight: 700, color: 0xffe4a3 });
 
   const soundSwitch = await kit.toggle({
     x: px + 20,
-    y: 84,
+    y: slideY + 84,
     width: panelW - 40,
     text: t('sound'),
     checked: settings.sound,
@@ -215,7 +170,7 @@ export async function settingsScreen(app) {
 
   await kit.toggle({
     x: px + 20,
-    y: 136,
+    y: slideY + 136,
     width: panelW - 40,
     text: t('music'),
     checked: settings.music ?? true,
@@ -224,7 +179,7 @@ export async function settingsScreen(app) {
 
   await kit.toggle({
     x: px + 20,
-    y: 188,
+    y: slideY + 188,
     width: panelW - 40,
     text: t('reducedMotion'),
     checked: settings.reducedMotion,
@@ -233,7 +188,7 @@ export async function settingsScreen(app) {
 
   await kit.choice({
     x: px + 20,
-    y: 266,
+    y: slideY + 266,
     width: panelW - 40,
     height: 46,
     text: t('quality'),
@@ -249,7 +204,7 @@ export async function settingsScreen(app) {
 
   await kit.choice({
     x: px + 20,
-    y: 350,
+    y: slideY + 350,
     width: panelW - 40,
     height: 46,
     text: t('language'),
@@ -265,8 +220,8 @@ export async function settingsScreen(app) {
 
   const doneBtn = await kit.button({
     x: px + 20,
-    y: h - 84,
-    width: 180,
+    y: slideY + 436,
+    width: panelW - 40,
     height: 48,
     primary: true,
     text: t('done'),
@@ -286,9 +241,10 @@ export async function settingsScreen(app) {
 }
 
 /** Active 3D Tank Battle Screen + Real-Time Tactical HUD + Multi-Input Controller (Keyboard/Mouse/Gamepad/2P/Touch). */
-export async function playScreen(app, options = {}) {
-  const root = app.game.stage.addChild(app.game.scope.use(new DisplayObjectContainer()));
-  const kit = createScreenKit(app.game, app.game.scope, {
+export async function playScreen(app, options = {}, resume) {
+  const scope = app.game.engine.createScope();
+  const root = app.game.stage.addChild(scope.use(new DisplayObjectContainer()));
+  const kit = createScreenKit(app.game, scope, {
     semantics: app.semantics,
     sound: app.sound,
     parent: root,
@@ -301,7 +257,7 @@ export async function playScreen(app, options = {}) {
   const trialNum = options.trial ?? 1;
   const chassis = options.chassis ?? app.save.data.selectedChassis ?? 'bulldog';
 
-  const world = createWorld({
+  const world = resume?.world ?? createWorld({
     mode,
     stage: stageNum,
     trial: trialNum,
@@ -311,72 +267,88 @@ export async function playScreen(app, options = {}) {
   });
   app.notice = null;
   app.world = world;
-  app.scene3d?.enterBattle(world);
-  app.sound.startMusic(world.isBossStage ? 'boss' : 'battle');
+  if (!resume?.world) {
+    app.scene3d?.enterBattle(world);
+    app.sound.startMusic(world.isBossStage ? 'boss' : 'battle');
+  }
 
-  // Top HUD Bar
-  const hudChrome = root.addChild(app.game.scope.use(new Sprite()));
+  // Use a second instrument row on narrow stages so the armor plate, wave and score stay legible.
+  const compact = w < 840;
+  const wideTouch = app.touch && w > 1250;
+  const edge = 12;
+  const hudWidth = w - 128;
+  const armorX = compact ? edge + 10 : edge + hudWidth * 0.259;
+  const armorW = compact ? Math.min(170, hudWidth * 0.61) : hudWidth * 0.184;
+  const armorY = compact ? 63 : 14;
+  const metricsX = compact ? edge : edge + hudWidth * 0.552;
+  const metricsW = compact ? w - 2*edge : hudWidth * 0.448;
+  const metricsY = compact ? 106 : 8;
+  const bossY = compact ? 156 : 60;
+  const bossW = Math.min(446,w-2*edge);
+  const bossX = (w-bossW)/2;
+  const metersX = compact ? w/2 - 170 : edge;
+  const hudChrome = root.addChild(scope.use(new Sprite()));
   const drawHudBars = (force = false) => {
     const hero = world.hero;
     const boss = world.tanks.find((unit) => unit.alive && unit.isBoss);
     const key = `${Math.round(hero.hp)}|${Math.round(hero.overdrive)}|${Math.round(hero.subCooldownLeft * 10)}|${Math.round(world.hq?.hp ?? 0)}|${Math.round(boss?.hp ?? 0)}|${boss?.ventOpen}`;
     if (!force && drawHudBars.last === key) return;
     drawHudBars.last = key;
-
     const g = hudChrome.graphics;
     g.clear();
-    // Top command strip
-    g.beginFill(0x0b1322, 0.78).drawRoundRect(14, 10, w - 130, 40, 10, 10).endFill();
-    g.lineStyle(1.5, AMBER, 0.45).drawRoundRect(14, 10, w - 130, 40, 10, 10).lineStyle(0);
+    function plate(x,y,width,height,trim) {
+      g.lineStyle(1.4,0x53697e).beginFill(0x071321,0.92);
+      cut(g,x,y,width,height).endFill().lineStyle(0);
+      g.beginFill(trim).drawRect(x+12,y,width*0.21,3).endFill();
+    }
+    function gauge(x,y,width,height,ratio,color,steps) {
+      g.beginFill(0x304055).drawRect(x,y,width,height).endFill();
+      if (ratio > 0) g.beginFill(color).drawRect(x,y,width*ratio,height).endFill();
+      g.lineStyle(1.5,INK,0.8);
+      for (let i=1;i<steps;i++) {
+        const px = x+width*i/steps;
+        g.moveTo(px,y).lineTo(px,y+height);
+      }
+      g.lineStyle(0);
+    }
+    plate(edge,8,hudWidth,44,AMBER);
+    if (compact) {
+      plate(edge,57,w-2*edge,44,TEAL);
+      plate(metricsX,metricsY,metricsW,42,0x85bfc9);
+    }
+    const hpPct = clamp(hero.hp/Math.max(1,hero.maxHp),0,1);
+    gauge(armorX,armorY+24,armorW,7,hpPct,hpPct > 0.35 ? 0x39e2cc : 0xff5252,10);
+    for(const j of [0,1,2]) {
+      if (!j && compact) continue;
+      g.beginFill(0x4e647d).drawRect(metricsX+metricsW*j*0.306,metricsY+11,1,22).endFill();
+    }
 
-    // Hero Armor bar
-    const hpPct = clamp(hero.hp / Math.max(1, hero.maxHp), 0, 1);
-    g.beginFill(0x1e293b, 0.95).drawRoundRect(244, 21, 132, 18, 6, 6).endFill();
-    g.beginFill(hpPct > 0.35 ? TEAL : RED, 1).drawRoundRect(246, 23, Math.max(4, 128 * hpPct), 14, 5, 5).endFill();
-
-    // Bottom-left Sub-Weapon & Overdrive Ultimate meters
     const subSpec = HERO_TANKS[hero.chassis] ?? HERO_TANKS.bulldog;
     const subPct = 1 - clamp(hero.subCooldownLeft / Math.max(0.1, subSpec.subCooldown), 0, 1);
     const ultPct = clamp(hero.overdrive / 100, 0, 1);
-
-    g.beginFill(0x0b1322, 0.8).drawRoundRect(14, h - 62, 340, 48, 10, 10).endFill();
-    g.lineStyle(1.2, 0x4b6584, 0.6).drawRoundRect(14, h - 62, 340, 48, 10, 10).lineStyle(0);
-
-    g.beginFill(0x1e293b, 1).drawRoundRect(24, h - 34, 146, 10, 5, 5).endFill();
-    g.beginFill(subPct >= 1 ? 0x38bdf8 : 0x64748b, 1).drawRoundRect(24, h - 34, Math.max(3, 146 * subPct), 10, 5, 5).endFill();
-
-    g.beginFill(0x1e293b, 1).drawRoundRect(190, h - 34, 152, 10, 5, 5).endFill();
-    g.beginFill(ultPct >= 1 ? 0xffca28 : 0xf97316, 1).drawRoundRect(190, h - 34, Math.max(3, 152 * ultPct), 10, 5, 5).endFill();
-
-    // Boss Multi-Part Health Bar at top-center!
+    plate(metersX,h-60,340,48,0x61d6fb);
+    gauge(metersX+12,h-30,148,8,subPct,subPct>=1?0x50ceff:0x9fb9d4,5);
+    gauge(metersX+178,h-30,150,8,ultPct,ultPct>=1?0xffda46:0xff9139,10);
     if (boss) {
-      const bw = Math.min(440, w - 160);
-      const bx = (w - bw) / 2;
-      const bp = clamp(boss.hp / boss.maxHp, 0, 1);
-      g.beginFill(0x140c14, 0.88).drawRoundRect(bx, 56, bw, 32, 8, 8).endFill();
-      g.lineStyle(1.5, boss.ventOpen ? 0xffea00 : 0xff5252, 0.85).drawRoundRect(bx, 56, bw, 32, 8, 8).lineStyle(0);
-      g.beginFill(boss.ventOpen ? 0xff9100 : 0xd32f2f, 1).drawRoundRect(bx + 6, 74, Math.max(4, (bw - 12) * bp), 9, 4, 4).endFill();
+      const color = boss.ventOpen ? 0xffb820 : 0xff5546;
+      plate(bossX,bossY,bossW,41,color);
+      gauge(bossX+9,bossY+27,bossW-18,8,clamp(boss.hp/boss.maxHp,0,1),color,12);
     }
   };
 
-  const sectorTitle = await kit.label(root, t(world.stageNameKey ?? 'stage01'), {
-    x: 24,
-    y: 21,
-    size: 13,
-    weight: 700,
-    family: SANS,
-    color: 0xffe4a3
+  const hudText = (x,y,width,color,size=15,text='') => kit.label(root,text,{
+    x,y: wideTouch ? y-2 : y,width,align:'center',size: wideTouch ? size + 4 : size,weight:800,color
   });
-  const hpLbl = await kit.label(root, '', { x: 252, y: 21, size: 12, weight: 600, family: SANS, color: 0xffffff });
-  const starLbl = await kit.label(root, '', { x: 388, y: 20, size: 14, weight: 700, family: SANS, color: 0xffd54f });
-  const hqLbl = await kit.label(root, '', { x: 472, y: 20, size: 14, weight: 600, family: SANS, color: 0x7be0ff });
-  const enemyLbl = await kit.label(root, '', { x: 580, y: 20, size: 14, weight: 600, family: SANS, color: 0xffab91 });
-  const scoreLbl = await kit.label(root, '', { x: 696, y: 20, size: 14, weight: 700, family: SANS, color: PAPER });
-
-  const subLbl = await kit.label(root, '', { x: 24, y: h - 55, size: 12, weight: 600, family: SANS, color: 0x93c5fd });
-  const ultLbl = await kit.label(root, '', { x: 190, y: h - 55, size: 12, weight: 700, family: SANS, color: 0xfde047 });
-  const bossLbl = await kit.label(root, '', { x: 0, y: 58, width: w, align: 'center', size: 12, weight: 700, family: SANS, color: 0xffcdd2 });
-  const calloutLbl = await kit.label(root, '', { x: 0, y: 94, width: w, align: 'center', size: 18, weight: 700, color: 0xffe082 });
+  const sectorTitle = await hudText(edge+6,20,compact ? hudWidth-12 : hudWidth*0.249-12,AMBER,15,t(world.stageNameKey ?? 'stage01'));
+  const hpLbl = await hudText(armorX,armorY+1,armorW,PAPER,14);
+  const starLbl = await hudText(armorX+armorW+6,armorY+6,compact?w-armorX-armorW-edge-10:hudWidth*0.105-6,0xffcf57);
+  const hqLbl = await hudText(metricsX+5,metricsY+12,metricsW*0.306-10,0x77eaff);
+  const enemyLbl = await hudText(metricsX+metricsW*0.306+5,metricsY+12,metricsW*0.306-10,0xff9784);
+  const scoreLbl = await hudText(metricsX+metricsW*0.612+5,metricsY+12,metricsW*0.388-10,PAPER);
+  const subLbl = await hudText(metersX+12,h-54,148,0x85ddff,13);
+  const ultLbl = await hudText(metersX+178,h-54,150,0xffdb68,13);
+  const bossLbl = await hudText(bossX+8,bossY+5,bossW-16,0xffded8,14);
+  const calloutLbl = await hudText(12,bossY+(world.isBossStage ? 47 : 5),w-24,0xffda6a,18);
 
   // Pooled 3D-projected floating combat damage numbers (4 slots, created once!)
   const floaters = [];
@@ -415,14 +387,17 @@ export async function playScreen(app, options = {}) {
   const openPause = async () => {
     if (paused) return;
     paused = true;
-    pauseLayer = app.game.stage.addChild(app.game.scope.use(new DisplayObjectContainer()));
-    pauseKit = createScreenKit(app.game, app.game.scope, {
+    const pauseScope = app.game.engine.createScope();
+    pauseLayer = app.game.stage.addChild(pauseScope.use(new DisplayObjectContainer()));
+    pauseKit = createScreenKit(app.game, pauseScope, {
       semantics: app.semantics,
       sound: app.sound,
       parent: pauseLayer,
       prefix: 'pause',
       locale: getLanguage()
     });
+    const shade = pauseLayer.addChild(pauseScope.use(new Sprite()));
+    shade.graphics.beginFill(0x06101c,0.57).drawRect(0,0,w,h).endFill();
     pauseKit.panel({ x: w / 2 - 170, y: h / 2 - 125, width: 340, height: 250, alpha: 0.95 });
     await pauseKit.label(pauseLayer, t('paused'), { x: w / 2 - 170, y: h / 2 - 102, width: 340, align: 'center', size: 24, weight: 700 });
     const resBtn = await pauseKit.button({
@@ -474,23 +449,28 @@ export async function playScreen(app, options = {}) {
   const touchState = { moveX: 0, moveZ: 0, fireMain: false, fireSub: false, fireUlt: false };
   const cleanups = [];
   if (app.touch) {
-    const pad = root.addChild(app.game.scope.use(new Sprite()));
-    const padCx = 94;
-    const padCy = h - 134;
-    const padR = 54;
+    const pad = root.addChild(scope.use(new Sprite()));
+    const padCx = compact ? 79 : wideTouch ? 112 : 94;
+    const padCy = h - (wideTouch ? 158 : 137);
+    const padR = wideTouch ? 76 : 54;
     const paintPad = (kx = 0, kz = 0) => {
       const g = pad.graphics;
       g.clear();
-      g.lineStyle(2, AMBER, 0.55).beginFill(INK, 0.45).drawCircle(padCx, padCy, padR).endFill();
-      g.beginFill(AMBER, 0.85).drawCircle(padCx + kx * 30, padCy + kz * 30, 20).endFill();
+      g.lineStyle(2, 0x89d5ed, 0.7).beginFill(INK, 0.65).drawCircle(padCx, padCy, padR).endFill();
+      g.lineStyle(1.5,0x81aec8,0.6).drawCircle(padCx,padCy,padR-10);
+      for (const dir of [-1,1]) {
+        g.moveTo(padCx,padCy+dir*(padR-18)).lineTo(padCx,padCy+dir*(padR+3));
+        g.moveTo(padCx+dir*(padR-18),padCy).lineTo(padCx+dir*(padR+3),padCy);
+      }
+      g.lineStyle(2,0xffde8b).beginFill(AMBER, 0.9).drawCircle(padCx + kx * padR*0.55, padCy + kz * padR*0.55, padR*0.38).endFill();
     };
     paintPad();
 
     const fireBtn = await kit.button({
-      x: w - 112,
-      y: h - 128,
-      width: 92,
-      height: 64,
+      x: w - (wideTouch ? 146 : 112),
+      y: h - (wideTouch ? 157 : 135),
+      width: wideTouch ? 126 : 92,
+      height: wideTouch ? 86 : 64,
       primary: true,
       text: t('touchFire'),
       onActivate: () => {
@@ -498,10 +478,11 @@ export async function playScreen(app, options = {}) {
       }
     });
     await kit.button({
-      x: w - 208,
-      y: h - 118,
-      width: 86,
-      height: 48,
+      x: w - (wideTouch ? 266 : 208),
+      y: h - (wideTouch ? 147 : 127),
+      width: wideTouch ? 108 : 86,
+      height: wideTouch ? 66 : 48,
+      size: wideTouch ? 22 : 16,
       small: true,
       text: t('touchSub'),
       onActivate: () => {
@@ -509,10 +490,11 @@ export async function playScreen(app, options = {}) {
       }
     });
     await kit.button({
-      x: w - 112,
-      y: h - 186,
-      width: 92,
-      height: 46,
+      x: w - (wideTouch ? 146 : 112),
+      y: h - (wideTouch ? 235 : 192),
+      width: wideTouch ? 126 : 92,
+      height: wideTouch ? 66 : 46,
+      size: wideTouch ? 22 : 16,
       small: true,
       text: t('touchUlt'),
       onActivate: () => {
@@ -650,12 +632,12 @@ export async function playScreen(app, options = {}) {
     setCached(
       'sub',
       subLbl,
-      hero.subCooldownLeft <= 0.05 ? t('hudSubReady') : t('hudSubWait', { sec: hero.subCooldownLeft.toFixed(1) })
+      hero.subCooldownLeft <= 0.05 ? t(app.touch ? 'touchSubReady' : 'hudSubReady') : t('hudSubWait', { sec: hero.subCooldownLeft.toFixed(1) })
     );
     setCached(
       'ult',
       ultLbl,
-      hero.overdrive >= 100 ? t('hudUltReady') : t('hudUltCharge', { pct: Math.floor(hero.overdrive) })
+      hero.overdrive >= 100 ? t(app.touch ? 'touchUltReady' : 'hudUltReady') : t('hudUltCharge', { pct: Math.floor(hero.overdrive) })
     );
 
     const boss = world.tanks.find((u) => u.alive && u.isBoss);
@@ -670,6 +652,7 @@ export async function playScreen(app, options = {}) {
     drawHudBars();
   }
   syncHudText();
+  if (resume?.paused) await openPause();
 
   const projectedPt = { x: 0, y: 0, z: 0, visible: false };
   let endingTriggered = false;
@@ -742,6 +725,7 @@ export async function playScreen(app, options = {}) {
   return {
     kit,
     sectorTitle,
+    resumeState: () => ({ world, paused }),
     pause: () => {
       if (!paused) void openPause();
     },
@@ -836,8 +820,9 @@ export async function playScreen(app, options = {}) {
 
 /** Post-Battle Tactical Debrief Screen (Victory / Defeat / Next Sector / Replay). */
 export async function endScreen(app, { world, playOptions = {}, isNewBest = false } = {}) {
-  const root = app.game.stage.addChild(app.game.scope.use(new DisplayObjectContainer()));
-  const kit = createScreenKit(app.game, app.game.scope, {
+  const scope = app.game.engine.createScope();
+  const root = app.game.stage.addChild(scope.use(new DisplayObjectContainer()));
+  const kit = createScreenKit(app.game, scope, {
     semantics: app.semantics,
     sound: app.sound,
     parent: root,
@@ -862,9 +847,9 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
         : t('defeatTitle');
 
   await kit.label(root, headline, {
-    x: px,
+    x: px + 18,
     y: py + 32,
-    width: panelW,
+    width: panelW - 36,
     align: 'center',
     size: 28,
     weight: 700,
@@ -884,33 +869,26 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
     });
   }
 
-  await kit.label(
-    root,
-    t('summaryStats', {
-      score: world?.score ?? 0,
-      kills: world?.kills ?? 0,
-      bank: world?.ricochetHits ?? 0,
-      bricks: world?.bricksDestroyed ?? 0,
-      time: (world?.time ?? 0).toFixed(1)
-    }),
-    {
-      x: px + 18,
-      y: py + 118,
-      width: panelW - 36,
-      align: 'center',
-      size: 14,
-      family: SANS,
-      color: PAPER
-    }
-  );
+  const rows = [
+    t('summaryScore', { score: world?.score ?? 0, kills: world?.kills ?? 0 }),
+    t('summaryDamage', { bank: world?.ricochetHits ?? 0, bricks: world?.bricksDestroyed ?? 0 }),
+    t('summaryTime', { time: (world?.time ?? 0).toFixed(1) })
+  ];
+  for (const [n, words] of rows.entries()) {
+    await kit.label(root, words, {
+      x: px + 18, y: py + 107 + n*32, width: panelW - 36, align: 'center',
+      size: n === 0 ? 18 : 16, weight: 700, color: n === 0 ? AMBER : PAPER
+    });
+  }
 
   const canAdvance = victory && (world?.mode === 'campaign' || world?.mode === 'coop') && (world?.stageNumber ?? 1) < 12;
   const canAdvanceTrial = victory && world?.mode === 'trial' && (world?.stageNumber ?? 1) < 3;
 
   const primaryBtn = await kit.button({
-    x: px + 44,
-    y: py + 216,
-    width: (panelW - 108) / 2,
+    x: px + 18,
+    y: py + 232,
+    width: (panelW - 48) / 2,
+    small: panelW < 420,
     height: 48,
     primary: true,
     text: canAdvance || canAdvanceTrial ? t('nextStage') : t('retry'),
@@ -927,9 +905,10 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
   });
 
   await kit.button({
-    x: px + 64 + (panelW - 108) / 2,
-    y: py + 216,
-    width: (panelW - 108) / 2,
+    x: px + panelW / 2 + 6,
+    y: py + 232,
+    width: (panelW - 48) / 2,
+    small: panelW < 420,
     height: 48,
     text: t('backTitle'),
     onActivate: () => app.go('title')
