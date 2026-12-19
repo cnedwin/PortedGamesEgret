@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import {
-  checkSiteSize, createRelease, recoverDeployment, siteArchiveArgs, verifyRelease, VERSION_FILE, VERIFIED_FILES,
+  checkSiteSize, createRelease, pagesBudget, recoverDeployment, siteArchiveArgs, verifyRelease, VERSION_FILE, VERIFIED_FILES,
 } from './pages-release.mjs';
 
 const commit = 'a'.repeat(40);
@@ -47,7 +47,7 @@ test('the Pages archive omits test captures and keeps playable assets and script
     '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Fixture');
   const sha = git('rev-parse', 'HEAD').toString().trim();
   const archive = git(...siteArchiveArgs(sha));
-  const contents = new Set(execFileSync('tar', ['-tf', '-'], { input: archive }).toString().trim().split('\n'));
+  const contents = new Set(execFileSync('tar', ['-tf', '-'], { input: archive }).toString().trim().split(/\r?\n/));
   for (const path of included) assert.ok(contents.has(path), path);
   for (const path of excluded) assert.ok(!contents.has(path), path);
 });
@@ -59,7 +59,38 @@ test('the Pages limit checks the total file bytes in the staged archive', async 
   await writeFile(join(root, 'index.html'), 'abc');
   await writeFile(join(root, 'game', 'model.bin'), Buffer.alloc(5));
   assert.equal(await checkSiteSize(root, 8), 8);
-  await assert.rejects(checkSiteSize(root, 7), /8 bytes.*7 bytes/);
+  const reports = [];
+  await assert.rejects(checkSiteSize(root, 7, bytes => reports.push(bytes)), /8 bytes.*7 bytes/);
+  assert.deepEqual(reports, [8]);
+});
+
+test('capacity warnings use decimal thresholds and only exceeding 1 GB blocks publishing', () => {
+  for (const [bytes, status, type] of [
+    [849_999_999, 'OK', null],
+    [850_000_000, 'Warning', 'warning'],
+    [899_999_999, 'Warning', 'warning'],
+    [900_000_000, 'Critical', 'warning'],
+    [1_000_000_000, 'Critical', 'warning'],
+    [1_000_000_001, 'Blocked', 'error'],
+  ]) {
+    const { log, summary } = pagesBudget(bytes, true);
+    assert.ok(summary.startsWith('### Pages capacity · ' + status + '\n'));
+    assert.equal(log.startsWith('::'), Boolean(type));
+    if (type) assert.ok(log.startsWith(`::${type} title=Pages capacity (${status})::`));
+    assert.ok(pagesBudget(bytes).log.startsWith('[' + status + ']'));
+    assert.ok(!summary.includes('::'));
+  }
+  assert.match(pagesBudget(1_000_000_001).summary, /1 byte .* over the 1 GB limit/);
+});
+
+test('capacity planning reserves room for updates and counts only whole example games', () => {
+  const roomForThree = 1_000_000_000 - 200 * 2 ** 20;
+  const { summary } = pagesBudget(roomForThree);
+  assert.match(summary, /209,715,200 bytes \(200.00 MiB\) remaining/);
+  assert.match(summary, /50 MiB update reserve.*150.00 MiB.*up to 3 at 50 MiB each/);
+  assert.match(pagesBudget(roomForThree + 1).log, /up to 2 at 50 MiB/);
+  assert.match(pagesBudget(999_999_999).log, /up to 0 at 50 MiB/);
+  assert.doesNotMatch(pagesBudget(1_000_000_001).log, /available for new games/);
 });
 
 test('the staged manifest binds a full commit to actual public bytes', async t => {
