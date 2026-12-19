@@ -1,6 +1,38 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
  "commit": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
+ "version": "7.3.1",
+ "versions": {
+  "CanalWatch": "7.3.0",
+  "FengshenChronicle": "7.3.0",
+  "FivePhases": "7.3.0",
+  "FiveRegiments": "7.3.0",
+  "FPS": "7.3.0",
+  "InquestScrolls": "7.3.0",
+  "IroncladBlitz": "7.3.1",
+  "jelly-pandas": "7.3.0",
+  "JY": "7.3.0",
+  "LanternShadows": "7.3.0",
+  "LoveElective": "7.3.0",
+  "LubanBridge": "7.3.0",
+  "MechanismCity": "7.3.0",
+  "NezhaSea": "7.3.0",
+  "NightWardens": "7.3.0",
+  "NineProvinces": "7.3.0",
+  "OneScroll": "7.3.0",
+  "OperaDrums": "7.3.0",
+  "PeachCreek": "7.3.0",
+  "Rally": "7.3.0",
+  "SandScroll": "7.3.0",
+  "Shanhai": "7.3.0",
+  "SkyboundPress": "7.3.0",
+  "SkyforgeBlitz": "7.3.1",
+  "SnowTemple": "7.3.0",
+  "StarBanner": "7.3.0",
+  "TaiwanMahjong": "7.3.0",
+  "TeaHorseRoad": "7.3.0",
+  "Wulin": "7.3.0"
+ },
  "games": [
   "CanalWatch",
   "FengshenChronicle",
@@ -2002,6 +2034,421 @@ export const MATRIX = {
     {
      "game": "Wulin",
      "file": "Wulin/src/ui/native-shell.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createUiSemantics",
+   "kind": "api",
+   "label": "界面语义树 · UI semantics tree (createUiSemantics)",
+   "games": [
+    {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/main.mjs"
+    },
+    {
+     "game": "FengshenChronicle",
+     "file": "FengshenChronicle/src/main.mjs"
+    },
+    {
+     "game": "FivePhases",
+     "file": "FivePhases/src/main.mjs"
+    },
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/main.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/main.mjs"
+    },
+    {
+     "game": "InquestScrolls",
+     "file": "InquestScrolls/src/main.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/main.mjs"
+    },
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/hud.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/browser/import-ui.mjs"
+    },
+    {
+     "game": "LanternShadows",
+     "file": "LanternShadows/src/main.mjs"
+    },
+    {
+     "game": "LoveElective",
+     "file": "LoveElective/src/engine/stage.mjs"
+    },
+    {
+     "game": "LubanBridge",
+     "file": "LubanBridge/src/main.mjs"
+    },
+    {
+     "game": "MechanismCity",
+     "file": "MechanismCity/src/main.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/ui-input.mjs"
+    },
+    {
+     "game": "NightWardens",
+     "file": "NightWardens/src/main.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/native-host.mjs"
+    },
+    {
+     "game": "OperaDrums",
+     "file": "OperaDrums/src/main.mjs"
+    },
+    {
+     "game": "PeachCreek",
+     "file": "PeachCreek/src/main.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/ui/host.mjs"
+    },
+    {
+     "game": "SandScroll",
+     "file": "SandScroll/src/main.mjs"
+    },
+    {
+     "game": "Shanhai",
+     "file": "Shanhai/src/ui/accessibility.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/main.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/ui/host.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/ui/host.mjs"
+    },
+    {
+     "game": "TaiwanMahjong",
+     "file": "TaiwanMahjong/src/main.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/main.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/main.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createActionControl",
+   "kind": "api",
+   "label": "原生动作按键 · Native action buttons (createActionControl)",
+   "games": [
+    {
+     "game": "FengshenChronicle",
+     "file": "FengshenChronicle/src/native-combat-hud.mjs"
+    },
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/hud.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/ui/touch.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/ui/kit.mjs"
+    },
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/ui/menus.mjs"
+    },
+    {
+     "game": "MechanismCity",
+     "file": "MechanismCity/src/ui/kit.mjs"
+    },
+    {
+     "game": "NightWardens",
+     "file": "NightWardens/src/screens.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/ui/race-touch.mjs"
+    },
+    {
+     "game": "SandScroll",
+     "file": "SandScroll/src/ui/kit.mjs"
+    },
+    {
+     "game": "SkyboundPress",
+     "file": "SkyboundPress/src/ui/press-ui.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/screens.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/ui/touch.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/ui/kit.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/ui/kit.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createSaveStore",
+   "kind": "api",
+   "label": "版本化存档 · Versioned saves (createSaveStore)",
+   "games": [
+    {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/saves.mjs"
+    },
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/saves.mjs"
+    },
+    {
+     "game": "FPS",
+     "file": "FPS/src/native-settings.mjs"
+    },
+    {
+     "game": "InquestScrolls",
+     "file": "InquestScrolls/src/saves.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/saves.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/ui/native/preferences.mjs"
+    },
+    {
+     "game": "LubanBridge",
+     "file": "LubanBridge/src/saves.mjs"
+    },
+    {
+     "game": "MechanismCity",
+     "file": "MechanismCity/src/saves.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/saves.mjs"
+    },
+    {
+     "game": "NightWardens",
+     "file": "NightWardens/src/saves.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/saves.mjs"
+    },
+    {
+     "game": "OperaDrums",
+     "file": "OperaDrums/src/saves.mjs"
+    },
+    {
+     "game": "PeachCreek",
+     "file": "PeachCreek/src/saves.mjs"
+    },
+    {
+     "game": "SandScroll",
+     "file": "SandScroll/src/saves.mjs"
+    },
+    {
+     "game": "SkyboundPress",
+     "file": "SkyboundPress/src/saves.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/saves.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/saves.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/saves.mjs"
+    },
+    {
+     "game": "TaiwanMahjong",
+     "file": "TaiwanMahjong/src/saves.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/saves.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/ui/native-save.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createTextTable",
+   "kind": "api",
+   "label": "多语言文本表 · Localized text tables (createTextTable)",
+   "games": [
+    {
+     "game": "CanalWatch",
+     "file": "CanalWatch/src/i18n.mjs"
+    },
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/hud.mjs"
+    },
+    {
+     "game": "JY",
+     "file": "JY/web/jyx2/ui/native/runtime-words.mjs"
+    },
+    {
+     "game": "LubanBridge",
+     "file": "LubanBridge/src/words.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/i18n.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/i18n.mjs"
+    },
+    {
+     "game": "OperaDrums",
+     "file": "OperaDrums/src/i18n.mjs"
+    },
+    {
+     "game": "PeachCreek",
+     "file": "PeachCreek/src/i18n.mjs"
+    },
+    {
+     "game": "TaiwanMahjong",
+     "file": "TaiwanMahjong/src/i18n.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/ui/locale.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createWorld3DApp",
+   "kind": "api",
+   "label": "World3D 应用 · World3D application (createWorld3DApp)",
+   "games": [
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/main.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/view/stage.mjs"
+    },
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/main.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createWorld3DView",
+   "kind": "api",
+   "label": "World3D 场景视图 · World3D scene view (createWorld3DView)",
+   "games": [
+    {
+     "game": "jelly-pandas",
+     "file": "jelly-pandas/src/main.mjs"
+    },
+    {
+     "game": "Rally",
+     "file": "Rally/src/main.mjs"
+    },
+    {
+     "game": "SkyboundPress",
+     "file": "SkyboundPress/src/main.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/main.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/view/stage.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createDynamicResolution3D",
+   "kind": "api",
+   "label": "3D 动态分辨率 · Dynamic resolution (createDynamicResolution3D)",
+   "games": [
+    {
+     "game": "FiveRegiments",
+     "file": "FiveRegiments/src/main.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/view/scene3d.mjs"
+    },
+    {
+     "game": "NineProvinces",
+     "file": "NineProvinces/src/view3d/native-renderer.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/main.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createWorld3DStats",
+   "kind": "api",
+   "label": "3D 帧性能统计 · World3D frame statistics (createWorld3DStats)",
+   "games": [
+    {
+     "game": "FPS",
+     "file": "FPS/src/native-stats.mjs"
+    },
+    {
+     "game": "SnowTemple",
+     "file": "SnowTemple/src/main.mjs"
+    },
+    {
+     "game": "Wulin",
+     "file": "Wulin/src/view/stage.mjs"
+    }
+   ]
+  },
+  {
+   "id": "createPositionalAudio3D",
+   "kind": "api",
+   "label": "3D 空间音源 · Positional audio (createPositionalAudio3D)",
+   "games": [
+    {
+     "game": "TeaHorseRoad",
+     "file": "TeaHorseRoad/src/audio/soundscape.mjs"
     }
    ]
   },

@@ -4,7 +4,7 @@
 // 模块入口基于固定引擎提交的引擎和 Spine 导出，案例稀少的项目列在「案例覆盖」一节。
 //   node tools/capability-matrix.mjs            生成 CAPABILITIES.md 和 showcase/capabilities.js
 //   node tools/capability-matrix.mjs --check    两份文件与现在的代码不一致时报错
-//   --engine <引擎仓库>                         读那里的 package.json；默认 ../Egret_rebuild，找不到时用 tools/engine-exports.json
+//   --engine <引擎仓库>                         从明确指定的检出刷新入口和正式版标签；平时复用 tools/engine-exports.json
 //
 // The engine capability matrix: which @egret/... entries each game imports (vendor/ left out), which key APIs it calls,
 // and in which file. Rows are capabilities, columns games, and each cell links the file that uses it, the file named in
@@ -13,7 +13,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { ROOT, gameFolders, sectionsOf } from './check-standard.mjs';
+import { ROOT, engineCommit, gameFolders, sectionsOf } from './check-standard.mjs';
 import { KEY_APIS, detectCapabilities, sourceScripts } from './capability-detection.mjs';
 import { COVERAGE_REVIEW, REVIEW_BASE, hasReviewSignals } from './capability-coverage.mjs';
 export { KEY_APIS } from './capability-detection.mjs';
@@ -24,6 +24,9 @@ const engineAt = args.includes('--engine') ? resolve(args[args.indexOf('--engine
 const CACHE = join(ROOT, 'tools', 'engine-exports.json');
 const MARKDOWN = join(ROOT, 'CAPABILITIES.md');
 const SHOWCASE = join(ROOT, 'showcase', 'capabilities.js');
+const README = join(ROOT, 'README.md');
+const HOME = join(ROOT, 'index.html');
+const ENGINE = 'https://github.com/cnedwin/Egret_rebuild';
 const reviewedExamples = COVERAGE_REVIEW.flatMap(({ id, examples = [] }) => examples.map((example) => ({ id, ...example })));
 const evaluations = new Map(COVERAGE_REVIEW.filter(({ evaluation }) => evaluation).map(({ id, evaluation }) => [id, evaluation]));
 
@@ -33,12 +36,12 @@ function sourceEvidence(id, file) {
 }
 
 /** The entries the engine publishes, from its package.json, or the copy kept beside this tool. */
-function engineEntries() {
-  // A check reads the list kept with the repository, so it gives the same answer on any machine.
-  if (check && !engineAt && existsSync(CACHE)) return JSON.parse(readFileSync(CACHE, 'utf8'));
-  const roots = engineAt ? [engineAt] : ['Egret_rebuild', 'egret_rebuild'].map((name) => resolve(ROOT, '..', name));
-  for (const root of roots) {
-    if (!existsSync(join(root, '.git'))) continue;
+function engineEntries(pins) {
+  // Only an explicit refresh may switch the baseline to another checkout.
+  const saved = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, 'utf8')) : null;
+  if (!engineAt && saved) return saved;
+  if (engineAt && existsSync(join(engineAt, '.git'))) {
+    const root = engineAt;
     const git = (...flags) => execFileSync('git', ['-C', root, ...flags], {
       encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
     });
@@ -51,12 +54,17 @@ function engineEntries() {
       const manifest = JSON.parse(git('show', `${commit}:${path}`));
       entries.push(...Object.keys(manifest.exports).map((key) => key === '.' ? manifest.name : manifest.name + '/' + key.slice(2)));
     }
-    const cached = { commit, entries };
-    if (!check) writeFileSync(CACHE, JSON.stringify(cached, null, 2) + '\n');
-    return cached;
+    // Stable tags can be annotated or lightweight. A shallow checkout may lack older tags.
+    const tags = new Map(Object.entries(saved?.releases ?? {}));
+    for (const ref of git('for-each-ref', '--format=%(refname:short) %(objectname) %(*objectname)', 'refs/tags/v*').split('\n')) {
+      const [tag, object, target] = ref.trim().split(' ');
+      if (/^v\d+\.\d+\.\d+$/.test(tag)) tags.set(target || object, tag.slice(1));
+    }
+    const releases = Object.fromEntries([...new Set([commit, ...Object.values(pins)])].sort()
+      .filter(sha => tags.has(sha)).map(sha => [sha, tags.get(sha)]));
+    return { commit, releases, entries };
   }
   if (engineAt) throw new Error(`--engine 须指向引擎 Git 检出 · --engine must point to an engine Git checkout: ${engineAt}`);
-  if (existsSync(CACHE)) return JSON.parse(readFileSync(CACHE, 'utf8'));
   throw new Error('找不到引擎的 package.json，也没有 tools/engine-exports.json · no engine package.json and no cached list; pass --engine <path>.');
 }
 
@@ -112,8 +120,11 @@ function usesOf(folder) {
 }
 
 function build() {
-  const { commit, entries } = engineEntries();
   const games = gameFolders().filter((folder) => !folder.startsWith('templates/'));
+  const pins = Object.fromEntries(games.map(game => [game, engineCommit(game)]));
+  const exports = engineEntries(pins);
+  const { commit, entries, releases } = exports;
+  const versions = Object.fromEntries(games.map(game => [game, releases[pins[game]] ?? pins[game]?.slice(0, 8) ?? '—']));
   const uses = new Map(games.map((game) => [game, usesOf(game)]));
   const imported = new Set([...uses.values()].flatMap((map) => [...map.keys()].filter((key) => key.startsWith('@egret'))));
   const rows = [
@@ -122,10 +133,10 @@ function build() {
     ...[...imported].filter((id) => !entries.includes(id)).sort().map((id) => ({ id, kind: 'other', label: '`' + id + '`' })),
     ...KEY_APIS.map((key) => ({ id: key.id, kind: 'api', label: `${key.zh} · ${key.en} (\`${key.id}\`)` }))
   ].map((row) => ({ ...row, games: games.filter((game) => uses.get(game).has(row.id)).map((game) => ({ game, ...uses.get(game).get(row.id) })) }));
-  return { commit, games, rows };
+  return { commit, version: releases[commit], versions, games, rows, exports };
 }
 
-function markdown({ commit, games, rows }) {
+function markdown({ commit, version, versions, games, rows }) {
   const cell = (row, game) => {
     const hit = row.games.find((g) => g.game === game);
     if (!hit) return '';
@@ -138,7 +149,7 @@ function markdown({ commit, games, rows }) {
     ...list.map((row) => `| ${row.label} | ${row.games.length} | ${games.map((game) => cell(row, game)).join(' | ')} |`)
   ];
   const limited = rows.filter((row) => row.games.length < 2);
-  const baseline = commit ? ` [${commit.slice(0, 7)}](https://github.com/cnedwin/Egret_rebuild/commit/${commit})` : '';
+  const baseline = ` [${version ? 'Egret ' + version + ' · ' : ''}${commit.slice(0, 8)}](${ENGINE}/commit/${commit})`;
   return [
     '# 引擎能力矩阵 · Engine capability matrix',
     '',
@@ -149,6 +160,13 @@ function markdown({ commit, games, rows }) {
     '入口清单取自引擎与 Spine 的导出' + (baseline ? '，基准为' + baseline : '') + '。各游戏的运行版本以各自的引擎副本为准。',
     '',
     'The entry list comes from the Engine and Spine exports' + (baseline ? ' at' + baseline : '') + '. Each game runs on its own pinned engine copy.',
+    '',
+    '## 各游戏内置引擎 · Engine versions by game',
+    '',
+    ...[...new Set(Object.values(versions))].sort().map(v => {
+      const members = games.filter(game => versions[game] === v);
+      return `- **${v}** (${members.length}) · ` + members.map(game => `[${game}](${game}/vendor/SOURCE.md)`).join(', ');
+    }),
     '',
     '## 引擎与 Spine 入口 · Engine and Spine entries',
     '',
@@ -194,9 +212,9 @@ function markdown({ commit, games, rows }) {
   ].join('\n');
 }
 
-function showcase({ commit, games, rows }) {
+function showcase({ commit, version, versions, games, rows }) {
   const data = {
-    commit, games,
+    commit, version, versions, games,
     rows: rows.map(({ id, kind, label, games: used }) => ({ id, kind, label: label.replaceAll('`', ''), games: used })),
     review: {
       base: REVIEW_BASE,
@@ -209,8 +227,29 @@ function showcase({ commit, games, rows }) {
   );
 }
 
+function homepage({ version }) {
+  const source = readFileSync(HOME, 'utf8').replaceAll('\r\n', '\n');
+  const marker = /<a class="hero-release" data-release[^>]*>.*?<\/a>/;
+  if (!marker.test(source)) throw new Error('Missing showcase release link');
+  const attrs = version ? `href="${ENGINE}/releases/tag/v${version}"` : 'hidden';
+  const label = version ? ` · Egret ${version} ↗` : '';
+  return source.replace(marker, `<a class="hero-release" data-release ${attrs}><span data-t="release">引擎正式版</span>${label}</a>`);
+}
+
+function readme({ version, commit }) {
+  const source = readFileSync(README, 'utf8').replaceAll('\r\n', '\n');
+  const link = version ? `[Egret Rebuild ${version}](${ENGINE}/releases/tag/v${version})` : 'Egret Rebuild';
+  const prefix = '引擎能力矩阵基准 · Matrix baseline ';
+  if (!source.includes(prefix)) throw new Error('Missing README matrix baseline');
+  return source.replace(/^引擎能力矩阵基准 · Matrix baseline .*$/m,
+    prefix + link + ` ([\`${commit.slice(0, 8)}\`](${ENGINE}/commit/${commit})) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)`);
+}
+
 const matrix = build();
 const outputs = [
+  [CACHE, JSON.stringify(matrix.exports, null, 2) + '\n'],
+  [HOME, homepage(matrix)],
+  [README, readme(matrix)],
   [MARKDOWN, markdown(matrix)],
   [SHOWCASE, showcase(matrix)]
 ];
@@ -222,7 +261,9 @@ if (check) {
   }
   console.log(`能力矩阵是最新的 · The capability matrix is up to date (${matrix.rows.length} rows, ${matrix.games.length} games).`);
 } else {
-  for (const [file, text] of outputs) writeFileSync(file, text);
+  for (const [file, text] of outputs) {
+    if (!existsSync(file) || readFileSync(file, 'utf8').replaceAll('\r\n', '\n') !== text) writeFileSync(file, text);
+  }
   const none = matrix.rows.filter((row) => row.games.length === 0).length;
   const single = matrix.rows.filter((row) => row.games.length === 1).length;
   console.log(`写好 · Wrote CAPABILITIES.md and showcase/capabilities.js: ${matrix.rows.length} rows, ${matrix.games.length} games, ${single} with one example and ${none} with none found.`);

@@ -115,6 +115,16 @@ h1:focus, h2:focus, main:focus { outline: none; }
   padding-block: clamp(40px, 4.7vw, 65px) clamp(38px, 4vw, 56px);
   border-bottom: 1px solid var(--line);
 }
+.hero-release {
+  display: inline-block;
+  line-height: 44px;
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.hero-release:hover { text-decoration: underline; text-underline-offset: 4px; }
 .hero h1 {
   margin: 0;
   color: var(--egret);
@@ -420,6 +430,7 @@ h1:focus, h2:focus, main:focus { outline: none; }
 .matrix-baseline a {
   margin-inline: 0.35em;
 }
+.matrix-baseline [data-pins] { display: inline-block; }
 .matrix-filters {
   display: grid;
   grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
@@ -495,7 +506,7 @@ h1:focus, h2:focus, main:focus { outline: none; }
   font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   background: var(--ink-2);
   color: var(--egret);
-  min-width: 10rem;
+  min-width: clamp(10rem, 25vw, 17rem);
   max-width: 18rem;
   white-space: normal;
   overflow-wrap: anywhere;
