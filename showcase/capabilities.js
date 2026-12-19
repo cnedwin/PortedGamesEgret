@@ -8,6 +8,7 @@ export const MATRIX = {
   "FiveRegiments",
   "FPS",
   "InquestScrolls",
+  "IroncladBlitz",
   "jelly-pandas",
   "JY",
   "LanternShadows",
@@ -60,6 +61,10 @@ export const MATRIX = {
     {
      "game": "InquestScrolls",
      "file": "InquestScrolls/src/view/pictures.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/screens.mjs"
     },
     {
      "game": "jelly-pandas",
@@ -250,6 +255,10 @@ export const MATRIX = {
      "file": "FPS/src/asset-models.mjs"
     },
     {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/screens.mjs"
+    },
+    {
      "game": "jelly-pandas",
      "file": "jelly-pandas/src/festival.mjs"
     },
@@ -313,6 +322,10 @@ export const MATRIX = {
      "file": "FPS/src/main.mjs"
     },
     {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/main.mjs"
+    },
+    {
      "game": "jelly-pandas",
      "file": "jelly-pandas/src/main.mjs"
     },
@@ -374,6 +387,10 @@ export const MATRIX = {
     {
      "game": "FPS",
      "file": "FPS/src/main.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/view/scene3d.mjs"
     },
     {
      "game": "jelly-pandas",
@@ -525,6 +542,10 @@ export const MATRIX = {
     {
      "game": "FPS",
      "file": "FPS/src/ui/hud.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/ui/kit.mjs"
     },
     {
      "game": "jelly-pandas",
@@ -1022,6 +1043,10 @@ export const MATRIX = {
      "file": "InquestScrolls/src/saves.mjs"
     },
     {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/audio/sound.mjs"
+    },
+    {
      "game": "jelly-pandas",
      "file": "jelly-pandas/src/hud.mjs"
     },
@@ -1115,6 +1140,10 @@ export const MATRIX = {
     {
      "game": "InquestScrolls",
      "file": "InquestScrolls/src/view/pictures.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/main.mjs"
     },
     {
      "game": "JY",
@@ -1305,6 +1334,10 @@ export const MATRIX = {
      "file": "InquestScrolls/src/audio/sound.mjs"
     },
     {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/audio/sound.mjs"
+    },
+    {
      "game": "JY",
      "file": "JY/web/main.mjs"
     },
@@ -1406,6 +1439,10 @@ export const MATRIX = {
     {
      "game": "InquestScrolls",
      "file": "InquestScrolls/src/main.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/main.mjs"
     },
     {
      "game": "jelly-pandas",
@@ -1576,6 +1613,10 @@ export const MATRIX = {
     {
      "game": "InquestScrolls",
      "file": "InquestScrolls/src/main.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/main.mjs"
     },
     {
      "game": "jelly-pandas",
@@ -1970,6 +2011,10 @@ export const MATRIX = {
    "label": "原生 3D 界面叠加层 · Native World3D UI overlay (createWorld3DOverlay)",
    "games": [
     {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/main.mjs"
+    },
+    {
      "game": "jelly-pandas",
      "file": "jelly-pandas/src/main.mjs"
     },
@@ -2081,6 +2126,10 @@ export const MATRIX = {
    "label": "World3D 水面 · World3D water (createWater3D)",
    "games": [
     {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/view/arena3d.mjs"
+    },
+    {
      "game": "jelly-pandas",
      "file": "jelly-pandas/src/view.mjs"
     },
@@ -2114,6 +2163,10 @@ export const MATRIX = {
     {
      "game": "FPS",
      "file": "FPS/src/asset-models.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/view/arena3d.mjs"
     },
     {
      "game": "jelly-pandas",
@@ -2218,6 +2271,10 @@ export const MATRIX = {
      "file": "FPS/src/view.mjs"
     },
     {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/view/scene3d.mjs"
+    },
+    {
      "game": "JY",
      "file": "JY/web/jyx2/scene/native-inn-view.mjs"
     },
@@ -2295,6 +2352,10 @@ export const MATRIX = {
    "label": "控件键盘与手柄导航 · Control key navigation (createControlKeys)",
    "games": [
     {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/ui/kit.mjs"
+    },
+    {
      "game": "jelly-pandas",
      "file": "jelly-pandas/src/ui/menus.mjs"
     },
@@ -2348,6 +2409,10 @@ export const MATRIX = {
     {
      "game": "InquestScrolls",
      "file": "InquestScrolls/src/audio/sound.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/audio/sound.mjs"
     },
     {
      "game": "JY",
@@ -2522,6 +2587,10 @@ export const MATRIX = {
     {
      "game": "FPS",
      "file": "FPS/src/main.mjs"
+    },
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/main.mjs"
     },
     {
      "game": "jelly-pandas",

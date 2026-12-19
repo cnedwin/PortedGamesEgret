@@ -4,6 +4,44 @@ export const FEATURED_ID = 'snow';
 
 export const GAMES = [
   {
+    id: 'ironclad', folder: 'IroncladBlitz', kind: '3d',
+    scenes: [
+      { zh: "折射回廊 · 斗牛犬主战坦克借钛钢墙几何跳弹轰击掩体与高爆油桶", en: "Ricochet Alley · M4-Bulldog banks shells off titanium walls into brick cover and fuel barrels" },
+      { zh: "装甲机库 · 四大潮玩重装底盘在双色聚光旋转展台上整备待命", en: "Armored Hangar · Four stylized heavy chassis ready on a dual-lit turntable" },
+      { zh: "终章讨伐 · 幻影磁轨战车迂回痛击「铁砧号」陆地巡洋舰敞开的炽热熔炉核心", en: "Finale Raid · X7-Phantom flanks Landcruiser Anvil as its molten furnace core opens" },
+    ],
+    zh: "钢铁狂潮：重装战区", en: "Ironclad Blitz",
+    genre: { zh: "3D 坦克射击", en: "3D tank battle" },
+    summary: { zh: "驾驶四大欧美潮玩重装战车守护基地能量核心。利用 360° 独立炮塔与墙壁几何跳弹隔墙狙杀，一炮削开 2×2×2 红砖掩体、引爆链式油桶，同屏双人并肩迎战多炮塔陆地巡洋舰首领。", en: "Command four stylized heavy tanks to defend your HQ Core. Bank 360° ricochet shots around titanium corners, shatter 2×2×2 brick cover into bouncing debris, chain-detonate fuel barrels, and team up in 2P co-op against the multi-turret Landcruiser Anvil boss." },
+    features: [
+      {
+        title: { zh: "SDF 倒角重装与多部位首领", en: "SDF bevelled armor and multi-part boss" },
+        description: { zh: "四大战车与陆地巡洋舰由有符号距离场硬表面倒角雕刻而成，带二阶弹簧悬挂俯仰、液压炮管复进、逐层崩飞的反应装甲与双后端菲涅尔边缘光。", en: "Tanks and the Landcruiser boss are sculpted from bevelled hard-surface SDF fields with spring suspension, recoiling barrels, detachable reactive plates and dual-backend Fresnel rim shaders." },
+        source: 'src/view/tank-models.mjs',
+      },
+      {
+        title: { zh: "2×2×2 微体素破坏与几何跳弹", en: "Sub-block masonry and wall ricochets" },
+        description: { zh: "全图掩体由两批实例化网格绘制，单发可削掉半边砖墙开辟射击孔；激光瞄准线实时预演一阶墙壁跳弹轨迹与锁定落点。", en: "Two instanced batches draw every destructible sub-block so a single shell carves half-wall firing notches, while a 3D laser sight previews one-bounce bank shots." },
+        source: 'src/view/arena3d.mjs',
+      },
+      {
+        title: { zh: "刚体弹跳碎砖与分块多光源", en: "Bouncing debris and tiled dynamic lights" },
+        description: { zh: "崩落的砖石与装甲残片在地面二次弹跳滑行；飞行曳光弹、GPU 跳弹金属火花束与爆炸火球通过屏幕分块多光源实时照亮残垣。", en: "Shattered bricks and armor plates bounce across the floor while tracer ribbons, GPU ricochet sparks and blast flashes light nearby ruins via screen-tiled point lights." },
+        source: 'src/view/shatter-vfx.mjs',
+      },
+      {
+        title: { zh: "双后端冲击波折射与时空凝滞", en: "Shockwave refraction on WebGL2 and WebGPU" },
+        description: { zh: "GLSL 与 WGSL 双语自定义后处理在重炮殉爆与清场核弹时叠加球形空气折射冲击波与径向色差，支持 backend=webgpu 无缝切换。", en: "A dual GLSL/WGSL custom post-processing pass adds spherical air-refraction shockwaves, radial chromatic aberration and Chrono Stasis grading across WebGL2 and WebGPU." },
+        source: 'src/view/post-fx.mjs',
+      },
+      {
+        title: { zh: "工业铜管战歌与清脆跳弹音景", en: "Synthesized brass score and ricochet foley" },
+        description: { zh: "32 kHz 立体声实时合成工业电子铜管战歌与首领曲，配齐重炮轰鸣、磁轨电弧、金属跳弹回响与砖墙崩塌音效。", en: "Procedural 32 kHz stereo synthesis drives industrial-brass combat themes alongside punchy cannon blasts, plasma rail snaps, metallic ricochet pings and crumbling masonry." },
+        source: 'src/audio/sound.mjs',
+      },
+    ],
+  },
+  {
     id: 'skybound', folder: 'SkyboundPress', kind: '3d',
     scenes: [
       { zh: "卷首 · 小墨狸站在印坊的第一块活字上", en: "Opening page · The ink fox waits on the first block of type" },

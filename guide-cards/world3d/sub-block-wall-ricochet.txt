@@ -1,0 +1,20 @@
+---
+id: sub-block-wall-ricochet
+title: Grid arenas in World3D: instanced sub-block walls, clean ricochet seams and small water cells
+applies: [world3d]
+triggers: [InstancedMesh3D, createWater3D, mat4Compose, quatFromEuler, "ricochet", "destructible wall", "canal tile", "bounce seam", "跳弹", "可破坏砖墙", "水渠格子", "接缝反弹"]
+local: [grid, subMasks, brickInstances, water, pad]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: IroncladBlitz/src/sim/destructible.mjs, line: 369, commit: 41c47c435d5ef62b5cf178fb2457054f99f62146, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+  - { repo: cnedwin/PortedGamesEgret, path: IroncladBlitz/src/view/arena3d.mjs, line: 312, commit: 41c47c435d5ef62b5cf178fb2457054f99f62146, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+  - { repo: cnedwin/PortedGamesEgret, path: IroncladBlitz/ENGINE-NOTES.md, line: 17, commit: 41c47c435d5ef62b5cf178fb2457054f99f62146, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+engine: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8
+---
+
+# Grid arenas in World3D: instanced sub-block walls, clean ricochet seams and small water cells
+
+1. **Sub-block walls in two batches.** Store destructible masonry as an 8-bit mask per cell (`2 × 2` plan quadrants × `2` height layers) and rebuild two `InstancedMesh3D` buffers (brick and steel) only when `grid.version` increments. Note `math3D` writes into its first argument: `quatFromEuler(outQuat, rx, ry, rz)` and `mat4Compose(outMat, pos, quat, scale)`.
+2. **Suppress internal seams on padded ricochet rays.** Expanding every `1 m × 1 m` sub-block AABB by a projectile's radius (`pad`) creates overlapping internal ledges between adjacent solid blocks, making oblique bank shots bounce backward off flat walls. Expand and accept a face normal only when the neighbouring sub-block across that face is empty.
+3. **Small canal tiles with `createWater3D`.** Default `createWater3D()` targets open lakes (`segments: 96`, `reflectionSize: 512`, owning a `PlanarReflection3D` target). For `2 m × 2 m` moat cells pass `{ width: 2, depth: 2, segments: 10, reflectionSize: 0, amplitude: 0.025, wavelength: 1.8 }` to keep animated wave normals and sky speculars without multiplying render targets.
+
+Learnt from Ironclad Blitz (`ENGINE-NOTES.md` #2).

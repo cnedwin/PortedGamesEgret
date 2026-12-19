@@ -11,15 +11,16 @@ Every game uses this release. Each game records its engine revision in `vendor/S
 <!-- showcase-catalog:start -->
 <!-- Generated from showcase/games.js. Run npm run showcase:readme. -->
 
-直接在浏览器试玩 28 款白鹭游戏 Demo（13 款 2D，15 款 3D）。每个案例提供实拍截图和引擎能力说明。
+直接在浏览器试玩 29 款白鹭游戏 Demo（13 款 2D，16 款 3D）。每个案例提供实拍截图和引擎能力说明。
 
-Play 28 Egret demos in your browser (13 2D, 15 3D). Each case study includes gameplay screenshots and engine features.
+Play 29 Egret demos in your browser (13 2D, 16 3D). Each case study includes gameplay screenshots and engine features.
 
 <details>
-<summary>展开 28 款游戏索引 · Browse all 28 games</summary>
+<summary>展开 29 款游戏索引 · Browse all 29 games</summary>
 
 | 游戏 · Game | 类型 · Type | 试玩 · Play |
 | --- | --- | --- |
+| [钢铁狂潮：重装战区 · Ironclad Blitz](https://cnedwin.github.io/PortedGamesEgret/#/ironclad) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/) |
 | [云上活字局 · Skybound Press](https://cnedwin.github.io/PortedGamesEgret/#/skybound) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SkyboundPress/) |
 | [山海·夺天 · Shanhai — The Stolen Heavens](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) |
 | [断流行动 · Operation Cutoff](https://cnedwin.github.io/PortedGamesEgret/#/fps) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/FPS/) |
@@ -52,6 +53,14 @@ Play 28 Egret demos in your browser (13 2D, 15 3D). Each case study includes gam
 </details>
 
 ## 游戏案例 · Game demos
+
+### 钢铁狂潮：重装战区 · Ironclad Blitz
+
+驾驶四大欧美潮玩重装战车守护基地能量核心。利用 360° 独立炮塔与墙壁几何跳弹隔墙狙杀，一炮削开 2×2×2 红砖掩体、引爆链式油桶，同屏双人并肩迎战多炮塔陆地巡洋舰首领。
+
+Command four stylized heavy tanks to defend your HQ Core. Bank 360° ricochet shots around titanium corners, shatter 2×2×2 brick cover into bouncing debris, chain-detonate fuel barrels, and team up in 2P co-op against the multi-turret Landcruiser Anvil boss.
+
+[在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/ironclad) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/ironclad) · [游戏指南 / Guide](IroncladBlitz/README.md)
 
 ### 云上活字局 · Skybound Press
 

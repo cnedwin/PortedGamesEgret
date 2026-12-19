@@ -1,0 +1,225 @@
+// 游戏浏览器总入口：初始化白鹭 7.3.0 World3D（WebGL2 / WebGPU 双后端）与 createWorld3DOverlay 原生 2D 战术叠加层，
+// 连接存档、语义无障碍投影、键鼠/手柄/触屏动作映射与合成立体声混音器。
+// Browser entry: mounts Egret 7.3.0 World3D (WebGL2/WebGPU) + createWorld3DOverlay 2D UI, save store, semantics, input actions and stereo audio.
+
+import { createInputActions } from '@egret/engine/kit';
+import { createUiSemantics } from '@egret/engine/ui/semantics';
+import { createWorld3DOverlay } from '@egret/engine/webgl2/world3d';
+import { bindBrowserInputActions, browserSaveStorage } from '@egret/engine/web/kit';
+import { createBrowserSemantics } from '@egret/engine/web/semantics';
+import { createSound } from './audio/sound.mjs';
+import { getLanguage, setLanguage, t } from './i18n.mjs';
+import { openSave } from './saves.mjs';
+import { endScreen, playScreen, settingsScreen, titleScreen } from './screens.mjs';
+import { createBattleScene3D } from './view/scene3d.mjs';
+
+const params = new URLSearchParams(location.search);
+const frameHost = document.querySelector('#frame');
+const worldCanvas = document.querySelector('#world');
+const SCREENS = { title: titleScreen, play: playScreen, end: endScreen, settings: settingsScreen };
+
+const problems = [];
+const save = openSave(browserSaveStorage(), navigator.language?.startsWith('zh') ? 'zh' : 'en', (problem) => problems.push(problem.kind));
+const settings = save.data.settings;
+setLanguage(params.get('lang') ?? settings.language);
+if (params.get('chassis')) {
+  save.update((d) => {
+    if (['bulldog', 'mammoth', 'phantom', 'badger'].includes(params.get('chassis'))) {
+      d.selectedChassis = params.get('chassis');
+    }
+  });
+}
+
+const actions = createInputActions({
+  walkX: { kind: 'axis', negative: ['Key:KeyA', 'Key:ArrowLeft', 'Pad:left'], positive: ['Key:KeyD', 'Key:ArrowRight', 'Pad:right'] },
+  walkY: { kind: 'axis', negative: ['Key:KeyW', 'Key:ArrowUp', 'Pad:up'], positive: ['Key:KeyS', 'Key:ArrowDown', 'Pad:down'] },
+  confirm: { bindings: ['Key:Enter', 'Pad:a'] },
+  back: { bindings: ['Key:Escape', 'Pad:b'] }
+});
+
+const freezeTurntable = params.get('freeze') === '1';
+
+const app = {
+  game: null,
+  overlay: null,
+  overlayCanvas: null,
+  scene3d: null,
+  stage: { width: 960, height: 540 },
+  save,
+  sound: { play() {}, setOn() {}, setMusicOn() {}, startMusic() {}, stopMusic() {} },
+  semantics: createUiSemantics(),
+  actions,
+  seed: Number(params.get('seed') ?? Date.now() % 100000),
+  touch: params.has('touch') || matchMedia('(pointer: coarse)').matches,
+  reducedMotion: settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
+  autoBot: params.get('auto') === '1',
+  defaultMode: params.get('mode') ?? 'campaign',
+  selectedStage: Number(params.get('stage') ?? save.data.unlockedStage ?? 1),
+  notice: null,
+  world: null,
+  screenName: 'title',
+  go(name, nextOptions = {}) {
+    going = going.then(() => show(name, nextOptions)).catch((cause) => console.error(cause));
+    return going;
+  },
+  setSetting(key, value) {
+    const kept = save.update((data) => {
+      data.settings[key] = value;
+    });
+    if (!kept) app.notice = t('saveRefused');
+    if (key === 'sound') app.sound.setOn(value);
+    if (key === 'music') app.sound.setMusicOn(value);
+    if (key === 'quality') app.scene3d?.setQuality(value);
+    if (key === 'reducedMotion') {
+      app.reducedMotion = value || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      app.scene3d?.setReducedMotion(app.reducedMotion);
+    }
+  },
+  switchLanguage(language = getLanguage() === 'zh' ? 'en' : 'zh') {
+    app.setSetting('language', language);
+    setLanguage(language);
+    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+    return app.go(app.screenName);
+  }
+};
+
+document.documentElement.lang = getLanguage() === 'zh' ? 'zh-CN' : 'en';
+if (problems.some((kind) => kind !== 'write-failed')) app.notice = t('saveReset');
+
+let screen = null;
+let going = Promise.resolve();
+let projection = null;
+let browserActions = null;
+
+let sinceSync = 0;
+let lastFocus = '';
+let semanticsDirty = true;
+
+async function show(name, next) {
+  const old = screen;
+  screen = null;
+  old?.dispose();
+  app.screenName = name;
+  screen = await SCREENS[name](app, next);
+  frameHost.dataset.screen = name;
+  semanticsDirty = true;
+  app.semantics.publish();
+  projection?.sync(app.game.frame);
+  semanticsDirty = false;
+  screen.focusFirst?.();
+}
+
+function frame(rawSeconds) {
+  const seconds = Math.min(rawSeconds, 1 / 20);
+  browserActions?.poll();
+  if (actions.justPressed('back')) {
+    screen?.escape?.();
+    semanticsDirty = true;
+  }
+  if (actions.justPressed('confirm') && app.screenName !== 'play') {
+    screen?.confirm?.();
+    semanticsDirty = true;
+  }
+  screen?.update?.(seconds);
+  app.scene3d?.renderFrame(seconds, app.world, { freezeTurntable });
+
+  const focus = app.game?.keyboard?.getSnapshot();
+  const key = `${focus?.focusedId}|${focus?.focusVisible}`;
+  if (key !== lastFocus) {
+    lastFocus = key;
+    screen?.kit?.repaint();
+    semanticsDirty = true;
+  }
+  if (app.screenName === 'play') {
+    sinceSync += seconds;
+    if (sinceSync > 0.35) {
+      sinceSync = 0;
+      semanticsDirty = true;
+    }
+  }
+  if (semanticsDirty) {
+    semanticsDirty = false;
+    app.semantics.publish();
+    projection?.sync(app.game.frame);
+  }
+  actions.endFrame();
+}
+
+async function boot() {
+  app.scene3d = await createBattleScene3D(worldCanvas, {
+    backendName: params.get('backend') ?? 'webgl2',
+    quality: params.get('quality') ?? settings.quality ?? 'auto',
+    reducedMotion: app.reducedMotion
+  });
+
+  app.overlay = await createWorld3DOverlay(worldCanvas, {
+    width: 960,
+    height: 540,
+    portrait: { width: 390, height: 760 },
+    fit: 'expand',
+    uiScale: { min: 1, max: 1.35 },
+    blendSpace: 'srgb',
+    passThrough: true,
+    pixelRatio: app.scene3d.software ? 1 : 2,
+    webgl2PageBatching: 'single-page',
+    update: frame,
+    onError: (cause) => console.error(cause)
+  });
+
+  app.game = app.overlay.game;
+  app.overlayCanvas = app.overlay.canvas;
+  app.overlayCanvas.id = 'stage';
+  app.overlayCanvas.tabIndex = 0;
+  // Clear CSS sky gradient from #stage so the live 3D World3D canvas underneath shines right through!
+  app.overlayCanvas.style.background = 'transparent';
+
+  app.sound = await createSound(app.game.scope, { on: settings.sound, musicOn: settings.music ?? true });
+  projection = app.game.scope.use(
+    createBrowserSemantics({
+      semantics: app.semantics,
+      canvas: app.overlayCanvas,
+      width: app.game.frame.width,
+      height: app.game.frame.height,
+      label: t('stage'),
+      onError: (cause) => console.warn('semantics', cause)
+    })
+  );
+  browserActions = app.game.scope.use(
+    bindBrowserInputActions(actions, {
+      keyTarget: app.overlayCanvas,
+      skipPrevented: true,
+      passKeys: ['Tab', 'F5', 'F11', 'F12']
+    })
+  );
+  app.game.onScreenChange(() => {
+    projection?.sync(app.game.frame);
+    if (screen && app.screenName !== 'play') {
+      void app.go(app.screenName);
+    }
+  });
+  app.overlayCanvas.addEventListener('pointerdown', () => app.overlayCanvas.focus({ preventScroll: true }));
+  app.overlayCanvas.focus({ preventScroll: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && app.screenName === 'play') {
+      screen?.pause?.();
+    }
+  });
+}
+
+await boot();
+document.querySelector('#loading')?.remove();
+await app.go(params.get('screen') ?? 'title', {
+  mode: params.get('mode') ?? 'campaign',
+  stage: Number(params.get('stage') ?? save.data.unlockedStage ?? 1),
+  trial: Number(params.get('trial') ?? 1)
+});
+
+window.egretGame = {
+  app,
+  get screen() {
+    return app.screenName;
+  },
+  get ready() {
+    return screen !== null;
+  }
+};
