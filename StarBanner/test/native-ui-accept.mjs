@@ -68,19 +68,29 @@ try {
   await ready(page,'button:遭遇战');
   await press(page,'button:遭遇战','touch');await ready(page,'radio:麦浪渡口',20);
   check((await state(page,'radio:麦浪渡口')).checked===true,'setup remains accessible after title and modal rotation');
-  for(const tab of ['战场','你的指挥官','对手','难度']){
-    if(tab!=='战场')await press(page,'button:'+tab,'touch');
-    await ready(page,'button:出阵',20);
-    const fits=await page.evaluate(()=>{
-      const {ui}=window.egretGame,{safe,scale}=ui.metrics();
-      const nodes=ui.semantics.snapshot.nodes.filter(n=>!n.inert&&!n.hidden);
-      const controls=nodes.filter(n=>n.role==='button'||n.role==='radio');
-      const inside=({bounds:b})=>b&&b.x>=safe.x-.01&&b.y>=safe.y-.01&&
-        b.x+b.width<=safe.x+safe.width+.01&&b.y+b.height<=safe.y+safe.height+.01;
-      return nodes.some(n=>n.role==='dialog'&&inside(n))&&controls.some(n=>n.role==='radio')&&
-        controls.every(n=>inside(n)&&Math.min(n.bounds.width,n.bounds.height)*scale>=43.99);
-    });
-    check(fits,tab+' fits the short landscape safe area with 44 CSS pixel touch targets');
+  for (const [width,height] of [[932,320],[873,269]]) {
+    if (height === 269) {
+      // Fold7 with the navigation and browser bars visible.
+      await page.evaluate(()=>{window.__egretAgent={insets:{top:0,right:0,bottom:0,left:0}};});
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(()=>window.egretGame.ui.metrics().safe.height<294);
+      await ready(page,'button:战场',20);
+      await press(page,'button:战场','touch');
+    }
+    for(const tab of ['战场','你的指挥官','对手','难度']){
+      if(tab!=='战场')await press(page,'button:'+tab,'touch');
+      await ready(page,'button:出阵',20);
+      const fits=await page.evaluate(()=>{
+        const {ui}=window.egretGame,{safe,scale}=ui.metrics();
+        const nodes=ui.semantics.snapshot.nodes.filter(n=>!n.inert&&!n.hidden);
+        const controls=nodes.filter(n=>n.role==='button'||n.role==='radio');
+        const inside=({bounds:b})=>b&&b.x>=safe.x-.01&&b.y>=safe.y-.01&&
+          b.x+b.width<=safe.x+safe.width+.01&&b.y+b.height<=safe.y+safe.height+.01;
+        return nodes.some(n=>n.role==='dialog'&&inside(n))&&controls.some(n=>n.role==='radio')&&
+          controls.every(n=>inside(n)&&Math.min(n.bounds.width,n.bounds.height)*scale>=43.99);
+      });
+      check(fits,width+'x'+height+' '+tab+' fits the short landscape safe area with 44 CSS pixel touch targets');
+    }
   }
   await press(page,'button:出阵','touch');await awaitMode(page,'idle');
   const unit=await page.evaluate(()=>window.egretGame.battle.game.units.find(u=>u.owner===0&&u.type==='swordsman'));
