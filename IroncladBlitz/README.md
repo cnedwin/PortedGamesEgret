@@ -13,7 +13,7 @@ Ironclad Blitz is a tank defense game built on [Egret Engine 7.3.0](https://gith
 | 动作 · Action | 1P 键鼠 · 1P Keyboard & Mouse | 2P 同屏热座 · 2P Local Hotseat | 手柄 / 触屏 · Gamepad / Touch |
 |---|---|---|---|
 | 底盘驾驶 · Drive Hull | `WASD`（单人亦可用方向键 · Arrows in 1P） | 方向键或 `IJKL` · Arrows or `IJKL` | 左摇杆 / 左侧虚拟摇杆 · Left stick / virtual pad |
-| 炮塔瞄准与主炮 · Aim & Fire | 鼠标光标瞄准 + 左键或 `Space` · Mouse + LMB / `Space` | 随移动方向 + `U` / `Enter` / `Numpad1` | 右摇杆 + `A` / 右侧「开火」 · Right stick + `A` / FIRE |
+| 炮塔瞄准与主炮 · Aim & Fire | 鼠标光标瞄准 + 左键或 `Space` · Mouse + LMB / `Space` | 随移动方向 + `U` / `Enter` / `Numpad1` | 右摇杆 + `A` / 点按或按住「开火」自动瞄准 · Right stick + `A` / tap or hold FIRE with auto-aim |
 | 战术副武器 · Sub-Weapon | 右键 / `E` / 左 `Shift` · RMB / `E` / `L-Shift` | `O` / `Numpad2` | `B` / 右侧「副武」 · `B` / SUB |
 | 过载必杀技 · Overdrive Ult | `Q`（满 100% 怒气激活） · `Q` at 100% gauge | `P` / `Numpad3` | `Y` / 右侧「大招」 · `Y` / ULT |
 | 暂停 / 返回 · Pause / Back | `Esc` | `Esc` | `Start` / 右上角「暂停」 · Pause button |
@@ -47,8 +47,9 @@ Ironclad Blitz is a tank defense game built on [Egret Engine 7.3.0](https://gith
 
 ## 已验证 · Verified
 
-- `node --test test/*.test.mjs`：通过 20 项测试——确定性帧同步状态校验和、远程指令包编解码、2×2×2 半墙微破坏、几何跳弹反射通关靶场、陆地巡洋舰正面推土铲弹开/侧翼副炮击毁/散热核心 2.3× 暴击、基地钢化道具与 AI 自动通关第 1 战区、存档升级与坏档恢复、中英双语占位符及引擎副本 import map 一致性 · 17 Node tests covering deterministic lockstep checksums, remote packet serialization, 2×2×2 partial wall carving, wall-ricochet puzzle solving, multi-part Boss hitboxes, HQ steel fortification, save migration/recovery, bilingual table integrity and import map parity.
+- `node --test test/*.test.mjs`：通过 20 项测试——确定性帧同步状态校验和、远程指令包编解码、2×2×2 半墙微破坏、几何跳弹反射通关靶场、陆地巡洋舰正面推土铲弹开/侧翼副炮击毁/散热核心 2.3× 暴击、基地钢化道具与 AI 自动通关第 1 战区、存档升级与坏档恢复、中英双语占位符及引擎副本 import map 一致性 · 20 Node tests covering deterministic lockstep checksums, remote packet serialization, 2×2×2 partial wall carving, wall-ricochet puzzle solving, multi-part Boss hitboxes, HQ steel fortification, save migration/recovery, bilingual table integrity and import map parity.
 - `node vendor/egret.mjs check --strict` 核验游戏与引擎入口。 · Validate source and engine imports.
+- `node test/controls.mjs` 验证选车、触屏自动瞄准、移动连射、松手、取消、暂停和鼠标瞄准。 · Checks vehicle selection, automatic targeting on touch, firing on the move, release, cancellation, pause and mouse aim.
 - `node test/accept.mjs` 对比机库、设置和首战，验证移动、开火、存读与坏档隔离。结算用测试局面触发。 · Checks cover driving, weapons, a staged victory, saves and damaged data.
 
 ## 已知问题 · Known issues

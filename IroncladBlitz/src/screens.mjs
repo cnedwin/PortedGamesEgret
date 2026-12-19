@@ -378,6 +378,7 @@ export async function playScreen(app, options = {}, resume) {
 
   const closePause = () => {
     paused = false;
+    for (const button of weapons) button.setEnabled(true);
     pauseKit?.dispose();
     pauseKit = null;
     if (pauseLayer?.parent) pauseLayer.parent.removeChild(pauseLayer);
@@ -387,6 +388,7 @@ export async function playScreen(app, options = {}, resume) {
   const openPause = async () => {
     if (paused) return;
     paused = true;
+    clearInput();
     const pauseScope = app.game.engine.createScope();
     pauseLayer = app.game.stage.addChild(pauseScope.use(new DisplayObjectContainer()));
     pauseKit = createScreenKit(app.game, pauseScope, {
@@ -448,6 +450,10 @@ export async function playScreen(app, options = {}, resume) {
   // Touch Virtual Controls (mounted only on touch / ?touch=1 devices!)
   const touchState = { moveX: 0, moveZ: 0, fireMain: false, fireSub: false, fireUlt: false };
   const cleanups = [];
+  const weapons = [];
+  let fireControl;
+  let sampledHold = false;
+  let releaseStick;
   if (app.touch) {
     const pad = root.addChild(scope.use(new Sprite()));
     const padCx = compact ? 79 : wideTouch ? 112 : 94;
@@ -474,10 +480,12 @@ export async function playScreen(app, options = {}, resume) {
       primary: true,
       text: t('touchFire'),
       onActivate: () => {
-        touchState.fireMain = true;
+        // A quick tap can begin and end between ticks. A sampled hold already fired.
+        if (!sampledHold) touchState.fireMain = true;
+        sampledHold = false;
       }
     });
-    await kit.button({
+    const subBtn = await kit.button({
       x: w - (wideTouch ? 266 : 208),
       y: h - (wideTouch ? 147 : 127),
       width: wideTouch ? 108 : 86,
@@ -489,7 +497,7 @@ export async function playScreen(app, options = {}, resume) {
         touchState.fireSub = true;
       }
     });
-    await kit.button({
+    const ultBtn = await kit.button({
       x: w - (wideTouch ? 146 : 112),
       y: h - (wideTouch ? 235 : 192),
       width: wideTouch ? 126 : 92,
@@ -501,10 +509,12 @@ export async function playScreen(app, options = {}, resume) {
         touchState.fireUlt = true;
       }
     });
-    void fireBtn;
+    weapons.push(fireBtn, subBtn, ultBtn);
+    fireControl = fireBtn.action;
 
     let stickPointerId = null;
     const onDown = (e) => {
+      if (paused || stickPointerId !== null || e.pointerType !== 'touch') return;
       const rect = app.overlayCanvas.getBoundingClientRect();
       const sx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * w;
       const sy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * h;
@@ -528,12 +538,15 @@ export async function playScreen(app, options = {}, resume) {
       touchState.moveZ = dz;
       paintPad(dx, dz);
     };
-    const onUp = (e) => {
-      if (e.pointerId !== stickPointerId) return;
+    releaseStick = () => {
+      if (stickPointerId === null) return;
       stickPointerId = null;
       touchState.moveX = 0;
       touchState.moveZ = 0;
       paintPad(0, 0);
+    };
+    const onUp = (e) => {
+      if (e.pointerId === stickPointerId) releaseStick();
     };
     window.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
@@ -551,46 +564,66 @@ export async function playScreen(app, options = {}, resume) {
   const keysDown = new Set();
   const pointerAim = { active: false, clientX: 0, clientY: 0, lmb: false, rmb: false };
 
+  function clearPointerAim() {
+    pointerAim.active = pointerAim.lmb = pointerAim.rmb = false;
+  }
+  function clearInput() {
+    keysDown.clear();
+    clearPointerAim();
+    releaseStick?.();
+    sampledHold = touchState.fireMain = touchState.fireSub = touchState.fireUlt = false;
+    for (const button of weapons) {
+      button.setEnabled(false);
+      if (!paused) button.setEnabled(true);
+    }
+  }
+
   const onKeyDown = (e) => {
-    keysDown.add(e.code);
+    if (!paused) keysDown.add(e.code);
   };
   const onKeyUp = (e) => {
     keysDown.delete(e.code);
   };
+  // Touch taps also synthesize mouse events. Only a real mouse may take over aim.
   const onPointerMove = (e) => {
-    if (e.pointerType === 'touch') return;
+    if (paused || e.pointerType !== 'mouse') return;
     pointerAim.active = true;
     pointerAim.clientX = e.clientX;
     pointerAim.clientY = e.clientY;
+    if (e.button === 0 || e.button === 2) updateButtons(e);
   };
-  const onMouseDown = (e) => {
-    if (e.button === 0 && e.clientY > 58) {
-      pointerAim.active = true;
-      pointerAim.clientX = e.clientX;
-      pointerAim.clientY = e.clientY;
-      pointerAim.lmb = true;
-    } else if (e.button === 2) {
-      pointerAim.rmb = true;
+  function updateButtons(e) {
+    pointerAim.lmb = Boolean(e.buttons & 1) && (pointerAim.lmb || e.clientY > 58);
+    pointerAim.rmb = Boolean(e.buttons & 2);
+  }
+  const onPointerDown = (e) => {
+    if (paused) return;
+    if (e.pointerType === 'touch') return clearPointerAim();
+    if (e.pointerType === 'mouse' && (e.button === 2 || e.button === 0 && e.clientY > 58)) {
+      onPointerMove(e);
     }
   };
-  const onMouseUp = (e) => {
-    if (e.button === 0) pointerAim.lmb = false;
-    if (e.button === 2) pointerAim.rmb = false;
+  const onPointerUp = (e) => {
+    if (e.pointerType === 'mouse') updateButtons(e);
   };
   const onContext = (e) => e.preventDefault();
 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('mousedown', onMouseDown);
-  window.addEventListener('mouseup', onMouseUp);
+  window.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+  window.addEventListener('blur', clearInput);
   window.addEventListener('contextmenu', onContext);
   cleanups.push(() => {
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('mousedown', onMouseDown);
-    window.removeEventListener('mouseup', onMouseUp);
+    window.removeEventListener('pointerdown', onPointerDown);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
+    window.removeEventListener('blur', clearInput);
     window.removeEventListener('contextmenu', onContext);
   });
 
@@ -692,12 +725,13 @@ export async function playScreen(app, options = {}, resume) {
       }
     }
 
+    sampledHold = Boolean(fireControl?.pressed);
     const p1Cmd = {
       slot: 'p1',
       moveX: clamp(p1x, -1, 1),
       moveZ: clamp(p1z, -1, 1),
       aimAngle: p1Aim,
-      fireMain: Boolean(pointerAim.lmb || keysDown.has('Space') || keysDown.has('KeyJ') && !twoPlayers || touchState.fireMain),
+      fireMain: Boolean(pointerAim.lmb || keysDown.has('Space') || keysDown.has('KeyJ') && !twoPlayers || touchState.fireMain || sampledHold),
       fireSub: Boolean(pointerAim.rmb || keysDown.has('KeyE') || keysDown.has('ShiftLeft') || touchState.fireSub),
       fireUlt: Boolean(keysDown.has('KeyQ') || touchState.fireUlt)
     };

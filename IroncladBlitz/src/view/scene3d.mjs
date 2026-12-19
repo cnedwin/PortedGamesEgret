@@ -16,7 +16,7 @@ import {
 import { HERO_TANKS } from '../sim/catalog.mjs';
 import { BIOMES } from '../sim/stages.mjs';
 import { serviceBay } from './hangar.mjs';
-import { createArena3D } from './arena3d.mjs';
+import { createArena3D, createCanalTile } from './arena3d.mjs';
 import { createBattlePostFx } from './post-fx.mjs';
 import { createCombatVfx3D } from './shatter-vfx.mjs';
 import { createTankActor3D, createTankGeometryLibrary } from './tank-models.mjs';
@@ -140,7 +140,23 @@ export async function createBattleScene3D(canvas, { backendName = 'webgl2', qual
     for (const pool of [vfx.brickMesh, vfx.metalMesh, vfx.emberMesh, vfx.sparkEmitter]) include(pool);
     try {
       if (renderer.preparePrograms) {
-        await renderer.preparePrograms(programs, { includeAutoInstancing: true });
+        // Water first appears several stages into the campaign. It needs both
+        // the captured scene color and scene depth when lighting the surface.
+        const canal = createCanalTile('foundry');
+        try {
+          // The first frame uses per-team badge colors, a translucent shield
+          // and laser, followed by an unlit shell trail without scene fog.
+          include(arena.badges);
+          include(hangarActor.shieldMesh);
+          programs.push({ mesh: hangarActor.shieldMesh, material: hangarActor.shieldMat, pass: 'depth-prepass' });
+          programs.push({ mesh: vfx.tracer, material: vfx.tracer.material });
+          programs.push({ mesh: arena.floor, material: arena.floor.material, pass: 'depth-prepass' });
+          programs.push({ mesh: canal, material: canal.material, fog: true, receiveShadows: true,
+            transmission: true, softDepth: true });
+          await renderer.preparePrograms(programs, { includeAutoInstancing: true });
+        } finally {
+          canal.dispose();
+        }
       } else {
         // WebGPU derives pipeline layouts from visible meshes. Before the first
         // draw, expose one pooled effect of each kind and both cloaked layouts.

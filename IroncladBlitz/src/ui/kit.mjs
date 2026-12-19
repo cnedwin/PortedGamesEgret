@@ -263,6 +263,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
       const made = await label(root, words, { x: index * each, y: (height - 19) / 2, size: 15, maxWidth: each - 12, weight: 800, align: 'center', width: each, family: SANS });
       faces.push({ key, face, words: made });
     }
+    // The focus outline has no painted bounds until focus enters this row.
     strip.hitArea = { x: 0, y: 0, width, height };
     const group = own(
       createSelectionGroup({
@@ -299,7 +300,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
           ...(semanticParent ? { parent: semanticParent } : {}),
           role: 'radiogroup',
           onFocus: () => keyboard?.focus(id, { visible: true }),
-          describe: () => ({ name: `${text ?? ''} ${options.find(([key]) => key === group.selected)?.[1] ?? ''}`.trim(), bounds: semanticBoundsOf(strip), focused: focusId() === id })
+          describe: () => ({ name: `${text ?? ''} ${options.find(([key]) => key === group.selected)?.[1] ?? ''}`.trim(), bounds: { ...strip.localToGlobal(0, 0), width, height }, focused: focusId() === id })
         })
       );
     return { id, group, paint };

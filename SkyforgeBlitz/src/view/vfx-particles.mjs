@@ -93,6 +93,9 @@ export function createBattleVfx3D(scene) {
   });
   const debrisMesh = new InstancedMesh3D(rockGeom, debrisMat, MAX_DEBRIS);
   debrisMesh.count = MAX_DEBRIS;
+  // Declare both instance colour streams before the first explosion so
+  // preparePrograms warms exactly the variants used by the live pools.
+  debrisMesh.setColorAt(0, 1, 1, 1);
   debrisMesh.frustumCulled = false;
   root.addChild(debrisMesh);
 
@@ -106,6 +109,7 @@ export function createBattleVfx3D(scene) {
   });
   const smokeMesh = new InstancedMesh3D(sphereGeom, smokeMat, MAX_SMOKE);
   smokeMesh.count = MAX_SMOKE;
+  smokeMesh.setColorAt(0, 1, 1, 1);
   smokeMesh.frustumCulled = false;
   root.addChild(smokeMesh);
 

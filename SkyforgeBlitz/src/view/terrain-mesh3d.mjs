@@ -212,7 +212,7 @@ function decorateChunk(terrain,theme,start,end,root,material) {
   return cast.idx.length ? cast.mesh(root,material) : null;
 }
 
-export function createTerrainView3D(terrain, theme) {
+export function createTerrainView3D(terrain, theme, { prepareOnly = false } = {}) {
   const root = new Object3D();
   root.name = 'SkyforgeIslands3D';
   const isVolcano = theme.biome === 'volcano' || theme.biome === 'boss_volcano';
@@ -233,7 +233,8 @@ export function createTerrainView3D(terrain, theme) {
   material.shader = shader;
 
   const chunkMeshes = [];
-  for (let c = 0; c < terrain.chunks; c++) {
+  const count = prepareOnly ? 1 : terrain.chunks;
+  for (let c = 0; c < count; c++) {
     const geom = new Geometry3D();
     geom.setAttribute('position', new Attribute3D(new Float32Array(9), 3));
     geom.setAttribute('normal', new Attribute3D(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
@@ -271,7 +272,7 @@ export function createTerrainView3D(terrain, theme) {
     syncedVersion = terrain.version;
   }
 
-  rebuildDirtyChunks(true);
+  if (!prepareOnly) rebuildDirtyChunks(true);
 
   return {
     root,
