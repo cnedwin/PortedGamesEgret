@@ -610,22 +610,31 @@ export async function playScreen(app, matchOptions = {}, resume) {
   let angleSoundCooldown = 0;
   let endTransitionTimer = resume?.endTransitionTimer ?? 0;
 
+  // The engine ends a press on both release and cancellation. Only an
+  // accepted release activates the button, so a lost contact must not fire.
+  let releasedPower = 0;
   const fireControl = kit.own(
     createActionControl({
       input: app.game.pointer,
       target: fireFace,
       onPressChange: (pressed) => {
         if (pressed) {
-          if (canHumanAct()) {
+          releasedPower = 0;
+          if (canHumanAct() && !chargingKey) {
             chargingButton = true;
             chargePower = 6;
             chargeDir = 1;
           }
         } else if (chargingButton) {
           chargingButton = false;
-          commitChargeFire();
+          releasedPower = chargePower;
+          chargePower = 0;
         }
         paintFireButton();
+      },
+      onActivate: () => {
+        if (releasedPower && canHumanAct()) commitChargeFire(releasedPower);
+        releasedPower = 0;
       }
     })
   );
@@ -666,15 +675,15 @@ export async function playScreen(app, matchOptions = {}, resume) {
         const actor = getHumanControllableActor(match);
         if (!actor || match.hotseatBannerPending) {
           // 非瞄准阶段拖拽可自由平移侦察全图
-          if (gesture.phase === 'move') {
-            app.worldView.panBy(-gesture.deltaX * 0.025, gesture.deltaY * 0.025);
+          if (gesture.phase === 'start' || gesture.phase === 'move') {
+            app.worldView.panBy(-gesture.dx * 0.025, gesture.dy * 0.025);
           }
           return;
         }
         if (gesture.phase === 'start' || gesture.phase === 'move') {
           // 反向弹弓矢量：向后下方拉，炮弹向前上方射！
-          const pullX = gesture.startX - gesture.x;
-          const pullY = -(gesture.startY - gesture.y); // 屏幕向下拉 = 向上仰射
+          const pullX = -gesture.totalX;
+          const pullY = gesture.totalY; // 屏幕向下拉 = 向上仰射
           const dist = Math.hypot(pullX, pullY);
           if (dist < 14) {
             dragAim = null;
@@ -769,13 +778,13 @@ export async function playScreen(app, matchOptions = {}, resume) {
     if (res.ok) app.sound.play('mod_toggle');
   }
 
-  function commitChargeFire() {
+  function commitChargeFire(amount = chargePower) {
     const actor = getHumanControllableActor(match);
     if (!actor) {
       chargePower = 0;
       return;
     }
-    const power = clamp(Math.round(chargePower), 6, 100);
+    const power = clamp(Math.round(amount), 6, 100);
     chargePower = 0;
     applyTurnCommand(match, {
       actorId: actor.id,

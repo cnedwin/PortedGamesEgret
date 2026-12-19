@@ -44,6 +44,11 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 ## 人工与真机结果 · By hand and on devices
 
+### 2026-12-19 · 战役操作与首次绘制 · Campaign input and first use
+
+- Edge 159，WebGL2，六次新进程，固定首关战术。从第一炮到结算，首爆前声明碎片与烟雾的实例颜色后，三次最长帧间隔由 525 / 566.6 / 691.7 ms 降至 20.7 / 25 / 25 ms。不含出战加载。 · Six fresh Edge runs on the same opening route. Declaring the debris and smoke instance colours before program preparation reduced peak frame intervals between first fire and results from 525 / 566.6 / 691.7 ms to 20.7 / 25 / 25 ms. Deployment is excluded.
+- Fold7 真机脚本触控，第一关选连发与三叉戟，反拉发射后三星通过，刷新保留星数和第二关。 · Scripted touch on the Fold7 combined a volley with Trident and released a reverse drag. Three stars and the next stage survived a reload.
+
 ### 2026-12-19 · 立体场景与操作复测 · Scene and control checks
 
 - Node 26.7.0，15 项单测。验收脚本覆盖三叉戟开火、弹坑、转屏和首领、中英切换、退出、坏档提示及异步文字释放。结算由测试局面触发。标题、设置和首战的三组同尺寸截图均已对照。 · 15 Node tests. The browser walk covers Trident shots, craters, rotation and the raid, language changes, exit, broken saves and pending label disposal. A test fixture triggers victory. Title, settings and battle images were reviewed side by side.

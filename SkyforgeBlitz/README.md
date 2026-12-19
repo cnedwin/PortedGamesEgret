@@ -42,6 +42,7 @@ Skyforge Blitz is a turn-based artillery game built on [Egret Engine 7.3.0](http
 
 - `node --test test/*.test.mjs` 覆盖地形、弹道、存档、模型关节、后坐、巨龙部件与资源释放。 · Tests cover simulation, saves, recoil, the dragon and resource ownership.
 - `node vendor/egret.mjs check --strict` 核验源码和引擎入口。 · Validate source and engine imports.
+- `node test/controls.mjs` 验证反向拖拽的角度和力度、蓄力取消与松手单发。 · Checks reverse drag angle and power, cancelled charges and single shots on release.
 - `node test/accept.mjs` 对比标题、设置、首战，验证移动、三叉戟齐射、弹坑、首领进场和结算存档。结算用测试局面触发。 · Browser checks include campaign fire and craters, the raid and a staged victory for save verification.
 - 设备与取样条件见 [QUALITY.md](QUALITY.md)。 · See the quality log for devices and measurement conditions.
 

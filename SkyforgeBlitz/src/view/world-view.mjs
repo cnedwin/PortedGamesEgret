@@ -60,6 +60,27 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
   const postFx = installSkyforgePostFx(renderer, backend.createCustomPost3D);
 
   let mounted = null;
+  let titleFrames = 0;
+
+  // Let the title render first. Prepare one empty chunk and the effects off-scene
+  // without building terrain, touching dirty flags or waiting for the driver.
+  async function warmBattlePrograms(match) {
+    const terrain = createTerrainView3D(match.terrain, match.theme, { prepareOnly: true });
+    const vfx = createBattleVfx3D(new Scene3D());
+    try {
+      const meshes = [terrain.chunkMeshes[0], ...vfx.root.children];
+      const requests = meshes.filter(mesh => mesh.geometry && mesh.material).map(mesh => ({
+        mesh,
+        material: mesh.material,
+        receiveShadows: renderer.shadowsEnabled && mesh.receiveShadow
+      }));
+      await renderer.preparePrograms(requests);
+    } finally {
+      terrain.dispose();
+      vfx.dispose();
+    }
+  }
+
   let timeSeconds = 0;
   let userZoom = 1.0; // < 1 拉近特写，> 1 拉远纵览全图
   let panOffsetX = 0;
@@ -390,6 +411,9 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
         reducedMotion
       );
       renderer.render(scene, camera);
+      if (mounted?.showcase && match && ++titleFrames === 12 && renderer.preparePrograms) {
+        void warmBattlePrograms(match).catch(() => {});
+      }
     },
     dispose() {
       clearMounted();

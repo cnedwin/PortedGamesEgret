@@ -44,6 +44,11 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 ## 人工与真机结果 · By hand and on devices
 
+### 2026-12-19 · 战役操作与首次绘制 · Campaign input and first use
+
+- Edge 159，WebGL2。新建浏览器配置，从机库选猛犸，经前四关开进运河。预热水面颜色和深度采样所需的程序后，第五关最长帧间隔从 492.1 ms 降至 12.5 ms。此组比较不含机库加载。 · In two fresh Edge profiles the Mammoth fought through the first four sectors. Warming the canal shader with scene colour and depth reduced the longest sector-five frame interval from 492.1 to 12.5 ms. Hangar loading is excluded.
+- Fold7 真机脚本触控，选车、摇杆配合开火、前两关胜利、解锁第三关及重载存档。浏览器的独立控件测试会冻结敌军并限制弹药以核对开火次数，战役实测不作这些改动。 · Scripted touch on the Fold7 selected a chassis, steered and fired, cleared two sectors and preserved the sector-three unlock across reload. Only the isolated browser control test freezes enemies and limits ammunition to count shots.
+
 ### 2026-12-19 · 立体场景与操作复测 · Scene and control checks
 
 - Node 26.7.0，20 项单测。验收脚本覆盖转向、主炮、暂停、转屏和继续、中英切换、退出、坏档提示及异步文字释放。结算由测试局面触发。标题、设置和首战的三组同尺寸截图均已对照。 · 20 Node tests. The browser walk covers steering, the cannon, pause, rotation and resume, language changes, exit, broken saves and pending label disposal. A test fixture triggers victory. Title, settings and battle images were reviewed side by side.

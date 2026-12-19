@@ -39,6 +39,26 @@ const TMP_POS = new Float32Array(3);
 const TMP_SCALE = new Float32Array([1, 1, 1]);
 const TMP_QUAT = new Float32Array([0, 0, 0, 1]);
 
+// The warm-up tile and every live canal must share the same material features.
+export function createCanalTile(biome) {
+  return createWater3D({
+    width: TILE_SIZE,
+    depth: TILE_SIZE,
+    segments: 10,
+    color: biome === 'foundry' ? 0x0e4d6e : 0x165b7a,
+    deepColor: 0x071d2e,
+    amplitude: 0.025,
+    wavelength: 1.8,
+    speed: 1.1,
+    roughness: 0.34,
+    clarity: 0.19,
+    depthFade: 0.102,
+    foamWidth: 0.016,
+    caustics: 0.12,
+    reflectionSize: 0
+  });
+}
+
 export function createArena3D(scene) {
   const root = scene.addChild(new Object3D());
   root.name = 'ironclad-arena';
@@ -139,6 +159,7 @@ export function createArena3D(scene) {
   const bracketGeo=factionBrackets();
   const bracketMat=createUnlitMaterial3D({color:0xffffff,toneMapped:false});
   const badges=root.addChild(new InstancedMesh3D(bracketGeo,bracketMat,COLS*ROWS));
+  badges.setColorAt(0, 1, 1, 1);
   for(const batch of [tileShadows,contacts,badges]) {
     batch.count=0;
     batch.castShadow=false;
@@ -252,22 +273,7 @@ export function createArena3D(scene) {
         const t = world.grid.tiles[tileIndex(c, r)];
         const center = tileCenterWorld(c, r);
         if (t === TILE.WATER) {
-          const water = createWater3D({
-            width: TILE_SIZE,
-            depth: TILE_SIZE,
-            segments: 10,
-            color: world.biome === 'foundry' ? 0x0e4d6e : 0x165b7a,
-            deepColor: 0x071d2e,
-            amplitude: 0.025,
-            wavelength: 1.8,
-            speed: 1.1,
-            roughness: 0.34,
-            clarity:0.19,
-            depthFade:0.102,
-            foamWidth:0.016,
-            caustics:0.12,
-            reflectionSize: 0
-          });
+          const water = createCanalTile(world.biome);
           water.setPosition(center.x, 0.04, center.z);
           waterGroup.addChild(water);
           waterTiles.push(water);
@@ -365,6 +371,7 @@ export function createArena3D(scene) {
   return {
     root,
     floor,
+    badges,
     addScorchMark,
     addTrackMark,
     loadStage(world) {

@@ -158,8 +158,8 @@ export const WORDS = {
   defeatTitle: { zh: '防线失守', en: 'DEFEAT' },
   drawTitle: { zh: '同归于尽', en: 'DRAW' },
   resultSummary: {
-    zh: '总伤害 {dmg} · 命中 {hits}/{shots} · 坠渊秒杀 {pitfalls} · 回合数 {turns}',
-    en: 'Damage {dmg} · Hits {hits}/{shots} · Pitfall K.O.s {pitfalls} · Turns {turns}'
+    zh: '伤害 {dmg} · 发射 {shots} 轮 · 命中 {hits} 次 · 坠渊 {pitfalls} · 回合 {turns}',
+    en: 'Damage {dmg} · Salvos {shots} · Hits {hits} · Ring-outs {pitfalls} · Turns {turns}'
   },
   starsEarned: { zh: '战术评级：{stars}', en: 'Tactical Rating: {stars}' }
 };

@@ -324,6 +324,7 @@ export function createScreenKit(game, scope, {
       });
       faces.push({ key, face, words: made });
     }
+    // The focus outline has no painted bounds until focus enters this row.
     strip.hitArea = { x: 0, y: 0, width, height };
     const group = own(
       createSelectionGroup({
@@ -368,7 +369,7 @@ export function createScreenKit(game, scope, {
           onFocus: () => keyboard?.focus(id, { visible: true }),
           describe: () => ({
             name: `${text ?? ''} ${options.find(([key]) => key === group.selected)?.[1] ?? ''}`.trim(),
-            bounds: semanticBoundsOf(strip),
+            bounds: { ...strip.localToGlobal(0, 0), width, height },
             focused: focusId() === id
           })
         })
