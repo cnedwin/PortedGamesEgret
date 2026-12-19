@@ -70,6 +70,18 @@ test('counts current World3D APIs separately from projection helpers and unused 
   assert(!detectCapabilities("import { InstancedMesh3D } from '@egret/engine/world3d';").has('InstancedMesh3D'));
 });
 
+test('counts calls to scene, performance, audio and player services separately from imports', () => {
+  for (const id of ['createWorld3DApp', 'createWorld3DView', 'createDynamicResolution3D', 'createWorld3DStats',
+    'createPositionalAudio3D', 'createActionControl', 'createUiSemantics', 'createSaveStore', 'createTextTable']) {
+    assert(detectCapabilities(id + '(options)').has(id), id);
+    assert(detectCapabilities('backend.' + id + ' (options)').has(id), id);
+    assert(!detectCapabilities('import { ' + id + ' } from "@egret/engine"').has(id), id);
+    assert(!detectCapabilities('pre' + id + '()').has(id), id);
+    assert(!detectCapabilities(id + 'Mock()').has(id), id);
+    assert(MATRIX.rows.some(row => row.id === id && row.kind === 'api'), id);
+  }
+});
+
 test('distinguishes a bundled Egret Bones player call from a rig mention or Spine import', () => {
   const player = "import { createBonesPlayer } from './bones-runtime/egret-bones.mjs';";
   assert(detectCapabilities(player + '\ncreateBonesPlayer(rig);').has('EgretBones'));

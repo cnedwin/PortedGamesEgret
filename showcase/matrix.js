@@ -17,7 +17,7 @@ const WORDS = {
     title: '引擎能力矩阵',
     lead: '查找各款游戏使用的模块入口和关键 API。圆点链接到直接使用或经上层接口使用的游戏源码。运行效果、性能和真机兼容性以各案例的验收记录为准。',
     baseline: '入口清单基准',
-    pins: '各游戏的运行版本以各自的引擎副本为准。',
+    pins: '内置引擎', gamesOn: (v, n) => v + '（' + n + ' 款）',
     search: '查找能力',
     placeholder: '输入 API、模块名或中文名称',
     game: '游戏',
@@ -65,7 +65,7 @@ const WORDS = {
     title: 'Engine capability matrix',
     lead: 'Find the module entry points and key APIs used by each game. Each dot links to game source that imports, calls or reaches the capability through a public interface. See the case’s verification records for runtime behavior, performance and device compatibility.',
     baseline: 'Export list baseline',
-    pins: 'Each game runs on its own pinned engine copy.',
+    pins: 'Engine versions', gamesOn: (v, n) => v + ' (' + n + ')',
     search: 'Find a capability',
     placeholder: 'Enter an API, module or feature name',
     game: 'Game',
@@ -157,6 +157,18 @@ function table(rows, folders) {
 }
 
 function renderTables() {
+  const t = WORDS[lang];
+  const pins = $('[data-pins]');
+  if (game.value) {
+    const link = document.createElement('a');
+    link.href = REPO + game.value + '/vendor/SOURCE.md';
+    link.textContent = nameOf(game.value) + ' · Egret ' + MATRIX.versions[game.value];
+    pins.replaceChildren(link);
+  } else {
+    const counts = new Map();
+    for (const v of Object.values(MATRIX.versions)) counts.set(v, (counts.get(v) ?? 0) + 1);
+    pins.textContent = t.pins + ' · ' + [...counts].map(([v, n]) => t.gamesOn(v, n)).join(' / ');
+  }
   const query = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const folders = coverage.value === 'none' ? [] : game.value ? [game.value] : MATRIX.games;
   const rows = MATRIX.rows.filter((row) => {
@@ -223,7 +235,7 @@ function render() {
   if (MATRIX.commit) {
     $('[data-baseline-row]').hidden = false;
     $('[data-baseline]').href = ENGINE + MATRIX.commit;
-    $('[data-baseline]').textContent = MATRIX.commit.slice(0, 7);
+    $('[data-baseline]').textContent = (MATRIX.version ? 'Egret ' + MATRIX.version + ' · ' : '') + MATRIX.commit.slice(0, 8);
   }
   const button = $('.lang');
   button.textContent = t.langButton;

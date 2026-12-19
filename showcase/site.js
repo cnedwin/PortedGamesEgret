@@ -1,4 +1,5 @@
 import { FEATURED_ID, GAMES } from './games.js';
+import { MATRIX } from './capabilities.js';
 import { ADMIN_URL } from './admin-url.js';
 
 const REPO = 'https://github.com/cnedwin/PortedGamesEgret';
@@ -8,7 +9,8 @@ const LANG_KEY = 'egret-demos-lang';
 const WORDS = {
   zh: {
     brand: '白鹭游戏案例', heroEngine: '新白鹭引擎', heroCases: '游戏案例',
-    heroLead: '试玩基于白鹭引擎 7.2.6 开发的 2D 与 3D 游戏，查看实机画面和源码。',
+    release: '引擎正式版', runtime: '内置引擎',
+    heroLead: '试玩白鹭引擎开发的 2D 与 3D 游戏，查看实机画面、引擎版本和项目源码。',
     matrix: '能力矩阵', engine: '引擎源码', repo: '游戏源码', admin: '展示站管理', browse: '浏览游戏',
     all: '全部游戏', full: '全部', '3d': '3D', '2d': '2D',
     count: (count) => `${count} 款游戏`, filterLabel: '按渲染类型筛选', featured: '精选案例',
@@ -23,7 +25,8 @@ const WORDS = {
   },
   en: {
     brand: 'Egret Showcase', heroEngine: 'Egret Rebuild', heroCases: 'Game Showcase',
-    heroLead: 'Play 2D and 3D games built with Egret 7.2.6, see gameplay screenshots and explore the code.',
+    release: 'Stable release', runtime: 'Engine version',
+    heroLead: 'Play 2D and 3D games built with Egret. Explore screenshots, engine versions and source code.',
     matrix: 'Capability matrix', engine: 'Engine source', repo: 'Game source', admin: 'Showcase admin', browse: 'Browse games',
     all: 'All games', full: 'All', '3d': '3D', '2d': '2D',
     count: (count) => `${count} games`, filterLabel: 'Filter by rendering type', featured: 'Featured case',
@@ -83,6 +86,7 @@ function caption(game, index) {
 function renderWords() {
   const words = WORDS[lang];
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  $('meta[name="description"]').content = words.heroLead;
   for (const node of document.querySelectorAll('[data-t]')) node.textContent = words[node.dataset.t];
   for (const node of document.querySelectorAll('[data-t-label]')) node.setAttribute('aria-label', words[node.dataset.tLabel]);
   for (const link of document.querySelectorAll('.matrix-link')) link.href = `capabilities.html?lang=${lang}`;
@@ -141,7 +145,7 @@ function renderCase(game) {
     <nav class="case-path" aria-label="${words.navigation}"><a href="#/">← ${words.back}</a></nav>
     <section class="case-hero">
       <div class="case-intro">
-        <p class="case-meta">${escape(game.genre[lang])} <span aria-hidden="true">·</span> ${words[game.kind]}</p>
+        <p class="case-meta">${escape(game.genre[lang])} · ${words[game.kind]} · <a href="${REPO}/blob/main/${game.folder}/vendor/SOURCE.md">${words.runtime} ${escape(MATRIX.versions[game.folder])}</a></p>
         <h1 tabindex="-1">${title}</h1>
         <p>${escape(game.summary[lang])}</p>
         <div class="actions">

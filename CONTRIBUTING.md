@@ -14,6 +14,10 @@ The showcase reads its catalog from `showcase/games.js`. Add an entry with Chine
 
 提交前运行 `npm run check:showcase` 检查案例、源码路径、能力矩阵和图片。 Run `npm run check:showcase` to verify the catalog, source paths, matrix and images.
 
+更新正式版时，将引擎检出到对应的 `vX.Y.Z` 标签，运行 `node tools/capability-matrix.mjs --engine <引擎检出路径>`。命令会同步入口清单、版本映射、README 和矩阵。平时新增案例或更新游戏副本后，运行 `node tools/capability-matrix.mjs` 即可。版本取自各游戏的 `vendor/SOURCE.md`，未匹配正式标签时显示短提交号。提交前运行 `node tools/capability-matrix.mjs --check`。
+
+For a new release, check out its `vX.Y.Z` tag in the engine repository and run `node tools/capability-matrix.mjs --engine <engine-checkout>` to refresh the export list, version mapping, README and matrix. After adding a game or updating a copy, run `node tools/capability-matrix.mjs` to reuse the pinned list. Each game's `vendor/SOURCE.md` determines its version. Unmatched revisions show a short commit ID. Run `node tools/capability-matrix.mjs --check` before committing.
+
 
 ## 公开站发布 · Public Pages releases
 

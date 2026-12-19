@@ -2,11 +2,11 @@
 
 **[进入游戏展示库](https://cnedwin.github.io/PortedGamesEgret/) · [Browse and play the games](https://cnedwin.github.io/PortedGamesEgret/?lang=en)**
 
-引擎正式版 · Engine release [Egret Rebuild 7.3.0](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.3.0) ([`78a87ea3`](https://github.com/cnedwin/Egret_rebuild/commit/78a87ea3df23bc607fb483bd08fbf842ba49afab)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
+引擎能力矩阵基准 · Matrix baseline [Egret Rebuild 7.3.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.3.1) ([`bf18c6c9`](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
 
-所有游戏都使用这一正式版。各游戏的引擎版本见所在目录的 `vendor/SOURCE.md`。
+各游戏的实际引擎版本见[版本清单](CAPABILITIES.md)或对应目录的 `vendor/SOURCE.md`。
 
-Every game uses this release. Each game records its engine revision in `vendor/SOURCE.md`.
+See the [version list](CAPABILITIES.md) or each game's `vendor/SOURCE.md` for its actual engine revision.
 
 <!-- showcase-catalog:start -->
 <!-- Generated from showcase/games.js. Run npm run showcase:readme. -->

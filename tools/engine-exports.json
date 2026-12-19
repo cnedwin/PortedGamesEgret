@@ -1,5 +1,9 @@
 {
   "commit": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
+  "releases": {
+    "78a87ea3df23bc607fb483bd08fbf842ba49afab": "7.3.0",
+    "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8": "7.3.1"
+  },
   "entries": [
     "@egret/engine",
     "@egret/engine/webgpu",
