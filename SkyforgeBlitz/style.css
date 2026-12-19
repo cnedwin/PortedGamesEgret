@@ -1,0 +1,43 @@
+/* 全窗口 2.5D 立体战场容器：底部 #world 承载 World3D 渲染，createWorld3DOverlay 自动在其上方叠放自适应透明 2D 舞台。 */
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: #0b1222;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#frame {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 65% 35%, #1e3b70 0%, #0b1222 78%);
+}
+#world {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+}
+#loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  color: #f6f8ff;
+  font: 700 17px/1.4 "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

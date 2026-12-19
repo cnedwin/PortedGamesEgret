@@ -11,12 +11,12 @@ Every game uses this release. Each game records its engine revision in `vendor/S
 <!-- showcase-catalog:start -->
 <!-- Generated from showcase/games.js. Run npm run showcase:readme. -->
 
-直接在浏览器试玩 27 款白鹭游戏 Demo（13 款 2D，14 款 3D）。每个案例提供实拍截图和引擎能力说明。
+直接在浏览器试玩 28 款白鹭游戏 Demo（13 款 2D，15 款 3D）。每个案例提供实拍截图和引擎能力说明。
 
-Play 27 Egret demos in your browser (13 2D, 14 3D). Each case study includes gameplay screenshots and engine features.
+Play 28 Egret demos in your browser (13 2D, 15 3D). Each case study includes gameplay screenshots and engine features.
 
 <details>
-<summary>展开 27 款游戏索引 · Browse all 27 games</summary>
+<summary>展开 28 款游戏索引 · Browse all 28 games</summary>
 
 | 游戏 · Game | 类型 · Type | 试玩 · Play |
 | --- | --- | --- |
@@ -47,6 +47,7 @@ Play 27 Egret demos in your browser (13 2D, 14 3D). Each case study includes gam
 | [锣鼓经 · Opera Drums](https://cnedwin.github.io/PortedGamesEgret/#/drums) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/OperaDrums/) |
 | [洗冤笔录 · The Inquest Scrolls](https://cnedwin.github.io/PortedGamesEgret/#/inquest) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/InquestScrolls/) |
 | [鲁班造桥 · Luban's Bridges](https://cnedwin.github.io/PortedGamesEgret/#/luban) | 2D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/LubanBridge/) |
+| [天穹轰炸：奥术铁砧 · Skyforge Blitz](https://cnedwin.github.io/PortedGamesEgret/#/skyforge) | 3D | [试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/) |
 
 </details>
 
@@ -267,6 +268,14 @@ A Southern Song judicial intendant reopens five inquest forms from Baipin County
 Your bridge holds a porter. Will it take a stone wagon? Follow the guide one stroke at a time, then try your own designs across 25 levels in five regions. Watch the stress peak as the convoy crosses. If the bridge fails, a red ring marks the first break. Earn three seals by getting everyone across within budget and without a single break. In the sandbox, mix six load types in up to three slots and test the same bridge again.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/LubanBridge/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/luban) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/luban) · [游戏指南 / Guide](LubanBridge/README.md)
+
+### 天穹轰炸：奥术铁砧 · Skyforge Blitz
+
+选四位欧美潮玩火炮英雄之一，在可完全炸穿的三维浮空水晶岛与黑曜熔炉台上算风高抛。管理体力与 CT 行动延迟队列，自由叠加上弹连发、三叉戟、跃迁飞梭与全屏怒气必杀——既能用三叉戟掏空立足点把对手埋入风暴深渊，也能在六关远征终章击碎机械熔岩龙的背部火炮、高抛贯通胸口炉芯弱点。内置逆向风偏求解高智商 AI、同屏双人热座与三项神射靶场试炼。
+
+Command four stylized artillery heroes across destructible 3D floating crystal islands and obsidian forge ledges. Read the wind, balance stamina against the CT turn-delay queue, and stack Volley +2, Trident, Blink-Jet and POW ultimates to excavate enemy footing for pitfall K.O.s or shatter the Colossal Mecha-Drake’s dorsal turrets and exposed furnace core across Campaign, Boss Raid, Tactical AI Skirmish, 2P Hotseat and Trick-Shot Trials.
+
+[在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/skyforge) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/skyforge) · [游戏指南 / Guide](SkyforgeBlitz/README.md)
 
 <!-- showcase-catalog:end -->
 

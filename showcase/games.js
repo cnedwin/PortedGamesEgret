@@ -1025,4 +1025,42 @@ export const GAMES = [
       },
     ],
   },
+  {
+    id: 'skyforge', folder: 'SkyforgeBlitz', kind: '3d',
+    scenes: [
+      { zh: "齿轮飞艇船坞 · 巴克轰出三叉戟双螺旋彩焰，对岸浮空岛留下炽热熔岩裂纹弹坑", en: "Skyship Gear Dock · Boomer Buck fires a Trident double-helix volley as a glowing molten crater scars the opposite island" },
+      { zh: "终焉巨龙熔炉塔 · 机械熔岩龙敞开胸腔炉芯蓄力，薇拉召唤天基轨道雷击破招", en: "Mecha-Drake Citadel · Ignis-09 exposes its blazing chest furnace over the lava sea as Volt Vex strikes with an Orbital Plasma Lance" },
+      { zh: "雷暴水晶石拱岛 · 奇点引力黑洞扭曲视界，将悬崖边的强敌拽入深渊", en: "Tempest Crystal Arch · A Gravity Singularity warps space beside the stone arch above the storm sea" },
+    ],
+    zh: "天穹轰炸：奥术铁砧", en: "Skyforge Blitz",
+    genre: { zh: "2.5D 立体破坏弹射对战", en: "2.5D destructible artillery tactics" },
+    summary: { zh: "选四位欧美潮玩火炮英雄之一，在可完全炸穿的三维浮空水晶岛与黑曜熔炉台上算风高抛。管理体力与 CT 行动延迟队列，自由叠加上弹连发、三叉戟、跃迁飞梭与全屏怒气必杀——既能用三叉戟掏空立足点把对手埋入风暴深渊，也能在六关远征终章击碎机械熔岩龙的背部火炮、高抛贯通胸口炉芯弱点。内置逆向风偏求解高智商 AI、同屏双人热座与三项神射靶场试炼。", en: "Command four stylized artillery heroes across destructible 3D floating crystal islands and obsidian forge ledges. Read the wind, balance stamina against the CT turn-delay queue, and stack Volley +2, Trident, Blink-Jet and POW ultimates to excavate enemy footing for pitfall K.O.s or shatter the Colossal Mecha-Drake’s dorsal turrets and exposed furnace core across Campaign, Boss Raid, Tactical AI Skirmish, 2P Hotseat and Trick-Shot Trials." },
+    features: [
+      {
+        title: { zh: "立体岩层挖坑与熔岩焦痕", en: "3D SDF craters and molten rims" },
+        description: { zh: "分块 2D 有符号距离场实时挤出带厚度的三维岛屿与天然石拱桥；逐像素沃罗诺伊着色器描绘玄武岩晶脉，每次爆炸切开的立体截面都会亮起随回合冷却的炽热余烬裂纹。", en: "A chunked 2D signed distance field extrudes thick 3D islands and stone arches on the fly, while a per-pixel Voronoi shader lights arcane crystal veins and cooling molten fissures around every fresh crater." },
+        source: 'src/view/terrain-mesh3d.mjs',
+      },
+      {
+        title: { zh: "潮玩骨骼英雄与机械巨龙", en: "SDF-rigged heroes and the Mecha-Drake" },
+        description: { zh: "四位火炮手由引擎的 SDF 蒙皮骨架生成，炮管随脚下坡度仰角精确俯仰并带开火后坐力；熔炉铁塔上的巨型机械熔岩龙拥有独立计伤的背部火炮阵列与胸腔弱点。", en: "Four chunky gunners are sculpted and skinned in code with recoiling cannons constrained by terrain slope, facing a multi-part Mecha-Drake whose dorsal turrets shatter and chest core staggers under high-arc fire." },
+        source: 'src/view/heroes3d.mjs',
+      },
+      {
+        title: { zh: "双螺旋尾迹与折射冲击波", en: "Helical trails and shockwave refraction" },
+        description: { zh: "飞行炮弹拖出三条交缠的双螺旋霓虹彩带与音爆烟环，爆轰碎石在 SDF 岩面上真实二次弹跳；自定义 GLSL/WGSL 后处理同时在 WebGL2 与 WebGPU 下绘制空气折射冲击波与黑洞引力透镜。", en: "Shells weave triple-ribbon helical plasma trails while 3D rock shards bounce down carved ledges, paired with dual GLSL/WGSL screen-space shockwave chromatic refraction and black-hole lens warping." },
+        source: 'src/view/post-fx.mjs',
+      },
+      {
+        title: { zh: "逆向算风 AI 与帧同步协议", en: "Inverse-ballistic AI and lockstep seam" },
+        description: { zh: "高阶 AI 用同一套固定步长物理积分反解逆风高抛弹道，懂得用跃迁飞梭跳出深坑、开三叉戟挖穿薄崖；全部操作序列化为带状态校验和的确定性回合指令。", en: "Grandmaster AI integrates wind-drifted high-arc trajectories, escapes craters with Blink-Jet and hunts pitfall K.O.s, all through deterministic checksummed turn commands ready for lockstep transport." },
+        source: 'src/sim/tactical-ai.mjs',
+      },
+      {
+        title: { zh: "双模式拉弓与立体声铜管战歌", en: "Dual-mode aiming and synthesized brass" },
+        description: { zh: "既可按经典刻度槽配合上回合黄金记忆游标微调力度，也可在触屏上反向拉弓拖拽并发捏合缩放全图；双总线混音器实时合成欧美铜管进行曲、重金属铁砧首领曲与声像定位炮响。", en: "Shoot with a classic power gauge and previous-shot memory tick or drag-slingshot directly on the battlefield with pinch zoom, backed by synthesized stereo brass marches, industrial boss riffs and panned artillery foley." },
+        source: 'src/audio/sound.mjs',
+      },
+    ],
+  },
 ];

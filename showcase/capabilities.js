@@ -1,6 +1,6 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "f89fd5faa4ae49d08c0a0f9f271b143e0db4509c",
+ "commit": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
  "games": [
   "CanalWatch",
   "FengshenChronicle",
@@ -24,6 +24,7 @@ export const MATRIX = {
   "SandScroll",
   "Shanhai",
   "SkyboundPress",
+  "SkyforgeBlitz",
   "SnowTemple",
   "StarBanner",
   "TaiwanMahjong",
@@ -123,6 +124,10 @@ export const MATRIX = {
     {
      "game": "SkyboundPress",
      "file": "SkyboundPress/src/main.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/screens.mjs"
     },
     {
      "game": "SnowTemple",
@@ -273,6 +278,10 @@ export const MATRIX = {
      "file": "SkyboundPress/src/fox.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/view/world-view.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/main.mjs"
     },
@@ -332,6 +341,10 @@ export const MATRIX = {
      "file": "SkyboundPress/src/main.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/main.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/main.mjs"
     },
@@ -373,6 +386,10 @@ export const MATRIX = {
     {
      "game": "Rally",
      "file": "Rally/src/main.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/main.mjs"
     },
     {
      "game": "Wulin",
@@ -431,6 +448,10 @@ export const MATRIX = {
     {
      "game": "OneScroll",
      "file": "OneScroll/src/scroll-ui.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/screens.mjs"
     }
    ]
   },
@@ -552,6 +573,10 @@ export const MATRIX = {
     {
      "game": "SkyboundPress",
      "file": "SkyboundPress/src/ui/press-ui.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/ui/kit.mjs"
     },
     {
      "game": "SnowTemple",
@@ -893,6 +918,10 @@ export const MATRIX = {
      "file": "SkyboundPress/src/ui/press-ui.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/ui/combat-font.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/ui/combat-font.mjs"
     },
@@ -937,6 +966,12 @@ export const MATRIX = {
      "file": "TeaHorseRoad/src/ui/screens.mjs"
     }
    ]
+  },
+  {
+   "id": "@egret/engine/web/background",
+   "kind": "entry",
+   "label": "@egret/engine/web/background",
+   "games": []
   },
   {
    "id": "@egret/engine/web/loop",
@@ -1035,6 +1070,10 @@ export const MATRIX = {
      "file": "SkyboundPress/src/audio/sound.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/saves.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/saves.mjs"
     },
@@ -1124,6 +1163,10 @@ export const MATRIX = {
     {
      "game": "SkyboundPress",
      "file": "SkyboundPress/src/main.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/main.mjs"
     },
     {
      "game": "SnowTemple",
@@ -1318,6 +1361,10 @@ export const MATRIX = {
      "file": "SkyboundPress/src/audio/sound.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/audio/sound.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/web-audio.mjs"
     },
@@ -1417,6 +1464,10 @@ export const MATRIX = {
      "file": "Shanhai/src/ui/accessibility.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/ui/kit.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/ui/combat-hud.mjs"
     },
@@ -1478,6 +1529,10 @@ export const MATRIX = {
     {
      "game": "Rally",
      "file": "Rally/src/ui/host.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/main.mjs"
     },
     {
      "game": "SnowTemple",
@@ -1577,6 +1632,10 @@ export const MATRIX = {
     {
      "game": "Shanhai",
      "file": "Shanhai/src/ui/accessibility.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/main.mjs"
     },
     {
      "game": "SnowTemple",
@@ -1923,6 +1982,10 @@ export const MATRIX = {
      "file": "SkyboundPress/src/ui/press-ui.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/main.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/ui/host.mjs"
     },
@@ -2030,6 +2093,10 @@ export const MATRIX = {
      "file": "Rally/src/scenery.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/view/scenery3d.mjs"
+    },
+    {
      "game": "TeaHorseRoad",
      "file": "TeaHorseRoad/src/world/water.mjs"
     }
@@ -2071,6 +2138,10 @@ export const MATRIX = {
     {
      "game": "SkyboundPress",
      "file": "SkyboundPress/src/press.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/view/vfx-particles.mjs"
     },
     {
      "game": "SnowTemple",
@@ -2244,6 +2315,10 @@ export const MATRIX = {
      "file": "SandScroll/src/ui/kit.mjs"
     },
     {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/ui/kit.mjs"
+    },
+    {
      "game": "SnowTemple",
      "file": "SnowTemple/src/ui/kit.mjs"
     },
@@ -2321,6 +2396,10 @@ export const MATRIX = {
     {
      "game": "SkyboundPress",
      "file": "SkyboundPress/src/audio/sound.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/audio/sound.mjs"
     },
     {
      "game": "SnowTemple",
