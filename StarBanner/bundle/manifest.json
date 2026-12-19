@@ -10,9 +10,9 @@
     "minify": true,
     "keepNames": true
   },
-  "entry": "main-MECYE6W7.mjs",
+  "entry": "main-EZ3T7ZNK.mjs",
   "startupPreloads": [
-    "main-MECYE6W7.mjs",
+    "main-EZ3T7ZNK.mjs",
     "chunk-2D3PMDQA.mjs",
     "chunk-2PKRZAXY.mjs",
     "chunk-33NNLBXO.mjs",
@@ -34,7 +34,7 @@
     "chunk-DWVOH2N3.mjs"
   ],
   "inputs": {
-    "index.html": "1e1ea8c455703a021a1f78b965a2dfc27dc6a923abd0d45223b7ab627271de43",
+    "index.html": "a6baa1db24785155566c83c4826588328eef583bfd963cd8314c3996778d686e",
     "src/asset-url.mjs": "6507b8239b7c243f95b36211159057a359c93e12d4036cc44cd94ce054beaff2",
     "src/audio/sound.mjs": "656f3c26b9167a182838ad83ed0af1fdef82b5c3c1397fbe0e310b93b806d10b",
     "src/audio/synth.mjs": "ad70799fdda71bff8fac676f670334c7ba20699a0dc3fd91878b821aedb17914",
@@ -44,7 +44,7 @@
     "src/main.mjs": "8e28de6c3527a5667f4e6b23460798f6542486867c603662016fdeade3f1686a",
     "src/play.mjs": "454bae7202001228595417f5ae442a3eae0d30272f1949cc66d4a5aa67bb36f7",
     "src/saves.mjs": "69a24839095aab0eb6e4002e2a3585c6b0d94e9c764f23ef29bfc2f219304e6a",
-    "src/screens.mjs": "7315f8b21f8bb6214d62afd6a225de530f9b577402eab5e7222f8a9cd458b374",
+    "src/screens.mjs": "756c279bfa4d35415105c62b8b2f08f7419a09bf5f3d15e5365a3bc40e69dda7",
     "src/sim/ai.mjs": "6136008153b85b843319140c7d49d31d17b49f97433bafab7c8b7492ddb746a5",
     "src/sim/campaign.mjs": "f649727304de2e1e6e39f5330bc471302915987d06971f1cbac139b08ad12fd8",
     "src/sim/commanders.mjs": "b58ece5415557a135e9fa572c681bc74154ff07a6a54cfff0f7bf2794835e9bd",
@@ -492,7 +492,7 @@
     "chunk-WBREMBWS.mjs": "cc8badd5ceef68e3e26145e50135096a284c880b18dfbc85534da56c3b5ee533",
     "chunk-WMAHO7A3.mjs": "325f7705ca183612efff86f2af44c87afa41e29fffee9a2176c431c692cc1477",
     "chunk-ZGJYVGON.mjs": "d7646ca68b49d933a16bd87fb350779e9124e156ab5d8730a2633e70d1c12dfd",
-    "main-MECYE6W7.mjs": "8c615061beb1340c841d32e88796949340bf1c544d038651ffde98abfacc1365"
+    "main-EZ3T7ZNK.mjs": "ca2c89bb4f6f67753d3f0f4e606b78ed6c6111c1761a901e6fcfb90c721217ed"
   },
   "graph": {
     "chunk-RTAE4GCY.mjs": {
@@ -629,7 +629,7 @@
         }
       ]
     },
-    "main-MECYE6W7.mjs": {
+    "main-EZ3T7ZNK.mjs": {
       "entryPoint": "src/main.mjs",
       "imports": [
         {

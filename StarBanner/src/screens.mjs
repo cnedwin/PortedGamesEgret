@@ -153,7 +153,9 @@ export function createScreens(host, app) {
       foot([back,act(resumed?'resumeChapter':completed?'replayChapter':'startChapter',play('confirm',()=>resumed?app.resumeCampaign():app.startCampaign(chapter.id)),true,unlocked&&!Boolean(active&&!resumed))]);
     } else if(kind==='setup') {
       const ch=state.choice,tab=state.tab;
-      heading(t('newBattle'));
+      // On short landscape screens keep the four tabs, three option rows and
+      // footer at full touch height. The dialog still has its accessible title.
+      if (g.portrait || g.maxHeight >= g.head + 5 * g.foot + 2 * g.pad) heading(t('newBattle'));
       const tabs=[item('map',t('pickMap')),item('you',t('pickYou')),item('foe',t('pickFoe')),item('options',t('level'))];
       // Two-line section navigation on narrow screens; every section still edits the same setup model.
       if(g.portrait) for(const row of rows(tabs,2))buttons(row.map(a=>({id:`tab-${a.key}`,text:a.text,primary:tab===a.key,action:()=>choose('tab',a.key)})));
