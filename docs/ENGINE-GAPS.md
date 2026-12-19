@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-29 个游戏、312 条笔记：未解决 75，部分解决 26，游戏侧绕过 24，已写入文档 48，已解决 139。
+29 个游戏、313 条笔记：未解决 75，部分解决 26，游戏侧绕过 25，已写入文档 48，已解决 139。
 
-312 notes from 29 games: 75 open, 26 partly resolved, 24 worked around in the game, 48 documented, 139 resolved.
+313 notes from 29 games: 75 open, 26 partly resolved, 25 worked around in the game, 48 documented, 139 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -94,6 +94,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `play-startup-dependencies` | NezhaSea#13 静止视图重复提交，首屏依赖在后段串行加载 · Repeated static frames and late startup dependencies | 部分解决 · partly |
 | `play-world3d-shared-context` | JY#5 动态切换 World3D 场景的原生 UI 附着 · Native UI attachment across changing World3D scenes | 未解决 · open |
 | `pointer-lock-capture-transition` | FiveRegiments#7 指针锁定过渡与原生捕获 · Native capture during pointer-lock transition | 未解决 · open |
+| `pointer-viewport-cancel` | IroncladBlitz#3 工具栏变化会中断长按和结算点击 · Browser bar changes interrupt held actions and result taps | 已在游戏侧绕过 · worked around |
 | `prepare-programs-meshes` | JY#2 预编译着色器要求给出已经存在的网格 · Preparing programs needs meshes that already exist | 未解决 · open |
 | `radial-gradient-triangles` | MechanismCity#6 径向渐变的三角形很多 · Radial gradients cost many triangles | 未解决 · open |
 | `rapid-label-raster-supersession` | CanalWatch#8 快速变化文字的空白期 · Blank intervals in rapidly changing labels | 已在游戏侧绕过 · worked around |
@@ -153,7 +154,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 11 | 9 | 0 | 1 | 0 | 1 | 0 | `78a87ea` |
 | [FPS](../FPS/ENGINE-NOTES.md) | 17 | 2 | 3 | 0 | 2 | 10 | 0 | `78a87ea` |
 | [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `78a87ea` |
-| [IroncladBlitz](../IroncladBlitz/ENGINE-NOTES.md) | 2 | 0 | 0 | 0 | 2 | 0 | 0 | `bf18c6c` |
+| [IroncladBlitz](../IroncladBlitz/ENGINE-NOTES.md) | 3 | 0 | 0 | 1 | 2 | 0 | 0 | `bf18c6c` |
 | [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `78a87ea` |
 | [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `78a87ea` |
 | [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 14 | 3 | 1 | 3 | 2 | 5 | 0 | `78a87ea` |

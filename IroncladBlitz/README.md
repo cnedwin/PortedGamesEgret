@@ -50,6 +50,7 @@ Ironclad Blitz is a tank defense game built on [Egret Engine 7.3.0](https://gith
 - `node --test test/*.test.mjs`：通过 20 项测试——确定性帧同步状态校验和、远程指令包编解码、2×2×2 半墙微破坏、几何跳弹反射通关靶场、陆地巡洋舰正面推土铲弹开/侧翼副炮击毁/散热核心 2.3× 暴击、基地钢化道具与 AI 自动通关第 1 战区、存档升级与坏档恢复、中英双语占位符及引擎副本 import map 一致性 · 20 Node tests covering deterministic lockstep checksums, remote packet serialization, 2×2×2 partial wall carving, wall-ricochet puzzle solving, multi-part Boss hitboxes, HQ steel fortification, save migration/recovery, bilingual table integrity and import map parity.
 - `node vendor/egret.mjs check --strict` 核验游戏与引擎入口。 · Validate source and engine imports.
 - `node test/controls.mjs` 验证选车、触屏自动瞄准、移动连射、松手、取消、暂停和鼠标瞄准。 · Checks vehicle selection, automatic targeting on touch, firing on the move, release, cancellation, pause and mouse aim.
+- `node test/defeat.mjs` 检查浏览器工具栏变化时的双指连射、战败重试、返回机库和最后一击特效。开火键上的短条显示装填进度。 · Tests two-finger fire, retry, return to hangar and last-hit effects while browser bars shift. A strip on FIRE shows reload progress.
 - `node test/accept.mjs` 对比机库、设置和首战，验证移动、开火、存读与坏档隔离。结算用测试局面触发。 · Checks cover driving, weapons, a staged victory, saves and damaged data.
 
 ## 已知问题 · Known issues

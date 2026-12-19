@@ -8,6 +8,7 @@ import {
   createDirectionalLight3D,
   createHemisphereLight3D,
   createPerspectiveCamera3D,
+  createWater3D,
   linearColor3D,
   projectToViewport3D,
   setColor3D
@@ -62,22 +63,31 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
   let mounted = null;
   let titleFrames = 0;
 
+  function colorProgram(mesh) {
+    return {
+      mesh,
+      material: mesh.material,
+      receiveShadows: renderer.shadowsEnabled && mesh.receiveShadow,
+      softDepth: mesh.material.softness > 0,
+      transmission: mesh.material.transmission > 0
+    };
+  }
+
   // Let the title render first. Prepare one empty chunk and the effects off-scene
   // without building terrain, touching dirty flags or waiting for the driver.
   async function warmBattlePrograms(match) {
     const terrain = createTerrainView3D(match.terrain, match.theme, { prepareOnly: true });
     const vfx = createBattleVfx3D(new Scene3D());
+    // A single quad carries the same refraction and depth shader as the storm sea.
+    const water = createWater3D({ segments: 1 });
     try {
-      const meshes = [terrain.chunkMeshes[0], ...vfx.root.children];
-      const requests = meshes.filter(mesh => mesh.geometry && mesh.material).map(mesh => ({
-        mesh,
-        material: mesh.material,
-        receiveShadows: renderer.shadowsEnabled && mesh.receiveShadow
-      }));
+      const meshes = [terrain.chunkMeshes[0], water, ...vfx.root.children];
+      const requests = meshes.filter(mesh => mesh.geometry && mesh.material).map(colorProgram);
       await renderer.preparePrograms(requests);
     } finally {
       terrain.dispose();
       vfx.dispose();
+      water.dispose();
     }
   }
 
@@ -187,11 +197,7 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
     const visit = (node) => {
       if (node.geometry && node.material) {
         geometries.push(node.geometry);
-        requests.push({
-          mesh: node,
-          material: node.material,
-          receiveShadows: Boolean(node.receiveShadow)
-        });
+        requests.push(colorProgram(node));
       }
       for (const child of node.children ?? []) visit(child);
     };

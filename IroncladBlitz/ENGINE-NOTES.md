@@ -19,3 +19,11 @@ Interface notes and suggestions recorded while building Ironclad Blitz on Egret 
 - **绕过办法 · Workaround**：在 `src/view/arena3d.mjs` 中为每个 2m×2m 水渠地块显式传入 `{ width: 2, depth: 2, segments: 10, reflectionSize: 0, amplitude: 0.025, wavelength: 1.8 }`，既保留了实时顶点波浪法线与高光反射，又将单格水面控制在 200 个三角形且零额外反射渲染目标。Pass `segments: 10, reflectionSize: 0` on 2m × 2m canal tiles in `src/view/arena3d.mjs`, keeping animated wave normals and specular highlights at 200 triangles and zero extra render targets per cell.
 - **建议 · Suggestion**：在 `Water3D` 指南卡片中补充小尺寸地块或棋盘河网的推荐参数（或让默认 `segments` 按 `width`/`depth` 自动缩放上限）。Document small-tile canal settings in the `Water3D` guide card, or scale the default `segments` ceiling down when `width` and `depth` are small.
 - **状态 · Status**：已写入文档 / documented。
+
+### 3. 工具栏变化会中断长按和结算点击 · Browser bar changes interrupt held actions and result taps — 已在游戏侧绕过 / worked around
+<!-- engine-note: {"id": "IroncladBlitz#3", "status": "worked-around", "topic": "pointer-viewport-cancel", "workaround": ["src/ui/button-touches.mjs", "src/ui/kit.mjs", "src/main.mjs"]} -->
+
+- **现象 · What happens**　按住主炮时派发 `visualViewport.scroll`，即使画布矩形不变，浏览器指针适配器也会取消触点。按住结算按钮时改变视口高度，抬手可能没有响应。见 `test/defeat.mjs`。A visual viewport scroll cancels the engine contact even with unchanged canvas bounds. Changing the viewport height between press and release can also drop a debrief activation.
+- **绕过办法 · Workaround**　按触点编号持有引擎舞台命中的控件，暂停、失焦、真实取消和转屏时清空。同方向调整延至松手。Keep the action picked by the stage per pointer ID. Defer same-orientation relayout during a press and clear contacts on pause, blur, native cancellation or rotation.
+- **建议 · Suggestion**　视口通知未改变映射时保留触点。为长按类控件提供可选的重映射策略，保留系统取消语义。Keep contacts on notifications that do not change coordinates. Allow controls to opt into remapping held touches without suppressing native cancellation.
+- **状态 · Status**　游戏已处理，未修改引擎副本。Handled in the game with the engine copy unchanged.

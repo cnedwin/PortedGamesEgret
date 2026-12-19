@@ -33,7 +33,8 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
   const keyboard = game.keyboard,
     input = game.pointer,
     owned = [],
-    painters = [];
+    painters = [],
+    buttons = new Map();
   const own = (thing) => (owned.push(thing), thing);
   const focusId = () => keyboard?.getSnapshot().focusedId;
   const focusShown = () => keyboard?.getSnapshot().focusVisible;
@@ -97,6 +98,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
         sound?.play('tap');
         void onActivate?.();
       }, onPressChange: () => paint() }));
+    buttons.set(face, action);
     const keyed = stop(id, face, 'action', action, { onPressChange: () => paint() });
     function paint() {
       const pressed = action.pressed || keyed.keys.pressed,
@@ -169,6 +171,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
     face.hitArea = { x: 0, y: 0, width, height: 48 };
     await label(root, text, { x: 0, y: 10, size: 20 });
     const control = own(createToggleControl({ input, target: face, checked, onChange: (on) => (sound?.play('tap'), onChange?.(on), paint()), onPressChange: () => paint() }));
+    buttons.set(face, control);
     const keyed = stop(id, face, 'toggle', control, { onPressChange: () => paint() });
     function paint() {
       const g = face.graphics,
@@ -274,6 +277,12 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
         onChange: (key) => (sound?.play('tap'), onChange?.(key), paint())
       })
     );
+    for (const { key, face } of faces) {
+      buttons.set(face, {
+        get enabled() { return group.enabled && group.isItemEnabled(key); },
+        release: () => group.select(key)
+      });
+    }
     if (keyboard) {
       own(keyboard.registerTarget({ id, target: strip }));
       own(createControlKeys({ keyboard, target: strip, kind: 'selection', control: group, orientation: 'horizontal' }));
@@ -329,6 +338,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
 
   return {
     label,
+    buttons,
     button,
     toggle,
     slider,
@@ -346,6 +356,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
           /* a part already gone with its screen */
         }
       }
+      buttons.clear();
       owned.length = 0;
       painters.length = 0;
       // Every screen (including a pause overlay) has its own Engine scope.

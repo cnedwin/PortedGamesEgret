@@ -7,7 +7,7 @@ import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { projectToViewport3D } from '@egret/engine/world3d';
 import { getLanguage, t } from './i18n.mjs';
 import { recordBattleResult } from './saves.mjs';
-import { HERO_ORDER, HERO_TANKS } from './sim/catalog.mjs';
+import { HERO_ORDER, HERO_TANKS, effectiveWeaponStats } from './sim/catalog.mjs';
 import { clamp } from './sim/rng.mjs';
 import { createWorld, stepWorld } from './sim/world.mjs';
 import { AMBER, INK, PAPER, RED, SANS, TEAL, createScreenKit } from './ui/kit.mjs';
@@ -121,8 +121,10 @@ export async function titleScreen(app) {
     x: w-(compact ? 102 : 133), y: 22, width: compact ? 88 : 108, height: 44, small: true,
     text: t('switchLanguage'), onActivate: () => app.switchLanguage()
   });
-  if (!compact) {
-    await kit.label(root, t(app.touch ? 'touchHint' : 'controlsHint'), { x: left, y: top+316, size: wideTouch ? 18 : 14, maxWidth: cardW, color: 0x9eb8cf });
+  if (!compact || app.touch) {
+    await kit.label(root, t(app.touch ? 'touchHint' : 'controlsHint'), {
+      x: left, y: compact ? h-19 : top+316, size: wideTouch ? 20 : 14, maxWidth: cardW, color: 0xb9d1e5
+    });
   }
 
   return {
@@ -275,6 +277,7 @@ export async function playScreen(app, options = {}, resume) {
   // Use a second instrument row on narrow stages so the armor plate, wave and score stay legible.
   const compact = w < 840;
   const wideTouch = app.touch && w > 1250;
+  const minTap = app.touch ? Math.ceil(44 / app.overlay.box.scale) : 0;
   const edge = 12;
   const hudWidth = w - 128;
   const armorX = compact ? edge + 10 : edge + hudWidth * 0.259;
@@ -377,6 +380,7 @@ export async function playScreen(app, options = {}, resume) {
   let pauseKit = null;
 
   const closePause = () => {
+    app.touches?.clear();
     paused = false;
     for (const button of weapons) button.setEnabled(true);
     pauseKit?.dispose();
@@ -400,8 +404,19 @@ export async function playScreen(app, options = {}, resume) {
     });
     const shade = pauseLayer.addChild(pauseScope.use(new Sprite()));
     shade.graphics.beginFill(0x06101c,0.57).drawRect(0,0,w,h).endFill();
+    if (app.touch) {
+      const scale = Math.min((h - 12) / 250, (w - 10) / 340, Math.max(1, 1.06 / app.overlay.box.scale));
+      pauseLayer.scaleX = pauseLayer.scaleY = scale;
+      pauseLayer.x = w * (1 - scale) / 2;
+      pauseLayer.y = h * (1 - scale) / 2;
+    }
     pauseKit.panel({ x: w / 2 - 170, y: h / 2 - 125, width: 340, height: 250, alpha: 0.95 });
-    await pauseKit.label(pauseLayer, t('paused'), { x: w / 2 - 170, y: h / 2 - 102, width: 340, align: 'center', size: 24, weight: 700 });
+    await pauseKit.label(pauseLayer, t('paused'), { x: w / 2 - 170, y: h / 2 - 111, width: 340, align: 'center', size: 24, weight: 700 });
+    if (app.touch) {
+      await pauseKit.label(pauseLayer, t('aimTip'), {
+        x: w / 2 - 156, y: h / 2 - 75, width: 312, size: 16, align: 'center', color: 0xffda78
+      });
+    }
     const resBtn = await pauseKit.button({
       x: w / 2 - 110,
       y: h / 2 - 48,
@@ -415,7 +430,7 @@ export async function playScreen(app, options = {}, resume) {
       x: w / 2 - 110,
       y: h / 2 + 6,
       width: 220,
-      height: 42,
+      height: 44,
       text: t('retry'),
       onActivate: () => {
         closePause();
@@ -426,7 +441,7 @@ export async function playScreen(app, options = {}, resume) {
       x: w / 2 - 110,
       y: h / 2 + 58,
       width: 220,
-      height: 42,
+      height: 44,
       text: t('backTitle'),
       onActivate: () => {
         closePause();
@@ -441,7 +456,7 @@ export async function playScreen(app, options = {}, resume) {
     x: w - 106,
     y: 8,
     width: 92,
-    height: 46,
+    height: Math.max(46, Math.min(minTap, compact ? 48 : 92)),
     small: true,
     text: t('pauseBtn'),
     onActivate: () => (paused ? closePause() : openPause())
@@ -452,8 +467,10 @@ export async function playScreen(app, options = {}, resume) {
   const cleanups = [];
   const weapons = [];
   let fireControl;
+  let showReload;
   let sampledHold = false;
   let releaseStick;
+  let stickPointerId = null;
   if (app.touch) {
     const pad = root.addChild(scope.use(new Sprite()));
     const padCx = compact ? 79 : wideTouch ? 112 : 94;
@@ -472,11 +489,14 @@ export async function playScreen(app, options = {}, resume) {
     };
     paintPad();
 
+    const fireHeight = Math.max(wideTouch ? 86 : 64, Math.min(92, minTap));
+    const fireY = h - 71 - fireHeight;
+    const sideHeight = Math.min(92, Math.max(wideTouch ? 66 : 48, minTap));
     const fireBtn = await kit.button({
       x: w - (wideTouch ? 146 : 112),
-      y: h - (wideTouch ? 157 : 135),
+      y: fireY,
       width: wideTouch ? 126 : 92,
-      height: wideTouch ? 86 : 64,
+      height: fireHeight,
       primary: true,
       text: t('touchFire'),
       onActivate: () => {
@@ -487,9 +507,9 @@ export async function playScreen(app, options = {}, resume) {
     });
     const subBtn = await kit.button({
       x: w - (wideTouch ? 266 : 208),
-      y: h - (wideTouch ? 147 : 127),
+      y: fireY + (fireHeight - sideHeight) / 2,
       width: wideTouch ? 108 : 86,
-      height: wideTouch ? 66 : 48,
+      height: sideHeight,
       size: wideTouch ? 22 : 16,
       small: true,
       text: t('touchSub'),
@@ -499,9 +519,9 @@ export async function playScreen(app, options = {}, resume) {
     });
     const ultBtn = await kit.button({
       x: w - (wideTouch ? 146 : 112),
-      y: h - (wideTouch ? 235 : 192),
+      y: fireY - sideHeight - 10,
       width: wideTouch ? 126 : 92,
-      height: wideTouch ? 66 : 46,
+      height: sideHeight,
       size: wideTouch ? 22 : 16,
       small: true,
       text: t('touchUlt'),
@@ -512,7 +532,24 @@ export async function playScreen(app, options = {}, resume) {
     weapons.push(fireBtn, subBtn, ultBtn);
     fireControl = fireBtn.action;
 
-    let stickPointerId = null;
+    // The barrel still reloads between manual taps. Scale a single strip
+    // using the simulation's timer, without queuing a shot after release.
+    const track = fireBtn.root.addChild(scope.use(new Sprite()));
+    const fill = track.addChild(scope.use(new Sprite()));
+    const length = fireBtn.face.hitArea.width - 26;
+    track.x = 13;
+    track.y = fireHeight - 13;
+    track.graphics.beginFill(0x694326).drawRect(0, 0, length, 6).endFill();
+    fill.graphics.beginFill(0x8cfff2).drawRect(0, 0, length, 6).endFill();
+    let reload = effectiveWeaponStats(world.hero).reload;
+    let remaining = world.hero.reloadLeft;
+    showReload = hero => {
+      if (hero.reloadLeft > remaining) reload = effectiveWeaponStats(hero).reload;
+      remaining = hero.reloadLeft;
+      track.visible = remaining > 0;
+      if (track.visible) fill.scaleX = clamp(1 - remaining / reload, 0.001, 1);
+    };
+
     const onDown = (e) => {
       if (paused || stickPointerId !== null || e.pointerType !== 'touch') return;
       const rect = app.overlayCanvas.getBoundingClientRect();
@@ -569,6 +606,7 @@ export async function playScreen(app, options = {}, resume) {
   }
   function clearInput() {
     keysDown.clear();
+    app.touches?.clear();
     clearPointerAim();
     releaseStick?.();
     sampledHold = touchState.fireMain = touchState.fireSub = touchState.fireUlt = false;
@@ -611,7 +649,7 @@ export async function playScreen(app, options = {}, resume) {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointerdown', onPointerDown, true);
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', onPointerUp);
   window.addEventListener('blur', clearInput);
@@ -620,7 +658,7 @@ export async function playScreen(app, options = {}, resume) {
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerdown', onPointerDown);
+    window.removeEventListener('pointerdown', onPointerDown, true);
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);
     window.removeEventListener('blur', clearInput);
@@ -647,6 +685,7 @@ export async function playScreen(app, options = {}, resume) {
 
   function syncHudText() {
     const hero = world.hero;
+    showReload?.(hero);
     setCached('hp', hpLbl, t('hudHp', { hp: Math.ceil(hero.hp), max: hero.maxHp }));
     setCached('star', starLbl, t('hudStar', { stars: hero.stars }));
     if (world.mode === 'trial') {
@@ -759,6 +798,9 @@ export async function playScreen(app, options = {}, resume) {
   return {
     kit,
     sectorTitle,
+    get steering() { return stickPointerId !== null; },
+    get activeKit() { return paused ? pauseKit : kit; },
+    clearInput,
     resumeState: () => ({ world, paused }),
     pause: () => {
       if (!paused) void openPause();
@@ -867,6 +909,11 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
   const victory = world?.outcome === 'victory';
 
   const panelW = Math.min(540, w - 48);
+  const scale = app.touch ? Math.max(1, Math.min((h - 24) / 320, (w - 12) / panelW, 1 / app.overlay.box.scale)) : 1;
+  const buttonHeight = app.touch ? clamp(Math.ceil(44 / (scale * app.overlay.box.scale)), 48, 68) : 48;
+  root.scaleX = root.scaleY = scale;
+  root.x = w * (1 - scale) / 2;
+  root.y = h * (1 - scale) / 2;
   const px = (w - panelW) / 2;
   const py = Math.max(36, (h - 330) / 2);
   kit.panel({ x: px, y: py, width: panelW, height: 320, alpha: 0.94 });
@@ -920,10 +967,10 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
 
   const primaryBtn = await kit.button({
     x: px + 18,
-    y: py + 232,
+    y: py + 256 - buttonHeight / 2,
     width: (panelW - 48) / 2,
     small: panelW < 420,
-    height: 48,
+    height: buttonHeight,
     primary: true,
     text: canAdvance || canAdvanceTrial ? t('nextStage') : t('retry'),
     onActivate: () => {
@@ -940,10 +987,10 @@ export async function endScreen(app, { world, playOptions = {}, isNewBest = fals
 
   await kit.button({
     x: px + panelW / 2 + 6,
-    y: py + 232,
+    y: py + 256 - buttonHeight / 2,
     width: (panelW - 48) / 2,
     small: panelW < 420,
-    height: 48,
+    height: buttonHeight,
     text: t('backTitle'),
     onActivate: () => app.go('title')
   });
