@@ -52,7 +52,7 @@ export function createScreenKit(game, scope, {
     width,
     maxWidth = width
   } = {}) {
-    const made = await game.createLabel({
+    const made = await game.createAtlasLabel({
       text,
       fontSize: size,
       color,
@@ -71,7 +71,7 @@ export function createScreenKit(game, scope, {
       // The font can finish loading after navigation or a screen rotation.
       if (made.display.isDisposed) return;
       made.display.scaleX = 1;
-      const natural = made.display.width;
+      const natural = made.bounds.width;
       const w = Math.min(natural, maxWidth ?? natural);
       if (natural > w) made.display.scaleX = w / natural;
       made.display.x = align === 'center' ? x + ((width ?? 0) - w) / 2 : align === 'right' ? x - w : x;
@@ -105,6 +105,8 @@ export function createScreenKit(game, scope, {
     text,
     sub,
     onActivate,
+    onPressChange,
+    subSize = 14,
     name = text,
     primary = false,
     accent = null,
@@ -135,7 +137,9 @@ export function createScreenKit(game, scope, {
       ...format, y: wordsY, size: fontSize, color: primary ? 0x471f24 : PAPER, weight: 900
     });
     const under = sub ? await label(root, sub, {
-      ...format, x: mod ? 14 : left, y: subY, size: emblem ? 16 : 14, color: primary ? 0x772f23 : 0xc6dcf9, weight: 700
+      ...format, x: mod ? width * 0.41 : left, width: mod ? width * 0.55 : format.width,
+      maxWidth: mod ? width * 0.5 : format.maxWidth,
+      y: subY, size: emblem ? 16 : subSize, color: primary ? 0x772f23 : 0xc6dcf9, weight: 700
     }) : null;
 
     const state = { enabled: true, active };
@@ -147,7 +151,7 @@ export function createScreenKit(game, scope, {
           sound?.play('tap');
           void onActivate?.();
         },
-        onPressChange: () => paint()
+        onPressChange: pressed => { paint(); onPressChange?.(pressed); }
       })
     );
     const keyed = stop(id, face, 'action', action, { onPressChange: () => paint() });
@@ -174,7 +178,7 @@ export function createScreenKit(game, scope, {
       if (mod) {
         const color = mod === 'heal' ? 0x65f6ae : mod === 'pow' ? 0xffaaff
           : mod === 'shield' || mod === 'blink' ? CYAN : GOLD;
-        seal(g, mod, width / 2 - (sub ? 13 : 0), dy + 16, 0.46, color, INK);
+        seal(g, mod, sub ? width * 0.27 : width / 2, dy + (height > 70 ? 21 : 16), height > 70 ? 0.62 : 0.46, color, INK);
       }
       if (emblem) {
         const cy = height / 2 + dy;

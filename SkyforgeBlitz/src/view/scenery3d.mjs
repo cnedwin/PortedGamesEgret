@@ -31,6 +31,15 @@ vec4 customFragment(vec4 base, vec3 p, vec3 n, vec2 uv) {
   float disc = 1.0-smoothstep(0.082,0.084,d);
   float shafts = 0.039 * pow(abs(cos(17.0 * v.x / max(0.001,d))), 2.0);
   c += vec3(1.0,0.58,0.179) * (3.0*disc + 0.91*exp(-d*6.5) + shafts*exp(-d*2.4));
+  if (data.w < 1.0) {
+    float ripple = sin(q.x * 10.0 + sin(q.x * 5.2)) * 0.024;
+    float jet = q.y - ripple - sin(q.x * 3.72) * 0.077;
+    float wisp = max(0.0,1.0-abs(jet - 0.44)*12.0);
+    c += vec3(0.086,0.122,0.141)*wisp*wisp;
+    float lower = smoothstep(0.26,0.85,-q.y);
+    c = mix(c,zenith*0.25,0.88*lower);
+    c += vec3(0.59,0.315,0.135) * (1.0-smoothstep(0.0,0.002,abs(d-0.122)));
+  }
   return vec4(c,1.0);
 }`;
 
@@ -59,6 +68,15 @@ fn customFragment(base: vec4f, p: vec3f, n: vec3f, uv: vec2f) -> vec4f {
   let disc = 1.0-smoothstep(0.082,0.084,d);
   let shafts = 0.039 * pow(abs(cos(17.0 * v.x / max(0.001,d))), 2.0);
   c += vec3f(1.0,0.58,0.179) * (3.0*disc + 0.91*exp(-d*6.5) + shafts*exp(-d*2.4));
+  if (data.w < 1.0) {
+    let ripple = sin(q.x * 10.0 + sin(q.x * 5.2)) * 0.024;
+    let jet = q.y - ripple - sin(q.x * 3.72) * 0.077;
+    let wisp = max(0.0,1.0-abs(jet - 0.44)*12.0);
+    c += vec3f(0.086,0.122,0.141)*wisp*wisp;
+    let lower = smoothstep(0.26,0.85,-q.y);
+    c = mix(c,zenith*0.25,0.88*lower);
+    c += vec3f(0.59,0.315,0.135) * (1.0-smoothstep(0.0,0.002,abs(d-0.122)));
+  }
   return vec4f(c,1.0);
 }`;
 
@@ -162,6 +180,40 @@ function dirigible(parent) {
   return {hull,spin};
 }
 
+// Floating observatory. The rings, aqueducts and sails share the island batch.
+function observatory(batch, x, y, z, r, lava, storm) {
+  const bronze = lava ? 0x6d3546 : storm ? 0x575887 : 0x86636c;
+  const sun = lava ? 0xff8637 : storm ? 0x94f3ef : 0xffcd83;
+  const keel = lava ? 0x963739 : storm ? 0x60538b : 0xb57868;
+  const glass = lava ? 0xffb552 : storm ? 0xb1fdff : 0x76c7cb;
+  const plate = (c, pts, depth=0) => batch.plate(c, pts.map(([u,v])=>[x+u*r,y+v*r]),z+depth,0.08);
+  const beam = (c, u, v, w, h, a=0, depth=0) => batch.box(c,x+r*u,y+r*v,z+depth,r*w,r*h,0.08,a);
+  for (let i=0; i<40; i++) {
+    const a = TAU*i/40;
+    const u = Math.cos(a), v = Math.sin(a);
+    beam(bronze,u,v,0.168,0.075,a+Math.PI/2);
+    if (i%5!==4) beam(sun,u*0.904,v*0.904,0.15,0.022,a+Math.PI/2,0.07);
+    if (i%2===0) beam(i%10===0?sun:bronze,u*1.085,v*1.085,i%10===0?0.26:0.093,0.069,a);
+  }
+  for (const side of [-1,1]) {
+    beam(keel,side*0.58,-0.69,0.125,0.87,side*-0.23,0.13);
+    beam(sun,side*0.68,-0.33,0.174,0.054,0,0.21);
+    beam(bronze,side*0.68,-0.29,0.03,0.4,0,0.14);
+    for (let i=0;i<3;i++) {
+      const u=side*(1.09+i*0.17);
+      const length=0.61-i*0.127;
+      beam(keel,u,-1.03-length/2,0.09,length,0,0.12);
+      beam(sun,u,-1.04-length,0.08,0.08,Math.PI/4,0.16);
+    }
+  }
+  beam(bronze,0,-1,2.97,0.115,0,0.17);
+  beam(sun,0,-0.943,3.05,0.024,0,0.22);
+  plate(glass,[[0,0.66],[-0.267,0],[0,-0.53],[0.267,0]],0.37);
+  plate(sun,[[0,0.66],[-0.267,0],[0,0.047]],0.41);
+  plate(bronze,[[0,0.047],[-0.267,0],[0,-0.53]],0.41);
+  beam(sun,0,0,1.142,0.019,0,0.44);
+}
+
 function archipelago(parent,showcase,lava,storm) {
   const land = new Cast(0.48), fog = new Cast(0.46);
   let seed=37;
@@ -182,6 +234,10 @@ function archipelago(parent,showcase,lava,storm) {
         land.orb(lava?roof:far?0xaa735c:0x516c4b,X,Y+r*0.09,Z,r*0.179,r*0.24,r*0.19);
         land.rod(stone[0],[X,Y-d*1.62,Z],[X,Y-d*1.91,Z],0.081*r,0.004*r,6);
       }
+    }
+    if (!showcase && !far && (x < -23 || Math.abs(x)<10)) {
+      observatory(land,x,y+r*1.21,z+r*0.58,r*1.06,lava,storm);
+      return;
     }
     for(let j=-1; j<=1; j++) {
       const X=x+j*r*0.506, h=r*(j===0?1.016:0.347+random()*0.37);
@@ -204,6 +260,16 @@ function archipelago(parent,showcase,lava,storm) {
     const x=i*7.289;
     isle(x,(showcase ? -11.511 : -7.688)+Math.cos(i*2)*2.858,-40,1.2+random()*2.936,true);
   }
+  if (!showcase) {
+    // Low, mist-lit viaduct spans give the islands a sense of distance.
+    const sienna = lava ? 0x8c3240 : storm ? 0x67629a : 0xc8826a;
+    for (const s of [-1,1]) for(let i=0;i<6;i++) {
+      const x = s*(8+i*4.43), y=-3.01-i*0.13, z=-38;
+      land.box(sienna,x,y,z,4.69,0.43,0.33,-s*0.03);
+      land.box(sienna,x,y-3.64,z,0.51,7.2,0.3);
+      for (const side of [-1,1]) land.box(sienna,x+side*0.79,y-1.06,z,2.21,0.48,0.32,side*0.83);
+    }
+  }
   land.mesh(parent,painted());
 
   // Layered, sunlit cumulus banks. A shared gradient keeps each bank cohesive.
@@ -211,7 +277,7 @@ function archipelago(parent,showcase,lava,storm) {
   const dark = lava?[0.096,0.019,0.038]:storm?[0.091,0.123,0.256]:[0.404,0.165,0.215];
   function cloud(x,y,z,r,layer) {
     const k=fog.rgb.length;
-    fog.orb(0xffffff,x,y,z,r,r*(0.301+0.341*random()),r*0.585,0,18);
+    fog.orb(0xffffff,x,y,z,r,r*(0.236+0.31*random()),r*0.585,0,18);
     for(let i=k; i<fog.rgb.length; i+=3) {
       const t=Math.min(1,Math.max(0,0.582+fog.n[i+1]*0.467+fog.n[i]*0.184-layer*0.09));
       for(let j=0;j<3;j++) fog.rgb[i+j]=dark[j]+(light[j]-dark[j])*t*t;
@@ -220,7 +286,7 @@ function archipelago(parent,showcase,lava,storm) {
   for(let layer=0;layer<3;layer++) for(let i=-10;i<=10;i++) {
     const z=[-45,-34,-14][layer], scale=showcase?0.546:1;
     const x = i*4.04*scale;
-    const y = (showcase?z*0.111:0)+scale*(-3.686-layer*6.621+Math.sin(i*0.62)*3.353);
+    const y = (showcase?z*0.111:-1.81)+scale*(-3.686-layer*6.621+Math.sin(i*0.62)*3.353);
     cloud(x,y,z,(3.496+random()*4.12)*scale,layer);
     cloud(x+2*scale,y+1.597*scale,z+1.934,scale*(1.233+random()*3.387),layer);
   }
@@ -237,7 +303,7 @@ export function createArenaScenery3D(scene,theme,showcase=false) {
   const lava = theme.liquidKind==='lava', storm = theme.liquidKind==='storm_sea';
   const mat = createUnlitMaterial3D({ color:0xffffff, fog:false, depthWrite:false });
   mat.shader = createCustomShader3D({
-    key:'skyforge-sunset-v3', glsl:SKY_GLSL, wgsl:SKY_WGSL,
+    key:'skyforge-sunset-v4', glsl:SKY_GLSL, wgsl:SKY_WGSL,
     uniforms:[0,lava?1:storm?2:0,showcase?33.3:57.5,showcase?5.4:0]
   });
   const sky = new Mesh3D(createPlaneGeometry3D({width:360,height:172}),mat);

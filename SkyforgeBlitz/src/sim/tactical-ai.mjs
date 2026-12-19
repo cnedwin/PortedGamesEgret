@@ -252,6 +252,7 @@ function solveBlinkPerch(match, actor, hero) {
           power,
           facing,
           wind: match.wind,
+          blink: true,
           maxTime: 4.5,
           sampleEvery: 16
         });

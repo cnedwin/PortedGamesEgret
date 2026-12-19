@@ -169,10 +169,14 @@ async function mountOverlayStage() {
     projection?.sync(app.game.frame);
     if (plan.width !== previous.width || plan.height !== previous.height) scheduleLayout();
   });
-  app.sound = await createSound(app.game.scope, {
-    soundOn: settings.sound && !document.hidden,
-    musicOn: settings.music && !document.hidden
-  });
+  try {
+    app.sound = await createSound(app.game.scope, {
+      soundOn: settings.sound && !document.hidden,
+      musicOn: settings.music && !document.hidden
+    });
+  } catch (error) {
+    console.warn('Audio unavailable', error.code ?? error.name);
+  }
 
   projection = app.game.scope.use(
     createBrowserSemantics({
@@ -204,7 +208,9 @@ async function mountOverlayStage() {
   app.overlay.canvas.focus({ preventScroll: true });
 }
 
+const progress = document.querySelector('#loading progress');
 async function boot() {
+  if (progress) progress.value = 2;
   const forceHq = params.get('hq') === '1';
   app.renderer = useWebGPU
     ? await backend.createWebGPURenderer3D({ canvas: worldCanvas, antialias: true, toneMapping: 'aces' })
@@ -223,6 +229,7 @@ async function boot() {
     app.renderer.postProcess.fxaa = false;
   }
 
+  if (progress) progress.value = 3;
   await mountOverlayStage();
 }
 
@@ -296,9 +303,11 @@ function scheduleLayout() {
 }
 
 await boot();
-document.querySelector('#loading')?.remove();
+if (progress) progress.value = 4;
 await app.go(params.get('screen') ?? 'title');
 
+if (!screen) throw new Error('Could not create the initial screen');
+document.querySelector('#loading')?.remove();
 window.egretGame = {
   app,
   get screen() {

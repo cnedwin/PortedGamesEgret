@@ -123,7 +123,7 @@ export function createBattleVfx3D(scene) {
     aimDotMat,
     MAX_AIM_DOTS
   );
-  aimDotsMesh.count = MAX_AIM_DOTS;
+  aimDotsMesh.count = 0;
   aimDotsMesh.frustumCulled = false;
   root.addChild(aimDotsMesh);
 

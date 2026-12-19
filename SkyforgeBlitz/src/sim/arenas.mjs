@@ -170,6 +170,7 @@ export function buildArenaTerrain(arenaId) {
 export const CAMPAIGN_STAGES = Object.freeze([
   {
     id: 'stage-1',
+    tactic: 'precisionHits',
     index: 1,
     arenaId: 'skyship_dock',
     mode: 'campaign',
@@ -181,6 +182,7 @@ export const CAMPAIGN_STAGES = Object.freeze([
   },
   {
     id: 'stage-2',
+    tactic: 'kegHits',
     index: 2,
     arenaId: 'skyship_dock',
     mode: 'campaign',
@@ -195,6 +197,7 @@ export const CAMPAIGN_STAGES = Object.freeze([
   },
   {
     id: 'stage-3',
+    tactic: 'highArcHits',
     index: 3,
     arenaId: 'tempest_crystals',
     mode: 'campaign',
@@ -209,6 +212,7 @@ export const CAMPAIGN_STAGES = Object.freeze([
   },
   {
     id: 'stage-4',
+    tactic: 'pitfallKos',
     index: 4,
     arenaId: 'tempest_crystals',
     mode: 'campaign',
@@ -216,13 +220,16 @@ export const CAMPAIGN_STAGES = Object.freeze([
     playerHeroes: ['buck', 'fizz'],
     playerSpawns: [-13.6, -18.4],
     enemyTeam: [
-      { heroId: 'rex', x: 13.2, hpScale: 1.05 },
+      // Split the defenders: an exposed gunner owns the arch, the
+      // second stays on the far cliff beyond a single fan's reach.
+      { heroId: 'rex', x: 1.8, hpScale: 1.05, shield: true },
       { heroId: 'fizz', x: 18.6, hpScale: 1.05 }
     ],
     windScale: 1.18
   },
   {
     id: 'stage-5',
+    tactic: 'relayHits',
     index: 5,
     arenaId: 'molten_anvil',
     mode: 'campaign',
@@ -230,13 +237,14 @@ export const CAMPAIGN_STAGES = Object.freeze([
     playerHeroes: ['rex', 'buck'],
     playerSpawns: [-13.2, -19.2],
     enemyTeam: [
-      { heroId: 'buck', x: 12.8, hpScale: 1.12 },
+      { heroId: 'buck', x: 1.2, hpScale: 1.12, shield: true },
       { heroId: 'rex', x: 19.0, hpScale: 1.12 }
     ],
     windScale: 1.15
   },
   {
     id: 'stage-6',
+    tactic: 'turretsBroken',
     index: 6,
     arenaId: 'drake_citadel',
     mode: 'boss',
