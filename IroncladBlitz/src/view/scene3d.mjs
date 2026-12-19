@@ -194,6 +194,7 @@ export async function createBattleScene3D(canvas, { backendName = 'webgl2', qual
   let camZ = 4.5;
   let camHeight = 22.5;
   let shakeAmount = 0;
+  let effectsTick = -1;
   let shakePhase = 0;
   let reduced = reducedMotion;
 
@@ -258,6 +259,7 @@ export async function createBattleScene3D(canvas, { backendName = 'webgl2', qual
     },
     enterBattle(world) {
       mode = 'battle';
+      effectsTick = -1;
       hangarGroup.visible = false;
       arena.root.visible = true;
       vfx.root.visible = true;
@@ -350,13 +352,16 @@ export async function createBattleScene3D(canvas, { backendName = 'webgl2', qual
         camera.fov = fitVerticalFov(world.isBossStage ? 47.4 : wideTouch ? 46.5 : 43.5, aspect, 1.405);
         camera.aspect = aspect;
 
-        // Consume deterministic simulation events into VFX, Scorch Decals, Post-Process Shockwaves & Camera Shake!
-        for (const ev of world.events) {
-          vfx.consumeEvent(ev, arena, postFx);
-          if (!reduced) {
-            if (ev.kind === 'bossDestroy' || ev.kind === 'shockwave') shakeAmount = Math.max(shakeAmount, 0.55);
-            else if (ev.kind === 'tankDestroy' || ev.kind === 'barrelExplode' || ev.kind === 'explosion') shakeAmount = Math.max(shakeAmount, 0.32);
-            else if (ev.kind === 'fire' && ev.team === 'ally') shakeAmount = Math.max(shakeAmount, 0.09);
+        // The arena keeps rendering behind pause and results. Consume a tick only once.
+        if (world.tick !== effectsTick) {
+          effectsTick = world.tick;
+          for (const ev of world.events) {
+            vfx.consumeEvent(ev, arena, postFx);
+            if (!reduced) {
+              if (ev.kind === 'bossDestroy' || ev.kind === 'shockwave') shakeAmount = Math.max(shakeAmount, 0.55);
+              else if (ev.kind === 'tankDestroy' || ev.kind === 'barrelExplode' || ev.kind === 'explosion') shakeAmount = Math.max(shakeAmount, 0.32);
+              else if (ev.kind === 'fire' && ev.team === 'ally') shakeAmount = Math.max(shakeAmount, 0.09);
+            }
           }
         }
 

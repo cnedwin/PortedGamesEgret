@@ -11,6 +11,7 @@ import { createSound } from './audio/sound.mjs';
 import { getLanguage, setLanguage, t } from './i18n.mjs';
 import { openSave } from './saves.mjs';
 import { endScreen, playScreen, settingsScreen, titleScreen } from './screens.mjs';
+import { bindButtonTouches } from './ui/button-touches.mjs';
 import { createBattleScene3D } from './view/scene3d.mjs';
 
 const params = new URLSearchParams(location.search);
@@ -67,6 +68,7 @@ const app = {
       data.settings[key] = value;
     });
     if (!kept) app.notice = t('saveRefused');
+    semanticsDirty = true;
     if (key === 'sound') app.sound.setOn(value);
     if (key === 'music') app.sound.setMusicOn(value);
     if (key === 'quality') app.scene3d?.setQuality(value);
@@ -95,8 +97,11 @@ let browserActions = null;
 let sinceSync = 0;
 let lastFocus = '';
 let semanticsDirty = true;
+let layoutTimer;
 
 async function show(name, next, resume) {
+  clearTimeout(layoutTimer);
+  app.touches?.clear();
   const old = screen;
   screen = null;
   old?.dispose();
@@ -176,7 +181,13 @@ async function boot() {
   // Clear CSS sky gradient from #stage so the live 3D World3D canvas underneath shines right through!
   app.overlayCanvas.style.background = 'transparent';
 
-  app.sound = await createSound(app.game.scope, { on: settings.sound, musicOn: settings.music ?? true });
+  // A WebView can deny audio before the first gesture. Keep the silent
+  // controls available instead of leaving the player on the loading screen.
+  try {
+    app.sound = await createSound(app.game.scope, { on: settings.sound, musicOn: settings.music ?? true });
+  } catch (error) {
+    console.warn('Audio unavailable', error.code ?? error.name);
+  }
   projection = app.game.scope.use(
     createBrowserSemantics({
       semantics: app.semantics,
@@ -196,7 +207,16 @@ async function boot() {
   );
   // Reposition controls without restarting the sector, advancing a paused
   // simulation or resetting a selected vehicle during a browser-bar resize.
-  let layoutTimer;
+  app.touches = app.game.scope.use(bindButtonTouches(app, () => screen?.activeKit ?? screen?.kit));
+  function relayout() {
+    if (app.touches.holding || screen?.steering) {
+      layoutTimer = setTimeout(relayout, 90);
+      return;
+    }
+    going = going.then(() => {
+      if (screen) return show(app.screenName, currentOptions, screen.resumeState?.());
+    }).catch(cause => console.error(cause));
+  }
   app.stage = app.game.screen;
   app.game.onScreenChange(plan => {
     const previous = app.stage;
@@ -204,11 +224,11 @@ async function boot() {
     projection?.sync(app.game.frame);
     if (previous.width === plan.width && previous.height === plan.height) return;
     clearTimeout(layoutTimer);
-    layoutTimer = setTimeout(() => {
-      going = going.then(() => {
-        if (screen) return show(app.screenName, currentOptions, screen.resumeState?.());
-      }).catch(cause => console.error(cause));
-    }, 90);
+    if ((previous.width > previous.height) !== (plan.width > plan.height)) {
+      app.touches.clear();
+      screen?.clearInput?.();
+    }
+    layoutTimer = setTimeout(relayout, 90);
   });
   app.overlayCanvas.addEventListener('pointerdown', () => app.overlayCanvas.focus({ preventScroll: true }));
   app.overlayCanvas.focus({ preventScroll: true });

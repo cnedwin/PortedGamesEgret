@@ -68,3 +68,8 @@ this file; items by hand or on a device are marked not run until someone runs th
 - Edge 模拟触屏将 `-1900002345` 送到画布上的「设置」。旧副本留在标题页，新副本捕获并释放同一个 ID 后打开设置。此项使用桌面浏览器合成触点。 · Synthetic touch in desktop Edge reproduced the dropped tap before the upgrade and opened Settings after it, preserving the signed ID through capture and release.
 
 - 白鹭 7.2.6 (`ae9cdef4`) 通过 14 项 Node 测试、9 项 Chromium 浏览器检查及引擎验收。原有标题和设置基线保持不变。 · Egret 7.2.6 passed 14 Node tests, nine Chromium checks and engine verification with unchanged title and settings baselines.
+
+### 触屏战斗与战败重试 · Combat and defeat on touch (2026-12-19)
+
+- Edge 下 `node test/defeat.mjs` 在 393×674 模拟触屏中覆盖双指行驶和开火、视口滚动、取消、重新开火、战败后的两个出口及返回机库后再出击。用最后一发敌弹构造战败，两次销毁事件均只播放一次。 · Edge passed 13 touch checks including a viewport scroll and an 89 px height change. A staged final projectile triggers normal result handling. Both destructions played exactly once.
+- 三星 Fold7 真机，Android 17、Chrome 159、873×269，浏览器自动触控。第一关边移动边连射、取消、暂停恢复后两次自然战败，分别重试和返回机库，刷新后存档一致。视口滚动通知由测试触发。Windows WebKit 26.6 的两次战败退出也通过，未测 iPhone 真机。 · Physical Fold7 with automated browser touches and synthetic viewport notifications. Both exits and save reload passed after normal losses. Windows WebKit also passed two losses. No physical iPhone test.

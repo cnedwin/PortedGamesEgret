@@ -54,6 +54,11 @@
     <p id="loading">载入中 · Loading</p>
   </main>
   <noscript>这个游戏需要 JavaScript · This game needs JavaScript.</noscript>
-  <script type="module" src="src/main.mjs"></script>
+  <template id="load-failed">
+    <span role="alert" style="display:block;text-align:center;white-space:nowrap">加载失败 · Load failed<br>
+      <a href="" onclick="event.preventDefault(); location.reload()" style="display:inline-block;padding:12px 8px;color:#ffda78;pointer-events:auto">重新加载 / Retry</a>
+    </span>
+  </template>
+  <script type="module" src="src/main.mjs" onerror="document.getElementById('loading').replaceChildren(document.getElementById('load-failed').content)"></script>
 </body>
 </html>

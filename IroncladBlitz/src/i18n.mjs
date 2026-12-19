@@ -64,7 +64,8 @@ export const WORDS = {
   hudSubWait: { zh: '副武 {sec}s', en: 'SUB {sec}s' },
   hudBoss: { zh: '铁砧号陆地巡洋舰 · 左炮 {l} · 右炮 {r}', en: 'LANDCRUISER ANVIL · L-GUN {l} · R-GUN {r}' },
   hudBossVent: { zh: '【首领散热核心敞开 · 2.3× 暴击窗口！】', en: '[BOSS FURNACE CORE EXPOSED · 2.3x CRIT!]' },
-  touchHint: { zh: '左侧摇杆驾驶 · 右侧开火与释放技能', en: 'Left stick to move · Fire and skills on the right' },
+  touchHint: { zh: '左杆移动 · 自动瞄准 · 按住开火', en: 'Move with left stick · Auto-aim · Hold FIRE' },
+  aimTip: { zh: '自动瞄准最近的敌车或油桶', en: 'Auto-aim tracks the nearest enemy or barrel' },
   controlsHint: {
     zh: 'WASD 驾驶 · 鼠标瞄准开火 · E 副武 · Q 大招',
     en: 'WASD Drive · Mouse Fire · E Sub · Q Ult'
