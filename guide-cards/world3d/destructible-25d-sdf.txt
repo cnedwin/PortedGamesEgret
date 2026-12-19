@@ -1,0 +1,39 @@
+---
+id: destructible-25d-sdf
+title: 2.5D destructible islands: chunked 2D SDF extrusion, dual GLSL/WGSL post-processing, and SwiftShader menu caching
+applies: [world3d, web]
+triggers: [createCustomShader3D, createCustomPost3D, isSoftwareRendered3D, createWorld3DOverlay, "destructible terrain", "2.5D", shockwave, "chromatic aberration", "可破坏地形", "冲击波后处理", "软件渲染帧率"]
+local: [terrain, chunks, customPost, isSoftware, pendingWorldDraws]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: SkyforgeBlitz/src/view/terrain-mesh3d.mjs, line: 42, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+  - { repo: cnedwin/PortedGamesEgret, path: SkyforgeBlitz/src/view/post-fx.mjs, line: 7, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+  - { repo: cnedwin/PortedGamesEgret, path: SkyforgeBlitz/src/main.mjs, line: 192, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+  - { repo: cnedwin/PortedGamesEgret, path: SkyforgeBlitz/ENGINE-NOTES.md, line: 20, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+engine: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8
+---
+
+# 2.5D destructible islands: chunked 2D SDF extrusion, dual GLSL/WGSL post-processing, and SwiftShader menu caching
+
+Skyforge Blitz keeps deterministic artillery carving in a pure-Node `Float32Array` 2D signed distance field (`src/sim/terrain-sdf.mjs`) divided into 8 horizontal chunks, and extrudes only dirty chunks into beveled 3D islands (`Z ∈ [-1.45, +2.05]`) with a dual GLSL/WGSL Voronoi crystal-vein & molten-crater fragment hook.
+
+```js
+import { createWebGL2Renderer3D, createCustomPost3D, createWorld3DOverlay, isSoftwareRendered3D } from '@egret/engine/webgl2/world3d';
+
+const renderer = createWebGL2Renderer3D({ canvas, antialias: true, toneMapping: 'aces' });
+// Call with no arguments (it probes document, not renderer):
+const isSoftware = isSoftwareRendered3D();
+renderer.shadowsEnabled = !isSoftware;
+renderer.setSize(canvas.clientWidth, canvas.clientHeight, isSoftware ? 0.75 : Math.min(devicePixelRatio, 2));
+
+renderer.postProcess.custom = createCustomPost3D({
+  key: 'shockwave-post',
+  glsl: POST_GLSL, // vec3 customPost(vec3 color, vec2 uv) reading uPostCustom[0..3]
+  wgsl: POST_WGSL  // fn customPost(color: vec3f, uv: vec2f) -> vec3f reading params.custom[0..3]
+});
+```
+
+Rules:
+
+- Supply both `glsl` and `wgsl` in `createCustomShader3D` and `createCustomPost3D` so `?backend=webgpu` renders identical Voronoi rock facets, crystal veins, and shockwave refraction rings as WebGL2.
+- Call `isSoftwareRendered3D()` with no arguments (passing `renderer` throws inside `document.createElement` and is caught as `false`). Under SwiftShader, render 3–4 warm frames of the 3D background diorama on static menu screens (`title`, `settings`) and pause redundant 3D passes until input or gameplay begins—bringing headless desktop menu frame times from > 70 ms down to p95 12.5 ms.
+- When translating `projectToViewport3D(camera, [x, y, 0], canvas.clientWidth, canvas.clientHeight)` into a `createWorld3DOverlay(..., { fit: 'contain' })` stage, map `(pt.x - overlay.box.x) / overlay.box.scale` so floating HP bars and protractors align at every window aspect ratio.

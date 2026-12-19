@@ -1,0 +1,42 @@
+---
+id: light-colors-and-aim
+title: World3D lights: mutate linear color buffers with setColor3D and orient directional sun rays with scalar lookAt
+applies: [world3d]
+triggers: [Light3D, createDirectionalLight3D, createHemisphereLight3D, createPointLight3D, setColor3D, "light.color", groundColor, lookAt, "black scene", "silhouette", "场景全黑", "灯光改色", "平行光方向"]
+local: [light, sunLight, hemiLight, setColor3D, lookAt]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: SkyforgeBlitz/src/view/world-view.mjs, line: 31, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+  - { repo: cnedwin/PortedGamesEgret, path: SkyforgeBlitz/src/view/vfx-particles.mjs, line: 325, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+  - { repo: cnedwin/PortedGamesEgret, path: SkyforgeBlitz/ENGINE-NOTES.md, line: 9, pin: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8 }
+engine: bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8
+---
+
+# World3D lights: mutate linear color buffers with setColor3D and orient directional sun rays with scalar lookAt
+
+`Light3D.color` and `Light3D.groundColor` (like `Material3D.color`) are `Float32Array(3)` linear RGB buffers. Assigning a hex integer at runtime (`light.color = 0xfff1d2`) overwrites the typed array with a number without throwing, leaving `color[0..2]` undefined and rendering every lit mesh black while unlit emissives continue to glow.
+
+```js
+import {
+  createDirectionalLight3D,
+  createHemisphereLight3D,
+  setColor3D
+} from '@egret/engine/world3d';
+
+const hemi = createHemisphereLight3D({ color: 0x90c6ff, groundColor: 0x5c4636, intensity: 1.08 });
+const sun = createDirectionalLight3D({ color: 0xfff1d2, intensity: 2.65, castShadow: true });
+sun.setPosition(18, 25, 24);
+scene.addChild(hemi);
+scene.addChild(sun);
+sun.lookAt(0, 1, 0); // three scalar numbers, never a [x, y, z] array
+
+// Switching arena lighting later:
+setColor3D(hemi.color, theme.ambientSky);
+setColor3D(hemi.groundColor, theme.ambientGround);
+setColor3D(sun.color, theme.sunColor);
+```
+
+Rules:
+
+- Always update `Light3D.color`, `Light3D.groundColor`, and `Material3D.color` through `setColor3D(targetBuffer, colorInput)` so sRGB hex values are converted to linear RGB in place.
+- `createHemisphereLight3D` reads its upper-hemisphere color from `color` (not `skyColor`) and its lower color from `groundColor`.
+- `Object3D.lookAt(x, y, z)` takes three scalar numbers. Passing an array `[x, y, z]` produces `NaN` in the node's quaternion (`WORLD3D_INPUT_INVALID: camera transform is singular` on cameras, or unlit geometry on directional lights).

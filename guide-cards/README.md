@@ -43,6 +43,8 @@ then run `node --test tests/guide.test.mjs` and `node tools/egret-guide.mjs "<qu
 | [label-wrap](render/label-wrap.txt) | SandScroll | ENGINE-NOTES 6（`createLabel` 没有宽度选项，按字号估算插入换行）；提交 `b218a4b` | 已进引擎（[#485](https://github.com/cnedwin/Egret_rebuild/pull/485)，按当前引擎重写）· in the engine (#485, rewritten against the current engine) |
 | [toon-figure-hooks](world3d/toon-figure-hooks.txt) | StarBanner | ENGINE-NOTES 1、2、3（克隆材质共用着色器参数、只有顶点钩子误放 `glsl`、卡通材质没有边缘光和描边）；`src/view/toon.mjs` | 已进引擎（[#485](https://github.com/cnedwin/Egret_rebuild/pull/485)，按当前引擎核对）· in the engine (#485, checked against the current engine) |
 | [tile-board-camera](world3d/tile-board-camera.txt) | StarBanner | ENGINE-NOTES 4（软件渲染下镜头插值跟不上）；斜 45 度棋盘的点选、方向键随视角、头顶生命数字；`src/view/stage.mjs` | 已进引擎（[#485](https://github.com/cnedwin/Egret_rebuild/pull/485)，按当前引擎核对）· in the engine (#485, checked against the current engine) |
+| [light-colors-and-aim](world3d/light-colors-and-aim.txt) | SkyforgeBlitz | ENGINE-NOTES 1（`Light3D.color` / `groundColor` 为 `Float32Array`，须用 `setColor3D` 原地改色，平行光用三标量 `lookAt` 定向）；`src/view/world-view.mjs` | 草稿 · draft |
+| [destructible-25d-sdf](world3d/destructible-25d-sdf.txt) | SkyforgeBlitz | ENGINE-NOTES 2（分块 2D SDF 挤出 3D 可破坏浮空岛、GLSL/WGSL 双后端冲击波后处理与 `isSoftwareRendered3D()` 无参检测菜单帧缓存）；`src/view/terrain-mesh3d.mjs` | 草稿 · draft |
 
 ## 给已有卡片加证据 · Evidence for existing cards
 
@@ -113,6 +115,7 @@ then run `node --test tests/guide.test.mjs` and `node tools/egret-guide.mjs "<qu
 | save-update-callbacks | NightWardens | `NightWardens/test/saves.test.mjs:88`：测试钉住「表达式箭头的 `update` 被拒、数据不变」 · a test pins the refusal of an expression arrow | 草稿，未提交引擎 · draft, not sent |
 | choose-entry | NightWardens | `NightWardens/src/main.mjs:159`：`createBrowserGame` 的后端用 `auto`（有 WebGPU 适配器就用），`?backend=webgl2` 可指定 · `backend: 'auto'` with a `?backend=` override | 草稿，未提交引擎 · draft, not sent |
 | LubanBridge | 3（2 张新卡，1 条证据） | 都是草稿，还没提交引擎 · all drafts, not yet sent to the engine |
+| SkyforgeBlitz | 2（2 张新卡） | `Light3D` 线性颜色缓冲与分块 2.5D SDF 可破坏地形/双后端后处理草稿 · drafts for World3D lighting and 2.5D SDF terrain/post-FX |
 
 注意：本目录的新卡草稿若一次全部加进引擎索引，`guide/index.txt` 会超出它的 token 上限（五张一起时 1565 token），提交引擎时需要合并或精简索引行；分批放进去时每批都通过了 `tests/guide.test.mjs`。
 

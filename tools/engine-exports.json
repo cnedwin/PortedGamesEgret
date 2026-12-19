@@ -1,5 +1,5 @@
 {
-  "commit": "f89fd5faa4ae49d08c0a0f9f271b143e0db4509c",
+  "commit": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
   "entries": [
     "@egret/engine",
     "@egret/engine/webgpu",
@@ -40,6 +40,7 @@
     "@egret/engine/bitmapfont",
     "@egret/engine/video",
     "@egret/engine/web/video",
+    "@egret/engine/web/background",
     "@egret/engine/web/loop",
     "@egret/engine/web/screen",
     "@egret/engine/kit",
