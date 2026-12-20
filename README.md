@@ -72,9 +72,9 @@ Run across floating type with the ink fox. Skirt inkstones for a six-bead speed 
 
 ### 山海·夺天 · Shanhai — The Stolen Heavens
 
-从流波的月夜海岸到钟山的冰面日晷，十域各有异兽镇守。选四位执印者之一，沿 16 条转职路线成长，借雷反击夔，循昼夜避开烛阴的龙息。
+选四位执印者之一，踏过十域，沿 16 条转职路线成长。翻滚闪过夔的落雷，再借雷反击。祭坛前看清首领招式和宝箱奖励，决定求稳还是挑战。
 
-From the moonlit coast to a frozen sundial, ten beasts guard ten realms. Choose one of four heroes and 16 final paths. Turn Kui’s lightning against him and read the day and night cycle to dodge Zhuyin’s breath.
+Choose one of four heroes and follow one of 16 paths through ten realms. Roll past Kui’s lightning and turn it back on him. Weigh each boss challenge against the treasure in its chest.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/Shanhai/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/shanhai) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/shanhai) · [游戏指南 / Guide](Shanhai/README.md)
 

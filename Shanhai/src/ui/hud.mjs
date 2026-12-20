@@ -1,14 +1,14 @@
 import {Sprite} from '@egret/engine';
 import {challenge,metals,sealName} from './challenge.mjs';
 import {drawHunt,huntAction,huntCount,huntHud,huntPanel} from './hunt.mjs';
-import {drawForge,drawRunes,shopPanel,drawPicks} from './forge.mjs';
+import {drawForge,drawRunes,shopPanel,drawPicks,grades} from './forge.mjs';
 import {battleNumbers} from './numbers.mjs';
 import {recentDamage} from './health.mjs';
 import {guardianMarker} from './locator.mjs';
 import {damageLabels} from './damage.mjs';
-import {startText,words,depthText,returnHint} from '../i18n.mjs';
+import {startText,words,altarPanel} from '../i18n.mjs';
 import {drawOrigins,originColor,originIcon,originName,originRevision,originSkill,skillCopy} from './origins.mjs';
-import {canAdvance,crest,jobName,pathColor,paths} from './paths.mjs';
+import {promotionLabel,crest,jobName,pathColor,paths} from './paths.mjs';
 import {hasUltimate,levelOf,ultimateReady,jobsFor} from '../sim/progression.mjs';
 import {chainSeconds,linkTicks,erosionTicks} from '../sim/combat.mjs';
 import {depthLimit} from '../sim/depth.mjs';
@@ -166,16 +166,20 @@ export function createHud(game){
     label('choose-hero',who,switchX+17,52,en?(who.length>19?14:15):19,pale);
     area('origins',switchX,52,204,88);
     if(vm.degraded)button('retryModels',tr('retryModels'),w-200,h-110,345,false,55);
-    soft('edition',(['壹    /    LIUBO','贰    /    LUWU','叁    /    QINGQIU','肆    /    ZHANGE','伍    /    FENTIAN','陆    /    CHONGWU','柒    /    GUISHAN','捌    /    KUNLUN','玖    /    GONGGONG','拾    /    ZHONGSHAN'][(vm.s.chapter??1)-1])+'      ·      EGRET  7.2.6',38,h-31,14,dim,{font:sans,align:'left',weight:500});
+    soft('edition',(['壹    /    LIUBO','贰    /    LUWU','叁    /    QINGQIU','肆    /    ZHANGE','伍    /    FENTIAN','陆    /    CHONGWU','柒    /    GUISHAN','捌    /    KUNLUN','玖    /    GONGGONG','拾    /    ZHONGSHAN'][(vm.s.chapter??1)-1])+'      ·      EGRET  7.3',38,h-31,14,dim,{font:sans,align:'left',weight:500});
     if(!vm.degraded){
-      const p=vm.s.profile,c=pathColor(p.job??0,origin),go=canAdvance(p);
+      const p=vm.s.profile,c=pathColor(p.job??0,origin),go=promotionLabel(vm.s,en);
       const ax=w-143,ay=h-54;
-      plaque(g,ax,ay,222,60);
+      plaque(g,ax,ay,222,60,!!go);
       crest(g,p.job??0,ax-75,ay,20,c,origin);
       line(g,c,1,.49,ax-46,ay-16,ax-46,ay+16);
-      const txt=go?tr('available'):origin&&!en?'传承':tr('path');
-      label('path',txt+'  ·  Lv.'+levelOf(p),ax+26,ay-1,19,go?cyan:pale);
-      if(go)diamond(g,ax+101,ay-23,6,cyan);
+      if(go){
+        label('path',go+'  ›',ax+26,ay-10,21,pale);
+        label('path-key','Lv.'+levelOf(p)+(vm.touch?'':'  ·  C / LT'),ax+26,ay+13,14,gold,{font:sans});
+      }else{
+        const txt=origin&&!en?'传承':tr('path');
+        label('path',txt+'  ·  Lv.'+levelOf(p),ax+26,ay-1,19,pale);
+      }
       area('path',ax,ay,222,88);
       const bx=w<850?w-124:ax-228,ty=w<850?ay-99:ay;
       plaque(g,bx,ty,199,60);
@@ -262,10 +266,16 @@ export function createHud(game){
     const rank=vm.trophies[job-3]?.rank;
     if(rank)for(let j=0;j<rank;j++)diamond(g,x+(j-(rank-1)/2)*12,y+33,4.6,metals[rank]);
     const lv=levelOf(prof);
-    const available=canAdvance(prof);
+    const available=promotionLabel(s,en);
     const rankText=(s.trial?tr('temporaryLevel'):'Lv.')+lv;
-    label('hero',jobName(job,en,origin)+'   '+rankText+(available?'    ◆ '+tr('available'):''),x+39,16,en?14:16,available?cyan:hue,{align:'left'});
-    if(available){band(g,x,y,38,cyan,.86,1.8);diamond(g,x+24,y-26,6,cyan)}
+    label('hero',jobName(job,en,origin)+'   '+rankText,x+39,16,en?14:16,hue,{align:'left'});
+    if(available){
+      // Stay inside the portrait's existing hit area, clear of health,
+      // inscriptions and the objective. Never interrupt a dodge or attack.
+      band(g,x,y,38,cyan,.86,1.8);diamond(g,x+24,y-26,6,cyan);
+      poly(g,cyan,.97,x+39,y+21,x+216,y+21,x+204,y+44,x+27,y+44);
+      label('advance',available+(vm.touch?'  ›':'  ·  C/LT  ›'),x+121,y+32,16,ink,{font:sans});
+    }
     if(!s.trial)area('path',x+100,y,280,88);
     if(s.hunt)huntHud(s,en,g,soft,w);
     else{
@@ -538,20 +548,20 @@ export function createHud(game){
     if(huntPanel(mode))return drawHunt(vm,{w,h,en,g,area,orb,button,label});
     if(mode==='path'||mode==='changePath')return paths(vm,{w,h,en,g,area,orb,button,label});
     const tall=mode==='map'||mode==='bag'||mode==='guide';
-    const depth=mode==='returnDepth';
-    const height=tall?Math.min(788,h-44):depth?526:mode==='won'?466:450;
-    const width=Math.min(w-50,mode==='map'?810:mode==='bag'?796:mode==='guide'?814:depth||mode==='altar'||mode==='blessing'?844:680);
+    const altar=mode==='returnDepth'||mode==='altar'?altarPanel(s,en,mode==='returnDepth'):null;
+    const stacked=altar&&w<950&&h>=920;
+    const height=tall?Math.min(788,h-44):altar?(stacked?864:552):mode==='won'?466:450;
+    const width=Math.min(w-50,mode==='map'?810:mode==='bag'?796:mode==='guide'?814:altar||mode==='blessing'?844:680);
     const top=y-height*.5;
     const simple=mode==='trialWin'||mode==='trialLoss'||mode==='stream'||mode==='won'||mode==='dead'||mode==='abandon';
     rect(g,-450,-950,w+900,h+1900,0x020c12,.57);
     plaque(g,x,y,width,height);
     if(!simple)orb('back','close',x+width/2-40,top+42,23);
-    const head=mode==='won'&&s.chapter?(s.chapter===2?'caveEnd':'foxEnd'):
-      depth&&s.chapter?(s.chapter===2?'caveDepth':'foxDepth'):mode==='abandon'?'confirm':mode;
+    const head=mode==='won'&&s.chapter?(s.chapter===2?'caveEnd':'foxEnd'):mode==='abandon'?'confirm':mode;
     const accent=s.chapter>=4&&realm(s);
     const heading=accent&&mode==='won'?(s.chapter===realms.length?tr('ending'):realmTitle(s.chapter,en)):
-      accent&&depth?accent.powers[2][en?'en':'name']+(en?' · Depth':' · 择重'):tr(head);
-    label('dialog',heading,x,top+54,mode==='abandon'?23:accent&&en?28:33,gold);
+      altar?altar.heading:tr(head);
+    label('dialog',heading,x,top+54,mode==='abandon'?23:(accent||altar)&&en?28:33,gold);
     rule(g,x,top+90,width*.295);
     if(mode==='stream'){
       label('wait',tr('waitForModels'),x,y-49,21,pale);
@@ -629,33 +639,35 @@ export function createHud(game){
       if(vm.degraded)button('retryModels',tr('retryModels'),x+106,y+7,345);
       button('quit',s.hunt?huntAction('quit',vm):tr(vm.trialFromBoard?'backTrial':s.trial?'trialExit':'quit'),x,y+95,249);
       orb('sound',vm.muted?'mute':'sound',x-52,y+166);orb('language','lang',x+52,y+166);
-    }else if(depth){
-      label('depthTip',tr('depthTip'),x,top+119,19,pale);
-      const cap=depthLimit(s),left=x-width/2+89,right=x+width/2-76;
-      for(let n=1;n<=3;n++){
-        const cy=top+197+(n-1)*115,open=n<=cap;
-        const {name,reward,risk}=depthText(n,en,s);
-        const tint=open?[0,0x95ceff,0xd6acff,gold][n]:dim;
-        plaque(g,x,cy,width-84,104,false);
-        diamond(g,left,cy,20,tint);
-        label('depthNum'+n,n,left,cy,18,ink);
-        label('depthName'+n,name,left+45,cy-20,24,tint,{align:'left'});
-        label('depthReward'+n,reward,right,cy-20,22,tint,{align:'right'});
-        label('depthRisk'+n,risk,left+45,cy+19,18,open?pale:dim,{align:'left',font:sans,weight:500});
-        if(open)area('depth'+n,x,cy,width-80,108);
-        else label('depthLock',tr('depthLock'),x,cy+69,18,gold);
+    }else if(altar){
+      const left=x-width/2+78,right=x+width/2-68;
+      const detailSize=(en?17:19)+(stacked?4:0);
+      label('altarTip',altar.tip,x,top+(stacked?142:120),detailSize,pale,{font:sans});
+      for(const [i,row] of altar.rows.entries()){
+        const cy=top+(stacked?286+i*201:201+i*117);
+        const tint=row.locked?dim:[cyan,gold,0xff9e76][i];
+        plaque(g,x,cy,width-78,stacked?179:104);
+        diamond(g,left,cy,19,tint);
+        label('routeNum'+i,i+1,left,cy,18,ink);
+        label('routeName'+i,row.name,left+35,cy-(stacked?50:20),stacked?28:en||row.locked?20:23,tint,{align:'left'});
+        const color=row.locked?dim:row.floor?grades[row.floor]:tint;
+        label((stacked?'routeStack':'routeReward')+i,row.reward,stacked?left+35:right,stacked?cy:cy-20,
+          stacked?26:en?18:21,color,{align:stacked?'left':'right',font:sans});
+        label('routeDetail'+i,row.detail,left+35,cy+(stacked?50:19),detailSize,
+          row.locked?dim:pale,{align:'left',font:sans,weight:500});
+        if(!row.locked)area(row.id,x,cy,width-78,stacked?180:106);
       }
-    }else if(mode==='altar'||mode==='blessing'){
-      label('pick',tr(mode==='altar'?'lock':'choose'),x,top+121,17,dim);
-      const list=mode==='altar'?powersFor(s):BLESSINGS;
-      list.forEach((o,i)=>{
+      label('altarFoot',altar.foot,x,top+height-(stacked?48:38),detailSize-1,dim,{font:sans,weight:500});
+    }else if(mode==='blessing'){
+      label('pick',tr('choose'),x,top+121,17,dim);
+      BLESSINGS.forEach((o,i)=>{
         const cy=top+189+90*i;
         plaque(g,x,cy,width-84,75,false);
         const left=x-width*.5+88;
         diamond(g,left,cy,16,[gold,cyan,0xe97556][i]);
         label('num'+i,i+1,left,cy,14,ink);
         label('pick'+i,en?o.en:o.name,left+43,cy,23,gold,{align:'left'});
-        const detail=mode==='altar'&&i===2?returnHint(s,en):en?o.detail:o.desc;
+        const detail=en?o.detail:o.desc;
         label('pickDesc'+i,detail,x+width/2-80,cy,17,pale,{align:'right',font:sans,weight:500});
         area('choice'+i,x,cy,width-80,79);
       });
@@ -671,7 +683,10 @@ export function createHud(game){
       button('quit',tr(vm.trialFromBoard?'backTrial':'trialExit'),x-134,y+145,228);
       button('again',tr('trialAgain'),x+134,y+145,228,true);
     }else if(mode==='won'){
-      label('epilogue',jobName(s.profile.job??0,en,origin)+'   Lv.'+levelOf(s.profile)+'    ·    '+tr('essence')+'  +'+(s.lastReward?.essence??0),x,y-91,22,pale);
+      // Final chest XP can unlock a path on the same tick the HUD vanishes.
+      const go=promotionLabel(s,en);
+      label('epilogue',jobName(s.profile.job??0,en,origin)+'   Lv.'+levelOf(s.profile)+'    ·    '+tr('essence')+'  +'+(s.lastReward?.essence??0),go?x-105:x,y-91,go?18:22,pale);
+      if(go)button('path',go+'  ›',x+194,y-91,192,true,49);
       const loot=s.lastReward?.pact?pact(s.profile,s.lastReward.pact):AMULETS[s.lastReward?.item??3];
       label('loot','◆  '+(en?loot.en:loot.name)+(s.lastReward?.dust?'   ·   '+tr('glass')+' +'+s.lastReward.dust:'')+'     ·     '+tr('gold')+'  +'+(s.lastReward?.amount??0),x,y-45,20,gold);
       if(vm.gearNotice)label('won-gear',vm.gearNotice,x,y-16,19,cyan);

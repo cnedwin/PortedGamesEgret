@@ -6,7 +6,7 @@ import {
 } from '@egret/engine/world3d';
 import {loadGltfFromUrl3D} from '@egret/engine/webgl2/world3d';
 import {classSwing} from '../sim/class-combat.mjs';
-import {bigSwing, swings} from '../sim/combat.mjs';
+import {bigSwing, DT, swings} from '../sim/combat.mjs';
 import {ULT_DURATION,ultimateReady} from '../sim/progression.mjs';
 
 const PI=Math.PI, clamp=t=>Math.max(0,Math.min(1,t));
@@ -19,15 +19,19 @@ vec3 customVertex(vec3 world, vec3 local, vec3 normal, vec2 uv, vec4 color){
   vBind=aPosition;
   float hem=1.-smoothstep(.065,.69,aPosition.y);
   float veil=1.-smoothstep(-.094,-.056,aPosition.x);
-  float wave=hem*hem*veil;
+  // Rear boot tips on two skins share the mantle's negative X range.
+  float wave=hem*hem*veil*smoothstep(.055,.097,aPosition.y);
   if(wave>0.){
     vec2 forward=uCustom[2].xy;
-    float t=uCustom[2].z, speed=uCustom[2].w;
+    // A negative travel value folds the coat in during a roll.
+    float t=uCustom[2].z, speed=max(0.,uCustom[2].w);
+    wave*=1.+min(0.,uCustom[2].w);
     float ripple=sin(t*3.6+aPosition.y*8.1+aPosition.z*17.);
     float drift=sin(t*1.67+aPosition.y*6.1);
     world.xz+=wave*(vec2(forward.y,-forward.x)*(.085*drift+.041*ripple)
-                 -forward*(.092+.071*ripple+.55*speed));
-    world.y+=wave*(.061+.042*drift+.19*speed);
+                 -forward*(.092+.071*ripple+.71*speed));
+    world.y+=wave*(.061+.042*drift+.53*speed);
+    if(uCustom[2].w<0.)world.y=max(.018,world.y);
   }
   return world;
 }`,glsl:`
@@ -177,7 +181,7 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv) {
   }
   #endif
   if(mask>.5)return vec4(c+rim*(mask-1.),lit.a);
-  float cloth=1.-smoothstep(-.057,-.029,vBind.x);
+  float cloth=(1.-smoothstep(-.057,-.029,vBind.x))*smoothstep(.055,.097,vBind.y);
   vec2 panel=vec2(abs(vBind.z+.002),vBind.y);
   float drop=panel.x+abs(panel.y-.458)*.52;
   float crest=max(brocade(drop-.079,.004),brocade(drop-.046,.004));
@@ -268,7 +272,7 @@ function joints(root){
   }
   const limbs=sides.map((s,i)=>({
     palm:root.getObjectByName('mixamorig:'+s+'Hand'), lower:restArm(s),
-    sign:i===0?1:-1, shoulder:controls[s+'Shoulder'], arm:controls[s+'Arm'],
+    run:new Float32Array(5), sign:i===0?1:-1, shoulder:controls[s+'Shoulder'], arm:controls[s+'Arm'],
     elbow:controls[s+'ForeArm'], wrist:controls[s+'Hand'], leg:controls[s+'UpLeg'],
     knee:controls[s+'Leg'], ankle:controls[s+'Foot'], toes:controls[s+'ToeBase'],
     thumb:controls[s+'HandThumb2'],
@@ -280,6 +284,75 @@ function joints(root){
   // the heels almost together, so a common sidestep could cross her feet.
   const span=Math.abs(point('LeftFoot')[0]-point('RightFoot')[0]);
   return {controls,limbs,widen:Math.max(0,.34-span)*.5};
+}
+
+// One leg's running cycle. The other leg samples half a cycle later.
+// Pitch in character space at contact, compression, toe-off, heel lift,
+// knee drive and reach. Arm and elbow are on the same side as the leg.
+// The lifted heel must travel under the thigh before it swings forward.
+const runKeys=[
+  // thigh, knee, boot, upper arm, elbow
+  [-.62, .41,-.05, .83,1.06],
+  [-.52, .83,-.01,1.01, .91],
+  [-.16, .79, .17, .88, .97],
+  [ .28, .48, .67, .56,1.12],
+  [ .39, .88,1.10, .14,1.22],
+  [ .22,1.61,1.27,-.32,1.31],
+  [-.13,1.97,1.09,-.61,1.45],
+  [-.61,2.12, .74,-.69,1.57],
+  [-.97,2.08, .44,-.55,1.48],
+  [-1.19,1.76,.21,-.29,1.33],
+  [-1.15,1.18,.02, .09,1.26],
+  [-.86, .60,-.12, .49,1.14]
+];
+function runFrame(out,phase){
+  const whole=Math.floor(phase),i=whole%12,t=phase-whole;
+  const a=runKeys[(i+11)%12],b=runKeys[i],c=runKeys[(i+1)%12],d=runKeys[(i+2)%12];
+  const blend=t*t*(3-2*t),inT=.5*t*(1-t)*(1-t),outT=.5*t*t*(t-1);
+  for(let k=0;k<5;k++)out[k]=b[k]+blend*(c[k]-b[k])+inT*(c[k]-a[k])+outT*(d[k]-b[k]);
+}
+
+function grip(limb,fist,curl){
+  const s=limb.sign;
+  limb.thumb(.31*fist,-s*.22*fist,-s*.25*fist);
+  for(const chain of limb.fingers) {
+    chain[0](0,0,-s*curl);
+    chain[1](0,0,-s*curl*1.08);
+    chain[2](0,0,-s*curl*.71);
+  }
+}
+
+// Dodge lasts 17 simulation ticks. Drive the rotation from its remaining
+// time so a paused frame, restored game or an early counter needs no queue.
+// Pitch about the pelvis in character space, rounding the spine and tucking
+// one shoulder first. The root keeps the simulation's heading and position.
+function rollPose(j,limbs,widen,t){
+  const tuck=smooth((t-.07)/.22)*(1-smooth((t-.58)/.36));
+  const plant=smooth(t/.145)*(1-smooth((t-.16)/.2));
+  const rise=smooth((t-.61)/.22)*(1-smooth((t-.85)/.19));
+  const rollIn=smooth((t-.1)/.13)*(1-smooth((t-.37)/.24));
+  const round=tuck+.37*plant+.84*rise;
+  const pitch=2*PI*(.57*t+.43*smooth(t))+.32*rise;
+  j.Hips(pitch,-.19*tuck,.13*tuck);
+  j.Spine(.37*round,.19*tuck,-.21*rollIn);
+  j.Spine1(.48*round,.14*tuck,-.26*rollIn);
+  j.Spine2(.41*round,-.12*tuck,-.22*rollIn);
+  j.Neck(.55*tuck,.13*tuck,-.19*rollIn);
+  j.Head(.54*tuck-.64*rise,-.36*tuck,.20*rollIn);
+  for(const limb of limbs){
+    const s=limb.sign;
+    const reach=(s>0?1:.81)*plant+(s>0?.62:.31)*rise;
+    limb.shoulder(-.11*round,-s*.17*round);
+    limb.arm(-1.54*reach-.63*tuck-(s>0?.63:.24)*rollIn,s*(limb.lower?-.19:.09)*tuck,s*(-.077-limb.lower+.09*plant+.25*rise+.15*rollIn));
+    limb.elbow(-.13-.27*reach-1.38*tuck+.28*rollIn,-s*.26*tuck,-s*(limb.lower?.54:.15)*tuck);
+    limb.wrist(.28*plant-.21*tuck-.73*rollIn,-s*.11);
+    grip(limb,.27*tuck,.096+.25*tuck);
+    const open=.003+widen+.15*tuck+.1*rise;
+    limb.leg(-.1-1.98*tuck-.49*plant-.54*rise+s*(.23*plant-.11*tuck-.26*rise),.087*s,s*open);
+    limb.knee(.18+2.04*tuck+.85*plant+.85*rise);
+    limb.ankle(-.08+.13*tuck-.28*rise+.21*s*rise,0,-s*open);
+    limb.toes(0);
+  }
 }
 
 export async function loadHero(scene,url,options){
@@ -339,6 +412,25 @@ export function bindHero(scene,asset) {
     const joint=model.getObjectByName('mixamorig:'+name);
     return {joint,y:joint.getWorldPosition()[1]};
   });
+  // Boots support a stride; during a roll the shoulders, back and hands
+  // take over. Cache the skeleton probes once, including the topknot.
+  const rollContacts=[...feet];
+  function probe(name,y){
+    rollContacts.push({joint:model.getObjectByName('mixamorig:'+name),y});
+  }
+  // The two long-robed skins have rear-facing toe tags and a narrower
+  // back. Use the bind landmarks instead of assuming source side labels.
+  const robe=feet[2].joint.getWorldPosition()[2]<feet[0].joint.getWorldPosition()[2];
+  probe('Hips',robe?.175:singleAtlas?.23:.184);
+  probe('Spine1',robe?.133:singleAtlas?.186:.299);
+  probe('Spine2',robe?.133:singleAtlas?.194:.291);
+  probe('Head',robe?.13:singleAtlas?.247:.188);
+  probe('HeadTop_End',.05);
+  for(const side of ['Left','Right']){
+    probe(side+'Arm',robe?.113:.16);probe(side+'ForeArm',.101);
+    probe(side+'Hand',.084);probe(side+'HandMiddle3',.04);
+    probe(side+'Leg',.128);probe(side+'Toe_End',.05);
+  }
   // Some atlases reverse the Mixamo side labels. Bind highlights to the
   // same physical hands as the pose, not the source's left/right tags.
   const palms=[limbs[1].palm,limbs[0].palm];
@@ -351,7 +443,7 @@ export function bindHero(scene,asset) {
   const point=new Float32Array(3);
   let time=0, heading=0, walk=0, stride=0, fallen=0, disposed=false, lastTitle=true;
   let lastX=0,lastZ=0,lastPlayer=null,brake=0;
-  let ahead=1,across=0,bank=0,landing=0,lastLeap=0,impact;
+  let ahead=1,across=0,bank=0,landing=0,lastRoll=0,impact;
   function update(p,dt,{title=false,profile,hurt}={}) {
     if(disposed)return;
     const d=Math.max(0,Math.min(dt,.08));
@@ -360,7 +452,8 @@ export function bindHero(scene,asset) {
     const dead=!title&&p.hp<=0;
     fallen=clamp(fallen+(dead?2.27:-7)*d);
     const fall=smooth(fallen);
-    const leap=title?0:Math.sin(PI*clamp((p.dodge||0)/.28));
+    const roll=!title&&!dead&&p.dodge>0?clamp(1-p.dodge/(.28+DT)):0;
+    const rollWeight=roll?Math.sin(PI*roll):0;
     const job=profile?.job??0;
     const defender=job===1||job===3||job===4;
     action.profile=profile;action.player=p;
@@ -422,7 +515,7 @@ export function bindHero(scene,asset) {
     const moving=!title&&!dead&&p.moving&&!p.dodge;
     const reset=lastPlayer!==p||lastTitle!==title;
     if(reset){
-      walk=stride=brake=across=bank=landing=lastLeap=0;
+      walk=stride=brake=across=bank=landing=lastRoll=0;
       ahead=1;impact=undefined;
     }
     const target=title?(singleAtlas?.084:-.149)+.102*Math.sin(time*.47):p.angle;
@@ -441,14 +534,14 @@ export function bindHero(scene,asset) {
     const distance=moving&&!reset?Math.hypot(dx,dz):0;
     lastX=p.x;lastZ=p.z;lastPlayer=p;
     if(d>0){
-      const travel=distance<=d*11?distance:0;
+      const travel=distance<=Math.min(dt,.15)*11?distance:0;
       const length=Math.sqrt(clamp(travel/(7.5*d)));
       const previous=stride;
       stride+=(length-stride)*(1-Math.exp(-d*(length>stride?24:19)));
       brake=brake*Math.exp(-d*13)+Math.max(0,previous-stride);
       const blend=1-Math.exp(-20*d);
       if(length>0){
-        walk+=travel*2.08/length;
+        walk+=travel*(2*PI/3.58)/length;
         const sx=Math.sin(heading),sz=Math.cos(heading);
         ahead+=((dx*sx+dz*sz)/travel-ahead)*blend;
         across+=((dx*sz-dz*sx)/travel-across)*blend;
@@ -457,100 +550,112 @@ export function bindHero(scene,asset) {
       // at the knees absorbs the dash without delaying a queued counter.
       const corner=moving?Math.sin(turnGap)*stride:0;
       bank+=(corner-bank)*(1-Math.exp(-14*d));
-      landing=landing*Math.exp(-d*16)+Math.max(0,lastLeap-leap)*.64;
-      lastLeap=leap;
+      landing=landing*Math.exp(-d*16)+Math.max(0,lastRoll-rollWeight)*.64;
+      lastRoll=rollWeight;
     }
     const pace=stride*(1-.62*brace-.77*cast);
-    const stridePhase=Math.sin(walk)*pace;
-    const swing=stridePhase*ahead,shift=Math.cos(walk)*pace;
-    const sweepStep=stridePhase*across;
-    const tilt=bank+.41*across*pace;
-    const plant=pivot*(1-.64*pace);
-    const anchor=(hand>0?.32:heavy?.26:.172)*plant*(rite?.62:bolt?.8:1);
-    const transfer=.14*load-.12*pivot+.147*settle+.27*brake;
-    const inhale=Math.sin(time*2.245)+.173*Math.sin(time*4.291);
-    const rest=(1-stride)*(1-leap)*(1-fall)*(1-cast);
-    const poised=job&&!combo&&(title||!p.skill)?rest*(title?.64:1):0;
-    const charged=ready?poised:0;
-    // Wind the arms into each discipline's opening silhouette at full
-    // valor. Stand down while running, dodging or making another strike.
-    const prayer=ward+(job===4?.65*charged:0);
-    const lowGuard=job===3?charged:0;
-    const spreadGuard=job===5?charged:0;
-    const highGuard=job===6?charged:0;
-    const idle=rest*Math.sin(time*.791);
-    const stance=title?.085:.176;
-    const dip=transfer+.14*leap+.36*landing+(.218+(heavy?.078:0))*planted+.532*brace+.097*power+(defender?.118:.057)*poised+
-      .1*charged+.182*lowGuard+1.807*slam+.236*cast+.098*(left+right);
-    const push=.218*power-.103*recoil+1.035*slam-.093*prayer+.209*rake-.11*gather+.214*flurry;
-    j.Hips(.028*pace+.252*leap+.414*slam+.121*plant-.08*brake,.123*swing+.179*hips-.093*rest+hand*(.111*load-.081*pivot)-.129*tilt,.034*shift+.021*idle-.052*tilt);
-    j.Spine(.083*pace*ahead+.233*leap+.108*heave-.073*coil+.103*brake-.128*kick+.43*push,.306*turn-.092*swing,.017*shift-.096*tilt-.083*flinch);
-    j.Spine1(.052*pace+.209*leap+.013*inhale+.29*push+.084*landing,.326*turn-.12*swing-.153*flinch,.044*turn-.092*tilt);
-    j.Spine2(.063*pace+.118*heave-.21*kick-.096*settle+.074*spill+.019*inhale+.28*push,.406*turn+.172*rest+.116*tilt,-.042*shift+.06*turn-.197*flinch);
-    j.Neck(-.093*pace-.241*leap+.08*hit-.37*push-.35*slam,-.251*turn,0);
-    j.Head(-.061*pace+.021*inhale-.056*rest+.171*fall-.18*push-.058*spill,-.44*turn-.19*rest+.081*idle+(title?.263:0)+.18*bank,-.029*idle+.128*tilt+.072*flinch);
+    const driveLegs=roll||pace<.0001?0:pace*smooth((ahead-.2)/.69);
+    if(roll)rollPose(j,limbs,widen,roll);
+    else{
+      const runPhase=walk*6/PI;
+      const counterSwing=Math.cos(walk-.47)*driveLegs;
+      const stridePhase=Math.sin(walk)*pace;
+      const swing=stridePhase*ahead,shift=Math.cos(walk)*pace;
+      const sweepStep=stridePhase*across;
+      const tilt=bank+.41*across*pace;
+      const plant=pivot*(1-.64*pace);
+      const anchor=(hand>0?.32:heavy?.26:.172)*plant*(rite?.62:bolt?.8:1);
+      const transfer=.14*load-.12*pivot+.147*settle+.27*brake;
+      const inhale=Math.sin(time*2.245)+.173*Math.sin(time*4.291);
+      const rest=(1-stride)*(1-fall)*(1-cast);
+      const poised=job&&!combo&&(title||!p.skill)?rest*(title?.64:1):0;
+      const charged=ready?poised:0;
+      // Wind the arms into each discipline's opening silhouette at full
+      // valor. Stand down while running, dodging or making another strike.
+      const prayer=ward+(job===4?.65*charged:0);
+      const lowGuard=job===3?charged:0;
+      const spreadGuard=job===5?charged:0;
+      const highGuard=job===6?charged:0;
+      const idle=rest*Math.sin(time*.791);
+      const stance=title?.085:.176;
+      const dip=transfer+.36*landing+(.218+(heavy?.078:0))*planted+.532*brace+.097*power+(defender?.118:.057)*poised+
+        .1*charged+.182*lowGuard+1.807*slam+.236*cast+.098*(left+right);
+      const push=.218*power-.103*recoil+1.035*slam-.093*prayer+.209*rake-.11*gather+.214*flurry;
+      j.Hips(.028*pace+.081*driveLegs+.414*slam+.121*plant-.08*brake,-.094*counterSwing+.179*hips-.093*rest+hand*(.111*load-.081*pivot)-.129*tilt,.034*shift+.021*idle-.052*tilt);
+      j.Spine(.083*pace*ahead+.049*driveLegs+.108*heave-.073*coil+.103*brake-.128*kick+.43*push,.306*turn+.141*counterSwing,.017*shift-.096*tilt-.083*flinch);
+      j.Spine1(.052*pace+.013*inhale+.29*push+.084*landing,.326*turn+.133*counterSwing-.153*flinch,.044*turn-.092*tilt);
+      j.Spine2(.063*pace+.118*heave-.21*kick-.096*settle+.074*spill+.019*inhale+.28*push,.406*turn+.172*rest+.116*tilt,-.042*shift+.06*turn-.197*flinch);
+      j.Neck(-.093*pace-.074*driveLegs+.08*hit-.37*push-.35*slam,-.251*turn-.08*counterSwing,0);
+      j.Head(-.061*pace+.021*inhale-.056*rest+.171*fall-.18*push-.058*spill,-.44*turn-.098*counterSwing-.19*rest+.081*idle+(title?.263:0)+.18*bank,-.029*idle+.128*tilt+.072*flinch);
 
-    for(const limb of limbs) {
-      const s=limb.sign, active=s===hand;
-      // Draw to the cheek, project a high open palm, or sweep both hands
-      // apart to release the spirit ring. The front hand owns the contact.
-      const pull=active?coil:0, reach=active?heave:rite?.71*sweep:.106*sweep;
-      const follow=active||rite?trail:0;
-      const guardLift=active||rite?0:.59*coil+.69*pivot+.24*settle;
-      const draw=bow&&!active?smooth((wind-.12)/.78)*(1-smooth(after/.72)):0;
-      const aim=bow&&active?(heavy?.36:combo===2?.19:.265)*sweep:0;
-      const palm=bolt&&active?sweep:0;
-      const fan=rite?trail:0;
-      const bend=s>0?.14:.074;
-      const blow=s<0?right:left;
-      const lead=(s>0)===defender;
-      const guardHand=job===4&&ready?0:poised;
-      const raise=guardHand*(lead?.265:.034)+.27*lowGuard+.179*spreadGuard+highGuard*(lead?.345:.205);
-      limb.shoulder(.047*inhale,-s*(.164*(active?pivot:reach)-.091*pull+.094*power+.167*blow+.138*prayer),s*(.029*inhale+.077*power+.09*cast));
-      const running=1-clamp(pull+reach+power+cast+draw+guardLift);
-      const thrust=(s<0?1.521:.683)*power, guard=s>0?.641*power:0;
-      const drive=raise+1.669*slam+.47*prayer+.72*rake+.88*gather+.243*flurry+1.28*blow;
-      const spread=(defender?.116:.046)*guardHand+.194*lowGuard+.477*spreadGuard-
-        .153*slam-.068*prayer+.983*rake+.186*gather+.304*flurry;
-      const fold=guardHand*(lead?.338:.157)+.13*lowGuard+.11*spreadGuard+.603*highGuard+
-        1.531*prayer+.205*rake+.947*gather+
-        .79*(flurry-blow);
-      limb.arm(.11*rest+.606*swing*s*running-.432*pull-1.364*reach-.286*guardLift-.391*leap-.29*palm-.13*fan-.49*draw-aim-thrust+.21*recoil+.28*fall-drive,
-        s*(.16*pull+.014*reach+.051*shift+.126*power-.314*prayer-.45*gather-.50*slam-.73*draw),
-        s*(-.077-limb.lower+.023*idle+.514*pull+.114*reach+.41*power+.189*leap+.31*fan+.51*draw+spread-.102*sweepStep)+.13*tilt-.17*flinch);
-      limb.elbow(-bend-.071*inhale-.734*pace*running-.964*pull-.13*follow-.81*guardLift-.194*settle-1.32*draw+.091*palm-.482*leap-.436*recoil-guard-fold,
-        -s*(.091+.149*pace*running+.111*reach+.986*prayer+.842*gather),-s*(.042+.217*pull+.702*prayer+.372*gather+1.42*draw));
-      limb.wrist(-.023*inhale+.058*pace-1.097*prayer-.63*palm-.35*fan+(active?.19*spill:0),-s*(.119+.316*power-.143*prayer),-s*(.114*follow+.137*power-1.187*prayer));
-      const fist=clamp(.79*pull+follow+.64*guardLift+brace+cast-prayer+.35*guardHand+.49*charged-.91*fan-.96*palm);
-      const curl=.096+.076*pace+.739*fist;
-      limb.thumb(.31*fist,-s*.22*fist,-s*.25*fist);
-      for(const chain of limb.fingers) {
-        chain[0](0,0,-s*curl);
-        chain[1](0,0,-s*curl*1.08);
-        chain[2](0,0,-s*curl*.71);
+      for(const limb of limbs) {
+        const s=limb.sign, active=s===hand;
+        const cycle=limb.run;
+        if(driveLegs)runFrame(cycle,runPhase+(s>0?0:6));
+        // Draw to the cheek, project a high open palm, or sweep both hands
+        // apart to release the spirit ring. The front hand owns the contact.
+        const pull=active?coil:0, reach=active?heave:rite?.71*sweep:.106*sweep;
+        const follow=active||rite?trail:0;
+        const guardLift=active||rite?0:.59*coil+.69*pivot+.24*settle;
+        const draw=bow&&!active?smooth((wind-.12)/.78)*(1-smooth(after/.72)):0;
+        const aim=bow&&active?(heavy?.36:combo===2?.19:.265)*sweep:0;
+        const palm=bolt&&active?sweep:0;
+        const fan=rite?trail:0;
+        const bend=s>0?.14:.074;
+        const blow=s<0?right:left;
+        const lead=(s>0)===defender;
+        const guardHand=job===4&&ready?0:poised;
+        const raise=guardHand*(lead?.265:.034)+.27*lowGuard+.179*spreadGuard+highGuard*(lead?.345:.205);
+        limb.shoulder(.047*inhale,-s*(.164*(active?pivot:reach)-.091*pull+.094*power+.167*blow+.138*prayer),s*(.029*inhale+.077*power+.09*cast));
+        const running=1-clamp(pull+reach+power+cast+draw+guardLift);
+        // The wide A-pose skins have their forearms splayed even after
+        // lowering the shoulder. Draw them back inside the line of travel.
+        const pump=limb.lower?driveLegs*running:0;
+        const thrust=(s<0?1.521:.683)*power, guard=s>0?.641*power:0;
+        const drive=raise+1.669*slam+.47*prayer+.72*rake+.88*gather+.243*flurry+1.28*blow;
+        const spread=(defender?.116:.046)*guardHand+.194*lowGuard+.477*spreadGuard-
+          .153*slam-.068*prayer+.983*rake+.186*gather+.304*flurry;
+        const fold=guardHand*(lead?.338:.157)+.13*lowGuard+.11*spreadGuard+.603*highGuard+
+          1.531*prayer+.205*rake+.947*gather+
+          .79*(flurry-blow);
+        limb.arm(.11*rest+(cycle[3]-.354)*driveLegs*running-.432*pull-1.364*reach-.286*guardLift-.29*palm-.13*fan-.49*draw-aim-thrust+.21*recoil+.28*fall-drive,
+          s*(-.24*pump+.16*pull+.014*reach+.051*shift+.126*power-.314*prayer-.45*gather-.50*slam-.73*draw),
+          s*(-.077-limb.lower-.075*pump+.023*idle+.514*pull+.114*reach+.41*power+.31*fan+.51*draw+spread-.102*sweepStep)+.13*tilt-.17*flinch);
+        limb.elbow(-bend-.071*inhale-(.734*(pace-driveLegs)+(cycle[4]-bend)*driveLegs)*running-.964*pull-.13*follow-.81*guardLift-.194*settle-1.32*draw+.091*palm-.436*recoil-guard-fold,
+          -s*(.091+.204*pace*running+.111*reach+.986*prayer+.842*gather),-s*(.042+.34*pump+.217*pull+.702*prayer+.372*gather+1.42*draw));
+        limb.wrist(-.023*inhale+.058*pace-1.097*prayer-.63*palm-.35*fan+(active?.19*spill:0),-s*(.119+.316*power-.143*prayer),-s*(.114*follow+.137*power-1.187*prayer));
+        const fist=clamp(.79*pull+follow+.64*guardLift+brace+cast-prayer+.35*guardHand+.49*charged-.91*fan-.96*palm);
+        const curl=.096+.246*pace+.739*fist;
+        grip(limb,fist,curl);
+        // The advancing foot rises during wind-up. At contact its heel
+        // settles and the rear knee compresses to carry the return.
+        const knee=(.72*Math.max(0,s*shift)+.12*pace+stance)*(1-driveLegs)+dip+
+          (active?.23*load:.23*plant)+.16*settle;
+        const step=active?-anchor:anchor*.71;
+        // Step out farther than the trailing foot closes. Keep both boots
+        // on their own side of the centreline during a held lateral attack.
+        const shuffle=.164*sweepStep+.069*Math.abs(sweepStep);
+        const open=.003+.067*planted+.159*brace+.049*poised+.145*cast+.103*slam+shuffle+(title?0:widen);
+        limb.leg(step-.726*s*swing*(1-driveLegs)+(cycle[0]-.109)*driveLegs-.47*knee+.151*s*rest-.23*fall-.827*slam,.087*s,s*(open+.417*slam));
+        limb.knee(knee+cycle[1]*driveLegs+.541*fall);
+        limb.ankle(-step+.61*s*swing*(1-driveLegs)+(cycle[2]-cycle[0]-cycle[1])*driveLegs-.53*knee-.139*s*rest-.41*fall+.064*slam,0,-s*open);
+        limb.toes(.079*swing*s*(1-driveLegs));
       }
-      // The advancing foot rises during wind-up. At contact its heel
-      // settles and the rear knee compresses to carry the return.
-      const knee=.72*Math.max(0,s*shift)+.12*pace+stance+dip+
-        (active?.23*load:.23*plant)+.16*settle;
-      const step=active?-anchor:anchor*.71;
-      // Step out farther than the trailing foot closes. Keep both boots
-      // on their own side of the centreline during a held lateral attack.
-      const shuffle=.164*sweepStep+.069*Math.abs(sweepStep);
-      const open=.003+.067*planted+.051*leap+.159*brace+.049*poised+.145*cast+.103*slam+shuffle+(title?0:widen);
-      limb.leg(step-.726*s*swing-.47*knee-.293*leap+.151*s*rest-.23*fall-.827*slam,.087*s,s*(open+.417*slam));
-      limb.knee(knee+.353*leap+.541*fall);
-      limb.ankle(-step+.61*s*swing-.53*knee-.139*s*rest-.41*fall+.064*slam,0,-s*open);
-      limb.toes(.079*swing*s);
     }
     // Reproject the lowest ankle or toe onto the terrace after a step.
     // Only the root is offset. Horizontal displacement belongs to the sim.
     root.setPosition(title?0:p.x,0,title?56:p.z);
     root.setRotation(0,heading,0);
-    let base=-.32-.511*slam;
-    for(const foot of feet)base=Math.max(base,foot.y-foot.joint.getWorldPosition(point)[1]);
+    let base=roll?-1.2:-.32-.511*slam;
+    for(const foot of roll?rollContacts:feet)base=Math.max(base,foot.y-foot.joint.getWorldPosition(point)[1]);
+    if(driveLegs){
+      // The body clears the ground between supports. Pinning the lower
+      // boot throughout the cycle would pull the pelvis down in flight.
+      const suspension=.5-.5*Math.cos(2*walk-1.11);
+      base+=driveLegs*Math.max(0,-.167+.178*suspension-base);
+    }
     body.setRotation(0,-PI/2,fall*1.385);
-    root.setPosition(title?0:p.x,(1-fall)*(base+.081*leap)+.134*fall,title?56:p.z);
+    root.setPosition(title?0:p.x,(1-fall)*(base+.027*rollWeight)+.134*fall,title?56:p.z);
     const striking=hand===1?1:0;
     const counter=!!combo&&p.riposte;
     u[3]=(!counter?coil+sweep:0)+.981*power+.605*cast+.39*right;
@@ -558,7 +663,7 @@ export function bindHero(scene,asset) {
     if(u[3])u.set(palms[striking].getWorldPosition(point),0);
     if(u[7])u.set(palms[counter?striking:1-striking].getWorldPosition(point),4);
     u[8]=Math.sin(heading);u[9]=Math.cos(heading);u[10]=time;
-    u[11]=clamp(.85*stride+leap+.36*heave+.54*power+.75*cast+.15*pulse)*(1-fall);
+    u[11]=roll?-rollWeight:clamp((robe?.49:.85)*stride+.36*heave+.54*power+.75*cast+.15*pulse)*(1-fall);
     // Positive = lightning surge. Negative = both palms take the seal colour.
     u[12]=brace-cast;
     u[14]=job;

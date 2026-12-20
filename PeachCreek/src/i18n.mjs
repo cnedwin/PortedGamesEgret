@@ -9,6 +9,8 @@ export { YAMEN_SIGN } from './sim/i18n.mjs';
 
 export const WORDS = {
   zh: {
+    startFailed: '暂时无法打开桃溪。请重试，或检查浏览器的图形加速设置。',
+    retryGame: '重新加载', retrySave: '重试保存并继续',
     hour0: '晨雾', hour1: '早市', hour2: '午间', hour3: '午后', hour4: '黄昏', hour5: '入夜',
     lookSeason: '换季 · {season}', sky_clear: '天晴', sky_mist: '薄雾', sky_rain: '细雨', sky_snow: '飞雪',
     visitTown: '寻访街坊', visitPerson: '走访{who}', visitBack: '回到来信', neighborTitle: '街坊絮语', bondLevel: '{bond} · {n}/5',
@@ -301,6 +303,8 @@ export const WORDS = {
     zoomHint: '拖动看全城，点地块营建'
   },
   en: {
+    startFailed: 'Peach Creek could not open. Try again or check graphics acceleration in your browser.',
+    retryGame: 'Reload', retrySave: 'Retry saving and continue',
     hour0: 'Dawn', hour1: 'Morning', hour2: 'Noon', hour3: 'Afternoon', hour4: 'Sunset', hour5: 'Night',
     lookSeason: 'View · {season}', sky_clear: 'Clear sky', sky_mist: 'Mist', sky_rain: 'Rain', sky_snow: 'Snow',
     visitTown: 'Find locals', visitPerson: 'Visit {who}', visitBack: 'Back to letters', neighborTitle: 'By the creek', bondLevel: '{bond} · {n}/5',

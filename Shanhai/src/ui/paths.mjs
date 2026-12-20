@@ -17,8 +17,18 @@ export function trainingName(origin,en){
   return origin?originName(origin,en)+(en?' paths':'传承'):words('training',en);
 }
 export const changePathName=(origin,en)=>origin&&!en?'重选传承':words('changePath',en);
-export function canAdvance(p){
-  return p.job>=3?false:levelOf(p)>=(p.job?35:15);
+// The first legal free child is only a preview. Never infer a second path
+// from level alone or spend a rebirth jade when opening the invitation.
+export function nextPromotion(s){
+  const p=s.profile,job=p.job??0;
+  if(s.trial||s.hunt||job>=3)return 0;
+  const id=job*2+1;
+  const offer=promotionInfo(p,id);
+  return offer.allowed&&!offer.cost?id:0;
+}
+export function promotionLabel(s,en){
+  const id=nextPromotion(s);
+  return id?words(id===1?'advance1':'advance2',en):'';
 }
 
 // Each path has a distinct seal, drawn directly in the native overlay.
@@ -140,7 +150,8 @@ export function pathHint(s,id,en){
   if(info.reason==='branch')return tr('chooseParent')+'  '+jobName(info.parent,en,p.origin);
   if(info.reason==='essence')return tr('noJade');
   if(s.player.ultimate>0)return tr('pathBusy');
-  return tr(info.cost?'trade':'available');
+  if(info.cost)return tr('trade');
+  return tr('freeBranch');
 }
 
 // Static illustrations redraw only on selection, locale, level or layout changes.
@@ -270,5 +281,8 @@ export function paths(vm,{w,h,en,g,area,orb,label,button}){
   const trial=vm.title&&id>=3;
   if(ok)button('adopt'+id+'-'+current,tr(offer.cost?'retrain':'learn'),detailX+(trial?(wide?105:83):0),by,trial?(wide?186:152):252,true,wide?68:57);
   if(trial)button('trial',ok?tr('trial'):tr('tryLevel'),detailX-(ok?(wide?105:84):0),by,ok?(wide?186:146):230,!ok,wide?68:57);
-  if(!ok&&!trial)button('back',tr('back'),detailX,by,224);
+  if(!ok&&!trial){
+    if(current===id&&nextPromotion(s))button('nextPath',tr('nextPath'),detailX,by,248,true);
+    else button('back',tr('back'),detailX,by,224);
+  }
 }

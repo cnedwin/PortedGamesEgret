@@ -8,6 +8,7 @@ import { letters, chooseLetter, claimLetter, restartLetter } from './sim/governa
 import { portrait } from './portraits.mjs';
 import { letterTarget } from './letter-guide.mjs';
 import { play } from '@egret/engine/play';
+import { openGraphics, observeDevice, resumeSlot } from './graphics-session.mjs';
 import { createScrollControl } from '@egret/engine/ui';
 import { uiRenderDensity } from './display-density.mjs';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
@@ -1647,13 +1648,46 @@ document.addEventListener('keydown', (event) => {
   } else if (app.ui.focused?.startsWith('map-')) panKey(event);
 }, true);
 
+// Keep a save refusal on this page: navigating away would discard the live county.
+function recoveryNotice(message, action, retry) {
+  const cover = $('#loading');
+  cover.classList.remove('entering');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = t(action);
+  button.onclick = retry;
+  const panel = document.createElement('span');
+  panel.append(t(message), button);
+  cover.replaceChildren(panel);
+  cover.hidden = false;
+  button.focus();
+}
+
+function switchRenderer() {
+  const url = new URL(location.href);
+  url.searchParams.set('peachRenderer', 'webgl2');
+  url.searchParams.delete('peachResume');
+  if (app.slot !== null && app.state) {
+    app.screen = 'recovering';
+    if (!persist(true)) {
+      recoveryNotice('saveRefused', 'retrySave', switchRenderer);
+      return;
+    }
+    url.searchParams.set('peachResume', String(app.slot));
+  }
+  location.replace(url);
+}
+
 async function boot() {
   const semantics = createUiSemantics({ maxNodes: 1024 });
   const bridge = bridgeUiSemantics(semantics);
   const uiDensity = uiRenderDensity({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio,
     coarse: matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0,
     screenWidth: screen.width, screenHeight: screen.height });
-  const game = await play({
+  const compatible = params.get('peachRenderer') === 'webgl2';
+  const inspectDevice = observeDevice(() => app.game?.browser, switchRenderer);
+  const game = await openGraphics(play, {
+    backend: compatible ? 'webgl2' : 'auto',
     width: 960, height: 540, fit: 'expand', portrait: { width: 450, height: 672 },
     parent: host, transparent: true, semantics: bridge,
     pixelRatio: uiDensity, audio: typeof globalThis.AudioContext === 'function',
@@ -1664,10 +1698,15 @@ async function boot() {
       app.view.update(Math.min(0.1, seconds));
       app.inspector?.syncScroll();
     },
-    onError: console.error
+    onError: error => {
+      if (!inspectDevice()) console.error(error);
+    }
   });
   game.reducedMotion = preferences.data.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   app.game = game;
+  game.browser.onContextChange(change => {
+    if (change === 'lost') inspectDevice();
+  });
   reframe(game);
   app.view = createView(game);
   showCounty();
@@ -1690,7 +1729,18 @@ async function boot() {
   app.screen = 'title';
   app.screens.showTitle();
   $('#loading').hidden = true;
-  setInterval(tick, 1000);
+  // An idle title has no draws to report a failed device recovery. Reuse the
+  // county clock instead of keeping an extra animation loop alive.
+  setInterval(() => {
+    if (!inspectDevice()) tick();
+  }, 1000);
+  if (params.has('peachResume')) {
+    const slot = compatible ? resumeSlot(params.get('peachResume'), slots) : null;
+    const url = new URL(location.href);
+    url.searchParams.delete('peachResume');
+    history.replaceState(history.state, '', url);
+    if (slot !== null) await enterCounty(slot, false);
+  }
   app.ready = true;
   // The inspector and the worker decode their own atlas in parallel.
   requestAnimationFrame(() => { void loadBuildings().then(() => {
@@ -1725,5 +1775,5 @@ window.peach = {
 
 boot().catch((error) => {
   console.error(error);
-  $('#loading').textContent = String(error.message ?? error);
+  recoveryNotice('startFailed', 'retryGame', () => location.reload());
 });

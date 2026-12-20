@@ -98,6 +98,12 @@ The new *Ferry at Dawn* opens with plucked strings answered by flute, running wa
 | `createSaveStore` | 县城与信物按槽保存，设置共用 · Keep counties and collections separate while sharing preferences | `src/saves.mjs` |
 | `createTextTable` | 切换界面和地图语言 · Switch the language of labels and map signs | `src/i18n.mjs` |
 
+### 图形兼容性 · Graphics compatibility
+
+通常自动选择渲染器。浏览器支持 WebGPU 但无法初始化设备时，游戏会用 WebGL2 再试一次。运行途中设备恢复失败时，游戏会先保存，再自动重载并回到原档。若提示保存失败，请保留当前页面，检查站点的存储权限和剩余空间后点「重试保存并继续」。
+
+If WebGPU cannot start, the game retries with WebGL2. When a device cannot recover during play, it saves before reloading the active slot. If saving fails, keep the tab open, check site storage permissions and space, then select **Retry saving and continue**.
+
 ## 已验证 · Verified
 
 - Windows，Node.js 24.24.0，`node --test test/*.test.mjs` 通过。覆盖 16 条来信路线、24 件信物、地点指引、离线完工、旧存档、地图选区与操作音波形。 · The Node suite passed on Windows with Node.js 24.24.0. It covers 16 letter paths, 24 keepsakes, site guidance, offline completion, save migration, map targets and sound waveforms.

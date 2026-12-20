@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《山海·夺天》是基于[新白鹭引擎 7.2.6](https://github.com/cnedwin/Egret_rebuild)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
+《山海·夺天》是基于[新白鹭引擎 7.3](https://github.com/cnedwin/Egret_rebuild/commit/e00df595082682c5bf1ce8f663b9734e34952baa)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
 
-*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
+*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.3](https://github.com/cnedwin/Egret_rebuild/commit/e00df595082682c5bf1ce8f663b9734e34952baa). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
 
 [GitHub Pages 试玩入口 · Play on GitHub Pages](https://cnedwin.github.io/PortedGamesEgret/Shanhai/)
 
@@ -59,6 +59,10 @@ Defeat one guardian to earn a mark and unlock the altar. **Collect optional trea
 **Pacts**　Clear the Palace of Mirrors to inspect seven pacts in your satchel. Chapters IV–X each grant a pact in the boss chest. Each of the three distinct caches in that chapter adds one rank. Your first gorge clear binds Quake automatically. Bind one pact at a time and select it again to unbind. Duplicate pacts or shards grant one extra glass.
 
 ### 战斗演出 · Combat presentation
+
+四位执印者的跑步跟随实际位移。转身时重心随方向改变，顶住墙时双脚停下。按闪避可向前翻滚，落地时可接反击。闪避距离、无敌时间和精准反击窗口保持不变。
+
+All four heroes run in step with the distance covered and stop striding against walls. Roll through a dodge and counter on landing. Dodge distance, invulnerability and counter timing stay the same.
 
 长距离拖动左侧摇杆时，底座会跟随手指。略微回拉即可转身，无须滑回最初的落指位置。鼠标指向按当前镜头下的地面坐标计算，拉近、拉远和首领运镜时保持方向。游侠、方士和巫祝的远程轨迹在实际受击面收束。
 
@@ -136,7 +140,7 @@ A clear earns bronze, two counters earn silver, and four counters including one 
 
 ### 武备、铭纹与还雷 · Equipment, inscriptions and Return
 
-第三次和第六次击杀各给一件白色护腕。空槽会自动穿戴，已有装备保持原样。在「行囊」打开「玄锻坊」，选中主件后再挑一件同品质的闲置武备进行合成。确认后副件消耗，主件保留强化和主词条，品质按白、绿、蓝、紫、金、赤提升一档。升到蓝色开始随机生成副词条，此后每次合成都重掷。强化三次分别花费 60、120、180 金。第二章终箱保底紫装，从第三章起终箱保底金装。架上最多 96 件，满架时新掉落自动折金。武备超过一页后，可确认批量拆解未穿戴、未强化的白绿装。穿上蓝色以上武备，在玄锻坊选「洗炼」，确认预览后花一份镜砂更换副词条，保留主词条与强化。
+第三次和第六次击杀各给一件白色护腕。空槽会自动穿戴，已有装备保持原样。在「行囊」打开「玄锻坊」，选中主件后再挑一件同品质的闲置武备进行合成。确认后副件消耗，主件保留强化和主词条，品质按白、绿、蓝、紫、金、赤提升一档。升到蓝色开始随机生成副词条，此后每次合成都重掷。强化三次分别花费 60、120、180 金。第二章首领宝箱至少开出紫色装备，从第三章起至少开出金色装备。架上最多 96 件，满架时新掉落自动折金。武备超过一页后，可确认批量拆解未穿戴、未强化的白绿装。穿上蓝色以上武备，在玄锻坊选「洗炼」，确认预览后花一份镜砂更换副词条，保留主词条与强化。
 
 Kills three and six each grant white bracers. Only empty slots auto-equip. Open the Forge in the satchel, select a base piece and choose an unequipped spare of the same grade. Confirm to consume the spare and advance through white, green, blue, violet, gold and red. The base keeps its temper and primary trait. Blue and higher grades roll a secondary trait at every fusion. Tempering costs 60, 120 and 180 gold. The final chest guarantees at least violet gear in chapter II and gold from chapter III onward. The rack holds 96 pieces. Further drops convert to gold. Once the rack spans two pages, bulk salvage lets you review and sell unequipped, untempered white and green gear. Wear a blue or better piece and preview Reroll to spend one glass on a different secondary trait, keeping its primary trait and temper.
 
@@ -144,11 +148,15 @@ Kills three and six each grant white bracers. Only empty slots auto-equip. Open 
 
 After each guardian chest, step clear of nearby objects and use Inscribe to pick one of three effects. A matching gear trait boosts that inscription while equipped. Retries and reloads keep your choices. A new run resets inscriptions and keeps your equipment. Practice and the Storm Trial use fixed kits.
 
+**祭坛选的是首领战的打法。** 求稳、反制两条路线奖励相同。点挑战先看难度，可以返回。确认打法或难度后，未探索的支路关闭。击败首领再开箱，获得金币和一件随机装备。比如「2 倍金币 · 蓝色或更高品质装备」表示金币翻倍，装备可能是蓝、紫、金或赤色。第三章起各种难度的最低品质都是金色，提升难度能多拿金币。
+
+**At the altar you choose how to fight the boss.** Safer and Counter pay the same. Preview the High risk levels and back out freely. Confirming a route or difficulty closes the side paths. Defeat the boss and open the chest for gold and one random item. “2× gold · Blue gear or better” doubles the gold and guarantees at least blue quality. From chapter III onward every option guarantees gold quality or better. Higher difficulties still pay more gold.
+
 首章祭坛选「还雷」开启四阶段夔战。第一击按正常伤害结算，随后每层雷蚀增加承伤并减少回复。精闪一次或连续 4 秒不受伤即可清空。祭坛复起时若已无药，补一瓶。只要成功通关就会解锁下一档，仍可选择已解锁的较低难度。
 
 In chapter I, Return adds a fourth phase to the Kui fight. The first hit deals normal damage. Further hits are amplified by existing Scorch stacks, which also reduce healing. A perfect dodge or four seconds without damage clears them. Reviving at the altar with no potions restores one. Clears unlock higher optional depths. Lower depths remain available.
 
-| 还雷 · Depth | 通关次数 · Clears | 层数上限 · Cap | 每层承伤 / 治疗 · Damage taken / healing per stack | 终箱金币 · Gold | 武备保底 · Minimum grade |
+| 还雷 · Depth | 通关次数 · Clears | 层数上限 · Cap | 每层承伤 / 治疗 · Damage taken / healing per stack | 终箱金币 · Gold | 首章最低品质 · Chapter I minimum |
 |---|---:|---:|---|---:|---|
 | 一重 · I | 0 | 1 | +15% / −10% | ×2 | 蓝 · Blue |
 | 二重 · II | 1 | 2 | +22% / −18% | ×2.5 | 紫 · Violet |
@@ -156,7 +164,9 @@ In chapter I, Return adds a fourth phase to the Kui fight. The first hit deals n
 
 ### 两次转职与绝技 · Promotions and ultimates
 
-击败敌人和打开各章首领宝箱可得历练，每 100 点升一级，上限 60 级。10 级觉醒惊雷印，第三击或精准反击命中多回复 3 点神力。15 级点头像一转，35 级二转，保留一转被动。45 级起，二转职业通过命中、精准闪避与反击积累战意。战意满 100 点时可施放绝技。
+When you qualify, use the free advancement prompt on the title, combat or victory screen, or press C. Returning heroes without a first path choose it before their final path, even at level 35 or above.
+
+击败敌人和打开各章首领宝箱可得历练，每 100 点升一级，上限 60 级。10 级觉醒惊雷印，第三击或精准反击命中多回复 3 点神力。15 级可一转，一转后达到 35 级可二转，保留一转被动。首页、战斗头像旁和通关页会提示可用的免费转职。点击提示或按 C 开始选择。高等级旧档尚未一转时会先提示一转。45 级起，二转职业通过命中、精准闪避与反击积累战意。战意满 100 点时可施放绝技。
 
 Gain a level per 100 XP from combat and final chests, up to level 60. The level 10 Thunder Sigil grants 3 extra energy on a third hit or counter. Tap the portrait at levels 15 and 35 to specialize twice. The first passive stays active. From level 45, hits, perfect dodges and counters build valor. Spend 100 valor to use the final path’s ultimate.
 
@@ -480,7 +490,9 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 
 ## 引擎副本 · Engine copy
 
-副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/78a87ea3df23bc607fb483bd08fbf842ba49afab) `78a87ea3df23bc607fb483bd08fbf842ba49afab`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
+本版采用 7.3.1 发布后的 main 分支。This build uses main after 7.3.1.
+
+副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/e00df595082682c5bf1ce8f663b9734e34952baa) `e00df595082682c5bf1ce8f663b9734e34952baa`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
 
 See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance and licences. Run the following in the engine checkout with the game directory as the destination.
 

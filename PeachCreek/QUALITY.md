@@ -1,5 +1,11 @@
 # 品质验收 · Quality — 桃溪县令 · Magistrate of Peach Creek
 
+## 图形设备兼容性 · Graphics recovery
+
+在 Mac 上用 Edge 159.0.4402.55 和 Chromium 153.0.8010.12 运行 `node test/gpu-fallback.mjs`。两种浏览器各 5 项通过。覆盖 WebGPU 不可用、设备上限缺失、局中首次自动恢复和再次丢失后切换、标题静置后丢失、存档拒写及重试。核对第二档、税收计数、单一画布和重载次数。另有 89 项 Node 测试及 Edge 72 项浏览器检查通过。未在 Windows 实机复测，不确定玩家设备缺少哪个字段。
+
+On macOS, Edge 159 and Chromium 153 each passed five WebGPU fault scenarios. The browser checks cover actual device destruction, failure to acquire a replacement, keeping the current slot and retrying a refused save. Windows hardware and the precise missing limit on the reported system remain unverified.
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs PeachCreek` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs PeachCreek`, which writes
