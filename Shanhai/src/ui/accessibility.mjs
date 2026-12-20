@@ -1,8 +1,7 @@
 import {Sprite} from '@egret/engine';
 import {createUiSemantics} from '@egret/engine/ui/semantics';
 import {createBrowserSemantics} from '@egret/engine/web/semantics';
-import {startText,words,returnHint,depthText} from '../i18n.mjs';
-import {depthLimit} from '../sim/depth.mjs';
+import {startText,words,altarPanel} from '../i18n.mjs';
 import {AMULETS,jadeInfo,BLESSINGS,objective} from '../sim/game.mjs';
 import {originsTitle,slotNote,originName,originSpeech,originAction,originRevision,skillCopy} from './origins.mjs';
 import {sealName,trialFocus} from './challenge.mjs';
@@ -12,7 +11,7 @@ import {jobsFor,levelOf,promotionInfo} from '../sim/progression.mjs';
 import {conquestSpeech,markSummary} from './conquest.mjs';
 import {marks,markCount} from '../sim/conquest.mjs';
 import {bestiaryName} from './bestiary.mjs';
-import {caches,powersFor} from '../sim/chapter.mjs';
+import {caches} from '../sim/chapter.mjs';
 import {realmTitle,pact,realm,realms,bits} from '../sim/realms.mjs';
 import {roomsFor} from '../sim/level.mjs';
 import {choices,stats,itemById,forgeOffer} from '../sim/forge.mjs';
@@ -61,10 +60,12 @@ function buttonName(id,menu,vm){
     const i=Number(id.at(-1)),rune=choices(s)[i];
     return (i+1)+' · '+runeInfo(rune,stats(s).mask,en).summary;
   }
-  if(menu==='returnDepth'){
-    if(id==='back')return tr('depthBack');
-    const {name,reward,risk}=depthText(Number(id.at(-1)),en,s);
-    return [name,risk,reward].join(' · ');
+  if(menu==='returnDepth'||menu==='altar'){
+    if(id==='back')return tr(menu==='returnDepth'?'depthBack':'back');
+    const {rows}=altarPanel(s,en,menu==='returnDepth');
+    const index=rows.findIndex(row=>row.id===id);
+    const {name,reward,detail}=rows[index];
+    return [index+1,name,detail,reward].join(' · ');
   }
   if(id==='path')return [promotionLabel(s,en),trainingName(origin,en),jobName(s.profile.job??0,en,origin),'Lv.'+levelOf(s.profile)].filter(Boolean).join(' · ');
   if(id.startsWith('job')){
@@ -95,10 +96,9 @@ function buttonName(id,menu,vm){
   }
   if(id.startsWith('choice')||id.startsWith('equip')){
     const index=Number(id.at(-1)),equip=id.startsWith('equip');
-    const item=(equip?AMULETS:menu==='altar'?powersFor(s):BLESSINGS)[index];
+    const item=(equip?AMULETS:BLESSINGS)[index];
     const action=equip?tr(s.profile.equipped===index?'worn':'wear'):index+1;
     const effect=equip?jadeInfo(s.profile,index):item;
-    if(menu==='altar'&&index===2)return [action,en?item.en:item.name,returnHint(s,en)].join(' · ');
     return [action,en?item.en:item.name,en?effect.detail:effect.desc].join(' · ');
   }
   return tr(id);
@@ -149,14 +149,10 @@ function menuName(menu,vm){
   if(s.challenge&&menu==='trialWin')return [tr(menu),sealName(s.profile.origin,s.profile.job,en),tr('medal'+s.rank),
     tr('ripostes')+' '+s.ripostes,tr('returnBolt')+' '+s.returns].join(' · ');
   if(menu==='abandon')return tr('confirm');
-  if(menu==='altar')return tr('altar')+' · '+tr('lock');
-  if(menu==='returnDepth'){
-    const parts=[tr(menu),tr('depthTip')];
-    if(depthLimit(s)<3){
-      const {name,risk,reward}=depthText(3,en,s);
-      parts.push(name,tr('depthLock'),risk,reward);
-    }
-    return parts.join(' · ');
+  if(menu==='altar'||menu==='returnDepth'){
+    const {heading,tip,foot,rows}=altarPanel(s,en,menu==='returnDepth');
+    const locked=rows.filter(r=>r.locked).flatMap(r=>[r.name,r.detail,r.reward]);
+    return [heading,tip,foot,...locked].join(' · ');
   }
   if(menu==='guide')return [tr('guide'),...Array.from({length:8},(_,i)=>tr('hint'+(i+1)))].join(' · ');
   if(menu==='map')return [tr('map'),en?roomsFor(s)[s.room].en:roomsFor(s)[s.room].name,objective(s,en)].join(' · ');

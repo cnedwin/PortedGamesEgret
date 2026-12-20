@@ -1,4 +1,5 @@
-import {realms} from './sim/realms.mjs';
+import {realm,realms} from './sim/realms.mjs';
+import {powersFor} from './sim/chapter.mjs';
 import {depthLimit,depths} from './sim/depth.mjs';
 export const copy={
   vista:['观景','Scenic view'],finale:['归印','Seal'],skipScene:['跳过归印镜头','Skip seal scene'],
@@ -18,7 +19,7 @@ export const copy={
   markGold:['新得征印','New marks'],markAll:['三十印圆满','All 30 marks earned'],
   journeyComplete:['十域已定  ·  可重游各章，补齐兽印与契片','All realms cleared. Return for missing seals and shards.'],
   ending:['天光重临','DAYBREAK'],fragment:['契片','Shard'],bossPact:['山海契','Pact'],
-  bestiary:['山海录','Bestiary'],travel:['确认启程','Travel'],chapterWord:['第','Chapter'],caveDepth:['唤潮 · 择重','Flood · Depth'],foxDepth:['归月 · 择重','Moonfall · Depth'],
+  bestiary:['山海录','Bestiary'],travel:['确认启程','Travel'],chapterWord:['第','Chapter'],
   realms:['神域图','Realms'],realmNext:['进入下一章','Next chapter'],realmSelect:['选择神域','Choose a realm'],
   switchRealm:['改道前往新神域？','Change realm?'],reroute:['结束本局，保留成长与已领取的物品','End this run and keep your gear and progress'],
   routeReady:['已开启','Open'],routeLocked:['通关前章开启','Clear the previous realm'],
@@ -129,16 +130,17 @@ export const copy={
   proc0:['震波伤害','Wave damage'],proc1:['落雷伤害','Bolt damage'],proc2:['回复神力','Energy gained'],
   proc3:['回复气血','Health gained'],proc4:['雷震冷却','Surge CD'],proc5:['闪避冷却','Dodge CD'],
   none:['击败异兽，开启宝箱以收集玉佩','Defeat a guardian and open its chest for jade'],
-  blessing:['神木赐福','A blessing'],altar:['雷印归何处','The fate of thunder'],
-  returnDepth:['还雷 · 择重','Return · Storm depth'],
-  depthTip:['首领有四阶段，受击叠加雷蚀。选定后封锁支路。','Four phases. Hits add Scorch. Choosing closes side paths.'],
+  blessing:['神木赐福','A blessing'],altar:['选择决战方式','Choose a strategy'],
+  returnDepth:['选择挑战难度','Choose difficulty'],
+  depthTip:['首领击中你会叠加雷蚀。精闪或 4 秒不受伤可清空。','Boss hits add Scorch. Perfect dodge or avoid hits for 4s to clear.'],
   depth1:['一重','Depth I'],depth2:['二重','Depth II'],depth3:['三重','Depth III'],
-  depthLock:['主线通关 2 次解锁','Clear the chapter twice to unlock'],
   depthBack:['返回祭坛，重新选择','Back to the altar'],
-  depthFirst:['四阶段 · 雷蚀至多 1 层 · 2 倍金币 · 保底蓝装','4 phases · 1 Scorch max · 2× gold · Blue or better'],
-  depthMore:['四阶段 · 选择雷蚀上限与宝箱奖励  ›','4 phases · Choose Scorch cap and loot  ›'],
+  approach0:['求稳','Safer'],approach1:['反制','Counter'],approach2:['挑战','High risk'],
+  depthMore:['选难度','See levels'],
+  phaseFour:['首领多一阶段，受击后承伤提高、治疗减弱','Extra phase. Take more damage and heal less on hit.'],
+  chestRule:['宝箱必出 1 件随机装备。武备满时，装备自动折为金币。','One random item per chest. Full racks turn loot into gold.'],
   choose:['选择一项，本次探险生效','Choose one for this expedition'],
-  lock:['选择后将封锁支路，直面神兽夔','This closes all side paths and opens the temple'],
+  lock:['选定后支路关闭。击败首领，开宝箱领取下列奖励。','Beat the boss for chest loot. Choosing closes side paths.'],
   chain:['连雷','CHAIN'],ripostes:['精准反击','Counters'],best:['最佳连雷','Best chain'],record:['新纪录','New record'],
   hint7:['5 秒内连续反击可触发连雷。神力回满后，额外神力缩短雷震冷却。',
     'Counter again within 5s. At full energy, each bonus shortens Surge cooldown.'],
@@ -161,14 +163,40 @@ export const copy={
 };
 export const words=(key,en=false)=>copy[key]?.[+en]??key;
 export const startText=(s,hasSave,en)=>s.chapter>=4?(en?(hasSave?'RESUME':'EMBARK'):(hasSave?'续行':'启程')+' · '+realms[s.chapter-1].name):words(s.chapter?(hasSave?'resume':'start')+s.chapter:hasSave?'resume':'begin',en);
-export const returnHint=(s,en)=>s.chapter>=2?(en?'4 phases · Choose risk and bounty ›':'四阶段 · 选择雷蚀上限与宝箱奖励  ›'):words(depthLimit(s)>1?'depthMore':'depthFirst',en);
-export function depthText(n,en,s){
-  const {harm,loss,gold,tier}=depths[n],grade=words('grade'+Math.max(Math.min(4,(s?.chapter??1)+1),tier),en);
-  const hit=Math.round(harm*100),heal=Math.round(loss*100);
-  return {
-    name:words('depth'+n,en)+(en?'  ·  Cap '+n:''),
-    reward:en?gold+'× gold  ·  '+grade+' or better':gold+' 倍金币  ·  保底'+grade+'装',
-    risk:en?'Per stack  +'+hit+'% damage taken, −'+heal+'% healing':
-      '雷蚀上限 '+n+' 层  ·  每层承伤 +'+hit+'%，治疗 −'+heal+'%',
-  };
+// The final chest already has a minimum roll in every route. By chapter
+// three all depths have the same item floor. Only the gold multiplier rises.
+export function chestReward(s,en,n=0){
+  const {gold=1,tier=2}=depths[n]??{};
+  const floor=Math.max(Math.min(4,(s.chapter??1)+1),tier);
+  const grade=words('grade'+floor,en);
+  const coins=gold===1?(en?'Base gold':'常规金币'):(en?gold+'× gold':gold+' 倍金币');
+  return {floor,reward:coins+'  ·  '+grade+(en?' gear or better':'色或更高品质装备')};
+}
+
+// Canvas rows, keyboard shortcuts and the screen reader share this order.
+// Only the final difficulty choice commits the third altar route.
+export function altarPanel(s,en,difficulty){
+  const tr=k=>words(k,en),cap=depthLimit(s),paths=powersFor(s);
+  const who=difficulty?paths[2]:realm(s);
+  const title=difficulty?who[en?'en':'name']:who[en?'foe':'boss'];
+  const heading=title+'  ·  '+tr(difficulty?'returnDepth':'altar');
+  const tip=tr(difficulty?'depthTip':'lock'),foot=tr('chestRule');
+  const rows=paths.map((o,i)=>{
+    const n=i+1;
+    if(!difficulty){
+      const name=(en?o.en:o.name)+'  ·  '+tr('approach'+i);
+      if(i!==2)return {id:'choice'+i,name,detail:en?o.detail:o.desc,...chestReward(s,en)};
+      const range=depths[1].gold+(cap>1?'–'+depths[cap].gold:'');
+      const reward=(en?range+'× gold':range+' 倍金币')+'  ·  '+tr('depthMore')+'  ›';
+      return {id:'choice2',name,detail:tr('phaseFour'),reward};
+    }
+    const {harm,loss}=depths[n],hit=Math.round(harm*100),heal=Math.round(loss*100);
+    const detail=en?n+' stack'+(n===1?'':'s')+' max  ·  +'+hit+'% harm, −'+heal+'% healing per stack':
+      '雷蚀最多 '+n+' 层  ·  每层承伤 +'+hit+'%，治疗 −'+heal+'%';
+    const locked=n>cap;
+    const unlock=en?'Unlock at '+i+' clear'+(i===1?'':'s'):'累计通关 '+i+' 次解锁';
+    const name=tr('depth'+n)+(locked?'  ·  '+unlock:'');
+    return {id:'depth'+n,name,detail,locked,...chestReward(s,en,n)};
+  });
+  return {heading,tip,foot,rows};
 }

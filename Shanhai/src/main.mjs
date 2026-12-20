@@ -357,7 +357,7 @@ async function run(){
       overlay=null;choose({choice:2,depth});return;
     }
     if(/^choice[0-2]$/.test(key)&&['blessing','altar','inscribe'].includes(mode)){
-      if(mode==='altar'&&key==='choice2'&&depthLimit(s)>1){
+      if(mode==='altar'&&key==='choice2'){
         overlay='returnDepth';reset();audio.play('open');return;
       }
       choose({choice:Number(key.at(-1))});return;
@@ -439,7 +439,8 @@ async function run(){
         const prefix=reward.converted?tr('gearConvert')+' +'+reward.converted:tr(reward.worn?'gearWear':'gearNew');
         // Chest rewards and level unlocks can arrive on this same tick.
         // Keep both lines visible without discarding the earlier notice.
-        gearNotice=prefix+' · '+gearName(reward.gear,settings.en);
+        const grade=s.mode==='won'?tr('grade'+reward.gear.tier)+(settings.en?' ':'色 · '):'';
+        gearNotice=prefix+' · '+grade+gearName(reward.gear,settings.en);
         gearTime=2.5;
       }
     }
