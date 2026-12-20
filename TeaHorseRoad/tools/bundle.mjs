@@ -16,38 +16,42 @@ const options = {
   charset: 'utf8', minify: true, legalComments: 'inline', write: false, metafile: true,
   outdir: 'bundle', entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', outExtension: { '.js': '.mjs' },
   plugins: [{ name: 'local-egret', setup(build) {
+    // Browser workers have no document import map. Their generated URL table points both
+    // the raw page and the bundled page at one split graph built from the public entries.
+    build.onResolve({ filter: /\/bundle\/workers\.mjs$/ }, () => ({ path: './workers.mjs', external: true }));
     build.onResolve({ filter: /^(@egret\/|#egret-|robust-predicates$)/ }, ({ path }) => {
       if (!Object.hasOwn(imports, path)) throw Error('Missing engine entry ' + path);
       return { path: resolve(imports[path]) };
     });
   } }]
 };
-const workers = await esbuild.build({ ...options, entryPoints: {
-  terrain: 'src/world/tileWorker.mjs', clouds: 'src/world/skyWorker.mjs', music: 'src/audio/musicWorker.mjs'
-} });
-const names = {};
-for (const file of workers.outputFiles) {
-  const name = basename(file.path);
-  names[name.split('-')[0]] = name;
-}
 const models = {};
 for (const name of (await readdir('assets/models')).filter(x => x.endsWith('.glb')).sort())
   models[name] = sha(await readFile('assets/models/' + name));
 const terrain = {};
 for (const name of (await readdir('assets/terrain')).filter(x => /\.(webp|bin)$/.test(x)).sort())
   terrain[name] = sha(await readFile('assets/terrain/' + name));
-const result = await esbuild.build({ ...options, splitting: true, entryPoints: { game: 'src/main.mjs' },
-  define: { ...Object.fromEntries(Object.entries(names).map(([key,file]) =>
-    [key.toUpperCase() + '_WORKER', JSON.stringify('./' + file)])),
+const result = await esbuild.build({ ...options, splitting: true, entryPoints: {
+  game: 'src/main.mjs', terrain: 'src/world/tileWorker.mjs', clouds: 'src/world/skyWorker.mjs', music: 'src/audio/musicWorker.mjs'
+}, define: {
     TERRAIN_REV: JSON.stringify(sha(JSON.stringify(terrain)).slice(0,12)),
     ROAD_MODEL_REV: JSON.stringify(sha(JSON.stringify(models)).slice(0,12)) }
 });
+const names = {};
+for (const file of result.outputFiles) {
+  const name = basename(file.path);
+  if (/^(terrain|clouds|music)-/.test(name)) names[name.split('-')[0]] = name;
+}
+const table = Object.entries(names).map(([key,name]) =>
+  `export const ${key}WorkerURL = new URL('./${name}', import.meta.url);\n`).join('');
 const inputs = {}, outputs = {};
 for (const key of [...new Set(['vendor/importmap.json', 'tools/bundle.mjs',
-    ...Object.keys(workers.metafile.inputs), ...Object.keys(result.metafile.inputs)])].sort())
+    ...Object.keys(result.metafile.inputs)])].sort())
   inputs[key] = sha(await text(key));
 await mkdir('bundle', { recursive: true });
-for (const { path, contents } of [...workers.outputFiles, ...result.outputFiles]) {
+await writeFile('bundle/workers.mjs', table);
+outputs['workers.mjs'] = sha(table);
+for (const { path, contents } of result.outputFiles) {
   outputs[basename(path)] = sha(contents);
   await writeFile(path, contents);
 }

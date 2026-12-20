@@ -97,8 +97,15 @@ export function createBrowserStaticLayers(host) {
             return host.setTimeout(callback, delayMs);
         },
         renderSharedFrame(frame) {
-            // A readable replacement keeps its previous revision; stale/disposed
-            // placements are not secretly drawn as transparent substitutes.
+            // A layer the Host lost with its context or device is stale. Its placement is dropped, so that the game draws on
+            // without it until the application bakes it again and places it anew, and the revision changes, which wakes an
+            // on-demand game. A disposed placement is still refused: it is the application's to clear first. Nothing is
+            // secretly drawn as a transparent substitute.
+            if (placements.some(row => row.layer.state === 'stale')) {
+                placements = Object.freeze(placements.filter(row => row.layer.state !== 'stale'));
+                if (revision < Number.MAX_SAFE_INTEGER)
+                    revision++;
+            }
             return placements.length === 0
                 ? host.renderSharedFrame(frame)
                 : host.renderSharedFrameWithLayers(frame, placements);

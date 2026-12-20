@@ -1,5 +1,6 @@
 import { EgretError } from "./EgretError.js";
 import { commitBinding } from "./ownership.js";
+import { ended } from "./scopeHoldings.js";
 const CREATION_TOKEN = Symbol("egret.assetLeaseFactory");
 const states = new WeakMap();
 export let createAssetLease;
@@ -31,6 +32,8 @@ export class AssetLease {
         if (state === undefined || !state.active)
             return;
         state.active = false;
+        // A scope that holds this lease lets go before any callback, and stays its owner.
+        ended(this);
         const onRetired = state.onRetired;
         state.onRetired = undefined;
         onRetired?.();
@@ -43,6 +46,7 @@ export function revokeAssetLease(lease) {
     if (state === undefined || !state.active)
         return;
     state.active = false;
+    ended(lease);
     const onRetired = state.onRetired;
     state.onRetired = undefined;
     onRetired?.();
@@ -58,6 +62,11 @@ export function observeAssetLeaseRetirement(lease, onRetired) {
 /** Runtime-private identity guard; proxies and lookalikes cannot supply entitlement. */
 export function isAssetLease(value) {
     return states.has(value);
+}
+/** Whether a value is a lease that was released or revoked: a scope that is given it has nothing to hold. */
+export function isReleasedAssetLease(value) {
+    const state = states.get(value);
+    return state !== undefined && !state.active;
 }
 /** Read the manager-owned value, without overridable getters or descriptor callbacks. */
 export function readAssetLeaseValue(value) {

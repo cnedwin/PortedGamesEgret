@@ -170,6 +170,7 @@ async function boot() {
     update: (seconds) => frame(Math.min(seconds, 1 / 20))
   });
   app.canvas = canvas;
+  globalThis.egretLaunch?.stage('assets');
   app.sound = await createSound(app.game.scope, { on: settings.sound });
   // A gamepad is optional hardware; touch and keyboard remain usable without the browser API.
   app.pads = typeof globalThis.navigator?.getGamepads === 'function'
@@ -228,9 +229,16 @@ window.addEventListener('resize', () => {
 });
 
 await boot();
-document.querySelector('#loading')?.remove();
 const firstNight = Number(params.get('night'));
+globalThis.egretLaunch?.stage('ui');
 await app.go(params.get('screen') ?? 'title', firstNight ? { night: firstNight } : {});
+if (screen) {
+  document.querySelector('#loading')?.remove();
+  await globalThis.egretLaunch?.ready();
+} else {
+  document.querySelector('#loading').textContent = t('startFailed');
+  globalThis.egretLaunch?.fail();
+}
 
 // For tests and for anyone curious, from the console.
 window.egretGame = {

@@ -15,3 +15,5 @@ export { WORLD3D_QUALITY_PRESETS, createDynamicResolution3D, createWorld3DApp, p
 export { createScreenMarkers3D, createOverlayScreenMarkers3D, createNativeScreenMarkers3D } from './markers3D.js';
 export { createWorld3DStats } from './stats3D.js';
 export { createWorld3DOverlay } from './overlay3D.js';
+export { createRegionStream3D } from './regionStream3D.js';
+export { createFrameTrace3D } from './frameTrace3D.js';

@@ -3,7 +3,8 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { quatFromAxisAngle, quatFromEuler, quatMultiply, quatToEuler, vec3TransformQuat } from '../vendor/engine/dist/rendering/world3d/math3D.js';
+import '../vendor/node-register.mjs';
+const { quatFromAxisAngle, quatFromEuler, quatMultiply, quatToEuler, vec3TransformQuat } = await import('@egret/engine/world3d');
 import { solveCmuTrial } from './cmu-motion.mjs';
 
 const hashes = {

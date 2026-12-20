@@ -183,6 +183,10 @@ export function createMenuArt(layer){
     const clip=view.visibleRect('page-scroll');
     if(!clip)return null;
     if(!node){node=new Sprite();node.touchEnabled=false;node.name='court-engraving';layer.addChild(node);}
+    // visibleRect is already in Stage units. The UI layer is translated
+    // when Play expands a phone viewport. Apply that offset exactly once.
+    const origin=layer.globalToLocal(0,0);
+    node.x=origin.x;node.y=origin.y;
     const g=node.graphics;g.clear();
     last=view;scroll=offset;
     const visible=b=>b?.height>=46&&b.y>=clip.y-1&&b.y+b.height<=clip.y+clip.height+1;
@@ -199,7 +203,7 @@ export function createMenuArt(layer){
       return node;
     }
     const r=view.visibleRect('title-heading');
-    if(lang==='zh'&&r?.height>54&&r.width>260)lettering(g,r);
+    if(lang==='zh'&&r&&view.rect('title-heading').height>54&&r.width>260)lettering(g,r);
     for(const id of ['road','expedition','ring','career','continue']){
       if(id==='ring'&&!page.ring||id==='career'&&!page.book||id==='continue'&&!page.saved)continue;
       const b=view.visibleRect(id);

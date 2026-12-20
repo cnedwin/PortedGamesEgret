@@ -3,7 +3,7 @@ import { Bitmap, DisplayObjectContainer } from '@egret/engine';
 import { createSnowKit, INK, rect, clamp, fontScript } from './kit.mjs';
 
 const ART='assets/boot-snow-road.webp';
-export function createSnowBoot(host,{locale}={}){
+export function createSnowBoot(host,{locale,covered=false}={}){
   const t=(zh,en)=>locale?.t(zh,en)??zh;
   const layer=host.scope.use(new DisplayObjectContainer());host.stage.addChild(layer);host.loading=true;
   let lease,frame,ended=false,fading=0,closed=false,value=.08,note='扫雪',error,handlers,retryId,retiring=null;
@@ -19,7 +19,7 @@ export function createSnowBoot(host,{locale}={}){
       host.stage.setChildIndex(layer,host.stage.numChildren-1);
   };
   function draw(){
-    if(closed||ended)return;
+    if(closed||ended||(covered&&!error))return;
     frame?.dispose();frame=host.game.engine.createScope();
     const content=frame.use(new DisplayObjectContainer());layer.addChild(content);
     const {screen,safe}=host.metrics(),w=screen.width,h=screen.height;
@@ -60,20 +60,25 @@ export function createSnowBoot(host,{locale}={}){
     if(fading>0){fading=Math.max(.0001,fading-dt);layer.alpha=clamp(fading/.9,0,1);
       if(fading<=.0001){ended=true;layer.visible=false;frame?.dispose();frame=null;host.requestPublish();}}
   });
-  const loading=host.loadTexture(ART).then(next=>{
-    lease=next;if(!ended&&!closed)draw();
-  }).catch(cause=>{
-    // The progress UI still has an ink backing when the optional painting fails.
-    console.warn('Loading painting unavailable',cause);
-  });
-  host.track(loading);draw();
+  // A page with a launch cover needs no second snow painting or fade.
+  // Native and standalone hosts retain their original progress surface.
+  if(!covered){
+    const loading=host.loadTexture(ART).then(next=>{
+      lease=next;if(!ended&&!closed)draw();
+    }).catch(cause=>{
+      console.warn('Loading painting unavailable',cause);
+    });
+    host.track(loading);draw();
+  }
   return {
     get active(){return !ended&&!closed;},
     progress(k,text){if(closed||ended)return;value=clamp(Number(k)||0,0,1);note=text;draw();},
     finish(){
       if(ended||closed)return;error=undefined;handlers=undefined;
       // Release the loading input surface while its existing painting fades.
-      host.loading=false;layer.touchChildren=false;fading=.9;host.requestPublish();
+      host.loading=false;layer.touchChildren=false;
+      if(covered){ended=true;layer.visible=false;}else fading=.9;
+      host.requestPublish();
     },
     failure(message,{onRetry,onContinue}={}){
       if(closed)return;host.loading=true;ended=false;fading=0;layer.alpha=1;layer.visible=true;layer.touchChildren=true;

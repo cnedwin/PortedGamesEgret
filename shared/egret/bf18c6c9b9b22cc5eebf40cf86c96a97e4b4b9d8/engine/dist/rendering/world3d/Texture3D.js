@@ -26,6 +26,34 @@ export function isCompressedPixels3D(source) {
 export function isTexturePixels3D(source) {
     return typeof source === 'object' && source !== null && source.data instanceof Uint8Array;
 }
+/**
+ * How a renderer lays out a block-compressed chain whose size and level count are valid. With `wholeBlocks`, as WebGPU
+ * requires of block formats, the texture's base is rounded up to whole blocks, its levels halve that base, and each
+ * level is uploaded as the blocks the chain stores for it, counted from the level's own size; where rounding gives a
+ * small level one block more than the chain stores, as for an 18-texel edge at its 5-texel level, that block is not
+ * written. Without it, as WebGL2 takes them, the texture and every upload keep the chain's own sizes.
+ */
+export function compressedChainLayout3D(source, wholeBlocks) {
+    const block = COMPRESSED_BLOCK_BYTES_3D[source.format];
+    const width = wholeBlocks ? Math.ceil(source.width / 4) * 4 : source.width, height = wholeBlocks ? Math.ceil(source.height / 4) * 4 : source.height;
+    const levels = [];
+    for (let level = 0; level < source.levels.length; level++) {
+        const own = [Math.max(1, source.width >> level), Math.max(1, source.height >> level)];
+        const columns = Math.ceil(own[0] / 4), rows = Math.ceil(own[1] / 4);
+        levels.push({
+            width: own[0],
+            height: own[1],
+            allocatedWidth: Math.max(1, width >> level),
+            allocatedHeight: Math.max(1, height >> level),
+            uploadWidth: wholeBlocks ? columns * 4 : own[0],
+            uploadHeight: wholeBlocks ? rows * 4 : own[1],
+            byteLength: columns * rows * block,
+            bytesPerRow: columns * block,
+            rows
+        });
+    }
+    return { width, height, levels, contentScale: [source.width / width, source.height / height] };
+}
 function checkSource(source) {
     if (typeof source !== 'object' || source === null)
         throw new World3DError('WORLD3D_INPUT_INVALID', 'texture source');
@@ -33,7 +61,7 @@ function checkSource(source) {
         const block = COMPRESSED_BLOCK_BYTES_3D[source.format];
         if (block === undefined)
             throw new World3DError('WORLD3D_INPUT_INVALID', 'compressed format');
-        let width = requireCount3D(source.width, 'texture width', TEXTURE3D_LIMITS.maxEdge), height = requireCount3D(source.height, 'texture height', TEXTURE3D_LIMITS.maxEdge);
+        const width = requireCount3D(source.width, 'texture width', TEXTURE3D_LIMITS.maxEdge), height = requireCount3D(source.height, 'texture height', TEXTURE3D_LIMITS.maxEdge);
         // A chain ends at its 1x1 level: a texture has no level past it on any device.
         if (width === 0 ||
             height === 0 ||
@@ -41,12 +69,11 @@ function checkSource(source) {
             source.levels.length > 1 + Math.floor(Math.log2(Math.max(width, height))))
             throw new World3DError('WORLD3D_INPUT_INVALID', 'compressed levels');
         // Every level stores whole 4x4 blocks, so a level of 2x2 or 1x1 texels still holds one block.
-        for (const level of source.levels) {
-            if (!(level instanceof Uint8Array) || level.byteLength !== Math.ceil(width / 4) * Math.ceil(height / 4) * block)
+        const layout = compressedChainLayout3D(source, false);
+        source.levels.forEach((level, index) => {
+            if (!(level instanceof Uint8Array) || level.byteLength !== layout.levels[index].byteLength)
                 throw new World3DError('WORLD3D_INPUT_INVALID', 'compressed level size');
-            width = Math.max(1, width >> 1);
-            height = Math.max(1, height >> 1);
-        }
+        });
         return;
     }
     if (!isTexturePixels3D(source))

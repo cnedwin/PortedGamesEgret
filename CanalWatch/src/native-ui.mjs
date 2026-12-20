@@ -152,6 +152,18 @@ export function createCanalUi(game, app, semantics, publication) {
   }
   return {
     show, close, rect, point, hit,
+    async titleReady() {
+      // A turn can replace the entire view while its atlas is being prepared.
+      for (let entry = views.get('title'); entry; entry = views.get('title')) {
+        const { view, names } = entry;
+        try {
+          await Promise.all([...names].filter(name => view.shows(name)).map(name => view.textReady(name)));
+        } catch (cause) {
+          if (entry === views.get('title') && cause.name !== 'AbortError') throw cause;
+        }
+        if (entry === views.get('title')) return;
+      }
+    },
     view: id => views.get(id)?.view,
     get: name => find(name)?.get(name) ?? null,
     focus: name => find(name)?.focus(name) ?? false,

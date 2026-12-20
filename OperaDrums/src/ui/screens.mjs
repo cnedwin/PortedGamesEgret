@@ -48,6 +48,7 @@ export function createScreens(game, { words, app, act, semantics }) {
   };
   // Words too wide for their part are made smaller before the engine sees them (wrap.mjs).
   let menuRefresh;
+  let titlePaint;
   const view = (description, options) => {
     const page = game.show({
       skin: SKIN,
@@ -191,7 +192,9 @@ export function createScreens(game, { words, app, act, semantics }) {
         color: () => (app.chosenLevel === level ? C.chosen : C.well),
         tap: () => act.chooseLevel(level)
       };
-    return view({ label: t('title'), root: landscape(true), tablet: landscape(false), portrait }, { bind, gamepad: true });
+    const page = view({ label: t('title'), root: landscape(true), tablet: landscape(false), portrait }, { bind, gamepad: true });
+    titlePaint = Promise.allSettled([...Object.keys(bind), 'brand', 'tagline', 'songs'].map(name => page.textReady(name)));
+    return page;
   }
 
   // ---- How to strike, and the encore: words and two buttons. ----
@@ -459,5 +462,5 @@ export function createScreens(game, { words, app, act, semantics }) {
     pause: { id: 'pause', layer: 'modal', back: 'none', open: openPause },
     end: { id: 'end', layer: 'page', back: 'none', open: (context) => (app.result.mode === 'lesson' ? openLessonEnd(context) : openEnd(context)) }
   };
-  return { stack, SCREENS, focus };
+  return { stack, SCREENS, focus, titleReady: () => titlePaint };
 }

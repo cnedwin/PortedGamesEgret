@@ -5,7 +5,11 @@
 // defaults' fields, and a field the save lacks is the default's. Rules name what the defaults cannot say: the words a
 // setting may be, a whole number between two others, or a check of one's own.
 import { EgretError } from '@egret/runtime';
-const plain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+// A table: not a list, and not a `Set`, `Map` or `Date`, which JSON stores as something else.
+const plain = (value) => value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.prototype.toString.call(value) === '[object Object]';
 const copy = (value) => Array.isArray(value)
     ? value.map(copy)
     : plain(value)

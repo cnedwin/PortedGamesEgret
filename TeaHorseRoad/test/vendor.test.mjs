@@ -27,6 +27,7 @@ test('every engine entry the game imports is in the copy', async () => {
   for (const name of ['geography.mjs', 'noise.mjs', 'tileWorker.mjs']) {
     const source = await read('../src/world/' + name);
     assert.ok(!/\b(document|window|localStorage)\b/.test(source.replace(/\/\/.*$/gm, '')), name);
-    assert.ok(!/from '@egret/.test(source), name);
+    if (name === 'tileWorker.mjs') assert.match(source, /from '@egret\/engine\/world3d'/);
+    else assert.ok(!/from '@egret/.test(source), name);
   }
 });

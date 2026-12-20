@@ -347,12 +347,14 @@ function focusNativeTitle(name) {
 
 // ——— Booting the engine and the views ———
 async function boot() {
+  globalThis.egretLaunch?.stage('assets');
   const canvas=document.createElement('canvas');canvas.id='stage';canvas.tabIndex=-1;
   $('#stageHost').replaceChildren(canvas);
   app.demoState = createGame({ seed: 184, faction: 'caocao', branch: 'free' });
   app.canvas = canvas;
   app.tapNode = tapNode;
   app.tapArmy = tapArmy;
+  globalThis.egretLaunch?.stage('scene');
   app.map = await createRealmView({
     canvas,
     uiParent: $('#stageHost'),
@@ -406,7 +408,9 @@ async function boot() {
     viewport: () => app.game.safe, onError: reportUiError
   });
   app.dialogs = bridgeDialogs(nativeDialogs);
+  globalThis.egretLaunch?.stage('ui');
   app.nativeTitle = createNativeTitleScreens(app.game, {
+    onTitleReady: () => globalThis.egretLaunch?.ready(),
     app, stack: app.uiHost.stack, paragraphCache: app.uiHost.paragraphCache, onError: reportUiError
   });
   app.topbar = createNativeTopbar(app, app.uiHost, { onGeometry() {
@@ -1003,6 +1007,7 @@ function wake() {}
 try {
   await boot();
 } catch (cause) {
+  globalThis.egretLaunch?.fail();
   reportUiError(cause);
   app.screen = 'error';
   if (app.game) {
@@ -1033,6 +1038,8 @@ else {
     app.nativeTitle?.showSetup(params.get('branch'));
   }
 }
+
+if (app.screen !== 'title' && app.screen !== 'error') globalThis.egretLaunch?.ready();
 
 // For tests and for anyone curious, from the console.
 window.egretGame = {

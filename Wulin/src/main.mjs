@@ -161,7 +161,7 @@ const editor = createEditor(() => world, (next) => (world = next));
 /** State for the browser console and for automated checks; the game never reads it. */
 globalThis.__wulin = { get world() { return world; }, ui, get picture() { return picture; }, get audio() { return clips.mixer?.snapshot(); } };
 
-function failureReady(){globalThis.egretGame.ready=true;globalThis.egretGame.failed=true;}
+function failureReady(){globalThis.egretLaunch?.fail();globalThis.egretGame.ready=true;globalThis.egretGame.failed=true;}
 function liveUi(){return nativeUi&&game?.browser.loop.state==='running';}
 function failureWords(){return ui.language==='en'?'The game could not load. Check your connection and try again.':'游戏未能载入，请检查连接后重试。';}
 // If the host itself has terminated, it cannot draw a native retry control.
@@ -1477,6 +1477,7 @@ try{
  // Direct texture leases are scope-owned; the title reuses the same cached
  // images. A rejected request reaches the native retry view, not Play's fatal
  // asynchronous image-binding failure path.
+ globalThis.egretLaunch?.stage('assets');
  const loaded=await game.loading([async()=>{
    const ink=['line','seal','dusk','mist'];
    if(ui.language!=='en')ink.push('wulin');
@@ -1484,6 +1485,7 @@ try{
      loadArt().then(async m=>{
        const url=artUrl(m.assets?.title);
        if(!url)throw Error('Wulin title artwork missing from its manifest.');
+       globalThis.egretLaunch?.stage('scene');
        await game.browser.loadTexture(url);
        return m;
      }),
@@ -1493,7 +1495,15 @@ try{
    return manifest;
  }],{label:locale.translate('正在展开画卷')});art=loaded[0];
  if(fatal)throw Error('The startup screen could not be constructed.');
- launchReady=true;document.querySelector('#loading').hidden=true;render();
+ globalThis.egretLaunch?.stage('ui');
+ launchReady=true;render();
  if(!slots.persistent)nativeUi.toast('当前浏览器无法永久保存，请导出存档。','warning');
- await new Promise(resolve=>requestAnimationFrame(resolve));globalThis.egretGame.ready=!fatal;
+ await new Promise(resolve=>requestAnimationFrame(resolve));
+ await nativeUi.titleReady();
+ if(!fatal){
+   game.invalidate();
+   document.querySelector('#loading').hidden=true;
+   globalThis.egretGame.ready=true;
+   globalThis.egretLaunch?.ready();
+ }
 }catch(error){fail(error);}

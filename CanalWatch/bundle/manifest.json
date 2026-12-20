@@ -1,14 +1,14 @@
 {
-  "engine": "78a87ea3df23bc607fb483bd08fbf842ba49afab",
+  "engine": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
   "esbuild": "0.28.2",
-  "entry": "game-RUCF2WIO.mjs",
+  "entry": "game-6634JRGF.mjs",
   "river": "chunk-3B3GZ7Z4.mjs",
   "worker": "score-Y7HEUDAL.mjs",
   "assets": {
     "canal-dusk.webp": "2c85a389dd57519ef1303e86f9e0c0d379cbeda25e030358b1b04c2a73879d45"
   },
   "inputs": {
-    "engine-files.json": "2d4784d2312ff386ad367b7067010778158386bb5db58f2611925ff54720006b",
+    "engine-files.json": "412223612afb1507a55140391d3d2e18ad09c9ef875cefb287cac9214626ef53",
     "src/art-cache.mjs": "6f5814356a7f064cac1cdc8401a2df51ccbdf0e430b53579480507359b7eee98",
     "src/chart-input.mjs": "c09c7f8e9771fbfd66018203b801ef588ff40306ceb153deeb982d8b334d8662",
     "src/chart.mjs": "7a4b11224982e0f75eab52217c6249c115882e9460a820e2870be6631fdc66a7",
@@ -18,12 +18,12 @@
     "src/hud-text-gate.mjs": "1ccbb6af4b35596f14321d9f3bf5aee893159bf2da98f240ded38152cdbed4fe",
     "src/i18n.mjs": "d49b6697fad868176734c1db6550f249a1e294ff0415af0bff5ba31fb587a9d4",
     "src/landing-preview.mjs": "5aeaa77b484410d68c552b6cc18536f7f268c333d779a52a1afdb6a97e563d18",
-    "src/main.mjs": "aeb8669d31ad03ab34253448fca8255ede0e736f55618e45e644c04ebc8e4ae7",
+    "src/main.mjs": "0c3cb2ddc3c999b27c4a5a8b2df63065e806d8203db1c00d557f703310c4b7a9",
     "src/motion.mjs": "4ac2489b478ab8bea312be39e1b4283e4c66ff9ae9e187f39b6e23274b719fe7",
     "src/native-field-ui.mjs": "1a7fafaf4dc5b2b2ffa063c87533a6d3f24e675460d8d4af7847a9067c4115e8",
     "src/native-layout.mjs": "4cb0875f939edb0e4ec61b2e944d561e23a53d68ea178cb1614ec638bcc618c7",
     "src/native-screens.mjs": "5ca274dc659c9e6e7337cba81cc393da904381cd8946e8a075be524cf025bad4",
-    "src/native-ui.mjs": "139d7c3ec3e28a9f8fc4c23ca5ace89c806f9d4e92d13e8798633fbcbf1e582e",
+    "src/native-ui.mjs": "1a41ed712e0db84d83beb4a0797f03283464f1bca8648d042c321c1cc0bab320",
     "src/river/actors.mjs": "a2811f2a6fdb3e095159b0f76b89c253cadc93784e20d282b6f155eb6a2ed188",
     "src/river/architecture.mjs": "a6e3af54b353b3632ede2e4c86cf94655b69520236fd33f796858bb8d815c21f",
     "src/river/bank.mjs": "8e1031129f10a7f94810b13326d92350cdfd83da06f66a683eba1dc3e5fea1ab",
@@ -138,7 +138,7 @@
     "vendor/engine/dist/rendering/world3d/FootIK3D.js": "8c923b443443f73568d294a163a6b61e46c2ad363a7021cf4bf6596937ca8e6a",
     "vendor/engine/dist/rendering/world3d/Geometry3D.js": "508a2bd142ff6903c1aedb7e088ee0c8d1d737ff901701edf5cd04a0b627c38d",
     "vendor/engine/dist/rendering/world3d/GeometryBuilder3D.js": "4309492751c36acf6741a6742ad6dc988a42feb986378041acdd7da8f9cdfa82",
-    "vendor/engine/dist/rendering/world3d/Gizmo3D.js": "f995f729f5e60f20e3489d532c12aaffd553fc9b38f0e1b4af8414f7e28ee5ae",
+    "vendor/engine/dist/rendering/world3d/Gizmo3D.js": "c718f70ebade49a487fe7664f9556fd35195e12cc64b5fb8f36573cfa5424988",
     "vendor/engine/dist/rendering/world3d/Gltf3D.js": "6ec8113b557c8f0a6c42f4243b28083900804d619b6ed5f4c3add70b9686a9f6",
     "vendor/engine/dist/rendering/world3d/GpuParticles3D.js": "e6245b40e7feb1dac158c67618c87eb7b632941387412ab49bf04d5b24041d07",
     "vendor/engine/dist/rendering/world3d/Hdr3D.js": "6f5abc452ca9bffeb769cc311742eec1369428a61a61345eb140eb6742532265",
@@ -441,7 +441,7 @@
     "vendor/runtime/dist/ui/index.js": "76737d1de0ff358cd0c9be73f4081b9046c7c9a3efee408233f5939d9ea34537",
     "vendor/runtime/dist/ui/layout.js": "7c2f97b10fef3cb70c9903044f3213989fc0c78a80c5ef58414a5207f5d9d24b",
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2",
-    "index.html": "eba9681e52e89261a6bfe7af8c989a93895a4b78f2ec369af3b5d64cc7ce2428"
+    "index.html": "a6ccbdafc154e0f1bc01db6279ed7ca1c38330f63ad2e0d2a192990449c352bc"
   },
   "outputs": {
     "score-Y7HEUDAL.mjs": "5cdc6b8f9e2b38d25489d812f6f1cd8ccba0358180b1f6604f235e29a7a3200a",
@@ -457,7 +457,7 @@
     "chunk-3B3GZ7Z4.mjs": "7d90ab3c7a6def65599dfd5f717e1051c2a2558d8756d05952bb3b9c76f8f81e",
     "chunk-WCV3HG3H.mjs": "74233b1ef2d33ede6d35571da260844243941a4817905d19ea7836bd9ab74d7c",
     "chunk-S54Z3Y5N.mjs": "d578fdfd463ccb83d4aa4b2ffcf3a9e5aad736894cea61c8b0075f58c1b7c038",
-    "game-RUCF2WIO.mjs": "6900d904fcbf4d3d1c481bbfb86c829a83afd0d17dda1df569005c89863e1e69",
+    "game-6634JRGF.mjs": "011778054b8e181963b8b461f0028d52c45c1ba538246eb0cb3f48fd1b74f6ff",
     "chunk-TQCNF2I5.mjs": "b290624a98a4e0dcb6ec9e272eae6230e62dfca17c98a9f8b08b50fdf330db03",
     "chunk-6FQ3ZJA3.mjs": "ecd2e143c7e328e6b30e2cb0c91f1fcf63827ace883cbbf75525f4f5c067a830",
     "chunk-DV3CTATY.mjs": "5785e5c7f67120cdd832ef53ab888849a9f909c911cc48565224d7cb887994bb",

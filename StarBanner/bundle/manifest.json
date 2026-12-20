@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "engine": "78a87ea3df23bc607fb483bd08fbf842ba49afab",
+  "engine": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
   "esbuild": "0.28.2",
   "buildOptions": {
     "format": "esm",
@@ -10,9 +10,9 @@
     "minify": true,
     "keepNames": true
   },
-  "entry": "main-EZ3T7ZNK.mjs",
+  "entry": "main-U6Z3ZWYM.mjs",
   "startupPreloads": [
-    "main-EZ3T7ZNK.mjs",
+    "main-U6Z3ZWYM.mjs",
     "chunk-2D3PMDQA.mjs",
     "chunk-2PKRZAXY.mjs",
     "chunk-33NNLBXO.mjs",
@@ -34,14 +34,14 @@
     "chunk-DWVOH2N3.mjs"
   ],
   "inputs": {
-    "index.html": "a6baa1db24785155566c83c4826588328eef583bfd963cd8314c3996778d686e",
+    "index.html": "802fcf7756943f78690c8621dc356495e203f8826deac259f14574014125186c",
     "src/asset-url.mjs": "6507b8239b7c243f95b36211159057a359c93e12d4036cc44cd94ce054beaff2",
     "src/audio/sound.mjs": "656f3c26b9167a182838ad83ed0af1fdef82b5c3c1397fbe0e310b93b806d10b",
     "src/audio/synth.mjs": "ad70799fdda71bff8fac676f670334c7ba20699a0dc3fd91878b821aedb17914",
     "src/hud.mjs": "f15b686cf7ff6436b018a4f4bcb6bae9f8e470584decf8f3b8255564a64e2edc",
     "src/i18n.mjs": "302fc22f320ecb022098063fdeb8cc07087fcbbb101954456dff57fc7b73b2c9",
     "src/input.mjs": "0a186ee01ab10ddbf71f989302042f56ebc428f7e65973559313ae506cc42c08",
-    "src/main.mjs": "8e28de6c3527a5667f4e6b23460798f6542486867c603662016fdeade3f1686a",
+    "src/main.mjs": "370bd55626ad882ca0b8c3459ec9194be1064d42f1493a0f4e5e9ba1df69294f",
     "src/play.mjs": "454bae7202001228595417f5ae442a3eae0d30272f1949cc66d4a5aa67bb36f7",
     "src/saves.mjs": "69a24839095aab0eb6e4002e2a3585c6b0d94e9c764f23ef29bfc2f219304e6a",
     "src/screens.mjs": "756c279bfa4d35415105c62b8b2f08f7419a09bf5f3d15e5365a3bc40e69dda7",
@@ -55,7 +55,7 @@
     "src/sim/units.mjs": "8ab90149338a0a481c9029838cc6cb30a78823e6009d520a59425432b92771c4",
     "src/startup-models.mjs": "6832ae0a0bf01dd50c9aaa928a8ecbedacd4d984081990d411e727d1eb1077b5",
     "src/ui/host.mjs": "5a50138ca72753e571324e0217df826edc6ef334228b59bd8f581d232ff1a162",
-    "src/ui/kit.mjs": "793d3d8ef12e941e3ab18244a8a5779e5da1e53467c66b95770796a16e0c8197",
+    "src/ui/kit.mjs": "4d4e9c7d87006abd964901b43e8d492728c7607562d27846fa86c3f3583bd902",
     "src/ui/scratch-canvas.mjs": "c8b25572e698c4cd633305852b32b29deeba8e588d51c97240290a92ba5dba39",
     "src/ui/screen-present.mjs": "8a0526efc1c05cf1f95d5262edde01e443faf3c306a9f718349dc58a49588390",
     "src/view/assets.mjs": "51b246270b8fa9df92c79b66f97d7e6c32209789d8f6047dcb897ac3ec228d00",
@@ -69,10 +69,10 @@
     "src/view/stage.mjs": "0fd3e26cd4fe83dc7bc884f361e040839a463f739109424387b3da69208f95fb",
     "src/view/surface.mjs": "ed5c63aa75b4505af82f7062c24d7fb8014ca47ca0c48373da01b4c3cba8b201",
     "src/view/toon.mjs": "75f9329d3bbe7fe1f446f64ef9ff248ae9c57e76ca8a890dbcec36db3ace2981",
-    "tools/launch-bundle/build.mjs": "d1dcd03843c960236dc23904cc40ee812b6131e9b431112063a97c41ab732438",
+    "tools/launch-bundle/build.mjs": "0b38c9755bab20db97462127ba92574f823358910dfb0858024233483dbccf11",
     "tools/launch-bundle/package-lock.json": "ad2c23787771efa993555f001f7432fce2555880f195e1c54080d2cbedd91ddb",
     "tools/launch-bundle/package.json": "a1bab7a9f48e2a3bf333dc0da4c0ee4c8e8d841e40094302d50aedd43a8d8f65",
-    "vendor/SOURCE.md": "e2be2c4fd7de436e1d99502fe42bba4275c9dc125cc31ffdfaacc2952191f68f",
+    "vendor/SOURCE.md": "76cce1132a1d25bc3b56a56c1b0ef9ba1307a1dfe22c1c80eea82f2cbec46811",
     "vendor/contracts/dist/ImageData2D.js": "55a68c8aa6201fda1d20d5fc80542d149002552e46fe4a9dcc4db24e94f9f787",
     "vendor/contracts/dist/SharedGeometry2D.js": "1bc39c89713b723faeb3989e12e53efecd74bef32550980a74a315b3f6efce08",
     "vendor/contracts/dist/SharedMaterial2D.js": "d9254a6e152d3c3bf33a6f3ea90e66730045d15ae13aecec523744354743fff5",
@@ -159,7 +159,7 @@
     "vendor/engine/dist/rendering/world3d/FootIK3D.js": "8c923b443443f73568d294a163a6b61e46c2ad363a7021cf4bf6596937ca8e6a",
     "vendor/engine/dist/rendering/world3d/Geometry3D.js": "508a2bd142ff6903c1aedb7e088ee0c8d1d737ff901701edf5cd04a0b627c38d",
     "vendor/engine/dist/rendering/world3d/GeometryBuilder3D.js": "4309492751c36acf6741a6742ad6dc988a42feb986378041acdd7da8f9cdfa82",
-    "vendor/engine/dist/rendering/world3d/Gizmo3D.js": "f995f729f5e60f20e3489d532c12aaffd553fc9b38f0e1b4af8414f7e28ee5ae",
+    "vendor/engine/dist/rendering/world3d/Gizmo3D.js": "c718f70ebade49a487fe7664f9556fd35195e12cc64b5fb8f36573cfa5424988",
     "vendor/engine/dist/rendering/world3d/Gltf3D.js": "6ec8113b557c8f0a6c42f4243b28083900804d619b6ed5f4c3add70b9686a9f6",
     "vendor/engine/dist/rendering/world3d/GpuParticles3D.js": "e6245b40e7feb1dac158c67618c87eb7b632941387412ab49bf04d5b24041d07",
     "vendor/engine/dist/rendering/world3d/Hdr3D.js": "6f5abc452ca9bffeb769cc311742eec1369428a61a61345eb140eb6742532265",
@@ -492,7 +492,7 @@
     "chunk-WBREMBWS.mjs": "cc8badd5ceef68e3e26145e50135096a284c880b18dfbc85534da56c3b5ee533",
     "chunk-WMAHO7A3.mjs": "325f7705ca183612efff86f2af44c87afa41e29fffee9a2176c431c692cc1477",
     "chunk-ZGJYVGON.mjs": "d7646ca68b49d933a16bd87fb350779e9124e156ab5d8730a2633e70d1c12dfd",
-    "main-EZ3T7ZNK.mjs": "ca2c89bb4f6f67753d3f0f4e606b78ed6c6111c1761a901e6fcfb90c721217ed"
+    "main-U6Z3ZWYM.mjs": "0da05dd7f836901243620d4c986bce8ae868217b603444eebe047ad1f0387bbf"
   },
   "graph": {
     "chunk-RTAE4GCY.mjs": {
@@ -629,7 +629,7 @@
         }
       ]
     },
-    "main-EZ3T7ZNK.mjs": {
+    "main-U6Z3ZWYM.mjs": {
       "entryPoint": "src/main.mjs",
       "imports": [
         {

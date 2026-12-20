@@ -20,9 +20,12 @@ test('host, terrain, clouds, music and bundled game share a single engine & mode
     files.push(code);
     assert.equal(sha(code), hash, name);
   }
-  for (const worker of Object.values(m.workers)) {
+  const workerURLs = await import('../bundle/workers.mjs');
+  assert.ok(files.some(code => code.includes('./workers.mjs')));
+  for (const [name, worker] of Object.entries(m.workers)) {
     assert.ok(m.outputs[worker]);
-    assert.ok(files.some(code => code.includes('./'+worker)));
+    assert.equal(workerURLs[name + 'WorkerURL'].href, path('bundle/' + worker).href);
+    assert.doesNotMatch(await text('bundle/' + worker), /from\s*['"]@egret\//);
   }
   for (const name of ['src/main.mjs', 'src/world/skyWorker.mjs', 'src/world/tileWorker.mjs', 'src/audio/musicWorker.mjs', 'vendor/importmap.json'])
     assert.ok(m.inputs[name], name);

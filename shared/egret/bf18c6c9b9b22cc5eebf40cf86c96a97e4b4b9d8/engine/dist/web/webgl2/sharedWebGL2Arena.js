@@ -72,10 +72,39 @@ export function packSharedWebGL2Vertices(plan) {
     const ranges = plan.sharedRanges;
     if (ranges.length === 1)
         return ranges[0].draw.data;
-    const rows = new Float32Array(plan.vertexBytes / 4);
-    for (const range of ranges)
+    return fillVertexRows(plan, new Float32Array(plan.vertexBytes / 4));
+}
+function fillVertexRows(plan, rows) {
+    for (const range of plan.sharedRanges)
         rows.set(range.draw.data, range.vertexOffset / 4);
     return rows;
+}
+/** Host-local CPU scratch for synchronous bufferSubData only. Staged writes keep independent rows.
+ *  Ranges partition the entire view, including on reuse after a larger frame. No alignment gaps.
+ */
+export class SharedWebGL2VertexUpload {
+    rows;
+    writing = false;
+    write(plan, upload) {
+        if (plan.sharedRanges.length < 2 || this.writing || plan.vertexBytes > 2 * 1024 * 1024) {
+            upload(packSharedWebGL2Vertices(plan));
+            return;
+        }
+        const count = plan.vertexBytes / 4;
+        if (!this.rows || this.rows.length < count)
+            this.rows = new Float32Array(count);
+        const view = this.rows.length === count ? this.rows : this.rows.subarray(0, count);
+        this.writing = true;
+        try {
+            upload(fillVertexRows(plan, view));
+        }
+        finally {
+            this.writing = false;
+        }
+    }
+    clear() {
+        this.rows = undefined;
+    }
 }
 /**
  * The block of every draw at its aligned offset, as the record's uniform buffer holds them, up to the end of the last

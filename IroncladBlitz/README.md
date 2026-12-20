@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《钢铁狂潮：重装战区》是基于[白鹭引擎 7.3.0](https://github.com/cnedwin/Egret_rebuild)开发的立体坦克对战游戏。选择四款战车之一，在巷道中转向、布雷，借钢墙反弹炮弹或打穿砖墙保护基地。机库中的装甲、履带和主炮会跟随战车进入战场。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/)
+《钢铁狂潮：重装战区》是基于[白鹭引擎 7.3.1](https://github.com/cnedwin/Egret_rebuild)开发的立体坦克对战游戏。选择四款战车之一，在巷道中转向、布雷，借钢墙反弹炮弹或打穿砖墙保护基地。机库中的装甲、履带和主炮会跟随战车进入战场。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/)
 
-Ironclad Blitz is a tank defense game built on [Egret Engine 7.3.0](https://github.com/cnedwin/Egret_rebuild). Pick one of four chassis, lay mines, bank shots off steel or punch a route through the masonry. The same articulated armor, tracks and guns appear on the lift and in combat. [Play online](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/)
+Ironclad Blitz is a tank defense game built on [Egret Engine 7.3.1](https://github.com/cnedwin/Egret_rebuild). Pick one of four chassis, lay mines, bank shots off steel or punch a route through the masonry. The same articulated armor, tracks and guns appear on the lift and in combat. [Play online](https://cnedwin.github.io/PortedGamesEgret/IroncladBlitz/)
 
 ## 玩法与操作 · How to play
 
@@ -113,7 +113,7 @@ Only victories bank medals. Earn them across separate wins and keep them through
 | `src/ui/targeting.mjs`, `src/ui/mission.mjs`, `src/sim/campaign.mjs` | 触屏选敌、锁定瞄准、战区挑战计数、勋章与战报 · Target selection, aim tracking, sector objectives, medals and reports |
 | `src/saves.mjs`, `src/audio/sound.mjs` | `shapeOf` 版本化存档与 32 kHz 立体声工业进行曲与合成音效 · Versioned save store and procedural stereo synthesizer |
 | `test/*.test.mjs`, `test/accept.mjs`, `test/baseline/` | Node 规则/协议/存档/词表测试与 Playwright 无头浏览器验收及截图基线 · Node unit tests, Playwright acceptance walk and screenshot baselines |
-| `vendor/` | 白鹭引擎 7.3.0 独立副本与指南工具 · Vendored Egret 7.3.0 copy and CLI guide |
+| `vendor/` | 白鹭引擎 7.3.1 独立副本与指南工具 · Vendored Egret 7.3.1 copy and CLI guide |
 
 ## 引擎副本 · Engine copy
 

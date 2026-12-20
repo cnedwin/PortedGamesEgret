@@ -5,6 +5,21 @@ const ownedSurfaces = new WeakSet();
 const units = ['pixel', 'line', 'page'];
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 const same = (a, b) => a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+/** What a browser game does with the adapter it made: take it over for its rendering host, and release it. */
+const gameHosts = new WeakMap();
+/**
+ * Private host readiness for the browser game. An adapter the game has taken over no longer suspends the input when
+ * the WebGL context is lost: it holds itself for the game's Host as it does for a page it cannot map, leaving what is
+ * hovered with reason `viewport` and dropping events. The logical input is not touched, so a suspension of the
+ * application stays through the loss and the restoration.
+ */
+export function takeBrowserHoverHost(input) {
+    gameHosts.get(input)?.take();
+}
+/** Gives up that hold, once the game has drawn a frame on the restored context. */
+export function releaseBrowserHoverHost(input) {
+    gameHosts.get(input)?.release();
+}
 /**
  * Hover and wheel of the page for the canvas of a started Engine, in the same connected,
  * untransformed profile as the pointer adapter. It captures no pointer and sets no style, so it
@@ -55,17 +70,21 @@ export function createBrowserHoverInput(options) {
         if (win === undefined || page === undefined || typeof win.getComputedStyle !== 'function')
             throw new EgretError('HOVER_INPUT_SURFACE_INVALID');
         const { width: givenWidth, height: givenHeight } = input;
-        /** The rectangle of the canvas on the page, refused unless one scale and one offset map it. */
+        const refused = (cause, told = true) => ({
+            error: new EgretError('HOVER_INPUT_SURFACE_INVALID', cause === undefined ? {} : { cause }),
+            told
+        });
+        /** The rectangle of the canvas on the page, or why one scale and one offset cannot map it now. */
         function profile() {
-            if (typeof surface?.getBoundingClientRect !== 'function' ||
-                surface.ownerDocument !== page ||
-                surface.isConnected !== true)
+            if (typeof surface?.getBoundingClientRect !== 'function')
                 throw new EgretError('HOVER_INPUT_SURFACE_INVALID');
+            if (surface.ownerDocument !== page || surface.isConnected !== true)
+                return refused(undefined, false);
             let current = surface, depth = 0;
             // Ordinary ancestors only: a turn, a skew, a mirror or a zoom would need a mapping this adapter does not have.
             while (current !== page) {
                 if (current === null || current.nodeType !== 1 || ++depth > 64)
-                    throw new EgretError('HOVER_INPUT_SURFACE_INVALID');
+                    return refused();
                 const style = win.getComputedStyle(current), read = (name) => style.getPropertyValue(name).trim();
                 // Moving and positive scaling keep the canvas an upright rectangle, which the bounding rectangle maps as it is.
                 const matrix = /^matrix\(([^)]*)\)$/.exec(read('transform'))?.[1]?.split(',').map(Number), scale = read('scale');
@@ -80,12 +99,10 @@ export function createBrowserHoverInput(options) {
                     read('rotate') !== 'none' ||
                     read('perspective') !== 'none' ||
                     (scale !== 'none' && !scale.split(/\s+/).every(part => Number(part) > 0)))
-                    throw new EgretError('HOVER_INPUT_SURFACE_INVALID', {
-                        cause: new Error('the canvas or an element around it is rotated, skewed, mirrored or in perspective')
-                    });
+                    return refused(new Error('the canvas or an element around it is rotated, skewed, mirrored or in perspective'));
                 const zoom = read('zoom');
                 if (zoom !== 'normal' && zoom !== '1')
-                    throw new EgretError('HOVER_INPUT_SURFACE_INVALID');
+                    return refused();
                 if (current === surface) {
                     const edges = [
                         'padding-top',
@@ -102,19 +119,25 @@ export function createBrowserHoverInput(options) {
                             const value = read(name);
                             return value !== '0px' && value !== '0';
                         }))
-                        throw new EgretError('HOVER_INPUT_SURFACE_INVALID');
+                        return refused();
                 }
                 current = current.parentNode;
             }
-            return measure();
+            return measure() ?? refused(undefined, false);
         }
+        /** The rectangle of the canvas, or nothing while it has no box. */
         function measure() {
             const { left, top, width: wide, height: high } = surface.getBoundingClientRect();
             if (!finite(left) || !finite(top) || !finite(wide) || !finite(high) || wide <= 0 || high <= 0)
-                throw new EgretError('HOVER_INPUT_SURFACE_INVALID');
+                return undefined;
             return { left, top, width: wide, height: high };
         }
-        let bounds = profile();
+        const mapped = (value) => !('error' in value);
+        // Creation is strict: a page that cannot be mapped now is refused.
+        const first = profile();
+        if (!mapped(first))
+            throw first.error;
+        let bounds = first;
         if (ownedSurfaces.has(surface))
             throw new EgretError('HOVER_INPUT_SURFACE_BUSY');
         ownedSurfaces.add(surface);
@@ -131,6 +154,7 @@ export function createBrowserHoverInput(options) {
             for (const failure of failures)
                 report(failure);
         }
+        // A failure of the adapter's own work, or of a logical call that closed the input, ends the adapter.
         function guard(action) {
             if (closed)
                 return;
@@ -138,31 +162,71 @@ export function createBrowserHoverInput(options) {
                 action();
             }
             catch (cause) {
-                // One pointer too many is told and the others go on hovering.
-                if (cause instanceof EgretError && cause.code === 'HOVER_INPUT_CAPACITY')
-                    report(cause);
-                else
-                    fail(cause);
+                fail(cause);
             }
         }
+        // Refusals come with every movement of the mouse: one is told, and the next only after an accepted sample.
+        let told = false;
+        /**
+         * One call into the logical input. When it throws and the input is still open, only that event was refused, as
+         * a pointer too many or a pick over the node budget is: the others go on hovering. When the input has closed,
+         * the error goes on to `guard`. A refused call returns nothing.
+         */
+        function logical(operation) {
+            try {
+                return operation();
+            }
+            catch (cause) {
+                if (closed || input.state === 'closed')
+                    throw cause;
+                if (!told)
+                    report(cause);
+                told = true;
+                return undefined;
+            }
+        }
+        // While the page cannot be mapped, what was hovered has been left and events are dropped; the listeners stay.
+        let unmapped = false, toldUnmapped = false;
+        // The same while a browser game holds the adapter for its rendering host after a lost context.
+        let gameHost = false, hostHeld = false;
         /** What is hovered is told under the old mapping; the next movement uses the new one. */
         function remap() {
             const next = profile();
+            if (!mapped(next)) {
+                if (!unmapped) {
+                    unmapped = true;
+                    logical(() => input.leaveAll('viewport'));
+                }
+                // CSS that cannot be mapped is told once; a canvas that is not shown is an ordinary state of the page.
+                if (next.told && !toldUnmapped) {
+                    toldUnmapped = true;
+                    report(next.error);
+                }
+                return;
+            }
             if (input.state !== 'closed')
-                input.setViewportRevision(input.viewportRevision + 1);
+                logical(() => input.setViewportRevision(input.viewportRevision + 1));
+            unmapped = false;
+            toldUnmapped = false;
             bounds = next;
         }
+        /** The current mapping; nothing while the page cannot be mapped. */
         function current() {
-            // A layout change without a resize or a scroll shows as a rectangle that moved.
-            if (!same(bounds, measure()))
+            if (hostHeld)
+                return undefined;
+            // A layout change without a resize or a scroll shows as a rectangle that moved, or one that is gone.
+            const now = measure();
+            if (unmapped || now === undefined || !same(bounds, now))
                 remap();
-            return bounds;
+            return unmapped ? undefined : bounds;
         }
         let observed = 0;
         // The platform orders its events; a clock that steps back is not passed on as a refused sample.
         const time = (event) => (observed = Math.max(observed, finite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : 0));
         function place(event) {
             const rect = current();
+            if (rect === undefined)
+                return undefined;
             if (!finite(event.clientX) || !finite(event.clientY))
                 throw new EgretError('HOVER_INPUT_EVENT_INVALID');
             const now = size?.(), sized = now !== undefined && finite(now.width) && finite(now.height) && now.width > 0 && now.height > 0;
@@ -182,21 +246,26 @@ export function createBrowserHoverInput(options) {
                 return;
             // A pressed pointer belongs to the contact that began with the press.
             if (event.buttons !== 0) {
-                input.leave(identity.pointerId, 'contact');
+                logical(() => input.leave(identity.pointerId, 'contact'));
                 return;
             }
             const point = page.visibilityState === 'visible' ? place(event) : undefined;
             // A captured pointer is still reported after it has left the canvas.
             if (point === undefined) {
-                input.leave(identity.pointerId, 'outside');
+                logical(() => input.leave(identity.pointerId, 'outside'));
                 return;
             }
-            input.sample({ ...identity, ...point, timestamp: time(event) });
+            const accepted = logical(() => {
+                input.sample({ ...identity, ...point, timestamp: time(event) });
+                return true;
+            });
+            if (accepted === true)
+                told = false;
         }
         function leave(event, reason) {
             const identity = identify(event);
             if (identity !== undefined && input.state !== 'closed')
-                input.leave(identity.pointerId, reason);
+                logical(() => input.leave(identity.pointerId, reason));
         }
         function wheel(event) {
             const point = input.state === 'active' ? place(event) : undefined;
@@ -205,7 +274,7 @@ export function createBrowserHoverInput(options) {
                 const unit = units[event.deltaMode];
                 if (unit === undefined || !finite(event.deltaX) || !finite(event.deltaY) || !finite(event.deltaZ))
                     throw new EgretError('HOVER_INPUT_EVENT_INVALID');
-                consumed = input.wheel({
+                const sample = {
                     ...point,
                     deltaX: event.deltaX,
                     deltaY: event.deltaY,
@@ -213,7 +282,11 @@ export function createBrowserHoverInput(options) {
                     unit,
                     timestamp: time(event),
                     zoom: event.ctrlKey === true
-                });
+                };
+                const result = logical(() => input.wheel(sample));
+                if (result !== undefined)
+                    told = false;
+                consumed = result === true;
             }
             if ((wheelPage === 'never' || (wheelPage === 'unconsumed' && consumed)) && event.cancelable)
                 event.preventDefault();
@@ -234,11 +307,11 @@ export function createBrowserHoverInput(options) {
         listen(surface, 'pointercancel', event => leave(event, 'pointercancel'));
         // A passive listener lets the page scroll without waiting for this one. It cannot hold the page.
         listen(surface, 'wheel', event => wheel(event), { passive: wheelPage === 'always' });
-        listen(win, 'blur', () => input.leaveAll('blur'));
-        listen(win, 'pagehide', () => input.leaveAll('pagehide'));
+        listen(win, 'blur', () => logical(() => input.leaveAll('blur')));
+        listen(win, 'pagehide', () => logical(() => input.leaveAll('pagehide')));
         listen(page, 'visibilitychange', () => {
             if (page.visibilityState !== 'visible')
-                input.leaveAll('hidden');
+                logical(() => input.leaveAll('hidden'));
         });
         listen(win, 'resize', remap);
         listen(win, 'orientationchange', remap);
@@ -248,8 +321,24 @@ export function createBrowserHoverInput(options) {
             listen(viewport, 'resize', remap);
             listen(viewport, 'scroll', remap);
         }
-        // Resuming is the application's to do, once its rendering host is ready again.
-        listen(surface, 'webglcontextlost', () => input.setInteractive(false));
+        // A lost context suspends the input, and the application resumes it once its host is ready. An adapter a browser
+        // game has taken over holds itself instead, until the game has drawn on the restored context.
+        gameHosts.set(input, Object.freeze({
+            take() {
+                gameHost = true;
+            },
+            release() {
+                hostHeld = false;
+            }
+        }));
+        listen(surface, 'webglcontextlost', () => {
+            if (!gameHost)
+                logical(() => input.setInteractive(false));
+            else if (!hostHeld && input.state !== 'closed') {
+                hostHeld = true;
+                logical(() => input.leaveAll('viewport'));
+            }
+        });
         return input;
     }
     catch (cause) {

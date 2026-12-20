@@ -18,7 +18,10 @@ function attach(game, parent, file, ratio, box, fallback, flip = false) {
   parent.addChild(layer);
   let picture = null, closed = false, loading = false, presentation;
   const watchers = new Set();
+  let settled;
+  const loaded = new Promise(resolve => { settled = resolve; });
   const status = {
+    loaded,
     state: 'loading',
     watch(fn) {
       watchers.add(fn);
@@ -27,6 +30,7 @@ function attach(game, parent, file, ratio, box, fallback, flip = false) {
     retry() { if (status.state === 'fallback') startLoad(); },
     dispose() {
       closed = true;
+      settled();
       clearTimeout(presentation);
       watchers.clear();
       if (picture && !picture.isDisposed) game.remove(picture);
@@ -36,6 +40,7 @@ function attach(game, parent, file, ratio, box, fallback, flip = false) {
   const changed = (state) => {
     status.state = state;
     for (const fn of watchers) fn(state);
+    if (state !== 'loading') settled();
     game.invalidate?.();
     // The plate may finish after the static page's initial retry. Present its actual
     // decoded texture once more, without changing the on-demand frame loop.

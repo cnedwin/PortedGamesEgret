@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Debug and authoring helpers: line geometries for grids, axes and bounds,
 // plus level-of-detail switching by distance or by size on screen.
+import { largeProjection3D, protectSize3D } from './detail3D.js';
 import { Camera3D } from './Camera3D.js';
-import { World3DError, requireCount3D, requirePositive3D, shareResource3D } from './core3D.js';
+import { World3DError, requireCount3D, requireFinite3D, requirePositive3D, shareResource3D } from './core3D.js';
 import { Attribute3D, Geometry3D } from './Geometry3D.js';
+import { mat4Multiply } from './math3D.js';
 import { Material3D } from './Material3D.js';
-import { Mesh3D } from './Mesh3D.js';
+import { InstancedMesh3D, MESH3D_LIMITS, Mesh3D } from './Mesh3D.js';
 import { createPlaneGeometry3D } from './primitives3D.js';
 import { Texture3D } from './Texture3D.js';
 import { Object3D, cloneSubtree3D } from './Object3D.js';
@@ -77,7 +79,7 @@ export function createAxesHelper3D(length = 1) {
 }
 /**
  * Shows exactly one child depending on the distance to the camera. Levels are
- * kept sorted by distance; the render list calls select() once per frame.
+ * kept sorted by distance. An automatic render may shift the thresholds for its current detail tier.
  * Levels added with addScreenLevel() are chosen instead by the share of the
  * view's height the group covers, which follows the camera's field of view and
  * zoom as well as its distance.
@@ -158,45 +160,14 @@ export class Lod3D extends Object3D {
      * without levels. Screen levels need the `camera` whose projection the view uses.
      */
     levelFor(x, y, z, camera) {
-        return this.#choose(x, y, z, camera, -1);
+        return chooseLod3D(this, x, y, z, camera, 1, false);
     }
     /**
      * Pick the level for a camera at world position (x, y, z): show it, hide the others and set `currentLevel`. Near a
      * threshold the band of `hysteresis` keeps the level shown last.
      */
     select(x, y, z, camera) {
-        const levels = this.#levels, chosen = this.#choose(x, y, z, camera, this.currentLevel);
-        if (chosen < 0)
-            return;
-        for (let i = 0; i < levels.length; i++)
-            levels[i].object.visible = i === chosen;
-        this.currentLevel = chosen;
-    }
-    /**
-     * The last level whose threshold the camera has passed. Thresholds that the level `from` lies beyond move back by
-     * half the band, and the others move on by half the band.
-     */
-    #choose(x, y, z, camera, from) {
-        const levels = this.#levels;
-        if (levels.length === 0)
-            return -1;
-        const screen = levels[0].screenSize !== undefined;
-        const band = this.hysteresis ?? (screen ? 0.1 : 0), half = from >= 0 && from < levels.length && band > 0 ? Math.min(band, 1) / 2 : 0;
-        let chosen = 0;
-        if (screen) {
-            if (camera === undefined)
-                throw new World3DError('WORLD3D_INPUT_INVALID', 'camera');
-            const size = this.screenSizeFor(x, y, z, camera);
-            for (let i = 1; i < levels.length; i++)
-                if (size <= levels[i].screenSize * (i <= from ? 1 + half : 1 - half))
-                    chosen = i;
-            return chosen;
-        }
-        const m = this.matrixWorld, distance = Math.hypot(x - m[12], y - m[13], z - m[14]);
-        for (let i = 1; i < levels.length; i++)
-            if (distance >= levels[i].distance * (i <= from ? 1 - half : 1 + half))
-                chosen = i;
-        return chosen;
+        chooseLod3D(this, x, y, z, camera, 1, true);
     }
     /** The smallest sphere about the group's origin that holds the meshes of the first level. */
     #measuredRadius() {
@@ -226,6 +197,75 @@ export class Lod3D extends Object3D {
         });
     }
 }
+// Only remember a shifted choice. A different renderer or a manual selection must never
+// keep a stale level just because the camera falls inside the new threshold's band.
+const shownScale3D = new WeakMap();
+/** A secondary view chooses without the band and never writes the level, visibility or scale. */
+export function chooseLod3D(lod, x, y, z, camera, scale, show, near) {
+    const levels = lod.levels;
+    if (levels.length === 0)
+        return -1;
+    const screen = levels[0].screenSize !== undefined;
+    if (screen && !camera)
+        throw new World3DError('WORLD3D_INPUT_INVALID', 'camera');
+    // Reuse the existing screen measurement, which can include a whole authored subtree.
+    // Distance groups get no extra traversal. An unbounded group keeps its authored thresholds.
+    const size = screen ? lod.screenSizeFor(x, y, z, camera) : 0;
+    if (scale > 1 && camera && near) {
+        const first = levels[0].object;
+        if (screen) {
+            // Screen thresholds use radial distance. A subject near the side of a wide view
+            // can cover much more than that, so use its axial depth for protection alone.
+            let coverage = size;
+            if (camera.projectionKind === 'perspective') {
+                const m = lod.matrixWorld, v = camera.viewMatrix;
+                const depth = -(v[2] * m[12] + v[6] * m[13] + v[10] * m[14] + v[14]);
+                const distance = Math.hypot(x - m[12], y - m[13], z - m[14]);
+                coverage = depth > 0 ? (size * distance) / depth : Infinity;
+            }
+            if (protectSize3D(near, lod, coverage))
+                scale = 1;
+        }
+        else if (!(first instanceof Mesh3D) ||
+            first.numChildren ||
+            first.skeleton ||
+            first.isInstanced ||
+            first.geometry.morphTargets.length ||
+            first.beforeRender ||
+            largeProjection3D(camera, first.worldBoundingSphere, near, lod))
+            scale = 1;
+    }
+    const previous = show ? (shownScale3D.get(lod) ?? 1) : 1;
+    const from = show && previous === scale ? lod.currentLevel : -1;
+    const band = lod.hysteresis ?? (screen ? 0.1 : 0), half = from >= 0 && from < levels.length && band > 0 ? Math.min(band, 1) / 2 : 0;
+    // Cross the next threshold earlier, without skipping a level or rewriting authored values.
+    let chosen = 0;
+    if (screen) {
+        for (let i = 1; i < levels.length; i++)
+            if (size / scale <= levels[i].screenSize * (i <= from ? 1 + half : 1 - half))
+                chosen = i;
+    }
+    else {
+        const m = lod.matrixWorld, distance = Math.hypot(x - m[12], y - m[13], z - m[14]) * scale;
+        for (let i = 1; i < levels.length; i++)
+            if (distance >= levels[i].distance * (i <= from ? 1 - half : 1 + half))
+                chosen = i;
+    }
+    if (show) {
+        for (let i = 0; i < levels.length; i++)
+            levels[i].object.visible = i === chosen;
+        lod.currentLevel = chosen;
+        if (scale !== previous) {
+            if (scale === 1)
+                shownScale3D.delete(lod);
+            else
+                shownScale3D.set(lod, scale);
+        }
+    }
+    return chosen;
+}
+// Only these built-in hooks understand the distance scale. Do not change beforeRender's public calling convention.
+export const terrainLodHooks3D = new WeakMap();
 let layerGeometry;
 /**
  * Full-screen image drawn in the same pass as the 3D scene, typically the
@@ -280,4 +320,125 @@ export class ScreenLayer3D extends Mesh3D {
 /** Makes a picture drawn over the whole screen, above or below the scene. */
 export function createScreenLayer3D(source, options = {}) {
     return new ScreenLayer3D(source, options);
+}
+/** One instanced draw of soft ellipses under feet, characters or props, even without shadow maps.
+ * Add the batch to the scene. Clear it and add the visible contacts before drawing each frame.
+ * Each contact lies on a single tangent plane. The caller chooses the receiver, for example by raycast.
+ */
+export class ContactShadows3D extends InstancedMesh3D {
+    #transform = new Float32Array(16);
+    #clip = new Float32Array(16);
+    #pixelScale = 0;
+    #texture;
+    constructor(capacity, color = 0x0b101e) {
+        if (!requireCount3D(capacity, 'capacity', MESH3D_LIMITS.maxInstances))
+            throw new World3DError('WORLD3D_INPUT_INVALID', 'capacity');
+        const edge = 64, data = new Uint8Array(edge * edge * 4).fill(255);
+        for (let y = 0; y < edge; y++)
+            for (let x = 0; x < edge; x++) {
+                const u = (2 * x + 1) / edge - 1, v = (2 * y + 1) / edge - 1;
+                data[(y * edge + x) * 4 + 3] = Math.round(255 * Math.max(0, 1 - u * u - v * v) ** 3);
+            }
+        const map = new Texture3D({ width: edge, height: edge, data }, { wrapS: 'clamp', wrapT: 'clamp', colorSpace: 'linear' });
+        const material = new Material3D('unlit', { map, color, alphaMode: 'blend', depthWrite: false });
+        super(createPlaneGeometry3D({ width: 2, height: 2 }), material, capacity, 4);
+        this.#texture = map;
+        this.castShadow = this.receiveShadow = this.pickable = false;
+        this.name = 'contact-shadows';
+        this.renderOrder = -1;
+        this.#transform[15] = 1;
+        this.clear();
+    }
+    /** Start a new set without replacing the geometry, texture or instance buffers. */
+    clear() {
+        this.count = 0;
+        this.visible = false;
+        this.#pixelScale = 0;
+    }
+    /** Clear and set a pixel budget for this view. Pass the current scene target's height
+     * in physical pixels, including any dynamic resolution scaling. Fade contacts across
+     * the band from minRadiusPixels to twice that estimated radius. */
+    beginFrame(camera, renderHeight, minRadiusPixels = 1) {
+        if (!(camera instanceof Camera3D))
+            throw new World3DError('WORLD3D_INPUT_INVALID', 'camera');
+        const ratio = requirePositive3D(renderHeight, 'render height') /
+            (2 * requirePositive3D(minRadiusPixels, 'minimum pixel radius'));
+        camera.updateViewMatrices();
+        this.updateWorldMatrix();
+        this.clear();
+        const m = this.#clip;
+        mat4Multiply(m, camera.viewProjectionMatrix, this.matrixWorld);
+        this.#pixelScale = Math.hypot(m[1], m[5], m[9]) * ratio;
+    }
+    /** Stamp a soft shadow at the receiver, widening and fading it as its caster rises.
+     * Returns false for an invisible contact, which consumes no instance.
+     */
+    addContact(x, y, z, options = {}) {
+        if (this.geometry.isDisposed || this.#texture.isDisposed || this.materialAt(0).isDisposed)
+            throw new World3DError('WORLD3D_DISPOSED', 'contact shadows');
+        requireFinite3D(x, 'x');
+        requireFinite3D(y, 'y');
+        requireFinite3D(z, 'z');
+        const height = requireFinite3D(options.height ?? 0, 'height'), limit = requirePositive3D(options.maxHeight ?? 1, 'maxHeight'), opacity = requireFinite3D(options.opacity ?? 0.45, 'opacity'), lift = requireFinite3D(options.lift ?? 0.003, 'lift'), rx = requirePositive3D(options.radiusX ?? 0.35, 'radiusX'), rz = requirePositive3D(options.radiusZ ?? 0.35, 'radiusZ'), angle = requireFinite3D(options.yaw ?? 0, 'yaw'), n = options.normal;
+        if (height < 0 || lift < 0 || opacity < 0 || opacity > 1)
+            throw new World3DError('WORLD3D_INPUT_INVALID', 'contact shadow');
+        let nx = n === undefined ? 0 : requireFinite3D(n[0], 'normal.x'), ny = n === undefined ? 1 : requirePositive3D(n[1], 'normal.y'), nz = n === undefined ? 0 : requireFinite3D(n[2], 'normal.z');
+        if (height >= limit || opacity === 0)
+            return false;
+        let visibility = 1;
+        if (this.#pixelScale > 0) {
+            const p = this.#clip, w = p[3] * x + p[7] * y + p[11] * z + p[15];
+            if (w <= 0)
+                return false;
+            const fade = (Math.max(rx, rz) * this.#pixelScale) / w - 1;
+            if (fade <= 0)
+                return false;
+            if (fade < 1)
+                visibility = fade * fade * (3 - 2 * fade);
+        }
+        if (this.count >= this.capacity)
+            throw new World3DError('WORLD3D_BUDGET', 'contact shadows');
+        const length = requirePositive3D(Math.hypot(nx, ny, nz), 'normal');
+        nx /= length;
+        ny /= length;
+        nz /= length;
+        // Shortest rotation from +Y to the receiver normal. The plane's local Y points along -Z on flat ground.
+        const k = 1 / (1 + ny), xx = 1 - k * nx * nx, xz = -k * nx * nz, zz = 1 - k * nz * nz;
+        const t = height / limit, s = Math.sin(angle), c = Math.cos(angle), width = rx * (1 + t * 0.5), depth = rz * (1 + t * 0.5), m = this.#transform;
+        m[0] = (xx * c - xz * s) * width;
+        m[1] = (-nx * c + nz * s) * width;
+        m[2] = (xz * c - zz * s) * width;
+        m[4] = (-xx * s - xz * c) * depth;
+        m[5] = (nx * s + nz * c) * depth;
+        m[6] = (-xz * s - zz * c) * depth;
+        m[8] = nx;
+        m[9] = ny;
+        m[10] = nz;
+        m[12] = x + nx * lift;
+        m[13] = y + ny * lift;
+        m[14] = z + nz * lift;
+        this.setMatrixAt(this.count, m);
+        this.setColorAt(this.count, 1, 1, 1, opacity * visibility * (1 - t) * (1 - t));
+        this.count++;
+        this.visible = true;
+        return true;
+    }
+    /** Retire the private plane, map and material. */
+    dispose() {
+        this.clear();
+        try {
+            this.geometry.dispose();
+        }
+        finally {
+            try {
+                this.materialAt(0).dispose();
+            }
+            finally {
+                this.#texture.dispose();
+            }
+        }
+    }
+    clone() {
+        throw new World3DError('WORLD3D_INPUT_INVALID', 'create a separate contact shadow batch');
+    }
 }

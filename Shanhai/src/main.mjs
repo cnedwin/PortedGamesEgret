@@ -86,7 +86,7 @@ async function run(){
   const audio=soundscape();audio.setMute(settings.muted);
   const library=creatureLibrary((kind,options)=>withModelURL('assets/creatures/'+kind+'.glb',
     url=>loadGltfFromUrl3D(url,options),options.signal),actors.setCreature);
-  let prepared=0,startUp=0;
+  let prepared=0,startUp=0,waitingForText=false,textReady=false;
   let title=true,waiting=false,overlay=null,lastPanel='',parentPanel=null;
   let game,hud,menus,input,clock=0,tip='',tipTime=0,flash=0,flashColor=0,ready=false;
   let float=[],unremembered=false,warn=!storage.persistent,saveDue=0;
@@ -633,7 +633,20 @@ async function run(){
     const beforeHud=verify?performance.now():0;
     const vm={s,lens:view.lens,route,records,trialFromBoard:expedition?.returnTo==='challenge'||expedition?.returnTo==='hunt',...fitting.status,originSlots,destination,entry,volume,shop,gearNotice,trophies,awardState,cover:actors.cover,selected,refineError,preview,pathError,degraded:library.degraded,panel:mode,title,hasSave,clock,inputs:input.touches(),low,reduced,project,touch,banner:tipTime>0?tip:'',warn,float,...settings};
     hud.draw(vm);menus(vm);
-    if(!ready&&renderer.info.frame>prepared){
+    if(!waitingForText){
+      waitingForText=true;
+      hud.textReady().then(()=>{
+        textReady=true;
+        boot.style.setProperty('--loaded','1');
+        prepared=renderer.info.frame;
+        game.invalidate();
+      },error=>{
+        // A turn of the phone can replace the opening text revisions.
+        if(error?.name==='AbortError')waitingForText=false;
+        else window.retryChapter(error);
+      });
+    }
+    if(!ready&&textReady&&renderer.info.frame>prepared){
       ready=true;boot.hidden=true;
       delete window.egretGame.transfer;
       if(title)library.request(s);
@@ -669,6 +682,7 @@ async function run(){
       const [{hero,error}]=await Promise.all([model,typeReady]);
       if(error)throw error;
       actors.setHero(hero);
+      boot.style.setProperty('--loaded','.9');
       fitting=fittingRoom(hero,active,(id,signal)=>warrior(scene,id,signal),actors.setHero);
       game.scope.use(fitting);
       if(verify)startUp=performance.now();

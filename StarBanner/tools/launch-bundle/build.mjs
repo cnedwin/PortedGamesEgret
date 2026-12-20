@@ -80,6 +80,7 @@ const entryMarkup=[
   '  <script type="module">',
   '    try { await import(\'./bundle/'+entry+'\'); }',
   '    catch (cause) {',
+  '      globalThis.egretLaunch?.fail();',
   "      const error = document.querySelector('#fatal');",
   "      if (error.hidden) { error.textContent = '游戏加载失败，请刷新重试。 · Could not load the game; reload to retry.'; error.hidden = false; }",
   '      console.error(cause);',

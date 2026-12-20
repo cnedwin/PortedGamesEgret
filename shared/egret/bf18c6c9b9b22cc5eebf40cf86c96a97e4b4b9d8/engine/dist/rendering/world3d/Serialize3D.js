@@ -10,7 +10,7 @@ import { Attribute3D, Geometry3D } from './Geometry3D.js';
 import { Lod3D, ScreenLayer3D } from './helpers3D.js';
 import { Light3D } from './Light3D.js';
 import { Material3D } from './Material3D.js';
-import { Bone3D, InstancedMesh3D, Mesh3D, Skeleton3D } from './Mesh3D.js';
+import { Bone3D, InstancedMesh3D, Mesh3D, Skeleton3D, activeInstances3D } from './Mesh3D.js';
 import { Object3D, Scene3D } from './Object3D.js';
 import { ParticleEmitter3D } from './Particles3D.js';
 import { RenderTarget3D, Texture3D, isCompressedPixels3D, isTexturePixels3D } from './Texture3D.js';
@@ -323,12 +323,14 @@ export function serializeScene3D(root, options = {}) {
                 pendingSkins.push({ node: entry, skeleton: object.skeleton });
             }
             if (object instanceof InstancedMesh3D) {
+                // The count a draw shows, which also sizes the rows saved with it.
+                const active = activeInstances3D(object);
                 entry['capacity'] = object.capacity;
-                entry['count'] = object.count;
+                entry['count'] = active;
                 entry['instanceColorSize'] = object.instanceColorSize;
-                entry['instanceMatrices'] = packArray(object.instanceMatrices.subarray(0, object.count * 16));
+                entry['instanceMatrices'] = packArray(object.instanceMatrices.subarray(0, active * 16));
                 if (object.instanceColors)
-                    entry['instanceColors'] = packArray(object.instanceColors.subarray(0, object.count * object.instanceColorSize));
+                    entry['instanceColors'] = packArray(object.instanceColors.subarray(0, active * object.instanceColorSize));
             }
         }
         else if (object instanceof Bone3D)
@@ -547,10 +549,11 @@ export function deserializeScene3D(saved, options = {}) {
                     if (entry['type'] === 'instanced') {
                         const mesh = new InstancedMesh3D(geometry, material, entry['capacity'], entry['instanceColorSize'] === 4 ? 4 : 3);
                         mesh.count = Math.min(entry['count'], mesh.capacity);
-                        mesh.instanceMatrices.set(unpackArray(entry['instanceMatrices']).subarray(0, mesh.count * 16));
+                        const active = activeInstances3D(mesh);
+                        mesh.instanceMatrices.set(unpackArray(entry['instanceMatrices']).subarray(0, active * 16));
                         if (entry['instanceColors']) {
                             mesh.instanceColors = new Float32Array(mesh.capacity * mesh.instanceColorSize).fill(1);
-                            mesh.instanceColors.set(unpackArray(entry['instanceColors']).subarray(0, mesh.count * mesh.instanceColorSize));
+                            mesh.instanceColors.set(unpackArray(entry['instanceColors']).subarray(0, active * mesh.instanceColorSize));
                         }
                         mesh.instanceVersion++;
                         node = mesh;

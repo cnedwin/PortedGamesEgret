@@ -201,7 +201,7 @@ export function buildRosterView(app,r,handlers){
 // A host may provide its shared screen stack. The page handle remains stable
 // while its native view is rebuilt for structural changes; this preserves the
 // stack's modal priority and leaves the 3D world/session untouched.
-export function createNativeTitleScreens(game,{app,stack,paragraphCache,onError=error=>console.error(error)}){
+export function createNativeTitleScreens(game,{app,stack,paragraphCache,onTitleReady,onError=error=>console.error(error)}){
   let screen=null,setup=null,roster=null,returnTo='title',slot=null,queued=false,revision=0,titleShade=null,setupResume=null;
   function shade(){
     if(screen!=='title'){titleShade?.close();titleShade=null;return;}
@@ -238,6 +238,25 @@ export function createNativeTitleScreens(game,{app,stack,paragraphCache,onError=
     target.view=game.show(next.description,{bind:next.bind,paragraphCache,gamepad:true,built:()=>queueMicrotask(()=>{
       if(slot!==target)return;
       shade();
+      if(screen==='title'&&onTitleReady){
+        const view=target.view;
+        const labels=['title-heading','title-nanpi-caption','title-nanpi-detail',...Object.keys(next.bind)];
+        // Play's declarative image and this temporary lease share the same
+        // engine asset key. Wait for its decode and release our borrow.
+        const heading=getLanguage()==='en'?null:game.browser.loadTexture(gameAssetUrl('gold.webp').href)
+          .then(lease=>lease.release(),()=>{});
+        void Promise.all([titleShade?.ready,heading,...labels.map(name=>view.textReady(name))]).then(()=>{
+          if(slot!==target||view!==target.view||!onTitleReady)return;
+          game.invalidate();
+          onTitleReady();
+          onTitleReady=undefined;
+        }).catch(error=>{
+          if(slot!==target||view!==target.view||!onTitleReady)return;
+          if(error?.name==='AbortError'){request();return;}
+          globalThis.egretLaunch?.fail();
+          onError(error);
+        });
+      }
       if(screen!=='title')inlay(game,target.view,{'painted-panel':'board','setup-start':'red','setup-ruler-header':'board','roster-commit':'red'});
     })});
     target.pageRevision=plan.revision;

@@ -223,17 +223,22 @@ export function createInputActions(map) {
             const index = options.index ?? 0;
             if (!Number.isSafeInteger(index) || index < 0 || index > list.length || index >= MAX_BINDINGS)
                 invalid('index');
-            // A control does one thing: it is taken off wherever else it was.
-            for (const other of actions.values())
-                for (const s of SLOTS) {
-                    const at = other.slots[s].indexOf(binding);
-                    if (at >= 0 && !(other === a && s === slot && at === index))
-                        other.slots[s].splice(at, 1);
-                }
+            // The control is written first, at the place the caller counted in the slot as it is now: the control there
+            // gives way to it. Were its old place in the same slot closed first, every later place would have moved down
+            // by one and the write would land one place too far.
             if (index < list.length)
                 list[index] = binding;
             else
                 list.push(binding);
+            // A control does one thing: it is taken off wherever else it was. Each list is walked from its end, so that
+            // closing a place does not move the ones still to be looked at.
+            for (const other of actions.values())
+                for (const s of SLOTS) {
+                    const from = other.slots[s];
+                    for (let at = from.length - 1; at >= 0; at--)
+                        if (from[at] === binding && !(from === list && at === index))
+                            from.splice(at, 1);
+                }
             refresh();
         },
         resetBindings() {

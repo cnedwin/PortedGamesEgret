@@ -65,7 +65,7 @@ export function createTableau(game,app){
   }
   const offFrame=app.map?.onFrame?.(tick),offLayout=app.uiHost?.addLayout(layout);
   layout();motes.visible=false;
-  void game.browser.loadTexture(gameAssetUrl('banner.webp').href).then(lease=>{
+  const ready=game.browser.loadTexture(gameAssetUrl('banner.webp').href).then(lease=>{
     if(gone){lease.release();return;}
     texture=lease;print=new Bitmap(lease);
     // Retain the session and the current selection. Only the render subtree
@@ -74,7 +74,7 @@ export function createTableau(game,app){
     layer.addChildAt(print,0);
     layout();
   },()=>{/* The real Luoyang vista remains available on network failure. */});
-  return {layout,get loaded(){return !!print},close(){
+  return {ready,layout,get loaded(){return !!print},close(){
     if(gone)return;
     gone=true;offLayout?.();offFrame?.();
     if(covered)app.map.scene.visible=true;

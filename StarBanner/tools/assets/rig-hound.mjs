@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { decodeMeshopt3D } from '../../vendor/engine/dist/rendering/world3d/Meshopt3D.js';
+import '../../vendor/node-register.mjs';
+const { decodeMeshopt3D } = await import('@egret/engine/world3d');
 
 const [sourceDirectory, outputDirectory] = process.argv.slice(2);
 assert(sourceDirectory && outputDirectory && resolve(sourceDirectory) !== resolve(outputDirectory),

@@ -17,7 +17,7 @@ runs on to 280.
 
 [在线试玩 · Play online](https://cnedwin.github.io/PortedGamesEgret/NineProvinces/)
 
-## 这一局从哪开始 · A first campaign on Egret 7.2.6
+## 这一局从哪开始 · A first campaign on Egret 7.3.1
 
 1. **只想打仗**　从标题进入「夕照南皮」。选择我军，点「阅阵」收起军令与格线。左右切换各队，点「临阵」依次切到「近观」「全军」。从关羽开始向右两次，可沿车队近看冲车。返回或按 Esc 恢复原镜头，俯视则回到战场全景。阅阵期间战局冻结，返回后沿用原先的暂停状态和待发军令。
 2. **想经营一方**　新征程里从年代、势力、规则三个入口定位。试试 184 年刘备，在平原看「治略」的逐月收支。秋收前可能先断粮，即使年末预算有余。点建议可以查账、看城或复核政令，需自行决定是否执行。
@@ -246,10 +246,10 @@ City vistas bound the terrain stream by their field of view, aspect and fog plan
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`（v7.3.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口：`@egret/engine`、`@egret/engine/web/kit`、`@egret/engine/kit`、`@egret/engine/audio`、`@egret/engine/web/audio`、`@egret/engine/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/play`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/ui/testing`、`@egret/engine/web/semantics`、`@egret/engine/web/gestures`、`@egret/engine/paragraph`、`@egret/engine/web/paragraph`、`@egret/engine/web/view`（原生布局测试）。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口：`@egret/engine`、`@egret/engine/web/kit`、`@egret/engine/kit`、`@egret/engine/audio`、`@egret/engine/web/audio`、`@egret/engine/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/play`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/ui/testing`、`@egret/engine/web/semantics`、`@egret/engine/web/gestures`、`@egret/engine/paragraph`、`@egret/engine/web/paragraph`、`@egret/engine/web/view`（原生布局测试）。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`78a87ea3df23bc607fb483bd08fbf842ba49afab` (v7.3.0), copied by the engine's `tools/vendor-game.mjs`; see
+`bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md). Entries used are listed above.
 
 ```sh

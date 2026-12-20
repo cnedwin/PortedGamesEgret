@@ -1,0 +1,1 @@
+import{b as e}from"./chunk-P6KM33JH.mjs";var m=[{bars:16,tempo:84,seed:3,mood:0},{bars:8,tempo:112,seed:9,mood:1}];for(let o of m){let s=e(o);self.postMessage({mood:o.mood,samples:s},[s.buffer])}self.close();

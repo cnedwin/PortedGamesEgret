@@ -4,7 +4,7 @@
 // bounds. Results are sorted nearest first.
 import { World3DError, requireFinite3D } from './core3D.js';
 import { mat4Invert, mat4Multiply, rayIntersectBox, rayIntersectSphere, rayIntersectTriangle, vec3Normalize, vec3TransformDirection, vec3TransformMat4 } from './math3D.js';
-import { InstancedMesh3D, Mesh3D } from './Mesh3D.js';
+import { InstancedMesh3D, Mesh3D, activeInstances3D } from './Mesh3D.js';
 const inverse = new Float32Array(16), instanceWorld = new Float32Array(16);
 const localOrigin = new Float32Array(3), localDirection = new Float32Array(3);
 const hit = new Float32Array(3), worldPoint = new Float32Array(3);
@@ -51,7 +51,8 @@ export class Raycaster3D {
         if (rayIntersectSphere(this.origin, this.direction, mesh.worldBoundingSphere) < 0)
             return;
         if (mesh instanceof InstancedMesh3D) {
-            for (let i = 0; i < mesh.count; i++) {
+            // The instances a draw shows: count read as a whole number from 0 to capacity.
+            for (let i = 0, active = activeInstances3D(mesh); i < active; i++) {
                 mat4Multiply(instanceWorld, mesh.matrixWorld, mesh.instanceMatrices.subarray(i * 16, i * 16 + 16));
                 this.intersectTriangles(mesh, instanceWorld, i, near, far, firstOnly, hits);
             }

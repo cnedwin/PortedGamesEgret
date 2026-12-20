@@ -1,6 +1,6 @@
 # 墨印徽州开发说明
 
-本作是白鹭 7.2.6 的竖屏 3D 游戏，设计在 [DESIGN.md](DESIGN.md)，目录遵循 [仓库标准](../docs/GAME-STANDARD.md)。`vendor/` 由固定提交的引擎生成。改动规则、画面或触控后分别运行 Node 测试和竖屏浏览器用例。
+本作是白鹭 7.3.1 的竖屏 3D 游戏，设计在 [DESIGN.md](DESIGN.md)，目录遵循 [仓库标准](../docs/GAME-STANDARD.md)。`vendor/` 由固定提交的引擎生成。改动规则、画面或触控后分别运行 Node 测试和竖屏浏览器用例。
 
 - `node --test test/*.test.mjs` 验证规则和引擎导入映射。
 - `node vendor/egret.mjs check` 检查引擎入口与代码。

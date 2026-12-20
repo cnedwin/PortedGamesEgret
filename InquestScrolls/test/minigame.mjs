@@ -26,7 +26,7 @@ const arg = (name) => {
 };
 const engine = arg('engine'),
   folder = arg('folder');
-const { standInPage } = await import(pathToFileURL(path.join(engine, 'tools/wechat/check-minigame.mjs')).href);
+const { standInPage, folderSubpackages } = await import(pathToFileURL(path.join(engine, 'tools/wechat/check-minigame.mjs')).href);
 const W = 390,
   H = 844;
 const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.txt': 'text/plain' };
@@ -34,7 +34,7 @@ const server = createServer((request, response) => {
   const url = decodeURIComponent(new URL(request.url, 'http://x').pathname);
   if (url === '/') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    return response.end(standInPage({ width: W, height: H, ratio: 2 }));
+    return response.end(standInPage({ width: W, height: H, ratio: 2, subpackages: folderSubpackages(folder) }));
   }
   const file = path.resolve(folder, url.replace(/^\/pkg\//, ''));
   if (!url.startsWith('/pkg/') || !file.startsWith(folder) || !existsSync(file) || statSync(file).isDirectory()) {

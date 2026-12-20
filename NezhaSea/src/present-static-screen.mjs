@@ -14,5 +14,6 @@ export function presentStaticScreen(game, view, names, isCurrent, {
   };
   const timer = schedule(finish, timeoutMs);
   const pending = names.map(name => view.textReady(name)).filter(Boolean);
-  void Promise.allSettled(pending).then(finish);
+  // The repaint deadline must never signal that the text has been rendered.
+  return Promise.allSettled(pending).then(finish);
 }

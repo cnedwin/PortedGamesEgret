@@ -271,9 +271,9 @@ export function createLanternUi(play,state,cb) {
     const top=a.top+Math.max(8,(a.sh-total)/2),cx=a.left+a.sw/2;
     const startY=top+head,entryY=startY+gongH+gap,trialY=entryY+entryH+gap;
     const parts=[box(0,0,a.w,a.h,[],{name:'curtain',color:C.deep}),
-      text(null,left,top,width,p?58:33,tr('灯影','Lantern Shadows'),p?45:24,{align:'center',color:C.gold,bold:true}),
-      text(null,left,top+(p?58:30),width,p?94:56,tr('闹天宫','Havoc in Heaven'),p?(english()?67:88):(english()?56:58),{bold:true,align:'center'}),
-      text(null,left,top+(p?152:86),width,p?46:28,
+      text('playbill-heading',left,top,width,p?58:33,tr('灯影','Lantern Shadows'),p?45:24,{align:'center',color:C.gold,bold:true}),
+      text('playbill-title',left,top+(p?58:30),width,p?94:56,tr('闹天宫','Havoc in Heaven'),p?(english()?67:88):(english()?56:58),{bold:true,align:'center'}),
+      text('playbill-acts',left,top+(p?152:86),width,p?46:28,
         tr('南天门　蟠桃园　兜率宫','The Southern Gate · The Peach Orchard · The Tushita Palace'),
         p?(english()?27:33):20,{align:'center',color:C.pale}),
       button('start',cx-gongH/2,startY,gongH,gongH,tr('开锣','Begin'),p?52:(english()?27:33),
@@ -632,5 +632,14 @@ export function createLanternUi(play,state,cb) {
   }
   refresh();
   return {refresh,close,touchTarget,rect,buttons,setHudSkin,pulseCombo:()=>{if(!play.reducedMotion)comboPulseAt=performance.now();},get modalOpen(){return modalView!==null;},
+    async playbillReady(){
+      const names=['playbill-heading','playbill-title','playbill-acts','start','lang','trial-picker',...labels().map(([,name])=>name)];
+      while(mainView&&state.screen==='title'){
+        const view=mainView;
+        try { await Promise.all(names.filter(name=>view.shows(name)).map(name=>view.textReady(name))); }
+        catch(cause){ if(cause.name!=='AbortError')throw cause; }
+        if(view===mainView)return;
+      }
+    },
     get views(){return {main:mainView,touch:touchView,modal:modalView};}};
 }

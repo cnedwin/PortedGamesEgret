@@ -7,6 +7,7 @@
 import { EgretError } from '@egret/runtime';
 import { createBrowserGame } from '../game.js';
 import { createOverlayScreenReporter } from './overlayScreenReport.js';
+import { hitTestStage } from '../internal/stageQueries.js';
 /** The fits an overlay takes: three that lay a stage of fixed size over the 3D canvas, and five that fill it. */
 const PLANNED = ['expand', 'fixedWidth', 'fixedHeight', 'fixedNarrow', 'fixedWide'];
 const OVERLAY_FITS = ['stretch', 'contain', 'cover', ...PLANNED];
@@ -140,7 +141,7 @@ export async function createWorld3DOverlay(canvas, options) {
         const stage = fills ? game.screen : options;
         const x = ((event.clientX - box.left) / box.width) * stage.width, y = ((event.clientY - box.top) / box.height) * stage.height;
         try {
-            return game.stage.hitTest(x, y) === undefined;
+            return hitTestStage(game.stage, x, y) === undefined;
         }
         catch {
             return true;

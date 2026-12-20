@@ -1,4 +1,4 @@
-// Keep the menu available while the title illustration loads independently.
+// Prepare the title and controls together, independently of the in-game character collection.
 import { W, H } from '../engine/stage.mjs';
 import { SERIF } from '../engine/ui.mjs';
 import { rgba } from '../art/draw.mjs';
@@ -14,7 +14,7 @@ function coverImage(g, image) {
 }
 
 /** Show the title and resolve to the selected way to start. */
-export function titleScreen(game, characterArt) {
+export function titleScreen(game, characterArt, launch) {
   const { ui, stage, world, L } = game;
   return new Promise(resolve => {
     world.calm = false;
@@ -244,17 +244,25 @@ export function titleScreen(game, characterArt) {
       }
     }
 
+    launch?.stage('ui');
     paintScene();
     paintMenu();
-    void loadCover().then(async image => {
+    const cover = loadCover().then(async image => {
       if (!image || ending) return;
       await artwork.paint(W, H, 1, g => coverImage(g, image));
-      if (!ending && artwork.bitmap) revealCover();
+      if (!ending && artwork.bitmap) {
+        if (launch) artwork.node.alpha = 1;
+        else revealCover();
+      }
     }).catch(stage.fail);
     ui.keys = key => {
       if (key === 'Enter') finish(game.hasSave() ? 'continue' : 'new');
     };
-    // Let the shared curtain fade text and painted stationery in together.
-    game.fadeIn(.65);
+    // On first entry the page curtain owns the transition. Never wait on
+    // the unrelated collection of character portraits or the user's choice.
+    if (launch) {
+      void Promise.all([cover, scene.painted(), menu.painted(), game.fadeIn(0)])
+        .then(() => launch.ready()).catch(stage.fail);
+    } else game.fadeIn(.65);
   });
 }

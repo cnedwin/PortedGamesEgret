@@ -31,6 +31,7 @@
     "@egret/engine/paragraph": "./vendor/engine/dist/paragraph.js",
     "@egret/engine/web/game": "./vendor/engine/dist/web/game.js",
     "@egret/engine/web/hover": "./vendor/engine/dist/web/hover.js",
-    "@egret/engine/web/text": "./vendor/engine/dist/web/text.js"
+    "@egret/engine/web/text": "./vendor/engine/dist/web/text.js",
+    "@egret/engine/input": "./vendor/engine/dist/input.js"
   }
 }

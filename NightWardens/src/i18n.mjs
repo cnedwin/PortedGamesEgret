@@ -3,6 +3,7 @@
 // writes none in one language; switching the language redraws the screen.
 
 export const WORDS = {
+  startFailed: { zh: '启动失败，请刷新重试。', en: 'Unable to start. Reload to retry.' },
   title: { zh: '镇邪司', en: 'Night Wardens' },
   subtitle: { zh: '一把符弩守城门，三夜镇住百鬼', en: 'One talisman crossbow, one gate, three nights of haunts' },
   stage: { zh: '镇邪司', en: 'Night Wardens' },

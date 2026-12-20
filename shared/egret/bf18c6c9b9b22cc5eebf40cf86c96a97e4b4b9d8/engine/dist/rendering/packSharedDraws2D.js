@@ -24,7 +24,7 @@ const ROW = SHARED_VERTEX_BYTES_2D / 4, BLOCK = 128, NO_PAGES = Object.freeze([]
 /** The height, in backing pixels, under which a triangle that turns the wrong way counts as collapsed. */
 const SLIVER_HEIGHT = 1 / 1024;
 // One polygon's represented corners. Packing is synchronous and calls no caller code, so the storage is shared.
-let corners = new Float32Array(64 * ROW);
+let fan = new Float32Array(64 * ROW);
 const address = (value) => (value === 'repeat' ? 1 : value === 'mirror-repeat' ? 2 : 0);
 /** The region table of one frame. Every region is written, whether or not a draw of the frame uses it. */
 export function packSharedRegions2D(frame) {
@@ -128,7 +128,8 @@ function writeBlock(floats, words, f, width, height, draw, frame) {
         words[w + 11] = material.samplingDomain === 'page' ? 1 : 0;
         words[w + 12] = address(material.addressU);
         words[w + 13] = address(material.addressV);
-        words[w + 14] = material.filter === 'linear' ? 1 : 0;
+        // The third mode assembles its four taps from nearest reads. Never batch it with a linear-light draw.
+        words[w + 14] = material.filter === 'linear-srgb' ? 2 : material.filter === 'linear' ? 1 : 0;
         words[w + 15] = material.regionIsolation === 'strict' ? 1 : 0;
         words[w + 18] = draw.command.kind === 'mesh' ? 2 : 1;
         words[w + 19] = strategy;
@@ -139,12 +140,20 @@ function writeBlock(floats, words, f, width, height, draw, frame) {
         words[w + 17] = 1;
     }
 }
+/** Geometry reuse leaves just two per-draw attributes, present identically on every packed vertex. */
+function sameRowAttributes(draw, rows) {
+    if (rows.length === 0)
+        return true;
+    const command = draw.command;
+    const slot = command.kind === 'rect' ? 0 : command.regionIndex % SHARED_REGION_WINDOW_2D;
+    return rows[11] === slot && Object.is(rows[12], Math.fround(command.opacity));
+}
 /** Blocks are allocated this many at a time: draws next to each other mostly share one. */
 const BLOCKS = 32;
 /**
  * Backing coordinates stay backing coordinates until the fixed vertex shader. A draw whose geometry was kept
  * from the last frame takes the rows kept with it, once the charges recorded with those rows fit: the rows of
- * a draw depend on its geometry alone, except the place of its region and its opacity, which are written anew.
+ * a draw depend on its geometry alone, except the place of its region and its opacity, which are written anew only when their represented values change.
  * A kept draw that rested, whose record preparation gave again, is packed once and its packed record kept:
  * the next frame is given that record, while the draw goes on resting, for the charges alone.
  */
@@ -160,8 +169,13 @@ export function packSharedDraws2D(prepared, localProjection = true) {
         if (draw.kind === 'barrier')
             continue;
         const kept = retained?.[entry];
-        if (kept !== undefined && kept.rested && kept.rows !== undefined)
+        if (kept?.rows !== undefined) {
+            // Fading a retained mesh only needs a copy of its rows. The original fan
+            // reservation also covers the full fallback when the replay budget runs out.
+            if (!kept.rested && !sameRowAttributes(draw, kept.rows))
+                capacity += kept.vertexReservation;
             continue;
+        }
         if (isPreparedContainedQuad(draw))
             capacity += 6;
         else
@@ -218,15 +232,17 @@ export function packSharedDraws2D(prepared, localProjection = true) {
             continue;
         }
         const kept = retained?.[entry], keptRows = kept?.rows;
-        if (keptRows !== undefined && kept.rested) {
+        if (keptRows !== undefined && (kept.rested || sameRowAttributes(draw, keptRows))) {
             if (budget.tryReplayStageCost(kept.rowsCost)) {
                 // The record of a draw that rested since it was packed has this command, this page and these rows.
-                let packed = kept.packed;
+                // Another command can have identical vertex bytes. Only its rows may be shared: the
+                // page, region window, material block and ordinal must still describe this command.
+                let packed = kept.rested ? kept.packed : undefined;
                 if (packed === undefined || packed.prepared !== draw) {
                     const index = draw.command.kind === 'rect' ? 0 : draw.command.regionIndex, slot = index % SHARED_REGION_WINDOW_2D, opacity = draw.command.opacity;
                     let data = keptRows;
                     // The kept rows have the place and the opacity of the frame that packed them. Kept rows are never written.
-                    if (data.length > 0 && (data[11] !== slot || !Object.is(data[12], Math.fround(opacity)))) {
+                    if (kept.rested && !sameRowAttributes(draw, data)) {
                         data = data.slice();
                         for (let o = 11; o < data.length; o += ROW) {
                             data[o] = slot;
@@ -248,7 +264,7 @@ export function packSharedDraws2D(prepared, localProjection = true) {
                         pages
                     };
                     // Without room to keep it, the record is this frame's alone and is made again for the next.
-                    if (retention.keepPacked(kept, packed))
+                    if (kept.rested && retention.keepPacked(kept, packed))
                         rested = packed;
                 }
                 else
@@ -282,12 +298,20 @@ export function packSharedDraws2D(prepared, localProjection = true) {
         const first = used;
         let vertices = 0;
         const predicatesBefore = budget.predicatesCharged;
-        if (keptRows !== undefined && !kept.rested && budget.tryReplayStageCost(kept.rowsCost)) {
+        const replayed = keptRows !== undefined && !kept.rested && budget.tryReplayStageCost(kept.rowsCost);
+        if (replayed) {
             rows.set(keptRows, used);
             vertices = kept.vertexCount;
-            for (let o = used + 11, end = used + keptRows.length; o < end; o += ROW) {
-                rows[o] = slot;
-                rows[o + 1] = opacity;
+            const end = used + keptRows.length;
+            if (keptRows[11] === slot) {
+                for (let o = used + 12; o < end; o += ROW)
+                    rows[o] = opacity;
+            }
+            else {
+                for (let o = used + 11; o < end; o += ROW) {
+                    rows[o] = slot;
+                    rows[o + 1] = opacity;
+                }
             }
             used += keptRows.length;
         }
@@ -304,9 +328,13 @@ export function packSharedDraws2D(prepared, localProjection = true) {
             const uvDomain = sharedUVDomain(draw, frame);
             for (const polygon of draw.polygons) {
                 const count = polygon.length;
-                if (count * ROW > corners.length)
-                    corners = new Float32Array(count * ROW);
-                for (let i = 0, o = 0; i < count; i++, o += ROW) {
+                // The common three-corner fan already has final row order. Store and qualify it in place.
+                // A collapsed or refused triangle never advances used, so its rows cannot enter a draw.
+                const direct = count === 3;
+                if (!direct && count * ROW > fan.length)
+                    fan = new Float32Array(count * ROW);
+                const corners = direct ? rows : fan, start = direct ? used : 0;
+                for (let i = 0, o = start; i < count; i++, o += ROW) {
                     const p = polygon[i];
                     // A typed store rounds to f32 exactly as Math.fround does.
                     corners[o] = p.x;
@@ -343,10 +371,10 @@ export function packSharedDraws2D(prepared, localProjection = true) {
                         qualifySharedUVIn(corners[o + 2], corners[o + 3], uvDomain);
                 }
                 for (let i = 1; i + 1 < count; i++) {
-                    const b = i * ROW, c = b + ROW;
+                    const b = start + i * ROW, c = b + ROW;
                     // Preparation normalizes clockwise backing-space polygons. A
                     // represented reversal refuses; a represented collapse stays a barrier.
-                    const sign = packedOrientation(corners[0], corners[1], corners[b], corners[b + 1], corners[c], corners[c + 1], budget);
+                    const sign = packedOrientation(corners[start], corners[start + 1], corners[b], corners[b + 1], corners[c], corners[c + 1], budget);
                     if (!Number.isFinite(sign))
                         sharedFailure('precision');
                     if (sign === 0)
@@ -356,22 +384,25 @@ export function packSharedDraws2D(prepared, localProjection = true) {
                         // corner of a turned rectangle all but touches the edge of the view and its two crossings of that edge
                         // land a rounding error apart. It covers nothing, so it is left out like a collapse; a reversal with
                         // any body to it still refuses.
-                        const ux = corners[b] - corners[0], uy = corners[b + 1] - corners[1], vx = corners[c] - corners[0], vy = corners[c + 1] - corners[1], wx = vx - ux, wy = vy - uy;
+                        const ux = corners[b] - corners[start], uy = corners[b + 1] - corners[start + 1], vx = corners[c] - corners[start], vy = corners[c + 1] - corners[start + 1], wx = vx - ux, wy = vy - uy;
                         const longest = Math.sqrt(Math.max(ux * ux + uy * uy, vx * vx + vy * vy, wx * wx + wy * wy));
                         if (!(Math.abs(ux * vy - uy * vx) <= longest * SLIVER_HEIGHT))
                             sharedFailure('precision');
                         continue;
                     }
-                    for (let k = 0; k < ROW; k++) {
-                        rows[used + k] = corners[k];
-                        rows[used + ROW + k] = corners[b + k];
-                        rows[used + 2 * ROW + k] = corners[c + k];
-                    }
+                    if (!direct)
+                        for (let k = 0; k < ROW; k++) {
+                            rows[used + k] = corners[k];
+                            rows[used + ROW + k] = corners[b + k];
+                            rows[used + 2 * ROW + k] = corners[c + k];
+                        }
                     used += 3 * ROW;
                     vertices += 3;
                 }
             }
         }
+        if (!replayed && retention?.measurement)
+            retention.measurement.rebuiltVertices += vertices;
         // The orientation of each triangle is the one charge of this stage.
         if (kept !== undefined && keptRows === undefined)
             retention.keepRows(kept, rows.subarray(first, used), vertices, {

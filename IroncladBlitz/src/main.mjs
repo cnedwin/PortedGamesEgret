@@ -1,6 +1,6 @@
-// 游戏浏览器总入口：初始化白鹭 7.3.0 World3D（WebGL2 / WebGPU 双后端）与 createWorld3DOverlay 原生 2D 战术叠加层，
+// 游戏浏览器总入口：初始化白鹭 7.3.1 World3D（WebGL2 / WebGPU 双后端）与 createWorld3DOverlay 原生 2D 战术叠加层，
 // 连接存档、语义无障碍投影、键鼠/手柄/触屏动作映射与合成立体声混音器。
-// Browser entry: mounts Egret 7.3.0 World3D (WebGL2/WebGPU) + createWorld3DOverlay 2D UI, save store, semantics, input actions and stereo audio.
+// Browser entry: mounts Egret 7.3.1 World3D (WebGL2/WebGPU) + createWorld3DOverlay 2D UI, save store, semantics, input actions and stereo audio.
 
 import { createInputActions } from '@egret/engine/kit';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
@@ -155,6 +155,7 @@ function frame(rawSeconds) {
 
 const progress = document.querySelector('#loading progress');
 async function boot() {
+  globalThis.egretLaunch?.stage('assets');
   if (progress) progress.value = 2;
   app.scene3d = await createBattleScene3D(worldCanvas, {
     backendName: params.get('backend') ?? 'webgl2',
@@ -162,6 +163,7 @@ async function boot() {
     reducedMotion: app.reducedMotion
   });
 
+  globalThis.egretLaunch?.stage('scene');
   if (progress) progress.value = 3;
   app.overlay = await createWorld3DOverlay(worldCanvas, {
     width: 960,
@@ -246,6 +248,7 @@ async function boot() {
 }
 
 await boot();
+globalThis.egretLaunch?.stage('ui');
 if (progress) progress.value = 4;
 await app.go(params.get('screen') ?? 'title', {
   mode: params.get('mode') ?? 'campaign',
@@ -255,6 +258,7 @@ await app.go(params.get('screen') ?? 'title', {
 
 if (!screen) throw new Error('Could not create the initial screen');
 document.querySelector('#loading')?.remove();
+globalThis.egretLaunch?.ready();
 window.egretGame = {
   app,
   get screen() {

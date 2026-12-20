@@ -37,12 +37,14 @@ export function createScrollUI(game, actions) {
     }
     child.visible = Boolean(active);
   }
+  let openingWords = [];
   function label(parent, words, x, y, size, color = INK, serif = true, align = 'center') {
     const text = game.text(words, {
       layer: parent, x, y, size, align, color, baseline: 'middle', locale: 'zh',
       fontFamily: serif ? SONG : SANS, fontWeight: serif ? 600 : 500,
     });
     text.touchEnabled = false;
+    openingWords?.push(text);
     return text;
   }
   function tap(parent, x, y, w, h, press) {
@@ -104,7 +106,7 @@ export function createScrollUI(game, actions) {
   titleBrush.rotation = -2.3;
   const alternate = label(titleBrush, '墨印徽州', 0, 0, 66, INK);
   const markUrl = new URL('../assets/art/huizhou-title.png', import.meta.url).href;
-  void game.image(markUrl, { layer: titleBrush, width: 342 }).then(() => {
+  const lettering = game.image(markUrl, { layer: titleBrush, width: 342 }).then(() => {
     alternate.visible = false;
   }).catch(error => {
     if (game.scope.state === 'open') console.warn('Title lettering', error);
@@ -132,6 +134,11 @@ export function createScrollUI(game, actions) {
   line(muted.graphics, RED, 1.6, 1, 3, -3, 9, 3);
   line(muted.graphics, RED, 1.6, 1, 9, -3, 3, 3);
   const soundLabel = label(sound, '静音', 13, -1, 14, INK, false);
+
+  // Wait for the visible PlayText revisions, including the native fallback when the brush art fails.
+  const titleWords = openingWords;
+  openingWords = null;
+  const titleReady = lettering.then(() => Promise.all(titleWords.filter(word => word.visible).map(word => word.ready)));
 
   // The scenery between the location and the small journal tab stays unobscured.
   const place = node(hud, 15, 40);
@@ -822,5 +829,5 @@ export function createScrollUI(game, actions) {
   mount(game.ui, overlay, false);
   mount(game.ui, portrait, false);
   mount(game.ui, mist, false);
-  return { draw, get letteringReady() { return !alternate.visible; } };
+  return { draw, titleReady, get letteringReady() { return !alternate.visible; } };
 }

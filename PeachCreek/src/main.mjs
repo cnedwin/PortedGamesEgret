@@ -1686,6 +1686,7 @@ async function boot() {
     screenWidth: screen.width, screenHeight: screen.height });
   const compatible = params.get('peachRenderer') === 'webgl2';
   const inspectDevice = observeDevice(() => app.game?.browser, switchRenderer);
+  globalThis.egretLaunch?.stage('assets');
   const game = await openGraphics(play, {
     backend: compatible ? 'webgl2' : 'auto',
     width: 960, height: 540, fit: 'expand', portrait: { width: 450, height: 672 },
@@ -1725,9 +1726,12 @@ async function boot() {
     onAwayClose: () => app.ui.focus('taxBubble')
   });
   updateLanguage();
+  globalThis.egretLaunch?.stage('scene');
   await app.screens.ready;
   app.screen = 'title';
-  app.screens.showTitle();
+  globalThis.egretLaunch?.stage('ui');
+  await app.screens.showTitle();
+  game.invalidate();
   $('#loading').hidden = true;
   // An idle title has no draws to report a failed device recovery. Reuse the
   // county clock instead of keeping an extra animation loop alive.
@@ -1741,6 +1745,7 @@ async function boot() {
     history.replaceState(history.state, '', url);
     if (slot !== null) await enterCounty(slot, false);
   }
+  await globalThis.egretLaunch?.ready();
   app.ready = true;
   // The inspector and the worker decode their own atlas in parallel.
   requestAnimationFrame(() => { void loadBuildings().then(() => {
@@ -1774,6 +1779,7 @@ window.peach = {
 };
 
 boot().catch((error) => {
+  globalThis.egretLaunch?.fail();
   console.error(error);
   recoveryNotice('startFailed', 'retryGame', () => location.reload());
 });

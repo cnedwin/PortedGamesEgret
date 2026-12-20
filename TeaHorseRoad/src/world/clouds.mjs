@@ -1,19 +1,25 @@
 // The field is evaluated on the sphere, not once per screen pixel. Faces share
 // the same cloud deck at their edges, including when viewed in the water.
-import { cubeFaceDirection3D } from '../../vendor/engine/dist/rendering/world3d/cubeFace3D.js';
+import { createCubeTextureFromEquirect3D } from '@egret/engine/world3d';
 import { clamp, fbm2, noise2, smoothstep } from './noise.mjs';
 
 export function paintSky(size, sun, late = false) {
-  const ray = [0, 0, 0];
-  const faces = [];
+  // Paint a spherical panorama. Egret owns cube-face orientation, edge filtering and sRGB conversion.
+  const width = 4 * size, height = 2 * size, data = new Uint8Array(width * height * 4);
   const high = late ? [31, 50, 102] : [24, 76, 116];
   const low = late ? [245, 131, 73] : [196, 204, 186];
   const cloud = late ? [227, 145, 115] : [230, 217, 189];
-  for (let face = 0; face < 6; face++) {
-    const data = new Uint8Array(size * size * 4);
-    for (let j = 0, at = 0; j < size; j++) for (let i = 0; i < size; i++, at += 4) {
-      cubeFaceDirection3D(face, 2 * (i + 0.5) / size - 1, 2 * (j + 0.5) / size - 1, ray);
-      const inv = 1 / Math.hypot(...ray), x = ray[0] * inv, y = ray[1] * inv, z = ray[2] * inv;
+  for (let row = 0, at = 0; row < height; row++) {
+    const polar = (row + 0.5) * Math.PI / height;
+    const y = Math.cos(polar), radius = Math.sin(polar);
+    for (let column = 0; column < width; column++, at += 4) {
+      if (y <= -0.25) {
+        data[at] = data[at + 1] = data[at + 2] = 48;
+        data[at + 3] = 255;
+        continue;
+      }
+      const angle = ((column + 0.5) / width - 0.5) * 2 * Math.PI;
+      const x = radius * Math.sin(angle), z = -radius * Math.cos(angle);
       const toward = Math.max(0, x*sun[0] + y*sun[1] + z*sun[2]);
       const grad = Math.pow(clamp(y * 1.4), 0.64), floor = smoothstep(-0.25,0,y);
       let cover = 0, shade = 0;
@@ -35,7 +41,9 @@ export function paintSky(size, sun, late = false) {
       }
       data[at + 3] = 255;
     }
-    faces.push({ width: size, height: size, data });
   }
+  const cube = createCubeTextureFromEquirect3D({ width, height, data }, { size });
+  const faces = cube.faces;
+  cube.dispose();
   return faces;
 }

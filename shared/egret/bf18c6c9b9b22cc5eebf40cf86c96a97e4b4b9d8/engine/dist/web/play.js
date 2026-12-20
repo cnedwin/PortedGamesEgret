@@ -6,3 +6,4 @@ export { play, PlayText } from './play/BrowserPlay.js';
 export { PlayBar, verticalPlayWords, wrapPlayWords } from './play/playWidgets.js';
 export { SFX_PRESETS, isSfxRecipe, synthesizeSfx } from './play/playSfx.js';
 export { MUSIC_MOODS, MUSIC_PARTS, composeMusic, musicMix } from './play/playMusic.js';
+export { createPlayTouchPad, replayPlayTouchTrace } from './play/playTouchPad.js';

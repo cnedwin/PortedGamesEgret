@@ -172,6 +172,23 @@ export function createPointerRouter(options) {
             return fail(cause);
         }
     }
+    // The pick is a query of the scene, not a notification: when it throws, nothing the router holds has changed,
+    // so the sample is refused and the router stays as it was. A nested call that closed the router wins.
+    function query(x, y) {
+        const callback = ports?.pick;
+        let target;
+        try {
+            target = callback?.(x, y);
+        }
+        catch (cause) {
+            if (failure !== undefined)
+                throw failure;
+            throw new EgretError("POINTER_INPUT_CALLBACK_FAILED", { cause, cleanupErrors: [] });
+        }
+        if (failure !== undefined)
+            throw failure;
+        return target;
+    }
     function isEligible(target) {
         // A nested cancel may consult the same target while its eligibility port runs.
         // Let that terminal operation finish; its exact session check wins afterward.
@@ -186,8 +203,11 @@ export function createPointerRouter(options) {
             checking.delete(target);
         }
     }
+    // A contact belongs to the target its begin was routed to and, while it is captured, to its capture target.
+    // What a released contact was last over is only where its latest event went: that target may leave the scene
+    // without ending the contact.
     function valid(entry) {
-        const targets = new Set([entry.owner, entry.captured ? entry.captureTarget : entry.lastTarget]);
+        const targets = new Set([entry.owner, entry.captured ? entry.captureTarget : undefined]);
         for (const target of targets) {
             if (target !== undefined && !isEligible(target))
                 return false;
@@ -204,7 +224,10 @@ export function createPointerRouter(options) {
     function cancelEntry(entry, reason) {
         if (!alive(entry))
             return false;
-        const target = valid(entry) ? (entry.captured ? entry.captureTarget : entry.lastTarget) : undefined;
+        let target = valid(entry) ? (entry.captured ? entry.captureTarget : entry.lastTarget) : undefined;
+        // A released contact names what it was last over only while that target can still be told.
+        if (target !== undefined && !entry.captured && target !== entry.owner && !isEligible(target))
+            target = undefined;
         if (!alive(entry))
             return false;
         const contact = snapshot(entry.session, entry.contact);
@@ -247,8 +270,16 @@ export function createPointerRouter(options) {
     function route(entry, update) {
         if (entry.captured)
             return entry.captureTarget;
-        const callback = ports?.pick;
-        const target = invoke(() => callback?.(update.globalX, update.globalY));
+        let target;
+        try {
+            target = query(update.globalX, update.globalY);
+        }
+        catch (refusal) {
+            // A contact that cannot be routed ends alone, with reason error; the others go on.
+            if (!closed() && alive(entry))
+                cancelEntry(entry, "error");
+            throw refusal;
+        }
         return target === undefined || !isEligible(target) ? undefined : target;
     }
     function updateContact(kind, session, input) {
@@ -314,8 +345,8 @@ export function createPointerRouter(options) {
                 synchronize();
                 if (state !== "active")
                     return undefined;
-                const callback = ports?.pick;
-                const picked = invoke(() => callback?.(copied.globalX, copied.globalY));
+                // Nothing is admitted before the pick: a refused pick leaves no session and no observation.
+                const picked = query(copied.globalX, copied.globalY);
                 const owner = picked === undefined || !isEligible(picked) ? undefined : picked;
                 if (state !== "active")
                     return undefined;

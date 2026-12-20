@@ -3,35 +3,35 @@ export const MATRIX = {
  "commit": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
  "version": "7.3.1",
  "versions": {
-  "CanalWatch": "7.3.0",
-  "FengshenChronicle": "7.3.0",
-  "FivePhases": "7.3.0",
-  "FiveRegiments": "7.3.0",
-  "FPS": "7.3.0",
-  "InquestScrolls": "7.3.0",
+  "CanalWatch": "7.3.1",
+  "FengshenChronicle": "7.3.1",
+  "FivePhases": "7.3.1",
+  "FiveRegiments": "7.3.1",
+  "FPS": "7.3.1",
+  "InquestScrolls": "7.3.1",
   "IroncladBlitz": "7.3.1",
-  "jelly-pandas": "7.3.0",
-  "JY": "7.3.0",
-  "LanternShadows": "7.3.0",
-  "LoveElective": "7.3.0",
-  "LubanBridge": "7.3.0",
-  "MechanismCity": "7.3.0",
-  "NezhaSea": "7.3.0",
-  "NightWardens": "7.3.0",
-  "NineProvinces": "7.3.0",
-  "OneScroll": "7.3.0",
-  "OperaDrums": "7.3.0",
-  "PeachCreek": "7.3.0",
-  "Rally": "7.3.0",
-  "SandScroll": "7.3.0",
-  "Shanhai": "e00df595",
-  "SkyboundPress": "7.3.0",
+  "jelly-pandas": "7.3.1",
+  "JY": "7.3.1",
+  "LanternShadows": "7.3.1",
+  "LoveElective": "7.3.1",
+  "LubanBridge": "7.3.1",
+  "MechanismCity": "7.3.1",
+  "NezhaSea": "7.3.1",
+  "NightWardens": "7.3.1",
+  "NineProvinces": "7.3.1",
+  "OneScroll": "7.3.1",
+  "OperaDrums": "7.3.1",
+  "PeachCreek": "7.3.1",
+  "Rally": "7.3.1",
+  "SandScroll": "7.3.1",
+  "Shanhai": "7.3.1",
+  "SkyboundPress": "7.3.1",
   "SkyforgeBlitz": "7.3.1",
-  "SnowTemple": "7.3.0",
-  "StarBanner": "7.3.0",
-  "TaiwanMahjong": "7.3.0",
-  "TeaHorseRoad": "7.3.0",
-  "Wulin": "7.3.0"
+  "SnowTemple": "7.3.1",
+  "StarBanner": "7.3.1",
+  "TaiwanMahjong": "7.3.1",
+  "TeaHorseRoad": "7.3.1",
+  "Wulin": "7.3.1"
  },
  "games": [
   "CanalWatch",
@@ -196,7 +196,7 @@ export const MATRIX = {
     {
      "game": "SandScroll",
      "file": "SandScroll/src/main.mjs",
-     "via": "createBrowserGame → 2D WebGPU"
+     "via": "createBrowserGame → auto → 2D WebGPU"
     }
    ]
   },
@@ -3084,8 +3084,8 @@ export const MATRIX = {
    {
     "id": "@egret/engine/webgpu",
     "note": {
-     "zh": "《沙画江山》在 2D 画布上选择 WebGPU。固定引擎的浏览器宿主会创建共享 2D WebGPU Host。",
-     "en": "Sand Scroll selects WebGPU for its 2D canvas. The pinned browser game host creates the shared 2D WebGPU host."
+     "zh": "《沙画江山》使用 createBrowserGame 的自动选择模式。引擎探测 WebGPU，若设备在绑定画布前启动失败则回退到 WebGL2。",
+     "en": "Sand Scroll lets createBrowserGame probe WebGPU and fall back to WebGL2 if device startup fails before canvas binding."
     }
    },
    {

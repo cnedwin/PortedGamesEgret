@@ -102,6 +102,7 @@ function settleRetryView() {
   }
 }
 const fail = cause => {
+  globalThis.egretLaunch?.fail();
   const reason = describe(cause);
   state.error = (lang === 'zh' ? '戏台没搭起来：' : 'The booth could not be set up: ') + reason;
   ui?.refresh();
@@ -183,6 +184,7 @@ const PICTURES = ['screen', 'frame', 'far', 'gate', 'wisp', 'spark', 'chaff', 't
 const awaited = PICTURES.length + PUPPETS.length * 3 + 2 + ACTS.length,
   filled=watchReading(count=>{state.progress=Math.min(1,count/awaited); ui.refresh();});
 let art, puppetOf, maps;
+globalThis.egretLaunch?.stage('assets');
 try {
   const [pictures, puppets, levelMaps, hudSkin] = await Promise.all([
     // The cloth is the one picture with nothing to see through, and is kept as a JPEG.
@@ -200,6 +202,7 @@ try {
   fail(cause);
   throw cause;
 }
+globalThis.egretLaunch?.stage('scene');
 const levels = Object.fromEntries(ACTS.map(name => [name, readLevel(maps[name])]));
 /** Which act is on the stage, and where it begins: at its beginning, or at the court before the gate. */
 const asked = query.get('from');
@@ -1180,7 +1183,13 @@ filled(); state.progress=1;
 play.world.visible=true;
 await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 play.world.visible=false;
+globalThis.egretLaunch?.stage('ui');
 staged=true; state.ready=true; speak();
+try {
+  await ui.playbillReady();
+  play.invalidate();
+  globalThis.egretLaunch?.ready();
+} catch (cause) { fail(cause); throw cause; }
 // Let the playbill accept input before warming the derived clone page.
 if (!query.has('liveClones')) {
   const monkey = puppetOf('wukong');

@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: '24'
       - name: Check publish tools
-        run: node --test tools/pages-*.test.mjs tools/engine-files.test.mjs tools/showcase-admin/*.test.mjs
+        run: node --test tools/pages-*.test.mjs tools/engine-files.test.mjs tools/launch-cover.test.mjs tools/showcase-admin/*.test.mjs
       - name: Prepare committed site and version record
         id: stage
         env:

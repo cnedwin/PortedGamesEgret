@@ -35,6 +35,7 @@ function pageLanguage(){document.documentElement.lang=chinese()?'zh-CN':'en';doc
 pageLanguage();
 let menus,combatHud,input,touchControls,worldView,updatePaused;
 const stationJob=new AbortController();
+globalThis.egretLaunch?.stage('assets');
 const surfacesReady=prepareSurfaces(stationJob.signal);
 const backend=await (useWebGPU?import('@egret/engine/webgpu/world3d'):import('@egret/engine/webgl2/world3d'));
 status.boot.backend=performance.now();
@@ -48,6 +49,8 @@ function showProgress(phase,fraction=0) {
   lastProgress=performance.now();
   const loaded=phase===0 ? (size?Math.floor(70*bytes/size+5*complete/total):0)
     : phase===1?75+Math.floor(20*fraction) : phase===2?96:99;
+  if(phase===0)globalThis.egretLaunch?.stage('assets',loaded/75);
+  else globalThis.egretLaunch?.stage('scene',(loaded-75)/25);
   menus.setBriefing(phase,loaded);
 }
 function loadStationArt(){
@@ -82,6 +85,7 @@ function loadStationArt(){
 const staged=params.get('art')!=='original'&&params.get('stream')!=='0';
 let cancelPendingLock=()=>false;
 function fail(cause){
+  globalThis.egretLaunch?.fail();
   const message=cause?.code==='MODEL_LOAD_FAILED'
     ? (chinese()?'美术资源加载未完成，请检查网络后重试。':'Game art could not finish loading. Check your connection and retry.')
     : (chinese()?'出错了：':'Error: ')+(cause?.message??cause);
@@ -138,7 +142,7 @@ async function setup(p){
   };
   menus=createMenus(p,gameArea,settings,actions);
   scope.use({dispose:()=>menus.dispose()});
-  status.ui={game:p,canvas:p.canvas,semantics,tester:createUiTester({semantics}),menus,ready:()=>Promise.resolve()};
+  status.ui={game:p,canvas:p.canvas,semantics,tester:createUiTester({semantics}),menus,ready:menus.titleReady};
   menus.setTouch(p.device==='touch');
   status.menuBack=()=>menus.handleBack();
   showProgress(0);
@@ -428,8 +432,8 @@ async function setup(p){
     Object.assign(status.warmup,view.warm(renderer,game),{finishedAt:performance.now()});
     performance.mark('fps.boot.first-view.end');
     if(status.error)return;
+    globalThis.egretLaunch?.stage('ui');
     setMode('title');
-    status.boot.ready=performance.now();
     requestAnimationFrame(loadScenery);
     // Attach the configured world through the public single-clock companion after warmup.
     worldOptions={renderer,scene,camera,updateParticles:false,maxPixelRatio:Number(params.get('ratio'))||1.5,onUpdate:frame,onError:fail};
@@ -467,6 +471,14 @@ try{
   });
   bindStationLifetime(window,session.game,stationJob,status);
   const options=await setup(session.game);
-  if(options&&!stationJob.signal.aborted&&!status.error)worldView=session.setWorld(options);
+  if(options&&!stationJob.signal.aborted&&!status.error){
+    worldView=session.setWorld(options);
+    // The final deploy label replaces the live percentage only when the
+    // station is complete. Present that revision over the attached world.
+    await menus.titleReady();
+    session.game.invalidate();
+    await globalThis.egretLaunch?.ready();
+    status.boot.ready=performance.now();
+  }
   Object.defineProperty(status,'worldView',{enumerable:true,get:()=>session.view});
 }catch(cause){fail(cause);}

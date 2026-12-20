@@ -27,6 +27,7 @@ function showError(error) {
 }
 
 async function start() {
+  globalThis.egretLaunch?.stage('assets');
   const characterArt = preloadCharacterArt();
   // WebGL2 by default; ?backend=webgpu draws with WebGPU where the browser has it.
   let backend = params.get('backend') === 'webgpu' && navigator.gpu ? 'webgpu' : 'webgl2';
@@ -42,6 +43,7 @@ async function start() {
     holder.dataset.backend = backend;
     game = await createGame(holder, { backend, pixelRatio, onError: showError });
   }
+  globalThis.egretLaunch?.stage('scene');
   const canvas = game.stage.canvasElement;
   canvas.addEventListener('pointerdown', () => game.audio.unlock());
   addEventListener('keydown', () => game.audio.unlock());
@@ -49,8 +51,10 @@ async function start() {
 
   // Optional journal art loads while the title is already interactive.
   void preparePhoneSky();
+  let launch = globalThis.egretLaunch;
   for (;;) {
-    const choice = await titleScreen(game, characterArt);
+    const choice = await titleScreen(game, characterArt, launch);
+    launch = undefined;
     if (choice === 'album') {
       game.importMemoryScenes();
       await game.fadeIn(0.3);

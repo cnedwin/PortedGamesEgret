@@ -5,7 +5,7 @@ import '../vendor/node-register.mjs';
 
 const { titleVerticalLayout } = await import('../src/ui/screens.mjs');
 const { CONTROL } = await import('../src/ui/kit.mjs');
-const { planScreen } = await import('../vendor/engine/dist/web/screen.js');
+const { planScreen } = await import('@egret/engine/web/screen');
 
 function layout(width, height, buttons, best, insets) {
   const screen = planScreen({ box: { width, height }, design: { width: 1066, height: 600 }, fit: 'expand', insets });

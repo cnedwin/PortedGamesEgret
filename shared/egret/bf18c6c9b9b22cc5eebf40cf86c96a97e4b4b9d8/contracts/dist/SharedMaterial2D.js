@@ -61,7 +61,7 @@ function color(source, length) {
     return freeze(result);
 }
 function filter(value) {
-    if (value !== 'nearest' && value !== 'linear')
+    if (value !== 'nearest' && value !== 'linear' && value !== 'linear-srgb')
         throw new TypeFault('Shared material option is unsupported');
     return value;
 }

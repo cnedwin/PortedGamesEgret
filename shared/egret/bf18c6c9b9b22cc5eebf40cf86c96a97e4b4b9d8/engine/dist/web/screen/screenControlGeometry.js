@@ -4,6 +4,7 @@
 import { DisplayObjectContainer } from '@egret/runtime';
 import { screenControlFor, screenOccludersFor } from '#egret-pointer-input';
 import { intersectClipPolygons, polygonBounds, rectanglePolygon } from './screenClipGeometry.js';
+import { boundsOf, hitTestStage } from '../internal/stageQueries.js';
 export const usefulScreenRect = (rect) => [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) && rect.width > 0 && rect.height > 0;
 export function screenIntersection(a, b) {
     const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
@@ -61,7 +62,7 @@ function walk(stage) {
                     paints.push({ id, ancestors, order: here, name: claim.name, rect });
             }
         if (node !== stage && pickable && node.touchEnabled) {
-            const local = node.hitArea ?? node.getBounds();
+            const local = node.hitArea ?? boundsOf(node);
             if (usefulScreenRect(local)) {
                 const shape = rectanglePolygon(local, node), authored = polygonBounds(shape), hit = polygonBounds(clipShape(shape, clipped));
                 // Do not clip to the safe or canvas rectangle here. The verifier
@@ -99,7 +100,7 @@ function matchingClaims(item, claims) {
         return [];
     // Use the semantic painted extent only to find the name/state. The actual
     // report uses the native hit extent, even for a larger focus outline.
-    const shape = rectanglePolygon(item.node.getBounds(), item.node), visual = polygonBounds(shape), exposed = polygonBounds(clipShape(shape, item.clip));
+    const shape = rectanglePolygon(boundsOf(item.node), item.node), visual = polygonBounds(shape), exposed = polygonBounds(clipShape(shape, item.clip));
     return claims.filter(claim => same(claim.bounds, item.hit) ||
         same(claim.bounds, item.authored) ||
         (visual !== undefined && same(claim.bounds, visual)) ||
@@ -179,7 +180,7 @@ export function collectNativeScreenControls(options) {
             if (!contains(item.node, item.local, x, y) || !clipAllows(item.node, x, y))
                 continue;
             try {
-                const picked = stage.hitTest(x, y);
+                const picked = hitTestStage(stage, x, y);
                 if (picked !== undefined && picked === blocker.node && all.has(picked)) {
                     blockedBy = picked.name || 'native input surface';
                     break;

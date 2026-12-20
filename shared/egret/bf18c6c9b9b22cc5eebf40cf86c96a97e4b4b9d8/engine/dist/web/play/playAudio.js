@@ -42,7 +42,10 @@ function follow(entry, voice) {
         settle(entry);
     });
 }
-/** A loop of `sfx.loop`. Its voice starts once its sound is made, which is at once for the effects every game has. */
+/**
+ * A loop of `sfx.loop`. Its voice starts once its sound is made: at once for the effects every game has, and when it is
+ * made for an effect that `define` is still making, unless the loop was stopped first.
+ */
 class PlayingLoop {
     #voice;
     #volume;
@@ -50,32 +53,52 @@ class PlayingLoop {
     #pan;
     #master = 1;
     #stopped = false;
+    #mixer;
+    #fadeIn;
     #forget;
     constructor(made, mixer, volume, pitch, pan, fadeIn, forget) {
         this.#volume = Math.max(0, Math.min(1, volume));
         this.#pitch = Math.max(0.25, Math.min(4, pitch));
         this.#pan = Math.max(-1, Math.min(1, pan));
+        this.#mixer = mixer;
+        this.#fadeIn = fadeIn;
         this.#forget = forget;
         if (mixer === undefined) {
             this.#stopped = true;
             return;
         }
-        if (made === undefined)
+        if (made !== undefined)
+            this.#start(made);
+    }
+    #start(made) {
+        if (this.#stopped || this.#voice !== undefined || this.#mixer === undefined)
             return;
         try {
-            this.#voice = mixer.play(made.sound, {
+            this.#voice = this.#mixer.play(made.sound, {
                 loop: true,
                 volume: 0,
                 rate: this.#pitch,
                 pan: this.#pan,
                 whileSilent: 'start',
-                ...(fadeIn > 0 ? { fadeIn: Math.min(fadeIn, 60) } : {})
+                ...(this.#fadeIn > 0 ? { fadeIn: Math.min(this.#fadeIn, 60) } : {})
             });
             follow(made.held, this.#voice);
         }
         catch {
             // Sound never stops a game.
         }
+    }
+    /**
+     * Its sound is made, after the loop was asked for: the voice starts with the volume, pitch and pan the loop has now,
+     * held when the game is paused. A loop stopped first, or one that has a voice, starts nothing.
+     */
+    made(made, paused) {
+        if (this.#stopped || this.#voice !== undefined)
+            return;
+        this.#start(made);
+        this.#apply();
+        if (paused)
+            this.hold(true);
     }
     /** The volume of every effect, or 0 while they are muted. */
     heard(master) {
@@ -159,7 +182,7 @@ class PlayingLoop {
 export function createPlayAudio(context) {
     const { enabled, scope, disposed, paused } = context;
     // Only the built-in mixer belongs to this game. Opting out also skips its browser gesture listeners.
-    const mixer = enabled ? scope.use(createBrowserAudio({ limiter: true })).mixer : undefined;
+    const mixer = enabled ? (context.mixer ?? scope.use(createBrowserAudio({ limiter: true })).mixer) : undefined;
     const sounds = new Map();
     /** The recipe each name was last defined with, made or still being made. */
     const recipes = new Map();
@@ -208,16 +231,29 @@ export function createPlayAudio(context) {
         // What it replaces is given back once the voices already playing it have ended.
         if (before !== undefined)
             drop(before.held);
+        const asked = waiting.get(name);
+        if (asked === undefined)
+            return;
+        waiting.delete(name);
+        if (!disposed())
+            for (const loop of asked)
+                loop.made(made, paused());
     };
     const names = new Set(Object.keys(SFX_PRESETS));
     const loops = new Set();
+    // The loops asked for an effect before its sound was made, by name: each starts when it is made, unless stopped.
+    const waiting = new Map();
     const forget = (loop) => {
         loops.delete(loop);
+        for (const [name, asked] of waiting)
+            if (asked.delete(loop) && asked.size === 0)
+                waiting.delete(name);
     };
     const stopLoops = () => {
         for (const each of loops)
             each.stop(0);
         loops.clear();
+        waiting.clear();
     };
     let volume = 1, muted = false;
     const sfx = {
@@ -242,11 +278,18 @@ export function createPlayAudio(context) {
                 throw new EgretError('PLAY_SFX_UNKNOWN', {
                     cause: new Error(`"${String(name)}" is not one of: ${[...names].join(', ')}`)
                 });
-            const made = new PlayingLoop(sounds.get(name), mixer, finite(given.volume) ? given.volume : 1, finite(given.pitch) ? given.pitch : 1, finite(given.pan) ? given.pan : 0, finite(given.fadeIn) ? given.fadeIn : 0, forget);
+            const sound = sounds.get(name);
+            const made = new PlayingLoop(sound, mixer, finite(given.volume) ? given.volume : 1, finite(given.pitch) ? given.pitch : 1, finite(given.pan) ? given.pan : 0, finite(given.fadeIn) ? given.fadeIn : 0, forget);
             if (mixer === undefined)
                 return made;
             loops.add(made);
             made.heard(muted ? 0 : volume);
+            // Not made yet, as an effect `define` is still making: the loop starts when it is.
+            if (sound === undefined) {
+                const asked = waiting.get(name) ?? new Set();
+                asked.add(made);
+                waiting.set(name, asked);
+            }
             return made;
         },
         define(name, recipe) {

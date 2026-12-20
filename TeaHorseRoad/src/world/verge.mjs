@@ -1,7 +1,7 @@
 // The verge uses short stretches of the sampled road rather than whole terrain tiles.
 // All placement runs on the tile worker. The main thread only swaps visibility as the
 // camera crosses a cell, independent of terrain and tree LOD.
-import { mat4Compose } from '../../vendor/engine/dist/rendering/world3d/math3D.js';
+import { mat4Compose } from '@egret/engine/world3d';
 import { spurOffset } from './geography.mjs';
 import { noise2, random2, smoothstep } from './noise.mjs';
 

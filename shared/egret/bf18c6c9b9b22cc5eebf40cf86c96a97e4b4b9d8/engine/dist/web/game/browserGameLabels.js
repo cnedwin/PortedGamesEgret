@@ -307,11 +307,18 @@ export function createGameLabels(context) {
     ATLAS_WAIT_FRAMES = 15, 
     // With this many pages, every label's words are packed again onto as few as they fit.
     ATLAS_COMPACT_PAGES = 16;
-    const atlasType = createAssetType('egret.browser-game.atlas-label', isTexture), atlasWaiting = new Map(), atlasPageOf = new WeakMap(), atlasHolders = new Set();
+    const atlasType = createAssetType('egret.browser-game.atlas-label', isTexture), atlasWaiting = new Map(), atlasPageOf = new WeakMap(), 
+    // The key of each texture placed. The key of a texture that has ended names a later one, so the keys, and the IDs
+    // the Engine keeps for them, are no more than the textures alive at once.
+    atlasKeyOf = new WeakMap(), atlasFreeKeys = [], atlasHolders = new Set();
     let atlasCount = 0, atlasPages = 0, atlasLabels = 0, atlasInFlight = 0, atlasQueue = [], atlasWaited = 0, atlasSoon = false;
     const releaseAtlas = (texture) => {
-        const page = atlasPageOf.get(texture);
+        const page = atlasPageOf.get(texture), key = atlasKeyOf.get(texture);
         atlasPageOf.delete(texture);
+        atlasKeyOf.delete(texture);
+        // Its entry has left the Engine's routing, so its key is free for a later texture.
+        if (key !== undefined)
+            atlasFreeKeys.push(key);
         texture.dispose();
         if (page !== undefined && --page.textures === 0)
             atlasPages--;
@@ -333,6 +340,8 @@ export function createGameLabels(context) {
         if (waiting === undefined)
             return;
         atlasWaiting.delete(key);
+        atlasKeyOf.delete(waiting.texture);
+        atlasFreeKeys.push(key);
         waiting.texture.dispose();
         if (--waiting.page.textures === 0)
             atlasPages--;
@@ -402,12 +411,11 @@ export function createGameLabels(context) {
             const page = { textures: 0 };
             atlasPages++;
             for (const { item, x: left, y: top } of placed) {
-                const key = 'atlas-' + ++atlasCount;
+                const key = atlasFreeKeys.pop() ?? 'atlas-' + ++atlasCount;
                 page.textures++;
-                atlasWaiting.set(key, {
-                    texture: createTexture(image, { x: left, y: top, width: item.width, height: item.height }),
-                    page
-                });
+                const texture = createTexture(image, { x: left, y: top, width: item.width, height: item.height });
+                atlasKeyOf.set(texture, key);
+                atlasWaiting.set(key, { texture, page });
                 item.resolve(key);
             }
         }
@@ -454,24 +462,29 @@ export function createGameLabels(context) {
         };
         let bounds = Object.freeze({ x: 0, y: 0, width: 0, height: 0 }), picture, held, holder, ready = Promise.resolve(), active = true, disposed = false, generation = 0, running, asked = 0;
         const current = (epoch) => active && !disposed && !display.isDisposed && generation === epoch;
+        // Only the display has a permanent registration. The label's abort listener closes the current
+        // picture and lease. Registering each replacement would retain every retired wrapper until the scope ends.
         const forget = () => {
-            const lease = held;
+            const lease = held, old = picture;
             held = undefined;
+            picture = undefined;
             if (holder !== undefined)
                 atlasHolders.delete(holder);
             holder = undefined;
-            if (picture !== undefined && !picture.isDisposed)
-                picture.dispose();
-            picture = undefined;
-            if (lease !== undefined) {
+            if (lease !== undefined)
                 atlasLabels--;
-                lease.release();
+            try {
+                if (old !== undefined && !old.isDisposed)
+                    old.dispose();
+            }
+            finally {
+                lease?.release();
             }
         };
-        /** The lease of a placed texture, for the label's scope; the key is given back whatever happens. */
+        /** Each caller either adopts the returned lease or releases it if the request went stale. */
         const lease = async (key) => {
             try {
-                return owner.use(await engine.assets.acquire(createAssetRef(atlasType, key), { signal: owner.signal }));
+                return await engine.assets.acquire(createAssetRef(atlasType, key), { signal: owner.signal });
             }
             finally {
                 dropAtlasKey(key);
@@ -562,17 +575,33 @@ export function createGameLabels(context) {
                         given?.release();
                         continue;
                     }
-                    forget();
+                    try {
+                        forget();
+                    }
+                    catch (cause) {
+                        given?.release();
+                        throw cause;
+                    }
+                    // Removing listeners from the old bitmap can hide the label or change its text synchronously.
+                    if (!current(epoch) || shown !== asked) {
+                        given?.release();
+                        continue;
+                    }
                     if (given !== undefined && raster !== undefined && copied !== undefined) {
                         held = given;
                         atlasLabels++;
-                        const made = owner.use(new Bitmap(given));
-                        made.x = raster.x;
-                        made.y = raster.y;
-                        made.scaleX = raster.logicalWidth / raster.width;
-                        made.scaleY = raster.logicalHeight / raster.height;
-                        display.addChild(made);
-                        picture = made;
+                        try {
+                            picture = new Bitmap(given);
+                            picture.x = raster.x;
+                            picture.y = raster.y;
+                            picture.scaleX = raster.logicalWidth / raster.width;
+                            picture.scaleY = raster.logicalHeight / raster.height;
+                            display.addChild(picture);
+                        }
+                        catch (cause) {
+                            forget();
+                            throw cause;
+                        }
                         // Packed again with the others when the pages are many: the picture takes the new place.
                         const mine = {
                             ...copied,
@@ -583,8 +612,15 @@ export function createGameLabels(context) {
                                     if (holder !== mine || picture === undefined || picture.isDisposed)
                                         return next.release();
                                     const before = held;
+                                    try {
+                                        picture.textureLease = next;
+                                    }
+                                    catch (cause) {
+                                        next.release();
+                                        notDrawn(cause);
+                                        return;
+                                    }
                                     held = next;
-                                    picture.textureLease = next;
                                     before?.release();
                                 }, () => { });
                             }

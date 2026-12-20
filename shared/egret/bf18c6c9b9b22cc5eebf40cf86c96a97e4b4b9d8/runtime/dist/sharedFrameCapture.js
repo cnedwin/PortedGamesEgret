@@ -362,12 +362,16 @@ function clippedImage(matrix, rect, clips) {
 // Authentic SharedGeometry2D positions are f32-roundtrip numbers (|x|, |y| <= 3.4028235e38).
 // Under any finite matrix whose entries lie within 1e100, |a*x + c*y + tx| < 1e139 << Number.MAX_VALUE,
 // so every transformed vertex is guaranteed finite without scanning indices.
+// Textured positions can be doubles. Remember only the proof that all referenced coordinates of
+// an immutable, admitted mesh fit the same bound. Neither geometry nor resources are kept alive.
 const SAFE_SHARED_MATRIX_ENTRY = 1e100;
+const SAFE_POSITION = 3.4028235e38;
+const boundedPositions = new WeakSet(), positionsFit = boundedPositions.has.bind(boundedPositions), rememberFit = boundedPositions.add.bind(boundedPositions);
 const copySharedGeometry = isSharedGeometry2D[Symbol.for('egret.contracts.sharedGeometry2D.copy')];
-function referencedTuples(matrix, geometry) {
+function referencedTuples(matrix, geometry, keeping = false) {
     const { a, b, c, d, tx, ty } = matrix;
     const shared = isSharedGeometry2D(geometry);
-    if (shared &&
+    if ((shared || (keeping && positionsFit(geometry))) &&
         Math.abs(a) <= SAFE_SHARED_MATRIX_ENTRY &&
         Math.abs(b) <= SAFE_SHARED_MATRIX_ENTRY &&
         Math.abs(c) <= SAFE_SHARED_MATRIX_ENTRY &&
@@ -387,10 +391,15 @@ function referencedTuples(matrix, geometry) {
         }
     }
     const positions = geometry.positions, indices = geometry.indices;
+    let bounded = true;
     for (let offset = 0; offset < count; offset++) {
-        const p = 2 * indices[offset];
-        point(matrix, positions[p], positions[p + 1]);
+        const p = 2 * indices[offset], x = positions[p], y = positions[p + 1];
+        point(matrix, x, y);
+        if (Math.abs(x) > SAFE_POSITION || Math.abs(y) > SAFE_POSITION)
+            bounded = false;
     }
+    if (keeping && !shared && bounded)
+        rememberFit(geometry);
     // GPU page-q and periodic precision admission belongs to Host preparation.
 }
 const noClips = freeze([]);
@@ -569,7 +578,8 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
     const capture = ++captures, budget = new CaptureBudget(capture);
     const commands = [], pages = [], regions = [];
     const materials = [], geometries = [];
-    const pageIndexes = new Map(), regionIndexes = new Map();
+    // A standalone page uses one region. Allocate collision buckets only for additional atlas regions.
+    const firstRegions = new Map(), extraRegions = new Map();
     // The value each region of the table was made from: a kept value met again is that region, with no number compared.
     const regionValues = [];
     const materialIndexes = new Map(), materialObjects = new Map(), geometryIndexes = new Map();
@@ -593,8 +603,11 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
         materialObjects.set(material, index);
         return index;
     }
-    function regionIndex(image, value, hash = regionHash(value)) {
-        const owner = regionIndexes.get(image), bucket = owner?.get(hash);
+    function regionIndex(image, value, hash) {
+        const first = firstRegions.get(image);
+        if (first !== undefined && (regionValues[first] === value || sameRegion(regions[first], value)))
+            return first;
+        const owner = first === undefined ? undefined : extraRegions.get(image), key = hash ?? (first === undefined ? 0 : regionHash(value)), bucket = owner?.get(key);
         if (bucket !== undefined)
             for (let position = 0; position < bucket.length; position++) {
                 const candidate = bucket[position];
@@ -603,8 +616,8 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
             }
         // 4,096 distinct regions in one frame. A Host may be configured to admit fewer.
         debit(regions.length, 1, 4096, 'FRAME_IMAGE_BUDGET');
-        let pageIndex = pageIndexes.get(image);
-        if (pageIndex === undefined) {
+        let pageIndex;
+        if (first === undefined) {
             budget.metadataBytes(96 + 8);
             pageIndex = pages.length;
             pages.push(freeze({
@@ -613,8 +626,9 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
                 sourceRepresentation: 'egret.srgb-straight-rgba8/1',
                 canonicalRepresentation: 'egret.alpha8-capped-srgb-pma8/1'
             }));
-            pageIndexes.set(image, pageIndex);
         }
+        else
+            pageIndex = regions[first].pageIndex;
         budget.metadataBytes(128 + 8);
         const packed = freeze({
             x: value.packed.x,
@@ -633,13 +647,16 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
             quarterTurn: value.quarterTurn
         }));
         regionValues.push(value);
-        const entries = owner ?? new Map();
-        if (bucket === undefined)
-            entries.set(hash, [index]);
-        else
+        if (first === undefined)
+            firstRegions.set(image, index);
+        else if (bucket !== undefined)
             bucket.push(index);
-        if (owner === undefined)
-            regionIndexes.set(image, entries);
+        else {
+            const entries = owner ?? new Map();
+            entries.set(key, [index]);
+            if (owner === undefined)
+                extraRegions.set(image, entries);
+        }
         return index;
     }
     function geometryIndex(geometry) {
@@ -679,9 +696,13 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
         barrier('empty', { occurrenceId, boundaryId: nextBoundary++ });
     }
     function push(node, drawn, matrix, alpha, clips, material, explicit, clip, effect) {
+        // Leaves still pass admission and draw in full. Only an open boundary needs an exit visit.
+        const children = tree.count(node);
+        if (children === 0 && explicit === undefined && clip === undefined && effect === undefined)
+            return 0;
         stack.push({
             node,
-            children: tree.count(node),
+            children,
             nextChild: 0,
             drawn,
             matrix,
@@ -692,6 +713,7 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
             clip,
             effect
         });
+        return children;
     }
     /** The commands of one drawn node. Returns false when the node and everything below it are not drawn. */
     function draw(node, state, primitives, primitiveCount, bitmap, mesh, text, shape, parentMatrix, parentAlpha, inheritedClips, inheritedMaterial) {
@@ -912,9 +934,9 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
             else
                 kept.restChanges = -1;
         }
-        push(node, true, matrix, alpha, clips, material, explicit, clip, effect);
+        const children = push(node, true, matrix, alpha, clips, material, explicit, clip, effect);
         if (kept !== undefined && plain)
-            kept.restChildless = stack[stack.length - 1].children === 0;
+            kept.restChildless = children === 0;
         return true;
     } /** The matrix of a node under its parent's: the one it kept while nothing it is made from has changed. */
     function nodeMatrix(state, kept, parentMatrix) {
@@ -1090,7 +1112,7 @@ function captureSharedContent(stage, readBitmap, tree = liveTree, keeping = fals
         const occurrenceId = nextOccurrence++, image = readMeshCaptureSource(mesh);
         if (mesh.regionOnly && material.samplingDomain !== 'region')
             throw new EgretError('SHARED_MATERIAL_UNSUPPORTED');
-        referencedTuples(matrix, mesh.geometry);
+        referencedTuples(matrix, mesh.geometry, keeping);
         budget.source(image);
         if (mesh.geometry.indexCount === 0) {
             empty(occurrenceId);

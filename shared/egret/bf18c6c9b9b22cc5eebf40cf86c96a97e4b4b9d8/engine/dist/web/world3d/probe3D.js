@@ -6,6 +6,8 @@
 import { Camera3D } from '../../rendering/world3d/Camera3D.js';
 import { World3DError, requireCount3D } from '../../rendering/world3d/core3D.js';
 import { CubeTexture3D, RenderTarget3D } from '../../rendering/world3d/Texture3D.js';
+// An automatic app can suspend the chain for a probe without turning the saved value into a user preference.
+export const suspendProbePost3D = new WeakMap();
 // Face axes in +X, -X, +Y, -Y, +Z, -Z order with the up vector that puts each image's top row where a cube map expects it.
 const FACES = [
     [1, 0, 0, 0, 1, 0],
@@ -33,7 +35,9 @@ export async function captureCubeTexture3D(renderer, scene, position, options = 
     // hold linear light, clipped at 1, without the tone curve: the view that shows them, lit or as a background,
     // applies the curve once.
     const post = renderer.postProcess.enabled, viewport = renderer.viewport, autoClear = renderer.autoClear, toneMapping = renderer.toneMapping;
-    renderer.postProcess.enabled = false;
+    const resumePost = suspendProbePost3D.get(renderer)?.();
+    if (!resumePost)
+        renderer.postProcess.enabled = false;
     renderer.viewport = undefined;
     renderer.autoClear = true;
     renderer.toneMapping = 'none';
@@ -59,7 +63,10 @@ export async function captureCubeTexture3D(renderer, scene, position, options = 
         }
     }
     finally {
-        renderer.postProcess.enabled = post;
+        if (resumePost)
+            resumePost();
+        else
+            renderer.postProcess.enabled = post;
         renderer.viewport = viewport;
         renderer.autoClear = autoClear;
         renderer.toneMapping = toneMapping;

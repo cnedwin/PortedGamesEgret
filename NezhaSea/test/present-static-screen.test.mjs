@@ -24,3 +24,17 @@ test('the deadline is bounded; the late text completion does not keep redrawing'
 test('leaving the screen prevents delayed invalidation',async()=>{
   const h=harness();h.start();h.leave();h.wait.resolve();await flush();assert.equal(h.draws,1);assert.equal(h.jobs.size,0);
 });
+
+test('the first reveal waits for the native title text even past a repaint deadline', async () => {
+  const h = harness();
+  let revealed = false;
+  const ready = h.start().then(() => { revealed = true; });
+  h.fire();
+  h.fire();
+  await flush();
+  assert.equal(revealed, false);
+  h.wait.resolve();
+  await ready;
+  assert.equal(revealed, true);
+  assert.equal(h.jobs.size, 0);
+});

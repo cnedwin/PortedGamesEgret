@@ -39,6 +39,7 @@ async function start() {
     custom: createCustomPost3D({ key: 'xuanzhi', glsl: inkFinish })
   });
   const art = name => new URL('../assets/art/' + name, import.meta.url).href;
+  globalThis.egretLaunch?.stage('assets');
   const texturesPromise = Promise.all([
     loadTexture3D(art('dawn.jpg'), { wrapS: 'clamp', wrapT: 'clamp' }),
     loadTexture3D(art('limestone.jpg'), { anisotropy: 4 }),
@@ -373,7 +374,7 @@ async function start() {
     }
   }
 
-  let attached, frame = 0;
+  let attached, frame = 0, titleReady = false;
   attached = await play3dAttached({
     parent, width: WIDTH, height: HEIGHT, fit: 'expand', backend: 'webgl2',
     webgl2PageBatching: 'single-page', audio: false,
@@ -407,23 +408,28 @@ async function start() {
           if (event.phase === 'move') targetZoom = clamp(pinchStart * event.scale, 0.72, 1.7);
         }
       });
+      globalThis.egretLaunch?.stage('scene');
       cover = createCover(game, WIDTH, HEIGHT);
       ui = createScrollUI(game, actions);
+      globalThis.egretLaunch?.stage('ui');
+      Promise.all([cover.settled, ui.titleReady]).then(() => { titleReady = true; }).catch(fail);
       game.scope.use(soundscape);
       stick = game.touchStick({ radius: 49, floating: { area: { x: 0, y: 610, width: 225, height: 232 }, deadZonePx: 8, exclude: () => mode !== 'game' || Boolean(panel()) } });
     },
     world: () => undefined,
     update(dt) {
       frame++;
-      if (!loading.hidden && cover.ready && frame >= 2) {
+      // Include the first warm 3D submission. If the cover is unavailable the live scene is the backdrop.
+      if (!loading.hidden && titleReady && renderer.info.frame > 0) {
         loading.hidden = true;
+        globalThis.egretLaunch?.ready();
       }
       keys();
       // After the first 3D frame has warmed the material programs there is no
       // reason to keep submitting the whole river behind an opaque cover.
       const covered = Boolean(world) && mode === 'title' && cover.ready && renderer.info.frame > 0;
       if (attached?.view) attached.view.paused = covered;
-      if (world && !worldWarmed && cover.ready && renderer.info.frame > 0) {
+      if (world && !worldWarmed && titleReady && renderer.info.frame > 0) {
         worldWarmed = true;
         profile?.ready();
         if (testMode && !Object.hasOwn(window, '__scrollReadout')) {
@@ -524,7 +530,10 @@ async function start() {
   }
 }
 
-start().catch((error) => {
+function fail(error) {
+  globalThis.egretLaunch?.fail();
+  loading.hidden = false;
   loading.textContent = '无法展开游记。请重新载入并检查设备的 WebGL 2 支持。';
   console.error(error);
-});
+}
+start().catch(fail);

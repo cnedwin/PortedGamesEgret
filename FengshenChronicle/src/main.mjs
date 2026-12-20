@@ -136,13 +136,16 @@ function renderFront() {
   }
   if (record.status === 'invalid') description = '此存档无法读取，可另选存档位或重新开始。';
   if (record.status === 'unavailable') description = '浏览器禁止使用本地存档，本次游玩仍可继续。';
-  front.render({ mode: frontMode, ready, slot, recordStatus: record.status,
+  // Lay out the final controls behind the loading curtain, then enable
+  // interaction only when the complete view has reached the screen.
+  front.render({ mode: frontMode, ready: progress.ratio === 1, slot, recordStatus: record.status,
     recordDescription: description, progress, profession: selectedProfession });
 }
 
 function updateStartupProgress({ completed, total, phase, mapId }) {
   if (ready || progress.error) return;
   const ratio = (completed + 1) / (total + 2); // Final scene binding is still pending.
+  globalThis.egretLaunch?.stage('assets', ratio);
   const text = phase === 'decode' ? '载入原画与职业素材…'
     : phase === 'atlas' ? '生成角色与装备图集…'
     : '准备' + (MAPS[mapId]?.name ?? '地图') + '场景…';
@@ -151,6 +154,7 @@ function updateStartupProgress({ completed, total, phase, mapId }) {
 }
 
 function showStartupFailure(message) {
+  globalThis.egretLaunch?.fail();
   ready = false;
   progress = { ratio: 0, text: '游戏加载失败', error: message };
   if (front) renderFront();
@@ -748,14 +752,20 @@ async function boot() {
   refreshTitle();
   arrangeStage();
   $('boot-fallback').hidden = true;
+  globalThis.egretLaunch?.stage('assets');
   view = await createView(game, game.scope, { ...size, reducedMotion, onProgress: updateStartupProgress });
+  globalThis.egretLaunch?.stage('scene');
   view.root.visible = false;
   native.world.addChild(view.root);
   arrangeStage();
   view.update(state, 0, []);
   progress = { ratio: 1, text: '', error: '' };
-  ready = true;
+  globalThis.egretLaunch?.stage('ui');
   refreshTitle();
+  await front.titleReady();
+  native.invalidate();
+  await globalThis.egretLaunch?.ready();
+  ready = true;
 }
 
 boot().catch(error => {

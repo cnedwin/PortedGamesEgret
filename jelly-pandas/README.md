@@ -4,9 +4,9 @@
 
 ## 简介 · Introduction
 
-《果冻熊猫》是用[白鹭 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild/commit/78a87ea3df23bc607fb483bd08fbf842ba49afab)开发的原创 3D 动作生存游戏。竹湾灯会开场了，玩具会自动迎击糖果大军。你负责带熊猫穿过灯阵，翻滚突围，或从空中砸开一条路。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
+《果冻熊猫》是用[白鹭 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8)开发的原创 3D 动作生存游戏。竹湾灯会开场了，玩具会自动迎击糖果大军。你负责带熊猫穿过灯阵，翻滚突围，或从空中砸开一条路。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
 
-Jelly Pandas is an original 3D action survival game built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild/commit/78a87ea3df23bc607fb483bd08fbf842ba49afab). The lantern festival is underway in Bamboo Bay. Your toys fire automatically while you steer a panda through the lights, roll past the candy horde or jump and slam a path through it. [Play online](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
+Jelly Pandas is an original 3D action survival game built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8). The lantern festival is underway in Bamboo Bay. Your toys fire automatically while you steer a panda through the lights, roll past the candy horde or jump and slam a path through it. [Play online](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
 
 ## 玩法 · How to play
 
@@ -262,9 +262,9 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 
 ## 引擎副本 · Engine copy
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`（v7.3.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `78a87ea3df23bc607fb483bd08fbf842ba49afab` (v7.3.0). See [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1). See [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
 
 由引擎工具生成，不手改副本。 · Generated without local patches:
 

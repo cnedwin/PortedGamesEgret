@@ -66,9 +66,14 @@ export async function titleScreen(app) {
   await kit.label(titleBox, '墨家机关城', { x: 95, y: 6, size: 17, weight: 600, color: 0xcda875 });
   await kit.label(titleBox, '千机巧匠', { x: 53, y: 45, size: 79, weight: 800, color: 0xffe3a5 });
   await kit.label(titleBox, 'MECHANISM CITY', { x: 59, y: 145, size: 16, weight: 600, color: 0xbfc9b9, family: SANS });
-  titleBox.y = 83;
-  titleBox.alpha = 0;
-  animate(game.engine, scope, titleBox).to({ alpha: 1, y: 68 }, 0.55, 'cubicOut').start();
+  // The page curtain already fades in the first view. Re-entering the
+  // menu can still use the local rise animation.
+  titleBox.y = 68;
+  if (app.hasEntered && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    titleBox.y = 83;
+    titleBox.alpha = 0;
+    animate(game.engine, scope, titleBox).to({ alpha: 1, y: 68 }, 0.55, 'cubicOut').start();
+  }
   const rule = ui.addChild(scope.use(new Sprite()));
   rule.graphics.beginLinearGradientFill(58, 0, 403, 0, stops([0, 0xd09961, 0.86], [1, 0xd09961, 0])).drawRect(58, 237, 345, 2).endFill();
 
@@ -601,6 +606,9 @@ async function dialogue(app, scope, kit, lines, { onDone } = {}) {
   const close = () => {
     if (!open) return;
     open = false;
+    // Hand input to the HUD as soon as the dialogue ends, including its fade.
+    veil.touchEnabled = false;
+    box.touchChildren = false;
     animate(game.engine, scope, box).to({ alpha: 0 }, 0.25).call(() => (box.visible = false)).start();
     onDone?.();
   };

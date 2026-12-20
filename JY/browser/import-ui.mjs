@@ -179,6 +179,7 @@ function dataScreen() {
 }
 
 async function boot() {
+  globalThis.egretLaunch?.stage('assets');
   game = await play({ ...recommendedPlay, arrange:refitDecorations, parent: holder, background: palette.night, audio: false, semantics,
     onFrameTiming(sample) {
       if (!titleTextReady || titleReady || checkingFrame || sample.outcome !== 'submitted') return;
@@ -186,6 +187,7 @@ async function boot() {
       void game.browser.host.whenIdle().then(() => requestAnimationFrame(() => {
         titleReady = true;
         starting.hidden = true;
+        globalThis.egretLaunch?.ready();
       }), () => { checkingFrame = false; });
     },
     setup(runtime) {
@@ -193,6 +195,7 @@ async function boot() {
       front = createRpgFrontEnd(runtime, {
         state: () => ({ preparation: controller.state, preferences, canContinue: false }), words, branding,
         art: titleArt, helpSections: titleHelpSections,
+        onTitlePrepared() { titleTextReady = true; globalThis.egretLaunch?.stage('ui'); },
         visualOptions, onError: error => { dataError = String(error?.message ?? error); },
         actions: {
           applySettings(next) {
@@ -218,7 +221,8 @@ async function boot() {
         }
       });
       front.stack.onChange(continueToRuntime);
-      void front.openTitle();
+      globalThis.egretLaunch?.stage('scene');
+      void front.openTitle().catch(startupFailed);
       projection = createBrowserSemantics({ semantics, canvas: runtime.canvas,
         width: runtime.browser.frame.width, height: runtime.browser.frame.height, label: branding.name[words.language] });
       const stop = runtime.browser.onScreenChange(() => projection.sync(runtime.browser.frame));
@@ -228,27 +232,14 @@ async function boot() {
       }
     }
   });
-  // Observe the actual text raster, then an accepted frame. No fixed startup sleep is used.
-  void (async () => {
-    while (!titleTextReady) {
-      const view = front.getView('title');
-      if (view) {
-        try {
-          await Promise.all(['title-name', 'settings', 'help'].map(name => view.textReady(name)));
-          titleTextReady = true;
-          game.invalidate();
-          break;
-        } catch { /* A superseded text revision is retried with the current view. */ }
-      }
-      await new Promise(resolve => requestAnimationFrame(resolve));
-    }
-  })();
   // Large data transfer is independent of title raster preparation and the Play setup promise.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   void startPreparation();
 }
 
-void boot().catch(error => {
+function startupFailed(error) {
+  globalThis.egretLaunch?.fail();
   starting.hidden = false;
   starting.textContent = tr('遊戲介面無法啟動。請重新載入。', 'The game interface could not start. Please reload.') + ' ' + String(error?.message ?? error);
-});
+}
+void boot().catch(startupFailed);

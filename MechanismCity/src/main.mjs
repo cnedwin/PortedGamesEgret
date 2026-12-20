@@ -45,6 +45,7 @@ const game = await createBrowserGame({
 const { scope } = game;
 
 // What the city is drawn with: the terrain tiles from a PNG, and small textures painted on canvases.
+globalThis.egretLaunch?.stage('assets');
 const textures = {
   terrain: await game.loadTexture(new URL('../levels/terrain.png', import.meta.url).href),
   dot: await game.textureFromCanvas(paintDot()),
@@ -89,6 +90,7 @@ const app = {
   semantics,
   levels,
   textures,
+  hasEntered: false,
   art: createIllustrations(game),
   font,
   fontPages,
@@ -139,6 +141,7 @@ async function show(name, options) {
   old?.dispose();
   screen = await SCREENS[name](app, options);
   screen.name = name;
+  app.hasEntered = true;
   lastFocus = '';
   canvas.dataset.screen = name;
   frameHost.dataset.screen = name;
@@ -178,11 +181,15 @@ function frame(seconds) {
 // The canvas takes the keys; a press anywhere on it gives it the focus again.
 canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
 canvas.focus({ preventScroll: true });
+globalThis.egretLaunch?.stage('scene');
 game.loop.start();
 
+globalThis.egretLaunch?.stage('ui');
 const first = params.get('level');
-if (first) app.startLevel(Math.max(0, Math.min(levels.length - 1, Number(first) - 1)), { skipStory: params.has('quiet') });
-else app.go(params.get('screen') ?? 'title');
+if (first) await app.startLevel(Math.max(0, Math.min(levels.length - 1, Number(first) - 1)), { skipStory: params.has('quiet') });
+else await app.go(params.get('screen') ?? 'title');
+if (screen) await globalThis.egretLaunch?.ready();
+else globalThis.egretLaunch?.fail();
 
 // For tests and for anyone curious, from the console.
 window.mechanismCity = { app, get screen() { return screen; } };

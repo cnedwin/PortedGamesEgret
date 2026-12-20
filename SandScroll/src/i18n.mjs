@@ -3,6 +3,7 @@
 // writes none in one language; switching the language redraws the screen.
 
 export const WORDS = {
+  startFailed: { zh: '启动失败，请刷新重试。', en: 'Unable to start. Reload to retry.' },
   title: { zh: '沙画江山', en: 'Sand Scroll' },
   subtitle: { zh: '以沙为墨，染一卷山水', en: 'Paint a landscape, grain by grain' },
   start: { zh: '开卷作画', en: 'Start painting' },

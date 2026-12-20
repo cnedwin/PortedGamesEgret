@@ -122,8 +122,8 @@ Engine copy: official main `a0fb4e6c40a93156acd49f78ebf622375193a92c` (including
 
 在引擎副本 `ae9cdef4`、Mac Edge 159 WebGL2 上，种子 7 进武当，保存、退出至标题、读档，重复五次。用 `renderer.geometryMemory.totalBytes` 记录渲染器的顶点和索引缓冲。该计数排除了实例流、纹理和驱动开销。
 
-- 在 `105963ff` 上，高档从 11,237,618 B 增至 62,431,668 B。原代码移除显示对象后没有释放独有几何，合批、人物和山体的缓冲仍在缓存中。
-- 游戏在真正换场或退出时调用独有几何的 `dispose()`，重建房屋、替换人物和植被加载完成时也清理被替换部分。切到名册再回来会复用场景。实例共用的草木、器具和人物道具保留。相同路线高档每次进场为 11,898,884 B，回标题为 1,136,068 B。
+- **现象 / What happens**　在 `105963ff` 上，高档从 11,237,618 B 增至 62,431,668 B。原代码移除显示对象后没有释放独有几何，合批、人物和山体的缓冲仍在缓存中。
+- **游戏里的处理 / Workaround**　游戏在真正换场或退出时调用独有几何的 `dispose()`，重建房屋、替换人物和植被加载完成时也清理被替换部分。切到名册再回来会复用场景。实例共用的草木、器具和人物道具保留。相同路线高档每次进场为 11,898,884 B，回标题为 1,136,068 B。
 - 建议引擎示例演示如何把新建几何交给场景作用域并标明借用的共享模板。换场前后可在调试面板分开查看静态几何与实例缓冲。这里记录的是游戏侧的资源管理问题，没有确认引擎泄漏。
 
 On Edge 159, repeating five save, title and reload cycles grew resident geometry buffers on the old build. Disposing only owned geometry stabilised the high profile at 11,898,884 bytes in the courtyard and 1,136,068 at the title. This measures vertex and index buffers only. A lifecycle example distinguishing owned geometry from borrowed instances would help other games adopt the same pattern.

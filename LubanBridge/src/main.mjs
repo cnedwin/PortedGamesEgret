@@ -6,7 +6,7 @@
 // gamepad each play all of it. Page parameters: ?lang=zh|en; ?level=1-1 (straight to a level); ?all=1 (every level
 // open); ?ref=1 (load the reference drawing, for tests); ?check=1 (a self check through the semantic tree); ?seed=.
 import { Sprite } from '@egret/engine';
-import { play } from '@egret/engine/play';
+import { play, PlayText } from '@egret/engine/play';
 import { createUiSemantics, semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { planScreen } from '@egret/engine/web/screen';
@@ -357,6 +357,7 @@ await play({
     game.reducedMotion = app.settings().reducedMotion || game.reducedMotion;
     showLanguage(app.lang());
     project(game);
+    globalThis.egretLaunch?.stage('assets');
     app.sound = createSound(game.engine.createScope(), { sound: app.settings().sound, music: app.settings().music });
     app.kit = createKit(game, app.sound, {
       semantics,
@@ -379,11 +380,26 @@ await play({
       event.preventDefault();
       moveFocus(event.shiftKey ? -1 : 1);
     });
+    globalThis.egretLaunch?.stage('scene');
     loading?.remove();
     const jump = params.get('level');
     if (jump && levelById(jump)) await app.go('build', jump);
     else if (params.get('screen') === 'levels') await app.go('levels');
     else await app.go('title');
+    globalThis.egretLaunch?.stage('ui');
+    if (screen?.name === 'title' && globalThis.egretLaunch) {
+      // The painting and PlayText rasters load in parallel. The vector fallback
+      // is a usable title too, including its Retry button.
+      const labels = [];
+      function collect(node) {
+        if (!node.visible) return;
+        if (node instanceof PlayText) labels.push(node.ready);
+        for (let i = 0; i < node.numChildren; i++) collect(node.getChildAt(i));
+      }
+      collect(screenLayer);
+      await Promise.all([screen.art.loaded, Promise.allSettled(labels)]);
+      game.invalidate();
+    }
     egret.ready = true;
     if (params.get('check') === '1') import('./check.mjs').then((m) => m.selfCheck(app, egret, semantics)).catch((cause) => console.warn('check', cause));
   },
@@ -409,3 +425,5 @@ await play({
     }
   }
 });
+if (egret.failed) globalThis.egretLaunch?.fail();
+else await globalThis.egretLaunch?.ready();

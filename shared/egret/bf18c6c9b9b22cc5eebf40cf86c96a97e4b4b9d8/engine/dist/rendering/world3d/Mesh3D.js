@@ -2,9 +2,10 @@
 // Renderable nodes: meshes with optional skinning, morphing and instancing,
 // plus bones, skeletons and camera-facing sprites.
 import { World3DError, requireCount3D, shareResource3D } from './core3D.js';
+import { composeAt3D } from './composeAt3D.js';
 import { Geometry3D } from './Geometry3D.js';
 import { Material3D, createSpriteMaterial3D } from './Material3D.js';
-import { box3Empty, box3ExpandByPoint, mat4Compose, mat4Copy, mat4Identity, mat4Invert, mat4Multiply, sphereFromBox, sphereTransform } from './math3D.js';
+import { box3Empty, box3ExpandByPoint, mat4Copy, mat4Identity, mat4Invert, mat4Multiply, sphereFromBox, sphereTransform } from './math3D.js';
 import { Object3D, afterClone3D, cloneSubtree3D } from './Object3D.js';
 import { createQuadGeometry3D } from './primitives3D.js';
 /** The most bones, instances and materials a mesh has. */
@@ -228,6 +229,7 @@ function copiedSkeleton(skeleton, copies) {
     }
     return copy;
 }
+const identityRotation = [0, 0, 0, 1];
 const scratchScale = new Float32Array(3);
 const EDIT_LIMIT = 64;
 const readInstanceStreamRevisions = Symbol('instanceStreamRevisions3D');
@@ -245,10 +247,25 @@ export function instanceEdits3D(revisions, matrices, colors) {
 export function instanceStreamRevisions3D(mesh) {
     return mesh[readInstanceStreamRevisions]();
 }
+/**
+ * How many of a mesh's instances are drawn, bounded, picked and saved: `count` as a whole number from 0 to `capacity`,
+ * and no more than the instance matrices and colors hold. A larger count, `Infinity` included, counts as `capacity`, a
+ * fraction as its whole part, and a negative value or `NaN` as 0; a caller may assign a shorter `instanceColors`, and
+ * the rows past its end are not drawn. `count` stays a plain field, as it always was, so every reader takes it through
+ * this one function.
+ */
+export function activeInstances3D(mesh) {
+    const count = mesh.count, colors = mesh.instanceColors, held = Math.min(Math.floor(mesh.instanceMatrices.length / 16), colors ? Math.floor(colors.length / mesh.instanceColorSize) : Number.POSITIVE_INFINITY);
+    return count > 0 ? Math.min(Math.trunc(count), mesh.capacity, held) : 0;
+}
 /** Draw one geometry many times in a single call with per-instance transforms and colors. */
 export class InstancedMesh3D extends Mesh3D {
     capacity;
-    /** Number of instances drawn; at most `capacity`. */
+    /**
+     * Number of instances drawn; at most `capacity`. It keeps what is written: a draw, the bounds and picking take a
+     * larger value as `capacity`, a fraction as its whole part, and a negative value or `NaN` as 0, and they stop at the
+     * last row `instanceColors` holds.
+     */
     count;
     /** 16 floats per instance, relative to this node. */
     instanceMatrices;
@@ -274,8 +291,14 @@ export class InstancedMesh3D extends Mesh3D {
         this.capacity = requireCount3D(capacity, 'capacity', MESH3D_LIMITS.maxInstances);
         this.count = this.capacity;
         this.instanceMatrices = new Float32Array(this.capacity * 16);
-        for (let i = 0; i < this.capacity; i++)
-            mat4Identity(this.instanceMatrices.subarray(i * 16, i * 16 + 16));
+        // The new stream is zero-filled. Only the four diagonal elements need writing.
+        for (let at = 0; at < this.instanceMatrices.length; at += 16) {
+            this.instanceMatrices[at] =
+                this.instanceMatrices[at + 5] =
+                    this.instanceMatrices[at + 10] =
+                        this.instanceMatrices[at + 15] =
+                            1;
+        }
     }
     get isInstanced() {
         return true;
@@ -287,11 +310,11 @@ export class InstancedMesh3D extends Mesh3D {
             this.instanceMatrices[index * 16 + i] = matrix[i];
         this.touchInstanceStream('matrices', index);
     }
-    setTransformAt(index, position, quaternion = [0, 0, 0, 1], scale = 1) {
+    setTransformAt(index, position, quaternion = identityRotation, scale = 1) {
         if (!Number.isSafeInteger(index) || index < 0 || index >= this.capacity)
             throw new World3DError('WORLD3D_INPUT_INVALID', 'instance index');
         const s = typeof scale === 'number' ? ((scratchScale[0] = scratchScale[1] = scratchScale[2] = scale), scratchScale) : scale;
-        mat4Compose(this.instanceMatrices.subarray(index * 16, index * 16 + 16), position, quaternion, s);
+        composeAt3D(this.instanceMatrices, index * 16, position, quaternion, s);
         this.touchInstanceStream('matrices', index);
     }
     setColorAt(index, r, g, b, a = 1) {
@@ -326,14 +349,14 @@ export class InstancedMesh3D extends Mesh3D {
     /** Sphere enclosing every instance, in world space. */
     get worldBoundingSphere() {
         const sphere = this.#instanceSphere;
-        const shape = this.geometry.version * 4294967296 + this.geometry.boundsVersion;
+        const shape = this.geometry.version * 4294967296 + this.geometry.boundsVersion, active = activeInstances3D(this);
         if (this.#boundsVersion !== this.instanceVersion ||
-            this.#boundsCount !== this.count ||
+            this.#boundsCount !== active ||
             this.#boundsGeometry !== this.geometry ||
             this.#boundsShape !== shape) {
             const base = this.geometry.boundingSphere, box = box3Empty(new Float32Array(6)), m = this.instanceMatrices;
             let radius = 0;
-            for (let i = 0; i < this.count; i++) {
+            for (let i = 0; i < active; i++) {
                 const o = i * 16, x = base[0], y = base[1], z = base[2];
                 box3ExpandByPoint(box, m[o] * x + m[o + 4] * y + m[o + 8] * z + m[o + 12], m[o + 1] * x + m[o + 5] * y + m[o + 9] * z + m[o + 13], m[o + 2] * x + m[o + 6] * y + m[o + 10] * z + m[o + 14]);
                 const scale = Math.sqrt(Math.max(m[o] ** 2 + m[o + 1] ** 2 + m[o + 2] ** 2, m[o + 4] ** 2 + m[o + 5] ** 2 + m[o + 6] ** 2, m[o + 8] ** 2 + m[o + 9] ** 2 + m[o + 10] ** 2));
@@ -343,7 +366,7 @@ export class InstancedMesh3D extends Mesh3D {
             if (this.localSphere[3] >= 0)
                 this.localSphere[3] += radius;
             this.#boundsVersion = this.instanceVersion;
-            this.#boundsCount = this.count;
+            this.#boundsCount = active;
             this.#boundsGeometry = this.geometry;
             this.#boundsShape = shape;
         }

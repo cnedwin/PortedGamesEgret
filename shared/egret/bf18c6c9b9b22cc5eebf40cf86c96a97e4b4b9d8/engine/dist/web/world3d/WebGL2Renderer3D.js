@@ -1,11 +1,13 @@
 import { World3DError } from '../../rendering/world3d/core3D.js';
+import { detailMaterial3D, detailTier3D, setDetailTier3D } from '../../rendering/world3d/detail3D.js';
 import { Geometry3D } from '../../rendering/world3d/Geometry3D.js';
 import { Material3D } from '../../rendering/world3d/Material3D.js';
 import { linearToSrgb, mat3NormalFromMat4, mat4Invert } from '../../rendering/world3d/math3D.js';
-import { SkinnedInstancedMesh3D } from '../../rendering/world3d/AnimationTexture3D.js';
+import { SkinnedInstancedMesh3D, drawnInstances3D } from '../../rendering/world3d/AnimationTexture3D.js';
 import { GpuParticles3D } from '../../rendering/world3d/GpuParticles3D.js';
+import { invalidateReflection3D } from '../../rendering/world3d/Water3D.js';
 import { AutoBatchMesh3D, canAutoInstance3D, RenderList3D } from '../../rendering/world3d/RenderList3D.js';
-import { CubeTexture3D, RenderTarget3D } from '../../rendering/world3d/Texture3D.js';
+import { CubeTexture3D, RenderTarget3D, TEXTURE3D_LIMITS } from '../../rendering/world3d/Texture3D.js';
 import { FRAME_BLOCK_FLOATS_3D, FRAME_OFFSETS_3D, drawsAfterPost3D, hookDiscards3D, outputToneMapping3D, planShadows3D, TILED_LIGHTS_3D, viewToneMapping3D, writeFrameBlock3D, writeTiledLights3D } from './frame3D.js';
 import { chainSettings3D, createPostProcessSettings3D, outlineActive3D, postViewFromCamera3D, POST_VERTEX_GLSL_3D } from './post3D.js';
 import { PostChainWebGL23D } from './postWebGL23D.js';
@@ -45,6 +47,39 @@ out vec4 outColor;
 void main() {
     outColor = texture(uSource, vUv);
 }`;
+// The dedicated prepass ignores lines, billboards and screen-space items.
+// Keep it when a shader can change coverage or uses pass-specific source.
+// Compare all three sources, even when the caller reuses its shader object.
+const knownCoverage = new WeakMap();
+function matchesSceneDepth({ geometry, material }) {
+    if (material.softness > 0)
+        return false;
+    if (!material.depthWrite)
+        return true;
+    if (geometry.topology !== 'triangles' ||
+        !material.depthTest ||
+        material.billboard ||
+        material.screenSpace ||
+        material.wireframe ||
+        material.alphaMode !== 'opaque' ||
+        drawsAfterPost3D(material))
+        return false;
+    const shader = material.shader;
+    if (!shader)
+        return true;
+    const source = shader.glsl ?? '', normal = shader.glslNormal ?? '', vertex = shader.glslVertex ?? '';
+    const known = knownCoverage.get(shader);
+    if (known && known.source === source && known.normal === normal && known.vertex === vertex)
+        return known.compatible;
+    const compatible = !unsafeDepthSource.test(source) &&
+        !unsafeDepthSource.test(normal) &&
+        !unsafeDepthSource.test(vertex) &&
+        // The depth prepass runs before the current frame uniforms are uploaded.
+        !/\bu(?!Custom\b)[A-Z]/.test(vertex);
+    knownCoverage.set(shader, { source, normal, vertex, compatible });
+    return compatible;
+}
+const unsafeDepthSource = /#|discard|gl_FragDepth|gl_Position|uDepthViewProjection/;
 /** Draws 3D scenes with WebGL2: set its size, render a scene from a camera, and read what it drew. */
 export class WebGL2Renderer3D {
     canvas;
@@ -107,6 +142,7 @@ export class WebGL2Renderer3D {
     #sceneDepth;
     #sceneDepthReady = false;
     #shadowAtlasSize;
+    #maxDisplayEdge;
     #shadowCount = 0;
     #lost = false;
     #disposed = false;
@@ -156,8 +192,16 @@ export class WebGL2Renderer3D {
         this.toneMapping = options.toneMapping ?? 'aces';
         this.exposure = options.exposure ?? 1;
         this.shadowsEnabled = options.shadows ?? true;
-        this.#shadowAtlasSize = Math.min(options.shadowAtlasSize ?? 2048, gl.getParameter(gl.MAX_TEXTURE_SIZE));
-        this.#resources = new GpuResources3D(gl);
+        // Cache both limits for the life of this context. MSAA also needs renderbuffers of the scene size.
+        const refreshLimits = () => {
+            const texture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+            const renderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+            this.#shadowAtlasSize = Math.min(options.shadowAtlasSize ?? 2048, texture);
+            this.#maxDisplayEdge = Math.min(TEXTURE3D_LIMITS.maxEdge, texture, renderbuffer ?? texture);
+        };
+        refreshLimits();
+        this.#resources = new GpuResources3D(gl, this);
+        this.info.textureResidency = this.#resources.residency.info;
         this.#onLost = (event) => {
             // Without preventDefault the browser never restores the context.
             event.preventDefault();
@@ -168,8 +212,10 @@ export class WebGL2Renderer3D {
             options.onContextLost?.();
         };
         this.#onRestored = () => {
+            refreshLimits();
             this.#resources.reset();
-            this.#resources = new GpuResources3D(gl);
+            this.#resources = new GpuResources3D(gl, this);
+            this.info.textureResidency = this.#resources.residency.info;
             this.#post?.dispose(true);
             this.#post = undefined;
             this.#multisample = this.#drawFramebuffer = undefined;
@@ -180,7 +226,7 @@ export class WebGL2Renderer3D {
             this.#shadowAtlas = this.#shadowFallback = undefined;
             this.#sceneDepth = undefined;
             this.#sceneDepthReady = false;
-            this.#grab = undefined;
+            this.#grab = this.#mirrorGrab = undefined;
             this.resetState();
             this.#lost = false;
             options.onContextRestored?.();
@@ -368,6 +414,15 @@ export class WebGL2Renderer3D {
     get context() {
         return this.#gl;
     }
+    /**
+     * On-demand snapshot of this renderer's geometry buffer payloads in bytes. Static vertex attributes shared
+     * by identity count once. `sharedVertexBytes` is the extra storage avoided across bindings, excluded from
+     * `totalBytes`. Indices include wireframes. Excludes instance streams, textures and driver overhead.
+     * Collecting a snapshot walks the resident geometry cache.
+     */
+    get geometryMemory() {
+        return this.#resources.geometryMemory;
+    }
     /** Actual scene rendering size; the stable presentation canvas can have different backing dimensions. */
     get renderSize() {
         return this.#presentationSize ?? { width: this.canvas.width, height: this.canvas.height };
@@ -397,9 +452,13 @@ export class WebGL2Renderer3D {
     /** Match the scene size to the canvas CSS size. Returns true when the scene size changed. */
     resizeToDisplaySize(pixelRatio = 1) {
         const element = this.canvas;
-        if (typeof element.clientWidth !== 'number')
+        const width = element.clientWidth;
+        if (typeof width !== 'number')
             return false;
-        const w = Math.max(1, Math.floor(element.clientWidth * pixelRatio)), h = Math.max(1, Math.floor(element.clientHeight * pixelRatio));
+        const height = element.clientHeight;
+        // Keep the camera aspect when an automatic quality change would outgrow a scene target.
+        const ratio = Math.min(pixelRatio, this.#maxDisplayEdge / Math.max(1, width, height));
+        const w = Math.max(1, Math.floor(width * ratio)), h = Math.max(1, Math.floor(height * ratio));
         return this.resizeOutput(w, h);
     }
     // ---- frame ---------------------------------------------------------------
@@ -512,6 +571,8 @@ export class WebGL2Renderer3D {
             throw new World3DError('WORLD3D_DISPOSED', 'renderer');
         if (this.isContextLost)
             return false;
+        if (target)
+            invalidateReflection3D(target);
         const viewIndex = this.#frameMetrics.beginView();
         const post = !reflection && this.postProcess.enabled;
         if (viewIndex < 0)
@@ -593,7 +654,11 @@ export class WebGL2Renderer3D {
         const after = this.#afterPost;
         this.#afterPost = undefined;
         const toneMapping = (this.#frameToneMapping = outputToneMapping3D(viewToneMapping3D(this.toneMapping, this.postProcess.enabled, reflection), target));
-        list.build(scene, camera, reflection);
+        // An outline mask skips shadows locally, leaving the game's shadow setting untouched.
+        const drawShadows = passKind !== 'outline-mask' && this.shadowsEnabled && (reflection?.shadows ?? true);
+        setDetailTier3D(list, detailTier3D(this));
+        list.build(scene, camera, reflection, drawShadows);
+        this.#resources.residency.begin(list, !reflection && (!target || this.isPresentationTarget(target) || target === this.#post?.scene));
         info.frame = list.frame;
         info.drawCalls = info.triangles = 0;
         info.visited = list.stats.visited;
@@ -601,10 +666,25 @@ export class WebGL2Renderer3D {
         info.lightsDropped = list.stats.lightsDropped;
         this.resetState();
         this.bindFrameBlock();
-        this.renderShadows(camera, this.shadowsEnabled && (reflection?.shadows ?? true));
-        // Surfaces that fade near solid geometry read its depth, drawn once up front.
-        this.#sceneDepthReady =
-            list.transparent.some(item => item.material.softness > 0) && this.renderSceneDepth(camera, target);
+        this.renderShadows(camera, drawShadows);
+        const soft = list.transparent.some(item => item.material.softness > 0);
+        const transmission = list.transparent.some(({ material }) => material.transmission > 0 && material.shading === 'standard' && !(after && drawsAfterPost3D(material)));
+        // A single-sampled post scene has the same 24-bit depth as the soft-surface
+        // prepass. Where coverage agrees, copy it with the already-required color grab.
+        const copyDepth = soft &&
+            transmission &&
+            target !== undefined &&
+            target === this.#post?.scene &&
+            !reflection &&
+            !this.#drawFramebuffer &&
+            !this.viewport &&
+            scene.clippingPlanes.length === 0 &&
+            list.opaque.every(matchesSceneDepth) &&
+            this.ensureGrab(false) &&
+            this.ensureSceneDepth(target.width, target.height)?.texture;
+        if (copyDepth)
+            gl.clearDepth(1);
+        this.#sceneDepthReady = soft && !copyDepth && this.renderSceneDepth(camera, target);
         const view = this.viewport, width = target?.width ?? gl.drawingBufferWidth, height = target?.height ?? gl.drawingBufferHeight;
         const viewWidth = view ? Math.max(Math.round(view[2] * width), 1) : width;
         const viewHeight = view ? Math.max(Math.round(view[3] * height), 1) : height;
@@ -667,13 +747,11 @@ export class WebGL2Renderer3D {
                 this.drawSkybox(background, scene.backgroundIntensity, camera);
             // See-through surfaces read a copy of everything drawn so far.
             this.#grabbed = false;
-            for (const item of list.transparent)
-                if (item.material.transmission > 0 &&
-                    item.material.shading === 'standard' &&
-                    !(after && drawsAfterPost3D(item.material))) {
-                    this.#grabbed = this.grabScene(target);
-                    break;
-                }
+            if (transmission) {
+                this.#grabbed = this.grabScene(target, reflection !== undefined, copyDepth || undefined);
+                if (copyDepth)
+                    this.#sceneDepthReady = this.#grabbed;
+            }
             for (const item of list.transparent)
                 if (drawn(item))
                     this.draw(item, flags);
@@ -725,14 +803,11 @@ export class WebGL2Renderer3D {
             const saved = {
                 layerMask: camera.layerMask,
                 override: scene.overrideMaterial,
-                background: scene.background,
-                shadows: this.shadowsEnabled,
-                planes: scene.clippingPlanes
+                background: scene.background
             };
             camera.layerMask = this.postProcess.outlineLayers;
             scene.overrideMaterial = post.maskMaterial;
             scene.background = [0, 0, 0];
-            this.shadowsEnabled = false;
             // Legacy scene counters exclude the helper pass, which frame metrics include.
             const counted = { ...this.info };
             try {
@@ -743,7 +818,6 @@ export class WebGL2Renderer3D {
                 camera.layerMask = saved.layerMask;
                 scene.overrideMaterial = saved.override;
                 scene.background = saved.background;
-                this.shadowsEnabled = saved.shadows;
                 Object.assign(this.info, counted);
             }
         }
@@ -949,8 +1023,35 @@ export class WebGL2Renderer3D {
         if (storage.depth)
             gl.deleteRenderbuffer(storage.depth);
     }
+    ensureGrab(mirror) {
+        const gl = this.#gl;
+        let grab = mirror ? this.#mirrorGrab : this.#grab;
+        if (!grab) {
+            const texture = gl.createTexture(), framebuffer = gl.createFramebuffer();
+            if (!texture || !framebuffer) {
+                if (texture)
+                    gl.deleteTexture(texture);
+                if (framebuffer)
+                    gl.deleteFramebuffer(framebuffer);
+                gl.activeTexture(gl.TEXTURE0);
+                return undefined;
+            }
+            grab = { texture, framebuffer, width: 0, height: 0, format: 0 };
+            if (mirror)
+                this.#mirrorGrab = grab;
+            else
+                this.#grab = grab;
+            gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS_3D.sceneColor);
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        }
+        return grab;
+    }
     /** Copy the output drawn so far into a texture on the scene-color unit. */
-    grabScene(target) {
+    grabScene(target, reflected, depth) {
         // A multisampled scene is resolved by the copy below, which a blit between these formats allows.
         const gl = this.#gl, source = target
             ? (this.#drawFramebuffer ?? this.#resources.target(target, this.isPresentationTarget(target)).framebuffer)
@@ -965,27 +1066,14 @@ export class WebGL2Renderer3D {
                 : this.#alpha
                     ? gl.RGBA8
                     : gl.RGB8;
-        let grab = this.#grab;
+        // Alternating a small mirror and an HDR scene would redefine the same texture twice
+        // per reflection. Keep one extra allocation, capped at 1 MiB. Always copy fresh pixels.
+        const mirror = reflected && width * height * (format === gl.RGBA16F ? 8 : 4) <= 1024 * 1024;
+        const grab = this.ensureGrab(mirror);
+        if (!grab)
+            return false;
         gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS_3D.sceneColor);
-        if (!grab) {
-            const texture = gl.createTexture(), framebuffer = gl.createFramebuffer();
-            if (!texture || !framebuffer) {
-                if (texture)
-                    gl.deleteTexture(texture);
-                if (framebuffer)
-                    gl.deleteFramebuffer(framebuffer);
-                gl.activeTexture(gl.TEXTURE0);
-                return false;
-            }
-            grab = this.#grab = { texture, framebuffer, width: 0, height: 0, format: 0 };
-            gl.bindTexture(gl.TEXTURE_2D, texture);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        }
-        else
-            gl.bindTexture(gl.TEXTURE_2D, grab.texture);
+        gl.bindTexture(gl.TEXTURE_2D, grab.texture);
         if (grab.width !== width || grab.height !== height || grab.format !== format) {
             if (format === gl.RGBA16F)
                 gl.texImage2D(gl.TEXTURE_2D, 0, format, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null);
@@ -1002,7 +1090,16 @@ export class WebGL2Renderer3D {
         if (target) {
             gl.bindFramebuffer(gl.READ_FRAMEBUFFER, source);
             gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, grab.framebuffer);
-            gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+            if ((grab.depth ?? null) !== (depth ?? null)) {
+                gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth ?? null, 0);
+                grab.depth = depth ?? null;
+            }
+            const mask = gl.COLOR_BUFFER_BIT | (depth ? gl.DEPTH_BUFFER_BIT : 0);
+            gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, mask, gl.NEAREST);
+            if (depth) {
+                gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS_3D.sceneDepth);
+                gl.bindTexture(gl.TEXTURE_2D, depth);
+            }
             gl.bindFramebuffer(gl.FRAMEBUFFER, source);
         }
         else {
@@ -1014,6 +1111,7 @@ export class WebGL2Renderer3D {
         return true;
     }
     #grab;
+    #mirrorGrab;
     #grabbed = false;
     /** Stands for every plain opaque material while drawing depth only. */
     #plainDepth = {};
@@ -1132,6 +1230,43 @@ export class WebGL2Renderer3D {
             this.#frameMetrics.end(pass);
         }
     }
+    ensureSceneDepth(width, height) {
+        const gl = this.#gl;
+        let entry = this.#sceneDepth;
+        if (!entry || entry.width !== width || entry.height !== height) {
+            if (entry) {
+                if (this.#grab?.depth === entry.texture) {
+                    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.#grab.framebuffer);
+                    gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, null, 0);
+                    this.#grab.depth = null;
+                }
+                gl.deleteTexture(entry.texture);
+                gl.deleteFramebuffer(entry.framebuffer);
+                this.#sceneDepth = undefined;
+            }
+            const texture = gl.createTexture(), framebuffer = gl.createFramebuffer();
+            if (!texture || !framebuffer) {
+                if (texture)
+                    gl.deleteTexture(texture);
+                if (framebuffer)
+                    gl.deleteFramebuffer(framebuffer);
+                return undefined;
+            }
+            gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS_3D.sceneDepth);
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, width, height);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
+            gl.drawBuffers([gl.NONE]);
+            gl.readBuffer(gl.NONE);
+            entry = this.#sceneDepth = { texture, framebuffer, width, height };
+        }
+        return entry;
+    }
     /** Draw the depth of the opaque scene, as the camera sees it, into a texture of the output's size. */
     renderSceneDepth(camera, target) {
         const gl = this.#gl, width = target ? target.width : gl.drawingBufferWidth, height = target ? target.height : gl.drawingBufferHeight;
@@ -1140,34 +1275,9 @@ export class WebGL2Renderer3D {
         const viewHeight = view ? Math.max(Math.round(view[3] * height), 1) : height;
         const pass = this.#frameMetrics.begin(this.#viewKind, this.#viewIndex, 'depth-prepass', width, height);
         try {
-            let entry = this.#sceneDepth;
-            if (!entry || entry.width !== width || entry.height !== height) {
-                if (entry) {
-                    gl.deleteTexture(entry.texture);
-                    gl.deleteFramebuffer(entry.framebuffer);
-                    this.#sceneDepth = undefined;
-                }
-                const texture = gl.createTexture(), framebuffer = gl.createFramebuffer();
-                if (!texture || !framebuffer) {
-                    if (texture)
-                        gl.deleteTexture(texture);
-                    if (framebuffer)
-                        gl.deleteFramebuffer(framebuffer);
-                    return false;
-                }
-                gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS_3D.sceneDepth);
-                gl.bindTexture(gl.TEXTURE_2D, texture);
-                gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, width, height);
-                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-                gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
-                gl.drawBuffers([gl.NONE]);
-                gl.readBuffer(gl.NONE);
-                entry = this.#sceneDepth = { texture, framebuffer, width, height };
-            }
+            const entry = this.ensureSceneDepth(width, height);
+            if (!entry)
+                return false;
             // The texture must not be bound for reading while it is drawn into.
             gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS_3D.sceneDepth);
             gl.bindTexture(gl.TEXTURE_2D, null);
@@ -1292,6 +1402,7 @@ export class WebGL2Renderer3D {
         };
     }
     applyMaterial(program, material, depthOnly) {
+        this.#resources.adaptiveMaps = detailMaterial3D(material, this.#list);
         applyMaterialWebGL23D(this.#gl, program.uniforms, this.#resources, this.#scratch9, material, depthOnly);
     }
     applyState(material, shadow, mirrored, coverage = false) {
@@ -1318,7 +1429,8 @@ export class WebGL2Renderer3D {
             gl.frontFace(mirrored ? gl.CW : gl.CCW);
             this.#frontCw = mirrored;
         }
-        const depthTest = material.depthTest, depthWrite = shadow || material.depthWrite;
+        // Shadow maps always test and write depth, as on WebGPU, whatever the material asks of its own passes.
+        const depthTest = shadow || material.depthTest, depthWrite = shadow || material.depthWrite;
         if (depthTest !== this.#depthTest) {
             if (depthTest)
                 gl.enable(gl.DEPTH_TEST);
@@ -1483,14 +1595,8 @@ export class WebGL2Renderer3D {
             if (u['uModel'])
                 gl.uniformMatrix4fv(u['uModel'], false, world);
             if (u['uNormalMatrix']) {
-                if (memberWorld) {
-                    // Reproduce the instanced shader's mat3(aInstanceMatrix), including non-uniform scale.
-                    for (let column = 0; column < 3; column++)
-                        for (let row = 0; row < 3; row++)
-                            this.#scratch9[column * 3 + row] = world[column * 4 + row];
-                }
-                else
-                    mat3NormalFromMat4(this.#scratch9, world);
+                // A folded member drawn on its own carries normals as the instanced program does: by the inverse transpose.
+                mat3NormalFromMat4(this.#scratch9, world);
                 gl.uniformMatrix3fv(u['uNormalMatrix'], false, this.#scratch9);
             }
         }
@@ -1511,7 +1617,7 @@ export class WebGL2Renderer3D {
                     : topology === 'line-strip'
                         ? gl.LINE_STRIP
                         : gl.POINTS;
-        const instances = mesh instanceof SkinnedInstancedMesh3D ? mesh.drawCount : instanced ? mesh.count : 1;
+        const instances = instanced ? drawnInstances3D(mesh) : 1;
         if (instances <= 0)
             return;
         if (wire) {
@@ -1699,11 +1805,13 @@ export class WebGL2Renderer3D {
             gl.deleteFramebuffer(atlas.framebuffer);
         }
         this.#shadowAtlas = this.#shadowFallback = undefined;
-        if (this.#grab) {
-            gl.deleteTexture(this.#grab.texture);
-            gl.deleteFramebuffer(this.#grab.framebuffer);
-            this.#grab = undefined;
+        for (const grab of [this.#grab, this.#mirrorGrab]) {
+            if (!grab)
+                continue;
+            gl.deleteTexture(grab.texture);
+            gl.deleteFramebuffer(grab.framebuffer);
         }
+        this.#grab = this.#mirrorGrab = undefined;
         if (this.#sceneDepth) {
             gl.deleteTexture(this.#sceneDepth.texture);
             gl.deleteFramebuffer(this.#sceneDepth.framebuffer);

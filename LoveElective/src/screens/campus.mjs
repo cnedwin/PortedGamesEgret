@@ -539,6 +539,8 @@ function placeMenu(game, placeId) {
     // memories choose their own weather, even at the same place.
     game.world.campusWeather(forecast(s));
     const done = result => {
+      // The outgoing menu must release its Phone action before the map fades in.
+      game.showHud(null);
       game.world.campusWeather(null);
       panel.close();
       resolve(result);

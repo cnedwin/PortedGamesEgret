@@ -63,6 +63,7 @@ const app = await createWorld3DApp(canvas, { toneMapping: 'aces', exposure: 0.82
   ...(needsStableWorldCanvas(navigator) ? { dynamicResolution: false } : {}),
   onError: (cause) => console.error(cause) });
 mark('engine');
+globalThis.egretLaunch?.stage('assets');
 const scene = new Scene3D();
 const camera = createPerspectiveCamera3D({ fov: 58, near: 0.3, far: 9000 });
 scene.addChild(camera);
@@ -128,6 +129,7 @@ land.update(p0[0], p0[2]);
 land.update(p0[0], p0[2]);
 const scenery = Object.fromEntries(await sceneryReady);
 mark('scenery');
+globalThis.egretLaunch?.stage('scene');
 const landmarks = createLandmarks(scene, physics, {
   quality: app.quality,
   hallModel: scenery.creek,
@@ -190,6 +192,7 @@ let photo = null,
 
 let sinceSync = 0, lastFocus = '';
 mark('overlay');
+globalThis.egretLaunch?.stage('ui');
 ui.overlay = await createWorld3DOverlay(canvas, { width: 1066, height: 600, fit: 'expand', update: (seconds) => uiFrame(Math.min(seconds, 1 / 20)), onError: (cause) => console.error('ui', cause) });
 mark('labels');
 ui.game = ui.overlay.game;
@@ -243,7 +246,7 @@ async function restoreConvoy(s) {
     // Freeze simulation while switching to a distant checkpoint. Otherwise the
     // previous camera evicts our destination and the convoy falls through it.
     state = 'transfer';
-    loading.classList.remove('gone');
+    loading.classList.remove('initial', 'gone');
     loadStage.textContent = '正在驶回驿站 · Returning to the post';
     try {
       await prepareRoad(p);
@@ -1181,6 +1184,8 @@ function filmFrame(t, dt) {
 const direct = params.has('film') || params.has('s');
 await Promise.all([roadProgramsReady, direct ? null : showTitle()]);
 mark('title');
+// Only the page curtain fades on first entry. Keep the in-game travel transition for later journeys.
+if (globalThis.egretLaunch) loading.classList.add('initial');
 const worldReady = showWorld();
 if (direct) {
   startupReady = true;
@@ -1216,6 +1221,9 @@ if (params.has('film')) {
   mark('ready');
   loading.classList.add('gone');
 }
+
+if (direct) await worldReady;
+globalThis.egretLaunch?.ready();
 
 // For tests and the curious, from the console.
 window.teaHorseRoad = {

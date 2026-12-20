@@ -64,7 +64,12 @@ export class Material3D extends Resource3D {
     alphaCutoff = 0.5;
     /** How a blended fragment combines with what is behind it. Used only when `alphaMode` is 'blend'. */
     blending = 'normal';
+    /**
+     * Test fragments against depth where the material is drawn. Off, the material neither tests nor writes depth there,
+     * whatever `depthWrite` says, on both renderers. Shadow maps do not read it: a caster always tests and writes depth.
+     */
     depthTest = true;
+    /** Write depth where the material is drawn with `depthTest` on. Shadow maps always write. */
     depthWrite = true;
     /** Multiply the base color by the geometry's `color` attribute. */
     vertexColors = false;
@@ -268,6 +273,70 @@ export function createStandardMaterial3D(options = {}) {
     material.metallicRoughnessMap = options.metallicRoughnessMap;
     material.environmentIntensity = options.environmentIntensity ?? 1;
     return material;
+}
+/**
+ * A standard material with tuned lobes and no additional shader, pass or texture allocation.
+ * Surface colour and features such as normal maps come from the caller's existing assets.
+ */
+export function createMaterialPreset3D(kind, options = {}) {
+    if (kind !== 'wetGround' && (options.wetness !== undefined || options.reflectionMap !== undefined))
+        throw new World3DError('WORLD3D_INPUT_INVALID', 'ground-only material options');
+    switch (kind) {
+        case 'skin':
+            // A broad, restrained highlight instead of a coat over the face. Leave the artist's skin tone intact.
+            return createStandardMaterial3D({
+                roughness: 0.63,
+                normalScale: 0.55,
+                occlusionStrength: 0.65,
+                environmentIntensity: 0.65,
+                ...options
+            });
+        case 'hair': {
+            // Cutout cards write depth, including where layers of hair overlap.
+            const material = createStandardMaterial3D({
+                side: 'double',
+                alphaMode: 'mask',
+                alphaCutoff: 0.42,
+                roughness: 0.38,
+                environmentIntensity: 0.8,
+                ...options
+            });
+            material.sheen = 0.19;
+            material.sheenRoughness = 0.28;
+            setColor3D(material.sheenColor, [0.9, 0.92, 1]);
+            return material;
+        }
+        case 'cloth': {
+            const material = createStandardMaterial3D({ roughness: 0.82, normalScale: 0.85, ...options });
+            material.sheen = 0.34;
+            material.sheenRoughness = 0.76;
+            setColor3D(material.sheenColor, [1, 0.94, 0.88]);
+            return material;
+        }
+        case 'wetGround': {
+            const wet = options.wetness ?? 1;
+            if (!Number.isFinite(wet) || wet < 0 || wet > 1)
+                throw new World3DError('WORLD3D_INPUT_INVALID', 'wetness');
+            const material = createStandardMaterial3D({
+                roughness: 0.86 - 0.54 * wet,
+                normalScale: 1 - 0.3 * wet,
+                ...options
+            });
+            // Water darkens the diffuse layer, softens small bumps and catches a second, sharper dielectric highlight.
+            for (let i = 0; i < 3; i++)
+                material.color[i] = material.color[i] * (1 - 0.36 * wet);
+            material.clearcoat = 0.72 * wet;
+            material.clearcoatRoughness = 0.4 - 0.27 * wet;
+            if (wet > 0 && options.reflectionMap !== undefined) {
+                material.reflectionMap = options.reflectionMap;
+                material.reflectionStrength = 0.65 * wet;
+                material.reflectionDistortion = 0.014 * wet;
+            }
+            return material;
+        }
+        default:
+            throw new World3DError('WORLD3D_INPUT_INVALID', 'material preset');
+    }
 }
 /** Camera-facing unlit quad material for Sprite3D. */
 export function createSpriteMaterial3D(options = {}) {

@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《茶马古道》是一款基于[新白鹭引擎 7.2.6](https://github.com/cnedwin/Egret_rebuild)的 3D 越野运输游戏。三辆六轮货车、七十二捆普洱茶砖，从滇南茶山出发，过水车旁的浅滩、金沙峡谷的吊桥和梅里雪山的垭口，终点是高原驿站。你驾驶头车，另外两辆车自动跟随。赶时间送药材，稳住货箱运瓷器，或沿红旗拐进采茶小径，走法由你决定。
+《茶马古道》是一款基于[新白鹭引擎 7.3.1](https://github.com/cnedwin/Egret_rebuild)的 3D 越野运输游戏。三辆六轮货车、七十二捆普洱茶砖，从滇南茶山出发，过水车旁的浅滩、金沙峡谷的吊桥和梅里雪山的垭口，终点是高原驿站。你驾驶头车，另外两辆车自动跟随。赶时间送药材，稳住货箱运瓷器，或沿红旗拐进采茶小径，走法由你决定。
 
-Tea Horse Road is a 3D off-road delivery game built with [Egret Rebuild 7.2.6](https://github.com/cnedwin/Egret_rebuild). Lead three six-wheel trucks carrying 72 bundles of Pu’er tea across a ford by a waterwheel, the suspension bridge over Jinsha Gorge and a snowy pass in the Meili Mountains. The other trucks follow your lead. Race the clock with a shipment of medicine, protect a crate of porcelain or follow the red flags into the tea gardens.
+Tea Horse Road is a 3D off-road delivery game built with [Egret Rebuild 7.3.1](https://github.com/cnedwin/Egret_rebuild). Lead three six-wheel trucks carrying 72 bundles of Pu’er tea across a ford by a waterwheel, the suspension bridge over Jinsha Gorge and a snowy pass in the Meili Mountains. The other trucks follow your lead. Race the clock with a shipment of medicine, protect a crate of porcelain or follow the red flags into the tea gardens.
 
 [在线试玩 · Play online](https://cnedwin.github.io/PortedGamesEgret/TeaHorseRoad/)
 
@@ -115,7 +115,7 @@ python3 -m http.server 8000
 
 | 参数 · Query | 用途 · Purpose |
 |---|---|
-| `source=1` | 从 `src/main.mjs` 启动，调试时无需重打包 · Run the source entry without rebuilding |
+| `source=1` | 从 `src/main.mjs` 启动。Worker 共用打包入口，改动 Worker 或依赖后请重新构建 · Run the source entry. Both modes share bundled workers, so rebuild after editing their source or dependencies. |
 | `quality=low`, `medium`, `high` | 本次指定画质 · Override the quality preset |
 | `s=1500` | 从道路里程 1500 米直接进入驾驶 · Start driving at 1,500 m |
 | `touch`, `quiet`, `film` | 分别显示触屏控件、跳过开场字卡、进入片尾录制模式 · Show touch controls, skip the opening cards or enter film capture mode, respectively |
@@ -196,8 +196,8 @@ node tools/make-ending.mjs http://localhost:8000/TeaHorseRoad/  # Playwright + F
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`（v7.3.0），包含 Safari 负数触点修复。引擎仓库的 `tools/vendor-game.mjs` 生成副本，来源和入口见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），包含 Safari 负数触点修复。引擎仓库的 `tools/vendor-game.mjs` 生成副本，来源和入口见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The copy includes the signed Safari pointer fix in [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `78a87ea3df23bc607fb483bd08fbf842ba49afab` (v7.3.0). The engine's `tools/vendor-game.mjs` generates the copy. [Engine source and entry points](vendor/SOURCE.md)
+The copy includes the signed Safari pointer fix in [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1). The engine's `tools/vendor-game.mjs` generates the copy. [Engine source and entry points](vendor/SOURCE.md)
 
 入口 · Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/webgpu/world3d`, `@egret/engine/bitmapfont`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/web/semantics`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/web/game`, `@egret/engine/web/video`, `@egret/engine/web/gamepad`, `@egret/engine/input/gamepad`, `@egret/engine/text`, `@egret/engine/web/text`.

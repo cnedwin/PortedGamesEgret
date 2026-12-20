@@ -8,7 +8,8 @@
 // instanced draw.
 import { worldRenderSphere3D } from './AnimationTexture3D.js';
 import { nextRenderBuild3D, renderBuilds3D } from './core3D.js';
-import { Lod3D, ScreenLayer3D } from './helpers3D.js';
+import { beginDetailView3D, detailSubjects3D, detailTier3D, largeProjection3D, reflectionObservers3D } from './detail3D.js';
+import { Lod3D, ScreenLayer3D, chooseLod3D, terrainLodHooks3D } from './helpers3D.js';
 import { LIGHT3D_LIMITS, Light3D } from './Light3D.js';
 import { frustumIntersectsSphere } from './math3D.js';
 import { InstancedMesh3D, Mesh3D } from './Mesh3D.js';
@@ -27,6 +28,18 @@ function compareTransparent(a, b) {
 }
 /** Internal stand-in for ordinary draws. Its instance matrices are the original world transforms. */
 export class AutoBatchMesh3D extends InstancedMesh3D {
+}
+// A secondary view can use a different cached terrain level. Keep its bounds and
+// depth caster on this list, while the color item still identifies the original mesh.
+class TerrainView3D extends Mesh3D {
+    members;
+    constructor(source, geometry) {
+        super(geometry, source.material);
+        this.members = [source];
+    }
+    get worldVersion() {
+        return this.members[0].worldVersion;
+    }
 }
 /** Point a pooled record at nothing; it is filled again before it is next read. */
 function forget(item) {
@@ -83,6 +96,7 @@ export class RenderList3D {
     #batches = new Map();
     #batchItems = [];
     #batchItemsUsed = 0;
+    #collectShadows = true;
     #casters = [];
     #members = [];
     #kinds = [];
@@ -101,6 +115,11 @@ export class RenderList3D {
     #frame = 0;
     #build = 0;
     #choosesLevels = true;
+    #lodScale = 1;
+    #detail;
+    #subjects;
+    #observer;
+    #terrainViews;
     /**
      * How many times render lists have been built, counting every list, so a mesh's stamp compares across renderers.
      * Each build takes the next number; see `Mesh3D.lastDrawnBuild`.
@@ -128,12 +147,17 @@ export class RenderList3D {
             for (let i = 0; i < members.length; i++)
                 members[i].lastDrawnBuild = this.#build;
     }
-    build(scene, camera, filter) {
+    build(scene, camera, filter, collectShadows = true) {
+        // A shadow-free pass still visits meshes and chooses LOD, but needs no shadow-only instance batches.
+        this.#collectShadows = collectShadows;
         this.#override = scene.overrideMaterial && !scene.overrideMaterial.isDisposed ? scene.overrideMaterial : undefined;
         this.#frame++;
         this.#build = nextRenderBuild3D();
         // A reflection, or a camera that leaves the choice to another, draws its own levels without choosing them.
         this.#choosesLevels = filter === undefined && camera.choosesLevels;
+        const tier = detailTier3D(this);
+        this.#lodScale = tier === 'low' ? 1.6 : tier === 'medium' ? 1.25 : 1;
+        this.#detail = tier === 'high' ? undefined : beginDetailView3D(this, camera);
         this.#casterMembers.clear();
         this.#used = 0;
         this.#same = true;
@@ -148,7 +172,17 @@ export class RenderList3D {
         scene.updateWorldMatrices();
         camera.updateViewMatrices();
         this.#pointFound.length = this.#spotFound.length = 0;
-        this.visit(scene, camera, filter?.layerMask ?? camera.layerMask, filter?.hidden);
+        this.#subjects = this.#detail && detailSubjects3D.get(scene);
+        this.#observer = filter && reflectionObservers3D.get(filter);
+        if (filter && this.#observer)
+            reflectionObservers3D.delete(filter);
+        try {
+            this.visit(scene, camera, filter?.layerMask ?? camera.layerMask, filter?.hidden);
+        }
+        finally {
+            this.#observer = undefined;
+            this.#subjects = undefined;
+        }
         this.tiledPointLights.length = 0;
         this.keepLights(this.#pointFound, this.pointLights, LIGHT3D_LIMITS.maxPoint, camera, this.tiledLights ? this.tiledPointLights : undefined);
         this.keepLights(this.#spotFound, this.spotLights, LIGHT3D_LIMITS.maxSpot, camera);
@@ -382,32 +416,44 @@ export class RenderList3D {
             if (list.length === 0)
                 this.#casterGroups.delete(key);
     }
-    visit(object, camera, layerMask, hidden, shown = object.visible) {
+    visit(object, camera, layerMask, hidden, shown = object.visible, subject = false) {
+        this.#observer?.observe(object);
         if (!shown || hidden?.includes(object))
             return;
+        if (this.#subjects && !subject)
+            subject = object === this.#subjects.followed || this.#subjects.taps.has(object);
         if (object instanceof Lod3D) {
+            const scale = subject ? 1 : this.#lodScale;
             const eye = camera.matrixWorld;
-            if (this.#choosesLevels)
-                object.select(eye[12], eye[13], eye[14], camera);
+            const x = eye[12], y = eye[13], z = eye[14];
+            if (this.#choosesLevels) {
+                if (scale === 1 || object.select !== Lod3D.prototype.select)
+                    object.select(x, y, z, camera);
+                else
+                    chooseLod3D(object, x, y, z, camera, scale, true, this.#detail.near);
+            }
             else {
                 // Draw the level that suits this camera and leave the levels' visibility as the choosing camera set it.
-                const levels = object.levels, chosen = levels[object.levelFor(eye[12], eye[13], eye[14], camera)]?.object;
+                const index = scale === 1 || object.levelFor !== Lod3D.prototype.levelFor
+                    ? object.levelFor(x, y, z, camera)
+                    : chooseLod3D(object, x, y, z, camera, scale, false, this.#detail.near);
+                const levels = object.levels, chosen = levels[index]?.object;
                 for (const child of object.children) {
                     if (child === chosen)
-                        this.visit(child, camera, layerMask, hidden, true);
+                        this.visit(child, camera, layerMask, hidden, true, subject);
                     else if (!levels.some(level => level.object === child))
-                        this.visit(child, camera, layerMask, hidden);
+                        this.visit(child, camera, layerMask, hidden, child.visible, subject);
                 }
                 return;
             }
         }
         if (object.kind === 'mesh')
-            this.addMesh(object, camera, layerMask);
+            this.addMesh(object, camera, layerMask, subject);
         else if (object.kind === 'light')
             this.addLight(object);
         const children = object.children;
         for (let i = 0; i < children.length; i++)
-            this.visit(children[i], camera, layerMask, hidden);
+            this.visit(children[i], camera, layerMask, hidden, children[i].visible, subject);
     }
     addLight(light) {
         const intensity = light.intensity;
@@ -503,10 +549,35 @@ export class RenderList3D {
         sphere[3] = radius;
         return frustumIntersectsSphere(camera.frustum, sphere);
     }
-    addMesh(mesh, camera, layerMask) {
+    prepareMesh(mesh, camera, prepare, subject) {
+        const terrain = this.#choosesLevels && this.#lodScale === 1 ? undefined : terrainLodHooks3D.get(mesh);
+        if (!terrain || prepare !== terrain) {
+            prepare.call(mesh, camera);
+            return mesh;
+        }
+        const selected = terrain(camera, subject ? 1 : this.#lodScale, this.#choosesLevels, this.#detail?.near);
+        if (selected === mesh.geometry)
+            return mesh;
+        const views = (this.#terrainViews ??= new WeakMap());
+        let view = views.get(mesh);
+        if (!view) {
+            view = new TerrainView3D(mesh, selected);
+            views.set(mesh, view);
+        }
+        view.matrixWorld.set(mesh.matrixWorld);
+        view.geometry = selected;
+        view.material = mesh.material;
+        view.frustumCulled = mesh.frustumCulled;
+        view.layers = mesh.layers;
+        if (this.#collectShadows && mesh.castShadow)
+            this.#casterMembers.set(view, view.members);
+        return view;
+    }
+    addMesh(mesh, camera, layerMask, subject) {
         // Meshes that build their geometry on demand (batches, camera-facing lines) do it here.
-        mesh.beforeRender?.(camera);
-        const geometry = mesh.geometry;
+        const prepare = mesh.beforeRender;
+        const shape = prepare ? this.prepareMesh(mesh, camera, prepare, subject) : mesh;
+        const geometry = shape.geometry;
         if (geometry.isDisposed || geometry.drawCount === 0)
             return;
         this.stats.visited++;
@@ -516,7 +587,7 @@ export class RenderList3D {
             mesh.refreshSource();
         // Too far to be seen: neither drawn nor casting a shadow.
         if (mesh.cullDistance < Infinity) {
-            const bounds = worldRenderSphere3D(mesh);
+            const bounds = worldRenderSphere3D(shape);
             if (bounds && bounds[3] >= 0) {
                 const eye = camera.matrixWorld, away = Math.hypot(bounds[0] - eye[12], bounds[1] - eye[13], bounds[2] - eye[14]) - bounds[3];
                 if (away > mesh.cullDistance) {
@@ -525,11 +596,11 @@ export class RenderList3D {
                 }
             }
         }
-        if (mesh.castShadow)
-            this.#casters.push(mesh);
+        if (this.#collectShadows && mesh.castShadow)
+            this.#casters.push(shape);
         if ((mesh.layers & layerMask) === 0)
             return;
-        const sphere = worldRenderSphere3D(mesh);
+        const sphere = worldRenderSphere3D(shape);
         if (mesh.frustumCulled && sphere && sphere[3] >= 0 && !frustumIntersectsSphere(camera.frustum, sphere)) {
             this.stats.culled++;
             return;
@@ -542,24 +613,41 @@ export class RenderList3D {
             view[6] * sortOrigin[offset + 1] +
             view[10] * sortOrigin[offset + 2] +
             view[14]);
+        const protectedDepth = this.#detail &&
+            (subject ||
+                !sphere ||
+                mesh.skeleton ||
+                geometry.morphTargets.length ||
+                largeProjection3D(camera, sphere, this.#detail.near, mesh, depth))
+            ? Math.max(0.000001, camera.near, depth + (sphere?.[3] ?? Infinity))
+            : 0;
         const groups = geometry.groups;
         if (Array.isArray(mesh.material) && groups.length > 0) {
             for (let i = 0; i < groups.length; i++) {
                 const group = groups[i];
-                this.push(mesh, geometry, mesh.materialAt(group.materialIndex), group.start, group.count, depth);
+                this.push(mesh, geometry, mesh.materialAt(group.materialIndex), group.start, group.count, depth, protectedDepth);
             }
         }
         else
-            this.push(mesh, geometry, mesh.materialAt(0), 0, geometry.drawCount, depth);
+            this.push(mesh, geometry, mesh.materialAt(0), 0, geometry.drawCount, depth, protectedDepth);
     }
     #override;
-    push(mesh, geometry, own, start, count, depth) {
+    push(mesh, geometry, own, start, count, depth, protectedDepth) {
         // An invisible material still hides its mesh when the scene overrides materials.
         if (!own.visible)
             return;
         const material = this.#override ?? own;
         if (!material.visible || material.isDisposed || count <= 0)
             return;
+        if (protectedDepth && this.#detail) {
+            this.#detail.materials.set(material, this.#detail.frame);
+            if (this.#collectShadows &&
+                mesh.castShadow &&
+                this.#choosesLevels &&
+                !material.screenSpace &&
+                !material.billboard)
+                this.#detail.shadowDepth = Math.max(protectedDepth, this.#detail.shadowDepth);
+        }
         // A transmitting surface shows what was drawn before it, so it waits for the opaque pass like blended ones.
         const opaque = opaqueMaterial(material), order = mesh.renderOrder;
         // Layers are a 32-bit mask; the two flags ride above it.
@@ -600,6 +688,7 @@ export class RenderList3D {
         this.#lastUsed = -1;
         this.#sorted.length = this.#casters.length = this.#batchItems.length = this.#members.length = 0;
         this.#batches.clear();
+        this.#terrainViews = undefined;
         this.#casterGroups.clear();
         this.#casterMembers.clear();
         this.opaque.length = this.transparent.length = this.shadowCasters.length = 0;

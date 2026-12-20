@@ -14,7 +14,7 @@ if(typeof DecompressionStream==='function'&&!new URLSearchParams(location.search
   const abort=new AbortController();
   const timer=setTimeout(()=>abort.abort(),20000);
   window.egretGame.stopTimer=()=>clearTimeout(timer);
-  window.egretGame.chapter=fetch('./bundle/chapter.gz?v=aa1b09424623',{priority:'high',signal:abort.signal}).catch(()=>null);
+  window.egretGame.chapter=fetch('./bundle/chapter.gz?v=cca1ed8881c3',{priority:'high',signal:abort.signal}).catch(()=>null);
 }
 // Safari can download a large, in-flight fetch preload a second time. Start
 // exactly one request in parallel with the module and hand it to Egret once.
@@ -122,6 +122,7 @@ window.egretGame.warrior=new Promise(resolve=>{
   <path fill="#030e16" d="M0 552 113 591 197 603 251 664 355 685 421 713 486 720 549 766 673 810H0ZM1440 502 1348 571 1317 566 1244 612 1213 608 1190 636 1071 683 964 721 946 742 836 776 801 810H1440Z"/>
 </svg>
 <span>流波雷渊</span>
+<div id="tide-meter" aria-hidden="true"><i></i></div>
 <small id="progress" aria-live="off"></small>
 </div>
 </main>
@@ -140,7 +141,7 @@ if(window.egretGame.transfer){
     const label=en?'Loading hero':'载入角色';
     meter.textContent=t.done?(en?'Preparing the scene':'布置场景'):
       label+'  '+(ratio==null?(t.loaded/1048576).toFixed(1)+' MiB':Math.floor(100*ratio)+'%');
-    if(t.done||ratio!==null)loader.style.setProperty('--loaded',t.done?1:ratio);
+    if(t.done||ratio!==null)loader.style.setProperty('--loaded',String(.76*(t.done?1:ratio)));
   };
   t.paint();
 }
@@ -177,7 +178,7 @@ async function enter(){
       if(url)URL.revokeObjectURL(url);
     }
   }
-  return import('./bundle/chapter.mjs?v=aa1b09424623');
+  return import('./bundle/chapter.mjs?v=cca1ed8881c3');
 }
 enter().catch(window.retryChapter);
 </script>

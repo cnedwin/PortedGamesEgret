@@ -3,12 +3,13 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { buildResourceManifest } from '../vendor/contracts/dist/resources/index.js';
+import '../vendor/node-register.mjs';
 import { portraitFromAtlas } from '../src/portrait/atlas.mjs';
 import { MOTION_CLIPS } from '../src/portrait/motion-clips.mjs';
 import { toSpineAtlas, toSpineSkeleton } from '../src/portrait/spine.mjs';
 
-const { PNG } = createRequire(import.meta.url)('../vendor/egret/third-party/pngjs/lib/png.js');
+const { buildResourceManifest } = await import('@egret/contracts/resources');
+const { PNG } = createRequire(import.meta.url)('../vendor/egret/third-party/pngjs');
 const gameRoot = new URL('../', import.meta.url);
 const output = 'assets/spine-43/';
 const rigPath = 'assets/portraits/fire/rig.json';
@@ -129,7 +130,7 @@ const result = buildResourceManifest({
   format: 'egret.resource-build/1',
   projectId: 'p_five_phases',
   targetProfile: profile,
-  versions: { engineVersion: '7.2.6', resourceFormatVersion: '1.0', toolProtocolVersion: '1.0' },
+  versions: { engineVersion: '7.3.1', resourceFormatVersion: '1.0', toolProtocolVersion: '1.0' },
   entries: [
     entry('e_fire_png', 'image', 'egret.png', 'png/1', originalAtlas,
       file('fire_png', output + pageName, 'asset', 'image/png', png), [], {}),

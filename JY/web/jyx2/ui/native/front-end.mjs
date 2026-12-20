@@ -19,7 +19,7 @@ function abortFor(context) {
   return abort.signal;
 }
 export function createRpgFrontEnd(game,{
-  state=()=>({}),actions={},words=createShellWords(),art,artAspect=1.5,onArtworkError=()=>{},branding={},showPreparation=true,confirmCopy,
+  state=()=>({}),actions={},words=createShellWords(),art,artAspect=1.5,onArtworkError=()=>{},onTitlePrepared,branding={},showPreparation=true,confirmCopy,
   visualOptions=DEFAULT_VISUAL_OPTIONS,helpSections=DEFAULT_HELP,onError=()=>{},idPrefix='front'
 }={}) {
   preparePaintings(game);
@@ -265,6 +265,22 @@ export function createRpgFrontEnd(game,{
         bind[name+'-caption']={text:label};
       }
       const {view,handle}=viewFor('title',buildTitle({words,art,branding,showPreparation,hasSave:!!read().canContinue}),bind);
+      // The public PlayView exposes text revisions for the caption labels,
+      // while the enclosing tool panels carry only semantics. Artwork leases
+      // are shared with installArt; missing paintings retain their native wash.
+      if(onTitlePrepared){
+        const labels=['title-name','title-subtitle','settings-caption','help-caption',
+          ...(showPreparation?['data-caption','cancel','retry']:['load-caption','new','continue'])];
+        const revisions=labels.flatMap(name=>{
+          const revision=view.textReady(name);
+          return revision&&view.shows(name)?[revision]:[];
+        });
+        void Promise.allSettled([landscape,calligraphy,...revisions]).then(()=>{
+          if(disposed||views.get('title')!==view)return;
+          onTitlePrepared();
+          game.invalidate();
+        }).catch(report);
+      }
       if(!showPreparation && !globalThis.matchMedia?.('(pointer: coarse)').matches) view.focus(ready()&&read().canContinue&&available('continueGame')?'continue':ready()&&available('newGame')?'new':'settings');
       return handle;
     }

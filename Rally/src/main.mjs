@@ -45,6 +45,7 @@ const status = { error: '', frames: 0, mode: 'title', race: undefined, renderer:
 globalThis.__rally = status;
 
 function fail(cause) {
+  globalThis.egretLaunch?.fail();
   const box = document.querySelector('#error');
   box.textContent = (status.settings?.lang === 'zh' || (!status.settings && navigator.language?.startsWith('zh')) ? '出错了：' : 'Error: ') + (cause?.message ?? cause);
   box.hidden = false;
@@ -92,6 +93,7 @@ async function main() {
   status.settings = settings;
   let track = createTrack(settings.course);
   status.course=track.id;
+  globalThis.egretLaunch?.stage('assets');
   const art = Promise.all([
     loadRainPass(backend.loadTexture3D, scope,track.id),
     params.get('models') === 'original' ? null : loadTrackModels(backend.loadGltfFromUrl3D).then(b => scope.use(b)),
@@ -114,6 +116,7 @@ async function main() {
     onError: fail,
   });
   const [[maps,bundle],hud] = await Promise.all([art,overlay]);
+  globalThis.egretLaunch?.stage('scene');
   status.surfaces = Object.keys(maps);
   status.models = { loaded: Object.keys(bundle?.models ?? {}), failures: bundle?.failures ?? {} };
   const panorama=requestHorizon(backend.loadTexture3D,scope,maps);
@@ -414,6 +417,7 @@ async function main() {
     onUpdate: frame,
     onError: fail,
   });
+  globalThis.egretLaunch?.stage('ui');
   showTitle();
   if (params.get('play')==='1' && !Object.keys(status.models.failures).length) showSelect();
   if (Object.keys(status.models.failures).length) {
@@ -424,6 +428,10 @@ async function main() {
     });
   }
   startWorld3DLoop(engine, fail);
+  // The tracked menu commit also schedules atlas labels. Submit the settled overlay now.
+  await hud.ready();
+  hud.host.game.invalidate();
+  globalThis.egretLaunch?.ready();
 }
 
 main().catch(fail);

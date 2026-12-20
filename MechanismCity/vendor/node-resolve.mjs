@@ -32,7 +32,8 @@ export const MAP = {
   "@egret/engine/paragraph": "./engine/dist/paragraph.js",
   "@egret/engine/web/game": "./engine/dist/web/game.js",
   "@egret/engine/web/hover": "./engine/dist/web/hover.js",
-  "@egret/engine/web/text": "./engine/dist/web/text.js"
+  "@egret/engine/web/text": "./engine/dist/web/text.js",
+  "@egret/engine/input": "./engine/dist/input.js"
 };
 export function resolve(specifier, context, next) {
   const file = MAP[specifier];

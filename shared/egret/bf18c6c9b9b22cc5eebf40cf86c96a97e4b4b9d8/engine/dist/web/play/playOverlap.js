@@ -2,11 +2,12 @@
 // Overlap in a play game: what sprites draw, taken as upright boxes on the stage, tested against each other, and maps
 // of tiles from rows of characters, with solid cells a sprite can be pushed out of.
 import { EgretError } from '@egret/runtime';
+import { boundsOf } from '../internal/stageQueries.js';
 const invalid = (why) => new EgretError('PLAY_OPTIONS_INVALID', { cause: new Error(why) });
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 const colour = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffff;
 export const boxOf = (node) => {
-    const own = node.getBounds();
+    const own = boundsOf(node);
     if (!(own.width > 0) || !(own.height > 0))
         return undefined;
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;

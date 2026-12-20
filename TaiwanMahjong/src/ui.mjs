@@ -361,6 +361,11 @@ export function createUi(game, semantics, { board = () => null } = {}) {
   return {
     show, hide, focus, arrange,
     view(key) { return layers.get(key)?.view; },
+    textReady(key) {
+      const layer = layers.get(key);
+      if (!layer) return;
+      return Promise.allSettled([...entriesOf(layer).keys()].map(name => layer.view.textReady(name)));
+    },
     get(name) {
       return find(name)?.record.view.get(name);
     },

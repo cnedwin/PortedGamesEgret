@@ -212,5 +212,11 @@ export function createFrontUi(game, actions, paragraphCache) {
     view = key = model = undefined;
   }
 
-  return { render, close };
+  function titleReady() {
+    const names = ['front-heading', 'title-chapter', 'slot-heading', 'slot-1', 'slot-2', 'slot-3',
+      'title-status', 'new-game', 'continue-game'];
+    return Promise.allSettled(names.filter(name => view?.shows(name)).map(name => view.textReady(name)));
+  }
+
+  return { render, close, titleReady };
 }

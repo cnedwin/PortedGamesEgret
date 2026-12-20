@@ -283,5 +283,5 @@ export function createScreens(game, app, actions) {
     });
   }
 
-  return { title, guide, options, menu, end, error };
+  return { title, guide, options, menu, end, error, portraitsReady: Promise.all(Object.values(art)) };
 }

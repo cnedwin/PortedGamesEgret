@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《墨印徽州》是[白鹭 7.2.6](https://github.com/cnedwin/Egret_rebuild) 的竖屏 3D 彩墨冒险。胡伯洋从衢州水亭门入画，在徽州印坊亲手套印，沿新显出的廊道去南孔书屋补全游记。三幕各有一首原创配乐，六方风物印可以跨局收藏。研朱砂补印第三版、校勘残卷可解锁全彩合卷。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [实机画面](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [设计与文化来源](DESIGN.md)
+《墨印徽州》是[白鹭 7.3.1](https://github.com/cnedwin/Egret_rebuild) 的竖屏 3D 彩墨冒险。胡伯洋从衢州水亭门入画，在徽州印坊亲手套印，沿新显出的廊道去南孔书屋补全游记。三幕各有一首原创配乐，六方风物印可以跨局收藏。研朱砂补印第三版、校勘残卷可解锁全彩合卷。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [实机画面](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [设计与文化来源](DESIGN.md)
 
-The first chapter is a portrait 3D ink-painting adventure built with Egret 7.2.6. Paint a bridge at Shuiting Gate, open a path with ink and indigo blocks in Huizhou, and restore a travel journal at Nankong Reading Hall. Collect six seals across runs, align an optional vermilion block, and restore a manuscript to unlock the full-colour ending. Each district has its own original score.
+The first chapter is a portrait 3D ink-painting adventure built with Egret 7.3.1. Paint a bridge at Shuiting Gate, open a path with ink and indigo blocks in Huizhou, and restore a travel journal at Nankong Reading Hall. Collect six seals across runs, align an optional vermilion block, and restore a manuscript to unlock the full-colour ending. Each district has its own original score.
 
 ## 玩法与操作 · How to play
 
@@ -52,4 +52,4 @@ The first chapter is a portrait 3D ink-painting adventure built with Egret 7.2.6
 
 ## 引擎副本 · Engine copy
 
-来自 `v7.3.0` 提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`，由该版 `tools/vendor-game.mjs` 从官方发行模块生成。使用入口、依赖与许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+来自 `v7.3.1` 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`，由该版 `tools/vendor-game.mjs` 从官方发行模块生成。使用入口、依赖与许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。

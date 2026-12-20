@@ -150,8 +150,8 @@ async function show(name, next) {
 async function boot() {
   const tall = frameHost.clientHeight > frameHost.clientWidth;
   app.stage = tall ? { width: 540, height: 960 } : { width: 960, height: 540 };
-  // WebGPU where the browser has a working adapter, WebGL2 otherwise; ?backend= picks one by hand.
-  const backend = params.get('backend') ?? ((await navigator.gpu?.requestAdapter?.().catch(() => null)) ? 'webgpu' : 'webgl2');
+  // Delegate device admission and fallback to Egret, keeping the explicit test override.
+  const backend = params.get('backend') ?? 'auto';
   const canvas = document.createElement('canvas');
   canvas.id = 'stage';
   canvas.tabIndex = 0;
@@ -173,6 +173,7 @@ async function boot() {
     autoStart: false,
     update: (seconds) => frame(Math.min(seconds, 1 / 20))
   });
+  globalThis.egretLaunch?.stage('assets');
   app.sound = await createSound(app.game.scope, { on: settings.sound });
   projection = app.game.scope.use(createBrowserSemantics({ semantics: app.semantics, canvas, width: app.stage.width, height: app.stage.height, label: t('stage'), onError: (cause) => console.warn('semantics', cause) }));
   browserActions = app.game.scope.use(bindBrowserInputActions(actions, { keyTarget: canvas, skipPrevented: true, passKeys: ['Tab', 'F5', 'F11', 'F12'] }));
@@ -235,8 +236,15 @@ window.addEventListener('resize', () => {
 });
 
 await boot();
-document.querySelector('#loading')?.remove();
+globalThis.egretLaunch?.stage('ui');
 await app.go(params.get('screen') ?? 'title');
+if (screen) {
+  document.querySelector('#loading')?.remove();
+  await globalThis.egretLaunch?.ready();
+} else {
+  document.querySelector('#loading').textContent = t('startFailed');
+  globalThis.egretLaunch?.fail();
+}
 
 // For tests and for anyone curious, from the console.
 window.egretGame = {

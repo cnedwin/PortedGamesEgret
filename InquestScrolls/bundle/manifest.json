@@ -1,12 +1,12 @@
 {
-  "engine": "78a87ea3df23bc607fb483bd08fbf842ba49afab",
+  "engine": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
   "esbuild": "0.28.2",
   "inputs": {
-    "index.html": "d47ba81280d3b0b09c1ce4efe399a3d93c49e7325d96e8a3b610942e628fe9d0",
+    "index.html": "b6a4548beae25583dd0aad26bacb2828fac1abcfb15dd1734f8352fd1e853966",
     "src/audio/sound.mjs": "4709f926d2337bf597e143e3753632dff429d7e9a5033ee050a203401504942f",
     "src/audio/synth.mjs": "ce0d881f3bcb57bf5a5dc439de779d83d0795479c5453e3bacd2933d31c47e41",
     "src/files.mjs": "2c2da719b321bad646c35285829011d5fd7b326458ab001fa3e25ae7fb65a12b",
-    "src/main.mjs": "a0ff8dad9c3f5503967362f3ebc790ea2508bb557b631f73e82d055ff715829b",
+    "src/main.mjs": "d567f1bf2b376a5ac5ced7d55367c291cf5465d268318a43fa6f9c49d3bb7457",
     "src/saves.mjs": "3e75bf69e7cab9760d0d8b57c74546d16579fca705812b0de0aa82e7c5852b4b",
     "src/sim/audit.mjs": "ed006f84987cefbaace7ef5373ee18432c0aa5447b7e635f1e963f1d07498e6f",
     "src/sim/cases/c1.mjs": "a532bfbc200493140791d994c03f1b18564833a2bf7abb2cc9640a07a9d79af7",
@@ -38,7 +38,7 @@
     "src/view/verdict.mjs": "58fc5f637a14d22f5809a4a142636ead9e8fa773b47055e2240c996524056265",
     "src/words.mjs": "dc58959f0bc8b06361cab7328f961b85eb611e821c0c241aca2c0bf5cc3f5be8",
     "tools/launch-bundle/build.mjs": "a8eb37475781e227d3fd558f308f78d6ab5742f8cb8cd63b64e8d9e810541eeb",
-    "vendor/SOURCE.md": "10110e76a73e54de70bc8ffb295db1cbb9603b69ff29b32c15493b917cd3bff7",
+    "vendor/SOURCE.md": "7e11f62adb9c5e8643b42665062fc7096a7019debb02cdc86bd13caff6741b6b",
     "vendor/contracts/dist/ImageData2D.js": "55a68c8aa6201fda1d20d5fc80542d149002552e46fe4a9dcc4db24e94f9f787",
     "vendor/contracts/dist/SharedGeometry2D.js": "1bc39c89713b723faeb3989e12e53efecd74bef32550980a74a315b3f6efce08",
     "vendor/contracts/dist/SharedMaterial2D.js": "d9254a6e152d3c3bf33a6f3ea90e66730045d15ae13aecec523744354743fff5",
@@ -346,5 +346,5 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2",
     "vendor/runtime/dist/ui/textEditState.js": "d4a4411f22140c60191c70551e3904164d1cc15153ae18c0f02acf1baace21b7"
   },
-  "entry": "d41c918823b7d3d937b384965881fc998bace590dc7a3700644ea9e790d35687"
+  "entry": "90ec50d4c7e2ec711ec22b125e321bb18cfef283802c1a8b8860a7e6fb9c191a"
 }

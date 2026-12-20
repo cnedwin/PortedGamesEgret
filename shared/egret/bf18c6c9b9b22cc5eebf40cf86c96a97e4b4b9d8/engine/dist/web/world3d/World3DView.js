@@ -1,6 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+import { adaptiveViews3D } from './adaptiveFrame3D.js';
 import { World3DError } from '../../rendering/world3d/core3D.js';
 import { GpuParticles3D } from '../../rendering/world3d/GpuParticles3D.js';
 import { ParticleEmitter3D } from '../../rendering/world3d/Particles3D.js';
+// Internal to Play and the view. Weather follows gameplay time, including pauses,
+// while the renderer can keep ticking on its own clock.
+export class PlayWeatherParticles3D extends GpuParticles3D {
+}
 /** Draws a scene from a camera on each tick of the Engine, updating its mixers and controls. */
 export class World3DView {
     renderer;
@@ -131,7 +137,8 @@ export class World3DView {
             return;
         const options = this.#options;
         const observer = options.onFrameTiming;
-        const started = observer === undefined ? 0 : performance.now();
+        const costs = adaptiveViews3D.get(this);
+        const started = !observer && !costs ? 0 : performance.now();
         let renderStart;
         let renderEnd;
         let updateFailureEnd;
@@ -156,24 +163,32 @@ export class World3DView {
             this.controls?.update(deltaSeconds);
             if (options.updateParticles ?? true) {
                 this.scene.traverse(object => {
-                    if ((object instanceof ParticleEmitter3D || object instanceof GpuParticles3D) && object.visible)
-                        object.update(deltaSeconds);
+                    if (object instanceof ParticleEmitter3D || object instanceof GpuParticles3D) {
+                        if (object.visible && !(object instanceof PlayWeatherParticles3D))
+                            object.update(deltaSeconds);
+                    }
                 });
             }
             if (this.#disposed || this.paused) {
                 report = false;
                 return;
             }
+            if (costs)
+                costs.updateMs += performance.now() - started;
             if (this.#deferRender) {
                 this.preparePending(deltaSeconds, elapsedSeconds, started, observer === undefined ? 0 : performance.now() - started);
                 report = false;
                 return;
             }
-            if (observer !== undefined)
+            if (observer || costs)
                 renderStart = performance.now();
-            const accepted = this.renderer.render(this.scene, this.camera);
-            if (observer !== undefined)
+            const accepted = costs?.requested ? costs.sample(this) : this.renderer.render(this.scene, this.camera);
+            if (observer || costs)
                 renderEnd = performance.now();
+            if (costs && accepted) {
+                costs.drawn = true;
+                costs.submitMs += renderEnd - renderStart;
+            }
             outcome = accepted ? 'rendered' : 'refused';
         }
         catch (cause) {
@@ -214,13 +229,18 @@ export class World3DView {
             return false;
         const options = this.#options;
         const observer = options.onFrameTiming;
-        const renderStart = observer === undefined ? 0 : performance.now();
+        const costs = adaptiveViews3D.get(this);
+        const renderStart = !observer && !costs ? 0 : performance.now();
         let renderEnd = renderStart;
         let outcome = 'failed';
         try {
-            const accepted = this.renderer.render(pending.scene, pending.camera);
-            if (observer !== undefined)
+            const accepted = costs?.requested ? costs.sample(this) : this.renderer.render(pending.scene, pending.camera);
+            if (observer || costs)
                 renderEnd = performance.now();
+            if (costs && accepted) {
+                costs.drawn = true;
+                costs.submitMs += renderEnd - renderStart;
+            }
             outcome = accepted ? 'rendered' : 'refused';
             return accepted;
         }

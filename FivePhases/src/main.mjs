@@ -802,11 +802,15 @@ async function boot() {
 
   // The native loading view reflects actual resource completion. Keep concurrent
   // image decoding below the engine's four-job budget.
+  globalThis.egretLaunch?.stage('assets');
   let complete = 0;
   const step = (promise, label) => promise.then(value => {
     ++complete;
     // Late siblings of a refused asset must never replace the actionable error view.
-    if (hud.active === 'loading') hud.showLoading(complete / 8, label);
+    if (hud.active === 'loading') {
+      hud.showLoading(complete / 8, label);
+      globalThis.egretLaunch?.stage('assets', complete / 8);
+    }
     return value;
   });
   const texture = file => game.browser.loadTexture(new URL('../assets/art/' + file, import.meta.url).href);
@@ -817,6 +821,7 @@ async function boot() {
     Promise.all(ATLAS_PORTRAITS.map(id => step(loadPortraitAtlas(game.browser,id), '角色立绘'))),
     step(hud.prepareArt(), '界面纹饰'),
   ]);
+  globalThis.egretLaunch?.stage('scene');
   paintTile = createTilePainter({ Bitmap, Sprite, scope: gameScope, textureLease: tileTexture });
   const atlases = new Map(loadedPortraits.map(data => [data.portrait.id, data]));
   buildScene(game, atlases, arenaTexture, titleTexture);
@@ -830,11 +835,14 @@ async function boot() {
   titleArt.visible = true;
   // The opaque title covers the fight completely. Do not submit or animate it underneath.
   battleArt.visible = false;
+  globalThis.egretLaunch?.stage('ui');
   hud.setReady(true);
-  hud.showTitle();
+  await hud.showTitle();
+  game.invalidate();
   // Cached native images attach asynchronously to their panels. Let that frame
   // paint before declaring the title ready for input and screenshot capture.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await globalThis.egretLaunch?.ready();
   ready = true;
   if (observeSpine) window.__spine43 = Object.freeze({ snapshot: () => hero.snapshot() });
   void hero.load();
@@ -946,6 +954,7 @@ function update(seconds) {
 }
 
 boot().catch((cause) => {
+  globalThis.egretLaunch?.fail();
   report(cause);
   if (hud) {
     hud.showError(describe(cause), () => location.reload());
