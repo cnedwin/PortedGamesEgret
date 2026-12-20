@@ -173,25 +173,41 @@ test('stride follows actual travel, not wall pressure, title resets and hit stop
     const start=boots();
     for(let i=0;i<23;i++)hero.update(p,DT);
     assert.ok(Math.abs(boots()[2]-start[2])<.015,'no running cycle at a wall');
-    const initial=p.z;
-    for(let i=0;i<18;i++){
+    const initial=p.z,fast=[],supports=[];
+    // Running has a suspension interval between footfalls. Follow an
+    // entire second, including takeoff, heel recovery and both landings.
+    let air=0,reach=0;
+    for(let frame=0;frame<60;frame++){
       p.z+=7.5*DT;
       hero.update(p,DT);
-      assert.ok(Math.min(boots()[1],boots()[4])<.21);
+      const pair=boots();
+      fast.push(pair);
+      const low=Math.min(pair[1],pair[4]);
+      assert.ok(low>.13&&low<.47,'boots stay above the floor and within the running arc');
+      if(low>.29)air++;
+      reach=Math.max(reach,Math.abs(pair[2]-pair[5]));
+      if(frame<6||low>=.16)continue;
+      const foot=pair[1]<pair[4]?0:3;
+      if(supports.at(-1)?.foot!==foot)supports.push({foot,z:pair[foot+2],frames:0});
+      const support=supports.at(-1);
+      support.frames++;
+      assert.ok(Math.abs(pair[foot+2]-support.z)<.065,'loaded foot holds its place on the ground');
     }
-    const fast=boots();
-    assert.ok(Math.abs(fast[2]-fast[5])>.9,'the legs separate in a full stride');
+    assert.deepEqual(supports.map(s=>s.foot),[3,0,3,0],'alternate the supporting boot');
+    assert.ok(supports.every(s=>s.frames>=3),'each footfall has a loaded phase');
+    assert.ok(air>=12&&air<=24,'brief suspension between steps');
+    assert.ok(reach>1,'the legs separate in a full stride');
     hero.update(p,0);
-    assert.deepEqual(boots(),fast);
+    assert.deepEqual(boots(),fast.at(-1));
     hero.update(p,0,{title:true});
     p.z=initial;
     hero.update(p,DT);
-    for(let i=0;i<9;i++){
+    for(let frame=1;frame<fast.length;frame+=2){
       p.z+=15*DT;
       hero.update(p,2*DT);
+      const slow=boots();
+      for(let i=0;i<6;i++)assert.ok(Math.abs(slow[i]-fast[frame][i])<.01,'same travel at 30 and 60 FPS');
     }
-    const slow=boots();
-    for(let i=0;i<6;i++)assert.ok(Math.abs(slow[i]-fast[i])<.01,'same travel at 30 and 60 FPS');
   }finally{hero.dispose()}
 });
 
