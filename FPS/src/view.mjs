@@ -93,10 +93,11 @@ export function* viewSteps(scene, camera, options = {}) {
 
   const firstStationNode = scene.children.length;
   yield 0;
-  const { wet, meshes } = yield* scenerySteps(scene, options.art?.surfaces ?? createSurfaces(), models, options.rooms);
+  const { wet, meshes } = yield* scenerySteps(scene, options.art?.surfaces ?? createSurfaces(), models, options.rooms, options.panels);
   yield .98;
   view.stationBatches = cullStationBatches(scene.children.slice(firstStationNode), BOXES);
 
+  yield .982;
   // ---- rain: wet ground that mirrors the scene, and streaks falling round the camera -------
   const GROUND = [0, 1, 0, 0],
     DETAIL = 2;
@@ -200,6 +201,7 @@ export function* viewSteps(scene, camera, options = {}) {
     });
   }
 
+  yield .984;
   // ---- the data terminals ------------------------------------------------------------------
   const plainMaterial = createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.6, metallic: 0.3 });
   const screenTexture = (lines, colour) =>
@@ -337,6 +339,7 @@ export function* viewSteps(scene, camera, options = {}) {
     detailObjects.refresh?.();
   }
 
+  yield .986;
   // ---- soldiers ----------------------------------------------------------------------------
   // A physics world of the view's own, holding the map, for things that only need to look right:
   // soldiers going limp when shot. The rules never see it.
@@ -381,6 +384,7 @@ export function* viewSteps(scene, camera, options = {}) {
         }
   }
 
+  yield .988;
   // ---- effects -----------------------------------------------------------------------------
   const dot = dotTexture(),
     soft = dotTexture(32, 1);
@@ -756,6 +760,7 @@ export function* viewSteps(scene, camera, options = {}) {
   const blast = createPointLight3D({ color: 0xffb060, intensity: 0, range: 30 });
   scene.addChild(blast);
 
+  yield .991;
   // ---- the helicopter that comes for the operator ------------------------------------------
   const heli = new Object3D(),
     rotor = new Object3D(),
@@ -831,6 +836,7 @@ export function* viewSteps(scene, camera, options = {}) {
   /** How near the helicopter is, 0 (not called) to 1 (hovering over the pad); the sound follows it. */
   view.helicopter = 0;
 
+  yield .994;
   // ---- the weapon in hand ------------------------------------------------------------------
   const gun = createGun(camera, models);
   // The weapon and its flash stay out of the ground's mirror image.

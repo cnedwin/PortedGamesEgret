@@ -20,6 +20,7 @@ import { createMenus } from './ui/menus.mjs';
 import { createCombatHud } from './ui/hud.mjs';
 import { HUD_DENSITY } from './ui/station-captions.mjs';
 import { createTouchControls } from './ui/touch.mjs';
+import {PANEL_ROLES,preparePanels} from './prepare-panels.mjs';
 import {assemble,bindStationLifetime,prepareSurfaces} from './prepare-station.mjs';
 import {deferModelShadows,prepareModelShadows,canOffloadShadow,prepareLargeShadow} from './model-shadows.mjs';
 import { viewSteps } from './view.mjs?v=20261128-tripo-scene';
@@ -53,7 +54,7 @@ function showProgress(phase,fraction=0) {
   else globalThis.egretLaunch?.stage('scene',(loaded-75)/25);
   menus.setBriefing(phase,loaded);
 }
-function loadStationArt(){
+function loadStationArt(panels){
   const cache=params.get('cache')==='0'?undefined:openBrowserBundleCache('cutoff-station-glb-v1');
   const progress=status.assetProgress={complete:0,total:0,bytes:0,size:0};
   const received=new Map();
@@ -68,6 +69,7 @@ function loadStationArt(){
   });
   status.transport=transport.stats;
   return loadModels(transport,{
+    firstRoles:panels?PANEL_ROLES:[],onModel:panels?.enqueue,
     strict:true,revision:ART_REVISION,signal:stationJob.signal,
     deferRoles:staged?[...ROOM_ROLES,'helicopter']:[],
     onPlan({start,background}){
@@ -148,8 +150,11 @@ async function setup(p){
   showProgress(0);
   boot.hidden=true;
   status.boot.ui=performance.now();
+  const cuts=typeof PANEL_WORKER!=='undefined'&&typeof Worker==='function'&&params.get('panels')!=='0'
+    ? preparePanels(stationJob.signal,()=>new Worker(new URL(PANEL_WORKER,import.meta.url),{type:'module'}))
+    : undefined;
   const modelsReady=params.get('art')==='original'?Promise.resolve({bundle:null}):
-    loadStationArt().then(bundle=>({bundle}),error=>({error}));
+    loadStationArt(cuts).then(bundle=>({bundle}),error=>({error}));
   // Only an optimisation. Never delay deployment or discard full geometry if the
   // extra index stream is unavailable. The GLBs remain the sole art source.
   const detailReady=params.get('art')==='original'||params.get('lod')==='0'?null:
@@ -182,17 +187,19 @@ async function setup(p){
     const scene=new Scene3D(),camera=createPerspectiveCamera3D({fov:settings.fov,near:.03,far:460});
     scene.addChild(camera);status.scene=scene;status.camera=camera;
     // Keep the existing scene and custom rendering configuration, rather than play3d's default lights and preset.
-    const preparedArt=await surfacesReady;
+    const share=cuts ? .4 : 0;
+    const [preparedArt,panels]=await Promise.all([surfacesReady,cuts?.complete(part=>showProgress(1,part*share))]);
+    status.boot.panels=panels?.size??0;
     status.boot.worker=!!preparedArt;
     // Present the asset milestone before starting the heavier construction steps.
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(stationJob.signal.aborted)return;
     status.boot.sceneStart=performance.now();
     const advance=settings.quality==='low'||params.get('shadows')==='0' ? deferModelShadows : next=>next();
-    view=await assemble(viewSteps(scene,camera,{fov:settings.fov,models,rooms,art:preparedArt}),
+    view=await assemble(viewSteps(scene,camera,{fov:settings.fov,models,rooms,panels,art:preparedArt}),
       advance,progress=>{
         if(stationJob.signal.aborted||scope.state!=='open')throw Error('Station setup cancelled');
-        showProgress(1,progress);
+        showProgress(1,share+progress*(1-share));
       });
     status.view=view;
     status.boot.sceneEnd=performance.now();

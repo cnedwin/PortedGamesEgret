@@ -84,7 +84,7 @@ export function describeModel(scene, { yaw = 0, pitch = 0, parts = {} } = {}) {
  * a separate timeout. A shared file is fetched once, always at the earlier stage. */
 export async function loadModels(loadGltf, {
   strict = false, timeoutMs = 90000, onProgress = () => {}, onPlan = () => {},
-  deferRoles = [], concurrency = 6, signal: owner,
+  deferRoles = [], concurrency = 6, signal: owner, firstRoles = [], onModel,
   revision = new URL(import.meta.url).searchParams.get('v'),
 } = {}) {
   const models = {}, failures = {}, acquired = [];
@@ -150,6 +150,13 @@ export async function loadModels(loadGltf, {
   for (const [file,roles] of groups) {
     (roles.every(r=>later.has(r))?background:start).push({file,roles});
   }
+  if (firstRoles.length) {
+    const rank = job => {
+      const index = firstRoles.findIndex(role => job.roles.includes(role));
+      return index < 0 ? firstRoles.length : index;
+    };
+    start.sort((a, b) => rank(a) - rank(b));
+  }
   const total=start.reduce((n,item)=>n+item.roles.length,0);
   onPlan({start,background});
   let complete=0;
@@ -182,6 +189,7 @@ export async function loadModels(loadGltf, {
             const model=describeModel(asset.scene,manifest[role]);
             for (const [name,section] of Object.entries(model.parts)) section.name=role+'/'+name;
             models[role]={...model,name:role};
+            if(!onReady)onModel?.(role,models[role]);
             if(onReady){
               const mount=()=>{
                 if(signal.aborted)throw signal.reason;
