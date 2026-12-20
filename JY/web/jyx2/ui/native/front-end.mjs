@@ -246,10 +246,10 @@ export function createRpgFrontEnd(game,{
         load:{...tx('title.load'),disabled:()=>!ready()||titleBusy,tap:modal(saves,'load')},
         settings:{...tx('title.settings'),tap:modal(settings,'settings')},
         help:{...tx('title.help'),tap:modal(help,'help')},
-        'data-status':{text:()=>titleStatus?t(titleStatus):
+        'data-status':{text:()=>titleStatus&&!read().preparation?.blocked?t(titleStatus):
           localized(read().notice,words,showPreparation?preparationStatus(words,read().preparation):'')},
-        'data-progress':{value:()=>preparationRatio(read().preparation)??0,label:()=>t('prep.progress')},
-        data:{...tx('title.data'),disabled:()=>!available('openData')||titleBusy,tap:task('openData')},
+        'data-progress':{visible:()=>!read().preparation?.blocked,value:()=>preparationRatio(read().preparation)??0,label:()=>t('prep.progress')},
+        data:{...tx('title.data'),visible:()=>!read().preparation?.blocked,disabled:()=>!available('openData')||titleBusy,tap:task('openData')},
         retry:{...tx('action.retry'),visible:()=>preparationPolicy(read().preparation).retry,disabled:()=>!preparationPolicy(read().preparation).retry||!available('retryPreparation')||titleBusy,tap:task('retryPreparation')},
         // Cancellation must be independent of the pending preparation operation.
         cancel:{...tx('action.cancel'),visible:()=>preparationPolicy(read().preparation).cancel,disabled:()=>!preparationPolicy(read().preparation).cancel||!available('cancelPreparation'),

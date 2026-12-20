@@ -22,10 +22,10 @@ const variant=(label,build,options={})=>({
 export function preparationPolicy(value) {
   const phase=value?.phase??'idle';
   const working=['checking','downloading','reading','extracting','saving','validating','worker','initializing'].includes(phase);
-  return {ready:phase==='ready',working,retry:['idle','error','cancelled'].includes(phase),cancel:working};
+  return {ready:phase==='ready',working,retry:!value?.blocked&&['idle','error','cancelled'].includes(phase),cancel:working};
 }
 export function preparationStatus(words,value) {
-  const phase=value?.phase??'idle', key='prep.'+phase;
+  const phase=value?.phase??'idle', key='prep.'+(value?.blocked??phase);
   const progress=preparationRatio(value);
   // The stable phase is separately captioned; numbers never enter an actionable control label.
   return words.text(words.has(key)?key:'prep.idle')+(progress===undefined?'':(' · '+words.text('progress.percent',{n:Math.floor(progress*100)})));

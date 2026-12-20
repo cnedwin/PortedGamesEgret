@@ -8,7 +8,7 @@ import { titleBranding as branding, titleHelpSections, titleArt } from "../web/j
 import { readPreferences, writePreferences, visualOptions } from '../web/jyx2/ui/native/preferences.mjs';
 import { downloadHostedPack, findHostedPack } from './hosted-pack.mjs';
 import { importGamePack, openPackStore } from './pack-import.mjs';
-import { createPreparationController } from './preparation-controller.mjs';
+import { createPreparationController, requirePackSupport, withPackAccess } from './preparation-controller.mjs';
 
 const holder = document.querySelector('#native-title-holder');
 const starting = document.querySelector('#native-starting');
@@ -39,7 +39,7 @@ function prepare(source, signal, report) {
     let input = source;
     if (!input) {
       // Recheck storage after acquiring the cross-tab lock; do not replace an active generation until validated.
-      const cached = await openPackStore();
+      const cached = await withPackAccess('storage', openPackStore);
       if (cached) return cached;
       const hosted = await findHostedPack(signal);
       if (!hosted) throw Error('站點未提供線上資料，請從本機匯入。');
@@ -86,16 +86,15 @@ const controller = createPreparationController({
     front?.refresh();
   },
   async prepare({ source, signal, report }) {
-    if (!('serviceWorker' in navigator) || !globalThis.indexedDB || !globalThis.isSecureContext) {
-      throw Error('請透過 HTTPS 與支援本機儲存的瀏覽器開啟遊戲。');
-    }
+    requirePackSupport();
     const worker = new URL('../browser-sw.mjs', import.meta.url);
-    const registration = navigator.serviceWorker.register(worker, { type: 'module', updateViaCache: 'none' });
-    void registration.catch(() => {});
-    const pack = await prepare(source, signal, report);
+    const [registration, pack] = await Promise.all([
+      withPackAccess('service', () => navigator.serviceWorker.register(worker, { type: 'module', updateViaCache: 'none' })),
+      prepare(source, signal, report)
+    ]);
     signal.throwIfAborted();
     report({ phase: 'worker' });
-    await readyWorker(await registration, signal);
+    await withPackAccess('service', () => readyWorker(registration, signal));
     signal.throwIfAborted();
     return pack;
   }

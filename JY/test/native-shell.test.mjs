@@ -5,7 +5,7 @@ import '../vendor/node-register.mjs';
 const {createMemorySaveStorage}=await import('@egret/engine/kit');
 const {createPreferencesStore,normalizePreferences}=await import('../web/jyx2/ui/native/preferences.mjs');
 const {createShellWords}=await import('../web/jyx2/ui/native/words.mjs');
-const {preparationPolicy,normalizeSlots,buildTitle,slotCopy}=await import('../web/jyx2/ui/native/screens.mjs');
+const {preparationPolicy,preparationStatus,normalizeSlots,buildTitle,slotCopy}=await import('../web/jyx2/ui/native/screens.mjs');
 
 test('legacy preferences migrate once into the native versioned store without deleting legacy data',()=>{
   const storage=createMemorySaveStorage();
@@ -42,6 +42,30 @@ test('native title copy is bilingual and preparation gates only valid starts',()
   for(const variant of ['root','portrait','tablet','tabletPortrait'])visit(desc[variant]);
   assert.ok(names.includes('new'));
   assert.ok(!names.includes('data-progress'));
+});
+test('unsupported browser capabilities show localized instructions without a dead-end retry',async()=>{
+  const {createPreparationController,requirePackSupport,withPackAccess}=await import('../browser/preparation-controller.mjs');
+  const supported={isSecureContext:true,navigator:{serviceWorker:{register(){}}},indexedDB:{open(){}}};
+  const denied=()=>{throw new DOMException('Access denied','SecurityError')};
+  const words=createShellWords({language:'zh'});
+  assert.doesNotThrow(()=>requirePackSupport(supported));
+  for(const [reason,prepare] of [
+    ['https',()=>requirePackSupport({isSecureContext:false})],
+    ['service',()=>requirePackSupport({...supported,navigator:{}})],
+    ['storage',()=>requirePackSupport({...supported,get indexedDB(){return denied()}})],
+    ['service',()=>withPackAccess('service',async()=>denied())],
+    ['storage',()=>withPackAccess('storage',denied)]
+  ]){
+    const job=createPreparationController({prepare});
+    assert.equal(await job.start(),false);
+    assert.equal(job.state.blocked,reason);
+    assert.equal(preparationPolicy(job.state).retry,false);
+    for(const lang of ['zh','en']){
+      words.setLanguage(lang);
+      assert.equal(preparationStatus(words,job.state),words.text('prep.'+reason));
+    }
+  }
+  await assert.rejects(withPackAccess('service',()=>{throw Error('offline')}),/offline/);
 });
 test('save-row stable identity and localized names cannot make bad slots actionable',()=>{
   const words=createShellWords({language:'en'});
