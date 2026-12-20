@@ -1,18 +1,19 @@
 // node test/gpu-fallback.mjs. Set CHROMIUM_PATH to a WebGPU-capable Chrome or Edge executable.
 // Only alter capabilities and device acquisition in isolated browser contexts. Use the real game and hosts.
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { openPage, serve } from '../../tools/lib/browser.mjs';
 
-const server = await serve({ root: fileURLToPath(new URL('../', import.meta.url)) });
-const url = server.url + '?seed=48&lang=zh&hour=10';
+// The Pages import map resolves modules under ../shared/egret/.
+const server = await serve();
+const base = server.url + 'PeachCreek/';
+const url = base + '?seed=48&lang=zh&hour=10';
 let browser;
 
 async function unavailableReason() {
   const page = await browser.newPage();
   try {
-    await page.goto(server.url + 'style.css');
+    await page.goto(base + 'style.css');
     return await page.evaluate(async () => {
       try {
         const adapter = await navigator.gpu?.requestAdapter();
@@ -114,7 +115,7 @@ async function check(mode) {
     }
   });
   try {
-    await page.waitForFunction(() => window.peach?.ready || document.querySelector('#loading').textContent.includes('FAILED'));
+    await page.waitForFunction(() => window.peach?.ready || document.querySelector('#loading button') || document.querySelector('#loading').textContent.includes('FAILED'));
     assert.ok(await page.evaluate(() => window.peach?.ready), await page.locator('#loading').textContent());
     if (mode === 'limit') assert.ok(await page.evaluate(() => window.limitRead), 'missing limit was exercised');
     assert.equal(loads, 1, 'startup stays on one page');
