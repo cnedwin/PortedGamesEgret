@@ -7,7 +7,7 @@ import {AMULETS,jadeInfo,BLESSINGS,objective} from '../sim/game.mjs';
 import {originsTitle,slotNote,originName,originSpeech,originAction,originRevision,skillCopy} from './origins.mjs';
 import {sealName,trialFocus} from './challenge.mjs';
 import {huntAction,huntColumns,huntPanel,huntSpeech} from './hunt.mjs';
-import {jobName,pathHint,trainingName,changePathName} from './paths.mjs';
+import {jobName,pathHint,trainingName,changePathName,promotionLabel} from './paths.mjs';
 import {jobsFor,levelOf,promotionInfo} from '../sim/progression.mjs';
 import {conquestSpeech,markSummary} from './conquest.mjs';
 import {marks,markCount} from '../sim/conquest.mjs';
@@ -66,7 +66,7 @@ function buttonName(id,menu,vm){
     const {name,reward,risk}=depthText(Number(id.at(-1)),en,s);
     return [name,risk,reward].join(' · ');
   }
-  if(id==='path')return [trainingName(origin,en),jobName(s.profile.job??0,en,origin),'Lv.'+levelOf(s.profile)].join(' · ');
+  if(id==='path')return [promotionLabel(s,en),trainingName(origin,en),jobName(s.profile.job??0,en,origin),'Lv.'+levelOf(s.profile)].filter(Boolean).join(' · ');
   if(id.startsWith('job')){
     const i=Number(id[3]),j=jobsFor(origin)[i];
     if(menu==='challenge'){

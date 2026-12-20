@@ -8,7 +8,7 @@ import {guardianMarker} from './locator.mjs';
 import {damageLabels} from './damage.mjs';
 import {startText,words,depthText,returnHint} from '../i18n.mjs';
 import {drawOrigins,originColor,originIcon,originName,originRevision,originSkill,skillCopy} from './origins.mjs';
-import {canAdvance,crest,jobName,pathColor,paths} from './paths.mjs';
+import {promotionLabel,crest,jobName,pathColor,paths} from './paths.mjs';
 import {hasUltimate,levelOf,ultimateReady,jobsFor} from '../sim/progression.mjs';
 import {chainSeconds,linkTicks,erosionTicks} from '../sim/combat.mjs';
 import {depthLimit} from '../sim/depth.mjs';
@@ -168,14 +168,18 @@ export function createHud(game){
     if(vm.degraded)button('retryModels',tr('retryModels'),w-200,h-110,345,false,55);
     soft('edition',(['壹    /    LIUBO','贰    /    LUWU','叁    /    QINGQIU','肆    /    ZHANGE','伍    /    FENTIAN','陆    /    CHONGWU','柒    /    GUISHAN','捌    /    KUNLUN','玖    /    GONGGONG','拾    /    ZHONGSHAN'][(vm.s.chapter??1)-1])+'      ·      EGRET  7.3',38,h-31,14,dim,{font:sans,align:'left',weight:500});
     if(!vm.degraded){
-      const p=vm.s.profile,c=pathColor(p.job??0,origin),go=canAdvance(p);
+      const p=vm.s.profile,c=pathColor(p.job??0,origin),go=promotionLabel(vm.s,en);
       const ax=w-143,ay=h-54;
-      plaque(g,ax,ay,222,60);
+      plaque(g,ax,ay,222,60,!!go);
       crest(g,p.job??0,ax-75,ay,20,c,origin);
       line(g,c,1,.49,ax-46,ay-16,ax-46,ay+16);
-      const txt=go?tr('available'):origin&&!en?'传承':tr('path');
-      label('path',txt+'  ·  Lv.'+levelOf(p),ax+26,ay-1,19,go?cyan:pale);
-      if(go)diamond(g,ax+101,ay-23,6,cyan);
+      if(go){
+        label('path',go+'  ›',ax+26,ay-10,21,pale);
+        label('path-key','Lv.'+levelOf(p)+(vm.touch?'':'  ·  C / LT'),ax+26,ay+13,14,gold,{font:sans});
+      }else{
+        const txt=origin&&!en?'传承':tr('path');
+        label('path',txt+'  ·  Lv.'+levelOf(p),ax+26,ay-1,19,pale);
+      }
       area('path',ax,ay,222,88);
       const bx=w<850?w-124:ax-228,ty=w<850?ay-99:ay;
       plaque(g,bx,ty,199,60);
@@ -262,10 +266,16 @@ export function createHud(game){
     const rank=vm.trophies[job-3]?.rank;
     if(rank)for(let j=0;j<rank;j++)diamond(g,x+(j-(rank-1)/2)*12,y+33,4.6,metals[rank]);
     const lv=levelOf(prof);
-    const available=canAdvance(prof);
+    const available=promotionLabel(s,en);
     const rankText=(s.trial?tr('temporaryLevel'):'Lv.')+lv;
-    label('hero',jobName(job,en,origin)+'   '+rankText+(available?'    ◆ '+tr('available'):''),x+39,16,en?14:16,available?cyan:hue,{align:'left'});
-    if(available){band(g,x,y,38,cyan,.86,1.8);diamond(g,x+24,y-26,6,cyan)}
+    label('hero',jobName(job,en,origin)+'   '+rankText,x+39,16,en?14:16,hue,{align:'left'});
+    if(available){
+      // Stay inside the portrait's existing hit area, clear of health,
+      // inscriptions and the objective. Never interrupt a dodge or attack.
+      band(g,x,y,38,cyan,.86,1.8);diamond(g,x+24,y-26,6,cyan);
+      poly(g,cyan,.97,x+39,y+21,x+216,y+21,x+204,y+44,x+27,y+44);
+      label('advance',available+(vm.touch?'  ›':'  ·  C/LT  ›'),x+121,y+32,16,ink,{font:sans});
+    }
     if(!s.trial)area('path',x+100,y,280,88);
     if(s.hunt)huntHud(s,en,g,soft,w);
     else{
@@ -671,7 +681,10 @@ export function createHud(game){
       button('quit',tr(vm.trialFromBoard?'backTrial':'trialExit'),x-134,y+145,228);
       button('again',tr('trialAgain'),x+134,y+145,228,true);
     }else if(mode==='won'){
-      label('epilogue',jobName(s.profile.job??0,en,origin)+'   Lv.'+levelOf(s.profile)+'    ·    '+tr('essence')+'  +'+(s.lastReward?.essence??0),x,y-91,22,pale);
+      // Final chest XP can unlock a path on the same tick the HUD vanishes.
+      const go=promotionLabel(s,en);
+      label('epilogue',jobName(s.profile.job??0,en,origin)+'   Lv.'+levelOf(s.profile)+'    ·    '+tr('essence')+'  +'+(s.lastReward?.essence??0),go?x-105:x,y-91,go?18:22,pale);
+      if(go)button('path',go+'  ›',x+194,y-91,192,true,49);
       const loot=s.lastReward?.pact?pact(s.profile,s.lastReward.pact):AMULETS[s.lastReward?.item??3];
       label('loot','◆  '+(en?loot.en:loot.name)+(s.lastReward?.dust?'   ·   '+tr('glass')+' +'+s.lastReward.dust:'')+'     ·     '+tr('gold')+'  +'+(s.lastReward?.amount??0),x,y-45,20,gold);
       if(vm.gearNotice)label('won-gear',vm.gearNotice,x,y-16,19,cyan);

@@ -20,6 +20,7 @@ import {vista} from './vista.mjs';
 import {framing} from './camera.mjs';
 import {accessibility} from './ui/accessibility.mjs';
 import {createHud} from './ui/hud.mjs';
+import {nextPromotion,promotionLabel} from './ui/paths.mjs';
 import {controls} from './controls.mjs';
 import {soundscape,eventCue} from './audio/sound.mjs';
 import {localSession} from './session.mjs';
@@ -113,7 +114,8 @@ async function run(){
   const toast=(msg,time=2)=>{tip=msg;tipTime=time};
   function reset(){
     sim.reset();input?.reset();
-    float=[];tipTime=gearTime=flash=0;gearNotice='';
+    float=[];tipTime=gearTime=flash=0;
+    if(title||s.mode!=='won')gearNotice='';
   }
   function start(fresh,chapter=s.chapter??1){
     if(fresh||!hasSave){
@@ -286,10 +288,12 @@ async function run(){
       else if(playing())overlay='pause';
       reset();checkpoint();return;
     }
-    if(key==='path'&&(playing()||title&&!mode)){
-      const current=s.profile.job??0;
-      preview=current<3&&levelOf(s.profile)>=(current===0?15:35)?current*2+1:current;
+    if(key==='path'&&(playing()||title&&!mode||mode==='won'&&nextPromotion(s))){
+      preview=nextPromotion(s)||s.profile.job||0;
       pathError=false;overlay='path';reset();return;
+    }
+    if(mode==='path'&&key==='nextPath'&&nextPromotion(s)){
+      preview=nextPromotion(s);pathError=false;return;
     }
     if(mode==='path'&&/^job[0-6]$/.test(key)){
       preview=Number(key.at(-1));pathError=false;return;
@@ -418,8 +422,11 @@ async function run(){
     if(advancement){
       const e=advancement,en=settings.en,entry=jobsFor(s.profile.origin)[e.job??s.profile.job??0];
       if(e.type==='levelup'){
-        const milestone=({10:'awaken',15:'advance1',35:'advance2',45:'ultimateHint',60:'maxLevel'})[levelMilestone(e)];
-        toast('Lv. '+e.level+(milestone?'  ·  '+words(milestone,en):''),milestone?3.3:1.3);
+        const milestone=levelMilestone(e);
+        const go=(milestone===15||milestone===35)&&promotionLabel(s,en);
+        const note=go?go+'  ·  '+words(touch?'pathTap':'pathKey',en):
+          words(({10:'awaken',45:'ultimateHint',60:'maxLevel'})[milestone]??'',en);
+        toast('Lv. '+e.level+(note?'  ·  '+note:''),note?3.3:1.3);
         checkpoint();
       }else if(e.type==='promotion')toast(words('ascended',en)+'   ·   '+(en?entry.en:entry.name),2.2);
       else toast(en?entry.ultimateEn:entry.ultimate,1.1);
@@ -477,8 +484,8 @@ async function run(){
       else menus.pad(k);
       return true;
     }
-    if((mode==='path'||!mode&&(title||playing()))&&k.pressed('c','pad:l2')){
-      command(mode?'back':'path');return true;
+    if((mode==='path'||!mode&&(title||playing())||mode==='won'&&nextPromotion(s))&&k.pressed('c','pad:l2')){
+      command(mode==='path'?'back':'path');return true;
     }
     if((mode==='bag'||playing())&&k.pressed('g')||(mode==='bag'&&k.pressed('pad:l1'))){
       command('forge');return true;
