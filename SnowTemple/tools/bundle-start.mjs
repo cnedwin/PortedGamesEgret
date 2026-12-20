@@ -16,7 +16,6 @@ const gameUrlOwners = new Set(['src/ui/host.mjs', 'src/web-assets.mjs', 'src/web
 const read = name => readFile(resolve(game, name));
 const canonical = data => data.toString('utf8').replaceAll('\r\n', '\n');
 const sha256 = data => createHash('sha256').update(data).digest('hex');
-const bootArt = '  <link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/boot-snow-road.webp" fetchpriority="high">';
 const combatFont = '  <link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/fonts/snow-combat.webp">';
 
 function gamePath(absolute) {
@@ -36,10 +35,9 @@ function launchSource(html, digest) {
   const launch = './' + bundle + '?v=' + digest.slice(0, 12);
   const modulePattern = /<script type="module" src="\.\/(?:src\/main\.mjs|bundle\/start\.mjs\?v=[0-9a-f]{12})"><\/script>/g;
   assert.equal([...html.matchAll(modulePattern)].length, 1, 'Expected one SnowTemple launch module tag');
-  assert.equal(html.split(bootArt).length, 2, 'Expected one SnowTemple boot art preload');
+  assert.equal(html.split(combatFont).length, 2, 'Expected one SnowTemple combat font preload');
   return html.replace(/\n  <link rel="modulepreload" href="\.\/bundle\/start\.mjs\?v=[0-9a-f]{12}">/g, '')
-    .replace('\n' + combatFont, '')
-    .replace(bootArt, bootArt + '\n  <link rel="modulepreload" href="' + launch + '">\n' + combatFont)
+    .replace(combatFont, '  <link rel="modulepreload" href="' + launch + '">\n' + combatFont)
     .replace(modulePattern, '<script type="module" src="' + launch + '"></script>');
 }
 

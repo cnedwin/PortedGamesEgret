@@ -8,6 +8,55 @@
 import { EgretError } from '@egret/runtime';
 const isObject = (value) => typeof value === 'object' && value !== null;
 /** Opens the save under `options.key`, migrating an older one. */
+/** Where `value` and its stored form (`stored`, as JSON parsed it) differ, worded for a person; undefined when they do not. */
+function firstLoss(value, stored, path = '', depth = 0) {
+    const where = path === '' ? 'the data' : path;
+    if (depth > 64)
+        return where + ' is nested deeper than 64 levels';
+    if (typeof value === 'number') {
+        if (!Number.isFinite(value))
+            return where + ': ' + String(value) + ' is stored as null';
+        return stored === value ? undefined : where + ' is not stored as it is';
+    }
+    if (value === null || typeof value === 'string' || typeof value === 'boolean')
+        return stored === value ? undefined : where + ' is not stored as it is';
+    if (typeof value === 'bigint')
+        return where + ': a bigint cannot be stored';
+    if (Array.isArray(value)) {
+        if (!Array.isArray(stored) || stored.length !== value.length)
+            return where + ' is stored as another list';
+        for (let at = 0; at < value.length; at++) {
+            const item = at in value ? value[at] : undefined;
+            if (item === undefined || typeof item === 'function' || typeof item === 'symbol')
+                return where + '[' + at + ']: ' + (at in value ? typeof item : 'a hole') + ' is stored as null';
+            const loss = firstLoss(item, stored[at], where + '[' + at + ']', depth + 1);
+            if (loss !== undefined)
+                return loss;
+        }
+        return undefined;
+    }
+    if (typeof value === 'object') {
+        const proto = Object.getPrototypeOf(value);
+        if ((proto !== Object.prototype && proto !== null) || typeof value.toJSON === 'function')
+            return (where + ': ' + (Object.prototype.toString.call(value).slice(8, -1) || 'an object') + ' is stored as plain data');
+        if (!isObject(stored) || Array.isArray(stored))
+            return where + ' is stored as something other than a table';
+        const table = value;
+        const parsed = stored;
+        for (const name of Object.keys(table)) {
+            const item = table[name];
+            if (item === undefined || typeof item === 'function' || typeof item === 'symbol')
+                continue;
+            if (!Object.prototype.hasOwnProperty.call(parsed, name))
+                return where + '.' + name + ' is not stored';
+            const loss = firstLoss(item, parsed[name], where === 'the data' ? name : where + '.' + name, depth + 1);
+            if (loss !== undefined)
+                return loss;
+        }
+        return undefined;
+    }
+    return where + ': ' + typeof value + ' cannot be stored';
+}
 /** A deep copy: by `structuredClone` where the platform has it, else through JSON, as the save is stored. */
 function copyOf(value) {
     const clone = globalThis.structuredClone;
@@ -25,11 +74,21 @@ export function createSaveStore(options) {
         throw new EgretError('SAVE_STORE_OPTIONS_INVALID');
     if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function')
         throw new EgretError('SAVE_STORE_OPTIONS_INVALID');
+    if (options.guard !== undefined && typeof options.guard !== 'boolean')
+        throw new EgretError('SAVE_STORE_OPTIONS_INVALID');
+    if (options.merge !== undefined && typeof options.merge !== 'function')
+        throw new EgretError('SAVE_STORE_OPTIONS_INVALID');
+    const guard = options.guard === true;
+    const merge = options.merge;
     const migrations = options.migrations ?? {};
     const validate = options.validate ?? ((data) => isObject(data));
     const report = (kind, cause) => {
         try {
-            options.onProblem?.({ kind, key, ...(cause === undefined ? {} : { cause }) });
+            options.onProblem?.({
+                kind,
+                key,
+                ...(cause === undefined ? {} : { cause })
+            });
         }
         catch {
             /* A failing listener must not break loading. */
@@ -75,21 +134,47 @@ export function createSaveStore(options) {
     let data = defaults();
     let loadedVersion;
     let text = null;
+    // With `guard`: the text under `key` as this store last loaded or wrote it, or found unreadable or newer (a save of
+    // another page that it refused to write over is not taken as seen); the text it loaded and has not yet backed up;
+    // and whether the key holds a save of a newer version.
+    let known = null;
+    let good = null;
+    let newer = false;
     try {
         text = storage.getItem(key);
     }
     catch (cause) {
         report('unreadable', cause);
     }
+    known = text;
     if (text !== null) {
         const result = read(text);
         if ('data' in result) {
             data = result.data;
             loadedVersion = result.from;
+            if (guard)
+                good = text;
         }
         else {
             report(result.problem, result.cause);
             keepAside(text);
+            if (guard && result.problem === 'too-new')
+                newer = true;
+            else if (guard) {
+                // The save of the session before is older by construction, but it reads.
+                let backup = null;
+                try {
+                    backup = storage.getItem(key + '.bak');
+                }
+                catch {
+                    /* No backup to load. */
+                }
+                const earlier = backup === null ? undefined : read(backup);
+                if (earlier !== undefined && 'data' in earlier) {
+                    data = earlier.data;
+                    loadedVersion = earlier.from;
+                }
+            }
         }
     }
     // New data that fails the check is not kept or written: the save on disk stays the last good one.
@@ -99,10 +184,104 @@ export function createSaveStore(options) {
             '. A change that edits in place returns nothing; write it as a block.'));
         return false;
     };
-    const write = () => {
+    // The one place a save is stored. The text is built as it always was, and the function the next launch runs on it
+    // runs now: a text this store writes under `key` is a text this store reads back without a problem. Nothing is
+    // stored, and `data` is not replaced, when it would not be. `merged` is the other page's text that `next` was
+    // merged with, which this write alone may replace.
+    const commit = (next, replace, merged = null) => {
+        let text;
         try {
-            const envelope = { version, savedAt: new Date().toISOString(), data };
-            storage.setItem(key, JSON.stringify(envelope));
+            text = JSON.stringify({
+                version,
+                savedAt: new Date().toISOString(),
+                data: next
+            });
+        }
+        catch (cause) {
+            report('write-failed', cause);
+            return false;
+        }
+        if (!('data' in read(text))) {
+            let loss;
+            try {
+                loss = firstLoss(next, JSON.parse(text).data);
+            }
+            catch {
+                /* The cause is worded without it. */
+            }
+            report('invalid', new TypeError(loss === undefined
+                ? 'The save data fails validate once it is stored, as the next launch would read it.'
+                : 'The save data does not survive being stored, and the next launch would not read it: ' + loss + '.'));
+            return false;
+        }
+        if (guard) {
+            let loss;
+            try {
+                loss = firstLoss(next, JSON.parse(text).data);
+            }
+            catch {
+                loss = 'the data cannot be compared with its stored form';
+            }
+            if (loss !== undefined) {
+                report('invalid', new TypeError('The save data is not stored as it is: ' + loss + '.'));
+                return false;
+            }
+            let current;
+            try {
+                current = storage.getItem(key);
+            }
+            catch (cause) {
+                report('write-failed', cause);
+                return false;
+            }
+            if (newer)
+                return false;
+            if (current !== null && current !== (merged ?? known)) {
+                // Another page stored a save since this store last saw the key. It is never written over unseen. A write
+                // refused here leaves `known` as it was, so every later write is refused too until the store is made again,
+                // or merges again: only a merged save that is stored counts as having seen the other one.
+                const theirs = read(current);
+                if ('data' in theirs) {
+                    if (merge === undefined || merged !== null) {
+                        report('write-failed', new EgretError('SAVE_STORE_CONFLICT'));
+                        return false;
+                    }
+                    let combined;
+                    try {
+                        combined = merge(theirs.data, next);
+                    }
+                    catch (cause) {
+                        report('write-failed', cause);
+                        return false;
+                    }
+                    if (!validate(combined))
+                        return refuse(combined);
+                    return commit(combined, true, current);
+                }
+                if (theirs.problem === 'too-new') {
+                    newer = true;
+                    known = current;
+                    report('too-new');
+                    return false;
+                }
+                keepAside(current);
+                known = current;
+            }
+            if (good !== null) {
+                try {
+                    storage.setItem(key + '.bak', good);
+                    good = null;
+                }
+                catch (cause) {
+                    report('write-failed', cause);
+                }
+            }
+        }
+        if (replace)
+            data = next;
+        try {
+            storage.setItem(key, text);
+            known = text;
             return true;
         }
         catch (cause) {
@@ -112,7 +291,7 @@ export function createSaveStore(options) {
     };
     // A migrated save is written back at once in its new form.
     if (loadedVersion !== undefined && loadedVersion < version)
-        write();
+        commit(data, false);
     const store = {
         get data() {
             return data;
@@ -121,12 +300,9 @@ export function createSaveStore(options) {
             return loadedVersion;
         },
         save(next) {
-            if (next !== undefined) {
-                if (!validate(next))
-                    return refuse(next);
-                data = next;
-            }
-            return write();
+            if (next !== undefined && !validate(next))
+                return refuse(next);
+            return commit(next === undefined ? data : next, next !== undefined);
         },
         update(change) {
             if (typeof change !== 'function')
@@ -137,23 +313,32 @@ export function createSaveStore(options) {
             const next = result === undefined ? draft : result;
             if (!validate(next))
                 return refuse(next);
-            data = next;
-            return write();
+            return commit(next, true);
         },
         reset() {
             data = defaults();
-            return write();
+            return commit(data, false);
         },
         remove() {
             try {
                 storage.removeItem(key);
+                // The key holds nothing now, so no save of a newer version either: the next write is a first one.
+                known = null;
+                good = null;
+                newer = false;
+                if (guard)
+                    storage.removeItem(key + '.bak');
             }
             catch (cause) {
                 report('write-failed', cause);
             }
         },
         export() {
-            return JSON.stringify({ version, savedAt: new Date().toISOString(), data });
+            return JSON.stringify({
+                version,
+                savedAt: new Date().toISOString(),
+                data
+            });
         },
         import(imported) {
             if (typeof imported !== 'string')
@@ -163,8 +348,7 @@ export function createSaveStore(options) {
                 report(result.problem, result.cause);
                 return false;
             }
-            data = result.data;
-            return write();
+            return commit(result.data, true);
         }
     };
     return store;

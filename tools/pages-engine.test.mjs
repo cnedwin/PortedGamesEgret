@@ -88,16 +88,17 @@ test('only import map targets change, with one module instance across old and ne
   assert.throws(compact, /fresh Pages/);
 });
 
-test('preserves local worker imports, preloads, unsupported pages and unreviewed pins', async t => {
-  const games = ['JY', 'TeaHorseRoad', 'Base', 'Loader', 'Other', 'Modified', 'Ordinary'];
+test('shares the game with bundled workers and preserves custom preloads, unsupported pages and unreviewed pins', async t => {
+  const games = ['JY', 'Base', 'Loader', 'Other', 'Modified', 'Ordinary', 'TeaHorseRoad'];
   const { root, compact } = await site(t, games);
   put(join(root, 'Base/index.html'), '<base href="../">' + html);
   put(join(root, 'Loader/index.html'), '<script src="vendor/importmap.js"></script>');
   put(join(root, 'Other/engine-files.json'), JSON.stringify({ revision: 'b'.repeat(40), files: [entry] }));
   put(join(root, 'Modified/vendor', state), 'export const token = 42;');
   const result = compact();
-  assert.equal(result.games, 1);
-  assert.deepEqual(Object.keys(result.skipped).sort(), games.slice(0, -1).sort());
+  assert.equal(result.games, 2);
+  assert.ok(read(join(root, 'TeaHorseRoad/index.html')).includes('../shared/'));
+  assert.deepEqual(Object.keys(result.skipped).sort(), games.slice(0, -2).sort());
   for (const game of Object.keys(result.skipped)) {
     assert.equal(read(join(root, game, 'vendor', entry)), files[entry]);
     assert.equal(read(join(root, game, 'index.html')).includes('../shared/'), false);

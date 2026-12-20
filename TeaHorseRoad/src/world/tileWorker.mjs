@@ -1,6 +1,6 @@
 // 地块工作线程负责地形数据、碰撞树和植被布置，再把数组交给页面。
 // Terrain, the collision tree and plant placement are prepared together on the worker.
-import { createHeightField3D } from '../../vendor/engine/dist/rendering/world3d/Terrain3D.js';
+import { createHeightField3D } from '@egret/engine/world3d';
 import { tileLighting } from './roadLight.mjs';
 import { planFlora } from './floraPlan.mjs';
 import { createGeography } from './geography.mjs';

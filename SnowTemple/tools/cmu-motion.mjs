@@ -1,5 +1,6 @@
 // Acclaim text decoding and forward kinematics for the CMU motion converters.
-import { quatFromAxisAngle, quatMultiply, vec3TransformQuat } from '../vendor/engine/dist/rendering/world3d/math3D.js';
+import '../vendor/node-register.mjs';
+const { quatFromAxisAngle, quatMultiply, vec3TransformQuat } = await import('@egret/engine/world3d');
 
 const radians = Math.PI / 180;
 const axes = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };

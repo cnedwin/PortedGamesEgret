@@ -628,14 +628,20 @@ document.addEventListener('visibilitychange', () => {
 
 // ——— Start ———
 async function boot() {
+  globalThis.egretLaunch?.stage('assets');
   if (document.fonts?.ready) await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 1500))]);
   const atlas = paintAtlas();
   app.felt = createFelt($('#felt'), atlas, kindOf);
+  globalThis.egretLaunch?.stage('scene');
   await startEngine(atlas);
   await app.screens.ready;
+  globalThis.egretLaunch?.stage('ui');
   updateLanguage();
   show('title');
+  await app.ui.textReady('title');
+  app.game.invalidate();
   $('#loading').hidden = true;
+  await globalThis.egretLaunch?.ready();
   app.ready = true;
 }
 
@@ -659,6 +665,7 @@ window.mahjong = {
 };
 
 boot().catch((error) => {
+  globalThis.egretLaunch?.fail();
   console.error(error);
   $('#loading').textContent = String(error.message ?? error);
 });

@@ -418,14 +418,22 @@ test('the briefing enables help and settings during streaming and preserves the 
   const {createMenus}=await menus();
   const doc={addEventListener(){},removeEventListener(){}};
   const opened=[],commands=[];
+  let painted=false,resolveText;
+  const text=new Promise(resolve=>{resolveText=resolve;});
   const play={browser:{pointer:{cancelAll(){}}},show(description,options){
-    const ref={description,options,focused:options.initialFocus,show(){},hide(){},refresh(){},close(){}};
+    const ref={description,options,focused:options.initialFocus,show(){},hide(){},refresh(){},close(){},
+      textReady(name){if(name==='settings')return text;}};
     opened.push(ref);return ref;
   }};
   const settle=()=>new Promise(resolve=>setTimeout(resolve,10));
   const menu=createMenus(play,{ownerDocument:doc},settings(),{...actions,deploy:()=>commands.push('deploy')});
   try{
     menu.setBriefing(0,12);await settle();
+    void menu.titleReady().then(()=>{painted=true;});
+    await settle();
+    assert.equal(painted,false,'wait for native settings label');
+    resolveText();await menu.titleReady();
+    assert.equal(painted,true,'allow the interactive briefing while station models stream');
     const {bind,state}=opened[0].options;
     assert.ok(bind.deploy.disabled(state));
     assert.match(bind.deploy.text(state),/12%/);

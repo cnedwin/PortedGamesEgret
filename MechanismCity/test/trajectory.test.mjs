@@ -57,7 +57,7 @@ test('a lock that no longer responds to a pellet does not stop the preview', () 
 
 test('only the initiating pointer can fire, using the actual release position', async () => {
   const { createEngine, createAssetType, createAssetRef, createTexture, createImageData2D, isTexture } = await import('@egret/engine');
-  const { createPointerInput } = await import('#egret-pointer-input');
+  const { createPointerInput } = await import('@egret/engine/input');
   const { createLevel } = await import('../src/play/level.mjs');
   const engine = await createEngine({ host: {
     surface: {},

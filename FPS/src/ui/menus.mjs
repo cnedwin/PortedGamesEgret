@@ -557,6 +557,13 @@ export function createMenus(play, gameArea, settings, actions) {
   // previous eligible focus and scroll offset.
   // Some WebKit hosts retain the previous on-demand surface even after semantics change.
   // Redraw the screen transition once more, without switching the HUD to a permanent loop.
+  async function titleReady(){
+    await queue;
+    const view=views.get('title');
+    if(!view)return;
+    await Promise.all(['title','eyebrow','place','premise0','premise1','premise2','premise3',
+      'deploy','settings','controls','fullscreen','note'].map(name=>view.textReady(name)));
+  }
   let presentAgain;
   const stopObserve=stack.onChange(snapshot=>{
     play.invalidate?.();
@@ -664,6 +671,7 @@ export function createMenus(play, gameArea, settings, actions) {
       .finally(()=>{state.full.busy=false;updateFullscreen();});
   }
   return {
+    titleReady,
     show,setMouseStatus(reason){state.mouseStatus=reason??null;views.get('pause')?.refresh();},
     setDead(game){state.dead=snapshotDead(game);views.get('dead')?.refresh();},
     setDebrief(game){state.debrief=snapshotDebrief(game);views.get('debrief')?.refresh();},

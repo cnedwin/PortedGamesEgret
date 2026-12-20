@@ -30,9 +30,16 @@ export function cascadeSplits3D(near, far, count, lambda) {
  * The edge of a light's tile in an atlas: `mapSize` in whole texels, at most a quarter of the atlas (half its edge).
  * 0, a negative number or NaN takes the whole quarter.
  */
-function tileEdge(mapSize, atlasSize) {
+function tileEdge(mapSize, atlasSize, radius, cap) {
     const quarter = atlasSize >> 1;
-    return mapSize > 0 ? Math.min(quarter, Math.max(1, Math.floor(mapSize))) : quarter;
+    if (mapSize > 0)
+        return Math.min(quarter, Math.max(1, Math.floor(mapSize)));
+    // Keep a large authored PCF kernel inside the tile. Never enlarge a small atlas.
+    const limited = Math.min(quarter, cap);
+    if (radius <= limited / 2)
+        return limited;
+    // A kernel that fits the medium cap must never expand to a larger tile at low detail.
+    return cap < 512 && radius <= 256 ? Math.min(quarter, 512) : quarter;
 }
 /**
  * Assign shadow-casting lights to the quarters of a square atlas and fit their
@@ -44,6 +51,11 @@ function tileEdge(mapSize, atlasSize) {
  * tile draws is stamped with the list's build, as the list stamps what it draws.
  */
 export function planShadowAtlas3D(list, atlasSize, enabled, camera, slots = new Map()) {
+    return fitShadowAtlas3D(list, atlasSize, enabled, camera, slots, atlasSize >> 1);
+}
+// The browser can shrink individual default tiles while retaining the same backing texture.
+// The native wire format instead requires full quarters of the selected atlas.
+export function fitShadowAtlas3D(list, atlasSize, enabled, camera, slots, defaultTileLimit, protectedDepth = 0) {
     slots.clear();
     const plans = [];
     let cascade;
@@ -51,8 +63,11 @@ export function planShadowAtlas3D(list, atlasSize, enabled, camera, slots = new 
         return { tiles: plans, slots };
     const quarter = atlasSize >> 1;
     let cascaded = false;
-    const emit = (light, matrix, normalBiasScale) => {
-        const slot = plans.length, shadow = light.shadow, tile = tileEdge(shadow.mapSize, atlasSize);
+    // The same edge must drive snapping, caster culling, viewport and sampling. A distant
+    // cascade can shrink independently. A single map covers near and far together.
+    const edge = (light, near = 0) => tileEdge(light.shadow.mapSize, atlasSize, light.shadow.radius, protectedDepth > Math.max(0, near) ? quarter : defaultTileLimit);
+    const emit = (light, matrix, normalBiasScale, tile = edge(light)) => {
+        const slot = plans.length, shadow = light.shadow;
         frustumFromMatrix(scratchFrustum, matrix);
         const x = (slot & 1) * quarter, y = (slot >> 1) * quarter;
         const casters = [];
@@ -147,7 +162,8 @@ export function planShadowAtlas3D(list, atlasSize, enabled, camera, slots = new 
                 // A bounding sphere keeps the volume size constant while the camera turns;
                 // rounding its radius and snapping its center stop shadow edges from crawling.
                 radius = Math.ceil(radius * 16) / 16;
-                const texel = (radius * 2) / tileEdge(shadow.mapSize, atlasSize);
+                const tile = edge(light, sliceNear);
+                const texel = (radius * 2) / tile;
                 vec3TransformMat4(scratchCenter, scratchCenter, inverseRotation);
                 scratchCenter[0] = Math.floor(scratchCenter[0] / texel) * texel;
                 scratchCenter[1] = Math.floor(scratchCenter[1] / texel) * texel;
@@ -160,7 +176,7 @@ export function planShadowAtlas3D(list, atlasSize, enabled, camera, slots = new 
                 mat4Orthographic(scratchProjection, -radius, radius, -radius, radius, 0, back + radius);
                 if (index === 0)
                     firstRadius = radius;
-                emit(light, mat4Multiply(new Float32Array(16), scratchProjection, scratchView), radius / firstRadius);
+                emit(light, mat4Multiply(new Float32Array(16), scratchProjection, scratchView), radius / firstRadius, tile);
                 sliceNear = sliceFar;
             });
             // Fraction of each cascade's far end that blends into the next one.

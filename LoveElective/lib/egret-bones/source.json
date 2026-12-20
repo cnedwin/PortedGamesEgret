@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/cnedwin/Egret_rebuild",
-  "revision": "78a87ea3df23bc607fb483bd08fbf842ba49afab",
+  "revision": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
   "license": "Apache-2.0",
   "files": {
     "Wing/public/runtime/bones-player.mjs": "73143933f99f7cc5ca0084254226ad42e1487a60a3d3115102dcc2be7f6cc513",

@@ -4,6 +4,7 @@
 // The land: near the convoy, tiles streamed in by distance (`createTerrainStream3D`), each a height field worked out by
 // the terrain workers, drawn with four ground textures blended by a weight map, with worker-built collision and plants;
 // beyond them, one low-detail field of far mountains with snow on their heads.
+import { terrainWorkerURL } from '../../bundle/workers.mjs';
 import {
   Texture3D,
   TriangleMeshShape3D,
@@ -25,7 +26,7 @@ export const LAYER = { ground: 1, vehicle: 2, prop: 4, body: 8, sensor: 16 };
 
 /** Workers that work out tiles, shared round-robin; each is told the road once. */
 function createWorkers(count) {
-  const url = new URL(typeof TERRAIN_WORKER === 'string' ? TERRAIN_WORKER : './tileWorker.mjs', import.meta.url),
+  const url = terrainWorkerURL,
     pending = new Map(),
     workers = [];
   let next = 1,

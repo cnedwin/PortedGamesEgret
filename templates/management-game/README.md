@@ -41,4 +41,4 @@ The ferry family waits on the path by the bridge. Choose a marked site with a mo
 
 ## 引擎副本 · Engine copy
 
-模板预览共享桃溪的公开引擎副本。生成工程会获得独立副本和来源说明。The preview shares the Peach Creek engine copy. Generated games have their own vendor directory and provenance. Preview commit `78a87ea3df23bc607fb483bd08fbf842ba49afab`.
+模板预览共享桃溪的公开引擎副本。生成工程会获得独立副本和来源说明。The preview shares the Peach Creek engine copy. Generated games have their own vendor directory and provenance. Preview commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`.

@@ -23,6 +23,7 @@ import { createPlayViews } from './playView.js';
 import { createBadges, createRequest, formatCompact } from './viewParts.js';
 import { pointerTapActivation, semanticTapActivation } from './playActivation.js';
 import { collectNativeScreenControls } from '../screen/screenControlGeometry.js';
+import { boundsOf } from '../internal/stageQueries.js';
 export { PlayText } from './playText.js';
 /**
  * The listener the Engine is given for a tap. A listener of the Engine runs to its end and returns nothing, and one
@@ -240,11 +241,36 @@ function codeOf(key) {
 }
 const SWIPE = 24;
 // A picture is smooth, and read from its smaller copies when drawn small; or sharp, every texel kept.
-const SMOOTH = createSharedMaterial2D({ filter: 'linear', mipmapFilter: 'linear' }), SHARP = createSharedMaterial2D({});
+const SMOOTH = createSharedMaterial2D({ filter: 'linear', mipmapFilter: 'linear' }), LINEAR = createSharedMaterial2D({ filter: 'linear' }), SHARP = createSharedMaterial2D({});
 const PIECES = 256;
 // Where the pointer of each game of `play` last went down, on its stage.
 const pressOrigins = new WeakMap();
 const readySessions = new WeakMap();
+/**
+ * The sprite `game.image` gives, which holds its picture. Neither belongs to a scope, so a sprite that holds them ends
+ * them when it is disposed, whatever made it: `play`, a plain `new Sprite()` or another scope. Owned by the game's
+ * scope, they were only taken off by a sprite that the scope does not own, and kept the texture until the game ended.
+ * It tells `ended` once it has ended, however it ends: removed itself, with a sprite that holds it, with the round or
+ * with the game. Its picture has ended first, unless the game put it elsewhere.
+ */
+class PlayImage extends Sprite {
+    #ended;
+    constructor(ended) {
+        super();
+        this.#ended = ended;
+    }
+    dispose() {
+        if (this.isDisposed)
+            return;
+        try {
+            super.dispose();
+        }
+        finally {
+            if (this.isDisposed)
+                this.#ended();
+        }
+    }
+}
 /** Internal companion admission. A setup or restart remains pending through arrange and cleanup. */
 export function playSetupReady(game) {
     return readySessions.get(game)?.() ?? false;
@@ -257,9 +283,15 @@ export function playPressOrigin(game) {
     return pressOrigins.get(game)?.();
 }
 /** Starts a game in the page. See the guide `play.md`. */
-export async function play(options) {
+export function play(options) {
+    return createPlaySession(options);
+}
+/** Shared game logic stays in Play. The public launcher always creates a browser host. */
+export async function createPlaySession(options, driver) {
     if (options === null || typeof options !== 'object')
         throw invalid('play takes an object of options');
+    if (driver && (options.parent !== undefined || options.canvas !== undefined))
+        throw invalid('an injected Play session owns the drawing surface');
     const { width, height, background = 0, setup, update, onError, onFrameTiming } = options;
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0)
         throw invalid('width and height are whole numbers above 0');
@@ -271,6 +303,8 @@ export async function play(options) {
         throw invalid('update is a function');
     if (options.staticLayers !== undefined && typeof options.staticLayers !== 'boolean')
         throw invalid('staticLayers is true or false');
+    if (options.measureSharedFrames !== undefined && typeof options.measureSharedFrames !== 'boolean')
+        throw invalid('measureSharedFrames is true or false');
     const renderMode = options.renderMode ?? 'continuous';
     if (renderMode !== 'continuous' && renderMode !== 'on-demand')
         throw invalid("renderMode is 'continuous' or 'on-demand'");
@@ -280,6 +314,9 @@ export async function play(options) {
     const webgl2Sampling = options.webgl2Sampling;
     if (webgl2Sampling !== undefined && webgl2Sampling !== 'exact' && webgl2Sampling !== 'hardware')
         throw invalid("webgl2Sampling is 'exact' or 'hardware'");
+    const inputMaxNodes = options.inputMaxNodes;
+    if (inputMaxNodes !== undefined && (!Number.isInteger(inputMaxNodes) || inputMaxNodes < 1 || inputMaxNodes > 65536))
+        throw invalid('inputMaxNodes is a whole number from 1 to 65536');
     if (onError !== undefined && typeof onError !== 'function')
         throw invalid('onError is a function');
     if (onFrameTiming !== undefined && typeof onFrameTiming !== 'function')
@@ -335,14 +372,18 @@ export async function play(options) {
     if (blendSpace !== 'linear' && blendSpace !== 'srgb')
         throw invalid("blendSpace is 'srgb' or 'linear'");
     let fontFamily = options.fontFamily === undefined ? 'sans-serif' : playFontFamily(options.fontFamily);
-    const page = options.canvas?.ownerDocument ?? options.parent?.ownerDocument ?? globalThis.document;
-    if (page === undefined)
+    const page = driver
+        ? undefined
+        : (options.canvas?.ownerDocument ?? options.parent?.ownerDocument ?? globalThis.document);
+    if (!driver && page === undefined)
         throw invalid('play needs a page');
-    const win = page.defaultView ?? globalThis;
+    const win = driver?.events ?? page?.defaultView ?? globalThis;
     // Omitted audio is a convenience: a host without either native live audio constructor
     // still starts the game. Explicit true is a requirement and fails before owning page resources.
-    const audioAvailable = typeof globalThis.AudioContext === 'function' ||
-        typeof globalThis.webkitAudioContext === 'function';
+    const audioAvailable = driver
+        ? driver.mixer !== undefined
+        : typeof globalThis.AudioContext === 'function' ||
+            typeof globalThis.webkitAudioContext === 'function';
     if (options.audio === true && !audioAvailable)
         throw new EgretError('AUDIO_HOST_UNAVAILABLE');
     const enableAudio = options.audio ?? audioAvailable;
@@ -354,8 +395,10 @@ export async function play(options) {
     });
     // The canvas: the caller's as it stands, or one of our own in a holder it is fitted into.
     const embedded = options.parent !== undefined || options.canvas !== undefined;
-    let holder, canvas = options.canvas;
+    let holder, canvas = driver?.surface ?? options.canvas;
     if (canvas === undefined) {
+        if (page === undefined)
+            throw invalid('play needs a drawing surface');
         holder = page.createElement('div');
         const parent = options.parent;
         holder.style.cssText =
@@ -376,47 +419,57 @@ export async function play(options) {
     let api;
     const deviceDensity = Number(globalThis.devicePixelRatio);
     const playDensity = options.pixelRatio ?? (wholeScale ? 1 : deviceDensity > 0 ? Math.min(deviceDensity, 2) : 1);
-    const baseBrowser = await createBrowserGame({
-        canvas: surface,
-        width,
-        height,
-        clearColor: options.transparent === true ? 0 : background,
-        ...(options.transparent === true ? { clearAlpha: 0 } : {}),
-        blendSpace,
-        // Masks, glows, outlines, blurs and colour matrices are drawn, as Egret 5 code expects of them.
-        effects: true,
-        ...(options.staticLayers === undefined ? {} : { staticLayers: options.staticLayers }),
-        autoStart: false,
-        renderMode,
-        keyboard: false,
-        ...(holder === undefined ? {} : { fit: fitAsked, fitTo: holder, ...(wholeScale ? { wholeScale } : {}) }),
-        ...(options.portrait === undefined ? {} : { portrait: options.portrait }),
-        ...(options.insets === undefined ? {} : { insets: options.insets }),
-        ...(options.backend === undefined ? {} : { backend: options.backend }),
-        ...(pageBatching === undefined ? {} : { webgl2PageBatching: pageBatching }),
-        ...(webgl2Sampling === undefined ? {} : { webgl2Sampling }),
-        ...(options.textWorkBudgetMs === undefined ? {} : { textWorkBudgetMs: options.textWorkBudgetMs }),
-        ...(options.textWorkBudgetWhen === undefined ? {} : { textWorkBudgetWhen: options.textWorkBudgetWhen }),
-        pixelRatio: playDensity,
-        ...(options.beforeRender === undefined ? {} : { beforeRender: options.beforeRender }),
-        ...(options.renderRetry === undefined ? {} : { renderRetry: options.renderRetry }),
-        ...(onError === undefined ? {} : { onError }),
-        ...(options.onWarning === undefined ? {} : { onWarning: options.onWarning })
-    }).catch((cause) => {
-        holder?.remove();
-        throw cause;
-    });
+    const baseBrowser = driver?.game ??
+        (await createBrowserGame({
+            canvas: surface,
+            width,
+            height,
+            clearColor: options.transparent === true ? 0 : background,
+            ...(options.transparent === true ? { clearAlpha: 0 } : {}),
+            blendSpace,
+            // Masks, glows, outlines, blurs and colour matrices are drawn, as Egret 5 code expects of them.
+            effects: true,
+            ...(options.staticLayers === undefined ? {} : { staticLayers: options.staticLayers }),
+            ...(options.measureSharedFrames === undefined ? {} : { measureSharedFrames: options.measureSharedFrames }),
+            autoStart: false,
+            renderMode,
+            keyboard: false,
+            ...(holder === undefined ? {} : { fit: fitAsked, fitTo: holder, ...(wholeScale ? { wholeScale } : {}) }),
+            ...(options.portrait === undefined ? {} : { portrait: options.portrait }),
+            ...(options.insets === undefined ? {} : { insets: options.insets }),
+            ...(options.backend === undefined ? {} : { backend: options.backend }),
+            ...(pageBatching === undefined ? {} : { webgl2PageBatching: pageBatching }),
+            ...(webgl2Sampling === undefined ? {} : { webgl2Sampling }),
+            ...(inputMaxNodes === undefined ? {} : { inputMaxNodes }),
+            ...(options.textWorkBudgetMs === undefined ? {} : { textWorkBudgetMs: options.textWorkBudgetMs }),
+            ...(options.textWorkBudgetWhen === undefined ? {} : { textWorkBudgetWhen: options.textWorkBudgetWhen }),
+            pixelRatio: playDensity,
+            ...(options.beforeRender === undefined ? {} : { beforeRender: options.beforeRender }),
+            ...(options.renderRetry === undefined ? {} : { renderRetry: options.renderRetry }),
+            ...(onError === undefined ? {} : { onError }),
+            ...(options.onWarning === undefined ? {} : { onWarning: options.onWarning })
+        }).catch((cause) => {
+            holder?.remove();
+            throw cause;
+        }));
     const { engine, scope, stage } = baseBrowser;
     const revision = renderMode === 'on-demand' ? engine.watchDisplayRevision(scope) : undefined;
-    let lastFrame, lastRevision = -1, lastLayerRevision = -1, redraw = 0, shownRedraw = 0;
+    let lastFrame, lastRevision = -1, lastLayerRevision = -1, lastGeneration = -1, redraw = 0, shownRedraw = 0;
+    // The generation of the game's Host changes when it makes a lost context or device again: the frame shown before is
+    // gone then, and an on-demand game draws one, as the game's own loop does. A WebGPU canvas has no restored event.
+    const hostGeneration = () => {
+        const host = baseBrowser.host;
+        return typeof host.getSessionStatus === 'function' ? host.getSessionStatus().generation : 0;
+    };
     const invalidate = () => {
         if (revision !== undefined)
             redraw++;
     };
     let sourceSeconds = 0, clockSeconds = 0, realStep = 0, playStep = 0, generation = 0;
     let lastDrawAccepted = false;
+    let lastPreparation;
     // Rendering keeps its wall-clock cadence; the real Engine clock advances only by gameplay time.
-    const playLoop = createBrowserFrameLoop({
+    const playLoop = (driver?.createLoop ?? createBrowserFrameLoop)({
         engine: {
             clock: engine.clock,
             advanceTime(source) {
@@ -451,17 +504,21 @@ export async function play(options) {
             },
             renderSharedFrame(frame) {
                 // A refusal or a late mutation must leave the request pending.
-                const pending = redraw, next = revision?.revision, nextLayer = baseBrowser.staticLayers?.revision ?? 0;
+                const pending = redraw, next = revision?.revision, nextLayer = baseBrowser.staticLayers?.revision ?? 0, nextGeneration = next === undefined ? -1 : hostGeneration();
                 // Drawn as the game draws: a frame of too many images is left undrawn with a warning, not the game stopped.
                 const submitted = baseBrowser.drawFrame(frame);
-                if (onFrameTiming !== undefined)
+                if (onFrameTiming !== undefined) {
                     lastDrawAccepted = submitted !== undefined;
+                    if (options.measureSharedFrames)
+                        lastPreparation = baseBrowser.getFrameUsage().preparation;
+                }
                 if (submitted === undefined)
                     return undefined;
                 if (next !== undefined) {
                     lastFrame = frame;
                     lastRevision = next;
                     lastLayerRevision = nextLayer;
+                    lastGeneration = nextGeneration;
                     shownRedraw = pending;
                 }
                 return submitted;
@@ -477,6 +534,7 @@ export async function play(options) {
             : {
                 shouldRender: () => lastRevision !== revision.revision ||
                     lastLayerRevision !== (baseBrowser.staticLayers?.revision ?? 0) ||
+                    lastGeneration !== hostGeneration() ||
                     shownRedraw !== redraw ||
                     lastFrame !== baseBrowser.frame
             }),
@@ -486,7 +544,11 @@ export async function play(options) {
             : {
                 onFrameTiming: sample => {
                     const outcome = sample.outcome === 'rendered' ? (lastDrawAccepted ? 'submitted' : 'refused') : sample.outcome;
-                    onFrameTiming(Object.freeze({ ...sample, outcome }));
+                    onFrameTiming(Object.freeze({
+                        ...sample,
+                        outcome,
+                        ...(outcome === 'submitted' && lastPreparation !== undefined ? { preparation: lastPreparation } : {})
+                    }));
                 }
             }),
         update: () => {
@@ -534,6 +596,8 @@ export async function play(options) {
     // What the player used last, for hints in the player's own words.
     let device = (() => {
         try {
+            if (driver)
+                return 'touch';
             return win.matchMedia?.('(pointer: coarse)').matches === true ? 'touch' : 'keyboard';
         }
         catch {
@@ -557,7 +621,7 @@ export async function play(options) {
         let claimed = false;
         if (!widgets.asking &&
             !views.modalActive &&
-            (embedded || page.activeElement === surface || page.activeElement === page.body)) {
+            (embedded || !page || page.activeElement === surface || page.activeElement === page.body)) {
             try {
                 claimed = [...keyClaims].some(entry => entry.code === event.code && entry.when());
             }
@@ -621,7 +685,7 @@ export async function play(options) {
         ? scope.use(createBrowserGamepadInput({ optional: true }))
         : undefined;
     let padSampled = false;
-    const currentPad = () => !disposed && padActive && padSampled && page.visibilityState !== 'hidden' ? pads?.input.pads[0] : undefined;
+    const currentPad = () => !disposed && padActive && padSampled && page?.visibilityState !== 'hidden' ? pads?.input.pads[0] : undefined;
     const stick = (name) => {
         const pad = currentPad();
         if (pad === undefined)
@@ -656,7 +720,7 @@ export async function play(options) {
     };
     // A consumed hardware press stays consumed until release, even if it resumed or restarted the game.
     const pollPadButtons = () => {
-        if (!padActive || page.visibilityState === 'hidden')
+        if (!padActive || page?.visibilityState === 'hidden')
             return;
         const pad = pads?.input.pads[0];
         if (padIndex !== pad?.index || padId !== pad?.id) {
@@ -758,7 +822,7 @@ export async function play(options) {
     // This convenience view follows one drag; the shared UI router still receives every contact.
     let pointerOwner;
     let pointerKind;
-    const ownsLock = () => page.pointerLockElement === surface;
+    const ownsLock = () => page?.pointerLockElement === surface;
     const mouse = playMouseButtons(surface, ownsLock);
     const moved = (event) => {
         touch.move(event);
@@ -776,7 +840,7 @@ export async function play(options) {
             ? event.pointerId !== pointerOwner
             : event.pointerType === 'touch' || event.buttons !== 0)
             return;
-        if (seenMove || page.pointerLockElement === surface) {
+        if (seenMove || page?.pointerLockElement === surface) {
             if (finite(event.movementX))
                 point.dx += event.movementX;
             if (finite(event.movementY))
@@ -820,7 +884,7 @@ export async function play(options) {
             boundsAreas.delete(node);
             return;
         }
-        const bounds = node.getBounds();
+        const bounds = boundsOf(node);
         const next = bounds.width > 0 && bounds.height > 0
             ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }
             : undefined;
@@ -852,7 +916,7 @@ export async function play(options) {
         if (parent === undefined || !onStage(node))
             return;
         // The node's box on the stage, children, scale and turn included.
-        const local = node.getBounds();
+        const local = boundsOf(node);
         const corners = [
             node.localToGlobal(local.x, local.y),
             node.localToGlobal(local.x + local.width, local.y),
@@ -994,7 +1058,7 @@ export async function play(options) {
     const exitLock = () => {
         try {
             if (ownsLock())
-                page.exitPointerLock?.();
+                page?.exitPointerLock?.();
         }
         catch {
             /* browser refused */
@@ -1004,8 +1068,8 @@ export async function play(options) {
         if (!lockListeners)
             return;
         lockListeners = false;
-        page.removeEventListener('pointerlockchange', lockChange);
-        page.removeEventListener('pointerlockerror', lockError);
+        page?.removeEventListener('pointerlockchange', lockChange);
+        page?.removeEventListener('pointerlockerror', lockError);
     };
     const settleLock = (request, status) => {
         if (lockRequest !== request)
@@ -1054,8 +1118,8 @@ export async function play(options) {
         mouse.clear();
         exitLock();
     };
-    page.addEventListener('pointerlockchange', lockChange);
-    page.addEventListener('pointerlockerror', lockError);
+    page?.addEventListener('pointerlockchange', lockChange);
+    page?.addEventListener('pointerlockerror', lockError);
     const pointer = {
         get x() {
             return point.x;
@@ -1180,8 +1244,10 @@ export async function play(options) {
         [win, 'pointerup', pointerUp],
         [win, 'pointercancel', pointerCancel],
         [win, 'mousedown', mouse.mouse],
-        [win, 'mouseup', mouse.mouse],
-        [
+        [win, 'mouseup', mouse.mouse]
+    ];
+    if (page)
+        listening.push([
             page,
             'visibilitychange',
             () => {
@@ -1191,12 +1257,11 @@ export async function play(options) {
                     cancelPointerLock();
                 }
             }
-        ]
-    ];
+        ]);
     if (embedded)
         listening.push([surface, 'blur', leaveCanvas]);
     let resizeObserver;
-    if (revision !== undefined) {
+    if (revision !== undefined && page) {
         // Input is observed after its ordinary dispatch. A burst of events requests only the next submitted frame.
         for (const [target, type] of [...listening])
             listening.push([target, type, invalidate]);
@@ -1222,7 +1287,13 @@ export async function play(options) {
     for (const [target, type, listener] of listening)
         target.addEventListener(type, listener, { passive: false });
     // Sound effects and music, from the game's own mixer.
-    const audio = createPlayAudio({ enabled: enableAudio, scope, disposed: () => disposed, paused: () => paused });
+    const audio = createPlayAudio({
+        enabled: enableAudio,
+        scope,
+        disposed: () => disposed,
+        paused: () => paused,
+        ...(driver?.mixer && { mixer: driver.mixer })
+    });
     const { sfx, music } = audio;
     let timers = [];
     /**
@@ -1257,6 +1328,25 @@ export async function play(options) {
     let nextPiece = 0;
     // Text.
     const removers = new WeakMap();
+    // The pictures of `game.image` that have not ended, each with the sprite that holds it. No scope owns them, so the
+    // game's scope ends what is left of them when it closes, newest first, as it did when it owned them.
+    const images = new Set();
+    scope.use({
+        dispose() {
+            let failure;
+            for (const { picture, holder } of [...images].reverse())
+                for (const part of [picture, holder])
+                    try {
+                        part.dispose();
+                    }
+                    catch (cause) {
+                        failure ??= { cause };
+                    }
+            images.clear();
+            if (failure !== undefined)
+                throw failure.cause;
+        }
+    });
     // What update makes in every frame, to be told once: a text, a shape or a sprite made each frame is drawn anew each
     // frame, where made once in setup it would only change.
     let inUpdate = false, making = 0;
@@ -1299,6 +1389,7 @@ export async function play(options) {
     const texts = createPlayTexts({
         browser,
         page,
+        ...(driver?.measureTextInk && { measureTextInk: driver.measureTextInk }),
         fontFamily: () => fontFamily,
         density: playDensity,
         scope,
@@ -1386,7 +1477,7 @@ export async function play(options) {
         }
         const version = generation;
         padSampled = false;
-        if (pads !== undefined && padActive && page.visibilityState !== 'hidden') {
+        if (pads !== undefined && padActive && page?.visibilityState !== 'hidden') {
             try {
                 pads.poll();
                 padSampled = true;
@@ -1525,14 +1616,15 @@ export async function play(options) {
         }
         endFrame();
     }
-    const storage = (() => {
-        try {
-            return win.localStorage;
-        }
-        catch {
-            return undefined;
-        }
-    })();
+    const storage = driver?.storage ??
+        (() => {
+            try {
+                return win.localStorage;
+            }
+            catch {
+                return undefined;
+            }
+        })();
     const saves = playSaves(storage, key => 'egret.play:' + (options.saveKey ?? win.location?.pathname ?? '') + ':' + key);
     function resetRound() {
         keyClaims.clear();
@@ -2026,6 +2118,8 @@ export async function play(options) {
                 throw invalid('keepAwake takes true or false');
             if (disposed || (wake === undefined && !on))
                 return Promise.resolve('off');
+            if (!page)
+                return Promise.resolve('off');
             wake ??= createBrowserWakeLock({ document: page, navigator: win.navigator ?? {} });
             return wake.keepAwake(on);
         },
@@ -2046,27 +2140,47 @@ export async function play(options) {
                 lease.release();
                 throw invalid('the layer stopped accepting this image while it loaded');
             }
-            const holder = scope.use(new Sprite());
+            // No scope takes the picture or the sprite that holds it: they end with the sprite they are in, whoever made it.
             let picture;
             try {
-                picture = scope.use(new Bitmap(lease));
+                picture = new Bitmap(lease);
             }
             catch (cause) {
-                holder.dispose();
                 lease.release();
                 throw cause;
             }
-            picture.sharedMaterial = o.smooth === false ? SHARP : SMOOTH;
-            const own = { width: picture.width, height: picture.height }, w = finite(o.width) && o.width > 0 ? o.width : undefined, h = finite(o.height) && o.height > 0 ? o.height : undefined;
-            const sx = w !== undefined ? w / own.width : h !== undefined ? h / own.height : 1, sy = h !== undefined ? h / own.height : sx;
-            picture.scaleX = sx;
-            picture.scaleY = sy;
-            picture.x = (-own.width * sx) / 2;
-            picture.y = (-own.height * sy) / 2;
-            holder.addChild(picture);
-            holder.x = finite(o.x) ? o.x : 0;
-            holder.y = finite(o.y) ? o.y : 0;
-            into.addChild(holder);
+            const image = {
+                picture,
+                holder: new PlayImage(() => {
+                    // A picture the game has put elsewhere keeps the texture it shows until the game ends, as it always did.
+                    if (!picture.isDisposed)
+                        return;
+                    images.delete(image);
+                    lease.release();
+                })
+            };
+            images.add(image);
+            const { holder } = image;
+            try {
+                // The portable atlas has only the base level. Keep linear sampling without requesting a mip chain.
+                picture.sharedMaterial = o.smooth === false ? SHARP : driver ? LINEAR : SMOOTH;
+                const own = { width: picture.width, height: picture.height }, w = finite(o.width) && o.width > 0 ? o.width : undefined, h = finite(o.height) && o.height > 0 ? o.height : undefined;
+                const sx = w !== undefined ? w / own.width : h !== undefined ? h / own.height : 1, sy = h !== undefined ? h / own.height : sx;
+                picture.scaleX = sx;
+                picture.scaleY = sy;
+                picture.x = (-own.width * sx) / 2;
+                picture.y = (-own.height * sy) / 2;
+                holder.addChild(picture);
+                holder.x = finite(o.x) ? o.x : 0;
+                holder.y = finite(o.y) ? o.y : 0;
+                into.addChild(holder);
+            }
+            catch (cause) {
+                // Nothing holds it, so it ends here with its picture and lets the texture go.
+                picture.dispose();
+                holder.dispose();
+                throw cause;
+            }
             removers.set(holder, () => {
                 // Detach the bitmap before revoking its texture lease. Its disposal still follows the normal frame boundary.
                 game.remove(picture);

@@ -58,6 +58,8 @@ function readContainer(bytes, faces) {
         fail('cube faces are not square');
     if (levelCount > KTX2_LIMITS.maxLevels || 80 + levelCount * 24 > bytes.byteLength)
         fail('level index');
+    if (levelCount > 1 + Math.floor(Math.log2(Math.max(width, height))))
+        fail('level count exceeds mip chain');
     const levels = [], unpackedSizes = [];
     for (let level = 0; level < levelCount; level++) {
         const base = 80 + level * 24;
@@ -76,16 +78,15 @@ function faceBytes(format, width, height, level) {
     return format === 'rgba8' ? w * h * 4 : Math.ceil(w / 4) * Math.ceil(h / 4) * COMPRESSED_BLOCK_BYTES_3D[format];
 }
 /** Unpack Zstandard or zlib levels in place, after checking each stated size against the format. */
-function unpackLevels(container, format) {
+function unpackLevels(container, format, first) {
     const { width, height, faces, levelCount, supercompression, levels, unpackedSizes } = container;
     // Validate the whole chain before a decoder can allocate from a declared size.
-    if (levelCount > 1 + Math.floor(Math.log2(Math.max(width, height))))
-        fail('level count exceeds mip chain');
     for (let level = 0; level < levelCount; level++)
         if (unpackedSizes[level] !== faces * faceBytes(format, width, height, level))
             fail('level size');
     const decompress = supercompression === 2 ? decompressZstd3D : inflate3D;
-    for (let level = 0; level < levelCount; level++) {
+    const end = format === 'rgba8' ? first + 1 : levelCount;
+    for (let level = first; level < end; level++) {
         const size = unpackedSizes[level];
         const unpacked = decompress(levels[level], { sizeHint: size, maxBytes: size });
         if (unpacked.byteLength !== size)
@@ -93,35 +94,69 @@ function unpackLevels(container, format) {
         levels[level] = unpacked;
     }
 }
+function validateStored(container, format) {
+    const { width, height, levels, faces } = container;
+    for (let i = 0; i < levels.length; i++)
+        if (levels[i].byteLength !== faces * faceBytes(format, width, height, i) ||
+            container.unpackedSizes[i] !== levels[i].byteLength)
+            fail(format === 'rgba8' ? 'rgba8 level size' : 'compressed level size');
+}
+function selectLevel(container, maxEdge) {
+    if (maxEdge === undefined)
+        return 0;
+    if (!Number.isSafeInteger(maxEdge) || maxEdge < 1)
+        fail('maxEdge');
+    const edge = Math.max(container.width, container.height);
+    for (let i = 0; i < container.levelCount; i++)
+        if (edge >> i <= maxEdge)
+            return i;
+    throw new World3DError('WORLD3D_BUDGET', 'ktx2: no stored level fits maxEdge');
+}
 /** Read a KTX 2.0 file holding one 2D texture and its mip chain. */
 export async function parseKtx23D(bytes, options = {}) {
     const container = readContainer(bytes, 1);
-    const { vkFormat, width, height, levelCount, supercompression, levels } = container;
+    const { vkFormat, levelCount, supercompression, levels } = container;
+    const firstLevel = selectLevel(container, options.maxEdge);
+    const width = Math.max(1, container.width >> firstLevel), height = Math.max(1, container.height >> firstLevel);
     const known = FORMATS[vkFormat];
     if (supercompression !== 0 || !known) {
-        if (options.transcode)
-            return await options.transcode({ vkFormat, width, height, levelCount, supercompression, levels, file: bytes });
+        if (options.transcode) {
+            const result = await options.transcode({
+                vkFormat,
+                width: container.width,
+                height: container.height,
+                levelCount,
+                supercompression,
+                levels,
+                file: bytes,
+                ...(options.maxEdge === undefined ? {} : { firstLevel })
+            });
+            if (options.maxEdge !== undefined && Math.max(result.source.width, result.source.height) > options.maxEdge)
+                throw new World3DError('WORLD3D_BUDGET', 'ktx2: transcoder exceeded maxEdge');
+            return result;
+        }
         if (!known || (supercompression !== 2 && supercompression !== 3)) {
             throw new World3DError('WORLD3D_GLTF_UNSUPPORTED', 'ktx2: this payload needs a transcoder (vkFormat ' + vkFormat + ', supercompression ' + supercompression + ')');
         }
-        unpackLevels(container, known.format);
+        unpackLevels(container, known.format, firstLevel);
     }
+    // Validate skipped levels too. Only requested levels are copied out of the file.
+    if (supercompression === 0)
+        validateStored(container, known.format);
     if (known.format === 'rgba8') {
-        const first = levels[0];
-        if (first.byteLength !== width * height * 4)
-            fail('rgba8 level size');
-        return { source: { width, height, data: first.slice() }, colorSpace: known.colorSpace };
-    }
-    const block = COMPRESSED_BLOCK_BYTES_3D[known.format];
-    let w = width, h = height;
-    for (const level of levels) {
-        if (level.byteLength !== Math.ceil(w / 4) * Math.ceil(h / 4) * block)
-            fail('compressed level size');
-        w = Math.max(1, w >> 1);
-        h = Math.max(1, h >> 1);
+        const first = levels[firstLevel];
+        return {
+            source: { width, height, data: supercompression === 0 ? new Uint8Array(first) : first },
+            colorSpace: known.colorSpace
+        };
     }
     return {
-        source: { width, height, format: known.format, levels: levels.map(level => level.slice()) },
+        source: {
+            width,
+            height,
+            format: known.format,
+            levels: levels.slice(firstLevel).map(level => (supercompression === 0 ? new Uint8Array(level) : level))
+        },
         colorSpace: known.colorSpace
     };
 }
@@ -130,9 +165,11 @@ export async function parseKtx23D(bytes, options = {}) {
  * zlib supercompression. Basis Universal cube maps are refused, as no transcoder is given faces to transcode. Each
  * level holds the six faces in turn; RGBA8 faces keep their largest level, and `CubeTexture3D` makes their mipmaps.
  */
-export async function parseKtx2Cube3D(bytes) {
+export async function parseKtx2Cube3D(bytes, options = {}) {
     const container = readContainer(bytes, 6);
-    const { vkFormat, width, levelCount, supercompression, levels } = container;
+    const { vkFormat, levelCount, supercompression, levels } = container;
+    const first = selectLevel(container, options.maxEdge);
+    const width = Math.max(1, container.width >> first);
     const known = FORMATS[vkFormat];
     if (!known || (supercompression !== 0 && supercompression !== 2 && supercompression !== 3))
         throw new World3DError('WORLD3D_GLTF_UNSUPPORTED', 'ktx2: cube maps are read in RGBA8 or block-compressed formats only (vkFormat ' +
@@ -141,22 +178,22 @@ export async function parseKtx2Cube3D(bytes) {
             supercompression +
             ')');
     if (supercompression !== 0)
-        unpackLevels(container, known.format);
+        unpackLevels(container, known.format, first);
+    else
+        validateStored(container, known.format);
     const format = known.format;
     // Stored levels hold the faces one after another, with nothing between them.
     const face = (level, index) => {
-        const size = faceBytes(format, width, width, level), stored = levels[level];
-        if (stored.byteLength !== size * 6)
-            fail(format === 'rgba8' ? 'rgba8 level size' : 'compressed level size');
-        return stored.slice(index * size, index * size + size);
+        const size = faceBytes(format, container.width, container.width, level), stored = levels[level];
+        return new Uint8Array(stored.subarray(index * size, index * size + size));
     };
     const faces = Array.from({ length: 6 }, (_, index) => format === 'rgba8'
-        ? { width, height: width, data: face(0, index) }
+        ? { width, height: width, data: face(first, index) }
         : {
             width,
             height: width,
             format,
-            levels: Array.from({ length: levelCount }, (_unused, level) => face(level, index))
+            levels: Array.from({ length: levelCount - first }, (_unused, level) => face(first + level, index))
         });
     return { faces, colorSpace: known.colorSpace };
 }

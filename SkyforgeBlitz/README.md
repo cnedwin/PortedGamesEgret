@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《天穹轰炸：奥术铁砧》是基于[白鹭引擎 7.3.0](https://github.com/cnedwin/Egret_rebuild)开发的立体弹道对战游戏。观察风向，带四位炮手越过飞艇船坞和熔炉塔。可以直接瞄准敌人，也能用一枚炮弹挖掉他脚下的浮岛。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
+《天穹轰炸：奥术铁砧》是基于[白鹭引擎 7.3.1](https://github.com/cnedwin/Egret_rebuild)开发的立体弹道对战游戏。观察风向，带四位炮手越过飞艇船坞和熔炉塔。可以直接瞄准敌人，也能用一枚炮弹挖掉他脚下的浮岛。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
 
-Skyforge Blitz is a turn-based artillery game built on [Egret Engine 7.3.0](https://github.com/cnedwin/Egret_rebuild). Read the wind and aim across the airship docks or the furnace tower. Land a direct hit or carve out the ground beneath an opponent. [Play online](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
+Skyforge Blitz is a turn-based artillery game built on [Egret Engine 7.3.1](https://github.com/cnedwin/Egret_rebuild). Read the wind and aim across the airship docks or the furnace tower. Land a direct hit or carve out the ground beneath an opponent. [Play online](https://cnedwin.github.io/PortedGamesEgret/SkyforgeBlitz/)
 
 ## 玩法与操作 · How to play
 
@@ -116,7 +116,7 @@ Complete the feat and win to earn the badge for the selected captain. Four capta
   - `ballistics.mjs` — 固定步长风偏重力积分、双螺旋集束分裂、跃迁瞬移、奇点黑洞与坠渊秒杀；
   - `tactical-ai.mjs` — 三档逆向弹道积分求解战术 AI 与机械巨龙多阶段预告决策；
   - `match.mjs` — CT 延迟回合状态机与快照导出。
-- `src/view/` — 白鹭 7.3.0 `World3D` 立体表现与着色器层：
+- `src/view/` — 白鹭 7.3.1 `World3D` 立体表现与着色器层：
   - `terrain-mesh3d.mjs` — 厚岩层挤出、坡面装饰与熔岩焦痕 · Layered rock, surface details and molten scars.
   - `atelier3d.mjs`, `pilot3d.mjs`, `podium3d.mjs`, `heroes3d.mjs` — 分件网格、四名炮手、展台与机械巨龙 · Meshes, gunners, podium and Mecha-Drake.
   - `scenery3d.mjs` — 天空、环形观星台、高架桥、飞艇与水面 · Sky, ring observatories, viaducts, airships and water.

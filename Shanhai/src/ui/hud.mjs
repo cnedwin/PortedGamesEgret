@@ -789,7 +789,12 @@ export function createHud(game){
       }
     }
   }
-  return {draw,get locator(){return moving.visible?locator:null},get w(){return w},get h(){return h},get buttons(){return buttons},
+  // The title is drawn with retained PlayText labels. Capture only the
+  // revisions in this frame, without waiting for later combat resources.
+  function textReady(){
+    return Promise.all([...pool.values()].filter(label=>label.visible).map(label=>label.ready));
+  }
+  return {draw,textReady,get locator(){return moving.visible?locator:null},get w(){return w},get h(){return h},get buttons(){return buttons},
     point(x,y){const safe=game.browser.screen.safe;return {x:(x-safe.x)/scale,y:(y-safe.y)/scale}},
     project(x,y){const {screen,safe}=game;return{x:(screen.x+x*screen.width-safe.x)/scale,y:(screen.y+y*screen.height-safe.y)/scale}},
     pick(x,y){return buttons.findLast(b=>Math.abs(x-b.x)<=b.width*.5&&Math.abs(y-b.y)<=b.height*.5)?.id},

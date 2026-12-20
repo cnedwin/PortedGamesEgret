@@ -1,5 +1,6 @@
 import { LIGHT3D_LIMITS } from '../../rendering/world3d/Light3D.js';
-import { planShadowAtlas3D } from '../../rendering/world3d/ShadowPlan3D.js';
+import { detailShadowDepth3D, detailTier3D } from '../../rendering/world3d/detail3D.js';
+import { fitShadowAtlas3D } from '../../rendering/world3d/ShadowPlan3D.js';
 export { cascadeSplits3D } from '../../rendering/world3d/ShadowPlan3D.js';
 /**
  * Whether a material's fragment hook source uses `discard`. Such a hook runs in shadow and depth passes as well, so
@@ -141,7 +142,9 @@ export function planShadows3D(data, list, atlasSize, enabled, flipY, slots, came
     data.fill(0, F.cascadeSplits, F.pointShadow + 2);
     data[F.cascadeInfo] = -1;
     data[F.pointShadow] = -1;
-    const plan = planShadowAtlas3D(list, atlasSize, enabled, camera, slots);
+    const tier = detailTier3D(list);
+    const tileLimit = tier === 'low' ? 256 : tier === 'medium' ? 512 : atlasSize >> 1;
+    const plan = fitShadowAtlas3D(list, atlasSize, enabled, camera, slots, tileLimit, detailShadowDepth3D(list));
     for (const { slot, x, y, tile, matrix, bias, normalBias, radiusPixels } of plan.tiles) {
         data.set(matrix, F.shadowMatrix + slot * 16);
         data[F.shadowRect + slot * 4] = x / atlasSize;

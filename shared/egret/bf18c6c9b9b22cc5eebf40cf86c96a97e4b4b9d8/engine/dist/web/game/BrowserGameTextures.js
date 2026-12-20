@@ -49,6 +49,68 @@ async function boundedGameImageBytes(response) {
     }
     return bytes;
 }
+// Check every original chunk, including the one omitted for display. Build the PNG CRC-32 table
+// only for a candidate with a complete, bounded chunk walk.
+function gamePngChecksums(view) {
+    const table = new Uint32Array(256);
+    for (let i = 0; i < table.length; i++) {
+        let value = i;
+        for (let bit = 0; bit < 8; bit++)
+            value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+        table[i] = value;
+    }
+    for (let at = 8; at < view.byteLength;) {
+        const checksum = at + 8 + view.getUint32(at);
+        let crc = 0xffffffff;
+        for (let i = at + 4; i < checksum; i++)
+            crc = (crc >>> 8) ^ table[(crc ^ view.getUint8(i)) & 255];
+        if (~crc >>> 0 !== view.getUint32(checksum))
+            return false;
+        at = checksum + 4;
+    }
+    return true;
+}
+// Only an ordinary game URL may omit one pre-image caBX from its private download. The original
+// byte and chunk limits apply. On any doubt, let the strict provider diagnose the unmodified input.
+// It still owns image structure, colour and decoding. This makes no claim about the credentials.
+function gamePngBytes(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes.length < 8 || view.getUint32(0) !== 0x89504e47 || view.getUint32(4) !== 0x0d0a1a0a)
+        return bytes;
+    let chunks = 0, start = 0, end = 0, imageBytes = 0;
+    for (let at = 8; at + 12 <= bytes.length;) {
+        const size = view.getUint32(at);
+        const next = at + 12 + size;
+        if (++chunks > 1024 || next > bytes.length)
+            return bytes;
+        const type = String.fromCharCode(bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]);
+        if (at === 8) {
+            if (type !== 'IHDR' || size !== 13)
+                return bytes;
+        }
+        else if (type === 'caBX') {
+            if (start || !size)
+                return bytes;
+            start = at;
+            end = next;
+        }
+        else if (type === 'IDAT') {
+            if (!start)
+                return bytes;
+            imageBytes += size;
+        }
+        else if (type === 'IEND') {
+            if (!imageBytes || size !== 0 || next !== bytes.length || !gamePngChecksums(view))
+                return bytes;
+            bytes.copyWithin(start, end);
+            return bytes.subarray(0, bytes.length - (end - start));
+        }
+        else if (type !== 'sRGB' && type !== 'gAMA' && type !== 'cHRM')
+            return bytes;
+        at = next;
+    }
+    return bytes;
+}
 /** Registers the game's two texture types with its Engine. */
 export function createGameTextures(engine, scope) {
     // Keep the strict PNG decoder and its ownership contract. Route other known encodings by
@@ -102,7 +164,7 @@ export function createGameTextures(engine, scope) {
                     texture.dispose();
                     throw context.signal.reason;
                 }
-                pendingPngBytes.set(context, bytes);
+                pendingPngBytes.set(context, format === 'png' ? gamePngBytes(bytes) : bytes);
                 const texture = await images.load(ref, context);
                 pngTextures.add(texture);
                 return texture;
@@ -120,8 +182,10 @@ export function createGameTextures(engine, scope) {
                 texture.dispose();
         }
     });
-    // Textures painted in code: each call puts its texture under a key of its own, and its lease ends it.
-    const paintedType = createAssetType('egret.browser-game.painted', isTexture), painted = new Map();
+    // Textures painted in code: each call puts its texture under a key of its own, and its lease ends it. The key of a
+    // texture that has ended names a later one, so the keys, and the IDs the Engine keeps for them, are no more than the
+    // textures alive at once.
+    const paintedType = createAssetType('egret.browser-game.painted', isTexture), painted = new Map(), paintedKeys = new WeakMap(), freePaintedKeys = [];
     let paintedCount = 0;
     let staticGraphicsPending = false;
     engine.assets.register(paintedType, {
@@ -133,6 +197,11 @@ export function createGameTextures(engine, scope) {
             return texture;
         },
         dispose(texture) {
+            const key = paintedKeys.get(texture);
+            paintedKeys.delete(texture);
+            // Its entry has left the Engine's routing, so its key is free for a later texture.
+            if (key !== undefined)
+                freePaintedKeys.push(key);
             texture.dispose();
         }
     });
@@ -150,8 +219,9 @@ export function createGameTextures(engine, scope) {
             // Larger than the 2D image limits: 4,096 pixels on an edge, 4,194,304 in all.
             throw new EgretError('BROWSER_GAME_OPTIONS_INVALID', { cause });
         }
-        const key = 'painted-' + ++paintedCount;
+        const key = freePaintedKeys.pop() ?? 'painted-' + ++paintedCount;
         painted.set(key, texture);
+        paintedKeys.set(texture, key);
         try {
             const lease = await engine.assets.acquire(createAssetRef(paintedType, key), { signal: owner.signal });
             try {
@@ -163,9 +233,12 @@ export function createGameTextures(engine, scope) {
             }
         }
         finally {
-            // Not loaded (the scope ended first): the texture is ended here.
-            if (painted.delete(key))
+            // Not loaded (the scope ended first): the texture is ended here, and its key is free again.
+            if (painted.delete(key)) {
+                paintedKeys.delete(texture);
+                freePaintedKeys.push(key);
                 texture.dispose();
+            }
         }
     };
     return {

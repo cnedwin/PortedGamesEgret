@@ -137,6 +137,7 @@ These files now probe live Egret Bones pose and mesh sharing. The original defer
 ### 14. 单骨皮片的实例化仍需接入共享绘制 · Instancing rigid cutouts in shared drawing — 未解决 / open
 <!-- engine-note: {"id":"LanternShadows#14","status":"open","topic":"bones-rigid-region-instancing","workaround":["src/puppets.mjs","test/perf/gpu-bench.mjs"]} -->
 
-- 第一幕固定回放中，100 个悟空分身各有 25 根骨骼、24 个皮片。关闭图集后，CPU 在提交前就要变换、裁切和打包三角形。共享 2D 绘制可合批，到这一步已经没有原始骨骼索引。游戏继续在动作过渡时实时绘制，其余符合条件的分身使用本机生成的图集。
-- [上游改动](https://github.com/cnedwin/Egret_rebuild/pull/875)提供可选单骨绑定、精确姿势缓存、顶点准备和上传优化。[独立实验](test/perf/SOLVER.md)验证了矩阵纹理与实例化。接入通用 Host 前还要保证透明绘制顺序、裁切、变形回退、资源预算和上下文恢复。游戏未增加第二个画布。
+- **现象 / What happens**　第一幕固定回放中，100 个悟空分身各有 25 根骨骼、24 个皮片。关闭图集后，CPU 在提交前就要变换、裁切和打包三角形。共享 2D 绘制可合批，到这一步已经没有原始骨骼索引。
+- **游戏里的处理 / Workaround**　游戏继续在动作过渡时实时绘制，其余符合条件的分身使用本机生成的图集。
+- **建议 / Proposal**　[上游改动](https://github.com/cnedwin/Egret_rebuild/pull/875)提供可选单骨绑定、精确姿势缓存、顶点准备和上传优化。[独立实验](test/perf/SOLVER.md)验证了矩阵纹理与实例化。接入通用 Host 前还要保证透明绘制顺序、裁切、变形回退、资源预算和上下文恢复。游戏未增加第二个画布。
 - The shared 2D path receives expanded vertices. The separate WebGL2 probe retains slot bindings and instance transforms. Production keeps the existing atlas and live transitions until a Host path can preserve blending order, clipping, deform fallback, resource accounting and context recovery.

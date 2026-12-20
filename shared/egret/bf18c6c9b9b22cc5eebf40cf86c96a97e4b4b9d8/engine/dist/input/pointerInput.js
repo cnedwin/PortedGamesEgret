@@ -16,6 +16,11 @@ export function bindPointerSurface(input) {
 }
 /** How far, in stage units, a contact may end from where it began and still be a tap. */
 const TAP_SLOP = 12;
+/**
+ * The node budget of a pick when the options give none: the nodes one frame takes (the node limit of the shared
+ * frame capture in `@egret/runtime`), so that a stage which can be drawn can be touched.
+ */
+const STAGE_NODES = 65536;
 /** Pointer input for the stage: touches, mouse buttons and pens become contacts delivered to the nodes under them. */
 export function createPointerInput(options) {
     if (options === null || typeof options !== 'object' || Array.isArray(options))
@@ -24,7 +29,7 @@ export function createPointerInput(options) {
     let owner = requireMouseInputEngine(engine);
     const deliver = captureUiInputDelivery(engine);
     let scope = owner.scope(options.scope);
-    const width = options.width, height = options.height, maxNodes = options.maxNodes ?? 4096;
+    const width = options.width, height = options.height, maxNodes = options.maxNodes ?? STAGE_NODES;
     let observer = options.onContact;
     // Late subscribers to the same stream; the creation-time observer keeps its single slot.
     const listeners = new Set();
@@ -34,7 +39,7 @@ export function createPointerInput(options) {
         height <= 0 ||
         !Number.isInteger(maxNodes) ||
         maxNodes < 1 ||
-        maxNodes > 65536 ||
+        maxNodes > STAGE_NODES ||
         (observer !== undefined && typeof observer !== 'function'))
         throw new EgretError('POINTER_INPUT_OPTIONS_INVALID');
     owner.assertReady();
@@ -57,6 +62,21 @@ export function createPointerInput(options) {
     let browserClaim;
     let browserBegin;
     const eligible = (target) => acceptsRoutedInput(target, owner, scope, operations, maxNodes);
+    const holders = new Set();
+    function hold(holder) {
+        if (router.state === 'closed')
+            return;
+        holders.add(holder);
+        router.setInteractive(false);
+    }
+    function release(...released) {
+        if (router.state === 'closed')
+            return;
+        for (const holder of released)
+            holders.delete(holder);
+        if (holders.size === 0)
+            router.setInteractive(true);
+    }
     function closeNative() {
         if (closed)
             return;
@@ -204,7 +224,15 @@ export function createPointerInput(options) {
         releaseCapture: (session) => invoke(() => router.releaseCapture(session)),
         sync: () => invoke(() => router.sync()),
         setViewportRevision: (revision) => invoke(() => router.setViewportRevision(revision)),
-        setInteractive: (value) => invoke(() => router.setInteractive(value)),
+        // The application resumes what it and a lost rendering host suspended, not a page that cannot be mapped.
+        setInteractive: (value) => invoke(() => {
+            if (typeof value !== 'boolean')
+                router.setInteractive(value);
+            else if (value)
+                release('application', 'host');
+            else
+                hold('application');
+        }),
         dispose: retire,
         observe: (listener) => {
             if (typeof listener !== 'function')
@@ -256,7 +284,9 @@ export function createPointerInput(options) {
                     if (browserClaim === callback)
                         browserClaim = undefined;
                 };
-            }
+            },
+            hold: holder => invoke(() => hold(holder)),
+            release: holder => invoke(() => release(holder))
         }));
         owner.assertReady();
         scope.assertOpen();

@@ -76,6 +76,22 @@ export function createKit(host, parent, { prefix='ui', semanticParent, scope: su
       d.x=(config.align==='center'?(config.width-contentW)/2:config.align==='right'?config.width-contentW:0)-bounds.x*fit;
       d.y=(config.height>0?Math.max(0,(config.height-count*h)/2):0)+index*h-bounds.y*fit;
     }
+    // Own a single atlas label per row, retaining it across content changes
+    // and reusing it when wrapping or orientation adds a line back.
+    function createRow(i,desired){
+      const slot={label:null,key:null,desired,active:true};
+      host.track(game.createAtlasLabel({...desired,scope}).then(async made=>{
+        if(disposed||closed||root.isDisposed){made.dispose();return;}
+        slot.label=made;root.addChild(made.display);
+        made.set(slot.desired);await made.ready;
+        if(!disposed&&!closed&&!root.isDisposed){
+          made.display.visible=slot.active&&root.visible;
+          made.setRasterActive(made.display.visible);
+          align(slot,i,slot.count);host.requestPublish();
+        }
+      }).catch(cause=>{if(!disposed&&!closed&&!root.isDisposed)throw cause;}));
+      return slot;
+    }
     function update(){
       if(disposed||closed)return;
       root.x=config.x??0;root.y=config.y??0;root.alpha=config.alpha??1;
@@ -83,15 +99,7 @@ export function createKit(host, parent, { prefix='ui', semanticParent, scope: su
       const token=++revision;
       for(let i=0;i<rows.length;i++){
         const desired=style(rows[i]), key=JSON.stringify(desired);
-        if(!slots[i]){
-          const slot=slots[i]={label:null,key:null,desired,active:true};
-          host.track(game.createAtlasLabel({...desired,scope}).then(async made=>{
-            if(disposed||closed||root.isDisposed){made.dispose();return;}
-            slot.label=made;root.addChild(made.display);
-            made.set(slot.desired);await made.ready;
-            if(!disposed&&!closed&&!root.isDisposed){made.display.visible=slot.active&&root.visible;made.setRasterActive(made.display.visible);align(slot,i,slot.count??rows.length);host.requestPublish();}
-          }).catch(cause=>{if(!disposed&&!closed&&!root.isDisposed)throw cause;}));
-        }
+        slots[i]??=createRow(i,desired);
         const slot=slots[i];slot.active=true;slot.count=rows.length;slot.desired=desired;
         if(slot.label){
           slot.label.display.visible=root.visible;slot.label.setRasterActive(root.visible);

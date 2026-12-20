@@ -5,7 +5,7 @@ import '../vendor/node-register.mjs';
 
 const { cardGeometry } = await import('../src/ui/card.mjs');
 const { CONTROL } = await import('../src/ui/kit.mjs');
-const { planScreen } = await import('../vendor/engine/dist/web/screen.js');
+const { planScreen } = await import('@egret/engine/web/screen');
 
 const settings = [
   { kind: 'title', en: 'Settings' },

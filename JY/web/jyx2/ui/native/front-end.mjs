@@ -19,7 +19,7 @@ function abortFor(context) {
   return abort.signal;
 }
 export function createRpgFrontEnd(game,{
-  state=()=>({}),actions={},words=createShellWords(),art,artAspect=1.5,onArtworkError=()=>{},branding={},showPreparation=true,confirmCopy,
+  state=()=>({}),actions={},words=createShellWords(),art,artAspect=1.5,onArtworkError=()=>{},onTitlePrepared,branding={},showPreparation=true,confirmCopy,
   visualOptions=DEFAULT_VISUAL_OPTIONS,helpSections=DEFAULT_HELP,onError=()=>{},idPrefix='front'
 }={}) {
   preparePaintings(game);
@@ -246,10 +246,10 @@ export function createRpgFrontEnd(game,{
         load:{...tx('title.load'),disabled:()=>!ready()||titleBusy,tap:modal(saves,'load')},
         settings:{...tx('title.settings'),tap:modal(settings,'settings')},
         help:{...tx('title.help'),tap:modal(help,'help')},
-        'data-status':{text:()=>titleStatus?t(titleStatus):
+        'data-status':{text:()=>titleStatus&&!read().preparation?.blocked?t(titleStatus):
           localized(read().notice,words,showPreparation?preparationStatus(words,read().preparation):'')},
-        'data-progress':{value:()=>preparationRatio(read().preparation)??0,label:()=>t('prep.progress')},
-        data:{...tx('title.data'),disabled:()=>!available('openData')||titleBusy,tap:task('openData')},
+        'data-progress':{visible:()=>!read().preparation?.blocked,value:()=>preparationRatio(read().preparation)??0,label:()=>t('prep.progress')},
+        data:{...tx('title.data'),visible:()=>!read().preparation?.blocked,disabled:()=>!available('openData')||titleBusy,tap:task('openData')},
         retry:{...tx('action.retry'),visible:()=>preparationPolicy(read().preparation).retry,disabled:()=>!preparationPolicy(read().preparation).retry||!available('retryPreparation')||titleBusy,tap:task('retryPreparation')},
         // Cancellation must be independent of the pending preparation operation.
         cancel:{...tx('action.cancel'),visible:()=>preparationPolicy(read().preparation).cancel,disabled:()=>!preparationPolicy(read().preparation).cancel||!available('cancelPreparation'),
@@ -265,6 +265,22 @@ export function createRpgFrontEnd(game,{
         bind[name+'-caption']={text:label};
       }
       const {view,handle}=viewFor('title',buildTitle({words,art,branding,showPreparation,hasSave:!!read().canContinue}),bind);
+      // The public PlayView exposes text revisions for the caption labels,
+      // while the enclosing tool panels carry only semantics. Artwork leases
+      // are shared with installArt; missing paintings retain their native wash.
+      if(onTitlePrepared){
+        const labels=['title-name','title-subtitle','settings-caption','help-caption',
+          ...(showPreparation?['data-caption','cancel','retry']:['load-caption','new','continue'])];
+        const revisions=labels.flatMap(name=>{
+          const revision=view.textReady(name);
+          return revision&&view.shows(name)?[revision]:[];
+        });
+        void Promise.allSettled([landscape,calligraphy,...revisions]).then(()=>{
+          if(disposed||views.get('title')!==view)return;
+          onTitlePrepared();
+          game.invalidate();
+        }).catch(report);
+      }
       if(!showPreparation && !globalThis.matchMedia?.('(pointer: coarse)').matches) view.focus(ready()&&read().canContinue&&available('continueGame')?'continue':ready()&&available('newGame')?'new':'settings');
       return handle;
     }

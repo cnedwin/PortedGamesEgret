@@ -336,7 +336,7 @@ class GltfReader {
         return out;
     }
     // ---- textures and materials ------------------------------------------------
-    image(index) {
+    image(index, basis) {
         let pending = this.imageCache.get(index);
         if (pending)
             return pending;
@@ -349,11 +349,18 @@ class GltfReader {
                 ? dataUri(def.uri)?.bytes
                 : undefined;
         if ((embeddedBytes && isKtx23D(embeddedBytes)) ||
-            (!embeddedBytes && def.mimeType === 'image/ktx2' && typeof def.uri === 'string' && this.options.loadBuffer)) {
+            (!embeddedBytes &&
+                (basis || def.mimeType === 'image/ktx2') &&
+                typeof def.uri === 'string' &&
+                this.options.loadBuffer)) {
             const transcode = this.options.transcodeKtx2;
             pending = (async () => {
                 const bytes = embeddedBytes ?? (await this.options.loadBuffer(def.uri));
-                const result = await parseKtx23D(bytes, transcode ? { transcode } : {});
+                const maxEdge = this.options.maxKtx2Edge;
+                const result = await parseKtx23D(bytes, {
+                    ...(transcode ? { transcode } : {}),
+                    ...(maxEdge === undefined ? {} : { maxEdge })
+                });
                 this.imageColorSpace.set(index, result.colorSpace);
                 return result.source;
             })();
@@ -396,7 +403,7 @@ class GltfReader {
         const sampler = def.sampler !== undefined ? (this.json.samplers?.[def.sampler] ?? {}) : {};
         const wrap = (mode) => mode === 33071 ? 'clamp' : mode === 33648 ? 'mirror' : 'repeat';
         const min = sampler.minFilter;
-        const image = await this.image(imageIndex);
+        const image = await this.image(imageIndex, def.extensions?.KHR_texture_basisu?.source !== undefined);
         // A compressed chain carries its own mip levels; none can be generated for it.
         const storedLevels = isCompressedPixels3D(image) ? image.levels.length : 0;
         const texture = new Texture3D(image, {

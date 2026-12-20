@@ -91,7 +91,7 @@ function present(name, next, focus) {
   void closing.then(() => active?.definition === definition && stack.open(definition)).catch(console.error);
   ui.pick(focus, next);
   if (name === 'title') {
-    presentStaticScreen(game, next,
+    active.firstPaint = presentStaticScreen(game, next,
       ['titleHeading', 'titleLine', 'start', 'guide', 'options', 'chooseHero', 'record_boy', 'record_lotus',
         'record_sixArms', 'heroNote', 'chooseDanger', 'danger0', 'danger1', 'danger2', 'dangerNote'],
       () => active?.view === next);
@@ -320,6 +320,7 @@ await play({
   update: frame,
   onError: console.error
 });
+globalThis.egretLaunch?.stage('assets');
 screens = createScreens(game, app, {
   title: showTitle, start: startGame, hero, danger, language, setting,
   artworkUnavailable: () => { if (ready && app.screen === 'title') renderScreen('title', ui.part); },
@@ -347,14 +348,21 @@ try {
   loadFailed = true;
   console.warn('Game assets could not be loaded.', error);
   renderScreen('error', 'reload');
+  globalThis.egretLaunch?.fail();
 }
 if (!loadFailed) {
+  globalThis.egretLaunch?.stage('scene');
   hud = createHud(game, app, rules, pause);
   stick = createSeaStick(game, () => app.screen === 'play', hud.exclude);
   market = createMarketUi({ game, app, rules, sound, say, present, chooseLevel, nextWave, focusPart: ui.pick,
     suspendHud: () => hud.close(),
     restoreHud: () => { hud.arrange(); hud.enable(false); } });
+  globalThis.egretLaunch?.stage('ui');
+  await screens.portraitsReady;
   wireKeys();
   showTitle();
+  await active?.firstPaint;
+  game.invalidate();
+  await globalThis.egretLaunch?.ready();
   ready = true;
 }

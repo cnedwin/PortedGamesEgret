@@ -60,6 +60,7 @@ globalThis.egretGame=Object.freeze({
 
 let nativeFailure;
 function fail(cause) {
+  globalThis.egretLaunch?.fail();
   // If preparing the recovery UI itself failed, do not enqueue the same page again.
   const recover=status.mode==='error'?undefined:nativeFailure;
   status.error=String(cause?.stack??cause);
@@ -164,6 +165,7 @@ async function main() {
   };
   const captureGame=diagnostics?capture('game'):null;
   const phaseTime=()=>captureGame?performance.now():0;
+  globalThis.egretLaunch?.stage('assets');
   const overlay=await createWorld3DOverlay(canvas,{
     width:960,height:540,portrait:{width:390,height:760},fit:'expand',
     uiScale:{min:1,max:1.25},renderMode:'on-demand',hover:true,
@@ -193,6 +195,7 @@ async function main() {
   // Let the overlay fetch its atlases while building the shared mesh and
   // materials. The visible controls still commit before the loop starts.
   const gardenPixels = await garden;
+  globalThis.egretLaunch?.stage('scene');
   view = createView(scene, { gardenPixels, shadowSize: Number(params.get('shadowSize')) || 2048 });
   const island = prepareIsland();
   const updateIslandWindow = createIslandWindow(view.attachIsland(island.geometry));
@@ -203,7 +206,7 @@ async function main() {
     debugLabel=await overlay.game.createAtlasLabel({text:'',fontSize:12,color:0xffffff,strokeColor:0x2a1838,strokeWidth:1});
     overlay.game.stage.addChild(debugLabel.display);
   }
-  if(hud.failed){status.error=String(hud.failureCause?.stack??hud.failureCause??'UI initialization failed');status.mode='error';input.enabled=false;input.setTouchEnabled(false);input.release();return;}
+  if(hud.failed){globalThis.egretLaunch?.fail();status.error=String(hud.failureCause?.stack??hud.failureCause??'UI initialization failed');status.mode='error';input.enabled=false;input.setTouchEnabled(false);input.release();return;}
   function syncTouchControls() {
     const playing=mode==='play'&&!cardsShown&&game?.state==='play';
     input.commandMode=cardsShown?'cards':playing?'play':'menu';
@@ -392,6 +395,7 @@ async function main() {
     const real = Math.min(deltaSeconds, 1 / 20);
     now += real;
     status.frames++;
+    if (status.frames === 2 && !status.error) globalThis.egretLaunch?.ready();
     // Hit-stop: after a heavy blow the world almost holds still for a few frames.
     if (view.freeze > 0) {
       hitStop = Math.max(hitStop, view.freeze);
@@ -574,10 +578,11 @@ async function main() {
       view.renderReflection(renderer, camera);
       renderer.render(scene, camera);
     });
+  globalThis.egretLaunch?.stage('ui');
   showTitle();
   // Commit the native controls before the first expensive 3D shader warmup.
   // A failed text provider must also be able to show its recovery notice.
-  await hud.menus.ready.catch(()=>{});
+  await hud.menus.ready.catch(() => globalThis.egretLaunch?.fail());
   startWorld3DLoop(engine, fail, diagnostics?{onFrameTiming:capture('world')}:undefined);
 }
 

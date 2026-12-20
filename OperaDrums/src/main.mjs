@@ -190,6 +190,7 @@ await play({
 // The sound and the pictures load behind the engine's loading bar. The bar is shown once play has started its frames:
 // a view that `setup` awaits is not drawn (ENGINE-NOTES.md).
 document.querySelector('#boot')?.remove();
+globalThis.egretLaunch?.stage('assets');
 const loaded = await game.loading([
   createSound(game.scope, { on: settings().sound, music: settings().music }),
   ...PICTURES.map((url) => () => game.browser.loadTexture(url))
@@ -200,10 +201,12 @@ const loaded = await game.loading([
 if (!loaded) {
   // A file did not arrive: say so and offer to load the page again; the game goes no further.
   showLoadFailed();
+  globalThis.egretLaunch?.fail();
   await new Promise(() => {});
 }
 sound = loaded[0];
 if (sound.unavailable) notice = 'audioUnavailable';
+globalThis.egretLaunch?.stage('scene');
 buildWorld();
 function syncMotion() {
   game.reducedMotion = settings().reducedMotion || prefersReducedMotion();
@@ -789,7 +792,11 @@ document.title = t('pageTitle');
 // The canvas holds the page's keyboard focus; the projection names the part the views have focused.
 game.canvas.tabIndex = 0;
 game.canvas.focus({ preventScroll: true });
+globalThis.egretLaunch?.stage('ui');
 showTitle();
+await screens.titleReady();
+game.invalidate();
+await globalThis.egretLaunch?.ready();
 ready = true;
 
 // For tests and for anyone curious, from the console.

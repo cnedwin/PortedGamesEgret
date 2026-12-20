@@ -1,4 +1,4 @@
-// 存档系统：基于白鹭 7.3.0 @egret/engine/kit 的 createSaveStore + shapeOf 构建版本化安全存档。
+// 存档系统：基于白鹭 7.3.1 @egret/engine/kit 的 createSaveStore + shapeOf 构建版本化安全存档。
 // 记录 6 关战役星章、熔炉机械巨龙讨伐次数、3 关特训靶场评级、胜场、挖坑秒杀纪录以及双语/音量/减弱动画偏好。
 
 import { createSaveStore, shapeOf } from '@egret/engine/kit';

@@ -52,6 +52,7 @@ page.onClose(() => roleLifetime.abort());
 let boot, uiHost, locale;
 
 function fail(cause) {
+  globalThis.egretLaunch?.fail();
   status.error = cause;
   const message = /webgl/i.test(String(cause?.message ?? cause))
     ? (locale?.t('这台设备的浏览器不支持本游戏需要的 WebGL 2。请换一台较新的手机或电脑再试。', 'This browser does not support WebGL 2. Please try another device.') ?? '此浏览器不支持 WebGL 2。')
@@ -80,6 +81,7 @@ const LEVELS = {
 };
 
 async function main() {
+  globalThis.egretLaunch?.stage('assets');
   const settings = loadSettings(),
     coarse = page.coarse,
     level = LEVELS[settings.quality] ?? (coarse ? LEVELS.mid : LEVELS.high);
@@ -99,11 +101,16 @@ async function main() {
   markBoot('overlay.begin');
   uiHost = await createSnowUiHost(canvas, { locale, page, onError: fail });
   markBoot('overlay.end');
-  boot = createSnowBoot(uiHost, { locale });
+  boot = createSnowBoot(uiHost, { locale, covered: Boolean(globalThis.egretLaunch) });
   // Startup diagnostics can inspect the admitted native retry before World3D exists.
   page.inspect('__snowLoading', { ui: uiHost, status, get active() { return boot.active; } });
-  const progress = (k, note) => boot.progress(k, note);
+  const progress = (k, note) => {
+    boot.progress(k, note);
+    if (k < 1) globalThis.egretLaunch?.stage('scene', k);
+    else globalThis.egretLaunch?.stage('ui', .6);
+  };
 
+  globalThis.egretLaunch?.stage('scene');
   progress(0.2, '点灯');
   const engine = await createEngine({ host: createWorld3DHost(canvas) }),
     scope = engine.createScope(),
@@ -264,6 +271,7 @@ async function main() {
     debug = params.has('debug');
   let displayedLanguage = locale.lang;
   markBoot('hud.begin');
+  globalThis.egretLaunch?.stage('ui');
   const hud = await createHud(uiHost, input, settings, {
     locale,
     reload: page.reload,
@@ -615,6 +623,7 @@ async function main() {
       // Release the loading surface only once the native title is ready to operate.
       Promise.resolve(hud.ready()).then(() => boot.finish()).then(() => {
         markBoot('input');
+        globalThis.egretLaunch?.ready();
         if (params.has('auto') || params.get('at')) startGame();
         if (loadExternal) page.nextFrame(startBackgroundCharacters);
       }).catch(fail);

@@ -2,6 +2,7 @@ import { EgretError } from "./EgretError.js";
 import { recordVisualChange, releaseVisualReferences, VISUAL_STRUCTURE } from "./displayVisualState.js";
 import { engineOf } from "./engineAffinity.js";
 import { assertLive, childLists, nodes, parentOf, parents, roots, terminated } from "./displayNodeState.js";
+import { ended } from "./scopeHoldings.js";
 export { assertLive, childAtOf, childCountOf, childrenOf, isDisplayNode, isStageRoot, isTerminated, parentOf } from "./displayNodeState.js";
 // Internal state authority: validation/commit never uses overridable getters
 // or public removeChild. Public subclass hooks run only during preflight.
@@ -124,6 +125,8 @@ export function setNodeIndex(parent, child, index) {
 }
 export function terminateNode(node) {
     terminated.add(node);
+    // The one place a node becomes terminal: a scope that holds it lets go here and stays its owner. No callback runs.
+    ended(node);
     recordVisualChange(node, VISUAL_STRUCTURE);
     // A disposed node gives back the shape mask it took, and a disposed mask stops masking.
     releaseVisualReferences(node);

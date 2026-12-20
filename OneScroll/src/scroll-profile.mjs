@@ -47,7 +47,7 @@ export function createScrollProfile(renderer, phase) {
     snapshot() {
       const resources = performance.getEntriesByType('resource');
       return {
-        engine: '7.2.6', backend: 'WebGL2', measurement: 'Play requestAnimationFrame cadence and World3D CPU submission; no GPU completion timing',
+        engine: '7.3.1', backend: 'WebGL2', measurement: 'Play requestAnimationFrame cadence and World3D CPU submission; no GPU completion timing',
         readyAtMs: Math.round(readyAt ?? 0), firstTapAtMs: firstTapAt === null ? null : Math.round(firstTapAt),
         viewportCSS: { width: innerWidth, height: innerHeight, devicePixelRatio },
         actual3dPixels: { width: renderer.canvas.width, height: renderer.canvas.height },

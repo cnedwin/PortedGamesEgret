@@ -52,7 +52,7 @@ function frameMotif(){
   ])};
 }
 
-export function createScreens(game,{onLanguage,onError,coarse=false,paragraphCache}={}) {
+export function createScreens(game,{onLanguage,onError,onTitleReady,coarse=false,paragraphCache}={}) {
   function report(cause){
     if(!onError){console.error(cause);return;}
     try{void Promise.resolve(onError(cause)).catch(error=>console.error(error));}
@@ -232,6 +232,19 @@ export function createScreens(game,{onLanguage,onError,coarse=false,paragraphCac
       ...(model.kind==='pause'?{resume:()=>invoke(model.primary)}:{}),
       ...(model.modal&&model.initial?{initialFocus:model.initial}:{})};
     view=game.show(desc,options);mountedModel=model;
+    if(onTitleReady&&model.kind==='title'){
+      const title=view;
+      const names=['banner-kicker','title-heading','campaign-path','new-campaign',...Object.keys(bind)];
+      void Promise.all(names.map(name=>title.textReady(name))).then(()=>{
+        if(view!==title||current!==model)return;
+        engraving.update(title,model,getLanguage());
+        game.invalidate();
+        onTitleReady();
+        onTitleReady=undefined;
+      }).catch(error=>{
+        if(view===title&&current===model&&onTitleReady)report(error);
+      });
+    }
     try{view.scroll('page-scroll').scrollTo(offset);}catch{}
     if(focus)try{view.focus(focus);}catch{}
     if(!view.focused&&model.initial)try{view.focus(model.initial);}catch{}

@@ -4,9 +4,9 @@
 
 引擎能力矩阵基准 · Matrix baseline [Egret Rebuild 7.3.1](https://github.com/cnedwin/Egret_rebuild/releases/tag/v7.3.1) ([`bf18c6c9`](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8)) · [引擎能力矩阵 / Capability matrix](https://cnedwin.github.io/PortedGamesEgret/capabilities.html)
 
-各游戏的实际引擎版本见[版本清单](CAPABILITIES.md)或对应目录的 `vendor/SOURCE.md`。
+当前 29 款游戏统一使用白鹭引擎 7.3.1。仓库只保存一份[共享快照](shared/egret/README.md)。各游戏使用的模块和引擎版本见[版本清单](CAPABILITIES.md)和各目录的 `vendor/SOURCE.md`。
 
-See the [version list](CAPABILITIES.md) or each game's `vendor/SOURCE.md` for its actual engine revision.
+All 29 games use Egret 7.3.1 from one [shared snapshot](shared/egret/README.md). See the [version list](CAPABILITIES.md) and each game's `vendor/SOURCE.md` for the pinned modules.
 
 <!-- showcase-catalog:start -->
 <!-- Generated from showcase/games.js. Run npm run showcase:readme. -->

@@ -2,6 +2,7 @@
 // The parts of a view of play: what a part is made into, how its description and bindings are checked, how a
 // binding is read into it every frame, how it is painted, and the rows of a collection it may hold.
 import { EgretError } from '@egret/runtime';
+import { boundsOf } from '../internal/stageQueries.js';
 import { checkView, planView } from './gameView.js';
 /** No area: the bounds of a part that is not on the stage. */
 export const EMPTY = Object.freeze({ x: 0, y: 0, width: 0, height: 0 });
@@ -214,7 +215,7 @@ export function placeImage(item) {
         return;
     const { width, height } = item.rect;
     const border = borderWidth(item);
-    const source = item.image.getBounds();
+    const source = boundsOf(item.image);
     // The cover fits inside the same edge used by the border paint.
     const scale = source.width > 0 && source.height > 0
         ? Math.min((width - border * 2) / source.width, (height - border * 2) / source.height)

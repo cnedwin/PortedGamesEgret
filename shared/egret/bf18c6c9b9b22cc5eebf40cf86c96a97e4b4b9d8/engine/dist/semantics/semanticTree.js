@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { EgretError } from '@egret/runtime';
+import { boundsOf } from '../internal/stageQueries.js';
 const rules = Object.freeze({
     group: { leaf: false, named: false, fields: ['disabled'] },
     image: { leaf: true, named: true, fields: [] },
@@ -114,7 +115,7 @@ function sameNode(a, b) {
  * a node. It is measured when it is called, so call it from `describe`.
  */
 export function semanticBoundsOf(target) {
-    const local = target.getBounds(), right = local.x + local.width, bottom = local.y + local.height;
+    const local = boundsOf(target), right = local.x + local.width, bottom = local.y + local.height;
     const corners = [
         target.localToGlobal(local.x, local.y),
         target.localToGlobal(right, local.y),

@@ -157,7 +157,7 @@ rules and runaway numbers, while feel and difficulty still need people to play.
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 · Engine commit：`78a87ea3df23bc607fb483bd08fbf842ba49afab`（v7.3.0，与 `vendor/SOURCE.md` 一致 · as in `vendor/SOURCE.md`）。
+- 引擎提交 · Engine commit：`bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1，与 `vendor/SOURCE.md` 一致 · as in `vendor/SOURCE.md`）。
 - 生成命令 · Made with（在引擎仓库里 · in the engine repository）：
 
 ```sh

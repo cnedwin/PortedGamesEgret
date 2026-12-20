@@ -102,6 +102,7 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
   let awayLines = [];
   let artworkStatus = 'loading';
   const labels = new WeakMap();
+  const mounting = new Set();
   const fonts = Object.fromEntries(Object.entries(FONTS).map(([style, choices]) => [style, availableFont(choices)]));
   const ready = prepareIllustration();
 
@@ -177,7 +178,7 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
       previous?.label?.dispose();
       const next = { key, rect, label: null };
       labels.set(node, next);
-      void game.browser.createLabel(spec).then(async (label) => {
+      const mounted = game.browser.createLabel(spec).then(async (label) => {
         try {
           await label.ready;
           if (!node.isDisposed && labels.get(node) === next) {
@@ -192,10 +193,12 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
         }
       }).catch((error) => {
         if (node.isDisposed || labels.get(node) !== next) return;
-        game.text(words, { size: size * SCALE, bold: true, color, align, layer: node, baseline: 'middle',
-          x: align === 'center' ? rect.w / 2 : 0, y: rect.h / 2 });
         console.warn('Title typography fell back to the standard game font.', error);
+        return game.text(words, { size: size * SCALE, bold: true, color, align, layer: node, baseline: 'middle',
+          x: align === 'center' ? rect.w / 2 : 0, y: rect.h / 2 }).ready;
       });
+      mounting.add(mounted);
+      mounted.then(() => mounting.delete(mounted), () => mounting.delete(mounted));
     };
   }
 
@@ -449,7 +452,11 @@ export function createScreens(game, ui, { slots, problems, preferences, uiDensit
 
   return {
     ready,
-    showTitle() { void screens.open(titlePage).catch(console.error); },
+    async showTitle() {
+      // The stack opens the page immediately, but its promise resolves on close.
+      void screens.open(titlePage).catch(console.error);
+      while (mounting.size) await Promise.allSettled(mounting);
+    },
     hideTitle() { void screens.close(titlePage).catch(console.error); },
     openSlots,
     openSettings,

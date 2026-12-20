@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { AnimationMixer3D, Mesh3D, loadGltf3D } from '../vendor/engine/dist/rendering/world3d/index.js';
+import '../vendor/node-register.mjs';
+const { AnimationMixer3D, Mesh3D, loadGltf3D } = await import('@egret/engine/world3d');
 
 const sourceHashes = {
   high: '283b13433900c654adfa1f56268ee6896ec821a6cbb7115d1a80c74bf8eb376d',

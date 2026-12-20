@@ -1,7 +1,0 @@
-// SPDX-License-Identifier: Apache-2.0
-// Explicit WebGPU entry for the world3d scene graph. It shares the orbit
-// controls, browser loaders and Engine clock binding with the WebGL2 entry
-// and loads no WebGL2 module.
-export { WebGPURenderer3D, createWebGPURenderer3D } from './WebGPURenderer3D.js';
-export * from './shared3D.js';
-export { play3dAttached } from './BrowserPlay3D.js';

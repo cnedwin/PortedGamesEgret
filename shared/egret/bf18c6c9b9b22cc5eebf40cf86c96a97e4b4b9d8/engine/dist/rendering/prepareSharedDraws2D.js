@@ -1,6 +1,6 @@
 import { isImageData2D, isSharedGeometry2D, isSharedMaterial2D, isTexturedGeometry2D } from '@egret/contracts';
 import { fitEffectTargets2D, prepareEffects2D } from './sharedEffects2D.js';
-import { Preparation, coordinate, clipPolygon2D, finishPolygonWinding2D } from './prepareRectangles2D.js';
+import { Preparation, strictTurn2D, coordinate, clipPolygon2D, finishPolygonWinding2D } from './prepareRectangles2D.js';
 import { TexturedPreparationBudget2D } from './texturedPreparationBudget2D.js';
 import { noteOwnedPreparationFailure } from './ownedPreparationFailure2D.js';
 import { decodeSharedSRGBByte, sharedBlendSpace2D, sharedPageChainBytes2D, sharedPageLevels2D } from './sharedColor2D.js';
@@ -500,7 +500,7 @@ function prepareSharedGeometry(frame, width, height, options, retention, engineO
     let command, m, clips = NO_CLIPS, polygons = [], vertexReservation = 0;
     // The capture shares one immutable clip list among siblings. Keep only the most recent
     // qualified list in this call. Authored motion changes its numbers in the next frame.
-    let previousClipList, previousClips = NO_CLIPS, clipBounds, quadBounds;
+    let previousClipList, previousClips = NO_CLIPS, clipBounds, submissionBounds;
     const clipCost = { preparedVertices: 0, predicates: 0, tupleComparisons: 0 };
     // What the corners of the command's texture coordinates are qualified against; undefined for a draw without a page.
     let uvDomain;
@@ -620,7 +620,7 @@ function prepareSharedGeometry(frame, width, height, options, retention, engineO
     const containedQuad = (x, y, right, bottom, alpha) => {
         if (command.opacity === 0 || m.b !== 0 || m.c !== 0 || m.a === 0 || m.d === 0 || !(x < right && y < bottom))
             return undefined;
-        const bounds = quadBounds;
+        const bounds = submissionBounds;
         if (bounds === undefined)
             return undefined;
         if (uvDomain !== undefined && (uvDomain.width > uvDomain.limit || uvDomain.height > uvDomain.limit))
@@ -652,6 +652,74 @@ function prepareSharedGeometry(frame, width, height, options, retention, engineO
             return undefined;
         preparation.edgeTests += predicates;
         return { x0, x1, y0, y1, reversed, red, green, blue, alpha };
+    };
+    // Submit a prefix of indexed triangles with no real cut. All corners are private, become
+    // read-only once placed, and only the triangles of this command can share them.
+    const prepareContainedMeshPrefix = (vertex, count, positions, indices, indexCount) => {
+        const bounds = submissionBounds;
+        if (bounds === undefined ||
+            command.opacity === 0 ||
+            m.b !== 0 ||
+            m.c !== 0 ||
+            coordinate(m.a) === 0 ||
+            coordinate(m.d) === 0 ||
+            count > indexCount ||
+            count > MAX_RETAINED_MESH_VERTICES ||
+            indexCount < 6)
+            return 0;
+        const rank = m.a > 0 === m.d > 0 ? 1 : -1;
+        const domain = uvDomain;
+        // The authored turn, diagonal rank and placed turn, plus three turns in normalization.
+        // Its six comparisons cost the same. Each containing rectangle adds four edges, each
+        // with three classifications, three turns and six comparisons. Packing pays its own turn.
+        const predicates = 6 + 24 * bounds.count;
+        const cost = { preparedVertices: 3, predicates, tupleComparisons: predicates };
+        // Bound the temporary table by both the source indices and the existing mesh scratch limit.
+        const placed = new Array(count).fill(undefined);
+        const place = (n, p) => {
+            if (placed[n] !== undefined)
+                return true;
+            p.x = placeX(p.x);
+            p.y = placeY(p.y);
+            if (p.x < bounds.left || p.x > bounds.right || p.y < bounds.top || p.y > bounds.bottom)
+                return false;
+            placed[n] = p;
+            return true;
+        };
+        let i = 0;
+        for (; i < indexCount; i += 3) {
+            if (predicates > options.maxClipEdgeTests - preparation.edgeTests)
+                break;
+            const ia = indices[i], ib = indices[i + 1], ic = indices[i + 2];
+            const a = placed[ia] ?? vertex(ia), b = placed[ib] ?? vertex(ib), c = placed[ic] ?? vertex(ic);
+            qualifySharedUVIn(a.u, a.v, domain);
+            qualifySharedUVIn(b.u, b.v, domain);
+            qualifySharedUVIn(c.u, c.v, domain);
+            // A reused corner already holds its placed coordinates. Ask the authored question
+            // on the same canonical local coordinates that vertex() would read for this index.
+            const authored = strictTurn2D(coordinate(positions[ia * 2]), coordinate(positions[ia * 2 + 1]), coordinate(positions[ib * 2]), coordinate(positions[ib * 2 + 1]), coordinate(positions[ic * 2]), coordinate(positions[ic * 2 + 1]));
+            if (authored === 0)
+                break;
+            try {
+                if (!place(ia, a) || !place(ib, b) || !place(ic, c))
+                    break;
+            }
+            catch {
+                // A range failure in placement comes after the authored and matrix charges.
+                // Start the ordinary path at this unpaid triangle to determine the first refusal.
+                break;
+            }
+            const sign = strictTurn2D(a.x, a.y, b.x, b.y, c.x, c.y);
+            if (sign !== authored * rank || !budget.tryReplayStageCost(cost))
+                break;
+            preparation.edgeTests += predicates;
+            const ordered = sign > 0 ? [a, b, c] : [c, b, a];
+            for (const point of ordered)
+                qualifySharedUVIn(point.u, point.v, domain);
+            polygons.push(ordered);
+        }
+        vertexReservation = i;
+        return i;
     };
     // `points` are fresh authored corners; they become the backing-space corners in place.
     const accept = (points) => {
@@ -783,7 +851,7 @@ function prepareSharedGeometry(frame, width, height, options, retention, engineO
                 previousClipList = engineOwned ? command.clips : undefined;
                 previousClips = clips;
                 clipBounds = engineOwned ? preparation.containedClipStackBounds(clips, viewport) : undefined;
-                quadBounds =
+                submissionBounds =
                     clipBounds ??
                         (forSubmission && clips.length < 2 ? preparation.containedClipStackBounds(clips, viewport, 0) : undefined);
             }
@@ -825,7 +893,10 @@ function prepareSharedGeometry(frame, width, height, options, retention, engineO
                         db: darkColors !== undefined ? unit(darkColors[d + 2]) : 0
                     };
                 };
-                for (let i = 0; i < g.indexCount; i += 3) {
+                const first = forSubmission && shared
+                    ? prepareContainedMeshPrefix(vertex, g.vertexCount, positions, indices, g.indexCount)
+                    : 0;
+                for (let i = first; i < g.indexCount; i += 3) {
                     accept([vertex(indices[i]), vertex(indices[i + 1]), vertex(indices[i + 2])]);
                 }
             }

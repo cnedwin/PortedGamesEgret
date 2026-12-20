@@ -1,3 +1,0 @@
-# Changes between releases
-
-- [changed-in-7-3](../cards/changes/changed-in-7-3.txt) · play play3d engine world3d web · What 7.3 changed: defaults first, then new names, each with its card.

@@ -2,7 +2,7 @@
   "schema": "egret.owned-files/1",
   "tool": "tools/vendor-game.mjs",
   "state": "complete",
-  "source": { "commit": "78a87ea3df23bc607fb483bd08fbf842ba49afab" },
+  "source": { "commit": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8" },
   "arguments": { "entries": ["@egret/engine", "@egret/engine/web/game", "@egret/engine/play", "@egret/engine/ui", "@egret/engine/ui/semantics", "@egret/engine/ui/testing", "@egret/engine/web/semantics", "@egret/engine/web/gestures", "@egret/engine/web/paragraph", "@egret/spine", "@egret/spine/web"], "agentKit": true },
   "files": {
     "@esotericsoftware__spine-core/LICENSE": { "sha256": "435774fb793b0f67892899fc934f98009e64fd90ad3ab964117274e279a0f50e", "bytes": 1468 },
@@ -72,7 +72,7 @@
     "@esotericsoftware__spine-core/dist/polyfills.js": { "sha256": "ea6080d0bc3cf57feb033ed51f33163d3abfac21d3d0d356d5e5d30a67b48452", "bytes": 1911 },
     "LICENSE": { "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4", "bytes": 11357 },
     "NOTICE": { "sha256": "45ca1fe45273afe691d3bf0d34d22c7541dac7da389a85665a8df9d8b992f070", "bytes": 1238 },
-    "SOURCE.md": { "sha256": "17ca11d00ec5b4bec5a6bba911eb5cff9ae015541d77ce42f07674fb4f37bec1", "bytes": 1196 },
+    "SOURCE.md": { "sha256": "4d566334011d2d26adde5616a7427675254c6867841844cd4764c26336b66e7c", "bytes": 1196 },
     "contracts/dist/ImageData2D.js": { "sha256": "55a68c8aa6201fda1d20d5fc80542d149002552e46fe4a9dcc4db24e94f9f787", "bytes": 5892 },
     "contracts/dist/SharedGeometry2D.js": { "sha256": "1bc39c89713b723faeb3989e12e53efecd74bef32550980a74a315b3f6efce08", "bytes": 5014 },
     "contracts/dist/SharedMaterial2D.js": { "sha256": "d9254a6e152d3c3bf33a6f3ea90e66730045d15ae13aecec523744354743fff5", "bytes": 8397 },

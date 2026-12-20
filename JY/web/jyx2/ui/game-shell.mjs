@@ -49,7 +49,15 @@ export async function showTitle({initial,baseline,autoSave,save,saveError,prefer
   const playScreen=document.querySelector('#play-screen');
   if(!title||!holder||!playScreen)throw new Error('Title host is missing');
   title.hidden=false;
-  playScreen.hidden=true;
+  title.classList.add('preparing');
+  // This second title is installed by the verified local data pack. Keep the
+  // loading notice in view until a frame containing its controls has landed.
+  let prepared=false,finished=false;
+  function reveal(){
+    if(finished)return;
+    title.classList.remove('preparing');
+    playScreen.hidden=true;
+  }
   document.querySelector('#game').dataset.phase='title';
   const requestedLanguage=search.get('lang');
   if(requestedLanguage==='zh'||requestedLanguage==='en')preferences.language=requestedLanguage;
@@ -58,6 +66,11 @@ export async function showTitle({initial,baseline,autoSave,save,saveError,prefer
   const semantics=createUiSemantics();
   let projection;
   const game=await play({...recommendedPlay,parent:holder,background:palette.night,audio:false,semantics,
+    onFrameTiming(sample){
+      if(!prepared||finished||sample.outcome!=='submitted')return;
+      prepared=false;
+      void game.browser.host.whenIdle().then(()=>requestAnimationFrame(reveal),reveal);
+    },
     arrange(g){refitDecorations(g);projection?.sync({width:g.screen.width,height:g.screen.height})}
   });
   projection=createBrowserSemantics({semantics,canvas:game.canvas,width:game.screen.width,height:game.screen.height,label:titleBranding.name[words.language]});
@@ -70,9 +83,9 @@ export async function showTitle({initial,baseline,autoSave,save,saveError,prefer
       storageUnavailable?{zh:'本機儲存暫時不可用 · 可本次遊玩',en:'Storage unavailable · play this session'}:undefined,
     preferences:{...preferences,visual:visualStyles.includes(search.get('visual'))?search.get('visual'):preferences.visual}
   };
-  let resolveSelection;
-  const selection=new Promise(resolve=>{resolveSelection=resolve});
-  let front,finished=false,places;
+  let resolveSelection,rejectSelection;
+  const selection=new Promise((resolve,reject)=>{resolveSelection=resolve;rejectSelection=reject;});
+  let front,places;
   async function start(selected) {
     if(finished)return;
     finished=true;
@@ -124,6 +137,7 @@ export async function showTitle({initial,baseline,autoSave,save,saveError,prefer
     line2:{zh:'手動存檔仍可在紀錄中讀取。',en:'Manual records remain available.'}
   };
   front=createRpgFrontEnd(game,{state,words,branding:titleBranding,art:titleArt,visualOptions,helpSections:titleHelpSections,
+    onTitlePrepared(){prepared=true;},
     showPreparation:false,confirmCopy,onError:error=>console.warn('Title operation:',error),actions:{
     continueGame(){return start(save)},
     portrait(){
@@ -158,7 +172,7 @@ export async function showTitle({initial,baseline,autoSave,save,saveError,prefer
       return {persisted};
     }
   }});
-  front.openTitle();
+  void front.openTitle().catch(rejectSelection);
   if(search.get('create')==='1'){
     const url=new URL(location.href);
     url.searchParams.delete('create');history.replaceState(history.state,'',url);

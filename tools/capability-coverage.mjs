@@ -9,10 +9,10 @@ const spineVerification = 'FivePhases/docs/SPINE43-VERIFICATION.md';
 export const COVERAGE_REVIEW = [
   {
     id: '@egret/engine/webgpu',
-    note: text('《沙画江山》在 2D 画布上选择 WebGPU。固定引擎的浏览器宿主会创建共享 2D WebGPU Host。',
-      'Sand Scroll selects WebGPU for its 2D canvas. The pinned browser game host creates the shared 2D WebGPU host.'),
-    examples: [use('SandScroll/src/main.mjs', 'createBrowserGame → 2D WebGPU',
-      "from '@egret/engine/web/game'", 'await createBrowserGame({', "'webgpu' : 'webgl2'")],
+    note: text('《沙画江山》使用 createBrowserGame 的自动选择模式。引擎探测 WebGPU，若设备在绑定画布前启动失败则回退到 WebGL2。',
+      'Sand Scroll lets createBrowserGame probe WebGPU and fall back to WebGL2 if device startup fails before canvas binding.'),
+    examples: [use('SandScroll/src/main.mjs', 'createBrowserGame → auto → 2D WebGPU',
+      "from '@egret/engine/web/game'", 'await createBrowserGame({', "params.get('backend') ?? 'auto'", 'backend,')],
   },
   {
     id: '@egret/engine/webgl2',

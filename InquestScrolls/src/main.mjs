@@ -392,6 +392,7 @@ await play({
     project(game);
     let type, index;
     const jump = params.get('case');
+    globalThis.egretLaunch?.stage('assets');
     app.pictures = createPictures(game);
     const cover = game.engine.createScope();
     try {
@@ -417,6 +418,7 @@ await play({
       window.egretGame.failed = true;
       return;
     }
+    globalThis.egretLaunch?.stage('scene');
     artIndex = index;
     app.type = type;
     app.sound = createSound(game.engine.createScope(), { sound: app.settings().sound, music: app.settings().music });
@@ -437,10 +439,22 @@ await play({
       event.preventDefault();
       moveFocus(event.shiftKey ? -1 : 1, game);
     });
+    globalThis.egretLaunch?.stage('ui');
     loading?.remove();
     if (jump && caseById(jump)) await app.go('case', jump);
     else await app.go('title');
     cover.dispose();
+    if (screen?.name === 'title' && globalThis.egretLaunch) {
+      // CanvasKit layout and browser labels use separate readiness signals.
+      const labels = [];
+      function collect(node) {
+        if (node.labelReady) labels.push(node.labelReady());
+        for (let i = 0; i < node.numChildren; i++) collect(node.getChildAt(i));
+      }
+      collect(screenLayer);
+      await Promise.all(labels);
+      game.invalidate();
+    }
     window.egretGame.ready = true;
     if (!window.egretGame.failed) void type.warm();
   },
@@ -462,3 +476,5 @@ await play({
     }
   }
 });
+if (window.egretGame.failed) globalThis.egretLaunch?.fail();
+else await globalThis.egretLaunch?.ready();

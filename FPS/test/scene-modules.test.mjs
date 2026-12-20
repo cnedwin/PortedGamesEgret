@@ -206,3 +206,72 @@ test('a disjoint identity crop rejects triangles before transforming their attri
   };
   assert.deepEqual(cropSceneModel(model, [3,-3,-3,4,3,3]).meshes, []);
 });
+
+test('background facade cuts transfer identical Egret buffers, preserve PBR objects and reuse workers', async () => {
+  const { buildPanels } = await import('../src/panel-layout.mjs');
+  const { preparePanels, PANEL_ROLES } = await import('../src/prepare-panels.mjs');
+  const { packPanel, unpackPanel } = await import('../src/panel-data.mjs');
+  const manifest = JSON.parse(await readFile(new URL('../assets/models/index.json', import.meta.url)));
+  const inputs = new Map(), assets = [], results = [], progress = [];
+  let created = 0, closed = 0;
+  const pool = preparePanels(new AbortController().signal, () => {
+    created++;
+    return {
+      postMessage(message) {
+        const { role, source, normals } = structuredClone(message);
+        queueMicrotask(() => {
+          const materials = normals.map(normalMap => ({ normalMap }));
+          const transfer = new Set();
+          const entries = [...buildPanels(role, unpackPanel(source, materials))]
+            .map(([key, value]) => [key, packPanel(value, materials, transfer)]);
+          this.onmessage({ data: structuredClone(entries, { transfer: [...transfer] }) });
+        });
+      },
+      terminate() { closed++; }
+    };
+  });
+  try {
+    for (const role of PANEL_ROLES) {
+      const spec = manifest[role];
+      const bytes = await readFile(new URL('../assets/models/' + spec.file, import.meta.url));
+      const asset = await loadGltf3D(bytes, { decodeImage: async () => ({ width:1, height:1, data:new Uint8Array(4) }) });
+      assets.push(asset);
+      inputs.set(role, { ...describeModel(asset.scene, spec), name:role });
+    }
+    for (const [role, model] of inputs) pool.enqueue(role, model);
+    const panels = await pool.complete(n => progress.push(n));
+    assert.equal(created, 2);
+    assert.equal(closed, created);
+    assert.equal(progress.at(-1), 1);
+    assert.deepEqual(progress, [...progress].sort((a, b) => a - b));
+    for (const [role, model] of inputs) {
+      for (const [key, expected] of buildPanels(role, model)) {
+        results.push(key);
+        assert.equal(fingerprint(panels.get(key), model, false), fingerprint(expected, model, false), key);
+      }
+    }
+    assert.equal(results.length, 13);
+    assert.equal(panels.size, results.length);
+  } finally {
+    for (const asset of assets) asset.dispose();
+  }
+});
+
+test('blocked and cancelled panel jobs settle without keeping a worker or detaching the source', async () => {
+  const { preparePanels } = await import('../src/prepare-panels.mjs');
+  const controller = new AbortController(), model = source();
+  const blocked = preparePanels(controller.signal, () => { throw Error('Blocked worker'); });
+  blocked.enqueue('office', model);
+  assert.equal((await blocked.complete()).size, 0);
+  let started = 0, closed = 0;
+  const running = preparePanels(controller.signal, () => {
+    started++;
+    return { postMessage() {}, terminate() { closed++; } };
+  });
+  for (const role of ['office', 'plant', 'sandbag']) running.enqueue(role, model);
+  controller.abort();
+  assert.equal((await running.complete()).size, 0);
+  assert.equal(started, 2);
+  assert.equal(started, closed);
+  assert.ok(model.meshes[0].geometry.getAttribute('position').data.byteLength > 0);
+});

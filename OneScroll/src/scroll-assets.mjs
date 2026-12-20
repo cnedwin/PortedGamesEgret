@@ -10,10 +10,11 @@ export function createCover(game, width, height) {
   // Preserve the 810 × 1440 illustration on screens wider than the design.
   const coverWidth = height * 810 / 1440;
   let ready = false;
-  void game.image(coverURL, { x: width / 2, y: height / 2, width:coverWidth, height, layer }).then(() => {
+  const settled = game.image(coverURL, { x: width / 2, y: height / 2, width:coverWidth, height, layer }).then(() => {
     ready = true;
   }).catch((error) => { if (game.scope.state === 'open') console.warn('Cover art', error); });
   return {
+    settled,
     get ready() { return ready; },
     show(visible) {
       layer.visible = visible;

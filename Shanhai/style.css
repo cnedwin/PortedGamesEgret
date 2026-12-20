@@ -9,12 +9,13 @@ canvas:focus{outline:0}
 #boot span{font-size:clamp(12px,2.2vmin,20px);letter-spacing:.6em;padding-left:.6em}
 #boot::before{content:'山海夺天';font:clamp(42px,11vmin,127px) LiuboTitle,serif;text-shadow:0 10px 40px #d8875938;margin:0 0 14px}
 :lang(en) #boot::before{content:'SHANHAI';font:600 clamp(32px,9vmin,110px) Georgia,serif}
-#boot::after{content:'';height:1px;margin-top:24px;width:min(40vw,235px);background:linear-gradient(90deg,transparent,#ecc486,transparent);animation:pulse 1.8s ease infinite alternate}
-@keyframes pulse{from{opacity:.24;transform:scaleX(.2)}to{opacity:1;transform:scaleX(1)}}
-#boot[style]::after{animation:none;transform:scaleX(var(--loaded));transition:transform .13s linear}
+#tide-meter{overflow:hidden;height:4px;width:clamp(168px,44vw,308px);margin-top:24px;background:#07161d;border:1px solid #bba3789e;border-radius:4px;box-shadow:0 0 16px #69c4c657}
+#tide-meter i{display:block;height:100%;background:linear-gradient(90deg,#579d9e,#c6e0c1,#ffe6a5);transform-origin:left;animation:tide 1.65s ease-in-out infinite}
+@keyframes tide{from{transform:translateX(-40%) scaleX(.4)}to{transform:translateX(100%) scaleX(.4)}}
+#boot[style] #tide-meter i{animation:none;transform:scaleX(var(--loaded));transition:transform .16s ease-out}
 #progress{order:1;min-height:1em;margin-top:12px;font:12px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.1em;color:#c0cfc9}
 #progress:empty{display:none}
 #boot[hidden]{display:none}
 
 #boot button{border:1px solid #e9bf78;background:#6d251e;color:#ffedcd;font:inherit;min-height:48px;padding:0 22px;cursor:pointer}
-@media(prefers-reduced-motion:reduce){#boot::after{animation:none;transition:none!important}}
+@media(prefers-reduced-motion:reduce){#tide-meter i{animation:none;transition:none!important;transform:scaleX(.3)}}

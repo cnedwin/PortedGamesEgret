@@ -7,6 +7,7 @@
 // (`createPositionalAudio3D`) that fade with distance and sit left or right. The horn, howls, shouts, knocks and splashes
 // sound where they happen; the music and the interface are not placed. Every sound is made by synth.mjs, and nothing
 // sounds before the first key or touch, as browsers ask.
+import { musicWorkerURL } from '../../bundle/workers.mjs';
 import { createAudioListener3D, createPositionalAudio3D } from '@egret/engine/webgl2/world3d';
 import { createDriveAudio } from './drive.mjs';
 import { RATE, SOUNDS } from './synth.mjs';
@@ -121,7 +122,7 @@ export function createSoundscape(scene, camera, { waters = [], volume = 0.8, mus
 
   function prepareTunes() {
     if (musicWorker || (tunes[0] && tunes[1])) return;
-    const worker = new Worker(new URL(typeof MUSIC_WORKER === 'string' ? MUSIC_WORKER : './musicWorker.mjs', import.meta.url), { type: 'module' });
+    const worker = new Worker(musicWorkerURL, { type: 'module' });
     musicWorker = worker;
     worker.onmessage = ({ data: { mood, samples } }) => {
       if (musicWorker !== worker) return;

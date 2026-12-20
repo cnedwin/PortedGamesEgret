@@ -1,3 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
+// Height-map terrain: a grid of heights that answers gameplay queries, a
+// chunked mesh whose pieces drop detail with distance, and a collision shape
+// built from the same triangles. DOM-free; decode images in the host and pass
+// the pixels in.
+import { largeProjection3D } from './detail3D.js';
 import { World3DError, requireCount3D, requireFinite3D, requirePositive3D } from './core3D.js';
 import { Attribute3D, Geometry3D } from './Geometry3D.js';
 import { createStandardMaterial3D } from './Material3D.js';
@@ -6,6 +12,7 @@ import { mat4Invert, vec3TransformMat4 } from './math3D.js';
 import { Mesh3D } from './Mesh3D.js';
 import { Object3D } from './Object3D.js';
 import { TriangleMeshShape3D } from './PhysicsMesh3D.js';
+import { terrainLodHooks3D } from './helpers3D.js';
 /** The largest height field, chunk and number of levels and chunks terrain has, and the most streamed tiles. */
 export const TERRAIN3D_LIMITS = Object.freeze({
     maxSamplesPerSide: 4097,
@@ -282,7 +289,9 @@ export class Terrain3D extends Object3D {
                     level: -1
                 };
                 mesh.name = 'terrain-chunk';
-                mesh.beforeRender = (camera) => this.select(chunk, camera);
+                const prepare = (camera, scale = 1, show = true, near) => this.select(chunk, camera, scale, show, near);
+                mesh.beforeRender = prepare;
+                terrainLodHooks3D.set(mesh, prepare);
                 this.#chunks.push(chunk);
                 this.addChild(mesh);
                 this.use(chunk, this.levels - 1);
@@ -480,19 +489,24 @@ export class Terrain3D extends Object3D {
             }
         }
     }
-    select(chunk, camera) {
+    select(chunk, camera, scale = 1, show = true, near) {
         if (this.#fieldVersion !== this.field.version)
             this.rebuild();
         const sphere = chunk.mesh.worldBoundingSphere, eye = camera.matrixWorld;
-        const distance = Math.hypot(eye[12] - sphere[0], eye[13] - sphere[1], eye[14] - sphere[2]) - sphere[3];
+        if (scale > 1 && near && largeProjection3D(camera, sphere, near, chunk))
+            scale = 1;
+        const distance = (Math.hypot(eye[12] - sphere[0], eye[13] - sphere[1], eye[14] - sphere[2]) - sphere[3]) * scale;
         let level = distance <= this.lodDistance ? 0 : Math.floor(Math.log2(distance / this.lodDistance)) + 1;
         level = Math.max(0, Math.min(this.levels - 1, level + this.lodBias));
-        if (level !== chunk.level)
-            this.use(chunk, level);
+        return level === chunk.level ? chunk.mesh.geometry : this.use(chunk, level, show);
     }
-    use(chunk, level) {
-        chunk.mesh.geometry = chunk.geometries[level] ??= this.build(chunk, level);
-        chunk.level = level;
+    use(chunk, level, show = true) {
+        const geometry = (chunk.geometries[level] ??= this.build(chunk, level));
+        if (show) {
+            chunk.mesh.geometry = geometry;
+            chunk.level = level;
+        }
+        return geometry;
     }
     build(chunk, level) {
         const field = this.field, stride = 1 << level;

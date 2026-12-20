@@ -72,6 +72,7 @@ window.egretGame = { status };
 let showFatal;
 
 function fail(cause) {
+  globalThis.egretLaunch?.fail();
   if (status.error !== null) return;
   status.error = String(cause?.message ?? cause);
   console.error(cause);
@@ -107,6 +108,7 @@ let holdAt = null;
 const HEIGHT = { yulin: 1.8, tiger: 1.77, vanguard: 1.88, plume: 1.8, archer: 1.76 };
 
 async function main() {
+  globalThis.egretLaunch?.stage('assets');
   const coarse = matchMedia('(pointer: coarse)').matches;
   const backend = params.get('backend') === 'webgpu' && navigator.gpu ? 'webgpu' : 'webgl2';
   const requestedQuality = params.get('quality') ?? (settings.quality === 'auto' ? 'auto' : settings.quality);
@@ -187,7 +189,7 @@ async function main() {
   const tester = createUiTester({ semantics, update: () => ui.invalidate() });
   const hud = createHud(ui, { touch: coarse, semantics });
   const screens = createScreens(ui, {
-    coarse, onError: fail,
+    coarse, onError: fail, onTitleReady:()=>globalThis.egretLaunch?.ready(),
     onLanguage: () => {
       setLanguage(getLanguage() === 'zh' ? 'en' : 'zh');
       showLanguage();
@@ -507,6 +509,7 @@ async function main() {
     sound?.music('air');
     screens.loading(t('loading'));
     await showLineup(value => screens.progress(value, t('loadingMen')));
+    globalThis.egretLaunch?.stage('ui');
     lineup.focus = null;
     save.refresh();
     const marks = Object.entries(save.data.marks)
@@ -1545,6 +1548,7 @@ async function main() {
   });
   document.querySelector('#boot')?.classList.add('done');
 
+  globalThis.egretLaunch?.stage('scene');
   const duel = params.get('duel');
   if (params.has('practice')) await practice(params.get('practice'),{
     vs:params.get('vs'), place:params.get('place'), level:Number(params.get('level')), fullKit:params.get('kit')==='full'
@@ -1553,7 +1557,8 @@ async function main() {
     const [me, ...foes] = duel.split(',');
     run = { regiment: me, loadout: params.has('auto') ? loadout(me) : playerLoadout(me), stages: [{ index: 0, place: params.get('place') ?? 'county', foes, level: Number(params.get('level') ?? 0.5), double: foes.length > 1, health: foes.length > 1 ? 0.8 : 1 }], at: 0, scores: [], free: true };
     await begin(run.stages[0]);
-  } else await title();
+  } else return title();
+  globalThis.egretLaunch?.ready();
 }
 
 main().catch(fail);

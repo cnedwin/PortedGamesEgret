@@ -5,10 +5,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../vendor/node-register.mjs';
 
-const { Object3D, serializeScene3D } = await import('@egret/engine/world3d');
+const { Mesh3D, Object3D, createPerspectiveCamera3D, createTransformGizmo3D, serializeScene3D } = await import('@egret/engine/world3d');
 const { CAMP_PIECES, createCamp } = await import('../src/play/camp.mjs');
 
 const yard = { station: { x: 0, z: 0 }, heightAt: () => 0 };
+test('the engine keeps every placement handle out of camp shadows', () => {
+  const gizmo = createTransformGizmo3D(createPerspectiveCamera3D(), { size: 0.16 });
+  let handles = 0;
+  gizmo.traverse(node => {
+    if (node instanceof Mesh3D) {
+      handles++;
+      assert.equal(node.castShadow, false);
+    }
+  });
+  assert.ok(handles > 0);
+});
+
 const laidOut = () => {
   const camp = createCamp(new Object3D(), null, null, yard);
   for (const piece of CAMP_PIECES) camp.add(piece.key);

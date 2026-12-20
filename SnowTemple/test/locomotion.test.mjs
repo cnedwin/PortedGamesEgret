@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LOCOMOTION, sampleLocomotion } from '../src/view/locomotion.mjs';
-import { quatFromEuler, quatMultiply, vec3TransformQuat } from '../vendor/engine/dist/rendering/world3d/math3D.js';
+import '../vendor/node-register.mjs';
+const { quatFromEuler, quatMultiply, vec3TransformQuat } = await import('@egret/engine/world3d');
 
 const posed = ['hips', 'spine', 'head', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR', 'armL', 'foreL', 'armR', 'foreR'];
 

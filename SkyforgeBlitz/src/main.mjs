@@ -210,6 +210,7 @@ async function mountOverlayStage() {
 
 const progress = document.querySelector('#loading progress');
 async function boot() {
+  globalThis.egretLaunch?.stage('assets');
   if (progress) progress.value = 2;
   const forceHq = params.get('hq') === '1';
   app.renderer = useWebGPU
@@ -229,6 +230,7 @@ async function boot() {
     app.renderer.postProcess.fxaa = false;
   }
 
+  globalThis.egretLaunch?.stage('scene');
   if (progress) progress.value = 3;
   await mountOverlayStage();
 }
@@ -303,11 +305,13 @@ function scheduleLayout() {
 }
 
 await boot();
+globalThis.egretLaunch?.stage('ui');
 if (progress) progress.value = 4;
 await app.go(params.get('screen') ?? 'title');
 
 if (!screen) throw new Error('Could not create the initial screen');
 document.querySelector('#loading')?.remove();
+globalThis.egretLaunch?.ready();
 window.egretGame = {
   app,
   get screen() {

@@ -14,7 +14,7 @@ import { prepareSharedBatches2D } from '../../rendering/preparedSharedBatches2D.
 import { sharedFrameProfileRefusal2D, sharedPageLevelLayout2D, sharedPageChainBytes2D, sharedTargetChannel2D } from '../../rendering/sharedColor2D.js';
 import { runOwnedPreparationScope } from '../../rendering/ownedPreparationFailure2D.js';
 import { planSharedStorageFees2D, withSharedReadbackLayout2D, checkSharedCapacity2D, materializeSharedPages2D, SharedStorageError2D } from '../shared/sharedSubmissionStorage2D.js';
-import { planSharedWebGL2Arenas, checkSharedWebGL2ArenaCapacity, qualifySharedWebGL2Alignment, packSharedWebGL2Vertices, packSharedWebGL2Uniforms, packSharedWebGL2RegionTable } from './sharedWebGL2Arena.js';
+import { planSharedWebGL2Arenas, checkSharedWebGL2ArenaCapacity, qualifySharedWebGL2Alignment, packSharedWebGL2Vertices, SharedWebGL2VertexUpload, packSharedWebGL2Uniforms, packSharedWebGL2RegionTable } from './sharedWebGL2Arena.js';
 import { createRetentionLedger } from '../shared/sharedRetentionLedger.js';
 import { addResourceTotal, createImagesHighWater, createPageCopyDiagnostics, createPendingHighWater, createResourceTotals, createReuseDiagnostics, createUnknownNativeDiagnostics, raiseImagesHighWater, raisePendingHighWater, sharedResourceStatus } from '../shared/sharedResourceDiagnostics.js';
 import { GLNativeSession, glFailure, isGLFailure } from './webgl2Native.js';
@@ -115,6 +115,7 @@ class SharedGLHost {
     };
     pool = createRetentionLedger(this.token, this.resourceReuse);
     scratch = new PreparedBatchScratch2D();
+    vertexUpload = new SharedWebGL2VertexUpload();
     /** The prepared draws of the last ordinary frame. A Host that is not active keeps none. */
     retention = new SharedPreparationRetention2D();
     records = new Set();
@@ -383,6 +384,7 @@ class SharedGLHost {
         if (this.state === 'closed' || this.state === 'closing' || this.state === 'failed' || this.state === 'stopped')
             return;
         this.state = 'stopped';
+        this.vertexUpload.clear();
         const failure = glFailure('WEBGL2_STOPPED');
         this.ready?.reject(failure);
         this.cancelRestore();
@@ -455,6 +457,7 @@ class SharedGLHost {
         this.layers.dropAll();
         this.pool.invalidate();
         this.pages.clear();
+        this.vertexUpload.clear();
         this.resourceReadyBytes = 0;
         this.resourcePinnedBytes = 0;
         this.resourcePinnedEntries = 0;
@@ -1767,7 +1770,7 @@ class SharedGLHost {
             // copied into one block first.
             if (vertex >= 0) {
                 gl.bindBuffer(gl.ARRAY_BUFFER, record.leases[vertex].handle.resource.value);
-                gl.bufferSubData(gl.ARRAY_BUFFER, 0, packSharedWebGL2Vertices(p.arena));
+                this.vertexUpload.write(p.arena, rows => gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows));
             }
             if (uniform >= 0) {
                 gl.bindBuffer(gl.UNIFORM_BUFFER, record.leases[uniform].handle.resource.value);
@@ -1951,7 +1954,10 @@ class SharedGLHost {
         // The page each texture unit after the first holds. A unit keeps its page until a batch needs another there.
         const units = [];
         const table = arena.regionTable;
+        // Effect passes set their own blend factors. Re-establish them on the first draw after every bind.
+        let lastBlend;
         const bindDraw = () => {
+            lastBlend = undefined;
             program = this.program;
             bound = -1;
             gl.activeTexture(gl.TEXTURE0);
@@ -2073,8 +2079,10 @@ class SharedGLHost {
                 gl.activeTexture(gl.TEXTURE0);
             }
             gl.bindBufferRange(gl.UNIFORM_BUFFER, 0, record.leases[uniform].handle.resource.value, range.uniformOffset, 128);
-            const blend = sharedWebGL2BlendFactors(material.blend);
-            gl.blendFuncSeparate(...blend);
+            if (lastBlend !== material.blend) {
+                gl.blendFuncSeparate(...sharedWebGL2BlendFactors(material.blend));
+                lastBlend = material.blend;
+            }
             gl.drawArrays(gl.TRIANGLES, range.firstVertex, draw.vertexCount);
             this.frameDrawCalls++;
         };
@@ -2630,6 +2638,7 @@ class SharedGLHost {
         const barrier = deferred();
         this.closing = barrier.promise;
         this.state = 'closing';
+        this.vertexUpload.clear();
         this.cleanupOutcome = 'pending';
         this.cancelRestore();
         this.retention.clear();
@@ -2724,6 +2733,9 @@ class SharedGLHost {
             lastCallbackFailure: this.lastCallbackFailure,
             cleanupOutcome: this.cleanupOutcome
         });
+    }
+    observeSharedPreparation() {
+        return this.retention.observe();
     }
     getFrameDrawCalls() {
         return this.frameDrawCalls;

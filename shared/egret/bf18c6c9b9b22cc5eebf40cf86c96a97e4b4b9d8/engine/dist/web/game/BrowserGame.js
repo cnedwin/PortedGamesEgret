@@ -7,10 +7,12 @@ import { createBrowserTextWork } from '../text/browserTextWork.js';
 import { createBrowserStaticLayers } from '../shared/browserStaticLayers.js';
 import { createGameTextures } from './BrowserGameTextures.js';
 import { createGameFrameUsage } from './browserGameFrameUsage.js';
+import { boundsOf } from '../internal/stageQueries.js';
 import { createTextRasterCache } from '@egret/engine/text';
 import { createGameLabels } from './browserGameLabels.js';
 import { createBrowserFrameLoop } from '../loop.js';
 import { createBrowserPointerInput } from '../pointer.js';
+import { releaseBrowserPointerHost } from '../input/BrowserPointerInput.js';
 import { createBrowserKeyboardInput } from '../keyboard.js';
 import { createBrowserStatsPanel } from './BrowserStatsPanel.js';
 import { planScreen } from '../screen.js';
@@ -173,18 +175,44 @@ export function gameDiagnostics(onError, passing) {
         // A failure the game recovers from by itself, such as a frame refused while the Host restores its device, is not told.
         if (diagnostic.severity !== 'error' || passing?.(diagnostic) === true)
             return;
-        const error = diagnostic.cause ?? new EgretError(diagnostic.code);
-        if (onError !== undefined) {
-            onError(error);
-            return;
-        }
-        const tell = globalThis.reportError;
-        if (typeof tell === 'function')
-            tell(error);
-        // A page without reportError still shows a promise that nothing handled.
-        else
-            void Promise.reject(error);
+        tellError(onError, diagnostic.cause ?? new EgretError(diagnostic.code));
     };
+}
+/** Tells an error the game can only report: to `onError`, or to the page, where the console shows it. */
+function tellError(onError, error) {
+    if (onError !== undefined) {
+        onError(error);
+        return;
+    }
+    const tell = globalThis.reportError;
+    if (typeof tell === 'function')
+        tell(error);
+    // A page without reportError still shows a promise that nothing handled.
+    else
+        void Promise.reject(error);
+}
+/**
+ * Tells what a listener of the game threw, as `tellError` does, and never throws itself, so that the other listeners
+ * and the game go on: when `onError` throws as well, the page is told of both, as the screen stack tells them.
+ */
+function tellListenerError(onError, error) {
+    const page = (what) => {
+        try {
+            tellError(undefined, what);
+        }
+        catch {
+            // Nothing is left to tell.
+        }
+    };
+    if (onError === undefined)
+        return page(error);
+    try {
+        onError(error);
+    }
+    catch (again) {
+        page(error);
+        page(again);
+    }
 }
 /**
  * The options of a game, read in the order they always were and refused together with `BROWSER_GAME_OPTIONS_INVALID`
@@ -244,6 +272,8 @@ function readGameOptions(options) {
                 typeof options.renderRetry.shouldRetry !== 'function')) ||
         (onWarning !== undefined && typeof onWarning !== 'function') ||
         [options.pointer, options.keyboard, options.hover, options.autoStart, options.stats, options.staticLayers].some(flag => flag !== undefined && typeof flag !== 'boolean') ||
+        (options.inputMaxNodes !== undefined &&
+            (!Number.isInteger(options.inputMaxNodes) || options.inputMaxNodes < 1 || options.inputMaxNodes > 65536)) ||
         !GAME_FITS.includes(options.fit ?? 'none') ||
         typeof wholeScale !== 'boolean' ||
         (wholeScale && (plannedFit(options.fit ?? 'none') === undefined || pixelRatio !== 1)) ||
@@ -398,24 +428,73 @@ export async function createBrowserGame(options) {
         };
         const frameNow = () => frame;
         const stageSize = () => frame;
+        const inputBudget = options.inputMaxNodes === undefined ? {} : { maxNodes: options.inputMaxNodes };
         const pointer = options.pointer === false
             ? undefined
-            : createBrowserPointerInput({ engine, scope, width, height, size: stageSize });
+            : createBrowserPointerInput({ engine, scope, width, height, size: stageSize, ...inputBudget });
         const keyboard = options.keyboard === false ? undefined : createBrowserKeyboardInput({ engine, scope });
-        const hover = options.hover === true
-            ? scope.use((await import('../hover.js')).createBrowserHoverInput({
+        // The entry makes the input; the adapter's own module, which the entry re-exports, lets the game take the adapter
+        // over for its rendering host, so that a lost context holds the adapter and leaves the input as it is.
+        const [hoverModule, hoverHost] = options.hover === true
+            ? await Promise.all([import('../hover.js'), import('../input/BrowserHoverInput.js')])
+            : [undefined, undefined];
+        const hover = hoverModule === undefined
+            ? undefined
+            : scope.use(hoverModule.createBrowserHoverInput({
                 engine,
                 scope,
                 canvas,
                 width,
                 height,
                 size: stageSize,
+                ...inputBudget,
                 ...(onError === undefined ? {} : { onError })
-            }))
-            : undefined;
+            }));
+        if (hover !== undefined)
+            hoverHost?.takeBrowserHoverHost(hover);
+        // A lost WebGL context suspends pointer input for the Host and holds the hover adapter. While the Host restores
+        // its context or device, the game notes the loss and tells it; the first frame drawn on the restored one ends both
+        // and is told. A suspension the application asked for itself stays.
+        const contextListeners = new Set();
+        const tellContext = (change) => {
+            for (const listener of [...contextListeners])
+                try {
+                    listener(change);
+                }
+                catch (cause) {
+                    tellListenerError(onError, cause);
+                }
+        };
+        let lost = false, drawnGeneration;
+        const noteLoss = () => {
+            if (lost)
+                return;
+            lost = true;
+            tellContext('lost');
+        };
+        /** After a frame drawn on `generation`: whether it is the first on a context or device made again since a loss. */
+        const drewOn = (generation) => {
+            const restored = lost || (drawnGeneration !== undefined && generation !== drawnGeneration);
+            drawnGeneration = generation;
+            if (restored) {
+                if (pointer !== undefined)
+                    releaseBrowserPointerHost(pointer);
+                if (hover !== undefined)
+                    hoverHost?.releaseBrowserHoverHost(hover);
+            }
+            return restored;
+        };
+        /** Told once the frame is kept; a loss the game did not see while it lasted is told first. */
+        const tellRestored = () => {
+            noteLoss();
+            lost = false;
+            tellContext('restored');
+        };
         const panel = (stats = options.stats === true ? createBrowserStatsPanel({ canvas, label: backend }) : undefined);
         let drawn;
+        const readPreparation = options.measureSharedFrames ? host.observeSharedPreparation?.() : undefined;
         let lastDrawAccepted = false;
+        let lastPreparation;
         const warn = (warning) => {
             tellAgent(Object.freeze(warning));
             if (onWarning === undefined)
@@ -444,8 +523,10 @@ export async function createBrowserGame(options) {
                 labels.waitAtlas();
             }
             // Nothing is drawn while the Host restores its context or device; the next frame after it is.
-            if (restoring())
+            if (restoring()) {
+                noteLoss();
                 return undefined;
+            }
             const pending = redraw, nextRevision = revision?.revision, nextLayer = staticCache?.api.revision ?? 0, nextScreen = screen, nextGeneration = revision === undefined ? -1 : host.getSessionStatus().generation;
             {
                 let frame;
@@ -454,8 +535,10 @@ export async function createBrowserGame(options) {
                 }
                 catch (cause) {
                     // A context or device lost while this frame was drawn: the Host restores it, and a later frame is drawn.
-                    if (restoring())
+                    if (restoring()) {
+                        noteLoss();
                         return undefined;
+                    }
                     if (!(cause instanceof EgretError) || cause.code !== 'FRAME_IMAGE_BUDGET')
                         throw cause;
                     frameUsage.refuse(cause);
@@ -464,6 +547,7 @@ export async function createBrowserGame(options) {
                 drawn = frame;
                 if (firstSubmit === undefined)
                     firstSubmit = performance.now();
+                const restored = drewOn(host.getSessionStatus().generation);
                 // A refused frame leaves the dirty request pending; a late mutation after capture is not acknowledged.
                 if (nextRevision !== undefined) {
                     lastFrame = given;
@@ -473,7 +557,9 @@ export async function createBrowserGame(options) {
                     lastGeneration = nextGeneration;
                     shownRedraw = pending;
                 }
-                frameUsage.measure(frame);
+                frameUsage.measure(frame, readPreparation?.());
+                if (restored)
+                    tellRestored();
                 return frame;
             }
         };
@@ -485,6 +571,8 @@ export async function createBrowserGame(options) {
                 : (given) => {
                     const result = drawFrame(given);
                     lastDrawAccepted = result !== undefined;
+                    if (readPreparation)
+                        lastPreparation = frameUsage.current().preparation;
                     return result;
                 }
         };
@@ -495,14 +583,23 @@ export async function createBrowserGame(options) {
             frame: frameNow,
             ...(revision === undefined
                 ? // While the Host restores its context or device, nothing is drawn; time and input still advance.
-                    { shouldRender: () => !restoring() }
+                    {
+                        shouldRender: () => {
+                            if (!restoring())
+                                return true;
+                            noteLoss();
+                            return false;
+                        }
+                    }
                 : {
                     shouldRender: () => {
                         // Raster packing/disposal is work that must settle even when a static frame is retained.
                         labels.sweep();
                         labels.waitAtlas();
-                        if (restoring())
+                        if (restoring()) {
+                            noteLoss();
                             return false;
+                        }
                         return (lastRevision !== revision.revision ||
                             lastLayerRevision !== (staticCache?.api.revision ?? 0) ||
                             lastGeneration !== host.getSessionStatus().generation ||
@@ -516,7 +613,11 @@ export async function createBrowserGame(options) {
                 : {
                     onFrameTiming: (sample) => {
                         const outcome = sample.outcome === 'rendered' ? (lastDrawAccepted ? 'submitted' : 'refused') : sample.outcome;
-                        onFrameTiming(Object.freeze({ ...sample, outcome }));
+                        onFrameTiming(Object.freeze({
+                            ...sample,
+                            outcome,
+                            ...(outcome === 'submitted' && lastPreparation !== undefined ? { preparation: lastPreparation } : {})
+                        }));
                     }
                 }),
             ...(options.beforeRender === undefined ? {} : { beforeRender: options.beforeRender }),
@@ -618,6 +719,15 @@ export async function createBrowserGame(options) {
                     screenListeners.delete(listener);
                 };
             },
+            onContextChange(listener) {
+                if (typeof listener !== 'function')
+                    throw invalid();
+                if (disposal === undefined)
+                    contextListeners.add(listener);
+                return () => {
+                    contextListeners.delete(listener);
+                };
+            },
             loop: made,
             pointer,
             keyboard,
@@ -643,7 +753,7 @@ export async function createBrowserGame(options) {
                     typeof node.getBounds !== 'function' ||
                     !(typeof cssPixels === 'number' && cssPixels >= 0 && Number.isFinite(cssPixels)))
                     throw invalid();
-                const drawn = node.getBounds(), box = canvas.getBoundingClientRect();
+                const drawn = boundsOf(node), box = canvas.getBoundingClientRect();
                 const laidOut = box.width > 0 && box.height > 0;
                 const halfX = (cssPixels / 2) * (laidOut ? frame.width / box.width : 1);
                 const halfY = (cssPixels / 2) * (laidOut ? frame.height / box.height : 1);
@@ -695,6 +805,7 @@ export async function createBrowserGame(options) {
                     panel?.dispose();
                     unfit();
                     screenListeners.clear();
+                    contextListeners.clear();
                     // The scope ends the labels; then the cache they were drawn from can end, before the Engine does.
                     scope.dispose();
                     await labels.close();

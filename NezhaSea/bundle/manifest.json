@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "esbuild": "0.28.2",
-  "engine": "78a87ea3df23bc607fb483bd08fbf842ba49afab",
+  "engine": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
   "inputs": {
-    "index.html": "b9edca465041970dabe1a188c027b56cec776f4775e24989563062ede71c1076",
+    "index.html": "088228b3e813a85afb41be7092a9b5044301267925473ece2d8030a7771a9634",
     "src/actor-art.mjs": "0a5925269d864f59ac996f28bdcc89e60893fb03cf342d87a33615f19081726d",
     "src/audio-render.mjs": "ee3296773ab4728d582fd4b2b44f1e89ee7be5d9effd07caba54a97a4dad4416",
     "src/audio-synth.mjs": "cf770cf6f1b2c833f900ce9d77f3cb38bb4bf10803d0dd9460a16fb223244190",
     "src/i18n.mjs": "55fea973a60f234db802be0a6fd733afd5e2f978b5a56506361e0d2c899e2717",
-    "src/main.mjs": "be49f2e7d17f59d97b190273eb968e99a375e72e310ee63741de8bc697654b29",
-    "src/present-static-screen.mjs": "8551efc16ecd13f616c6bb36d1935542ee28cc0e2275dbe7cfc30af03fd88a5b",
+    "src/main.mjs": "05fc233c47a306b26055fc9c38b9623dd2acff1e3124add8126979d128df4801",
+    "src/present-static-screen.mjs": "64258af638caa922a9da336d266ebdc73ad6b4486d21447e438bea4795dff122",
     "src/saves.mjs": "085675ca92df142665da6803e4281bed087aeac72338a20a52de19d03c8d2542",
     "src/sea-stick.mjs": "2b2bf1e6a59fa035b100e9770a5451a0632f65c49febf95c2e287acf25cae9c3",
     "src/sim/data.mjs": "191acdb7671393e686741ef94641d98b899f8776aca79a098841c068e9b5ffc2",
@@ -19,12 +19,12 @@
     "src/ui-input.mjs": "763272d30c9a3bed12eda36b166ea1b7a4f09fb238034721eeade21b7f3b1366",
     "src/ui-layout.mjs": "3baf68983c30ad6cf95f1499a44f4bce1f62ce9c491c64e5e94f8e19ce644106",
     "src/ui-market.mjs": "5e2f8ee8ff630b2b460ccaed95c7a98047f088fa507b633c69fb3394dbbe3325",
-    "src/ui-screens.mjs": "c0663227622ee5dcd0decf5b54a55dc24c2ca920c105656757850068760337ba",
+    "src/ui-screens.mjs": "3a683005b5196645a5df6692d173790f866f96afec85f60a1739b5d9c2ad1070",
     "src/view.mjs": "df5b705ebf11a21bdd74000daa1b3149749e3aa7db0a3815546565f7deda64c0",
     "tools/launch-bundle/build.mjs": "bd76a66c06262e9647d8e7a4fa19d73b00e6b8adac1a3c5c7ef81f3ccf3165d4",
     "tools/launch-bundle/package-lock.json": "af670548862ddd042e4c186d387227ec45228cd9b16d3e255c501b7bfcf7ab3a",
     "tools/launch-bundle/package.json": "228d39133454cf16999d9a3165a9b89f2c77c96bcd361b3a613535c9aae0693d",
-    "vendor/SOURCE.md": "cb84d71af8653dbedb4ee23a975b9b6a8afdcd9d48123c6bad9096a314b82026",
+    "vendor/SOURCE.md": "f1dfd80b937c2efe25d203c75d83d6fc07400987e974a1a437749290c80df707",
     "vendor/contracts/dist/ImageData2D.js": "55a68c8aa6201fda1d20d5fc80542d149002552e46fe4a9dcc4db24e94f9f787",
     "vendor/contracts/dist/SharedGeometry2D.js": "1bc39c89713b723faeb3989e12e53efecd74bef32550980a74a315b3f6efce08",
     "vendor/contracts/dist/SharedMaterial2D.js": "d9254a6e152d3c3bf33a6f3ea90e66730045d15ae13aecec523744354743fff5",
@@ -338,6 +338,6 @@
     "chunk-SV7MWPHI.mjs": "4514c834e4d122572b4ceae8a60f1c4cfc005f76b4d6ddfa96aad3b9571ed456",
     "chunk-UVSZLNKB.mjs": "96f991598454df525bbf2c0078219ebb3b07aa6f26c950d87e0f665dd0d5180f",
     "chunk-ZUBLUGRG.mjs": "7ac999f0d26517bf44fc317fb2521178a346afae50e012cca3aaa2220a22709c",
-    "main.mjs": "b98686640d3641aefe10fb6004a4d36ef1c9fe18d79a4915a1d2fa9b40587b51"
+    "main.mjs": "3e8522178a63f485ac1d7848f6341ed111525052c5a61a0fae2a20085a1b0ae0"
   }
 }

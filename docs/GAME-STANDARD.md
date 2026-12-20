@@ -162,3 +162,11 @@ only `npm run create` in this repository.
 5. 在 `showcase/games.js` 登记新游戏，放入三张截图，然后运行 `npm run showcase:readme` 同步 GitHub 首页 · register the new game in `showcase/games.js` and add its three screenshots, then run `npm run showcase:readme` to refresh the GitHub homepage.
 6. **保留修复提交**：不要把一款游戏的历史压成一个提交。每个修复单独一个提交，说明里写清修了什么、怎么复现；引擎指南的卡片在证据里用 `fix:` 引用这些提交，压掉就找不回来了 · **keep the fix commits**: do not squash a game's history into one commit. Each fix is a commit of its own whose message says what it fixed and how to see it; the engine's guide cards cite these commits as `fix:` in their evidence, and a squash loses them.
 7. `node tools/duplication.mjs --write` 重新生成 [DUPLICATION.md](DUPLICATION.md)：这款游戏和另外两个以上游戏写了几乎相同的代码时，它该进模板或引擎的 kit；表里写着引擎已有的替代 · `node tools/duplication.mjs --write` makes [DUPLICATION.md](DUPLICATION.md) again: code this game wrote nearly as two or more others did belongs in the template or the engine's kit, and the table names what the engine already has.
+
+## 首帧与加载进度 · First paint
+
+- 浏览器首屏在加载引擎之前即可显示。运行 `node tools/launch-cover.mjs` 将同一模板写入各游戏入口，独立导出无需访问展示站。修改入口后重建包含 HTML 指纹的启动包。专门显示模型下载进度的《山海·夺天》保留自己的首屏。
+- 在真实资源、场景和界面准备阶段调用 `globalThis.egretLaunch?.stage('assets' | 'scene' | 'ui', fraction)`，可选的阶段进度为 0 到 1。仅当原生界面能够接收输入且关键纹理与文字已就绪时调用 `await globalThis.egretLaunch?.ready()`。网页封面使用的 CSS 图片可在对应预载链接上设置 `data-launch-backdrop`。启动失败时调用 `globalThis.egretLaunch?.fail()`，让玩家看到游戏的重试入口。
+- 冷启动时延迟首图、字体或模型，并在加载时转屏。核对第一次可见的按钮、文字、背景与交互，确认失败后仍能重试。游戏内部界面和输入继续使用引擎公开 API。
+
+Run `node tools/launch-cover.mjs` to regenerate the inline pre-engine shell, then rebuild any bundles that fingerprint the HTML. Shanhai keeps its own streaming loader. Report real asset, scene and UI stages with an optional fraction. Signal readiness once the native interface, textures and labels are ready. A CSS backdrop preload can opt into decoding with `data-launch-backdrop`. Call `fail()` to expose the game's retry path. Verify slow assets, rotation, the first usable frame and recovery.

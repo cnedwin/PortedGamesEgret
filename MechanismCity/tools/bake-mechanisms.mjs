@@ -5,51 +5,25 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 import { mechanismKey } from '../src/art/mechanism-key.mjs';
 import { PELLETS } from '../src/sim/rules.mjs';
-import * as art from '../src/art/shapes.mjs';
+import { fileURLToPath } from 'node:url';
+import { serve, launch } from '../../tools/lib/browser.mjs';
 
-const { Sprite } = await import('@egret/engine');
 const { importTiledMap } = await import('@egret/engine/tilemap');
 const { createLevelSim } = await import('../src/sim/sim.mjs');
-const { visualOf } = await import('../vendor/runtime/dist/displayVisualState.js');
-const { resolveShape } = await import('../vendor/runtime/dist/graphicsShape.js');
 
 const scale = 2;
 const samples = 2;
-const density = scale * samples;
+
 const frames = new Map();
 const levels = JSON.parse(readFileSync(new URL('../levels/levels.json', import.meta.url), 'utf8'));
-const drawings = {
-  block: ({ width, height }) => [art.drawBlock, width, height],
-  crate: ({ width, height }) => [art.drawCrate, width, height],
-  stone: ({ radius }) => [art.drawStone, radius],
-  pellet: ({ type, radius }) => [art.drawPellet, type, radius],
-  seesaw: ({ width }) => [art.drawPlank, width, 10],
-  post: () => [art.drawPost],
-  stand: () => [art.drawStand],
-  gate: ({ width, height }) => [art.drawGate, width, height],
-  plate: ({ width, height }, active) => [art.drawPlate, width, height, active],
-  ramp: ({ points }) => [art.drawRamp, points],
-  lock: ({ width, height }, active) => [art.drawLock, width, height, active],
-  spring: ({ width, height }, squeeze) => [art.drawSpring, width, height, squeeze]
-};
-
 function add(kind, spec, active = false) {
   const key = mechanismKey(kind, spec, active);
   if (!key || frames.has(key)) return;
-  const sprite = new Sprite();
-  const [draw, ...args] = drawings[kind](spec, active);
-  draw(sprite.graphics, ...args);
-  const shape = visualOf(sprite).shape;
-  const { bounds } = resolveShape(shape);
-  const left = Math.floor(bounds.x * scale) - 2;
-  const top = Math.floor(bounds.y * scale) - 2;
-  const width = Math.ceil((bounds.x + bounds.width) * scale) - left + 2;
-  const height = Math.ceil((bounds.y + bounds.height) * scale) - top + 2;
-  frames.set(key, { left, top, width, height, batches: [...shape.done, shape] });
+  frames.set(key, { kind, spec, active });
 }
 for (const level of levels) {
   const map = importTiledMap(JSON.parse(readFileSync(new URL('../levels/' + level.file, import.meta.url), 'utf8')));
-  createLevelSim(map, {
+  const sim = createLevelSim(map, {
     display(kind, spec) {
       if (kind === 'spring') {
         for (let pose = 0; pose <= 20; pose++) add(kind, spec, pose / 20);
@@ -59,48 +33,105 @@ for (const level of levels) {
       }
     }
   });
+  sim.dispose();
 }
 add('stand', {});
 for (const [type, { radius }] of Object.entries(PELLETS)) add('pellet', { type, radius });
 
-function rasterize(frame) {
-  const width = frame.width * samples;
-  const height = frame.height * samples;
-  const pixels = new Float32Array(width * height * 4);
-  for (const { positions, colors, indices } of frame.batches) {
-    for (let triangle = 0; triangle < indices.length; triangle += 3) {
-      const [a, b, c] = indices.slice(triangle, triangle + 3);
-      const [ax, bx, cx] = [a, b, c].map((i) => positions[i * 2] * density - frame.left * samples);
-      const [ay, by, cy] = [a, b, c].map((i) => positions[i * 2 + 1] * density - frame.top * samples);
-      const area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-      if (Math.abs(area) < 1e-7) continue;
-      const right = Math.min(width, Math.ceil(Math.max(ax, bx, cx)));
-      const bottom = Math.min(height, Math.ceil(Math.max(ay, by, cy)));
-      for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y < bottom; y++) {
-        for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x < right; x++) {
-          const dx = x + 0.5 - cx;
-          const dy = y + 0.5 - cy;
-          const u = ((by - cy) * dx + (cx - bx) * dy) / area;
-          const v = ((cy - ay) * dx + (ax - cx) * dy) / area;
-          const w = 1 - u - v;
-          if (u < 0 || v < 0 || w < 0) continue;
-          const alpha = colors[a * 4 + 3] * u + colors[b * 4 + 3] * v + colors[c * 4 + 3] * w;
-          const at = (y * width + x) * 4;
-          for (let channel = 0; channel < 3; channel++) {
-            const linear = colors[a * 4 + channel] * u + colors[b * 4 + channel] * v + colors[c * 4 + channel] * w;
-            pixels[at + channel] = linear * alpha + pixels[at + channel] * (1 - alpha);
-          }
-          pixels[at + 3] = alpha + pixels[at + 3] * (1 - alpha);
+// Run a local build-only page with the game's generated import map. The same
+// public BrowserGame API that prepares retained graphics in play owns all
+// clipping, gradients, geometry budgets and blending here.
+async function render({ scale, samples, requests }) {
+  const { createBrowserGame } = await import('@egret/engine/web/game');
+  const { Sprite } = await import('@egret/engine');
+  const { copyImageData2DPixels } = await import('@egret/contracts');
+  const art = await import('./src/art/shapes.mjs');
+  const drawings = {
+    block: ({ width, height }) => [art.drawBlock, width, height],
+    crate: ({ width, height }) => [art.drawCrate, width, height],
+    stone: ({ radius }) => [art.drawStone, radius],
+    pellet: ({ type, radius }) => [art.drawPellet, type, radius],
+    seesaw: ({ width }) => [art.drawPlank, width, 10],
+    post: () => [art.drawPost],
+    stand: () => [art.drawStand],
+    gate: ({ width, height }) => [art.drawGate, width, height],
+    plate: ({ width, height }, active) => [art.drawPlate, width, height, active],
+    ramp: ({ points }) => [art.drawRamp, points],
+    lock: ({ width, height }, active) => [art.drawLock, width, height, active],
+    spring: ({ width, height }, squeeze) => [art.drawSpring, width, height, squeeze]
+  };
+  const game = await createBrowserGame({
+    canvas: document.querySelector('canvas'), backend: 'webgl2',
+    width: 32, height: 32, autoStart: false
+  });
+  try {
+    const result = [];
+    for (const { kind, spec, active } of requests) {
+      const scope = game.engine.createScope();
+      const root = scope.use(new Sprite());
+      let lease;
+      try {
+        const sprite = root.addChild(new Sprite());
+        const [draw, ...args] = drawings[kind](spec, active);
+        draw(sprite.graphics, ...args);
+        const bounds = sprite.getBounds();
+        const left = Math.floor(bounds.x * scale) - 2;
+        const top = Math.floor(bounds.y * scale) - 2;
+        const width = Math.ceil((bounds.x + bounds.width) * scale) - left + 2;
+        const height = Math.ceil((bounds.y + bounds.height) * scale) - top + 2;
+        sprite.x = -left / scale;
+        sprite.y = -top / scale;
+        lease = await game.textureFromStaticGraphics(root, {
+          width: width / scale, height: height / scale, density: scale * samples
+        });
+        const pixels = copyImageData2DPixels(lease.value.imageData);
+        let binary = '';
+        for (let i = 0; i < pixels.length; i += 16384) {
+          binary += String.fromCharCode(...pixels.subarray(i, i + 16384));
         }
+        result.push({ left, top, width, height, bytes: btoa(binary) });
+      } finally {
+        lease?.release();
+        scope.dispose();
       }
     }
+    return result;
+  } finally {
+    await game.dispose();
   }
-  return pixels;
 }
 
+async function bake() {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const imports = readFileSync(new URL('../vendor/importmap.json', import.meta.url), 'utf8');
+  const server = await serve({ root });
+  let browser;
+  try {
+    browser = await launch();
+    const page = await browser.newPage();
+    const url = server.url + 'bake.html';
+    await page.route(url, route => route.fulfill({
+      contentType: 'text/html', body: '<!doctype html><script type="importmap">' + imports + '</script><canvas></canvas>'
+    }));
+    await page.goto(url);
+    const results = await page.evaluate(render, { scale, samples, requests: [...frames.values()] });
+    let index = 0;
+    for (const key of frames.keys()) frames.set(key, results[index++]);
+  } finally {
+    await browser?.close();
+    await server.close();
+  }
+}
+await bake();
+
+// Average the supersampled, straight-sRGB texture in premultiplied linear light.
+const linear = Array.from({ length: 256 }, (_, byte) => {
+  const value = byte / 255;
+  return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+});
 const srgb = (value) => Math.min(255, Math.round(255 * (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055)));
 function place(atlas, atlasWidth, frame) {
-  const pixels = rasterize(frame);
+  const pixels = Buffer.from(frame.bytes, 'base64');
   const width = frame.width * samples;
   for (let y = 0; y < frame.height; y++) {
     for (let x = 0; x < frame.width; x++) {
@@ -108,7 +139,9 @@ function place(atlas, atlasWidth, frame) {
       for (let sy = 0; sy < samples; sy++) {
         for (let sx = 0; sx < samples; sx++) {
           const at = ((y * samples + sy) * width + x * samples + sx) * 4;
-          for (let channel = 0; channel < 4; channel++) sum[channel] += pixels[at + channel];
+          const alpha = pixels[at + 3] / 255;
+          for (let channel = 0; channel < 3; channel++) sum[channel] += linear[pixels[at + channel]] * alpha;
+          sum[3] += alpha;
         }
       }
       const alpha = sum[3];

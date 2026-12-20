@@ -125,6 +125,7 @@ const app = {
 // ---- the stage ----
 let stage,ui,initial,play,backdrop;
 try {
+  globalThis.egretLaunch?.stage('assets');
   // Both canvases have independent hosts; prepare the overlay and the 3D scene concurrently.
   ({stage,ui,initial}=await prepareStartupHosts({params,startup,
     createWorld:()=>createStage(canvas,{quality:params.get('quality')??(settings.quality==='auto'?undefined:settings.quality),backend:params.get('backend')??'webgl2'}),
@@ -136,6 +137,7 @@ try {
 }
 // The one-shot raw byte promises must also be released if a later startup step fails.
 try {
+globalThis.egretLaunch?.stage('scene');
 stage.canvas = canvas;
 app.stage = stage;
 app.ui = ui;
@@ -225,12 +227,14 @@ if (straight) {
 } else {
   await backdrop(initial?.setup,initial?.prefetch);
   startup.backdrop=performance.now();
+  globalThis.egretLaunch?.stage('ui');
   app.screens.title();
   await ui.ready();
   tellLoadProblems();
 }
 stopLoadingLayout();loading.dispose();await ui.ready();
 startup.ready=performance.now();
+globalThis.egretLaunch?.ready();
 
 // For tests and for anyone curious, from the console.
 window.egretGame = {

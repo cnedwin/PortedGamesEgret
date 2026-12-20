@@ -44,6 +44,9 @@ export function afterClone3D(run) {
     if (cloneCopies)
         cloneFinish.push(run);
 }
+// A cached mirror can check its bounded observations without walking ancestors, updating
+// transforms or running an object's world-matrix callback on a reuse attempt.
+export let transformPending3D;
 /** A node of a 3D scene: its children, place, rotation and scale, and calls that move and find nodes. */
 export class Object3D {
     id = allocateId3D();
@@ -78,6 +81,9 @@ export class Object3D {
     #localDirty = true;
     #worldDirty = true;
     #worldVersion = 0;
+    static {
+        transformPending3D = node => node.#worldDirty || node.#localDirty;
+    }
     /** World version of the parent that matrixWorld was last computed from. */
     #parentVersion = -1;
     constructor(kind = 'object') {

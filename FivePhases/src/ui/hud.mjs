@@ -446,14 +446,16 @@ export function createHud({
       // across the mountains with an opaque lower sheet.
       ...spirits(940),
       art('lettering',75,1006,600,180),
-      word(null,40,1184,670,48,'F I V E   P H A S E S',26,{...CENTER,bold:true,color:C.gold}),
-      word(null,40,1232,670,65,'消除聚灵，出牌破阵。',32,{...DISPLAY,...CENTER}),
+      word('title-english',40,1184,670,48,'F I V E   P H A S E S',26,{...CENTER,bold:true,color:C.gold}),
+      word('title-caption',40,1232,670,65,'消除聚灵，出牌破阵。',32,{...DISPLAY,...CENTER}),
       ...button('start',199,1321,352,96,'开阵',42,true),
       ...button('guide',199,1438,352,96,'阵法说明',31),
       art('filigree',141,1552,468,37),
       ...muteControl(),
     ],{start:{disabled:s=>!s.ready,text:s=>s.ready?'开阵':'正在备阵…',tap:()=>onStart?.()},
       guide:{tap:openGuide},mute:muteBind},{modal:true,dim:0,...(state.ready?{initialFocus:'start'}:{})});
+    const names = ['title-mark', 'title-english', 'title-caption', 'start', 'guide', 'mute'];
+    return Promise.allSettled(names.map(name => overlay.textReady(name)));
   }
   function showReward({enemyName,heroHp,cards}) {
     opening('reward');

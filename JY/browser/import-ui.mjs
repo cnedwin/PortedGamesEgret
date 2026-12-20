@@ -8,7 +8,7 @@ import { titleBranding as branding, titleHelpSections, titleArt } from "../web/j
 import { readPreferences, writePreferences, visualOptions } from '../web/jyx2/ui/native/preferences.mjs';
 import { downloadHostedPack, findHostedPack } from './hosted-pack.mjs';
 import { importGamePack, openPackStore } from './pack-import.mjs';
-import { createPreparationController } from './preparation-controller.mjs';
+import { createPreparationController, requirePackSupport, withPackAccess } from './preparation-controller.mjs';
 
 const holder = document.querySelector('#native-title-holder');
 const starting = document.querySelector('#native-starting');
@@ -39,7 +39,7 @@ function prepare(source, signal, report) {
     let input = source;
     if (!input) {
       // Recheck storage after acquiring the cross-tab lock; do not replace an active generation until validated.
-      const cached = await openPackStore();
+      const cached = await withPackAccess('storage', openPackStore);
       if (cached) return cached;
       const hosted = await findHostedPack(signal);
       if (!hosted) throw Error('站點未提供線上資料，請從本機匯入。');
@@ -86,16 +86,15 @@ const controller = createPreparationController({
     front?.refresh();
   },
   async prepare({ source, signal, report }) {
-    if (!('serviceWorker' in navigator) || !globalThis.indexedDB || !globalThis.isSecureContext) {
-      throw Error('請透過 HTTPS 與支援本機儲存的瀏覽器開啟遊戲。');
-    }
+    requirePackSupport();
     const worker = new URL('../browser-sw.mjs', import.meta.url);
-    const registration = navigator.serviceWorker.register(worker, { type: 'module', updateViaCache: 'none' });
-    void registration.catch(() => {});
-    const pack = await prepare(source, signal, report);
+    const [registration, pack] = await Promise.all([
+      withPackAccess('service', () => navigator.serviceWorker.register(worker, { type: 'module', updateViaCache: 'none' })),
+      prepare(source, signal, report)
+    ]);
     signal.throwIfAborted();
     report({ phase: 'worker' });
-    await readyWorker(await registration, signal);
+    await withPackAccess('service', () => readyWorker(registration, signal));
     signal.throwIfAborted();
     return pack;
   }
@@ -179,6 +178,7 @@ function dataScreen() {
 }
 
 async function boot() {
+  globalThis.egretLaunch?.stage('assets');
   game = await play({ ...recommendedPlay, arrange:refitDecorations, parent: holder, background: palette.night, audio: false, semantics,
     onFrameTiming(sample) {
       if (!titleTextReady || titleReady || checkingFrame || sample.outcome !== 'submitted') return;
@@ -186,6 +186,7 @@ async function boot() {
       void game.browser.host.whenIdle().then(() => requestAnimationFrame(() => {
         titleReady = true;
         starting.hidden = true;
+        globalThis.egretLaunch?.ready();
       }), () => { checkingFrame = false; });
     },
     setup(runtime) {
@@ -193,6 +194,7 @@ async function boot() {
       front = createRpgFrontEnd(runtime, {
         state: () => ({ preparation: controller.state, preferences, canContinue: false }), words, branding,
         art: titleArt, helpSections: titleHelpSections,
+        onTitlePrepared() { titleTextReady = true; globalThis.egretLaunch?.stage('ui'); },
         visualOptions, onError: error => { dataError = String(error?.message ?? error); },
         actions: {
           applySettings(next) {
@@ -218,7 +220,8 @@ async function boot() {
         }
       });
       front.stack.onChange(continueToRuntime);
-      void front.openTitle();
+      globalThis.egretLaunch?.stage('scene');
+      void front.openTitle().catch(startupFailed);
       projection = createBrowserSemantics({ semantics, canvas: runtime.canvas,
         width: runtime.browser.frame.width, height: runtime.browser.frame.height, label: branding.name[words.language] });
       const stop = runtime.browser.onScreenChange(() => projection.sync(runtime.browser.frame));
@@ -228,27 +231,14 @@ async function boot() {
       }
     }
   });
-  // Observe the actual text raster, then an accepted frame. No fixed startup sleep is used.
-  void (async () => {
-    while (!titleTextReady) {
-      const view = front.getView('title');
-      if (view) {
-        try {
-          await Promise.all(['title-name', 'settings', 'help'].map(name => view.textReady(name)));
-          titleTextReady = true;
-          game.invalidate();
-          break;
-        } catch { /* A superseded text revision is retried with the current view. */ }
-      }
-      await new Promise(resolve => requestAnimationFrame(resolve));
-    }
-  })();
   // Large data transfer is independent of title raster preparation and the Play setup promise.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   void startPreparation();
 }
 
-void boot().catch(error => {
+function startupFailed(error) {
+  globalThis.egretLaunch?.fail();
   starting.hidden = false;
   starting.textContent = tr('遊戲介面無法啟動。請重新載入。', 'The game interface could not start. Please reload.') + ' ' + String(error?.message ?? error);
-});
+}
+void boot().catch(startupFailed);

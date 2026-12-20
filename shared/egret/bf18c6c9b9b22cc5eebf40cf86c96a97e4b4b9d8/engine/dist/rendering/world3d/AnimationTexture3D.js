@@ -5,7 +5,7 @@
 // DOM-free: backends upload the table as a float texture or a storage buffer.
 import { Resource3D, World3DError, requireCount3D, requireFinite3D, requirePositive3D } from './core3D.js';
 import { sampleAnimationTrack3D } from './Animation3D.js';
-import { InstancedMesh3D } from './Mesh3D.js';
+import { InstancedMesh3D, activeInstances3D } from './Mesh3D.js';
 import { frustumIntersectsSphere, mat4Identity, mat4Invert, mat4Multiply } from './math3D.js';
 // sqrt(||A||_1 * ||A||_inf) bounds the stretch even when composed matrices shear.
 function affineScaleBound(m, o) {
@@ -224,6 +224,18 @@ export function bakeAnimationTexture3D(root, mesh, clips, options = {}) {
 }
 const FLOATS = 12; // per instance: two frames and a blend for each of two clips, and a bone rotation
 const scratchSphere = new Float32Array(4);
+/**
+ * How many instances a draw of `mesh` submits: the instances `activeInstances3D` counts, or the prepared `drawCount`
+ * of a crowd, and never more than the instance matrices, colors or crowd animation it draws from hold. Both renderers
+ * size the instance upload and the draw by this one number, so the two cannot disagree when a caller assigns a
+ * shorter color array; the native players of the runtime SDK count the same rows.
+ */
+export function drawnInstances3D(mesh) {
+    if (!(mesh instanceof SkinnedInstancedMesh3D))
+        return activeInstances3D(mesh);
+    const colors = mesh.drawColors;
+    return Math.min(mesh.drawCount, Math.floor(mesh.drawMatrices.length / 16), colors ? Math.floor(colors.length / mesh.instanceColorSize) : Number.POSITIVE_INFINITY, Math.floor(mesh.drawAnimation.length / FLOATS));
+}
 /**
  * Many copies of one skinned mesh in a single draw call, each at its own
  * place in its own clip. The geometry needs `joints` and `weights`; the mesh
@@ -485,7 +497,7 @@ export class SkinnedInstancedMesh3D extends InstancedMesh3D {
      * of them without one. Rendering does this by itself.
      */
     compact(camera) {
-        const total = Math.min(this.count, this.capacity), size = this.instanceColorSize, colors = this.instanceColors, m = this.instanceMatrices;
+        const total = activeInstances3D(this), size = this.instanceColorSize, colors = this.instanceColors, m = this.instanceMatrices;
         let drawn = 0;
         // Camera compaction is shared by the shadow draw. Keep all casters
         // until shadow and camera lists can consume separate instance ranges.

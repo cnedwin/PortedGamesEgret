@@ -42,10 +42,25 @@ test('published chunks, engine, source and artwork have one consistent version',
   const entry=await text('bundle/'+manifest.entry);
   assert.match(manifest.workerFile,/^surfaces-[A-Z0-9]+\.mjs$/);
   assert.match(manifest.shadowWorkerFile,/^shadow-[A-Z0-9]+\.mjs$/);
-  for(const [source,file] of [['surface',manifest.workerFile],['shadow',manifest.shadowWorkerFile]]){
+  assert.match(manifest.panelWorkerFile,/^panels-[A-Z0-9]+\.mjs$/);
+  assert.equal(manifest.entry,'game-'+sha(entry).slice(0,16).toUpperCase()+'.mjs');
+  assert.ok(!entry.includes('__PANEL_WORKER__'));
+  assert.deepEqual([...page.matchAll(/'\.\/bundle\/(game-[A-Z0-9]+\.mjs)'/g)].map(m=>m[1]),[manifest.entry]);
+  for(const [source,file] of [['surface',manifest.workerFile],['shadow',manifest.shadowWorkerFile],['panels',manifest.panelWorkerFile]]){
     assert.ok(manifest.inputs['src/'+source+'-worker.mjs']);
     assert.ok(outputs.includes(file));
     assert.ok(entry.includes('./'+file),'missing relative worker URL for '+file);
+  }
+  assert.ok(manifest.panelSharedChunks.length,'panel generation must reuse Egret');
+  for(const file of [manifest.entry,manifest.panelWorkerFile]){
+    const modules=new Set([file]);
+    for(const module of modules){
+      const code=await text('bundle/'+module);
+      for(const [,part] of code.matchAll(/\b(?:from|import)\s*["']\.\/(chunk-[A-Z0-9]+\.mjs)["']/g))modules.add(part);
+    }
+    for(const part of manifest.panelSharedChunks){
+      assert.ok(outputs.includes(part) && modules.has(part),file+' must import '+part);
+    }
   }
   for(const name of outputs){
     const code=await text('bundle/'+name);

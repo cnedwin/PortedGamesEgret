@@ -128,9 +128,11 @@ export function createGestures(options) {
         tracks.set(track.id, track);
         const pair = two();
         if (pair !== undefined) {
-            // A second finger makes a pinch of both: what the first was doing alone ends.
+            // A second finger makes a pinch of both: what the first was doing alone ends. One left over from a pinch that
+            // ended takes part in this one as any finger does.
             for (const each of pair) {
                 stopHold(each);
+                each.spent = false;
                 if (each.dragging) {
                     each.dragging = false;
                     options.onDrag?.(dragOf(each, 'cancel', 0, 0));
@@ -170,8 +172,14 @@ export function createGestures(options) {
             return;
         }
         const track = tracks.get(contact.session.id);
-        if (closed || track === undefined || track.spent)
+        if (closed || track === undefined)
             return;
+        if (track.spent) {
+            // Alone it makes nothing, but where it is still counts: a new second finger makes a pinch of both from there.
+            track.x = contact.globalX;
+            track.y = contact.globalY;
+            return;
+        }
         const dx = contact.globalX - track.x, dy = contact.globalY - track.y;
         track.x = contact.globalX;
         track.y = contact.globalY;

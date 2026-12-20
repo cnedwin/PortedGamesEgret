@@ -90,6 +90,7 @@ body {
 [data-load-stage] {
   font: 500 clamp(12px, 1.2vw, 17px)/1.45 system-ui, sans-serif;
 }
+#loading.initial.gone { transition: none; }
 #loading.gone .loading-trail::before { animation: none; }
 #loading.gone {
   opacity: 0;

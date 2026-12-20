@@ -3,13 +3,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { admitResourceManifest } from '../../vendor/contracts/dist/resources/index.js';
-import * as Core from '../../vendor/@esotericsoftware__spine-core/dist/index.js';
+import '../../vendor/node-register.mjs';
 import { buildPortrait } from '../view/portrait.mjs';
 import { portraitFromAtlas } from './atlas.mjs';
 import { MOTION_CLIPS } from './motion-clips.mjs';
 
-const { PNG } = createRequire(import.meta.url)('../../vendor/egret/third-party/pngjs/lib/png.js');
+const { admitResourceManifest } = await import('@egret/contracts/resources');
+const Core = await import('@esotericsoftware/spine-core');
+const { PNG } = createRequire(import.meta.url)('../../vendor/egret/third-party/pngjs');
 const gameRoot = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, gameRoot));
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');

@@ -4,7 +4,7 @@
 import { Mesh3D, createGeometry3D, createStandardMaterial3D, createUnlitMaterial3D } from '@egret/engine/world3d';
 import { batchModels } from './asset-models.mjs?v=20261128-tripo-scene';
 import { ROOM_ROLES, createRoomStaging, roomBoxSlots, drawRoomBox } from './station-rooms.mjs';
-import { cropSceneModel, mergeSceneReliefs, repeatSceneModel } from './scene-modules.mjs';
+import { FACADES, createPanelLayout } from './panel-layout.mjs';
 import { createBuilder, rgb } from './build.mjs';
 import { BOUNDS, BOXES, PLACES } from './level.mjs';
 import { weather } from './grime.mjs';
@@ -21,11 +21,6 @@ const BOX_MODELS = new Set([
   'transformer', 'leg', 'tank', 'barrel', 'pallet', 'tyres', 'reel', 'forklift',
   'penstock', 'tower',
 ]);
-const FACADES = {
-  plant: { west: -8, east: 16, north: -26, south: -8, height: 8 },
-  office: { west: 22, east: 36, north: -20, south: 2, height: 4 },
-};
-
 /** Build the static scenery into `scene`. `surfaces` come from textures.mjs. */
 export function buildScenery(scene, surfaces, models = {}) {
   const steps=scenerySteps(scene,surfaces,models);
@@ -34,7 +29,7 @@ export function buildScenery(scene, surfaces, models = {}) {
   return next.value;
 }
 
-export function* scenerySteps(scene, surfaces, models = {}, rooms) {
+export function* scenerySteps(scene, surfaces, models = {}, rooms, panels) {
   const staged = rooms && createRoomStaging(scene, rooms);
   // One builder per surface; `plain` has no texture and `glow` is not lit.
   const groups = {};
@@ -46,47 +41,12 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
   const interior = createBuilder();
   const { concrete, asphalt, container, wall, wood, sandbag, metal, plain, glow } = groups;
   const placements = {};
-  const placementModels = {}, modules = new Map(), facades = {};
+  const placementModels = {}, modules = new Map();
+  const layout = createPanelLayout(panels, modules);
   const placeModel = (role, at, w, h, d, yaw = 0, options = {}) => {
     const { model = models[role], key = role, ...fit } = options;
     placementModels[key] = model;
     (placements[key] ??= []).push({ at, slot: [-w / 2, 0, -d / 2, w / 2, h, d / 2], yaw, ...fit });
-  };
-  const repeated = (role, axis, length, scale) => {
-    const key = role + '/' + length.toFixed(3) + '/' + scale.toFixed(3);
-    if (!modules.has(key)) modules.set(key, repeatSceneModel(models[role], axis, length, scale,
-      { facadeTemplate: role === 'plant' || role === 'office' }));
-    return { key, model: modules.get(key) };
-  };
-  // Lay a fixed-size window pattern across each full facade, then cut the
-  // original passages out of that pattern. Individual wall runs never stretch it.
-  const placeFacade = (wall) => {
-    if (!models[wall.kind]) return;
-    const layout = FACADES[wall.kind], base = wall.y - wall.h / 2;
-    let length, centre, segment, yaw, at;
-    if (wall.z === layout.north || wall.z === layout.south) {
-      const south = wall.z === layout.south;
-      length = layout.east - layout.west;
-      centre = (wall.x - (layout.west + layout.east) / 2) * (south ? 1 : -1);
-      segment = wall.w;
-      yaw = south ? 0 : Math.PI;
-      at = [wall.x, 0, wall.z + (south ? 1 : -1) * wall.d / 2];
-    } else if (wall.x === layout.west || wall.x === layout.east) {
-      const east = wall.x === layout.east;
-      length = layout.south - layout.north;
-      centre = (wall.z - (layout.north + layout.south) / 2) * (east ? -1 : 1);
-      segment = wall.d;
-      yaw = east ? Math.PI / 2 : -Math.PI / 2;
-      at = [wall.x + (east ? 1 : -1) * wall.w / 2, 0, wall.z];
-    } else return;
-    const source = models[wall.kind], scale = layout.height / (source.bounds[4] - source.bounds[1]);
-    const template = repeated(wall.kind, 0, length, scale).model, bounds = template.bounds;
-    const clipped = cropSceneModel(template, [centre - segment / 2, bounds[1] + base, bounds[2],
-      centre + segment / 2, bounds[1] + base + wall.h, bounds[5]]);
-    // Tangent generation splits seams. Preserve the resulting indices but
-    // drop the temporary tangent channel before assembling the final facade.
-    for (const part of clipped.meshes) part.geometry.removeAttribute('tangent');
-    (facades[wall.kind] ??= []).push({ model: clipped, origin: [centre, 0, bounds[2]], at, yaw, depth: 0.14 / (bounds[5] - bounds[2]) });
   };
 
   const OLIVE = rgb(0x4d5a3c),
@@ -156,34 +116,7 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
       plain.box(b.x, 2.16, -28.2, 1.3, 0.08, 0.9, { tint: STEEL });
       continue;
     }
-    if (models.container && b.kind === 'container') {
-      const alongX = b.along === 'x', length = alongX ? b.w : b.d;
-      const scale = b.h / (models.container.bounds[4] - models.container.bounds[1]);
-      placeModel('container', [b.x, b.y - b.h / 2, b.z], alongX ? b.d : b.w, b.h, length,
-        alongX ? -Math.PI / 2 : Math.PI, { ...repeated('container', 2, length, scale), fit: 'height' });
-      continue;
-    }
-    if (models[b.kind] && (b.kind === 'barrier' || b.kind === 'sandbag')) {
-      const role = b.kind, length = Math.max(b.w, b.d), depth = Math.min(b.w, b.d);
-      const source = models[role].bounds, sourceHeight = source[4] - source[1];
-      const rows = role === 'sandbag' ? 2 : 1;
-      const scale = b.h / rows / sourceHeight;
-      const height = sourceHeight * scale;
-      const yaw = b.d > b.w ? Math.PI / 2 : 0, base = b.y - b.h / 2;
-      for (let row = 0; row < rows; row++) {
-        placeModel(role, [b.x, base + row * height, b.z], length, height, depth, yaw,
-          { ...repeated(role, 0, length, scale), fit: 'height' });
-      }
-      continue;
-    }
-    if (models.crate && b.kind === 'crate') {
-      const source = models.crate.bounds;
-      const scale = Math.min(b.w / (source[3] - source[0]), b.d / (source[5] - source[2]));
-      const base = b.y - b.h / 2;
-      placeModel('crate', [b.x, base, b.z], b.w, b.h, b.d, 0,
-        { ...repeated('crate', 1, b.h, scale), fit: 'height' });
-      continue;
-    }
+    if (layout.placePanel(b, models[b.kind], placeModel)) continue;
     if (ROOM_ROLES.includes(b.kind)) {
       if (models[b.kind]) {
         placementModels[b.kind] = models[b.kind];
@@ -287,11 +220,11 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
         break;
       case 'plant':
         wall.box(b.x, b.y, b.z, b.w, b.h, b.d, { tile: 4, tint: PLANT });
-        placeFacade(b);
+        layout.placeFacade(b, models[b.kind]);
         break;
       case 'office':
         wall.box(b.x, b.y, b.z, b.w, b.h, b.d, { tile: 3.2, tint: OFFICE });
-        placeFacade(b);
+        layout.placeFacade(b, models[b.kind]);
         break;
       case 'roof':
         metal.box(b.x, b.y, b.z, b.w, b.h, b.d, { tile: 4, tint: rgb(0x4a5258) });
@@ -538,7 +471,7 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
 
   // All cuts are complete. Placed models keep their own references.
   modules.clear();
-  const groupsToBuild = Object.keys(placements).length + Object.keys(facades).length;
+  const groupsToBuild = Object.keys(placements).length + layout.facades.size;
   let assembled = 0;
   for (const [role, instances] of Object.entries(placements)) {
     yield .75 + .2 * assembled++ / groupsToBuild;
@@ -553,10 +486,9 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
     }
     for (const cell of cells.values()) batchModels(scene, placementModels[role], cell);
   }
-  for (const [role, pieces] of Object.entries(facades)) {
+  for (const role of layout.facades.keys()) {
     yield .75 + .2 * assembled++ / groupsToBuild;
-    const facade = mergeSceneReliefs(models[role].name, pieces);
-    pieces.length = 0;
+    const facade = layout.finishFacade(role, models[role]);
     batchModels(scene, facade, [{ slot: facade.bounds, at: [0, 0, 0] }], { shadow: false });
   }
 
@@ -572,6 +504,7 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
     scene.addChild(mesh);
   }
 
+  yield .952;
   // ---- fittings on the buildings: frames, pipes, lamps, vents ---------------------------------
   const FRAME = rgb(0x3b4246);
   /** A steel frame round an opening in a wall that runs along X (`alongX`) or along Z. */
@@ -700,12 +633,14 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
     plain.box(58 + dx * 0.2, 19.6, -6, 0.03, 0.03, 40, { tint: DARK, yaw: -0.64, pitch: 0.03 });
   }
 
+  yield .954;
   // ---- weathered small road fittings and ground foliage ------------------
   appendTrafficCones(plain);
   buildGroundDetails(scene, BOUNDS, BOXES);
   // Kerbs along the road from the gate.
   for (const x of [-2.4, 5.4]) concrete.box(x, 0.07, 10, 0.3, 0.14, 26, { tile: 1.5, tint: shade(WHITE, 0.9) });
 
+  yield .957;
   // ---- inside the powerhouse: hazard lines, gauges, a workbench, lockers ---------------------
   // Each decorative model is grounded and fitted uniformly in the original art
   // footprint. Keep the same placements for both eager and late model loads.
@@ -810,13 +745,16 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
     }
   });
 
+  yield .960;
   // The same authored tree sites, now shaded from shared native bark and leaf-spray models.
   buildVegetation(scene, models);
 
+  yield .963;
   // The authored gate structures remain behind thin streaked water sheets,
   // and each rain puddle is one feathered surface rather than overlapping solids.
   const { sluice, puddles, puddleStrength } = createWaterDetails(BOUNDS.minZ);
 
+  yield .966;
   // ---- one mesh per surface ----------------------------------------------------------------
   const meshes = {};
   const add = (builder, material, { shadows = true, tangents = true } = {}) => {
@@ -878,6 +816,7 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
       wear: 0.62,
     }),
   );
+  yield .968;
   add(wall, weather(lit(surfaces.wall, { roughness: 0.93 }), { streaks: 0.7, foot: 0.75, stains: 0.4, tone: 0.3 }));
   add(wood, weather(lit(surfaces.wood, { roughness: 0.85 }), { streaks: 0.2, foot: 0.5, stains: 0.3, tone: 0.25 }));
   add(sandbag, weather(lit(surfaces.sandbag, { roughness: 1 }), { streaks: 0.2, foot: 0.6, stains: 0.2, tone: 0.3 }));
@@ -891,6 +830,7 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
       wear: 0.5,
     }),
   );
+  yield .970;
   add(
     plain,
     weather(createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.8 }), {
@@ -913,6 +853,7 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
   scene.addChild(puddles);
   mirror(puddles, puddleStrength);
 
+  yield .973;
   // ---- the sun, just clear of the ridge: a bright disc inside a wide soft glow ----------------
   {
     const direction = [0.72, 0.4, 0.56],
@@ -968,6 +909,7 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
     );
     scene.addChild(sign);
   };
+  yield .975;
   // ---- sign plates and container markings ----------------------------------------------------
   /** A painted plate: `style` is 'plate' (white on green), 'warn' (black on yellow) or 'mark' (white lettering only). */
   const plate = (lines, style, width, height) =>
@@ -1062,6 +1004,7 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms) {
   stencil('B', 4.6, 4.2, -7.72, 0, 2.6);
   stencil('C', 21.76, 2.9, -8.5, -Math.PI / 2);
 
+  yield .978;
   // ---- the helipad mark ------------------------------------------------------------------
   const pad = canvasTexture(512, 512, (c, w, h) => {
     c.clearRect(0, 0, w, h);

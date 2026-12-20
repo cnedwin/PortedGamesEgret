@@ -235,6 +235,15 @@ export function createNativeUi(game,{context,locale,dispatch,change,onClose,onEr
   function request(){if(failed||queued)return;queued=true;queueMicrotask(()=>{queued=false;void refresh();});}
   function resize(){request();}
   return {request,resize,read,get editing(){return game.editing},get choosing(){return !!choiceAbort},get focused(){return !!(modalSlot?.view??pageSlot?.view)?.focused},closeChoice,screens,storage:values,
+    async titleReady(){
+      while(!failed && pageSlot?.id==='page-title' && pageSlot.view){
+        const {view,live}=pageSlot, variant=view.variant;
+        const words=Object.keys(live.current).map(name=>view.textReady(name)).filter(Boolean);
+        try { await Promise.all(words); }
+        catch(error){ if(error.name!=='AbortError')throw error; }
+        if(view===pageSlot?.view && variant===view.variant)return;
+      }
+    },
     focus(id){const v=modalSlot?.view??pageSlot?.view;try{return v?.focus(id)}catch{return false}},
     focusAction(action,match={}){const slot=modalSlot??pageSlot;if(!slot?.view)return null;
       for(const [name,item] of Object.entries(slot.live.current))if(item.action===action&&!item.disabled&&Object.entries(match).every(([k,v])=>String(item.data?.[k])===String(v))){try{if(slot.view.focus(name))return {name,label:item.label};}catch{}}

@@ -9,7 +9,7 @@ export function createGameFrameUsage(warn) {
         refusedFrames: 0
     });
     let nearLimit = false, refusing = false;
-    const measure = (frame) => {
+    const measure = (frame, preparation) => {
         let bytes = 0;
         for (const page of frame.pages)
             if (page.builtin === undefined)
@@ -19,7 +19,8 @@ export function createGameFrameUsage(warn) {
             regions: frame.regions.length,
             imageBytes: bytes,
             limits: usage.limits,
-            refusedFrames: usage.refusedFrames
+            refusedFrames: usage.refusedFrames,
+            ...(preparation === undefined ? {} : { preparation })
         });
         refusing = false;
         // Told when a frame first comes within a fifth of a limit, and again only after it has gone back below seven

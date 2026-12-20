@@ -18,6 +18,7 @@ const params=new URLSearchParams(location.search),profile=params.has('profile');
 const status={ready:false,error:null,frames:0,loaded:0,input:[],delta:[],warnings:[]};
 globalThis.egretGame={status};
 function fail(error){
+ globalThis.egretLaunch?.fail();
  status.error=String(error?.stack||error);console.error(error);
  label.textContent=String(error?.message??error);label.hidden=false;
  if(!label.isConnected)document.querySelector('#frame').appendChild(label);
@@ -48,6 +49,7 @@ async function boot(){
  const renderer=scope.use(createWebGL2Renderer3D({canvas,antialias:!touchAA,toneMapping:'aces',onContextRestored:discardGhost}));
  const scene=new Scene3D(),camera=createPerspectiveCamera3D({fov:55,near:.068,far:460});
  scene.addChild(camera);
+ globalThis.egretLaunch?.stage('assets');
  const scoreWork=createScore(scope).catch(e=>{status.warnings.push(e.message);return null;});
  const uiWork=createPressUI(canvas,dispatch,fail);
  const fox=createFox(),trail=createTrail(scene);
@@ -227,11 +229,17 @@ async function boot(){
   ui.update({mode,s,input,settings:opt,records:data.records,unlocked:unlocked(data),canContinue:!!data.checkpoint,time,touch:controls.touch,warning:saveWarning});
   if(profile&&lastFrame&&live()&&status.delta.length<40000)status.delta.push(now-lastFrame);
   lastFrame=now;
-  if(++status.frames===2){status.loaded=performance.now();status.ready=true;label.remove();}
+  status.frames++;
+  if(!status.ready&&!status.error&&status.frames>=2&&ui.labelsPlaced){
+   status.loaded=performance.now();status.ready=true;label.remove();
+   globalThis.egretLaunch?.ready();
+  }
  }
+ globalThis.egretLaunch?.stage('scene');
  load(0);
  const record=data.records[data.checkpoint?.index??0];
  [ui,score]=await Promise.all([uiWork,scoreWork,warmGhost(record?.revision===s.course.revision?record.trace:null)]);
+ globalThis.egretLaunch?.stage('ui');
  score?.sync(mode,opt);
  createWorld3DView(engine,scope,{scene,camera,renderer,maxPixelRatio:1.75,updateParticles:false,onUpdate:frame,onError:fail});
  globalThis.egretGame={status,get mode(){return mode;},get screen(){return mode;},get ready(){return status.ready;},

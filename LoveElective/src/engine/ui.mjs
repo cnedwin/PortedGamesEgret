@@ -388,7 +388,7 @@ export class Panel {
     this.parts=[];this.bind={};this.words=[];this.counts={};this.alphas=new Map();this.controlBoxes=[];
     this.label=this.title;
     const canvas=this.ui.stage.canvas(this.w,this.h,this.res,g=>draw(new Painter(g,this)));
-    this.pic.show(canvas,canvas.res);
+    this.decoration = this.pic.show(canvas,canvas.res);
     const surface={type:'panel',name:this.id+'-surface',...rect(0,0,this.w,this.h),children:this.parts};
     if(this.modal||this.solid||this.blank)this.bind[surface.name]={pointerOnly:true,tap:(_state,event)=>{
       // A blank surface is not an additional control activation.
@@ -414,6 +414,13 @@ export class Panel {
       if (matches.length === 1) this.view.focus(matches[0].name);
     }
     return this;
+  }
+  /** Wait for the artwork upload and the current native text revisions together. */
+  async painted() {
+    const view = this.view;
+    const words = this.parts.filter(part => part.type === 'text').map(part => view.textReady(part.name));
+    await Promise.allSettled([this.decoration, ...words]);
+    if (view !== this.view && !this.closed) await this.painted();
   }
   /** Native retained text nodes, clipped per line for the original dialogue typewriter. */
   nativeLines(lines,{x,y,width,size,lineH,color,weight,italic,family=FONT}) {

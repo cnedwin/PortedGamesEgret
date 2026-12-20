@@ -3,28 +3,8 @@ import { Bitmap } from '@egret/engine';
 const CHAPTER_ART = ['outer-city.jpg', 'waterworks.jpg', 'citadel.jpg'];
 
 export function createIllustrations(game) {
-  const loads = new Map();
-  async function decode(path) {
-    // The vendored Egret file decoder reads PNG. Keep paintings compact and let the browser decode them.
-    const image = new Image();
-    image.src = new URL('../../art/' + path, import.meta.url).href;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    canvas.getContext('2d').drawImage(image, 0, 0);
-    return game.textureFromCanvas(canvas);
-  }
-  function load(path) {
-    if (!loads.has(path)) {
-      const pending = decode(path).catch((cause) => {
-        loads.delete(path);
-        throw cause;
-      });
-      loads.set(path, pending);
-    }
-    return loads.get(path);
-  }
+  // BrowserGame recognises each encoded format and owns the deduplicated leases.
+  const load = path => game.loadTexture(new URL('../../art/' + path, import.meta.url).href);
   return {
     cover: () => load('illustrations/gate.webp'),
     speakers: () => load('illustrations/speakers.webp'),

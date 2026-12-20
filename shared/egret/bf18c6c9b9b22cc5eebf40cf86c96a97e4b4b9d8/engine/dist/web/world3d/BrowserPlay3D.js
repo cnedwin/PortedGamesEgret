@@ -11,15 +11,20 @@ import { Object3D, Scene3D } from '../../rendering/world3d/Object3D.js';
 import { Mesh3D } from '../../rendering/world3d/Mesh3D.js';
 import { Camera3D, createPerspectiveCamera3D } from '../../rendering/world3d/Camera3D.js';
 import { createDirectionalLight3D, createHemisphereLight3D, createPointLight3D } from '../../rendering/world3d/Light3D.js';
-import { GpuParticles3D } from '../../rendering/world3d/GpuParticles3D.js';
 import { Texture3D } from '../../rendering/world3d/Texture3D.js';
 import { createStandardMaterial3D, setColor3D } from '../../rendering/world3d/Material3D.js';
 import { createBoxGeometry3D, createCylinderGeometry3D, createSphereGeometry3D } from '../../rendering/world3d/primitives3D.js';
 import { linearColor3D } from '../../rendering/world3d/GeometryBuilder3D.js';
+import { detailSubjects3D } from '../../rendering/world3d/detail3D.js';
 import { Raycaster3D } from '../../rendering/world3d/Raycast3D.js';
 import { mat4Identity, mat4Multiply, quatToEuler, vec3TransformMat4 } from '../../rendering/world3d/math3D.js';
+import { adaptiveViews3D } from './adaptiveFrame3D.js';
 import { createWorld3DApp } from './app3D.js';
-import { createWorld3DView } from './World3DView.js';
+import { createWorld3DView, PlayWeatherParticles3D } from './World3DView.js';
+// The RSDK session adapter reuses the same controls and pure game helpers. These stay internal.
+export { createPlaySession } from '../play/BrowserPlay.js';
+export { wrapPlayWords, synthesizeSfx } from '../play.js';
+export { createGestures } from '../gestures.js';
 const invalid = (why) => new EgretError('PLAY_OPTIONS_INVALID', { cause: new TypeError(why) });
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 const above = (value) => finite(value) && value > 0;
@@ -744,7 +749,7 @@ export async function createPlay3DSession(options, startFlat, attach) {
             return;
         const snow = kind === 'snow';
         // A box of sky over what is looked at; flakes are left where they fall as the camera moves.
-        falling = new GpuParticles3D({
+        falling = new PlayWeatherParticles3D({
             count: Math.max(1, Math.round((snow ? 1600 : 2400) * amount)),
             lifetime: snow ? [5, 7] : [0.9, 1.1],
             speed: snow ? [0.4, 0.9] : [16, 20],
@@ -893,14 +898,18 @@ export async function createPlay3DSession(options, startFlat, attach) {
     const isThing = (body) => body instanceof PlayThing3D;
     // Taps on things: found by a ray from the camera through the pointer when it goes down.
     const taps = new Map(), ray = new Raycaster3D();
+    const subjects = { taps: new Set(), followed: undefined };
+    detailSubjects3D.set(scene, subjects);
     // A tap reports errors to the scene that received it. A returned restart may reject after that scene is gone.
     let tapErrors = {};
     const tapped = (flat) => {
         if (taps.size === 0 || !flat.pointer.pressed)
             return;
         for (const thing of taps.keys())
-            if (thing.removed)
+            if (thing.removed) {
                 taps.delete(thing);
+                subjects.taps.delete(thing.node);
+            }
         eye.updateWorldMatrices();
         scene.updateWorldMatrices();
         // The picture covers what the window shows, which reaches past the design with fit 'expand'.
@@ -948,6 +957,8 @@ export async function createPlay3DSession(options, startFlat, attach) {
             things.clear();
             lamps.clear();
             taps.clear();
+            subjects.taps.clear();
+            subjects.followed = undefined;
             tapErrors = {};
             for (const piece of pieces) {
                 piece.life = 0;
@@ -1010,7 +1021,8 @@ export async function createPlay3DSession(options, startFlat, attach) {
         }
         try {
             // World3DApp is a synchronous Disposable. Its Engine owns the shared asynchronous close result.
-            await app?.engine.dispose();
+            if (app && app.engine !== flatGame?.engine)
+                await app.engine.dispose();
         }
         catch (cause) {
             failures.push(cause);
@@ -1131,6 +1143,7 @@ export async function createPlay3DSession(options, startFlat, attach) {
                     return;
                 }
                 taps.set(target, callback);
+                subjects.taps.add(target.node);
             },
             remove(body) {
                 if (body instanceof PlayLamp3D) {
@@ -1140,8 +1153,11 @@ export async function createPlay3DSession(options, startFlat, attach) {
                 else if (isThing(body)) {
                     things.delete(body);
                     taps.delete(body);
-                    if (followed === body)
+                    subjects.taps.delete(body.node);
+                    if (followed === body) {
                         followed = undefined;
+                        subjects.followed = undefined;
+                    }
                     body.leave();
                     for (const part of groups.get(body) ?? [])
                         whole.remove(part);
@@ -1247,6 +1263,7 @@ export async function createPlay3DSession(options, startFlat, attach) {
                 if (thing !== undefined && !isThing(thing))
                     throw invalid('follow takes a thing of the world');
                 followed = thing;
+                subjects.followed = thing?.node;
                 if (thing === undefined)
                     return;
                 offset = [finite(where.x) ? where.x : 0, finite(where.y) ? where.y : 4, finite(where.z) ? where.z : 8];
@@ -1411,13 +1428,21 @@ export async function createPlay3DSession(options, startFlat, attach) {
                 delete tapErrors.failure;
                 throw cause;
             }
-            tapped(current);
-            if (!running())
-                return;
-            update?.(seconds, current);
-            if (!running())
-                return;
-            after(seconds);
+            const costs = app?.view && adaptiveViews3D.get(app.view);
+            const start = costs ? performance.now() : 0;
+            try {
+                tapped(current);
+                if (!running())
+                    return;
+                update?.(seconds, current);
+                if (!running())
+                    return;
+                after(seconds);
+            }
+            finally {
+                if (costs && app?.view && adaptiveViews3D.get(app.view) === costs)
+                    costs.playMs += performance.now() - start;
+            }
         }
     }).catch(async (cause) => {
         try {

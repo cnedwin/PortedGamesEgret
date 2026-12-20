@@ -92,6 +92,7 @@ function arrange(made) {
   } else projection?.sync();
 }
 
+globalThis.egretLaunch?.stage('assets');
 await play({
   fontFamily: 'Georgia, Songti SC, STSong, SimSun, serif',
   width: 1120, height: 680, portrait: { width: 540, height: 960 }, fit: 'expand',
@@ -110,9 +111,10 @@ await play({
   },
   arrange: made => arrange(made),
   update: seconds => frame(seconds),
-  onError: cause => console.error(cause)
+  onError: cause => { globalThis.egretLaunch?.fail(); console.error(cause); }
 });
 
+globalThis.egretLaunch?.stage('scene');
 game.canvas.parentElement.style.zIndex = '1';
 game.canvas.setAttribute('aria-label', t('stage'));
 game.reducedMotion = settings().reducedMotion || prefersReducedMotion();
@@ -596,7 +598,11 @@ onLanguage(()=>{
   game.canvas.setAttribute('aria-label',t('stage'));redrawAll('setting-language');
 });
 document.documentElement.lang=getLanguage()==='zh'?'zh-CN':'en';document.title=t('pageTitle');
-document.querySelector('#loading').hidden=true;
+globalThis.egretLaunch?.stage('ui');
 ready=true;showTitle();
+await ui.titleReady();
+game.invalidate();
+document.querySelector('#loading').hidden=true;
+globalThis.egretLaunch?.ready();
 window.canalWatch={app,rules,canal,chart:view,game,ui,semantics,get layout(){return layout;},start:startGame,
   get screen(){return app.screen;},get ready(){return ready;}};

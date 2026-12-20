@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-水淹了沈家的屋，母女俩只保住一袋稻种。插秧的日子快过了，先开田，还是先盖屋？在《桃溪县令》里，你写下的批复，要在县城里亲手办成。这款宋代放置经营游戏基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.2.6 开发。从三坊小县起步，招募人才、经营市镇，一路升格到州。离开时工程照常推进，回来还能读到乡亲的回信。
+水淹了沈家的屋，母女俩只保住一袋稻种。插秧的日子快过了，先开田，还是先盖屋？在《桃溪县令》里，你写下的批复，要在县城里亲手办成。这款宋代放置经营游戏基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.1 开发。从三坊小县起步，招募人才、经营市镇，一路升格到州。离开时工程照常推进，回来还能读到乡亲的回信。
 
-A flood took the Shen family home. Mother and daughter saved one sack of seed rice. With planting time running out, do you open a field or build a home first? In *Magistrate of Peach Creek*, you carry out your ruling on the town map. This Song dynasty idle city builder runs on [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.2.6. Recruit officials, grow three wards into a prefecture and return to finished projects and letters from your neighbours.
+A flood took the Shen family home. Mother and daughter saved one sack of seed rice. With planting time running out, do you open a field or build a home first? In *Magistrate of Peach Creek*, you carry out your ruling on the town map. This Song dynasty idle city builder runs on [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.1. Recruit officials, grow three wards into a prefecture and return to finished projects and letters from your neighbours.
 
 [在线试玩 · Play online](https://cnedwin.github.io/PortedGamesEgret/PeachCreek/)
 
@@ -145,9 +145,9 @@ If WebGPU cannot start, the game retries with WebGL2. When a device cannot recov
 
 ## 引擎副本 · Engine copy
 
-白鹭 7.3.0，提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`。生成记录、引擎 Apache-2.0 许可及第三方来源见 [vendor/SOURCE.md](vendor/SOURCE.md)。以下命令在引擎仓库中运行。
+白鹭 7.3.1，提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`。生成记录、引擎 Apache-2.0 许可及第三方来源见 [vendor/SOURCE.md](vendor/SOURCE.md)。以下命令在引擎仓库中运行。
 
-Egret 7.3.0 at `78a87ea3df23bc607fb483bd08fbf842ba49afab`. See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance, the engine’s Apache-2.0 licence and third-party credits. The generation command runs in the engine repository.
+Egret 7.3.1 at `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`. See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance, the engine’s Apache-2.0 licence and third-party credits. The generation command runs in the engine repository.
 
 ```sh
 node tools/vendor-game.mjs <PeachCreek> @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/web/audio

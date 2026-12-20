@@ -75,6 +75,6 @@ Aim for the gold type above each inkstone. Hold jump as you approach it. Finish 
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.0，提交 `78a87ea3df23bc607fb483bd08fbf842ba49afab`。引擎仓库的 `tools/vendor-game.mjs` 按 [vendor/SOURCE.md](vendor/SOURCE.md) 中列出的入口生成副本，`node tools/engine-files.mjs record SkyboundPress` 登记了 605 个文件。入口映射以 `vendor/importmap.json` 为准。最初的副本取自 main 提交 `bbcaff3a`。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.1，提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`。引擎仓库的 `tools/vendor-game.mjs` 按 [vendor/SOURCE.md](vendor/SOURCE.md) 中列出的入口生成副本，`node tools/engine-files.mjs record SkyboundPress` 登记了 605 个文件。入口映射以 `vendor/importmap.json` 为准。最初的副本取自 main 提交 `bbcaff3a`。
 
-The engine copy comes from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.0, commit `78a87ea3df23bc607fb483bd08fbf842ba49afab`. The engine's `tools/vendor-game.mjs` generated the entries listed in [vendor/SOURCE.md](vendor/SOURCE.md), and `node tools/engine-files.mjs record SkyboundPress` registered 605 files. `vendor/importmap.json` is the entry map. The first copy came from main commit `bbcaff3a`.
+The engine copy comes from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.1, commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`. The engine's `tools/vendor-game.mjs` generated the entries listed in [vendor/SOURCE.md](vendor/SOURCE.md), and `node tools/engine-files.mjs record SkyboundPress` registered 605 files. `vendor/importmap.json` is the entry map. The first copy came from main commit `bbcaff3a`.

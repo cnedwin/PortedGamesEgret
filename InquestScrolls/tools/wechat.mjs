@@ -9,7 +9,7 @@
 // (without CanvasKit, the font build, the full-size backgrounds or the tests), packed by the engine's
 // tools/wechat/export-wechat.mjs (WebP written again as JPEG or PNG), and the case pictures in assets/art/ are made a
 // subpackage, downloaded once the game has started. The main package must stay under 4 MB, everything under 30 MB.
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, realpathSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -45,7 +45,9 @@ const engine = arg('engine'),
 const { exportWechat, chromiumTranscoder, MAIN_PACKAGE_LIMIT, TOTAL_LIMIT } = await import(pathToFileURL(path.join(engine, 'tools/wechat/export-wechat.mjs')).href);
 
 // The game as a mini game sees it.
-const stage = mkdtempSync(path.join(tmpdir(), 'inquest-wechat-'));
+// The import map and relative modules must resolve through the same physical
+// path so the engine and the WebGL2 host share a single frame registry.
+const stage = mkdtempSync(path.join(realpathSync(tmpdir()), 'inquest-wechat-'));
 const leaveOut = (rel) =>
   /^(runtime|test|tools|docs|node_modules|bundle)(\/|$)/.test(rel) ||
   /^assets\/fonts\/build(\/|$)/.test(rel) ||

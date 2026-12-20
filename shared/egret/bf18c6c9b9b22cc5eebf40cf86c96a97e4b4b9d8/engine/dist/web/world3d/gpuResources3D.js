@@ -4,18 +4,24 @@
 // resources' version counters and are retired through their onDispose hooks,
 // so the scene core never holds a WebGL object.
 import { World3DError } from '../../rendering/world3d/core3D.js';
+import { detailMip3D, detailTexture3D } from '../../rendering/world3d/detail3D.js';
 import { instanceStreamRevisions3D } from '../../rendering/world3d/Mesh3D.js';
-import { SkinnedInstancedMesh3D } from '../../rendering/world3d/AnimationTexture3D.js';
-import { RenderTarget3D, isCompressedPixels3D, isTexturePixels3D } from '../../rendering/world3d/Texture3D.js';
+import { wireIndices3D, wireRevision3D } from '../../rendering/world3d/wireIndices3D.js';
+import { SkinnedInstancedMesh3D, drawnInstances3D } from '../../rendering/world3d/AnimationTexture3D.js';
+import { TextureResidency3D } from './textureResidency3D.js';
+import { Texture3D, RenderTarget3D, compressedChainLayout3D, isCompressedPixels3D, isTexturePixels3D } from '../../rendering/world3d/Texture3D.js';
 import { ATTRIBUTE_LOCATIONS_3D, TEXTURE_UNITS_3D } from './shaders3D.js';
 const ATTRIBUTE_NAMES = ['position', 'normal', 'uv', 'tangent', 'color', 'joints', 'weights', 'uv1'];
 const PRUNE_INTERVAL = 600;
 export class GpuResources3D {
     #gl;
+    #owner;
+    residency;
     #programs = new Map();
     #pendingPrograms = new Map();
     #programsRetired;
     #geometries = new Map();
+    #staticVertices = new Map();
     #instances = new Map();
     #animations = new Map();
     #textures = new Map();
@@ -26,8 +32,10 @@ export class GpuResources3D {
     #maxTextureSize;
     #floatTargets;
     #nextProgramId = 1;
-    constructor(gl) {
+    constructor(gl, owner) {
         this.#gl = gl;
+        this.#owner = owner;
+        this.residency = new TextureResidency3D(owner, (texture, source) => this.prepareChain(texture, source), texture => this.releaseTexture(texture));
         this.#anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
         this.#maxAnisotropy = this.#anisotropy ? gl.getParameter(0x84ff) : 1;
         this.#maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
@@ -233,6 +241,73 @@ export class GpuResources3D {
         return { id: this.#nextProgramId++, program, uniforms };
     }
     // ---- geometry ----------------------------------------------------------------
+    /** Only sampled on demand. The per-frame counts path remains constant-time. */
+    get geometryMemory() {
+        let vertexBuffers = 0, vertexBytes = 0, indexBuffers = 0, indexBytes = 0, sharedVertexBytes = 0;
+        for (const buffer of this.#staticVertices.values()) {
+            if (buffer.byteLength < 0)
+                continue;
+            vertexBuffers++;
+            vertexBytes += buffer.byteLength;
+            sharedVertexBytes += (buffer.references - 1) * buffer.byteLength;
+        }
+        for (const entry of this.#geometries.values()) {
+            for (const buffer of entry.buffers.values()) {
+                if (!buffer.dynamic || buffer.byteLength < 0)
+                    continue;
+                vertexBuffers++;
+                vertexBytes += buffer.byteLength;
+            }
+            if (entry.index && entry.index.byteLength >= 0) {
+                indexBuffers++;
+                indexBytes += entry.index.byteLength;
+            }
+            if (entry.wire) {
+                indexBuffers++;
+                indexBytes += entry.wire.byteLength;
+            }
+        }
+        return Object.freeze({
+            vertexBuffers,
+            vertexBytes,
+            indexBuffers,
+            indexBytes,
+            sharedVertexBytes,
+            totalBytes: vertexBytes + indexBytes
+        });
+    }
+    releaseVertex(entry) {
+        if (--entry.references !== 0)
+            return;
+        if (!entry.dynamic)
+            this.#staticVertices.delete(entry.source);
+        this.#gl.deleteBuffer(entry.buffer);
+    }
+    /** Attribute identity carries the revision. Equal views with independent touch() calls must stay independent. */
+    vertexBuffer(attribute, previous) {
+        const dynamic = attribute.dynamic;
+        if (previous?.source === attribute && previous.dynamic === dynamic)
+            return previous;
+        let next = dynamic ? undefined : this.#staticVertices.get(attribute);
+        if (next)
+            next.references++;
+        else if (previous?.references === 1 && previous.dynamic === dynamic) {
+            // Keep the existing allocation for a private replacement, including same-size bufferSubData updates.
+            if (!dynamic)
+                this.#staticVertices.delete(previous.source);
+            previous.source = attribute;
+            previous.version = -1;
+            next = previous;
+        }
+        else {
+            next = { buffer: this.buffer(), source: attribute, version: -1, byteLength: -1, dynamic, references: 1 };
+        }
+        if (previous && previous !== next)
+            this.releaseVertex(previous);
+        if (!dynamic)
+            this.#staticVertices.set(attribute, next);
+        return next;
+    }
     upload(target, entry, attribute) {
         if (entry.source === attribute && entry.version === attribute.version)
             return;
@@ -288,12 +363,17 @@ export class GpuResources3D {
     geometry(geometry) {
         const gl = this.#gl;
         let entry = this.#geometries.get(geometry);
-        if (entry && entry.version === geometry.version && entry.layoutVersion === geometry.layoutVersion) {
+        if (entry &&
+            !entry.bindingsDirty &&
+            entry.version === geometry.version &&
+            entry.layoutVersion === geometry.layoutVersion) {
             // Attribute data may still have changed through Attribute3D.touch().
             let stale = false;
             for (const [name, buffer] of entry.buffers) {
                 const attribute = geometry.getAttribute(name);
-                if (attribute !== buffer.source || attribute?.version !== buffer.version) {
+                if (attribute !== buffer.source ||
+                    attribute.version !== buffer.version ||
+                    attribute.dynamic !== buffer.dynamic) {
                     stale = true;
                     break;
                 }
@@ -309,6 +389,7 @@ export class GpuResources3D {
             const created = {
                 vao,
                 buffers: new Map(),
+                bindingsDirty: true,
                 index: undefined,
                 wire: undefined,
                 layoutVersion: -1,
@@ -321,19 +402,34 @@ export class GpuResources3D {
             this.#geometries.set(geometry, (entry = created));
         }
         const layoutChanged = entry.layoutVersion !== geometry.layoutVersion;
+        let replacedVao = false;
         gl.bindVertexArray(null);
         for (const name of ATTRIBUTE_NAMES) {
             const attribute = geometry.getAttribute(name);
-            let buffer = entry.buffers.get(name);
+            const previous = entry.buffers.get(name);
             if (!attribute) {
-                if (buffer) {
-                    gl.deleteBuffer(buffer.buffer);
+                if (previous) {
+                    // Disabling a slot leaves its buffer attached. Retire the VAO when dropping any slots.
+                    if (!replacedVao) {
+                        const vao = gl.createVertexArray();
+                        if (!vao)
+                            throw new World3DError('WORLD3D_CONTEXT_LOST', 'createVertexArray');
+                        gl.deleteVertexArray(entry.vao);
+                        entry.vao = vao;
+                        replacedVao = true;
+                    }
+                    this.releaseVertex(previous);
                     entry.buffers.delete(name);
                 }
                 continue;
             }
-            if (!buffer)
-                entry.buffers.set(name, (buffer = { buffer: this.buffer(), source: undefined, version: -1, byteLength: -1 }));
+            const buffer = this.vertexBuffer(attribute, previous);
+            if (buffer !== previous) {
+                // Changing the usage hint can replace a buffer without changing the geometry's layout.
+                // Record ownership before upload so a failed write can be retried or released exactly once.
+                entry.buffers.set(name, buffer);
+                entry.bindingsDirty = true;
+            }
             this.upload(gl.ARRAY_BUFFER, buffer, attribute);
         }
         const index = geometry.index;
@@ -349,11 +445,14 @@ export class GpuResources3D {
             entry.index = undefined;
         }
         entry.indexed = index !== undefined;
-        if (layoutChanged) {
+        if (layoutChanged || entry.bindingsDirty) {
             gl.bindVertexArray(entry.vao);
             this.bindAttributes(geometry, entry);
-            this.buildMorph(geometry, entry);
+            if (layoutChanged)
+                this.buildMorph(geometry, entry);
             this.releaseWire(entry);
+            this.releaseInstanceArrays(entry);
+            entry.bindingsDirty = false;
         }
         gl.bindVertexArray(null);
         entry.layoutVersion = geometry.layoutVersion;
@@ -406,14 +505,12 @@ export class GpuResources3D {
     /** Vertex array whose element buffer lists every triangle edge, for wireframe drawing. */
     wireframe(geometry) {
         const entry = this.#geometries.get(geometry);
-        if (entry.wire && entry.wire.version === geometry.version)
+        // The revision both renderers read; it follows the index data as well as the geometry.
+        const revision = wireRevision3D(geometry);
+        if (entry.wire && entry.wire.version === revision)
             return entry.wire;
-        const gl = this.#gl, source = geometry.index?.data, triangles = Math.floor(geometry.drawCount / 3);
-        const lines = geometry.vertexCount > 65535 ? new Uint32Array(triangles * 6) : new Uint16Array(triangles * 6);
-        for (let t = 0; t < triangles; t++) {
-            const a = source ? source[t * 3] : t * 3, b = source ? source[t * 3 + 1] : t * 3 + 1, c = source ? source[t * 3 + 2] : t * 3 + 2;
-            lines.set([a, b, b, c, c, a], t * 6);
-        }
+        const gl = this.#gl;
+        const lines = wireIndices3D(geometry, geometry.vertexCount > 65535);
         this.releaseWire(entry);
         const buffer = this.buffer(), vao = gl.createVertexArray();
         if (!vao)
@@ -428,7 +525,7 @@ export class GpuResources3D {
             vao,
             buffer,
             source: undefined,
-            version: geometry.version,
+            version: revision,
             byteLength: lines.byteLength,
             count: lines.length,
             type: this.glType(lines)
@@ -448,8 +545,9 @@ export class GpuResources3D {
         if (!entry)
             return;
         this.#geometries.delete(geometry);
+        this.releaseInstanceArrays(entry);
         for (const buffer of entry.buffers.values())
-            gl.deleteBuffer(buffer.buffer);
+            this.releaseVertex(buffer);
         if (entry.index)
             gl.deleteBuffer(entry.index.buffer);
         this.releaseWire(entry);
@@ -458,6 +556,18 @@ export class GpuResources3D {
         gl.deleteVertexArray(entry.vao);
     }
     // ---- instancing ---------------------------------------------------------------
+    /** Retire only VAOs referencing this layout. The independently versioned instance streams remain reusable. */
+    releaseInstanceArrays(base) {
+        if (!base.instances)
+            return;
+        for (const instance of base.instances) {
+            if (instance.vao)
+                this.#gl.deleteVertexArray(instance.vao);
+            instance.vao = undefined;
+            instance.owner = undefined;
+        }
+        base.instances.clear();
+    }
     instanceBuffer() {
         return { buffer: this.buffer(), source: undefined, version: -1, byteLength: -1, uploadedCount: 0 };
     }
@@ -485,28 +595,26 @@ export class GpuResources3D {
         const gl = this.#gl, geometry = mesh.geometry;
         this.geometry(geometry);
         const base = this.#geometries.get(geometry);
+        const owner = (base.instances ??= new Set());
         let entry = this.#instances.get(mesh);
         if (!entry) {
-            const vao = gl.createVertexArray();
-            if (!vao)
-                throw new World3DError('WORLD3D_CONTEXT_LOST', 'createVertexArray');
-            this.#instances.set(mesh, (entry = {
-                vao,
+            entry = {
+                vao: undefined,
+                owner: undefined,
                 matrices: this.instanceBuffer(),
                 colors: undefined,
-                layoutVersion: -1,
-                geometryId: -1,
                 lastFrame: frame
-            }));
+            };
+            this.#instances.set(mesh, entry);
         }
         entry.lastFrame = frame;
         const crowd = mesh instanceof SkinnedInstancedMesh3D ? mesh : undefined;
         const matrices = crowd?.drawMatrices ?? mesh.instanceMatrices;
         const colors = crowd ? crowd.drawColors : mesh.instanceColors;
-        const count = crowd?.drawCount ?? mesh.count;
+        // The draw submits the same number, which no stream assigned to the mesh is too short for.
+        const count = drawnInstances3D(mesh);
         const animated = crowd?.drawAnimation;
-        const rebind = entry.layoutVersion !== geometry.layoutVersion ||
-            entry.geometryId !== geometry.id ||
+        const rebind = entry.owner !== owner ||
             Boolean(colors) !== Boolean(entry.colors?.source) ||
             (animated !== undefined && !entry.animation);
         const revisions = crowd ? undefined : instanceStreamRevisions3D(mesh);
@@ -523,6 +631,17 @@ export class GpuResources3D {
         if (animated) {
             entry.animation ??= this.instanceBuffer();
             this.uploadInstances(entry.animation, animated, 12, count, mesh.instanceVersion);
+        }
+        if (!entry.vao || entry.owner !== owner) {
+            const vao = gl.createVertexArray();
+            if (!vao)
+                throw new World3DError('WORLD3D_CONTEXT_LOST', 'createVertexArray');
+            if (entry.vao)
+                gl.deleteVertexArray(entry.vao);
+            entry.owner?.delete(entry);
+            entry.vao = vao;
+            entry.owner = owner;
+            owner.add(entry);
         }
         if (rebind) {
             gl.bindVertexArray(entry.vao);
@@ -551,8 +670,6 @@ export class GpuResources3D {
                 }
             }
             gl.bindVertexArray(null);
-            entry.layoutVersion = geometry.layoutVersion;
-            entry.geometryId = geometry.id;
         }
         return entry.vao;
     }
@@ -622,11 +739,67 @@ export class GpuResources3D {
         const gl = this.#gl;
         if (isTexturePixels3D(source)) {
             gl.texImage2D(target, 0, internalFormat, source.width, source.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, source.data);
-            return Math.max(source.width, source.height);
+            return [source.width, source.height];
         }
         gl.texImage2D(target, 0, internalFormat, gl.RGBA, gl.UNSIGNED_BYTE, source);
         const size = source;
-        return Math.max(size.videoWidth ?? size.width ?? 1, size.videoHeight ?? size.height ?? 1);
+        return [
+            size.videoWidth ?? size.naturalWidth ?? size.width ?? 1,
+            size.videoHeight ?? size.naturalHeight ?? size.height ?? 1
+        ];
+    }
+    releaseTexture(texture) {
+        const entry = this.#textures.get(texture);
+        if (!entry)
+            return;
+        this.#textures.delete(texture);
+        entry.unsubscribe();
+        if (texture instanceof Texture3D)
+            this.residency.release(texture, entry);
+        this.#gl.deleteTexture(entry.texture);
+    }
+    prepareChain(texture, source) {
+        const gl = this.#gl;
+        const entry = this.#textures.get(texture);
+        const handle = gl.createTexture();
+        if (!handle)
+            throw new World3DError('WORLD3D_RESOURCE_FAILED', 'compressed texture replacement');
+        try {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, handle);
+            this.compressedImage(source, texture.colorSpace === 'srgb');
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, source.levels.length - 1);
+            this.applySampler(gl.TEXTURE_2D, texture);
+            // Capture upload errors before another draw or an external reader can consume them.
+            if (gl.getError() !== gl.NO_ERROR)
+                throw new World3DError('WORLD3D_RESOURCE_FAILED', 'compressed texture upload');
+            const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+            if (!fence)
+                throw new World3DError('WORLD3D_RESOURCE_FAILED', 'texture upload fence');
+            return {
+                poll() {
+                    const status = gl.clientWaitSync(fence, 0, 0);
+                    if (status === gl.TIMEOUT_EXPIRED)
+                        return 'pending';
+                    const completed = status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED;
+                    return completed && !gl.isContextLost() ? 'ready' : 'failed';
+                },
+                finish(commit) {
+                    gl.deleteSync(fence);
+                    const previous = entry.texture;
+                    if (commit) {
+                        entry.texture = handle;
+                        entry.minLod = 0;
+                    }
+                    // Deletes are ordered after the draws submitted with the previous handle.
+                    gl.deleteTexture(commit ? previous : handle);
+                }
+            };
+        }
+        catch (cause) {
+            gl.deleteTexture(handle);
+            throw cause;
+        }
     }
     textureEntry(texture) {
         let entry = this.#textures.get(texture);
@@ -638,10 +811,13 @@ export class GpuResources3D {
                 texture: handle,
                 version: -1,
                 maxMip: 0,
-                unsubscribe: texture.onDispose(() => {
-                    if (this.#textures.delete(texture))
-                        this.#gl.deleteTexture(handle);
-                })
+                minLod: 0,
+                bytes: 0,
+                firstMip: 0,
+                revision: 0,
+                width: 1,
+                height: 1,
+                unsubscribe: texture.onDispose(() => this.releaseTexture(texture))
             };
             this.#textures.set(texture, (entry = created));
         }
@@ -666,6 +842,7 @@ export class GpuResources3D {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         return (this.#clear = texture);
     }
+    adaptiveMaps = false;
     /** Bind a 2D texture to a unit, uploading new content first when its version changed. */
     bindTexture(unit, texture) {
         const gl = this.#gl;
@@ -679,19 +856,34 @@ export class GpuResources3D {
         const entry = this.textureEntry(texture);
         gl.activeTexture(gl.TEXTURE0 + unit);
         gl.bindTexture(gl.TEXTURE_2D, entry.texture);
-        if (entry.version === texture.version)
-            return;
+        if (entry.version !== texture.version)
+            this.uploadTexture(texture, entry);
+        const minLod = this.adaptiveMaps && detailTexture3D(texture)
+            ? Math.max(0, detailMip3D(this.#owner, entry.width, entry.height, entry.maxMip) - entry.firstMip)
+            : 0;
+        if (entry.minLod !== minLod) {
+            // A clamp changes only the renderer's own texture. Restore WebGL's default before a full-detail draw.
+            gl.texParameterf(gl.TEXTURE_2D, gl.TEXTURE_MIN_LOD, minLod || -1000);
+            entry.minLod = minLod;
+        }
+    }
+    uploadTexture(texture, entry) {
+        const gl = this.#gl;
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, texture.flipY);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
         if (isCompressedPixels3D(texture.source)) {
             this.compressedImage(texture.source, texture.colorSpace === 'srgb');
             // Sampling must stay inside the stored chain: no further levels can be generated.
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, texture.source.levels.length - 1);
+            entry.width = texture.source.width;
+            entry.height = texture.source.height;
+            entry.maxMip = texture.source.levels.length - 1;
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, entry.maxMip);
         }
         else {
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 1000);
-            this.image(gl.TEXTURE_2D, texture.source, texture.colorSpace === 'srgb' ? gl.SRGB8_ALPHA8 : gl.RGBA8);
+            [entry.width, entry.height] = this.image(gl.TEXTURE_2D, texture.source, texture.colorSpace === 'srgb' ? gl.SRGB8_ALPHA8 : gl.RGBA8);
+            entry.maxMip = texture.mipmaps ? Math.floor(Math.log2(Math.max(entry.width, entry.height))) : 0;
             if (texture.mipmaps)
                 gl.generateMipmap(gl.TEXTURE_2D);
         }
@@ -699,6 +891,7 @@ export class GpuResources3D {
         // The flip belongs to this upload only; leave the context as every other upload expects it.
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         entry.version = texture.version;
+        this.residency.register(texture, entry, entry.width, entry.height, entry.maxMip + 1);
     }
     /** Internal format for a compressed format on this context, or undefined when its extension is missing. */
     compressedFormat(format, srgb) {
@@ -725,11 +918,11 @@ export class GpuResources3D {
         const gl = this.#gl, internal = this.compressedFormat(source.format, srgb);
         if (internal === undefined)
             throw new World3DError('WORLD3D_RESOURCE_FAILED', 'compressed format ' + source.format + ' is not supported by this device');
-        let width = source.width, height = source.height;
+        // WebGL2 takes each level at its own size; the layout is the one WebGPU rounds to whole blocks.
+        const layout = compressedChainLayout3D(source, false);
         source.levels.forEach((level, index) => {
-            gl.compressedTexImage2D(target, index, internal, width, height, 0, level);
-            width = Math.max(1, width >> 1);
-            height = Math.max(1, height >> 1);
+            const { uploadWidth, uploadHeight } = layout.levels[index];
+            gl.compressedTexImage2D(target, index, internal, uploadWidth, uploadHeight, 0, level);
         });
     }
     /** Bind a cube texture and return its highest mip level (used as a roughness scale). */
@@ -761,7 +954,7 @@ export class GpuResources3D {
         }
         let size = 1;
         texture.faces.forEach((face, i) => {
-            size = this.image(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, face, texture.colorSpace === 'srgb' ? gl.SRGB8_ALPHA8 : gl.RGBA8);
+            size = Math.max(...this.image(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, face, texture.colorSpace === 'srgb' ? gl.SRGB8_ALPHA8 : gl.RGBA8));
         });
         if (texture.mipmaps)
             gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
@@ -895,7 +1088,9 @@ export class GpuResources3D {
                 gl.deleteBuffer(entry.colors.buffer);
             if (entry.animation)
                 gl.deleteBuffer(entry.animation.buffer);
-            gl.deleteVertexArray(entry.vao);
+            if (entry.vao)
+                gl.deleteVertexArray(entry.vao);
+            entry.owner?.delete(entry);
             this.#instances.delete(mesh);
         }
         for (const [skeleton, entry] of this.#bones) {
@@ -908,6 +1103,7 @@ export class GpuResources3D {
     /** Forget every GPU handle without deleting it; used after the context was lost. */
     reset() {
         this.#programsRetired = 'lost';
+        this.residency.clear(true);
         this.#pendingPrograms.clear();
         this.#clear = undefined;
         this.drawing = undefined;
@@ -919,6 +1115,7 @@ export class GpuResources3D {
             entry.unsubscribe();
         this.#programs.clear();
         this.#geometries.clear();
+        this.#staticVertices.clear();
         this.#instances.clear();
         this.#textures.clear();
         this.#bones.clear();
@@ -929,6 +1126,7 @@ export class GpuResources3D {
     dispose() {
         const gl = this.#gl;
         this.#programsRetired = 'disposed';
+        this.residency.clear(false);
         for (const { program, shaders } of this.#pendingPrograms.values()) {
             for (const shader of shaders)
                 gl.deleteShader(shader);
@@ -949,7 +1147,8 @@ export class GpuResources3D {
                 gl.deleteBuffer(entry.colors.buffer);
             if (entry.animation)
                 gl.deleteBuffer(entry.animation.buffer);
-            gl.deleteVertexArray(entry.vao);
+            if (entry.vao)
+                gl.deleteVertexArray(entry.vao);
         }
         for (const texture of this.#animations.values())
             gl.deleteTexture(texture);

@@ -4,6 +4,7 @@
 // Light and weather: a gradient sky that also lights the scene, a sun with cascaded shadows, and height fog with light
 // shafts from the engine's `createAtmosphere3D` as a post-processing pass. Each of the three legs has its own sky, fog
 // colour and density, blended along the road.
+import { cloudsWorkerURL } from '../../bundle/workers.mjs';
 import { CubeTexture3D, createAmbientLight3D, createDirectionalLight3D, createGradientCubeTexture3D, createHemisphereLight3D } from '@egret/engine/world3d';
 import { createAtmosphere3D } from '@egret/engine/webgl2/world3d';
 import { lerp } from './noise.mjs';
@@ -89,7 +90,7 @@ export function createSky(scene, renderer, { quality = 'medium', nearShadows = f
   const jobs = new Set();
   let sunsetQueued = false;
   function makeDome(late) {
-    const worker = new Worker(new URL(typeof CLOUDS_WORKER === 'string' ? CLOUDS_WORKER : './skyWorker.mjs', import.meta.url), { type: 'module' });
+    const worker = new Worker(cloudsWorkerURL, { type: 'module' });
     jobs.add(worker);
     const close = () => { jobs.delete(worker); worker.terminate(); };
     worker.onmessage = ({ data: { faces } }) => {

@@ -15,7 +15,9 @@ function decodeVertices(source, count, stride, out) {
     if ((source[0] & 0xf0) !== 0xa0 || (source[0] & 0x0f) !== 0)
         throw bad('vertex header');
     // The stream ends with a tail whose last `stride` bytes are the element before the first one.
-    const tail = Math.max(stride, 32), end = source.length, last = source.slice(end - stride, end);
+    const tail = Math.max(stride, 32), end = source.length, 
+    // Prediction updates this row in place. A Node Buffer's slice would alias the input.
+    last = new Uint8Array(source.subarray(end - stride, end));
     const blockMax = Math.min(((8192 / stride) | 0) & ~15, 256), deltas = new Uint8Array(256);
     let at = 1;
     for (let first = 0; first < count; first += blockMax) {

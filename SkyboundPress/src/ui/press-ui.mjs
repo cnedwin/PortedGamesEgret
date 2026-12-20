@@ -63,6 +63,8 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
       obj.x=x;obj.y=y;
       return obj;
     }
+    // Each page owns its own outstanding placements, including after a change of orientation.
+    let placing=0;
     function label(parent,words,x,y,size,color=ink,width=Infinity,align='center',serif=false,weight=700) {
       const slot=group(parent,x,y);
       let str=String(words),label;
@@ -76,11 +78,17 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
       }
       function pending() {
         const requested=str;
-        label.ready.then(()=>{if(active()&&requested===str)position();}).catch(e=>{if(active())fail(e);});
+        placing++;
+        label.ready.then(()=>{
+          placing--;
+          if(active()&&requested===str)position();
+        }).catch(e=>{if(active()&&requested===str)fail(e);});
       }
       const family=serif?(language==='zh'?'Songti SC':'Georgia'):(language==='zh'?'PingFang SC':'Arial');
+      placing++;
       game.createAtlasLabel({scope,text:str,fontFamily:family,fontSize:size,fontWeight:weight,color,locale:language})
         .then(value=>{
+          placing--;
           if(!active())return;
           label=value;slot.addChild(value.display);
           if(label.text!==str)label.text=str;
@@ -104,7 +112,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
         text.text=last=String(value);text.display.x=x-align*text.width*ratio;refresh();
       };
     }
-    return {root,group,label,counter,refresh,active,own,...textFor(language)};
+    return {root,group,label,counter,refresh,active,own,labelsPlaced:()=>placing===0,...textFor(language)};
   }
   function makePage(mode,initial) {
     const scope=game.engine.createScope();
@@ -172,7 +180,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
     const screen=mode==='play'?hud(ui,vm,band):menus(ui,vm);
     if(nodes.length&&focus>=nodes.length)setFocus(0);
     return {
-      update:screen?.update,dispose:()=>scope.dispose(),get focus(){return focus;},
+      labelsPlaced:stage.labelsPlaced,update:screen?.update,dispose:()=>scope.dispose(),get focus(){return focus;},
       command(key) {
         if(!nodes.length||mode==='play')return false;
         if(key==='confirm'){nodes[focus]?.activate();return true;}
@@ -208,7 +216,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
     }
     page.update?.(next);
   }
-  return {update,pad:()=>padPosition(game.screen,overlay.canvas.getBoundingClientRect()),command:key=>page?.command(key)??false,async dispose(){
+  return {update,get labelsPlaced(){return page?.labelsPlaced();},pad:()=>padPosition(game.screen,overlay.canvas.getBoundingClientRect()),command:key=>page?.command(key)??false,async dispose(){
     if(!live)return;
     live=false;change();page?.dispose();await Promise.all([strip?.dispose(),overlay.dispose()]);
   }};

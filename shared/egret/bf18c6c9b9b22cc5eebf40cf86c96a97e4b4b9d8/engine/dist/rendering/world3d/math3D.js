@@ -2,6 +2,7 @@
 // Allocation-free 3D math over caller-owned numeric storage. Matrices are
 // column-major with column vectors; cameras look down negative view Z.
 // Every function writes into `out` and tolerates `out` aliasing an input.
+import { composeAt3D } from './composeAt3D.js';
 /** How close two numbers must be to count as equal. */
 export const EPSILON_3D = 1e-8;
 // ---- vec3 -----------------------------------------------------------------
@@ -281,26 +282,7 @@ export function mat4Multiply(out, a, b) {
 }
 /** Affine matrix from translation, unit quaternion and scale. */
 export function mat4Compose(out, t, q, s) {
-    const x = q[0], y = q[1], z = q[2], w = q[3];
-    const x2 = x + x, y2 = y + y, z2 = z + z;
-    const xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = w * x2, wy = w * y2, wz = w * z2;
-    const sx = s[0], sy = s[1], sz = s[2];
-    out[0] = (1 - (yy + zz)) * sx;
-    out[1] = (xy + wz) * sx;
-    out[2] = (xz - wy) * sx;
-    out[3] = 0;
-    out[4] = (xy - wz) * sy;
-    out[5] = (1 - (xx + zz)) * sy;
-    out[6] = (yz + wx) * sy;
-    out[7] = 0;
-    out[8] = (xz + wy) * sz;
-    out[9] = (yz - wx) * sz;
-    out[10] = (1 - (xx + yy)) * sz;
-    out[11] = 0;
-    out[12] = t[0];
-    out[13] = t[1];
-    out[14] = t[2];
-    out[15] = 1;
+    composeAt3D(out, 0, t, q, s);
     return out;
 }
 const scratchRotation = new Float64Array(16);

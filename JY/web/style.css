@@ -8,6 +8,13 @@ main { position:relative; width:100%; height:100vh; height:100dvh; overflow:hidd
 [hidden] { display:none!important; }
 #title-screen,#play-screen { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; }
 #title-screen { background:#17262b; z-index:2; }
+#title-screen.preparing { visibility:hidden; }
+#play-screen #notice { background:radial-gradient(ellipse at 50% 35%,#284f50,#101d22 72%); }
+#game:not([data-phase="failed"]) + #notice::after { content:""; position:absolute; top:calc(50% + 30px); width:min(42vw,242px); height:3px;
+  background:linear-gradient(90deg,#9b7844,#f7da91,#87d3bd,#9b7844); background-size:200% 100%;
+  animation:ink-flow 1.4s linear infinite; }
+@keyframes ink-flow { to {background-position:-200% 0} }
+@media (prefers-reduced-motion:reduce) { #game:not([data-phase="failed"]) + #notice::after {animation:none} }
 #native-title-holder { position:absolute; inset:0; }
 .viewport { position:relative; width:100%; height:100%; overflow:hidden; background:#101d22; touch-action:none; }
 canvas { display:block; touch-action:none; image-rendering:auto; outline:none; }

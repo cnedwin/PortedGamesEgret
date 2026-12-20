@@ -256,7 +256,7 @@ export class RigidBody3D {
     }
     /** @internal Recompute the rotation matrix, world inertia and bounds from the pose. */
     refresh() {
-        const [x, y, z, w] = this.quaternion, r = this.rotation;
+        const q = this.quaternion, x = q[0], y = q[1], z = q[2], w = q[3], r = this.rotation;
         r[0] = 1 - 2 * (y * y + z * z);
         r[1] = 2 * (x * y - z * w);
         r[2] = 2 * (x * z + y * w);
@@ -908,13 +908,34 @@ function solidVertex(out, body, index) {
     out[2] = p[2] + r[6] * x + r[7] * y + r[8] * z;
     return out;
 }
-/** Signed distance of a world point to a box or hull (negative inside), with the world normal of the nearest face. */
-function solidDistance(body, x, y, z, normal) {
+/** Below cutoff, return the signed distance and nearest world normal. A separating plane suffices at or above cutoff. */
+function solidDistance(body, x, y, z, normal, cutoff) {
     const r = body.rotation, p = body.position, dx = x - p[0], dy = y - p[1], dz = z - p[2];
     const lx = r[0] * dx + r[3] * dy + r[6] * dz, ly = r[1] * dx + r[4] * dy + r[7] * dz, lz = r[2] * dx + r[5] * dy + r[8] * dz;
     let distance, nx = 0, ny = 0, nz = 0;
     if (body.shape.type === 'convex') {
-        distance = body.shape.hull.signedDistance(lx, ly, lz, solidNormal);
+        const hull = body.shape.hull;
+        // A single separating plane proves a miss. Preserve the nearest plane and
+        // the first tied normal for hits, and preserve a custom hull's own query.
+        if (hull.signedDistance === ConvexHullShape3D.prototype.signedDistance) {
+            const planes = hull.planes;
+            distance = -Infinity;
+            let best = 0;
+            for (let i = 0; i < planes.length; i += 4) {
+                const d = planes[i] * lx + planes[i + 1] * ly + planes[i + 2] * lz + planes[i + 3];
+                if (d >= cutoff)
+                    return d;
+                if (d > distance) {
+                    distance = d;
+                    best = i;
+                }
+            }
+            solidNormal[0] = planes[best];
+            solidNormal[1] = planes[best + 1];
+            solidNormal[2] = planes[best + 2];
+        }
+        else
+            distance = hull.signedDistance(lx, ly, lz, solidNormal);
         nx = solidNormal[0];
         ny = solidNormal[1];
         nz = solidNormal[2];
@@ -942,7 +963,7 @@ function solidDistance(body, x, y, z, normal) {
 const faceNormal = [0, 0, 0];
 /** Sphere (first) against a hull (second), treating the hull as the intersection of its face planes. */
 function sphereSolid(m, x, y, z, radius, solid) {
-    const distance = solidDistance(solid, x, y, z, faceNormal);
+    const distance = solidDistance(solid, x, y, z, faceNormal, radius);
     if (distance >= radius)
         return;
     const nx = faceNormal[0], ny = faceNormal[1], nz = faceNormal[2];
@@ -953,7 +974,7 @@ function solidSolid(m, a, b) {
     const countA = solidVertexCount(a), countB = solidVertexCount(b);
     for (let i = 0; i < countA; i++) {
         solidVertex(solidPoint, a, i);
-        const distance = solidDistance(b, solidPoint[0], solidPoint[1], solidPoint[2], faceNormal);
+        const distance = solidDistance(b, solidPoint[0], solidPoint[1], solidPoint[2], faceNormal, MARGIN);
         // The face normal of b points back toward a, so the pair normal is its opposite.
         if (distance < MARGIN) {
             m.feature = i;
@@ -962,7 +983,7 @@ function solidSolid(m, a, b) {
     }
     for (let i = 0; i < countB; i++) {
         solidVertex(solidPoint, b, i);
-        const distance = solidDistance(a, solidPoint[0], solidPoint[1], solidPoint[2], faceNormal);
+        const distance = solidDistance(a, solidPoint[0], solidPoint[1], solidPoint[2], faceNormal, MARGIN);
         if (distance < MARGIN) {
             m.feature = 64 + i;
             m.addDeep(solidPoint[0], solidPoint[1], solidPoint[2], faceNormal[0], faceNormal[1], faceNormal[2], -distance);
@@ -1165,7 +1186,7 @@ function solidMesh(m, solid, meshBody) {
                 continue;
             meshSeen[seen++] = vertex;
             const vx = p[vertex * 3], vy = p[vertex * 3 + 1], vz = p[vertex * 3 + 2];
-            const distance = solidDistance(solid, origin[0] + r[0] * vx + r[1] * vy + r[2] * vz, origin[1] + r[3] * vx + r[4] * vy + r[5] * vz, origin[2] + r[6] * vx + r[7] * vy + r[8] * vz, faceNormal);
+            const distance = solidDistance(solid, origin[0] + r[0] * vx + r[1] * vy + r[2] * vz, origin[1] + r[3] * vx + r[4] * vy + r[5] * vz, origin[2] + r[6] * vx + r[7] * vy + r[8] * vz, faceNormal, 0);
             if (distance >= 0)
                 continue;
             const wx = faceNormal[0], wy = faceNormal[1], wz = faceNormal[2];
@@ -1210,6 +1231,12 @@ function collide(m, first, second) {
 function collideSimple(m, first, second) {
     m.count = 0;
     m.feature = 0;
+    // A pair of spheres already has its final order. Avoid the generic shape dispatch in crowds.
+    if (first.shape.type === 'sphere' && second.shape.type === 'sphere') {
+        const p = first.position, q = second.position;
+        sphereSphere(m, p[0], p[1], p[2], first.shape.radius, q[0], q[1], q[2], second.shape.radius);
+        return m.count > 0;
+    }
     // Dispatch on an ordered pair so each combination is written once.
     const flip = ORDER[first.shape.type] > ORDER[second.shape.type], a = flip ? second : first, b = flip ? first : second;
     const pa = a.position, pb = b.position, sa = a.shape, sb = b.shape;
@@ -1222,9 +1249,7 @@ function collideSimple(m, first, second) {
             solidMesh(m, a, b);
     }
     else if (sa.type === 'sphere') {
-        if (sb.type === 'sphere')
-            sphereSphere(m, pa[0], pa[1], pa[2], sa.radius, pb[0], pb[1], pb[2], sb.radius);
-        else if (sb.type === 'capsule') {
+        if (sb.type === 'capsule') {
             capsuleSegment(b, segA, segB);
             closestOnSegment(segC, segA, segB, pa[0], pa[1], pa[2]);
             sphereSphere(m, pa[0], pa[1], pa[2], sa.radius, segC[0], segC[1], segC[2], sb.radius);
@@ -1533,16 +1558,36 @@ function pivotVelocity(out, body, r) {
     out[2] += body.linearVelocity[2];
     return out;
 }
+// ---- world --------------------------------------------------------------------
+// A rotation lock does not discard an explicitly assigned angular velocity. The
+// inertia may also still describe the preceding step if a lock was just enabled.
+function linearEndpoint(body) {
+    const w = body.angularVelocity;
+    if (w[0] !== 0 || w[1] !== 0 || w[2] !== 0)
+        return false;
+    if (body.type === 'static')
+        return true;
+    if (body.type !== 'dynamic' || !body.fixedRotation)
+        return false;
+    const m = body.inverseInertiaWorld;
+    return m[0] === 0 && m[4] === 0 && m[8] === 0;
+}
+const tangentSeedX = v3(1, 0, 0), tangentSeedY = v3(0, 1, 0);
 const SLOP = 0.01, BAUMGARTE = 0.15, SLEEP_LINEAR = 0.15, SLEEP_ANGULAR = 0.2, SLEEP_DELAY = 0.5;
 /** A 3D physics world: add bodies and joints, step it, and cast rays and shapes through it. */
 export class PhysicsWorld3D {
+    #contactAxis = v3();
     gravity = v3(0, -9.81, 0);
     fixedStep;
     maxSubSteps;
     iterations;
     solverSteps;
     allowSleep;
-    /** Called when two bodies start or stop touching. Triggers report here too. */
+    /**
+     * Called when two bodies start or stop touching. Triggers report here too. Each beginning told is followed by
+     * exactly one end: after the step in which the two no longer touch or may no longer collide, or inside
+     * `removeBody` when either is taken out, also by a listener during a step.
+     */
     onContactBegin;
     onContactEnd;
     /**
@@ -1562,7 +1607,13 @@ export class PhysicsWorld3D {
     #manifold = new Manifold();
     #contacts = [];
     #contactCount = 0;
+    /** Pairs the step in progress finds touching. */
     #touching = new Map();
+    /**
+     * Pairs that have begun and not ended: those the previous step found touching and, while a step tells its
+     * events, those it has begun. removeBody takes the pairs of a body out of both maps, so both bodies of each pair
+     * here are in the world.
+     */
     #previousTouching = new Map();
     #accumulator = 0;
     #interpolate;
@@ -1575,8 +1626,6 @@ export class PhysicsWorld3D {
     #joints = [];
     #jointPairs = new Map();
     #warm = new Map();
-    #warmFeatures = new Int16Array(8);
-    #warmImpulses = new Float64Array(24);
     #stamp = 0;
     constructor(options = {}) {
         if (options.gravity)
@@ -2042,6 +2091,11 @@ export class PhysicsWorld3D {
                 applyPivotImpulse(b, point.rb, px, py, pz, 1);
         }
     }
+    /**
+     * Take a body out of the world, with its joints. Each contact of the body that has begun ends and is told to
+     * `onContactEnd` before this returns, the bodies it touched wake, and nothing more is told about the body, also
+     * when a contact listener calls this during a step.
+     */
     removeBody(body) {
         if (body.world !== this)
             return;
@@ -2056,7 +2110,12 @@ export class PhysicsWorld3D {
             const list = body.shape.type === 'plane' ? this.#planes : this.#sorted;
             list.splice(list.indexOf(body), 1);
         }
-        // After a step the pairs that were touching live in the previous-step map.
+        // Inside a step, a pair the step found is not told to begin once one of its bodies has left.
+        for (const [key, pair] of this.#touching)
+            if (pair[0] === body || pair[1] === body)
+                this.#touching.delete(key);
+        // The previous-step map holds the pairs that have begun and not ended, also while a step tells its events.
+        // Each leaves the map before its end is told, so a listener that removes a body in turn is told no end twice.
         for (const [key, pair] of this.#previousTouching) {
             if (pair[0] !== body && pair[1] !== body)
                 continue;
@@ -2170,6 +2229,7 @@ export class PhysicsWorld3D {
                 // Contacts are found once per step; later slices only correct what is left of each overlap.
                 for (let i = 0; i < count; i++) {
                     const c = contacts[i];
+                    c.settled = false;
                     c.bias = c.depth < 0 ? c.depth / h : (BAUMGARTE / h) * Math.max(c.depth - SLOP, 0);
                     c.bounce = false;
                 }
@@ -2177,6 +2237,15 @@ export class PhysicsWorld3D {
             // Warm start: re-apply the last impulses so stacks begin close to equilibrium.
             for (let i = 0; i < count; i++) {
                 const c = contacts[i];
+                if (c.linearOnly) {
+                    if (c.normalImpulse !== 0)
+                        this.applyLinear(c, c.nx, c.ny, c.nz, c.normalImpulse);
+                    if (c.tangentImpulse1 !== 0)
+                        this.applyLinear(c, c.t1[0], c.t1[1], c.t1[2], c.tangentImpulse1);
+                    if (c.tangentImpulse2 !== 0)
+                        this.applyLinear(c, c.t2[0], c.t2[1], c.t2[2], c.tangentImpulse2);
+                    continue;
+                }
                 if (c.normalImpulse !== 0)
                     this.applyRow(c, 0, c.normalImpulse);
                 if (c.tangentImpulse1 !== 0)
@@ -2186,8 +2255,19 @@ export class PhysicsWorld3D {
             }
             this.prepareJoints(h);
             for (let iteration = 0; iteration < this.iterations; iteration++) {
-                for (let i = 0; i < count; i++)
-                    this.solve(contacts[i]);
+                for (let i = 0; i < count; i++) {
+                    const c = contacts[i];
+                    if (c.linearOnly) {
+                        // A single linear row against a static body cannot be disturbed by
+                        // another impulse. Joints exclude this path. Later slices clear
+                        // settled, and relaxation below always recomputes the row.
+                        if (c.settled && c.a.slot === 1 && c.b.type === 'static')
+                            continue;
+                        this.solveLinear(c, c.bias);
+                    }
+                    else
+                        this.solve(c);
+                }
                 for (let i = 0; i < joints.length; i++)
                     this.solveJoint(joints[i], h);
             }
@@ -2196,7 +2276,7 @@ export class PhysicsWorld3D {
                 c.total += c.normalImpulse;
                 // Moving apart along the normal leaves less overlap for the next slice.
                 if (slices > 1)
-                    c.depth -= this.rowVelocity(c, 0) * h;
+                    c.depth -= (c.linearOnly ? this.linearSpeed(c) : this.rowVelocity(c, 0)) * h;
             }
             for (const body of bodies) {
                 if (body.type === 'static' || body.isSleeping)
@@ -2253,6 +2333,9 @@ export class PhysicsWorld3D {
                     pz += (a.position[2] + c.ra[2]) * share;
                 }
                 i = last;
+                // A listener may have removed a body of a later pair: nothing more is told about a body that has left.
+                if (a.world !== this || b.world !== this)
+                    continue;
                 report.a = a;
                 report.b = b;
                 report.impulse = total;
@@ -2263,7 +2346,8 @@ export class PhysicsWorld3D {
                 normal[0] = first.nx;
                 normal[1] = first.ny;
                 normal[2] = first.nz;
-                this.onContact(report);
+                // It may also have taken itself away.
+                this.onContact?.(report);
             }
         }
         // Bodies joined by contacts or joints rest and wake together: a pile sleeps only once all of it is still.
@@ -2285,6 +2369,9 @@ export class PhysicsWorld3D {
         const join = (a, b) => {
             if (!b || a.type !== 'dynamic' || b.type !== 'dynamic' || a.isSleeping || b.isSleeping)
                 return;
+            // A body that a contact report removed has no index among the bodies walked here.
+            if (a.world !== this || b.world !== this)
+                return;
             const ra = root(a.slot), rb = root(b.slot);
             if (ra !== rb)
                 parent[ra] = rb;
@@ -2299,8 +2386,9 @@ export class PhysicsWorld3D {
         for (let i = 0; i < bodies.length; i++)
             rest[i] = Infinity;
         for (const body of bodies) {
-            body.force.fill(0);
-            body.torque.fill(0);
+            const force = body.force, torque = body.torque;
+            force[0] = force[1] = force[2] = 0;
+            torque[0] = torque[1] = torque[2] = 0;
             if (body.type !== 'dynamic' || body.isSleeping || !this.allowSleep)
                 continue;
             const v = body.linearVelocity, w = body.angularVelocity;
@@ -2319,16 +2407,25 @@ export class PhysicsWorld3D {
                 body.linearVelocity.fill(0);
                 body.angularVelocity.fill(0);
             }
-        // Contact events compare this step's touching pairs with the previous step's.
+        // Contact events compare this step's touching pairs with the previous step's. A listener may remove a body,
+        // which ends that body's pairs at once, and may take itself away. So that every beginning told is followed by
+        // exactly one end, a pair enters the previous-step map before its beginning is told and leaves it before its
+        // end is: removeBody then finds there the pairs that are owed an end, and no others.
         const now = this.#touching, before = this.#previousTouching;
         if (this.onContactBegin)
-            for (const [key, pair] of now)
-                if (!before.has(key))
-                    this.onContactBegin(pair[0], pair[1]);
+            for (const [key, pair] of now) {
+                if (before.has(key))
+                    continue;
+                before.set(key, pair);
+                this.onContactBegin?.(pair[0], pair[1]);
+            }
         if (this.onContactEnd)
-            for (const [key, pair] of before)
-                if (!now.has(key) && pair[0].world === this && pair[1].world === this)
-                    this.onContactEnd(pair[0], pair[1]);
+            for (const [key, pair] of before) {
+                if (now.has(key))
+                    continue;
+                before.delete(key);
+                this.onContactEnd?.(pair[0], pair[1]);
+            }
         this.#previousTouching = now;
         this.#touching = before;
         before.clear();
@@ -2435,6 +2532,10 @@ export class PhysicsWorld3D {
             }
             sorted[j + 1] = body;
         }
+        // Until the island pass assigns indices, slot counts this step's contact
+        // points on each dynamic body. Include both ends and non-linear rows.
+        for (let i = 0; i < sorted.length; i++)
+            sorted[i].slot = 0;
         this.#pairStep = dt;
         for (let i = 0; i < sorted.length; i++) {
             const a = sorted[i], box = a.aabb, maxX = box[3];
@@ -2443,7 +2544,8 @@ export class PhysicsWorld3D {
                 const b = sorted[j], other = b.aabb;
                 if (other[0] > maxX)
                     break;
-                if (box[1] > other[4] || box[4] < other[1] || box[2] > other[5] || box[5] < other[2])
+                // Grounded crowds usually separate in the other horizontal axis before they do in height.
+                if (box[2] > other[5] || box[5] < other[2] || box[1] > other[4] || box[4] < other[1])
                     continue;
                 this.testPair(a, b, dt);
             }
@@ -2494,14 +2596,14 @@ export class PhysicsWorld3D {
             if (a.isSleeping && b.isSleeping)
                 return;
         }
-        const restitution = Math.max(a.restitution, b.restitution), friction = Math.sqrt(a.friction * b.friction);
+        if (a.type === 'dynamic')
+            a.slot += m.count;
+        if (b.type === 'dynamic')
+            b.slot += m.count;
+        const restitution = Math.max(a.restitution, b.restitution), friction = Math.sqrt(a.friction * b.friction), linearOnly = this.#joints.length === 0 && linearEndpoint(a) && linearEndpoint(b);
         let warm = this.#warm.get(key), previousCount = 0;
-        const previousFeatures = this.#warmFeatures, previousImpulses = this.#warmImpulses;
-        if (warm && warm.stamp === this.#stamp - 1) {
+        if (warm && warm.stamp === this.#stamp - 1)
             previousCount = warm.count;
-            previousFeatures.set(warm.features);
-            previousImpulses.set(warm.impulses);
-        }
         else if (!warm)
             this.#warm.set(key, (warm = { stamp: 0, count: 0, features: new Int16Array(8), impulses: new Float64Array(24) }));
         warm.stamp = this.#stamp;
@@ -2533,6 +2635,11 @@ export class PhysicsWorld3D {
                     tangentImpulse2: 0,
                     warm,
                     slot: 0,
+                    linearOnly: false,
+                    settled: false,
+                    vx: 0,
+                    vy: 0,
+                    vz: 0,
                     ima: 0,
                     imb: 0,
                     rows: new Float64Array(45)
@@ -2547,24 +2654,23 @@ export class PhysicsWorld3D {
             c.normalImpulse = c.tangentImpulse1 = c.tangentImpulse2 = 0;
             c.warm = warm;
             c.slot = i;
-            warm.features[i] = source.feature;
             for (let j = 0; j < previousCount; j++) {
-                if (previousFeatures[j] !== source.feature)
+                if (warm.features[j] !== source.feature)
                     continue;
-                c.normalImpulse = previousImpulses[j * 3];
-                c.tangentImpulse1 = previousImpulses[j * 3 + 1];
-                c.tangentImpulse2 = previousImpulses[j * 3 + 2];
+                c.normalImpulse = warm.impulses[j * 3];
+                c.tangentImpulse1 = warm.impulses[j * 3 + 1];
+                c.tangentImpulse2 = warm.impulses[j * 3 + 2];
                 break;
             }
             c.ra[0] = source.px - a.position[0];
             c.ra[1] = source.py - a.position[1];
             c.ra[2] = source.pz - a.position[2];
-            c.rb[0] = source.px - b.position[0];
-            c.rb[1] = source.py - b.position[1];
-            c.rb[2] = source.pz - b.position[2];
-            const n = [c.nx, c.ny, c.nz];
+            const n = this.#contactAxis;
+            n[0] = c.nx;
+            n[1] = c.ny;
+            n[2] = c.nz;
             // Any vector not parallel to the normal seeds the tangent basis.
-            cross(c.t1, n, Math.abs(c.nx) < 0.57 ? [1, 0, 0] : [0, 1, 0]);
+            cross(c.t1, n, Math.abs(c.nx) < 0.57 ? tangentSeedX : tangentSeedY);
             const length = Math.sqrt(c.t1[0] * c.t1[0] + c.t1[1] * c.t1[1] + c.t1[2] * c.t1[2]);
             c.t1[0] /= length;
             c.t1[1] /= length;
@@ -2572,10 +2678,25 @@ export class PhysicsWorld3D {
             cross(c.t2, n, c.t1);
             c.ima = a.type === 'dynamic' && !a.isSleeping ? a.inverseMass : 0;
             c.imb = b.type === 'dynamic' && !b.isSleeping ? b.inverseMass : 0;
-            c.normalMass = this.prepareContactRow(c, 0, n);
-            c.tangentMass1 = this.prepareContactRow(c, 15, c.t1);
-            c.tangentMass2 = this.prepareContactRow(c, 30, c.t2);
-            const approach = this.rowVelocity(c, 0);
+            c.linearOnly = linearOnly;
+            c.settled = false;
+            let approach;
+            if (linearOnly) {
+                // All directions share a mass. No angular rows are read in this mode,
+                // including on warm start. ra still anchors the reported contact point.
+                const mass = c.ima + c.imb;
+                c.normalMass = mass > 0 ? 1 / mass : 0;
+                approach = this.linearSpeed(c);
+            }
+            else {
+                c.rb[0] = source.px - b.position[0];
+                c.rb[1] = source.py - b.position[1];
+                c.rb[2] = source.pz - b.position[2];
+                c.normalMass = this.prepareContactRow(c, 0, n);
+                c.tangentMass1 = this.prepareContactRow(c, 15, c.t1);
+                c.tangentMass2 = this.prepareContactRow(c, 30, c.t2);
+                approach = this.rowVelocity(c, 0);
+            }
             // Push out of penetration, and bounce only on real impacts so resting contacts stay quiet.
             // A real impact bounces; a resting or slow contact is pushed out of penetration instead.
             // Doing both in one step would add the correction speed to the bounce.
@@ -2589,6 +2710,10 @@ export class PhysicsWorld3D {
             c.total = 0;
             c.bounce = source.depth >= 0 && approach < -1 && restitution > 0;
         }
+        // Match every point before replacing the old feature IDs. The previous
+        // impulses stay intact until all contacts have finished solving.
+        for (let i = 0; i < m.count; i++)
+            warm.features[i] = m.contacts[i].feature;
     }
     pairKey(a, b) {
         return a.id < b.id ? a.id * 4194304 + b.id : b.id * 4194304 + a.id;
@@ -2665,9 +2790,109 @@ export class PhysicsWorld3D {
             w[2] += row[at + 14] * magnitude;
         }
     }
+    linearSpeed(c) {
+        const a = c.a.linearVelocity, b = c.b.linearVelocity;
+        return (b[0] - a[0]) * c.nx + (b[1] - a[1]) * c.ny + (b[2] - a[2]) * c.nz;
+    }
+    applyLinear(c, nx, ny, nz, impulse) {
+        const x = nx * impulse, y = ny * impulse, z = nz * impulse;
+        if (c.ima > 0) {
+            const v = c.a.linearVelocity;
+            v[0] -= x * c.ima;
+            v[1] -= y * c.ima;
+            v[2] -= z * c.ima;
+        }
+        if (c.imb > 0) {
+            const v = c.b.linearVelocity;
+            v[0] += x * c.imb;
+            v[1] += y * c.imb;
+            v[2] += z * c.imb;
+        }
+    }
+    /**
+     * Rotation-locked contacts have the same effective mass along all three
+     * directions. Keep the sequential impulses in order: each tangent sees
+     * the velocity left by the preceding row, just as in the full solver.
+     */
+    solveLinear(c, bias) {
+        const a = c.a.linearVelocity, b = c.b.linearVelocity, ma = c.ima, mb = c.imb, mass = c.normalMass;
+        // The velocity storage is Float64, so local scalars retain row-by-row precision.
+        let ax = a[0], ay = a[1], az = a[2], bx = b[0], by = b[1], bz = b[2];
+        const vx = bx - ax, vy = by - ay, vz = bz - az;
+        // Repeat a zero correction only if another row changed the relative velocity.
+        // A later slice or the relaxation pass can change the bias and must solve anew.
+        if (c.settled && !this.#relaxing && vx === c.vx && vy === c.vy && vz === c.vz)
+            return;
+        c.settled = false;
+        const speed = vx * c.nx + vy * c.ny + vz * c.nz;
+        const normal = Math.max(c.normalImpulse + (bias - speed) * mass, 0);
+        let delta = normal - c.normalImpulse;
+        // An inactive contact has no friction budget. A previous impulse still
+        // needs to be removed when the normal drops to zero.
+        if (normal === 0 && delta === 0 && c.tangentImpulse1 === 0 && c.tangentImpulse2 === 0) {
+            c.settled = true;
+            c.vx = vx;
+            c.vy = vy;
+            c.vz = vz;
+            return;
+        }
+        c.normalImpulse = normal;
+        let changed = delta !== 0;
+        const limit = c.friction * normal;
+        if (delta !== 0) {
+            const x = c.nx * delta, y = c.ny * delta, z = c.nz * delta;
+            ax -= x * ma;
+            ay -= y * ma;
+            az -= z * ma;
+            bx += x * mb;
+            by += y * mb;
+            bz += z * mb;
+        }
+        for (let i = 0; i < 2; i++) {
+            const axis = i === 0 ? c.t1 : c.t2, tx = axis[0], ty = axis[1], tz = axis[2];
+            const before = i === 0 ? c.tangentImpulse1 : c.tangentImpulse2;
+            const tangent = (bx - ax) * tx + (by - ay) * ty + (bz - az) * tz;
+            const free = before - tangent * mass;
+            const impulse = free < -limit ? -limit : free > limit ? limit : free;
+            delta = impulse - before;
+            if (i === 0)
+                c.tangentImpulse1 = impulse;
+            else
+                c.tangentImpulse2 = impulse;
+            if (delta !== 0) {
+                changed = true;
+                const x = tx * delta, y = ty * delta, z = tz * delta;
+                ax -= x * ma;
+                ay -= y * ma;
+                az -= z * ma;
+                bx += x * mb;
+                by += y * mb;
+                bz += z * mb;
+            }
+        }
+        if (!changed) {
+            c.settled = true;
+            c.vx = vx;
+            c.vy = vy;
+            c.vz = vz;
+            return;
+        }
+        if (ma > 0) {
+            a[0] = ax;
+            a[1] = ay;
+            a[2] = az;
+        }
+        if (mb > 0) {
+            b[0] = bx;
+            b[1] = by;
+            b[2] = bz;
+        }
+    }
     solve(c) {
         // Normal: accumulate and clamp so contacts only ever push.
         const bias = this.#relaxing && !c.bounce && c.bias > 0 ? 0 : c.bias;
+        if (c.linearOnly)
+            return this.solveLinear(c, bias);
         let delta = (bias - this.rowVelocity(c, 0)) * c.normalMass;
         const total = Math.max(c.normalImpulse + delta, 0);
         delta = total - c.normalImpulse;

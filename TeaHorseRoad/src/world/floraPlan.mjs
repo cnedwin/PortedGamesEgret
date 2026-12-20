@@ -1,5 +1,5 @@
 // Deterministic tile dressing. Run the same placement rules in the terrain worker and in tests.
-import { mat4Compose } from '../../vendor/engine/dist/rendering/world3d/math3D.js';
+import { mat4Compose } from '@egret/engine/world3d';
 import { spurOffset } from './geography.mjs';
 import { planVerge } from './verge.mjs';
 import { noise2, random2, seeded } from './noise.mjs';

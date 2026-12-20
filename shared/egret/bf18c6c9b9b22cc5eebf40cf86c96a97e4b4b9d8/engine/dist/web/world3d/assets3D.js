@@ -3,7 +3,7 @@ import { World3DError } from '../../rendering/world3d/core3D.js';
 import { Object3D } from '../../rendering/world3d/Object3D.js';
 import { deserializeScene3D } from '../../rendering/world3d/Serialize3D.js';
 import { CubeTexture3D, Texture3D } from '../../rendering/world3d/Texture3D.js';
-import { loadCubeTexture3D, loadGltfFromUrl3D, loadTexture3D } from './loaders3D.js';
+import { fetchBytes, loadCubeTexture3D, loadGltfFromUrl3D, loadTexture3D } from './loaders3D.js';
 function isRecord(value) {
     return typeof value === 'object' && value !== null;
 }
@@ -57,7 +57,10 @@ async function guarded(context, load) {
 export function registerWorld3DAssets(assets, options = {}) {
     const url = (ref) => (options.resolveUrl ? options.resolveUrl(ref.id) : ref.id);
     const limits = options.maxBytes === undefined ? {} : { maxBytes: options.maxBytes };
-    const ktx2 = options.transcodeKtx2 ? { transcodeKtx2: options.transcodeKtx2 } : {};
+    const ktx2 = {
+        ...(options.transcodeKtx2 ? { transcodeKtx2: options.transcodeKtx2 } : {}),
+        ...(options.maxKtx2Edge === undefined ? {} : { maxKtx2Edge: options.maxKtx2Edge })
+    };
     const dispose = (value) => value.dispose();
     assets.register(GLTF_ASSET_3D, {
         load: (ref, context) => guarded(context, signal => loadGltfFromUrl3D(url(ref), {
@@ -85,18 +88,7 @@ export function registerWorld3DAssets(assets, options = {}) {
     assets.register(SCENE_ASSET_3D, {
         load: (ref, context) => guarded(context, async (signal) => {
             const target = url(ref);
-            let response;
-            try {
-                response = await fetch(target, { signal });
-            }
-            catch (cause) {
-                throw new World3DError('WORLD3D_RESOURCE_FAILED', target, cause);
-            }
-            if (!response.ok)
-                throw new World3DError('WORLD3D_RESOURCE_FAILED', target + ' (HTTP ' + response.status + ')');
-            const text = await response.text();
-            if (options.maxBytes !== undefined && text.length > options.maxBytes)
-                throw new World3DError('WORLD3D_BUDGET', target);
+            const text = new TextDecoder().decode(await fetchBytes(target, { signal, ...limits }));
             let saved;
             try {
                 saved = JSON.parse(text);
