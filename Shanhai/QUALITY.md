@@ -5,6 +5,16 @@
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Shanhai`, which writes
 this file; items by hand or on a device are marked not run until someone runs them.
 
+## 跑步、翻滚与首领奖励 · Movement, paths and boss loot
+
+白鹭主干 `e00df595`，启动包 `aa1b09424623`，压缩传输 666,214 字节。新增的 KTX2 模块包含按需创建的 Worker，Pages 保留本游戏独立的引擎路径。游戏资源、旧存档键和战斗判定时间未改。
+
+- 355 项 Node 测试通过。跑姿检查覆盖四职业、撑地交替、腾空、撞墙停止和停帧，另以武卒逐两帧对比 30 Hz 与 60 Hz 下的脚踝位置。十章五种打法各抽取 96 个种子，比对展示的最低品质与真实掉落。
+- Mac Edge 159 / Metal 通过首章通关与重载、加载失败重试、游侠多点触控、职业试战及十域征印回归。检查中英文祭坛和横竖屏切换。白鹭静态检查及浏览器验证无引擎警告。
+- iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2，横屏 932×320。局域网独立站点使用打包版。新档实触移动、翻滚、普攻和技能，再用两个测试存档验证 45 级未转职角色连续两次转职、重载保留职业，以及第三章九尾狐祭坛选路。已保存证据，关闭测试页并恢复竖屏。真机抽测未覆盖十章全流程。
+
+Egret main `e00df595`, 666,214 bytes compressed. All 355 Node tests passed. Edge 159 on Mac covered the first clear, reload, resource recovery, multi-touch, trial paths and realm marks. On an iPhone 15 Pro Max with Safari 27.2, a fresh local slot covered movement, dodge and combat. Isolated test saves covered both promotions, persistence and chapter III altar choices. The test tab was closed and portrait orientation restored.
+
 ## 十域地表与海岸 · Ten realms and the coast
 
 白鹭 7.2.6 main `8335e0d4`，生产包 `6c5cc59be10a`。与原包 `70195191aa41` 对比，压缩传输从 640,749 增至 645,596 字节。首章按岛岸和桥位在内存生成 288×288 水深图，地表无需下载新贴图。此次引擎更新中的 WebGL 运行时代码与上版相同。

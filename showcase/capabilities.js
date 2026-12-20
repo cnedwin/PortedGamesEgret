@@ -24,7 +24,7 @@ export const MATRIX = {
   "PeachCreek": "7.3.0",
   "Rally": "7.3.0",
   "SandScroll": "7.3.0",
-  "Shanhai": "7.3.0",
+  "Shanhai": "e00df595",
   "SkyboundPress": "7.3.0",
   "SkyforgeBlitz": "7.3.1",
   "SnowTemple": "7.3.0",

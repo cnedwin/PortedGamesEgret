@@ -93,9 +93,9 @@ This integration vendors official main `94bd70fb26b1f81794c9c6fbbb258c655fcd19df
 
 - 公网后续复现：文字队列及资源拒绝均为 0，500 ms、5 s、10 s 画面仍只含标题插图；一次明确 `invalidate()` 后标题完整。仅在原生装饰标签 `label.ready` 并挂入节点时加入合并的后续呈现，队列检查设置 3 秒上限。真实公网资产候选与本机完整标题截图哈希一致。 · Public repetition confirmed three identical artwork-only captures after all native jobs were idle; presenting again after actual native label attachment restored the title using the real public assets.
 
-### 11. WebGPU 取得画布后启动失败 · WebGPU failure after canvas acquisition
+### 11. WebGPU 取得画布后启动失败 · WebGPU failure after canvas acquisition — 已在游戏内绕过 / Workaround in game
 <!-- engine-note: {"id":"PeachCreek#11","status":"worked-around","topic":"webgpu-device-limit-after-context","files":["src/graphics-session.mjs","src/main.mjs"]} -->
 
-白鹭 `78a87ea3`。在 Edge 159 / Metal 隐去一个设备上限字段，自动探测通过后，正式设备初始化报 `ENGINE_START_FAILED → WEBGPU_START_FAILED → TypeError: Device limit`。旧画布已绑定 WebGPU。复现见 `node test/gpu-fallback.mjs`。建议在占用画布前验证设备所需上限，或让创建画布的 play 层用新画布重新启动。当前游戏对 WebGPU 启动错误只重试一次 WebGL2。运行时先等引擎恢复，最终失败时保存后切换并恢复原档。存档写入被拒时保留现场。
+在白鹭 `78a87ea3` 上可复现此现象。在 Edge 159 / Metal 隐去一个设备上限字段，自动探测通过后，正式设备初始化报 `ENGINE_START_FAILED → WEBGPU_START_FAILED → TypeError: Device limit`。旧画布已绑定 WebGPU。复现见 `node test/gpu-fallback.mjs`。建议在占用画布前验证设备所需上限，或让创建画布的 play 层用新画布重新启动。本作对 WebGPU 启动错误只重试一次 WebGL2。运行时先等引擎恢复，最终失败时保存后切换并恢复原档。存档写入被拒时保留现场。
 
 A missing limit on Edge 159 / Metal can fail the real device after the probe succeeds. A canvas already bound to WebGPU cannot be reused for WebGL2. Consider validating device limits before acquiring the context, or recreating the surface at the play layer. The game retries startup once on a fresh canvas. It defers runtime loss to Egret first and saves before switching backends if recovery fails.
