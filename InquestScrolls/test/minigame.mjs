@@ -78,6 +78,16 @@ const middleOf = (pick) =>
     const p = r.sprite.localToGlobal(0, 0);
     return { x: p.x + (r.ox ?? -r.w / 2) + r.w / 2, y: p.y + (r.oy ?? -r.h / 2) + r.h / 2 };
   }, pick);
+// The mini-game touch layout has its own scale. Tap the visible semantic
+// control rather than identifying it by the desktop skin's pixel dimensions.
+const tapButton = async (key) => tap(await game((key) => {
+  const { app } = GameGlobal.egretGame;
+  const button = app.semantics.publish().nodes.find(node =>
+    node.role === 'button' && node.name === app.say(key) && !node.hidden && !node.disabled);
+  if (!button) throw Error('No interactive button: ' + key);
+  const { x, y, width, height } = button.bounds;
+  return { x: x + width / 2, y: y + height / 2 };
+}, key));
 const screenIs = (name) => until((n) => GameGlobal.egretGame?.ready && GameGlobal.egretGame.screen === n && !GameGlobal.egretGame.busy, name);
 // Pictures of the steps go to a folder outside the repository (SHOTS, or the system's temporary folder).
 const shot = async (name) => writeFileSync(path.join(process.env.SHOTS ?? tmpdir(), 'inquest-minigame-' + name + '.png'), await page.locator('#screen').screenshot());
@@ -125,7 +135,7 @@ try {
     app.save();
   });
   // The dossier from its button in the bottom bar.
-  await tap(await middleOf('egret.view.focus.find((r) => r.sprite.buttonWidth)'));
+  await tapButton('dossier');
   await until(() => GameGlobal.egretGame.view.overlay?.kind === 'dossier');
   await game(async () => {
     const d = GameGlobal.egretGame.view.overlay;
@@ -136,7 +146,7 @@ try {
       await d.settled();
     }
   });
-  await tap(await middleOf('egret.view.overlay.focus.find((r) => r.sprite.buttonWidth === 150 && r.h === 52)'));
+  await tapButton('check');
   await until(() => GameGlobal.egretGame.app.progress().cases.c1.sealed.includes('p1'), null, 20);
   check(true, 'the dossier opens from its button; a full page is checked with a tap and sealed');
   await page.waitForTimeout(1500);
