@@ -1,10 +1,10 @@
 {
   "engine": "e00df595082682c5bf1ce8f663b9734e34952baa",
   "esbuild": "0.28.2",
-  "bytes": 1814452,
-  "packedBytes": 664406,
-  "sha256": "831125781ec0d24704566daede88e7841d2f0a989f10d4ab6c90a48f0109509d",
-  "sources": "6e6895ab2add4222a90d11bf30fafde4c19f3a832de15021daa1c2ccdcd2e231",
+  "bytes": 1817039,
+  "packedBytes": 665711,
+  "sha256": "1ca8d456833dcaaeee6982930aca88bfd761de818324cb8bea3a55aa1497ea35",
+  "sources": "cbd8bb2dd709aeaa310be229299b3ec7d8d2bcef4bd215db1b6b02b6f90e749b",
   "inputs": [
     "assets/creatures/archer.glb",
     "assets/creatures/bailangjiao.glb",
