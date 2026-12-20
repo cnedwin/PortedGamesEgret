@@ -18,3 +18,6 @@ html, body {
 #stage.dragging { cursor: grabbing; }
 #loading { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; margin: 0; background: #102f32; color: #ecd09a; font: 28px Georgia, serif; }
 #loading.entering { background: #102f323d; color: transparent; cursor: progress; }
+#loading span { max-width: 28em; text-align: center; font: 500 clamp(16px, 2vw, 21px)/1.6 system-ui, sans-serif; }
+#loading button { display: block; margin: 24px auto 0; border: 0; border-radius: 8px; padding: 12px 24px; background: #ecd09a; color: #102f32; cursor: pointer; font: inherit; }
+#loading button:focus-visible { outline: 3px solid white; outline-offset: 5px; }

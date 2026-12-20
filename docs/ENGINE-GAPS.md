@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-29 个游戏、313 条笔记：未解决 75，部分解决 26，游戏侧绕过 25，已写入文档 48，已解决 139。
+29 个游戏、314 条笔记：未解决 75，部分解决 26，游戏侧绕过 26，已写入文档 48，已解决 139。
 
-313 notes from 29 games: 75 open, 26 partly resolved, 25 worked around in the game, 48 documented, 139 resolved.
+314 notes from 29 games: 75 open, 26 partly resolved, 26 worked around in the game, 48 documented, 139 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -130,6 +130,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `web-text-fractional-stroke` | SnowTemple#5 小数描边宽度导致原生图集文字失败 · Fractional outline width rejects native atlas text | 未解决 · open |
 | `webgpu-cold-atlas-upload` | NezhaSea#5 WebGPU 首次可见的图集可能在连续帧重复上传 · Two consecutive WebGPU frames can upload a cold atlas twice | 未解决 · open |
 | `webgpu-compute` | SandScroll#5 WebGPU 没有开放计算通道 · No compute pass on WebGPU | 未解决 · open |
+| `webgpu-device-limit-after-context` | PeachCreek#11 WebGPU 取得画布后启动失败 · WebGPU failure after canvas acquisition | 已在游戏侧绕过 · worked around |
 | `webgpu-headless-3d` | FiveRegiments#3 无头 Chromium 里 WebGPU 后端画不出 3D 画面 · The WebGPU backend draws no 3D scene in headless Chromium | 未解决 · open |
 | `webgpu-loading-atlas-prewarm` | NezhaSea#14 WebGPU 加载页与主动预热共享存储竞争 · WebGPU loading and manual warm-up compete for shared storage | 已在游戏侧绕过 · worked around |
 | `webkit-retained-presentation` | NezhaSea#19 WebKit 的按需首屏提交 · WebKit on-demand initial presentation | 已在游戏侧绕过 · worked around |
@@ -166,7 +167,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `78a87ea` |
 | [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `78a87ea` |
 | [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 13 | 1 | 1 | 3 | 6 | 0 | `78a87ea` |
-| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 10 | 0 | 4 | 1 | 0 | 5 | 0 | `78a87ea` |
+| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 11 | 0 | 4 | 2 | 0 | 5 | 0 | `78a87ea` |
 | [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `78a87ea` |
 | [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `78a87ea` |
 | [Shanhai](../Shanhai/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 0 | 3 | 0 | `e00df59` |
