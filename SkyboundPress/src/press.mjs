@@ -229,7 +229,7 @@ export function createPress(scene,course,{reduced=false}={}) {
         const near=ahead<34;
         place(!near&&kind==='type'?farTypes:bodies.get(groupKey(t)),x,idle-.22,z,w/4,1,d/5);
         stepCells(layout,state.mode==='pause'?0:dt,t,state,reduced);
-        drawCells(layout,place,near?centres:farCentres,near?margins:farMargins,letters,t,near);
+        drawCells(layout,place,near?centres:farCentres,near?margins:farMargins,letters,t,near,t.row>=state.row&&t.row<=state.row+2);
       }else{
         place(bodies.get(kind),x,y,z,w/4,1-.08*Math.sin(press*Math.PI),d/5);
       }

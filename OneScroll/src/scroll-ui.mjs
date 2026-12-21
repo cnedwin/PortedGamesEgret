@@ -20,7 +20,7 @@ const COOKING = {
   ready: ['分一碟', '两面皆已煎熟，可分予同行或重煎追金边。'],
 };
 
-export function createScrollUI(game, actions) {
+export function createScrollUI(game, actions, savedLeaf) {
   function node(parent, x = 0, y = 0) {
     const sprite = game.scope.use(new Sprite());
     if (parent) parent.addChild(sprite);
@@ -119,12 +119,19 @@ export function createScrollUI(game, actions) {
     fill(chapter.graphics, RED, 1, x - 3, 0, x, -2.4, x + 3, 0, x, 2.4);
   }
   label(chapter, '雨 后 开 卷', 0, -1, 17, 0x714431);
-  const start = button(title, '展 开 游 记', 200, 709, 190, actions.start, true, 54);
+  const start = button(title, savedLeaf ? '接着上回看' : '展 开 游 记', 200, 709, 190, actions.start, true, 54);
   for (const d of [-1, 1]) {
     const x = d * 72;
     line(start.face.graphics, 0xffd799, 1, 0.94, x - 5, 0, x, -4, x + 5, 0, x, 4, x - 5, 0);
     oval(start.face.graphics, x, 0, 1.2, 1.2, 0xffd799);
   }
+  const opening = openingWords;
+  openingWords = null;
+  const fresh = button(title, '另起一卷', 200, 772, 128, actions.fresh);
+  const bookmark = node(title, 200, 649);
+  bookmark.graphics.beginFill(PAPER, .95).drawRoundRect(-102, -17, 204, 34, 8).endFill();
+  const bookmarkText = label(bookmark, '', 0, 0, 15);
+  openingWords = opening;
   const sound = tap(title, 326, 795, 96, 52, actions.sound);
   sound.graphics.beginFill(PAPER, 0.9).drawRoundRect(-41, -17, 82, 34, 34).endFill();
   const speaker = node(sound, -20, 0);
@@ -162,6 +169,10 @@ export function createScrollUI(game, actions) {
   fill(book, RED, 1, 5, -16, 9, -16, 9, -7, 7, -9, 5, -7);
   label(journal, '游记', 0, 10, 13);
 
+  const impressions = SEALS.map(entry => [entry.seal, seal(hud, 311, 78, entry.seal, 18)]);
+  const storageNote = node(game.ui, 200, 26);
+  storageNote.graphics.beginFill(PAPER, .95).drawRoundRect(-136, -13, 272, 26, 9).endFill();
+  label(storageNote, '本地存储不可用 · 进度仅在本页保留', 0, 0, 13, RED);
   const prompt = node(hud, 200, 662);
   const wash = prompt.graphics;
   wash.beginLinearGradientFill(-168, 0, 168, 0, [
@@ -781,6 +792,11 @@ export function createScrollUI(game, actions) {
     const showMist = view.transition > 0.015;
     mount(game.ui, title, showTitle);
     titleFade.visible = !view.coverReady;
+    mount(title, fresh.face, Boolean(view.leaf));
+    bookmark.visible = Boolean(view.leaf);
+    bookmarkText.text = view.leaf ? '上回 · ' + view.leaf : '';
+    start.text.text = view.leaf ? '接着上回看' : '展 开 游 记';
+    mount(game.ui, storageNote, !view.storageReady && !view.panel);
     waves.visible = !view.muted;
     muted.visible = view.muted;
     soundLabel.text = view.muted ? '开声' : '静音';
@@ -795,7 +811,7 @@ export function createScrollUI(game, actions) {
       const section = view.district.includes('南孔') ? 2 : view.district.includes('徽州') ? 1 : 0;
       chapterMarks.forEach((mark, i) => { mark.visible = i === section; });
       district.text = view.district.replaceAll(' ', '');
-      sealProgress.text = `风物印 ${view.seals.length}/6${view.vermilionPrinted ? ' · 三色全' : (view.hasVermilion ? ' · 携辰砂' : '')}`;
+      sealProgress.text = view.resuming ? '上回 · ' + view.leaf : `风物印 ${view.seals.length}/6${view.vermilionPrinted ? ' · 三色全' : (view.hasVermilion ? ' · 携辰砂' : '')}`;
       const nearShore = section === 0 && (!view.observed || !view.steleRubbed) && !view.inked && view.z > 3;
       const nearStall = section === 1 && (!view.foodShared || !view.hasVermilion) && view.z > 1.3;
       hint.text = view.context === '观倒影' ? '左岸临水，收录一页信安倒影笺'
@@ -812,7 +828,16 @@ export function createScrollUI(game, actions) {
         : section === 2 && !view.manuscriptCollated ? '西案可校勘残卷 · 堂前收卷落款'
         : nearShore ? '左岸观影 · 右岸拓碑 · 中渡落笔'
         : nearStall ? '西巷毛豆腐 · 东巷寻辰砂 · 中路印坊' : view.hint;
-      stick.visible = !view.moving;
+      for (const [name, mark] of impressions) {
+        mark.visible = view.stampTime > 0 && name === view.sealName;
+        if (!mark.visible) continue;
+        mark.alpha = Math.min(1, view.stampTime * 4);
+        const press = view.calm ? 0 : Math.max(0, (view.stampTime - 1.42) * 2);
+        mark.scaleX = mark.scaleY = 1 + press * press * .4;
+      }
+      prompt.visible = !view.stampTime && view.context !== '去南孔';
+      stick.visible = !view.moving && !view.stampTime && view.context !== '去南孔';
+      zoom.visible = !view.resuming;
       context.visible = Boolean(view.context);
       contextText.text = view.context;
       contextText.size = view.context.length > 3 ? 14 : view.context.length > 2 ? 17 : 20;

@@ -41,7 +41,7 @@ async function aligned(){
 try{
   page=await openPage(browser,url,{width:940,height:560,touch:true});
   page.on('pageerror',error=>console.error(error.stack));
-  await wait(()=>window.canalWatch?.ready);
+  await wait(()=>window.canalWatch?.ready && !document.querySelector('#egret-launch'));
   assert.equal(await read(()=>window.canalWatch.ui.focused),'campaign');
   await press('campaignBook');
   await press('officer-steward');
@@ -79,10 +79,27 @@ try{
   await page.mouse.move(gate.x,gate.y);
   await page.mouse.up();await tick();
   assert.equal(await read(()=>window.canalWatch.app.world.gates[0].shutLeft),0,'Sliding off must cancel');
+  await page.setViewportSize({width:393,height:852});
+  await wait(()=>window.canalWatch.layout.mode==='portrait');
+  const narrow=await point('gate-0');
+  await page.mouse.move(narrow.x,narrow.y);
+  await page.mouse.down();await tick();
+  await shot('forecast-portrait');
+  await page.mouse.move(66,200);
+  await page.mouse.up();await tick();
+  assert.equal(await read(()=>window.canalWatch.app.world.gates[0].shutLeft),0);
+  await page.setViewportSize({width:940,height:560});
+  await wait(()=>window.canalWatch.layout.mode!=='portrait');
   await press('gate-0',true);
   assert.ok(await read(()=>window.canalWatch.app.world.gates[0].shutLeft>0));
+  await wait(()=>window.canalWatch.app.world.campaign.barges.some(b=>b.blocked && b.wait>=1));
+  await shot('held');
+  const elapsed=await read(()=>window.canalWatch.app.world.campaign.barges[0].wait);
+  assert.ok(elapsed>=1 && elapsed<7);
   await press('gate-0',true);
   assert.equal(await read(()=>window.canalWatch.app.world.gates[0].shutLeft),0);
+  await wait(()=>window.canalWatch.app.world.campaign.barges.every(b=>!b.blocked));
+  assert.ok(await read(()=>window.canalWatch.app.world.campaign.barges[0].wait)>=elapsed);
   await press('bypass',true);
   assert.ok(await read(()=>window.canalWatch.app.world.campaign.floodLeft>0));
   await read(()=>{const w=window.canalWatch.app.world;w.queue=[];w.raiders=[];});

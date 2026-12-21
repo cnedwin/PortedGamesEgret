@@ -27,6 +27,8 @@ function softness(){
  return new Texture3D({width:n,height:n,data},{mipmaps:true,wrapS:'clamp',wrapT:'clamp'});
 }
 
+const ribbon=[.015,.32,.31],crest=[.055,.59,.57];
+const tips=[[-1,quatFromEuler([0,0,0,1],0,-.55,0)],[1,quatFromEuler([0,0,0,1],0,.55,0)]];
 const white=[2.1,1.76,.91],shadow=[.042,.012,.018],mist=[.12,1.08,.88];
 const q=[0,0,0,1],flat=[0,0,0,1],front=[0,0,0,1];
 quatFromEuler(front,1.11,0,0);
@@ -60,7 +62,7 @@ export function createTrail(scene){
   map:softness(),alphaMode:'blend',opacity:.61,depthWrite:false,side:'double'
  }),96,true);
  light.renderOrder=3;
- const flecks=batch('Gold inlay',leaf(),createUnlitMaterial3D({side:'double',vertexColors:true}),112,true);
+ const flecks=batch('Gold inlay',leaf(),createUnlitMaterial3D({side:'double',vertexColors:true}),152,true);
  const flight=createFlight(root,(x,y,z,size,length,angle,color)=>{
   quatFromEuler(q,1.12,angle,.19*Math.sin(angle));
   place(flecks,x,y,z,q,size,1,size*length,color);
@@ -75,7 +77,20 @@ export function createTrail(scene){
    for(const id of s.course.rows[r]){
     const t=s.tiles[id];
     if(!t.visible||!t.active||t.z>s.z+9||t.z<s.z-46)continue;
+    // Draw wind chevrons on the two borders, with the existing ink/leaf pools.
+    // Keep the path centre clear for the contact shadow even with the wings open.
+    if(t.lane===1){
+     const travel=reduced?.5:(clock*1.32+t.laneStep*.2)%1;
+     for(let edge=-1;edge<=1;edge+=2){
+      const x=t.x+edge*t.w*.38,z=t.z+1.95-travel*3.9;
+      place(flecks,x,t.y+.059,t.z,flat,.045,1,t.d*.39,ribbon);
+      for(const [dir,rot] of tips)
+       place(flecks,x+.115*dir,t.y+.075,z,rot,.088,1,.31,crest);
+     }
+    }
+    if(t.stamp&&!t.taken)place(light,t.x,t.y+.06,t.z,flat,.87,1,.51,shadow);
     const w=t.well;
+    if(w?.glyph&&!(s.glyphs&(1<<w.slot)))place(light,t.x+w.x,t.y+.06,t.z+w.z,flat,.92,1,.52,shadow);
     if(w){
      const u=s.spent.has(w.id)?w.id===s.bump?Math.min(1,s.bumpAge*6):1:0;
      if(u<1){

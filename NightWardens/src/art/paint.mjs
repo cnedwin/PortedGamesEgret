@@ -70,7 +70,8 @@ function glyph(g, x, y, size, colour) {
 export function paperDoll(g, f) {
   const lift = f === 1 ? -2 : 0,
     arm = f === 1 ? -0.7 : 0.35;
-  ellipse(g, 0, 26, 14, 4, 'rgba(0,0,0,0.35)');
+  ellipse(g, 0, 26, 17, 5, 'rgba(10,15,27,0.26)');
+  ellipse(g, 0, 26, 12, 3, 'rgba(3,7,16,0.58)');
   g.save();
   g.translate(0, lift);
   // Robe, a stiff cone of paper with folds.

@@ -4,7 +4,7 @@ import '../vendor/node-register.mjs';
 import { CAMPAIGN_STAGES } from '../src/sim/arenas.mjs';
 import {
   applyTurnCommand, createMatch, executeActiveAiTurn, getActiveActor, getAimPreviewPoints,
-  predictTurnOrder, stepMatch
+  predictTurnOrder, stepMatch, turnDelay
 } from '../src/sim/match.mjs';
 import { applyExplosion, FIXED_DT } from '../src/sim/ballistics.mjs';
 const {
@@ -158,4 +158,34 @@ test('Walking over an edge cannot strand a surviving crew in aim or credit a sel
   assert.ok(executeActiveAiTurn(m));
   settle(m);
   assert.equal(getActiveActor(m)?.id, 'p2');
+});
+
+test('Buck vs Rex · held and applied support, walking and unfired ammunition', () => {
+  for (const [move, shield, ammo, pass, shot] of [
+    [false,false,false,75,104], [false,true,false,99,128], [false,false,true,75,182], [true,true,true,113,220]
+  ]) for (const action of ['SKIP','FIRE']) {
+    const m = createMatch({mode:'skirmish', seed:88, playerHeroes:['buck'], enemyHeroes:['rex']});
+    const a = getActiveActor(m);
+    if (move) command(m,'MOVE',{dir:1,duration:1});
+    for (const [modId,enabled] of [['shield',shield],['plus2',ammo]]) {
+      if (!enabled) continue;
+      const seq = m.commandSeq;
+      const before = predictTurnOrder(m,6,action,modId);
+      assert.equal(m.commandSeq,seq);
+      assert.equal(a.ct,0);
+      command(m,modId === 'shield' ? 'USE_SUPPORT' : 'TOGGLE_MOD',{modId});
+      assert.deepEqual(before,predictTurnOrder(m,6,action));
+    }
+    const order = predictTurnOrder(m,6,action);
+    const delay = action === 'SKIP' ? pass : shot;
+    assert.equal(turnDelay(m,action),delay);
+    command(m,action,{angle:42,power:65,facing:1});
+    assert.equal(a.ct,delay);
+    assert.deepEqual(predictTurnOrder(m,6),order);
+    if (action === 'SKIP') {
+      settle(m);
+      assert.equal(m.activeUnitId,order[1].id);
+      assert.deepEqual(a.activeMods,[]);
+    }
+  }
 });

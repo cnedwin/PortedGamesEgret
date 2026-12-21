@@ -159,6 +159,8 @@ export const WORDS = {
   touchFire: { zh: '按住蓄力', en: 'HOLD TO FIRE' },
   holdFire: { zh: '按住蓄力开火 (Space)', en: 'HOLD TO FIRE (Space)' },
   releaseFire: { zh: '松手发射！', en: 'RELEASE TO FIRE!' },
+  trackFire: { zh: '发射', en: 'Fire' },
+  trackPass: { zh: '跳过', en: 'Pass' },
   skipTurn: { zh: '跳过回合', en: 'Pass Turn' },
   pauseExit: { zh: '撤退', en: 'Retreat' },
   zoomReset: { zh: '复位镜头', en: 'Reset View' },

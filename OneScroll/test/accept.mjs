@@ -71,6 +71,39 @@ async function pinch(session, initial, offset) {
   }
 }
 
+async function checkResume(name, leaf, fresh = false) {
+  const primary = page;
+  page = await primary.context().newPage();
+  try {
+    await page.goto(primary.url());
+    await waitFor('Resume title', () => window.__scrollReadout?.()?.mode === 'title');
+    assert.equal((await readout()).volume.leaf, leaf);
+    if (leaf === 'inked') await capture('02a-bookmark.png');
+    await page.touchscreen.tap(200, fresh ? 772 : 709);
+    const s = await waitFor('Choose a volume', () => window.__scrollReadout().mode === 'game');
+    if (fresh) {
+      assert.ok(!s.inked && !s.hasVermilion && !s.printed && !s.volume);
+      assert.ok(s.album.endings.includes('scroll'));
+      return;
+    }
+    assert.ok(s.resuming && s.inked && !s.panel);
+    if (leaf === 'vermilionPrinted') assert.ok(s.vermilionPrinted);
+    if (leaf === 'passage') assert.equal(s.context, '去南孔');
+    if (leaf === 'manuscriptCollated') {
+      assert.ok(s.canMasterpiece);
+      await hold(east, 'Leave the study desk', () => window.__scrollReadout().context === '收卷');
+      await tapAction();
+      await waitFor('Continue to combined ending', () => window.__scrollReadout().panel === 'ending' && window.__scrollReadout().canMasterpiece);
+      return;
+    }
+    await capture(name);
+    await hold(['ArrowDown'], 'Walking interrupts view', () => !window.__scrollReadout().resuming && window.__scrollReadout().moving);
+  } finally {
+    await page.close();
+    page = primary;
+  }
+}
+
 async function checkZoom() {
   const before = await waitFor('Gameplay zoom settles', () => window.__scrollReadout().zoom > 0.98);
   const session = await page.context().newCDPSession(page);
@@ -200,6 +233,7 @@ try {
   await waitFor('Tap 落笔 and reveal the bridge', () => window.__scrollReadout().bridgeProgress === 1);
   await page.waitForTimeout(400);
   await capture('02-bridge.png');
+  await checkResume('02b-resume.png', 'inked');
   checks.push([true, 'Walking reaches the shore; tapping 落笔 reveals the bridge']);
 
   await hold(north, 'Cross the bridge', () => window.__scrollReadout().context === '入徽州');
@@ -290,6 +324,7 @@ try {
   await page.touchscreen.tap(259, 572);
   await waitFor('Complete the three-colour print', () => window.__scrollReadout().vermilionPrinted && window.__scrollReadout().panel === null);
 
+  await checkResume('05b-cinnabar.png', 'vermilionPrinted');
   await hold(west, 'Step over to the Xu Guo Arch viewpoint', () => window.__scrollReadout().x < -2.05);
   await hold(north, 'Reach the stone arch study spot', () => window.__scrollReadout().context === '辨石坊纹');
   await tapAction();
@@ -306,6 +341,7 @@ try {
   await hold(north, 'Follow the printed route', () => window.__scrollReadout().context === '去南孔');
   await page.waitForTimeout(400);
   await capture('06-stone-arch.png');
+  await checkResume('06b-resume.png', 'passage');
   await tapAction();
   await waitFor('Enter the Nankong courtyard', () => window.__scrollReadout().district === 'temple');
   await hold(west, 'Walk to the western study desk front', () => window.__scrollReadout().x < -2.35);
@@ -320,6 +356,7 @@ try {
   await waitFor('Complete the manuscript collation', () => window.__scrollReadout().manuscriptCollated);
   await page.touchscreen.tap(200, 572);
   await waitFor('Close the collation desk', () => window.__scrollReadout().panel === null);
+  await checkResume(null, 'manuscriptCollated');
   await hold(east, 'Return to the central courtyard axis', () => window.__scrollReadout().x > -0.2);
 
   await hold(north, 'Reach the book house', () => window.__scrollReadout().context === '收卷');
@@ -363,6 +400,8 @@ try {
   }
   checks.push([true, 'A second finger cancels the ink preview. A full stroke builds the bridge only on lift']);
 
+  await checkResume(null, 'inked', true);
+  checks.push([true, 'Independent pages restore bridge, vermilion, arch and collation, or keep only the album']);
   const profile = await page.evaluate(() => window.__scrollProfile?.());
   assert.equal(profile?.engine, '7.3.1');
   assert.equal(profile.backend, 'WebGL2');

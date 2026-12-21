@@ -11,7 +11,7 @@ import { RES, loadWardenAtlas, roadUrl } from './art/atlas.mjs';
 import { WARD_WORDS, clock, getLanguage, starMarks, t } from './i18n.mjs';
 import { NIGHT_COUNT, recordNight } from './saves.mjs';
 import { NIGHTS, WARDS } from './sim/data.mjs';
-import { FIELD, choose, createWorld, starsFor, step, wardLevel } from './sim/world.mjs';
+import { FIELD, choose, createWorld, fortifiedWall, STAR_THRESHOLDS, wallStars, starsFor, step, wardLevel } from './sim/world.mjs';
 import { AMBER, INK, PAPER, RED, SANS, TEAL, createScreenKit } from './ui/kit.mjs';
 import { createField } from './view/field.mjs';
 
@@ -275,6 +275,9 @@ export async function playScreen(app, { night = 1 } = {}) {
   const levelLabel = await kit.label(hud, t('levelShort', { level: world.level }), { x: L.level[0], y: L.level[1], size: 18, color: AMBER, family: SANS });
   await kit.label(hud, t('wall'), { x: L.wallLabel[0], y: L.wallLabel[1], size: 17, color: 0xe3d7bd, family: SANS });
   const progressLabel = await kit.label(hud, t('midnight'), { x: L.progress[0], y: L.progress[1] - 24, size: 17, color: 0xe3d7bd, family: SANS });
+  const wallRank = await kit.label(hud, starMarks(wallStars(world.wall)), {
+    x: L.wall[0]+60, y: L.wallLabel[1]-2, size: 19, weight: 700, color: AMBER, width: 162
+  });
   const wallBar = meter(scope, hud, { x: L.wall[0], y: L.wall[1], width: L.wall[2], height: L.wall[3], colour: 0x6fd08a }),
     progressBar = meter(scope, hud, { x: L.progress[0], y: L.progress[1], width: L.progress[2], height: L.progress[3], colour: 0x8ca0e0 }),
     soulBar = meter(scope, hud, { x: L.souls[0], y: L.souls[1], width: L.souls[2], height: L.souls[3], colour: 0x9ad8ff });
@@ -285,6 +288,32 @@ export async function playScreen(app, { night = 1 } = {}) {
   // On a wide stage the left panel lists the wards held.
   if (!tall) await kit.label(hud, t('wardsHeld'), { x: 20, y: 190, size: 18, color: PAPER, family: SANS });
   const wardLines = [];
+  // The same fixed marks work in monochrome. Lamps are made once on the
+  // roadside, outside the aiming lane, and only change on crossing a threshold.
+  const ticks = hud.addChild(scope.use(new Sprite())).graphics;
+  for (const value of STAR_THRESHOLDS) {
+    const x = L.wall[0]+value*L.wall[2], y=L.wall[1]+L.wall[3]/2;
+    ticks.lineStyle(2, INK).beginFill(AMBER);
+    for(let i=0;i<=10;i++){
+      const angle=Math.PI*i/5-Math.PI/2, r=i%2?3.7:8.5;
+      if(!i)ticks.moveTo(x,y-r);
+      else ticks.lineTo(x+r*Math.cos(angle),y+r*Math.sin(angle));
+    }
+    ticks.endFill();
+  }
+  const lamps=[650,435,220].map((y,i)=>{
+    const bracket = field.root.addChild(scope.use(new Sprite()));
+    bracket.x = i===1 ? FIELD.width-19 : 19;
+    bracket.y = y;
+    bracket.graphics.lineStyle(2,0x957850).beginFill(INK).drawRoundRect(-10,-15,20,30,8,8).endFill()
+      .moveTo(0,15).lineTo(0,23).moveTo(-13,-14).lineTo(13,-14);
+    const light = bracket.addChild(scope.use(new Sprite()));
+    light.graphics.beginFill(0xff8d30,.13).drawCircle(0,0,28).endFill()
+      .beginFill(0xec612a).drawRoundRect(-9,-13,18,26,7,7).endFill()
+      .beginFill(0xffedac).drawRoundRect(-5,-10,10,20,5,5).endFill();
+    return light;
+  });
+  let lit=3;
   async function showWards() {
     if (tall) return;
     const held = Object.keys(WARDS).filter((id) => wardLevel(world, id) > 0);
@@ -332,14 +361,17 @@ export async function playScreen(app, { night = 1 } = {}) {
       const id = offer[placement.index],
         [nameKey, textKey] = WARD_WORDS[id],
         next = wardLevel(world, id) + 1;
+      const detail = id==='wall' ? t('repairForecast', {
+        from:wallStars(world.wall), to:wallStars(fortifiedWall(world.wall))
+      }) : t(textKey);
       const card = await kit.button({
         x: originX + placement.x,
         y: originY + placement.y,
         width: placement.width,
         height: placement.height,
         text: t(nameKey),
-        sub: t(textKey),
-        name: `${placement.index + 1} ${t(nameKey)} ${t(textKey)}`,
+        sub: detail,
+        name: `${placement.index + 1} ${t(nameKey)} ${detail}`,
         tone: 'paper', textAlign: 'left', inset: tall ? 72 : 22,
         titleSize: 27, detailSize: 18, textY: tall ? 24 : 68, subY: tall ? 76 : 118,
         accent: [AMBER, RED, 0x9cafbc][placement.index],
@@ -561,6 +593,12 @@ export async function playScreen(app, { night = 1 } = {}) {
 
   /** The bars and words of the HUD, from the rules' state; each part is painted again only when it changes. */
   function refreshHud() {
+      const rank = wallStars(world.wall);
+      if(rank!==lit){
+        lit=rank;
+        for(let i=0;i<lamps.length;i++)lamps[i].visible=i<rank;
+        void wallRank.set(starMarks(rank));
+      }
       wallBar.set(world.wall.hp / world.wall.max, world.wall.hp / world.wall.max > 0.5 ? 0x6fd08a : world.wall.hp / world.wall.max > 0.25 ? 0xf0b85a : 0xe0484a);
       if (world.boss) {
         progressBar.set(world.boss.hp / world.boss.max, 0xe0484a);

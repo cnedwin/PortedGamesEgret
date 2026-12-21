@@ -71,7 +71,14 @@ export function turretStats(world) {
 }
 
 /** Stars for a night held: by how much of the wall still stands. */
-export const starsFor = (world) => (world.state !== 'won' ? 0 : world.wall.hp >= world.wall.max * 0.7 ? 3 : world.wall.hp >= world.wall.max * 0.35 ? 2 : 1);
+export const STAR_THRESHOLDS = Object.freeze([.35, .70]);
+export const wallStars = ({hp, max}) =>
+  hp <= 0 ? 0 : hp >= max * STAR_THRESHOLDS[1] ? 3 : hp >= max * STAR_THRESHOLDS[0] ? 2 : 1;
+export const starsFor = world => world.state === 'won' ? wallStars(world.wall) : 0;
+export function fortifiedWall(wall) {
+  const max = Math.round(wall.max * 1.25);
+  return {max, hp: Math.min(max, wall.hp + max * .30)};
+}
 
 function spawn(world, kind, x, y) {
   const h = HAUNTS[kind];
@@ -193,10 +200,7 @@ function rollOffer(world) {
 function applyWard(world, id) {
   if (!(id in WARDS) || wardLevel(world, id) >= WARDS[id].max) return false;
   world.wards[id]++;
-  if (id === 'wall') {
-    world.wall.max = Math.round(world.wall.max * 1.25);
-    world.wall.hp = Math.min(world.wall.max, world.wall.hp + world.wall.max * 0.3);
-  }
+  if (id === 'wall') Object.assign(world.wall, fortifiedWall(world.wall));
   return true;
 }
 

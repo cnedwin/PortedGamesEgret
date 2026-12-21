@@ -64,7 +64,19 @@ const waitFor = (w, cooldown=0, cost=0) =>
 
 const gateSeconds = 8, floodSeconds = 8;
 const drain = c => c.lock ? 50 : 35;
-const waitLimit = c => (c.wrap ? 10 : 6) + c.dock.level - 1;
+export const waitLimit = c => (c.wrap ? 10 : 6) + c.dock.level - 1;
+export const remainingWait = (c, boat) => Math.max(0, waitLimit(c) - boat.wait);
+export function grainRisk(c, preview) {
+  let worst;
+  for (const boat of c.barges) {
+    const predicted = preview?.traces.find(t => t.friendly && t.id === boat.id);
+    if (!boat.blocked && !predicted?.blocked) continue;
+    if (!worst || boat.wait > worst.wait) worst = boat;
+  }
+  if (!worst) return null;
+  const remaining = remainingWait(c,worst);
+  return {id:worst.id, gate:worst.blockedAt, seconds:Math.ceil(remaining-1e-9), fraction:remaining/waitLimit(c)};
+}
 const income = (c, level=c.dock.level) => 35 + 20*(level-1) + (c.guild ? 22 : 0);
 const dockCost = c => [0,85,110,0][c.dock.level];
 const boost = c => c.officer === 'marshal' ? 50 + (c.rank-1)*8 : 50 + (c.rank-1)*10;
@@ -77,6 +89,10 @@ export function toggleGate(world, index) {
   if (why) return invalid(why);
   g.shutLeft = open ? 0 : gateSeconds;
   if (!open) g.cooldownLeft = c.rope ? 13 : 18;
+  else for (const barge of c.barges) if (barge.blockedAt === index) {
+    barge.blocked=false;
+    barge.blockedAt=-1;
+  }
   return {ok:true,open};
 }
 
@@ -176,6 +192,7 @@ function moveBarge(c, gates, boat, dt, limit) {
   const free = boat.s + bargeSpeed(c)*dt;
   boat.s = Math.max(boat.s, Math.min(free,limit,index < 0 ? Infinity : gates[index].at - 28));
   boat.blocked = boat.s < free - 1e-6;
+  boat.blockedAt = boat.blocked ? index : -1;
   if (boat.blocked) boat.wait += dt;
   return boat.blocked ? index : -1;
 }
@@ -199,7 +216,7 @@ export function stepCampaign(world, dt, events) {
     const boat = c.barges[i];
     moveBarge(c,world.gates,boat,dt,limit);
     bargePosition(boat,world.ways.water);
-    if (boat.wait >= waitLimit(c)) {
+    if (remainingWait(c,boat) <= 1e-9) {
       c.lost++;
       c.barges.splice(i,1);
       events.push({type:'loss', id:boat.id, x:boat.x, y:boat.y});
@@ -284,7 +301,7 @@ export function forecast(world) {
   return {
     gates:[gateInfo(world,0),gateInfo(world,1)],
     canal:{...action(labels.canal(water,floodSeconds), c.canalCooldown),water},
-    dispatch:action(labels.dispatch(income(c),waitLimit(c)),c.dispatchCooldown),
+    dispatch:{...action(labels.dispatch(income(c),waitLimit(c)),c.dispatchCooldown),limit:waitLimit(c)},
     dock:action(labels.dock(cost,income(c,c.dock.level+1)),0,cost,cost ? waitFor(world,0,cost) : 'top'),
     skill:action(labels.skill(c.officer === 'marshal',boost(c)),c.skillCooldown),
     weather:labels.weather(c,waterRate(world)),
@@ -323,5 +340,5 @@ export function predictGate(world, action) {
     }
     traces.push(trace);
   }
-  return {traces,water:projectedWater(w,w.gates,6)};
+  return {traces,gate:action,water:projectedWater(w,w.gates,6)};
 }

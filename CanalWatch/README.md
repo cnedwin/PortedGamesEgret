@@ -41,9 +41,9 @@ Each chapter has five waves. Keep the wall standing and meet the chapter objecti
 - **水位 · Water**　水位到 75，敌船加快 28%。涨到 100 会溃堤，扣 3 点城防，水位回到 50。开侧渠通常降水 35，淹没一段纤道 8 秒。积水减慢步兵，迫使船员改在上游干岸登陆。水位低于 20，粮船也会变慢。
 
   At 75, enemy ships move 28% faster. At 100, a breach costs three lives and resets the water to 50. The spillway drains 35 by default and floods part of the towpath for eight seconds. Infantry slow down and crews land upstream on dry ground. Below 20, grain barges slow down too.
-- **运粮 · Grain**　可每隔 24 秒补派一船。两次扩码头分别花 85、110 两，每船收益从 35 增至 55、75 两，耐堵时间也逐级多一秒。
+- **运粮 · Grain**　可每隔 24 秒补派一船。两次扩码头分别花 85、110 两，每船收益从 35 增至 55、75 两，耐堵时间也逐级多一秒。裹油布后基础耐堵增至 10 秒。按住闸柄，篷顶纹代表粮船，尖旗代表受阻敌船。最危险的粮船下方显示剩余秒数和绳结。
 
-  Dispatch an extra barge every 24 seconds. Dock upgrades cost 85 and 110 silver. They raise income per delivery from 35 to 55 and then 75, adding one second of delay tolerance per level.
+  Dispatch an extra barge every 24 seconds. Dock upgrades cost 85 and 110 silver. They raise income per delivery from 35 to 55 and then 75, adding one second of delay tolerance per level. Wrapping grain sets the base to 10 seconds. Hold a gate to see striped barges and flagged raiders. The knot under the most vulnerable barge shows its remaining time.
 - **将令与急报 · Officers and incidents**　殿前都虞候擂鼓提升攻速，转运使催漕可得银并加快粮船。第一、三波后各有一次三选一的急报。夜间攻速降低 15%，选「添夜哨」可以免除。
 
   The Marshal’s **Drums** speed up towers. The Steward’s **Convoy** grants silver and speeds up barges. Choose one of three responses after waves one and three. **Lookouts** cancels the 15% night penalty to tower fire rate.

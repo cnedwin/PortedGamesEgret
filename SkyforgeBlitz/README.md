@@ -8,6 +8,10 @@ Skyforge Blitz is a turn-based artillery game built on [Egret Engine 7.3.1](http
 
 ## 玩法与操作 · How to play
 
+顶栏实底是当前炮手，空框预告他下次插入的位置。发射和跳过分别标出延迟与预计第几位再次行动，按住道具或聚焦跳过可试算。跳过会退掉未发射弹药的延迟，移动和已生效支援的耗时保留。预测假定其他人按基础延迟行动。
+
+The filled badge is the current gunner. The open frame marks their next slot. Hold a mod or focus Pass to preview the cost and rank, assuming ordinary turns by other units. Passing waives unloaded ammo delay but still costs time for movement and immediate support.
+
 ### 模式与出击 · Choosing a battle
 
 - **浮空远征战役 · Sky Campaign** — 从飞艇船坞打到熔炉塔。选主炮手和搭档，切换到对方已选的英雄会交换位置。第四、五关有一名敌人带盾驻守中央，护盾持续到他开始行动。 · Pick a captain and wingmate for six stages from the docks to the forge. Picking the other gunner swaps seats. In stages four and five the central defender starts shielded until their first turn.
