@@ -6,6 +6,8 @@ import { quiet } from './rules/game.mjs';
 export const DEEDS = ['attack', 'guard', 'stars', 'rain', 'dodge', 'glide', 'drink'];
 export const DEFAULT_KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', attack: 'Mouse0', guard: 'Mouse2', stars: 'KeyF', rain: 'KeyQ', dodge: 'Space', glide: 'ShiftLeft', drink: 'KeyE', bag: 'KeyB' };
 const HELD = new Set(['up', 'down', 'left', 'right', 'guard', 'glide']);
+// A tap sustains the same input as a brief hold, including ticks before release.
+const SNOW_STEP_TICKS = 12; // 0.2 s at the fixed 60 Hz gameplay rate
 const BUTTON_MASK = [1, 4, 2, 8, 16, 32];
 const desktopPointer = ({ pointerType }) => pointerType === 'mouse' || pointerType === 'pen';
 
@@ -31,6 +33,7 @@ export function createInput(keys, { focusWorld = () => {}, hoverPoint = () => nu
   const buttons = new Map(), taps = new Set();
   const pointer = { x: .5, y: .5, seen: false };
   const stick = { x: 0, z: 0 };
+  let snowStep = null;
   const listeners = { bag: () => {}, any: () => false, reset: () => {} };
   let enabled = true, asking = null, lastPoint = -Infinity;
 
@@ -70,6 +73,7 @@ export function createInput(keys, { focusWorld = () => {}, hoverPoint = () => nu
     return true;
   }
   function reset() {
+    snowStep = null;
     buttons.clear();
     actions.releaseAll();
     actions.endFrame();
@@ -81,6 +85,33 @@ export function createInput(keys, { focusWorld = () => {}, hoverPoint = () => nu
     asking = null;
     interrupted?.cancel?.('InputReset');
     listeners.reset();
+  }
+  function applySnowStep(input, hero) {
+    const press = snowStep;
+    if (!press) return;
+    if (hero.stamina <= 1 || (!press.held && (!press.released || !press.remaining))) {
+      snowStep = null;
+      return;
+    }
+    // Never turn an interrupted tap into a delayed dash or a direction for another move.
+    if (input.guard || input.attack || input.dodge || input.stars || input.drink || input.rain ||
+        hero.freeze > 0 || hero.queued ||
+        (hero.state !== 'free' && hero.state !== 'glide' && hero.state !== 'guard')) {
+      press.remaining = 0;
+      return;
+    }
+    if (press.remaining) press.remaining--;
+    if (Math.hypot(input.mx, input.mz) > 1e-3) {
+      press.steered = true;
+    } else if (press.steered) {
+      // Centring the stick ends the tap. A later push must not spend it again.
+      press.remaining = 0;
+      return;
+    } else {
+      input.mx = Math.sin(hero.face);
+      input.mz = Math.cos(hero.face);
+    }
+    input.glide = true;
   }
   function aim(point) {
     if (!point) return;
@@ -150,13 +181,22 @@ export function createInput(keys, { focusWorld = () => {}, hoverPoint = () => nu
     },
     hold(action, on) {
       if (!enabled) return;
+      if (action === 'glide') {
+        if (on) snowStep = { held: true, released: false, remaining: SNOW_STEP_TICKS, steered: false };
+        else if (snowStep) snowStep.held = false;
+      }
       if (on) actions.press('Touch:' + action);
       else actions.release('Touch:' + action);
     },
+    // Egret drops the pressed state on both end and cancel, but only activates on end.
+    finishSnowStep() { if (snowStep && !snowStep.held) snowStep.released = true; },
+    cancelSnowStep() { snowStep = null; },
     sample(hero, target) {
       const input = quiet();
       input.mx = Number(actions.pressed('right')) - Number(actions.pressed('left')) + stick.x;
       input.mz = Number(actions.pressed('down')) - Number(actions.pressed('up')) + stick.z;
+      for (const action of DEEDS) input[action] = HELD.has(action) ? actions.pressed(action) : taps.has(action);
+      applySnowStep(input, hero);
       if (target && pointer.seen) {
         input.ax = target[0] - hero.x;
         input.az = target[1] - hero.z;
@@ -164,7 +204,6 @@ export function createInput(keys, { focusWorld = () => {}, hoverPoint = () => nu
         input.ax = input.mx;
         input.az = input.mz;
       }
-      for (const action of DEEDS) input[action] = HELD.has(action) ? actions.pressed(action) : taps.has(action);
       input.charge = actions.pressed('attack');
       taps.clear();
       actions.endFrame();
