@@ -1,6 +1,6 @@
 // Native Egret 2D: shared painted atlas, foot-sorted actors and bounded effects.
 // Event clocks animate presentation only. Simulation owns every hit and move.
-import { Bitmap, Mesh2D, DisplayObjectContainer, Sprite, createSharedMaterial2D } from '@egret/engine';
+import { Bitmap, Mesh2D, DisplayObjectContainer, Sprite, createSharedGeometry2D, createSharedMaterial2D } from '@egret/engine';
 import { MAPS } from './sim/data.mjs';
 import { buildArt } from './art/paint.mjs';
 import { PROFESSIONS } from './sim/arsenal.mjs';
@@ -36,6 +36,30 @@ export function damagePosition(live, x, y, length, direction, left, right) {
 export function sceneZoom(width, height, map) {
   const normal = width < 700 ? .92 : width > 1400 ? 1.12 : 1.04;
   return Math.max(normal, (width + 2) / map.width, (height + 2) / map.height);
+}
+
+// Let the painted field recede under the portrait HUD at both map edges.
+// The strip borrows the ground texture. It never expands the walkable area.
+function fieldEdge(map, bottom) {
+  const {width:w,height:h}=map;
+  const edge=bottom ? h : 0;
+  const sign=bottom ? 1 : -1;
+  const mid=edge+sign*h*.093, far=edge+sign*h*.46;
+  const v=bottom ? 1 : 0, seam=v-sign*.072, inside=v-sign*.21;
+  const shade=[.32,.36,.38,1], dim=[.035,.08,.09,1];
+  return createSharedGeometry2D({
+    positions:new Float32Array([0,edge,w,edge,0,mid,w,mid,0,far,w,far]),
+    uvs:new Float32Array([0,v,1,v,0,seam,1,seam,0,inside,1,inside]),
+    lightColors:new Float32Array([1,1,1,1,1,1,1,1,...shade,...shade,...dim,...dim]),
+    darkColors:new Float32Array(18),
+    indices:new Uint16Array(bottom ? [0,1,2,2,1,3,2,3,4,4,3,5] : [0,2,1,2,3,1,2,4,3,4,5,3])
+  });
+}
+
+export function cameraLimits(width,height,map,zoom) {
+  const span=height/zoom;
+  const portrait=height>width;
+  return {top:portrait ? -span*.435 : 0, bottom:map.height-span*(portrait ? .714 : 1)};
 }
 export function pulseProgress(cast) {
   if (cast.pulses <= 0) return null;
@@ -129,7 +153,12 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   for (const [id] of Object.entries(MAPS)) {
     const bitmap = groundLane.addChild(use(new Bitmap(art.grounds[id].lease)));
     bitmap.visible = false;
-    grounds[id] = bitmap;
+    const edges=[false,true].map(bottom=>{
+      const strip=groundLane.addChild(use(new Mesh2D(art.grounds[id].lease,fieldEdge(MAPS[id],bottom))));
+      strip.visible=false;
+      return strip;
+    });
+    grounds[id] = { bitmap, edges };
     scenery[id] = art.structures[id].map((structure, index) => {
       const node = depthLane.addChild(use(new Bitmap(structure.lease)));
       node.anchorOffsetX = structure.pivotX;
@@ -189,7 +218,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   function updateCamera(state, dt, snap = false) {
     const map = MAPS[state.mapId], zoom = sceneZoom(width,height,map);
     const x = clamp(state.hero.x - width / (2 * zoom), 0, Math.max(0, map.width - width / zoom));
-    const y = clamp(state.hero.y - height * .64 / zoom, 0, Math.max(0, map.height - height / zoom));
+    const {top,bottom}=cameraLimits(width,height,map,zoom);
+    const y = clamp(state.hero.y - height * .64 / zoom, top, bottom);
     const ease = snap || reducedMotion ? 1 : 1 - Math.exp(-9 * Math.max(0, dt));
     camera.zoom = zoom;
     camera.x += (x - camera.x) * ease;
@@ -208,7 +238,10 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     const magnitude = Math.hypot(shakeX, shakeY), limit = 9;
     if (magnitude > limit) { shakeX *= limit / magnitude; shakeY *= limit / magnitude; }
     shakeX = clamp(shakeX, width - (map.width - camera.x) * zoom, camera.x * zoom);
-    shakeY = clamp(shakeY, height - (map.height - camera.y) * zoom, camera.y * zoom);
+    shakeY = clamp(shakeY, (camera.y-bottom)*zoom, (camera.y-top)*zoom);
+    const [north,south]=grounds[state.mapId].edges;
+    north.visible=camera.y*zoom<shakeY;
+    south.visible=(map.height-camera.y)*zoom+shakeY<height;
     frameStats.shakeX = shakeX;
     frameStats.shakeY = shakeY;
     world.scaleX = world.scaleY = zoom;
@@ -218,7 +251,10 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   function changeMap(state) {
     activeMap = state.mapId;
     camera.mapId = activeMap;
-    for (const [id, bitmap] of Object.entries(grounds)) bitmap.visible = id === activeMap;
+    for (const [id, {bitmap,edges}] of Object.entries(grounds)) {
+      bitmap.visible = id === activeMap;
+      for(const strip of edges)strip.visible=false;
+    }
     for (const [id, list] of Object.entries(scenery)) for (const entry of list) entry.node.visible = id === activeMap;
     for (const actor of actors.values()) { actor.body.visible = actor.bar.visible = actor.shadow.visible = actor.channel.visible = actor.aura.visible = false; if (actor.tag) actor.tag.visible = false; }
     for (const drop of drops.values()) drop.body.visible = drop.glow.visible = drop.beam.visible = false;
@@ -268,7 +304,7 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       motion.near=near;
       motion.greeting=Math.sin(Math.PI*clamp((time-(motion.greetAt??-Infinity))/.68,0,1))**2;
     }
-    advanceStride(motion,{ dx,dy,dt,time,profile,facing:angle,speed:who.speed,
+    advanceStride(motion,{ dx,dy,dt,time,profile,facing:angle,speed:who.speed,simulationTime:lastState.time,
       walking:!dead && (who.action==='walk'||who.state==='walk'||isHero && who.action==='attack' && Math.hypot(dx,dy)>.06),
       combat:dead || attacking || windup>0 });
     const {mirror,back}=motion;
@@ -307,12 +343,15 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     const weight=inFront ? clamp((87-Math.abs(dxFeet))/36,0,1)*clamp((121-dyFeet)/45,0,1) : 0;
     const cover = weight>0 ? {x:-dxFeet*mirror,y:-dyFeet-70,weight} : null;
     const coverMoved = cover ? body.cover?.x!==cover.x || body.cover.y!==cover.y || body.cover.weight!==weight : !!body.cover;
-    if (coverMoved || body.frameKey!==requested || body.sampleAt!==clock || body.boots!==boots || body.rest!==rest) {
+    const frontal=Boolean(frame.legs?.[0].boot && motion.frontal);
+    if (coverMoved || body.frameKey!==requested || body.frontal!==frontal || body.sampleAt!==clock || body.boots!==boots || body.rest!==rest) {
+      body.frontal=frontal;
       body.sampleAt=clock; body.frameKey=requested; body.boots=boots; body.rest=rest;
       body.cover=cover;
       const bones=skeleton(motion,action,profile,frame,dead||rest&&reducedMotion ? 0 : time,reducedMotion);
-      if (!skins.has(requested)) skins.set(requested,bindSkin(art,requested,profile));
-      const geometry=skins.get(requested)(bones,boots,cover), lease=art.atlases[frame.page];
+      const skinKey=frontal ? requested+':front' : requested;
+      if (!skins.has(skinKey)) skins.set(skinKey,bindSkin(art,requested,profile,frontal));
+      const geometry=skins.get(skinKey)(bones,boots,cover), lease=art.atlases[frame.page];
       if (!body.mesh) body.mesh=body.addChild(use(new Mesh2D(lease,geometry)));
       else body.mesh.setContent(lease,geometry);
       if (isHero) {
@@ -341,8 +380,11 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     }
     if(isHero && dt>0 && motion.contact && striding) onFootstep?.(motion.run);
     if(motion.contact && !reducedMotion && (striding || kind==='wolf')) {
-      const track=footTrack(motion,Math.floor(motion.step/Math.PI)%2);
-      spawnFx('fx-brush',who.x+mirror*track.x,who.y+track.y*.28+1,{life:.29,scale:who.boss?.68:.36,vy:-7,
+      const foot=Math.floor(motion.step/Math.PI)%2;
+      const track=footTrack(motion,foot);
+      const boot=frame.legs?.[frontal ? 0 : 1]?.boot;
+      const sole=boot ? point(body.bones['foot'+foot],boot[0],boot[1]) : {x:track.x,y:track.y*.28};
+      spawnFx('fx-brush',who.x+mirror*sole.x,who.y+sole.y+1,{life:.29,scale:who.boss?.68:.36,vy:-7,
         vx:-Math.cos(motion.gaitFacing)*22,alpha:.3+.27*motion.run});
     }
     return frame;
@@ -724,8 +766,10 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   }
   function placeNameplate(label, x, y) {
     const frame = art.frames[label.frameKey];
+    const heroClearance = Math.max(Math.abs(x-hero.x)-frame.w/2-27,
+      y-frame.pivotY-hero.y-5, hero.y-122-(y-frame.pivotY+frame.h));
     const margin = Math.min(x - camera.x - frame.w/2, camera.x + width/camera.zoom - x - frame.w/2,
-      y - camera.y - frame.pivotY, camera.y + height/camera.zoom - y - frame.h + frame.pivotY);
+      y - camera.y - frame.pivotY, camera.y + height/camera.zoom - y - frame.h + frame.pivotY, heroClearance);
     label.x = x;
     label.y = y;
     label.visible = margin > 4;

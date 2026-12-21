@@ -2,6 +2,7 @@
 // performed only while the Egret map textures are prepared, never per frame.
 import {AMBIENT_FRAMES,ambientActors,paintAmbientFrame} from './ambient.mjs';
 import {yieldArtPreparation} from './prepare.mjs';
+import {decodeArt as image} from '../media.mjs';
 const TAU=Math.PI*2;
 const BOX={
   hall:[0,0,605,500],workshop:[606,0,520,500],well:[1160,0,376,500],
@@ -20,7 +21,6 @@ function random(seed){let s=seed;return()=>((s=(s*1664525+1013904223)>>>0)/42949
 function path(g,points){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));}
 function ellipse(g,x,y,rx,ry,fill){g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fillStyle=fill;g.fill();}
 function glow(g,x,y,r,inner){const k=g.createRadialGradient(x,y,0,x,y,r);k.addColorStop(0,inner);k.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=k;g.fillRect(x-r,y-r,r*2,r*2);}
-function image(url){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('Landscape art could not load: '+url));i.src=url;});}
 function cleanSheet(source){
   const c=document.createElement('canvas');c.width=source.naturalWidth;c.height=source.naturalHeight;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0);
   const data=g.getImageData(0,0,c.width,c.height);for(let i=3;i<data.data.length;i+=4)data.data[i]=Math.max(0,Math.round((data.data[i]-8)*255/247));g.putImageData(data,0,0);return c;

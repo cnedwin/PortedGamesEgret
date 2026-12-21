@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import '../vendor/node-register.mjs';
 import { PROFESSIONS } from '../src/sim/arsenal.mjs';
 import { actionSample, advanceStride, footTrack, point, skeleton, weaponPose } from '../src/art/motion.mjs';
-import { strideLayers } from '../src/art/stride.mjs';
+import { strideLayers, strideSource } from '../src/art/stride.mjs';
 
 const { bindSkin } = await import('../src/art/skin.mjs');
 const motion = () => ({attackAt:-Infinity, hurtAt:-Infinity, step:0});
@@ -14,6 +14,49 @@ const step = (m,profile,ratio,t,dt=1/60) => {
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-4, `${a} != ${b}`);
 
 for (const profile of ['guard','ranger','ritualist']) {
+  test(profile+' boot contacts are symmetric in every direction, including the planted part of each step',()=>{
+    for (const ratio of [.5,1]) for(let octant=0;octant<8;octant++){
+      const a=Math.PI*octant/4, x=Math.cos(a), y=Math.sin(a);
+      const speed=PROFESSIONS[profile].speed, d=speed*ratio/60;
+      const m=advanceStride(motion(),{dx:x*d,dy:y*d,time:0,dt:1/60,walking:true,profile,speed,facing:a});
+      const kind=(profile==='guard'?'hero':profile)+(m.back?'Back':'');
+      const frame=strideLayers([{key:kind+':0',pivotY:128}])[0];
+      const pose=actionSample(m,0,profile);
+      const sole=(leg,travel)=>{
+        m.step=travel*2*Math.PI/m.stride;
+        const bones=skeleton(m,pose,profile,frame,0);
+        const source=frame.legs[strideSource(frame.legs,leg,m.frontal)];
+        const p=point(bones['foot'+leg],source.boot[0],source.boot[1]);
+        return {x:travel*x+p.x*m.mirror,y:travel*y+p.y};
+      };
+      const land=[];
+      for(let i=0;i<3;i++){
+        const mark=i*m.stride/2+.1;
+        const hit=sole(i%2,mark), loaded=sole(i%2,mark+3);
+        near(hit.x,loaded.x);
+        near(hit.y,loaded.y);
+        land.push(hit.x*x+hit.y*y);
+      }
+      near(land[1]-land[0],m.stride/2);
+      near(land[2]-land[1],m.stride/2);
+    }
+  });
+
+  test(profile+' half-speed stays a walk when the render clock straddles fixed steps',()=>{
+    for (const hz of [45,60,90,120,144]) {
+      const m=motion(), speed=PROFESSIONS[profile].speed;
+      let prev=0;
+      for(let f=0;f<=hz;f++){
+        const t=Math.floor(f*60/hz)/60;
+        advanceStride(m,{dx:(t-prev)*speed*.5,dy:0,dt:1/hz,time:f/hz,simulationTime:t,profile,
+          speed,walking:true,facing:0});
+        near(m.run,0);
+        prev=t;
+      }
+      near(m.step,Math.PI*speed/m.stride);
+    }
+  });
+
   test(profile+' stride follows displacement, preserves planted motion and separates walk from run',()=>{
     const walk=step(motion(),profile,.5,0),run=step(motion(),profile,1,0);
     assert.ok(walk.run<.1 && run.run>.9);
@@ -82,6 +125,33 @@ test('all bipeds have two isolated leg contours, shared geometry preserves UVs a
   assert.notDeepEqual(a.lightColors,b.lightColors);
   assert.ok(b.positions.every(Number.isFinite));
   assert.ok(footTrack(m,0,true).height<footTrack(m,0).height);
+});
+
+test('painted boots never fold over at the ankle during the lift, pass or landing',()=>{
+  for (const profile of ['guard','ranger','ritualist']) for(const ratio of [.5,1]) {
+    for (const a of [0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2]){
+      const speed=PROFESSIONS[profile].speed, d=speed*ratio/60;
+      const m=advanceStride(motion(),{dx:Math.cos(a)*d,dy:Math.sin(a)*d,time:0,dt:1/60,walking:true,profile,speed,facing:a});
+      const key=(profile==='guard'?'hero':profile)+(m.back?'Back':'')+':0';
+      const frames={};
+      for(const e of strideLayers([{key,w:156,h:146,pivotY:128}])){
+        frames[e.key]={...e,x:0,y:0,width:e.w*2,height:e.h*2,page:0};
+      }
+      const bind=bindSkin({frames,atlasSizes:[{width:1024,height:1024}]},'stride:'+key,profile,m.frontal);
+      // Both leg grids precede the torso in the shared skin.
+      const legs=2*3*9*6;
+      for(let sample=0;sample<36;sample++){
+        m.step=sample*Math.PI/18;
+        const pose=skeleton(m,actionSample(m,0,profile),profile,frames['stride:'+key],0);
+        const {positions:v,indices}=bind(pose);
+        for(let k=0;k<legs;k+=3){
+          const u=2*indices[k], b=2*indices[k+1], c=2*indices[k+2];
+          const area=(v[b]-v[u])*(v[c+1]-v[u+1])-(v[c]-v[u])*(v[b+1]-v[u+1]);
+          if(!(area>0))assert.fail(key+' inverted triangle '+k/3+' at sample '+sample);
+        }
+      }
+    }
+  }
 });
 
 test('close combat fades only the covered part of the mesh and clears it for the next foe',()=>{

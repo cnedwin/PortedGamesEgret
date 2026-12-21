@@ -2,6 +2,7 @@
 // positions, UVs, triangle lists and bone weights are shared by matching poses.
 import { createSharedGeometry2D } from '@egret/engine';
 import { ease, unit } from './motion.mjs';
+import { strideSource } from './stride.mjs';
 
 function assign(weights, bone, strength) {
   const t=unit(strength);
@@ -43,7 +44,11 @@ function bindBody(x,y,frame,profile) {
     if(bow && v>.44 && side>.15 && held) strength=Math.max(strength,ease((side-.15)/.12));
     assign(weights,'hand',strength);
   }
-  if (frame.legs) {
+  if (frame.legs?.[0].boot) {
+    // The separate knees pass under the skirt. Keep the hem attached to
+    // the pelvis, instead of stretching its two halves with opposite legs.
+    assign(weights,'hip',ease((.43-v)/.14)*(1-(weights.hand??0)));
+  } else if (frame.legs) {
     const i = x<(frame.legs[0].heel+frame.legs[1].heel)*.5 ? 0 : 1;
     const leg=frame.legs[i];
     const weight=ease((y-leg.knee+17)/17)*(1-ease((Math.abs(x-leg.heel)-7)/14));
@@ -52,7 +57,7 @@ function bindBody(x,y,frame,profile) {
   return weights;
 }
 
-export function bindSkin(art,key,profile) {
+export function bindSkin(art,key,profile,frontal=false) {
   const frame=art.frames[key], size=art.atlasSizes[frame.page];
   const uv=[],vertices=[],indices=[];
   function grid(source,left,top,nx,ny,legIndex=-1) {
@@ -60,16 +65,21 @@ export function bindSkin(art,key,profile) {
     for(let row=0;row<=ny;row++) for(let col=0;col<=nx;col++) {
       const p=col/nx,q=row/ny,x=left+p*source.w,y=top+q*source.h;
       uv.push((source.x+p*source.width)/size.width,(source.y+q*source.height)/size.height);
-      const leg=frame.legs?.[legIndex];
+      const leg=legIndex<0 ? null : frame.legs[strideSource(frame.legs,legIndex,frontal)];
       let weights;
-      if(leg) {
+      if(leg?.boot) {
+        weights={['thigh'+legIndex]:1};
+        assign(weights,'shin'+legIndex,unit((y-leg.y)/(leg.knee-leg.y)));
+        assign(weights,'foot'+legIndex,unit((y-leg.knee)/(leg.boot[1]-leg.knee-6)));
+      } else if(leg) {
         weights={hip:1};
         assign(weights,'thigh'+legIndex,ease((y-leg.y)/Math.max(2,leg.knee-leg.y+1)));
         assign(weights,'shin'+legIndex,ease((y-leg.knee)/(-leg.knee*.35)));
         assign(weights,'foot'+legIndex,ease((q-.45)/.34));
       } else weights=bindBody(x,y,frame,profile);
       const influences=Object.entries(weights).filter(([,weight])=>weight>0);
-      vertices.push({ x,y,influences, dye:leg ? ease((q-.3)/.32) : !frame.legs && Math.abs(x)<42
+      const shade=leg?.boot && legIndex===(key.includes('Back') ? 0 : 1) ? .79 : 1;
+      vertices.push({ x,y,influences, shade, dye:leg ? ease((q-.3)/.32) : !frame.legs && Math.abs(x)<42
         ? ease((y+32)/15)*(1-(weights.hand??0)) : 0 });
       if (col<nx && row<ny) {
         const a=start+row*(nx+1)+col,b=a+nx+1;
@@ -80,8 +90,9 @@ export function bindSkin(art,key,profile) {
   if (frame.legs) {
     const back=key.includes('Back');
     for (const i of back ? [0,1] : [1,0]) {
-      const leg=frame.legs[i], part=art.frames['leg'+i+':'+key.slice(7)];
-      grid(part,leg.x,leg.y,3,6,i);
+      const source=strideSource(frame.legs,i,frontal);
+      const leg=frame.legs[source], part=art.frames['leg'+source+':'+key.slice(7)];
+      grid(part,leg.x,leg.y,3,leg.boot ? 9 : 6,i);
     }
   }
   const player=Boolean(frame.weaponAnchor), gridSize=player ? 20 : profile==='heavy' ? 16 : profile==='wolf' ? 13 : 10;
@@ -89,7 +100,7 @@ export function bindSkin(art,key,profile) {
   const count=vertices.length;
   const template={positions:new Float32Array(count*2),uvs:new Float32Array(uv),
     lightColors:new Float32Array(count*4).fill(1),darkColors:new Float32Array(count*3),indices:new Uint16Array(indices)};
-  let dye=null;
+  let dye;
   return (bones,boots=null,occlusion=null)=>{
     let p=0,c=0;
     for(const vertex of vertices) {
@@ -108,11 +119,11 @@ export function bindSkin(art,key,profile) {
         const x=(px-occlusion.x)/44, y=(py-occlusion.y)/77;
         template.lightColors[c+3]=1-occlusion.weight*.93*(1-ease((x*x+y*y-.31)/.86));
       } else template.lightColors[c+3]=1;
-      if(boots!==dye && vertex.dye) {
+      if(boots!==dye && (vertex.dye || vertex.shade<1)) {
         const tint=boots?vertex.dye:0, jade=boots==='wind-boots';
-        template.lightColors[c]=1-tint*(jade?.25:0);
-        template.lightColors[c+1]=1-tint*(jade?0:.14);
-        template.lightColors[c+2]=1-tint*(jade?.1:.35);
+        template.lightColors[c]=vertex.shade*(1-tint*(jade?.25:0));
+        template.lightColors[c+1]=vertex.shade*(1-tint*(jade?0:.14));
+        template.lightColors[c+2]=vertex.shade*(1-tint*(jade?.1:.35));
       }
       c+=4;
     }

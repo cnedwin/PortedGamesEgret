@@ -1,3 +1,5 @@
+import { readMedia } from './media.mjs';
+
 const CUES = [
   'attack', 'hit', 'hero-hurt', 'artifactCast', 'artifactHit', 'artifactReturn', 'enemyAttack',
   'telegraphBoss', 'rareLoot', 'pickup', 'equip', 'quest', 'heal', 'death', 'victory', 'ui',
@@ -25,11 +27,11 @@ export function createSound(storage) {
   let lastCue = '', triggered = 0;
 
   function loadEffects() {
-    decoding ??= Promise.allSettled(CUES.map(async cue => {
+    decoding ??= Promise.allSettled(CUES.map(cue => readMedia(async () => {
       const response = await fetch(asset('sfx', cue, 'wav'));
       if (!response.ok) throw Error('Missing sound: ' + cue);
       clips.set(cue, await context.decodeAudioData(await response.arrayBuffer()));
-    }));
+    })));
   }
 
   function makePlayers() {

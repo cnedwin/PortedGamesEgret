@@ -495,6 +495,7 @@ function fieldPress(event) {
   pendingAction = null;
   const selected = candidates[0];
   if (!selected) {
+    if (point.y < 0 || point.y > MAPS[state.mapId].height) return;
     dispatch(state, { type: 'moveTo', x: point.x, y: point.y });
   } else if (selected.type === 'target') {
     dispatch(state, { type: 'target', id: selected.target.id });

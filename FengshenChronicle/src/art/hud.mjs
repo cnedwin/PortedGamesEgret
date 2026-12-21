@@ -2,6 +2,7 @@
 // Controls, bars, hotkeys and words remain live native view elements.
 import { Bitmap } from '@egret/engine';
 import { gearUrl, professionPortrait } from '../rpg-ui.mjs';
+import { decodeArt } from '../media.mjs';
 
 const gold = ['#ffeec1', '#e0ae62', '#915832', '#dbb06a', '#704521'];
 const jade = ['#346b62', '#1e4846', '#0d282c', '#0e2222'];
@@ -206,12 +207,7 @@ export async function createHudArt(game) {
   const roles = ['guard', 'ritualist', 'ranger'];
   const items = ['bronze-sword', 'iron-sword', 'ring', 'wind-banner', 'bow', 'potion'];
   const sources = [...roles.map(professionPortrait), gearUrl('willow-staff'), ...items.map(gearUrl)];
-  const portraits = await Promise.all(sources.map(async src => {
-    const image = new Image();
-    image.src = src;
-    await image.decode();
-    return image;
-  }));
+  const portraits = await Promise.all(sources.map(decodeArt));
   const sheet = document.createElement('canvas');
   const frames = new Map();
   sheet.width = 1280;
