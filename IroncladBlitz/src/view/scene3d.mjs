@@ -29,13 +29,16 @@ function fitVerticalFov(baseFovDeg, aspect, minAspect) {
   return Math.min(130, (2 * Math.atan(Math.tan(halfRad) * (minAspect / Math.max(0.25, aspect))) * 180) / Math.PI);
 }
 
-export async function createBattleScene3D(canvas, { backendName = 'webgl2', quality = 'auto', reducedMotion = false } = {}) {
+export async function createBattleScene3D(canvas, {
+  backendName = 'webgl2', quality = 'auto', reducedMotion = false, compat = false, onProgress
+} = {}) {
   const useWebGPU = backendName === 'webgpu' && typeof navigator !== 'undefined' && 'gpu' in navigator;
   const backend = await (useWebGPU ? import('@egret/engine/webgpu/world3d') : import('@egret/engine/webgl2/world3d'));
 
   const renderer = useWebGPU
     ? await backend.createWebGPURenderer3D({ canvas, antialias: true, toneMapping: 'aces', shadows: true })
-    : backend.createWebGL2Renderer3D({ canvas, antialias: true, toneMapping: 'aces', shadows: true });
+    : backend.createWebGL2Renderer3D({ canvas, antialias: !compat, toneMapping: 'aces', shadows: !compat });
+  onProgress?.(0.2);
 
   const touchLayout = new URLSearchParams(location.search).has('touch') || matchMedia('(pointer: coarse)').matches;
   const software = !useWebGPU && Boolean(backend.isSoftwareRendered3D?.(document));
@@ -113,8 +116,14 @@ export async function createBattleScene3D(canvas, { backendName = 'webgl2', qual
   // A tank crossing grass switches both the ordinary body and the instanced
   // track shoes to blended armor. Prepare both before the first encounter.
   const chassis = hangarActor.suspension.children.filter(node => node.geometry);
-  await renderer.prepareGeometries?.(chassis.map(node => node.geometry));
-  if (renderer.preparePrograms || renderer.preparePipelines) {
+  // A driver may never report parallel shader completion. In recovery, draw
+  // on demand without starting a background batch that could outlive startup.
+  if (!compat && renderer.prepareGeometries) {
+    onProgress?.(0.4);
+    await renderer.prepareGeometries(chassis.map(node => node.geometry));
+  }
+  if (!compat && (renderer.preparePrograms || renderer.preparePipelines)) {
+    onProgress?.(0.6);
     const armor = chassis[0].material;
     const hidden = armor.clone();
     hidden.alphaMode = 'blend';
@@ -300,7 +309,7 @@ export async function createBattleScene3D(canvas, { backendName = 'webgl2', qual
       };
     },
     renderFrame(dt, world, { freezeTurntable = false, paused = false } = {}) {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(compat ? 1 : 2, window.devicePixelRatio || 1);
       if (!paused) scale = dynamicRes ? dynamicRes.update(dt) : 1;
       const resized = renderer.resizeToDisplaySize(dpr * scale);
       // Keep the last 3D image under the pause overlay. A rotation still

@@ -350,3 +350,61 @@ test('leaving while first art is decoding aborts the request and releases late r
   art.dispose();
   assert.equal(freed,1);
 });
+
+test('the model index retries a transient refusal without losing the revision',async t=>{
+  const requests=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    requests.push([url.search,init.cache]);
+    if(requests.length===1)return new Response(null,{status:503,headers:{'Retry-After':'0'}});
+    return Response.json({barrel:{file:'ok.glb'}});
+  });
+  const art=await loadModels(async()=>({scene:source(),dispose(){}}),{revision:'demo'});
+  assert.deepEqual(Object.keys(art.models),['barrel']);
+  assert.deepEqual(requests,[['?v=demo','reload'],['?v=demo','reload']]);
+  art.dispose();
+});
+
+test('the model index does not retry a missing file or malformed JSON',async t=>{
+  for(const refuse of [()=>new Response(null,{status:404}),()=>new Response('{')]){
+    let attempts=0;
+    const hook=t.mock.method(globalThis,'fetch',async()=>{attempts++;return refuse();});
+    await assert.rejects(loadModels(null,{strict:true}),e=>!!e.failures?.manifest);
+    assert.equal(attempts,1);
+    hook.mock.restore();
+  }
+});
+
+test('steady model bytes outlive the old phase deadline but remain bounded',async t=>{
+  const {createArtTransport}=await import('../src/art-transport.mjs');
+  t.mock.method(globalThis,'fetch',async()=>Response.json({sofa:{file:'slow.glb'}}));
+  const next=()=>new Promise(resolve=>setImmediate(resolve));
+  const bytes=Uint8Array.of(1,2,3,4,5,6,7,8,9,10);
+  const files={'slow.glb':{size:10,sha:createHash('sha256').update(bytes).digest('hex')}};
+  t.mock.timers.enable({apis:['setTimeout']});
+  for(const [cap,expected] of [[600000,true],[110000,false]]){
+    const started=Promise.withResolvers();
+    let body;
+    const load=createArtTransport({files,
+      request:async(_,init)=>{
+        started.resolve(init.signal);
+        return new Response(new ReadableStream({start(controller){body=controller;}}));
+      },
+      decode:async()=>({scene:source(),dispose(){}}),
+    });
+    const pending=loadModels(load,{maxDurationMs:cap});
+    const signal=await started.promise;
+    await next();
+    for(const byte of bytes){
+      t.mock.timers.tick(12000);
+      await next();
+      if(signal.aborted)break;
+      body.enqueue(Uint8Array.of(byte));
+      await next();
+    }
+    if(!signal.aborted)body.close();
+    const art=await pending;
+    assert.equal(Boolean(art.models.sofa),expected);
+    if(!expected)assert.equal(signal.reason.name,'TimeoutError');
+    art.dispose();
+  }
+});

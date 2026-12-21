@@ -2,6 +2,7 @@
 // independently exported game don't need a request to the gallery to show it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { installRecovery } from './launch-recovery.mjs';
 import { GAMES } from '../showcase/games.js';
 
 const palettes = [
@@ -121,7 +122,14 @@ export function withLaunchCover(html, game) {
   const theme = themes.findIndex(ids => ids.split(' ').includes(game.id));
   if (theme < 0) throw new Error('Missing launch palette for ' + game.folder);
   const args = JSON.stringify([game.id === 'jy' ? '江湖俠客夢' : game.zh, game.en, ...palettes[theme]]).slice(1, -1).replaceAll('<', '\\u003c');
-  const script = start + '\n<script>('+launch.toString()+')('+args+');</script>\n' + end;
+  // Keep the tiny host stylesheet local to the document. An unavailable
+  // render-blocking link would hold even an inline module behind the cover.
+  const enhanced = ['fps', 'ironclad', 'skybound'].includes(game.id);
+  const css = enhanced ? readFileSync(new URL('../' + game.folder + '/style.css', import.meta.url), 'utf8').replaceAll('\r\n', '\n') : '';
+  if (/<\/style|@import|url\(/i.test(css)) throw new Error('Review inline host styles: ' + game.folder);
+  const extra = enhanced ? '\n(' + installRecovery.toString() + ')(' + JSON.stringify(game.id) + ');' : '';
+  const script = start + '\n' + (css ? '<style>\n' + css + '</style>\n' : '') +
+    '<script>('+launch.toString()+')('+args+');' + extra + '</script>\n' + end;
   if (html.includes(start)) {
     if (!html.includes(end)) throw new Error('Incomplete launch shell for ' + game.folder);
     return html.slice(0, html.indexOf(start)) + script + html.slice(html.indexOf(end) + end.length);

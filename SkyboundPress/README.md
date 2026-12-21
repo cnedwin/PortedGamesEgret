@@ -58,6 +58,10 @@ Aim for the gold type above each inkstone. Hold jump as you approach it. Finish 
 
 ## 已解决 · Solved
 
+发布版将启动模块打成单个版本化文件。卷首或朱印图片失败后各重试一次，仍失败时用游戏文字和图形代替。音乐和残影准备不阻塞卷首。本地默认走源码，`?bundle=1` 测试发布包，`?source=1` 切回源码。使用 esbuild 0.28.2 在本目录运行 `node tools/bundle.mjs` 重新生成，`node tools/bundle.mjs --check` 离线检查输入指纹、许可和成品。
+
+Published builds use one versioned entry. The title and seal retry once each, then fall back to game text and shapes. Audio and ghost preparation no longer block the title. Local development uses source modules by default. Use `?bundle=1` for the release or `?source=1` for source. Rebuild here with esbuild 0.28.2 and `node tools/bundle.mjs`. Run `node tools/bundle.mjs --check` to check inputs, notices and output offline.
+
 分岔存档点移到合流后的共用平台。旧版成绩与新版计时分开，保留字印并隔离旧路线残影。延长风线落点，修复连跳越过平台的问题。修正铜印与爪子的连接、标题处折桥遮挡和选卷焦点。残影共享几何与贴图，进入路线前准备透明材质，避免首次分岔重新建模。
 
 高密度触屏复用现有模型预填深度，减少被遮挡材质的运算。横屏把计时和进度移至窄幅白鹭图层，保留原采样密度。

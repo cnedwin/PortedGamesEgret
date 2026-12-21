@@ -1,5 +1,19 @@
 # 云上活字局 · 质量记录
 
+## 启动恢复 · Startup recovery (2026-12-21)
+
+Windows Chrome 159.0.8154.108，无头模式。用本地 Pages 副本注入故障，未在反馈玩家的电脑和网络上验证。 · Headless Windows Chrome 159.0.8154.108. Faults were injected into a local Pages export. The reporting PCs and networks were not tested.
+
+本地 Pages 副本以全新浏览器上下文冷启动，1366×768，统计至启动遮罩退出后约 700 毫秒。一次对照中 HTTP 请求从 400 降至 5，脚本从 395 降至 1（不计两次本地 blob 读取）。首次断流或断网后恢复均进入卷首。主动选择继续等待时，主包延迟约 33 秒后正常进入，只发起一次请求。两张图片持续失败仍可进入卷首。禁止创建 WebGL2 时显示图形加速提示。
+
+Fresh 1366×768 contexts on local Pages exports were observed through roughly 700 ms after the cover closed. One paired run reduced HTTP requests from 400 to 5 and scripts from 395 to 1, excluding two local blob reads. The title appeared after a connection reset and after reconnecting. Choosing Keep waiting let a 33-second response finish with one request. Both images could fail without blocking entry. Denying WebGL2 showed a graphics diagnostic.
+
+SwiftShader 浏览器流程 41 项通过，覆盖卷首、起跳、暂停恢复与语言切换。
+
+The SwiftShader browser suite passed 41 checks including title, jump, pause, resume and language changes.
+
+在仓库根目录运行 `node tools/verify-launch-recovery.mjs <site>`，参数为已准备好的本地 Pages 站点目录。可用 `CHROMIUM_PATH` 指定浏览器。 · From the repository root run `node tools/verify-launch-recovery.mjs <site>` against a prepared local Pages directory. Set `CHROMIUM_PATH` to select a browser.
+
 ## 测量环境 · Where it was measured
 
 白鹭 `bbcaff3adf4e67ea956a3d88617ef3bff73ee1ef`，Apple M4 Pro，Microsoft Edge 159.0.4402.55，WebGL2，ANGLE Metal。无头浏览器由 Playwright 控制，读取 `?profile=1` 诊断数据。正式版默认不收集帧列表。路线脚本按每一帧看到的落点分派键盘事件，不写玩家的坐标、状态、关卡或存档。交互验收另用 Playwright 的键盘接口和可控时钟。

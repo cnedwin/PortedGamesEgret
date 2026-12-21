@@ -18,7 +18,9 @@ const params=new URLSearchParams(location.search),profile=params.has('profile');
 const status={ready:false,error:null,frames:0,loaded:0,input:[],delta:[],warnings:[]};
 globalThis.egretGame={status};
 function fail(error){
- globalThis.egretLaunch?.fail();
+ const launch=globalThis.egretLaunch;
+ if(launch?.fatal)launch.fatal(error);
+ else launch?.fail();
  status.error=String(error?.stack||error);console.error(error);
  label.textContent=String(error?.message??error);label.hidden=false;
  if(!label.isConnected)document.querySelector('#frame').appendChild(label);
@@ -28,6 +30,7 @@ const ease=a=>a*a*(3-2*a);
 const cap=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 
 async function boot(){
+ globalThis.egretLaunch?.stage('assets');
  let saveWarning=false;
  const save=openSave(browserSaveStorage(),'zh',p=>{
   if(p.kind==='write-failed'||p.kind==='invalid')saveWarning=true;
@@ -49,14 +52,19 @@ async function boot(){
  const renderer=scope.use(createWebGL2Renderer3D({canvas,antialias:!touchAA,toneMapping:'aces',onContextRestored:discardGhost}));
  const scene=new Scene3D(),camera=createPerspectiveCamera3D({fov:55,near:.068,far:460});
  scene.addChild(camera);
- globalThis.egretLaunch?.stage('assets');
- const scoreWork=createScore(scope).catch(e=>{status.warnings.push(e.message);return null;});
- const uiWork=createPressUI(canvas,dispatch,fail);
+ const warn=message=>status.warnings.push(message);
+ const uiWork=createPressUI(canvas,dispatch,fail,warn);
  const fox=createFox(),trail=createTrail(scene);
  scene.addChild(fox.root);
  let s,world,press,shade,trace=[],time=0,cover=1,cx=0,cy=0,lift=0,lead=0,drift=0,yaw=Math.PI,resetCamera=false,stampAge=1;
  let mode='title',previous='title',waitForRelease=false;
  let score,ui,heldAt,lastFrame=0;
+ // A suspended audio decoder must not delay the title. Adopt the current
+ // scene and settings even if the player started a run while it decoded.
+ createScore(scope).then(value=>{
+  if(scope.signal.aborted)return;
+  value.sync(mode,opt);score=value;
+ }).catch(error=>{if(!scope.signal.aborted)warn(error.message);});
  const controls=createControls(()=>mode,key=>{
   if(key==='back')dispatch('back');
   else if(key==='reset'&&(mode==='play'||mode==='fall'))dispatch('reset');
@@ -137,7 +145,9 @@ async function boot(){
   return actor.prepare(renderer,scene).then(()=>{
    if(shade===actor)scene.addChild(actor.root);
   }).catch(error=>{
-   if(shade===actor&&!renderer.isContextLost)fail(error);
+   // Keep a failed actor detached until disposal or context restoration.
+   // Retrying here would launch the same compilation every frame.
+   if(shade===actor&&!renderer.isContextLost)warn(error.message);
   });
  }
  function ghost(x,y,z,dt){
@@ -238,7 +248,9 @@ async function boot(){
  globalThis.egretLaunch?.stage('scene');
  load(0);
  const record=data.records[data.checkpoint?.index??0];
- [ui,score]=await Promise.all([uiWork,scoreWork,warmGhost(record?.revision===s.course.revision?record.trace:null)]);
+ // The actor is attached only after preparation, and only if still current.
+ warmGhost(record?.revision===s.course.revision?record.trace:null);
+ ui=await uiWork;
  globalThis.egretLaunch?.stage('ui');
  score?.sync(mode,opt);
  createWorld3DView(engine,scope,{scene,camera,renderer,maxPixelRatio:1.75,updateParticles:false,onUpdate:frame,onError:fail});

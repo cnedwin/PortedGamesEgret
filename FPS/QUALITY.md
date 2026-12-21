@@ -1,5 +1,19 @@
 # 品质验收 · Quality — Operation Cutoff · 断流行动
 
+## 启动恢复 · Startup recovery (2026-12-21)
+
+Windows Chrome 159.0.8154.108，无头模式。用本地 Pages 副本注入故障，未在反馈玩家的电脑和网络上验证。 · Headless Windows Chrome 159.0.8154.108. Faults were injected into a local Pages export. The reporting PCs and networks were not tested.
+
+在本地 Pages 发布副本中，首次主包连接重置、后加载的 WebGL2 模块请求被重置、清单首次返回 503 加 `office.glb.pack` 首次断流，三种情况均恢复到标题。阻止 WebGL2 时给出图形加速提示。Windows Chrome 无头模式使用 RTX 5090 Laptop、D3D11，桌面 34 项、触屏尺寸模拟 18 项通过。连续两次清单 503 后，点重新加载，第 3 次请求成功且 3D 场景挂接完成。
+
+On a local Pages export, resetting the entry, resetting a late WebGL2 import, and failing the first manifest (503) and `office.glb.pack` requests all recovered to the title. Denying WebGL2 produced a graphics diagnostic. Headless Windows Chrome on an RTX 5090 Laptop with D3D11 passed 34 desktop and 18 emulated touch checks. After two consecutive manifest refusals, Reload succeeded on request three and attached the world.
+
+软件渲染的 `native-title` 历史截图检查未通过。在同一台机器上，原版与历史图差异 25.59%，改动中一次复测为 28.28%（上限 8%）。另用原版和候选发布包在同一台机器、同一机位对照，640×420、低画质、种子 7，差异 6.09%。未改动历史基线或阈值。
+
+The SwiftShader `native-title` check against the historical image failed. The unmodified version differed by 25.59% and one development run by 28.28% (limit 8%). A separate comparison of original and candidate Pages outputs on the same machine, camera, 640×420, low preset and seed 7 differed by 6.09%. The historical baseline and limit are unchanged.
+
+在仓库根目录运行 `node tools/verify-launch-recovery.mjs <site>`，参数为已准备好的本地 Pages 站点目录。可用 `CHROMIUM_PATH` 指定浏览器。 · From the repository root run `node tools/verify-launch-recovery.mjs <site>` against a prepared local Pages directory. Set `CHROMIUM_PATH` to select a browser.
+
 ## 白鹭 7.2.5 阴影裁剪与房间加载 · Shadow ranges and room loading (2026-12-13)
 
 为单独测量游戏侧优化，两版都使用白鹭 7.2.5 正式版 `621de691`。基线 `game-3A7ONWG3.mjs` 仅替换引擎并重新构建，优化版为 `game-GF2WBUBG.mjs`。桌面 Edge 通过 ANGLE Metal 使用 Apple M4 Pro，横屏视口 932 × 320，像素比 1.5，高画质，种子 7。固定模拟时间、相机和角色位置后读取 14 个视角的渲染统计。

@@ -70,5 +70,7 @@ async function build(game) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  for (const game of games) await build(game);
+  const requested = process.argv.slice(2);
+  for (const game of requested) assert.ok(games.includes(game), 'Unknown game: ' + game);
+  for (const game of requested.length ? requested : games) await build(game);
 }
