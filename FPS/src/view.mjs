@@ -290,6 +290,12 @@ export function* viewSteps(scene, camera, options = {}) {
   relayBeacon.addChild(relayRing);
   relayBeacon.addChild(relayPost);
   scene.addChild(relayBeacon);
+  const forkGlow = createUnlitMaterial3D({ color:0x49efff, toneMapped:false });
+  const forkRing = new Mesh3D(relayRing.geometry, forkGlow);
+  forkRing.setRotation(-Math.PI/2,0,0);
+  forkRing.layers = DETAIL;
+  forkRing.visible = forkRing.castShadow = forkRing.receiveShadow = false;
+  scene.addChild(forkRing);
 
   // ---- supply crates: a recessed lining and a lid that swings up once searched ---------------
   const crateBody = createSupplyCrateBodyGeometry(),
@@ -869,7 +875,7 @@ export function* viewSteps(scene, camera, options = {}) {
       terminal.beam.visible = true;
     }
     extractBeam.visible = false;
-    relayBeacon.visible = false;
+    forkRing.visible = relayBeacon.visible = false;
     heli.visible = false;
     heliT = 0;
     view.helicopter = 0;
@@ -1019,6 +1025,8 @@ export function* viewSteps(scene, camera, options = {}) {
     for (const terminal of terminals) terminal.beam.material.opacity = pulse;
     extractBeam.material.opacity = pulse + 0.05;
     const relay = playing && game.state === 'play' ? game.transfer()?.relay : undefined;
+    forkRing.visible = Boolean(relay?.fork);
+    if (relay?.fork) forkRing.setPosition(relay.fork.x,0.05,relay.fork.z);
     relayBeacon.visible = Boolean(relay);
     if (relay) {
       if (relayBeacon.position[0] !== relay.x || relayBeacon.position[2] !== relay.z) relayBeacon.setPosition(relay.x, 0.045, relay.z);

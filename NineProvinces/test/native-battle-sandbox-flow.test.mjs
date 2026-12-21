@@ -31,3 +31,38 @@ test('Seeded sandbox draws through real public runtime Graphics without invalid 
  const parent=new Sprite(),game={sprite(_draw,container){const node=new Sprite();container.addChild(node);return node;},text(value,{layer}){const node=new Sprite();node.text=value;layer.addChild(node);return node;},onTap(){},gestures(){return()=>{}},invalidate(){},remove(node){node.parent?.removeChild(node)}};
  const board=createNativeLabBoard(game,parent,b.tiles,{bake:async()=>null});board.setBox({x:0,y:0,width:800,height:470});assert.doesNotThrow(()=>board.draw(b.units,{time:0,gate:b.gate?.at,keep:b.keep}));assert.equal(board.inspect().units,b.units.length);board.close();assert.equal(parent.numChildren,0);
 });
+
+test('both trial outcomes offer a detached Pingyuan council and separate confirmation', async()=>{
+ const {createNativeNanpiResult}=await import('../src/ui/native-battle-lab-router.mjs');
+ const {checkView, planView}=await import('@egret/engine/web/view');
+ const {pingyuanPreview}=await import('../src/sim/nanpi-trial.mjs');
+ const model=pingyuanPreview(3100);
+ assert.deepEqual([model.days,model.cost,model.troops,model.garrison,model.reinforcement],[2,35,7800,800,2000]);
+ for (const winner of [0,1]) {
+  const done={result:{winner,why:'keep'},tape:{events:[],frames:[{keepHeld:8}]},report:{sides:[{remaining:8100,losses:3100}]}};
+  const before=JSON.stringify(done);
+  let calls=0, active;
+  const game={show(description,options){
+    checkView(description);
+    for(const [width,height] of [[873,325],[390,844]]) {
+      const safe={width,height,x:0,y:0};
+      const layout=planView(description,{screen:safe,safe,orientation:width>height?'landscape':'portrait'});
+      for (const name of Object.keys(options.bind)) {
+        const r=layout.parts[layout.names.get(name)].rect;
+        assert.ok(r.width>=44&&r.height>=44&&r.y+r.height<=height,name);
+      }
+    }
+    active=options.bind;
+    return {close(){}};
+  }};
+  const result=createNativeNanpiResult({game},done,{onCampaign(){calls++},onReplay(){},onRetry(){},onExit(){}});
+  active['nanpi-prepare'].tap();
+  active['plan-cancel'].tap();
+  assert.equal(calls,0);
+  active['nanpi-prepare'].tap();
+  active['plan-confirm'].tap();
+  assert.equal(calls,1);
+  assert.equal(JSON.stringify(done),before);
+  result.destroy();
+ }
+});

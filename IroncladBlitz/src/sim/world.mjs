@@ -363,6 +363,17 @@ function stepFixedTick(world, dt, commandInput) {
     }
   }
 
+  // A single, non-blocking lesson per match. Use the same obstruction test
+  // as the sight, including upgrades that now punch through steel.
+  if (world.mission && world.stageNumber === 1 && !world.bankHintUntil && !world.autoBotP1 &&
+      world.hero.alive && HERO_TANKS[world.hero.chassis].bounces) {
+    const [hit, rebound] = predictAimPath(world, world.hero);
+    if (hit.hitKind === 'steel' && rebound) {
+      world.bankHintUntil = world.time + 2.6;
+      world.events.push({kind:'bankHint', x:hit.x1, z:hit.z1});
+    }
+  }
+
   // Step shells (with continuous collision & geometric wall ricochets!)
   updateShells(world, dt);
 

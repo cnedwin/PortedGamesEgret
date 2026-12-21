@@ -71,6 +71,58 @@ export async function loadLandscape(){
       // Worn thresholds lead precisely to each actual house footprint.
       for(const o of map.obstacles.filter(o=>['house','shop','inn','shrine','barracks','watchpost','forge'].includes(o.kind)))road(g,[[o.x+o.width/2,o.y+o.height-8],[o.x+o.width/2,o.y+o.height+42]],o.width*.35,'sandstone','rgba(98,70,37,.25)');
       for(const [x,y]of [[548,394],[960,382],[540,844]])glow(g,x,y,135,'rgba(255,162,54,.19)');
+      // Wheel grooves follow the open approach around the southern ginkgo.
+      g.save();
+      const light=g.createLinearGradient(900,475,1130,860);
+      light.addColorStop(0,'rgba(255,190,92,0)');
+      light.addColorStop(.45,'rgba(255,200,98,.32)');
+      light.addColorStop(.8,'rgba(255,171,73,.14)');
+      light.addColorStop(1,'rgba(255,170,75,0)');
+      g.fillStyle=light;g.fillRect(0,0,w,h);
+      for (const y of [0,42]) {
+        for(const [ink,width,dy] of [['#54332455',7,0],['#ffe19777',2,4],['#4b31247a',2,0]]) {
+          g.save(); g.translate(0,y+dy); const groove=g.createLinearGradient(540,0,1450,0);
+          groove.addColorStop(0,'transparent');groove.addColorStop(.2,ink);groove.addColorStop(.91,ink);groove.addColorStop(1,'transparent');
+          g.strokeStyle=groove;g.lineWidth=width;
+          g.beginPath();g.moveTo(570,809);g.bezierCurveTo(945,817,900,693,1125,701);
+          g.bezierCurveTo(1325,690,1260,820,1450,820);g.stroke();g.restore();
+        }
+      }
+      for(const [x,y,a] of [[882,788,-.5],[1018,731,-.18],[1195,727,.24],[1320,802,.6]]) {
+        g.save();g.translate(x,y);g.rotate(a);
+        for (const i of [-7,5]) {
+          g.beginPath();g.moveTo(i-6,-10);g.lineTo(i+8,0);g.lineTo(i-6,10);
+          g.strokeStyle='#603821';g.lineWidth=6;g.stroke();g.strokeStyle='#ffd77b';g.lineWidth=3;g.stroke();
+        }
+        g.restore();
+      }
+      // A pair of lacquered spear racks flank the smith's entry.
+      for (const x of [991,1175]) {
+        g.save(); g.translate(x,600);
+        g.fillStyle='#40231570';g.beginPath();g.ellipse(8,5,48,10,0,0,TAU);g.fill();
+        for(let i=-2;i<=2;i++) {
+          g.save();g.translate(13*i,0);g.rotate(i*.07);
+          g.fillStyle='#461e13';g.fillRect(-2,-68,4,65);g.fillStyle='#cb9a56';g.fillRect(0,-65,1,58);
+          g.fillStyle='#b14023';g.fillRect(-4,-60,8,8);
+          g.beginPath();g.moveTo(-5,-66);g.lineTo(0,-87);g.lineTo(5,-66);g.lineTo(0,-58);g.closePath();
+          g.fillStyle='#bcbaa7';g.fill();g.strokeStyle='#4c3528';g.stroke();
+          g.beginPath();g.moveTo(0,-85);g.lineTo(0,-60);g.lineTo(-4,-66);g.closePath();g.fillStyle='#fff2c6';g.fill();g.restore();
+        }
+        for (const i of [-1,1]) { g.fillStyle='#532b1c';g.fillRect(32*i-3,-43,6,46); }
+        for (const y of [-38,-13]) {g.fillStyle='#683322';g.fillRect(-42,y,84,9);g.fillStyle='#d4a25d';g.fillRect(-42,y,84,2);
+          for(const pin of [-31,31]) {g.fillStyle='#dda956';g.fillRect(pin-2,y+3,4,4);g.fillStyle='#362015';g.fillRect(pin-1,y+4,2,2);}
+          g.fillStyle='#371912';g.fillRect(-42,y+7,84,2);}
+        g.restore();
+      }
+      for(const [x,y,r,color] of [[1058,579,19,'#42332c'],[1052,577,18,'#b4a18b'],[1052,577,13,'#847464'],[1052,577,4,'#4b3528']]) {
+        g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+      }
+      g.fillStyle='#663419';g.fillRect(1250,420,5,121);
+      g.beginPath();g.moveTo(1254,422);g.quadraticCurveTo(1306,435,1328,417);g.lineTo(1314,446);
+      g.lineTo(1330,467);g.quadraticCurveTo(1299,485,1254,470);g.closePath();
+      g.fillStyle='#932d24';g.fill();g.strokeStyle='#f6c36a';g.lineWidth=2;g.stroke();
+      g.font='bold 26px serif';g.fillStyle='#ffe2a2';g.fillText('武',1272,459);
+      g.restore();
       // Small edge vegetation and lamps never block the playable streets.
       for(const [i,[x,y,s]]of [[38,450,1],[1550,270,.85],[42,1038,.9],[1567,1080,1]].entries())sprite(g,i%2?'grove':'elm',x,y,170*s,195*s,{alpha:.96});
       for(const [x,y]of [[1362,780],[1542,780]]){glow(g,x,y-29,96,'rgba(249,155,42,.24)');sprite(g,'brazier',x,y,43,64);}

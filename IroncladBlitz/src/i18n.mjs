@@ -123,6 +123,7 @@ export const WORDS = {
   pow_aegis: { zh: '偏导能量护盾：车体无敌开启！', en: 'AEGIS SHIELD: Invulnerability!' },
   pow_star: { zh: '火力升星勋章：主炮阶级提升！', en: 'WEAPON STAR: Cannon Upgraded!' },
   pow_repair: { zh: '纳米装甲维修：车体与基地修复！', en: 'NANO REPAIR: Hull & HQ Restored!' },
+  bankHint: { zh: '瞄准钢墙折角，让金线穿过油桶', en: 'Bank off steel. Line up the gold path with a drum.' },
   calloutBank: { zh: '几何跳弹暴击！', en: 'RICOCHET CRIT!' },
   calloutBossPart: { zh: '首领副炮塔击毁！', en: 'BOSS TURRET SHATTERED!' },
   calloutHqAlert: { zh: '警报：基地核心遭受攻击！', en: 'WARNING: HQ CORE UNDER ATTACK!' },

@@ -887,6 +887,8 @@ export async function playScreen(app, options = {}, resume) {
           else if (ev.chassis === 'phantom') app.sound.play('railgun', { pan, volume: ev.team === 'ally' ? 0.85 : 0.45 });
           else if (ev.chassis === 'mammoth' || ev.chassis === 'anvil') app.sound.play('heavyCannon', { pan, volume: 0.9 });
           else app.sound.play('cannon', { pan, volume: ev.team === 'ally' ? 0.8 : 0.45 });
+        } else if (ev.kind === 'bankHint') {
+          showCallout(t('bankHint'), 2.6);
         } else if (ev.kind === 'ricochet') {
           app.sound.play('ricochet', { pan, volume: 0.78, rate: 0.95 + (ev.bounce ?? 1) * 0.12 });
         } else if (ev.kind === 'brickShatter') {

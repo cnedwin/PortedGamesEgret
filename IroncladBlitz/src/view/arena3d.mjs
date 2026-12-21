@@ -238,6 +238,28 @@ export function createArena3D(scene) {
   });
   const laserSeg1 = root.addChild(new Mesh3D(beamGeo, laserMat1));
   const laserSeg2 = root.addChild(new Mesh3D(beamGeo, laserMat2));
+  const bankMark = root.addChild(new Object3D());
+  const bankRing = bankMark.addChild(new Mesh3D(haloGeo, laserMat2));
+  const elbows = [laserMat1,laserMat2].map(mat => bankMark.addChild(new Mesh3D(beamGeo,mat)));
+  bankMark.visible = false;
+  function markBounce(segments, time, until) {
+    const [hit,bounce] = segments;
+    if (!bounce || hit.hitKind !== 'steel') return;
+    bankMark.visible = true;
+    bankMark.setPosition(hit.x1,1.54,hit.z1);
+    bankRing.visible = time < until;
+    if (bankRing.visible) bankRing.setScale(.93,1,.93);
+    // Only the two short rays at the point of impact clear the wall cap.
+    for (let i=0;i<2;i++) {
+      const dx=(i ? bounce.x1 : hit.x0)-hit.x1;
+      const dz=(i ? bounce.z1 : hit.z0)-hit.z1;
+      const a=Math.atan2(dz,dx), length=Math.min(1.07,Math.hypot(dx,dz));
+      const arm=elbows[i];
+      arm.setPosition(Math.cos(a)*length*.5,.01,Math.sin(a)*length*.5);
+      arm.setRotation(0,-a,0);
+      arm.setScale(length,2,2.2);
+    }
+  }
   const laserReticle = root.addChild(new Mesh3D(haloGeo, laserMat2));
   laserSeg1.visible = false;
   laserSeg2.visible = false;
@@ -551,8 +573,10 @@ export function createArena3D(scene) {
 
       // Sync 3D Tactical Laser Sight + 1-Bounce Ricochet Trajectory for Player 1
       const hero = world.hero;
+      bankMark.visible = false;
       if (showLaser && hero && hero.alive && world.outcome === 'playing') {
         const segs = predictAimPath(world, hero, hero.turretAngle);
+        markBounce(segs, time, world.bankHintUntil);
         placeLaserBeam(laserSeg1, segs[0], 0.56);
         if (segs.length >= 2) {
           placeLaserBeam(laserSeg2, segs[1], 0.56);

@@ -16,7 +16,7 @@ const stops = (...pairs) => pairs.map(([offset, color, alpha = 1]) => ({ offset,
 let serial = 0;
 
 /** The height a row of each kind takes. */
-const HEIGHT = { title: 42, text: 30, note: 24, button: CONTROL, buttons: CONTROL, toggle: CONTROL, slider: CONTROL, choice: CONTROL, gap: 8 };
+const HEIGHT = { trail: 62, title: 42, text: 30, note: 24, button: CONTROL, buttons: CONTROL, toggle: CONTROL, slider: CONTROL, choice: CONTROL, gap: 8 };
 const PAD = 16, INNER_PAD = 20, GAP = 6;
 // A stable leaf width lets the engine move/reflow the owned root without retiring its leaf contents.
 // Only the card contents are scaled within these slots; the backdrop and the modal veil use the real stage coordinates.
@@ -171,7 +171,17 @@ export async function openCard(game, { semantics, sound, rows, cardWidth = 520, 
     // the leaf's own public scope, not the card's outer scope, so the live objects can be retained.
     rowKits.push(rowKit);
     kit.own({ dispose: () => rowKit.dispose() });
-    if (row.kind === 'title') {
+    if (row.kind === 'trail') {
+      const g=c.addChild(part.scope.use(new Sprite())).graphics;
+      const width=part.width/row.strip.length;
+      row.strip.forEach((k,i)=>{
+        const y=[23,29,20,26][k];
+        g.beginFill([0x5fd8b5,0xbda787,0xf57058,0xeabd53][k]).drawRoundRect(i*width+1,y,width-2,7,3).endFill();
+      });
+      await rowKit.label(c,row.zh,{x:0,y:0,size:16,color:PAPER,align:'center',width:part.width,maxWidth:part.width});
+      await rowKit.label(c,row.english?'495 m   ·   OK / Low / Fast / Off trail   ·   665 m':'495 m   ·   绿 稳行   黄 过慢   红 超速   灰 偏离   ·   665 m',
+        {x:0,y:40,size:14,color:PAPER,align:'center',width:part.width,maxWidth:part.width});
+    } else if (row.kind === 'title') {
       await rowKit.label(c, row.zh, { x: 0, y: 0, size: 30, weight: 700, color: PAPER, align: 'center', width: part.width });
       if (row.en) await rowKit.label(c, row.en, { x: 0, y: 40, size: 15, color: SAFFRON, family: SANS, align: 'center', width: part.width });
     } else if (row.kind === 'text' || row.kind === 'note') {

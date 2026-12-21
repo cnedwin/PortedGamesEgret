@@ -82,3 +82,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 
 - Edge 下 `node test/defeat.mjs` 在 393×674 模拟触屏中覆盖双指行驶和开火、视口滚动、取消、重新开火、战败后的两个出口及返回机库后再出击。用最后一发敌弹构造战败，两次销毁事件均只播放一次。 · Edge passed 13 touch checks including a viewport scroll and an 89 px height change. A staged final projectile triggers normal result handling. Both destructions played exactly once.
 - 三星 Fold7 真机，Android 17、Chrome 159、873×269，浏览器自动触控。第一关边移动边连射、取消、暂停恢复后两次自然战败，分别重试和返回机库，刷新后存档一致。视口滚动通知由测试触发。Windows WebKit 26.6 的两次战败退出也通过，未测 iPhone 真机。 · Physical Fold7 with automated browser touches and synthetic viewport notifications. Both exits and save reload passed after normal losses. Windows WebKit also passed two losses. No physical iPhone test.
+
+### 2026-12-21 · 侧巷反弹
+
+macOS 27.2.1、Edge 159.0.4402.55 无头 Metal。30 项 Node 测试通过，check 零错误零警告，verify 无引擎警告。种子 14 四辆车均拿满首关勋章。发布包经鼠标瞄准、空格开火，默认车在出生点向 −152° 开火引爆 (−10, 4) 油桶。accept 功能用例通过，标题、设置和战场截图差 6.60%、4.05%、8.85%，保留原基线。未测手机真机。

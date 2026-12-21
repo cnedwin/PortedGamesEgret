@@ -352,6 +352,13 @@ export function paintMember(material, length, { ghost = false, bad = false } = {
     ]) {
       const wash = new Sprite();
       wash.graphics.beginFill(colour, 1).drawRect(0, -Math.max(t, 0.08) / 2 - 0.02, length, Math.max(t, 0.08) + 0.04).endFill();
+      // Arrowheads face away from the joint under tension, inwards in compression.
+      const span = Math.min(.2, length * .18);
+      for(const side of [-1,1]){
+        const x=length/2+side*span, facing=(key==='pull'?1:-1)*side;
+        wash.graphics.lineStyle(.047,0xfff4c7).moveTo(x-facing*span*.62,-.08)
+          .lineTo(x,0).lineTo(x-facing*span*.62,.08);
+      }
       wash.alpha = 0;
       wash.visible = false;
       s.addChild(wash);
@@ -376,7 +383,7 @@ export function showStrain(sprite, strain) {
     push = Math.max(0, -strain);
   const set = (wash, k) => {
     if (!wash) return;
-    const v = k < 0.15 ? 0 : Math.min(0.85, (k - 0.15) * 1.1);
+    const v = k < 0.06 ? 0 : Math.min(0.91, .38 + k * .63);
     wash.visible = v > 0;
     wash.alpha = v;
   };

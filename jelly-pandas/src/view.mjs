@@ -720,6 +720,42 @@ export function createView(scene, options = {}) {
 
   // Expanding rings for shock waves, slams and blasts.
   const ringGeometry = createRingGeometry3D({ innerRadius: 0.82, outerRadius: 1, thetaSegments: 40 });
+  // Reuse the shockwave geometry for the cue. Neither mark enters a shadow map.
+  function mark(geometry,color,name) {
+    const node = new Mesh3D(geometry, createUnlitMaterial3D({
+      color,alphaMode:'blend',depthWrite:false,side:'double'
+    }));
+    node.name=name;
+    node.visible=node.castShadow=false;
+    node.setRotation(-Math.PI/2,0,0);
+    scene.addChild(node);
+    return node;
+  }
+  const cueRing=mark(ringGeometry,0xffdd65,'Release on compression');
+  const foot=mark(createRingGeometry3D({innerRadius:.001,outerRadius:1,thetaSegments:24}),0x2d1542,'Gel contact');
+  let hero;
+  function showContact(p) {
+    hero=p;
+    foot.visible=cueRing.visible=false;
+    if(!p||previewMode||p.down)return;
+    const y=groundHeight(p.x,p.z),distance=Math.max(0,p.y-y);
+    if(distance<.8&&y>ISLAND.sea){
+      const press=p.contactPulse/.2;
+      foot.visible=true;
+      foot.material.opacity=(.15+press*.25)*(1-distance/.8);
+      foot.setScale(.64+press*.35,.50+press*.18,1);
+      foot.setPosition(p.x,y+.042,p.z);
+    }
+    if(!p.coach||p.misses<2||y<ISLAND.sea)return;
+    const v=p.motor.velocity[1];
+    if(!p.rebound&&!(p.springFlight&&!p.grounded&&v<0&&distance<3.8))return;
+    const until=p.rebound?0:Math.min(1,distance/Math.max(1,-v*.33));
+    const radius=.96+.93*until;
+    cueRing.visible=true;
+    cueRing.material.opacity=p.rebound?.88:.72-.32*until;
+    cueRing.setScale(radius,radius,1);
+    cueRing.setPosition(p.x,y+.088,p.z);
+  }
   for (let i = 0; i < 12; i++) {
     const mesh = new Mesh3D(
       ringGeometry,
@@ -998,6 +1034,7 @@ export function createView(scene, options = {}) {
     warningCues.length=0;
     warningRings.count=warningArrows.count=0;
     view.freeze=view.shake=0;
+    showContact(null);
     view.pandas.length = 0;
     for (const node of view.bossNodes.values()) node.removeFromParent();
     view.bossNodes.clear();
@@ -1066,6 +1103,7 @@ export function createView(scene, options = {}) {
     }
     wind.update(time, pushers);
     const watched=game.pandas.find(p=>p.human)??game.pandas[0];
+    showContact(watched);
     festival.update(time,dt,watched);
     game.pandas.forEach((panda, index) => {
       const model=view.pandas[index];
@@ -1432,7 +1470,7 @@ export function createView(scene, options = {}) {
             blobs.direction[1] = 1;
             blobs.direction[2] = event.vz * 0.15;
             burst(blobs, x, y, z, 7 + event.radius * 8, event.radius * 0.6);
-            if (deaths++ < 3) party(x, y, z, 3);
+            if (deaths++ < 3 && (!hero || (hero.x-x)**2+(hero.z-z)**2 > 9)) party(x, y, z, 3);
           }
           break;
         case 'slam':

@@ -358,8 +358,10 @@ function groundWeights(height, slope, x, z, out = [0, 0, 0, 0]) {
   soil = (soil * (1 - 0.76 * wash) + (1 - road) * dust * 0.42) * (1 - snow);
   const rest = Math.max(0, 1 - grass - soil - snow);
   out[0] = grass;
-  out[1] = soil;
-  out[2] = rock * (1 - snow) + rest * 0.5;
+  // Paired wheel tracks baked into the existing weight map by the terrain worker.
+  const ruts=path>0?soil*.53*(1-smoothstep(.12,.62,Math.abs(Math.abs(n.side*n.d-branch)-1.24))):0;
+  out[1] = soil-ruts;
+  out[2] = rock * (1 - snow) + rest * 0.5+ruts;
   out[3] = snow;
   const total = out[0] + out[1] + out[2] + out[3] || 1;
   for (let i = 0; i < 4; i++) out[i] /= total;

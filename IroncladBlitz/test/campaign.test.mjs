@@ -115,3 +115,12 @@ test('automatic aim keeps nearest-object ties, a boss lock tracks an intact gun,
   boss.alive = false;
   assert.equal(nearestTarget(world), world.barrels[0]);
 });
+
+test('all four chassis retain the original three first-sector medals', () => {
+  for (const chassis of ['bulldog','phantom','mammoth','badger']) {
+    const w=createWorld({stage:1,seed:14,chassis,autoBot:true});
+    for(let n=0;n<1800&&w.outcome==='playing';n++) stepWorld(w,1/30);
+    assert.equal(w.outcome,'victory');
+    assert.equal(earnedMedals(w),7,chassis);
+  }
+});

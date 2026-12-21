@@ -28,7 +28,7 @@ import { DEFAULT_KEYS } from './input.mjs';
 import { createSnowControls } from './web-input.mjs';
 import { openSnowPage } from './web-page.mjs';
 import { createSnowWebAssets } from './web-assets.mjs';
-import { createLessons } from './lessons.mjs';
+import { createLessons, createCounterCoach } from './lessons.mjs';
 import { openProgress, recordClear, recordStand } from './progress.mjs';
 import { openSave } from './saves.mjs';
 import { PLACES } from './rules/arena.mjs';
@@ -305,6 +305,10 @@ async function main() {
   // gathered either way; they are shown with the state panel.
   let stats = createWorld3DStats(renderer);
   input.on('any', code => {
+    if (coach.phase === 'show' && code === 'KeyH' && !Object.values(input.keys).includes(code)) {
+      coach.skip();
+      return true;
+    }
     if (hud.handleKey(code)) return true;
     if (code !== 'F3' || hud.settingsOpen() || Object.values(input.keys).includes(code)) return false;
     debug = !debug;
@@ -350,6 +354,7 @@ async function main() {
     veilAt = Infinity,
     pendingHint = null,
     lesson = createLessons({ structured: true }),
+    coach = createCounterCoach(),
     summary,
     templeLoadout,
     quickMeet = false;
@@ -391,6 +396,7 @@ async function main() {
     summary = freshSummary();
     if (!quickMeet) templeLoadout = null;
     lesson = createLessons({ structured: true });
+    coach = createCounterCoach();
     carry = 0;
     pending = [];
     pendingHint = null;
@@ -513,6 +519,7 @@ async function main() {
 
   function onEvent(e) {
     sound(e);
+    coach.event(e, game.hero.counter > 0);
     const hint = lesson(e, game.hero.counter > 0, hud.hinting() || !!pendingHint);
     if (hint) {
       if (hud.staged) pendingHint = hint;
@@ -667,6 +674,7 @@ async function main() {
           events.push({ ...e });
           onEvent(e);
         }
+        coach.step(game, hud.staged || hud.hinting() || !!pendingHint);
         if (mode !== 'play') break;
       }
       // A page left open with no sheet over it would hold the fight for ever: put the sheet back.
@@ -703,6 +711,7 @@ async function main() {
     if (mode === 'title') titleCamera();
     updateLook(camera, view.fogLights, mode === 'title' || !!view.cine, game.stage === 'boss' && !view.cine, dt);
     hud.setInteractive(active && !hud.staged && !hud.choosing());
+    hud.combat.coach(coach,game.time);
     hud.update(game, view, dt);
     audio.update();
     stats.lap('present');
@@ -775,6 +784,7 @@ async function main() {
         if (game.choice) asked.pick = 0;
         const events = step(game, asked, STEP).map((e) => ({ ...e }));
         events.forEach(onEvent);
+        coach.step(game, hud.staged || hud.hinting() || !!pendingHint);
         view.captureMotion(game);
         view.update(game, events, STEP, clock);
         if (until?.(game, events)) return true;

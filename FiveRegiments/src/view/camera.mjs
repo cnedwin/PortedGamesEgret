@@ -77,7 +77,10 @@ export function createCameraRig(camera) {
     const shoulder = duel ? Math.min(2.12, 1.14 * (camera.aspect || 1.6)) : .78;
     const focus = duel ? 1.72 : 4, offset = duel ? -.07 * shoulder : shoulder*.5;
     // Reveal the hands from the draw side while keeping the sight point fixed.
-    const drawSide = shoulder + 0.56 * rig.bowFrame;
+    const close = target && !dead && !aimingBow ? Math.min(1,Math.max(0,(4.7-Math.hypot(target.x-hero.x,target.z-hero.z))/2)) : 0;
+    const side = target?.act?.line === 'R' ? -.28 : .46;
+    rig.weaponSide = (rig.weaponSide ?? 0) + (side*close - (rig.weaponSide ?? 0)) * (1-Math.exp(-dt*7));
+    const drawSide = shoulder + 0.56 * rig.bowFrame + rig.weaponSide;
     const orbiting = duel || direct;
     if (orbiting) {
       const follow = orbit.active ? 1 - Math.exp(-dt * 25) : 1;

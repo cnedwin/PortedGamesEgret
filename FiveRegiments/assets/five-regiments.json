@@ -21,6 +21,7 @@
     "src/sim/expedition.mjs",
     "src/sim/fight.mjs",
     "src/sim/hop.mjs",
+    "src/sim/last-blow.mjs",
     "src/sim/precision.mjs",
     "src/sim/regiments.mjs",
     "src/sim/ring.mjs",
@@ -478,7 +479,7 @@
     "vendor/runtime/dist/ui/layout.js",
     "vendor/runtime/dist/ui/managedState.js"
   ],
-  "sourceSha256": "96ee0ababb93ac659518c4ed9dd003d0a84411fa609f11aba245896a3e8131b1",
-  "outputSha256": "e6322db1e7e28bc3fe7f9e8e0fc1b19797620480c6a4b0c73e69e6580fef9ada",
-  "bytes": 2158722
+  "sourceSha256": "ff07a767df9fc528fdd86b4f69568ee524fb7e1569acde49f54ca4ce35b76c0d",
+  "outputSha256": "8d78bbc56b4212718851252e915f4eb66ea49765f184bff8e505ad82b1b1e453",
+  "bytes": 2162932
 }

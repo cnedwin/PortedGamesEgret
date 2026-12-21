@@ -158,6 +158,9 @@ export const MISSION = {
     plant: { seconds: 82, waves: [{ rifle: 2 }, { rifle: 1, rush: 1 }, { rifle: 2, rush: 1 }] },
     office: { seconds: 90, waves: [{ rifle: 2, rush: 1 }, { rush: 2 }, { rifle: 1, heavy: 1 }] },
   },
+  // The amber relay remains the original route. The cyan fork is optional.
+  plantBypass: { x: 3.4, z: -22, seconds: 9, route: 'covered' },
+  officeBreaker: { x: 26.5, z: -16.5, seconds: 3, route: 'cut', crate: 5, entry: 2 },
   transferRange: 12,
   relayRange: 1.65,
   relaySeconds: 2,

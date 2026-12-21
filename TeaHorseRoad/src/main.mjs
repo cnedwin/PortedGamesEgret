@@ -16,7 +16,7 @@ import { createSoundscape } from './audio/soundscape.mjs';
 import { createCamp, CAMP_PIECES } from './play/camp.mjs';
 import { createConvoy } from './play/convoy.mjs';
 import { createEffects } from './play/effects.mjs';
-import { CONTRACTS, TYRES, canChange, canRepair, driveLeg, loadStageData, newStage, settle, statusFor, timeLimit } from './play/dispatch.mjs';
+import { CONTRACTS, TYRES, canChange, canRepair, driveLeg, trailText, loadStageData, newStage, settle, statusFor, timeLimit } from './play/dispatch.mjs';
 import { createLens, VIEWS } from './play/lens.mjs';
 import { pacePedal } from './play/pace.mjs';
 import { createDriveInput } from './play/input.mjs';
@@ -50,6 +50,7 @@ const params = new URLSearchParams(location.search),
   loading = document.querySelector('#loading');
 const save = openSave(browserSaveStorage());
 const settings = save.data.settings;
+const english = (params.get('lang') ?? document.documentElement.lang ?? 'zh').startsWith('en');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touchScreen = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 const loadStage = loading.querySelector('[data-load-stage]');
@@ -290,7 +291,7 @@ async function buildHudNow() {
   let overlay;
   try {
     overlay = await createHud(ui.game, scope, kit, {
-      font: gaugeFont,
+      english, font: gaugeFont,
       fontPages: ui.pages,
       stations: STATIONS.map((station) => ({ s: station.s })),
       length: STATIONS[3].s,
@@ -440,9 +441,7 @@ async function beginDriving() {
   hud.focusFirst();
   sound.setMood(0);
   if (journey.station > 0 && !params.has('s')) say({ who: 'master', ...STATION_LINES[journey.station] }, 4);
-  else if (!params.has('s')) say(touchScreen
-    ? { zh: '左手转向，按住油门上滑定速。右上货单可换货、换胎。', en: 'Slide up on the gas to hold speed. Tap cargo for jobs and tyres.' }
-    : { zh: 'W 加速，A / D 转向，S 刹车。停稳后按住 S 可倒车。', en: 'W to accelerate, A / D to steer, S to brake or reverse.' }, 6);
+
 }
 
 // The manifest freezes the clock and retires the current touch gesture exactly
@@ -780,6 +779,7 @@ async function stationCard(index) {
       { kind: 'title', zh: station.name, en: station.english },
       { kind: 'text', zh: line.zh },
       { kind: 'text', zh: `送到 ${cargo} 捆  ·  进账 ${journey.bill?.reward ?? 0} 茶票  ·  本段路印 ${journey.bill?.seals ?? 0}` },
+      ...(journey.bill?.trail ? [{kind:'trail',zh:trailText(journey.bill.trail,english),strip:journey.bill.trail.strip,english}] : []),
       { kind: 'note', zh: `已存档  ·  Saved    /    ${line.en}` },
       { kind: 'buttons', items: [
         { text: '扎营布置', onActivate: () => makeCamp(index) },

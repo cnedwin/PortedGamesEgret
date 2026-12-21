@@ -500,8 +500,8 @@ export function createHud(game){
       sprite('chain-time',cx-6,cy+18,t=>rect(t,0,0,180,3,tint),tint).scaleX=left;
     }
     if(vm.banner)soft('notice',vm.banner,w*.5,boss&&!s.prompt?h-65:h*.23,22,0xffe3a0);
-    if(vm.gearNotice)soft('gearNotice',vm.gearNotice,w*.5,h*.23+(vm.banner?30:0),21,cyan);
-    if(!vm.banner&&s.challenge&&s.time<4&&w>890)soft('lesson',tr('returnNow'),w*.5,h-65,18,cyan);
+    if(vm.gearNotice)soft('gearNotice',vm.gearNotice,23,wide?190:224,17,cyan,{align:'left'});
+    if(!vm.banner&&s.challenge&&s.time<4&&(w>890||s.coach))soft('lesson',tr(s.coach?'coach'+s.coach:'returnNow'),w*.5,h-65,18,cyan);
     else if(!s.hunt&&!vm.banner&&!vm.gearNotice&&!s.prompt&&s.time<6&&w>890&&(!s.trial||ultimateReady(s)))soft('tip',s.chapter>=4?realm(s)[en?'hint':'tip']:tr(s.trial?'trialAbility':s.chapter===2?'caveHint':s.chapter===3?'foxHint':'battle'),w*.5,h-43,17,pale);
     let number=0;
     if(vm.float.length)for(const f of damageLabels(vm,w,h,boss)){
@@ -672,12 +672,21 @@ export function createHud(game){
         area('choice'+i,x,cy,width-80,79);
       });
     }else if(mode==='trialWin'||mode==='trialLoss'){
-      label('trial-class',jobName(s.profile.job,en,origin)+'   ·   '+tr('temporaryLevel')+levelOf(s.profile),x,y-88,26,pathColor(s.profile.job,origin));
-      label('trial-score',tr('trialTime')+'  '+s.time.toFixed(2)+' s      /      '+tr('trialHp')+'  '+s.player.hp,x,y-32,20,pale);
-      label('trial-counter',tr('ripostes')+'  '+s.ripostes+'     /     '+tr('best')+'  × '+s.maxChain,x,y+7,20,gold);
+      const review=s.challenge&&(s.lastMiss??s.lastRelay);
+      label('trial-class',jobName(s.profile.job,en,origin)+'   ·   '+tr('temporaryLevel')+levelOf(s.profile),x,y-(review?110:88),26,pathColor(s.profile.job,origin));
+      label('trial-score',tr('trialTime')+'  '+s.time.toFixed(2)+' s      /      '+tr('trialHp')+'  '+s.player.hp,x,y-(review?78:32),20,pale);
+      label('trial-counter',tr('ripostes')+'  '+s.ripostes+'     /     '+tr('best')+'  × '+s.maxChain+(review?'   /   '+tr('returnBolt')+'  '+s.returns:''),x,y+(review?-47:7),20,gold);
       if(s.challenge){
-        label('duel-return',tr('returnBolt')+'  '+s.returns,x,y+42,19,cyan);
-        const text=s.rank?sealName(origin,s.profile.job,en)+'  ·  '+tr('medal'+s.rank)+'     '+tr(vm.awardState):tr('trialLesson');
+        if(review){
+          const nodes=[['relayDodge',true],['relayFeet',review.inside],['relayStrike',review.struck]];
+          nodes.forEach(([key,ok],i)=>{
+            const at=x+(i-1)*165;
+            if(i)line(g,dim,1.3,.8,at-112,y-4,at-55,y-4);
+            label('relay-stage'+i,(ok?'✓  ':'×  ')+tr(key),at,y-4,19,ok?cyan:0xff9667);
+          });
+          label('relay-note',tr('review'+review.outcome),x,y+34,19,review.outcome==='sent'?cyan:gold);
+        }else label('duel-return',tr('returnBolt')+'  '+s.returns,x,y+42,19,cyan);
+        const text=s.rank?sealName(origin,s.profile.job,en)+'  ·  '+tr('medal'+s.rank)+'     '+tr(vm.awardState):review?tr('returnBolt')+'  × '+s.returns:tr('trialLesson');
         label('duel-award',text,x,y+80,s.rank?22:16,metals[s.rank??0]);
       }else label('trial-note',tr('trialNote'),x,y+65,17,dim);
       button('quit',tr(vm.trialFromBoard?'backTrial':'trialExit'),x-134,y+145,228);

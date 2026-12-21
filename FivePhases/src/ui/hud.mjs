@@ -87,7 +87,7 @@ function brief(effect) {
       +'染'+ELEMENT_INFO[effect.kind].name;
   }
 }
-function makeCard(card,name,x,y,bindings) {
+function makeCard(card,name,x,y,bindings,paired) {
   const w=134,h=172,info=ELEMENT_INFO[card.element],light=ELEMENT_LIGHT[card.element];
   const ready=s=>shownEnergy(s,card.element)>=card.cost;
   const effectLines=card.effects.map(brief);
@@ -105,8 +105,8 @@ function makeCard(card,name,x,y,bindings) {
   const status=name+'-status',ribbon=name+'-ribbon';
   bindings[ribbon]={visible:ready};
   bindings[status]={
-    text:s=>ready(s)?'可出牌':`差 ${card.cost-shownEnergy(s,card.element)} ${info.name}`,
-    color:s=>ready(s)?0x401f12:light,
+    text:s=>ready(s)?'可出牌':s.unlocks.includes(card.uid)?'换后可出':`还差 ${card.cost-shownEnergy(s,card.element)}`,
+    color:s=>ready(s)?0x401f12:C.ivory,
   };
   const first=tint(C.ink,hex(info.deep),.52),charged=tint(C.ink,hex(info.deep),.97);
   const pulse=tint(C.ink,light,.55);
@@ -121,12 +121,18 @@ function makeCard(card,name,x,y,bindings) {
     ...effectLines.map((text,i)=>word(null,5,80+(effectLines.length===1?15:27*i),w-10,29,
       text,text.length>7?18:22,{...CENTER,color:C.ivory})),
     panelName(ribbon,10,134,w-20,28,{color:0xffce72}),
-    word(status,7,133,w-14,30,'',21,{...CENTER,bold:true}),
+    emblem(card.element,10,136,24),
+    word(status,35,133,w-43,30,'',20,{...CENTER,bold:true}),
+    ...(paired?[box(paired==='left'?w-27:3,4,24,26,[
+      word(null,0,0,24,26,paired==='left'?'◣':'◢',18,{...CENTER,color:C.ivory})
+    ],{color:C.redDeep})]:[]),
   ],{name,role:'button',label:card.name+' · '+cardDetail(card).replaceAll('\n',' · '),color:first});
 }
 
 function rewardCard(card,name,x,y) {
-  const w=202,h=386,info=ELEMENT_INFO[card.element],light=ELEMENT_LIGHT[card.element];
+  const route=card.mastery==='swordShield'?'剑盾同源 · 进阶':card.mastery==='chainBody'?'连锁体质 · 进阶':'自由搭配';
+  const trigger=card.mastery==='swordShield'?'先盾后攻，追加盾值 100% 伤害':card.mastery==='chainBody'?'本回合连锁 2 层起，伤害 +30%':'仅加此牌，保留基础羁绊';
+  const w=202,h=410,info=ELEMENT_INFO[card.element],light=ELEMENT_LIGHT[card.element];
   return box(x,y,w,h,[
     art('edict',0,0,w,h),
     box(11,12,w-22,186,[],{color:hex(info.deep),alpha:.48}),
@@ -134,8 +140,11 @@ function rewardCard(card,name,x,y) {
     word(null,7,110,w-14,46,card.name,36,{...DISPLAY,...CENTER,color:card.ult?C.gold:C.ivory}),
     word(null,8,157,w-16,36,`${card.cost} ${info.name}能量`,23,{bold:true,...CENTER,color:light}),
     line(19,197,w-38),
-    word(null,17,211,w-34,158,card.text,22,{paragraph:paragraph(26,6),...CENTER}),
-  ],{name,role:'button',label:card.name+' · '+cardDetail(card).replaceAll('\n',' · '),color:C.ink});
+    word(null,12,202,w-24,106,card.text,18,{paragraph:paragraph(20,5),...CENTER}),
+    box(9,308,w-18,88,[],{color:card.mastery?C.redDeep:C.jade}),
+    word(null,10,310,w-20,27,route,20,{...CENTER,bold:true,color:C.gold}),
+    word(null,12,336,w-24,60,trigger,17,{paragraph:paragraph(20,3),...CENTER}),
+  ],{name,role:'button',label:card.name+' · '+cardDetail(card).replaceAll('\n',' · ')+' · '+route+' · '+trigger,color:C.ink});
 }
 const guideLines = [
   ['消除','拖动或点选相邻两格。三个同色即可消除，四连出消行块，五连出彩虹块，L 形出炸弹。'],
@@ -153,7 +162,7 @@ export function createHud({
   }));
   const state = {
     battle:null,vitals:null,enemyStrike:null,resolving:false,hand:[],
-    ready:false,progress:0,loadingLabel:'正在备阵…',
+    unlocks:[],ready:false,progress:0,loadingLabel:'正在备阵…',
     bannerText:'',bannerLeft:0,chainText:'',chainLeft:0,
     cue:'',cueBoss:'',pulse:new Map(),
   };
@@ -258,7 +267,7 @@ export function createHud({
     const next = enemy.moves[enemy.moveIndex % enemy.moves.length];
     return enemy.countdown <= 0 ? `${next.name} ${next.damage}` : `${enemy.countdown} 步后 ${next.name} ${next.damage}`;
   }
-  function bonds(s, start, end) {return (s.battle?.bonds ?? []).slice(start,end).map(x => BOND_LABELS[x] ?? x).join(' · ');}
+  function bonds(s, start, end) {return (s.battle?.bonds ?? []).slice(start,end).map(x => (BOND_LABELS[x] ?? x)+(s.battle.mastery===x?'↑':'')).join(' · ');}
 
   const combatParts = [
     // Enemy, next action and round share a single tablet clear of the boss's face.
@@ -343,9 +352,14 @@ export function createHud({
     }
     const width=134,gap=6,left=(STAGE.width-(state.hand.length*width+(state.hand.length-1)*gap))/2;
     const parts=[], bindings={}, meta={};
+    const mastery=state.battle.mastery;
+    const links=mastery==='swordShield'?[state.hand.find(c=>c.kind==='guard'),state.hand.find(c=>c.kind==='attack')].filter(Boolean)
+      :mastery==='chainBody'?state.hand.filter(c=>c.chain).slice(0,2):[];
     state.hand.forEach((card,index)=>{
       const name='hand-'+card.uid;
-      parts.push(makeCard(card,name,left+index*(width+gap),650,bindings));
+      const lifted=state.unlocks.includes(card.uid);
+      const paired=links.length===2 && links.includes(card)?(links[0]===card?'left':'right'):null;
+      parts.push(makeCard(card,name,left+index*(width+gap),lifted?632:650,bindings,paired));
       bindings[name].tap=()=>{if(active==='battle' && !sub && !actionLocked(state))onCard?.(card.uid);};
       meta[name]={uid:card.uid,card:{...card}};
     });
@@ -371,6 +385,9 @@ export function createHud({
       ...button('close',593,top+32,90,90,'×',42),
       art('filigree',150,top+99,450,35),
     ];
+    const mastery=state.battle.mastery;
+    const links=mastery==='swordShield'?[state.hand.find(c=>c.kind==='guard'),state.hand.find(c=>c.kind==='attack')].filter(Boolean)
+      :mastery==='chainBody'?state.hand.filter(c=>c.chain).slice(0,2):[];
     state.hand.forEach((card,index)=>{
       const info=ELEMENT_INFO[card.element], y=top+141+index*132;
       const ready=shownEnergy(state,card.element)>=card.cost;
@@ -464,7 +481,7 @@ export function createHud({
       word(null,133,353,484,84,'择一张牌',59,{...DISPLAY,...CENTER}),
       word('reward-status',61,445,628,52,`${enemyName}已破　气血 ${heroHp}`,29,{...CENTER,color:C.gold}),
       art('filigree',105,504,540,42),
-      word('reward-explanation',60,997,630,64,'所选牌将加入下一阵的牌组。',28,CENTER),
+      word('reward-explanation',60,997,630,64,'加入牌组 · 进阶限选一条，仅下阵有效。',28,CENTER),
       ...button('skip-reward',199,1114,352,96,'不拿了，继续',31),
       ...muteControl(),
     ];
@@ -560,6 +577,11 @@ export function createHud({
   }
 
   return {
+    preview(ids) {
+      if(ids.join()===state.unlocks.join())return;
+      state.unlocks=ids;
+      if(handView && active==='battle') rebuildHand();
+    },
     render,resetHand:()=>{handSignature='';},closeDetails,
     floater,
     combo(count) {state.chainText=`五行合阵 · ${count} 格`;state.chainLeft=.75;},

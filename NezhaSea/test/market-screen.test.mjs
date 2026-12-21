@@ -122,3 +122,18 @@ test('actual vendor view planner accepts all market variants and keeps the named
     else globalThis.document = oldDocument;
   }
 });
+
+test('full tray projections and spending agree for mismatches, upgrades and capped tiers',()=>{
+  for(const [a,b,action] of [[0,0,'upgrade'],[1,0,'full'],[3,3,'full']]){
+    const run=rules.createRun({seed:1,hero:'boy'});
+    run.phase='shop';run.pearls=40;
+    run.weapons=Array.from({length:run.slots},()=>({kind:'ring',tier:a}));
+    run.shop.offers=[{type:'weapon',kind:'ring',tier:b,price:7}];
+    const plan=rules.purchasePlan(run,run.shop.offers[0]);
+    assert.equal(plan.action,action);
+    assert.ok(rules.toggleLock(run,0).ok);
+    assert.equal(rules.buy(run,0).ok,action==='upgrade');
+    assert.equal(run.pearls,action==='upgrade'?33:40);
+    assert.equal(run.weapons[0].tier,plan.tier??a);
+  }
+});

@@ -39,7 +39,7 @@ export function placeFloatingFeedback(at, look, safe, peers = []) {
   // narrow displays still keep the notice close to where it appeared.
   const horizontal = Math.min(half * 1.3 + gap, safe.width * .12);
   const vertical = Math.min(down + gap * 2, safe.height * .12);
-  const side = at[0] + horizontal <= maxX ? 1 : -1;
+  const side = at[0] < safe.left + safe.width/2 && at[0] - horizontal >= minX || at[0] + horizontal > maxX ? -1 : 1;
   const preferredX = clamp(at[0] + side * horizontal, minX, maxX);
   const preferredY = clamp(at[1] - vertical, minY, maxY);
   const rectAt = (x, y) => ({ left: x - half, right: x + half, top: y - up, bottom: y + down });

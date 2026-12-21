@@ -250,6 +250,7 @@ export function createGame(options = {}) {
       rebound: 0,
       combo: 0,
       bestCombo: 0,
+      coach: false, misses: 0, releaseTip: '', tipUntil: 0, early: false, lateUntil: 0, pressedAtContact: false, contactPulse: 0, spark: 0,
       rainbow: 0,
       springLock: 0,
       impact: 0,
@@ -1190,6 +1191,9 @@ export function createGame(options = {}) {
   const bodyDamage = (panda) =>
     (9 + game.level * 1.4) * (1 + 0.2 * (panda.charms.get(CHARM_BY_KEY.jelly) ?? 0)) * (1 + panda.stats.might * 0.5);
   function resetSpring(p) {
+    p.early = p.pressedAtContact = false;
+    p.releaseTip = '';
+    p.lateUntil = p.contactPulse = p.spark = 0;
     p.jumpBuffer = p.rebound = p.combo = p.rainbow = p.springLock = p.impact = p.charge = 0;
     p.springFlight = p.jumpHeld = p.slamming = p.rolling = false;
     p.bumpT = 0;
@@ -1199,6 +1203,12 @@ export function createGame(options = {}) {
   // A timed release spends the compression of a real landing. Further bounces
   // grow in strength up to three, then extend the rainbow without power creep.
   function rebound(p, drum) {
+    if (drum && arcade && p.human && options.teachBounce !== false && p.bestCombo < 3) p.coach = true;
+    if (p.combo >= 2) p.coach = false;
+    p.misses = p.lateUntil = 0;
+    p.early = p.pressedAtContact = false;
+    p.releaseTip = '';
+    p.spark = .19;
     p.combo++;
     p.bestCombo = Math.max(p.bestCombo, p.combo);
     const tier = Math.min(3, p.combo);
@@ -1419,9 +1429,24 @@ export function createGame(options = {}) {
     if (panda.impact > 0) panda.impact = Math.max(0, panda.impact - dt);
     if (panda.rainbow > 0) panda.rainbow = Math.max(0, panda.rainbow - dt);
     if (panda.springLock > 0) panda.springLock = Math.max(0, panda.springLock - dt);
+    panda.contactPulse = Math.max(0, panda.contactPulse - dt);
+    panda.spark = Math.max(0, panda.spark - dt);
+    if (game.t >= panda.tipUntil) panda.releaseTip = '';
     if (panda.rebound > 0) {
       panda.rebound = Math.max(0, panda.rebound - dt);
-      if (!panda.rebound) panda.combo = 0;
+      if (!panda.rebound) {
+        panda.combo = 0;
+        if (panda.coach) {
+          // Wait for the window to close. A second tap can still save an early release.
+          panda.misses++;
+          if (panda.early && !panda.jumpHeld && panda.misses >= 2) {
+            panda.releaseTip = 'early';
+            panda.tipUntil = game.t + 1.4;
+          }
+          panda.lateUntil = panda.jumpHeld && panda.pressedAtContact ? game.t + .75 : 0;
+          panda.early = false;
+        }
+      }
     }
     const wasGrounded = panda.grounded;
     if (panda.down) {
@@ -1464,6 +1489,14 @@ export function createGame(options = {}) {
       if (panda.charge > 0.18) speed *= 0.55;
     }
     const released = panda.jumpHeld && !input.jump;
+    if (panda.coach) {
+      if (released && !panda.grounded && panda.springFlight) panda.early = true;
+      if (panda.rebound && input.jump) panda.pressedAtContact = true;
+      if (panda.grounded && released && panda.lateUntil > game.t && panda.misses >= 2) {
+        panda.releaseTip = 'late';
+        panda.tipUntil = game.t + 1.4;
+      }
+    }
     // Preserve one early release while descending. Always show at least one
     // compressed contact frame, even when the player taps before touchdown.
     if (released && panda.human && !panda.grounded && v[1] <= 0) panda.jumpBuffer = .13;
@@ -1473,6 +1506,8 @@ export function createGame(options = {}) {
       panda.springFlight = panda.human;
       if (panda.rebound > 0) motor.jumpSpeed = rebound(panda, false);
       else {
+        panda.early = false;
+        panda.lateUntil = 0;
         const k = Math.max(0, panda.charge - 0.12) / 0.63;
         motor.jumpSpeed = (8.8 + 8.6 * k) * (1 + stats.speed * 0.5);
         emit('jump', panda.x, panda.y, panda.z, { panda: panda.index, power: k });
@@ -1531,6 +1566,8 @@ export function createGame(options = {}) {
     if (!panda.grounded) panda.peakY = wasGrounded ? panda.y : Math.max(panda.peakY, panda.y);
     else if (!wasGrounded) {
       const fall = Math.max(0, panda.peakY - panda.y);
+      panda.contactPulse = Math.min(.2, fall * .14);
+      panda.pressedAtContact = input.jump;
       if (panda.springFlight && fall > .55) panda.rebound = .22;
       else panda.combo = 0;
       panda.springFlight = false;

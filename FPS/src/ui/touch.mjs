@@ -1,15 +1,28 @@
 import { createStationCaption } from './station-captions.mjs';
 import { createActionControl } from '@egret/engine/ui';
+import { BOXES } from '../level.mjs';
 import { TEXT } from '../text.mjs';
-const cluster=[['reload','aim','fire'],['crouch','interact','jump'],['heal','grenade','swap']];
+const cluster=[['jump','aim'],['crouch','interact'],['heal','grenade']];
+const lowCover = BOXES.filter(b => b.solid && b.y+b.h/2 <= 1.35 && b.h > .35);
+export function canVault(p) {
+ return !p.crouching && lowCover.some(b => {
+  const dx=Math.max(0,Math.abs(p.x-b.x)-b.w/2),dz=Math.max(0,Math.abs(p.z-b.z)-b.d/2);
+  return dx*dx+dz*dz < 4.2**2;
+ });
+}
 const tools=['bag','pause'];
-const keys=[...cluster.flat(),...tools];
+const keys=[...cluster.flat(),"fire","swap","reload",...tools];
 const labelKey=n=>n==='interact'?'use':n;
 const fullNames={zh:{fire:'开火',aim:'瞄准',reload:'换弹',jump:'跳跃',crouch:'蹲下',interact:'按住互动',heal:'使用绷带',grenade:'手雷',swap:'切换武器',bag:'背包',pause:'暂停'},en:{fire:'Fire',aim:'Aim',reload:'Reload',jump:'Jump',crouch:'Crouch',interact:'Hold to use',heal:'Bandage',grenade:'Grenade',swap:'Swap weapon',bag:'Backpack',pause:'Pause'}};
 export function layoutTouchControls(safe,scale){
  const unit=1/Math.max(.01,scale),gap=5*unit,size=48*unit,pitch=size+gap,edge=8*unit,right=safe.x+safe.width-edge,bottom=safe.y+safe.height-edge;
- const result={};cluster.forEach((row,ri)=>row.forEach((name,ci)=>{result[name]={x:right-(3-ci)*pitch+gap,y:bottom-(3-ri)*pitch+gap,w:size,h:size}}));
+ const result={};cluster.forEach((row,ri)=>row.forEach((name,ci)=>{result[name]={x:right-(2-ci)*pitch-68*unit,y:bottom-(3-ri)*pitch+gap,w:size,h:size}}));
  const wide=safe.width>safe.height,offset=wide?120*unit:0;
+ const sizeFire=68*unit;
+ result.fire={x:right-sizeFire,y:bottom-134*unit,w:sizeFire,h:sizeFire};
+ result.swap={x:right-58*unit,y:bottom-size,w:size,h:size};
+ const density=Math.min(1.25,Math.max(44/48,scale));
+ result.reload={x:right-size,y:safe.y+((wide?108:235)*density+4)*unit,w:size,h:size};
  tools.forEach((name,i)=>{result[name]={x:right-offset-(2-i)*pitch+gap,y:safe.y+edge,w:size,h:size}});return result;
 }
 export function createTouchControls(play,input,semantics,settings){
@@ -20,9 +33,9 @@ export function createTouchControls(play,input,semantics,settings){
   const active=pressed||selected;
   if(item.lit===active)return;
   item.lit=active;
-  item.node.graphics.clear().beginFill(active?0x347968:0x10212a,active ? .87 : .70)
+  item.node.graphics.clear().beginFill(active?0x347968:item.name==="fire"?0xa54721:0x10212a,active ? .87 : .70)
    .drawCircle(24,24,23).endFill()
-   .lineStyle(1.6,active?0x85f3cd:0xb3c6bd,.87).drawCircle(24,24,22.7);
+   .lineStyle(1.6,active?0x85f3cd:item.name==="fire"?0xffdb98:0xb3c6bd,.87).drawCircle(24,24,22.7);
  }
  function descriptor(name){return fullNames[lang]?.[name]??fullNames.en[name];}
  for(const name of keys){
@@ -34,7 +47,7 @@ export function createTouchControls(play,input,semantics,settings){
   item.semantic=semantics.add({id:'fps-touch-'+name,role:name==='aim'||name==='crouch'?'switch':'button',describe:()=>{return{name:descriptor(name),bounds:item.bounds,hidden:!item.available,disabled:!item.available,...((name==='aim'||name==='crouch')?{checked:name==='aim'?input.aim:input.crouch}:{})};},onActivate:()=>input.action(name)});
  }
  // These circular controls do not overlap. Draw all faces first, then the
- // text atlas in one run. Each original node still owns the same 48px hit
+ // text atlas in one run. Each original node still owns its own hit
  // target, focus, press animation and contact ID.
  const captions=play.sprite(undefined,play.ui);
  captions.visible=captions.touchEnabled=captions.touchChildren=false;
@@ -59,9 +72,17 @@ export function createTouchControls(play,input,semantics,settings){
   if(!stick||Math.abs(stickScale-s)>.01){if(stick&&!stick.isDisposed)play.remove(stick);stickScale=s;stick=play.touchStick({radius:56/s,floating:{area:()=>{const a=play.safe;return{x:a.x,y:a.y+a.height*.36,width:a.width*.4,height:a.height*.64}},exclude:(x,y)=>!visible||Object.values(boxes).some(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h),deadZonePx:8}});}
   input.setTouchTargets([...nodes.values()].map(i=>i.node),nodes.get('fire').node);play.invalidate();
  }
- function setVisible(next){next=Boolean(next);if(closing||next===visible)return;visible=next;captions.visible=visible;for(const item of nodes.values()){item.available=visible;item.control.setEnabled(visible);item.node.visible=visible;item.node.touchEnabled=visible;draw(item,false);}play.invalidate();}
+ function setVisible(next){next=Boolean(next);if(closing||next===visible)return;visible=next;captions.visible=visible;for(const item of nodes.values()){item.label.visible=item.available=visible;item.control.setEnabled(visible);item.node.visible=visible;item.node.touchEnabled=visible;draw(item,false);}play.invalidate();}
  function setLanguage(next){lang=next;for(const item of nodes.values())item.label.text=TEXT[lang]?.touch[labelKey(item.name)]??TEXT.en.touch[labelKey(item.name)];}
- function update(){if(closing)return;for(const name of ['aim','crouch']){const item=nodes.get(name),selected=name==='aim'?input.aim:input.crouch;if(item.selected!==selected){item.selected=selected;draw(item,item.pressed);}}}
+ function update(player){
+  if(closing||!visible)return;
+  const jump=nodes.get('jump'),enabled=jump.pressed||canVault(player);
+  if (jump.available!==enabled) {
+   jump.control.setEnabled(enabled);
+   jump.node.visible=jump.node.touchEnabled=jump.available=jump.label.visible=enabled;
+   play.invalidate();
+  }
+  for(const name of ['aim','crouch']){const item=nodes.get(name),selected=name==='aim'?input.aim:input.crouch;if(item.selected!==selected){item.selected=selected;draw(item,item.pressed);}}}
  const off=play.browser.onScreenChange(relayout);relayout();scope.use({dispose(){closing=true;unobserve();off();for(const item of nodes.values()){item.semantic.remove();item.control.dispose();}}});
  return{setVisible,setLanguage,update,relayout,snapshot:()=>({visible,boxes:Object.fromEntries(Object.entries(boxes).map(([name,b])=>[name,{...b}])),aim:input.aim,crouch:input.crouch})};
 }

@@ -1,5 +1,5 @@
-import { createGame } from './world.mjs';
-import { fieldOf } from './military.mjs';
+import { createGame, advance } from './world.mjs';
+import { fieldOf, muster, siegeCouncil, waitForSiegeReinforcement } from './military.mjs';
 
 export const NANPI_TRIAL = {
   id: 'nanpi-sunset',
@@ -35,4 +35,35 @@ export function createNanpiTrial() {
   };
   // This detached state supplies normal officer and technology lookups. It is never saved.
   return { state, setup };
+}
+
+// Run a detached example through the same march, council and supply rules.
+// No trial unit, save slot or live campaign participates in this calculation.
+export function pingyuanPreview(losses) {
+  const s = createGame({seed:1, faction:'liubei', branch:'liubei'});
+  const town = s.nodes.pingyuan;
+  const report = { losses, troops:town.troops, grain:s.factions.liubei.grain };
+  const send = (commander,troops) => muster(s,s.player,'pingyuan',{commander,troops,target:'nanpi'});
+  const vanguard = send('guanyu',5000);
+  if (!vanguard.ok) return report;
+  const lead = s.armies[vanguard.army];
+  for (let i=0;i<40 && !lead.besieging;i++) if (!advance(s)) return report;
+  if (!lead.besieging) return report;
+  for (let i=0;i<8;i++) if (!advance(s)) return report;
+  const support = send('zhangfei',2000);
+  if (!support.ok) return report;
+  const relief = s.armies[support.army];
+  const meeting = () => s.inbox.find(m=>m.kind==='battle' && m.setup.place.node==='nanpi')?.setup;
+  for (let i=0;i<20 && !meeting();i++) if (!advance(s)) return report;
+  const setup = meeting();
+  if (!setup) return report;
+  const council = siegeCouncil(s, setup);
+  const incoming = council?.incoming.find(a=>a.armyId===relief.id && a.reachable);
+  if (!incoming) return report;
+  const before = lead.grain + relief.grain;
+  if (!waitForSiegeReinforcement(s,setup,[relief.id]).ok) return report;
+  for (let i=0;i<incoming.etaDays;i++) if (!advance(s)) return report;
+  if (!meeting()) return report;
+  return { ...report, ready:council.total.troops, reinforcement:incoming.troops,
+    garrison:incoming.originGarrison, days:incoming.etaDays, cost:Math.round(before-lead.grain-relief.grain) };
 }

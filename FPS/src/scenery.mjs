@@ -571,6 +571,34 @@ export function* scenerySteps(scene, surfaces, models = {}, rooms, panels) {
     metal.box(ax, 4.6, az, 1.3, 0.8, 0.9, { tile: 1.2, tint: rgb(0x8a9094) });
     plain.cylinder(ax, 4.62, az + 0.46, 0.3, 0.03, { axis: 'z', tint: DARK, sides: 12 });
   }
+  // Three landmarks in the existing static batches, readable above the walls.
+  const crane = { tint: rgb(0xffb516) };
+  for (const x of [-31,-29]) {
+    plain.box(x,5.8,9,.36,11.6,.36,crane);
+    plain.limb([x,13,9],[-19,10.6,9],.046,.046,{tint:DARK});
+  }
+  for (const y of [10.4,11.55]) plain.box(-26,y,9,17,.3,.56,crane);
+  for (let i=0;i<12;i++) {
+    const x=-34+i*1.35;
+    plain.limb([x,10.4+(i%2)*1.15,9],[x+1.35,11.55-(i%2)*1.15,9],.12,.12,crane);
+    plain.limb([-31,1+i,9],[-29,2+i,9],.08,.08,crane);
+  }
+  plain.box(-33.4,9.7,9,2,1.2,1.2,{tint:DARK});
+  plain.box(-19.4,8,9,.07,4.8,.07,{tint:DARK});
+  plain.box(-19.4,5.6,9,.55,.6,.55,crane);
+  const red=rgb(0xe33d1b);
+  for (const [x,y,end] of [[-6,10,14],[-4.5,8.95,12.5]]) {
+    plain.cylinder(x,y/2,-7.32,.39,y,{tint:red});
+    plain.cylinder((x+end)/2,y,-7.32,.39,end-x+.72,{axis:'x',tint:red});
+    plain.cylinder(end,y,-7.32,.39,2.2,{tint:red});
+    for (let at=x+1;at<end;at+=4) plain.cylinder(at,y,-7.32,.44,.16,{axis:'x',tint:STEEL});
+  }
+  for (let i=0;i<10;i++) {
+    const z=-18.9+i*2.05;
+    plain.box(21.77,3.25,z,.07,.94,2.04,{tint:DARK});
+    glow.box(21.72,3.28,z,.03,.65,1.93,{tint:[.28,.57,.73]});
+    glow.box(21.7,3.52,z,.02,.12,1.93,{tint:[.9,1.45,1.8]});
+  }
   // A radio mast and dish on the office roof.
   plain.cylinder(34, 7.3, -17.5, 0.05, 6, { tint: rgb(0x8a9094), sides: 6 });
   plain.cylinder(33.6, 5.4, -17.5, 0.55, 0.12, { axis: 'x', top: 0.1, tint: rgb(0xb9bfc2), sides: 14 });

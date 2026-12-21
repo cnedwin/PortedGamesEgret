@@ -31,7 +31,7 @@ function describe(touch,portrait=false){
   row([bar('armorBar','fill',8,C.cyan),text('armor',48,18,small,C.cyan,'right',true)],18),row([bar('healthBar','fill',9,C.accent),text('health',48,20,small,C.text,'right',true)],20),
   row([text('bandages','30%',18,small,C.accent),text('grenades','30%',18,small,C.text),text('value','fill',18,small,C.gold,'right')],18)
  ],{padding:6,gap:2});
- const ammo=touch?card('ammo','top-right',m,portrait?235:TOUCH_STATUS_Y,portrait?170:174,62,[
+ const ammo=touch?card('ammo','top-right',64,portrait?235:TOUCH_STATUS_Y,portrait?170:174,62,[
   text('weapon','fill',17,small,C.dim,'right'),row([text('ammoCount','fill',24,26,C.text,'right',true),text('reserve',72,24,sz,C.dim,'right')],24),
   row([text('ammoNote','fill',13,14,C.gold),text('slots',0,0,small,C.dim,'right')],13)
  ],{padding:3,gap:1}):card('ammo','bottom-right',m,8,225,108,[text('weapon','fill',24,small,C.dim,'right'),row([text('ammoCount','fill',37,37,C.text,'right',true),text('reserve',82,24,sz,C.dim,'right')],37),row([text('ammoNote','fill',20,small,C.gold),text('slots',112,20,small,C.dim,'right')],20)],{padding:5,gap:1});
@@ -95,7 +95,7 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
  drawMapPlan(plan.graphics);
  const dotPools={};const dotStyles={terminal:[C.cyan,5],relay:[C.gold,6],pad:[C.accent,7],crate:[0xffbf33,2.5],enemy:[C.red,3.5],grenade:[C.text,3]};
  const makeDot=kind=>{const s=sprite(plan),[color,r]=dotStyles[kind];fillCircle(s.graphics,0,0,r,color);s.visible=false;return s;};
- for(const [kind,n]of Object.entries({terminal:3,relay:1,pad:1,crate:PLACES.crates.length,enemy:MISSION.maxAlive,grenade:16}))dotPools[kind]=Array.from({length:n},()=>makeDot(kind));
+ for(const [kind,n]of Object.entries({terminal:3,relay:2,pad:1,crate:PLACES.crates.length,enemy:MISSION.maxAlive,grenade:16}))dotPools[kind]=Array.from({length:n},()=>makeDot(kind));
  const mapMesh=createMapMesh(play,mapWorld,dotStyles,Object.values(dotPools).reduce((n,pool)=>n+pool.length,0));
  const mapCount={},dotKinds=Object.keys(dotPools),previousCount={};let mapAt=-1,mapRadius=84;
  // The orbit maps MAP_EXTENT to the outer radius for all layouts. Keep any
@@ -124,6 +124,7 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
   place(mapWorld,-at(p.x),-at(p.z));
   for(const terminal of game.terminals)if(!terminal.done)dot('terminal',terminal.x,terminal.z,p);
   if(relay)dot('relay',relay.x,relay.z,p);
+  if(relay?.fork)dot('relay',relay.fork.x,relay.fork.z,p);
   if(game.terminalsDone===game.terminals.length)dot('pad',PLACES.helipad.x,PLACES.helipad.z,p);
   for(const crate of game.crates)if(!crate.opened)dot('crate',crate.x,crate.z,p);
   for(const enemy of game.enemies)if(eligibleMapEnemy(enemy))dot('enemy',enemy.x,enemy.z,p);
@@ -141,6 +142,7 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
   const distance=compassOn?counters.create('',{x:0,y:18,size:15,color:C.text,bold:true,align:'center',layer:node}):undefined;
   poly(glyph.graphics,[0,-14,14,0,0,14,-14,0],color,.96);node.visible=false;let onCompass;if(compassOn){onCompass=sprite(compassDots);poly(onCompass.graphics,[0,-7,7,0,0,7,-7,0],color);play.text(letter,{x:0,y:-1,size:9,color:0x102027,align:'center',baseline:'middle',bold:true,layer:onCompass});onCompass.visible=false;}const m={node,glyph,distance,onCompass,wasEdge:false,lastMeters:-1};markers.push(m);return m;};
  const terminalMarkers=['A','B','C'].map(letter=>makeMarker(C.cyan,letter,true));
+ const forkMarker=makeMarker(C.cyan,'◆',true);
  const relayMarker=makeMarker(C.gold,'◇',true),padMarker=makeMarker(C.accent,'▲',true);
  const crateMarkers=Array.from({length:PLACES.crates.length},()=>makeMarker(0xffbf33,'',false));
  let bearing,compassWidth=340,stamp='',crossGap,hitShapeColor,screen,safe;
@@ -150,7 +152,7 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
   if(edge.edge!==m.wasEdge){m.wasEdge=edge.edge;m.glyph.alpha=edge.edge ? .72 : 1;}
   if(m.onCompass){
    const dx=x-eye.x,dz=z-eye.z,meters=Math.round(Math.hypot(dx,dz));
-   if(meters!==m.lastMeters){m.lastMeters=meters;m.distance.text=meters+' m';}
+   if(meters!==m.lastMeters){m.node.scaleX=m.node.scaleY=meters<5?.63:meters<12?.82:1;m.lastMeters=meters;m.distance.text=meters+' m';}
    let turn=Math.atan2(dx,-dz)*180/Math.PI-bearing;turn=((turn+540)%360)-180;
    const shown=Math.abs(turn)<=80;show(m.onCompass,shown);
    if(shown)place(m.onCompass,turn*compassWidth/160,36);
@@ -250,6 +252,8 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
     const target=game.terminals[i];
     marker(terminalMarkers[i],target?.x,1.7,target?.z,!!target&&!target.done&&(!active||active===target),eye);
    }
+   const fork=relay?.fork;
+   marker(forkMarker,fork?.x,1.25,fork?.z,Boolean(fork),eye);
    marker(relayMarker,relay?.x,1.25,relay?.z,Boolean(relay),eye);
    marker(padMarker,PLACES.helipad.x,1.2,PLACES.helipad.z,game.terminalsDone===game.terminals.length,eye);
    for(let i=0;i<crateMarkers.length;i++){

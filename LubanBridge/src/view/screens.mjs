@@ -544,7 +544,7 @@ function imprint(app, p, key, x, y, earned, fresh) {
 }
 
 /** On a failed crossing, replace the unavailable seals with the actual failure and a repair suggestion. */
-export function resultCard(app, layer, { level, outcome, cost, fresh = {}, diagnosis, broken }, actions) {
+export function resultCard(app, layer, { level, outcome, cost, fresh = {}, diagnosis, broken, trial, baseline, delta }, actions) {
   const { game, kit } = app,
     tall = game.height > game.width,
     won = outcome.won;
@@ -563,7 +563,8 @@ export function resultCard(app, layer, { level, outcome, cost, fresh = {}, diagn
   const advice = diagnosis || level.tip[app.lang()];
   const size = tall ? 25 : 23;
   const body = won ? (level.sandbox ? 199 : last ? 372 : 326) : 250 + wrap(advice, w - 103, size).length * Math.ceil(size * 1.4);
-  const h = body + (bh + 12) * rows + 26;
+  const extra=delta?54:0;
+  const h = body + extra + (bh + 12) * rows + 26;
   const p = sheet(
     app,
     layer,
@@ -572,8 +573,21 @@ export function resultCard(app, layer, { level, outcome, cost, fresh = {}, diagn
     app.say(won ? 'won' : 'lost'),
     won ? 'seal' : 'notes',
     null,
-    level.sandbox ? app.say('sandbox') : CHAPTERS[level.chapter].name[app.lang()] + '  ·  ' + level.id
+    null
   );
+  const pin=kit.button(p,app.say(baseline?'newPin':'pinTrial'),
+    {x:w-113,y:42,w:182,h:58,size:22,kind:'plain'},actions.pin);
+  if(delta){
+    const signed=x=>(x>0?'+':'')+x;
+    const brokenAt=t=>t.first?'#'+(t.first.member+1)+(t.first.pull?app.say('pullMark'):app.say('pushMark')):'—';
+    const line=delta.different?app.say('loadChanged'):
+      app.say('compareCost')+baseline.cost+' → '+trial.cost+'    '+app.say('compareArrive')+baseline.arrived+' → '+trial.arrived+
+      (delta.peak===null?'':'    '+app.say('comparePeak')+signed(delta.peak)+app.say('pts'));
+    kit.spoken(p,line,{x:w/2,y:body,size:20,align:'center',color:C.azurite},'status');
+    if(!delta.different)kit.spoken(p,app.say('firstBroken')+brokenAt(baseline)+' → '+brokenAt(trial)+
+      '     '+app.say('beamsChanged')+'+'+delta.added.length+' / −'+delta.removed.length,
+      {x:w/2,y:body+26,size:19,align:'center',color:C.ink},'status');
+  }
   const metrics = [
     app.say('cost', { cost }),
     Number.isFinite(outcome.time) && app.say('time', { n: outcome.time.toFixed(1) }),
@@ -627,7 +641,7 @@ export function resultCard(app, layer, { level, outcome, cost, fresh = {}, diagn
       app.say(word),
       {
         x: 25 + ((i % columns) + 0.5) * bw,
-        y: body + 12 + bh / 2 + Math.floor(i / columns) * (bh + 12),
+        y: body + extra + 12 + bh / 2 + Math.floor(i / columns) * (bh + 12),
         w: bw - 10,
         h: bh,
         size: tall ? 24 : 21,
@@ -637,7 +651,7 @@ export function resultCard(app, layer, { level, outcome, cost, fresh = {}, diagn
       fn
     )
   );
-  return { focus: buttons.map((b) => b.focusRecord) };
+  return { focus: [...buttons,pin].map((b) => b.focusRecord) };
 }
 
 function menuLayout(app, layer, close, id) {

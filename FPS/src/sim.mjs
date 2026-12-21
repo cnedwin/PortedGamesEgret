@@ -666,6 +666,7 @@ export function createGame(options = {}) {
   /** Approach from one of the nearest entry points the operator cannot see. */
   function pickEntry() {
     const hidden = PLACES.entries
+      .filter((_, i) => i !== MISSION.officeBreaker.entry || !game.officeCut)
       .map(([x, z]) => ({ x, z, distance: span(x - player.x, z - player.z) }))
       .filter(({ x, z, distance }) => distance >= MISSION.spawnFar && !game.clearLine(x, 1.6, z, player.x, eyeY(), player.z))
       .sort((a, b) => a.distance - b.distance);
@@ -961,13 +962,29 @@ export function createGame(options = {}) {
     terminal.inRange = inRange;
     const relay = terminal.relay;
     if (relay) {
-      relay.inRange = inRange && span(relay.x - player.x, relay.z - player.z) < MISSION.relayRange;
-      relay.progress = relay.inRange ? Math.min(1, relay.progress + dt / MISSION.relaySeconds) : 0;
+      const west = game.crates[MISSION.officeBreaker.crate];
+      if (relay.fork?.route === 'cut' && west.opened) relay.fork = undefined;
+      const near = target => inRange && span(target.x-player.x, target.z-player.z) < MISSION.relayRange;
+      const site = relay.fork && near(relay.fork) ? relay.fork : relay;
+      const route = site === relay ? 'standard' : site.route;
+      // A partial hold cannot carry over to another route or start a wave.
+      if (relay.route !== route) relay.progress = 0;
+      relay.route = route;
+      relay.seconds = site === relay ? MISSION.relaySeconds : site.seconds;
+      relay.inRange = near(site);
+      relay.progress = relay.inRange ? Math.min(1, relay.progress + dt / relay.seconds) : 0;
       if (relay.progress < 1) return;
+      if (relay.fork) terminal.route = route;
+      if (route === 'cut') {
+        game.officeCut = true;
+        west.opened = west.forfeited = true;
+        west.items.length = 0;
+      }
       terminal.relay = undefined;
       terminal.phase++;
-      emit('comms', { key: 'relaySynced', terminal });
-      sendWave(MISSION.terminalProfiles[terminal.key].waves[terminal.phase]);
+      emit('comms', { key: route === 'cut' ? 'cutDone' : 'relaySynced', terminal });
+      const wave = MISSION.terminalProfiles[terminal.key].waves[terminal.phase];
+      sendWave(terminal.key === 'office' && game.officeCut ? { ...wave, heavy: 0 } : wave);
     }
     if (!inRange) return;
     const phaseEnd = (terminal.phase + 1) / (terminal.relays.length + 1);
@@ -976,7 +993,10 @@ export function createGame(options = {}) {
     if (phaseEnd === 1) finishTransfer(terminal);
     else {
       terminal.relay = { ...terminal.relays[terminal.phase], inRange: false, progress: 0 };
-      emit('comms', { key: 'relayRequired', terminal });
+      if (terminal.key === 'plant' && terminal.phase === 1) terminal.relay.fork = MISSION.plantBypass;
+      if (terminal.key === 'office' && terminal.phase === 0 && !game.crates[MISSION.officeBreaker.crate].opened)
+        terminal.relay.fork = MISSION.officeBreaker;
+      emit('comms', { key: terminal.relay.fork?.route ?? 'relayRequired', terminal });
     }
   }
   function finishTransfer(terminal) {

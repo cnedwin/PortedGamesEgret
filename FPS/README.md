@@ -254,3 +254,9 @@ Characters, weapon visuals and station props use Tripo GLB assets simplified, te
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (release v7.3.1), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
 
 入口 · Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/webgpu/world3d`, `@egret/engine/web/kit`, `@egret/engine/play`, `@egret/engine/kit`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/ui/testing`, `@egret/engine/web/semantics`, `@egret/engine/web/audio`, `@egret/engine/input`, `@egret/engine/web/hover`, `@egret/engine/web/view`.
+
+### 三处地标与校准路线 · Relay routes
+
+堆场黄吊臂教基础校准。厂房红管线下第二次校准，琥珀空菱形在远处，过火线只等 2 秒，蓝色实菱形在控制台近侧，需要 9 秒。办公楼长窗后第一次校准，蓝色开关停留 3 秒，封西侧入口并阻断重装兵，西侧物资箱随之报废。已搜过该箱就只能走原路。离开标记会清空当前校准进度。触屏开火键加大，换弹紧邻弹量，接近低矮掩体后出现跳跃键。
+
+Look for the yellow yard crane, red plant pipes and the office ribbon windows. At the second plant relay, cross to amber for a 2s sync or hold blue under cover for 9s. At the first office relay, stand on blue for 3s to deny the west approach and heavy support at the cost of an unopened cache. Leaving a site resets its hold. Touch has a larger trigger, reload by the magazine and a jump control near low cover.

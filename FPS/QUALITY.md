@@ -479,3 +479,16 @@ Two `adb devices -l` attempts listed no device, so no new physical Fold7 input, 
 | E4 | 切回后声音和计时正常 · Sound and timers right after coming back | 真机 · device | 未运行 · not run |  |
 
 自动项不达标 · Automatic items failing: T2, F1, I1。真机项（T1、F2、E4）和人工项（I2、A1m、S4）未运行，除非上表另有记录 · Device and by-hand items were not run unless the table says otherwise.
+
+### 2026-12-21 · 分线与地标
+
+macOS 27.2.1、Apple M4 Pro、Edge 159.0.4402.55 无头 Metal。200 项 Node 通过，check 零错误零警告，FPS_HARDWARE=1 桌面和 873×325 触屏模拟通过。双指同时移动瞄准，位置从 (0, 28.5) 到 (−1.16, 26.21)，视角转 0.468 弧度，未误发。默认软件截图用例在 Metal 下标题差 42.30%，未改基线。未运行手机真机。
+
+种子 1、同一驾驶逻辑，保留西箱时搜索。四条路线都撤离，实际伤害随战况变化。
+
+| 厂房 | 办公楼 | 用时（秒） | 承伤（取整） | 带出价值 |
+|---|---|---:|---:|---:|
+| 远 | 搜箱 | 358 | 97 | 92,400 |
+| 远 | 断援 | 359 | 60 | 90,000 |
+| 近 | 搜箱 | 364 | 74 | 92,400 |
+| 近 | 断援 | 365 | 47 | 90,000 |

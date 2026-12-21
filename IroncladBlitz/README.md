@@ -138,3 +138,9 @@ node tools/blitz-bundle.mjs
 node --test tools/blitz-bundle.test.mjs
 node tools/test-blitz-retry.mjs
 ```
+
+### 峡谷前哨站 · First-sector bank shot
+
+默认车在出生点向左上方瞄准侧巷最左侧的铆钉钢墙，金色折线穿过危险符号时开炮。无法反射的车辆可以驶到墙后沿纵向车道直射。每局首次瞄准可反射钢面时，折角会额外亮起圆环并短显提示，原勋章条件不变。
+
+From spawn aim up and left at the riveted wall beside the alley. Fire when the gold ray touches the hazard lid. Other tanks can drive around and shoot up the lane. A brief ring introduces the first steel bounce of the round.

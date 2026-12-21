@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSession, createSaveSnapshot, dispatch, update } from '../src/sim/world.mjs';
+import { createSession, createSaveSnapshot, dispatch, firstWeaponOffer, update } from '../src/sim/world.mjs';
 import { MAPS } from '../src/sim/data.mjs';
 
 const run = (state, seconds, input = {}) => {
@@ -8,8 +8,8 @@ const run = (state, seconds, input = {}) => {
   for (let time = 0; time < seconds; time += 1 / 60) events.push(...update(state, 1 / 60, input));
   return events;
 };
-function startTrail() {
-  const state = createSession();
+function startTrail(profession='guard') {
+  const state = createSession(null,{profession});
   state.hero.x = MAPS.city.npcs[0].x;
   state.hero.y = MAPS.city.npcs[0].y + 30;
   assert(dispatch(state, { type: 'interact', id: 'elder' }));
@@ -197,4 +197,30 @@ test('a fresh character completes the quest using normal actions, equips loot an
   assert.equal(restored.quest.stage, 'complete');
   assert(restored.flags.bossDefeated);
   assert(restored.inventory.some(item => item.itemId === 'jade-seal'));
+});
+
+for(const role of ['guard','ritualist','ranger']) test(role+' first weapon previews actual attack and labels one resolved hit',()=>{
+  const state=startTrail(role);
+  const [foe,next]=state.enemies;
+  state.enemies=[foe];
+  Object.assign(state.hero,{x:foe.x,y:foe.y+45});
+  foe.hp=1;
+  dispatch(state,{type:'target',id:foe.id});
+  run(state,1);
+  const drop=state.drops.find(d=>d.id===state.flags.firstWeaponDrop);
+  assert.ok(drop);
+  Object.assign(state.hero,{x:drop.x,y:drop.y});
+  assert(dispatch(state,{type:'pickup',id:drop.id}));
+  const old=state.hero.attack, offer=firstWeaponOffer(state);
+  assert.ok(offer && offer.delta>0);
+  Object.assign(next,{x:drop.x,y:drop.y-48,hp:500,guard:2,cooldown:4});
+  state.enemies=[next];
+  assert.equal(firstWeaponOffer(state),null);
+  assert(dispatch(state,{type:'equip',uid:offer.uid}));
+  assert.equal(state.hero.attack,old+offer.delta);
+  dispatch(state,{type:'target',id:next.id});
+  const hits=run(state,1.5,{attack:true}).filter(e=>e.type==='hit' && e.id===next.id);
+  assert.ok(hits.length>=2);
+  assert.equal(hits[0].weaponGain,hits[0].amount-Math.round(old*.6));
+  assert.equal(hits.filter(e=>e.weaponGain!=null).length,1);
 });

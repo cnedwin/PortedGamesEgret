@@ -10,6 +10,11 @@
 
 ## 玩法与操作 · How to play
 
+还雷试炼结算会标出精闪、站位和出手。重试时按上回失误给一项提示。缺口外环是蓄雷，雷纹向内时在圈中出手。
+
+In the Storm Trial, a broken ring warns of a strike. Attack inside the inward arrows to return it. The result reviews your dodge, footing and timing. Retry for a hint on the last miss.
+
+
 ### 选角与存档 · Heroes and saves
 
 标题页点「选角」查看四位执印者的模型、技能、等级和当前章节。点「启程」或「继续旅程」进入所选角色的主线。只想看看外观时，预览后返回即可。游戏中想换人，先暂停并返回标题页。

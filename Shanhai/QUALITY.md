@@ -328,3 +328,8 @@ SafariDriver delivered one simultaneous contact. One-finger zoom reached 1.59×.
 四条路线的 432 局基础模拟、36 局连续成长和武卒四条转职路线的 432 局职业模拟全部通关，共验证 33,962 次读档。武卒四条转职路线的平均通关用时为 71.85 至 75.83 模拟秒。自动输入结果无法推断新玩家通关率。
 
 The 432 baseline runs, 36 progression runs and 432 specialization runs cleared the chapter with 33,962 save checks. The four Vanguard specializations averaged 71.85–75.83 simulated seconds per clear. Scripted results cannot predict first-time player success.
+
+
+## 2026-12-21 · 浏览器回归
+
+Mac16,11 · macOS 27.2.1 · Node 24.22.3 · Edge 159.0.4402.55 无头模式（ANGLE Metal）。本轮未测物理手机。白鹭 check 无错误和警告。355 项单测和首章浏览器验收通过，verify 无引擎警告。test/relay-review.mjs 以真实模拟输入分别复现圈外出手、错过窗口和成功还雷，检查下一局提示，并留取抬手、落雷和反击三个灰阶画面。网页脚本和压缩包同步重建。

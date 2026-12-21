@@ -39,11 +39,11 @@ export function freshAttack(unit, previous) {
 }
 
 /** Ground-plane framing at the stage's real 38-degree FOV; include plate height. */
-export function battleCameraFrame(points, field) {
+export function battleCameraFrame(points, field, gate=false) {
   const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
   const minZ=Math.min(...points.map(p=>p.z)),maxZ=Math.max(...points.map(p=>p.z));
   const width=Math.max(160,field.right-field.left),height=Math.max(110,field.bottom-field.top),tan=Math.tan(19*Math.PI/180);
-  const distance=Math.max(42,Math.min(260,Math.max((maxX-minX+8)*field.height/(2*tan*width),(maxZ-minZ+10)*.85*field.height/(2*tan*height))*1.2));
+  const distance=Math.max(gate?35:42,Math.min(260,Math.max((maxX-minX+8)*field.height/(2*tan*width),(maxZ-minZ+(gate?6:10))*.85*field.height/(2*tan*height))*(gate?1.01:1.2)));
   const pitch=(64-22*(1-(distance-20)/280)**1.6)*Math.PI/180;
   const pixels=field.height/(2*distance*tan);
   return {x:(minX+maxX)/2+(field.width/2-(field.left+field.right)/2)/pixels,z:(minZ+maxZ)/2+(field.height/2-(field.top+field.bottom)/2)/(pixels*Math.sin(pitch)),distance};

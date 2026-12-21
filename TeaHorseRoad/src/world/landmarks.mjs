@@ -261,11 +261,11 @@ export function createLandmarks(scene, physics, { quality = 'medium', hallModel,
   const banners = [];
   const vermilion = createStandardMaterial3D({ color: 0xaa2213, emissive: 0x4f0f07, roughness: 0.94, side: 'double' });
   const standard = poleGeometry(5.2);
-  for (const s of [438, 443, 485, 538, 606, 662, 705]) {
-    const f = frameAt(s, Math.max(7.9, spurOffset(s) + 5.8), { face: 'along' });
+  for (const s of [481, 513, 541, 565, 606, 662, 705]) {
+    const f = frameAt(s, s===513?spurOffset(s)-4.15:Math.max(7.9, spurOffset(s) + 4.3), { face: 'along' });
     const pole = craft(standard, f, 'Tea trail standard');
     // Slightly fan the pair at the entrance to keep both flags visible.
-    const sign = s === 438 ? -1 : 1;
+    const sign = s === 513 ? 1 : -1;
     const banner = new Mesh3D(createBoxGeometry3D({ width: 1.14, height: 1.94, depth: 0.045 }), vermilion);
     banner.setPosition(sign * 0.59, 3.90, 0);
     pole.addChild(banner);

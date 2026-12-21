@@ -126,7 +126,7 @@ export function detectBonds(cards) {
   return bonds;
 }
 
-export function createBattle({ seed = 1, deck = STARTER_DECK, enemy = ENEMIES[0], heroHp = 1000 } = {}) {
+export function createBattle({ seed = 1, deck = STARTER_DECK, enemy = ENEMIES[0], heroHp = 1000, mastery = null } = {}) {
   const rng = createRng(seed);
   const deckCards = deck.map((id) => cardById(id)).filter(Boolean);
 
@@ -151,7 +151,7 @@ export function createBattle({ seed = 1, deck = STARTER_DECK, enemy = ENEMIES[0]
     deck: deckCards.map((card) => ({ ...card, uid: `${card.id}-${rng.int(1e9)}` })),
     hand: [],
     discard: [],
-    bonds: detectBonds(deckCards),
+    bonds: detectBonds(deckCards), mastery,
     buffs: { nextAttack: 1, shieldStrike: 0, echoReady: false },
     firePlayed: 0,
     turnChain: 0,
@@ -236,7 +236,7 @@ export function playCard(battle, uid) {
 
   // 剑盾同源：护盾卡之后的攻击，按当前护盾加一刀
   if (battle.bonds.includes('swordShield')) {
-    if (card.kind === 'guard') battle.buffs.shieldStrike = Math.round(battle.hero.shield * 0.5);
+    if (card.kind === 'guard') battle.buffs.shieldStrike = Math.round(battle.hero.shield * (battle.mastery==='swordShield'?1:.5));
     else if (card.kind === 'attack' && battle.buffs.shieldStrike > 0) {
       const bonus = battle.buffs.shieldStrike;
       battle.buffs.shieldStrike = 0;
@@ -353,7 +353,7 @@ export function damageOf(battle, card, effect) {
     amount *= battle.buffs.nextAttack;
     battle.buffs.nextAttack = 1;
   }
-  if (battle.bonds.includes('chainBody') && battle.turnChain >= 3) amount *= 1.3;
+  if (battle.bonds.includes('chainBody') && battle.turnChain >= (battle.mastery==='chainBody'?2:3)) amount *= 1.3;
   return Math.round(amount);
 }
 
@@ -605,6 +605,16 @@ function applyClearEnergy(battle, cells, events) {
  * 拖动时的预览：这一换会让哪些格子消失。
  * 设计文档 4.1 那条"实时高亮将被消除的格子"靠它——不做这一步，玩家会觉得游戏不听话。
  */
+export function previewUnlocks(battle,a,b) {
+  // Simulate on independent board, PRNG and mutable hand costs. A cascade can
+  // pay for a second element or trigger a wild discount before the last fall.
+  const copy={...battle, rng:createRng(battle.rng.snapshot()), enemy:{...battle.enemy},
+    hand:battle.hand.map(card=>({...card})),energy:{...battle.energy},
+    board:{...battle.board,kind:battle.board.kind.slice(),special:battle.board.special.slice()}};
+  if(!swapAndSettle(copy,a,b)) return [];
+  return copy.hand.filter(card=>!canPlay(battle,card.uid)&&canPlay(copy,card.uid)).map(card=>card.uid);
+}
+
 export function previewSwap(battle, a, b) {
   if (battle.phase !== 'player' || battle.steps <= 0) return [];
   const board = battle.board;
@@ -738,6 +748,12 @@ export function rewardChoices(battle, count = 3) {
       picks.push(card);
     }
   };
+  if(count>=3){
+    for(const [mastery,test] of [['swordShield',c=>c.kind==='guard'],['chainBody',c=>c.chain && c.kind==='attack']]){
+      const candidates=pool.filter(test);
+      if(candidates.length) picks.push({...battle.rng.pick(candidates),mastery});
+    }
+  }
   takeFrom(fresh);
   takeFrom(pool);
   return picks;

@@ -733,14 +733,22 @@ export function placeFor(run, kind, tier) {
   return same >= 0 ? { slot: same, merge: true } : null;
 }
 
+export function purchasePlan(run,offer) {
+  if(!offer || offer.sold) return {action:'sold'};
+  if(offer.type!=='weapon') return {action:'item'};
+  const place=placeFor(run,offer.kind,offer.tier);
+  if(!place) return {action:'full'};
+  return {...place,action:place.merge?'upgrade':'place',tier:offer.tier+Number(place.merge)};
+}
+
 /** Buy offer `index`. A treasure goes to a free slot, or merges with one the same when the slots are full. */
 export function buy(run, index) {
   const offer = run.shop.offers[index];
   if (run.phase !== 'shop' || !offer || offer.sold) return { ok: false, why: 'offer' };
   if (run.pearls < offer.price) return { ok: false, why: 'pearls' };
   if (offer.type === 'weapon') {
-    const place = placeFor(run, offer.kind, offer.tier);
-    if (!place) return { ok: false, why: 'full' };
+    const place = purchasePlan(run, offer);
+    if (place.action==='full') return { ok: false, why: 'full' };
     run.pearls -= offer.price;
     if (place.merge) {
       run.weapons[place.slot].tier++;

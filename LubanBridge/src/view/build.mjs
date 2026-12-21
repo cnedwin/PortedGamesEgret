@@ -17,7 +17,7 @@ import { designOf, keepDesign, recordCrossing } from '../saves.mjs';
 import { travellerSheet } from './traveller-sheet.mjs';
 import { benchLayout, instruments, markStroke, materialButton, recorder } from './workbench.mjs';
 import { deckStatus, suggestStep } from '../sim/coach.mjs';
-import { canBegin, crossingLog, snapPoint, targetsOf } from '../sim/workshop.mjs';
+import { canBegin, compareTrial, trialOf, crossingLog, snapPoint, targetsOf } from '../sim/workshop.mjs';
 import { C, hitBox } from './kit.mjs';
 import { lay, paintBoat, paintDebris, paintGrid, paintMember, paintPart, paintPier, paintPontoon, paintScenery, showStrain } from './paint.mjs';
 
@@ -77,6 +77,10 @@ export async function buildScreen(app, layer, levelId, resume) {
   cam.addChild(scenery);
   const art = chapterArt(game, layer, level, viewRect, scenery.backdrop);
   const trees = treeArt(game, scenery, level);
+  // Place the veil under the truss and carts so the strain glyphs keep full contrast.
+  const veil=cam.addChild(new Sprite()), old=cam.addChild(new Sprite());
+  veil.visible=false;
+  let pin=resume?.pin ?? null;
   const grid = paintGrid(level);
   cam.addChild(grid);
   const piersLayer = new Sprite(),
@@ -129,6 +133,45 @@ export async function buildScreen(app, layer, levelId, resume) {
     const p = layer.globalToLocal(sx, sy);
     return { x: (p.x - cam.x) / zoom, y: (p.y - cam.y) / zoom };
   };
+  const split=cam.addChild(new Sprite());
+  function annotate(testing){
+    const g=old.graphics;
+    g.clear();
+    split.graphics.clear();
+    veil.visible=testing;
+    if(testing){
+      const {x0,x1}=bounds;
+      const y=level.anchors[0][1]*GRID;
+      veil.graphics.clear().beginLinearGradientFill(0,y-3.2,0,y+2.4,[
+        {offset:0,color:0x132738,alpha:0},{offset:.51,color:0x132738,alpha:.32},{offset:1,color:0x132738,alpha:0}
+      ]).drawRect(x0-32,y-3.2,x1-x0+64,5.6).endFill();
+    }
+    if(!pin)return;
+    const delta=compareTrial(pin,trialOf(history.design,fleet(),0,report,false));
+    if(delta.different)return;
+    function dash([a,b,c,d],colour,weight) {
+      const n=Math.ceil(Math.hypot(c-a,d-b)*GRID/.34);
+      g.lineStyle(weight,colour,.86);
+      for(let i=0;i<n;i++){
+        const f=i/n,u=(i+.54)/n;
+        g.moveTo((a+(c-a)*f)*GRID,(b+(d-b)*f)*GRID).lineTo((a+(c-a)*u)*GRID,(b+(d-b)*u)*GRID);
+      }
+    }
+    if(pin.first)dash(pin.members[pin.first.member],0x762c25,.045);
+    if(!testing){
+      for(const m of delta.removed)dash(m,0x8b4a31,.065);
+      for(const m of delta.added)dash(m,0xffc03e,.24);
+    }
+  }
+  function splinter(){
+    if(!report.first)return;
+    const [a,b,c,d]=history.design.members[report.first.member],g=split.graphics;
+    split.x=(a+c)*GRID/2;
+    split.y=(b+d)*GRID/2;
+    split.rotation=Math.atan2(d-b,c-a)*180/Math.PI;
+    g.lineStyle(.045,0x4b2718).beginFill(0xffdc8c).moveTo(-.3,-.1).lineTo(.03,-.09).lineTo(-.09,0).lineTo(.04,.11).lineTo(-.3,.08).endFill();
+    for(const k of [-1,1])g.moveTo(.14,k*.08).lineTo(.27,k*.21).moveTo(-.08,k*.2).lineTo(-.14,k*.3);
+  }
   const snap = (m) => snapPoint(m, targets, zoom, thumb || tall ? 27 : 10);
   const toStageOf = (mx, my) => cam.localToGlobal(mx, my);
 
@@ -170,6 +213,7 @@ export async function buildScreen(app, layer, levelId, resume) {
         piersLayer.addChild(s);
         pierSprites.set(i, s);
       }
+    annotate(false);
     updateCost();
     game.invalidate?.();
   }
@@ -182,6 +226,7 @@ export async function buildScreen(app, layer, levelId, resume) {
     showFleet();
     paper?.dispose();
     paper = makeSheet();
+    annotate(false);
     game.invalidate?.();
   }
   const hw = tall ? 96 : Math.max(125, thumb);
@@ -710,6 +755,8 @@ export async function buildScreen(app, layer, levelId, resume) {
         partSprites.push({ s, part });
       }
     report = saved?.report ?? crossingLog();
+    annotate(true);
+    splinter();
     controls.visible = false;
     marks.visible = false;
     readout.reset(saved?.samples);
@@ -778,6 +825,7 @@ export async function buildScreen(app, layer, levelId, resume) {
     const p = toStageOf(e.x ?? 0, e.y ?? 0),
       w = game.world.globalToLocal(p.x, p.y);
     if (e.type === 'break') {
+      if(report.broken===1)splinter();
       sound.play('crack', { material: e.material, rate: 0.8 + Math.random() * 0.4 });
       if (!game.reducedMotion) {
         game.burst(w.x, w.y, { color: MATERIALS[e.material].colour, count: 14, speed: 120, life: 0.6, size: 3, gravity: 400 });
@@ -881,7 +929,8 @@ export async function buildScreen(app, layer, levelId, resume) {
       : say(report.diagnosis(outcome.reason, deck.connected), {
           mat: report.first ? say('item_' + report.first.material) : ''
         });
-    resultInfo = { level, outcome, cost, fresh, diagnosis, broken: report.broken };
+    const trial=trialOf(history.design,fleet(),cost,report,outcome.won);
+    resultInfo = { level, outcome, cost, fresh, diagnosis, broken: report.broken, trial, baseline:pin, delta:compareTrial(pin,trial) };
     result = app.showResult(screen, resultInfo);
     endAt = 0;
   }
@@ -981,12 +1030,14 @@ export async function buildScreen(app, layer, levelId, resume) {
     focusStart: matButtons.length,
     suspend,
     updateFleet,
+    pinTrial(trial){pin=trial;},
     takeLayout() {
       // Transfer ownership of the live solver. Disposing the old view must not stop a crossing.
       const run = running;
       running = null;
       return {
         history,
+        pin,
         material,
         mode,
         mirror,

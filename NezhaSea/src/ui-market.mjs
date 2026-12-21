@@ -1,3 +1,4 @@
+import { decorateMarket } from './lotus-market.mjs';
 import { DIVINE, HEROES, ITEMS, SHOP } from './sim/data.mjs';
 import { getLanguage, t } from './i18n.mjs';
 import { viewSpace, showView, wrap as wrapText } from './ui-layout.mjs';
@@ -84,7 +85,7 @@ export function planMarketLayout(w, h, variant, slots) {
   const footerHeight = 54, barY = height - footerHeight - 2;
   const offerY = compact ? bodyY : bodyY + 30;
   const columns = compact && offerWidth >= 600 ? 4 : 2;
-  const offerHeight = short ? 110 : 126;
+  const offerHeight = short ? 138 : 148;
   const offersEnd = Math.ceil(SHOP.offers / columns) * (offerHeight + 8) - 8;
   const offerViewportHeight = Math.max(1, barY - offerY - 8);
   const gearY = bodyY, actionsY = barY - 49;
@@ -121,6 +122,7 @@ export function createMarketUi({ game, app, rules, sound, say, present, chooseLe
   let ghost;
   let ghostMark;
   let dragOff = [];
+  let trade;
 
   function report(key, values, warning = false) {
     note = { key, values, warning };
@@ -139,7 +141,8 @@ export function createMarketUi({ game, app, rules, sound, say, present, chooseLe
       sound('acquire');
       report('boughtGood', { name: t(offer.kind) });
     }
-    const nextBuy = run.shop.offers.findIndex((entry) => !entry.sold && entry.price <= run.pearls);
+    trade=result.ok && result.slot!=null ? {slot:result.slot,merged:result.merged,source:index} : null;
+    const nextBuy = run.shop.offers.findIndex((entry) => !entry.sold && entry.price <= run.pearls && rules.purchasePlan(run,entry).action!=='full');
     showShop({ focus: !offer.sold ? `offerBuy${index}` : nextBuy < 0 ? 'reroll' : `offerBuy${nextBuy}` });
   }
 
@@ -232,7 +235,10 @@ export function createMarketUi({ game, app, rules, sound, say, present, chooseLe
       const name = t(offer.kind);
       const tier = offer.type === 'weapon' ? tierOf(offer) : '';
       const note = offer.type === 'weapon' ? t(`${offer.kind}Note`) : statistics(ITEMS[offer.kind].stats).join(' · ');
-      return { ...offer, name, tier, titleLines: wrap(name, offerWidth - 43, 13, true), noteLines: wrap([tier, note].filter(Boolean).join(' · '), offerWidth - 12, 11) };
+      const plan=rules.purchasePlan(run,offer);
+      const outcome=t(({upgrade:'upgradeHere',place:'placeHere',item:'useHere',full:'needRoom',sold:'sold'})[plan.action],
+        {n:plan.tier+1,slot:plan.slot+1});
+      return { ...offer, name, tier, outcome, plan, titleLines: wrap(name, offerWidth - 43, 13, true), noteLines: wrap([tier, note].filter(Boolean).join(' · '), offerWidth - 12, 11) };
     });
     const slotWidth = (layout.gearWidth - 6 * (layout.slotColumns - 1)) / layout.slotColumns;
     const vertical = slotWidth < 126 && layout.slotHeight >= 64;
@@ -302,7 +308,7 @@ export function createMarketUi({ game, app, rules, sound, say, present, chooseLe
         actionsY, detailsWidth, actionWidth } = layout;
       const { panel, text, button, cardButton, bind } = partsFor();
       const ownTitle = t(compact ? 'shopTitleCompact' : 'shopTitle', { n: app.run.wave });
-      const titleSize = width < 440 ? 17 : 24;
+      const titleSize = width < 390 ? 15 : width < 440 ? 17 : 24;
       const titleRows = wrap(ownTitle, content - 108, titleSize, true);
       const body = [
         panel(undefined, 1, 1, width - 2, height - 2, [], { color: INK, alpha: 1 }),
@@ -334,10 +340,12 @@ export function createMarketUi({ game, app, rules, sound, say, present, chooseLe
         const children = [
           panel(`offerMarkPlate${i}`, 6, 7, 27, 27, [text(`offerMark${i}`, (s) => markOf(get(s)?.kind), 0, 0, 27, 27, 19, { color: GOLD, align: 'center', bold: true })], {}, { color: (s) => WARM_RELICS.has(get(s)?.kind) ? 0x5b382e : 0x405541 }),
           text(`offerName${i}_0`, (s) => get(s)?.titleLines.join('\n') ?? '', 39, 4, w - 44, 30, 13, { color: GOLD, bold: true }),
-          text(`offerNote${i}_0`, (s) => get(s)?.noteLines.join('\n') ?? '', 6, 34, w - 12, h - 84, 11),
+          text(`offerNote${i}_0`, (s) => get(s)?.noteLines.join('\n') ?? '', 6, 34, w - 12, h - 104, 11),
+          text(`offerOutcome${i}`, s=>get(s)?.outcome??'', 6,h-70,w-12,20,12,
+            {bold:true,paintColor:s=>get(s)?.plan.action==='full'?0xffb996:get(s)?.plan.merge?0xffdb78:0xa1ead9}),
           button(`offerBuy${i}`, (s) => get(s)?.sold ? t('sold') : t('buy', { price: get(s)?.price }), 5, h - 48, (w - 15) / 2, 44, 13,
-            () => buy(i), { disabled: (s) => !get(s) || get(s).sold || s.run.pearls < get(s).price,
-              label: (s) => get(s)?.sold ? t('sold') : t('buyName', { name: [get(s)?.name, get(s)?.tier].filter(Boolean).join(' · '), price: get(s)?.price }) }),
+            () => buy(i), { disabled: (s) => !get(s) || get(s).sold || get(s).plan.action==='full' || s.run.pearls < get(s).price,
+              label: (s) => get(s)?.sold ? t('sold') : t('buyName', { name: [get(s)?.name, get(s)?.tier].filter(Boolean).join(' · '), price: get(s)?.price })+' · '+get(s)?.outcome }),
           button(`offerLock${i}`, (s) => get(s)?.locked ? t('unlock') : t('lock'), w / 2 + 2.5, h - 48, (w - 15) / 2, 44, 13,
             () => lock(i), { disabled: (s) => !get(s) || get(s).sold,
               color: (s) => get(s)?.sold ? DISABLED : get(s)?.locked ? 0x716047 : 0x20483c,
@@ -350,8 +358,11 @@ export function createMarketUi({ game, app, rules, sound, say, present, chooseLe
       }
       cards.push(button('reroll', (s) => t('reroll', { price: s.cost }), 0, offersEnd + 8, Math.min(180, offerWidth), 44, 13, reroll,
         { disabled: (s) => s.run.pearls < s.cost, label: (s) => t('rerollName', { price: s.cost }) }));
+      const lotusY=offersEnd+60;
+      const lotusHeight=Math.max(75,Math.min(132,offerViewportHeight-lotusY-4));
+      cards.push(panel('lotusTray',0,lotusY,offerWidth,lotusHeight,[],{color:0x123239}));
       body.push(panel('offerShelf', offerX, offerY, offerWidth, offerViewportHeight, cards,
-        offersEnd + 52 > offerViewportHeight ? { scroll: 'vertical' } : {}, { visible: (s) => !s.compact || pane === 'offers' }));
+        lotusY+lotusHeight > offerViewportHeight ? { scroll: 'vertical' } : {}, { visible: (s) => !s.compact || pane === 'offers' }));
 
       const gear = [text('gearHeading', (s) => s.gearTitle, 0, 0, gearWidth, slotsY - 3, short ? 13 : 15, { color: GOLD, bold: true })];
       for (let i = 0; i < SLOT_COUNT; i++) {
@@ -412,16 +423,21 @@ export function createMarketUi({ game, app, rules, sound, say, present, chooseLe
       variants[key] = { ...panel('marketSurface', 0, 0, width, height, body, { color: 0x9f895c, label: ownTitle }), anchor: 'center' };
       if (key === 'root') activeBind = bind;
     }
+    let decorate;
     const view = showView(game, title, variants, { modal: true, skin: SKIN, bind: activeBind, state: () => snapshot, dismiss: deselect,
       built: (view) => {
         activeLayout = layouts.get(view.variant);
         snapshot = state(activeLayout);
         view.refresh();
         registerDrag(view, game.uiScale);
+        if(game.sprite){
+          decorate=decorateMarket(game,view);
+          decorate(snapshot);
+        }
       }
     });
     return { view, key: frame.key, wave: app.run.wave, get compact() { return activeLayout.compact; },
-      refresh() { snapshot = state(activeLayout); view.refresh(); }
+      refresh() { snapshot = state(activeLayout); view.refresh(); decorate?.(snapshot,trade); trade=null; }
     };
   }
 
@@ -434,6 +450,7 @@ export function createMarketUi({ game, app, rules, sound, say, present, chooseLe
       restoreHud();
     }
     if (fresh || shop?.wave !== app.run.wave) {
+      trade=null;
       pane = 'offers';
       note = undefined;
       detailsOpen = false;

@@ -740,6 +740,8 @@ export function createPanda(skin, jelly = true) {
         // stretch slightly in flight/roll, rather than only scaling a sphere.
         directional = 1 + rollTuck * 0.11 + Math.max(0, takeoff) * 0.22 - Math.max(0, -landing) * 0.18
           - braking * .15 + (Math.abs(knockSide) - Math.abs(knockForward)) * .28;
+      const spread = Math.max(0, -landing) * .46;
+      glowing[0].setScale(bellyWidth * .853 * (1 + spread), .5 / (1 + spread), .493);
       pose.setScale(wide / Math.sqrt(directional), height, wide * Math.sqrt(directional));
 
       const awaySide = hurtX * cosYaw - hurtZ * sinYaw,
@@ -786,8 +788,8 @@ export function createPanda(skin, jelly = true) {
       // The wave travels from feet to ear tips. The extra delay is in
       // seconds, so at 20 Hz the second motion still gets a distinct frame.
       // Both ears carry their own decorations, including the bamboo sprout.
-      const contactWave = landingAge < .046 ? 0 :
-        -landingSquash * rebound(landingAge - .046, 4.35, 7.9, .049);
+      const contactWave = landingAge < .067 ? 0 :
+        -landingSquash * rebound(landingAge - .067, 4.35, 7.9, .049);
       const earSpring = contactWave * .31 - takeoff * .21;
       const earHeight = 1 + earSpring, earWidth = 1 / Math.sqrt(earHeight);
       for(const ear of ears){
@@ -845,7 +847,7 @@ export function createPanda(skin, jelly = true) {
         for (const material of glowMaterials) material.setEmissive(tint);
         shining = false;
       }
-      const glow = GLOW + 0.88 * hurtStrength * flash * flash + rainbow * .21
+      const glow = GLOW + 0.88 * hurtStrength * flash * flash + rainbow * .21 + (state.spark || 0) * 1.65
         + (state.rebound > 0 ? state.rebound * .95 : 0);
       for (const material of glowMaterials) material.emissiveIntensity = glow;
       root.visible = state.down || !(state.iframe > 0.5 && Math.floor(time * 14) % 2 === 0);

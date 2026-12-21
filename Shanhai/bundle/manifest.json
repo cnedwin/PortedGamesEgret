@@ -1,10 +1,10 @@
 {
   "engine": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
   "esbuild": "0.28.2",
-  "bytes": 1787728,
-  "packedBytes": 655485,
-  "sha256": "cca1ed8881c326be71e5efc5815afd3283e9c5730b3a3d0ef3e8a984894300c0",
-  "sources": "14c9b91ea5f42cb125c933a806a7af64036ae7cd83160260f0af3dfe69429022",
+  "bytes": 1790040,
+  "packedBytes": 656482,
+  "sha256": "4c9716b9beee8fba94090a4f915b96599492262af8749f63b98f3b24eb5f04ca",
+  "sources": "57e72b5c28bfe4f83654a678b54415e691757ac36ec8e38bd9219c238e95d3ec",
   "inputs": [
     "assets/creatures/archer.glb",
     "assets/creatures/bailangjiao.glb",
@@ -135,6 +135,7 @@
     "src/sim/progression.mjs",
     "src/sim/realm-combat.mjs",
     "src/sim/realms.mjs",
+    "src/sim/relay-review.mjs",
     "src/sim/trial.mjs",
     "src/ui/accessibility.mjs",
     "src/ui/armory-art.mjs",

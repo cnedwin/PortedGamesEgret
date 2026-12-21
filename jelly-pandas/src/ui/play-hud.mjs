@@ -376,7 +376,10 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
         (zh?'金星 · 守到最后':'Gold · Survive');
       challengeTitle.set(title,done?C.green:C.gold);
       challengeCount.set(target ? run.chains+'/'+target : '★ '+run.chains);
-      const tip=human.rainbow>0?(zh?'彩虹连弹 · 拾取加分':'Rainbow · more points'):
+      const tip=human.releaseTip==='early'?(zh?'松早了 · 再等一下':'Too early · wait a beat'):
+        human.releaseTip==='late'?(zh?'松晚了 · 早一点松':'Too late · release sooner'):
+        human.coach&&human.misses>=2?(zh?'鼓圈收紧时松开跳跃':'Release as the ring closes'):
+        human.rainbow>0?(zh?'彩虹连弹 · 拾取加分':'Rainbow · more points'):
         human.combo>0?(zh?'落地松开跳跃 · 再弹！':'Release Jump on landing'):
         run.drum?(zh?'踩金鼓起跳 · 落地松手':'Hit the drum to bounce'):
         burst?(zh?'狂欢 · 自动吸取玩具加速':'Burst · magnet + rapid fire'):

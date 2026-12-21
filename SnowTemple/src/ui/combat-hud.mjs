@@ -110,6 +110,33 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     const node=group(noteLayer),back=shape(node),stripe=slab(node,DIM),label=font.label(node);shown(node,false);
     return {node,back,stripe,label,data:undefined,start:-99};
   });
+  let coach=null,beat=-1;
+  const demo=sprite(root),demoPanel=panel(demo,0x101c2a,.94,GOLD),demoText=font.label(demo,'',SNOW),
+    skipText=font.label(demo,'',DIM),dial=shape(demo),cue=font.label(demo,'',GOLD);
+  const skip=bindSnowAction(host,demo,{name:'skip-counter',onActivate:()=>coach?.skip()});
+  demo.touchChildren=false;
+  function showCoach(value,time){
+    coach=value;
+    const live=controlLive()&&coach.phase==='show'&&!bagOpen;
+    if(live&&!skip.available)root.addChild(demo);
+    skip.setAvailable(live);
+    if(!live){beat=-1;return;}
+    const age=coach.elapsed(time)%1.8;
+    const press=age>=.65&&age<1.50;
+    const frame=reducedMotion?(press?13:0):Math.floor(age*20);
+    if(frame===beat)return;
+    beat=frame;
+    const text=press?'出枪':'格挡';
+    demoText.setText(t('格挡 → 金环亮起 → 出枪'));skipText.setText(t('收起')+(geometry.touch?'':' · H'));
+    cue.setText(t(text)+(geometry.touch?'':' · '+trKey(press?'attack':'guard')));
+    const g=dial.graphics;
+    g.clear().lineStyle(2,DIM,.42).drawCircle(26,31,18).lineStyle(0);
+    if(press){
+      const span=reducedMotion?1:Math.max(.05,(1.5-age)/.85);
+      g.beginFill(GOLD,.24).drawCircle(26,31,15).endFill().lineStyle(4,GOLD,1)
+        .drawArc(26,31,18,-Math.PI/2,-Math.PI/2+span*2*Math.PI).lineStyle(0);
+    }
+  }
   const hintGroup=group(root),hintPanel=panel(hintGroup,0x142332,.93,0x536c86,4),hintStripe=slab(hintGroup,FROST),
     hintIcon=shape(hintGroup),hintKey=font.label(hintGroup,'',FROST),hintText=font.label(hintGroup);shown(hintGroup,false);
   const deedsGroup=group(root),stickTarget=sprite(root),stickVisual=group(root),stickRim=shape(stickVisual),stickThumb=shape(stickVisual),touchGroup=group(root);
@@ -267,6 +294,7 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     tagControl.release();for(const p of Object.values(pageControls))p.binding.release();
   }
   function sync(){
+    if(!controlLive())skip.setAvailable(false);
     const live=controlLive(),touch=geometry?.touch??false;
     shown(root,visible&&!staged);shown(deedsGroup,visible&&!staged&&!touch);
     stick.setAvailable(live&&touch);for(const p of Object.values(pads))p.binding.setAvailable(live&&touch);
@@ -337,6 +365,9 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     stickTarget.name=t('移动');stick.setBounds(rect(stickLeft,stickTop,Math.max(minTap,stickRight-stickLeft),Math.max(minTap,bottom-stickTop)),scale);
 
     const hintW=Math.min(vertical?w*.75:w*.38,compact?310:350),hintY=touch?Math.max(tagY+tagH+8,vertical&&bossData.visible?bossY+60:tagY+tagH+8):y+140;
+    at(demo,x+margin,hintY);demoPanel.rect(0,0,hintW,64);
+    demo.hitArea=rect(0,0,hintW,64);demoText.rect(52,3,hintW-60,26,14,'left',true);
+    cue.rect(52,29,hintW-115,30,15,'left',true);skipText.rect(hintW-66,29,58,30,13,'right',true);
     at(hintGroup,x+margin,hintY);hintPanel.rect(0,0,hintW,64);hintStripe.rect(0,0,3,64);
     at(hintIcon,9,17);hintIcon.scaleX=hintIcon.scaleY=.88;
     hintKey.rect(52,4,hintW-60,24,14,'left',true);hintText.rect(52,25,hintW-61,34,14,'left',true);
@@ -438,7 +469,12 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
       glide:{off:hero.stamina<=1,now:hero.state==='glide'},
       drink:{off:hero.gourd<=0,count:hero.gourd}
     });
-    for(const name of DEEDS){paintDeed(deeds[name]);paintDeed(pads[name]);}
+    const emphasis=coach?.phase==='key'&&heroData.counter;
+    for(const name of DEEDS){
+      paintDeed(deeds[name]);paintDeed(pads[name]);
+      const alpha=emphasis&&name!=='attack'?.5:1;
+      deeds[name].node.alpha=pads[name].node.alpha=alpha;
+    }
     if(hintUntil&&(gameNow>=hintUntil||hintData?.action==='attack'&&hero.state==='riposte'))clearHint();
     if(changedBoss&&hintData){
       const y=geometry.portrait&&bossVisible?bossGroup.y+58:geometry.heroY+geometry.heroH+tagRect.height+18;
@@ -463,6 +499,9 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
   semanticText('goal',goalGroup,()=>[goal.text,goalSub.text].filter(Boolean).join(' · '),()=>Boolean(goalRaw));
   semanticText('hero-status',heroGroup,()=>chips.filter(c=>c.node.visible).map(c=>c.label.text).join(' · '),()=>chips.some(c=>c.node.visible&&c.label.text));
   semanticText('boss',bossGroup,()=>[bossName.text,bossTitle.text,Math.ceil(bossData.hp)+' / '+bossData.maxHp].join(' · '),()=>bossData.visible);
+  host.addSemantic({id:'snow-combat:skip-counter',parent:'snow-combat',role:'button',describe:()=>({
+    name:t('收起'),hidden:!skip.available,bounds:semanticBoundsOf(demo)
+  }),onActivate:()=>skip.activate()});
   semanticText('hint',hintGroup,()=>[hintKey.text,hintText.text].filter(Boolean).join(' · '),()=>Boolean(hintData),'status');
   for(const [index,n] of notePool.entries())semanticText('note-'+index,n.node,()=>n.label.text,()=>Boolean(n.data),'status');
   for(const name of DEEDS){
@@ -492,7 +531,7 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     setLanguage(){if(hintData)setHintText(hintData.text,hintData.action);
       for(const p of notePool)if(p.data)p.label.setText(t(p.data.text));for(const p of flights)if(p.data)p.label.setText(t(LOOT_MARKS[p.data.kind]??'物'));
       for(const p of pipPool)p.elite=undefined;layout();paintBag();if(visible&&!staged&&lastGame)refresh(lastGame,lastView,false);host.requestPublish();},
-    toggleBag,clearHint,hinting:()=>hintUntil>gameNow,
+    coach:showCoach,toggleBag,clearHint,hinting:()=>hintUntil>gameNow,
     hint(text,action=null){hintUntil=gameNow+4.2;setHintText(text,action);},
     note,bump(){bumpAt=wall();},hurt(){hurtAt=wall();},
     clearPickups(){for(const p of flights){p.data=undefined;shown(p.node,false);}},
@@ -513,6 +552,7 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     },
     snapshot:()=>({visible,staged,interactive,hero:heroData,boss:bossData,statLabels:statLabels.map(label=>label.text),goal:[goal.text,goalSub.text].filter(Boolean).join(' · '),
       bag:{open:bagOpen,total:bagTotal,page:bagPage,rows:bagRows.map(r=>({...r,name:r.name?t(r.name):t('空'),desc:r.desc?t(r.desc):''}))},
+      coach:coach?.phase,misses:coach?.misses,
       hint:{text:hintText.text,action:hintData?.action,visible:Boolean(hintData)},notes:notePool.filter(p=>p.data).map(p=>p.label.text),
       stick:{available:stick.available,active:stick.active,value:stick.value,origin:stick.origin,box:stick.box,radius:48/(geometry?.scale??1),radiusCss:48,deadZone:.2},
       pads:Object.fromEntries(DEEDS.map(name=>[name,{available:pads[name].binding.available,held:pads[name].binding.held,box:pads[name].box,label:deedName(name),...padStates[name]}])),

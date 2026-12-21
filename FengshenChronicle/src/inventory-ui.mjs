@@ -15,7 +15,7 @@ const health = hero => Math.ceil(hero.hp) + ' / ' + hero.maxHp;
 
 export function createInventoryPanel({current, command, repaint, close}) {
   let page = 'equipment';
-  let filter = null;
+  let filter = null, featured = null;
   let feedback = '';
 
   function select(next) {
@@ -25,6 +25,7 @@ export function createInventoryPanel({current, command, repaint, close}) {
   }
 
   function filterSlot(slot, focus) {
+    featured=null;
     filter = filter === slot ? null : slot;
     repaint({focus, resetScroll: true});
   }
@@ -46,7 +47,7 @@ export function createInventoryPanel({current, command, repaint, close}) {
     const {inventory, equipment, artifact, profession, hero} = state;
     const worn = new Set(Object.values(equipment));
     const gear = inventory.filter(instance => !filter || ITEMS[instance.itemId].slot === filter);
-    gear.sort((a, b) => Number(worn.has(b.uid)) - Number(worn.has(a.uid)));
+    gear.sort((a, b) => Number(b.uid===featured)-Number(a.uid===featured) || Number(worn.has(b.uid)) - Number(worn.has(a.uid)));
     if (!gear.length) {
       return [ui.text('bag-empty', '行囊中没有' + (filter ? slotNames[filter] : '装备') + '。', {width, height: 44})];
     }
@@ -124,7 +125,7 @@ export function createInventoryPanel({current, command, repaint, close}) {
         ui.collection('bag-gear-list', list, {width: listWidth, height: listHeight, gap: 6})
       ], {name: 'bag-equipment-columns', width, height: Math.max(slotsHeight, listHeight), align: 'start', gap: 12})];
     }
-    return [stats, wornHeading, ...slotRows, ...list];
+    return featured ? [stats,...list,wornHeading,...slotRows] : [stats,wornHeading,...slotRows,...list];
   }
 
   function statsBody(ui, {hero, equipment, inventory}, role, width) {
@@ -202,7 +203,11 @@ export function createInventoryPanel({current, command, repaint, close}) {
   }
 
   return {
+    compare(uid) {
+      featured=uid; page='equipment'; filter='weapon'; feedback='首获兵器 · 对照当前装备';
+    },
     reset() {
+      featured=null;
       page = 'equipment';
       filter = null;
       feedback = '';

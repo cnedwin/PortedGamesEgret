@@ -149,3 +149,21 @@ test('classic Battle City power-ups fortify HQ with steel and allied bot clears 
   assert.equal(world.outcome, 'victory', 'allied bot clears Stage 1 while protecting HQ');
   assert.ok(world.hq.alive);
 });
+
+test('the first side alley supports a real sheltered bank and a direct approach', () => {
+  for (const chassis of ['bulldog','phantom','mammoth','badger']) {
+    const w=createWorld({stage:1,seed:14,chassis});
+    const angle=-152*Math.PI/180;
+    const target=w.barrels.find(b=>b.x===-10&&b.z===4);
+    assert.equal(predictAimPath(w,w.hero,Math.atan2(4-w.hero.z,-10-w.hero.x))[0].hitKind,'brick');
+    const capable=chassis==='bulldog'||chassis==='phantom';
+    const events=[];
+    for(let n=0;n<180;n++) events.push(...stepWorld(w,1/60,{p1:{aimAngle:angle}}));
+    assert.equal(events.filter(e=>e.kind==='bankHint').length,capable?1:0);
+    if (capable) assert.equal(predictAimPath(w,w.hero)[1].targetId,target.id);
+    else Object.assign(w.hero,{x:-10,z:8,turretAngle:-Math.PI/2});
+    for(let n=0;n<50;n++) events.push(...stepWorld(w,1/60,{p1:{fireMain:n===0,aimAngle:capable?angle:-Math.PI/2}}));
+    assert.equal(target.alive,false,chassis);
+    assert.ok(events.some(e=>e.kind==='barrelExplode'&&e.team==='ally'&&e.x===-10));
+  }
+});

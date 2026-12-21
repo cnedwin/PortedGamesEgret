@@ -2,9 +2,9 @@
   "schema": 1,
   "engine": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
   "esbuild": "0.28.2",
-  "entry": "main-RGJH4YJH.mjs",
+  "entry": "main-KKO2M7QS.mjs",
   "preload": [
-    "main-RGJH4YJH.mjs",
+    "main-KKO2M7QS.mjs",
     "chunk-5RAJLTBS.mjs",
     "chunk-6OQ5H6MV.mjs",
     "chunk-6PGDFL22.mjs",
@@ -44,7 +44,7 @@
     "src/data/treasures.mjs": "3eed8ddaea42d810d78e31e7dc187ccdc91225d6b7723d25789924566784d1f5",
     "src/i18n.mjs": "3a841bb12ea38038c90397c01ffaf40644d5e6ef66802e8a0f5fdd7142e7a6b8",
     "src/launch-paths.mjs": "0f619d0720728a8d5bf26ceb4a4136ec0c436dfa09fdc2f1799b830f1ea2add1",
-    "src/main.mjs": "739bb6c364afbfcad430cfe21f8c2eb66c3c704e807550d1946d3e9a0109fdff",
+    "src/main.mjs": "6b0be3a9a06d2c58bfa962338d1f7f7ee73d164981b07145566d6f10ae144d1e",
     "src/save-view.mjs": "67d979520123fcd969d29f2731ff0f34b2253a5ae1dcd1146856df51d7c8ae53",
     "src/saves.mjs": "69fb83940592d0cd2ef81aa81f36b29ed0480bfe0dce82e0000d1290cd4fde67",
     "src/sim/ai.mjs": "df3043a3258e23db76111b1123e8ab2fba9a77f828866149cb5241574155dbd8",
@@ -61,7 +61,7 @@
     "src/sim/hexgrid.mjs": "d9c1a3c2b2933041aeddd6566dd359892833c2ce9b322a0d848e333cd1fc91f3",
     "src/sim/land.mjs": "7eae8f421ac2ae274ee38008adee4f39e198b0f6aea8beeee0f3c19445116bc0",
     "src/sim/military.mjs": "0baf2ec0aa12328c0eff2d61e4919e6055e149bca5c728fc0473e385533e41bd",
-    "src/sim/nanpi-trial.mjs": "6bba24b35394c4449de0b96a25898cae34f39213cb411f23492bb7608d378db6",
+    "src/sim/nanpi-trial.mjs": "2bf4fcb3897e5880a49fa7206460c28631c8ee2ed76f5e9847cd4ddaf9c5cf91",
     "src/sim/newblood.mjs": "ca69255b717c183caa545a3552180c0b9cea36405156656e5249fae58d3903a0",
     "src/sim/people.mjs": "3cbf2702d1d017039ebe358d8df8b115af417653705b3c466878afb5e6124d88",
     "src/sim/scenarios.mjs": "9ff6e4238beccb14cf08be43e7a7cc38d4968bbf4cd989a9afadc2538da4954b",
@@ -83,7 +83,7 @@
     "src/ui/lacquer.mjs": "2ed4e1bbd0b19c1e04d37261de14912033bab8dff2f27ae71250037966782d0b",
     "src/ui/native-battle-command.mjs": "78505025aef96a72e4de4ec1962ad9b85fa4b4752eb13e3567b7bfe5672dbfaf",
     "src/ui/native-battle-hud.mjs": "4d2995a6298b4e345e686574042f99ebfef6a26b69d0d2d476e9db465d2fd0bf",
-    "src/ui/native-battle-lab-router.mjs": "c5393590cea2e23ae34929afdf27cafb9e746e60c5d7fd7063cddb4b485de4dd",
+    "src/ui/native-battle-lab-router.mjs": "031ef0697ae99d7292532bff3dab54689c5b0e504004a7dafeb2f282941175a4",
     "src/ui/native-battle-marker-model.mjs": "414d671c27be58b4cef25c85047cccbb9482212e57ccbdd81fce5582ed91ec84",
     "src/ui/native-battle-replay.mjs": "97a71a3cb167c1bea29b6e2d8212b033abc8651059104e2a2c04b5019b952ee9",
     "src/ui/native-battle-sandbox-setup.mjs": "d9342b59b276915dafcfe02436b033e776dfbaff9f9ceedf59deff305c9aa0ae",
@@ -121,9 +121,9 @@
     "src/view/territory.mjs": "d37746ea4bc7698b37b1bbd8a4ced71960db9cbcde3c56d024cf17928ca93533",
     "src/view3d/ambient.mjs": "5aeb63e8e0003259fe283c73d0ca6c3955d0c2fa911b7571cc743bfed782b8f1",
     "src/view3d/battle-plate-layout.mjs": "6bacfd5d9db4b02a5e2dfdb76ab932df63e7de953168f2f5d09cb08d45d6f43a",
-    "src/view3d/battle-staging.mjs": "187363ae51fc098eff6ea82e4022555f294e044da79eecb8afd410c6508fabae",
+    "src/view3d/battle-staging.mjs": "d6c1e1abaa5e8d66ba492cb10f53f310f0361ce4a9651324c010dbea4c054e85",
     "src/view3d/battle-viewport-reframe.mjs": "286b005bfdf91d0984ea3ae2b632192158977f88b38ddf7611c76d659f9838aa",
-    "src/view3d/battle3d.mjs": "3c5b3ad525608d2dd3cd3b817f7f3b37d48cb033f07ed18be6f6390b5188e74d",
+    "src/view3d/battle3d.mjs": "07585b6bf7910fe5ec6e44db7c603877d5c322fbf22733516eb262d136719772",
     "src/view3d/canvas-policy.mjs": "89c00d2fa106813e83c7c211df568f8f5c009d9e4a3377af7aab8767d3b0c5c0",
     "src/view3d/cities.mjs": "a61707b0ca58d17f8b50c671171368914babb7d9f392bf360bafb1128adc6c15",
     "src/view3d/city-architecture.mjs": "3edae9e572f6e0138abfc1656a3bd71e42eaf17ce982189807651b2e774d8834",
@@ -149,6 +149,7 @@
     "src/view3d/horizon.mjs": "0ec96cef12214ec9ec8a29a7c28639ab57b957da0e214a401080f48f75ea4f37",
     "src/view3d/map-marker-math.mjs": "cdf71b248837c421e0d4e9d543e178bc73edac8798f7f448d921351568e5ec2b",
     "src/view3d/map-occlusion.mjs": "ab5f724d8609c85274c24a4056be876e4afcbfb560bd441ce73bcf38ff79dea5",
+    "src/view3d/nanpi-column.mjs": "73e46aa54ff2733cb435aefeac3c63216baa4d54fb798ee15bd2696dee56fc8f",
     "src/view3d/native-battle-markers.mjs": "8c090151a0d3a3bc5a4b3ffca4d11d24092a76ce6083b2b8efea4bca6f95b580",
     "src/view3d/native-host-performance.mjs": "32d51703e17002ffc136fec1e4aecc52f2c4017480a49e4d0aedf981861782c9",
     "src/view3d/native-host.mjs": "68c696bfff14392f9c34dadbd4756cfb48e72e07fc38449001350c9d3668da90",
@@ -609,7 +610,7 @@
     "chunk-SJCMMNJZ.mjs": "123f49752a57db9a1fdf0785d3754171062cfc01ebe61775fb7e73caf192f112",
     "chunk-TEMI6THC.mjs": "e4a85d283dc0fc061d7ff284094929a6f682ee1f7d29d94f2410bcc48590697b",
     "chunk-VAPMGWMQ.mjs": "4474c9a20254fdb0c09e7a434045827e724271771f99b96dc12678022b08354f",
-    "main-RGJH4YJH.mjs": "113a1472924e162399a527e4ca23e427731ce7a6dca857da372db358d386fbde"
+    "main-KKO2M7QS.mjs": "601c722aed73a52d7cac0f03b481ddd8a24feb5c2984898b99aee0288a411511"
   },
   "graph": {
     "chunk-2KTKHKQK.mjs": {
@@ -1138,7 +1139,7 @@
       "entry": null,
       "dependencies": []
     },
-    "main-RGJH4YJH.mjs": {
+    "main-KKO2M7QS.mjs": {
       "entry": "src/main.mjs",
       "dependencies": [
         {

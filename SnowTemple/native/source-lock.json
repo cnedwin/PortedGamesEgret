@@ -5,7 +5,7 @@
     "assets/characters/hero-low.glb": "d495208467c2597798625c0eda3ecb59175cc45e70316d3aeeb48f94c1583aea",
     "assets/models-low.bin": "affbe1eeedd01375da582ecbbc8547583089acdbcb39c64698dfea8b12cdef50",
     "assets/models-low.json": "c1f60e3856efd54dbc30bb344db5ad0fdd78e34cb68f274d66c9d585b1a22524",
-    "README.md": "726572e2045c9a3cbaa33024991a0e899a4900ba9f627b6e103ea9ed64577e33",
+    "README.md": "8f1661f0b88510d2fbb960b0224efa9f82d5075bf5091a63d556dc0b1f7e4c92",
     "assets/characters/README.md": "e01d14d558667e990a25e98e6a6783b97c2d2eefeaf71453d598fc07f675f7bd",
     "docs/combat-motion-source.md": "aebc982e5569866f94238ccbf241148747f8210c700dc8efa99e4612543dfbe5",
     "docs/locomotion-source.md": "ecc6698e060a08449e373173579f3f85b49d11eb1d9e08097c430ca1cce3ebf3",
@@ -35,15 +35,15 @@
     "src/dialogue.mjs": "1990e021ac0f0f35d4f9bd8eac16693f44f859b898015512f13826dcf5a3cf4c"
   },
   "fullCampaign": {
-    "src/main.mjs": "846d2e3d33e6ba285b5aec9760c269cfaffcb3a8aff4be9675b29522a84a8dad",
+    "src/main.mjs": "0a99d31d1f0786d9c51c7d3de0658d30e744e3b4e7ab478dd3ed8fc68029562a",
     "src/chapter.mjs": "025f50251945ad1ed59319d682da456ad9732e6e6b75f38bffca41de951d4a79",
     "src/progress.mjs": "39143ce8a9a80fe67e67d93011b2017a0d8394b02e4795c11b0d949a1a30dd94",
     "src/saves.mjs": "cf4209bdb647115eaf3a67e6d49596887021818f877a928be5f6d3fa570e22e1",
-    "src/lessons.mjs": "28190100899e9af186d230796fe5f2c79d95a4578af3f23db257bb4ba574352a",
-    "src/view/scenery.mjs": "f68195e162ce2ad77d617f17cec17cf2719e73c3c0fb05e49af907d415b1ffaf",
+    "src/lessons.mjs": "a7993d1d3cb46a2dcad2cb1506a42c0bfc35ff576ace802426a4a2acb91ce188",
+    "src/view/scenery.mjs": "38b24440812c9beff5aeb40cb1b2606c6cecf0b9a3c3096e1eb9698892f1eeba",
     "src/view/build.mjs": "189aea46937b8931b161487fcba4fe3f8f6202af1166559465837c2fd49b94d0",
-    "src/view/effects.mjs": "b95b8de00e7abe30a2ff7b2e3d09d74b856e8b31b14bda4059e26f11780fde0d",
-    "src/view/view.mjs": "f40b6f68efa0771a8047c1ef8d095fb9227050222e1ed2db62021a3c0207e40e"
+    "src/view/effects.mjs": "55186db4dc2b8e7c5ee56efb484217b44548156bcc918f7ccde19316b2b938f0",
+    "src/view/view.mjs": "d73356d8c2d5c8e4078cf28b710576c462fde88fa8c71ea21f5893a1b71af403"
   },
   "playtest": {
     "test/bot.mjs": "a67ac1de1f3dc70fb751010ff61dab51997ba338bd5f574fc4416b6b3cafc9d1"

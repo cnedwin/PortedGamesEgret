@@ -18,6 +18,7 @@ import {
   energyFor,
   enemyTurn,
   playCard,
+  previewUnlocks,
   previewSwap,
   rewardChoices,
   totalEnergy,
@@ -401,4 +402,36 @@ test('打赢了就结束，不会继续行动', () => {
   assert.equal(battle.over, 'win');
   assert.equal(battle.phase, 'over');
   assert.equal(canPlay(battle, battle.hand[0]?.uid ?? 'x'), false);
+});
+
+test('mastery choices change a single opening bonus without stacking or altering the board',()=>{
+  const setup=mastery=>createBattle({seed:15,mastery});
+  const base=setup(),shield=setup('swordShield'),chain=setup('chainBody');
+  assert.deepEqual(rewardChoices(base).map(c=>c.mastery),['swordShield','chainBody',undefined]);
+  for(const b of [shield,chain,base]){
+    assert.deepEqual(b.board,base.board);
+    b.energy.earth=2;
+    playCard(b,b.hand.find(c=>c.kind==='guard').uid);
+    b.turnChain=2;
+  }
+  assert.equal(shield.buffs.shieldStrike,2*base.buffs.shieldStrike);
+  assert.equal(chain.buffs.shieldStrike,base.buffs.shieldStrike);
+  const attack=b=>damageOf(b,cardById('metal-edge'),{amount:100});
+  assert.equal(attack(shield),attack(base));
+  assert.ok(attack(chain)>attack(base));
+});
+test('swap previews include cascades and discounts without consuming RNG or altering the original',()=>{
+  let unlocked=0;
+  for(let seed=1;seed<=30;seed++){
+    const b=createBattle({seed});
+    let pair;
+    for(let i=0;i<48&&!pair;i++)for(const j of [i+1,i+7]) if(j<49&&previewSwap(b,i,j).length)pair=[i,j];
+    const snapshot=JSON.stringify(b),rng=b.rng.snapshot();
+    const ids=previewUnlocks(b,...pair);
+    assert.equal(JSON.stringify(b),snapshot);assert.equal(b.rng.snapshot(),rng);
+    swapAndSettle(b,...pair);
+    assert.deepEqual(ids,b.hand.filter(c=>canPlay(b,c.uid)).map(c=>c.uid));
+    unlocked+=ids.length;
+  }
+  assert.ok(unlocked>0);
 });
