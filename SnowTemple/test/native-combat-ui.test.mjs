@@ -12,8 +12,8 @@ const {createCombatHud,combatPadLayout,combatCaptionLane}=await import('../src/u
 const {combatHeaderLayout}=await import('../src/ui/kit.mjs');
 const {combatGlyphs}=await import('../src/ui/combat-font.mjs');
 const {createSnowLocale,SNOW_WORDS}=await import('../src/i18n.mjs');
-const {createGame,spawn}=await import('../src/rules/game.mjs');
-const {DEFAULT_KEYS,DEEDS}=await import('../src/input.mjs');
+const {createGame,spawn,step}=await import('../src/rules/game.mjs');
+const {createInput,DEFAULT_KEYS,DEEDS}=await import('../src/input.mjs');
 
 const overlap=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
 test('all seven action boxes meet native safe-target geometry on phone, notch, tablet and desktop designs',()=>{
@@ -38,7 +38,7 @@ test('combat glyph page contains the complete bilingual vocabulary without per-v
     for(const ch of phrase)if(ch.codePointAt(0)>=32)assert.ok(glyphs.has(ch),'Missing glyph '+ch+' in '+phrase);
 });
 
-async function fixture(t, motion){
+async function fixture(t, motion, controller){
   const engine=await createEngine({host:{surface:{},start(){},stop(){},async close(){},setTimeout(){return()=>{};}}});
   const scope=engine.createScope(),combatLayer=scope.use(new DisplayObjectContainer());engine.stage.addChild(combatLayer);
   let screen={width:953,height:354,scale:44/48,safe:{x:0,y:0,width:953,height:354}},
@@ -57,7 +57,7 @@ async function fixture(t, motion){
   },metrics:()=>({screen,safe:screen.safe,scale:screen.scale,touch:screen.touch??true,portrait:screen.height>screen.width}),
     registerLayout(fn){layout=fn;return()=>{layout=undefined;};},requestPublish(){},
     addSemantic(def){const node=semantics.add(def);scope.use({dispose:()=>node.remove()});return node;}};
-  const input={keys:{...DEFAULT_KEYS},hold(name,on){if(on){inputs.held.add(name);inputs.edges.push(name);}else inputs.held.delete(name);},setStick(x,y){inputs.stick=[x,y];}};
+  const input=controller??{keys:{...DEFAULT_KEYS},hold(name,on){if(on){inputs.held.add(name);inputs.edges.push(name);}else inputs.held.delete(name);},setStick(x,y){inputs.stick=[x,y];}};
   let time=0;
   const begin=(id,x,y)=>pointer.begin({pointerId:id,pointerType:'touch',globalX:x,globalY:y,buttons:1,timestamp:++time*10});
   const move=(held,x,y)=>pointer.move(held,{globalX:x,globalY:y,buttons:1,timestamp:++time*10});
@@ -203,6 +203,73 @@ test('native HUD honors and watches the system reduced-motion preference',async 
   assert.equal(hud.flyPickup('coin',0,.5,.5),true,'the native system preference changes without reloading');
   host.scope.dispose();
   assert.equal(listener,undefined,'leaving the HUD releases the host preference subscription');
+});
+
+async function stepControls(t){
+  const input=createInput({...DEFAULT_KEYS});
+  t.after(()=>input.dispose());
+  const f=await fixture(t,undefined,input),{hud,game,view}=f;
+  hud.setVisible(true);hud.setInteractive(true);hud.update(game,view);
+  const {pads,stick}=hud.snapshot(),hero=game.hero;
+  const center=b=>[b.x+b.width/2,b.y+b.height/2];
+  let id=2;
+  const down=name=>f.begin(++id,...center(pads[name].box));
+  const tap=name=>f.end(down(name),...center(pads[name].box));
+  const tick=()=>step(game,input.sample(hero,null),1/60);
+  return {...f,hero,down,tap,tick,origin:center(stick.box),radius:stick.radius};
+}
+
+test('a native Snow Step tap between ticks travels along facing for 0.2 s and can chain into sweep',async t=>{
+  const {hero,tap,tick}=await stepControls(t);
+  const {x,z,stamina}=hero;
+  tap('glide');
+  assert.ok(tick().some(e=>e.type==='glideStart'));
+  for(let i=1;i<12;i++)tick();
+  assert.ok(Math.abs(hero.z-z+2.04)<1e-6&&Math.abs(hero.x-x)<1e-6);
+  assert.ok(Math.abs(hero.stamina-stamina+4.8)<1e-6);
+  tick();assert.equal(hero.state,'free');
+  tap('glide');tick();tap('attack');
+  assert.ok(tick().some(e=>e.type==='swing'&&e.form==='sweep'));
+});
+
+test('held Snow Step follows the stick, respects its magnitude and stops on release or cancel',async t=>{
+  const {hero,down,tick,origin:[x,y],radius,begin,move,end,cancel}=await stepControls(t);
+  const pad=down('glide'),stick=begin(2,x,y);
+  for(let i=0;i<18;i++)tick();
+  assert.equal(hero.state,'glide');
+  move(stick,x+radius*.5,y);
+  const at=hero.x;
+  for(let i=0;i<6;i++)tick();
+  assert.ok(Math.abs(hero.x-at-.51)<1e-6);
+  end(stick,x,y);tick();assert.equal(hero.state,'free');
+  cancel(pad);
+  const quick=down('glide');tick();assert.equal(hero.state,'glide');
+  cancel(quick);tick();assert.equal(hero.state,'free');
+});
+
+test('centring the stick retires a tap before the next push',async t=>{
+  const {hero,tap,tick,origin:[x,y],radius,begin,move}=await stepControls(t);
+  const stick=begin(2,x,y);
+  move(stick,x+radius,y);tap('glide');tick();assert.equal(hero.state,'glide');
+  move(stick,x,y);tick();assert.equal(hero.state,'free');
+  move(stick,x+radius,y);tick();assert.equal(hero.state,'free');
+});
+
+test('lost contact, pause, guard and empty stamina cannot queue automatic movement',async t=>{
+  const {game,view,hero,tick,tap,down,cancel,hud,input}=await stepControls(t);
+  const z=hero.z;
+  cancel(down('glide'));tick();
+  tap('glide');hud.setInteractive(false);hud.setInteractive(true);tick();
+  tap('glide');input.reset();tick();
+  const guard=down('guard');tap('glide');tick();cancel(guard);tick();
+  hero.stamina=0;hero.staminaWait=.5;hud.update(game,view);
+  tap('glide');tick();
+  const empty=down('glide');tick();
+  assert.deepEqual(hud.snapshot().notes,['等气力恢复再踏雪']);
+  hero.stamina=100;tick();cancel(empty);
+  assert.equal(hero.z,z);assert.equal(hero.state,'free');
+  input.keyboard.press('Key:ShiftLeft');tick();assert.equal(hero.z,z);
+  input.keyboard.press('Key:KeyW');tick();assert.equal(hero.state,'glide');
 });
 
 test('production native stick and guard maintain separate contact owners, original analogue amplitude, cancel/reset and turn',async t=>{

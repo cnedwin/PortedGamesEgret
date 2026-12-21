@@ -180,13 +180,23 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     const bg=shape(node),icon=sprite(node),mask=slab(node,0x000000,.50),sash=shape(node),meter=shape(node),caption=font.label(node),badge=font.label(node,'',0xffdf99),count=font.label(node,'',GOLD);
     const entry={node,bg,mask,icon,sash,meter,caption,badge,count,name,touch,size:58,height:DECK_HEIGHT,paintKey:'',iconName:'',arcKey:'',binding:undefined};
     shown(mask.node,!touch);shown(meter,touch);shown(badge.root,!touch);shown(count.root,name==='drink');
-    if(touch)entry.binding=bindSnowAction(host,node,{name,onHeld:(key,held)=>input.hold(key,held),onPaint:()=>paintDeed(entry)});
+    if(touch)entry.binding=bindSnowAction(host,node,{
+      name,
+      onHeld(key,held){
+        input.hold(key,held);
+        if(key==='glide'&&held&&padStates.glide?.off&&!notePool.some(p=>p.data?.text==='等气力恢复再踏雪'))note('等气力恢复再踏雪');
+      },
+      onRelease:name==='glide'?()=>input.finishSnowStep():undefined,
+      onPaint:()=>paintDeed(entry)
+    });
     else node.touchEnabled=false;
     return entry;
   }
   const deeds=Object.fromEntries(DEEDS.map(name=>[name,makeDeed(deedsGroup,name,false)])),pads=Object.fromEntries(DEEDS.map(name=>[name,makeDeed(touchGroup,name,true)]));
   const deedLabel=name=>t(padStates[name]?.counter&&name==='attack'?'反击':ACTIONS[name]);
-  const deedName=name=>t(padStates[name]?.counter&&name==='attack'?'回马枪':DEED_NAMES[name]);
+  const deedName=name=>name==='glide'&&geometry?.touch
+    ?t('踏雪（点按前冲，按住疾行，摇杆转向）','Snow Step (tap to dash, hold to glide, steer with the stick)')
+    :t(padStates[name]?.counter&&name==='attack'?'回马枪':DEED_NAMES[name]);
   function paintDeed(entry){
     const {name,touch,size,height,bg,icon,meter,mask,caption,badge,count,node}=entry,s=padStates[name]??{},held=entry.binding?.held??false;
     const counter=name==='attack'&&s.counter,ready=s.ready,active=s.now,rim=held||active?FROST:ready?GOLD:name==='attack'?0xd3b77c:0x8da5ba,
@@ -342,6 +352,7 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
   });
   const debugGroup=group(root),debugBack=panel(debugGroup,0x000000,.65,false,0),debugLabel=font.label(debugGroup);shown(debugGroup,false);
   function releaseTouch(){
+    input.cancelSnowStep?.();
     stick.release();for(const p of Object.values(pads))p.binding.release();
     tagControl.release();for(const p of Object.values(pageControls))p.binding.release();
   }

@@ -6,7 +6,7 @@ export function contactBounds(target,width,height){
   const p=target.localToGlobal(0,0),q=target.localToGlobal(width,height);
   return {x:p.x,y:p.y,width:q.x-p.x,height:q.y-p.y};
 }
-export function bindSnowAction(host,target,{name,onHeld,onActivate,onPaint}={}){
+export function bindSnowAction(host,target,{name,onHeld,onActivate,onRelease,onPaint}={}){
   const pointer=host.pointer,scope=host.scope,activation=typeof onActivate==='function';
   let available=false,owner,releaseOK=false,pressed=false,closing=false;
   const listen=(type,fn)=>scope.use({dispose:target.on(type,fn)});
@@ -29,7 +29,11 @@ export function bindSnowAction(host,target,{name,onHeld,onActivate,onPaint}={}){
     if(next&&activation&&!owner)releaseOK=true; // keyboard/semantic activation
     if(!next&&activation&&owner)owner=undefined;
     onHeld?.(name,next);if(!closing){onPaint?.(next);host.requestPublish?.();}
-  },onActivate(){if(activation&&releaseOK&&!closing)onActivate();releaseOK=false;}});
+  },onActivate(){
+    if(!closing)onRelease?.();
+    if(activation&&releaseOK&&!closing)onActivate();
+    releaseOK=false;
+  }});
   scope.use({dispose(){closing=true;available=false;owner=undefined;releaseOK=false;control.dispose();}});
   control.setEnabled(false);target.visible=false;target.touchEnabled=false;
   return {

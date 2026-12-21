@@ -69,6 +69,10 @@ try{
   const ui=await touch.evaluate(nativeTouchGeometry);need(ui.hasStick&&ui.coarse&&Object.values(ui.pads).every(p=>p.shown&&p.width>=43.9&&p.height>=43.9),'native joystick and seven actual ≥44px touch actions');
   const cdp=await touch.context().newCDPSession(touch);const pt=(id,x,y)=>({id,x,y,radiusX:3,radiusY:3,force:1});const a=pt(1,ui.stick.x,ui.stick.y),guard=pt(2,ui.pads.guard.x,ui.pads.guard.y);
   try{const scroll=await touch.evaluate(()=>[scrollX,scrollY,visualViewport.scale]);
+   const startZ=await touch.evaluate(()=>__snow.game.hero.z);
+   await touch.touchscreen.tap(ui.pads.glide.x,ui.pads.glide.y);
+   await wait(touch,z=>__snow.game.hero.z<z-1.9&&__snow.game.hero.state==='free',startZ,6000);
+   need(await touch.evaluate(()=>!__snow.hud.combat.snapshot().pads.glide.held&&__snow.game.hero.stamina<100),'one Snow Step tap from rest moves forward, spends stamina and stops');
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...a,x:a.x+ui.radiusCss*.75}]});
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...a,x:a.x+ui.radiusCss*.75},guard]});
    await wait(touch,()=>{const h=__snow.hud.combat.snapshot();return h.stick.active&&h.pads.guard.held;},null,10000);

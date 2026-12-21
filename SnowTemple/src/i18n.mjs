@@ -12,6 +12,7 @@ const WORDS = Object.freeze({
   '左手移动　右手出枪、格挡和闪避':'Move with the left hand; strike, guard and dodge with the right.',
   '移动':'Move','出枪':'Strike','格挡（按住）':'Guard (hold)','格挡':'Guard','寒星':'Three Stars',
   '梨花枪雨':'Pear-Blossom Rain','枪雨':'Rain','闪避':'Dodge','踏雪（按住）':'Snow Step (hold)','踏雪':'Snow Step',
+  '等气力恢复再踏雪':'Recover stamina before Snow Step',
   '饮酒':'Drink','向上':'Up','向下':'Down','向左':'Left','向右':'Right','行囊':'Satchel','反击':'Counter',
   '回马枪':'Returning Spear','出枪后按住不放，下一枪蓄成重劈。':'Hold after striking to charge the next heavy sweep.',
   '往草料场去':'Head to the fodder yard','清掉草料场里的人':'Clear the fodder yard','上山神庙':'Reach the mountain temple','守住草料场':'Defend the fodder yard',

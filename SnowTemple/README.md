@@ -23,7 +23,7 @@ Miss two Returning Spear windows and a short demonstration plays when safe. Tap 
 | 闪避 · Dodge | 空格 · Space | 按钮 · button |
 | 寒星 · Three Stars | F | 按钮 · button |
 | 梨花枪雨 · Pear-Blossom Rain | Q | 按钮 · button |
-| 踏雪 · Snow Step | 按住 Shift · hold Shift | 按住 · hold |
+| 踏雪 · Snow Step | 移动时按住 Shift · hold Shift while moving | 点按前冲，按住疾行，摇杆转向 · tap to dash, hold to glide, steer with the stick |
 | 饮酒 · Drink | E | 按钮 · button |
 | 行囊 · Bag | B | 点「行囊」 · tap the bag |
 
@@ -36,7 +36,7 @@ Keys can be changed under Settings. With a mouse the spear goes where the pointe
 - **闪避**能打断出招、施法、格挡和饮酒。在攻击里闪过去，时间会慢一瞬，并回一截气力。
 - **打断**：在敌人抬手的后半段打中他，他这一招就废了，硬直更长，伤害更高。
 - **寒星**：三道枪芒，会偏向前方的敌人，六秒一次。**梨花枪雨**：枪意攒满后，脚下开阵，二十六杆枪从天上落下来，收尾一震。
-- **踏雪**：按住时贴着雪面疾行，耗气力，能穿过人群。
+- **踏雪**：触屏点按会沿当前朝向踏出一步，按住可连续疾行。推摇杆可转向，摇杆回中即停。踏雪消耗气力，能穿过人群，接出枪可以回身横扫。
 - 地上的红色预警是敌人要打的范围：橙红的可以挡，偏紫红的（砸地、箭雨、地火）挡不住，只能闪。
 - **庄客**砍一刀，常常再补一刀。**牌手**会架开前两下轻击并立刻还手，第三下重击、寒星、绕后或弹反能破他。**弓手**拉满弓放箭，箭可以一枪挑落；每第三次改放箭雨。近战的同一时间只有一个上前，其余在外圈游走。
 - **陆谦**使朴刀：横扫、二连、突刺、砸地。他有一条架势条，弹反和回马枪涨得最快，打满他会跪下一阵。血量过半他踢翻火盆，刀上带火，添了三路地火和两圈旋斩。
@@ -48,7 +48,7 @@ Keys can be changed under Settings. With a mouse the spear goes where the pointe
 - **The dodge** breaks out of cuts, casting, guarding and drinking. Dodge through a blow and the moment slows, and some stamina comes back.
 - **Breaking an attack**: hit a man in the second half of his windup and the attack is spoiled, with a longer stagger and more damage.
 - **Three Stars**: three bolts of spear light that lean toward whoever is ahead, every six seconds. **Pear-Blossom Rain**: with a full bar of resolve, a formation opens under him and twenty-six spears fall from the sky, ending in one burst.
-- **Snow Step**: hold to skim over the snow; it costs stamina and passes through bodies.
+- **Snow Step** — On touchscreens, tap to dash along your facing or hold to keep gliding. Steer with the stick and centre it to stop. Gliding costs stamina and lets you pass through enemies. Strike mid-glide for a sweeping attack.
 - A red warning on the ground is where a blow will land: orange-red can be guarded, crimson (slams, volleys, ground fire) cannot and has to be dodged.
 - **Blades** cut and often cut again. **Shield men** turn the first two light cuts aside and answer at once; the heavy third cut, the stars, getting behind or a parry opens them. **Bowmen** draw and loose arrows that can be cut out of the air, and every third time loose a volley. Only one man at a time comes in to strike; the rest walk the ring.
 - **Lu Qian** carries a long broadsword: a sweep, two cuts, a lunge, a slam. He has a posture bar that parries and ripostes fill fastest; when it is full he kneels for a while. At half health he kicks over the brazier: the blade burns, and he adds three runs of ground fire and a double spin.
