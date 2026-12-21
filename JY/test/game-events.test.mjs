@@ -41,3 +41,28 @@ test('the tournament keeps its solo rule and restores original recruit events wh
   assert.equal(progress.scenePatches.get(40).events[0][1].event1, 973);
   assert.equal(progress.shouldSave, true);
 });
+
+test('common invitation scripts keep original save and choice semantics, including the source dialogue', async () => {
+  for (const [accept, morale, full, line, note] of [
+    [false, 0, true, '', undefined], [true, 5, false, '改日吧', 'join.stance'],
+    [true, 5, false, '公子應多做善事', undefined],
+    [true, 83, true, '', 'join.full'], [true, 83, true, '隊伍已滿', undefined],
+    [true, 83, false, '', undefined],
+  ]) {
+    const party = full ? [0, 1, 2, 3, 4, 5] : [0];
+    const shown = [];
+    const result = await playGameEvent({
+      program: parseGameScript(`if(!AskJoin()){exit();}
+        if(!CheckRoleMorality(0,40,100)){Talk("${line}",0,1);exit();}
+        if(TeamIsFull()){Talk("${line}",0,1);exit();} Join(6);`), run: runGameScript,
+      game: { party, inventory: new Map(), roleState: [], scenePatches: new Map() },
+      catalog: { roles: { 0: { morality: morale }, 6: { carriedItems: [] } } },
+      view: { ask: async () => accept, talk: text => shown.push(text) },
+    });
+    assert.equal(result.invitationNote, note);
+    const joined = accept && !full && morale >= 40;
+    assert.deepEqual(shown, !accept || joined ? [] : [line]);
+    assert.deepEqual(result.party, joined ? [0, 6] : party);
+    assert.equal(result.shouldSave, joined);
+  }
+});

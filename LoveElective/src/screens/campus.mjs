@@ -12,6 +12,7 @@ import { THEME, SERIF } from '../engine/ui.mjs';
 import { rgba, ellipse, rrect } from '../art/draw.mjs';
 import { NAVY, IVORY, GOLD, PEACH, glint, mark, seal, letterhead, mapLabel, actionRow } from '../art/campus-ui.mjs';
 import { loadCampusMap, paintCampusMap } from '../art/campus-art.mjs';
+import { stopwatch } from '../art/lap-photo.mjs';
 import { createCampusAvatar } from '../art/avatar.mjs';
 import { drawItemIcon } from '../art/icons.mjs';
 import { drawGarmentIcon } from '../art/garments.mjs';
@@ -19,7 +20,7 @@ import { drawMannequin } from '../art/figure.mjs';
 import { HEROINES, HEROINE_IDS, STATS } from '../data/cast.mjs';
 import { PLACES, PLACE_IDS, SLOTS_OF_DAY, DATE_SPOTS } from '../data/places.mjs';
 import { GIFTS, CLOTHES } from '../data/items.mjs';
-import { CHAPTERS_SCRIPT, linxiaChapterOneAfterMeeting } from '../story/chapters.mjs';
+import { CHAPTERS_SCRIPT, linxiaChapterOneAfterMeeting, linxiaChapterOneAfterLap } from '../story/chapters.mjs';
 import { bailuMainChapter } from '../story/bailu-zero.mjs';
 import { qinggeFestivalRoute } from '../story/qingge-festival.mjs';
 import { CHAT_LINES, GIFT_LINES, DATE_LINES, JEALOUS_LINES } from '../story/lines.mjs';
@@ -145,13 +146,16 @@ function mapScreen(game) {
           // destination must never move someone away from her current classes.
           const here = open ? sim.girlsAt(s, id).filter(girl => s.girls[girl].met || HEROINES[girl].home === id) : [];
           const story = here.some(girl => sim.chapterAt(s, girl, id)) || (id === FIRST_EVENING.place && !!meetingAction);
+          const lap=id===FIRST_EVENING.place && !!meetingAction;
+          const booked=dateId && plan(s,dateId)?.due && plan(s,dateId).place===id;
+          const faces=lap?['linxia']:booked?[dateId]:[];
           if (stage.layout.portrait) {
-            drawStop(p, game, id, { open, here, story, current: origin === id, go });
+            drawStop(p, game, id, { open, here, faces, lap, story, current: origin === id, go });
             continue;
           }
           const name = L(place.name), size = game.lang === 'zh' ? 17 : 16;
           const nameW = p.measure(name, size, 600);
-          const w = nameW + 57 + here.length * 36;
+          const w = nameW + 57 + faces.length * 36 + (lap?32:0);
           const left = x - w / 2;
           const color = mapLabel(p, id, x, py, w, { open, story, current: origin === id });
           p.text(name, left + 43, py + 10, { size, weight: 600, color });
@@ -160,9 +164,10 @@ function mapScreen(game) {
             p.chip(status, x - p.measure(status, 13, 700) / 2 - 10, py + 48, { size: 13, h: 23, color: NAVY });
             continue;
           }
-          here.forEach((girl, i) => {
+          if(lap)stopwatch(g,left+w-18,py+21,13);
+          faces.forEach((girl, i) => {
             const ax = left + nameW + 51 + i * 36, ay = py + 6;
-            if (s.girls[girl].met) game.avatar(p, girl, ax, ay, 31);
+            if (lap || s.girls[girl].met) game.avatar(p, girl, ax, ay, 31);
             else {
               g.fillStyle = rgba(NAVY, .8);
               g.fill(ellipse(ax + 15, ay + 15, 15, 15));
@@ -371,6 +376,8 @@ async function placeScreen(game, placeId, visiting) {
       if (girl === 'linxia' && chapter === 1 && firstEveningStatus(s)?.phase === 'completed') {
         script = linxiaChapterOneAfterMeeting();
       }
+      const lap=girl==='linxia' && chapter===1 && reunion(s,girl);
+      if(lap?.id==='linxia-lap')script=linxiaChapterOneAfterLap(lap.line);
       let reader;
       if (girl === 'qingge' && chapter === 3) {
         game.saveQinggeBranch();
@@ -379,7 +386,8 @@ async function placeScreen(game, placeId, visiting) {
         script = qinggeChapterFour(s);
         reader = game.memoryScenes.track(`qingge-preparation-${qinggeFestivalRoute(s)}`);
       }
-      await playScript(game, script, { girl, reader });
+      const seen=await playScript(game, script, { girl, reader });
+      if(lap?.id==='linxia-lap' && seen.completed)finishReunion(s,girl,lap.id);
       sim.finishChapter(s, girl, chapter);
       game.save();
       game.toast(`${L(HEROINES[girl].name)} · ${L(['故事第 ', 'Story chapter '])}${chapter}${L([' 章 完成', ' complete'])}`, 'good');

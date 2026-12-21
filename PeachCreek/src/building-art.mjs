@@ -881,6 +881,33 @@ function scenery(g, kind, form, season) {
 
 const LANDMARKS = { yamen, gate: gatehouse, camp, gallery };
 
+// Foreground silhouettes survive the loss of fine atlas detail at county scale.
+function courtyard(g, kind, form, season) {
+  if (kind === 'yamen') {
+    for (const x of [74, 194]) flag(g, x, 69, 54, LACQUER);
+    path(g, [[97, 10], [111, 14], [157, 14], [171, 10], [157, 20], [111, 20]], '#294748', '#192e36', 1.4);
+    path(g, [[97, 10], [111, 14], [157, 14], [171, 10]], null, '#edba61', 2.2);
+  } else if (kind === 'granary') {
+    for (const x of [25, 76]) {
+      const y = x === 25 ? 61 : 56;
+      oval(g, x, y + 19, 21, 5, '#67543887');
+      path(g, [[x - 14, y], [x + 14, y], [x + 12, y + 17], [x - 12, y + 17]], '#c79147', WOOD, 1.4);
+      for (const dy of [5, 11]) path(g, [[x - 13, y + dy], [x, y + dy + 2], [x + 13, y + dy]], null, WOOD, 1.5);
+      path(g, [[x - 20, y], [x, y - 25], [x + 20, y], [x, y + 4]], '#edb13c', '#815529', 1.7);
+      for (let dx = -16; dx <= 16; dx += 5) path(g, [[x, y - 23], [x + dx, y + 1]], null, '#fff2a5', 1);
+      oval(g, x, y - 24, 3, 3, WOOD);
+    }
+  } else if (kind === 'brewery' || kind === 'dock') {
+    const x = kind === 'brewery' ? 75 : 26;
+    hall(g, { cx: x, base: 71, w: 34, h: 19, roofKind: 'blue', pitch: .76, post: WOOD }, form, season);
+    path(g, [[x - 21, 66], [x + 17, 66], [x + 22, 82], [x - 25, 82]], '#b18050', WOOD, 1.2);
+    for (let y = 68; y < 82; y += 4) path(g, [[x - 21, y], [x + 17, y]], null, '#f1c78a', 1.3);
+    if (kind === 'brewery') {
+      for (const dx of [-11, 0, 11]) pottery(g, x + dx, 76, 5, '#83432c');
+    } else flag(g, x - 12, 79, 46, '#28706d');
+  }
+}
+
 function sprite(kind, level, seasonNumber) {
   const key = `${kind}/${level}/${seasonNumber}`;
   const available = sheets.get(key);
@@ -906,6 +933,7 @@ function sprite(kind, level, seasonNumber) {
   else if (SPECIAL[kind]) SPECIAL[kind](g, form, season);
   else if (LANDMARKS[kind]) LANDMARKS[kind](g, form, season);
   else scenery(g, kind, form, season);
+  courtyard(g, kind, form, season);
   if (sheets.size === MAX_SPRITES) sheets.delete(sheets.keys().next().value);
   sheets.set(key, layer);
   return layer;

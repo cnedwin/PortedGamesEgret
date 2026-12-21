@@ -47,6 +47,10 @@ stronghold.
 | 手柄 · Gamepad | 摇杆 / 十字键移动光标，A 确定，B 取消，LB / RB 转视角，Y 下一个单位，X 威胁范围，Start 菜单，Select 结束回合，右摇杆平移 · stick or d-pad move, A confirm, B cancel, LB / RB turn, Y next unit, X threat, Start menu, Select end turn, right stick pans |
 | 触屏 · Touch | 点选单位和格子（移动时点一次看路线、再点一次确认），双指缩放，拖动平移，屏幕下方有结束回合、下一个、威胁范围、转视角、缩放按钮 · tap units and tiles (in a move, one tap shows the path, a second goes), pinch to zoom, drag to pan; buttons along the bottom |
 
+选中骑士时，金色蹄印标出能对已见敌军打出暴击的落点。点敌人反查，重复点选可切换路线。比较伤害、反击后，选蹄印试走。冲锋要求离回合起点恰好六格，绕行凑够六步无效。底座的星纹和双刻线区分双方。
+
+Select a knight to reveal gold hoofprints for critical hits against visible enemies. Pick an enemy to compare routes and damage, then pick a hoofprint to try the move. A charge must end exactly six tiles from the start of the turn. Detours do not count. Stars and twin bars distinguish the two armies.
+
 网址参数 · URL parameters：`?quality=low|medium|high`、`?backend=webgpu`、`?lang=en`、`?seed=`、`?battle=wheat|coves|spine`（直接开打 · straight into a battle）。
 
 ## 战役与迷雾 · Campaign and fog

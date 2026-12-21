@@ -347,27 +347,27 @@ export function createLanternUi(play,state,cb) {
       ...(name==='screen-controls'?{color:s=>s.controls?0x796032:C.ink}:{}),
     };
   }
+  let drawer=false;
   function buildHud() {
     const a=areas(),p=a.portrait,parts=[],bind={},cx=a.clothX,cy=a.clothY;
     const target=a.target,size=p?Math.max(28,Math.round(target*.32)):20;
-    const toolDefs=[
-      ['back','返回','Back','showcase',70],['lang','EN','中文','lang',61],
-      ['mute','音效','Effects','mute',80],['music','配乐','Music','music',80],
-      ['screen-controls','屏幕按键','On-screen','controls',114],['pause-play','暂停','Pause','pause',80],
-      ['full','全屏','Full screen','full',114],
+    const gap=p?10:6, w=Math.max(target,p?149:99);
+    const toolbarLeft=a.left+a.sw-12-3*w-2*gap, y=a.top+9;
+    actionTool('back','返回','Back','showcase',toolbarLeft,y,w,target,size,bind,parts);
+    actionTool('drawer','戏签','Tools','drawer',toolbarLeft+w+gap,y,w,target,size,bind,parts);
+    bind.drawer={text:()=>drawer?tr('收签','Close'):tr('戏签','Tools'),tap:()=>{drawer=!drawer;}};
+    actionTool('pause-play','暂停','Pause','pause',toolbarLeft+2*(w+gap),y,w,target,size,bind,parts,s=>!s.paused);
+    const tools=[
+      ['lang','EN','中文','lang'],['mute','音效','Effects','mute'],['music','配乐','Music','music'],
+      ['screen-controls','屏幕按键','On-screen','controls'],['full','全屏','Full screen','full']
     ];
-    let toolbarLeft=a.left+a.sw;
-    const toolVis={full:s=>Boolean(s.fullAvailable),'pause-play':s=>!s.paused};
-    if(p){
-      for(const [i,[name,zh,en,cbName]] of toolDefs.entries()){
-        const row=i<4?0:1,col=i<4?i:i-4,cols=row===0?4:3,w=(a.sw-28-(cols-1)*10)/cols;
-        actionTool(name,zh,en,cbName,a.left+14+col*(w+10),a.top+12+row*(target+11),w,target,['mute','music','screen-controls'].includes(name)?Math.max(25,size-3):size,bind,parts,toolVis[name]);
-      }
-    }else{
-      const widths=toolDefs.map(t=>Math.max(target,t[4])),total=widths.reduce((n,x)=>n+x,0)+6*5;
-      let x=a.left+a.sw-total-10;toolbarLeft=x;
-      toolDefs.forEach(([name,zh,en,cbName],i)=>{actionTool(name,zh,en,cbName,x,a.top+8,widths[i],target,['mute','music','screen-controls'].includes(name)?(english()?16:17):english()&&name==='full'?18:size,bind,parts,toolVis[name]);x+=widths[i]+5;});
-    }
+    const cols=p?3:2, tw=p?(a.sw-28-2*gap)/3:Math.max(153,target);
+    const inset=[];
+    tools.forEach(([name,zh,en,cbName],i)=>{
+      const x=a.left+a.sw-12-(cols-i%cols)*(tw+gap)+gap;
+      actionTool(name,zh,en,cbName,x,y+(1+Math.floor(i/cols))*(target+gap),tw,target,p?Math.max(23,size-5):18,
+        bind,inset,s=>drawer&&!s.paused&&(name!=='full'||s.fullAvailable));
+    });
     bind['lang'].text=()=>tr('EN','中文');
     bind.mute.text=s=>s.muted?tr('音效 关','Effects off'):tr('音效 开','Effects on');
     bind.music.text=s=>s.musicMuted?tr('配乐 关','Music off'):tr('配乐 开','Music on');
@@ -401,11 +401,12 @@ export function createLanternUi(play,state,cb) {
     bind['hair-ready']={text:s=>s.tuftReady?tr('身外身！','Ready!'):'',visible:s=>!s.controls};
 
     const tallyX=p?a.left+a.sw*.56:cx+730,tallyY=p?healthY:cy+target+22,tallyW=p?a.sw*.40:182;
-    if(!p)parts.push(box(tallyX-8,tallyY-4,tallyW+16,57,[],{color:C.ink,alpha:.76,border:{color:C.edge,width:1}}));
+    if(!p)parts.push(box(tallyX-8,tallyY-4,tallyW+16,57,[],{name:"tally-panel",color:C.ink,alpha:.76,border:{color:C.edge,width:1}}));
     parts.push(text('soldiers',tallyX,tallyY,tallyW,p?50:28,'—',p?31:22,{align:'right',color:C.pale,bold:true}),
       text('clock',tallyX,tallyY+(p?45:26),tallyW,p?45:27,'0:00',p?29:20,{align:'right',color:C.pale}));
-    bind.soldiers={text:s=>s.soldiers};
-    bind.clock={text:s=>s.clock||'0:00'};
+    if(!p)bind['tally-panel']={visible:()=>!drawer};
+    bind.soldiers={visible:()=>!drawer,text:s=>s.soldiers};
+    bind.clock={visible:()=>!drawer,text:s=>s.clock||'0:00'};
     const bossX=p?a.left+38:cx+307,bossY=p?Math.max(hairsY+68,cy-91):cy+88,bossW=p?a.sw-76:422,bossH=p?68:40;
     parts.push(box(bossX,bossY,bossW,bossH,[
       text('boss-name',9,0,p?196:107,bossH,'—',p?31:23,{bold:true,color:C.cream}),
@@ -425,8 +426,8 @@ export function createLanternUi(play,state,cb) {
     comboBaseX=comboX;comboW=comboWidth;
     parts.push(text('combo',comboX,comboY,comboWidth,p?68:50,'—',p?48:37,{align:'right',bold:true,color:p?0xf4b75b:C.red}),
       text('best',comboX,comboY+(p?76:62),comboWidth,p?43:31,'—',p?29:20,{align:'right',color:p?C.gold:C.ink}));
-    bind.combo={text:s=>typeof s.combo==='number'?(s.combo>=2?s.combo+' '+tr('连击','hits'):''):s.combo};
-    bind.best={text:s=>s.best};
+    bind.combo={visible:()=>!drawer,text:s=>typeof s.combo==='number'?(s.combo>=2?s.combo+' '+tr('连击','hits'):''):s.combo};
+    bind.best={visible:()=>!drawer,text:s=>s.best};
     // Put the compact readout on the wooden apron, not over actors' bodies.
     const crowdW=p?Math.min(a.sw-60,700):395,crowdX=p?a.left+(a.sw-crowdW)/2:cx+195;
     const crowdY=p?cy+548:cy+455,crowdH=p?50:28;
@@ -440,6 +441,7 @@ export function createLanternUi(play,state,cb) {
     bind.keys={visible:s=>!s.controls};
     parts.push(text('stats',a.left+16,p?cy+690:cy+468,a.sw-32,p?50:30,'—',p?23:16,{color:C.pale}));
     bind.stats={text:s=>String(s.stats??'').replaceAll('\n','  ·  ')};
+    parts.push(...inset);
     const native=make(tr('战斗界面','Battle HUD'),parts,bind,{gamepad:false});
     peachNodes=Array.from({length:maxHealth},(_,i)=>decorateSkin(native,'peach-'+i,p?'peachLarge':'peachSmall',healthSize,healthSize,g=>paintPeach(g,healthSize)));
     return native;
@@ -557,6 +559,7 @@ export function createLanternUi(play,state,cb) {
   }
   function refresh() {
     if(closed)return;
+    if(state.screen!=='play'||state.paused||state.error)drawer=false;
     const a=areas(),key=[state.screen,state.lang,a.w,a.h,a.left,a.top,a.sw,a.sh,a.target].map(v=>typeof v==='number'?Math.round(v*10)/10:v).join('|');
     if(key!==layoutKey){
       const reopen=modalKind==='trial'&&state.screen==='title'&&currentScreen==='title';

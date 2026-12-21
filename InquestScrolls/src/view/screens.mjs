@@ -229,7 +229,7 @@ export async function listScreen(app, layer) {
       const title = (zh ? '一二三四五六'[CASES.indexOf(c)] : CASES.indexOf(c) + 1) + ' · ' + c.title[lang];
       const status = !s.unlocked ? app.say('locked') : s.solved ? app.say('solved') : app.say('sealedOf', { n: s.sealed, m: s.pages });
       const detail = s.unlocked ? app.say('pouch') + ' ' + s.found + ' / ' + s.words + (s.hints ? '    ' + app.say('hintsUsed', {n:s.hints}) : '') : c.place[lang];
-      const flag = app.progress().cases[id]?.inference ? (zh ? '   ·   已对勘' : '   ·   Linked') : '';
+      const flag = (app.progress().cases[id]?.inference || app.progress().cases[id]?.widthCompared) ? (zh ? '   ·   已对勘' : '   ·   Linked') : '';
       const label = (text, line, colour, size) => at(type.label(card, text, { size: fitSize(type, text, size, available, line === 0), brush: line === 0, middle: true, colour }), tx, ty + (line + 0.5) * lineH);
       label(title, 0, s.unlocked ? INK : FAINT, tall ? 32 : 27);
       label(detail, 1, FAINT, tall ? 23 : 19);

@@ -105,3 +105,27 @@ test('only the initiating pointer can fire, using the actual release position', 
     await engine.dispose();
   }
 });
+
+import {createShotLog,sameRope,missNote} from '../src/play/last-shot.mjs';
+test('level three logs fixed-step high miss, remembers a restart, suppresses stale traces, and clears on cut',()=>{
+  const trace=createShotLog();
+  const sim=createLevelSim(loadMap('l03.tmj'),{trace});
+  assert.ok(sim.fire(-62,100));
+  for(let i=0;i<1200&&!sim.ready();i++)sim.update(1/60);
+  const shot=trace.last;
+  assert.match(missNote(shot),/偏高/);
+  assert.ok(shot.points.length>=3&&shot.points.length<=11);
+  assert.ok(shot.points.some(p=>p.x===shot.x&&p.y===shot.y));
+  assert.deepEqual([shot.angle,shot.power],[-62,100]);
+  assert.ok(sameRope(shot,sim.ropes[0]));
+  assert.ok(!sameRope(shot,{...sim.ropes[0],x:800}));
+  assert.ok(!sameRope(shot,{...sim.ropes[0],cut:true}));
+  sim.dispose();
+  const retry=createLevelSim(loadMap('l03.tmj'),{trace});
+  assert.ok(sameRope(shot,retry.ropes[0]));
+  assert.ok(retry.fire(-48,100));
+  for(let i=0;i<1200&&!retry.state.won;i++)retry.update(1/60);
+  assert.ok(retry.state.won);
+  assert.equal(trace.last,undefined);
+  retry.dispose();
+});

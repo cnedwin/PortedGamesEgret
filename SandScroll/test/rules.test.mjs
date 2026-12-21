@@ -241,3 +241,23 @@ test('every scroll can be finished by laying flat bands, and each takes longer t
   }
   assert.ok(times[0] < times[1] && times[1] < times[2], times.join(' < '));
 });
+
+test('spring keeps its first wash, counts every pigment and allows one-colour completion',()=>{
+  for(const order of [[1,2,5],[5,2,1],[2]]){
+    const game=createGame(27);
+    for(let pass=0;pass<12;pass++){
+      const n=20*cols;
+      game.color.fill(order[pass%order.length],game.color.length-n);
+      game.grains+=n;
+      game.unsettled=true;game.dirtyTop=rows-20;game.dirtyBottom=rows-1;
+      run(game,1);
+      assert.equal(game.cleared,(pass+1)*n);
+      assert.equal(progress(game),(pass+1)/12);
+      assert.equal(game.washes.first,order[0]);
+      assert.equal(Object.values(game.washes.amounts).reduce((a,b)=>a+b),game.cleared);
+    }
+    assert.ok(game.won);
+    assert.equal(game.cleared,48000);
+  }
+  for(const level of [1,2,3])assert.equal(createGame(27,level).washes,null);
+});

@@ -110,6 +110,48 @@ export function createRoundUi(game, ui, lease, { nameOf, sealOf, signed }) {
     ui.show('hand', { label: t('handTile', { tile: '' }).trim(), table: true, items });
   }
 
+  // Two equal cards keep all 34 possible improving kinds on one table.
+  // The visible count beside each atlas face is also named in the native UI.
+  function showTrial(plans) {
+    const items = [
+      panel('trial-paper', 284, 108, 804, 366, {
+        decorate(node, { w, h }) {
+          node.graphics.clear().lineStyle(2, 0xd5a66e).beginFill(0x0d2a30, .99).drawRoundRect(0, 0, w, h, 14).endFill();
+        }, decorative: true
+      }),
+      text('trial-prompt', t('trialPrompt'), 306, 117, 760, 32, { size: 22, color: 0xffedc6, bold: true, role: 'heading' }),
+      text('trial-legend', t('trialLegend'), 306, 150, 760, 28, { size: 18, color: 0xc9dcd1 })
+    ];
+    for (const [i, slot] of ['A', 'B'].entries()) {
+      const p = plans[i], x = 296 + i * 396, key = 'trial-' + slot;
+      const accent = i ? 0x98e7cf : 0xffcb91;
+      items.push(panel(key, x, 187, 384, 274, { decorative: true, decorate(node, { w, h }) {
+        node.graphics.clear().lineStyle(1, accent, .82).beginFill(i ? 0x16423f : 0x353733).drawRoundRect(0, 0, w, h, 9).endFill();
+      }}));
+      if (!p) {
+        items.push(text(key + '-slot', slot, x, 250, 384, 62, { size: 45, color: accent, align: 'center', bold: true }),
+          text(key + '-choose', t('trialChoose', { slot }), x, 326, 384, 32, { size: 21, color: PARCHMENT, align: 'center' }));
+        continue;
+      }
+      const count = t(p.shanten === 0 ? 'trialReady' : 'trialTotal', { n: p.shanten, k: p.draws.length, total: p.total });
+      const spoken = p.draws.map(d => tileName(d.tile) + ' ×' + d.unseen).join(', ');
+      items.push(tilePart(key + '-discard', p.kind, x + 12, 195, 44, 58),
+        text(key + '-name', t('trialDiscard', { slot, tile: tileName(p.kind) }), x + 66, 193, 308, 30,
+          { size: 21, color: accent, bold: true }),
+        text(key + '-total', count, x + 66, 224, 308, 27, { size: 18, color: PARCHMENT, role: 'status', label: count + ' · ' + spoken }),
+        text(key + '-why', t(p.reason), x + 12, 254, 360, 26, { size: 18, color: 0xdbe1d5 }));
+      if (!p.draws.length) items.push(text(key + '-dry', t('trialDry'), x + 12, 323, 360, 48,
+        { color: accent, align: 'center' }));
+      p.draws.forEach(({ tile, unseen }, j) => {
+        const left = x + 9 + j % 9 * 41, top = 284 + Math.floor(j / 9) * 43;
+        items.push(tilePart(key + '-tile-' + j, tile, left, top, 28, 39),
+          text(key + '-copies-' + j, unseen, left + 27, top, 14, 38,
+            { color: accent, size: 17, bold: true, align: 'center', decorative: true }));
+      });
+    }
+    ui.show('trial', { label: t('trial'), table: true, items });
+  }
+
   function showActions(options) {
     if (!options.length) return ui.hide('actions');
     const size = getLanguage() === 'zh' ? 27 : 23;
@@ -357,7 +399,7 @@ export function createRoundUi(game, ui, lease, { nameOf, sealOf, signed }) {
       ...dialogVariants(items, phone, portrait) });
   }
   return {
-    showTools, showHand, showActions, showChow, showResult, showFinal,
+    showTools, showHand, showTrial, showActions, showChow, showResult, showFinal,
     closeResult() {
       repaintResult = null;
       ui.hide('result');

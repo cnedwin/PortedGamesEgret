@@ -28,6 +28,14 @@ export function linxiaChapterOneAfterMeeting() {
   });
 }
 
+export function linxiaChapterOneAfterLap(line) {
+  return CHAPTERS_SCRIPT.linxia[1].map(step=>{
+    if(step===LINXIA_FIRST_GREETING[0]) return ['linxia','smile',...line];
+    if(step===LINXIA_FIRST_GREETING[1]) return ['linxia','joy','「走吧，跑一圈！輸的人請客！」','“One lap! Loser buys the drinks!”'];
+    return step;
+  });
+}
+
 export const CHAPTERS_SCRIPT = {
   qingge: {
     1: [

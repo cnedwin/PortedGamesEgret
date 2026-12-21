@@ -649,6 +649,16 @@ function drawCourtyard(g, state, season) {
     [1280, 310, 23], [1325, 306, 28], [1639, 294, 26], [1677, 308, 27], [1822, 311, 17], [2197, 307, 28]]) {
     meadowTree(g, x, y, size, season, size % 2 === 0);
   }
+  const cx = yamen.x + yamen.w / 2;
+  polygon(g, [[cx - 18, 335], [cx + 18, 335], [cx + 32, 377], [cx - 32, 377]], '#776550');
+  for (let row = 0; row < 6; row++) {
+    const w = 16 + row * 2.4;
+    g.fillStyle = row % 2 ? '#e4d5b5' : '#cfbe9d';
+    g.fillRect(cx - w, 335 + row * 7, w * 2, 6);
+    g.fillStyle = '#8a775a';
+    g.fillRect(cx + (row % 2 ? 2 : -5), 335 + row * 7, 1, 6);
+  }
+  for (const sign of [-1, 1]) roadsideLantern(g, cx + 31 * sign, 362);
   paintFacility(g, 'yamen', state.rank, yamen, season);
   if (state.defence.camp) paintFacility(g, 'camp', state.defence.camp, camp, season);
 }
@@ -824,7 +834,7 @@ function patchList(previous, next) {
 export function paintCounty(g, options) {
   const season = Number.isInteger(options.season) && options.season >= 0 && options.season < SEASON.length ? options.season : 0;
   const scenic = Boolean(options.scenic);
-  const inputs = { ...options, season, scenic, planning: !scenic && Boolean(options.planning) };
+  const inputs = { ...options, season, scenic, planning: Boolean(options.planning) };
   const next = captureCounty(g, inputs);
   const patches = patchList(painted.get(g), next);
   if (patches?.length === 0) return null;

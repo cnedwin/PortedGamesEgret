@@ -55,7 +55,7 @@ export function bindPortraitControls({ screen, settingsOpen }) {
       for (const button of buttons.slice(1)) button.disabled = blocked || inDialogue;
       hintButton.textContent = hint?.button ?? '提示';
       hintButton.disabled = blocked || inDialogue || !ready;
-      closeHint.hidden = hint?.button !== '对准';
+      closeHint.hidden = !hint || hint.button === '收起';
       closeHint.disabled = closeHint.hidden || blocked || inDialogue;
     }
   };

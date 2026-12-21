@@ -13,7 +13,7 @@ import { dailyChallenge } from './daily.mjs';
 import { recordDailyRound, recordRound, recordUnpaint } from './saves.mjs';
 import { getLanguage, t } from './i18n.mjs';
 import { createPlayView } from './view/play.mjs';
-import { KAI, createScrollPainter, drawPanel, mountScroll, paintScroll } from './view/scroll.mjs';
+import { KAI, createScrollPainter, drawPanel, mountScroll, paintScroll, stampWash } from './view/scroll.mjs';
 
 /** A screen's common parts: its scope, its kit and its root container. */
 function begin(app, prefix) {
@@ -265,9 +265,11 @@ export async function playScreen(app, { level = 0, resume = false, paused = fals
     : (app.round = createGame(daily?.seed ?? app.seed + app.rounds++, daily?.level ?? level));
   const endless = Boolean(game.level.endless);
   let ended = settlement ?? null;
+  let keyHelp;
   const view = await createPlayView(app, scope, root, kit, game, {
     words: t,
     locale: locale(),
+    showKeys(on){if(keyHelp)keyHelp.display.visible=on;},
     ended(won) {
       if (ended) return;
       app.sound.play(won ? 'won' : 'lost');
@@ -295,16 +297,17 @@ export async function playScreen(app, { level = 0, resume = false, paused = fals
     small: true,
     onActivate: () => pause(true)
   });
-  const heading = daily ? t('dailyHeader', { day: daily.day }) : t('level_' + game.level.id);
+  const heading = daily ? t('dailyHeader', { day: daily.day }) :
+    t('level_' + game.level.id)+(game.washes?' · '+t('shadeIntro'):'');
   if (daily || !tall) await kit.label(root, heading, {
-    x: tall ? 36 : 22, y: 26, size: tall ? 14 : 16, weight: tall ? 700 : 400,
+    x: tall ? 36 : 22, y: 26, size: tall ? 14 : (game.washes?13:16), weight: tall ? 700 : 400,
     color: tall ? 0x3b2516 : 0xc8b48a, family: SANS
   });
   // The keys, for a keyboard: under the tray on a tall stage, in the left column on a wide one, under the scroll's name.
   if (tall) {
     if (!app.touch) await kit.label(root, t('keys'), { x: 0, y: height - 22, size: 13, color: 0x9c8a6a, family: SANS, align: 'center', width });
   } else {
-    if (!app.touch) await kit.label(root, t('keys').replaceAll(' · ', '\n'), { x: 24, y: 205, size: 14, color: 0xc5b293, family: SANS, lineHeight: 19 });
+    if (!app.touch) keyHelp=await kit.label(root, t('keys').replaceAll(' · ', '\n'), { x: 24, y: 205, size: 14, color: 0xc5b293, family: SANS, lineHeight: 19 });
   }
   if (paused) await pause(true);
   return {
@@ -315,10 +318,11 @@ export async function playScreen(app, { level = 0, resume = false, paused = fals
     get paused() { return view.paused; },
     get settlement() { return ended; },
     keys: view.controls,
+    get detail(){return view.detail;},
     update(seconds) {
       view.update(seconds);
       if (ended && !view.paused && (ended.wait -= seconds) <= 0) {
-        const result = { ...ended, level: game.levelIndex, painting: game.painting, paintings: game.paintings, score: game.score, share: progress(game), time: game.time, pieces: game.pieces, chain: game.bestChain, daily };
+        const result = { ...ended, washes:game.washes, level: game.levelIndex, painting: game.painting, paintings: game.paintings, score: game.score, share: progress(game), time: game.time, pieces: game.pieces, chain: game.bestChain, daily };
         ended = null;
         void app.go('end', result);
       }
@@ -456,12 +460,25 @@ export async function endScreen(app, result) {
     sh = Math.round(sw / 4),
     sy = py + (tall ? 136 : 112),
     painter = createScrollPainter(painting, { width: 960, height: 240 });
-  painter.paint(won ? 1 : share);
+  painter.paint(won ? 1 : share,result.washes);
+  const hue=result.washes?.first;
+  if(hue&&won){
+    const stamp=await kit.button({
+      x:tall?width/2-82:px+pw-128,y:tall?sy+sh+18:sy+28,
+      width:tall?164:112,height:46,small:true,tone:'cinnabar',
+      text:t(result.stamped?'shadeRemove':'shadeSeal'),
+      onActivate(){
+        result.stamped=!result.stamped;
+        void stamp.setText(t(result.stamped?'shadeRemove':'shadeSeal'));
+        app.backdrop.repaint();
+      }
+    });
+  }
   await kit.label(root, won ? t('won') : t('lost'), { x: px, y: py + (tall ? 30 : 22), size: tall ? 40 : 36, weight: 700, color: 0xf1d79a, family: KAI, align: 'center', width: pw });
   const subtitle = daily ? t('dailyHeader', { day: daily.day })
     : scroll.endless ? t('level_endless') + ' · ' + t('paintingsDone', { n: paintings }) : t('level_' + scroll.id);
-  await kit.label(root, subtitle, { x: px, y: py + (tall ? 90 : 74), size: 16, color: 0xc8b48a, family: SANS, align: 'center', width: pw });
-  let y = sy + sh + (tall ? 36 : 26);
+  await kit.label(root, subtitle+(hue?' · '+t('shade'+hue):''), { x: px, y: py + (tall ? 90 : 74), size: 16, color: 0xc8b48a, family: SANS, align: 'center', width: pw });
+  let y = sy + sh + (tall ? (hue&&won?84:36) : 26);
   await kit.label(root, t('finalScore', { score: score.toLocaleString(locale()) }), { x: px, y, size: 28, weight: 700, color: PAPER, align: 'center', width: pw });
   y += 42;
   if (daily || best) {
@@ -503,6 +520,7 @@ export async function endScreen(app, result) {
     drawPanel(g, px, py, pw, bottom - py);
     mountScroll(g, { x: (width - sw) / 2, y: sy, w: sw, h: sh });
     g.drawImage(painter.canvas, (width - sw) / 2, sy, sw, sh);
+    if(hue&&result.stamped)stampWash(g,hue,(width-sw)/2+12,sy+10,38);
   });
   return { ...s, focusFirst: () => again.focus(false), escape: () => app.go('title'), confirm: advance };
 }

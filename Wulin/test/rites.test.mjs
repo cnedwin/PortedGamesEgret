@@ -189,3 +189,41 @@ test('invalid bond depth or a mismatched retreat receipt cannot survive a reload
   receipt.discovery.value=10;
   assert.ok(deserialize(serialize(w)).ok);
 });
+
+import {conferRite} from '../src/core/rites.mjs';
+test('a bond is per pair, advice or pledge survives save, and XP is paid once',()=>{
+  for(const friends of [true,false]){
+    let w=game();
+    const first=start(w),[lead,mate]=first.pair;
+    for(const [i,k] of first.code.entries())play(w,!friends&&!i?1-k:k);
+    w.day=90;
+    const other=riteView(w).list[2].id;
+    const fresh=deserialize(serialize(w)).state;
+    assert.ok(beginRite(fresh,{season:1,lead,mate:other}));
+    assert.equal(riteView(fresh).tie,undefined);
+    assert.ok(!conferRite(fresh,{season:1,lead,mate:other,choice:'pledge'}));
+    assert.ok(beginRite(w,{season:1,lead:mate,mate:lead}));
+    const data={season:1,lead:mate,mate:lead,choice:friends?'revise':'pledge'};
+    const {code,junior}=riteView(w);
+    assert.ok(!conferRite(w,{...data,season:0}));
+    if(friends){
+      assert.ok(!conferRite(w,data));
+      play(w,code[0]);play(w,1-code[1]);
+    }
+    assert.ok(conferRite(w,data));
+    w=deserialize(serialize(w)).state;
+    assert.ok(!conferRite(w,data));
+    const before=w.rites.pair.map(id=>w.persons[id].xp);
+    for(const move of code.slice(w.rites.steps.length))play(w,move);
+    const {won,xp,awards}=w.rites.receipt;
+    assert.ok(won);
+    if(!friends){
+      assert.ok(awards[junior]>xp&&awards[0]+awards[1]===xp*2);
+      assert.deepEqual(w.rites.pair.map((id,i)=>w.persons[id].xp-before[i]),awards);
+    }else assert.equal(awards,undefined);
+    w=deserialize(serialize(w)).state;
+    const saved=serialize(w);
+    assert.ok(!playRite(w,{...data,step:2,move:code[2]}));
+    assert.equal(serialize(w),saved);
+  }
+});

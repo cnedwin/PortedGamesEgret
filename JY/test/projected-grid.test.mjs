@@ -17,3 +17,31 @@ test('actual engine Graphics accepts the projected overlay and reuses unchanged 
     assert(grid.draw({...state,result:true}));
   }finally{sprite.dispose()}
 });
+test('friendly seals, broken enemy arcs, brush and four destination corners work on move and skill', () => {
+  const root = {x:150,y:150,scaleX:1,scaleY:1};
+  const grid = createProjectedGrid(graphics,{width:640,height:360,root,project:(x,y)=>[(x-y)*18,(x+y)*9]});
+  const roles = [{id:0,x:1,y:1,side:0},{id:1,x:1,y:2,side:1}];
+  const cursor = {x:3,y:1};
+  const state = {result:null,turn:roles[0],canAct:true,roles,selection:{type:'move',cells:[{x:2,y:1},cursor]}};
+  calls.length=0;
+  grid.draw(state,cursor,{path:state.selection.cells});
+  assert.equal(calls.filter(c=>c[0]==='drawEllipse').length,2);
+  assert.equal(calls.filter(c=>c[0]==='beginFill').length,4);
+  assert(calls.some(c=>c[2]===0xff956f));
+  assert(calls.some(c=>c[2]===0xffdf83));
+  calls.length=0;
+  state.selection={type:'magic',cells:[roles[1]]};
+  grid.draw(state,roles[1],{targets:[roles[1]],cells:[roles[1]]});
+  assert(calls.some(c=>c[2]===0xffd6a3));
+  roles[1].dead=true;
+  calls.length=0;
+  assert(grid.draw(state,roles[1],{targets:[roles[1]],cells:[roles[1]]}));
+  assert(!calls.some(c=>c[2]===0xff956f));
+});
+
+test('diagonal health bars leave horizontal space while distant rows stay over their roles',async()=>{
+  const {arrangeGauges}=await import('../web/projected-grid.mjs');
+  const bars=arrangeGauges([{x:36,y:18,span:26},{x:18,y:9,span:26},{x:36,y:36,span:26}]);
+  assert(bars[1].x-bars[0].x>=30);
+  assert.equal(bars[2].x,36);
+});

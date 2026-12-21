@@ -156,6 +156,8 @@ export function createGame(seed, levelIndex = 0) {
     pigments: [...LEVELS[levelIndex].pigments],
     painting: LEVELS[levelIndex].painting ?? LEVELS[levelIndex].paintings[0],
     paintings: 0,
+    // Descriptive only. Neither the drawing nor a seal consumes the round RNG.
+    washes: levelIndex===0 ? { first:0, amounts:{1:0,2:0,5:0} } : null,
     crackers: CRACKER.start,
     nextCracker: CRACKER.every,
     serial: 0,
@@ -434,6 +436,10 @@ function vanish(game, run) {
   }
   game.grains -= run.size;
   game.cleared += run.size;
+  if(game.washes){
+    game.washes.first ||= run.pigment;
+    game.washes.amounts[run.pigment]+=run.size;
+  }
   mark(game, run.minY);
   mark(game, run.maxY);
   game.unsettled = true;

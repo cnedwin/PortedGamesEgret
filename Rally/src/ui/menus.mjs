@@ -1,3 +1,4 @@
+import { stations } from "../trial-corners.mjs";
 import { COURSES, courseById } from '../rally-courses.mjs';
 import {paintTitle,vignette} from './lettering.mjs';
 // Responsive native screens. The 3D scene stays mounted: the select preview is only a safe stage-space region.
@@ -176,9 +177,52 @@ function pause(k,entry,screen,lang,changed,switchLanguage){
   const touchHelp=lang==='zh'?'自动油门 · 左手转向，右手按住漂移，出弯松开。点灯笼使用道具。':'Auto throttle. Steer with your left thumb. Hold drift, then release. Tap the lantern for an item.';
   block(k,screen.touch?touchHelp:t.help,row(54),{size:14,minSize:11,color:T.muted,weight:500});
 }
+function coach(k,review,area,zh){
+  const {current,best,advice}=review;
+  const tip={
+    wide:['入弯贴近内侧玉石标','Turn in toward the jade inlay'],
+    late:['过弯心后提前松漂移','Release drift sooner after the apex'],
+    unwind:['出弯松开方向键回正','Ease off steering on exit'],
+    commit:['入弯持续转向，过弯心再回正','Hold the turn until the apex'],
+    clean:['保留切弯线，回正后全油门','Keep this line and accelerate on exit']
+  }[advice][zh?0:1];
+  const {x,y,width:w,height:h}=area;
+  const title=(zh?'弯道 ':'Turn ')+current.turn+'   ·   '+tip;
+  block(k,title,rect(x,y,w,24),{size:16,color:T.gold,weight:850,align:'center'});
+  const panels=split(rect(x,y+27,w,h-27),best?2:1,8);
+  panels.forEach((box,i)=>{
+    const t=i?best:current;
+    const color=i?T.gold:0x8af3db;
+    const g=k.panel(box,{fill:T.jade,border:T.jadeLight,radius:6}).graphics;
+    const width=box.width,height=box.height,span=Math.max(15,height-52);
+    const px=d=>12+(d+20)*(width-24)/52;
+    // Straighten the course frame. Up is the inner edge for either turn.
+    const py=v=>28+span*(.5-Math.max(-1,Math.min(1,v*.01))*current.side*.47);
+    const path=(ink,weight,points)=>{
+      g.lineStyle(weight,ink).moveTo(...points[0]);
+      for(const p of points.slice(1))g.lineTo(...p);
+      g.lineStyle(0);
+    };
+    for(const edge of [100,-100])path(0x739394,1,[[px(-20),py(edge)],[px(32),py(edge)]]);
+    path(T.gold,2,[[px(0),28],[px(0),28+span]]);
+    const points=stations.map((d,j)=>[px(d),py(t.line[j])]);
+    path(color,3,points);
+    if(t.exit!==null){
+      const idx=stations.findIndex(d=>d>=t.exit),j=Math.max(1,idx<0?stations.length-1:idx);
+      const f=(t.exit-stations[j-1])/(stations[j]-stations[j-1]);
+      const ey=points[j-1][1]*(1-f)+points[j][1]*f;
+      g.lineStyle(2,T.ink).beginFill(T.paper).drawCircle(px(t.exit),ey,4).endFill().lineStyle(0);
+    }
+    const row=(s,dy,c)=>block(k,s,rect(box.x+3,box.y+dy,width-6,21),{size:14,weight:800,align:'center',color:c,wrap:false});
+    const legend=i?(zh?'个人最佳':'Best'):(zh?'本圈':'This lap');
+    row(legend+'  '+(t.estimated?'≈':'')+t.speed+' km/h',2,color);
+    row((zh?'回正 ':'Unwind ')+(t.exit===null?'—':'+'+t.exit+' m'),height-22,T.paper);
+  });
+}
+
 function trialResults(k,entry,screen,lang) {
   const {game,handlers}=entry.model,data=game.trialData,t=TEXT[lang],zh=lang==='zh';
-  const width=Math.min(530,screen.width-20),h=Math.min(380,screen.height-16);
+  const width=Math.min(576,screen.width-20),h=Math.min(data.review?510:380,screen.height-16);
   const box=centered(screen.width,screen.height,width,h);
   framedPanel(k,box,{accent:false});
   const x=box.x+16,w=box.width-32;
@@ -190,17 +234,23 @@ function trialResults(k,entry,screen,lang) {
     (zh?'此前最佳  ':'Previous best  ')+time(data.previousBest);
   const summary=best+'   /   '+(zh?'完美切弯  ':'Apexes  ')+data.apexCount+' / '+data.apexTotal;
   block(k,summary,rect(x,box.y+91,w,24),{size:15,align:'center',color:T.muted});
-  const rh=(h-210)/3;
+  const compact=h<405;
+  const rh=compact?39:46;
+  const timing=split(rect(x,box.y+117,w,rh),3,6);
   data.splits.forEach((seconds,index)=>{
-    const y=box.y+119+rh*index,prev=data.previousSplits[index];
+    const prev=data.previousSplits[index];
     const delta=prev===undefined?'—':((seconds>prev?'+':'')+(seconds-prev).toFixed(2)+' s');
-    k.panel(rect(x,y,w,rh-4),{fill:T.jade,border:T.jadeLight,radius:4});
-    for (const [i,value] of [(zh?'赛段 ':'Sector ')+(index+1),time(seconds),delta].entries())
-      block(k,value,rect(x+i*w/3,y,w/3,rh-4),{align:'center',size:16,weight:800,wrap:false,
-        color:i<2?T.paper:prev===undefined?T.muted:seconds>prev?T.coral:0x96f3d2});
+    const r=timing[index];
+    k.panel(r,{fill:T.jade,border:T.jadeLight,radius:4});
+    block(k,'S'+(index+1)+'  '+time(seconds),rect(r.x+2,r.y+1,r.width-4,rh/2),
+      {align:'center',size:15,weight:800,wrap:false});
+    block(k,delta,rect(r.x,r.y+rh/2,r.width,rh/2),
+      {align:'center',size:14,wrap:false,color:prev===undefined?T.muted:seconds>prev?T.coral:0x96f3d2});
   });
+  if(data.review)coach(k,data.review,rect(x,box.y+120+rh,w,h-212-rh),zh);
   const info=!data.valid?(zh?'本次成绩无效':'Invalid run'):data.record&&!data.saved?
     (zh?'存储不可用，纪录未保存':'Storage unavailable. Record not saved.'):
+    data.review?(zh?'上侧为内线   ·   金线为弯心   ·   白点为回正':'Inside at top   /   Gold apex   /   White unwind'):
     (zh?'再来一局，挑战最佳影车':'Race your best ghost next time');
   block(k,info,rect(x,box.y+h-88,w,22),{size:13,color:T.muted,align:'center'});
   const [menu,again]=split(rect(x,box.y+h-61,w,48),2,7);

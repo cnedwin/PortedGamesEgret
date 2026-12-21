@@ -133,6 +133,10 @@ Rights to the original works and artwork belong to their respective holders. Dis
 
 Set out from the village, walk the world map and its places, talk to people, follow the story and recruit companions. Fights are classic turn-based battles on a grid: on each of your turns choose to move, use a martial art, an item or a thrown weapon, or rest, until every enemy is down. Progress is kept in the browser.
 
+主动邀请失败且原对白没有解释原因时，旅途笔记会提醒你腾出位置，或留下一条关于对方态度的线索。战斗中，实线与虚线底座区分双方，笔锋金圈标出当前行动者，细线表示路径，实心四角标出终点。
+
+When you invite a companion and the dialogue leaves the refusal unexplained, a travel note hints at party space or the companion’s attitude. Solid and broken rings distinguish allies from enemies. A gold brushstroke marks the active fighter, thin lines trace movement, and four filled corners mark the destination.
+
 | 操作 · Action | 键盘 · Keyboard | 触屏和鼠标 · Touch and mouse | 手柄 · Gamepad |
 |---|---|---|---|
 | 行走 · Walk | 方向键 / WASD · arrows or WASD | 拖动摇杆或点地面寻路，点另一处改道 · drag the stick or tap terrain to travel, then tap again to reroute | 十字键 · d-pad |

@@ -25,7 +25,7 @@ import { DIFFICULTIES, SONGS } from './sim/songs.mjs';
 import { createScreens } from './ui/screens.mjs';
 import { SKIN } from './ui/skin.mjs';
 import { PADS, drawStageFrame, openPlayPage } from './ui/stage-ui.mjs';
-import { chooseReprise } from './sim/reprise.mjs';
+import { chooseReprise, rehearse } from './sim/reprise.mjs';
 import { SCENERY, createTheatre } from './theatre.mjs';
 import { INSTRUMENTS, createView } from './view.mjs';
 
@@ -330,7 +330,9 @@ function frame(seconds) {
     view.missed();
     if (app.lessonSkills) setLessonFeedback({ key: 'timingMissedHint' });
   }
-  company.frame(time, app.song.bpm, app.run.combo);
+  const next=app.chart.notes[app.run.next];
+  const space=!next||next.t-time>.36;
+  company.frame(time, app.chart.bpm, app.run.combo,space);
   view.show(app.run, time, speedOf(), seconds);
   app.hud.scoreLine = t('score', { n: app.run.score });
   app.hud.progress = Math.max(0, Math.min(1, time / app.chart.end));
@@ -338,7 +340,7 @@ function frame(seconds) {
   if (app.mode !== 'song') paintCoach(time);
   if (app.run.done) finish();
 }
-const speedOf = () => (app.mode === 'lesson' ? 275 : 260 * settings().speed);
+const speedOf = () => (app.mode === 'lesson' ? 275 : 260 * settings().speed * (app.reprise?.rate ?? 1));
 
 function updateRally(result, time) {
   if (!app.encore) return;
@@ -401,7 +403,7 @@ function paintCoach(time) {
     return;
   }
   if (app.mode === 'reprise') {
-    coach.label = t('repriseBeats', app.reprise);
+    coach.label = (app.reprise.rate===.8?'80%  ':'100%  ')+t('repriseBeats', app.reprise);
     coach.hint = t('repriseHint');
     coach.phase = 'lesson';
     coach.barShown = false;
@@ -541,7 +543,7 @@ async function startSong(id, difficulty, { step = null, completed = [], reprise 
   screens.stack.open(screens.SCREENS.play);
   arrange();
   try {
-    const [voice] = await game.loading([lesson || reprise ? sound.clicks(app.chart.beats + 2, 60 / song.bpm, LEAD.seconds) : sound.start(song)], { label: t('loading') });
+    const [voice] = await game.loading([lesson || reprise ? sound.clicks(app.chart.beats + 2, 60 / app.chart.bpm, LEAD.seconds) : sound.start(song)], { label: t('loading') });
     if (!voice) throw new Error('The backing voice did not start.');
   } catch (cause) {
     console.warn('Opera Drums score could not start', cause);
@@ -591,12 +593,12 @@ function finish() {
   app.result = { ...result, best, kept, passage, mode: app.mode, skills: [...(app.lessonSkills ?? [])] };
   app.screen = 'end';
   sound.stop();
-  sound.cue?.(isLesson || result.cleared ? 'clear' : 'retry');
+  sound.cue?.(isLesson || passage?.rate===.8 || result.cleared ? 'clear' : 'retry');
   playPage = null;
   showMenus();
   screens.stack.closeAll();
   screens.stack.open(screens.SCREENS.end);
-  say(drill ? t('repriseReport', { before: passage.original.great, after: result.counts.great, n: result.counts.miss }) : isLesson ? t('practiceLearned', { n: app.result.skills.length }) : `${t(result.rank)}, ${t('score', { n: result.score })}`);
+  say(passage?.rate===.8 ? t('slowReport') : drill ? t('repriseReport', { before: passage.original.great, after: result.counts.great, n: result.counts.miss }) : isLesson ? t('practiceLearned', { n: app.result.skills.length }) : `${t(result.rank)}, ${t('score', { n: result.score })}`);
   focusSoon(app.result.mode === 'lesson' ? 'play-song' : app.result.cleared && app.result.mode === 'song' && app.song.id === 'qiba' && app.difficulty === 'easy' ? 'encore-next' : 'again');
 }
 
@@ -736,7 +738,7 @@ const act = {
     startSong(app.song.id, app.difficulty, { step: app.lessonStep, completed: app.lessonCompletedBefore, reprise: app.reprise });
   },
   again: () => startSong(app.song.id, app.difficulty, { reprise: app.reprise }),
-  drill: () => startSong(app.song.id, app.difficulty, { reprise: app.result.passage }),
+  drill: slow => startSong(app.song.id, app.difficulty, { reprise: rehearse(app.result.passage,slow) }),
   fullSong: () => startSong(app.song.id, app.difficulty),
   quit(focusName) {
     sound.resume();

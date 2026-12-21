@@ -85,6 +85,12 @@ export function createView(game, lease) {
     g.lineStyle(7, LACQUER, 0.88).drawRoundRect(x, y, w, h, 15);
     g.lineStyle(3.5, COPPER, 1).drawRoundRect(x, y, w, h, 15);
   }, handFeedback);
+  const badges = ['A', 'B'].map((slot, i) => {
+    const badge = game.sprite(g => g.lineStyle(2, 0xffda9e).beginFill(i ? 0x165950 : 0x8c4027).drawCircle(0, 0, 14).endFill(), handFeedback);
+    game.text(slot, { layer: badge, size: 20, x: 0, y: 0, align: 'center', baseline: 'middle', bold: true, color: 0xfff9e2 });
+    badge.visible = false;
+    return badge;
+  });
   selection.visible = false;
   let selectedId = null;
   let shown = [];
@@ -126,10 +132,11 @@ export function createView(game, lease) {
    * Show the player's hand: `tiles` is [{ id, kind }] in order; `drawnApart` sets the last apart; `selected` is an
    * id raised; `ready` a set of ids marked; `moving` lets tiles glide to their places.
    */
-  function showHand(tiles, { drawnApart = false, selected = null, ready = new Set(), moving = true, slots = handSlots(tiles.length, drawnApart) } = {}) {
+  function showHand(tiles, { drawnApart = false, selected = null, trial = null, ready = new Set(), moving = true, slots = handSlots(tiles.length, drawnApart) } = {}) {
     const
       before = new Map(shown.map((s) => [s.id, s.bitmap]));
     const next = [];
+    for (const badge of badges) badge.visible = false;
     tiles.forEach(({ id, kind }, i) => {
       let bitmap = before.get(id);
       before.delete(id);
@@ -138,10 +145,16 @@ export function createView(game, lease) {
         bitmap = tile(kind);
         handLayer.addChild(bitmap);
       } else bitmap.sourceRect = frameOf(kind);
-      const raised = id === selected,
+      const index = trial?.indexOf(id) ?? -1;
+      const raised = id === selected || index >= 0,
         at = { ...slots[i], y: slots[i].y - (raised ? 18 : 0) },
         animate = !fresh && moving && !game.reducedMotion;
-      if (raised) {
+      if (index >= 0) {
+        const badge = badges[index];
+        badge.x = at.x;
+        badge.y = at.y + CELL.height * at.scale * .42;
+        badge.visible = true;
+      } else if (raised) {
         if (!selection.visible || selectedId !== id) place(selection, animate ? { ...at, x: bitmap.x, y: bitmap.y } : at);
         selection.visible = true;
         slide(selection, at, animate);
@@ -256,6 +269,7 @@ export function createView(game, lease) {
     handTargets.delete(selection);
     selectedId = null;
     for (const mark of marks) mark.visible = false;
+    for (const badge of badges) badge.visible = false;
     for (const child of [...flyLayer.children ?? []]) flyLayer.removeChild(child);
     for (const child of [...wordLayer.children ?? []]) game.remove(child);
   }

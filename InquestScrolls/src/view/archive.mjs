@@ -3,7 +3,7 @@
 import { Sprite } from '@egret/engine';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { CASES } from '../sim/cases/index.mjs';
-import { inquiry } from '../sim/inquiry.mjs';
+import { inquiry, widthFinding } from '../sim/inquiry.mjs';
 import { breakLines } from './plainText.mjs';
 import { at, fitSize, hitBox, kids, shown, touchHeight, WOOD, FAINT } from './ui.mjs';
 import { INK, PAPER, VERMILION } from './type.mjs';
@@ -112,7 +112,8 @@ export function openArchive(layer, app, saved) {
     const st = records[current.id], record = inquiry(current, st, lang);
     const sections = [
       ['outro', t('结案', 'Closing'), current.outro[lang].join('\n')],
-      ...(record.linked ? [['finding', t('对勘', 'Finding'), record.question + '\n' + record.finding]] : []),
+      ...(record.linked || widthFinding(current,st,lang) ? [['finding',t('对勘','Finding'),
+        [record.linked && record.question,record.finding,widthFinding(current,st,lang)].filter(Boolean).join('\n')]] : []),
       ['notes', app.say('notes'), st.notes || t('本案未留笔录。', 'No notes for this case.')]
     ];
     const entry = sections.find(([key]) => key === section) ?? sections[0];

@@ -345,7 +345,9 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
     if(bannerData){
       const age=now-bannerStart,kind=bannerData.kind,base=kind==='count'?88:kind==='small'?32:56;
       const swell=view.reducedMotion?1:1+.2*Math.sin(clamp(age/.35)*Math.PI),r=bannerArea;
-      banner.setColor(kind==='count'?PAPER:GOLD);banner.rect(r.x,r.y,r.w,r.h,base*swell);
+      const start=kind==='count'||kind==='start-go';
+      banner.setColor(kind==='count'?PAPER:GOLD);
+      banner.rect(r.x,start?r.y-r.h*.78:r.y,r.w,r.h,start?base*.83*swell:base*swell);
     }
     const showApex=now<apexUntil&&!kart.wrongWay&&!kart.finished;
     fade(apexGroup,showApex?(view.reducedMotion?1:(apexUntil-now)/.2):0);
@@ -378,7 +380,7 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
       const mine=game.human?.index;
       for(const event of events){
         if(event.type==='count')announce({type:'count',n:event.n},.9,'count');
-        else if(event.type==='go')announce({type:'go'},.65,'start-go');
+        else if(event.type==='go')announce({type:'go'},.39,'start-go');
         else if(event.kart!==mine)continue;
         else if(event.type==='lap'&&event.final)announce({type:'finalLap'},2.2,'final');
         else if(event.type==='lap')announce({type:'lap',lap:event.lap,laps:game.laps},1.6);

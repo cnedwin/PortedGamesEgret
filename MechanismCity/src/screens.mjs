@@ -377,6 +377,7 @@ export async function selectScreen(app, { focus } = {}) {
 }
 
 // ── A level ───────────────────────────────────────────────────────────────────────────────
+import {createShotLog, sameRope, missNote} from './play/last-shot.mjs';
 export async function levelScreen(app, { index }) {
   const scope = app.game.engine.createScope(),
     { game, save, semantics, levels, textures, font, fontPages, actions } = app,
@@ -388,7 +389,9 @@ export async function levelScreen(app, { index }) {
   const runChallenge = createChallenge(entry.id);
   let hud = null, talking = null, hint = null, over = false;
   const [panorama, mechanisms] = await Promise.all([app.art.chapter(chapter), app.art.mechanisms()]);
+  const trace=entry.id==='l03'?(app.shotLog??=createShotLog()):null;
   const level = await createLevel(game, {
+    trace,
     file: entry.file,
     chapter,
     textures: { ...textures, panorama, mechanisms },
@@ -413,13 +416,25 @@ export async function levelScreen(app, { index }) {
   });
   function presentHint(next) {
     hint = next;
+    level.compare(next?.comparison);
     hud.setHint(next);
   }
 
   async function toggleHint() {
     if (over || talking?.open || app.settingsOpen() || !level.sim.ready() || level.aiming.pulling) return;
     if (!hint) {
-      presentHint({ text: CLUES[entry.id], button: level.sim.state.shotsFired === 0 ? '对准' : '收起' });
+      const button=trace?(trace.last?'看偏差':'看绳端'):level.sim.state.shotsFired===0?'对准':'收起';
+      presentHint({text:CLUES[entry.id],button});
+      return;
+    }
+    if(hint.button==='看偏差'||hint.button==='看绳端'){
+      if(trace.last&&!sameRope(trace.last,level.sim.ropes[0])){
+        presentHint({text:'机关已移动，旧迹只供重来后对照。',button:'收起'});
+      }else{
+        presentHint({text:trace.last?missNote(trace.last):'瞄准悬石上方的细绳。先试一发，再看偏差。',
+          comparison:trace.last,button:'对准'});
+        if(!trace.last)level.overview(.4);
+      }
       return;
     }
     if (hint.button !== '对准') {
@@ -428,11 +443,11 @@ export async function levelScreen(app, { index }) {
     }
     const requested = hint;
     const reference = await firstShot(entry.id);
-    if (scope.state !== 'open' || hint !== requested || level.sim.state.shotsFired || level.aiming.pulling || app.settingsOpen()) return;
+    if (scope.state !== 'open' || hint !== requested || !level.sim.ready() || (level.sim.state.shotsFired && !sameRope(trace?.last,level.sim.ropes[0])) || level.aiming.pulling || app.settingsOpen()) return;
     if (reference) level.setAim(...reference);
     presentHint({
       text: reference ? '已对准首发参考轨迹。可以微调，也可以直接发射。' : CLUES[entry.id],
-      button: '收起',
+      button: '收起', comparison: requested.comparison,
     });
   }
 
@@ -455,6 +470,7 @@ export async function levelScreen(app, { index }) {
     onCloseHint: () => presentHint(null),
   });
   hud.setUsed(0);
+  if(trace?.last)level.setAim(trace.last.angle,trace.last.power);
 
   // The city comes up out of the dark. (A circle mask growing from the crossbow was measured and is too
   // costly: see ENGINE-NOTES.md, item 3.)
@@ -503,7 +519,7 @@ export async function levelScreen(app, { index }) {
   kit.own(semantics.add({
     id: 'level-hint-status',
     role: 'status',
-    describe: () => ({ name: hint ? `${hint.text} 巧解目标，${challenge.description}` : '', hidden: !hint, bounds: { x: 14, y: 411, width: 544, height: 104 } }),
+    describe: () => ({ name: hint ? `${hint.text} 巧解目标，${challenge.description}` : '', hidden: !hint, bounds: { x: 220, y: 451, width: 544, height: 83 } }),
   }));
   return {
     kit,
@@ -540,6 +556,9 @@ export async function levelScreen(app, { index }) {
       // While words are spoken the controls step aside.
       hud.root.visible = !talking?.open;
       hud.setReady(level.sim.ready());
+      hud.setPulling(level.aiming.pulling);
+      if(hint?.comparison&&!sameRope(hint.comparison,level.sim.ropes[0]))
+        presentHint({text:'机关已移动，旧迹只供重来后对照。',button:'收起'});
       hud.update(seconds);
     },
     escape() {

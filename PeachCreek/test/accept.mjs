@@ -311,6 +311,7 @@ try {
     s.rank = 3;
     Object.assign(s.res, { coin: 120000, wood: 12000, stone: 9000 });
     s.plots[4] = { kind: 'dock', level: 2 };
+    s.plots[6] = { kind: 'granary', level: 1 };
     window.peach.tick();
   });
   await press(page, 'countyFocus');
@@ -318,7 +319,38 @@ try {
   const { item: dock } = await locate(page, 'button', /^Dock\b/);
   check(dock?.disabled && /blue waterfront plot/.test(dock.name),
     'the inland plot refuses a new dock and explains where it can be placed');
+  // A long press must leave the plan live after release, without placing an order.
+  const beforePlan = await state(page, () => {
+    const { state: s, inspector } = window.peach.app;
+    inspector.reveal('build-brewery');
+    return { wood: s.res.wood, coin: s.res.coin, count: s.works.length };
+  });
+  await settle(page);
+  const brewery = await bounds(page, 'build-brewery');
+  await page.mouse.move(brewery.x + brewery.width / 2, brewery.y + brewery.height / 2);
+  await page.mouse.down();
+  await until(page, () => window.peach.app.sheet?.sites?.[0] === 2, 3);
+  await page.mouse.up();
+  await settle(page);
+  await press(page, 'map-plot-26');
+  await until(page, () => window.peach.app.sheet?.sites?.[1] === 26, 3);
+  check(await state(page, () => window.peach.app.sheet?.sites?.join() === '2,26'),
+    'holding the brewery pins site A and tapping a second plot compares both');
+  check(await page.evaluate(before => {
+    const s = window.peach.app.state;
+    return !s.plots[2].kind && !s.plots[26].kind && s.works.length === before.count &&
+      s.res.wood >= before.wood && s.res.coin >= before.coin;
+  }, beforePlan), 'a comparison does not spend resources or order a workshop');
+  if (process.env.PEACH_SHOTS) {
+    await until(page, () => window.peach.app.sky === window.peach.app.lastPaint, 5);
+    await settle(page);
+    await page.screenshot({ path: resolve(process.env.PEACH_SHOTS, 'peach-sites.png') });
+  }
+  await press(page, 'view-site-1');
+  check(await state(page, () => window.peach.app.sheet.key === 26 && window.peach.app.sheet.recommended === 'brewery'),
+    'reviewing the second site takes a separate action before construction');
   await close(page);
+  await press(page, 'countyFocus');
   await press(page, 'frontiers');
   await named(page, 'button', /^Ward 4\b/);
   await named(page, 'button', /^Open this ward\b/);

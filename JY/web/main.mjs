@@ -1329,7 +1329,7 @@ async function openMap(game, destination, takePreparedHome) {
       if (!response.ok) throw new Error(`無法讀取原作事件 ${id}（${response.status}）`);
       const program = parseRecruitScript(await response.text());
       listeners.signal.throwIfAborted();
-      await runRecruitScript(program, {
+      const note = await runRecruitScript(program, {
         talk(text, head, style, voice) {
           canvas.dataset.recruit = 'talk';
           return dialogue.talk({ text, head, style, voice });
@@ -1386,6 +1386,8 @@ async function openMap(game, destination, takePreparedHome) {
         scene.layers.eventIndex = grid;
         canvas.dataset.recruit = 'saved';
       } else canvas.dataset.recruit = 'idle';
+      listeners.signal.throwIfAborted();
+      if (!member && note) await showMessage(tr(note));
     } catch (error) {
       if (listeners.signal.aborted) return;
       canvas.dataset.recruit = 'error';
@@ -1513,6 +1515,8 @@ async function openMap(game, destination, takePreparedHome) {
       }
       await previewScene(scene);
       canvas.dataset.event = result.shouldSave ? 'saved' : 'complete';
+      listeners.signal.throwIfAborted();
+      if (!result.ended && result.invitationNote) await showMessage(tr(result.invitationNote));
       if (result.ended === 'complete') {
         eventEnded = true;
         canvas.dataset.event = 'finished';

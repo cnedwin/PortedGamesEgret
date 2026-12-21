@@ -17,7 +17,7 @@ import { EVENTS } from './data/events.mjs';
 import { PERKS, ACHIEVEMENTS } from './data/memories.mjs';
 import { BAILU_ZERO_STAGES, freshBailuZero } from './data/bailu-zero.mjs';
 import { SOCIAL_SCENES, SOCIAL_IDS, freshSocialStories, freshSocialStory } from './data/social-stories.mjs';
-import { freshFirstEvening, offerFirstEvening } from './first-evening.mjs';
+import { deliverLapNote, freshFirstEvening, offerFirstEvening } from './first-evening.mjs';
 
 export const SAVE_VERSION = 1;
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -126,6 +126,7 @@ function startDay(s, rested) {
     s.wish = null;
     return;
   }
+  deliverLapNote(s);
   morningMail(s);
   if (s.perk === 'earlybird') s.energy = clamp(s.energy + 10, 0, 100);
   rollWish(s);

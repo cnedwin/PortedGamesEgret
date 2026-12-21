@@ -391,7 +391,7 @@ function festivalStrings(track, batch, lit, lamps, stations) {
       const x = (k * reach) / 7;
       const pt = track.sample(at, x, {});
       const size = k % 3 ? 0.91 : 1.23;
-      const color = k % 3 === 0 ? [0.99, 1.53, 1.21] : [0.95, 0.76, 0.73];
+      const color = Math.abs(k)<3 ? [.49,.41,.43] : k % 3 === 0 ? [0.99, 1.53, 1.21] : [0.95, 0.76, 0.73];
       lamps.push([pt.x, pt.y + y(x) - 0.65 * size, pt.z, p.heading, size, color]);
     }
   }

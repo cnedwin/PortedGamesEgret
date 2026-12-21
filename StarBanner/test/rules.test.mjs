@@ -365,3 +365,48 @@ test('the tables are whole: every unit has a price, movement and a sight; recrui
   }
   for (const [kind, b] of Object.entries(BUILDINGS)) if (b.takes) assert.ok(Object.values(UNITS).some((u) => u.tags.some((t) => b.takes.includes(t))), kind);
 });
+
+test('charge options and actual combat agree at five and six tiles, including the return strike',()=>{
+  for(const distance of [5,6]){
+    const game=R.createGame(field(11,9),sides,33);
+    const knight=place(game,'knight',0,1,4);
+    const target=place(game,'pikeman',1,distance+2,4);
+    const to={x:distance+1,y:4};
+    const options=R.chargeStops(game,knight);
+    assert.equal(options.some(p=>p.x===to.x&&p.y===to.y&&p.targets.includes(target)),distance===6);
+    const predicted=R.forecast(game,knight,to.x,to.y,target,true);
+    const events=R.act(game,{kind:'move',unit:knight.id,to,then:{kind:'attack',target:{unit:target.id}}});
+    const hits=events.filter(e=>e.type==='strike');
+    assert.equal(predicted.critical,distance===6);
+    assert.equal(hits[0].critical,predicted.critical);
+    assert(hits[0].damage>=predicted.min&&hits[0].damage<=predicted.max);
+    assert(hits[1].counter&&hits[1].damage>=predicted.counter.min&&hits[1].damage<=predicted.counter.max);
+    assert.deepEqual(R.chargeStops(game,knight),[]);
+  }
+});
+
+test('six steps on a detour do not confer a charge, and a blocked six-tile destination has no mark',()=>{
+  const game=R.createGame(field(12,9,{'3,4':'mountain'}),sides,3);
+  const knight=place(game,'knight',0,1,4);
+  place(game,'pikeman',1,5,5);
+  place(game,'pikeman',1,8,4);
+  const reach=R.reach(game,knight);
+  assert.equal(R.pathTo(reach,5,4).length,6);
+  assert.equal(R.pathTo(reach,7,4).length,0);
+  assert(!R.chargeStops(game,knight,reach).some(p=>p.y===4&&(p.x===5||p.x===7)));
+});
+
+test('unseen troops and structures cannot produce charge marks or alter a visible route',async()=>{
+  const {battleSight,knownBattle}=await import('../src/sim/fog.mjs');
+  const game=R.createGame(field(11,9),sides,3);
+  const knight=place(game,'knight',0,1,4);
+  const foe=place(game,'pikeman',1,6,2);
+  const plan=()=>R.chargeStops(knownBattle(game,0,battleSight(game,0)),knight);
+  assert.deepEqual(plan(),[]);
+  place(game,'hound',0,6,1);
+  const clear=plan();
+  assert(clear.length>=2&&clear.every(o=>o.targets.includes(foe)));
+  place(game,'swordsman',1,4,4);
+  assert.deepEqual(plan(),clear);
+  assert.deepEqual(R.chargeStops(game,foe),[]);
+});

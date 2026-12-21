@@ -186,6 +186,14 @@ try {
   }
   await clickNamed(page, '合上');
 
+  await page.keyboard.press('e');
+  await until(page,()=>window.egretGame.view.overlay?.kind==='review',60);
+  await clickNamed(page,'梁上的绳');await clickNamed(page,'纸槽');
+  check(await view(page,()=>{const s=window.egretGame.app.progress().cases.c1;return s.widthCompared && s.inference;}),'both independent comparisons coexist');
+  await clickNamed(page,'合上');
+  await page.keyboard.press('n');await settle(page,450);
+  if(process.env.INQUEST_SHOTS)await page.screenshot({path:resolve(process.env.INQUEST_SHOTS,'rubbing.png')});
+  await page.keyboard.press('Escape');await settle(page,300);
   // The dossier with J; drag one slip onto a blank with the mouse.
   await page.keyboard.press('j');
   await until(page, () => window.egretGame.view.overlay?.kind === 'dossier', 60);
@@ -194,6 +202,9 @@ try {
   await settle(page, 600);
   const drag = await view(page, () => window.egretGame.view.overlay.dragPoints('sash', 'b2'));
   await page.mouse.click(drag.from.x, drag.from.y);
+  await clickNamed(page,'回看原物');await settle(page,440);
+  if(process.env.INQUEST_SHOTS)await page.screenshot({path:resolve(process.env.INQUEST_SHOTS,'source.png')});
+  await settle(page,1500);
   check(await view(page, () => window.egretGame.view.overlay.focus.every(item => !item.sprite.isDisposed)), 'selecting a slip keeps the blanks in the focus order alive');
   await page.mouse.click(drag.from.x, drag.from.y);
   await page.mouse.move(drag.from.x, drag.from.y);

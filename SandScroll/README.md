@@ -32,6 +32,11 @@ Every 20,000 points earn a firecracker, which blows away a circle of sand when s
 
 ## 玩法与操作 · How to play
 
+《春山图》首消定主色。石青染远山，石绿入近林，赭石点坡岸。贯通后局部展开，拖块即收。消满 48,000 粒照常完画，单色也能通关。画成后点「设色印」可盖印，再点「收印」可撤去。
+
+Your first clear sets the palette of Spring Hills. Azurite shades the far peaks, malachite the pines and ochre the riverbank. Dragging a piece closes the detail view. Any 48,000 grains complete the painting. Use Tint seal or Lift seal on the finished scroll.
+
+
 **作画、无尽沙盘与今日试笔 · Paint, the endless tray and the daily scroll**
 
 - 托盘里总有三块积木，用掉一块马上补一块；积木由二十粒见方的小块拼成，有九种形状。 · The dish always holds three pieces, refilled as one is used, in nine shapes of blocks twenty grains square.

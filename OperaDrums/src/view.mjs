@@ -170,7 +170,7 @@ export function createView(game, { words, roman, parent, place }) {
   function writeGlyph(entry) {
     const { label: glyph, note } = entry;
     glyph.text = english ? ROMAN[note.syllable] : note.syllable;
-    glyph.size = english ? (note.big ? 18 : note.kind === 'gong' ? 14 : 18) : (note.big ? 30 : 24);
+    glyph.size = english ? (note.big ? 13 : note.kind === 'gong' ? 14 : 18) : (note.big ? 18 : 24);
   }
   function localize() {
     english = roman();
@@ -184,7 +184,7 @@ export function createView(game, { words, roman, parent, place }) {
   }
   function makeNote(note) {
     const seal = sprite((g) => drawSeal(g, note), layers.notes);
-    if (!note.roll && note.kind === 'gong') seal.rotation = 45;
+    if (!note.roll && !note.big && note.kind === 'gong') seal.rotation = 45;
     const entry = { seal, note, scale: 0, look: lookOf(note), label: game.text('', {
       bold: true, size: 24, color: IVORY, align: 'center', baseline: 'middle', layer: layers.labels
     }) };
@@ -314,8 +314,8 @@ export function createView(game, { words, roman, parent, place }) {
       flecks.visible = !reduced && strength > 0.5 && t < 1;
       if (flecks.visible) {
         flecks.alpha = Math.min(1, strength * remaining * 1.44);
-        flecks.scaleX = 0.64 + 0.83 * (1 - remaining * remaining);
-        flecks.scaleY = 0.65 + 0.41 * t;
+        flecks.scaleX = 0.48 + 0.35 * (1 - remaining * remaining);
+        flecks.scaleY = 0.51 + 0.28 * t;
       }
     }
     if (streakAge < 0.5) {
@@ -362,7 +362,7 @@ export function createView(game, { words, roman, parent, place }) {
     setEncorePhase: encoreStage.setEncorePhase,
     encoreCue: encoreStage.encoreCue,
 
-    reset(chart) {
+    reset(chart, speed = SLOWEST) {
       removeNotes();
       setScene(true);
       shownChart = chart;
@@ -394,7 +394,7 @@ export function createView(game, { words, roman, parent, place }) {
       // This keeps the slow setting of Swift Wind from creating glyphs mid-phrase.
       looks = chart.notes.map(lookOf);
       const pools = new Map();
-      const span = (spawnX - hitX) / SLOWEST;
+      const span = (spawnX - hitX) / Math.min(speed,SLOWEST);
       let first = 0;
       for (const note of chart.notes) {
         while (chart.notes[first].t + chart.notes[first].roll + AFTERGLOW < note.t - span) {

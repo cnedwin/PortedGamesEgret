@@ -69,7 +69,11 @@ async function nodeOf(page, name, roles) {
 }
 const buttons = page => page.evaluate(() => __lantern.ui.buttons());
 async function optionalControls(page) {
-  if (!(await rect(page, 'stick'))) await click(page, 'screen-controls');
+  if (!(await rect(page, 'stick'))) {
+    if(!(await rect(page,'screen-controls')))await click(page,'drawer');
+    await click(page,'screen-controls');
+  }
+  if(await rect(page,'screen-controls'))await click(page,'drawer');
   await waitRect(page, 'stick');
 }
 async function waitPaused(page, paused) {
@@ -118,6 +122,7 @@ async function desktop(page) {
     requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   }));
   assert.equal(await page.evaluate(() => __lantern.paused), true);
+  if(process.env.CAPTURE_DIR)await page.screenshot({path:process.env.CAPTURE_DIR+'/gate-paused.png'});
   const scene = await matchBaseline(page, gameDir, 'gate-paused', { limit: 0.04 });
   checks.push([scene.written || scene.passed, 'paused starting scene screenshot (' + (scene.share * 100).toFixed(2) + '% changed)']);
   await click(page, 'paused');
@@ -156,6 +161,10 @@ async function desktop(page) {
   }
   const english = {mute:/Effects/i, music:/Music/i, 'screen-controls':/On-screen/i, 'pause-play':/Pause/i, full:/Full screen/i};
   const chinese = {mute:/音效/, music:/配乐/, 'screen-controls':/屏幕/, 'pause-play':/暂停/, full:/全屏/};
+  assert.equal(!!(await rect(page,'mute')),false,'closed tools stay out of the fighting area');
+  await click(page,'drawer');
+  await waitRect(page,'mute');
+  if(process.env.CAPTURE_DIR)await page.screenshot({path:process.env.CAPTURE_DIR+'/drawer.png'});
   await labels('en', english);
   await click(page, 'lang');
   await wait(page, () => document.documentElement.lang === 'zh-CN');
@@ -298,6 +307,7 @@ async function development(page) {
 async function landscapeResultLayout(page) {
   await tap(page, 'start');
   await wait(page, () => __lantern.playing && __lantern.act.time > .05);
+  await tap(page, 'drawer'); await waitRect(page,'lang');
   // This is a layout fixture only. Supply a plausible completed-act record to exercise
   // the most crowded result screen (badges, trial, next, replay); it does not simulate a win.
   await page.evaluate(() => {

@@ -59,3 +59,23 @@ export function chooseReprise(chart, judgements) {
     chart: { ...chart, notes, beats: total, end: timeAt(chart, total + 1) }
   };
 }
+
+/** Always rebuild from the selected eight beats. Repeat and restart cannot compound the slowdown. */
+export function rehearse(passage,slow=false){
+  const source=passage.source ?? passage.chart;
+  if(!slow)return {...passage,source,chart:source,rate:1};
+  const rate=.8;
+  const chart={...source,bpm:source.bpm*rate};
+  chart.notes=source.notes.map(n=>({...n,t:timeAt(chart,n.beat),roll:n.roll/rate}));
+  chart.end=timeAt(chart,chart.beats+1);
+  return {...passage,source,chart,rate};
+}
+
+export function beatMarks(chart){
+  const bars=Array.from({length:chart.beats-LEAD.beats},()=>[]);
+  for(const n of chart.notes){
+    const beat=Math.floor(n.beat)-LEAD.beats;
+    bars[beat].push(n.roll?'□━':n.big?'◇─◇':n.kind==='gong'?'◇':'□');
+  }
+  return bars.map(b=>b.join('')||'·');
+}

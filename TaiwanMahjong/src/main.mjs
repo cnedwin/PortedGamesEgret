@@ -16,6 +16,7 @@ import { LEVEL_NAMES, openSave, recordGame, recordHand } from './saves.mjs';
 import { createSound } from './sound.mjs';
 import { CHARACTERS, decide } from './sim/bot.mjs';
 import { act, chowsFor, createMatch, kindOf, liveLeft, needOf, optionsFor, RULES, seenBy, startHand, waiting } from './sim/game.mjs';
+import { pickTrial, trialDiscards } from './sim/trial.mjs';
 import { countsOf, waitsOf } from './sim/hand.mjs';
 import { TAI } from './sim/score.mjs';
 import { CELL, paintAtlas } from './tiles.mjs';
@@ -59,6 +60,7 @@ const app = {
   match: null,
   screen: 'loading',
   selected: null,
+  trial: null,
   autoplay: false,
   human: null,
   seed: Number(params.get('seed') ?? Date.now() % 100000),
@@ -147,7 +149,10 @@ function paintTable() {
   app.felt?.paint({ hand, turn: hand && !hand.result ? hand.turn : -1, reveal: app.reveal, hidden: app.hidden, last: app.last, winner: hand?.result?.seat ?? -1 });
   if (!hand) return;
   const windOf = (seat) => (seat - hand.dealer + 4) % 4;
-  app.hud?.paint({ hand, match, windOf });
+  const last = app.last === null || app.hidden.has(app.last) ? null : {
+    kind: kindOf(app.last), seat: hand.players.findIndex(player => player.discards.some(d => !d.taken && d.id === app.last))
+  };
+  app.hud?.paint({ hand, match, windOf, last });
   paintHand();
 }
 
@@ -192,15 +197,21 @@ function paintHand(moving = true) {
     { ids, apart } = myTiles(),
     human = app.human,
     acting = human?.options.type === 'act',
-    hints = save.data.settings.hints && acting ? readyByDiscard() : new Map();
+    hints = save.data.settings.hints && acting && !app.trial ? readyByDiscard() : new Map();
   const ready = new Set(ids.filter((id) => hints.has(kindOf(id))));
   const slots = laidOutHand(ids.length, apart);
   app.view.showHand(
     ids.map((id) => ({ id, kind: kindOf(id) })),
-    { drawnApart: apart, selected: app.selected, ready, slots, moving }
+    { drawnApart: apart, selected: app.selected, trial: app.trial, ready, slots, moving }
   );
   app.round?.showHand(ids, slots, apart, ready, acting, tapTile);
-  paintHint(hints);
+  if (app.trial && acting) {
+    app.hud.hint(null);
+    app.round.showTrial(trialDiscards(app.match, app.trial));
+  } else {
+    app.ui.hide('trial');
+    paintHint(hints);
+  }
   paintActions();
   void hand;
 }
@@ -222,12 +233,22 @@ function paintHint(hints) {
   }
 }
 
+function toggleTrial() {
+  if (app.human?.options.type !== 'act' || app.ui.modal || pauseGate) return;
+  app.sound.play('select');
+  app.trial = app.trial ? null : app.selected === null ? [] : [app.selected];
+  app.selected = null;
+  paintHand();
+}
+
 function paintActions() {
   if (!app.round || !app.ui) return;
   const actions = [], option = app.human?.options;
   if (!option || app.screen !== 'play') return app.ui.hide('actions');
   const action = (id, key, run, tone, tile) => actions.push({ id, words: t(key), action: run, tone, tile });
   if (option.type === 'act') {
+    action('action-trial', app.trial ? 'trialExit' : 'trial', toggleTrial, app.trial ? 'discard' : 'pass');
+    if (app.trial) return app.round.showActions(actions);
     if (option.win) action('action-win', 'selfDraw', () => answer({ type: 'win' }), 'win');
     option.kongs.forEach((kong, index) => action(index === 0 ? 'action-kong' : 'action-kong-' + kong.kind, 'kong', () => answer({ type: 'kong', kind: kong.kind }), 'call', kong.kind));
     if (app.selected !== null) action('action-discard', 'discard', () => answer({ type: 'discard', id: app.selected }), 'discard');
@@ -258,6 +279,11 @@ function closeChow() {
 function tapTile(id) {
   const human = app.human;
   if (!human || human.options.type !== 'act' || app.ui?.modal || pauseGate) return;
+  if (app.trial) {
+    app.trial = pickTrial(app.trial, id);
+    app.sound.play('select');
+    return paintHand();
+  }
   if (app.selected === id) return answer({ type: 'discard', id });
   app.selected = id;
   app.sound.play('select');
@@ -268,6 +294,10 @@ function answer(action) {
   const human = app.human;
   if (!human) return;
   app.human = null;
+  if (app.trial) {
+    app.trial = null;
+    app.ui.hide('trial');
+  }
   app.selected = null;
   closeChow();
   paintActions();
@@ -380,6 +410,7 @@ async function present(from) {
         paintTable();
         await app.view.fly(kindOf(event.id), fromPlace, to, 0.24);
         app.hidden.delete(event.id);
+        app.hud.discard(event.seat);
         app.sound.play('discard', event.seat);
         if (!app.asidePlayed && !hand.result && liveLeft(hand) <= 26) {
           app.asidePlayed = app.sound.say(event.seat, 'aside');
@@ -588,7 +619,8 @@ document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || !app.ui) return;
   if (event.key === 'Escape') {
     if (app.ui.modal) return; // Native modal focus owns Escape and dismisses once.
-    if (app.human && app.human.options.type !== 'act') answer({ type: 'pass' });
+    if (app.trial) toggleTrial();
+    else if (app.human && app.human.options.type !== 'act') answer({ type: 'pass' });
     else if (app.screen === 'play') openMenu();
     else return;
     event.preventDefault();
@@ -602,9 +634,9 @@ document.addEventListener('keydown', event => {
   }
   if (!options) return;
   let command;
-  if ((key === 'h' || key === 'w') && options.win) command = { type: 'win' };
+  if (!app.trial && (key === 'h' || key === 'w') && options.win) command = { type: 'win' };
   if (key === 'p' && options.pong) command = { type: 'pong' };
-  if (key === 'k' && (options.kong || options.kongs?.length)) command = options.kong ? { type: 'kong' } : { type: 'kong', kind: options.kongs[0].kind };
+  if (!app.trial && key === 'k' && (options.kong || options.kongs?.length)) command = options.kong ? { type: 'kong' } : { type: 'kong', kind: options.kongs[0].kind };
   if (key === 'x' && options.type !== 'act') command = { type: 'pass' };
   if (command) {
     event.preventDefault();

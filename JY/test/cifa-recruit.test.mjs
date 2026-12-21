@@ -60,3 +60,21 @@ test('recruit rejects host calls outside the two original events', () => {
   assert.throws(() => parseRecruitScript('Join(53); autosave();'), /unsupported call autosave/);
   assert.throws(() => parseRecruitScript('if (!AskJoin(53)) { exit(); }'), /askjoin expects 0 arguments/);
 });
+
+test('silent recruitment gates yield one optional note without replaying or rewriting dialogue', async () => {
+  for (const [options, reply, expected] of [
+    [{ accept: false }, '', undefined],
+    [{}, '', undefined],
+    [{ full: true }, '', 'join.full'],
+    [{ full: true }, '隊伍已滿，無法同行。', undefined],
+    [{ morality: false }, '', 'join.stance'],
+    [{ morality: false }, '還有些事要辦。', 'join.stance'],
+    [{ morality: false }, '眼中有戾氣，還請多做善事。', undefined],
+  ]) {
+    const reason = options.full ? 'TeamIsFull()' : '!CheckRoleMorality(0, 40, 100)';
+    const withReply = source.replace(reason + ') { exit();', reason + ') { Talk("' + reply + '",53,0,42); exit();');
+    const { host, calls } = record(options);
+    assert.equal(await runRecruitScript(parseRecruitScript(withReply), host), expected);
+    if (reply) assert.deepEqual(calls.filter(c => c[0] === 'talk').slice(1), [['talk', reply, 53, 0, 42]]);
+  }
+});

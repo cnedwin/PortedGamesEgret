@@ -50,3 +50,8 @@ this file; items by hand or on a device are marked not run until someone runs th
 - 改后 · After: 实际触屏点击「开始」进入短片状态，跳过按钮可用；点击「跳过开场短片」进入初试机弩，关卡和对白文字可见。 · Touching Start entered the film state; tapping the now-available Skip opened the first level with its HUD and dialogue visible. 自动回退独立复跑：不点击跳过，从出现短片状态后的采样起 9,129 ms 进入首关，无页面或网络错误。 · In a separate run, without tapping Skip, the first level opened 9,129 ms after the film-state sample, with no page or HTTP errors. The optional film has a 10-second first-frame deadline; its three focused Node tests cover timeout, rejection and disposal.
 - 验证 · Evidence: title and post-tap screenshots visually reviewed; zero uncaught page errors, console errors and HTTP error responses on the repaired route. The directory's `node --test test/*.test.mjs` suite passed 67/67. 未改写旧的截图与帧率基线。 · Existing screenshot and timing baselines are unchanged.
 - 范围 · Limits: 本轮为启动与代表性触屏路线，不是整局；没有测物理 iPhone、iOS Safari 音频、Safari GPU/帧时间、真机刘海区域或系统读屏。Windows WebKit 缺少 Web Audio 不代表实际 iPhone Safari 缺少 Web Audio。 · Startup and representative interaction, not a full session; no physical iPhone, iOS Safari audio, Safari GPU/frame time, physical notch or system screen reader was tested. Windows WebKit's absence of Web Audio does not imply the same limitation on an iPhone.
+
+
+## 2026-12-21 · 浏览器回归
+
+Mac16,11 · macOS 27.2.1 · Node 24.22.3 · Edge 159.0.4402.55 无头模式（ANGLE Metal）。本轮未测物理手机。白鹭 check 无错误和警告。69 项测试通过。标准浏览器验收首关结算差异 0.04%。test/rope-accept.mjs 在 640 × 360 以 62°、力度 100 触发偏高，重开后复核原瞄准与空心轨迹，拖弓修正并通关。另测绳索移动和断绳后旧标记失效。

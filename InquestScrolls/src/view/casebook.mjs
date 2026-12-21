@@ -7,6 +7,7 @@
 import { Sprite } from '@egret/engine';
 import { createBrowserHoverInput } from '@egret/engine/web/hover';
 import { planLinearLayout } from '@egret/engine/layout';
+import { linkedSpot } from '../sim/inquiry.mjs';
 import { caseById } from '../sim/cases/index.mjs';
 import { caseState, collect, nextHint, pagesDone, seeSpot, wordsOfSpot } from '../sim/rules.mjs';
 import { openCard } from './card.mjs';
@@ -49,7 +50,8 @@ export async function caseScreen(app, layer, caseId) {
     pictures: app.pictures,
     quality: app.quality,
     area,
-    topH, progress: () => st.seen.length + st.found.length,
+    topH, progress: () => st.seen.length + st.found.length + Number(!!st.inference) + Number(!!st.widthCompared),
+    linked:id=>linkedSpot(c,st,id),
     seen: (id) => st.seen.includes(id),
     wordsLeft: (id) => wordsOfSpot(c, id).filter((w) => !st.found.includes(w)).length
   });
@@ -288,6 +290,17 @@ export async function caseScreen(app, layer, caseId) {
         ...common,
         dismissLesson,
         onFocus: (list) => app.setFocus(list),
+        peekSource(id){
+          const before={...scene.cam};
+          scene.root.visible=true;
+          scene.showSpots([id],{seconds:1.6});
+          return ()=>{
+            if(disposed)return;
+            scene.clearGlow();
+            Object.assign(scene.cam,before);scene.setArea(area);
+            scene.root.visible=false;
+          };
+        },
         onSealed: finishCase,
         onChecked: (result) => result === 'near' && teach('near', true),
         onHint: hint,

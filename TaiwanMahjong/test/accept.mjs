@@ -78,6 +78,60 @@ async function visibleRules(page) {
   return [...words].join(' ');
 }
 
+async function practiceTrial() {
+  const page = await startPage(34);
+  await activate(page, 'settingsButton');
+  await activate(page, 'setting-sound');
+  await activate(page, 'settingsClose');
+  await activate(page, 'startButton');
+  await see(page, 'action-trial');
+  const before = await state(page, () => {
+    const { app, rules } = window.mahjong, { players, events } = app.match.hand;
+    const tiles = players[0].hand;
+    const ids = tiles.filter((id, i) => tiles.findIndex(t => rules.kindOf(t) === rules.kindOf(id)) === i);
+    return { ids, events: events.length };
+  });
+  const [a, b, c] = before.ids;
+  await activate(page, 'action-trial');
+  await activate(page, 'tile-' + a);
+  await activate(page, 'tile-' + b);
+  check(await state(page, ids => window.mahjong.app.trial.join() === ids.join(), [a, b]) &&
+    (await names(page, 'status')).filter(line => /未見/.test(line)).length === 2,
+    'trial compares two visible discard choices and names their unseen improving tiles');
+  const shot = async name => {
+    if (process.env.MAHJONG_SHOTS) {
+      await page.waitForTimeout(210);
+      await page.screenshot({ path: resolve(process.env.MAHJONG_SHOTS, name + '.png') });
+    }
+  };
+  await shot('mahjong-trial');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await frame(page);
+  check((await names(page, 'status')).filter(line => /未見/.test(line)).length === 2,
+    'rotating to the phone layout keeps the same two sets of improving tiles');
+  await shot('mahjong-trial-phone');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await frame(page);
+  await activate(page, 'tile-' + c);
+  check(await state(page, ids => window.mahjong.app.trial.join() === ids.join(), [a, c]), 'the first candidate stays pinned');
+  await activate(page, 'tile-' + c);
+  check(await state(page, id => window.mahjong.app.trial.join() === String(id), a), 'a second tap removes a trial tile safely');
+  await activate(page, 'tile-' + b);
+  await activate(page, 'pauseButton');
+  await activate(page, 'menuSettings');
+  await activate(page, 'setting-language');
+  await activate(page, 'settingsClose');
+  await activate(page, 'resumeButton');
+  check((await names(page, 'status')).filter(line => /unseen/.test(line)).length === 2, 'changing language preserves both trial results');
+  await shot('mahjong-trial-en');
+  await activate(page, 'action-trial');
+  check(await state(page, n => window.mahjong.app.trial === null && window.mahjong.app.match.hand.events.length === n, before.events),
+    'closing the comparison returns to the same hand without a discard');
+  check((await names(page, 'group')).some(line => /Discard/i.test(line)), 'the last discarded face and source seat are identified with sound off');
+  await shot('mahjong-source');
+  await page.context().close();
+}
+
 async function walkEastRound() {
   const page = await startPage(11);
   await page.waitForTimeout(500);
@@ -386,6 +440,7 @@ async function replay({ seed, name, touch = false, actions }) {
 }
 
 try {
+  await practiceTrial();
   await walkEastRound();
   await checkNativeRulesScroll(false);
   await checkNativeRulesScroll(true);

@@ -84,6 +84,11 @@ A new game opens as the edict reaches the mountain gates. The three skippable sc
 
 ## 玩法 · How to play
 
+在弟子名册点「寻人」，按腰牌找到练武场或工坊里的人。点右上小签进入会课。老搭档中，知己可在第二步后商量改一次第二招。对手可在出招前约定不悔招，胜课后资浅者另得同伴三分之一的本课经验。点结算里的「回山门看两人对练」，知己近身过招，对手分立两端。
+
+Choose Find on a roster card and follow the matching badge to the practice yard or workshop. Open Trial from the corner tag. Friends can change their second move once. Before turn one, rivals can pledge a third of the senior pupil’s XP to the junior on success. Choose Watch the pair to see them practise.
+
+
 - **山门 · Seat**：拖动转视角，滚轮或双指缩放。点建筑可扩建，点空地可在该处兴建。开局玩家就是总舵掌门，招贤榜已有两名求见者，有空铺便可收录。底部朱色「山门 2」这样的数字表示本派求见者人数，点整块按钮可前往招贤；弟子待办数也可直达待处理名册。掌门手札可随时打开，会指向厢房、招贤榜与店铺。
 - **立足期**：新局按难度获得 6、5、4、3 年立足期。主动出兵会解除与目标门派的保护。抓紧扩建厢房、延揽门徒并安排一旬收支。
 - **首战守备**：掌门手札可查看守军、山门和薪俸。易与寻常新局在立足期后首次无故受袭、且只剩原山门时，战败可退守内院一次，损失两成银粮。

@@ -34,7 +34,7 @@ const AIM = { minAngle: -85, maxAngle: 15, pullForFull: 190 };
  * Build a level on the stage. `textures` holds the leases of the tileset and the painted particles;
  * `on(event)` hears what happens in the city, for the HUD and the sound.
  */
-export async function createLevel(game, { file, chapter, textures, on = () => {}, scope }) {
+export async function createLevel(game, { file, chapter, textures, on = () => {}, scope, trace }) {
   const json = await (await fetch(new URL('../../levels/' + file, import.meta.url))).json(),
     map = importTiledMap(json);
   const root = game.stage.addChildAt(scope.use(new DisplayObjectContainer()), 0);
@@ -48,6 +48,7 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
   world.addChild(tiles.display);
   tiles.layer('backdrop').display.alpha = 0.92;
   const ropes = world.addChild(scope.use(new Sprite())),
+    moon = world.addChild(scope.use(new Sprite())),
     bodies = world.addChild(scope.use(new DisplayObjectContainer())),
     effects = world.addChild(scope.use(new DisplayObjectContainer())),
     aim = world.addChild(scope.use(new Sprite())),
@@ -119,7 +120,22 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
         rays.y = -spec.height * 0.95;
         rays.scaleX = -2 * rays.x / 64;
         rays.scaleY = -2 * rays.y / 64;
-        pictures.set(sprite, { rays });
+        // Thin shafts on the wall, a warm rim and a hinged tooth on the lock.
+        const w=spec.width/2,h=spec.height/2;
+        for(const [width,alpha] of [[w*1.52,.065],[w*.94,.09],[w*.42,.1]]){
+          const x=spec.x,y=spec.y;
+          moon.graphics.beginFill(0xc4ebff,alpha).moveTo(x-width-108,y-208)
+            .lineTo(x+width-125,y-208).lineTo(x+width+14,y+18).lineTo(x-width+14,y+18).endFill();
+        }
+        const tooth=sprite.addChild(scope.use(new Sprite()));
+        tooth.y=-h*.48;
+        tooth.graphics.lineStyle(4,0x432818).beginFill(0xffd579)
+          .moveTo(-7,-4).lineTo(7,-4).lineTo(5,12).lineTo(-5,16).lineTo(-7,-4).endFill()
+          .lineStyle(2,0xfff2c4).beginFill(0x674020).drawCircle(0,0,4).endFill();
+        const rim=sprite.addChild(scope.use(new Sprite())).graphics;
+        rim.lineStyle(3,0xffe49f,.97).moveTo(-w*.88,0).lineTo(-w*.88,-h*.86).lineTo(w*.88,-h*.86)
+          .lineStyle(2.4,0xffffce,.9).drawCircle(0,h*.16,Math.min(w,h)*.28);
+        pictures.set(sprite, { rays,tooth });
         break;
       }
       default:
@@ -131,6 +147,7 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
   // The picture of each part, by the part's description, which a part keeps when its body is replaced.
   const displays = new Map();
   const sim = createLevelSim(map, {
+    trace,
     display: (kind, spec) => {
       const sprite = display(kind, spec);
       displays.set(spec, sprite);
@@ -158,11 +175,29 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
   const aiming = { angle: bowAt.angle, power: bowAt.power, pulling: false };
   aim.name = 'trajectory-guide';
   aim.visible = false;
+  const old = world.addChild(scope.use(new Sprite()));
+  old.name='last-rope-pass';
+  function compare(record){
+    old.visible=!!record;
+    const g=old.graphics.clear();
+    if(!record)return;
+    for(const p of record.points){
+      if(p.x===record.x&&p.y===record.y)continue;
+      g.lineStyle(6,0x2c211b,.8).drawCircle(p.x,p.y,9)
+        .lineStyle(3,0xffe5a2).drawCircle(p.x,p.y,9);
+    }
+    // A single notch, pointing from the closest sample towards the old rope.
+    const {x,y,ex,ey,gap}=record,dx=ex/(gap||1),dy=ey/(gap||1);
+    for(const [width,color] of [[8,0x271e15],[4,0xffcd7d]])g.lineStyle(width,color)
+      .moveTo(x+14*dx+11*dy,y+14*dy-11*dx).lineTo(x,y).lineTo(x+14*dx-11*dy,y+14*dy+11*dx);
+    overview(.35);
+  }
+  old.visible=false;
   const guide = Array.from({ length: 36 }, () => {
     const dot = aim.addChild(scope.use(new Bitmap(textures.dot)));
     dot.anchorOffsetX = dot.naturalWidth / 2;
     dot.anchorOffsetY = dot.naturalHeight / 2;
-    dot.scaleX = dot.scaleY = 12 / dot.naturalWidth;
+    dot.scaleX = dot.scaleY = 10 / dot.naturalWidth;
     return dot;
   });
   const impact = aim.addChild(scope.use(new Sprite()));
@@ -197,10 +232,11 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
     createCamera2D({ world, width: VIEW.width, height: VIEW.height, bounds: { x: 0, y: 0, width: mapWidth, height: mapHeight }, zoom: overviewZoom, minZoom: 0.4, maxZoom: 1.6, shakeOffset: 14, shakeRotation: 0.6, center: { x: mapWidth / 2, y: mapHeight / 2 } })
   );
   for (const layer of scenery.layers) camera.addLayer(layer.display, { factor: layer.factor, zoomFactor: layer.factor });
-  const PLAY_ZOOM = 0.82;
+  const PLAY_ZOOM = file==='l01.tmj'||trace ? .74 : .82;
   const view = { mode: 'overview', following: null, overviewHeld: false };
   /** Look at the crossbow and the near half of the city. */
   function lookAtBow(seconds = 0.8) {
+    if(old.visible)return;
     view.mode = 'bow';
     view.following = null;
     camera.zoomTo(PLAY_ZOOM, seconds);
@@ -344,7 +380,7 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
       if (dot.visible) {
         dot.x = point.x;
         dot.y = point.y;
-        dot.alpha = 0.92 - 0.22 * index / count;
+        dot.alpha = 0.82 - 0.18 * index / count;
       }
     }
     impact.visible = !!contact;
@@ -388,6 +424,7 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
         picture.open = true;
         const spec = picture.lock.part.spec;
         if (!paintBaked(picture.sprite, 'lock', spec, true)) drawLock(picture.sprite.graphics, spec.width, spec.height, true);
+        if(extra)animate(game.engine,scope,extra.tooth).to({rotation:116},.32,'backOut').start();
         if (extra) extra.rays.sourceRect = { x: 64, y: 0, width: 64, height: 64 };
         animate(game.engine, scope, picture.sprite).to({ scaleX: 1.18, scaleY: 1.18 }, 0.12, 'quadOut').to({ scaleX: 1, scaleY: 1 }, 0.35, 'backOut').start();
       }
@@ -440,6 +477,8 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
     sim,
     camera,
     aiming,
+    compare,
+    get comparing(){return old.visible;},
     map,
     setAim,
     fire,

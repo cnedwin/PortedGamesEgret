@@ -68,17 +68,23 @@ export async function createHud(game, scope, kit, { font, fontPages, title, subt
   const fire = await kit.button({ x: 960 - 20 - 170, y: 540 - 80, width: 170, height: 64, text: '发射', sub: touch ? '松手 · 或轻点发射' : '空格 · 或拖拽拉弦', name: '发射', primary: true, onActivate: onFire, container: root, disabledAlpha: 0.22 });
   const hintBox = root.addChild(scope.use(new DisplayObjectContainer()));
   hintBox.visible = false;
-  kit.panel({ x: 14, y: 411, width: 544, height: 104, container: hintBox });
-  await kit.label(hintBox, '机关线索', { x: 32, y: 424, size: 16, weight: 700, color: 0xe7b973 });
-  const hintText = await kit.label(hintBox, ' ', { x: 32, y: 454, size: 16, color: 0xf6ead0 });
-  await kit.label(hintBox, `巧解目标 · ${challenge}`, { x: 32, y: 483, size: 14, color: 0xb4cdbd, family: SANS });
-  const closeHint = await kit.button({ x: 472, y: 421, width: 74, height: 30, text: '关闭', name: '关闭提示', small: true, onActivate: onCloseHint, container: hintBox });
+  hintBox.x=206;
+  const shortHint=root.addChild(scope.use(new DisplayObjectContainer()));
+  shortHint.visible=false;
+  kit.panel({x:300,y:476,width:356,height:46,container:shortHint});
+  const shortText=await kit.label(shortHint,' ',{x:314,y:489,size:16,weight:700,color:0xffe3ab});
+  kit.panel({ x: 14, y: 451, width: 544, height: 83, container: hintBox });
+  await kit.label(hintBox, '机关线索', { x: 32, y: 458, size: 16, weight: 700, color: 0xe7b973 });
+  const hintText = await kit.label(hintBox, ' ', { x: 32, y: 481, size: 16, color: 0xf6ead0 });
+  await kit.label(hintBox, `巧解目标 · ${challenge}`, { x: 32, y: 505, size: 14, color: 0xb4cdbd, family: SANS });
+  const closeHint = await kit.button({ x: 472, y: 460, width: 74, height: 30, text: '关闭', name: '关闭提示', small: true, onActivate: onCloseHint, container: hintBox });
   closeHint.root.visible = false;
   const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
-  let currentHint = null;
+  let currentHint = null,pulling=false;
   function layoutHint() {
-    hintBox.visible = Boolean(currentHint) && !portrait.matches;
-    closeHint.root.visible = hintBox.visible && currentHint.button === '对准';
+    hintBox.visible = Boolean(currentHint) && !portrait.matches && !pulling;
+    shortHint.visible=Boolean(currentHint)&&!portrait.matches&&pulling;
+    closeHint.root.visible = hintBox.visible && currentHint.button !== '收起';
     closeHint.setEnabled(closeHint.root.visible);
   }
   portrait.addEventListener('change', layoutHint);
@@ -98,10 +104,16 @@ export async function createHud(game, scope, kit, { font, fontPages, title, subt
       shells.forEach((shell, i) => (shell.alpha = i < used ? 0.18 : 1));
     },
     setPower: (value) => slider.control.setValue(value),
+    setPulling(value){
+      if(value!==pulling){pulling=value;layoutHint();}
+    },
     setHint(hint) {
       currentHint = hint;
       layoutHint();
-      if (hint) void hintText.set(hint.text);
+      if (hint){
+        void hintText.set(hint.text);
+        void shortText.set(hint.comparison?'空心旧迹 · 实心现轨 · 刻痕为最近点':'实心点为当前弹道 · 松手发射');
+      }
       const label = hint?.button ?? '提示';
       void hintButton.setText(label);
       hintButton.setName(label);

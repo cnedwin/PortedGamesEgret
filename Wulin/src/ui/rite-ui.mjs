@@ -57,6 +57,16 @@ export function riteSheet({world,ui}){
       items.push(band(v.code.map((n,i)=>mark(!step||i<step?modes[n]:'◇',step===i))));
     }else items.push(band([mark((en?'Now  ':'当前  ')+v.score),mark('→'),mark((en?'Goal  ':'目标  ')+v.target,true)]));
     items.push(copy(rules[v.mode][en?1:0],2));
+    if(v.tie){
+      const friends=v.tie.style==='friends',choice=friends?'revise':'pledge';
+      const label=friends?(en?'Friends · Change turn two':'知己 · 商量改第二招'):(en?'Rivals · No takebacks':'对手 · 约定不悔招');
+      const junior=world.persons[v.pair[v.junior]].name;
+      const note=friends?(v.choice?(en?'Second move changed.':'已改第二招，本季仅此一次。'):(en?'After turn two you can change that move once.':'第二招后，知己可以商量改招一次。')):
+        (v.choice||!step?(en?(v.choice?'Pledged. ':'')+'Win to give '+junior+' a third of the senior’s XP.':(v.choice?'已约定。':'')+'若胜，资历较浅的'+junior+'可分得同伴三分之一经验。'):(en?'Playing without a pledge.':'未立约，照常分得经验。'));
+      items.push(copy(note,2,{color:C.jade}));
+      if(!v.choice&&step===(friends?2:0))items.push(act(label+(friends?' → '+modes[1-v.steps[1]]:''),'rite-confer',
+        {season,lead:v.pair[0],mate:v.pair[1],choice},'scene'));
+    }
     foot.push(...v.moves.map((n,k)=>act(modes[k]+(echo?'':'   →   '+n),'rite-play',
       {season,step,lead:v.pair[0],mate:v.pair[1],move:k},k?'scene':'primary')));
     items.push(copy((en?'Played  ':'已行  ')+(step?v.steps.map(n=>modes[n]).join('  ·  '):'—'),2,{color:C.muted}));
@@ -65,7 +75,10 @@ export function riteSheet({world,ui}){
     items.push(band([mark(name,true),mark(f.won?(en?'Success':'会课有成'):(en?'Keep trying':'相约再比'))]));
     items.push(copy(f.names.join('  ·  '),1,{bold:true,size:17}));
     const bond=f.won?(en?'Friends':'知己'):(en?'Rivals':'对手');
-    items.push(copy(bond+' '+f.depth+'　'+(en?'XP each +':'各得经验 +')+f.xp,1,{color:C.jade}));
+    items.push(copy(bond+' '+f.depth+'　'+(f.awards?(en?'XP +':'经验 +')+f.awards.join(' / +'):(en?'XP each +':'各得经验 +')+f.xp),1,{color:C.jade}));
+    const [lead,mate]=world.rites.pair.map(id=>world.persons[id]);
+    if(lead?.school===world.playerSect&&mate?.school===world.playerSect&&lead.place===mate.place)
+      items.push(act(en?'Watch the pair':'回山门看两人对练','find-pupil',{id:lead.id,peer:mate.id},'scene'));
     if(rite[9]!=='echo')items.push(copy((en?'Result ':'结果 ')+f.score+(en?'  /  Goal ':'　目标 ')+f.target));
     else items.push(copy((en?'Your notes  ':'应声  ')+world.rites.steps.map(n=>modes[n]).join(' · '),2));
     items.push(copy((en?DATA_TERMS[item]:item)+' +'+f.amount+(en?'   Renown +':'　威望 +')+amount(f.fame),1,{bold:true,color:C.vermillion}));

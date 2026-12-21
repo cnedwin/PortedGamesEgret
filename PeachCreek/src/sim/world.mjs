@@ -252,6 +252,27 @@ export function plotPlan(state, index, kind = state.plots[index]?.kind) {
   return parcelPlan(state, index, kind, planningSites(state));
 }
 
+// Project one finished workshop without starting work, spending resources or
+// changing the production of neighbouring workshops in the live county.
+export function brewerySite(state, key) {
+  if (canPlace(state, key, 'brewery')) return null;
+  const future = { ...state, plots: state.plots.slice() };
+  future.plots[key] = { kind: 'brewery', level: 1 };
+  const sites = planningSites(future), plan = parcelPlan(future, key, 'brewery', sites);
+  const closest = (choices = []) => choices.reduce((best, other) =>
+    best === null || distances[key][other] < distances[key][best] ? other : best, null);
+  const paddy = closest(sites.paddy);
+  const home = closest([...(sites.house ?? []), ...(sites.manor ?? [])]);
+  const scaled = milestone(1) * plotBoost(future, key) * plan.multiplier;
+  const output = goodsOutput(future, SEASONS.effects[seasonOf(state)], 'wine', BUILDINGS.brewery.out.wine, scaled);
+  return { key, paddy, home, haul: paddy === null ? null : distances[key][paddy], smoke: plan.smoke, output };
+}
+
+function goodsOutput(state, season, key, value, scaled) {
+  const seasonal = WORKSHOP_GOODS.has(key) ? season.craft ?? 1 : season[key] ?? 1;
+  return value * scaled * seasonal * (1 + giftOf(state, key));
+}
+
 /** Contributions from a parcel's optional ward focus, talent, deputy and rank of office. */
 function plotBoost(state, index) {
   const plot = state.plots[index],
@@ -291,11 +312,10 @@ export function rates(state) {
     r.smoke += plan.smoke * level;
     if (spec.sell) (spec.export ? (r.export += spec.sell * scaled) : (r.sell += spec.sell * scaled));
     for (const [key, value] of Object.entries(spec.out ?? {})) {
-      const seasonal = WORKSHOP_GOODS.has(key) ? season.craft ?? 1 : season[key] ?? 1,
-        visitors = spec.visitors ? (0.5 + state.life / 100) * (season.visitors ?? 1) : 1;
+      const visitors = spec.visitors ? (0.5 + state.life / 100) * (season.visitors ?? 1) : 1;
       if (key === 'fame') r.fame += value * scaled;
       else if (key === 'coin') r.coin += value * scaled * visitors;
-      else add(r.make, key, value * scaled * seasonal * (1 + giftOf(state, key)));
+      else add(r.make, key, goodsOutput(state, season, key, value, scaled));
     }
     for (const [key, value] of Object.entries(spec.use ?? {})) add(r.use, key, value * base);
   });

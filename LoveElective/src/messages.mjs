@@ -2,7 +2,7 @@
 // date rules remain authoritative, including weekends and end of term.
 import { HEROINE_IDS, HEROINES } from './data/cast.mjs';
 import { DAYS_IN_TERM, DATE_SPOTS, SLOTS_OF_DAY } from './data/places.mjs';
-import { firstEveningStatus, markFirstEveningRead } from './first-evening.mjs';
+import { firstEveningStatus, markFirstEveningRead, LAP_NOTE } from './first-evening.mjs';
 import { clock, whereIs, placeOpen, DATE_EVERY, DATE_AFFECTION } from './sim.mjs';
 import { dateProgress } from './story/keepsake-dates.mjs';
 import { FIRST_NOTES } from './story/first-notes.mjs';
@@ -44,6 +44,9 @@ function thread(id, girl, kind, record, lines, scene) {
 export function inbox(s) {
   const items = [];
   const first = firstEveningStatus(s);
+  const lap=s.firstEvening?.lapNote;
+  if(first?.phase==='missed' && lap?.day===first.day+1 && lap.day<=s.day)
+    items.push(thread('linxia-lap','linxia','lap',lap,LAP_NOTE));
   if (first) items.push({ id: 'first-evening', girl: 'linxia', kind: 'evening', ...first });
   for (const girl of HEROINE_IDS) {
     const g = s.girls[girl];
@@ -66,6 +69,7 @@ export function inbox(s) {
 
 function recordFor(s, item) {
   const g = s.girls[item.girl];
+  if (item.kind === 'lap') return s.firstEvening.lapNote;
   if (item.kind === 'hello') return g.firstNote;
   if (item.kind === 'promise') return g.keepsake.first;
   if (item.kind === 'after') return g.keepsake.second;
@@ -89,7 +93,8 @@ export function sendReply(s, id, choice) {
 /** The next face-to-face visit can recall one exchange, never a replay or a map preview. */
 export function reunion(s, girl) {
   if (s.finale || whereIs(s, girl) !== s.place || !s.place || !placeOpen(s, s.place)) return null;
-  const item = inbox(s).find(row => row.girl === girl && row.lines && row.choice !== null && !row.reunited);
+  const waiting=inbox(s).filter(row => row.girl === girl && row.lines && row.choice !== null && !row.reunited);
+  const item=waiting.find(row=>row.kind==='lap')??waiting[0];
   if (!item) return null;
   return { id: item.id, line: item.lines.choices[item.choice].reunion };
 }

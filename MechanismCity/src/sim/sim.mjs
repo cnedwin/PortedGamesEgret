@@ -29,7 +29,7 @@ function mechanismObjects(map) {
  * Build a level from an imported Tiled map. `display(kind, spec)` is asked for the display object of each
  * body as it is made (nothing in Node); `onEvent(event)` hears what happens, for sound, sparks and the HUD.
  */
-export function createLevelSim(map, { display = () => undefined, onEvent = () => {} } = {}) {
+export function createLevelSim(map, { display = () => undefined, onEvent = () => {}, trace } = {}) {
   const tile = map.tileWidth,
     width = map.width * tile,
     height = map.height * tile,
@@ -366,6 +366,7 @@ export function createLevelSim(map, { display = () => undefined, onEvent = () =>
     if (rope.cut) return;
     rope.cut = true;
     const end = ropeEnd(rope);
+    trace?.clear();
     emit('cut', { x: (rope.x + end.x) / 2, y: (rope.y + end.y) / 2 });
     addScore(150, { x: rope.x, y: rope.y });
     if (rope.weight.alive) world.removeJoint(rope.joint);
@@ -443,6 +444,7 @@ export function createLevelSim(map, { display = () => undefined, onEvent = () =>
     pellet.landed = false;
     pellets.push(pellet);
     state.quietFor = 0;
+    trace?.start({angle,power});
     emit('shot', { pellet: type, x: at.x, y: at.y, angle, power, left: level.shots.length - state.shotsFired });
     return true;
   }
@@ -484,6 +486,7 @@ export function createLevelSim(map, { display = () => undefined, onEvent = () =>
       }
 
     world.step(dt);
+    if(trace&&path.size)for(const pellet of path.keys())trace.point(pellet.body,ropes[0]);
     for (const act of pending.splice(0)) act();
 
     for (const [pellet, from] of path) if (pellet.alive && !pellet.burst) ropeCuts(pellet, from.x, from.y);
@@ -513,6 +516,7 @@ export function createLevelSim(map, { display = () => undefined, onEvent = () =>
       parts.some((part) => part.alive && part.body.kind === 'dynamic' && Math.hypot(part.body.vx, part.body.vy) > RULES.restSpeed * 2) ||
       gates.some((gate) => gate.part.body.vy !== 0) ||
       seesaws.some((saw) => saw.turning > 0);
+    if(trace&&path.size&&pellets.every(p=>!p.alive))trace.finish();
     state.quietFor = moving || pellets.some((each) => each.alive) ? 0 : state.quietFor + dt;
     state.comboTime = Math.max(0, state.comboTime - dt);
     if (!state.won && !state.lost && state.shotsFired >= level.shots.length && state.quietFor > RULES.loseAfter) {

@@ -10,9 +10,9 @@
     "minify": true,
     "keepNames": true
   },
-  "entry": "main-U6Z3ZWYM.mjs",
+  "entry": "main-IFCCQKWN.mjs",
   "startupPreloads": [
-    "main-U6Z3ZWYM.mjs",
+    "main-IFCCQKWN.mjs",
     "chunk-2D3PMDQA.mjs",
     "chunk-2PKRZAXY.mjs",
     "chunk-33NNLBXO.mjs",
@@ -34,15 +34,15 @@
     "chunk-DWVOH2N3.mjs"
   ],
   "inputs": {
-    "index.html": "802fcf7756943f78690c8621dc356495e203f8826deac259f14574014125186c",
+    "index.html": "02fbb2865c25c7a348214839e61142bf6856633f99ad7110115e379b770431ce",
     "src/asset-url.mjs": "6507b8239b7c243f95b36211159057a359c93e12d4036cc44cd94ce054beaff2",
     "src/audio/sound.mjs": "656f3c26b9167a182838ad83ed0af1fdef82b5c3c1397fbe0e310b93b806d10b",
     "src/audio/synth.mjs": "ad70799fdda71bff8fac676f670334c7ba20699a0dc3fd91878b821aedb17914",
-    "src/hud.mjs": "f15b686cf7ff6436b018a4f4bcb6bae9f8e470584decf8f3b8255564a64e2edc",
-    "src/i18n.mjs": "302fc22f320ecb022098063fdeb8cc07087fcbbb101954456dff57fc7b73b2c9",
+    "src/hud.mjs": "25071132de6a15fc7cc439894991bc0d864690e1d2bebe8725bb13063a9577b9",
+    "src/i18n.mjs": "3ede73541024e41551a0751e92e12bf3e9dafbc4067b0d9e2c5f34a1f722eaf8",
     "src/input.mjs": "0a186ee01ab10ddbf71f989302042f56ebc428f7e65973559313ae506cc42c08",
     "src/main.mjs": "370bd55626ad882ca0b8c3459ec9194be1064d42f1493a0f4e5e9ba1df69294f",
-    "src/play.mjs": "454bae7202001228595417f5ae442a3eae0d30272f1949cc66d4a5aa67bb36f7",
+    "src/play.mjs": "d845ed5370d0f388158363b497bdbe9f17465351799d28f10772655e2a44ba64",
     "src/saves.mjs": "69a24839095aab0eb6e4002e2a3585c6b0d94e9c764f23ef29bfc2f219304e6a",
     "src/screens.mjs": "756c279bfa4d35415105c62b8b2f08f7419a09bf5f3d15e5365a3bc40e69dda7",
     "src/sim/ai.mjs": "6136008153b85b843319140c7d49d31d17b49f97433bafab7c8b7492ddb746a5",
@@ -50,7 +50,7 @@
     "src/sim/commanders.mjs": "b58ece5415557a135e9fa572c681bc74154ff07a6a54cfff0f7bf2794835e9bd",
     "src/sim/fog.mjs": "23a8898819337aef4caf20a318d013803ff76a3a6c38fd0daced339b90cbb5bf",
     "src/sim/maps.mjs": "88e1fea878aa07f39a6dd705c0b33ae3fd736a38b3942ab5bb95d4f80a5172ba",
-    "src/sim/rules.mjs": "cc761aaa606de1b48ae4af8399dd2e8eff26bff5ac55f87f8ef3171d2191b2af",
+    "src/sim/rules.mjs": "c25b16a32397b98d8005f47298d9d14e2d73078b14894a4af2cf4e799aee9f72",
     "src/sim/terrain.mjs": "2ea39db0e25dfbe3c467f59166cf86803cae870e4ff93e99880a92ed39eba04d",
     "src/sim/units.mjs": "8ab90149338a0a481c9029838cc6cb30a78823e6009d520a59425432b92771c4",
     "src/startup-models.mjs": "6832ae0a0bf01dd50c9aaa928a8ecbedacd4d984081990d411e727d1eb1077b5",
@@ -65,7 +65,7 @@
     "src/view/figures.mjs": "619f812baf5794c749f28a634dc258bc80442641e10aee33fc306dc1e2d552b1",
     "src/view/model-bytes.mjs": "4a049bfb1f78fa5cb226af796e67df4e5ea3794e83ca4842c6bd17393c6aaba0",
     "src/view/model-plan.mjs": "ff68ba132b5176d48c561b1efd10d8421644a8d04c8d492a6cbbd2e321e215ee",
-    "src/view/overlay.mjs": "1cd5494e9f39320eafcb75f113ecf2abd1ec46d13790c1a078d4f2b8015644ad",
+    "src/view/overlay.mjs": "d80b4e0edf2fd48255a7c0bbe77922c1613b27559fb3d1aab2810fe6cc0c7448",
     "src/view/stage.mjs": "0fd3e26cd4fe83dc7bc884f361e040839a463f739109424387b3da69208f95fb",
     "src/view/surface.mjs": "ed5c63aa75b4505af82f7062c24d7fb8014ca47ca0c48373da01b4c3cba8b201",
     "src/view/toon.mjs": "75f9329d3bbe7fe1f446f64ef9ff248ae9c57e76ca8a890dbcec36db3ace2981",
@@ -492,7 +492,7 @@
     "chunk-WBREMBWS.mjs": "cc8badd5ceef68e3e26145e50135096a284c880b18dfbc85534da56c3b5ee533",
     "chunk-WMAHO7A3.mjs": "325f7705ca183612efff86f2af44c87afa41e29fffee9a2176c431c692cc1477",
     "chunk-ZGJYVGON.mjs": "d7646ca68b49d933a16bd87fb350779e9124e156ab5d8730a2633e70d1c12dfd",
-    "main-U6Z3ZWYM.mjs": "0da05dd7f836901243620d4c986bce8ae868217b603444eebe047ad1f0387bbf"
+    "main-IFCCQKWN.mjs": "2defe31300c1d6b7aa2f240d0ded63b9c7799f1e894f8e075ec8f379dd889aa7"
   },
   "graph": {
     "chunk-RTAE4GCY.mjs": {
@@ -629,7 +629,7 @@
         }
       ]
     },
-    "main-U6Z3ZWYM.mjs": {
+    "main-IFCCQKWN.mjs": {
       "entryPoint": "src/main.mjs",
       "imports": [
         {

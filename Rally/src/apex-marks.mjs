@@ -21,6 +21,12 @@ export function markApexes(scene,track) {
       tile(d,half-1.16-Math.abs(d)*.14,1.49,.28,rgb(0x48d3c9));
       tile(d,half-.42,1.49,.13,rgb(0xffdf9a));
     }
+    // Broken wet rim, in the same unlit geometry even on low quality.
+    if(track.id!=='longjing')for(const d of [-30,-24,-18,-13,13,18,24,30]){
+      const edge=track.halfWidth[track.sample(s+d,0,{}).index];
+      tile(d,edge-.65,2.15,.34,rgb(0xbee3ed));
+      tile(d-.4,edge-1.19,1.3,.10,rgb(0x74aeba));
+    }
     tile(0,half*.64,1.95,1.33,rgb(0xf5bc54));
     tile(0,half*.64,1,.68,rgb(0x2f7474));
   }

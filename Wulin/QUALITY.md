@@ -305,3 +305,8 @@ PC 实际鼠标点击建筑、空地、拖视角、滚轮缩放、右拖平移 5
 公开已部署版本实际点「开创新局」10 秒后，序章正文、人物和按钮已正确，背景却仍为空；引擎帧 5 页/10 区域/7,233,232 B，拒绝帧为 0。仅调用一次原生 `game.invalidate()`（不改变游戏状态），背景立即完整出现，帧使用量不变且零 JS/HTTP 错误。 · The public prologue backdrop stayed absent despite an accepted frame. A single native invalidation reveals the art at unchanged frame usage.
 
 修复在新背景 URL 的真实共享资源承诺完成后安排一次 250 ms 原生重绘；临时纹理租约释放，切页/换 URL 丢弃旧请求及计时，不增加常驻帧或重复读资源。Windows Playwright WebKit 26.6、iPhone 15 Pro 配置，本地实际 HTTP 路线独立延迟序章 `decree.webp` 5 s，只收到 1 个该图片请求，最终实拍完整背景、立绘、对白与按钮，零 JS/控制台/HTTP 错误。包括新资源生命周期回归的 Node 133/133 通过；保留最新段落密度实现。 · The fix is tied to a genuinely settled shared texture and not a polling loop. A five-second image-delay sample requests the image once and presents it without another user input. No physical iPhone or full campaign claim.
+
+
+## 2026-12-21 · 浏览器回归
+
+Mac16,11 · macOS 27.2.1 · Node 24.22.3 · Edge 159.0.4402.55 无头模式（ANGLE Metal）。本轮未测物理手机。白鹭 check 无错误和警告。232 项测试通过，已重建浏览器包。原生界面及旧档浏览器验收通过。test/bonds-accept.mjs 只跳过季间等待，走名册、练武场、工坊、三次会课和回山门流程，实测失手、立约让经验与知己改招。另测换搭档、重载与重复结算。

@@ -85,12 +85,20 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
     const card = game.sprite(undefined, root), badge = game.sprite(undefined, root), seal = game.sprite(undefined, root);
     const mark = text(seal, sealOf(seat), 31, 36, 26, WHITE, { fontFamily: SERIF, align: 'center', bold: true });
     const portrait = game.sprite(undefined, root);
+    const latest = new Bitmap(lease);
+    // A hidden bitmap still contributes to the plate's pinned bounds.
+    latest.sourceRect = frameOf(0);
+    latest.scaleX = latest.scaleY = .245;
+    latest.x = seat ? 40 : 30;
+    latest.y = 30;
+    latest.visible = false;
+    root.addChild(latest);
     const who = text(root, '', 74, 23, 20, WHITE, { bold: true });
     const wind = text(root, '', 74, 49, 16, GOLD, { bold: true, fontFamily: SERIF });
     const dealer = text(root, '', 0, 49, 16, 0x3a1612, { bold: true });
     const score = text(root, '', 152, 49, 18, PAPER, { align: 'right' });
     const pin = game.pin(root, { left: 0, top: 0 });
-    const plate = { seat, root, card, badge, seal, mark, portrait, who, wind, dealer, score, pin,
+    const plate = { seat, latest, root, card, badge, seal, mark, portrait, who, wind, dealer, score, pin,
       width: 180, height: 72, top: seat === 0 ? 0 : -21, state: '', playing: false, title: '' };
     seal.graphics.lineStyle(1, 0xd4a577, .8).beginFill(0x226452).drawRoundRect(6, 11, 50, 50, 7).endFill();
     mark.visible = true;
@@ -99,7 +107,7 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
 
   function drawPlate(plate) {
     const { width: w, height: h, seat, playing, card } = plate;
-    const talk = speaker === seat, lit = talk || playing;
+    const talk = speaker === seat || plate.latest.visible, lit = talk || playing;
     card.graphics.clear();
     if (lit) card.graphics.lineStyle(4, talk ? 0xf3aa68 : 0xf6bd77, .32).drawRoundRect(0, 0, w, h, 9);
     card.graphics.lineStyle(1.2, talk ? 0xffd99a : playing ? SOFT : 0xb98053, lit ? .98 : .72)
@@ -125,16 +133,28 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
     if (board) arrange(board);
   }).catch(error => console.warn('The table portrait could not be loaded.', error));
 
-  function updatePlate(plate, match, hand, windOf) {
+  function lift(plate) {
+    if (!plate || game.reducedMotion) return;
+    const head = plate.seat ? plate.portrait : plate.seal;
+    plate.lift?.stop();
+    plate.lift = game.tween(head).to({ y: -6, rotation: plate.seat === 3 ? -2 : 2 }, .12, 'quadOut')
+      .wait(.27).to({ y: 0, rotation: 0 }, .21, 'quadInOut');
+  }
+
+  function updatePlate(plate, match, hand, windOf, last) {
     const { seat, who, wind, dealer, score, mark, badge } = plate;
     const name = nameOf(seat), windName = t('wind' + windOf(seat)), value = signed(match.scores[seat]);
     const dealerName = seat === hand.dealer ? t('dealer') + (hand.streak ? ' ' + t('streak', { n: hand.streak }) : '') : '';
     const playing = !hand.result && hand.turn === seat && hand.phase === 'act';
-    const state = JSON.stringify([name, windName, dealerName, value, sealOf(seat), playing]);
+    const tile = last?.seat === seat ? last.kind : null;
+    const state = JSON.stringify([name, windName, dealerName, value, sealOf(seat), playing, tile]);
     if (state === plate.state) return;
     plate.state = state;
     plate.playing = playing;
+    plate.latest.visible = tile !== null;
+    if (tile !== null) plate.latest.sourceRect = frameOf(tile);
     plate.title = `${name} ${windName} ${dealerName} ${value}`.replace(/\s+/g, ' ').trim();
+    if (tile !== null) plate.title += ' · ' + t('discard') + ' ' + tileName(tile);
     const start = seat === 0 ? 67 : 74;
     const windWidth = widthOf(windName, 16, true, SERIF), dealerWidth = dealerName ? widthOf(dealerName, 16, true) + 12 : 0;
     plate.width = Math.max(168, start + widthOf(name, 20, true) + 12,
@@ -189,7 +209,7 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
     placeHint();
   }
 
-  function paint({ hand, match, windOf }) {
+  function paint({ hand, match, windOf, last }) {
     if (!hand || !match) return;
     const line = t('roundLine', { wind: t('wind' + hand.wind), seat: t('wind' + hand.passes) });
     centreLabel = line;
@@ -204,7 +224,7 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
       word.text = t('wind' + windOf(seat));
       word.color = seat === hand.dealer ? 0xfff1c8 : 0xc9a24a;
     }
-    for (const plate of plates) updatePlate(plate, match, hand, windOf);
+    for (const plate of plates) updatePlate(plate, match, hand, windOf, last);
     if (board) arrange(board);
   }
 
@@ -282,7 +302,10 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
     if (speaker === seat) return;
     const before = speaker; speaker = seat;
     if (before !== null && plates[before]) drawPlate(plates[before]);
-    if (seat !== null && plates[seat]) drawPlate(plates[seat]);
+    if (seat !== null && plates[seat]) {
+      lift(plates[seat]);
+      drawPlate(plates[seat]);
+    }
   }
 
   const show = on => {
@@ -300,5 +323,5 @@ export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
     information('round', 'text', () => centreLabel, () => summary.visible ? summary : round, () => Boolean(centreLabel));
     information('hint', 'status', () => hintLabel, hintNode, () => Boolean(hintData));
   }
-  return { arrange, paint, hint, speaker: speakerChanged, show };
+  return { arrange, paint, hint, speaker: speakerChanged, discard: seat => lift(plates[seat]), show };
 }

@@ -22,14 +22,25 @@ export function inquiry(c, st, lang) {
   return { linked, question: lang === 'zh' ? zh : en, finding: linked ? (lang === 'zh' ? observation : translation) : '' };
 }
 
+export function widthFinding(c,st,lang) {
+  if(c.id!=='c1'||st.widthCompared!==true||!st.seen.includes('rope')||!st.seen.includes('vat')) return '';
+  return lang==='zh'?'麻绳粗如小指，青布腰带阔一寸。回看项下两道勒痕。':
+    'Hemp as thick as a little finger. Blue sash one inch wide. Revisit the two neck marks.';
+}
+export function linkedSpot(c,st,id) {
+  return (QUESTIONS[c.id].slice(0,2).includes(id) && inquiry(c,st,'zh').linked)
+    || (['rope','vat'].includes(id) && Boolean(widthFinding(c,st,'zh')));
+}
 export function isPair(c, st, left, right) {
   if (left === right || ![left, right].every(id => Object.hasOwn(c.spots, id) && st.seen.includes(id))) return false;
   const [a, b] = QUESTIONS[c.id];
+  if(c.id==='c1' && [left,right].every(id=>id==='rope'||id==='vat'))return true;
   return a === left && b === right || b === left && a === right;
 }
 
 export function compare(c, st, left, right) {
   if (!isPair(c, st, left, right)) return false;
-  st.inference = true;
+  if (c.id==='c1' && [left,right].includes('rope'))st.widthCompared=true;
+  else st.inference = true;
   return true;
 }
