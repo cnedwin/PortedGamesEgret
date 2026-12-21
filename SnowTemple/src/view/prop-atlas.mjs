@@ -7,8 +7,7 @@ const FILES = [['map', 'color', 'srgb'], ['normalMap', 'normal', 'linear'], ['me
 /** A disposable map set shared by all sculpted props. A failed optional load leaves vertex colour available. */
 export async function loadPropAtlas(assets, level, pageSignal) {
   const size = level === 'low' ? 'low' : 'high';
-  const deadline = assetDeadline(pageSignal, 8000, 'Prop map request timed out');
-  const { signal } = deadline;
+  const deadlines = FILES.map(() => assetDeadline(pageSignal, 8000, 'Prop map request timed out', 20000));
   const loaded = [];
   const dispose = () => {
     for (const { texture, image } of loaded.splice(0)) {
@@ -17,9 +16,10 @@ export async function loadPropAtlas(assets, level, pageSignal) {
     }
   };
   try {
-    const ready = await Promise.allSettled(FILES.map(async ([slot, file, colorSpace]) => {
+    const ready = await Promise.allSettled(FILES.map(async ([slot, file, colorSpace], index) => {
+      const { signal, progress } = deadlines[index];
       signal.throwIfAborted();
-      const { status, bytes } = await assets.readBytes(PATH + size + '-' + file + '.png', { signal });
+      const { status, bytes } = await assets.readBytes(PATH + size + '-' + file + '.png', { signal, onProgress: progress });
       if (status < 200 || status >= 300) throw Error('Prop map HTTP ' + status);
       signal.throwIfAborted();
       const image = await assets.decodeImage(bytes, { mimeType: 'image/png', signal });
@@ -33,7 +33,7 @@ export async function loadPropAtlas(assets, level, pageSignal) {
       }
     }));
     loaded.push(...ready.filter(item => item.status === 'fulfilled').map(item => item.value));
-    if (signal.aborted || loaded.length !== FILES.length) {
+    if (pageSignal?.aborted || loaded.length !== FILES.length) {
       dispose();
       pageSignal?.throwIfAborted();
       return null;
@@ -41,6 +41,6 @@ export async function loadPropAtlas(assets, level, pageSignal) {
     const maps = Object.fromEntries(loaded.map(({ slot, texture }) => [slot, texture]));
     return { maps, dispose };
   } finally {
-    deadline.dispose();
+    for (const deadline of deadlines) deadline.dispose();
   }
 }

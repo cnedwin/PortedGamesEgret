@@ -39,8 +39,8 @@ export const COVERAGE_REVIEW = [
     id: '@egret/engine/web/image',
     note: text('《云上活字局》通过叠加层加载标题和印章 PNG。固定引擎将 PNG 交给浏览器纹理提供器。',
       'Skybound Press loads its title and seal PNGs through the overlay. The pinned engine sends those PNGs through its browser texture provider.'),
-    examples: [use('SkyboundPress/src/ui/press-ui.mjs', 'game.loadTexture → createBrowserTextureProvider',
-      "game.loadTexture(new URL('../../assets/press/title.png'", "game.loadTexture(new URL('../../assets/press/seal.png'")],
+    examples: [use('SkyboundPress/src/ui/signs.mjs', 'game.loadTexture → createBrowserTextureProvider',
+      'function loadSign(game,file', 'URL.createObjectURL(image)', 'game.loadTexture(local)')],
   },
   {
     id: '@egret/engine/resources',

@@ -1,18 +1,31 @@
 // The portable player supplies AbortController and timers, but not the browser
 // AbortSignal.timeout/any or DOMException conveniences.
-export function assetDeadline(parent, milliseconds, message) {
+// First bytes can queue behind the scene pack. Once flowing, only a gap in
+// delivery should cost a character its model. Keep one timer per request.
+export function assetDeadline(parent, milliseconds, message, firstByteMs = milliseconds) {
   const controller = new AbortController();
-  const abort = () => controller.abort(parent.reason);
-  if (parent?.aborted) abort();
-  else parent?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(() => {
+  let disposed = false;
+  const expire = () => {
     const error = new Error(message);
     error.name = 'TimeoutError';
     controller.abort(error);
-  }, milliseconds);
+  };
+  let timer = setTimeout(expire, firstByteMs);
+  const abort = () => {
+    clearTimeout(timer);
+    controller.abort(parent.reason);
+  };
+  if (parent?.aborted) abort();
+  else parent?.addEventListener('abort', abort, { once: true });
   return {
     signal: controller.signal,
+    progress() {
+      if (disposed || controller.signal.aborted) return;
+      clearTimeout(timer);
+      timer = setTimeout(expire, milliseconds);
+    },
     dispose() {
+      disposed = true;
       clearTimeout(timer);
       parent?.removeEventListener('abort', abort);
     }

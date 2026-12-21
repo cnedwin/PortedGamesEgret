@@ -8,6 +8,7 @@ import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { assetTransport } from './pages-transport.mjs';
+import { snowAssetRoute } from './pages-snow-route.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const read = path => readFileSync(path, 'utf8');
@@ -48,12 +49,15 @@ export function adaptWorker(source, files) {
   return transport + replaceOnce(source, call, 'pagesAssets.fetchAsset(new URL(shippedGameFile(path), root),');
 }
 
-export function adaptPage(source, name, files, hero) {
+export function adaptPage(source, name, files, hero, mirrors) {
   const depth = posix.dirname(name).split('/').filter(x => x !== '.').length;
   const prefix = '../'.repeat(depth);
   const fallback = "async () => (await import('" + prefix + "../shared/asset-codec/index.js')).gunzipSync";
+  const fetch = 'globalThis.fetch.bind(globalThis)';
+  const request = mirrors && Object.keys(mirrors).length
+    ? '(' + snowAssetRoute + ')(' + fetch + ', ' + JSON.stringify(mirrors) + ')' : fetch;
   const body = 'const pagesAssets = (' + assetTransport + ')(new URL("' + (prefix || './') +
-    '", location.href), ' + JSON.stringify(files) + ', globalThis.fetch.bind(globalThis), ' + fallback + ');\n' +
+    '", location.href), ' + JSON.stringify(files) + ', ' + request + ', ' + fallback + ');\n' +
     'globalThis.fetch = pagesAssets.fetchAsset;';
   const loader = hero ? body : '(() => {\n' + body + '\n})();';
   const index = source.search(/<script\b/i);
@@ -94,6 +98,7 @@ export function packSite(directory) {
   for (const [game, names] of groups) {
     const root = join(site, game);
     const files = Object.create(null);
+    const mirrors = Object.create(null);
     for (const name of names.sort()) {
       if (!/\.(glb|bin)$/i.test(name)) continue;
       if (!/^[a-zA-Z0-9_./-]+\.(glb|bin)$/.test(name) || (game === 'JY' && !name.startsWith('web/jyx2/'))) {
@@ -102,6 +107,9 @@ export function packSite(directory) {
       const path = join(root, name);
       const bytes = readFileSync(path);
       const { packed, entry } = packAsset(bytes);
+      if (game === 'SnowTemple' && packed.length >= 256 * 1024) {
+        mirrors[name + '.pack'] = 'sha256-' + createHash('sha256').update(packed).digest('base64');
+      }
       writeFileSync(path + '.pack', packed, { flag: 'wx' });
       unlinkSync(path);
       files[game === 'JY' ? name.slice(4) : name] = entry;
@@ -122,7 +130,7 @@ export function packSite(directory) {
       const path = join(root, name);
       const source = read(path);
       const result = game === 'JY' ? adaptWorker(source, files) :
-        adaptPage(source, name, files, game === 'Shanhai' && name === 'index.html');
+        adaptPage(source, name, files, game === 'Shanhai' && name === 'index.html', name === 'index.html' ? mirrors : undefined);
       summary.overhead += Buffer.byteLength(result) - Buffer.byteLength(source);
       writeFileSync(path, result);
     }

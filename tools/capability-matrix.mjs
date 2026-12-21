@@ -233,7 +233,7 @@ function homepage({ version }) {
   if (!marker.test(source)) throw new Error('Missing showcase release link');
   const attrs = version ? `href="${ENGINE}/releases/tag/v${version}"` : 'hidden';
   const label = version ? ` · Egret ${version} ↗` : '';
-  return source.replace(marker, `<a class="hero-release" data-release ${attrs}><span data-t="release">引擎正式版</span>${label}</a>`);
+  return source.replace(marker, `<a class="hero-release" data-release ${attrs}><span data-t="release">案例引擎版本</span>${label}</a>`);
 }
 
 function readme({ version, commit }) {
