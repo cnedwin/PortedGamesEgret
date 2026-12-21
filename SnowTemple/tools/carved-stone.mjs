@@ -111,7 +111,7 @@ export function templeStele() {
   box([0, 0.491, 0], [0.68, 0.084, 0.385], { colour: GRANITE, round: 0.045 });
   box([0, 1.855, 0], [0.514, 1.337, 0.155], { colour: GRANITE, round: 0.062, rough: { scale: 12, amp: 0.013 } });
   egg([0, 3.198, 0], [0.515, 0.078, 0.18], { colour: LIGHT, k: 0.035 });
-  egg([0.101, 3.239, -0.049], [0.412, 0.041, 0.108], { colour: SNOW, rough: { scale: 12, amp: 0.022 } });
+  egg([0.101, 3.239, -0.049], [0.412, 0.041, 0.108], { colour: SNOW, stuff: PROP_SURFACE.snow, rough: { scale: 12, amp: 0.022 } });
   const recess = (a, b, size) => cap(a, b, size, size, { cut: true, colour: CUT, k: 0.011 });
   for (const side of [-1, 1]) {
     recess([side * 0.41, 0.778, 0.156], [side * 0.41, 2.986, 0.154], 0.019);

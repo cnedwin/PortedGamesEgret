@@ -75,6 +75,16 @@ function compactedRoad(x, z) {
   return (1 - smooth(0.63, 2.65, Math.abs(x - roadCenter(z)))) * roadSpan(z);
 }
 
+/** Broken pockets of shade behind the bright windrows. Baked into the snow grid. */
+function bankShade(x, z) {
+  const span = roadSpan(z);
+  if (!span || Math.abs(x) > 15) return 0;
+  const cross = x - roadCenter(z);
+  const gap = noise(x * 0.26 + z * 0.14, z * 0.43);
+  const side = smooth(2.4, 5.6, Math.abs(cross) + gap * 1.5);
+  return span * side * (0.44 + 0.34 * gap) * (1 - smooth(9, 15, Math.abs(x)));
+}
+
 function roadTrace(x, z) {
   if (z <= 16 || z >= 38) return 0;
   return Math.max(0, 1 - Math.abs(x - roadCenter(z)) / 2.7) * Math.min(1, (z - 16) * 0.5, (38 - z) * 0.5);
@@ -96,7 +106,8 @@ function snowSurface(x, z, distance = edge(x, z)) {
   const across = Math.abs(x - roadCenter(z));
   const ripples = noise(x * 0.89 + z * 0.21, z * 0.38);
   const berm = smooth(1.6, 3.4, across) * (1 - smooth(4.7, 8.1, across));
-  const shoulder = berm * (0.05 + 0.16 * ripples * ripples);
+  // Save the deep drifts for the unwalkable slope. Keep marks at 3 cm visible.
+  const shoulder = berm * (0.009 + smooth(0.1, 1.2, distance) * (0.1 + 0.25 * ripples * ripples));
   const crust = (ripples - 0.58) * 0.038;
   const tread = (1 - smooth(0.6, 2.3, across)) * -0.021;
   // Visible relief leaves the collision surface and the actor foot plane untouched.
@@ -172,11 +183,13 @@ function buildGround(scene) {
       normals.set([-sx / nl, 1 / nl, -sz / nl], k);
       // Colour: fresh snow, trodden grey along the way, ash where the yard burned, bare rock on steep ground.
       const d = edge(x, z),
-        tread = Math.max(compactedRoad(x, z), saturate(-d / 3.4) * 0.42),
-        trodden = tread * (0.68 + noise(x * 1.1, z * 0.52) * 0.25),
+        packed = compactedRoad(x, z),
+        tread = Math.max(packed, saturate(-d / 3.4) * 0.42),
+        trodden = tread * (0.68 + packed * 0.1 + noise(x * 1.1, z * 0.52) * 0.21),
         ash = burnt(x, z) * (0.66 + noise(x * 0.75, z * 0.75) * 0.45),
         steep = saturate((Math.hypot(sx, sz) - 0.55) * 2.2),
-        drift = 0.9 + noise(x * 0.22, z * 0.22) * 0.16,
+        drift = 0.89 + noise(x * 0.22, z * 0.22) * 0.15,
+        shade = bankShade(x, z),
         grout = paved(x, z) ? (1 - pavingSnow(x, z) * 0.93) * 0.77 : 0;
       for (let c = 0; c < 3; c++) {
         let v = SNOW[c] * drift;
@@ -184,7 +197,7 @@ function buildGround(scene) {
         v += (ASH[c] - v) * Math.min(0.85, ash);
         v += (STONE_DARK[c] - v) * steep;
         v += (STONE_DARK[c] * 0.74 - v) * grout;
-        colors[k + c] = v;
+        colors[k + c] = v * (1 - shade * (1 - c * 0.13));
       }
     }
   let q = 0;
@@ -302,6 +315,56 @@ function meltRunnel(builder, x, z, width, length, angle, rand) {
   }
 }
 
+/** A worn mountain seal set into the forecourt. All relief sits below combat scars. */
+function courtPaving(flags) {
+  const { x, z } = PLACES.court;
+  const point = (angle, radius, y) => [x + Math.sin(angle) * radius, y, z + Math.cos(angle) * radius];
+  const slab = rgb(0x959a9b), slate = rgb(0x50575d), edge = rgb(0xb5b0a0);
+  const step = Math.PI / 12;
+  for (let i = 0; i < 24; i += 2) {
+    const rim = j => point((i + j) * step, 1.43, 0.035);
+    flags.sheet([x, 0.035, z], rim(0), rim(1), rim(2), { tint: slab, tintB: shade(slab, 0.86) });
+  }
+  // A line of three peaks and a broken foot. The two tones suggest a chipped
+  // cut in the stone, leaving the warning colours to the combat effects.
+  const ridge = [[-1.18, 0.38], [-0.74, -0.25], [-0.5, -0.01], [0, -0.98],
+    [0.46, -0.1], [0.71, -0.35], [1.16, 0.34]];
+  const strip = ([ax, az], [bx, bz]) => {
+    const p = (dx, dz, offset) => [x + dx, 0.041, z + dz + offset];
+    flags.sheet(p(ax, az, 0), p(ax, az, 0.14), p(bx, bz, 0.14), p(bx, bz, 0), { tint: slate });
+    flags.sheet(p(ax, az, 0.14), p(ax, az, 0.2), p(bx, bz, 0.2), p(bx, bz, 0.14), { tint: edge });
+  };
+  for (let i = 1; i < ridge.length; i++) strip(ridge[i - 1], ridge[i]);
+  strip([-0.88, 0.65], [0.16, 0.65]);
+  strip([0.29, 0.65], [0.73, 0.65]);
+
+  // Radial joints alternate between courses. A slightly deeper rim meets
+  // the surrounding irregular flags without a bright gap below the stone.
+  for (const [inner, outer, count, tone] of [
+    [1.43, 1.62, 24, slate], [1.62, 2.77, 16, rgb(0x878883)],
+    [2.77, 3.04, 24, slate], [3.04, 4.29, 24, rgb(0x777d80)]
+  ]) {
+    const arc = 2 * Math.PI / count;
+    for (let i = 0; i < count; i++) {
+      const seam = (i + (inner === 2.77 ? 0.5 : 0)) * arc;
+      const lift = 0.034 + hash(i, inner) * 0.009;
+      const tint = shade(tone, 0.78 + hash(inner, i) * 0.41);
+      const lip = shade(tint, 0.55);
+      const band = (r, y, inset) =>
+        [point(seam + inset, r, y), point(seam + arc - inset, r, y)];
+      const [a, b] = band(inner + 0.027, lift, 0.031 / inner);
+      const [c, d] = band(outer - 0.027, lift, 0.031 / outer);
+      const [e, f] = band(inner, 0.007, 0);
+      const [g, h] = band(outer, 0.007, 0);
+      flags.sheet(a, c, d, b, { tint });
+      flags.sheet(e, a, b, f, { tint: lip });
+      flags.sheet(c, g, h, d, { tint: lip });
+      flags.sheet(e, g, c, a, { tint: lip, tintB: tint });
+      flags.sheet(h, f, b, d, { tint: lip, tintB: tint });
+    }
+  }
+}
+
 function buildPaving(scene) {
   const rand = scatter(20261117);
   const flags = createBuilder(), sheen = createBuilder();
@@ -324,16 +387,7 @@ function buildPaving(scene) {
     }
     baseZ += depth;
   }
-  // The round terrace keeps its existing footprint and uses the same dressed stone.
-  for (let ring = 0; ring < 3; ring++) {
-    for (let i = 0, count = 10 + ring * 8; i < count; i++) {
-      const angle = ((i + (ring % 2) * 0.5) / count) * Math.PI * 2;
-      const r = 1.2 + ring * 1.25;
-      flagstone(flags, cx + Math.sin(angle) * r, cz + Math.cos(angle) * r,
-        Math.PI * 2 * r / count - 0.039, 1.18, angle, 0.042 + rand() * 0.015,
-        shade(stone[Math.floor(rand() * stone.length)], 1.05 + rand() * 0.14), rand);
-    }
-  }
+  courtPaving(flags);
   // Old stone still shows through where feet wear down the road snow. The banks
   // naturally cover the lower edges, so the flagstones merge into the same crust.
   const roadRand = scatter(1637086557);
@@ -347,12 +401,14 @@ function buildPaving(scene) {
       const wear = compactedRoad(x, z);
       if (wear <= 0.16 || roadRand() > 0.37 + wear * 0.54) continue;
       const base = shade(stone[Math.floor(roadRand() * stone.length)], 0.83 + roadRand() * 0.36);
-      const tint = tinted(base, shade(SNOW_DIM, 0.9), 0.27 + (1 - wear) * 0.39);
+      const tint = tinted(base, shade(SNOW_DIM, 0.86), 0.1 + (1 - wear) * 0.57);
       flagstone(flags, x, z, width - 0.051, depth - 0.055, (roadRand() - 0.5) * 0.074,
-        0.011 + roadRand() * 0.027, tint, roadRand);
+        0.011 + roadRand() * 0.015, tint, roadRand);
     }
   }
-  for (const [x, z, width, length, angle] of runnels) meltRunnel(sheen, x, z, width, length, angle, rand);
+  // Keep the original wet outlines independent of the number of terrace stones.
+  const iceRand = scatter(3983810454);
+  for (const [x, z, width, length, angle] of runnels) meltRunnel(sheen, x, z, width, length, angle, iceRand);
 
   // Use one matte batch and one small damp batch. Mid/low light both with the normal scene pass.
   function surface(builder, roughness, normalGrain, frost) {
@@ -378,8 +434,8 @@ vec3 customVertex(vec3 worldPosition, vec3 localPosition, vec3 normal, vec2 uv, 
     float gust = sin(root.x * 0.35 + root.y * 0.22 + t * 1.3) + sin(root.x * 0.11 - root.y * 0.4 + t * 0.7) * 0.7;
     float shiver = sin(t * 5.3 + root.x * 3.1 + root.y * 2.3) * 0.25;
     vec3 p = worldPosition;
-    p.x += (gust * 0.16 + shiver * 0.05 + 0.1) * bend;
-    p.z += (gust * 0.07 + shiver * 0.04) * bend;
+    p.x += (gust * 0.08 + shiver * 0.035 + 0.04) * bend;
+    p.z += (gust * 0.045 + shiver * 0.03) * bend;
     // Whoever walks through pushes the stalks aside.
     vec2 away = root - uCustom[0].yz;
     float near = 1.0 - smoothstep(0.2, 1.5, length(away));
@@ -391,22 +447,23 @@ vec3 customVertex(vec3 worldPosition, vec3 localPosition, vec3 normal, vec2 uv, 
 function buildGrass(scene, rand, density) {
   // Broken dry leaves and pale frost tips share the single instanced tuft.
   const b = createBuilder(),
-    low = rgb(0x776a60),
-    straw = rgb(0x938370),
-    frost = rgb(0xb9bcb8);
+    low = rgb(0xad9c85),
+    straw = rgb(0xc8bba5),
+    frost = rgb(0xe0e1df);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + 0.4,
-      lean = [0.24,0.12,0.07,0.18,0.27][i],
-      w = i % 2 === 0 ? 0.03 : 0.019,
+      lean = [0.17,0.13,0.06,0.1,0.18][i],
+      w = i % 2 === 0 ? 0.039 : 0.026,
       dx = Math.cos(a),
       dz = Math.sin(a),
-      h = [.23,.47,.39,.57,.31][i],
+      h = [.15,.32,.22,.38,.19][i],
       base = [dx * 0.05, 0, dz * 0.05],
-      top = [dx * (0.05 + lean) + h*.38, h, dz * (0.05 + lean)+h*.16];
+      top = [dx * (0.05 + lean) + h*.2, h, dz * (0.05 + lean)+h*.09];
     b.sheet([base[0] - dz * w, 0, base[2] + dx * w], [base[0] + dz * w, 0, base[2] - dx * w], [top[0] + dz * w * 0.2, top[1], top[2] - dx * w * 0.2], [top[0] - dz * w * 0.2, top[1], top[2] + dx * w * 0.2], { tint: low, tintB: i % 2 ? straw : frost });
   }
   const shader = createCustomShader3D({ key: 'snow-reeds', glslVertex: GRASS_GLSL });
-  const material = createStandardMaterial3D({ vertexColors: true, roughness: 0.9, side: 'double' });
+  const material = createStandardMaterial3D({ vertexColors: true, roughness: 0.9, side: 'double',
+    emissive: [0.046, 0.041, 0.036] });
   material.shader = shader;
   const places = [];
   const want = Math.round(15100 * density);
@@ -449,15 +506,17 @@ function buildGrass(scene, rand, density) {
     scene.addChild(grass);
     cell.mesh = grass;
   }
-  // Keep the original random sequence for every transform, tint and subsequent prop.
+  // Turn the blades into short, scattered clumps with deep snow between them.
+  // Use the existing wind field so the scatter stream for the props is unchanged.
   for (let i = 0; i < count; i++) {
     const cell = slots[i], grass = cell.mesh, slot = cell.next++;
     const gust = noise(places[i*3]*.48,places[i*3+2]*.48),
-      turn = (rand()-.5)*1.12 + (gust-.5)*.84,
-      size = 0.59 + rand()*.43 + .28*gust;
+      turn = (rand()-.5)*2.9 + (gust-.5)*1.32,
+      size = 0.56 + rand()*.34 + .25*gust,
+      buried = 1 - smooth(0.21, 0.7, gust);
     quat[1] = Math.sin(turn / 2);
     quat[3] = Math.cos(turn / 2);
-    grass.setTransformAt(slot, [places[i * 3], places[i * 3 + 1] - 0.03, places[i * 3 + 2]], quat, [size, size * (0.8 + rand() * 0.5), size]);
+    grass.setTransformAt(slot, [places[i * 3], places[i * 3 + 1] - 0.035 - 0.19 * buried, places[i * 3 + 2]], quat, [size, size * (0.8 + rand() * 0.5), size]);
     const tone = 0.75 + rand() * 0.5,
       cold = rand();
     grass.setColorAt(slot, tone * (0.92 + cold * 0.1), tone * 0.95, tone * (1.05 - cold * 0.2));
@@ -467,30 +526,113 @@ function buildGrass(scene, rand, density) {
 
 // ---- things that stand on the ground ------------------------------------------------------
 
+/** Move three trees from the surrounding stand down to the outer snowbanks.
+ * Keep the tree count, atlas and authored model shared across detail levels. */
+function frameRoad(pines) {
+  const distance = mesh => Math.hypot(mesh.position[0], mesh.position[2] - 28);
+  pines.sort((a, b) => distance(a) - distance(b));
+  const sites = [[-7.8, 25.5, 0.65], [7.2, 30.1, 0.73], [-8.2, 36.6, 0.82]];
+  for (let i = 0; i < sites.length && i < pines.length; i++) {
+    const [x, z, scale] = sites[i], pine = pines[i];
+    pine.name = 'snow-road-pine';
+    pine.setPosition(x, snowSurface(x, z) - 0.19, z);
+    pine.setScale(scale, scale * 0.9, scale);
+  }
+}
 
-
-
-
+/** A folded iron lip, an open firebox and cracked billets viewed from above.
+ * The embers share the flickering window batch. Leave the existing flame source
+ * just above the wood and the feet inside the circular collision footprint. */
 function brazier(b, glow, x, z) {
-  const iron = rgb(0x33383b), hammered = rgb(0x514942);
+  const iron = rgb(0x27282d), rim = rgb(0x443933), soot = rgb(0x170f11);
+  const point = (angle, radius, y) => [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius];
+  // Three splayed legs, forged shoes and a triangular stretcher under the pan.
   for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    const c = Math.cos(a), s = Math.sin(a);
-    b.limb([x + c * 0.42, 0, z + s * 0.42], [x + c * 0.2, 0.62, z + s * 0.2], 0.042, 0.035, { tint: iron, sides: 6 });
-    b.limb([x + c * 0.43, 0.03, z + s * 0.43], [x + c * 0.29, 0.05, z + s * 0.29], 0.054, 0.032, { tint: hammered, sides: 6 });
+    const a = (i / 3) * Math.PI * 2 - 0.47;
+    b.box(...point(a, 0.33, 0.29), 0.077, 0.64, 0.083, { tint: iron, ry: -a, rz: 0.28 });
+    b.box(...point(a, 0.408, 0.041), 0.17, 0.074, 0.12, { tint: rim, ry: -a });
+    const mid = a + Math.PI / 3;
+    b.box(...point(mid, 0.17, 0.25), 0.045, 0.055, 0.59, { tint: iron, ry: -mid });
   }
-  b.limb([x, 0.56, z], [x, 0.8, z], 0.28, 0.46, { tint: iron, tintB: hammered, sides: 12 });
-  b.limb([x, 0.751, z], [x, 0.804, z], 0.464, 0.469, { tint: iron, tintB: hammered, sides: 12, caps: false });
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    b.ball(x + Math.cos(a) * 0.447, 0.758, z + Math.sin(a) * 0.447, 0.028, 0.024, 0.028, { tint: hammered, sides: 5, rings: 3 });
+  // Trace from the underside up the outer wall and back down into the coals.
+  // Each band faces out of the iron, including the inside edge of the rim.
+  const ring = (i, r, h) => point(i * Math.PI / 8, r, h);
+  const profile = [
+    [0.269, 0.535, iron], [0.452, 0.787, iron],
+    [0.49, 0.796, rim], [0.49, 0.846, iron], [0.41, 0.835, soot], [0.334, 0.679, soot]
+  ];
+  for (let i = 0; i < 16; i++) {
+    const hammer = 0.69 + hash(i, z) * 0.51;
+    for (let j = 1; j < profile.length; j++) {
+      const [r, h, tint] = profile[j - 1], [nextR, nextH, metal] = profile[j];
+      b.sheet(ring(i, r, h), ring(i, nextR, nextH), ring(i + 1, nextR, nextH), ring(i + 1, r, h),
+        { tint: shade(tint, hammer), tintB: shade(metal, hammer) });
+    }
+    if (i % 2 === 0) {
+      const coal = k => ring(i + k, 0.334, 0.679);
+      glow.sheet([x, 0.723, z], coal(2), coal(1), coal(0), { tint: [0.88, 0.1, 0.012], tintB: [0.16, 0.019, 0.002] });
+    }
   }
-  b.limb([x, 0.797, z], [x, 0.806, z], 0.408, 0.402, { tint: rgb(0x2b201e), sides: 12 });
-  for (let i = 0; i < 13; i++) {
-    const angle = i * 2.399963, radius = 0.093 * Math.sqrt(i),
-      px = x + Math.cos(angle) * radius, pz = z + Math.sin(angle) * radius;
-    b.ball(px, 0.812, pz, 0.085, 0.038, 0.063, { tint: rgb(i % 3 === 0 ? 0x743529 : 0x392822), sides: 5, rings: 3 });
-    if (i % 3 === 0) glow.ball(px + 0.016, 0.845, pz, 0.034, 0.011, 0.023, { tint: [1, 0.28, 0.06], sides: 5, rings: 3 });
+  // Split logs settle across each other. Short, hot seams show through dark bark.
+  const turn = z > 0 ? 0.38 : -0.62;
+  for (const [angle, offset, height, length, tilt] of [
+    [turn, -0.17, 0.727, 0.51, 0.11], [turn, 0.006, 0.739, 0.64, -0.06],
+    [turn, 0.18, 0.73, 0.4, 0.14], [turn + 1.24, -0.084, 0.809, 0.58, -0.10],
+    [turn + 1.49, 0.11, 0.805, 0.39, 0.16]
+  ]) {
+    const at = (u, v, w) => {
+      const along = u * Math.cos(tilt) - v * Math.sin(tilt), across = offset + w;
+      return [x + along * Math.cos(angle) + across * Math.sin(angle),
+        height + u * Math.sin(tilt) + v * Math.cos(tilt),
+        z - along * Math.sin(angle) + across * Math.cos(angle)];
+    };
+    b.box(...at(0, 0, 0), length, 0.115, 0.136, { tint: rgb(0x251111), top: soot, ry: angle, rz: tilt });
+    const end = length * 0.5;
+    glow.sheet(at(-end, 0.06, 0.031), at(end * 0.38, 0.06, 0.016),
+      at(end * 0.24, 0.06, -0.003), at(-end, 0.06, -0.015), { tint: [1, 0.14, 0.02] });
+  }
+}
+
+/** The two scorched fences follow the rule segments, including the broken upper rail.
+ * Keep the two scatter samples per stake so distant trees stay in their original places. */
+function yardFence(b, wall, rand) {
+  const dx = wall.bx - wall.ax, dz = wall.bz - wall.az;
+  const length = Math.hypot(dx, dz), yaw = -Math.atan2(dz, dx);
+  const at = (t, y, front = 0) =>
+    [wall.ax + t * dx - front * dz / length, y, wall.az + t * dz + front * dx / length];
+  const char = rgb(0x372422), split = rgb(0x906044), rope = rgb(0xa4794d);
+  for (let i = 0; i <= 4; i++) {
+    const lean = (rand() - 0.5) * 0.19, h = 1.08 + rand() * 0.46;
+    b.box(...at(i / 4, h * 0.5 - 0.055), 0.16, h + 0.11, 0.145,
+      { tint: shade(char, 0.79 + hash(i, wall.ax) * 0.64), top: i % 3 ? SNOW_DIM : split, ry: yaw, rz: lean });
+  }
+  function rail(a, start, end, finish, tint, frost) {
+    const run = (end - a) * length, rise = finish - start;
+    const span = Math.hypot(run, rise), rz = Math.atan2(rise, run);
+    b.box(...at((a + end) / 2, (start + finish) / 2, 0.105), span, 0.124, 0.097, { tint, top: split, ry: yaw, rz });
+    if (start > 0.5) {
+      // Tie only at the intact joints. The middle stake lost both bindings.
+      for (const t of [0, 0.25, 0.75, 1]) {
+        if (t < a || t > end) continue;
+        const y = start + rise * (t - a) / (end - a);
+        for (const sign of [-1, 1]) {
+          const tie = (side, up, fold = 0) => at(t + (side * 0.027 + sign * up * 0.078) / length,
+            y + up * (0.079 + sign * 0.004), 0.17 + sign * 0.006 - fold);
+          b.sheet(tie(-1, -1), tie(1, -1), tie(1, 1), tie(-1, 1), { tint: shade(rope, 0.48), tintB: rope });
+          b.sheet(tie(-1, 1), tie(1, 1), tie(1, 1, 0.14), tie(-1, 1, 0.14), { tint: rope });
+        }
+      }
+    }
+    if (frost) b.box(...at(a * 0.65 + end * 0.35, start + rise * 0.35 + 0.077, 0.105),
+      span * 0.58, 0.044, 0.113, { tint: SNOW_DIM, top: SNOW, ry: yaw, rz });
+  }
+  rail(-0.035, 0.4, 1.035, 0.49, char, true);
+  if (wall.ax < 0) {
+    rail(-0.036, 0.97, 0.51, 0.85, TIMBER, true);
+    rail(0.56, 0.73, 1.038, 1.02, char, false);
+  } else {
+    rail(-0.035, 0.88, 0.43, 0.97, TIMBER, true);
+    rail(0.52, 0.56, 1.034, 1.05, char, false);
   }
 }
 
@@ -531,8 +673,12 @@ export function gateWallPlan() {
   }
   return segments;
 }
-function buildGate(scene, rand, material, tall, models) {
+function buildGate(scene, tall, models) {
   const { x, z } = PLACES.gate,
+    // Cold bounce from the snow keeps the unlit post and end tiles legible
+    // opposite the fire. Keep the roof's independent camera fade.
+    material = createStandardMaterial3D({ vertexColors: true, roughness: 0.87,
+      color: [1.15, 1.2, 1.26], emissive: [0.013, 0.017, 0.022] }),
     place = (name, mat) => {
       const mesh = new Mesh3D(models[name], mat);
       mesh.castShadow = true;
@@ -558,9 +704,9 @@ function buildGate(scene, rand, material, tall, models) {
   const wall = far.mesh(material);
   wall.name = 'gate-wing-foundation';
   scene.addChild(wall);
-  void rand;
   // The roof is its own piece: the camera may need to see through it.
-  const cover = createStandardMaterial3D({ vertexColors: true, roughness: 0.8 }),
+  const cover = createStandardMaterial3D({ vertexColors: true, roughness: 0.8,
+    color: [1.28, 1.32, 1.39], emissive: [0.016, 0.021, 0.026] }),
     roofMesh = place('gateRoof', cover);
   tall.push({ x, z, r: 4.2, top: 8.6, material: cover, mesh: roofMesh });
   // The two leaves of the door, hung on the inner posts.
@@ -637,8 +783,8 @@ function buildRidges(b) {
 
 function buildProps(scene, rand, material, glow, tall, lights, models, propAtlas) {
   const b = createBuilder(),
-    stone = createStandardMaterial3D({ vertexColors: true, roughness: 0.9, metallic: 0 }),
-    bronze = createStandardMaterial3D({ vertexColors: true, roughness: 0.45, metallic: 0.7 }),
+    stone = createStandardMaterial3D({ ...propAtlas, vertexColors: true, roughness: 0.94, metallic: 0,
+      normalScale: 0.36, emissive: [0.009, 0.012, 0.018] }),
     sculpted = propAtlas ? createStandardMaterial3D({ ...propAtlas, vertexColors: true, metallic: 1, roughness: 1, normalScale: 0.49 }) : null;
   /** Stand a sculpted model on the ground. */
   const stand = (name, x, z, size, turn, material = stone, tallness = size) => {
@@ -651,13 +797,18 @@ function buildProps(scene, rand, material, glow, tall, lights, models, propAtlas
     scene.addChild(mesh);
     return mesh;
   };
-  const scorched = sculpted ? sculpted.clone().setColor(0x96857c) :
-    createStandardMaterial3D({ vertexColors: true, roughness: 0.95, color: 0x756054 }),
-    wood = createStandardMaterial3D({ vertexColors: true, roughness: 0.92 });
+  // Snow bounces a little light into the bundled straw under each deep cap.
+  // Keep the two existing material slots distinct from the distant trees and
+  // leave stone and bronze on their original atlas settings.
+  const thatch = createStandardMaterial3D({ ...propAtlas, vertexColors: true, metallic: 0,
+    roughness: 0.98, normalScale: 0.32, color: [1.2, 1.14, 1.08], emissive: [0.033, 0.025, 0.016] });
+  const scorched = thatch.clone().setColor(0xc9b3a5).setEmissive([0.029, 0.015, 0.01]);
   for (const round of ROUNDS) {
     const { x, z, r } = round;
     if (round.kind === 'stack') {
-      stand('stack', x, z, r, x * 3, x > 0 ? scorched : sculpted ?? wood);
+      const material = x > 0 ? scorched : thatch;
+      const mesh = stand('stack', x, z, r, x * 3, material);
+      tall.push({ x, z, r, top: 4.5, material, mesh });
       if (x > 0) {
         // Split sheaves at the fire-facing edge, within the existing stack's snow skirt.
         const char = rgb(0x3c2925), fibre = rgb(0x795943);
@@ -680,10 +831,14 @@ function buildProps(scene, rand, material, glow, tall, lights, models, propAtlas
     } else if (round.kind === 'cart') {
       buildCart(b, x, z);
     } else if (round.kind === 'censer') {
-      stand('censer', x, z, 1, 0, sculpted ?? bronze);
+      const material = sculpted?.clone() ?? createStandardMaterial3D({ vertexColors: true, roughness: 0.45, metallic: 0.7 });
+      const mesh = stand('censer', x, z, 1, 0, material);
+      tall.push({ x, z, r: 1.32, top: 2.55, material, mesh });
       lights.push({ x, y: 2.6, z, color: 0xffb070, intensity: 24, range: 16, flicker: 0.2, fire: true });
     } else if (round.kind === 'lion') {
-      stand('lion', x, z, 0.9, x < 0 ? 0.25 : -0.25, sculpted ?? stone);
+      const material = (sculpted ?? stone).clone();
+      const mesh = stand('lion', x, z, 0.9, x < 0 ? 0.25 : -0.25, material);
+      tall.push({ x, z, r: 1.1, top: 2.75, material, mesh });
     } else if (round.kind === 'stele') {
       stand('stele', x, z, 1, 0);
     } else if (round.kind === 'pine') {
@@ -692,17 +847,9 @@ function buildProps(scene, rand, material, glow, tall, lights, models, propAtlas
       tall.push({ x, z, r: 2.7, top: mesh.position[1] + 7.6, material: cover, mesh });
     }
   }
-  // What is left of the yard fence.
-  for (const wall of WALLS.slice(2)) {
-    for (let i = 0; i <= 4; i++) {
-      const px = wall.ax + ((wall.bx - wall.ax) * i) / 4,
-        pz = wall.az + ((wall.bz - wall.az) * i) / 4;
-      b.limb([px, 0, pz], [px + (rand() - 0.5) * 0.2, 1.3 + rand() * 0.3, pz], 0.07, 0.05, { tint: shade(TIMBER, 0.7), sides: 5 });
-    }
-    b.limb([wall.ax, 0.9, wall.az], [wall.bx, 0.75, wall.bz], 0.05, 0.05, { tint: TIMBER, sides: 5 });
-    b.limb([wall.ax, 0.45, wall.az], [wall.bx, 0.5, wall.bz], 0.05, 0.05, { tint: TIMBER, sides: 5 });
-  }
+  for (const wall of WALLS.slice(2)) yardFence(b, wall, rand);
   // Round the edges of the way: rocks, and pines standing back in the dark.
+  const roadside = [];
   for (let i = 0; i < 150; i++) {
     const x = -38 + rand() * 76,
       z = -56 + rand() * 100,
@@ -710,10 +857,14 @@ function buildProps(scene, rand, material, glow, tall, lights, models, propAtlas
     if (d > 1.2 && d < 4 && rand() < 0.5) stand('rock', x, z, 0.5 + rand() * 1.0, rand() * 6);
     else if (d > (z > 15 ? 6 : 4.5) && d < 22 && !(Math.abs(x) < 14 && z < -40)) {
       const size = 0.95 + rand() * 0.6;
-      stand('pine', x, z, size, rand() * 6, sculpted ?? wood, size * (1 + rand() * 0.35));
+      const pine = stand('pine', x, z, size, rand() * 6, sculpted ?? stone, size * (1 + rand() * 0.35));
+      if (z > 17) roadside.push(pine);
     }
   }
-  scene.addChild(b.mesh(material));
+  frameRoad(roadside);
+  const fixtures = b.mesh(material);
+  fixtures.name = 'yard-and-road-fixtures';
+  scene.addChild(fixtures);
   const ridges = createBuilder();
   buildRidges(ridges);
   scene.addChild(ridges.mesh(material, { shadow: false }));
@@ -732,7 +883,7 @@ export function buildScenery(scene, models, { density = 1, propAtlas } = {}) {
   buildGround(scene);
   const paving = buildPaving(scene);
   const grass = buildGrass(scene, rand, density);
-  const doors = buildGate(scene, rand, material, tall, models);
+  const doors = buildGate(scene, tall, models);
   buildTemple(scene, material, glow, models);
   const propMaterial = buildProps(scene, rand, material, glow, tall, lamps, models, propAtlas);
   const glowMesh = glow.mesh(glowMaterial, { shadow: false });

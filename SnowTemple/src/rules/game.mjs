@@ -86,11 +86,7 @@ function lead(foe, elite) {
   if (elite === 'iron') foe.poise = foe.sheet.poise + 3;
 }
 
-/**
- * A new run. `tier` chooses how many of the harder rules are in force; `mode` is the chapter, or 'yard'
- * for holding the fodder yard against wave after wave.
- */
-export function createGame(seed = 7, { tier = 1, mode = 'chapter' } = {}) {
+export function prepareGame(seed, tier, mode) {
   const rule = rulesFor(tier);
   const game = {
     tier,
@@ -167,13 +163,22 @@ export function createGame(seed = 7, { tier = 1, mode = 'chapter' } = {}) {
   const lu = makeFoe(game, 'lu', PLACES.court.x, PLACES.court.z - 3);
   lu.face = 0;
   game.boss = lu;
+  return game;
+}
+
+/**
+ * A new run. `tier` chooses how many of the harder rules are in force; `mode` is the chapter, or 'yard'
+ * for holding the fodder yard against wave after wave.
+ */
+export function createGame(seed = 7, { tier = 1, mode = 'chapter' } = {}) {
+  const game = prepareGame(seed, tier, mode);
   if (mode === 'yard') {
     // He stands in the middle of the yard; the gate stays barred and Lu Qian keeps to his temple.
     Object.assign(game.hero, { x: 0, z: 11, face: Math.PI });
     game.stage = 'yard';
     game.waveWait = 2.2;
   } else spawnParty(game, 0);
-  game.foes.push(lu);
+  game.foes.push(game.boss);
   return game;
 }
 
@@ -194,11 +199,14 @@ function spawnParty(game, index) {
 }
 
 const emit = (game, type, data = {}) => game.events.push({ type, ...data });
-const bars = (game) => Object.keys(BARS).filter((key) => game.bars[key]).map((key) => BARS[key]);
+const bars = (game) => game.journey?.courtBar
+  ? [game.journey.courtBar]
+  : Object.keys(BARS).filter((key) => game.bars[key]).map((key) => BARS[key]);
 const living = (game) => game.foes.filter((foe) => foe.state !== 'dead' && foe.state !== 'wait');
 
 /** Start the chapter: the opening words, then the road. */
 export function begin(game) {
+  if (game.journey) return;
   game.cine = 3.2;
   emit(game, 'cine', { id: 'open', time: 3.2 });
 }
@@ -613,6 +621,7 @@ function hurtHero(game, amount, from, move, foe) {
       hero.stamina = Math.min(HERO.stamina, hero.stamina + 25);
       gain(hero, HERO.gains.slip);
       if (has(game, 'slipBreak')) hero.edge = 3;
+      if (game.journey?.hunt) hero.starsWait = 0;
       game.slow = Math.max(game.slow, 0.35);
       emit(game, 'slip', { x: hero.x, z: hero.z });
     }
@@ -626,6 +635,7 @@ function hurtHero(game, amount, from, move, foe) {
     if (parry) {
       hero.counter = HERO.guard.counterParry;
       gain(hero, HERO.gains.parry);
+      if (game.journey?.vow === 'guard') hero.hp = Math.min(HERO.hp, hero.hp + 8);
       if (has(game, 'parryBreath')) hero.stamina = HERO.stamina;
       if (has(game, 'parryWine') && hero.wineWait <= 0 && hero.gourd < hero.maxGourd) (hero.gourd++, (hero.wineWait = 10));
       if (foe) {
@@ -740,6 +750,7 @@ function hurtFoe(game, foe, amount, { heavy = false, push = 1, source = 'cut', b
     foe.vx = ((foe.x - hero.x) / d) * (heavy ? 6 : 3.5);
     foe.vz = ((foe.z - hero.z) / d) * (heavy ? 6 : 3.5);
     if (source !== 'rain' && source !== 'fire') gain(hero, HERO.gains.kill);
+    if (game.journey?.vow === 'pursuit') hero.will = Math.min(HERO.will, hero.will + 12);
     if (game.turn === foe.id) game.turn = 0;
     emit(game, 'death', { x: foe.x, z: foe.z, kind: foe.kind, id: foe.id });
     spill(game, foe);
@@ -838,6 +849,7 @@ function land(game, foe) {
 }
 
 function chooseBossMove(game, foe, d) {
+  if (game.journey) return game.encounter.commanderMove(foe, d);
   const second = foe.phase === 2 || game.rule.luBurning;
   foe.count++;
   if (d > 6.5) return second && foe.count % 2 ? 'fire' : 'lunge';
@@ -1289,6 +1301,7 @@ function stepYard(game, dt) {
 }
 
 function stepStage(game, dt) {
+  if (game.journey) return game.encounter.stepJourney(game, dt, spawn);
   if (game.mode === 'yard') return stepYard(game, dt);
   const hero = game.hero,
     lu = game.boss,
@@ -1353,6 +1366,7 @@ function stepStage(game, dt) {
 /** One tick. `dt` is the time that passes in the fight (already slowed, if the moment is slowed). */
 export function step(game, input, dt) {
   game.events.length = 0;
+  if (game.journey && game.over) return game.events;
   // A page lies open: nothing moves until one of its three lessons is chosen.
   if (game.choice) {
     if (input.pick >= 0) choose(game, input.pick);
@@ -1373,7 +1387,10 @@ export function step(game, input, dt) {
     game.deadFor += dt;
     if (game.deadFor > 3.4) {
       // In the yard a fall ends the stand; on the road he wakes by the last brazier.
-      if (game.mode !== 'yard') revive(game);
+      if (game.journey) {
+        game.over = true;
+        emit(game, 'journeyFail', { chapter: game.journey.chapter });
+      } else if (game.mode !== 'yard') revive(game);
       else if (!game.over) {
         game.over = true;
         emit(game, 'over', { wave: game.wave });

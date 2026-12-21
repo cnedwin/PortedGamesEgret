@@ -89,6 +89,41 @@ function setupAudio(t, initialState = 'running') {
   };
 }
 
+test('clustered impacts do not drown out a counter or replay the rain finisher', async (t) => {
+  const { scheduled } = setupAudio(t);
+  const audio = createSnowWebAudio();
+  t.after(() => audio.dispose());
+  await audio.start();
+  scheduled.length = 0;
+  let now = 100;
+  t.mock.method(performance, 'now', () => now);
+  const crowd = (source, heavy = false) => {
+    for (let id = 0; id < 5; id++) audio.play({ type: 'hit', source, heavy, id });
+  };
+  crowd('cut');
+  crowd('rain');
+  crowd('riposte', true);
+  assert.equal(scheduled.length, 3, 'one strike per gesture, even if five foes take damage');
+  now += 100;
+  crowd('rain');
+  assert.equal(scheduled.length, 3);
+  now += 80;
+  crowd('rain');
+  assert.equal(scheduled.length, 4);
+  crowd('rain', true);
+  audio.play({ type: 'burst' });
+  assert.equal(scheduled.length, 5, 'the finisher supplies the impact once');
+  now += 150;
+  audio.play({ type: 'footstep', surface: 'snow' });
+  audio.play({ type: 'spear' });
+  now += 130;
+  audio.play({ type: 'footstep', surface: 'snow' });
+  audio.play({ type: 'spear' });
+  assert.equal(scheduled.length, 9);
+  assert.notDeepEqual(scheduled[5].buffer.bytes, scheduled[7].buffer.bytes, 'alternate feet independently of spears');
+  assert.notDeepEqual(scheduled[6].buffer.bytes, scheduled[8].buffer.bytes);
+});
+
 test('project audio plays one loop per bus and skips cues missed during mute or pause', async (t) => {
   const env = setupAudio(t);
   const { scheduled, requests } = env;

@@ -2,17 +2,18 @@
 // geometry changes when a value changes; no per-frame raster/page upload.
 import { createBitmapText, parseBitmapFont } from '@egret/engine/bitmapfont';
 import { COMBAT_PAGE } from './combat-glyphs.mjs';
+import { glyphTexture } from './glyph-page.mjs';
 
 const {size,lineHeight,base,width,height,glyphs}=COMBAT_PAGE;
 const font=parseBitmapFont({info:{face:'Snow Temple combat',size},common:{lineHeight,base,scaleW:width,scaleH:height},
   pages:['snow-combat.webp'],chars:glyphs.map(([id,x,y,width,height,xoffset,xadvance])=>({
     id,x,y,width,height,xoffset,yoffset:0,xadvance,page:0,
   }))});
-const pagePath='assets/fonts/snow-combat.webp';
 export const combatGlyphs=()=>glyphs.map(([id])=>String.fromCodePoint(id));
 
 export async function createCombatFont(host){
-  const page=await host.loadTexture(pagePath),labels=[];
+  const page=await host.loadTexture(glyphTexture),labels=[];
+  host.primePage?.(page);
   let changes=0;
   function label(parent,text='',color=0xe9eef5){
     const mesh=host.scope.use(createBitmapText({font,pages:[page],text:String(text),color,fallback:'?',kerning:false}));

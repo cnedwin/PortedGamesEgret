@@ -2,6 +2,7 @@
 export function createSnowWebAssets(browser = globalThis, base = new URL('../assets/', import.meta.url), mark) {
   function address(name, version) {
     const url = new URL(name, base);
+    if (version === undefined && /^(characters|prop-surfaces)\//.test(name)) version = 'lanterns-1';
     if (version !== undefined) url.searchParams.set('v', version);
     return url;
   }

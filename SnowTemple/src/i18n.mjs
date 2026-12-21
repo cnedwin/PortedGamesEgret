@@ -1,5 +1,11 @@
 // Presentation language only: original rule tables, item IDs, grades and save values stay unchanged.
 const WORDS = Object.freeze({
+  '韩朔':'Han Shuo','追兵都头':'Patrol Captain','拾得密信 · 过关留存':'Letter found · Clear to keep',
+  '火阵将落 · 留心脚下':'Firefall · Watch your step','靠近驿灯同行':'Stay by the lamp','击退截兵':'Repel the ambush',
+  '守灯或先斩弓手':'Guard or kill archer','点亮两岸灯':'Light both banks','避火登船':'Dodge and board',
+  '击破盾阵':'Break the shields','击破箭阵':'Break the archers','灯危':'Risk','余敌':'Foes','岸灯':'Lit',
+  '灯给我。你跟紧了。':'Give me the lamp. Stay close.','先亮哪一岸，得由我来挑。':'Which bank sees fire first is up to me.',
+  '这杆枪，今日替他们开路。':'Today this spear will clear their road.',
   '风雪山神庙':'Snow at the Mountain Temple','水浒':'Water Margin','水浒　第一回':'Water Margin · Chapter I',
   '第一回':'Chapter I','第一回　完':'Chapter I · End','踏雪上路':'Into the Snow','守草料场':'Hold the Fodder Yard',
   '低一重':'Lower tier','高一重':'Higher tier','一拨接一拨，倒下为止':'Wave after wave, until you fall.',

@@ -1,5 +1,6 @@
+import { createInsignia } from './insignia.mjs';
 // One responsive native overlay. The World3D canvas is never reconstructed by UI layout.
-import { DisplayObjectContainer } from '@egret/engine';
+import { Bitmap, DisplayObjectContainer } from '@egret/engine';
 import { createWorld3DOverlay } from '@egret/engine/webgl2/world3d';
 import { createBrowserHoverInput } from '@egret/engine/web/hover';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
@@ -31,6 +32,19 @@ export async function createSnowUiHost(worldCanvas,{locale,page,onError=console.
   const combatLayer=scope.use(new DisplayObjectContainer()),menuLayer=scope.use(new DisplayObjectContainer());
   stage.addChild(combatLayer);stage.addChild(menuLayer);
   const layouts=new Set(),painters=new Set(),updates=new Set(),pending=new Set();
+  // Loading a 2D page only decodes it. Submit its transparent gutter once
+  // while the opening is already drawing, so the first controllable frame
+  // never has to upload both the glyph atlas and the action sheet together.
+  function primePage(page) {
+    if (closed) return;
+    const corner = scope.use(new Bitmap(page));
+    corner.sourceRect = { x: 0, y: 0, width: 1, height: 1 };
+    stage.addChildAt(corner, 0);
+    pageFrame(() => pageFrame(() => {
+      if (!closed && corner.parent === stage) stage.removeChild(corner);
+    }));
+  }
+  const pageFrame = callback => { if (!closed) page.nextFrame(callback); };
   const requestPublish=()=>{if(!closed)dirty=true;};
   function publish(){if(!closed){semantics.publish();dirty=false;}}
   function track(work){
@@ -46,7 +60,7 @@ export async function createSnowUiHost(worldCanvas,{locale,page,onError=console.
   const blurToScene=()=>{keyboard?.focus(undefined);page.focus(worldCanvas);requestPublish();};
   host={
     overlay,game,stage,scope,semantics,keyboard,pointer,hover,combatLayer,menuLayer,canvas:overlay.canvas,worldCanvas,
-    loadTexture:path=>game.loadTexture(new URL(path,gameDirectory).href),
+    primePage,loadTexture:path=>game.loadTexture(new URL(path,gameDirectory).href),
     tester:createUiTester({semantics,update:publish}),
     setScreenStack(screens){host.tester=createUiTester({semantics,update:publish,screens});},
     metrics(){const screen=game.screen;return {screen,safe:screen.safe,scale:screen.scale,portrait:screen.height>screen.width,
@@ -77,6 +91,7 @@ export async function createSnowUiHost(worldCanvas,{locale,page,onError=console.
       projection.dispose();semantics.dispose();await overlay.dispose();
     }
   };
+  host.insignia=createInsignia(host);
   const stopScreen=game.onScreenChange(()=>{projection.sync(game.frame);for(const layout of [...layouts])layout();requestPublish();});
   return host;
 }

@@ -8,7 +8,7 @@ const {createEngine,createAssetType,createAssetRef,createTexture,createImageData
 const {createPointerInput,createKeyboardInput}=await import('@egret/engine/input');
 const {createUiSemantics}=await import('@egret/engine/ui/semantics');
 const {createUiRoot,createActionControl}=await import('@egret/engine/ui');
-const {createCombatHud,combatPadLayout}=await import('../src/ui/combat-hud.mjs');
+const {createCombatHud,combatPadLayout,combatCaptionLane}=await import('../src/ui/combat-hud.mjs');
 const {combatHeaderLayout}=await import('../src/ui/kit.mjs');
 const {combatGlyphs}=await import('../src/ui/combat-font.mjs');
 const {createSnowLocale,SNOW_WORDS}=await import('../src/i18n.mjs');
@@ -46,7 +46,7 @@ async function fixture(t, motion){
   const semantics=createUiSemantics(),locale=createSnowLocale('zh'),pointer=createPointerInput({engine,scope,width:953,height:354,size:()=>screen,capacity:16}),
     keyboard=createKeyboardInput({engine,scope});
   const host={scope,combatLayer,pointer,keyboard,semantics,async loadTexture(path){
-    assert.equal(path,'assets/fonts/snow-combat.webp');
+    assert.match(path,/^assets\/fonts\/snow-combat\.webp\?page=[a-z0-9-]+$/);
     const page=await readFile(new URL('../'+path,import.meta.url));
     assert.equal(page.toString('ascii', 8,16),'WEBPVP8L');
     const {width,height}=COMBAT_PAGE;
@@ -54,7 +54,7 @@ async function fixture(t, motion){
       value=createTexture(createImageData2D({width,height,pixels:new Uint8Array(width*height*4)}));
     engine.assets.register(type,{load:async()=>value,dispose:()=>value.dispose()});
     return scope.use(await engine.assets.acquire(createAssetRef(type,'glyphs')));
-  },metrics:()=>({screen,safe:screen.safe,scale:screen.scale,touch:true,portrait:screen.height>screen.width}),
+  },metrics:()=>({screen,safe:screen.safe,scale:screen.scale,touch:screen.touch??true,portrait:screen.height>screen.width}),
     registerLayout(fn){layout=fn;return()=>{layout=undefined;};},requestPublish(){},
     addSemantic(def){const node=semantics.add(def);scope.use({dispose:()=>node.remove()});return node;}};
   const input={keys:{...DEFAULT_KEYS},hold(name,on){if(on){inputs.held.add(name);inputs.edges.push(name);}else inputs.held.delete(name);},setStick(x,y){inputs.stick=[x,y];}};
@@ -65,8 +65,59 @@ async function fixture(t, motion){
   const cancel=held=>pointer.cancel(held,'lostcapture');
   t.after(async()=>{await engine.dispose();semantics.dispose();});
   const hud=await createCombatHud(host,input,{locale,motion}),game=createGame(7),view={screen:(x,y,z)=>[.5,.5,.9]};
-  return{engine,hud,game,view,host,locale,inputs,begin,move,end,cancel,get uploads(){return uploads;},resize(next){screen=next;layout();}};
+  return{engine,hud,game,view,host,locale,input,inputs,begin,move,end,cancel,get uploads(){return uploads;},resize(next){screen=next;layout();}};
 }
+
+test('keyboard hints stay inside the action row and clear of speech, including rebound keys',async t=>{
+  const f=await fixture(t),{hud,input,game,view,host,locale}=f;
+  hud.setVisible(true);hud.setInteractive(true);
+  for(const [width,height] of [[1024,576],[650,408],[393,780]]){
+    const safe={x:4,y:8,width:width-8,height:height-16};
+    f.resize({width,height,scale:1,safe,touch:false});
+    const lane=combatCaptionLane(host.metrics());
+    for(const lang of ['zh','en']){
+      locale.set(lang);hud.setLanguage();
+      input.keys.stars=lang==='zh'?'KeyF':'KeyZ';hud.labelKeys();hud.update(game,view);host.semantics.publish();
+      const nodes=host.semantics.snapshot.nodes,bag=nodes.find(n=>n.id==='snow-combat:bag');
+      const keys=nodes.filter(n=>n.id.startsWith('snow-combat:key-')&&!n.hidden);
+      assert.equal(keys.length,7);
+      assert.ok(keys.find(n=>n.id==='snow-combat:key-stars').name.endsWith(lang==='zh'?' F':' Z'));
+      assert.ok(keys.find(n=>n.id==='snow-combat:key-attack').name.endsWith(lang==='zh'?'左键':'LMB'));
+      for(const [i,{bounds:b}] of keys.entries()){
+        assert.ok(b.y>=lane.y+lane.height+10,'the entire key legend leaves a gap below speech');
+        assert.ok(b.x>=safe.x&&b.x+b.width<=safe.x+safe.width);
+        assert.equal(overlap(b,bag.bounds),false);
+        for(const other of keys.slice(i+1))assert.equal(overlap(b,other.bounds),false);
+      }
+      assert.equal(hud.snapshot().font.missing,0);
+    }
+  }
+  assert.equal(f.uploads,1);
+});
+
+test('Lu Qian replaces the objective and stays clear of fighting controls and hints through rotation',async t=>{
+  const f=await fixture(t),{hud,game,view,host,locale}=f;
+  hud.setVisible(true);hud.setInteractive(true);
+  game.stage='boss';game.hero.tipsy=1;game.hero.edge=1;
+  hud.update(game,view);hud.hint('看准抬手，快挨打时格挡可弹反。','guard');
+  for(const [width,height,touch] of [[1024,576,false],[953,354,true],[409,728,true],[350,800,true],[390,784,false]]){
+    const safe={x:0,y:12,width,height:height-24};
+    f.resize({width,height,scale:44/48,safe,touch});
+    for(const lang of ['zh','en']){
+      locale.set(lang);hud.setLanguage();hud.update(game,view);host.semantics.publish();
+      const get=id=>host.semantics.snapshot.nodes.find(n=>n.id==='snow-combat:'+id);
+      const boss=get('boss');
+      assert.ok(!boss.hidden&&boss.name.includes(locale.t('陆谦')));
+      assert.equal(get('goal'),undefined,'an inactive objective is absent from the published UI');
+      assert.ok(boss.bounds.y+boss.bounds.height<safe.y+safe.height*.45);
+      const tools=combatHeaderLayout(host.metrics()).toolbar;
+      assert.equal(overlap(boss.bounds,tools),false);
+      for(const id of ['hint','bag','hero-status',...DEEDS.map(name=>touch?name:'key-'+name)]){
+        assert.equal(overlap(boss.bounds,get(id).bounds),false,width+' '+lang+' '+id);
+      }
+    }
+  }
+});
 
 test('combat meters have clearly labeled native glyphs in both languages without new texture leases', async t=>{
   const {hud,game,view,locale,host,...f}=await fixture(t);
@@ -108,6 +159,37 @@ test('a late visibilitychange reset after native HUD scope teardown is harmless'
   host.scope.dispose();
   assert.doesNotThrow(()=>hud.releaseTouch());
   assert.equal(inputs.held.size,0);
+});
+
+test('charged spear rain keeps a fixed local gradient disc, physical rim and full touch target',async t=>{
+  const f=await fixture(t),{hud,game,view,host}=f;
+  hud.setVisible(true);hud.setInteractive(true);
+  function findPad(node){
+    if(node.name==='梨花枪雨'&&node.hitArea)return node;
+    for(let i=0;i<node.numChildren;i++){
+      const pad=findPad(node.getChildAt(i));if(pad)return pad;
+    }
+  }
+  const sizes=new Set();
+  for(const [width,height] of [[411,757],[953,354],[350,800]]){
+    f.resize({width,height,scale:44/48,safe:{x:0,y:0,width,height},touch:true});
+    for(const will of [55.9,100,0,100]){
+      game.hero.will=will;hud.update(game,view);
+      const {box,ready}=hud.snapshot().pads.rain,pad=findPad(host.combatLayer),disc=pad.getChildAt(0);
+      assert.equal(ready,will===100);
+      assert.equal(pad.hitArea.width,box.width);sizes.add(box.width);
+      assert.equal(disc.x,box.width/2);assert.equal(disc.y,box.height/2);
+      assert.equal(disc.scaleX,disc.scaleY);
+      assert.ok(Math.abs(disc.getBounds().width-68)<.1,'same local circle on every screen');
+      assert.ok(Math.abs(disc.width-(box.width-2))<.1,'one-unit inset on either side');
+      const contact=f.begin(3,box.x+box.width/2,box.y+box.height/2);
+      assert.equal(hud.snapshot().pads.rain.held,true);
+      assert.ok(Math.abs(disc.width-(box.width-2))<.1,'held rim stays inside the button');
+      f.end(contact,box.x+box.width/2,box.y+box.height/2);
+      assert.equal(hud.snapshot().pads.rain.held,false);
+    }
+  }
+  assert.ok(sizes.size>1);
 });
 
 test('native HUD honors and watches the system reduced-motion preference',async t=>{

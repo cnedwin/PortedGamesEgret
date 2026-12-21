@@ -15,8 +15,8 @@ export function combatHeaderLayout({safe,scale,portrait}) {
   const margin=compact?10:16, minTap=Math.ceil(44/Math.max(.01,scale));
   const heroX=x+margin, heroY=y+margin, gap=8, inset=8;
   const idealHeroWidth=Math.min(vertical?Math.max(170,width*.55):width*.36,compact?250:300);
-  const toolbarWidth=Math.max(148,2*minTap+6,Math.min(228,width*.55,width-margin-idealHeroWidth-gap-inset));
-  const toolbar=rect(x+width-inset-toolbarWidth,y+Math.min(48,Math.max(6,height*.07)),toolbarWidth,Math.max(48,minTap));
+  const buttonSize=Math.max(48,minTap),toolbarWidth=2*buttonSize+6;
+  const toolbar=rect(x+width-inset-toolbarWidth,y+margin,toolbarWidth,buttonSize);
   const heroW=Math.min(idealHeroWidth,Math.max(1,toolbar.x-heroX-gap));
   return {heroX,heroY,heroW,toolbar,compact,vertical,margin,minTap};
 }
@@ -161,7 +161,8 @@ export function createSnowKit(host,parent,{scope=host.scope,prefix='snow-ui',sem
   }
   function button({id,text,name=text,box,onActivate,primary=false,disabled=false,size=18,detail,decorate,container=parent}){
     const node=face(box,container),key=prefix+':'+id;let control,hover,keys;
-    const refresh=()=>{paint(node,box,{primary,disabled,held:control?.pressed||keys?.pressed,hovered:hover?.hovered,
+    let renderFace=state=>paint(node,box,state);
+    const refresh=()=>{renderFace({primary,disabled,held:control?.pressed||keys?.pressed,hovered:hover?.hovered,
       focus:focusId()===key&&host.keyboard?.getSnapshot().focusVisible});host.requestPublish();};
     control=own(createActionControl({input:host.pointer,target:node,activation:'releaseInside',onPressChange:refresh,
       onActivate:()=>{onActivate?.();host.requestPublish();}}));
@@ -170,7 +171,9 @@ export function createSnowKit(host,parent,{scope=host.scope,prefix='snow-ui',sem
       keyboard:host.keyboard,target:node,kind:'action',control,onPressChange:refresh}));}
     control.setEnabled(!disabled);node.touchEnabled=!disabled;
     registerClippedFace(node,!disabled);
-    if(decorate)decorate(node);
+    // A decorated action can supply a state painter without replacing the
+    // native pointer, hover, focus or semantics of an ordinary button.
+    if(decorate)renderFace=decorate(node)??renderFace;
     else if(detail){
       label(text,rect(8,3,box.width-16,Math.min(30,box.height*.43)),{size,min:13,weight:750,color:parchment?INK.written:INK.ivory,align:'center',role:null,container:node});
       label(detail,rect(8,Math.min(32,box.height*.46),box.width-16,box.height-Math.min(36,box.height*.46)),
@@ -213,5 +216,9 @@ export function createSnowKit(host,parent,{scope=host.scope,prefix='snow-ui',sem
     refresh();own({dispose:host.registerPainter(refresh)});
     onControl?.(key,group);return {id:key,control,node:group};
   }
-  return {panel,shape,label,button,selection,syncClip};
+  function medallion(node,id,draw) {
+    if (host.insignia) host.insignia.paint(scope,node,id,120,draw);
+    else draw();
+  }
+  return {panel,shape,label,button,selection,syncClip,medallion};
 }

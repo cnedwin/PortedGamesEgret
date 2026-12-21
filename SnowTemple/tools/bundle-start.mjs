@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { glyphTexture } from '../src/ui/glyph-page.mjs';
 
 const game = fileURLToPath(new URL('../', import.meta.url));
 const entry = 'src/main.mjs';
@@ -16,7 +17,7 @@ const gameUrlOwners = new Set(['src/ui/host.mjs', 'src/web-assets.mjs', 'src/web
 const read = name => readFile(resolve(game, name));
 const canonical = data => data.toString('utf8').replaceAll('\r\n', '\n');
 const sha256 = data => createHash('sha256').update(data).digest('hex');
-const combatFont = '  <link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/fonts/snow-combat.webp">';
+const combatFont = '  <link rel="preload" as="fetch" crossorigin="anonymous" href="./' + glyphTexture + '">';
 
 function gamePath(absolute) {
   const logical = relative(game, absolute).split(sep).join('/');
@@ -31,13 +32,16 @@ function originalModuleBase(file, source) {
   return source.replaceAll('import.meta.url', '(new URL(' + JSON.stringify('../' + file) + ', import.meta.url).href)');
 }
 
-function launchSource(html, digest) {
+const partName = /^bundle\/part-[A-Z0-9]{8}\.mjs$/;
+function launchSource(html, digest, parts) {
+  const preload = parts.filter(p => p.startup).map(p => '  <link rel="modulepreload" href="./' + p.path + '">\n').join('');
   const launch = './' + bundle + '?v=' + digest.slice(0, 12);
   const modulePattern = /<script type="module" src="\.\/(?:src\/main\.mjs|bundle\/start\.mjs\?v=[0-9a-f]{12})"><\/script>/g;
   assert.equal([...html.matchAll(modulePattern)].length, 1, 'Expected one SnowTemple launch module tag');
   assert.equal(html.split(combatFont).length, 2, 'Expected one SnowTemple combat font preload');
-  return html.replace(/\n  <link rel="modulepreload" href="\.\/bundle\/start\.mjs\?v=[0-9a-f]{12}">/g, '')
-    .replace(combatFont, '  <link rel="modulepreload" href="' + launch + '">\n' + combatFont)
+  return html.replace(/\n  <link rel="modulepreload" href="\.\/bundle\/part-[A-Z0-9]{8}\.mjs">/g, '')
+    .replace(/\n  <link rel="modulepreload" href="\.\/bundle\/start\.mjs\?v=[0-9a-f]{12}">/g, '')
+    .replace(combatFont, preload + '  <link rel="modulepreload" href="' + launch + '">\n' + combatFont)
     .replace(modulePattern, '<script type="module" src="' + launch + '"></script>');
 }
 
@@ -63,7 +67,7 @@ async function sourcesHash(inputs) {
 export async function checkBundle() {
   const { engine } = await pinnedEngine();
   const record = JSON.parse(await read(manifest));
-  assert.equal(record.schema, 1, 'Unknown SnowTemple launch manifest');
+  assert.equal(record.schema, 2, 'Unknown SnowTemple launch manifest');
   assert.equal(record.engine, engine, 'Rebuild the launch module for the pinned engine');
   assert.equal(record.esbuild, bundlerVersion);
   assert(record.inputs.includes(entry), 'SnowTemple browser entry missing from bundle inputs');
@@ -71,8 +75,14 @@ export async function checkBundle() {
   const bytes = Buffer.from(canonical(await read(bundle)));
   assert.equal(sha256(bytes), record.sha256, 'SnowTemple launch module bytes changed');
   assert.equal(bytes.length, record.bytes);
+  for (const part of record.parts) {
+    assert.match(part.path, partName);
+    const source = Buffer.from(canonical(await read(part.path)));
+    assert.equal(source.length, part.bytes);
+    assert.equal(sha256(source), part.sha256);
+  }
   const html = canonical(await read('index.html'));
-  assert.equal(html, launchSource(html, record.sha256), 'SnowTemple launch markup is stale');
+  assert.equal(html, launchSource(html, record.sha256, record.parts), 'SnowTemple launch markup is stale');
   return record;
 }
 
@@ -81,7 +91,8 @@ async function build() {
   const esbuild = createRequire(import.meta.url)(process.env.ESBUILD_MODULE || 'esbuild');
   assert.equal(esbuild.version, bundlerVersion, 'Use esbuild ' + bundlerVersion);
   const result = await esbuild.build({
-    absWorkingDir: game, entryPoints: [entry], outfile: bundle,
+    absWorkingDir: game, entryPoints: { start: entry }, outdir: 'bundle', splitting: true,
+    chunkNames: 'part-[hash]', outExtension: { '.js': '.mjs' },
     write: false, metafile: true, bundle: true, format: 'esm',
     platform: 'browser', charset: 'utf8', target: 'es2022', minify: true, keepNames: true,
     banner: { js: '/*! Snow at the Mountain Temple with Egret Rebuild. Generated launch module. Engine source and licences: vendor/SOURCE.md and vendor/NOTICE. */' },
@@ -95,22 +106,48 @@ async function build() {
       });
       build.onLoad({ filter: /\.[cm]?js$/ }, async args => {
         const name = gamePath(args.path);
-        return { contents: originalModuleBase(name, canonical(await read(name))), loader: 'js' };
+        let contents = originalModuleBase(name, canonical(await read(name)));
+        // Keep the engine's optional browser helpers in the same request
+        // as the host. Only split the game's own deferred entry points.
+        if (name.startsWith('vendor/') && /\bimport\(['"]/.test(contents)) {
+          const output = await esbuild.transform(contents, {
+            format: 'esm', target: 'es2022', supported: { 'dynamic-import': false }
+          });
+          contents = output.code;
+        }
+        return { contents, loader: 'js' };
       });
     } }]
   });
-  assert.equal(result.outputFiles.length, 1, 'SnowTemple requires one ES module');
-  assert(Object.values(result.metafile.outputs).every(output => !output.imports.length), 'Unexpected external startup dependency');
-  const bytes = Buffer.from(result.outputFiles[0].contents);
-  const sha = sha256(bytes);
+  // Follow only static links when preloading. The postscript scenery
+  // and optional walkthrough drivers must stay off the opening route.
+  const outputs = result.metafile.outputs, startup = new Set();
+  for (const item of Object.values(outputs)) for (const link of item.imports) {
+    assert(!link.external && Object.hasOwn(outputs, link.path), 'Unexpected bundle dependency');
+  }
+  function visit(name) {
+    if (startup.has(name)) return;
+    startup.add(name);
+    for (const link of outputs[name].imports) if (link.kind !== 'dynamic-import') visit(link.path);
+  }
+  visit(bundle);
+  const files = new Map(result.outputFiles.map(file => [gamePath(file.path), Buffer.from(file.contents)]));
+  const bytes = files.get(bundle), sha = sha256(bytes);
+  const parts = [];
+  for (const [path, data] of files) {
+    if (path === bundle) continue;
+    assert.match(path, partName);
+    parts.push({ path, startup: startup.has(path), entry: outputs[path].entryPoint, bytes: data.length,
+      gzipBytes: gzipSync(data).length, sha256: sha256(data) });
+  }
   const inputs = Object.keys(result.metafile.inputs).map(name => gamePath(resolve(game, name))).sort();
   const record = {
-    schema: 1, engine, esbuild: esbuild.version, bytes: bytes.length, gzipBytes: gzipSync(bytes).length,
+    schema: 2, parts, engine, esbuild: esbuild.version, bytes: bytes.length, gzipBytes: gzipSync(bytes).length,
     sha256: sha, sources: await sourcesHash(inputs), inputs
   };
-  const html = launchSource(canonical(await read('index.html')), sha);
+  const html = launchSource(canonical(await read('index.html')), sha, parts);
   await mkdir(resolve(game, 'bundle'), { recursive: true });
-  await writeFile(resolve(game, bundle), bytes);
+  for (const [path, data] of files) await writeFile(resolve(game, path), data);
   await writeFile(resolve(game, manifest), JSON.stringify(record, null, 2) + '\n');
   await writeFile(resolve(game, 'index.html'), html);
   return checkBundle();

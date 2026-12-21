@@ -384,6 +384,46 @@ function fall(base, t, side) {
   return [blend(contact, down, ease(span(t, FALL_CONTACT + 0.08, 0.86))), 30];
 }
 
+// The spear sets the tempo. These are local joint poses, driven entirely
+// by the attack clock so a stopped or slowed fight holds the whole figure.
+const gather = {
+  ...STAND.hero, hips: [0, -0.16, 0], spine: [0.42, -0.62, -0.08], head: [-0.11, 0.52, 0],
+  armR: [-0.22, 0, -0.44], foreR: [-1.22, 0, 0], weapon: [-0.49, 0.56, 0],
+  legL: [-0.92, 0, 0.12], shinL: [1.05, 0, 0], legR: [0.13, 0, -0.18], shinR: [0.81, 0, 0],
+  cloak: [0.42, 0.15, 0], lift: -0.19
+};
+const rise = {
+  ...STAND.hero, ...HERO_POSES.rainUp, hips: [0, -0.14, 0.04], spine: [-0.19, -0.21, 0.08],
+  legL: [-0.92, 0, 0.09], shinL: [1.24, 0, 0], legR: [0.27, 0, -0.06], shinR: [0.39, 0, 0],
+  lift: 0.4, grip: { strength: 0.04 }
+};
+const turn = {
+  ...rise, spine: [-0.08, 0.36, -0.08], hips: [0, 0.18, -0.04], head: [-0.08, -0.30, 0],
+  armL: [-1.29, 0, 0.77], armR: [-2.67, 0, -0.38], foreR: [-0.42, 0, 0],
+  legL: [-0.54, 0, 0.2], shinL: [0.85, 0, 0], shinR: [0.88, 0, 0],
+  weapon: [-1.35, -0.58, 0.22], cloak: [0.64, -0.33, 0.15], lift: 0.30
+};
+const rainApex = {
+  ...rise, head: [0.19, 0.06, 0], spine: [-0.34, -0.32, 0], armL: [-1.68, 0, 0.18],
+  weapon: [-1.59, 0.23, 0], cloak: [0.95, 0.11, 0], lift: 0.51, grip: { strength: 0.55 }
+};
+const plant = { ...STAND.hero, ...HERO_POSES.rainDown, cloak: [1.15, 0, 0] };
+const cast = { ...STAND.hero, ...HERO_POSES.stars };
+const draw = {
+  ...cast, spine: [0.19, -0.32, 0.06], head: [-0.11, 0.23, 0], armL: [-0.68, 0, 0.63],
+  foreL: [-1.87, -0.44, 0], weapon: [0.08, -0.5, 0], legL: [-0.29, 0, 0.11], lift: -0.065
+};
+
+function rainPose(t, { from, to, burstAt, time }) {
+  const load = from * 0.33, apex = (from + to) * 0.5, land = burstAt - 0.026;
+  if (t < load) return blend(STAND.hero, gather, ease(t / load));
+  if (t < from) return blend(gather, rise, ease(span(t, load, from)));
+  if (t < apex) return blend(rise, turn, ease(span(t, from, apex)));
+  if (t < to) return blend(turn, rainApex, ease(span(t, apex, to)));
+  if (t < land) return blend(rainApex, plant, ease(span(t, to, land)));
+  return blend(plant, STAND.hero, ease(span(t, burstAt + 0.06, time)));
+}
+
 /** The hero's pose for what he is doing. Returns [pose, how fast the joints chase it]. */
 export function heroPose(hero, tune, clock, travelled, fallen = 0, gait, dt = 0) {
   const base = STAND.hero,
@@ -418,10 +458,14 @@ export function heroPose(hero, tune, clock, travelled, fallen = 0, gait, dt = 0)
       return reel(base, { ...base, ...HERO_POSES.hurt }, hero.t, hero.staggerFor ?? 0.4);
     case 'drink':
       return [{ ...base, ...HERO_POSES.drink }, 14];
-    case 'stars':
-      return [{ ...base, ...HERO_POSES.stars }, 30];
+    case 'stars': {
+      const { release, time } = tune.stars, ready = release * 0.48;
+      if (hero.t < ready) return [blend(base, draw, ease(hero.t / ready)), 54];
+      if (hero.t < release) return [blend(draw, cast, ease(span(hero.t, ready, release - 0.018))), 68];
+      return [blend(cast, base, ease(span(hero.t, release + 0.035, time))), 38];
+    }
     case 'rain':
-      return hero.t < tune.rain.burstAt - 0.2 ? [{ ...base, ...HERO_POSES.rainUp, lift: 0.25 + Math.sin(clock * 3) * 0.05 }, 9] : [{ ...base, ...HERO_POSES.rainDown }, 34];
+      return [rainPose(hero.t, tune.rain), hero.t < tune.rain.to ? 36 : 54];
     case 'glide':
       return [{ ...base, ...HERO_POSES.glide }, 14];
     case 'dead':

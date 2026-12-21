@@ -17,7 +17,7 @@ float fNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
     return mix(mix(fHash(i), fHash(i + vec2(1.0, 0.0)), u.x), mix(fHash(i + vec2(0.0, 1.0)), fHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
-float fLine(float v, float at, float w) { return smoothstep(w, 0.0, abs(v - at)); }
+float fLine(float v, float at, float w) { return 1.0 - smoothstep(0.0, w, abs(v - at)); }
 vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
     float age = uCustom[0].x, seed = uCustom[0].y, k = uCustom[0].z;
     int mode = int(uCustom[0].w + 0.5);
@@ -26,42 +26,47 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
     if (mode == 0) {
         // A cut: the head of the sweep runs along the arc and leaves a tail; the edge is a thin bright
         // core at the rim that thins to nothing inward and to a point at both ends.
-        float head = age * 1.7, behind = head - uv.x;
-        float tail = smoothstep(0.0, 0.05, behind) * exp(-behind * 3.0);
-        float core = exp(-pow((0.88 - uv.y) * 9.0, 2.0));
-        float body = smoothstep(0.3, 0.88, uv.y) * step(uv.y, 0.93) * 0.16;
-        float ends = pow(sin(clamp(uv.x, 0.0, 1.0) * 3.14159), 0.6);
-        float grain = fNoise(vec2(uv.x * 22.0 - age * 7.0 + seed, uv.y * 4.0));
-        float eaten = smoothstep(age * 1.25 - 0.3, age * 1.25 + 0.15, grain * 0.7 + uv.y * 0.3);
-        a = tail * ends * (core + body * (0.5 + grain)) * eaten;
-        hot = core * tail;
+        float behind = 0.11 + age * 1.83 - uv.x;
+        float tail = smoothstep(0.0, 0.06, behind) * (1.0 - smoothstep(0.04, 0.94, behind));
+        float ends = max(0.0, sin(uv.x * 3.14159));
+        float edge = 0.85 + ends * 0.05;
+        float width = clamp(fwidth(uv.y), 0.009, 0.05);
+        float core = fLine(uv.y, edge, width + 0.039 * ends);
+        float silk = fLine(uv.y, edge - 0.09 * ends, width + 0.018)
+                   + fLine(uv.y, edge + 0.062 * ends, width + 0.009);
+        float wash = fLine(uv.y, edge - 0.13 * ends, 0.26 * ends + width);
+        float grain = fNoise(vec2(uv.x * 16.0 - age * 5.0 + seed, uv.y * 24.0));
+        a = tail * smoothstep(0.0, 0.32, ends) * (1.48 * core + 0.68 * silk + wash * (0.14 + grain * 0.39));
+        hot = core * 0.87 + tail * 0.11;
     } else if (mode == 1) {
         // A ring of force running outward.
         float grain = fNoise(vec2(uv.x * 40.0 + seed, age * 3.0));
-        a = (exp(-pow((uv.y - 0.78) * 6.0, 2.0)) + smoothstep(0.2, 0.8, uv.y) * 0.15 * step(uv.y, 0.8)) * pow(1.0 - age, 1.5) * (0.6 + grain * 0.7);
+        float offset = (uv.y - 0.78) * 8.0;
+        a = (exp(-offset * offset) + smoothstep(0.2, 0.8, uv.y) * 0.12 * step(uv.y, 0.8)) * pow(1.0 - age, 1.5) * (0.6 + grain * 0.7);
         hot = a * 0.5;
     } else if (mode == 2) {
-        // The formation: rings, a turning band of strokes, two triangles turning against each other,
-        // all drawn outward from the middle as it opens.
+        // A seal drawn in one pass. Five overlapping petals open from the
+        // spear butt, then a counter-rotating band tightens before the burst.
         vec2 p = uv * 2.0 - 1.0;
-        float r = length(p), ang = atan(p.y, p.x);
-        float open = smoothstep(r - 0.12, r, k * 1.15);
-        float rings = fLine(r, 0.97, 0.012) + fLine(r, 0.9, 0.006) + fLine(r, 0.58, 0.008) + fLine(r, 0.27, 0.008) + fLine(r, 0.22, 0.004);
-        float band = step(0.62, r) * step(r, 0.86);
-        vec2 cell = vec2(floor((ang + age * 0.35) * 28.0 / 6.28318), floor((r - 0.62) * 12.5));
-        vec2 inCell = vec2(fract((ang + age * 0.35) * 28.0 / 6.28318), fract((r - 0.62) * 12.5));
-        float pick = fHash(cell + seed);
-        float stroke = pick < 0.4 ? fLine(inCell.x, 0.5, 0.12) : pick < 0.7 ? fLine(inCell.y, 0.5, 0.16) : fLine(inCell.x + inCell.y, 1.0, 0.16);
-        float star = 0.0;
-        for (int i = 0; i < 2; i++) {
-            float turn = ang + (i == 0 ? age * 0.5 : -age * 0.5 + 1.0472), seg = 2.0944;
-            float d = cos(floor(0.5 + turn / seg) * seg - turn) * r;
-            star += fLine(d, 0.29, 0.007) * step(r, 0.6);
-        }
-        float spokes = fLine(fract((ang - age * 0.2) * 12.0 / 6.28318), 0.5, 0.03) * step(0.9, r) * step(r, 0.97);
-        a = open * (rings + band * stroke * 0.55 + star + spokes * 0.5) * step(r, 1.0) * uCustom[2].x;
-        a += exp(-r * 5.0) * 0.5 * uCustom[2].x * open;
-        hot = a * 0.3;
+        float r = length(p), ang = atan(p.y, p.x + 0.00001);
+        float w = clamp(fwidth(r), 0.0035, 0.028);
+        float charge = max(0.0, k - 1.0);
+        float opened = smoothstep(r - 0.08, r + 0.15, k * 1.16);
+        float phase = ang * 5.0 - age * 1.12;
+        float lobe = 0.5 + 0.5 * cos(phase);
+        float petal = 0.16 + 0.51 * lobe - 0.10 * charge;
+        float inner = fLine(r, petal, w * 2.0 + 0.007);
+        float veins = fLine(r, 0.14 + (1.0 - lobe) * 0.42, w * 1.4 + 0.008);
+        float ink = fLine(r, petal - 0.045, w + 0.009) * lobe;
+        float rings = fLine(r, 0.974, w + 0.009) + fLine(r, 0.80, w + 0.006) + fLine(r, 0.19, w + 0.009);
+        float heart = fLine(r, 0.13 + lobe * 0.17, w + 0.008);
+        float dial = abs(fract(ang * 1.59155 + age * 0.24) - 0.5);
+        float tips = fLine(dial + abs(r - 0.89) * 1.12, 0.084, 0.027 + w);
+        float teeth = fLine(fract(dial * 6.0), 0.50, 0.12) * fLine(r, 0.887, 0.038);
+        float gather = charge * fLine(r, 0.93 - charge * 0.72, w + 0.042);
+        float strokes = inner + veins * 0.67 + ink * 0.58 + rings + tips + teeth * 0.78 + heart;
+        a = opened * (strokes * (0.81 + charge * 0.19) + gather + 0.12 * fLine(r, petal, 0.11)) * uCustom[2].x;
+        hot = tips * 0.58 + gather * 0.82 + veins * 0.30;
     } else if (mode == 3) {
         // The dark backing stays visible on snow. A continuous amber edge means guard;
         // diagonal stripes and an interrupted vermilion edge mean get out of the shape.
@@ -76,11 +81,14 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
         float front = 1.0 - smoothstep(0.015, 0.045, abs(uv.y - max(0.07, k)));
         // Keep the same geometric and temporal cue, but separate it from
         // bright snow, lamps and decorative bursts with a dark outer keyline.
-        float signal = max(rim * mix(1.0, 0.22 + slash * 0.78, hard), front * 0.78);
+        float chevron = fLine(fract((uv.y + abs(uv.x - 0.5) * 0.10 - k * 0.22) * 4.0), 0.50, 0.087);
+        float arrow = step(1.5, edgeType) * chevron * (1.0 - smoothstep(0.22, 0.38, abs(uv.x - 0.5)));
+        float signal = max(rim * mix(1.0, 0.22 + slash * 0.78, hard), front * 0.91);
+        signal = max(signal, arrow * (0.55 + k * 0.28));
         signal = max(signal, hard * slash * mix(0.36, 0.59, uv.y));
-        vec3 body = mix(vec3(0.018, 0.018, 0.026), tint * 0.35, hard * 0.46);
-        vec3 line = mix(tint, vec3(1.0, 0.92, 0.77), front * 0.26 + k * 0.16);
-        float fill = 0.21 + hard * 0.08 + step(uv.y, k) * 0.13;
+        vec3 body = mix(vec3(0.080, 0.019, 0.009), vec3(0.27, 0.009, 0.016), hard);
+        vec3 line = mix(tint, vec3(1.0, 0.90, 0.60), front * 0.30 + k * 0.11);
+        float fill = 0.29 + hard * 0.08 + step(uv.y, k) * 0.16;
         a = max(fill, max(outer * 0.82, signal * 0.95)) * uCustom[2].x;
         return vec4(mix(body, line, signal), a);
     } else if (mode == 4) {
@@ -122,11 +130,23 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
         float grain = fNoise(vec2(uv.x * cells + seed, uv.y * 4.0));
         a = (rim * broken * (0.78 + 0.22 * grain) + trail) * pow(1.0 - age, 1.65) * uCustom[2].x;
         hot = rim * 0.68;
+    } else if (mode == 9) {
+        // Two slender blue arcs and a spearhead mark Lin's facing even when
+        // several figures overlap. Keep the gold counter window distinct.
+        float side = abs(uv.x - 0.5);
+        float w = clamp(fwidth(uv.y), 0.018, 0.075);
+        float cut = smoothstep(0.045, 0.15, side) * (1.0 - smoothstep(0.3, 0.47, side));
+        float spine = fLine(uv.y, 0.71, w + 0.047) * cut;
+        float point = fLine(uv.y + side * 4.9, 0.97, w + 0.085) * (1.0 - smoothstep(0.038, 0.062, side));
+        float rim = fLine(uv.y, 0.71, w + 0.15) * cut;
+        float edge = max(spine, point);
+        return vec4(mix(vec3(0.009, 0.031, 0.062), tint * power, edge), max(edge, rim * 0.62) * uCustom[2].x);
     } else {
         // A bolt: bright at the head, torn along its tail.
         float across = 1.0 - abs(uv.x * 2.0 - 1.0);
         float grain = fNoise(vec2(uv.x * 5.0 + seed, uv.y * 9.0 + age * 9.0));
-        a = pow(uv.y, 2.4) * (pow(across, 5.0) * 1.5 + pow(across, 1.6) * 0.5 * grain) * uCustom[2].x;
+        float whisker = fLine(across, 0.53 + uv.y * 0.41, 0.080) * grain;
+        a = pow(uv.y, 1.5) * (pow(across, 9.0) * 1.5 + pow(across, 1.6) * 0.5 * grain + whisker) * uCustom[2].x;
         hot = pow(uv.y, 6.0) * pow(across, 6.0);
     }
     return vec4(mix(tint, vec3(1.0), clamp(hot, 0.0, 0.6)) * power, clamp(a, 0.0, 1.0));
@@ -179,10 +199,10 @@ const boltGeometry = () =>
   });
 
 export const TINT = {
-  spear: [0.55, 0.8, 1.0],
+  spear: [0.28, 0.78, 1.0],
   gold: [1.0, 0.66, 0.22],
-  warn: [1.0, 0.78, 0.37],
-  warnHard: [1.0, 0.25, 0.23],
+  warn: [1.0, 0.52, 0.115],
+  warnHard: [1.0, 0.09, 0.045],
   fire: [1.0, 0.45, 0.1],
   white: [0.9, 0.95, 1.0],
   jade: [0.4, 1.0, 0.75]
@@ -249,7 +269,7 @@ export function createEffects(scene, camera, { particles: amount = 1, manyLights
    */
   function spawn(shape, { mode, x = 0, y = 0.07, z = 0, yaw = 0, life = 0.4, from = [1, 1, 1], to = from, tint = TINT.spear, power = 2, k = 0, fade = 1, track, hold = false, hard = false, edgeType = 0 }) {
     const geometry = typeof shape === 'string' ? shapes[shape] : shape;
-    const item = takeEffect(geometry, mode === 3 || geometry === shapes.scar);
+    const item = takeEffect(geometry, mode === 3 || mode === 9 || geometry === shapes.scar);
     Object.assign(item, { age: 0, life, from, to, track, hold, k, fade, done: false });
     item.mesh.visible = true;
     item.mesh.renderOrder = mode === 3 ? 14 : 10;
@@ -326,7 +346,7 @@ export function createEffects(scene, camera, { particles: amount = 1, manyLights
   // Mist: wide soft sheets lying just over the ground, drifting with the wind, in three layers.
   const WISPS = Math.round(46 * Math.min(1.3, amount)),
     mistMesh = makeDots(WISPS, false),
-    wisps = Array.from({ length: WISPS }, (_, i) => ({ x: Math.random(), z: Math.random(), y: 0.3 + (i % 3) * 0.42, size: 7 + Math.random() * 7, speed: 0.7 + (i % 3) * 0.45, thin: 0.5 + Math.random() * 0.5 })),
+    wisps = Array.from({ length: WISPS }, (_, i) => ({ x: Math.random(), z: Math.random(), y: 0.075 + (i % 3) * 0.055, size: 7 + Math.random() * 7, speed: 0.7 + (i % 3) * 0.45, thin: 0.5 + Math.random() * 0.5 })),
     FLAT = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2];
   // Wind: long thin streaks of blown snow that cross the picture quickly.
   const GUSTS = 14,
@@ -443,14 +463,15 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
     return quat;
   };
 
-  function update(dt, clock) {
+  function update(dt, clock, rainTime) {
     for (const item of live) {
       if (item.done) continue;
       item.age += dt;
       const t = Math.min(1, item.age / item.life),
         u = item.shader.uniforms;
-      u[0] = item.hold ? item.age : t;
       item.track?.(item, t, dt);
+      if (item.done) continue;
+      u[0] = item.hold ? item.age : t;
       u[2] = item.k;
       u[8] = item.fade;
       if (item.to !== item.from) {
@@ -511,7 +532,10 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
       // A sheet thins out as it nears the edge of the box, so that none pops in or out.
       const inside = Math.min(1, (28 - Math.abs(place[0] - cx)) / 8, (22 - Math.abs(place[2] - cz)) / 6);
       mistMesh.setTransformAt(i, place, FLAT, [w.size * 1.8, w.size, 1]);
-      mistMesh.setColorAt(i, 0.5, 0.6, 0.82, 0.1 * w.thin * Math.max(0, inside));
+      // Intersections with horizontal wisps must stay below the boot cuff.
+      // Keep distant drifts, spare foreground silhouettes the heavy blue wash.
+      const drift = Math.min(1, (Math.abs(place[0] - cx) + Math.abs(place[2] - cz)) / 16);
+      mistMesh.setColorAt(i, 0.5, 0.6, 0.82, (0.022 + 0.065 * drift) * w.thin * Math.max(0, inside));
     }
     mistMesh.count = WISPS;
     for (let i = 0; i < GUSTS; i++) {
@@ -559,8 +583,11 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
 
     // Spears keep their shape through contact, then break up into cold light.
     let s = 0;
+    // The combat clock stops during hit-stop. A blade meets the ground
+    // on its hit tick, including when several ticks share a rendered frame.
+    if (rainTime === null) falling.length = 0;
     for (const spear of falling) {
-      spear.t += dt;
+      spear.t = rainTime ?? spear.t + dt;
       const before = spear.at - spear.t,
         dx = Math.sin(spear.turn) * spear.lean,
         dz = Math.cos(spear.turn) * spear.lean;

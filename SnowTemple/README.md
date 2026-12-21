@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-风雪山神庙是基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild)独立开发的俯视角 3D 动作游戏 Demo，取材《水浒传》第十回。草料场起了火，林冲提着花枪、挑着酒葫芦，穿过烧剩的草料场上山神庙；陆谦在庙前等着他。一个场景、两拨庄客、一场分两段的首领战，单机，电脑和手机都能玩；通关之后还有一重重添规则的山路，和一场守草料场的车轮战。
+风雪山神庙是基于[新白鹭引擎 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild)独立开发的俯视角 3D 动作游戏 Demo，取材《水浒传》第十回。草料场起了火，林冲提着花枪、挑着酒葫芦，穿过烧剩的草料场上山神庙；陆谦在庙前等着他。首回可单独游玩，通关后有山路与守场挑战。网页版新增三回原创续篇。追着一盏驿灯，林冲要在天亮前查清七名守夜人的去向。
 
-Snow at the Mountain Temple is an independently developed top-down 3D action demo built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild), from chapter ten of *Water Margin*. The fodder yard is on fire; Lin Chong, spear in hand and wine gourd on its shaft, goes up through what is left of the yard to the Mountain God's temple, where Lu Qian is waiting. One place, two parties of hired men and a boss fight in two parts; single-player, on desktop and on phones. After the first clear there is a climb of tiers that each add a rule, and a stand in the yard against wave after wave.
+Snow at the Mountain Temple is an independently developed top-down 3D action demo built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild), from chapter ten of *Water Margin*. The fodder yard is on fire; Lin Chong, spear in hand and wine gourd on its shaft, goes up through what is left of the yard to the Mountain God's temple, where Lu Qian is waiting. The standalone first chapter leads to harder mountain tiers and a yard survival challenge. In three new web chapters, follow a courier’s lamp to learn what happened to seven watchmen before dawn.
 
 [在线试玩 · Play online](https://cnedwin.github.io/PortedGamesEgret/SnowTemple/)
 
@@ -55,11 +55,27 @@ Keys can be changed under Settings. With a mouse the spear goes where the pointe
 - The fallen drop things: coins, silver, salve (one more drink, or health when the gourd is full), tonic (stamina filled and quicker to return for a while) and a page of the spear manual (a third of a bar of resolve, and one of three lessons to learn, see below). They are picked up by walking near.
 - **Braziers** are resting places: warming his hands fills health and gourd. After a fall he rises at the last one.
 
+### 续篇 · Journey to Liangshan
+
+从标题选择「续篇·雪夜上梁山」或在首回胜利后续写。出发前立誓，护生让弹反回血，追锋让击倒攒枪意。每回胜利留下传招，初次学到的枪谱可以带到后面的关卡。途中留意半张更单、渡簿和密令。收信与三路追缉的完成情况决定三种尾声。
+
+Choose **Journey to Liangshan** at the title or continue after a chapter I victory. Guard heals on parry. Pursuit adds resolve on a takedown. A clear carries a gift and the first technique learned on that route into later chapters. The roster, log and order, together with three optional Hunt clears, determine which of three endings you see.
+
+| 回目 · Chapter | 路线 · Route |
+| --- | --- |
+| 驿火留书 · The Courier’s Lamp | 贴灯护送，抢在弓手示警前拦截。 · Escort the lamp and intercept the archer before reinforcements arrive. |
+| 芦汀夜渡 · Reed Ferry | 西岸先亮引弓手，东岸先亮引盾阵。避开火箭再登船。 · Lighting the west bank first draws archers, east draws shields. Avoid the volley and board the ferry. |
+| 雪尽天明 · Dawn Pass | 依次破盾、清弓，韩朔冲刺后提防横扫与地火。 · Defeat the shield line and archers. Watch for Han Shuo’s sweep and fire after his rush. |
+
+续篇单独记在 `snow-temple-lanterns`，记录通关、收信、传招与用时。从标题直入不会给首回记胜。续篇使用中英字幕与三首独立配乐，无新增对白录音。Android 和 iOS 的原生首回适配不含网页续篇。
+
+The separate `snow-temple-lanterns` book stores victories, letters, lessons and best times. Direct entry grants no chapter I clear. The continuation uses bilingual subtitles and three new scores with no additional recorded dialogue. Native chapter I adapters do not include the web continuation.
+
 ### 再走一遍 · Playing it again
 
 每一遍的骰子都不一样，下面这些让每一遍打法也不一样。
 
-- **枪谱残页三选一**：第一拨里最后倒下的人、牌手和头目各掉一页。捡起时战斗停住，纸上认得出三行，选一行学，这一遍一直有效：寒星变五道、寒星穿人、弹反回一口酒、弹反回满气力、闪过攻击后下一枪必定打断、重劈落点起火、枪雨更密、踏雪撞人、枪伤加两成、枪意涨得更快。数字键 1 2 3 或点选。
+- **枪谱残页三选一**：第一拨里最后倒下的人、牌手和头目各掉一页。捡起时战斗停住，可按徽记和短注选一招，效果保留到本局结束。可学的招式包括寒星变五道、寒星穿人、弹反回一口酒、弹反回满气力、闪过攻击后下一枪必定打断、重劈落点起火、枪雨更密、踏雪撞人、枪伤加两成、枪意涨得更快。数字键 1 2 3 或点选。
 - **连招里长出来的三招**：闪避后立刻出枪是**追身长刺**，够得更远；踏雪时出枪是**回身横扫**，扫一大圈；出枪后按住不放，下一枪**蓄成重劈**，耗气力，轻击打不动的人也吃这一下。出手之后再按下格挡可以**收招**，少量气力换提前架枪（一直按着格挡出枪则照常连招）。
 - **酒的取舍**：喝下去回血，并有十秒酒意，出枪重两成半，挨打也疼两成；满血时也可以为了酒意喝。葫芦一口没动时，枪意涨得快三成。
 - **场景**：把人打到火盆或烧着的草垛上，他会烧起来；草垛、石头和车挡得住箭；湿石板上闪避滑得更远。
@@ -68,7 +84,7 @@ Keys can be changed under Settings. With a mouse the spear goes where the pointe
 
 The dice fall differently every time, and these make each run play differently too.
 
-- **A page, three lessons, one to take**: the last man of the first party, the shield man and any leader each drop a page. Picking one up stops the fight; three lines can still be read, and the one chosen holds for the rest of the run: five stars instead of three, stars that pass through men, a drink back from a parry, full stamina from a parry, a breaking cut after a dodge through a blow, fire where the heavy cut lands, a denser rain, a snow step that rams, a fifth more damage, or resolve that grows faster. Choose with 1, 2, 3 or by pointing.
+- **A page, three lessons, one to take**: the last man of the first party, the shield man and any leader each drop a page. Picking one up stops the fight. Choose a seal by its engraving and caption. The lesson lasts until the end of the run. The possibilities include five stars instead of three, stars that pass through men, a drink back from a parry, full stamina from a parry, a breaking cut after a dodge through a blow, fire where the heavy cut lands, a denser rain, a snow step that rams, a fifth more damage, or resolve that grows faster. Choose with 1, 2, 3 or by pointing.
 - **Three moves that grow out of the combo**: a strike straight out of a dodge is a **long thrust** that reaches farther; a strike during the snow step is a **running sweep** round a wide arc; keep the strike held after a cut and the next one **gathers into a heavy blow**, which costs stamina and moves men a light cut cannot. Raising the guard once a blow is given **cuts it short**: a little stamina for a guard raised early (a guard held all along leaves the combo as it is).
 - **Wine has a price**: a drink mends, and for ten seconds he hits a quarter harder and is hit a fifth harder. He may drink at full health for that alone. While the gourd is untouched, resolve grows three tenths faster.
 - **The place takes part**: a man knocked against a brazier or the burning stack catches fire; stacks, the rock and the cart stop arrows; on wet flagstones a dodge slides farther.
@@ -84,7 +100,8 @@ The dice fall differently every time, and these make each run play differently t
 - 动作：林冲、陆谦及草料场三类敌人的走跑来自重定向的 [CMU 原始动捕](docs/locomotion-source.md)，步态随实际位移取样。枪、刀、盾和弓各有握点，弓弦跟随拉弓和撒放。受击分吃力和回稳，倒地分失衡、倒下和触地。
 - 地面：重击、落枪和砸地会留下一阵子才淡掉的裂痕；雪地上有会被雪填平的脚印；最高画质下山门甬道和庙前的湿石板会映出场景。贴地有三层随风漂移的薄雾，有横掠画面的风线，每盏灯火周围有一圈被照亮的雪雾；石板和路上有结了冰的积水。
 - 规则（`src/rules`）与画面分开，不依赖浏览器，可以直接用 Node 测试；`test/bot.mjs` 是一个按规则出招的玩家，测试用它通关，地址加 `?auto` 可以看它打。
-- 声音：六段原创配乐随剧情转换，风雪、余火和山门环境独立混音。脚步、兵刃、格挡和回马枪使用专门制作的音效。`tools/render-audio.mjs` 可重建声音素材。
+- 寒星的蓄势、出枪和收枪跟随招式进度。梨花枪雨中，镜头升高，五瓣阵纹随落枪收紧。命中停顿时枪阵和人物同步停住。敌方预警、弹反窗口与伤害仍由战斗规则决定。
+- 首回六段原创配乐沿用同一主题。雪路留出拨弦和风声，草料场叠入弓弦和鼓点，陆谦变招后轮指加密。枪雨按起势、落枪和收招分别发声，同一枪同时打中多人只响一次。可运行 `node tools/render-audio.mjs` 离线生成配乐、环境声和音效。
 - 设置里可调画质（自动、低、中、高）、模型档次、粒子数量、声音和全部按键；画质、模型与粒子档次重新载入后生效。自动画质使用白鹭 `createDynamicResolution3D`，以设备像素比和画质档上限中的较小值为实际绘制比例上限，按帧率降升，不让设备像素比限制抵消自动降档。方向光阴影在中、高画质照常开启；`?noshadows` 仅用于关闭阴影的对照诊断。
 
 - Everything is drawn with the engine's 3D module (`@egret/engine/world3d`) and its WebGL 2 renderer: shadowed moonlight, the six nearest lamps lit at a time, bloom, ambient occlusion and low-lying height fog. Fire on the ground and men alight cast light of their own: the renderer lights point lights past the eighth by screen tile, so only the pixels a fire reaches pay for it, and with nothing burning it costs nothing (off at the lowest quality).
@@ -94,8 +111,15 @@ The dice fall differently every time, and these make each run play differently t
 - Lin Chong, Lu Qian, and all three yard enemies use retargeted [CMU motion capture](docs/locomotion-source.md) sampled by travel distance. The spear, blades, shield, and bow have dedicated grip anchors. The bowstring follows the draw and release. Two-stage hit reactions and three-stage falls follow the existing combat timing.
 - The ground: heavy cuts, falling spears and slams leave scars that fade after a while; snow keeps footprints until it drifts back into them; at the highest picture quality the wet flags of the gate road and the forecourt mirror the scene. Three layers of thin mist drift over the ground, streaks of blown snow cross the picture, every flame has a halo of lit snow round it, and meltwater has frozen in patches on the flags and along the road.
 - The rules (`src/rules`) are kept apart from the picture and do not need a browser, so Node tests them directly; `test/bot.mjs` is a player made of rules that the tests finish the chapter with, and `?auto` in the address lets it play.
-- Six original pieces follow the chapter, with separate wind, ember and temple ambience. Footsteps, weapons, blocks and ripostes have dedicated sound cues. Regenerate the audio assets with `tools/render-audio.mjs`.
+- The star throw follows the combat clock from gather to release and recovery. The camera rises during Pear-Blossom Rain and the five-petal seal tightens around the falling spears. Hit stop holds both the formation and the pose. Combat rules still own windups, counter windows and damage.
+- Six original chapter I arrangements share a theme. Plucked strings leave room for the wind on the snowy road. Bowed strings and drums enter in the yard, with faster tremolo when Lu Qian changes stance. The volley has separate cues for the draw, landings and final shock. One sweep through several men plays a single impact. Run `node tools/render-audio.mjs` to render the music, ambience and effects offline.
 - Settings cover picture quality (automatic, low, medium, high), model detail, particle amount, sound and every key. Picture, model and particle presets take effect after reload. Automatic quality uses Egret's `createDynamicResolution3D`, stepping the effective render scale under the lesser of the device pixel ratio and the preset ceiling, so the display cap does not swallow downscaling steps. Directional shadows remain enabled at medium and high quality; `?noshadows` is an explicit shadows-off diagnostic only.
+
+### 模型与图鉴 · Models and illustrations
+
+- 五个角色的三档模型按腕口截面修正了衣袖位置和法线，保留骨架、动作、材质与原有纹理。离线工具 [fit-sleeves.mjs](tools/fit-sleeves.mjs) 以 Git 历史中的 `6ab17466` 为基准。[回归](test/character-sleeves.test.mjs) 直接读取现有资源。 · The three detail tiers of five roles have refitted cuff positions and normals. Rig, animation and textures stay intact. The offline tool reads revision `6ab17466`. The regression reads current assets directly.
+- [徽记](src/ui/insignia.mjs) 分战技、枪谱、回目三张透明图集。攻击与回马枪只换裁切区域。标题可操作后才请求战技图，加载失败可用矢量图继续。 · Three transparent sheets hold actions, spear studies and chapter illustrations. The riposte changes the crop in place. Action art loads after title input is ready, with vector fallback.
+- 启动入口与三个共享模块先加载。[续篇场景](src/view/journey-scene.mjs)和[遭遇规则](src/rules/journey.mjs)在启程时按需加载。换回期间先准备角色、场景和着色程序，再交还操作。 · The entry and three shared modules load first. Journey scenery and encounters load on departure. Each chapter prepares characters, scenery and programs before returning control.
 
 ## Staged character loading · 角色分阶段加载
 
@@ -191,6 +215,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 | `createUiSemantics`、`createBrowserSemantics`、`createUiTester` | 为真实控件投影名称与几何、按名称回归 · named control geometry and name-based acceptance | [src/ui/host.mjs](src/ui/host.mjs)、[test/accept.mjs](test/accept.mjs) |
 
 ## 已验证 · Verified
+
+- 网页四回、收信和尾声复测见 [QUALITY](QUALITY.md)。 · See [QUALITY](QUALITY.md) for desktop and Fold7 chapter runs, letters and ending evidence.
 
 - WebKit 序幕到首个可操作雪路追加复测：实际场景恢复，移动 Apple WebKit 稳定 backing buffer，固定画质及玩法不变；113/113 Node，未测实体 iPhone 性能，见 QUALITY。 · Cutscene and first-world-scene screenshots pass after the mobile Apple WebKit fixed-back-buffer fallback; 113/113 Node checks. Physical iPhone performance untested; see QUALITY.
 

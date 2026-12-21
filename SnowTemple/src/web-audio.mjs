@@ -28,6 +28,7 @@ export function createSnowWebAudio(browser = globalThis) {
   async function load(name) {
     const url = new URL(name, BASE);
     if (name.startsWith('dialogue/')) url.searchParams.set('take', DIALOGUE_TAKE);
+    else url.searchParams.set('score', 'lanterns-1');
     const response = await browser.fetch(url);
     return response.ok ? response : null;
   }

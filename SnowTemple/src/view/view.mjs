@@ -43,14 +43,23 @@ function lootShape(kind) {
   return b.geometry();
 }
 
+export function rainLift(hero) {
+  if (hero.state !== 'rain') return 0;
+  const { from, to, time } = HERO.rain;
+  const k = Math.max(0, Math.min(1, hero.t / (from + 0.21), (time - hero.t) / (time - to + 0.21)));
+  return k * k * (3 - 2 * k);
+}
+
 export function createView(scene, camera, models, { density = 1, particles = 1, detail = 'high', reflect = false, shadowSize = 2048, characters = {}, propAtlas, manyLights = false } = {}) {
   const view = { shake: 0, cine: null, zoom: 1, fogLights: [] };
 
   // ---- night, snow and a cold moon ----------------------------------------------------------
   scene.background = [0.012, 0.017, 0.034];
   scene.fog = { kind: 'exponential', color: [0.026, 0.036, 0.07], density: 0.016 };
-  scene.addChild(createHemisphereLight3D({ color: 0xa3afbf, groundColor: 0x292c42, intensity: 0.28 }));
-  scene.addChild(createAmbientLight3D({ intensity: 0.05 }));
+  const sky = createHemisphereLight3D({ color: 0xa3afbf, groundColor: 0x292c42, intensity: 0.28 });
+  const bounce = createAmbientLight3D({ intensity: 0.05 });
+  scene.addChild(sky);
+  scene.addChild(bounce);
   const moon = createDirectionalLight3D({ color: 0xc7d2e1, intensity: 0.76, castShadow: true });
   Object.assign(moon.shadow, { mapSize: shadowSize, extent: 24, near: 1, far: 90, cascades: 1 });
   scene.addChild(moon);
@@ -60,11 +69,38 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
   scene.addChild(portraitFill);
   const MOON = [-17, 29, -9];
 
+  const firstProp = scene.numChildren;
   const scenery = buildScenery(scene, models, { density, propAtlas });
+  const landscape = scene.children.slice(firstProp);
   const fx = createEffects(scene, camera, { particles, manyLights });
   view.fx = fx;
   for (const lamp of scenery.lights) lamp.halo = { x: lamp.x, y: lamp.light.position[1] + 0.1, z: lamp.z, size: lamp.fire ? 3.4 : 2.15, colour: lamp.fire ? [1, 0.42, 0.14] : [1, 0.58, 0.26], strength: 0 };
-  fx.setHalos(scenery.lights.map((lamp) => lamp.halo));
+  const nightHalos = scenery.lights.map(lamp => lamp.halo);
+  fx.setHalos(nightHalos);
+
+  // Keep the original scene and its loaded assets intact for title, story and challenge modes.
+  // A later menu choice supersedes an earlier import that is still in flight.
+  let journey = null, request = 0;
+  view.leaveJourney = () => {
+    request++;
+    if (!journey) return;
+    journey.dispose();
+    journey = null;
+    portraitFill.intensity = 0;
+    portraitFill.visible = false;
+    fx.setHalos(nightHalos);
+    view.fogLights = [];
+  };
+  view.prepareJourney = async chapter => {
+    if (![2, 3, 4].includes(chapter)) throw new RangeError('Unknown journey chapter');
+    const ticket = ++request;
+    const { createJourneyScene } = await import('./journey-scene.mjs');
+    if (ticket !== request || charactersDisposed) return false;
+    view.leaveJourney();
+    journey = createJourneyScene(chapter, { scene, fx, landscape, scenery, moon, sky, bounce, detail });
+    fx.setHalos(journey.lights.map(lamp => lamp.halo));
+    return true;
+  };
 
   // ---- people -------------------------------------------------------------------------------
   const bodies = { ...characters };
@@ -115,6 +151,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       if (!bodies[foe.kind] && !models[foe.kind]) return null;
       figure = createFigure(foe.kind, models, detail, bodies[foe.kind]);
       figure.metal.emissive.set([1, 0.3, 0.12]);
+      if (foe.kind === 'lu') journey?.dressCaptain?.(figure);
       figure.travel = 0;
       figure.last = { x: foe.x, z: foe.z };
       if (foe.elite) {
@@ -148,6 +185,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
 
   view.disposeCharacters = () => {
     if (charactersDisposed) return;
+    view.leaveJourney();
     charactersDisposed = true;
     const mounted = [heroFigure, ...figures.values()];
     figures.clear();
@@ -176,7 +214,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
 
   // ---- camera -------------------------------------------------------------------------------
   const focus = { x: PLACES.start.x, z: PLACES.start.z },
-    BACK = [0, 14.2, 12.1],
+    BACK = [0, 11.2, 10.7],
     eye = [0, 0, 0],
     look = [0, 0, 0];
   camera.fov = 36;
@@ -187,30 +225,36 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
   view.stage = (time, at, portrait = false) => (view.cine = { t: 0, time, at, portrait });
 
   function gameCamera(game, dt, hero = game.hero, lu = game.boss) {
+    const narrow = Math.min(1.35, Math.max(1, 1.22 / camera.aspect));
     let tx = hero.x,
-      tz = hero.z - 1.45,
-      zoom = game.stage === 'yard' ? 1.06 : 1;
+      tz = hero.z - (game.stage === 'road' ? 1.9 : 1.12),
+      zoom = game.stage === 'yard' ? 1.035 : 0.99;
     if (game.stage === 'boss' && game.boss.state !== 'dead') {
       // Lean toward Lu Qian, but never let the hero leave the middle of the picture.
       const dx = lu.x - hero.x,
         dz = lu.z - hero.z,
         d = Math.hypot(dx, dz) || 1,
-        pull = Math.min(3.2, d * 0.3);
+        pull = Math.min(2.45, d * 0.39);
       tx += (dx / d) * pull;
-      tz += (dz / d) * pull;
-      zoom = 1.025 + Math.min(0.26, d * 0.014);
+      tz = hero.z - 0.38 + (dz / d) * pull;
+      zoom = 0.97 + Math.min(0.45, Math.max(0, d - 3) * 0.049);
     }
-    // Keep threats at the edges of a narrow viewport in view.
-    zoom *= Math.min(1.22, Math.max(1, 1.2 / camera.aspect));
+    // Look down on the seal while Lin plants the spear. Return to the
+    // original axes and distance before movement is available again.
+    const lift = game.stage === 'done' ? 0 : rainLift(game.hero);
+    tx += (hero.x - tx) * lift;
+    tz += (hero.z - tz) * lift;
+    zoom *= narrow;
     const k = 1 - Math.exp(-dt * 9);
     focus.x += (tx - focus.x) * k;
     focus.z += (tz - focus.z) * k;
     view.zoom += (zoom - view.zoom) * (1 - Math.exp(-dt * 2));
     eye[0] = focus.x + BACK[0];
-    eye[1] = BACK[1] * view.zoom;
-    eye[2] = focus.z + BACK[2] * view.zoom;
+    const crane = (game.hero.rainRadius ?? HERO.rain.radius) * 2.44 * narrow;
+    eye[1] = BACK[1] * view.zoom * (1 - lift) + crane * lift;
+    eye[2] = focus.z + BACK[2] * view.zoom * (1 - lift) + crane * 0.42 * lift;
     look[0] = focus.x;
-    look[1] = 0.9;
+    look[1] = 0.9 - 0.6 * lift;
     look[2] = focus.z;
   }
 
@@ -233,13 +277,15 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     for (let i = 0; i < 3; i++) (drawn.eye[i] = wantEye[i]), (drawn.look[i] = wantLook[i]);
     view.shake = Math.max(0, view.shake - dt * 2.6);
     const s = view.shake * view.shake,
-      jx = Math.sin(clock * 71) * s * 0.5,
-      jy = Math.sin(clock * 93 + 1) * s * 0.4;
+      jx = Math.sin(clock * 71) * s * 0.23,
+      jy = Math.sin(clock * 93 + 1) * s * 0.19;
     camera.setPosition(drawn.eye[0] + jx, Math.max(drawn.eye[1] + jy, height(drawn.eye[0], drawn.eye[2]) + 1.5), drawn.eye[2]);
     camera.lookAt(drawn.look[0] + jx, drawn.look[1], drawn.look[2]);
-    moon.setPosition(focus.x + MOON[0], MOON[1], focus.z + MOON[2]);
+    const key = journey?.key ?? MOON;
+    moon.setPosition(focus.x + key[0], key[1], focus.z + key[2]);
     moon.lookAt(focus.x, 0, focus.z);
-    const fill = view.cine?.portrait ? 0.34 * Math.min(1, (view.cine.time - view.cine.t) * 2.1) : 0;
+    const portrait = view.cine?.portrait ? 0.51 * Math.min(1, (view.cine.time - view.cine.t) * 2.1) : 0;
+    const fill = Math.max(portrait, journey?.fill ?? 0);
     portraitFill.intensity += (fill - portraitFill.intensity) * Math.min(1, dt * 12);
     portraitFill.visible = portraitFill.intensity > 0.001;
     if (!portraitFill.visible) portraitFill.intensity = 0;
@@ -390,26 +436,35 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
         break;
       case 'rain': {
         const R = e.radius ?? HERO.rain.radius;
-        fx.spawn('pad', { mode: 2, x: e.x, y: 0.1, z: e.z, life: HERO.rain.time + 0.5, from: [R, 1, R], tint: TINT.gold, power: 2.1, hold: true, track: (item) => ((item.k = Math.min(1, item.age / 0.6)), (item.fade = Math.min(1, (item.life - item.age) / 0.5))) });
-        fx.spawn('column', { mode: 4, x: e.x, y: 0, z: e.z, life: HERO.rain.time, from: [2.4, 30, 2.4], tint: TINT.gold, power: 2.4, k: 0.4, track: (item, t) => (item.fade = Math.min(1, t * 6, (1 - t) * 5)) });
+        const { from, to, time, burstAt } = HERO.rain;
+        fx.spawn('pad', { mode: 2, x: e.x, y: 0.1, z: e.z, life: time, from: [R, 1, R], tint: [1, 0.46, 0.075], power: 2.7, hold: true, track(item) {
+          if (hero.state !== 'rain' || game.stage === 'done') return fx.release(item);
+          item.age = hero.t;
+          item.k = Math.min(1, hero.t / from) + Math.max(0, Math.min(1, (hero.t - to) / (burstAt - to)));
+          item.fade = Math.min(1, (time - hero.t) / (time - burstAt));
+        } });
+        fx.spawn('column', { mode: 4, x: e.x, y: 0, z: e.z, life: from, from: [0.46, 5, 0.46], tint: TINT.gold, power: 1.35, k: 1.3, track: (item, t) => (item.fade = Math.sin(t * Math.PI)) });
         for (const spear of e.spears) fx.dropSpear(spear.x, spear.z, spear.at, spear.lean, spear.turn);
-        fx.flash(e.x, e.z, [1, 0.85, 0.6], 40, HERO.rain.time, 18);
+        fx.flash(e.x, e.z, [1, 0.66, 0.3], 12, from, 8);
         view.shake = Math.max(view.shake, 0.4);
         break;
       }
       case 'spear':
+        if (game.stage === 'done') break;
         fx.scar(e.x, e.z, 1.1, 5);
-        fx.spawn('ring', { mode: 1, x: e.x, z: e.z, life: 0.4, from: [0.3, 1, 0.3], to: [2.6, 1, 2.6], power: 2.4 });
-        fx.spawn('column', { mode: 4, x: e.x, y: 0, z: e.z, life: 0.35, from: [0.9, 9, 0.9], power: 2.2, k: 1.4 });
+        fx.spawn('ring', { mode: 8, x: e.x, z: e.z, life: 0.34, from: [0.3, 1, 0.3], to: [2.6, 1, 2.6], power: 2.3, k: 3 });
+        fx.spawn('column', { mode: 4, x: e.x, y: 0, z: e.z, life: 0.24, from: [0.48, 6, 0.48], to: [0.16, 1, 0.16], power: 1.8, k: 0.87,
+          track: (item, t) => (item.fade = game.stage === 'done' ? 0 : 1 - t * t) });
         fx.burst(e.x, 0.2, e.z, { count: 9, spread: 1, speed: 6, life: 0.5, size: 0.1, tint: TINT.spear, power: 3 });
         view.shake = Math.max(view.shake, 0.3);
         break;
       case 'burst':
+        if (game.stage === 'done') break;
         fx.scar(e.x, e.z, 4.5, 9);
         fx.spawn('ring', { mode: 1, x: e.x, z: e.z, life: 0.7, from: [1, 1, 1], to: [(hero.rainRadius ?? HERO.rain.radius) + 2, 1, (hero.rainRadius ?? HERO.rain.radius) + 2], tint: TINT.gold, power: 3.4 });
         fx.spawn('ring', { mode: 1, x: e.x, z: e.z, life: 0.5, from: [0.5, 1, 0.5], to: [6, 1, 6], tint: TINT.white, power: 3 });
         fx.burst(e.x, 0.3, e.z, { count: 60, spread: 1, speed: 13, life: 0.8, size: 0.12, tint: TINT.gold, power: 4, rise: -4 });
-        fx.flash(e.x, e.z, [1, 0.9, 0.7], 120, 0.5, 22);
+        fx.flash(e.x, e.z, [1, 0.77, 0.48], 44, 0.28, 15);
         view.shake = 1;
         break;
       case 'windup':
@@ -420,8 +475,8 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
           boss = e.kind === 'lu',
           tint = boss ? (game.boss.phase === 2 ? TINT.fire : [1, 0.35, 0.3]) : [0.9, 0.85, 0.8];
         if (move.shape === 'arc') {
-          const s = move.range / 3.4;
-          fx.spawn(move.arc > 1.4 ? 'arcWide' : 'arcNarrow', { mode: 0, x: e.x, y: 1.1, z: e.z, yaw: e.face, life: 0.26, from: [s, 1, s], tint, power: boss ? 2.6 : 1.6 });
+          const s = move.range / 0.9;
+          fx.spawn(fx.sector(move.arc), { mode: 0, x: e.x, y: 1.1, z: e.z, yaw: e.face, life: 0.26, from: [s, 1, s], tint, power: boss ? 2.6 : 1.6 });
         } else if (move.shape === 'disc') {
           fx.spawn('ring', { mode: 1, x: e.aim.x, z: e.aim.z, life: 0.5, from: [0.5, 1, 0.5], to: [move.range + 0.6, 1, move.range + 0.6], tint, power: 2.6 });
           fx.burst(e.aim.x, 0.2, e.aim.z, { count: 24, spread: 1, speed: 7, life: 0.6, size: 0.15, tint: boss ? tint : TINT.white, power: boss ? 2.5 : 1 });
@@ -526,14 +581,19 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
   function bodyContact(figure, time, x, z) {
     const landed = time >= FALL_CONTACT;
     if (landed && !figure.landed) {
-      const surface = paved(x, z) ? 'stone' : 'snow';
+      const surface = journey?.river || paved(x, z) ? 'stone' : 'snow';
       view.onFoley?.({ type: 'bodyLand', x, z, surface });
       fx.burst(x, 0.08, z, { count: surface === 'snow' ? 7 : 3, spread: 1.15, speed: 1.5, life: 0.42, size: 0.16, tint: TINT.white, power: 0.73, rise: -1 });
     }
     figure.landed = landed;
   }
 
-  view.update = function update(game, events, dt, clock, fraction = 1) {
+  view.update = function update(game, events, dt, clock, fraction = 1, title = false) {
+    // Separate moonlit banks from reflected firelight without darkening the title portrait.
+    sky.intensity = title ? 0.28 : 0.145;
+    bounce.intensity = title ? 0.05 : 0.025;
+    moon.intensity = title ? 0.76 : 0.37;
+    if (journey && game.mode === 'journey') journey.update(game, clock, dt);
     for (const e of events) onEvent(game, e);
     const hero = game.hero;
 
@@ -554,7 +614,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
         const contact = target['contact' + side] ?? 0;
         if (contact >= 0.55 && contacts[side] < 0.55) {
           const [x, , z] = heroFigure.joints['foot' + side].getWorldPosition(footPosition),
-            surface = paved(x, z) ? 'stone' : 'snow';
+            surface = journey?.river || paved(x, z) ? 'stone' : 'snow';
           if (surface === 'snow') {
             fx.print(x, z, hero.face);
             fx.burst(x, 0.08, z, { count: 2, spread: 1, speed: 1.4, life: 0.5, size: 0.13, tint: TINT.white, power: 0.7, rise: -1 });
@@ -599,6 +659,16 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       item.k = Math.min(1, hero.counter / HERO.guard.counter);
     } });
     if (!counter && view.counterRing) (fx.release(view.counterRing), (view.counterRing = null));
+    const aiming = !view.cine && !title && !counter && (game.stage === 'yard' || game.stage === 'boss')
+      && hero.state !== 'dead' && hero.state !== 'rain';
+    if (aiming) {
+      view.facing ??= fx.spawn('ring', { mode: 9, life: Infinity, from: [1.14, 1, 1.14], power: 1.94, fade: 0.85 });
+      view.facing.mesh.setPosition(heroX, 0.09, heroZ);
+      view.facing.mesh.setRotation(0, heroFace, 0);
+    } else if (view.facing) {
+      fx.release(view.facing);
+      view.facing = null;
+    }
 
     // The others.
     for (const foe of game.foes) {
@@ -621,7 +691,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       const threat = foe.state === 'windup' ? 0.4 + (foe.t / foe.move.windup) * 2.45 : foe.state === 'strike' ? 2.9 : foe.kind === 'lu' && foe.phase === 2 ? 0.88 : 0;
       figure.glow += (threat - figure.glow) * Math.min(1, dt * 12);
       figure.metal.emissiveIntensity = figure.glow;
-      figure.flash = Math.max(0, figure.flash - dt * 7);
+      figure.flash = Math.min(foe.state === 'dead' ? 0.12 : 0.62, Math.max(0, figure.flash - dt * 7));
       const [red, green, blue] = figure.look.fill, [localRed, localGreen, localBlue] = figure.look.playFill;
       const alight = foe.burning > 0 && foe.state !== 'dead',
         heat = alight ? 0.22 + Math.sin(clock * 17 + foe.id) * 0.06 : 0;
@@ -679,8 +749,12 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       item.node.setRotation(0, clock * 1.6 + drop.id, drop.landed ? 0.2 : clock * 9);
       if (drop.landed && !item.beam) {
         const grade = drop.kind === 'page' ? 2 : drop.kind === 'coin' ? 0 : 1;
-        item.beam = fx.spawn('column', { mode: 4, x: drop.x, y: 0, z: drop.z, life: 999, from: [0.5 + grade * 0.35, 2.2 + grade * 3.4, 0.5 + grade * 0.35], tint: GRADE_TINT[grade], power: 1.3 + grade * 0.5, k: 1, hold: true });
+        const width = 0.28 + grade * 0.12;
+        item.beam = fx.spawn('column', { mode: 4, x: drop.x, y: 0, z: drop.z, life: Infinity,
+          from: [width, 1.32 + grade * 0.94, width], tint: GRADE_TINT[grade], power: 1.02 + grade * 0.28, k: 1.35, hold: true });
       }
+      if (item.beam) item.beam.fade = game.stage === 'done' || view.cine ? 0 : hero.state === 'rain' ? 0.19 : 0.78;
+      item.node.visible = game.stage !== 'done';
     }
     for (const [id, item] of dropViews)
       if (!game.drops.some((drop) => drop.id === id)) {
@@ -695,7 +769,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       door.hinge.setRotation(0, -door.side * door.open * 1.75, 0);
     }
     if (dt > 0 && game.bars.court) {
-      const bar = BARS.court, sparks = scenerySparks(courtFlame, dt, 180, 6);
+      const bar = game.journey?.courtBar ?? BARS.court, sparks = scenerySparks(courtFlame, dt, 180, 6);
       for (let i = 0; i < sparks; i++) {
         const t = Math.random();
         fx.burst(bar.ax + (bar.bx - bar.ax) * t, 0.2, bar.az, { count: 1, dir: [0, 1, 0], spread: 0.35, speed: 3.2, life: 0.7, size: 0.34, tint: TINT.fire, power: 2.6, rise: 4, drag: 1 });
@@ -703,7 +777,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     }
 
     // Fires and lamps: flames rise from every brazier and from the stack that is still burning.
-    const lit = scenery.lights;
+    const lit = journey?.lights ?? scenery.lights;
     for (const lamp of lit) {
       lamp.distance = Math.hypot(lamp.x - focus.x, lamp.z - focus.z);
       if (lamp.fire && lamp.distance < 30 && Math.random() < dt * 50) fx.burst(lamp.x + (Math.random() - 0.5) * 0.4, lamp.y - 0.4, lamp.z + (Math.random() - 0.5) * 0.4, { count: 1, dir: [0, 1, 0], spread: 0.25, speed: 1.8, life: 0.7, size: 0.17, tint: TINT.fire, power: 2.15, rise: 2.5, drag: 1 });
@@ -723,7 +797,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       for (const foe of game.foes) if (foe.burning > 0 && foe.state !== 'dead') burning.push({ key: 'foe' + foe.id, x: foe.x, y: 1.3, z: foe.z, power: 7 * Math.min(1, foe.burning / 0.6), range: 6.5 });
       fx.setFires(burning);
     }
-    if (dt > 0) for (const fire of fires) {
+    if (dt > 0 && !journey?.river) for (const fire of fires) {
       if (Math.hypot(fire.x - focus.x, fire.z - focus.z) >= 34) {
         fire.sparkCredit = 0;
         continue;
@@ -737,18 +811,18 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     // whether it is near one or not, and the lamps beyond the sixth are too far off to be missed.
     near.forEach((lamp, i) => {
       lamp.share += ((i < 6 ? 1 : 0) - lamp.share) * Math.min(1, dt * 3);
-      lamp.light.intensity = lamp.intensity * lamp.share * (1 + Math.sin(clock * 11 + lamp.x) * lamp.flicker * 0.5 + Math.sin(clock * 23 + lamp.z) * lamp.flicker * 0.5);
+      lamp.light.intensity = lamp.intensity * lamp.share * (title ? 1 : 0.68) * (1 + Math.sin(clock * 11 + lamp.x) * lamp.flicker * 0.5 + Math.sin(clock * 23 + lamp.z) * lamp.flicker * 0.5);
     });
     scenery.glowMaterial.emissiveIntensity = 1.48 + Math.sin(clock * 9) * 0.10;
-    for (const lamp of lit) lamp.halo.strength = lamp.distance < 34 ? lamp.share * 0.38 : 0;
+    for (const lamp of lit) lamp.halo.strength = lamp.distance < 34 && lamp.intensity > 0 ? lamp.share * (title ? 0.38 : 0.19) : 0;
 
     sampleMotion(game.boss, fraction, displayedBoss);
     moveCamera(game, dt, clock);
-    // Fade the roof or a nearby tree only where it crosses the camera's sightline to the hero.
+    // Fade foreground props only where they cross the sightline to the hero.
     const sightX = camera.position[0] - hero.x,
       sightZ = camera.position[2] - hero.z,
       sightLengthSquared = sightX * sightX + sightZ * sightZ;
-    for (const thing of scenery.tall) {
+    for (const thing of journey?.tall ?? scenery.tall) {
       const dx = thing.x - hero.x,
         dz = thing.z - hero.z,
         t = (dx * sightX + dz * sightZ) / Math.max(0.01, sightLengthSquared),
@@ -771,14 +845,14 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     g[1] = hero.x;
     g[2] = hero.z;
 
-    fx.update(dt, clock);
+    fx.update(dt, clock, game.stage === 'done' ? null : hero.state === 'rain' ? hero.t : undefined);
   };
 
   // Prepare the visible title draws and the first gameplay-only variants while the loading UI can still paint.
   view.preparePrograms = async (renderer) => {
     // What every colour draw of this scene has in common.
     const seen = { fog: Boolean(scene.fog), environment: Boolean(scene.environment), receiveShadows: renderer.shadowsEnabled },
-      faded = scenery.tall.map((thing) => {
+      faded = (journey?.tall ?? scenery.tall).map((thing) => {
         const material = thing.material.clone();
         material.alphaMode = 'blend';
         return { mesh: thing.mesh, material, ...seen };
@@ -787,6 +861,11 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     opening.autoInstanceThreshold = 0;
     opening.build(scene, camera);
     const openingDraws = [...opening.opaque, ...opening.transparent].map(({ mesh, material }) => ({ mesh, material, ...seen }));
+    // Warm offscreen chapter effects too. A beacon or the first ferry may appear much later.
+    if (journey) for (const mesh of journey.programs) {
+      openingDraws.push({ mesh, material: mesh.material, ...seen });
+      if (renderer.shadowsEnabled && mesh.castShadow) openingDraws.push({ mesh, material: mesh.material, pass: 'shadow' });
+    }
     if (renderer.shadowsEnabled) for (const mesh of opening.shadowCasters) {
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         openingDraws.push({ mesh, material, pass: 'shadow' });
@@ -821,7 +900,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     material.touch();
     /** Draw the mirror picture; call once a frame before the scene is drawn. */
     view.mirror = (renderer, game) => {
-      const near = nearReflection(game.hero.x, game.hero.z);
+      const near = !journey?.river && nearReflection(game.hero.x, game.hero.z);
       material.reflectionStrength = near ? 0.36 : 0;
       // Away from the wet stone nothing is drawn; on coming back the picture is made afresh at once.
       if (!near && mirrored) mirror.invalidate();
@@ -853,6 +932,7 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     for (let i = 0; i < 3; i++) (drawn.eye[i] = eye[i]), (drawn.look[i] = look[i]);
   };
   view.resetRound = (game) => {
+    if (game.mode !== 'journey') view.leaveJourney();
     for (const figure of figures.values()) figure.dispose();
     for (const item of shotViews.values()) item.mesh?.removeFromParent();
     for (const item of dropViews.values()) item.node.removeFromParent();
@@ -861,8 +941,10 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     dropViews.clear();
     fx.clear();
     view.counterRing = null;
+    view.facing = null;
     view.cine = null;
     view.shake = 0;
+    view.zoom = 1;
     heroTravel = glideTrailTime = 0;
     courtFlame.sparkCredit = 0;
     for (const fire of fires) fire.sparkCredit = 0;

@@ -687,12 +687,13 @@ const PROPS = {
     return s.map((solid) => ({ ...solid, stuff: solid.colour === SNOW ? PROP_SURFACE.snow : PROP_SURFACE.stone }));
   },
   rock() {
-    const s = [], dark = rgb(0x3c4048);
+    const s = [], dark = rgb(0x727982);
     for (const [c, r] of [[[0, 0.4, 0], [1, 0.75, 0.85]], [[0.55, 0.3, 0.3], [0.6, 0.5, 0.55]], [[-0.5, 0.25, -0.35], [0.6, 0.45, 0.6]], [[0.1, 0.75, -0.2], [0.55, 0.5, 0.5]]])
       s.push({ kind: 'box', c, h: r.map((v) => v * 0.72), colour: dark, k: 0.12, round: 0.2, rough: { scale: 3.2, amp: 0.3 }, turn: [c[0] * 0.6, c[2] * 2, c[1] * 0.5] });
     s.push({ kind: 'egg', c: [0.05, 1.0, -0.1], r: [0.75, 0.2, 0.68], colour: SNOW, k: 0.1, rough: { scale: 6, amp: 0.1 } });
     s.push({ kind: 'egg', c: [0.5, 0.62, 0.3], r: [0.42, 0.12, 0.4], colour: SNOW, k: 0.08, rough: { scale: 6, amp: 0.08 } });
-    return s;
+    // The cap is a separate surface, even where wind has rounded the stone.
+    return s.map(solid => ({ ...solid, stuff: solid.colour === SNOW ? PROP_SURFACE.snow : PROP_SURFACE.stone }));
   }
 };
 
