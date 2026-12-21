@@ -1,4 +1,5 @@
 import { strideLayers } from './stride.mjs';
+import { decodeArt } from '../media.mjs';
 import { FX_FRAMES } from './effects.mjs';
 import { loadLandscape } from './landscape.mjs';
 import { gearArt, gearArtFiles } from '../rpg-ui.mjs';
@@ -28,9 +29,7 @@ const CAST = [
 const ACTION_PINS = [[220,426],[692,352],[1104,404],[1520,401],[210,856],[666,818],[1098,852],[1553,861]];
 
 function loadImage(path) {
-  const image = new Image();
-  image.src = new URL('../../assets/' + path + '.webp', import.meta.url).href;
-  return image.decode().then(() => image);
+  return decodeArt(new URL('../../assets/' + path + '.webp', import.meta.url));
 }
 
 function sheetCell(index) {

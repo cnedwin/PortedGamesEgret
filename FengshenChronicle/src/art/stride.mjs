@@ -1,6 +1,31 @@
 // Silhouette contours measured on the atlas in logical pixels from the foot pin.
-// Each leg is copied *before* the other is drawn. Their z-order stays constant
-// when a front knee crosses a rear knee. The hem overlaps the articulated joint.
+// A standing hero plants one boot towards the viewer and one in profile.
+// Reuse the cut facing the direction of travel for both moving legs. The
+// heel, sole and kneecap come from the paint, not the padded crop bounds.
+const BOOTS = {
+  guard:         [[-20,0,-15],[10,-7,9]],
+  guardBack:     [[-18,-9,-13],[9,0,8]],
+  ranger:        [[-21,0,-16],[12,-7,10]],
+  rangerBack:    [[-25,-2,-18],[9,0,8]],
+  ritualist:     [[-16,0,-15],[9,-3,10]],
+  ritualistBack: [[-19,-2,-18],[7,0,7]]
+};
+
+// The moving knees overlap the hem, including the pointed coat tails.
+// Keep the weapon and the outside edge of the cloak on the torso.
+const HEMS = {
+  guard: [-27,-41, -5,-37, -2,-26, 1,-40, 5,-38, 20,-44],
+  guardBack: [-22,-46, -11,-44, -4,-33, 5,-46, 8,-39, 20,-41],
+  ranger: [-25,-40, -7,-35, -1,-44, 5,-37, 19,-45],
+  rangerBack: [-23,-41, -17,-45, -2,-36, 0,-44, 19,-46],
+  ritualist: [-23,-18, -10,-16, 8,-18, 18,-19],
+  ritualistBack: [-22,-17, -10,-14, -5,-17, 14,-19]
+};
+
+export function strideSource(legs, index, frontal) {
+  return legs[0].boot ? (frontal ? 0 : 1) : index;
+}
+
 const LEG_CUTS = {
   guard: [
     [-20, -34, [-24,-43, -2,-37, -2,-18, -11,2, -28,2, -28,-19]],
@@ -15,16 +40,16 @@ const LEG_CUTS = {
     [15, -35, [1,-39, 19,-44, 21,-20, 29,-9, 28,-6, 9,-7, 1,-27]]
   ],
   rangerBack: [
-    [-25, -35, [-25,-42, -4,-37, -8,-25, -18,-2, -31,-2, -29,-19]],
+    [-25, -35, [-22,-42, -8,-38, -8,-28, -18,-2, -31,-2, -29,-19]],
     [10, -35, [-4,-38, 16,-42, 18,-12, 24,-3, 22,1, 3,1]]
   ],
   ritualist: [
-    [-16,-20, [-24,-24,-9,-21,-12,1,-23,1]],
-    [11,-21, [5,-23,18,-23,15,-9,21,-4,21,-2,5,-2]]
+    [-16,-20, [-19,-21,-11,-21,-12,1,-23,1]],
+    [11,-21, [6,-21,15,-21,14,-8,21,-4,21,-2,5,-2]]
   ],
   ritualistBack: [
-    [-19,-20, [-25,-22,-11,-23,-14,0,-25,0]],
-    [7,-20, [0,-23,13,-23,13,-10,18,-6,18,1,1,1]]
+    [-19,-20, [-21,-20,-13,-19,-14,0,-25,0]],
+    [7,-20, [1,-21,11,-21,12,-10,18,-6,18,1,1,1]]
   ],
   raider: [
     [-11,-18, [-17,-23,-5,-19,-4,2,-18,2]],
@@ -70,11 +95,12 @@ export function strideLayers(entries) {
     const kind = entry.key.slice(0,-2).replace(/^hero(?:Elite)?(?:Steel)?/, 'guard');
     const cuts = LEG_CUTS[kind];
     if (!cuts) continue;
-    const legs = cuts.map(([heel, knee, path]) => {
+    const legs = cuts.map(([heel, knee, path],i) => {
       const xs = [], ys = [];
       for (let i = 0; i < path.length; i += 2) { xs.push(path[i]); ys.push(path[i+1]); }
       const x = Math.min(...xs)-1, y = Math.min(...ys)-1;
-      return { heel, knee, x, y, w:Math.max(...xs)-x+1, h:Math.max(...ys)-y+1, path };
+      const boot=BOOTS[kind]?.[i];
+      return { heel, knee, x, y, w:Math.max(...xs)-x+1, h:Math.max(...ys)-y+1, path, boot };
     });
     layers.push({ ...entry, key: 'stride:'+entry.key, legs,
       draw(g) {
@@ -82,19 +108,24 @@ export function strideLayers(entries) {
         entry.draw(g);
         // Underlap at the knee covers the joint even through the passing pose.
         g.globalCompositeOperation = 'destination-out';
+        if (HEMS[kind]) {
+          const hem=HEMS[kind], robe=kind.startsWith('ritualist');
+          const bow=kind==='rangerBack';
+          const left=bow ? [-32,3,-30,-10,-28.5,-22,-28,-33,-24,-36,-22,-38] : [-33,5,-33,-13,hem[0],-25];
+          contour(g,[...hem,robe ? hem.at(-2) : 32,robe ? -8 : -16,32,5,...left]);
+          g.fill();
+          g.restore();
+          return;
+        }
         for (const leg of legs) {
           g.save();
           g.beginPath();
           g.rect(leg.x-1,leg.knee+3,leg.w+2,leg.h+2);
           g.clip();
-          if(kind.startsWith('guard') || kind.startsWith('ranger')) {
-            g.fillRect(leg.x-1,leg.knee+3,leg.w+2,leg.h+2);
-          } else {
-            contour(g,leg.path);
-            g.lineWidth=.9;
-            g.stroke();
-            g.fill();
-          }
+          contour(g,leg.path);
+          g.lineWidth=.9;
+          g.stroke();
+          g.fill();
           g.restore();
         }
         g.restore();

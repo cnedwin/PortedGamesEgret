@@ -90,6 +90,13 @@ async function verifyStartup() {
     assert(!(await mainSnapshot(opening)).some(part => part.id === 'boot-progress' && visible(part)));
     checks.push([true, 'startup progress disappears only after the game is ready']);
     await opening.unroute(resource);
+    let attempts = 0;
+    await opening.route(resource, route => ++attempts === 1 ? route.abort('failed') : route.continue());
+    await opening.reload({ waitUntil: 'domcontentloaded' });
+    await opening.waitForFunction(() => window.egretGame?.inspect().ready, null, {timeout:45000});
+    assert.equal(attempts, 2);
+    checks.push([true, 'a single interrupted actor request recovers without a page reload']);
+    await opening.unroute(resource);
     await opening.route(resource, route => route.abort('failed'));
     await opening.reload({ waitUntil: 'domcontentloaded' });
     await mainPart('boot-retry', actionable, opening, 25000);

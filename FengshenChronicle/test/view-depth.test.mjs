@@ -42,6 +42,24 @@ test('the camera fills the Fold7 browser on the smallest map without changing th
   assert.equal(sceneZoom(960,540,MAPS.city),1.04);
 });
 
+test('portrait camera keeps feet and head outside the edge controls, landscape keeps original bounds',async()=>{
+  const {sceneZoom,cameraLimits}=await import('../src/view.mjs');
+  const {MAPS}=await import('../src/sim/data.mjs');
+  for(const map of Object.values(MAPS)){
+    for(const [width,height] of [[472,870],[402,870],[768,1024],[1280,720]]){
+      const zoom=sceneZoom(width,height,map), {top,bottom}=cameraLimits(width,height,map,zoom);
+      if(width>height){
+        assert.equal(top,0);
+        assert.equal(bottom,map.height-height/zoom);
+      }else{
+        assert.ok((map.height-18-bottom)*zoom<height*.72);
+        assert.ok((18-top-124)*zoom>height*.26);
+        assert.ok(-top<=map.height*.46 && bottom+height/zoom<=map.height*1.46);
+      }
+    }
+  }
+});
+
 const { DisplayObjectContainer, Sprite } = await import('@egret/engine');
 
 test('depth ordering only moves actors when their stage order changes', async () => {

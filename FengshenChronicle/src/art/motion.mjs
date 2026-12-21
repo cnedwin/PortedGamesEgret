@@ -1,6 +1,7 @@
 // Presentation only. A cycle is two steps; the support leg travels exactly
 // the distance the root advances until toe-off. A run has a flight interval.
 import { PROFESSIONS } from '../sim/arsenal.mjs';
+import { strideSource } from './stride.mjs';
 
 const TAU = 2 * Math.PI;
 export const unit = x => Math.max(0, Math.min(1,x));
@@ -11,7 +12,7 @@ const CYCLES = {
   wolf: [70,94,9], heavy: [66,96,8], foot: [58,82,8]
 };
 
-export function advanceStride(motion, { dx, dy, time, facing, walking, speed, profile, combat, dt }) {
+export function advanceStride(motion, { dx, dy, time, facing, walking, speed, profile, combat, dt, simulationTime }) {
   const d = Math.hypot(dx,dy), moving = walking && d > .06 && d < 80;
   const hero = Object.hasOwn(PROFESSIONS,profile);
   motion.mirror ??= Math.cos(facing) < -.22 ? -1 : 1;
@@ -22,12 +23,20 @@ export function advanceStride(motion, { dx, dy, time, facing, walking, speed, pr
   motion.gaitFacing ??= facing;
   const cycle = CYCLES[profile] ?? CYCLES.foot;
   const before = motion.step;
+  // A high-refresh display can present the same simulation tick twice, or
+  // span several ticks. Measure speed on the same clock as the displacement.
+  const elapsed=simulationTime-motion.simulationTime;
+  motion.simulationTime=simulationTime;
   if (moving) {
-    const seconds = Math.max(.001,Math.min(time-motion.lastMovedAt,dt+.034));
-    const velocity = d / (time-motion.lastMovedAt > .06 ? Math.max(.001,dt) : seconds);
+    const seconds = elapsed>0 && elapsed<=.25 ? elapsed
+      : Math.max(.001, time-motion.lastMovedAt>.06 ? dt : Math.min(time-motion.lastMovedAt,dt+.034));
+    const velocity = d / seconds;
     const run = hero ? ease((velocity / Math.max(1,speed) - .55)/.34) : ease((velocity-70)/55);
     motion.run = !motion.walking || time-motion.lastMovedAt > .08 ? run : mix(motion.run,run,1-Math.exp(-19*seconds));
     motion.gaitFacing = Math.atan2(dy,dx);
+    const side = Math.abs(dx)/d;
+    if (side < .36) motion.frontal=true;
+    else if (side > .56) motion.frontal=false;
     motion.lastMovedAt = time;
     motion.step += TAU*d/mix(cycle[0],cycle[1],motion.run);
   }
@@ -46,12 +55,39 @@ export function advanceStride(motion, { dx, dy, time, facing, walking, speed, pr
   }
   motion.stride = mix(cycle[0],cycle[1],motion.run);
   motion.lift = mix(5,cycle[2],motion.run);
+  motion.bipedHero = hero;
+  motion.robe = profile==='ritualist';
   return motion;
 }
 
 export function footTrack(motion, index, reduced=false) {
   const phase = (motion.step/TAU + index*.5)%1;
+  const across = Math.abs(Math.cos(motion.gaitFacing));
+  const depth = Math.sin(motion.gaitFacing);
   const stance = .54 - motion.run*.16;
+  if (motion.bipedHero) {
+    // A step starts with the heel on the ground. In the foreshortened
+    // view the flat-foot phase is shorter, followed by a rolling toe-off.
+    const support = Math.min(stance, mix(motion.robe ? 9 : 14,40,across*across)/motion.stride);
+    const q = unit((phase-support)/(1-support));
+    const roll = q*(1-q)*(1-2*q);
+    const reach = support*(.5-ease(q)) + (1-support)*roll*((1-2*q)**2)**(2+5*depth*depth);
+    const travel = motion.stride*(phase<support ? support*.5-phase : -reach);
+    const lift = Math.sin(Math.PI*q)**2;
+    const near = (index===0)!==motion.back ? 1 : -1;
+    // Separate the feet perpendicular to the path. A fixed x offset would
+    // add to one step and subtract from the next when moving sideways.
+    const lane = near*mix(10,2.3,across*across);
+    const weight = reduced ? .45 : 1;
+    const bend = phase<support ? Math.sin(Math.PI*phase/support)**2 : 0;
+    return {
+      x: travel*across - lane*depth, y: travel*depth + lane*across,
+      grounded: phase<support,
+      height: lift*motion.lift*weight*(1.2-.44*q)*(.29+.71*across),
+      toe: across*weight*lift*(.35+.62*motion.run)*(1.65-2.6*q),
+      knee: lift*(.75+.25*motion.run)+.17*bend
+    };
+  }
   const q = unit((phase-stance)/(1-stance));
   // Continuous velocity at contact and release, with the ankle trailing the
   // rising knee and a heel-first touchdown. Travel is evaluated in world units.
@@ -98,6 +134,26 @@ export function joint(parent,x,y,angle,dx=0,dy=0) {
 }
 export const point = (bone,x,y) => ({x:bone.a*x-bone.b*y+bone.x, y:bone.b*x+bone.a*y+bone.y});
 
+function placeBoot(bones, i, leg, track, motion, profile, bob) {
+  const [heel, sole, cap]=leg.boot;
+  const across=Math.abs(Math.cos(motion.gaitFacing));
+  const hipX=profile==='ranger' ? -3 : -2;
+  const ankleX=hipX+track.x, ankleY=track.y-track.height-.65*(1-across);
+  const foot=joint(bones.root,heel,sole,track.toe,ankleX-heel,ankleY-sole);
+  const ankle=point(foot,heel,sole-6);
+  // The knee leads the swinging boot. Solve the shin towards the ankle
+  // from that moving joint, using the original painted shin as its rest axis.
+  const kneeX=hipX+track.x*(.88-.38*across)+across*(2+track.knee*(7+6*motion.run))
+    +(i ? 1 : -1)*(1-across)*track.knee*2.2;
+  const kneeY=Math.min(leg.knee+.24*track.y-.47*track.height+.55*bob,ankle.y-9);
+  const angle=Math.atan2(kneeX-ankle.x,ankle.y-kneeY)-Math.atan2(cap-heel,sole-6-leg.knee);
+  // Anchor the top of the trouser leg under the tunic through the pass.
+  bones['thigh'+i]=joint(bones.root,cap,leg.y,0,
+    hipX+.43*track.x-cap, Math.min((motion.robe ? -30 : -55)+bob,kneeY-7)-leg.y);
+  bones['shin'+i]=joint(bones.root,cap,leg.knee,angle*.2,kneeX-cap,kneeY-leg.knee);
+  bones['foot'+i]=foot;
+}
+
 export function skeleton(motion, sample, profile, frame, time, reduced=false) {
   const { charge,release,settle,recoil }=sample;
   const scale = reduced ? .32 : 1;
@@ -108,12 +164,14 @@ export function skeleton(motion, sample, profile, frame, time, reduced=false) {
   const swing = walking ? Math.cos(step-.25) : 0;
   const breath = Math.sin(time*2.35 + (motion.offset??0));
   const h = frame.pivotY-8, size = h/120;
+  const heroGait=Boolean(frame.legs?.[0].boot);
   const dip = walking ? Math.cos(2*step-1)*(1.2+run*1.6)-run*1.5 : 0;
-  const load = walking ? Math.sin(step)*1.6 : 0;
+  const load = !walking ? 0 : heroGait ? -1.6*Math.cos(step-.64)*Math.abs(Math.sin(motion.gaitFacing)) : 1.6*Math.sin(step);
   const root={a:1,b:0,x:0,y:0};
   const hip=joint(root,0,-.4*h,.019*swing*scale,
     size*scale*(load-1.8*charge+3*release-1.8*recoil),size*scale*(dip+2.6*charge+1.7*recoil));
-  const lean = (ranger?.135:mage?.061:.092)*run + .023*swing;
+  const lean = (ranger?.135:mage?.061:.092)*run*(heroGait ? Math.abs(Math.cos(motion.gaitFacing)) : 1)
+    + (heroGait ? .006 : .023)*swing;
   const chest=joint(hip,0,-.47*h,scale*(lean-.095*charge+.083*release-.137*recoil+.009*breath),
     0,-size*scale*breath*.83);
   const greeting=profile==='resident' && !reduced ? (motion.greeting??0) : 0;
@@ -124,15 +182,17 @@ export function skeleton(motion, sample, profile, frame, time, reduced=false) {
   const gripY=weapon ? 2*weapon.y-weapon.tipY : -.54*h;
   const side=gripX<0 ? -1 : 1;
   const attack=sample.key==='attack';
-  const armTravel = (guard ? .16 : ranger ? .12 : mage ? .055 : .105)*swing;
+  // The bow and staff are carried on the opposite side to the sword.
+  const armBeat = heroGait ? -side*swing : swing;
+  const armTravel = (guard ? .16 : ranger ? .12 : mage ? .055 : .105)*armBeat;
   const wind = guard ? (attack ? -.24 : .22) : ranger ? .055 : mage ? -.14 : -.155;
   const cast = guard ? -.19 : ranger ? -.035 : mage ? .085 : .13;
   const shoulder=joint(chest,side*.123*h,-.73*h,scale*(armTravel+wind*charge+cast*release-.09*recoil));
-  const forearm=joint(shoulder,side*.177*h,-.61*h,scale*(.048*swing-.06*charge+.052*release));
-  const hand=joint(forearm,gripX,gripY,scale*((mage?.04:.093)*swing + (guard?(attack?-.34:.34):-.04)*charge
+  const forearm=joint(shoulder,side*.177*h,-.61*h,scale*(.048*armBeat-.06*charge+.052*release));
+  const hand=joint(forearm,gripX,gripY,scale*((mage?.04:.093)*armBeat + (guard?(attack?-.34:.34):-.04)*charge
     + (guard?.56:mage?.14:.065)*settle + .065*recoil),scale*(ranger && attack ? 4*charge : 0));
   const other=joint(chest,-side*.12*h,-.72*h,scale*(-armTravel*.9+.04*charge-.1*release+.095*greeting));
-  const elbow=joint(other,-side*.18*h,-.56*h,scale*(-.063*swing+.099*charge),
+  const elbow=joint(other,-side*.18*h,-.56*h,scale*(-.063*armBeat+.099*charge),
     scale*(ranger && attack ? -4*charge+5*release : 0));
   const bones={root,hip,chest,head,cloth,shoulder,forearm,hand,other,elbow};
   if (wolf) {
@@ -146,6 +206,10 @@ export function skeleton(motion, sample, profile, frame, time, reduced=false) {
   }
   if (frame.legs) for (const [i,leg] of frame.legs.entries()) {
     const track=footTrack(motion,i,reduced);
+    if (leg.boot) {
+      placeBoot(bones,i,frame.legs[strideSource(frame.legs,i,motion.frontal)],track,motion,profile,dip*scale);
+      continue;
+    }
     const reach=unit(-leg.knee/29);
     const lateral=(i ? 1 : -1)*(motion.back ? -1 : 1);
     const ground = leg.y+leg.h-1;
