@@ -28,7 +28,8 @@ export function createAudio({ output, readBytes, readJson, now = () => performan
   const voices = new Map(), lastPlayed = new Map();
   const channels = { music: {}, ambience: {} };
   let started = false, disposed = false, enabled = true, paused = false, mood = 'road', request = 0;
-  let listenerX = 0, listenerZ = 0, offset = 0;
+  let listenerX = 0, listenerZ = 0;
+  const variations = { footstep: 0, spear: 0 };
   let spoken, speechToken = 0, layoutRequest, pendingUi, duckedUntil = 0;
   const running = () => !disposed && mixer?.state === 'running';
 
@@ -148,7 +149,7 @@ export function createAudio({ output, readBytes, readJson, now = () => performan
     volume(mixer.master, enabled ? 0.87 : 0, 0.135);
     volume(mixer.bus('ambience'), paused ? 0.065 : spoken ? 0.12 : 0.22, 0.48);
     volume(mixer.bus('effects'), paused ? 0.18 : spoken ? 0.53 : 0.83, 0.255);
-    volume(mixer.bus('music'), paused ? 0.15 : spoken ? 0.14 : quiet ? 0.19 : 0.42, quiet || spoken || paused ? 0.255 : 0.54);
+    volume(mixer.bus('music'), paused ? 0.15 : spoken ? 0.14 : quiet ? 0.19 : 0.42, spoken || quiet ? 0.085 : paused ? 0.255 : 0.54);
   }
 
   function crossfade(bus, entry, name, fade) {
@@ -251,11 +252,14 @@ export function createAudio({ output, readBytes, readJson, now = () => performan
   function play(event) {
     if (!enabled || paused || !running()) return;
     const at = now();
-    const gap = MIN_GAP[event.type] ?? 0;
-    if (at - (lastPlayed.get(event.type) ?? -Infinity) < gap) return;
-    const cue = forEvent(event, offset++ % 2 ? 'a' : 'b');
+    const variation = variations[event.type];
+    const cue = forEvent(event, variation ? 'b' : 'a');
     if (!cue) return;
-    if (gap) lastPlayed.set(event.type, at);
+    const key = event.type === 'hit' ? (event.source === 'rain' ? 'rain-contact' : cue[0]) : event.type;
+    const gap = MIN_GAP[key] ?? 0;
+    if (gap && at - (lastPlayed.get(key) ?? -Infinity) < gap) return;
+    if (gap) lastPlayed.set(key, at);
+    if (variation !== undefined) variations[event.type] = 1 - variation;
     oneShot(cue[0], cue[1], cue[2] ?? 1, event, 'effects');
   }
 

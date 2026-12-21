@@ -23,6 +23,7 @@ export async function loadModels(assets, level = 'high', replacementBodies, sign
       signal?.throwIfAborted();
       deadline = performance.now() + sliceMs;
     }
+    const textured = hasPropSurface(name);
     const { bin, offset } = spans.find(({ bin, offset }) =>
       info.offset >= offset && info.offset + info.bytes <= offset + bin.byteLength);
     const n = info.count;
@@ -36,7 +37,7 @@ export async function loadModels(assets, level = 'high', replacementBodies, sign
       normal = take(Int8Array, n * 3),
       colour = take(Uint8Array, n * 3),
       stuff = take(Uint8Array, n),
-      uvs = new Float32Array(n * 2),
+      uvs = textured ? null : new Float32Array(n * 2),
       positions = new Float32Array(n * 3),
       normals = new Float32Array(n * 3),
       colors = new Float32Array(n * 3);
@@ -47,14 +48,14 @@ export async function loadModels(assets, level = 'high', replacementBodies, sign
     }
     // A stable place for fine pattern to be drawn from: the sculpted position seen a little from the side,
     // with what the point is made of carried in the whole part of the first number.
-    for (let i = 0; i < n; i++) {
+    if (uvs) for (let i = 0; i < n; i++) {
       uvs[i * 2] = stuff[i] * 16 + 4 + positions[i * 3] + positions[i * 3 + 2] * 0.37;
       uvs[i * 2 + 1] = positions[i * 3 + 1] + positions[i * 3 + 2] * 0.21;
     }
     const joints = info.skinned ? take(Uint8Array, n * 4) : null,
       weights = info.skinned ? take(Uint8Array, n * 4) : null,
       indices = take(info.wide ? Uint32Array : Uint16Array, info.indices),
-      geometry = createGeometry3D(hasPropSurface(name) ? propSurfaceGeometry(info, positions, normals, colors, indices, stuff) :
+      geometry = createGeometry3D(textured ? propSurfaceGeometry(info, positions, normals, colors, indices, stuff) :
         { positions, normals, colors, uvs, indices: info.wide ? indices : Uint32Array.from(indices) });
     if (joints) {
       geometry.setAttribute('joints', new Attribute3D(Uint16Array.from(joints), 4));

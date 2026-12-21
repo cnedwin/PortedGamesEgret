@@ -26,8 +26,8 @@ test('a portable reader uses relative asset names and retains the stock suffix p
   };
   const result = await loadModelPack(assets, 'low', Promise.resolve(fullBodies));
   assert.deepEqual(requests, [
-    ['models-low.json', '2'],
-    ['models-low.bin', '2', { start: 180, end: 207, total: 208 }]
+    ['models-low.json', '3'],
+    ['models-low.bin', '3', { start: 180, end: 207, total: 208 }]
   ]);
   assert.deepEqual([...result.skip], roles);
   assert.equal(result.spans[0].offset, 180);

@@ -79,7 +79,7 @@ try{
   // The game already has a deliberate stock-body fallback for a rejected
   // optional character asset. Verify it by actually refusing one request.
   let refused=0;const fallback=await openPage(browser,url,{width:1024,height:600,before:async p=>{
-    await p.route('**/assets/characters/hero-low.glb',async route=>{if(!refused++)await route.fulfill({status:503,contentType:'text/plain',body:'Deliberate optional-character test failure'});else await route.continue();});
+    await p.route(/\/assets\/characters\/hero-low\.glb(?:\?|$)/,async route=>{if(!refused++)await route.fulfill({status:503,contentType:'text/plain',body:'Deliberate optional-character test failure'});else await route.continue();});
   }});pages.push(fallback);await ready(fallback,'button:踏雪上路');await wait(fallback,()=>['ready','failed'].includes(__snow.status.characters.phase),null,120000);
   need(await fallback.evaluate(()=>{const c=__snow.status.characters;return c.phase==='ready'&&Boolean(c.failures.hero)&&!c.loaded.includes('hero')&&['blade','shield','bow','lu'].every(role=>c.loaded.includes(role))&&!__snow.status.error;}),'a genuine refused optional hero model retains playable title and healthy staged roles');
   const expected=fallback.problems.splice(0);need(refused===1&&expected.length>0&&expected.every(n=>/hero-low\.glb|Character HTTP 503|Failed to load resource.*503/i.test(n)),'only the deliberately refused optional model produced an HTTP error');

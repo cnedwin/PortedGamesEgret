@@ -40,8 +40,12 @@ const SCENES = [
     const seam = 1 - smooth(0.012, 0.049, Math.abs(noise(u * 16 + cloud * 1.4, v * 19, 21) - 0.53));
     const pits = smooth(0.68, 0.98, grit) * smooth(0.34, 0.9, noise(u * 47, v * 59, 65));
     const crust = smooth(0.76, 0.97, noise(u * 82, v * 92, 131));
-    const tone = 0.82 + (cloud - 0.5) * 0.16 + (grit - 0.5) * 0.18 - seam * 0.083 - pits * 0.14 + crust * 0.08;
-    return [tone * 0.99, tone, tone * 1.015, grit * 0.10 - seam * 0.12 - pits * 0.22, 0.92 - crust * 0.11, 0];
+    // Thin quartz veins in the same grain as the chipped normal and wet flecks.
+    const vein = 1 - smooth(0.004, 0.037, Math.abs(noise(3 * u + 0.22 * cloud, 5 * v + 0.68 * u, 51) - 0.49));
+    const quartz = vein * (0.35 + 0.65 * grit);
+    const tone = 0.825 + (cloud - 0.5) * 0.19 + (grit - 0.5) * 0.16 - seam * 0.083 - pits * 0.14 + crust * 0.08;
+    return [tone * 0.99 + quartz * 0.15, tone + quartz * 0.14, tone * 1.015 + quartz * 0.12,
+      grit * 0.10 - seam * 0.12 - pits * 0.22 + quartz * 0.055, 0.92 - crust * 0.11 - quartz * 0.21, 0];
   },
   // Bronze: the wear breaks through a layered blue-green corrosion film.
   (u, v) => {

@@ -1,5 +1,20 @@
 # 品质验收 · Quality — Snow at the Mountain Temple · 风雪山神庙
 
+## 2026-12-21 雪路、枪阵和混音 · Snow road, spear formation and mix
+
+- 基于游戏 `6ab17466a`，沿用引擎 `bf18c6c9`。使用 Node 26.7.0，142 项测试通过。Windows Edge 的 WebGL2 走 NVIDIA RTX 5090 Laptop，`test/accept.mjs` 通过 82 个检查点，含整章、重战、读档和资源失败重试。软件渲染另跑开场，未改基准图。
+- Base game `6ab17466a`, engine `bf18c6c9`. All 142 Node 26.7.0 tests passed. Edge on Windows with WebGL2 and an NVIDIA RTX 5090 Laptop passed 82 checks in `test/accept.mjs`, including the chapter, rematch, reload and asset failure recovery. The separate software-rendered opening used the existing reference.
+- Galaxy Z Fold7 SM-F966U1，Android 17，Chrome 159，411 × 757。通过浏览器调试输入在实机同时移动和格挡，松手后状态清零。用本地服务打开 `?auto&seed=7&lang=zh`，正常按规则运行全章。逐帧记录浏览器动画回调间隔，期间不截屏。两版在 79.683 秒的模拟时刻进入结算，林冲剩余 51.8，陆谦为 0。
+- Galaxy Z Fold7 SM-F966U1, Android 17, Chrome 159, 411 × 757. Browser-driven touches on the device exercised simultaneous movement and guard, then release. The rule-driven player ran the local build at `?auto&seed=7&lang=zh`. Browser animation callback intervals were recorded without screenshots. Both runs reached results at 79.683 seconds of simulation with 51.8 health for Lin and zero for Lu.
+
+| Fold7 | 帧间隔数 / Intervals | P95 | 草料场最大 / Yard max | 山门最大 / Gate max | 陆谦战最大 / Duel max | >50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 改前 / Before | 5,012 | 16.7 ms | 99.5 ms | 116.0 ms | 82.8 ms | 6 |
+| 改后 / After | 5,027 | 16.7 ms | 33.3 ms | 49.7 ms | 33.2 ms | 1 |
+
+- 前后各取一次完整运行。雪路首次显示战斗界面仍有 66.3 ms 间隔。单独采样可见白鹭 2D 首次提交的像素转换和 WebGL2 状态检查，未分离 GPU 执行与调度时间。声音回听来自 Edge 游戏混音输出。未验证手机扬声器、手指操作、Safari 或线上部署。
+- One full run per build. The first HUD reveal on the road still had a 66.3 ms interval. A separate profile showed pixel conversion on the initial 2D submission and WebGL2 state checks. GPU time and scheduling were not isolated. Audio review used the Edge game mix. Phone speakers, manual finger input, Safari and production deployment were not tested.
+
 ## 2026-12-13 白鹭 7.2.5 草丛分区 · Grass visibility
 
 三档分别保留 5,285、10,570、15,100 丛枯草。按实例矩阵和颜色排序后逐档比较字节摘要，分区前后一致。每个分区为风和人物拨草预留 1.05 米形变余量，共享几何、材质和着色器。镜面反射仍排除草丛。
@@ -336,3 +351,52 @@ Android 17、Chrome 157、WebGL2，873×325 CSS 横屏，DPR 2.625，实际 GL �
 ## 2026-12-21 · 浏览器回归
 
 Mac16,11 · macOS 27.2.1 · Node 24.22.3 · Edge 159.0.4402.55 无头模式（ANGLE Metal）。本轮未测物理手机。白鹭 check 无错误和警告。按 Linux 工作流的 --test-concurrency=1 顺序在本机通过 124 项测试。浏览器开场及 test/coach-accept.mjs 单敌夹具通过，右键连续格挡后实际出枪。已重建网页包并按工作流核对原生源码锁和 609 个引擎文件。此次未运行远端 CI 或原生设备打包。
+
+## 2026-12-21 · 雪夜上梁山 / Journey to Liangshan
+
+- 环境 · Devices — Windows，Edge 无头硬件 WebGL2、ANGLE D3D11、RTX 5090 Laptop，1280 × 720 高档。Galaxy Z Fold7 SM-F966U1，Android 17、Chrome 159，411 × 757 CSS px，DPR 2.625，自动画质。本机 HTTP，手机使用 USB 回环。 · Windows Edge headless hardware WebGL2, high detail on the RTX laptop. Fold7 used automatic detail over USB loopback.
+- 对照 · Baseline — 首回与改造前使用同一个种子 7。基准目录的游戏内容与 `6ab17466` 一致。首屏流量按 `snow.boot.input` 前开始的资源请求累加 encodedBodySize，不含 HTML、协议开销和后续预取。 · Seed 7 on both builds. Resource sizes count encoded bodies requested before title input, excluding the document, protocol and later prefetches.
+- 启动 · Startup — PC 同一进程开六个新浏览器上下文，顺序旧新新旧旧新，含进程预热差异。手机在不同端口首次导航，再在各自测试页关闭 HTTP 缓存、强制刷新两次。下表首帧与可操作分列。 · Six fresh desktop contexts in one browser, alternating in pairs. Phone runs use fresh local origins followed by two cache-disabled reloads. This measures local navigation, not a cold OS, public CDN or GPU-only time.
+
+| 设备与指标 · Device and metric | 原先 · Before | 当前 · After |
+| --- | ---: | ---: |
+| PC 首帧中位数 · Median first draw | 515 ms | 530 ms |
+| PC 可操作中位数 · Median title input | 524 ms | 544 ms |
+| PC 场景解包中位数 · Median scene unpack | 90 ms | 73 ms |
+| PC 首屏资源 · Resource bytes | 17,880,103 | 17,967,158 |
+| Fold7 首次导航首帧 · First navigation draw | 1,487 ms | 1,510 ms |
+| Fold7 首次导航可操作 · First navigation input | 1,519 ms | 1,543 ms |
+| Fold7 随后两次强刷可操作 · Two reloads | 825 / 824 ms | 902 / 1,000 ms |
+| Fold7 首屏资源 · Resource bytes | 8,763,031 | 8,847,000 |
+| Fold7 反序复跑首次导航可操作 · Reverse order, input | 1,424 ms | 1,485 ms |
+| Fold7 反序复跑强刷可操作 · Reverse order, reloads | 890 / 850 ms | 910 / 954 ms |
+
+手机四次强刷的可操作中位数由 837.5 ms 变为 932 ms。两次首次打开分别多 24 和 61 ms。测试页不清除其他站点的缓存，数据不代表公网下载速度。 · Median phone input after a forced reload rose from 837.5 ms to 932 ms. First visits added 24 and 61 ms. The test used isolated local pages without clearing unrelated caches. These timings do not measure internet downloads.
+
+首回五个角色共十五个 GLB 和三档场景模型包字节数不变。两套石材图集分别增加 4,851 / 1,765 字节。UV 生成前后逐字节核对七件道具三档共二十一组位置、法线、顶点色、纹理坐标和索引。战技图在标题就绪后加载，三张徽记图集合计 1,038,114 字节。续篇场景、规则与三首新增曲目（3,916,212 字节）均未进入标题请求清单。中间版本曾因预载与字图地址不同重复请求，现已共用地址，复测只请求一次。
+
+All 15 character GLBs and three scene packs kept their byte sizes. High and low material sheets grew by 4,851 and 1,765 bytes respectively. The revised UV builder matched every vertex attribute and index across 21 prop variants. The three insignia pages total 1,038,114 bytes. Action art starts after title input, and the chapter scenes, encounters and 3,916,212 bytes of added music remain outside the startup set. The preload and the combat font now share one URL, verified as one request.
+
+**雪路交还操作 · Handing control back.** Fold7 上旧路径在 3.22 秒同一帧首次上传 2048 × 960 字图和 576 × 576 战技图。一次追踪中两次上传调用分别为 5.2 / 1.0 ms，随后的 WebGL2 检查为 15.4 ms。隐藏界面后尖峰消失，提前显示则尖峰跟着提前。保留渐变和分辨率，在图集各自准备好时让叠加层先画一次透明边角。三次不截图短跑最长帧间隔分别为 33.2 / 33.3 / 33.2 ms。此处记录主线程调用耗时，不能归为纯 GPU 时间。
+
+Both combat pages originally reached WebGL2 together at 3.22 s. Suppressing the HUD removed the spike, while showing it early moved the spike. With the original gradients and image sizes, the overlay samples a transparent corner when each page becomes available. The three short runs peaked at 33.2 / 33.3 / 33.2 ms. The 5.2 and 1.0 ms upload calls and following 15.4 ms check are observed CPU spans, not isolated GPU execution.
+
+**实战帧记录 · Frame intervals.** 本表使用活动对局的 requestAnimationFrame 间隔，不录屏、不截图。分回切入与等待选牌不作为战斗帧率。手机首回另以相同种子单独从开场走到结算，包含开场交接。 · Samples are animation-frame intervals in active runs without recording. Chapter preparation and paused picks are separate. The phone's first-chapter run includes the opening handoff.
+
+| 路线 · Route | 样本 · Frames | p95 ms | 最长 · Peak ms | >50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Fold7 原版首回 · Baseline I | 5,012 | 16.7 | 116.0 | 6 |
+| Fold7 首回 · I | 5,023 | 16.7 | 49.7 | 0 |
+| Fold7 驿火 · II | 2,279 | 16.7 | 49.7 | 0 |
+| Fold7 夜渡 · III | 1,873 | 16.7 | 33.2 | 0 |
+| Fold7 天明 · IV | 3,493 | 16.7 | 33.3 | 0 |
+| PC 驿火 · II | 9,738 | 4.3 | 25.0 | 0 |
+| PC 夜渡 · III | 7,645 | 4.3 | 12.5 | 0 |
+| PC 天明 · IV | 14,260 | 4.3 | 16.7 | 0 |
+
+- Fold7 续篇各回 request 到 reveal 为 130 / 129 / 86 ms，包含场景构造、角色准备、程序预热与加载页交接。早期带截图的记录曾有 165.8 / 198.8 ms 间隔，调整交接并关闭截图后分开计时，不能把全部差异归因于截图。实机触控通过 Chrome 调试连接派发，摇杆与格挡可同时按下，取消时均释放，七个按键最短边 55 CSS px。自动路线收齐三页，读到「灯下有名」并回标题。 · On Fold7, the three chapter preparations took 130 / 129 / 86 ms including handoff. Earlier captures reached 165.8 / 198.8 ms. Both staging and capture settings changed. The phone completed the three-letter ending. Browser-injected touch verified movement plus guard, cancellation and seven targets of at least 55 CSS px.
+- PC 首回硬件验收 82/82，含首领、重战、旧档、手势取消、故意拒绝模型与场景后的恢复。续篇按原有输入接口驱动普通招式，收齐三封信，刷新后重读尾声并开启追缉令。早期 PC 计时与转码任务重叠，峰值 262.5 ms，同期一项规则计时 71.3 ms 超过 50 ms 门槛。隔离重测保留原断言，表中为最终版本的独立测量。 · PC hardware checks passed 82/82, including the boss, retry, rematch, legacy saves and refused assets. The scripted campaign used ordinary commands, reopened the collected ending after reload and enabled Hunt. A run overlapping media encoding peaked at 262.5 ms, and a rules timing test took 71.3 ms. Isolated tests kept the original 50 ms limit.
+- 复跑 · Rerun — `node --test --test-concurrency=1 test/*.test.mjs`、`node tools/bundle-start.mjs --check`、`node test/accept.mjs`。硬件验收设 `SNOW_HARDWARE=1` 和 `CHROMIUM_PATH`。本地静态服务打开 `?auto&seed=7&profileStartup` 或 `?journey&auto&east&seed=7&profileStartup`，选择驿火留书并逐回启程。自动练习不写正式进度。 · Set the hardware flags for Edge. Use the two URLs above on a local server for the opening and the east-bank replay. Select each departure from the route menu. Practice runs use a temporary book.
+- 范围 · Limits — 首回与续篇分开运行。帧时间来自浏览器调度，无屏幕实际呈现或纯 GPU 时间保证。未进行全程真人手动通关、手机扬声器外录、iOS、微信、低端机、原生安装或公网测试。 · Separate chapter I and continuation sessions. Browser callbacks are not verified display or GPU timings. No fully manual run, acoustic speaker capture, iOS, WeChat, entry-level device, native installation or public network test.
+
+Node 174/174（默认和串行），SwiftShader 8/8，标题基线差异 6.93%，原图未更新。仓库标准检查与启动包指纹通过。首回原生适配的 65 项源文件锁和 609 个引擎文件身份核对通过，可移植工程 58 项具名资源验证通过。 · Node passed 174/174 in both default and serial runs. SwiftShader passed 8/8 with a 6.93% difference from the unchanged title baseline. Standard and launch checks passed. Chapter I source verification covered 65 pins, 609 engine files and 58 named portable assets.

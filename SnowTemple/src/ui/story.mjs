@@ -1,6 +1,34 @@
 // Native letterbox, spoken captions, chapter cards and veil. Only changing parts redraw.
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createSnowKit, rect, clamp, INK, fontScript } from './kit.mjs';
+import { combatCaptionLane } from './combat-hud.mjs';
+
+function drawSpeech(kit,metrics,staged,text,who,english){
+  const {safe}=metrics,short=safe.height<420;
+  const lane=staged?rect(safe.x+12,safe.y,safe.width-24,safe.height-Math.max(safe.height*.13,32)):combatCaptionLane(metrics);
+  // Give voices room over a cinematic shot. Keep short combat calls on one
+  // line whenever there is space above the keys or between the thumbs.
+  const inline=!staged&&lane.width>=350,head=who?(english?90:52):0,
+    size=staged?(short?21:26):(short?18:21),pad=Math.min(50,lane.width*.10),
+    measure=text.length*size*(english?.56:1),available=lane.width-pad*2-(inline?head:0),
+    width=Math.min(lane.width,measure+pad*2+(inline?head:0)),
+    lines=Math.max(1,Math.ceil(measure/Math.max(1,available))),
+    titleH=!inline&&who?23:0,height=titleH+Math.ceil(size*1.29)*lines+12,
+    x=lane.x+(lane.width-width)/2,y=lane.y+lane.height-height;
+  const back=kit.shape(rect(x,y,width,height));
+  back.graphics.beginLinearGradientFill(0,0,width,0,[
+    {offset:0,color:INK.ink,alpha:0},{offset:pad/width,color:INK.ink,alpha:.70},
+    {offset:1-pad/width,color:INK.ink,alpha:.70},{offset:1,color:INK.ink,alpha:0}
+  ]).drawRect(0,0,width,height).endFill();
+  if(who){
+    const box=inline?rect(x+pad,y,head-16,height):rect(x+pad,y+4,width-2*pad,titleH);
+    kit.label(who,box,{size:17,min:13,color:INK.gold,family:fontScript,align:'center',strokeWidth:.5});
+    if(inline)kit.panel(rect(x+pad+head-8,y+height/2-8,1,16),{fill:INK.gold,alpha:.72,border:null,radius:0});
+  }
+  const inset=inline?head:0;
+  kit.label(text,rect(x+pad+inset,y+titleH+6,width-pad*2-inset,height-titleH-12),{
+    size,min:15,color:INK.snow,align:'center',family:fontScript,strokeWidth:1,role:'status'});
+}
 
 export function createSnowStory(host,{locale}={}){
   const t=(zh,en)=>locale?.t(zh,en)??zh;
@@ -19,14 +47,10 @@ export function createSnowStory(host,{locale}={}){
     const data=slot.data;slot.root.visible=Boolean(data);if(!data)return;
     const scope=slot.scope=host.game.engine.createScope(),container=scope.use(new DisplayObjectContainer());
     slot.root.addChild(container);
-    const {safe,screen}=host.metrics(),kit=createSnowKit(host,container,{scope,prefix:'snow-story-'+name,locale});
+    const metrics=host.metrics(),{safe}=metrics,kit=createSnowKit(host,container,{scope,prefix:'snow-story-'+name,locale});
     const w=Math.min(safe.width-24,780),x=safe.x+(safe.width-w)/2,short=safe.height<420;
     if(name==='speech'){
-      const height=short?66:84,y=safe.y+safe.height-Math.max(safe.height*.13,32)-height;
-      kit.panel(rect(x,y,w,height),{fill:INK.ink,alpha:.42,border:null,radius:4});
-      if(data.who)kit.label(t(data.who),rect(x+12,y+4,w-24,22),{size:17,min:13,color:INK.gold,family:fontScript,align:'center'});
-      kit.label(t(data.text),rect(x+12,y+(data.who?26:5),w-24,height-(data.who?30:10)),{
-        size:short?21:26,min:15,color:INK.snow,align:'center',family:fontScript,strokeWidth:.7,role:'status'});
+      drawSpeech(kit,metrics,staged,t(data.text),t(data.who),locale?.lang==='en');
     }else if(name==='card'){
       const cy=safe.y+safe.height/2,titleH=Math.min(98,safe.height*.21);
       kit.label(t(data.text),rect(x,cy-titleH-8,w,titleH),{size:short?42:66,min:26,weight:580,color:INK.ivory,
@@ -69,7 +93,10 @@ export function createSnowStory(host,{locale}={}){
   function refresh(){drawShade();drawVeil();for(const name of Object.keys(slots))redraw(name);}
   const stopLayout=host.registerLayout(refresh);refresh();
   return {
-    get staged(){return staged;},stage(on){staged=Boolean(on);},
+    get staged(){return staged;},stage(on){
+      const next=Boolean(on);if(staged===next)return;
+      staged=next;if(slots.speech.data)redraw('speech');
+    },
     say(text,who='',seconds=3){const now=performance.now();set('speech',{text,who,since:now,until:now+seconds*1000});},
     clearSpeech(){set('speech',null);},
     card(text,under='',seconds=3.2){const now=performance.now();set('card',{text,under,since:now,until:now+seconds*1000});},

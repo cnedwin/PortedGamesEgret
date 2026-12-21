@@ -1,3 +1,4 @@
+import { journeyGoal } from '../journey/guidance.mjs';
 // Retained native 2D combat HUD. Rules and world projections are only read.
 import { DisplayObjectContainer, Shape, Sprite } from '@egret/engine';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
@@ -22,16 +23,29 @@ const at=(node,x,y)=>{node.x=x;node.y=y;};
 const shown=(node,value)=>{node.visible=Boolean(value);};
 const fade=(node,value)=>{node.alpha=clamp(value);shown(node,value>0);};
 const wall=()=>performance.now()/1000;
+const DECK_HEIGHT=80;
+const MAX_PAD_SIZE=70;
 
 /** Safe, non-overlapping logical control boxes with physical minimum 44 CSS pixels. */
 export function combatPadLayout(safe,scale){
   const {x,y,width:w,height:h}=safe,right=x+w,bottom=y+h,margin=10,gap=6,min=Math.ceil(44/Math.max(.01,scale));
-  const cell=Math.max(min,Math.min(70,Math.floor((h*.61-2*gap)/3),Math.floor((w*.55-2*gap)/3)));
+  const cell=Math.max(min,Math.min(MAX_PAD_SIZE,Math.floor((h*.61-2*gap)/3),Math.floor((w*.55-2*gap)/3)));
   const cluster=3*cell+2*gap,left=right-margin-cluster,top=bottom-margin-cluster;
   return {cluster:rect(left,top,cluster,cluster),cells:Object.fromEntries(DEEDS.map(name=>{
     const [col,row]=GRID[name],size=name==='attack'?cell:Math.max(min,Math.round(cell*.85));
     return [name,rect(left+col*(cell+gap)+(cell-size)/2,top+row*(cell+gap)+(cell-size)/2,size,size)];
   }))};
+}
+
+/** Dialogue shares the same safe-area and control measurements as the HUD. */
+export function combatCaptionLane(metrics){
+  const {safe,scale,touch}=metrics,{x,y,width:w,height:h}=safe,{margin,vertical}=combatHeaderLayout(metrics);
+  if(!touch)return rect(x+margin,y,w-2*margin,h-margin-DECK_HEIGHT-12);
+  const {cluster}=combatPadLayout(safe,scale);
+  if(vertical)return rect(x+margin,y,w-2*margin,cluster.y-y-12);
+  // Keep the caption low on short phones, between the stick and action contacts.
+  const right=cluster.x-8,left=Math.max(x+margin,Math.min(x+w*.46+6,right-260));
+  return rect(left,y,right-left,h-margin);
 }
 
 export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion}={}){
@@ -48,6 +62,11 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
   if(motion)scope.use({dispose:motion.watch(value=>{reducedMotion=Boolean(value);})});
   const trKey=name=>t(keyName(input.keys[name]??''));
   const controlLive=()=>visible&&!staged&&interactive;
+  function insignia(node,name,color) {
+    const fallback=()=>paintDeedIcon(node,name,color);
+    if(host.insignia)host.insignia.paint(scope,node,name,40,fallback);
+    else fallback();
+  }
   function panel(parent,color=INK,alpha=.88,border=0x607087,radius=3){
     const node=shape(parent);let pw,ph,pcolor;
     return {node,rect(x,y,w,h,c=color){
@@ -88,7 +107,13 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
       }
     };
   }
-  const heroGroup=group(root),heroHp=bar(heroGroup,0xe2473c,0x8f1712,{lag:true}),heroSt=bar(heroGroup,0xf0d28a,0xb98b2e),heroWill=bar(heroGroup,0xbfe2ff,0x5f9fe0);
+  // Fade the ink into the scene while retaining contrast on bright snow.
+  function wash(node,x,y,w,h,reverse=false){
+    node.graphics.clear().beginLinearGradientFill(reverse?x+w:x,y,reverse?x:x+w,y,[
+      {offset:0,color:INK,alpha:.80},{offset:.48,color:INK,alpha:.59},{offset:1,color:INK,alpha:0}
+    ]).drawRect(x,y,w,h).endFill();
+  }
+  const heroGroup=group(root),heroWash=shape(heroGroup),heroHp=bar(heroGroup,0xe2473c,0x8f1712,{lag:true}),heroSt=bar(heroGroup,0xf0d28a,0xb98b2e),heroWill=bar(heroGroup,0xbfe2ff,0x5f9fe0);
   // One shared glyph atlas labels each meter without dynamic canvas uploads.
   const statLabels=[font.label(heroGroup,'',0xffd8d2),font.label(heroGroup,'',0xf0d28a),font.label(heroGroup,'',0xbfe2ff)];
   const statNames=['气血','气力','枪意'];
@@ -97,9 +122,9 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     const node=group(heroGroup),back=panel(node,i===1?0x23394b:0x080d16,.78,i===0?GOLD:i===1?FROST:0x536077,3),label=font.label(node,'',i===0?0xffd9a8:i===1?FROST:DIM);
     return {name,node,back,label};
   });
-  const goalGroup=group(root),goalMark=shape(goalGroup),goal=font.label(goalGroup),goalSub=font.label(goalGroup,'',DIM);
-  goalMark.graphics.beginFill(LACQUER).moveTo(4,0).lineTo(8,4).lineTo(4,8).lineTo(0,4).lineTo(4,0).endFill();
-  const bossGroup=group(root),bossName=font.label(bossGroup),bossTitle=font.label(bossGroup,'',DIM),bossHp=bar(bossGroup,0xe2473c,0x8f1712,{lag:true}),
+  const goalGroup=group(root),goalWash=shape(goalGroup),goalMark=shape(goalGroup),goal=font.label(goalGroup),goalSub=font.label(goalGroup,'',0xd8e3ed);
+  goalMark.graphics.lineStyle(1,GOLD).beginFill(LACQUER).moveTo(4,0).lineTo(8,4).lineTo(4,8).lineTo(0,4).lineTo(4,0).endFill().lineStyle(0);
+  const bossGroup=group(root),bossWash=shape(bossGroup),bossName=font.label(bossGroup,'',0xffefcf),bossTitle=font.label(bossGroup,'',0xd8e3ed),bossHp=bar(bossGroup,0xe2473c,0x8f1712,{lag:true}),
     bossPosture=bar(bossGroup,GOLD,0xa16c30);shown(bossGroup,false);
   const pipLayer=group(root),pipPool=Array.from({length:16},()=>{
     const node=group(pipLayer),back=panel(node,0x05080d,.82,0x66717d,1),fill=slab(node,0xd6453a),leader=font.label(node,'',GOLD);
@@ -137,8 +162,8 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
         .drawArc(26,31,18,-Math.PI/2,-Math.PI/2+span*2*Math.PI).lineStyle(0);
     }
   }
-  const hintGroup=group(root),hintPanel=panel(hintGroup,0x142332,.93,0x536c86,4),hintStripe=slab(hintGroup,FROST),
-    hintIcon=shape(hintGroup),hintKey=font.label(hintGroup,'',FROST),hintText=font.label(hintGroup);shown(hintGroup,false);
+  const hintGroup=group(root),hintPanel=panel(hintGroup,INK,.82,0x536c86,4),hintStripe=slab(hintGroup,FROST),
+    hintIcon=sprite(hintGroup),hintKey=font.label(hintGroup,'',FROST),hintText=font.label(hintGroup);shown(hintGroup,false);
   const deedsGroup=group(root),stickTarget=sprite(root),stickVisual=group(root),stickRim=shape(stickVisual),stickThumb=shape(stickVisual),touchGroup=group(root);
   stickTarget.touchChildren=false;
   stickRim.graphics.lineStyle(.026,0xd6e8fa,.48).beginFill(0xd6e8fa,.08).drawCircle(0,0,1).endFill().lineStyle(0);
@@ -152,10 +177,9 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
 
   function makeDeed(parent,name,touch){
     const node=sprite(parent);node.touchChildren=false;
-    const bg=shape(node),mask=slab(node,0x000000,.50),icon=shape(node),meter=shape(node),caption=font.label(node),badge=font.label(node,'',DIM),count=font.label(node,'',GOLD);
-    const entry={node,bg,mask,icon,meter,caption,badge,count,name,touch,size:58,height:64,paintKey:'',iconName:'',arcKey:'',binding:undefined};
+    const bg=shape(node),icon=sprite(node),mask=slab(node,0x000000,.50),sash=shape(node),meter=shape(node),caption=font.label(node),badge=font.label(node,'',0xffdf99),count=font.label(node,'',GOLD);
+    const entry={node,bg,mask,icon,sash,meter,caption,badge,count,name,touch,size:58,height:DECK_HEIGHT,paintKey:'',iconName:'',arcKey:'',binding:undefined};
     shown(mask.node,!touch);shown(meter,touch);shown(badge.root,!touch);shown(count.root,name==='drink');
-    paintDeedIcon(icon,name);entry.iconName=name;
     if(touch)entry.binding=bindSnowAction(host,node,{name,onHeld:(key,held)=>input.hold(key,held),onPaint:()=>paintDeed(entry)});
     else node.touchEnabled=false;
     return entry;
@@ -166,22 +190,34 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
   function paintDeed(entry){
     const {name,touch,size,height,bg,icon,meter,mask,caption,badge,count,node}=entry,s=padStates[name]??{},held=entry.binding?.held??false;
     const counter=name==='attack'&&s.counter,ready=s.ready,active=s.now,rim=held||active?FROST:ready?GOLD:name==='attack'?0xd3b77c:0x8da5ba,
-      key=[size,height,held,ready,active,name].join('/');
+      // Layout runs before the first rule snapshot. Unset and false both
+      // mean idle, so the opening frame can keep the existing background.
+      key=[size,height,held,!!ready,!!active,name].join('/');
     if(entry.paintKey!==key){
       entry.paintKey=key;const g=bg.graphics;g.clear();
       if(touch){
-        const r=size/2;
-        g.beginRadialGradientFill(r,r*.60,r*1.15,[{offset:0,color:held?0x59697b:ready?0x6b441d:name==='attack'?0x49362a:0x24394d,alpha:.96},
-          {offset:1,color:0x0a101b,alpha:.88}]).drawCircle(r,r,r-1).endFill();
-        g.lineStyle(held||ready||active?2:1,rim,.92).drawCircle(r,r,r-2).lineStyle(0);
+        // Scale one local disc size to avoid excessive subdivision on small
+        // circles. Keep the rim inset and width in HUD units.
+        const r=size/2,design=MAX_PAD_SIZE/2,radius=design-1,scale=(r-1)/radius;
+        at(bg,r,r);bg.scaleX=bg.scaleY=scale;
+        g.beginRadialGradientFill(0,-design*.40,design*1.15,[{offset:0,color:held?0x59697b:ready?0x6b441d:name==='attack'?0x49362a:0x24394d,alpha:.96},
+          {offset:1,color:0x0a101b,alpha:.88}]).drawCircle(0,0,radius).endFill();
+        g.lineStyle((held||ready||active?2:1)/scale,rim,.92).drawCircle(0,0,(r-2)/scale).lineStyle(0);
       }else{
-        g.beginLinearGradientFill(0,0,0,height,[{offset:0,color:held?0x314861:name==='attack'?0x3e2928:0x192635,alpha:.96},{offset:1,color:0x0a101c,alpha:.94}])
-          .drawRoundRect(0,0,size,height,5).endFill().lineStyle(held||ready||active?2:1,rim,.8).drawRoundRect(1,1,size-2,height-2,5).lineStyle(0);
+        g.beginLinearGradientFill(0,0,0,height,[{offset:0,color:active?0x314861:ready?0x734820:name==='attack'?0x4b2b24:0x24364a,alpha:.94},{offset:1,color:INK,alpha:.88}])
+          .drawRoundRect(0,0,size,height,5).endFill()
+          .beginFill(0x060b12,.72).drawRect(1,1,size-2,18).endFill()
+          .lineStyle(1,rim,.42).moveTo(4,19).lineTo(size-4,19).lineStyle(0)
+          .lineStyle(ready||active?2:1,rim,ready||active?.98:.68).drawRoundRect(1,1,size-2,height-2,5).lineStyle(0);
       }
     }
-    const nextIcon=counter?'counter':name;if(entry.iconName!==nextIcon){entry.iconName=nextIcon;paintDeedIcon(icon,nextIcon,ready?0xffe3a5:SNOW);}
+    const nextIcon=counter?'counter':name,iconColor=ready?0xffe3a5:SNOW;
+    if(entry.iconName!==nextIcon||entry.iconColor!==iconColor){entry.iconName=nextIcon;entry.iconColor=iconColor;insignia(icon,nextIcon,iconColor);}
     icon.alpha=s.off?.46:1;caption.setText(deedLabel(name));caption.setColor(ready?0xffe3a5:s.off?0xc1ccd9:SNOW);node.name=deedName(name);
-    if(!touch){mask.rect(1,height*(1-clamp(s.wait??0)),size-2,height*clamp(s.wait??0));shown(mask.node,(s.wait??0)>0);badge.setText(trKey(name));}
+    if(!touch){
+      const shade=(height-20)*clamp(s.wait??0);
+      mask.rect(1,height-1-shade,size-2,shade);shown(mask.node,shade>0);badge.setText(trKey(name));
+    }
     if(touch&&(name==='attack'||name==='stars'||name==='rain')){
       const progress=Math.round(clamp(s.charge??0)*40)/40,seen=name!=='attack'||counter,arcKey=[size,progress,ready,seen].join('/');
       shown(meter,seen&&progress>0);
@@ -198,10 +234,23 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
   function sizeDeed(entry,r){
     const {node,touch,name}=entry;entry.size=r.width;entry.height=r.height;entry.box={...r};at(node,r.x,r.y);
     if(touch)node.hitArea=rect(0,0,r.width,r.height);
-    const iconSize=Math.min(r.width*.58,r.height*.52,38);at(entry.icon,(r.width-iconSize)/2,touch?r.height*.10:8);
+    const iconSize=touch?r.width-6:Math.min(r.width*.82,40);
+    at(entry.icon,(r.width-iconSize)/2,touch?3:20);
+    const sash=entry.sash.graphics;
+    sash.clear();
+    if(touch){
+      // A dark inlaid tab keeps the action legible over bright metal and snow.
+      const width=Math.min(r.width-3,locale.lang==='en'?54:39);
+      sash.beginFill(0x080e18,.93).drawRoundRect((r.width-width)/2,r.height*.65,width,r.height*.30,7).endFill();
+    }
+    if(name==='drink')sash.beginFill(0x080e18,.94).drawCircle(r.width-10,touch?9:28,9).endFill();
     entry.icon.scaleX=entry.icon.scaleY=iconSize/40;
-    entry.caption.rect(2,r.height*.68,r.width-4,r.height*.27,name==='attack'&&touch?15:13,'center');
-    entry.badge.rect(2,-9,r.width-4,15,11,'center');entry.count.rect(r.width-20,1,18,16,13,'right');paintDeed(entry);
+    if(touch)entry.caption.rect(2,r.height*.68,r.width-4,r.height*.27,name==='attack'?15:13,'center');
+    else{
+      entry.caption.rect(2,60,r.width-4,18,14,'center');
+      entry.badge.rect(3,1,r.width-6,18,15,'center');
+    }
+    entry.count.rect(r.width-19,touch?1:20,18,16,13,'center');paintDeed(entry);
   }
 
   // Non-modal bag, as before. Paged rows preserve the full learned text on
@@ -255,15 +304,18 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     const touch=geometry?.touch??false,totalPages=Math.max(1,Math.ceil(bagRows.length/rowsOnPage));bagPage=clamp(bagPage,0,totalPages-1);
     const pageStart=bagPage*rowsOnPage;
     tagLabel.setText(t('行囊')+' '+bagTotal+(!touch?'  '+trKey('bag'):''));bagTag.name=t('行囊');
-    shown(bagPanel,bagOpen&&visible&&!staged);
-    for(let i=0;i<bagPool.length;i++){
+    const expanded=bagOpen&&visible&&!staged;
+    shown(bagPanel,expanded);
+    // Loot can arrive in a group while a manual is opening. Keep the count
+    // current, but only compose the rows of a page the player can see.
+    if(expanded)for(let i=0;i<bagPool.length;i++){
       const row=bagPool[i],data=i<rowsOnPage?bagRows[pageStart+i]:undefined;row.data=data;shown(row.node,Boolean(data));
       if(!data)continue;
       row.name.setText(data.kind==='empty'?t('空'):t(data.name)+(data.grade!==undefined?' · '+t(GRADES[data.grade]):''));
       row.name.setColor(data.learned?GOLD:data.grade===2?GOLD:data.grade===1?JADE:SNOW);
       row.desc.setText(data.desc?t(data.desc):'');row.amount.setText(data.count??'');
     }
-    pageLabel.setText((bagPage+1)+' / '+totalPages);
+    if(expanded)pageLabel.setText((bagPage+1)+' / '+totalPages);
     const pager=bagOpen&&controlLive()&&totalPages>1;
     shown(pageLabel.root,pager);pageControls.previous.binding.setAvailable(pager&&bagPage>0);pageControls.next.binding.setAvailable(pager&&bagPage<totalPages-1);
     for(const p of Object.values(pageControls))p.keyboard?.update();
@@ -303,42 +355,49 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
 
   function layout(){
     const metrics=host.metrics(),{safe,screen,scale,touch}=metrics,{x,y,width:w,height:h}=safe,right=x+w,bottom=y+h;
-    const {heroX,heroY,heroW,toolbar,compact,vertical,margin,minTap}=combatHeaderLayout(metrics),heroH=touch?86:136;
+    const {heroX,heroY,heroW:headerW,toolbar,compact,vertical,margin,minTap}=combatHeaderLayout(metrics),
+      heroW=Math.min(headerW,264),heroH=touch?86:126,english=locale.lang==='en';
     const actualScreen=screen??{width:w,height:h},padLayout=combatPadLayout(safe,scale),bagAtTop=touch||vertical||w<650;
     geometry={safe,screen:actualScreen,scale,touch,portrait:vertical,padLayout,heroW,heroX,heroY,heroH,compact};
     hurtNode.scaleX=actualScreen.width;hurtNode.scaleY=actualScreen.height;
     at(heroGroup,heroX,heroY);
-    const labelWidth=Math.min(64,Math.max(47,heroW*.25)),barX=labelWidth+5,barWidth=heroW-barX;
-    statLabels.forEach((label,index)=>label.rect(0,index*15,labelWidth,14,12,'left'));
+    wash(heroWash,-margin,-5,heroW+margin,71);
+    const labelWidth=english?54:28,barX=labelWidth+5,barWidth=heroW-barX;
+    statLabels.forEach((label,index)=>label.rect(0,index*15,labelWidth,15,13,'left'));
     heroHp.rect(barX,1,barWidth,13);heroSt.rect(barX,18,barWidth,9);heroWill.rect(barX,33,barWidth,7);
-    purse.rect(0,45,heroW,16,16,'left');
-    // English needs a little more space for Full gourd on touch screens.
-    const chipShares=touch&&locale.lang==='en'?[.30,.29,.41]:[1/3,1/3,1/3];
-    let chipX=0;
+    const purseW=Math.min(english?92:80,heroW*.48);
+    purse.rect(0,44,purseW,19,15,'left');
+    // The default full-gourd state belongs next to the silver count. Leave
+    // the next row for temporary effects instead of an empty pair of slots.
     for(const [i,c] of chips.entries()){
-      const chipW=(heroW-8)*chipShares[i];
-      at(c.node,chipX,64);c.back.rect(0,0,chipW,19);c.label.rect(2,0,chipW-4,19,12,'center');
-      chipX+=chipW+4;
+      const full=c.name==='full',chipW=full?Math.min(heroW-purseW-4,english?(touch?88:168):(touch?52:92)):Math.min(94,(heroW-4)/2);
+      at(c.node,full?purseW+4:i*(chipW+4),full?44:66);c.back.rect(0,0,chipW,19);c.label.rect(2,0,chipW-4,19,12,'center');
     }
-    lore.rect(0,89,heroW,46,13,'left',true);shown(lore.root,!touch);
+    lore.rect(0,87,heroW,38,13,'left',true);shown(lore.root,!touch);
     // Keep the game objective clear of both the hero bars and top-right tool
     // buttons. Narrow portrait uses a second line beneath the toolbar.
     const toolBottom=toolbar.y+toolbar.height,
       gapLeft=heroX+heroW+12,gapRight=toolbar.x-8,gapW=gapRight-gapLeft,
-      goalW=gapW>=115?Math.min(gapW,compact?190:360):Math.max(90,Math.min(190,w*.44)),
+      goalW=gapW>=115?Math.min(gapW,english?310:214):Math.min(210,right-margin-gapLeft),
       goalX=gapW>=115?gapRight-goalW:right-margin-goalW,goalY=gapW>=115?y+margin:toolBottom+7;
-    at(goalGroup,goalX,goalY);at(goalMark,0,7);
-    goal.rect(11,0,goalW-11,25,compact?16:20,'right',true);goalSub.rect(0,27,goalW,20,13,'right',true);
-    const bossW=touch&&vertical?w-2*margin:Math.min(w*(touch?.53:.68),560),
-      bossX=touch&&!vertical?right-margin-bossW:x+(w-bossW)/2,
-      bossY=touch?(vertical?Math.max(y+heroH+margin+62,goalY+56):Math.max(y+margin+68,toolBottom+6)):bottom-150;
-    at(bossGroup,bossX,bossY);bossName.rect(0,0,bossW*.34,27,22,'left');bossTitle.rect(bossW*.34,0,bossW*.66,27,14,'left');
-    bossHp.rect(0,31,bossW,12);bossPosture.rect(0,47,bossW,5);
+    at(goalGroup,goalX,goalY);at(goalMark,goalW-16,8);
+    wash(goalWash,0,-4,goalW,33,true);
+    goal.rect(0,0,goalW-24,25,compact?16:18,'right',goalW<(english?228:152));goalSub.rect(0,26,goalW-8,20,13,'right',true);
+    // The opponent replaces the objective in the free header span. Keep
+    // the centre and the ground immediately below the player unobstructed.
+    const inHeader=gapW>=208,bossW=inHeader?Math.min(454,gapW):vertical?w-2*margin:Math.min(w*.52,w-heroW-2*margin-6),
+      bossX=inHeader?clamp(x+(w-bossW)/2,gapLeft,gapRight-bossW):right-margin-bossW,
+      bossY=inHeader?y+margin:vertical?Math.max(y+heroH+margin+62,goalY+56):toolBottom+6;
+    at(bossGroup,bossX,bossY);
+    bossWash.graphics.clear().beginLinearGradientFill(0,-4,0,40,[{offset:0,color:INK,alpha:0},{offset:.50,color:INK,alpha:.75},{offset:1,color:INK,alpha:0}])
+      .drawRect(0,-4,bossW,44).endFill();
+    bossName.rect(6,0,bossW*.38-6,26,20,'left');bossTitle.rect(bossW*.38,0,bossW*.62-6,26,14,'right');
+    bossHp.rect(0,27,bossW,12);bossPosture.rect(0,41,bossW,6);
 
     const tagW=Math.max(minTap+28,Math.min(vertical?132:158,heroW)),tagH=Math.max(minTap,46),
       availableDeck=bagAtTop?w-2*margin:w-2*(margin+tagW+6),
-      desktopSize=Math.max(38,Math.min(61,Math.floor((availableDeck-8*6)/DEEDS.length))),deckH=62,deckW=DEEDS.length*desktopSize+6*8;
-    for(const [i,name] of DEEDS.entries())sizeDeed(deeds[name],rect(x+(w-deckW)/2+i*(desktopSize+8),bottom-margin-deckH,desktopSize,deckH));
+      deckGap=availableDeck<420?4:6,desktopSize=Math.min(62,Math.floor((availableDeck-deckGap*6)/DEEDS.length)),deckW=DEEDS.length*desktopSize+6*deckGap;
+    for(const [i,name] of DEEDS.entries())sizeDeed(deeds[name],rect(x+(w-deckW)/2+i*(desktopSize+deckGap),bottom-margin-DECK_HEIGHT,desktopSize,DECK_HEIGHT));
     for(const name of DEEDS)sizeDeed(pads[name],padLayout.cells[name]);
     const tagY=bagAtTop?heroY+heroH+7:bottom-margin-tagH,tagX=bagAtTop?heroX:right-margin-tagW;
     tagRect=rect(tagX,tagY,tagW,tagH);at(bagTag,tagX,tagY);bagTag.hitArea=rect(0,0,tagW,tagH);
@@ -364,7 +423,9 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
       stickTop=Math.min(bottom-minTap,Math.max(y+h*.30,touch?tagY+tagH+8:y+80,touch&&bagOpen?bagY+panelHeight+6:0));
     stickTarget.name=t('移动');stick.setBounds(rect(stickLeft,stickTop,Math.max(minTap,stickRight-stickLeft),Math.max(minTap,bottom-stickTop)),scale);
 
-    const hintW=Math.min(vertical?w*.75:w*.38,compact?310:350),hintY=touch?Math.max(tagY+tagH+8,vertical&&bossData.visible?bossY+60:tagY+tagH+8):y+140;
+    const hintW=Math.min(vertical?w*.75:w*.38,english?328:286),hintTop=bagAtTop?tagY+tagH+8:heroY+heroH+4;
+    geometry.hintW=hintW;geometry.hintY=hintTop;geometry.bossHintY=vertical&&!inHeader?bossY+56:hintTop;
+    const hintY=bossData.visible?geometry.bossHintY:geometry.hintY;
     at(demo,x+margin,hintY);demoPanel.rect(0,0,hintW,64);
     demo.hitArea=rect(0,0,hintW,64);demoText.rect(52,3,hintW-60,26,14,'left',true);
     cue.rect(52,29,hintW-115,30,15,'left',true);skipText.rect(hintW-66,29,58,30,13,'right',true);
@@ -386,10 +447,10 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     const mark=action==='attack'?'counter':action;hintData={text,action,mark};
     hintText.setText(t(text));hintKey.setText(mark?t(mark==='counter'?'反击':ACTIONS[action])+(geometry?.touch?'':' · '+trKey(action)):'');
     hintKey.show(Boolean(mark));shown(hintIcon,Boolean(mark));
-    if(mark){paintDeedIcon(hintIcon,mark,mark==='counter'?GOLD:FROST);hintKey.setColor(mark==='counter'?GOLD:FROST);}
+    if(mark){insignia(hintIcon,mark,mark==='counter'?GOLD:FROST);hintKey.setColor(mark==='counter'?GOLD:FROST);}
     hintStripe.node.alpha=mark==='counter'?1:.85;
     if(geometry){
-      const w=Math.min(geometry.portrait?geometry.safe.width*.75:geometry.safe.width*.38,geometry.compact?310:350);
+      const w=geometry.hintW;
       hintText.rect(mark?52:10,mark?25:7,w-(mark?61:19),mark?34:50,mark?14:15,'left',true);hintKey.rect(52,4,w-60,24,14,'left',true);
     }
     shown(hintGroup,true);host.requestPublish();
@@ -453,8 +514,11 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
       chipVisible=[heroData.tipsy>0,heroData.edge,hero.gourd>=hero.maxGourd];
     chips.forEach((c,i)=>{c.label.setText(chipTexts[i]);shown(c.node,chipVisible[i]);});
     lore.setText(game.boons.map(id=>t(BOONS[id]?.name??'')).join(' · '));
-    goalRaw=game.mode==='yard'?'守住草料场':GOALS[game.stage];
-    goalUnder=game.mode==='yard'?(game.wave?locale.wave(game.wave):''):goalRaw&&game.tier>1?locale.tier(game.tier,tierName(game.tier)):'';
+    if (game.journey) [goalRaw,goalUnder]=journeyGoal(game,t);
+    else {
+      goalRaw=game.mode==='yard'?'守住草料场':GOALS[game.stage];
+      goalUnder=game.mode==='yard'?(game.wave?locale.wave(game.wave):''):goalRaw&&game.tier>1?locale.tier(game.tier,tierName(game.tier)):'';
+    }
     goal.setText(t(goalRaw));goalSub.setText(goalUnder);shown(goalGroup,goalRaw);
     const bossVisible=game.stage==='boss'&&lu.state!=='dead',changedBoss=bossData.visible!==bossVisible;
     bossData={visible:bossVisible,hp:lu.hp,maxHp:lu.maxHp,posture:lu.posture,maxPosture:lu.sheet.posture,name:lu.sheet.name,title:lu.sheet.title,state:lu.state};
@@ -471,15 +535,13 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     });
     const emphasis=coach?.phase==='key'&&heroData.counter;
     for(const name of DEEDS){
-      paintDeed(deeds[name]);paintDeed(pads[name]);
+      // Layout refreshes both sets when the input surface changes.
+      paintDeed(geometry.touch?pads[name]:deeds[name]);
       const alpha=emphasis&&name!=='attack'?.5:1;
       deeds[name].node.alpha=pads[name].node.alpha=alpha;
     }
     if(hintUntil&&(gameNow>=hintUntil||hintData?.action==='attack'&&hero.state==='riposte'))clearHint();
-    if(changedBoss&&hintData){
-      const y=geometry.portrait&&bossVisible?bossGroup.y+58:geometry.heroY+geometry.heroH+tagRect.height+18;
-      hintGroup.y=y;
-    }
+    if(changedBoss)hintGroup.y=demo.y=bossVisible?geometry.bossHintY:geometry.hintY;
     if(updateBag(game)&&bagOpen)layout();
     updatePips(game,view);updateNotes(now);updateFlights(now);
     const hurtAge=(now-hurtAt)/.52;fade(hurtNode,hurtAge<1?(reducedMotion?.26:.75)*(1-clamp(hurtAge))**2:0);

@@ -51,6 +51,11 @@ vec3 customPost(vec3 color, vec2 uv) {
     float warm = smoothstep(0.02, 0.40, lit.r - lit.b);
     graded = mix(graded, lit, warm * 0.65);
     float peak = max(graded.r, max(graded.g, graded.b));
+    // Shape cool recesses on the high shots. Keep window light, flames
+    // and the silver edges of moving weapons above the shade.
+    float elevated = smoothstep(4.5, 10.5, up.w);
+    float shade = elevated * (1.0 - warm) * (1.0 - smoothstep(0.42, 1.08, value));
+    graded *= mix(vec3(1.0), vec3(0.68, 0.83, 0.98), shade);
     // Let bright lamps and snow retain a soft shoulder before ACES.
     graded /= 1.0 + max(peak - 0.74, 0.0) * 0.36;
     float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;

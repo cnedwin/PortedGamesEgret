@@ -32,6 +32,9 @@ import { createLessons, createCounterCoach } from './lessons.mjs';
 import { openProgress, recordClear, recordStand } from './progress.mjs';
 import { openSave } from './saves.mjs';
 import { PLACES } from './rules/arena.mjs';
+import { closingShot } from './journey/direction.mjs';
+import { openJourney } from './journey/ledger.mjs';
+import { journeyLine, journeyTrack, journeyPage } from './journey/story.mjs';
 import { begin, createGame, quiet, step } from './rules/game.mjs';
 import { TIERS, grade, tierName } from './rules/tiers.mjs';
 import { AFFIXES } from './rules/yard.mjs';
@@ -263,6 +266,7 @@ async function main() {
   // The pose the title is looked at in. Starting puts the player back at the chapter's entrance.
   const TITLE_POSE = { x: -0.2, z: 24.2, face: -2.65 },
     { progress: saved, save: saveProgress } = openProgress(storage);
+  const book = openJourney(storage, params.has('auto'));
   let game = createGame(),
     mode = 'title',
     clock = 0,
@@ -287,6 +291,8 @@ async function main() {
         hud.setLanguage();
       }
     },
+    onJourney: routeJourney,
+    inJourney: () => mode === 'play' && Boolean(game.journey),
     onUiSound: (cue) => audio.playUi(cue),
     onStart: (way) => mode === 'title' && !hud.settingsOpen() && startGame(way === 'yard' ? 'yard' : ''),
     onTier(step) {
@@ -316,7 +322,8 @@ async function main() {
     stats = createWorld3DStats(renderer);
     return true;
   });
-  const bot = params.has('auto') ? (await import('../test/bot.mjs')).createBot() : null;
+  const autoPilot = params.has('auto') ? (await import('../test/bot.mjs')).createBot() : null;
+  let bot = autoPilot;
 
   // ---- staged moments -----------------------------------------------------------------------
   const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
@@ -324,15 +331,15 @@ async function main() {
   const SHOTS = {
     // Start on Lin Chong's face, orbit outside the spear, then rise into the road camera.
     open: () => (k, { hero }) => {
-      const side = 0.58;
-      const close = [hero.x - 1.9, 2.04, hero.z - 3.25],
-        shoulder = [hero.x - 3.95, 2.68, hero.z + 1.45],
-        road = [hero.x - 2.5, 4.1, hero.z + 7],
-        focus = [hero.x, 1.53, hero.z],
-        trail = [hero.x, 1.25, hero.z - 3.5];
+      const side = 0.50;
+      const close = [hero.x - 1.45, 1.78, hero.z - 2.95],
+        shoulder = [hero.x - 4.25, 2.21, hero.z + 1.85],
+        road = [hero.x - 3.55, 4.85, hero.z + 7.8],
+        focus = [hero.x, 1.48, hero.z],
+        trail = [hero.x - 0.1, 0.93, hero.z - 2.05];
       return {
         eye: k < side ? lerp3(close, shoulder, smooth(Math.max(0, (k - 0.12) / (side - 0.12)))) : lerp3(shoulder, road, smooth((k - side) / (1 - side))),
-        look: lerp3(focus, trail, smooth(k))
+        look: lerp3(focus, trail, smooth(Math.max(0, (k - 0.32) / 0.68)))
       };
     },
     // Along the forecourt to Lu Qian.
@@ -341,7 +348,17 @@ async function main() {
       look: [boss.x, 1.67, boss.z + 0.15]
     }),
     rage: () => (k, g) => ({ eye: [g.boss.x - 3 + k * 2, 2.2 + k, g.boss.z + 6.5], look: [g.boss.x, 1.6, g.boss.z] }),
-    end: () => (k, g) => ({ eye: lerp3([g.hero.x + 4, 3, g.hero.z + 7], [g.hero.x + 10, 16, g.hero.z + 20], smooth(k)), look: [g.hero.x, 1.2, g.hero.z - k * 6] })
+    end: () => (k, { hero, boss }) => {
+      // Shoot from the open side of the courtyard and hold both rivals
+      // in the frame before lifting to reveal the temple.
+      const side = hero.x > 0 ? -1 : 1;
+      const midX = hero.x + Math.max(-1.4, Math.min(1.4, (boss.x - hero.x) * 0.42));
+      const midZ = hero.z + Math.max(-1.4, Math.min(1.4, (boss.z - hero.z) * 0.42));
+      return {
+        eye: lerp3([midX + side * 4.1, 4.2, midZ + 6.7], [midX + side * 8, 16, midZ + 18], smooth(k)),
+        look: [midX, 0.95, midZ - smooth(k) * 4.8]
+      };
+    }
   };
   const LINES = {
     open: [[0.28, 'lin-opening']],
@@ -364,6 +381,137 @@ async function main() {
     duelOnly = false;
   const dice = () => (bot || params.get('seed') ? Number(params.get('seed') ?? 7) : (Math.random() * 2 ** 31) | 0);
 
+  // While the postscript is loading the clock keeps drawing the previous
+  // frame, but the new encounter cannot advance behind the chapter page.
+  let finale;
+  function turnPage(name, result) {
+    finale = null;
+    mode = 'journey';
+    input.setEnabled(false);
+    pending = [];
+    pendingHint = null;
+    hud.setMode(mode);
+    hud.stage(false);
+    hud.clearSpeech();
+    hud.clearHint();
+    hud.closeChoice();
+    hud.clearPickups();
+    hud.veil(false);
+    audio.stopDialogue();
+    return hud.showJourney(journeyPage(book, name, locale.t, result));
+  }
+
+  function routeJourney(action, value) {
+    if (action === 'title') return toTitle();
+    if (action === 'start' || action === 'retry') {
+      void depart().catch(cause => {
+        console.warn('Journey unavailable', cause);
+        view.leaveJourney();
+        turnPage('error');
+      });
+      return;
+    }
+    if (action === 'open' || action === 'map') {
+      view.cine = null;
+      audio.setMood('title');
+      return turnPage('map');
+    }
+    if (action === 'ending' || (action === 'next' && book.chapter === 4)) {
+      if (book.unlockedHunt) return turnPage('ending');
+      return turnPage('map');
+    }
+    if (action === 'hunt') {
+      book.toggleHunt();
+      return turnPage('brief');
+    }
+    if (action === 'vow') book.oath(value);
+    if (action === 'next') book.choose(book.chapter + 1);
+    if (action === 'select' && !book.choose(value)) return turnPage('map');
+    return turnPage('brief');
+  }
+
+  async function depart() {
+    const chapter = book.chapter;
+    audio.start();
+    audio.setPaused(false);
+    markBoot('chapter' + chapter + '.request');
+    await turnPage('loading');
+    // Let the native loading surface paint before we touch the scenery.
+    await new Promise(done => page.nextFrame(done));
+    await page.yieldTask();
+    const started = performance.now();
+    while (!yardReady || (chapter === 4 && !templeReady)) {
+      if (performance.now() - started > 25000 || roleLifetime.signal.aborted) throw new Error('Cast not ready');
+      await new Promise(resolve => page.nextFrame(resolve));
+    }
+    markBoot('chapter' + chapter + '.build');
+    const [{ createJourneyGame }, mounted] = await Promise.all([
+      import('./rules/journey.mjs'), view.prepareJourney(chapter)
+    ]);
+    if (!mounted) throw new Error('Chapter closed');
+    markBoot('chapter' + chapter + '.models');
+    bot = params.has('auto') ? (await import('../test/journey-bot.mjs')).createJourneyBot({
+      letters: params.get('letters') !== '0', eastFirst: params.has('east')
+    }) : null;
+    game = createJourneyGame(dice(), { chapter, boons: book.boons, vow: book.data.vow, hunt: book.data.hunt, tier: saved.tier });
+    summary = freshSummary();
+    lesson = createLessons({ structured: true });
+    coach = createCounterCoach();
+    coach.skip();
+    carry = 0;
+    slowFor = 1;
+    pick = -1;
+    titleCardAt = veilAt = Infinity;
+    view.resetRound(game);
+    view.update(game, [], 0, clock);
+    markBoot('chapter' + chapter + '.programs');
+    await view.preparePrograms(renderer);
+    markBoot('chapter' + chapter + '.prepared');
+    // Paint the mounted scene behind the loading page before releasing it.
+    await new Promise(done => page.nextFrame(() => page.nextFrame(done)));
+    await hud.closeJourney();
+    markBoot('chapter' + chapter + '.reveal');
+    audio.setMood(journeyTrack(chapter));
+    mode = 'play';
+    hud.setMode(mode);
+    input.setEnabled(true);
+    page.focus(canvas);
+    // Pull out from a low view of the first landmark to the player's shoulder.
+    const shots = camera.aspect < 0.95 ? {
+      2: [[-3.4, 2.35, 22.6], [0.43, 1.08, 14.8]],
+      3: [[4.7, 4.1, 26], [-3.65, 0.47, 2]],
+      4: [[-1.5, 1.95, -14.1], [0.53, 1.36, -32]]
+    } : {
+      2: [[-3.9, 2.25, 20.8], [0.1, 1.15, 13.1]],
+      3: [[6, 4, 20], [-1, 0.4, 2]],
+      4: [[-2.2, 1.95, -16.2], [1, 2.1, -32]]
+    };
+    const [eye, look] = shots[chapter];
+    view.stage(2.65, (k, { hero }) => ({
+      eye: lerp3(eye, [hero.x - 1.3, 5.5, hero.z + 7.8], smooth(k)),
+      look: lerp3(look, [hero.x, 0.92, hero.z - 1.2], smooth(k))
+    }), true);
+    hud.stage(true);
+    hud.say(journeyLine(chapter, 'voice', locale.t), '林冲', 2.6);
+  }
+
+  function conclude(won) {
+    const score = won ? book.result(game, summary.time) : null;
+    audio.setMood(won ? 'end' : 'title');
+    audio.playUi(won ? 'confirm' : 'back');
+    const record = {
+      collected: game.journey.letter, kills: summary.kills, hp: Math.ceil(game.hero.hp),
+      time: score?.seconds ?? Math.round(summary.time * 10) / 10, nextBoon: score?.gift, best: score?.best
+    };
+    if (!won) return turnPage('lost', record);
+    finale = { shot: closingShot(game, camera.aspect < 0.95), record };
+    slowFor = 1;
+    input.setEnabled(false);
+    view.stage(2.85, finale.shot.at, true);
+    hud.stage(true);
+    hud.say(journeyLine(book.chapter, 'farewell', locale.t), '林冲', 2.55);
+  }
+
   function speak(id) {
     const line = DIALOGUE[id];
     hud.say(line.text, line.who, line.seconds + 0.19);
@@ -380,6 +528,7 @@ async function main() {
   /** Begin a run. `replay` says which: the chapter (again, or a tier higher), the duel alone, or the yard stand. */
   function startGame(replay = '') {
     if (replay === 'title') return toTitle();
+    bot = autoPilot;
     quickMeet = duelOnly = replay === 'temple';
     const yard = replay === 'yard' || (!replay && params.get('mode') === 'yard');
     if (replay === 'climb') {
@@ -431,6 +580,9 @@ async function main() {
 
   /** Back to the title, with whatever the last run opened. */
   function toTitle() {
+    hud.closeJourney();
+    view.leaveJourney();
+    bot = autoPilot;
     mode = 'title';
     game = createGame();
     Object.assign(game.hero, TITLE_POSE);
@@ -511,6 +663,8 @@ async function main() {
   // Fire, cover and the yard's waves borrow sounds the fight already has.
   const SOUNDS_LIKE = { ignite: { type: 'strike', move: { name: 'fire' } }, scorch: { type: 'hurt', heavy: false }, wave: { type: 'party' }, arrowStuck: { type: 'deflect' } };
   function sound(e) {
+    // The finishing volley can outlast the duel. Leave Lu's last words clear.
+    if (game.stage === 'done' && (e.type === 'spear' || e.type === 'burst')) return;
     // A burning man is heard when he catches, not at every bite; fire on the ground when it is the enemy's.
     if ((e.type === 'hit' && e.source === 'fire') || (e.type === 'fire' && e.harm !== 'hero')) return;
     if (e.type === 'fire') return audio.play({ ...e, type: 'strike', move: { name: 'fire' } });
@@ -519,8 +673,26 @@ async function main() {
 
   function onEvent(e) {
     sound(e);
+    switch (e.type) {
+      case 'journeyWin': return conclude(true);
+      case 'journeyFail': return conclude(false);
+      case 'journeyLetter':
+        hud.note('拾得密信 · 过关留存', 2);
+        audio.playUi('confirm');
+        return;
+      case 'journeyMarker':
+        audio.gong();
+        return;
+      case 'journeyObjective':
+        if (e.objective === 'duel') audio.setMood('boss1');
+        if (e.objective === 'fury') {
+          audio.setMood('boss2');
+          hud.note('火阵将落 · 留心脚下', 1);
+        }
+        return;
+    }
     coach.event(e, game.hero.counter > 0);
-    const hint = lesson(e, game.hero.counter > 0, hud.hinting() || !!pendingHint);
+    const hint = !game.journey && lesson(e, game.hero.counter > 0, hud.hinting() || !!pendingHint);
     if (hint) {
       if (hud.staged) pendingHint = hint;
       else hud.hint(hint.text, hint.action);
@@ -630,8 +802,10 @@ async function main() {
       // Release the loading surface only once the native title is ready to operate.
       Promise.resolve(hud.ready()).then(() => boot.finish()).then(() => {
         markBoot('input');
+        uiHost.insignia.begin();
         globalThis.egretLaunch?.ready();
-        if (params.has('auto') || params.get('at')) startGame();
+        if (params.has('journey')) routeJourney('open');
+        else if (params.has('auto') || params.get('at')) startGame();
         if (loadExternal) page.nextFrame(startBackgroundCharacters);
       }).catch(fail);
     }
@@ -653,7 +827,7 @@ async function main() {
     const active = mode === 'play' && !hud.settingsOpen() && !waiting;
     audio.setPaused(hud.settingsOpen());
     audio.setListener(game.hero.x, game.hero.z);
-    if (active) {
+    if (active && !(game.journey && hud.staged && view.cine)) {
       if (game.stage !== 'done' && !game.choice && !game.over) summary.time += dt;
       // A moment stretched: a slip past a blade or a riposte slows the fight, not the clock.
       slowFor = game.slow > 0 ? 0.32 : 1;
@@ -675,7 +849,7 @@ async function main() {
           onEvent(e);
         }
         coach.step(game, hud.staged || hud.hinting() || !!pendingHint);
-        if (mode !== 'play') break;
+        if (mode !== 'play' || finale) break;
       }
       // A page left open with no sheet over it would hold the fight for ever: put the sheet back.
       if (game.choice && !bot && pick < 0 && !hud.choosing()) hud.choose(game.choice.options);
@@ -692,14 +866,16 @@ async function main() {
     }
     stats.lap('rules');
     const fraction = mode === 'play' && !status.hold ? carry / STEP : 1;
-    view.update(game, events, mode === 'play' ? (active && !game.choice ? dt * slowFor : 0) : dt, clock, fraction);
+    const pictureDt = mode === 'play' ? (active && !game.choice ? dt * slowFor : 0) : dt;
+    view.update(finale ? finale.shot.advance(pictureDt) : game, events, pictureDt, clock, fraction, mode === 'title');
     stats.lap('view');
-    if (active && hud.staged && game.cine <= 0 && !view.cine) {
+    if (mode === 'play' && active && hud.staged && game.cine <= 0 && !view.cine) {
       hud.stage(false);
       hud.clearSpeech();
       pending = [];
       if (game.stage === 'road') audio.setMood('road');
-      if (game.stage === 'done') showResult();
+      if (finale) turnPage('won', finale.record);
+      else if (game.stage === 'done' && !game.journey) showResult();
     }
     if (active && pendingHint && !hud.staged) {
       hud.hint(pendingHint.text, pendingHint.action);
@@ -710,7 +886,7 @@ async function main() {
     stats.lap('reflection');
     if (mode === 'title') titleCamera();
     updateLook(camera, view.fogLights, mode === 'title' || !!view.cine, game.stage === 'boss' && !view.cine, dt);
-    hud.setInteractive(active && !hud.staged && !hud.choosing());
+    hud.setInteractive(mode === 'play' && active && !hud.staged && !hud.choosing());
     hud.combat.coach(coach,game.time);
     hud.update(game, view, dt);
     audio.update();

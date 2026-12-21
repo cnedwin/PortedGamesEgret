@@ -7,6 +7,8 @@ import { BOONS } from '../rules/boons.mjs';
 import { TIERS,tierName } from '../rules/tiers.mjs';
 import { createSnowKit,INK,rect,clamp,fontScript,combatHeaderLayout } from './kit.mjs';
 import { createSnowStory } from './story.mjs';
+import { drawManual } from './manual.mjs';
+import { drawJourney, drawJourneyEntry } from './journey-menu.mjs';
 
 const DEED_NAMES={attack:'出枪',guard:'格挡（按住）',stars:'寒星',rain:'梨花枪雨',dodge:'闪避',glide:'踏雪（按住）',drink:'饮酒',
   up:'向上',down:'向下',left:'向左',right:'向右',bag:'行囊'};
@@ -29,12 +31,36 @@ function framed(k,box,fill=INK.panel){
 function heading(ctx,k,value,box,size=28){
   k.label(ctx.t(value),box,{size,min:18,weight:600,family:fontScript,color:INK.ivory,align:'center',role:'heading'});
 }
-function buttonsToolbar(ctx,k,box,disabled=false){
+function cornerIcon(kind,box){
+  return node=>({held,hovered,focus})=>{
+    const g=node.graphics,x=box.width/2,y=box.height/2;
+    g.clear();g.smoothing=.7;
+    g.beginFill(held?INK.red:INK.ink,held||hovered||focus ? .82 : .46).drawCircle(x,y,18).endFill();
+    g.lineStyle(focus?1.8:1,focus?INK.ivory:INK.gold,focus||hovered?1:.42).drawCircle(x,y,18);
+    g.lineStyle(2,INK.ivory,.96,{caps:'round',joints:'round'});
+    if(kind==='settings'){
+      for(let i=0;i<=32;i++){
+        const a=i*Math.PI/16,r=i%4<2?9.5:7;
+        const u=x+Math.cos(a)*r,v=y+Math.sin(a)*r;
+        if(i===0)g.moveTo(u,v);else g.lineTo(u,v);
+      }
+      g.drawCircle(x,y,3);
+    }else{
+      const [a,b]=kind==='exit'?[3,9]:[9,3];
+      for(const u of [-1,1])for(const v of [-1,1])
+        g.moveTo(x+u*a,y+v*b).lineTo(x+u*a,y+v*a).lineTo(x+u*b,y+v*a);
+    }
+    g.lineStyle(0);
+  };
+}
+function buttonsToolbar(ctx,k,box,{disabled=false,icons=false}={}){
   const [full,settings]=split(box,2,6);
   const fullKey=ctx.host.fullscreen?'退出全屏':'全屏',fullName=ctx.t(fullKey);
   const fullLabel=full.width<92?ctx.t(fullKey,ctx.host.fullscreen?'Exit full screen':'Full screen'):fullName;
-  k.button({id:'full',text:fullLabel,name:fullName,box:full,size:15,disabled,onActivate:ctx.fullscreen});
-  return k.button({id:'settings',text:ctx.t('设置'),box:settings,size:16,disabled,onActivate:ctx.openSettings}).id;
+  k.button({id:'full',text:fullLabel,name:fullName,box:full,size:15,disabled,onActivate:ctx.fullscreen,
+    decorate:icons?cornerIcon(ctx.host.fullscreen?'exit':'enter',full):undefined});
+  return k.button({id:'settings',text:ctx.t('设置'),box:settings,size:16,disabled,onActivate:ctx.openSettings,
+    decorate:icons?cornerIcon('settings',settings):undefined}).id;
 }
 function title(ctx,k,entry,size,scope,container){
   const {width:w,height:h}=size,short=h<410,portrait=h>w,en=ctx.locale?.lang==='en';
@@ -51,7 +77,7 @@ function title(ctx,k,entry,size,scope,container){
   background.graphics.beginLinearGradientFill(0,h,0,0,[{offset:0,color:INK.ink,alpha:.78},
     {offset:.42,color:INK.ink,alpha:.10},{offset:.63,color:INK.ink,alpha:0}]).drawRect(0,0,w,h).endFill();
   const toolW=Math.min(192,w*.53),toolY=short?8:Math.min(40,h*.055);
-  buttonsToolbar(ctx,k,rect(w-toolW-8,toolY,toolW,48),!ctx.startReady);
+  buttonsToolbar(ctx,k,rect(w-toolW-8,toolY,toolW,48),{disabled:!ctx.startReady});
   const entryW=Math.min(w-2*marg,portrait?w-2*marg:Math.max(280,Math.min(en?510:388,w*.54)));
   const tierH=unlocked?(short?58:68):0,waysH=short?58:66,hintsH=short?31:39;
   const entryH=tierH+(unlocked?8:0)+waysH+hintsH+8;
@@ -65,7 +91,7 @@ function title(ctx,k,entry,size,scope,container){
     k.label(['水','浒','','第','一','回'].join('\n'),rect(stamp.x+2,stamp.y+4,stamp.width-4,stamp.height-8),
       {size:16,min:12,weight:400,align:'center',family:fontScript,color:INK.ivory});
   }else{
-    const hw=Math.min(w-marg*2,portrait?w-2*marg:Math.max(330,w*.62)),hh=Math.max(48,Math.min(120,startY-headlineY-14));
+    const hw=Math.min(w-toolW-marg-20,portrait?w-2*marg:Math.max(330,w*.62)),hh=Math.max(48,Math.min(120,startY-headlineY-14));
     k.label(ctx.t('风雪山神庙'),rect(marg,headlineY,hw,hh),{size:short?43:58,min:24,
       weight:en?600:400,color:INK.ivory,family:fontScript,role:'heading',strokeWidth:1});
     if(startY>headlineY+hh+14)k.label(ctx.t('水浒　第一回'),rect(marg,headlineY+hh,Math.min(290,hw),29),
@@ -86,6 +112,7 @@ function title(ctx,k,entry,size,scope,container){
     disabled:!ctx.startReady,onActivate:()=>ctx.start('chapter'),size:22});
   k.button({id:'yard',text:ctx.t('守草料场'),detail:p.wave>0?ctx.t('最远第 '+p.wave+' 拨','Best: wave '+p.wave):ctx.t('一拨接一拨，倒下为止'),
     box:yard,disabled:!ctx.startReady,onActivate:()=>ctx.start('yard'),size:19});
+  drawJourneyEntry(ctx,k,rect(w-toolW-8,toolY+55,toolW,52));
   y+=waysH+8;
   const key=a=>ctx.t(keyName(ctx.input.keys[a]));
   const hint=ctx.host.metrics().touch?ctx.t('左手移动　右手出枪、格挡和闪避'):
@@ -98,7 +125,8 @@ function drawSettings(ctx,k,entry,size,scope,container){
   const {width:w,height:h}=size,short=h<410;
   const width=Math.min(650,w-16),height=Math.min(h-12,760),box=centered(w,h,width,height);
   framed(k,box);heading(ctx,k,'设置',rect(box.x+14,box.y+5,box.width-28,short?32:42),30);
-  const vx=box.x+12,vy=box.y+(short?42:53),bottom=box.y+box.height-60;
+  const canLeave=ctx.inJourney();
+  const vx=box.x+12,vy=box.y+(short?42:53),bottom=box.y+box.height-60-(canLeave?54:0);
   const vw=box.width-76,vh=Math.max(70,bottom-vy-6);
   const viewport=scope.use(new Sprite());viewport.x=vx;viewport.y=vy;viewport.clipRect=rect(0,0,vw,vh);
   viewport.touchEnabled=true;viewport.hitArea=rect(0,0,vw,vh);container.addChild(viewport);
@@ -166,6 +194,14 @@ function drawSettings(ctx,k,entry,size,scope,container){
     })});
   }
   const footer=rect(box.x+12,box.y+box.height-54,box.width-24,48),gap=5;
+  if(canLeave){
+    const confirm=Boolean(entry.confirmLeave),bw=Math.min(182,footer.width*.45);
+    k.label(confirm?ctx.t('本局进度将丢失，已过关记录保留。','Lose this attempt, keep cleared chapters.')
+      :ctx.t('续篇 · 雪夜上梁山','Journey to Liangshan'),rect(footer.x,bottom,footer.width-bw-8,48),
+      {size:15,min:12,color:confirm?INK.ivory:INK.gold});
+    k.button({id:'leave',text:confirm?ctx.t('确认离开','Confirm exit'):ctx.t('返回选关','Chapter map'),
+      box:rect(footer.x+footer.width-bw,bottom,bw,48),size:16,primary:confirm,onActivate:()=>ctx.leaveJourney(entry,confirm)});
+  }
   const pgup=k.button({id:'page-up',text:'▲',name:ctx.t('上一页','Previous page'),box:rect(footer.x,footer.y,48,48),onActivate:()=>scroll.page(-1)});
   k.button({id:'page-down',text:'▼',name:ctx.t('下一页','Next page'),box:rect(footer.x+48+gap,footer.y,48,48),onActivate:()=>scroll.page(1)});
   const rem=rect(footer.x+96+2*gap,footer.y,footer.width-96-2*gap,48),[defaults,close]=split(rem,2,5);
@@ -174,46 +210,11 @@ function drawSettings(ctx,k,entry,size,scope,container){
   entry.primary=ctx.asking?entry.id+'-body:key-'+ctx.asking:closeButton.id;
   entry.firstScroll=pgup.id;
 }
-function choice(ctx,k,entry,size){
-  const {width:w,height:h}=size,options=entry.options,cols=w>=650?3:1,gap=8,short=h<420,
-    vertical=cols===3&&h>=470&&ctx.locale?.lang!=='en';
-  const width=Math.min(w-16,cols===3?(vertical?528:650):560),rows=Math.ceil(options.length/cols),
-    cardH=cols===3?(vertical?clamp(h*.40,220,285):Math.min(short?140:162,h-120)):Math.min(105,Math.max(66,(h-126)/rows-gap));
-  const header=short?67:80,height=header+rows*cardH+(rows-1)*gap+14,box=centered(w,h,width,height);
-  // The old folded paper is retained as a native, translucent irregular sheet; the story scene shows through.
-  const paper=k.shape(box),g=paper.graphics;
-  g.beginFill(INK.paper,.87).moveTo(4,5).lineTo(box.width*.46,1).lineTo(box.width-4,3)
-    .lineTo(box.width,box.height-4).lineTo(box.width*.51,box.height-1).lineTo(3,box.height-5).lineTo(4,5).endFill();
-  g.lineStyle(1,INK.line,.6).moveTo(8,10).lineTo(box.width-9,9).lineTo(box.width-8,box.height-10)
-    .lineTo(8,box.height-9).lineTo(8,10);
-  k.label(ctx.t('枪谱残页'),rect(box.x+10,box.y+8,box.width-20,36),{size:30,min:20,family:fontScript,role:'heading',color:INK.written,align:'center'});
-  k.label(ctx.t('还认得出三行，择一而习。'),rect(box.x+12,box.y+44,box.width-24,22),{size:15,min:12,color:0x5b4f3c,align:'center'});
-  const cw=(box.width-28-(cols-1)*gap)/cols;
-  options.forEach((id,i)=>{
-    const boon=BOONS[id],column=vertical?cols-1-(i%cols):i%cols,
-      cell=rect(box.x+14+column*(cw+gap),box.y+header+Math.floor(i/cols)*(cardH+gap),cw,cardH);
-    const decorate=vertical?node=>{
-      const seal=rect((cw-27)/2,9,27,27);
-      k.panel(seal,{fill:INK.red,alpha:1,border:null,radius:0,container:node});
-      k.label(String(i+1),seal,{size:17,min:14,color:INK.ivory,weight:750,align:'center',role:null,container:node});
-      const titleChars=Array.from(boon.name),font=24,titleH=titleChars.length*font*1.22,
-        start=seal.y+seal.height+8;
-      k.label(titleChars.join('\n'),rect(6,start,cw-12,titleH),{size:font,min:font,family:fontScript,
-        color:INK.written,align:'center',weight:400,role:null,container:node});
-      // Keep the fragile-manual calligraphic title vertical; use compact horizontal
-      // descriptions for readability and avoid one raster acquisition per glyph.
-      const descY=start+titleH+4,available=Math.max(34,cardH-descY-9);
-      k.label(boon.text,rect(8,descY,cw-16,available),{size:16,min:12,color:0x5b4f3c,family:fontScript,
-        weight:400,align:'center',role:null,container:node});
-    }:undefined;
-    const control=k.button({id:'pick-'+i,name:ctx.t(boon.name),text:String(i+1)+' · '+ctx.t(boon.name),
-      detail:ctx.t(boon.text),box:cell,decorate,size:21,onActivate:()=>ctx.pick(i)});
-    if(i===0)entry.primary=control.id;
-  });
-}
 function result(ctx,k,entry,size){
   const {width:w,height:h}=size,m=entry.result,short=h<420;
-  const width=Math.min(590,w-16),cols=width>=460?3:2,gap=7,rows=Math.ceil(m.actions.length/cols),pad=short?10:18;
+  // Only a full chapter clear carries a grade. Keep yard losses and duel replays unchanged.
+  const actions=m.mark?[...m.actions,'journey']:m.actions;
+  const width=Math.min(590,w-16),cols=width>=460||short?3:2,gap=7,rows=Math.ceil(actions.length/cols),pad=short?10:18;
   const newsH=m.news?40:0,header=short?70:96,statH=54,buttonH=rows*48+(rows-1)*gap;
   const height=Math.min(h-10,2*pad+header+statH+newsH+buttonH+12),box=centered(w,h,width,height);framed(k,box);
   const x=box.x+pad,y=box.y+pad,inner=width-2*pad,sealW=short?62:80;
@@ -237,8 +238,10 @@ function result(ctx,k,entry,size){
   let actionY=statY+statH+6;
   if(m.news){k.label(ctx.t(m.news),rect(x,actionY,inner,newsH),{size:14,min:11,color:INK.dim,align:'center'});actionY+=newsH;}
   for(let row=0;row<rows;row++){
-    const list=m.actions.slice(row*cols,row*cols+cols),bs=split(rect(x,actionY+row*(48+gap),inner,48),list.length,gap);
-    list.forEach((id,i)=>{const b=k.button({id:'replay-'+id,text:ctx.t(REPLAY[id]),box:bs[i],size:16,
+    const list=actions.slice(row*cols,row*cols+cols),bs=split(rect(x,actionY+row*(48+gap),inner,48),list.length,gap);
+    list.forEach((id,i)=>{
+      if(id==='journey'){drawJourneyEntry(ctx,k,bs[i],true);return;}
+      const b=k.button({id:'replay-'+id,text:ctx.t(REPLAY[id]),box:bs[i],size:16,
       primary:row===0&&i===0,onActivate:()=>ctx.replay(id)});if(row===0&&i===0)entry.primary=b.id;});
   }
 }
@@ -251,7 +254,8 @@ export function createSnowMenus(host,input,settings,handlers){
     onInvalidate:()=>host.requestPublish()});
   host.setScreenStack(stack);
   let closed=false,fatal=false,work=Promise.resolve(),startReady=false,titleWanted=true,settingsWanted=false,choiceWanted=false,resultWanted=false,
-    asking=null,pageSince=Infinity,entryProgress={tier:1,open:1,marks:{},wave:0},choiceOptions=[],resultData=null,cornerScope;
+    asking=null,pageSince=Infinity,entryProgress={tier:1,open:1,marks:{},wave:0},choiceOptions=[],resultData=null,cornerScope,
+    journeyData=null,journeyBusy=false;
   const entries=new Map(),corner=scope.use(new DisplayObjectContainer());host.menuLayer.addChild(corner);
   let settledPaint;
   function syncLayers(){
@@ -272,7 +276,7 @@ export function createSnowMenus(host,input,settings,handlers){
     if(key){keyboard?.focus(key,{visible:entry.focusVisible??true});host.focus();host.requestPublish();}
   }
   const ctx={host,input,settings,locale,t,reload:handlers.reload,get startReady(){return startReady;},get asking(){return asking;},
-    start(way){if(startReady&&!settingsWanted&&titleWanted)handlers.onStart?.(way);},
+    start(way){if(startReady&&!settingsWanted&&titleWanted&&!journeyBusy)handlers.onStart?.(way);},
     tier(delta){handlers.onTier?.(delta);},
     fullscreen(){handlers.onUiSound?.('select');host.toggleFullscreen?.();},
     openSettings,closeSettings,
@@ -305,21 +309,47 @@ export function createSnowMenus(host,input,settings,handlers){
         !Number.isFinite(pageSince)||performance.now()-pageSince<420||!choiceOptions[index])return;
       menus.closeChoice();handlers.onPick?.(index);
     },
-    replay(id){if(resultWanted)handlers.onReplay?.(id);}
+    replay(id){if(resultWanted&&!journeyBusy)handlers.onReplay?.(id);},
+    inJourney:()=>Boolean(handlers.inJourney?.()),
+    leaveJourney(entry,confirm){
+      if(!settingsWanted||!entry.active||!ctx.inJourney()||asking)return;
+      if(!confirm){
+        if(entry.confirmLeave)return;
+        entry.confirmLeave=true;handlers.onUiSound?.('select');menus.refresh();return;
+      }
+      closeSettings(false);
+      handlers.onJourney('map');
+    },
+    journey(action,value){
+      if(closed||fatal||settingsWanted||journeyBusy||!handlers.onJourney)return;
+      if(action==='open'){
+        if(!(titleWanted&&startReady)&&!(resultWanted&&resultData?.mark))return;
+      }else{
+        const current=entries.get('snow-journey');
+        if(!journeyData||current?.journey!==journeyData||!current.active||current.covered||journeyData.page==='loading')return;
+      }
+      // A second contact or held key from this page cannot submit the next page.
+      journeyBusy=true;
+      handlers.onJourney(action,value);
+    }
   };
+  function backJourney(){
+    if(journeyData)ctx.journey(['map','ending'].includes(journeyData.page)?'title':'map');
+  }
   function drawCorner(){
     cornerScope?.dispose();cornerScope=null;
-    const visible=!fatal&&!titleWanted&&!resultWanted;
+    const visible=!fatal&&!titleWanted&&!resultWanted&&!choiceWanted&&!journeyData;
     corner.visible=visible;if(!visible)return;
     cornerScope=game.engine.createScope();
     const {toolbar}=combatHeaderLayout(host.metrics()),group='snow-tools';
     host.addSemantic({id:group,role:'group',describe:()=>({name:t('设置'),bounds:semanticBoundsOf(corner),inert:settingsWanted||choiceWanted})},cornerScope);
     const k=createSnowKit(host,corner,{scope:cornerScope,prefix:'snow-tools',semanticParent:group,locale});
-    buttonsToolbar(ctx,k,toolbar);
+    buttonsToolbar(ctx,k,toolbar,{icons:true});
     host.requestPublish();
   }
   async function render(entry,deferLayers=false){
-    if(entry.closed)return;
+    const journey=journeyData;
+    if(entry.closed||entry.kind==='journey'&&!journey)return;
     const safe=host.metrics().safe,size={width:safe.width,height:safe.height},ids=new Set();remember(entry);
     const tree={kind:'leaf',id:'sheet',explicitWidth:size.width,explicitHeight:size.height,content:{
       revision:++entry.revision,
@@ -327,11 +357,16 @@ export function createSnowMenus(host,input,settings,handlers){
       onAttach(c){
         entry.primary=null;entry.content=c.content;
         const k=createSnowKit(host,c.content,{scope:c.scope,prefix:entry.id,semanticParent:entry.semanticId,locale,
-          parchment:entry.kind==='choice',onControl:(id,node,disabled)=>{if(!disabled)ids.add(id);}});
+          onControl:(id,node,disabled)=>{if(!disabled)ids.add(id);}});
         entry.progress=entryProgress;entry.options=choiceOptions;entry.result=resultData;
         if(entry.kind==='title')title(ctx,k,entry,size,c.scope,c.content);
         else if(entry.kind==='settings')drawSettings(ctx,k,entry,size,c.scope,c.content);
-        else if(entry.kind==='choice')choice(ctx,k,entry,size);
+        else if(entry.kind==='choice')drawManual(ctx,k,entry,size);
+        else if(entry.kind==='journey'){
+          if(entry.journey?.page!==journey.page)entry.lastFocus=undefined;
+          entry.journey=journey;
+          drawJourney(ctx,k,entry,size);
+        }
         else result(ctx,k,entry,size);
         entry.content.visible=!entry.covered;
       }}};
@@ -364,47 +399,59 @@ export function createSnowMenus(host,input,settings,handlers){
     }
     entry.focusIds=ids;
     if(!entry.registration)entry.registration=manager.register({id:entry.id,root:entry.root,kind:'modal',closeOnEscape:false,
-      closeOnOutside:false,backdropColor:INK.ink,backdropAlpha:entry.kind==='title'?.08:entry.kind==='choice'?.62:.7});
+      closeOnOutside:false,backdropColor:INK.ink,backdropAlpha:entry.kind==='title'?.08:entry.kind==='choice'?.68:.7});
     if(entry.visible)manager.open(entry.id);
     if(!deferLayers){manager.setViewport(safe);syncLayers();focus(entry);}
   }
   function definition(kind,layer){
     const id='snow-'+kind;
-    return {id,layer,back:kind==='settings'?()=>closeSettings():'none',async open(context){
+    return {id,layer,back:kind==='settings'?()=>closeSettings():kind==='journey'?backJourney:'none',async open(context){
       const {activated}=context.params,entry={id,kind,revision:0,visible:false,covered:false,active:false,focusIds:new Set(),semanticId:id+'-dialog'};
       entries.set(id,entry);
       const semantic=semantics.add({id:entry.semanticId,role:'dialog',describe:()=>({
-        name:t(kind==='title'?'风雪山神庙':kind==='settings'?'设置':kind==='choice'?'枪谱残页':resultData?.heading??'风雪山神庙'),
+        name:kind==='journey'?entry.journey?.heading||t('雪夜上梁山','Journey to Liangshan'):
+          t(kind==='title'?'风雪山神庙':kind==='settings'?'设置':kind==='choice'?'枪谱残页':resultData?.heading??'风雪山神庙'),
         bounds:host.metrics().safe,hidden:host.loading||entry.closed||!entry.visible||entry.covered,modal:entry.active})});
       try{await render(entry);}catch(cause){entry.closed=true;entry.root?.dispose();semantic.remove();entries.delete(id);activated.reject(cause);throw cause;}
+      // On short screens the deed labels would sit directly under the manual.
+      // Leave combat visibility and input with the HUD, including on rotation.
+      function setVisible(visible){
+        if(kind==='choice'&&visible!==entry.visible&&!host.combatLayer.isDisposed){
+          if(visible)entry.combatAlpha=host.combatLayer.alpha;
+          host.combatLayer.alpha=visible?0:entry.combatAlpha;
+        }
+        entry.visible=visible;
+      }
       return {
-        show(){entry.visible=true;manager.open(id);syncLayers();},
-        hide(){entry.visible=false;manager.close(id);syncLayers();},
+        show(){setVisible(true);manager.open(id);syncLayers();},
+        hide(){setVisible(false);manager.close(id);syncLayers();},
         cover(){entry.covered=true;if(entry.content)entry.content.visible=false;host.requestPublish();},
         reveal(){entry.covered=false;if(entry.content)entry.content.visible=true;host.requestPublish();},
         activate(){entry.active=true;try{focus(entry);if(entry.kind==='choice'&&!Number.isFinite(pageSince))pageSince=performance.now();activated.resolve();}catch(cause){activated.reject(cause);throw cause;}},
         deactivate(){remember(entry);entry.active=false;host.requestPublish();},
-        close(){entry.closed=true;entry.visible=false;entry.registration?.dispose();entry.root?.dispose();semantic.remove();entries.delete(id);syncLayers();}
+        close(){entry.closed=true;setVisible(false);entry.registration?.dispose();entry.root?.dispose();semantic.remove();entries.delete(id);syncLayers();}
       };
     }};
   }
-  const defs={title:definition('title','page'),settings:definition('settings','modal'),choice:definition('choice','modal'),result:definition('result','page')};
+  const defs={title:definition('title','page'),settings:definition('settings','modal'),choice:definition('choice','modal'),
+    result:definition('result','page'),journey:definition('journey','modal')};
   async function open(kind){
     const def=defs[kind],existing=entries.get(def.id);
     if(existing&&!existing.closed){await render(existing);return;}
     const active=entries.get(stack.active?.id);if(active)remember(active);
-    if(kind==='title'||kind==='result')await stack.closeAll();
+    if(kind==='title'||kind==='result'||kind==='journey')await stack.closeAll();
+    if(kind==='journey'&&!journeyData)return;
     let resolve,reject;const ready=new Promise((yes,no)=>{resolve=yes;reject=no;});
     stack.open(def,{activated:{resolve,reject}}).catch(reject);await ready;
   }
   function openSettings(){
-    if(settingsWanted||choiceWanted||resultWanted)return;settingsWanted=true;input.setEnabled(false);
+    if(settingsWanted||choiceWanted||resultWanted||journeyData||journeyBusy)return;settingsWanted=true;input.setEnabled(false);
     handlers.onUiSound?.('open');drawCorner();schedule(()=>open('settings'));
   }
-  function closeSettings(){
+  function closeSettings(resume=true){
     if(!settingsWanted)return;settingsWanted=false;input.ask();asking=null;
-    input.setEnabled(!titleWanted&&!resultWanted);handlers.onUiSound?.('close');
-    schedule(async()=>{await stack.close(defs.settings);drawCorner();if(!titleWanted)host.blurToScene();});
+    input.setEnabled(resume&&!titleWanted&&!resultWanted);handlers.onUiSound?.('close');
+    schedule(async()=>{await stack.close(defs.settings);drawCorner();if(resume&&!titleWanted)host.blurToScene();});
   }
   const stopLayout=host.registerLayout(()=>{drawCorner();schedule(async()=>{
     const active=entries.get(stack.active?.id),previous=keyboard?.getSnapshot().focusedId;
@@ -417,7 +464,7 @@ export function createSnowMenus(host,input,settings,handlers){
     get staged(){return story.staged;},get asking(){return asking;},
     ready(){startReady=true;const e=entries.get("snow-title");if(e)e.lastFocus="snow-title:chapter";menus.refresh();},
     entry(data){entryProgress=data;const e=entries.get('snow-title');if(e)schedule(()=>render(e));},
-    showTitle(){titleWanted=true;resultWanted=false;drawCorner();return schedule(()=>open('title'));},
+    showTitle(){titleWanted=true;resultWanted=false;journeyData=null;journeyBusy=false;drawCorner();return schedule(()=>open('title'));},
     hideTitle(){titleWanted=false;drawCorner();return schedule(async()=>{await stack.close(defs.title);host.blurToScene();});},
     settingsOpen(){return settingsWanted;},
     choosing(){return choiceWanted;},
@@ -427,8 +474,25 @@ export function createSnowMenus(host,input,settings,handlers){
     closeChoice(){if(!choiceWanted)return;choiceWanted=false;pageSince=Infinity;return schedule(async()=>{await stack.close(defs.choice);drawCorner();if(!titleWanted&&!resultWanted)host.blurToScene();});},
     stage:on=>story.stage(on),say:(...args)=>story.say(...args),clearSpeech:()=>story.clearSpeech(),card:(...args)=>story.card(...args),
     veil:on=>story.veil(on),waitForCharacters:on=>story.waitForCharacters(on),
-    showResult(data){resultData=data;resultWanted=true;titleWanted=false;choiceWanted=false;drawCorner();return schedule(()=>open('result'));},
+    showResult(data){resultData=data;resultWanted=true;titleWanted=false;choiceWanted=false;journeyData=null;journeyBusy=false;drawCorner();return schedule(()=>open('result'));},
     hideResult(){resultWanted=false;drawCorner();return schedule(async()=>{await stack.close(defs.result);if(!titleWanted)host.blurToScene();});},
+    showJourney(data){
+      const view={...data};
+      titleWanted=resultWanted=choiceWanted=false;journeyData=view;journeyBusy=true;drawCorner();
+      return schedule(async()=>{
+        if(journeyData!==view)return;
+        await open('journey');
+        if(journeyData===view)journeyBusy=false;
+      });
+    },
+    closeJourney(){
+      if(!journeyData)return;
+      journeyData=null;journeyBusy=false;
+      return schedule(async()=>{
+        await stack.close(defs.journey);drawCorner();
+        if(!titleWanted&&!resultWanted&&!journeyData)host.blurToScene();
+      });
+    },
     refresh(){host.syncLocale();drawCorner();story.refresh();return schedule(async()=>{
       for(const entry of entries.values())await render(entry,true);
       manager.setViewport(host.metrics().safe);syncLayers();focus(entries.get(stack.active?.id));
@@ -436,11 +500,13 @@ export function createSnowMenus(host,input,settings,handlers){
     handleKey(code,event){
       if(asking)return false;
       if(settingsWanted&&code==='Escape'){event?.preventDefault();closeSettings();return true;}
+      if(journeyData&&code==='Escape'){event?.preventDefault();if(!event?.repeat)backJourney();return true;}
       if(choiceWanted){const match=/^(?:Digit|Numpad)([1-3])$/.exec(code);
         if(match&&!event?.repeat){event?.preventDefault();ctx.pick(Number(match[1])-1);return true;}}
       return Boolean(event?.defaultPrevented);
     },
     menuSnapshot(){return {stack:stack.snapshot(),layers:manager.snapshot(),settings:settingsWanted,choice:choiceWanted,result:resultWanted,
+      journey:Boolean(journeyData),journeyData:journeyData?{...journeyData}:null,
       title:titleWanted,ready:startReady,scroll:entries.get('snow-settings')?.scroll?.offset??0,
       resultData:resultWanted&&resultData?{...resultData,actions:[...resultData.actions]}:null,
       choices:choiceWanted?choiceOptions.map(id=>({id,name:t(BOONS[id].name),text:t(BOONS[id].text)})):[]};},
@@ -455,7 +521,7 @@ export function createSnowMenus(host,input,settings,handlers){
   // Release managed modal focus before the scene-independent Retry button receives focus.
   host.retireScreensForFailure=()=>{
     if(fatal)return work;
-    fatal=true;titleWanted=settingsWanted=choiceWanted=resultWanted=false;
+    fatal=true;titleWanted=settingsWanted=choiceWanted=resultWanted=false;journeyData=null;
     input.ask();asking=null;input.setEnabled(false);drawCorner();story.clearSpeech();
     return schedule(()=>stack.closeAll());
   };

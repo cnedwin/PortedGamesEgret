@@ -1,6 +1,6 @@
 // Stock characters occupy the prefix and scene geometry follows them in the same pack.
 const BODY_NAMES = new Set(['hero', 'blade', 'shield', 'bow', 'lu']);
-const PACK_VERSION = '2';
+const PACK_VERSION = '3';
 
 function layout(index) {
   const entries = Object.entries(index).sort((a, b) => a[1].offset - b[1].offset);
