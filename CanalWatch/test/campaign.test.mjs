@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { RAIDERS } from '../src/sim/data.mjs';
 import { createWorld, build, callWave, landingPoint, starsOf, step } from '../src/sim/world.mjs';
 import {
-  CHAPTERS, OFFICERS, chooseEvent, dispatch, forecast, improveDock, openCanal, predictGate, toggleGate, useSkill
+  CHAPTERS, OFFICERS, waitLimit, grainRisk, chooseEvent, dispatch, forecast, improveDock, openCanal, predictGate, toggleGate, useSkill
 } from '../src/sim/campaign.mjs';
 import { INCIDENTS } from '../src/sim/locale/words.mjs';
 import { playCampaign, score } from '../tools/campaign-balance.mjs';
@@ -255,4 +255,35 @@ test('fixed-seed replays, beginner clear, idle loss and paired gate control', ()
   const open = score({chapter:2,policy:'open'},12);
   const managed = score({chapter:2,policy:'managed'},12);
   assert.ok(managed.wins>open.wins && managed.held>0 && open.held===0);
+});
+
+test('both gates consume one budget, even for wrapped cargo and expanded docks', () => {
+  for(const wrap of [false,true]) for(const level of [1,2,3]){
+    const w=start(), c=w.campaign;
+    c.wrap=wrap;
+    for(let i=1;i<level;i++) improveDock(w);
+    const budget=(wrap?10:6)+level-1;
+    assert.equal(waitLimit(c),budget);
+    assert.equal(forecast(w).dispatch.limit,budget);
+    dispatch(w);
+    const b=c.barges[0];
+    b.s=w.gates[0].at-28;
+    toggleGate(w,0);
+    run(w,budget/2);
+    assert.equal(grainRisk(c).seconds,budget-Math.floor(budget/2));
+    toggleGate(w,0);
+    assert.equal(grainRisk(c),null);
+    run(w,.1);
+    assert.equal(grainRisk(c),null);
+    b.s=w.gates[1].at-28;
+    const before=JSON.stringify(w);
+    assert.equal(grainRisk(c,predictGate(w,1)).id,b.id);
+    assert.equal(JSON.stringify(w),before);
+    toggleGate(w,1);
+    run(w,budget/2-.05);
+    assert.equal(grainRisk(c).gate,1);
+    assert.equal(grainRisk(c).seconds,1);
+    assert.equal(run(w,.05).filter(e=>e.type==='loss').length,1);
+    assert.equal(grainRisk(c),null);
+  }
 });

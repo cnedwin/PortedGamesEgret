@@ -345,10 +345,30 @@ export function createMatch(options = {}) {
   return match;
 }
 
-/**
- * 获取包含未来 6 步预测的 CT 行动顺序队列，供顶部《弹弹堂》经典 CT 头像条渲染。
- */
-export function predictTurnOrder(match, count = 6) {
+// The cost of walking and instant support is already incurred. Only the
+// ammunition still in the barrel is conditional on actually taking the shot.
+export function turnDelay(match, action = COMMAND_TYPES.FIRE, heldMod = null) {
+  const actor = getActiveActor(match);
+  if (!actor) return 0;
+  const base = HEROES[actor.heroId].baseDelay;
+  const loaded = actor.activeMods.reduce((sum, id) => sum + TACTICAL_MODS[id].delay, 0);
+  let spent = match.turnDelayAccum - loaded;
+  let ammo = loaded;
+  const mod = TACTICAL_MODS[heldMod];
+  if (mod?.kind === 'support') spent += mod.delay;
+  else if (mod) {
+    if (actor.activeMods.includes(mod.id)) ammo -= mod.delay;
+    else {
+      ammo += mod.delay;
+      for (const id of mod.exclusiveWith ?? []) {
+        if (actor.activeMods.includes(id)) ammo -= TACTICAL_MODS[id].delay;
+      }
+    }
+  }
+  return action === COMMAND_TYPES.SKIP ? Math.round(base * 0.72) + spent : base + spent + ammo;
+}
+
+export function predictTurnOrder(match, count = 6, action = COMMAND_TYPES.FIRE, heldMod = null) {
   const pool = [];
   for (const a of match.actors) {
     if (a.alive) pool.push({ id: a.id, heroId: a.heroId, team: a.team, isBoss: false, ct: a.ct, baseDelay: HEROES[a.heroId]?.baseDelay ?? 100 });
@@ -366,7 +386,7 @@ export function predictTurnOrder(match, count = 6) {
 
   const simPool = pool.map((u) => ({
     ...u,
-    ct: match.phase === 'aim' && u.id === match.activeUnitId ? u.ct + u.baseDelay + match.turnDelayAccum : u.ct
+    ct: match.phase === 'aim' && u.id === match.activeUnitId ? u.ct + turnDelay(match, action, heldMod) : u.ct
   }));
 
   while (order.length < count && simPool.length) {
@@ -519,13 +539,16 @@ export function applyTurnCommand(match, rawCommand) {
     actor.lastAngle = angle;
     actor.lastPower = power;
 
+    const delay = turnDelay(match);
     launchActorVolley(match, actor, angle, power);
-    actor.ct += hero.baseDelay + match.turnDelayAccum;
+    actor.ct += delay;
     match.phase = 'firing';
     match.settleTimer = 0.35;
   } else if (cmd.type === COMMAND_TYPES.SKIP) {
+    const delay = turnDelay(match, COMMAND_TYPES.SKIP);
+    match.turnDelayAccum = delay - Math.round(hero.baseDelay * 0.72);
     actor.activeMods = [];
-    actor.ct += Math.round(hero.baseDelay * 0.72);
+    actor.ct += delay;
     match.phase = 'settling';
     match.settleTimer = 0.15;
   }

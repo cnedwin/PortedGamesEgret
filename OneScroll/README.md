@@ -12,6 +12,10 @@ The first chapter is a portrait 3D ink-painting adventure built with Egret 7.3.1
 
 抬头看水亭门，向前走到系船石附近，沿水面向上划一笔或点「落笔」，桥板会从近岸逐段铺到对面。过桥前也可先去左岸观倒影（得【水影】印并改变花青底稿小舟），或赴右岸覆纸传拓古渡诗碑（得【古渡】印）。
 
+画桥、印成一版、收印或过坊后自动存页。标题页选「接着上回看」（Enter / 手柄 A）回到上次停留地，移动可立即略过停镜。「另起一卷」（N / 手柄 Y）仅重置本卷，仍保留总谱。
+
+Resume a finished step from the cover with Enter or A. Start a new volume with N or Y to keep only the permanent album.
+
 打开右上角的「游记」，既可切换「风物印谱」查阅六方朱印与跨局收藏，也可点「胡伯洋小像」，点「近看」观察眉眼、耳廓和鬓发，点「全身」看交领、玉簪和书匣。左右滑动可转身。按「回到旅途」回到原地。键盘用 J 打开游记，Tab 或左右键切印谱，Enter 打开小像，R 近看，Q 看全身，Esc 退出。
 
 在徽州可去西巷毛豆腐摊，盯准琥珀金边火候翻面与起锅，双面皆中黄金区间可得【知味】印；去东巷丹青铺辨识辰砂并细研三次可得【丹青】印，解锁印坊第三块「朱砂点景版」；在许国石坊南畔辨明四面八柱与双鸟石狮可得【石坊】印。印桌先压墨版，再转正花青版开路；携辰砂时可继续旋转并微调水平游标套印朱砂版。最后在南孔书屋西案补齐三句残卷（得【校书】印），即可在堂前解锁「徽衢三家合卷」全彩珍藏落款与神品评定。
@@ -44,11 +48,11 @@ The first chapter is a portrait 3D ink-painting adventure built with Egret 7.3.1
 
 ## 未完成 · Unfinished
 
-单局场景进度在重游时回到起点，六方风物印谱、最高品第与落款图鉴通过浏览器本地存储跨会话保留。后续章节、配音与原生打包尚未完成。
+未完成的操作在重进时重新开始，六方风物印谱、最高品第与落款图鉴通过浏览器本地存储跨会话保留。后续章节、配音与原生打包尚未完成。
 
 ## 目录结构 · Layout
 
-`index.html` 是试玩入口。`src/expedition.mjs` 是探索与互动规则，`src/scroll-album.mjs` 管理六印总谱存档，`src/world.mjs` 和 `src/scroll-ui.mjs` 是场景及界面，`src/main.mjs` 接入引擎。`src/soundscape.mjs` 与 `src/music-score.mjs` 管理三幕国风配乐及环境拟音混音，`src/scroll-profile.mjs` 管性能记录。`test/` 包含规则、印谱存档、配乐混音及竖屏验收。
+`index.html` 是试玩入口。`src/expedition.mjs` 是探索与互动规则，`src/scroll-album.mjs` 管理六印总谱存档，`src/volume.mjs` 管理分卷续存，`src/world.mjs` 和 `src/scroll-ui.mjs` 是场景及界面，`src/main.mjs` 接入引擎。`src/soundscape.mjs` 与 `src/music-score.mjs` 管理三幕国风配乐及环境拟音混音，`src/scroll-profile.mjs` 管性能记录。`test/` 包含规则、印谱存档、配乐混音及竖屏验收。
 
 ## 引擎副本 · Engine copy
 

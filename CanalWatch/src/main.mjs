@@ -157,6 +157,7 @@ function previewHandle(name) {
     uiState.prediction=forecast;
     view.trace(forecast);
   } else view.trace(null);
+  view.drawMarks(app.world,uiState.plots);
   refreshBar();
 }
 chartInput = connectChart({
@@ -286,6 +287,7 @@ function refreshGuide(world) {
   }
   let message = '', color = 0xe4d6b7;
   const c = world.campaign;
+  const risk = c && canal.grainRisk(c);
   if (c && held) {
     const info = held === 'bypass' ? uiState.forecast.canal : uiState.forecast.gates[Number(held.slice(-1))];
     const prediction=uiState.prediction;
@@ -296,7 +298,7 @@ function refreshGuide(world) {
       });
     color = 0xffdc95;
   }
-  else if (c && c.barges.some(b=>b.blocked)) { message = t('guideRisk'); color = 0xffb18b; }
+  else if (risk) { message = t('guideRisk',{gate:t(risk.gate===1?'gateLower':'gateUpper'),s:risk.seconds}); color = 0xffb18b; }
   else if (feedback?.expires > performance.now()) { message=t(feedback.key,feedback.values); color=0xffd28b; }
   else if (c) {
     const info = uiState.forecast;

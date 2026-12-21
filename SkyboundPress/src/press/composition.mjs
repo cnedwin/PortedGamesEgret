@@ -69,7 +69,9 @@ export function compose(t,chapter=0){
       const x=col*(middle*.5+seam+outer*.5);
       const z=innerDepth*.5-d*.5-j*(d+seam);
       const size=Math.min(w,d*1.09)*(side ? .445 : leader ? .63 : .542);
-      cells.push({x,z,w,d,size,glyph,side,leader,tint,pigment,offset:0,velocity:0,height:0,lit:false});
+      const nearTint=side?tint:[tint[0]*1.14,tint[1]*1.095,tint[2]*1.035];
+      const distant=tint.map(v=>v*.71);
+      cells.push({nearTint,distant,x,z,w,d,size,glyph,side,leader,tint,pigment,offset:0,velocity:0,height:0,lit:false});
     }
   }
   return cells;
@@ -109,11 +111,11 @@ export function stepCells(cells,dt,t,state,reduced) {
   }
   return active;
 }
-export function drawCells(layout,place,main,margin,letters,tile,highDetail) {
+export function drawCells(layout,place,main,margin,letters,tile,highDetail,landing=false) {
   for(const cell of layout) {
     const {side,size,x,z,w,d,height}=cell;
     const y=tile.y+height;
-    place(side?margin:main,tile.x+x,y,tile.z+z,w/2.5,1,d/2.5,cell.tint);
+    place(side?margin:main,tile.x+x,y,tile.z+z,w/2.5,1,d/2.5,landing?cell.nearTint:highDetail?cell.tint:cell.distant);
     if(side&&!highDetail)continue;
     place(letters.get(cell.glyph),tile.x+x,y,tile.z+z,size,side ? .68 : 1,size*1.03,cell.lit?symbolGold:cell.pigment);
   }

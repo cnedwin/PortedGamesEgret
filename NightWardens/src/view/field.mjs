@@ -323,6 +323,12 @@ export function createField(app, scope, world, art, { reducedMotion = false } = 
       warningsDrawn = true;
       count++;
       const time = shooting ? haunt.shootTimer / .6 : summoning ? haunt.summonTimer / .8 : haunt.stompTimer / .7;
+      // Torn talisman points at an imminent shot, summon or stomp.
+      const tx = haunt.x + haunt.radius + 6, ty = haunt.y - haunt.radius;
+      g.lineStyle(1.5, GOLD).beginFill(0x9d3425,.94)
+        .moveTo(tx-5,ty-10).lineTo(tx+5,ty-10).lineTo(tx+5,ty+9)
+        .lineTo(tx,ty+4).lineTo(tx-5,ty+9).lineTo(tx-5,ty-10).endFill()
+        .moveTo(tx,ty-6).lineTo(tx,ty+1);
       const radius = haunt.radius + 6 + (1 - time) * 5;
       const alpha = .35 + (1 - time) * .45;
       const y = haunt.y + haunt.radius * .55;

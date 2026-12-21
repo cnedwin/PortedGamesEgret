@@ -218,3 +218,20 @@ test('whole nights with the stand-in player last three to five minutes, and the 
       assert.ok(world.time >= NIGHTS[night - 1].bossAt || world.state === 'lost');
     }
 });
+
+test('wall lamps, repair preview and victory use the exact same thresholds', async () => {
+  const {wallStars, fortifiedWall}=await import('../src/sim/world.mjs');
+  for(const [hp,n] of [[0,0],[34,1],[35,2],[60,2],[69,2],[70,3],[100,3]]){
+    const w=createWorld({night:1,seed:9});
+    Object.assign(w.wall,{hp,max:100});
+    assert.equal(wallStars(w.wall),n);
+    assert.equal(starsFor({...w,state:'won'}),n);
+    if(!hp)continue;
+    const preview=fortifiedWall(w.wall);
+    w.offer=['wall'];
+    assert.equal(w.wall.hp,hp);
+    assert.ok(choose(w,'wall'));
+    assert.deepEqual(w.wall,preview);
+    assert.equal(wallStars(preview),starsFor({...w,state:'won'}));
+  }
+});

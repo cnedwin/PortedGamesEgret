@@ -163,8 +163,8 @@ function dress(b, hero, robe, trim, fabric) {
   if (hero) fabric.push([chest, b.vertexCount, 0.31, 0.68, 1.58]);
   if (hero) {
     sections(b,[
-      [1.256,.087,.077,0xc18462,.009],[1.304,.09,.078,0xf3b88d,.012],
-      [1.345,.084,.076,0xc38564,.011],[1.396,.082,.072,0xa86045,.009],
+      [1.256,.087,.077,0x814b41,.009],[1.304,.09,.078,0xbc8068,.012],
+      [1.345,.084,.076,0x975842,.011],[1.396,.082,.072,0xa86045,.009],
     ],16);
   } else rod(b, 0xba7454, [0, 1.326, 0.01], [0.188, 0.183, 0.17]);
   sections(b, [
@@ -289,8 +289,10 @@ function portraitSkin(b) {
       const socket = bell((Math.abs(x)-.086)/.056)*bell((y-1.503)/.023);
       const wing = bell((Math.abs(x)-.017)/.018)*bell((y-1.431)/.011);
       const warmth = .48*cheek + .26*socket + .32*wing;
+      // Feather the shadow from the part toward the temples in bind space.
+      const fringe = 1.596 - .044*(x/rx)**2 + .009*Math.sin(28*x);
       const shade = .99 - .105*(x/rx)**4 - .26*clamp((1.366-y)/.045)
-        - .15*clamp((y-1.54)/.065) - .19*wing - .07*socket;
+        - .32*clamp((y-fringe+.049)/.055) - .19*wing - .23*socket;
       const i = positions.length/3;
       positions.push(x,y+rise-throat,z);
       for (let c=0;c<3;c++) colors.push(shade*(peach[c]+(flush[c]-peach[c])*warmth));
@@ -474,7 +476,7 @@ function face(b, name, hero, trim) {
         [.18*side,1.569,.137,.021,.031,-.018],[.185*side,1.519,.118,.019,.012,-.019],
         [.172*side,1.461,.12,.011,.008,-.012],[.165*side,1.424+(side===1?.012:0),.139,.0004,.0003,0],
       ];
-      comb(b,0x142432,0x223441,sweep.map(([x,y,z,w,h,d]) => [x,y,z,side*w,h,d]));
+      comb(b,0x403337,0x223441,sweep.map(([x,y,z,w,h,d]) => [x,y,z,side*w,h,d]));
       for (const drift of [-.44,.15,.51]) {
         comb(b,0x354550,0x1c2f3f,sweep.map(([x,y,z,w,h,d]) =>
           [x+side*w*drift,y+h*drift,z+d*drift+.003,side*w*.066,h*.066,d*.076]));

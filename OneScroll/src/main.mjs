@@ -4,6 +4,7 @@ import {
   canChooseMasterpiece, createExpedition, earnedSeals, evaluateScroll, TRAVELER_NAME,
 } from './expedition.mjs';
 import { loadAlbum, mergeAlbum, saveAlbum, SEALS } from './scroll-album.mjs';
+import { volumeStore, leafTitle, recordVolume, restoreVolume } from './volume.mjs';
 import { createScrollWorld } from './world.mjs';
 import { createScrollUI, WIDTH, HEIGHT } from './scroll-ui.mjs';
 import { addGriddle, createCover } from './scroll-assets.mjs';
@@ -53,7 +54,11 @@ async function start() {
   const state = expedition.state;
   const storage = browserStorage();
   let album = loadAlbum(storage);
+  const volumes = volumeStore(storage);
   let announcedSeals = new Set();
+  let lastSeal = null;
+  let stampTime = 0;
+  let resuming = false;
   const timings = [];
   const soundscape = createSoundscape();
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -94,9 +99,11 @@ async function start() {
     for (const id of seals) {
       if (!announcedSeals.has(id)) {
         announcedSeals.add(id);
-        game?.toast(`收录风物印【${sealTitles[id]}】`);
+        lastSeal = id;
+        stampTime = 1.65;
       }
     }
+    volumes.save(completed ? null : recordVolume(state, volumes.current, lastSeal));
     const evaluation = completed ? evaluateScroll(state) : null;
     album = saveAlbum(storage, mergeAlbum(album, {
       seals,
@@ -128,19 +135,30 @@ async function start() {
 
   function enterGameView() {
     mode = 'game';
-    transition = calm ? 0 : .94;
-    arrival = calm ? 0 : 1;
+    if (resuming) {
+      showDistrict();
+      motionX = state.x;
+      motionZ = state.z;
+      zoom = 1;
+      stampTime = 2;
+    }
+    transition = calm || resuming ? 0 : .94;
+    arrival = calm || resuming ? 0 : 1;
     loadGriddleWhenReady();
   }
 
-  function begin() {
+  function begin(fresh = false) {
     if (mode === 'game' || pendingBegin) return;
+    if (fresh) volumes.save(null);
+    resuming = restoreVolume(expedition, volumes.current);
+    lastSeal = volumes.current?.lastSeal ?? null;
+    announcedSeals = new Set(earnedSeals(state));
     profile?.firstTap();
     soundscape.start(district);
     playSound('open');
     if (!world) {
       pendingBegin = true;
-      game?.toast('正在铺开水亭门画卷…');
+      game?.toast('正在铺开画卷…');
       return;
     }
     enterGameView();
@@ -180,6 +198,9 @@ async function start() {
   function restart() {
     expedition.restart();
     announcedSeals = new Set();
+    stampTime = 0;
+    resuming = false;
+    lastSeal = null;
     showDistrict();
     journal = false;
     journalTab = 'notes';
@@ -203,7 +224,8 @@ async function start() {
   }
   const panel = () => state.ending ? 'complete' : portrait ? 'portrait' : journal ? 'journal' : state.panel;
   const actions = {
-    start: begin,
+    start: () => begin(),
+    fresh: () => begin(true),
     sound() {
       muted = !muted;
       soundscape.setMuted(muted);
@@ -284,6 +306,7 @@ async function start() {
     const confirm = game.keys.pressed('e', 'enter', 'space', 'pad:a');
     if (mode === 'title') {
       if (confirm) begin();
+      else if (game.keys.pressed('n', 'pad:y')) begin(true);
       return;
     }
     if (game.keys.pressed('escape', 'pad:b')) { actions.back(); return; }
@@ -410,7 +433,7 @@ async function start() {
       });
       globalThis.egretLaunch?.stage('scene');
       cover = createCover(game, WIDTH, HEIGHT);
-      ui = createScrollUI(game, actions);
+      ui = createScrollUI(game, actions, leafTitle(volumes.current));
       globalThis.egretLaunch?.stage('ui');
       Promise.all([cover.settled, ui.titleReady]).then(() => { titleReady = true; }).catch(fail);
       game.scope.use(soundscape);
@@ -435,7 +458,7 @@ async function start() {
         if (testMode && !Object.hasOwn(window, '__scrollReadout')) {
           Object.defineProperty(window, '__scrollReadout', {
             value: () => ({
-              ...state, seals: earnedSeals(state), evaluation: evaluateScroll(state),
+              ...state, volume: volumes.current, storageReady: volumes.available, stampTime, resuming, seals: earnedSeals(state), evaluation: evaluateScroll(state),
               canMasterpiece: canChooseMasterpiece(state), album, journalTab,
               stroke, zoom, mode, journal, portrait, closePortrait, portraitDolly, portraitAngle: sitter.angle,
               district, context: expedition.context(), witness: [...timings],
@@ -459,6 +482,12 @@ async function start() {
       const { x, y } = walking && !movementNeedsRelease ? axis : { x: 0, y: 0 };
       expedition.step(mode === 'game' && world && dt < .35 ? Math.min(dt, .09) : 0, ...walkAxes(x, y));
       showDistrict();
+      if (walking && state.district === 'huizhou' && volumes.current?.leaf !== 'passage' && expedition.context() === '去南孔') {
+        volumes.save(recordVolume(state, volumes.current, lastSeal, true));
+      }
+      if (resuming && (screen || state.moving || targetZoom !== 1)) stampTime = 0;
+      if (walking) stampTime = Math.max(0, stampTime - dt);
+      if (mode === 'game' && stampTime <= 0) resuming = false;
       const subject = portrait ? sitter : state;
       let landing;
       if (world) {
@@ -495,7 +524,8 @@ async function start() {
       const [heading, lines] = words(screen, evaluation);
       cover.show(mode === 'title');
       ui.draw({
-        mode, muted, closePortrait, coverReady: cover.ready, panel: screen, journalTab,
+        leaf: leafTitle(volumes.current), storageReady: volumes.available, resuming, stampTime, calm,
+        sealName: sealTitles[lastSeal], mode, muted, closePortrait, coverReady: cover.ready, panel: screen, journalTab,
         district: districtNames[district], hint: hint(), context: walking ? expedition.context() : '',
         heading, lines, turn: state.printTurn, printPass: state.printPass, printFeedback: state.printFeedback,
         hasVermilion: state.hasVermilion, vermilionTurn: state.vermilionTurn, vermilionShift: state.vermilionShift,

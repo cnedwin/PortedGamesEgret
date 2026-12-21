@@ -65,3 +65,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 - Galaxy Z Fold7，Android 17，Chrome 159，873×269。在独立标签中从标题触控进入战役，蓄力后发射炮弹。首领场景直接进入。首战与首领帧间隔 p95 分别为 16.7 / 16.7 ms。 · Scripted touch on a physical Fold7 entered the campaign and launched a charged shot. The boss scene was opened directly. Campaign and boss p95 intervals were 16.7 / 16.7 ms.
 - 每段约 2.2 秒，记录浏览器动画回调间隔，手机首领场景有一次 33.2 ms 的间隔。未覆盖整局手玩、中端手机续航、真手柄、读屏、后台声音和计时恢复。 · Each sample spans about 2.2 s of animation callbacks. The phone raid peaked at 33.2 ms. Full manual runs, sustained mid-range performance, physical gamepads, screen readers and background audio/timer recovery remain unverified.
 - 使用 `?backend=webgpu` 在 PC 复测标题、蓄力射击与转屏。Fold7 由触屏进入战役并发射，另测首领场景，两个场景帧间隔 p95 均为 16.7 ms。 · The optional WebGPU route was checked for title, charging, firing and resizing on PC. Fold7 touch tests entered a campaign and fired. The campaign and direct raid samples both had a p95 of 16.7 ms.
+
+### 2026-12-21 · 行动顺序回归
+
+macOS 27.2.1、Edge 159.0.4402.55 无头 Metal。29 项 Node 测试通过，check 0 错误 0 警告，verify 无引擎警告。种子 88，巴克对雷克斯，普通跳过 75、开盾跳过 99、装连发跳过 75。按住道具及跳过后核对头像轨道。accept 的功能用例通过，标题、设置、战场与既有截图分别差 6.82%、2.34%、6.53%，未更改基线。未运行手机真机。

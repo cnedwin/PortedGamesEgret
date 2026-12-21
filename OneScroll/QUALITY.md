@@ -105,3 +105,7 @@ iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2。竖屏 430×775 CSS 像素，Worl
 以上来自同一轮真实手机录制。帧间隔依据 Play 的动画帧时间戳，World3D 统计 CPU 提交，未计 GPU 完成。资源请求错误为 0。录制正常结束，关闭本轮标签页；随后从 iPhone 的 Safari 页面清单复核本任务打开的测试页均已消失，竖屏保持原状态。
 
 [性能原始汇总](test/evidence/contest-iphone/profile.json) · [真机流程](test/evidence/contest-iphone/receipt.json) · [测试页清理](test/evidence/contest-iphone/cleanup.json)
+
+## 2026-12-21 分卷续存与风物印
+
+Mac16,11 · macOS 27.2.1 · Node 24.22.3，86 项规则及回归通过，白鹭 check 无错误或警告。Edge 159.0.4402.55 无头模式通过 Metal 启动，400 × 860 触屏模拟。验收脚本在新页面打开画桥、补朱、过坊和校书后的卷页，确认可选择合卷、移动打断展示、另起一卷仅保留图册。截图包含封面书签、胡伯洋近景及三处续游地点。保留原图像基线。本轮未用手机。

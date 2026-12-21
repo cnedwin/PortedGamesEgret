@@ -178,7 +178,7 @@ export function buildFieldUi({ layout, app, uiState:s, actions }) {
         if(key==='skill'&&c.skillLeft>0)return '★ '+Math.ceil(c.skillLeft)+'s';
         if(data.cooldown>0)return Math.ceil(data.cooldown)+'s';
         if(key==='dock')return data.cost?t('silver',{n:data.cost}):t('topLevel');
-        if(key==='dispatch')return t('dockLevel',{n:c.dock.level});
+        if(key==='dispatch')return t('waitBudget',{s:data.limit});
         if(key==='skill')return t('rank',{n:c.rank});
         return '↓ '+(c.lock?50:35);
       };

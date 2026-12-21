@@ -71,6 +71,7 @@ function route(ui,group,course,width) {
   };
 }
 
+import {WIND_TIME} from '../sim/world.mjs';
 function speedometer(ui,parent,compact) {
   const {group,counter,label,t}=ui;
   const base=group(parent,0,0),g=base.graphics;
@@ -82,6 +83,14 @@ function speedometer(ui,parent,compact) {
   gradient(fill.graphics,0,0,w,1,[[0,0xff982e],[.64,gold],[1,0xffffd4]]);
   polygon(fill.graphics,cut);
   stroke(curl.graphics,[-12,-2,-7,-7,1,-7,4,-4,2,0,-1,0],gold,1.6);
+  const gust=group(base,0,9);
+  const segments=[];
+  for(let i=0;i<5;i++){
+    const seg=group(gust,i*w/5,0),d=w/5-2;
+    seg.graphics.beginFill(i===0?gold:0xa8fff4,1);
+    polygon(seg.graphics,[0,-2,d-3,-2,d,0,d-3,2,0,2,3,0]);
+    segments.push(seg);
+  }
   const breeze=group(base);
   for(let k=0;k<3;k++){
     const y=5+k*3;
@@ -101,7 +110,13 @@ function speedometer(ui,parent,compact) {
     fill.scaleX=Math.max(.001,speed/12);
     curl.x=w*fill.scaleX;
     curl.visible=speed>3;
-    breeze.visible=!settings.reducedMotion&&(s.wind>0||s.draft>0)&&speed>5;
+    gust.visible=s.wind>0;
+    if(gust.visible)for(let i=0;i<5;i++){
+      const fillLeft=5*s.wind/WIND_TIME-i;
+      segments[i].visible=fillLeft>0;
+      segments[i].scaleX=unit(fillLeft);
+    }
+    breeze.visible=!settings.reducedMotion&&s.draft>0&&!gust.visible&&speed>5;
     if(breeze.visible){
       const sweep=(time*2.8)%1;
       breeze.x=sweep*(w-46);

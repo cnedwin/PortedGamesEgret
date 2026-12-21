@@ -81,6 +81,7 @@ export const WORDS = {
   mirror: { zh: '八卦镜', en: 'Bagua mirror' },
   mirrorText: { zh: '不时向前放出光柱', en: 'Now and then a beam shoots up the road' },
   wallWard: { zh: '固城', en: 'Bulwark' },
+  repairForecast: { zh: '加厚并修补 · {from}星 → {to}星', en: 'Fortify · {from} → {to} stars' },
   wallWardText: { zh: '城墙加厚并修补', en: 'The wall grows and mends' },
   crit: { zh: '破邪', en: 'Banishing' },
   critText: { zh: '暴击更多更狠', en: 'More and harder critical hits' },

@@ -5,6 +5,7 @@ export const DT=1/60;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const toward=(v,to,amount)=>v+clamp(to-v,-amount,amount);
 const count=(n,cap)=>Number.isSafeInteger(n)&&n>=0&&n<=cap;
+export const WIND_TIME=3.1;
 const codes={mountain:2,wind:4,checkpoint:0,finish:20,start:0,bridge:6};
 export function buildCourse(index=0){
  if(!count(index,11))throw new RangeError('Unknown press');
@@ -45,7 +46,7 @@ export function buildCourse(index=0){
        chapter===1&&row%4===2?'ferry':chapter===2&&row%4===0?'orbit':
        chapter===2&&row%3===1?'tide':kind==='turn'?'turn':kind==='lift'?'lift':'fixed';
      const glyph=TYPE[codes[kind]??((row*7+index*5)%TYPE.length)];
-     const tile={id:tiles.length,row,seam,fork:beforeFork,x:bend+lane*2.31,y:h+(lane<0?.46*Math.sin((row-split)*Math.PI/4):0),
+     const tile={id:tiles.length,row,seam,fork:beforeFork,forkIndex:forks.indexOf(split),laneStep:split===undefined?0:row-split,x:bend+lane*2.31,y:h+(lane<0?.46*Math.sin((row-split)*Math.PI/4):0),
        z,w,d,kind,lane,glyph,motion,stamp:k<0?null:POEMS[index][k],seal:k};
      tiles.push(tile);group.push(tile.id);
    }
@@ -125,14 +126,12 @@ const inside=(s,t)=>Math.abs(s.x-t.x)<=t.w*.5+.085&&Math.abs(s.z-t.z)<=t.d*.5+.0
 function note(s,key,duration=1){s.noticeKey=key;s.notice=duration;s.events.push(key);}
 function land(s,t){
  const first=!t.ink;
- if(t.kind==='mountain'||t.kind==='wind'){
-  const fork=t.row===17?0:1;
-  s.choice=t.lane;s.choices[fork]=t.lane;s.wind=t.lane===1?3.1:0;note(s,t.kind);
- }else if(t.lane){
-  // A runner who soared over the first row of a fork still took one of its routes.
-  // Record it here, or a later checkpoint stores an empty slot that resume refuses.
-  const fork=t.row<22?0:1;
-  if(s.choices[fork]===undefined){s.choice=t.lane;s.choices[fork]=t.lane;}
+ // Lock the first actual landing, including a glide across the first key.
+ // Both lanes have five evenly spaced plates. Crossing back never refills the gust.
+ if(t.lane&&s.choices[t.forkIndex]===undefined){
+  s.choices[t.forkIndex]=s.choice=t.lane;
+  s.wind=t.lane===1?WIND_TIME*(5-t.laneStep)/5:0;
+  note(s,t.lane===1?'wind':'mountain');
  }
  s.standing=t.id;s.row=t.row;s.grounded=true;s.safeY=s.y=t.y;s.vy=0;s.land=1;s.landedAt=s.time;
  s.coyote=0;s.glide=false;s.soaring=false;t.press=1;t.ink=true;

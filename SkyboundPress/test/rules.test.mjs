@@ -103,3 +103,19 @@ test('soaring over the first row of a fork still records the route, so the next 
  const v=resume(buildCourse(),JSON.parse(JSON.stringify(q)));
  assert.ok(v);assert.deepEqual(v.choices,[1,-1]);
 });
+
+test('wind follows first landing, decays with skipped plates and never refreshes on a crossing',()=>{
+ for(let index=0;index<12;index++)for(const step of [0,1,4]){
+   const s=createRun(buildCourse(index));
+   function arrive(offset,lane){
+     const t=s.tiles.find(t=>t.lane===lane&&t.forkIndex===0&&t.laneStep===offset);
+     Object.assign(s,{x:t.x,z:t.z,y:t.y+.24,vx:0,vz:0,vy:-1,grounded:false,standing:-1,started:true});
+     for(let i=0;i<20&&!s.grounded;i++)tick(s);
+     assert.equal(s.standing,t.id);
+   }
+   arrive(step,1);assert.equal(s.wind,3.1*(5-step)/5);
+   const first=s.wind;
+   arrive(0,-1);arrive(0,1);
+   assert.deepEqual(s.choices,[1]);assert.ok(s.wind<first);
+ }
+});

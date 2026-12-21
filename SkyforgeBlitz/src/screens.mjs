@@ -6,6 +6,7 @@
 // 4) endScreen:   星章战术评级与伤害统计结算界面；
 // 5) settingsScreen: 音效、战歌、减弱特效开关与帧同步协议状态面板。
 
+import { turnTrack } from './ui/turn-track.mjs';
 import { mountCrest } from './ui/emblems.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createActionControl, createRangeControl } from '@egret/engine/ui';
@@ -18,7 +19,6 @@ import {
   executeActiveAiTurn,
   getActiveActor,
   getActorAngleBounds,
-  predictTurnOrder,
   stepMatch
 } from './sim/match.mjs';
 import { COMMAND_TYPES } from './sim/protocol.mjs';
@@ -587,16 +587,17 @@ export async function playScreen(app, matchOptions = {}, resume) {
   const bannerY = tall ? 79 : 14;
   const badgeW = wide ? 756 : tall ? 504 : 510;
   const bossW = wide ? 756 : tall ? 504 : 640;
-  const hudH = wide ? 110 : 96;
+  const hudH = wide ? 136 : 116;
   const bossY = bannerY + hudH + 6;
   kit.panel({x: cx - badgeW/2, y: bannerY, width: badgeW, height: hudH, alpha: 0.96, accentColor: CYAN});
   const hudLine = (text, x, y, width, size, color) => kit.label(app.game.stage, text, {
     x,y,width,align:'center',size,color,weight:800
   });
-  const windLabel = await hudLine(t('windCalm'), cx-badgeW/2+12, bannerY+7, badgeW*0.37, wide ? 29 : 23, CYAN);
-  const turnStatusLabel = await hudLine('', cx-badgeW/2+17, bannerY+(wide ? 43 : 37), badgeW-34, wide ? 23 : 18, 0xf8eaf2);
-  const ctQueueLabel = await hudLine('', cx-badgeW*0.08, bannerY+11, badgeW*0.54, wide ? 23 : 17, GOLD);
-  const tacticLabel = await hudLine('', cx-badgeW/2+17, bannerY+(wide ? 73 : 62), badgeW-34, wide ? 22 : 17, GOLD);
+  const windLabel = await hudLine(t('windCalm'), cx-badgeW/2+12, bannerY+(wide?21:17), badgeW*0.27, wide ? 28 : 21, CYAN);
+  const turnStatusLabel = await hudLine('', cx-badgeW/2+17, bannerY+(wide ? 69 : 57), badgeW-34, wide ? 23 : 18, 0xf8eaf2);
+  const updateTrack = await turnTrack(app.game, kit, scope, cx, bannerY, badgeW, wide);
+  let heldMod = null;
+  const tacticLabel = await hudLine('', cx-badgeW/2+17, bannerY+(wide ? 99 : 82), badgeW-34, wide ? 22 : 17, GOLD);
   let bossTitleLabel, bossSubLabel;
   if (match.boss) {
     kit.panel({x:cx-bossW/2,y:bossY,width:bossW,height:72,alpha:0.95,accentColor:ORANGE});
@@ -618,7 +619,7 @@ export async function playScreen(app, matchOptions = {}, resume) {
     ...topStyle, x:deckX+(wide?214:tall?164:144),width:wide?200:tall?174:138,text:t('zoomReset'),
     onActivate:()=>app.worldView.resetCameraFraming()
   });
-  await kit.button({
+  const passButton = await kit.button({
     ...topStyle, x:deckX+(tall?354:(wide?1062:1112)+spread),width:wide?200:tall?168:150,text:t('skipTurn'),
     onActivate:()=>{
       const actor = getHumanControllableActor(match);
@@ -679,6 +680,10 @@ export async function playScreen(app, matchOptions = {}, resume) {
       mod:modId,text:t('mod_'+modId),sub:app.touch ? String(modDef.stamina) : '['+modDef.slot+']',
       fontSize:wide?24:tall?19:app.touch && spread>150?20:16,
       subSize:wide?22:tall?16:14,small:true,accent:modId==='pow'?'pow':null,
+      onPressChange(pressed) {
+        if (pressed) heldMod = modId;
+        else if (heldMod === modId) heldMod = null;
+      },
       onActivate:()=>triggerHumanMod(modId)
     });
     modButtons.set(modId,btn);
@@ -1264,10 +1269,9 @@ export async function playScreen(app, matchOptions = {}, resume) {
             : t(reverse ? 'windTailLeft' : 'windLeft', { val: wVal })
       );
 
-      const queue = predictTurnOrder(match, 5)
-        .map((u) => (u.isBoss ? 'BOSS' : u.id.toUpperCase()))
-        .join(' → ');
-      void ctQueueLabel.set(queue);
+      const focus = app.game.keyboard?.getSnapshot();
+      const pass = passButton.action.pressed || (focus?.focusVisible && focus.focusedId === passButton.id);
+      updateTrack(match, human && heldMod, pass && !chargingButton && !chargingKey && !dragAim);
 
       let tacticText = '';
       if (match.mode === 'campaign') {

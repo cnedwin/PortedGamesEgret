@@ -3,6 +3,7 @@
 import { Sprite, Bitmap } from '@egret/engine';
 import { bake } from './art-cache.mjs';
 import { PLOTS, TOWERS, RAIDERS } from './sim/data.mjs';
+import { grainRisk, remainingWait, waitLimit } from './sim/campaign.mjs';
 import { WAYS } from './sim/world.mjs';
 import { stageToField } from './native-layout.mjs';
 import { createView } from './view.mjs';
@@ -27,6 +28,7 @@ export function createChart({ game, sound, app, ground, canvas, params, mapRoot,
   const root = game.sprite(), path = game.sprite(undefined, root), signs = game.sprite(undefined, root);
   const marks = game.sprite(undefined, root), bars = game.sprite(undefined, root);
   let scene, layout, warmed = false, reach, trace, landing, painted, disconnect, markKey = '', last = 0;
+  let countdown;
   const words = [], numbers = [], spare = [], damage = new WeakMap();
   // The bronze sample rings for just over one second. During fast-forward,
   // let a strike decay even if another gong pulses on the adjacent plot.
@@ -97,7 +99,7 @@ export function createChart({ game, sound, app, ground, canvas, params, mapRoot,
     if (!active()) return;
     const g = path.graphics;
     g.clear();
-    if (scene && reach) {
+    if (scene && reach && !trace) {
       const [plot, kind, level] = reach, [x, y] = (app.world.plots ?? PLOTS)[plot], stats = TOWERS[kind].levels[level];
       ring(g, x, y, stats.range, TOWER_INK[kind].light);
       if (stats.minRange) ring(g, x, y, stats.minRange, SCARLET);
@@ -116,6 +118,15 @@ export function createChart({ game, sound, app, ground, canvas, params, mapRoot,
         const points = track.points.map(([x,y]) => project(x, y, 4));
         if (!points.length) continue;
         const color = track.friendly ? GOLD : SCARLET;
+        if (!track.blocked) {
+          stroke(g, points, color, 2, .45);
+          continue;
+        }
+        if (!track.friendly) {
+          const {x,y}=points[0];
+          g.lineStyle(2,INK).moveTo(x,y).lineTo(x,y-28).beginFill(SCARLET)
+            .lineTo(x+18,y-22).lineTo(x,y-15).endFill().lineStyle(0);
+        }
         stroke(g, points, INK, 6, .78);
         stroke(g, points, color, 3);
         const end = points.at(-1);
@@ -210,7 +221,7 @@ export function createChart({ game, sound, app, ground, canvas, params, mapRoot,
     }
   }
   function drawMarks(world, plots) {
-    const key = t('gateMark0') + plots.map(p => [p.built, p.recommended, p.selected, p.text].join()).join('|');
+    const key = (trace?.gate ?? '-') + t('gateMark0') + plots.map(p => [p.built, p.recommended, p.selected, p.text].join()).join('|');
     if (markKey === key) return;
     const g = signs.graphics;
     g.clear();
@@ -229,6 +240,10 @@ export function createChart({ game, sound, app, ground, canvas, params, mapRoot,
         if (a.y-yy < -drop-18 || a.y-yy > 11+14*scale || Math.abs(a.x-x)>=gap) continue;
         x = a.x + (a.x>x ? -gap : gap);
       }
+      if (trace?.gate === index) {
+        ring(g,p.x,p.y,42,GOLD);
+        g.beginFill(GOLD).drawRoundRect(x-width/2-2, yy-13, width+4, 26, 5).endFill();
+      }
       g.beginFill(INK, .88).drawRoundRect(x-width/2, yy-11, width, 22, 4).endFill();
       g.beginFill(GOLD).drawRect(x-width/2, yy+10, width, 1).endFill();
       const title=t('gateMark' + index);
@@ -242,6 +257,7 @@ export function createChart({ game, sound, app, ground, canvas, params, mapRoot,
       const state = plots[i];
       const cx = at.x, cy = at.y + (state.built ? drop : 0);
       const tile = atlas?.tiles[i], level = state.built ? Number(state.text) : 0;
+      if (trace && !state.built) { if (tile) tile.visible=false; return; }
       if (tile && !state.selected && !state.recommended && level < 4 && scene?.zoom === 1) {
         const {size, density} = atlas;
         tile.visible = true;
@@ -299,17 +315,43 @@ export function createChart({ game, sound, app, ground, canvas, params, mapRoot,
       g.beginFill(INK,.95).drawRect(p.x-r-1,p.y-1,r*2+2,6).endFill();
       g.beginFill(unit.slow > 0 ? JADE : SCARLET).drawRect(p.x-r,p.y,2*r*Math.max(0,unit.hp)/unit.max,4).endFill();
     }
+    const risk = world.campaign && grainRisk(world.campaign,trace);
+    if (countdown && !risk) countdown.visible = false;
     for (const barge of world.campaign?.barges ?? []) {
       const p = project(barge.x,barge.y,37);
       const color = barge.blocked ? SCARLET : GOLD;
-      seal(g,p.x,p.y-6,11,INK);
-      seal(g,p.x,p.y-6,8,color);
-      seal(g,p.x,p.y-6,3,INK);
+      const front = risk?.id === barge.id;
+      const x=p.x, y=p.y-6;
+      // Striped canvas awning, distinct from the triangular raider pennant.
+      g.lineStyle(2,INK).beginFill(color).moveTo(x-12,y+4).lineTo(x-7,y-7)
+        .lineTo(x+7,y-7).lineTo(x+12,y+4).lineTo(x-12,y+4).endFill();
+      for (const d of [-1,1]) g.moveTo(x+d*3,y-7).lineTo(x+d*5,y+4);
+      g.lineStyle(0);
+      if (front) {
+        const narrow=layout.mode==='portrait';
+        const cx=Math.min(layout.width-32,Math.max(32,x+(narrow?56:0))), cy=y+(narrow?0:-32);
+        stroke(g,[{x,y:y-4},{x:cx,y:cy}],INK,3);
+        stroke(g,[{x,y:y-4},{x:cx,y:cy}],GOLD,1);
+        g.beginFill(INK,.97).drawRoundRect(cx-29,cy-13,58,31,9).endFill();
+        const end=cx-21+42*risk.fraction;
+        stroke(g,[{x:cx-21,y:cy+10},{x:cx+21,y:cy+10}],0x5f5145,4);
+        stroke(g,[{x:cx-21,y:cy+10},{x:end,y:cy+10}],GOLD,3);
+        seal(g,end,cy+10,5,WHEAT);
+        seal(g,end,cy+10,2,INK);
+        countdown ??= game.text('',{layer:root,size:16,align:'center',color:WHEAT,bold:true});
+        countdown.x=cx; countdown.y=cy-11; countdown.visible=true;
+        const label=risk.seconds+'s';
+        if(countdown.text!==label) countdown.text=label;
+      }
       if (!scene) {
         const pos = project(barge.x,barge.y);
         g.lineStyle(2,INK).beginFill(GOLD).drawRoundRect(pos.x-14,pos.y-6,28,12,8).endFill().lineStyle(0);
       }
-      if (barge.blocked) g.beginFill(color).drawRect(p.x-14,p.y+7,28*Math.min(1,barge.wait/((world.campaign.wrap?10:6)+world.campaign.dock.level-1)),4).endFill();
+      if (!front && barge.wait) {
+        const left=remainingWait(world.campaign,barge)/waitLimit(world.campaign);
+        g.beginFill(INK).drawRect(x-15,y+6,30,6).endFill();
+        g.beginFill(color).drawRect(x-14,y+7,28*left,4).endFill();
+      }
     }
     if (scene) for (let i=0;i<events.length && i<12;i++) {
       const event = events[i];
