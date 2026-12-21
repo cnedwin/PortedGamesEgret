@@ -11,13 +11,15 @@ import { createSession, dispatch, firstWeaponOffer, nextRecovery, update } from 
 import { tideEscapeGuide } from './sim/tide-guide.mjs';
 import { isMuted, readSlot, setMuted, writeSlot } from './saves.mjs';
 import { createSound } from './audio.mjs';
-import { campaignObjective, createRpgPanels, destinations, gearUrl } from './rpg-ui.mjs';
+import { campaignObjective, createRpgPanels, destinations, gearArt } from './rpg-ui.mjs';
 import { createInventoryPanel } from './inventory-ui.mjs';
 import { createCommercePanels } from './commerce-ui.mjs';
 import { createNativeRpgUi } from './native-rpg-ui.mjs';
 import { createFrontUi } from './native-front-ui.mjs';
 import { createCombatHud } from './native-combat-hud.mjs';
 import { sharedWorldPixelRatio } from './render-density.mjs';
+import { oathBook, oathStatus } from './sim/oaths.mjs';
+import { createJournal } from './journal.mjs';
 
 const $ = id => document.getElementById(id);
 const field = $('field');
@@ -32,7 +34,7 @@ const keys = new Set();
 const history = [];
 const autoSaveEvents = new Set(['portal','quest','chapter','campaign','sideQuest','pickup','equip','unequip','buy','sell','forge','gather','reward','kill','death']);
 const prizedTiers = ['rare','epic','legendary'];
-const controlKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
+const controlKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 function sizeFor() {
   const aspect = field.clientWidth / Math.max(1, field.clientHeight);
   const height = aspect < 1 ? 870 : 540;
@@ -84,6 +86,18 @@ const rpg = createRpgPanels({
   command: panelCommand, current: () => state, tracked: () => questFocus,
   track(id) { questFocus = id; showPhase('play'); }
 });
+const journal = createJournal({
+  renderStories: rpg.renderJournal,
+  read: () => oathBook(state),
+  choose(id) {
+    if (phase !== 'journal' || !dispatch(state, { type:'selectOath', id })) return;
+    questFocus = id ? 'oath' : 'main';
+    questExpanded = Boolean(id) || !compactQuest;
+    showPhase('play');
+    consumeEvents(update(state, 0));
+  },
+  follow() { questFocus = 'oath'; questExpanded = true; showPhase('play'); }
+});
 sound.setMute(muted);
 
 function setText(id, text) {
@@ -112,7 +126,7 @@ function showPhase(nextPhase) {
   nativeRpg.refresh(nativePhases.has(phase) ? phase : null);
   if (phase === 'pause') saveStatus();
   if (phase === 'dialogue') rpg.renderDialogue();
-  if (phase === 'journal') rpg.renderJournal();
+  if (phase === 'journal') journal.open(questFocus === 'oath');
   const focus = {
     play:'stage', pause:'resume', dead:'retry', won:'victory-continue',
     dialogue:'dialogue-next', journal:'journal-close'
@@ -191,7 +205,7 @@ function startGame(record = null, profession = 'guard') {
   savedAt = record?.savedAt ?? 0;
   pendingAction = null;
   bag.reset();
-  questFocus = 'main';
+  questFocus = state.oaths.selected ? 'oath' : 'main';
   questExpanded = !compactQuest;
   history.length = 0;
   noticeFor = 0;
@@ -217,6 +231,13 @@ function questDestination(map) {
   const elder = map.npcs.find(npc => npc.id === 'elder');
   const nearest = targets => targets.sort((a,b) => range(a,state.hero) - range(b,state.hero))[0];
   const exitTo = id => (map.portals ?? [map.portal]).find(portal => portal?.to === id);
+  const order = questFocus === 'oath' ? oathStatus(state) : null;
+  if (order) {
+    if (map.id === 'city') return exitTo(order.mapId);
+    if (map.id !== order.mapId) return map.portal;
+    const living = state.enemies.filter(foe => !foe.dead);
+    return nearest(living) ?? map.portal;
+  }
   const side = state.sideQuests?.[questFocus];
   if (side && side.stage !== 'complete' && sideQuestUnlocked(state,questFocus)) {
     const sideMap = {herbs:'trail',parts:'trail',ferry:'ford',beacons:'siege'}[questFocus];
@@ -298,23 +319,27 @@ function renderHud() {
   const skillCooldown = state.artifact.cooldown;
   const classCooldown = hero.classCooldown ?? 0;
   const offer=firstWeaponOffer(state);
+  const order = oathStatus(state);
+  const trackedOrder = order && (questFocus === 'oath' || (order.mapId === map.id && order.stage === 'active'));
   combatHud.render({
+    professionId: role.id, rageName: role.rage.name, rage: anger / 100, xpText: hero.xp + ' / ' + hero.needXp,
     offer:offer ? offer.old+' → '+offer.name+' · 攻击 '+(offer.delta>=0?'+':'')+offer.delta : '',
     profession: role.name, level: 'Lv.' + hero.level, wallet: hero.gold + ' 文',
     hp: hero.hp / hero.maxHp, hpText: Math.ceil(hero.hp) + ' / ' + hero.maxHp, xp: hero.xp / hero.needXp,
-    mapName: map.name, questTitle, questText: questText ?? '', questExpanded,
+    mapName: map.name, questTitle: trackedOrder ? order.title : questTitle,
+    questText: trackedOrder ? order.text : questText ?? '', questExpanded,
     routeLabel: route ? '寻路 · ' + targetName(route) : '',
     bossName: bossNearby ? boss.name : '', bossHp: bossNearby ? boss.hp / boss.maxHp : 0,
     bossWarning, bossFocus: bossNearby && Boolean(CAMPAIGN_CHAPTERS[state.mapId]), notice: noticeText,
     interactLabel: contextPerson ? (contextPerson.to ? contextPerson.name : '与' + contextPerson.name + '交谈') : '',
     pickupLabel: contextDrop ? verb + ' · ' + targetName(contextDrop) : '',
     potionName: recoveryKey === 'tonics' ? '回春丹' : '回春散',
-    potionCount: '×' + (hero[recoveryKey] ?? 0), potionEnabled: Boolean(recovery), potionIcon: gearUrl('potion'),
-    skillName: activeSkill ? ITEMS[activeSkill].name : '法宝', skillIcon: gearUrl(activeSkill ?? 'qiankun-ring'),
+    potionCount: '×' + (hero[recoveryKey] ?? 0), potionEnabled: Boolean(recovery), potionIcon: 'potion',
+    skillName: activeSkill ? ITEMS[activeSkill].name : '法宝', skillIcon: gearArt(activeSkill ?? 'qiankun-ring'),
     skillEnabled: Boolean(activeSkill) && skillCooldown <= .001, skillClock: activeSkill && skillCooldown > .001 ? Math.ceil(skillCooldown) + 's' : '',
     classSkillName: role.active.name, classSkillClock: classCooldown > .001 ? Math.ceil(classCooldown) + 's' : '',
     classSkillEnabled: classCooldown <= .001, rageLabel: anger >= 100 ? '满' : anger + '%', rageEnabled: anger >= 100,
-    weaponIcon: gearUrl(weapon)
+    weaponIcon: gearArt(weapon)
   });
 }
 
@@ -325,22 +350,27 @@ function syncMusic() {
 
 function eventSound(event) {
   let cue = event.type;
-  if (cue === 'hit') {
+  if (cue === 'attack') cue = { ranger:'bow', ritualist:'sigil' }[event.profession] ?? 'attack';
+  else if (cue === 'hit') {
     if (event.cause === 'artifact') return;
     if (event.id === 'hero') cue = 'hero-hurt';
+    else if (event.cause === 'arrow' || event.cause === 'classSkill-arrow') cue = 'arrowHit';
+    else if (['rage','classSkill'].includes(event.cause)) return;
   } else if (cue === 'telegraph' && (event.skillId || event.id === 'boss')) cue = 'telegraphBoss';
   else if (cue === 'bossPhase') cue = 'telegraphBoss';
   else if (cue === 'hazardAttack') cue = 'enemyAttack';
   else if (cue === 'interrupt') cue = 'equip';
   else if (cue === 'loot' && prizedTiers.includes(ITEMS[event.itemId]?.tier)) cue = 'rareLoot';
-  else if (cue === 'rage') cue = 'artifactHit';
-  else if (cue === 'rageTelegraph' || cue === 'skillCast' || cue === 'classSkill') cue = 'artifactCast';
-  else if (cue === 'skillPulse' || cue === 'classPulse') cue = 'artifactReturn';
+  else if (cue === 'classSkill') cue = { guard:'ward', ritualist:'arc', ranger:'volley' }[state.profession];
+  else if (cue === 'rageTelegraph' || cue === 'skillCast') cue = 'artifactCast';
+  else if (cue === 'skillPulse') cue = 'artifactReturn';
+  else if (cue === 'castHit' && event.kind === 'spirit-array') cue = 'arc';
   else if (cue === 'gather') cue = 'pickup';
   else if (cue === 'buy' || cue === 'sell') cue = 'pickup';
   else if (cue === 'chapter' || cue === 'campaign' || cue === 'sideQuest' || cue === 'forge') cue = 'quest';
   const pan = Number.isFinite(event.x) ? (event.x - state.hero.x) / 420 : 0;
-  sound.play(cue, pan);
+  const velocity = event.type === 'castHit' ? .5 : event.type === 'hit' && event.cause === 'sigil' ? .65 : 1;
+  sound.play(cue, pan, velocity);
 }
 
 function consumeEvents(events) {
@@ -363,6 +393,7 @@ function consumeEvents(events) {
       case 'interrupt': notify('已打断首领蓄力', 1.8); break;
       case 'death': showPhase('dead'); break;
       case 'victory':
+        $('victory-panel').classList.remove('earned-seal');
         setText('victory-chapter',CAMPAIGN_CHAPTERS[state.mapId]?.name ??
           (state.mapId === 'pass' ? CHAPTER.name : state.mapId === 'trial' ? '演武旧营' : MAPS.trail.name));
         setText('victory-title',state.mapId === 'trial' ? '演武告捷' : '敌将已伏');
@@ -370,7 +401,22 @@ function consumeEvents(events) {
         showPhase('won'); break;
     }
   }
-  if (events.some(event => ['portal','quest','chapter','campaign','bossSpawn','victory'].includes(event.type))) syncMusic();
+  // A victory, a weapon milestone and a seal can arrive on the same tick.
+  const order = events.findLast(event => event.type.startsWith('oath'));
+  if (order) {
+    autosave = true;
+    // Repeatable camps emit roomClear without a story victory.
+    if (order.type === 'oathWon' && (phase === 'won' || phase === 'play')) {
+      $('victory-panel').classList.add('earned-seal');
+      setText('victory-chapter', order.seal + ' · ' + order.rank);
+      setText('victory-title', '演武告捷');
+      setText('victory-text', order.text + '　最快 ' + order.bestTime.toFixed(2) + ' 秒\n' + order.lore + '\n收好战利品，归营后可再战。');
+      if (phase !== 'won') showPhase('won');
+    }
+    if (order.type === 'oathStart') questFocus = 'oath';
+    notify(order.text, order.type === 'oathWon' ? 4.6 : 2.7);
+  }
+  if (events.some(event => ['portal','quest','chapter','campaign','bossSpawn','victory','roomClear','oathWon'].includes(event.type))) syncMusic();
   if (history.length > 180) history.splice(0, history.length - 180);
   const first=events.find(event=>event.weaponGain!=null);
   if(first) notify('换装首击 · 伤害 '+first.amount+'  兵器贡献 '+(first.weaponGain>=0?'+':'')+first.weaponGain,3);
@@ -479,7 +525,10 @@ function frame(seconds) {
         pendingAction = null;
       }
     }
-    events = update(state, dt, { moveX, moveY, attack: holdingAttack || keys.has('Space') });
+    events = update(state, dt, {
+      moveX, moveY, walk: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+      attack: holdingAttack || keys.has('Space')
+    });
     if (events.length) consumeEvents(events);
     if (state.dialogue || state.shop || state.forge) syncPanels();
     saveAge += dt;
@@ -630,7 +679,18 @@ $('game-shell').addEventListener('click', event => {
 document.addEventListener('keydown', event => {
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   const code = event.code;
+  if (code === 'Tab' && panelIds[phase]) {
+    const choices = [...$(panelIds[phase]).querySelectorAll('button:enabled, input:enabled, select:enabled, summary, [tabindex="0"]')]
+      .filter(el => el.getClientRects().length);
+    const index = choices.indexOf(document.activeElement);
+    if (choices.length && (index < 0 || index === (event.shiftKey ? 0 : choices.length - 1))) {
+      event.preventDefault();
+      choices[event.shiftKey ? choices.length - 1 : 0].focus();
+    }
+    return;
+  }
   if (code === 'Escape') {
+    if (event.repeat) return;
     if (nativePhases.has(phase)) {
       event.preventDefault();
       event.stopPropagation();
@@ -643,6 +703,7 @@ document.addEventListener('keydown', event => {
     } else if (phase === 'dialogue') panelCommand({type:'closeDialogue'});
     else if (phase === 'play') showPhase('pause');
     else if (phase === 'pause' || phase === 'journal') showPhase('play');
+    else if (phase === 'won') showPhase('play');
     return;
   }
   if (phase === 'inventory' && nativeRpg.focusName()?.startsWith('bag-tab-') && bag.stepTab(code)) {
@@ -651,7 +712,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (event.target.tagName === 'SELECT') return;
-  if (phase === 'dialogue' && code === 'Enter' && !event.repeat && !$('dialogue-next').hidden) {
+  if (phase === 'dialogue' && code === 'Enter' && !event.repeat && !$('dialogue-next').hidden && event.target !== $('dialogue-close')) {
     event.preventDefault(); rpg.nextLine(); return;
   }
   if (code === 'KeyJ' && !event.repeat && (phase === 'play' || phase === 'journal')) {
@@ -763,12 +824,15 @@ async function boot() {
   const provider = native.scope.use(createCanvasParagraphProvider({ families: ['sans-serif'] }));
   const paragraphCache = createParagraphCache(native.engine.assets, { provider });
   front = createFrontUi(native, frontActions, paragraphCache);
-  combatHud = createCombatHud(native, { semantics, actions: hudActions, paragraphCache });
+  combatHud = await createCombatHud(native, { semantics, actions: hudActions, paragraphCache });
   refreshTitle();
   arrangeStage();
   $('boot-fallback').hidden = true;
   globalThis.egretLaunch?.stage('assets');
-  view = await createView(game, game.scope, { ...size, reducedMotion, onProgress: updateStartupProgress });
+  view = await createView(game, game.scope, {
+    ...size, reducedMotion, onProgress: updateStartupProgress,
+    onFootstep: run => { if (phase === 'play') sound.play('step', 0, .5 + .5 * run); }
+  });
   globalThis.egretLaunch?.stage('scene');
   view.root.visible = false;
   native.world.addChild(view.root);

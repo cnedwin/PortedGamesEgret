@@ -26,6 +26,91 @@ function cleanSheet(source){
   const data=g.getImageData(0,0,c.width,c.height);for(let i=3;i<data.data.length;i+=4)data.data[i]=Math.max(0,Math.round((data.data[i]-8)*255/247));g.putImageData(data,0,0);return c;
 }
 
+// The bronze sun is a paving motif. Its broken outer band keeps it visually
+// distinct from the luminous, animated travel circles at actual gates.
+function court(g, x, y) {
+  g.save();g.translate(x,y);g.scale(1,.67);
+  const stone=random(108);
+  function ring(radius, ink, width) {
+    g.beginPath();g.arc(0,0,radius,0,TAU);g.lineWidth=width;g.strokeStyle=ink;g.stroke();
+  }
+  ring(120,'#51361d88',13);ring(119,'#9d7848',11);ring(125,'#efc681a3',1.7);
+  ring(111,'#62472ecc',4);ring(108,'#f4d699aa',2);
+  const jade=g.createLinearGradient(-20,-124,18,125);
+  jade.addColorStop(0,'#6c624aa8');jade.addColorStop(.45,'#8465488f');jade.addColorStop(1,'#ba824a7d');
+  ellipse(g,0,0,107,107,jade);
+  ring(86,'#5b4e37b0',17);ring(77,'#ebc181a1',2);
+  for (let j=0;j<32;j++) {
+    g.rotate(TAU/32);
+    g.fillStyle='#45271c80';g.fillRect(-1,113,2,13);g.fillStyle='#ffe09f88';g.fillRect(1,113,1,12);
+    path(g,[[-7,81],[-7,90],[6,90],[6,84],[-1,84],[-1,87]]);
+    g.strokeStyle=stone()>.22?'#edd090b8':'#d1a76482';g.lineWidth=2;g.stroke();
+    if(j%2)continue;
+    g.beginPath();g.moveTo(2,36);g.quadraticCurveTo(27,50,12,74);g.quadraticCurveTo(12,61,-2,56);
+    g.quadraticCurveTo(-13,49,2,36);g.closePath();g.fillStyle='#73573980';g.fill();
+    g.strokeStyle='#efce8a99';g.stroke();
+  }
+  ring(34,'#482e2288',6);ring(34,'#e4bb70ac',2);
+  ring(21,'#4e51418c',18);ring(13,'#dab667bd',2);
+  g.restore();
+}
+function street(g) {
+  const r=random(229);
+  g.save();g.beginPath();
+  for(const dims of [[61,750,1480,160],[720,95,160,932],[365,433,863,106]])g.rect(...dims);
+  g.clip();
+  g.fillStyle='#72624630';g.fillRect(0,0,1600,1090);
+  for(let row=0;row<26;row++) {
+    const y=35+row*42;
+    for(let x=(row%2)*-46;x<1550;x+=96) {
+      if(y<700 && (y<386||y>540) && (x<620||x>885))continue;
+      const k=r()*3;
+      path(g,[[x+2,y+k],[x+89,y],[x+95,y+6],[x+94,y+40],[x+5,y+41],[x,y+38]]);
+      g.closePath();g.fillStyle=['#6654432d','#f2ddae29','#ffe3ab10','#66503835'][Math.floor(r()*4)];
+      g.fill();g.strokeStyle='#4a291d47';g.lineWidth=1.4;g.stroke();
+      path(g,[[x+2,y+32],[x+3,y+2+k],[x+86,y+2]]);
+      g.lineWidth=1.6;g.strokeStyle='#ffe6b753';g.stroke();
+      if(r()>.79) {
+        path(g,[[x+62,y+40],[x+50,y+28],[x+55,y+25],[x+42,y+17]]);
+        g.lineWidth=1;g.strokeStyle='#5a443756';g.stroke();
+      }
+    }
+  }
+  g.restore();
+  for(const y of [748,911]) {
+    for (let x=62;x<1525;x+=60) {
+      if(x+60>720 && x<880)continue;
+      g.fillStyle='#714e3094';g.fillRect(x,y,60,8);g.fillStyle='#e7c0888a';g.fillRect(x+2,y+1,57,4);
+      g.fillStyle='#65412d6a';g.fillRect(x+3,y+1,54,1);
+    }
+  }
+  court(g,800,826);
+}
+function fallenGold(g,map) {
+  const r=random(583);
+  g.save();
+  for(const o of map.obstacles) {
+    if(o.kind==='water')continue;
+    const tree=o.kind==='tree',x=o.x+o.width/2,y=o.y+o.height;
+    g.save();g.translate(x,y);g.transform(1,0,-.85,.34,0,0);
+    glow(g,-o.width*.15,16,o.width*.88,'rgba(15,23,30,.32)');
+    if(tree) {
+      for(let i=0;i<24;i++) {
+        ellipse(g,-r()*115,r()*104,r()*36+8,9+r()*25,'#14292c14');
+      }
+    }
+    g.restore();
+    for(let i=0;i<(tree?106:10);i++) {
+      const u=x+(r()-.67)*(tree?300:o.width*1.6),v=y+(r()-.7)*(tree?177:77);
+      g.save();g.translate(u,v);g.rotate(r()*TAU);g.scale(.55+r()*.75,.55+r()*.7);
+      ellipse(g,1,1.5,4,1.6,'#4e30255d');
+      path(g,[[-4,0],[2,-2],[5,-.6],[1,1.8]]);g.fillStyle=r()>.4?'#f3b137bf':'#99451faf';g.fill();
+      g.fillStyle='#ffdb728a';g.fillRect(-2,0,6,.8);g.restore();
+    }
+  }
+  g.restore();
+}
+
 export async function loadLandscape(){
   const [materials,city,trail,buildings,animals,forgeSheet,campaignMaterials,ford,siege]=await Promise.all(['terrain-materials.webp','city-props.webp','trail-props.webp','rpg-buildings.webp','village-animals.webp','rpg-forge.webp','campaign-terrain.webp','ford-props.webp','siege-props.webp'].map(name=>image(new URL('../../assets/world/'+name,import.meta.url)).then(source=>name.includes('terrain')?source:cleanSheet(source))));
   const tiles={};
@@ -68,6 +153,7 @@ export async function loadLandscape(){
       // portal positions. Only low, passable paving is painted in corridors.
       cityRoutes.forEach((p,i)=>road(g,p,i<2?164:i===2?126:96,'sandstone','rgba(89,66,40,.45)'));
       g.globalAlpha=.12;g.fillStyle='#e0ad59';g.fillRect(0,0,w,h);g.globalAlpha=1;
+      street(g);
       // Worn thresholds lead precisely to each actual house footprint.
       for(const o of map.obstacles.filter(o=>['house','shop','inn','shrine','barracks','watchpost','forge'].includes(o.kind)))road(g,[[o.x+o.width/2,o.y+o.height-8],[o.x+o.width/2,o.y+o.height+42]],o.width*.35,'sandstone','rgba(98,70,37,.25)');
       for(const [x,y]of [[548,394],[960,382],[540,844]])glow(g,x,y,135,'rgba(255,162,54,.19)');
@@ -79,6 +165,7 @@ export async function loadLandscape(){
       light.addColorStop(.8,'rgba(255,171,73,.14)');
       light.addColorStop(1,'rgba(255,170,75,0)');
       g.fillStyle=light;g.fillRect(0,0,w,h);
+      g.globalAlpha=.35;
       for (const y of [0,42]) {
         for(const [ink,width,dy] of [['#54332455',7,0],['#ffe19777',2,4],['#4b31247a',2,0]]) {
           g.save(); g.translate(0,y+dy); const groove=g.createLinearGradient(540,0,1450,0);
@@ -88,17 +175,12 @@ export async function loadLandscape(){
           g.bezierCurveTo(1325,690,1260,820,1450,820);g.stroke();g.restore();
         }
       }
-      for(const [x,y,a] of [[882,788,-.5],[1018,731,-.18],[1195,727,.24],[1320,802,.6]]) {
-        g.save();g.translate(x,y);g.rotate(a);
-        for (const i of [-7,5]) {
-          g.beginPath();g.moveTo(i-6,-10);g.lineTo(i+8,0);g.lineTo(i-6,10);
-          g.strokeStyle='#603821';g.lineWidth=6;g.stroke();g.strokeStyle='#ffd77b';g.lineWidth=3;g.stroke();
-        }
-        g.restore();
-      }
+      g.globalAlpha=1;
+      fallenGold(g,map);
       // A pair of lacquered spear racks flank the smith's entry.
       for (const x of [991,1175]) {
         g.save(); g.translate(x,600);
+        g.save();g.transform(1,0,-1.28,.52,0,0);glow(g,0,0,65,'rgba(30,22,17,.46)');g.restore();
         g.fillStyle='#40231570';g.beginPath();g.ellipse(8,5,48,10,0,0,TAU);g.fill();
         for(let i=-2;i<=2;i++) {
           g.save();g.translate(13*i,0);g.rotate(i*.07);
@@ -116,6 +198,10 @@ export async function loadLandscape(){
       }
       for(const [x,y,r,color] of [[1058,579,19,'#42332c'],[1052,577,18,'#b4a18b'],[1052,577,13,'#847464'],[1052,577,4,'#4b3528']]) {
         g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+      }
+      for(let t=0;t<24;t++) {
+        const a=t*TAU/24;
+        g.fillStyle='#39291cb0';g.fillRect(1052+Math.cos(a)*15,577+Math.sin(a)*15,1.5,1.5);
       }
       g.fillStyle='#663419';g.fillRect(1250,420,5,121);
       g.beginPath();g.moveTo(1254,422);g.quadraticCurveTo(1306,435,1328,417);g.lineTo(1314,446);

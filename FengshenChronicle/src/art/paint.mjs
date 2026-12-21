@@ -1,3 +1,4 @@
+import { strideLayers } from './stride.mjs';
 import { FX_FRAMES } from './effects.mjs';
 import { loadLandscape } from './landscape.mjs';
 import { gearArt, gearArtFiles } from '../rpg-ui.mjs';
@@ -6,7 +7,7 @@ import { loadProfessionArt } from './professions.mjs';
 import { yieldArtPreparation } from './prepare.mjs';
 
 const RESOLUTION = 2;
-const ACTOR_FILES = ['hero','hero-elite','actors','foe-moves','hero-walk','hero-elite-walk','townsfolk'];
+const ACTOR_FILES = ['hero','hero-elite','actors','foe-moves','townsfolk'];
 
 // Source coordinates are in the original illustration sheets. The pin is the
 // ground contact, so swapping gear or moving to another pose keeps feet aligned.
@@ -14,24 +15,6 @@ const HERO_PINS = [[226,429],[681,436],[1115,426],[1589,424],[222,871],[638,868]
 const SWORDS = [
   [[61,377],[128,253]], [[485,349],[556,232]], [[1304,281],[1198,230]], [[1473,367],[1447,249]],
   [[378,782],[314,696]], [[771,791],[713,710]], [[1311,502],[1211,535]], [[1710,806],[1655,731]]
-];
-const WALK_ART = [
-  {
-    pins: [[228,428],[676,424],[1121,428],[1567,426],[223,874],[668,862],[1111,874],[1558,864]],
-    blades: [
-      [[108,370],[151,254]], [[559,375],[600,255]], [[1004,373],[1045,257]], [[1453,377],[1496,256]],
-      [[366,808],[303,699]], [[797,809],[738,702]], [[1247,807],[1188,695]], [[1694,807],[1635,701]]
-    ],
-    opposite: {2:[1038,305,186,127],3:[1505,302,141,129],6:[1014,746,207,132],7:[1497,744,123,125]}
-  },
-  {
-    pins: [[229,422],[675,418],[1118,421],[1563,419],[223,865],[670,858],[1109,864],[1559,856]],
-    blades: [
-      [[101,399],[156,252]], [[553,400],[602,251]], [[996,399],[1043,251]], [[1441,400],[1492,252]],
-      [[370,819],[301,687]], [[808,819],[743,693]], [[1256,818],[1187,692]], [[1696,822],[1632,692]]
-    ],
-    opposite: {2:[1043,304,180,123],3:[1497,303,142,123],6:[1024,747,183,121],7:[1491,744,130,123]}
-  }
 ];
 const ENEMIES = ['raider', 'wolf', 'shaman', 'boss'];
 const CAST = [
@@ -85,25 +68,6 @@ function bladeAnchor(sword, pin, scale) {
     tipX: tip[0], tipY: tip[1],
     length: Math.hypot(dx,dy), rotation: Math.atan2(dy,dx) * 180 / Math.PI
   };
-}
-
-function paintWalk(g, sheet, index, art, bladeColor) {
-  const pin = art.pins[index], scale = .285, sheetSize = [1774,887];
-  cutout(g, sheet, sheetSize, sheetCell(index), pin, scale);
-  const patch = art.opposite[index];
-  if (patch) {
-    // The two contacts use opposite leading legs. Mirror only the stance
-    // inside its trouser/boot patch, leaving the torso and weapon anchored.
-    const [sx,sy,w,h] = patch;
-    const x = (sx - pin[0]) * scale, y = (sy - pin[1]) * scale;
-    g.clearRect(x,y,w * scale,h * scale);
-    g.save();
-    g.translate(x * 2 + w * scale,0);
-    g.scale(-1,1);
-    cutout(g, sheet, sheetSize, patch, pin, scale);
-    g.restore();
-  }
-  if (bladeColor) paintHeldSword(g,art.blades[index],pin,scale,bladeColor);
 }
 
 function fitItem(g, image, w, h) {
@@ -200,7 +164,7 @@ async function atlasPage(game, scope, entries, frames, page, sizes) {
     entry.draw(g);
     g.restore();
     const { x, y, width, height, w, h, pivotY, weaponAnchor, offhandAnchor } = entry;
-    frames[entry.key] = { x, y, width, height, w, h, pivotY, page, weaponAnchor, offhandAnchor };
+    frames[entry.key] = { x, y, width, height, w, h, pivotY, page, weaponAnchor, offhandAnchor, legs: entry.legs };
     if(++painted%8===0)await yieldArtPreparation();
   }
   await yieldArtPreparation();
@@ -225,17 +189,17 @@ export async function buildArt(game, scope, maps, { onProgress = () => {} } = {}
     tracked(loadProfessionArt(loadImage))
   ]);
   const gear = Object.fromEntries(gearArtFiles.map((key, i) => [key,gearSheets[i]]));
-  const [standard, elite, cast, actions, standardWalk, eliteWalk,town] = actorSheets;
+  const [standard, elite, cast, actions, town] = actorSheets;
   const entries = [], aliases = {};
   const add = (key, w, h, draw, pivotY = h / 2, weaponAnchor) => entries.push({key, w, h, draw, pivotY, weaponAnchor});
   entries.push(...professionArt.entries);
   Object.assign(aliases,professionArt.aliases);
 
   const heroStates = [
-    ['hero', standard, null, standardWalk, WALK_ART[0]], ['heroSteel', standard, '#e6f3e7', standardWalk, WALK_ART[0]],
-    ['heroElite', elite, '#8c7754', eliteWalk, WALK_ART[1]], ['heroEliteSteel', elite, null, eliteWalk, WALK_ART[1]]
+    ['hero', standard, null], ['heroSteel', standard, '#e6f3e7'],
+    ['heroElite', elite, '#8c7754'], ['heroEliteSteel', elite, null]
   ];
-  for (const [kind, sheet, blade, walkSheet, walkArt] of heroStates) {
+  for (const [kind, sheet, blade] of heroStates) {
     for (const back of [false,true]) {
       const label = kind + (back ? 'Back' : '');
       const first = back ? 4 : 0;
@@ -246,11 +210,6 @@ export async function buildArt(game, scope, maps, { onProgress = () => {} } = {}
           cutout(g, sheet, [1774,887], sheetCell(index), pin, scale);
           if (blade) paintHeldSword(g, SWORDS[index], pin, scale, blade);
         }, 128, bladeAnchor(SWORDS[index],pin,scale));
-      }
-      for (let phase=0; phase<4; phase++) {
-        const index = first + phase;
-        add(label + ':walk' + phase,156,146,g => paintWalk(g,walkSheet,index,walkArt,blade),128,
-          bladeAnchor(walkArt.blades[index],walkArt.pins[index],.285));
       }
       aliases[label + ':fallen'] = label + ':hurt';
     }
@@ -323,35 +282,15 @@ export async function buildArt(game, scope, maps, { onProgress = () => {} } = {}
   finish('atlas');
   atlases.push(await atlasPage(game, scope, entries.filter(entry => !entry.key.startsWith('hero') && !entry.group), frames, 2,atlasSizes));
   finish('atlas');
-  const boots = entries.filter(entry => entry.key.startsWith('hero') || entry.group==='profession').map(entry => ({
-    key:'boots:'+entry.key, w:90, h:56, pivotY:48,
-    draw(g) {
-      entry.draw(g);
-      if(entry.eraseWeapon){entry.eraseWeapon(g);return;}
-      const blade = entry.weaponAnchor;
-      if (!blade) return;
-      // The skirt/boot crop shares the actor's ground contact. Exclude any
-      // blade pixels that touch the crop before adding the shoe material.
-      g.save();
-      g.globalCompositeOperation = 'destination-out';
-      g.lineWidth = 9;
-      g.lineCap = 'round';
-      g.beginPath(); g.moveTo(blade.tipX,blade.tipY);
-      g.lineTo(blade.x*2-blade.tipX,blade.y*2-blade.tipY);
-      g.stroke();
-      g.restore();
-    }
-  }));
-  atlases.push(await atlasPage(game,scope,boots,frames,3,atlasSizes));
+  // Boot dyes now live on the same weighted vertices as the moving ankles.
+  atlases.push(await atlasPage(game,scope,strideLayers(entries),frames,3,atlasSizes));
   finish('atlas');
   atlases.push(await atlasPage(game,scope,entries.filter(entry=>entry.group==='profession'),frames,4,atlasSizes));
   finish('atlas');
   atlases.push(await atlasPage(game,scope,entries.filter(entry=>entry.group==='campaignEnemy'),frames,5,atlasSizes));
   finish('atlas');
   for (const [alias,source] of Object.entries(aliases)) frames[alias] = frames[source];
-  for (const [alias,source] of Object.entries(aliases)) {
-    if (frames['boots:'+source]) frames['boots:'+alias] = frames['boots:'+source];
-  }
+
 
   const grounds={}, structures={};
   for (const [id,map] of Object.entries(maps)) {

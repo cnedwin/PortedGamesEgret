@@ -387,18 +387,23 @@ export const GAMES = [
   {
     id: 'fengshen', folder: 'FengshenChronicle', kind: '2d',
     scenes: [
-      { zh: '丹霞渡 · 断潮君的空心潮环', en: 'Danxia Ford · The Tidebreaker’s ring' },
       { zh: '西岐 · 玄甲、方士、游侠择业', en: 'Xiqi · Choose Vanguard, Ritualist, or Ranger' },
+      { zh: '演武旧营 · 方士以九霄雷庭迎战镇将', en: 'Training camp · The Ritualist unleashes Thunder Court' },
       { zh: '朝歌外城 · 镇门将的十字火线', en: 'Chaoge outer city · The Marshal’s crossfire' },
     ],
     zh: '封神 · 西岐战纪', en: 'Fengshen Chronicle',
     genre: { zh: '单机动作角色扮演', en: 'Single-player action RPG' },
-    summary: { zh: '操纵玄甲、方士或游侠，打过四章与多阶段首领，刷取战利品并精锻行装。', en: 'Fight four chapters and multi-phase bosses as a Vanguard, Ritualist, or Ranger. Find rare loot and forge better gear.' },
+    summary: { zh: '化身玄甲、方士或游侠，从西岐一路战至朝歌。搭配法宝与战技，精锻战利品，挑战十二道演武令，集齐金印。', en: 'Fight from Xiqi to Chaoge as a Vanguard, Ritualist or Ranger. Combine artifacts with class skills, forge your loot and earn gold seals in twelve combat challenges.' },
     features: [
       {
         title: { zh: "同画布原生界面", en: "Native UI on the game canvas" },
         description: { zh: "标题、存档、职业选择和战斗控件由白鹭 Play 绘制，与 2D 场景共享画布。转屏时原地重排，静止画面按需提交。", en: "Egret Play draws the title, saves, profession chooser and combat controls on the scene canvas. Rotation reflows it in place and settled screens draw on demand." },
         source: 'src/main.mjs',
+      },
+      {
+        title: { zh: "骨骼蒙皮与近战遮挡", en: "Skeletal animation and melee visibility" },
+        description: { zh: "Mesh2D 按关节权重带动角色，步幅跟随实际位移。敌人贴身时只淡化挡住主角的部分，保留兵器和出招轮廓。", en: "Mesh2D animates weighted joints, matching strides to distance travelled. In close combat only the area covering the hero fades, keeping the enemy’s weapon and attack silhouette visible." },
+        source: 'src/art/skin.mjs',
       },
       {
         title: { zh: "图集与纵深排序", en: "Atlases and depth sorting" },

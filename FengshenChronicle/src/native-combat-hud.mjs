@@ -1,192 +1,345 @@
 import { createActionControl, createMovementControl } from '@egret/engine/ui';
+import { createHudArt } from './art/hud.mjs';
 
 const skin = {
-  panel: 0x1e3029, panelAlpha: 0.91, text: 0xf5e6c5,
-  button: 0x34483e, buttonText: 0xffefca, disabled: 0x333c36,
-  accent: 0xe1b36f, track: 0x364a3f, radius: 6, size: 15
+  panel: 0x152829, panelAlpha: .92, text: 0xffedca, button: 0x2c5348, buttonText: 0xffefca,
+  disabled: 0x242f32, accent: 0xffdf87, track: 0x1b344e, radius: 2, size: 15
 };
-const bronze = { color: 0xb59059, width: 1 };
-const gold = 0xffd68b;
-const inert = () => {};
-const abilityIds = ['potion', 'artifact', 'class-skill', 'rage', 'attack'];
-const utilityIds = ['journal', 'inventory', 'pause'];
-const targets = [...utilityIds, ...abilityIds, 'quest-toggle', 'track', 'interact', 'pickup', 'compare-weapon', 'decline-weapon', 'joystick'];
+
+const abilities = ['potion', 'artifact', 'class-skill', 'rage', 'attack'];
+const utilities = ['journal', 'inventory', 'pause'];
+const keys = { journal: 'J', inventory: 'B', pause: 'Esc', potion: '1', artifact: 'Q', 'class-skill': 'X',
+  rage: 'R', attack: '空格', pickup: 'F', interact: 'E' };
+const targets = [...utilities, ...abilities, 'quest-toggle', 'track', 'interact', 'pickup', 'compare-weapon', 'decline-weapon', 'joystick'];
 const pointerSource = source => source === 'touch' || source === 'mouse' || source === 'pen';
 const ratio = value => Math.max(0, Math.min(1, Number(value) || 0));
+const cream = 0xfff4d6, gold = 0xffd686, mint = 0x9ce8d1;
 
-function countLabel(value) {
-  return value == null || value === '' ? '' : ` · ${String(value).replace(/^×?\s*/, '×')}`;
-}
-
-function layout(play, actions) {
+function layout(play, actions, data) {
   const scale = play.browser.screen.scale || 1;
   const unit = 1 / scale;
-  const width = play.safe.width * scale;
-  const height = play.safe.height * scale;
-  const margin = 9, gap = 6, utilityWidth = 50, tap = 47;
-  const edge = width - margin;
-  const utilities = 3 * utilityWidth + 2 * gap;
-  const heroWidth = Math.max(100, Math.min(225, width - utilities - 3 * margin));
-  const centerQuest = width >= 710 && height < 650;
-  const objectiveX = centerQuest ? heroWidth + margin * 2 : margin;
-  const objectiveY = centerQuest ? margin : 84;
-  const objectiveWidth = Math.min(330, centerQuest ? edge - utilities - margin - objectiveX : width - 2 * margin);
+  const width = Math.floor(play.safe.width * scale);
+  const height = Math.floor(play.safe.height * scale);
   const mobile = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
-  const stickSize = 82;
-  const reserveStick = mobile ? stickSize + 2 * margin : margin;
-  const abilityWidth = Math.max(tap, Math.min(64, Math.floor((edge - reserveStick - 4 * gap) / 5)));
-  const columns = Math.max(2, Math.min(5, Math.floor((edge - reserveStick + gap) / (abilityWidth + gap))));
-  const rows = Math.ceil(abilityIds.length / columns);
-  const actionY = height - margin - rows * (tap + gap) + gap;
-  const contextY = actionY - tap - gap;
-  const contextWidth = Math.min(185, (width - 2 * margin - gap) / 2);
-  const sideBoss = !centerQuest && height < 560 && width >= 512;
-  const bossWidth = Math.min(340, centerQuest ? heroWidth : sideBoss ? width - objectiveWidth - 3 * margin : width - 2 * margin);
-  const bossX = centerQuest ? margin : edge - bossWidth;
-  const bossY = centerQuest || sideBoss ? 83 : objectiveY + 177;
-  const bind = {};
-  const ui = [];
+  const narrow = width < 540;
+  const short = height < 480;
+  const roomy = width >= 950 && height >= 600;
+  const margin = narrow || short ? 6 : roomy ? 16 : 10;
+  const gap = narrow ? 3 : short ? 5 : 8;
+  const edge = width - margin;
+  const utilityWidth = narrow ? (width < 390 ? 44 : 49) : roomy ? 65 : 55;
+  const utilityHeight = narrow || short ? 58 : roomy ? 76 : 66;
+  const utilityX = edge - 3 * utilityWidth - 2 * gap;
+  const heroWidth = Math.min(roomy ? 320 : short ? 246 : 276, utilityX - 2 * margin);
+  const heroHeight = narrow || short ? 72 : roomy ? 90 : 80;
+  const stickSize = !mobile ? 0 : narrow ? Math.max(60, Math.min(92, width - 258)) : short ? 90 : 100;
+  const stickReserve = mobile ? stickSize + 2 * gap : 0;
+  const attackExtra = narrow ? 6 : short ? 10 : 18;
+  const rowSpace = width - 2 * margin - stickReserve;
+  const split = rowSpace < 5 * 44 + 4 * gap + attackExtra;
+  const columns = split ? 3 : 5;
+  const slot = Math.min(roomy ? 78 : short ? 57 : 68,
+    Math.floor((rowSpace - attackExtra - gap * (columns - 1)) / columns));
+  const slotHeight = Math.max(narrow ? 60 : 62, slot + 5);
+  const attackSize = Math.max(slotHeight, slot + attackExtra);
+  const rowHeight = attackSize + (split ? slotHeight + gap : 0);
+  const actionY = height - margin - rowHeight;
+  const actionX = edge - (columns - 1) * (slot + gap) - slot - attackExtra;
+  const contextY = height - margin - Math.max(rowHeight, stickSize) - 46 - gap;
+  const contextWidth = Math.min(195, Math.floor((width - 2 * margin - gap) / 2));
+  const role = data.professionId ?? 'guard';
+  const bind = {}, ui = [], art = [];
 
   function box(x, y, w, h) {
     return { x: x * unit, y: y * unit, width: w * unit, height: h * unit };
   }
 
-  function text(name, value, bounds, { size = 14, color = skin.text, bold = false, align = 'left', show, lines } = {}) {
-    bind[name] = { text: value, ...(show ? { visible: show } : {}) };
-    return { type: 'text', name, ...bounds, text: '', size: size * unit, color, bold, align,
-      ...(lines ? { paragraph: { fontFamilies: ['sans-serif'], locale: 'zh-CN', lineHeight: size * unit * 1.28, maxLines: lines } } : {}) };
+  function text(name, value, bounds, { size = 14, color = cream, bold = false, align = 'left', show } = {}) {
+    const dynamic = typeof value === 'function';
+    if (dynamic || show) bind[name] = { ...(dynamic ? { text: value } : {}), ...(show ? { visible: show } : {}) };
+    return { type: 'text', name, ...bounds, text: dynamic ? '' : value, size: size * unit, color, bold, align };
   }
 
-  function button(name, caption, bounds, { label, show, enabled, color = skin.button, size = 14 } = {}) {
-    bind[name] = {
-      text: caption,
-      ...(label ? { label } : {}), ...(show ? { visible: show } : {}),
-      ...(enabled ? { disabled: data => !enabled(data) } : {}),
-      tap: (_data, activation) => {
-        activation.stopPropagation();
-        actions[name]?.();
+  // Keep each line on the same native text path as the health and skill captions.
+  // At fractional world scales a packed paragraph can lose strokes inside a glyph.
+  function lines(name, value, bounds, { size, lines: count, show, ...style }) {
+    const width = Math.max(1, Math.floor((bounds.width / unit - 2) / size));
+    const lineHeight = bounds.height / count;
+    let previous, rows;
+    function row(d, index) {
+      const next = value(d) || '';
+      if (previous !== next) {
+        previous = next;
+        rows = [];
+        let rest = next;
+        while (rest.length > width && rows.length + 1 < count) {
+          // Prefer a complete sentence, reserving enough space for the remaining lines.
+          const minimum = Math.max(1, rest.length - width * (count - rows.length - 1));
+          const head = rest.slice(0, width);
+          let cut = head.lastIndexOf('。') + 1;
+          if (cut < minimum) cut = head.lastIndexOf('，') + 1;
+          if (cut < minimum) cut = width;
+          if (cut > 1 && /[，。、！？]/.test(rest[cut])) cut--;
+          rows.push(rest.slice(0, cut).trimEnd());
+          rest = rest.slice(cut).trimStart();
+        }
+        rows.push(rest);
       }
+      const offset = Math.floor((count - rows.length) / 2);
+      return rows[index - offset] ?? '';
+    }
+    return Array.from({ length: count }, (_, i) => {
+      const id = i ? name + '-' + i : name;
+      const part = text(id, d => row(d, i), { ...bounds, y: bounds.y + i * lineHeight, height: lineHeight },
+        { ...style, size, show });
+      // The semantic label is one complete message, including when the first row is for spacing.
+      if (i === 0) bind[id].label = value;
+      else part.semantic = false;
+      return part;
+    });
+  }
+
+  function panel(name, bounds, children, { motif, show, label, opacity = 1 } = {}) {
+    if (show || label) bind[name] = { ...(show ? { visible: show } : {}), ...(label ? { label } : {}) };
+    if (motif) art.push([name, motif, opacity]);
+    return { type: 'panel', name, layout: 'free', ...bounds, children };
+  }
+
+  function motif(name, pattern, bounds, opacity = 1) {
+    return { ...panel(name, bounds, [], { motif: pattern, opacity }), semantic: false };
+  }
+
+  function button(name, caption, bounds, children, { show, enabled, pattern } = {}) {
+    const label = d => caption(d) + (keys[name] ? '，快捷键 ' + keys[name] : '');
+    const control = panel(name, bounds, children, { label, show, motif: pattern });
+    if (enabled) bind[name].disabled = d => !enabled(d);
+    bind[name].tap = (_data, activation) => {
+      activation.stopPropagation();
+      // Press/hold owns pointer attacks. A keyboard or accessibility activation is a single strike.
+      if (name !== 'attack' || !pointerSource(activation.source)) actions[name]?.();
     };
-    return { type: 'button', name, ...bounds, color, text: '', size: size * unit, border: bronze };
+    return { ...control, role: 'button' };
   }
 
-  function image(name, url, bounds) {
-    bind[name] = { src: url, visible: data => Boolean(url(data)) };
-    return { type: 'image', name, ...bounds, src: './assets/gear/bronze-sword.webp' };
+  function keycap(id, x = 0, y = 0, compact = false) {
+    const key = keys[id], size = compact ? 11 : 13;
+    const w = (compact ? 18 : 22) + (key.length > 1 ? (id === 'attack' ? 13 : 10) : 0);
+    const h = compact ? 18 : 21;
+    return panel(id + '-keycap', box(x, y, w, h), [
+      text(id + '-key', key, box(0, 0, w, h), { size, align: 'center', bold: true, color: 0xffe2a3 })
+    ], { motif: 'key' });
   }
 
-  function panel(name, bounds, children, show, color = skin.panel) {
-    if (show) bind[name] = { visible: show };
-    return { type: 'panel', name, ...bounds, layout: 'free', card: true, color, border: bronze, children };
-  }
-
-  function bar(name, value, label, bounds, color) {
-    bind[name] = { value: data => ratio(value(data)), label };
+  function gauge(name, value, label, bounds, color) {
+    bind[name] = { value: d => ratio(value(d)), label };
+    art.push([name, 'glass', 1]);
     return { type: 'bar', name, ...bounds, value: 0, color };
   }
 
-  ui.push(panel('combat-player', box(margin, margin, heroWidth, 67), [
-    text('combat-profession', d => `${d.profession || ''}  ${d.level ?? ''}`, box(9, 5, heroWidth - 18, 18), { size: 15, bold: true }),
-    bar('combat-hp', d => d.hp, d => `生命 ${d.hpText ?? ''}`, box(9, 27, heroWidth - 18, 12), 0x9b4c49),
-    text('combat-hp-caption', d => d.hpText ?? '', box(9, 23, heroWidth - 18, 20), { size: 12, align: 'center' }),
-    bar('combat-xp', d => d.xp, () => '经验', box(9, 43, heroWidth - 18, 4), 0xca9d53),
-    text('combat-wallet', d => String(d.wallet ?? ''), box(9, 48, heroWidth - 18, 16), { size: 12, color: gold, align: 'right' })
-  ]));
-
-  utilityIds.forEach((id, index) => {
-    const caption = ['札记', '行囊', '暂停'][index];
-    ui.push(button(id, () => caption, box(edge - utilities + index * (utilityWidth + gap), margin, utilityWidth, tap)));
-  });
-
-  const detailShown = d => Boolean(d.questExpanded && d.questText);
-  ui.push(panel('combat-objective', box(objectiveX, objectiveY, objectiveWidth, 59), [
-    text('combat-map', d => d.mapName ?? '', box(9, 6, objectiveWidth - 72, 20), { size: 13, color: gold }),
-    text('combat-quest', d => d.questTitle ?? '', box(9, 26, objectiveWidth - 72, 25), { size: 15, bold: true }),
-    button('quest-toggle', d => d.questExpanded ? '收起' : '详情', box(objectiveWidth - 57, 6, 51, tap))
-  ]));
-  ui.push(button('track', d => d.routeLabel ?? '', box(objectiveX, objectiveY + 61, objectiveWidth, tap), {
-    show: d => Boolean(d.routeLabel)
-  }));
-  ui.push(panel('combat-objective-details', box(objectiveX, objectiveY + 113, objectiveWidth, 58), [
-    text('combat-quest-description', d => d.questText ?? '', box(9, 6, objectiveWidth - 18, 46), { size: 13, lines: 3 })
-  ], detailShown));
-
-  ui.push(panel('combat-boss', box(bossX, bossY, bossWidth, 37), [
-    text('combat-boss-name', d => d.bossName ?? '', box(9, 3, bossWidth - 18, 18), { size: 15, bold: true, align: 'center' }),
-    bar('combat-boss-hp', d => d.bossHp, d => `${d.bossName ?? ''}生命`, box(9, 25, bossWidth - 18, 5), 0xa95f4f)
-  ], d => Boolean(d.bossName), 0x502f2d));
-  ui.push(panel('combat-boss-alert', box(bossX, bossY + 39, bossWidth, 51), [
-    text('combat-boss-warning', d => d.bossWarning ?? '', box(8, 3, bossWidth - 16, 45), { size: 12, bold: true, lines: 3, align: 'center' })
-  ], d => Boolean(d.bossName && d.bossWarning), 0x71392d));
-  bind['combat-boss-alert'].color = d => d.bossFocus ? 0x8e4536 : 0x71392d;
-
-  const noticeWidth = Math.min(360, width - 2 * margin);
-  ui.push(panel('combat-notice', box((width - noticeWidth) / 2, Math.max(66, contextY - 42), noticeWidth, 37), [
-    text('combat-notice-label', d => d.notice ?? '', box(7, 3, noticeWidth - 14, 32), { size: 13, color: gold, align: 'center', lines: 2 })
-  ], d => Boolean(d.notice && !d.offer)));
-  const offerX=(width-noticeWidth)/2, offerY=Math.max(66,contextY-51);
-  ui.push(button('compare-weapon',d=>d.offer??'',box(offerX,offerY,noticeWidth-65,45),
-    {show:d=>Boolean(d.offer),color:0x406151,size:13}));
-  ui.push(button('decline-weapon',()=> '暂缓',box(offerX+noticeWidth-60,offerY,60,45),
-    {show:d=>Boolean(d.offer),size:13}));
-  ui.push(button('interact', d => d.interactLabel ?? '', box(edge - contextWidth, contextY, contextWidth, tap), {
-    show: d => Boolean(d.interactLabel), color: 0x635234
-  }));
-  ui.push(button('pickup', d => d.pickupLabel ?? '', box(edge - 2 * contextWidth - gap, contextY, contextWidth, tap), {
-    show: d => Boolean(d.pickupLabel)
-  }));
-
-  const abilities = {
-    potion: { caption: d => d.potionCount == null ? '回春' : `回春${countLabel(d.potionCount)}`,
-      label: d => `${d.potionName || '回春'}${countLabel(d.potionCount)}`, enabled: d => d.potionEnabled, icon: d => d.potionIcon },
-    artifact: { caption: d => d.skillClock || '法宝', label: d => `${d.skillName || '法宝'}${d.skillClock ? ` · ${d.skillClock}` : ''}`,
-      enabled: d => d.skillEnabled, icon: d => d.skillIcon },
-    'class-skill': { caption: d => d.classSkillClock || '职业技', label: d => `${d.classSkillName || '职业技'}${d.classSkillClock ? ` · ${d.classSkillClock}` : ''}`,
-      enabled: d => d.classSkillEnabled },
-    rage: { caption: d => d.rageLabel ? `怒 ${d.rageLabel}` : '怒技', label: d => `怒技${d.rageLabel ? ` · ${d.rageLabel}` : ''}`,
-      enabled: d => d.rageEnabled },
-    attack: { caption: () => '攻击', label: () => '攻击', icon: d => d.weaponIcon, color: 0x725334 }
-  };
-  abilityIds.forEach((id, i) => {
-    const row = Math.floor(i / columns), column = i % columns;
-    const rowCount = Math.min(columns, abilityIds.length - row * columns);
-    const x = edge - (rowCount - column) * (abilityWidth + gap) + gap;
-    const y = actionY + row * (tap + gap);
-    const { caption, label, enabled, icon, color } = abilities[id];
-    if (!icon) {
-      ui.push(button(id, caption, box(x, y, abilityWidth, tap), { label, enabled, color, size: 13 }));
-      return;
-    }
-    // A single native hit target spans the illustration and its full caption.
-    bind[id] = { label, ...(enabled ? { disabled: d => !enabled(d) } : {}), tap: (_data, activation) => {
-      activation.stopPropagation();
-      if (id !== 'attack' || !pointerSource(activation.source)) actions[id]?.();
-    } };
-    ui.push({ ...panel(id, box(x, y, abilityWidth, tap), [
-      image(id + '-art', icon, box((abilityWidth - 20) / 2, 3, 20, 20)),
-      text(id + '-caption', caption, box(1, 23, abilityWidth - 2, 20), { size: 12, align: 'center', bold: id === 'attack' })
-    ], undefined, color ?? skin.button), role: 'button' });
-  });
-
-  if (mobile) {
-    bind.joystick = { label: () => '移动摇杆', pointerOnly: true, tap: inert };
-    ui.push({ ...panel('joystick', box(margin, height - margin - stickSize, stickSize, stickSize), [
-      panel('joystick-thumb', box(24, 24, 34, 34), [], undefined, 0x71886e)
-    ]), role: 'group' });
+  const portrait = heroWidth >= 187 ? Math.min(heroHeight, heroWidth - 133) : 0;
+  const left = portrait || 11;
+  const span = heroWidth - left - 16;
+  const small = heroHeight === 72;
+  const top = small ? 6 : 8, barY = small ? 26 : roomy ? 34 : 29;
+  const barH = small ? 17 : roomy ? 21 : 18;
+  const xpY = barY + barH + 3;
+  const barText = small ? 12 : 13;
+  const hero = [
+    motif('combat-tablet', 'plaque', box(portrait / 2, 0, heroWidth - portrait / 2, heroHeight)),
+    text('combat-profession', d => d.profession + '  ' + d.level, box(left, top, span, barY - top - 1),
+      { size: span < 139 ? 12 : roomy ? 18 : 15, bold: true, color: gold }),
+    text('combat-wallet', d => d.wallet, box(left, top, span - 9, barY - top - 1),
+      { size: span < 139 ? 11 : 13, color: 0xffdb90, align: 'right' })
+  ];
+  if (portrait) hero.push(motif('combat-portrait', role + '-portrait', box(0, (heroHeight - portrait) / 2, portrait, portrait)));
+  for (const [id, title, y, color] of [['hp', '生命', barY, 0xb82f29], ['xp', '经验', xpY, 0x186aaf]]) {
+    const name = 'combat-' + id;
+    const amount = d => d[id + 'Text'] ?? Math.round(ratio(d[id]) * 100) + '%';
+    hero.push(
+      gauge(name, d => d[id], d => title + ' ' + amount(d), box(left, y, span, barH), color),
+      text(name + '-label', title, box(left + 6, y, 32, barH), { size: barText, bold: true, color: id === 'xp' ? 0xbfe9ff : cream }),
+      text(name + '-caption', amount, box(left + 34, y, span - 41, barH), { size: barText, align: 'right', bold: true })
+    );
   }
-  return { description: { label: '战斗界面', uiScale: false, skin, root: { type: 'panel', layout: 'free', width: 'fill', height: 'fill', children: ui } }, bind, mobile, unit, stickSize };
+  ui.push(panel('combat-player', box(margin, margin, heroWidth, heroHeight), hero, { label: () => '角色状态' }));
+
+  utilities.forEach((id, i) => {
+    const title = ['札记', '行囊', '暂停'][i];
+    const w = utilityWidth, h = utilityHeight, icon = Math.round(h * .49);
+    ui.push(button(id, () => title, box(utilityX + i * (w + gap), margin, w, h), [
+      motif(id + '-icon', id, box((w - icon) / 2 + 1, 11, icon, icon)),
+      text(id + '-caption', title, box(0, h - 24, w, 20), { size: narrow || short ? 12 : 14, bold: true, align: 'center' }),
+      keycap(id, 0, 0, !roomy)
+    ], { pattern: 'utility' }));
+  });
+
+  // Keep both route and quest details available without occupying a second column of the field.
+  const questY = margin + heroHeight + gap;
+  const questW = Math.min(width - margin * 2, roomy ? 336 : short ? Math.max(265, Math.min(300, Math.floor(width * .4))) : 314);
+  const questH = short ? 54 : roomy ? 63 : 58;
+  const routeW = Math.floor(questW * .42);
+  const titleW = questW - routeW;
+  const questSize = questW < 288 ? 12 : roomy ? 16 : 14;
+  const longTitle = d => d.questTitle.length > 12;
+  const foldLabel = d => d.questExpanded ? '收起' : '详情';
+  const destination = d => (d.routeLabel ?? '').replace(/^寻路\s*·\s*/, '').replace(/^前往/, '').replace(/^归营阵\s*·\s*/, '');
+  ui.push(panel('combat-objective', box(margin, questY, questW, questH), [
+    button('quest-toggle', d => foldLabel(d) + ' · ' + d.mapName + ' · ' + d.questTitle, box(0, 0, titleW, questH), [
+      text('combat-map', d => d.mapName, box(20, 6, titleW - 59, 18), { size: 12, color: mint }),
+      text('combat-quest-fold', foldLabel, box(titleW - 43, 6, 35, 18), { size: 12, align: 'right', color: gold }),
+      text('combat-quest', d => d.questTitle, box(20, 22, titleW - 28, questH - 27),
+        { size: questSize, bold: true, show: d => !longTitle(d) }),
+      ...lines('combat-quest-progress', d => d.questTitle.replaceAll(' · ', ' '), box(20, 22, titleW - 28, questH - 23),
+        { size: 12, lines: 2, show: longTitle })
+    ]),
+    button('track', d => d.routeLabel || '寻路', box(titleW, 3, routeW - 4, questH - 6), [
+      motif('route-emblem', 'route', box(9, (questH - 26) / 2, 20, 20)),
+      text('route-caption', '寻 路', box(29, 5, routeW - 43, 17), { size: 12, color: mint, align: 'center' }),
+      text('route-target', destination, box(29, 20, routeW - 43, questH - 31), { size: routeW < 130 ? 12 : 14, align: 'center', color: gold, bold: true })
+    ], { show: d => Boolean(d.routeLabel), pattern: 'jade' })
+  ], { motif: 'plaque', label: () => '任务追踪' }));
+  const detailH = 70;
+  const oneLine = d => d.questText.length * 14 <= questW - 36;
+  ui.push(panel('combat-objective-details', box(margin, questY + questH, questW, detailH), [
+    panel('short-detail', box(0, 0, questW, 43), [
+      text('combat-quest-short', d => d.questText, box(18, 0, questW - 36, 43), { size: 14 })
+    ], { motif: 'strip', opacity: .93, show: oneLine }),
+    panel('long-detail', box(0, 0, questW, detailH), [
+      ...lines('combat-quest-description', d => d.questText, box(18, 10, questW - 36, detailH - 14), { size: 14, lines: 3 })
+    ], { motif: 'strip', opacity: .93, show: d => !oneLine(d) })
+  ], { show: d => Boolean(d.questExpanded && d.questText) }));
+
+  // The upper warning must clear both the objective and utilities, even on a short landscape phone.
+  const available = utilityX - questW - margin * 3;
+  const besideHero = available >= 220;
+  const besideQuest = !besideHero && width - questW - margin * 3 >= 200;
+  const bossW = besideHero ? Math.min(384, available)
+    : besideQuest ? Math.min(310, width - questW - margin * 3) : Math.min(365, width - margin * 2);
+  const bossX = besideHero ? Math.max(margin * 2 + questW, Math.floor((width - bossW) / 2))
+    : besideQuest ? edge - bossW : (width - bossW) / 2;
+  const bossY = besideHero ? margin : besideQuest ? questY : questY + questH + gap;
+  const stackBoss = !besideHero && !besideQuest;
+  const bossTop = d => (bossY + (stackBoss && d.questExpanded && d.questText ? (oneLine(d) ? 43 : detailH) : 0)) * unit;
+  ui.push(panel('combat-boss', box(bossX, bossY, bossW, 47), [
+    text('combat-boss-name', d => d.bossName, box(14, 6, bossW - 28, 22), { size: 16, bold: true, align: 'center' }),
+    gauge('combat-boss-hp', d => d.bossHp, d => d.bossName + '生命', box(19, 30, bossW - 38, 9), 0xe84432)
+  ], { motif: 'cinnabar', show: d => Boolean(d.bossName) }));
+  ui.push(panel('combat-boss-alert', box(bossX, bossY + 47, bossW, 65), [
+    ...lines('combat-boss-warning', d => d.bossWarning, box(15, 8, bossW - 30, 51), { size: roomy ? 15 : 13, lines: 3, align: 'center', bold: true })
+  ], { motif: 'cinnabar', show: d => Boolean(d.bossName && d.bossWarning) }));
+
+  const toastX = mobile ? margin + stickSize + gap : margin;
+  const spare = actionX - gap - toastX;
+  const besideActions = spare >= 130 && !narrow;
+  const noticeWidth = Math.min(322, besideActions ? spare : width - 2 * margin);
+  const noticeX = besideActions ? Math.min((width - noticeWidth) / 2, actionX - gap - noticeWidth) : (width - noticeWidth) / 2;
+  const noticeH = noticeWidth < 235 ? 59 : 45;
+  const oneLineNotice = d => d.notice.length * 15 <= noticeWidth - 40;
+  const noticeY = besideActions ? height - margin - (attackSize + noticeH) / 2 : contextY - noticeH - gap;
+  ui.push(panel('combat-notice', box(noticeX, noticeY, noticeWidth, noticeH), [
+    text('combat-notice-label', d => d.notice, box(14, 0, noticeWidth - 28, noticeH),
+      { size: roomy ? 15 : 14, bold: true, color: gold, align: 'center', show: oneLineNotice }),
+    ...lines('combat-notice-long', d => d.notice, box(15, 7, noticeWidth - 30, noticeH - 10),
+      { size: 12.5, color: gold, align: 'center', lines: noticeH > 50 ? 3 : 2, show: d => !oneLineNotice(d) })
+  ], { show: d => Boolean(d.notice && !d.offer), motif: 'plaque', opacity: .95 }));
+  const inlineOffer = besideActions && spare >= 258;
+  const offerW = Math.min(388, inlineOffer ? spare : width - 2 * margin);
+  const offerX = inlineOffer ? Math.min((width - offerW) / 2, actionX - gap - offerW) : (width - offerW) / 2;
+  const offerY = inlineOffer ? height - margin - (attackSize + 48) / 2 : contextY - 48 - gap;
+  ui.push(button('compare-weapon', d => d.offer || '比较兵器', box(offerX, offerY, offerW - 66, 48), [
+    ...lines('compare-label', d => d.offer, box(13, 7, offerW - 92, 34), { size: 13, lines: 2, align: 'center' })
+  ], { show: d => Boolean(d.offer), pattern: 'jade' }));
+  ui.push(button('decline-weapon', () => '暂缓', box(offerX + offerW - 63, offerY, 63, 48), [
+    text('decline-label', '暂缓', box(0, 0, 63, 48), { size: 13, align: 'center' })
+  ], { show: d => Boolean(d.offer), pattern: 'caption' }));
+  for (const id of ['interact', 'pickup']) {
+    const interact = id === 'interact';
+    const label = d => d[id + 'Label'] || (interact ? '互动' : '拾取');
+    const x = edge - contextWidth - (interact ? 0 : contextWidth + gap);
+    ui.push(button(id, label, box(x, contextY, contextWidth, 46), [
+      keycap(id, 8, 13),
+      text(id + '-caption', label, box(32, 0, contextWidth - 41, 46), {
+        size: contextWidth < 175 ? 12 : 14, align: 'center', bold: true
+      })
+    ], { show: d => Boolean(d[id + 'Label']), pattern: interact ? 'cinnabar' : 'jade' }));
+  }
+
+  const specs = {
+    potion: { caption: d => d.potionName, badge: d => d.potionCount, enabled: d => d.potionEnabled, icon: d => d.potionIcon },
+    artifact: { caption: d => d.skillName, badge: d => d.skillClock || (d.skillEnabled ? '' : '未装备'),
+      enabled: d => d.skillEnabled, icon: d => d.skillIcon },
+    'class-skill': { caption: d => d.classSkillName, badge: d => d.classSkillClock, enabled: d => d.classSkillEnabled },
+    rage: { caption: d => d.rageEnabled ? '怒技' : '怒气', badge: d => d.rageLabel, enabled: d => d.rageEnabled },
+    attack: { caption: () => '攻击', icon: d => d.weaponIcon }
+  };
+  abilities.forEach((id, i) => {
+    const { caption, badge, enabled, icon } = specs[id];
+    const attack = id === 'attack', rage = id === 'rage';
+    const w = attack ? slot + attackExtra : slot;
+    const h = attack ? attackSize : slotHeight;
+    const topRow = split && i < 2;
+    const x = topRow ? actionX + i * (slot + gap) : edge - slot - attackExtra - (4 - i) * (slot + gap);
+    const y = topRow ? actionY : height - margin - h;
+    const smallSlot = w < 64;
+    const imageSize = Math.floor(Math.min(w - 5, h - 16) * (attack ? .83 : .8));
+    const iconBox = box((w - imageSize) / 2, (h - imageSize - 12) / 2, imageSize, imageSize);
+    const label = d => [caption(d), rage && d.rageName, badge?.(d), attack && '长按连击'].filter(Boolean).join(' · ');
+    const symbol = icon ? icon(data) : rage ? 'rage' : role;
+    const children = [motif(id + '-art', symbol, iconBox)];
+    if (enabled) children.push({
+      ...panel(id + '-cooldown', box(5, 5, w - 10, h - 12), [], { show: d => !enabled(d) }),
+      color: 0x0b141c, alpha: .27
+    });
+    if (badge) {
+      const counter = rage || id === 'potion';
+      const badgeW = counter ? Math.min(w - 18, smallSlot ? 31 : 36) : Math.min(w - 7, 48);
+      const badgeH = smallSlot ? 17 : 20;
+      const badgeBox = counter ? box(w - badgeW, 0, badgeW, badgeH) : box((w - badgeW) / 2, h - 22 - badgeH, badgeW, badgeH);
+      children.push(panel(id + '-badge', badgeBox, [
+        text(id + '-amount', badge, box(0, 0, badgeW, badgeH), { size: badgeW < 29 ? 10 : smallSlot ? 11 : 12, color: gold, bold: true, align: 'center' })
+      ], { show: d => Boolean(badge(d)), motif: 'key' }));
+    }
+    if (rage) children.push(gauge('rage-meter', d => d.rage, () => '怒气', box(6, h - 27, w - 12, 5), 0xf69335));
+    if (attack) children.push(motif('attack-gleam', 'attack-ring', box(0, 0, w, h), .34));
+    children.push(
+      motif(id + '-ribbon', 'caption', box(0, h - 22, w, 22)),
+      text(id + '-caption', caption, box(0, h - 22, w, 22), { size: attack ? 15 : w < 48 ? 11 : smallSlot ? 12 : 13, align: 'center', bold: true }),
+      keycap(id, 0, 0, smallSlot)
+    );
+    ui.push(button(id, label, box(x, y, w, h), children, { pattern: id + '-ring', enabled }));
+  });
+
+  const thumbSize = Math.ceil(stickSize * .42);
+  if (mobile) {
+    const offset = (stickSize - thumbSize) / 2;
+    ui.push(panel('joystick', box(margin, height - margin - stickSize, stickSize, stickSize), [
+      motif('joystick-thumb', 'thumb', box(offset, offset, thumbSize, thumbSize))
+    ], { motif: 'stick' }));
+    bind.joystick = { label: () => '移动摇杆', pointerOnly: true, tap: () => {} };
+  } else if (noticeX > 330) {
+    ui.push(panel('combat-movement', box(margin, height - margin - 45, 269, 45), [
+      text('combat-movement-keys', 'WASD / 方向键 移动     Shift 慢走', box(0, 0, 269, 45),
+        { size: 13, align: 'center', bold: true, color: gold })
+    ], { motif: 'plaque', opacity: .9, label: () => '移动方式' }));
+  }
+  const root = { type: 'panel', layout: 'free', width: 'fill', height: 'fill', children: ui };
+  return { description: { label: '战斗界面', uiScale: false, skin, root }, bind, mobile, unit, stickSize, thumbSize, art, bossTop };
 }
 
-/** Keep the HUD display objects and input contacts stable as combat values change. */
-export function createCombatHud(play, { semantics, actions, paragraphCache }) {
+/** Keep native display objects, focus and contacts stable as combat values change. */
+export async function createCombatHud(play, { semantics, actions, paragraphCache }) {
   let data, view, hold, movement, stopLayout, mobile = false;
   let vector = { x: 0, y: 0 };
+  const ornaments = await createHudArt(play.browser);
+  let detach, placeBoss;
 
   function releaseView() {
     hold?.dispose();
     movement?.dispose();
     hold = movement = undefined;
     vector = { x: 0, y: 0 };
+    detach?.();
+    detach = placeBoss = undefined;
     view?.close();
     view = undefined;
   }
@@ -194,25 +347,35 @@ export function createCombatHud(play, { semantics, actions, paragraphCache }) {
   function arrange() {
     const priorFocus = view?.focused;
     releaseView();
-    const metrics = layout(play, actions);
+    const metrics = layout(play, actions, data);
     mobile = metrics.mobile;
     view = play.show(metrics.description, { state: () => data, bind: metrics.bind, paragraphCache });
+    detach = ornaments.mount(view, metrics.art);
+    placeBoss = () => {
+      const y = metrics.bossTop(data);
+      view.get('combat-boss').y = y;
+      view.get('combat-boss-alert').y = y + 47 * metrics.unit;
+    };
+    placeBoss();
     const pointer = play.browser.pointer;
-    hold = createActionControl({ input: pointer, target: view.get('attack'), onPressChange: pressed => actions.attackHeld?.(pressed) });
+    const gleam = view.get('attack-gleam');
+    gleam.alpha = 0;
+    hold = createActionControl({ input: pointer, target: view.get('attack'), onPressChange(pressed) {
+      gleam.alpha = pressed ? 1 : 0;
+      actions.attackHeld?.(pressed);
+      play.invalidate();
+    } });
     if (mobile) {
       const ring = view.get('joystick'), thumb = view.get('joystick-thumb');
-      const { unit, stickSize } = metrics;
+      const { unit, stickSize, thumbSize } = metrics;
       const radius = stickSize * unit / 2;
-      const center = { x: radius, y: radius };
-      ring.graphics.clear().beginFill(skin.panel, 0.77).drawCircle(radius, radius, radius).endFill()
-        .lineStyle(unit, bronze.color, 0.88).drawCircle(radius, radius, radius - unit);
-      thumb.graphics.clear().beginFill(0x71886e, 0.92).drawCircle(17 * unit, 17 * unit, 17 * unit).endFill()
-        .lineStyle(unit, gold, 0.76).drawCircle(17 * unit, 17 * unit, 16 * unit);
-      movement = createMovementControl({ input: pointer, target: ring, radius: 34 * unit, deadZone: 6 * unit, center,
+      const travel = (stickSize - thumbSize) * unit / 2;
+      movement = createMovementControl({ input: pointer, target: ring, radius: radius * .8, deadZone: 6 * unit,
+        center: { x: radius, y: radius },
         onMovement(next) {
           vector = next;
-          thumb.x = (24 + vector.x * 21) * unit;
-          thumb.y = (24 + vector.y * 21) * unit;
+          thumb.x = (1 + vector.x) * travel;
+          thumb.y = (1 + vector.y) * travel;
           play.invalidate();
         }
       });
@@ -224,8 +387,11 @@ export function createCombatHud(play, { semantics, actions, paragraphCache }) {
 
   function render(next) {
     if (view && Object.keys(next).every(key => Object.is(data[key], next[key]))) return;
+    const rearm = !!view && (data.weaponIcon !== next.weaponIcon || data.skillIcon !== next.skillIcon);
     data = next;
+    if (rearm) return arrange();
     if (view) {
+      placeBoss();
       view.refresh();
       return;
     }

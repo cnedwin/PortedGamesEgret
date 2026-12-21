@@ -76,7 +76,7 @@ export const MATRIX = {
     },
     {
      "game": "FengshenChronicle",
-     "file": "FengshenChronicle/src/view.mjs"
+     "file": "FengshenChronicle/src/art/hud.mjs"
     },
     {
      "game": "FivePhases",

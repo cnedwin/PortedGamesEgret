@@ -1,7 +1,11 @@
 const CUES = [
   'attack', 'hit', 'hero-hurt', 'artifactCast', 'artifactHit', 'artifactReturn', 'enemyAttack',
-  'telegraphBoss', 'rareLoot', 'pickup', 'equip', 'quest', 'heal', 'death', 'victory', 'ui'
+  'telegraphBoss', 'rareLoot', 'pickup', 'equip', 'quest', 'heal', 'death', 'victory', 'ui',
+  'step', 'bow', 'sigil', 'arrowHit', 'ward', 'volley', 'arc', 'rage', 'oathWon'
 ];
+const levels = {hit:.64, arrowHit:.62, attack:.86, ward:.57, volley:.6, arc:.46, rage:.61, step:.82, ui:.8};
+const accents = new Set(['hero-hurt','artifactHit','rareLoot','victory','oathWon','telegraphBoss','rage','arc','volley','ward']);
+const vary = new Set(['attack','hit','bow','step','arrowHit']);
 const SCENES = ['city', 'trail', 'boss'];
 const defaults = { music: .55, effects: .8 };
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -170,25 +174,29 @@ export function createSound(storage) {
         else applyScene();
       } else if (bus) bus.gain.setTargetAtTime(mix.effects,context.currentTime,.02);
     },
-    play(type, pan = 0) {
+    play(type, pan = 0, velocity = 1) {
       const clip = clips.get(type);
-      if (muted || !visible || !mix.effects || !clip || context.state !== 'running' || active.size >= 10) return;
+      // Reserve the last voices for boss tells and feedback that affects survival.
+      if (muted || !visible || !mix.effects || !clip || context.state !== 'running' ||
+          active.size >= (type === 'step' ? 3 : accents.has(type) ? 10 : 7)) return;
       const now = context.currentTime;
-      if (now - (last.get(type) ?? -1) < (type === 'ui' ? .09 : .075)) return;
+      if (now - (last.get(type) ?? -1) < (type === 'step' ? .13 : type === 'hit' ? .11 : .08)) return;
       last.set(type,now);
       const voice = context.createBufferSource();
       voice.buffer = clip;
-      if (type === 'attack' || type === 'hit') voice.playbackRate.value = .97 + Math.random() * .07;
+      if (vary.has(type)) voice.playbackRate.value = .95 + Math.random() * .1;
+      const gain = context.createGain();
+      gain.gain.value = (levels[type] ?? 1) * clamp(velocity,0,1);
       const stereo = context.createStereoPanner();
       stereo.pan.value = clamp(pan,-.72,.72);
-      voice.connect(stereo).connect(bus);
-      voice.onended = () => { active.delete(voice); voice.disconnect(); stereo.disconnect(); };
+      voice.connect(gain).connect(stereo).connect(bus);
+      voice.onended = () => { active.delete(voice); voice.disconnect(); gain.disconnect(); stereo.disconnect(); };
       active.add(voice);
       voice.start();
       lastCue = type;
       triggered++;
-      if (['hero-hurt','artifactHit','rareLoot','victory'].includes(type)) {
-        duckUntil = performance.now() + 260;
+      if (accents.has(type)) {
+        duckUntil = Math.max(duckUntil, performance.now() + (type === 'rage' || type === 'oathWon' ? 540 : 260));
         animateMix();
       }
     },

@@ -148,13 +148,18 @@ try {
   await nativeBaseline('native-city-desktop', 'native Xiqi HUD screenshot');
 
   await page.locator('#stage').focus();
-  await page.keyboard.down('KeyD');
-  await page.waitForTimeout(500);
-  await page.keyboard.up('KeyD');
-  assert((await inspect()).state.hero.x > initial.state.hero.x + 50);
-  await page.keyboard.down('KeyA');
-  await page.waitForTimeout(500);
-  await page.keyboard.up('KeyA');
+  // The simulation caps catch-up per frame. Compare both directions over
+  // half a second of game time, including on slow software renderers.
+  for (const [code,sign] of [['KeyD',1],['KeyA',-1]]) {
+    await page.keyboard.down(code);
+    try {
+      const before = (await inspect()).state;
+      await page.waitForFunction(time => egretGame.inspect().state.time >= time + .5, before.time, {timeout:6500});
+      const after = (await inspect()).state;
+      const distance = sign*(after.hero.x - before.hero.x);
+      assert(distance > 50 && Math.abs(distance - before.hero.speed * (after.time - before.time)) < 5);
+    } finally { await page.keyboard.up(code); }
+  }
   checks.push([true, 'real keyboard input moves the character in both directions']);
 
   const elder = MAPS.city.npcs.find(npc => npc.id === 'elder');
@@ -175,6 +180,20 @@ try {
   await waitPhase('play');
   checks.push([true, 'the visible quest route walks to Jiang Shang, then the nearby action accepts his quest and ring']);
   checks.push([true, 'two illustrated dialogue positions and dismissal work through normal controls']);
+
+  await page.keyboard.press('j');
+  await waitPhase('journal');
+  await page.locator('#oath-tab').click();
+  assert.equal(await page.locator('.order-card').count(), 3);
+  await page.locator('#order-trial-union').click();
+  await waitPhase('play');
+  assert.equal((await inspect()).state.oaths.selected, 'trial-union');
+  await mainPart('track', part => actionable(part) && /演武旧营/.test(part.name));
+  await page.keyboard.press('j');
+  await page.getByRole('button', {name:'撤令'}).click();
+  await waitPhase('play');
+  assert.equal((await inspect()).state.oaths.selected, null);
+  checks.push([true, 'the journal accepts an order, routes to the camp and lets the player revoke it']);
 
   await clickMain('artifact');
   await page.waitForFunction(() => window.egretGame.inspect().state.artifact.cooldown > 0);

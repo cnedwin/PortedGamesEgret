@@ -20,7 +20,7 @@ Choose a class, speak with Jiang Shang, and take the ring. Six banishments revea
 
 | 操作 · Action | 键鼠 · Keyboard and mouse | 触屏 · Touch |
 |---|---|---|
-| 移动 · Move | WASD、方向键，或点击地面寻路 · keys or click the ground | 左侧摇杆，或点地面 · stick or tap the ground |
+| 移动 · Move | WASD、方向键，按住 Shift 慢走，或点地寻路 · Hold Shift to walk, or click the ground | 左摇杆轻推慢走、推满奔跑，或点地寻路 · Tilt to walk, push fully to run, or tap the ground |
 | 任务引导 · Quest route | 点「寻路」，靠近后交谈或传送 · Route, then interact when close | 同左 · same |
 | 接战 · Engage | 点击敌人追击与普攻 · click an enemy | 点敌人 · tap an enemy |
 | 攻击 · Attack | 空格或「攻击」· Space or Attack | 「攻击」· Attack |
@@ -28,11 +28,16 @@ Choose a class, speak with Jiang Shang, and take the ring. Six banishments revea
 | 职业技能 · Class skill | X 或职业技能键 · X or the named skill | 「玄甲震阵」「缚雷符阵」或「追星穿云」|
 | 怒技 · Rage | R 或「怒技」· R or Rage | 「怒技」· Rage |
 | 回血 · Heal | 1 或「回春散」· 1 or Healing Powder | 「回春散」· Healing Powder |
-| 交谈、传送、拾取 · Interact and collect | 走近后点对应按钮 · use the nearby action | 对应按钮 · nearby action |
+| 交谈、传送、拾取 · Interact and collect | E 交互，F 拾取 · E to interact, F to collect | 对应按钮 · nearby action |
+| 任务与演武 · Quests and challenges | J 打开札记 · J for the journal | 点「札记」· Tap Journal |
 | 行囊 · Bag | B 或「行囊」· B or Bag | 点「行囊」· Tap Bag |
 | 暂停与存档 · Pause and save | Esc 或「暂停」· Esc or Pause | 「暂停」· Pause |
 
 行囊分为「装备」「属性」「道具」。点武器、副手、护甲、战靴、戒印或主动法宝栏筛选同部位物品，穿戴前可看属性差值。「属性」展示基础能力与装备加成，「道具」可以指定使用回春散或回春丹，也能查看材料和任务物品。乾坤圈五秒冷却，回风幡有三次近身脉冲与短暂护体，八秒冷却。造成伤害及受击累积怒气，满怒可用有短前摇的范围怒技。按 J 打开札记可切换追踪主任务或支线。
+
+左上红条为生命，蓝条为升级经验。怒技图标的金条显示怒气。取得乾坤圈后，在西岐打开「札记 → 演武令」，每次领一令。可先选「合锋」，对演武镇将各命中一次法宝和职业技，再击败他。四处战场各有三令，依次赢得铜、银、金印可读三段军中旧事。失手仍能完成原任务，回城后可以换令或再战。
+
+Red shows health, blue shows experience, and the gold gauge on the ultimate tracks Rage. After receiving the ring, open Journal → Orders in Xiqi. Start with Combined Strike by hitting the camp general with both your artifact and class skill before defeating him. Each of the four arenas offers three orders. Earn bronze, silver and gold on separate victories to reveal three stories per order. A failed order does not block the campaign.
 
 药铺每十二文出售一份回春散，8 级可买恢复 65 气血的回春丹。用药键优先选够用的较小剂量，缺口超过所有持有的规格时使用效果最强的一种。铁铺卖基础兵器和护具，杂货商卖基础战靴与戒环。三家店在 4、8、12 级逐级开放货品。稀有、史诗、传说装备来自战斗，部分装备是剧情固定奖励。铁铺在 3、7、11 级开放精锻、重锻和百炼，以同部位未装备的基础装备、甲片和铜钱合成带随机词条的装备。回城恢复气血并至少补给到三份回春散。力竭回城保留已拾装备与任务进度。
 
@@ -51,7 +56,8 @@ The pause menu has separate music and effects controls and a global mute. Three 
 | `play`、`renderMode: 'on-demand'` | 标题和游戏世界共用一张 2D 画布，静止画面按需提交，转屏时原地调整相机 · a shared canvas for title and gameplay, on-demand drawing while settled, camera reflow on rotation | `src/main.mjs` |
 | `game.show`、`createMovementControl`、`createActionControl` | 原生标题、存档位、职业卡和战斗 HUD，附带键盘焦点、语义投影和触点取消 · native title, save slots, professions and combat interface with keyboard focus, accessible semantics and contact cancellation | `src/native-front-ui.mjs`, `src/native-combat-hud.mjs` |
 | `play`、`game.show`、`view.replaceChildren`、`createBrowserSemantics` | 行囊、商店和铁匠铺由原生按需绘制层承载，含键控集合、图片地址绑定、段落密度、滚动与命名焦点 · native on-demand inventory, shop and forge with keyed rows, bound images, paragraph density, scrolling and named focus | `src/native-rpg-ui.mjs`, `src/inventory-ui.mjs`, `src/commerce-ui.mjs` |
-| `Bitmap` | 角色动作、场景、掉落与法宝图集 · actors, scenery, loot and artifact atlases | `src/view.mjs` |
+| `Mesh2D`、`createSharedGeometry2D` | 角色关节权重、随位移变化的步态、持械定位和近战局部遮挡 · joint weights, distance-based strides, weapon grips and local occlusion | [动作 · Motion](src/art/motion.mjs), [蒙皮 · Skin](src/art/skin.mjs), [步态 · Strides](src/art/stride.mjs), [显示 · View](src/view.mjs) |
+| `Bitmap` | 场景、掉落、法宝图集和战斗图标 · scenery, loot, artifacts and combat icons | [场景 · View](src/view.mjs), [图标 · HUD](src/art/hud.mjs) |
 | `DisplayObjectContainer` | 地面、预警、按纵深排序的人物与建筑 · ground, warnings and depth-sorted actors/scenery | `src/view.mjs` |
 | `Sprite.graphics` | 敌人预警圈、路径与血条 · warnings, paths and health bars | `src/view.mjs` |
 | `createSharedMaterial2D` | 受击闪光与法宝着色 · impact flashes and artifact tint | `src/view.mjs` |

@@ -168,8 +168,13 @@
   </section>
   <div class="overlay" id="journal-panel" hidden>
     <section class="card journal-card" role="dialog" aria-modal="true" aria-labelledby="journal-title">
-      <header><h2 id="journal-title">西岐札记</h2><button id="journal-close">关闭</button></header>
+      <header><h2 id="journal-title">西岐札记</h2><button id="journal-close">收卷 <kbd>J</kbd></button></header>
+      <div class="journal-tabs">
+        <button id="story-tab" aria-controls="journal-entries">征途与委托</button>
+        <button id="oath-tab" aria-controls="oath-book">演武令</button>
+      </div>
       <div id="journal-entries"></div>
+      <div id="oath-book" hidden></div>
     </section>
   </div>
   <div class="overlay" id="pause-panel" hidden>
@@ -177,7 +182,7 @@
       <h2 id="pause-title">暂歇</h2>
       <p id="save-status" role="status"></p>
       <div class="menu">
-        <button class="primary" id="resume">继续战斗</button>
+        <button class="primary" id="resume">继续战斗 <kbd>Esc</kbd></button>
         <button id="save">保存进度</button>
         <button id="audio" aria-pressed="true">声音开启</button>
         <label class="mix-control"><span>配乐</span><input id="music-volume" type="range" min="0" max="100" aria-label="配乐音量"></label>
@@ -197,7 +202,7 @@
     <section class="card compact" role="dialog" aria-modal="true" aria-labelledby="victory-title">
       <p class="chapter" id="victory-chapter">古道除祟</p><h2 id="victory-title">邪将已伏</h2>
       <p id="victory-text">拾取掉落的镇邪印，回西岐向姜尚复命。</p>
-      <button class="primary" id="victory-continue">返回战场</button>
+      <button class="primary" id="victory-continue">返回战场 <kbd>Esc</kbd></button>
     </section>
   </div>
   <noscript>请启用 JavaScript 后进入西岐。</noscript>

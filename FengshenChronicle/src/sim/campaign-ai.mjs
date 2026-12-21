@@ -5,8 +5,11 @@ function segmentDistance(point,x1,y1,x2,y2){
 }
 /** Geometry shared by live attacks and focused rule tests. A safe circle must
  * contain the complete player's collision disc, including at a ring edge. */
+export function insideSafeZone(point,mark,actorRadius=18){
+ return Boolean(mark.safeZones?.some(zone=>distance(point,zone)+actorRadius<=zone.radius));
+}
 export function forecastHits(point,mark,actorRadius=18){
- if(mark.safeZones?.some(zone=>distance(point,zone)+actorRadius<=zone.radius))return false;
+ if(insideSafeZone(point,mark,actorRadius))return false;
  if(mark.shape==='ring')return distance(point,mark)<=mark.radius+actorRadius&&distance(point,mark)+actorRadius>mark.innerRadius;
  if(mark.shape==='cross'){
   const width=(mark.width??70)/2+actorRadius,r=mark.radius;

@@ -14,7 +14,7 @@ body { margin: 0; overscroll-behavior: none; }
 button { font: inherit; }
 button {
   color: #f4e6c6; border: 1px solid #9e8958; border-radius: 5px;
-  background: linear-gradient(#34403a, #202923); min-height: 42px; padding: 8px 14px;
+  background: linear-gradient(#34403a, #202923); min-height: 44px; padding: 8px 14px;
   cursor: pointer; touch-action: manipulation;
 }
 button:hover:not(:disabled) { border-color: #ffe4a2; filter: brightness(1.18); }
@@ -26,7 +26,7 @@ button:focus-visible { outline: 2px solid #fbda8e; outline-offset: 3px; }
 #field { position: absolute; inset: 0; overflow: hidden; }
 #stage { display: block; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 #field { background: #192524; }
-#field.title-backdrop { background: linear-gradient(90deg,#101d1d 3%,#132223c9 37%,#101e1d16 72%),
+#field.title-backdrop { background: linear-gradient(90deg,#091b20 0%,#092026e0 21%,#0a1c2290 39%,#0c151714 69%),linear-gradient(0deg,#0b1b1dc9,transparent 38%),
   url("./assets/title.webp") 62% center / cover no-repeat #202a2a; }
 #boot-fallback {
   position: absolute; left: var(--left); bottom: var(--bottom); padding: 10px 15px;
@@ -35,12 +35,15 @@ button:focus-visible { outline: 2px solid #fbda8e; outline-offset: 3px; }
 #boot-retry { min-height: 44px; }
 h2,p { margin: 0; }
 .chapter { font-size: 13px; letter-spacing: .23em; color: #e0b673; }
-kbd { font: inherit; font-size: 10px; color: #d9c49e; border: 1px solid #a5916066; padding: 0 3px; border-radius: 3px; margin-left: 3px; }
+kbd { font: inherit; font-size: 13px; color: inherit; border: 1px solid #a5916066; padding: 0 3px; border-radius: 3px; margin-left: 3px; }
 @media (max-width: 620px) and (orientation: portrait) {
-  #field.title-backdrop { background: linear-gradient(0deg,#101d1d 7%,#142124d0 43%,#11202216 80%),
-    url("./assets/title.webp") 68% top / cover no-repeat #162425; }
+  #field.title-backdrop { background: linear-gradient(0deg,#091b20 3%,#081b21fa 21%,#081b20b3 43%,#11202208 72%),
+    url("./assets/title.webp") 96% top / cover no-repeat #162425; }
 }
 @media (pointer: coarse) { kbd { display: none; } }
+@media (min-aspect-ratio: 2/1) {
+  #field.title-backdrop { background-position: center,center,62% 12%; }
+}
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: #0c1515a8; }
 .card { width: min(480px, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain; padding: clamp(17px, 4vw, 28px); border: 1px solid #b89f64; border-radius: 7px; background: linear-gradient(145deg,#29392f, #192221); box-shadow: 0 13px 42px #070f0dc4; }
 .card.compact { width: min(355px, 100%); text-align: center; }
@@ -107,3 +110,129 @@ kbd { font: inherit; font-size: 10px; color: #d9c49e; border: 1px solid #a591606
   .dialogue-npc { top: var(--top); }
 }
 @media (prefers-reduced-motion: reduce) { .dialogue-overlay figure { transition: none; } }
+#victory-panel.earned-seal .card {
+  background: radial-gradient(ellipse at 50% 0, #71513195, transparent 68%), linear-gradient(160deg, #19393a, #0e1c24);
+  border: 1px solid #ffe5a6;
+  box-shadow: inset 0 0 0 4px #1a272c, inset 0 0 0 5px #d7a65385, 0 18px 65px #000b;
+}
+#victory-panel.earned-seal #victory-chapter {
+  color: #ffdd8b;
+  letter-spacing: .13em;
+  font-weight: bold;
+}
+#victory-panel.earned-seal #victory-text { white-space: pre-line; line-height: 1.9; }
+
+/* Dark lacquer, rubbed edges and two fine brass rules also frame the dialogue. */
+.card, .dialogue-caption {
+  border: 1px solid #deb66e;
+  border-radius: 3px;
+  background: radial-gradient(ellipse at 35% -35%,#27625acc,transparent 62%),
+    linear-gradient(138deg,#142f32fa,#091c24fc 64%,#192b2efa);
+  box-shadow: 0 12px 56px #010f12b3,inset 0 0 0 4px #102128,inset 0 0 0 5px #c6974b68;
+}
+.card h2, .dialogue-caption h2, .order-card h3 {
+  font-family: "STKaiti","Kaiti SC",KaiTi,"Songti SC",serif;
+  letter-spacing: .08em; color:#ffe3a5; font-weight:700;
+}
+.card h2 {font-size:clamp(23px,3.2vw,32px)}
+.card p, #dialogue-text {color:#fff1d9; line-height:1.6}
+.card p {font-size:15px}
+.dialogue-caption {max-height:calc(100% - var(--top) - var(--bottom)); overflow-y:auto}
+.dialogue-caption h2::before, .card h2::before {
+  content:''; display:inline-block; width:8px;height:8px; background:#da6242;
+  box-shadow:0 0 0 2px #172929,0 0 0 3px #c7a465;transform:rotate(45deg);
+  margin: 0 15px 4px 4px;
+}
+button {color:#fff2d2;background:linear-gradient(#234744,#172f33);border-color:#ab8d53;border-radius:2px}
+button.primary, button[aria-pressed="true"]:not(#audio) {
+  color:#fff3cd; background:linear-gradient(#a7492a,#7a291d);
+  border-color:#f1bf71; box-shadow:inset 0 0 0 2px #511d15,inset 0 0 0 3px #dc96536b;
+}
+button:disabled {opacity:1; color:#c2c5b6; background:#192c30; border-color:#586560}
+.dialogue-caption h2 {font-size:clamp(24px,3vw,30px)}
+#dialogue-options button {flex:1 1 135px;line-height:1.42}
+#dialogue-close {z-index:1}
+#dialogue-next {display:block;margin-left:auto}
+.menu {gap:10px}
+.mix-control {min-height:44px; font-size:15px;color:#fff1dc}
+.mix-control input {min-height:42px; margin:0}
+.journal-card {
+  width:min(834px,100%); height:min(640px,100%); display:flex; flex-direction:column;
+  padding:clamp(15px,2.2vw,26px); gap:14px; overflow:hidden;
+}
+.journal-tabs,.order-maps {display:flex;gap:6px}
+.journal-tabs button,.order-maps button {flex:1; padding:6px 3px}
+.journal-tabs button {font-weight:700; font-size:16px; letter-spacing:.06em}
+#oath-book,#journal-entries {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#af9057 #1b3130; padding:4px 6px 8px 3px; scroll-padding-block:9px}
+#journal-entries {margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content}
+#journal-entries article, .order-card {
+  position:relative; padding:15px; background:linear-gradient(124deg,#1a3a39,#112a2f);
+  border:1px solid #7d7755; border-radius:2px;
+}
+#journal-entries article:has(button:disabled),.order-card.current {border-color:#f7ce82; box-shadow:inset 3px 0 #f3c376}
+#journal-entries h3,.order-card h3 {font-size:19px;color:#ffda91;margin:0}
+#journal-entries article button {min-width:92px;margin-top:8px}
+.order-maps button {font-size:15px}
+.order-line,.order-actions {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.order-line span {font-size:14px;color:#ffdc9b;white-space:nowrap}
+.order-line p,.order-card p {margin:12px 0;font-size:15px}
+.order-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.order-card {display:flex;flex-direction:column}
+.order-card h3 {font-size:21px}
+.order-card .tactics {border-top:1px solid #6f7657; padding-top:10px;color:#c9e2cf;margin-top:0;font-size:14px}
+.order-actions {margin-top:auto}
+.order-actions button {flex:1; padding:6px}
+.order-card details {margin:0 0 10px}
+.order-card summary {min-height:44px;cursor:pointer;color:#fbd794;font-size:14px}
+.order-card details p {font-size:14px;color:#ffe6bf}
+.order-card[data-rank="金印"] {background:linear-gradient(135deg,#62361e,#1d3030 64%)}
+.order-note {padding:14px 0 0; color:#e9d6ae}
+@media (max-width:700px) {
+  #journal-entries,.order-cards {grid-template-columns:1fr}
+  .journal-card {gap:9px}
+  .order-maps button {font-size:14px}
+  .order-maps {gap:3px}
+  .order-line p {font-size:14px}
+  .order-card {padding:12px}
+}
+@media (orientation:landscape) and (max-height:490px) {
+  .journal-card {display:grid;grid-template-columns:1fr 1fr;grid-template-rows:44px minmax(0,1fr);gap:8px 16px}
+  .journal-card header {grid-area:1/2}
+  .journal-card .journal-tabs {grid-area:1/1}
+  .journal-card h2 {font-size:21px}
+  #journal-entries,#oath-book {grid-area:2/1/3/3}
+  #pause-panel .card {width:min(650px,100%);padding:13px 20px}
+  #pause-panel .menu {grid-template-columns:1fr 1fr;gap:6px 15px}
+  #pause-panel .card p {margin:4px 0 7px}
+  #pause-panel h2 {font-size:23px}
+  #effects-volume {min-width:0}
+  .order-card {padding:10px}
+  .order-line {flex-wrap:wrap;gap:4px}
+  .order-card h3 {font-size:18px}
+  .order-line span {font-size:13px}
+}
+@media (min-width:710px) and (max-height:395px) {
+  #journal-panel {padding: max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  .journal-card {padding:8px 12px}
+  #oath-book {
+    display:grid; grid-template-columns:92px minmax(0,1fr); column-gap:10px;
+    grid-template-rows:auto 1fr auto;
+    padding:0 5px 5px 0;
+  }
+  .order-maps {grid-area:1/1/4/2;flex-direction:column;gap:3px;align-self:start;position:sticky;top:0}
+  .order-maps button {padding:2px 4px}
+  .order-cards,.order-note,#oath-book>.order-line {grid-column:2}
+  #oath-book>.order-line {flex-wrap:nowrap}
+  .order-cards {gap:7px}
+  .order-line p,.order-card p {font-size:14px;line-height:1.42;margin:4px 0}
+  .order-card {padding:6px 9px}
+  .order-card .tactics {padding-top:4px;line-height:1.35;font-size:13px}
+  .order-card details {margin-bottom:2px}
+  .order-card summary {display:list-item;line-height:44px;font-size:13px}
+  .order-actions {gap:5px}
+  .order-actions button {font-size:14px}
+  #victory-panel .card {width:min(554px,90%);padding:12px 18px}
+  #victory-panel .card h2 {font-size:23px;margin:4px 0}
+  #victory-panel .card p {margin:3px 0 6px}
+  #victory-panel.earned-seal #victory-text {line-height:1.52}
+}

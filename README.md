@@ -136,9 +136,9 @@ Race a lion kart through misty streets, lantern gates and terraced tea fields. S
 
 ### 封神 · 西岐战纪 · Fengshen Chronicle
 
-操纵玄甲、方士或游侠，打过四章与多阶段首领，刷取战利品并精锻行装。
+化身玄甲、方士或游侠，从西岐一路战至朝歌。搭配法宝与战技，精锻战利品，挑战十二道演武令，集齐金印。
 
-Fight four chapters and multi-phase bosses as a Vanguard, Ritualist, or Ranger. Find rare loot and forge better gear.
+Fight from Xiqi to Chaoge as a Vanguard, Ritualist or Ranger. Combine artifacts with class skills, forge your loot and earn gold seals in twelve combat challenges.
 
 [在线试玩 / Play](https://cnedwin.github.io/PortedGamesEgret/FengshenChronicle/) · [案例实景](https://cnedwin.github.io/PortedGamesEgret/#/fengshen) · [English case study](https://cnedwin.github.io/PortedGamesEgret/?lang=en#/fengshen) · [游戏指南 / Guide](FengshenChronicle/README.md)
 
