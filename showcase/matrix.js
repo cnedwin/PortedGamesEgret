@@ -12,6 +12,7 @@ const WORDS = {
     brand: '白鹭游戏案例',
     all: '全部游戏',
     engine: '引擎源码',
+    official: '白鹭官网',
     langButton: 'EN',
     langLabel: 'Switch to English',
     title: '引擎能力矩阵',
@@ -60,6 +61,7 @@ const WORDS = {
     brand: 'Egret Showcase',
     all: 'All games',
     engine: 'Engine source',
+    official: 'Egret website',
     langButton: '中文',
     langLabel: '切换到中文',
     title: 'Engine capability matrix',
@@ -241,6 +243,7 @@ function render() {
   button.textContent = t.langButton;
   button.setAttribute('aria-label', t.langLabel);
   $('.brand').href = $('.catalog-link').href = './?lang=' + lang;
+  $('.official-site').href = lang === 'en' ? 'https://egret.com/english/' : 'https://egret.com/';
   $('.matrix-filters').setAttribute('aria-label', t.filterLabel);
   search.placeholder = t.placeholder;
   setOptions(game, [['', t.all], ...MATRIX.games.map((folder) => [folder, nameOf(folder)])]);

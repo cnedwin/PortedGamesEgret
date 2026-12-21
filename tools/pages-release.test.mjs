@@ -102,6 +102,24 @@ test('the staged manifest binds a full commit to actual public bytes', async t =
   await assert.rejects(createRelease(root, 'abcdef0'), /full commit SHA/);
 });
 
+test('mirror inventory tracks exact public paths, changes and removals without recursive receipts', async t => {
+  const root = await site(t);
+  await mkdir(join(root, 'Demo 甲'));
+  await writeFile(join(root, '.do-not-serve'), 'private');
+  const file = join(root, 'Demo 甲', 'a.bin.pack');
+  await writeFile(file, Buffer.from([0, 255, 10]));
+  const a = await createRelease(root, commit);
+  const rows = JSON.parse(await readFile(join(root, 'demo-files.json'))).entries;
+  assert.equal(rows.length, VERIFIED_FILES.length + 1);
+  assert.deepEqual(rows[0].slice(0, 2), ['Demo 甲/a.bin.pack', 3]);
+  assert.deepEqual(await createRelease(root, commit), a);
+  await writeFile(file, Buffer.from([1, 255, 10]));
+  assert.notEqual((await createRelease(root, commit)).mirror, a.mirror);
+  await rm(file);
+  await createRelease(root, commit);
+  assert.equal(JSON.parse(await readFile(join(root, 'demo-files.json'))).entries.length, VERIFIED_FILES.length);
+});
+
 test('public verification rejects an old manifest or a stale file even if HTTP succeeds', async t => {
   const root = await site(t);
   const expected = await createRelease(root, commit);
@@ -116,6 +134,9 @@ test('public verification rejects an old manifest or a stale file even if HTTP s
   await verifyRelease(publicUrl, expected, request());
   assert.ok(requests.every(item => item.cache === 'no-store'));
   assert.ok(requests.some(item => item.path === 'index.html'));
+  await assert.rejects(verifyRelease(publicUrl, expected, request({
+    'demo-files.json': 'stale inventory',
+  })), /mirror inventory/);
   await assert.rejects(verifyRelease(publicUrl, expected, request({
     [VERSION_FILE]: JSON.stringify({ ...expected, commit: 'b'.repeat(40) }),
   })), /public commit/);
