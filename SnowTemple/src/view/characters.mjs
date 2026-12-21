@@ -11,6 +11,7 @@ const CHARACTER_BODY = createAssetType('snowtemple.character-body', (value) =>
   value !== null && typeof value === 'object' && ROLES.includes(value.kind) &&
   (typeof value.error === 'string' || (value.parts?.length > 0 && typeof value.dispose === 'function')));
 const registered = new WeakMap();
+const requestLimits = new WeakMap();
 
 function bodyParts(root, palette) {
   const parts = [];
@@ -35,7 +36,7 @@ function bodyParts(root, palette) {
   return parts;
 }
 
-async function loadCharacter(assets, kind, level, signal) {
+async function loadCharacter(assets, kind, level, { signal, progress }) {
   const images = [];
   let asset, abandoned = false;
   const dispose = () => {
@@ -49,7 +50,7 @@ async function loadCharacter(assets, kind, level, signal) {
   };
   try {
     signal.throwIfAborted();
-    const { status, bytes } = await assets.readBytes(PATH + kind + '-' + level + '.glb', { signal });
+    const { status, bytes } = await assets.readBytes(PATH + kind + '-' + level + '.glb', { signal, onProgress: progress });
     if (status < 200 || status >= 300) throw Error('Character HTTP ' + status);
     signal.throwIfAborted();
     asset = await loadGltf3D(new Uint8Array(bytes), {
@@ -78,7 +79,9 @@ async function loadCharacter(assets, kind, level, signal) {
 
 async function loadScopedCharacter(assets, ref, context) {
   const [, kind, level] = ref.id.split('/');
-  const deadline = assetDeadline(context.signal, 15000, 'Character request timed out');
+  const limit = requestLimits.get(ref);
+  const deadline = assetDeadline(context.signal, limit ?? (kind === 'hero' ? 6500 : 15000),
+    'Character request timed out', limit ?? 20000);
   const { signal } = deadline;
   let interrupt;
   let body;
@@ -89,7 +92,7 @@ async function loadScopedCharacter(assets, ref, context) {
       signal.addEventListener('abort', interrupt, { once: true });
     });
     // Decoders may finish after cancellation. loadCharacter closes any late image.
-    body = await Promise.race([loadCharacter(assets, kind, level, signal), cancelled]);
+    body = await Promise.race([loadCharacter(assets, kind, level, deadline), cancelled]);
     signal.throwIfAborted();
     return body;
   } catch (error) {
@@ -103,8 +106,8 @@ async function loadScopedCharacter(assets, ref, context) {
   }
 }
 
-async function loadCharacterIndex(assets, pageSignal) {
-  const deadline = assetDeadline(pageSignal, 8000, 'Character request timed out');
+async function loadCharacterIndex(assets, pageSignal, timeoutMs = 20000) {
+  const deadline = assetDeadline(pageSignal, timeoutMs, 'Character request timed out');
   const { signal } = deadline;
   try {
     signal.throwIfAborted();
@@ -118,9 +121,9 @@ async function loadCharacterIndex(assets, pageSignal) {
 }
 
 /** Start the bounded asset group for the optional bodies advertised at this detail. */
-export async function loadCharacterGroup(assets, engine, roleScope, level, pageSignal, { requested = ROLES, available } = {}) {
+export async function loadCharacterGroup(assets, engine, roleScope, level, pageSignal, { requested = ROLES, available, timeoutMs } = {}) {
   if (!LEVELS.includes(level)) throw Error('Unknown character detail: ' + level);
-  available ??= await loadCharacterIndex(assets, pageSignal);
+  available ??= await loadCharacterIndex(assets, pageSignal, timeoutMs);
   pageSignal?.throwIfAborted();
   const roles = ROLES.filter((kind) => requested.includes(kind) && Array.isArray(available?.[kind]) && available[kind].includes(level));
   if (!registered.has(engine.assets)) {
@@ -133,6 +136,7 @@ export async function loadCharacterGroup(assets, engine, roleScope, level, pageS
     throw Error('Character asset transport changed for this engine');
   }
   const refs = roles.map((kind) => createAssetRef(CHARACTER_BODY, 'snowtemple-character/' + kind + '/' + level));
+  if (timeoutMs !== undefined) for (const ref of refs) requestLimits.set(ref, timeoutMs);
   const group = engine.createAssetGroup(roleScope, refs, { concurrency: 2 });
   if (pageSignal) {
     const abort = () => group.dispose();
@@ -145,20 +149,19 @@ export async function loadCharacterGroup(assets, engine, roleScope, level, pageS
 }
 
 /** Resolve the opening body before the first scene, regardless of the speed of other roles. */
-export async function loadOpeningCharacter(assets, engine, roleScope, level, pageSignal, timeoutMs = 6500) {
-  const deadline = assetDeadline(pageSignal, timeoutMs, 'Character request timed out');
+export async function loadOpeningCharacter(assets, engine, roleScope, level, pageSignal, timeoutMs) {
   let available;
   try {
-    available = await loadCharacterIndex(assets, deadline.signal);
-    const { group } = await loadCharacterGroup(assets, engine, roleScope, level, deadline.signal, { requested: ['hero'], available });
+    // Each request has its own idle deadline. A second wall-clock deadline
+    // around the whole group would still cancel healthy streamed downloads.
+    available = await loadCharacterIndex(assets, pageSignal, timeoutMs);
+    const { group } = await loadCharacterGroup(assets, engine, roleScope, level, pageSignal, { requested: ['hero'], available, timeoutMs });
     const [lease] = await group.ready;
-    deadline.signal.throwIfAborted();
-    return { available, hero: lease?.value ?? { error: 'Hero is missing from the character index' } };
+    pageSignal?.throwIfAborted();
+    const hero = lease?.value;
+    return { available, hero: hero?.parts ? hero : { error: hero?.error ?? 'Hero is missing from the character index' } };
   } catch (cause) {
     pageSignal?.throwIfAborted();
-    const error = deadline.signal.reason ?? cause;
-    return { available, hero: { error: String(error?.message ?? error) } };
-  } finally {
-    deadline.dispose();
+    return { available, hero: { error: String(cause?.message ?? cause) } };
   }
 }

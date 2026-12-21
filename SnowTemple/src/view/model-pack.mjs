@@ -17,9 +17,9 @@ function layout(index) {
   return scene > 0 && Number.isSafeInteger(total) ? { entries, scene, total } : null;
 }
 
-async function fullPack(assets, name, signal) {
+async function fullPack(assets, name, signal, onProgress) {
   signal?.throwIfAborted();
-  const { status, bytes } = await assets.readBytes(name, { signal, version: PACK_VERSION });
+  const { status, bytes } = await assets.readBytes(name, { signal, version: PACK_VERSION, onProgress });
   signal?.throwIfAborted();
   if (status < 200 || status >= 300) throw new Error('Model pack HTTP ' + status);
   return { bin: bytes, offset: 0 };
@@ -63,7 +63,7 @@ async function loadScenePack(assets, name, index, signal) {
   return { ranges, spans: [scene ?? await fullPack(assets, name, signal)] };
 }
 
-export async function loadModelPack(assets, level, replacementBodies, signal) {
+export async function loadModelPack(assets, level, replacementBodies, signal, onProgress) {
   signal?.throwIfAborted();
   const name = 'models-' + level;
   // The index and binary must both use the offsets from the split scene packs.
@@ -75,7 +75,7 @@ export async function loadModelPack(assets, level, replacementBodies, signal) {
   // Start the scene transfer as soon as its offsets are known. External GLBs decode independently.
   const packed = replacementBodies
     ? manifest.then((index) => loadScenePack(assets, filename, index, signal))
-    : fullPack(assets, filename, signal).then((span) => ({ spans: [span] }));
+    : fullPack(assets, filename, signal, onProgress).then((span) => ({ spans: [span] }));
   const [index, candidates, { ranges, spans }] = await Promise.all([
     manifest, replacementBodies, packed
   ]);

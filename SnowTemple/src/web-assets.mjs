@@ -7,8 +7,28 @@ export function createSnowWebAssets(browser = globalThis, base = new URL('../ass
     return url;
   }
 
+  let lastTransfer = 0;
+  // Observe the decoded stream as it is consumed. Do not clone a large file
+  // or count receipt of the headers as a successful body transfer.
+  function bodyBytes(response, signal, onProgress) {
+    if (!onProgress || !response.body?.pipeThrough || typeof TransformStream !== 'function') {
+      return response.arrayBuffer();
+    }
+    const observed = response.body.pipeThrough(new TransformStream({
+      transform(bytes, target) {
+        if (bytes.byteLength) {
+          lastTransfer = performance.now();
+          onProgress();
+        }
+        target.enqueue(bytes);
+      }
+    }), { signal });
+    return new Response(observed).arrayBuffer();
+  }
+
   return {
-    async readBytes(name, { signal, range, version } = {}) {
+    get lastTransfer() { return lastTransfer; },
+    async readBytes(name, { signal, range, version, onProgress } = {}) {
       const headers = range ? { Range: 'bytes=' + range.start + '-' + range.end } : undefined;
       mark?.('bytes.' + name + '.request');
       const response = await browser.fetch(address(name, version), { signal, headers });
@@ -23,7 +43,7 @@ export function createSnowWebAssets(browser = globalThis, base = new URL('../ass
         }
         offset = range.start;
       }
-      const bytes = response.ok ? await response.arrayBuffer() : undefined;
+      const bytes = response.ok ? await bodyBytes(response, signal, onProgress) : undefined;
       mark?.('bytes.' + name + '.read');
       return { status, offset, bytes };
     },

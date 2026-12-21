@@ -8,6 +8,8 @@ import { createSnowWebAssets } from '../src/web-assets.mjs';
 const { createEngine } = await import('@egret/engine');
 const { createWorld3DHost } = await import('@egret/engine/webgl2/world3d');
 const { loadCharacterGroup, loadOpeningCharacter } = await import('../src/view/characters.mjs');
+const { loadStockCharacters } = await import('../src/view/models.mjs');
+const { loadPropAtlas } = await import('../src/view/prop-atlas.mjs');
 const hero = await readFile(new URL('../assets/characters/hero-low.glb', import.meta.url));
 
 async function setup(t, fetchAsset, decode) {
@@ -112,4 +114,100 @@ test('a slow opening request yields a stable fallback and cancels its hero load'
   assert.deepEqual(first.available, { hero: ['low'], lu: ['low'] });
   assert.deepEqual(first.hero, { error: 'Character request timed out' });
   await stopped.promise;
+});
+
+// Advance only the loading timers. Real streams, the asset group, the GLB
+// parser and the decoder callbacks all run between the simulated network ticks.
+function steppedClock(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  return async ms => {
+    t.mock.timers.tick(ms);
+    await new Promise(resolve => setImmediate(resolve));
+  };
+}
+
+test('slow first bytes and a long active transfer keep the selected hero', async t => {
+  const advance = steppedClock(t);
+  let stream, signal;
+  const { assets, engine, scope } = await setup(t, async (url, options) => {
+    if (url.pathname.endsWith('index.json')) return Response.json({ hero: ['low'] });
+    signal = options.signal;
+    return new Response(new ReadableStream({ start(c) { stream = c; } }));
+  }, async () => ({ width: 1, height: 1, close() {} }));
+  const opening = loadOpeningCharacter(assets, engine, scope, 'low');
+  await advance(0);
+  await advance(11000);
+  for (let offset = 0; offset < hero.length; offset += 220000) {
+    assert.equal(signal.aborted, false);
+    stream.enqueue(hero.subarray(offset, offset + 220000));
+    await advance(0);
+    await advance(5000);
+  }
+  stream.close();
+  const first = await opening;
+  assert.ok(first.hero.parts.length > 0);
+  assert.equal(signal.aborted, false);
+  assert.ok(assets.lastTransfer > 0);
+});
+
+test('a stalled hero stream falls back, empty chunks cannot keep it alive', async t => {
+  const advance = steppedClock(t);
+  let stream, cancelled;
+  const { assets, engine, scope } = await setup(t, async url => {
+    if (url.pathname.endsWith('index.json')) return Response.json({ hero: ['low'] });
+    return new Response(new ReadableStream({
+      start(c) { stream = c; c.enqueue(hero.subarray(0, 256)); },
+      cancel(reason) { cancelled = reason; }
+    }));
+  }, () => assert.fail('A partial GLB must not be decoded'));
+  const opening = loadOpeningCharacter(assets, engine, scope, 'low');
+  await advance(0);
+  await advance(5000);
+  stream.enqueue(new Uint8Array());
+  await advance(0);
+  await advance(1501);
+  assert.deepEqual((await opening).hero, { error: 'Character request timed out' });
+  assert.equal(cancelled.name, 'TimeoutError');
+});
+
+test('stock bodies finish on a slow connection even when the external hero is unavailable', async t => {
+  const advance = steppedClock(t);
+  const stock = await readFile(new URL('../assets/models-stock-characters.bin', import.meta.url));
+  const index = await readFile(new URL('../assets/models-stock-characters.json', import.meta.url));
+  let stream;
+  const assets = createSnowWebAssets({ fetch: async url => url.pathname.endsWith('.json')
+    ? new Response(index) : new Response(new ReadableStream({ start(c) { stream = c; } })) });
+  const pending = loadStockCharacters(assets);
+  await advance(0);
+  for (const data of [stock.subarray(0, 256), stock.subarray(256, 4096), stock.subarray(4096)]) {
+    await advance(16000);
+    stream.enqueue(data);
+    await advance(0);
+  }
+  stream.close();
+  const models = await pending;
+  assert.ok(models.hero && models.lu && models.bow);
+});
+
+test('atlas files have independent idle windows and release completed images on a partial stall', async t => {
+  const advance = steppedClock(t);
+  const streams = [], cancelled = [];
+  let closed = 0;
+  const assets = createSnowWebAssets({
+    fetch: async url => new Response(new ReadableStream({
+      start(c) { streams.push(c); c.enqueue(Uint8Array.of(1)); },
+      cancel() { cancelled.push(url.pathname.split('/').at(-1)); }
+    })),
+    Blob, createImageBitmap: async () => ({ width: 1, height: 1, close() { closed++; } })
+  });
+  const atlas = loadPropAtlas(assets, 'high');
+  await advance(0);
+  await advance(6000);
+  for (const s of streams.slice(1)) s.enqueue(Uint8Array.of(2));
+  await advance(0);
+  await advance(2500);
+  assert.deepEqual(cancelled, ['high-color.png']);
+  for (const s of streams.slice(1)) s.close();
+  assert.equal(await atlas, null);
+  assert.equal(closed, 2);
 });

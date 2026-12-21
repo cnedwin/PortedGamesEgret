@@ -441,7 +441,9 @@ async function main() {
     await page.yieldTask();
     const started = performance.now();
     while (!yardReady || (chapter === 4 && !templeReady)) {
-      if (performance.now() - started > 25000 || roleLifetime.signal.aborted) throw new Error('Cast not ready');
+      // The next group can still be receiving data on a slow connection.
+      if (roleLifetime.signal.aborted || characterStatus.phase === 'failed' ||
+          performance.now() - Math.max(started, assets.lastTransfer) > 35000) throw new Error('Cast not ready');
       await new Promise(resolve => page.nextFrame(resolve));
     }
     markBoot('chapter' + chapter + '.build');

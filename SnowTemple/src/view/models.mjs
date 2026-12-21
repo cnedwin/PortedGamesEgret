@@ -9,9 +9,9 @@ import { assetDeadline } from './asset-deadline.mjs';
 const linearColor = Float32Array.from({ length: 256 }, (_, value) => Math.pow(value / 255, 2.2));
 
 /** Read scene geometry and the stock body of any character unavailable as a GLB. */
-export async function loadModels(assets, level = 'high', replacementBodies, signal, { mark, yieldTask } = {}) {
+export async function loadModels(assets, level = 'high', replacementBodies, signal, { mark, yieldTask, onProgress } = {}) {
   mark?.('scene.request');
-  const { index, skip, spans } = await loadModelPack(assets, level, replacementBodies, signal);
+  const { index, skip, spans } = await loadModelPack(assets, level, replacementBodies, signal, onProgress);
   mark?.('scene.unpack.begin');
   const models = {};
   const sliceMs = 8;
@@ -69,9 +69,10 @@ export async function loadModels(assets, level = 'high', replacementBodies, sign
 
 /** Shared stock bodies, needed only when an external character is unavailable. */
 export async function loadStockCharacters(assets, pageSignal) {
-  const deadline = assetDeadline(pageSignal, 8000, 'Stock character request timed out');
+  // With no external body, these bytes are the only playable fallback.
+  const deadline = assetDeadline(pageSignal, 20000, 'Stock character request timed out', 30000);
   try {
-    return await loadModels(assets, 'stock-characters', undefined, deadline.signal);
+    return await loadModels(assets, 'stock-characters', undefined, deadline.signal, { onProgress: deadline.progress });
   } finally {
     deadline.dispose();
   }
