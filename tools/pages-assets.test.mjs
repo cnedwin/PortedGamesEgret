@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -32,6 +33,22 @@ function site(t) {
   for (const path of ['JY/third-party/fflate/index.js', 'JY/third-party/fflate/LICENSE']) put(path, source(path));
   return { root, put, read: name => readFileSync(join(root, name), 'utf8') };
 }
+
+test('only the snow entry carries a backup digest for the shipped large compressed bytes', t => {
+  const { root, put, read } = site(t);
+  const data = randomBytes(300 * 1024);
+  for (const game of ['SnowTemple', 'FPS']) {
+    put(game + '/index.html', html);
+    put(game + '/assets/models.bin', Buffer.concat([data, data]));
+  }
+  put('SnowTemple/tools/look.html', html);
+  packSite(root);
+  const pack = readFileSync(join(root, 'SnowTemple/assets/models.bin.pack'));
+  const token = 'sha256-' + createHash('sha256').update(pack).digest('base64');
+  assert.ok(read('SnowTemple/index.html').includes(JSON.stringify({ 'assets/models.bin.pack': token })));
+  assert.ok(!read('SnowTemple/tools/look.html').includes(token));
+  assert.ok(!read('FPS/index.html').includes(token));
+});
 
 test('the export replaces only reviewed assets, counts actual savings and preserves the JY worker routes', async t => {
   const { root, put, read } = site(t);

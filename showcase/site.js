@@ -13,7 +13,7 @@ const WORDS = {
     brand: '白鹭游戏案例', heroEngine: '新白鹭引擎', heroCases: '游戏案例',
     official: '白鹭官网', backup: 'GitHub Pages 备用站',
     priorSave: '在旧站玩过？', resume: '回到原站读取本机存档 ↗',
-    release: '引擎正式版', runtime: '内置引擎',
+    release: '案例引擎版本', runtime: '内置引擎',
     heroLead: '试玩白鹭引擎开发的 2D 与 3D 游戏，查看实机画面、引擎版本和项目源码。',
     matrix: '能力矩阵', engine: '引擎源码', repo: '游戏源码', admin: '展示站管理', browse: '浏览游戏',
     all: '全部游戏', full: '全部', '3d': '3D', '2d': '2D',
@@ -31,7 +31,7 @@ const WORDS = {
     brand: 'Egret Showcase', heroEngine: 'Egret Rebuild', heroCases: 'Game Showcase',
     official: 'Egret website', backup: 'GitHub Pages mirror',
     priorSave: 'Played on GitHub Pages?', resume: 'Open the original site for local saves ↗',
-    release: 'Stable release', runtime: 'Engine version',
+    release: 'Showcase engine', runtime: 'Engine version',
     heroLead: 'Play 2D and 3D games built with Egret. Explore screenshots, engine versions and source code.',
     matrix: 'Capability matrix', engine: 'Engine source', repo: 'Game source', admin: 'Showcase admin', browse: 'Browse games',
     all: 'All games', full: 'All', '3d': '3D', '2d': '2D',
@@ -96,9 +96,12 @@ function renderWords() {
   for (const node of document.querySelectorAll('[data-t]')) node.textContent = words[node.dataset.t];
   for (const node of document.querySelectorAll('[data-t-label]')) node.setAttribute('aria-label', words[node.dataset.tLabel]);
   for (const link of document.querySelectorAll('.matrix-link')) link.href = `capabilities.html?lang=${lang}`;
-  $('.official-site').href = lang === 'en' ? 'https://egret.com/english/' : 'https://egret.com/';
-  $('.backup-site').hidden = !onOfficialSite;
-  $('.backup-site').href = backup + '?lang=' + lang;
+  const official = $('.official-site'), mirror = $('.backup-site');
+  if (official) official.href = lang === 'en' ? 'https://egret.com/english/' : 'https://egret.com/';
+  if (mirror) {
+    mirror.hidden = !onOfficialSite;
+    mirror.href = backup + '?lang=' + lang;
+  }
   $('.lang').textContent = words.langButton;
   $('.lang').setAttribute('aria-label', words.langLabel);
 }

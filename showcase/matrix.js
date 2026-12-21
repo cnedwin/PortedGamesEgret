@@ -13,6 +13,7 @@ const WORDS = {
     all: '全部游戏',
     engine: '引擎源码',
     official: '白鹭官网',
+    backup: 'GitHub Pages 备用站',
     langButton: 'EN',
     langLabel: 'Switch to English',
     title: '引擎能力矩阵',
@@ -62,6 +63,7 @@ const WORDS = {
     all: 'All games',
     engine: 'Engine source',
     official: 'Egret website',
+    backup: 'GitHub Pages mirror',
     langButton: '中文',
     langLabel: '切换到中文',
     title: 'Engine capability matrix',
@@ -243,7 +245,13 @@ function render() {
   button.textContent = t.langButton;
   button.setAttribute('aria-label', t.langLabel);
   $('.brand').href = $('.catalog-link').href = './?lang=' + lang;
-  $('.official-site').href = lang === 'en' ? 'https://egret.com/english/' : 'https://egret.com/';
+  // A cached document may predate the footer links.
+  const official = $('.official-site'), backup = $('.backup-site');
+  if (official) official.href = lang === 'en' ? 'https://egret.com/english/' : 'https://egret.com/';
+  if (backup) {
+    backup.hidden = location.hostname !== 'egret.com';
+    backup.href = 'https://cnedwin.github.io/PortedGamesEgret/capabilities.html?lang=' + lang;
+  }
   $('.matrix-filters').setAttribute('aria-label', t.filterLabel);
   search.placeholder = t.placeholder;
   setOptions(game, [['', t.all], ...MATRIX.games.map((folder) => [folder, nameOf(folder)])]);

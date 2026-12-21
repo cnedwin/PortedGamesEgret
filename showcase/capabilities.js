@@ -240,7 +240,7 @@ export const MATRIX = {
    "games": [
     {
      "game": "SkyboundPress",
-     "file": "SkyboundPress/src/ui/press-ui.mjs",
+     "file": "SkyboundPress/src/ui/signs.mjs",
      "via": "game.loadTexture → createBrowserTextureProvider"
     }
    ]
@@ -2756,6 +2756,10 @@ export const MATRIX = {
    "kind": "api",
    "label": "World3D 网格分批预上传 · Batched World3D geometry preparation (prepareGeometries)",
    "games": [
+    {
+     "game": "IroncladBlitz",
+     "file": "IroncladBlitz/src/view/scene3d.mjs"
+    },
     {
      "game": "JY",
      "file": "JY/web/jyx2/scene/prepare-battle-resources.mjs"
