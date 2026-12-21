@@ -203,6 +203,10 @@ Characters, weapon visuals and station props use Tripo GLB assets simplified, te
 
 ## 已解决 · Solved
 
+主程序和图形模块启动失败时可以重试或切换到 `?source=1`。模型清单和 GLB 下载遇到临时网络错误或 20 秒无进度时，单个文件自动重试一次。连续失败后仍可在游戏内点「重新加载」。保留模型长度与摘要校验。
+
+The launch screen can retry the program and renderer or switch to `?source=1`. A transient network error or 20 seconds without progress allows one retry per model index or GLB. Persistent failures keep the in-game Reload action. Length and digest checks still apply.
+
 - 全地图美术复查：七项 Tripo 环境模型、53 株近远景树木以及室内家具、干燥地面、井盖、草丛、路锥、灯具、标识及远景轮廓提升。完全保留原碰撞、玩法和画质选项。模型来源见 [assets/models/README.md](assets/models/README.md)，真机同机位对照见 [QUALITY.md](QUALITY.md)。 · The map art pass replaces seven authored environment assets, all 53 tree instances and the interior floor/road/lighting scenery; gameplay, collision and settings are unchanged. See asset provenance and QUALITY.
 
 - 泄洪白块、黑色重叠积水、积木状树木及物资箱的发光实心内板：已更换为羽化水纹、单层积水、带树皮/枝叶纹理的原生实例与受光凹入内衬，保留地图、碰撞、开箱和搜集规则；见 [QUALITY.md](QUALITY.md)。 · The sluice slabs, stacked dark puddles, primitive trees and luminous crate insert have been replaced with feathered water, masked instanced foliage and recessed lit case contents without changing collision or loot rules.

@@ -14,7 +14,10 @@ import { endScreen, playScreen, settingsScreen, titleScreen } from './screens.mj
 import { bindButtonTouches } from './ui/button-touches.mjs';
 import { createBattleScene3D } from './view/scene3d.mjs';
 
+globalThis.egretLaunch?.stage('scene');
 const params = new URLSearchParams(location.search);
+// The recovery URL affects this launch only. Keep the player's saved quality.
+const compat = params.get('compat') === '1';
 const frameHost = document.querySelector('#frame');
 const worldCanvas = document.querySelector('#world');
 const SCREENS = { title: titleScreen, play: playScreen, end: endScreen, settings: settingsScreen };
@@ -155,15 +158,16 @@ function frame(rawSeconds) {
 
 const progress = document.querySelector('#loading progress');
 async function boot() {
-  globalThis.egretLaunch?.stage('assets');
   if (progress) progress.value = 2;
   app.scene3d = await createBattleScene3D(worldCanvas, {
-    backendName: params.get('backend') ?? 'webgl2',
-    quality: params.get('quality') ?? settings.quality ?? 'auto',
-    reducedMotion: app.reducedMotion
+    backendName: compat ? 'webgl2' : params.get('backend') ?? 'webgl2',
+    quality: compat ? 'low' : params.get('quality') ?? settings.quality ?? 'auto',
+    reducedMotion: app.reducedMotion,
+    compat,
+    onProgress: fraction => globalThis.egretLaunch?.stage('scene', fraction)
   });
 
-  globalThis.egretLaunch?.stage('scene');
+  globalThis.egretLaunch?.stage('ui');
   if (progress) progress.value = 3;
   app.overlay = await createWorld3DOverlay(worldCanvas, {
     width: 960,
@@ -174,7 +178,9 @@ async function boot() {
     blendSpace: 'srgb',
     passThrough: true,
     renderMode: 'on-demand',
-    pixelRatio: app.scene3d.software ? 1 : 2,
+    // The overlay has its own context. In recovery, let it try WebGPU first.
+    backend: compat ? 'auto' : 'webgl2',
+    pixelRatio: compat || app.scene3d.software ? 1 : 2,
     webgl2PageBatching: 'single-page',
     update: frame,
     onError: (cause) => console.error(cause)
@@ -187,6 +193,7 @@ async function boot() {
   // Clear CSS sky gradient from #stage so the live 3D World3D canvas underneath shines right through!
   app.overlayCanvas.style.background = 'transparent';
 
+  globalThis.egretLaunch?.stage('ui', 0.35);
   // A WebView can deny audio before the first gesture. Keep the silent
   // controls available instead of leaving the player on the loading screen.
   try {
@@ -248,7 +255,7 @@ async function boot() {
 }
 
 await boot();
-globalThis.egretLaunch?.stage('ui');
+globalThis.egretLaunch?.stage('ui', 0.65);
 if (progress) progress.value = 4;
 await app.go(params.get('screen') ?? 'title', {
   mode: params.get('mode') ?? 'campaign',

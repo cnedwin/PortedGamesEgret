@@ -1,7 +1,7 @@
 {
   "engine": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
   "esbuild": "0.28.2",
-  "bundle": "50eba10ddc133c3fb60158f235e4caf8fd1ffc27024c8b7d76b85e9a10048e10",
+  "bundle": "4c2cd03a0ba7984a9f97e49bfa560840443b1de087896ed79078d718dc693bc6",
   "worker": "490777af4ac0083cd9f2434ac55ad3af598f284a881e59b5c9ca6f85659df560",
   "inputs": {
     "src/audio/effects.mjs": "de68d83902674070d40c611689df50b00c868df5d40c259e701898899291fe59",
@@ -10,7 +10,7 @@
     "src/audio/score.mjs": "75d25fc61b69d7a3118c7ca6fadbf761270a113cd77778811588943fb0c9c648",
     "src/audio/sound.mjs": "5ab46c4e57f26b5e247e63f90736d25be8ed07af78ab20cfdbf2b007e892e127",
     "src/i18n.mjs": "4de53ebde773f46831dcf81178acac463fd5a35ce801560007ba58e2dbbef7a1",
-    "src/main.mjs": "9e13ad38fcd45c1d22e269cdde31e75126ff8a0c6e683a2181cb343e70c4f006",
+    "src/main.mjs": "78d35fabf724dade4349c52735cde998823f788a52507673ca714b644379c4f2",
     "src/saves.mjs": "8e41799bc6e50a0eb0a48c24b840429508c67d5a42d80a9425d4464d1ef3ce7c",
     "src/screens.mjs": "892787af0ea261e9ff4e8016019e78fc63f1310e3e84b391197a37a1dc4a1781",
     "src/sim/ai.mjs": "52e7d91112f027009910f1c12acf9a2f4a38afd411139db8e994cd0adb84fece",
@@ -32,7 +32,7 @@
     "src/view/foundry.mjs": "ecaecbe6db369c09de755c21c6e353e8b0ca38e9b793cd96bac99b3ba3e1f6c9",
     "src/view/hangar.mjs": "27b4757e68d52c0b95c485b7d2cc64ee860dad7061cd1dd8bc6117560e25760f",
     "src/view/post-fx.mjs": "7ee1fb5cbb9428aff45ca7c92e48a9ba4411f85d845874d84a4a5ca53f548791",
-    "src/view/scene3d.mjs": "13e58a61cb1ff55f1a712a0a1d78ef54f8e60cee2597a7f63f3e471c59cd6ef3",
+    "src/view/scene3d.mjs": "8a3f41540fa4efa3c62284bd711d2fddcd9d3d29bbc738bcd451cd426f61bbc6",
     "src/view/shatter-vfx.mjs": "e1b0a194dabd3262b8733f1f9e8b7b23b399ca3be575a6378900020275e14712",
     "src/view/tank-models.mjs": "70ff2007192b5eb1ef419f7ce126d5b73b014f6eb4cfb709793116e26131e5ed",
     "src/view/workshop.mjs": "c987bb060f59f495d617b2f1bf829f0c53fb9690368f8591e713939da85603f6",

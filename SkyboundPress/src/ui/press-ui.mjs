@@ -7,8 +7,9 @@ import {face,emblem,paper,ink,dot,gilt} from './woodcut.mjs';
 import {textFor} from './i18n.mjs';
 import {menus} from './folios.mjs';
 import {hud} from './running.mjs';
+import {loadSign,drawSign} from './signs.mjs';
 
-export async function createPressUI(canvas,dispatch,fail=console.error) {
+export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
   const overlay=await createWorld3DOverlay(canvas,{
     width:1280,height:720,portrait:{width:450,height:800},fit:'expand',pixelRatio:2,
     blendSpace:'srgb',passThrough:true,renderMode:'on-demand',webgl2PageBatching:'single-page',
@@ -23,8 +24,8 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
   const stripWidth=game.screen.orientation==='landscape'?Math.ceil(game.screen.safe.width)+1:2048;
   try {
     [title,seal,numbers]=await Promise.all([
-      game.loadTexture(new URL('../../assets/press/title.png',import.meta.url).href),
-      game.loadTexture(new URL('../../assets/press/seal.png',import.meta.url).href),
+      loadSign(game,'title.png',{warn}),
+      loadSign(game,'seal.png',{warn}),
       game.createGlyphFont(font),
     ]);
     // Only the upper readouts change every frame. A narrow, noninteractive
@@ -124,6 +125,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error) {
     let focus=initial;
     function bitmap(parent,image,x,y,w) {
       const src=image==='title'?title:seal;
+      if(!src)return drawSign(stage,parent,image,x,y,w);
       const obj=parent.addChild(own(new Bitmap(src)));
       obj.x=x;obj.y=y;obj.scaleX=obj.scaleY=w/(image==='title'?1350:256);
       return obj;

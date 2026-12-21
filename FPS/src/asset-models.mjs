@@ -1,6 +1,7 @@
 import {
   InstancedMesh3D, Mesh3D, Object3D, mat4Compose, mat4Multiply, quatFromEuler, vec3TransformMat4,
 } from '@egret/engine/world3d';
+import { readArt } from './art-transport.mjs';
 import { addModelShadow } from './model-shadows.mjs';
 
 const DIRECTORY = new URL('../assets/models/', import.meta.url);
@@ -83,7 +84,7 @@ export function describeModel(scene, { yaw = 0, pitch = 0, parts = {} } = {}) {
 /** Required art opens the station. Late scenery has independent fallbacks and
  * a separate timeout. A shared file is fetched once, always at the earlier stage. */
 export async function loadModels(loadGltf, {
-  strict = false, timeoutMs = 90000, onProgress = () => {}, onPlan = () => {},
+  strict = false, timeoutMs = 90000, maxDurationMs = 600000, onProgress = () => {}, onPlan = () => {},
   deferRoles = [], concurrency = 6, signal: owner, firstRoles = [], onModel,
   revision = new URL(import.meta.url).searchParams.get('v'),
 } = {}) {
@@ -104,27 +105,39 @@ export async function loadModels(loadGltf, {
     throw error;
   };
   function phase(){
-    // Support WebKit versions that provide timeout() without AbortSignal.any().
-    const wave = new AbortController();
-    const {signal} = wave;
-    const cancel = event => wave.abort(event.target.reason);
+    // Reset the inactivity limit on actual progress. A separate cap also
+    // bounds pathological trickle traffic and a stuck decoder.
+    const wave=new AbortController(),{signal}=wave;
+    const cancel=()=>wave.abort(lifetime.signal.reason);
+    const expire=()=>wave.abort(new DOMException('Art loading timed out','TimeoutError'));
+    const cap=setTimeout(expire,maxDurationMs);
+    let idle;
+    function activity(){
+      clearTimeout(idle);
+      if(!signal.aborted)idle=setTimeout(expire,timeoutMs);
+    }
+    function finish(){
+      clearTimeout(idle);
+      clearTimeout(cap);
+      lifetime.signal.removeEventListener('abort',cancel);
+    }
     lifetime.signal.addEventListener('abort',cancel,{once:true});
-    AbortSignal.timeout(timeoutMs).addEventListener('abort',cancel,{once:true});
-    const deadline = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), {once:true}));
-    // Empty waves and a dispose after success may outlive the last request.
+    signal.addEventListener('abort',finish,{once:true});
+    const deadline=new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
     deadline.catch(()=>{});
-    return {signal,deadline};
+    activity();
+    return {signal,deadline,activity,finish};
   }
   const first=phase();
   let manifest;
   try {
     const manifestUrl = new URL('index.json', DIRECTORY);
     if (revision) manifestUrl.searchParams.set('v', revision);
-    const response = await Promise.race([fetch(manifestUrl, { signal:first.signal, cache:'reload' }), first.deadline]);
-    if (!response.ok) throw Error('Visual model index HTTP ' + response.status);
-    manifest = await Promise.race([response.json(), first.deadline]);
+    manifest = await readArt(manifestUrl,{signal:first.signal,read:response=>response.json()});
+    first.activity();
     if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw Error('Invalid visual model index');
   } catch (cause) {
+    first.finish();
     failures.manifest = String(cause?.message ?? cause);
     if (strict) fail();
     return bundle;
@@ -161,7 +174,7 @@ export async function loadModels(loadGltf, {
   onPlan({start,background});
   let complete=0;
   onProgress({complete,total});
-  async function run(jobs,limit,{signal,deadline},onReady,schedule) {
+  async function run(jobs,limit,{signal,deadline,activity},onReady,schedule) {
     let cursor=0;
     async function worker() {
       while(cursor<jobs.length){
@@ -174,12 +187,13 @@ export async function loadModels(loadGltf, {
         if(revision)url.searchParams.set('v',revision);
         let asset;
         try{
-          const pending=loadGltf(url,{signal,maxBytes:24*1024*1024,schedule}).then(value=>{
+          const pending=loadGltf(url,{signal,maxBytes:24*1024*1024,schedule,onActivity:activity}).then(value=>{
             if(signal.aborted){value.dispose();throw signal.reason;}
             acquired.push(value);
             return value;
           });
           asset=await Promise.race([pending,deadline]);
+          activity();
         }catch(cause){
           for(const role of roles)failures[role]=String(cause?.message??cause);
         }
@@ -209,19 +223,19 @@ export async function loadModels(loadGltf, {
     }
     await Promise.all(Array.from({length:Math.min(jobs.length,Math.max(1,limit|0))},worker));
   }
-  await run(start,concurrency,first);
+  await run(start,concurrency,first).finally(first.finish);
   if (strict && Object.keys(failures).length) fail();
   let pending;
   if(background.length)bundle.loadDeferred=(onReady=()=>{},stream)=>{
     if(lifetime.signal.aborted)return Promise.resolve();
     if(pending)return pending;
     const wave=phase();
-    if(!stream)return pending=run(background,2,wave,onReady);
+    if(!stream)return pending=run(background,2,wave,onReady).finally(wave.finish);
     return pending=stream(background,(job,schedule)=>run([job],1,wave,onReady,schedule),wave.signal)
       .then(()=>{
         if(wave.signal.aborted)for(const {roles} of background)for(const role of roles)
           if(!models[role])failures[role]??=String(wave.signal.reason);
-      });
+      }).finally(wave.finish);
   };
   return bundle;
 }

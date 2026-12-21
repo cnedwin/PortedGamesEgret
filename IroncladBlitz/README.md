@@ -88,6 +88,10 @@ Only victories bank medals. Earn them across separate wins and keep them through
 
 ## 已解决 · Solved
 
+启动程序和图形准备分别显示进度。程序请求无响应时可选择继续等待、重试或换用源码。图形准备耗时较长才提供「兼容启动」或 `?compat=1`，本次使用低画质 WebGL2 并跳过可选预热，不写入画质设置。仍需浏览器支持 WebGL2。
+
+Program loading and graphics preparation have separate progress stages. A stalled program offers wait, retry and source options. Slow graphics setup offers Compatibility mode (`?compat=1`), which uses low WebGL2 settings and skips optional warmup without changing the saved preset. WebGL2 is still required.
+
 - 自爆车撞上玩家后曾在每一帧重复引爆。现在碰撞会销毁该车，每辆只引爆一次。 · A demolition carrier used to explode every frame while in contact. Contact now destroys the carrier in a single blast.
 
 - 相邻 1m×1m 微体素子块在射线碰撞外扩半径（`pad`）时若保留内部共享接缝法线，斜射炮弹会在平整钢墙接缝处误触发反向跳弹；已在 `src/sim/destructible.mjs` 的 `traceRayVsGrid` 中检测邻接实心子块并剔除内缝面，使任意长度平墙反射与激光预瞄线达到亚毫米级一致 · Suppressed internal shared sub-block faces during padded ray-vs-AABB tests in `src/sim/destructible.mjs` so oblique bank shots never bounce off hidden seams on flat walls.

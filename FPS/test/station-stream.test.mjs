@@ -138,3 +138,115 @@ test('Egret texture allocation pressure yields one frame without starving a queu
   assert.deepEqual(steps,[2,4]);
   assert.equal(stats.textureYields,2);
 });
+
+// A partial first response must neither double-count its prefix nor reach decode.
+test('a broken GLB body retries just that file and advances each byte once',async()=>{
+  const progress=[],requests=[];
+  let decodes=0;
+  const load=createArtTransport({files,decode:async(...args)=>{decodes++;return decode(...args);},
+    progress:(_,n)=>progress.push(n),request:async(source,init)=>{
+      requests.push([source.href,init.cache]);
+      if(requests.length===1)return new Response(new ReadableStream({
+        start(s){s.enqueue(fixture.subarray(0,3));},
+        pull(s){s.error(new TypeError('connection reset'));},
+      }));
+      return new Response(new ReadableStream({start(s){
+        s.enqueue(fixture.subarray(0,2));s.enqueue(fixture.subarray(2));s.close();
+      }}));
+    }});
+  assert.deepEqual(await load(url,opts),fixture);
+  assert.deepEqual(requests,[[url.href,undefined],[url.href,'reload']]);
+  assert.deepEqual(progress,[3,4]);
+  assert.equal(load.stats.downloadBytes,4);
+  assert.equal(decodes,1);
+});
+
+test('a silent response body times out, cancels its reader and retries once',{timeout:3000},async()=>{
+  let attempts=0,cancelled=0,first;
+  const load=createArtTransport({files,decode,idleMs:25,request:async(_,init)=>{
+    if(++attempts>1)return new Response(fixture);
+    first=init.signal;
+    return new Response(new ReadableStream({cancel(){cancelled++;}}));
+  }});
+  assert.deepEqual(await load(url,opts),fixture);
+  assert.equal(attempts,2);
+  assert.ok(first.aborted);
+  assert.equal(cancelled,1);
+});
+
+test('unresponsive storage cannot hold or overwrite a network result',{timeout:2000},async()=>{
+  const stalled=new Promise(()=>{});
+  for(const cache of [stalled,{match:()=>stalled,prune:async()=>{}},
+      {match(){throw Error('denied');},prune(){throw Error('denied');},put(){throw Error('full');}}]){
+    const load=createArtTransport({files,decode,cache,cacheMs:20,request:async()=>new Response(fixture)});
+    assert.deepEqual(await load(url,opts),fixture);
+    assert.equal(load.stats.downloads,1);
+  }
+});
+
+test('caller cancellation stops a hung GET even when it ignores AbortSignal',{timeout:2000},async()=>{
+  const owner=new AbortController();
+  const started=Promise.withResolvers();
+  let attempts=0;
+  const load=createArtTransport({files,decode,request:async(_,init)=>{
+    attempts++;started.resolve(init.signal);
+    return new Promise(()=>{});
+  }});
+  const pending=load(url,{...opts,signal:owner.signal});
+  const child=await started.promise;
+  owner.abort();
+  await assert.rejects(pending,{name:'AbortError'});
+  assert.ok(child.aborted);
+  assert.equal(attempts,1);
+});
+
+test('persistent throttling and network loss have finite retry budgets',async()=>{
+  for(const [status,header,expected] of [[429,'0',2],[503,'12',1],[503,'-1',1],
+      [503,'Thu, 01 Jan 1970 00:00:00 GMT',2],[408,'0',2],[500,'0',2],[404,'0',1],[0,null,2]]){
+    let calls=0;
+    const load=createArtTransport({files,decode,request:async()=>{
+      calls++;
+      if(!status)throw new TypeError('offline');
+      return new Response(null,{status,headers:{'Retry-After':header}});
+    }});
+    await assert.rejects(load(url,opts),status?new RegExp('HTTP '+status):/offline/);
+    assert.equal(calls,expected);
+  }
+});
+
+test('invalid lengths, hashes and decoder failures are never retried',async()=>{
+  for(const bytes of [new Uint8Array(3),new Uint8Array(4),new Uint8Array(6),fixture]){
+    let calls=0;
+    const load=createArtTransport({files,decode:async()=>{throw new TypeError('decode failed');},
+      request:async()=>{calls++;return new Response(bytes);}});
+    await assert.rejects(load(url,opts),/length|digest|decode failed/);
+    assert.equal(calls,1);
+  }
+});
+
+test('Retry-After is respected and leaving during backoff cancels the retry',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const next=()=>new Promise(resolve=>setImmediate(resolve));
+  for(const cancel of [true,false]){
+    const owner=new AbortController();
+    let attempts=0;
+    const load=createArtTransport({files,decode,request:async()=>++attempts===1?
+      new Response(null,{status:429,headers:{'Retry-After':'2'}}):new Response(fixture)});
+    const pending=load(url,{...opts,signal:owner.signal});
+    await next();
+    t.mock.timers.tick(1999);
+    await next();
+    assert.equal(attempts,1);
+    if(cancel){
+      owner.abort();
+      await assert.rejects(pending,{name:'AbortError'});
+      t.mock.timers.tick(1000);
+      await next();
+      assert.equal(attempts,1);
+    }else{
+      t.mock.timers.tick(1);
+      assert.deepEqual(await pending,fixture);
+      assert.equal(attempts,2);
+    }
+  }
+});

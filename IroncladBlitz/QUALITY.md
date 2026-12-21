@@ -1,5 +1,19 @@
 # 品质验收 · Quality — 钢铁狂潮：重装战区 · Ironclad Blitz
 
+## 启动恢复 · Startup recovery (2026-12-21)
+
+Windows Chrome 159.0.8154.108，无头模式。用本地 Pages 副本注入故障，未在反馈玩家的电脑和网络上验证。 · Headless Windows Chrome 159.0.8154.108. Faults were injected into a local Pages export. The reporting PCs and networks were not tested.
+
+本地 Pages 副本让主包请求一直挂起，原版 32 秒时仍显示「正在启动」且进度为 10%。新版本单次自动恢复至机库用时约 31.8 秒。连续 503 时只自动重试一次，带锚点的原地址手动重试和备用入口均可操作。另行阻止着色程序预热完成，点兼容启动后进入机库，保存的画质仍为自动。禁止创建 WebGL2 时显示图形加速提示。
+
+Holding the entry open left the original local Pages build at the initial 10% stage after 32 seconds. A single automatic restart reached the hangar in about 31.8 seconds. Repeated 503s stopped after one automatic retry. Manual retry on a URL with a fragment and the alternate route worked. When shader preparation never finished, Compatibility mode reached the hangar with the saved preset still on Auto. Blocking WebGL2 showed a graphics diagnostic.
+
+SwiftShader 浏览器流程 14 项通过，覆盖机库、设置、行驶、暂停、转屏和过关。
+
+The SwiftShader browser suite passed 14 checks covering the hangar, settings, driving, pause, rotation and victory.
+
+在仓库根目录运行 `node tools/verify-launch-recovery.mjs <site>`，参数为已准备好的本地 Pages 站点目录。可用 `CHROMIUM_PATH` 指定浏览器。 · From the repository root run `node tools/verify-launch-recovery.mjs <site>` against a prepared local Pages directory. Set `CHROMIUM_PATH` to select a browser.
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs IroncladBlitz` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs IroncladBlitz`, which writes

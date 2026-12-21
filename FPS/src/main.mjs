@@ -36,10 +36,11 @@ function pageLanguage(){document.documentElement.lang=chinese()?'zh-CN':'en';doc
 pageLanguage();
 let menus,combatHud,input,touchControls,worldView,updatePaused;
 const stationJob=new AbortController();
-globalThis.egretLaunch?.stage('assets');
+globalThis.egretLaunch?.stage('boot',0.4);
 const surfacesReady=prepareSurfaces(stationJob.signal);
 const backend=await (useWebGPU?import('@egret/engine/webgpu/world3d'):import('@egret/engine/webgl2/world3d'));
 status.boot.backend=performance.now();
+globalThis.egretLaunch?.stage('boot',0.7);
 // The presentation can already accept settings and input help. Only enable
 // deployment after the first view has actually been assembled and uploaded.
 let lastProgress=-Infinity;
@@ -87,11 +88,12 @@ function loadStationArt(panels){
 const staged=params.get('art')!=='original'&&params.get('stream')!=='0';
 let cancelPendingLock=()=>false;
 function fail(cause){
-  globalThis.egretLaunch?.fail();
+  if(status.error||stationJob.signal.aborted)return;
+  if(!menus && globalThis.egretLaunch?.fatal)globalThis.egretLaunch.fatal(cause);
+  else globalThis.egretLaunch?.fail();
   const message=cause?.code==='MODEL_LOAD_FAILED'
     ? (chinese()?'美术资源加载未完成，请检查网络后重试。':'Game art could not finish loading. Check your connection and retry.')
     : (chinese()?'出错了：':'Error: ')+(cause?.message??cause);
-  if(status.error||stationJob.signal.aborted)return;
   stationJob.abort();
   status.error=[cause?.code,cause?.message,cause?.stack??cause].filter(Boolean).join('\n');status.mode='error';
   if(cause?.code==='MODEL_LOAD_FAILED')status.models={loaded:[],failures:cause.failures};
@@ -476,6 +478,8 @@ try{
       }
     }
   });
+  if(stationJob.signal.aborted)throw stationJob.signal.reason;
+  globalThis.egretLaunch?.stage('assets');
   bindStationLifetime(window,session.game,stationJob,status);
   const options=await setup(session.game);
   if(options&&!stationJob.signal.aborted&&!status.error){

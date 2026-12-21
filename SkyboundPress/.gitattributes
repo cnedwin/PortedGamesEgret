@@ -1,0 +1,9 @@
+bundle/*.mjs text eol=lf
+bundle/manifest.json text eol=lf
+src/**/*.mjs text eol=lf
+vendor/importmap.json text eol=lf
+vendor/egret-copy.json text eol=lf
+vendor/SOURCE.md text eol=lf
+vendor/LICENSE text eol=lf
+vendor/NOTICE text eol=lf
+engine-files.json text eol=lf
