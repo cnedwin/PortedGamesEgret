@@ -76,18 +76,18 @@ export function createInventoryPanel({current, command, repaint, close}) {
       const id = 'bag-gear-' + instance.uid;
       const action = ui.button(id, unavailable || (equipped ? '卸下' : '装备'),
         () => command(equipped ? {type: 'unequip', slot: item.slot} : {type: 'equip', uid: instance.uid}),
-        {width: 72, height: 44, size: 14, disabled: Boolean(unavailable), active: equipped});
+        {width:72, height:44, size:14, disabled:Boolean(unavailable), active:equipped, color:equipped ? 0x624432 : undefined});
       return ui.item(id + '-row', {
         name: item.name + (equipped ? ' · 已穿戴' : ''),
         description, art: gearUrl(item.id), tier: item.tier, action
-      }, {width, height: width < 440 ? 108 : 92});
+      }, {width, height:76});
     });
   }
 
   function equipmentBody(ui, state, role, width) {
     const {hero, inventory, equipment} = state;
     const wide = width >= 640;
-    const slotsWidth = wide ? 218 : width;
+    const slotsWidth = wide ? 230 : width;
     const slotWidth = wide ? slotsWidth : Math.floor((slotsWidth - 6) / 2);
     const listWidth = wide ? width - slotsWidth - 12 : width;
     const slots = EQUIPMENT_SLOTS.map(slot => {
@@ -96,30 +96,31 @@ export function createInventoryPanel({current, command, repaint, close}) {
       const id = 'bag-slot-' + slot;
       const name = item?.name ?? '空位';
       return ui.row([
-        ui.image(id + '-art', gearUrl(item?.id ?? (slot === 'weapon' ? role.starterWeapon : emptyArt[slot])),
-          {width: 38, height: 44, label: slotNames[slot]}),
+        ui.icon(id + '-art', gearUrl(item?.id ?? (slot === 'weapon' ? role.starterWeapon : emptyArt[slot])),
+          46, item?.tier, slotNames[slot]),
         ui.button(id, slotNames[slot], () => filterSlot(slot, id),
-          {width: 'fill', height: 48, size: 14, active: filter === slot, description: name})
+          {width: 'fill', height: 48, size: wide ? 15 : 13, active: filter === slot, description: name})
       ], {name: 'bag-slot-row-' + slot, width: slotWidth, height: 48, gap: 4, align: 'center'});
     });
     const slotRows = wide ? slots : [0, 2, 4].map(index =>
       ui.row(slots.slice(index, index + 2), {name: 'bag-slot-pair-' + index, width, height: 48, gap: 6}));
     const listHeader = [
-      ui.text('bag-list-title', filter ? '筛选 · ' + slotNames[filter] : '全部装备', {width: 'fill', height: 32, size: 17})
+      ui.text('bag-list-title', filter ? '筛选 · ' + slotNames[filter] : '全部装备', {width:'fill', height:28, size:16, color:0xffd58b, bold:true})
     ];
     if (filter) listHeader.push(ui.button('bag-show-all', '显示全部', () => {
       filterSlot(null, 'bag-slot-' + EQUIPMENT_SLOTS[0]);
     }, {width: 88, height: 44, size: 14}));
     const list = [
-      ui.row(listHeader, {name: 'bag-list-header', width: listWidth, height: 44, align: 'center', gap: 6}),
+      ui.row(listHeader, {name: 'bag-list-header', width: listWidth, height: filter ? 44 : 28, align: 'center', gap: 6}),
       ...gearRows(ui, state, listWidth)
     ];
     const stats = ui.text('bag-quick-stats', '攻击 ' + hero.attack + '   防御 ' + hero.defense + '   气血 ' + health(hero),
-      {width, height: 30, size: 15, color: 0xedd19b});
-    const wornHeading = ui.text('bag-equipped-title', '已穿戴', {width: slotsWidth, height: 25, size: 16});
+      {width, height: 26, size: 15, color: 0xa2e6ce});
+    const headingHeight = wide && filter ? 44 : 28;
+    const wornHeading = ui.text('bag-equipped-title', '已穿戴 · 点击部位筛选', {width: slotsWidth, height:headingHeight, size:15, color:0xffd58b, bold:true});
     if (wide) {
-      const listHeight = 44 + (list.length - 1) * (listWidth < 440 ? 114 : 98);
-      const slotsHeight = 25 + slots.length * 54;
+      const listHeight = list.reduce((height, entry) => height + entry.height + 6, -6);
+      const slotsHeight = headingHeight + slots.length * 54;
       return [stats, ui.row([
         ui.column([wornHeading, ...slotRows], {name: 'bag-worn-list', width: slotsWidth, height: slotsHeight, gap: 6}),
         ui.collection('bag-gear-list', list, {width: listWidth, height: listHeight, gap: 6})
@@ -135,7 +136,7 @@ export function createInventoryPanel({current, command, repaint, close}) {
       ui.image('bag-portrait', professionPortrait(role.id), {width: 85, height: 126, label: role.name}),
       ui.column([
         ui.text('bag-profile-name', role.name + ' · Lv.' + hero.level, {width: profileWidth, height: 26, size: 19}),
-        ui.text('bag-profile-role', role.description, {width: profileWidth, height: 32, size: 13, lines: 2}),
+        ui.text('bag-profile-role', role.description, {width: profileWidth, height: 36, size: 13, lines: 2}),
         ui.text('bag-hp', '气血 ' + health(hero), {width: profileWidth, height: 19, size: 13}),
         ui.bar('bag-hp-meter', hero.hp / hero.maxHp, {height: 5, color: 0xce7b63, label: '气血 ' + health(hero)}),
         ui.text('bag-xp', '经验 ' + xp, {width: profileWidth, height: 19, size: 13}),
@@ -144,13 +145,13 @@ export function createInventoryPanel({current, command, repaint, close}) {
     ], {name: 'bag-profile', width, height: 126, align: 'center', gap: 8});
     const base = professionStats(role.id, hero.level);
     const stats = attributes.map(([key, label]) => ui.column([
-      ui.text('bag-attribute-' + key, label + ' ' + hero[key], {height: 24, size: 16, color: 0xf7da99}),
+      ui.text('bag-attribute-' + key, label + ' ' + hero[key], {height: 24, size: 16, bold:true, color: 0xf7da99}),
       ui.text('bag-attribute-detail-' + key, '基础 ' + base[key] + ' · 装备 ' + signed(hero[key] - base[key]),
         {height: 22, size: 13})
-    ], {width: 'fill', height: 52, gap: 2}));
+    ], {width: 'fill', height: 62, gap:2, padding:7, card:true, color:0x193434, border:{color:0x45665d,width:1}}));
     const statRows = [];
     for (let index = 0; index < stats.length; index += 2) {
-      statRows.push(ui.row(stats.slice(index, index + 2), {name: 'bag-stat-row-' + index, width, height: 52, gap: 8}));
+      statRows.push(ui.row(stats.slice(index, index + 2), {name: 'bag-stat-row-' + index, width, height:62, gap:8}));
     }
     const artifact = ITEMS[inventory.find(instance => instance.uid === equipment.skill)?.itemId];
     const abilities = [

@@ -1,14 +1,47 @@
 // Native Egret 2D: shared painted atlas, foot-sorted actors and bounded effects.
 // Event clocks animate presentation only. Simulation owns every hit and move.
-import { Bitmap, DisplayObjectContainer, Sprite, createSharedMaterial2D } from '@egret/engine';
+import { Bitmap, Mesh2D, DisplayObjectContainer, Sprite, createSharedMaterial2D } from '@egret/engine';
 import { MAPS } from './sim/data.mjs';
 import { buildArt } from './art/paint.mjs';
-import { advanceHeroGait, combatPose, weaponAnchorForFrame, WEAPON_ANCHORS } from './art/effects.mjs';
+import { PROFESSIONS } from './sim/arsenal.mjs';
+import { advanceStride, actionSample, skeleton, point, weaponPose, footTrack } from './art/motion.mjs';
+import { bindSkin } from './art/skin.mjs';
+import { fallPose } from './art/effects.mjs';
 import { traceCapsuleCross } from './art/forecast-geometry.mjs';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const degrees = angle => angle * 180 / Math.PI;
+const damageLift = age => (1 - Math.exp(-age * 7)) * 34;
+// The vertical gap between two floating numbers decreases monotonically
+// toward their starting gap. Check both endpoints before sharing a column.
+export function damagePosition(live, x, y, length, direction, left, right) {
+  const radius = Math.ceil((14 * length + 3) * .585) + 2;
+  const origin = clamp(x + direction * 45, left, right);
+  // Each living number blocks at most four rows (height plus remaining lift).
+  for (let row = 0; row <= live.length * 4; row++) {
+    const base = y - 84 + row * 32;
+    for (const lane of [0, 1, -1]) {
+      const pos = clamp(origin + lane * direction * (radius * 2 + 3), left, right);
+      if (live.every(other => Math.abs(other.x - pos) >= other.radius + radius ||
+        other.y <= base - 32 || other.y - damageLift(other.age) >= base + 32)) {
+        return { x: pos, y: base, radius, age: 0 };
+      }
+    }
+  }
+  return { x: origin, y: y - 84, radius, age: 0 };
+}
+// A short browser viewport can be wider than the entire training ground.
+// Hit testing and presentation both read the resulting camera transform.
+export function sceneZoom(width, height, map) {
+  const normal = width < 700 ? .92 : width > 1400 ? 1.12 : 1.04;
+  return Math.max(normal, (width + 2) / map.width, (height + 2) / map.height);
+}
+export function pulseProgress(cast) {
+  if (cast.pulses <= 0) return null;
+  const duration = cast.pulseIndex > 0 ? cast.interval : cast.total;
+  return clamp(1 - cast.remaining / Math.max(.01, duration), 0, 1);
+}
 const HURT = createSharedMaterial2D({ light: [1, 1, 1, 1], dark: [.5, .16, .1] });
 const WHITE = createSharedMaterial2D({ light: [1, 1, 1, 1], dark: [.48, .39, .24] });
 const GOLD = createSharedMaterial2D({ light: [1, .95, .76, 1], dark: [.12, .065, .01] });
@@ -17,7 +50,6 @@ const CINNABAR = createSharedMaterial2D({ light: [1, .62, .36, 1], dark: [.18, .
 const GOLD_LIGHT = createSharedMaterial2D({ light: [1, .9, .62, 1], blend: 'screen' });
 const JADE_LIGHT = createSharedMaterial2D({ light: [.68, 1, .85, 1], blend: 'screen' });
 const TEAL_LIGHT = createSharedMaterial2D({ light: [.12, .86, 1, 1], dark: [.01, .18, .3], blend: 'screen' });
-const MARCH_BOOT = createSharedMaterial2D({ light: [1, .86, .65, 1], dark: [.045, .018, .005] });
 const FX_LIMIT = 76;
 
 // Keep non-depth decorations ahead of the sorted sprites. Working from the
@@ -37,7 +69,7 @@ const FX_FALLBACKS = {
   'fx-flare': 'impact', 'fx-streak': 'slash', 'fx-shock': 'level'
 };
 
-export async function createView(game, scope, { width = 1280, height = 720, reducedMotion = false, onProgress } = {}) {
+export async function createView(game, scope, { width = 1280, height = 720, reducedMotion = false, onProgress, onFootstep } = {}) {
   const art = await buildArt(game, scope, MAPS, { onProgress });
   const use = object => scope.use(object);
   const container = parent => parent.addChild(use(new DisplayObjectContainer()));
@@ -46,6 +78,10 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   const warning = underLane.addChild(use(new Sprite())), pathLine = underLane.addChild(use(new Sprite()));
   const warningOutline = fxLane.addChild(use(new Sprite()));
   const tideRoute = fxLane.addChild(use(new Sprite()));
+  const beacon = fxLane.addChild(use(new Sprite()));
+  for (const [weight,color] of [[6,0x112b2c],[3,0x9ef8e0]]) {
+    beacon.graphics.lineStyle(weight,color,1).moveTo(-11,-5).lineTo(0,2).lineTo(11,-5).lineStyle(0);
+  }
   const camera = { x: 0, y: 0, zoom: 1, width, height, mapId: null };
   const scenery = {}, grounds = {}, actors = new Map(), drops = new Map(), motions = new Map();
   const portalEntries = [], ambientEntries = [], gatherNodes = new Map(), projectileNodes = new Map(), projectilePool = [];
@@ -104,8 +140,9 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       return { node, y: structure.y, id: `scenery:${id}:${index}` };
     });
   }
-  const heroShadow = shadow(27), hero = sprite('heroBack:0', depthLane);
+  const heroShadow = shadow(27), hero = container(depthLane);
   const heroSelection = underLane.addChild(use(new Sprite()));
+  heroSelection.graphics.lineStyle(1, 0xe5cf92, .3).drawEllipse(-21, -8, 42, 16).lineStyle(0);
   const artifact = sprite('ring', fxLane), charm = sprite('seal', depthLane), quest = sprite('quest', fxLane);
   const gearBack = container(depthLane), gearFront = container(depthLane);
   const armorGlow = sprite('fx-glow', gearBack), shoulderLeft = sprite('fx-glow', gearFront), shoulderRight = sprite('fx-glow', gearFront);
@@ -113,15 +150,15 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   let edgeStyle='', glintAt=-Infinity;
   const weaponGlow = sprite('fx-streak', gearFront), weaponFlare = sprite('fx-glow', gearFront);
   const charmGlow = sprite('fx-glow', gearFront), charmSigil = sprite('fx-sigil', gearFront);
-  const offhand = sprite('seal', gearFront), boots = sprite('heroBack:0', gearFront);
+  const offhand = sprite('seal', gearFront);
   const artifactGlow = sprite('fx-glow', fxLane);
   const gearGroups = [gearBack, gearFront];
   const shoulderNodes = [shoulderLeft, shoulderRight];
-  let anchorFrame = '', weaponAnchor = WEAPON_ANCHORS[0];
+  let weaponAnchor;
   gearFront.addChild(charm);
   for (const node of [weaponGlow,weaponFlare,shoulderLeft,shoulderRight,artifactGlow]) node.sharedMaterial = GOLD_LIGHT;
   for (const node of [armorGlow,charmGlow,charmSigil]) node.sharedMaterial = JADE_LIGHT;
-  artifact.visible = charm.visible = quest.visible = offhand.visible = boots.visible = false;
+  artifact.visible = charm.visible = quest.visible = offhand.visible = false;
   for (const [mapId, map] of Object.entries(MAPS)) {
     for (const point of map.portals ?? [map.portal]) {
       const body = sprite('portal', underLane), labelKey = `portal:${mapId}:${point.id}`;
@@ -150,7 +187,7 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   }
 
   function updateCamera(state, dt, snap = false) {
-    const map = MAPS[state.mapId], zoom = width < 700 ? .92 : width > 1400 ? 1.12 : 1.04;
+    const map = MAPS[state.mapId], zoom = sceneZoom(width,height,map);
     const x = clamp(state.hero.x - width / (2 * zoom), 0, Math.max(0, map.width - width / zoom));
     const y = clamp(state.hero.y - height * .64 / zoom, 0, Math.max(0, map.height - height / zoom));
     const ease = snap || reducedMotion ? 1 : 1 - Math.exp(-9 * Math.max(0, dt));
@@ -170,6 +207,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     }
     const magnitude = Math.hypot(shakeX, shakeY), limit = 9;
     if (magnitude > limit) { shakeX *= limit / magnitude; shakeY *= limit / magnitude; }
+    shakeX = clamp(shakeX, width - (map.width - camera.x) * zoom, camera.x * zoom);
+    shakeY = clamp(shakeY, height - (map.height - camera.y) * zoom, camera.y * zoom);
     frameStats.shakeX = shakeX;
     frameStats.shakeY = shakeY;
     world.scaleX = world.scaleY = zoom;
@@ -203,61 +242,108 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   function actorEntry(id, kind) {
     if (!actors.has(id)) { const aura=sprite('fx-glow',underLane);aura.visible=false;
       const channel=fxLane.addChild(use(new Sprite()));channel.visible=false;
-      actors.set(id, { id, body: sprite(`${kind}:0`, depthLane),
+      actors.set(id, { id, body: container(depthLane),
       shadow: shadow(['boss','riverLord','warMarshal'].includes(kind) ? 39 : kind === 'wolf' ? 31 : 22),
       bar: fxLane.addChild(use(new Sprite())), kind, hp: -1, maxHp: 0,
       channel, aura,
       tag: id.startsWith('npc:') && art.frames[`npc-tag:${id.slice(4)}`] ? sprite(`npc-tag:${id.slice(4)}`, fxLane) : null }); }
     return actors.get(id);
   }
-  function bodyFrame(body, groundShadow, kind, who, id) {
-    const motion = motionFor(id), angle = Number.isFinite(who.facing) ? who.facing : Math.PI / 2;
-    let back = Math.sin(angle) < -.36, mirror = Math.cos(angle) < -.22 ? -1 : 1;
-    const dead = Boolean(who.dead || who.action === 'dead');
-    let walking = !dead && (who.action === 'walk' || who.state === 'walk');
-    const dx = motion.x === null ? 0 : who.x - motion.x, dy = motion.y === null ? 0 : who.y - motion.y;
-    const distance = Math.hypot(dx, dy), isHero = id === 'hero';
-    if (isHero) {
-      advanceHeroGait(motion, dx, dy, walking, angle, time,
-        dead || time - motion.attackAt < .38 || time - motion.hurtAt < .25);
-      walking = walking && motion.walking;
-      back = motion.back;
-      mirror = motion.mirror;
-    } else if (walking && distance < 80) motion.step += distance / (kind === 'wolf' ? 78 : 68) * TAU;
-    motion.x = who.x;
-    motion.y = who.y;
-    const windup = who.telegraph ? clamp(1 - who.telegraph.remaining / who.telegraph.total, 0, 1) : 0;
-    const pose = combatPose({ time, step: motion.step, walking, kind: isHero ? 'hero' : who.boss ? 'boss' : kind, dead, reducedMotion, windup,
-      attackAge: time - motion.attackAt, hurtAge: time - motion.hurtAt,
-      deathAge: Number.isFinite(motion.deathAt) ? time - motion.deathAt : Infinity });
-    const prefix = `${kind}${back ? 'Back' : ''}`;
-    const actionKey = pose.action && `${prefix}:${pose.action}`;
-    const hasPose = actionKey && art.frames[actionKey];
-    const walkKey = isHero && walking && `${prefix}:walk${pose.frame}`;
-    const frame = setFrame(body, hasPose ? actionKey : walkKey && art.frames[walkKey] ? walkKey : `${prefix}:${pose.frame}`);
-    const direction = time - motion.attackAt < .38 && motion.direction !== null ? motion.direction : angle;
-    body.x = who.x + Math.cos(direction) * pose.x;
-    body.y = who.y + Math.sin(direction) * pose.x * .55 + pose.y;
-    body.scaleX = mirror * pose.scaleX / art.res;
-    body.scaleY = pose.scaleY / art.res;
-    body.rotation = mirror * pose.rotation;
-    const fallen = art.frames[`${prefix}:fallen`], hurt = art.frames[`${prefix}:hurt`];
-    const separateFallen = fallen && hurt && (fallen.x !== hurt.x || fallen.y !== hurt.y || fallen.page !== hurt.page);
-    if (dead && !separateFallen) {
-      const age = Number.isFinite(motion.deathAt) ? time - motion.deathAt : 3;
-      body.rotation = -mirror * clamp((age - .08) / .38, 0, 1) * 78;
+  const skins=new Map();
+  function bodyFrame(body, groundShadow, kind, who, id, dt, boots=null) {
+    const motion = motionFor(id), isHero=id==='hero', npc=id.startsWith('npc:');
+    const profile = isHero ? frameStats.profession : npc ? 'resident' : kind==='wolf' ? 'wolf' : who.boss ? 'heavy' : 'foot';
+    const dead = Boolean(who.dead || who.action==='dead');
+    const windup=who.telegraph ? clamp(1-who.telegraph.remaining/Math.max(.001,who.telegraph.total),0,1) : 0;
+    const action=actionSample(motion,time,profile,windup);
+    const attacking=action.active && motion.direction!==null;
+    const angle=attacking ? motion.direction : Number.isFinite(who.facing) ? who.facing : Math.PI/2;
+    const dx=motion.x===null ? 0 : who.x-motion.x, dy=motion.y===null ? 0 : who.y-motion.y;
+    motion.x=who.x;
+    motion.y=who.y;
+    motion.offset ??= (who.x*.02+who.y*.17)%TAU;
+    if(npc && !reducedMotion) {
+      const near=Math.hypot(who.x-lastState.hero.x,who.y-lastState.hero.y)<110;
+      if(near && !motion.near)motion.greetAt=time;
+      motion.near=near;
+      motion.greeting=Math.sin(Math.PI*clamp((time-(motion.greetAt??-Infinity))/.68,0,1))**2;
     }
-    body.alpha = pose.alpha;
-    body.sharedMaterial = !dead && time - motion.hurtAt < .075 ? (id === 'hero' ? HURT : WHITE) : null;
-    groundShadow.x = who.x;
-    groundShadow.y = who.y + 1;
-    groundShadow.visible = body.visible;
-    groundShadow.alpha = dead ? pose.alpha * .65 : 1;
-    const planted = (pose.frame === 0 || pose.frame === 2) && motion.footFrame !== pose.frame;
-    motion.footFrame = walking ? pose.frame : -1;
-    if (walking && !reducedMotion && distance > .25 && (isHero ? planted : time - motion.dustAt > .28)) {
-      spawnFx('fx-brush', who.x, who.y + 1, { life: .34, scale: kind === 'boss' ? .75 : .45, vy: -3, alpha: .62 });
-      motion.dustAt = time;
+    advanceStride(motion,{ dx,dy,dt,time,profile,facing:angle,speed:who.speed,
+      walking:!dead && (who.action==='walk'||who.state==='walk'||isHero && who.action==='attack' && Math.hypot(dx,dy)>.06),
+      combat:dead || attacking || windup>0 });
+    const {mirror,back}=motion;
+    const key=kind+(back?'Back':'');
+    const fall=dead ? fallPose(time-motion.deathAt,reducedMotion,who.boss) : null;
+    const idle=kind+':0', oriented=key+':0';
+    const step='stride:'+(isHero ? oriented : idle);
+    const striding=motion.walking && !dead && action.key==='0' && art.frames[step];
+    const requested=striding ? step : key+':'+(fall?.action??action.key);
+    const frame=art.frames[requested]??art.frames[idle];
+    if (!frame) { body.visible=groundShadow.visible=false; return; }
+    // Keep far-away actors' clocks correct without rebuilding or submitting
+    // invisible meshes. Include room for long weapons, boss caps and lunges.
+    body.visible=isHero || (who.x>camera.x-185 && who.x<camera.x+width/camera.zoom+185
+      && who.y>camera.y-55 && who.y<camera.y+height/camera.zoom+240);
+    groundShadow.visible=body.visible;
+    if (!body.visible) return frame;
+    const force = profile==='heavy' ? 11 : profile==='wolf' ? 16 : isHero && profile!=='guard' ? 2 : 8;
+    const gain=reducedMotion?.3:1;
+    const lunge = dead ? fall.x : gain*(action.release*force - action.charge*2);
+    const recoil = dead ? 0 : gain*action.recoil*(who.boss ? 2 : 5);
+    const away = motion.hurtDirection ?? angle+Math.PI;
+    body.x=who.x+Math.cos(angle)*lunge+Math.cos(away)*recoil;
+    body.y=who.y+(Math.sin(angle)*lunge+Math.sin(away)*recoil)*.55+(fall?.y??0)
+      -(profile==='wolf' ? gain*action.release*4 : 0);
+    body.scaleX=mirror;
+    body.rotation=dead ? -mirror*clamp((time-motion.deathAt-.08)/.38,0,1)*78 : 0;
+    body.alpha=fall?.alpha??1;
+    groundShadow.x=who.x;
+    groundShadow.y=who.y+1;
+    groundShadow.alpha=dead ? body.alpha*.65 : 1;
+    const rest = !motion.walking && !attacking && !windup && !action.recoil && !dead;
+    const clock = dead ? 0 : rest ? reducedMotion ? 0 : Math.floor(time*(isHero?30:14)) : time;
+    const dxFeet=body.x-hero.x, dyFeet=body.y-hero.y;
+    const inFront=!dead && !isHero && !npc && lastState.hero.hp>0 && who.y>=lastState.hero.y;
+    const weight=inFront ? clamp((87-Math.abs(dxFeet))/36,0,1)*clamp((121-dyFeet)/45,0,1) : 0;
+    const cover = weight>0 ? {x:-dxFeet*mirror,y:-dyFeet-70,weight} : null;
+    const coverMoved = cover ? body.cover?.x!==cover.x || body.cover.y!==cover.y || body.cover.weight!==weight : !!body.cover;
+    if (coverMoved || body.frameKey!==requested || body.sampleAt!==clock || body.boots!==boots || body.rest!==rest) {
+      body.sampleAt=clock; body.frameKey=requested; body.boots=boots; body.rest=rest;
+      body.cover=cover;
+      const bones=skeleton(motion,action,profile,frame,dead||rest&&reducedMotion ? 0 : time,reducedMotion);
+      if (!skins.has(requested)) skins.set(requested,bindSkin(art,requested,profile));
+      const geometry=skins.get(requested)(bones,boots,cover), lease=art.atlases[frame.page];
+      if (!body.mesh) body.mesh=body.addChild(use(new Mesh2D(lease,geometry)));
+      else body.mesh.setContent(lease,geometry);
+      if (isHero) {
+        body.bones=bones;
+        body.action=action;
+        weaponAnchor=weaponPose(frame.weaponAnchor,bones);
+      }
+    }
+    body.mesh.sharedMaterial=!dead && time-motion.hurtAt<.075 ? (isHero ? HURT : WHITE) : null;
+    if(isHero) {
+      if(motion.cut && (Number.isFinite(motion.releasedAt) || time-motion.attackAt>=motion.windup-.024)) {
+        motion.cut=false;
+        if(!dead && action.active) {
+          // The sweep follows the actual hand and blade; only a rule hit
+          // makes fragments, damage numbers and camera impulses.
+          const a=weaponAnchor, x=body.x+mirror*a.tipX, y=body.y+a.tipY;
+          const rotate=degrees(angle)+65;
+          spawnFx('fx-cut',x,y,{life:.175,frames:4,rotation:rotate,scale:1.05,alpha:reducedMotion?.48:1});
+          if(!reducedMotion) spawnFx('fx-cut',x+mirror*7,y+3,{life:.21,frames:4,rotation:rotate+9,
+            scale:1.14,delay:.026,tint:GOLD_LIGHT,alpha:.64});
+        }
+      }
+      frameStats.motion={ gait:!motion.walking?'idle':motion.run>.5?'run':'walk', phase:action.phase,
+        frame:requested, step:motion.step, bones:Object.keys(body.bones).length,
+        vertices:body.mesh.geometry.vertexCount, tipX:weaponAnchor.tipX, tipY:weaponAnchor.tipY };
+    }
+    if(isHero && dt>0 && motion.contact && striding) onFootstep?.(motion.run);
+    if(motion.contact && !reducedMotion && (striding || kind==='wolf')) {
+      const track=footTrack(motion,Math.floor(motion.step/Math.PI)%2);
+      spawnFx('fx-brush',who.x+mirror*track.x,who.y+track.y*.28+1,{life:.29,scale:who.boss?.68:.36,vy:-7,
+        vx:-Math.cos(motion.gaitFacing)*22,alpha:.3+.27*motion.run});
     }
     return frame;
   }
@@ -302,7 +388,12 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   function burst(x, y, { direction = 0, strong = false, jade = false, enemy = false } = {}) {
     spawnFx('fx-flare', x, y, { life: .14, scale: strong ? 1.2 : .8, tint: jade ? JADE_LIGHT : GOLD_LIGHT, endScale: .6 });
     spawnFx('fx-impact', x, y, { life: .23, frames: 3, scale: strong ? 1.45 : 1.08, rotation: degrees(direction), tint: jade ? JADE : enemy ? CINNABAR : null });
-    const count = reducedMotion ? 3 : strong ? 11 : 8;
+    if (!reducedMotion) {
+      spawnFx('fx-streak',x,y,{life:.14,rotation:degrees(direction)-26,scale:.61,
+        stretch:strong?1.5:1.1,tint:enemy?CINNABAR:jade?JADE_LIGHT:GOLD_LIGHT,endScale:.22});
+      spawnFx('fx-shock',x,y,{life:.19,scale:.16,endScale:strong?4:3,tint:enemy?CINNABAR:jade?JADE:GOLD});
+    }
+    const count = reducedMotion ? 2 : strong ? 9 : 6;
     for (let i = 0; i < count; i++) {
       const angle = direction + (i - (count - 1) / 2) * .51, speed = 95 + i % 4 * 43;
       spawnFx(i % 3 === 2 ? 'fx-splinter' : 'fx-spark', x, y, { life: .2 + i % 3 * .07,
@@ -321,7 +412,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       numberMade++;
     }
     const text = String(Math.round(amount)).slice(0, 4);
-    Object.assign(n, { x: x + (numberMade % 3 - 1) * 8, y: y - 88, age: 0 });
+    const left = camera.x + 38, right = camera.x + width / camera.zoom - 38;
+    Object.assign(n, damagePosition(numbers, x, y, text.length, heroHit ? -1 : 1, left, right));
     n.root.visible = true;
     n.root.alpha = 1;
     for (let i = 0; i < 4; i++) {
@@ -335,6 +427,28 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     }
     numbers.push(n);
   }
+  function lightning(x,y,scale,delay=0) {
+    spawnFx('fx-thunder',x,y-82*scale,{life:reducedMotion?.14:.24,scale,delay,alpha:reducedMotion?.48:1});
+    spawnFx('fx-shock',x,y,{life:.32,scale:.42,endScale:3.8,tint:TEAL_LIGHT,delay});
+    if(!reducedMotion) spawnFx('fx-flare',x,y-5,{life:.17,scale:1.3,endScale:.52,tint:TEAL_LIGHT,delay});
+  }
+  function castGesture(state,direction) {
+    const motion=motionFor('hero');
+    // A simultaneous ring throw must not erase a pending weapon release.
+    if(time-motion.attackAt<(motion.windup??0)+.16)return;
+    motion.attackAt=time;
+    motion.direction=direction??state.hero.facing;
+    motion.windup=0;
+    motion.gesture=null;
+    motion.cut=false;
+  }
+  function releaseGesture(kind) {
+    const motion=motionFor('hero');
+    if(motion.gesture===kind && time-motion.attackAt < motion.windup+.08) {
+      motion.releasedAt=time;
+      motion.gesture=null;
+    }
+  }
   function events(state, list) {
     for (const event of list) {
       const x = Number.isFinite(event.x) ? event.x : state.hero.x, y = Number.isFinite(event.y) ? event.y : state.hero.y;
@@ -343,31 +457,22 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
         case 'attack': {
           const motion = motionFor(event.id ?? 'hero');
           motion.attackAt = time;
+          motion.windup = PROFESSIONS[event.profession??state.profession??'guard'].attackWindup;
           if (state.flags.firstWeaponDelta!=null) glintAt=time;
           motion.direction = event.direction ?? state.hero.facing;
-          const profession=event.profession??state.profession??'guard';
-          if(profession!=='guard'){
-            spawnFx('fx-glow',x+Math.cos(motion.direction)*19,y-72,{life:.2,scale:profession==='ritualist'?.65:.28,endScale:.5,tint:profession==='ritualist'?GOLD_LIGHT:TEAL_LIGHT});
-            break;
-          }
-          // Rules strike .12 seconds after attack: no immediate fake impact.
-          spawnFx('fx-cut', x + Math.cos(motion.direction) * 36, y - 35 + Math.sin(motion.direction) * 25,
-            { life: .21, delay: .095, frames: 4, scale: 1.35, rotation: degrees(motion.direction) + 55 });
-          spawnFx('fx-cut', x + Math.cos(motion.direction) * 42, y - 34 + Math.sin(motion.direction) * 25,
-            { life: .22, delay: .12, frames: 4, scale: 1.65, endScale: 1.1, alpha: .32,
-              rotation: degrees(motion.direction) + 47, tint: GOLD_LIGHT });
-          if (!reducedMotion) {
-            const prefix = hero.frameKey.replace(/:[^:]+$/, '');
-            spawnFx(`${prefix}:attack`, x + Math.cos(motion.direction) * 3, y,
-              { life: .14, delay: .12, alpha: .23, tint: GOLD_LIGHT, flipX: hero.scaleX < 0 });
-          }
+          motion.gesture=event.attackKind;
+          motion.releasedAt=null;
+          motion.cut=(event.profession??state.profession??'guard')==='guard';
           break;
         }
         case 'hit': {
+          if(event.cause==='melee')releaseGesture('melee');
           motionFor(event.id).hurtAt = time;
           const source = event.sourceId ? state.enemies.find(foe => foe.id === event.sourceId) : state.hero;
           const angle = source ? Math.atan2(y - source.y, x - source.x) : 0;
+          motionFor(event.id).hurtDirection = angle;
           burst(x, y - 42, { direction: angle,
+            strong: event.cause==='rage' || event.cause==='classSkill' || source?.boss,
             enemy: event.id === 'hero', jade: event.cause === 'artifact' || event.cause === 'wind' });
           number(event.amount, x, y, event.id === 'hero');
           if (event.cause !== 'artifact') impulse(event.id === 'hero' ? (source?.boss ? 7.5 : 4.4) : 3.3,
@@ -386,7 +491,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
         }
         case 'enemyAttack': {
           const motion = motionFor(event.id);
-          motion.attackAt = time - .12;
+          motion.attackAt = time;
+          motion.windup = 0;
           motion.direction = direction;
           const tx = event.targetX ?? x, ty = event.targetY ?? y;
           if (event.kind === 'bolt') {
@@ -411,11 +517,18 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
           break;
         }
         case 'skillCast':
+          castGesture(state,state.hero.facing);
           spawnFx('fx-sigil', x, y, { life: .55, scale: event.radius / 52, endScale: 1.06, tint: JADE, alpha: .75 });
           spawnFx('fx-talisman', x, y - 58, { life: .85, scale: .7, vy: -13, tint: JADE });
           break;
         case 'classSkill': {
-          const motion=motionFor('hero');motion.attackAt=time;motion.direction=Math.atan2((event.targetY??y)-y,(event.targetX??x)-x);
+          const motion=motionFor('hero');
+          motion.attackAt=time;
+          motion.windup=event.profession==='ritualist'?.25:0;
+          motion.gesture=event.profession==='ritualist'?'spirit-array':null;
+          motion.releasedAt=null;
+          motion.cut=false;
+          motion.direction=Math.atan2((event.targetY??y)-y,(event.targetX??x)-x);
           if(event.profession==='guard'){
             spawnFx('fx-shock',x,y,{life:.32,scale:.6,endScale:(event.radius??120)/20,tint:GOLD_LIGHT});
             spawnFx('fx-cut',x,y-36,{life:.28,frames:4,scale:1.9,tint:GOLD});impulse(4,.18,motion.direction);
@@ -425,8 +538,13 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
           break;
         }
         case 'castHit':
+          releaseGesture(event.kind);
+          lightning(x,y,event.kind==='spirit-array'?1.22:.84);
           spawnFx('fx-sigil',x,y,{life:.33,scale:(event.radius??48)/52,endScale:1.12,tint:GOLD});
           spawnFx('fx-flare',x,y-16,{life:.17,scale:.8,tint:GOLD_LIGHT});
+          break;
+        case 'projectile':
+          if(event.skillId==='basic-arrow')releaseGesture('arrow');
           break;
         case 'projectileHit':
           spawnFx('fx-spark',x,y-36,{life:.22,scale:1.15,rotation:35,tint:TEAL_LIGHT});
@@ -452,13 +570,27 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
               { life: .34, frames: 4, scale: 1.15, rotation: degrees(angle) + 70, tint: JADE, alpha: .8 });
           }
           break;
-        case 'rageTelegraph':
+        case 'rageTelegraph': {
+          const motion=motionFor('hero');
+          motion.attackAt=time;
+          motion.windup=event.duration??.42;
+          motion.gesture='rage';
+          motion.releasedAt=null;
+          motion.cut=false;
+          motion.direction=x===state.hero.x && y===state.hero.y ? state.hero.facing : Math.atan2(y-state.hero.y,x-state.hero.x);
           rageDuration=event.duration??.42;
           spawnFx('fx-glow', x, y - 38, { life: event.duration ?? .42, scale: 1.2, endScale: 1.8, tint: GOLD_LIGHT, alpha: .65 });
           break;
+        }
         case 'rage':
+          releaseGesture('rage');
+          if((event.profession??state.profession)==='ritualist'){
+            lightning(x,y,1.5);
+            if(!reducedMotion) for(const side of [-1,1])lightning(x+side*event.radius*.54,y+side*16,1.05,.065);
+          }
           if((event.profession??state.profession)==='ranger'){
-            for(let i=0;i<(reducedMotion?3:7);i++)spawnFx('fx-arrow',x+(i-3)*18,y-55-Math.abs(i-3)*8,{life:.2,scale:.6,rotation:80,vy:330,tint:TEAL_LIGHT});
+            const side = reducedMotion ? 1 : 3;
+            for(let i=-side;i<=side;i++)spawnFx('fx-arrow',x+i*18,y-55-Math.abs(i)*8,{life:.2,scale:.6,rotation:80,vy:330,tint:TEAL_LIGHT});
           }
           impulse(8, .32, -.3);
           spawnFx('fx-flare', x, y - 35, { life: .22, scale: 2.25, endScale: 1.25, tint: GOLD_LIGHT });
@@ -500,6 +632,7 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
           break;
         }
         case 'artifactCast':
+          castGesture(state,event.direction);
           spawnFx('fx-sigil', x, y - 27, { life: .28, scale: .72, endScale: 1.35, tint: GOLD });
           spawnFx('fx-flare', x, y - 29, { life: .19, scale: .9, endScale: 1.3, tint: GOLD_LIGHT });
           ringClock = .06;
@@ -530,7 +663,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     const g = warning.graphics;
     const outline=warningOutline.graphics;g.clear();outline.clear();
     const drawMark = (mark, p, kind, friendly = false) => {
-      const radius = mark.radius, fill=friendly?0xc89a50:0xa44331;
+      const radius = mark.radius, fill=friendly?0xc89a50:p>.77?0xe75025:0xaf3628;
+      const edgeColor=friendly?0xffecae:p>.77?0xffdb90:0xf38256;
       // Exact collision footprint, with a dark keyline readable on either map.
       if(mark.shape==='ring'&&mark.innerRadius>0){
         const inner=Math.min(radius-1,mark.innerRadius);g.lineStyle(radius-inner,fill,.13+p*.16).drawCircle(mark.x,mark.y,(radius+inner)/2);
@@ -546,18 +680,18 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       }
       // Only a thin unfilled edge passes over roof overhangs. Ground tint and
       // all filled danger areas stay below scenery; bodies remain readable.
-      outline.lineStyle(1.2,friendly?0xf4d98f:0xf0bb88,.58);
+      outline.lineStyle(1.3+p*1.3,edgeColor,.68+p*.24);
       if(mark.shape==='cross'){
         traceCapsuleCross(outline,mark.x,mark.y,radius,mark.width??70);
       }else outline.drawCircle(mark.x,mark.y,radius);
       if(mark.shape==='ring'&&mark.innerRadius>0)outline.lineStyle(1.3,0xa9e5c3,.75).drawCircle(mark.x,mark.y,mark.innerRadius);
       outline.lineStyle(0);
-      g.lineStyle(3.5, 0xf2c578, 1);
+      g.lineStyle(3.2+p*1.4, friendly?0xffeca0:0xffcc79, 1);
       if(mark.shape==='cross')traceCapsuleCross(g,mark.x,mark.y,radius,mark.width??70,p);
       else g.drawArc(mark.x, mark.y, Math.max(4, radius - 4), -Math.PI / 2, -Math.PI / 2 + p * TAU);
       for (let i = 0; i < 4; i++) {
         const angle = i * Math.PI / 2, dx = Math.cos(angle), dy = Math.sin(angle);
-        const tip = radius + (mark.shape==='cross'?(mark.width??70)/2:0) + 6;
+        const tip = radius + (mark.shape==='cross'?(mark.width??70)/2:0) + 5+(reducedMotion?0:8*(1-p));
         const cx = mark.x + dx * tip, cy = mark.y + dy * tip;
         g.lineStyle(2, 0xf3d29a, .9).moveTo(cx - dy * 5 - dx * 5, cy + dx * 5 - dy * 5)
           .lineTo(cx, cy).lineTo(cx + dy * 5 - dx * 5, cy - dx * 5 - dy * 5);
@@ -580,10 +714,22 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       for(const target of mark.followUps??[]){g.lineStyle(1.5,0xcaa8ce,.55);for(let i=0;i<4;i++)g.drawArc(target.x,target.y,target.radius,i*TAU/4,i*TAU/4+TAU/8);g.lineStyle(0);}
     }
     for(const mark of state.hazards??[])drawMark(mark,clamp(1-mark.remaining/Math.max(.01,mark.total),0,1),mark.kind);
-    for(const cast of state.casts??[]){const p=clamp(1-cast.remaining/Math.max(.01,cast.total),0,1);g.lineStyle(2,0xebce93,.7).beginFill(0xb38a49,.055).drawCircle(cast.x,cast.y,cast.radius).endFill()
-      .lineStyle(3,0xf2df9c,.9).drawArc(cast.x,cast.y,cast.radius,-Math.PI/2,-Math.PI/2+p*TAU).lineStyle(0);}
+    for (const cast of state.casts ?? []) {
+      const p = pulseProgress(cast);
+      g.lineStyle(2,0xebce93,.7).beginFill(0xb38a49,.055).drawCircle(cast.x,cast.y,cast.radius).endFill().lineStyle(0);
+      if (p !== null) g.lineStyle(3,0xf2df9c,.9).drawArc(cast.x,cast.y,cast.radius,-Math.PI/2,-Math.PI/2+p*TAU).lineStyle(0);
+    }
     frameStats.casts=state.casts?.length??0;frameStats.hazards=state.hazards?.length??0;
     if (state.rage?.phase === 'charging') drawMark(state.rage, clamp(1 - state.rage.remaining / rageDuration, 0, 1), 'slam', true);
+  }
+  function placeNameplate(label, x, y) {
+    const frame = art.frames[label.frameKey];
+    const margin = Math.min(x - camera.x - frame.w/2, camera.x + width/camera.zoom - x - frame.w/2,
+      y - camera.y - frame.pivotY, camera.y + height/camera.zoom - y - frame.h + frame.pivotY);
+    label.x = x;
+    label.y = y;
+    label.visible = margin > 4;
+    label.alpha = clamp((margin - 4)/10, 0, 1);
   }
   function drawPath(state) {
     const g = pathLine.graphics;
@@ -596,7 +742,10 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     for (const entry of portalEntries) {
       const active = entry.mapId === activeMap;
       entry.body.visible = active;
-      if (entry.label) entry.label.visible = active;
+      if (entry.label) {
+        if (active) placeNameplate(entry.label, entry.point.x, entry.point.y - 65);
+        else entry.label.visible = false;
+      }
       if (!active) continue;
       portalsVisible++;
       const returning = entry.point.to === 'city' && (state.quest?.stage === 'return' || state.chapter?.stage === 'return');
@@ -604,8 +753,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       entry.body.rotation = 0;
     }
     frameStats.portals = portalsVisible;
-    heroSelection.graphics.clear().lineStyle(1, 0xe5cf92, .3)
-      .drawEllipse(state.hero.x - 21, state.hero.y - 8, 42, 16).lineStyle(0);
+    heroSelection.x = state.hero.x;
+    heroSelection.y = state.hero.y;
     if (state.targetId) {
       const foe = state.enemies.find(entry => entry.id === state.targetId && !entry.dead);
       if (foe) {
@@ -694,9 +843,43 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   }
   function updateProjectiles(state){
     const seen=new Set();
-    for(const shot of state.projectiles??[]){let body=projectileNodes.get(shot.id);if(!body){body=projectilePool.pop();if(!body){if(projectileMade>=24)continue;body=sprite('fx-arrow',fxLane);projectileMade++;}projectileNodes.set(shot.id,body);}
-      seen.add(shot.id);body.visible=true;body.x=shot.x;body.y=shot.y-35;body.rotation=degrees(Math.atan2(shot.dy,shot.dx));body.scaleX=.56/art.res;body.scaleY=.56/art.res;body.sharedMaterial=shot.skillId==='basic-arrow'?null:TEAL_LIGHT;}
-    for(const[id,body]of projectileNodes)if(!seen.has(id)){body.visible=false;projectileNodes.delete(id);projectilePool.push(body);}frameStats.projectiles=seen.size;
+    for(const shot of state.projectiles??[]){
+      let body=projectileNodes.get(shot.id);
+      if(!body){
+        body=projectilePool.pop();
+        if(!body){
+          if(projectileMade>=24)continue;
+          body=container(fxLane);
+          body.wake=sprite('fx-wake',body);
+          body.wake.sharedMaterial=TEAL_LIGHT;
+          body.wake.x=-17;
+          body.arrow=sprite('fx-arrow',body);
+          projectileMade++;
+        }
+        body.startX=state.hero.x; body.startY=state.hero.y;
+        body.launchY=hero.action.key==='attack' ? weaponAnchor.tipY : -86;
+        projectileNodes.set(shot.id,body);
+      }
+      const volley=shot.skillId!=='basic-arrow';
+      seen.add(shot.id);
+      body.visible=true;
+      // Loft starts at the bow. The projectile's planar position and all
+      // collision tests continue to come from the simulation.
+      const travel=Math.hypot(shot.x-body.startX,shot.y-body.startY);
+      const progress=clamp(travel/180,0,1);
+      body.x=shot.x;
+      body.y=shot.y+body.launchY+(-48-body.launchY)*progress;
+      body.rotation=degrees(Math.atan2(shot.dy,shot.dx));
+      body.wake.visible=!reducedMotion;
+      body.wake.alpha=volley?.95:.68;
+      body.wake.scaleX=(volley?.88:.62)/art.res;
+      body.arrow.scaleX=body.arrow.scaleY=.56/art.res;
+      body.arrow.sharedMaterial=volley?TEAL_LIGHT:null;
+    }
+    for(const[id,body]of projectileNodes)if(!seen.has(id)){
+      body.visible=false; projectileNodes.delete(id); projectilePool.push(body);
+    }
+    frameStats.projectiles=seen.size;
   }
   function updateGear(state, armor, steel, equipped) {
     const alive = state.hero.action !== 'dead';
@@ -706,14 +889,11 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     for (const group of gearGroups) {
       group.x = hero.x;
       group.y = hero.y;
-      group.scaleX = hero.scaleX * art.res;
-      group.scaleY = hero.scaleY * art.res;
+      group.scaleX = hero.scaleX;
+      group.scaleY = hero.scaleY;
       group.rotation = hero.rotation;
     }
-    if (anchorFrame !== hero.frameKey) {
-      anchorFrame = hero.frameKey;
-      weaponAnchor = weaponAnchorForFrame(anchorFrame, art.frames[anchorFrame]);
-    }
+
     const anchor = weaponAnchor;
     const profession=state.profession??'guard';
     const uid=state.equipment.weapon;
@@ -724,25 +904,25 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       if(edgeStyle!==style) {
         edgeStyle=style;
         const g=edge.graphics;
-        g.clear();g.lineStyle(1.4,0x362923).beginFill(0xffde91);
-        if(profession==='guard'){
-          g.moveTo(-19,-4).lineTo(17,-4).lineTo(31,0).lineTo(17,4).lineTo(-19,4).endFill()
-            .lineStyle(1.5,0xffffff).moveTo(-18,-2).lineTo(24,-1).lineStyle(0)
-            .beginFill(0x875322).drawRect(-21,-9,4,18).endFill();
-        }else if(profession==='ritualist'){
-          g.drawRect(-23,-2,50,4).endFill().beginFill(0x8eeadc).drawCircle(23,0,7).endFill()
-            .lineStyle(2.5,0xffda74).drawCircle(23,0,10).lineStyle(0);
-        }else {
-          g.endFill().lineStyle(1,0xffedab).moveTo(-24,0).lineTo(24,0);
-          for(const d of [-1,1])g.lineStyle(4,0x443021).moveTo(0,-11).lineTo(d*16,-8).lineTo(d*25,2)
-            .lineStyle(2,0xffda81).moveTo(0,-11).lineTo(d*16,-8).lineTo(d*25,2);
-          g.lineStyle(0);
+        // Inlay the painted asset; a second full-size icon would obscure
+        // the original guard, bow limbs or staff head during rotation.
+        g.clear();
+        if(profession==='guard') {
+          g.lineStyle(2.1,0xf7b044,.72).moveTo(-18,0).lineTo(19,0)
+            .lineStyle(.8,0xfff5d8,.95).moveTo(-17,-.6).lineTo(18,0)
+            .lineStyle(1.4,0xfbd07d,.94).moveTo(-18,-5).lineTo(-16,0).lineTo(-18,5);
+        } else if(profession==='ritualist') {
+          g.lineStyle(1.1,0xffdd85,.88).drawCircle(19,0,5.7)
+            .lineStyle(0).beginFill(0xb9fff0).drawCircle(19,0,2.1).endFill();
+        } else {
+          g.lineStyle(1,0x8cdedf,.92).moveTo(-11,0).lineTo(-4,-1.4).lineTo(7,0)
+            .lineStyle(0).beginFill(0xffdf8e).drawCircle(-7,0,1.7).endFill();
         }
       }
     }
     const wind = equipped('weapon') === 'wind-sword';
     const pulse = reducedMotion ? 1 : 1 + Math.sin(time * 3.8) * .08;
-    const striking = time - motionFor('hero').attackAt > .09 && time - motionFor('hero').attackAt < .27;
+    const striking = hero.action.release>.25;
     weaponGlow.x = anchor.x;
     weaponGlow.y = anchor.y;
     weaponGlow.rotation = anchor.rotation;
@@ -763,6 +943,12 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       weaponGlow.alpha=.95;
     }
     weaponFlare.sharedMaterial = profession==='ranger'||wind ? TEAL_LIGHT : GOLD_LIGHT;
+    if(hero.action.charge>0) {
+      const energy=hero.action.charge*(reducedMotion?.42:1);
+      weaponFlare.alpha=Math.min(1,weaponFlare.alpha+.67*energy);
+      weaponFlare.scaleX=weaponFlare.scaleY=weaponFlare.scaleX+.76*energy/art.res;
+      weaponGlow.alpha=Math.min(1,weaponGlow.alpha+.58*energy);
+    }
     armorGlow.visible = shoulderLeft.visible = shoulderRight.visible = armor;
     if (armor) {
       armorGlow.x = striking ? 5 : 0;
@@ -772,8 +958,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       armorGlow.alpha = .25 * pulse;
       for (let i = 0; i < shoulderNodes.length; i++) {
         const node = shoulderNodes[i];
-        node.x = (i ? 17 : -17) + (striking ? 5 : 0);
-        node.y = -76;
+        const at=point(hero.bones.chest,i?17:-17,-76);
+        node.x=at.x; node.y=at.y;
         node.scaleX = node.scaleY = .31 / art.res;
         node.alpha = .5 * pulse;
       }
@@ -805,24 +991,20 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
         x: back ? hurt ? -2 : attacking ? -29 : -31 : hurt ? 9 : 21,
         y: back ? -88 : -73, width: back ? 46 : 48, height: 52, rotation: back ? 17 : -13
       };
-      offhand.x = point.x; offhand.y = point.y; offhand.rotation = point.rotation ?? 0;
+      const bone=hero.bones.elbow;
+      offhand.x=bone.a*point.x-bone.b*point.y+bone.x;
+      offhand.y=bone.b*point.x+bone.a*point.y+bone.y;
+      offhand.rotation=(point.rotation??0)+degrees(Math.atan2(bone.b,bone.a));
       const icon = art.frames[offhandKey];
       offhand.scaleX = (point.width ?? 48) / icon.w / art.res;
       offhand.scaleY = (point.height ?? 52) / icon.h / art.res;
       offhand.sharedMaterial = offhandId === 'vanguard-shield' ? JADE : null;
     }
-    const bootsId = equipped('boots'), bootsKey = `boots:${hero.frameKey}`;
-    boots.visible = Boolean(bootsId && art.frames[bootsKey]);
-    if (boots.visible) {
-      setFrame(boots, bootsKey);
-      boots.x = boots.y = boots.rotation = 0;
-      boots.scaleX = boots.scaleY = 1 / art.res;
-      boots.sharedMaterial = bootsId === 'wind-boots' ? JADE : MARCH_BOOT;
-    }
+    const bootsId=equipped('boots');
     frameStats.gearGlows = 2 + (armor ? 3 : 0) + (charm.visible ? 1 : 0) + (charmSigil.visible ? 1 : 0);
     frameStats.gear = { weapon: equipped('weapon') ?? null, offhand: offhand.visible ? offhandId : null,
-      boots: boots.visible ? bootsId : null, ring: charm.visible ? ringId : null, heroFrame: hero.frameKey,
-      bootsFrame: boots.visible ? bootsKey : null };
+      boots: bootsId??null, ring: charm.visible ? ringId : null, heroFrame: hero.frameKey,
+      bootsFrame: bootsId ? hero.frameKey : null };
   }
   function updateArtifact(state, dt) {
     const ring = state.artifact;
@@ -880,7 +1062,7 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       n.age += dt;
       if (n.age > .72) { n.root.visible = false; numbers.splice(i, 1); numberPool.push(n); continue; }
       n.root.x = n.x;
-      n.root.y = n.y - (1 - Math.exp(-n.age * 7)) * 34;
+      n.root.y = n.y - damageLift(n.age);
       const punch = reducedMotion ? 1 : 1 + .17 * Math.max(0, 1 - n.age / .12);
       n.root.scaleX = n.root.scaleY = punch;
       n.root.alpha = clamp((.72 - n.age) / .25, 0, 1);
@@ -890,8 +1072,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     if (disposed || !state || !MAPS[state.mapId]) return;
     dt = clamp(Number.isFinite(dt) ? dt : 0, 0, .2);
     time += dt;
+    if (lastState !== state || activeMap !== state.mapId) changeMap(state);
     lastState = state;
-    if (activeMap !== state.mapId) changeMap(state);
     events(state, list);
     updateCamera(state, dt);
     drawWarnings(state);
@@ -902,7 +1084,7 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     const profession=state.profession??'guard';frameStats.profession=profession;
     const requestedKind = profession==='ritualist'||profession==='ranger'?profession:armor ? (steel ? 'heroEliteSteel' : 'heroElite') : (steel ? 'heroSteel' : 'hero');
     const heroKind = art.frames[`${requestedKind}:0`] ? requestedKind : armor ? 'heroElite' : 'hero';
-    bodyFrame(hero, heroShadow, heroKind, state.hero, 'hero');
+    bodyFrame(hero, heroShadow, heroKind, state.hero, 'hero', dt, equipped('boots'));
     updateGear(state, armor, steel, equipped);
     const depth = [...scenery[activeMap], { node: gearBack, y: state.hero.y - .1, id: 'gear-back' },
       { node: hero, y: state.hero.y, id: 'hero' }, { node: gearFront, y: state.hero.y + .1, id: 'gear-front' }], seen = new Set();
@@ -910,18 +1092,23 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       const requested = art.frames[`${npc.id}:0`] ? npc.id : npc.artKind ?? (npc.id === 'elder' ? 'elder' : 'smith');
       const kind = art.frames[`${requested}:0`] ? requested : 'elder', entry = actorEntry(`npc:${npc.id}`, kind);
       seen.add(entry.id);
-      entry.body.visible = true;
       entry.bar.visible = false;
-      const frame = bodyFrame(entry.body, entry.shadow, kind, { ...npc, facing: Math.PI / 2 }, entry.id);
-      if (entry.tag) { entry.tag.visible = true; entry.tag.x = npc.x; entry.tag.y = npc.y - (frame?.pivotY ?? 100) - 17; }
+      const frame = bodyFrame(entry.body, entry.shadow, kind, { ...npc, facing: Math.PI / 2 }, entry.id, dt);
+      if (entry.tag) placeNameplate(entry.tag, npc.x, npc.y - (frame?.pivotY ?? 100) - 17);
       depth.push({ node: entry.body, y: npc.y, id: entry.id });
     }
+    beacon.visible = false;
     for (const foe of state.enemies) {
       const kind = art.frames[`${foe.kind}:0`]?foe.kind:foe.artKind ?? foe.kind, entry = actorEntry(foe.id, kind);
       seen.add(entry.id);
-      entry.body.visible = true;
-      const frame = bodyFrame(entry.body, entry.shadow, kind, foe, foe.id);
+      const frame = bodyFrame(entry.body, entry.shadow, kind, foe, foe.id, dt);
       health(entry, foe, frame);
+      if (entry.body.visible && entry.body.cover?.weight>.5 && Math.abs(entry.body.x-hero.x)<(foe.boss?59:41)) {
+        if (!beacon.visible) beacon.y = hero.y-127;
+        beacon.visible = true;
+        beacon.x = hero.x;
+        if (entry.bar.visible && Math.abs(entry.bar.y-beacon.y)<14) beacon.y=entry.bar.y-14;
+      }
       depth.push({ node: entry.body, y: foe.y, id: entry.id });
     }
     for (const [id, entry] of actors) if (!seen.has(id)) { entry.body.visible = entry.bar.visible = entry.shadow.visible = entry.channel.visible = entry.aura.visible = false; if (entry.tag) entry.tag.visible = false; }

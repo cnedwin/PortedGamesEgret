@@ -1,5 +1,36 @@
 # 验收记录 · Quality
 
+## 2026-12-21 · 三职业动作、战斗界面与演武令 · Animation, combat controls and orders
+
+以游戏 `d9c0c009` 为对照，白鹭副本 `bf18c6c`，本机 WebGL2。新开玄甲、移动、攻击、查看行囊和札记、暂停存档。再从同一战前档进入演武旧营，乾坤圈和玄甲震阵命中镇将，释放怒技，击败镇将。两端均读回「合锋」铜印，换档领取「藏锋」后再读档，寻路仍指向旧营。
+
+Local WebGL2, game baseline `d9c0c009`, engine `bf18c6c`. Both devices started a guard, moved, attacked, opened inventory and journal, paused and saved. Both continued the same pre-boss save, landed the artifact and class skill, spent Rage and defeated the general. Reload preserved the bronze seal and, in a separate slot, the selected order and its route.
+
+| 实际环境 · Environment | 西岐 2.2 s 间隔数 / p95 / 最大 · City intervals / p95 / max | 首领 1.15 s 间隔数 / p95 / 最大 · Boss intervals / p95 / max |
+|---|---|---|
+| Windows PC · Edge 159 无头模式 · headless · 1440×900 | 525 / 4.3 / 8.6 ms | 275 / 4.3 / 8.5 ms |
+| Samsung Fold7 SM-F966U1 · Android 17 · Chrome 159 · 873×269 CSS px | 133 / 16.7 / 16.7 ms | 69 / 16.7 / 33.1 ms |
+
+上表为短窗口的浏览器动画回调间隔，不能推算全程帧率或显示器刷新率。PC 使用浏览器键鼠事件。手机实机由调试通道派发触控，摇杆和连击并用，横坐标从 800 到 972.7，触发三次攻击。未做手机外放听感、持续发热、iOS 和全职业全章节真机验收。
+
+These short animation callback samples do not measure sustained display rate. Desktop input used browser keyboard and mouse events. The physical phone received automated touch events. Overlapping movement and attack moved X from 800 to 972.7 with three strikes. Phone speaker listening, thermal soak, iOS and full campaigns across all classes remain unverified.
+
+- 1280×720 同机对照，D、A 交替各按半秒共四次，随后静置两秒。Edge 默认环境城内静置 p95 前后均为 4.3 ms。强制 SwiftShader 时从 158.4 增至 200 ms，软件渲染有回退。游戏对单帧模拟时长设有上限，旧版也有半秒实时时间内位移不足的情况。移动验收按半秒模拟时间检查往返距离和速度，保留实时时限。 · In a matched desktop walk and two-second idle sample, default Edge idle p95 was 4.3 ms in both builds. Forced SwiftShader regressed from 158.4 to 200 ms. The simulation caps long deltas, so even the original build could fall short in half a wall-clock second. Movement assertions cover both directions and speed over simulated time with a real timeout.
+- 83 项 Node 测试覆盖新旧存档、演武条件、蒙皮、武器握点、近战遮挡和音频资源。四处战场十二道令的三重印记另用玄甲规则回放核对，共 36 胜。 · 83 Node tests include save compatibility, orders, mesh deformation, grips, occlusion and audio integrity. A separate guard simulation verified the three ranks of all twelve orders in 36 wins.
+- 新旧标题和西岐图逐张对照。标题印字、选档和城内地砖、人物、战斗图标均有设计改动，仅更新这两张桌面基线。 · The two desktop references were reviewed and replaced for intentional changes to title lettering, saves, paving, actors and combat icons.
+- 连击数字按剩余上飘距离错开，在普通和贴边站位验证。任务和首领警告按行绘制，复看玄甲震阵和方士符阵。世界标牌在临近画面边缘时淡出。 · Hit numbers account for remaining upward travel even near the edge. Class attacks exercise single-line runs in multiline objectives and boss alerts. World labels fade before clipping.
+- 配乐「岐阳初照」「驰隙」「列阵」及音效记录见 [SOURCES.json](assets/audio/SOURCES.json)。抽听音频片段，浏览器两端解码 25 条音效，完成演武后播放得印声并恢复野外曲。 · Sampled the new recordings and verified 25 decoded cues, the seal reward and the return to field music on both browsers.
+
+复跑 · Run from the game folder with the engine copy hydrated
+
+```sh
+node --test test/*.test.mjs
+node test/accept.mjs
+node test/native-main-accept.mjs
+node test/combat-hud-browser.mjs
+node test/first-weapon-browser.mjs
+```
+
 ## 2026-11-30 · 原生主界面与性能复测 · Native main interface and performance
 
 - 标题、载入进度、三个存档位、覆盖确认、职业和战斗面板使用同一 Play 画布。静止标题按需绘制。视口变化时原地更新相机和原生控件。场景纵深顺序稳定时省去重复调整显示列表。 · The native title, loading, saves, professions and combat HUD share the scene canvas. The settled title draws on demand, resize keeps the camera and UI in the same scene, and stable depth ordering makes no display-list edits.

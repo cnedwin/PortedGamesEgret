@@ -103,6 +103,12 @@ function isolate(source, index) {
       for (let channel = 0; channel < 4; channel++) {
         cutout.data[targetOffset + channel] = source.data[sourceOffset + channel];
       }
+      // These sheets include soft painted contact shadows. Egret draws its
+      // own stationary ground shadow. Keep translucent upper-body ribbons.
+      if (y > contactY - 72) {
+        const alpha=cutout.data[targetOffset+3];
+        cutout.data[targetOffset+3]=Math.min(alpha,(alpha-142)*3.1);
+      }
     }
   }
   context.putImageData(cutout, 0, 0);
@@ -125,7 +131,8 @@ function weapon(cutout, kind, pose) {
     ? attack ? [[386, 120], [285, 168]]
       : hurt ? [[95, 60], [139, 185]]
         : [[313, back ? 65 : 55], [295, back ? 225 : 205]]
-    : attack ? [[405, 111], [333, 135]] : [[338, 175], [310, 250]];
+    : attack ? back ? [[351, 86], [309, 94]] : [[372, 111], [327, 124]]
+      : back && !hurt ? [[116, 146], [146, 255]] : [[343, 157], [291, 246]];
   const [tip, grip] = local.map(([x, y]) => [
     (cutout.cell[0] + x - cutout.pin[0]) * .285,
     (cutout.cell[1] + y - cutout.pin[1]) * .285
@@ -139,25 +146,25 @@ function weapon(cutout, kind, pose) {
 }
 
 async function prepareProfessionArt(loadImage) {
-  const ids = ['ritualist', 'ritualist-walk', 'ranger', 'ranger-walk', 'campaign-enemies'];
+  const ids = ['ritualist', 'ranger', 'campaign-enemies'];
   const images = await Promise.all(ids.map(id => loadImage('actors/' + id)));
   const sources = [], entries = [], aliases = {};
   for (const image of images) {
     sources.push(sourcePixels(image));
     await yieldArtPreparation();
   }
-  for (const [kind, base, walk] of [
-    ['ritualist', sources[0], sources[1]], ['ranger', sources[2], sources[3]]
+  for (const [kind, base] of [
+    ['ritualist', sources[0]], ['ranger', sources[1]]
   ]) {
-    const cuts = [], strides = [];
-    for (let index = 0; index < 8; index++) {
-      cuts.push(isolate(base, index));
-      await yieldArtPreparation();
-      strides.push(isolate(walk, index));
+    const cuts = [];
+    for (const index of [0,2,3,4,6,7]) {
+      cuts[index]=isolate(base, index);
       await yieldArtPreparation();
     }
     // Fixed scale preserves crouching/casting poses; contacts retain their pins.
     const add = (key, cutout, pose) => {
+      // Feet in a three-quarter stance do not always share the lowest row.
+      if (pose === '0' && kind === 'ranger' && !key.includes('Back')) cutout.pin[0] = cutout.cell[0] + 212;
       const anchor = weapon(cutout, kind, pose);
       const back = key.includes('Back');
       entries.push({
@@ -168,19 +175,6 @@ async function prepareProfessionArt(loadImage) {
           x: back ? -19 : -22, y: pose === 'attack' ? -82 : -65,
           width: kind === 'ritualist' ? 21 : 19, height: kind === 'ritualist' ? 21 : 25,
           rotation: back ? 15 : -12
-        },
-        eraseWeapon(context) {
-          context.save();
-          context.globalCompositeOperation = 'destination-out';
-          if (kind === 'ritualist') {
-            const grip = { x: anchor.x * 2 - anchor.tipX, y: anchor.y * 2 - anchor.tipY };
-            context.lineWidth = 10;
-            context.beginPath();
-            context.moveTo(grip.x, grip.y);
-            context.lineTo(grip.x + (back ? 1 : -4), 8);
-            context.stroke();
-          } else context.clearRect(back ? -62 : 20, -48, 42, 48);
-          context.restore();
         }
       });
     };
@@ -189,13 +183,12 @@ async function prepareProfessionArt(loadImage) {
       for (const [column, pose] of [[0, '0'], [2, 'attack'], [3, 'hurt']]) {
         add(prefix + ':' + pose, cuts[first + column], pose);
       }
-      for (let frame = 0; frame < 4; frame++) add(prefix + ':walk' + frame, strides[first + frame], 'walk');
       for (const frame of [1, 2, 3]) aliases[prefix + ':' + frame] = prefix + ':0';
       aliases[prefix + ':fallen'] = prefix + ':hurt';
     }
   }
 
-  const foes = sources[4];
+  const foes = sources[2];
   for (const [column, kind, height] of [
     [0, 'sentinel', 121], [1, 'channeler', 124], [2, 'riverLord', 174], [3, 'warMarshal', 183]
   ]) {

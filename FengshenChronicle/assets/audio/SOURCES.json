@@ -1,63 +1,56 @@
 {
-  "source": "Original additive strings and wind instruments, modal bronze and drum synthesis, and noise-sculpted transients, composed and arranged by Codex for Fengshen Chronicle on 2026-11-22. No recorded or externally sourced audio.",
+  "source": "Original music and synthesized cues for Fengshen Chronicle. No external samples. 2026-12-21 edition uses plucked strings, wind, bowed strings, bronze and skin percussion, with stereo reflections wrapped across loop boundaries.",
   "seed": 1902064134,
   "codec": {
-    "music": "Ogg Vorbis, VBR q4",
+    "music": "Ogg Vorbis, libsndfile",
     "sfx": "PCM signed 16-bit WAV"
   },
   "sampleRate": 44100,
   "files": {
     "music/city.ogg": {
-      "seconds": 38.4,
+      "seconds": 75.7895,
       "channels": 2,
-      "bytes": 489934,
-      "sha256": "563c4aa5072f8d68c78fb8721da3fef95cf18b1026d9ff80e311f876dc93a5b4",
-      "peakDbfs": -4.38,
-      "rmsDbfs": -18.98,
-      "loop": true,
-      "bpm": 75,
-      "bars": 12,
-      "loopSeamDbfs": -50.62
+      "bytes": 660692,
+      "sha256": "2387653c24ad5a5c82a819cb7d46f94698ab7fa37518ad75ac11c56b536c4749",
+      "peakDbfs": -2.92,
+      "rmsDbfs": -18.79,
+      "loop": true
     },
     "music/trail.ogg": {
-      "seconds": 30.6383,
+      "seconds": 57.6,
       "channels": 2,
-      "bytes": 399554,
-      "sha256": "49901f74d41b97fb5657c81eade50b90123caa9f69f3b3483ce48cba99c9f437",
-      "peakDbfs": -3.25,
-      "rmsDbfs": -18,
-      "loop": true,
-      "bpm": 94,
-      "bars": 12,
-      "loopSeamDbfs": -42.35
+      "bytes": 566719,
+      "sha256": "d89ababee0a6bba3e4688a0f21f24006a494f15245d37b821913939bc36ac611",
+      "peakDbfs": -2.23,
+      "rmsDbfs": -18.83,
+      "loop": true
     },
     "music/boss.ogg": {
-      "seconds": 31.47542,
+      "seconds": 58.1818,
       "channels": 2,
-      "bytes": 438318,
-      "sha256": "9dd55aa06de605c07f2bb07c0ca7ad51b0d5feaab9ad26ff9306bebda4f4b2df",
-      "peakDbfs": -2.47,
-      "rmsDbfs": -17,
-      "loop": true,
-      "bpm": 122,
-      "bars": 16,
-      "loopSeamDbfs": -39.05
+      "bytes": 588249,
+      "sha256": "a7790643bd548f13a67947366f033f44290dc7881edf3aca9ada6c82f7018e77",
+      "peakDbfs": -4.5,
+      "rmsDbfs": -18.8,
+      "loop": true
     },
     "sfx/attack.wav": {
-      "seconds": 0.36,
+      "seconds": 0.44,
       "channels": 1,
-      "bytes": 31796,
-      "sha256": "23b3c807c53840814309b2f3782abb565a5c609ebed197a434340a20bbb1502f",
-      "peakDbfs": -5.19,
-      "rmsDbfs": -18.01
+      "bytes": 38852,
+      "sha256": "1afc7d6761e497c6e06314006d14a8bb426840c6b0bdf6d3c365f00eabdedfb6",
+      "peakDbfs": -4.6,
+      "rmsDbfs": -17.48,
+      "loop": false
     },
     "sfx/hit.wav": {
-      "seconds": 0.34,
+      "seconds": 0.44,
       "channels": 1,
-      "bytes": 30032,
-      "sha256": "67109e8b71d7ba38bf256a9f996bf73bb78dcc5a81f96746bb16cc75649772f7",
-      "peakDbfs": -3.33,
-      "rmsDbfs": -16.07
+      "bytes": 38852,
+      "sha256": "9a55f47db39eadfd838f54e157337bca48da7526257bd2f67079e2fab868dffb",
+      "peakDbfs": -2.13,
+      "rmsDbfs": -11.77,
+      "loop": false
     },
     "sfx/hero-hurt.wav": {
       "seconds": 0.55,
@@ -164,12 +157,100 @@
       "rmsDbfs": -18.02
     },
     "sfx/ui.wav": {
-      "seconds": 0.19,
+      "seconds": 0.44,
       "channels": 1,
-      "bytes": 16802,
-      "sha256": "fb84c6671923eec2c5c9ce623d8f5bbc5d9e9920bde9fdc4ff9200d91535a6ca",
-      "peakDbfs": -11.26,
-      "rmsDbfs": -24
+      "bytes": 38852,
+      "sha256": "20b22b1119b33a1cdcb6d811ef9d2e11b0f84cbbe6526b75c1cbfc470a31118a",
+      "peakDbfs": -12.83,
+      "rmsDbfs": -27.15,
+      "loop": false
+    },
+    "sfx/step.wav": {
+      "seconds": 0.16,
+      "channels": 1,
+      "bytes": 14156,
+      "sha256": "a8c20b19bdeeacdf311ef4e11adeb51cd93fee3dfa5adde6c4599cc90a3aa6be",
+      "peakDbfs": -18.83,
+      "rmsDbfs": -35.0,
+      "loop": false
+    },
+    "sfx/bow.wav": {
+      "seconds": 0.35,
+      "channels": 1,
+      "bytes": 30914,
+      "sha256": "b97b9e68cb177e0b901957eab1a85ae897e971cc703de69a812bc24f4d75a892",
+      "peakDbfs": -6.52,
+      "rmsDbfs": -19.06,
+      "loop": false
+    },
+    "sfx/sigil.wav": {
+      "seconds": 0.44,
+      "channels": 1,
+      "bytes": 38852,
+      "sha256": "02bfac377b3968716a5e052973d9d6f66ef943733ce441eab990209d7d4655b0",
+      "peakDbfs": -8.38,
+      "rmsDbfs": -19.18,
+      "loop": false
+    },
+    "sfx/arrowHit.wav": {
+      "seconds": 0.44,
+      "channels": 1,
+      "bytes": 38852,
+      "sha256": "42ecd6144cd02a736e0f26263514fa0626b4690c95fca0825f9f68317942e775",
+      "peakDbfs": -2.12,
+      "rmsDbfs": -11.91,
+      "loop": false
+    },
+    "sfx/ward.wav": {
+      "seconds": 0.7,
+      "channels": 1,
+      "bytes": 61784,
+      "sha256": "f864f44278c362d3a4525602ef4f0485a6deb5092dd2d27848edee49e6beb8da",
+      "peakDbfs": -2.13,
+      "rmsDbfs": -12.34,
+      "loop": false
+    },
+    "sfx/volley.wav": {
+      "seconds": 0.76,
+      "channels": 1,
+      "bytes": 67076,
+      "sha256": "ab10444b5bed9644503246c6d5466a6e90f1e2a32026622f73e22d2683d931c6",
+      "peakDbfs": -2.11,
+      "rmsDbfs": -13.67,
+      "loop": false
+    },
+    "sfx/arc.wav": {
+      "seconds": 0.64,
+      "channels": 1,
+      "bytes": 56492,
+      "sha256": "a50239a7a992eaaafb13db369dc95a0bf5b6973eede8c0d9ac5ec74076b276f6",
+      "peakDbfs": -2.05,
+      "rmsDbfs": -9.61,
+      "loop": false
+    },
+    "sfx/rage.wav": {
+      "seconds": 1.04,
+      "channels": 1,
+      "bytes": 91772,
+      "sha256": "8fd9e53c9ed78c8363c5e5c50e8880cc03fc1b232e1b7808807fff012fe9a168",
+      "peakDbfs": -2.06,
+      "rmsDbfs": -10.88,
+      "loop": false
+    },
+    "sfx/oathWon.wav": {
+      "seconds": 1.25,
+      "channels": 1,
+      "bytes": 110294,
+      "sha256": "9fc947f08d473a86987b776084cda9e46ebb8c0a33a3c811cc1b3e73c4aed1e6",
+      "peakDbfs": -7.65,
+      "rmsDbfs": -19.5,
+      "loop": false
     }
+  },
+  "score": {
+    "city": "岐阳初照 · 76 bpm",
+    "trail": "驰隙 · 100 bpm",
+    "boss": "列阵 · 132 bpm",
+    "seed": 11403
   }
 }

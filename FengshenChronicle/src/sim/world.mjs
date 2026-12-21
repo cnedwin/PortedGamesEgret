@@ -4,6 +4,8 @@ import { addResource, afterKill, bagSize, enterRoom, grantItem, grantRing, makeE
 import {PROFESSIONS,canEquip,equipmentStats,professionStats,rareWeaponFor} from './arsenal.mjs';
 import {claimCampaign} from './campaign.mjs';
 import {forecastHits,lateBossForecast} from './campaign-ai.mjs';
+import {finishOath, leaveOath, newOaths, oathDodge, oathInterrupt, oathSetback, oathStrike,
+  restoreOaths, selectOath, startOath} from './oaths.mjs';
 
 const STEP = 1 / 60, HERO_RADIUS = 18, SPEED = 185, CELL = 40;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -57,7 +59,7 @@ export function createSession(snapshot = null,options={}) {
     quest: { stage: 'unaccepted', kills: 0 },
     flags: { artifactOwned: false, firstWeaponDropped: false, armorDropped: false, bossDefeated: false },
     artifact: { phase: 'idle', x: 800, y: 810, cooldown: 0, elapsed: 0, dx: 0, dy: -1, hitIds: [] },
-    enemies: [], drops: [], ...rpgDefaults(),
+    enemies: [], drops: [], oaths: newOaths(), ...rpgDefaults(),
     targetId: null, moveTarget: null, path: [], autoAttack: false, repath: 0, pendingStrike: null,
     pendingEvents: [], events: [], notice: ''
   };
@@ -81,6 +83,7 @@ export function createSession(snapshot = null,options={}) {
         quest: saved.quest, flags: { ...state.flags, ...saved.flags } });
       Object.assign(state.hero, saved.hero, { action: 'idle', actionTimer: 0, cooldown: 0, invulnerable: 0 });
       restoreRpg(state, saved);
+      state.oaths = restoreOaths(state, saved.oaths);
       if (!validPoint(state.mapId, state.hero.x, state.hero.y, HERO_RADIUS)) Object.assign(state.hero, MAPS[state.mapId].spawn);
       stats(state);
       state.hero.classCooldown=clamp(Number.isFinite(saved.hero.classCooldown)?saved.hero.classCooldown:0,0,role.active.cooldown);
@@ -99,7 +102,7 @@ export function createSaveSnapshot(state) {
   const progression = rpgSnapshot(state);
   return copy({ version: 1, mapId: state.mapId, phase: state.phase, time: state.time, seed: state.seed, nextId: state.nextId,
     hero: state.hero, inventory: state.inventory, equipment: state.equipment, quest: state.quest, flags: state.flags,
-    trailState: state.trailState, artifactCooldown: Math.max(0, state.artifact.cooldown), ...progression });
+    trailState: state.trailState, artifactCooldown: Math.max(0, state.artifact.cooldown), oaths:state.oaths, ...progression });
 }
 
 function validPoint(mapId, x, y, radius) {
@@ -212,6 +215,7 @@ function hurtEnemy(state, foe, amount, cause, weaponUid) {
     delete state.flags.firstWeaponDelta;
   }
   const actual = Math.min(foe.hp, damage);
+  if (foe.boss) oathStrike(state, foe, cause, actual === foe.hp);
   foe.hp = Math.max(0, foe.hp - damage);
   if (cause !== 'rage') state.hero.anger = clamp(state.hero.anger + actual * .25 + 2, 0, 100);
   emit(state, 'hit', { id: foe.id, x: foe.x, y: foe.y, amount: damage, cause, ...(weaponGain==null?{}:{weaponGain}) });
@@ -220,6 +224,7 @@ function hurtEnemy(state, foe, amount, cause, weaponUid) {
     if(foe.channelDamage>=foe.telegraph.breakDamage){
       foe.telegraph=null;foe.state='idle';foe.cooldown=1.1;foe.channelDamage=0;
       emit(state,'interrupt',{id:foe.id,x:foe.x,y:foe.y,reason:'channel-break'});
+      oathInterrupt(state, foe);
     }
   }
   if (foe.hp > 0) return;
@@ -231,7 +236,10 @@ function hurtEnemy(state, foe, amount, cause, weaponUid) {
     emit(state, 'level', { level: state.hero.level, x: state.hero.x, y: state.hero.y });
   }
   drop(state, 'gold', foe.x + 15, foe.y + 8, foe.boss ? 65 : 7 + Math.floor(random(state) * 8));
-  if (afterKill(state, foe, { drop, random })) return;
+  if (afterKill(state, foe, { drop, random })) {
+    if (foe.boss) finishOath(state, foe);
+    return;
+  }
   if (foe.boss) {
     state.flags.bossDefeated = true;
     drop(state, 'jade-seal', foe.x - 12, foe.y);
@@ -262,6 +270,7 @@ function hurtHero(state, amount, foe) {
   hero.anger = clamp(hero.anger + Math.min(hero.hp, damage) * .8 + 3, 0, 100);
   hero.hp = Math.max(0, hero.hp - damage); hero.invulnerable = .35;
   emit(state, 'hit', { id: 'hero', x: hero.x, y: hero.y, amount: damage, sourceId: foe.id });
+  oathSetback(state, hero.hp ? 'hit' : 'death');
   if (!hero.hp) {
     state.phase = 'dead'; hero.action = 'dead'; state.autoAttack = false; state.path = [];
     state.hero.gold -= Math.floor(state.hero.gold * .1);
@@ -536,6 +545,7 @@ function updateEnemies(state, seconds) {
       }
       if ([attack, ...(attack.extra ?? [])].some(mark => forecastHits(state.hero,mark)))
         hurtHero(state, data.attack * (attack.kind === 'slam' ? 1.3 : 1) * (1 + Math.min(4, (foe.run ?? 1) - 1) * .04), foe);
+      else if (foe.boss) oathDodge(state, foe, attack);
       for(const wave of attack.followUps??[]){
         const mark={id:`hazard-${state.nextId++}`,ownerId:foe.id,kind:attack.kind,name:attack.name,hint:attack.hint,
           total:wave.delay,remaining:wave.delay,damage:data.attack,...wave};
@@ -559,6 +569,7 @@ function updateEnemies(state, seconds) {
     if (d <= data.range && foe.cooldown <= 0) {
       foe.attacks++;
       foe.telegraph = planEnemyAttack(state, foe, data);
+      if (foe.boss) startOath(state, foe);
       foe.channelDamage=0;
       foe.state = 'windup';
       emit(state, 'telegraph', { ...foe.telegraph,id:foe.id,duration:foe.telegraph.total });
@@ -582,6 +593,7 @@ function updateEnemies(state, seconds) {
 }
 
 function changeMap(state, mapId) {
+  leaveOath(state);
   syncRoom(state);
   state.mapId = mapId;
   enterRoom(state, mapId);
@@ -601,6 +613,7 @@ export function dispatch(state, action) {
     changeMap(state, 'city'); return true;
   }
   if (state.phase !== 'play') return false;
+  if (action.type === 'selectOath') return selectOath(state, action.id);
   const townResult = townAction(state, action, { changeMap, stats });
   if (townResult !== null) return townResult;
   switch (action.type) {
@@ -626,7 +639,8 @@ export function dispatch(state, action) {
         ?RECOVERY_ITEMS.find(item=>item.itemId===action.itemId):nextRecovery(state.hero);
       if(!recovery||state.hero.hp>=state.hero.maxHp||!(state.hero[recovery.key]>=1))return false;
       state.hero[recovery.key]--;const amount=Math.min(recovery.heal,state.hero.maxHp-state.hero.hp);
-      state.hero.hp+=amount;emit(state,'heal',{x:state.hero.x,y:state.hero.y,amount,itemId:recovery.itemId});return true;
+      state.hero.hp+=amount;emit(state,'heal',{x:state.hero.x,y:state.hero.y,amount,itemId:recovery.itemId});
+      oathSetback(state, 'medicine');return true;
     }
     case 'equip': {
       const instance = state.inventory.find(entry => entry.uid === action.uid), item = ITEMS[instance?.itemId];
@@ -728,12 +742,15 @@ function tick(state, seconds, input) {
   }
   const mx = Number.isFinite(input.moveX) ? input.moveX : 0, my = Number.isFinite(input.moveY) ? input.moveY : 0;
   const magnitude = Math.hypot(mx, my);
+  const moveScale = Math.min(input.walk === true ? .5 : 1,
+    Number.isFinite(input.moveScale) ? clamp(input.moveScale, 0, 1) : 1);
   let walking = false;
   if (magnitude > .05) {
     state.autoAttack = false; state.moveTarget = null; state.path = [];
     state.dialogue = state.shop = null;
-    move(state, hero, mx / Math.max(1, magnitude) * hero.speed * seconds, my / Math.max(1, magnitude) * hero.speed * seconds);
-    walking = true;
+    const speed = hero.speed * moveScale;
+    move(state, hero, mx / Math.max(1, magnitude) * speed * seconds, my / Math.max(1, magnitude) * speed * seconds);
+    walking = moveScale > 0;
   } else {
     const foe = state.autoAttack && state.enemies.find(entry => entry.id === state.targetId && !entry.dead);
     if (foe && distance(hero, foe) > PROFESSIONS[state.profession].chaseRange) {

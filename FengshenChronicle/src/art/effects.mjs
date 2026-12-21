@@ -21,33 +21,62 @@ function polygon(g, points, fill) {
   g.fill();
 }
 function ribbon(g, index) {
-  const shift = index * .35;
-  // Unequal inner/outer curves give the strike an actual leading edge.
-  g.save();
-  g.rotate(shift);
-  const wash = g.createLinearGradient(-65, -20, 70, 24);
-  wash.addColorStop(0, 'rgba(120,67,30,0)');
-  wash.addColorStop(.35, 'rgba(189,117,48,.35)');
-  wash.addColorStop(.75, 'rgba(244,206,130,.87)');
-  wash.addColorStop(1, 'rgba(255,246,205,0)');
-  g.beginPath();
-  g.moveTo(-72, 23);
-  g.bezierCurveTo(-33, -46, 42, -54, 73, -4);
-  g.bezierCurveTo(32, -28, -17, -13, -72, 23);
-  g.fillStyle = wash;
-  g.fill();
-  g.beginPath();
-  g.moveTo(-49, 3);
-  g.bezierCurveTo(-15, -34, 44, -41, 70, -5);
-  g.strokeStyle = '#fff0bc';
-  g.lineWidth = index === 2 ? 2 : 1.35;
-  g.stroke();
-  for (let i = 0; i < 5; i++) {
-    g.globalAlpha = .45 - i * .055;
-    stroke(g, [[-50 + i * 13, 17 - i * 6], [-20 + i * 12, 6 - i * 7]], '#bb743e', 2.4 - i * .25);
+  // A broken, tapered brushstroke. Its leading point travels along the outer
+  // arc while the broad gold wash lags behind and fractures into dry strands.
+  const begin=[.02,.03,.13,.41][index],end=[.52,.77,.95,1][index];
+  const along=(t,inset=0)=>[-77+154*t,34-278*t*(1-t)-12*t+inset];
+  const wash = g.createLinearGradient(-75,0,76,0);
+  wash.addColorStop(0,'#b6601300');
+  wash.addColorStop(.33,'#e984207f');
+  wash.addColorStop(.72,'#ffd980ed');
+  wash.addColorStop(1,'#fff7cba0');
+  const outer=[],inner=[];
+  const span=end-begin;
+  for(let i=0;i<=32;i++){
+    const q=i/32,t=begin+span*q;
+    outer.push(along(t));
+    inner.unshift(along(t,(index===3?7:18)*Math.sin(q*Math.PI)**.82*(.48+q)));
   }
+  g.save();
+  g.shadowBlur=9;
+  g.shadowColor='#ffa13cf5';
+  polygon(g,outer.concat(inner),wash);
+  stroke(g,outer.slice(5),'#fffce0',index===3?1:2.4);
+  g.restore();
+  for(let i=0;i<9;i++){
+    const offset=i%3===1?-3:5+i;
+    const from=begin+span*(.02+i*.067), to=from+span*(.23-.01*i);
+    const points=Array.from({length:7},(_,k)=>along(from+(to-from)*k/6,offset-k*.24));
+    stroke(g,points,i%2?'#ffebacbd':'#d4752dba',1+i%3*.45);
+  }
+}
+
+function thunder(g) {
+  const spine=[[8,-84],[-4,-56],[2,-46],[-17,-19],[4,-28],[-7,1],[1,13],[-14,43],[1,37],[-4,65],[0,82]];
+  const branches=[[[2,-46],[18,-36],[13,-28],[27,-19]], [[-7,1],[-29,13],[-25,21],[-38,38]],
+    [[1,37],[14,26],[23,30],[36,11]]];
+  g.save();
+  g.shadowBlur=12;g.shadowColor='#91ebff';
+  stroke(g,spine,'#65d7f5a1',8);
+  for(const branch of branches)stroke(g,branch,'#7fe9ff',1.6);
+  stroke(g,spine,'#ffed9d',3.5);
+  stroke(g,spine,'#fffef2',1.9);
   g.restore();
 }
+
+function arrowWake(g) {
+  const wash=g.createLinearGradient(-66,0,45,0);
+  wash.addColorStop(0,'#0d666b00');
+  wash.addColorStop(.7,'#56e9f484');
+  wash.addColorStop(1,'#c6fff4');
+  polygon(g,[[-66,-6],[27,-3],[46,0],[28,3],[-65,7],[-28,0]],wash);
+  stroke(g,[[-22,0],[42,0]],'#edfff5',1.4);
+  for(const s of [-1,1]) {
+    stroke(g,[[-49,s*10],[-15,s*5],[22,s*4]],'#73e6e58c',1);
+    stroke(g,[[1,s*7],[18,s*3],[30,0]],'#b6ebda',1.2);
+  }
+}
+
 function impact(g, index) {
   const spread = [20, 32, 42][index];
   for (let i = 0; i < 9; i++) {
@@ -165,6 +194,8 @@ function entry(key, w, h, draw) { return { key, w, h, pivotY: h / 2, draw }; }
 export const FX_FRAMES = [
   ...Array.from({ length: 4 }, (_, i) => entry(`fx-cut:${i}`, 160, 96, g => ribbon(g, i))),
   ...Array.from({ length: 3 }, (_, i) => entry(`fx-impact:${i}`, 96, 96, g => impact(g, i))),
+  entry('fx-thunder',90,178,thunder),
+  entry('fx-wake',136,26,arrowWake),
   entry('fx-spark', 32, 32, g => {
     polygon(g, [[-13, 0], [-2, -2], [11, 0], [-2, 2]], '#ffecc0');
     stroke(g, [[-7, 0], [7, 0]], '#fff5d8', 1);
@@ -179,145 +210,16 @@ export const FX_FRAMES = [
   entry('fx-glow', 64, 64, g => glow(g,64)),
   entry('fx-flare', 96, 96, g => glow(g,96,true)),
   entry('fx-streak', 128, 40, streak),
-  entry('fx-shock', 112, 80, shock)
-  ,entry('fx-arrow',96,22,g=>{
+  entry('fx-shock', 112, 80, shock),
+  entry('fx-arrow',96,22,g=>{
     stroke(g,[[-40,0],[35,0]],'#d4bd84',2);stroke(g,[[-30,-5],[-21,0],[-30,5]],'#6ca798',2);
     polygon(g,[[43,0],[30,-5],[33,0],[30,5]],'#eff1ca');stroke(g,[[27,0],[40,0]],'#b6d8d0',1);
   })
 ];
 
-// Painted blade coordinates relative to each source illustration's foot pin.
-// The glow follows the held blade in idle, stride, thrust and hurt poses.
-const WEAPON_PINS = [[226,429],[681,436],[1115,426],[1589,424],[222,871],[638,868],[1087,872],[1591,851]];
-const WEAPON_LINES = [
-  [[61,377],[128,253]], [[485,349],[556,232]], [[1304,281],[1198,230]], [[1473,367],[1447,249]],
-  [[378,782],[314,696]], [[771,791],[713,710]], [[1311,502],[1211,535]], [[1710,806],[1655,731]]
-];
-export const WEAPON_ANCHORS = WEAPON_LINES.map(([tip,guard], index) => {
-  const pin = WEAPON_PINS[index], scale = .285;
-  const dx = (tip[0] - guard[0]) * scale, dy = (tip[1] - guard[1]) * scale;
-  return Object.freeze({ x: ((tip[0]+guard[0])*.5-pin[0])*scale,
-    y: ((tip[1]+guard[1])*.5-pin[1])*scale, tipX:(tip[0]-pin[0])*scale,
-    tipY:(tip[1]-pin[1])*scale, length:Math.hypot(dx,dy), rotation:Math.atan2(dy,dx)*180/Math.PI });
-});
-
-export function weaponAnchorForFrame(key, frame) {
-  const anchor = frame?.weaponAnchor;
-  if (anchor && ['x','y','tipX','tipY','length','rotation'].every(name => Number.isFinite(anchor[name]))) return anchor;
-  const suffix = key.slice(key.lastIndexOf(':') + 1);
-  // Dedicated walking sheets have their own weapon pins. Until supplied,
-  // use that orientation's idle pin rather than interpreting "walk2" as NaN.
-  const index = suffix === 'attack' ? 2 : suffix === 'hurt' || suffix === 'fallen' ? 3
-    : /^\d+$/.test(suffix) ? Number(suffix) % 2 : 0;
-  return WEAPON_ANCHORS[(key.includes('Back') ? 4 : 0) + index];
-}
-
-export const HERO_STRIDE = 128;
-export function heroGaitFrame(step) {
-  const phase = ((step % TAU) + TAU) % TAU / TAU;
-  // Alternate contact and passing poses. Contact bears weight a little longer.
-  return phase < .3 ? 0 : phase < .5 ? 1 : phase < .8 ? 2 : 3;
-}
-
-/** Mutates only the view's private motion record, never an actor or save. */
-export function advanceHeroGait(motion, dx, dy, requestedWalk, facing, time, combat = false) {
-  const distance = Math.hypot(dx, dy);
-  if (!Number.isFinite(motion.step)) motion.step = 0;
-  if (typeof motion.back !== 'boolean') motion.back = Math.sin(facing) < -.36;
-  if (motion.mirror !== 1 && motion.mirror !== -1) motion.mirror = Math.cos(facing) < -.22 ? -1 : 1;
-  if (!Number.isFinite(motion.lastMovedAt)) motion.lastMovedAt = -Infinity;
-  if (!Number.isFinite(motion.gaitFacing)) motion.gaitFacing = facing;
-  const moving = requestedWalk && distance > .08 && distance < 80;
-  if (moving) {
-    motion.lastMovedAt = time;
-    motion.gaitFacing = Math.atan2(dy, dx);
-    motion.step += distance / HERO_STRIDE * TAU;
-  }
-  // A render can occur between two fixed simulation steps at high refresh
-  // rates. Keep its gait instead of flashing idle on every zero-distance frame.
-  motion.walking = requestedWalk && (moving || time - motion.lastMovedAt < .05);
-  if (!motion.walking || combat) motion.step = 0;
-  const angle = combat || !requestedWalk ? facing : motion.gaitFacing;
-  const horizontal = Math.cos(angle), vertical = Math.sin(angle);
-  if (combat) {
-    // Preserve the existing exact attack direction and hit presentation.
-    motion.back = vertical < -.36;
-    motion.mirror = horizontal < -.22 ? -1 : 1;
-  } else {
-    if (vertical < -.48) motion.back = true;
-    else if (vertical > -.15) motion.back = false;
-    // Near a vertical heading, preserve which side the character is showing.
-    if (horizontal < -.32) motion.mirror = -1;
-    else if (horizontal > .32) motion.mirror = 1;
-  }
-  return motion;
-}
-
-/** Render-only pose. All times are seconds since an observed rule event. */
-export function combatPose({ time = 0, step = 0, walking = false, kind = 'hero',
-  attackAge = Infinity, hurtAge = Infinity, deathAge = Infinity, windup = 0, dead = false,
-  reducedMotion = false } = {}) {
-  const wolf = kind === 'wolf', boss = kind === 'boss', hero = kind.startsWith('hero');
-  const pose = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, alpha: 1, action: null, frame: 0 };
-  if (walking) {
-    pose.frame = hero ? heroGaitFrame(step) : Math.floor(((step % TAU) + TAU) % TAU / TAU * 4) % 4;
-    if (hero) {
-      // Foot pins stay on the ground. Painted legs supply the weight transfer;
-      // lifting and squashing the whole illustration made armour appear to hop.
-      pose.rotation = Math.sin(step) * .18;
-    } else {
-      pose.y = -Math.abs(Math.sin(step)) * (wolf ? 2.6 : 1.5);
-      pose.rotation = Math.sin(step) * (wolf ? 1.2 : 1.4);
-      pose.scaleY = 1 + Math.cos(step * 2) * .006;
-    }
-  } else pose.scaleY = 1 + Math.sin(time * 2.3) * .003;
-  if (windup > 0 && !dead) {
-    const p = smooth(windup);
-    pose.x = -4 * p;
-    pose.y = (wolf ? 3 : 1.8) * p;
-    pose.rotation = -8 * p;
-    pose.scaleY = 1 - .025 * p;
-    if (p > .5) pose.action = 'attack';
-  }
-  if (attackAge >= 0 && attackAge < .38 && !dead) {
-    const a = attackAge;
-    if (a < .095) {
-      const p = smooth(a / .095);
-      pose.x = -5 * p;
-      pose.rotation = -8 * p;
-      pose.y = p * 1.5;
-    } else {
-      const thrust = a < .14 ? smooth((a - .095) / .045) : 1 - smooth((a - .14) / .24);
-      pose.x = thrust * (boss ? 14 : wolf ? 17 : 11);
-      pose.y = -Math.sin(thrust * Math.PI) * (wolf ? 6 : 1.8);
-      pose.rotation = thrust * (wolf ? 3 : 5);
-      pose.scaleX = 1 + thrust * .025;
-      pose.action = a < .27 ? 'attack' : null;
-    }
-  }
-  if (hurtAge >= 0 && hurtAge < .25 && !dead) {
-    const recoil = Math.sin(Math.min(1, hurtAge / .25) * Math.PI) * (1 - hurtAge / .32);
-    pose.x -= recoil * (boss ? 3 : 7);
-    pose.rotation -= recoil * 7;
-    pose.y += recoil * 1.5;
-    pose.action = hurtAge < .17 ? 'hurt' : pose.action;
-  }
-  if (dead) {
-    const a = Number.isFinite(deathAge) ? Math.max(0, deathAge) : 2.5;
-    pose.action = a < .12 ? 'hurt' : a < .3 ? 'hurt' : 'fallen';
-    const collapse = smooth((a - .08) / .32);
-    pose.y = collapse * 5;
-    pose.x = -collapse * (boss ? 10 : 6);
-    pose.rotation = a < .3 ? -collapse * 18 : 0;
-    pose.scaleY = a < .3 ? 1 - collapse * .08 : 1;
-    pose.alpha = 1 - smooth((a - 1.1) / 1.5) * .82;
-  }
-  if (reducedMotion) {
-    pose.x *= .35;
-    pose.y *= .3;
-    pose.rotation *= .3;
-    pose.scaleX = 1;
-    pose.scaleY = 1;
-  }
-  return pose;
+export function fallPose(deathAge,reducedMotion=false,boss=false) {
+  const age=Number.isFinite(deathAge) ? Math.max(0,deathAge) : 2.5;
+  const collapse=smooth((age-.08)/.32);
+  return { action:age<.3?'hurt':'fallen', x:-collapse*(boss?10:6)*(reducedMotion?.35:1),
+    y:collapse*(reducedMotion?1.5:5), alpha:1-smooth((age-1.1)/1.5)*.82 };
 }

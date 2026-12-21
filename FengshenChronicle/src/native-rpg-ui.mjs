@@ -1,4 +1,5 @@
 import { play } from '@egret/engine/play';
+import { Sprite } from '@egret/engine';
 import { createParagraphCache } from '@egret/engine/paragraph';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createCanvasParagraphProvider } from '@egret/engine/web/paragraph';
@@ -6,12 +7,30 @@ import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { rpgDensity } from './render-density.mjs';
 
 const skin = {
-  panel: 0x24332b, panelAlpha: 0.99, text: 0xf1e4c8,
-  button: 0x3d4033, buttonText: 0xf9e7bd, disabled: 0x353e38,
-  accent: 0xca9d53, track: 0x36483b, radius: 4, size: 15, dim: 0.68
+  panel: 0x102326, panelAlpha: 0.99, text: 0xfff1d4,
+  button: 0x21524a, buttonText: 0xfff3d7, disabled: 0x33413e,
+  accent: 0xffcf77, track: 0x31494a, radius: 2, size: 15, dim: 0.7
 };
-const bronze = { color: 0x9c8151, width: 1 };
+const bronze = { color: 0xb08c55, width: 1 };
+const jade = { color: 0x43635a, width: 1 };
+const gold = 0xffd58b, mint = 0xa2e6ce;
 const tierColors = { common: 0xf1e4c8, fine: 0xbce4b1, rare: 0x9cdbed, epic: 0xe0b6fb, legendary: 0xffd784 };
+// Native vector inlays belong to the modal, outside the keyed scrolling rows.
+function mountTrim(view) {
+  const trim = new Sprite(), g = trim.graphics;
+  const frame = view.get('rpg-frame'), {width:w,height:h} = view.rect('rpg-frame');
+  g.lineStyle(1, 0xdab16a, .55).drawRect(5, 5, w-10, h-10).lineStyle(0);
+  for (const x of [0, w]) for (const y of [0, h]) {
+    const dx = x ? -1 : 1, dy = y ? -1 : 1;
+    g.lineStyle(2, 0xf1c478).moveTo(x+dx*4, y+dy*24).lineTo(x+dx*4, y+dy*13)
+      .lineTo(x+dx*13, y+dy*4).lineTo(x+dx*31, y+dy*4);
+    g.lineStyle(1, 0xefbd68).moveTo(x+dx*8, y+dy*19).lineTo(x+dx*8, y+dy*15)
+      .lineTo(x+dx*15, y+dy*8).lineTo(x+dx*21, y+dy*8).lineTo(x+dx*21, y+dy*12)
+      .lineTo(x+dx*17, y+dy*12).lineStyle(0);
+  }
+  frame.addChildAt(trim, 0);
+  return trim;
+}
 function createParts(onAction, density) {
   const paragraph = (size, lines) => ({
     fontFamilies: ['sans-serif'], lineHeight: Math.ceil(size * 1.35), maxLines: lines, locale: 'zh-CN', density
@@ -29,25 +48,24 @@ function createParts(onAction, density) {
   const button = (name, value, tap, { size = 15, height = 44, width = 'fill', disabled = false, active = false,
     badge, description, color, ...options } = {}) => {
     if (active) selected.add(name);
-    const fill = color ?? (active ? 0x6d5534 : skin.button);
+    const fill = color ?? (active ? 0x923e2b : description ? 0x203d3c : skin.button);
     const b = { tap: action(tap), disabled: () => disabled, color: () => disabled ? skin.disabled : fill,
       ...(badge === undefined ? {} : { badge: () => badge }) };
     // Slot controls retain the original title/description arrangement, with
     // bound native text children instead of static description-driven rebuilds.
     if (description) {
       bind[name] = { ...b, label: () => value + '. ' + description };
-      const detailTop = Math.min(height, Math.ceil(size + 12));
       return { type: 'panel', role: 'button', name, height, width, ...options,
-        layout: 'free', card: true, border: bronze, color: skin.button,
+        layout: 'free', card: true, border: active ? bronze : jade, color: skin.button,
         children: [
-          text(name + '-caption', value, { size, height: Math.min(height, size + 12), width: 'fill', align: 'center', bold: true, color: skin.buttonText }),
-          { ...text(name + '-description', description, { size, height: height - detailTop, width: '90%', lines: 2, color: skin.buttonText }), x: 8, y: detailTop }
+          text(name + '-caption', value, { x:9, y:4, size:13, height:18, width:'90%', bold:true, color:gold }),
+          text(name + '-description', description, { x:9, y:22, size, height:height-24, width:'90%', color:description === '空位' ? 0x98b7ad : skin.text })
         ] };
     }
     bind[name] = { ...b, text: () => value };
     return {
       type: 'button', name, text: '', height, width, size, ...options,
-      border: bronze, color: skin.button
+      border: disabled ? jade : bronze, color: skin.button
     };
   };
   const toggle = (name, value, checked, tap, { disabled = false, height = 44, width = 'fill', size = 14 } = {}) => {
@@ -71,25 +89,39 @@ function createParts(onAction, density) {
     scrolls.add(name);
     return collection(name, children, { width: 'fill', gap: 6, scroll: 'vertical', ...options });
   };
+  const icon = (name, src, size, tier, label) => panel('free', [
+    {...image(name, src, {width:size-6, height:size-6, label}), x:3, y:3}
+  ], {width:size, height:size, card:true, color:0x0c1a1e,
+    border:tier && tier !== 'common' ? {color:tierColors[tier] ?? gold, width:1} : bronze});
   const item = (name, data, { height = 84, width = 'fill' } = {}) => {
     const { name: title, description, art, tier, action: control } = data;
-    const detailHeight = height - 33;
-    const summaries = [text(name + '-title', title, { height: 19, size: 15, bold: true, color: tierColors[tier] ?? skin.text })];
+    // Reserve each authored line, including equipment deltas, then center the
+    // resulting label stack alongside its icon and action.
+    const available = Math.max(90, Number(width) - (control ? control.width + 9 : 0) - 73);
+    const lineCount = description && Number.isFinite(available)
+      ? description.split('\n').reduce((count, line) => {
+        const span = Array.from(line).reduce((n,c) => n + (c.charCodeAt(0) < 256 ? 8 : 14), 0);
+        return count + Math.max(1, Math.ceil(span / (available - 5)));
+      }, 0) : 0;
+    const detailHeight = lineCount * 18;
+    const summaryHeight = description ? 26 + detailHeight : 22;
+    height = Math.max(height, summaryHeight + 14);
+    const summaries = [text(name + '-title', title, { height:22, size:16, bold:true, color:tierColors[tier] ?? skin.text })];
     if (description) summaries.push(text(name + '-detail', description, {
-      height: detailHeight, size: 13, lines: Math.max(1, Math.floor(detailHeight / 18)), color: 0xe1cea6
+      height: detailHeight, size: 13, lines: Math.max(1, Math.floor(detailHeight / 18)), color: 0xc0dcd2
     }));
     bind[name] = { label: () => title };
     return row([
-      ...(art ? [image(name + '-art', art)] : []),
-      column(summaries, { width: 'fill', height: 'fill', gap: 2, justify: 'center' }),
+      ...(art ? [icon(name + '-art', art, 52, tier)] : []),
+      column(summaries, { width:'fill', height:summaryHeight, gap:4, justify:'center' }),
       ...(control ? [control] : [])
-    ], { name, height, width, padding: 6, gap: 8, align: 'center', card: true, color: 0x1b2922, border: bronze });
+    ], { name, height, width, padding: 6, gap: 9, align: 'center', card: true, color: 0x193434, border: jade });
   };
   const bar = (name, value, { height = 6, width = 'fill', color = skin.accent, label } = {}) => {
     bind[name] = { value: () => Math.max(0, Math.min(1, value || 0)), ...(label ? { label: () => label } : {}) };
     return { type: 'bar', name, value: 0, height, width, color };
   };
-  return { bind, scrolls, collections, selected, button, text, toggle, row, column, image, scroll, collection, item, bar };
+  return { bind, scrolls, collections, selected, button, text, toggle, row, column, image, icon, scroll, collection, item, bar };
 }
 
 const partName = id => id.slice(id.lastIndexOf(':') + 1);
@@ -126,7 +158,7 @@ const signature = (bind, names) => JSON.stringify([...names].filter(name => Obje
 export function createNativeRpgUi({ host, build, backend, onAction, onFailure }) {
   const semantics = createUiSemantics({ maxNodes: 2048 });
   let game, projection, projectionSize, paragraphCache, view, viewKind, uiParts, uiDescription, paragraphDensity = 1;
-  let active = null;
+  let active = null, trim;
   let requested = null;
   let updating = false;
 
@@ -190,6 +222,8 @@ export function createNativeRpgUi({ host, build, backend, onAction, onFailure })
   }
 
   function closeView() {
+    trim?.dispose();
+    trim = undefined;
     view?.close();
     view = viewKind = uiParts = uiDescription = undefined;
     projection?.dispose();
@@ -255,23 +289,29 @@ export function createNativeRpgUi({ host, build, backend, onAction, onFailure })
       for (const id of uiParts.scrolls) savedOffsets.set(id, view.scroll(id).offset);
     }
     const safe = game.safe;
-    const width = Math.max(260, Math.min(744, Math.floor(safe.width - 18)));
+    const width = Math.max(260, Math.min(822, Math.floor(safe.width - 18)));
     const height = Math.max(240, Math.min(716, Math.floor(safe.height - 14)));
-    const padding = width < 500 ? 10 : 14;
+    const compact = height < 420;
+    const padding = compact || width < 500 ? 12 : 18;
     const contentWidth = width - 2 * padding;
-    const contentHeight = height - 2 * padding - 64;
+    const contentHeight = height - 2 * padding - (compact ? 52 : 64);
     const parts = createParts(onAction, paragraphDensity);
     const panel = build(kind, { ui: parts, width: contentWidth, height: contentHeight });
     const close = kind + '-close';
+    const touch = matchMedia('(pointer: coarse)').matches;
     const header = parts.row([
+      parts.column([parts.text('rpg-sign', {inventory:'囊',shop:'市',forge:'铸'}[kind],
+        {width:40, height:40, size:21, bold:true, align:'center', color:gold})],
+        {width:40, height:40, card:true, color:0x923e2b, border:bronze}),
       parts.column([
-        parts.text(kind + '-title', panel.title, { size: 22, bold: true, height: 27, color: 0xffdda1 }),
-        parts.text(kind + '-subtitle', panel.subtitle, { size: 14, height: 20, color: 0xe4c887 })
-      ], { width: 'fill', height: 48 }),
-      parts.button(close, kind === 'inventory' ? '关闭 · Esc' : '离开 · Esc', panel.close, { width: 96 })
-    ], { height: 54, gap: 8, align: 'center' });
+        parts.text(kind + '-title', panel.title, { size: compact ? 19 : 22, bold:true, height:compact ? 24 : 27, color:gold }),
+        parts.text(kind + '-subtitle', panel.subtitle, { size:14, height:20, color:mint })
+      ], { width:'fill', height:compact ? 44 : 48 }),
+      ...(!touch && width > 650 && kind === 'inventory' ? [parts.text('rpg-nav','←  →  切换页签', {size:14,width:130,color:mint})] : []),
+      parts.button(close, (kind === 'inventory' ? '关闭' : '离开') + (touch ? '' : ' · Esc'), panel.close, {width:touch ? 72 : 108})
+    ], {height:compact ? 44 : 54, gap:10, align:'center'});
     const root = parts.column([header, parts.column(panel.children, { width: 'fill', height: contentHeight, gap: 8 })], {
-      anchor: 'center', width, height, padding, gap: 10, card: true,
+      name:'rpg-frame', anchor: 'center', width, height, padding, gap: compact ? 8 : 10, card: true,
       border: { color: 0xd9b879, width: 2 }
     });
     const description = { label: panel.title, modal: true, skin, root };
@@ -281,6 +321,7 @@ export function createNativeRpgUi({ host, build, backend, onAction, onFailure })
       uiParts = parts;
       uiDescription = description;
       view = game.show(description, { state: () => uiParts.bind, bind: relay(parts.bind), paragraphCache });
+      trim = mountTrim(view);
       viewKind = kind;
       for (const id of parts.scrolls) if (savedOffsets.has(id)) view.scroll(id).scrollTo(savedOffsets.get(id));
     } else if (resetScroll) {

@@ -2,6 +2,46 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../vendor/node-register.mjs';
 
+test('successive melee, spell and recoil numbers stay apart as they rise, even against the right edge', async () => {
+  const {damagePosition}=await import('../src/view.mjs');
+  for (const x of [310, 587]) {
+    const live=[];
+    for (const [offset, digits, delay] of [[0,2,0],[0,2,.16],[2,3,.02],[0,2,0],[4,1,.03],[0,4,.01]]) {
+      for(const n of live) n.age+=delay;
+      live.push(damagePosition(live,x+offset,224,digits,1,38,602));
+    }
+    for (let t=0;t<.72;t+=.01) {
+      const top=n=>n.y-(1-Math.exp(-7*(n.age+t)))*34;
+      for (const [i,n] of live.entries()) {
+        assert.ok(n.x>=38 && n.x<=602);
+        for (const other of live.slice(i+1)) {
+          assert.ok(Math.abs(n.x-other.x)>=n.radius+other.radius || Math.abs(top(n)-top(other))>=31);
+        }
+      }
+    }
+  }
+});
+
+test('the array counts its windup and pulse intervals separately, then only slows', async () => {
+  const {pulseProgress} = await import('../src/view.mjs');
+  const cast = {total:.25,interval:.8,pulses:3,remaining:.125};
+  assert.equal(pulseProgress(cast),.5);
+  for (const i of [1,2]) assert.equal(pulseProgress({...cast,pulseIndex:i,pulses:3-i,remaining:.4}),.5);
+  assert.equal(pulseProgress({...cast,pulses:0,pulseIndex:3}),null);
+});
+
+test('the camera fills the Fold7 browser on the smallest map without changing the regular field of view', async () => {
+  const {sceneZoom} = await import('../src/view.mjs');
+  const {MAPS} = await import('../src/sim/data.mjs');
+  for (const map of Object.values(MAPS)) {
+    for (const [w,h] of [[1753,540],[1449,540],[404,870]]) {
+      const z=sceneZoom(w,h,map);
+      assert.ok(map.width*z >= w && map.height*z >= h);
+    }
+  }
+  assert.equal(sceneZoom(960,540,MAPS.city),1.04);
+});
+
 const { DisplayObjectContainer, Sprite } = await import('@egret/engine');
 
 test('depth ordering only moves actors when their stage order changes', async () => {
