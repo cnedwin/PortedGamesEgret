@@ -91,6 +91,20 @@ export const PAINTINGS = Object.freeze({
 });
 let season = PAINTINGS.spring;
 
+// Coordinates in the original 960×240 painting. The same centres drive the
+// crop, the grain flight and the uneven edge of the wet pigment.
+export const WASHES={
+  1:{x:242,y:91,rx:124,ry:50,colour:'#236bb4',stops:['#204897','#2d78b2','#3899ac','#80a99d','#cbab7b']},
+  2:{x:586,y:126,rx:125,ry:67,colour:'#2e9659',stops:['#235973','#2c846f','#369660','#83ae55','#b19458']},
+  5:{x:785,y:182,rx:119,ry:35,colour:'#bb622c',stops:['#4a6479','#92735b','#bc7541','#cf9249','#ae5726']}
+};
+export function stampWash(g,pigment,x,y,size){
+  g.save();
+  g.translate(x,y);g.rotate(-.05);
+  seal(g,0,0,size,['設','色',...({1:'石青',2:'石綠',5:'赭石'})[pigment]]);
+  g.restore();
+}
+
 function fillMass(g, pts, foot, colour, top) {
   // The mass ends where its outline meets the ground: no straight sides below the foot.
   g.beginPath();
@@ -315,7 +329,7 @@ function seal(g, x, y, s, words) {
  * Paint scroll `id` in full colour (`colour` true) or as the ink drawing. `bare` leaves out the silk; `silkOnly` paints
  * nothing else. Returns a canvas.
  */
-export function paintScroll(id = 'spring', colour = true, { width = PAINTING.width, height = PAINTING.height, bare = false, silkOnly = false } = {}) {
+export function paintScroll(id = 'spring', colour = true, { width = PAINTING.width, height = PAINTING.height, bare = false, silkOnly = false, tint=0 } = {}) {
   const c = canvas(width, height),
     g = c.getContext('2d'),
     w = width,
@@ -324,6 +338,9 @@ export function paintScroll(id = 'spring', colour = true, { width = PAINTING.wid
     rng = createRandom(look.silk),
     // The drawing itself uses its own stream, so the ink and the colour versions match line for line.
     draw = createRandom(look.draw);
+  if(id==='spring'&&WASHES[tint]){
+    season={...look,stops:look.stops.map(([at],i)=>[at,WASHES[tint].stops[i]+'e6'])};
+  }
   g.save();
   g.scale(w / PAINTING.width, h / PAINTING.height);
   const W = PAINTING.width,
@@ -348,7 +365,7 @@ export function paintScroll(id = 'spring', colour = true, { width = PAINTING.wid
     const pts = massOutline(draw, x0, x1, foot, peak, 4);
     if (colour) {
       g.save();
-      g.globalAlpha = 0.55;
+      g.globalAlpha = tint ? 0.73 : 0.55;
       fillMass(g, pts, foot + 20, true, foot - peak);
       g.restore();
     }
@@ -379,6 +396,21 @@ export function paintScroll(id = 'spring', colour = true, { width = PAINTING.wid
       const p = pts[8 + Math.floor(draw() * (pts.length - 16))];
       pine(g, p[0], p[1] + 6 + draw() * 10, 0.7 + draw() * 0.4, colour, draw);
     }
+  // A grove and the dry bank sit in the two near washes. A separate seed
+  // keeps every distant summit, boat and line of ink at its original point.
+  if(tint){
+    const brush=createRandom(316);
+    for(let k=0;k<11;k++){
+      const x=560+k*6.7,y=146+Math.sin(k*.6)*8+brush()*6;
+      pine(g,x,y,.6+brush()*.8,true,brush);
+    }
+    for(let k=0;k<31;k++){
+      const x=732+brush()*100,y=176+brush()*18;
+      g.strokeStyle='rgba(131,69,27,.45)';
+      g.lineWidth=.55+brush()*1.1;
+      g.beginPath();g.moveTo(x,y);g.lineTo(x+brush()*22,y+brush()*5);g.stroke();
+    }
+  }
   const flora = { blossom, maple, snow: drifts }[look.flora];
   for (let k = 0; k < 7; k++) {
     // Snow lies on the slopes; blossom and maples grow along the foot of the hills.
@@ -419,7 +451,7 @@ export function paintScroll(id = 'spring', colour = true, { width = PAINTING.wid
  */
 export function createScrollPainter(id = 'spring', { width = PAINTING.width, height = PAINTING.height } = {}) {
   const ink = paintScroll(id, false, { width, height }).getContext('2d').getImageData(0, 0, width, height),
-    full = paintScroll(id, true, { width, height }).getContext('2d').getImageData(0, 0, width, height),
+
     out = canvas(width, height),
     g = out.getContext('2d'),
     image = g.createImageData(width, height),
@@ -444,14 +476,53 @@ export function createScrollPainter(id = 'spring', { width = PAINTING.width, hei
   };
   const threshold = new Float32Array(width * height);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) threshold[y * width + x] = (x / width) * 0.84 + rough(x, y) * 0.16;
-  let shown = -1;
+  let shown = -1,full,tint;
+  // Colour is prepared lazily after the first clear, so no second set of
+  // mountain textures is built before a player has even selected a hue.
+  function bloom(zone,amount){
+    if(!amount)return;
+    const {x,y,rx,ry,colour}=zone;
+    const radius=.7*Math.min(1,Math.sqrt(amount/480))+.35*Math.min(1,amount/26000);
+    const dye=Number.parseInt(colour.slice(1),16);
+    const rgb=[dye>>16,(dye>>8)&255,dye&255];
+    const a=ink.data,b=full.data,o=image.data;
+    const left=Math.max(0,Math.floor((x-rx*1.2)*width/960)),right=Math.min(width,Math.ceil((x+rx*1.2)*width/960));
+    const top=Math.max(0,Math.floor((y-ry*1.2)*height/240)),bottom=Math.min(height,Math.ceil((y+ry*1.2)*height/240));
+    for(let j=top;j<bottom;j++){
+      const dy=(j*240/height-y)/ry;
+      for(let i=left;i<right;i++){
+        const dx=(i*960/width-x)/rx;
+        const distance=Math.sqrt(dx*dx+dy*dy);
+        if(distance>radius+.12)continue;
+        const cover=Math.min(1,(radius-distance+(rough(i,j)-.48)*.19)*4);
+        if(cover<=0)continue;
+        const q=4*(j*width+i);
+        // Bare silk stays dry. Use the existing pigment boundary and a soft
+        // capillary edge, so colour reaches the ridges without staining sky.
+        const delta=Math.max(Math.abs(a[q]-b[q]),Math.abs(a[q+1]-b[q+1]),Math.abs(a[q+2]-b[q+2]));
+        const k=cover*Math.min(1,Math.max(0,(delta-12)/44));
+        for(let c=0;c<3;c++){
+          const value=b[q+c]*(.66+.34*rgb[c]/255);
+          o[q+c]+=(value-o[q+c])*k;
+        }
+      }
+    }
+  }
   return {
     canvas: out,
     /** Put the painting together at `share`; returns false when nothing visible changed. */
-    paint(share) {
+    paint(share,washes) {
       const s = Math.round(share * 400) / 400;
-      if (s === shown) return false;
-      shown = s;
+      const first=washes?.first||0;
+      const key=washes?[s,first,...Object.values(washes.amounts)].join('/'):s;
+      if (key === shown) return false;
+      shown = key;
+      if(!s&&!first){g.putImageData(ink,0,0);return true;}
+      if(tint!==first){
+        tint=first;
+        const colour=paintScroll(id,true,{width,height,tint});
+        full=colour.getContext('2d').getImageData(0,0,width,height);
+      }
       const a = ink.data,
         b = full.data,
         o = image.data,
@@ -464,6 +535,7 @@ export function createScrollPainter(id = 'spring', { width = PAINTING.width, hei
         o[q + 2] = a[q + 2] + (b[q + 2] - a[q + 2]) * m;
         o[q + 3] = 255;
       }
+      if(first)for(const [id,amount] of Object.entries(washes.amounts))bloom(WASHES[id],amount);
       g.putImageData(image, 0, 0);
       return true;
     }

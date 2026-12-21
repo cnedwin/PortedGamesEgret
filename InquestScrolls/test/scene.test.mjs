@@ -63,6 +63,7 @@ test('opening and collecting are separate states, and stationary frames do not r
   let revision = 0, reads = 0;
   const scene = await make(CASES[0], tall, {
     seen: id => id === 'sunda' && revision > 0,
+    linked: id=>id==='sunda' && revision===3,
     wordsLeft: () => { reads++; return revision === 1 ? 1 : 0; },
     progress: () => revision
   });
@@ -74,7 +75,11 @@ test('opening and collecting are separate states, and stationary frames do not r
   assert.equal(reads, 1);
   revision++;
   scene.update(1 / 60);
-  assert.equal(item.pin.visible, false);
+  assert.equal(item.waiting,false);
+  assert.ok(item.pin.visible && !item.linked,'collected evidence keeps its hollow pin');
+  revision++;
+  scene.update(1/60);
+  assert.ok(item.linked && item.pin.visible,'compared evidence keeps a stamp');
   assert.equal(scene.spotAt(item.pin.x, item.pin.y).id, item.id, 'a complete card is still readable');
 });
 

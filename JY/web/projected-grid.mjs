@@ -9,15 +9,97 @@ export function createProjectedGrid(graphics,{width,height,project,root,scale=1}
  function path(points,hex,w){stroke(hex,w);graphics.moveTo(...points[0]);for(const p of points.slice(1))graphics.lineTo(...p);graphics.lineStyle(0);}
  return {
   draw(state,cursor,preview){
-   const key=JSON.stringify([state.result,state.canAct,state.selection?.type,root.x,root.y,root.scaleX,root.scaleY,pointsKey(state.selection?.cells),pointsKey(preview?.path),pointsKey(preview?.cells),pointsKey(preview?.targets),cursor?.x,cursor?.y,state.turn?.id,state.turn?.x,state.turn?.y,state.turn?.side,state.turn?.dead]);
+   const live=(state.roles??[state.turn]).filter(role=>role&&!role.dead&&role.hp!==0);
+   const key=JSON.stringify([pointsKey(live),state.result,state.canAct,state.selection?.type,root.x,root.y,root.scaleX,root.scaleY,pointsKey(state.selection?.cells),pointsKey(preview?.path),pointsKey(preview?.cells),pointsKey(preview?.targets),cursor?.x,cursor?.y,state.turn?.id,state.turn?.x,state.turn?.y,state.turn?.side,state.turn?.dead]);
    if(previous===key)return false;previous=key;graphics.clear();if(state.result!==null)return true;
    const cells=state.canAct?state.selection?.cells??[]:[],rx=18*scale*root.scaleX,ry=9*scale*root.scaleY, moving=state.selection?.type==='move';
    const within=(x,y)=>x>=-rx&&x<=width+rx&&y>=-ry&&y<=height+ry;
    function diamond(cell,colour,fill,w=1){if(!cell)return;const [x,y]=point(cell);if(!within(x,y))return;polygon([[x,y-ry+1],[x+rx-2,y],[x,y+ry-1],[x-rx+2,y]],colour,w,fill);}
-   function roleMark(role,colour,active){const [x,y]=point(role);if(!within(x,y))return;for(const [color,w] of [['#251f18',4],[colour,2.1]]){if(active){stroke(color,w);graphics.drawEllipse(x-rx*.67,y-ry*.58,rx*1.34,ry*1.16);graphics.lineStyle(0);}else{path([[x-rx*.51,y-ry*.45],[x-rx*.78,y],[x-rx*.51,y+ry*.45]],color,w);path([[x+rx*.51,y-ry*.45],[x+rx*.78,y],[x+rx*.51,y+ry*.45]],color,w);}}}
-   for(const cell of cells)diamond(cell,moving?'#8bd5cabb':'#f5a17dbb',moving?'#4acdb81a':'#fa775322');
-   if(state.canAct&&preview){for(const cell of preview.path??[])diamond(cell,'#c9fff1','#49d9bc66',1.7);for(const cell of preview.cells??[])diamond(cell,'#ffd8a4','#ee7d543f',1.7);diamond(cursor,'#fff0be','#ffdb9142',2.7);for(const role of preview.targets??[])roleMark(role,role.side===state.turn?.side?'#baf7df':'#ffb788',false);}
-   if(state.turn&&!state.turn.dead)roleMark(state.turn,state.turn.side===0?'#ffe4a4':'#e99170',true);return true;
+   // The player's side uses a continuous seal. Opponents use broken arcs
+   // so the bases still differ in monochrome, even below a target marker.
+   function base(role) {
+     const [x,y]=point(role);
+     if(!within(x,y))return;
+     const a=rx*.65,b=ry*.58;
+     for(const [ink,w] of [['#1d1919e0',3.7],[role.side===0?'#84ead2':'#ff956f',1.8]]){
+       if(role.side===0) {
+         stroke(ink,w);graphics.drawEllipse(x-a,y-b,a*2,b*2);graphics.lineStyle(0);
+       } else {
+         for(let i=0;i<8;i++){
+           const arc=[];
+           for(let j=0;j<=3;j++){
+             const t=(i+j*.19)*Math.PI/4;
+             arc.push([x+a*Math.cos(t),y+b*Math.sin(t)]);
+           }
+           path(arc,ink,w);
+         }
+       }
+     }
+   }
+   function brush(role) {
+     const [x,y]=point(role);
+     if(!within(x,y))return;
+     // A taper with a dry gap at the upper right of the active seal.
+     const arc=(start,end,r)=>{
+       const t=(start+(end-start)*r)*Math.PI;
+       return [x+rx*.96*Math.cos(t),y+ry*.9*Math.sin(t)];
+     };
+     const sweep=Array.from({length:31},(_,i)=>arc(-.14,1.68,i/30));
+     path(sweep,'#291d15de',4);
+     for(const [from,to,w] of [[0,5,1.5],[5,17,3],[17,25,2],[25,30,1]])path(sweep.slice(from,to+1),'#ffdf83',w);
+     path([[x+rx*.67,y-ry*.72],[x+rx*1.03,y-ry*1.04]],'#fff3b9',2);
+   }
+   function brackets(role) {
+     const [x,y]=point(role);
+     if(!within(x,y))return;
+     const ink=role.side===state.turn?.side?'#cdffed':'#ffd6a3';
+     for(const [colour,w] of [['#321b14',4.7],[ink,2.5]])for(const dir of [-1,1]){
+       path([[x+dir*rx*.79,y-ry*1.16],[x+dir*rx*1.08,y-ry*.27],[x+dir*rx*.79,y+ry*.44]],colour,w);
+     }
+   }
+   function destination(cell){
+     const [x,y]=point(cell);
+     if(!within(x,y))return;
+     for(const dir of [-1,1]){
+       polygon([[x+dir*rx,y],[x+dir*rx*.48,y-ry*.50],[x+dir*rx*.48,y+ry*.50]],'#332419',1,'#fff1ab');
+       polygon([[x,y+dir*ry],[x-rx*.31,y+dir*ry*.39],[x+rx*.31,y+dir*ry*.39]],'#332419',1,'#fff1ab');
+     }
+   }
+   const focus=state.canAct && preview;
+   const route=focus && moving ? preview.path??[] : [];
+   const passed=new Set(route.map(cell=>cell.x+','+cell.y));
+   for(const cell of cells) {
+     if(!passed.has(cell.x+','+cell.y))diamond(cell,moving?'#8bd5cabb':'#f5a17dbb',moving?'#4acdb81a':'#fa775322');
+   }
+   if(focus){
+     for(const cell of route)diamond(cell,'#dcfff6',undefined,1.2);
+     for(const cell of preview.cells??[])diamond(cell,'#ffd8a4','#ee7d543f',1.7);
+     if(cursor)destination(cursor);
+   }
+   for(const role of live)base(role);
+   if(state.turn&&!state.turn.dead)brush(state.turn);
+   if(focus)for(const role of preview.targets??[])brackets(role);
+   return true;
   },invalidate(){previous='';}
  };
+}
+
+// Place projected health bars in screen order. Neighbours on a diagonal
+// have only nine pixels of vertical separation before foreshortening.
+export function arrangeGauges(bars) {
+  const placed=[];
+  for(const bar of bars.sort((a,b)=>a.x-b.x||a.y-b.y)){
+    const band=placed.filter(other=>Math.abs(other.y-bar.y)<12);
+    let x=bar.x;
+    const fits=candidate=>band.every(other=>Math.abs(other.x-candidate)>=(other.span+bar.span)/2+4);
+    if(!fits(x)){
+      const options=band.flatMap(other=>{
+        const gap=(other.span+bar.span)/2+4;
+        return [other.x-gap,other.x+gap];
+      });
+      x=options.sort((a,b)=>Math.abs(a-bar.x)-Math.abs(b-bar.x)).find(fits);
+    }
+    placed.push({...bar,x});
+  }
+  return placed;
 }

@@ -219,17 +219,35 @@ try {
   check(saved && saved.rank === result.rank && saved.score === result.score, `the run is kept as the best (${JSON.stringify(saved)})`);
   check((await shown()).includes(`text:${result.score} pts`), 'the curtain call shows the score');
   await unnamed();
+  if(process.env.CAPTURE_DIR)await page.screenshot({path:process.env.CAPTURE_DIR+'/opera-end.png'});
   const end = await matchBaseline(page, GAME, 'end', { limit: 0.03 });
   check(end.written || end.passed, `the end looks as its baseline (${(end.share * 100).toFixed(2)}% differs; the numbers change a little from run to run)`);
   check(/^Play it again$/.test(await focused()), `the end offers the song again first (${await focused()})`);
   if (result.passage) {
     const stored = await state(() => localStorage.getItem('opera-drums'));
     check(await tabTo(/^Practise beats /), 'the curtain call offers the weakest phrase');
+    check(await tabTo(/^Slow .*80%/), 'the same eight beats have an 80% option');
+    await page.keyboard.press('Enter');
+    await until(page, () => window.operaDrums.screen === 'play' && window.operaDrums.app.reprise?.rate === .8, 15);
+    check(await state(()=>{
+      const {chart,reprise}=window.operaDrums.app;
+      return chart.bpm === .8*reprise.source.bpm && chart.notes.every(n=>n.beat===reprise.source.notes[n.index].beat);
+    }), 'slow notes and clicks share one reduced tempo');
+    if(process.env.CAPTURE_DIR){
+      await page.waitForTimeout(2700);
+      await page.screenshot({path:process.env.CAPTURE_DIR+'/tempo.png'});
+    }
+    await until(page, () => window.operaDrums.screen === 'end', 25);
+    await page.waitForTimeout(420);
+    if(process.env.CAPTURE_DIR)await page.screenshot({path:process.env.CAPTURE_DIR+'/tempo-result.png'});
+    check(await state(()=>localStorage.getItem('opera-drums'))===stored,'slow rehearsal cannot alter records');
+    check((await shown()).some(s=>s.includes('80%')),'the slow report states the rate');
+    if(!/^Full tempo$/.test(await focused()))check(await tabTo(/^Full tempo$/),'the same phrase can return to full tempo');
     await page.keyboard.press('Enter');
     await until(page, () => window.operaDrums.screen === 'play' && window.operaDrums.app.mode === 'reprise', 15);
     check(await state(() => {
       const { app } = window.operaDrums;
-      return app.chart === app.reprise.chart && app.chart.notes.length > 0 && app.chart.notes[0].beat >= 4;
+      return app.reprise.rate===1 && app.chart === app.reprise.source && app.chart === app.reprise.chart && app.chart.notes.length > 0 && app.chart.notes[0].beat >= 4;
     }), 'the isolated phrase has a fresh count-in');
     await until(page, () => window.operaDrums.screen === 'end', 22);
     await page.waitForTimeout(420);

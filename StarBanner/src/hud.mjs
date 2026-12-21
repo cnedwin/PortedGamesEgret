@@ -62,6 +62,7 @@ export function createHud(host, { onButton, touch = false }) {
 
   let disposed = false, busy = false, cancelShown = false, menu = null, menuSerial = 0, bannerState = null;
   let topState = null, tileState = null, unitState = null, hintState = null, forecastState = null, layout;
+  let dockLeft = false;
   let topKey, tileKey, unitKey, forecastKey;
   const buttons = {};
   const timers = new Set();
@@ -250,7 +251,7 @@ export function createHud(host, { onButton, touch = false }) {
         if (BUILDINGS[b.kind].income) rows.push([t('income', { n: BUILDINGS[b.kind].income }), C.goldDeep]);
       }
     }
-    const h = (42 + rows.length * 23) * u, x = safe.x + m, y = cardsBottom - h;
+    const h = (42 + rows.length * 23) * u, x = dockLeft ? safe.x + safe.width - m - w : safe.x + m, y = cardsBottom - h;
     layout.tileTop = y;
     card(kit, rect(x, y, w, h));
     label(kit, name, rect(x + 8 * u, y + 4 * u, w - 16 * u, 18 * u), 14, C.ink, { semanticId: 'terrain' });
@@ -270,8 +271,11 @@ export function createHud(host, { onButton, touch = false }) {
     const cargo = unit.cargo?.length ? unit.cargo.map((entry) => say(UNITS[entry.type])).join('、') : '';
     const range = spec.weapon ? `${t('range')} ${spec.weapon.min === spec.weapon.max ? spec.weapon.max : spec.weapon.min + '-' + spec.weapon.max}` : '';
     const stats = `♥ ${unit.hp}   ${t('move')} ${spec.steps}${range ? (narrow ? '\n' : '   ') + range : ''}`;
-    const h = (critical ? 99 : 63) * u + (cargo ? 19 * u : 0);
-    const x = safe.x + safe.width - m - w, y = cardsBottom - h;
+    const space = forecastState ? cardsBottom - layout.topBottom - 98 * u : Infinity;
+    const detail = critical && space >= (99 + (cargo ? 19 : 0)) * u;
+    const h = (detail ? 99 : 63) * u + (cargo ? 19 * u : 0);
+    if (space < h) { layout.unitTop = null; return clearGroup('unit'); }
+    const x = dockLeft ? safe.x + m : safe.x + safe.width - m - w, y = cardsBottom - h;
     layout.unitTop = y;
     card(kit, rect(x, y, w, h), team);
     const p = (narrow ? 43 : 51) * u, contentX = x + p + 13 * u, contentW = w - p - 20 * u;
@@ -279,7 +283,7 @@ export function createHud(host, { onButton, touch = false }) {
     label(kit, title, rect(contentX, y + 4 * u, contentW, 17 * u), 14, team, { semanticId: 'unit' });
     meter(kit, rect(contentX, y + 22 * u, contentW, 7 * u), unit.hp / 100, C.green);
     label(kit, stats, rect(contentX, y + 30 * u, contentW, 25 * u), 11, C.ink, { wrap: true, semanticId: 'unit-stats' });
-    if (critical) label(kit, critical, rect(x + 8 * u, y + 57 * u, w - 16 * u, 36 * u), 11, C.soft, { wrap: true, semanticId: 'unit-critical' });
+    if (detail) label(kit, critical, rect(x + 8 * u, y + 57 * u, w - 16 * u, 36 * u), 11, C.soft, { wrap: true, semanticId: 'unit-critical' });
     if (cargo) label(kit, cargo, rect(x + 8 * u, y + h - 19 * u, w - 16 * u, 15 * u), 11, C.soft, { wrap: true, semanticId: 'unit-cargo' });
   }
 
@@ -296,7 +300,7 @@ export function createHud(host, { onButton, touch = false }) {
     const f = forecastState, kit = resetGroup('forecast');
     const { safe, unit: u, margin: m, narrow } = layout;
     const w = Math.min((narrow ? 334 : 420) * u, safe.width - 2 * m), h = (narrow ? 84 : 87) * u;
-    const x = safe.x + (safe.width - w) / 2, y = (layout.topBottom ?? safe.y + 72 * u) + 5 * u;
+    const x = dockLeft ? safe.x + m : safe.x + safe.width - w - m, y = (layout.topBottom ?? safe.y + 72 * u) + 5 * u;
     card(kit, rect(x, y, w, h));
     const vsW = 32 * u, sideW = (w - vsW - 18 * u) / 2;
     function side(who, dmg, crit, teamValue, damageLabel, sx, role) {
@@ -440,12 +444,32 @@ export function createHud(host, { onButton, touch = false }) {
     marker.background = background;
     marker.dot = dot;
     marker.text = text;
+    marker.crest = new Sprite();
+    marker.sprite.addChild(marker.crest);
     marker.last = undefined;
     return marker;
   }
   function releaseBadge(marker) {
     marker.sprite.visible = false;
     badgeFree.push(marker);
+  }
+  // Keep class silhouettes upright when the board rotates. Reuse the
+  // badge pool and redraw a crest only when it changes hands.
+  function crest(marker, type) {
+    const shapes = {
+      knight: [[-5,6],[-2,0],[-5,2],[-7,-1],[-3,-6],[-3,-8],[2,-6],[5,-2],[6,6]],
+      pikeman: [[0,-8],[5,1],[1.5,0],[1.5,7],[-1.5,7],[-1.5,0],[-5,1]],
+      commander: [[-5,7],[-5,-7],[1,-7],[6,-5],[3,-2],[6,0],[0,-1],[-3,0],[-3,7]],
+      swordsman: [[-1,7],[-1,4],[-5,4],[-5,2],[-2,2],[-2,-5],[0,-8],[2,-5],[2,2],[5,2],[5,4],[1,4],[1,7]]
+    };
+    const shape=shapes[type], g=marker.crest.graphics;
+    g.clear();
+    if(!shape)return;
+    g.lineStyle(1.5,C.ink).beginFill(TEAM(marker.team)).drawCircle(0,0,10).endFill();
+    g.lineStyle(.8,C.ink).beginFill(C.white).moveTo(...shape[0]);
+    for(const point of shape.slice(1))g.lineTo(...point);
+    g.lineTo(...shape[0]).endFill().lineStyle(0);
+    if(type==='knight')g.beginFill(C.ink).drawCircle(-1.5,-3,1).endFill();
   }
   function updateBadges(list) {
     const seen = new Set();
@@ -464,18 +488,24 @@ export function createHud(host, { onButton, touch = false }) {
       }
       const p = host.project(b.x, b.y), { safe, unit: u } = layout;
       // All projected marker geometry stays in the native safe area, and never invents a DOM target.
-      const visible = b.visible !== false && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= safe.x + 18 * u && p.x <= safe.x + safe.width - 18 * u && p.y >= safe.y + 14 * u && p.y <= safe.y + safe.height;
+      const visible = b.visible !== false && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= safe.x + (b.hp < 100 || b.cargo ? 28 : 18) * u && p.x <= safe.x + safe.width - 18 * u && p.y >= safe.y + 14 * u && p.y <= safe.y + safe.height;
       marker.sprite.visible = visible;
       if (!visible) continue;
       marker.sprite.x = p.x;
       marker.sprite.y = p.y;
       marker.sprite.scaleX = marker.sprite.scaleY = u;
       marker.sprite.alpha = b.done ? 0.58 : 1;
+      if (marker.type !== b.type) {
+        marker.type = b.type;
+        crest(marker, b.type);
+      }
       const text = (b.hp < 100 ? String(b.hp) : '') + (b.cargo ? '▣' : '');
       if (marker.last !== text) {
         marker.last = text;
         marker.background.setVisible(!!text);
         marker.dot.setVisible(!text);
+        marker.crest.x = text ? -19 : 0;
+        marker.crest.scaleX = marker.crest.scaleY = text ? .73 : 1;
         marker.text.setVisible(!!text);
         if (text) marker.text.setText(text);
       }
@@ -620,6 +650,14 @@ export function createHud(host, { onButton, touch = false }) {
     host.requestPublish?.();
   }
   const api = {
+    dock(x,y) {
+      const p = host.project(x,y), {safe} = layout;
+      // Hysteresis prevents a card from swapping sides as a camera settles.
+      const next = p.x > safe.x + safe.width * (dockLeft ? .46 : .54);
+      if (next === dockLeft) return;
+      dockLeft = next;
+      drawUnit(); drawTile(); drawForecast(); host.requestPublish?.();
+    },
     top(data) {
       const key = JSON.stringify([data.turn, data.current, data.human, data.players.map(p => [p.commander, p.gold, p.hp, p.meter, p.unknown, p.alive])]);
       if (key === topKey) return;
@@ -671,7 +709,7 @@ export function createHud(host, { onButton, touch = false }) {
     forecast(data) {
       const key = JSON.stringify(data);
       if (key === forecastKey) return;
-      forecastKey = key; forecastState = data; drawForecast(); drawToasts(); host.requestPublish?.();
+      forecastKey = key; forecastState = data; drawUnit(); drawForecast(); drawToasts(); host.requestPublish?.();
     },
     banner(title, sub, team, seconds = 1.3) {
       finishBanner();

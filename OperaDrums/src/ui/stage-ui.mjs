@@ -28,7 +28,7 @@ const DARK = 0x0c1421;
 
 function pad({ name, kind, hand }, t, { size, keySize }) {
   const drum = kind === 'drum', tall = size > 30, edge = drum ? 0xe89367 : 0xfad37d;
-  const label = (drum ? '□ ' : '◇ ') + t(kind + 'Pad');
+  const label = t(kind + 'Pad');
   const emblem = tall ? 196 : 76;
   return {
     type: 'panel', name, label: t(kind + 'PadName', { key: hand.toUpperCase() }), width: 'fill', height: 'fill',
@@ -37,8 +37,10 @@ function pad({ name, kind, hand }, t, { size, keySize }) {
       { type: 'panel', anchor: 'center', width: '96%', height: '91%', border: { width: 1, color: drum ? 0xbb6043 : 0xab7338 } },
       { type: 'image', src: 'assets/pad-' + kind + '.webp', width: emblem, height: emblem,
         ...(tall ? { anchor: 'center', y: -22 } : { anchor: 'left', x: 10 }) },
+      { type:'text', name:'pad-mark-'+hand, text:drum?'□':'◇', color:C.bright,
+        anchor:tall?'top-right':'center',x:tall?12:24,y:tall?10:-17,width:58,height:tall?52:37,size:tall?42:31,bold:true,align:'center' },
       { type: 'text', name: 'pad-word-' + hand, text: label,
-        ...(tall ? { anchor: 'bottom', y: 15, width: 'fill' } : { anchor: 'center', x: 24, width: 107 }),
+        ...(tall ? { anchor: 'bottom', y: 15, width: 'fill' } : { anchor: 'center', x: 24, y: 15, width: 107 }),
         height: size + 10, size: tall ? 30 : 24, bold: true, align: 'center', color: C.cream },
       { type: 'text', name: 'key-' + hand, text: hand.toUpperCase(), anchor: tall ? 'top-left' : 'right',
         x: 14, y: tall ? 14 : 0, width: 28, height: keySize + 9, size: keySize + 3, bold: true, align: 'center', color: C.bright }

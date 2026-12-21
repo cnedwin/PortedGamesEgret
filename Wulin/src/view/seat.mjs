@@ -403,7 +403,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     scene.removeChild(actor.figure.node);
     actor.figure.mesh.geometry.dispose();
   }
-  let seniorId;
+  let seniorId, watchPair=null, focus;
 
   function addTag(type, id, at, y, text) {
     tags.push({ type, id, text, target: [at.x, y, at.z], marker: null });
@@ -432,8 +432,8 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     built = new Object3D();
     scene.addChild(built);
     sites = {};
-    tags.forEach(tag => tag.marker?.dispose());
-    tags = [];
+    for(const tag of tags)if(tag.type!=='pupil')tag.marker?.dispose();
+    tags=tags.filter(t=>t.type==='pupil');
     const layout = seatLayout(place.buildings);
     dressing?.setLots?.(layout);
     emptyPlots = layout.emptyPlots;
@@ -480,7 +480,8 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     // bounds selects the labelled object; a tap elsewhere is a real ray.
     const marked = tags.find(tag => tag.marker?.hit(x, y));
     if (marked) {
-      if (marked.type === 'building') onSelect({ kind: 'building', index: marked.id });
+      if (marked.type === 'pupil') onSelect({kind:'person',id:marked.id});
+      else if (marked.type === 'building') onSelect({ kind: 'building', index: marked.id });
       else if (canBuild()) onSelect({ kind: 'plot', plot: marked.id });
       return;
     }
@@ -559,7 +560,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     // Leaders and elders are always shown; the rest fill the remaining places.
     const here = Object.values(world().persons)
       .filter((person) => person.place === placeId && person.school === place.owner)
-      .sort((a, b) => b.rank - a.rank || a.id - b.id)
+      .sort((a, b) => Number(!!watchPair?.pair.includes(b.id))-Number(!!watchPair?.pair.includes(a.id)) || b.rank - a.rank || a.id - b.id)
       .slice(0, CROWD[stage.quality] ?? 12);
     seniorId = here[0]?.id;
     drillActivity = .76;
@@ -600,35 +601,45 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
 
   function direct(actor,dt,watch){
     const {figure}=actor;
-    if(actor.watch!==watch){
-      actor.watch=watch;
-      actor.routine=assignment(actor.person,actor.slot,watch,actor.job,sites);
-      actor.path=null;
-      actor.wait=0;
-      actor.step=0;
-    }
-    const plan=actor.routine;
-    if(!actor.path){
-      const goal=station(plan,actor.step,random);
-      actor.path=courtRoute(actor,goal);
-      actor.leg=0;
-      actor.arrived=false;
-    }
-    if(!actor.arrived)actor.arrived=!walk(actor,cast,dt);
-    if(actor.arrived){
-      if(plan.heading!==undefined){
-        const turn=plan.heading-actor.heading;
-        actor.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*9);
-      }
+    if(actor.drill){
+      const {x,z,heading,actions}=actor.drill;
+      actor.x=x;actor.z=z;actor.heading=heading;
       actor.wait-=dt;
-      if(plan.roam){
-        if(figure.action!=='idle')figure.play('idle');
-        if(actor.wait<=0){actor.path=null;actor.step++;actor.wait=1+random()*2;}
-      }else if(!figure.busy&&actor.wait<=0){
-        const next=plan.actions[actor.step++%plan.actions.length];
-        if(figure.action!==next)figure.play(next,{base:'idle'});
-        actor.wait=1.22+random()*1.48;
-        if(plan.spread>1&&random()<.1&&next!=='sit')actor.path=null;
+      if(!figure.busy&&actor.wait<=0){
+        figure.play(actions[actor.step++%actions.length],{base:'idle'});
+        actor.wait=1.36;
+      }
+    }else{
+      if(actor.watch!==watch){
+        actor.watch=watch;
+        actor.routine=assignment(actor.person,actor.slot,watch,actor.job,sites);
+        actor.path=null;
+        actor.wait=0;
+        actor.step=0;
+      }
+      const plan=actor.routine;
+      if(!actor.path){
+        const goal=station(plan,actor.step,random);
+        actor.path=courtRoute(actor,goal);
+        actor.leg=0;
+        actor.arrived=false;
+      }
+      if(!actor.arrived)actor.arrived=!walk(actor,cast,dt);
+      if(actor.arrived){
+        if(plan.heading!==undefined){
+          const turn=plan.heading-actor.heading;
+          actor.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*9);
+        }
+        actor.wait-=dt;
+        if(plan.roam){
+          if(figure.action!=='idle')figure.play('idle');
+          if(actor.wait<=0){actor.path=null;actor.step++;actor.wait=1+random()*2;}
+        }else if(!figure.busy&&actor.wait<=0){
+          const next=plan.actions[actor.step++%plan.actions.length];
+          if(figure.action!==next)figure.play(next,{base:'idle'});
+          actor.wait=1.22+random()*1.48;
+          if(plan.spread>1&&random()<.1&&next!=='sit')actor.path=null;
+        }
       }
     }
     figure.node.setPosition(actor.x,.085,actor.z);
@@ -643,7 +654,38 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
     weatherMode(mode,reduce=false){preview=mode;still=reduce;},
     get weather(){return weather;},
     tour,
-    get subject(){return cast.get(seniorId);},
+    watchPair(request){
+      if(watchPair===request)return;
+      for(const a of cast.values())if(a.drill){
+        a.drill=null;a.watch=null;
+      }
+      for(const tag of tags)if(tag.type==='pupil')tag.marker?.dispose();
+      tags=tags.filter(t=>t.type!=='pupil');
+      focus=null;
+      watchPair=request;
+      if(!request)return;
+      refresh();
+      const actors=request.pair.map(id=>cast.get(id)).filter(Boolean);
+      if(!actors.length)return;
+      const both=actors.length===2,rivals=request.style==='rivals';
+      const worker=!both&&actors[0].person.job?.kind==='craft';
+      const door=worker?actors[0].job.at:sites.yard??sites.range;
+      const center=door?.fx!==undefined?station({at:door,front:true,spread:0,queue:1},0,()=>.5):{x:0,z:6};
+      // Stage the short practice on the open lane. No scheduling, job or
+      // campaign coordinates change while the camera is here.
+      const x=both?0:center.x,z=both?Math.max(-8,Math.min(15,center.z)):center.z;
+      const yaw=both?0:(door?.fx??0)*1.38;
+      focus={x,z,yaw,span:both?(rivals?5.5:4):2.75,actors};
+      for(const [i,a] of actors.entries()){
+        const side=i?1:-1;
+        const actions=worker?['work']:rivals?['guard','idle','guard']:i?['guard','punch']:['punch','guard'];
+        const px=x+(both?side*(rivals?2.02:1.19):0);
+        a.drill={x:px,z,heading:both?-side*1.43:yaw,actions};
+        a.wait=0;a.step=0;
+        addTag('pupil',a.person.id,{x:px,z},2.89,'◆ '+a.person.id+' '+a.person.name);
+      }
+    },
+    get subject(){return focus??cast.get(seniorId);},
     get watch(){return watchOf(tour.hour??hour);},
     residents(){return Array.from(cast,([id,a])=>({id,x:a.x,z:a.z,action:a.figure.action}));},
     selectedBuilding: null,
@@ -763,7 +805,7 @@ export function createSeat(stage, world, placeId, { layer = null, nameOf = (kind
           const plot = tag.type === 'plot', selected = tag.id === (plot ? scene3.selectedPlot : scene3.selectedBuilding);
           tag.marker ??= marks.add(tag.text, tag.target, {kind: plot ? 'plot' : 'tag', selected});
           tag.marker.set(tag.text, {selected});
-          tag.marker.setVisible(plot ? showPlots : scene3.showTags);
+          tag.marker.setVisible(tag.type==='pupil'||(plot ? showPlots : scene3.showTags));
         }
         marks.update();
       }

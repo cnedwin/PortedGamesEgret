@@ -50,12 +50,14 @@ export function openPhone(game, tab) {
     s = game.state;
   return new Promise(resolve => {
     const panel = ui.panel({ layout: ({w,h}) => ({x:0,y:0,w,h}), res: 1.5, modal: true, track: '#515675', title: L(['遊戲手機','In-game phone']) });
+    let closed=false;
     const close = result => {
+      closed=true;
       panel.close();
       resolve(result);
     };
     panel.dismiss = () => close();
-    const repaint = () => panel.paint(paint);
+    const repaint = () => { if(!closed) panel.paint(paint); };
     const messages = createInbox(game, { close, repaint, openFirst: tab === 'messages' });
     const initialTab = tab ?? (messages.unread() ? 'messages' : 'girls');
     const view = { tab: initialTab === 'messages' && !messages.available ? 'girls' : initialTab, page: 0, confirm: false };

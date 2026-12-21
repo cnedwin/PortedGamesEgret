@@ -2,7 +2,7 @@
 import { Sprite } from '@egret/engine';
 import { parseEvidence } from '../sim/text.mjs';
 import { wordsOfSpot } from '../sim/rules.mjs';
-import { compare, inquiry, isPair, QUESTIONS } from '../sim/inquiry.mjs';
+import { compare, inquiry, isPair, QUESTIONS, widthFinding, linkedSpot } from '../sim/inquiry.mjs';
 import { at, fitSize, hitBox, kids, RULE, WOOD, FAINT, touchHeight } from './ui.mjs';
 import { INK, PAPER, VERMILION } from './type.mjs';
 
@@ -52,7 +52,7 @@ export function openReview(layer, app, { read, locate, saved }) {
     else {
       second = id;
       last = 0;
-      const had = st.inference;
+      const had = linkedSpot(c,st,first);
       if (compare(c, st, first, second) && !had) {
         app.save();
         app.sound.play('seal');
@@ -79,7 +79,9 @@ export function openReview(layer, app, { read, locate, saved }) {
     const stripH = tall ? 136 : bh > 85 && !second ? 64 : 82;
     content.graphics.beginFill(WOOD).drawRect(24, top, w - 48, stripH).endFill();
     const match = second && isPair(c, st, first, second);
-    const caption = match ? state.finding : state.question;
+    const width=widthFinding(c,st,lang);
+    const caption = match ? (c.id==='c1' && [first,second].includes('rope') ? width : state.finding)
+      : !second && width ? width : state.question;
     const lines = linesOf(type, caption, w - 106, tall ? 27 : 24);
     const spacing = Math.min(tall ? 38 : 32, (stripH - 12) / lines.length);
     lines.forEach((line, i) => label(line, 52, top + stripH / 2 + (i - (lines.length - 1) / 2) * spacing, Math.min(spacing - 3, tall ? 27 : 24), w - 104, match ? 0xffdb96 : PAPER));

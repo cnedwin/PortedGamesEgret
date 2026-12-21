@@ -78,11 +78,22 @@ export async function buildScene(parent, c, L, ctx) {
     for (const sp of spots) {
       const unseen = !ctx.seen(sp.id);
       const waiting = unseen || ctx.wordsLeft(sp.id) > 0;
-      if (unseen === sp.unseen && waiting === sp.waiting) continue;
+      const linked=ctx.linked?.(sp.id)===true;
+      if (unseen === sp.unseen && waiting === sp.waiting && linked===sp.linked) continue;
+      sp.linked=linked;
       sp.unseen = unseen;
-      sp.waiting = sp.pin.visible = waiting;
+      sp.waiting = waiting;sp.pin.visible=true;
       sp.pin.graphics.clear();
-      if (waiting) seal(sp.pin.graphics, unseen);
+      const g=sp.pin.graphics;
+      if(unseen)seal(g,true);
+      else if(linked){
+        g.lineStyle(2,PAPER).beginFill(VERMILION).drawRoundRect(-11,-11,22,22,3).endFill()
+          .moveTo(-6,-6).lineTo(-1,-6).lineTo(-1,6).lineTo(-6,6).lineTo(-6,-6)
+          .moveTo(3,-6).lineTo(7,-6).lineTo(7,4).lineTo(3,4).moveTo(3,-6).lineTo(3,7).lineStyle(0);
+      }else{
+        g.lineStyle(5,INK,.77).drawCircle(0,0,9).lineStyle(2,PAPER).drawCircle(0,0,9).lineStyle(0);
+      }
+      if(!unseen && waiting)g.beginFill(GOLD).drawCircle(9,-8,4).endFill();
     }
     dirty = true;
   }
@@ -130,7 +141,7 @@ export async function buildScene(parent, c, L, ctx) {
     let hit;
     for (const sp of spots) {
       // Even the narrowest objects (e.g. the gourd) can be tapped anywhere on the visible seal.
-      if (sp.waiting && Math.hypot(sx - sp.pin.x, sy - sp.pin.y) * scale() <= pinSize() + 3) return sp;
+      if (sp.pin.visible && Math.hypot(sx - sp.pin.x, sy - sp.pin.y) * scale() <= pinSize() + 3) return sp;
       const [x, y, w, h] = sp.rect;
       if (sx >= x && sy >= y && sx <= x + w && sy <= y + h && (!hit || sp.area < hit.area)) hit = sp;
     }
@@ -234,6 +245,7 @@ export async function buildScene(parent, c, L, ctx) {
   let time = 0, nextFrame = 0, frozen = false;
   return {
     root, spots, placed, size: [W, H], cam, spotAt, toScene, toStage, showSpots,
+    clearGlow(){glow=null;dirty=true;},
     setArea(a) {
       area = a;
       alignSeals();

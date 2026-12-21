@@ -19,6 +19,30 @@ export function drawTile(g, atlas, kind, place, { dim = false, mark = null } = {
   g.save();
   g.translate(place.x, place.y);
   g.rotate(place.rotation ?? 0);
+  // Local +Y points back at this tile's owner for all four river rotations.
+  // Leave a tapered cast shadow and a copper notch on that side only.
+  if (mark) {
+    const cast = g.createLinearGradient(0, 13, 0, 39);
+    cast.addColorStop(0, '#041519ee');
+    cast.addColorStop(1, '#04151900');
+    g.fillStyle = cast;
+    g.beginPath();
+    g.moveTo(-15, 13);
+    g.lineTo(-10, 36);
+    g.lineTo(10, 36);
+    g.lineTo(15, 13);
+    g.fill();
+    g.beginPath();
+    g.moveTo(-8, 21);
+    g.lineTo(0, 30);
+    g.lineTo(8, 21);
+    g.strokeStyle = '#132528';
+    g.lineWidth = 6;
+    g.stroke();
+    g.strokeStyle = mark;
+    g.lineWidth = 3;
+    g.stroke();
+  }
   g.drawImage(atlas, frame.x, frame.y, frame.width, frame.height, -w / 2, -h / 2, w, h);
   if (dim) {
     g.fillStyle = 'rgba(7, 29, 31, 0.48)';
@@ -96,6 +120,37 @@ function paintBase(scale) {
   baize.addColorStop(1, '#10282f');
   g.fillStyle = baize;
   g.fillRect(0, 0, width, height);
+  // The pendant falls off inside the rivers. The slant of the window repeats
+  // in a few cool reflections on the rails. Bake both into the baize before
+  // painting any tile, so none of the original faces take on a colour cast.
+  g.save();
+  g.translate(CENTRE.x, CENTRE.y);
+  g.scale(1.32, 1);
+  const lamp = g.createRadialGradient(0, -20, 48, 0, 0, 247);
+  lamp.addColorStop(0, '#ffe39464');
+  lamp.addColorStop(.56, '#ffce7852');
+  lamp.addColorStop(.89, '#f1ae631e');
+  lamp.addColorStop(1, '#f1ae6300');
+  g.fillStyle = lamp;
+  g.fillRect(-248, -248, 496, 496);
+  g.restore();
+  for (const right of [false, true]) {
+    g.save();
+    if (right) { g.translate(width, height); g.rotate(Math.PI); }
+    const glow = g.createLinearGradient(15, 0, 290, 0);
+    glow.addColorStop(0, '#96dbff41');
+    glow.addColorStop(.62, '#7ebfef15');
+    glow.addColorStop(1, '#71b4e300');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 290, height);
+    g.transform(1, -.46, 0, 1, 0, 0);
+    for (let i = 0; i < 5; i++) {
+      g.globalAlpha = .55;
+      g.fillRect(15, 125 + i * 114, 84, 98);
+      g.fillRect(109, 125 + i * 114, 163, 98);
+    }
+    g.restore();
+  }
   g.fillStyle = weave(g);
   g.fillRect(0, 0, width, height);
   const railShade = g.createLinearGradient(0, 15, 0, height - 15);

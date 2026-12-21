@@ -78,6 +78,12 @@ function reframe(game) {
 const host = $('#stage');
 let drag = null, suppressPointerUntil = 0, sheetPointer = null;
 
+let breweryHold;
+function cancelBreweryHold() {
+  clearTimeout(breweryHold?.timer);
+  breweryHold = null;
+}
+
 function positionTargets() {
   app.ui?.transform('mapTargets', {
     x: -camera.x * camera.zoom, y: -camera.y * camera.zoom, scale: camera.zoom
@@ -87,7 +93,9 @@ function positionTargets() {
 function setCamera(x, y, zoom = camera.zoom) {
   const previousZoom = camera.zoom;
   camera.zoom = Math.max(overviewZoom, Math.min(1.4, zoom));
-  const viewportW = STAGE.width / camera.zoom, viewportH = STAGE.height / camera.zoom;
+  const pane = app.sheet?.sites && app.ui?.rect('sheet');
+  const viewportW = (pane && !frame().tall ? pane.x : STAGE.width) / camera.zoom;
+  const viewportH = (pane && frame().tall ? pane.y : STAGE.height) / camera.zoom;
   camera.x = viewportW >= MAP.width ? (MAP.width - viewportW) / 2 : Math.max(0, Math.min(MAP.width - viewportW, x));
   camera.y = viewportH >= MAP.height ? (MAP.height - viewportH) / 2 : Math.max(0, Math.min(MAP.height - viewportH, y));
   $('#map').style.transform = 'translate(' + (-camera.x * camera.zoom) + 'px, ' + (-camera.y * camera.zoom) + 'px) scale(' + camera.zoom + ')';
@@ -141,6 +149,16 @@ host.addEventListener('pointerdown', (event) => {
   const isScroll = event.pointerType !== 'mouse';
   if (inPart('sheet', point)) {
     sheetPointer = event.pointerId;
+    const sheet = app.sheet;
+    if (sheet?.type === 'plot' && !sheet.sites && inPart('sheet-content', point) &&
+        inPart('build-brewery', point) && !canPlace(app.state, sheet.key, 'brewery')) {
+      cancelBreweryHold();
+      breweryHold = { x: event.clientX, y: event.clientY, timer: setTimeout(() => {
+        if (app.sheet !== sheet || app.screens.modal || app.screen !== 'play') return;
+        suppressPointerUntil = Infinity;
+        compareSites([sheet.key]);
+      }, 460) };
+    }
     return;
   }
   const region = inPart('resources', point) && resourceScroll.maximum > 0 ? isScroll && 'resources'
@@ -148,6 +166,8 @@ host.addEventListener('pointerdown', (event) => {
   if (region) drag = { id: event.pointerId, region, x: event.clientX, y: event.clientY, moving: false };
 });
 host.addEventListener('pointermove', (event) => {
+  if (breweryHold && event.pointerId === sheetPointer &&
+      Math.hypot(event.clientX - breweryHold.x, event.clientY - breweryHold.y) > 8) cancelBreweryHold();
   if (drag?.id !== event.pointerId) return;
   const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
   if (!drag.moving) {
@@ -170,7 +190,11 @@ host.addEventListener('pointermove', (event) => {
   drag.y = event.clientY;
 });
 function endDrag(event) {
-  if (event.pointerId === undefined || event.pointerId === sheetPointer) sheetPointer = null;
+  if (event.pointerId === undefined || event.pointerId === sheetPointer) {
+    cancelBreweryHold();
+    sheetPointer = null;
+    if (suppressPointerUntil === Infinity) suppressPointerUntil = performance.now() + 120;
+  }
   if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.id)) return;
   if (drag.moving) suppressPointerUntil = performance.now() + 120;
   const stroll = scenic && drag.region === 'map' && !drag.moving && event.type === 'pointerup';
@@ -302,10 +326,11 @@ function paintMap(force = false) {
   const s = app.state;
   if (!s || (app.screen !== 'play' && app.screen !== 'entering')) return;
   const building = new Set(s.works.filter((w) => w.type === 'plot').map((w) => w.key));
+  const hideLabels = scenic || Boolean(app.sheet?.sites);
   const planning = app.sheet?.tab === 'build' || (app.sheet?.type === 'plot' && !s.plots[app.sheet.key].kind);
   const season = currentSeason(), weather = currentWeather();
   const night = Math.round(nightOf() * 4) / 4,
-    key = JSON.stringify([s.plots, s.nodes, s.districts, s.defence, landmarkKey(s), season, weather, night, planning, scenic, [...building], getLanguage()]);
+    key = JSON.stringify([s.plots, s.nodes, s.districts, s.defence, landmarkKey(s), season, weather, night, planning, hideLabels, [...building], getLanguage()]);
   if (!force && key === app.lastPaint) {
     if (app.sky === key) app.view.setLife({ hour: civilHour(), weather });
     return;
@@ -313,7 +338,7 @@ function paintMap(force = false) {
   app.lastPaint = key;
   mapG.setTransform(mapScale, 0, 0, mapScale, 0, 0);
   return countyRenderer.paint({
-    state: s, planning, scenic, season, weather,
+    state: s, planning, scenic: hideLabels, season, weather,
     night,
     building,
     wardOpen: (i) => rules.wardIsOpen(s, i),
@@ -363,7 +388,13 @@ function buildHits() {
   ];
   const make = (target, { x, y, w, h }, label) => items.push({
     type: 'button', parent: 'mapTargets', name: mapName(target), x, y, w, h, label, invisible: true,
-    action: (event) => { if (allowPointer(event)) openTarget(target); }
+    action: (event) => {
+      if (!allowPointer(event)) return;
+      if (!app.sheet?.sites) return openTarget(target);
+      const first = app.sheet.sites[0];
+      if (target.type !== 'plot' || target.key === first || canPlace(s, target.key, 'brewery')) return toast(t('siteSeek'));
+      compareSites([first, target.key]);
+    }
   });
   const s = app.state;
   make({ type: 'yamen' }, LAYOUT.yamen, `${t('yamen')} · ${t('r' + s.rank)}`);
@@ -651,17 +682,41 @@ function rectOf(target) {
   if (target.type === 'wall') return LAYOUT.walls[target.key ?? 0];
   return null;
 }
+function compareSites(sites) {
+  app.sound?.play('tap');
+  app.view.focus(null);
+  openSheet({ type: 'plot', key: sites[0], sites });
+  const { left, right, tall, base, tabY } = frame();
+  const sheet = app.ui.rect('sheet');
+  const w = (tall ? right : sheet.x) - left, h = (tall ? sheet.y : tabY - 80) - base;
+  const points = sites.flatMap(key => {
+    const { paddy, home } = rules.brewerySite(app.state, key);
+    return [key, paddy, home].filter(i => i !== null).map(i => LAYOUT.plots[i]);
+  });
+  const x = Math.min(...points.map(r => r.x)), y = Math.min(...points.map(r => r.y));
+  const width = Math.max(...points.map(r => r.x + r.w)) - x;
+  const height = Math.max(...points.map(r => r.y + r.h)) - y;
+  const zoom = Math.max(overviewZoom, Math.min(1.35, w / (width + 96), h / (height + 146)));
+  setCamera(x + width / 2 - (left + w / 2) / zoom, y + height / 2 - (base + h / 2) / zoom, zoom);
+}
 function openSheet(what) {
+  const comparing = app.sheet?.sites;
   app.sheet = what;
+  if (comparing && !what.sites) clearComparison();
   paintMap();
   app.inspector.reset();
   paintTop();
   paintSheet();
   app.inspector.focusFirst();
 }
+function clearComparison() {
+  app.view.markSites([]);
+  setCamera(camera.x, camera.y);
+}
 function closeSheet(restoreFocus = true) {
   const was = app.sheet;
   app.sheet = null;
+  if (was?.sites) clearComparison();
   paintMap();
   app.inspector.hide();
   app.view?.focus(null);
@@ -1015,7 +1070,31 @@ const TARGET_SHEETS = {
       part('paragraph', { appearance: 'muted', text: t('seasonAdvice' + current.season) })
     ];
   },
-  plot({ key, recommended }) {
+  plot({ key, recommended, sites }) {
+    if (sites) {
+      const plans = sites.map(id => rules.brewerySite(app.state, id));
+      const alternatives = app.state.plots.flatMap((_, id) =>
+        id !== key && !canPlace(app.state, id, 'brewery') ? [id] : []);
+      const next = alternatives[(alternatives.indexOf(sites[1]) + 1) % alternatives.length];
+      const labels = [t('siteA'), t('siteB')];
+      app.view.markSites(plans, labels);
+      return [
+        part('heading', { text: t('siteCompare') }),
+        part('strong', { appearance: 'planScore', text: t('siteFree', { season: t('season' + seasonOf(app.state)) }) }),
+        part('paragraph', { text: t(sites.length === 1 ? 'siteSeek' : 'siteHint') }),
+        part('group', { appearance: 'row' }, ...plans.map((p, i) => {
+          const site = labels[i];
+          return part('group', { appearance: i ? 'defenceSide' : 'petition' },
+            part('strong', { text: t('siteLocation', { site, ward: Math.floor(p.key / PLOTS_PER_DISTRICT) + 1,
+              plot: p.key % PLOTS_PER_DISTRICT + 1 }) }),
+            part('label', { text: p.haul === null ? t('siteNone') : t('siteGrain', { n: p.haul }) }),
+            part('strong', { appearance: 'planScore', text: t('wine') + ' ' + t('perHour', { n: p.output.toFixed(2) }) }),
+            part('label', { appearance: 'petitionSeason', text: t('siteSmoke', { n: p.smoke.toFixed(2) }) }),
+            button(t('sitePlan', { site }), () => showOnMap('plot', p.key, 'brewery'), { name: 'view-site-' + i, kind: 'jade' }));
+        })),
+        next === undefined ? null : button(t('siteNext'), () => compareSites([key, next]), { name: 'next-site' })
+      ];
+    }
     const s = app.state,
       plot = s.plots[key],
       ward = Math.floor(key / PLOTS_PER_DISTRICT);
@@ -1024,6 +1103,7 @@ const TARGET_SHEETS = {
       return [
         part('heading', { text: `${t('ward', { n: ward + 1 })} · ${t('empty')} ${key % PLOTS_PER_DISTRICT + 1}` }),
         part('paragraph', { appearance: 'muted', text: t(rules.RIVERSIDE.has(key) ? 'riverPlotNote' : 'emptyNote') }),
+        canPlace(s, key, 'brewery') ? null : button(t('sitePin'), () => compareSites([key]), { name: 'pinBrewery', kind: 'jade' }),
         part('group',
           { appearance: 'choices' },
           ...choices.map((kind) => {
@@ -1039,7 +1119,7 @@ const TARGET_SHEETS = {
                 doUpgrade({ type: 'plot', key, kind });
                 openSheet({ type: 'plot', key });
               }
-            }, part('strong', { text: buildingName(kind) }), part('note', { text: buildingAbout(kind) }),
+            }, part('strong', { text: buildingName(kind) + (kind === 'brewery' && !why ? ' · ' + t('siteHold') : '') }), part('note', { text: buildingAbout(kind) }),
             part('note', { appearance: 'planScore', text: layoutNote(plan) }), part('note', { text: note }));
           })
         )

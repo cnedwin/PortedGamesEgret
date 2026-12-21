@@ -11,7 +11,7 @@ import { createParticleEmitter } from '@egret/engine/particles';
 import { BOARD, CRACKER, DANGER_GRACE, PIGMENTS, clampColumn, dropPiece, fireCracker, progress, step, surfaceAt, takeChanges, turnPiece } from '../sim/sand.mjs';
 import { LANDSCAPE_TOUCH_BUTTON_HEIGHT } from '../ui/kit.mjs';
 import { createBoardView, piecePixels } from './board.mjs';
-import { createScrollPainter, mountScroll } from './scroll.mjs';
+import { createScrollPainter, mountScroll, WASHES, KAI } from './scroll.mjs';
 
 const hex = ([r, g, b], k = 1) => (Math.min(255, Math.round(r * k)) << 16) | (Math.min(255, Math.round(g * k)) << 8) | Math.min(255, Math.round(b * k));
 const GOLD = 0xe2b866,
@@ -163,13 +163,39 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
   // ——— What never moves: the scroll on its mount, the frame of the tray and the dishes. The page paints them under the
   // engine's canvas (app.backdrop), again only when the scroll takes more colour or a dish is chosen. ———
   let painter = createScrollPainter(game.painting, { width: 960, height: 240 });
-  painter.paint(progress(game));
+  const washes=game.washes&&{first:game.washes.first,amounts:{...game.washes.amounts}};
+  const drying=new Map();
+  let detail=0,openFor=0,keyMotion=0;
+  function fold(){
+    if(!detail)return;
+    openFor=detail=0;
+    hooks.showKeys(true);
+    app.backdrop.repaint();
+  }
+  painter.paint(progress(game),washes);
   let shownShare = progress(game),
     sinceScroll = 0;
   const looks = ['', '', ''];
   app.backdrop.set((g) => {
     mountScroll(g, L.scroll);
     g.drawImage(painter.canvas, L.scroll.x, L.scroll.y, L.scroll.w, L.scroll.h);
+    if(detail){
+      // Expand a local section only inside the paper / keyboard column.
+      // The tray, its top line and the rotation affordances stay untouched.
+      const zone=WASHES[detail];
+      const r=L.tall?L.scroll:{x:22,y:205,w:276,h:111};
+      const sh=L.tall?106:154,sw=sh*r.w/r.h;
+      const sx=Math.min(960-sw,Math.max(0,zone.x-sw/2));
+      const sy=Math.min(240-sh,Math.max(0,zone.y-sh/2));
+      if(!L.tall)mountScroll(g,r);
+      g.drawImage(painter.canvas,sx,sy,sw,sh,r.x,r.y,r.w,r.h);
+      g.save();
+      g.fillStyle='#241c18df';g.fillRect(r.x,r.y+r.h-25,r.w,25);
+      g.fillStyle=zone.colour;g.beginPath();g.arc(r.x+15,r.y+r.h-12,7,0,2*Math.PI);g.fill();
+      g.font='bold 15px '+KAI;g.textAlign='left';g.textBaseline='middle';g.fillStyle='#ffecc4';
+      g.fillText(hooks.words('shade'+detail),r.x+31,r.y+r.h-12);
+      g.restore();
+    }
     drawTrayFrame(g, b, S);
     for (let k = 0; k < 3; k++) {
       const x = L.tray.x + (L.tray.vertical ? 0 : k * slotW),
@@ -498,6 +524,7 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
         if (!slot || game.over) return;
         if (isReserved(slot.k)) return rejectDrop('placementReserved');
         Object.assign(hold, { slot: slot.k, session: contact.session.id, startX: contact.globalX, startY: contact.globalY, moved: false, over: false });
+        fold();
         hold.column = columnAt(contact.globalX, game.tray[slot.k]);
         app.sound.play('pick', { volume: 0.6 });
       } else if (contact.session.id === hold.session) {
@@ -528,16 +555,19 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
         return rejectDrop('placementReserved');
       }
       keys.active = true;
+      keyMotion=.28;
       app.sound.play('pick', { volume: 0.5 });
     },
     move(direction, seconds) {
       if (paused || isReserved(keys.slot)) return;
       keys.active = true;
+      keyMotion=.28;
       keys.column += direction * 150 * seconds;
     },
     turn() {
       if (paused) return;
       keys.active = true;
+      keyMotion=.28;
       turn(keys.slot);
     },
     cracker() {
@@ -558,12 +588,22 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
   // ——— What happened: sound, sparks, words. ———
   let chainTime = 0,
     warnShown = false;
-  const flyers = [];
-  function sparkToScroll(x, y, colour) {
-    const spark = root.addChild(scope.use(new Sprite()));
+  const flyers = [],spare=[];
+  function sparkToScroll(x, y, colour,pigment,k) {
+    const spark = root.addChild(spare.pop()??scope.use(new Sprite()));
+    spark.graphics.clear();spark.visible=true;spark.alpha=1;
     spark.graphics.beginFill(colour, 0.5).drawCircle(0, 0, 7).endFill().beginFill(0xfff4d0, 1).drawCircle(0, 0, 3).endFill();
     spark.x = x;
     spark.y = y;
+    if(washes){
+      const zone=WASHES[pigment],r=L.scroll;
+      const x1=r.x+r.w*zone.x/960+(k-3)*3;
+      const y1=r.y+r.h*zone.y/240+(k%3-1)*4;
+      const x0=L.tall?b.x-18:b.x-9;
+      spark.visible=false;
+      flyers.push({spark,x0,y0:y,x1,y1,t:-k*.028,d:.72,edge:r.y+4});
+      return;
+    }
     const front = L.scroll.x + Math.min(0.98, progress(game)) * L.scroll.w;
     flyers.push({ spark, x0: x, y0: y, x1: front + (Math.random() - 0.5) * 30, y1: L.scroll.y + L.scroll.h * (0.3 + Math.random() * 0.4), t: -Math.random() * 0.25, d: 0.7 + Math.random() * 0.3 });
   }
@@ -604,7 +644,13 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
       }
       app.sound.play('clear', { volume: 0.8 });
       const colour = hex(PIGMENTS[e.pigment].rgb, 1.3);
-      if (!app.reducedMotion) for (let k = 0; k < 7; k++) sparkToScroll(b.x + (BOARD.cols * (0.15 + k * 0.12)) * S, b.y + e.cy * S, colour);
+      if(washes){
+        washes.first=game.washes.first;
+        const id=e.pigment;
+        drying.set(id,{from:washes.amounts[id],to:game.washes.amounts[id],t:app.reducedMotion?1:-.75});
+        fold();
+      }
+      if (!app.reducedMotion) for (let k = 0; k < 7; k++) sparkToScroll(b.x + (BOARD.cols * (0.15 + k * 0.12)) * S, b.y + e.cy * S, colour,e.pigment,k);
     } else if (e.kind === 'boom') {
       if (!app.reducedMotion) {
         sparks.x = e.x;
@@ -658,6 +704,7 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
 
   let pulse = 0;
   return {
+    get detail(){return detail;},
     pauseBounds: L.pause,
     controls,
     hold,
@@ -806,14 +853,22 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
       // Sparks in flight to the scroll.
       for (let k = flyers.length - 1; k >= 0; k--) {
         const f = flyers[k];
-        f.t += seconds;
+        if(!paused)f.t += seconds;
         const p = Math.max(0, Math.min(1, f.t / f.d)),
           e = p * p * (3 - 2 * p);
-        f.spark.x = f.x0 + (f.x1 - f.x0) * e;
-        f.spark.y = f.y0 + (f.y1 - f.y0) * e - Math.sin(Math.PI * e) * 60;
+        if(f.edge!==undefined){
+          const side=Math.min(1,p/.45),top=Math.max(0,Math.min(1,(p-.45)/.29)),fall=Math.max(0,(p-.74)/.26);
+          f.spark.visible=f.t>=0&&hold.slot===null&&keyMotion<=0;
+          f.spark.x=f.x0+(f.x1-f.x0)*top;
+          f.spark.y=f.y0+(f.edge-f.y0)*side+(f.y1-f.edge)*fall*fall;
+        }else{
+          f.spark.x = f.x0 + (f.x1 - f.x0) * e;
+          f.spark.y = f.y0 + (f.y1 - f.y0) * e - Math.sin(Math.PI * e) * 60;
+        }
         f.spark.alpha = p < 0.85 ? 1 : (1 - p) / 0.15;
         if (p >= 1) {
           f.spark.parent?.removeChild(f.spark);
+          spare.push(f.spark);
           flyers.splice(k, 1);
         }
       }
@@ -821,11 +876,25 @@ export async function createPlayView(app, scope, root, kit, game, hooks) {
 
       // The scroll takes its colour a little at a time.
       const share = progress(game);
+      keyMotion=Math.max(0,keyMotion-seconds);
+      const busy=hold.slot!==null||keyMotion>0||game.falling||queued.length;
+      if(detail&&(busy||(!paused&&(openFor-=seconds)<=0)))fold();
+      if(!paused)for(const [id,dye] of drying)dye.t+=seconds;
       sinceScroll += seconds;
-      if (nextPainting <= 0 && shownShare < share && sinceScroll > 0.12) {
+      if (nextPainting <= 0 && (shownShare < share||drying.size) && sinceScroll > 0.12) {
+        for(const [id,dye] of drying){
+          if(dye.t<0)continue;
+          if(!dye.opened&&!busy){
+            dye.opened=true;detail=id;openFor=2.3;
+            hooks.showKeys(false);
+          }
+          const t=Math.min(1,dye.t/.94);
+          washes.amounts[id]=t===1?dye.to:Math.round(dye.from+(dye.to-dye.from)*t**Math.max(2,Math.log2(dye.to/120)));
+          if(t===1)drying.delete(id);
+        }
         sinceScroll = 0;
         shownShare = Math.min(share, shownShare + Math.max(0.004, (share - shownShare) * 0.35));
-        if (painter.paint(shownShare)) app.backdrop.repaint();
+        if (painter.paint(shownShare,washes)) app.backdrop.repaint();
       }
     }
   };

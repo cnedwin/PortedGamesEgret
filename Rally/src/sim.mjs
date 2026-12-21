@@ -188,7 +188,7 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1, tria
     race.karts.push(kart);
     if (kart.human) race.human = kart;
   });
-  const stopwatch = trial ? beginTrial(race, bends.length, HZ) : undefined;
+  const stopwatch = trial ? beginTrial(race, bends, HZ) : undefined;
 
   // ---- boosts and hits -------------------------------------------------------------
   function boost(kart, seconds, strength, source) {
@@ -946,11 +946,12 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1, tria
     // ---- progress around the lap ----
     kart.total += clamp(track.delta(previous, kart.s), -25, 25);
     if (racing && !kart.finished) {
-      if (cleanExit(kart, at, previous, controls, track, bends)) {
+      const awarded = cleanExit(kart, at, previous, controls, track, bends);
+      if (awarded) {
         emit('apex', { kart: kart.index });
         boost(kart, 0.36, 0.4, 'apex');
       }
-      stopwatch?.sample();
+      stopwatch?.sample(at, controls, awarded);
       const lap = Math.floor(kart.total / lapLength) + 1;
       if (lap > kart.lap) {
         if (kart.lap >= 1) {

@@ -349,7 +349,7 @@ function dress() {
       dressed.push({ node: bitmap, parent });
       return bitmap;
     };
-  for (const x of [-80, 1240]) hang(far, art[look.far], x, floor - 344, 1400).alpha = 0.6;
+  for (const x of [-80, 1240]) hang(far, art[look.far], x, floor - 344, 1400).alpha = 0.41;
   for (const thing of level.things) if (thing.type === 'tree') hang(scenery, art.tree, thing.x - 160, thing.y - 378, 320);
   const [gate, wide, tall] = look.gate;
   if (act.gate) hang(scenery, art[gate], act.gate.x - wide / 2, act.gate.y - tall, wide);
@@ -614,6 +614,14 @@ function happen(events) {
         land(event.attack, panOf(event.at.x));
       }
       counted = true;
+    } else if (type === 'counter-hit') {
+      showContact('parry',event.at.x,event.at.y,-event.foe.facing);
+      burst(sparks,event.at.x,event.at.y,7);
+    } else if (type === 'deflect' && event.counter) {
+      flash=Math.max(flash,.24);
+      sound.play('smallGong',{volume:.42,rate:1.21,pan:panOf(event.at.x)});
+      notice(lang==='zh'?'回马棍':'Arrow reversal');
+      freeze=Math.max(freeze,.045);
     } else if (type === 'deflect') {
       burst(sparks, event.at.x, event.at.y, event.ring ? 30 : 14);
       showContact('parry', event.at.x, event.at.y, hero.facing);
@@ -1015,8 +1023,13 @@ function update(seconds) {
       shown.scaleX = shown.scaleY = 46 / shown.naturalWidth;
       shown.anchorOffsetX = shown.naturalWidth / 2;
       shown.anchorOffsetY = shown.naturalHeight / 2;
-      shown.rotation = (Math.atan2(arrow.vy, arrow.vx) * 180) / Math.PI;
       arrows.set(arrow, shown);
+    }
+    // The reflected projectile keeps its original bitmap and anchor.
+    shown.rotation = (Math.atan2(arrow.vy, arrow.vx) * 180) / Math.PI;
+    if(arrow.returning){
+      shown.scaleX=58/shown.naturalWidth;
+      shown.scaleY=66/shown.naturalWidth;
     }
     shown.x = arrow.x;
     shown.y = arrow.y;

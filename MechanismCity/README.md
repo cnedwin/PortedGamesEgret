@@ -10,13 +10,18 @@ Mechanism City is an independently developed 2D physics puzzle demo built with [
 
 ## 玩法 · How to play
 
+第三关失手后点「提示 → 看偏差」。空心点是上一发的实测轨迹，刻痕是最靠近绳索的一点，实心点随当前瞄准变化。按 R 重来可保留偏差和原角度、力度。切关后清除，机关移位后不再叠画。继续点「对准」才会套用参考值。
+
+On level three, open Hint after a miss and view the previous shot. Hollow dots mark its path, the notch marks the closest point to the rope and solid dots follow your aim. R retains the missed shot and its aim. Changing levels clears it. The final hint applies the reference aim.
+
+
 | | 键盘 · Keyboard | 鼠标与触屏 · Mouse and touch |
 |---|---|---|
 | 转弩 · Turn the bow | A / D，← / → | 在画面上按住向后拉，方向与拉弦相反 · press and pull back; it fires the other way |
 | 力度 · Power | W / S，↑ / ↓ | 拉得越远越大，或拖左上的「力度」滑条 · pull further, or drag the power slider |
 | 发射 · Fire | 空格或 F · Space or F | 松手，或点「发射」 · let go, or tap Fire |
 | 全景 · Whole city | Z | 「全景」 |
-| 提示 · Hint | H | 「提示」先看机关线索，首发前可再点「对准」 |
+| 提示 · Hint | H | 「提示」先看机关线索。第三关可先对照绳索或旧迹，再点「对准」 |
 | 重来 · Restart | R | 「重来」 |
 | 返回 · Back | Esc | 「选关」 |
 

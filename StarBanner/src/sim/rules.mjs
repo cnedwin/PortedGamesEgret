@@ -260,6 +260,24 @@ export function targetsFrom(game, unit, x, y, moved) {
 }
 
 /**
+ * Plan from the same visible battlefield and reachable stops as the move
+ * cursor. Never consult a hidden defender, or a route around one. Distance
+ * is measured by the existing combat rule from the turn's starting tile.
+ */
+export function chargeStops(field, unit, reached = reach(field, unit)) {
+  if (unit.type !== 'knight' || unit.done) return [];
+  const options = [];
+  for (const { x, y } of stops(field, unit, reached)) {
+    const moved = x !== unit.x || y !== unit.y;
+    if (moved && unitAt(field, x, y)) continue; // Boarding a carrier consumes the action.
+    const targets = targetsFrom(field, unit, x, y, moved)
+      .filter(target => criticalOf(field, unit, target, { ax:x, ay:y, moved, counter:false }) > 1);
+    if (targets.length) options.push({ x, y, targets });
+  }
+  return options;
+}
+
+/**
  * What an attack would do, before it is made: the attacker's damage range and whether it is critical, and the
  * counter's range (null when there is none). Shown in the forecast panel and used by the computer.
  */

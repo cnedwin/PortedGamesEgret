@@ -252,6 +252,61 @@ export function createView(game) {
   }
 
   // ——— Focus ———
+  const routes = game.sprite(() => {}, fxLayer);
+  const post = [0x995021, 0x21605a].map((color, i) => {
+    const wood = game.sprite(g => {
+      g.beginFill(0x3f2e21, .4).drawRoundRect(-12, 23, 30, 7, 6).endFill()
+        .beginFill(0x62391d).drawRect(-4, 3, 8, 24).endFill()
+        .beginFill(0xefba64).drawRect(-2, 3, 2, 21).endFill()
+        .beginFill(0x512f20).drawRoundRect(-25, -26, 50, 44, 8).endFill()
+        .beginFill(0xffdc93).drawRoundRect(-23, -24, 46, 39, 6).endFill()
+        .beginFill(color).drawRoundRect(-20, -21, 40, 33, 5).endFill();
+    }, fxLayer);
+    wood.visible = false;
+    const label = game.text(String(i + 1), { x: 0, y: -4, size: 29, color: 0xfff7d2, bold: true, align: 'center', baseline: 'middle', layer: wood });
+    return { wood, label };
+  });
+  let routeKey;
+  function markSites(sites, labels) {
+    if (labels) post.forEach(({ label }, i) => { if (label.text !== labels[i]) label.text = labels[i]; });
+    const key = JSON.stringify(sites.map(({ key, paddy, home }) => [key, paddy, home]));
+    if (routeKey === key) return;
+    routeKey = key;
+    const center = id => {
+      const r = LAYOUT.plots[id];
+      return [r.x + r.w / 2, r.y + r.h / 2];
+    };
+    const g = routes.graphics.clear();
+    post.forEach(({ wood: pin }, i) => {
+      pin.visible = !!sites[i];
+      if (!pin.visible) return;
+      const { key, paddy, home } = sites[i];
+      const [x, y] = center(key);
+      pin.x = x;
+      pin.y = y;
+      if (paddy !== null) {
+        const [px, py] = center(paddy);
+        const bend = (i ? 1 : -1) * 22;
+        for (const [size, color] of [[6, 0x734224], [3, 0xffdc78]]) {
+          g.lineStyle(size, color, .94).moveTo(x, y).lineTo(x + (px - x) * .32, y + (py - y) * .32 + bend)
+            .lineTo(px, py);
+        }
+        g.lineStyle(3, 0xffdc78).drawCircle(px, py, 10);
+      }
+      if (home !== null) {
+        const [hx, hy] = center(home);
+        const dx = hx - x, dy = hy - y;
+        const count = Math.ceil(Math.hypot(dx, dy) / 39) + 1;
+        const puff = t => [x + dx * t, y + dy * t - Math.sin(t * Math.PI) * 33];
+        for (let j = 1; j < count; j++) {
+          const t = j / count, [a, b] = puff(t);
+          const [c, d] = puff(t + .46 / count);
+          g.lineStyle(6 - t * 3, 0x39454b, .78).moveTo(a, b).lineTo((c + a) / 2, (d + b) / 2 - 5).lineTo(c, d);
+          g.lineStyle(2, 0xfaf1db, .8).moveTo(a, b - 3).lineTo((c + a) / 2, (d + b) / 2 - 8);
+        }
+      }
+    });
+  }
   const outline = game.sprite(() => {}, fxLayer);
   function focus(rect) {
     outline.visible = Boolean(rect);
@@ -373,5 +428,5 @@ export function createView(game) {
     await game.wait(1.3);
   }
 
-  return { update, setCamera, setCountyActivity, activity: countyActivity, people, personAt, setLife, setWeather, sky, focus, float, coins, built, raid };
+  return { update, setCamera, setCountyActivity, activity: countyActivity, people, personAt, setLife, setWeather, sky, focus, markSites, float, coins, built, raid };
 }

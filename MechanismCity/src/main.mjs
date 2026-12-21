@@ -104,6 +104,8 @@ const app = {
     return going;
   },
   startLevel(index, { skipStory = false } = {}) {
+    if(!skipStory||app.reportIndex!==index)app.shotLog=null;
+    app.reportIndex=index;
     app.skipStory = skipStory;
     return app.go('level', { index });
   },
@@ -136,6 +138,7 @@ const SCREENS = { title: titleScreen, film: filmScreen, select: selectScreen, le
 
 async function show(name, options) {
   settings?.close();
+  if(name!=='level'&&name!=='result')app.shotLog=null;
   const old = screen;
   screen = null;
   old?.dispose();

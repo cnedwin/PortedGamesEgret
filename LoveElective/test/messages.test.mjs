@@ -289,3 +289,35 @@ test('two pending conversations with one senior are recalled individually, newes
   assert.ok(finishReunion(copy, 'linxia', 'hello-linxia'));
   assert.equal(reunion(reload(copy), 'linxia'), null);
 });
+
+test('missed lap has one next-morning reply and one in-person callback, no reward',()=>{
+  for(const reply of [0,1,null]){
+    const s=sim.newGame();
+    offerFirstEvening(s);
+    assert.ok(!row(s,'linxia-lap'));
+    sim.sleep(s);
+    const before=JSON.stringify([s.energy,s.money,s.girls,s.slot,s.day]);
+    const lap=row(s,'linxia-lap');
+    assert.ok(!lap.read);
+    bilingual(lap.lines.incoming);
+    if(reply!==null){
+      assert.ok(sendReply(s,lap.id,reply));
+      assert.equal(sendReply(s,lap.id,1-reply),false);
+    }
+    assert.equal(JSON.stringify([s.energy,s.money,s.girls,s.slot,s.day]),before);
+    const copy=reload(s);
+    const when=nextMeeting(copy,'linxia');
+    Object.assign(copy,{day:when.day,slot:when.slot,place:when.place});
+    if(reply===null)assert.equal(reunion(copy,'linxia'),null);
+    else {
+      assert.deepEqual(reunion(copy,'linxia').line,lap.lines.choices[reply].reunion);
+      assert.ok(finishReunion(copy,'linxia',lap.id));
+      assert.equal(reunion(copy,'linxia'),null);
+    }
+    sim.sleep(copy);
+    assert.equal(row(copy,lap.id).day,lap.day);
+  }
+  const old=sim.newGame();
+  offerFirstEvening(old);delete old.firstEvening.allowLapNote;sim.sleep(old);
+  assert.equal(row(reload(old),'linxia-lap'),undefined);
+});

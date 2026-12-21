@@ -85,7 +85,11 @@ Touch controls accelerate automatically. Steer with your left thumb and hold dri
 
 道具竞速有闲庭信步、策马奔腾、追风逐电三个级别，可选 1、3 或 5 圈。计时挑战固定为单车一圈，分三个赛段，无随机道具。用相同车手和级别重跑同一条赛道，便能看到最快圈的影车和分段差值。影车不碰撞、不拾取物品。完整最佳圈保存在当前浏览器的 `jinxiu-rally:trial:v1:<course>:<class>:<racer>` 中。
 
+计时结算会挑出一处值得重练的弯。对照本圈与个人最佳的路线，图上方是内线，金线是弯心，白点是回正位置。速度取弯心后 32 米处。首圈只画自己的走线，旧版影车的估算数据用 ≈ 标记。
+
 Item races offer three classes (Stroll, Gallop and Gale) over 1, 3 or 5 laps. Time trials are one solo lap with three timed sectors and no random items. Repeat a circuit with the same racer and class to see your local best ghost and split deltas. The ghost does not collide or collect pickups. Only complete personal bests are saved in this browser.
+
+At the finish, compare your line through one bend with your personal best. The inside is up, the gold line marks the apex and the white dot shows where you straightened out. Speed is sampled 32 m after the apex. First laps show only your line. Estimates from older ghosts carry an ≈ mark.
 
 ## 运行与开发 · Run and develop
 

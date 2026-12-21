@@ -5,6 +5,7 @@ import { ellipse, rgba, rrect } from '../art/draw.mjs';
 import { NAVY, IVORY, GOLD, PEACH, glint, letterhead, mapLabel, mark, seal } from '../art/campus-ui.mjs';
 import { HEROINES } from '../data/cast.mjs';
 import { PLACES } from '../data/places.mjs';
+import { stopwatch } from '../art/lap-photo.mjs';
 import { FIRST_EVENING, firstEveningTime } from '../first-evening.mjs';
 import { BAILU_ZERO_TITLE } from '../data/bailu-zero.mjs';
 import * as sim from '../sim.mjs';
@@ -41,16 +42,16 @@ function fit(p, text, room, size = 16, weight = 600) {
   return Math.min(size, Math.floor(size * room / Math.max(1, p.measure(text, size, weight))));
 }
 
-export function drawStop(p, game, id, { open, here, story, current, go }) {
+export function drawStop(p, game, id, { open, here, faces=here, lap=false, story, current, go }) {
   const { g } = p;
   const { state, L, stage } = game;
   const [x, y] = centre(id, stage.layout);
   const name = L(PLACES[id].name);
-  const faceSpace = here.length ? 10 + 20 * here.length : 0;
+  const faceSpace = faces.length ? 10 + 20 * faces.length + (lap?27:0) : 0;
   const space = Math.min(198, Math.floor(stage.layout.w * .45) - 7);
   const compact = game.lang === 'en' ? ({ rooftop: 'Observatory', street: 'Shops' }[id] ?? name) : name;
   const room = space - 51 - faceSpace;
-  const stack = here.length > 0 && fit(p, compact, room) < 14;
+  const stack = faces.length > 0 && fit(p, compact, room) < 14;
   const size = Math.max(13, fit(p, compact, stack ? space - 51 : room, 16));
   const width = Math.ceil(p.measure(compact, size, 600)) + 51 + (stack ? 0 : faceSpace);
   const top = y - 21 - (stack ? 8 : 0);
@@ -63,9 +64,10 @@ export function drawStop(p, game, id, { open, here, story, current, go }) {
   }
   const left = stack ? x - faceSpace / 2 : x + width / 2 - faceSpace - 4;
   const ay = stack ? y + 3 : y - 13;
-  here.forEach((girl, i) => {
+  if(lap)stopwatch(g,left+42,ay+14,11);
+  faces.forEach((girl, i) => {
     const ax = left + i * 20;
-    if (state.girls[girl].met) game.avatar(p, girl, ax, ay, 26);
+    if (lap || state.girls[girl].met) game.avatar(p, girl, ax, ay, 26);
     else {
       g.fillStyle = rgba(NAVY, .84);
       g.fill(ellipse(ax + 13, ay + 13, 13, 13));

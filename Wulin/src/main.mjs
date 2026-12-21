@@ -63,7 +63,7 @@ import { createSoundtrack } from './ui/soundtrack.mjs';
 import { courtyardTrack, createCombatAudio, createWorldAmbience } from './ui/world-audio.mjs';
 import { createSpatialAudio } from './ui/spatial-audio.mjs';
 import { prologue } from './ui/opening.mjs';
-import { riteView, currentVisit, beginRite, playRite, answerRite, visitRetreat } from './core/rites.mjs';
+import { riteView, currentVisit, beginRite, conferRite, playRite, answerRite, visitRetreat } from './core/rites.mjs';
 import { journeyView, takeLetter } from './core/journey.mjs';
 import { deliverLetter } from './core/world.mjs';
 import { claimGoal, goalView, startGoals } from './core/goals.mjs';
@@ -350,6 +350,8 @@ function syncPicture() {
     if (stage.current !== picture.seat) stage.show(picture.seat);
     picture.seat.refresh();
   }
+  if(ui.page!=='seat'||!ui.commandCollapsed||ui.scenicFrame!==2)ui.watchPair=null;
+  picture.seat.watchPair(ui.watchPair);
   const mode=seatCamera(ui,reduceMotion?.matches);
   const scenic=ui.page==='seat'&&ui.commandCollapsed;
   picture.seat.tour.set(scenic,ui.scenicFrame,ui.scenicLight,!!reduceMotion?.matches,picture.seat.subject);
@@ -733,7 +735,7 @@ function enter(next, text = '', { guide = false } = {}) {
   if (guide && !world.unlocks) (startUnlocks(world), checkUnlocks(world));
   Object.assign(ui, {
     page: 'seat', sheet: guide ? { kind: 'guide' } : null, place: null, building: 0, buildPlot: null,
-    seatTab: 'build', commandCollapsed: false, person: books().leaderId, mapPlace: null, journeyOpen: false,
+    seatTab: 'build', commandCollapsed: false, watchPair:null, person: books().leaderId, mapPlace: null, journeyOpen: false,
     fight: null, lastFight: null, speed: 0, resume: 0, notice: '', only: '', book: 'annals',
   });
   ui.batch.clear();
@@ -840,6 +842,10 @@ const actions = {
   },
   sheet(data) {
     if (data.kind === 'build') ui.buildPlot = null;
+    if (data.kind === 'rites'&&ui.watchPair) {
+      const [lead,mate]=ui.watchPair.pair;
+      data={...data,lead,mate};
+    }
     ui.sheet = { ...data, index: data.index === undefined ? undefined : Number(data.index) };
   },
   close() {
@@ -1016,6 +1022,24 @@ const actions = {
     const v=riteView(world);
     if(v.mode==='echo')feedbackAudio.play('echo',{pattern:v.code});
     else feedbackAudio.play('lesson');
+  },
+  'rite-confer'(data) {
+    if(ui.sheet?.kind==='rites'&&conferRite(world,data))feedbackAudio.play('lesson');
+  },
+  'find-pupil'(data) {
+    const person=world.persons[Number(data.id)];
+    if(!person||person.school!==world.playerSect||world.places[person.place]?.owner!==world.playerSect)return;
+    const peer=Number(data.peer);
+    const bond=world.rites?.bonds.find(b=>{
+      const ids=b.key.split('/').map(Number);
+      const other=world.persons[ids.find(id=>id!==person.id)];
+      return ids.includes(person.id)&&other?.place===person.place&&other.school===person.school&&(!peer||peer===other.id);
+    });
+    const pair=bond?bond.key.split('/').map(Number):[person.id];
+    const en=ui.language==='en';
+    const label=bond?(bond.style==='friends'?(en?'Friends':'知己'):(en?'Rivals':'对手'))+' · '+bond.depth:person.name;
+    Object.assign(ui,{place:person.place,person:person.id,page:'seat',sheet:null,commandCollapsed:true,scenicFrame:2,
+      scenicLight:0,weather:0,watchPair:{pair,style:bond?.style,label,en}});
   },
   'rite-play'(data) {
     if(ui.sheet?.kind!=='rites'||!playRite(world,data))return;

@@ -229,9 +229,19 @@ export function stepAct(act, input, dt) {
         events.push({ type: 'peach-struck', at: { x: peach.x, y: peach.y } });
       }
     for (const arrow of act.arrows)
-      if (arrow.life > 0 && overlaps(box, { x: arrow.x - 20, y: arrow.y - 6, width: 40, height: 12 })) {
-        arrow.life = 0;
-        events.push({ type: 'deflect', at: { x: arrow.x, y: arrow.y }, attack });
+      if (arrow.life > 0 && !arrow.returning && overlaps(box, { x: arrow.x - 20, y: arrow.y - 6, width: 40, height: 12 })) {
+        const at = { x: arrow.x, y: arrow.y };
+        // Only a head-on, near-body staff contact can turn a regular arrow.
+        const side = (arrow.x - hero.x) * hero.facing;
+        const counter = !hero.bare && !arrow.kind && arrow.vx * hero.facing < 0 &&
+          side > 0 && side <= TUNE.halfWidth + 35 && arrow.y >= hero.y-TUNE.height && arrow.y <= hero.y;
+        if (counter) {
+          arrow.returning = true;
+          arrow.vx *= -1.36;
+          arrow.vy *= -1.36;
+          arrow.life = 1.2;
+        } else arrow.life = 0;
+        events.push({ type: 'deflect', at, attack, counter });
       }
     if (boss && present(boss)) {
       const rect = bossBox(boss);
@@ -309,7 +319,17 @@ export function stepAct(act, input, dt) {
     arrow.life -= dt;
     arrow.x += arrow.vx * dt;
     arrow.y += arrow.vy * dt;
-    if (canBeHurt(hero) && overlaps({ x: arrow.x - 14, y: arrow.y - 4, width: 28, height: 8 }, bodyOf(hero))) {
+    if (arrow.returning && arrow.life>0) {
+      const target=act.foes.find(f=>f.kind==='archer'&&standing(f)&&
+        overlaps({x:arrow.x-14,y:arrow.y-4,width:28,height:8},foeBox(f)));
+      if(target){
+        arrow.life=0;
+        Object.assign(target,{state:'hurt',time:0,stun:.65,rest:.38,vx:Math.sign(arrow.vx)*85,struck:false,serial:target.serial+1});
+        events.push({type:'counter-hit',foe:target,at:{x:arrow.x,y:arrow.y}});
+        continue;
+      }
+    }
+    if (!arrow.returning && canBeHurt(hero) && overlaps({ x: arrow.x - 14, y: arrow.y - 4, width: 28, height: 8 }, bodyOf(hero))) {
       wound(arrow.x - arrow.vx);
       arrow.life = 0;
     } else if (solidAt(level, arrow.x + Math.sign(arrow.vx) * 20, arrow.y) || arrow.life <= 0) {

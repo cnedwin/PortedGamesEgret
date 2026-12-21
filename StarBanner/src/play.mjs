@@ -5,7 +5,7 @@
 // action → pick a target), the events the rules return played out one by one (walks, blows, missiles, damage
 // figures, criticals, falls, captures, recruits…), the computer's turns played a step at a time, and the whole board
 // saved after every action.
-import { createGame, act, reach, stops, pathTo, targetsFrom, forecast, actionsAt, unitAt, buildingAt, unitById, buildingById, terrainAt, recruitSpots, reinforcePlan, unloadSpots, distance, commanderOf, cloneGame, artReady } from './sim/rules.mjs';
+import { createGame, act, reach, stops, chargeStops, pathTo, targetsFrom, forecast, actionsAt, unitAt, buildingAt, unitById, buildingById, terrainAt, recruitSpots, reinforcePlan, unloadSpots, distance, commanderOf, cloneGame, artReady } from './sim/rules.mjs';
 import { createBrain, nextOrder } from './sim/ai.mjs';
 import { battleSight, knownBattle, sightTile } from './sim/fog.mjs';
 import { UNITS, BUILDINGS, recruitsOf, isAir } from './sim/units.mjs';
@@ -124,7 +124,7 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
   // ---- interface ----
   const makeHud = () => (attract ? quietHud() : createHud(ui, { onButton: (key) => command(key, { device: 'button' }), touch: app.touch }));
   let hud = makeHud();
-  const s = { mode: 'busy', sel: null, reached: null, dest: null, targets: [], ti: 0, threat: false, over: false, disposed: false, recruit: null, dropQueue: null, drops: [], aiRunning: false };
+  const s = { charges: [], focus: null, route: 0, mode: 'busy', sel: null, reached: null, dest: null, targets: [], ti: 0, threat: false, over: false, disposed: false, recruit: null, dropQueue: null, drops: [], aiRunning: false };
   const isHumanTurn = () => game.current === human && !game.over;
   const contacts = new Set();
   let sight = fog ? battleSight(game, human) : null;
@@ -256,14 +256,45 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
     }
     return all;
   }
+  const onTile = (p, x, y) => p.x === x && p.y === y;
+  function prepareMoves(u) {
+    const field = knowledge();
+    s.reached = reach(field, u);
+    s.charges = chargeStops(field, u, s.reached);
+    s.focus = null;
+    s.route = 0;
+  }
+  function chargeFor(x, y) {
+    return s.charges.find(p => p.targets.some(v => onTile(v, x, y)))?.targets.find(v => onTile(v, x, y));
+  }
+  function inspectCharge(target) {
+    const count = s.charges.filter(p => p.targets.includes(target)).length;
+    s.route = s.focus === target ? (s.route + 1) % count : 0;
+    s.focus = target;
+    sound.play('cursor');
+    moveMarks();
+  }
   function moveMarks() {
     const u = unitById(game, s.sel);
     const can = stops(knowledge(), u, s.reached);
-    const marks = can.map((n) => ({ x: n.x, y: n.y, kind: 'move' }));
-    for (const k of strikeRing(u, can)) marks.push({ x: k % 1000, y: Math.floor(k / 1000), kind: 'attack' });
+    const routes = s.focus ? s.charges.filter(p => p.targets.includes(s.focus)) : s.charges;
+    const marks = can.map(({x,y}) => ({ x, y, kind: routes.some(p => onTile(p,x,y)) ? 'charge' : 'move' }));
+    for (const k of strikeRing(u, can)) {
+      const x = k % 1000, y = Math.floor(k / 1000);
+      marks.push({ x, y, kind: s.focus && onTile(s.focus,x,y) ? 'pick' : 'attack' });
+    }
     overlay.tiles(marks);
-    const node = s.reached.get(cursor.y * 1000 + cursor.x);
-    overlay.path(node ? pathTo(s.reached, cursor.x, cursor.y) : []);
+    const hovered = routes.findIndex(p => onTile(p,cursor.x,cursor.y));
+    if (s.focus && hovered >= 0) s.route = hovered;
+    const route = routes[s.focus ? s.route : hovered];
+    const dest = route ?? cursor;
+    overlay.path(pathTo(s.reached, dest.x, dest.y));
+    if (route) drawForecast(u, route, s.focus ?? route.targets[0]);
+    else hud.forecast(null);
+    if (s.charges.length) hud.hint(s.focus
+      ? t('chargeRoute', { n:s.route + 1, count:routes.length })
+      : t('chargeReady'));
+    else if (u.type === 'knight') hud.hint(app.touch ? null : t('mouseMove'));
   }
   function hoverChanged() {
     if (s.mode === 'idle') idleMarks();
@@ -287,6 +318,8 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
   function beginIdle() {
     setMode('idle');
     s.sel = null;
+    s.charges = [];
+    s.focus = null;
     s.reached = null;
     s.dest = null;
     s.recruit = null;
@@ -298,7 +331,7 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
   }
   function selectUnit(u) {
     s.sel = u.id;
-    s.reached = reach(knowledge(), u);
+    prepareMoves(u);
     setMode('move');
     sound.play('select');
     moveMarks();
@@ -316,7 +349,7 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
       if (contact) {
         contacts.add(sightTile(game, contact.x, contact.y));
         updateSight();
-        s.reached = reach(knowledge(), u);
+        prepareMoves(u);
         moveMarks();
         refreshCards();
         hud.toast(t('fogContact'), 'gold');
@@ -324,7 +357,11 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
       return sound.play('error');
     }
     sound.play('confirm');
+    const focused = s.focus && s.charges.some(p => onTile(p,x,y) && p.targets.includes(s.focus));
+    if (!focused) s.focus = null;
     s.dest = { x, y };
+    hud.forecast(null);
+    hud.hint(null);
     setMode('busy');
     overlay.tiles([]);
     overlay.path([]);
@@ -386,18 +423,27 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
   function beginTargeting() {
     const u = unitById(game, s.sel);
     s.targets = targetsFrom(knowledge(), u, s.dest.x, s.dest.y, s.dest.x !== u.x || s.dest.y !== u.y);
-    s.ti = 0;
+    s.ti = Math.max(0,s.targets.indexOf(s.focus));
     setMode('target');
     hud.hint(t(app.touch ? 'pickTarget' : 'mouseTarget'));
-    overlay.tiles(s.targets.map((v) => ({ x: v.x, y: v.y, kind: 'attack' })));
-    setCursor(s.targets[0].x, s.targets[0].y);
+    const marks = s.targets.map((v) => ({ x: v.x, y: v.y, kind: 'attack' }));
+    if (s.charges.some(p => onTile(p,s.dest.x,s.dest.y))) {
+      marks.push({ ...s.dest, kind:'charge' });
+      overlay.path(pathTo(s.reached,s.dest.x,s.dest.y));
+    }
+    overlay.tiles(marks);
+    setCursor(s.targets[s.ti].x, s.targets[s.ti].y);
     showForecast();
   }
   function showForecast() {
     const u = unitById(game, s.sel);
     const target = s.targets[s.ti];
-    const moved = s.dest.x !== u.x || s.dest.y !== u.y;
-    const f = forecast(game, u, s.dest.x, s.dest.y, target, moved);
+    drawForecast(u, s.dest, target);
+    figures.get(u.id).face(target.x, target.y);
+  }
+  function drawForecast(u, dest, target) {
+    const moved = dest.x !== u.x || dest.y !== u.y;
+    const f = forecast(knowledge(), u, dest.x, dest.y, target, moved);
     const nameOf = (v) => (v.kind ? say(BUILDINGS[v.kind]) : v.type === 'commander' ? say(COMMANDERS[v.commander]) : say(UNITS[v.type]));
     const modelFor = (v) => (v.kind ? 'stronghold' : modelOf(v));
     hud.forecast({
@@ -407,7 +453,6 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
       attackerTeam: TEAMS[u.owner].css,
       defenderTeam: target.owner >= 0 ? TEAMS[target.owner].css : '#999'
     });
-    figures.get(u.id).face(target.x, target.y);
   }
   // A tile within reach: the mage's healing, a blast art.
   function beginTile(kind) {
@@ -992,7 +1037,11 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
       if (u) return sound.play('error');
       return mapMenu();
     }
-    if (s.mode === 'move') return chooseDest(x, y);
+    if (s.mode === 'move') {
+      const target = chargeFor(x,y);
+      if (target) return inspectCharge(target);
+      return chooseDest(x, y);
+    }
     if (s.mode === 'target') {
       const i = s.targets.findIndex((v) => v.x === x && v.y === y);
       if (i < 0) return sound.play('error');
@@ -1025,6 +1074,10 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
     }
     if (s.mode === 'move') {
       sound.play('cancel');
+      if (s.focus) {
+        s.focus = null;
+        return moveMarks();
+      }
       const u = unitById(game, s.sel);
       setCursor(u.x, u.y);
       return beginIdle();
@@ -1034,6 +1087,7 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
       hud.forecast(null);
       hud.hint(null);
       overlay.tiles([]);
+      overlay.path([]);
       const u = unitById(game, s.sel);
       figures.get(u.id).face(s.dest.x + (u.owner === 0 ? 1 : 0), s.dest.y + (u.owner === 0 ? 0 : 1));
       return openActions();
@@ -1061,7 +1115,9 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
   function pickTile(px, py, mouse) {
     const canvas = stage.canvas;
     const ground = stage.rig.tileAt(px, py, canvas.clientWidth, canvas.clientHeight);
-    if (!mouse || (s.mode !== 'idle' && s.mode !== 'target')) return ground;
+    const inspect = s.mode === 'move' && s.charges.length > 0;
+    if (!inspect && (!mouse || (s.mode !== 'idle' && s.mode !== 'target'))) return ground;
+    if (inspect && ground && s.charges.some(p => onTile(p,ground.x,ground.y))) return ground;
 
     // Pick the visible body in selection/targeting. Deployment and movement keep their exact ground grid.
     let nearest = null, bestScore = Infinity;
@@ -1083,7 +1139,9 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
         bestScore = score;
       }
     };
-    if (s.mode === 'target') {
+    if (inspect) {
+      for (const route of s.charges) for (const target of route.targets) bodyAt(target);
+    } else if (s.mode === 'target') {
       for (const target of s.targets) bodyAt(target);
     } else {
       for (const u of game.units) bodyAt(u);
@@ -1143,6 +1201,10 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
       s.dir = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
       artMarks(unitById(game, s.sel));
     }
+    if (s.mode === 'move' && chargeFor(tile.x,tile.y)) {
+      setCursor(tile.x,tile.y,{follow:false});
+      return confirmAt(tile.x,tile.y);
+    }
     // On touch, the first tap on a tile in move mode shows the path; a second tap goes.
     if (touch && s.mode === 'move' && (tile.x !== cursor.x || tile.y !== cursor.y)) {
       setCursor(tile.x, tile.y);
@@ -1171,14 +1233,19 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
       stage.camera.position[0] += (Math.random() - 0.5) * k;
       stage.camera.position[1] += (Math.random() - 0.5) * k;
     }
+    if (!attract) {
+      const p = screenOf(worldOf(cursor.x,cursor.y));
+      hud.dock(p.x, p.y);
+    }
     badgeList.length = 0;
     for (const [id, f] of figures) {
       const u = unitById(game, id);
       if (!u || !f.holder.visible) continue;
       const p = screenOf(f.head());
-      badgeList.push({ id, x: p.x, y: p.y, hp: u.hp, team: TEAMS[u.owner].css, done: u.done && u.owner === game.current, cargo: u.cargo.length > 0, visible: p.ok });
+      badgeList.push({ id, type:u.type, owner:u.owner, base:f.holder.position, water:bounds.water(u.x,u.y), x: p.x, y: p.y, hp: u.hp, team: TEAMS[u.owner].css, done: u.done && u.owner === game.current, cargo: u.cargo.length > 0, visible: p.ok });
     }
     hud.badges(badgeList);
+    if (!attract) overlay.bases(badgeList);
   }
 
   // ---- begin ----
@@ -1222,6 +1289,8 @@ export async function startBattle(app, { setup, saved = null, attract = false, p
       hud.setCancel(cancellable.has(s.mode));
       refreshTop();
       refreshCards();
+      if (s.mode === 'move') moveMarks();
+      if (s.mode === 'target') showForecast();
       if (s.mode === 'busy' || s.aiRunning) hud.setBusy(true);
     },
     /** Put the cursor on a tile (for checks and scripted demonstrations). */

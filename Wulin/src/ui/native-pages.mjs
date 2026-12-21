@@ -305,6 +305,9 @@ function seatScreen(ctx,mode) {
   return transparent([
     ...(!picture.stage&&!picture.loading?[backdrop(ctx,'seat')]:[]),sceneTools(ctx,mode,'山门指令',[...(picture.stage?[action(seatCamera(ui).tags?'隐藏建筑名':'显示建筑名','tags',{},{width:'fill',size:15})]:[]),action(ui.language==='en'?'Handbook':'掌门手札','guide-open',{},{label:'掌门手札',width:'fill',size:15})]),
     ...(picture.stage?[zoomTools(ui,mode)]:[]),
+    ...(ui.commandCollapsed&&ui.scenicFrame===2&&ui.watchPair?[col([sceneAction(ui.watchPair.label+(ui.language==='en'?' · Trial':' · 会课'),
+      'sheet',{kind:'rites'},{height:46,size:14,color:C.deep,textColor:C.goldLight,border:{color:C.bronzeLine,width:1}})],
+      {width:158,height:46,anchor:'top-right',x:8,y:62})]:[]),
     ...(picture.stage&&ui.commandCollapsed?[scenicTools(ctx,mode,place.owner)]:[]),
     ...(!ui.commandCollapsed?[windowPanel([location,categories,scrollBody(page)],mode,{staged:true})]:[])
   ]);
@@ -362,7 +365,10 @@ function disciples(ctx,mode){
     const detailHeight=detailLines*23+2,nameHeight=46,summaryHeight=spacious&&!english?28:48,jobHeight=27;
     const cardHeight=nameHeight+summaryHeight+detailHeight+jobHeight+8+4*4+4+12;
     return row([
-      portrait(ctx,p,'bust',{width:tall?82:122,height:tall?115:140}),
+      col([portrait(ctx,p,'bust',{width:tall?82:122,height:tall?115:140}),
+        ...(!ui.picking&&ctx.picture?.stage?[sceneAction('◆ '+p.id+(english?' Find':' 寻人'),'find-pupil',{id:p.id},
+          {height:44,size:13,color:C.deep,textColor:C.goldLight,border:{color:C.bronzeLine,width:1}})]:[])],
+        {width:tall?82:122,gap:4,align:'center'}),
       col([action((selected?'✓ ':'')+suffix,ui.picking?'batch-toggle':'person',{id:p.id},{name:'disciple-'+p.id,selected,color:selected?C.jade:C.foam,textColor:selected?C.cream:C.ink,border:{color:selected?C.goldLight:C.edge,width:selected?2:1},height:nameHeight,size:17}),
         caption(line+' · '+art,{height:summaryHeight,lines:summaryHeight>28?2:1}),
         copy(values,detailLines,{height:detailHeight,color:C.ink,size:15}),

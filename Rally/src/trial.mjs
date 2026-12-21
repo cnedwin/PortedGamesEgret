@@ -1,6 +1,7 @@
 // Single-lap timing. The physics clock owns the crossings and trace, while
 // storage and interpolation run once per display update. The previous run
 // is only visual data; it never becomes a kart or consumes a pickup.
+import { trackCorners, reviewTurn } from './trial-corners.mjs';
 import { CLASSES } from './data.mjs';
 import { wrapAngle } from './track.mjs';
 
@@ -26,10 +27,10 @@ function capture(run, kart, finish) {
 }
 
 /** Called only by createRace. Keep the proof of a driven lap private. */
-export function beginTrial(race, apexTotal, hz) {
+export function beginTrial(race, bends, hz) {
   const k = race.human, length = race.track.length;
   const run = {
-    tick: 0, hz, stride: hz / 12, poses: [], valid: true, apexTotal,
+    tick: 0, hz, stride: hz / 12, poses: [], valid: true, apexTotal:bends.length, corners:trackCorners(bends),
     splits: [], previous: null, lastSplit: null, delta: null, end: null,
   };
   runs.set(race, run);
@@ -44,11 +45,12 @@ export function beginTrial(race, apexTotal, hz) {
           (race.state === 'race') !== started) run.valid = false;
       for (let i = 0; i < fields.length; i++) if (last[i] !== k[fields[i]]) run.valid = false;
     },
-    sample() {
+    sample(at, input, awarded) {
       if (!run.valid) return;
       started = true; // The first sample is taken on the GO tick.
       for (let i = 0; i < fields.length; i++) last[i] = k[fields[i]];
       const finish = k.total >= length;
+      if (at) run.corners.sample(k, at, input, awarded);
       capture(run, k, finish);
       const sector = run.splits.length + 1;
       if (k.total < length * sector / SECTORS) return;
@@ -114,6 +116,7 @@ export function setupTrial(race, storage, courseId, klassIndex, racerIndex) {
   const pose = {};
   let best = previous, record = false, saved = false, settled = false, ghost = null;
   const data = {
+    get review() { return run.review; },
     get valid() { return run.valid; },
     get bestTime() { return best?.time ?? null; },
     get previousBest() { return previous?.time ?? null; },
@@ -138,12 +141,13 @@ export function setupTrial(race, storage, courseId, klassIndex, racerIndex) {
       if (!run.end || race.finishedCount !== 1 || !k.finished || k.finishTime !== run.end ||
           race.time !== run.end || k.total < race.track.length || run.splits.length !== SECTORS) run.valid = false;
       if (!run.valid) return;
+      run.review=reviewTurn(run.corners.turns, previous, race.track, run.hz);
       // Re-read before writing, in case another tab finished a faster run.
       const current = read(storage, key, length, run.hz);
       if (current && (!best || current.time < best.time)) best = current;
       if (best && best.time <= run.end) return;
       record = true;
-      best = { length, time: run.end, splits: run.splits, poses: run.poses, stride: run.stride };
+      best = { length, time: run.end, splits: run.splits, poses: run.poses, stride: run.stride, turns:run.corners.turns };
       try {
         if (storage) {
           const value = JSON.stringify(best);

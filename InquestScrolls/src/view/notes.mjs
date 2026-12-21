@@ -3,6 +3,7 @@
 import { Sprite } from '@egret/engine';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { createBrowserTextInput } from '@egret/engine/web/text-input';
+import { widthFinding } from '../sim/inquiry.mjs';
 import { KINDS } from '../sim/kinds.mjs';
 import { WORDS } from '../words.mjs';
 import { buildBoard } from './board.mjs';
@@ -42,7 +43,9 @@ export function openNotes(layer, app) {
   const H = portrait ? Math.min(game.screen.height - 70, boardMode ? 1180 : 860) : game.screen.height - 56;
   const X = (game.screen.width - W) / 2, Y = portrait ? 34 : 28;
   const edge = 26, buttonY = edge + buttonHeight / 2;
-  const padding = 18, width = W - edge * 2, y = edge + buttonHeight + 20;
+  const rubbing=widthFinding(app.case,st,lang);
+  const artH=rubbing?(portrait?184:160):0;
+  const padding = 18, width = W - edge * 2, y = edge + buttonHeight + 20 + artH;
   const height = boardMode ? Math.round((H - y - buttonHeight - edge) * 0.42) : H - y - buttonHeight - edge - 14;
   const rowCount = Math.max(1, Math.floor((height - 2 * padding) / lineHeight));
   let closed = false, current = 0, lines = [];
@@ -75,6 +78,24 @@ export function openNotes(layer, app) {
     x: W - edge - 72, y: buttonY, w: 144, h: buttonHeight, size: buttonSize, primary: true
   }, close);
 
+  if(rubbing){
+    const gx=panel.graphics, top=y-artH;
+    const note=(text,x,cy,w)=>at(type.label(panel,text,{size:fitSize(type,text,fontSize,w),colour:INK,middle:true}),x,cy);
+    const pitch=Math.min(width*.04,artH*.22), left=edge+width*.39, base=top+artH*.31;
+    gx.beginFill(0xe9dabd).drawRect(edge,top,width,artH-8).endFill();
+    note(zh?'麻绳 · 粗如小指':'Hemp · finger thick',edge+14,base,width*.35);
+    note(zh?'青布腰带 · 阔一寸':'Sash · one inch',edge+14,base+pitch*1.3,width*.35);
+    gx.lineStyle(2,INK);
+    for(let i=0;i<15;i++)gx.moveTo(left+i*pitch,top+8).lineTo(left+i*pitch,top+(i%5?13:20));
+    gx.lineStyle(0).beginFill(0x825730).drawRoundRect(left,base-6,14*pitch,12,7).endFill();
+    gx.lineStyle(1.7,0xd3a46a);
+    for(let i=8;i<14*pitch-2;i+=9)gx.moveTo(left+i,base-5).lineTo(left+i-6,base+5);
+    const band=base+pitch*.8;
+    gx.lineStyle(0).beginFill(0x3d6570).drawRect(left,band,14*pitch,pitch).endFill();
+    for(const dy of [4,pitch-4])for(let i=0;i<14*pitch-7;i+=12)
+      gx.beginFill(PAPER,.75).drawRect(left+i,band+dy,7,1.4).endFill();
+    note(zh?'同尺拓印 · 回看项下勒痕':'Same scale · Revisit the neck marks',edge+14,y-24,width-32);
+  }
   // Use normal label fallback for player-entered names/characters outside the bundled case font subset.
   // Only visible rows need a texture, even if the note consists of 2,000 line breaks.
   const paper = at(new Sprite(), edge, y);

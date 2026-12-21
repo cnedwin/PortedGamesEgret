@@ -2,6 +2,8 @@ import { SERIF, wrapText } from '../engine/ui.mjs';
 import { poly, rrect } from '../art/draw.mjs';
 import { pearl, champagne, mist, cameo, muse, starRule } from '../art/journal.mjs';
 import { paintProfile } from '../art/character-art.mjs';
+import { stopwatch, lapPhoto } from '../art/lap-photo.mjs';
+import { loadJournalArt } from '../art/campus-art.mjs';
 import { drawKeepsake } from '../art/keepsakes.mjs';
 import { HEROINES } from '../data/cast.mjs';
 import { PLACES, SLOTS_OF_DAY } from '../data/places.mjs';
@@ -9,6 +11,7 @@ import { FIRST_EVENING, firstEveningTime, firstEveningAction } from '../first-ev
 import { datePlan, inbox, nextMeeting, readMessage, sendReply } from '../messages.mjs';
 
 const TOPIC = {
+  lap:['錯過的一圈','Yesterday’s lap'],
   hello: ['剛認識的那天', 'First impressions'],
   evening: ['櫻花道的邀請', 'One lap together'],
   promise: ['下次的約定', 'Our next date'],
@@ -17,6 +20,7 @@ const TOPIC = {
 const PER_PAGE = 6;
 
 function status(row) {
+  if(row.kind==='evening' && row.phase==='missed')return ['已錯過','Missed'];
   if (!row.read) return ['未讀', 'New'];
   if (row.kind === 'evening') return TOPIC.evening;
   if (row.kind === 'promise') return TOPIC.promise;
@@ -35,7 +39,12 @@ export function createInbox(game, { close, repaint, openFirst }) {
   const { state: s, L } = game;
   const initial = inbox(s);
   const ids = initial.map(row => row.id);
-  const preferred = openFirst ? 'first-evening' : initial.find(row => !row.read)?.id
+  let track;
+  if(initial.some(r=>r.kind==='lap'))void loadJournalArt('field').then(image=>{
+    track=image;
+    if(image && selected==='linxia-lap') repaint();
+  });
+  const preferred = openFirst && !ids.includes('linxia-lap') ? 'first-evening' : initial.find(row => !row.read)?.id
     ?? initial.find(row => row.kind === 'promise' || (row.lines && row.choice === null))?.id;
   let selected = ids.includes(preferred) ? preferred : ids[0];
   let page = Math.max(0, Math.floor(ids.indexOf(selected) / PER_PAGE));
@@ -133,6 +142,7 @@ export function createInbox(game, { close, repaint, openFirst }) {
       if(needs.length&&meeting) caption(L(['還需要','Still needed'])+'  '+needs.map(L).join(' · '),'#ffc5be');
       visit(meeting,['去找她赴約','Go find her'],ready);
     }else{
+      if(item.kind==='lap')block(94,y=>lapPhoto(g,track,30,y,width,85));
       bubble(item.lines.incoming);
       if(item.choice===null){
         caption(L(['想怎麼回她？','What will you say?']),champagne,17,650);
@@ -169,7 +179,8 @@ export function createInbox(game, { close, repaint, openFirst }) {
     p.text(L(lead.name),x,top+11,{family:SERIF,size:22,weight:750,color:pearl});
     const name=L(item.kind==='after'?item.scene.name:TOPIC[item.kind])+' · '+L(['第 '+item.day+' 天','Day '+item.day]);
     p.text(name,x,top+41,{size:Math.min(15,15*(w-79-x)/p.measure(name,15,600)),color:champagne,weight:600});
-    if(item.kind==='after')drawKeepsake(g,item.scene,w-80,top+4,58);
+    if(item.kind==='evening')stopwatch(g,w-50,top+33,19);
+    else if(item.kind==='after')drawKeepsake(g,item.scene,w-80,top+4,58);
     else p.heart(w-50,top+31,12,'#ff90a1');
     starRule(p,30,top+68,width);
     for(const draw of blocks)draw(top+76);
@@ -220,7 +231,9 @@ export function createInbox(game, { close, repaint, openFirst }) {
     const title = item.kind==='after' ? item.scene.name : TOPIC[item.kind];
     const caption = L(title)+'   ·   '+L(['第 '+item.day+' 天','Day '+item.day]);
     p.text(caption,660,202,{size:Math.min(18,18*451/p.measure(caption,18,600)),color:champagne,weight:600});
-    if (item.kind==='after') drawKeepsake(g,item.scene,1115,120,113);
+    if(item.kind==='lap')lapPhoto(g,track,1040,133,172,94);
+    else if(item.kind==='evening')stopwatch(g,1163,179,32);
+    else if (item.kind==='after') drawKeepsake(g,item.scene,1115,120,113);
     else {
       g.save();g.translate(1161,173);g.rotate(-.18);
       g.fillStyle = '#ffe2b7';g.strokeStyle = '#a3756d';g.lineWidth=1.2;

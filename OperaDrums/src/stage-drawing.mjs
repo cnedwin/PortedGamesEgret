@@ -69,7 +69,7 @@ export function drawLane(g, { laneTop, laneBottom, laneY, hitX }) {
 }
 
 const halfOf = note => note.big ? 27 : note.kind === 'gong' ? 19 : NOTE_HALF;
-const halfSpan = note => (halfOf(note) + 1) * (note.kind === 'gong' ? Math.SQRT2 : 1);
+const halfSpan = note => note.big ? Math.hypot(39,21) : (halfOf(note) + 1) * (note.kind === 'gong' ? Math.SQRT2 : 1);
 
 /** Keep the centres at the chart time. At a slow scroll speed leave daylight even between
  * two consecutive large gongs or the sixteenth-note drum fills in a hard chart. */
@@ -84,6 +84,18 @@ export function sealScale(notes, i, speed) {
 export function drawSeal(g, note) {
   const h = halfOf(note), w = 2 * h;
   const gong = note.kind === 'gong';
+  if(note.big && gong){
+    // Two linked diamonds in the space of the original 54-unit rotated seal.
+    for(const x of [-18,18]){
+      for(const [r,ink] of [[21,0x190d12],[19,GOLD],[16,0x793714]]){
+        g.beginFill(ink).moveTo(x-r,0).lineTo(x,-r).lineTo(x+r,0).lineTo(x,r).lineTo(x-r,0).endFill();
+      }
+    }
+    rect(g,0x572212,-16,-10,32,20);
+    rect(g,IVORY,-9,-11,18,2);
+    rect(g,IVORY,-9,9,18,2);
+    return;
+  }
   const face = gong ? 0x854315 : RED;
   const edge = gong ? 0xffbd42 : 0xffab7d;
   rect(g, 0x0d080d, -h - 1, -h - 1, w + 2, w + 2);

@@ -2,7 +2,7 @@ import { Bitmap, Sprite, createAssetRef, createAssetType, createSharedMaterial2D
 import { combatArtGroup, combatPoseId, createCombatArt, impactArtId } from './jyx2/effects/combat-art.mjs';
 import { createCombatCues } from './jyx2/effects/dream-cues.mjs';
 import { loadActorArt } from './jyx2/actors/actor-art.mjs';
-import { createProjectedGrid } from './projected-grid.mjs';
+import { arrangeGauges, createProjectedGrid } from './projected-grid.mjs';
 import { createFloatingLabels } from './jyx2/ui/native/fixed-labels.mjs';
 
 const smap = 'smap';
@@ -160,19 +160,16 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
       });
     }
 
-    function drawGauge(role, index, px, py, emphasized) {
+    function drawGauge({role, index, x, y, span, emphasized}) {
       let gauge = gaugeNodes.get(index);
       if (!gauge) {
         gauge = { node: gauges.addChild(scope.use(new Sprite())) };
         gaugeNodes.set(index, gauge);
       }
       gauge.node.visible = role.hp > 0;
-      // Projected neighbours are 36 apart on a row and 9 apart on a diagonal.
-      // Never consume that whole pitch, even for an active target.
-      const span = emphasized ? 26 : 18;
-      gauge.node.alpha = emphasized ? 1 : .62;
-      gauge.node.x = Math.round(px - span / 2);
-      gauge.node.y = Math.round(py - (arena ? 63 : 55));
+      gauge.node.alpha = emphasized ? 1 : .72;
+      gauge.node.x = Math.round(x - span / 2);
+      gauge.node.y = Math.round(y);
       const hp = Math.max(0, Math.min(span, Math.ceil(span * role.hp / role.maxHp)));
       const posture = emphasized ? Math.max(0, Math.min(span, Math.ceil(span * role.posture / role.maxPosture))) : 0;
       if (gauge.hp === hp && gauge.posture === posture && gauge.span === span) return;
@@ -224,6 +221,7 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
         } else sorted.push(item);
       }
       for (const [index, gauge] of gaugeNodes) if (index >= state.roles.length) gauge.node.visible = false;
+      const bars = [];
       const dense = state.roles.filter(role => !role.dead).length >= 8;
       for (const [index, role] of state.roles.entries()) {
         const [px, py] = project(role.x, role.y);
@@ -240,8 +238,11 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
         if (role.breathless && role.hp > 0) sorted.push({ key: `stagger${index}`, group: 'title', id: 205,
           px: px - 5, py: py - height - 36 * scale, depth: py + 1, rotation: role.cooldown });
         const emphasized = !dense || role === state.turn || (preview?.targets ? preview.targets.includes(role) : role === state.target);
-        drawGauge(role, index, px, py - height, emphasized);
+        if (role.hp > 0) bars.push({role, index, emphasized, span: emphasized ? 26 : 18,
+          x: px, y: py - height - (arena ? 63 : 55)});
+        else if (gaugeNodes.has(index)) gaugeNodes.get(index).node.visible = false;
       }
+      for (const bar of arrangeGauges(bars)) drawGauge(bar);
       function originalEffect(effect, index, alpha) {
         const group = effectGroup(effect.effectId);
         const ids = available.get(group);

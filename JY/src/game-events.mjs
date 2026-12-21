@@ -1,3 +1,4 @@
+import { invitationNotes } from './cifa-recruit.mjs';
 import { animationFrames, modifySceneEvent } from './cifa-opening.mjs';
 
 const layers = ['earth', 'building', 'decoration', 'eventIndex', 'buildingHeight', 'decorationHeight'];
@@ -57,6 +58,7 @@ function setMagic(role, index, id, level) {
 
 /** Execute original event hosts on staged state so an interrupted script cannot partly save. */
 export async function playGameEvent({ program, run, game, catalog, sceneId, eventSlot, usedItem, view }) {
+  const notes = invitationNotes();
   const party = [...game.party];
   const inventory = new Map(game.inventory);
   const rolePatches = new Map(game.roleState.map(role => [role.id, role]));
@@ -116,6 +118,7 @@ export async function playGameEvent({ program, run, game, catalog, sceneId, even
 
   async function talk(text, head, style, voice = -1) {
     await preview();
+    notes.dialogue(text);
     return view.talk(text, head, style, voice);
   }
 
@@ -129,7 +132,9 @@ export async function playGameEvent({ program, run, game, catalog, sceneId, even
   }
 
   async function join(id) {
-    if (party.includes(id) || party.length >= 6) return;
+    if (party.includes(id)) return;
+    if (party.length >= 6) { notes.gate('full', true); return; }
+    notes.joined();
     const member = role(id);
     party.push(id);
     for (const item of member.carriedItems) await reward(item.id, item.count || 1);
@@ -194,7 +199,7 @@ export async function playGameEvent({ program, run, game, catalog, sceneId, even
   const hosts = {
     talk, newtalk: talk, oldtalk: oldTalk,
     modifyevent: modify,
-    askjoin:()=>view.ask(generated('event.askJoin',{},'是否要求加入？')),
+    askjoin: async () => notes.answer(await view.ask(generated('event.askJoin', {}, '是否要求加入？'))),
     askbattle:()=>view.ask(generated('event.askBattle',{},'是否與之過招？')),
     askrest:()=>view.ask(generated('event.askRest',{},'請選擇是或否？')),
     trybattle: battle,
@@ -213,7 +218,7 @@ export async function playGameEvent({ program, run, game, catalog, sceneId, even
       }
       party.splice(1);
     },
-    teamisfull: () => party.length >= 6,
+    teamisfull: () => notes.gate('full', party.length >= 6),
     inteam: id => party.includes(id),
     isusingitem: id => usedItem === id,
     getitemcountinbag: id => inventory.get(id) ?? 0,
@@ -243,7 +248,7 @@ export async function playGameEvent({ program, run, game, catalog, sceneId, even
     playwave: view.wave,
     playmusic: view.music,
     changemainmapmusic(id) { flags.mainMusic = id; },
-    checkrolemorality: (id, min, max) => role(id).morality >= min && role(id).morality <= max,
+    checkrolemorality: (id, min, max) => notes.gate('stance', role(id).morality >= min && role(id).morality <= max),
     checkroleattack: (id, min) => role(id).attack >= min,
     checkrolesexual: value => value > 255 || role(0).sexual === value,
     checkfemaleinteam: () => party.some(id => role(id).sexual === 1),
@@ -369,5 +374,6 @@ export async function playGameEvent({ program, run, game, catalog, sceneId, even
   shouldSave ||= !same([...inventory], [...game.inventory]) || !same(party, game.party)
     || !same(flags, game.save?.flags ?? {}) || !same(lastBattle, game.save?.lastBattle) || Boolean(ended);
   return { inventory, party, roleState: [...rolePatches.values()], scenePatches: scenes, flags, lastBattle, shouldSave, ended,
+    invitationNote: notes.key(),
     changedScenes: new Map([...drafts].filter(([id]) => scenes.get(id) !== game.scenePatches.get(id)).map(([id, entry]) => [id, entry.draft])) };
 }

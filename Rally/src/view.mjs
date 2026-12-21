@@ -273,7 +273,7 @@ export function createView(scene, camera, track, options = {}) {
   const spray = emitter({
     capacity: 160, startColor: 0xc6e1e4, endColor: 0xeaf8f8, startOpacity: .26,
     startSize: .19, endSize: .57, lifetime: [.14,.29], speed: [.75,2.2],
-    gravity: [0,-4,0], spread: .79, direction: [0,1,0],
+    gravity: [0,-4,0], spread: .36, direction: [0,1,0],
   });
   const dust = emitter({
     startColor: 0xd8cfa8,
@@ -654,8 +654,14 @@ export function createView(scene, camera, track, options = {}) {
           );
       if (puff && !autumn && !kart.grass && !kart.mud && !kart.airborne && !kart.cloud && kart.speed>14 &&
           (kart.x-watched.x)**2+(kart.z-watched.z)**2 < 42**2) {
-        for(let side=-.79; side<1; side+=1.58)
+        const turn=track.curvature[kart.station]??0;
+        for(let side=-.79; side<1; side+=1.58){
+          if(Math.abs(turn)>.011 && side*turn<0)continue;
+          spray.direction[0]=-fz*side-fx*.3;
+          spray.direction[1]=.48;
+          spray.direction[2]=fx*side-fz*.3;
           burst(spray,kart.x-fx*1.06-fz*side,kart.y+.125,kart.z-fz*1.06+fx*side,kart.drifting?3:2,.12);
+        }
       }
       if (puff && kart.grass && !kart.airborne && Math.abs(kart.speed) > 6)
         burst(dust, kart.x - fx, kart.y + 0.2, kart.z - fz, 2, 0.5);

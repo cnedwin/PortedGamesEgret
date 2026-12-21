@@ -1,5 +1,11 @@
 # 品质验收 · Quality — 锦绣飞车 · Jinxiu Rally
 
+## 2026-12-21 弯道复盘 · Corner review
+
+84 项单测通过。使用本机 Edge 159、M4 Pro Metal，低画质检查八车起跑、首弯提示、计时首圈及带影车复跑。852 × 393 横屏同时显示两条路线。未使用真机。
+
+84 tests passed. Local Edge 159 on M4 Pro Metal covered the eight-kart grid and bend approach at low quality, plus a first time trial and a rematch with a ghost. Both charts fit 852 × 393 landscape. No phone run in this pass.
+
 ## 2026-12-15 江南烟雨重制 · Three-circuit rebuild
 
 以下为最后调整镜头之前的同版对照。白鹭 7.2.6（`ae9cdef4`），本地静态版本。iPhone 15 Pro Max，iOS 27.2.1，Safari 竖屏，430 × 775 CSS 像素，WebGL2 画布 645 × 1162，原生 HUD 画布 842 × 1520。局域网独立页面，`?lang=zh&seed=726&quality=high`，醒狮·阿福，策马奔腾级别，静音，八车一圈。每条赛道各一次，三次的 446 个发布文件逐项核对 SHA-256。

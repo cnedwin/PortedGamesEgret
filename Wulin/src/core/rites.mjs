@@ -78,7 +78,11 @@ export function riteView(world){
   const {pair,steps}=state;
   const score=walk(mode,start,steps);
   const moves=[0,1].map(k=>apply(mode,score,steps.length,k));
-  return {...info,phase:'play',score,start,steps,mode,target,pair,code,moves};
+  const tie=info.bonds.find(b=>b.key===pairKey(...pair));
+  const [a,b]=pair.map(id=>world.persons[id]);
+  const junior=(a.level-b.level||a.xp-b.xp||a.age-b.age||b.id-a.id)<0?0:1;
+  const choice=state.choice;
+  return {...info,tie,choice,junior,phase:'play',score,start,steps,mode,target,pair,code,moves};
 }
 const indexOf=v=>typeof v==='number'&&Number.isSafeInteger(v)||typeof v==='string'&&/^\d+$/.test(v)?Number(v):NaN;
 export function beginRite(world,{season,lead,mate}){
@@ -88,6 +92,17 @@ export function beginRite(world,{season,lead,mate}){
   const last=world.rites;
   const keep=last?.season===v.season||(last?.season===v.season-1&&last.receipt?.won);
   world.rites={season:v.season,guest:v.guest,pair,bonds:v.bonds,steps:[],record:v.record,streak:keep?v.streak:0};
+  return true;
+}
+// A promise belongs to this pairing and this season. Never infer it from
+// the next bond, which is written only after both pupils finish the lesson.
+export function conferRite(world,{season,lead,mate,choice}){
+  const v=riteView(world);
+  if(v?.phase!=='play'||v.choice||v.season!==indexOf(season)||
+     v.pair[0]!==indexOf(lead)||v.pair[1]!==indexOf(mate))return false;
+  if(choice==='revise'&&v.tie?.style==='friends'&&v.steps.length===2)v.steps[1]^=1;
+  else if(choice!=='pledge'||v.tie?.style!=='rivals'||v.steps.length!==0)return false;
+  world.rites.choice=choice;
   return true;
 }
 export function playRite(world,{season,step,move,lead,mate}){
@@ -118,14 +133,17 @@ export function playRite(world,{season,step,move,lead,mate}){
     books.relations[guest]=Math.min(100,books.relations[guest]+6);
     other.relations[id]=Math.min(100,other.relations[id]+6);
   }
-  for(const p of [a,b]){
-    grow(world,p,xp);
+  const share=won&&r.choice==='pledge'?Math.floor(xp/3):0;
+  const awards=[0,1].map(i=>xp+(i===v.junior?share:-share));
+  for(const [i,p] of [a,b].entries()){
+    grow(world,p,awards[i]);
     p.loyalty=Math.min(100,p.loyalty+(won?2:1));
     remember(world,p,won?'同门会课，结为知己':'同门会课，相约再比');
   }
   books.renown+=fame;
   books.res[v.rite[10]]+=amount;
   r.receipt={won,score,target:v.target,amount,xp,fame,pact,depth,bonus,names:[a.name,b.name]};
+  if(share)r.receipt.awards=awards;
   return true;
 }
 
@@ -212,11 +230,20 @@ export function validRites(r,day,player){
     !Array.isArray(r.bonds)||r.bonds.length>10||!r.bonds.every(validBond)||
     !Array.isArray(r.steps)||r.steps.length>3||!r.steps.every(x=>x===0||x===1))return false;
   if(r.record>r.season&&(!r.receipt?.won||r.steps.length<3))return false;
+  if(r.choice!==undefined){
+    const revise=r.choice==='revise';
+    if(revise?r.steps.length<2:r.choice!=='pledge')return false;
+    if(r.steps.length<3&&r.bonds.find(b=>b.key===pairKey(...r.pair))?.style!==(revise?'friends':'rivals'))return false;
+  }
   if(r.steps.length<3)return r.receipt===undefined;
   const f=r.receipt;
   if(!f||![f.won,f.pact,f.bonus].every(x=>typeof x==='boolean')||
     ![1,2,3].includes(f.depth)||![f.amount,f.xp,f.target,f.score].every(nat)||!bounded(f.fame,9)||
     !Array.isArray(f.names)||f.names.length!==2||!f.names.every(s=>typeof s==='string'&&s.length<=128))return false;
+  if(r.choice==='pledge'&&f.won){
+    if(!Array.isArray(f.awards)||f.awards.length!==2||f.awards[0]+f.awards[1]!==2*f.xp||
+       !f.awards.every(n=>nat(n)&&Math.abs(n-f.xp)===Math.floor(f.xp/3)))return false;
+  }else if(f.awards!==undefined)return false;
   const site=f.discovery;
   if(site!==undefined&&(!site||f.reply!=='explore'||!['study','share'].includes(site.choice)||
      !(site.choice==='study'?site.value===8+f.depth*2:bounded(site.value,8))))return false;

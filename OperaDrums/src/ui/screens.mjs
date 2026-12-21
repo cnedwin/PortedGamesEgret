@@ -23,6 +23,7 @@ const WIDEST_SCORE = 888888;
 const WIDE = 960, TALL = 540;
 // Landscape phones can have just 325 CSS pixels for the full 680-unit page.
 const THUMB = 94;
+import { beatMarks } from '../sim/reprise.mjs';
 function phoneType(part) {
   // Live labels are measured against the widest score and all three titles.
   // Use the same type size to lay them out and to draw the bound value.
@@ -359,7 +360,7 @@ export function createScreens(game, { words, app, act, semantics }) {
   // ---- The curtain call, and the end of the lesson. ----
   function openEnd() {
     const r = app.result;
-    const drill = r.mode === 'reprise';
+    const drill = r.mode === 'reprise', slow=r.passage?.rate===.8;
     const portraitId = app.song.id === 'encore' ? 'jijifeng' : app.song.id;
     const nextEncore = r.cleared && r.mode === 'song' && app.song.id === 'qiba' && app.difficulty === 'easy';
     const stat = (key, value, small) => ({ type: 'panel', name: 'stat-' + key, label: t(key) + ' ' + value, card: true, color: C.cell, layout: 'column', padding: 6, height: 'fill', width: 'fill', children: [
@@ -369,7 +370,7 @@ export function createScreens(game, { words, app, act, semantics }) {
     // `small` is the size of the least words: larger upright, where the page is drawn smaller.
     const describe = (width, leadHeight, h, small) => {
       const notes = [
-        ...(drill ? [wrapped('reprise-report', t('repriseCompare', r.passage), width, { size: small + 1, color: C.gold })] : []),
+        ...(drill ? [wrapped('reprise-report', t(slow?'slowReport':'repriseCompare', r.passage), width, { size: small + 1, color: C.gold })] : []),
         ...(r.kept ? [] : [wrapped('save-notice', t('saveRefused'), width, { size: small, color: C.cream })]),
         ...(nextEncore ? [wrapped('encore-hint', t('encoreNextHint'), width, { size: small + 1, color: C.gold })] : [])
       ];
@@ -382,23 +383,31 @@ export function createScreens(game, { words, app, act, semantics }) {
         { type: 'panel', layout: 'row', gap: 18, height: leadHeight, align: 'center', children: [
           { type: 'image', src: `assets/${portraitId}.webp`, width: Math.round(leadHeight * 0.75), height: leadHeight, border: EDGE },
           { type: 'panel', layout: 'column', gap: 4, width: 'fill', height: leadHeight, justify: 'center', children: [
-            text('rank', t(r.rank), { height: 64, size: 52, bold: true, color: r.rank === 'fail' ? C.rose : C.bright }),
-            text('end-score', t('score', { n: r.score }), { height: 34, size: 24 }),
+            text('rank', t(slow?'slowDone':r.rank), { height: 64, size: slow?31:52, bold: true, color: !slow && r.rank === 'fail' ? C.rose : C.bright }),
+            text('end-score', slow?t('repriseBeats',r.passage):t('score', { n: r.score }), { height: 34, size: 24 }),
             ...(r.best ? [text('new-best', t('newBest'), { height: 24, size: 16, color: C.gold })] : []),
             ...(app.encore ? [text('encore-bonus', t('encoreBonus', { n: app.encore.rallies, score: app.encore.bonus }), { height: 24, size: 15, color: C.gold })] : [])
           ] }
         ] },
         { type: 'panel', layout: 'column', gap: 6, height: 2 * 66 + 6, children: [
           { type: 'panel', layout: 'row', gap: 6, height: 66, children: ['great', 'ok', 'miss'].map(key =>
-            stat(key, drill ? `${r.passage.original[key]} → ${r.counts[key]}` : r.counts[key], small)) },
+            stat(key, drill && !slow ? `${r.passage.original[key]} → ${r.counts[key]}` : r.counts[key], small)) },
+          drill ? {type:'panel',layout:'row',gap:3,height:66,children:beatMarks(r.passage.chart).map((marks,i)=>({
+            type:'panel',width:'fill',height:'fill',color:C.cell,layout:'column',children:[
+              text('beat-'+i,String(r.passage.from+i),{height:23,size:14,align:'center',color:C.muted}),
+              text('marks-'+i,marks,{height:36,size:Math.min(21,Math.floor((width/8-8)/marks.length)),align:'center',color:C.gold})
+            ]}))} :
           { type: 'panel', layout: 'row', gap: 6, height: 66, children: [stat('maxCombo', r.maxCombo, small), stat('rollCount', r.rolls, small), stat('doubleCount', r.doubles, small)] }
         ] },
         ...notes,
-        ...(r.passage && !drill ? [button('drill', t('repriseAction', r.passage), { width: 'fill', height: h, color: 0x13423e, textColor: C.paper })] : []),
+        ...(r.passage && !drill ? [{type:'panel',layout:'row',height:h,gap:10,children:[
+          button('drill',t('repriseAction',r.passage),{width:'fill',height:h,size:19,color:0x13423e,textColor:C.paper}),
+          button('slow',t('slowAction'),{width:'fill',height:h,size:19,color:0x5f3019,textColor:C.paper})
+        ]}] : []),
         { type: 'panel', layout: 'row', gap: 10, height: h, children: [
           ...(drill ? [button('full-song', t('repriseWhole'), { width: 'fill', height: h })] : []),
           ...(nextEncore ? [primary('encore-next', t('encoreNext'), { width: 'fill', height: h })] : []),
-          (nextEncore ? button : primary)('again', t('again'), { width: 'fill', height: h }),
+          (nextEncore ? button : primary)('again', t(slow?'restoreTempo':'again'), { width: 'fill', height: h }),
           button('quit', t('quit'), { width: nextEncore || drill ? 'fill' : 190, height: h })
         ] }
       ];
@@ -406,11 +415,11 @@ export function createScreens(game, { words, app, act, semantics }) {
         height: rows.reduce((sum, row) => sum + row.height, 0) + (rows.length - 1) * 12 + 44, children: rows });
     };
     const bind = {
-      again: { tap: () => act.again() },
+      again: { tap: () => slow?act.drill(false):act.again() },
       quit: { tap: () => act.quit() }
     };
     if (drill) bind['full-song'] = { tap: () => act.fullSong() };
-    else if (r.passage) bind.drill = { tap: () => act.drill() };
+    else if (r.passage) { bind.drill = { tap: () => act.drill(false) }; bind.slow={tap:()=>act.drill(true)}; }
     if (nextEncore) bind['encore-next'] = { tap: () => act.startEncore() };
     return view({ label: t('curtainCall'), root: describe(780, 160, THUMB, 18), tablet: describe(620, 156, 50, 14), portrait: describe(452, 150, 70, 16) }, { bind, gamepad: true });
   }

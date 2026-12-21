@@ -128,10 +128,10 @@ export function createTheatre(game, leases) {
         step = result.note?.kind === 'gong' ? 1 : 2;
       }
     }
-    function frame(time, bpm, combo) {
+    function frame(time, bpm, combo,space=true) {
       const beat = (time - LEAD.seconds) * bpm / 60 - LEAD.beats;
       const calm = game.reducedMotion, phase = Math.max(0, beat);
-      const accent = !calm && time - accentAt < .44, mark = Math.floor(phase);
+      const accent = space && !calm && time - accentAt < .44, mark = Math.floor(phase);
       const pose = calm || beat < 0 ? 0 : accent ? 3 : time - stepAt < .22 ? step : [0,1,2,1,0,2,1,3][mark % 8];
       if (pose !== last) {
         actor.sourceRect = frames[role][pose];
@@ -142,12 +142,12 @@ export function createTheatre(game, leases) {
       const travel = calm ? 0 : (role === 1 ? 56 : 32) * Math.sin(phase * Math.PI / 4);
       const lift = calm || beat < 0 ? 0 : (pose === 2 ? 9 : 3) * Math.sin(progress * Math.PI);
       footlight.x = 480 + travel;
-      footlight.alpha = accent ? 1 : .45 + Math.min(1, combo / 15) * .32;
+      footlight.alpha = !space ? .28 : accent ? 1 : .45 + Math.min(1, combo / 15) * .32;
       actor.x = footlight.x - actor.scaleX * 128;
       actor.y = 479 - actor.scaleY * frames[role][pose].height - lift;
       for (let i = 0; i < lamps.length; i++) {
         const lamp = lamps[i];
-        lamp.visible = i < Math.min(5, combo) || big && accent;
+        lamp.visible = space && (i < Math.min(5, combo) || big && accent);
         lamp.scaleX = lamp.scaleY = accent && big ? 1.28 : 1;
       }
     }

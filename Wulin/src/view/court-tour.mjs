@@ -48,7 +48,8 @@ export function createCourtTour(orbit,canvas,school=()=>null,level=()=>1) {
     focus=actor||undefined;
     version=orbit.gestureVersion;
     // Offset the viewing line from the central incense burner.
-    const end=actor ? {target:[actor.x,1.5,actor.z],yaw:actor.x<0?-.29:.29,pitch:.145,distance:5.55}
+    const end=actor?.span ? {target:[actor.x,1.45,actor.z],yaw:actor.yaw,pitch:.19,distance:Math.max(6.6,1.65*actor.span/aspect)}
+      : actor ? {target:[actor.x,1.5,actor.z],yaw:actor.x<0?-.29:.29,pitch:.145,distance:5.55}
       : garden ? garden
       : shot ? {target:[0,4.1+.45*tiers,-17.6],yaw:aspect<.95 ? .045 : .11,pitch:aspect<.95 ? .375 : .28,distance}
       : {...saved,target:[...saved.target]};
@@ -82,10 +83,10 @@ export function createCourtTour(orbit,canvas,school=()=>null,level=()=>1) {
   // Cull only intervening bodies inside the tight portrait corridor.
   // Their animation keeps running. A manual gesture releases the camera.
   function obstructs(actor){
-    if(!focus||actor===focus||version!==orbit.gestureVersion||orbit.distance>9)return false;
+    if(!focus||actor===focus||focus.actors?.includes(actor)||version!==orbit.gestureVersion||!focus.span&&orbit.distance>9)return false;
     const dx=actor.x-focus.x,dz=actor.z-focus.z,s=Math.sin(orbit.yaw),c=Math.cos(orbit.yaw);
     const along=dx*s+dz*c;
-    return along>0 && along<orbit.distance*Math.cos(orbit.pitch)+.45 && Math.abs(dx*c-dz*s)<.89;
+    return along>(focus.span?-1:0) && along<orbit.distance*Math.cos(orbit.pitch)+.45 && Math.abs(dx*c-dz*s)<(focus.span?focus.span*.55:.89);
   }
   return { set,tick,leave,obstructs, get hour(){return currentHour;} };
 }

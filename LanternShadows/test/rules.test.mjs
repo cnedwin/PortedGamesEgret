@@ -1613,3 +1613,26 @@ test('the third act can be played through: grates, furnaces, fans, pills, Laozi 
   assert.ok(act.result.time > 70, `cleared in ${act.result.time} s`);
   console.log(`    a simple player clears the third act in ${Math.round(act.result.time)} s, falling ${act.result.falls} times and wounded ${act.result.wounds} times: rank ${act.result.rank}`);
 });
+
+test('only late facing staff contact sends an ordinary arrow back, stunning exactly one archer',()=>{
+  for (const option of ['dash','early','late','ember']){
+    const act=actWith([['archer',522],['archer',580]]);
+    for(const f of act.foes)f.rest=9;
+    const arrow={x:option==='early'?338:310,y:GROUND-70,vx:-500,vy:0,life:1};
+    if(option==='ember')arrow.kind='ember';
+    act.arrows.push(arrow);
+    const events=tap(act,option==='dash'?{dash:true}:{attack:true},.18);
+    const reflects=option==='late';
+    assert.equal(!!arrow.returning,reflects,option);
+    assert.equal(events.filter(e=>e.type==='deflect'&&e.counter).length,Number(reflects));
+    if(reflects){
+      Object.assign(act.foes[0],{state:'windup',time:0,rest:0});
+      const hit=play(act,.4);
+      assert.equal(hit.filter(e=>e.type==='counter-hit').length,1);
+      assert.equal(act.foes[0].state,'hurt');
+      assert.notEqual(act.foes[1].state,'hurt');
+      assert.equal(act.arrows.length,0);
+      assert.equal(act.hero.health,TUNE.health);
+    }
+  }
+});

@@ -3,7 +3,7 @@
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { Sprite } from '@egret/engine';
 import { KINDS, KIND_ORDER } from '../sim/kinds.mjs';
-import { blanksOfPage, checkPage, pageFull, pagesDone } from '../sim/rules.mjs';
+import { wordsOfSpot, blanksOfPage, checkPage, pageFull, pagesDone } from '../sim/rules.mjs';
 import { draftEdits, passage, slipPages, tapArea } from './dossier-tools.mjs';
 import { INK, PAPER, VERMILION } from './type.mjs';
 import { RULE, WOOD, at, fitSize, hitBox, kids, shown, touchHeight } from './ui.mjs';
@@ -130,6 +130,27 @@ export async function openDossier(layer, c, app, startPage) {
   const prev = kit.button(pouchLayer, '<', { x: pouch.w - 1.5 * side - 76, y: rowH / 2, w: side, h: rowH, size: 28 }, () => turn(-1));
   const next = kit.button(pouchLayer, '>', { x: pouch.w - side / 2, y: rowH / 2, w: side, h: rowH, size: 28 }, () => turn(1));
   const counter = label(pouchLayer, '', pouch.w - side - 38, rowH / 2, { size: 21, align: 'center' });
+  const peek=kit.button(pouchLayer,zh?'回看原物':'View source',{x:headerSpace/2,y:rowH/2,w:headerSpace,h:rowH,size:compact?24:20},showSource);
+  let returnToBook;
+  const sourceFor=word=>st.seen.find(id=>Object.hasOwn(c.spots,id)&&wordsOfSpot(c,id).includes(word));
+  function showSource(){
+    const id=selected && sourceFor(selected);
+    if(!id || returnToBook || !app.peekSource)return;
+    const restore=app.peekSource(id);
+    const guard=new Sprite();layer.addChild(guard);
+    root.visible=false;
+    const finish=()=>{
+      if(returnToBook!==finish)return;
+      returnToBook=null;type.discard(guard);restore();
+      root.visible=true;refreshFocus();
+    };
+    returnToBook=finish;
+    kit.veil(guard,.03,finish);
+    const button=kit.button(guard,c.spots[id].title[lang]+(zh?' · 返回卷宗':' · Return'),
+      {x:game.screen.width/2,y:game.screen.height-touch,w:Math.min(540,W-36),h:touch,size:compact?26:22},finish);
+    app.onFocus?.([button.focusRecord]);
+    game.after(1.8,finish);
+  }
   const dnd = game.dragAndDrop();
   const kindOf = (id) => c.words[id]?.kind;
   const chipSprites = new Map(), removers = [];
@@ -177,7 +198,8 @@ export async function openDossier(layer, c, app, startPage) {
     empty.holder.visible = !items.length && !wanted;
     emptyKind.visible = !items.length && !!wanted;
     cancel.visible = kindTitle.visible = !!wanted;
-    pouchTitle.visible = !wanted;
+    peek.visible=!!(selected && !wanted && app.peekSource && sourceFor(selected));
+    pouchTitle.visible = !wanted && !peek.visible;
     if (wanted) {
       const title = KINDS[wanted.kind].name[lang] + '  ' + items.length;
       kindTitle.visible = pages.length < 2 || type.measure(title, compact ? 25 : 21) <= headerSpace - side - 14;
@@ -207,6 +229,7 @@ export async function openDossier(layer, c, app, startPage) {
     app.dismissLesson?.();
     if (wanted) return put(wanted, id);
     selected = selected === id ? null : id;
+    layoutSlips();refreshFocus();
     for (const [key, s] of chipSprites) s.alpha = !selected || key === selected ? 1 : 0.52;
     paintTargets();
   }
@@ -466,6 +489,7 @@ export async function openDossier(layer, c, app, startPage) {
       ...(!done || mayWrite() ? [checkBtn.focusRecord] : []),
       ...(edits.canUndo(current) ? [undoBtn.focusRecord] : []),
       ...(wanted ? [cancel.focusRecord] : []),
+      ...(peek.visible ? [peek.focusRecord] : []),
       ...(!slipsFirst ? slips : []),
       ...(sheet > 0 ? [prev.focusRecord] : []),
       ...(sheet < pages.length - 1 ? [next.focusRecord] : []),
@@ -502,6 +526,7 @@ export async function openDossier(layer, c, app, startPage) {
   function close() {
     if (closed) return;
     closed = true;
+    returnToBook?.();
     for (const r of removers.splice(0)) r?.();
     clearTargets();
     for (const sprite of ghosts.values()) type.discard(sprite);

@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {serve,launch,openPage,until} from '../../tools/lib/browser.mjs';
+const out=process.env.OUT,server=await serve(),browser=await launch();
+try{
+  if(out)await mkdir(out,{recursive:true});
+  const page=await openPage(browser,server.url+'MechanismCity/?level=1&quiet',{width:640,height:360});
+  const snap=async name=>{
+    await page.waitForTimeout(750);
+    if(out)await page.screenshot({path:out+'/'+name+'.png'});
+    console.log(name);
+  };
+  const key=name=>page.keyboard.press(name);
+  const ready=()=>until(page,()=>window.mechanismCity?.screen?.level?.sim.ready());
+  await ready();await page.waitForTimeout(2000);await snap('lock');
+  await page.evaluate(()=>window.mechanismCity.app.startLevel(2,{skipStory:true}));
+  await ready();await page.waitForTimeout(1900);
+  await page.evaluate(()=>window.mechanismCity.screen.level.setAim(-62,100));
+  await key('Space');await until(page,()=>window.mechanismCity.screen.level.sim.state.shotsFired===1);
+  await ready();await key('h');await until(page,()=>window.mechanismCity.screen.hint?.button==='看偏差');
+  await key('h');await until(page,()=>window.mechanismCity.screen.level.comparing);
+  await snap('miss');
+  assert.match(await page.evaluate(()=>window.mechanismCity.screen.hint.text),/偏高/);
+  await key('r');
+  await until(page,()=>window.mechanismCity.screen?.level?.sim.state.shotsFired===0);
+  await ready();await key('h');await until(page,()=>window.mechanismCity.screen.hint?.button==='看偏差');
+  await key('h');await until(page,()=>window.mechanismCity.screen.level.comparing);
+  assert.deepEqual(await page.evaluate(()=>{const {angle,power}=window.mechanismCity.screen.level.aiming;return [angle,power];}),[-62,100]);
+  await snap('restart');
+  await page.mouse.move(335,165);await page.mouse.down();await page.mouse.move(251,261,{steps:8});
+  await snap('drag');
+  await page.mouse.up();
+  await until(page,()=>window.mechanismCity.screen?.name==='result');
+  assert.ok(await page.evaluate(()=>window.mechanismCity.app.save.data.levels[3]?.stars));
+  await snap('corrected');
+  await page.evaluate(()=>window.mechanismCity.app.startLevel(0,{skipStory:true}));
+  await ready();
+  assert.equal(await page.evaluate(()=>window.mechanismCity.app.shotLog),null);
+  assert.deepEqual(page.problems,[]);
+}finally{await browser.close();await server.close();}

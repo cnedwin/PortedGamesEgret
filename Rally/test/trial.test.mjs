@@ -178,3 +178,28 @@ test('overlap hides the ghost, a visible ghost has no shadows or depth writes, d
   view.dispose();
   assert.equal(scene.children.length, 0);
 });
+
+test('a driven lap reviews one bend with its matching previous ghost, including legacy poses',()=>{
+ const storage=memory();
+ const first=finish(start(storage));
+ assert.ok(first.review.current.speed>0);
+ assert.equal(first.review.best,null);
+ const next=finish(start(storage));
+ assert.deepEqual(next.review.current.line,next.review.best.line);
+ const [[key,value]]=storage.items;
+ const legacy=JSON.parse(value);delete legacy.turns;
+ storage.items.set(key,JSON.stringify(legacy));
+ assert.ok(finish(start(storage)).review.best.estimated);
+});
+
+test('wide entries, held drifts and clean exits get distinct coaching',async()=>{
+ const {trackCorners,reviewTurn}=await import('../src/trial-corners.mjs');
+ for(const [lateral,drifting,reason] of [[-2,false,'wide'],[3,true,'late'],[3,false,'clean']]){
+   const trace=trackCorners([{s:20,direction:1}]);
+   for(let total=0;total<=52;total++) trace.sample({total,lateral,drifting,heading:0,speed:18,slip:0,steer:0},
+     {halfWidth:8,heading:0},{steer:0},reason==='clean'&&total===27);
+   const result=reviewTurn(trace.turns);
+   assert.equal(result.advice,reason);
+   assert.equal(result.current.exit,drifting?null:7);
+ }
+});

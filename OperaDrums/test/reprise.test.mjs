@@ -4,7 +4,7 @@ import { playOut } from '../src/sim/bot.mjs';
 import { buildChart, LEAD, timeAt } from '../src/sim/chart.mjs';
 import { ENCORE_SONG } from '../src/sim/encore.mjs';
 import { advance, createRun } from '../src/sim/judge.mjs';
-import { chooseReprise } from '../src/sim/reprise.mjs';
+import { beatMarks, rehearse, chooseReprise } from '../src/sim/reprise.mjs';
 import { SONGS, DIFFICULTIES } from '../src/sim/songs.mjs';
 
 const charts = SONGS.flatMap(song => DIFFICULTIES.map(level => buildChart(song, level)));
@@ -79,4 +79,32 @@ test('each chart keeps the opening and closing notes playable, with independent 
     }
     assert.deepEqual(chart, snapshot);
   }
+});
+
+test('80% rehearsal re-times the entire phrase and restores the untouched source without drift',()=>{
+  let pairs=0;
+  for(const chart of charts){
+    const phrase=chooseReprise(chart,chart.notes.map(()=> 'miss'));
+    if(!phrase)continue;
+    const slow=rehearse(phrase,true);
+    assert.deepEqual(beatMarks(slow.chart),beatMarks(phrase.chart));
+    assert.equal(slow.chart.bpm,phrase.chart.bpm*.8);
+    for(const n of slow.chart.notes){
+      const old=phrase.chart.notes[n.index];
+      assert.ok(Math.abs((n.t-LEAD.seconds)*.8-(old.t-LEAD.seconds))<1e-8);
+      assert.ok(Math.abs(n.roll*.8-old.roll)<1e-8);
+      if(n.big)pairs++;
+    }
+    assert.equal(rehearse(slow).chart,phrase.chart);
+    assert.deepEqual(rehearse(slow,true).chart,slow.chart);
+  }
+  assert.ok(pairs>0);
+  const pair=tangma.notes.find(n=>n.big),roll=tangma.notes.find(n=>n.roll);
+  const sample={chart:{...tangma,beats:LEAD.beats+8,notes:[
+    {...pair,beat:LEAD.beats,index:0},{...roll,beat:LEAD.beats+3,index:1}
+  ]}};
+  const slow=rehearse(sample,true);
+  assert.equal(slow.chart.notes[1].roll,roll.roll/.8);
+  assert.deepEqual(beatMarks(slow.chart),['◇─◇','·','·','□━','·','·','·','·']);
+  assert.equal(rehearse(slow).chart,sample.chart);
 });

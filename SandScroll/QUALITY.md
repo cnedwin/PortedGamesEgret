@@ -74,3 +74,8 @@ Fold7 另用 14 次有效落块完成一局「今日试笔」的失败结算，�
 - 本机 Windows Playwright WebKit 26.6，iPhone 15 Pro 设备配置（393×659 CSS px，DPR 3），真实浏览器触屏事件，无物理 iPhone；仅首屏和代表性操作，不是整局或实机性能、声学验收。 · Windows Playwright WebKit 26.6, iPhone 15 Pro device profile (393×659 CSS px, DPR 3), actual browser touchscreen events, not a physical iPhone; launch and representative interaction only, not full-session performance or acoustic certification.
 - 本轮候选烟测页面异常、控制台错误、HTTP 4xx/5xx 均为 0。 · Candidate smoke: no page exceptions, console errors or HTTP 4xx/5xx.
 - [全站记录 · Showcase compatibility record](../docs/SAFARI-WEBKIT-20261128.md)
+
+
+## 2026-12-21 · 浏览器回归
+
+Mac16,11 · macOS 27.2.1 · Node 24.22.3 · Edge 159.0.4402.55 无头模式（ANGLE Metal）。本轮未测物理手机。白鹭 check 无错误和警告。37 项测试通过。test/washes-accept.mjs 用等量横带实测中英文两卷各消 48,000 粒，核对石青与赭石主色差异、石绿局部、拖动收卷与盖印。另测单色完画、连续落块、暂停及横竖屏重建。Edge Metal 在标题与选卷相对 Linux 基线的差异为 3.06% 和 2.42%，原版亦为相同数值。按默认 Playwright Chromium 与 SwiftShader 跑标准流程全部通过，标题 1.87%、选卷 1.33%、游玩 1.28%。基线与阈值未改。

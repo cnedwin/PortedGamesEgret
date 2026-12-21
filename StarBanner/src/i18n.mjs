@@ -127,6 +127,8 @@ export const WORDS = {
   neutralised: { zh: '{name}失守', en: '{name} lost' },
   artReady: { zh: '战意已满', en: 'Rally ready' },
   thinking: { zh: '敌方思考中', en: 'The enemy is thinking' },
+  chargeReady: { zh: '蹄印处冲锋暴击 · 点敌军查看落点', en: 'Hoofprints mark critical charges · Pick a foe to see routes' },
+  chargeRoute: { zh: '冲锋路线 {n}/{count} · 点蹄印试走 · 再点敌军换线', en: 'Charge {n}/{count} · Pick a hoofprint to move or the foe to cycle' },
   pickTarget: { zh: '选择目标', en: 'Choose a target' },
   mouseIdle: { zh: '左键选单位或兵营 · 拖动平移 · 滚轮缩放', en: 'Click a unit or barracks · Drag to pan · Scroll to zoom' },
   mouseMove: { zh: '悬停预览路线 · 左键选落点 · 右键取消', en: 'Hover to preview the path · Click a destination · Right-click to cancel' },
