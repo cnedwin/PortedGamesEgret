@@ -349,19 +349,14 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       case 'deflect':
       case 'block':
       case 'parry': {
-        const big = e.type === 'parry',
-          d = dirOf(e.face),
-          px = e.x + d[0] * 0.7,
-          pz = e.z + d[2] * 0.7;
-        const tint = big ? TINT.gold : TINT.spear;
-        fx.burst(px, 1.2, pz, { count: big ? 34 : 12, spread: 1, speed: big ? 11 : 7, life: big ? 0.5 : 0.3, size: 0.09, tint, power: big ? 5 : 3 });
-        if (big) {
-          fx.spawn('ring', { mode: 8, k: 2, x: px, y: 1.2, z: pz, life: 0.35, from: [0.3, 1, 0.3], to: [3.6, 1, 3.6], tint: TINT.gold, power: 3.2 });
-          fx.flash(px, pz, [1, 0.85, 0.5], 48, 0.3, 14);
-          view.shake = Math.max(view.shake, 0.6);
-        } else if (e.type === 'block') {
-          fx.spawn('arcUp', { mode: 0, x: px, y: 1.15, z: pz, yaw: e.face, life: 0.18, from: [0.28, 0.36, 0.28], tint, power: 2.45 });
-        }
+        const big = e.type === 'parry';
+        // The guard catches a blow between the two hands on the posed shaft.
+        const [px,py,pz] = heroFigure.joints.weapon.localToWorld([0,0,0],[0,0,.38]);
+        const tint = e.type==='deflect' ? TINT.spear : TINT.gold;
+        fx.burst(px, py, pz, {count:big?12:6, spread:.64, speed:big?6:4, life:.18, size:.058, tint, power:2.5});
+        fx.spawn('arcUp',{mode:0,x:px,y:py,z:pz,yaw:e.face,life:big?.26:.19,
+          from:big?[.42,.48,.42]:[.29,.34,.29],tint,power:big?3.1:2.5});
+        if(big)view.shake=Math.max(view.shake,.36);
         break;
       }
       case 'riposte':
@@ -571,6 +566,11 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
       bodyContact(heroFigure, hero.state === 'dead' ? game.deadFor : 0, hero.x, hero.z);
     }
     const cutting = hero.state === 'cut' || hero.state === 'riposte' || hero.state === 'rain' || hero.state === 'stars';
+    if(hero.state==='riposte'&&dt>0){
+      const [x,y,z]=heroFigure.joints.weapon.localToWorld([0,0,0],[0,0,1.23]);
+      fx.burst(x,y,z,{count:2,dir:[-Math.sin(hero.face),-.06,-Math.cos(hero.face)],spread:.14,
+        speed:3.7,life:.14,size:.071,tint:[.97,.035,.009],power:1.8,rise:-.8});
+    }
     heroFigure.glow += ((cutting ? 2.8 : hero.counter > 0 ? 2 : 0.25) - heroFigure.glow) * Math.min(1, dt * 14);
     heroFigure.metal.emissiveIntensity = heroFigure.glow;
     heroFigure.flash = Math.max(0, heroFigure.flash - dt * 6);

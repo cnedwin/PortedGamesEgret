@@ -337,3 +337,43 @@ test('one transfer runs at a time and advancing its phases requires both signal 
   assert.equal(finished.resupply.rifle, game.weapons.rifle.reserve);
   assert.equal(finished.resupply.marksman, game.weapons.marksman.reserve);
 });
+
+test('the alternate relays reset a partial hold and trigger one phase only', () => {
+  for (const [i,phase] of [[1,1],[2,0]]) {
+    const game=started(7), t=game.terminals[i];
+    const quiet = () => { for (const e of game.enemies) e.dead=true; };
+    Object.assign(t, {linked:true, phase, progress:(phase+1)/3});
+    atTerminal(game,t);
+    run(game,.2,quiet);
+    const r=t.relay, fork=r.fork;
+    assert.ok(walkable(fork.x,fork.z));
+    game.warp(r.x,r.z);
+    run(game,1.4,quiet);
+    assert.ok(r.progress>.65);
+    game.warp(fork.x,fork.z);
+    run(game,.4,quiet);
+    assert.ok(r.progress<.16);
+    assert.equal(t.phase,phase);
+    const keys=run(game,fork.seconds,quiet).map(e=>e.key);
+    assert.equal(keys.filter(k=>k==='relaySynced'||k==='cutDone').length,1);
+    assert.equal(t.phase,phase+1);
+    assert.equal(t.route,fork.route);
+    if (i===2) assert.equal(game.crates[fork.crate].items.length,0);
+  }
+});
+
+test('the original and alternate routes extract on the same seed', () => {
+  for(const covered of [false,true]) for(const cut of [false,true]){
+    const game=createGame({seed:1}),bot=createBot(game,{covered,cut,recoverWest:true});
+    for(let i=0;i<600/STEP && game.state!=='won' && game.state!=='dead';i++){
+      game.update(STEP,bot.think(STEP));
+      game.events.length=0;
+    }
+    console.log({covered,cut,seconds:Math.round(game.t),damage:Math.round(game.stats.damageTaken),
+      loot:game.lootValue,westAvailable:game.crates[MISSION.officeBreaker.crate].items.length});
+    assert.equal(game.state,'won');
+    assert.equal(game.lootValue,3*MISSION.intelValue+(cut?0:2400));
+    assert.equal(game.terminals[1].route,covered?'covered':'standard');
+    assert.equal(game.terminals[2].route,cut?'cut':'standard');
+  }
+});

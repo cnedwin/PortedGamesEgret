@@ -97,7 +97,7 @@ test('route dressing marks the detour, turns the mill and holds suspension cable
   for (const { position: [x, , z] } of standards) {
     const n = nearestRoad(x, z, {});
     assert.equal(n.side, 1);
-    assert.ok(n.d > spurOffset(n.s) + 4);
+    assert.ok(Math.abs(n.d-spurOffset(n.s)) > 4 && n.d > 4.5);
   }
   const [wheel] = named('Ford water wheel');
   const before = [...wheel.quaternion];

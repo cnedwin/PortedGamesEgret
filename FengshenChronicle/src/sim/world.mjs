@@ -190,13 +190,31 @@ function drop(state, itemId, x, y, amount = 1, affixes) {
   const item = { id: `drop-${state.nextId++}`, itemId, x, y, amount,...(affixes&&Object.keys(affixes).length?{affixes}:{}) };
   state.drops.push(item); emit(state, 'loot', { ...item, name: ITEMS[itemId].name });
 }
-function hurtEnemy(state, foe, amount, cause) {
+export function firstWeaponOffer(state) {
+  const uid=state.flags.firstWeaponUid;
+  if (!uid || state.flags.weaponSeen || state.hero.action==='attack' || state.hero.invulnerable>0 ||
+      state.enemies.some(foe=>!foe.dead && (foe.telegraph || distance(foe,state.hero)<=(foe.boss?650:380)))) return null;
+  const gear=state.inventory.find(entry=>entry.uid===uid);
+  if (!gear || uid===state.equipment.weapon) return null;
+  const worn=state.inventory.find(entry=>entry.uid===state.equipment.weapon);
+  const power=entry=>equipmentStats(ITEMS[entry?.itemId],entry?.affixes).attack;
+  return {uid, old:ITEMS[worn?.itemId]?.name??'空手', name:ITEMS[gear.itemId].name, delta:power(gear)-power(worn)};
+}
+
+function hurtEnemy(state, foe, amount, cause, weaponUid) {
   if (foe.dead || state.phase !== 'play') return;
-  const damage = Math.max(1, Math.round(amount * (foe.guard > 0 ? .6 : 1)));
+  const resolved = attack => Math.max(1, Math.round(attack * (foe.guard > 0 ? .6 : 1)));
+  const damage = resolved(amount);
+  let weaponGain;
+  if (weaponUid && weaponUid===state.equipment.weapon && state.flags.firstWeaponUid===weaponUid &&
+      Number.isFinite(state.flags.firstWeaponDelta)) {
+    weaponGain=damage-resolved(amount-state.flags.firstWeaponDelta);
+    delete state.flags.firstWeaponDelta;
+  }
   const actual = Math.min(foe.hp, damage);
   foe.hp = Math.max(0, foe.hp - damage);
   if (cause !== 'rage') state.hero.anger = clamp(state.hero.anger + actual * .25 + 2, 0, 100);
-  emit(state, 'hit', { id: foe.id, x: foe.x, y: foe.y, amount: damage, cause });
+  emit(state, 'hit', { id: foe.id, x: foe.x, y: foe.y, amount: damage, cause, ...(weaponGain==null?{}:{weaponGain}) });
   if(foe.telegraph?.channeling&&foe.hp>0){
     foe.channelDamage=(foe.channelDamage??0)+actual;
     if(foe.channelDamage>=foe.telegraph.breakDamage){
@@ -225,7 +243,8 @@ function hurtEnemy(state, foe, amount, cause) {
   if (!state.flags.firstWeaponDropped) {
     state.flags.firstWeaponDropped = true;
     drop(state, state.profession==='guard'?'iron-sword':rareWeaponFor(state.profession,1), foe.x - 14, foe.y - 5);
-    talk(state, '适合本职业的兵器落地了！走近拾取，在行囊中装备，攻击力将明显提高。');
+    state.flags.firstWeaponDrop=state.drops.at(-1).id;
+    talk(state, '本职业兵器落地，走近拾取。脱战后可比较攻击力。');
   } else if (state.quest.kills >= 4 && !state.flags.armorDropped) {
     state.flags.armorDropped = true; drop(state, 'scale-armor', foe.x - 14, foe.y);
   } else if (random(state) < .38) drop(state, 'potion', foe.x - 10, foe.y);
@@ -261,7 +280,7 @@ function melee(state) {
   const x=target?hero.x+(target.x-hero.x)*limit:hero.x+Math.cos(hero.facing)*Math.min(160,role.reach),
     y=target?hero.y+(target.y-hero.y)*limit:hero.y+Math.sin(hero.facing)*Math.min(160,role.reach);
   hero.action = 'attack'; hero.actionTimer = role.id==='guard'?.32:.36; hero.cooldown = role.attackCooldown;
-  if(role.id==='ritualist')scheduleCast(state,{kind:'sigil',x,y,radius:48,remaining:role.attackWindup,total:role.attackWindup,damage:hero.attack,cause:'sigil',pulses:1,life:role.attackWindup});
+  if(role.id==='ritualist')scheduleCast(state,{kind:'sigil',weaponUid:state.equipment.weapon,x,y,radius:48,remaining:role.attackWindup,total:role.attackWindup,damage:hero.attack,cause:'sigil',pulses:1,life:role.attackWindup});
   else state.pendingStrike = { remaining: role.attackWindup, targetId: target?.id, angle: hero.facing,profession:role.id };
   emit(state, 'attack', { id: 'hero', x: hero.x, y: hero.y, direction: hero.facing,profession:role.id,
     attackKind:role.id==='guard'?'melee':role.id==='ranger'?'arrow':'sigil',targetX:x,targetY:y });
@@ -285,9 +304,9 @@ function scheduleCast(state,cast){
 function launchArrow(state,angle,damage,{range=260,pierce=1,skillId='basic-arrow',volleyHits=null}={}){
   if(state.projectiles.length>=24)return;
   const id=`arrow-${state.nextId++}`,speed=850;
-  state.projectiles.push({id,ownerId:'hero',kind:'arrow',skillId,x:state.hero.x,y:state.hero.y,dx:Math.cos(angle),dy:Math.sin(angle),
+  state.projectiles.push({id,ownerId:'hero',kind:'arrow',skillId,weaponUid:skillId==='basic-arrow'?state.equipment.weapon:null,x:state.hero.x,y:state.hero.y,dx:Math.cos(angle),dy:Math.sin(angle),
     speed,remaining:range/speed,damage,pierce,hitIds:[],volleyHits});
-  emit(state,'projectile',{id,kind:'arrow',skillId,x:state.hero.x,y:state.hero.y,direction:angle,profession:state.profession});
+  emit(state,'projectile',{id,kind:'arrow',skillId,weaponUid:skillId==='basic-arrow'?state.equipment.weapon:null,x:state.hero.x,y:state.hero.y,direction:angle,profession:state.profession});
 }
 function castClassSkill(state,action={}){
   const hero=state.hero,role=PROFESSIONS[state.profession],active=role.active;
@@ -413,7 +432,7 @@ function updatePlayerSpells(state,seconds){
       cast.pulses--;cast.remaining+=cast.interval;
       emit(state,'castHit',{id:cast.id,kind:cast.kind,skillId:cast.skillId,x:cast.x,y:cast.y,radius:cast.radius,profession:state.profession});
       const multiplier=cast.kind==='spirit-array'?[1,.65,.5][cast.pulseIndex??0]:1;
-      for(const foe of state.enemies)if(!foe.dead&&distance(cast,foe)<=cast.radius+foe.radius)hurtEnemy(state,foe,Math.round(cast.damage*multiplier),cast.cause);
+      for(const foe of state.enemies)if(!foe.dead&&distance(cast,foe)<=cast.radius+foe.radius)hurtEnemy(state,foe,Math.round(cast.damage*multiplier),cast.cause,cast.weaponUid);
       cast.pulseIndex=(cast.pulseIndex??0)+1;
     }
     if(cast.pulses<=0&&cast.life<=0)state.casts.splice(i,1);
@@ -426,7 +445,7 @@ function updatePlayerSpells(state,seconds){
       p.hitIds.push(foe.id);
       const repeats=p.volleyHits?.[foe.id]??0,multiplier=p.volleyHits?(repeats===0?1:repeats===1?.2:.1):1;
       if(p.volleyHits)p.volleyHits[foe.id]=repeats+1;
-      hurtEnemy(state,foe,Math.round(p.damage*multiplier),p.skillId==='basic-arrow'?'arrow':'classSkill-arrow');
+      hurtEnemy(state,foe,Math.round(p.damage*multiplier),p.skillId==='basic-arrow'?'arrow':'classSkill-arrow',p.weaponUid);
       emit(state,'projectileHit',{id:p.id,targetId:foe.id,x:foe.x,y:foe.y,skillId:p.skillId,profession:state.profession});
       if(p.hitIds.length>=p.pierce){p.remaining=0;break;}
     }
@@ -614,7 +633,12 @@ export function dispatch(state, action) {
       if (!item?.slot) return false;
       if(!canEquip(item,state.profession,state.hero.level))return false;
       if (item.slot === 'skill' && state.artifact.phase !== 'idle') return false;
+      const before=state.hero.attack;
       state.equipment[item.slot] = instance.uid; stats(state);
+      if (item.slot==='weapon' && !state.flags.firstWeaponWorn && instance.uid===state.flags.firstWeaponUid) {
+        state.flags.firstWeaponWorn=state.flags.weaponSeen=true;
+        state.flags.firstWeaponDelta=state.hero.attack-before;
+      } else if(item.slot==='weapon' && instance.uid!==state.flags.firstWeaponUid) delete state.flags.firstWeaponDelta;
       emit(state, 'equip', { uid: instance.uid, itemId: instance.itemId, name: item.name }); return true;
     }
     case 'unequip': {
@@ -622,6 +646,7 @@ export function dispatch(state, action) {
       if (!EQUIPMENT_SLOTS.includes(slot) || !state.equipment[slot]) return false;
       if (slot === 'skill' && state.artifact.phase !== 'idle') return false;
       state.equipment[slot] = null;
+      if(slot==='weapon') delete state.flags.firstWeaponDelta;
       if (slot === 'skill') { state.skillEffect = null; state.hero.ward = 0; }
       stats(state); emit(state, 'unequip', { slot }); return true;
     }
@@ -634,6 +659,10 @@ export function dispatch(state, action) {
       else if (ITEMS[item.itemId].consumable||item.itemId==='potion'){
         const key=ITEMS[item.itemId].consumable??'potions';state.hero[key]=Math.min(99,(state.hero[key]??0)+item.amount);
       }else if (!addResource(state, item.itemId, item.amount)) state.inventory.push({ uid: `item-${state.nextId++}`, itemId: item.itemId,...(item.affixes?{affixes:item.affixes}:{}) });
+      if (item.id===state.flags.firstWeaponDrop && ITEMS[item.itemId].slot==='weapon') {
+        state.flags.firstWeaponUid=state.inventory.at(-1).uid;
+        delete state.flags.firstWeaponDrop;
+      }
       state.drops.splice(state.drops.indexOf(item), 1);
       emit(state, 'pickup', { id: item.id, itemId: item.itemId, name: ITEMS[item.itemId].name, amount: item.amount, x: item.x, y: item.y }); return true;
     }
@@ -693,7 +722,7 @@ function tick(state, seconds, input) {
       if(strike.profession==='ranger'){
         const angle=foe?Math.atan2(foe.y-hero.y,foe.x-hero.x):strike.angle;
         launchArrow(state,angle,hero.attack,{range:PROFESSIONS.ranger.reach+24});
-      }else if (foe && distance(hero, foe) <= PROFESSIONS[state.profession].reach) hurtEnemy(state, foe, hero.attack, 'melee');
+      }else if (foe && distance(hero, foe) <= PROFESSIONS[state.profession].reach) hurtEnemy(state, foe, hero.attack, 'melee',state.equipment.weapon);
       state.pendingStrike = null;
     }
   }

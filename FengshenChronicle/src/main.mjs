@@ -7,7 +7,7 @@ import { createView } from './view.mjs';
 import { CAMPAIGN_CHAPTERS, CHAPTER, ITEMS, MAPS, SIDE_QUESTS } from './sim/data.mjs';
 import { PROFESSIONS } from './sim/arsenal.mjs';
 import { sideQuestUnlocked } from './sim/progression.mjs';
-import { createSession, dispatch, nextRecovery, update } from './sim/world.mjs';
+import { createSession, dispatch, firstWeaponOffer, nextRecovery, update } from './sim/world.mjs';
 import { tideEscapeGuide } from './sim/tide-guide.mjs';
 import { isMuted, readSlot, setMuted, writeSlot } from './saves.mjs';
 import { createSound } from './audio.mjs';
@@ -297,7 +297,9 @@ function renderHud() {
   const anger = Math.floor(hero.anger ?? 0);
   const skillCooldown = state.artifact.cooldown;
   const classCooldown = hero.classCooldown ?? 0;
+  const offer=firstWeaponOffer(state);
   combatHud.render({
+    offer:offer ? offer.old+' → '+offer.name+' · 攻击 '+(offer.delta>=0?'+':'')+offer.delta : '',
     profession: role.name, level: 'Lv.' + hero.level, wallet: hero.gold + ' 文',
     hp: hero.hp / hero.maxHp, hpText: Math.ceil(hero.hp) + ' / ' + hero.maxHp, xp: hero.xp / hero.needXp,
     mapName: map.name, questTitle, questText: questText ?? '', questExpanded,
@@ -350,6 +352,7 @@ function consumeEvents(events) {
     switch (event.type) {
       case 'talk': notify(event.text, 5.5); break;
       case 'loot': if (prizedTiers.includes(ITEMS[event.itemId]?.tier)) notify('掉落 · ' + ITEMS[event.itemId].name); break;
+      case 'hit': if (event.weaponGain!=null) autosave=true; break;
       case 'pickup': if (ITEMS[event.itemId].slot) notify('已拾取 · ' + event.name + '，可在行囊中装备'); break;
       case 'equip': notify('已装备 · ' + event.name); break;
       case 'level': notify((PROFESSIONS[state.profession] ?? PROFESSIONS.guard).name + '晋升至 ' + event.level + ' 级'); break;
@@ -369,6 +372,8 @@ function consumeEvents(events) {
   }
   if (events.some(event => ['portal','quest','chapter','campaign','bossSpawn','victory'].includes(event.type))) syncMusic();
   if (history.length > 180) history.splice(0, history.length - 180);
+  const first=events.find(event=>event.weaponGain!=null);
+  if(first) notify('换装首击 · 伤害 '+first.amount+'  兵器贡献 '+(first.weaponGain>=0?'+':'')+first.weaponGain,3);
   if (autosave) saveGame();
 }
 
@@ -523,6 +528,16 @@ const hudActions = {
   potion: () => combat('potion'),
   interact,
   pickup: pickUp,
+  'compare-weapon'() {
+    const offer=firstWeaponOffer(state);
+    if(!offer) return;
+    state.flags.weaponSeen=true;
+    bag.compare(offer.uid);
+    openUtility('inventory');
+    repaintNative({focus:'bag-gear-'+offer.uid, resetScroll:true});
+    saveGame();
+  },
+  'decline-weapon'() { state.flags.weaponSeen=true; saveGame(); renderHud(); },
   track: followQuest,
   'quest-toggle'() {
     questExpanded = !questExpanded;

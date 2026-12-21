@@ -352,7 +352,7 @@ export function createHud(game,{touch=false,semantics}={}){
   const skills=add(equipment,'skills'),slots=add(equipment,'slots');
   const keyFrame=add(keys,'hint-frame'),mode=add(panels,'modes'),modeFrame=add(mode,'mode-frame'),modeLine=word(game,mode,'',{size:12,bold:true,align:'right',baseline:'middle',color:C.gold});
   let keyWidth=220,modeWidth=220,keySignature='',modeSignature='';
-  const keyLabels=Array.from({length:15},(_,i)=>word(game,keys,'',{x:-8,y:6+i*17,size:12,align:'right'}));
+  const keyLabels=Array.from({length:1},(_,i)=>word(game,keys,'',{x:-8,y:6+i*17,size:12,align:'right'}));
   const tell=tag(game,cross,'incoming',280,28,'',{size:14}),cover=tag(game,cross,'recovery',300,26,'',{size:13,color:C.gold});
   const banner=add(root,'banner'),bannerBg=add(banner,'frame'),bannerTitle=word(game,banner,'',{size:42,bold:true,align:'center'}),bannerSub=word(game,banner,'',{size:16,align:'center',color:C.muted});
   const toast=tag(game,root,'feedback',300,26,'',{size:14}),hint=tag(game,root,'click-hint',300,35,'',{size:15}),objective=tag(game,panels,'objective',320,28,'',{size:13,color:C.gold});
@@ -604,10 +604,12 @@ export function createHud(game,{touch=false,semantics}={}){
         modeSignature=nextMode;txt(modeLine,modeText);fit(modeLine,modeWidth-6,12,10);
         refreshHintFrame(modeFrame,[modeLine],modeWidth,28,92,nextMode,s=>s===modeSignature);
       }
-      const motion=h.mounted?[['W S',t('horseRein')],['A D',t('horseSteer')],['Shift',t('horseGallop')]]:[['F',t('kick')],['Space',t('jump')],['Shift',t('sprint')]];
-      const rows=[['X',t('art')],...(ARTS[h.r.offArt]?[['Z',t('artShield')]]:[]),['R T',t('skills')],...motion,['1 2',t('weapons')],['3',t('dressing')]];
-      if(h.horse)rows.unshift(['E',h.mounted?t('getDown'):t('mountUp')],['U',t('callHorse')]);rows.push(['Tab',t('hidePanels')],['Esc',t('menu')]);
-      const labels=[t('keysTitle')+' · Ctrl+H',...rows.map(r=>r.join('  '))],nextKeys=[m.scale,keyWidth,input.keyHints,...labels].join(':');
+      const tip = incoming ? incoming.line ? t('guardMouse') : 'WASD  '+t('evade')
+        : h.mounted ? 'A D  '+t('horseSteer')
+        : h.draw ? '2  '+t('swap')
+        : h.hp<h.maxHp*.45 && h.dressings ? '3  '+t('dressing')
+        : h.st < 15 ? t('guardMouse') : 'Space  '+t('jump');
+      const labels=[tip],nextKeys=[m.scale,keyWidth,input.keyHints,tip].join(':');
       if(nextKeys!==keySignature){
         keySignature=nextKeys;keyLabels[0].color=C.gold;
         keyLabels.forEach((l,i)=>{txt(l,labels[i]??'');fit(l,keyWidth-8,12,10);visible(l,i<labels.length);});
@@ -617,6 +619,9 @@ export function createHud(game,{touch=false,semantics}={}){
     const bow=h.regiment==='archer'&&!h.knife,window=recoveryGuardWindow(h);
     const guardLine=bow?null:input.precise?(incoming?.direction??incoming?.line):incoming?.line;
     const direction=directionCue(h,input,selected,preparedLine,guard);
+    // Keep the threat label above the bout. Lower only the reticle, never the bow sight.
+    shape.y = !bow && fight.men.some(m=>m.side==='foe' && m.alive && Math.hypot(m.x-h.x,m.z-h.z)<3.6)
+      ? Math.min(108,a.height*.18) : 0;
     paintDirection(shape,direction,guardLine,guard,locked,bow,h.draw?h.draw.t/h.r.bow.draw:0,
       window,input.touch?.withdraw,h.act?.held,h.queuedSwing?.direction);
     visible(tell.root,!!incoming);
@@ -655,7 +660,7 @@ export function createHud(game,{touch=false,semantics}={}){
       this.toast(t(note),tone);
     },
     review(){
-      visible(pair,false);visible(cross,false);visible(numbers,false);
+      visible(pair,false);visible(cross,false);visible(numbers,false);visible(panels,false);
     },show(on){visible(root,on);if(on)place(true);},
     objective(value){txt(objective.label,value);fit(objective.label,objective.w,13,10);const shown=objective.root.visible;visible(objective.root,!!value);if(shown!==!!value)place(true);},
     banner(value,sub='',seconds=2.2,type=''){kind=type;bannerTimer=bannerDuration=seconds;txt(bannerTitle,value);txt(bannerSub,sub);bannerTitle.color=kind==='lose'?C.danger:C.gold;banner.alpha=sceneBannerOpacity(seconds,seconds,!!reducedMotion?.matches);visible(banner,seconds>0);place(true);},

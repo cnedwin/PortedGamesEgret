@@ -5,6 +5,17 @@ import { createTextTable } from '@egret/engine/kit';
 
 const WORDS = {
   zh: {
+    newPin: '改钉本次',
+    pinTrial: '钉住本次',
+    loadChanged: '车队载荷已变，换回原车队即可比较',
+    pullMark: '拉',
+    pushMark: '压',
+    compareCost: '造价 ',
+    compareArrive: '到岸 ',
+    comparePeak: '峰值 ',
+    pts: ' 个百分点',
+    firstBroken: '首断 ',
+    beamsChanged: '杆件变更 ',
     convoy: '编排车队',
     chooseLoad: '点按各车位切换载荷，第二、三位可以留空。',
     totalLoad: '总重 {kg} 千克',
@@ -158,6 +169,17 @@ const WORDS = {
     weight: '{n} kg'
   },
   en: {
+    newPin: 'Replace pin',
+    pinTrial: 'Pin trial',
+    loadChanged: 'Load changed. Restore the same convoy to compare.',
+    pullMark: 'T',
+    pushMark: 'C',
+    compareCost: 'Cost ',
+    compareArrive: 'Across ',
+    comparePeak: 'Peak ',
+    pts: ' pp',
+    firstBroken: 'First break ',
+    beamsChanged: 'Beams ',
     convoy: 'Choose convoy',
     chooseLoad: 'Tap each slot to cycle. Slots 2 and 3 can be empty.',
     totalLoad: 'Total load  {kg} kg',

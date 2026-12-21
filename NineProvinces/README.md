@@ -257,3 +257,9 @@ node tools/vendor-game.mjs <this folder> @egret/engine @egret/engine/web/kit @eg
 ```
 
 生产入口 · Production entry：游戏源码和原生引擎副本均保留；使用固定开发期 esbuild 0.28.2 生成原生 ESM 交付文件（不是额外运行时）。从本游戏目录运行 `npm ci --prefix tools/launch-bundle --ignore-scripts`，然后 `node tools/launch-bundle/build.mjs`，再用 `node tools/launch-bundle/build.mjs --check` 校验生成结果。引擎或源码更新后须重新生成；`test/launch-manifest.test.mjs` 检查原始输入与交付文件的指纹。`?raw=1` 为同源码对照，`perfSinglePage=0`、`perfSpatial=0`、`perfSpatialNear=0`、`perfMarkerPlacement=0` 为诊断开关，正常玩家无需设置。静态站点、默认玩家无需 Node。 / The readable source and native engine copy remain in place. The pinned build-time esbuild creates content-addressed ESM, not a new runtime. Rebuild after engine/source changes and verify the manifest. Diagnostic query options isolate delivery, page preparation, culling and marker placement. Players need only a browser.
+
+### 从演武到战役 · From trial to campaign
+
+夕照南皮战果中选择「从平原筹备此战」，可预览刘备开局与一次真实推演的南皮军议。试算用独立战役派出关羽，再派张飞，按实际行军日和耗粮比较等援与立即破门。返回战果不写存档，确认开局才按标准规则从桃园结义开始。演武损失只用于建议。城门通往平原的路上，辎重、援旗和投石器为场景指引，预览军令会点亮对应部队和路径。
+
+After either trial outcome, Prepare in Pingyuan opens a detached example of Liu Bei’s campaign council. It compares a direct attack with waiting for Zhang Fei, including food used while waiting. Back leaves saves untouched. Confirm starts the standard campaign with fresh forces. The supply column marks the approach, while order previews highlight the commanded unit and route.

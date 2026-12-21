@@ -167,6 +167,7 @@ app.showTip = (s, level) => openOverlay('tip', (layer, close) => tipCard(app, la
 app.showResult = (s, info) =>
   openOverlay('result', (layer, close) =>
     resultCard(app, layer, info, {
+      pin:()=>{s.pinTrial(info.trial);close();s.closeResult();},
       next: () => app.go('build', nextOf(info.level.id)),
       again: () => {
         close();

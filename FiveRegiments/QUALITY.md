@@ -455,3 +455,8 @@ These are real handset normal-match observations with ordinary touch input and t
 iPhone 15 Pro Max、iOS 27.2.1、Safari，视口 430 × 775。在真实触控进校场及拖动的过程中，测试脚本刻意延迟一条同指移动。旧公开包收到 5672 ms 后再收到 5446 ms，进入错误页。修复包经局域网在同一设备复测，保持战斗状态，后续按键和摇杆可用，结束时活动触点为零。先保存截图和事件记录，再关闭独立测试标签并核对方向。用户当次事件未采集，故障注入验证了其中一条可复现的触发路径。
 
 PC checks cover the production entry with two simultaneous browser contacts plus one delayed move, a fresh follow-up press, normal three-contact input, mouse capture and 518 unit tests. SafariDriver produced one distinct finger at a time on this phone. The two-contact check ran in Chromium. No test runner was installed.
+
+
+## 2026-12-21 · 浏览器回归
+
+Mac16,11 · macOS 27.2.1 · Node 24.22.3 · Edge 159.0.4402.55 无头模式（ANGLE Metal）。本轮未测物理手机。白鹭 check 无错误和警告。522 项单测及打包完整性检查通过。核对卷首的擂台提示、竹林镜头和按键后更新这两张图，选营图未改。标准验收差异分别为卷首 0%、选营 1.61%、竹林 0%。戟刺、斧劈、弓箭在 Node 重现。test/last-blow-accept.mjs 用低血量触发对手真实攻击，核对慢放、接手、退出和存档不变。

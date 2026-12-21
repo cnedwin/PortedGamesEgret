@@ -40,3 +40,32 @@ test('on-screen combat hints identify their action and stay short enough for tou
   assert.ok(hints.every(({ text }) => text.length <= 24));
   assert.match(hints[3].text, /斜纹/);
 });
+
+import { createCounterCoach } from '../src/lessons.mjs';
+import { HERO } from '../src/rules/tune.mjs';
+
+test('Only two missed distinct windows earn one demonstration, followed by one button cue',()=>{
+  const c=createCounterCoach(),game={time:0,hero:{counter:0,state:'guard'},foes:[],shots:[]};
+  const block=type=>{c.event({type},true);game.hero.counter=type==='block'?HERO.guard.counter:HERO.guard.counterParry;c.step(game,false);};
+  const expire=()=>{game.hero.counter=0;c.step(game,false);};
+  block('block');block('parry');expire();assert.equal(c.misses,1);
+  c.event({type:'block'},false);c.event({type:'guardBreak'});expire();
+  assert.equal(c.misses,1);
+  game.foes=[{state:'windup'}];block('parry');expire();
+  assert.equal(c.phase,'waiting');game.foes=[];assert.equal(c.step(game,true),'waiting');
+  assert.equal(c.step(game,false),'show');
+  game.time=4;assert.equal(c.step(game,false),'armed');
+  block('block');assert.equal(c.phase,'key');
+  expire();block('block');expire();assert.equal(c.phase,'done');
+  assert.equal(HERO.guard.counter,.85);
+});
+test('Success and voluntary skip silence follow-up coaching',()=>{
+  for(const action of ['riposte','skip']){
+    const c=createCounterCoach();
+    if(action==='skip')c.skip();else c.event({type:action},false);
+    for(let i=0;i<4;i++) {
+      c.event({type:'parry'},true);
+      assert.equal(c.step({hero:{counter:0}}),action==='skip'?'done':'mastered');
+    }
+  }
+});

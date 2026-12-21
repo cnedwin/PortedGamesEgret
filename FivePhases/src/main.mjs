@@ -19,7 +19,7 @@ import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createUiTester } from '@egret/engine/ui/testing';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 
-import { BONDS, ENEMIES, addCard, canPlay, createBattle, endTurn, playCard, previewSwap, rewardChoices, swapAndSettle } from './core/battle.mjs';
+import { BONDS, ENEMIES, addCard, canPlay, createBattle, endTurn, playCard, previewSwap, previewUnlocks, rewardChoices, swapAndSettle } from './core/battle.mjs';
 import { ELEMENT_INFO, ELEMENT_ORDER, STARTER_DECK } from './core/cards.mjs';
 import { ATLAS_PORTRAITS, loadPortraitAtlas } from './portrait/atlas.mjs';
 import { createHud } from './ui/hud.mjs';
@@ -209,7 +209,7 @@ function startBattle(index) {
     seed: (Date.now() ^ (index * 7919)) >>> 0,
     deck: [...STARTER_DECK, ...run.extra],
     enemy: ENEMIES[index],
-    heroHp: run.heroHp,
+    heroHp: run.heroHp, mastery:run.mastery,
   });
 
   boardLayer.removeChildren();
@@ -282,6 +282,7 @@ function chooseReward(id) {
   audio.unlock();
   audio.reward();
   run.extra.push(card.id);
+  run.mastery=card.mastery??null;
   addCard(battle, card);
   nextBattle();
 }
@@ -669,7 +670,7 @@ function tryPlay(uid) {
     const missing = card.cost - battle.energy[card.element];
     hud.floater(`还差 ${missing} 点${ELEMENT_INFO[card.element].name}能量`, {
       x: STAGE.width / 2,
-      y: 780,
+      y: 525,
       kind: 'info',
     });
     hud.pulse(card.element);
@@ -694,6 +695,7 @@ let selected = -1;
 let highlighted = [];
 
 function clearSelection() {
+  hud?.preview([]);
   if (view && highlighted.length) view.highlight(highlighted, false);
   highlighted = [];
   selected = -1;
@@ -742,7 +744,7 @@ function bindTouch(game) {
     neighbour: neighbourOf, adjacent: isNeighbour, reach: BOARD.cell * .4,
     preview: (a,b) => {
       highlighted = previewSwap(battle, a, b);
-      if (highlighted.length) view.highlight(highlighted, true);
+      if (highlighted.length) { view.highlight(highlighted,true); hud.preview(previewUnlocks(battle,a,b)); }
     },
     swap: runSwap, unlock: audio.unlock
   });
@@ -786,7 +788,7 @@ async function boot() {
       hud = createHud({
         game: made, audio, onCard: tryPlay, onEndTurn: tryEndTurn,
         onStart: start, onRestart: start, onReward: chooseReward,
-        onSkip: () => { if (lock === 'reward') { audio.unlock(); audio.ui(); nextBattle(); } },
+        onSkip: () => { if (lock === 'reward') { audio.unlock(); audio.ui(); run.mastery=null; nextBattle(); } },
         onToggleMute: () => { audio.unlock(); audio.toggleMute(); },
         onShake: value => { shakeOn = Boolean(value); },
         getShake: () => shakeOn

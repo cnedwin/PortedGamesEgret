@@ -13,6 +13,7 @@ import { createActionControl, createControlKeys, createRangeControl } from '@egr
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { FLAG_RED, FONT, INK, PAPER, SAFFRON, SANS, CONTROL, TURQUOISE, controlScale } from './kit.mjs';
 import { glyph, diamond } from './engraving.mjs';
+import { trail } from '../play/dispatch.mjs';
 import { SPEAKERS } from '../play/story.mjs';
 
 const roadNames = { dirt: '土路', verge: '软肩', ford: '涉水', bridge: '吊桥', gravel: '碎石', snow: '雪地' };
@@ -38,7 +39,7 @@ export const HUD_SEMANTICS = 'driving-hud';
  * `touch` adds the on-screen controls, which write into `controls` (`steer`, `throttle`, `brake`). The callbacks are
  * for the buttons.
  */
-export async function createHud(game, scope, kit, { font, fontPages, stations, length, touch, controls, semantics, onManifest, onPause, onHorn, onCamera, onRecover }) {
+export async function createHud(game, scope, kit, { english=false, font, fontPages, stations, length, touch, controls, semantics, onManifest, onPause, onHorn, onCamera, onRecover }) {
   const root = scope.use(new DisplayObjectContainer()),
     keyboard = game.keyboard;
   root.visible = false;
@@ -165,6 +166,16 @@ export async function createHud(game, scope, kit, { font, fontPages, stations, l
   }
   const shiftX = touch ? -73 : 0, shiftY = touch ? -8 : -50;
   bg.lineStyle(1, SAFFRON, 0.8).beginFill(INK, 0.72).drawRoundRect(shiftX - 15, shiftY - 15, 30, 30, 8).endFill().lineStyle(0);
+  const band=gauge.addChild(scope.use(new Sprite()));
+  band.visible=false;
+  const ink=band.graphics;
+  ink.lineStyle(4,TURQUOISE,.95);
+  for(let k=trail.min;k<=trail.max;k++){
+    const t=from+sweep*k/80;
+    const x=touch?-90+180*k/80:Math.cos(t)*radius;
+    const y=touch?16:Math.sin(t)*radius;
+    if(k===trail.min)ink.moveTo(x,y);else ink.lineTo(x,y);
+  }
   const gear = bitmap(gauge, 'N', shiftX - 13, shiftY - 14, 50, 0.52, 'center');
   const speed = bitmap(gauge, '0', touch ? -53 : -70, touch ? -33 : -34, touch ? 88 : 140, touch ? 0.9 : 1, 'center');
   const odometer = bitmap(gauge, '0.00 km', -55, 44, 220, 0.5, 'center');
@@ -214,7 +225,7 @@ export async function createHud(game, scope, kit, { font, fontPages, stations, l
   if (!touch) {
     hint = root.addChild(scope.use(new DisplayObjectContainer()));
     const panel = hint.addChild(scope.use(new Sprite())).graphics;
-    const keys = await kit.label(hint, 'W/S 油门与刹车   A/D 转向   Shift 定速   H 喇叭   C 视角   R 扶正   Esc 暂停   ·   手柄 RT/LT 左摇杆', {
+    const keys = await kit.label(hint, english?'W/S Gas & brake   A/D Steer   Shift Cruise   H Horn   C View   R Reset   Esc Pause':'W/S 油门与刹车   A/D 转向   Shift 定速   H 喇叭   C 视角   R 扶正   Esc 暂停   ·   手柄 RT/LT 左摇杆', {
       x: 13, y: 7, size: 15, color: PAPER, family: SANS });
     panel.beginFill(INK, 0.77).drawRoundRect(0, 0, keys.display.width + 26, 33, 8).endFill();
   }
@@ -276,6 +287,10 @@ export async function createHud(game, scope, kit, { font, fontPages, stations, l
       knob.alpha = steer.dragging ? 1 : 0.94;
     }
     paintWheel();
+    for (const right of [false,true]) {
+      const text=english?(right?'Right':'Left'):(right?'向右':'向左');
+      await kit.label(track,text,{x:right?length-50:0,y:-29,width:50,size:14,align:'center',color:PAPER,family:SANS});
+    }
     touchParts.push({ id: 'hud-steer', name: '方向 Steering', target: track, role: 'slider', range: () => ({ min: -1, max: 1, now: steer.value }) });
 
     // Pedals and buttons on the right, sized for thumbs.
@@ -286,8 +301,8 @@ export async function createHud(game, scope, kit, { font, fontPages, stations, l
       holder.y = y;
       face.touchEnabled = true;
       face.hitArea = { x: 0, y: 0, width: w, height: h };
-      await kit.label(holder, text, { x: 0, y: h / 2 - 24, size: 23, color: PAPER, weight: 700, align: 'center', width: w });
-      await kit.label(holder, sub, { x: 0, y: h / 2 + 5, size: 14, color: 0xe7ddc3, family: SANS, align: 'center', width: w });
+      await kit.label(holder, english?sub:text, { x: 0, y: h / 2 - 24, size: english?17:23, color: PAPER, weight: 700, align: 'center', width: w });
+      await kit.label(holder, name==="throttle"?(english?"↑ Cruise":"↑ 上滑定速"):(english?"Hold to reverse":"停稳倒车"), { x: 0, y: h / 2 + 5, size: 14, color: 0xe7ddc3, family: SANS, align: 'center', width: w });
       let finger, startY;
       const action = kit.own(createActionControl({ input: game.pointer, target: face, onPressChange: down => {
         onHold(down);
@@ -443,14 +458,15 @@ export async function createHud(game, scope, kit, { font, fontPages, stations, l
         status.road = road;
         void roadContext.set(road);
       }
-      const orderName = order ? `${order.tag}  ·  完好 ${order.condition}%` : '货单  ·  Manifest';
+      band.visible=!!order?.onTrail;
+      const orderName = touch&&hintFor>0&&s<95?(english?'Tap for jobs & tyres':'点货单换货、换胎'):english&&order?'Cargo  ·  '+order.condition+'%':order ? `${order.tag}  ·  完好 ${order.condition}%` : '货单  ·  Manifest';
       if (orderName !== status.order) {
         status.order = orderName;
         void orderLabel.set(orderName);
       }
       const clock = remainingClock(order?.timeLeft);
       if (clock !== lastClock) timer.text = lastClock = clock;
-      const goal = order?.goal ? order.goal + ' km/h' : '';
+      const goal = order?.onTrail&&english?'Tea trail 12–48 km/h':order?.goal ? order.goal + ' km/h' : '';
       if (goal !== lastGoal) {
         lastGoal = goal;
         orderGoal.visible = Boolean(goal);
@@ -487,6 +503,7 @@ export async function createHud(game, scope, kit, { font, fontPages, stations, l
         subtitleFor -= seconds;
         if (subtitleFor <= 0) subtitleTween = animate(game.engine, scope, subtitle).to({ alpha: 0 }, 0.6).start();
       }
+      if (touch && hintFor>0) hintFor-=seconds;
       if (hint && hintFor > 0) {
         hintFor -= seconds;
         if (hintFor <= 0) animate(game.engine, scope, hint).to({ alpha: 0 }, 1).start();

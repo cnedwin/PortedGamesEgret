@@ -680,3 +680,7 @@ this file; items by hand or on a device are marked not run until someone runs th
 - T1、F2、E4、I2：未运行 · not run.
 
 - 54 张多屏检查点截图逐张复核：菜单边框和固定按钮不进入模拟刘海；873×325 短横屏在语言切换后可保留滚动位置，首个入口可能部分裁在滚动区域外，向上滚动可完整看到。其他滚动列表截断在自身视口，固定返回、保存、开始按钮可见。正式场内界面和内屏实机仍待后续批次。 / All 54 screen checkpoint pictures inspected: menu frames and fixed controls avoid simulated notches. After changing language at 873×325, retained scroll position can partly clip the first title action inside its own scroll body; scrolling up reveals it. Other scrolling lists clip within their own viewport, with fixed Back, Save and Start controls visible. Full in-game native UI and physical inner-screen checks belong to later batches.
+
+### 2026-12-21 · 南皮候援
+
+macOS 27.2.1、Edge 159.0.4402.55 无头 Metal。Node 覆盖胜负战果、横竖屏按钮、试算候援 2 日耗粮 35 和取消/确认分支。check 零错误零警告，accept 全部通过。发布包演武经撞城门预览、战果、军议、取消和确认，取消前后浏览器存储一致，开局刘备平原 7,800 人。未测试手机真机。

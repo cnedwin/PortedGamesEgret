@@ -37,6 +37,7 @@ import { RIM } from './siege-ram.mjs';
 import { catapultPitch, siegeMount, CATAPULT_RELEASE_PITCH, CATAPULT_RELEASE_TIME, CATAPULT_RESET_TIME } from './siege-motion.mjs';
 import { createSiegeShots } from './siege-shots.mjs';
 import { createSiegeAir } from './siege-air.mjs';
+import { stageColumn } from './nanpi-column.mjs';
 import { createPortal, portalFrame } from './siege-portal.mjs';
 
 
@@ -110,7 +111,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
       else if(w<r.width*.45&&b.x>r.width*.8)field.right=Math.min(field.right,a.x-12);
       else if(a.y>r.height*.35)field.bottom=Math.min(field.bottom,a.y-12);
     }
-    const target=battleCameraFrame(points,field);framing={...target,field,indices:indices.slice()};
+    const target=battleCameraFrame(points,field,siegeSample);framing={...target,field,indices:indices.slice()};
     follow=null;
     // Enter close to the destination; flying from the title's distant capital
     // leaves a nominally ready deployment looking at empty ground for a second.
@@ -152,7 +153,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
   };
   const rangeCells = makeCells(0x84aeb2, .55), targetCells = makeCells(0xe8bb61, .9), dangerCells = makeCells(0xcb6650, .8, true);
   rangeCells.name='battle-range';targetCells.name='battle-order';dangerCells.name='battle-area-preview';
-  const lineGeometry=createBoxGeometry3D({width:.075,height:.045,depth:1});
+  const lineGeometry=createBoxGeometry3D({width:siegeSample?.165:.075,height:.045,depth:1});
   const makeOrderLines=colour=>{
     const mesh=new InstancedMesh3D(lineGeometry,createStandardMaterial3D({color:colour,emissive:colour,emissiveIntensity:.8,roughness:1,depthTest:false,depthWrite:false}),n);
     mesh.castShadow=false;
@@ -227,6 +228,12 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     rangeCells.count = targetCells.count = dangerCells.count = 0;
     routeLines.count=attackLine.count=0;
     previewLines.count=previewCells.count=0;
+    if(siegeSample) {
+      const focus=Boolean(pendingOrder);
+      previewLines.material.emissiveIntensity=focus?1.6:.8;
+      rangeCells.visible=!focus;
+      ringMaterial.emissiveIntensity=focus?2.4:1.5;
+    }
     targetable.clear();
     if (study || !u || u.gone || u.pos < 0 || u.side !== side||viewPhase==='result') return;
     if (viewPhase === 'deploy') {
@@ -262,6 +269,7 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
   }
   const gateHex = b.gate ? pos[b.gate.at] : null;
   const gateArt = gateHex && place?.kind==='city' ? portalFrame(place,gateHex) : gateHex;
+  if (siegeSample && gateArt) stageColumn(scene,land,gateArt,FOOTPRINTS.pingyuan,own);
   const portal = gateArt && place?.kind==='city' ? createPortal(scene,gateArt) : null;
   let gateMesh = null, gateYaw = 0, gateImpact = 0, gateFall = 0;
   if (gateHex && !portal) {
@@ -656,7 +664,8 @@ export function createBattle3D(realm, b, { colours, side, rulers, on, calm, canD
     const kind = battleFigureOf(u.kind);
     const quiet = isCalm();
     const baseColour = cols[u.side];
-    const flash = quiet ? 0 : Math.min(.35,s.hit*1.6);
+    const ordering=siegeSample && pendingOrder?.unit===i;
+    const flash = ordering ? .5 : quiet ? 0 : Math.min(.35,s.hit*1.6);
     for(let c=0;c<3;c++)s.colour[c]=baseColour[c]*(1-flash)+flash;
     const colour = s.colour;
     const engine = isSiegeFigure(kind);

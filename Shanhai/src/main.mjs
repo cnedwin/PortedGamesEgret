@@ -137,7 +137,10 @@ async function run(){
   function enterTrial(challenge=false){
     if(!expedition)expedition={s,sim,challenge,returnTo:overlay,origin:fitting.status.originPreview};
     awardState='';
-    s=createTrial(preview,challenge,expedition.origin);sim=localSession(s,stepTrial);
+    const coach=challenge&&s.challenge?s.lastMiss?.outcome:null;
+    s=createTrial(preview,challenge,expedition.origin);
+    if(coach)s.coach=coach;
+    sim=localSession(s,stepTrial);
     library.request(s);waiting=library.blocking(s);
     title=false;overlay=null;driver=null;reset();
     eye.move(s,0,false,true);audio.play('open');
@@ -402,12 +405,19 @@ async function run(){
       if(e.type==='notice')toast(settings.en?e.en:e.text);
       if(e.type==='hit'||e.type==='hurt'||e.type==='heal'){
         const heal=e.type==='heal',ouch=e.type==='hurt';
-        float.push({x:e.x,z:e.z,text:(heal?'+':ouch?'−':'')+Math.round(e.amount),age:0,shift:(Math.random()-.5)*70,
+        const key=!ouch&&!heal&&e.id!=null?e.id+'|'+(e.ultimate?'ult'+e.ultimate:e.lightning?'bolt':'strike'+s.actionTick):null;
+        const prior=key&&float.find(f=>f.key===key&&f.age<.26);
+        if(prior){
+          prior.total+=e.amount;
+          prior.text=String(Math.round(prior.total));
+          prior.age=0;
+          prior.size=Math.max(prior.size,26);
+        }else float.push({key,total:e.amount,x:e.x,z:e.z,text:(heal?'+':ouch?'−':'')+Math.round(e.amount),age:0,shift:(Math.random()-.5)*70,
           c:heal?0x84ffc7:ouch?0xff795e:e.lightning?0x75edff:e.riposte?0xffb637:0xffe3a6,size:e.riposte?32:ouch||e.combo===3?26:20});
         if(float.length>12)float.shift();
         if(ouch)eye.shake(.19,e.angle);
       }
-      if(e.type==='perfect')toast(words(e.relay?'returnNow':e.cleansed?'cleansed':'perfect',settings.en),.75);
+      if(e.type==='perfect')toast(words(e.relay?(s.coach?'coach'+s.coach:'returnNow'):e.cleansed?'cleansed':'perfect',settings.en),.75);
       if(e.type==='impact'&&e.riposte&&e.chain===1)toast(words('riposteLanded',settings.en),.8);
       if(['hurt','perfect','skill','win'].includes(e.type)){
         flash=e.type==='win'?.6:e.type==='skill'?.056:.175;
@@ -698,7 +708,7 @@ async function run(){
       game.scope.use({dispose(){document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',pagehide)}});
       if(verify)window.liubo={
         drive(next,rate=1){driver=next?{next,rate:Math.max(1,Math.min(24,rate))}:null},
-        read(){return {ready,title,startUp,active,lens:view.lens,finale,route,records,hunt:s.hunt,...fitting.status,originSlots,entry,volume,conquestReward:s.lastReward?.conquest,trail:s.trail,target:s.target,nextRoom:s.nextRoom,chapter:s.chapter??1,trial:!!expedition,challenge:!!s.challenge,rank:s.rank,returns:s.returns,trophies,awardState,environment:environment.info(),skyReady:environment.sky.ready,creatures:library.info(),panel:panel(),mode:s.mode,phase:s.phase,kills:s.kills,maxChain:s.maxChain,ripostes:s.ripostes,actionTick:s.actionTick,room:s.room,tick:s.tick,player:s.player,
+        read(){return {ready,title,startUp,active,lens:view.lens,finale,route,records,hunt:s.hunt,...fitting.status,originSlots,entry,volume,conquestReward:s.lastReward?.conquest,trail:s.trail,target:s.target,nextRoom:s.nextRoom,chapter:s.chapter??1,trial:!!expedition,challenge:!!s.challenge,review:s.lastMiss??s.lastRelay,coach:s.coach,rank:s.rank,returns:s.returns,trophies,awardState,environment:environment.info(),skyReady:environment.sky.ready,creatures:library.info(),panel:panel(),mode:s.mode,phase:s.phase,kills:s.kills,maxChain:s.maxChain,ripostes:s.ripostes,actionTick:s.actionTick,room:s.room,tick:s.tick,player:s.player,
           keys:s.keys,level:levelOf(s.profile),profile:s.profile,runes:s.runes??null,shop,seen:s.seen,power:s.power,depth:s.depth??1,blessing:s.blessing,zoom:eye.zoom,warning:warn,
           buttons:Object.fromEntries(hud.buttons.map(b=>[b.id,hud.page(b)])),contacts:input.touches(),locator:hud.locator,cover:actors.cover,framing:eye.framing,audio:audio.info(),frames,draws:renderer.info.drawCalls,triangles:renderer.info.triangles,low}},
         lastFrame(){return profile&&{...profile}},

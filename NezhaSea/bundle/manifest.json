@@ -7,18 +7,19 @@
     "src/actor-art.mjs": "0a5925269d864f59ac996f28bdcc89e60893fb03cf342d87a33615f19081726d",
     "src/audio-render.mjs": "ee3296773ab4728d582fd4b2b44f1e89ee7be5d9effd07caba54a97a4dad4416",
     "src/audio-synth.mjs": "cf770cf6f1b2c833f900ce9d77f3cb38bb4bf10803d0dd9460a16fb223244190",
-    "src/i18n.mjs": "55fea973a60f234db802be0a6fd733afd5e2f978b5a56506361e0d2c899e2717",
+    "src/i18n.mjs": "388cddae37e7043a3d862e7945cd507641a327b2bec9cd16b7e9182e22f987dd",
+    "src/lotus-market.mjs": "302b880acf7137f91a99868dfcd3c2d2037506d419e91ba0508100bdfc45eaf1",
     "src/main.mjs": "05fc233c47a306b26055fc9c38b9623dd2acff1e3124add8126979d128df4801",
     "src/present-static-screen.mjs": "64258af638caa922a9da336d266ebdc73ad6b4486d21447e438bea4795dff122",
     "src/saves.mjs": "085675ca92df142665da6803e4281bed087aeac72338a20a52de19d03c8d2542",
     "src/sea-stick.mjs": "2b2bf1e6a59fa035b100e9770a5451a0632f65c49febf95c2e287acf25cae9c3",
     "src/sim/data.mjs": "191acdb7671393e686741ef94641d98b899f8776aca79a098841c068e9b5ffc2",
-    "src/sim/world.mjs": "476cf4f178b5461c17fce00bb0ac8b6ddafbaf5573664fda82f818b9e5a2ea1c",
+    "src/sim/world.mjs": "ef55688cb0b2ef1fe38b284cbc1b3d59347587bb1c77de6b8e3a3f65817cb8a5",
     "src/sound.mjs": "61ee586f76cdb8c0089d760e7d77ff642f7d17d7bce1e158cb4a04403c4abf1b",
     "src/ui-hud.mjs": "a0e01b89598638a7572959e13a6c3509150f1cbee54f9fac5657de1cf7133d72",
     "src/ui-input.mjs": "763272d30c9a3bed12eda36b166ea1b7a4f09fb238034721eeade21b7f3b1366",
     "src/ui-layout.mjs": "3baf68983c30ad6cf95f1499a44f4bce1f62ce9c491c64e5e94f8e19ce644106",
-    "src/ui-market.mjs": "5e2f8ee8ff630b2b460ccaed95c7a98047f088fa507b633c69fb3394dbbe3325",
+    "src/ui-market.mjs": "cd2e54551e7b215516dd32310ef427ff97a2a23ec9fc61aa17e4032965e2fe66",
     "src/ui-screens.mjs": "3a683005b5196645a5df6692d173790f866f96afec85f60a1739b5d9c2ad1070",
     "src/view.mjs": "df5b705ebf11a21bdd74000daa1b3149749e3aa7db0a3815546565f7deda64c0",
     "tools/launch-bundle/build.mjs": "bd76a66c06262e9647d8e7a4fa19d73b00e6b8adac1a3c5c7ef81f3ccf3165d4",
@@ -338,6 +339,6 @@
     "chunk-SV7MWPHI.mjs": "4514c834e4d122572b4ceae8a60f1c4cfc005f76b4d6ddfa96aad3b9571ed456",
     "chunk-UVSZLNKB.mjs": "96f991598454df525bbf2c0078219ebb3b07aa6f26c950d87e0f665dd0d5180f",
     "chunk-ZUBLUGRG.mjs": "7ac999f0d26517bf44fc317fb2521178a346afae50e012cca3aaa2220a22709c",
-    "main.mjs": "3e8522178a63f485ac1d7848f6341ed111525052c5a61a0fae2a20085a1b0ae0"
+    "main.mjs": "23415dd3db80f3997040cc10c1d35d83f2bad5ec937944d2e3d4e243a9a21ce1"
   }
 }

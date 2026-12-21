@@ -310,7 +310,13 @@ function openNanpiTrial(){
 function leaveNanpi(){closeNanpiView();nanpiResult=null;app.battle=null;toTitle(true,'title-nanpi');}
 function showNanpiResult(done){
   app.battle=null;closeNanpiView();nanpiResult=done;
-  nanpiView=createNativeNanpiResult(app.uiHost,done,{onReplay:()=>openBattleLab(done.tape),onRetry:openNanpiTrial,onExit:leaveNanpi});
+  nanpiView=createNativeNanpiResult(app.uiHost,done,{onReplay:()=>openBattleLab(done.tape),onRetry:openNanpiTrial,onExit:leaveNanpi,
+    onCampaign(){
+      if (nanpiResult!==done || app.lab) return;
+      closeNanpiView();
+      nanpiResult=null;
+      newGame({scenario:'184',branch:'liubei',faction:'liubei',mode:'historical',command:true,lifespan:'history',difficulty:'normal'});
+    }});
 }
 function openBattleLab(tape=null){
   app.destinationPicker?.cancel();

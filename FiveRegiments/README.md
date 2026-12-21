@@ -50,6 +50,11 @@ both is the "double kill".
 
 ## 玩法与操作 · How to play
 
+擂台败北后选「拆这一招」，慢看对手起手和双方距离，再亲自格挡或走位。暂停可退出。练习后回原战果，军功、连胜与补给不变。实战右侧只提示当前一招，完整按键表在卷首「操作」。
+
+After an arena loss, choose Train defence. Watch the windup in slow motion, then defend from the original positions. Pause to leave. No rewards or supplies change. Find all bindings under Controls.
+
+
 **[校场试招 · Training](docs/COURT.md)**
 
 卷首点「校场试招」直接开始，或点「五营演武」选双方、场景、难度和规则，支持同营。暂停或结算后可半速回看最近三秒、重试或换营。演武不影响征途评等。

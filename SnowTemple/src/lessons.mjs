@@ -34,3 +34,40 @@ export function createLessons({ structured = false } = {}) {
     return structured ? { text, action } : text;
   };
 }
+
+// Independent of the combat clock. A refreshed counter extends the same
+// opening. A broken guard or interrupted window is not a missed input.
+export function createCounterCoach() {
+  let open=false, misses=0, phase='watch', start=0;
+  return {
+    get phase(){return phase;},
+    get misses(){return misses;},
+    skip(){phase='done';open=false;},
+    event(e,available) {
+      if(phase==='done')return;
+      if(e.type==='riposte'){phase='mastered';open=false;misses=0;return;}
+      if(phase==='mastered')return;
+      if(e.type==='guardBreak'||e.type==='hurt'||e.type==='fall'){open=false;return;}
+      if((e.type==='block'||e.type==='parry')&&available){
+        open=true;
+        if(phase==='armed'||phase==='show')phase='key';
+      }
+    },
+    step(game,busy){
+      if(open&&!game.hero.counter){
+        open=false;
+        if(phase==='key')phase='done';
+        else if(++misses===2)phase='waiting';
+      }
+      if(phase==='waiting'&&!open&&!busy&&!game.cine&&!game.over&&!game.choice&&
+        !['dead','hurt','cut','riposte'].includes(game.hero.state)&&
+        !game.shots.some(s=>s.from==='foe')&&
+        !game.foes.some(f=>f.state==='windup'||f.state==='strike')){
+        phase='show';start=game.time;
+      }
+      if(phase==='show'&&game.time-start>=3.6)phase='armed';
+      return phase;
+    },
+    elapsed(now){return now-start;}
+  };
+}

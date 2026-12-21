@@ -204,6 +204,7 @@ try {
   check(/Level up/i.test((await byPart('upgradeTitle'))?.name), 'the first wave ends in a level-up');
   await chooseUpgrades();
   await waitScreen('shop');
+  if(process.env.NEZHA_SHOTS)await page.screenshot({path:resolve(process.env.NEZHA_SHOTS,'market-en.png')});
   check(/Dragon Palace Market/.test((await byPart('marketTitle'))?.name), 'digit 1 selects an upgrade and the market opens');
 
   await state(() => {
@@ -367,7 +368,7 @@ try {
   check(Boolean((await byPart('saveNotice'))?.name), 'a broken save opens a fresh title and reports it');
   await page.context().close();
 
-  page = await newPage('en', { width: 390, height: 844, touch: true });
+  page = await newPage('zh', { width: 390, height: 844, touch: true });
   await until(page, () => window.nezhaSea?.ready && window.nezhaSea.screen === 'title');
   const start = await pointOf('start');
   await page.touchscreen.tap(start.x, start.y);
@@ -438,6 +439,24 @@ try {
   check(Math.abs(nextOnOffers.x - nextOnGear.x) < 1 && Math.abs(nextOnOffers.y - nextOnGear.y) < 1, 'Next wave stays fixed when switching pages');
   await pressPart('offersTab');
   check(Boolean(await byPart('offerBuy0')), 'the Offers tab returns to the shop stock');
+  await state(()=>{
+    const {app:{run},refresh}=window.nezhaSea;
+    run.pearls=100;
+    run.weapons=['ring','spear','brick','wheels','ribbon','dome'].map((kind,i)=>({kind,tier:i===2?3:0}));
+    run.shop.offers=['ring','spear','brick','coral'].map((kind,i)=>({kind,tier:[0,1,3,0][i],type:i===3?'item':'weapon',price:12}));
+    refresh();
+  });
+  const shopShot=async name=>{
+    await page.waitForTimeout(200);
+    if(process.env.NEZHA_SHOTS)await page.screenshot({path:resolve(process.env.NEZHA_SHOTS,'market-'+name+'.png')});
+  };
+  await shopShot('full');
+  check(!(await byPart('offerBuy0')).disabled && (await byPart('offerBuy1')).disabled &&
+    (await byPart('offerBuy2')).disabled && !(await byPart('offerBuy3')).disabled,'only matching uncapped tiers or items fit a full tray');
+  await pressPart('offerLock1');
+  await pressPart('offerBuy0');
+  await shopShot('merge');
+  check(await state(()=>{const run=window.nezhaSea.app.run;return run.weapons[0].tier===1 && run.pearls===88 && run.shop.offers[1].locked;}),'full slots still support reservations and direct upgrades');
   await page.context().close();
 
   // Standard-mapped browser samples exercise the paused and idle input paths.

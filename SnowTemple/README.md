@@ -10,6 +10,11 @@ Snow at the Mountain Temple is an independently developed top-down 3D action dem
 
 ## 玩法 · How to play
 
+连续错过两次回马枪，安全时会演示「格挡 → 金环亮起 → 出枪」。点演示牌或按 H 收起。下一次格挡仅突出出枪键。
+
+Miss two Returning Spear windows and a short demonstration plays when safe. Tap the card or press H to skip. Watch the Strike key on your next block.
+
+
 | | 键鼠 · Keyboard and mouse | 触屏 · Touch |
 |---|---|---|
 | 走 · Move | W A S D，或方向键 · W A S D or the arrow keys | 左侧拖动 · drag on the left |

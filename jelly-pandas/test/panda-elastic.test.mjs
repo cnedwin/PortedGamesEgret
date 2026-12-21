@@ -179,3 +179,33 @@ test('braking and frontal impacts visibly squash the rig along the normal and pr
   state.impactZ = 0;
   assert.ok(frame() > 1.1);
 });
+
+test('after a drum, teach two real missed releases, stop on the first triple', () => {
+  const game = createGame({seed:317, mode:'lantern'});
+  const p = game.pandas[0], tick = input=>game.update(1/60,input||rest);
+  for(let i=0;i<30;i++)tick();
+  function touch(input) {
+    for(let i=0;i<110&&!p.grounded;i++)tick(input);
+    assert.ok(p.grounded&&p.rebound>0);
+  }
+  assert.ok(game.spring(p));
+  for(let miss=1;miss<=2;miss++){
+    if(miss===2){tick(press);tick();}
+    tick(press); tick(); // still climbing
+    touch(rest);
+    for(let i=0;i<15;i++)tick();
+    assert.equal(p.misses,miss);
+    assert.equal(p.releaseTip,miss===2?'early':'');
+  }
+  tick(press);tick();
+  touch(press);
+  for(let i=0;i<16;i++)tick(press);
+  tick();
+  assert.equal(p.releaseTip,'late');
+  for(let i=1;i<=3;i++){
+    touch(press);tick();
+    assert.equal(p.combo,i);
+    assert.equal(p.releaseTip,'');
+  }
+  assert.equal(p.coach,false);
+});

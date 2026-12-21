@@ -60,3 +60,25 @@ test('the post never offers a repair for displayed 100% or an insufficient balan
   assert.equal(canRepair(stage,15),false);
   assert.equal(canRepair(stage,16),true);
 });
+
+test('only a driver who took the fork receives a forward-only strip at the post',()=>{
+  for(const [speed,on,reason] of [[38,false,null],[56,true,2],[20,true,0],[8,true,3]]){
+    const s=newStage(0,460);
+    cross(s,460,150,speed,on);
+    const before=s.metres;
+    cross(s,495,104,32,true);
+    assert.equal(s.metres,before);
+    cross(s,610,60,speed,on);
+    const bill=settle(s,72);
+    if(reason===null){assert.ok(!bill.trail);continue;}
+    assert.equal(bill.trail.reason,reason);
+    assert.equal(bill.trail.won,reason===0);
+    assert.equal(bill.trail.strip.length,17);
+    assert.equal(bill.trail.metres,reason===0?170:0);
+  }
+  const stage=newStage(0,460);
+  cross(stage,460,59,36,true);
+  cross(stage,519,155,36,false);
+  assert.equal(stage.receipt.reason,1);
+  assert.equal(stage.receipt.at,515);
+});

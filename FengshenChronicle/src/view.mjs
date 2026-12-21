@@ -109,6 +109,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
   const artifact = sprite('ring', fxLane), charm = sprite('seal', depthLane), quest = sprite('quest', fxLane);
   const gearBack = container(depthLane), gearFront = container(depthLane);
   const armorGlow = sprite('fx-glow', gearBack), shoulderLeft = sprite('fx-glow', gearFront), shoulderRight = sprite('fx-glow', gearFront);
+  const edge = gearFront.addChild(use(new Sprite()));
+  let edgeStyle='', glintAt=-Infinity;
   const weaponGlow = sprite('fx-streak', gearFront), weaponFlare = sprite('fx-glow', gearFront);
   const charmGlow = sprite('fx-glow', gearFront), charmSigil = sprite('fx-sigil', gearFront);
   const offhand = sprite('seal', gearFront), boots = sprite('heroBack:0', gearFront);
@@ -341,6 +343,7 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
         case 'attack': {
           const motion = motionFor(event.id ?? 'hero');
           motion.attackAt = time;
+          if (state.flags.firstWeaponDelta!=null) glintAt=time;
           motion.direction = event.direction ?? state.hero.facing;
           const profession=event.profession??state.profession??'guard';
           if(profession!=='guard'){
@@ -713,6 +716,30 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     }
     const anchor = weaponAnchor;
     const profession=state.profession??'guard';
+    const uid=state.equipment.weapon;
+    edge.visible=Boolean(uid && uid!=='starter-sword');
+    if (edge.visible) {
+      edge.x=anchor.x;edge.y=anchor.y;edge.rotation=anchor.rotation;edge.scaleX=anchor.length/38;
+      const style=profession+':'+equipped('weapon');
+      if(edgeStyle!==style) {
+        edgeStyle=style;
+        const g=edge.graphics;
+        g.clear();g.lineStyle(1.4,0x362923).beginFill(0xffde91);
+        if(profession==='guard'){
+          g.moveTo(-19,-4).lineTo(17,-4).lineTo(31,0).lineTo(17,4).lineTo(-19,4).endFill()
+            .lineStyle(1.5,0xffffff).moveTo(-18,-2).lineTo(24,-1).lineStyle(0)
+            .beginFill(0x875322).drawRect(-21,-9,4,18).endFill();
+        }else if(profession==='ritualist'){
+          g.drawRect(-23,-2,50,4).endFill().beginFill(0x8eeadc).drawCircle(23,0,7).endFill()
+            .lineStyle(2.5,0xffda74).drawCircle(23,0,10).lineStyle(0);
+        }else {
+          g.endFill().lineStyle(1,0xffedab).moveTo(-24,0).lineTo(24,0);
+          for(const d of [-1,1])g.lineStyle(4,0x443021).moveTo(0,-11).lineTo(d*16,-8).lineTo(d*25,2)
+            .lineStyle(2,0xffda81).moveTo(0,-11).lineTo(d*16,-8).lineTo(d*25,2);
+          g.lineStyle(0);
+        }
+      }
+    }
     const wind = equipped('weapon') === 'wind-sword';
     const pulse = reducedMotion ? 1 : 1 + Math.sin(time * 3.8) * .08;
     const striking = time - motionFor('hero').attackAt > .09 && time - motionFor('hero').attackAt < .27;
@@ -727,6 +754,14 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     weaponFlare.y = anchor.tipY;
     weaponFlare.scaleX = weaponFlare.scaleY = (profession==='ritualist'?.33:steel?.49:.19) / art.res;
     weaponFlare.alpha = profession==='ritualist'?.45* pulse:steel?.55*pulse:.17;
+    const glow=(time-glintAt)/.32;
+    if (edge.visible && glow<1 && !reducedMotion) {
+      weaponFlare.x=anchor.x+(glow*2-1)*(anchor.tipX-anchor.x);
+      weaponFlare.y=anchor.y+(glow*2-1)*(anchor.tipY-anchor.y);
+      weaponFlare.scaleX=weaponFlare.scaleY=.83/art.res;
+      weaponFlare.alpha=1;
+      weaponGlow.alpha=.95;
+    }
     weaponFlare.sharedMaterial = profession==='ranger'||wind ? TEAL_LIGHT : GOLD_LIGHT;
     armorGlow.visible = shoulderLeft.visible = shoulderRight.visible = armor;
     if (armor) {

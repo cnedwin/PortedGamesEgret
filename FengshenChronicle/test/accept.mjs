@@ -50,6 +50,7 @@ const clickMain = async (id, tab = page) => clickCanvasPart(tab, await mainPart(
 async function nativeBaseline(name, label) {
   const update = process.argv.includes('--update');
   assert(update || existsSync(resolve(gameDir, 'test', 'baseline', name + '.png')), 'Missing native screenshot baseline: ' + name);
+  if (process.env.FENGSHEN_QA_SHOTS) await page.screenshot({path:resolve(process.env.FENGSHEN_QA_SHOTS,name+'.png')});
   const shot = await matchBaseline(page, gameDir, name, { update });
   checks.push([shot.written || shot.passed, label + ' (' + (shot.share * 100).toFixed(2) + '% changed)']);
 }

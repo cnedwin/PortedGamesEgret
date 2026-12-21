@@ -2,14 +2,14 @@
 // the helipad, shoots whoever it can see and bandages when hurt. The title
 // screen uses nothing of it; automated checks use it to prove a run can be
 // finished, and `?auto=1` lets it play in the browser.
-import { ENEMY_BODY } from './data.mjs';
+import { ENEMY_BODY, MISSION } from './data.mjs';
 import { PLACES } from './level.mjs';
 import { idleInput } from './sim.mjs';
 
 const span = (x, z) => Math.sqrt(x * x + z * z);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createBot(game, { skill = 1 } = {}) {
+export function createBot(game, { skill = 1, covered = false, cut = false, recoverWest = false } = {}) {
   const input = idleInput();
   let path = [],
     pathIn = 0,
@@ -18,7 +18,14 @@ export function createBot(game, { skill = 1 } = {}) {
   /** Where to go next: [x, z, what]. */
   function goal(active) {
     const p = game.player;
-    if (active?.relay) return [active.relay.x, active.relay.z, active];
+    if (active?.relay) {
+      const { fork } = active.relay;
+      const site = fork && (fork.route === 'cut' ? cut : covered) ? fork : active.relay;
+      return [site.x, site.z, active];
+    }
+    const west = game.crates[MISSION.officeBreaker.crate];
+    if (recoverWest && active?.key === 'office' && active.phase === 1 && !west.opened)
+      return [west.x+1.25,west.z+.6,west];
     if (active) return [active.x - Math.sin(active.facing) * 1.3, active.z - Math.cos(active.facing) * 1.3, active];
     let best;
     for (const terminal of game.terminals) {
@@ -113,7 +120,7 @@ export function createBot(game, { skill = 1 } = {}) {
       if (p.health < 50 && p.bandages > 0 && (!foe || p.health < 25)) input.heal = true;
 
       // Keep moving unless busy shooting from a good spot.
-      const hold = relay
+      const hold = relay || terminal === game.crates[MISSION.officeBreaker.crate]
         ? toGoal < 0.6
         : (active?.inRange || (foe && foeDistance < 28 && p.health > 30) || (terminal && toGoal < 0.5) || (!terminal && toGoal < 2));
       if (!hold) {

@@ -351,7 +351,7 @@ export function createScreens(game,{onLanguage,onError,onTitleReady,coarse=false
               routes.push(row([road,passes]),row([text('campaign-path',t('titleCampaign'),{align:'center',size:14,width:'fill',color:muted}),
                 text('new-campaign',t('startPass'),{align:'center',size:13,width:'fill',color:0x9adac7})],{height:23}));
             }else routes.push(row([road,passes]));
-            if(onRing)routes.push(single('ring',crowns?t('ringCrowns',{n:crowns}):t('ring'),onRing,
+            if(onRing)routes.push(single('ring',crowns?t('ringCrowns',{n:crowns}):wide?t('ringPractice'):t('ring'),onRing,
               {label:t('ring'),color:0x563723,border:{width:1,color:0xbb8d52},size:18}));
             routes.push(row([link('free',t('free'),onFree,{size:15}),link('series',t('duelSeries'),onSeries,{size:15})]));
             if(onPractice){
@@ -515,7 +515,7 @@ export function createScreens(game,{onLanguage,onError,onTitleReady,coarse=false
           footer(onBack,onGo,'back','go',t('toTitle'),t('fight')),{height:Math.min(d.height-10,(ring?410:stage.mission?402:320)+(challenge?92:0))});
       }};show(m);
     },
-    result({onReplay,onReset,onSwap,won,double,stats,last,onNext,onRetry,onTitle,runMark,expedition=false,series,ring,personalBest,ringBest,data,receipt,regiment,timeout}){
+    result({onTrain,onReplay,onReset,onSwap,won,double,stats,last,onNext,onRetry,onTitle,runMark,expedition=false,series,ring,personalBest,ringBest,data,receipt,regiment,timeout}){
       const honours=earnings(receipt,data,regiment);
       if(ring){
         const advance=ring.choosing;
@@ -539,7 +539,7 @@ export function createScreens(game,{onLanguage,onError,onTitleReady,coarse=false
               heading('ring-total',t('ringStanding',ring),{align:'center',size:24,color:paper}),
               paragraph('ring-stats',t('ringDetails',{score:stats.score,bonus:ring.bonus,s:stats.time.toFixed(1)}),partWidth,{align:'center'}),
               text('ring-record',record,{align:'center',size:15,color:gold}),...honours,...boons])],
-            row([button(id,t(advance?'ringNext':'ringReset'),primary,{primary:true}),button('title',t('toTitle'),onTitle)]),
+            row([button(id,t(advance?'ringNext':'ringReset'),primary,{primary:true}),...(onTrain?[button('train',t('lastBlow'),onTrain)]:[]),button('title',t('toTitle'),onTitle)]),
             {height:Math.min(d.height-10,(advance?(partWidth<420?642:506):353)+(receipt?90:0))});
         }};
         show(m);return;

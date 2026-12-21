@@ -42,6 +42,8 @@ test('a centred sidestep leaves one usable reply, with one physical or ranged hi
     assert.equal(events.filter(e=>e.type==='impact').length,1);
     assert.equal(k.maxHp-k.hp,damage);
     assert.equal(s.returns,1);
+    assert.equal(s.lastRelay.outcome,'sent');
+    assert.equal(s.lastMiss,undefined);
     assert.equal(s.ripostes,1);
     assert.equal(p.relay,undefined);
   }
@@ -60,6 +62,9 @@ test('a buffered answer works during hit stop, while leaving the pool or waiting
     assert.equal(p.relay,undefined);
     assert.equal(s.enemies[0].hp,s.enemies[0].maxHp);
     assert.equal(s.ripostes,0);
+    assert.equal(s.lastMiss.outcome,leave?'outside':'late');
+    assert.equal(s.lastMiss.struck,leave);
+    assert.equal(s.lastMiss.inside,!leave);
   }
 });
 
@@ -71,6 +76,7 @@ test('only a perfect evasion of Kui lightning primes the pool, including tide bo
     s.hazards=[{id:'h1',x:p.x,z:p.z,kind:'circle',source,lightning,tide:true,r:3.1,t:1/60,duration:1,damage:13}];
     stepTrial(s,{dodge,dodgeX:1});
     assert.equal(!!p.relay,ready);
+    assert.equal(s.lastMiss,undefined);
     assert.equal(s.events.some(e=>e.type==='perfect'),dodge);
     assert.equal(s.enemies[0].hp,s.enemies[0].maxHp);
     if(ready)assert.equal(p.relay.r,5);

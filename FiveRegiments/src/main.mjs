@@ -21,6 +21,8 @@ import { PLACE_LOOK } from './view/stage.mjs';
 import { createDuelTrace } from './view/duel-trace.mjs';
 import { selectTarget } from './sim/targeting.mjs';
 import { issueSupplies } from './sim/expedition.mjs';
+import { recordLastBlow } from './sim/last-blow.mjs';
+import { ARROWS } from './precision-input.mjs';
 import { practiceStage } from './sim/school.mjs';
 import { aimAt, createFight, step, TICK } from './sim/fight.mjs';
 import { incomingAttack } from './sim/combat-tells.mjs';
@@ -226,6 +228,7 @@ async function main() {
   const touch = createTouchControls(ui, input, {
     semantics,
     onPause: () => {
+      if (lesson && mode === 'review') return returnToResult();
       if (mode === 'fight' && !over) pause();
     }
   });
@@ -471,6 +474,7 @@ async function main() {
     run = null,
     tally = null,
     autoBrain = null;
+  let recorder = null, lesson = null;
   let replay = null, review = null, poseId = 0, lastYaw = 0, manualView = 0;
   const trace = params.has('timing') ? createDuelTrace() : null;
   if (trace) {
@@ -703,6 +707,7 @@ async function main() {
     input.clear();
     input.state.precision = precision;
     input.state.sparring = sparring && !st.fullKit;
+    recorder = run.ring ? recordLastBlow() : null;
     replay = sparring ? createReplay() : null;
     review = null;
     slow = 1; slowFor = carry = manualView = 0;
@@ -771,6 +776,66 @@ async function main() {
     game = null;
   }
 
+  function trainLastBlow() {
+    const blow = recorder?.fatal;
+    if (!blow || mode !== 'result') return;
+    lesson = {blow, original:game, tally, autoBrain, locked, ticks:0};
+    replay = blow.replay;
+    hud.hideBanner();
+    reviewLast();
+    hud.hint(t('lastBlowSlow',{gap:blow.distance.toFixed(1)}));
+  }
+
+  const exitReview = e => {
+    if (lesson && mode==='review' && e.code==='Escape') returnToResult();
+  };
+  addEventListener('keydown',exitReview);
+  ui.scope.use({dispose:()=>removeEventListener('keydown',exitReview)});
+
+  function defend() {
+    const {blow} = lesson;
+    review = null;
+    lesson.drill = blow.attempt(stage.place);
+    lesson.hp = lesson.drill.game.hero.hp;
+    game = lesson.drill.game;
+    tally = tallyForBout();
+    autoBrain = null;
+    locked = true;
+    input.clear();
+    input.setYaw(blow.yaw);
+    input.state.pitch = blow.pitch;
+    syncStance();
+    hud.setup(game);
+    hud.show(true);
+    hud.toast(t('lastBlowDefend'));
+    touch.show(coarse,game.hero);
+    paused = false;
+    over = null;
+    slow = 1;
+    slowFor = carry = manualView = 0;
+    mode = status.mode = 'fight';
+    sound?.setPaused(false);
+    if (!coarse) input.capture(true);
+  }
+
+  function returnToResult() {
+    if (!lesson) return;
+    mode = status.mode = 'result';
+    const {original, tally:prior, autoBrain:player, locked:follow} = lesson;
+    lesson = review = replay = null;
+    game = original;
+    tally = prior;
+    autoBrain = player;
+    locked = follow;
+    over = game.over;
+    input.clear();
+    fx.clear();
+    tips.clear();
+    sound?.setPaused(false);
+    for (const m of game.men) figures.get(m.id).update(m,game,TICK);
+    finish();
+  }
+
   function reviewLast() {
     if(!replay?.length) return;
     screens.hide();
@@ -791,6 +856,7 @@ async function main() {
     const frame=replay.at(index);
     if(!frame) {
       fx.clear();
+      if (lesson) return defend();
       for(const m of game.men)figures.get(m.id).update(m,game,TICK);
       hud.show(false);
       hud.hint(null);
@@ -805,7 +871,7 @@ async function main() {
       for(const m of frame.men)figures.get(m.id).update(m,ghost,TICK*Math.max(1,index-review.at));
       for(let n=review.at+1;n<=index;n++){
         const note=replay.at(n).note;
-        if(note)hud.hint(t('drillMoment',{event:t(note)}));
+        if(note && !lesson)hud.hint(t('drillMoment',{event:t(note)}));
       }
       fx.update(TICK*Math.max(1,index-review.at),ghost);
       review.at=index;
@@ -824,6 +890,7 @@ async function main() {
     };
   }
   function pause() {
+    if (lesson) return returnToResult();
     if (paused) return;
     paused = true;
     sound?.setPaused(true);
@@ -957,6 +1024,7 @@ async function main() {
       timeout:game?.mission?.failed==='timeout',
       won,
       ring:run.ring, personalBest,
+      onTrain: !won && recorder?.fatal ? trainLastBlow : null,
       ringBest:run.ring && ringRecord(save.data,run.regiment),
       expedition: run.expedition,
       double: st.double && won,
@@ -1275,7 +1343,8 @@ async function main() {
   // random stream in the same order, including practice restrictions.
   function readCommands(target) {
     const inputs = {};
-    for (const [id, b] of Object.entries(brains)) {
+    if (lesson) inputs[game.men[1].id] = lesson.drill.command(lesson.ticks);
+    else for (const [id, b] of Object.entries(brains)) {
       const command = inputs[id] = b.think(game, TICK);
       if (trace && b.decision) trace.mark('rival', game.time, {
         who: id, plan: b.decision, line: command.guardDirection ?? command.direction ?? command.line
@@ -1317,10 +1386,11 @@ async function main() {
     manualView=Math.max(0,manualView-dt);
     const target = manualView>0 ? null : lockTarget();
     const events = [];
-    for (let tick = 0; tick < budget.steps; tick++) {
+    for (let tick = 0; tick < budget.steps && !(lesson && over); tick++) {
       const inputs = readCommands(target);
       for (const man of game.men) mountedPresentation.capture(man);
       const tickEvents = step(game, inputs);
+      if (!lesson && !over) recorder?.capture(game, inputs, input.state.yaw, input.state.pitch, input.state.view, input.state.zoom);
       syncStance();
       trace?.sample(game,inputs.hero,tickEvents);
       if(game.sparring && !over){
@@ -1332,7 +1402,15 @@ async function main() {
         onEvent(e, tickEvents);
         if (visualContact(e,tickEvents)) events.push(e);
       }
-      if (game.over && !over) {
+      if (lesson) {
+        if (game.over || ++lesson.ticks >= lesson.drill.limit) {
+          over = 'practice';
+          hud.hideBanner();
+          hud.toast(t(game.hero.alive && game.hero.hp >= lesson.hp ? 'lastBlowHeld' : 'lastBlowHit'));
+          overTime = 0;
+          break;
+        }
+      } else if (game.over && !over) {
         settleOnce();
         over = game.over;
         overTime = 0;
@@ -1340,6 +1418,7 @@ async function main() {
     }
     if (over) {
       overTime += dt;
+      if (lesson && overTime > 1.1) return returnToResult();
       if (overTime > 2.4 && outcome) return finish();
     }
     // Figures, effects, camera.
@@ -1432,7 +1511,9 @@ async function main() {
     hud.update(dt, game, { line, preparedLine: heroAct?.awaitingRelease ? heroAct.line : undefined,
       incoming: incomingAttack(game), guard: game.hero.guard, locked: !!target, project, yaw: input.state.yaw, input: input.state });
     touch.cool(game.hero);
-    hud.hint(waitingForPointer ? t('clickToFight') : null);
+    const cue = lesson?.blow.guard;
+    hud.hint(waitingForPointer ? t('clickToFight') : lesson && !over
+      ? t('lastBlowTry',{move:cue ? t('guard')+' '+ARROWS[cue] : t('evade')}) : null);
   }
 
   // ---- one frame -----------------------------------------------------------------------------------------------
@@ -1508,6 +1589,7 @@ async function main() {
         return result;
       }
     } : {}),
+    get defense() { return lesson ? (review ? "review" : over ? "feedback" : "live") : null; },
     get game() {
       return game;
     },
@@ -1528,11 +1610,12 @@ async function main() {
     },
     /** Play the fight on by `seconds` at once with brains on both sides (for checks). */
     run(seconds) {
-      if (!game) return false;
+      if (!game || lesson) return false;
       autoBrain ??= createBrain(game.hero, { level: 0.7, rng: game.rng });
       for (let i = 0; i < seconds * 60 && !game.over; i++) {
         const inputs = readCommands(null);
         const tickEvents = step(game, inputs);
+      if (!lesson && !over) recorder?.capture(game, inputs, input.state.yaw, input.state.pitch, input.state.view, input.state.zoom);
         for (const e of tickEvents) onEvent(e, tickEvents);
       }
       if(game.over)settleOnce();
@@ -1544,7 +1627,8 @@ async function main() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
     input.clear();
-    if (mode === 'fight' && !over && !autoBrain) pause();
+    if (lesson) returnToResult();
+    else if (mode === 'fight' && !over && !autoBrain) pause();
   });
   document.querySelector('#boot')?.classList.add('done');
 

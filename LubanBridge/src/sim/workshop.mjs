@@ -78,3 +78,24 @@ export function crossingLog() {
     }
   };
 }
+
+// Snapshot the drawing, never the live solver. Reversed endpoints denote the same beam.
+function memberKey([a,b,c,d,material]){
+  return [[a,b].join(','),[c,d].join(',')].sort().join('/')+'/'+material;
+}
+export function trialOf(design,fleet,cost,log,won){
+  const first=log.first;
+  return {fleet:JSON.stringify(fleet),cost,arrived:log.arrived,won,peak:Math.round(log.peak*100),
+    members:design.members.map(m=>m.slice()), first:first?{...first}:null};
+}
+export function compareTrial(pin,next){
+  if(!pin)return null;
+  if(pin.fleet!==next.fleet)return {different:true};
+  const diff=(a,b)=>{
+    const set=new Set(b.map(memberKey));
+    return a.filter(m=>!set.has(memberKey(m)));
+  };
+  return {added:diff(next.members,pin.members),removed:diff(pin.members,next.members),
+    cost:next.cost-pin.cost,arrivals:next.arrived-pin.arrived,
+    peak:pin.won&&next.won?next.peak-pin.peak:null};
+}

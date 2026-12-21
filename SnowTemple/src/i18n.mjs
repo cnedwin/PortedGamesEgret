@@ -49,6 +49,7 @@ const WORDS = Object.freeze({
   '把人打进火里，他会烧起来。':'Knock enemies into fire to ignite them.',
   '草垛、石头和车能挡箭。':'Haystacks, stones and carts block arrows.',
   '看准抬手，快挨打时格挡可弹反。':'Watch the wind-up: guard just before impact to parry.',
+  '格挡 → 金环亮起 → 出枪':'Guard → Gold ring → Strike','收起':'Skip',
   '金环亮起，出枪接回马枪。':'When the golden ring lights, strike with Returning Spear.',
   '拉开距离，松开格挡恢复气力。':'Make space and release guard to recover stamina.',
   '斜纹不可挡，闪避离开预警范围。':'Striped attacks cannot be guarded. Dodge out of the warning zone.',

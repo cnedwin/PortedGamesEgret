@@ -414,7 +414,7 @@ async function setup(p){
         combatHud.update(game,dt,{x:player.x,y:player.y+player.eye,z:player.z,yaw:player.yaw,pitch:player.pitch+player.kick,fov:camera.fov,aspect:camera.aspect});
       }
       menus.updateBag(game);
-      touchControls.setVisible(mode==='play'&&input.touchMode&&!menus.bagOpen);touchControls.update();
+      touchControls.setVisible(mode==='play'&&input.touchMode&&!menus.bagOpen);touchControls.update(game.player);
       if(statText&&time-lastStats>=.25){
         lastStats=time;statText.text=Math.round(stats.fps)+' FPS | '+stats.average.frame.toFixed(1)+' ms | '+stats.drawCalls+' draws';
       }

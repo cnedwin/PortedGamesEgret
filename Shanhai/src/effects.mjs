@@ -82,6 +82,9 @@ vec4 customFragment(vec4 lit,vec3 p,vec3 n,vec2 uv){
   // A ground bolt from Kui can be returned. The two broken diamonds
   // converge on the point that will become the centre of the pool.
   if(bolt>.5&&vColor.b>.9){
+    // The broken outer boundary is the warning. Retain the dark footprint in each gap.
+    float notch=step(.24,fract(angle*1.27324+.12));
+    bright*=mix(1.,notch,smoothstep(.78,.91,radius));
     float diamond=abs(q.x)+abs(q.y);
     float tips=step(min(abs(q.x),abs(q.y)),.125);
     float close=.63-.41*t;
@@ -127,11 +130,17 @@ vec4 customFragment(vec4 color,vec3 p,vec3 n,vec2 uv){
     float a=fract(atan(q.x,-q.y+.0001)/6.2831853+1.);
     float rim=1.-smoothstep(.008,.013+width,abs(d-.976));
     float clock=(1.-smoothstep(.018,.02+width,abs(d-.892)))*step(a,left);
-    float teeth=1.-smoothstep(.024,.028+width,abs(d-.68-min(abs(q.x),abs(q.y))));
-    teeth*=step(d,.82);
+    // Six lightning strokes point inwards. Their angular zigzag slides toward
+    // the centre with the same remaining time as the strike bezel.
+    float axis=abs(fract(a*6.+.5)-.5);
+    float nose=.19+.2*left;
+    float tooth=abs(d-nose-axis*1.44);
+    float teeth=(1.-smoothstep(.023,.031+width,tooth))*step(axis,.18);
+    float shaft=abs(axis-.07*step(.58,d));
+    teeth=max(teeth,(1.-smoothstep(.019,.026+width,shaft))*step(nose+.08,d)*step(d,.79));
     float wave=1.-smoothstep(.0,.09+width,abs(r-.11-.62*left));
     float halo=.12*(1.-smoothstep(.0,.24,abs(d-.86)));
-    float alpha=.67*rim+.83*clock+.72*teeth+.17*wave+halo;
+    float alpha=.55*rim+.69*clock+teeth+.08*wave+halo;
     return vec4(vColor.rgb,alpha*smoothstep(0.,.13,left));
   }
   float crest=1.-smoothstep(.011,.014+width,abs(r-.895));
@@ -771,14 +780,14 @@ export function createEffects(scene,{low=false,reduced=false}={}){
     for(const sign of [-1,1]){
       const x=k.x+dx*.79,z=k.z+dz*.79;
       const u=dz*sign,v=-dx*sign;
-      const reach=2.7-1.23*lift;
+      const reach=3.04-.63*lift;
       const ax=x+u*reach,az=z+v*reach;
       const tip=reach-.47;
-      beam(x+u*2.05,.46,z+v*2.05,ax,height-.84,az,.088,gold,alpha*.74);
+      beam(x+u*2.45,1.12,z+v*2.45,ax,height-.84,az,.061,gold,alpha*.52);
       beam(ax,height-.84,az,x+u*tip,height-.58,z+v*tip,.124,fire,alpha);
       beam(x+u*tip,height-.58,z+v*tip,ax,height,az,.108,white,alpha);
       if(!quiet&&k.windup<urgent)
-        beam(ax,height,az,x+u*.32,height+.61,z+v*.32,.13,gold,alpha);
+        beam(ax,height,az,x+u*1.4,height+.61,z+v*1.4,.088,gold,alpha);
     }
   }
 

@@ -79,7 +79,17 @@ async function drag(page, touch = false) {
     }
   } else {
     await page.mouse.move(a.x,a.y);await page.mouse.down();
-    try { await page.mouse.move(b.x,b.y,{steps:5}); }
+    try {
+      await page.mouse.move(a.x+(b.x-a.x)*.28,a.y+(b.y-a.y)*.28);
+      await page.waitForTimeout(150);
+      if(process.env.PHASE_SHOTS){
+        await page.screenshot({path:resolve(process.env.PHASE_SHOTS,'phases-preview.png')});
+        const gray=await page.addStyleTag({content:'canvas { filter:grayscale(1) }'});
+        try {await page.screenshot({path:resolve(process.env.PHASE_SHOTS,'phases-gray.png')});}
+        finally {await gray.evaluate(node=>node.remove());}
+      }
+      await page.mouse.move(b.x,b.y,{steps:5});
+    }
     finally { await page.mouse.up(); }
   }
   await idle(page);
@@ -210,11 +220,14 @@ try {
     assert.equal(rewards.length,3);assert.equal(new Set(rewards).size,3);
     for(let i=0;i<3;i++)await control(desktop,'reward-'+i);
     await control(desktop,'skip-reward');
+    if(process.env.PHASE_SHOTS)await desktop.screenshot({path:resolve(process.env.PHASE_SHOTS,'phases-rewards.png')});
     await tap(desktop,'reward-0');
     await idle(desktop);
     const second=await status(desktop);
     assert.equal(second.enemy,'chijiao');assert(second.cards.includes(rewards[0]));
     assert.equal(second.cards.length,initial.cards.length+1);
+    assert.equal(await desktop.evaluate(()=>fivephases.battle.mastery),'swordShield');
+    if(process.env.PHASE_SHOTS)await desktop.screenshot({path:resolve(process.env.PHASE_SHOTS,'phases-mastery.png')});
     ok('prepared reward UI: three native candidates and selected deck transfer');
 
     await settleFixture(desktop,6);

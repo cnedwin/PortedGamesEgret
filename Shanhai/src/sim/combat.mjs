@@ -1,3 +1,4 @@
+import {reviewRelay} from './relay-review.mjs';
 // All countdowns use simulation seconds. Effects consume events, never feed back into combat.
 import {stormRule} from './depth.mjs';
 import {dropGear,runeValue,stats} from './forge.mjs';
@@ -434,7 +435,10 @@ export function control(s,input){
     b.attack=0;
     p.riposte=p.counter>0;
     // Test the player's feet before the automatic counter step, not after it.
-    if(p.relay&&distance(p,p.relay)>p.relay.r)delete p.relay;
+    if(p.relay&&distance(p,p.relay)>p.relay.r){
+      reviewRelay(s,'outside',false);
+      delete p.relay;
+    }
     p.counter=p.dodge=0;
     p.combo=p.riposte?3:p.comboWindow?p.combo%3+1:1;
     const swing=activeSwing(s);
@@ -524,6 +528,7 @@ function returnBolt(s,reach){
   const kui=s.enemies.find(e=>e.id==='kui'&&e.hp>0);
   if(!kui)return;
   if(encounters[s.chapter])breakCast(s,kui,true);
+  reviewRelay(s,'sent');
   emit(s,'thunder',kui,{fromX:path.x,fromZ:path.z,relay:true,
     ...(s.chapter===2?{silenced:silenceEchoes(s)}:s.chapter===3?{mirror:true}:null)});
   // Never pay both hits. At close range the normal physical hit carries
@@ -596,7 +601,10 @@ export function resolveHazards(s){
     emit(s,'hurt',p,{amount:damage,source:h.source,angle:angle??0,...(erodes&&p.hp?{erosion:p.erosion}:null)});
   }
   if(p.erosion&&(s.victory||p.hp<=0))clearErosion(p);
-  if(p.relay&&(s.victory||p.hp<=0||!p.counter&&!(p.riposte&&p.contact>0)))delete p.relay;
+  if(p.relay&&(s.victory||p.hp<=0||!p.counter&&!(p.riposte&&p.contact>0))){
+    if(!s.victory&&p.hp>0&&!p.counter)reviewRelay(s,'late',distance(p,p.relay)<=p.relay.r);
+    delete p.relay;
+  }
   s.hazards=s.hazards.filter(h=>h.t>0);
 }
 

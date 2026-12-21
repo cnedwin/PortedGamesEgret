@@ -338,7 +338,18 @@ export function createEffects(scene, camera, { particles: amount = 1, manyLights
 
   // ---- footprints in the snow ----------------------------------------------------------------
   const printMaterial = createUnlitMaterial3D({ color: 0xffffff, alphaMode: 'blend', depthWrite: false });
-  printMaterial.shader = dotShader;
+  // One instanced quad per step. Depress the heel more than the toe and
+  // light the small ridge of displaced snow on the windward side.
+  printMaterial.shader = createCustomShader3D({ key:'boot-hollow',glsl:`
+    vec4 customFragment(vec4 color,vec3 p,vec3 n,vec2 uv){
+      vec2 q=uv*2.-1.;
+      float d=min(length((q-vec2(0.,.31))*vec2(1.23,1.69)),
+                  length((q+vec2(0.,.48))*vec2(1.52,2.65)));
+      float edge=1.-smoothstep(.06,.17,abs(d-.95));
+      float lip=edge*smoothstep(-.2,.7,q.x);
+      float cut=(1.-smoothstep(.46,1.,d))*(.75-.24*q.y);
+      return vec4(mix(color.rgb,vec3(.84,.92,1.),lip),color.a*(cut+.82*lip));
+    }` });
   const printMesh = new InstancedMesh3D(createGeometry3D({ positions: [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5], uvs: [0, 0, 1, 0, 1, 1, 0, 1], indices: [0, 2, 1, 0, 3, 2] }), printMaterial, 96, 4);
   printMesh.name = 'snow-footprints';
   printMesh.frustumCulled = false;
@@ -346,7 +357,7 @@ export function createEffects(scene, camera, { particles: amount = 1, manyLights
   printMesh.count = 0;
   scene.addChild(printMesh);
   const prints = Array.from({ length: 96 }, () => ({ x: 0, z: 0, yaw: 0, age: 99 })),
-    PRINT = [0.19, 1, 0.4];
+    PRINT = [0.25, 1, 0.46];
   let printAt = 0;
 
   // ---- flashes of light ----------------------------------------------------------------------

@@ -57,6 +57,7 @@ export function createStationCaption(play, layer, initial, size) {
       node.y = box.y + box.h / 2;
       if (label?.display.visible) align();
     },
+    set visible(next) { node.visible=next; },
     set text(next) {
       if (words === next) return;
       words = next;

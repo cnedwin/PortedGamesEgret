@@ -392,17 +392,17 @@ function buildGrass(scene, rand, density) {
   // Broken dry leaves and pale frost tips share the single instanced tuft.
   const b = createBuilder(),
     low = rgb(0x776a60),
-    straw = rgb(0xbba587),
-    frost = rgb(0xd3d6d3);
+    straw = rgb(0x938370),
+    frost = rgb(0xb9bcb8);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + 0.4,
-      lean = 0.16 + (i % 2) * 0.14,
-      w = i % 2 === 0 ? 0.043 : 0.026,
+      lean = [0.24,0.12,0.07,0.18,0.27][i],
+      w = i % 2 === 0 ? 0.03 : 0.019,
       dx = Math.cos(a),
       dz = Math.sin(a),
-      h = 0.48 + (i % 3) * 0.17,
+      h = [.23,.47,.39,.57,.31][i],
       base = [dx * 0.05, 0, dz * 0.05],
-      top = [dx * (0.05 + lean), h, dz * (0.05 + lean)];
+      top = [dx * (0.05 + lean) + h*.38, h, dz * (0.05 + lean)+h*.16];
     b.sheet([base[0] - dz * w, 0, base[2] + dx * w], [base[0] + dz * w, 0, base[2] - dx * w], [top[0] + dz * w * 0.2, top[1], top[2] - dx * w * 0.2], [top[0] - dz * w * 0.2, top[1], top[2] + dx * w * 0.2], { tint: low, tintB: i % 2 ? straw : frost });
   }
   const shader = createCustomShader3D({ key: 'snow-reeds', glslVertex: GRASS_GLSL });
@@ -452,8 +452,9 @@ function buildGrass(scene, rand, density) {
   // Keep the original random sequence for every transform, tint and subsequent prop.
   for (let i = 0; i < count; i++) {
     const cell = slots[i], grass = cell.mesh, slot = cell.next++;
-    const turn = rand() * Math.PI * 2,
-      size = 0.7 + rand() * 0.75;
+    const gust = noise(places[i*3]*.48,places[i*3+2]*.48),
+      turn = (rand()-.5)*1.12 + (gust-.5)*.84,
+      size = 0.59 + rand()*.43 + .28*gust;
     quat[1] = Math.sin(turn / 2);
     quat[3] = Math.cos(turn / 2);
     grass.setTransformAt(slot, [places[i * 3], places[i * 3 + 1] - 0.03, places[i * 3 + 2]], quat, [size, size * (0.8 + rand() * 0.5), size]);

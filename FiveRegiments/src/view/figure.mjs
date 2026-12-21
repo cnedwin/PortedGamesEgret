@@ -1358,6 +1358,7 @@ export function createFigure({ regiment, body, motion, world, light = null, heig
     return { at, rotation };
   }
 
+  let rim;
   const figure = {
     holder,
     regiment,
@@ -1367,6 +1368,9 @@ export function createFigure({ regiment, body, motion, world, light = null, heig
     get plant(){return state.fall>0?null:state.planted;},
     /** Follow the man for one frame. */
     update(man, game, dt, { seat = null, contactTime = null, mountedContact = null, preview = false, previewTime, reducedMotion = false } = {}) {
+      if (man.alive) state.fall = 0;
+      const litArm = !preview && man.side==='foe' && man.alive && (man.draw || ['swing','skill','lance'].includes(man.act?.kind));
+      if (rim) rim.mesh.visible = !!litArm;
       surfaceMotion.update(dt, { expressive: man.act?.kind === 'skill', enabled: !preview && !reducedMotion && man.alive });
       if (!man.alive) {
         if (state.fall === 0 && state.impactBearing === null) state.impactBearing = man.face + Math.PI;
@@ -1428,6 +1432,16 @@ export function createFigure({ regiment, body, motion, world, light = null, heig
       const tilt = axisAngle(tipAxis, Math.min(1.45, fallTilt) * (1 - ride));
       const q = saddleRotation ?? qmul(qmul(axisAngle([0, 1, 0], yaw), axisAngle([1, 0, 0], sway)), tilt);
       holder.setQuaternion(q[0], q[1], q[2], q[3]);
+      if (litArm) {
+        if (!rim) {
+          rim = createStrand(createStandardMaterial3D({ color:0xffde92, emissive:0xffcb72, emissiveIntensity:1.1 }),.011);
+          holder.addChild(rim.mesh);
+        }
+        const elbow = rig.toBody(rig.world('lowerarm_r').t);
+        const wrist = rig.toBody(rig.world('hand_r').t);
+        const edge = mul(unit(cross(sub(wrist,elbow),[0,0,1])),.071);
+        rim.span(add(lerp3(elbow,wrist,.23),edge),add(wrist,mul(edge,.74)));
+      }
     },
     /** Where his eyes are, in the world (for the first-person view). */
     eye() {
@@ -1470,6 +1484,8 @@ export function createFigure({ regiment, body, motion, world, light = null, heig
       return [Array.from(base), Array.from(tip)];
     },
     dispose() {
+      rim?.mesh.geometry.dispose();
+      rim?.mesh.material.dispose();
       contact?.dispose();
       surfaceMotion.reset();
       holder.removeFromParent();

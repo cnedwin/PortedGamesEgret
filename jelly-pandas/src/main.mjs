@@ -215,7 +215,7 @@ async function main() {
     hud.setTouchControls(!!playing&&input.touchMode,input.touchMode);
   }
   input.onJumpCancel = () => {
-    if(human){human.jumpHeld=false;human.jumpBuffer=human.charge=0;}
+    if(human){human.early=human.pressedAtContact=false;human.lateUntil=0;human.jumpHeld=false;human.jumpBuffer=human.charge=0;}
   };
 
   const setMode = (next) => {
@@ -228,7 +228,7 @@ async function main() {
   };
 
   function newGame(party, seed, previewMode = false) {
-    game = createGame({ party, seed, island, mode:previewMode?'classic':runMode });
+    game = createGame({ party, seed, island, teachBounce:!previewMode && !bestScore(storage(),party.length), mode:previewMode?'classic':runMode });
     human = game.pandas.find((panda) => panda.human) ?? game.pandas[0];
     applyQuality();
     hitStop=0;

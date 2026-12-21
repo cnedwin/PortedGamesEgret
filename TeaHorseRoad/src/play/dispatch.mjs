@@ -20,6 +20,39 @@ export const SECTIONS = [
   { title: '云巅', from: 4040, to: 4220, min: 15, max: 40, note: '垭口控速' }
 ];
 
+export const trail = SECTIONS.find(s=>s.spur);
+const required=.72;
+// Seventeen 10 m cells. Only forward progress can write into the strip.
+function sampleTrail(stage, previous, s, pace, lateral, offset, metres) {
+  const a=Math.max(previous,trail.from), b=Math.min(s,trail.to);
+  if(b<=a)return;
+  const r=stage.trace??={entered:false, cells:Array.from({length:17},()=>[0,0,0,0])};
+  const on=lateral<=3.1;
+  if(on&&offset>4.5)r.entered=true;
+  const kind=!on?1:pace>trail.max?2:pace<trail.min?3:0;
+  for(let i=Math.floor((a-trail.from)/10);i<17&&trail.from+i*10<b;i++){
+    const left=trail.from+i*10;
+    r.cells[i][kind]+=Math.min(metres/(b-a),1)*(Math.min(left+10,b)-Math.max(a,left));
+  }
+}
+
+function receipt(stage,won){
+  const strip=stage.trace.cells.map(c=>c.indexOf(Math.max(...c)));
+  // Locate the longest single fault, retaining the earliest on ties.
+  let start=0,length=0;
+  for(let a=0,b;a<strip.length;a=b){
+    b=a+1;
+    while(b<strip.length&&strip[b]===strip[a])b++;
+    if(strip[a]&&b-a>length){start=a;length=b-a;}
+  }
+  return {won,strip,metres:Math.floor(stage.metres),reason:length?strip[start]:0,at:trail.from+start*10};
+}
+export function trailText(r,en=false){
+  const tip=en?['Steady','Stay right','Slow down','Speed up']:['稳速','靠右回茶径','超速，减速','过慢，提速'];
+  const goal=Math.ceil((trail.to-trail.from)*required);
+  return (en?(r.won?'Seal earned':'Tea trail'):(r.won?'寻茶得印':'寻茶未得印'))+
+    '  '+r.metres+' / '+goal+' m  ·  '+(!r.reason||r.won?(en?'12–48 km/h':'稳行 12–48 km/h'):r.at+' m '+tip[r.reason]);
+}
 export function newStage(station, s, previous) {
   return {
     contract: 'tea', tyres: previous?.tyres ?? 'trail',
@@ -43,12 +76,12 @@ export const canRepair = (stage, tickets) => Math.ceil(stage.condition) < 100 &&
 export const timeLimit = stage => LIMIT[stage.station] ?? LIMIT[2];
 export function statusFor(stage) {
   const section = SECTIONS[stage.index];
-  const near = section && stage.peak >= section.from - 65;
+  const near = section && stage.peak >= section.from - 65 && (!section.spur || stage.onTrail);
   const ratio = near ? stage.metres / (section.to-section.from) : 0;
   return {
     tag: CONTRACTS[stage.contract].tag,
     timeLeft: stage.contract === 'rush' ? Math.max(0,Math.ceil(timeLimit(stage)-stage.seconds)) : null,
-    condition: Math.ceil(stage.condition), streak: clamp(ratio / 0.72),
+    condition: Math.ceil(stage.condition), onTrail: Boolean(section?.spur && stage.onTrail), streak: clamp(ratio / required),
     goal: near ? section.note + ' ' + section.min + '–' + section.max : ''
   };
 }
@@ -61,6 +94,7 @@ export function driveLeg(stage, seconds, { s, kmh, offset, slip, depth, hit = 0 
   stage.peak = Math.max(stage.peak, s);
   const section = SECTIONS[stage.index];
   const detour = spurOffset(s);
+  stage.onTrail = !!section?.spur && s>=section.from && s<section.to && offset>4.5 && Math.abs(offset-detour)<=3.1;
   const gap = Math.min(Math.abs(offset), detour ? Math.abs(offset-detour) : Infinity);
   const abuse = clamp((gap-4)/5) * clamp((kmh-25)/24) +
     clamp(depth * 3) * clamp((kmh-34)/23) + clamp(slip-0.44) * 0.46;
@@ -70,10 +104,15 @@ export function driveLeg(stage, seconds, { s, kmh, offset, slip, depth, hit = 0 
   stage.condition = Math.max(0,stage.condition - abuse * seconds * 2.2 - impact);
   if (!section || s <= previous || s < section.from) return;
   const lateral = Math.abs(offset - (section.spur ? detour : 0));
-  if (lateral <= (section.spur ? 3.1 : 3.6) && kmh >= section.min && kmh <= section.max)
-    stage.metres += Math.min(kmh / 3.6 * seconds + 0.15, Math.min(s,section.to) - Math.max(previous,section.from));
+  const metres = Math.max(0,Math.min(kmh / 3.6 * seconds + 0.15, Math.min(s,section.to) - Math.max(previous,section.from)));
+  if (lateral <= (section.spur ? 3.1 : 3.6) && kmh >= section.min && kmh <= section.max) stage.metres += metres;
+  if (section.spur) sampleTrail(stage,previous,s,kmh,lateral,offset,metres);
   if (s < section.to) return;
-  const won = stage.metres >= (section.to-section.from) * 0.72;
+  const won = stage.metres >= (section.to-section.from) * required;
+  if(section.spur){
+    if(stage.trace?.entered)stage.receipt=receipt(stage,won);
+    delete stage.trace;
+  }
   if (won && !stage.seals.includes(section.title)) stage.seals.push(section.title);
   stage.metres = 0;
   stage.index = stage.index + 1 < SECTIONS.length ? stage.index + 1 : -1;
@@ -88,5 +127,5 @@ export function settle(stage, cargo, priorSeals = 0) {
   const bonus = eligible ? CONTRACTS[stage.contract].bonus : 0;
   const seals = Math.max(0,stage.seals.length-priorSeals);
   const reward = Math.floor(50 * delivered * (0.55 + 0.45 * stage.condition/100)) + bonus + seals*12;
-  return { reward, bonus, seals, earned: stage.earned + reward };
+  return { ...(stage.receipt?{trail:stage.receipt}:{}), reward, bonus, seals, earned: stage.earned + reward };
 }

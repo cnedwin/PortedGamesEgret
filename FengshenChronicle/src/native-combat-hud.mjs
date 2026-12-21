@@ -10,7 +10,7 @@ const gold = 0xffd68b;
 const inert = () => {};
 const abilityIds = ['potion', 'artifact', 'class-skill', 'rage', 'attack'];
 const utilityIds = ['journal', 'inventory', 'pause'];
-const targets = [...utilityIds, ...abilityIds, 'quest-toggle', 'track', 'interact', 'pickup', 'joystick'];
+const targets = [...utilityIds, ...abilityIds, 'quest-toggle', 'track', 'interact', 'pickup', 'compare-weapon', 'decline-weapon', 'joystick'];
 const pointerSource = source => source === 'touch' || source === 'mouse' || source === 'pen';
 const ratio = value => Math.max(0, Math.min(1, Number(value) || 0));
 
@@ -123,7 +123,12 @@ function layout(play, actions) {
   const noticeWidth = Math.min(360, width - 2 * margin);
   ui.push(panel('combat-notice', box((width - noticeWidth) / 2, Math.max(66, contextY - 42), noticeWidth, 37), [
     text('combat-notice-label', d => d.notice ?? '', box(7, 3, noticeWidth - 14, 32), { size: 13, color: gold, align: 'center', lines: 2 })
-  ], d => Boolean(d.notice)));
+  ], d => Boolean(d.notice && !d.offer)));
+  const offerX=(width-noticeWidth)/2, offerY=Math.max(66,contextY-51);
+  ui.push(button('compare-weapon',d=>d.offer??'',box(offerX,offerY,noticeWidth-65,45),
+    {show:d=>Boolean(d.offer),color:0x406151,size:13}));
+  ui.push(button('decline-weapon',()=> '暂缓',box(offerX+noticeWidth-60,offerY,60,45),
+    {show:d=>Boolean(d.offer),size:13}));
   ui.push(button('interact', d => d.interactLabel ?? '', box(edge - contextWidth, contextY, contextWidth, tap), {
     show: d => Boolean(d.interactLabel), color: 0x635234
   }));
