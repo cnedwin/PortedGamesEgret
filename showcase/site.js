@@ -5,10 +5,14 @@ import { ADMIN_URL } from './admin-url.js';
 const REPO = 'https://github.com/cnedwin/PortedGamesEgret';
 const MEDIA = ['cover.webp', 'detail-1.webp', 'detail-2.webp'];
 const LANG_KEY = 'egret-demos-lang';
+const onOfficialSite = location.hostname === 'egret.com';
+const backup = 'https://cnedwin.github.io/PortedGamesEgret/';
 
 const WORDS = {
   zh: {
     brand: '白鹭游戏案例', heroEngine: '新白鹭引擎', heroCases: '游戏案例',
+    official: '白鹭官网', backup: 'GitHub Pages 备用站',
+    priorSave: '在旧站玩过？', resume: '回到原站读取本机存档 ↗',
     release: '引擎正式版', runtime: '内置引擎',
     heroLead: '试玩白鹭引擎开发的 2D 与 3D 游戏，查看实机画面、引擎版本和项目源码。',
     matrix: '能力矩阵', engine: '引擎源码', repo: '游戏源码', admin: '展示站管理', browse: '浏览游戏',
@@ -25,6 +29,8 @@ const WORDS = {
   },
   en: {
     brand: 'Egret Showcase', heroEngine: 'Egret Rebuild', heroCases: 'Game Showcase',
+    official: 'Egret website', backup: 'GitHub Pages mirror',
+    priorSave: 'Played on GitHub Pages?', resume: 'Open the original site for local saves ↗',
     release: 'Stable release', runtime: 'Engine version',
     heroLead: 'Play 2D and 3D games built with Egret. Explore screenshots, engine versions and source code.',
     matrix: 'Capability matrix', engine: 'Engine source', repo: 'Game source', admin: 'Showcase admin', browse: 'Browse games',
@@ -90,6 +96,9 @@ function renderWords() {
   for (const node of document.querySelectorAll('[data-t]')) node.textContent = words[node.dataset.t];
   for (const node of document.querySelectorAll('[data-t-label]')) node.setAttribute('aria-label', words[node.dataset.tLabel]);
   for (const link of document.querySelectorAll('.matrix-link')) link.href = `capabilities.html?lang=${lang}`;
+  $('.official-site').href = lang === 'en' ? 'https://egret.com/english/' : 'https://egret.com/';
+  $('.backup-site').hidden = !onOfficialSite;
+  $('.backup-site').href = backup + '?lang=' + lang;
   $('.lang').textContent = words.langButton;
   $('.lang').setAttribute('aria-label', words.langLabel);
 }
@@ -152,6 +161,7 @@ function renderCase(game) {
           <a class="btn btn-primary" href="${playLink(game)}">${words.play} <span aria-hidden="true">↗</span></a>
           <a class="btn btn-secondary" href="${REPO}/tree/main/${game.folder}">${words.repo}</a>
         </div>
+        ${onOfficialSite ? `<aside class="save-origin">${words.priorSave} <a href="${backup}${playLink(game)}">${words.resume}</a></aside>` : ''}
       </div>
       <button class="case-cover" type="button" data-view="0" aria-label="${escape(words.viewShot(caption(game, 0)))}" style="--image-focus: ${escape(game.imageFocus ?? 'center')}">
         <img src="${media(game)}" alt="${escape(caption(game, 0))}" fetchpriority="high" width="1600" height="900">

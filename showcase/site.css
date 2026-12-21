@@ -278,6 +278,8 @@ h1:focus, h2:focus, main:focus { outline: none; }
   letter-spacing: -.045em;
 }
 .case-intro > p:not(.case-meta) { margin: 0 0 23px; color: var(--muted); }
+.save-origin { margin-top: 14px; color: var(--muted); font-size: 14px; }
+.save-origin a { color: var(--accent); text-underline-offset: 3px; }
 .case-cover, .gallery button {
   display: block;
   width: 100%;

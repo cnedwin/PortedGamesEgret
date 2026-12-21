@@ -1,11 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFile, readFile, readdir, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 export const VERSION_FILE = 'pages-version.json';
+export const MIRROR_INDEX = 'demo-files.json';
 export const VERIFIED_FILES = [
   'index.html',
   'capabilities.html',
@@ -83,11 +84,37 @@ export function pagesBudget(bytes, actions = false) {
   };
 }
 
+// Inventory the compacted public tree, including engine shims and packed assets.
+// Hidden paths are omitted by upload-pages-artifact. Never hash the two receipts
+// into themselves, even when re-stamping a previous staging directory.
+async function mirrorInventory(directory, commit) {
+  const paths = [];
+  for (const item of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (item.isSymbolicLink()) throw new Error('Unexpected link in Pages inventory');
+    if (!item.isFile()) continue;
+    const path = relative(directory, join(item.parentPath, item.name)).split(sep).join('/');
+    if (path === VERSION_FILE || path === MIRROR_INDEX || path.split('/').some(p => p.startsWith('.'))) continue;
+    paths.push(path);
+  }
+  paths.sort();
+  const entries = [];
+  for (let start = 0; start < paths.length; start += 12) {
+    const batch = paths.slice(start, start + 12);
+    entries.push(...await Promise.all(batch.map(async path => {
+      const bytes = await readFile(join(directory, path));
+      return [path, bytes.length, digest(bytes)];
+    })));
+  }
+  return JSON.stringify({ schema: 1, commit, entries }) + '\n';
+}
+
 export async function createRelease(directory, commit) {
   checkCommit(commit);
   const files = {};
   for (const path of VERIFIED_FILES) files[path] = digest(await readFile(join(directory, path)));
-  const release = { commit, files };
+  const index = await mirrorInventory(directory, commit);
+  await writeFile(join(directory, MIRROR_INDEX), index);
+  const release = { commit, files, mirror: digest(index) };
   await writeFile(join(directory, VERSION_FILE), JSON.stringify(release) + '\n');
   return release;
 }
@@ -115,6 +142,12 @@ export async function verifyRelease(site, expected, request = fetch) {
   if (!deployed.files || Object.keys(deployed.files).length !== VERIFIED_FILES.length ||
     VERIFIED_FILES.some(path => deployed.files[path] !== expected.files[path])) {
     throw new Error('The public version record contains different file hashes');
+  }
+  if (expected.mirror) {
+    const index = await read(MIRROR_INDEX + '?rev=' + expected.commit);
+    if (deployed.mirror !== expected.mirror || digest(Buffer.from(await index.arrayBuffer())) !== expected.mirror) {
+      throw new Error('The public mirror inventory differs from the release artifact');
+    }
   }
   await Promise.all(VERIFIED_FILES.map(async path => {
     // Verify the actual homepage route and the canonical asset URLs that a visitor loads.
