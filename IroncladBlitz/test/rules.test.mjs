@@ -167,3 +167,32 @@ test('the first side alley supports a real sheltered bank and a direct approach'
     assert.ok(events.some(e=>e.kind==='barrelExplode'&&e.team==='ally'&&e.x===-10));
   }
 });
+
+test('the sight passes through a teammate and previews the same glancing impact as a shell', () => {
+  const world=createWorld({mode:'coop',stage:1,seed:7});
+  const {hero,player2,grid}=world;
+  grid.tiles.fill(TILE.EMPTY);
+  world.barrels=[];
+  const target={...hero,team:'enemy',id:'test',x:4,z:hero.radius+.13};
+  Object.assign(hero,{x:-4,z:0});
+  Object.assign(player2,{x:0,z:0});
+  world.tanks=[hero,player2,target];
+  const ray=predictAimPath(world,hero,0);
+  assert.equal(ray[0].targetId,'test');
+  assert.equal(predictAimPath(world,hero,0,40,-.22)[0].targetId,null);
+  assert.equal(predictAimPath(world,hero,0,40,.22)[0].targetId,'test');
+});
+
+test('picking up a star reports the exact projectile and reload changes, including a capped tier', () => {
+  const w=createWorld({chassis:'bulldog',stage:1});
+  applyPowerup(w,w.hero,'star');
+  const first=w.events.at(-1);
+  assert.equal(first.stars,2);
+  assert.equal(first.twinShot,true);
+  assert.equal(first.perShell,25);
+  assert.equal(first.reload,.36);
+  applyPowerup(w,w.hero,'star');
+  assert.equal(w.events.at(-1).steel,true);
+  applyPowerup(w,w.hero,'star');
+  assert.equal(w.events.at(-1).capped,true);
+});

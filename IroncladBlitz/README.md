@@ -22,6 +22,10 @@ In Campaign and 2P Co-op, defend the HQ at the bottom of the map and destroy eve
 
 手柄方向键控制单人驾驶，`A` 用于菜单确认，`B` 用于暂停或返回。武器操作见上表。 · On a gamepad, use the D-pad to drive in solo play, `A` to confirm in menus and `B` to pause or go back. Use the controls above for weapons.
 
+车顶短条显示剩余装甲，白色残影标出刚受到的伤害。装甲降至 35% 时短条变红，蓝线表示护盾。青线预览直射路径，金线预览首次反弹。双发炮分开显示两条轨迹。拾取火力星会显示每发伤害、装填时间和破钢能力。
+
+The bar above each player shows armor, with a pale trail for recent damage. It turns red at 35%. A blue line indicates a shield. Cyan sights show the direct path and gold marks the first bounce. Twin guns show separate paths. Stars report damage per shell, reload time and steel-breaking ability.
+
 ### 触屏集火 · Touch targeting
 
 自动瞄准会跟踪最近的敌车或油桶。拖动左摇杆时，可用另一根手指直接点战场中的敌车、首领或油桶。目标出现黄色准星和血条，右侧「自动」变为「锁定」。点选只转动炮塔，点「开火」发射一轮，按住按装填节奏连射，松手停火。炮弹仍会被墙体阻挡。

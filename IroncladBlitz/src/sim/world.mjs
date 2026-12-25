@@ -4,7 +4,7 @@
 
 import { computeAlliedBotCommand, computeEnemyAiCommand, predictAimPath } from './ai.mjs';
 import { beginMission, trackMission } from './campaign.mjs';
-import { ENEMY_ARCHETYPES, HERO_TANKS, POWERUP_KINDS, POWERUPS, effectiveWeaponStats } from './catalog.mjs';
+import { ENEMY_ARCHETYPES, HERO_TANKS, POWERUP_KINDS, POWERUPS, effectiveWeaponStats, shellDamage, TWIN_OFFSET, SHELL_RADIUS } from './catalog.mjs';
 import {
   HALF_H,
   HALF_W,
@@ -533,8 +533,8 @@ function fireMainWeapon(world, tank) {
   }
 
   if (stats.twinShot) {
-    spawnShell(world, tank, tank.turretAngle, -0.22, { ...stats, damage: Math.round(stats.damage * 0.68) });
-    spawnShell(world, tank, tank.turretAngle, 0.22, { ...stats, damage: Math.round(stats.damage * 0.68) });
+    spawnShell(world, tank, tank.turretAngle, -TWIN_OFFSET, { ...stats, damage: shellDamage(stats) });
+    spawnShell(world, tank, tank.turretAngle, TWIN_OFFSET, { ...stats, damage: shellDamage(stats) });
   } else {
     spawnShell(world, tank, tank.turretAngle, 0, stats);
   }
@@ -719,7 +719,7 @@ function updateShells(world, dt) {
     let bestBarrelT = maxEntityDist;
     for (const b of world.barrels) {
       if (!b.alive) continue;
-      const t = segmentCircleHit(s.x, s.z, dx, dz, bestBarrelT, b.x, b.z, b.radius + 0.14);
+      const t = segmentCircleHit(s.x, s.z, dx, dz, bestBarrelT, b.x, b.z, b.radius + SHELL_RADIUS);
       if (t !== null && t < bestBarrelT) {
         bestBarrelT = t;
         barrelHit = b;
@@ -733,7 +733,7 @@ function updateShells(world, dt) {
       if (!t.alive || t.id === s.ownerId && s.bouncedCount === 0) continue;
       if (t.team === s.team) continue; // No friendly fire so 2P Co-op feels joyful!
       if (s.hitIds.has(t.id)) continue;
-      const hitT = segmentCircleHit(s.x, s.z, dx, dz, bestTankT, t.x, t.z, t.radius + 0.14);
+      const hitT = segmentCircleHit(s.x, s.z, dx, dz, bestTankT, t.x, t.z, t.radius + SHELL_RADIUS);
       if (hitT !== null && hitT < bestTankT) {
         bestTankT = hitT;
         tankHit = t;
@@ -1207,10 +1207,20 @@ function updatePowerups(world, dt) {
 
 export function applyPowerup(world, hero, kind) {
   world.score += 150;
-  world.events.push({ kind: 'powerupPickup', x: hero.x, z: hero.z, powerKind: kind, tankId: hero.id });
+  const event = { kind: 'powerupPickup', x: hero.x, z: hero.z, powerKind: kind, tankId: hero.id };
+  world.events.push(event);
 
   if (kind === 'star') {
+    event.capped = hero.stars >= 3;
     hero.stars = Math.min(3, hero.stars + 1);
+    const stats = effectiveWeaponStats(hero);
+    // Use the actual cannon and overclock state, not a nominal percentage.
+    event.stars = hero.stars;
+    event.twinShot = stats.twinShot;
+    event.perShell = shellDamage(stats);
+    event.reload = Number(stats.reload.toFixed(2));
+    event.steel = stats.armorBreak >= 2;
+    event.charge = Math.min(25, Math.max(0, 100 - hero.overdrive));
     hero.overdrive = clamp(hero.overdrive + 25, 0, 100);
   } else if (kind === 'aegis') {
     hero.shieldTimer = Math.max(hero.shieldTimer, POWERUPS.aegis.duration);

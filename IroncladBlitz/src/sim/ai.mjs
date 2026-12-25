@@ -1,19 +1,19 @@
 // 高智商战术 AI 与「铁砧号」陆地巡洋舰多阶段首领决策器（同时提供供自动化测试与 ?auto=1 演示使用的盟军战术 Bot）。
 // High-IQ Tactical Enemy AI, multi-phase Landcruiser Anvil Boss controller, 1-bounce ricochet bank-shot solver, and Allied Test Bot.
 
-import { effectiveWeaponStats } from './catalog.mjs';
+import { effectiveWeaponStats, SHELL_RADIUS } from './catalog.mjs';
 import { traceRayVsGrid } from './destructible.mjs';
 import { createFrameCommand } from './protocol.mjs';
 import { clamp, dist, wrapAngle } from './rng.mjs';
 
 /** Compute primary aim ray + 1st-bounce geometric ricochet preview for both 3D laser sight HUD and AI bank-shot checks. */
-export function predictAimPath(world, tank, angle = tank.turretAngle, maxLen = 40) {
+export function predictAimPath(world, tank, angle = tank.turretAngle, maxLen = 40, offset = 0) {
   const stats = effectiveWeaponStats(tank);
   const muzzle = tank.radius + 0.35;
   const dx0 = Math.cos(angle);
   const dz0 = Math.sin(angle);
-  const sx = tank.x + dx0 * muzzle;
-  const sz = tank.z + dz0 * muzzle;
+  const sx = tank.x + dx0 * muzzle - dz0 * offset;
+  const sz = tank.z + dz0 * muzzle + dx0 * offset;
 
   const hit1 = traceFirstObstacle(world, tank, sx, sz, dx0, dz0, maxLen);
   const segments = [
@@ -32,7 +32,7 @@ export function predictAimPath(world, tank, angle = tank.turretAngle, maxLen = 4
     const dot = dx0 * hit1.nx + dz0 * hit1.nz;
     const rdx = dx0 - 2 * dot * hit1.nx;
     const rdz = dz0 - 2 * dot * hit1.nz;
-  const ox2 = hit1.x + hit1.nx * 0.015;
+    const ox2 = hit1.x + hit1.nx * 0.015;
     const oz2 = hit1.z + hit1.nz * 0.015;
     const remain = Math.max(8, maxLen - hit1.t);
     const hit2 = traceFirstObstacle(world, tank, ox2, oz2, rdx, rdz, remain);
@@ -56,10 +56,12 @@ function traceFirstObstacle(world, shooter, ox, oz, dx, dz, maxDist) {
     : { t: maxDist, x: ox + dx * maxDist, z: oz + dz * maxDist, kind: 'none' };
 
   for (const other of world.tanks) {
-    if (!other.alive || other.id === shooter.id) continue;
+    // Allied shots pass through friendly hulls. Keep hostile AI's existing
+    // reluctance to fire past its own squad instead of increasing its DPS.
+    if (!other.alive || other.id === shooter.id || (shooter.chassis && other.team === shooter.team)) continue;
     // Concealed forest tanks are invisible to distant enemy sight rays (> 7.5m)
     if (shooter.team !== other.team && other.concealed && dist(ox, oz, other.x, other.z) > 7.5) continue;
-    const hitT = rayVsCircle(ox, oz, dx, dz, other.x, other.z, other.radius + 0.12);
+    const hitT = rayVsCircle(ox, oz, dx, dz, other.x, other.z, other.radius + (shooter.chassis ? SHELL_RADIUS : .12));
     if (hitT !== null && hitT < bestT) {
       bestT = hitT;
       result = {
@@ -74,7 +76,7 @@ function traceFirstObstacle(world, shooter, ox, oz, dx, dz, maxDist) {
 
   for (const barrel of world.barrels) {
     if (!barrel.alive) continue;
-    const hitT = rayVsCircle(ox, oz, dx, dz, barrel.x, barrel.z, barrel.radius + 0.1);
+    const hitT = rayVsCircle(ox, oz, dx, dz, barrel.x, barrel.z, barrel.radius + (shooter.chassis ? SHELL_RADIUS : .10));
     if (hitT !== null && hitT < bestT) {
       bestT = hitT;
       result = { t: hitT, x: ox + dx * hitT, z: oz + dz * hitT, kind: 'barrel', targetId: barrel.id };
