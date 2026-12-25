@@ -88,7 +88,12 @@ test('the courier waits outside reach and at roadblocks; the lookout calls at mo
   assert.ok(game.journey.exposure < 1);
   assert.equal(types(events, 'death').length, 9);
   assert.ok(types(events, 'boon').length > 0);
-  const late = win(2, 5, { letters: false });
+  // With mobile cuts, seed 5 now reaches the lookout before the alarm.
+  // Keep that route covered and play a second seed that summons reinforcements.
+  const flank = win(2, 5, { letters: false });
+  assert.ok(flank.game.journey.exposure < 1);
+  assert.equal(types(flank.events, 'death').length, 9);
+  const late = win(2, 7, { letters: false });
   assert.equal(late.game.journey.exposure, 1);
   assert.equal(types(late.events, 'death').length, 11);
 });

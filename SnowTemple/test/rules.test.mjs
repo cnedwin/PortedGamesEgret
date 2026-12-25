@@ -118,6 +118,7 @@ test('guarding spends stamina; raising the guard just in time spends none and op
     step(game, input, TICK);
     for (let i = 0; i < 12 && hero.state !== 'riposte'; i++) step(game, quiet(), TICK);
     assert.equal(hero.state, 'riposte');
+    assert.equal(game.slow, 0, 'riposte runs at normal speed');
     const before = foe.hp;
     run(game, 0.5);
     assert.ok(foe.hp <= before - HERO.riposte.damage || foe.state === 'dead');
@@ -328,4 +329,21 @@ test('a careful player finishes the chapter; one who only attacks holds out for 
   let firstFall = 0;
   for (let i = 0; i < 60 * 240 && !firstFall; i++) for (const e of step(game, masher(game), TICK)) if (e.type === 'fall') firstFall = game.time;
   assert.ok(!firstFall || firstFall > 25, `fell at ${firstFall}`);
+});
+
+test('a normal strike accepts lateral steps through contact and recovery, preserving aim and stick magnitude', () => {
+  function move(mx) {
+    const {game, hero} = duel('blade', 12);
+    step(game,{...quiet(), attack:true, az:-1},TICK);
+    run(game,.2,{...quiet(),mx,az:-1});
+    const before = hero.x;
+    run(game,.2,{...quiet(),mx,az:-1});
+    assert.equal(hero.state,'cut');
+    assert.equal(hero.face,Math.PI);
+    return [before, hero.x-before];
+  }
+  const full = move(1), half = move(.5);
+  assert.ok(full[0]>.2 && full[1]>full[0]);
+  assert.ok(half.every((x,i)=>Math.abs(2*x-full[i])<.001));
+  assert.ok(move(0).every(x => Math.abs(x)<1e-8));
 });

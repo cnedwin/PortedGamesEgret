@@ -284,13 +284,15 @@ export function createView(scene, camera, models, { density = 1, particles = 1, 
     const key = journey?.key ?? MOON;
     moon.setPosition(focus.x + key[0], key[1], focus.z + key[2]);
     moon.lookAt(focus.x, 0, focus.z);
-    const portrait = view.cine?.portrait ? 0.51 * Math.min(1, (view.cine.time - view.cine.t) * 2.1) : 0;
+    const portrait = view.cine?.portrait ? 0.58 * Math.min(1, (view.cine.time - view.cine.t) * 2.1) : 0;
     const fill = Math.max(portrait, journey?.fill ?? 0);
     portraitFill.intensity += (fill - portraitFill.intensity) * Math.min(1, dt * 12);
     portraitFill.visible = portraitFill.intensity > 0.001;
     if (!portraitFill.visible) portraitFill.intensity = 0;
     else {
-      portraitFill.setPosition(drawn.eye[0] + 1.4, drawn.eye[1] + 1.2, drawn.eye[2]);
+      // Keep the key off the lens axis so the hat throws a soft brow
+      // shadow and the folds of the sleeves keep a readable light side.
+      portraitFill.setPosition(drawn.eye[0] + (view.cine?.portrait ? 2.4 : 1.4), drawn.eye[1] + 1.2, drawn.eye[2]);
       portraitFill.lookAt(drawn.look[0], drawn.look[1], drawn.look[2]);
     }
   }

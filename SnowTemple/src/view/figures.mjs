@@ -144,7 +144,19 @@ export function createFigure(kind, models, detail = 'high', externalBody) {
     validateCharacterBody(parts);
     const materials = new Map();
     function instanceMaterial(template) {
-      if (!materials.has(template)) materials.set(template, clone ? template.clone() : template);
+      if (!materials.has(template)) {
+        const own = clone ? template.clone() : template;
+        // Lin's hands retain vertex colour, unlike the textured face and robe.
+        // Temper the ivory cast under torchlight without tinting the shared GLB.
+        if (kind === 'hero' && clone) {
+          if (template.name === 'original-articulated-hands') own.color.set([.72, .56, .49]);
+          if (template.map && template.normalMap) {
+            own.metallic *= .37;
+            own.normalScale *= .82;
+          }
+        }
+        materials.set(template, own);
+      }
       return materials.get(template);
     }
     try {
@@ -438,6 +450,21 @@ export function heroPose(hero, tune, clock, travelled, fallen = 0, gait, dt = 0)
         [back, through] = CUTS[hero.cut],
         transfer = Math.sin(Math.PI * span(hero.t, 0, cut.windup));
       const drawn = capturedAttack(base, back, through, CUT_CAPTURES[hero.cut], hero.t, attackTiming(cut.windup, cut.active, cut.recover), gait);
+      // Keep the captured upper-body and spear timing; blend just the lower
+      // body out of the planted attack once the player starts circling.
+      if (gait && hero.moving && !hero.form && hero.t > cut.windup + cut.active) {
+        const weight = ease(span(hero.t, cut.windup + cut.active, cut.windup + cut.active + .13));
+        const step = capturedStride(base, gait, distance, Math.min(gait.speed, 3.8), clock, travelled, hero.cutBack ? -1 : 1);
+        for (const side of ['L', 'R']) {
+          for (const bone of ['leg', 'shin', 'foot']) {
+            const joint = bone + side;
+            drawn[joint] = step[joint].map((angle,i) => mix(drawn[joint]?.[i] ?? 0, angle, weight));
+          }
+          drawn['contact' + side] = weight * step['contact' + side];
+          drawn['leg' + side][2] += weight * (hero.cutSide ?? 0) * (.11 - .19 * step['contact' + side]);
+        }
+        drawn.lift = mix(drawn.lift ?? 0, step.lift, weight);
+      }
       drawn.grip = { strength: 1 - .32 * transfer, slide: -.10 * transfer + .065 * ease(span(hero.t, cut.windup, cut.windup + cut.active)) };
       return [drawn, hero.t < cut.windup + cut.active ? 82 : 36];
     }
@@ -503,7 +530,11 @@ export function heroPose(hero, tune, clock, travelled, fallen = 0, gait, dt = 0)
   }
   const breath = Math.sin(clock * 1.8) * 0.02;
   const wind = Math.sin(clock * 2.4) * 0.045 + Math.sin(clock * 4.1) * 0.023;
-  return [{ ...base, spine: [0.06 + breath, -0.3, 0], cloak: [0.12 + wind, wind * 0.6, wind], lift: breath * 0.6 }, 10];
+  // Keep the grip attached as the shoulders and eyes turn into the wind.
+  const glance = Math.sin(clock * .83) * .08;
+  return [{ ...base, spine: [0.06 + breath, -0.3, wind*.28],
+    head: [-.035 - breath * .5, .25 + glance, -.018 - wind*.2],
+    weapon: [-.22 + breath * .9, 1.1 + wind * .35, 0], cloak: [0.12 + wind, wind * 0.6, wind], lift: breath * 0.6 }, 10];
 }
 
 const FOE_POSES = {

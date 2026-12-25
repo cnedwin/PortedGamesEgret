@@ -3,7 +3,7 @@ import { journeyGoal } from '../journey/guidance.mjs';
 import { DisplayObjectContainer, Shape, Sprite } from '@egret/engine';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { createControlKeys } from '@egret/engine/ui';
-import { DEEDS, keyName } from '../input.mjs';
+import { DEEDS, keyName, playKey } from '../input.mjs';
 import { BOONS } from '../rules/boons.mjs';
 import { tierName } from '../rules/tiers.mjs';
 import { GRADES, HERO, LOOT } from '../rules/tune.mjs';
@@ -60,7 +60,7 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
   const padStates={};
   let reducedMotion=Boolean(motion?.current());
   if(motion)scope.use({dispose:motion.watch(value=>{reducedMotion=Boolean(value);})});
-  const trKey=name=>t(keyName(input.keys[name]??''));
+  const trKey=name=>t(keyName(playKey(input.keys,name)??''));
   const controlLive=()=>visible&&!staged&&interactive;
   function insignia(node,name,color) {
     const fallback=()=>paintDeedIcon(node,name,color);
@@ -131,6 +131,9 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     shown(node,false);back.rect(-27,-3,54,6);fill.rect(-26,-2,52,4);leader.rect(-41,-23,82,17,13,'center');
     return {node,back,fill,leader,id:undefined,elite:undefined,width:54};
   });
+  const overhead=bar(pipLayer,0x72ecd2,0x147e79,{lag:true});
+  overhead.rect(-34,-4,68,8);
+  shown(overhead.node,false);
   const noteLayer=group(root),notePool=Array.from({length:5},()=>{
     const node=group(noteLayer),back=shape(node),stripe=slab(node,DIM),label=font.label(node);shown(node,false);
     return {node,back,stripe,label,data:undefined,start:-99};
@@ -493,6 +496,13 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
   }
   function updatePips(game,view){
     const seen=new Set(),screen=geometry.screen;
+    const hero=game.hero,[x,y,z]=view.screen(hero.x,2.32,hero.z);
+    const onScreen=hero.hp>0 && !game.cine && x>=0 && x<=1 && y>=0 && y<=1 && z<=1;
+    shown(overhead.node,onScreen);
+    if(onScreen){
+      at(overhead.node,Math.round(x*screen.width)-34,Math.round(y*screen.height)-4);
+      overhead.set(hero.hp/HERO.hp);
+    }
     // Retire IDs no longer in the active projected set before allocating new ones.
     for(const foe of game.foes){
       if(foe.kind==='lu'||foe.state==='dead'||(foe.hp>=foe.maxHp&&!foe.elite))continue;
@@ -627,7 +637,7 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     },
     update(game,view){
       if(!visible||staged)return;
-      if(lastGame!==game){heroHp.reset(game.hero.hp/HERO.hp);heroSt.reset(game.hero.stamina/HERO.stamina);heroWill.reset(game.hero.will/HERO.will);bossHp.reset(game.boss.hp/game.boss.maxHp);bagStamp='';}
+      if(lastGame!==game){heroHp.reset(game.hero.hp/HERO.hp);overhead.reset(game.hero.hp/HERO.hp);heroSt.reset(game.hero.stamina/HERO.stamina);heroWill.reset(game.hero.will/HERO.will);bossHp.reset(game.boss.hp/game.boss.maxHp);bagStamp='';}
       refresh(game,view);
     },
     snapshot:()=>({visible,staged,interactive,hero:heroData,boss:bossData,statLabels:statLabels.map(label=>label.text),goal:[goal.text,goalSub.text].filter(Boolean).join(' · '),
@@ -636,6 +646,7 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
       hint:{text:hintText.text,action:hintData?.action,visible:Boolean(hintData)},notes:notePool.filter(p=>p.data).map(p=>p.label.text),
       stick:{available:stick.available,active:stick.active,value:stick.value,origin:stick.origin,box:stick.box,radius:48/(geometry?.scale??1),radiusCss:48,deadZone:.2},
       pads:Object.fromEntries(DEEDS.map(name=>[name,{available:pads[name].binding.available,held:pads[name].binding.held,box:pads[name].box,label:deedName(name),...padStates[name]}])),
+      overhead:{visible:overhead.node.visible,x:overhead.node.x,y:overhead.node.y,fraction:overhead.value},
       pips:{active:pipPool.filter(p=>p.id!==undefined).length,pool:pipPool.length},font:font.info(),flights:flights.filter(p=>p.data).length})
   };
 }
