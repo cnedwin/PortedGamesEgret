@@ -824,8 +824,11 @@ async function boot() {
   stageCanvas.addEventListener('contextmenu', event => event.preventDefault());
   const provider = native.scope.use(createCanvasParagraphProvider({ families: ['sans-serif'] }));
   const paragraphCache = createParagraphCache(native.engine.assets, { provider });
-  front = createFrontUi(native, frontActions, paragraphCache);
+  // Keep the resource-free retry available until the HUD atlas can be built.
+  // Constructing the front view earlier lets a resize request its crest even
+  // while the entire art provider is unavailable.
   combatHud = await createCombatHud(native, { semantics, actions: hudActions, paragraphCache });
+  front = createFrontUi(native, frontActions, paragraphCache);
   refreshTitle();
   arrangeStage();
   $('boot-fallback').hidden = true;

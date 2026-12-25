@@ -10,7 +10,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; overscroll-behavior: none; }
+html, body { margin: 0; overscroll-behavior: none; touch-action: manipulation; }
 button { font: inherit; }
 button {
   color: #f4e6c6; border: 1px solid #9e8958; border-radius: 5px;

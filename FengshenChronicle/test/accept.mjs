@@ -107,6 +107,23 @@ async function verifyStartup() {
     await mainPart('new-game', actionable, opening);
     checks.push([true, 'failed art loads offer a native retry that returns to a playable title']);
 
+    // The native retry itself needs artwork. A failed HUD atlas must still
+    // leave a usable button, without triggering another failed texture read.
+    const missingArt = '**/assets/**';
+    const errors = [];
+    const remember = error => errors.push(error.message);
+    opening.on('pageerror', remember);
+    await opening.route(missingArt, route => route.abort('failed'));
+    await opening.reload({ waitUntil: 'domcontentloaded' });
+    await opening.locator('#boot-retry').waitFor({ state: 'visible', timeout: 25000 });
+    await opening.unroute(missingArt);
+    await opening.locator('#boot-retry').click();
+    await opening.waitForFunction(() => window.egretGame?.inspect().ready, null, { timeout: 45000 });
+    await mainPart('new-game', actionable, opening);
+    opening.off('pageerror', remember);
+    assert.deepEqual(errors, []);
+    checks.push([true, 'with the entire art directory offline, Retry still recovers without uncaught errors']);
+
     const module = '**/src/main.mjs';
     await opening.route(module, route => route.abort('failed'));
     await opening.reload({ waitUntil: 'domcontentloaded' });
