@@ -33,6 +33,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
+      - name: Install isolated Pages bundler
+        run: npm ci --ignore-scripts --prefix tools/pages-esbuild
       - name: Check publish tools
         run: node --test tools/pages-*.test.mjs tools/engine-files.test.mjs tools/launch-cover.test.mjs tools/showcase-admin/*.test.mjs
       - name: Prepare committed site and version record
@@ -53,6 +55,7 @@ jobs:
           node "$SITE_DIR/tools/check-showcase.mjs"
           node "$SITE_DIR/tools/check-engine-copies.mjs"
           node tools/pages-engine.mjs "$SITE_DIR"
+          node tools/pages-modules.mjs "$SITE_DIR"
           node tools/pages-assets.mjs "$SITE_DIR"
           node tools/pages-release.mjs stamp "$SITE_DIR" "$commit"
           node tools/pages-release.mjs check-size "$SITE_DIR"

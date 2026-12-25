@@ -34,7 +34,21 @@ function site(t) {
   return { root, put, read: name => readFileSync(join(root, name), 'utf8') };
 }
 
-test('only the snow entry carries a backup digest for the shipped large compressed bytes', t => {
+test('picture-only games keep the local image and pin only reviewed files in the entry', t => {
+  const { root, put, read } = site(t);
+  const image = Buffer.from([137, 80, 78, 71]);
+  put('SkyboundPress/index.html', html);
+  put('SkyboundPress/assets/press/title.png', image);
+  put('SkyboundPress/test/other.png', image);
+  packSite(root);
+  const page = read('SkyboundPress/index.html');
+  assert.ok(page.includes('assets/press/title.png'));
+  assert.ok(page.includes('sha256-' + createHash('sha256').update(image).digest('base64')));
+  assert.ok(!page.includes('other.png'));
+  assert.deepEqual(readFileSync(join(root, 'SkyboundPress/assets/press/title.png')), image);
+});
+
+test('entry points pin the packed bytes, keeping the specialized Snow route and tools local', t => {
   const { root, put, read } = site(t);
   const data = randomBytes(300 * 1024);
   for (const game of ['SnowTemple', 'FPS']) {
@@ -47,7 +61,9 @@ test('only the snow entry carries a backup digest for the shipped large compress
   const token = 'sha256-' + createHash('sha256').update(pack).digest('base64');
   assert.ok(read('SnowTemple/index.html').includes(JSON.stringify({ 'assets/models.bin.pack': token })));
   assert.ok(!read('SnowTemple/tools/look.html').includes(token));
-  assert.ok(!read('FPS/index.html').includes(token));
+  assert.ok(read('FPS/index.html').includes(token));
+  assert.equal(read('SnowTemple/index.html').split(token).length, 2);
+  assert.ok(!read('FPS/index.html').includes('snowAssetRoute'));
 });
 
 test('the export replaces only reviewed assets, counts actual savings and preserves the JY worker routes', async t => {
