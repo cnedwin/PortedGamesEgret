@@ -84,6 +84,7 @@ quarter of their discards are not the best) and hardly defend; experts defend ha
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/shader2d` · `setShaderParameter` | 聽牌候選鑲金邊，試打的 A、B 牌分別鑲朱紅、青綠邊。保留原有字牌與金點，飛牌前清除著色 · Ready discards have gold rims. Trial A and B use vermilion and jade rims alongside the letters and studs. Flying tiles shed the tint | `src/view.mjs` |
 | `play`（`@egret/engine/play`）、`pixelRatio` | 透明畫布、按需畫面、單一實例，1280×720 原生設計單位，獨立渲染密度預算 · clear canvas, on-demand rendering, one instance and independent raster budget at the native 1280×720 design | [src/main.mjs](src/main.mjs), [src/layout.mjs](src/layout.mjs) |
 | `fit: 'expand'`、`planScreen`（`@egret/engine/web/screen`） | 牌桌完整、畫布填滿視口、寬手機延伸絨布；只用原生 screen plan 選擇初始像素密度 · entire design stays visible, canvas fills the viewport, extra baize, initial density derives from the engine plan | [src/main.mjs](src/main.mjs), [src/felt.mjs](src/felt.mjs) |
 | `portrait`、`arrange`、`game.screen`、`game.safe`、`game.toStage` / `fromStage` | 窄手機轉桌、平板直放不轉、靜態頁面 canvas 與原生牌張共用幾何，轉向不重建 play · quarter-turned phone table, upright tablet, static canvas and native tiles share engine geometry without rebuilding play | [src/layout.mjs](src/layout.mjs), [src/main.mjs](src/main.mjs), [src/felt.mjs](src/felt.mjs), [src/view.mjs](src/view.mjs) |
@@ -169,10 +170,10 @@ quarter of their discards are not the best) and hardly defend; experts defend ha
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口见下方命令。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口见下方命令。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1), copied by the engine's `tools/vendor-game.mjs`; see
+`cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md) and the entries below.
 
 ```sh

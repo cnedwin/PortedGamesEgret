@@ -20,7 +20,7 @@ import { pickTrial, trialDiscards } from './sim/trial.mjs';
 import { countsOf, waitsOf } from './sim/hand.mjs';
 import { TAI } from './sim/score.mjs';
 import { CELL, paintAtlas } from './tiles.mjs';
-import { createView } from './view.mjs';
+import { createView, prepareGlaze } from './view.mjs';
 
 const params = new URLSearchParams(location.search);
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -110,11 +110,11 @@ async function startEngine(atlas) {
     parent: host, transparent: true, seed: app.seed, semantics: bridge, audio: typeof globalThis.AudioContext === 'function',
     renderMode: 'on-demand', arrange, onError: console.error
   });
-  const lease = await game.browser.textureFromCanvas(atlas);
+  const [lease, glaze] = await Promise.all([game.browser.textureFromCanvas(atlas), prepareGlaze(game)]);
   game.reducedMotion = save.data.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   app.game = game;
   app.semantics = semantics;
-  app.view = createView(game, lease);
+  app.view = createView(game, lease, glaze);
   app.hud = createHud(game, lease, { nameOf, signed, semantics, sealOf: seat => t(SEATS[seat].seal) });
   app.sound.attach(game);
   app.ui = createUi(game, bridge, { board: () => app.board });
