@@ -42,3 +42,25 @@ test('other touches, outside targets, cancellation and locked actions do not lea
   setLock(false); emit('begin',5,50,50); emit('end',5,50,50);
   assert.ok(calls.some(c=>c[0]==='select'));
 });
+test('cancelling a second, nonadjacent selection disarms the next tap', () => {
+  for (const cancel of ['event', 'explicit']) {
+    const { input, calls, emit } = fixture();
+    emit('begin', 1, 50, 50);
+    emit('end', 1, 50, 50);       // A, cell 0
+    emit('begin', 2, 250, 50);   // B, cell 2, reselected on contact
+    emit('cancel', 9, 250, 50);
+    assert.equal(input.active, true);
+    assert.deepEqual(calls.at(-1), ['select', 2]);
+    if (cancel === 'event') emit('cancel', 2, 250, 50);
+    else input.cancel();
+    assert.equal(input.active, false);
+    emit('end', 2, 250, 50);     // late release from the cancelled contact
+    emit('begin', 3, 150, 50);   // cell 1 neighbours both A and B
+    emit('end', 3, 150, 50);
+    assert.deepEqual(calls.filter(c => c[0] === 'swap'), []);
+    assert.deepEqual(calls.at(-1), ['select', 1]);
+    emit('begin', 4, 250, 50);
+    emit('cancel', 4, 250, 50);  // an already committed swap stays committed
+    assert.deepEqual(calls.at(-1), ['swap', 1, 2]);
+  }
+});

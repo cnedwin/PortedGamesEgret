@@ -1,5 +1,15 @@
 # 品质验收 · Quality — FivePhases · 五行牌阵
 
+## 2026-12-25 · 白鹭 7.5.0 观阵 · Move previews
+
+Windows 无头 Edge 159.0.4402.78，SwiftShader。统一检查中，静止标题的动画帧间隔 p95 为 4.2 ms（820 帧），限速启动 L1 为 1.5 秒（1.1 MB）。标题扫光结束后，在时钟继续运行的 4 秒抽样内，新增绘制提交为零。进入战斗后恢复绘制。以上不代表消除时的帧率或手机性能。
+
+Windows headless Edge with SwiftShader. The idle-title p95 was 4.2 ms over 820 intervals. Throttled L1 measured 1.5 seconds and 1.1 MB. In a separate four-second sample after the light sweep, the clock continued with zero additional submissions. Drawing resumed on battle entry. Neither result measures cascades or mobile hardware.
+
+103 项 Node 测试、浏览器流程和[观阵专项](docs/FORECAST.md)覆盖预览不消耗步数或随机数、预测对照结算、改选后取消触控、手牌详情、组合键与重开。标题与手牌详情沿用原基线。新增提示支持英文，原有卡牌、剧情和菜单仍为中文，I1 未通过。未复测实体手机、读屏或 Safari。
+
+The 103 Node tests, browser route and [preview checks](docs/FORECAST.md) cover read-only prediction including the random stream, settled results, touch cancellation after reselection, hand details, modified keys and restart. The title and hand baselines are unchanged. I1 remains open for Chinese-only cards, narrative and menus. No new hardware phone, screen reader or Safari runs.
+
 主角 Spine 4.3 的 Windows Edge / RTX 5090 与 Fold7 实测、损坏回退和发布范围见 [专项验收记录](docs/SPINE43-VERIFICATION.md)。
 
 See the [Spine 4.3 verification](docs/SPINE43-VERIFICATION.md) for the Windows Edge / RTX 5090 and Fold7 results, asset fallback and release scope.

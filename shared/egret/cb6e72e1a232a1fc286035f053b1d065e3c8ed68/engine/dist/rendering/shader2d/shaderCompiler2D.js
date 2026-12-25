@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: Apache-2.0
+// The whole way from an author's source to checked stages and their parameter layout, for both dialects. Printers are
+// separate modules that a caller picks, so a browser build carries GLSL and WGSL and leaves Metal to the build tools.
+import { readLegacyVertex2D } from './shaderLegacy2D.js';
+import { layoutShaderParameters2D, shaderParameterGlslType2D } from './shaderParameters2D.js';
+import { readShader2D } from './shaderReader2D.js';
+const isError = (one) => one.severity === 'error';
+function finish(findings, parameters, stages) {
+    const ready = !findings.some(isError);
+    const { fragment, vertex } = stages;
+    const used = new Set([...(fragment?.inputs ?? []), ...(vertex?.inputs ?? [])]);
+    return {
+        findings,
+        parameters,
+        layout: layoutShaderParameters2D(parameters, used),
+        ...(ready && fragment ? { fragment } : {}),
+        ...(ready && vertex ? { vertex } : {})
+    };
+}
+/** Checks the functions of a described shader. */
+export function checkShader2D(shader) {
+    const parameters = new Map();
+    for (const [name, { type }] of shader.uniforms)
+        parameters.set(name, type);
+    const read = (source, stage) => source === undefined
+        ? undefined
+        : readShader2D({
+            source,
+            stage,
+            dialect: 'egret7',
+            parameters: new Map([...parameters].map(([name, type]) => [name, shaderParameterGlslType2D(type)])),
+            textures: [...shader.textures.keys()]
+        });
+    const fragment = read(shader.fragment, 'fragment'), vertex = read(shader.vertex, 'vertex');
+    return finish([...(fragment?.findings ?? []), ...(vertex?.findings ?? [])], parameters, {
+        fragment: fragment?.module,
+        vertex: vertex?.module
+    });
+}
+/**
+ * Checks the sources of an Egret 5 CustomFilter. `vTextureCoord` runs from 0 to 1 over the image a direct draw is cut
+ * from, or over the offscreen picture, and `uTextureSize` is `1.0 / pixelSize`; Egret 5 drew offscreen pictures at twice the size or more, which
+ * a renderer repeats by giving `s2d_pixelSize` that size.
+ */
+export function checkLegacyShader2D(input) {
+    const parameters = new Map();
+    const vertex = input.vertex?.trim() ? readLegacyVertex2D(input.vertex, parameters) : undefined;
+    const before = vertex?.findings ?? [];
+    const fragment = readShader2D({
+        source: input.fragment,
+        stage: 'fragment',
+        dialect: 'egret5',
+        parameters,
+        textures: [],
+        flipped: input.drawing === 'offscreen',
+        ...(vertex?.vertex ? { vertex: vertex.vertex } : {})
+    });
+    return finish([...before, ...fragment.findings], parameters, { fragment: fragment.module });
+}

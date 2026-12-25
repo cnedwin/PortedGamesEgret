@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tideShader } from '../../src/tide-shader.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = join(root, 'bundle');
@@ -25,6 +26,10 @@ for (const name of readdirSync(out)) {
   }
 }
 const imports = JSON.parse(read('vendor/importmap.json')).imports;
+// Ship the checked WebGL2 / WebGPU programs. No translator fetch on first contact.
+await import('../../vendor/node-register.mjs');
+const { compileShader2D } = await import('@egret/engine/shader2d');
+const compiled = await compileShader2D(tideShader);
 const result = await build({
   absWorkingDir: root,
   entryPoints: ['src/main.mjs', 'src/audio-render.mjs'],
@@ -45,6 +50,10 @@ const result = await build({
   plugins: [{
     name: 'vendor-importmap',
     setup(builder) {
+      builder.onLoad({ filter: /tide-shader\.mjs$/ }, args => {
+        if (args.path !== join(root, 'src', 'tide-shader.mjs')) return;
+        return { contents: 'export const tideShader = ' + JSON.stringify({ ...tideShader, compiled }) };
+      });
       builder.onResolve({ filter: /^(?:@egret\/|#egret-|robust-predicates$)/ }, args => {
         const target = imports[args.path];
         if (!target) return { errors: [{ text: 'Not in vendored import map: ' + args.path }] };
@@ -57,6 +66,23 @@ const entries = result.outputFiles.map(file => [relative(out, file.path), file.c
   .sort(([a], [b]) => a.localeCompare(b, 'en'));
 for (const [name] of entries) if (!safeOutput(name)) throw new Error('Unexpected generated path: ' + name);
 const outputs = Object.fromEntries(entries.map(([name, bytes]) => [name, hash(Buffer.from(bytes))]));
+// Start the heavy common dependencies in parallel with main. Leave the actual
+// backend and its optional features to the browser's runtime selection.
+const modules = Object.values(result.metafile.outputs);
+const dependencies = entry => new Set(modules.find(m => m.entryPoint === entry)?.imports
+  .filter(edge => edge.kind === 'import-statement').map(edge => basename(edge.path)) ?? []);
+const eager = dependencies('src/main.mjs');
+const gpu = dependencies('vendor/engine/dist/web/webgpu.js');
+for (const file of dependencies('vendor/engine/dist/web/webgl2.js')) {
+  if (gpu.has(file)) eager.add(file);
+}
+const preloads = entries.filter(([name, bytes]) => eager.has(name) && bytes.length >= 16 * 1024)
+  .map(([name]) => '  <link rel="modulepreload" href="./bundle/' + name + '">');
+const index = read('index.html').toString('utf8').replace(/\r\n/g, '\n');
+const region = /  <!-- shared modules -->[\s\S]*?  <!-- end shared modules -->/;
+if (!region.test(index)) throw new Error('Missing preload slot');
+const page = index.replace(region, ['  <!-- shared modules -->', ...preloads, '  <!-- end shared modules -->'].join('\n'));
+if (page !== index) writeFileSync(join(root, 'index.html'), page);
 const tracked = [...new Set([
   ...Object.keys(result.metafile.inputs).map(name => relativePath(resolve(root, name))),
   'vendor/importmap.json', 'vendor/SOURCE.md', 'index.html',

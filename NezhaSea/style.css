@@ -25,6 +25,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   box-shadow: 0 0 0 1px #4b6e64a0, 0 14px 65px #0009;
   pointer-events: none;
 }
+#frame[data-screen="loading"] #ground,
 #frame[data-screen="title"] #ground,
 #frame[data-screen="shop"] #ground {
   inset: 0;
@@ -33,6 +34,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   border-radius: 0;
   box-shadow: none;
 }
+#frame[data-screen="loading"] #ground,
 #frame[data-screen="title"] #ground {
   background: linear-gradient(90deg,#07181de8 2%,#081c22c0 35%,#0d20203b 68%,#0d202055),
     url("assets/title.webp") 58% center / cover no-repeat;
@@ -41,6 +43,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   background: linear-gradient(0deg,#061719e8,#071c2399), url("assets/palace.webp") center / cover no-repeat;
 }
 @media (orientation: portrait) {
+  #frame[data-screen="loading"] #ground,
   #frame[data-screen="title"] #ground {
     background: linear-gradient(0deg,#06181bff 10%,#091e20c8 46%,#06191a10 96%),
       url("assets/title.webp") 70% top / cover no-repeat;

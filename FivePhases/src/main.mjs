@@ -19,7 +19,7 @@ import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createUiTester } from '@egret/engine/ui/testing';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 
-import { BONDS, ENEMIES, addCard, canPlay, createBattle, endTurn, playCard, previewSwap, previewUnlocks, rewardChoices, swapAndSettle } from './core/battle.mjs';
+import { BONDS, ENEMIES, addCard, canPlay, createBattle, endTurn, playCard, previewSwap, forecastSwap, movesFrom, nextForecast, rewardChoices, swapAndSettle } from './core/battle.mjs';
 import { ELEMENT_INFO, ELEMENT_ORDER, STARTER_DECK } from './core/cards.mjs';
 import { ATLAS_PORTRAITS, loadPortraitAtlas } from './portrait/atlas.mjs';
 import { createHud } from './ui/hud.mjs';
@@ -29,6 +29,7 @@ import { cascadeTempo, createBoardView } from './view/board-view.mjs';
 import { PALETTE } from './view/draw.mjs';
 import { createFx } from './view/fx.mjs';
 import { BOARD, ENEMY_SPOT, ENERGY_SLOTS, HERO_SPOT, STAGE, cellCentre } from './view/layout.mjs';
+import { preparePhaseLight, createPhaseLight } from './view/phase-light.mjs';
 import { buildPortrait } from './view/portrait.mjs';
 import { createSequence, ease } from './view/sequence.mjs';
 import { createSpinePortrait } from './view/spine43-portrait.mjs';
@@ -56,6 +57,7 @@ let battle = null;
 let view = null;
 let hud = null;
 let fx = null;
+let light = null;
 let hero = null;
 let enemy = null;
 let enemySprite = null;
@@ -134,7 +136,7 @@ function coverBitmap(parent, scope, lease, verticalAlignment = 0.5) {
   return node;
 }
 
-function buildScene(game, atlases, arenaTexture, titleTexture) {
+function buildScene(game, atlases, arenaTexture, titleTexture, material) {
   const { world: stage, scope } = game;
   battleArt = stage.addChild(scope.use(new DisplayObjectContainer()));
   coverBitmap(battleArt, scope, arenaTexture);
@@ -178,6 +180,7 @@ function buildScene(game, atlases, arenaTexture, titleTexture) {
     const y = i * STAGE.height / 72;
     shade.graphics.beginFill(0x0d1715, alpha).drawRect(0, y, STAGE.width, STAGE.height / 72 + .1).endFill();
   }
+  light = createPhaseLight({scope, title:titleArt, board:fxLayer, material, reduced:()=>reducedMotion.matches});
   titleArt.visible = false;
 }
 
@@ -199,6 +202,7 @@ function paintEnemy(id) {
 function startBattle(index) {
   sequence.clear();
   fx.clear();
+  light.clear();
   clearSelection();
   closeAttackCue();
   lastImpact = null;
@@ -212,14 +216,14 @@ function startBattle(index) {
     heroHp: run.heroHp, mastery:run.mastery,
   });
 
-  boardLayer.removeChildren();
-  view = createBoardView({
+  if (view) view.reset(battle.board);
+  else view = createBoardView({
     battle,
     Sprite,
     scope: gameScope,
     layer: boardLayer,
     geometry: { x: BOARD.x, y: BOARD.y, cell: BOARD.cell },
-    paintTile,
+    paintTile, light,
   });
 
   paintEnemy(battle.enemy.id);
@@ -567,6 +571,7 @@ function showImpact(event, boss) {
   }
   if (event.amount > 0) {
     setMotion(toHero ? heroMotion : enemyMotion, 'hit');
+    light.hit(toHero ? hero.holder : enemySprite, toHero);
     shown.hp = Math.max(0, shown.hp - event.amount);
     hud.floater(`-${event.amount}`, { ...at, kind: 'damage' });
   }
@@ -678,12 +683,15 @@ function tryPlay(uid) {
   }
 
   const before = snapshotVitals();
+  boardInput?.cancel();
+  clearSelection();
   const events = playCard(battle, uid);
   if (events) play(events, before);
 }
 
 function tryEndTurn() {
   if (locked()) return;
+  boardInput?.cancel();
   clearSelection();
   const before = snapshotVitals();
   const events = endTurn(battle);
@@ -692,21 +700,71 @@ function tryEndTurn() {
 
 // 拖动 / 点选
 let selected = -1;
-let highlighted = [];
+let inspected = -1;
+let forecast = null;
+let choices = [];
 
 function clearSelection() {
-  hud?.preview([]);
-  if (view && highlighted.length) view.highlight(highlighted, false);
-  highlighted = [];
-  selected = -1;
+  light?.clearPath();
+  hud?.preview(null);
+  inspected = selected = -1;
+  choices = [];
+  forecast = null;
+}
+
+function preview(from, to, predicted) {
+  if (battle.steps <= 0) return;
+  if (inspected !== from) choices = movesFrom(battle, from);
+  inspected = from;
+  const target = to ?? choices[0];
+  forecast = predicted ?? (choices.includes(target) ? forecastSwap(battle, from, target) : null);
+  light.path(view, battle.board, from, choices, forecast);
+  hud.preview(forecast, true);
 }
 
 function select(cell) {
-  clearSelection();
-  if (cell < 0) return;
+  if (cell < 0 || battle.steps <= 0) return clearSelection();
   selected = cell;
-  highlighted = [cell];
-  view.highlight(highlighted, true);
+  // Preserve a short drag's chosen direction after the pointer is released.
+  if (inspected !== cell || !forecast) preview(cell);
+}
+
+function hint() {
+  if (locked() || boardInput.active) return;
+  const move = nextForecast(battle, forecast);
+  if (!move) return clearSelection();
+  selected = -1;
+  preview(move.from, move.to, move);
+}
+
+function confirm() {
+  if (locked() || boardInput.active || !forecast) return;
+  audio.unlock();
+  runSwap(forecast.from, forecast.to);
+}
+
+// Play supplies the key edges. Remember only a veto from the original
+// event: a modifier can already be held when this canvas receives focus,
+// or can be released again before the next step. Leave browser actions alone.
+const vetoed = new Set();
+function observeModifiers(event) {
+  if (event.repeat || (event.code !== 'KeyH' && event.code !== 'KeyF')) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing) vetoed.add(event.code);
+  else vetoed.delete(event.code);
+}
+
+function updatePreview(game) {
+  if (locked() || boardInput.active) return;
+  const { keys, pointer } = game;
+  if (keys.pressed('escape')) return clearSelection();
+  if (pointer.down) return;
+  if (keys.pressed('h') && !vetoed.has('KeyH')) return hint();
+  if (keys.pressed('f') && !vetoed.has('KeyF')) return confirm();
+  if (selected < 0 || choices.length <= 1) return;
+  const { x, y, dx, dy } = game.pointer;
+  if (!dx && !dy) return;
+  const target = view.cellAt(x, y);
+  if (target !== forecast?.to && choices.includes(target)) preview(selected, target);
 }
 
 /** 沿拖动方向取邻格；越界返回 -1。 */
@@ -742,10 +800,7 @@ function bindTouch(game) {
     acceptTarget: target => target === hit,
     locked, selected: () => selected, select, clear: clearSelection,
     neighbour: neighbourOf, adjacent: isNeighbour, reach: BOARD.cell * .4,
-    preview: (a,b) => {
-      highlighted = previewSwap(battle, a, b);
-      if (highlighted.length) { view.highlight(highlighted,true); hud.preview(previewUnlocks(battle,a,b)); }
-    },
+    inspect: cell=>preview(cell), preview,
     swap: runSwap, unlock: audio.unlock
   });
   const stop = game.browser.pointer.observe(boardInput.contact);
@@ -781,12 +836,16 @@ async function boot() {
     width: STAGE.width, height: STAGE.height,
     background: 0x101b19,
     pixelRatio: Math.min(2, Math.max(1, window.devicePixelRatio || 1)),
-    backend: 'webgl2', fit: 'contain', audio: false, semantics,
+    // The cover and modal screens can stand still. Play tracks input,
+    // display changes and texture readiness while continuing the game clock.
+    backend: 'webgl2', fit: 'contain', renderMode: 'on-demand', audio: false, semantics,
     setup(made) {
       runtime = made.browser;
       gameScope = made.scope;
       hud = createHud({
-        game: made, audio, onCard: tryPlay, onEndTurn: tryEndTurn,
+        game: made, audio, onCard: tryPlay,
+        english: new URLSearchParams(location.search).get('lang') === 'en',
+        onHint: hint, onConfirm: confirm, onDetails: () => { boardInput?.cancel(); clearSelection(); }, onEndTurn: tryEndTurn,
         onStart: start, onRestart: start, onReward: chooseReward,
         onSkip: () => { if (lock === 'reward') { audio.unlock(); audio.ui(); run.mastery=null; nextBattle(); } },
         onToggleMute: () => { audio.unlock(); audio.toggleMute(); },
@@ -816,21 +875,24 @@ async function boot() {
     return value;
   });
   const texture = file => game.browser.loadTexture(new URL('../assets/art/' + file, import.meta.url).href);
-  const [tileTexture, arenaTexture, titleTexture, loadedPortraits] = await Promise.all([
+  const [tileTexture, arenaTexture, titleTexture, loadedPortraits, material] = await Promise.all([
     step(texture('tiles.png'), '棋子图集'),
     step(texture('arena.webp'), '战场绘卷'),
     step(texture('title.webp'), '封面绘卷'),
     Promise.all(ATLAS_PORTRAITS.map(id => step(loadPortraitAtlas(game.browser,id), '角色立绘'))),
+    preparePhaseLight(game),
     step(hud.prepareArt(), '界面纹饰'),
   ]);
   globalThis.egretLaunch?.stage('scene');
   paintTile = createTilePainter({ Bitmap, Sprite, scope: gameScope, textureLease: tileTexture });
   const atlases = new Map(loadedPortraits.map(data => [data.portrait.id, data]));
-  buildScene(game, atlases, arenaTexture, titleTexture);
+  buildScene(game, atlases, arenaTexture, titleTexture, material);
   run = { index: 0, heroHp: 1000, extra: [], bestChain: 0 };
   startBattle(0);
   audio.setScene('title');
   bindTouch(game);
+  canvas.addEventListener('keydown', observeModifiers, { passive:true });
+  game.scope.use({dispose: () => canvas.removeEventListener('keydown', observeModifiers)});
   const visibility = () => { if (document.hidden) { boardInput.cancel(); clearSelection(); } };
   document.addEventListener('visibilitychange', visibility);
   game.scope.use({dispose: () => document.removeEventListener('visibilitychange', visibility)});
@@ -866,7 +928,9 @@ async function boot() {
     get active() { return hud.active; },
     get modalOpen() { return hud.modalOpen; },
     tester: createUiTester({semantics}),
-    get backend() { return game.browser.backend; }
+    get backend() { return game.browser.backend; },
+    get forecast() { return forecast && structuredClone(forecast); },
+    get shaders() { return game.browser.host?.getSharedStatus?.()?.resources?.shaders; }
   };
 
   // 给自动化测试和手感实测留一个入口：不靠像素点，直接调状态。
@@ -926,6 +990,7 @@ async function boot() {
       };
       return {
         nodes: world ? count(world) : 0, queued: sequence.pending, updateFaults,
+        loop: game.browser.loop.snapshot(),
         heroClip: heroMotion.name, enemyClip: enemyMotion.name, lastImpact,
       };
     },
@@ -935,7 +1000,7 @@ async function boot() {
 
 let updateFaults = 0;
 
-function update(seconds) {
+function update(seconds, game) {
   // 切走标签页再回来，seconds 会是一个很大的值；不夹住的话补间会一帧跳完
   const dt = Math.min(Math.max(seconds, 0), 0.05);
   // 一帧里抛出去，引擎只会报一句 FRAME_RENDER_FAILED，真正的原因就丢了。
@@ -943,7 +1008,15 @@ function update(seconds) {
   try {
     if (document.hidden) return;
     hud?.tick(dt);
-    if (!ready || lock === 'title') return;
+    if (!ready) return;
+    if (lock === 'title') {
+      // A cover flourish uses elapsed presentation time. The battle retains
+      // its own bounded clock even when a software renderer falls behind.
+      light.tick(Math.max(0, seconds));
+      return;
+    }
+    light.tick(dt);
+    updatePreview(game);
     sequence.update(dt);
     fx.update(dt);
     posePortrait(hero, heroMotion, dt);

@@ -22,7 +22,7 @@ class FakeSprite {
   });
 }
 
-function setup() {
+function setup(light) {
   const board = { size: 3, kind: [0, 1, 2, 3, 4, 0, 1, 2, 3], special: Array(9).fill(0) };
   const layer = {
     children: new Set(),
@@ -37,7 +37,7 @@ function setup() {
   };
   const scope = { use() {} };
   const geometry = { x: 0, y: 0, cell: 20 };
-  const view = createBoardView({ battle: { board }, Sprite: FakeSprite, scope, layer, geometry });
+  const view = createBoardView({ battle: { board }, Sprite: FakeSprite, scope, layer, geometry, light });
   return { board, layer, view, sequence: createSequence(), fx: { burst() {} } };
 }
 
@@ -205,4 +205,30 @@ test('reduced motion keeps timing and fades in place even for double specials', 
   assert.equal(sequence.busy, true);
   sequence.update(0.161);
   assert.equal(sequence.busy, false);
+});
+
+test('restart during a clear releases the current material and reuses all board sprites', () => {
+  const charged = new Set();
+  const { layer, view, sequence, fx, board } = setup({
+    charge: sprite => charged.add(sprite),
+    detach: sprite => charged.delete(sprite),
+  });
+  const all = new Set(view.sprites);
+  const target = view.sprites[4];
+  view.playClear({ cleared: [{ index:4, kind:4 }] }, sequence, fx);
+  sequence.update(.025);
+  assert.equal(view.sprites[4], null);
+  assert.equal(target.parent, layer);
+  assert.ok(charged.has(target));
+  sequence.clear();
+  const next = { ...board, kind: Array(9).fill(2) };
+  view.reset(next);
+  assert.equal(charged.size, 0);
+  assert.deepEqual(new Set(view.sprites), all);
+  assert.equal(layer.children.size, all.size);
+  assert.equal(target.scaleX, 1);
+  assert.equal(target.alpha, 1);
+  for (const item of view.sprites) assert.equal(item.fills[0], ELEMENT_COLORS.metal.deep);
+  view.reset();
+  assert.deepEqual(new Set(view.sprites), all);
 });

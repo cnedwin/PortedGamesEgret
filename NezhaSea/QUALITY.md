@@ -1,5 +1,24 @@
 # 品质验收 · Quality — 哪吒闹海 · Nezha Stirs the Sea
 
+## 2026-12-25 · 白鹭 7.5.0 海面预警 · Sea lane cues
+
+启动复测 · Startup. 10/5 Mbps、40 ms、四倍 CPU 限速。统一检查 L1 从 3.1 秒到 2.0 秒，首屏传输从 2.0 MB 减至 1.7 MB。只预加载共享大模块时测到过 3.8 秒。最终版本还让图集与后端并行准备，加载与标题共用背景，禁用缓存时标题图从两次请求减到一次。L1 从页面加载后计时。另从导航开始计时，两轮到可操作分别为 4.50、4.31 秒，静止标题 F1 为 4.3 ms p95。失败重试及原有两张基线继续通过。
+
+With 10/5 Mbps, 40 ms latency and fourfold CPU throttling, the repository L1 interval went from 3.1 s to 2.0 s. Preloading common chunks alone had measured 3.8 s. The final build prepares the atlas alongside the backend and shares the title backdrop with the loading screen, reducing title requests from two to one without caching. Transfer fell from 2.0 MB to 1.7 MB. L1 starts after page load. Separate navigation-to-ready samples took 4.50 and 4.31 s. Idle-title F1 was 4.3 ms p95. Retry and both existing visual baselines passed.
+
+Windows Edge 159.0.4402.78，405 × 800，测试场景从固定种子 11、敖丙和共 140 个敌人开始。保持敌人与主角存活以维持压力，战斗继续推进。前后版本交替运行两次，跳过 10 个引擎帧，对随后每次 `loop.snapshot().frames` 增长时的 150 个浏览器动画帧间隔取样。未在采样窗口截图。结果描述浏览器观察到的帧间隔，不能推断 GPU 独占时间、实际屏幕呈现或手机帧率。
+
+Headless Edge on Windows, 405 × 800. The seeded stress fixture starts with 140 enemies including Ao Bing and keeps the combatants alive. Two runs per build in ABBA order. After ten warm-up frames, sample 150 animation intervals when the engine frame counter advances, without screenshots. These are browser observations, not GPU durations or display timings.
+
+| 模式 · Backend | 7.3.1 p95 (ms) | 7.5.0 p95 (ms) |
+|---|---|---|
+| RTX 5090 Laptop · WebGPU | 4.3 / 4.3 | 4.3 / 4.3 |
+| SwiftShader · WebGL2 | 37.5 / 33.4 | 37.5 / 33.4 |
+
+两版共 1,200 个间隔均未超过 50 ms。软件渲染下尝试全图集的中间方案曾明显变慢，最终改用矢量小兵。两种后端的 7.5.0 材质均已就绪，本次抽查没有拒绝、缩小或缺失纹理。6 个新增单测核对冲锋距离、半血阈值、爆炸半径及危险区域边界。浏览器回归包含英文提示出现和离开危险区后消失。未跑实体手机、物理手柄或 Safari。
+
+None of the 1,200 sampled intervals exceeded 50 ms. Full-atlas crowds proved slower on software WebGL during development, so that path uses vector soldiers. Both backends accepted the material. No missing or halved textures were reported at inspection. Six tests compare wind-ups, distances and radius boundaries to the rules. Browser checks cover localized warning and clearance. No physical phone, controller or Safari coverage.
+
 ## 2026-11-27 PC 两场 Boss 长帧归因 · PC boss-frame attribution
 
 - **结论 · Conclusion:** 上轮 PC 的夜叉 158.1 ms、敖丙 125.0 ms 两次异常与活跃战斗截图有关。本轮复现了 Playwright 截图路径的长帧，并在夜叉追踪中定位到浏览器主线程截图结果返回任务；没有证据需要改游戏规则、渲染代码或引擎。历史两次的归因仍是由复测与时间相关性支持的推断，尤其敖丙没有新的开启截图追踪。 · The follow-up strongly implicates measurement interference from the Playwright screenshot route. A new Yaksha trace locates a screenshot-result callback on the browser main thread. Neither a product nor an engine defect is confirmed; historical attribution remains inferential, especially for Ao Bing.

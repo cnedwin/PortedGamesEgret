@@ -28,9 +28,9 @@ function paintVectorTile(sprite, options) {
   drawTile(sprite.graphics, options);
 }
 
-export function createBoardView({ battle, Sprite, scope, layer, geometry, paintTile = paintVectorTile }) {
+export function createBoardView({ battle, Sprite, scope, layer, geometry, light, paintTile = paintVectorTile }) {
   const { x, y, cell } = geometry;
-  const board = battle.board;
+  let board = battle.board;
   const sprites = new Array(board.size * board.size).fill(null);
   const size = cell * 0.94;
   // 卡牌事件只有格号。视图里的棋子仍在交换、改色，逻辑棋盘却已经补完了。
@@ -54,6 +54,7 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
   // 方块走对象池。一场战斗会消掉上千个方块，每次都 new 一个 Sprite 的话，
   // 显示列表和 scope 都会一路涨——这是"越玩越卡"最典型的来路。
   const pool = [];
+  const pieces = new Set();
 
   function makeSprite(kind, special, at) {
     let sprite = pool.pop() ?? null;
@@ -65,6 +66,7 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
       sprite.scaleY = 1;
     } else {
       sprite = new Sprite();
+      pieces.add(sprite);
       scope.use(sprite);
       layer.addChild(sprite);
     }
@@ -77,6 +79,7 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
   /** 还给池子，顺便从显示列表里摘掉——留在列表里就算不可见也要遍历。 */
   function release(sprite) {
     if (!sprite) return;
+    light?.detach(sprite);
     sprite.visible = false;
     if (sprite.parent) sprite.parent.removeChild(sprite);
     pool.push(sprite);
@@ -155,7 +158,9 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
           const at = centre(info.index);
           const distance = source ? Math.hypot(at.x - source.x, at.y - source.y) / cell : 0;
           const delay = reduced ? 0 : Math.min(ms * 0.42, distance * (event.combo ? 24 : 10) * durationScale);
-          targets.push({ sprite, index: info.index, kind: info.kind ?? paintedKinds.get(sprite), ...at, delay });
+          const kind = info.kind ?? paintedKinds.get(sprite);
+          if (!reduced) light?.charge(sprite, kind);
+          targets.push({ sprite, index: info.index, kind, ...at, delay });
           sprites[info.index] = null;
         }
       });
@@ -174,8 +179,12 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
       sequence.tween(ms * 0.65, (_, raw) => {
         for (const { sprite, delay } of targets) {
           const t = Math.max(0, (ms * 0.65 * raw - delay) / (ms * 0.65 - delay));
-          const k = 1 - ease.outQuad(t);
-          if (!reduced) sprite.scaleX = sprite.scaleY = peak * k;
+          // Preserve the silhouette until the lit ink edge has crossed it.
+          const k = !reduced && light?.supported ? 1 - t ** 3 : 1 - ease.outQuad(t);
+          if (!reduced) {
+            sprite.scaleX = sprite.scaleY = peak * k;
+            light?.dissolve(sprite, t);
+          }
           sprite.alpha = k;
           sprite.visible = k > MIN_VISIBLE_FRACTION;
         }
@@ -299,11 +308,14 @@ export function createBoardView({ battle, Sprite, scope, layer, geometry, paintT
     highlight,
     sprites,
     /** 棋盘重排之后整个重画。 */
-    reset() {
-      for (let i = 0; i < sprites.length; i += 1) {
-        release(sprites[i]);
-        sprites[i] = null;
-      }
+    reset(nextBoard = board) {
+      if (nextBoard.size !== board.size) throw new RangeError('Board size changed');
+      board = nextBoard;
+      // A stage change can interrupt the clear between lifting a sprite and
+      // returning it to the pool. Retire the complete set before repopulating.
+      pool.length = 0;
+      for (const sprite of pieces) release(sprite);
+      sprites.fill(null);
       sync();
     },
   };

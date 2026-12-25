@@ -632,9 +632,9 @@ export const GAMES = [
         source: 'src/ui/hud.mjs',
       },
       {
-        title: { zh: "段落排版的卡牌", en: "Cards set as paragraphs" },
-        description: { zh: "中文卡牌说明和阵法规则由引擎的段落排版自动换行。", en: "Chinese card text and the formation rules wrap through the engine’s paragraph layout." },
-        source: 'src/ui/hud.mjs',
+        title: { zh: "观阵与连锁预演", en: "Preview a cascade" },
+        description: { zh: "选中棋子，先看首轮消除、连锁净收益和即将可用的手牌。白鹭 2D 材质还会表现棋子消融和立绘受击。", en: "Select a tile to see the first clear, net energy gains and newly playable cards. Egret 2D materials dissolve tiles and accent hits on characters." },
+        source: 'src/view/phase-light.mjs',
       },
       {
         title: { zh: "指针会话", en: "Pointer sessions" },
@@ -790,8 +790,8 @@ export const GAMES = [
         source: 'src/sea-stick.mjs',
       },
       {
-        title: { zh: "共享角色图集与战斗特效", en: "Shared actor atlas and combat effects" },
-        description: { zh: "哪吒、水族兵、首领和法宝共用一张运行时图集，Graphics 画武器轨迹与首领预警。", en: "Nezha, the sea soldiers, bosses and treasures share one runtime atlas, with Graphics for weapon trails and boss warnings." },
+        title: { zh: "随招式变化的海面预警", en: "Attack cues on the water" },
+        description: { zh: "白鹭 2D 着色器在图集上画出莲花水纹、冲锋箭道和爆炸倒计时。进入危险范围才提示闪避。", en: "Egret 2D shaders draw lotus ripples, charge lanes and blast countdowns on atlas sprites. Dodge cues appear inside the danger zone." },
         source: 'src/view.mjs',
       },
       {

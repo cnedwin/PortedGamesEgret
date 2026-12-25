@@ -46,7 +46,7 @@ export function createHud(game, app, rules, pause) {
     const { width, height } = viewSpace(game);
     const w = Math.min(HUD_MAX_WIDTH, width - 12);
     const short = w < 285;
-    const labelSize = short ? 12 : 15, pauseW = short ? 52 : 65;
+    const labelSize = short ? 13 : 16, pauseW = short ? 52 : 65;
     const normalTimerW = short ? 53 : 78;
     const waveMaxWidth = textWidth(t('wave', { n: WAVES, total: WAVES }), labelSize, true);
     // On a narrow safe area, share the left column vertically. Play's view
@@ -60,25 +60,29 @@ export function createHud(game, app, rules, pause) {
     const tutorialH = tutorialWords.split('\n').length * 17 + 14;
     state.tutorial = tutorialWords;
     const tutorialBottom = Math.max(0, Math.min(60, height - 143 - tutorialH - 10));
+    const tipWidth = Math.min(w, 224);
     const row = panel(undefined, 0, 5, w, 143, { anchor: 'top', children: [
-      panel(undefined, 0, 0, w, 46, { color: 0x0b2424, alpha: 0.96 }),
+      panel(undefined, 0, 0, w, 46, { color: 0x082529, alpha: 0.96 }),
+      panel(undefined, 0, 0, w * 0.26, 2, { color: 0xdcb16a }),
       label('wave', 7, 0, waveW, waveH, '', labelSize, { bold: true, color: GOLD }),
       panel(undefined, timerX, timerY, timerW, timerH, { color: 0x193c34, alpha: 1 }),
-      label('timer', timerX, timerY, timerW, timerH, '', short ? 11 : 13, { align: 'center' }),
-      button('pause', w - pauseW - 1, 1, pauseW, 44, t('pause'), { size: short ? 11 : 13 }),
-      bar('hp', 0, 49, w, 15, 0xb44a3c, t('hpName')),
-      label('hpText', 6, 49, w - 12, 15, '', 11, { bold: true }),
+      label('timer', timerX, timerY, timerW, timerH, '', short ? 12 : 14, { align: 'center', bold: true }),
+      button('pause', w - pauseW - 1, 1, pauseW, 44, t('pause'), { size: short ? 12 : 14, color: 0x215050 }),
+      bar('hp', 0, 49, w, 16, 0xa3322c, t('hpName')),
+      label('hpText', 6, 49, w - 12, 16, '', 13, { bold: true }),
       panel(undefined, 0, 67, w, 22, { color: 0x0b2424, alpha: 0.96 }),
-      bar('xp', 6, 76, w * 0.43, 5, 0xe8bb74, t('experience')),
-      label('level', w * 0.47, 66, w * 0.2, 23, '', 11, { color: MUTED }),
-      label('pearls', w * 0.66, 66, w * 0.32, 23, '', 11, { color: GOLD, align: 'right' }),
-      bar('boss', 0, 92, w, 16, 0x9063a0, t('bossLeft')),
-      label('bossName', 6, 92, w - 12, 16, '', 11, { bold: true }),
+      bar('xp', 6, 74, w * 0.43, 7, 0x7ad8ba, t('experience')),
+      label('level', w * 0.47, 66, w * 0.2, 23, '', 13, { color: MUTED }),
+      label('pearls', w * 0.66, 66, w * 0.32, 23, '', 13, { color: GOLD, bold: true, align: 'right' }),
+      bar('boss', 0, 92, w, 17, 0x793c66, t('bossLeft')),
+      label('bossName', 6, 92, w - 12, 17, '', 13, { bold: true, align: 'center' }),
       panel('bossAlert', 0, 112, w, 31, { color: 0x432e3b, alpha: 0.97, children: [
         label('bossAlertText', 4, 0, w - 8, 31, '', short ? 11 : 14, { color: GOLD, bold: true, align: 'center' })
       ] }),
-      panel('tipPaper', 0, 112, w, 30, { color: 0x102c30, alpha: 0.88, children: [
-        label('tip', 4, 0, w - 8, 30, '', short ? 10 : 12, { align: 'center' })
+      panel('tipPaper', (w - tipWidth) / 2, 112, tipWidth, 30, { color: 0x421e24, alpha: 0.94, children: [
+        panel(undefined, 0, 2, 3, 26, { color: 0xfa8649 }),
+        panel(undefined, tipWidth - 3, 2, 3, 26, { color: 0xfa8649 }),
+        label('tip', 4, 0, tipWidth - 8, 30, '', short ? 12 : 14, { align: 'center', color: GOLD, bold: true })
       ] })
     ] });
     const root = panel(undefined, 0, 0, 'fill', 'fill', { children: [
@@ -92,7 +96,7 @@ export function createHud(game, app, rules, pause) {
     view.deactivate();
     if (!onlyPaused) view.activate();
   }
-  function update() {
+  function update(threat) {
     const run = app.run;
     if (!run) return;
     const play = app.screen === 'play', boss = run.boss;
@@ -117,10 +121,11 @@ export function createHud(game, app, rules, pause) {
     state.pearls = run.pearls;
     state.boss = Boolean(boss);
     state.bossHp = boss ? boss.hp / boss.max : 0;
-    state.bossWords = boss ? t(boss.kind === 'yaksha' ? 'yaksha' : 'aoBing') : '';
+    state.bossWords = boss ? t(boss.kind === 'yaksha' ? 'yaksha' : 'aoBing') + '  ·  ' + Math.ceil(100 * boss.hp / boss.max) + '%' : '';
     state.alertWords = boss ? t(boss.kind === 'yaksha' ? 'bossYaksha' : 'bossAoBing') : '';
     state.alert = play && Boolean(boss) && elapsed <= 2.5;
-    state.tip = play && !boss && run.wave > 1 && elapsed <= 1.6 ? t('wavePrepare', { n: run.wave }) : '';
+    state.tip = play && threat && !state.alert ? t(threat === 'fuse' ? 'exitBlast' : 'exitLane')
+      : play && !boss && run.wave > 1 && elapsed <= 1.6 ? t('wavePrepare', { n: run.wave }) : '';
     onlyPaused = !play;
     state.showHints = play && !boss && run.wave === 1 && elapsed <= 4.5;
     if (state.showHints) {

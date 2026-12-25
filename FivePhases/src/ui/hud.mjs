@@ -4,6 +4,7 @@ import { createParagraphCache } from '@egret/engine/paragraph';
 import { createCanvasParagraphProvider } from '@egret/engine/web/paragraph';
 import { ELEMENT_INFO, ELEMENT_ORDER } from '../core/cards.mjs';
 import { ENERGY_CAP, STEPS_PER_TURN } from '../core/battle.mjs';
+import { forecastWords } from './forecast.mjs';
 import { ENERGY_SLOTS, STAGE } from '../view/layout.mjs';
 
 const C = {
@@ -87,7 +88,7 @@ function brief(effect) {
       +'染'+ELEMENT_INFO[effect.kind].name;
   }
 }
-function makeCard(card,name,x,y,bindings,paired) {
+function makeCard(card,name,x,y,bindings,paired,words) {
   const w=134,h=172,info=ELEMENT_INFO[card.element],light=ELEMENT_LIGHT[card.element];
   const ready=s=>shownEnergy(s,card.element)>=card.cost;
   const effectLines=card.effects.map(brief);
@@ -103,15 +104,16 @@ function makeCard(card,name,x,y,bindings,paired) {
     if(primary.scaleShield)effectLines.push('造成伤害');
   }
   const status=name+'-status',ribbon=name+'-ribbon';
-  bindings[ribbon]={visible:ready};
+  bindings[ribbon]={visible:s=>ready(s)||s.unlocks.includes(card.uid),
+    color:s=>ready(s)?0xffce72:0x91f3da};
   bindings[status]={
-    text:s=>ready(s)?'可出牌':s.unlocks.includes(card.uid)?'换后可出':`还差 ${card.cost-shownEnergy(s,card.element)}`,
-    color:s=>ready(s)?0x401f12:C.ivory,
+    text:s=>ready(s)?'可出牌':s.unlocks.includes(card.uid)?words.playable:`还差 ${card.cost-shownEnergy(s,card.element)}`,
+    color:s=>ready(s)||s.unlocks.includes(card.uid)?0x401f12:C.ivory,
   };
   const first=tint(C.ink,hex(info.deep),.52),charged=tint(C.ink,hex(info.deep),.97);
   const pulse=tint(C.ink,light,.55);
   bindings[name]={
-    color:s=>ready(s)?(s.pulse.has(card.element)?pulse:charged):first,
+    color:s=>s.unlocks.includes(card.uid)?pulse:ready(s)?(s.pulse.has(card.element)?pulse:charged):first,
   };
   return box(x,y,w,h,[
     art('slip',0,0,w,h),
@@ -154,15 +156,16 @@ const guideLines = [
 ];
 
 export function createHud({
-  game, audio, onCard, onEndTurn, onStart, onReward, onSkip, onRestart, onToggleMute, onGuide,
+  game, audio, onHint, onConfirm, onDetails, english = false, onCard, onEndTurn, onStart, onReward, onSkip, onRestart, onToggleMute, onGuide,
 }) {
+  const words = forecastWords(english);
   const provider = game.scope.use(createCanvasParagraphProvider({buildIdentity:'fivephases-system-cjk'}));
   const paragraphCache = game.scope.use(createParagraphCache(game.engine.assets,{
     provider,maxEntries:32,maxImageBytes:16*1024*1024,maxPendingJobs:24,
   }));
   const state = {
     battle:null,vitals:null,enemyStrike:null,resolving:false,hand:[],
-    unlocks:[],ready:false,progress:0,loadingLabel:'正在备阵…',
+    move:null,moveText:null,inspecting:false,unlocks:[],ready:false,progress:0,loadingLabel:'正在备阵…',
     bannerText:'',bannerLeft:0,chainText:'',chainLeft:0,
     cue:'',cueBoss:'',pulse:new Map(),
   };
@@ -294,12 +297,18 @@ export function createHud({
     word('steps',27,1530,233,90,'',26,{...CENTER,bold:true,color:C.gold}),
     ...button('hand-details',262,1530,228,90,'查看手牌',27),
     ...button('end-turn',501,1530,228,90,'结束回合',28,true),
-    panelName('banner-panel',23,280,399,58,{color:C.dark,alpha:.94,border:{color:C.edge,width:1.5}}),
-    word('banner',35,280,375,58,'',25,{...CENTER,color:C.gold,bold:true}),
-    panelName('attack-cue-panel',23,224,409,54,{color:0x59261e,alpha:.94,border:{color:C.gold,width:2}}),
-    word('attack-cue',35,224,385,54,'',26,{...CENTER,color:0xffde9d,bold:true}),
-    panelName('chain-panel',250,833,250,54,{color:C.dark,alpha:.94,border:{color:C.gold,width:2}}),
-    word('chain',250,833,250,54,'',27,{color:0xffdc8a,bold:true,align:'center'}),
+    // Forecast, chain, encounter and attack occupy the same free strip in
+    // turn. No board cell, hand control or portrait is a hit target for it.
+    art('vital',18,226,381,112),
+    ...button('hint',26,236,94,92,words.hint,25),
+    word('forecast-origin',123,241,162,40,'',24,{...CENTER,color:C.ivory,bold:true}),
+    word('forecast-result',123,279,162,40,'',24,{...CENTER,color:C.gold,bold:true}),
+    {type:'button',name:'confirm',x:289,y:236,width:94,height:92,text:words.confirm,size:25,color:C.redDeep,textColor:C.ivory},
+    {...art('seal',289,236,94,92),name:'confirm-rim'},
+    word('banner',123,237,250,90,'',23,{...CENTER,color:C.gold,bold:true}),
+    panelName('attack-cue-panel',121,240,252,84,{color:0x59261e,alpha:.94,border:{color:C.gold,width:2}}),
+    word('attack-cue',121,240,252,84,'',23,{...CENTER,color:0xffde9d,bold:true}),
+    word('chain',121,237,253,90,'',30,{...DISPLAY,...CENTER,color:0xffdc8a}),
   ];
   const combatBindings = {
     'encounter':{text:s=>ENCOUNTER[currentEnemy(s)?.id] ?? currentEnemy(s)?.title ?? ''},
@@ -317,12 +326,17 @@ export function createHud({
     'hand-details':{disabled:s=>!s.hand.length,tap:()=>openDetails()},
     steps:{text:s=>`剩余步数 ${'◆'.repeat(Math.max(0,Math.min(STEPS_PER_TURN,stepCount(s))))}${'◇'.repeat(Math.max(0,STEPS_PER_TURN-stepCount(s)))}`},
     'end-turn':{disabled:actionLocked,tap:()=>onEndTurn?.()},
-    'banner-panel':{visible:s=>s.bannerLeft>0},
-    banner:{text:s=>s.bannerText,visible:s=>s.bannerLeft>0},
+    hint:{text:s=>s.move?words.next:words.hint,disabled:s=>actionLocked(s)||stepCount(s)<=0,tap:()=>onHint?.()},
+    confirm:{visible:s=>Boolean(s.move),disabled:actionLocked,label:s=>s.moveText?.label??words.confirm,tap:()=>onConfirm?.()},
+    'confirm-rim':{visible:s=>Boolean(s.move)},
+    'forecast-origin':{visible:s=>s.inspecting,text:s=>s.moveText?.origin??words.unavailable},
+    'forecast-result':{visible:s=>s.inspecting,text:s=>s.moveText?.result??words.again},
+    'energy-label':{text:s=>s.move?words.energy:english?'Energy':'五行能量'},
+    banner:{text:s=>s.bannerLeft>0?s.bannerText:stepCount(s)<=0?words.play:words.note,
+      visible:s=>!s.inspecting&&!s.cue&&s.chainLeft<=0},
     'attack-cue-panel':{visible:s=>Boolean(s.cue),color:s=>({shanjiao:0x593b26,chijiao:0x21456b,hundun:0x5c3e23})[s.cueBoss]??0x59261e},
     'attack-cue':{text:s=>s.cue,visible:s=>Boolean(s.cue)},
-    'chain-panel':{visible:s=>s.chainLeft>0},
-    chain:{text:s=>s.chainText,visible:s=>s.chainLeft>0},
+    chain:{text:s=>s.chainText,visible:s=>!s.inspecting&&!s.cue&&s.chainLeft>0},
   };
   for (const [i, element] of ELEMENT_ORDER.entries()) {
     const info=ELEMENT_INFO[element],pos=ENERGY_SLOTS[i],light=ELEMENT_LIGHT[element];
@@ -333,8 +347,11 @@ export function createHud({
       emblem(element,x+3,y+6,44),
       word(name,x+48,y,72,56,'',25,{...CENTER,bold:true,color:light}),
     );
-    combatBindings[bg]={color:s=>s.pulse.has(element)?flash:shownEnergy(s,element)>=ENERGY_CAP?full:base};
-    combatBindings[name]={text:s=>`${info.name} ${shownEnergy(s,element)}`,
+    combatBindings[bg]={color:s=>s.pulse.has(element)||s.move?.gains[element]?flash:shownEnergy(s,element)>=ENERGY_CAP?full:base};
+    // In English the icon identifies the element and the accessible move
+    // description includes its full name. Keep the narrow counter numeric.
+    const prefix=english?'':info.name+' ';
+    combatBindings[name]={text:s=>prefix+(s.move?'+'+s.move.gains[element]:shownEnergy(s,element)),
       color:s=>shownEnergy(s,element)>=ENERGY_CAP?C.ivory:light};
   }
 
@@ -359,7 +376,7 @@ export function createHud({
       const name='hand-'+card.uid;
       const lifted=state.unlocks.includes(card.uid);
       const paired=links.length===2 && links.includes(card)?(links[0]===card?'left':'right'):null;
-      parts.push(makeCard(card,name,left+index*(width+gap),lifted?632:650,bindings,paired));
+      parts.push(makeCard(card,name,left+index*(width+gap),lifted?636:650,bindings,paired,words));
       bindings[name].tap=()=>{if(active==='battle' && !sub && !actionLocked(state))onCard?.(card.uid);};
       meta[name]={uid:card.uid,card:{...card}};
     });
@@ -377,6 +394,7 @@ export function createHud({
 
   function openDetails() {
     if (!state.hand.length || sub || active!=='battle') return;
+    onDetails?.();
     const height=251+state.hand.length*132;
     const top=Math.round((STAGE.height-height)/2);
     const pieces=[
@@ -412,6 +430,7 @@ export function createHud({
       art('filigree',105,410,540,42),
     ];
     guideLines.forEach(([heading,body],i)=>{
+      if(i===1)body=words.guide;
       const y=463+i*176;
       pieces.push(
         word(null,81,y+1,56,48,['壹','贰','叁','肆'][i],30,{...DISPLAY,...CENTER,color:0xc38b54}),
@@ -534,7 +553,8 @@ export function createHud({
     if(active!=='battle')return;
     const color=element?hex(ELEMENT_INFO[element].color):({damage:0xffc99a,heal:0x9de4a2,shield:0xf5d59d,info:C.ivory})[kind]??C.ivory;
     while(floats.length>=18)game.remove(floats.shift().node);
-    const node=game.text(String(value),{x,y,size:kind==='info'?27:37,color,align:'center',bold:true});
+    const node=game.text(String(value),{x,y,size:kind==='info'?27:37,color,align:'center',bold:true,
+      stroke:3,strokeColor:0x1c110a,shadow:{color:0x140b04,alpha:.9,offsetX:1,offsetY:4,blur:5}});
     floats.push({node,y,left:1.05});
   }
   function tick(dt) {
@@ -577,7 +597,12 @@ export function createHud({
   }
 
   return {
-    preview(ids) {
+    preview(move, inspecting=false) {
+      if(inspecting&&!state.inspecting)releaseFloats();
+      state.move=move;
+      state.moveText=move?words.detail(move,state.battle.board):null;
+      state.inspecting=inspecting;
+      const ids=move?.unlocks??[];
       if(ids.join()===state.unlocks.join())return;
       state.unlocks=ids;
       if(handView && active==='battle') rebuildHand();

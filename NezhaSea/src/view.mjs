@@ -1,5 +1,8 @@
 // Egret draws the shared actor atlas, combat telegraphs and pooled effects. The view reads the run and events.
 import { createBattleAtlas } from './actor-art.mjs';
+import { createShader2D, createShaderMaterial2D, prepareShaders2D } from '@egret/engine/shader2d';
+import { tideShader } from './tide-shader.mjs';
+import { BLAST, chargeProgress, chargeReach, inDanger } from './telegraph.mjs';
 import { ENEMIES } from './sim/data.mjs';
 import { PLAYER, specOf, statsOf } from './sim/world.mjs';
 
@@ -13,13 +16,32 @@ const EFFECT_LIMIT = 44;
 const POSE_RATE = { shrimp: 13, crab: 10, jelly: 5, shark: 9, puffer: 7, conch: 6, yaksha: 7, aoBing: 8 };
 const clamp = (value) => Math.max(0, Math.min(1, value));
 
-export function createView(game) {
+export function createView(game, sheet) {
   const layers = {
     warning: game.sprite(), drops: game.sprite(), body: game.sprite(), soldiers: game.sprite(),
     shots: game.sprite(), hero: game.sprite(), strokes: game.sprite(), words: game.sprite()
   };
-  let atlas;
-  const ready = createBattleAtlas(game).then((loaded) => { atlas = loaded; });
+  let atlas, wake, danger, material;
+  let shaderState = 'loading';
+  async function prepareTide() {
+    const shader = createShader2D(tideShader);
+    const candidate = createShaderMaterial2D(game.scope, { shader });
+    try {
+      const [report] = await prepareShaders2D(game, [candidate]);
+      if (report.state === 'ready') {
+        material = candidate;
+        shaderState = 'ready';
+        return;
+      }
+      console.warn('Sea lanes', report.messages);
+    } catch (error) {
+      console.warn('Sea lanes', error.message);
+    }
+    // Hosts without material support still display the atlas arrows and blast radius.
+    shaderState = 'atlas';
+    candidate.dispose();
+  }
+  const ready = Promise.all([createBattleAtlas(game, sheet), prepareTide()]).then(([loaded]) => { atlas = loaded; });
   const pools = new Map();
   const live = { soldiers: new Map(), drops: new Map(), shots: new Map(), spits: new Map() };
   const effects = [], numbers = [], textPool = [], wheels = [], body = [], trail = [];
@@ -72,6 +94,11 @@ export function createView(game) {
     node.rotation = rotation;
   }
 
+  function mark(node, kind, progress, urgent, motion = false) {
+    if (node.material !== material) node.material = material;
+    node.setShaderParameter('mark', [kind, progress, urgent ? 1 : 0, motion ? 1 : 0]);
+  }
+
   function renderHero(run, seconds, reduced) {
     const p = run.player;
     if (avatar?.key !== run.hero) {
@@ -81,6 +108,11 @@ export function createView(game) {
       lastY = p.y;
     }
     const moving = Math.abs(p.x - lastX) + Math.abs(p.y - lastY) > 0.27;
+    if (material) {
+      wake ??= take('waterWake', 'warning');
+      pose(wake.node, p.x, p.y + 32, 0.94, 0.49);
+      mark(wake.node, 0, reduced ? 0 : run.time * 2.8, danger, moving && !reduced);
+    }
     lastX = p.x;
     lastY = p.y;
     const face = Math.cos(p.facing);
@@ -92,7 +124,7 @@ export function createView(game) {
     // Switch on movement instead of rapidly alternating the two silhouettes.
     avatar.frame(moving && !reduced ? 1 : 0);
     const lift = 1 + cast * 0.09;
-    pose(avatar.node, p.x, p.y + hover, avatar.flip * lift, 1 - cast * 0.045, lean);
+    pose(avatar.node, p.x, p.y + hover, 1.12 * avatar.flip * lift, 1.12 * (1 - cast * 0.045), lean);
     avatar.node.alpha = p.guard > 0 ? 0.76 + 0.24 * clamp(1 - p.guard / PLAYER.guard) : 1;
   }
 
@@ -120,7 +152,7 @@ export function createView(game) {
     for (let i = index; i < wheels.length; i++) wheels[i].node.visible = false;
   }
 
-  function drawWarning(entry, enemy, run, reduced) {
+  function drawWarning(entry, enemy, run) {
     const spitting = enemy.kind === 'conch' && enemy.rising <= 0 && enemy.act > 0 && enemy.act < 0.28;
     const key = enemy.state === 'fuse' ? 'warning'
       : enemy.state === 'aim' ? 'aim'
@@ -133,13 +165,17 @@ export function createView(game) {
     entry.warning ??= take(key, 'warning');
     const { node } = entry.warning;
     const size = ENEMIES[enemy.kind].radius;
+    const threatened = inDanger(enemy, run.player);
+    if (threatened && (!danger || enemy.stateLeft < danger.stateLeft)) danger = enemy;
     if (key === 'aim') {
-      const reach = ENEMIES[enemy.kind].speed * (enemy.kind === 'shark' ? 2.38 : 2.4);
+      const reach = chargeReach(enemy);
       pose(node, enemy.x, enemy.y, reach / 84, size / 10, (enemy.dir ?? 0) * TURN);
-      node.alpha = reduced ? 0.78 : 0.78 + Math.sin(run.time * 19) * 0.10;
+      if (material) mark(node, 2, chargeProgress(enemy), threatened);
     } else if (key === 'warning') {
-      pose(node, enemy.x, enemy.y, 64 / 55);
-      node.alpha = 0.67 + 0.21 * clamp(1 - enemy.stateLeft / 0.75);
+      pose(node, enemy.x, enemy.y, BLAST / 55);
+      const progress = clamp(1 - enemy.stateLeft / 0.75);
+      if (material) mark(node, 1, progress, threatened);
+      else node.alpha = 0.67 + 0.21 * progress;
     } else if (key === 'spitAim') {
       const p = run.player;
       const turn = Math.atan2(p.y - enemy.y, p.x - enemy.x) * TURN;
@@ -170,7 +206,7 @@ export function createView(game) {
     const baseAngle = UPRIGHT.has(enemy.kind) ? (reduced ? 0 : Math.sin(cycle) * 4 + entry.flip * (charging ? 12 : 0)) : (aim ?? 0) * TURN;
     pose(entry.node, enemy.x, enemy.y + height, (UPRIGHT.has(enemy.kind) ? entry.flip : 1) * model * (1 + recoil), model * (1 - recoil), baseAngle);
     entry.node.alpha = Math.max(0.12, birth) * (1 - entry.hit * 0.22);
-    drawWarning(entry, enemy, run, reduced);
+    drawWarning(entry, enemy, run);
   }
 
   function renderDragon(run, seconds) {
@@ -216,7 +252,8 @@ export function createView(game) {
 
   function float(x, y, words, color, crit = false) {
     if (numbers.length >= 12) return;
-    const label = textPool.pop() ?? game.text('', {x: 0, y: 0, size: 15, color: PAPER, align: 'center', bold: true, layer: layers.words});
+    const label = textPool.pop() ?? game.text('', {x: 0, y: 0, size: 15, color: PAPER, align: 'center',
+      bold: true, stroke: 1.6, strokeColor: 0x071b23, layer: layers.words});
     label.text = words;
     label.color = color;
     label.size = crit ? 20 : 15;
@@ -347,6 +384,8 @@ export function createView(game) {
     for (const entry of wheels) entry.node.visible = false;
     for (const entry of body) if (entry) entry.node.visible = false;
     if (avatar) { give(avatar); avatar = null; }
+    if (wake) { give(wake); wake = null; }
+    danger = undefined;
     cast = 0;
     bodyClock = 0;
     dragonId = -1;
@@ -356,6 +395,8 @@ export function createView(game) {
   return {
     ready,
     clear,
+    get shaderState() { return shaderState; },
+    get threat() { return danger?.state; },
     async primeActorAtlas() {
       const loop = game.browser.loop;
       if (loop.state !== 'running') return;
@@ -378,10 +419,11 @@ export function createView(game) {
       if (!atlas) return;
       stamp++;
       const reduced = game.reducedMotion;
-      renderHero(run, seconds, reduced);
       renderWheels(run, reduced);
       renderDragon(run, seconds);
+      danger = undefined;
       sync(live.soldiers, run.enemies, (enemy) => enemy.kind, 'soldiers', (entry, enemy) => renderEnemy(entry, enemy, run, seconds, reduced));
+      renderHero(run, seconds, reduced);
       sync(live.drops, run.drops, (drop) => drop.value > 2 ? 'largePearl' : 'pearl', 'drops', (entry, drop) => {
         const pulse = reduced ? 0 : Math.sin(run.time * 5 + drop.id) * 0.08;
         const size = entry.key === 'largePearl' ? 1.22 : 0.95;
