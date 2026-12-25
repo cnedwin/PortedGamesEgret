@@ -21,6 +21,7 @@
 import { Bitmap, DisplayObjectContainer, SequencePlayer, Sprite, createSharedMaterial2D } from '@egret/engine';
 import { createSequenceController } from '@egret/engine/animation';
 import { createParticleEmitter } from '@egret/engine/particles';
+import { bowCharge } from './crossbow.mjs';
 import { HAUNT_ART, RES } from '../art/atlas.mjs';
 import { HAUNTS } from '../sim/data.mjs';
 import { FIELD, SOUL_FLIGHT } from '../sim/world.mjs';
@@ -133,6 +134,11 @@ export function createField(app, scope, world, art, { reducedMotion = false } = 
   // The crossbow turns about its grip, low on the stock.
   crossbow.anchorOffsetY = region('crossbow').height * 0.72;
   tower.y = FIELD.wallY + 2;
+  crossbow.material = app.bowMaterial;
+  // A forked lightning mark stays readable with motion or custom shaders off.
+  const chainMark = turretLayer.addChild(use(new Sprite()));
+  chainMark.graphics.lineStyle(2.5, LIGHTNING).moveTo(3, -7).lineTo(-3, 0).lineTo(3, 0).lineTo(-3, 7);
+  chainMark.visible = false;
   let recoil = 0;
 
   // ——— Pools: haunts by kind, bolts, spit, souls, cracks. ———
@@ -583,6 +589,11 @@ export function createField(app, scope, world, art, { reducedMotion = false } = 
       crossbow.x = world.turret.x - Math.cos(world.turret.aim) * recoil;
       crossbow.y = FIELD.turretY - Math.sin(world.turret.aim) * recoil;
       tower.x = world.turret.x;
+      const charge = bowCharge(world, reducedMotion);
+      if (app.bowMaterial) crossbow.setShaderParameter('charge', charge);
+      chainMark.visible = charge[1] === 1;
+      chainMark.x = tower.x;
+      chainMark.y = FIELD.turretY + 19;
       drawInk();
       drawWarnings();
       drawTrails();
