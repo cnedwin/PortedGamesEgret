@@ -72,7 +72,8 @@ export function decorateMarket(game,view){
       for(let i=0;i<slots;i++){
         const x=(i+.5)*step,weapon=weapons[i],active=i===trade?.slot;
         const edge=active?GOLD:weapon?MINT:0x517376;
-        const label=labels[i]??=game.text('',{layer:s,align:'center',baseline:'middle',color:0xffe5a8,bold:true,size:11*game.uiScale});
+        const label=labels[i]??=game.text('',{layer:s,align:'center',baseline:'middle',color:0xffe5a8,bold:true,
+          size:11*game.uiScale,stroke:1.5*game.uiScale,strokeColor:0x071b23});
         label.x=x;label.y=h*.88;
         label.text=(i+1)+(weapon?' · '+(weapon.tier+1):'');
         g.lineStyle(1,edge,.6).drawEllipse(x-1.3*r,y+.36*r,r*2.6,.94*r).lineStyle(0);

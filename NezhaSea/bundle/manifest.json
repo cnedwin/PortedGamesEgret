@@ -4,11 +4,11 @@
   "engine": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "inputs": {
     "index.html": "09ba0bc553de37dab7e32c5ecaa36366a1a1799a4c2147f2e4e24149c91160c6",
-    "src/actor-art.mjs": "6257713533290b8af309380a849764c9a21e6528c16276412f2aa7aa7247b80b",
+    "src/actor-art.mjs": "39533f66f556ae790a109f4e918e75d219c5a3ab529cb2b951a8cbf1a6cf38fd",
     "src/audio-render.mjs": "ee3296773ab4728d582fd4b2b44f1e89ee7be5d9effd07caba54a97a4dad4416",
     "src/audio-synth.mjs": "cf770cf6f1b2c833f900ce9d77f3cb38bb4bf10803d0dd9460a16fb223244190",
     "src/i18n.mjs": "cff4ae53eeec4d0a16bac7a6a8d325e3dd49415108836ecd3653a5579de8850e",
-    "src/lotus-market.mjs": "302b880acf7137f91a99868dfcd3c2d2037506d419e91ba0508100bdfc45eaf1",
+    "src/lotus-market.mjs": "c066354523bdb16b56add03e27e2dc5f52a0f34d7b8009cc1089f1c14a85cf9b",
     "src/main.mjs": "557ed3af995d8286bf16485c0a56ce101ce03734a6b061ab9d98460c05f9af9f",
     "src/paper-fleet.mjs": "8d5cc7316b889208757b57a696e1ceb46ceeb393fba74ebcf8908d4e0307cb6c",
     "src/present-static-screen.mjs": "64258af638caa922a9da336d266ebdc73ad6b4486d21447e438bea4795dff122",
@@ -22,7 +22,7 @@
     "src/ui-hud.mjs": "9f327c5461b83a5b672132ac1e8c5745fdfd8cbdff3267c3159b944b31919954",
     "src/ui-input.mjs": "763272d30c9a3bed12eda36b166ea1b7a4f09fb238034721eeade21b7f3b1366",
     "src/ui-layout.mjs": "3baf68983c30ad6cf95f1499a44f4bce1f62ce9c491c64e5e94f8e19ce644106",
-    "src/ui-market.mjs": "cd2e54551e7b215516dd32310ef427ff97a2a23ec9fc61aa17e4032965e2fe66",
+    "src/ui-market.mjs": "743a30dd1ef6db17733028025f1be08b4f863ee59c967f8a8f818467af7ce76b",
     "src/ui-screens.mjs": "3a683005b5196645a5df6692d173790f866f96afec85f60a1739b5d9c2ad1070",
     "src/view.mjs": "48fc75fa08589580dd79763d77c4134c0630fad0986f7cb9aabfb9b551475da7",
     "tools/launch-bundle/build.mjs": "f5654d791bd73b9fa20f3bcf0ee23cc85a62d4a2df02ccae000ce02f6f9549af",
@@ -426,6 +426,6 @@
     "chunk-XSENK5VY.mjs": "da36124306ffcee6b9124d168e854b5d6f28bcd52a209ee0ca060ef4391bbbf7",
     "chunk-Z46GJUKM.mjs": "0bb04a6cb4de05798c5dd7ece8c81d903520f4e54d1377450bc4158c07cfc80c",
     "chunk-ZR3CQCCF.mjs": "92a6ceb640e4b3e837e7c0a2f2aeea5bfbb6baa79c3e3ba9d4c4139ca39d0826",
-    "main.mjs": "2eb25d37ae9be4f742717bc45efee5f7fa71a6c1857a02d9f0d9377eefb5f627"
+    "main.mjs": "75bf7a4d443145dcfbfb697bf3caed7e231e3a37a4b93c49b69e74a047ac095d"
   }
 }
