@@ -189,7 +189,7 @@
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const source = query.has('source') || (local && !query.has('bundle'));
     try {
-      await import(source ? './src/main.mjs' : './bundle/game.mjs?v=122634af8a572a10');
+      await import(source ? './src/main.mjs' : './bundle/game.mjs?v=2d6e81e7c6421195');
     } catch (error) {
       globalThis.egretLaunch?.fail();
       console.warn('Launch failed', error);
