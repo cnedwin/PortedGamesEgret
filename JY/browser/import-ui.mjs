@@ -8,7 +8,7 @@ import { titleBranding as branding, titleHelpSections, titleArt } from "../web/j
 import { readPreferences, writePreferences, visualOptions } from '../web/jyx2/ui/native/preferences.mjs';
 import { downloadHostedPack, findHostedPack } from './hosted-pack.mjs';
 import { importGamePack, openPackStore } from './pack-import.mjs';
-import { createPreparationController, requirePackSupport, withPackAccess } from './preparation-controller.mjs';
+import { createPreparationController, registerPackWorker, requirePackSupport, withPackAccess } from './preparation-controller.mjs';
 
 const holder = document.querySelector('#native-title-holder');
 const starting = document.querySelector('#native-starting');
@@ -88,9 +88,10 @@ const controller = createPreparationController({
   async prepare({ source, signal, report }) {
     requirePackSupport();
     const worker = new URL('../browser-sw.mjs', import.meta.url);
+    const pendingPack = prepare(source, signal, report);
     const [registration, pack] = await Promise.all([
-      withPackAccess('service', () => navigator.serviceWorker.register(worker, { type: 'module', updateViaCache: 'none' })),
-      prepare(source, signal, report)
+      registerPackWorker(() => navigator.serviceWorker.register(worker, { type: 'module', updateViaCache: 'none' }), signal, pendingPack),
+      pendingPack
     ]);
     signal.throwIfAborted();
     report({ phase: 'worker' });

@@ -453,8 +453,7 @@ export const MATRIX = {
    "games": [
     {
      "game": "InquestScrolls",
-     "file": "InquestScrolls/src/view/type.mjs",
-     "via": "createManifestFontContentLoader → createFontContentLoader"
+     "file": "InquestScrolls/src/view/type.mjs"
     }
    ]
   },

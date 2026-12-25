@@ -189,6 +189,79 @@ test('stock bodies finish on a slow connection even when the external hero is un
   assert.ok(models.hero && models.lu && models.bow);
 });
 
+function publishedAssets(fetch, extras) {
+  return createSnowWebAssets({ demoStaticReady: Promise.resolve(), fetch, ...extras },
+    new URL('https://egret.com/Demo/SnowTemple/assets/'));
+}
+
+test('a delayed verified response retains the hero and all three prop maps', async t => {
+  const advance = steppedClock(t);
+  const gate = Promise.withResolvers();
+  const engine = await createEngine({ host: createWorld3DHost({}) });
+  t.after(() => engine.dispose());
+  const assets = publishedAssets(async (url, { signal }) => {
+    await gate.promise;
+    signal.throwIfAborted();
+    if (url.pathname.endsWith('index.json')) return Response.json({ hero: ['low'] });
+    return new Response(url.pathname.endsWith('.glb') ? hero : Uint8Array.of(1));
+  }, { Blob, createImageBitmap: async () => ({ width: 1, height: 1, close() {} }) });
+  const opening = loadOpeningCharacter(assets, engine, engine.createScope(), 'low');
+  const props = loadPropAtlas(assets, 'high');
+  await advance(42000);
+  gate.resolve();
+  assert.ok((await opening).hero.parts.length > 0);
+  const atlas = await props;
+  assert.equal(Object.keys(atlas.maps).length, 3);
+  atlas.dispose();
+});
+
+test('the stock pack tolerates a queued start and a stalled transfer recovered after integrity checks', async t => {
+  const advance = steppedClock(t);
+  const stock = await readFile(new URL('../assets/models-stock-characters.bin', import.meta.url));
+  const index = await readFile(new URL('../assets/models-stock-characters.json', import.meta.url));
+  let stream;
+  const assets = publishedAssets(async url => url.pathname.endsWith('.json')
+    ? new Response(index) : new Response(new ReadableStream({ start(c) { stream = c; } })));
+  const pending = loadStockCharacters(assets);
+  await advance(0);
+  for (const bytes of [stock.subarray(0, 512), stock.subarray(512)]) {
+    await advance(90000);
+    stream.enqueue(bytes);
+    await advance(0);
+  }
+  stream.close();
+  const models = await pending;
+  assert.ok(models.hero && models.lu && models.bow);
+});
+
+test('unresponsive stock requests still expire, empty chunks and page cancellation stay distinct', async t => {
+  const advance = steppedClock(t);
+  const index = await readFile(new URL('../assets/models-stock-characters.json', import.meta.url));
+  let stream;
+  const assets = publishedAssets(async url => url.pathname.endsWith('.json')
+    ? new Response(index) : new Response(new ReadableStream({ start(c) { stream = c; } })));
+  const hanging = assert.rejects(loadStockCharacters(assets), { name: 'TimeoutError', message: 'Stock character request timed out' });
+  await advance(0);
+  await advance(120000);
+  stream.enqueue(new Uint8Array());
+  await advance(0);
+  await advance(35001);
+  await hanging;
+  const page = new AbortController();
+  const stopped = assert.rejects(loadStockCharacters(assets, page.signal), { name: 'AbortError' });
+  await advance(0);
+  page.abort();
+  await stopped;
+});
+
+test('only the published Demo loader without Save-Data needs a verified retry window', () => {
+  const base = new URL('https://egret.com/Demo/SnowTemple/assets/');
+  assert.equal(createSnowWebAssets({}, base).recoveryIdleMs, undefined);
+  assert.equal(publishedAssets(null, { navigator: { connection: { saveData: true } } }).recoveryIdleMs, undefined);
+  assert.equal(createSnowWebAssets({ demoStaticReady: Promise.resolve() },
+    new URL('https://example.org/PortedGamesEgret/SnowTemple/assets/')).recoveryIdleMs, undefined);
+});
+
 test('atlas files have independent idle windows and release completed images on a partial stall', async t => {
   const advance = steppedClock(t);
   const streams = [], cancelled = [];

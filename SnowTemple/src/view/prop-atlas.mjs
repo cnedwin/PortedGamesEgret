@@ -7,7 +7,7 @@ const FILES = [['map', 'color', 'srgb'], ['normalMap', 'normal', 'linear'], ['me
 /** A disposable map set shared by all sculpted props. A failed optional load leaves vertex colour available. */
 export async function loadPropAtlas(assets, level, pageSignal) {
   const size = level === 'low' ? 'low' : 'high';
-  const deadlines = FILES.map(() => assetDeadline(pageSignal, 8000, 'Prop map request timed out', 20000));
+  const deadlines = FILES.map(() => assetDeadline(pageSignal, 8000, 'Prop map request timed out', 20000, assets.recoveryIdleMs));
   const loaded = [];
   const dispose = () => {
     for (const { texture, image } of loaded.splice(0)) {
@@ -20,6 +20,7 @@ export async function loadPropAtlas(assets, level, pageSignal) {
       const { signal, progress } = deadlines[index];
       signal.throwIfAborted();
       const { status, bytes } = await assets.readBytes(PATH + size + '-' + file + '.png', { signal, onProgress: progress });
+      deadlines[index].received();
       if (status < 200 || status >= 300) throw Error('Prop map HTTP ' + status);
       signal.throwIfAborted();
       const image = await assets.decodeImage(bytes, { mimeType: 'image/png', signal });
