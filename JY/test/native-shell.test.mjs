@@ -7,6 +7,34 @@ const {createPreferencesStore,normalizePreferences}=await import('../web/jyx2/ui
 const {createShellWords}=await import('../web/jyx2/ui/native/words.mjs');
 const {preparationPolicy,preparationStatus,normalizeSlots,buildTitle,slotCopy}=await import('../web/jyx2/ui/native/screens.mjs');
 
+test('both title documents can open a fresh surface after automatic WebGPU startup fails',async()=>{
+  const {startTitle}=await import('../web/jyx2/ui/native/theme.mjs');
+  const error=Object.assign(new Error('startup'),{
+    code:'ENGINE_START_FAILED',cause:{code:'WEBGPU_START_FAILED'}
+  });
+  const attempts=[];
+  const play=async options=>{
+    attempts.push(options);
+    if(options.backend!=='webgl2')throw error;
+    return options.parent;
+  };
+  for(const parent of [{},{}]){
+    assert.equal(await startTitle(play,{parent}),parent);
+    assert.equal(attempts.at(-2).parent,parent);
+    assert.equal(attempts.at(-1).backend,'webgl2');
+  }
+  assert.equal(attempts.length,4);
+  await assert.rejects(startTitle(play,{backend:'webgpu'}),e=>e===error);
+  await assert.rejects(startTitle(play,{canvas:{}}),e=>e===error);
+  assert.equal(attempts.length,6);
+  let calls=0;
+  const failure=new Error('application error');
+  await assert.rejects(startTitle(async()=>{calls++;throw failure},{}),e=>e===failure);
+  assert.equal(calls,1);
+  await assert.rejects(startTitle(async()=>{calls++;throw error},{}),e=>e===error);
+  assert.equal(calls,3);
+});
+
 test('legacy preferences migrate once into the native versioned store without deleting legacy data',()=>{
   const storage=createMemorySaveStorage();
   const old=JSON.stringify({visual:'classic',sound:false});

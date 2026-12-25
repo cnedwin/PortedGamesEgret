@@ -31,6 +31,19 @@ export const recommendedPlay = Object.freeze({
   fit:'expand', uiScale:Object.freeze({min:0.8,max:1.12}), pixelRatio:density, renderMode:'on-demand'
 });
 
+// The pack selector and the installed title are separate documents. Neither
+// can depend on a launcher global from the other. Let Play own both canvases.
+export async function startTitle(play, options) {
+  const settings = { ...recommendedPlay, ...options };
+  try {
+    return await play(settings);
+  } catch (error) {
+    if (settings.canvas || (settings.backend ?? 'auto') !== 'auto' ||
+        error?.code !== 'ENGINE_START_FAILED' || error.cause?.code !== 'WEBGPU_START_FAILED') throw error;
+    return play({ ...settings, backend: 'webgl2' });
+  }
+}
+
 const C = palette;
 const symbols = Object.freeze({
   'visual-jyx2':'mountain','visual-enhanced':'sparkles','visual-classic':'panels-top-left',

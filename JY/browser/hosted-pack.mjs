@@ -40,35 +40,108 @@ export async function findHostedPack(signal) {
   }
 }
 
-export async function downloadHostedPack({ url, bytes }, { signal, onProgress }) {
-  onProgress({ phase: 'downloading', done: 0, total: bytes });
-  const response = await fetch(url, { ...requestOptions, cache: 'no-store', signal });
+// The two sites publish the same immutable archive. Never build a secondary
+// request from a custom manifest URL or forward the player's query string.
+const publicArchive = 'https://egret.com/Demo/JY/data/jy-original.7z';
+const alternateArchive = 'https://cnedwin.github.io/PortedGamesEgret/JY/data/jy-original.7z';
+const archiveIntegrity = 'sha256-mgkZlFMCjNX8F5dxLvulsNPUB+EZD9ISuh+XByKiEHw=';
+
+async function readArchive(url, bytes, signal, report, extra) {
+  const response = await fetch(url, { ...requestOptions, cache: 'no-store', signal, ...extra });
   if (!response.ok || !response.body) throw Error('暂时无法下载在线游戏数据。');
 
   const reader = response.body.getReader();
   const chunks = [];
-  // The progress label only displays whole percentages. Avoid rebuilding
-  // every visible native screen for each stream chunk on a fast connection.
-  let received = 0, percent = 0;
+  let received = 0;
+  const cancelRead = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener('abort', cancelRead, { once: true });
   try {
+    signal?.throwIfAborted();
     while (true) {
       const { value, done } = await reader.read();
+      signal?.throwIfAborted();
       if (done) break;
+      if (!value.byteLength) continue;
       received += value.byteLength;
       if (received > bytes) throw Error('下载的文件大小与游戏数据配置不符。');
       chunks.push(value);
-      const next = Math.floor(received / bytes * 100);
-      if (next !== percent) {
-        percent = next;
-        onProgress({ phase: 'downloading', done: received, total: bytes });
-      }
+      report(received);
     }
   } catch (error) {
     await reader.cancel().catch(() => {});
     throw error;
   } finally {
+    signal?.removeEventListener('abort', cancelRead);
     reader.releaseLock();
   }
   if (received !== bytes) throw Error('在线游戏数据下载不完整。');
   return new Blob(chunks, { type: 'application/x-7z-compressed' });
+}
+
+export async function downloadHostedPack({ url, bytes }, { signal, onProgress }) {
+  signal?.throwIfAborted();
+  onProgress({ phase: 'downloading', done: 0, total: bytes });
+  // Keep the percentage monotonic across transfers and avoid rebuilding
+  // the native screen for each stream chunk.
+  let percent = 0;
+  const report = done => {
+    const next = Math.floor(done / bytes * 100);
+    if (next > percent) {
+      percent = next;
+      onProgress({ phase: 'downloading', done, total: bytes });
+    }
+  };
+  if (url?.href !== publicArchive || bytes !== 37440245 ||
+      globalThis.location?.origin !== 'https://egret.com' || !location.pathname.startsWith('/Demo/JY/') ||
+      globalThis.navigator?.connection?.saveData || !('integrity' in Request.prototype)) {
+    return readArchive(url, bytes, signal, report);
+  }
+
+  // Start just one verified backup on a broken connection or a sustained
+  // slow transfer. A failed or stale backup cannot terminate a healthy read.
+  const local = new AbortController(), backup = new AbortController();
+  let begin, watch, idle, deadline, received = 0, last = 0;
+  const requested = new Promise(resolve => { begin = resolve; });
+  const cancel = () => { local.abort(signal?.reason); backup.abort(signal?.reason); begin(); };
+  signal?.addEventListener('abort', cancel, { once: true });
+  function checkSpeed() {
+    if (received - last < 1024 * 1024) { begin(); return; }
+    last = received;
+    watch = setTimeout(checkSpeed, 6000);
+  }
+  function resetIdle() {
+    clearTimeout(idle);
+    idle = setTimeout(() => local.abort(new DOMException('Game data stalled.', 'TimeoutError')), 35000);
+  }
+  try {
+    signal?.throwIfAborted();
+    resetIdle();
+    watch = setTimeout(checkSpeed, 6000);
+    const primary = readArchive(url, bytes, local.signal, done => {
+      received = done;
+      resetIdle();
+      report(done);
+    }).catch(error => { begin(); throw error; });
+    const alternate = requested.then(() => {
+      clearTimeout(watch);
+      backup.signal.throwIfAborted();
+      if (navigator.connection?.saveData) throw Error('Save-Data');
+      deadline = setTimeout(() => backup.abort(), 90000);
+      // Fetch verifies the full response against this digest before exposing
+      // bytes. Keep both reads independent, without mixing partial archives.
+      return readArchive(alternateArchive, bytes, backup.signal, report, {
+        integrity: archiveIntegrity, mode: 'cors', referrerPolicy: 'no-referrer',
+      });
+    });
+    return await Promise.any([primary, alternate]);
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw error.errors?.[0] ?? error;
+  } finally {
+    clearTimeout(watch);
+    clearTimeout(idle);
+    clearTimeout(deadline);
+    signal?.removeEventListener('abort', cancel);
+    cancel();
+  }
 }
