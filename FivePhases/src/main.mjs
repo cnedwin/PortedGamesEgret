@@ -21,7 +21,8 @@ import { createBrowserSemantics } from '@egret/engine/web/semantics';
 
 import { BONDS, ENEMIES, addCard, canPlay, createBattle, endTurn, playCard, previewSwap, forecastSwap, movesFrom, nextForecast, rewardChoices, swapAndSettle } from './core/battle.mjs';
 import { ELEMENT_INFO, ELEMENT_ORDER, STARTER_DECK } from './core/cards.mjs';
-import { ATLAS_PORTRAITS, loadPortraitAtlas } from './portrait/atlas.mjs';
+import { loadPortraitAtlas } from './portrait/atlas.mjs';
+import { artUrl } from './view/art-url.mjs';
 import { createHud } from './ui/hud.mjs';
 import { createBoardInput } from './view/board-input.mjs';
 import { createAudio } from './view/audio.mjs';
@@ -39,7 +40,7 @@ const canvas = document.querySelector('#stage');
 const stageBox = document.querySelector('#stage-box');
 const semantics = createUiSemantics({ maxNodes: 2048 });
 const observeSpine = new URLSearchParams(location.search).has('spine-check');
-let boardInput, titleArt, battleArt, ready = false;
+let boardInput, titleArt, battleArt, enemyLayer, encounters, ready = false;
 let currentRewards = [];
 
 const audio = createAudio();
@@ -136,9 +137,9 @@ function coverBitmap(parent, scope, lease, verticalAlignment = 0.5) {
   return node;
 }
 
-function buildScene(game, atlases, arenaTexture, titleTexture, material) {
-  const { world: stage, scope } = game;
-  battleArt = stage.addChild(scope.use(new DisplayObjectContainer()));
+function buildArena(game, arenaTexture, tileTexture) {
+  const { scope } = game;
+  paintTile = createTilePainter({ Bitmap, Sprite, scope, textureLease: tileTexture });
   coverBitmap(battleArt, scope, arenaTexture);
 
   // 背景和整屏闪光固定在舞台上，避免贴边图形被镜头震动裁断。
@@ -146,27 +147,23 @@ function buildScene(game, atlases, arenaTexture, titleTexture, material) {
   paintBackdrop(backdrop.graphics);
   world = battleArt.addChild(scope.use(new DisplayObjectContainer()));
 
-  const enemyLayer = world.addChild(scope.use(new DisplayObjectContainer()));
-  for (const id of ENEMIES.map((entry) => entry.id)) {
-    const rig = buildPortrait({ ...atlases.get(id), Bitmap, Sprite, scope });
-    rig.holder.visible = false;
-    enemyLayer.addChild(rig.holder);
-    enemyRigs.set(id, rig);
-  }
-
+  enemyLayer = world.addChild(scope.use(new DisplayObjectContainer()));
   const heroLayer = world.addChild(scope.use(new DisplayObjectContainer()));
-  const fallback = buildPortrait({ ...atlases.get('fire'), Bitmap, Sprite, scope });
-  const holder = heroLayer.addChild(scope.use(new DisplayObjectContainer()));
-  hero = createSpinePortrait({ game, fallback, holder, observe: observeSpine });
-  hero.place(HERO_SPOT.x, HERO_SPOT.y, HERO_SPOT.width / hero.width);
+  heroLayer.addChild(hero.holder);
 
   const tray = world.addChild(scope.use(new Sprite()));
   paintBoardTray(tray.graphics);
   boardLayer = world.addChild(scope.use(new DisplayObjectContainer()));
-  fxLayer = world.addChild(scope.use(new DisplayObjectContainer()));
+  world.addChild(fxLayer);
   flashLayer = battleArt.addChild(scope.use(new DisplayObjectContainer()));
   fx = createFx({ Sprite, createSharedMaterial2D, scope, world, layer: fxLayer, flashLayer, reducedMotion: () => reducedMotion.matches });
+}
 
+function buildCover(game, titleTexture, material) {
+  const { world: stage, scope } = game;
+  battleArt = stage.addChild(scope.use(new DisplayObjectContainer()));
+  battleArt.visible = false;
+  fxLayer = scope.use(new DisplayObjectContainer());
   titleArt = stage.addChild(scope.use(new DisplayObjectContainer()));
   coverBitmap(titleArt, scope, titleTexture, 0.38);
   // Same dark-jade fade as the original cover, now rendered by Egret.
@@ -181,7 +178,6 @@ function buildScene(game, atlases, arenaTexture, titleTexture, material) {
     shade.graphics.beginFill(0x0d1715, alpha).drawRect(0, y, STAGE.width, STAGE.height / 72 + .1).endFill();
   }
   light = createPhaseLight({scope, title:titleArt, board:fxLayer, material, reduced:()=>reducedMotion.matches});
-  titleArt.visible = false;
 }
 
 // ── 一局的开始与结束 ────────────────────────────────────────────
@@ -241,11 +237,8 @@ function hideOverlays() {
   if (battleArt) battleArt.visible = true;
 }
 
-function beginRun() {
-  hideOverlays();
-  run = { index: 0, heroHp: 1000, extra: [], bestChain: 0 };
-  lock = null;
-  startBattle(0);
+function beginRun(index = 0) {
+  return encounters.enter({ index, heroHp: 1000, extra: [], bestChain: 0 });
 }
 
 /** 打完一关：先让演出把最后一帧画完，再切界面。 */
@@ -292,10 +285,8 @@ function chooseReward(id) {
 }
 
 function nextBattle() {
-  hideOverlays();
-  run.index += 1;
-  lock = null;
-  startBattle(run.index);
+  // The choice was already applied. Waiting or retrying must never grant it again.
+  return encounters.enter({ ...run, index: run.index + 1 });
 }
 
 function showOver(result) {
@@ -830,6 +821,109 @@ function retryGeometry(cause, attempt) {
   return false;
 }
 
+// An encounter uses four shared resources and exactly one opponent. Warm
+// requests never replace an open guide, an active fight or a retry panel.
+function streamEncounters(game, texture) {
+  const { scope } = game;
+  const asset = (label, load) => ({ label, load, request:null, ready:false, error:null });
+  const cancel = new AbortController();
+  scope.use({ dispose: () => cancel.abort() });
+  const portrait = id => loadPortraitAtlas(game.browser, id, url =>
+    fetch(url, { signal:AbortSignal.any([cancel.signal, AbortSignal.timeout(20000)]) }));
+  const tiles = asset('棋子图集', () => texture('tiles.webp'));
+  const arena = asset('战场绘卷', () => texture('arena.webp'));
+  const player = asset('主角立绘', async () => {
+    const atlas = await portrait('fire');
+    if (scope.state !== 'open') return;
+    const fallback = buildPortrait({ ...atlas, Bitmap, Sprite, scope });
+    const holder = scope.use(new DisplayObjectContainer());
+    hero = createSpinePortrait({ game, fallback, holder, observe: observeSpine });
+    hero.place(HERO_SPOT.x, HERO_SPOT.y, HERO_SPOT.width / hero.width);
+    // The layered portrait is playable while optional Spine content arrives.
+    void hero.load();
+  });
+  const common = [tiles, arena, player, asset('战斗界面', () => hud.prepareArt('battle'))];
+  const opponents = ENEMIES.map(({ id, name }) => asset(name + '立绘', () => portrait(id)));
+  let current, warming = false;
+
+  function warm(item) {
+    // Remember a prefetch failure until this encounter is requested. A
+    // successful sibling retains its lease and never needs another request.
+    return item.request ??= Promise.resolve().then(item.load).then(value => {
+      item.value = value;
+      item.ready = true;
+    }, cause => { item.error = cause ?? new Error(item.label); });
+  }
+
+  async function prefetchRemaining() {
+    if (warming) return;
+    warming = true;
+    for (const opponent of opponents.slice(1)) {
+      if (scope.state !== 'open') return;
+      await warm(opponent);
+    }
+  }
+
+  async function enter(next) {
+    const opponent = opponents[next.index];
+    if (!opponent) throw new RangeError('未知关卡');
+    current = next;
+    const needed = [...common, opponent];
+    const pending = needed.filter(item => !item.ready);
+    if (pending.length) {
+      sequence.clear();
+      boardInput.cancel();
+      lock = 'loading';
+      battleArt.visible = titleArt.visible = false;
+      const progress = () => {
+        const active = needed.filter(item => !item.ready);
+        if (active.length && current === next && lock === 'loading' && scope.state === 'open') {
+          hud.showLoading((needed.length - active.length) / needed.length,
+            '第 ' + (next.index + 1) + ' 阵 · ' + active[0].label);
+        }
+      };
+      progress();
+      try {
+        await Promise.all(pending.map(async item => {
+          await warm(item);
+          if (item.error) throw item.error;
+          progress();
+        }));
+      } catch (cause) {
+        if (current !== next || scope.state !== 'open') return;
+        lock = 'retry';
+        hud.showError('第 ' + (next.index + 1) + ' 阵 · ' + describe(cause), () => {
+          if (current !== next || lock !== 'retry') return;
+          for (const item of needed) if (item.error) item.request = item.error = null;
+          void enter({ ...next });
+        });
+        return;
+      }
+      if (current !== next || scope.state !== 'open') return;
+    }
+
+    if (!world) buildArena(game, arena.value, tiles.value);
+    const { id } = ENEMIES[next.index];
+    if (!enemyRigs.has(id)) {
+      const rig = buildPortrait({ ...opponent.value, Bitmap, Sprite, scope });
+      enemyLayer.addChild(rig.holder);
+      enemyRigs.set(id, rig);
+    }
+    hideOverlays();
+    run = next;
+    lock = null;
+    startBattle(next.index);
+    void prefetchRemaining();
+  }
+
+  return {
+    enter,
+    preload() {
+      for (const item of [...common, opponents[0]]) void warm(item);
+    },
+  };
+}
+
 async function boot() {
   const game = await enginePlay({
     canvas, parent: stageBox,
@@ -861,34 +955,27 @@ async function boot() {
     onError: report
   });
 
-  // The native loading view reflects actual resource completion. Keep concurrent
-  // image decoding below the engine's four-job budget.
+  // Load only what the title and its guide need. Keep battle traffic off
+  // the browser's four image slots until the cover can really be used.
   globalThis.egretLaunch?.stage('assets');
   let complete = 0;
   const step = (promise, label) => promise.then(value => {
-    ++complete;
-    // Late siblings of a refused asset must never replace the actionable error view.
     if (hud.active === 'loading') {
-      hud.showLoading(complete / 8, label);
-      globalThis.egretLaunch?.stage('assets', complete / 8);
+      const progress = ++complete / 3;
+      hud.showLoading(progress, label);
+      globalThis.egretLaunch?.stage('assets', progress);
     }
     return value;
   });
-  const texture = file => game.browser.loadTexture(new URL('../assets/art/' + file, import.meta.url).href);
-  const [tileTexture, arenaTexture, titleTexture, loadedPortraits, material] = await Promise.all([
-    step(texture('tiles.png'), '棋子图集'),
-    step(texture('arena.webp'), '战场绘卷'),
+  const texture = file => game.browser.loadTexture(artUrl(file));
+  const [titleTexture, material] = await Promise.all([
     step(texture('title.webp'), '封面绘卷'),
-    Promise.all(ATLAS_PORTRAITS.map(id => step(loadPortraitAtlas(game.browser,id), '角色立绘'))),
-    preparePhaseLight(game),
-    step(hud.prepareArt(), '界面纹饰'),
+    step(preparePhaseLight(game), '五行光效'),
+    step(hud.prepareArt('title'), '界面纹饰'),
   ]);
   globalThis.egretLaunch?.stage('scene');
-  paintTile = createTilePainter({ Bitmap, Sprite, scope: gameScope, textureLease: tileTexture });
-  const atlases = new Map(loadedPortraits.map(data => [data.portrait.id, data]));
-  buildScene(game, atlases, arenaTexture, titleTexture, material);
-  run = { index: 0, heroHp: 1000, extra: [], bestChain: 0 };
-  startBattle(0);
+  buildCover(game, titleTexture, material);
+  encounters = streamEncounters(game, texture);
   audio.setScene('title');
   bindTouch(game);
   canvas.addEventListener('keydown', observeModifiers, { passive:true });
@@ -896,9 +983,6 @@ async function boot() {
   const visibility = () => { if (document.hidden) { boardInput.cancel(); clearSelection(); } };
   document.addEventListener('visibilitychange', visibility);
   game.scope.use({dispose: () => document.removeEventListener('visibilitychange', visibility)});
-  titleArt.visible = true;
-  // The opaque title covers the fight completely. Do not submit or animate it underneath.
-  battleArt.visible = false;
   globalThis.egretLaunch?.stage('ui');
   hud.setReady(true);
   await hud.showTitle();
@@ -908,8 +992,9 @@ async function boot() {
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   await globalThis.egretLaunch?.ready();
   ready = true;
-  if (observeSpine) window.__spine43 = Object.freeze({ snapshot: () => hero.snapshot() });
-  void hero.load();
+  if (observeSpine) window.__spine43 = Object.freeze({
+    snapshot: () => hero?.snapshot() ?? { state:'loading', renderer:'layers', geometry:null },
+  });
 
   function start() {
     if (!ready || (lock !== 'title' && lock !== 'over')) return;
@@ -957,19 +1042,17 @@ async function boot() {
       if (target) target.visible = value !== false;
       if (which === 'fx' && flashLayer) flashLayer.visible = value !== false;
     },
-    start: beginRun,
+    start: () => beginRun(),
     /** 直接跳到第 n 关，调美术和验收用。 */
     stage(index) {
-      hideOverlays();
-      run = { index, heroHp: 1000, extra: [], bestChain: 0 };
-      lock = null;
-      startBattle(index);
+      return beginRun(index);
     },
     swap: runSwap,
     play: tryPlay,
     endTurn: tryEndTurn,
     /** 找一个当前能消的交换，给自动化测试和"发呆时给个提示"用。 */
     hint() {
+      if (!battle) return null;
       for (let i = 0; i < BOARD.size * BOARD.size; i += 1) {
         for (const j of [i + 1, i + BOARD.size]) {
           if (j >= BOARD.size * BOARD.size) continue;
@@ -995,7 +1078,7 @@ async function boot() {
       };
     },
   };
-
+  encounters.preload();
 }
 
 let updateFaults = 0;
@@ -1015,6 +1098,7 @@ function update(seconds, game) {
       light.tick(Math.max(0, seconds));
       return;
     }
+    if (lock === 'loading' || lock === 'retry') return;
     light.tick(dt);
     updatePreview(game);
     sequence.update(dt);

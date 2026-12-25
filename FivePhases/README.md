@@ -32,6 +32,20 @@ The gold arrow shows the current choice, white arrows show alternatives, and bra
 
 ## 怎么跑 · Running
 
+默认入口使用从本游戏源码和自带引擎构建的 ES 模块。用 `?source=1` 对照源码模式。标题可以先打开说明与声音选项，此时第一关在后台准备。进入战斗后按序预取后两关，失败可以在当前进度重试。诊断接口的 `ready` 表示标题可操作。需要读取棋盘时先开阵，等待 `lock === null && !busy`。
+
+The default entry loads split ES modules built from these sources and the local engine. Use `?source=1` for the source route. Title controls are available while the first fight loads. The next opponents preload in order during play. Retry keeps the current run. For automation, `ready` means an interactive title. Start the run and wait for `lock === null && !busy` before inspecting the board.
+
+在游戏目录重建和复测 · Rebuild and verify in this game directory
+
+```sh
+npm ci --prefix tools/launch --ignore-scripts
+node tools/launch/build.mjs
+node --test test/launch.test.mjs
+node test/streaming.mjs
+node test/spine-route.mjs --delay-ms 1600
+```
+
 ```bash
 npx serve .            # 或 python -m http.server，起在仓库根目录
 # 打开 /FivePhases/

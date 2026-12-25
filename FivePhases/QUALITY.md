@@ -1,5 +1,23 @@
 # 品质验收 · Quality — FivePhases · 五行牌阵
 
+## 2026-12-25 · 分段启动和原地恢复 · Streaming and recovery
+
+Windows Edge 159.0.4402.78，405×800，空缓存，下载 10 Mbps、上传 5 Mbps、延迟 40 ms，CPU 不降速。按旧、新、新、旧顺序各开新上下文，从导航开始计时，标题可操作就点「开阵」。旧版为 `7773fe0e`。每列两次，不能据此推算公网用时。
+
+Windows Edge 159.0.4402.78, 405×800, fresh contexts in ABBA order, 10/5 Mbps, 40 ms latency, no CPU throttling. Start immediately from the interactive title. Times include navigation. The previous build is `7773fe0e`. Two local trials per build do not predict a public connection.
+
+| 检查 · Check | 原版 · Before | 分段 · Staged |
+| --- | --- | --- |
+| 标题可操作 · Title usable | 11.182 / 9.137 s | 1.985 / 1.958 s |
+| 首次可交换 · First playable board | 11.805 / 9.341 s | 3.644 / 3.572 s |
+| 标题已完成请求数及传输量 · Completed title resources and transferSize | 345 / 8.37 MB | 40 / 1.63 MB |
+| 首局累计请求数及传输量 · Cumulative first board | 347 / 8.37 MB | 55 / 3.50 MB |
+| 完成立绘图集数（标题 → 首局） · Portrait atlases (title → board) | 4 → 4 | 0 → 2 |
+
+原生界面 13 项和 Node 104 项通过。分段测试拦截画饰、首关和第二关立绘，重试保留说明页、731 点气血和一次奖励。修正了取消信号不兼容及装饰降级后缺少重试入口。既有截图基线未动。质量检查 E2 拦截 21 项后有重试，F1 标题 p95 4.3 ms（691 帧），L1 在 CPU 四倍减速下 1.6 秒。I1 仍缺完整英文。
+
+All 13 browser checks and 104 Node tests passed. The streaming test interrupts cover art and two portrait loads. Retry preserves the guide, 731 HP and exactly one reward. A browser cancellation mismatch and missing decoration retry were corrected. Screenshot baselines are unchanged. E2 offered retry with 21 blocked requests. F1 measured title p95 at 4.3 ms over 691 frames. L1 measured 1.6 s at 4× CPU slowdown. Full English coverage (I1) remains open.
+
 ## 2026-12-25 · 白鹭 7.5.0 观阵 · Move previews
 
 Windows 无头 Edge 159.0.4402.78，SwiftShader。统一检查中，静止标题的动画帧间隔 p95 为 4.2 ms（820 帧），限速启动 L1 为 1.5 秒（1.1 MB）。标题扫光结束后，在时钟继续运行的 4 秒抽样内，新增绘制提交为零。进入战斗后恢复绘制。以上不代表消除时的帧率或手机性能。

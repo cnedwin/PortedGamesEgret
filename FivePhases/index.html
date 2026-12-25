@@ -103,6 +103,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="license" href="docs/SPINE-RUNTIMES-LICENSE.txt" title="Spine Runtime Exhibit A">
   <link rel="license" href="vendor/@esotericsoftware__spine-core/LICENSE" title="Spine Runtimes License Agreement">
+  <link rel="preload" as="fetch" href="./assets/art/title.webp" crossorigin>
   <script type="importmap">
     {
       "imports": {
@@ -143,6 +144,20 @@
       }
     }
   </script>
+  <!-- launch imports -->
+  <link rel="modulepreload" href="./bundle/play/main.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-PI56ROS3.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-2ZQXV45Y.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-T52FNQBK.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-E6XIYMNI.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-6IQBX5JY.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-6LHUYLTB.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-ESP2V6YE.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-LBENKUHU.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-RBSPTLBV.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-BTY2EAHP.mjs">
+  <link rel="modulepreload" href="./bundle/play/m-Z2LIQHIZ.mjs">
+  <!-- end launch imports -->
 </head>
 <body>
   <main id="app">
@@ -153,7 +168,8 @@
   </main>
   <!-- Only the pre-engine boot fallback is HTML. All active game interfaces are Egret views. -->
   <script type="module">
-    import('./src/main.mjs').catch(cause => {
+    const source = new URLSearchParams(location.search).get('source') === '1';
+    import(source ? './src/main.mjs' : './bundle/play/main.mjs').catch(cause => {
       globalThis.egretLaunch?.fail();
       console.error(cause);
       const status = document.querySelector('#boot');

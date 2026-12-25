@@ -55,7 +55,7 @@ test('runtime requests one engine texture lease for a complete portrait', async 
   const rig = await loadPortraitAtlas(game, 'shanjiao', manifest);
   assert.equal(rig.textureLease, textureLease);
   assert.equal(rig.portrait.parts.length, 2);
-  assert.deepEqual(calls.map((url) => url.split('/').slice(-2)), [['shanjiao', 'rig.json'], ['shanjiao', 'atlas.png']]);
+  assert.deepEqual(calls.map((url) => url.split('/').slice(-2)), [['shanjiao', 'rig.json'], ['shanjiao', 'atlas.webp']]);
 });
 
 test('checked-in Spine files have the current motion tracks and cues for all portraits', async () => {
