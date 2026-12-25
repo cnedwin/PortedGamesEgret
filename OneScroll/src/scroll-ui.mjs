@@ -909,10 +909,10 @@ export function createScrollUI(game, actions, savedLeaf) {
     const showMist = view.transition > 0.015;
     mount(game.ui, title, showTitle);
     titleFade.visible = !view.coverReady;
-    mount(title, fresh.face, Boolean(view.leaf));
+    mount(title, fresh.face, Boolean(view.leaf) && !view.pendingBegin);
     bookmark.visible = Boolean(view.leaf);
     put(bookmarkText, view.leaf ? translate('上回 · ') + translate(view.leaf) : '', 190);
-    put(start.text, view.leaf ? '接着上回看' : '展 开 游 记', 130);
+    put(start.text, view.pendingBegin ? '正在铺开画卷…' : view.leaf ? '接着上回看' : '展 开 游 记', 130);
     mount(game.ui, storageNote, !view.storageReady && !view.panel);
     waves.visible = !view.muted;
     muted.visible = view.muted;

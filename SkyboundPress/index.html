@@ -11,7 +11,7 @@ html,body,#frame,#stage {width:100%;height:100%;margin:0;overflow:hidden;touch-a
 canvas {display:block;outline:0}
 #loading {position:absolute;inset:0;display:grid;place-items:center;z-index:4;color:#143f42;background:#efe9d8;font:600 22px/1.6 Songti SC,serif;letter-spacing:.14em;overflow-wrap:anywhere}
 </style>
-<script>(function launch(zh, en, base, glow, light) {
+<script>(function launch(zh, en, base, glow, light, folder) {
   const english = /^en\b/i.test(new URLSearchParams(location.search).get('lang') || navigator.language);
   const title = english ? en : zh;
   const steps = english ? ['Loading game', 'Loading assets', 'Preparing scene', 'Preparing controls', 'Ready']
@@ -31,6 +31,11 @@ canvas {display:block;outline:0}
     i:after{content:"";display:block;width:42px;height:100%;background:linear-gradient(90deg,transparent,#fff,transparent);animation:shine 1.6s linear infinite}
     span{display:block;letter-spacing:.08em}
     a{color:inherit;display:inline-block;padding:12px}
+    aside{margin-top:10px;font-size:13px;color:#fff7e6}
+    aside a{display:block;line-height:22px;font-size:15px;font-weight:700;background:#fff7e6;color:#142131;border-radius:9px;text-decoration:none;margin-bottom:6px}
+    aside a:focus-visible{outline:3px solid currentColor;box-shadow:0 0 0 6px white}
+    section:has(aside){max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 28px);overflow:auto;padding:7px}
+    @media(max-height:420px){section:has(aside) svg{height:36px}}
     @keyframes shine{from{transform:translateX(-45px)}to{transform:translateX(360px)}}
     @media(prefers-reduced-motion:reduce){i:after{animation:none}:host,i{transition:none}}
   </style><section>
@@ -65,12 +70,29 @@ canvas {display:block;outline:0}
   }
   stage('boot');
   document.documentElement.append(host);
+  // Keep the original save origin unless the player explicitly chooses another site.
+  const path = '/Demo/' + encodeURIComponent(folder) + '/';
+  const official = location.origin === 'https://egret.com' &&
+    (location.pathname === path || location.pathname === path + 'index.html');
+  function alternate(useEnglish = english) {
+    if (!official) return null;
+    const note = document.createElement('aside');
+    note.setAttribute('aria-live', 'polite');
+    const backup = document.createElement('a');
+    backup.href = 'https://cnedwin.github.io/PortedGamesEgret/' + encodeURIComponent(folder) + '/';
+    backup.rel = 'noreferrer';
+    backup.textContent = useEnglish ? 'Play on GitHub Pages' : '在备用站玩这款游戏';
+    note.append(backup, useEnglish ? 'Saves are separate. Continue your save on this site.' : '两站存档独立。要继续本站存档，请留在此页。');
+    return note;
+  }
   const slow = setTimeout(() => {
+    const section = ui.querySelector('section');
+    if (official) section.append(alternate());
     const link = document.createElement('a');
     link.href = location.href;
     link.textContent = english ? 'Taking too long? Reload' : '加载过久？重新加载';
-    ui.querySelector('section').append(link);
-  }, 30000);
+    section.append(link);
+  }, official ? 12000 : 30000);
   function fail() {
     if (ended) return;
     ended = true;
@@ -100,8 +122,8 @@ canvas {display:block;outline:0}
   }
   addEventListener('error', onError, true);
   addEventListener('unhandledrejection', fail);
-  globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail };
-})("云上活字局","Skybound Press","#111d32","#315c85","#a7f9dc");
+  globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail, alternate };
+})("云上活字局","Skybound Press","#111d32","#315c85","#a7f9dc","SkyboundPress");
 (function installRecovery(game) {
   const launch = globalThis.egretLaunch;
   const host = document.getElementById('egret-launch');
