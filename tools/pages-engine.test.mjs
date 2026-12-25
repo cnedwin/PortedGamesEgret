@@ -55,6 +55,23 @@ async function site(t, names = ['First', 'Second']) {
   return { source, root, compact: () => compactPagesEngine(root, source, pins) };
 }
 
+test('the reviewed Blob worker cannot authorize a new module, a changed URL or a different revision', async t => {
+  const pin = 'cb6e72e1a232a1fc286035f053b1d065e3c8ed68';
+  const file = 'engine/dist/web/ktx2/BrowserKtx2.js';
+  const original = read(new URL('../shared/egret/' + pin + '/' + file, import.meta.url));
+  const { source } = await site(t);
+  const path = join(source, 'shared/egret', pin);
+  put(join(path, file), original);
+  assert.deepEqual(inspectSnapshot(source, pin).unsupported, []);
+  put(join(path, file), original.replace('new Worker(script,', "new Worker('./worker.js',"));
+  assert.deepEqual(inspectSnapshot(source, pin).unsupported, [file]);
+  put(join(path, file), original);
+  put(join(path, entry), original);
+  assert.deepEqual(inspectSnapshot(source, pin).unsupported, [entry]);
+  put(join(source, 'shared/egret', revision, file), original);
+  assert.deepEqual(inspectSnapshot(source, revision).unsupported, [file]);
+});
+
 test('only import map targets change, with one module instance across old and new URLs', async t => {
   const { root, source, compact } = await site(t);
   const before = await checkSiteSize(root);
