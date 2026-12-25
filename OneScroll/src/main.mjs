@@ -11,12 +11,15 @@ import { createScrollUI, WIDTH, HEIGHT } from './scroll-ui.mjs';
 import { addGriddle, createCover } from './scroll-assets.mjs';
 import { createScrollProfile } from './scroll-profile.mjs';
 import { createSoundscape } from './soundscape.mjs';
+import { retryTransfer } from './transfer.mjs';
 
 import { positionCamera, positionPortrait, walkAxes, inkStroke, createDragTrace } from './framing.mjs';
 import { inkFinish } from './ink-light.mjs';
 
 const parent = document.querySelector('#game');
 const loading = document.querySelector('#loading');
+// A world asset can fail after the title has replaced the launch cover.
+const alternate = globalThis.egretLaunch?.alternate?.(english);
 let startupFailed = false;
 const testMode = new URLSearchParams(location.search).get('verify') === '1';
 const districtNames = { river: '衢州 · 水亭门', huizhou: '徽州 · 印坊', temple: '衢州 · 南孔书屋' };
@@ -45,15 +48,17 @@ async function start() {
   globalThis.egretLaunch?.stage('assets');
   // World textures may fail before the 2D host has even started. Subscribe
   // immediately so the failure is handled even if host creation also fails.
+  const texture = (name, options) => retryTransfer(() => loadTexture3D(art(name), options));
   const texturesPromise = Promise.all([
-    loadTexture3D(art('dawn.jpg'), { wrapS: 'clamp', wrapT: 'clamp' }),
-    loadTexture3D(art('limestone.jpg'), { anisotropy: 4 }),
-    loadTexture3D(art('maple.png'), { wrapS: 'clamp', wrapT: 'clamp' }),
-    loadTexture3D(art('lane-cloth.png'), { wrapS: 'clamp', wrapT: 'clamp', flipY: false, anisotropy: 2 })
+    texture('dawn.jpg', { wrapS: 'clamp', wrapT: 'clamp' }),
+    texture('limestone.jpg', { anisotropy: 4 }),
+    texture('maple.png', { wrapS: 'clamp', wrapT: 'clamp' }),
+    texture('lane-cloth.png', { wrapS: 'clamp', wrapT: 'clamp', flipY: false, anisotropy: 2 })
   ]).catch(fail);
   let world = null;
   let worldWarmed = false;
   let pendingBegin = false;
+  let freshVolume = false;
   const expedition = createExpedition();
   const state = expedition.state;
   const storage = browserStorage();
@@ -119,9 +124,10 @@ async function start() {
   }
 
   function showDistrict() {
-    if (district === state.district) return;
+    // An early resume must still switch the scene after its textures arrive.
+    if (!world || district === state.district) return;
     district = state.district;
-    world?.showDistrict(district);
+    world.showDistrict(district);
     soundscape.setDistrict(district);
     motionX = state.x;
     motionZ = state.z;
@@ -138,6 +144,8 @@ async function start() {
   }
 
   function enterGameView() {
+    // A failed download must not erase the previous bookmark.
+    if (freshVolume) volumes.save(null);
     mode = 'game';
     if (resuming) {
       showDistrict();
@@ -152,10 +160,10 @@ async function start() {
   }
 
   function begin(fresh = false) {
-    if (mode === 'game' || pendingBegin) return;
-    if (fresh) volumes.save(null);
-    resuming = restoreVolume(expedition, volumes.current);
-    lastSeal = volumes.current?.lastSeal ?? null;
+    if (mode === 'game' || pendingBegin || startupFailed) return;
+    freshVolume = fresh;
+    resuming = !fresh && restoreVolume(expedition, volumes.current);
+    lastSeal = fresh ? null : volumes.current?.lastSeal ?? null;
     announcedSeals = new Set(earnedSeals(state));
     profile?.firstTap();
     soundscape.start(district);
@@ -454,6 +462,7 @@ async function start() {
     },
     world: () => undefined,
     update(dt) {
+      if (startupFailed) return;
       frame++;
       // Include the first warm 3D submission. If the cover is unavailable the live scene is the backdrop.
       if (!startupFailed && !loading.hidden && titleReady && renderer.info.frame > 0) {
@@ -538,7 +547,7 @@ async function start() {
       const [heading, lines] = panelWords(screen, evaluation);
       cover.show(mode === 'title');
       ui.draw({
-        leaf: leafTitle(volumes.current), storageReady: volumes.available, resuming, stampTime, calm,
+        leaf: leafTitle(volumes.current), storageReady: volumes.available, pendingBegin, resuming, stampTime, calm,
         sealName: sealTitles[lastSeal], mode, muted, closePortrait, coverReady: cover.ready, panel: screen, journalTab,
         district: districtNames[district], hint: hint(), context: walking ? expedition.context() : '',
         heading, lines, turn: state.printTurn, printPass: state.printPass, printFeedback: state.printFeedback,
@@ -586,6 +595,8 @@ function fail(error) {
   retry.textContent = words('重新加载游记');
   retry.onclick = () => location.reload();
   loading.append(retry);
+  if (alternate) loading.append(alternate);
+  for (const child of parent.children) if (child !== loading) child.inert = true;
   retry.focus();
   console.error(error);
 }

@@ -1,5 +1,6 @@
 import { createBrowserAudio } from '@egret/engine/web/audio';
 import { renderDistrictScore } from './music-score.mjs';
+import { retryTransfer } from './transfer.mjs';
 
 const ROOT = new URL('../assets/audio/', import.meta.url);
 const VOLUME = 0.84;
@@ -29,9 +30,11 @@ function openOutput(onError) {
   }
 }
 
-async function readClip(name) {
-  const response = await fetch(new URL(`${name}.wav`, ROOT));
-  return response.ok ? response.arrayBuffer() : null;
+function readClip(name) {
+  return retryTransfer(async () => {
+    const response = await fetch(new URL(`${name}.wav`, ROOT));
+    return response.ok ? response.arrayBuffer() : null;
+  });
 }
 
 export function createSoundscape({

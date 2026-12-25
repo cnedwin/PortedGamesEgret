@@ -23,7 +23,7 @@ const themes = [
 // This function runs before module resolution. All content is static and local.
 // The game owns the readiness decision. No guessed MB, clock-based progress,
 // engine imports, input handling or continuous rendering in the page shell.
-function launch(zh, en, base, glow, light) {
+function launch(zh, en, base, glow, light, folder) {
   const english = /^en\b/i.test(new URLSearchParams(location.search).get('lang') || navigator.language);
   const title = english ? en : zh;
   const steps = english ? ['Loading game', 'Loading assets', 'Preparing scene', 'Preparing controls', 'Ready']
@@ -43,6 +43,11 @@ function launch(zh, en, base, glow, light) {
     i:after{content:"";display:block;width:42px;height:100%;background:linear-gradient(90deg,transparent,#fff,transparent);animation:shine 1.6s linear infinite}
     span{display:block;letter-spacing:.08em}
     a{color:inherit;display:inline-block;padding:12px}
+    aside{margin-top:10px;font-size:13px;color:#fff7e6}
+    aside a{display:block;line-height:22px;font-size:15px;font-weight:700;background:#fff7e6;color:#142131;border-radius:9px;text-decoration:none;margin-bottom:6px}
+    aside a:focus-visible{outline:3px solid currentColor;box-shadow:0 0 0 6px white}
+    section:has(aside){max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 28px);overflow:auto;padding:7px}
+    @media(max-height:420px){section:has(aside) svg{height:36px}}
     @keyframes shine{from{transform:translateX(-45px)}to{transform:translateX(360px)}}
     @media(prefers-reduced-motion:reduce){i:after{animation:none}:host,i{transition:none}}
   </style><section>
@@ -77,12 +82,29 @@ function launch(zh, en, base, glow, light) {
   }
   stage('boot');
   document.documentElement.append(host);
+  // Keep the original save origin unless the player explicitly chooses another site.
+  const path = '/Demo/' + encodeURIComponent(folder) + '/';
+  const official = location.origin === 'https://egret.com' &&
+    (location.pathname === path || location.pathname === path + 'index.html');
+  function alternate(useEnglish = english) {
+    if (!official) return null;
+    const note = document.createElement('aside');
+    note.setAttribute('aria-live', 'polite');
+    const backup = document.createElement('a');
+    backup.href = 'https://cnedwin.github.io/PortedGamesEgret/' + encodeURIComponent(folder) + '/';
+    backup.rel = 'noreferrer';
+    backup.textContent = useEnglish ? 'Play on GitHub Pages' : '在备用站玩这款游戏';
+    note.append(backup, useEnglish ? 'Saves are separate. Continue your save on this site.' : '两站存档独立。要继续本站存档，请留在此页。');
+    return note;
+  }
   const slow = setTimeout(() => {
+    const section = ui.querySelector('section');
+    if (official) section.append(alternate());
     const link = document.createElement('a');
     link.href = location.href;
     link.textContent = english ? 'Taking too long? Reload' : '加载过久？重新加载';
-    ui.querySelector('section').append(link);
-  }, 30000);
+    section.append(link);
+  }, official ? 12000 : 30000);
   function fail() {
     if (ended) return;
     ended = true;
@@ -112,7 +134,7 @@ function launch(zh, en, base, glow, light) {
   }
   addEventListener('error', onError, true);
   addEventListener('unhandledrejection', fail);
-  globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail };
+  globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail, alternate };
 }
 
 const start = '<!-- egret-launch -->';
@@ -121,7 +143,7 @@ export function withLaunchCover(html, game) {
   if (game.id === 'shanhai') return html; // Dedicated streaming model loader.
   const theme = themes.findIndex(ids => ids.split(' ').includes(game.id));
   if (theme < 0) throw new Error('Missing launch palette for ' + game.folder);
-  const args = JSON.stringify([game.id === 'jy' ? '江湖俠客夢' : game.zh, game.en, ...palettes[theme]]).slice(1, -1).replaceAll('<', '\\u003c');
+  const args = JSON.stringify([game.id === 'jy' ? '江湖俠客夢' : game.zh, game.en, ...palettes[theme], game.folder]).slice(1, -1).replaceAll('<', '\\u003c');
   // Keep the tiny host stylesheet local to the document. An unavailable
   // render-blocking link would hold even an inline module behind the cover.
   const enhanced = ['fps', 'ironclad', 'skybound'].includes(game.id);

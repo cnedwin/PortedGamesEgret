@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { GAMES } from '../showcase/games.js';
 import { withLaunchCover } from './launch-cover.mjs';
 
@@ -27,4 +28,44 @@ test('regeneration preserves page code and treats game titles as text even insid
   assert.equal(withLaunchCover(html, game), html);
   assert.equal(html.match(/<script\b/g).length, 2);
   assert.equal(html.replace(/<!-- egret-launch -->[\s\S]*?<!-- \/egret-launch -->\n/, ''), original);
+});
+
+test('slow official launches offer a same-game link without moving the user or forwarding game data', () => {
+  const game = GAMES.find(g => g.folder === 'OneScroll');
+  const html = withLaunchCover('<head>\n<script type="module"></script></head>', game);
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  function run(url, language = 'zh-CN') {
+    const children = [], section = { append: child => children.push(child) };
+    const location = new URL(url);
+    let timer, delay;
+    const ui = { querySelector: selector => selector === 'section' ? section :
+      { firstChild: { style: {} }, setAttribute() {} } };
+    const document = {
+      documentElement: { append() {} },
+      createElement: tag => ({ tag, attachShadow: () => ui, setAttribute() {},
+        append(...args) { this.children = args; } })
+    };
+    runInNewContext(script, { location, navigator: { language }, URLSearchParams, document,
+      addEventListener() {}, setTimeout(callback, ms) { timer = callback; delay = ms; } });
+    assert.equal(children.length, 0);
+    timer();
+    assert.equal(location.href, url);
+    return { delay, children };
+  }
+  const target = 'https://cnedwin.github.io/PortedGamesEgret/OneScroll/';
+  for (const [suffix, lang] of [['?seed=42#chapter', 'zh-CN'], ['index.html?lang=en', 'en']]) {
+    const { delay, children } = run('https://egret.com/Demo/OneScroll/' + suffix, lang);
+    assert.equal(delay, 12000);
+    const [link, notice] = children[0].children;
+    assert.equal(link.href, target);
+    assert.equal(link.rel, 'noreferrer');
+    assert.match(notice, lang === 'en' ? /Saves are separate/ : /存档独立/);
+    assert.equal(children[1].tag, 'a');
+  }
+  for (const url of [target, 'https://egret.com/Demo/JY/', 'http://localhost/Demo/OneScroll/', 'file:///OneScroll/index.html']) {
+    const { delay, children } = run(url);
+    assert.equal(delay, 30000);
+    assert.equal(children.length, 1);
+    assert.equal(children[0].href, url);
+  }
 });

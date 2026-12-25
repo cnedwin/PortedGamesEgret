@@ -12,7 +12,7 @@
   }
 </script>
 <!-- egret-launch -->
-<script>(function launch(zh, en, base, glow, light) {
+<script>(function launch(zh, en, base, glow, light, folder) {
   const english = /^en\b/i.test(new URLSearchParams(location.search).get('lang') || navigator.language);
   const title = english ? en : zh;
   const steps = english ? ['Loading game', 'Loading assets', 'Preparing scene', 'Preparing controls', 'Ready']
@@ -32,6 +32,11 @@
     i:after{content:"";display:block;width:42px;height:100%;background:linear-gradient(90deg,transparent,#fff,transparent);animation:shine 1.6s linear infinite}
     span{display:block;letter-spacing:.08em}
     a{color:inherit;display:inline-block;padding:12px}
+    aside{margin-top:10px;font-size:13px;color:#fff7e6}
+    aside a{display:block;line-height:22px;font-size:15px;font-weight:700;background:#fff7e6;color:#142131;border-radius:9px;text-decoration:none;margin-bottom:6px}
+    aside a:focus-visible{outline:3px solid currentColor;box-shadow:0 0 0 6px white}
+    section:has(aside){max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 28px);overflow:auto;padding:7px}
+    @media(max-height:420px){section:has(aside) svg{height:36px}}
     @keyframes shine{from{transform:translateX(-45px)}to{transform:translateX(360px)}}
     @media(prefers-reduced-motion:reduce){i:after{animation:none}:host,i{transition:none}}
   </style><section>
@@ -66,12 +71,29 @@
   }
   stage('boot');
   document.documentElement.append(host);
+  // Keep the original save origin unless the player explicitly chooses another site.
+  const path = '/Demo/' + encodeURIComponent(folder) + '/';
+  const official = location.origin === 'https://egret.com' &&
+    (location.pathname === path || location.pathname === path + 'index.html');
+  function alternate(useEnglish = english) {
+    if (!official) return null;
+    const note = document.createElement('aside');
+    note.setAttribute('aria-live', 'polite');
+    const backup = document.createElement('a');
+    backup.href = 'https://cnedwin.github.io/PortedGamesEgret/' + encodeURIComponent(folder) + '/';
+    backup.rel = 'noreferrer';
+    backup.textContent = useEnglish ? 'Play on GitHub Pages' : '在备用站玩这款游戏';
+    note.append(backup, useEnglish ? 'Saves are separate. Continue your save on this site.' : '两站存档独立。要继续本站存档，请留在此页。');
+    return note;
+  }
   const slow = setTimeout(() => {
+    const section = ui.querySelector('section');
+    if (official) section.append(alternate());
     const link = document.createElement('a');
     link.href = location.href;
     link.textContent = english ? 'Taking too long? Reload' : '加载过久？重新加载';
-    ui.querySelector('section').append(link);
-  }, 30000);
+    section.append(link);
+  }, official ? 12000 : 30000);
   function fail() {
     if (ended) return;
     ended = true;
@@ -101,8 +123,8 @@
   }
   addEventListener('error', onError, true);
   addEventListener('unhandledrejection', fail);
-  globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail };
-})("墨印徽州","Huizhou in Ink","#081920","#21535a","#ffda94");</script>
+  globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail, alternate };
+})("墨印徽州","Huizhou in Ink","#081920","#21535a","#ffda94","OneScroll");</script>
 <!-- /egret-launch -->
   <link rel="icon" href="data:,">
   <link rel="preload" as="image" href="./assets/art/shuitingmen-cover.jpg" fetchpriority="high">
@@ -116,6 +138,8 @@
     #loading { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: #2e3832; background: #e9ddc4 url("./assets/art/shuitingmen-cover.jpg") center / cover no-repeat; font: 600 17px/1.6 serif; z-index: 5; text-shadow: 0 1px 8px rgba(255, 249, 233, 0.95); }
     #loading[hidden] { display: none; }
     #loading.failed { background: #e9ddc4; gap: 16px; }
+    #loading aside { max-width: 28em; font: 14px/1.6 sans-serif; }
+    #loading aside a { display: block; color: #693120; font-weight: bold; line-height: 48px; }
     #loading button { justify-self: center; min-height: 48px; padding: 0 24px; border: 1px solid #74352a; border-radius: 5px; background: #89382b; color: #fff6dc; font: inherit; }
     @media (orientation: portrait) { #game { width: 100vw; } }
   </style>
@@ -168,6 +192,26 @@
       document.getElementById('loading').textContent = 'Huizhou in Ink · Opening the journal…';
     }
   </script>
-  <script type="module">await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=f160396092f9e164');</script>
+  <script type="module">
+    try {
+      await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=8e26e6a91d8f3aa1');
+    } catch (error) {
+      // The game's own recovery UI is unavailable if the module never loaded.
+      const en = document.documentElement.lang === 'en';
+      const panel = document.getElementById('loading');
+      const backup = globalThis.egretLaunch?.alternate?.(en);
+      globalThis.egretLaunch?.fail();
+      panel.hidden = false;
+      panel.classList.add('failed');
+      panel.textContent = en ? 'The journal could not load. Check your connection and retry.' : '游记加载中断，请检查网络后重试。';
+      const retry = document.createElement('button');
+      retry.textContent = en ? 'Reload' : '重新加载游记';
+      retry.onclick = () => location.reload();
+      panel.append(retry);
+      if (backup) panel.append(backup);
+      retry.focus();
+      console.error(error);
+    }
+  </script>
 </body>
 </html>
