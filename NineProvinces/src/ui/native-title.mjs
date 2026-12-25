@@ -69,10 +69,11 @@ export function buildTitleView(app,handlers){
   const demo=en?['A game demo developed independently','on the new Egret engine']:['基于新白鹭引擎独立开发的游戏 Demo'];
   const noticeLines=app.notice?(en?String(app.notice).match(/.{1,30}(?:\s|$)|\S+/g)??[String(app.notice)]:Array.from({length:Math.ceil([...app.notice].length/16)},(_,i)=>[...app.notice].slice(i*16,i*16+16).join(''))):[];
   const notice=noticeLines.length?col(noticeLines.map((s,i)=>text(s.trim(),{height:18,size:12,color:0xffd98a,fontFamily:bodyFont(),semantic:false})),{name:'title-notice',label:String(app.notice),height:noticeLines.length*18+4,color:0x432d24,padding:2,gap:0}):null;
+  const recover=app.titleArtMissing?b('retry-art',p('画卷未载入 · 重试','Artwork missing · Retry'),()=>location.reload(),{height:52}):null;
   const make=(form,width,height,x=0)=>{
     const upright=form==='portrait'||form==='tabletPortrait',big=form==='tablet'||form==='tabletPortrait',compactWide=!upright&&!big;
     const headHeight=compactWide?74:big?134:104;
-    const head=en?heading('Nine Provinces Ablaze',{name:'title-heading',height:headHeight,size:big?35:24,fontFamily:'Georgia',align:'center',color:0xffe2a6}):
+    const head=en||recover?heading(en?'Nine Provinces Ablaze':t('title'),{name:'title-heading',height:headHeight,size:big?35:24,fontFamily:en?'Georgia':bodyFont(),align:'center',color:0xffe2a6}):
       image('title-heading',gameAssetUrl('gold.webp').href,t('title'),{width:'100%',height:headHeight});
     const legend=col([text(p('东  汉  末  年     ·     群  雄  并  起','E A S T E R N   H A N    /    A D   1 8 4'),{height:19,size:13,align:'center',color:0xf4c57b,bold:true})],{height:21,gap:0});
     const major={...primary,color:0x892017,height:55,border:{color:0xe8bb73,width:1},textColor:0xffe8b3,size:19};
@@ -82,7 +83,7 @@ export function buildTitleView(app,handlers){
     const minor=compact.map(button=>({...button,color:0x161514,height:actionHeight,border:{color:0x57452f,width:1},size:en?15:17}));
     const first=[{...major,height:Math.max(52,actionHeight)},nanpi?{...nanpi,height:actionHeight,color:0x37251c,border:{color:0xbc9051,width:1}}:null];
     const story=text(p('苍天已死，黄天当立。','The Yellow Turbans rise.'),{name:'title-subtitle-0',align:'center',height:23,size:en?13:16,color:0xefcc90});
-    const body=[...first,...chunks(minor,2).map(a=>row(a,{height:actionHeight,gap:9})),story,
+    const body=[...first,...chunks(minor,2).map(a=>row(a,{height:actionHeight,gap:9})),recover||story,
       ...demo.map((s,i)=>text(s,{name:'title-demo-'+i,height:16,align:'center',size:12,color:0xc5b69c}))];
     return root([col([legend,head,notice,scroll(body)],{name:'painted-panel',layout:'column',width,height,anchor:upright?'bottom':'left',x,y:upright?15:0,padding:6,gap:compactWide?3:8})]);
   };
@@ -241,11 +242,7 @@ export function createNativeTitleScreens(game,{app,stack,paragraphCache,onTitleR
       if(screen==='title'&&onTitleReady){
         const view=target.view;
         const labels=['title-heading','title-nanpi-caption','title-nanpi-detail',...Object.keys(next.bind)];
-        // Play's declarative image and this temporary lease share the same
-        // engine asset key. Wait for its decode and release our borrow.
-        const heading=getLanguage()==='en'?null:game.browser.loadTexture(gameAssetUrl('gold.webp').href)
-          .then(lease=>lease.release(),()=>{});
-        void Promise.all([titleShade?.ready,heading,...labels.map(name=>view.textReady(name))]).then(()=>{
+        void Promise.all([titleShade?.ready,...labels.map(name=>view.textReady(name))]).then(()=>{
           if(slot!==target||view!==target.view||!onTitleReady)return;
           game.invalidate();
           onTitleReady();

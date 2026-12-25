@@ -33,7 +33,7 @@
     "src/view/scene.mjs": "7c933baaaad5acec485e0c33c6a83b14e021ff290195f4269bfd113a5157fc6d",
     "src/view/scenes.mjs": "aa659c5b2bbb72415db6fe6b246deeead87aacfe7dc91c75627fce2ea3573fae",
     "src/view/screens.mjs": "a25196fc2c499490c7579735bf4ce99ceba6e87023da8e6c38c98de60e4a37cb",
-    "src/view/type.mjs": "552ca26877544a227c1a4694aec9c15ef9fcf4cd99cba85c1f1c8bb3fb9703e6",
+    "src/view/type.mjs": "7642b81c89a5108886cfba846250bf768fa384a2fa9f1acaa1cbbdff43c6e5d6",
     "src/view/ui.mjs": "e8d911847856e626180a28db7b3f654759d069cc6c3db94dda4f74a3ed05fa74",
     "src/view/verdict.mjs": "58fc5f637a14d22f5809a4a142636ead9e8fa773b47055e2240c996524056265",
     "src/words.mjs": "dc58959f0bc8b06361cab7328f961b85eb611e821c0c241aca2c0bf5cc3f5be8",
@@ -393,5 +393,5 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2",
     "vendor/runtime/dist/ui/textEditState.js": "d4a4411f22140c60191c70551e3904164d1cc15153ae18c0f02acf1baace21b7"
   },
-  "entry": "3aadf52dc8602e867fdcacaac13ffc649d80d0a2d01da7f9e5e9e9749180b13b"
+  "entry": "ca3d28d4ad1f1d19befdbcc949f0c4a6c19a44c6e083025145562e959fb1940c"
 }

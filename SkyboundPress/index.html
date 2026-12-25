@@ -342,7 +342,7 @@ canvas {display:block;outline:0}
     const query = new URLSearchParams(location.search);
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const source = query.has('source') || (local && !query.has('bundle'));
-    const entry = source ? './src/main.mjs' : './bundle/game.mjs?v=b64af3a27a8e3066';
+    const entry = source ? './src/main.mjs' : './bundle/game.mjs?v=6bfcdb5462756e8a';
     void globalThis.egretLaunch.start(entry);
   </script>
 </body>

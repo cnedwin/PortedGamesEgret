@@ -153,6 +153,9 @@ button:disabled {opacity:1; color:#c2c5b6; background:#192c30; border-color:#586
 #dialogue-options button {flex:1 1 135px;line-height:1.42}
 #dialogue-close {z-index:1}
 #dialogue-next {display:block;margin-left:auto}
+/* Keep the line and the reply together when the translation wraps. */
+:lang(en) #dialogue-text {max-height:none;overflow:visible}
+:lang(en) .dialogue-caption h2 {letter-spacing:.02em}
 .menu {gap:10px}
 .mix-control {min-height:44px; font-size:15px;color:#fff1dc}
 .mix-control input {min-height:42px; margin:0}

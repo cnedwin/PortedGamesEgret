@@ -201,7 +201,7 @@ See [training verification](docs/COURT.md#verification) for repeatable checks. T
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · F1**](QUALITY.md)。
+- 受限网速下仍需等待首屏的场景与五个角色下载、解码、着色程序准备。见 [L1](QUALITY.md)。 · On a throttled link, first entry still has to download and decode the drill ground and all five figures, then finish program preparation. See [L1](QUALITY.md).
 
 - 旧版无头浏览器的软件渲染数据不能推断当前设备帧率。触控响应和真实手柄需分别验收。 · Software rendering on older builds cannot predict current device frame rates. Validate touch and physical controllers separately.
 - 鼠标划向、指针锁定与按住蓄力的自动化测试仅覆盖输入流程。真人体验还需结合鼠标灵敏度与帧率评价。 · Automated pointer checks cover input handling. Assess perceived response separately with the intended mouse sensitivity and frame rate.
@@ -218,6 +218,8 @@ See [training verification](docs/COURT.md#verification) for repeatable checks. T
 - 旧版品质验收未达标 · Earlier quality check failures（[QUALITY.md](QUALITY.md)，2026-11-29，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 83.4 ms over 62 frames）。
 
 ## 已解决 · Solved
+
+- **选营读招**　武器和生命并排，招式说明按页切换，每页给出冷却时间。选营保持不变，可用触摸、鼠标或键盘逐招查看。固定步重放同时固定光栅尺寸，避免重复截图时世界分辨率不同。 · **Skill preview** shows weapon and HP side by side and cycles through one skill and its cooldown per page. The selection stays put while browsing by touch, mouse or keyboard. Fixed-step replay keeps the same raster dimensions across captures.
 
 - **兵器拿反了**：手的坐标系用左手系拼出旋转，得到的四元数是错的，刀从手背穿出来。改成 `basis(cross(along, fingers), along, fingers)` 的右手系后五种兵器都握对。 · **Weapons held wrong**: a left-handed basis made a garbage rotation; a right-handed one fixed all of them.
 - **骨骼空间差了一个转身**：求骨骼世界变换时把人物外层的朝向节点也乘了进去。改成沿 `parent` 只走到模型自己的根节点。 · **Bone space off by the holder's turn**: world transforms now stop at the model's own root.

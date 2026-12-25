@@ -90,9 +90,11 @@ Complete the feat and win to earn the badge for the selected captain. Four capta
 - `node test/accept.mjs` 对比标题、设置、首战，验证移动、三叉戟齐射、弹坑、首领进场和结算存档。结算用测试局面触发。 · Browser checks include campaign fire and craters, the raid and a staged victory for save verification.
 - 设备与取样条件见 [QUALITY.md](QUALITY.md)。 · See the quality log for devices and measurement conditions.
 
+- [7.5.0 本地回归](QUALITY.md)已核对首战画面、英文载入、重试和语义名称。 · The 7.5.0 pass checked combat visuals, English startup, retry and accessible names.
+
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · I1**](QUALITY.md)。
+- L1 并行测试首屏超过 3 秒，详见 [QUALITY.md](QUALITY.md)。 · L1 exceeded three seconds in a concurrent run.
 
 - 尚未验证 iOS Safari、中端手机持续运行、实体手柄和手机外放听感。 · iOS Safari, sustained use on mid-range devices, physical gamepads and phone speaker listening remain untested.
 - 当前版本按设计聚焦单人战役、巨兽首领战、高智商 AI 对抗、同屏双人热座与特训靶场，未连接在线匹配服务器（已通过 `src/sim/protocol.mjs` 完整预留帧同步指令与校验和接口）。

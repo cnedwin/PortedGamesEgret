@@ -2,9 +2,9 @@
   "schema": 1,
   "engine": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "esbuild": "0.28.2",
-  "entry": "main-UYPIDGWQ.mjs",
+  "entry": "main-E2UTAPED.mjs",
   "preload": [
-    "main-UYPIDGWQ.mjs",
+    "main-E2UTAPED.mjs",
     "chunk-4VHHRWPL.mjs",
     "chunk-5OYQ24CA.mjs",
     "chunk-6WPNQCVE.mjs",
@@ -53,7 +53,7 @@
     "src/data/treasures.mjs": "3eed8ddaea42d810d78e31e7dc187ccdc91225d6b7723d25789924566784d1f5",
     "src/i18n.mjs": "3a841bb12ea38038c90397c01ffaf40644d5e6ef66802e8a0f5fdd7142e7a6b8",
     "src/launch-paths.mjs": "0f619d0720728a8d5bf26ceb4a4136ec0c436dfa09fdc2f1799b830f1ea2add1",
-    "src/main.mjs": "6b0be3a9a06d2c58bfa962338d1f7f7ee73d164981b07145566d6f10ae144d1e",
+    "src/main.mjs": "0225589e0896ebd2d28583c52ddb9b83d455652572c331210c5a81280b1b586a",
     "src/save-view.mjs": "67d979520123fcd969d29f2731ff0f34b2253a5ae1dcd1146856df51d7c8ae53",
     "src/saves.mjs": "69fb83940592d0cd2ef81aa81f36b29ed0480bfe0dce82e0000d1290cd4fde67",
     "src/sim/ai.mjs": "df3043a3258e23db76111b1123e8ab2fba9a77f828866149cb5241574155dbd8",
@@ -117,7 +117,7 @@
     "src/ui/native-replay-model.mjs": "59bf7a50ebd474dda693d71612c420a2db31b701a0bf5c0e07698603ef04d176",
     "src/ui/native-sandbox-battle-view.mjs": "7579916b5ffadd01f4a378e6dd93a0263bd8c09b8d8dbb4041ff06d17e89272b",
     "src/ui/native-title-model.mjs": "0ff609309fb06a51d85b882b99b7956acfc6a8e4f9d64b988f9b8617964d2a04",
-    "src/ui/native-title.mjs": "64f732a8408f4a35293e089e090c81fea5f40e8624569804e172bb257aa4ebc2",
+    "src/ui/native-title.mjs": "e3e0db3de18fbd5772a596a4d166bb2fd2c92b9eb9f009f277ee92303b5981da",
     "src/ui/native-topbar.mjs": "4d8dcf8e592c50cd02e51fae44a8c9291333dfa0773d0c577449f120eec789ce",
     "src/ui/player-flow.mjs": "55c13b9fc91d161b3de418376245e3022dc3b71eb1329e1aecc14357da1ba915",
     "src/ui/seal-copy.mjs": "e72823c5fb8e0b90d8ba6577fe513220e6a2942c287327e7c7df4fa855554bbc",
@@ -689,7 +689,7 @@
     "chunk-XTZQGPLN.mjs": "e2883aaf7ce51fa8fd536f4e9a19eb9f1bbe421e6ae51a906fbfdabde7220ffa",
     "chunk-Y5I3EL2Z.mjs": "d28289ad783d1b775fec5aeefa0a9848275f45732090b1ad55744be89b798053",
     "chunk-YOTXYJOT.mjs": "06f14242f4de66374ddf366dba77d8d232fcf79c06941ae62cff7a58fc6e7c2d",
-    "main-UYPIDGWQ.mjs": "29c74081e5a43faa2ca32ed04324f13742a01bb71a559b83951c98eecd14b8ce"
+    "main-E2UTAPED.mjs": "a7fa54979be273361785c3fe334fdd4693cbfd8700f33e9d894658ccfb4e1981"
   },
   "graph": {
     "chunk-4FUCD2VB.mjs": {
@@ -1441,7 +1441,7 @@
       "entry": null,
       "dependencies": []
     },
-    "main-UYPIDGWQ.mjs": {
+    "main-E2UTAPED.mjs": {
       "entry": "src/main.mjs",
       "dependencies": [
         {

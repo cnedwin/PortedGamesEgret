@@ -13,6 +13,8 @@ html, body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  /* The letterbox and startup curtain are outside the gesture canvas. */
+  touch-action: manipulation;
 }
 
 body {

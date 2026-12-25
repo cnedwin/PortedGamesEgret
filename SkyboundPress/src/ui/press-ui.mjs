@@ -3,6 +3,8 @@ import {Bitmap, Sprite} from '@egret/engine';
 import {createBitmapText} from '@egret/engine/bitmapfont';
 import {createWorld3DOverlay} from '@egret/engine/webgl2/world3d';
 import {createActionControl,createHoverControl} from '@egret/engine/ui';
+import {createUiSemantics,semanticBoundsOf} from '@egret/engine/ui/semantics';
+import {createBrowserSemantics} from '@egret/engine/web/semantics';
 import {face,emblem,paper,ink,dot,gilt} from './woodcut.mjs';
 import {textFor} from './i18n.mjs';
 import {menus} from './folios.mjs';
@@ -53,6 +55,34 @@ export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
     await overlay.dispose(); throw err;
   }
   let live=true,page,screenKey='',lastMode,vm,enteredAt=0;
+  let restoring=false;
+  async function restoreSigns() {
+    if(restoring||!live)return;
+    restoring=true;
+    screenKey='';
+    try {
+      const [nextTitle,nextSeal]=await Promise.all([
+        title||loadSign(game,'title.png',{warn}),
+        seal||loadSign(game,'seal.png',{warn}),
+      ]);
+      if(!live)return;
+      title=nextTitle;
+      seal=nextSeal;
+      await prepareSigns(game,title,seal);
+    } catch(error) {
+      if(live)warn?.(error.message);
+    } finally {
+      restoring=false;
+      screenKey='';
+    }
+  }
+  const semantics=createUiSemantics();
+  const projection=game.scope.use(createBrowserSemantics({semantics,canvas:overlay.canvas,
+    width:game.screen.width,height:game.screen.height,onError:fail}));
+  function publish() {
+    semantics.publish();
+    projection.sync({width:game.screen.width,height:game.screen.height});
+  }
   const change=game.onScreenChange(()=>{screenKey='';if(vm)update(vm);});
   function surface(game,numbers,scope,safe,language) {
     const own=v=>scope.use(v);
@@ -123,6 +153,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
     const stage=surface(game,numbers,scope,safe,language);
     const {group,label,refresh,active,own}=stage;
     const nodes=[];
+    let commandId=0;
     let focus=initial;
     function bitmap(parent,image,x,y,w) {
       const src=image==='title'?title:seal;
@@ -136,6 +167,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
       const old=focus;
       focus=(index+nodes.length)%nodes.length;
       nodes[old]?.paint();nodes[focus].paint();
+      if(old!==focus)publish();
     }
     function action(parent,x,y,w,h,words,key,{primary=false,locked=false,icon,value,size=21,plain=false,align=false}={}) {
       const obj=group(parent,x,y),base=group(obj);
@@ -154,8 +186,17 @@ export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
         } else face(base.graphics,w,h,{primary,locked,flat:plain,held,hover:hover?.hovered,focused:focus===index&&!locked&&mode!=='play'});
         refresh();
       };
+      const activate=()=>{
+        if(locked||!active())return;
+        if(key==='restoreSigns')void restoreSigns();
+        else dispatch(key,value);
+      };
+      const name=words||(key==='start'?stage.name(value):stage.t('pauseAction'));
+      const item=semantics.add({id:mode+'-action-'+commandId++,role:'button',
+        onActivate:activate,onFocus:()=>{if(active()&&!locked)setFocus(index);},
+        describe:()=>({name,bounds:semanticBoundsOf(obj),disabled:locked,focused:index===focus&&!locked&&mode!=='play'})});
+      own({dispose:()=>item.remove()});
       if(!locked){
-        const activate=()=>{if(active())dispatch(key,value);};
         nodes.push({activate,paint});
         ctrl=own(createActionControl({input:game.pointer,activation:'releaseInside',target:obj,onActivate:activate,onPressChange:paint}));
         if(game.hover)hover=own(createHoverControl({hover:game.hover,target:obj,onHoverChange:paint}));
@@ -180,7 +221,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
       }});
       band=surface(strip.game,digits,stripScope,{x:safe.x-x,y:safe.y-y},language);
     }
-    const screen=mode==='play'?hud(ui,vm,band):menus(ui,vm);
+    const screen=mode==='play'?hud(ui,vm,band):menus(ui,{...vm,missingSign:!title||!seal,restoring});
     if(nodes.length&&focus>=nodes.length)setFocus(0);
     return {
       labelsPlaced:stage.labelsPlaced,update:screen?.update,dispose:()=>scope.dispose(),get focus(){return focus;},
@@ -215,6 +256,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
       page?.dispose();
       screenKey=key; lastMode=mode;
       page=makePage(mode,index);
+      publish();
       game.invalidate();
     }
     page.update?.(next);

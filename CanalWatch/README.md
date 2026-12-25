@@ -170,7 +170,7 @@ The 33 scripts total 1,615,729 bytes, or 566,078 bytes with gzip at level 9 per 
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**E2**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 六秒预判按当下速度推演，未计入未来攻击、船只沉没和增援，实际航迹可能变化。
 

@@ -17,7 +17,7 @@ const SHEET_SKIN = { accent: 0x28644a, dim: 0 };
 const SHEET_FOCUS = { menu: 'resumeButton', rules: 'rulesClose', settings: 'setting-sound', record: 'recordClose' };
 const TITLE_TARGET = 82;
 // Keep the original Latin face and use the same Traditional Chinese fallback for wrapping and rendering.
-export const SCREEN_FONT = 'Times New Roman, PingFang TC, Microsoft JhengHei, Noto Sans CJK TC, sans-serif';
+export const SCREEN_FONT = 'Times New Roman, IslandTC, PingFang TC, Microsoft JhengHei, Noto Sans CJK TC, sans-serif';
 const textMeasure = document.createElement('canvas').getContext('2d');
 const titleCrowd = [1, 3, 2];
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US');
@@ -39,7 +39,8 @@ const button = (name, value, x, y, w, h, action, { primary = false, dark = false
 function linesOf(value, width, size) {
   textMeasure.font = size + 'px ' + SCREEN_FONT;
   const chinese = getLanguage() === 'zh';
-  const chunks = chinese ? value.match(/\d+(?:[.,]\d+)*|[A-Za-z]+|./gu) ?? [] : value.split(/\s+/);
+  // A count such as 「各 4 張」 or 「16 張」 should not straddle two lines.
+  const chunks = chinese ? value.match(/(?:各\s*)?\d+(?:[.,]\d+)*(?:\s*[張台])?|沒人|[A-Za-z]+|./gu) ?? [] : value.split(/\s+/);
   const lines = [];
   let line = '';
   for (const chunk of chunks) {
@@ -287,13 +288,9 @@ export function createScreens(game, ui, {
       graphics.beginFill(0x081a20, .73).drawRect(0, h * .13, w, h * .79).endFill();
       return;
     }
-    const strips = 28;
-    for (let index = 0; index < strips; index++) {
-      const ratio = index / (strips - 1);
-      const alpha = 0.95 * (1 - ratio ** 3);
-      if (alpha > 0) graphics.beginFill(0x081a20, alpha)
-        .drawRect(index * extent / strips, 0, extent / strips, h).endFill();
-    }
+    const stops = [0, .25, .45, .6, .73, .84, .93, 1]
+      .map(offset => ({ offset, color: 0x081a20, alpha: .95 * (1 - offset ** 3) }));
+    graphics.beginLinearGradientFill(0, 0, extent, 0, stops).drawRect(0, 0, extent, h).endFill();
   }
 
   function titleChoice(parent, name, caption, detail, selected, x, w, action) {

@@ -2,13 +2,13 @@
 
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
-引擎副本检查通过，Node 31/31，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **PASS**，自动品质 **I1**。本轮真机未运行。下方保留历史记录。
+引擎副本检查通过。Node 31/31，`test/accept.mjs` 18/18，`vendor/egret.mjs verify` 通过。中文浏览器用 `?lang=en-GB` 检查英文启动、首包失败后点击重试、画布名称。I1 通过。Windows Chrome 159，RTX 5090 Laptop，F1 p95 4.3 ms / 961 帧，L1 8.3 s · 3.1 MB（并行采样，未达标 / concurrent sample, failed）。本次未测手机真机。
 
-Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+Engine copy, Node tests, browser acceptance and verify passed. I1 passed, including a separate English regional locale check on a Chinese browser with startup failure, retry and canvas names. F1 and L1 above used Chrome 159 with an RTX 5090 Laptop GPU. No phone run. [结果说明 / Test key](../docs/EGRET-7.5.md).
 
-本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+旧战场参考图沿用旧行动条和开火界面。用原版 7.3.1 同路线复拍，旧图差 4.224%。逐张审阅后仅以 7.3.1 实拍更新 `battle.png`，保留 2% 阈值及标题、设置原图。7.5.0 验收差异为 0.17% / 0.35% / 1.13%。另查首回合行动条和顺序。
 
-- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — html lang "zh-CN", Chinese left: 集结飞行队 加载
+The older reference used an earlier turn display and fire controls. The 7.3.1 replay differed by 4.224%. Only `battle.png` was replaced with the reviewed 7.3.1 capture. The threshold stayed at 2%. The 7.5.0 title, settings and battle differed by 0.17%, 0.35% and 1.13%. Separate checks cover the opening turn gauge and order.
 
 
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs SkyforgeBlitz` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。

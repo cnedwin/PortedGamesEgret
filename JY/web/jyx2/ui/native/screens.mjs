@@ -120,20 +120,26 @@ export function buildSettings({words,visualOptions=DEFAULT_VISUAL_OPTIONS}={}) {
   const t=k=>words.text(k), options=normalizeVisualOptions(visualOptions);
   return dialog(words,'settings.heading',p=>{
     const short=!p.tablet&&!p.upright;
-    const h=short?66:b;
+    // A three-column phone row loses all three symbols and sets the labels at
+    // 12 CSS px. Full rows leave space for the existing symbols in both languages.
+    const stacked=p.upright&&!p.tablet;
+    const h=stacked?58:short?66:b;
+    const choices=options.map(option=>button(option.name,optionWords(option,words),{
+      size:stacked?21:p.upright?15:19,height:h
+    }));
     const audio={type:'toggle',name:'sound',text:t('settings.sound'),width:W,height:h,checked:true,size:19};
-    const languageHeading=label('language-heading',t('settings.language'),short?22:27,{color:C.gold,bold:true});
-    const languages=row([button('language-zh',t('settings.zh'),{size:17,height:h}),button('language-en',t('settings.en'),{size:17,height:h})],{height:h});
+    const languageHeading=label('language-heading',t('settings.language'),short?22:stacked?24:27,{color:C.gold,bold:true});
+    const languages=row(['zh','en'].map(id=>button('language-'+id,t('settings.'+id),{size:stacked?20:17,height:h})),{height:h});
     // A short landscape screen needs both audio and language within arm's reach,
     // rather than putting the language buttons beneath a clipped scrolling list.
     return {...dialogBody('settings-body',[
-      label('visual-heading',t('settings.visual'),short?23:27,{color:C.gold,bold:true,size:19}),
-      row(options.map(option=>button(option.name,optionWords(option,words),{size:p.upright?15:19,height:h})),{height:h}),
+      label('visual-heading',t('settings.visual'),short?23:stacked?24:27,{color:C.gold,bold:true,size:19}),
+      stacked?column(choices,{gap:5,height:h*choices.length+5*(choices.length-1)}):row(choices,{height:h}),
       ...(p.upright?[audio,languageHeading,languages]:[row([
         column([audio],{width:'40%',justify:'end'}),column([languageHeading,languages],{width:W,gap:short?3:6})
       ],{height:short?91:110,gap:12})]),
       label('settings-status','',23,{size:15,color:C.muted})
-    ]),...(short?{gap:4,padding:3}:{})};
+    ]),...(short||stacked?{gap:4,padding:3}:{})};
   },()=>[button('back',t('action.back'),{color:C.card}),button('apply',t('action.apply'),{color:C.red})]);
 }
 

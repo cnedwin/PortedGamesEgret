@@ -202,8 +202,30 @@ try {
     }),
   });
   await until(phone,()=>window.fivephases?.ready,25);
-  await phone.evaluate(()=>fivephases.ui.tester.press('button:开阵'));
-  await until(phone,()=>!fivephases.busy,8);
+  const englishScreen = async (match) => {
+    const outline = await phone.evaluate(()=>fivephases.ui.tester.outline());
+    assert.match(outline, match);
+    assert.doesNotMatch(outline, /\p{Script=Han}|undefined/u);
+  };
+  assert.equal(await phone.evaluate(()=>document.documentElement.lang), 'en');
+  await englishScreen(/Five Phases/);
+  const press = label => phone.evaluate(name=>fivephases.ui.tester.press('button:'+name), label);
+  await press('How to play');
+  await englishScreen(/Match tiles/);
+  await press('Back');
+  await press('Begin');
+  await until(phone,()=>fivephases.lock===null&&!fivephases.busy,8);
+  await englishScreen(/End turn/);
+  const tapPart = async name => {
+    const {x,y,width,height}=await phone.evaluate(id=>fivephases.ui.clientRect(id),name);
+    assert.ok(width>=44 && height>=44);
+    await phone.touchscreen.tap(x+width/2,y+height/2);
+  };
+  await tapPart('hand-details');
+  await until(phone,()=>fivephases.ui.modalOpen,5);
+  await englishScreen(/Your hand/);
+  await tapPart('close');
+  await until(phone,()=>!fivephases.ui.modalOpen,5);
   const points = await phone.evaluate(()=>{
     const r=fivephases.ui.boardRect();
     return fivephases.hint().map(i=>({x:r.x+(i%7+.5)*r.width/7,y:r.y+(Math.floor(i/7)+.5)*r.height/7}));

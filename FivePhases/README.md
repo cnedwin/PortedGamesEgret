@@ -23,6 +23,7 @@ The lower half is a 7 × 7 board: tap a tile, then a neighbouring one, to swap t
 | 出牌 · Play a card | 点手牌 · tap a card in the hand |
 | 结束回合 · End the turn | 「结束回合」按钮 · the End turn button |
 | 静音 · Mute | 静音按钮（本机记住） · the mute button, remembered on this device |
+| 语言 · Language | 标题页「阵法说明」→ English，或使用 [英文入口](./?lang=en)。英文界面可在 How to play 中选择 Chinese。 · Open the guide on the title screen and choose English or Chinese. The language travels with the link. |
 
 金色箭头指示当前预览的方向，白色箭头是同一格的其他可行方向。角标圈出第一波消除位置。左上显示整手消除格数与连锁层数，右侧显示五行能量净增，青色飘带标出新增可用的手牌。详见[观阵和视觉反馈](docs/FORECAST.md)。
 
@@ -179,7 +180,7 @@ The playable UI is drawn through a single native Egret canvas. The original cove
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**I1**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 原有界面及 `<html lang>` 仍为中文。`?lang=en` 支持观阵控件和本手交换的语义描述，全游戏英文版尚未完成。 · The forecast controls and their accessible description support `?lang=en`. The original game UI remains in Chinese.
 - 2026-12-25 统一检查中，静止标题 F1 通过（p95 4.2 ms）。观阵提供英文提示，原有牌面、故事和菜单仍为中文，完整双语 I1 未通过。 · The idle-title F1 check passed at 4.2 ms p95. Move previews include English hints, but cards, story and menus remain in Chinese. The full bilingual check I1 is still open.

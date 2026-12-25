@@ -419,15 +419,16 @@ async function replay({ seed, name, touch = false, actions }) {
     await wait(page, () => window.mahjong.app.human?.options.type === 'act');
     await state(page, () => {
       const { app, game, ui, semantics } = window.mahjong;
-      window.__mahjongRotationRefs = { app, game, ui, semantics, hand:app.match.hand, focus:ui.focused };
+      window.__mahjongRotationRefs = { app, game, ui, semantics, projection:app.projection, hand:app.match.hand, focus:ui.focused };
     });
     await page.setViewportSize({ width: 844, height: 390 });
     await wait(page, () => window.mahjong.ready && window.mahjong.app.board?.rotation === 0 && window.mahjong.app.game);
     await frame(page);
     check(await state(page, () => {
       const { app, game, ui, semantics } = window.mahjong, old = window.__mahjongRotationRefs;
-      return old.app === app && old.game === game && old.ui === ui && old.semantics === semantics && old.hand === app.match.hand && old.focus === ui.focused;
-    }), 'touch browser rotation retains engine, UI, hand, semantic tree and focus rather than rebuilding');
+      return old.app === app && old.game === game && old.ui === ui && old.semantics === semantics &&
+        old.projection && old.projection === app.projection && old.hand === app.match.hand && old.focus === ui.focused;
+    }), 'touch browser rotation retains engine, UI, hand, semantic projection and focus');
     check(await state(page, () => window.mahjong.app.match.hand.players[0].melds.some(meld => meld.type === 'chow')),
       'touch browser rotation preserves the active hand and chosen combination');
     await activate(page, 'pauseButton', true);
@@ -439,7 +440,34 @@ async function replay({ seed, name, touch = false, actions }) {
   await page.context().close();
 }
 
+async function retryArt() {
+  const page = await browser.newPage({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
+  let offline = true;
+  const errors = [], restored = new Set();
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route(/\/(?:rain-room|opponents)\.webp$/, route => {
+    if (offline) return route.abort('failed');
+    restored.add(route.request().url());
+    return route.continue();
+  });
+  try {
+    await page.goto(server.url + path + '/?seed=11&lang=zh');
+    await wait(page, () => window.mahjong?.ready);
+    await see(page,'retryTitleArt');
+    check((await names(page,'button')).some(name => name.includes('重試載入插畫')), 'missing art offers a named Traditional Chinese retry');
+    offline = false;
+    await activate(page,'retryTitleArt',true);
+    await hidden(page,'retryTitleArt');
+    await see(page,'startButton');
+    check(restored.size === 2 && !errors.length && await focus(page) === 'startButton',
+      'portrait touch restores both paintings and returns focus to Sit down');
+  } finally {
+    await page.context().close();
+  }
+}
+
 try {
+  await retryArt();
   await practiceTrial();
   await walkEastRound();
   await checkNativeRulesScroll(false);

@@ -47,6 +47,11 @@ try {
   await screen('title');
   check((await words('text:帝国竞技场'))==='帝国竞技场','the native title is up, in Chinese');
   await pressControl('征途','road');await screen('choose');
+  await press('下一招');await screen('choose');
+  check((await words('text:蛮牛冲击  ·  2/5')).includes('蛮牛冲击'),'skill preview cycles without changing the regiment');
+  await press('上一招');await screen('choose');
+  check((await words('text:冲锋突刺  ·  1/5')).includes('冲锋突刺'),'previous skill reopens the first technique');
+  await page.evaluate(()=>egretGame.tester.focus('下一步'));
   // Real browser keyboard, not direct state mutation.
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(()=>egretGame.screens.snapshot().selected==='tiger');

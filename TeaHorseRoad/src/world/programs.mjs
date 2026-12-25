@@ -39,10 +39,22 @@ const depthKinds = new Set(['plain', 'painted', 'painted-instances', 'tinted-ins
 export function createProgramBatcher(renderer, waitForPaint) {
   const batchSize = renderer.context.getExtension('KHR_parallel_shader_compile') ? 4 : 1;
   return async (requests) => {
-    for (let i = 0; i < requests.length; i += batchSize) {
-      await waitForPaint();
-      await renderer.preparePrograms(requests.slice(i, i + batchSize));
+    const pending = [];
+    let failure;
+    try {
+      for (let i = 0; i < requests.length; i += batchSize) {
+        await waitForPaint();
+        if (failure) break;
+        const batch = renderer.preparePrograms(requests.slice(i, i + batchSize));
+        if (batchSize === 1) await batch;
+        else pending.push(Promise.resolve(batch).catch(cause => { failure ??= { cause }; }));
+      }
+    } finally {
+      // A later batch can link while earlier programs are still compiling.
+      // Drain every submitted batch before releasing any temporary meshes.
+      await Promise.all(pending);
     }
+    if (failure) throw failure.cause;
   };
 }
 

@@ -146,26 +146,37 @@
     <canvas id="world" aria-label="Skyforge Blitz 3D Arena"></canvas>
     <div id="loading" role="status">
       <b>SKYFORGE <em>BLITZ</em></b>
-      <progress max="4" value="1" aria-label="加载 · Loading"></progress>
-      <span>集结飞行队 · Assembling squad</span>
+      <progress max="4" value="1" aria-label="加载"></progress>
+      <span>集结飞行队</span>
     </div>
   </main>
   <noscript>这个游戏需要 JavaScript · This game needs JavaScript.</noscript>
   <template id="load-failed">
-    <span role="alert" style="display:block;text-align:center;white-space:nowrap">加载失败 · Load failed<br>
-      <a href="" onclick="event.preventDefault(); location.reload()" style="display:inline-block;padding:12px 8px;color:#ffda78;pointer-events:auto">重新加载 / Retry</a>
+    <span role="alert" style="display:block;text-align:center;white-space:nowrap"><strong>加载失败</strong><br>
+      <a href="" onclick="event.preventDefault(); location.reload()" style="display:inline-block;padding:12px 8px;color:#ffda78;pointer-events:auto">重新加载</a>
     </span>
   </template>
   <script type="module">
     const query = new URLSearchParams(location.search);
+    if (/^en\b/i.test(query.get('lang') || navigator.language)) {
+      document.documentElement.lang = 'en';
+      document.title = 'Skyforge Blitz';
+      document.querySelector('#loading progress').setAttribute('aria-label', 'Loading');
+      document.querySelector('#loading span').textContent = 'Assembling squad';
+    }
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const source = query.has('source') || (local && !query.has('bundle'));
     try {
-      await import(source ? './src/main.mjs' : './bundle/game.mjs?v=4cb46c6d71e15563');
+      await import(source ? './src/main.mjs' : './bundle/game.mjs?v=f874eb6c7af2ba2c');
     } catch (error) {
       globalThis.egretLaunch?.fail();
       console.warn('Launch failed', error);
-      document.querySelector('#loading')?.replaceChildren(document.querySelector('#load-failed').content);
+      const fallback = document.querySelector('#load-failed').content;
+      if (document.documentElement.lang === 'en') {
+        fallback.querySelector('strong').textContent = 'Load failed';
+        fallback.querySelector('a').textContent = 'Retry';
+      }
+      document.querySelector('#loading')?.replaceChildren(fallback);
     }
   </script>
 </body>

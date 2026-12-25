@@ -124,6 +124,8 @@ export const WORDS = {
   next: { zh: '下一步', en: 'Next' },
   begin: { zh: '出阵', en: 'To the field' },
   chooseRegiment: { zh: '选营', en: 'Choose a regiment' },
+  skillPrev: { zh: '上一招', en: 'Previous skill' },
+  skillNext: { zh: '下一招', en: 'Next skill' },
   chooseHint: { zh: '左右切换 · Enter 选定', en: 'Left and right to look · Enter to choose' },
   loadout: { zh: '配技能', en: 'Skills and talents' },
   loadoutHint: { zh: '上阵两个职业技能（R、T），天赋最多四个。', en: 'Take two profession skills (R and T) and up to four talents.' },

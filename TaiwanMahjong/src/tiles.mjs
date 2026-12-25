@@ -30,13 +30,14 @@ export function frameOf(kind) {
 }
 
 /** The atlas as a canvas. */
-export function paintAtlas(make = () => document.createElement('canvas')) {
-  const canvas = make();
+export async function paintAtlas(yieldFrame) {
+  const canvas = document.createElement('canvas');
   canvas.width = COLUMNS * CELL.width;
   canvas.height = Math.ceil(FRAMES / COLUMNS) * CELL.height;
   // The single atlas is read back once for Egret. Keep that staging canvas CPU-backed.
   const g = canvas.getContext('2d', { willReadFrequently: true });
   for (let kind = 0; kind < FRAMES; kind++) {
+    if (kind && kind % COLUMNS === 0) await yieldFrame();
     const { x, y } = frameOf(kind);
     g.save();
     g.translate(x + (CELL.width - TILE.width) / 2, y + 2);

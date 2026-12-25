@@ -2,16 +2,11 @@
 
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
-引擎副本检查通过，Node 69/69，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **I1**。本轮真机未运行。下方保留历史记录。
+引擎副本检查通过。Node 71/71。Chromium 159 本地触控模拟通过 `test/accept.mjs`（首关结算差异 1.77%，保留原图）、`test/rope-accept.mjs`、`vendor/egret.mjs verify` 和 `test/english.mjs`。英文字幕使用原画和原有时间点。英文首关实打得三星、500 分与巧解印，切回中文续读。第二至十二关按场景进入核对对白与线索，另检查弹尽、末章及片尾，未在浏览器逐关通关。320 宽竖屏设置按钮曾溢出，调整栏宽后复测通过。竖屏面板同步放大对白。
 
-Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+The copy check, 71 Node tests, browser acceptance, rope comparison, verify and English route passed. The original first-clear image was retained (1.77% difference). English captions reuse the original illustrations and cues. The first clear earned three stars, 500 points and a seal and was read back in Chinese. Levels 2–12, defeat, ending and credits were staged for a text review. The 320 px portrait retest confirmed that Settings fits and the dialogue is repeated at reading size.
 
-390 宽的标题按钮由 22–28 增到约 49 CSS 像素，320 宽时约 46。关闭地形请求后可触控重载。 / The title now has 49 px targets at 390 wide and 46 px at 320. Touch retry recovered after the terrain request failed.
-
-本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
-
-- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — no way to choose English found
-
+Windows Chrome 159，RTX 5090 Laptop，T2（5 个标题控件 ≥44 CSS px）、I1、E2、F1（p95 4.3 ms / 961 帧）通过。L1 并行采样 7.2 秒 / 2.5 MB，超过 3 秒。本轮未测手机真机、读屏软件或其他浏览器。下方为历史记录。 · Chrome 159 with an RTX 5090 Laptop passed T2, I1, E2 and F1. L1 measured 7.2 s / 2.5 MB under concurrent load, above the 3 s goal. No physical phone, screen reader or other browser run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
 
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs MechanismCity` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 

@@ -97,7 +97,7 @@ function title(ctx,mode) {
       logo,ink('line','fill',{height:18}),
       text(en?'The edict falls. The gate stands.':'禁武令已下。山门未闭。',{size:short?16:18,height:30,color:C.paper,fontFamily:SERIF,align:'center'}),
       space({height:'fill'}),
-      row([primary('开创新局','page',{page:'prologue'},{height:short?48:56,size:short?18:21,fontFamily:SERIF}),
+      row([primary('开创新局','page',{page:'prologue'},{name:'start-story',height:short?48:56,size:short?18:21,fontFamily:SERIF}),
         sceneAction('载入存档','sheet',{kind:'load'},{height:short?48:56,size:short?17:19,fontFamily:SERIF,border:{color:C.bronzeLine,width:1}})],
         {height:short?48:56,gap:10}),
       row([sceneAction(music.on&&music.unlocked?'静音背景音乐':'开启背景音乐','title-music',{}, {height:44,size:14,color:C.deep,border:{color:C.deep,width:1}}),

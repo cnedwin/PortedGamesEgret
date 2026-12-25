@@ -164,13 +164,13 @@ node tools/make-ending.mjs http://localhost:8000/TeaHorseRoad/  # Playwright + F
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · F1,I1,E2**](QUALITY.md)。
-
-- 部分界面和提示只有中文，尚无完整的英文界面切换。Some menus and prompts are Chinese only. Full English interface switching is unavailable.
-- 入口载入失败时按提示检查网络并刷新页面。进度从上次到站的存档恢复，本段未结算的路印和里程会丢失。If the game fails to load, check your connection and reload. Continuing restores the last checkpoint. Unsaved progress and seals from the current leg are lost.
+- 受限网速下首次载入仍较慢，见 [L1](QUALITY.md)。重试会回到上次到站存档，本段未结算的路印和里程会丢失。 · First load is still slow on a throttled connection. See [L1](QUALITY.md). Retrying restores the last post, without unbanked progress or seals from this leg.
 - [QUALITY.md](QUALITY.md) 按测试环境记录历史验收结果。软件渲染的帧时间只代表该测试环境，真机表现需看对应设备和版本的记录。[QUALITY.md](QUALITY.md) records earlier checks by environment. Check the results for the relevant device and build when assessing performance.
 
 ## 已解决 · Solved
+
+- **语言与恢复**　从标题选择 English 或 Chinese，链接可携带 `?lang=en`。切换语言保留存档里的轮胎、货单和营地。场景模型整组失效时，可重试或选用简化场景。模块未能载入时，启动页也提供重试。 · **Language and recovery** — choose English or Chinese on the title, or share a link with `?lang=en`. Saves retain tyres, contracts and camp layout. If all roadside models fail, retry or drive with simpler scenery. The startup screen can also retry a missing game module.
+- **并行准备**　先让界面和地形同时准备。支持并行链接时，每批最多四个程序，每批之间保留一次绘制机会。所有批次结束后才开放驾驶。 · **Preparation** starts the overlay alongside the terrain. On parallel drivers, groups of up to four programs can link concurrently, with a frame between submissions. Driving stays locked until all groups settle.
 
 - 引擎 [#535](https://github.com/cnedwin/Egret_rebuild/pull/535) 已补齐折叠屏外屏规格和 World3DOverlay 原生控件检查（ENGINE-NOTES 第 30 条），没有再用独立语义收据代替原生报告；语义与 CSS 边界检查保留作回归。 · Engine #535 adds the folded-cover profile and completes the overlay control reporting used here; independent semantic checks remain as regression assertions, not a substitute for native receipts.
 

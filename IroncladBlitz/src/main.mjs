@@ -25,7 +25,13 @@ const SCREENS = { title: titleScreen, play: playScreen, end: endScreen, settings
 const problems = [];
 const save = openSave(browserSaveStorage(), navigator.language?.startsWith('zh') ? 'zh' : 'en', (problem) => problems.push(problem.kind));
 const settings = save.data.settings;
-setLanguage(params.get('lang') ?? settings.language);
+setLanguage(params.get('lang') || settings.language);
+function syncLanguage() {
+  document.documentElement.lang = getLanguage() === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('title');
+  worldCanvas.setAttribute('aria-label', t('stage'));
+  app.overlayCanvas?.setAttribute('aria-label', t('stage'));
+}
 if (params.get('chassis')) {
   save.update((d) => {
     if (['bulldog', 'mammoth', 'phantom', 'badger'].includes(params.get('chassis'))) {
@@ -83,12 +89,12 @@ const app = {
   switchLanguage(language = getLanguage() === 'zh' ? 'en' : 'zh') {
     app.setSetting('language', language);
     setLanguage(language);
-    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+    syncLanguage();
     return app.go(app.screenName);
   }
 };
 
-document.documentElement.lang = getLanguage() === 'zh' ? 'zh-CN' : 'en';
+syncLanguage();
 if (problems.some((kind) => kind !== 'write-failed')) app.notice = t('saveReset');
 
 let screen = null;

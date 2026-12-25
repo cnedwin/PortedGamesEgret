@@ -1,5 +1,17 @@
 # 品质验收 · Quality — 桃溪县令 · Magistrate of Peach Creek
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+验证器纳入预载的插画请求。断网复测实际点击恢复，保留原游戏处理。
+
+The test now blocks preloaded artwork too. The existing recovery button worked after reconnecting.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.3 ms over 929 frames
+- 限速首屏 / L1 — 4.7 s to the first playable screen, 3.2 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过，Node 92/92，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **E2**。本轮真机未运行。下方保留历史记录。

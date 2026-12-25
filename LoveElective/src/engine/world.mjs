@@ -369,12 +369,15 @@ export function createWorld(stage) {
   world.zoomTo = (z, seconds = 0.8) => stage.tween(world, { zoom: z }, seconds, { ease: 'inOut' });
 
   stage.onTick((dt, time) => {
-    air.tick(dt, world.calm || !root.visible);
+    // An opaque title or the separate campus map owns the screen. Moving
+    // hidden particles here would invalidate an otherwise idle native frame.
+    if (!root.visible) return;
+    air.tick(dt, world.calm);
     // The camera eases towards the pointer and drifts a little by itself.
     const {w,h,portrait} = stage.layout;
     flash.scaleX = w / W;
     flash.scaleY = h / H;
-    const still = world.calm || (weatherKind && stage.native.reducedMotion);
+    const still = world.calm || stage.native.reducedMotion;
     const tx = still ? 0 : (stage.pointer.x / w - 0.5) * 2 + Math.sin(time * 0.31) * 0.18;
     const ty = still ? 0 : (stage.pointer.y / h - 0.5) * 2 + Math.cos(time * 0.23) * 0.12;
     cam.x += (tx - cam.x) * Math.min(1, dt * 3.2);
@@ -446,7 +449,7 @@ export function createWorld(stage) {
       }
     }
 
-    const showParticles = !weatherKind || (weatherKind !== 'rain' && !stage.native.reducedMotion);
+    const showParticles = weatherKind !== 'rain' && !stage.native.reducedMotion;
     for (const p of particles) {
       const node = p.pic.node;
       if (node.visible !== showParticles) node.visible = showParticles;

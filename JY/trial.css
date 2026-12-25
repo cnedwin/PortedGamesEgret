@@ -3,5 +3,10 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-
 body { touch-action: none; }
 #native-title-holder { position: fixed; inset: 0; }
 #native-title-holder canvas { display: block; touch-action: none; }
+/* The selected control has its own focus frame. A tap followed by rotation
+   can otherwise leave a second white frame around the entire title screen. */
+@media (pointer: coarse) and (forced-colors: none) {
+  #native-title-holder canvas:focus { outline: none; }
+}
 #native-starting { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; font: 16px system-ui, sans-serif; text-align: center; pointer-events: none; }
 #native-starting[hidden] { display: none; }

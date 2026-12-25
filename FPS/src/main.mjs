@@ -152,6 +152,14 @@ async function setup(p){
   showProgress(0);
   boot.hidden=true;
   status.boot.ui=performance.now();
+  // Make the native briefing, input help and settings usable during the download.
+  // The deploy binding remains disabled through assembly and GPU preparation.
+  void menus.titleReady().then(async()=>{
+    if(stationJob.signal.aborted||status.error||status.mode!=='boot')return;
+    p.invalidate();
+    await globalThis.egretLaunch?.ready();
+    status.boot.briefing=performance.now();
+  }).catch(error=>{if(!stationJob.signal.aborted)fail(error);});
   const cuts=typeof PANEL_WORKER!=='undefined'&&typeof Worker==='function'&&params.get('panels')!=='0'
     ? preparePanels(stationJob.signal,()=>new Worker(new URL(PANEL_WORKER,import.meta.url),{type:'module'}))
     : undefined;
@@ -434,6 +442,7 @@ async function setup(p){
     renderer.resizeToDisplaySize(pixelRatio);if(canvas.height>0)camera.aspect=canvas.width/canvas.height;
     status.warmup={startedAt:performance.now()};performance.mark('fps.boot.first-view.start');
     status.warmup.prepared=await view.prepare(renderer);
+    if(!active())return;
     showProgress(3);
     await new Promise(resolve=>requestAnimationFrame(resolve));
     if(!active())return;

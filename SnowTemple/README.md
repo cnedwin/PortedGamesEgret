@@ -240,7 +240,7 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**F1**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 网络慢时，相应角色的模型到了才开始战斗。 · On a slow network the fight waits until the roles it needs have arrived.
 - 移动端设置用原生滚动条和翻页按钮；当前引擎叠加层尚不支持手指直接拖动清单内容。见 ENGINE-NOTES 第 7 条。 · Mobile settings use a native scrollbar and page controls; the overlay does not yet support direct content panning (item 7).

@@ -70,7 +70,12 @@ const params = new URLSearchParams(location.search);
 const canvas = document.querySelector('#stage');
 const frame = document.querySelector('#frame');
 const status = { frames: 0, mode: 'boot', error: null };
-window.egretGame = { status };
+window.egretGame = { status, ready: false };
+let firstScreenReady = false;
+async function revealFirstScreen() {
+  await globalThis.egretLaunch?.ready();
+  firstScreenReady = true;
+}
 let showFatal;
 
 function fail(cause) {
@@ -122,8 +127,11 @@ async function main() {
   // warms shared dependencies until the engine has selected its actual tier.
   warmTitle(requestedQuality);
   let uploads;
+  // A fixed-tick replay must also hold the raster grid still. Otherwise background
+  // CPU load changes the resolution of identical poses on the same machine.
+  const fixedResolution = fixedStep || useFixedWorldResolution(globalThis.navigator);
   const app = await startupSpan('renderer-init', backend, () => createWorld3DApp(canvas, {
-    ...(useFixedWorldResolution(globalThis.navigator) ? { dynamicResolution: false } : {}),
+    ...(fixedResolution ? { dynamicResolution: false } : {}),
     backend,
     quality: requestedQuality,
     onError: fail,
@@ -150,7 +158,7 @@ async function main() {
   // its attached World3D view share a single active Play frame clock.
   let frameTick = () => {};
   const semantics = createUiSemantics();
-  const resolution = useFixedWorldResolution(globalThis.navigator) ? null : createDynamicResolution3D();
+  const resolution = fixedResolution ? null : createDynamicResolution3D();
   const phoneRatio = !resolution && requestedQuality === 'auto' && /iPhone/.test(navigator.userAgent) ? 1.4 : 1;
   let lastQuality = app.quality;
   const frameProfile = params.has('frame-profile') ? createFrameProfile() : null;
@@ -191,7 +199,7 @@ async function main() {
   const tester = createUiTester({ semantics, update: () => ui.invalidate() });
   const hud = createHud(ui, { touch: coarse, semantics });
   const screens = createScreens(ui, {
-    coarse, onError: fail, onTitleReady:()=>globalThis.egretLaunch?.ready(),
+    coarse, onError: fail, onTitleReady:revealFirstScreen,
     onLanguage: () => {
       setLanguage(getLanguage() === 'zh' ? 'en' : 'zh');
       showLanguage();
@@ -414,23 +422,41 @@ async function main() {
     let count = 0;
     const isFirst = stage === null;
     const world = isFirst ? new Scene3D() : scene;
+    const parallel = isFirst && renderer.context?.getExtension('KHR_parallel_shader_compile');
+    const advance = parallel ? new Scene3D() : null;
+    let firstFigure, actorPrograms;
     const arrived = () => onProgress?.(++count / (g.men.length + 1) * (isFirst ? 0.9 : 1));
     const [next, bodies] = await Promise.all([
       (isFirst ? startupSpan('stage-build', 'county', () => buildPlace(world, 'county', { renderer, quality, launchDecode: sceneDecode(), previewUploads: uploads }))
         : enter('county')).then(value => { arrived(); return value; }),
-      Promise.all(g.men.map(m => loadFigure(m.regiment, quality === 'high' ? 'mid' : 'low', sceneDecode())
-        .then(value => { arrived(); return value; })))
+      Promise.all(g.men.map(async (m, i) => {
+        const body = await loadFigure(m.regiment, quality === 'high' ? 'mid' : 'low', sceneDecode());
+        arrived();
+        if (advance && i === 0) {
+          // This is the actual lead actor. Keep it detached until the county
+          // has built, preserving scene order and the initial animation tick.
+          firstFigure = figureFor(m, body, advance);
+          actorPrograms = startupSpan('program-prepare', 'actor', () =>
+            prepareTitlePrograms(renderer, advance, { fog: true, environment: true })
+          ).catch(error => console.warn('Actor shader warmup deferred to full scene.', error));
+        }
+        return body;
+      }))
     ]);
-    const figs = g.men.map((man, i) => figureFor(man, bodies[i], world));
+    if (advance) for (const child of [...advance.children]) world.addChild(child);
+    const figs = g.men.map((man, i) => i === 0 && firstFigure ? firstFigure : figureFor(man, bodies[i], world));
     if (isFirst) {
       // Prepare the real first-frame meshes, with the same quality and poses,
       // before they enter the live render list. No dummy draw or lower LOD.
       applyLook(renderer, next.look, quality);
       g.men.forEach((man, i) => figs[i].update(man, g, TICK, { preview: true }));
-      if (renderer.context?.getExtension('KHR_parallel_shader_compile')) {
-        await startupSpan('program-prepare', 'title', () => prepareTitlePrograms(renderer, world, {
+      if (parallel) {
+        // The renderer coalesces identical in-flight program keys. Start
+        // remaining variants now, then wait for both batches before reveal.
+        const worldPrograms = startupSpan('program-prepare', 'title', () => prepareTitlePrograms(renderer, world, {
           fog: Boolean(world.fog), environment: Boolean(world.environment)
         })).catch(error => console.warn('Title program preparation failed; drawing will retry on demand.', error));
+        await Promise.all([worldPrograms, actorPrograms]);
       }
       for (const child of [...world.children]) scene.addChild(child);
       scene.background = world.background;
@@ -1573,6 +1599,7 @@ async function main() {
 
   window.egretGame = {
     status, uiGame: ui, semantics, tester, hud, touch, input, startupTrace,
+    get ready() { return firstScreenReady && !globalThis.egretLaunch && !status.error; },
     ...(trace?{duelTrace:()=>trace.dump()}:{}),
     ...(clipAudit?{clipAudit:()=>Object.fromEntries([...clipAudit].map(([name,value])=>[name,{...value}]))}:{}),
     ...(frameProfile ? {frameProfile: ()=>frameProfile.snapshot()} : {}),
@@ -1642,7 +1669,7 @@ async function main() {
     run = { regiment: me, loadout: params.has('auto') ? loadout(me) : playerLoadout(me), stages: [{ index: 0, place: params.get('place') ?? 'county', foes, level: Number(params.get('level') ?? 0.5), double: foes.length > 1, health: foes.length > 1 ? 0.8 : 1 }], at: 0, scores: [], free: true };
     await begin(run.stages[0]);
   } else return title();
-  globalThis.egretLaunch?.ready();
+  await revealFirstScreen();
 }
 
 main().catch(fail);

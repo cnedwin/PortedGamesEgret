@@ -167,21 +167,60 @@
           <span class="loading-subtitle">云巅之路 <small>ABOVE THE CLOUDS</small></span>
           <span class="loading-trail" aria-hidden="true"></span>
           <span data-load-stage>正在准备车队 · Preparing the convoy</span>
+          <div id="road-recovery" hidden>
+            <button id="road-retry" type="button">重新加载</button>
+            <button id="road-offline" type="button" hidden>使用简化景物继续</button>
+          </div>
         </div>
       </div>
     </main>
     <script type="module">
       const query = new URLSearchParams(location.search);
-      const entry = query.get('source') === '1' ? './src/main.mjs' : './bundle/game-QSUVKJOD.mjs';
+      const english = /^en\b/i.test(query.get('lang') ?? document.documentElement.lang);
+      const loading = document.querySelector('#loading');
+      const stage = loading.querySelector('[data-load-stage]');
+      const retry = document.querySelector('#road-retry');
+      const fallback = document.querySelector('#road-offline');
+      if (english) {
+        document.documentElement.lang = 'en';
+        document.title = 'Tea Horse Road · Above the Clouds';
+        document.querySelector('#rotate strong').textContent = 'Landscape driving';
+        document.querySelector('#rotate-help').textContent = 'Turn your phone sideways';
+        document.querySelector('#rotate-button').textContent = 'Play in landscape';
+        loading.querySelector('strong').textContent = 'Tea Horse Road';
+        loading.querySelector('.loading-subtitle').textContent = 'Above the Clouds';
+        loading.querySelector('.loading-title').lastChild.textContent = 'YUNNAN   /   TIBET';
+        stage.textContent = 'Preparing the convoy';
+        retry.textContent = 'Retry';
+        fallback.textContent = 'Continue with simple scenery';
+      }
+      retry.onclick = () => location.reload();
+      // This curtain remains available even when the game's own modules cannot load.
+      loading.recover = (canContinue = false) => {
+        globalThis.egretLaunch?.fail();
+        loading.classList.remove('gone');
+        loading.classList.add('recovery');
+        stage.textContent = canContinue
+          ? (english ? 'Scenery unavailable. Retry or continue with simpler models.' : '未能载入驿站和沿途景物。请重试，或使用简化模型继续。')
+          : (english ? 'Cannot load the road. Check your connection and retry.' : '山路载入失败，请检查网络后重试。');
+        document.querySelector('#road-recovery').hidden = false;
+        fallback.hidden = !canContinue;
+        retry.focus();
+        if (canContinue) return new Promise(resolve => {
+          fallback.onclick = () => {
+            loading.classList.remove('recovery');
+            document.querySelector('#road-recovery').hidden = true;
+            fallback.onclick = null;
+            resolve();
+          };
+        });
+      };
+      const entry = query.get('source') === '1' ? './src/main.mjs' : './bundle/game-BKA24PZF.mjs';
       try {
         await import(entry);
       } catch (error) {
-        globalThis.egretLaunch?.fail();
-        document.querySelector('#loading').classList.remove('gone');
-        document.querySelector('[data-load-stage]').textContent = query.get('lang') === 'en'
-          ? 'Cannot open the mountain road. Check your connection and reload.'
-          : '山路载入失败，请检查网络后刷新。';
-        throw error;
+        console.warn('Tea Horse Road startup failed', error);
+        loading.recover();
       }
     </script>
   </body>

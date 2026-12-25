@@ -13,6 +13,7 @@ import { browserSaveStorage, downloadBrowserTextFile, pickBrowserTextFile, prefe
 import { NODES, PROVINCES } from './data/map.mjs';
 import { createSound } from './audio/sound.mjs';
 import {createMusicRecovery} from './ui/native-music-recovery.mjs';
+import { gameAssetUrl } from './launch-paths.mjs';
 import { getLanguage, setLanguage, t } from './i18n.mjs';
 import { exportText, importSaveText, openOfficerRoster, openSettings, openSlot, SLOTS, writeSlot } from './saves.mjs';
 import { captureCampaignView, createProgressCheckpoint, restoreCampaignView } from './save-view.mjs';
@@ -397,6 +398,10 @@ async function boot() {
   app.quality = app.map.app.quality;
   app.uiHost = app.map.uiHost;
   app.game = app.uiHost.game;
+  // Acquire the cover and calligraphy before choosing the title branch. A failed
+  // image component must not leave an empty title or block the first controls.
+  const titleArt = Promise.all((getLanguage()==='en'?['banner.webp']:['banner.webp','gold.webp'])
+    .map(file=>app.game.browser.loadTexture(gameAssetUrl(file).href).catch(()=>null)));
   app.destinationPicker=createRealmDestinationPicker(app,{nodes:NODES,provinces:PROVINCES,placeName,language:getLanguage,onError:reportUiError});
   app.game.scope.use(app.destinationPicker);
   app.game.scope.use({dispose:watchReducedMotion(value=>{systemReducedMotion=value;app.map.setReducedMotion?.(app.calm());})});
@@ -415,8 +420,12 @@ async function boot() {
   });
   app.dialogs = bridgeDialogs(nativeDialogs);
   globalThis.egretLaunch?.stage('ui');
+  const titleLeases=await titleArt;
+  app.titleArtMissing=titleLeases.some(lease=>!lease);
+  const releaseTitle=()=>{ for(const lease of titleLeases.splice(0))lease?.release(); };
+  app.game.scope.use({dispose:releaseTitle});
   app.nativeTitle = createNativeTitleScreens(app.game, {
-    onTitleReady: () => globalThis.egretLaunch?.ready(),
+    onTitleReady: () => { releaseTitle(); globalThis.egretLaunch?.ready(); },
     app, stack: app.uiHost.stack, paragraphCache: app.uiHost.paragraphCache, onError: reportUiError
   });
   app.topbar = createNativeTopbar(app, app.uiHost, { onGeometry() {

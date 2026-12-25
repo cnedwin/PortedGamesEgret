@@ -11,7 +11,7 @@ const prefix=relative(ROOT,GAME).split('\\').join('/');
 const server=await serve(), browser=await launch(), pages=[], checks=[], observations={};
 const check=(pass,words)=>checks.push([Boolean(pass),words]);
 const candidate=process.env.JELLY_SCREEN_CANDIDATES, evidence=process.env.JELLY_ACCEPT_REPORT;
-const url=lang=>server.url+prefix+'/?seed=7&ratio=1&lang='+lang;
+const url=(lang,modules)=>server.url+prefix+'/?seed=7&ratio=1&lang='+lang+(modules?'&modules=1':'');
 
 const driver=(page,{capture=false}={})=>({
   page,read:(fn,arg)=>page.evaluate(fn,arg),expect:(pass,words)=>{check(pass,words);if(!pass)throw new Error(words);},
@@ -24,8 +24,8 @@ const driver=(page,{capture=false}={})=>({
     if(name&&!candidate){const result=await matchBaseline(page,GAME,name);check(result.written||result.passed,name+' screenshot '+(result.written?'first baseline':(result.share*100).toFixed(2)+'% differs'));}
   }
 });
-async function makePage(lang,options={}) {
-  const page=await openPage(browser,url(lang),options);pages.push(page);
+async function makePage(lang,options={},modules=false) {
+  const page=await openPage(browser,url(lang,modules),options);pages.push(page);
   return page;
 }
 async function keyboardControl(player, name) {
@@ -120,7 +120,8 @@ async function refusedAsset(resource='roster'){
     await page.route('**'+file,route=>{
       if(refused===0){refused++;return route.abort('failed');}return route.continue();
     });
-  }}),p=driver(pg);
+  }},resource==='glyph'),p=driver(pg);
+  // The individual glyph module exists on the source route. The roster is tested on the packaged path.
   // The failure screen is a real engine overlay, even before the roster texture loaded.
   await wait(p,()=>window.__jellyPandas?.ui?.semantics?.snapshot?.nodes.some(n=>!n.hidden&&!n.inert&&!n.disabled&&n.name==='Reload'),
     undefined,'native recovery control',90000);
@@ -135,15 +136,15 @@ async function refusedAsset(resource='roster'){
   await pg.context().close();
 }
 
-async function failedRecovery(){
+async function failedRecovery(modules){
   // Both the title and the native recovery page need the paragraph renderer.
   // A broken module must leave a usable reload notice, not an endless menu rebuild.
   let failed=false;
   const pg=await makePage('en',{width:844,height:390,before:page=>
-    page.route('**/browserGameParagraph.js',route=>{
+    page.route(modules?'**/browserGameParagraph.js':'**/bundle/start.mjs*',route=>{
       failed=true;
       return route.fulfill({contentType:'text/javascript',body:'throw new Error("paragraph renderer unavailable")'});
-    })});
+    })},modules);
   try {
     await pg.waitForSelector('#error:not([hidden])',{timeout:12000});
     check(failed&&await pg.evaluate(()=>window.egretGame.ready&&window.__jellyPandas.mode==='error'&&
@@ -165,7 +166,9 @@ try {
   await saveCompatibility();
   await refusedAsset();
   await refusedAsset('glyph');
-  await failedRecovery();
+  // Reject the packaged entry and the original individual renderer independently.
+  await failedRecovery(false);
+  await failedRecovery(true);
 }catch(error){checks.push([false,error.stack??String(error)]);}
 finally{
   const problems=pages.flatMap(p=>p.problems??[]);

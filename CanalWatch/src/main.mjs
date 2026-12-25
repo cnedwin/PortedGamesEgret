@@ -601,6 +601,10 @@ onLanguage(()=>{
 });
 document.documentElement.lang=getLanguage()==='zh'?'zh-CN':'en';document.title=t('pageTitle');
 globalThis.egretLaunch?.stage('ui');
+// The backdrop is optional. Leave the campaign available even on a failed download.
+const backdrop = new Image();
+backdrop.src = document.querySelector('link[data-launch-backdrop]').href;
+app.backdropMissing = await backdrop.decode().then(() => false, () => true);
 ready=true;showTitle();
 await ui.titleReady();
 game.invalidate();

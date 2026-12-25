@@ -1,5 +1,17 @@
 # 品质验收 · Quality — 星旗战记 · Starbanner Tactics
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+原软件渲染采样保留。独显首屏采样通过。
+
+Retained the previous software result. The hardware title sample passed.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 8.7 ms over 628 frames
+- 限速首屏 / L1 — 1.5 s to the first playable screen, 1.7 MB
+- 本次未达标的自动项 / Failed automated checks — 无 / none
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过，Node 70/70，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **F1**。本轮真机未运行。下方保留历史记录。

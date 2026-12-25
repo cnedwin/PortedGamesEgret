@@ -5,6 +5,7 @@ import { rgba } from '../art/draw.mjs';
 import { drawOrbits, drawInvitation, drawMark, drawLine } from '../art/title-ornament.mjs';
 import { toggleFullscreen } from './fullscreen.mjs';
 import { loadCover, preloadCharacterArt } from '../art/character-art.mjs';
+import { preparePhoneSky } from '../art/campus-art.mjs';
 import { endingCount } from './memories.mjs';
 
 function coverImage(g, image) {
@@ -14,11 +15,13 @@ function coverImage(g, image) {
 }
 
 /** Show the title and resolve to the selected way to start. */
-export function titleScreen(game, characterArt, launch) {
+export function titleScreen(game, launch) {
   const { ui, stage, world, L } = game;
   return new Promise(resolve => {
     world.calm = false;
-    world.setScene('gate', 'dusk');
+    // The cover is opaque. The first visible scene is chosen by New Term,
+    // Continue or Memories, so avoid painting a second campus under the cover.
+    world.root.visible = false;
     game.hideHud();
     // An opaque base also covers the world while the title textures are prepared.
     const backdrop = stage.rect(ui.layer, 0x10202d);
@@ -39,6 +42,7 @@ export function titleScreen(game, characterArt, launch) {
     const stopPositioning = stage.onLayout(placeCover);
     let confirmNew = false;
     let ending = false;
+    let coverFailed = false, retrying = false;
 
     function paintScene() {
       scene.paint(p => {
@@ -153,6 +157,16 @@ export function titleScreen(game, characterArt, launch) {
       ];
       menu.title = L(['心動選修課', 'Love Elective']);
       menu.paint(p => {
+        if (coverFailed) {
+          const portrait = stage.layout.portrait;
+          const w = portrait ? 252 : 328, h = portrait ? 60 : 82;
+          const x = portrait ? (menu.w - w) / 2 : menu.w - w - 50;
+          const label = retrying ? L(['載入中…', 'Loading…']) : L(['重試載入封面', 'Retry cover art']);
+          p.sheet(x, 38, w, h, { dark: true });
+          p.text(label, x + w / 2, 38 + h / 2 - (portrait ? 13 : 16),
+            { size: portrait ? 19 : 24, align: 'center', color: '#ffdfab', weight: 650 });
+          if (!retrying) p.hit(x, 38, w, h, retryCover, { label });
+        }
         if (stage.layout.portrait) return paintHandset(p, primary, secondary, utility);
         const g = p.g;
         drawOrbits(g);
@@ -214,7 +228,7 @@ export function titleScreen(game, characterArt, launch) {
         });
       }, 220);
       try {
-        let ready=await characterArt;
+        let ready=await preloadCharacterArt();
         clearTimeout(waitNotice);
         if(ready===false){
           const { letter }=await import('./letter.mjs');
@@ -227,14 +241,15 @@ export function titleScreen(game, characterArt, launch) {
               rows:[[['retry',L(['重新載入立繪','Retry portraits']),'primary']],[['back',L(['先繼續','Continue anyway'])]]],
             });
             if(option!=='retry')break;
-            characterArt=preloadCharacterArt(true);
-            ready=await characterArt;
+            ready=await preloadCharacterArt(true);
           }
         }
+        if (result === 'album') await world.setScene('gate', 'dusk');
         await game.fadeOut();
         artwork.destroy();
         ui.layer.removeChild(backdrop);
         backdrop.dispose();
+        world.root.visible = true;
         scene.close();
         menu.close();
         resolve(result);
@@ -247,22 +262,47 @@ export function titleScreen(game, characterArt, launch) {
     launch?.stage('ui');
     paintScene();
     paintMenu();
-    const cover = loadCover().then(async image => {
-      if (!image || ending) return;
+    async function showCover() {
+      const image = await loadCover();
+      if (ending) return;
+      if (!image) {
+        coverFailed = true;
+        retrying = false;
+        paintMenu();
+        return;
+      }
       await artwork.paint(W, H, 1, g => coverImage(g, image));
       if (!ending && artwork.bitmap) {
-        if (launch) artwork.node.alpha = 1;
+        const retried = retrying;
+        if (retrying) {
+          coverFailed = retrying = false;
+          paintMenu();
+        }
+        if ((launch && !retried) || stage.native.reducedMotion) artwork.node.alpha = 1;
         else revealCover();
       }
-    }).catch(stage.fail);
+    }
+    function retryCover() {
+      if (ending || retrying) return;
+      retrying = true;
+      paintMenu();
+      void showCover().catch(stage.fail);
+    }
+    const cover = showCover().catch(stage.fail);
     ui.keys = key => {
       if (key === 'Enter') finish(game.hasSave() ? 'continue' : 'new');
     };
     // On first entry the page curtain owns the transition. Never wait on
     // the unrelated collection of character portraits or the user's choice.
     if (launch) {
-      void Promise.all([cover, scene.painted(), menu.painted(), game.fadeIn(0)])
-        .then(() => launch.ready()).catch(stage.fail);
+      void Promise.all([cover, scene.painted(), game.fadeIn(0)]).then(() => menu.painted())
+        .then(() => launch.ready())
+        .then(() => {
+          // Give the cover and playable menu first use of the connection.
+          game.titleReady = true;
+          void preloadCharacterArt();
+          void preparePhoneSky();
+        }).catch(stage.fail);
     } else game.fadeIn(.65);
   });
 }

@@ -37,12 +37,12 @@ try {
     await phone.setViewportSize({ width, height });
     await phone.waitForFunction(() => {
       const controls = [...document.querySelectorAll('[role="button"], button')].map(el => el.getBoundingClientRect()).filter(b => b.width && b.height);
-      return controls.length === 4 && controls.every((b, i) =>
+      return controls.length === 5 && controls.every((b, i) =>
         b.width >= 43.5 && b.height >= 43.5 && b.left >= 0 && b.right <= innerWidth + 0.5 &&
         b.top >= 0 && b.bottom <= innerHeight + 0.5 && controls.slice(i + 1).every(c =>
           b.right <= c.left || c.right <= b.left || b.bottom <= c.top || c.bottom <= b.top));
     });
-    check(await phone.evaluate(saved => saved === window.mechanismCity.app.game, stage), 'Same title, four reachable actions at ' + width);
+    check(await phone.evaluate(saved => saved === window.mechanismCity.app.game, stage), 'Same title, five reachable actions at ' + width);
   }
   check(!uncaught.length, 'Missing terrain recovers without an unhandled load error');
   await phone.close();

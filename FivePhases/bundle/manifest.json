@@ -2,16 +2,17 @@
   "schema": 1,
   "engine": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "inputs": {
-    "index.html": "621859e116fc1eba501103f186607b49e7ea72e34b3698469d9745e3099fee2f",
+    "index.html": "bbddd027677d1d0ae5eee177e95c33443d737288d66202310efa13fa1a2630ad",
     "src/core/battle.mjs": "3cd7cc691326d1f025a96813756289c24097848bdf2bdd4e14c68bcd96422755",
     "src/core/board.mjs": "e550bfa08a2c2563b1d01fa0206bddb475685360e8bd6f6fde6e0afaf94a80d4",
     "src/core/cards.mjs": "ae891d602d4fb310216d867d1297be93146a71137521f73c0cd2a03d3fd48c5a",
     "src/core/rng.mjs": "f28b93529e59c1d1a0ddc745b37c73179105a7152d5f56f9d7936be6f489ce89",
-    "src/main.mjs": "56fd9cfbaddc24245e2a8622af7c28eadbb8ef336c9ac43ed723a0db934401cd",
+    "src/main.mjs": "86730813cfed15b10abeeae929d901b2191c7c70a65dea05350df8c011018924",
     "src/portrait/atlas.mjs": "4e211fc7c63373f1582d5fc82579280aedd5bdcdd1d5f1cfa6aee13d8389d729",
     "src/portrait/motion-clips.mjs": "f123c55b52748664235414d516cf01a999feccb504417c1121a0672eeb813c6a",
-    "src/ui/forecast.mjs": "d1d6ae6d38af4057090927241ab557ada2f50df031578b8b6ee8039e2848d7b3",
-    "src/ui/hud.mjs": "1516d7860768fb61a8c171423d9520dbe64ebb6a865fe3128a9f4a1de72bd10b",
+    "src/ui/english.mjs": "0ce1caf80a00663ba5ef7f572cd74f2c9398dc66bd6112b3753f4142e8132806",
+    "src/ui/forecast.mjs": "b57291080ef6525fe1af8c18a0298a2ea599cdac0307693a87ec3158f74d97de",
+    "src/ui/hud.mjs": "0e718d6ef4528837ede1cd15d84f031b8bb22d1e6688e19b23ae19a535ced14c",
     "src/view/art-url.mjs": "c25d64b9d9ba697a8221a2346569d1377db318b2385728c511dfe73378571121",
     "src/view/audio-cues.mjs": "2b50ecd8db6c0b8a4232c28acc92e8234aa185ef0b3788e88cc53c8c127c50d2",
     "src/view/audio.mjs": "1b4328009c2bf550d19cd82f009349c6d88acd5c692d260957d1fa4f3fe03351",
@@ -497,6 +498,6 @@
     "bundle/play/m-WU57BQL3.mjs": "eb87c59f8cf724c253d6a4da4c770126e6fb7aedce8bd6cf038e48c715e153b5",
     "bundle/play/m-Z2LIQHIZ.mjs": "17ef48a2330c552572f8b7aa975bbc54e6f3c0f00ad462e7e23501e0b8a03f75",
     "bundle/play/m-ZTHT7NW6.mjs": "857e4a6eb369fc26fb5c6ca60fe2de2955050738a685958cbea1802e8e5f08b8",
-    "bundle/play/main.mjs": "07a9fe70c73ad9ecc0cc53d339761f0c587667128d563d25d277ba7cd351a9fb"
+    "bundle/play/main.mjs": "2352bbd3c4206455b4c0381b1ef2abf33b160c2809d0cc672f0cf41d84d7d0b9"
   }
 }

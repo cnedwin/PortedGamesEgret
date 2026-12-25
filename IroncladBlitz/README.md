@@ -83,9 +83,9 @@ Only victories bank medals. Earn them across separate wins and keep them through
 - `node test/defeat.mjs` 检查浏览器工具栏变化时的双指连射、战败重试、返回机库和最后一击特效。开火键上的短条显示装填进度。 · Tests two-finger fire, retry, return to hangar and last-hit effects while browser bars shift. A strip on FIRE shows reload progress.
 - `node test/accept.mjs` 对比机库、设置和首战，验证移动、开火、存读与坏档隔离。结算用测试局面触发。 · Checks cover driving, weapons, a staged victory, saves and damaged data.
 
-## 已知问题 · Known issues
+- [7.5.0 本地回归](QUALITY.md)已核对首战画面、英文载入、重试和语义名称。 · The 7.5.0 pass checked combat visuals, English startup, retry and accessible names.
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · I1**](QUALITY.md)。
+## 已知问题 · Known issues
 
 - 尚未验证 iOS Safari、中端手机持续运行、实体手柄和手机外放听感。 · iOS Safari, sustained use on mid-range devices, physical gamepads and phone speaker listening remain untested.
 

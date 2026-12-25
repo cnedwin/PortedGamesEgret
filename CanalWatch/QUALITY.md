@@ -1,5 +1,17 @@
 # 品质验收 · Quality — 汴京·漕运风云 · Bianjing · Tides of the Canal
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+标题画未加载时可原地重试，恢复网络后实点复核。
+
+A failed title painting can be retried in place. The reconnect route exercised the button.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.3 ms over 961 frames
+- 限速首屏 / L1 — 4.4 s to the first playable screen, 1.3 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过，Node 84/84，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **TIME**，自动品质 **E2**。本轮真机未运行。下方保留历史记录。

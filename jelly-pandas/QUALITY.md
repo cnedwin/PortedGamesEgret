@@ -1,5 +1,17 @@
 # 品质验收 · Quality — Jelly Pandas · 果冻熊猫
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+合并启动模块。异步排版提交时复核同伴人数与角色选择。角色选择修复后的功能验证和下方修复前的性能采样分开。
+
+Bundled startup modules and synchronized squad choices at menu commit. The timing sample predates the selection fix.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.3 ms over 960 frames
+- 限速首屏 / L1 — 6.5 s to the first playable screen, 2.8 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过，Node 104/104，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **TIME**，自动品质 **F1,L1**。本轮真机未运行。下方保留历史记录。

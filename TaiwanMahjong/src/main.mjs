@@ -86,20 +86,11 @@ function arrange(game) {
 
 function syncProjection(game) {
   const { width, height } = game.browser.frame;
-  // The browser semantics adapter accepts fixed stage dimensions (ENGINE-NOTES). Keep the tree and focus;
-  // only reconnect its browser projection when the engine's expanded frame changes size.
-  const key = `${width}x${height}`;
-  if (app.projectionSize !== key) {
-    const focused = document.activeElement === game.canvas;
-    app.projection?.dispose();
-    app.projection = createBrowserSemantics({ semantics: app.semantics, canvas: game.canvas, width, height, label: t('title') });
-    app.projectionSize = key;
-    if (focused) game.canvas.focus({ preventScroll: true });
-  }
-  app.projection?.sync();
+  app.projection ??= createBrowserSemantics({ semantics: app.semantics, canvas: game.canvas, width, height, label: t('title') });
+  app.projection.sync({ width, height });
 }
 
-async function startEngine(atlas) {
+async function startEngine(typeface) {
   const host = $('#stage'), box = host.getBoundingClientRect();
   const initial = planScreen({ box, design: STAGE, portrait: PORTRAIT, fit: 'expand' });
   const semantics = createUiSemantics({ maxNodes: 1024 }), bridge = bridgeUiSemantics(semantics);
@@ -110,21 +101,48 @@ async function startEngine(atlas) {
     parent: host, transparent: true, seed: app.seed, semantics: bridge, audio: typeof globalThis.AudioContext === 'function',
     renderMode: 'on-demand', arrange, onError: console.error
   });
-  const [lease, glaze] = await Promise.all([game.browser.textureFromCanvas(atlas), prepareGlaze(game)]);
+  // Font download and host setup are independent. Wait for both before measuring text.
+  await typeface;
   game.reducedMotion = save.data.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   app.game = game;
   app.semantics = semantics;
-  app.view = createView(game, lease, glaze);
-  app.hud = createHud(game, lease, { nameOf, signed, semantics, sealOf: seat => t(SEATS[seat].seal) });
   app.sound.attach(game);
   app.ui = createUi(game, bridge, { board: () => app.board });
-  app.round = createRoundUi(game, app.ui, lease, { nameOf, signed, sealOf: seat => t(SEATS[seat].seal) });
   app.screens = createScreens(game, app.ui, {
     save, problems, nameOf, seats: SEATS, levelNames: LEVEL_NAMES, rules: RULES, tai: TAI,
     start: () => beginGame(), setSetting, switchLanguage, resume, quit,
     playUi: () => app.sound.play('ui')
   });
   arrange(game);
+}
+
+// Only the table uses the tile atlas and glaze. Warm them once behind the
+// interactive title, in small batches. Starting early joins the same work.
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+let warming, dealing = false;
+async function prepareTable() {
+  const { game, semantics } = app;
+  await nextFrame();
+  const atlas = await paintAtlas(nextFrame);
+  await nextFrame();
+  const [lease, glaze] = await Promise.all([game.browser.textureFromCanvas(atlas), prepareGlaze(game)]);
+  await nextFrame();
+  const felt = createFelt($('#felt'), atlas, kindOf);
+  felt.arrange(game, app.board);
+  app.felt = felt;
+  await nextFrame();
+  app.view = createView(game, lease, glaze);
+  app.view.arrange(app.board);
+  app.hud = createHud(game, lease, { nameOf, signed, semantics, sealOf: seat => t(SEATS[seat].seal) });
+  app.hud.arrange(app.board);
+  app.round = createRoundUi(game, app.ui, lease, { nameOf, signed, sealOf: seat => t(SEATS[seat].seal) });
+}
+
+function warmTable() {
+  return warming ??= prepareTable().catch(error => {
+    warming = null;
+    throw error;
+  });
 }
 
 // ——— Delays that stop while paused ———
@@ -532,9 +550,21 @@ function show(name) {
   if (name !== 'final') app.ui?.hide('final');
   paintTools();
 }
-function beginGame() {
-  if (app.screen !== 'title' && app.screen !== 'final') return;
+async function beginGame() {
+  if (dealing || (app.screen !== 'title' && app.screen !== 'final')) return;
   app.sound.play('ui');
+  if (!app.round) {
+    dealing = true;
+    try {
+      await app.game.loading([warmTable()], { label: t('loading') });
+    } catch (error) {
+      console.error('Could not prepare the table', error);
+      app.ui.focus('startButton');
+      return;
+    } finally {
+      dealing = false;
+    }
+  }
   playGame().catch(console.error);
 }
 
@@ -659,13 +689,24 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ——— Start ———
+async function prepareTypeface() {
+  if (!document.fonts || !globalThis.FontFace) return;
+  // Install before the first text measurement. A late download must not
+  // silently change the advances of an already wrapped set of rules.
+  const url = new URL('../assets/fonts/island-tc.woff2', import.meta.url);
+  const face = new FontFace('IslandTC', `url("${url.href}")`, { weight: '400 700' });
+  const ready = await Promise.race([
+    face.load().catch(() => null),
+    new Promise(resolve => setTimeout(() => resolve(null), 1200)),
+  ]);
+  if (ready) document.fonts.add(ready);
+}
+
 async function boot() {
   globalThis.egretLaunch?.stage('assets');
-  if (document.fonts?.ready) await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 1500))]);
-  const atlas = paintAtlas();
-  app.felt = createFelt($('#felt'), atlas, kindOf);
+  const typeface = prepareTypeface();
   globalThis.egretLaunch?.stage('scene');
-  await startEngine(atlas);
+  await startEngine(typeface);
   await app.screens.ready;
   globalThis.egretLaunch?.stage('ui');
   updateLanguage();
@@ -675,6 +716,8 @@ async function boot() {
   $('#loading').hidden = true;
   await globalThis.egretLaunch?.ready();
   app.ready = true;
+  // Keep the menu usable if the background preparation fails. Start retries it.
+  void warmTable().catch(() => {});
 }
 
 /** For tests: the app, the rules and a way to start. */
@@ -695,6 +738,9 @@ window.mahjong = {
   answer,
   paintTable
 };
+
+// Report readiness after title text, images and input have settled.
+window.egretGame = Object.freeze({ get ready() { return Boolean(app.ready); } });
 
 boot().catch((error) => {
   globalThis.egretLaunch?.fail();

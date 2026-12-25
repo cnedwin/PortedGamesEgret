@@ -194,6 +194,7 @@ export function createNativeUi(game,{context,locale,dispatch,change,onClose,onEr
     slot.rootProps=JSON.stringify({...c.root,children:undefined});slot.description=nextDesc;slot.revision=revision;
     for(const [key,offset] of Object.entries(offsets))try{slot.view.scroll(key).scrollTo(offset);}catch{}
     if(focus)try{slot.view.focus(focus)}catch{}
+    else if(slot.id==='page-title'&&!old)slot.view.focus('start-story');
     notices.sync(true);
 
   }

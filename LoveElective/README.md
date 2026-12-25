@@ -293,11 +293,12 @@ The game synthesises music and effects from its notes and plays them through the
 - 自动浏览器与实际设备结果分列于 [QUALITY.md](QUALITY.md)。· Browser automation and physical-device results are recorded separately in QUALITY.md.
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · T3,F1,I1,E2**](QUALITY.md)。
+- 7.5.0 [復驗](QUALITY.md) · 標題按需繪製，封面兩個來源都失敗時可以觸控重試。校園、手機、試衣間和商店沿用真實操作驗收。Windows 工作區按原始 LF 保留龍骨模組，便於核對雜湊。
+- [7.5.0 retest](QUALITY.md) · The title renders on demand. If both cover files fail, tap to retry. Campus, phone, wardrobe and shop checks use real input. Windows checkouts retain the original LF bytes of the animation modules for hash verification.
 
 - 極矮的橫向視窗（873×325）仍有部分按鈕小於 44 CSS px。· Some controls in very short landscape windows (873×325) are smaller than 44 CSS px.
 - 原生语义树与键盘焦点已实测，未使用系统读屏器完成一个学期。· Native semantic names and key focus were verified; a full system screen-reader session was not performed.
-- 无头软件渲染低密度文字及 F1、I1、A3、E2 自动项的限制详见 [QUALITY.md](QUALITY.md)，实际 GPU 结果不混用。· See QUALITY.md for software-rendered text, performance and remaining quality-check limits.
+- 無頭軟體渲染的低密度文字仍需與實機對照。7.5.0 的 90 項瀏覽器驗收與 16 項自動品質檢查均通過，未跑項目見 [QUALITY.md](QUALITY.md)。 · Low-density text still needs device comparison. All 90 browser checks and 16 automated quality checks passed on 7.5.0. See QUALITY.md for untested items.
 ## 已解决 · Solved
 
 - 衣橱里饰边的染色控件和渲染出错（`25aa14e`）；每位角色的服装染色没有记住（`282f651`，存档按角色保存染色）。 · The wardrobe's trim dye controls and drawing; dyes are now remembered per character.

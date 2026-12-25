@@ -1,6 +1,6 @@
 import { ELEMENT_INFO } from '../core/cards.mjs';
 
-const EN = { fire: 'Fire', earth: 'Earth', metal: 'Metal', water: 'Water', wood: 'Wood' };
+import { elements as EN } from './english.mjs';
 
 export function forecastWords(english) {
   const word = (zh, en) => english ? en : zh;
@@ -29,6 +29,6 @@ export function forecastWords(english) {
     };
   }
   return { hint, next, confirm, unavailable, note, guide, detail,
-    energy: word('本手能量收益', 'Energy gains'), playable: word('换后可出', 'Unlock'),
+    energy: word('本手能量收益', 'Gains'), playable: word('换后可出', 'Unlock'),
     again: word('再选一格', 'Pick another'), play: word('出牌或结束回合', 'Play or end turn') };
 }

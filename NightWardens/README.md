@@ -114,7 +114,7 @@ rules and runaway numbers, while feel and difficulty still need people to play.
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**T2,E2**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 手机整夜通关、中端设备后期帧时间、切回后台后的声音和计时仍待实机复测。 · Full nights on a phone, late-game frame pacing on midrange devices, and audio and clocks after backgrounding remain to be checked.
 - 手柄只在代码里接上了：十字键、摇杆、A、B、Start 和震动没有用真手柄试过。 · The gamepad is wired in code only; the d-pad, stick, A, B, Start and the rumble have not been tried with a real pad.

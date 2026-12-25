@@ -1,5 +1,17 @@
 # 品质验收 · Quality — 九州烽烟 · Nine Provinces Ablaze
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+标题保留出征入口并提供画卷重试。实测同时拒绝画卷和音乐后，关闭音乐提示再重载画卷。
+
+The title stays playable. With art and music blocked together the test handled the audio prompt and retried the painting.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.4 ms over 961 frames
+- 限速首屏 / L1 — 9.2 s to the first playable screen, 2.9 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过，Node 378/378，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **F1,L1,E2**。本轮真机未运行。下方保留历史记录。

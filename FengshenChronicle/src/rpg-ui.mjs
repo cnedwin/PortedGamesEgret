@@ -1,6 +1,7 @@
 import { CAMPAIGN_CHAPTERS, CHAPTER, ITEMS, MAPS, QUEST, SIDE_QUESTS } from './sim/data.mjs';
 import { AFFIX_LABELS, PROFESSIONS, equipmentStats } from './sim/arsenal.mjs';
 import { sideQuestUnlocked } from './sim/progression.mjs';
+import { t } from './locale.mjs';
 
 export const gearArtFiles = [
   'bronze-sword','iron-sword','linen-armor','scale-armor','jade-seal','potion','gold','ring',
@@ -52,14 +53,14 @@ function control(label, onClick, disabled = false) {
   const button = document.createElement('button');
   button.type = 'button';
   button.disabled = disabled;
-  button.textContent = label;
+  button.textContent = t(label);
   button.addEventListener('click', onClick);
   return button;
 }
 
 function textBlock(tag, text) {
   const node = document.createElement(tag);
-  node.textContent = text;
+  node.textContent = t(text);
   return node;
 }
 
@@ -105,12 +106,12 @@ export function createRpgPanels({ command, current, track, tracked }) {
     const playerUrl = professionPortrait(role.id), npcUrl = portraitUrl(dialogue.portraitId ?? dialogue.npcId);
     if (playerArt.src !== playerUrl) playerArt.src = playerUrl;
     if (opponent.src !== npcUrl) opponent.src = npcUrl;
-    playerArt.alt = role.name;
-    opponent.alt = npc;
+    playerArt.alt = t(role.name);
+    opponent.alt = t(npc);
     opponent.classList.toggle('face-inward',dialogue.npcId === 'elder');
     $('dialogue-panel').dataset.speaker = isHero ? 'hero' : 'npc';
-    $('dialogue-name').textContent = isHero ? role.name : npc;
-    $('dialogue-text').textContent = turn.text;
+    $('dialogue-name').textContent = isHero ? playerArt.alt : opponent.alt;
+    $('dialogue-text').textContent = t(turn.text);
     $('dialogue-next').hidden = line >= lines.length - 1;
     const options = $('dialogue-options');
     options.hidden = !$('dialogue-next').hidden;

@@ -55,6 +55,9 @@ try {
   await until(page, () => window.egretGame.ready && document.documentElement.lang === 'en');
   await page.waitForTimeout(250);
   check((await page.evaluate(() => document.documentElement.lang)) === 'en', 'switching to English updates document lang');
+  check(await page.evaluate(() => document.title === 'Skyforge Blitz' &&
+    [...document.querySelectorAll('canvas')].every(node => /Skyforge Blitz/.test(node.getAttribute('aria-label')))),
+  'the browser title and both canvases announce Skyforge in English');
   const names = await page.evaluate(() =>
     [...document.querySelectorAll('[role=button], button')]
       .map((node) => node.getAttribute('aria-label') || node.textContent)
@@ -67,6 +70,13 @@ try {
   await until(page, () => window.egretGame.ready && document.documentElement.lang === 'zh-CN');
   await page.evaluate(() => window.egretGame.app.go('play', { mode: 'campaign', stageId: 'stage-1', playerHeroes: ['buck'] }));
   await until(page, () => window.egretGame.ready && window.egretGame.screen === 'play' && Boolean(window.egretGame.app.match));
+  check(await page.evaluate(async () => {
+    const { turnDelay, predictTurnOrder } = await import('./src/sim/match.mjs');
+    const { match } = window.egretGame.app;
+    const order = predictTurnOrder(match, 3, 'FIRE');
+    return order.length === 3 && order[0].active && order[0].team !== order[1].team &&
+      order[0].id === order[2].id && turnDelay(match, 'FIRE') === 104 && turnDelay(match, 'SKIP') === 75;
+  }), 'the opening forecast shows the enemy between two player turns and two distinct action costs');
   await page.waitForTimeout(600);
   const battle = await matchBaseline(page, GAME, 'battle');
   check(battle.written || battle.passed, `campaign battle looks as its baseline (${(battle.share * 100).toFixed(2)}% differs)`);

@@ -95,6 +95,7 @@ export function createView(game, lease, glaze) {
   // The table is fixed to the stage, not a camera. Native UI placement also updates during pause.
   // A paused world layer retains its old design offset until the clock resumes (ENGINE-NOTES 11).
   const root = game.sprite(() => {}, game.ui);
+  game.ui.setChildIndex(root, 0);
   function arrange(board) {
     root.x = board.x;
     root.y = board.y;

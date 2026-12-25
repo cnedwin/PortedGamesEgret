@@ -2,13 +2,18 @@
 
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
-引擎副本检查通过，Node 38/38，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **PASS**，自动品质 **E2**。本轮真机未运行。下方保留历史记录。
+引擎 `cb6e72e1`。副本校验、通用 verify、38/38 项 Node 测试和浏览器验收通过。早先 Windows Chrome 159 独显只验证本地首屏，本轮无头 Chromium 触控模拟不代表真机、Safari 或读屏软件。[检查说明 / Test key](../docs/EGRET-7.5.md)
 
-Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+Engine `cb6e72e1`. Copy checks, verify, 38/38 Node tests and browser acceptance passed. The earlier Windows Chrome 159 hardware run covered startup only. Headless Chromium with touch emulation does not cover physical phones, Safari or screen readers.
 
-本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+- 7.3.1 与 7.5.0 同机对照发现，Windows 上的规则页与原基准相差 4.43%。两版均受本机字体回退影响。加入带许可的繁体中文字型子集，并避免数量与单位断行。原基准、2% 阈值都未改。最终标题 0.61%，规则页 1.51%。
+- The rules page differed by 4.43% on Windows. A comparison of 7.3.1 and 7.5.0 showed the same system font fallback. A licensed Traditional Chinese subset and keeping quantities with units brought the title to 0.61% and rules to 1.51%. The original references and 2% threshold are unchanged.
+- E2 首轮未辨认繁体错误提示。阻断 7 个资源后工具识别重试。独立触控验收恢复资源，点重试到标题、开局、暂停、旋转、继续并实测碰、槓、胡与自摸。旋转后沿用同一读屏投影与焦点。
+- E2 initially missed the Traditional Chinese error message. The new run detected retry with seven files blocked. A separate touch test restored assets and retried through the title. Play, pause, rotate, resume, Pong, Kong, discard wins and self-draw passed. Rotation kept the accessibility projection and focus.
+- 标题可操作后分批制作牌面，立即开局复用同一次准备。L1 限速 2.6 s，2.9 MB。F1 桌面 241 帧 p95 16.7 ms。
+- Tile preparation runs in batches after the title opens. Starting immediately joins the same work. Throttled L1 was 2.6 s and 2.9 MB. Desktop F1 measured 16.7 ms p95 over 241 frames.
 
-- E2 资源失败有错误界面和重试 · A failed file shows an error and a retry — 5 files refused; no uncaught error; no error screen with a retry
+自动检查未覆盖 / Not run: T1, F2, I2, A1m, S4, E4.
 
 
 2026-11-26。引擎副本为 `2e53f45f`。按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。横竖屏与牌局测试分别记录无头浏览器和真机结果。 · Tested with engine copy `2e53f45f`, using separate browser and physical-device checks.

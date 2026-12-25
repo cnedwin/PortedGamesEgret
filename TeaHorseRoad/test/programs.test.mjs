@@ -14,6 +14,28 @@ const { createLandmarks } = await import('../src/world/landmarks.mjs');
 const { createProgramBatcher, prepareRoadPrograms } = await import('../src/world/programs.mjs');
 const { createWaters } = await import('../src/world/water.mjs');
 
+test('parallel programs overlap across frames and a rejected batch still drains the others', async () => {
+  const first = Promise.withResolvers(), last = Promise.withResolvers();
+  const calls = [];
+  const prepare = createProgramBatcher({
+    context: { getExtension: () => ({}) },
+    preparePrograms(batch) {
+      calls.push(batch);
+      return calls.length === 1 ? first.promise : last.promise;
+    }
+  }, async () => {});
+  let settled = false;
+  const result = prepare([1, 2, 3, 4, 5]).finally(() => { settled = true; });
+  const failed = assert.rejects(result, /link failed/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, [[1, 2, 3, 4], [5]]);
+  last.reject(new Error('link failed'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(settled, false);
+  first.resolve();
+  await failed;
+});
+
 test('program preparation yields to the loading page before each bounded batch', async () => {
   for (const parallel of [true, false]) {
     const calls = [];

@@ -8,7 +8,7 @@ import { STAGE } from './layout.mjs';
 
 const GOLD = 0xd7a674, SOFT = 0xffda9e, PAPER = 0xe9dcc0, WHITE = 0xfff2dc;
 const PORTRAIT = [0, 0, 2, 1];
-const SERIF = 'serif', SANS = 'sans-serif';
+const SERIF = 'Times New Roman, IslandTC, serif', SANS = 'Arial, IslandTC, sans-serif';
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
 function setBoardTransform(node, board) {
@@ -50,6 +50,7 @@ async function portraitAtlas(game) {
 /** Table labels, safe-edge name plates, speech highlights and the ready-tile strip. */
 export function createHud(game, lease, { nameOf, sealOf, signed, semantics }) {
   const layer = game.sprite(undefined, game.ui);
+  game.ui.setChildIndex(layer, 1);
   const centre = game.sprite(undefined, layer);
   const hintNode = game.sprite(undefined, layer);
   const measure = document.createElement('canvas').getContext('2d');

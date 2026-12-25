@@ -1,3 +1,4 @@
+import { english, words } from './language.mjs';
 import { Sprite } from '@egret/engine';
 import { createWebGL2Renderer3D, play3dAttached, createCustomPost3D, loadTexture3D } from '@egret/engine/webgl2/world3d';
 import {
@@ -161,7 +162,7 @@ async function start() {
     playSound('open');
     if (!world) {
       pendingBegin = true;
-      game?.toast('正在铺开画卷…');
+      game?.toast(words('正在铺开画卷…'));
       return;
     }
     enterGameView();
@@ -190,10 +191,10 @@ async function start() {
     } else if (state.panel === null) {
       playSound('stamp');
       transition = calm ? 0 : 0.33;
-      if (state.vermilionPrinted) game?.toast('三色饾版合璧 · 彩墨生辉');
+      if (state.vermilionPrinted) game?.toast(words('三色饾版合璧 · 彩墨生辉'));
     } else {
       playSound('stamp');
-      game?.toast('花青已合 · 请套印朱砂点景版');
+      game?.toast(words('花青已合 · 请套印朱砂点景版'));
     }
     syncAlbum(false);
   }
@@ -232,7 +233,7 @@ async function start() {
     sound() {
       muted = !muted;
       soundscape.setMuted(muted);
-      game.toast(muted ? '声音已关闭' : '声音已打开');
+      game.toast(words(muted ? '声音已关闭' : '声音已打开'));
     },
     journal() {
       if (!state.panel && !portrait) {
@@ -308,8 +309,8 @@ async function start() {
     if (game.keys.pressed('m')) { actions.sound(); return; }
     const confirm = game.keys.pressed('e', 'enter', 'space', 'pad:a');
     if (mode === 'title') {
-      if (confirm) begin();
-      else if (game.keys.pressed('n', 'pad:y')) begin(true);
+      if (game.keys.pressed('n', 'pad:y')) begin(true);
+      else ui.titleInput(confirm);
       return;
     }
     if (game.keys.pressed('escape', 'pad:b')) { actions.back(); return; }
@@ -374,7 +375,7 @@ async function start() {
     return '去书屋，补全游记';
   }
 
-  function words(screen, evaluation) {
+  function panelWords(screen, evaluation) {
     switch (screen) {
       case 'print': return ['饾版套印', state.printPass === 'key'
         ? ['许霁说，先用墨版印下地标轮廓。', '印完底图，再套上花青。']
@@ -383,7 +384,7 @@ async function start() {
           : ['徽州辰砂点染晓日、朱灯与秋枫。', '转正版向并校准水平游标后压印。']];
       case 'food': return ['煎毛豆腐', ['等指针入琥珀金边区，趁热翻面。', '双面皆得虎皮金边，可获【知味】印。']];
       case 'ending': return ['南孔夜读', [
-        `${TRAVELER_NAME}把末页放回游记。`,
+        english ? 'Hu Boyang sets the last page in place.' : `${TRAVELER_NAME}把末页放回游记。`,
         state.manuscriptCollated ? '西案校好的三句残文，恰与一路山水相印。' : '渡工记住了路，刻版匠留下了图。',
         state.foodPerfect ? '同行人端来虎皮金边的毛豆腐佐茶。' : (state.foodShared ? '同行人也端来刚才分下的毛豆腐。' : '书屋门口还留着一线暖灯。'),
         canChooseMasterpiece(state) ? '彩墨全齐、残卷归真，你要如何为长卷落款？' : '你想在卷末补上谁的记录？',
@@ -392,7 +393,7 @@ async function start() {
         state.ending === 'scroll'
           ? '渡工水路、许霁三色饾版与南孔校书合为一卷。'
           : (state.ending === 'artist' ? '卷末留着刻版匠的底稿。' : '卷末写下渡工口述的旧路。'),
-        `雅集评定：${evaluation.title}。`,
+        english ? `Rank: ${words(evaluation.title)}` : `雅集评定：${evaluation.title}。`,
         '那段走过的徽衢烟雨路，终于有了圆满落款。',
       ]];
       case 'journal': return ['游记', []];
@@ -405,6 +406,7 @@ async function start() {
     parent, width: WIDTH, height: HEIGHT, fit: 'expand', backend: 'webgl2',
     webgl2PageBatching: 'single-page', audio: false,
     ...(profile ? { onFrameTiming: profile.onPlay } : {}),
+    arrange() { ui?.arrangeTitle(); },
     setup(play) {
       game = play;
       dragWorld = game.world.addChild(game.scope.use(new Sprite()));
@@ -440,6 +442,14 @@ async function start() {
       globalThis.egretLaunch?.stage('ui');
       Promise.all([cover.settled, ui.titleReady]).then(() => { titleReady = true; }).catch(fail);
       game.scope.use(soundscape);
+      const visibility = () => {
+        stroke = 0;
+        movementNeedsRelease = true;
+        soundscape.setMuted(document.hidden || muted);
+      };
+      document.addEventListener('visibilitychange', visibility);
+      game.scope.use({ dispose: () => document.removeEventListener('visibilitychange', visibility) });
+      if (document.hidden) visibility();
       stick = game.touchStick({ radius: 49, floating: { area: { x: 0, y: 610, width: 225, height: 232 }, deadZonePx: 8, exclude: () => mode !== 'game' || Boolean(panel()) } });
     },
     world: () => undefined,
@@ -450,6 +460,7 @@ async function start() {
         loading.hidden = true;
         globalThis.egretLaunch?.ready();
       }
+      if (document.hidden) return;
       keys();
       // After the first 3D frame has warmed the material programs there is no
       // reason to keep submitting the whole river behind an opaque cover.
@@ -524,7 +535,7 @@ async function start() {
       transition = Math.max(0, transition - dt * 2);
       const seals = earnedSeals(state);
       const evaluation = evaluateScroll(state);
-      const [heading, lines] = words(screen, evaluation);
+      const [heading, lines] = panelWords(screen, evaluation);
       cover.show(mode === 'title');
       ui.draw({
         leaf: leafTitle(volumes.current), storageReady: volumes.available, resuming, stampTime, calm,
@@ -570,9 +581,9 @@ function fail(error) {
   globalThis.egretLaunch?.fail();
   loading.hidden = false;
   loading.classList.add('failed');
-  loading.textContent = '游记未能展开。请检查网络和浏览器的 WebGL 2 支持。';
+  loading.textContent = words('游记未能展开。请检查网络和浏览器的 WebGL 2 支持。');
   const retry = document.createElement('button');
-  retry.textContent = '重新加载游记';
+  retry.textContent = words('重新加载游记');
   retry.onclick = () => location.reload();
   loading.append(retry);
   retry.focus();

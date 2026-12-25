@@ -1,3 +1,4 @@
+import { locale, tr } from '../language.mjs';
 // 设置卡：由引擎的托管界面（createUiRoot）排版成一列——标题、音效开关、音乐开关、关闭按钮。
 // The settings card, laid out by the engine's managed UI (`createUiRoot`) as one column: a heading, a switch
 // for the sound effects, one for the music, and a button that closes it. The root prepares each leaf, then
@@ -38,7 +39,7 @@ export async function openSettings(game, { semantics, sound, settings, onChange,
           sprite = content.addChild(context.scope.use(new Sprite()));
         sprite.touchEnabled = true;
         sprite.hitArea = { x: 0, y: 0, width: context.width, height };
-        const label = await game.createLabel({ text, fontSize: size, fontFamily: family, fontWeight: weight, color: colour, locale: 'zh', scope: context.scope });
+        const label = await game.createLabel({ text, fontSize: size, fontFamily: family, fontWeight: weight, color: colour, locale, scope: context.scope });
         await label.ready;
         content.addChild(label.display);
         label.display.x = centred ? (context.width - label.display.width) / 2 : 14;
@@ -64,10 +65,10 @@ export async function openSettings(game, { semantics, sound, settings, onChange,
       padding: 20,
       gap: 12,
       children: [
-        { id: 'heading', kind: 'leaf', explicitWidth: WIDTH - 40, explicitHeight: 50, content: leaf('heading', 50, '设 置', { size: 28, weight: 700, centred: true, colour: 0xf6e2b0 }) },
-        { id: 'effects', kind: 'leaf', explicitWidth: WIDTH - 40, explicitHeight: 52, content: leaf('effects', 52, '音效 · Sound effects') },
-        { id: 'music', kind: 'leaf', explicitWidth: WIDTH - 40, explicitHeight: 52, content: leaf('music', 52, '音乐 · Music') },
-        { id: 'close', kind: 'leaf', explicitWidth: WIDTH - 40, explicitHeight: 50, content: leaf('close', 50, '关闭 · Close', { size: 20, weight: 600, centred: true, family: SANS }) }
+        { id: 'heading', kind: 'leaf', explicitWidth: WIDTH - 40, explicitHeight: 50, content: leaf('heading', 50, tr('设 置', 'Settings'), { size: 28, weight: 700, centred: true, colour: 0xf6e2b0 }) },
+        { id: 'effects', kind: 'leaf', explicitWidth: WIDTH - 40, explicitHeight: 52, content: leaf('effects', 52, tr('音效 · Sound effects', 'Sound effects')) },
+        { id: 'music', kind: 'leaf', explicitWidth: WIDTH - 40, explicitHeight: 52, content: leaf('music', 52, tr('音乐 · Music', 'Music')) },
+        { id: 'close', kind: 'leaf', explicitWidth: WIDTH - 40, explicitHeight: 50, content: leaf('close', 50, tr('关闭 · Close', 'Close'), { size: 20, weight: 600, centred: true, family: SANS }) }
       ]
     }
   });
@@ -131,8 +132,8 @@ export async function openSettings(game, { semantics, sound, settings, onChange,
     );
     return paint;
   }
-  owned.push(semantics.add({ id: 'settings-card', role: 'dialog', describe: () => ({ name: '设置', modal: true, bounds: semanticBoundsOf(card) }) }));
-  const painters = [wireSwitch('effects', 'effects', '音效'), wireSwitch('music', 'music', '音乐')];
+  owned.push(semantics.add({ id: 'settings-card', role: 'dialog', describe: () => ({ name: tr('设置', 'Settings'), modal: true, bounds: semanticBoundsOf(card) }) }));
+  const painters = [wireSwitch('effects', 'effects', tr('音效', 'Sound effects')), wireSwitch('music', 'music', tr('音乐', 'Music'))];
 
   let closed = false;
   function close() {
@@ -169,7 +170,7 @@ export async function openSettings(game, { semantics, sound, settings, onChange,
       parent: 'settings-card',
       onActivate: close,
       onFocus: () => keyboard?.focus('settings-close', { visible: true }),
-      describe: () => ({ name: '关闭设置', bounds: semanticBoundsOf(closePart.sprite), focused: focusId() === 'settings-close' })
+      describe: () => ({ name: tr('关闭设置', 'Close settings'), bounds: semanticBoundsOf(closePart.sprite), focused: focusId() === 'settings-close' })
     })
   );
   const stopVeil = veil.on(game.pointer.events.tap, close);

@@ -209,7 +209,7 @@ export const WORDS = {
 };
 
 let language = 'zh';
-export const setLanguage = (next) => (language = next === 'en' ? 'en' : 'zh');
+export const setLanguage = (next) => (language = /^en\b/i.test(next) ? 'en' : 'zh');
 export const getLanguage = () => language;
 
 export function t(key, values = {}) {

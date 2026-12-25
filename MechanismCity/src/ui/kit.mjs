@@ -1,3 +1,4 @@
+import { english, locale, tr } from '../language.mjs';
 // 界面零件：按钮、开关、滑条、文字。状态由引擎的界面控件持有（按下、选中、取值），键位由 createControlKeys
 // 绑定，读屏器看到的是引擎语义树里的节点；这里只负责画出每个状态。
 // The parts of the interface: buttons, switches, a slider and text. Their state is held by the engine's
@@ -41,12 +42,16 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
   const focusShown = () => keyboard?.getSnapshot().focusVisible;
 
   /** A line of text in the page's fonts, made by the game, placed when its words are ready. */
-  async function label(container, text, { x = 0, y = 0, size = 22, color = 0xf0e4c8, family = FONT, weight = 400, align = 'left', width } = {}) {
-    const made = await game.createLabel({ text, fontSize: size, color, fontFamily: family, fontWeight: weight, locale: 'zh' });
+  async function label(container, text, { x = 0, y = 0, size = 22, color = 0xf0e4c8, family = FONT, weight = 400, align = 'left', width, maxWidth = width } = {}) {
+    const made = await game.createLabel({ text, fontSize: size, color, fontFamily: family, fontWeight: weight, locale });
     own({ dispose: () => made.dispose() });
     container.addChild(made.display);
     const place = () => {
-      const w = made.display.width;
+      made.display.scaleX = made.display.scaleY = 1;
+      const natural = made.display.width;
+      const scale = english && maxWidth ? Math.min(1, maxWidth / Math.max(1, natural)) : 1;
+      made.display.scaleX = made.display.scaleY = scale;
+      const w = natural * scale;
       made.display.x = align === 'center' ? x + ((width ?? 0) - w) / 2 : align === 'right' ? x - w : x;
       made.display.y = y;
     };
@@ -83,8 +88,8 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
     root.y = y;
     face.touchEnabled = true;
     face.hitArea = { x: 0, y: 0, width, height };
-    const words = await label(root, text, { x: 0, y: (sub ? height * 0.18 : (height - (small ? 18 : 22) * 1.25) / 2), size: small ? 18 : 22, align: 'center', width, color: primary ? 0xfff2d6 : 0xf0e4c8, weight: 600 });
-    const under = sub ? await label(root, sub, { x: 0, y: height * 0.58, size: 12, align: 'center', width, color: 0xc8bba0, family: SANS }) : null;
+    const words = await label(root, text, { x: 0, y: (sub ? height * 0.18 : (height - (small ? 18 : 22) * 1.25) / 2), size: small ? 18 : 22, align: 'center', width, maxWidth: width - 20, color: primary ? 0xfff2d6 : 0xf0e4c8, weight: 600 });
+    const under = sub ? await label(root, sub, { x: 0, y: height * 0.58, size: 12, align: 'center', width, maxWidth: width - 20, color: 0xc8bba0, family: SANS }) : null;
     const state = { enabled: true };
     const action = own(createActionControl({ input, target: face, onActivate: () => (sound?.play('tap'), onActivate?.()), onPressChange: () => paint() }));
     const keyed = stop(id, face, 'action', action, { onPressChange: () => paint() });
@@ -218,7 +223,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
           id,
           role: 'slider',
           onFocus: () => keyboard?.focus(id, { visible: true }),
-          describe: () => ({ name: text ?? '力度', bounds: semanticBoundsOf(track), range: { min, max, now: control.value }, focused: focusId() === id })
+          describe: () => ({ name: text ?? tr('力度', 'Power'), bounds: semanticBoundsOf(track), range: { min, max, now: control.value }, focused: focusId() === id })
         })
       );
     return { id, control, paint, caption, root };

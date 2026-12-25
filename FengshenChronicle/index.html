@@ -138,11 +138,18 @@
 </script>
   <script type="module">
     const retry = document.getElementById('boot-retry');
+    const english = new URLSearchParams(location.search).get('lang') === 'en';
+    if (english) {
+      document.documentElement.lang = 'en';
+      document.title = 'Fengshen Chronicle';
+      document.getElementById('boot-stage').textContent = 'Loading…';
+      retry.textContent = 'Retry';
+    }
     retry.addEventListener('click', () => location.reload());
     import('./src/main.mjs').catch(error => {
       globalThis.egretLaunch?.fail();
       console.error('Game startup', error);
-      document.getElementById('boot-stage').textContent = '游戏加载失败，请重试。';
+      document.getElementById('boot-stage').textContent = english ? 'Load failed. Try again.' : '游戏加载失败，请重试。';
       retry.hidden = false;
     });
   </script>

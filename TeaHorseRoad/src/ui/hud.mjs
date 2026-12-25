@@ -16,12 +16,16 @@ import { glyph, diamond } from './engraving.mjs';
 import { trail } from '../play/dispatch.mjs';
 import { SPEAKERS } from '../play/story.mjs';
 
+import { goals, speechLines } from './language.mjs';
+
+const roadEnglish = { dirt: 'Dirt', verge: 'Verge', ford: 'Ford', bridge: 'Bridge', gravel: 'Gravel', snow: 'Snow' };
 const roadNames = { dirt: '土路', verge: '软肩', ford: '涉水', bridge: '吊桥', gravel: '碎石', snow: '雪地' };
 
-export function surfaceNotice(drive) {
-  if (drive?.surface === 'ford') return '涉水 ' + Math.max(0, Math.round((drive.depth ?? 0) * 10) / 10).toFixed(1) + 'm';
-  if (drive?.slip > 0.56) return '打滑';
-  if (drive?.braking) return '制动';
+export function surfaceNotice(drive, english = false) {
+  if (drive?.surface === 'ford') return (english ? 'Ford ' : '涉水 ') + Math.max(0, Math.round((drive.depth ?? 0) * 10) / 10).toFixed(1) + 'm';
+  if (drive?.slip > 0.56) return english ? 'Slip' : '打滑';
+  if (drive?.braking) return english ? 'Brake' : '制动';
+  if (english) return roadEnglish[drive?.surface] ?? 'Dirt';
   return roadNames[drive?.surface] ?? '土路';
 }
 
@@ -98,7 +102,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
   location.y = lineY;
   location.graphics.smoothing = 0.8;
   location.graphics.lineStyle(2, PAPER).beginFill(FLAG_RED).drawCircle(0, 0, 5).endFill().lineStyle(0);
-  const place = await kit.label(routeHolder, '', { x: 58, y: 5, size: 23, color: PAPER, weight: 700 });
+  const place = await kit.label(routeHolder, '', { x: 58, y: 5, size: 23, maxWidth: 205, color: PAPER, weight: 700 });
   const next = await kit.label(routeHolder, '', { x: 58, y: 36, size: 17, color: SAFFRON, family: SANS, maxWidth: 175 });
   function paintRoute(s) {
     distanceBar.scaleX = Math.max(0, Math.min(1, s / length));
@@ -149,12 +153,12 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     kit.own(semantics.add({ id: 'hud-manifest', parent: HUD_SEMANTICS, role: 'button',
       onActivate: () => manifest.enabled && (manifest.press(), manifest.release()),
       onFocus: () => keyboard?.focus('hud-manifest', { visible: true }),
-      describe: () => ({ name: '货单 Manifest', bounds: semanticBoundsOf(teaPanel),
+      describe: () => ({ name: english ? 'Manifest' : '货单 Manifest', bounds: semanticBoundsOf(teaPanel),
         disabled: !manifest.enabled, focused: keyboard?.getSnapshot().focusedId === 'hud-manifest' }) }));
   }
   kit.onRepaint(paintTea);
   paintTea();
-  const pause = await kit.button({ x: 0, y: 0, width: CONTROL, height: CONTROL, text: '暂停', icon: 'pause', name: '暂停 Pause', onActivate: onPause, container: root, small: true });
+  const pause = await kit.button({ x: 0, y: 0, width: CONTROL, height: CONTROL, text: english ? 'Pause' : '暂停', icon: 'pause', name: english ? 'Pause' : '暂停 Pause', onActivate: onPause, container: root, small: true });
 
   // The digital speed and gear use a single bitmap page. A shallow dial leaves room for the truck on phones.
   const gauge = root.addChild(scope.use(new DisplayObjectContainer())),
@@ -217,8 +221,8 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
   const subtitle = root.addChild(scope.use(new DisplayObjectContainer()));
   const subtitleBack = subtitle.addChild(scope.use(new Sprite()));
   const who = await kit.label(subtitle, '', { x: 0, y: 0, size: 16, color: SAFFRON, family: SANS, weight: 700 });
-  const said = await kit.label(subtitle, '', { x: 0, y: 24, size: 24, color: PAPER, family: FONT });
-  const saidEn = await kit.label(subtitle, '', { x: 0, y: 60, size: 15, color: 0xc8c0aa, family: SANS });
+  const said = await kit.label(subtitle, '', { x: 0, y: 24, size: english ? 19 : 24, color: PAPER, family: FONT });
+  const saidEn = await kit.label(subtitle, '', { x: 0, y: english ? 50 : 60, size: english ? 19 : 15, color: english ? PAPER : 0xc8c0aa, family: english ? FONT : SANS });
   subtitle.alpha = 0;
   let subtitleTween = null,
     subtitleFor = 0,
@@ -226,7 +230,8 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     activeSpeech = 0;
   async function say(line, seconds = 5) {
     const turn = ++activeSpeech, speaker = SPEAKERS[line.who ?? 'road'];
-    await Promise.all([who.set(speaker.zh ? `${speaker.zh} · ${speaker.en}` : ''), said.set(line.zh), saidEn.set(line.en ?? '')]);
+    const [first, second] = english ? speechLines(line.en) : [line.zh, line.en ?? ''];
+    await Promise.all([who.set(english ? speaker.en : speaker.zh ? `${speaker.zh} · ${speaker.en}` : ''), said.set(first), saidEn.set(second)]);
     if (turn !== activeSpeech || !root.parent) return;
     const w = subtitleWidth = Math.max(said.display.width, saidEn.display.width, who.display.width) + 40;
     for (const part of [who, said, saidEn]) part.display.x = -part.display.width / 2;
@@ -239,7 +244,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     subtitle.alpha = 0;
     subtitleTween = animate(game.engine, scope, subtitle).to({ alpha: 1 }, 0.25).start();
     subtitleFor = seconds;
-    lastLine = `${speaker.zh ? speaker.zh + '：' : ''}${line.zh}`;
+    lastLine = english ? [speaker.en, line.en].filter(Boolean).join(': ') : `${speaker.zh ? speaker.zh + '：' : ''}${line.zh}`;
   }
   let lastLine = '';
 
@@ -315,7 +320,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
       const text=english?(right?'Right':'Left'):(right?'向右':'向左');
       await kit.label(track,text,{x:right?length-50:0,y:-29,width:50,size:14,align:'center',color:PAPER,family:SANS});
     }
-    touchParts.push({ id: 'hud-steer', name: '方向 Steering', target: track, role: 'slider', range: () => ({ min: -1, max: 1, now: steer.value }) });
+    touchParts.push({ id: 'hud-steer', name: english ? 'Steering' : '方向 Steering', target: track, role: 'slider', range: () => ({ min: -1, max: 1, now: steer.value }) });
 
     // Pedals and buttons on the right, sized for thumbs.
     const pedal = async (x, y, w, h, text, sub, colour, onHold, name) => {
@@ -370,7 +375,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
       paint();
       let release;
       kit.own({ dispose: () => clearTimeout(release) });
-      touchParts.push({ id: `hud-${name}`, name: `${text} ${sub}`, target: face, role: 'button', press: () => {
+      touchParts.push({ id: `hud-${name}`, name: english ? sub : `${text} ${sub}`, target: face, role: 'button', press: () => {
         clearTimeout(release);
         action.press();
         release = setTimeout(() => action.release(), 300);
@@ -380,7 +385,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     throttle = await pedal(0, 0, throttleWidth, pedalHeight, '油门', 'Throttle', TURQUOISE, (down) => (controls.throttle = down ? 1 : 0), 'throttle');
     brake = await pedal(0, 0, brakeWidth, 93, '刹车', 'Brake', FLAG_RED, (down) => (controls.brake = down ? 1 : 0), 'brake');
     const small = async (x, y, text, sub, icon, onActivate) => {
-      const made = await kit.button({ x, y, width: CONTROL, height: CONTROL, text, sub, icon, onActivate, name: `${text} ${sub}`, container: root, small: true });
+      const made = await kit.button({ x, y, width: CONTROL, height: CONTROL, text, sub, icon, onActivate, name: english ? sub : `${text} ${sub}`, container: root, small: true });
       driveControls.push(made.action);
       return made;
     };
@@ -392,7 +397,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
 
   // The semantic nodes of what the HUD shows: the place, the tea, the speed and the subtitle.
   const status = { place: '', tea: '', speed: 0, road: '', order: '', next: '' };
-  kit.own(semantics.add({ id: 'hud-status', parent: HUD_SEMANTICS, role: 'status', describe: () => ({ name: `${status.place}。茶 ${status.tea}。${status.order}。时速 ${status.speed} 公里。${status.road}。${lastLine}`, bounds: semanticBoundsOf(route) }) }));
+  kit.own(semantics.add({ id: 'hud-status', parent: HUD_SEMANTICS, role: 'status', describe: () => ({ name: english ? `${status.place}. Tea ${status.tea}. ${status.order}. ${status.speed} km/h. ${status.road}. ${lastLine}` : `${status.place}。茶 ${status.tea}。${status.order}。时速 ${status.speed} 公里。${status.road}。${lastLine}`, bounds: semanticBoundsOf(route) }) }));
   for (const part of touchParts)
     kit.own(
       semantics.add({
@@ -477,7 +482,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     update(seconds, { s, kmh, cargo, capacity, odometerKm, drive, order, pace }) {
       const indicator = drive?.gear ?? 'N';
       if (indicator !== lastGear) gear.text = lastGear = indicator;
-      const road = pace ? '定速 ' + pace : surfaceNotice(drive);
+      const road = pace ? (english ? 'Cruise ' : '定速 ') + pace : surfaceNotice(drive, english);
       if (status.road !== road) {
         status.road = road;
         void roadContext.set(road);
@@ -488,14 +493,15 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
         lampState = state;
         paintPaceLamp(lamp.graphics, state);
       }
-      const orderName = touch&&hintFor>0&&s<95?(english?'Tap for jobs & tyres':'点货单换货、换胎'):english&&order?'Cargo  ·  '+order.condition+'%':order ? `${order.tag}  ·  完好 ${order.condition}%` : '货单  ·  Manifest';
+      const orderName = touch&&hintFor>0&&s<95?(english?'Tap for jobs & tyres':'点货单换货、换胎'):english&&order?'Cargo  ·  '+order.condition+'%':order ? `${order.tag}  ·  完好 ${order.condition}%` : english ? 'Manifest' : '货单  ·  Manifest';
       if (orderName !== status.order) {
         status.order = orderName;
         void orderLabel.set(orderName);
       }
       const clock = remainingClock(order?.timeLeft);
       if (clock !== lastClock) timer.text = lastClock = clock;
-      const goal = order?.onTrail&&english?'Tea trail 12–48 km/h':order?.goal ? order.goal + ' km/h' : '';
+      let goal = order?.goal ? order.goal + ' km/h' : '';
+      if (english && goal) goal = goal.replace(/^\S+/, key => goals[key] ?? key);
       if (goal !== lastGoal) {
         lastGoal = goal;
         orderGoal.visible = Boolean(goal);

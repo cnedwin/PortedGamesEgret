@@ -313,7 +313,7 @@ export function createMenus(game, { semantics, atlas, stickers, poster, locale, 
       const size=first+n, text=size===1?t('solo'):`+${size-1} ${t(size===2?'friend':'friends')}`;
       return button(page,`party-${size}`,evenly(w,count),h,text,()=>{
         page.live=true;state.party=size;page.model.handlers.onChange?.();rerender(page);
-      },{role:'radio',group:'party',parent:'menu-title-party',checked:state.party===size,size:13});
+      },{role:'radio',group:'party',parent:'menu-title-party',checked:state.party===size,choice:size,size:13});
     }));
   }
   function roster(page,w,cardH,journal) {
@@ -324,7 +324,7 @@ export function createMenus(game, { semantics, atlas, stickers, poster, locale, 
       const face=Math.min(cardH-22,cardW-9),hasSeal=journal?.collection&(1<<index);
       return button(page,`skin-${skin.key}`,cardW,cardH,ownName,()=>{
         page.live=true;state.skin=index;page.model.handlers.onChange?.();rerender(page);
-      },{name:`${ownName} · ${toyName}`,role:'radio',group:'skin',parent:'menu-title-skins',checked:state.skin===index,accent:skin.body,
+      },{name:`${ownName} · ${toyName}`,role:'radio',group:'skin',parent:'menu-title-skins',checked:state.skin===index,choice:index,accent:skin.body,
         image:{index,x:0,y:4,w:cardW,h:face-4},
         stickers:hasSeal?[{key:'bonus',x:0,y:0,size:22}]:[],
         lines:[textLine(ownName,3,face,cardW-6,cardH-face-5,14,C.cream,{bold:true})]});
@@ -712,6 +712,13 @@ export function createMenus(game, { semantics, atlas, stickers, poster, locale, 
     if(page.scope.state!=='open')return;
     const done=page.root.commit(token);
     if(done.postCommitErrors?.length)throw done.postCommitErrors[0];
+    // A second tap can change the party while this layout is preparing text.
+    // A late commit must not restore the previous radio selection over the new preview.
+    if(page.kind==='title'){
+      for(const spec of nextSpecs.values()){
+        if(spec.choice!==undefined)spec.checked=spec.choice===page.model.state[spec.group];
+      }
+    }
     page.layout=layout;page.specs=nextSpecs;paintBackdrop(page,layout);
     syncGroups(page);
     refresh(page);hover?.sync();

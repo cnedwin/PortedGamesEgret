@@ -188,7 +188,7 @@ City vistas bound the terrain stream by their field of view, aspect and fog plan
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**F1,L1,E2**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 第五批对照的纯软件自动画质短窗口 p95 改善至 41.6 ms，但仍未通过 F1 16.7 ms；此项降低的是自动软件 3D 绘制预算，原生 UI 与显卡/手动质量档保持原有范围。真实显卡稳态没有证实提速，公开网络冷启动仍需独立归因。 · The automatic software-renderer short-sample p95 improved to 41.6 ms but still fails F1 16.7 ms. Only the automatic software 3D budget is lowered; native UI, hardware and explicit quality behavior remain. No steady hardware speedup is established; public-network cold startup still needs separate attribution.
 

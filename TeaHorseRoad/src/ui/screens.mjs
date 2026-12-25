@@ -7,6 +7,7 @@ import { DisplayObjectContainer, Sprite, animate } from '@egret/engine';
 import { createBrowserVideo } from '@egret/engine/web/video';
 import { FLAG_RED, FONT, INK, PAPER, SAFFRON, SANS, CONTROL, controlScale, createScreenKit } from './kit.mjs';
 import { diamond, ridge } from './engraving.mjs';
+import { routeNames, speechLines } from './language.mjs';
 import { OPENING } from '../play/story.mjs';
 
 const stops = (...pairs) => pairs.map(([offset, color, alpha = 1]) => ({ offset, color, alpha }));
@@ -41,8 +42,8 @@ export function titleVerticalLayout(screen, { buttons, best, footerHeight }) {
 }
 
 /** The title: the name, a line about the road, and the ways in. */
-export async function titleScreen(ui, { journey, best, onNew, onContinue, onSettings, animateIn = true }) {
-  const { game, semantics, sound } = ui,
+export async function titleScreen(ui, { journey, best, onNew, onContinue, onSettings, onLanguage, animateIn = true }) {
+  const { game, semantics, sound, english } = ui,
     scope = game.engine.createScope(),
     kit = createScreenKit(game, scope, { semantics, sound, prefix: 'title' }),
     root = game.stage.addChild(scope.use(new DisplayObjectContainer()));
@@ -56,22 +57,28 @@ export async function titleScreen(ui, { journey, best, onNew, onContinue, onSett
     labels.push(made.display);
     return made;
   };
-  const brand = (await titleLabel('T E A   H O R S E   R O A D', { x: 90, size: 16, color: SAFFRON, family: SANS, weight: 600 })).display,
-    hero = (await titleLabel('茶马古道', { x: -4, size: 92, weight: 900, color: PAPER, family: FONT })).display,
-    seal = (await titleLabel('茶', { size: 22, weight: 700, color: PAPER, family: FONT })).display,
-    chapter = (await titleLabel('云 巅 之 路', { size: 27, weight: 600, color: SAFFRON, family: FONT })).display,
-    chapterEn = (await titleLabel('ABOVE THE CLOUDS', { size: 14, weight: 500, color: PAPER, family: SANS })).display,
-    stopsZh = ['滇南茶山', '金沙峡谷', '梅里雪山'],
-    region = await Promise.all(stopsZh.map((name) => titleLabel(name, { size: 17, weight: 500, family: SANS, color: PAPER })));
+  // Independent labels share one raster pass. Keep the button registrations
+  // sequential below so keyboard focus always follows the visual order.
+  const stopsZh = english ? routeNames : ['滇南茶山', '金沙峡谷', '梅里雪山'];
+  const [{display:brand}, {display:hero}, {display:seal}, {display:chapter}, {display:chapterEn}, region, footer] = await Promise.all([
+    titleLabel(english ? 'Y U N N A N   /   T I B E T' : 'T E A   H O R S E   R O A D', { x: 90, size: 16, color: SAFFRON, family: SANS, weight: 600 }),
+    titleLabel(english ? 'Tea Horse Road' : '茶马古道', { x: -4, size: english ? 47 : 92, maxWidth: 366, weight: 900, color: PAPER, family: FONT }),
+    titleLabel(english ? 'T' : '茶', { size: 22, weight: 700, color: PAPER, family: FONT }),
+    titleLabel(english ? 'Above the Clouds' : '云 巅 之 路', { size: 27, weight: 600, color: SAFFRON, family: FONT }),
+    titleLabel(english ? '' : 'ABOVE THE CLOUDS', { size: 14, weight: 500, color: PAPER, family: SANS }),
+    Promise.all(stopsZh.map((name) => titleLabel(name, { size: 17, maxWidth: 110, weight: 500, family: SANS, color: PAPER }))),
+    kit.label(root, english ? 'POWERED BY EGRET 7' : '白鹭引擎  7     /     POWERED BY EGRET', { size: 14, color: 0xd4c6a3, family: SANS })
+  ]);
   const buttons = [];
   const resumable = journey && (journey.station > 0 || journey.configured);
   if (resumable) {
-    buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: '继续旅程', sub: `从 ${journey.stationName} 出发 · ${journey.cargoLeft} 捆茶`, primary: true, onActivate: onContinue, container: column, name: '继续旅程' }));
+    buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: english ? 'Continue' : '继续旅程', sub: english ? `${journey.stationName} · ${journey.cargoLeft} bundles` : `从 ${journey.stationName} 出发 · ${journey.cargoLeft} 捆茶`, primary: true, onActivate: onContinue, container: column, name: english ? 'Continue' : '继续旅程' }));
   }
-  buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: resumable ? '重新出发' : '出发', sub: 'New journey', primary: !resumable, onActivate: onNew, container: column, name: '出发 新的旅程' }));
-  buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: '设置', sub: 'Settings', icon: 'settings', onActivate: onSettings, container: column, small: true }));
-  const bestLabel = best ? (await titleLabel(`最好的一趟：送到 ${best.delivered} 捆 · ${Math.floor(best.seconds / 60)} 分 ${Math.round(best.seconds % 60)} 秒`, { x: 4, size: 15, color: 0xd8c08a, family: SANS })).display : null;
-  const footer = await kit.label(root, '白鹭引擎  7     /     POWERED BY EGRET', { size: 14, color: 0xd4c6a3, family: SANS });
+  buttons.push(await kit.button({ x: 0, y: 0, width: 320, text: english ? 'New journey' : resumable ? '重新出发' : '出发', sub: english ? 'From the tea hills' : 'New journey', primary: !resumable, onActivate: onNew, container: column, name: english ? 'New journey' : '出发 新的旅程' }));
+  buttons.push(await kit.button({ x: 0, y: 0, width: 178, text: english ? 'Settings' : '设置', icon: 'settings', onActivate: onSettings, container: column, small: true }));
+  const language = await kit.button({ x: 188, y: 0, width: 132, text: english ? 'Chinese' : 'English',
+    icon: 'language', onActivate: onLanguage, container: column, small: true });
+  const bestLabel = best ? (await titleLabel(english ? `Best: ${best.delivered} bundles · ${Math.floor(best.seconds / 60)}m ${Math.round(best.seconds % 60)}s` : `最好的一趟：送到 ${best.delivered} 捆 · ${Math.floor(best.seconds / 60)} 分 ${Math.round(best.seconds % 60)} 秒`, { x: 4, size: 15, color: 0xd8c08a, family: SANS })).display : null;
   const footerHeight = footer.display.height;
   kit.onScreenChange(({ width, height, safe, scale }) => {
     const margin = 12 / scale,
@@ -86,8 +93,9 @@ export async function titleScreen(ui, { journey, best, onNew, onContinue, onSett
       .drawRect(0, 0, washWidth, height).endFill();
     g.beginLinearGradientFill(0, height * 0.69, 0, height, stops([0, INK, 0], [1, 0x051a1c, 0.82])).drawRect(0, height * 0.69, width, height * 0.31).endFill();
     const h = layout.heroScale;
-    hero.y = layout.heroY;
+    hero.y = layout.heroY + (english ? 23 * h : 0);
     hero.scaleX = hero.scaleY = h;
+    if (english) hero.scaleX *= Math.min(1, 354 * h / Math.max(1, hero.width));
     brand.x = 90 * h;
     brand.y = h * 6;
     const sealX = 376 * h, sealY = layout.heroY + 16 * h;
@@ -102,8 +110,8 @@ export async function titleScreen(ui, { journey, best, onNew, onContinue, onSett
     ridge(ornament, 0, 0, SAFFRON, h);
     ornament.beginFill(FLAG_RED, 0.94).drawRoundRect(sealX, sealY, 32 * h, 32 * h, 5 * h).endFill();
     ornament.lineStyle(1, PAPER, 0.8).drawRoundRect(sealX + 3 * h, sealY + 3 * h, 26 * h, 26 * h, 4 * h).lineStyle(0);
-    ornament.lineStyle(1.25, SAFFRON, 0.9).moveTo(150, layout.subtitleY + 16).lineTo(150, layout.subtitleY + 22).lineStyle(0);
-    diamond(ornament, 150, layout.subtitleY + 17, 3.5, SAFFRON);
+    if (!english) ornament.lineStyle(1.25, SAFFRON, 0.9).moveTo(150, layout.subtitleY + 16).lineTo(150, layout.subtitleY + 22).lineStyle(0);
+    if (!english) diamond(ornament, 150, layout.subtitleY + 17, 3.5, SAFFRON);
     const rail = layout.routeY - 6;
     ornament.lineStyle(1, SAFFRON, 0.57).moveTo(5, rail).lineTo(316, rail).lineStyle(0);
     region.forEach(({ display }, i) => {
@@ -113,6 +121,7 @@ export async function titleScreen(ui, { journey, best, onNew, onContinue, onSett
       diamond(ornament, x + 5, rail, 4.4, SAFFRON);
     });
     buttons.forEach((button, i) => { button.root.y = layout.buttonStart + i * (CONTROL + layout.gap); });
+    language.root.y = buttons.at(-1).root.y;
     if (bestLabel) bestLabel.y = layout.bestY;
     const fullWidth = Math.max(408, ...labels.map((d) => d.x + d.width));
     // Keep the button height independent of the width of the title words on very narrow screens.
@@ -129,7 +138,7 @@ export async function titleScreen(ui, { journey, best, onNew, onContinue, onSett
     animate(game.engine, scope, root).to({ alpha: 1 }, 0.8, 'quadOut').start();
   }
   kit.own(semantics.add({
-    id: 'title-heading', role: 'heading', describe: () => ({ level: 1, name: '茶马古道 · 云巅之路  Tea Horse Road · Above the Clouds',
+    id: 'title-heading', role: 'heading', describe: () => ({ level: 1, name: english ? 'Tea Horse Road · Above the Clouds' : '茶马古道 · 云巅之路  Tea Horse Road · Above the Clouds',
       bounds: { x: column.x, y: column.y, width: 410 * column.scaleX, height: 178 * column.scaleY } })
   }));
   semantics.publish();
@@ -146,15 +155,15 @@ export async function titleScreen(ui, { journey, best, onNew, onContinue, onSett
 
 /** The opening: card after card of words over the hills; a press or a key goes to the next. */
 export async function openingScreen(ui, { onDone, startAt = 0 }) {
-  const { game, semantics, sound } = ui,
+  const { game, semantics, sound, english } = ui,
     scope = game.engine.createScope(),
     kit = createScreenKit(game, scope, { semantics, sound, prefix: 'opening' }),
     root = game.stage.addChild(scope.use(new DisplayObjectContainer()));
   const veil = root.addChild(scope.use(new Sprite()));
   veil.touchEnabled = true;
   const words = root.addChild(scope.use(new DisplayObjectContainer()));
-  const zh = await kit.label(words, '', { x: 0, y: 0, size: 30, color: PAPER, family: FONT, weight: 700 });
-  const en = await kit.label(words, '', { x: 0, y: 46, size: 16, color: 0xd7c9ac, family: SANS });
+  const zh = await kit.label(words, '', { x: 0, y: 0, size: english ? 24 : 30, color: PAPER, family: FONT, weight: 700 });
+  const en = await kit.label(words, '', { x: 0, y: english ? 34 : 46, size: english ? 24 : 16, color: english ? PAPER : 0xd7c9ac, family: english ? FONT : SANS, weight: english ? 700 : 400 });
   const pages = root.addChild(scope.use(new Sprite()));
   let index = startAt - 1,
     finished = false,
@@ -170,8 +179,9 @@ export async function openingScreen(ui, { onDone, startAt = 0 }) {
         return;
       }
       const card = OPENING[index];
-      await zh.set(card.zh);
-      await en.set(card.en);
+      const [first, second] = english ? speechLines(card.en) : [card.zh, card.en];
+      await zh.set(first);
+      await en.set(second);
       placeWords(game.screen);
       words.alpha = 0;
       animate(game.engine, scope, words).to({ alpha: 1 }, 0.45, 'quadOut').start();
@@ -189,7 +199,7 @@ export async function openingScreen(ui, { onDone, startAt = 0 }) {
   }
   let shownFor = 0;
   kit.own({ dispose: veil.on(game.pointer.events.tap, () => void next()) });
-  const skip = await kit.button({ x: 0, y: 0, width: 152, text: '跳过 ›', name: '跳过开场', onActivate: () => {
+  const skip = await kit.button({ x: 0, y: 0, width: 152, text: english ? 'Skip ›' : '跳过 ›', name: english ? 'Skip opening' : '跳过开场', onActivate: () => {
     if (finished) return;
     finished = true;
     onDone();
@@ -217,7 +227,7 @@ export async function openingScreen(ui, { onDone, startAt = 0 }) {
     pages.x = safe.x + safe.width / 2 - 50 * f;
     pages.y = skip.root.y - 14 * f;
   });
-  kit.own(semantics.add({ id: 'opening-words', role: 'status', describe: () => ({ name: OPENING[Math.max(0, index)]?.zh ?? '', bounds: { x: game.screen.safe.x, y: words.y, width: game.screen.safe.width, height: 100 * words.scaleY } }) }));
+  kit.own(semantics.add({ id: 'opening-words', role: 'status', describe: () => ({ name: OPENING[Math.max(0, index)]?.[english ? 'en' : 'zh'] ?? '', bounds: { x: game.screen.safe.x, y: words.y, width: game.screen.safe.width, height: 100 * words.scaleY } }) }));
   await next();
   return {
     kit,
@@ -240,7 +250,7 @@ export async function openingScreen(ui, { onDone, startAt = 0 }) {
  * addresses of the film in its two forms.
  */
 export async function filmScreen(ui, { film, onDone }) {
-  const { game, semantics, sound } = ui,
+  const { game, semantics, sound, english } = ui,
     scope = game.engine.createScope(),
     kit = createScreenKit(game, scope, { semantics, sound, prefix: 'film' }),
     root = game.stage.addChild(scope.use(new DisplayObjectContainer()));
@@ -266,7 +276,7 @@ export async function filmScreen(ui, { film, onDone }) {
   } catch {
     done();
   }
-  const skip = await kit.button({ x: 0, y: 0, width: 140, text: '跳过 ›', name: '跳过结尾短片', onActivate: done, container: root, small: true });
+  const skip = await kit.button({ x: 0, y: 0, width: 140, text: english ? 'Skip ›' : '跳过 ›', name: english ? 'Skip epilogue' : '跳过结尾短片', onActivate: done, container: root, small: true });
   skip.root.alpha = 0;
   animate(game.engine, scope, skip.root).wait(1.5).to({ alpha: 1 }, 0.4).start();
   kit.onScreenChange(({ width, height, safe, scale }) => {
@@ -277,7 +287,7 @@ export async function filmScreen(ui, { film, onDone }) {
     skip.root.x = safe.x + safe.width - margin - 140 * f;
     skip.root.y = safe.y + safe.height - margin - CONTROL * f;
   });
-  kit.own(semantics.add({ id: 'film', role: 'image', describe: () => ({ name: '结尾短片：车队在黄昏驶进高原驿站，经幡在风里飘。', bounds: { x: 0, y: 0, width: game.screen.width, height: game.screen.height } }) }));
+  kit.own(semantics.add({ id: 'film', role: 'image', describe: () => ({ name: english ? 'The convoy enters Plateau Station at dusk as the flags flutter.' : '结尾短片：车队在黄昏驶进高原驿站，经幡在风里飘。', bounds: { x: 0, y: 0, width: game.screen.width, height: game.screen.height } }) }));
   semantics.publish();
   let waited = 0;
   return {

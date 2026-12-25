@@ -4,7 +4,9 @@
 
 基于新白鹭引擎的原创封神题材单机动作 RPG。玄甲、方士和游侠从西岐启程，走过「古道除祟」「铜关回风」「丹霞渡」「朝歌外城」四章。沿途采药、回收旧甲、寻回受困舟人和拆除烽阵，每条支线可选不同的报酬。铜关、丹霞渡、朝歌外城和演武旧营可反复挑战。进度保存在当前浏览器的三个存档位。[新白鹭引擎](https://github.com/cnedwin/Egret_rebuild)
 
-An original single-player action RPG built with Egret Rebuild. Play as a Vanguard, Ritualist, or Ranger through the Qishan Trail, Bronze Pass, Danxia Ford, and Chaoge's outer city. Side quests follow missing ferrymen and siege beacons alongside herb gathering and armored salvage. Three saves live in the current browser.
+An original single-player action RPG built with Egret Rebuild. Play as a Warden, Mystic or Ranger through Qishan Road, Tong Pass, Danxia Ford and the outer city of Zhaoge. Side quests follow missing ferrymen and siege beacons alongside herb gathering and armored salvage. Three saves live in the current browser.
+
+默认中文。在网址后加 [`?lang=en`](./?lang=en) 打开英文版，两个版本共用三个存档位。 · Open [English](./?lang=en) with `?lang=en`. Both languages share all three save slots.
 
 角色和装备采用原创生成插画。西岐以暖色灯火为主，丹霞渡以赤岩和青水区分地形，朝歌外城用深色城墙衬托火线。角色姿态、刀光、受击、首领预警和乾坤圈往返均在原生 2D 显示树中表现。[首两章素材清单](assets/world/SOURCES.json) · [新场景与职业素材清单](assets/world/CAMPAIGN_SOURCES.json)
 
@@ -16,7 +18,7 @@ Original generated illustrations depict the cast and equipment. Amber stone, tim
 
 新档先选职业，再向姜尚领取任务与乾坤圈。消灭六名邪祟会逼出古道深处的蚀甲邪将。首次击杀必掉当前职业可用的武器，拾取后在行囊中装备。首领倒下后拾取镇邪印，回城向姜尚复命。丹霞断潮君的潮环可以向内躲，也可以跑出外圈。朝歌镇门将的火线与延迟落点须分开躲，集中输出可以打断号令。
 
-Choose a class, speak with Jiang Shang, and take the ring. Six banishments reveal the general, whose first defeat awards a weapon for your class. Collect the seal and return to Jiang Shang. At Danxia, move inside or outside the tide ring. At Chaoge, avoid the crossfire and delayed blasts separately, and concentrate damage to interrupt orders.
+Choose a class, speak with Jiang Shang, and take the ring. Six banishments reveal the general, whose first defeat awards a weapon for your class. Collect the seal and return to Jiang Shang. At Danxia, move inside or outside the tide ring. At Zhaoge, avoid the crossfire and delayed blasts separately, and concentrate damage to interrupt orders.
 
 | 操作 · Action | 键鼠 · Keyboard and mouse | 触屏 · Touch |
 |---|---|---|
@@ -72,11 +74,12 @@ See [Quality](QUALITY.md) for versioned device runs, gameplay routes, and balanc
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**L1,I1**](QUALITY.md)。
+- 7.5.0 [本地复核](QUALITY.md) · 默认中文，按需加载[英文词表](src/english.mjs)。运行 `node test/english-accept.mjs` 验证接取委托、行囊、存读档、商店、锻造配方、古道战斗。西岐优先准备，其余地图由[后台任务](src/art/map-loader.mjs)按存档位置预热，进图前等待地表和全部景物就绪。
+- [7.5.0 retest](QUALITY.md) · The [English glossary](src/english.mjs) loads on request. Run `node test/english-accept.mjs` for the quest, inventory, reload, shop, forge recipes and road combat. Xiqi opens first. The [map loader](src/art/map-loader.mjs) prioritizes the saved region. Travel waits for a complete ground and scenery set.
 
-当前文本与界面以简体中文提供。跨浏览器迁移存档与手柄操作尚未接入。设备画面、触控与帧表现需要按 `QUALITY.md` 中列出的实际环境判定。
+限速下首次进入仍超过 3 秒。手柄与跨浏览器存档迁移尚未接入，英文版后续章节仍需逐章实玩。
 
-The current interface is Simplified Chinese. Save transfer across browsers and gamepad controls are not implemented. Device visuals, touch and frame behaviour require the recorded target environment.
+Throttled startup still exceeds three seconds. Cross-browser saves, controller support and complete English playthroughs of later chapters remain pending.
 
 ## 已解决 · Solved
 
@@ -96,7 +99,7 @@ Click movement routes around solid rectangles and diagonal speed is normalized. 
 
 故事目前以攻破朝歌外城结束。朝歌城内的剧情和跨设备存档尚未制作。
 
-The current campaign ends at Chaoge's outer city. Its inner-city story and cross-device saves remain future work.
+The current campaign ends at Zhaoge's outer city. Its inner-city story and cross-device saves remain future work.
 
 ## 目录结构 · Layout
 

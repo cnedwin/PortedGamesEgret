@@ -29,7 +29,9 @@ function cover(ui,vm) {
     const width=(bw-14)/2;
     action(root,x+i*(width+14),top+84,width,53,t(key),key,{icon:key,size:21});
   }
-  if(!vm.touch&&!tall){
+  if(vm.missingSign){
+    action(root,x,tall?top-68:top+151,bw,56,t(vm.restoring?'restoring':'restoreSigns'),'restoreSigns',{size:20,locked:vm.restoring});
+  }else if(!vm.touch&&!tall){
     const foot=group(root,center-140,top+167);
     const g=foot.graphics;
     gradient(g,-30,0,340,0,[[0,paper,0],[.12,paper,.8],[.88,paper,.8],[1,paper,0]]);

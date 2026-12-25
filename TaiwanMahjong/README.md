@@ -111,19 +111,20 @@ quarter of their discards are not the best) and hardly defend; experts defend ha
 - 2026-11-28: Windows WebKit iPhone 15 Pro 配置的本机候选首屏、触屏代表路径；非物理 iPhone；见 [QUALITY](QUALITY.md)。 · Candidate launch and representative touch route on Windows WebKit with the iPhone 15 Pro profile; not a physical iPhone. See [QUALITY](QUALITY.md).
 
 - `node --test test/*.test.mjs` 通過 34 項（含原生設計密度、安全區與手牌幾何），規則、台數、存檔和雙語詞表不變。 · 34 Node tests cover native density and safe hand geometry, with unchanged rules, tai, saves and localization.
-- `node test/accept.mjs` 69/69 通過，涵蓋原生控件的键盘和语义树、横竖屏触控、吃牌有多个组合、碰、槓、荣和、自摸、暂停、四家结算和战绩。标题和规则有截图基线。 · All 69 browser assertions passed, covering native keyboard controls and semantics, touch in both orientations, multiple chow options, pong, kong, discard win, self-draw, pause, settlement, and records, with title and rules screenshot baselines.
+- `node test/accept.mjs` 84/84 通過，涵蓋載入失敗後觸控重試、原生控件的鍵盤與語意樹、橫豎屏觸控、多種吃牌組合、碰、槓、榮和、自摸、暫停、四家結算與戰績。標題和規則有截圖基準。 · All 84 browser checks passed, covering touch retry, native keyboard controls and semantics, both orientations, multiple chow options, pong, kong, discard win, self-draw, pause, settlement and records. Title and rules have screenshot baselines.
 - 本輪原生螢幕檢查：`node vendor/egret.mjs verify --screens` 標題八種 0 錯誤；`node test/screens.mjs --mode screens` 七種狀態、八個 profile 共 56/56 無錯誤，所有殘留 touchTarget 警告已於 QUALITY 逐類記錄。 · Native verification: eight clean CLI title screens; 56 state/profile combinations through the native checker with no errors. Remaining target-size warnings are documented.
 - `node test/screens.mjs --mode rounds` 六種指定尺寸合法打完整一局、碰／槓／兩組吃牌候選／自摸、轉向、暫停、語音／飛牌及戰績讀回。Windows RTX 5090 Laptop 硬體 WebGPU 完整一局 11/11、Fold7 外螢幕實機橫直轉向 10/10；折疊內螢幕為模擬，不能視為真機驗收。 · Six full legal hands via browser inputs, with claims, rotation, pause, voice/tile continuity and persisted records. The physical Windows WebGPU hand passed 11/11 and physical Fold7 external-display rotation passed 10/10; the unfolded profile is emulated.
 - 真机对局、帧时间、断网插画恢复及自动检查的限制见 [QUALITY.md](QUALITY.md)。新版驗收腳本另包含原生彈窗焦點、巢狀選單語言切換、兩次 Enter 出牌及 0°／90° 捲動位移檢查。 · See [QUALITY.md](QUALITY.md) for device play, frame timings, recovery from missing title art, and automated check limits. The updated acceptance script additionally checks native modal focus, nested language changes, two-press discard and 0°/90° scroll displacement.
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · E2**](QUALITY.md)。
+- 7.5.0 [本機複驗](QUALITY.md) · 標題先開放操作，牌面圖集分批準備，立即開局會等同一份圖集。說明頁與牌桌共用[繁體字型子集](assets/fonts/README.md)，轉屏時同步同一份讀屏投影。
+- [7.5.0 retest](QUALITY.md) · The title opens before tile preparation finishes. Starting immediately joins the same work. Rules and table share a [Traditional Chinese font subset](assets/fonts/README.md). Rotation updates the existing accessibility projection.
 
 - 裝置上的音效驗證涵蓋播放事件、聲音訊號和設定。仍待使用手機喇叭實聽整局的混音。 · Device checks covered playback, signal and settings. The complete mix through phone speakers still needs a listening pass.
 - 寬手機的手牌使用安全區長度；852×393 的模擬劉海僅留下 734 CSS 像素，17 張各 44 像素至少需 748，故最滿手牌無法全達 44，但不重疊。 · A simulated notch leaves 734 CSS px at 852×393; seventeen disjoint 44 px targets need at least 748 px, so the full hand cannot quite meet the recommendation. See QUALITY.md for measurements.
 - 渲染密度與設計座標分離，初始依原生 screen plan 與 DPR 選擇；緊湊螢幕使用獨立光柵預算。極高密度螢幕可能仍需放大，且 play 尚無執行時 pixelRatio 設定器。 · Initial render density follows the native screen plan and device ratio, with a compact-screen raster budget. Very dense screens may still upscale; play has no runtime density setter.
-- 全域 uiScale 暫不啟用：手牌的原生語意與鍵盤焦點不能為了介面放大而犧牲。瀏覽器語意投影目前需在 stage frame 尺寸變動時重接；原語意樹及焦點不重建。 · Global uiScale stays off to preserve hand alignment and keyboard/semantic focus. The browser semantics projection is reattached when frame extent changes; the semantic tree and focus stay alive. See ENGINE-NOTES 9–10.
+- 全域 uiScale 暫不啟用，以維持手牌與原生語意和鍵盤焦點對齊。變更視窗大小時已可原地更新語意映射。 · Global uiScale stays off to preserve hand alignment and keyboard focus. Resizing updates the semantic projection in place. See ENGINE-NOTES 9–10.
 - 台数表是台湾常见的一种，各地牌桌的规矩不尽相同（例如天地人胡的台数、花槓算法）；没有天听、地听、嚦咕嚦咕和过水。 · The tai table is one common Taiwanese table; tables differ, and some hands are left out.
 - 电脑牌友不读别家的牌河推理听什么，防守只看危险程度的粗略估计；老陈为做大牌放槍偏多。 · The computer players do not read rivers for waits; defence is a rough danger estimate, and Old Chen deals in more for his big hands.
 - 已在 Chromium 中检查语义树。真实读屏播报仍待验证。 · The semantic tree was checked in Chromium. Actual screen-reader speech is pending.

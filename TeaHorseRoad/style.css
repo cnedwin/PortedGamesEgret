@@ -91,6 +91,22 @@ body {
   font: 500 clamp(12px, 1.2vw, 17px)/1.45 system-ui, sans-serif;
 }
 #loading.initial.gone { transition: none; }
+#loading.recovery { z-index: 6; overflow: auto; }
+#loading.recovery .loading-trail { display: none; }
+#loading.recovery .loading-copy { max-width: min(90vw, 560px); }
+#road-recovery:not([hidden]) { display: flex; flex-wrap: wrap; gap: 12px; }
+#road-recovery button {
+  min-height: 46px;
+  padding: 10px 16px;
+  color: #0b292a;
+  background: #f5c57c;
+  border: 1px solid #f5c57c;
+  border-radius: 7px;
+  font: 600 15px/1.25 system-ui, sans-serif;
+  touch-action: manipulation;
+}
+#road-recovery #road-offline { color: #fff3d9; background: #092426; }
+#road-recovery button:focus-visible { outline: 3px solid #fff3d9; outline-offset: 3px; }
 #loading.gone .loading-trail::before { animation: none; }
 #loading.gone {
   opacity: 0;

@@ -2,13 +2,13 @@
 
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
-引擎副本检查通过，Node 31/31，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **TIME**，自动品质 **I1**。本轮真机未运行。下方保留历史记录。
+引擎副本检查通过。Node 31/31，`test/accept.mjs` 16/16，`vendor/egret.mjs verify` 通过。中文浏览器用 `?lang=en-GB` 检查英文启动、首包失败后点击重试、画布名称。I1 通过。Windows Chrome 159，RTX 5090 Laptop，F1 p95 4.3 ms / 961 帧，L1 1.5 s · 1.4 MB。本次未测手机真机。
 
-Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+Engine copy, Node tests, browser acceptance and verify passed. I1 passed, including a separate English regional locale check on a Chinese browser with startup failure, retry and canvas names. F1 and L1 above used Chrome 159 with an RTX 5090 Laptop GPU. No phone run. [结果说明 / Test key](../docs/EGRET-7.5.md).
 
-本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+旧战场参考图缺少左下钢板并沿用旧油桶图案。用原版 7.3.1 同路线复拍，旧图差 2.062%。逐张审阅后仅以 7.3.1 实拍更新 `combat.png`，保留 2% 阈值及标题、设置原图。7.5.0 验收差异为 0.75% / 0.00% / 0.49%。另查钢板和油桶确实存在。
 
-- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — html lang "en", Chinese left: 整备装甲 加载
+The older reference missed a steel plate and showed previous barrel art. The 7.3.1 replay differed by 2.062%. Only `combat.png` was replaced with the reviewed 7.3.1 capture. The threshold stayed at 2%. The 7.5.0 title, settings and combat differed by 0.75%, 0.00% and 0.49%. Separate checks cover steel and barrels.
 
 ## 启动恢复 · Startup recovery (2026-12-21)
 

@@ -22,8 +22,10 @@ export const placeName = (p) => t(PLACE_WORD[p]);
 const ink=0x131919, paper=0xffecd1, muted=0xd5c4a8, gold=0xe0ba78, bronze=0x806744,
   lacquer=0x32271e, selected=0x735130, vermilion=0x90251c, edge=0xb28d54;
 const skin={text:paper,panel:ink,panelAlpha:.9,button:lacquer,buttonText:paper,disabled:0x62544a,accent:gold,track:0x483327,radius:3,size:16,dim:.52};
-const bodyFont=()=>getLanguage()==='zh'?'Microsoft YaHei':'Arial';
-const titleFont=()=>getLanguage()==='zh'?'SimSun':'Georgia';
+// Prefer an outline face over the legacy small-size bitmap strikes. The
+// platform chooses its CJK fallback when this family is unavailable.
+const bodyFont=()=>getLanguage()==='zh'?'Noto Sans SC':'Arial';
+const titleFont=()=>getLanguage()==='zh'?'Noto Serif SC':'Georgia';
 const col=(children,props={})=>({type:'panel',name:props.name,layout:'column',width:'100%',height:'fill',gap:8,children,...props});
 const row=(children,props={})=>({type:'panel',layout:'row',width:'100%',height:48,gap:6,children,...props});
 const rule=()=>({type:'panel',color:bronze,width:'100%',height:1,semantic:false});
@@ -310,10 +312,28 @@ export function createScreens(game,{onLanguage,onError,onTitleReady,coarse=false
     }return rows;
   };
   const chooseCards=(m,r)=>{
-    const a=[heading('regiment-name',say(r.name)),paragraph('regiment-arms',t('arms')+': '+say(r.arms)),
-      paragraph('regiment-way',say(r.way)),text('regiment-health',t('health')+'  '+r.health,{color:gold})];
-    for(const id of r.skills)a.push(paragraph('regiment-skill-'+id,say(SKILLS[id].name)+' · '+say(SKILLS[id].text)));
-    return a;
+    // Keep the weapon, health and one complete skill together. The shorter
+    // viewport can still scroll, with the navigation footer fixed in place.
+    const at=m.skillByRole.get(m.selected)??0;
+    const skill=SKILLS[r.skills[at]];
+    const step=direction=>{
+      m.skillByRole.set(m.selected,(at+direction+r.skills.length)%r.skills.length);
+      refresh();
+    };
+    const legend=say(skill.name)+'  ·  '+(at+1)+'/'+r.skills.length;
+    const weapon=t('arms')+': '+say(r.arms);
+    const health=t('health')+'  '+r.health;
+    const healthWidth=Math.min(120,partWidth*.37);
+    return [heading('regiment-name',say(r.name)),row([
+      text('regiment-arms',weapon,{width:'fill',color:muted,size:fit(weapon,partWidth-healthWidth-8,15)}),
+      text('regiment-health',health,{width:healthWidth,color:gold,size:fit(health,healthWidth,15),align:'right'})
+    ],{height:25,align:'center'}),paragraph('regiment-way',say(r.way)),
+      row([
+        button('skill-prev','‹',()=>step(-1),{label:t('skillPrev'),width:48,size:24}),
+        text('skill-preview',legend,{width:'fill',size:fit(legend,partWidth-110,16),color:gold,align:'center'}),
+        button('skill-next','›',()=>step(1),{label:t('skillNext'),width:48,size:24})
+      ],{align:'center'}),
+      paragraph('regiment-skill-'+r.skills[at],say(skill.text)+'  ·  '+t('cool',{s:skill.cool}))];
   };
   return {
     hide:()=>show(null), get current(){return current?.kind??null;},get view(){return mountedModel===current?view:null;},update,
@@ -437,7 +457,7 @@ export function createScreens(game,{onLanguage,onError,onTitleReady,coarse=false
       show(m);
     },
     choose({selected:regiment='yulin',ringBest,crowns=0,onPick,onLook,onBack,title=t('chooseRegiment'),veteran=null,onDifficulty,campaign='expedition',onCampaign,service}) {
-      const m={kind:'choose',portrait:false,label:title,initial:'pick',selected:regiment,veteran,back:onBack,
+      const m={kind:'choose',portrait:false,label:title,initial:'pick',selected:regiment,veteran,back:onBack,skillByRole:new Map(),
         primary:()=>onPick(m.selected),cycle(delta){m.selected=ORDER[(ORDER.indexOf(m.selected)+delta+ORDER.length)%ORDER.length];invoke(onLook,m.selected,m.portrait);refresh();},
         draw(d){
           const routes=onCampaign?[nativeTabs('route',t('routeChoice'),['expedition','frontier'].map(id=>

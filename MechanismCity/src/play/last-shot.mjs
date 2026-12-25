@@ -1,3 +1,4 @@
+import { english, tr } from '../language.mjs';
 // Keep the measured path, independent of both preview projection and save data.
 // One fixed step per point. Retain only the short arc around closest approach.
 const endpoint=r=>({x:r.weight.body.x,y:r.weight.body.y-r.top-4});
@@ -47,6 +48,7 @@ export function createShotLog(){
 }
 export function missNote(record){
   const {angle,power,ex,ey,gap}=record;
-  const side=Math.abs(ey)>Math.abs(ex)?(ey<0?'偏高':'偏低'):(ex<0?'偏左':'偏右');
+  const side=Math.abs(ey)>Math.abs(ex)?(ey<0?tr('偏高', 'high'):tr('偏低', 'low')):(ex<0?tr('偏左', 'left'):tr('偏右', 'right'));
+  if (english) return `Last shot ${Math.round(-angle)}° / ${Math.round(power)} · ${Math.round(gap)} ${side} · Hollow dots show your last shot`;
   return '上发 '+Math.round(-angle)+'° / '+Math.round(power)+' · 最近处'+side+' '+Math.round(gap)+' · 空心为旧迹';
 }

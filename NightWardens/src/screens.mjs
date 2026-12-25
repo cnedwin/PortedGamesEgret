@@ -72,7 +72,11 @@ export async function titleScreen(app) {
     { width, height } = app.stage,
     { kit, root, scope } = s;
   const tall = height > width;
-  backdrop(app, tall ? 'cover' : 'cover-wide', 0.08);
+  const cover = tall ? 'cover' : 'cover-wide';
+  backdrop(app, cover, 0.08);
+  const painting = new Image();
+  painting.src = roadUrl(cover);
+  const displayed = painting.decode().then(() => true, () => false);
   const left = tall ? 44 : 64, contentWidth = tall ? width - 88 : 420;
   // The painting owns the middle of the screen. Framing sits above and below its gate.
   const veil = root.addChild(scope.use(new Sprite()));
@@ -87,11 +91,18 @@ export async function titleScreen(app) {
   await kit.label(seal, t('sealGlyph'), { x: 0, y: 5, size: 27, weight: 700, color: PAPER, align: 'center', width: 38 });
   await kit.label(root, t('title'), { x: left, y: tall ? 112 : 115, size: getLanguage() === 'zh' ? 80 : 50, weight: 700, color: PAPER, align: tall ? 'center' : 'left', width: contentWidth });
   await kit.label(root, t('subtitle'), { x: left, y: tall ? 211 : 203, size: 19, color: 0xe5c994, family: SANS, align: tall ? 'center' : 'left', width: contentWidth, wrap: true });
-  const buttonWidth = tall ? width - 96 : 340, y = tall ? height - 210 : height - 176;
+  const buttonWidth = tall ? width - 96 : 340;
+  const y = height - (tall ? 210 : 176) - (app.notice ? 28 : 0);
   const start = await kit.button({ x: tall ? 48 : left, y, width: buttonWidth, height: 70, text: t('start'), titleSize: 27, primary: true, onActivate: () => app.go('nights') });
   const secondaryWidth = (buttonWidth - 14) / 2;
-  await kit.button({ x: tall ? 48 : left, y: y + 85, width: secondaryWidth, height: 52, text: t('settings'), tone: 'quiet', small: true, onActivate: () => app.go('settings') });
-  await kit.button({ x: (tall ? 48 : left) + secondaryWidth + 14, y: y + 85, width: secondaryWidth, height: 52, text: t('language'), tone: 'quiet', small: true, name: t('languageName'), onActivate: () => app.switchLanguage() });
+  const scale = Math.min(innerWidth / width, innerHeight / height);
+  const secondaryHeight = Math.max(52, Math.ceil(44 / Math.max(0.6, scale)));
+  await kit.button({ x: tall ? 48 : left, y: y + 85, width: secondaryWidth, height: secondaryHeight, text: t('settings'), tone: 'quiet', small: true, onActivate: () => app.go('settings') });
+  await kit.button({ x: (tall ? 48 : left) + secondaryWidth + 14, y: y + 85, width: secondaryWidth, height: secondaryHeight, text: t('language'), tone: 'quiet', small: true, name: t('languageName'), onActivate: () => app.switchLanguage() });
+  if (!await displayed) {
+    await kit.button({ x: tall ? 48 : left, y: y - 92, width: buttonWidth, height: secondaryHeight,
+      text: t('retryArt'), tone: 'quiet', small: true, onActivate: () => app.go('title') });
+  }
   if (app.notice) await kit.label(root, app.notice, { x: left, y: height - 56, size: 15, color: 0xffd08a, family: SANS, width: contentWidth, wrap: true });
   return { ...s, kit, focusFirst: () => start.focus(false), confirm: () => app.go('nights') };
 }

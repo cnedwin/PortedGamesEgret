@@ -1,5 +1,17 @@
 # 品质验收 · Quality — FivePhases · 五行牌阵
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+新增英文牌面与提示。默认中文路线、英文触控、消除预判和结算回归通过。
+
+Added English card and hint text. The Chinese route, English touch controls, forecasts and results were checked.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.3 ms over 851 frames
+- 限速首屏 / L1 — 6.8 s to the first playable screen, 3.3 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过，Node 70/70，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **ABORT**，自动品质 **I1**。本轮真机未运行。下方保留历史记录。

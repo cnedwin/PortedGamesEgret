@@ -93,7 +93,8 @@ export function buildTitle({ layout, app, actions }) {
     items.push(rule('end-'+side,x,top+205,59));
     items.push(text('diamond-'+side,'◆',x+(side?-6:51),top+194,13,22,{...center,size:11,color:GOLD,semantic:false}));
   }
-  heading('tagline', t('tagline'), top+238,36,zh()?19:17, MUTED);
+  if(app.backdropMissing) buttonPart('retry-art',t('retryArt'),left,top+236,width,Math.max(52,layout.target),()=>location.reload());
+  else heading('tagline', t('tagline'), top+238,36,zh()?19:17, MUTED);
   const startY = tall ? safe.y + safe.height-324 : top + 351;
   heading('chapter-caption',t('chapterLabel',{n:app.chapter+1,title}),startY-47,38,zh()?21:19,0xffeac2);
   buttonPart('campaign',t('campaign'),left,startY,width,cap+16,()=>actions.start(app.difficulty,'campaign'),true);

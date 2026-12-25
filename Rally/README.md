@@ -204,7 +204,7 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**F1**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 湖面倒影每三帧才更新一次，快速转弯时倒影会略微滞后。 · The lake's reflection updates every third frame, so it lags a little in fast turns.
 - 2026-11-27 自动品质验收更新（[QUALITY.md](QUALITY.md)）：15/16 通过，仅 F1 在 SwiftShader 软件渲染下为 p95 1509.8 ms（13帧；3D 赛道的无显卡耗时），不可作为真机帧率。PC RTX 5090 同引擎旧/新 UI 的整圈 p95 都为 4.3 ms。 · Automated quality: 15/16; F1 remains 1509.8 ms (13 frames) in SwiftShader software rendering, not physical GPU performance; on the RTX 5090 PC, the old and native UI each measured 4.3 ms p95 during a full lap.
@@ -247,6 +247,10 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 | `vendor/` | 引擎运行时副本 · the engine runtime copy |
 
 ## 引擎副本 · Engine copy
+
+更新源码或引擎后，在仓库根目录运行 `node tools/field-bundle.mjs Rally`，再运行 `node --test tools/field-bundle.test.mjs`。启动包和源文件共用资源路径。用 `?modules=1` 单独复测源模块。
+
+After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs Rally` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
 
 `vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 

@@ -47,6 +47,9 @@ export function titleAssetUrls(base, { look, layout }, order, regiments, quality
   if (['low', 'medium', 'high'].includes(quality)) {
     const props = quality === 'low' ? 'low' : quality === 'medium' ? 'mid' : 'high';
     const characters = quality === 'high' ? 'mid' : 'low';
+    // Start one real actor before the scenery queue. The first actor can
+    // compile the shared skin and equipment variants while the rest arrive.
+    if (order.length) paths.unshift('characters/' + order[0] + '-' + characters + '.glb');
     for (const id of new Set(layout.map(item => item.prop))) paths.push('props/' + id + '-' + props + '.glb');
     for (const id of order) {
       paths.push('characters/' + id + '-' + characters + '.glb');

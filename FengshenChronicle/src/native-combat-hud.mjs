@@ -1,5 +1,6 @@
 import { createActionControl, createMovementControl } from '@egret/engine/ui';
 import { createHudArt } from './art/hud.mjs';
+import { english, t, translateBindings } from './locale.mjs';
 
 const skin = {
   panel: 0x152829, panelAlpha: .92, text: 0xffedca, button: 0x2c5348, buttonText: 0xffefca,
@@ -57,17 +58,17 @@ function layout(play, actions, data) {
   function text(name, value, bounds, { size = 14, color = cream, bold = false, align = 'left', show } = {}) {
     const dynamic = typeof value === 'function';
     if (dynamic || show) bind[name] = { ...(dynamic ? { text: value } : {}), ...(show ? { visible: show } : {}) };
-    return { type: 'text', name, ...bounds, text: dynamic ? '' : value, size: size * unit, color, bold, align };
+    return { type: 'text', name, ...bounds, text: dynamic ? '' : t(value), size: size * unit, color, bold, align };
   }
 
   // Keep each line on the same native text path as the health and skill captions.
   // At fractional world scales a packed paragraph can lose strokes inside a glyph.
   function lines(name, value, bounds, { size, lines: count, show, ...style }) {
-    const width = Math.max(1, Math.floor((bounds.width / unit - 2) / size));
+    const width = Math.max(1, Math.floor((bounds.width / unit - 2) / (size * (english ? .55 : 1))));
     const lineHeight = bounds.height / count;
     let previous, rows;
     function row(d, index) {
-      const next = value(d) || '';
+      const next = t(value(d) || '');
       if (previous !== next) {
         previous = next;
         rows = [];
@@ -76,7 +77,7 @@ function layout(play, actions, data) {
           // Prefer a complete sentence, reserving enough space for the remaining lines.
           const minimum = Math.max(1, rest.length - width * (count - rows.length - 1));
           const head = rest.slice(0, width);
-          let cut = head.lastIndexOf('。') + 1;
+          let cut = head.lastIndexOf(english ? ' ' : '。') + 1;
           if (cut < minimum) cut = head.lastIndexOf('，') + 1;
           if (cut < minimum) cut = width;
           if (cut > 1 && /[，。、！？]/.test(rest[cut])) cut--;
@@ -110,7 +111,7 @@ function layout(play, actions, data) {
   }
 
   function button(name, caption, bounds, children, { show, enabled, pattern } = {}) {
-    const label = d => caption(d) + (keys[name] ? '，快捷键 ' + keys[name] : '');
+    const label = d => t(caption(d)) + (keys[name] ? '，快捷键 ' + keys[name] : '');
     const control = panel(name, bounds, children, { label, show, motif: pattern });
     if (enabled) bind[name].disabled = d => !enabled(d);
     bind[name].tap = (_data, activation) => {
@@ -136,7 +137,7 @@ function layout(play, actions, data) {
     return { type: 'bar', name, ...bounds, value: 0, color };
   }
 
-  const portrait = heroWidth >= 187 ? Math.min(heroHeight, heroWidth - 133) : 0;
+  const portrait = heroWidth >= (english ? 208 : 187) ? Math.min(heroHeight, heroWidth - (english ? 146 : 133)) : 0;
   const left = portrait || 11;
   const span = heroWidth - left - 16;
   const small = heroHeight === 72;
@@ -148,7 +149,7 @@ function layout(play, actions, data) {
     motif('combat-tablet', 'plaque', box(portrait / 2, 0, heroWidth - portrait / 2, heroHeight)),
     text('combat-profession', d => d.profession + '  ' + d.level, box(left, top, span, barY - top - 1),
       { size: span < 139 ? 12 : roomy ? 18 : 15, bold: true, color: gold }),
-    text('combat-wallet', d => d.wallet, box(left, top, span - 9, barY - top - 1),
+    text('combat-wallet', d => english ? d.wallet.replace(' 文','g') : d.wallet, box(left, top, span - 9, barY - top - 1),
       { size: span < 139 ? 11 : 13, color: 0xffdb90, align: 'right' })
   ];
   if (portrait) hero.push(motif('combat-portrait', role + '-portrait', box(0, (heroHeight - portrait) / 2, portrait, portrait)));
@@ -180,7 +181,7 @@ function layout(play, actions, data) {
   const routeW = Math.floor(questW * .42);
   const titleW = questW - routeW;
   const questSize = questW < 288 ? 12 : roomy ? 16 : 14;
-  const longTitle = d => d.questTitle.length > 12;
+  const longTitle = d => t(d.questTitle).length > (english ? 16 : 12);
   const foldLabel = d => d.questExpanded ? '收起' : '详情';
   const destination = d => (d.routeLabel ?? '').replace(/^寻路\s*·\s*/, '').replace(/^前往/, '').replace(/^归营阵\s*·\s*/, '');
   ui.push(panel('combat-objective', box(margin, questY, questW, questH), [
@@ -199,7 +200,7 @@ function layout(play, actions, data) {
     ], { show: d => Boolean(d.routeLabel), pattern: 'jade' })
   ], { motif: 'plaque', label: () => '任务追踪' }));
   const detailH = 70;
-  const oneLine = d => d.questText.length * 14 <= questW - 36;
+  const oneLine = d => t(d.questText).length * (english ? 8 : 14) <= questW - 36;
   ui.push(panel('combat-objective-details', box(margin, questY + questH, questW, detailH), [
     panel('short-detail', box(0, 0, questW, 43), [
       text('combat-quest-short', d => d.questText, box(18, 0, questW - 36, 43), { size: 14 })
@@ -234,7 +235,7 @@ function layout(play, actions, data) {
   const noticeWidth = Math.min(322, besideActions ? spare : width - 2 * margin);
   const noticeX = besideActions ? Math.min((width - noticeWidth) / 2, actionX - gap - noticeWidth) : (width - noticeWidth) / 2;
   const noticeH = noticeWidth < 235 ? 59 : 45;
-  const oneLineNotice = d => d.notice.length * 15 <= noticeWidth - 40;
+  const oneLineNotice = d => t(d.notice).length * (english ? 9 : 15) <= noticeWidth - 40;
   const noticeY = besideActions ? height - margin - (attackSize + noticeH) / 2 : contextY - noticeH - gap;
   ui.push(panel('combat-notice', box(noticeX, noticeY, noticeWidth, noticeH), [
     text('combat-notice-label', d => d.notice, box(14, 0, noticeWidth - 28, noticeH),
@@ -323,7 +324,8 @@ function layout(play, actions, data) {
     ], { motif: 'plaque', opacity: .9, label: () => '移动方式' }));
   }
   const root = { type: 'panel', layout: 'free', width: 'fill', height: 'fill', children: ui };
-  return { description: { label: '战斗界面', uiScale: false, skin, root }, bind, mobile, unit, stickSize, thumbSize, art, bossTop };
+  translateBindings(bind);
+  return { description: { label: t('战斗界面'), uiScale: false, skin, root }, bind, mobile, unit, stickSize, thumbSize, art, bossTop };
 }
 
 /** Keep native display objects, focus and contacts stable as combat values change. */

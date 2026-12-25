@@ -1,5 +1,17 @@
 # 品质验收 · Quality — Snow at the Mountain Temple · 风雪山神庙
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+并行测量首轮帧时间异常，复测见下。只代表首屏。
+
+The first concurrent frame sample was slow. This rerun describes the title only.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 12.5 ms over 761 frames
+- 限速首屏 / L1 — 13.9 s to the first playable screen, 10.8 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过，Node 183/183，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **GPU**，通用 verify **TIME**，自动品质 **F1**。本轮真机未运行。下方保留历史记录。

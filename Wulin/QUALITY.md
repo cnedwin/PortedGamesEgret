@@ -1,5 +1,17 @@
 # 品质验收 · Quality — Wulin · 武林天下
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+标题焦点落在开创新局，回到已有页面优先保留原焦点。键盘、读屏投影和旧档回归通过。
+
+Initial focus goes to the new game action. The keyboard, semantics and legacy save route passed.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.4 ms over 961 frames
+- 限速首屏 / L1 — 4.4 s to the first playable screen, 2.2 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过，Node 233/233，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **INPUT**，自动品质 **L1**。本轮真机未运行。下方保留历史记录。

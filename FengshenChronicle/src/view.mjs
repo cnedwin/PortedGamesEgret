@@ -130,7 +130,7 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     atlasSizes: art.atlasSizes,
     shakeX: 0, shakeY: 0, gearGlows: 0,
     ambient: 0, gatherables: 0, portals: 0, projectiles: 0, casts: 0, hazards: 0, profession: 'guard',
-    textures: (art.atlases?.length ?? 1) + Object.keys(art.grounds).length + Object.values(art.structures).reduce((n, list) => n + list.length, 0), native2D: true };
+    textures: art.atlases.length, native2D: true };
 
   function frameKey(key) {
     if (art.frames[key]) return key;
@@ -162,16 +162,17 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       .beginFill(0x10201d, .18).drawEllipse(-radius * .62, -radius * .15, radius * 1.24, radius * .3).endFill();
     return node;
   }
-  for (const [id] of Object.entries(MAPS)) {
-    const bitmap = groundLane.addChild(use(new Bitmap(art.grounds[id].lease)));
+  function mountMap(id, {ground, structures}) {
+    if (grounds[id]) return;
+    const bitmap = groundLane.addChild(use(new Bitmap(ground.lease)));
     bitmap.visible = false;
     const edges=[false,true].map(bottom=>{
-      const strip=groundLane.addChild(use(new Mesh2D(art.grounds[id].lease,fieldEdge(MAPS[id],bottom))));
+      const strip=groundLane.addChild(use(new Mesh2D(ground.lease,fieldEdge(MAPS[id],bottom))));
       strip.visible=false;
       return strip;
     });
     grounds[id] = { bitmap, edges };
-    scenery[id] = art.structures[id].map((structure, index) => {
+    scenery[id] = structures.map((structure, index) => {
       const node = depthLane.addChild(use(new Bitmap(structure.lease)));
       node.anchorOffsetX = structure.pivotX;
       node.anchorOffsetY = structure.pivotY;
@@ -180,6 +181,19 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       node.visible = false;
       return { node, y: structure.y, id: `scenery:${id}:${index}` };
     });
+    frameStats.textures += 1 + structures.length;
+  }
+  mountMap('city', art.city);
+  async function prepareMap(id) {
+    if (!grounds[id]) mountMap(id, await art.loader.load(id));
+  }
+  async function warmMaps(preferred) {
+    if (!art.loader.background) return;
+    if (Object.hasOwn(MAPS, preferred)) await prepareMap(preferred);
+    for (const id of Object.keys(MAPS)) {
+      if (!art.loader.background) break;
+      await prepareMap(id);
+    }
   }
   const heroShadow = shadow(27), hero = container(depthLane);
   const heroSelection = underLane.addChild(use(new Sprite()));
@@ -1241,7 +1255,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     if (lastState) updateCamera(lastState, 0, true);
   }
   scope.use({ dispose() { disposed = true; } });
-  return { root, update, resize, camera, stats: frameStats,
+  return { root, update, resize, camera, stats: frameStats, prepareMap, warmMaps, hasMap: id => !!grounds[id],
+    readyMaps: () => Object.keys(grounds),
     worldAt: (x, y) => ({ x: (x - frameStats.shakeX) / camera.zoom + camera.x, y: (y - frameStats.shakeY) / camera.zoom + camera.y }),
     screenAt: (x, y) => ({ x: (x - camera.x) * camera.zoom + frameStats.shakeX, y: (y - camera.y) * camera.zoom + frameStats.shakeY }),
     dispose() { if (!disposed) { disposed = true; root.visible = false; } }

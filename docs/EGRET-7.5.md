@@ -40,7 +40,40 @@
 | [TeaHorseRoad](../TeaHorseRoad/src/models/truck.mjs) | 24 捆茶包共用织纹，后视镜一并预热，订单灯用未取整车速判断。 | Check the cargo, mirror and unrounded delivery speed limits. |
 | [Wulin](../Wulin/src/view/figure-details.mjs) | 弧形剑格按档位简化，选中时名牌投影变化。 | Inspect sword guards across quality settings and select a character. |
 
-## 2026-12-25 · 本地回归 / Local regression
+## 2026-12-25 · 第二轮修复 / Follow-up
+
+下方初测表保留第一次失败。两轮合计，29 款均有游戏验收路线通过记录，部分使用项目自带的硬件模式。另用 Chrome 159 和 RTX 5090 Laptop 分别从 29 个入口运行白鹭通用检查，全部通过。显卡检查保留引擎的判据，仅改变浏览器启动方式并记录实际渲染器。原版 SwiftShader 检查仍有超时和资源取消。两种环境的结果分列，不能用显卡结果覆盖软件检查。游戏路线只覆盖脚本经过的场景。
+
+The initial failures are retained below. Across both rounds, each game passed its scripted route, including project-specific hardware profiles. A separate Chrome 159 run on an RTX 5090 Laptop passed all 29 general checks using the engine verifier with a hardware browser launcher and renderer receipts. Stock SwiftShader still has timeouts and cancelled requests. These runs cover scripted scenes, not complete campaigns or device performance.
+
+| 复查 / Evidence | 结果 / Result |
+|---|---|
+| 游戏 / Games | 29 个副本均为 7.5.0，3,814 项 Node 测试通过 / 29 copies pinned to 7.5.0, 3,814 Node tests passed |
+| 工具 / Tools | 100 项工具测试、43 项启动包检查 / 100 utility tests and 43 bundle checks passed |
+| 首屏、输入和恢复 / Entry, input and recovery | 资源遮罩退出后再判就绪。复测图片断网重试、画质选择、营地油门释放、熊猫及伙伴选择、坏档恢复、英文字体和读屏焦点。 / The launcher must release input before readiness. Rechecked artwork retries, visual choices, throttle release, character and party selection, corrupt saves, English type and accessibility focus. |
+| 画面 / Visual checks | 2% 阈值未改。两款 Blitz 战场和 LoveElective 五图采用逐张核对过的升级前实拍。FiveRegiments 选角、TeaHorseRoad 标题和 JY 竖屏设置因实际布局或语言入口变化单独复核。其余参考图保留。 / The 2% threshold is unchanged. Reviewed pre-upgrade captures for the two Blitz arenas and five LoveElective screens. Reviewed the new FiveRegiments selection, TeaHorseRoad title and JY portrait preferences separately after layout or language changes. Other references are unchanged. |
+| 仍需复查 / Open checks | 未用实体手机、Safari、Firefox、实体手柄或读屏软件复测。多款游戏限速启动仍超过 3 秒，FPS 进入完整场景时仍有长帧。 / No phone, Safari, Firefox, physical controller or screen reader in this round. Several throttled starts still exceed 3 s. FPS retains a long frame before deployment. |
+
+### 启动对照 / Startup comparison
+
+本地同机 390×844 触屏模拟，10/5 Mbps、40 ms 延迟、CPU ×4。每种入口各一次。从源模块入口到同一画面的打包入口，按同一时点记录标题和点击后等待。开发时的对照与下方独立 L1 抽测分开，不能推断公网提速幅度。
+
+Local 390×844 touch emulation, 10/5 Mbps, 40 ms latency, 4× CPU throttling. One sample for each source and bundled entry, with matching title and action milestones. These development pairs are separate from L1 and do not predict public-network timings.
+
+| 游戏 / Game | 脚本请求 / JS requests | 标题 / Title (s) | 点击后 / After action (s) |
+|---|---:|---:|---:|
+| jelly-pandas | 246 → 3 | 24.45 → 6.40 | 1.75 → 0.82 |
+| Rally | 249 → 1 | 19.35 → 12.99 | 4.01 → 3.64 |
+| LubanBridge | 248 → 1 | 7.25 → 3.60 | 未测 / Not sampled |
+| OneScroll | 248 → 1 | 15.04 → 5.88 | 5.69 → 3.98 |
+
+《封神》按地图分段准备。相同限速下实测可操作时间 32.22 → 18.54 秒。故意阻断后台构建时，古道续档在地图备齐之前保留标题，未进入空地图。 / FengshenChronicle stages its maps. Time to interaction fell from 32.22 to 18.54 s under the same throttling. With the worker blocked, a trail save waited on the title until its destination was complete.
+
+独立桌面采样使用 1280×800 窗口，就绪后等待 3 秒，采集 4 秒动画帧间隔。FiveRegiments、TeaHorseRoad、SnowTemple、Wulin 的 p95 均为 4.3 ms，最长分别为 4.7、8.3、4.5、29.2 ms。FPS 的 p95 为 8.3 ms，但最长为 929.5 ms。首次预绘试验见 [FPS/QUALITY.md](../FPS/QUALITY.md)。这些是入口采样，不能代表实战帧率，也没有替换品质工具的原始记录。
+
+Serial 1280×800 samples collected four seconds of animation frame intervals three seconds after initial readiness. FiveRegiments, TeaHorseRoad, SnowTemple and Wulin measured p95 4.3 ms with maxima of 4.7, 8.3, 4.5 and 29.2 ms. FPS reached p95 8.3 ms and a maximum of 929.5 ms. See its warm-up comparison above. Entry sampling does not measure combat or replace the quality runs.
+
+## 2026-12-25 · 首轮回归 / Initial regression
 
 29 款游戏全部通过引擎副本检查和 3802 项 Node 测试。本地 Pages 构建在 Windows Chrome 159、RTX 5090 Laptop、D3D11 上分别加载到首屏。独立页面没有未捕获异常或失败的游戏资源请求。只检查本机构建，未推送或更新线上。此轮未测手机真机、Safari、Firefox、实体手柄、读屏软件与 WebGPU。
 
@@ -97,6 +130,14 @@ The scripted routes passed for 21 titles, including opt-in hardware runs. Two ad
 The general verifier passed for 14 titles. Four of the 29 met every automated quality check. The table tracks these separately from the individual game routes. Four games pin LF on Windows for byte-sensitive source files and retain the original digest checks.
 
 ## 复跑 · Reproduce
+
+硬件模式需要可用的独显或集成显卡。指定本机 Chrome 的可执行文件为 `CHROMIUM_PATH`，给通用检查传一个尚不存在的目录。默认检查仍按原方式使用软件渲染。 / Set `CHROMIUM_PATH` to Chrome for hardware runs. Supply a fresh output directory. Default verification still uses software rendering.
+
+```sh
+node tools/verify-native.mjs ../native-evidence
+node tools/quality.mjs FPS --native-gpu --no-write --json
+node --test tools/field-bundle.test.mjs
+```
 
 从干净的 LF 检出恢复副本。每款的构建命令、存档约束和基准图说明见各自 README。浏览器验收使用仓库锁定的 Playwright。不要以工具验证代替设备验收。
 

@@ -2,16 +2,23 @@
 
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
-引擎副本检查通过，Node 178/178，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **PASS**，自动品质 **T3,F1,I1,E2**。本轮真机未运行。下方保留历史记录。
+引擎 `cb6e72e1`。副本校验、通用 verify、178/178 项 Node 测试和 `node test/accept.mjs` 通过。Windows Chrome 159 独显实测范围为早先的本地首屏。以下复验使用本机无头 Chromium 和模拟触控，未覆盖真机、Safari 或读屏软件。 [检查说明 / Test key](../docs/EGRET-7.5.md)
 
-Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+Engine `cb6e72e1`. Engine copy, verify, 178/178 Node tests and browser acceptance passed. The earlier Chrome 159 hardware check covered startup only. These retests used headless Chromium and emulated touch. No physical phone, Safari or screen reader run.
 
-本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+- T3 和 I1：关闭游戏区域的浏览器缩放和下拉，语言切换同步网页、画布和读屏名称。E2：拒绝 33 个资源时有重试入口。另拦截封面两个来源后恢复网络，实际触控重载封面，无需离开标题。
+- T3, I1 and E2: game gestures stay in the game. Page, canvas and accessible names follow the language. Blocking 33 files exposed retry. A separate touch run restored the failed cover in place after both image sources were blocked.
+- 标题按需绘制，暂停被遮住的场景。初次并行采样 F1 p95 266.6 ms，复验 241 帧 p95 16.8 ms，工具判通过。L1 限速首屏 1.7 s，3.6 MB。两次负载不同，不能据此单独推算性能增幅。
+- The title renders on demand and hidden scenery stops ticking. The first concurrent sample was 266.6 ms p95. A separate 241-frame run measured 16.8 ms p95 and passed F1. Throttled startup was 1.7 s and 3.6 MB. Different host loads preclude attributing the entire difference to the change.
 
-- T3 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom — overscroll held, touch-action auto, double-tap zoom on
-- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 266.6 ms over 79 frames
-- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — html lang "en", Chinese left: 心動選修課 點選或輕觸畫面操作 按空白鍵或換行鍵繼續對話
-- E2 资源失败有错误界面和重试 · A failed file shows an error and a retry — 36 files refused; no uncaught error; no error screen with a retry
+### 基准图复核 / Visual references
+
+- 旧基准仍为早期人物和粉色面板。同机用真实输入依次走 7.3.1（`bf18c6c9`）和 7.5.0，逐张并排核对后，从前者的实拍恢复标题和手机基准，并为校园补上此前缺失的图像断言。三图复验均为 0.00%。
+- The previous images still showed the earlier cast and pink panels. A same-machine comparison of 7.3.1 (`bf18c6c9`) and 7.5.0 with real input confirmed the new title and phone layout and added a missing campus assertion. These three references use 7.3.1 captures. All three retested at 0.00% difference.
+- 减少动效时，试衣间和商店背景不再自行漂移，人物、商品、价格和操作区保留。两图按稳定后的画面逐张复核，最终差异分别为 0.01% 和 0.00%。全程保持原 3% 上限。
+- Reduced motion now stops wardrobe and shop background drift. Character, item, price and control placement were reviewed before taking the two stable references. Final differences were 0.01% and 0.00% respectively. The 3% limit is unchanged.
+
+自动检查未覆盖 / Not run: T1, F2, I2, A1m, S4, E4.
 
 
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项来自 `node tools/quality.mjs LoveElective --no-write --json`；实机和浏览器验收另列，模拟触屏不计为实机。· Automated, emulated-touch and physical device results are distinct.

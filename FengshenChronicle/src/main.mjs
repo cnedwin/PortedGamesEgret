@@ -20,8 +20,10 @@ import { createCombatHud } from './native-combat-hud.mjs';
 import { sharedWorldPixelRatio } from './render-density.mjs';
 import { oathBook, oathStatus } from './sim/oaths.mjs';
 import { createJournal } from './journal.mjs';
+import { locale, localizeShell, t } from './locale.mjs';
 
 const $ = id => document.getElementById(id);
+localizeShell($('game-shell'));
 const field = $('field');
 const storage = {
   getItem: key => window.localStorage.getItem(key),
@@ -102,6 +104,7 @@ sound.setMute(muted);
 
 function setText(id, text) {
   const element = $(id);
+  text = t(text);
   if (element.textContent !== String(text)) element.textContent = text;
 }
 
@@ -179,7 +182,7 @@ function showStartupFailure(message) {
 }
 
 function saveStatus(message = null) {
-  const time = savedAt ? new Date(savedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '';
+  const time = savedAt ? new Date(savedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : '';
   setText('save-status', message ?? (time ? '已保存 · ' + time : '进度保存在本浏览器 · 存档 ' + slot));
 }
 
@@ -198,8 +201,32 @@ function saveGame(explicit = false) {
   return false;
 }
 
+let waitingForMap = false;
+async function waitForMap(id, resume) {
+  if (waitingForMap) return;
+  waitingForMap = true;
+  clearInput();
+  try {
+    // Keep the last complete picture until both the ground and depth layers exist.
+    await native.loading([() => view.prepareMap(id)], { label: t(MAPS[id].name) });
+  } catch {
+    showPhase('title');
+    showStartupFailure('无法启动画面，请重试加载或使用支持 WebGL2 的浏览器。');
+    return;
+  } finally {
+    clearInput();
+    waitingForMap = false;
+  }
+  resume();
+}
+
 function startGame(record = null, profession = 'guard') {
-  if (!ready) return;
+  if (!ready || waitingForMap) return;
+  const savedMap = record?.snapshot?.mapId;
+  if (Object.hasOwn(MAPS, savedMap) && !view.hasMap(savedMap)) {
+    void waitForMap(savedMap, () => startGame(record, profession));
+    return;
+  }
   const seed = record ? undefined : crypto.getRandomValues(new Uint32Array(1))[0];
   state = createSession(record?.snapshot ?? null, {profession,seed});
   savedAt = record?.savedAt ?? 0;
@@ -511,7 +538,7 @@ function fieldPress(event) {
 }
 
 function frame(seconds) {
-  if (!view) return;
+  if (!view || waitingForMap) return;
   const dt = Math.min(seconds, .075);
   let events = [];
   if (phase === 'play' && !document.hidden && !pauseOnBlur) {
@@ -525,6 +552,10 @@ function frame(seconds) {
         if (target) dispatch(state, pendingAction);
         pendingAction = null;
       }
+    }
+    if (!view.hasMap(state.mapId)) {
+      void waitForMap(state.mapId, () => view.update(state, 0, []));
+      return;
     }
     events = update(state, dt, {
       moveX, moveY, walk: keys.has('ShiftLeft') || keys.has('ShiftRight'),
@@ -678,6 +709,7 @@ $('game-shell').addEventListener('click', event => {
 }, { capture: true });
 
 document.addEventListener('keydown', event => {
+  if (waitingForMap) return;
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   const code = event.code;
   if (code === 'Tab' && panelIds[phase]) {
@@ -746,8 +778,10 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => saveGame());
 
 const diagnostics = Object.freeze({
+  get ready() { return ready; },
   inspect: () => ({
     ready, phase, backend: game?.backend, state: structuredClone(state), slot,
+    maps: view?.readyMaps() ?? [], waitingForMap,
     hud: { history: structuredClone(history), savedAt, tideGuide: structuredClone(tideGuide),
       notice: noticeText },
     audio: sound.inspect()
@@ -789,12 +823,12 @@ function arrangeStage() {
     view.root.x = screen.x;
     view.root.y = screen.y;
     view.resize(size.width, size.height);
-    if (phase !== 'title') view.update(state, 0, [], phase === 'play' ? tideGuide : null);
+    if (phase !== 'title' && view.hasMap(state.mapId)) view.update(state, 0, [], phase === 'play' ? tideGuide : null);
   }
   const key = size.width + ':' + size.height;
   if (key !== projectionSize) {
     projection?.dispose();
-    projection = createBrowserSemantics({ semantics, canvas: stageCanvas, ...size, label: '封神 · 西岐战纪' });
+    projection = createBrowserSemantics({ semantics, canvas: stageCanvas, ...size, label: t('封神 · 西岐战纪') });
     projectionSize = key;
   }
   clearInput();
@@ -849,6 +883,8 @@ async function boot() {
   native.invalidate();
   await globalThis.egretLaunch?.ready();
   ready = true;
+  // Prioritize the last save. A failed speculative request is retried on demand.
+  requestAnimationFrame(() => view.warmMaps(titleRecord?.snapshot?.mapId).catch(() => {}));
 }
 
 boot().catch(error => {

@@ -1,3 +1,4 @@
+import { english, tr } from './language.mjs';
 // 千机巧匠：页面入口。建好游戏、贴图、位图字体、声音、存档、语义树和键位，然后在各个画面之间切换。
 // Mechanism City: the page's entry. Makes the game, the textures, the bitmap font, the sound, the save, the
 // semantic tree and the keys, then moves between the screens.
@@ -60,13 +61,14 @@ const painted = paintScoreFont(),
   font = parseBitmapFont(painted.font),
   fontPages = [await game.textureFromCanvas(painted.canvas)];
 
-const levels = await (await fetch(new URL('../levels/levels.json', import.meta.url))).json();
+const catalog = await (await fetch(new URL('../levels/levels.json', import.meta.url))).json();
+const levels = english ? catalog.map(entry => ({ ...entry, title: entry.en })) : catalog;
 const save = openSave(browserSaveStorage());
 const sound = await createSound(scope, save.data.settings);
 
 // The semantic tree: one for the whole game, projected into the page for screen readers and for tests.
 const semantics = createUiSemantics();
-const projection = scope.use(createBrowserSemantics({ semantics, canvas, width: WIDTH, height: HEIGHT, label: '千机巧匠 · Mechanism City', onError: (cause) => console.warn('semantics', cause) }));
+const projection = scope.use(createBrowserSemantics({ semantics, canvas, width: WIDTH, height: HEIGHT, label: tr('千机巧匠 · Mechanism City', 'Mechanism City'), onError: (cause) => console.warn('semantics', cause) }));
 
 // Named actions over keys and gamepads, read each frame. A key a focused control took (Space on a button, the
 // arrows on the slider) presses no action as well.

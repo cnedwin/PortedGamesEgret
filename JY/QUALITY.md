@@ -1,5 +1,19 @@
 # 品质验收 · Quality — JY · 江湖侠客梦 · A Wuxia Dream
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+断网恢复后验证了繁体重试按钮。手机英文设置旧版三列的字只有约 12 CSS px，三枚图标没有绘制空间。390 宽初次比对差异 2.69%，升级前在同机也超过 2%（2.28%）。对照字族和像素密度后，改用全宽分行，字号约 16.8 CSS px，每行高 46.4 CSS px。先查看 320 和 390 宽的实拍，再单独替换 390 竖屏设置图。实际触控模拟还暴露出转屏后整块画布多画白边，修复后保留白鹭控件焦点与系统高对比模式。
+
+Traditional Chinese retry is now covered. The original three-column phone row had 12 CSS px type and no space for the three icons. The first portrait comparison differed by 2.69% against the old reference, also exceeded before migration on this machine (2.28%). After comparing font and density options, the phone view uses full rows with 16.8 CSS px labels and 46.4 CSS px targets. Only the 390-wide settings reference changed, after inspecting captures at 320 and 390. Touch followed by rotation also exposed a duplicate outline. The fix preserves native control focus and forced colors.
+
+软件渲染下主流程通过 465 项断言，覆盖三档画质逐行点选、横竖屏、真实数据开场和隔离环境的坏档恢复。12 张图在原有 2% 以内。独显另跑通用检查。 / The software-rendered route passed 465 assertions including tapping all three modes, rotation, actual data entry and isolated recovery. All 12 images were within the original 2% limit. The hardware verifier ran separately.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.4 ms over 874 frames
+- 限速首屏 / L1 — 4.5 s to the first playable screen, 2.6 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过，Node 310/310，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **GPU†**，通用 verify **ABORT**，自动品质 **L1,E2**。本轮真机未运行。下方保留历史记录。

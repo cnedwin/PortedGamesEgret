@@ -6,6 +6,14 @@
   <title>千机巧匠 · Mechanism City</title>
   <meta name="description" content="墨家机关城被封，用机关弩把弹丸射进城里，借木块、绳索、跷跷板和滚石连锁触发，打开每一关的机关锁。基于新白鹭引擎独立开发的 2D 物理弹射解谜 Demo。">
   <meta name="theme-color" content="#0d1418">
+<script>
+  if (/^en\b/i.test(new URLSearchParams(location.search).get('lang'))) {
+    document.documentElement.lang = 'en';
+    document.title = 'Mechanism City';
+    document.querySelector('meta[name="description"]').content =
+      'Unseal Mechanism City. Launch shots, cut ropes and trigger chain reactions in twelve Mohist puzzles built with Egret 7.';
+  }
+</script>
 <!-- egret-launch -->
 <script>(function launch(zh, en, base, glow, light) {
   const english = /^en\b/i.test(new URLSearchParams(location.search).get('lang') || navigator.language);
@@ -178,6 +186,21 @@
     <button type="button">重新加载</button>
   </section>
   <script type="module">
+    // Keep the opening and recovery controls readable even if the first module fails.
+    if (document.documentElement.lang === 'en') {
+      document.getElementById('stage').setAttribute('aria-label', 'Mechanism City');
+      document.getElementById('portrait-controls').setAttribute('aria-label', 'Portrait controls');
+      document.getElementById('touch-level').textContent = 'Mechanism City';
+      document.querySelector('.touch-power span').firstChild.textContent = 'Power ';
+      const captions = { fire: 'Fire', overview: 'Map', restart: 'Retry', menu: 'Levels',
+        closeHint: 'Close', hint: 'Hint', settings: 'Settings' };
+      for (const button of document.querySelectorAll('[data-touch-action]')) {
+        button.textContent = captions[button.dataset.touchAction];
+      }
+      document.querySelector('[data-touch-action="closeHint"]').setAttribute('aria-label', 'Close hint');
+      document.querySelector('#load-failure strong').textContent = 'Could not load the city. Check your connection and try again.';
+      document.querySelector('#load-failure button').textContent = 'Reload';
+    }
     // This fallback must work even when the engine or the first atlas is unavailable.
     import('./src/main.mjs').catch(error => {
       globalThis.egretLaunch?.fail();

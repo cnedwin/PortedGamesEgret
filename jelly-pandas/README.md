@@ -226,7 +226,7 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**F1,L1**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - iPhone 高画质追灯赛后段仍有长帧。详见 [真机分段数据](QUALITY.md)。 · Frame times still rise late in Lantern Run on iPhone at High. See the [device report](QUALITY.md).
 - 海面倒影里不画阴影和小物件（植物、敌群、弹丸、拾取物、粒子），这是为了省绘制而有意去掉的。 · The sea's mirror leaves out shadows and small things on purpose, to save drawing.
@@ -269,6 +269,10 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 | `vendor/` | 引擎运行时副本 · the engine runtime copy |
 
 ## 引擎副本 · Engine copy
+
+更新源码或引擎后，在仓库根目录运行 `node tools/field-bundle.mjs jelly-pandas`，再运行 `node --test tools/field-bundle.test.mjs`。启动包和源文件共用资源路径。用 `?modules=1` 单独复测源模块。
+
+After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs jelly-pandas` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
 
 `vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 

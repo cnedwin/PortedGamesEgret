@@ -109,7 +109,7 @@ On LAN HTTP, browsers without `crypto.subtle.digest` use engine labels for parag
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**L1**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 网页版已在 Windows Chrome 和三星 Galaxy Z Fold7 复测。设备、流程和帧时间见 [QUALITY.md](QUALITY.md)。微信开发者工具、实体手柄与扬声器听感尚未验收。 · The web game was tested on Windows Chrome and a Samsung Galaxy Z Fold7. See [QUALITY.md](QUALITY.md) for devices, scenarios and frame intervals. WeChat DevTools, physical controllers and speaker playback are unverified.
 - 小游戏没有网页字体，标签用系统自带的中文字体，标题不是书法字；舞台按 720×1280 居中，长屏上下留边。 · The mini game has no page fonts: its labels use the system's Chinese face, so titles are not in the brush face; the 720 × 1280 stage is centred with bars on a tall screen.

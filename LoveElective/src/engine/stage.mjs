@@ -123,7 +123,7 @@ export async function createStage(parent, { backend = 'webgl2', pixelRatio = 1, 
   UI_FONT = (await prepareUiFont()) ?? UI_FONT;
   const native = await play({
     parent, width: W, height: H, fit: 'expand', portrait: { width: 400, height: 672 }, fontFamily: UI_FONT,
-    backend, pixelRatio, background: 0x14122a,
+    backend, pixelRatio, background: 0x14122a, renderMode: 'on-demand',
     // The existing game mixer owns music/voices. Do not create a second one.
     audio: false, blendSpace: 'linear', semantics,
     onError(error) { if (stage) stage.fail(error); else onError?.(error); },

@@ -164,7 +164,11 @@ export function invitationPortrait(id, event) {
 }
 
 export function loadCover() {
-  coverPromise ??= loadPortrait('cover').then(image => (cover = image));
+  coverPromise ??= loadPortrait('cover').then(image => {
+    if (!image) coverPromise = undefined;
+    cover = image;
+    return image;
+  });
   return coverPromise;
 }
 

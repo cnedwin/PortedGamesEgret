@@ -82,7 +82,7 @@ The December workshop build passed 53 Node checks, 24 browser checks, five inter
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**L1**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 初版软件渲染（SwiftShader）试通曾测得较高帧时间，静止背景每帧重画（ENGINE-NOTES 第 4 条）；本次实机采样见 QUALITY。本次没有把旧软件渲染数字当作新版实机结果。 · The earlier software-rendered crossing was slower (ENGINE-NOTES item 4); current physical-device samples are in QUALITY, separate from the old software baseline.
 - 本次真机覆盖第一关而非 25 关全程；全部关卡的参考解和失败解由 Node 规则测试验证。数字音频不是扬声器实听；人工手指、实体手柄、微信开发者工具和其他型号仍未验收。 · Device coverage is the first level, not all 25 levels; every level's reference and failure are tested in Node. Digital audio is not a speaker-listening test; manual finger play, a physical gamepad, WeChat DevTools and other models are not covered.
@@ -120,6 +120,10 @@ The December workshop build passed 53 Node checks, 24 browser checks, five inter
 | `vendor/` | 引擎副本 · the engine copy |
 
 ## 引擎副本 · Engine copy
+
+更新源码或引擎后，在仓库根目录运行 `node tools/field-bundle.mjs LubanBridge`，再运行 `node --test tools/field-bundle.test.mjs`。启动包和源文件共用资源路径。用 `?modules=1` 单独复测源模块。
+
+After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs LubanBridge` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
 
 引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0，见 `vendor/SOURCE.md`），在引擎仓库用 `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <入口…>` 生成。用到的入口：`@egret/engine`、`play`、`kit`、`web/kit`、`ui/semantics`、`web/semantics`、`physics2d`、`web/gestures`、`web/hover`、`web/screen`、`web/view`、`ui/testing`、`audio`、`web/audio`、`shader2d`。
 

@@ -52,11 +52,29 @@ export async function serve({ root = ROOT, throttle = 0 } = {}) {
  * Headless Chromium. Without a GPU it draws through SwiftShader, which every result here says. `CHROMIUM_PATH` names a
  * Chromium or Chrome already on the machine, for where Playwright's own download is not available.
  */
-export async function launch() {
+export async function launch({ nativeGpu = false } = {}) {
   return chromium.launch({
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required']
+    args: [...(nativeGpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']), '--autoplay-policy=no-user-gesture-required']
   });
+}
+
+/** Report the actual WebGL driver. A silent software fallback is not hardware evidence. */
+export async function identifyGpu(browser) {
+  const page = await browser.newPage();
+  try {
+    const renderer = await page.evaluate(() => {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      const info = gl?.getExtension('WEBGL_debug_renderer_info');
+      return info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+    });
+    if (!renderer || /swiftshader|software|llvmpipe|basic render|softpipe/i.test(renderer)) {
+      throw new Error('Native WebGL2 unavailable: ' + renderer);
+    }
+    return renderer;
+  } finally {
+    await page.close();
+  }
 }
 
 /** Messages that say nothing about the game: a missing page icon. */

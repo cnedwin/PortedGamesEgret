@@ -113,7 +113,7 @@ If WebGPU cannot start, the game retries with WebGL2. When a device cannot recov
 
 ## 已知问题 · Known issues
 
-- 7.5.0 本地复核待处理项 / Local follow-up — [**E2**](QUALITY.md)。
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 换季与灯火切换期间保留上一幅画，生成新画仍需时间。浏览器无法使用后台画布时退回同步绘制。 · The previous painting stays visible while the new one is prepared. Without a background canvas the browser falls back to synchronous drawing.
 - 画布像素预算在启动时确定。窗口大幅扩展或切换屏幕后可能需要重新打开页面。 · The canvas pixel budget is set at launch. Reopen the page after a large resize or display change if needed.

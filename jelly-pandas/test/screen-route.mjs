@@ -237,6 +237,15 @@ export async function runRoute(player,{rotate,includeEnd=true,includeLanguages=t
     await press(player,{role:'radio',name:'Solo'});
     await tap(player,{role:'radio',name:'Mint · Belly Drum'});
     await wait(player,()=>window.__jellyPandas.game.pandas[0].skin===7&&window.__jellyPandas.game.pandas.length===1,undefined,'selected panda preview and solo');
+    // The world and the on-demand menu commit independently. A fast world can
+    // present the new skin while an earlier party layout is still preparing.
+    await player.read(async()=>{
+      const {menus}=window.__jellyPandas.ui;
+      await menus.ready;
+    });
+    await wait(player,()=>['Solo','Mint · Belly Drum'].every(name=>
+      window.__jellyPandas.ui.semantics.snapshot.nodes.some(n=>n.name===name&&n.checked&&!n.hidden&&!n.inert)
+    ),undefined,'both title groups committed the active choices');
     // Let the newly selected 3D preview compose, not just the immediately rebuilt menu.
     await waitFrames(player,8);
     results.observations.selected=await checkpoint(player,'title-selected');

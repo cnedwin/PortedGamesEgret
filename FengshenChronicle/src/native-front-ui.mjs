@@ -1,5 +1,6 @@
 import { professionPortrait } from './rpg-ui.mjs';
 import { PROFESSIONS } from './sim/arsenal.mjs';
+import { english, locale, t, translateBindings } from './locale.mjs';
 
 const GOLD = 0xffdc94, PAPER = 0xfff2d5, MUTED = 0xf3e3c4;
 const JADE = 0x162e32, ACTIVE = 0x804026, PRIMARY = 0x993e27;
@@ -26,10 +27,10 @@ export function createFrontUi(game, actions, paragraphCache) {
     const text = (name, words, x, y, width, height, { size = 15, lines, ...style } = {}) => {
       if (typeof words === 'function') binds[name] = { text: words };
       return {
-        type: 'text', name, text: typeof words === 'function' ? '' : words,
+        type: 'text', name, text: typeof words === 'function' ? '' : t(words),
         ...metrics(x, y, width, height), size: size * unit, color: PAPER, ...style,
         ...(lines === undefined ? {} : { paragraph: {
-          fontFamilies: ['sans-serif'], locale: 'zh-CN', maxLines: lines, density,
+          fontFamilies: ['sans-serif'], locale, maxLines: lines, density,
           lineHeight: Math.ceil(size * 1.3 * unit)
         } })
       };
@@ -48,7 +49,7 @@ export function createFrontUi(game, actions, paragraphCache) {
         ...(disabled ? { disabled } : {})
       };
       return {
-        type: 'button', name, text: typeof words === 'function' ? '' : words, fontWeight: 700,
+        type: 'button', name, text: typeof words === 'function' ? '' : t(words), fontWeight: 700,
         ...metrics(x, y, width, height), size: 16 * unit, color: JADE, border
       };
     };
@@ -92,7 +93,13 @@ export function createFrontUi(game, actions, paragraphCache) {
         : {anchor:'left', x:Math.min(76, safeWidth*.057)*unit};
       return {
         label: '封神·西岐战纪', uiScale: false, root: panel(width, height, [
-          {type:'image', name:'crest', label:'封神 · 西岐战纪', src:crest, ...metrics(0,0,width,emblemH)},
+          ...(english ? [
+            {type:'image', src:dial, ...metrics((width - emblemH) / 2, 0, emblemH, emblemH)},
+            text('crest', 'FENGSHEN', 0, 0, width, emblemH * .82,
+              { size:Math.min(width / 7, emblemH * .45), bold:true, color:GOLD, fontFamily:'serif', align:'center' }),
+            text('crest-tag', 'C H R O N I C L E', 0, emblemH * .59, width, emblemH * .34,
+              { size:Math.min(18, emblemH * .22), bold:true, color:PAPER, align:'center' })
+          ] : [{type:'image', name:'crest', label:'封神 · 西岐战纪', src:crest, ...metrics(0,0,width,emblemH)}]),
           rule(padding, slotY-14, content/2-68), rule(padding+content/2+68, slotY-14, content/2-68),
           text('slot-heading', '选择战纪', padding, slotY-26, content, 24, { size: 15, bold:true, color: GOLD, align:'center' }),
           ...slotNames.map((name, index) => {
@@ -230,7 +237,8 @@ export function createFrontUi(game, actions, paragraphCache) {
     view?.close();
     const density = Math.min(4, Math.max(2, (globalThis.devicePixelRatio || 1) * 1.6 / unit));
     const { binds, options, ...page } = build(next.mode, unit, width, height, density);
-    view = game.show({ ...page, skin }, { ...options, state: () => model, bind: binds, paragraphCache });
+    translateBindings(binds);
+    view = game.show({ ...page, label:t(page.label), skin }, { ...options, state: () => model, bind: binds, paragraphCache });
     key = nextKey;
     canvas.focus({ preventScroll: true });
     if (priorFocus && view.focus(priorFocus)) return;

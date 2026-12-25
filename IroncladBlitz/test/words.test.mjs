@@ -13,9 +13,11 @@ test('every line has both languages and the same placeholders in each', () => {
     assert.deepEqual(names(entry.zh), names(entry.en), key);
   }
   setLanguage('en');
-    assert.equal(t('count', { taken: 2, total: 8 }), 'Score 2/8');
-    setLanguage('zh');
-    assert.equal(t('count', { taken: 2, total: 8 }), '战功 2/8');
+  assert.equal(t('count', { taken: 2, total: 8 }), 'Score 2/8');
+  setLanguage('en-GB');
+  assert.equal(t('title'), 'Ironclad Blitz');
+  setLanguage('zh');
+  assert.equal(t('count', { taken: 2, total: 8 }), '战功 2/8');
 });
 
 test('no Chinese is written into the interface code outside the word table', async () => {
