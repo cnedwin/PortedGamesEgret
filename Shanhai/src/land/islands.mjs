@@ -335,7 +335,7 @@ export function island(parent,m,index,lamps,low,roofs,wheels,fx){
       }
     }
   }
-  landmarks(joints,index,x,z,parent,m.relief,wheels);
+  landmarks(joints,index,x,z,parent,m.relief,wheels,low);
   if(gateway){
     const canopy=new Batch(6656);
     const north=z-r+.47;

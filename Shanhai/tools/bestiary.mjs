@@ -334,7 +334,7 @@ footer{left:0;right:0;bottom:3.8%;display:grid;justify-items:center;gap:1.6vh;po
 </div>
 <div id="tools"><button id="pause" aria-pressed="false">暂停</button><button id="turn" aria-pressed="false">自转</button>
 <label>缩放<input id="zoom" type="range" min="72" max="194" value="100"><span id="amount">100%</span></label><button id="reset">复位</button></div>
-<small id="help">拖动旋转　·　滚轮缩放　·　← → 切换</small><small id="credit">白鹭引擎　7.3.1</small>
+<small id="help">拖动旋转　·　滚轮缩放　·　← → 切换</small><small id="credit">白鹭引擎　7.5.0</small>
 </footer>
 <script type="module">${script}</script><script type="text/plain" id="notices">${notices.join('\n')}</script>
 </body></html>`;

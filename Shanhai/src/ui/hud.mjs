@@ -75,12 +75,14 @@ export function createHud(game){
   let scale=1,w=1100,h=620,en=false,clock=0,prior='',count=0;
   let origin=0,copyOrigin=0;
   const tr=k=>words(k,en);
-  function label(key,text,x,y,size,color=pale,opt={}){
+  const underprint={color:0x040c11,alpha:.94,offsetX:1,offsetY:1.65,blur:.6};
+  function label(key,text,x,y,size,color=pale,opt={},softInk=false){
     text=skillCopy(text,copyOrigin,en);
     const {align='center',font=serif,weight=600,alpha=1}=opt;
     let l=pool.get(key);
     if(!l){
-      l=game.text(String(text),{layer:labels,x,y,size,align,color,baseline:'middle',locale:'zh',fontFamily:font,fontWeight:weight});
+      l=game.text(String(text),{layer:labels,x,y,size,align,color,baseline:'middle',locale:'zh',fontFamily:font,fontWeight:weight,
+        shadow:softInk?underprint:undefined});
       l.touchEnabled=false;pool.set(key,l);
     }
     l.visible=true;l.x=x;l.y=y;l.alpha=alpha;
@@ -91,8 +93,7 @@ export function createHud(game){
   }
   const soft=(k,t,x,y,size,c=pale,opt={})=>{
     if(drawingMotion&&opt.font===sans&&numbers.draw(k,t,x,y,size,c,opt))return;
-    label(k+'-s',t,x+1,y+1.65,size,0x040c11,{...opt,alpha:(opt.alpha??1)*.94});
-    return label(k,t,x,y,size,c,opt);
+    return label('ink-'+k,t,x,y,size,c,opt,true);
   };
   const area=(id,x,y,width,height)=>buttons.push({id,x,y,width,height});
   function button(id,t,x,y,width=224,primary=false,height=57){
@@ -166,7 +167,7 @@ export function createHud(game){
     label('choose-hero',who,switchX+17,52,en?(who.length>19?14:15):19,pale);
     area('origins',switchX,52,204,88);
     if(vm.degraded)button('retryModels',tr('retryModels'),w-200,h-110,345,false,55);
-    soft('edition',(['壹    /    LIUBO','贰    /    LUWU','叁    /    QINGQIU','肆    /    ZHANGE','伍    /    FENTIAN','陆    /    CHONGWU','柒    /    GUISHAN','捌    /    KUNLUN','玖    /    GONGGONG','拾    /    ZHONGSHAN'][(vm.s.chapter??1)-1])+'      ·      EGRET  7.3',38,h-31,14,dim,{font:sans,align:'left',weight:500});
+    soft('edition',(['壹    /    LIUBO','贰    /    LUWU','叁    /    QINGQIU','肆    /    ZHANGE','伍    /    FENTIAN','陆    /    CHONGWU','柒    /    GUISHAN','捌    /    KUNLUN','玖    /    GONGGONG','拾    /    ZHONGSHAN'][(vm.s.chapter??1)-1])+'      ·      EGRET  7.5.0',38,h-31,14,dim,{font:sans,align:'left',weight:500});
     if(!vm.degraded){
       const p=vm.s.profile,c=pathColor(p.job??0,origin),go=promotionLabel(vm.s,en);
       const ax=w-143,ay=h-54;
