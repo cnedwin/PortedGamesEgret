@@ -48,11 +48,24 @@ export function adaptHero(source) {
   ].join('\n'));
 }
 
-export function adaptWorker(source, files) {
+// These public files are needed before browser-sw controls the game. Only
+// pin the title and decoders, never the archive, imported files or saves.
+const jyDecoder = 'browser/vendor/sevenzip-wasm/sevenzip-wasm.wasm';
+const jyBoot = new Set([jyDecoder, 'third-party/sql.js/sql-wasm-browser.wasm',
+  'web/title-art/jianghu-script.png', 'web/title-art/wuxia-dawn.webp',
+  'web/title-art/jade-peaks.webp', 'web/title-art/cinnabar.webp']);
+
+function jyTransport(table) {
+  const request = '(' + recoverPacks + ')(self.fetch.bind(self), "JY/")';
+  return table ? '(' + routePictures + ')(' + request + ', "JY", ' + JSON.stringify(table) + ')' : request;
+}
+
+export function adaptWorker(source, files, table) {
   const call = 'fetch(new URL(shippedGameFile(path), root),';
   const transport = "import { gunzipSync as unpackPages } from './third-party/fflate/index.js';\n" +
+    (table ? 'self.fetch = ' + jyTransport(table) + ';\n' : '') +
     'const pagesAssets = (' + assetTransport + ')(new URL("./web/", import.meta.url), ' +
-    JSON.stringify(files) + ', (' + recoverPacks + ')(self.fetch.bind(self), "JY/"), () => unpackPages);\n';
+    JSON.stringify(files) + ', ' + (table ? 'self.fetch' : jyTransport()) + ', () => unpackPages);\n';
   return transport + replaceOnce(source, call, 'pagesAssets.fetchAsset(new URL(shippedGameFile(path), root),');
 }
 
@@ -99,7 +112,7 @@ export function packSite(directory) {
     const [game, ...segments] = relative(site, join(item.parentPath, item.name)).split(sep);
     const name = segments.join('/');
     const font = game === 'InquestScrolls' && /^assets\/fonts\/build\/blobs\/sha256\/[a-f0-9]{64}$/.test(name);
-    if (font || (withArt.has(game) && /^assets\/[a-zA-Z0-9_./-]+\.(png|webp|jpg|json|tmj)$/.test(name))) {
+    if ((game === 'JY' && jyBoot.has(name)) || font || (withArt.has(game) && /^assets\/[a-zA-Z0-9_./-]+\.(png|webp|jpg|json|tmj)$/.test(name))) {
       if (game === 'LoveElective' && name !== 'assets/characters/remake/cover.webp') continue;
       const data = readFileSync(join(site, game, name));
       if (data.length > 0 && data.length <= 4 * 1024 * 1024) {
@@ -145,13 +158,26 @@ export function packSite(directory) {
     const count = Object.keys(files).length;
     if (!count && !art.has(game)) continue;
     if (count) summary.games[game] = count;
+    const startup = game === 'JY' && art.get(game);
+    if (startup) {
+      const decoder = startup[jyDecoder];
+      delete startup[jyDecoder];
+      for (const name of ['index.html', 'browser/sevenzip-worker.js']) {
+        const path = join(root, name);
+        const script = 'self.fetch = ' + jyTransport(name === 'index.html' ? startup : { [jyDecoder]: decoder }) + ';\n';
+        const before = read(path);
+        const after = name === 'index.html' ? replaceOnce(before, '<meta charset="utf-8">', '<meta charset="utf-8">\n<script>\n' + script + '</script>') : script + before;
+        summary.overhead += Buffer.byteLength(after) - Buffer.byteLength(before);
+        writeFileSync(path, after);
+      }
+    }
     const pages = game === 'JY' ? ['browser-sw.mjs'] :
       names.filter(n => n === 'index.html' || /^tools\/.*\.html$/.test(n));
     if (game !== 'JY' && !pages.includes('index.html')) throw new Error('Missing entry: ' + game);
     for (const name of pages) {
       const path = join(root, name);
       const source = read(path);
-      const result = game === 'JY' ? adaptWorker(source, files) : name === 'index.html' ?
+      const result = game === 'JY' ? adaptWorker(source, files, startup) : name === 'index.html' ?
         adaptPage(source, name, files, game === 'Shanhai', mirrors, game, art.get(game)) :
         adaptPage(source, name, Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v.slice(0, 2)])));
       summary.overhead += Buffer.byteLength(result) - Buffer.byteLength(source);
