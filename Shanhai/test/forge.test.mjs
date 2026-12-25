@@ -154,3 +154,19 @@ test('bulk salvage protects worn pieces, tempering and rare traits, and pays onc
   assert.deepEqual(load(slot).profile.forge.items,[base,green,extra,rare]);
   assert.equal(forgeOffer(s,'recycle',base.id).allowed,false);
 });
+
+test('rune cards and spoken labels explain the play style and exact gear bonus in both languages',async()=>{
+  const {runeInfo}=await import('../src/ui/forge.mjs');
+  const {powers}=await import('../src/sim/forge.mjs');
+  for(const en of [false,true])for(const [id,[base,boost]] of powers.entries()){
+    const normal=runeInfo(id,0,en),active=runeInfo(id,1<<id,en);
+    assert.equal(normal.linked,false);
+    assert.equal(active.linked,true);
+    assert.ok(normal.effect.includes(String(base))&&normal.comparison.includes(String(boost)));
+    assert.ok(active.effect.includes(String(boost))&&active.comparison.includes(String(base)));
+    for(const text of [normal,active]){
+      assert.ok(text.style&&text.summary.includes(text.style)&&text.summary.includes(text.comparison));
+      assert.equal(/[\u3400-\u9fff]/.test(text.summary),!en);
+    }
+  }
+});

@@ -185,9 +185,11 @@ export function drawForge(vm,ctx){
 
 export function runeInfo(id,mask,en){
   const tr=k=>words(k,en),linked=!!(mask&(1<<id));
-  const value=powers[id][+linked];
-  const effect=tr('proc'+id)+'  '+(id>=4?'−'+value+' s':'+'+value);
-  return {linked,effect,summary:[tr('rune'+id),tr('on'+id),effect,linked&&tr('match')].filter(Boolean).join(' · ')};
+  const [base,boost]=powers[id],style=tr('style'+id);
+  const amount=value=>id>=4?'−'+value+' s':'+'+value;
+  const effect=tr('proc'+id)+'  '+amount(linked?boost:base);
+  const comparison=linked?tr('boosted')+'  '+amount(base)+' → '+amount(boost):tr('wouldBoost')+'  '+amount(boost);
+  return {linked,effect,style,comparison,summary:[tr('rune'+id),style,tr('on'+id),effect,comparison].join(' · ')};
 }
 export function drawRunes(vm,{g,w,h,en,label,area,orb}){
   const {s}=vm,tr=k=>words(k,en),mask=stats(s).mask;
@@ -199,7 +201,7 @@ export function drawRunes(vm,{g,w,h,en,label,area,orb}){
   orb('back','close',x+width/2-49,y-208,22);
   label('duration',tr('inscribeTip'),x,y-147,19,pale);
   choices(s).forEach((id,i)=>{
-    const ax=x+(i-1)*gap,c=hues[id],{linked,effect}=runeInfo(id,mask,en),r=gap/2-9;
+    const ax=x+(i-1)*gap,c=hues[id],{linked,effect,style,comparison}=runeInfo(id,mask,en),r=gap/2-9;
     rect(g,ax-r,y-111,r*2,283,c,linked?.13:.05);
     line(g,c,1.6,linked?1:.46,ax-r,y-111,ax+r,y-111,ax+r,y+172,ax-r,y+172,ax-r,y-111);
     ring(g,ax,y-31,53,c,.52);ring(g,ax,y-31,48,c,.32);
@@ -207,7 +209,9 @@ export function drawRunes(vm,{g,w,h,en,label,area,orb}){
     label('rune'+i,tr('rune'+id),ax,y+53,28,c);
     label('trigger'+i,tr('on'+id),ax,y+93,18,dim);
     label('proc'+i,effect,ax,y+127,20,pale);
-    if(linked){diamond(g,ax,y-111,7,cyan);label('attune'+i,tr('match'),ax,y+202,18,cyan)}
+    if(linked)diamond(g,ax,y-111,7,cyan);
+    label('style'+i,style,ax,y-94,16,c);
+    label('attune'+i,comparison,ax,y+202,17,linked?cyan:dim);
     label('digit'+i,String(i+1),ax-r+21,y-90,15,dim);
     area('choice'+i,ax,y+31,r*2,283);
   });

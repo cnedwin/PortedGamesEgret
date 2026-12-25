@@ -1,5 +1,11 @@
 # 品质验收 · Quality — 山海·夺天 · Shanhai — The Stolen Heavens
 
+## 玩家反馈 · 敌人出招与铭纹选择 / Attack timing and inscription choices
+
+Mac 上 361 项 Node 测试及引擎静态检查通过。首章平衡模拟 1,248 场，十章战役模拟 5,760 场，其中 480 场常规反制路线按时闪避，均可过关。Edge Metal 触屏模拟完成首章、读档、铭纹选择、锻造、转职与武卒四条二转路线试战。另用四名角色的实际骨骼检查跑动落脚和翻滚。通用核验在 SwiftShader 报一次 chapter.gz 请求中止，Edge Metal 复跑通过，零请求失败、零引擎警告。本轮没有手机实测。
+
+All 361 Node tests and the engine check passed on Mac. Simulations covered 1,248 first-chapter duels and 5,760 campaign branches. All 480 timed-dodge Counter runs cleared. Edge Metal with emulated touch covered the first clear, reload, inscriptions, forging and all four Vanguard specializations. Rig tests covered running and rolling for all four heroes. Generic verification reported an aborted chapter.gz request on SwiftShader and passed on Edge Metal without request failures or engine warnings. No phone run in this pass.
+
 ## 7.5.0 · 独显复查 / Hardware follow-up
 
 在独显上复跑通用检查与首屏采样，L1 仍需优化。
