@@ -49,7 +49,7 @@ function scene(reducedMotion) {
     },
     text(text, options) {
       const node = game.sprite(undefined, options.layer);
-      Object.assign(node, { text, x: options.x ?? 0, y: options.y ?? 0 });
+      Object.assign(node, { text, x: options.x ?? 0, y: options.y ?? 0, outline: options.stroke });
       labels.push(node);
       return node;
     },
@@ -82,7 +82,7 @@ test('the densest score recycles its entire note pool, including after a speed o
     const gong = chart.notes.find(n => n.big);
     for (const multiplier of SPEEDS) {
       view.show(replay, gong.t, 260 * multiplier, 1 / 60);
-      assert.ok(labels.some(l => l.visible && l.text === 'cang' && l.x === LAYOUT.hitX));
+      assert.ok(labels.some(l => l.visible && l.text === 'cang' && l.x === LAYOUT.hitX && l.outline >= 1));
     }
     assert.equal(nodes.length, total);
     view.clear();

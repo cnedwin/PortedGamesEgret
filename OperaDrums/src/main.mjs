@@ -204,6 +204,11 @@ if (!loaded) {
   globalThis.egretLaunch?.fail();
   await new Promise(() => {});
 }
+// Prepare the stage, actor atlas, instruments and both touch pads before an
+// audio clock can start. Programme art can still arrive on demand.
+const performancePages = [SCENERY[1], SCENERY[2], INSTRUMENTS, 'assets/pad-drum.webp', 'assets/pad-gong.webp'];
+const textures = new Map(PICTURES.map((url, i) => [url, loaded[i + 1]]));
+await game.browser.prepareTextures(performancePages.map(url => textures.get(url))).catch(() => false);
 sound = loaded[0];
 if (sound.unavailable) notice = 'audioUnavailable';
 globalThis.egretLaunch?.stage('scene');
