@@ -1,6 +1,6 @@
 // 双语 2D 战术叠加界面（主界面 3D 机库选车与模式台、战术设置页、战斗实时 HUD + 触屏虚拟双摇杆、胜负战报结算页）。
 // 严格执行按需挂载与原地更新：不同界面切换彻底卸载旧节点，战斗中所有标签与血条仅初始化一次，杜绝 FRAME_BUDGET_EXCEEDED。
-// Egret 7.3.1 2D overlay screens: Hangar Title, Settings, Combat HUD + Touch Pads, Pause Modal, and Battle Summary.
+// Egret 7.5.0 2D overlay screens: Hangar Title, Settings, Combat HUD + Touch Pads, Pause Modal, and Battle Summary.
 
 import { mountBadge, cut } from './ui/emblems.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';

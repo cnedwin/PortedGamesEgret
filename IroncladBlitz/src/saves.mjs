@@ -1,4 +1,4 @@
-// 存档系统：基于白鹭 7.3.1 kit 的 createSaveStore + shapeOf，记录战役解锁进度、最高战绩、选定战车与画质音效设置。
+// 存档系统：基于白鹭 7.5.0 kit 的 createSaveStore + shapeOf，记录战役解锁进度、最高战绩、选定战车与画质音效设置。
 // Save store built on @egret/engine/kit createSaveStore + shapeOf: tracks campaign progress, high scores, selected chassis and settings.
 
 import { createSaveStore, shapeOf } from '@egret/engine/kit';

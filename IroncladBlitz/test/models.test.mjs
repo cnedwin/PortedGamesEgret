@@ -24,6 +24,30 @@ async function loadRig() {
 }
 const { createTankActor3D, createTankGeometryLibrary } = await loadRig();
 
+test('overdrive follows the armour and reduced motion freezes both phase and glow', () => {
+  const library = createTankGeometryLibrary();
+  const { hero } = createWorld({ chassis: 'bulldog', seed: 41 });
+  const actor = createTankActor3D(library, hero);
+  try {
+    const { shader } = actor.armorMat;
+    assert.equal(shader.objectSpace, true);
+    const boosted = { ...hero, overclockTimer: 1 };
+    actor.sync(boosted, 0.5);
+    assert.ok(shader.uniforms[3] > 0);
+    actor.sync(boosted, 0.5, true);
+    const glow = shader.uniforms[1];
+    actor.sync(boosted, 0.8, true);
+    assert.equal(shader.uniforms[1], glow);
+    assert.equal(shader.uniforms[3], 0);
+    actor.sync({ ...hero, empTimer: 1 }, 0.9);
+    assert.equal(shader.uniforms[1], 0.5);
+    assert.equal(shader.uniforms[3], 0);
+  } finally {
+    actor.dispose();
+    library.dispose();
+  }
+});
+
 test('all four chassis reuse their own battle meshes and keep the heavier showroom detail separate', () => {
   const library = createTankGeometryLibrary();
   const battleGuns = new Set();

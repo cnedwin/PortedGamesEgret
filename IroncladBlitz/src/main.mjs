@@ -1,6 +1,6 @@
-// 游戏浏览器总入口：初始化白鹭 7.3.1 World3D（WebGL2 / WebGPU 双后端）与 createWorld3DOverlay 原生 2D 战术叠加层，
+// 游戏浏览器总入口：初始化白鹭 7.5.0 World3D（WebGL2 / WebGPU 双后端）与 createWorld3DOverlay 原生 2D 战术叠加层，
 // 连接存档、语义无障碍投影、键鼠/手柄/触屏动作映射与合成立体声混音器。
-// Browser entry: mounts Egret 7.3.1 World3D (WebGL2/WebGPU) + createWorld3DOverlay 2D UI, save store, semantics, input actions and stereo audio.
+// Browser entry: mounts Egret 7.5.0 World3D (WebGL2/WebGPU) + createWorld3DOverlay 2D UI, save store, semantics, input actions and stereo audio.
 
 import { createInputActions } from '@egret/engine/kit';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
