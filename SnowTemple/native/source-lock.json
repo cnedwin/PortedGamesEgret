@@ -5,13 +5,13 @@
     "assets/characters/hero-low.glb": "ebd8ed0aab40787acb0bcf6273a7e0f77bb6b2f1893b372d9adabf96437a1c1c",
     "assets/models-low.bin": "3a4821278ed9f0e8f0b19703298a4ef55e0407c5bc920f2ee01382d65eb5028e",
     "assets/models-low.json": "c1f60e3856efd54dbc30bb344db5ad0fdd78e34cb68f274d66c9d585b1a22524",
-    "README.md": "11236ffffcbd150756ccad93d5847173b1fa6dcfff11bd5473f7b85775e9474f",
+    "README.md": "0a367ef330e2ca9faa388210faed610bebe650c26a1e5d144dd31357605d0137",
     "assets/characters/README.md": "e01d14d558667e990a25e98e6a6783b97c2d2eefeaf71453d598fc07f675f7bd",
     "docs/combat-motion-source.md": "aebc982e5569866f94238ccbf241148747f8210c700dc8efa99e4612543dfbe5",
     "docs/locomotion-source.md": "ecc6698e060a08449e373173579f3f85b49d11eb1d9e08097c430ca1cce3ebf3",
     "vendor/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "vendor/NOTICE": "45ca1fe45273afe691d3bf0d34d22c7541dac7da389a85665a8df9d8b992f070",
-    "vendor/SOURCE.md": "93695fecaf67fea59c1b23862121c38222c4c449b78158b7b3b6ccadaed895ab",
+    "vendor/SOURCE.md": "baf85f7f203a4d8e01efcfa849d205bd3d4b2a4db200d9689d8bbda030421409",
     "vendor/importmap.json": "0f441e86cf30d3ad397b766f26af558969ad84197daf28af39f8a5403742dc3e",
     "src/rules/game.mjs": "34b051b3ad2147e061519717b227cd1f84267b9aaa8242f3c8b73055e5242483",
     "src/rules/arena.mjs": "b2a947a861ce43d45f698d131211460160f42883f7512c38431f24c16457e2d4",
@@ -19,7 +19,7 @@
     "src/rules/tiers.mjs": "2fb1dd089d26565b3ba2469e254d47a71187e012fade0ec70e2029024234badd",
     "src/rules/tune.mjs": "3e627ec0f43f4ed6f12cc0673abcf6101f04dd2372d931cc9f770fb1a66b3681",
     "src/rules/yard.mjs": "efcf6976b17cf86ade1cc81abb7d64da93087c85328b04ffc70eaa5e3817a49f",
-    "src/view/figures.mjs": "993cdddd7ffd3d71c70ff83f53d0fe0d548430cec36de1d0dd1682e8b2dd1860",
+    "src/view/figures.mjs": "3b7d5dc68d4ffa993916366f70f9482e4269b8ecfdbe4d4869ddc917fe9287e0",
     "src/view/rig.mjs": "d9aa5645ce4ba3dceb0ba05ca2401295440bcbb40f37f469032954ac1bcda2dc",
     "src/view/characters.mjs": "e6f907895092bee98ac8f9ac2c0178b1ce0b48e324e94fc87f68b39fe34efded",
     "src/view/models.mjs": "229497c34725d0f6dcaf806bb47fd1aae3245142f2274a1f283891a4200b617b",
@@ -74,7 +74,7 @@
     "src/audio-palette.mjs": "c816ec2e5b1d3648b3a0f151beb6f7ca680d40143271ba99e5ec29f867674773"
   },
   "browserVendor": {
-    "files": 609,
-    "sha256": "609df10f90994b30429f9dc3e8264921cb8ce5954b213d1ef4a2773e3c73816a"
+    "files": 689,
+    "sha256": "bd537f7b6c98851bb8e2eda16433d871adbcf1c81fe5b3218a825d9d3516ff35"
   }
 }
