@@ -1,5 +1,11 @@
 # 品质验收 · Quality — 哪吒闹海 · Nezha Stirs the Sea
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 51/51，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **OK**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
 ## 2026-12-25 · 白鹭 7.5.0 海面预警 · Sea lane cues
 
 启动复测 · Startup. 10/5 Mbps、40 ms、四倍 CPU 限速。统一检查 L1 从 3.1 秒到 2.0 秒，首屏传输从 2.0 MB 减至 1.7 MB。只预加载共享大模块时测到过 3.8 秒。最终版本还让图集与后端并行准备，加载与标题共用背景，禁用缓存时标题图从两次请求减到一次。L1 从页面加载后计时。另从导航开始计时，两轮到可操作分别为 4.50、4.31 秒，静止标题 F1 为 4.3 ms p95。失败重试及原有两张基线继续通过。
@@ -162,7 +168,6 @@ node test/hud-stick-browser.mjs
 ```
 
 工具需要预先安装根目录的 Playwright 与匹配的 Chromium；可用 --playwright <index.mjs> 指定已有浏览器工具。输出目录必须新建；fixture 仅创建独立测试页，不写入正式运行文件。[八屏验收记录](test/visual-comparison/native-screen-fit/README.md)。 · Install the root Playwright dependency and matching Chromium first; --playwright points to an installed module if necessary. Fixture pages live outside production files. See the linked eight-screen verification report.
-
 
 ## 2026-11-27 原生集市与屏幕通知 · Native market and screen notifications
 

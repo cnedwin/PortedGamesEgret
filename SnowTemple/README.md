@@ -240,6 +240,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**F1**](QUALITY.md)。
+
 - 网络慢时，相应角色的模型到了才开始战斗。 · On a slow network the fight waits until the roles it needs have arrived.
 - 移动端设置用原生滚动条和翻页按钮；当前引擎叠加层尚不支持手指直接拖动清单内容。见 ENGINE-NOTES 第 7 条。 · Mobile settings use a native scrollbar and page controls; the overlay does not yet support direct content panning (item 7).
 - 通用品质工具 F1 在无头 SwiftShader 软件渲染下仍不达标（P95 1300 ms，仅6帧），不代表实际 GPU；原生 T2、I1、I3、A3 和 E2 已实测通过。小数文字描边与按钮越界松手策略仍使用引擎已有接口组合处理，见 ENGINE-NOTES 第 5、6 条及 [QUALITY.md](QUALITY.md)。 · Software-rendered frame times do not describe hardware experience; fractional outlines and release-inside policy are composed using existing engine interfaces (items 5 and 6).

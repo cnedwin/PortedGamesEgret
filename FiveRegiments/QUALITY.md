@@ -1,5 +1,15 @@
 # 品质验收 · Quality — 帝国竞技场 · Imperial Arena
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 525/525，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **TIME**，自动品质 **F1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 849.9 ms over 13 frames
+
 ## PC 战役、续战与五营操作 · Desktop campaigns
 
 本轮本地包 `ccfc9ad4e4f1`，Apple M4 Pro，Edge 159，WebGL 2 / Metal，高画质 1440×810。五营分别以默认配装在演武场自动实时交手约 21 秒。短采样不能推断长时间运行或手机性能。

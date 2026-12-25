@@ -164,6 +164,8 @@ node tools/make-ending.mjs http://localhost:8000/TeaHorseRoad/  # Playwright + F
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · F1,I1,E2**](QUALITY.md)。
+
 - 部分界面和提示只有中文，尚无完整的英文界面切换。Some menus and prompts are Chinese only. Full English interface switching is unavailable.
 - 入口载入失败时按提示检查网络并刷新页面。进度从上次到站的存档恢复，本段未结算的路印和里程会丢失。If the game fails to load, check your connection and reload. Continuing restores the last checkpoint. Unsaved progress and seals from the current leg are lost.
 - [QUALITY.md](QUALITY.md) 按测试环境记录历史验收结果。软件渲染的帧时间只代表该测试环境，真机表现需看对应设备和版本的记录。[QUALITY.md](QUALITY.md) records earlier checks by environment. Check the results for the relevant device and build when assessing performance.

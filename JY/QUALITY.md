@@ -1,5 +1,16 @@
 # 品质验收 · Quality — JY · 江湖侠客梦 · A Wuxia Dream
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 310/310，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **GPU†**，通用 verify **ABORT**，自动品质 **L1,E2**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) — 3.9 s to the first playable screen, 2.6 MB
+- E2 资源失败有错误界面和重试 · A failed file shows an error and a retry — 2 files refused; no uncaught error; no error screen with a retry
+
 ## 2026-12-15 · 资源清理与增强平面启动 · Asset cleanup and Enhanced 2D startup
 
 Egret 7.2.6 · Node 26.7.0 · Mac16,11 (Apple M4 Pro) · macOS 27.2.1 · Chromium 153.0.8010.12 · 本机浏览器自动验收。Local automated browser tests.

@@ -1,5 +1,16 @@
 # 品质验收 · Quality — 天穹轰炸：奥术铁砧 · Skyforge Blitz
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 31/31，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **PASS**，自动品质 **I1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — html lang "zh-CN", Chinese left: 集结飞行队 加载
+
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs SkyforgeBlitz` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs SkyforgeBlitz`, which writes

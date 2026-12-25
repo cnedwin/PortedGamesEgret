@@ -442,6 +442,8 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**F1,L1**](QUALITY.md)。
+
 - 实机仍有可感知的卡顿。十章首领战短采样见 [QUALITY.md](QUALITY.md)，尚未确认长时间运行的稳定性。
 
   Mobile stutter remains under investigation. See [QUALITY.md](QUALITY.md) for short samples across all ten boss fights. Sustained performance is unverified.

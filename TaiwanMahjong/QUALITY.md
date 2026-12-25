@@ -1,5 +1,16 @@
 # 品质验收 · Quality — 台灣十六張麻將 · Taiwan Sixteen-Tile Mahjong
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 38/38，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **PASS**，自动品质 **E2**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- E2 资源失败有错误界面和重试 · A failed file shows an error and a retry — 5 files refused; no uncaught error; no error screen with a retry
+
+
 2026-11-26。引擎副本为 `2e53f45f`。按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。横竖屏与牌局测试分别记录无头浏览器和真机结果。 · Tested with engine copy `2e53f45f`, using separate browser and physical-device checks.
 
 ## 自动验收 · Automated checks
@@ -42,7 +53,6 @@ Android 17、Chrome 157、硬件 WebGPU。使用 CDP 向真机浏览器注入触
 通用品质检查通过 14 项，限速首屏 1.6 秒（3.1 MB）。I3 仍会将旋转后的透明语义节点判为裁切；有意增大的字号曾导致英文难度说明越界，局部收紧英文窄卡片后，1280×720 与 390×844 复查均无实际溢出。E2 的繁体「重試」误报也已复核：首次阻断两张插画，实际点选「重試載入插畫」后均返回 HTTP 200，游戏可正常开局，无未捕获异常。 · Fourteen generic checks passed, with a throttled start-up of 1.6 s (3.1 MB). I3 still flags the projected semantic nodes that rotate; a real English difficulty-caption overflow was fixed by sizing compact English cards separately and rechecked visually at 1280×720 and 390×844. E2 misses Traditional Chinese retry wording; blocking each title image once and clicking the native retry recovered both with HTTP 200 and no uncaught exception.
 
 本轮实机为专项回归，未重新打完一将，也未验证真人手指输入、扬声器主观听感或真人读屏。 · The hardware runs were focused regressions. A fresh full four-wind match, unaided finger input, subjective speaker listening and live screen-reader speech are not covered by this round.
-
 
 ## 2026-11-27 官方主干同步 · Official main integration
 

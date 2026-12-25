@@ -226,6 +226,8 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**F1,L1**](QUALITY.md)。
+
 - iPhone 高画质追灯赛后段仍有长帧。详见 [真机分段数据](QUALITY.md)。 · Frame times still rise late in Lantern Run on iPhone at High. See the [device report](QUALITY.md).
 - 海面倒影里不画阴影和小物件（植物、敌群、弹丸、拾取物、粒子），这是为了省绘制而有意去掉的。 · The sea's mirror leaves out shadows and small things on purpose, to save drawing.
 - 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-11-28，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 320.8 ms over 27 frames）；L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4）（10.4 s to the first playable screen, 3.2 MB）。

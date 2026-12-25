@@ -197,6 +197,8 @@ Characters, weapon visuals and station props use Tripo GLB assets simplified, te
 - 据 [STATUS.md](STATUS.md) 记录的真机检查：PC（RTX 5090 Laptop、Edge 157）与三星 SM-F966U1（Android 17、Chrome）上检查了三类角色的持枪、步行和蹲姿，第一人称枪械的瞄准、后坐、换弹和近裁切；公开版本的整局与性能复跑见 [PR #82 的验收记录](https://github.com/cnedwin/PortedGamesEgret/pull/82)。STATUS.md 里的两段整局帧率是美术修复前的历史基线。 · Device checks recorded in STATUS.md, on a PC and a Samsung phone; the public-run results are in PR #82. The whole-run frame rates there predate the art repair.
 
 ## 已知问题 · Known issues
+
+- 7.5.0 本地复核待处理项 / Local follow-up — [**F1,I1**](QUALITY.md)。
 - 高负载移动端仍有偶发长帧，公网模块发现、模型传输及正式宿主着色程序准备仍波动；详见 [QUALITY.md](QUALITY.md)。 · Mobile heavy-load hitches and public startup variability remain; see QUALITY.md. The Fold7 lacks a supported GPU timer query; CPU and callback metrics are not GPU or presentation times.
 
 - 软件渲染下复杂 3D 场景可能低于验收器的动画回调门槛；真实标题已显示时仍可能报告等待帧循环超时，这不是首屏黑图误判或真实硬件性能结论。 · Complex 3D under software rendering can fall below the verifier's animation-callback threshold even after the real title is visible; this is neither a premature black screenshot nor a hardware performance measurement.

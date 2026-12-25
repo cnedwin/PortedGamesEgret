@@ -1,5 +1,15 @@
 # 品质验收 · Quality — FivePhases · 五行牌阵
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 70/70，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **ABORT**，自动品质 **I1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — html lang "zh-CN", Chinese left: 消除聚灵 出牌破阵 五行牌阵 开阵 阵法说明
+
 ## 2026-12-25 · 分段启动和原地恢复 · Streaming and recovery
 
 Windows Edge 159.0.4402.78，405×800，空缓存，下载 10 Mbps、上传 5 Mbps、延迟 40 ms，CPU 不降速。按旧、新、新、旧顺序各开新上下文，从导航开始计时，标题可操作就点「开阵」。旧版为 `7773fe0e`。每列两次，不能据此推算公网用时。

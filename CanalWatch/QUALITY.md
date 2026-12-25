@@ -1,5 +1,15 @@
 # 品质验收 · Quality — 汴京·漕运风云 · Bianjing · Tides of the Canal
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 84/84，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **TIME**，自动品质 **E2**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- E2 资源失败有错误界面和重试 · A failed file shows an error and a retry — 3 files refused; no uncaught error; no error screen with a retry
+
 ## 2026-12-15 版本与范围 · Build and scope
 
 本轮按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 分项复查。完整战役、短流程、模拟输入和真机采样分开记录。以下结果来自本机或局域网，未验收线上部署。旧版《漕河守闸》的完整质量表收在本文后半部分。

@@ -1,5 +1,19 @@
 # 品质验收 · Quality — 心动选修课 · Love Elective
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 178/178，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **PASS**，自动品质 **T3,F1,I1,E2**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- T3 不误触下拉刷新和双击缩放 · No pull-to-refresh or double-tap zoom — overscroll held, touch-action auto, double-tap zoom on
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 266.6 ms over 79 frames
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — html lang "en", Chinese left: 心動選修課 點選或輕觸畫面操作 按空白鍵或換行鍵繼續對話
+- E2 资源失败有错误界面和重试 · A failed file shows an error and a retry — 36 files refused; no uncaught error; no error screen with a retry
+
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项来自 `node tools/quality.mjs LoveElective --no-write --json`；实机和浏览器验收另列，模拟触屏不计为实机。· Automated, emulated-touch and physical device results are distinct.
 
 ## 2026-12-19　白鷺引擎 7.3.0 · Egret engine 7.3.0
@@ -134,7 +148,6 @@ Windows Chrome 159 and Chrome 158 on a physical Fold7 cover display used automat
 - 软件文字缺笔已在独立原生 game.show（不依赖本游戏）复现：size16、height23、ratio1 断笔；同文字 height24 及 ratio2 清晰，atlasPending/refusals 均 0。详细复现和验收建议见 ENGINE-NOTES 第 7 条。· Independently reproduced without game code; odd/even height and raster density A/B.
 - 增加悬停后的最终版本也在 Fold7 横屏完整复跑：17/17、60/60 文件指纹；32 次可信触点、128 个事件、三段各 181 帧 p95/max 16.7 ms、0 错误。竖屏为仅差桌面原生悬停与行尾整理的前一候选版（11/11）。· Final exact landscape physical rerun with native hover passes; portrait was tested before the desktop hover-only adaptation.
 - 浏览器最终冻结运行时：桌面 25/25、模拟竖屏 18/18、模拟横屏 18/18，合计 61/61 实际输入/语义/玩法断言；ratio2 独立视觉路径完成，四张静态对照均通过（标题 0.00%、手机 0.36%、衣橱 0.34%、商店 0.84%）。校园全景差异 17.21% 来自不同时刻动态视差，截图逐张审查后保留为参考，测试改为行为与布局验收；未调宽其他像素容差。最终变更仅移除此不稳定全景像素门槛，语法检查通过，未重复整个浏览器流程。· 61/61 input checks; four reproducible pixel gates passed and animated map kept as reviewed reference. The in-flight run included the removed nondeterministic map pixel assertion; no second whole-suite run was performed.
-
 
 ## 2026-11-27 官方主干同步 · Official main integration
 

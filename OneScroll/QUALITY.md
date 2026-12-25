@@ -1,5 +1,21 @@
 # 墨印徽州 · 样片验收
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 87/87，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **GPU‡**，通用 verify **ABORT**，自动品质 **F1,I1,A1,A2,E3**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+在 2D 宿主启动期间拒绝 3D 纹理，重试按钮不再被准备完的标题盖住。 / An early texture failure during 2D startup keeps Retry visible after title preparation.
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 99.9 ms over 127 frames
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — no way to choose English found
+- A1 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows — Tab reached no named control
+- A2 读屏读出主要按钮 · A screen reader names the main buttons — no named control in the accessibility tree
+- E3 切到后台再回来不出错 · Hidden and shown again without errors — nothing in the game watches visibility
+
 ## 样片验收入口
 
 - `node --test test/*.test.mjs` 覆盖移动、边界、路线显现、错印重试、收卷和引擎版本。

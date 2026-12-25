@@ -85,6 +85,8 @@ Only victories bank medals. Earn them across separate wins and keep them through
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · I1**](QUALITY.md)。
+
 - 尚未验证 iOS Safari、中端手机持续运行、实体手柄和手机外放听感。 · iOS Safari, sustained use on mid-range devices, physical gamepads and phone speaker listening remain untested.
 
 ## 已解决 · Solved

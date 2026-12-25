@@ -112,3 +112,11 @@ engine's own parts instead of drawing around it.
 - 绕过办法：屏幕提交和弹窗打开时合并一次延迟 game.invalidate()；实际截图验证标题和序章可见。 · Coalesce one deferred game.invalidate() on screen commit and modal open; actual screenshots confirm title and prologue.
 - 建议：覆盖静止 WebKit 画布、异步资源和真实呈现的像素验收。 · Test actual presentation pixels for static WebKit canvases and async resources.
 - 状态：候选版本 WebKit 触屏路线实测通过；未在物理 iPhone 上验证。 · Candidate WebKit touch route tested; no physical iPhone verification.
+
+### 14. 内置校验服务器的 WebAssembly 类型 · WebAssembly MIME in the verification server — 未解决 / open
+<!-- engine-note: {"id":"InquestScrolls#14","status":"open","topic":"verify-wasm-mime","files":["src/view/type.mjs"]} -->
+
+- 现象：7.5.0 下执行 `node vendor/egret.mjs verify`，普通目录模式把本地 `runtime/canvaskit/canvaskit.wasm` 作为二进制流发送。Chromium 拒绝流式编译，CanvasKit 改为读取完整缓冲区，校验器记录两条错误。 · In directory mode Chromium rejects streaming compilation of the local Wasm file and CanvasKit reports a fallback to a full buffer.
+- 游戏里的处理：保留 `src/view/type.mjs` 的流式入口，使用仓库的 `tools/lib/browser.mjs` 以 `application/wasm` 交付同一资源，按 `node test/accept.mjs` 复查。 · The game retains streaming. The gallery browser test serves the same file as `application/wasm`.
+- 建议：校验工具的目录模式和浏览器构建模式共用 WebAssembly 类型映射，覆盖两个模式的请求头测试。 · Serve Wasm with the same MIME in both verification modes and check both responses.
+- 状态：7.5.0 目录校验未通过，独立浏览器验收通过。 · Open in 7.5.0 directory verification. The standalone acceptance route passed.

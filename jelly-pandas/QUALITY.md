@@ -1,5 +1,18 @@
 # 品质验收 · Quality — Jelly Pandas · 果冻熊猫
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 104/104，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **TIME**，自动品质 **F1,L1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+全队倒下时不再提示救援。结算检查等到界面恢复原视口并有实际渲染帧后才读图。 / A defeated team no longer sees a rescue prompt. Result capture waits for the restored viewport and overlay frame.
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 66.8 ms over 70 frames
+- L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) — 10.6 s to the first playable screen, 4.1 MB
+
 ## 追灯赛第三波实测 · Lantern Run on iPhone
 
 设备为 iPhone 15 Pro Max，iOS 27.2.1，Safari 27.2 横屏。合并前的本地候选版完成 180 秒触控对局，平均每秒更新 34.71 次，最后一分钟为 28.99 次。前一版在另一次触控对局中分别为 39.53 和 32.92 次。两局操作不同。固定路线回放第 154 至 166 秒时，候选版为 30.42 次，两次对照为 31.89 和 28.39 次。本轮无法确认真机提速或全程稳定 30 FPS。

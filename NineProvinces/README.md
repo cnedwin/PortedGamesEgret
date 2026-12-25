@@ -188,6 +188,8 @@ City vistas bound the terrain stream by their field of view, aspect and fog plan
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**F1,L1,E2**](QUALITY.md)。
+
 - 第五批对照的纯软件自动画质短窗口 p95 改善至 41.6 ms，但仍未通过 F1 16.7 ms；此项降低的是自动软件 3D 绘制预算，原生 UI 与显卡/手动质量档保持原有范围。真实显卡稳态没有证实提速，公开网络冷启动仍需独立归因。 · The automatic software-renderer short-sample p95 improved to 41.6 ms but still fails F1 16.7 ms. Only the automatic software 3D budget is lowered; native UI, hardware and explicit quality behavior remain. No steady hardware speedup is established; public-network cold startup still needs separate attribution.
 
 - 第四批发现 873×325 极短横屏「定位」时敌方卡片遮住所有名牌；第五批候选实际 Fold7 已保留 3 个可见名牌（含选中位）并保持原镜头距离。短横屏回放棋盘仍约 200 CSS px，缩放与选取位置需滚动，尚可提升。第四批官方多屏中名为暂停的截图实际为运行状态；实际设备暂停已单独验证。 · B4 Locate could hide all plates behind the compact opposing card; the B5 physical candidate restores three plates, including the selected one, at the same original camera distance. The short-landscape replay board remains about 200 CSS px wide, with lower controls reached by scrolling. The B4 paused-named fixture depicts running battle; genuine device pause timing is separate.

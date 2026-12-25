@@ -1,5 +1,18 @@
 # 验收记录 · Quality
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 92/92，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **L1,I1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+拦截美术目录后仍能重试，恢复后新游戏可进入。 / Retry remained available when the entire art directory was blocked, and a new game became available on recovery.
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) — 5.4 s to the first playable screen, 2.7 MB
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — no way to choose English found
+
 ## 2026-12-21 · 三职业动作、战斗界面与演武令 · Animation, combat controls and orders
 
 以游戏 `d9c0c009` 为对照，白鹭副本 `bf18c6c`，本机 WebGL2。新开玄甲、移动、攻击、查看行囊和札记、暂停存档。再从同一战前档进入演武旧营，乾坤圈和玄甲震阵命中镇将，释放怒技，击败镇将。两端均读回「合锋」铜印，换档领取「藏锋」后再读档，寻路仍指向旧营。

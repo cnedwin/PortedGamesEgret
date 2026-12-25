@@ -226,6 +226,8 @@ Serve this folder with any static file server to run it, for example `npx serve 
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**L1**](QUALITY.md)。
+
 - 大规模富文本保留便于阅读的分页；新缓存额度仍有限，视口外富文本目前仍会提前准备。系统动态语音由设备语音服务播放，不能作为 WebAudio 音源接入四路混音器，但仍联动压低其他声音。详见 [ENGINE-NOTES.md](ENGINE-NOTES.md)。 · Large rich-text lists retain pagination for readability; the enlarged cache is finite and offscreen rich text still prepares eagerly. Dynamic system speech remains platform audio, outside the WebAudio mixer, with coordinated ducking of the other sounds.
 - 画卷模式以原生列表选择据点；3D 模式可直接点选地标。自定义姓名保持玩家输入，不保证自动翻译。 · Painted map locations use the native list; 3D supports direct selection. Custom names retain player-authored spelling.
 

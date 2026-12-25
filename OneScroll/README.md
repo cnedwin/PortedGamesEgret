@@ -42,6 +42,8 @@ Resume a finished step from the cover with Enter or A. Start a new volume with N
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**SwiftShader · F1,I1,A1,A2,E3**](QUALITY.md)。
+
 地标根据公开资料做风格化建模。三幕背景配乐、环境声与操作拟音均采用物理建模与模态共振合成，尚无真人实录器乐与角色配音。模型与声音来源见 [素材说明](assets/README.md) 和 [声音说明](assets/audio/SOURCES.md)。真机录制期间有长帧，低端机和 iPhone 双指手势仍需单独验证。
 
 ## 已解决 · Solved

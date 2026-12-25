@@ -3,35 +3,35 @@ export const MATRIX = {
  "commit": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
  "version": "7.5.0",
  "versions": {
-  "CanalWatch": "7.3.1",
-  "FengshenChronicle": "7.3.1",
+  "CanalWatch": "7.5.0",
+  "FengshenChronicle": "7.5.0",
   "FivePhases": "7.5.0",
-  "FiveRegiments": "7.3.1",
-  "FPS": "7.3.1",
-  "InquestScrolls": "7.3.1",
-  "IroncladBlitz": "7.3.1",
-  "jelly-pandas": "7.3.1",
-  "JY": "7.3.1",
-  "LanternShadows": "7.3.1",
-  "LoveElective": "7.3.1",
-  "LubanBridge": "7.3.1",
-  "MechanismCity": "7.3.1",
+  "FiveRegiments": "7.5.0",
+  "FPS": "7.5.0",
+  "InquestScrolls": "7.5.0",
+  "IroncladBlitz": "7.5.0",
+  "jelly-pandas": "7.5.0",
+  "JY": "7.5.0",
+  "LanternShadows": "7.5.0",
+  "LoveElective": "7.5.0",
+  "LubanBridge": "7.5.0",
+  "MechanismCity": "7.5.0",
   "NezhaSea": "7.5.0",
-  "NightWardens": "7.3.1",
-  "NineProvinces": "7.3.1",
-  "OneScroll": "7.3.1",
-  "OperaDrums": "7.3.1",
-  "PeachCreek": "7.3.1",
-  "Rally": "7.3.1",
-  "SandScroll": "7.3.1",
-  "Shanhai": "7.3.1",
-  "SkyboundPress": "7.3.1",
-  "SkyforgeBlitz": "7.3.1",
-  "SnowTemple": "7.3.1",
-  "StarBanner": "7.3.1",
-  "TaiwanMahjong": "7.3.1",
-  "TeaHorseRoad": "7.3.1",
-  "Wulin": "7.3.1"
+  "NightWardens": "7.5.0",
+  "NineProvinces": "7.5.0",
+  "OneScroll": "7.5.0",
+  "OperaDrums": "7.5.0",
+  "PeachCreek": "7.5.0",
+  "Rally": "7.5.0",
+  "SandScroll": "7.5.0",
+  "Shanhai": "7.5.0",
+  "SkyboundPress": "7.5.0",
+  "SkyforgeBlitz": "7.5.0",
+  "SnowTemple": "7.5.0",
+  "StarBanner": "7.5.0",
+  "TaiwanMahjong": "7.5.0",
+  "TeaHorseRoad": "7.5.0",
+  "Wulin": "7.5.0"
  },
  "games": [
   "CanalWatch",
@@ -148,7 +148,7 @@ export const MATRIX = {
     },
     {
      "game": "Rally",
-     "file": "Rally/src/main.mjs"
+     "file": "Rally/src/ui/race-hud.mjs"
     },
     {
      "game": "SandScroll",
@@ -180,7 +180,7 @@ export const MATRIX = {
     },
     {
      "game": "TeaHorseRoad",
-     "file": "TeaHorseRoad/src/ui/card.mjs"
+     "file": "TeaHorseRoad/src/ui/hud.mjs"
     },
     {
      "game": "Wulin",
@@ -280,7 +280,7 @@ export const MATRIX = {
     },
     {
      "game": "FiveRegiments",
-     "file": "FiveRegiments/src/main.mjs"
+     "file": "FiveRegiments/src/view/weapons.mjs"
     },
     {
      "game": "FPS",
@@ -296,7 +296,7 @@ export const MATRIX = {
     },
     {
      "game": "JY",
-     "file": "JY/web/dream-gallery.mjs"
+     "file": "JY/web/jyx2/scene/native-world-ship.mjs"
     },
     {
      "game": "NineProvinces",
@@ -308,7 +308,7 @@ export const MATRIX = {
     },
     {
      "game": "Rally",
-     "file": "Rally/src/apex-marks.mjs"
+     "file": "Rally/src/racers.mjs"
     },
     {
      "game": "Shanhai",
@@ -324,7 +324,7 @@ export const MATRIX = {
     },
     {
      "game": "SnowTemple",
-     "file": "SnowTemple/src/main.mjs"
+     "file": "SnowTemple/src/view/figures.mjs"
     },
     {
      "game": "StarBanner",
@@ -332,7 +332,7 @@ export const MATRIX = {
     },
     {
      "game": "TeaHorseRoad",
-     "file": "TeaHorseRoad/src/art/font.mjs"
+     "file": "TeaHorseRoad/src/models/truck.mjs"
     },
     {
      "game": "Wulin",
@@ -1744,12 +1744,44 @@ export const MATRIX = {
    "label": "@egret/engine/shader2d",
    "games": [
     {
+     "game": "FengshenChronicle",
+     "file": "FengshenChronicle/src/art/danger-seal.mjs"
+    },
+    {
      "game": "FivePhases",
      "file": "FivePhases/src/view/phase-light.mjs"
     },
     {
+     "game": "LanternShadows",
+     "file": "LanternShadows/src/vent-light.mjs"
+    },
+    {
+     "game": "LubanBridge",
+     "file": "LubanBridge/src/view/paint.mjs"
+    },
+    {
+     "game": "MechanismCity",
+     "file": "MechanismCity/src/play/level.mjs"
+    },
+    {
      "game": "NezhaSea",
      "file": "NezhaSea/src/view.mjs"
+    },
+    {
+     "game": "NightWardens",
+     "file": "NightWardens/src/view/crossbow.mjs"
+    },
+    {
+     "game": "PeachCreek",
+     "file": "PeachCreek/src/view.mjs"
+    },
+    {
+     "game": "StarBanner",
+     "file": "StarBanner/src/hud.mjs"
+    },
+    {
+     "game": "TaiwanMahjong",
+     "file": "TaiwanMahjong/src/view.mjs"
     }
    ]
   },
@@ -3077,6 +3109,10 @@ export const MATRIX = {
     {
      "game": "jelly-pandas",
      "file": "jelly-pandas/src/hud.mjs"
+    },
+    {
+     "game": "MechanismCity",
+     "file": "MechanismCity/src/screens.mjs"
     },
     {
      "game": "NineProvinces",

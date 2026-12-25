@@ -119,6 +119,8 @@ Select a knight to reveal gold hoofprints for critical hits against visible enem
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**F1**](QUALITY.md)。
+
 - 软件渲染下只有每秒几帧，验收截图之外的动画流畅度要在真 GPU 上看。 · Software rendering runs at a few frames a second; smoothness needs a real GPU.
 - 骑士、马车、器械、热气球、飞兵和舰船是整体模型，只有颠簸、悬浮、摇摆和前冲，没有分件动画。 · Knights, carts, engines, the balloon, fliers and ships are single meshes with bobbing, hovering, rolling and lunging only.
 - 品质验收未达标 · Quality item failing（[QUALITY.md](QUALITY.md)，2026-11-27，无头 Chromium + SwiftShader · headless software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（本轮 p95 175.0 ms / 43 帧；软件单次样本不证明相对前版改善 / 175.0 ms p95 over 43 frames; a single software sample does not prove improvement）。实体 RTX 和 Fold7 另测 / real-GPU results measured separately.

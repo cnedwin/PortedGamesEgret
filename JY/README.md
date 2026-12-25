@@ -213,6 +213,8 @@ PC 上悬停可预览移动路线，单击执行；武学和暗器选好目标�
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**SwiftShader · L1,E2**](QUALITY.md)。
+
 - 完整数据仍为单一压缩包，进入实际游戏前必须验证完成；标题及设置可先使用。 · The existing pack is monolithic; validation is required before play, while title and preferences are usable earlier.
 - 程序产生的标题、设置、资料准备、地图、对白控件、战斗、结算、提示、存档及选择列表支持中英文。原版剧情、人名、场景地名、道具与武学原始文字仍保持原文；英文模式不是完整剧情翻译。 · Generated interface copy is bilingual; original story, names, places, item/skill descriptions and other source text are unchanged. English mode is not a translation of the source narrative.
 - 品质验收及限制见 [QUALITY.md](QUALITY.md)。2026-11-29 首屏与禁止误触检测通过，页面到真实可玩的耗时另计。 · See QUALITY for current measurements. Early title readiness and full data readiness are reported separately.

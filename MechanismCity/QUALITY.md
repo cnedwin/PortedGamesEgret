@@ -1,5 +1,18 @@
 # 品质验收 · Quality — Mechanism City · 千机巧匠
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 69/69，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **I1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+390 宽的标题按钮由 22–28 增到约 49 CSS 像素，320 宽时约 46。关闭地形请求后可触控重载。 / The title now has 49 px targets at 390 wide and 46 px at 320. Touch retry recovered after the terrain request failed.
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — no way to choose English found
+
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs MechanismCity` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs MechanismCity`, which writes
@@ -50,7 +63,6 @@ this file; items by hand or on a device are marked not run until someone runs th
 - 改后 · After: 实际触屏点击「开始」进入短片状态，跳过按钮可用；点击「跳过开场短片」进入初试机弩，关卡和对白文字可见。 · Touching Start entered the film state; tapping the now-available Skip opened the first level with its HUD and dialogue visible. 自动回退独立复跑：不点击跳过，从出现短片状态后的采样起 9,129 ms 进入首关，无页面或网络错误。 · In a separate run, without tapping Skip, the first level opened 9,129 ms after the film-state sample, with no page or HTTP errors. The optional film has a 10-second first-frame deadline; its three focused Node tests cover timeout, rejection and disposal.
 - 验证 · Evidence: title and post-tap screenshots visually reviewed; zero uncaught page errors, console errors and HTTP error responses on the repaired route. The directory's `node --test test/*.test.mjs` suite passed 67/67. 未改写旧的截图与帧率基线。 · Existing screenshot and timing baselines are unchanged.
 - 范围 · Limits: 本轮为启动与代表性触屏路线，不是整局；没有测物理 iPhone、iOS Safari 音频、Safari GPU/帧时间、真机刘海区域或系统读屏。Windows WebKit 缺少 Web Audio 不代表实际 iPhone Safari 缺少 Web Audio。 · Startup and representative interaction, not a full session; no physical iPhone, iOS Safari audio, Safari GPU/frame time, physical notch or system screen reader was tested. Windows WebKit's absence of Web Audio does not imply the same limitation on an iPhone.
-
 
 ## 2026-12-21 · 浏览器回归
 

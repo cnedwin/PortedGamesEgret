@@ -56,6 +56,8 @@ Aim for the gold type above each inkstone. Hold jump as you approach it. Finish 
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**F1,I1,A2**](QUALITY.md)。
+
 同一视口下的自动路线已测，第一次游玩时是否能凭画面掌握起跳点仍需玩家反馈。后续十一关的通过性来自模拟测试。Physical controllers and live runs through the later courses still need playtesting.
 
 ## 已解决 · Solved

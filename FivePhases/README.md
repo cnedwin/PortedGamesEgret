@@ -179,6 +179,8 @@ The playable UI is drawn through a single native Egret canvas. The original cove
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**I1**](QUALITY.md)。
+
 - 原有界面及 `<html lang>` 仍为中文。`?lang=en` 支持观阵控件和本手交换的语义描述，全游戏英文版尚未完成。 · The forecast controls and their accessible description support `?lang=en`. The original game UI remains in Chinese.
 - 2026-12-25 统一检查中，静止标题 F1 通过（p95 4.2 ms）。观阵提供英文提示，原有牌面、故事和菜单仍为中文，完整双语 I1 未通过。 · The idle-title F1 check passed at 4.2 ms p95. Move previews include English hints, but cards, story and menus remain in Chinese. The full bilingual check I1 is still open.
 

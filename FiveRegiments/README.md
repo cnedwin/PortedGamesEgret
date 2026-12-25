@@ -201,6 +201,8 @@ See [training verification](docs/COURT.md#verification) for repeatable checks. T
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · F1**](QUALITY.md)。
+
 - 旧版无头浏览器的软件渲染数据不能推断当前设备帧率。触控响应和真实手柄需分别验收。 · Software rendering on older builds cannot predict current device frame rates. Validate touch and physical controllers separately.
 - 鼠标划向、指针锁定与按住蓄力的自动化测试仅覆盖输入流程。真人体验还需结合鼠标灵敏度与帧率评价。 · Automated pointer checks cover input handling. Assess perceived response separately with the intended mouse sensitivity and frame rate.
 - 手柄映射需要用实体手柄复核，混音也需要扬声器试听。 · Physical gamepad and speaker checks remain separate from the automated browser tests.

@@ -92,6 +92,8 @@ Complete the feat and win to earn the badge for the selected captain. Four capta
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · I1**](QUALITY.md)。
+
 - 尚未验证 iOS Safari、中端手机持续运行、实体手柄和手机外放听感。 · iOS Safari, sustained use on mid-range devices, physical gamepads and phone speaker listening remain untested.
 - 当前版本按设计聚焦单人战役、巨兽首领战、高智商 AI 对抗、同屏双人热座与特训靶场，未连接在线匹配服务器（已通过 `src/sim/protocol.mjs` 完整预留帧同步指令与校验和接口）。
 

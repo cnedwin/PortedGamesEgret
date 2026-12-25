@@ -1,5 +1,17 @@
 # 品质验收 · Quality — 山海·夺天 · Shanhai — The Stolen Heavens
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 356/356，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **TIME**，自动品质 **F1,L1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 2500.0 ms over 5 frames
+- L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) — 4.1 s to the first playable screen, 3.2 MB
+
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs Shanhai` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Shanhai`, which writes
@@ -328,7 +340,6 @@ SafariDriver delivered one simultaneous contact. One-finger zoom reached 1.59×.
 四条路线的 432 局基础模拟、36 局连续成长和武卒四条转职路线的 432 局职业模拟全部通关，共验证 33,962 次读档。武卒四条转职路线的平均通关用时为 71.85 至 75.83 模拟秒。自动输入结果无法推断新玩家通关率。
 
 The 432 baseline runs, 36 progression runs and 432 specialization runs cleared the chapter with 33,962 save checks. The four Vanguard specializations averaged 71.85–75.83 simulated seconds per clear. Scripted results cannot predict first-time player success.
-
 
 ## 2026-12-21 · 浏览器回归
 

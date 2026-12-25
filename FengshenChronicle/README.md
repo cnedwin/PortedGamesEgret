@@ -72,6 +72,8 @@ See [Quality](QUALITY.md) for versioned device runs, gameplay routes, and balanc
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**L1,I1**](QUALITY.md)。
+
 当前文本与界面以简体中文提供。跨浏览器迁移存档与手柄操作尚未接入。设备画面、触控与帧表现需要按 `QUALITY.md` 中列出的实际环境判定。
 
 The current interface is Simplified Chinese. Save transfer across browsers and gamepad controls are not implemented. Device visuals, touch and frame behaviour require the recorded target environment.

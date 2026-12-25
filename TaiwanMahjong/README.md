@@ -118,6 +118,8 @@ quarter of their discards are not the best) and hardly defend; experts defend ha
 
 ## 已知问题 · Known issues
 
+- 7.5.0 本地复核待处理项 / Local follow-up — [**PNG · E2**](QUALITY.md)。
+
 - 裝置上的音效驗證涵蓋播放事件、聲音訊號和設定。仍待使用手機喇叭實聽整局的混音。 · Device checks covered playback, signal and settings. The complete mix through phone speakers still needs a listening pass.
 - 寬手機的手牌使用安全區長度；852×393 的模擬劉海僅留下 734 CSS 像素，17 張各 44 像素至少需 748，故最滿手牌無法全達 44，但不重疊。 · A simulated notch leaves 734 CSS px at 852×393; seventeen disjoint 44 px targets need at least 748 px, so the full hand cannot quite meet the recommendation. See QUALITY.md for measurements.
 - 渲染密度與設計座標分離，初始依原生 screen plan 與 DPR 選擇；緊湊螢幕使用獨立光柵預算。極高密度螢幕可能仍需放大，且 play 尚無執行時 pixelRatio 設定器。 · Initial render density follows the native screen plan and device ratio, with a compact-screen raster budget. Very dense screens may still upscale; play has no runtime density setter.
