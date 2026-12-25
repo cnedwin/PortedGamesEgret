@@ -26,6 +26,14 @@ function fixture(fetch, saveData = false) {
   };
 }
 
+test('runtime delivery code has no GitHub fetch endpoint, including the game data importer', () => {
+  for (const name of ['pages-transport.mjs', 'pages-snow-route.mjs', 'pages-static.mjs',
+    '../JY/browser/hosted-pack.mjs']) {
+    const text = readFileSync(new URL(name, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /(?:github\.io|github\.com|githubusercontent\.com)\b/i, name);
+  }
+});
+
 test('a broken worker download gets one retry while a denied registration does not', async () => {
   for (const [reason, tries] of [['TypeError', 2], ['SecurityError', 1]]) {
     const calls = [];
@@ -147,8 +155,10 @@ test('an interrupted body uses a pinned anonymous copy without changing the modu
   let hits=0;
   const route=fixture(async (source,opts)=>{
     if(++hits===1)return new Response(new ReadableStream({pull(c){c.error(Error('cut'));}}));
-    assert.equal(source.origin,'https://cnedwin.github.io');
-    assert.equal(source.pathname,'/PortedGamesEgret/'+name);
+    assert.equal(source.origin,origin);
+    assert.equal(source.pathname,'/Demo/'+name);
+    assert.equal(opts.mode,'same-origin');
+    assert.equal(opts.cache,'reload');
     assert.deepEqual([...source.searchParams.keys()],['v']);
     assert.equal(opts.credentials,'omit');
     assert.equal(opts.redirect,'error');

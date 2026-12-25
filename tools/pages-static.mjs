@@ -54,14 +54,18 @@ export function protectStatic(scope, files) {
     signal.addEventListener('abort', cancel, { once: true });
     let timer, deadline, begin;
     const gate = new Promise(resolve => { begin = resolve; });
-    timer = setTimeout(begin, Math.min(5500, 1700 + bytes / 850));
+    const progress = () => { clearTimeout(timer); timer = setTimeout(begin, 12000); };
+    progress();
     // Once headers are returned to the browser a broken module body cannot
     // be retried. Finish this bounded read before committing either source.
     const first = (async () => {
-      const response = await scope.fetch(request, { signal: local.signal });
+      const response = await scope.fetch(request, { signal: local.signal, redirect: 'error' });
       if (response.status >= 500 || response.status === 408) throw Error('Static source unavailable');
       if (response.status !== 200 || !response.body || response.redirected) return response;
-      const body = await response.arrayBuffer();
+      const incoming = response.body.pipeThrough(new TransformStream({
+        transform(chunk, controller) { progress(); controller.enqueue(chunk); },
+      }));
+      const body = await new Response(incoming).arrayBuffer();
       // A gateway may report its truncated copy as a complete 200. Compare
       // decoded bytes, never the compressed Content-Length of the wire body.
       if (body.byteLength < bytes) throw Error('Truncated static file');
@@ -73,11 +77,11 @@ export function protectStatic(scope, files) {
 
     const second = gate.then(async () => {
       remote.signal.throwIfAborted();
-      deadline = setTimeout(() => remote.abort(), 25000);
-      const url = new URL('/PortedGamesEgret/' + path, 'https://cnedwin.github.io');
+      deadline = setTimeout(() => remote.abort(), 120000);
+      const url = new URL('/Demo/' + path, origin);
       url.searchParams.set('v', integrity.slice(7, 23));
       const response = await scope.fetch(url, {
-        credentials: 'omit', mode: 'cors', referrerPolicy: 'no-referrer', redirect: 'error',
+        credentials: 'omit', mode: 'same-origin', cache: 'reload', referrerPolicy: 'no-referrer', redirect: 'error',
         integrity, signal: remote.signal,
       });
       if (response.status !== 200) throw Error('No verified copy');
@@ -104,6 +108,7 @@ export function protectStatic(scope, files) {
   scope.addEventListener('fetch', event => {
     const request = event.request;
     if (request.method !== 'GET' || request.mode === 'navigate' || request.integrity ||
+        typeof TransformStream !== 'function' ||
         request.headers.has('range') || request.headers.has('authorization') ||
         scope.navigator.connection?.saveData || !('integrity' in Request.prototype)) return;
     const url = new URL(request.url);
