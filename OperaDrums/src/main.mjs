@@ -169,7 +169,8 @@ function showLoadFailed() {
   arrange();
 }
 
-await play({
+const openUi = globalThis.egretLaunch?.withUiFallback?.(play) ?? play;
+await openUi({
   width: 960,
   height: 680,
   portrait: { width: 540, height: 960 },

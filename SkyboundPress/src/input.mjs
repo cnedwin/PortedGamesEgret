@@ -6,6 +6,22 @@ const pads={0:'jump',1:'back',2:'reset',9:'back',12:'up',13:'down',14:'left',15:
 const axis=a=>Math.abs(a)>.15?Math.sign(a)*(Math.abs(a)-.15)/.85:0;
 const clamp=v=>Math.max(-1,Math.min(1,v));
 
+// Submit only the axes and buttons used here. Extra HID channels (wheels,
+// flight sticks) can exceed the engine's sample limits even while idle.
+const lastButton=Math.max(...Object.keys(pads).map(Number));
+function readController(list){
+ for(const pad of list??[]){
+  if(!pad?.connected||!Number.isInteger(pad.index)||pad.index<0||pad.index>31)continue;
+  const buttons=[];
+  for(let i=0;i<=lastButton&&i<(pad.buttons?.length??0);i++){
+   const b=pad.buttons[i];
+   buttons.push({pressed:!!b?.pressed,value:Math.max(0,clamp(Number(b?.value)||0))});
+  }
+  const axes=[0,1].map(i=>clamp(Number(pad.axes?.[i])||0));
+  return {index:pad.index,id:pad.id??'',mapping:pad.mapping??'',buttons,axes};
+ }
+}
+
 // Queue press edges independently of held state. A brief tap can fit between two frames.
 export function createControls(mode,command,loseFocus,pad){
  const life=new AbortController(),held=new Map(),queue=[],stick={x:0,y:0,id:null},fingers=new Set();
@@ -53,13 +69,24 @@ export function createControls(mode,command,loseFocus,pad){
   fingers.delete(e.pointerId);held.delete(e.pointerId);
  }
  for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(name,up);
+ // A policy-blocked API is present but throws. Stop asking for this
+ // document and still submit the empty sample to release held pad keys.
+ let blocked=false;
  function poll(auto){
-  const pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected);
+  let list;
+  if(!blocked){
+   try {list=navigator.getGamepads?.();}
+   catch(error){
+    if(error?.name!=='SecurityError'&&error?.name!=='NotAllowedError')throw error;
+    blocked=true;
+   }
+  }
+  const pad=readController(list);
   const x=axis(pad?.axes[0]||0),y=-axis(pad?.axes[1]||0);
   if(!x&&!y)suppress=false;
   if(pad)touch=false;
   last=Math.max(performance.now(),last+.01);
-  gamepad.sample(pad?[{index:pad.index,id:pad.id,mapping:pad.mapping,buttons:Array.from(pad.buttons,b=>({value:b.value,pressed:b.pressed})),axes:[...pad.axes]}]:[],last);
+  gamepad.sample(pad?[pad]:[],last);
   const set=new Set(held.values());
   const at=queue.shift();
   const forward=Number(set.has('up'))-Number(set.has('down'))+(suppress?0:y)+stick.y;

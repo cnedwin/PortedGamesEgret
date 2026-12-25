@@ -125,10 +125,20 @@ async function show(name, next, resume) {
   screen.focusFirst?.();
 }
 
+let padBlocked = false;
 function frame(rawSeconds) {
   if (document.hidden) return;
   const seconds = Math.min(rawSeconds, 1 / 20);
-  browserActions?.poll();
+  // poll() reads only gamepads. Key and pointer listeners stay connected.
+  if (!padBlocked) {
+    try {
+      browserActions?.poll();
+    } catch (error) {
+      if (error?.name !== 'SecurityError' && error?.name !== 'NotAllowedError') throw error;
+      padBlocked = true;
+      actions.releaseAll();
+    }
+  }
   if (actions.justPressed('back')) {
     screen?.escape?.();
     semanticsDirty = true;

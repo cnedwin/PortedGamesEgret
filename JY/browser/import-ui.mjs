@@ -179,7 +179,8 @@ function dataScreen() {
 
 async function boot() {
   globalThis.egretLaunch?.stage('assets');
-  game = await play({ ...recommendedPlay, arrange:refitDecorations, parent: holder, background: palette.night, audio: false, semantics,
+  const openUi = globalThis.egretLaunch?.withUiFallback?.(play) ?? play;
+  game = await openUi({ ...recommendedPlay, arrange:refitDecorations, parent: holder, background: palette.night, audio: false, semantics,
     onFrameTiming(sample) {
       if (!titleTextReady || titleReady || checkingFrame || sample.outcome !== 'submitted') return;
       checkingFrame = true;

@@ -93,7 +93,8 @@ function arrange(made) {
 }
 
 globalThis.egretLaunch?.stage('assets');
-await play({
+const openUi = globalThis.egretLaunch?.withUiFallback?.(play) ?? play;
+await openUi({
   fontFamily: 'Georgia, Songti SC, STSong, SimSun, serif',
   width: 1120, height: 680, portrait: { width: 540, height: 960 }, fit: 'expand',
   parent: frameElement, transparent: true, seed: app.seed, semantics: publication.tree,

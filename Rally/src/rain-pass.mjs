@@ -8,7 +8,8 @@ import { courseById } from './rally-courses.mjs';
 async function loadLayer(loadTexture,key,sky) {
   const url=new URL('../assets/jiangnan/'+key+'.jpg',import.meta.url);
   return loadTexture(url,{ colorSpace:sky||key==='slate'?'srgb':'linear',
-    maxBytes:600000,signal:AbortSignal.timeout(6500),anisotropy:sky?1:8,
+    // Leave the per-layer fallback enough time for a checked mirror retry.
+    maxBytes:600000,signal:AbortSignal.timeout(30000),anisotropy:sky?1:8,
     wrapS:sky?'repeat':'clamp',wrapT:sky?'clamp':'repeat' });
 }
 

@@ -237,9 +237,19 @@ async function boot() {
 
 let sinceSync = 0;
 let lastFocus = '';
+let padBlocked = false;
 function frame(seconds) {
   if (!browserActions || document.hidden) return;
-  browserActions.poll();
+  // poll() reads only gamepads. Key and pointer listeners stay connected.
+  if (!padBlocked) {
+    try {
+      browserActions.poll();
+    } catch (error) {
+      if (error?.name !== 'SecurityError' && error?.name !== 'NotAllowedError') throw error;
+      padBlocked = true;
+      actions.releaseAll();
+    }
+  }
   if (actions.justPressed('back')) screen?.escape?.();
   if (actions.justPressed('confirm')) screen?.confirm?.();
   screen?.update?.(seconds);

@@ -70,6 +70,40 @@ test('only manifest-listed roles load and one failed model preserves other asset
   assert.equal(disposed, 3);
 });
 
+test('a slowly advancing kart survives a stalled model and feeds the loader only once', async t => {
+  const { scene } = example(), frames = new Map(), signals = new Map();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+    const file = url.pathname.split('/').at(-1);
+    if (file === 'index.json') return Response.json({
+      'lion-kart': { file: 'kart.glb' }, 'lion-head': { file: 'head.glb' },
+    });
+    assert.equal(signals.has(file), false);
+    signals.set(file, signal);
+    return new Response(new ReadableStream({ start(stream) { frames.set(file, stream); } }));
+  });
+  const calls = [];
+  const run = loadTrackModels(async (url, { bytes }) => {
+    calls.push([url.pathname.split('/').at(-1), ...bytes]);
+    return { scene, dispose() {} };
+  });
+  const flush = () => new Promise(done => setImmediate(done));
+  await flush();
+  for (const value of [1, 2]) {
+    t.mock.timers.tick(18000);
+    frames.get('kart.glb').enqueue(Uint8Array.of(value));
+    await flush();
+  }
+  assert.equal(signals.get('head.glb').aborted, true);
+  assert.equal(signals.get('kart.glb').aborted, false);
+  frames.get('kart.glb').close();
+  const bundle = await run;
+  assert.deepEqual(calls, [['kart.glb', 1, 2]]);
+  assert.deepEqual(Object.keys(bundle.models), ['lion-kart']);
+  assert.match(bundle.failures['lion-head'], /stalled/);
+  bundle.dispose();
+});
+
 test('race and selection mount model slots without moving pickups or obstacles', t => {
   const original = globalThis.document;
   const ink = new Proxy({

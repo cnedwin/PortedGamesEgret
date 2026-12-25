@@ -371,7 +371,8 @@ function showLoadFailure(game) {
 // In a mini game the same state is on GameGlobal too, where the mini game's checks look for it.
 if (host && typeof GameGlobal === 'object') GameGlobal.egretGame = window.egretGame;
 
-await play({
+const openUi = globalThis.egretLaunch?.withUiFallback?.(play) ?? play;
+await openUi({
   width: 1280,
   height: 720,
   portrait: { width: 720, height: 1280 },

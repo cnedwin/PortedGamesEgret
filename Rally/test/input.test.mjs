@@ -163,6 +163,20 @@ test('keyboard and gamepad retain their driving curves while touch is disabled',
   assert.equal(input.poll(.2).steer, .65);
 });
 
+test('a large controller keeps standard controls and a blocked read returns the wheel to the keyboard', async t => {
+  const { input, devices, key } = await setup(t, false);
+  const buttons = Array.from({ length: 84 }, (_, i) => ({ value: Number(i === 0) }));
+  devices.getGamepads = () => [{ connected: true, buttons, axes: Array(18).fill(.6) }];
+  assert.equal(input.poll(.1).steer, .6);
+  assert.equal(input.poll(.1).throttle, 1);
+  let denied = 0;
+  devices.getGamepads = () => { denied++; throw new DOMException('Denied', 'SecurityError'); };
+  key('keydown', 'ArrowRight');
+  assert.equal(input.poll(.1).steer, 1);
+  assert.equal(input.poll(.1).throttle, 0);
+  assert.equal(denied, 1);
+});
+
 test('native gamepad button edges include vertical menu moves without repeating a held button', async t => {
   const { input, devices } = await setup(t, false);
   const commands = [];

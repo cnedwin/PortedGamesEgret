@@ -82,7 +82,7 @@ export function installRecovery(game) {
         else { params.delete('bundle'); params.set('source', '1'); }
       });
     }
-    if (game === 'ironclad' && phase !== 'boot' && phase !== 'no-webgl' && url.searchParams.get('compat') !== '1') {
+    if ((game === 'ironclad' || game === 'skybound') && phase !== 'boot' && phase !== 'no-webgl' && url.searchParams.get('compat') !== '1') {
       action(words('兼容启动', 'Compatibility mode'), params => params.set('compat', '1'));
     }
     actions.hidden = false;
@@ -136,6 +136,15 @@ export function installRecovery(game) {
       return;
     }
     if (phase === 'boot' && error instanceof TypeError) { retry(); return; }
+    if (game === 'skybound' && phase !== 'boot') {
+      // Keep private exception details out of the player-facing error.
+      const code = String(error?.message).match(/\b(?:WEBGL2|WORLD3D|GAMEPAD|TEXT|FRAME)_[A-Z0-9_]+\b/g)?.at(-1);
+      const help = url.searchParams.get('compat') !== '1'
+        ? words('画面初始化失败，请尝试兼容启动。', 'Display setup failed. Try compatibility mode.')
+        : words('启动未完成，请重试或换用新版浏览器。', 'Startup failed. Retry or use a current browser.');
+      show(help + (code ? ' · ' + code : ''));
+      return;
+    }
     show(phase === 'boot' && error instanceof SyntaxError
       ? words('无法读取程序，请换用新版浏览器或备用入口。', 'Cannot read the game. Try a current browser or the alternate start.')
       : words('启动未完成，请重试。', 'Startup failed. Please retry.'));
@@ -145,9 +154,12 @@ export function installRecovery(game) {
     if (failure || queued) return;
     if (phase === 'boot' && navigator.onLine === false) return;
     const idle = performance.now() - last;
-    if (idle >= 30000 && phase === 'boot' && !keepWaiting && !second) { retry(); return; }
+    // A pending single-file transfer has no progress events. Do not
+    // discard it on a slow connection. A rejected import still retries.
+    const downloading = game === 'skybound' && !source();
+    if (idle >= 30000 && phase === 'boot' && !downloading && !keepWaiting && !second) { retry(); return; }
     if (idle >= 10000 && actions.hidden) {
-      show(phase === 'boot' ? second ? words('仍在下载。可继续等待或使用备用入口。', 'Still loading. Wait or try the alternate start.')
+      show(phase === 'boot' ? second || downloading ? words('仍在下载。可继续等待或使用备用入口。', 'Still loading. Wait or try the alternate start.')
         : words('启动较慢，长时间无响应将自动重试一次。', 'Slow start. Will retry once if stalled.')
         : phase === 'assets' ? words('正在等待资源或图形初始化。', 'Waiting for assets or graphics…')
         : words('图形准备时间较长。', 'Graphics setup is taking longer than usual.'));
@@ -166,14 +178,15 @@ export function installRecovery(game) {
       catch (error) { fatal(error); }
     },
     retrying(name) {
-      if (stopped) return;
+      if (stopped || failure) return;
       message.textContent = words('正在重试 · ', 'Retrying · ') + name;
       clearTimeout(hintTimer);
       hintTimer = setTimeout(() => { if (actions.hidden) message.textContent = ''; }, 3500);
     },
     stage(name, fraction) {
+      // Late progress from parallel work must not hide a fatal retry action.
+      if (stopped || failure) return;
       original.stage(name, fraction);
-      if (stopped) return;
       last = performance.now();
       clearTimeout(retryTimer);
       queued = false;

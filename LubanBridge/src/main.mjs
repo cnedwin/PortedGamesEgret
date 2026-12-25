@@ -337,7 +337,8 @@ egret.software = software;
 
 let lastShape = '';
 const loading = typeof document !== 'undefined' ? document.getElementById('loading') : null;
-await play({
+const openUi = globalThis.egretLaunch?.withUiFallback?.(play) ?? play;
+await openUi({
   width: 1280,
   height: 720,
   portrait: { width: 720, height: 1280 },

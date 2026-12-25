@@ -164,6 +164,30 @@ test('touch and keyboard driving work without the optional Gamepad API', () => {
   }
 });
 
+test('one pad read per frame, including denied and oversized samples, with no stuck throttle', () => {
+  let reads = 0;
+  const pad = { index: 0, id: 'wheel', mapping: 'standard', connected: true, buttons: [], axes: [0, -1] };
+  const restore = browserWithNavigator({ getGamepads() {
+    if (++reads === 3) throw new DOMException('Denied', 'SecurityError');
+    return [pad];
+  } });
+  let input;
+  try {
+    input = createDriveInput();
+    assert.equal(input.poll(.016, 1).throttle, 1);
+    pad.axes = Array(18).fill(0);
+    assert.equal(input.poll(.016, 2).throttle, 0);
+    input.touch.throttle = .6;
+    assert.equal(input.poll(.016, 3).throttle, .6);
+    pad.axes = [0, -1];
+    assert.equal(input.poll(.016, 4).throttle, 1);
+    assert.equal(reads, 4);
+  } finally {
+    input?.dispose();
+    restore();
+  }
+});
+
 test('a browser with a Gamepad API still polls native pads', () => {
   let reads = 0;
   const restore = browserWithNavigator({ getGamepads() { ++reads; return []; } });

@@ -10,9 +10,9 @@
     "minify": true,
     "keepNames": true
   },
-  "entry": "main-WP3OE2IW.mjs",
+  "entry": "main-ACL7ODXX.mjs",
   "startupPreloads": [
-    "main-WP3OE2IW.mjs",
+    "main-ACL7ODXX.mjs",
     "chunk-2PKRZAXY.mjs",
     "chunk-3IYJPKCS.mjs",
     "chunk-3KTKN4PH.mjs",
@@ -42,13 +42,13 @@
     "chunk-U2DQ4L7A.mjs"
   ],
   "inputs": {
-    "index.html": "03ba0a4899b54d632a0ae8087fe18660a581cb055bc137cb443dd58c554202d3",
+    "index.html": "d2d7b6f1ee75475b5a24e50f7e2ebdebab4d757275b559f556aa800f99fa5777",
     "src/asset-url.mjs": "6507b8239b7c243f95b36211159057a359c93e12d4036cc44cd94ce054beaff2",
     "src/audio/sound.mjs": "656f3c26b9167a182838ad83ed0af1fdef82b5c3c1397fbe0e310b93b806d10b",
     "src/audio/synth.mjs": "ad70799fdda71bff8fac676f670334c7ba20699a0dc3fd91878b821aedb17914",
     "src/hud.mjs": "eb881c805549832687369efd03afdd91949e73bf61b08d4c12e0c1d74237e9ec",
     "src/i18n.mjs": "3ede73541024e41551a0751e92e12bf3e9dafbc4067b0d9e2c5f34a1f722eaf8",
-    "src/input.mjs": "0a186ee01ab10ddbf71f989302042f56ebc428f7e65973559313ae506cc42c08",
+    "src/input.mjs": "5f5875ca6329c7bcd9e01ec1013c7c1b881f504fe657763b093eaa5cfcec27ad",
     "src/main.mjs": "370bd55626ad882ca0b8c3459ec9194be1064d42f1493a0f4e5e9ba1df69294f",
     "src/play.mjs": "d845ed5370d0f388158363b497bdbe9f17465351799d28f10772655e2a44ba64",
     "src/saves.mjs": "69a24839095aab0eb6e4002e2a3585c6b0d94e9c764f23ef29bfc2f219304e6a",
@@ -594,7 +594,7 @@
     "chunk-X3BUXSDR.mjs": "8dc8f879ae6696ce0a6037723351f22b3e94449c4b671ade882b9ff931ab136a",
     "chunk-XIBJNAEC.mjs": "075fb2c62d2c5b40dff64eb6a5476d07ef90e8d9aa4e0f02287345a555fc4421",
     "chunk-ZFN5K2PM.mjs": "0c2e88f05e139cf4041d18cc895e5c30f6cdaea69b1122c06de175684ccb5359",
-    "main-WP3OE2IW.mjs": "ca522e33cb1cb86f6a98467721d2e96baae6dcbc797aaa76ef05c58a23e8e2d9"
+    "main-ACL7ODXX.mjs": "501b6c13eb901e98b20d5959fcc6471a8602571fb96eb940fde397d00f5431f7"
   },
   "graph": {
     "chunk-L7AAQ2YZ.mjs": {
@@ -1028,7 +1028,7 @@
         }
       ]
     },
-    "main-WP3OE2IW.mjs": {
+    "main-ACL7ODXX.mjs": {
       "entryPoint": "src/main.mjs",
       "imports": [
         {

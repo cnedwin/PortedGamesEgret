@@ -10,10 +10,16 @@ import {textFor} from './i18n.mjs';
 import {menus} from './folios.mjs';
 import {hud} from './running.mjs';
 import {loadSign,prepareSigns,drawSign} from './signs.mjs';
+import {overlayBudget} from './surface-budget.mjs';
 
-export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
+export async function createPressUI(canvas,dispatch,fail=console.error,warn,compatibility=false) {
+  // Reuse the context already opened by the world. A second full-size HUD
+  // can exceed a driver limit even when the 3D renderer fits its own target.
+  const gl=canvas.getContext('webgl2');
+  const {pixelRatio,edge}=overlayBudget(canvas.getBoundingClientRect(),
+    gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_VIEWPORT_DIMS),compatibility);
   const overlay=await createWorld3DOverlay(canvas,{
-    width:1280,height:720,portrait:{width:450,height:800},fit:'expand',pixelRatio:2,
+    width:1280,height:720,portrait:{width:450,height:800},fit:'expand',pixelRatio,
     blendSpace:'srgb',passThrough:true,renderMode:'on-demand',webgl2PageBatching:'single-page',
     hover:true,onError:fail,
   });
@@ -34,10 +40,10 @@ export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
     // Only the upper readouts change every frame. A narrow, noninteractive
     // second stage keeps the same pixel grid without resolving a phone-sized
     // transparent canvas on each timer tick.
-    if(matchMedia('(pointer: coarse)').matches&&devicePixelRatio>=1.75&&stripWidth>1) {
+    if(!compatibility&&matchMedia('(pointer: coarse)').matches&&devicePixelRatio>=1.75&&stripWidth>1&&stripWidth*pixelRatio<=edge) {
       try {
         strip=await createWorld3DOverlay(overlay.canvas,{
-          width:stripWidth,height:stripHeight,fit:'stretch',pixelRatio:2,
+          width:stripWidth,height:stripHeight,fit:'stretch',pixelRatio,
           blendSpace:'srgb',passThrough:false,renderMode:'on-demand',webgl2PageBatching:'single-page',
           onError:fail,
         });

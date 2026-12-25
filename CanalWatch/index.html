@@ -119,7 +119,17 @@
   addEventListener('error', onError, true);
   addEventListener('unhandledrejection', fail);
   globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail, alternate };
-})("汴京·漕运风云","Bianjing · Tides of the Canal","#081920","#21535a","#ffda94","CanalWatch");</script>
+})("汴京·漕运风云","Bianjing · Tides of the Canal","#081920","#21535a","#ffda94","CanalWatch");
+globalThis.egretLaunch.withUiFallback = function withUiFallback(play) {
+  return async options => {
+    try { return await play(options); }
+    catch (error) {
+      if (options.canvas || (options.backend ?? 'auto') !== 'auto' ||
+          error?.code !== 'ENGINE_START_FAILED' || error.cause?.code !== 'WEBGPU_START_FAILED') throw error;
+      return play({ ...options, backend: 'webgl2' });
+    }
+  };
+};</script>
 <!-- /egret-launch -->
   <link rel="icon" href="data:,">
   <link rel="preload" data-launch-backdrop href="assets/canal-dusk.webp" as="image" fetchpriority="high">
@@ -171,7 +181,7 @@
   <noscript>这个游戏需要 JavaScript · This game needs JavaScript.</noscript>
   <script type="module">
     const query = new URLSearchParams(location.search);
-    const entry = query.get('source') === '1' ? './src/main.mjs' : './bundle/game-2YLRWUW3.mjs';
+    const entry = query.get('source') === '1' ? './src/main.mjs' : './bundle/game-IEGINGPG.mjs';
     try {
       await import(entry);
     } catch (error) {

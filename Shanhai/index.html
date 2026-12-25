@@ -10,11 +10,36 @@
 // Begin both large transfers before waiting for the stylesheet. The file://
 // edition strips this block because all of its resources are embedded.
 window.egretGame={};
-if(typeof DecompressionStream==='function'&&!new URLSearchParams(location.search).has('source')){
+// A slow response may still be advancing. Stop only after a full interval
+// without payload bytes, including when the server never sends headers.
+async function launchBlob(file,idle,limit,report){
   const abort=new AbortController();
-  const timer=setTimeout(()=>abort.abort(),20000);
-  window.egretGame.stopTimer=()=>clearTimeout(timer);
-  window.egretGame.chapter=fetch('./bundle/chapter.gz?v=2052a8b876ff',{priority:'high',signal:abort.signal}).catch(()=>null);
+  let timer,received=0;
+  function arm(){
+    clearTimeout(timer);
+    timer=setTimeout(()=>abort.abort(),idle);
+  }
+  arm();
+  try{
+    const response=await fetch(file,{priority:'high',signal:abort.signal});
+    if(!response.ok||!response.body)throw Error('Launch HTTP '+response.status);
+    const total=Number(response.headers.get('content-length'))||0;
+    if(total>limit)throw Error('Launch size limit');
+    const stream=response.body.pipeThrough(new TransformStream({
+      transform(chunk,output){
+        if(!chunk.length)return;
+        received+=chunk.length;
+        if(received>limit)throw Error('Launch size limit');
+        arm();
+        report?.(received,total);
+        output.enqueue(chunk);
+      }
+    }),{signal:abort.signal});
+    return await new Response(stream).blob();
+  }finally{clearTimeout(timer);abort.abort()}
+}
+if(typeof DecompressionStream==='function'&&!new URLSearchParams(location.search).has('source')){
+  window.egretGame.chapter=launchBlob('./bundle/chapter.gz?v=2052a8b876ff',20000,8*1024*1024).catch(()=>null);
 }
 // Safari can download a large, in-flight fetch preload a second time. Start
 // exactly one request in parallel with the module and hand it to Egret once.
@@ -31,29 +56,49 @@ window.egretGame.warrior=new Promise(resolve=>{
   window.egretGame.receivingHero=true;
   const request=new XMLHttpRequest(),limit=3*1024*1024;
   const file=['./assets/wuzu.glb','./assets/heroes/youxia.glb','./assets/heroes/fangshi.glb','./assets/heroes/wuzhu.glb'][heroIndex];
-  function settle(result){
+  let started;
+  async function settle(result,retry=true){
+    // The published edition resolves the logical GLB through a checked pack
+    // transport. Only retry a failed transfer, never duplicate a healthy XHR.
+    if(result.error&&retry&&typeof pagesAssets!=='undefined'){
+      try{
+        const info=pagesAssets.locate(file);
+        if(!info||info.length>limit)throw result.error;
+        const blob=await launchBlob(file,30000,limit,(loaded,total)=>{
+          Object.assign(transfer,{loaded,total});
+          transfer.paint?.();
+        });
+        if(!blob.size||blob.size!==info.length)throw Error('Invalid warrior size');
+        Object.assign(transfer,{loaded:blob.size,total:blob.size,done:true});
+        transfer.paint?.();
+        result={blob};
+      }catch(error){result={error}}
+    }
     delete window.egretGame.receivingHero;
     resolve(result);
   }
   request.onload=()=>{
     const blob=request.response;
     if(request.status<200||request.status>=300)return settle({error:Error('Warrior HTTP '+request.status)});
-    if(!blob?.size||blob.size>limit)return settle({error:Error('Invalid warrior asset')});
+    if(!blob?.size||blob.size>limit)return settle({error:Error('Invalid warrior asset')},false);
     transfer.done=true;
     transfer.paint?.();
     settle({blob});
   };
   request.onprogress=e=>{
     if(e.loaded>limit||e.lengthComputable&&e.total>limit){request.abort();return}
+    // XHR timeout is counted from send(), even when changed in flight.
+    if(e.loaded>transfer.loaded)request.timeout=30000+Math.max(0,Date.now()-started);
     transfer.total=e.lengthComputable?e.total:0;
     transfer.loaded=e.loaded;
     transfer.paint?.();
   };
-  request.onabort=request.onerror=request.ontimeout=e=>settle({error:Error('Warrior '+e.type)});
+  request.onabort=request.onerror=request.ontimeout=e=>settle({error:Error('Warrior '+e.type)},e.type!=='abort');
   try{
     request.open('GET',file);
     request.responseType='blob';
     request.timeout=30000;
+    started=Date.now();
     request.send();
   }catch(error){settle({error})}
 });
@@ -164,8 +209,8 @@ async function enter(){
     try{
       const data=await window.egretGame.chapter;
       delete window.egretGame.chapter;
-      if(!data?.ok||!data.body)throw Error('Compressed entry unavailable');
-      const stream=data.body.pipeThrough(new DecompressionStream('gzip'));
+      if(!data?.size)throw Error('Compressed entry unavailable');
+      const stream=data.stream().pipeThrough(new DecompressionStream('gzip'));
       const bytes=await new Response(stream).arrayBuffer();
       url=URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}));
       return await import(url);
@@ -173,8 +218,6 @@ async function enter(){
       // A runtime exception must not start a second renderer.
       if(url&&error.name!=='TypeError'&&error.name!=='SyntaxError')throw error;
     }finally{
-      window.egretGame.stopTimer?.();
-      delete window.egretGame.stopTimer;
       if(url)URL.revokeObjectURL(url);
     }
   }

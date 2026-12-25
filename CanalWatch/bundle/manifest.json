@@ -1,7 +1,7 @@
 {
   "engine": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "esbuild": "0.28.2",
-  "entry": "game-2YLRWUW3.mjs",
+  "entry": "game-IEGINGPG.mjs",
   "river": "chunk-DNZICAEU.mjs",
   "worker": "score-Y7HEUDAL.mjs",
   "assets": {
@@ -18,7 +18,7 @@
     "src/hud-text-gate.mjs": "1ccbb6af4b35596f14321d9f3bf5aee893159bf2da98f240ded38152cdbed4fe",
     "src/i18n.mjs": "a6828efd346fc54faaa2bde82c5f01f2ad2ac49186ae6e75d7688670b8eb1af2",
     "src/landing-preview.mjs": "5aeaa77b484410d68c552b6cc18536f7f268c333d779a52a1afdb6a97e563d18",
-    "src/main.mjs": "b117033373d781445d871feb9f351f643f580ad507ae60d62e99a15a72aa308c",
+    "src/main.mjs": "3c085342228e6740baab115c498c01a55069bd07f985a016f4afc4968094e7e3",
     "src/motion.mjs": "4ac2489b478ab8bea312be39e1b4283e4c66ff9ae9e187f39b6e23274b719fe7",
     "src/native-field-ui.mjs": "6e3473c43d44f1400bb9ae579b7f4e9bf1bc836b95be33be73022ebea437c2dd",
     "src/native-layout.mjs": "4cb0875f939edb0e4ec61b2e944d561e23a53d68ea178cb1614ec638bcc618c7",
@@ -498,7 +498,7 @@
     "vendor/runtime/dist/ui/index.js": "76737d1de0ff358cd0c9be73f4081b9046c7c9a3efee408233f5939d9ea34537",
     "vendor/runtime/dist/ui/layout.js": "7c2f97b10fef3cb70c9903044f3213989fc0c78a80c5ef58414a5207f5d9d24b",
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2",
-    "index.html": "e01bc2b1b4b010d6402ebe77e7014cef91993bdedf7cae7a3981fcb4f38918eb"
+    "index.html": "b59f331d81a03d5349ff215075a53a5a1a4aa6134ed6dc5987fba5d7db1d8dcb"
   },
   "outputs": {
     "score-Y7HEUDAL.mjs": "5cdc6b8f9e2b38d25489d812f6f1cd8ccba0358180b1f6604f235e29a7a3200a",
@@ -517,7 +517,7 @@
     "chunk-PKNWUGRK.mjs": "13f91d3d36be290854db365fe381d00d6796188ad63b236481124b41579ce780",
     "chunk-W7VH7XXE.mjs": "54ee02977602112088f565c7d8b470100c850fc7361ce1554099eb18316b078f",
     "chunk-5MCUIT2B.mjs": "02d209229449ac50d88b244b3d619984a650cc95d7f00f3b90110a2ff4b00887",
-    "game-2YLRWUW3.mjs": "0883018123c181348873e81d9e3a98be91cf3c8afdf1b2cc52eb02879e275e2c",
+    "game-IEGINGPG.mjs": "ffcc919fef1e76585b071ebb4ef032860dcaa32f65e1fce0294d9b8977fb34ce",
     "chunk-LGVBUR2G.mjs": "033d400a3376d1665fc0b4eae48975ccde36cc75ba9fb0b5e1d6c99e20d06177",
     "chunk-AP7SVBL7.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "chunk-4HISMNNR.mjs": "36130296689fe2c87f809c5583cc08f03d514ad207765f9815c95acba6539307",

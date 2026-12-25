@@ -15,9 +15,11 @@ import {createPressUI} from './ui/press-ui.mjs';
 
 const canvas=document.querySelector('#stage'),label=document.querySelector('#loading');
 const params=new URLSearchParams(location.search),profile=params.has('profile');
+const compatibility=params.get('compat')==='1';
 const status={ready:false,error:null,frames:0,loaded:0,input:[],delta:[],warnings:[]};
 globalThis.egretGame={status};
 function fail(error){
+ if(status.error)return;
  const launch=globalThis.egretLaunch;
  if(launch?.fatal)launch.fatal(error);
  else launch?.fail();
@@ -49,11 +51,11 @@ async function boot(){
  // On dense touch screens the world pass already draws above CSS
  // resolution. Filter its edges once, before the crisp 2D overlay.
  const touchAA=matchMedia('(pointer: coarse)').matches&&devicePixelRatio>=1.75;
- const renderer=scope.use(createWebGL2Renderer3D({canvas,antialias:!touchAA,toneMapping:'aces',onContextRestored:discardGhost}));
+ const renderer=scope.use(createWebGL2Renderer3D({canvas,antialias:!touchAA&&!compatibility,shadows:!compatibility,toneMapping:'aces',onContextRestored:discardGhost}));
  const scene=new Scene3D(),camera=createPerspectiveCamera3D({fov:55,near:.068,far:460});
  scene.addChild(camera);
  const warn=message=>status.warnings.push(message);
- const uiWork=createPressUI(canvas,dispatch,fail,warn);
+ const uiWork=createPressUI(canvas,dispatch,fail,warn,compatibility);
  const fox=createFox(),trail=createTrail(scene);
  scene.addChild(fox.root);
  let s,world,press,shade,trace=[],time=0,cover=1,cx=0,cy=0,lift=0,lead=0,drift=0,yaw=Math.PI,resetCamera=false,stampAge=1;
@@ -72,12 +74,17 @@ async function boot(){
   else if(!live())ui?.command(key);
  },()=>{if(live())dispatch('pause');},()=>ui.pad());
  function live(){return mode==='play'||mode==='fall';}
+ function scenery(chapter){
+  const environment=createWorld(scene,renderer,{touchAA,chapter,reduced:opt.reducedMotion});
+  if(compatibility)renderer.postProcess.enabled=false;
+  return environment;
+ }
  function load(index,q=null,rebuild=false){
   const old=s?.course,course=old?.index===index?old:buildCourse(index);
   s=(q&&resume(course,q))||createRun(course);
   s.resumed=!!q;s.stamp=0;
   if(old?.chapter!==course.chapter||rebuild){
-   world?.dispose();world=createWorld(scene,renderer,{touchAA,chapter:course.chapter,reduced:opt.reducedMotion});
+   world?.dispose();world=scenery(course.chapter);
   }
   if(old!==course||rebuild){
    press?.dispose();press=createPress(scene,course,{reduced:opt.reducedMotion});
@@ -123,7 +130,7 @@ async function boot(){
    if(value==='language'){opt.language=opt.language==='zh'?'en':'zh';syncLanguage();}
    else opt[value]=!opt[value];
    if(value==='reducedMotion'){
-    world.dispose();world=createWorld(scene,renderer,{touchAA,chapter:s.course.chapter,reduced:opt.reducedMotion});
+    world.dispose();world=scenery(s.course.chapter);
     press.dispose();press=createPress(scene,s.course,{reduced:opt.reducedMotion});
    }
    save.save();
@@ -250,16 +257,21 @@ async function boot(){
  const record=data.records[data.checkpoint?.index??0];
  // The actor is attached only after preparation, and only if still current.
  warmGhost(record?.revision===s.course.revision?record.trace:null);
- ui=await uiWork;
+ function dispose(){
+  controls.dispose();ui?.dispose();discardGhost();fox.dispose();trail.dispose();press.dispose();world.dispose();scope.dispose();engine.dispose?.();
+ }
+ try { ui=await uiWork; }
+ catch(error){fail(error);dispose();return;}
+ if(status.error){dispose();return;}
  globalThis.egretLaunch?.stage('ui');
  score?.sync(mode,opt);
- createWorld3DView(engine,scope,{scene,camera,renderer,maxPixelRatio:1.75,updateParticles:false,onUpdate:frame,onError:fail});
+ createWorld3DView(engine,scope,{scene,camera,renderer,maxPixelRatio:compatibility?1:1.75,updateParticles:false,onUpdate:frame,onError:fail});
  globalThis.egretGame={status,get mode(){return mode;},get screen(){return mode;},get ready(){return status.ready;},
   get game(){return s;},get info(){return renderer.info;},get progress(){return data;},ui};
  window.addEventListener('pagehide',event=>{
   if(live())dispatch('pause');
   if(event.persisted)return;
-  controls.dispose();ui.dispose();discardGhost();fox.dispose();trail.dispose();press.dispose();world.dispose();scope.dispose();engine.dispose?.();
+  dispose();
  });
  startWorld3DLoop(engine,fail);
 }

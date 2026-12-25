@@ -111,6 +111,17 @@ test('a browser blocking the gamepad API still accepts keyboard input', t => {
   assert.equal(input.read().attack, true);
 });
 
+test('unsupported pad dimensions release a held jump and leave touch available', t => {
+  const { input, pad, touch } = controls(t);
+  pad('a');
+  assert.equal(input.read().jumpHeld, true);
+  navigator.getGamepads = () => [{ index: 0, id: 'large', mapping: 'standard', axes: Array(18).fill(0), buttons: [] }];
+  input.poll(32);
+  assert.equal(input.read().jumpHeld, false);
+  touch('begin', 2, 'attack');
+  assert.equal(input.read().attack, true);
+});
+
 const yard = flatLevel(1920);
 function steps(hero, count, press = {}) {
   const events = [];

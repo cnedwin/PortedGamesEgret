@@ -94,7 +94,8 @@ async function startEngine(typeface) {
   const host = $('#stage'), box = host.getBoundingClientRect();
   const initial = planScreen({ box, design: STAGE, portrait: PORTRAIT, fit: 'expand' });
   const semantics = createUiSemantics({ maxNodes: 1024 }), bridge = bridgeUiSemantics(semantics);
-  const game = await play({
+  const openUi = globalThis.egretLaunch?.withUiFallback?.(play) ?? play;
+  const game = await openUi({
     fontFamily: SCREEN_FONT,
     ...STAGE, portrait: PORTRAIT, fit: 'expand',
     pixelRatio: displayPixelRatio(initial.scale, window.devicePixelRatio, Math.min(box.width, box.height) < TABLET_SHORT_SIDE),

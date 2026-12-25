@@ -15,7 +15,7 @@ export function createInput(canvas) {
   let lookX = 0, lookY = 0, zoom = 0, slamQueued = false, mouseButtons = 0, dragging = false;
   let touchForward = 0, touchRight = 0, sampledTouchJump = false;
   let lookOwner, lastX, lastY, touchLookX = 0, touchLookY = 0, releasedLookX = 0, releasedLookY = 0;
-  let previousPad = new Set(), gamepadMode = false;
+  let previousPad = new Set(), gamepadMode = false, padBlocked = false;
   const padNeedsRelease = new Set();
   const input = {
     forward: 0, right: 0, jump: false, slam: false, roll: false, lookX: 0, lookY: 0, zoom: 0,
@@ -184,7 +184,15 @@ export function createInput(canvas) {
 
   /** Sample devices once per frame. Menu commands stay available while play input is cleared. */
   input.poll = () => {
-    const gamepad = Array.from(navigator.getGamepads?.() ?? []).find(entry => entry?.connected);
+    let gamepad;
+    if (!padBlocked) {
+      try {
+        gamepad = Array.from(navigator.getGamepads?.() ?? []).find(entry => entry?.connected);
+      } catch (error) {
+        if (error?.name !== 'SecurityError' && error?.name !== 'NotAllowedError') throw error;
+        padBlocked = true;
+      }
+    }
     const pad = new Set();
     if (gamepad) gamepad.buttons.forEach((button, i) => { if (button.pressed) pad.add(i); });
     const edge = i => pad.has(i) && !previousPad.has(i);

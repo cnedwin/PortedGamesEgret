@@ -159,8 +159,18 @@ async function show(name, options) {
 
 let sinceSync = 0,
   lastFocus = '';
+let padBlocked = false;
 function frame(seconds) {
-  browserActions.poll();
+  // poll() reads only gamepads. Key and pointer listeners stay connected.
+  if (!padBlocked) {
+    try {
+      browserActions.poll();
+    } catch (error) {
+      if (error?.name !== 'SecurityError' && error?.name !== 'NotAllowedError') throw error;
+      padBlocked = true;
+      actions.releaseAll();
+    }
+  }
   if (actions.justPressed('back')) {
     if (settings?.open) settings.close();
     else screen?.escape?.();

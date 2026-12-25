@@ -140,7 +140,7 @@ async function loadArt(game) {
 }
 
 /** Make the view for the screen's current shape: a new canvas, a new game, the same app and save. */
-async function boot() {
+async function boot(backend = params.get('backend') ?? 'auto') {
   const tall = frameHost.clientHeight >= frameHost.clientWidth * 0.9;
   // A tall stage takes the screen's own shape, up to a modern phone's: the extra height goes under the road, where
   // the thumbs are.
@@ -151,16 +151,11 @@ async function boot() {
   canvas.tabIndex = 0;
   frameHost.querySelector('#stage')?.remove();
   frameHost.append(canvas);
-  // The road keeps the size and place of the canvas, which the game fits into the frame.
-  new ResizeObserver(() => {
-    road.style.width = canvas.style.width;
-    road.style.height = canvas.style.height;
-  }).observe(canvas);
   app.game = await createBrowserGame({
     canvas,
     width: app.stage.width,
     height: app.stage.height,
-    backend: params.get('backend') ?? 'auto',
+    backend,
     fit: 'contain',
     fitTo: frameHost,
     // Clear to nothing: behind the menus the page shows the night's road as the canvas's CSS background.
@@ -169,13 +164,23 @@ async function boot() {
     stats: params.has('stats'),
     autoStart: false,
     update: (seconds) => frame(Math.min(seconds, 1 / 20))
+  }).catch(error => {
+    if (backend !== 'auto' || error?.code !== 'ENGINE_START_FAILED' || error.cause?.code !== 'WEBGPU_START_FAILED') throw error;
+    return null;
   });
+  if (!app.game) return boot('webgl2'); // Replaces the canvas bound to WebGPU.
+  const roadSize = new ResizeObserver(() => {
+    road.style.width = canvas.style.width;
+    road.style.height = canvas.style.height;
+  });
+  roadSize.observe(canvas);
+  app.game.scope.use({ dispose: () => roadSize.disconnect() });
   app.canvas = canvas;
   globalThis.egretLaunch?.stage('assets');
   app.sound = await createSound(app.game.scope, { on: settings.sound });
   // A gamepad is optional hardware; touch and keyboard remain usable without the browser API.
   app.pads = typeof globalThis.navigator?.getGamepads === 'function'
-    ? app.game.scope.use(createBrowserGamepadInput({ onError: (cause) => console.warn('gamepad', cause) }))
+    ? app.game.scope.use(createBrowserGamepadInput({ optional: true, onError: (cause) => console.warn('gamepad', cause) }))
     : null;
   [app.art, app.bowMaterial] = await Promise.all([loadArt(app.game), prepareCrossbow(app.game)]);
   projection = app.game.scope.use(createBrowserSemantics({ semantics: app.semantics, canvas, width: app.stage.width, height: app.stage.height, label: t('stage'), onError: (cause) => console.warn('semantics', cause) }));
@@ -187,9 +192,21 @@ async function boot() {
 
 let sinceSync = 0,
   lastFocus = '';
+let padBlocked = false;
 function frame(seconds) {
-  browserActions.poll();
-  app.pads?.poll();
+  // poll() reads only gamepads. Key and pointer listeners stay connected.
+  if (!padBlocked) {
+    try {
+      browserActions.poll();
+      app.pads?.poll();
+    } catch (error) {
+      app.pads?.input.release();
+      if (error?.name === 'SecurityError' || error?.name === 'NotAllowedError') {
+        padBlocked = true;
+        actions.releaseAll();
+      } else if (error?.code !== 'GAMEPAD_SAMPLE') throw error;
+    }
+  }
   if (actions.justPressed('pause') && screen?.pause) screen.pause();
   else if (actions.justPressed('back')) screen?.escape?.();
   if (actions.justPressed('confirm')) screen?.confirm?.();
