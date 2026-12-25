@@ -10,6 +10,9 @@ function roadKind(mesh, material) {
   if (material.shading !== 'standard' || !geometry.getAttribute('normal')) return;
   if (mesh instanceof Water3D) return 'water';
   if (material.splat) return 'terrain';
+  // Bundle colour and object-space weave need a dedicated variant in
+  // both the main camera and the ford mirror, before the first journey.
+  if (mesh.isInstanced && material.shader?.key === 'surface-cloth-object') return 'tea-bundles';
   if (material.shader) return;
   const colored = material.vertexColors && geometry.getAttribute('color');
   const double = material.side === 'double';
@@ -30,7 +33,7 @@ function roadKind(mesh, material) {
   }
 }
 
-const depthKinds = new Set(['plain', 'painted', 'painted-instances', 'tinted-instances', 'board', 'boards', 'flags']);
+const depthKinds = new Set(['plain', 'painted', 'painted-instances', 'tinted-instances', 'tea-bundles', 'board', 'boards', 'flags']);
 
 /** Give the loading page a frame between groups, including on drivers without parallel linking. */
 export function createProgramBatcher(renderer, waitForPaint) {

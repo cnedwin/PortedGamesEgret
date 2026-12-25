@@ -4,7 +4,7 @@ import '../vendor/node-register.mjs';
 
 const { Sprite } = await import('@egret/engine');
 const { glyph, ridge } = await import('../src/ui/engraving.mjs');
-const { remainingClock, surfaceNotice } = await import('../src/ui/hud.mjs');
+const { remainingClock, surfaceNotice, trailPace, paintPaceLamp } = await import('../src/ui/hud.mjs');
 const { nearStation } = await import('../src/ui/markers.mjs');
 
 test('a rush order counts down to zero with no missing second or negative time', () => {
@@ -44,4 +44,16 @@ test('each dashboard mark is drawn by Egret within the 40-unit engraving area', 
   ridge(sprite.graphics, 0, 0, 0xffffff);
   assert.ok(sprite.width >= 75 && sprite.width <= 80);
   sprite.dispose();
+});
+
+test('the trail lamp reacts at the exact seal thresholds and clears off the detour', () => {
+  const lamp = new Sprite();
+  for (const [speed, expected] of [[11.99,'slow'], [12,'steady'], [48,'steady'], [48.01,'fast']]) {
+    const state = trailPace(true, speed);
+    assert.equal(state, expected);
+    paintPaceLamp(lamp.graphics, state);
+    assert.ok(lamp.width > 20 && lamp.width < 29 && lamp.height < 23);
+  }
+  paintPaceLamp(lamp.graphics, trailPace(false, 36));
+  assert.equal(lamp.width, 0);
 });

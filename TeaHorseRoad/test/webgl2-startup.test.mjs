@@ -7,7 +7,7 @@ const completion = 0x91b1;
 
 function fixture(extension) {
   let ready = false, regionBytes;
-  const calls = [];
+  const calls = [], probes = [];
   let attributes;
   const canvas = {
     width: 8, height: 8,
@@ -28,6 +28,14 @@ function fixture(extension) {
     getUniformIndices: (_program, names) => names.map((_, index) => index),
     getActiveUniforms: (_program, indices) => indices.map(index => index * 16),
     getExtension(name) {
+      // Engine 7.5 probes compressed page formats before linking. Model
+      // a device without them and still reject unexpected extension names.
+      if (probes.length < 3) {
+        assert.equal(name, ['WEBGL_compressed_texture_astc', 'EXT_texture_compression_bptc',
+          'WEBGL_compressed_texture_etc'][probes.length]);
+        probes.push(name);
+        return null;
+      }
       assert.equal(name, 'KHR_parallel_shader_compile');
       return extension ? { COMPLETION_STATUS_KHR: completion } : null;
     },
@@ -52,15 +60,16 @@ function fixture(extension) {
       return param === completion ? ready : true;
     }
   }, { get: (target, key) => target[key] ?? (() => {}) });
-  return { calls, canvas, complete() { ready = true; } };
+  return { calls, probes, canvas, complete() { ready = true; } };
 }
 
 test('the public host submits every link before polling and validates only completed programs', async () => {
-  const { canvas, calls, complete } = fixture(true);
+  const { canvas, calls, probes, complete } = fixture(true);
   const host = createSharedWebGL2Host({ canvas, enableEffects: true });
   try {
     const pending = host.start();
     await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(probes.length, 3);
     assert.deepEqual(calls.slice(0, 8), Array(8).fill('link'));
     assert.ok(calls.slice(8).length >= 8 && calls.slice(8).every(call => call === 'completion'));
     complete();

@@ -14,6 +14,7 @@ import {
   createLatheGeometry3D,
   createSphereGeometry3D,
   createStandardMaterial3D,
+  createSurfaceMaterial3D,
   createTorusGeometry3D
 } from '@egret/engine/world3d';
 
@@ -544,7 +545,12 @@ export function createTruckModel(livery) {
   root.addChild(new Mesh3D(markerLampGeometry(), markers));
 
   // Two layers. Removing instances starts with the topmost bundles at the rear.
-  const tea = once('tea-material', () => createStandardMaterial3D({ vertexColors: true, roughness: 0.92 }));
+  // Coarse woven wraps turn with each bundle, even when a truck rolls.
+  // Keep the darker folds, ties and tea seals in the vertex colours.
+  const tea = once('tea-material', () => createSurfaceMaterial3D({
+    surface: 'cloth', space: 'object', scale: 19, strength: .38, bump: .14,
+    vertexColors: true, roughness: 0.92
+  }));
   const cargo = new InstancedMesh3D(teaGeometry(), tea, TRUCK.cargoSlots);
   cargo.castShadow = true;
   const shades = [[1, 1, 1], [0.85, 0.9, 0.77], [0.99, 0.86, 0.68], [0.89, 0.96, 0.83], [0.79, 0.83, 0.71]];

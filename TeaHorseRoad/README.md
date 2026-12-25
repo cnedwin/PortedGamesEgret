@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《茶马古道》是一款基于[新白鹭引擎 7.3.1](https://github.com/cnedwin/Egret_rebuild)的 3D 越野运输游戏。三辆六轮货车、七十二捆普洱茶砖，从滇南茶山出发，过水车旁的浅滩、金沙峡谷的吊桥和梅里雪山的垭口，终点是高原驿站。你驾驶头车，另外两辆车自动跟随。赶时间送药材，稳住货箱运瓷器，或沿红旗拐进采茶小径，走法由你决定。
+《茶马古道》是一款基于[新白鹭引擎 7.5.0](https://github.com/cnedwin/Egret_rebuild)的 3D 越野运输游戏。三辆六轮货车、七十二捆普洱茶砖，从滇南茶山出发，过水车旁的浅滩、金沙峡谷的吊桥和梅里雪山的垭口，终点是高原驿站。你驾驶头车，另外两辆车自动跟随。赶时间送药材，稳住货箱运瓷器，或沿红旗拐进采茶小径，走法由你决定。
 
-Tea Horse Road is a 3D off-road delivery game built with [Egret Rebuild 7.3.1](https://github.com/cnedwin/Egret_rebuild). Lead three six-wheel trucks carrying 72 bundles of Pu’er tea across a ford by a waterwheel, the suspension bridge over Jinsha Gorge and a snowy pass in the Meili Mountains. The other trucks follow your lead. Race the clock with a shipment of medicine, protect a crate of porcelain or follow the red flags into the tea gardens.
+Tea Horse Road is a 3D off-road delivery game built with [Egret Rebuild 7.5.0](https://github.com/cnedwin/Egret_rebuild). Lead three six-wheel trucks carrying 72 bundles of Pu’er tea across a ford by a waterwheel, the suspension bridge over Jinsha Gorge and a snowy pass in the Meili Mountains. The other trucks follow your lead. Race the clock with a shipment of medicine, protect a crate of porcelain or follow the red flags into the tea gardens.
 
 [在线试玩 · Play online](https://cnedwin.github.io/PortedGamesEgret/TeaHorseRoad/)
 
@@ -58,6 +58,8 @@ The table links engine features to the code that uses them. See [ENGINE-NOTES.md
 
 | 能力 · Capability | 在游戏里 · In the game | 文件 · File |
 |---|---|---|
+| `@egret/engine/world3d` · `createSurfaceMaterial3D` (7.4) | 每车最多 24 捆茶。转弯和颠簸时，编织纹路跟随每一捆的朝向。 · Up to 24 tea bundles per truck keep their individual weave as the load turns and bounces. | `src/models/truck.mjs` |
+| `@egret/engine` · `Graphics.beginRadialGradientFill` (7.5) | 寻茶支路的货单按实际车速亮灯。低于 12 公里/小时提示加速，高于 48 提示减速，范围内显示青灯。 · On the tea trail the order card signals acceleration below 12 km/h and braking above 48. It glows turquoise in range, using unrounded speed. | `src/ui/hud.mjs` |
 | `createPhysicsWorld3D` + `createVehicle3D` | 三辆车：复合形状车身、六个射线车轮（悬挂、转向、六驱）；地块的三角网碰撞体、路边树干石头、吊桥桥面是静态刚体，山匪横在路上的木头是动态刚体 · three trucks, each a compound chassis on six ray wheels with suspension, steering and six-wheel drive; terrain tiles, trunks and boulders and the bridge deck are static bodies, the logs the bandits fell across the road dynamic ones | `src/play/convoy.mjs`, `src/world/land.mjs`, `src/world/flora.mjs`, `src/world/landmarks.mjs`, `src/play/threats.mjs` |
 | `createHeightField3D` + `createTerrain3D` + `createTerrainStream3D` | 4.6 公里的路两侧，192 米一块的地形随车流式加载（高度和图层权重在 Worker 里算），分块按距离换 LOD；四层地面材质（草、土路、岩石、雪）；远处 12 公里的群山是一整块低精度地形 · terrain streamed in 192 m tiles along 4.6 km of road (heights and layer weights computed in workers), chunks switching LOD by distance; a four-layer ground (grass, earth road, rock, snow); the far mountains are one 12 km low-detail terrain | `src/world/land.mjs`, `src/world/geography.mjs`, `src/world/tileWorker.mjs` |
 | `createNavMesh3D` + `createNavCrowd3D` | 每处埋伏把那一片地形铺成导航网格，陡坡、河面、树干石头下的三角形关掉；山匪和狼是一群导航体，追最近的车、绕开障碍、彼此让开 · each ambush lays its stretch of ground as a navigation mesh with steep, wet and blocked triangles switched off; bandits and wolves are crowds of agents that run for the nearest truck round the obstacles and out of each other's way | `src/play/threats.mjs` |
@@ -144,6 +146,8 @@ node tools/make-ending.mjs http://localhost:8000/TeaHorseRoad/  # Playwright + F
 
 ## 已验证 · Verified
 
+- 白鹭 7.5.0 · 在 Windows 的无头 Chromium 156（WebGL2、SwiftShader）中单独绘制并回读装满茶捆的货车。此项未覆盖真机性能。 · On Windows, headless Chromium 156 with WebGL2 and SwiftShader rendered the loaded truck in isolation and read back the pixels. Device performance was outside this check.
+
 - **云巅之路 · Above the Clouds**　白鹭 7.2.6 本地生产包通过 77 项 Node 测试。Mac 上的 Edge 自动驾驶三车完成全程，送达 72/72 捆，集齐 7/7 路印，经过片尾与结算后可重新出发。iPhone Safari 分段驾驶，Edge 双指转向与定速、视角切换和摄影变焦通过。见 [测量方法及限制](QUALITY.md)。The Egret 7.2.6 local build passed 77 Node tests. The automated Mac Edge journey delivered 72 bundles with all seven seals and returned to a fresh journey. Physical iPhone tests covered individual stages in Safari and simultaneous touch input, camera switching and photo mode in Edge.
 
 - `node --test test/*.test.mjs`：路（长度、坡度、驿站与埋伏的次序、路面高度）、存档、合成声音、引擎副本的 import map。 · The Node tests: the road, the save, the synthesized sound and the engine copy's import map.
@@ -196,8 +200,8 @@ node tools/make-ending.mjs http://localhost:8000/TeaHorseRoad/  # Playwright + F
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），包含 Safari 负数触点修复。引擎仓库的 `tools/vendor-game.mjs` 生成副本，来源和入口见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），包含 Safari 负数触点修复。引擎仓库的 `tools/vendor-game.mjs` 生成副本，来源和入口见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The copy includes the signed Safari pointer fix in [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1). The engine's `tools/vendor-game.mjs` generates the copy. [Engine source and entry points](vendor/SOURCE.md)
+The copy includes the signed Safari pointer fix in [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0). The engine's `tools/vendor-game.mjs` generates the copy. [Engine source and entry points](vendor/SOURCE.md)
 
 入口 · Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/webgpu/world3d`, `@egret/engine/bitmapfont`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/web/semantics`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/web/game`, `@egret/engine/web/video`, `@egret/engine/web/gamepad`, `@egret/engine/input/gamepad`, `@egret/engine/text`, `@egret/engine/web/text`.

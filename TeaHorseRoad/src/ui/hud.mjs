@@ -34,6 +34,26 @@ export function remainingClock(time) {
 const stops = (...pairs) => pairs.map(([offset, color, alpha = 1]) => ({ offset, color, alpha }));
 export const HUD_SEMANTICS = 'driving-hud';
 
+// The challenge uses exact speed. 11.9 and 12 can have the same numeral
+// on the dial while only one of them earns distance towards the seal.
+export function trailPace(onTrail, kmh) {
+  if (!onTrail) return 'off';
+  return kmh < trail.min ? 'slow' : kmh > trail.max ? 'fast' : 'steady';
+}
+
+export function paintPaceLamp(g, state) {
+  g.clear();
+  if (state === 'off') return;
+  const tint = state === 'steady' ? TURQUOISE : state === 'fast' ? FLAG_RED : SAFFRON;
+  g.smoothing = .5;
+  g.beginRadialGradientFill(0, 0, 10, stops([0, PAPER, .95], [.35, tint, .96], [1, tint, 0]))
+    .drawRoundRect(-13, -10, 26, 20, 9).endFill();
+  if (state !== 'steady') {
+    const dir = state === 'slow' ? -1 : 1;
+    g.lineStyle(2, PAPER).moveTo(-5, -dir * 2).lineTo(0, dir * 3).lineTo(5, -dir * 2).lineStyle(0);
+  }
+}
+
 /**
  * Build the HUD on the engine's live stage. `stations` are `{ s, name }` along the road of `length` metres.
  * `touch` adds the on-screen controls, which write into `controls` (`steer`, `throttle`, `brake`). The callbacks are
@@ -176,6 +196,10 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     const y=touch?16:Math.sin(t)*radius;
     if(k===trail.min)ink.moveTo(x,y);else ink.lineTo(x,y);
   }
+  const lamp = orderGoal.addChild(scope.use(new Sprite()));
+  lamp.x = 15;
+  lamp.y = 17;
+  let lampState = 'off';
   const gear = bitmap(gauge, 'N', shiftX - 13, shiftY - 14, 50, 0.52, 'center');
   const speed = bitmap(gauge, '0', touch ? -53 : -70, touch ? -33 : -34, touch ? 88 : 140, touch ? 0.9 : 1, 'center');
   const odometer = bitmap(gauge, '0.00 km', -55, 44, 220, 0.5, 'center');
@@ -459,6 +483,11 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
         void roadContext.set(road);
       }
       band.visible=!!order?.onTrail;
+      const state = trailPace(band.visible, kmh);
+      if (lampState !== state) {
+        lampState = state;
+        paintPaceLamp(lamp.graphics, state);
+      }
       const orderName = touch&&hintFor>0&&s<95?(english?'Tap for jobs & tyres':'点货单换货、换胎'):english&&order?'Cargo  ·  '+order.condition+'%':order ? `${order.tag}  ·  完好 ${order.condition}%` : '货单  ·  Manifest';
       if (orderName !== status.order) {
         status.order = orderName;

@@ -140,6 +140,13 @@ test('changing orders and camera reuses the cabin and one case without duplicati
   assert.equal(model.root.children.length, outside + 2);
   assert.ok(!crate.visible && !cabin.visible);
   assert.equal(model.cargo.count, 24);
+  const weave = model.cargo.material.shader;
+  assert.equal(weave.objectSpace, true);
+  assert.equal(weave.key, 'surface-cloth-object');
+  lead.setCargo(13);
+  run(.2, { throttle: 1, steer: -.4 });
+  assert.equal(model.cargo.count, 13);
+  assert.equal(model.cargo.material.shader, weave);
 });
 
 test('loaded trucks cross both bridge lips without resetting, including at mobile frame rates', async () => {
