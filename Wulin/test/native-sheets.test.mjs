@@ -5,6 +5,7 @@ import { createSheet, SHEET_KINDS } from '../src/ui/native-sheets.mjs';
 import { createWorld, membersOf, placesOf } from '../src/core/world.mjs';
 import { SECT_BY_ID } from '../src/data/sects.mjs';
 import { RELICS } from '../src/data/extras.mjs';
+import { startGoals } from '../src/core/goals.mjs';
 import { startUnlocks } from '../src/core/unlocks.mjs';
 import { createSlots } from '../src/core/save.mjs';
 import { compile, col, scroll, text, row } from '../src/ui/native-kit.mjs';
@@ -144,9 +145,16 @@ test('the handbook exposes its first step and both footer actions without scroll
   const view=createSheet(ctx);
   assert.equal(view.children[0]._action,'guide-go');
   assert.equal(view.children[0]._data.tab,'build');
+  startGoals(ctx.world);
+  startUnlocks(ctx.world);
   // Actual short-landscape shell: title, scrollable content and a 54-unit footer.
   for(const [width,height] of [[873,325],[393,852]]){
-    const locale=createLocale(width===393?'en':'zh');
+    ctx.ui.language=width===393?'en':'zh';
+    const locale=createLocale(ctx.ui.language);
+    const view=createSheet(ctx);
+    assert.equal(view.children[0]._action,'guide-run');
+    assert.equal(view.children[0]._data.guided,'1');
+    assert.match(view.children[0].text,/1\/5/);
     const raw=col([text(view.title,{height:44}),scroll(view.children,{name:'guide-body',height:'fill',padding:3,gap:7}),scroll(view.footer,{name:'guide-footer',height:54,padding:2,gap:5})],{width:'94%',height:'96%',anchor:'center',padding:8,gap:6});
     const frame={x:0,y:0,width,height};
     const plan=planView({root:compile(raw,{translate:locale.translate}).root},{screen:frame,safe:frame,orientation:height>width?'portrait':'landscape',form:'phone'});
