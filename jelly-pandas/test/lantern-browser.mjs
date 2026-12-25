@@ -66,6 +66,8 @@ try {
   });
   assert.match(renderer, /Metal/i, 'this check requires hardware-backed Metal on the game canvas');
   assert.deepEqual(await records(), [null, null, null, null]);
+  // The first native layout can publish before the launch layer releases input.
+  await page.locator('#egret-launch').waitFor({state:'hidden'});
   await page.mouse.move(155,188);
   await page.mouse.down();
   try {
@@ -76,6 +78,8 @@ try {
   await wait(() => window.__jellyPandas.game.pandas[0].charge === 0);
   await tap(player, { id: 'menu-title-rush' });
   await wait(() => window.__jellyPandas.mode === 'play' && !!window.__jellyPandas.game.lantern);
+  await wait(() => window.__jellyPandas.ui.semantics.snapshot.nodes.some(n =>
+    n.id==='jelly-lesson' && !n.hidden && n.name.includes('WASD')));
   await page.keyboard.down('KeyW');
   await page.keyboard.down('ShiftLeft');
   try {

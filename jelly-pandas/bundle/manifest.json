@@ -7,27 +7,28 @@
     "src/festival.mjs": "caadf06ac2cb66a3622e0231eb9de6e304c89e9d8c9f969378f877d5df3f100f",
     "src/garden-pixels.mjs": "b259541a4ff14c49ae6e63168b67744ed5b989365618b36c385b5d9693f5e4c7",
     "src/garden.mjs": "c325b6307fba0bfcec76ae11414f1273e1f3e9361aca4fef12ca66e2c7656307",
-    "src/hud.mjs": "9e02020bfc6db82613f0c52ee0c08dd25572b77f6c64643a8949cc072689aa57",
+    "src/hud.mjs": "9f0e2c851c43d94ee9163f569cf860cd43f7e117310116319738d62589aff95c",
     "src/input.mjs": "632585f0f5d05e704baf5fc8b6ec5b22c1f4c133f61e0768137ef3a44fdb2f75",
     "src/island-collision.mjs": "07b03d0c6b3f6635652469f519ef89e6d489ac77664e147e17b482f153b04dda",
     "src/island.mjs": "1e770eb5f4b5e1c4c383ce8bbb80972411e3c09e783505ccfdfbe00c777ec68b",
     "src/journal.mjs": "34423ba67287df985c62eec871f4b1ae7282982ca3f583860584bbc360164dae",
-    "src/lantern-run.mjs": "c4eedfa126f08faae8c0445e340421e170f84961b67350b3b7857133a44784f5",
+    "src/lantern-run.mjs": "ddfd4e3beeb2bb83015d96d5cfb491286750f500a3aa4c97ea87e005c6c5bb09",
     "src/main.mjs": "7f0efc15e868bb8c618312385b3e6cc705b4146a121053830f0a101d1ea86fd7",
     "src/panda-charms.mjs": "d159175b64896bdb375de844ae92359f309e7d1b71a2719a0c6f4b333a112b2e",
-    "src/panda-gel.mjs": "c09e53ce73e30c86998525f67094e8c5569833f7e3aed18311561ebb6a7fa30f",
-    "src/panda.mjs": "8033be76b1ea860d6ab3d48bf5ff6d31bf2f37b005975ae8357af53c94d8c530",
+    "src/panda-gel.mjs": "48c82c9fb4ec80d32f3b6947dcce2e6f34c7748803dab5c88f9d0edb87ec18f6",
+    "src/panda.mjs": "08e5ea96f4487ae8853261e202a09f812187898a665d7371626a5d5082b7cab7",
     "src/save.mjs": "91c888c74de57e3f8852c0249f3d8349027162b33ce7b41d15b22795ee369aeb",
     "src/score.mjs": "35add3fd3db10fdf4396ddeea532b488bc60a11e9f6efdcd7ce4281780c9c14b",
     "src/sim.mjs": "e93a28ebcbc79dbfd52d40f2a27b795455be2811aa2558b4c551948d6c5fb5ae",
     "src/stats.mjs": "7c83975701e177c1a0ae0fa1e7273019d991b12c614fcbe0aaa02c7c765f2ee8",
     "src/timbres.mjs": "d10943ad8b1e8ee5c7dcdcdd0699113438bea806724e1d5110ca0083c70bf53a",
     "src/toys.mjs": "dec4d3125a8032b6fac456796e068d56360ccfd7a3b1c58a30f31456b1d72ccc",
+    "src/ui/first-run.mjs": "3e98bd50fdd3bcf90170f60dd89e5e91bca6c863ccd8b4bc43a3388984666b53",
     "src/ui/markers.mjs": "2b15e73b5dd1b314a165385d45e360191ded2223ac8b14524724d8d4d942afe2",
-    "src/ui/menus.mjs": "453d60cda38221fbef34839f7abfe1dfab3c31a47c91568b74360764a2340d94",
-    "src/ui/play-hud.mjs": "b2f9d00ba4abf7a4324cabe130f8ec60954c276805d0d0feec25bc77aa43dec8",
+    "src/ui/menus.mjs": "7305a129fc213292aadd3431743d6c0ed6ac66009657a4a5c17e4199646e4388",
+    "src/ui/play-hud.mjs": "f86aad413e3cb1d3718769360f30204f14b4ff1a4bc34019bc9ae4ea6d1414d9",
     "src/ui/stickers.mjs": "0e3195486b9f905a8cc3706b5c6b772e82476981ce80a0f71d3fd106a0375be1",
-    "src/ui/touch.mjs": "7110727cef3464cc2e17d46b605512ec5ae744662f309d062771a5f51c257340",
+    "src/ui/touch.mjs": "24306e088b9ba497fc7ade59a5c90ce3d3004b835ce2c76df7787944c92cd21c",
     "src/view.mjs": "0938128c9517a465b4dc79ed9a70889f77efe0e85fff9253d400368472520d90",
     "src/wind.mjs": "de5e267567e99da627cc4d98830b2fe30b6732c52e1ee7a09f0b19df1654d144",
     "vendor/contracts/dist/CompressedImageData2D.js": "9d4ac7988079190c4dc94966c1f128465541bde375afb1121767668528aed018",
@@ -452,6 +453,6 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2"
   },
   "outputs": {
-    "bundle/start.mjs": "dd139e1205010b46517e7ee1e32dfbef0d0ee9b699764d56913551b9c2694d56"
+    "bundle/start.mjs": "424b68c6eec7ad03d5280e1dbcbc4ca8729bbc3ce0631095bdf616f43d93e190"
   }
 }

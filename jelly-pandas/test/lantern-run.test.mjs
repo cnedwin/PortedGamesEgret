@@ -221,3 +221,40 @@ test('shared candy points scale with the party while lanterns retain their value
     assert.equal(game.lantern.score,Math.floor(110/size)+50);
   }
 });
+
+test('mixing moves lights a style bonus once per tier, only at pickup, resetting with the next set',()=>{
+  const game=lantern(), p=game.pandas[0], r=game.lantern;
+  advanceLanternRun(game);
+  const pickup=(kind)=>{
+    game.t+=.5;
+    const {x,y,z}=r.trail[0];
+    Object.assign(p,{x,y,z,rolling:kind==='roll',bumpT:kind==='bump'?.15:0,slamming:kind==='slam'});
+    touchLanterns(game,p);
+  };
+  p.rolling=true;
+  touchLanterns(game,p);
+  assert.equal(r.styles,0);
+  pickup('roll');pickup('roll');
+  assert.equal(r.bonus,110);
+  pickup('bump');pickup('bump');pickup('slam');
+  assert.equal(r.bonus,650+90+180);
+  assert.equal(r.styles,0);
+  assert.deepEqual(events(game,'lightStyle').map(e=>e.points),[90,180]);
+  assert.equal(events(game,'festival')[0].styleBonus,270);
+  game.t+=2;advanceLanternRun(game);
+  pickup('roll');
+  assert.equal(events(game,'lightStyle').length,2);
+});
+
+test('a landing that also springs off a gold drum credits the slam across every light once',()=>{
+  const game=lantern(), p=game.pandas[0], r=game.lantern;
+  r.chains=1;
+  advanceLanternRun(game);
+  const {x,y,z}=r.drum;
+  Object.assign(p,{x,y,z,grounded:true,slamming:true,rolling:true});
+  touchLanterns(game,p,3.5);
+  assert.equal(r.drums,1);
+  assert.ok(!p.slamming && r.count>1);
+  assert.equal(r.styles,4);
+  assert.equal(r.styleBonus,0);
+});

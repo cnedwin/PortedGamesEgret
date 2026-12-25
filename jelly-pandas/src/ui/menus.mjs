@@ -334,11 +334,13 @@ export function createMenus(game, { semantics, atlas, stickers, poster, locale, 
   function profile(page,w,h) {
     const index=page.model.state.skin,skin=SKINS[index],toy=TOYS[TOY_BY_KEY[skin.start]];
     const side=Math.min(48,h-8,w*.18);
+    const tip = page.art && !page.live ? (reduced ? words('Tap the panda for the 3D model','点熊猫看实机模型') :
+      words('Hold the panda to try its 3D bounce','按住熊猫试弹，松开看实机动作')) : name(PLAY_STYLES[skin.key]);
     return leaf(page,'profile',w,h,{panel:true,accent:skin.body,
-      semanticText:`${name(skin)} · ${name(toy)} · ${name(PLAY_STYLES[skin.key])}`,
+      semanticText:`${name(skin)} · ${name(toy)} · ${tip}`,
       stickers:[{key:toy.key,x:4,y:(h-side)/2-1,size:side}],
       lines:[textLine(`${name(skin)}  ·  ${name(toy)}`,side+10,4,w-side-18,16,16,C.gold,{bold:true,align:'left'}),
-        ...paragraph(name(PLAY_STYLES[skin.key]),side+10,22,w-side-16,h-27,13,C.cream,{align:'left',vcenter:true})]});
+        ...paragraph(tip,side+10,22,w-side-16,h-27,13,C.cream,{align:'left',vcenter:true})]});
   }
   // A very short landscape WebView cannot fit a poster, a four-column
   // roster and the mode buttons side by side. Keep both starts directly
@@ -788,6 +790,7 @@ export function createMenus(game, { semantics, atlas, stickers, poster, locale, 
             page.live=true;
             if(page.art)page.art.visible=page.lake.visible=false;
             paintBackdrop(page,page.layout);
+            rerender(page);
             onTitleLayout?.({portrait:page.layout.portrait,previewRect:page.layout.preview,panelRect:page.layout.panel,illustrated:false});
             publish();
           }

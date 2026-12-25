@@ -10,7 +10,7 @@ export const FESTIVAL = Object.freeze({
 export function createLanternRun() {
   return { trail: [], count: 0, chains: 0, goal: FESTIVAL.goal, streak: 0, maxStreak: 0, last: -Infinity,
     drum: null, drums: 0, perfect: 0, refresh: 0, until: 0, nextPulse: 0, bonus: 0,
-    score: 0, circuit: 0, bossCleared: false };
+    styles: 0, styleBonus: 0, score: 0, circuit: 0, bossCleared: false };
 }
 
 // Alternate arcs, slaloms and straights. Steer along the shoreline before
@@ -49,6 +49,8 @@ export function touchLanterns(game, panda, reach = 1.65) {
   const run = game.lantern;
   if (!run || !panda.human || panda.down || game.state !== 'play') return;
   // A launched panda can skim the rest of a string on the rising arc.
+  // A gold drum can change the motion mid-loop. Score the landing that reached it.
+  const style = panda.slamming ? 4 : panda.bumpT > 0 ? 2 : panda.rolling ? 1 : 0;
   const flying = panda.combo > 0 || panda.rainbow > 0;
   if (flying) reach = Math.max(reach, panda.rainbow > 0 ? 3 : 2.25);
   for (let i = run.trail.length - 1; i >= 0; i--) {
@@ -63,6 +65,18 @@ export function touchLanterns(game, panda, reach = 1.65) {
       if (d2 <= 2.15 ** 2 && panda.grounded && game.spring(panda)) {
         run.drums++;
         run.bonus += 80;
+      }
+    }
+    // One light can credit only one action. A multi-light landing cannot
+    // pay twice, and ordinary runs keep the original time and score rules.
+    if (style && !(run.styles & style)) {
+      const previous = run.styles;
+      run.styles |= style;
+      if (previous) {
+        const points = run.styles === 7 ? 180 : 90;
+        run.styleBonus += points;
+        run.bonus += points;
+        game.emit('lightStyle', a.x, a.y + .8, a.z, { points, panda: panda.index });
       }
     }
     run.count++;
@@ -86,9 +100,10 @@ export function touchLanterns(game, panda, reach = 1.65) {
       panda.hp = Math.min(panda.maxHp, panda.hp + (stillLit ? 2 : 8));
       panda.stamina = 2.5;
       game.emit('festival', panda.x, panda.y, panda.z, {
-        duration: FESTIVAL.burst, perfect, panda: panda.index, goal: run.chains === run.goal,
+        duration: FESTIVAL.burst, perfect, styleBonus: run.styleBonus, panda: panda.index, goal: run.chains === run.goal,
         tier: run.chains === 12 ? 1 : run.chains === 25 ? 2 : 0
       });
+      run.styles = run.styleBonus = 0;
     }
   }
 }
