@@ -38,7 +38,7 @@ export function drivingLayout({safe,scale,trial=false}){
     brake:spec((trial?drift:item).x-gap-secondary,secondary),item,drift};
 }
 
-export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onPause=()=>{}}={}){
+export async function createRaceHud(host,track,{language='zh',device=()=>host.metrics().touch?'touch':'keyboard',onTouch=()=>{},onPause=()=>{}}={}){
   const font=await createRaceFont(host),scope=host.scope,root=host.raceLayer;
   let lang=language==='en'?'en':'zh',touchRequested=false,pauseRequested=false,suspended=false;
   let now=0,tick=-1,bannerUntil=0,bannerStart=0,bannerData,rankAt=-10,lastRank=0;
@@ -105,6 +105,7 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
   const itemGroup=group(root),itemPanel=panel(itemGroup),itemPulse=panel(itemGroup,'seal'),empty=shape(itemGroup);
   lantern(empty.graphics,MINT);empty.alpha=.58;
   const itemIcon=font.label(itemGroup,'',0xffffff),itemCount=font.label(itemGroup,'',GOLD);
+  const useGroup=group(root),usePanel=panel(useGroup),useName=font.label(useGroup,'',GOLD),useHint=font.label(useGroup,'',PAPER);
   const coinsGroup=group(root),coinsPanel=panel(coinsGroup),coinGlyph=shape(coinsGroup),coins=font.label(coinsGroup,'',GOLD);
   coin(coinGlyph.graphics);
   const speedGroup=group(root),speedPanel=panel(speedGroup),speed=font.label(speedGroup),speedUnit=font.label(speedGroup,'',MINT);
@@ -146,6 +147,7 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
         disabled:!item.binding.available,bounds:controlBounds(node,item.size)}),
       onActivate:()=>item.binding.activate()});
   }
+  const armedIcon=font.label(controls.get('item').node);
   const semanticText=(id,label,{role='status',name=()=>label.text,active=()=>Boolean(label.root.visible&&label.text)}={})=>host.addSemantic({id:'race-hud:'+id,parent:'race-hud',role,
     describe:()=>({name:name(),hidden:!root.visible||!active(),bounds:semanticBoundsOf(label.root)})});
   // The race clock and speed change many times per second. They remain discoverable text instead of repeatedly announcing live regions.
@@ -161,7 +163,7 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
   semanticText('apex',apex,{active:()=>apexGroup.visible});
   semanticText('banner',banner);semanticText('wrong-way',wrong);
   host.addSemantic({id:'race-hud:item-status',parent:'race-hud',role:'status',describe:()=>({
-    name:itemName,hidden:!root.visible||!itemName,bounds:semanticBoundsOf(itemGroup)})});
+    name:useGroup.visible?itemName+' · '+useHint.text:itemName,hidden:!root.visible||!itemName,bounds:semanticBoundsOf(itemGroup)})});
 
   let popupArea={x:0,y:0,w:1,h:1},bannerArea={x:0,y:0,w:1,h:1},rankCenter={x:0,y:0},controlY=0;
   function syncControls(){
@@ -213,6 +215,12 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
     itemIcon.rect(4,1,itemSize-8,itemSize-6,itemSize*.62);
     itemCount.rect(4,itemSize-21,itemSize-10,20,19,'right');
     pos(coinsGroup,itemX,itemY+itemSize+4);coinsPanel.rect(0,0,cw,ch);
+    const useW=compact?113:141;
+    pos(useGroup,itemX,itemY+itemSize+ch+9);
+    usePanel.rect(0,0,useW,45);
+    useName.rect(6,2,useW-12,20,16);useHint.rect(6,21,useW-12,22,16);
+    const itemTarget=buttons.item.width;
+    armedIcon.rect(6,4,itemTarget-12,itemTarget-8,itemTarget*.58);
     pos(coinGlyph,14,ch/2);coins.rect(26,0,cw-31,ch-1,compact?16:18,'left');
     minimap.rect(right-margin-mapSize,sy+3,mapSize);
 
@@ -267,7 +275,7 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
     if(data.type==='count')return String(data.n);
     if(data.type==='split')return TRIAL_TEXT[lang].sector+' '+data.sector+'   '+raceClock(data.time);
     if(data.type==='lap')return t().lap+' '+data.lap+'/'+data.laps;
-    if(data.type==='item')return ITEMS[data.item]?.name[lang]??'';
+    if(data.type==='item')return ITEMS[data.item]?.effect[lang]??'';
     if(data.type==='overtake')return t().popups.overtake+' '+(t().place[data.place-1]??'');
     if(data.type==='popup')return t().popups[data.key]??'';
     return t()[data.type]??'';
@@ -335,15 +343,24 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
     show(empty,!itemName);
     const itemKey=controls.get('item'),armed=!trial&&!!kart.item&&kart.roulette<=0;
     if(armed!==itemKey.armed){itemKey.armed=armed;itemKey.paint(itemKey.binding.held);}
-    const turbo=!kart.drifting&&now<turboUntil,level=turbo?turboLevel:kart.driftLevel,showDrift=kart.drifting||turbo;
+    const hints=t().driveHints,source=device();
+    show(useGroup,armed&&!kart.finished);
+    useHint.setText(armed?hints[source+'Item']:'');useName.setText(armed?itemName:'');
+    show(itemKey.icon,!armed);armedIcon.setText(armed?itemIcon.text:'');
+    const turbo=!kart.drifting&&now<turboUntil,level=turbo?turboLevel:kart.driftLevel;
+    const showDrift=kart.drifting||turbo||(game.state==='race'&&!kart.finished);
+    const boosting=!kart.drifting&&kart.boost>0;
     displayLevel=level;show(driftGroup,showDrift);
     if(showDrift){
-      driftTitle.setText((turbo?t().popups.turbo[level-1]:t().driftTiers[level-1])??t().driftBuild);
+      driftTitle.setText(turbo?t().popups.turbo[level-1]:boosting?hints.boosting:t().driftTiers[level-1]??t().driftBuild);
       driftTitle.setColor(TIER[level-1]??PAPER);
-      driftHint.setText(kart.drifting&&level?t().driftRelease:'');
+      const readyHint=kart.speed>DRIVE.driftMinSpeed?hints.armed:hints.speed;
+      driftHint.setText(kart.drifting?(level?t().driftRelease:''):boosting?hints.remaining:
+        turbo?'':kart.driftReady?readyHint:hints[source]);
       driftBars.forEach(({fill},i)=>{
         const from=DRIVE.driftLevels[i-1]??0,to=DRIVE.driftLevels[i];
-        const fraction=turbo?Number(i<level):clamp((kart.driftCharge-from)/(to-from));
+        const fraction=boosting?clamp(3*kart.boost/kart.boostDuration-i):
+          turbo?Number(i<level):clamp((kart.driftCharge-from)/(to-from));
         fill.node.scaleX=driftBarW*fraction;
       });
     }
@@ -383,6 +400,7 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
       for(const p of popups){p.data=undefined;show(p.label.root,false);}
       minimap.reset();for(const l of [place,lap,time,speed,coins,itemIcon,itemCount,driftTitle,driftHint,banner,wrong])l.setText('');
       show(driftGroup,false);show(banner.root,false);show(wrong.root,false);fade(hurt,0);fade(ink,0);fade(flash.node,0);fade(speedLines,0);fade(itemPulse.node,0);
+      show(useGroup,false);armedIcon.setText('');show(controls.get('item').icon,true);
       speedFill.node.scaleX=speedBoost.node.scaleX=0;itemName='';displayLevel=0;show(empty,true);root.visible=true;suspended=false;layout();host.requestPublish();
     },
     endRace(){releaseTouch();root.visible=false;syncControls();lastGame=lastView=undefined;host.requestPublish();},
@@ -430,7 +448,7 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
       sector:trial?lastGame?.trialData?.sector:undefined,
       comparison:trial?{caption:comparison.caption.text,value:comparison.value.text}:undefined,
       place:place.text,lap:lap.text,time:time.text,speed:speed.text,coins:coins.text,
-      itemIcon:itemIcon.text,itemCount:itemCount.text,itemName,
+      itemIcon:itemIcon.text,itemCount:itemCount.text,itemName,itemHint:useGroup.visible?useHint.text:'',
       drift:{visible:driftGroup.visible,level:displayLevel,charge:lastGame?.human?.driftCharge??0,title:driftTitle.text,hint:driftHint.text},
       banner:bannerData?banner.text:'',wrong:wrong.text,ink:ink.alpha,
       apex:apexGroup.visible?apex.text:'',popups:popups.filter(x=>x.data).map(x=>x.label.text),

@@ -174,7 +174,7 @@ function pause(k,entry,screen,lang,changed,switchLanguage){
   action(k,'restart',t.restart,restart,handlers.onRestart);
   action(k,'quit',t.quit,quit,handlers.onQuit);
   settingsRow(k,t,settings,row(48),changed,switchLanguage);
-  const touchHelp=lang==='zh'?'自动油门 · 左手转向，右手按住漂移，出弯松开。点灯笼使用道具。':'Auto throttle. Steer with your left thumb. Hold drift, then release. Tap the lantern for an item.';
+  const touchHelp=lang==='zh'?'自动油门 · 左手转向，右手按住漂移，出弯松开。点右下图标使用道具。':'Auto throttle. Steer with your left thumb. Hold drift, then release. Tap the bottom-right item icon to use it.';
   block(k,screen.touch?touchHelp:t.help,row(54),{size:14,minSize:11,color:T.muted,weight:500});
 }
 function coach(k,review,area,zh){

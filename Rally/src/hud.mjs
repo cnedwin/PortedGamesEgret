@@ -18,6 +18,7 @@ export async function createHud(canvas, track, options = {}) {
   const race = await createRaceHud(host, track, {
     language: options.lang,
     onTouch: options.onTouch,
+    device: options.device,
     onPause: options.onPause,
   });
   const hud = {

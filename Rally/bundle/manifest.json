@@ -7,14 +7,14 @@
     "src/course-lights.mjs": "d187015aff19db2fd9a36975e73a69fbd3c2e0029992fd0c17aa204d3d919556",
     "src/course-routes.mjs": "b3ace12f3572ad286ad9230ee26b696e8061b8fcac6c8217591e7801388b2c36",
     "src/course-tea.mjs": "5dc8008d3eb67931a9f02016426be1233ba21c5564164e21e698e857ccf7160b",
-    "src/data.mjs": "1d7bb44f33fa14aa706e84cc72f63f347f3fe6a66b607d56d992c7f98dee74f7",
+    "src/data.mjs": "1e565df03ee9882d015a80dada1fc4d13462c66612f7e1cc3ca90acd47812be1",
     "src/grandstand.mjs": "c8f545531d79a315442730c879fd3742d576d5fb0493062d907caee22cab5eee",
-    "src/hud.mjs": "3cf6f34b6706b0b7f02e4010676163f8b5fdfa679d34c7378308eff538e96cc6",
-    "src/input.mjs": "f7d382f76e108eeb9927b3ccb27062e922cb818d24eeee5046a526a9e6e6daab",
+    "src/hud.mjs": "11e3944b04ee1ccb2570bbbd7b5e9b1550832415d2a644e5c9543cf01eef176f",
+    "src/input.mjs": "a74ed656f625e8abbc1ba95818f0be38efb49074b7ab52cd0644f8e9fe7a1de6",
     "src/jiangnan-gardens.mjs": "df68f463e296cb511577018f40a1c2b02f2854abb6ecb27fa6d2d5c96e8075e0",
     "src/jiangnan-materials.mjs": "575e1dac24e13af470bd96aedaafd3c81cea2d55941cf3d0aa7d07f9b892283c",
     "src/jiangnan-town.mjs": "0efe12452b40d8b33e06e4c2fd5de20b65e423ef4096d9b4df9ba7c1512c0964",
-    "src/main.mjs": "27a182d58ee6966ab9e6c0d2cd6dc73f1f229e2bb631bc2897e5ce6f0f310e29",
+    "src/main.mjs": "b74ba9dedaad16d3ad299f42d6060f127419276a89d02ba567fb0dbc5e99124b",
     "src/racers.mjs": "a3152ae4d5f237593608a58c013ce7ed2839f08346b36f87e54c0a4f8ba4f937",
     "src/rain-pass.mjs": "d0873c92920c795de149b163d288d261dcd579b131194db4787364359ae0620c",
     "src/rally-courses.mjs": "b04af73f6478a78ada3236f4f9b9121237c5fa5788e9e28bd4e5dcd0d0ea4952",
@@ -22,7 +22,7 @@
     "src/settings.mjs": "70a649c4ca9c60145883bce00525178f1dda9530db942d9211b972e78ac136bc",
     "src/shapes.mjs": "957ff4e71dd0dd3a20e8805d1455b469db6fd2469dcb17c6b76b21684fdf8fbd",
     "src/sim-apex.mjs": "4f90b8881d1ba77df0f38542fe9bd541c07d01503d5fd34e8b0af7d1b15ba67d",
-    "src/sim.mjs": "9c630b7d71d021ef101725c0b3a2f006614dc54df7743365583b9e27ce0db881",
+    "src/sim.mjs": "593d03b5cb30aee6e0914ca9974f2996804af9a6c37670a48cef5ca3f522707a",
     "src/start-gate.mjs": "ba4363538ca289e3830095901f3c244d35524a776bb271864ddfbf2ff2fcd53c",
     "src/steering-model.mjs": "ceffb197a152ef8f573f7128f18ee577f7962d4fc6aaa0b61d5708ab984a04db",
     "src/track-models.mjs": "27ceab55b6c99d9f27ec639bb4437359dcd78f8ac3d03bfa7f99ccf0230970fc",
@@ -33,10 +33,10 @@
     "src/ui/host.mjs": "26aba315b28ce1891bb1aad6294dc99a2a9ef84f1d7112410119090b6e897a37",
     "src/ui/kit.mjs": "0900c3d9e60f9b7e6bbbc4594e60553d1bada135d49e51e34ceac28498102134",
     "src/ui/lettering.mjs": "26a5aae578e8c4bce71dd8d17c4c85e8ab88be29c7bd547c0cca53e1700c6bbd",
-    "src/ui/menus.mjs": "bfaa07bd8f5c8d92266bddb8b08f5a66d161b4415c12e8cdab597a67b791ebfe",
+    "src/ui/menus.mjs": "eaf4172a1c6d5f813bfae87cb2dd6495c0879e891c0bdf821d2c2a060c21f519",
     "src/ui/race-art.mjs": "5bc3433568bfc9747feaab8c0a1eef005d437bda958af8d12c3ebdd5687398f9",
-    "src/ui/race-font.mjs": "63dd477f20db7b58d2e2afb8af74ea92b8c1d374a66cb52e5b8a0a693296de6a",
-    "src/ui/race-hud.mjs": "2a143599bc0fe030e5fc7d7e19632444cdbdf1a17ea9dd76f5a6056a16ab92a0",
+    "src/ui/race-font.mjs": "fbe5d28f4f00f29f28ef398534101cf31d39840efe6e3b936599cdd0742bf0e9",
+    "src/ui/race-hud.mjs": "381b9adec223f5f208ed7d757ff89126c447bee695b20d880836257192e665b6",
     "src/ui/race-map.mjs": "1ee2e7b50509488e2dbc0742e7bf58699ee81456f3f0adc288cf0c4ef9b41c73",
     "src/ui/race-touch.mjs": "5a1bde5945db37cb881dcdcfa36493b56d8c80be4e5fa5174f23e11582526819",
     "src/ui/race-trial.mjs": "575c3a3c76971e825f6c0b2f340c21959d739b496a0e8f0deec157ca508b2db1",
@@ -491,6 +491,6 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2"
   },
   "outputs": {
-    "bundle/start.mjs": "37b52bf81dfca7a6742ceac77f300aef6240621ebafa3fd10109f4190432f7be"
+    "bundle/start.mjs": "900ec733ba2d92bdb23da4cb97fd7932e9aa11b5881d780db5e46ea1825ef2ae"
   }
 }

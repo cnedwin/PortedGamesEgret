@@ -104,6 +104,7 @@ async function main() {
   const overlay = createHud(canvas, track, {
     lang: settings.lang,
     onTouch: input.setTouchControl,
+    device: input.device,
     onPause: () => { if (mode === 'race') setPaused(true); },
     onPreviewRect(rect, screen) {
       preview = rect && screen ? {

@@ -1,5 +1,11 @@
 # 品质验收 · Quality — 锦绣飞车 · Jinxiu Rally
 
+## 7.5.0 · 漂移与道具 / Drift and item controls
+
+macOS，89 项 Node 测试和引擎检查通过。Edge 生产包用实际键盘事件先按空格，等小跳结束再转向，蓄到一档后松开得到小喷。另一次驾驶拾取三连辣椒，提示使用 E 或左 Shift，按左 Shift 再核实次数减少及剩余推力。未跑完整比赛或手机真机。
+
+All 89 Node tests and the engine check passed on macOS. In the Edge production build, steering after the initial hop while holding Space started a slide. Releasing at tier one triggered a boost. A separate run collected Triple Chili, checked the E and left Shift hint and spent one charge with left Shift. No full race or physical phone run.
+
 ## 7.5.0 · 独显复查 / Hardware follow-up
 
 合并启动模块，保留十二个模型、恢复入口和选车预览。实测进入选车及发车。

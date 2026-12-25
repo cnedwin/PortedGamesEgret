@@ -29,16 +29,16 @@ Jinxiu Rally is a 3D kart racer built with [Egret Rebuild](https://github.com/cn
 
 Touch controls accelerate automatically. Steer with your left thumb and hold drift with your right. Follow the jade marker on the inside of a corner, release drift and straighten out for an extra boost. Touch steering assist can be disabled from Pause.
 
-- 转向时按住漂移键过弯，火花由蓝变橙再变紫，松开后获得相应强度的加速。
+- 车速达到 44 公里/时后，按住空格再转向，或转向时按住漂移键。火花由蓝变橙再变紫，松开后获得相应强度的加速。
 - 倒数到“1”时踩住油门可以弹射起步。踩得太早会熄火。
 - 冲过发光的加速带、从木坡道起跳并在空中按漂移键，都能加速；草地会让车慢下来。
-- 撞开红灯笼获得道具，名次越靠后越容易拿到强力道具。
+- 撞开红灯笼后，左上角显示道具及用法。按 E、X、左 Shift 或点右下道具图标使用。左 Shift 使用当前道具，漂移蓄能松手即喷，无需再按加速键。
 - 屏幕下方的漂移条显示离下一级加速还差多少；超车、加速和特技都会有提示。
 
-- Hold drift while steering through a corner: the sparks turn blue, orange, then purple, and letting go gives a boost to match.
+- Above 43 km/h, hold drift before or while steering. The sparks turn blue, orange, then purple, and letting go gives a boost to match.
 - Hold the accelerator as the countdown reaches 1 for a rocket start. Press too early and the engine stalls.
 - Glowing strips give a boost, and so does pressing drift in the air off a wooden ramp; grass slows a kart down.
-- Drive through a red lantern for an item. The further back a kart is, the stronger the items it tends to get.
+- Drive through a red lantern and check the top-left item prompt. Press E, X or left Shift, or tap the bottom-right item icon. Drift boosts fire on release without an extra key.
 - The drift bar at the bottom shows how close the next boost level is; overtakes, boosts and tricks are called out on screen.
 
 ### 车手 · Racers
