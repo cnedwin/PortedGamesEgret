@@ -49,6 +49,7 @@ The original 48-second stereo score alternates plucked guqin and a xiao-like mel
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/shader2d` · `setShaderParameter` (7.5) | 受力超过七成时出现警示斜纹，拉压方向相反，中间留出力向箭头，卸载后消退 · Above 70% strain, opposite hatching marks tension and compression. The centre stays clear for the arrows and the marks vanish as the load falls. | `src/view/paint.mjs` |
 | `@egret/engine/play` `play` | 一次调用建好画布、舞台、按键、按需渲染、横竖屏 · one call for the canvas, stage, keys, on-demand rendering and both orientations | `src/main.mjs` |
 | `@egret/engine/physics2d` `createPhysicsWorld`, `addJoint` | 车轮、车与牲口间的杆和绳、跟着桥身走的桥面运动刚体、落水的碎木石 · wheels, the rods and ropes between carts and beasts, kinematic deck bodies following the frame, broken timber and stone | `src/sim/run.mjs` |
 | `@egret/engine/web/gestures` `createGestures` | 拖动搭杆、长按拆、双指缩放平移、双击复位 · drag to lay, long press to take down, pinch to zoom and pan, double tap to fit | `src/view/build.mjs` |
@@ -118,9 +119,9 @@ The December workshop build passed 53 Node checks, 24 browser checks, five inter
 
 ## 引擎副本 · Engine copy
 
-引擎提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1，见 `vendor/SOURCE.md`），在引擎仓库用 `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <入口…>` 生成。用到的入口：`@egret/engine`、`play`、`kit`、`web/kit`、`ui/semantics`、`web/semantics`、`physics2d`、`web/gestures`、`web/hover`、`web/screen`、`web/view`、`ui/testing`、`audio`、`web/audio`。
+引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0，见 `vendor/SOURCE.md`），在引擎仓库用 `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <入口…>` 生成。用到的入口：`@egret/engine`、`play`、`kit`、`web/kit`、`ui/semantics`、`web/semantics`、`physics2d`、`web/gestures`、`web/hover`、`web/screen`、`web/view`、`ui/testing`、`audio`、`web/audio`、`shader2d`。
 
-Engine commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1, see `vendor/SOURCE.md`), made in the engine repository with `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <entries…>`. Entries used: `@egret/engine`, `play`, `kit`, `web/kit`, `ui/semantics`, `web/semantics`, `physics2d`, `web/gestures`, `web/hover`, `web/screen`, `web/view`, `ui/testing`, `audio`, `web/audio`.
+Engine commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0, see `vendor/SOURCE.md`), made in the engine repository with `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <entries…>`. Entries used: `@egret/engine`, `play`, `kit`, `web/kit`, `ui/semantics`, `web/semantics`, `physics2d`, `web/gestures`, `web/hover`, `web/screen`, `web/view`, `ui/testing`, `audio`, `web/audio`, `shader2d`.
 
 ## 开发 · Development
 

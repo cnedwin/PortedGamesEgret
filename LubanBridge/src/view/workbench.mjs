@@ -241,7 +241,7 @@ export function materialButton(app, parent, m, box, select) {
     name.text += ' ' + price;
     name.size = Math.min(18, (box.w - 12) / span(name.text));
   }
-  button.material = m;
+  button.materialId = m;
   const toggle = button.setOn;
   button.setOn = (on) => {
     toggle(on);

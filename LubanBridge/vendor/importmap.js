@@ -30,7 +30,8 @@ const imports = {
   "@egret/engine/web/screen": "./engine/dist/web/screen.js",
   "@egret/engine/web/view": "./engine/dist/web/view.js",
   "@egret/engine/ui/testing": "./engine/dist/ui/testing.js",
-  "@egret/engine/web/audio": "./engine/dist/web/audio.js"
+  "@egret/engine/web/audio": "./engine/dist/web/audio.js",
+  "@egret/engine/shader2d": "./engine/dist/web/shader2d.js"
 };
 const base = document.currentScript.src;
 for (const name of Object.keys(imports)) imports[name] = new URL(imports[name], base).href;
