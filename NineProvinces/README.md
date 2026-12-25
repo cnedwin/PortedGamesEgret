@@ -17,7 +17,7 @@ runs on to 280.
 
 [在线试玩 · Play online](https://cnedwin.github.io/PortedGamesEgret/NineProvinces/)
 
-## 这一局从哪开始 · A first campaign on Egret 7.3.1
+## 这一局从哪开始 · A first campaign on Egret 7.5.0
 
 1. **只想打仗**　从标题进入「夕照南皮」。选择我军，点「阅阵」收起军令与格线。左右切换各队，点「临阵」依次切到「近观」「全军」。从关羽开始向右两次，可沿车队近看冲车。返回或按 Esc 恢复原镜头，俯视则回到战场全景。阅阵期间战局冻结，返回后沿用原先的暂停状态和待发军令。
 2. **想经营一方**　新征程里从年代、势力、规则三个入口定位。试试 184 年刘备，在平原看「治略」的逐月收支。秋收前可能先断粮，即使年末预算有余。点建议可以查账、看城或复核政令，需自行决定是否执行。
@@ -114,6 +114,8 @@ tally {"siegeWon":580,"ratio":12790.834146808944,"taken":692,"takenNeutral":55,"
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `createSurfaceMaterial3D` · `space: 'object'` (7.4) | 旗面织纹跟随各城旗帜的朝向，低画质保留原来的彩绘褶皱 · Each city standard carries its own weave as it turns. Low quality keeps the painted folds. | `src/view3d/cities.mjs` |
+| `game.text` · `stroke`, `shadow` (7.5) | 战斗飘字以同一标签绘制描边和投影，复用时同步换字 · A single pooled battle label draws its outline and shadow together. | `src/view3d/native-battle-markers.mjs` |
 | `play3dAttached`, `createWebGL2Renderer3D`, `createDynamicResolution3D` | 原有 World3D 场景与原生 Play 界面共用一个引擎时钟；保留画质档、WebGL2 与可选 WebGPU、动态分辨率 · native Play and the configured World3D renderer share one engine clock; graphics quality, optional WebGPU and dynamic resolution remain available | `src/view3d/native-host.mjs`, `src/view3d/native-renderer.mjs`, `src/view3d/stage.mjs` |
 | `play3dAttached({ webgl2PageBatching: 'single-page' })` | 附着式原生 UI 在启动时仅准备单页程序，保留同一图像/文字密度与语义、按需绘制、游戏时钟 · attached native UI prepares single-page WebGL2 programs without changing image/text density, semantics, on-demand rendering or the clock | `src/view3d/native-host.mjs` |
 | `Geometry3D` / `Attribute3D` / `Mesh3D` | 相同道路、桥和河流原三角形按空间组织，使用引擎原生视锥裁剪而不简化网格 · spatial batches of the same road, bridge and river triangles use native frustum culling without simplifying the mesh | `src/view3d/static-triangle-batches.mjs`, `src/view3d/routes.mjs`, `src/view3d/water.mjs` |
@@ -246,10 +248,10 @@ City vistas bound the terrain stream by their field of view, aspect and fog plan
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口：`@egret/engine`、`@egret/engine/web/kit`、`@egret/engine/kit`、`@egret/engine/audio`、`@egret/engine/web/audio`、`@egret/engine/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/play`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/ui/testing`、`@egret/engine/web/semantics`、`@egret/engine/web/gestures`、`@egret/engine/paragraph`、`@egret/engine/web/paragraph`、`@egret/engine/web/view`（原生布局测试）。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口：`@egret/engine`、`@egret/engine/web/kit`、`@egret/engine/kit`、`@egret/engine/audio`、`@egret/engine/web/audio`、`@egret/engine/world3d`、`@egret/engine/webgl2/world3d`、`@egret/engine/webgpu/world3d`、`@egret/engine/play`、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/ui/testing`、`@egret/engine/web/semantics`、`@egret/engine/web/gestures`、`@egret/engine/paragraph`、`@egret/engine/web/paragraph`、`@egret/engine/web/view`（原生布局测试）。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1), copied by the engine's `tools/vendor-game.mjs`; see
+`cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md). Entries used are listed above.
 
 ```sh

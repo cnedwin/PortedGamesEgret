@@ -18,6 +18,23 @@ const view = (quality) => {
   return { scene, places, focus };
 };
 
+test('wall standards keep the cloth on each instance, with the painted low preset still available', () => {
+  for (const quality of ['low', 'high']) {
+    const { scene, places, focus } = view(quality);
+    const flags = scene.children.find(c => c.isInstanced);
+    try {
+      focus(town);
+      assert.ok(flags.visible && flags.count > 0);
+      assert.equal(flags.material.vertexColors, true);
+      assert.equal(!!flags.material.shader?.objectSpace, quality === 'high');
+      assert.equal(flags.pickable, false);
+    } finally {
+      places.dispose();
+    }
+    assert.ok(flags.geometry.isDisposed && flags.material.isDisposed);
+  }
+});
+
 test('only the admitted, visited city has a market and the shared pigment tile outlives each visit', () => {
   const { scene, places, focus } = view('low');
   const s = { day: 30 };
