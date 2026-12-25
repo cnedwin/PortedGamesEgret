@@ -119,6 +119,12 @@ async function press(name) {
 }
 async function pointerPress(name) {
   await waitEnabled(name);
+  // Native controls publish semantics before the first frame replaces the loading canvas.
+  // Require a real surface at the live centre before dispatching a single tap.
+  await page.waitForFunction(key=>{
+    const b=window.__jyAccept.bounds(key);
+    return b && document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===window.__jyNativeQa.game.canvas;
+  },name,{timeout:10000});
   const b=await invoke('bounds',name);
   assert(b.width>0&&b.height>0, 'Native semantic target is not shown: '+name);
   const x=b.x+b.width/2,y=b.y+b.height/2;

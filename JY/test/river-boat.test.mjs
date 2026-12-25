@@ -89,6 +89,9 @@ test('the sailor stands on planking at all four headings, with two opaque draws 
     assert.ok(checkGeometry(body)+checkGeometry(rig) < 5200);
     assert.equal(checkGeometry(wake,false),2);
     assert.ok(body.material.vertexColors && body.material === rig.material);
+    assert.equal(body.material.shader.objectSpace,true);
+    assert.match(body.material.shader.glsl,/objectPosition\.y/);
+    assert.ok(!wake.material.shader.objectSpace);
     assert.equal(wake.material.alphaMode,'blend');
     assert.ok(!wake.material.depthWrite && !wake.castShadow && !wake.pickable);
     assert.ok(!ship.visible && !wake.visible);

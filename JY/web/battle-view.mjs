@@ -100,6 +100,22 @@ export async function createBattleView({ engine, browser, worldParent = engine.s
       batch.forEach((key, index) => leases.set(key, values[index]));
     }
 
+    // Warm the first hit and its flash during battle setup, once per
+    // atlas page. The 3D arena owns its own combat sprites. A false
+    // result leaves ordinary first-use upload in place on a busy host.
+    if (browser?.prepareTextures) {
+      const pages = new Map();
+      const include = key => {
+        const lease = leases.get(key);
+        if (lease) pages.set(lease.value.imageData, lease);
+      };
+      include(artKey('title', 203));
+      include(artKey('title-red', 203));
+      include(artKey('title', 205));
+      if (!arena) for (const id of combatArt.keys()) include(artKey(combatArtGroup, id));
+      if (pages.size) await browser.prepareTextures([...pages.values()]);
+    }
+
     const root = worldParent.addChild(scope.use(new Sprite()));
     const ground = root.addChild(scope.use(new Sprite()));
     const objects = root.addChild(scope.use(new Sprite()));
