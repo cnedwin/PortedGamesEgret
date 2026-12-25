@@ -1,7 +1,7 @@
 {
   "engine": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "esbuild": "0.28.2",
-  "entry": "game-BKA24PZF.mjs",
+  "entry": "game-DGGYOZUZ.mjs",
   "workers": {
     "terrain": "terrain-ONPWEYOI.mjs",
     "clouds": "clouds-W5MDJHXM.mjs",
@@ -53,7 +53,7 @@
     "src/play/dispatch.mjs": "6316dffb057c420e066837a3ba1059fd9deda4ae1c795f03348838871bd07597",
     "src/play/drivetrain.mjs": "79a4d695c9549958904d2f881aa5ea5c1229cab7e0ebb9cb388465ee51417599",
     "src/play/effects.mjs": "338de8b54e0c6a2a61c958c7e52e81e84977fbbbb80efc351d7c747d0dfb5f97",
-    "src/play/input.mjs": "4d9ea8bb63823d3aeb8d8fdd0b824caaf07b6c89930ba20a465426c9b9d7e1fa",
+    "src/play/input.mjs": "b6b5043a13a1eef38348373452fc7ad35b19daf06d7958066b41c6c8bedbeec1",
     "src/play/lens.mjs": "8a5ad4585582511ae57147e2e63af06308cd11ff2fe082a02b8f55c4d53c8251",
     "src/play/pace.mjs": "20b1c352dd010ed57af26996a80142eac37d7fa38b686c5072744fe44e14e4f7",
     "src/play/story.mjs": "0df1abda51a974ba27d0dad2ce0e84efc2a66b9ba0cc7c5b8663332e91b6c4c3",
@@ -560,7 +560,7 @@
     "chunk-IQA5VCUQ.mjs": "8bb86a57c2992c31334f54df6298f5786bcb4e274e666a9bb6a6e1a7371d5ded",
     "chunk-AIU7LNKD.mjs": "cdd86eded7dae04ea68796598c16be759e249f175cfdaa92867a16c175b74129",
     "chunk-QSVAZTIJ.mjs": "9be97e480492528758a35215fb078e2e7109f17b05a3a3e559fff05ce3f2dd43",
-    "game-BKA24PZF.mjs": "cb86e32c3e65e261ef870dd1a3f733e9ef91c0b944676cec305fbd63b8dde5e9",
+    "game-DGGYOZUZ.mjs": "b02a4eae2b615c812d1032cd308f5ff3ac9bbc53739a9ace48d50b6eb424fca1",
     "chunk-362ZBCGV.mjs": "c3e772d43664758152adaea28c554b0821f732595b39819ab9210ae8ec65cb9f",
     "chunk-E5LRAABD.mjs": "f88696556c9c26c24a24ee341636599ea5c8a6f61d51c2a098adfe4e8207e774",
     "chunk-AP7SVBL7.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

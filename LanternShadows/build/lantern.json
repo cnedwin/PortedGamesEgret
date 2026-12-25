@@ -1,8 +1,8 @@
 {
-  "inputs": "954defaa915122faa68dec259b7784ace9ef0afd7ba065291576f9e7f5bb137a",
+  "inputs": "4d66f529966aa47fa07cf24ac922e55b83c1c65b44ed613ebb2dd4284b30cdb6",
   "esbuild": "0.28.2",
   "modules": 360,
-  "bytes": 668617,
+  "bytes": 668745,
   "files": {
     "lantern-shaderDiagnosticText2D-3FVFKWGL.js": {
       "bytes": 10494,
@@ -108,8 +108,8 @@
       ]
     },
     "lantern.js": {
-      "bytes": 668617,
-      "sha256": "9c041dac9991fb12feaa4ec2c81fed68383e2842d8bc488d25b058f47faa05b4",
+      "bytes": 668745,
+      "sha256": "775cfb58b083ffcc3fbdccd244e7d369d90920ec127631585ebdfa584f29d804",
       "imports": [
         "lantern-BrowserHoverInput-A6E7NA5C.js",
         "lantern-BrowserKtx2-6BLBTGG2.js",

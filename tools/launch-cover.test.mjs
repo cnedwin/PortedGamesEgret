@@ -3,7 +3,30 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { GAMES } from '../showcase/games.js';
-import { withLaunchCover } from './launch-cover.mjs';
+import { withLaunchCover, withUiFallback } from './launch-cover.mjs';
+
+test('an auto UI can retry once on a fresh canvas after the WebGPU host fails', async () => {
+  const cause = Object.assign(new TypeError('Device limit'), { code: 'WEBGPU_START_FAILED' });
+  const failure = Object.assign(new Error('start', { cause }), { code: 'ENGINE_START_FAILED' });
+  const calls = [];
+  const open = withUiFallback(async options => {
+    calls.push(options);
+    if (options.backend !== 'webgl2') throw failure;
+    return 'ready';
+  });
+  const input = { parent: {}, setup() {} };
+  assert.equal(await open(input), 'ready');
+  assert.deepEqual(calls, [input, { ...input, backend: 'webgl2' }]);
+  await assert.rejects(open({ backend: 'webgpu' }), error => error === failure);
+  await assert.rejects(open({ canvas: {} }), error => error === failure);
+  assert.equal(calls.length, 4);
+  let attempts = 0;
+  await assert.rejects(withUiFallback(async () => { attempts++; throw failure; })({}), error => error === failure);
+  assert.equal(attempts, 2);
+  const setupFailure = new TypeError('setup');
+  await assert.rejects(withUiFallback(async () => { attempts++; throw setupFailure; })({}), error => error === setupFailure);
+  assert.equal(attempts, 3);
+});
 
 test('each game has one current standalone loading screen before its first module', () => {
   for (const game of GAMES) {

@@ -85,6 +85,17 @@ async function setup(t, coarse = true) {
   return { input, canvas, native, pointer, begin, move, end, cancel, action, actions, stick, movementPaint, gamepads };
 }
 
+test('restricted controller access leaves native movement and jump available', async t => {
+  const { input, begin, action } = await setup(t);
+  let reads = 0;
+  navigator.getGamepads = () => { reads++; throw new DOMException('Denied', 'SecurityError'); };
+  begin(7, 50, 20);
+  action('jump', 8);
+  assert.ok(input.poll().forward > .9);
+  assert.equal(input.poll().jump, true);
+  assert.equal(reads, 1);
+});
+
 test('native stick preserves fixed-center deflection, rejects second movement owner, and independently holds roll', async t => {
   const { input, begin, move, end, cancel, action } = await setup(t);
   const movement = begin(1,50,20), second = begin(2,50,50), roll = action('roll',3);

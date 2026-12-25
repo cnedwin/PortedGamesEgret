@@ -18,7 +18,7 @@ const DRIVE_TOUCH = new Set(['left', 'right', 'drift', 'item', 'brake']);
 export function createInput({ browser = globalThis, page = globalThis.document, devices = globalThis.navigator } = {}) {
   const down = new Set(), touches = new Set(), pending = new Set();
   const input = { onCommand: undefined, onClearTouch: undefined, touch: false };
-  let rumblePad, touchEnabled = false, stamp = 0, pressId = 0;
+  let rumblePad, touchEnabled = false, stamp = 0, pressId = 0, padBlocked = false;
   const controls = {
     throttle: 0, brake: 0, steer: 0, drift: false, item: false, lookBack: false,
     itemPress: 0, driftPress: 0,
@@ -112,7 +112,16 @@ export function createInput({ browser = globalThis, page = globalThis.document, 
     controls.item = held('item') || touchHeld('item');
     controls.lookBack = held('lookBack');
 
-    const pad = [...(devices?.getGamepads?.() ?? [])].find(candidate => candidate?.connected);
+    let pad;
+    if (!padBlocked) {
+      try {
+        pad = Array.from(devices?.getGamepads?.() ?? []).find(candidate => candidate?.connected &&
+          (candidate.index == null || (Number.isInteger(candidate.index) && candidate.index >= 0 && candidate.index < 32)));
+      } catch (error) {
+        if (error?.name !== 'SecurityError' && error?.name !== 'NotAllowedError') throw error;
+        padBlocked = true;
+      }
+    }
     if (pad) {
       const button = index => pad.buttons[index]?.value ?? 0,
         stick = Math.abs(pad.axes[0]) > 0.15 ? pad.axes[0] : 0;
@@ -133,8 +142,12 @@ export function createInput({ browser = globalThis, page = globalThis.document, 
     stamp += Math.max(dt, 0) * 1000;
     gamepad.sample(pad ? [{
       index: pad.index ?? 0, id: pad.id ?? '', mapping: pad.mapping ?? 'standard',
-      buttons: Array.from(pad.buttons, button => ({ value: button.value, pressed: button.value > 0.5 })),
-      axes: Array.from(pad.axes),
+      // Only the standard buttons and steering axis feed race and menu controls.
+      buttons: pad.buttons.slice(0, 16).map(button => ({
+        value: Number.isFinite(button.value) ? Math.min(1, Math.max(0, button.value)) : 0,
+        pressed: button.value > 0.5
+      })),
+      axes: [Number.isFinite(pad.axes[0]) ? Math.max(-1, Math.min(1, pad.axes[0])) : 0],
     }] : [], stamp);
     rumblePad = pad;
     return controls;

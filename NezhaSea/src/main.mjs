@@ -312,7 +312,8 @@ applyLanguage();
 // Paint on the CPU while Play fetches the selected backend. Keep any early
 // decode failure for the same retry screen as an upload failure.
 const painting = paintBattleAtlas().then(sheet => ({ sheet }), error => ({ error }));
-await play({
+const openUi = globalThis.egretLaunch?.withUiFallback?.(play) ?? play;
+await openUi({
   width: FIELD.width, height: FIELD.height, parent: surface, fit: 'expand', uiScale: { min: 1, max: 1.15 },
   transparent: true, audio: false, renderMode: 'on-demand', seed: app.seed, semantics: ui.semantics,
   setup(made) {

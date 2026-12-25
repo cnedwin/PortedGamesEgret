@@ -8,7 +8,7 @@
     "src/garden-pixels.mjs": "b259541a4ff14c49ae6e63168b67744ed5b989365618b36c385b5d9693f5e4c7",
     "src/garden.mjs": "c325b6307fba0bfcec76ae11414f1273e1f3e9361aca4fef12ca66e2c7656307",
     "src/hud.mjs": "9e02020bfc6db82613f0c52ee0c08dd25572b77f6c64643a8949cc072689aa57",
-    "src/input.mjs": "b9037e4a0dc4707bbfe6829004cb7928cb8bae15c2b3e03bb88eee0fdf217346",
+    "src/input.mjs": "632585f0f5d05e704baf5fc8b6ec5b22c1f4c133f61e0768137ef3a44fdb2f75",
     "src/island-collision.mjs": "07b03d0c6b3f6635652469f519ef89e6d489ac77664e147e17b482f153b04dda",
     "src/island.mjs": "1e770eb5f4b5e1c4c383ce8bbb80972411e3c09e783505ccfdfbe00c777ec68b",
     "src/journal.mjs": "34423ba67287df985c62eec871f4b1ae7282982ca3f583860584bbc360164dae",
@@ -452,6 +452,6 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2"
   },
   "outputs": {
-    "bundle/start.mjs": "c594b64136547ab1c2752d683bea828862866a5a314de683948ffd1c9013dd55"
+    "bundle/start.mjs": "dd139e1205010b46517e7ee1e32dfbef0d0ee9b699764d56913551b9c2694d56"
   }
 }

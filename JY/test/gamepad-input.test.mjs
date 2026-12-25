@@ -63,6 +63,14 @@ function setup(t,initial='map'){
 }
 const pairs=events=>events.map(e=>[e.phase,e.command]);
 
+test('a rejected oversized sample clears raw movement until a usable controller returns',t=>{
+  const p=setup(t);p.pad.axes=[1,0];p.sample();
+  p.pad.axes=Array(18).fill(1);p.sample();
+  assert.deepEqual(pairs(p.events),[['press','ArrowRight'],['release','ArrowRight']]);
+  p.clear();p.sample();p.pad.axes=[-1,0];p.sample();
+  assert.deepEqual(pairs(p.events).at(-1),['press','ArrowLeft']);
+});
+
 test('native map mapping preserves dominant raw direction, confirmation and one Play clock',t=>{
   const p=setup(t);p.pad.axes=[.7,-.5,0,0];p.sample();p.sample();
   p.pad.axes=[.2,-.2,0,0];p.button(0,true);p.sample();p.button(0,false);p.sample();

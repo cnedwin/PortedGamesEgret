@@ -27,10 +27,10 @@ export function createDriveInput({ onError } = {}) {
     brake: { bindings: ['Key:KeyS', 'Key:ArrowDown'] },
     ...Object.fromEntries(Object.entries(BUTTONS).map(([name, bindings]) => [name, { bindings }]))
   });
-  const keys = bindBrowserInputActions(actions, { passKeys: ['Tab', 'F5', 'F11', 'F12'], skipPrevented: true });
+  const keys = bindBrowserInputActions(actions, { gamepads: false, passKeys: ['Tab', 'F5', 'F11', 'F12'], skipPrevented: true });
   // Browser Gamepad is optional (including Safari configurations without getGamepads).
   // Touch and keyboard must remain usable when the optional host is absent.
-  const pads = typeof globalThis.navigator?.getGamepads === 'function' ? createBrowserGamepadInput({ onError }) : undefined;
+  const pads = typeof globalThis.navigator?.getGamepads === 'function' ? createBrowserGamepadInput({ optional: true, onError }) : undefined;
   const padDown = new Set(),
     padPressed = new Set();
   const touch = { steer: 0, throttle: 0, brake: 0, holdSpeed: false, active: false };
@@ -44,9 +44,14 @@ export function createDriveInput({ onError } = {}) {
     state,
     /** Read every source once a frame, before the game asks what was pressed. */
     poll(seconds, time = performance.now()) {
-      keys.poll();
-      pads?.poll(time);
-      const pad = pads?.input.pad(0);
+      let pad;
+      try {
+        pads?.poll(time);
+        pad = pads?.input.pad(0);
+      } catch (error) {
+        if (error?.code !== 'GAMEPAD_SAMPLE' && error?.name !== 'NotAllowedError' && error?.name !== 'SecurityError') throw error;
+        pads?.input.release();
+      }
       padPressed.clear();
       for (const [action, button] of Object.entries(PAD)) {
         const down = Boolean(pad?.pressed(button));

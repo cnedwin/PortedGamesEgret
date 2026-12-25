@@ -118,7 +118,17 @@
   addEventListener('error', onError, true);
   addEventListener('unhandledrejection', fail);
   globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail, alternate };
-})("江湖俠客夢","A Wuxia Dream","#081920","#21535a","#ffda94","JY");</script>
+})("江湖俠客夢","A Wuxia Dream","#081920","#21535a","#ffda94","JY");
+globalThis.egretLaunch.withUiFallback = function withUiFallback(play) {
+  return async options => {
+    try { return await play(options); }
+    catch (error) {
+      if (options.canvas || (options.backend ?? 'auto') !== 'auto' ||
+          error?.code !== 'ENGINE_START_FAILED' || error.cause?.code !== 'WEBGPU_START_FAILED') throw error;
+      return play({ ...options, backend: 'webgl2' });
+    }
+  };
+};</script>
 <!-- /egret-launch -->
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./trial.css">

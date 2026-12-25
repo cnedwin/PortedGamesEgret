@@ -137,6 +137,20 @@ function launch(zh, en, base, glow, light, folder) {
   globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail, alternate };
 }
 
+// Play owns and removes its failed canvas. Retry only host startup, before
+// setup runs. Calling Play again allocates a fresh canvas for WebGL2.
+export function withUiFallback(play) {
+  return async options => {
+    try { return await play(options); }
+    catch (error) {
+      if (options.canvas || (options.backend ?? 'auto') !== 'auto' ||
+          error?.code !== 'ENGINE_START_FAILED' || error.cause?.code !== 'WEBGPU_START_FAILED') throw error;
+      return play({ ...options, backend: 'webgl2' });
+    }
+  };
+}
+
+const playGames = new Set(['FiveRegiments', 'CanalWatch', 'InquestScrolls', 'LubanBridge', 'NezhaSea', 'OperaDrums', 'TaiwanMahjong', 'JY']);
 const start = '<!-- egret-launch -->';
 const end = '<!-- /egret-launch -->';
 export function withLaunchCover(html, game) {
@@ -149,7 +163,8 @@ export function withLaunchCover(html, game) {
   const enhanced = ['fps', 'ironclad', 'skybound'].includes(game.id);
   const css = enhanced ? readFileSync(new URL('../' + game.folder + '/style.css', import.meta.url), 'utf8').replaceAll('\r\n', '\n') : '';
   if (/<\/style|@import|url\(/i.test(css)) throw new Error('Review inline host styles: ' + game.folder);
-  const extra = enhanced ? '\n(' + installRecovery.toString() + ')(' + JSON.stringify(game.id) + ');' : '';
+  const extra = enhanced ? '\n(' + installRecovery.toString() + ')(' + JSON.stringify(game.id) + ');'
+    : playGames.has(game.folder) ? '\nglobalThis.egretLaunch.withUiFallback = ' + withUiFallback.toString() + ';' : '';
   // A checked-out tool and a generated entry can have different line endings on Windows.
   const newline = html.match(/\r?\n/)?.[0] ?? '\n';
   const script = (start + '\n' + (css ? '<style>\n' + css + '</style>\n' : '') +

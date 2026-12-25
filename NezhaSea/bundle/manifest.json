@@ -3,13 +3,13 @@
   "esbuild": "0.28.2",
   "engine": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "inputs": {
-    "index.html": "f3a5e964c2c59dc3dbcadea8b41c07519aebb064793eb605cdf2aeaf7de57696",
+    "index.html": "a15ff824782a281d584bdf2bf297860fe556d02f7adce0a3f3c4f5e5f44558b7",
     "src/actor-art.mjs": "39533f66f556ae790a109f4e918e75d219c5a3ab529cb2b951a8cbf1a6cf38fd",
     "src/audio-render.mjs": "ee3296773ab4728d582fd4b2b44f1e89ee7be5d9effd07caba54a97a4dad4416",
     "src/audio-synth.mjs": "cf770cf6f1b2c833f900ce9d77f3cb38bb4bf10803d0dd9460a16fb223244190",
     "src/i18n.mjs": "cff4ae53eeec4d0a16bac7a6a8d325e3dd49415108836ecd3653a5579de8850e",
     "src/lotus-market.mjs": "c066354523bdb16b56add03e27e2dc5f52a0f34d7b8009cc1089f1c14a85cf9b",
-    "src/main.mjs": "557ed3af995d8286bf16485c0a56ce101ce03734a6b061ab9d98460c05f9af9f",
+    "src/main.mjs": "414400b2ae51d5930ead8e407f9af93cd58332cb5bbd04717cf54c9c60743242",
     "src/paper-fleet.mjs": "8d5cc7316b889208757b57a696e1ceb46ceeb393fba74ebcf8908d4e0307cb6c",
     "src/present-static-screen.mjs": "64258af638caa922a9da336d266ebdc73ad6b4486d21447e438bea4795dff122",
     "src/saves.mjs": "085675ca92df142665da6803e4281bed087aeac72338a20a52de19d03c8d2542",
@@ -426,6 +426,6 @@
     "chunk-XSENK5VY.mjs": "da36124306ffcee6b9124d168e854b5d6f28bcd52a209ee0ca060ef4391bbbf7",
     "chunk-Z46GJUKM.mjs": "0bb04a6cb4de05798c5dd7ece8c81d903520f4e54d1377450bc4158c07cfc80c",
     "chunk-ZR3CQCCF.mjs": "92a6ceb640e4b3e837e7c0a2f2aeea5bfbb6baa79c3e3ba9d4c4139ca39d0826",
-    "main.mjs": "75bf7a4d443145dcfbfb697bf3caed7e231e3a37a4b93c49b69e74a047ac095d"
+    "main.mjs": "4ae24acf7c5d4f825e0b7ca42f717ca92043c0144e3a3b0f6774567d12ae2c12"
   }
 }

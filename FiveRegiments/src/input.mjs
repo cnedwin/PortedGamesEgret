@@ -413,7 +413,17 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
   const unit = (v, least) => Math.max(least, Math.min(1, Number.isFinite(v) ? v : 0));
   let padPrev = {},
     padClock = 0;
-  const connectedPad = () => Array.from(navigator.getGamepads?.() ?? []).find(pad => pad?.connected);
+  let padAccess = true;
+  function connectedPad() {
+    if (!padAccess) return;
+    try {
+      return Array.from(navigator.getGamepads?.() ?? []).find(pad => pad?.connected && pad.index >= 0 && pad.index < 32);
+    } catch (error) {
+      if (!['SecurityError', 'NotAllowedError'].includes(error?.name)) throw error;
+      // Embedded browsers can block gamepads even while touch input works.
+      padAccess = false;
+    }
+  }
   function readPad(dt) {
     const connected = connectedPad();
     const found = connected ? [connected] : [];
@@ -423,7 +433,7 @@ export function createInput(game, { settings, isActive = () => true, onPause = (
       padClock
     );
     const pad = pads.pads[0];
-    if (!pad?.standard) return null;
+    if (!pad?.standard) { padPrev = {}; return null; }
     const b = (name) => pad.pressed(name);
     const now = { a: b('a'), b: b('b'), x: b('x'), y: b('y'), lb: b('l1'), rb: b('r1'), lt: pad.value('l2') > 0.3, rt: pad.value('r2') > 0.3, start: b('start'), r3: b('r3'), up: b('up'), down: b('down'), left: b('left'), right: b('right') };
     const { x: lx, y: ly } = pad.stick('left'),

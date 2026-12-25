@@ -31,16 +31,37 @@ async function run(game, test, inject, inspect = () => {}) {
     assert.equal(url.searchParams.get('bootRetry'), null);
     assert.equal(url.searchParams.get('lang'), 'zh');
     assert.equal(url.hash, '#start');
-    assert.deepEqual(errors, []);
     await inspect(page, requests);
+    assert.deepEqual(errors, []);
     console.log('PASS', label, Date.now()-start, 'ms,', requests.length, 'requests');
   } catch(error) {
     console.error(label, await page.evaluate(() => ({
       status:document.querySelector('#egret-launch')?.shadowRoot?.querySelector('section')?.innerText,
-      mode:window.__cutoff?.mode,error:window.__cutoff?.error || window.egretGame?.status?.error
+      mode:window.__cutoff?.mode ?? window.egretGame?.mode,error:window.__cutoff?.error || window.egretGame?.status?.error,
+      frames:window.egretGame?.status?.frames,standing:window.egretGame?.game?.standing,z:window.egretGame?.game?.z
     })).catch(()=>null), errors);
     throw error;
   } finally { await page.close(); }
+}
+
+async function playFirstSheet(page) {
+  assert.equal(await page.evaluate(() => egretGame.mode), 'title');
+  // Keep the full-size launch check, then limit the cost of the 3D run
+  // on software-rendered browsers. All actions use the real game clock.
+  await page.setViewportSize({width:640,height:360});
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => egretGame.mode === 'play');
+  await page.keyboard.down('w');
+  try {
+    await page.waitForFunction(() => egretGame.game.standing === 1, null, {timeout:60000});
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => egretGame.game.jumps === 1);
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => egretGame.mode === 'pause');
+  assert.equal(await page.evaluate(() => egretGame.status.error), null);
 }
 
 try {
@@ -95,6 +116,59 @@ try {
       release();
     };
   },(_,requests)=>assert.equal(requests.filter(u=>bundle.test(u)).length,1));
+  await run('SkyboundPress','delayed',async page=>{
+    // Leave the first bundle pending beyond the automatic reload threshold.
+    // Do not click "Keep waiting": that path is covered separately.
+    await page.route(bundle, async r => {
+      await wait(34000);
+      await r.continue();
+    }, {times:1});
+  },async (page,requests)=>{
+    assert.equal(requests.filter(u=>bundle.test(u)).length,1);
+    await playFirstSheet(page);
+  });
+  await run('SkyboundPress','policy',async page=>{
+    await page.route(/\/SkyboundPress\/\?/, async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, headers:{...response.headers(), 'permissions-policy':'gamepad=()'}});
+    });
+  },async page=>{
+    assert.equal(await page.evaluate(() => {
+      try { navigator.getGamepads(); } catch (error) { return error.name; }
+    }), 'SecurityError');
+    await playFirstSheet(page);
+  });
+  await run('SkyboundPress','large-pad',async page=>{
+    await page.addInitScript(() => Object.defineProperty(navigator,'getGamepads',{value:() => [{
+      id:'Flight stick', index:1, mapping:'', connected:true, axes:Array(18).fill(0),
+      buttons:Array(84).fill({value:0,pressed:false})
+    }]}));
+  },playFirstSheet);
+  await run('SkyboundPress','overlay-limit',async page=>{
+    // The overlay reports a lower texture limit than the 3D canvas. Keep
+    // this limit through navigation to exercise the smaller recovery surface.
+    await page.route(/\/assets\/press\/title\.png/, async r => {
+      await wait(900);
+      await r.continue();
+    }, {times:1});
+    await page.addInitScript(() => {
+      const read = WebGL2RenderingContext.prototype.getParameter;
+      WebGL2RenderingContext.prototype.getParameter = function (key) {
+        return key === this.MAX_TEXTURE_SIZE && this.canvas.id !== 'stage' ? 2048 : read.call(this,key);
+      };
+    });
+    return async () => {
+      await page.waitForFunction(() => window.egretGame?.status?.error?.includes('WEBGL2_CONTEXT_LIMIT'));
+      // A late title load may publish a newer stage after the fatal callback.
+      // The player must still be able to act on the original error.
+      await wait(1900);
+      await page.getByText(/画面初始化失败.*WEBGL2_CONTEXT_LIMIT/).waitFor({timeout:5000});
+      await page.getByText('兼容启动',{exact:true}).click({timeout:5000});
+    };
+  },async page=>{
+    assert.equal(new URL(page.url()).searchParams.get('compat'),'1');
+    await playFirstSheet(page);
+  });
   await run('IroncladBlitz','persistent',async page => {
     let count=0;
     await page.route(bundle, r=>{ count++; return r.fulfill({status:503}); });

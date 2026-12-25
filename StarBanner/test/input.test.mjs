@@ -57,6 +57,23 @@ function inputFixture(run, { forwarded = false } = {}) {
   }
 }
 
+test('denying a controller read stops stick repeats without disabling board keys', t => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+  t.after(() => { if (original) Object.defineProperty(navigator, 'getGamepads', original); else delete navigator.getGamepads; });
+  navigator.getGamepads = () => [{ connected: true, index: 0, id: 'stick', mapping: 'standard', axes: [1, 0], buttons: [] }];
+  inputFixture(({ input, windowEvents, calls }) => {
+    input.update(.016);
+    assert.deepEqual(calls, ['right']);
+    let reads = 0;
+    navigator.getGamepads = () => { reads++; throw new DOMException('Denied', 'NotAllowedError'); };
+    input.update(.016);
+    windowEvents.send('keydown', { code: 'Enter' });
+    input.update(.016);
+    assert.deepEqual(calls, ['right', 'confirm']);
+    assert.equal(reads, 1);
+  });
+});
+
 test('forwarded native overlay board presses retain capture on the true surface and release/cancel cleanly',()=>{
   inputFixture(({canvas,bridge,captures,input,calls})=>{
     canvas.send('pointerdown',{isTrusted:false,pointerType:'touch',pointerId:9});

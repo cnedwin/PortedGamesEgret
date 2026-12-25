@@ -1,7 +1,7 @@
 {
   "engine": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "esbuild": "0.28.2",
-  "bundle": "666f20caa8d724ed0a5e8a3f45585969f75b355b663a15e553643e4dde433682",
+  "bundle": "d33cfec5a3978caddb96556f5aca7525a1e59fdec6ba623c0e1c2cea3078de31",
   "worker": "490777af4ac0083cd9f2434ac55ad3af598f284a881e59b5c9ca6f85659df560",
   "inputs": {
     "src/audio/effects.mjs": "de68d83902674070d40c611689df50b00c868df5d40c259e701898899291fe59",
@@ -10,7 +10,7 @@
     "src/audio/score.mjs": "75d25fc61b69d7a3118c7ca6fadbf761270a113cd77778811588943fb0c9c648",
     "src/audio/sound.mjs": "5ab46c4e57f26b5e247e63f90736d25be8ed07af78ab20cfdbf2b007e892e127",
     "src/i18n.mjs": "500985d41fba12686bf7d2e47fb969b662951abb2add672fb136e45c3e43854f",
-    "src/main.mjs": "4b552b9de600c455488c4086b64caaf79aef3004f05c50653823198de113651b",
+    "src/main.mjs": "7f8af7a2567d9ece7eacf7543d92b40fabd4d0013923882ac3a92e4e235f4b5f",
     "src/saves.mjs": "a2925af2b3692cc6058745116e66e7475ad2c0c67f0fed2342c2a84f789080a2",
     "src/screens.mjs": "a25e02655a58958cf9c5751c4e066ab8b2bcfd6d5c34d40ae67cc48719649a53",
     "src/sim/ai.mjs": "52e7d91112f027009910f1c12acf9a2f4a38afd411139db8e994cd0adb84fece",

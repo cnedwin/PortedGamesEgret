@@ -8,7 +8,7 @@
 //   ?auto            a brain plays for you (for checks)   ?seed=7  fixed dice   ?debug  the readout
 //   ?fixed           each frame drawn is one tick of the world (slow-motion captures on slow machines)
 import { Scene3D, createPointLight3D, createPerspectiveCamera3D, projectToViewport3D } from '@egret/engine/world3d';
-import { createWorld3DApp, createDynamicResolution3D, WORLD3D_QUALITY_PRESETS, play3dAttached } from '@egret/engine/webgpu/world3d';
+import { createWorld3DApp, createDynamicResolution3D, WORLD3D_QUALITY_PRESETS, play3dAttached as attach } from '@egret/engine/webgpu/world3d';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { createUiTester } from '@egret/engine/ui/testing';
@@ -171,6 +171,7 @@ async function main() {
     entry.count++;entry.minPhase=Math.min(entry.minPhase,phase);entry.maxPhase=Math.max(entry.maxPhase,phase);
   }
   let session;
+  const play3dAttached = globalThis.egretLaunch?.withUiFallback?.(attach) ?? attach;
   try { session = await play3dAttached({
     parent: document.querySelector('#ui'),
     width: 1280, height: 720, portrait: { width: 540, height: 960 },

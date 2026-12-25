@@ -45,17 +45,51 @@ export function describeTrackModel(scene, { yaw = 0, pitch = 0 } = {}) {
   return { parts, bounds };
 }
 
+// Give each transfer its own inactivity budget. The packed transport yields
+// decoded bytes; count these even if the server supplies no Content-Length.
+async function trackAsset(read) {
+  const controller = new AbortController(), { signal } = controller;
+  let timer;
+  function progress() {
+    clearTimeout(timer);
+    if (!signal.aborted) timer = setTimeout(() => controller.abort(new Error('Model loading stalled')), 30000);
+  }
+  const expired = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+  progress();
+  try { return await Promise.race([read(signal, progress), expired]); }
+  finally { clearTimeout(timer); }
+}
+
+async function modelBytes(url, signal, progress, maxBytes) {
+  const response = await fetch(url, { signal });
+  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > maxBytes) {
+    await response.body?.cancel();
+    throw Error('Invalid model response: HTTP ' + response.status);
+  }
+  let received = 0;
+  const body = response.body.pipeThrough(new TransformStream({
+    transform(chunk, stream) {
+      if (!chunk.length) return;
+      received += chunk.length;
+      if (received > maxBytes) throw Error('Model exceeds byte limit');
+      progress();
+      stream.enqueue(chunk);
+    },
+  }), { signal });
+  return new Uint8Array(await new Response(body).arrayBuffer());
+}
+
 /** An empty or partially populated manifest uses the existing models for every absent role. */
 export async function loadTrackModels(loadGltf) {
   const models = {}, failures = {}, acquired = [];
   const bundle = { models, failures, dispose() { for (const asset of acquired.splice(0)) asset.dispose(); } };
-  const signal = AbortSignal.timeout(12000);
-  const deadline = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
   let sources;
   try {
-    const response = await Promise.race([fetch(new URL('index.json', DIRECTORY), { signal }), deadline]);
-    if (!response.ok) throw Error('Model manifest HTTP ' + response.status);
-    sources = await Promise.race([response.json(), deadline]);
+    sources = await trackAsset(async signal => {
+      const response = await fetch(new URL('index.json', DIRECTORY), { signal });
+      if (!response.ok) throw Error('Model manifest HTTP ' + response.status);
+      return response.json();
+    });
     if (!sources || typeof sources !== 'object' || Array.isArray(sources)) throw Error('Invalid model manifest');
   } catch (cause) {
     failures.manifest = String(cause?.message ?? cause);
@@ -65,20 +99,24 @@ export async function loadTrackModels(loadGltf) {
     try {
       const spec = sources[role];
       if (typeof spec?.file !== 'string' || !/^[a-z0-9][a-z0-9._-]*\.glb$/i.test(spec.file)) throw Error('Invalid model manifest entry');
-      const model = await Promise.race([
-        loadGltf(new URL(spec.file, DIRECTORY), { signal, maxBytes: 32 * 1024 * 1024 }).then(asset => {
-          try {
-            signal.throwIfAborted();
-            const fitted = describeTrackModel(asset.scene, spec);
-            acquired.push(asset);
-            return fitted;
-          } catch (cause) {
-            asset.dispose();
-            throw cause;
-          }
-        }),
-        deadline,
-      ]);
+      const model = await trackAsset(async (signal, progress) => {
+        const url = new URL(spec.file, DIRECTORY), maxBytes = 32 * 1024 * 1024;
+        const bytes = await modelBytes(url, signal, progress, maxBytes);
+        signal.throwIfAborted();
+        progress();
+        // Use the original URL as the base for glTF references. Passing bytes
+        // to Egret avoids fetching the same geometry a second time.
+        const asset = await loadGltf(url, { signal, maxBytes, bytes });
+        try {
+          signal.throwIfAborted();
+          const fitted = describeTrackModel(asset.scene, spec);
+          acquired.push(asset);
+          return fitted;
+        } catch (cause) {
+          asset.dispose();
+          throw cause;
+        }
+      });
       models[role] = { ...model, name: role };
     } catch (cause) {
       failures[role] = String(cause?.message ?? cause);

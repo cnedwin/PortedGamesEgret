@@ -119,7 +119,17 @@
   addEventListener('error', onError, true);
   addEventListener('unhandledrejection', fail);
   globalThis.egretLaunch = { stage, ready: () => pending ??= reveal(), fail, alternate };
-})("鲁班造桥","Luban's Bridges","#081920","#21535a","#ffda94","LubanBridge");</script>
+})("鲁班造桥","Luban's Bridges","#081920","#21535a","#ffda94","LubanBridge");
+globalThis.egretLaunch.withUiFallback = function withUiFallback(play) {
+  return async options => {
+    try { return await play(options); }
+    catch (error) {
+      if (options.canvas || (options.backend ?? 'auto') !== 'auto' ||
+          error?.code !== 'ENGINE_START_FAILED' || error.cause?.code !== 'WEBGPU_START_FAILED') throw error;
+      return play({ ...options, backend: 'webgl2' });
+    }
+  };
+};</script>
 <!-- /egret-launch -->
   <link rel="icon" href="data:,">
   <link rel="preload" as="fetch" crossorigin href="assets/title-gorge.jpg">
@@ -167,6 +177,6 @@
 <body>
   <p id="loading">备料中 · Gathering timber</p>
   <noscript>这个游戏需要 JavaScript · This game needs JavaScript.</noscript>
-  <script type="module">await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=74c5f7f7ec0472a4');</script>
+  <script type="module">await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=6987ec1028c510dd');</script>
 </body>
 </html>

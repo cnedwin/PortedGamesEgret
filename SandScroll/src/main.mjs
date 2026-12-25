@@ -147,11 +147,9 @@ async function show(name, next) {
 }
 
 /** Make the view for the screen's current shape: a new canvas, a new game, the same app and save. */
-async function boot() {
+async function boot(backend = params.get('backend') ?? 'auto') {
   const tall = frameHost.clientHeight > frameHost.clientWidth;
   app.stage = tall ? { width: 540, height: 960 } : { width: 960, height: 540 };
-  // Delegate device admission and fallback to Egret, keeping the explicit test override.
-  const backend = params.get('backend') ?? 'auto';
   const canvas = document.createElement('canvas');
   canvas.id = 'stage';
   canvas.tabIndex = 0;
@@ -172,7 +170,11 @@ async function boot() {
     clearAlpha: 0,
     autoStart: false,
     update: (seconds) => frame(Math.min(seconds, 1 / 20))
+  }).catch(error => {
+    if (backend !== 'auto' || error?.code !== 'ENGINE_START_FAILED' || error.cause?.code !== 'WEBGPU_START_FAILED') throw error;
+    return null;
   });
+  if (!app.game) return boot('webgl2'); // Replaces the canvas bound to WebGPU.
   globalThis.egretLaunch?.stage('assets');
   app.sound = await createSound(app.game.scope, { on: settings.sound });
   projection = app.game.scope.use(createBrowserSemantics({ semantics: app.semantics, canvas, width: app.stage.width, height: app.stage.height, label: t('stage'), onError: (cause) => console.warn('semantics', cause) }));
@@ -184,8 +186,18 @@ async function boot() {
 
 let sinceSync = 0,
   lastFocus = '';
+let padBlocked = false;
 function frame(seconds) {
-  browserActions.poll();
+  // poll() reads only gamepads. Key and pointer listeners stay connected.
+  if (!padBlocked) {
+    try {
+      browserActions.poll();
+    } catch (error) {
+      if (error?.name !== 'SecurityError' && error?.name !== 'NotAllowedError') throw error;
+      padBlocked = true;
+      actions.releaseAll();
+    }
+  }
   if (actions.justPressed('back')) screen?.escape?.();
   if (actions.justPressed('confirm')) screen?.confirm?.();
   // The round's keys: pick a piece, move it, turn it, drop it.

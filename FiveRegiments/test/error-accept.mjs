@@ -6,11 +6,19 @@ import { launch,openPage,serve } from '../../tools/lib/browser.mjs';
 const server=await serve(),browser=await launch(),url=server.url+'FiveRegiments/?lang=en&quality=high&seed=3';
 let page;
 try {
- page=await openPage(browser,url,{width:1024,height:600});
+ page=await openPage(browser,url,{width:1024,height:600,before:tab=>tab.addInitScript(()=>{
+   // Some WebGPU implementations expose an incomplete limits object.
+   const limits=globalThis.GPUSupportedLimits?.prototype;
+   if(limits && Object.getOwnPropertyDescriptor(limits,'maxBindGroupsPlusVertexBuffers')?.configurable)
+     Object.defineProperty(limits,'maxBindGroupsPlusVertexBuffers',{get:()=>undefined});
+   Object.defineProperty(navigator,'getGamepads',{value:()=>{throw new DOMException('blocked','SecurityError');}});
+ })});
  const exceptions=[];page.on('pageerror',e=>exceptions.push(String(e)));
  const screen=kind=>page.waitForFunction(k=>window.egretGame?.screens?.current===k,kind,{timeout:180000});
  const press=async name=>{await page.waitForFunction(n=>egretGame?.tester?.exists(n),name,{timeout:30000});await page.evaluate(n=>egretGame.tester.press(n),name);};
  await screen('title');
+ assert.equal(await page.evaluate(()=>egretGame.uiGame.browser.backend),'webgl2');
+ console.log('PASS UI starts independently of WebGPU limits and optional gamepad access');
  const match=/\/assets\/characters\/[^/]+-high\.glb(?:\?.*)?$/;
  let refused=0;await page.route(match,r=>{refused++;return r.fulfill({status:503,body:'test unavailable'});});
  await press('The road');await screen('choose');await press('Next');await screen('loadout');

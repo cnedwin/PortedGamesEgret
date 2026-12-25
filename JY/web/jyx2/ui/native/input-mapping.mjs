@@ -47,8 +47,14 @@ export function createRawPadSample({source,active=()=>true,onReset=()=>{}}){
   function sample(now){
     axis={x:0,y:0};
     if(!active())return [];
-    source.poll(now);
-    const pads=source.input.pads;
+    let pads=[];
+    try{
+      source.poll(now);
+      pads=source.input.pads;
+    }catch(error){
+      if(error?.code!=='GAMEPAD_SAMPLE'&&error?.name!=='SecurityError'&&error?.name!=='NotAllowedError')throw error;
+      source.input.release();
+    }
     const pad=pads.find(p=>p.standard&&p.index===selected?.index&&p.id===selected?.id)
       ??pads.find(p=>p.standard);
     if(selected&&(pad?.index!==selected.index||pad?.id!==selected.id)){

@@ -4,7 +4,7 @@
   "inputs": {
     "src/audio/sound.mjs": "b8fea13d510508eeaee82f14fe1db6695559f540adf5037d62ce5ae27cce9bcc",
     "src/check.mjs": "0831678c45464d00f7b081a622a1aad383f32724e83d26ac062597cba4ba21bd",
-    "src/main.mjs": "50ca5e7859d503b2c6f56fade9937eec97fd974d24f4db6280e06c00a3d953d8",
+    "src/main.mjs": "14f78ec893a2e224f0efaaa1e74dcc6a010e46c8d6657cf1e880cef2dade9ca9",
     "src/saves.mjs": "a85c3bd58ce82e2bbb91e48091f4e1f788cb93a761913c34978561ea3058309a",
     "src/sim/coach.mjs": "b3545f692694d6a6ef6578ec248c80223a7d3046c9d98448da18ede8cb6d04e8",
     "src/sim/design.mjs": "86f258a66a72fe7a827755f6c8905391e586a3945ede742b8fa51e84c0f67199",
@@ -386,6 +386,6 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2"
   },
   "outputs": {
-    "bundle/start.mjs": "74c5f7f7ec0472a4d68b47428c82ebda93d62c7cb6f4a174949dfce176eb00c0"
+    "bundle/start.mjs": "6987ec1028c510dd75acb9f64bfd6652191974570270a373a01275559b221a34"
   }
 }

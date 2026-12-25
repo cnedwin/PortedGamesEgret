@@ -184,19 +184,33 @@ export function createInput(canvas, { frame, bridge, on, point, tap, pan, zoom, 
 
   // ---- gamepad ----
   const pads = createGamepadInput({ deadZone: 0.3, maxPads: 1 });
-  let padClock = 0,
+  let padBlocked = false, padClock = 0,
     padPrev = {},
     stickHeld = null;
   const clamp = (v, least) => Math.max(least, Math.min(1, Number.isFinite(v) ? v : 0));
   function readPad(seconds) {
-    const found = Array.from(navigator.getGamepads?.() ?? []).filter((p) => p?.connected).slice(0, 1);
+    let found = [];
+    if (!padBlocked) {
+      try {
+        found = Array.from(navigator.getGamepads?.() ?? []).filter(p => p?.connected &&
+          Number.isInteger(p.index) && p.index >= 0 && p.index < 32).slice(0, 1);
+      } catch (error) {
+        if (error?.name !== 'SecurityError' && error?.name !== 'NotAllowedError') throw error;
+        padBlocked = true;
+      }
+    }
     padClock += seconds * 1000;
     pads.sample(
       found.map((p) => ({ index: p.index, id: p.id, mapping: p.mapping, buttons: [...p.buttons].slice(0, 64).map((b) => ({ pressed: !!b.pressed, value: clamp(b.value, 0) })), axes: [...p.axes].slice(0, 16).map((v) => clamp(v, -1)) })),
       padClock
     );
     const pad = pads.pads[0];
-    if (!pad?.standard) return;
+    if (!pad?.standard) {
+      for (const direction of DIRS) if (held.get(direction)?.pad) held.delete(direction);
+      stickHeld = null;
+      padPrev = {};
+      return;
+    }
     const b = (n) => pad.pressed(n);
     const now = { a: b('a'), b: b('b'), x: b('x'), y: b('y'), lb: b('l1'), rb: b('r1'), start: b('start'), select: b('select'), up: b('up'), down: b('down'), left: b('left'), right: b('right') };
     const fresh = (k) => now[k] && !padPrev[k];

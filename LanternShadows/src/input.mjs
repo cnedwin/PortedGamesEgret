@@ -105,8 +105,14 @@ export function createInput({ active = () => true, target = window } = {}) {
     // Frames still poll during hit stop, even when there is no simulation step.
     // Track physical buttons across clear() so a held button cannot fire on resume.
     poll(timestamp) {
-      gamepads?.poll(timestamp);
-      const first = gamepads?.input.pads[0];
+      let first;
+      try {
+        gamepads?.poll(timestamp);
+        first = gamepads?.input.pads[0];
+      } catch (error) {
+        if (error?.code !== 'GAMEPAD_SAMPLE' && error?.name !== 'SecurityError' && error?.name !== 'NotAllowedError') throw error;
+        gamepads?.input.release();
+      }
       for (const action in PAD) {
         const down = first?.pressed(PAD[action]) ?? false;
         if (down === pad[action]) continue;

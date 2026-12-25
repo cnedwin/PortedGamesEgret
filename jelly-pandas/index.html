@@ -190,7 +190,7 @@
     const zh = new URLSearchParams(location.search).get('lang') === 'zh' ||
       (!new URLSearchParams(location.search).has('lang') && navigator.language.toLowerCase().startsWith('zh'));
     document.documentElement.lang = zh ? 'zh-CN' : 'en';
-    try { await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=c594b64136547ab1'); }
+    try { await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=dd139e1205010b46'); }
     catch (error) {
       globalThis.egretLaunch?.fail();
       // The engine itself may not have loaded. There is no UI host yet.
