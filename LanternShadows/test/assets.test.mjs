@@ -181,15 +181,40 @@ test('the page can find every module it asks for', () => {
   for (const pick of html.matchAll(/(?:src|href)="((?!https?:|data:|\.\.\/)[^"#]+)"/g)) assert.ok(fs.existsSync(path.join(ROOT, pick[1])), pick[1]);
 });
 
-test('the packed game is made from the sources as they are now, and asks for nothing else', async () => {
+test('the packed game includes every dependency and stays within budget on either renderer', async () => {
   const { inputsHash, preloadBlock, preloadLines, preloads, startupAssets } = await import('../tools/bundle.mjs');
   const made = JSON.parse(read('build/lantern.json')),
     packed = read('build/lantern.js').toString(),
     html = read('index.html').toString();
   assert.equal(made.inputs, inputsHash(), 'run tools/bundle.mjs again');
   assert.equal(Buffer.byteLength(packed, "utf8"), made.bytes);
-  assert.ok(!/\bfrom\s*["'][^"']+["']/.test(packed.slice(0, 400)) && !/import\(["']@/.test(packed), 'the packed game imports nothing');
-  assert.ok(packed.startsWith('/*! Lantern Shadows') && packed.includes('vendor/NOTICE'), 'it says where its notices are');
+  const names = Object.keys(made.files);
+  for (const [name, file] of Object.entries(made.files)) {
+    assert.match(name, /^lantern(?:-[\w-]+-[A-Z0-9]{8})?\.js$/);
+    const data = read('build/' + name), js = data.toString();
+    assert.equal(data.length, file.bytes, name);
+    assert.equal(createHash('sha256').update(data).digest('hex'), file.sha256, name);
+    assert.ok(js.startsWith('/*! Lantern Shadows') && js.includes('vendor/NOTICE'), name);
+    const imports = [...js.matchAll(/(?:\}\s*from|\bimport\s*\(?)\s*["']([^"']+)["']/g)].map(m => m[1]);
+    assert.deepEqual([...new Set(imports)].sort(), file.imports.map(p => './' + p), name);
+    for (const link of file.imports) assert.ok(Object.hasOwn(made.files, link), name + ' → ' + link);
+  }
+  // Count all static and deferred modules (even those never requested) except the other renderer.
+  const reached = new Set();
+  for (const other of ['webgl2', 'webgpu']) {
+    const exclude = names.filter(n => n.startsWith('lantern-' + other + '-'));
+    assert.equal(exclude.length, 1);
+    assert.ok(packed.includes('import("./' + exclude[0] + '")'), other + ' is deferred');
+    const route = new Set(['lantern.js']);
+    let bytes = 0;
+    for (const id of route) {
+      reached.add(id);
+      bytes += made.files[id].bytes;
+      for (const link of made.files[id].imports) if (link !== exclude[0]) route.add(link);
+    }
+    assert.ok(bytes < 1.35e6, 'route excluding ' + other + ' has grown to ' + bytes + ' bytes');
+  }
+  assert.deepEqual([...reached].sort(), names.sort());
   assert.ok(made.bytes < 1.35e6, `it has grown to ${made.bytes} bytes`);
   // The engine entry is prioritized; all actual startup files remain required and validated.
   assert.equal(preloadBlock(html), preloadLines(), 'run tools/bundle.mjs again');

@@ -25,6 +25,7 @@ import { play as enginePlay } from '@egret/engine/play';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createUiTester } from '@egret/engine/ui/testing';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
+import { prepareGrates, ventHeat } from './vent-light.mjs';
 import { createLanternUi } from './native-ui.mjs';
 import { createInput } from './input.mjs';
 import { createPictures, readJson, watchReading } from './pictures.mjs';
@@ -183,17 +184,19 @@ const PICTURES = ['screen', 'frame', 'far', 'gate', 'wisp', 'spark', 'chaff', 't
 // them, and the levels.
 const awaited = PICTURES.length + PUPPETS.length * 3 + 2 + ACTS.length,
   filled=watchReading(count=>{state.progress=Math.min(1,count/awaited); ui.refresh();});
-let art, puppetOf, maps;
+let art, puppetOf, maps, grateInk;
 globalThis.egretLaunch?.stage('assets');
 try {
-  const [pictures, puppets, levelMaps, hudSkin] = await Promise.all([
+  const [pictures, puppets, levelMaps, hudSkin, ink] = await Promise.all([
     // The cloth is the one picture with nothing to see through, and is kept as a JPEG.
     Promise.all(PICTURES.map(name => loadPicture(asset(`scene/${name}.${name === 'screen' ? 'jpg' : 'png'}`).href))),
     loadPuppets(engine, scope, PUPPETS, asset('')),
     Promise.all(ACTS.map(name => readJson(asset(`levels/${name}.tmj`).href))),
     // A small shared decoration atlas reduces HUD geometry. A missing optional skin retains the vector art.
-    loadPicture(asset('ui/hud-skin.png').href).catch(() => null)
+    loadPicture(asset('ui/hud-skin.png').href).catch(() => null),
+    prepareGrates(game)
   ]);
+  grateInk = ink;
   ui.setHudSkin(hudSkin);
   art = Object.fromEntries(PICTURES.map((name, index) => [name, pictures[index]]));
   puppetOf = puppets;
@@ -377,7 +380,14 @@ function dress() {
   soldiers = act.foes.map(foe => ({ puppet: stand(foe.kind, foe.flies ? 1.2 : 1) }));
   // Grates lie on the floor; a furnace stands on its feet, and is turned about them when it is knocked over.
   ventsShown = act.vents.map(vent => {
-    hang(flights, art.vent, vent.x - 32, vent.y - 14, 64);
+    const grate = hang(flights, art.vent, vent.x - 32, vent.y - 14, 64);
+    // A double notch remains visible on a host without custom materials.
+    const notch = effects.addChild(new Sprite());
+    notch.x = vent.x;
+    notch.y = vent.y - 20;
+    notch.visible = false;
+    for (const y of [0, -8]) notch.graphics.lineStyle(3, 0xffdf79).moveTo(-8, y).lineTo(0, y-5).lineTo(8, y);
+    dressed.push({ node: notch, parent: effects });
     const node = effects.addChild(new Sprite()), g = node.graphics, half = VENT.width / 2;
     // A cutout of the live flame, with a smaller gold core; only the loose embers need particles.
     g.beginFill(0xc74819, 0.7).moveTo(-half, 0).lineTo(-19, -27).lineTo(-23, -54)
@@ -389,7 +399,7 @@ function dress() {
       .lineTo(10, 0).lineTo(-13, 0).endFill();
     Object.assign(node, { x: vent.x, y: vent.y, visible: false });
     dressed.push({ node, parent: effects });
-    return node;
+    return { grate, notch, flame: node };
   });
   furnacesShown = act.furnaces.map(furnace => {
     const shown = hang(scenery, art.furnace, furnace.x, furnace.y, 96);
@@ -965,7 +975,14 @@ function update(seconds) {
   // its side with its fire along the floor; a fan's wind is dust blown the way it blows, and what it sends along
   // the floor is a tongue of flame.
   act.vents.forEach((vent, i) => {
-    const shown = ventsShown[i], near = inView(vent.x, centre), alight = vent.state === 'on';
+    const { grate, notch, flame: shown } = ventsShown[i];
+    const near = inView(vent.x, centre), alight = vent.state === 'on';
+    notch.visible = near && vent.state === 'warn';
+    if (grateInk) {
+      const heat = near ? ventHeat(vent, act.time, play.reducedMotion) : 0;
+      grate.material = heat > 0 ? grateInk : null;
+      if (heat > 0) grate.setShaderParameter('heat', heat);
+    }
     shown.visible = near && alight;
     if (shown.visible) {
       shown.scaleY = 0.94 + 0.08 * Math.sin(clock * 15 + i);

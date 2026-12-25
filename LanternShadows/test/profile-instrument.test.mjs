@@ -12,7 +12,7 @@ const targets = {
   'vendor/engine/dist/web/play/BrowserPlay.js': ['engine.ui.views', 'engine.ui.labels'],
   'vendor/engine/dist/web/platform/BrowserSemantics.js': ['engine.ui.semantics.projection'],
   'vendor/engine/dist/core/Engine.js': ['engine.frame.capture'],
-  'vendor/engine/dist/web/webgl2/WebGL2Host.js': ['engine.webgl2.prepare.geometry', 'engine.webgl2.prepare.batch', 'engine.webgl2.draw'],
+  'vendor/engine/dist/web/webgl2/WebGL2Host.js': ['engine.webgl2.prepare.geometry', 'engine.webgl2.prepare.batch', 'engine.webgl2.prepare.texture', 'engine.webgl2.upload', 'engine.webgl2.draw'],
   'src/main.mjs': ['demo.frame.update', 'demo.bones.advance'],
   'src/puppets.mjs': ['sampledPose']
 };

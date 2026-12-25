@@ -61,14 +61,16 @@ export function transformSource(relative,original,{compact=false,backpressure=fa
     case targets[4]: {
       s=one(s,'let admitted;\n            try {','let admitted;\n'+prefix('engine.webgl2.prepare')+'\n            try {');
       s=one(s,'return staging ? this.admitUpload(admitted, staging) : this.submit(admitted);',suffix('engine.webgl2.prepare')+'return staging ? this.admitUpload(admitted, staging) : this.submit(admitted);');
+      const pagePlan=s.includes('this.retention, this.pageFormats, admit)');
       for (const [expr,name] of [
-        [(s.includes('prepareSharedDrawsForSubmission2D(')?'prepareSharedDrawsForSubmission2D':'prepareSharedDraws2D')+'(frame, width, height, options, layerWrite ? undefined : this.retention)','geometry'],
+        [(s.includes('prepareSharedDrawsForSubmission2D(')?'prepareSharedDrawsForSubmission2D':'prepareSharedDraws2D')+'(frame, width, height, options, layerWrite ? undefined : this.retention'+(pagePlan?', this.pageFormats, admit)':')'),'geometry'],
         [s.includes('packSharedDraws2D(prepared, false)')?'packSharedDraws2D(prepared, false)':'packSharedDraws2D(prepared)','pack'],
-        ['materializeSharedPages2D(storage, cold, this.snapshot(), this.resourceCpu)','texture'],
+        [pagePlan?'materializeSharedPages2D(storage, pagePlan.made, this.resourceCpu)':'materializeSharedPages2D(storage, cold, this.snapshot(), this.resourceCpu)','texture'],
         ['prepareSharedBatches2D(packed, options.maxUploadBytes, this.scratch, staging ? undefined : prepared.retention'+(s.includes("options.pageBatching === 'single-page'")?", options.pageBatching === 'single-page' ? 1 : SHARED_BATCH_PAGES_2D":"") + ')','batch']
       ]) s=expression(s,expr,'engine.webgl2.prepare.'+name);
       s=wrap(s,'submit(p) {','\n    }\n    prepareSurface(record)','engine.webgl2.submit');
-      s=one(s,'for (let index = 0; index < p.projections.length; index++) {',prefix('engine.webgl2.upload')+'for (let index = 0; index < p.projections.length; index++) {');
+      const upload=pagePlan?'for (const write of this.pageWrites(record)) {':'for (let index = 0; index < p.projections.length; index++) {';
+      s=one(s,upload,prefix('engine.webgl2.upload')+upload);
       s=one(s,'this.drawRecord(record, layout, p.arena);',suffix('engine.webgl2.upload')+"__lpMeasure('engine.webgl2.draw',()=>this.drawRecord(record, layout, p.arena));\n            globalThis.__lanternDenseProfile?.render?.({vertexBytes:p.arena.vertexBytes,uniformBytes:p.arena.uniformBytes,drawCalls:this.frameDrawCalls,batchRanges:p.arena.sharedRanges?.length,width,height,commands:p.storage.prepared.frame?.commands?.length});");
       break;
     }
