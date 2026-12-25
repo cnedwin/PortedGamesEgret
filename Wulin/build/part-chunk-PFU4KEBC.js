@@ -1,0 +1,2 @@
+/*! Wulin / Egret Rebuild (Apache-2.0). Original modules, licenses and notices in src/ and vendor/. */
+var r=WeakMap.prototype.get,o=WeakMap.prototype.set,t=Reflect.apply,p=new WeakMap,c=new WeakMap;function s(e,a){t(o,c,[e,a])}function u(e){return t(r,c,[e])}var n=new WeakMap;function h(e,a){t(o,n,[e,a])}function i(e,a){let d=t(r,n,[e]);try{d?.(a)}catch{}}function x(e){t(o,p,[e,e])}function w(e){return t(r,p,[e])}export{s as a,u as b,h as c,i as d,x as e,w as f};

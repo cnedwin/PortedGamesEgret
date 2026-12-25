@@ -76,7 +76,8 @@ export function makeSceneMarkers(stage, camera, toolLayer, backend) {
         glyph = createBitmapText({font: stage.markerFont.font, pages: stage.markerFont.pages, text: '0', color: PAPER});
         art.addChild(glyph.display);
       } else {
-        label = game.text('', { layer: art, x: 0, y: 0, size: 12, color: PAPER, bold: true, align: 'center', baseline: 'middle' });
+        label = game.text('', { layer: art, x: 0, y: 0, size: 12, color: PAPER, bold: true, align: 'center', baseline: 'middle',
+          ...(kind === 'float' ? { stroke: 1.5, strokeColor: 0x192221 } : {}) });
       }
       const marker = layer.add(art, { target, area: 'safe', margin: 2, anchor: { x: .5, y: anchorY } });
       if (!ordered) {
@@ -98,7 +99,11 @@ export function makeSceneMarkers(stage, camera, toolLayer, backend) {
         if (signature !== style) {
           signature = style;
           const color = kind === 'float' ? FLOAT_COLORS[settings.variant] ?? PAPER : settings.selected ? 0x322a1c : PAPER;
-          if (label) { label.text = words; label.size = textSize; label.color = color; }
+          if (label) {
+            label.text = words; label.size = textSize; label.color = color;
+            if (kind !== 'float') label.shadow = settings.selected ? undefined :
+              { color: 0x101d18, alpha: .8, offsetX: 0, offsetY: 1, blur: 1 };
+          }
           if (glyph) {
             glyph.text = words;
             glyph.color = color;
@@ -113,7 +118,15 @@ export function makeSceneMarkers(stage, camera, toolLayer, backend) {
           if (kind !== 'float') {
             const background = settings.selected ? 0xe4c789 : settings.variant === 'enemy' ? 0x613b31 : INK;
             const g = plate.graphics;
-            g.clear().lineStyle(1, settings.selected ? 0xf7e7b9 : GOLD, .9).beginFill(background, .92).drawRoundRect(-width / 2, -height / 2, width, height, 4, 4).endFill();
+            g.clear().lineStyle(1, settings.selected ? 0xf7e7b9 : GOLD, .9);
+            // A narrow gilded ridge marks the active school even on a
+            // pale background. Keep the lettering on a quiet solid band.
+            if (settings.selected) g.beginLinearGradientFill(0, -height / 2, 0, height / 2, [
+              { offset: 0, color: 0xffefbf }, { offset: .19, color: background },
+              { offset: .78, color: background }, { offset: 1, color: 0xbf914e }
+            ]);
+            else g.beginFill(background, .92);
+            g.drawRoundRect(-width / 2, -height / 2, width, height, 4, 4).endFill();
             if (settings.accent !== undefined && !settings.selected) g.beginFill(settings.accent).drawRect(-width / 2 + 3, -height / 2 + 4, 3, height - 8).endFill();
           }
         }
