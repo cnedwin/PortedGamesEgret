@@ -42,7 +42,9 @@ export async function caseScreen(app, layer, caseId) {
   const L = portrait && caseId === 'c1' && !st.seen.length ? { ...layout, start: [1180, 1] } : layout;
   // The case's pictures as one group, held while the case is open.
   const pictureScope = game.engine.createScope();
-  await app.pictures.group(caseArt(caseId, app.quality === 'low').map(app.art), pictureScope);
+  const low = app.quality === 'low';
+  const onScroll = new Set([app.art(layout.bg + (low ? '-low' : '')), ...layout.items.map(item => app.art(item.art))]);
+  await app.pictures.group(caseArt(caseId, low).map(app.art), pictureScope, onScroll);
   const scene = await buildScene(sceneLayer, c, L, {
     game,
     art: app.art,

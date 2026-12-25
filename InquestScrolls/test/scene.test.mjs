@@ -8,6 +8,27 @@ import { SCENES } from '../src/view/scenes.mjs';
 const { Sprite } = await import('@egret/engine');
 const { buildScene } = await import('../src/view/scene.mjs');
 const art = JSON.parse(await readFile(new URL('../assets/art/index.json', import.meta.url), 'utf8'));
+test('opening a painting prepares only scene leases and retains on-demand drawing after a refusal', async () => {
+  const { createPictures } = await import('../src/view/pictures.mjs');
+  const leases = [{}, {}, {}];
+  const page = { assets: { register() {} }, createAssetGroup() { return { state: 'ready', ready: Promise.resolve(leases) }; } };
+  for (const answer of ['ready', 'no space', 'unsupported']) {
+    const uploads = [];
+    const pictures = createPictures({ engine: page, browser: {
+      async prepareTextures(batch) {
+        uploads.push(...batch);
+        if (answer === 'unsupported') throw new Error('unavailable');
+        return answer === 'ready';
+      }
+    } });
+    const urls = ['bg-c1-low', 'card', 'witness'];
+    assert.equal(await pictures.group(urls, {}, new Set(['bg-c1-low', 'witness'])), true);
+    assert.equal(uploads.length, 2);
+    assert.equal(uploads[0], leases[0]);
+    assert.equal(uploads[1], leases[2]);
+  }
+});
+
 const wide = { x: 0, y: 0, w: 1280, h: 720 };
 const tall = { x: 0, y: 0, w: 720, h: 1164 };
 
