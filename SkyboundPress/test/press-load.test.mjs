@@ -36,6 +36,30 @@ test('A stationary press keeps its uploaded matrices and colours until a key mov
   } finally {press.dispose();}
 });
 
+test('the floating seal keeps its engraved material through motion and collection',()=>{
+  const state=createRun(),press=createPress(new Scene3D(),state.course);
+  const seal=press.root.children.find(m=>m.name==='Floating seal');
+  const engraving=seal.material;
+  try {
+    assert.equal(engraving.shader.objectSpace,true);
+    assert.equal(engraving.vertexColors,true);
+    const pickup=state.tiles.find(t=>t.stamp);
+    for(const t of state.tiles)t.visible=t===pickup;
+    state.z=pickup.z;
+    press.update(0,state);
+    assert.equal(seal.count,1);
+    const start=seal.instanceMatrices.slice(0,16);
+    state.time+=.25;
+    press.update(.016,state);
+    assert.notDeepEqual(seal.instanceMatrices.slice(0,16),start);
+    assert.equal(seal.material,engraving);
+    pickup.taken=true;
+    press.update(.016,state);
+    assert.equal(seal.count,0);
+  } finally {press.dispose();}
+  assert.ok(engraving.isDisposed);
+});
+
 test('The shadow pass skips distant trays while keeping the full camera geometry',()=>{
   const state=createRun(), scene=new Scene3D(), list=new RenderList3D();
   const camera=createPerspectiveCamera3D({fov:55,aspect:16/9,near:.068,far:460});

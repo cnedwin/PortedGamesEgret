@@ -1,10 +1,22 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {loadSign,drawSign} from '../src/ui/signs.mjs';
+import {loadSign,prepareSigns,drawSign} from '../src/ui/signs.mjs';
 import {textFor} from '../src/ui/i18n.mjs';
 import '../vendor/node-register.mjs';
 const {Sprite}=await import('@egret/engine');
+
+test('preparing the two signs skips vector fallbacks and tolerates a full cache',async()=>{
+  const calls=[];
+  const overlay={async prepareTextures(images){calls.push(images);return false;}};
+  const titleLease={},sealLease={};
+  await prepareSigns(overlay,null,null);
+  await prepareSigns(overlay,null,sealLease);
+  await prepareSigns(overlay,titleLease,sealLease);
+  assert.deepEqual(calls,[[sealLease],[titleLease,sealLease]]);
+  assert.equal(calls[0][0],sealLease);
+  assert.equal(calls[1][0],titleLease);
+});
 
 const base='https://example.test/games/SkyboundPress/';
 const seal=await readFile(new URL('../assets/press/seal.png',import.meta.url));

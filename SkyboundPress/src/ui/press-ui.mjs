@@ -7,7 +7,7 @@ import {face,emblem,paper,ink,dot,gilt} from './woodcut.mjs';
 import {textFor} from './i18n.mjs';
 import {menus} from './folios.mjs';
 import {hud} from './running.mjs';
-import {loadSign,drawSign} from './signs.mjs';
+import {loadSign,prepareSigns,drawSign} from './signs.mjs';
 
 export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
   const overlay=await createWorld3DOverlay(canvas,{
@@ -28,6 +28,7 @@ export async function createPressUI(canvas,dispatch,fail=console.error,warn) {
       loadSign(game,'seal.png',{warn}),
       game.createGlyphFont(font),
     ]);
+    await prepareSigns(game,title,seal);
     // Only the upper readouts change every frame. A narrow, noninteractive
     // second stage keeps the same pixel grid without resolving a phone-sized
     // transparent canvas on each timer tick.
