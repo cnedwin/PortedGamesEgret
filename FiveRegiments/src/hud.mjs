@@ -38,13 +38,14 @@ function setFont(label,cssSize){
   info.cssSize=cssSize;
   const actual=cssSize*info.factor;
   if(label.size!==actual)label.size=actual;
+  if(info.stroke && label.stroke!==info.stroke*info.factor)label.stroke=info.stroke*info.factor;
   const inverse=1/info.factor;
   if(label.scaleX!==inverse)label.scaleX=label.scaleY=inverse;
 }
 function word(game,parent,value='',opt={}){
   const cssSize=opt.size??15,factor=textFactor(game.browser.screen.scale);
   const label=game.text(value,{color:C.paper,layer:parent,fontFamily:'Arial',...opt,size:cssSize*factor});
-  labelLayout.set(label,{cssSize,factor});setFont(label,cssSize);return label;
+  labelLayout.set(label,{cssSize,factor,stroke:opt.stroke});setFont(label,cssSize);return label;
 }
 function rescaleLabels(node,factor){
   const info=labelLayout.get(node);
@@ -360,7 +361,7 @@ export function createHud(game,{touch=false,semantics}={}){
   const orderFill=add(objective.root,'mission-progress');
   put(orderFill,2,25);
   const pool=Array.from({length:24},()=>{
-    const root=add(numbers,'floating-number'),back=add(root,'backdrop'),label=word(game,root,'',{size:19,bold:true,align:'center',baseline:'middle',color:C.gold});
+    const root=add(numbers,'floating-number'),back=add(root,'backdrop'),label=word(game,root,'',{size:19,bold:true,align:'center',baseline:'middle',color:C.gold,stroke:1,strokeColor:C.ink});
     visible(root,false);return {root,back,label,life:0,anchor:null,look:null,layout:null,serial:0,frame:{}};
   });
   for(const n of [tell.root,cover.root,banner,toast.root,hint.root,objective.root])visible(n,false);

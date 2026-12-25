@@ -1,6 +1,6 @@
 // Stylised late-Han props. Draws are grouped by material. Artwork stays in
 // the existing local frame so changing a surface never changes a motion anchor.
-import { Mesh3D, Object3D, createGeometry3D, createStandardMaterial3D } from '@egret/engine/world3d';
+import { Mesh3D, Object3D, createGeometry3D, createStandardMaterial3D, createSurfaceMaterial3D } from '@egret/engine/world3d';
 
 const srgb = (hex) => {
   const c = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => v / 255);
@@ -164,7 +164,9 @@ function materials() {
     steel: createStandardMaterial3D({ vertexColors: true, metallic: .78, roughness: .32, side: 'double' }),
     darkSteel: createStandardMaterial3D({ vertexColors: true, metallic: 0.9, roughness: 0.42 }),
     bronze: createStandardMaterial3D({ vertexColors: true, metallic: .87, roughness: .39 }),
-    wood: createStandardMaterial3D({ vertexColors: true, metallic: 0, roughness: 0.62 }),
+    // The grain runs along local Y, from the butt to the axe head.
+    wood: createSurfaceMaterial3D({ surface: 'wood', space: 'object', scale: 18,
+      strength: .38, bump: .18, vertexColors: true, metallic: 0, roughness: 0.62 }),
     lacquer: createStandardMaterial3D({ vertexColors: true, metallic: 0, roughness: 0.3 }),
     leather: createStandardMaterial3D({ vertexColors: true, metallic: 0, roughness: 0.8 }),
     cloth: createStandardMaterial3D({ vertexColors: true, metallic: 0, roughness: 0.92, side: 'double' }),

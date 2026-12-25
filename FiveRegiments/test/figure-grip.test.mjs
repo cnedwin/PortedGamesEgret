@@ -8,7 +8,7 @@ import { createMotion } from '../src/view/motion.mjs';
 import { cross, dot, len, lerp3, sub, unit } from '../src/view/rig.mjs';
 
 const gameRoot = new URL('../', import.meta.url);
-const [{ Scene3D, loadGltf3D }, { createFigure }, { ARMS }] = await Promise.all([
+const [{ Scene3D, loadGltf3D }, { createFigure }, { ARMS, createWeapon }] = await Promise.all([
   import('@egret/engine/world3d'), import('../src/view/figure.mjs'), import('../src/view/weapons.mjs')
 ]);
 
@@ -286,4 +286,17 @@ test('Vanguard clears the helmet through both guard and free starts while keepin
       figure.dispose();
     }
   }
+});
+
+test('the axe and the arrow keep their wood grain in local space as the shaft turns', () => {
+  const axe = createWeapon('axe'), arrow = createWeapon('arrow');
+  const wood = item => item.node.children.find(mesh => mesh.name === 'wood');
+  const handle = wood(axe), shaft = wood(arrow);
+  assert.equal(handle.material.shader.objectSpace, true);
+  assert.equal(handle.material, shaft.material);
+  const grip = [...axe.second];
+  axe.node.setRotation(.3, -.8, .15);
+  axe.node.updateWorldMatrices(true);
+  assert.deepEqual(axe.second, grip);
+  assert.equal(handle.material.shader.key, 'surface-wood-object');
 });

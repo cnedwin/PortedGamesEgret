@@ -157,6 +157,8 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/world3d` · `createSurfaceMaterial3D` (7.4) | 斧柄和箭杆使用物体坐标，转身、挥斧和射箭时木纹跟随武器。 · The grain stays on axe handles and arrows as the wielder turns, swings or shoots. | `src/view/weapons.mjs` |
+| `@egret/engine/play` · `game.text` (7.5) | 伤害数字按界面缩放调整描边，在明亮战场上保持一像素的深色轮廓。 · Damage numbers keep a dark one-CSS-pixel outline as the HUD scales against bright scenery. | `src/hud.mjs` |
 | `@egret/engine/webgpu/world3d` · `createWorld3DApp` | 3D 渲染器、资源生命周期与画质档位；默认 WebGL2，`?backend=webgpu` 用 WebGPU · renderer, resource ownership and quality tiers; WebGL2 by default, WebGPU on request | `src/main.mjs` |
 | `play3dAttached`, `game.show`, `createUiScreenStack` | 3D 与原生界面共用活动帧时钟、菜单与模态栈 · one active frame clock, native menus and modal stack | [main.mjs](src/main.mjs)、[screens.mjs](src/screens.mjs) |
 | `createUiSemantics`, `createBrowserSemantics`, `createUiTester` | 具名控件、读屏投影及自动验收 · named controls, accessible projection and acceptance checks | [main.mjs](src/main.mjs)、[accept.mjs](test/accept.mjs) |
@@ -180,6 +182,8 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 | `@egret/engine/kit` · `encodeWav` + `@egret/engine/web/audio` · `createBrowserAudio` | 合成音效和音乐 · synthesized sound and music | `src/audio.mjs` |
 
 ## 已验证 · Verified
+
+- 白鹭 7.5.0 · 在 Windows 的无头 Chromium 156（WebGL2、SwiftShader）中单独绘制并回读战斧。此项未覆盖真机性能。 · On Windows, headless Chromium 156 with WebGL2 and SwiftShader rendered the axe in isolation and read back the pixels. Device performance was outside this check.
 
 本轮校场复查命令见[验收与诊断](docs/COURT.md#verification)。以下旧版记录及 [QUALITY.md](QUALITY.md) 中的帧率、下载量和测试项数仅对应各自的构建。新版重做了所有角色与场景物件，需单独测量。
 
@@ -271,7 +275,7 @@ See [training verification](docs/COURT.md#verification) for repeatable checks. T
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 [`bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8)，见 [vendor/SOURCE.md](vendor/SOURCE.md)。 · Engine commit `78a87ea3`.
+- 引擎提交 [`cb6e72e1a232a1fc286035f053b1d065e3c8ed68`](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68)，见 [vendor/SOURCE.md](vendor/SOURCE.md)。 · Engine commit `cb6e72e1`.
 - 生成命令（在引擎仓库里）· Made with, in the engine repository:
 
 ```sh
