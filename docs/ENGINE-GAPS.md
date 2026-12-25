@@ -151,7 +151,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
 | [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `bf18c6c` |
 | [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `bf18c6c` |
-| [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `bf18c6c` |
+| [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `cb6e72e` |
 | [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 11 | 9 | 0 | 1 | 0 | 1 | 0 | `bf18c6c` |
 | [FPS](../FPS/ENGINE-NOTES.md) | 17 | 2 | 3 | 0 | 2 | 10 | 0 | `bf18c6c` |
 | [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `bf18c6c` |
@@ -162,7 +162,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `bf18c6c` |
 | [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 8 | 3 | 0 | 3 | 1 | 1 | 0 | `bf18c6c` |
 | [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `bf18c6c` |
-| [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `bf18c6c` |
+| [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `cb6e72e` |
 | [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `bf18c6c` |
 | [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `bf18c6c` |
 | [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `bf18c6c` |

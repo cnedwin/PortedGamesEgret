@@ -10,6 +10,7 @@ import { FIELD, WAVES } from './sim/data.mjs';
 import * as rules from './sim/world.mjs';
 import { createSound } from './sound.mjs';
 import { createView } from './view.mjs';
+import { paintBattleAtlas } from './actor-art.mjs';
 import { createHud } from './ui-hud.mjs';
 import { createUiInput } from './ui-input.mjs';
 import { createScreens } from './ui-screens.mjs';
@@ -41,6 +42,7 @@ const api = {
   get screen() { return app.screen; },
   get ready() { return ready; },
   get game() { return game; },
+  get tides() { return { shader: view?.shaderState, threat: view?.threat, textures: game?.browser.host.getTextureStatus?.() }; },
   get hud() { return hud; },
   get stick() { return stick; }
 };
@@ -255,7 +257,7 @@ function frame(seconds) {
   }
   view.show(run, events, seconds);
   hear(events);
-  hud.update();
+  hud.update(view.threat);
   if (run.phase === 'levelUp') {
     sound.music('market', 0.3);
     market.showLevelUp();
@@ -307,6 +309,9 @@ function wireKeys() {
 
 const yieldStartup = () => globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0));
 applyLanguage();
+// Paint on the CPU while Play fetches the selected backend. Keep any early
+// decode failure for the same retry screen as an upload failure.
+const painting = paintBattleAtlas().then(sheet => ({ sheet }), error => ({ error }));
 await play({
   width: FIELD.width, height: FIELD.height, parent: surface, fit: 'expand', uiScale: { min: 1, max: 1.15 },
   transparent: true, audio: false, renderMode: 'on-demand', seed: app.seed, semantics: ui.semantics,
@@ -328,22 +333,24 @@ screens = createScreens(game, app, {
   options: () => renderScreen('options', 'close'),
   resume, quit: showTitle
 });
-const loading = game.loading([async () => {
-  await yieldStartup();
-  view = createView(game);
-  await yieldStartup();
-  sound = createSound(game, { on: settings().sound, music: settings().music });
-  await view.ready;
+requestAnimationFrame(() => document.querySelector('#boot')?.remove());
+try {
+  const painted = await painting;
+  if ('error' in painted) throw painted.error;
+  view = createView(game, painted.sheet);
+  // The launch overlay already covers this work. Do not paint a second
+  // progress panel or wait on it before preparing the battlefield.
+  const preparing = view.ready;
+  const audioReady = yieldStartup().then(() => {
+    sound = createSound(game, { on: settings().sound, music: settings().music });
+  });
+  await Promise.all([preparing, audioReady]);
   if (game.browser.backend === 'webgpu') {
     // Let the browser frame loop reserve shared storage for the optional atlas warm-up.
     // A busy GPU may skip this frame; it must not turn successful asset loading into an error.
     await yieldStartup();
     await view.primeActorAtlas();
   }
-}], { label: t('loading') });
-requestAnimationFrame(() => document.querySelector('#boot')?.remove());
-try {
-  await loading;
 } catch (error) {
   loadFailed = true;
   console.warn('Game assets could not be loaded.', error);

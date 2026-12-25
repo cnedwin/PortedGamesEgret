@@ -33,7 +33,8 @@ export const MAP = {
   "@egret/spine": "./spine/dist/index.js",
   "#egret-manifest-resources": "./engine/dist/assets/manifestResourceState.js",
   "@egret/engine/web/resources": "./engine/dist/web/resources.js",
-  "@egret/spine/web": "./spine/dist/web.js"
+  "@egret/spine/web": "./spine/dist/web.js",
+  "@egret/engine/shader2d": "./engine/dist/web/shader2d.js"
 };
 export function resolve(specifier, context, next) {
   const file = MAP[specifier];

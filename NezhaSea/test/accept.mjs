@@ -344,8 +344,39 @@ try {
   await until(page, () => !window.nezhaSea.ui.tree.snapshot.nodes.some((n) => n.id.endsWith(':bossAlertText')));
   check(true, 'the boss introduction clears after the opening');
 
+  // Freeze the encounter at two wind-ups so this checks the same visible frame
+  // independently of browser speed. Restore the wave before its normal settlement.
   await state(() => {
     const run = window.nezhaSea.app.run;
+    run.phase = 'fixture';
+    run.waveLeft = 30;
+    run.enemies = [run.boss];
+    Object.assign(run.player, { x: 280, y: 480 });
+    Object.assign(run.boss, { x: 180, y: 480, rising: 0, dir: 0, state: 'aim', stateLeft: 0.32 });
+  });
+  await until(page, () => window.nezhaSea.tides.threat === 'aim');
+  await waitPart('tip');
+  check(/Sidestep/.test(await wordsOf('tip')), 'an intersecting charge shows a localized evasive cue');
+  const fx = await state(() => window.nezhaSea.tides);
+  check(fx.shader === 'ready' && fx.textures?.missing === 0 && fx.textures?.halved === 0,
+    'the lane shader is ready and the battle atlas is resident at full resolution');
+  await state(() => {
+    const run = window.nezhaSea.app.run;
+    run.player.y += 100;
+  });
+  await until(page, () => !window.nezhaSea.tides.threat);
+  check(!(await byPart('tip')), 'leaving the projected lane clears the warning');
+  await state(() => {
+    const run = window.nezhaSea.app.run;
+    run.enemies.push({ ...run.boss, kind: 'puffer', id: run.nextId++, x: 320, y: 580, state: 'fuse' });
+  });
+  await until(page, () => window.nezhaSea.tides.threat === 'fuse');
+  await waitPart('tip');
+  check(/Leave the circle/.test(await wordsOf('tip')), 'an armed puffer gives a different escape direction');
+
+  await state(() => {
+    const run = window.nezhaSea.app.run;
+    run.phase = 'wave';
     run.player.hp = 1e6;
     run.wave = 20;
     run.bossCalled = true;

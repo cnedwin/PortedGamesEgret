@@ -77,6 +77,8 @@ Nezha Stirs the Sea is a survival action game built with [Egret Rebuild](https:/
 | `createUiSemantics`、`createBrowserSemantics`、`createUiTester` | 浏览器无障碍树和按名称验收；白鹭处理键盘及手柄焦点 · browser accessibility tree, named-control testing and native keyboard and gamepad focus | `src/ui-input.mjs`, `test/accept.mjs` |
 | Pointer Events | 兼容桌面原有的鼠标及触控笔拖动 · retains the original mouse and pen steering on desktop | `src/sea-stick.mjs` |
 | Egret Bitmap + Graphics | 三种哪吒、六类水族兵、两位首领和法宝共用一张运行时画集，动态特效按类型复用 · pooled actors on one shared runtime atlas, with separate weapon effects | `src/view.mjs`, `src/actor-art.mjs` |
+| `@egret/engine/shader2d` · `prepareShaders2D` | 预编译莲纹、箭道和引信，按每次蓄力进度更新 · precompile the wake, lane and fuse, then update per-sprite progress | [tide-shader.mjs](src/tide-shader.mjs), [view.mjs](src/view.mjs) |
+| `getTextureStatus` · `game.text` | 核对图集是否降采样或缺失，伤害数字加描边 · check atlas residency and outline damage values | [main.mjs](src/main.mjs), [view.mjs](src/view.mjs) |
 | `game.burst`、`game.shake`、`game.flash`、`game.text` | 击退、砸落、升级的碎片；受伤一抖；合成神器一闪；伤害数字（减弱动画时不抖不闪） · bursts, a shake when hurt, a flash for a divine merge, damage numbers | `src/view.mjs`, `src/ui-market.mjs` |
 | `game.pause`、`resume`、`after` | 暂停菜单、结算前的停顿 · the pause menu, the beat before the end | `src/main.mjs` |
 | Egret Web Audio mixer | 标题、战斗、首领和集市原创配乐，跨场景淡入淡出，21 种反馈音效；采样在 Worker 内合成 · four score loops, crossfades and 21 synthesized effects | `src/sound.mjs`, `src/audio-synth.mjs` |
@@ -86,10 +88,14 @@ Nezha Stirs the Sea is a survival action game built with [Egret Rebuild](https:/
 
 ## 美术与玩法界面 · Art and interface
 
+- 看见箭道时横移，河豚外圈是爆炸范围，内圈收紧表示即将引爆。多招重合时提示最先发动的一招。敖丙生命低于一半时箭道随冲锋距离变长。 · Sidestep a charge. The puffer’s outer ring marks its blast, while the inner ring counts down. When attacks overlap, the earliest threat takes priority. Ao Bing’s lane grows below half health.
+
 - `assets/` 的陈塘关封面、战场、龙宫集市和三张形态立绘为本 Demo 生成的原创插画。三种哪吒战斗形态各有透明待机与滑行动作，合入共享角色图集；配乐、音效及图集源码一并收录。 · The cover, battlefield, market and three form portraits in `assets/` are original illustrations generated for this demo. The three battle forms each have transparent idle and glide poses on the shared actor atlas. Atlas, score and effect sources ship with the game.
 - 手机集市可切换「货架」和「我的法宝」；短边达到 600 CSS px 后由白鹭选择平板双栏，同时显示货架和法宝。珍珠余额和「下一波」始终可见，选中法宝后可查看合成结果，也可直接将它拖到可合成的另一件上。 · On phones, switch between stock and your treasures. Egret selects a two-pane layout at the 600 CSS px tablet threshold. The wallet and Next wave stay visible. Select a treasure to preview a merge, or drag it onto a matching treasure.
 
 ## 已验证 · Verified
+
+- 2026-12-25 · 白鹭 7.5.0 的预警边界、原版流程和密集战斗见 [验收记录](QUALITY.md)。 · See [the test record](QUALITY.md) for the Egret 7.5.0 cue boundaries, regression checks and stress scene.
 
 - 2026-11-28：WebKit 首屏可自动显示并触屏出海，生产启动包与 43 项 Node 测试通过。 · WebKit title presents without a gesture and can set sail; the production launch bundle and 43 Node tests pass. 使用 Windows Playwright WebKit 的 iPhone 15 Pro 配置，不是 iPhone 真机；详见 [QUALITY.md](QUALITY.md)。 · iPhone 15 Pro device profile on Windows Playwright WebKit, not a physical iPhone; see QUALITY.md.
 
@@ -97,7 +103,7 @@ Nezha Stirs the Sea is a survival action game built with [Egret Rebuild](https:/
 
 引擎 UI 版的验收环境、测量及覆盖限制见 [QUALITY.md](QUALITY.md)。Windows PC 与三星 Fold7 使用 WebGPU 从新档正常打败第 10 波夜叉，均在第 11 波败退、解锁莲花并刷新验档。最终构建独立通过新角色、集市和实时旋转检查。 · On both Windows and a Samsung Fold7 using WebGPU, a fresh normal run defeated the wave-10 Yaksha, ended at wave 11, unlocked the lotus form and survived reload. The final build separately passed character, market and live-rotation checks.
 
-本轮引擎 #519：Node 38/38、Chromium 157 SwiftShader 核心 84/84、三尺寸流程 26/26、HUD/摇杆 23/23；正式入口的八设备 × 五状态 × 双语 80/80 均零告警。PC Edge 158 / RTX 5090 Laptop / WebGPU 实际键鼠最终 25/25；三星 Fold7 Android 17 / Chrome 157 / WebGPU 首波与市场 26/26，最终实机双向旋转专项 6/6。原标题和结算基线差异均 0.00%。详见 [本轮品质记录](QUALITY.md)。 · #519 passes 38 Node, 84 browser acceptance, 26 screen journeys, 23 HUD/touch and 80 screen checks; hardware PC 25/25, real Fold7 first-wave/market 26/26 and final rotation 6/6. The approved title/result baselines are unchanged. Device input is injected into the physical browser; the physical controller and complete natural twenty-wave game were not tested.
+历史验收 · 引擎 #519：Node 38/38、Chromium 157 SwiftShader 核心 84/84、三尺寸流程 26/26、HUD/摇杆 23/23；正式入口的八设备 × 五状态 × 双语 80/80 均零告警。PC Edge 158 / RTX 5090 Laptop / WebGPU 实际键鼠最终 25/25；三星 Fold7 Android 17 / Chrome 157 / WebGPU 首波与市场 26/26，最终实机双向旋转专项 6/6。原标题和结算基线差异均 0.00%。详见 [本轮品质记录](QUALITY.md)。 · #519 passes 38 Node, 84 browser acceptance, 26 screen journeys, 23 HUD/touch and 80 screen checks; hardware PC 25/25, real Fold7 first-wave/market 26/26 and final rotation 6/6. The approved title/result baselines are unchanged. Device input is injected into the physical browser; the physical controller and complete natural twenty-wave game were not tested.
 
 公开版追加完整自然路线：2026-11-27，PC（Edge 158 / RTX 5090 Laptop / WebGPU）和 Fold7（Chrome 157 / Adreno 830 / WebGPU）均从新档以风平难度、少年哪吒正常打完二十波，实际击败夜叉与敖丙，结算解锁莲花身和三头六臂，刷新读取存档完全一致。实际输入由只读策略辅助；未置入任何测试局面或修改游戏值。Fold7 辅助 Boss 截图断言错误与独立真实通关证据、后期逐波帧率及未测项见 [QUALITY.md](QUALITY.md)。 · Both physical devices complete a natural Calm twenty-wave run, defeat the two bosses, unlock the forms and reload the saved result. The handset's auxiliary observation failure is retained and independently reviewed; full evidence and scope are in QUALITY.
 
@@ -142,15 +148,17 @@ PC 首领专项（同一公开运行时，Edge 158 / RTX 5090 Laptop / WebGPU）
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 的提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），生成记录见 [vendor/SOURCE.md](vendor/SOURCE.md)。集市与强化卡片使用原生标签绑定和多文字叶子按钮面板；仅 CSS 缩放由引擎 arrange 通知。 · Market and upgrade cards use native bound labels and leaf-button panels; the engine's arrange hook also covers CSS-only scaling.
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 的提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），生成记录见 [vendor/SOURCE.md](vendor/SOURCE.md)。集市与强化卡片使用原生标签绑定和多文字叶子按钮面板；仅 CSS 缩放由引擎 arrange 通知。 · Market and upgrade cards use native bound labels and leaf-button panels; the engine's arrange hook also covers CSS-only scaling.
 
 The runtime is from Egret Rebuild main at the commit above. Run the following command in the engine checkout to reproduce it.
 
 ```sh
-node tools/vendor-game.mjs ../PortedGamesEgret/NezhaSea @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/web/audio
+node tools/vendor-game.mjs ../PortedGamesEgret/NezhaSea @egret/engine @egret/engine/play @egret/engine/kit @egret/engine/web/kit @egret/engine/ui @egret/engine/ui/semantics @egret/engine/ui/testing @egret/engine/web/semantics @egret/engine/ui/view @egret/engine/web/audio @egret/engine/shader2d
 ```
 
 游戏入口使用可复现的模块打包以减少首屏请求；引擎副本保持原样，规则与音频 Worker 保持独立源文件。更新源码或引擎后，在本目录重新生成并校验入口。 · The release uses a reproducible module bundle to reduce startup requests without modifying the vendored engine. Rebuild and verify it after source or engine changes.
+
+打包时从模块依赖生成共享预加载清单。加载画面和标题共用背景，战斗图集在浏览器选择后端时同步准备。预警材质、图集上传与标题文字就绪后才放行输入。 · The build derives common preload links from the module graph. The loading screen and title share a backdrop. Atlas painting overlaps backend selection, and startup waits for warning material preparation, atlas upload and title text.
 
 ```sh
 npm ci --ignore-scripts --prefix tools/launch-bundle

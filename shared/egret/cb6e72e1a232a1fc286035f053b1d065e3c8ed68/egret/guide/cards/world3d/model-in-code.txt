@@ -1,0 +1,46 @@
+---
+id: model-in-code
+title: Model 3D creatures, props and buildings as smooth fields, not stacked boxes
+applies: [world3d, play3d]
+triggers: [createSdfGeometry3D, createSdfRig3D, "让模型动起来", sdfUnion, sdfSubtract, sdfMirror, sdfCapsule, sdfPattern, sdfLathe, simplifyGeometry3D, createGeometryBuilder3D, "model preview", "model looks bad", "models look like boxes", "low quality 3d model", "procedural model", "make a character in code", "too many triangles", "模型很丑", "模型质量差", "代码建模", "像积木", "程序化模型", "面数太多"]
+local: [wing, fur, body, head, face, eyes, critter, material, scene, shape, mesh]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: TeaHorseRoad/src/models/buildings.mjs, line: 80, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+engine: 63cc6ed93660bb9d7fdc6cdabb74273b90fdf99e
+---
+
+# Model 3D creatures, props and buildings as smooth fields, not stacked boxes
+
+GLB actor? Read its rig, clips and installed types. Move `wing.slot3d` to walk. Call `wing.act` once per action with a real clip name. Set priorities on conflict. Pose only unkeyed joints. See `AnimationMixer3D` in `world3d.md` for layers.
+
+Record at game size. Map windup, contact and recovery to rule ticks. Rules decide hits. Even 1/60 s before contact can be a held pose. Fix one silhouette, timing or foot slip issue and replay the same input and camera.
+
+Mesh a distance field with `createSdfGeometry3D` for creatures and soft forms. Heroes seen close and machines want their own `createGeometry3D`. Wing's kit joins both: `m.mesh(name, geometry)`.
+
+Check four views and loose parts after each step: in Wing on its preview bench, in an engine checkout from `examples/models` with `node tools/model-preview.mjs <Playwright index.mjs> model.mjs model.png`.
+
+1. **Silhouette.** 2–5 rounded parts (`sdfEllipsoid`, `sdfSphere`, rounded `sdfBox`) in `sdfUnion`, `smooth` near 10% of the main part's size.
+2. **Limbs, ears** as tapered `sdfCapsule(from, to, radius, { radiusEnd })`, one side in `sdfMirror`. Tails, hair, horns: `sdfSweep`*. Vases and posts: `sdfLathe`; signs and blades: `sdfExtrude`.
+3. **Carve** mouths, windows and doorways with `sdfSubtract`; give the cut a dark `color` so the hollow reads.
+4. **Details.** Group eyes, buttons and studs separately with `smooth` 0.01 to keep them crisp.
+5. **Surface**: `sdfDisplace` for rocks and bark; `sdfPattern` for spots, stripes and moss; options `variation: { amount: 0.08 }` and `edges: { amount: 0.4 }`. Crates, walls: `sharp: true`; wood or stone grain: `createSurfaceMaterial3D`, with `space: 'object'`* on what moves.
+
+```js
+import { createSdfGeometry3D, createStandardMaterial3D, Mesh3D, sdfCapsule, sdfEllipsoid, sdfMirror, sdfSphere, sdfUnion } from '@egret/engine/world3d';
+
+const fur = 0xf0a040;
+const body = sdfUnion([
+  sdfEllipsoid([0.6, 0.5, 0.72], { color: fur }),
+  sdfSphere(0.42, { at: [0, 0.55, 0.55], color: fur }),
+  sdfMirror(sdfCapsule([0.3, -0.2, 0.3], [0.33, -0.62, 0.36], 0.14, { radiusEnd: 0.11, color: fur }))
+], { smooth: 0.1 });
+const eyes = sdfMirror(sdfSphere(0.07, { at: [0.17, 0.68, 0.9], color: 0x111111 }));
+const critter = new Mesh3D(
+  createSdfGeometry3D(sdfUnion([body, eyes], { smooth: 0.01 }), { variation: { amount: 0.06 } }),
+  createStandardMaterial3D({ vertexColors: true, roughness: 0.75 })
+);
+```
+
+`triangles` (default 8000): 1500–4000 per prop, 8000–18000 per hero; `simplifyGeometry3D` cuts any mesh. Parts under 1.5 cells thick can vanish: `checkSdfGeometry3D`* names them and the `resolution` (default 64) they need. Rig with `createSdfRig3D`. Build on level load or bake with `tools/bake-models.mjs`, which keeps a rig's skin and clips*.
+
+\* From 7.4.0. See `sdf-tails-and-thin-parts`, `surface-stays-on-model` and `save-model-glb`.

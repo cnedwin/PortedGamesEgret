@@ -1,10 +1,12 @@
 // Translate the engine's pointer session into the established tap / drag / preview rules.
 // Owning a session until its terminal event prevents an extra finger or a cancelled gesture
 // from selecting a tile or swapping twice. All board math and battle state stay with the caller.
-export function createBoardInput({cellAt, acceptTarget, locked, selected, select, clear, neighbour, adjacent, preview, swap, unlock, reach}) {
+export function createBoardInput({cellAt, acceptTarget, locked, selected, select, clear, neighbour, adjacent, inspect, preview, swap, unlock, reach}) {
   let owner = null;
   function cancel() {
-    if (owner && !owner.consumed) clear();
+    // A second press can select another piece before release. Cancel that
+    // provisional selection, leaving an already committed swap alone.
+    if (owner && (!owner.consumed || owner.reselected)) clear();
     owner = null;
   }
   function contact({kind, contact: point, target}) {
@@ -14,14 +16,17 @@ export function createBoardInput({cellAt, acceptTarget, locked, selected, select
       if (owner || locked() || !acceptTarget(target)) return;
       const cell = cellAt(x, y);
       if (cell < 0) return;
-      owner = {id, cell, x, y, consumed: false, previewed: -1};
+      owner = {id, cell, x, y, consumed: false, reselected: false, previewed: -1};
       const previous = selected();
       if (previous >= 0) {
         owner.consumed = true;
         if (previous === cell) clear();
         else if (adjacent(previous, cell)) swap(previous, cell);
-        else select(cell);
-      }
+        else {
+          owner.reselected = true;
+          select(cell);
+        }
+      } else inspect?.(cell);
       return;
     }
     if (!owner || owner.id !== id) return;
@@ -45,7 +50,14 @@ export function createBoardInput({cellAt, acceptTarget, locked, selected, select
     }
     const dx = x - owner.x, dy = y - owner.y;
     const next = neighbour(owner.cell, dx, dy);
-    if (next < 0) return;
+    if (next < 0 || (!dx && !dy)) {
+      if (owner.previewed !== -1) {
+        owner.previewed = -1;
+        clear();
+        inspect?.(owner.cell);
+      }
+      return;
+    }
     if (Math.abs(dx) < reach && Math.abs(dy) < reach) {
       if (owner.previewed !== next && (dx || dy)) {
         owner.previewed = next;
@@ -57,5 +69,5 @@ export function createBoardInput({cellAt, acceptTarget, locked, selected, select
       swap(owner.cell, next);
     }
   }
-  return {contact,cancel};
+  return {contact, cancel, get active() { return owner !== null; }};
 }

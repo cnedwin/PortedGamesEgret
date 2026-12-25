@@ -1,11 +1,11 @@
 // 由 tools/capability-matrix.mjs 生成，不要手改 · Made by tools/capability-matrix.mjs; do not edit by hand.
 export const MATRIX = {
- "commit": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
- "version": "7.3.1",
+ "commit": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
+ "version": "7.5.0",
  "versions": {
   "CanalWatch": "7.3.1",
   "FengshenChronicle": "7.3.1",
-  "FivePhases": "7.3.1",
+  "FivePhases": "7.5.0",
   "FiveRegiments": "7.3.1",
   "FPS": "7.3.1",
   "InquestScrolls": "7.3.1",
@@ -16,7 +16,7 @@ export const MATRIX = {
   "LoveElective": "7.3.1",
   "LubanBridge": "7.3.1",
   "MechanismCity": "7.3.1",
-  "NezhaSea": "7.3.1",
+  "NezhaSea": "7.5.0",
   "NightWardens": "7.3.1",
   "NineProvinces": "7.3.1",
   "OneScroll": "7.3.1",
@@ -1153,6 +1153,12 @@ export const MATRIX = {
    ]
   },
   {
+   "id": "@egret/engine/web/skin",
+   "kind": "entry",
+   "label": "@egret/engine/web/skin",
+   "games": []
+  },
+  {
    "id": "@egret/engine/web/kit",
    "kind": "entry",
    "label": "@egret/engine/web/kit",
@@ -1731,6 +1737,27 @@ export const MATRIX = {
      "file": "Wulin/src/main.mjs"
     }
    ]
+  },
+  {
+   "id": "@egret/engine/shader2d",
+   "kind": "entry",
+   "label": "@egret/engine/shader2d",
+   "games": [
+    {
+     "game": "FivePhases",
+     "file": "FivePhases/src/view/phase-light.mjs"
+    },
+    {
+     "game": "NezhaSea",
+     "file": "NezhaSea/src/view.mjs"
+    }
+   ]
+  },
+  {
+   "id": "@egret/engine/web/ktx2",
+   "kind": "entry",
+   "label": "@egret/engine/web/ktx2",
+   "games": []
   },
   {
    "id": "@egret/spine",

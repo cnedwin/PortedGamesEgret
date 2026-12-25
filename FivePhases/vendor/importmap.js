@@ -32,7 +32,8 @@ const imports = {
   "@egret/spine": "./spine/dist/index.js",
   "#egret-manifest-resources": "./engine/dist/assets/manifestResourceState.js",
   "@egret/engine/web/resources": "./engine/dist/web/resources.js",
-  "@egret/spine/web": "./spine/dist/web.js"
+  "@egret/spine/web": "./spine/dist/web.js",
+  "@egret/engine/shader2d": "./engine/dist/web/shader2d.js"
 };
 const base = document.currentScript.src;
 for (const name of Object.keys(imports)) imports[name] = new URL(imports[name], base).href;

@@ -1,8 +1,8 @@
 {
-  "commit": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
+  "commit": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "releases": {
-    "78a87ea3df23bc607fb483bd08fbf842ba49afab": "7.3.0",
-    "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8": "7.3.1"
+    "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8": "7.3.1",
+    "cb6e72e1a232a1fc286035f053b1d065e3c8ed68": "7.5.0"
   },
   "entries": [
     "@egret/engine",
@@ -48,6 +48,7 @@
     "@egret/engine/web/loop",
     "@egret/engine/web/screen",
     "@egret/engine/kit",
+    "@egret/engine/web/skin",
     "@egret/engine/web/kit",
     "@egret/engine/web/game",
     "@egret/engine/play",
@@ -56,6 +57,8 @@
     "@egret/engine/ui/semantics",
     "@egret/engine/ui/testing",
     "@egret/engine/web/semantics",
+    "@egret/engine/shader2d",
+    "@egret/engine/web/ktx2",
     "@egret/spine",
     "@egret/spine/web"
   ]

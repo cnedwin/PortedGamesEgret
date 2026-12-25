@@ -1,5 +1,7 @@
 // Battle artwork is painted once to a shared high-density atlas. No paths are tessellated while actors move.
 import { Bitmap } from '@egret/engine';
+import { SOLDIER_KINDS } from './sim/data.mjs';
+import { paperActor, softwareRenderer } from './paper-fleet.mjs';
 
 const ink = '#10202c', pearl = '#fff0cb', ivory = '#f5d99d', gold = '#f4b758', lacquer = '#9e242a';
 const jade = '#67d7b0', sea = '#295969', ice = '#bff4ff', violet = '#8980bd';
@@ -223,10 +225,6 @@ function spark(g) {
 }
 
 const actors = { shrimp, crab, jelly, shark, puffer, conch, yaksha, aoBing };
-const smallSprites = new Set([
-  'shrimp', 'crab', 'jelly', 'shark', 'puffer', 'conch',
-  'pearl', 'largePearl', 'wheel', 'heavenWheel', 'ring', 'dragonRing', 'brick', 'dragonBrick', 'spit', 'ice'
-]);
 const HERO_FORMS = ['boy', 'lotus', 'sixArms'];
 const HERO_CELL_WIDTH = 176, HERO_CELL_HEIGHT = 180;
 const sprites = [
@@ -248,54 +246,7 @@ const sprites = [
   ['aim',92,28,(g)=>aim(g),1,3], ['spitAim',92,28,(g)=>aim(g,true),1,3], ['spark',38,38,spark]
 ];
 
-function usesSoftwareWebGL(game) {
-  if (game.browser.backend !== 'webgl2') return false;
-  const gl = game.canvas.getContext('webgl2');
-  if (!gl) return false;
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
-  const renderer = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
-  return /swiftshader|llvmpipe|softpipe|lavapipe|software rasterizer|microsoft basic render/i.test(renderer);
-}
-
-/** Reduce the same atlas to compact rectangle stamps on known software WebGL renderers. */
-function makeStamp(canvas, { bounds, originX, originY }, density, sample) {
-  const cols = 11;
-  const rows = Math.max(5, Math.round(cols * bounds.height / bounds.width));
-  sample.width = cols;
-  sample.height = rows;
-  const ctx = sample.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(canvas, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, cols, rows);
-  const data = ctx.getImageData(0, 0, cols, rows).data;
-  const sx = bounds.width / cols, sy = bounds.height / rows;
-  const rects = [];
-  let previous = new Map();
-  const tone = value => Math.min(255, Math.round(value / 38) * 38);
-  for (let y = 0; y < rows; y++) {
-    const row = new Map();
-    for (let x = 0; x < cols;) {
-      const start = x, offset = (y * cols + x) * 4;
-      const alpha = data[offset + 3] >= 168 ? 1 : data[offset + 3] >= 70 ? 0.62 : 0;
-      x++;
-      if (!alpha) continue;
-      const color = (tone(data[offset]) << 16) | (tone(data[offset + 1]) << 8) | tone(data[offset + 2]);
-      for (; x < cols; x++) {
-        const next = (y * cols + x) * 4;
-        const a = data[next + 3] >= 168 ? 1 : data[next + 3] >= 70 ? 0.62 : 0;
-        const c = (tone(data[next]) << 16) | (tone(data[next + 1]) << 8) | tone(data[next + 2]);
-        if (a !== alpha || c !== color) break;
-      }
-      const key = start + ':' + x + ':' + color + ':' + alpha;
-      const rect = previous.get(key) ?? { x: start * sx - originX * density, y: y * sy - originY * density, width: (x - start) * sx, height: 0, color, alpha };
-      if (!rect.height) rects.push(rect);
-      rect.height += sy;
-      row.set(key, rect);
-    }
-    previous = row;
-  }
-  return rects;
-}
-
-export async function createBattleAtlas(game) {
+export async function paintBattleAtlas() {
   // Decode the six illustrated poses once, then pack them into the existing
   // actor texture so all entities keep the shared atlas and GPU prewarm path.
   const heroSheet = new Image();
@@ -309,6 +260,9 @@ export async function createBattleAtlas(game) {
     key, HERO_CELL_WIDTH / 2, HERO_CELL_HEIGHT / 2,
     (g, pose) => {
       shadow(g, 0, 36, 18, 4);
+      // Bake the rim once. A gold silhouette stays distinct over red lanes and dark water.
+      g.shadowColor = '#ffd78c';
+      g.shadowBlur = 4;
       g.drawImage(heroSheet, pose > 0 ? HERO_CELL_WIDTH : 0, row * HERO_CELL_HEIGHT,
         HERO_CELL_WIDTH, HERO_CELL_HEIGHT, -HERO_CELL_WIDTH / 4, -HERO_CELL_HEIGHT / 4,
         HERO_CELL_WIDTH / 2, HERO_CELL_HEIGHT / 2);
@@ -339,38 +293,17 @@ export async function createBattleAtlas(game) {
     draw(ctx,pose);
     ctx.restore();
   }
-  const stamps = new Map();
-  if (usesSoftwareWebGL(game)) {
-    const sample = document.createElement('canvas');
-    for (const key of smallSprites) {
-      const frames = regions.get(key);
-      stamps.set(key, frames.map(frame => makeStamp(canvas, frame, density, sample)));
-    }
-    sample.width = sample.height = 0;
-  }
+  return { canvas, density, regions };
+}
+
+export async function createBattleAtlas(game, { canvas, density, regions }) {
+  const paper = softwareRenderer(game);
   const lease = await game.browser.textureFromCanvas(canvas);
   canvas.width = canvas.height = 0;
   return {
     density,
     image(key, layer) {
-      if (stamps.has(key)) {
-        const node = game.sprite(undefined, layer);
-        const children = stamps.get(key).map(rects => game.sprite(g => {
-          for (const r of rects) g.beginFill(r.color, r.alpha).drawRect(r.x, r.y, r.width, r.height).endFill();
-        }, node));
-        let pose = 0;
-        for (let i = 1; i < children.length; i++) children[i].visible = false;
-        return {
-          node,
-          frame(index) {
-            const next = index % children.length;
-            if (next === pose) return;
-            children[pose].visible = false;
-            pose = next;
-            children[pose].visible = true;
-          }
-        };
-      }
+      if (paper && SOLDIER_KINDS.includes(key)) return paperActor(game, layer, key, density);
       const frames = regions.get(key);
       const bitmap = game.scope.use(new Bitmap(lease));
       bitmap.sourceRect = frames[0].bounds;

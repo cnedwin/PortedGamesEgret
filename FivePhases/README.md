@@ -18,10 +18,15 @@ The lower half is a 7 × 7 board: tap a tile, then a neighbouring one, to swap t
 
 | 操作 · Action | 触屏和鼠标 · Touch and mouse |
 |---|---|
+| 观阵 · Hint | 点或按住一格，沿金箭头交换。也可按「观阵」循环查找可走的一手，按「交换」确认。键盘 H 查看，F 确认，Esc 取消。 · Hold a tile or cycle moves with Hint. Choose Swap to confirm. Keyboard H to inspect, F to commit, Esc to cancel. |
 | 交换 · Swap | 点一格，再点相邻一格 · tap a tile, then a neighbour |
 | 出牌 · Play a card | 点手牌 · tap a card in the hand |
 | 结束回合 · End the turn | 「结束回合」按钮 · the End turn button |
 | 静音 · Mute | 静音按钮（本机记住） · the mute button, remembered on this device |
+
+金色箭头指示当前预览的方向，白色箭头是同一格的其他可行方向。角标圈出第一波消除位置。左上显示整手消除格数与连锁层数，右侧显示五行能量净增，青色飘带标出新增可用的手牌。详见[观阵和视觉反馈](docs/FORECAST.md)。
+
+The gold arrow shows the current choice, white arrows show alternatives, and brackets mark first-wave cells. The panel shows the total number of cleared tiles and waves. Check energy gains on the right and new playable cards on mint ribbons. See [Move previews and visual feedback](docs/FORECAST.md).
 
 震屏在系统开启「减弱动态效果」时关闭。 · Screen shake is off when the system asks for reduced motion.
 
@@ -38,6 +43,8 @@ npx serve .            # 或 python -m http.server，起在仓库根目录
 
 ```bash
 node --test FivePhases/test/*.test.mjs FivePhases/src/portrait/*.test.mjs FivePhases/src/view/*.test.mjs
+node --import ./FivePhases/vendor/node-register.mjs FivePhases/test/check-phase-shader.mjs
+node FivePhases/test/forecast.mjs
 node FivePhases/tools/spine-export.mjs
 node FivePhases/tools/spine43-export.mjs
 node FivePhases/tools/parts-table.mjs
@@ -112,6 +119,8 @@ The board and cards share the same elemental emblems. Ordinary matches, row and 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
 | `@egret/engine/play` `play` | 单画布世界与 UI 层、帧循环、原生加载 · single canvas, world/UI layers, frame loop and loading | `src/main.mjs` |
+| `@egret/engine/shader2d` | 共用预编译材质，驱动标题五行盘、棋子扫光与消融、受击亮色 · shared precompiled dial, sheen, dissolve and impact material | [光效 · Light](src/view/phase-light.mjs), [着色器 · Shader](src/view/phase-shader.mjs) |
+| `game.text` | 伤害、格挡与治疗数字的描边和阴影 · strokes and shadows on combat numbers | `src/ui/hud.mjs` |
 | `game.browser.pointer.observe` | 引擎原生指针会话：点选、拖动和取消 · pointer sessions for tap, drag and cancellation | `src/main.mjs`、`src/view/board-input.mjs` |
 | `game.show` | 标题、说明、血条、五行能量、手牌、奖励、结算、加载失败；绑定及原生画布焦点 · title, guide, combat HUD, hand, rewards, result and error with bound views | `src/ui/hud.mjs` |
 | `createUiSemantics`、`createBrowserSemantics`、`createUiTester` | 原生控件语义、键盘焦点、按名称测试；浏览器仅投影无障碍信息 · semantics, keyboard focus and name-based tests | `src/main.mjs`、`test/accept.mjs` |
@@ -137,6 +146,8 @@ The board and cards share the same elemental emblems. Ordinary matches, row and 
 The playable UI is drawn through a single native Egret canvas. The original cover, battlefield, portraits, board, combat rules and sound preference remain. The five card emblems are cropped from the existing tile atlas via tools/extract-ui-icons.mjs; no new artwork provenance is introduced.
 ## 已验证 · Verified
 
+- 2026-12-25 [观阵与光效的本地验证 · Local checks for move previews and effects](docs/FORECAST.md)。下方设备和线上结果属于各自记录的旧版本。 · Earlier device and public-page results below belong to their recorded versions.
+
 - 2026-12-16：主角的 Spine 4.3 待机、出招、命中、受击和损坏资源回退已在 PC 和 Fold7 的公开试玩页通过。 · The protagonist’s Spine 4.3 motions, impact and damaged-asset fallback passed on the public page on PC and Fold7. [验收记录 · Verification](docs/SPINE43-VERIFICATION.md)
 - 2026-11-28：WebKit 的标题及开阵战斗文字已回归，53 项目录 Node 测试通过。 · WebKit title and battle labels recovered; 53 directory Node tests passed. 使用 Windows Playwright WebKit 的 iPhone 15 Pro 配置，不是 iPhone 真机；详见 [QUALITY.md](QUALITY.md)。 · iPhone 15 Pro device profile on Windows Playwright WebKit, not a physical iPhone; see QUALITY.md.
 - 2026-11-26：官方 8e70dcb3 副本，单 Canvas 原生界面，保持原三关和美术、音频、静音偏好。80 项 Node 测试覆盖规则、原生指针会话、静音存储。
@@ -153,8 +164,8 @@ The playable UI is drawn through a single native Egret canvas. The original cove
 
 ## 已知问题 · Known issues
 
-- 只有中文界面，`<html lang>` 也固定为中文（品质 I1）。 · Chinese only.
-- 本轮统一品质检查仍有 F1（SwiftShader 软件标题 p95 112.5 ms，优化前 325.1 ms）和原版未本地化的 I1 未达标。真机操作帧时间见 QUALITY.md。 · Software-only F1 and the original Chinese-only I1 remain; see QUALITY.md for separate physical results.
+- 原有界面及 `<html lang>` 仍为中文。`?lang=en` 支持观阵控件和本手交换的语义描述，全游戏英文版尚未完成。 · The forecast controls and their accessible description support `?lang=en`. The original game UI remains in Chinese.
+- 2026-12-25 统一检查中，静止标题 F1 通过（p95 4.2 ms）。观阵提供英文提示，原有牌面、故事和菜单仍为中文，完整双语 I1 未通过。 · The idle-title F1 check passed at 4.2 ms p95. Move previews include English hints, but cards, story and menus remain in Chinese. The full bilingual check I1 is still open.
 
 ## 已解决 · Solved
 
@@ -188,9 +199,9 @@ The playable UI is drawn through a single native Egret canvas. The original cove
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制（入口为 Play、原生 UI、语义树、段落及相关浏览器模块），见 [vendor/SOURCE.md](vendor/SOURCE.md)。2026-11-21 之前的副本没有记录提交号，早于引擎 `66f7c59`。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制（入口为 Play、原生 UI、语义树、段落、2D 着色器及相关浏览器模块），见 [vendor/SOURCE.md](vendor/SOURCE.md)。2026-11-21 之前的副本没有记录提交号，早于引擎 `66f7c59`。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1), copied by the engine's `tools/vendor-game.mjs` (Play, UI, semantics, paragraph and related browser entries); see [vendor/SOURCE.md](vendor/SOURCE.md). The copy before 2026-11-21 had no recorded commit and predated engine `66f7c59`.
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs` (Play, UI, semantics, paragraph, 2D shaders and related browser entries); see [vendor/SOURCE.md](vendor/SOURCE.md). The copy before 2026-11-21 had no recorded commit and predated engine `66f7c59`.
 
 主角使用同一引擎提交的 Spine 适配器和 Esoteric Software Spine Core 4.3.13。发布包随附 [Core 包原始许可及版权](vendor/@esotericsoftware__spine-core/LICENSE) 与 [Spine Runtimes License Agreement](docs/SPINE-RUNTIMES-LICENSE.txt)。
 

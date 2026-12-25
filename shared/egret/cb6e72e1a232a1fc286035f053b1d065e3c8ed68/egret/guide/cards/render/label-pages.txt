@@ -1,0 +1,40 @@
+---
+id: label-pages
+title: Many words on screen: atlas labels share pages; glyph sheets for banners
+applies: [engine, web]
+triggers: [createLabel, textureFromCanvas, FRAME_IMAGE_BUDGET, "64 pages", "too many labels", "place names", "map labels", "glyph atlas", "text atlas", sourceRect, "banner text", "地名太多", "文字标签", "每帧图片", "字符图集", createAtlasLabel, getFrameUsage, FRAME_IMAGES_NEAR_LIMIT, "共享图集"]
+local: [label, labels, names, atlas, glyph, banner]
+evidence:
+  - { repo: cnedwin/PortedGamesEgret, path: NineProvinces/ENGINE-NOTES.md, line: 22, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: NineProvinces/src/ui/native-minimap.mjs, line: 43, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/PortedGamesEgret, path: NineProvinces/ENGINE-NOTES.md, line: 24, commit: e970a0595230a23e0af9b2b68c0b6a7f4d97775b, pin: cd18d281cc5167af27f341c060a6b001edb7a5da }
+  - { repo: cnedwin/Egret_rebuild, path: packages/engine/web/game/browserGameLabels.ts, line: 581, commit: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb, pin: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb }
+  - { repo: cnedwin/Egret_rebuild, path: examples/label-budget/verify.mjs, line: 60, commit: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb, pin: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb }
+engine: 1c41ce58eeb4d1c4c590109fa42fc23d307b05bb
+---
+
+# Many words on screen: atlas labels share pages; glyph sheets for banners
+
+Each `browser.createLabel` of `createBrowserGame` is an image of its own and holds one of 64 places in the text cache, so a map with a hundred place names does not show them all. Many images also draw slower than few. A frame drew from at most 64 images before 7.5.0; since then only 4,096 regions of images and 1 GiB bound it.
+
+- **Many short labels** (place names, unit counts, a score board): `browser.createAtlasLabel` takes the same options and draws on pages it shares with other such labels. In `examples/label-budget` the test requires a hundred short labels to fit on at most eight pages, and once drawn they hold nothing in the text cache. `game.text` of `play` is drawn this way.
+- **Words on things that move** from a fixed set of characters (banners, unit flags): draw every character once into one canvas, lease it once with `textureFromCanvas`, and cut each one out with `sourceRect`.
+- **Still words under the action**: paint them on a page canvas under a clear engine canvas (see camera-page-layer).
+
+```js
+const names = await Promise.all(places.map(place => browser.createAtlasLabel({ text: place.name, fontSize: 18, color: 0xf4ead2 })));
+names.forEach((label, i) => Object.assign(map.addChild(label.display), { x: places[i].x, y: places[i].y }));
+
+// A banner from a glyph sheet made once at start: at[ch] is the cell of each character on the sheet.
+const lease = await browser.textureFromCanvas(sheet);
+const flag = banner.addChild(scope.use(new Bitmap(lease)));
+flag.sourceRect = at['曹'];
+```
+
+Rules:
+
+- Count images before choosing: one per `browser.createLabel`, a few shared pages for every `browser.createAtlasLabel`. `browser.getFrameUsage()` says what the last frame drew from, and `onWarning` is told when labels run short of room or are not drawn.
+- Reuse one glyph sheet. When replacing it, move all users to the new lease before releasing the old one. Release a late result immediately if its view has closed, as in the Nine Provinces minimap.
+- Paint glyphs white and tint by what is behind them, so one sheet serves every colour.
+
+Nine Provinces records its original banner sheet in notes 1 and 3. Shared pages came in engine `4de55e8` (#476).

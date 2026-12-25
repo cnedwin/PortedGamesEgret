@@ -605,14 +605,55 @@ function applyClearEnergy(battle, cells, events) {
  * 拖动时的预览：这一换会让哪些格子消失。
  * 设计文档 4.1 那条"实时高亮将被消除的格子"靠它——不做这一步，玩家会觉得游戏不听话。
  */
-export function previewUnlocks(battle,a,b) {
+export function forecastSwap(battle, a, b) {
+  const valid = i => Number.isInteger(i) && i >= 0 && i < battle.board.kind.length;
+  if (battle.over || !valid(a) || !valid(b)) return null;
   // Simulate on independent board, PRNG and mutable hand costs. A cascade can
   // pay for a second element or trigger a wild discount before the last fall.
   const copy={...battle, rng:createRng(battle.rng.snapshot()), enemy:{...battle.enemy},
     hand:battle.hand.map(card=>({...card})),energy:{...battle.energy},
     board:{...battle.board,kind:battle.board.kind.slice(),special:battle.board.special.slice()}};
-  if(!swapAndSettle(copy,a,b)) return [];
-  return copy.hand.filter(card=>!canPlay(battle,card.uid)&&canPlay(copy,card.uid)).map(card=>card.uid);
+  const events = swapAndSettle(copy, a, b);
+  if (!events) return null;
+  const clears = events.filter(event => event.type === 'clearStep');
+  return {
+    from: a, to: b,
+    first: clears[0].cleared.map(cell => cell.index),
+    total: clears.reduce((sum, step) => sum + step.cleared.length, 0),
+    chain: clears.length,
+    // The cap, the wild discount and the two-special case are settled by the
+    // ordinary rules above. A nominal energy event need not change the balance.
+    gains: Object.fromEntries(ELEMENT_ORDER.map(key => [key, copy.energy[key] - battle.energy[key]])),
+    unlocks: copy.hand.filter(card => !canPlay(battle, card.uid) && canPlay(copy, card.uid)).map(card => card.uid),
+  };
+}
+
+export function previewUnlocks(battle, a, b) {
+  return forecastSwap(battle, a, b)?.unlocks ?? [];
+}
+
+export function movesFrom(battle, from) {
+  const size = battle.board.size;
+  if (battle.over || !Number.isInteger(from) || from < 0 || from >= size * size) return [];
+  return [from + 1, from + size, from - 1, from - size]
+    .filter(to => to >= 0 && to < size * size && adjacent(battle.board, from, to) && previewSwap(battle, from, to).length);
+}
+
+/** Visit every undirected edge once. Only settle the requested move. */
+export function nextForecast(battle, previous) {
+  if (battle.over || battle.phase !== 'player' || battle.steps <= 0) return null;
+  const size = battle.board.size;
+  const last = previous ? 2 * Math.min(previous.from, previous.to)
+    + Number(Math.abs(previous.from - previous.to) === size) : -1;
+  const limit = 2 * size * size;
+  for (let i = 1; i <= limit; i++) {
+    const edge = (last + i) % limit;
+    const from = Math.floor(edge / 2);
+    const to = from + (edge % 2 ? size : 1);
+    if (to >= size * size || !adjacent(battle.board, from, to)) continue;
+    if (previewSwap(battle, from, to).length) return forecastSwap(battle, from, to);
+  }
+  return null;
 }
 
 export function previewSwap(battle, a, b) {
