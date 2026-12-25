@@ -79,6 +79,7 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
  const state=newHudState();let lang=settings.lang??'zh',t=TEXT[lang]??TEXT.en,visible=false,touch=false,disposed=false,view,hintKey='';const hints=play.hints([]);state.lang=lang;
  const sprite=(parent=play.ui)=>{const s=play.sprite(undefined,parent);s.touchEnabled=false;s.touchChildren=false;return s;};
  const root=sprite(),vignette=sprite(root),scope=sprite(root),cross=sprite(root),hit=sprite(root),hurtLayer=sprite(root),markerLayer=sprite(root),compass=sprite(root),mapRoot=sprite(root);
+ scope.name='marksman-eyepiece';
  root.visible=false;scope.visible=false;hit.visible=false;vignette.visible=false;
  const hurt=state.hurt.map(()=>{const red=sprite(hurtLayer),blue=sprite(hurtLayer);red.visible=blue.visible=false;return{red,blue,active:null};});
  const counters=createHudCounters(play);
@@ -164,7 +165,16 @@ export function createCombatHud(play,{camera,stage,settings,actions={}}){
   stamp={x,y,w,h,uiScale,stageScale,sx:safe.x,sy:safe.y,sw:safe.width,sh:safe.height,portrait};syncHints();
   cross.x=hit.x=hurtLayer.x=cx;cross.y=hit.y=hurtLayer.y=cy;vignette.x=x;vignette.y=y;const g=vignette.graphics;g.clear();g.beginRadialGradientFill(w/2,h/2,w*.7,[{offset:0,color:0x690e15,alpha:0},{offset:.52,color:0x690e15,alpha:0},{offset:1,color:0x690e15,alpha:.88}],h*.7).drawRect(0,0,w,h).endFill();
   // Retained geometry for the circular scope. No screen-sized raster or texture.
-  scope.x=cx;scope.y=cy;const sg=scope.graphics;sg.clear();const r=Math.min(w,h)*.475,outer=Math.hypot(w,h);for(let i=0;i<48;i++){const a=i*Math.PI*2/48,b=(i+1)*Math.PI*2/48;poly(sg,[Math.cos(a)*r,Math.sin(a)*r,Math.cos(a)*outer,Math.sin(a)*outer,Math.cos(b)*outer,Math.sin(b)*outer,Math.cos(b)*r,Math.sin(b)*r],0x080b0c,.96);}drawRing(sg,0,0,r,0x0a1819,1,3);drawRect(sg,-r,0,r*2,1,0x15201e,.72);drawRect(sg,0,-r,1,r*2,0x15201e,.72);fillCircle(sg,0,0,1.5,C.text,.9);
+  scope.x=cx;scope.y=cy;const sg=scope.graphics;sg.clear();sg.smoothing=0;
+  // The two coincident stops form the edge of the eyepiece. The final
+  // colour covers even the far corners on an ultrawide display.
+  const r=Math.min(w,h)*.475;
+  sg.beginRadialGradientFill(0,0,r,[
+   {offset:0,color:0x080b0c,alpha:0},{offset:.88,color:0x080b0c,alpha:0},
+   {offset:1,color:0x080b0c,alpha:.24},{offset:1,color:0x080b0c,alpha:.96}
+  ]).drawRect(-w/2,-h/2,w,h).endFill();
+  sg.smoothing=.5;
+  drawRing(sg,0,0,r,0x0a1819,1,3);drawRect(sg,-r,0,r*2,1,0x15201e,.72);drawRect(sg,0,-r,1,r*2,0x15201e,.72);fillCircle(sg,0,0,1.5,C.text,.9);
   const arcR=Math.min(w,h)*.34;for(const q of hurt)for(const [node,color]of [[q.red,C.red],[q.blue,C.cyan]]){const ag=node.graphics;ag.clear();ag.lineStyle(5,color,.78).drawArc(0,0,arcR,-Math.PI*.72,-Math.PI*.28).lineStyle(0);}
   bearing=undefined;compassWidth=Math.min(portrait?safe.width*.64:touch?safe.width*.29:safe.width*.28,340);compass.x=safe.x+safe.width/2;compass.y=safe.y+(portrait?320:8);compassTape.clipRect={x:-compassWidth/2,y:0,width:compassWidth,height:30};needle.graphics.clear();poly(needle.graphics,[-4,-1,4,-1,0,6],C.accent);drawRect(needle.graphics,-.6,3,1.2,24,C.text,.3);
   ticks.graphics.clear();

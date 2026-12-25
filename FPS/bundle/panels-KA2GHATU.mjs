@@ -1,0 +1,1 @@
+import{l as t,m as n,p as r}from"./chunk-2LK3BXRK.mjs";import"./chunk-7LCDEE2U.mjs";import"./chunk-TE2XDSCX.mjs";import"./chunk-IKUBROVZ.mjs";import"./chunk-KJRJRS4H.mjs";self.onmessage=({data:{role:l,source:m,normals:f}})=>{let e=f.map(s=>({normalMap:s})),a=new Set,o=[];for(let[s,p]of r(l,n(m,e)))o.push([s,t(p,e,a)]);self.postMessage(o,[...a])};

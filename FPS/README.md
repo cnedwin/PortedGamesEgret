@@ -130,6 +130,8 @@ The game uses Egret World3D and draws with WebGL2 by default; add `?backend=webg
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/world3d` · `createSurfaceMaterial3D` (7.4) | 步枪瞄准镜的拉丝金属随枪体后坐，玻璃和红点继续独立绘制。 · Brushed metal follows rifle recoil. The glass and red dot keep separate materials. | `src/gun.mjs` |
+| `@egret/engine` · `Graphics.beginRadialGradientFill` (7.5) | 狙击镜在镜圈处用同位置的两个色标切换到深色遮罩，转屏后仍覆盖四角。 · Coincident gradient stops form the scope edge. Its dark surround reaches the viewport corners after rotation. | `src/ui/hud.mjs` |
 | `createCharacterMotor3D` + `PhysicsWorld3D` | 干员行走、跳跃、上台阶 · The operator walking, jumping and stepping up | `src/sim.mjs` |
 | 每个方块一个静态盒体 · one static box body per block | 地图碰撞 · Map collision | `src/sim.mjs` |
 | `PhysicsWorld3D.raycast` | 子弹、视线、爆炸遮挡 · Bullets, sight lines, blast cover | `src/sim.mjs` |
@@ -172,6 +174,8 @@ The game uses Egret World3D and draws with WebGL2 by default; add `?backend=webg
 Characters, weapon visuals and station props use Tripo GLB assets simplified, texture-compressed and fitted to the game's attachment points. Egret loads the embedded materials and draws repeated props as instances. The game drives character joints, reloads, terminal interactions and extraction. Gunfire uses different real-time reverbs in the valley and powerhouse, while a step sequencer brings in bass and drums as enemies close in.
 
 ## 已验证 · Verified
+
+- 白鹭 7.5.0 · 在 Windows 的无头 Chromium 156（WebGL2、SwiftShader）中单独绘制并回读步枪瞄具外框。狙击镜另测 960×540、540×960 和 1280×460 的中心与边缘像素。此项未覆盖真机性能。 · On Windows, headless Chromium 156 with WebGL2 and SwiftShader rendered the rifle sight housing in isolation and read back the pixels. Separate scope checks sampled the centre and edges at 960×540, 540×960 and 1280×460. Device performance was outside this check.
 
 - 2026-12-13 · 原生小地图将地物和动态标记合并进一个带圆边覆盖纹理的网格，保留矢量回退。固定按钮文字和触控范围随布局调整。阴影按区域剔除，湿地倒影沿用实墙遮挡，主画面、阴影和倒影的画质设置不变。真机仍未稳定在 30 FPS，详见[逐帧记录](QUALITY.md)。 · A native minimap mesh combines footprints and moving markers with a vector fallback. Touch captions and hit bounds follow layout changes. Shadow cells and reflected-view occlusion reduce submitted geometry at the same quality settings. The iPhone run still falls short of a steady 30 FPS.
 
@@ -253,9 +257,9 @@ The launch screen can retry the program and renderer or switch to `?source=1`. A
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（正式版 v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（正式版 v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (release v7.3.1), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (release v7.5.0), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
 
 入口 · Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/webgpu/world3d`, `@egret/engine/web/kit`, `@egret/engine/play`, `@egret/engine/kit`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/ui/testing`, `@egret/engine/web/semantics`, `@egret/engine/web/audio`, `@egret/engine/input`, `@egret/engine/web/hover`, `@egret/engine/web/view`.
 

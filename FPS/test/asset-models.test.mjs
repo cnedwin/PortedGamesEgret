@@ -241,12 +241,20 @@ test('imported scene props and replacements follow the existing drawing and relo
 
   const rifle = camera.children[0].children.find(node => node.name === 'weapon-rifle');
   const magazine = rifle.children.find(node => node.name === 'magazine');
+  const optic = rifle.getObjectByName('reflex-sight-housing');
+  const dot = rifle.getObjectByName('reflex-sight-reticle');
+  const glass = rifle.getObjectByName('reflex-sight-window');
+  assert.equal(optic.material.shader.objectSpace, true);
+  assert.ok(!dot.material.shader && !glass.material.shader);
+  const aimPoint = Array.from(dot.position);
   const initialHeight = magazine.position[1];
   view.gun.reload(1);
   game.weapons.rifle.reloading = 0.55;
   view.update(0.016, game, 'play', 0.032);
   assert(magazine.position[1] < initialHeight);
   assert.equal(magazine.parent, rifle);
+  assert.deepEqual(Array.from(dot.position), aimPoint);
+  assert.deepEqual(Array.from(optic.position), aimPoint);
   assert(rifle.children.some(node => node.children.some(child => child.name === 'body')));
 
   const crate = game.crates[0];
