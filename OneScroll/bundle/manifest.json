@@ -10,7 +10,7 @@
     "src/lane-cloth.mjs": "4d9175c1e196a5f73d5e830b813b51a954fb07cde0db0d87c313bbb4b31e570e",
     "src/lanes.mjs": "f4e213ee7b27b03fe47a165cbb275a82fcd76c6d322fe4a1f1431ae824f07c6e",
     "src/language.mjs": "1b248b31941fec90a0f910c4ca6d37743b1abef18fd331e7d99d52c8dcafdf12",
-    "src/main.mjs": "17a0009403db39f45369fe2cd705ae0dd35f779ef852b34aaf5ac40e390d594b",
+    "src/main.mjs": "6a565e5390b8f5cf4dc456cabcc1d4a1072d4b97aa8c51e6e5dc0b051ad4681d",
     "src/music-score.mjs": "d0a5dd0e4e954aed45111e77d93c40c20bb2dd8990c0fec9820352e3c3d71a5c",
     "src/portrait-surface.mjs": "b9e7fbedc5c0318fe3434e2b892be8fb372e6f3dcd89810c322b05e38fd33b1f",
     "src/roof-tiles.mjs": "72222cc4dac0aefa1c5e657ddce9073f8de51154408efea63958765737254898",
@@ -447,6 +447,6 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2"
   },
   "outputs": {
-    "bundle/start.mjs": "9b3bbc934ac3105f39029e264d84b0507d9b34ec78d1207b9b7494829509ee47"
+    "bundle/start.mjs": "8e26e6a91d8f3aa1b09188bbe814aa1386ffd6ec575e6e2792561df8cb429830"
   }
 }

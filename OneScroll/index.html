@@ -192,6 +192,26 @@
       document.getElementById('loading').textContent = 'Huizhou in Ink · Opening the journal…';
     }
   </script>
-  <script type="module">await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=9b3bbc934ac3105f');</script>
+  <script type="module">
+    try {
+      await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=8e26e6a91d8f3aa1');
+    } catch (error) {
+      // The game's own recovery UI is unavailable if the module never loaded.
+      const en = document.documentElement.lang === 'en';
+      const panel = document.getElementById('loading');
+      const backup = globalThis.egretLaunch?.alternate?.(en);
+      globalThis.egretLaunch?.fail();
+      panel.hidden = false;
+      panel.classList.add('failed');
+      panel.textContent = en ? 'The journal could not load. Check your connection and retry.' : '游记加载中断，请检查网络后重试。';
+      const retry = document.createElement('button');
+      retry.textContent = en ? 'Reload' : '重新加载游记';
+      retry.onclick = () => location.reload();
+      panel.append(retry);
+      if (backup) panel.append(backup);
+      retry.focus();
+      console.error(error);
+    }
+  </script>
 </body>
 </html>

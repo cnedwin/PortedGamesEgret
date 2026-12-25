@@ -3,7 +3,7 @@
   "esbuild": "0.28.2",
   "engine": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "inputs": {
-    "index.html": "09ba0bc553de37dab7e32c5ecaa36366a1a1799a4c2147f2e4e24149c91160c6",
+    "index.html": "f3a5e964c2c59dc3dbcadea8b41c07519aebb064793eb605cdf2aeaf7de57696",
     "src/actor-art.mjs": "39533f66f556ae790a109f4e918e75d219c5a3ab529cb2b951a8cbf1a6cf38fd",
     "src/audio-render.mjs": "ee3296773ab4728d582fd4b2b44f1e89ee7be5d9effd07caba54a97a4dad4416",
     "src/audio-synth.mjs": "cf770cf6f1b2c833f900ce9d77f3cb38bb4bf10803d0dd9460a16fb223244190",

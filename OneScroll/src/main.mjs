@@ -124,9 +124,10 @@ async function start() {
   }
 
   function showDistrict() {
-    if (district === state.district) return;
+    // An early resume must still switch the scene after its textures arrive.
+    if (!world || district === state.district) return;
     district = state.district;
-    world?.showDistrict(district);
+    world.showDistrict(district);
     soundscape.setDistrict(district);
     motionX = state.x;
     motionZ = state.z;

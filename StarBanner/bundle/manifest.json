@@ -42,7 +42,7 @@
     "chunk-U2DQ4L7A.mjs"
   ],
   "inputs": {
-    "index.html": "c4d433729bf5afd35f721690f3af9d210eb4dc416b0998bb1193cd2fa9fc1802",
+    "index.html": "03ba0a4899b54d632a0ae8087fe18660a581cb055bc137cb443dd58c554202d3",
     "src/asset-url.mjs": "6507b8239b7c243f95b36211159057a359c93e12d4036cc44cd94ce054beaff2",
     "src/audio/sound.mjs": "656f3c26b9167a182838ad83ed0af1fdef82b5c3c1397fbe0e310b93b806d10b",
     "src/audio/synth.mjs": "ad70799fdda71bff8fac676f670334c7ba20699a0dc3fd91878b821aedb17914",
