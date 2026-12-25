@@ -169,14 +169,9 @@ function buildCover(game, titleTexture, material) {
   // Same dark-jade fade as the original cover, now rendered by Egret.
   const shade = titleArt.addChild(scope.use(new Sprite()));
   const stops = [[0, 0.18], [0.27, 0], [0.42, 0], [0.56, 0.25], [0.74, 0.85], [0.92, 0.98], [1, 1]];
-  for (let i = 0; i < 72; i++) {
-    const t = (i + .5) / 72;
-    const b = stops.findIndex(row => row[0] >= t);
-    const a = stops[Math.max(0,b-1)], z = stops[b];
-    const alpha = a[1] + (z[1]-a[1]) * ((t-a[0]) / Math.max(.0001,z[0]-a[0]));
-    const y = i * STAGE.height / 72;
-    shade.graphics.beginFill(0x0d1715, alpha).drawRect(0, y, STAGE.width, STAGE.height / 72 + .1).endFill();
-  }
+  shade.graphics.beginLinearGradientFill(0, 0, 0, STAGE.height,
+    stops.map(([offset, alpha]) => ({ offset, alpha, color: 0x0d1715 })))
+    .drawRect(0, 0, STAGE.width, STAGE.height).endFill();
   light = createPhaseLight({scope, title:titleArt, board:fxLayer, material, reduced:()=>reducedMotion.matches});
 }
 
@@ -828,10 +823,16 @@ function streamEncounters(game, texture) {
   const asset = (label, load) => ({ label, load, request:null, ready:false, error:null });
   const cancel = new AbortController();
   scope.use({ dispose: () => cancel.abort() });
-  const portrait = id => loadPortraitAtlas(game.browser, id, url =>
-    fetch(url, { signal:AbortSignal.any([cancel.signal, AbortSignal.timeout(20000)]) }));
-  const tiles = asset('棋子图集', () => texture('tiles.webp'));
-  const arena = asset('战场绘卷', () => texture('arena.webp'));
+  // Prepare each successful request once. The queue still advances one opponent at a time.
+  async function prepare(request) {
+    const loaded = await request;
+    if (scope.state === 'open') await game.browser.prepareTextures([loaded.textureLease ?? loaded]);
+    return loaded;
+  }
+  const portrait = id => prepare(loadPortraitAtlas(game.browser, id, url =>
+    fetch(url, { signal:AbortSignal.any([cancel.signal, AbortSignal.timeout(20000)]) })));
+  const tiles = asset('棋子图集', () => prepare(texture('tiles.webp')));
+  const arena = asset('战场绘卷', () => prepare(texture('arena.webp')));
   const player = asset('主角立绘', async () => {
     const atlas = await portrait('fire');
     if (scope.state !== 'open') return;

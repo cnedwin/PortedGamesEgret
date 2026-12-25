@@ -132,6 +132,7 @@ The board and cards share the same elemental emblems. Ordinary matches, row and 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `beginLinearGradientFill`, `prepareTextures` | 七个色标画出连续的封面玉色渐变。棋盘和每关对手的图集在各自的加载阶段预备。 · Seven colour stops shade the cover in one pass. Each encounter prepares its own textures as they load. | [main](src/main.mjs) |
 | `@egret/engine/play` `play` | 单画布世界与 UI 层、帧循环、原生加载 · single canvas, world/UI layers, frame loop and loading | `src/main.mjs` |
 | `@egret/engine/shader2d` | 共用预编译材质，驱动标题五行盘、棋子扫光与消融、受击亮色 · shared precompiled dial, sheen, dissolve and impact material | [光效 · Light](src/view/phase-light.mjs), [着色器 · Shader](src/view/phase-shader.mjs) |
 | `game.text` | 伤害、格挡与治疗数字的描边和阴影 · strokes and shadows on combat numbers | `src/ui/hud.mjs` |
