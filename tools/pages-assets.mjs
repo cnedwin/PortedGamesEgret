@@ -26,9 +26,16 @@ function replaceOnce(source, anchor, text) {
 }
 
 export function adaptHero(source) {
-  // Keep XHR progress, limits and the one shared first-character request.
-  let html = replaceOnce(source, "request.open('GET',file);",
-    "const packedHero=pagesAssets.locate(file);\n    request.open('GET',packedHero.url);");
+  // Start the official mirror through the game's existing streamed pack path.
+  // recoverPacks can then switch mid-transfer. Other hosts retain native XHR.
+  let html = replaceOnce(source, "if(result.error&&retry&&typeof pagesAssets!=='undefined'){",
+    "if((result.fetchHero||result.error)&&retry&&typeof pagesAssets!=='undefined'){");
+  html = replaceOnce(html, "request.open('GET',file);", [
+    'const packedHero=pagesAssets.locate(file);',
+    "    if(location.origin==='https://egret.com'&&location.pathname.startsWith('/Demo/Shanhai/')&&",
+    '       packedHero?.integrity&&packedHero.length<=limit)return settle({fetchHero:true});',
+    "    request.open('GET',packedHero.url);",
+  ].join('\n'));
   html = replaceOnce(html, 'request.onload=()=>{', 'request.onload=async()=>{');
   html = replaceOnce(html, 'const blob=request.response;', 'let blob=request.response;');
   return replaceOnce(html, 'transfer.done=true;', [
