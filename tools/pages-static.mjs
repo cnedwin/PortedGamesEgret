@@ -51,8 +51,12 @@ export function protectStatic(scope, files) {
     // be retried. Finish this bounded read before committing either source.
     const first = (async () => {
       const response = await scope.fetch(request, { signal: local.signal });
+      if (response.status >= 500 || response.status === 408) throw Error('Static source unavailable');
       if (response.status !== 200 || !response.body || response.redirected) return response;
       const body = await response.arrayBuffer();
+      // A gateway may report its truncated copy as a complete 200. Compare
+      // decoded bytes, never the compressed Content-Length of the wire body.
+      if (body.byteLength < bytes) throw Error('Truncated static file');
       const headers = new Headers(response.headers);
       headers.delete('Content-Encoding');
       headers.set('Content-Length', String(body.byteLength));

@@ -103,6 +103,25 @@ test('an interrupted body uses a pinned anonymous copy without changing the modu
   assert.equal(await got.text(),data);
 });
 
+test('a short 200 with a plausible length and temporary server failures use the reviewed copy',async()=>{
+  for (const status of [200,408,503]) {
+    let count = 0;
+    const result = await fixture(async (input, options) => {
+      count++;
+      if (input instanceof Request) return new Response('short',{status,headers:{'Content-Length':'5'}});
+      assert.equal(options.integrity,hash);
+      return new Response(data);
+    })(new Request(url));
+    assert.equal(await result.text(),data);
+    assert.equal(count,2);
+  }
+  const missing = await fixture(async input => {
+    assert.ok(input instanceof Request);
+    return new Response(null,{status:404});
+  })(new Request(url));
+  assert.equal(missing.status,404);
+});
+
 test('cancellation never initiates a backup and a bad backup cannot replace a broken original',async()=>{
   const controller=new AbortController();
   controller.abort();
