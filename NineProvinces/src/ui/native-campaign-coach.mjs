@@ -34,11 +34,11 @@ export function createCampaignCoach(app,host){
     if(key===firstKey)return;firstKey=key;
     const capital=s.factions[s.player].capital,nanpi=s.player==='liubei'&&capital==='pingyuan'&&!s.founding;
     const dismiss=()=>{guide.dismissed=true;queueMicrotask(closeFirst);};
-    const words=placeName(capital)+p(' · 先看市集请托，再选农田或市场。',' · Check local needs before expanding a farm or a market.');
+    const words=placeName(capital)+p(' · 点「查看本城」，跟着城务引导选第一项工程。',' · Review town to choose your first works.');
     first?.close();
     first=game.show({label:p('首月建议','First-month advice'),skin:palette,
       root:col([row([txt(app.paused?p('开局准备\n已暂停','Campaign\npaused'):p('首月建议','First month'),42,{bold:true,color:0xe9bc82,size:14,paragraph:{fontFamilies:['sans-serif'],locale:app.language()==='en'?'en':'zh-CN',lineHeight:18,maxLines:2,density:2}}),b('coach-dismiss',p('收起','Dismiss'),{width:76})]),
-        col([note(words,2),note(p('市集立券，三十日后交割。完成乡愿，下季可邀邻城工匠。','Fairs settle in 30 days. Meet local needs to invite a guild next season.'),3),
+        col([note(words,2),note(p('农田增粮，市场增金。开工后继续推演，完工后到政令寻访人才。设置中可重看引导。','Fields yield grain and markets earn coin. Resume to build, then check Orders. Replay via Settings.'),3),
           note(p('查看本城武将；寻访、调任和出征都从城中命令开始。','Review local officers. Search, transfer and muster orders begin in a town.'),3),
           note(nanpi?p('南皮军议会显示能立即出战的部队和援军到达时间。','The Nanpi council displays forces and their arrival times.'):p('留足守军和粮食，查看盟约，再决定目地。','Keep a garrison and provisions; review treaties before choosing a destination.'),4),
           s.founding?.withdrawalTruceUntil?note(p('与原领主停战至','Withdrawal truce expires: ')+dayWords(s.founding.withdrawalTruceUntil),3):null,

@@ -75,7 +75,18 @@ function settings(app,args,again,b){
   const language=column([txt(t('languageLabel'),28,18,{color:C.gold}),row([
     b.act('setting-lang-zh','中文',()=>app.setLanguage('zh'),{selected:getLanguage()==='zh'}),
     b.act('setting-lang-en','English',()=>app.setLanguage('en'),{selected:getLanguage()==='en'})])],86,{gap:6});
-  return {title:t('settings'),body:[language,toggle('sound'),toggle('music'),toggle('reducedMotion'),
+  const review=app.state && !app.state.over && app.homeCity?.() ? b.act('lesson-review',
+    pair(['重看城务引导','Review city tutorial']),()=>{
+      app.dialogs.close(true);
+      app.firstMonth={day:app.state.day,dismissed:false};
+      app.setPaused(true);
+      app.goHome();
+      app.hud.reviewCity();
+    }) : null;
+  const clarity=app.state && app.map?.app?.canSharpenMap ? b.act('map-clarity',
+    st.mapClarity!==false?pair(['暂停读图提高清晰度 · 开','Sharper paused map · On']):pair(['暂停读图提高清晰度 · 关','Sharper paused map · Off']),
+    ()=>set('mapClarity',st.mapClarity===false),{selected:st.mapClarity!==false}) : null;
+  return {title:t('settings'),body:[language,review,clarity,toggle('sound'),toggle('music'),toggle('reducedMotion'),
     volume('musicVolume','music',55),volume('effectsVolume','effects',80),b.note(t('keysHelp')),
     app.state?b.act('setting-to-title',t('toTitle'),()=>app.toTitle(),{danger:true}):null,b.note(t('demo'))],
     actions:[b.act('dialog-close',t('close'),()=>app.dialogs.close(),{main:true})],initialFocus:'dialog-close'};

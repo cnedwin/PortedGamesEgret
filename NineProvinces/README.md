@@ -49,6 +49,10 @@ Start with **Nanpi at sunset** for a standalone siege. Inspect suspends combat. 
 
 ## 玩法与操作 · How to play
 
+新局选中城池即可看到首月引导。依次查看营建报价、自己决定是否投资、继续推演，完工后再看政令。可跳过，在战役设置中点「重看城务引导」会暂停并回到本城。自动画质下，暂停且镜头停稳后会在像素预算内提高地图清晰度，可在设置关闭。手动画质和固定画布尺寸的移动 Apple WebKit 保持原设置。
+
+The city panel guides new players through a works quote, time controls and orders. You choose whether to invest. Skip or revisit the guide via Settings. Automatic quality can sharpen a settled paused map within a pixel budget. Turn this off in Settings. Explicit presets and fixed-size Apple WebKit canvases are unchanged.
+
 从「新的征程」选择年代、势力和规则。184 年可选原有六条演义。190 年关东讨董、200 年官渡风云、208 年赤壁前夜和 219 年汉中争雄使用各自的城属、君主、人才、盟约和开局属性，从该时点开始自由推演。年代背景参考《三国志》，城池边界和部分人才归属按游戏地图归纳。 [武帝纪](https://zh.wikisource.org/wiki/三國志/卷01) · [关羽传所在卷](https://zh.wikisource.org/wiki/三國志/卷36)
 
 Choose a starting year, faction and rules under New campaign. The six tales begin in 184. The 190, 200, 208 and 219 starts supply their own territories, rulers, rosters, pacts and opening abilities. Each later start plays forward as a free campaign. The strategic snapshots adapt the historical record to the game map.

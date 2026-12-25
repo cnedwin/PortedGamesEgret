@@ -4,7 +4,7 @@
 import {createWebGL2Renderer3D, createDynamicResolution3D, WORLD3D_QUALITY_PRESETS,
   pickWorld3DQuality, pickWorld3DBackend, isSoftwareRendered3D} from '@egret/engine/webgl2/world3d';
 import {World3DError} from '@egret/engine/world3d';
-import {useFixedWorldResolution,automaticWorldResolution} from './canvas-policy.mjs';
+import {useFixedWorldResolution,automaticWorldResolution,createMapReadingScale} from './canvas-policy.mjs';
 
 export async function createRealmRenderer(canvas,{quality:requested}={}) {
   if(requested&&requested!=='auto'&&!Object.hasOwn(WORLD3D_QUALITY_PRESETS,requested))throw new World3DError('WORLD3D_INPUT_INVALID','quality');
@@ -23,6 +23,8 @@ export async function createRealmRenderer(canvas,{quality:requested}={}) {
     : createWebGL2Renderer3D({...common,presentationResize:fixed?'stable':'direct'});
   const makeResolution=auto=>{const options=automaticWorldResolution({software,automatic:auto,fixed});return options===null?undefined:createDynamicResolution3D(options);};
   let resolution=makeResolution(automatic);
+  let reading=automatic && !fixed ? createMapReadingScale(software) : null;
+  let drawnScale=resolution?.scale??1;
   const apply=()=>{
     const next=WORLD3D_QUALITY_PRESETS[quality];
     renderer.shadowsEnabled=next.shadows;
@@ -32,12 +34,15 @@ export async function createRealmRenderer(canvas,{quality:requested}={}) {
   let host,close;
   return {
     renderer,backend,softwareRenderer:software,fellBack:asked==='webgpu'&&backend==='webgl2',
-    get quality(){return quality;},get resolutionScale(){return resolution?.scale??1;},
+    get canSharpenMap(){return Boolean(reading);},
+    get quality(){return quality;},get resolutionScale(){return drawnScale;},
     get engine(){return host?.game.engine;},get scope(){return host?.game.scope;},get view(){return host?.view;},
-    setQuality(next){if(!Object.hasOwn(WORLD3D_QUALITY_PRESETS,next))throw new World3DError('WORLD3D_INPUT_INVALID','quality');quality=next;apply();resolution=makeResolution(false);},
-    resize(camera,dt){
-      resolution?.update(dt);
-      const ratio=Math.min(globalThis.devicePixelRatio??1,WORLD3D_QUALITY_PRESETS[quality].pixelRatio)*(resolution?.scale??1);
+    setQuality(next){if(!Object.hasOwn(WORLD3D_QUALITY_PRESETS,next))throw new World3DError('WORLD3D_INPUT_INVALID','quality');quality=next;apply();resolution=makeResolution(false);reading=null;},
+    resize(camera,dt,readingView){
+      const scale=resolution?.update(dt)??1;
+      const density=Math.min(globalThis.devicePixelRatio??1,WORLD3D_QUALITY_PRESETS[quality].pixelRatio);
+      drawnScale=reading ? reading(readingView,dt,scale,density,canvas) : scale;
+      const ratio=density*drawnScale;
       renderer.resizeToDisplaySize(ratio);
       const drawn=renderer.renderSize??renderer.canvas;
       if(drawn.height>0)camera.aspect=drawn.width/drawn.height;

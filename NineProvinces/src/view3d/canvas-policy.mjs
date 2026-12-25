@@ -18,3 +18,26 @@ export function automaticWorldResolution({software=false,automatic=false,fixed=f
 export function useSpatialFlora({softwareRenderer=false,backend,requested}={}) {
   return typeof requested==='boolean'?requested:backend==='webgl2'&&softwareRenderer===true;
 }
+
+/** A stopped campaign map is often read while the player compares orders.
+ * Let a settled camera recover detail within a pixel budget. Keep the normal
+ * Egret controller active so a drag or battle returns to its current scale.
+ * No extra render target and no timer outside the World3D clock. */
+export function createMapReadingScale(software) {
+  let x, z, distance, still=0;
+  return (view,dt,scale,density,canvas)=>{
+    if (!view || x!==view.x || z!==view.z || distance!==view.d) {
+      still=0;
+      x=view?.x;
+      z=view?.z;
+      distance=view?.d;
+      return scale;
+    }
+    still+=Math.min(dt,.1);
+    if (still<.8) return scale;
+    const pixels=canvas.clientWidth*canvas.clientHeight;
+    if (!pixels) return scale;
+    const ratio=Math.min(software ? .8 : 1.25, Math.sqrt((software ? 420000 : 1600000)/pixels));
+    return Math.max(scale,Math.min(1,ratio/density));
+  };
+}
