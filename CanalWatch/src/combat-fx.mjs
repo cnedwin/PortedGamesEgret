@@ -136,7 +136,7 @@ export function createCombatEffects(game, { sound, layers }) {
 
   function reward(x, y, value) {
     if (labels.size >= 14) return;
-    const label = game.text(`+${value}`, { x, y: y - 24, size: 19, color: AMBER, align: 'center', bold: true, layer: layers.words });
+    const label = game.text(`+${value}`, { x, y: y - 24, size: 19, color: AMBER, stroke: 1.5, strokeColor: 0x211811, align: 'center', bold: true, layer: layers.words });
     labels.add(label);
     game.tween(label).to({ y: y - (game.reducedMotion ? 24 : 48), alpha: 0 }, .78, 'quadOut').onFinish(() => {
       if (labels.delete(label)) game.remove(label);

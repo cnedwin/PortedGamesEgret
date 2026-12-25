@@ -12,6 +12,21 @@ const { buildDistrict } = await import('../src/river/district.mjs');
 const { createDaylight } = await import('../src/river/light.mjs');
 const { createActors } = await import('../src/river/actors.mjs');
 
+test('the four bridge curls keep their tips inside a fixed triangle budget', async () => {
+  const { checkSdfGeometry3D } = await import('@egret/engine/world3d');
+  const { bridgeScroll } = await import('../src/river/architecture.mjs');
+  const scroll = bridgeScroll();
+  try {
+    assert.deepEqual(checkSdfGeometry3D(scroll).thin, []);
+    assert.ok(scroll.index.data.length / 3 * 4 <= 2200);
+    const p = scroll.getAttribute('position').data;
+    assert.ok(p.every(Number.isFinite));
+    assert.ok(p.some((z,i) => i%3 === 2 && z > 6));
+  } finally {
+    scroll.dispose();
+  }
+});
+
 for (const [width,height] of [[1120,680],[1980,680],[540,1080]]) {
   test(`the river HUD follows the Egret camera at ${width} by ${height}`, () => {
     const camera = createOrthographicCamera3D({near:1, far:5300});

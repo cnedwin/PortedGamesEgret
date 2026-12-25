@@ -282,7 +282,7 @@ export function createChart({ game, sound, app, ground, canvas, params, mapRoot,
       node.visible = true;
       root.addChild(node);
     }
-    numbers.push({ x,y,time, node: node ?? game.text(text,{layer:root,align:'center',color,size:17,bold:true}) });
+    numbers.push({ x,y,time, node: node ?? game.text(text,{layer:root,align:'center',color,size:17,bold:true,stroke:1.6,strokeColor:0x211811}) });
   }
   function combat(world, events) {
     const g = bars.graphics;
@@ -338,7 +338,7 @@ export function createChart({ game, sound, app, ground, canvas, params, mapRoot,
         stroke(g,[{x:cx-21,y:cy+10},{x:end,y:cy+10}],GOLD,3);
         seal(g,end,cy+10,5,WHEAT);
         seal(g,end,cy+10,2,INK);
-        countdown ??= game.text('',{layer:root,size:16,align:'center',color:WHEAT,bold:true});
+        countdown ??= game.text('',{layer:root,size:16,align:'center',color:WHEAT,bold:true,stroke:1.5,strokeColor:0x211811});
         countdown.x=cx; countdown.y=cy-11; countdown.visible=true;
         const label=risk.seconds+'s';
         if(countdown.text!==label) countdown.text=label;
