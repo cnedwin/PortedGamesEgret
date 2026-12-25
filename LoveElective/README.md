@@ -255,6 +255,8 @@ The game uses Egret's shared-frame 2D profile and draws with WebGL2 by default. 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/play` · `game.browser.prepareTextures` | 換場時先準備目前可見的校園圖層，再淡入。中途切走時捨棄舊場景的淡入 · Prepare the visible campus layers before fading in. A superseded scene cannot restart its fade | `src/engine/world.mjs` |
+| `@egret/engine/webgl2`, `@egret/engine/webgpu` · `getTextureStatus` | 大畫面只提升足夠清晰的中景原畫。顯示裝置回報缺圖或減半時，下一景降低解析度並縮小快取 · Large displays sharpen detailed midground paintings. A missing or halved texture reduces the next scene’s density and cache | `src/engine/scene-quality.mjs` |
 | `play({ fit: 'expand', portrait })`、`onScreenChange`、`screen.safe` | 同一舞台依方向重排地圖、手帳和對白 · Reflow the map, journal and story on the same stage | [stage](src/engine/stage.mjs) · [campus](src/screens/portrait-campus.mjs) · [journal](src/screens/portrait-journal.mjs) · [story](src/screens/story.mjs) |
 | `createEngineForProfile(…, 'egret.shared-frame2d/1')`，`createSharedWebGL2Host` 或 `createSharedWebGPUHost`，`renderSharedFrame`；上一帧完成后才提交下一帧 · the next frame is submitted only when the host has finished the last | 启动与每帧提交 · Start-up and frame submission | `src/engine/stage.mjs` |
 | 画布绘制的像素经 `createImageData2D`、`createTexture` 成为贴图，由 `engine.assets` 以租约管理，换图时释放旧租约 · canvas pixels become textures, held as leases through `engine.assets` and released when a picture is replaced | 立绘、换装图标、背景与纯装饰纹理 · Textures for characters, generated clothing icons, scenes and decorative artwork | `src/engine/stage.mjs` |
@@ -325,9 +327,9 @@ The game synthesises music and effects from its notes and plays them through the
 
 ## 引擎与许可 · Engine and license
 
-`vendor/` 中是新白鹭引擎 7.3.1 的运行时副本，采用 Apache-2.0 许可，引擎提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。`vendor/egret-copy.json` 是复制工具写入的文件清单，随副本一起提交。
+`vendor/` 中是新白鹭引擎 7.5.0 的运行时副本，采用 Apache-2.0 许可，引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。`vendor/egret-copy.json` 是复制工具写入的文件清单，随副本一起提交。
 
-`vendor/` holds a copy of the Egret Rebuild 7.3.1 runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`. `vendor/egret-copy.json` records the files the copy tool wrote and is committed with the copy.
+`vendor/` holds a copy of the Egret Rebuild 7.5.0 runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`. `vendor/egret-copy.json` records the files the copy tool wrote and is committed with the copy.
 
 [龍骨執行檔來源與雜湊 · Bones sources and hashes](lib/egret-bones/source.json) · [授權 · License](vendor/LICENSE)
 

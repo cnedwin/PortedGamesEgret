@@ -32,7 +32,7 @@ function prepareUiFont() {
   );
 }
 
-/** The engine accepts images of up to this many pixels; pictures are painted smaller to fit. */
+/** Game budget for UI and characters. Backdrops have a separate, bounded allowance. */
 export const MAX_IMAGE_PIXELS = 1000000;
 
 const EASE = {
@@ -195,9 +195,8 @@ export async function createStage(parent, { backend = 'webgl2', pixelRatio = 1, 
     },
 
     /** A new offscreen canvas of w x h game units at `res` pixels per unit, already scaled for drawing. */
-    canvas(w, h, res, draw) {
-      // Stay inside the engine's per-image pixel limit.
-      const fit = Math.min(1, Math.sqrt(MAX_IMAGE_PIXELS / (w * h * res * res)));
+    canvas(w, h, res, draw, pixelBudget = MAX_IMAGE_PIXELS) {
+      const fit = Math.min(1, 4096 / (w * res), 4096 / (h * res), Math.sqrt(pixelBudget / (w * h * res * res)));
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(w * res * fit));
       c.height = Math.max(1, Math.round(h * res * fit));
