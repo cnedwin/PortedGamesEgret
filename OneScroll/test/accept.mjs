@@ -403,7 +403,7 @@ try {
   await checkResume(null, 'inked', true);
   checks.push([true, 'Independent pages restore bridge, vermilion, arch and collation, or keep only the album']);
   const profile = await page.evaluate(() => window.__scrollProfile?.());
-  assert.equal(profile?.engine, '7.3.1');
+  assert.equal(profile?.engine, '7.5.0');
   assert.equal(profile.backend, 'WebGL2');
   assert.equal(profile.viewportCSS.width, 400);
   assert.equal(profile.viewportCSS.height, 860);

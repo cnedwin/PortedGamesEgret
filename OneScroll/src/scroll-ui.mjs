@@ -42,6 +42,8 @@ export function createScrollUI(game, actions, savedLeaf) {
     const text = game.text(words, {
       layer: parent, x, y, size, align, color, baseline: 'middle', locale: 'zh',
       fontFamily: serif ? SONG : SANS, fontWeight: serif ? 600 : 500,
+      // A thin dark impression keeps reversed seal lettering clear over the red wash.
+      shadow: color === PAPER ? { color: 0x541b15, alpha: .78, offsetX: 0, offsetY: 1, blur: 1 } : undefined,
     });
     text.touchEnabled = false;
     openingWords?.push(text);

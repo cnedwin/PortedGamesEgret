@@ -27,6 +27,24 @@ test('each active district updates its own pedestrians and keeps the other distr
   world.dispose();
 });
 
+test('the awning boat carries the grain on its hull as it bobs', () => {
+  const world = createScrollWorld({}, { deferInactive: true });
+  try {
+    const boat = observe(world.scene, 'Awning boat');
+    const boards = boat.material;
+    assert.equal(boards.vertexColors, true);
+    assert.equal(boards.shader.objectSpace, true);
+    const player = { x: 0, z: 6, angle: 0, moving: false };
+    world.update(0, player);
+    const waterline = boat.position[1];
+    world.update(.05, player);
+    assert.notEqual(boat.position[1], waterline);
+    assert.equal(boat.material, boards);
+  } finally {
+    world.dispose();
+  }
+});
+
 test('deferred startup builds only the river district first, then warms Huizhou and Nankong incrementally', () => {
   const world = createScrollWorld({}, { deferInactive: true });
   try {

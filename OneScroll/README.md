@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《墨印徽州》是[白鹭 7.3.1](https://github.com/cnedwin/Egret_rebuild) 的竖屏 3D 彩墨冒险。胡伯洋从衢州水亭门入画，在徽州印坊亲手套印，沿新显出的廊道去南孔书屋补全游记。三幕各有一首原创配乐，六方风物印可以跨局收藏。研朱砂补印第三版、校勘残卷可解锁全彩合卷。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [实机画面](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [设计与文化来源](DESIGN.md)
+《墨印徽州》是[白鹭 7.5.0](https://github.com/cnedwin/Egret_rebuild) 的竖屏 3D 彩墨冒险。胡伯洋从衢州水亭门入画，在徽州印坊亲手套印，沿新显出的廊道去南孔书屋补全游记。三幕各有一首原创配乐，六方风物印可以跨局收藏。研朱砂补印第三版、校勘残卷可解锁全彩合卷。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [实机画面](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [设计与文化来源](DESIGN.md)
 
-The first chapter is a portrait 3D ink-painting adventure built with Egret 7.3.1. Paint a bridge at Shuiting Gate, open a path with ink and indigo blocks in Huizhou, and restore a travel journal at Nankong Reading Hall. Collect six seals across runs, align an optional vermilion block, and restore a manuscript to unlock the full-colour ending. Each district has its own original score.
+The first chapter is a portrait 3D ink-painting adventure built with Egret 7.5.0. Paint a bridge at Shuiting Gate, open a path with ink and indigo blocks in Huizhou, and restore a travel journal at Nankong Reading Hall. Collect six seals across runs, align an optional vermilion block, and restore a manuscript to unlock the full-colour ending. Each district has its own original score.
 
 ## 玩法与操作 · How to play
 
@@ -24,6 +24,8 @@ Resume a finished step from the cover with Enter or A. Start a new volume with N
 
 | 白鹭能力 | 用途 | 文件 |
 |---|---|---|
+| `createSurfaceMaterial3D` · `space: 'object'` (7.4) | 水亭门的乌篷船随水起伏，木纹贴着船板移动 · The grain follows the planks as the covered boat bobs at Shuiting Gate. | `src/world.mjs` |
+| `game.text` · `shadow` (7.5) | 朱砂印章和主按钮上的浅色字加深色底影 · A fine shadow separates pale lettering from the vermilion seals and primary buttons. | `src/scroll-ui.mjs` |
 | World3D、透视相机 | 竖屏跟随，过石坊时退镜，游记中切换人物近景 | `src/world.mjs`, `src/framing.mjs` |
 | 蒙皮与骨骼、程序生成网格 | 角色动作、交领提花、徽派街巷、曲面瓦檐与石雕 | `src/figures.mjs`, `src/portrait-surface.mjs`, `src/traveler-motion.mjs`, `src/lanes.mjs`, `src/roof-tiles.mjs` |
 | PlanarReflection3D、材质和后处理 | 水波、倒影、湿石、飘叶和纸纹 | `src/ink-light.mjs`, `src/grove.mjs` |
@@ -56,4 +58,4 @@ Resume a finished step from the cover with Enter or A. Start a new volume with N
 
 ## 引擎副本 · Engine copy
 
-来自 `v7.3.1` 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`，由该版 `tools/vendor-game.mjs` 从官方发行模块生成。使用入口、依赖与许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+来自 `v7.5.0` 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`，由该版 `tools/vendor-game.mjs` 从官方发行模块生成。使用入口、依赖与许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。
