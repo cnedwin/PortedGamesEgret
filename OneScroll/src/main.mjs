@@ -16,6 +16,7 @@ import { inkFinish } from './ink-light.mjs';
 
 const parent = document.querySelector('#game');
 const loading = document.querySelector('#loading');
+let startupFailed = false;
 const testMode = new URLSearchParams(location.search).get('verify') === '1';
 const districtNames = { river: '衢州 · 水亭门', huizhou: '徽州 · 印坊', temple: '衢州 · 南孔书屋' };
 const sealTitles = Object.fromEntries(SEALS.map(item => [item.id, item.seal]));
@@ -41,12 +42,14 @@ async function start() {
   });
   const art = name => new URL('../assets/art/' + name, import.meta.url).href;
   globalThis.egretLaunch?.stage('assets');
+  // World textures may fail before the 2D host has even started. Subscribe
+  // immediately so the failure is handled even if host creation also fails.
   const texturesPromise = Promise.all([
     loadTexture3D(art('dawn.jpg'), { wrapS: 'clamp', wrapT: 'clamp' }),
     loadTexture3D(art('limestone.jpg'), { anisotropy: 4 }),
     loadTexture3D(art('maple.png'), { wrapS: 'clamp', wrapT: 'clamp' }),
     loadTexture3D(art('lane-cloth.png'), { wrapS: 'clamp', wrapT: 'clamp', flipY: false, anisotropy: 2 })
-  ]);
+  ]).catch(fail);
   let world = null;
   let worldWarmed = false;
   let pendingBegin = false;
@@ -443,7 +446,7 @@ async function start() {
     update(dt) {
       frame++;
       // Include the first warm 3D submission. If the cover is unavailable the live scene is the backdrop.
-      if (!loading.hidden && titleReady && renderer.info.frame > 0) {
+      if (!startupFailed && !loading.hidden && titleReady && renderer.info.frame > 0) {
         loading.hidden = true;
         globalThis.egretLaunch?.ready();
       }
@@ -546,8 +549,9 @@ async function start() {
     }
   });
 
-  const [dawn, road, maple, cloth] = await texturesPromise;
-  if (game.scope.state !== 'open') return;
+  const textures = await texturesPromise;
+  if (!textures || startupFailed || game.scope.state !== 'open') return;
+  const [dawn, road, maple, cloth] = textures;
   world = createScrollWorld({ dawn, road, maple, cloth }, { deferInactive: true });
   for (const asset of [dawn, road, maple, cloth, world]) game.scope.use(asset);
   attached.setWorld({
@@ -561,9 +565,17 @@ async function start() {
 }
 
 function fail(error) {
+  if (startupFailed) return;
+  startupFailed = true;
   globalThis.egretLaunch?.fail();
   loading.hidden = false;
-  loading.textContent = '无法展开游记。请重新载入并检查设备的 WebGL 2 支持。';
+  loading.classList.add('failed');
+  loading.textContent = '游记未能展开。请检查网络和浏览器的 WebGL 2 支持。';
+  const retry = document.createElement('button');
+  retry.textContent = '重新加载游记';
+  retry.onclick = () => location.reload();
+  loading.append(retry);
+  retry.focus();
   console.error(error);
 }
 start().catch(fail);
