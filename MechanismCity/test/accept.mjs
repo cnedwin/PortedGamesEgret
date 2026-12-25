@@ -22,6 +22,30 @@ async function tap(name) {
 
 try {
   browser = await launch();
+  step = 'art failure and touch target layout';
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const uncaught = [];
+  phone.on('pageerror', error => uncaught.push(error.message));
+  await phone.route('**/levels/terrain.png', route => route.abort('failed'));
+  await phone.goto(server.url);
+  await phone.getByRole('button', { name: '重新加载' }).waitFor();
+  await phone.unroute('**/levels/terrain.png');
+  await phone.getByRole('button', { name: '重新加载' }).tap();
+  await until(phone, () => window.mechanismCity?.screen?.name === 'title');
+  const stage = await phone.evaluateHandle(() => window.mechanismCity.app.game);
+  for (const [width, height] of [[390, 844], [844, 390], [320, 640]]) {
+    await phone.setViewportSize({ width, height });
+    await phone.waitForFunction(() => {
+      const controls = [...document.querySelectorAll('[role="button"], button')].map(el => el.getBoundingClientRect()).filter(b => b.width && b.height);
+      return controls.length === 4 && controls.every((b, i) =>
+        b.width >= 43.5 && b.height >= 43.5 && b.left >= 0 && b.right <= innerWidth + 0.5 &&
+        b.top >= 0 && b.bottom <= innerHeight + 0.5 && controls.slice(i + 1).every(c =>
+          b.right <= c.left || c.right <= b.left || b.bottom <= c.top || c.bottom <= b.top));
+    });
+    check(await phone.evaluate(saved => saved === window.mechanismCity.app.game, stage), 'Same title, four reachable actions at ' + width);
+  }
+  check(!uncaught.length, 'Missing terrain recovers without an unhandled load error');
+  await phone.close();
   page = await openPage(browser, server.url, { width: 640, height: 360, touch: true });
   await tap('开始');
   await tap('跳过开场短片');

@@ -100,7 +100,10 @@ const app = {
   settingsOpen: () => Boolean(settings?.open),
   /** Move to a screen by name; the one before is let go once the next is made. */
   go(name, options = {}) {
-    going = (going ?? Promise.resolve()).then(() => show(name, options)).catch((cause) => console.error(cause));
+    going = (going ?? Promise.resolve()).then(() => show(name, options)).catch((cause) => {
+      if (!app.hasEntered) throw cause;
+      console.error(cause);
+    });
     return going;
   },
   startLevel(index, { skipStory = false } = {}) {

@@ -85,12 +85,30 @@ export async function titleScreen(app) {
     await kit.button({ x: 202, y: 344, width: 134, height: 51, text: '开场短片', onActivate: () => app.go('film', { then: 'title' }), container: ui }),
     await kit.button({ x: 56, y: 408, width: 133, height: 51, text: '设置', onActivate: () => app.openSettings(), container: ui })
   ];
-  await kit.label(ui, '新白鹭引擎 · Egret Rebuild', { x: 57, y: 503, size: 14, color: 0xb3bab0, family: SANS });
-  semantics.publish();
+  const credit = await kit.label(ui, '新白鹭引擎 · Egret Rebuild', { x: 57, y: 503, size: 14, color: 0xb3bab0, family: SANS });
+  // In a narrow letterbox, arrange the same controls in two rows. Scaling
+  // the roots keeps art, hit areas, focus rings and semantic bounds together.
+  const original = buttons.map(({ root }) => [root.x, root.y]);
+  function arrange({ scale }) {
+    const compact = 51 * scale < 44;
+    const h = Math.min(134, Math.max(70, Math.ceil(47 / scale)));
+    const top = Math.max(238, Math.min(264, 512 - 2 * h));
+    const places = [[24, top], [38 + 280 * h / 67, top], [24, top + h + 14], [38 + 134 * h / 51, top + h + 14]];
+    buttons.forEach(({ root }, i) => {
+      [root.x, root.y] = compact ? places[i] : original[i];
+      root.scaleX = root.scaleY = compact ? h / (i ? 51 : 67) : 1;
+    });
+    credit.display.x = compact ? 716 : 57;
+    credit.display.y = compact ? 26 : 503;
+    semantics.publish();
+  }
+  arrange(game.screen);
+  const stopLayout = game.onScreenChange(arrange);
   return {
     kit,
     focusFirst: () => buttons[0].focus(),
     dispose() {
+      stopLayout();
       kit.dispose();
       scope.dispose();
     }
