@@ -4,6 +4,7 @@
 // The land: near the convoy, tiles streamed in by distance (`createTerrainStream3D`), each a height field worked out by
 // the terrain workers, drawn with four ground textures blended by a weight map, with worker-built collision and plants;
 // beyond them, one low-detail field of far mountains with snow on their heads.
+import { loadRoadResource } from '../road-resource.mjs';
 import { terrainWorkerURL } from '../../bundle/workers.mjs';
 import {
   Texture3D,
@@ -72,9 +73,15 @@ function createWorkers(count) {
  * tiles reach. Returns the stream, the far land, `heightAt` and `update(x, z)` to call as the convoy moves.
  */
 async function readRelief(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
-  if (!response.ok) throw Error('relief ' + response.status);
-  const bytes = new DataView(await response.arrayBuffer());
+  const buffer = await loadRoadResource(async signal => {
+    const response = await fetch(url, { signal });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      throw Object.assign(Error('relief ' + response.status), { status: response.status });
+    }
+    return response.arrayBuffer();
+  });
+  const bytes = new DataView(buffer);
   if (bytes.byteLength !== 201 * 201 * 2) throw Error('Invalid elevation tile');
   const heights = new Float32Array(201 * 201);
   for (let i = 0; i < heights.length; i++) heights[i] = bytes.getInt16(i * 2, true) / 20;
@@ -83,19 +90,27 @@ async function readRelief(url) {
 
 async function readLayers(url, scope) {
   const maps = await Promise.all(['lush','dry','alpine','soil','rock','snow'].map(async key => {
-    const map = await loadTexture3D(url(key + '.webp'), {
+    const source = url(key + '.webp');
+    const map = await loadRoadResource(signal => loadTexture3D(source, {
       mipmaps: true, anisotropy: 4, wrapS: 'repeat', wrapT: 'repeat',
-      maxBytes: 512 * 1024, signal: AbortSignal.timeout(4000)
+      maxBytes: 512 * 1024, signal
+    })).catch(cause => {
+      console.warn('Terrain texture unavailable', source, cause);
+      return null;
     });
-    return scope.use(map);
+    return map && scope.use(map);
   }));
-  return maps.slice(0,3).map(grass => [grass, ...maps.slice(3)]);
+  // A single absent layer should not replace the other five full-quality maps.
+  return maps.slice(0,3).map((grass, leg) => {
+    let fallback;
+    return [grass, ...maps.slice(3)].map((map, i) => map ?? (fallback ??= groundLayers(leg))[i]);
+  });
 }
 
 export async function createLand(scene, physics, { scope, asset, quality = 'medium', onTile } = {}) {
   const shade = convoyShade();
   const workers = createWorkers(quality === 'low' && (navigator.hardwareConcurrency ?? 2) < 4 ? 1 : 2),
-    layersReady = readLayers(asset, scope).catch(() => [0, 1, 2].map(leg => groundLayers(leg))),
+    layersReady = readLayers(asset, scope),
     preparedTiles = new WeakMap(),
     bodies = new Map();
   const viewDistance = quality === 'low' ? 330 : quality === 'medium' ? 460 : 560;

@@ -1,3 +1,4 @@
+import { loadRoadResource } from '../road-resource.mjs';
 import { loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
 import { InstancedMesh3D, Mesh3D, mat4Compose, mat4Determinant, mergeGeometries3D, transformGeometry3D } from '@egret/engine/world3d';
 import { broadleafGeometry, pineGeometry, teaBushGeometry } from '../models/plants.mjs';
@@ -68,11 +69,10 @@ export function fitPlantModel(kind, asset) {
 
 /** The original plant remains available if this optional, bounded load fails. */
 export async function loadPlantModel(kind, url, { signal } = {}) {
-  const deadline = AbortSignal.timeout(5000);
-  const loadSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  const asset = await loadGltfFromUrl3D(url, { signal: loadSignal, maxBytes: MAX_BYTES });
+  const asset = await loadRoadResource(attempt =>
+    loadGltfFromUrl3D(url, { signal: attempt, maxBytes: MAX_BYTES }), signal);
   try {
-    loadSignal.throwIfAborted();
+    signal?.throwIfAborted();
     return fitPlantModel(kind, asset);
   } catch (cause) {
     asset.dispose();
