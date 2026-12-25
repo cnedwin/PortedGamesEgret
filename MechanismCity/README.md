@@ -59,6 +59,7 @@ Every item is done through the engine's API; the table says where. What the engi
 
 | 能力 · Capability | 用在 · Used for | 文件 · File |
 |---|---|---|
+| `@egret/engine/shader2d` · `setShaderParameter` (7.5) | 锁的实际开合驱动金色菱形与玉色圆环切换，减少动态效果时仍能凭形状判断 · Each latch switches from a gold diamond to a jade ring when released. The two shapes stay distinct with reduced motion. | `src/play/level.mjs` |
 | `createPhysicsWorld` | 弹丸、木块、木箱、石头、吊着的重物（dynamic）；跷跷板、闸门（kinematic）；锁、踏板、弹簧（sensor）；地形碰撞体；吊绳是 `addJoint({ kind: 'rope' })`，切断用 `removeJoint`；`applyImpulse`、`queryRect`、接触事件 · pellets, blocks, crates, stones and hanging weights (dynamic); seesaws and gates (kinematic); locks, plates, springs (sensors); terrain colliders; ropes are `addJoint({ kind: 'rope' })`, cut with `removeJoint`; impulses, rectangle queries, contact events | `src/sim/sim.mjs` |
 | `importTiledMap` + `createTileMap` | 12 关都是 Tiled `.tmj`：背景层、地形层（带 `solid` 属性的瓦片生成碰撞体）、机关对象层；按相机视野 `cull` · twelve Tiled maps: backdrop, terrain (tiles with `solid` become colliders), mechanism objects; culled to the camera's view | `src/play/level.mjs`, `levels/*.tmj`, `tools/build-levels.mjs` |
 | `createCamera2D` | 跟随弹丸、按事件震屏、`zoomTo` 缩放到全景、`addLayer` 三层视差（远山、屋檐、雾） · follows the pellet, shakes on impacts, zooms out to the whole city, three parallax layers | `src/play/level.mjs`, `src/play/scenery.mjs` |
@@ -150,8 +151,8 @@ The tests replay the recorded solution of every level in Node through the same s
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
 
 入口 · Entries: `@egret/engine`, `@egret/engine/physics2d`, `@egret/engine/tilemap`, `@egret/engine/camera`, `@egret/engine/particles`, `@egret/engine/bitmapfont`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/web/semantics`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/audio`, `@egret/engine/web/audio`, `@egret/engine/web/video`, `@egret/engine/web/game`, `@egret/engine/web/hover`, `@egret/engine/text`, `@egret/engine/web/text`.
