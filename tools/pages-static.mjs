@@ -21,7 +21,15 @@ export async function enableRecovery(folder, version) {
     const previous = await sw.getRegistration(scope);
     if (previous?.scope === scope && [previous.active, previous.installing, previous.waiting]
       .some(worker => worker && !worker.scriptURL.startsWith(path + '?v='))) return;
-    const next = await sw.register(url, { scope, updateViaCache: 'none' });
+    const register = () => sw.register(url, { scope, updateViaCache: 'none' });
+    let next;
+    try { next = await register(); }
+    catch (error) {
+      // An interrupted worker download can leave every subsequent module
+      // unprotected. Retry once, never on a policy or permission denial.
+      if (error?.name !== 'TypeError') return;
+      next = await register();
+    }
     if (sw.controller?.scriptURL === url) return;
     const worker = next.installing ?? next.waiting ?? next.active;
     if (worker && worker.state !== 'activated') await new Promise(resolve => {
@@ -124,12 +132,16 @@ export function stageRecovery(directory) {
     const [folder] = name.split('/');
     if (!folders.has(folder) && !name.startsWith('shared/modules/')) continue;
     if (!/^[A-Za-z0-9._/-]+$/.test(name) || /\/(test|tools|vendor|doc|docs)\//.test(name)) continue;
-    const type = mime[name.split('.').at(-1)];
+    // Manifest fonts verify both their bytes and the final response URL.
+    // The browser retains the original URL only across a worker response.
+    const font = /^InquestScrolls\/assets\/fonts\/build\/blobs\/sha256\/[a-f0-9]{64}$/.test(name);
+    const type = font ? 'application/octet-stream' :
+      name === 'InquestScrolls/assets/fonts/song-chars.txt' ? 'text/plain;charset=utf-8' : mime[name.split('.').at(-1)];
     if (typeof type !== 'string') continue;
     const data = readFileSync(file);
     // A failed 200-byte re-export stops the entire module graph too.
     if ((!data.length || data.length < 8192 && type !== 'text/javascript') ||
-        data.length > 5 * 1024 * 1024) continue;
+        data.length > (name === 'InquestScrolls/runtime/canvaskit/canvaskit.wasm' ? 9 : 5) * 1024 * 1024) continue;
     if (!assets.has(folder)) assets.set(folder, {});
     assets.get(folder)[name] = [data.length, 'sha256-' + digest(data), type];
   }
@@ -149,13 +161,20 @@ export function stageRecovery(directory) {
     // Speculative preloads can retain a failed response even after a worker
     // has taken control. Restore the hints before the first module executes.
     const wait = '<script>globalThis.demoStaticReady=(async()=>{if(location.origin==="https://egret.com")' +
-      'await Promise.race([(' + enableRecovery + ')("' + folder + '","' + version + '"),new Promise(r=>setTimeout(r,8000))]);' +
+      '{let timer;try{await Promise.race([(' + enableRecovery + ')("' + folder + '","' + version + '"),' +
+      'new Promise(r=>{timer=setTimeout(r,20000)})]);}finally{clearTimeout(timer)}}' +
       'for(const link of document.querySelectorAll("link[data-demo-hint]")){' +
       'link.rel=link.dataset.demoHint;link.removeAttribute("data-demo-hint");}})()</script>';
     const barrier = 'await globalThis.demoStaticReady;\n';
     const open = src ? 'await import(' + JSON.stringify('./' + src[1].replace(/^\.\//, '')) + ').catch(e=>{' +
       (src[2] ? 'window.showCampusRetry();' : 'globalThis.egretLaunch?.fail();') + 'throw e;});' : '';
-    const next = html.replace(/(<link\b[^>]*?\s)rel="((?:module)?preload)"/gi, '$1data-demo-hint="$2"')
+    // Both conditional bundle lists create links in the head before boot.
+    // An early failed preload poisons that URL in the document's module map.
+    const staged = ['NineProvinces', 'StarBanner'].includes(folder)
+      ? html.replace("link.rel = 'modulepreload'; link.href = './bundle/' + file;",
+        "link.dataset.demoHint = 'modulepreload'; link.href = './bundle/' + file;")
+      : html;
+    const next = staged.replace(/(<link\b[^>]*?\s)rel="((?:module)?preload)"/gi, '$1data-demo-hint="$2"')
       .replace('</head>', () => wait + '\n</head>').replace(tag, () => '<script type="module">' + barrier + open);
     if (!next.includes('globalThis.demoStaticReady=')) throw Error('No head in ' + folder);
     writeFileSync(join(root, folder, 'demo-static.js'), worker, { flag:'wx' });

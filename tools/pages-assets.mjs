@@ -69,14 +69,13 @@ export function adaptWorker(source, files, table) {
   return transport + replaceOnce(source, call, 'pagesAssets.fetchAsset(new URL(shippedGameFile(path), root),');
 }
 
-export function adaptPage(source, name, files, hero, mirrors, game, pictures) {
+export function adaptPage(source, name, files, hero, game, pictures) {
   const depth = posix.dirname(name).split('/').filter(x => x !== '.').length;
   const prefix = '../'.repeat(depth);
   const fallback = "async () => (await import('" + prefix + "../shared/asset-codec/index.js')).gunzipSync";
   const fetch = 'globalThis.fetch.bind(globalThis)';
-  const local = mirrors && Object.keys(mirrors).length
-    ? '(' + snowAssetRoute + ')(' + fetch + ', ' + JSON.stringify(mirrors) + ')' : fetch;
-  const recover = game ? '(' + recoverPacks + ')(' + local + ', ' + JSON.stringify(game + '/') + ')' : local;
+  const route = game ? '(' + recoverPacks + ')(' + fetch + ', ' + JSON.stringify(game + '/') + ')' : fetch;
+  const recover = game === 'SnowTemple' ? '(' + snowAssetRoute + ')(' + route + ')' : route;
   const request = pictures ? '(' + routePictures + ')(' + recover + ', ' + JSON.stringify(game) + ', ' + JSON.stringify(pictures) + ')' : recover;
   const body = 'const pagesAssets = (' + assetTransport + ')(new URL("' + (prefix || './') +
     '", location.href), ' + JSON.stringify(files) + ', ' + request + ', ' + fallback + ');\n' +
@@ -111,8 +110,8 @@ export function packSite(directory) {
     if (!item.isFile()) continue;
     const [game, ...segments] = relative(site, join(item.parentPath, item.name)).split(sep);
     const name = segments.join('/');
-    const font = game === 'InquestScrolls' && /^assets\/fonts\/build\/blobs\/sha256\/[a-f0-9]{64}$/.test(name);
-    if ((game === 'JY' && jyBoot.has(name)) || font || (withArt.has(game) && /^assets\/[a-zA-Z0-9_./-]+\.(png|webp|jpg|json|tmj)$/.test(name))) {
+    const snowIndex = game === 'SnowTemple' && /^assets\/(characters\/index|models-(high|mid|low|stock-characters))\.json$/.test(name);
+    if ((game === 'JY' && jyBoot.has(name)) || snowIndex || (withArt.has(game) && /^assets\/[a-zA-Z0-9_./-]+\.(png|webp|jpg|json|tmj)$/.test(name))) {
       if (game === 'LoveElective' && name !== 'assets/characters/remake/cover.webp') continue;
       const data = readFileSync(join(site, game, name));
       if (data.length > 0 && data.length <= 4 * 1024 * 1024) {
@@ -133,7 +132,6 @@ export function packSite(directory) {
   for (const [game, names] of groups) {
     const root = join(site, game);
     const files = Object.create(null);
-    const mirrors = Object.create(null);
     for (const name of names.sort()) {
       if (!/\.(glb|bin)$/i.test(name)) continue;
       if (!/^[a-zA-Z0-9_./-]+\.(glb|bin)$/.test(name) || (game === 'JY' && !name.startsWith('web/jyx2/'))) {
@@ -142,12 +140,9 @@ export function packSite(directory) {
       const path = join(root, name);
       const bytes = readFileSync(path);
       const { packed, entry } = packAsset(bytes);
-      // These already have a dedicated, early race on slow connections.
-      const earlyRace = game === 'SnowTemple' && packed.length >= 256 * 1024;
-      if (earlyRace) mirrors[name + '.pack'] = entry[3];
       writeFileSync(path + '.pack', packed, { flag: 'wx' });
       unlinkSync(path);
-      files[game === 'JY' ? name.slice(4) : name] = earlyRace ? entry.slice(0, 2) : entry;
+      files[game === 'JY' ? name.slice(4) : name] = entry;
       summary.raw += bytes.length;
       summary.packed += packed.length;
       summary.count++;
@@ -178,7 +173,7 @@ export function packSite(directory) {
       const path = join(root, name);
       const source = read(path);
       const result = game === 'JY' ? adaptWorker(source, files, startup) : name === 'index.html' ?
-        adaptPage(source, name, files, game === 'Shanhai', mirrors, game, art.get(game)) :
+        adaptPage(source, name, files, game === 'Shanhai', game, art.get(game)) :
         adaptPage(source, name, Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v.slice(0, 2)])));
       summary.overhead += Buffer.byteLength(result) - Buffer.byteLength(source);
       writeFileSync(path, result);
