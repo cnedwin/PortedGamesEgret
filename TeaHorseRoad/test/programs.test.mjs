@@ -14,6 +14,28 @@ const { createLandmarks } = await import('../src/world/landmarks.mjs');
 const { createProgramBatcher, prepareRoadPrograms } = await import('../src/world/programs.mjs');
 const { createWaters } = await import('../src/world/water.mjs');
 
+test('parallel programs overlap across frames and a rejected batch still drains the others', async () => {
+  const first = Promise.withResolvers(), last = Promise.withResolvers();
+  const calls = [];
+  const prepare = createProgramBatcher({
+    context: { getExtension: () => ({}) },
+    preparePrograms(batch) {
+      calls.push(batch);
+      return calls.length === 1 ? first.promise : last.promise;
+    }
+  }, async () => {});
+  let settled = false;
+  const result = prepare([1, 2, 3, 4, 5]).finally(() => { settled = true; });
+  const failed = assert.rejects(result, /link failed/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, [[1, 2, 3, 4], [5]]);
+  last.reject(new Error('link failed'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(settled, false);
+  first.resolve();
+  await failed;
+});
+
 test('program preparation yields to the loading page before each bounded batch', async () => {
   for (const parallel of [true, false]) {
     const calls = [];
@@ -77,6 +99,11 @@ test('the first-use road shader keys are linked before any view draws', async ()
   const field = createHeightField3D({ width: 1, depth: 1, columns: 2, rows: 2, heights: new Float32Array(4) });
   scene.addChild(createTerrain3D(field, createTerrainMaterial3D({ layers: [texture, texture, texture, texture], weights: texture })));
   scene.addChild(new InstancedMesh3D(stoneGeometry(0), createStandardMaterial3D({ vertexColors: true }), 1));
+  // Terrain dressing still uses ordinary tinted instances. The convoy
+  // now needs a second, distinct shader for its woven bundles.
+  const hillside = new InstancedMesh3D(stoneGeometry(0), createStandardMaterial3D({ vertexColors: true }), 1);
+  hillside.setColorAt(0, .75, .84, .63);
+  scene.addChild(hillside);
   const backdrop = new Mesh3D(stoneGeometry(0), createStandardMaterial3D({ vertexColors: true }));
   backdrop.receiveShadow = false;
   scene.addChild(backdrop);
@@ -88,7 +115,10 @@ test('the first-use road shader keys are linked before any view draws', async ()
   const mirror = 'LINEAR_OUTPUT';
   const standardMirror = 'USE_ENVIRONMENT ' + mirror;
   const waterFeatures = ' USE_TRANSMISSION USE_REFLECTION_MAP CUSTOM_FRAGMENT CUSTOM_VERTEX CUSTOM_NORMAL|tea-living-current-v1';
+  const bundles = shadows => 'SHADING_STANDARD USE_NORMAL USE_INSTANCING USE_VERTEX_COLOR USE_INSTANCE_COLOR ' +
+    shadows + 'USE_ENVIRONMENT LINEAR_OUTPUT CUSTOM_FRAGMENT CUSTOM_NORMAL OBJECT_SPACE|surface-cloth-object';
   const roadColor = (shadows) => [
+    bundles(shadows),
     ...[
       '', 'USE_MAP ', 'USE_INSTANCING USE_MAP ', 'USE_MAP DOUBLE_SIDED ', 'USE_MAP ALPHA_MASK DOUBLE_SIDED ',
       'USE_MAP USE_NORMAL_MAP DOUBLE_SIDED ', 'USE_MAP ALPHA_BLEND ', 'USE_VERTEX_COLOR ',
@@ -108,6 +138,7 @@ test('the first-use road shader keys are linked before any view draws', async ()
     'DEPTH_ONLY USE_NORMAL USE_MAP ALPHA_MASK'
   ];
   assert.deepEqual(shaders, new Set([
+    bundles(''),
     'SHADING_STANDARD USE_NORMAL ' + standardMirror,
     'SHADING_STANDARD USE_NORMAL USE_MAP DOUBLE_SIDED ' + standardMirror,
     'SHADING_STANDARD USE_NORMAL USE_MAP USE_NORMAL_MAP DOUBLE_SIDED ' + standardMirror,

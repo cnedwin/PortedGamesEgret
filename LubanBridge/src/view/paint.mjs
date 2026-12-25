@@ -5,6 +5,7 @@
 // not move (hills, water, banks, the grid) is painted once a level; members, carts and debris only move and fade each
 // frame, and are not painted again.
 import { Sprite } from '@egret/engine';
+import { createShader2D, createShaderMaterial2D } from '@egret/engine/shader2d';
 import { paintBanks, paintWaterMotion } from './river.mjs';
 import { MATERIALS } from '../sim/materials.mjs';
 import { C } from './kit.mjs';
@@ -377,8 +378,29 @@ export function lay(sprite, ax, ay, bx, by) {
   sprite.scaleX = Math.hypot(bx - ax, by - ay) / (sprite.restLength || 1);
 }
 
+// Warn at the same load as the creaking sound. Opposed, stationary
+// hatching survives a muted speaker and preserves the bright force arrows.
+const overload = createShader2D({
+  name: 'strain-hatching',
+  uniforms: {
+    slant: { type: 'float', value: 1 },
+    centre: { type: 'float', value: 0 }
+  },
+  fragment: `vec4 customFragment(vec4 color, vec2 uv) {
+    float line = 3.5 * (localPosition.x + slant * localPosition.y);
+    float band = smoothstep(0.28, 0.58, cos(line * 6.283185));
+    float clearZone = smoothstep(0.32, 0.39, abs(localPosition.x - centre));
+    float amount = band * 0.68 * clearZone * (1.0 - step(0.73, color.g));
+    return vec4(mix(color.rgb, vec3(1.0, 0.86, 0.58), amount), color.a);
+  }`
+});
+
+export function strainInk(scope) {
+  return createShaderMaterial2D(scope, { shader: overload });
+}
+
 /** Show how hard a member works, −1 (crushing) to 1 (tearing). */
-export function showStrain(sprite, strain) {
+export function showStrain(sprite, strain, ink) {
   const pull = Math.max(0, strain),
     push = Math.max(0, -strain);
   const set = (wash, k) => {
@@ -386,6 +408,18 @@ export function showStrain(sprite, strain) {
     const v = k < 0.06 ? 0 : Math.min(0.91, .38 + k * .63);
     wash.visible = v > 0;
     wash.alpha = v;
+    const alert = k > .7 && ink ? ink : null;
+    if (wash.material !== alert) {
+      if (alert) {
+        wash.material = alert;
+        wash.setShaderParameter('slant', wash === sprite.pull ? 1 : -1);
+        wash.setShaderParameter('centre', sprite.restLength / 2);
+      } else {
+        wash.setShaderParameter('slant', undefined);
+        wash.setShaderParameter('centre', undefined);
+        wash.material = null;
+      }
+    }
   };
   set(sprite.pull, pull);
   set(sprite.push, push);

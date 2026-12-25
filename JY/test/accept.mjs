@@ -119,6 +119,12 @@ async function press(name) {
 }
 async function pointerPress(name) {
   await waitEnabled(name);
+  // Native controls publish semantics before the first frame replaces the loading canvas.
+  // Require a real surface at the live centre before dispatching a single tap.
+  await page.waitForFunction(key=>{
+    const b=window.__jyAccept.bounds(key);
+    return b && document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===window.__jyNativeQa.game.canvas;
+  },name,{timeout:10000});
   const b=await invoke('bounds',name);
   assert(b.width>0&&b.height>0, 'Native semantic target is not shown: '+name);
   const x=b.x+b.width/2,y=b.y+b.height/2;
@@ -327,6 +333,24 @@ try {
   await press('Settings');await active('front-settings');
   for(const size of sizes){
     await resize(size);await capture('root-settings-en-'+size.name,['Apply','Back','Music and effects']);
+    if(size.width<size.height&&size.width<600){
+      // Exercise the actual row targets. Return to the initial choice before
+      // continuing to the audio test so the display mode is never saved here.
+      let previous=0;
+      for(const name of ['3D scene','Enhanced 2D','Classic 2D']){
+        const r=(await invoke('activeControls')).find(c=>c.name.split(' · ')[0]===name);
+        check(r&&r.width>=size.width*.8&&r.height>=44&&r.y>=previous,'phone display row '+name,r);
+        previous=r.y+r.height;
+      }
+      for(const name of ['Enhanced 2D','Classic 2D','3D scene']){
+        const r=(await invoke('activeControls')).find(c=>c.name===name);
+        assert.ok(r,'missing visual option '+name);
+        await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
+        await waitNamed(name+' · Selected');
+        check((await invoke('activeControls')).filter(c=>c.name.endsWith(' · Selected')&&
+          ['Enhanced 2D','Classic 2D','3D scene'].includes(c.name.split(' · ')[0])).length===1,'one display choice after tapping '+name);
+      }
+    }
   }
   const originalSound=(await invoke('state','Music and effects')).checked;
   await press('Music and effects');

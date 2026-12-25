@@ -82,3 +82,45 @@ test('a blast rebuilds the damaged island and retires its attached relief withou
   view.dispose();
   assert.ok(before.every(mesh => mesh.geometry.isDisposed));
 });
+
+test('phase shield follows protection, pauses its wave and reuses its prepared material', () => {
+  const actor = createMatch({ seed: 7 }).actors[0];
+  const view = createHeroActor3D(actor);
+  const shield = part(view.root, 'PhaseShield');
+  const shader = shield.material.shader;
+  assert.equal(shader.objectSpace, true);
+  assert.equal(shield.material.depthWrite, false);
+  view.sync(actor, 0, 0, true);
+  assert.equal(shield.visible, false);
+  const guarded = { ...actor, shieldTurns: 1 };
+  view.sync(guarded, 1/60, 1.5, false);
+  assert.equal(shield.visible, true);
+  assert.equal(shader.uniforms[0], 4.5);
+  view.sync({ ...guarded, x: actor.x + 1 }, 1/60, 2, false, true);
+  assert.equal(shield.parent, view.root);
+  assert.equal(shield.material.shader, shader);
+  assert.equal(shader.uniforms[0], 0);
+  assert.equal(shield.visible, true);
+  view.sync(actor, 1/60, 3, true);
+  assert.equal(shield.visible, false);
+  view.dispose();
+});
+
+test('shield badge stays legible at both HUD sizes and restores the shared pen', async () => {
+  const { Sprite } = await import('@egret/engine');
+  const { shieldBadge } = await import('../src/ui/emblems.mjs');
+  const badge = new Sprite();
+  for (const radius of [9, 11]) {
+    badge.graphics.clear();
+    badge.graphics.smoothing = 0;
+    shieldBadge(badge.graphics, 42, 15, radius, 0x60f1ff, 0x0a101d);
+    assert.equal(badge.graphics.smoothing, 0);
+    const { x, y, width, height } = badge.getBounds();
+    // The circle's half-pixel smoothing fringe extends on both sides.
+    assert.equal(Math.round(width), radius * 2 + 1);
+    assert.equal(Math.round(height), radius * 2 + 1);
+    assert.equal(Math.round(x + width / 2), 42);
+    assert.equal(Math.round(y + height / 2), 15);
+  }
+  badge.dispose();
+});

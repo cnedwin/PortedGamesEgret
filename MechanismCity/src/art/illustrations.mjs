@@ -7,6 +7,7 @@ export function createIllustrations(game) {
   const load = path => game.loadTexture(new URL('../../art/' + path, import.meta.url).href);
   return {
     cover: () => load('illustrations/gate.webp'),
+    heart: () => load('illustrations/heart.webp'),
     speakers: () => load('illustrations/speakers.webp'),
     chapter: (index) => load('scenery/' + CHAPTER_ART[index]),
     mechanisms: () => load('mechanisms.png'),

@@ -60,6 +60,8 @@ gong pull, torn edge, a drum figure, and the bridge. Each piece has a written pe
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/play` · `game.browser.prepareTextures` | 开曲前把舞台、身段图集、乐器与触控鼓面送到绘图设备 · Prepare the stage, pose atlas, instruments and touch pads before the music clock starts | `src/main.mjs` |
+| `@egret/engine/play` · `game.text` | 鼓、锣唱词各用对应的深色描边，判定字与连击数也有描边 · Drum and gong syllables use distinct dark outlines. Judgements and combo counts stay outlined too | `src/view.mjs` |
 | `play`（`@egret/engine/play`）：`fit: 'expand'`、`portrait`、`transparent: false`、`renderMode: 'on-demand'`、`audio: false` | 引擎合成戏台、演员和界面，横屏按 960×680、竖屏按 540×960 排版；不变就不重画；不建引擎自己的声音输出 · a single canvas for theatre, actors and controls, laid out at 960 × 680 wide or 540 × 960 tall, drawn only when something changes, with no sound output of its own | `src/main.mjs` |
 | `Bitmap.sourceRect`, `createSharedMaterial2D` | 一张图集分三行，各四个身段。按乐曲时钟、敲击和合击切换，减弱动画时保留判定及灯号。 · A single atlas drives three roles with four poses each, timed to the score and the strikes. Lamps and judgements remain visible with reduced motion. | [src/theatre.mjs](src/theatre.mjs) |
 | `game.show` · `root`, `tablet`, `portrait` | 手机横屏在顶栏显示提示，竖屏上下分锣鼓，桌面保留中央戏台。 · On landscape phones the hint sits in the header. Upright phones use two rows of pads. The desktop stage stays centred. | [src/ui/stage-ui.mjs](src/ui/stage-ui.mjs), [src/ui/screens.mjs](src/ui/screens.mjs) |
@@ -152,10 +154,10 @@ gong pull, torn edge, a drum figure, and the bridge. Each piece has a written pe
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口：`@egret/engine/play`、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/web/audio`（连同它的混音器 `@egret/engine/audio`）、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/web/semantics`、`@egret/engine/web/view`。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。用到的入口：`@egret/engine/play`、`@egret/engine/kit`、`@egret/engine/web/kit`、`@egret/engine/web/audio`（连同它的混音器 `@egret/engine/audio`）、`@egret/engine/ui`、`@egret/engine/ui/semantics`、`@egret/engine/web/semantics`、`@egret/engine/web/view`。
 
 The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit
-`bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1), copied by the engine's `tools/vendor-game.mjs`; see
+`cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs`; see
 [vendor/SOURCE.md](vendor/SOURCE.md). Entries used: `@egret/engine/play`, `@egret/engine/kit`, `@egret/engine/web/kit`,
 `@egret/engine/web/audio` with its mixer `@egret/engine/audio`, `@egret/engine/ui`, `@egret/engine/ui/semantics`,
 `@egret/engine/web/semantics` and `@egret/engine/web/view`.

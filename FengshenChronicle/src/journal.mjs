@@ -1,9 +1,11 @@
 // The journal and the seal album share one paused scene. A new order only
 // takes effect on explicit acceptance, never while leafing through a map.
+import { t } from './locale.mjs';
+
 const byId = id => document.getElementById(id);
 const node = (tag, content, className) => {
   const item = document.createElement(tag);
-  if (content) item.textContent = content;
+  if (content) item.textContent = t(content);
   if (className) item.className = className;
   return item;
 };
@@ -53,7 +55,7 @@ export function createJournal({ renderStories, read, choose, follow }) {
       take.id = 'order-' + row.id;
       take.disabled = !row.selectable && !row.selected;
       take.className = 'primary';
-      take.setAttribute('aria-label', row.name + ' · ' + take.textContent);
+      take.setAttribute('aria-label', t(row.name) + ' · ' + take.textContent);
       actions.append(take);
       if (row.selected && row.selectable) actions.append(button('撤令', () => choose(null)));
       card.append(actions);
@@ -82,7 +84,7 @@ export function createJournal({ renderStories, read, choose, follow }) {
   return {open(active) {
     book = read();
     mapId = book.rows.find(row => row.selected)?.mapId ?? book.rows[0].mapId;
-    orderTab.textContent = '演武令　' + book.earned + '/' + book.total;
+    orderTab.textContent = t('演武令　') + book.earned + '/' + book.total;
     setPage(active);
   }};
 }

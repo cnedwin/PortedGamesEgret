@@ -151,7 +151,7 @@ let current = 'zh';
 export const getLanguage = () => current;
 
 export function setLanguage(lang) {
-  current = lang === 'en' ? 'en' : 'zh';
+  current = /^en\b/i.test(lang) ? 'en' : 'zh';
   return current;
 }
 

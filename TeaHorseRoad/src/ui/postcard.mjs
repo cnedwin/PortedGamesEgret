@@ -11,7 +11,7 @@ const direction = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, 1], KeyS: [0, -1] };
 const spread = (a, b) => Math.max(12, Math.hypot(a.globalX - b.globalX, a.globalY - b.globalY));
 
 export async function postcard(ui, { onDone, dusk = 0.2 }) {
-  const { game, sound, semantics } = ui;
+  const { game, sound, semantics, english } = ui;
   const { pointer, keyboard } = game, scope = game.engine.createScope();
   const root = game.stage.addChild(scope.use(new DisplayObjectContainer())),
     scene = root.addChild(scope.use(new Sprite())),
@@ -28,7 +28,7 @@ export async function postcard(ui, { onDone, dusk = 0.2 }) {
   const own = dispose => kit.own({ dispose });
   const bounds = () => ({ ...game.screen.safe });
   kit.own(semantics.add({ id: 'postcard-mode', role: 'dialog',
-    describe: () => ({ name: '山路摄影 Photo mode', modal: true, bounds: bounds() }) }));
+    describe: () => ({ name: english ? 'Photo mode' : '山路摄影 Photo mode', modal: true, bounds: bounds() }) }));
   kit.own(semantics.add({ id: 'postcard-tools', parent: 'postcard-mode', role: 'group',
     describe: () => ({ hidden: !controls.visible, bounds: bounds() }) }));
 
@@ -43,7 +43,7 @@ export async function postcard(ui, { onDone, dusk = 0.2 }) {
     kit.own(createControlKeys({ keyboard, target: reveal, kind: 'action', control: restore }));
   }
   kit.own(semantics.add({ id: 'postcard-restore', parent: 'postcard-mode', role: 'button',
-    describe: () => ({ hidden: !reveal.visible, name: '恢复界面 Show controls', bounds: bounds() }),
+    describe: () => ({ hidden: !reveal.visible, name: english ? 'Show controls' : '恢复界面 Show controls', bounds: bounds() }),
     onActivate: () => setClean(false), onFocus: () => keyboard?.focus('postcard-restore', { visible: true })
   }));
 
@@ -52,12 +52,12 @@ export async function postcard(ui, { onDone, dusk = 0.2 }) {
   bar.smoothing = 0.7;
   bar.beginFill(INK, 0.84).drawRoundRect(0, 0, 204, 64, 12).endFill();
   glyph(bar, 'view', 32, 32, SAFFRON, 1.1);
-  await kit.label(head, '山路摄影', { x: 62, y: 7, size: 23, color: PAPER, weight: 700 });
+  await kit.label(head, english ? 'Photo mode' : '山路摄影', { x: 62, y: 7, size: 23, color: PAPER, weight: 700 });
   await kit.label(head, 'P O S T C A R D', { x: 62, y: 38, size: 14, color: SAFFRON, family: SANS });
   const hide = await kit.button({ container: controls, x: 0, y: 0, width: 122,
-    text: '净屏', sub: 'Hide', name: '净屏 Hide', onActivate: () => setClean(true) });
+    text: english ? 'Hide' : '净屏', sub: english ? '' : 'Hide', name: english ? 'Hide' : '净屏 Hide', onActivate: () => setClean(true) });
   const back = await kit.button({ container: controls, x: 0, y: 0, width: 122,
-    text: '返回', sub: 'Back', name: '返回 Back', onActivate: () => {
+    text: english ? 'Back' : '返回', sub: english ? '' : 'Back', name: english ? 'Back' : '返回 Back', onActivate: () => {
       if (closed || leaving) return;
       leaving = true;
       contacts.clear();
@@ -70,8 +70,8 @@ export async function postcard(ui, { onDone, dusk = 0.2 }) {
   async function rail(zh, en, value, onChange) {
     const holder = controls.addChild(scope.use(new DisplayObjectContainer()));
     holder.addChild(scope.use(new Sprite())).graphics.beginFill(INK, 0.85).drawRoundRect(0, 0, railWidth, CONTROL, 12).endFill();
-    await kit.label(holder, en, { x: 17, y: 40, size: 14, family: SANS, color: SAFFRON });
-    const axis = await kit.slider({ container: holder, x: 92, y: CONTROL / 2, length: 194, text: zh, value, onChange });
+    if (!english) await kit.label(holder, en, { x: 17, y: 40, size: 14, family: SANS, color: SAFFRON });
+    const axis = await kit.slider({ container: holder, x: 92, y: CONTROL / 2, length: 194, text: english ? en : zh, value, onChange });
     axis.caption.display.x = -75;
     axis.caption.display.y = 12 - CONTROL / 2;
     return { holder, control: axis.control };
@@ -80,7 +80,7 @@ export async function postcard(ui, { onDone, dusk = 0.2 }) {
   const sun = await rail('光影', 'Dusk', Math.round(target.dusk * 100), v => { target.dusk = v / 100; });
   const hint = controls.addChild(scope.use(new DisplayObjectContainer())),
     wash = hint.addChild(scope.use(new Sprite())).graphics;
-  const note = await kit.label(hint, '拖动环绕升降，双指变焦。净屏后用系统截图，轻点画面恢复。', {
+  const note = await kit.label(hint, english ? 'Drag to orbit. Pinch to zoom. Hide controls, then tap to restore.' : '拖动环绕升降，双指变焦。净屏后用系统截图，轻点画面恢复。', {
     x: 16, y: 6, size: 17, color: PAPER, family: SANS
   });
   wash.beginFill(INK, 0.79).drawRoundRect(0, 0, note.display.width + 32, 34, 8).endFill();

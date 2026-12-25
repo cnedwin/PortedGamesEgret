@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createClassicBattle } from '../src/classic-battle.mjs';
 
-const { createEngine, createImageData2D, copyImageData2DPixels, isImageData2D } = await import('@egret/engine');
+const { createEngine, createImageData2D, copyImageData2DPixels, isImageData2D, isTexture } = await import('@egret/engine');
 const { Scene3D, RenderList3D, createOrthographicCamera3D } = await import('@egret/engine/world3d');
 const { createBattleView } = await import('../web/battle-view.mjs');
 const { createNativeBattleSprites } = await import('../web/jyx2/scene/native-battle-sprites.mjs');
@@ -303,9 +303,20 @@ test('battle view drives the actual 2D texture leases and the native sprite path
     },
   };
   for (const arena of [undefined, native, undefined]) {
+    const prepared = [];
+    options.browser.prepareTextures = async leases => {
+      assert.ok(leases.every(lease => isTexture(lease.value)));
+      prepared.push(leases);
+      return false; // A busy host still gets the ordinary draw path.
+    };
     preference.matches = false;
     const spec = encounter(30, 1), model = createClassicBattle(spec, { rng: () => .5 });
     const view = await createBattleView({ ...options, arena, spec });
+    assert.equal(prepared.length, 1);
+    const warmed = prepared[0].map(lease => lease.value.imageData);
+    assert.equal(new Set(warmed).size, warmed.length);
+    assert.deepEqual(warmed.map(page => page.width), arena ? [1] : [1,384,384],
+      'one flash page and only on the 2D board the two move atlases');
     // The headless host has no font rasterizer. Keep only the visuals under test.
     const draw = () => view.draw({ ...model.state, presentation: { ...model.state.presentation, texts: [] } });
     try {

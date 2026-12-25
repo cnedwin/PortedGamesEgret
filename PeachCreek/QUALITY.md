@@ -1,5 +1,27 @@
 # 品质验收 · Quality — 桃溪县令 · Magistrate of Peach Creek
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+验证器纳入预载的插画请求。断网复测实际点击恢复，保留原游戏处理。
+
+The test now blocks preloaded artwork too. The existing recovery button worked after reconnecting.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.3 ms over 929 frames
+- 限速首屏 / L1 — 4.7 s to the first playable screen, 3.2 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 92/92，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **E2**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- E2 资源失败有错误界面和重试 · A failed file shows an error and a retry — 7 files refused; no uncaught error; no error screen with a retry
+
 ## 图形设备兼容性 · Graphics recovery
 
 在 Mac 上用 Edge 159.0.4402.55 和 Chromium 153.0.8010.12 运行 `node test/gpu-fallback.mjs`。两种浏览器各 5 项通过。覆盖 WebGPU 不可用、设备上限缺失、局中首次自动恢复和再次丢失后切换、标题静置后丢失、存档拒写及重试。核对第二档、税收计数、单一画布和重载次数。另有 89 项 Node 测试及 Edge 72 项浏览器检查通过。未在 Windows 实机复测，不确定玩家设备缺少哪个字段。

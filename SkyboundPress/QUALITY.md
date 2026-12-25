@@ -1,5 +1,29 @@
 # 云上活字局 · 质量记录
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+提供原生菜单的读屏名称与焦点，转屏清理旧语义节点。题签失败时可用备用画面继续，也可重载。
+
+Published accessible menu controls and removed stale nodes on rotation. Missing signs have a playable fallback and retry.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.3 ms over 958 frames
+- 限速首屏 / L1 — 10.4 s to the first playable screen, 3.2 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 92/92，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **GPU**，通用 verify **TIME**，自动品质 **F1,I1,A2**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 33.4 ms over 206 frames
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — html lang "zh", Chinese left: 研墨开版 云上活字局
+- A2 读屏读出主要按钮 · A screen reader names the main buttons — no named control in the accessibility tree
+
 ## 启动恢复 · Startup recovery (2026-12-21)
 
 Windows Chrome 159.0.8154.108，无头模式。用本地 Pages 副本注入故障，未在反馈玩家的电脑和网络上验证。 · Headless Windows Chrome 159.0.8154.108. Faults were injected into a local Pages export. The reporting PCs and networks were not tested.

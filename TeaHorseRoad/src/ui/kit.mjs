@@ -48,7 +48,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
 
   /** A line of text in the page's fonts, made by the game, placed when its words are ready. */
   async function label(container, text, { x = 0, y = 0, size = 22, color = 0xf0e4c8, family = FONT, weight = 400, align = 'left', width, maxWidth } = {}) {
-    const made = await game.createLabel({ scope, text, fontSize: size, color, fontFamily: family, fontWeight: weight, locale: 'zh' });
+    const made = await game.createLabel({ scope, text, fontSize: size, color, fontFamily: family, fontWeight: weight, locale: globalThis.document?.documentElement.lang === 'en' ? 'en' : 'zh' });
     own({ dispose: () => made.dispose() });
     container.addChild(made.display);
     const place = () => {
@@ -97,7 +97,7 @@ export function createScreenKit(game, scope, { semantics, sound, parent = game.s
     root.y = y;
     face.touchEnabled = true;
     face.hitArea = { x: 0, y: 0, width, height };
-    const title = prefix === 'title', tool = prefix === 'hud' && icon,
+    const title = prefix === 'title' && icon !== 'language', tool = prefix === 'hud' && icon,
       settings = title && icon === 'settings',
       option = !title && !tool && icon && width >= 152,
       textSize = title ? (primary ? 28 : 21) : small ? 19 : 23,

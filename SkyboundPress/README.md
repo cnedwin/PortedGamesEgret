@@ -38,6 +38,8 @@ Aim for the gold type above each inkstone. Hold jump as you approach it. Finish 
 
 | 入口 · API | 用途 · Use | 文件 · File |
 |---|---|---|
+| `createSurfaceMaterial3D` · `space: 'object'` (7.4) | 浮印的金属刻纹随印面摆动，沿用字盘的彩绘与法线贴图 · Engraving rocks with each floating seal and reuses the tray’s colour and normal maps. | `src/press.mjs` |
+| `prepareTextures` (7.5) | 菜单绘制前预热已解码的题签和印章，空间不足时按需上传，缺图沿用矢量替代 · The menu prepares decoded title and seal textures before drawing. A full cache permits on-demand uploads. Missing signs keep their vector fallback. | `src/ui/press-ui.mjs` |
 | `createWorld3DView`, `createWebGL2Renderer3D` | 透视相机、光照与帧循环 | `src/main.mjs`, `src/world.mjs` |
 | `Skeleton3D`, `Bone3D`, `SkinnedMesh3D` | 小墨狸的跑跳与骨骼残影 | `src/fox.mjs`, `src/fox/surface.mjs` |
 | `InstancedMesh3D` | 活字、折页、砚台、墨珠和纸屑合批 | `src/press.mjs`, `src/press/fold.mjs`, `src/trail.mjs` |
@@ -53,6 +55,8 @@ Aim for the gold type above each inkstone. Hold jump as you approach it. Finish 
 - Edge PC 和 iPhone 15 Pro Max Safari 均已从开版跑完首关山、风两路，验证拾字、展翼和结算。iPhone 山路后半平均从 26.41 提至 32.33 FPS，仍有个别时段低于 30 FPS。详情见 [QUALITY.md](QUALITY.md)。
 
 ## 已知问题 · Known issues
+
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 同一视口下的自动路线已测，第一次游玩时是否能凭画面掌握起跳点仍需玩家反馈。后续十一关的通过性来自模拟测试。Physical controllers and live runs through the later courses still need playtesting.
 
@@ -79,6 +83,6 @@ Published builds use one versioned entry. The title and seal retry once each, th
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.1，提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`。引擎仓库的 `tools/vendor-game.mjs` 按 [vendor/SOURCE.md](vendor/SOURCE.md) 中列出的入口生成副本，`node tools/engine-files.mjs record SkyboundPress` 登记了 605 个文件。入口映射以 `vendor/importmap.json` 为准。最初的副本取自 main 提交 `bbcaff3a`。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.5.0，提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`。引擎仓库的 `tools/vendor-game.mjs` 按 [vendor/SOURCE.md](vendor/SOURCE.md) 中列出的入口生成副本，`node tools/engine-files.mjs record SkyboundPress` 登记了 605 个文件。入口映射以 `vendor/importmap.json` 为准。最初的副本取自 main 提交 `bbcaff3a`。
 
-The engine copy comes from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.3.1, commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`. The engine's `tools/vendor-game.mjs` generated the entries listed in [vendor/SOURCE.md](vendor/SOURCE.md), and `node tools/engine-files.mjs record SkyboundPress` registered 605 files. `vendor/importmap.json` is the entry map. The first copy came from main commit `bbcaff3a`.
+The engine copy comes from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 7.5.0, commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`. The engine's `tools/vendor-game.mjs` generated the entries listed in [vendor/SOURCE.md](vendor/SOURCE.md), and `node tools/engine-files.mjs record SkyboundPress` registered 605 files. `vendor/importmap.json` is the entry map. The first copy came from main commit `bbcaff3a`.

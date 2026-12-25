@@ -10,6 +10,10 @@ Mechanism City is an independently developed 2D physics puzzle demo built with [
 
 ## 玩法 · How to play
 
+默认中文。在标题点 English 或打开 [英文版](./?lang=en)，点 Chinese 可回中文版。两种语言共用存档。竖屏触控面板会放大当前对白，收起后显示本关的巧解目标。
+
+Choose English on the title screen or open the [English edition](./?lang=en). Select Chinese to switch back. Both editions use the same save. The portrait touch panel repeats dialogue at reading size and shows the seal goal during play.
+
 第三关失手后点「提示 → 看偏差」。空心点是上一发的实测轨迹，刻痕是最靠近绳索的一点，实心点随当前瞄准变化。按 R 重来可保留偏差和原角度、力度。切关后清除，机关移位后不再叠画。继续点「对准」才会套用参考值。
 
 On level three, open Hint after a miss and view the previous shot. Hollow dots mark its path, the notch marks the closest point to the rope and solid dots follow your aim. R retains the missed shot and its aim. Changing levels clears it. The final hint applies the reference aim.
@@ -59,6 +63,7 @@ Every item is done through the engine's API; the table says where. What the engi
 
 | 能力 · Capability | 用在 · Used for | 文件 · File |
 |---|---|---|
+| `@egret/engine/shader2d` · `setShaderParameter` (7.5) | 锁的实际开合驱动金色菱形与玉色圆环切换，减少动态效果时仍能凭形状判断 · Each latch switches from a gold diamond to a jade ring when released. The two shapes stay distinct with reduced motion. | `src/play/level.mjs` |
 | `createPhysicsWorld` | 弹丸、木块、木箱、石头、吊着的重物（dynamic）；跷跷板、闸门（kinematic）；锁、踏板、弹簧（sensor）；地形碰撞体；吊绳是 `addJoint({ kind: 'rope' })`，切断用 `removeJoint`；`applyImpulse`、`queryRect`、接触事件 · pellets, blocks, crates, stones and hanging weights (dynamic); seesaws and gates (kinematic); locks, plates, springs (sensors); terrain colliders; ropes are `addJoint({ kind: 'rope' })`, cut with `removeJoint`; impulses, rectangle queries, contact events | `src/sim/sim.mjs` |
 | `importTiledMap` + `createTileMap` | 12 关都是 Tiled `.tmj`：背景层、地形层（带 `solid` 属性的瓦片生成碰撞体）、机关对象层；按相机视野 `cull` · twelve Tiled maps: backdrop, terrain (tiles with `solid` become colliders), mechanism objects; culled to the camera's view | `src/play/level.mjs`, `levels/*.tmj`, `tools/build-levels.mjs` |
 | `createCamera2D` | 跟随弹丸、按事件震屏、`zoomTo` 缩放到全景、`addLayer` 三层视差（远山、屋檐、雾） · follows the pellet, shakes on impacts, zooms out to the whole city, three parallax layers | `src/play/level.mjs`, `src/play/scenery.mjs` |
@@ -94,6 +99,7 @@ The cover, portraits, chapter panoramas and prologue illustrations were made for
 ```sh
 python3 -m http.server 8000          # 在仓库根目录 · at the root of the repository
 # 打开 http://localhost:8000/MechanismCity/
+#   ?lang=en        英文界面与故事 · English UI and story
 #   ?level=5        直接进第 5 关 · straight into level 5
 #   ?level=5&quiet  不放对白 · without the words
 #   ?screen=select  直接到选关 · straight to the level list
@@ -124,6 +130,8 @@ The tests replay the recorded solution of every level in Node through the same s
 
 ## 已验证 · Verified
 
+- 7.5.0 本地复测通过 71 项单测、中文首关、断绳偏差回看、英文首关及十二关逐页检查。英文检查运行 `node test/english.mjs`，可在后面加输出目录保存截图。 · Local checks covered 71 Node tests, the opening puzzle, rope-shot comparison and English UI across all twelve levels. Run `node test/english.mjs` with an optional screenshot directory.
+
 - 2026-11-28：WebKit 无音频宿主也可正常开始，开场短片可跳过至初试机弩；67 项 Node 测试通过。 · WebKit can start without an audio host and skip the opening film into the first level; 67 Node tests passed. 使用 Windows Playwright WebKit 的 iPhone 15 Pro 配置，不是 iPhone 真机；详见 [QUALITY.md](QUALITY.md)。 · iPhone 15 Pro device profile on Windows Playwright WebKit, not a physical iPhone; see QUALITY.md.
 
 - `node --test test/*.test.mjs`：关卡（每关的机关和锁都在、能被解开）、挑战、存档、合成声音、弹道预测、引擎副本的 import map。 · The Node tests: levels, challenges, the save, sound, the aiming trajectory and the engine copy's import map.
@@ -132,9 +140,11 @@ The tests replay the recorded solution of every level in Node through the same s
 
 ## 已知问题 · Known issues
 
+- 7.5.0 并行测试首屏 L1 超过 3 秒，见 [QUALITY.md](QUALITY.md)。 · The concurrent L1 startup sample exceeded three seconds.
+
 - 真显卡和真手机上没有测过帧时间。 · Frame times were not measured on a real GPU or phone.
 - 引擎方面仍未解决的见 [ENGINE-NOTES.md](ENGINE-NOTES.md) 中标为「未解决 / open」的条目（径向渐变的三角形）。 · The engine's open items are those marked open in ENGINE-NOTES.
-- 品质验收未达标 · Quality items failing（[QUALITY.md](QUALITY.md)，2026-11-20，无头 Chromium + SwiftShader · headless, software rendering）：T2 触控区 ≥ 44×44 CSS px（4 of 4 under 44×44: 开始 115×28; 选关 55×22; 开场短片 55×22; 设置 55×22）；F1 桌面帧时间 p95 ≤ 16.7 ms（p95 50.0 ms over 105 frames）；I1 中英文全可切换，英文下无中文（no way to choose English found）；A3 尊重 prefers-reduced-motion（prefers-reduced-motion is not read）；E2 资源失败有错误界面和重试（1 files refused; uncaught: pageerror: ASSET_LOAD_FAILED: A provider failed to load the ass）。
+- [2026-11-20 历史记录](QUALITY.md)为旧版本软件渲染样本。 · The November 20 software sample predates the 7.5.0 update.
 
 ## 已解决 · Solved
 
@@ -150,8 +160,8 @@ The tests replay the recorded solution of every level in Node through the same s
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
 
 入口 · Entries: `@egret/engine`, `@egret/engine/physics2d`, `@egret/engine/tilemap`, `@egret/engine/camera`, `@egret/engine/particles`, `@egret/engine/bitmapfont`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/web/semantics`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/audio`, `@egret/engine/web/audio`, `@egret/engine/web/video`, `@egret/engine/web/game`, `@egret/engine/web/hover`, `@egret/engine/text`, `@egret/engine/web/text`.

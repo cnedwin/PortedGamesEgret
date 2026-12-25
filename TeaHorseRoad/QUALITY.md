@@ -1,5 +1,36 @@
 # 品质验收 · Quality — Tea Horse Road · 茶马古道
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+Windows、Node 26.7，新增英文选项保留存档键、开场英文断行和并发程序失败收尾测试，共 83/83。`node tools/quality.mjs TeaHorseRoad --native-gpu --no-write` 使用 Chrome 159、WebGL2 和 RTX 5090 Laptop，16 个自动项中 14 项通过，包括 I1 和 E2。英文入口、标题、货单、摄影、暂停与英文操作名做了浏览器检查。拦截 20 份资源时出现重试入口，未捕获错误为零。另测整组场景缺失时用简化模型继续、恢复网络后重试。未复核真机与实际网络。
+
+On Windows with Node 26.7, 83/83 tests passed, including English option keys, opening line breaks and draining parallel programs after errors. Chrome 159 with WebGL2 on an RTX 5090 Laptop passed fourteen of sixteen automatic checks. I1 and E2 passed. English launch, manifest, photo and pause screens were exercised with named controls. Refusing twenty assets exposed retry with no uncaught error. A separate run continued with fallback scenery, then restored resource access and retried. No physical phone or live network run.
+
+F1、L1 仍待优化。首屏 4 秒采样 p95 为 20.8 ms（548 帧），初测 12.5 ms（570 帧）。L1 在 10/5 Mbps、40 ms、CPU ×4 条件下初测 8.7 秒，复测 9.9 秒、5.7 MB。同机有其他负载。界面建层与地形载入并行，程序每批最多四个，全部完成后才开放出发。需要单独测量实际网络载入和驾驶首段，不能据此推断真机表现。
+
+F1 and L1 remain open. Title sampling recorded 20.8 ms p95 over 548 frames, previously 12.5 ms over 570. L1 rose from 8.7 to 9.9 s at 5.7 MB on the throttled connection. Other work shared the machine. Overlay startup overlaps terrain loading, and all program batches must settle before departure. Independent measurements on a phone and a live connection are still needed.
+
+**图像复核**　同机 7.3.1 的标题与原图相差 3.328%，主要在远景、阴影和字体栅格。7.5.0 的原布局相差 3.330%。对照后确认车队、茶货、山路及相机构图完整。新增独立语言按钮并调整设置入口后相差 3.697%。核对三版后只更新 `title.png`，保留原 2% 门槛、点击出发、跳过开场、加油与松手检查。
+
+**Image review** — the same-machine 7.3.1 title differed by 3.328% and the previous layout on 7.5.0 by 3.330%, chiefly distant scenery, shadows and font rasterization. The convoy, cargo, road and framing were intact. After adding a dedicated language action beside Settings the difference was 3.697%. Only `title.png` changed after visual review. The 2% limit and the touch checks for departure, skip, throttle and release are unchanged.
+
+**复测**　`node test/accept.mjs` 在 Chromium SwiftShader 触控模拟下通过。标题差异 0.000%，按住油门至 0.99，向前行进 0.26 米，释放后输入归零。
+
+**Rerun** — Chromium with SwiftShader and simulated touch passed browser acceptance. The title differed by 0.000%. Throttle reached 0.99, forward movement reached 0.26 m, and releasing the control cleared throttle input.
+
+### 初测记录 · Initial check
+
+引擎副本检查通过，Node 80/80，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **TIME**，自动品质 **F1,I1,E2**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 1416.7 ms over 13 frames
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — html lang "zh-CN", Chinese left: 横屏驾驶 请把手机横过来 茶马古道 云巅之路 正在铺设山路
+- E2 资源失败有错误界面和重试 · A failed file shows an error and a retry — 20 files refused; no uncaught error; no error screen with a retry
+
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs TeaHorseRoad` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs TeaHorseRoad`, which writes

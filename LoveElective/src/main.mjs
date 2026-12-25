@@ -9,8 +9,6 @@ import { openAlbum, pickPerk } from './screens/memories.mjs';
 import { replayMemoryScene } from './screens/memory-replay.mjs';
 import { KEEPSAKES } from './story/keepsake-dates.mjs';
 import { PROLOGUE } from './story/scenes.mjs';
-import { preparePhoneSky } from './art/campus-art.mjs';
-import { preloadCharacterArt } from './art/character-art.mjs';
 
 const holder = document.getElementById('game');
 const params = new URLSearchParams(location.search);
@@ -28,7 +26,6 @@ function showError(error) {
 
 async function start() {
   globalThis.egretLaunch?.stage('assets');
-  const characterArt = preloadCharacterArt();
   // WebGL2 by default; ?backend=webgpu draws with WebGPU where the browser has it.
   let backend = params.get('backend') === 'webgpu' && navigator.gpu ? 'webgpu' : 'webgl2';
   const pixelRatio = Math.min(2, Math.max(1, Number(params.get('ratio')) || Math.min(devicePixelRatio || 1, 1.5)));
@@ -49,11 +46,10 @@ async function start() {
   addEventListener('keydown', () => game.audio.unlock());
   window.loveElective = game; // handy for inspecting a running game from the console
 
-  // Optional journal art loads while the title is already interactive.
-  void preparePhoneSky();
+  window.egretGame = Object.freeze({ get ready() { return Boolean(game.titleReady); } });
   let launch = globalThis.egretLaunch;
   for (;;) {
-    const choice = await titleScreen(game, characterArt, launch);
+    const choice = await titleScreen(game, launch);
     launch = undefined;
     if (choice === 'album') {
       game.importMemoryScenes();

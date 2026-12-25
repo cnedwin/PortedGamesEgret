@@ -300,6 +300,8 @@ export async function createBattleAtlas(game, { canvas, density, regions }) {
   const paper = softwareRenderer(game);
   const lease = await game.browser.textureFromCanvas(canvas);
   canvas.width = canvas.height = 0;
+  // Finish the atlas upload with battle preparation, before the first wave draws.
+  await game.browser.prepareTextures([lease]);
   return {
     density,
     image(key, layer) {

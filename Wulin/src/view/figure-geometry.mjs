@@ -262,7 +262,7 @@ export function createFigureGeometry(style, rig, weapon, quality) {
   ], 10, false);
   dressDetails(cloth, rig, style);
   cloth.portrait(style.shaved ? 1.17 : 1.13, () => headDetails(cloth, head, style, quality));
-  const held = weaponDetails(weapon, style);
+  const held = weaponDetails(weapon, style, quality === 'low');
   limbDetails(cloth, rig, style, held.length > 0);
   cloth.rigid(grip, held);
   return cloth.geometry();

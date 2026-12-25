@@ -7,6 +7,7 @@ import { PROFESSIONS } from './sim/arsenal.mjs';
 import { advanceStride, actionSample, skeleton, point, weaponPose, footTrack } from './art/motion.mjs';
 import { bindSkin } from './art/skin.mjs';
 import { fallPose } from './art/effects.mjs';
+import { imminentStrike, prepareSeal } from './art/danger-seal.mjs';
 import { traceCapsuleCross } from './art/forecast-geometry.mjs';
 
 const TAU = Math.PI * 2;
@@ -94,13 +95,24 @@ const FX_FALLBACKS = {
 };
 
 export async function createView(game, scope, { width = 1280, height = 720, reducedMotion = false, onProgress, onFootstep } = {}) {
-  const art = await buildArt(game, scope, MAPS, { onProgress });
+  const [art, sealInk] = await Promise.all([
+    buildArt(game, scope, MAPS, { onProgress }), prepareSeal(game, scope)
+  ]);
   const use = object => scope.use(object);
   const container = parent => parent.addChild(use(new DisplayObjectContainer()));
   const root = use(new DisplayObjectContainer()), world = container(root);
   const groundLane = container(world), underLane = container(world), depthLane = container(world), fxLane = container(world);
   const warning = underLane.addChild(use(new Sprite())), pathLine = underLane.addChild(use(new Sprite()));
   const warningOutline = fxLane.addChild(use(new Sprite()));
+  // Brackets sit above roofs, outside the hero. Even an unshaded, still pair marks danger.
+  const seal = fxLane.addChild(use(new Sprite()));
+  seal.material = sealInk;
+  seal.visible = false;
+  for (const side of [-1, 1]) {
+    seal.graphics.lineStyle(2, 0xffd89a).beginFill(0xc63722, .96)
+      .moveTo(38*side, -8).lineTo(26*side, 0).lineTo(38*side, 8)
+      .lineTo(35*side, 0).lineTo(38*side, -8).endFill();
+  }
   const tideRoute = fxLane.addChild(use(new Sprite()));
   const beacon = fxLane.addChild(use(new Sprite()));
   for (const [weight,color] of [[6,0x112b2c],[3,0x9ef8e0]]) {
@@ -118,7 +130,7 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     atlasSizes: art.atlasSizes,
     shakeX: 0, shakeY: 0, gearGlows: 0,
     ambient: 0, gatherables: 0, portals: 0, projectiles: 0, casts: 0, hazards: 0, profession: 'guard',
-    textures: (art.atlases?.length ?? 1) + Object.keys(art.grounds).length + Object.values(art.structures).reduce((n, list) => n + list.length, 0), native2D: true };
+    textures: art.atlases.length, native2D: true };
 
   function frameKey(key) {
     if (art.frames[key]) return key;
@@ -150,16 +162,17 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       .beginFill(0x10201d, .18).drawEllipse(-radius * .62, -radius * .15, radius * 1.24, radius * .3).endFill();
     return node;
   }
-  for (const [id] of Object.entries(MAPS)) {
-    const bitmap = groundLane.addChild(use(new Bitmap(art.grounds[id].lease)));
+  function mountMap(id, {ground, structures}) {
+    if (grounds[id]) return;
+    const bitmap = groundLane.addChild(use(new Bitmap(ground.lease)));
     bitmap.visible = false;
     const edges=[false,true].map(bottom=>{
-      const strip=groundLane.addChild(use(new Mesh2D(art.grounds[id].lease,fieldEdge(MAPS[id],bottom))));
+      const strip=groundLane.addChild(use(new Mesh2D(ground.lease,fieldEdge(MAPS[id],bottom))));
       strip.visible=false;
       return strip;
     });
     grounds[id] = { bitmap, edges };
-    scenery[id] = art.structures[id].map((structure, index) => {
+    scenery[id] = structures.map((structure, index) => {
       const node = depthLane.addChild(use(new Bitmap(structure.lease)));
       node.anchorOffsetX = structure.pivotX;
       node.anchorOffsetY = structure.pivotY;
@@ -168,6 +181,19 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       node.visible = false;
       return { node, y: structure.y, id: `scenery:${id}:${index}` };
     });
+    frameStats.textures += 1 + structures.length;
+  }
+  mountMap('city', art.city);
+  async function prepareMap(id) {
+    if (!grounds[id]) mountMap(id, await art.loader.load(id));
+  }
+  async function warmMaps(preferred) {
+    if (!art.loader.background) return;
+    if (Object.hasOwn(MAPS, preferred)) await prepareMap(preferred);
+    for (const id of Object.keys(MAPS)) {
+      if (!art.loader.background) break;
+      await prepareMap(id);
+    }
   }
   const heroShadow = shadow(27), hero = container(depthLane);
   const heroSelection = underLane.addChild(use(new Sprite()));
@@ -797,6 +823,13 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       entry.body.rotation = 0;
     }
     frameStats.portals = portalsVisible;
+    const progress = imminentStrike(state);
+    seal.visible = progress !== null;
+    if (seal.visible) {
+      seal.x = state.hero.x;
+      seal.y = state.hero.y;
+      if (sealInk) seal.setShaderParameter('elapsed', reducedMotion ? 1 : progress);
+    }
     heroSelection.x = state.hero.x;
     heroSelection.y = state.hero.y;
     if (state.targetId) {
@@ -1222,7 +1255,8 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
     if (lastState) updateCamera(lastState, 0, true);
   }
   scope.use({ dispose() { disposed = true; } });
-  return { root, update, resize, camera, stats: frameStats,
+  return { root, update, resize, camera, stats: frameStats, prepareMap, warmMaps, hasMap: id => !!grounds[id],
+    readyMaps: () => Object.keys(grounds),
     worldAt: (x, y) => ({ x: (x - frameStats.shakeX) / camera.zoom + camera.x, y: (y - frameStats.shakeY) / camera.zoom + camera.y }),
     screenAt: (x, y) => ({ x: (x - camera.x) * camera.zoom + frameStats.shakeX, y: (y - camera.y) * camera.zoom + frameStats.shakeY }),
     dispose() { if (!disposed) { disposed = true; root.visible = false; } }

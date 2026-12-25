@@ -275,7 +275,8 @@ export function createMarketUi({ game, app, rules, sound, say, present, chooseLe
         ghost: ({ weapon }) => {
           if (!ghost) {
             ghost = game.sprite();
-            ghostMark = game.text('', { align: 'center', baseline: 'middle', bold: true, color: GOLD, layer: ghost });
+            ghostMark = game.text('', { align: 'center', baseline: 'middle', bold: true, color: GOLD,
+              stroke: 2, strokeColor: 0x071b23, layer: ghost });
           }
           ghost.graphics.clear().beginFill(0x616144, 0.95).drawRoundRect(-22 * factor, -22 * factor, 44 * factor, 44 * factor, 9 * factor).endFill();
           ghostMark.text = markOf(weapon.kind);

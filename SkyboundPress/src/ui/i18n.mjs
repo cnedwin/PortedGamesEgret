@@ -1,6 +1,8 @@
 import {BOOKS} from '../i18n.mjs';
 
 export const words={
+  pauseAction:['暂停','Pause'],
+  restoreSigns:['题签未载入 · 重试','Artwork missing · Retry'], restoring:['重载题签中…','Loading artwork…'],
   title:['云上活字局','Skybound Press'], mark:['S K Y B O U N D    P R E S S','S K Y B O U N D    P R E S S'],
   start:['开　版','Begin'], continue:['续　印','Continue'], book:['选卷','Chapters'], settings:['设置','Settings'],
   pause:['歇一歇','Paused'], back:['返回','Back'], home:['回卷首','Title'], resume:['继续','Resume'],

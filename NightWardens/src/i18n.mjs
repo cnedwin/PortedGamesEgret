@@ -11,6 +11,7 @@ export const WORDS = {
   sealGlyph: { zh: '鎮', en: '鎮' },
   thunderGlyph: { zh: '雷', en: '雷' },
   start: { zh: '守夜', en: 'Stand watch' },
+  retryArt: { zh: '封面未载入 · 重试', en: 'Cover missing · Retry' },
   settings: { zh: '设置', en: 'Settings' },
   language: { zh: 'English', en: '中文' },
   languageName: { zh: '切换到英文', en: 'Switch to Chinese' },

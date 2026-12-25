@@ -1,5 +1,25 @@
 # 验收记录 · Quality
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎 `cb6e72e1`，副本校验、通用 verify、94/94 项 Node 测试。早先 Chrome 159 独显只验证本地首屏。以下为本机无头 Chromium 测试，未跑真机、Safari、读屏软件和公网。 [检查说明 / Test key](../docs/EGRET-7.5.md)
+
+Engine `cb6e72e1`, copy check, verify and 94/94 Node tests. The earlier Chrome 159 hardware run covered startup only. The following tests used local headless Chromium. No physical phone, Safari, screen reader or public-site run.
+
+- I1 通过。默认中文，`?lang=en` 按需加载英文。词表测试检查职业、物品、地图、任务、战斗及演武令数据，未收录文本原样显示。英文实测 390×844 触控模拟 → 1280×720 → 竖屏，接取委托、行囊、演武令、续档、药铺买药、查看锻造配方、古道职业技和乾坤圈通过。未实际锻造或逐个打通后续章节。
+- I1 passed. Default Chinese and optional English share the same saves. Locale tests check campaign, arsenal and trial text and preserve unrecognized strings. English emulated touch at 390×844, then 1280×720 and portrait again, exercised quest acceptance, pack, trials, reload, purchase, recipe selection, Qishan combat skill and relic. No item was forged and later chapters were not played through.
+- 桌面 F1 241 帧 p95 16.7 ms。E2 阻断 22 项资源后出现重试。存档规则与格式不变，S1/S2 工具记为不适用，实际保存与恢复另做浏览器检查。
+- F1 measured 16.7 ms p95 across 241 desktop frames. E2 offered retry with 22 files blocked. Save rules and format are unchanged. The tool classified S1/S2 as not applicable, so save and resume were tested separately.
+
+### 首屏和续档 / Startup and resume
+
+- L1 仍超出 3 秒。原自动项 5.4 s 按画布估算，现公开真实可操作的 `egretGame.ready`，中途版本自动测为 16.5 s。另以同机同脚本、390×844、10/5 Mbps、40 ms、CPU ×4，记录标题消退且实际可操作的时点，初次 32.22 s，最终 18.54 s。合计美术资源 7.41 → 6.15 MB（分项按 kB 取整），三张后期地图贴图共约 1.26 MB 不再阻塞标题。首次可见画布仍约 4.86 s，仍需精简模块和共用图集。每版一次，含并行负载，不推断真机性能。
+- L1 still exceeds 3 s. The opening 5.4 s check used a canvas heuristic. The real `egretGame.ready` signal measured 16.5 s in an intermediate build. Separate like-for-like tests at 390×844, 10/5 Mbps, 40 ms and 4× CPU slowdown measured 32.22 → 18.54 s until the title accepted input and the launch screen closed. Art transfers were 7.41 → 6.15 MB, rounded per file. Three later map assets totaling 1.26 MB left the critical path. Even the first canvas took about 4.86 s. Module and shared atlas startup still need work. These are single samples under concurrent load.
+- 六张地图按需挂载，后台按存档优先准备。实测六张均挂载。故意阻塞 Worker 时立即续读古道存档，标题保留到地表和景物齐备。放行后显示古道和原战斗状态。未验证全部设备的 Worker 支持。
+- All six maps mounted in the background, prioritizing the selected save. A held worker request kept the title visible during an immediate Qishan save resume. Releasing it restored the road and combat state together. Worker support across devices is unverified.
+
+自动检查未覆盖 / Not run: T1, F2, I2, A1m, S4, E4.
+
 ## 2026-12-21 · 三职业动作、战斗界面与演武令 · Animation, combat controls and orders
 
 以游戏 `d9c0c009` 为对照，白鹭副本 `bf18c6c`，本机 WebGL2。新开玄甲、移动、攻击、查看行囊和札记、暂停存档。再从同一战前档进入演武旧营，乾坤圈和玄甲震阵命中镇将，释放怒技，击败镇将。两端均读回「合锋」铜印，换档领取「藏锋」后再读档，寻路仍指向旧营。

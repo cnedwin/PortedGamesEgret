@@ -206,6 +206,17 @@ export async function buildScene(parent, c, L, ctx) {
       const lit = glow?.includes(sp.id);
       if (lit || hover === sp.id) {
         const [px, py] = toStage(x, y);
+        // Keep the hint centred on the actual tap pin at every zoom. The
+        // hollow middle leaves the clue visible even with animation off.
+        if (lit) {
+          g.beginRadialGradientFill(cx, cy, 35, [
+            { offset: 0, color: GOLD, alpha: 0 },
+            { offset: .51, color: GOLD, alpha: 0 },
+            { offset: .51, color: GOLD, alpha: .74 },
+            { offset: .56, color: GOLD, alpha: .74 },
+            { offset: 1, color: GOLD, alpha: 0 }
+          ]).drawRect(cx-36, cy-36, 72, 72).endFill();
+        }
         corners(g, px, py, w * scale(), h * scale(), lit);
       }
       if (sp.waiting && cy >= top - radius && cy <= bottom + radius && cx >= left - radius && cx <= right + radius) {

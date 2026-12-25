@@ -7,7 +7,7 @@
 // 5) settingsScreen: 音效、战歌、减弱特效开关与帧同步协议状态面板。
 
 import { turnTrack } from './ui/turn-track.mjs';
-import { mountCrest } from './ui/emblems.mjs';
+import { mountCrest, shieldBadge } from './ui/emblems.mjs';
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createActionControl, createRangeControl } from '@egret/engine/ui';
 import { createGestures } from '@egret/engine/web/gestures';
@@ -1043,6 +1043,8 @@ export async function playScreen(app, matchOptions = {}, resume) {
       }
       if (actor.shieldTurns > 0) {
         g.lineStyle(2, CYAN, 0.95).drawRoundRect(bx - 3, by - 3, barW + 6, barH + 6, 6, 6).lineStyle(0);
+        const radius = tall ? 9 : 11;
+        shieldBadge(g, bx - radius - 3, by + barH / 2, radius, CYAN, INK);
       }
     }
 

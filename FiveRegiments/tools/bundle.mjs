@@ -23,15 +23,17 @@ if (JSON.stringify(importMap) !== JSON.stringify(vendorMap)) throw Error('Page a
 // Source-relative resource URLs must stay relative to the ORIGINAL module, not the packed entry.
 // This game has two meta-URL callers. The stage's one bare import.meta.resolve uses the unchanged
 // global page import map to tell the separately loaded sky worker the actual engine URL.
-function relocateMeta(file, code) {
+export function relocateMeta(file, code) {
   // Local browser compatibility for the pinned snapshot only. Never patch shared
   // vendor files or weaken the core router's validation. Refuse to carry this
   // across an engine change until the upstream event clock has been reviewed.
   if (file === 'vendor/engine/dist/web/input/BrowserPointerInput.js') {
     const digest = sha(Buffer.from(code));
-    // Egret 7.3.0 keeps its own monotonic event clock and no longer retires the
-    // surface for a refused sample (ENGINE-NOTES item 11), so its adapter ships as is.
-    if (digest === 'ae2a0e442bcfe403ca8370fca87080f995024cd82afb6ad4de1be65337a94e03') return code;
+    // Both adapters clamp timestamps across contacts and keep listening
+    // after a refused sample. The 7.5.0 adapter also maps a rotated stage.
+    // Leave those native paths intact (ENGINE-NOTES item 11).
+    if (digest === '1bac67bbd26ebc5faec022bf280c0e914b368e190ede579706d8fdfc4a39ffa5' || // 7.5.0
+        digest === 'ae2a0e442bcfe403ca8370fca87080f995024cd82afb6ad4de1be65337a94e03') return code; // 7.3.0
     if (digest !== '5fce7649452d052468d09c4126ab8b0bec62eb1049a046782afb8f427bea46e4')
       throw Error('Recheck FiveRegiments touch-time against the new browser pointer adapter.');
     const adapter = slash(path.relative(path.dirname(file), 'src/pointer-timeline.mjs'));

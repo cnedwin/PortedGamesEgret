@@ -8,6 +8,7 @@ import {
   createQuadGeometry3D,
   createSphereGeometry3D,
   createStandardMaterial3D,
+  createSurfaceMaterial3D,
   createUnlitMaterial3D,
 } from '@egret/engine/world3d';
 import { SWITCH_TIME } from './data.mjs';
@@ -432,7 +433,11 @@ export function createGun(camera, art = {}) {
     const length = Math.hypot(...forearm);
     const sight = bodyArt && landmarks.sight ? mapPoint(landmarks.sight) : [0, 0.0835, -0.05];
     if (key === 'rifle' && bodyArt) {
-      const optic = new Mesh3D(reflexHousing(), createStandardMaterial3D({ color: 0xffffff, vertexColors: true,
+      // Keep the machining marks on the housing as the rifle recoils.
+      // Neither the glass nor the eye-aligned dot takes this material.
+      const optic = new Mesh3D(reflexHousing(), createSurfaceMaterial3D({
+        surface: 'metal', space: 'object', scale: 14, strength: .38, bump: .17,
+        color: 0xffffff, vertexColors: true,
         metallic: 0.3, roughness: 0.52, environmentIntensity: 0.7 }));
       optic.name = 'reflex-sight-housing';
       optic.frustumCulled = false;

@@ -1,5 +1,27 @@
 # 品质验收 · Quality — Snow at the Mountain Temple · 风雪山神庙
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+并行测量首轮帧时间异常，复测见下。只代表首屏。
+
+The first concurrent frame sample was slow. This rerun describes the title only.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 12.5 ms over 761 frames
+- 限速首屏 / L1 — 13.9 s to the first playable screen, 10.8 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 183/183，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **GPU**，通用 verify **TIME**，自动品质 **F1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 1116.6 ms over 12 frames
+
 ## 2026-12-21 雪路、枪阵和混音 · Snow road, spear formation and mix
 
 - 基于游戏 `6ab17466a`，沿用引擎 `bf18c6c9`。使用 Node 26.7.0，142 项测试通过。Windows Edge 的 WebGL2 走 NVIDIA RTX 5090 Laptop，`test/accept.mjs` 通过 82 个检查点，含整章、重战、读档和资源失败重试。软件渲染另跑开场，未改基准图。

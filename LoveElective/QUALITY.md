@@ -1,5 +1,26 @@
 # 品质验收 · Quality — 心动选修课 · Love Elective
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎 `cb6e72e1`。副本校验、通用 verify、178/178 项 Node 测试和 `node test/accept.mjs` 通过。Windows Chrome 159 独显实测范围为早先的本地首屏。以下复验使用本机无头 Chromium 和模拟触控，未覆盖真机、Safari 或读屏软件。 [检查说明 / Test key](../docs/EGRET-7.5.md)
+
+Engine `cb6e72e1`. Engine copy, verify, 178/178 Node tests and browser acceptance passed. The earlier Chrome 159 hardware check covered startup only. These retests used headless Chromium and emulated touch. No physical phone, Safari or screen reader run.
+
+- T3 和 I1：关闭游戏区域的浏览器缩放和下拉，语言切换同步网页、画布和读屏名称。E2：拒绝 33 个资源时有重试入口。另拦截封面两个来源后恢复网络，实际触控重载封面，无需离开标题。
+- T3, I1 and E2: game gestures stay in the game. Page, canvas and accessible names follow the language. Blocking 33 files exposed retry. A separate touch run restored the failed cover in place after both image sources were blocked.
+- 标题按需绘制，暂停被遮住的场景。初次并行采样 F1 p95 266.6 ms，复验 241 帧 p95 16.8 ms，工具判通过。L1 限速首屏 1.7 s，3.6 MB。两次负载不同，不能据此单独推算性能增幅。
+- The title renders on demand and hidden scenery stops ticking. The first concurrent sample was 266.6 ms p95. A separate 241-frame run measured 16.8 ms p95 and passed F1. Throttled startup was 1.7 s and 3.6 MB. Different host loads preclude attributing the entire difference to the change.
+
+### 基准图复核 / Visual references
+
+- 旧基准仍为早期人物和粉色面板。同机用真实输入依次走 7.3.1（`bf18c6c9`）和 7.5.0，逐张并排核对后，从前者的实拍恢复标题和手机基准，并为校园补上此前缺失的图像断言。三图复验均为 0.00%。
+- The previous images still showed the earlier cast and pink panels. A same-machine comparison of 7.3.1 (`bf18c6c9`) and 7.5.0 with real input confirmed the new title and phone layout and added a missing campus assertion. These three references use 7.3.1 captures. All three retested at 0.00% difference.
+- 减少动效时，试衣间和商店背景不再自行漂移，人物、商品、价格和操作区保留。两图按稳定后的画面逐张复核，最终差异分别为 0.01% 和 0.00%。全程保持原 3% 上限。
+- Reduced motion now stops wardrobe and shop background drift. Character, item, price and control placement were reviewed before taking the two stable references. Final differences were 0.01% and 0.00% respectively. The 3% limit is unchanged.
+
+自动检查未覆盖 / Not run: T1, F2, I2, A1m, S4, E4.
+
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项来自 `node tools/quality.mjs LoveElective --no-write --json`；实机和浏览器验收另列，模拟触屏不计为实机。· Automated, emulated-touch and physical device results are distinct.
 
 ## 2026-12-19　白鷺引擎 7.3.0 · Egret engine 7.3.0
@@ -134,7 +155,6 @@ Windows Chrome 159 and Chrome 158 on a physical Fold7 cover display used automat
 - 软件文字缺笔已在独立原生 game.show（不依赖本游戏）复现：size16、height23、ratio1 断笔；同文字 height24 及 ratio2 清晰，atlasPending/refusals 均 0。详细复现和验收建议见 ENGINE-NOTES 第 7 条。· Independently reproduced without game code; odd/even height and raster density A/B.
 - 增加悬停后的最终版本也在 Fold7 横屏完整复跑：17/17、60/60 文件指纹；32 次可信触点、128 个事件、三段各 181 帧 p95/max 16.7 ms、0 错误。竖屏为仅差桌面原生悬停与行尾整理的前一候选版（11/11）。· Final exact landscape physical rerun with native hover passes; portrait was tested before the desktop hover-only adaptation.
 - 浏览器最终冻结运行时：桌面 25/25、模拟竖屏 18/18、模拟横屏 18/18，合计 61/61 实际输入/语义/玩法断言；ratio2 独立视觉路径完成，四张静态对照均通过（标题 0.00%、手机 0.36%、衣橱 0.34%、商店 0.84%）。校园全景差异 17.21% 来自不同时刻动态视差，截图逐张审查后保留为参考，测试改为行为与布局验收；未调宽其他像素容差。最终变更仅移除此不稳定全景像素门槛，语法检查通过，未重复整个浏览器流程。· 61/61 input checks; four reproducible pixel gates passed and animated map kept as reviewed reference. The in-flight run included the removed nondeterministic map pixel assertion; no second whole-suite run was performed.
-
 
 ## 2026-11-27 官方主干同步 · Official main integration
 

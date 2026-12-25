@@ -16,7 +16,7 @@ function fixture(w, h, safe, reduced = false) {
     browser: { screen: { scale: 1 }, onScreenChange(fn) { resize = fn; return () => {}; } },
     text(value, opt) {
       const n = new Sprite(); n.text = String(value);
-      Object.assign(n, { x: opt.x ?? 0, y: opt.y ?? 0, size: opt.size ?? 16, color: opt.color });
+      Object.assign(n, { x: opt.x ?? 0, y: opt.y ?? 0, size: opt.size ?? 16, color: opt.color, strokeColor: opt.strokeColor });
       opt.layer.addChild(n); return n;
     }
   };
@@ -34,7 +34,7 @@ function fixture(w, h, safe, reduced = false) {
       top: node.y, bottom: node.y + look.height * node.scaleY };
   });
   return {
-    hud, all, cards, tick(dt) { hud.update(dt, f, { line: 'R', input: {} }); },
+    hud, all, cards, setScale(scale) { game.browser.screen.scale = scale; resize(); }, tick(dt) { hud.update(dt, f, { line: 'R', input: {} }); },
     resize(w, h, safe) { plan = { screen: { x: 0, y: 0, width: w, height: h }, safe }; resize(); },
     dispose() { hud.dispose(); ui.dispose(); if (previous === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = previous; }
   };
@@ -140,5 +140,19 @@ test('reduced-motion feedback stays static, remains inside new safe bounds on re
     assert.equal(f.cards().length, 0, 'feedback lasted longer than the original lifetime');
     f.hud.number([-120, 400], '234');
     assert.equal(f.cards().length, 0, 'completely off-screen feedback was promoted into view');
+  } finally { f.dispose(); }
+});
+
+test('damage strokes stay one CSS pixel wide when the HUD raster scale changes', () => {
+  const f = fixture(800, 600, { x: 0, y: 0, width: 800, height: 600 });
+  try {
+    f.hud.number([400, 340], '128', 'crit');
+    const label = f.cards()[0].node.getChildAt(1);
+    assert.equal(label.strokeColor, 0x1e1812);
+    assert.equal(label.stroke * label.scaleX, 1);
+    f.setScale(.5);
+    f.tick(.02);
+    assert.equal(label.stroke, 2);
+    assert.equal(label.stroke * label.scaleX, 1);
   } finally { f.dispose(); }
 });

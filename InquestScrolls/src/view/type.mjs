@@ -26,6 +26,27 @@ import { gameRoot } from '../files.mjs';
 
 const base = new URL('assets/fonts/', gameRoot);
 
+// Some static hosts serve WebAssembly as application/octet-stream. CanvasKit
+// retries those bytes after a failed streaming compile, doubling an 8 MB load.
+// Keep streaming on correctly configured hosts, even when HEAD is unavailable.
+async function loadParagraphRuntime(mime) {
+  const root = new URL('runtime/canvaskit/', gameRoot);
+  const type = await mime;
+  let local;
+  try {
+    if (type && type !== 'application/wasm') {
+      const response = await fetch(new URL('canvaskit.wasm', root));
+      if (!response.ok) throw Error('INQUEST_PARAGRAPH_HTTP_' + response.status);
+      local = URL.createObjectURL(new Blob([await response.blob()], { type: 'application/wasm' }));
+    }
+    return await globalThis.CanvasKitInit({
+      locateFile: file => local && file === 'canvaskit.wasm' ? local : new URL(file, root).href
+    });
+  } finally {
+    if (local) URL.revokeObjectURL(local);
+  }
+}
+
 /**
  * Load the fonts and make the paragraph cache. `game` is the running play game. With `plain` (a WeChat mini game, where
  * there is no CanvasKit and no text field), paragraphs are put together from canvas text labels instead. Resolves to
@@ -54,6 +75,9 @@ export async function openType(game, { plain = false } = {}) {
     chars = null;
   let warm = async () => {};
   if (!plain) {
+    const mime = fetch(new URL('runtime/canvaskit/canvaskit.wasm', gameRoot), { method: 'HEAD' })
+      .then(response => response.ok ? response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() : null)
+      .catch(() => null);
     const manifestBytes = new Uint8Array(await (await fetch(new URL(config.manifestPath, base))).arrayBuffer());
     const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', manifestBytes)), (n) => n.toString(16).padStart(2, '0')).join('');
     if (digest !== config.manifestSha256) throw Error('INQUEST_FONT_MANIFEST_CHANGED');
@@ -73,7 +97,7 @@ export async function openType(game, { plain = false } = {}) {
     // created after preparation can use the new provider.
     warm = async () => {
       try {
-        canvasKit = await globalThis.CanvasKitInit({ locateFile: file => new URL('runtime/canvaskit/' + file, gameRoot).href });
+        canvasKit = await loadParagraphRuntime(mime);
         paragraphs = createCanvasKitFontSetProvider({ canvasKit, buildIdentity: CANVASKIT_BUILD });
         editorFonts = createBrowserEditorFontProvider({ engine, scope: game.scope, paragraphProvider: paragraphs });
         fonts = await editorFonts.load(engine.createScope(), transport.loader, config.roots);

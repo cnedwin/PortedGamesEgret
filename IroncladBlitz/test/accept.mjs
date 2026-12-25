@@ -50,6 +50,9 @@ try {
   await page.evaluate(() => window.egretGame.app.switchLanguage('en'));
   await until(page, () => window.egretGame.ready);
   check((await page.evaluate(() => document.documentElement.lang)) === 'en', 'switching to English changes the page language');
+  check(await page.evaluate(() => document.title === 'Ironclad Blitz' &&
+    [...document.querySelectorAll('canvas')].every(node => /Ironclad Blitz/.test(node.getAttribute('aria-label')))),
+  'the browser tab and accessibility labels for both world and overlay switch to English');
   const names = await page.evaluate(() =>
     [...document.querySelectorAll('[role=button], button')]
       .map((node) => node.getAttribute('aria-label') || node.textContent)
@@ -67,6 +70,11 @@ try {
   await page.evaluate(() => {
     window.egretGame.app.world.chronoTimer = 0.6;
   });
+  check(await page.evaluate(async () => {
+    const { TILE, tileIndex } = await import('./src/sim/destructible.mjs');
+    const { grid, barrels } = window.egretGame.app.world;
+    return grid.tiles[tileIndex(1, 9)] === TILE.STEEL && barrels.some(b => b.id === 'barrel-3-8' && b.alive);
+  }), 'the southwest ricochet block and its adjacent explosive barrel are both present');
   await page.waitForTimeout(180);
   const combat = await matchBaseline(page, GAME, 'combat');
   check(combat.written || combat.passed, `3D combat arena looks as its baseline (${(combat.share * 100).toFixed(2)}% differs)`);

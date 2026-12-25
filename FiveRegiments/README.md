@@ -157,6 +157,8 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/world3d` · `createSurfaceMaterial3D` (7.4) | 斧柄和箭杆使用物体坐标，转身、挥斧和射箭时木纹跟随武器。 · The grain stays on axe handles and arrows as the wielder turns, swings or shoots. | `src/view/weapons.mjs` |
+| `@egret/engine/play` · `game.text` (7.5) | 伤害数字按界面缩放调整描边，在明亮战场上保持一像素的深色轮廓。 · Damage numbers keep a dark one-CSS-pixel outline as the HUD scales against bright scenery. | `src/hud.mjs` |
 | `@egret/engine/webgpu/world3d` · `createWorld3DApp` | 3D 渲染器、资源生命周期与画质档位；默认 WebGL2，`?backend=webgpu` 用 WebGPU · renderer, resource ownership and quality tiers; WebGL2 by default, WebGPU on request | `src/main.mjs` |
 | `play3dAttached`, `game.show`, `createUiScreenStack` | 3D 与原生界面共用活动帧时钟、菜单与模态栈 · one active frame clock, native menus and modal stack | [main.mjs](src/main.mjs)、[screens.mjs](src/screens.mjs) |
 | `createUiSemantics`, `createBrowserSemantics`, `createUiTester` | 具名控件、读屏投影及自动验收 · named controls, accessible projection and acceptance checks | [main.mjs](src/main.mjs)、[accept.mjs](test/accept.mjs) |
@@ -181,6 +183,8 @@ Choose a regiment and make your way through Stonegate Pass, Red Banner Depot and
 
 ## 已验证 · Verified
 
+- 白鹭 7.5.0 · 在 Windows 的无头 Chromium 156（WebGL2、SwiftShader）中单独绘制并回读战斧。此项未覆盖真机性能。 · On Windows, headless Chromium 156 with WebGL2 and SwiftShader rendered the axe in isolation and read back the pixels. Device performance was outside this check.
+
 本轮校场复查命令见[验收与诊断](docs/COURT.md#verification)。以下旧版记录及 [QUALITY.md](QUALITY.md) 中的帧率、下载量和测试项数仅对应各自的构建。新版重做了所有角色与场景物件，需单独测量。
 
 See [training verification](docs/COURT.md#verification) for repeatable checks. The results below and in QUALITY.md describe earlier builds. Remeasure frame times and downloads for this revision.
@@ -197,6 +201,8 @@ See [training verification](docs/COURT.md#verification) for repeatable checks. T
 
 ## 已知问题 · Known issues
 
+- 受限网速下仍需等待首屏的场景与五个角色下载、解码、着色程序准备。见 [L1](QUALITY.md)。 · On a throttled link, first entry still has to download and decode the drill ground and all five figures, then finish program preparation. See [L1](QUALITY.md).
+
 - 旧版无头浏览器的软件渲染数据不能推断当前设备帧率。触控响应和真实手柄需分别验收。 · Software rendering on older builds cannot predict current device frame rates. Validate touch and physical controllers separately.
 - 鼠标划向、指针锁定与按住蓄力的自动化测试仅覆盖输入流程。真人体验还需结合鼠标灵敏度与帧率评价。 · Automated pointer checks cover input handling. Assess perceived response separately with the intended mouse sensitivity and frame rate.
 - 手柄映射需要用实体手柄复核，混音也需要扬声器试听。 · Physical gamepad and speaker checks remain separate from the automated browser tests.
@@ -212,6 +218,8 @@ See [training verification](docs/COURT.md#verification) for repeatable checks. T
 - 旧版品质验收未达标 · Earlier quality check failures（[QUALITY.md](QUALITY.md)，2026-11-29，无头 Chromium + SwiftShader · headless, software rendering）：F1 桌面帧时间 p95 ≤ 16.7 ms（p95 83.4 ms over 62 frames）。
 
 ## 已解决 · Solved
+
+- **选营读招**　武器和生命并排，招式说明按页切换，每页给出冷却时间。选营保持不变，可用触摸、鼠标或键盘逐招查看。固定步重放同时固定光栅尺寸，避免重复截图时世界分辨率不同。 · **Skill preview** shows weapon and HP side by side and cycles through one skill and its cooldown per page. The selection stays put while browsing by touch, mouse or keyboard. Fixed-step replay keeps the same raster dimensions across captures.
 
 - **兵器拿反了**：手的坐标系用左手系拼出旋转，得到的四元数是错的，刀从手背穿出来。改成 `basis(cross(along, fingers), along, fingers)` 的右手系后五种兵器都握对。 · **Weapons held wrong**: a left-handed basis made a garbage rotation; a right-handed one fixed all of them.
 - **骨骼空间差了一个转身**：求骨骼世界变换时把人物外层的朝向节点也乘了进去。改成沿 `parent` 只走到模型自己的根节点。 · **Bone space off by the holder's turn**: world transforms now stop at the model's own root.
@@ -271,7 +279,7 @@ See [training verification](docs/COURT.md#verification) for repeatable checks. T
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 [`bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8)，见 [vendor/SOURCE.md](vendor/SOURCE.md)。 · Engine commit `78a87ea3`.
+- 引擎提交 [`cb6e72e1a232a1fc286035f053b1d065e3c8ed68`](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68)，见 [vendor/SOURCE.md](vendor/SOURCE.md)。 · Engine commit `cb6e72e1`.
 - 生成命令（在引擎仓库里）· Made with, in the engine repository:
 
 ```sh

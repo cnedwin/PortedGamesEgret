@@ -3,6 +3,7 @@
 // particles in front, and a few stage effects. This is what gives the flat
 // paintings their sense of depth.
 import { W, H } from './stage.mjs';
+import { prepareScene, sceneQuality } from './scene-quality.mjs';
 import { createAmbient } from './ambient.mjs';
 import { makeFittingLight } from '../art/fitting-light.mjs';
 import { fittingFrame } from './fitting-frame.mjs';
@@ -17,7 +18,7 @@ import { heart, star, ellipse, rgba } from '../art/draw.mjs';
 /** How far each layer shifts with the pointer, and how much it is enlarged so its edges never show. */
 const DEPTH = { far: { shift: 10, zoom: 1.03 }, mid: { shift: 24, zoom: 1.06 }, actor: { shift: 34 }, near: { shift: 58, zoom: 1.14 } };
 /** Painting resolution of each layer: distant and blurred layers need fewer pixels. */
-const LAYER_RES = { far: 0.5, mid: 1, near: 0.48 };
+const LAYER_RES = { far: 0.5, near: 0.48 };
 
 const PARTICLES = {
   petal: {
@@ -134,18 +135,23 @@ export function createWorld(stage) {
     if (token !== sceneToken) return;
     const art = await loadCampusScene(scene, light);
     if (token !== sceneToken) return;
+    const quality = sceneQuality(stage.host.getTextureStatus?.(), stage.canvasElement, art);
     await Promise.all(
       ['far', 'mid', 'near'].map(name => {
         if ((name === 'far' && art) || (name === 'near' && art && !art.prop)) {
           layers[name].clear();
           return;
         }
-        const key = `scene:${scene}:${light}:${name}`;
-        const canvas = stage.canvas(SCENE_W, SCENE_H, LAYER_RES[name], g => paintCampusScene(g, scene, name, light, art));
-        stage.keep(canvas, key, 9);
+        const res = LAYER_RES[name] ?? quality.density;
+        const key = `scene:${scene}:${light}:${name}:${res}`;
+        const canvas = stage.canvas(SCENE_W, SCENE_H, res,
+          g => paintCampusScene(g, scene, name, light, art), 1536 * 864);
+        stage.keep(canvas, key, quality.keep);
         return layers[name].show(canvas, canvas.res, key);
       }),
     );
+    if (token !== sceneToken) return;
+    await prepareScene(stage.native.browser, layers);
     if (token !== sceneToken) return;
     world.setParticles(particlesFor(scene, light));
     if (world.actor) tintActor();
@@ -363,12 +369,15 @@ export function createWorld(stage) {
   world.zoomTo = (z, seconds = 0.8) => stage.tween(world, { zoom: z }, seconds, { ease: 'inOut' });
 
   stage.onTick((dt, time) => {
-    air.tick(dt, world.calm || !root.visible);
+    // An opaque title or the separate campus map owns the screen. Moving
+    // hidden particles here would invalidate an otherwise idle native frame.
+    if (!root.visible) return;
+    air.tick(dt, world.calm);
     // The camera eases towards the pointer and drifts a little by itself.
     const {w,h,portrait} = stage.layout;
     flash.scaleX = w / W;
     flash.scaleY = h / H;
-    const still = world.calm || (weatherKind && stage.native.reducedMotion);
+    const still = world.calm || stage.native.reducedMotion;
     const tx = still ? 0 : (stage.pointer.x / w - 0.5) * 2 + Math.sin(time * 0.31) * 0.18;
     const ty = still ? 0 : (stage.pointer.y / h - 0.5) * 2 + Math.cos(time * 0.23) * 0.12;
     cam.x += (tx - cam.x) * Math.min(1, dt * 3.2);
@@ -440,7 +449,7 @@ export function createWorld(stage) {
       }
     }
 
-    const showParticles = !weatherKind || (weatherKind !== 'rain' && !stage.native.reducedMotion);
+    const showParticles = weatherKind !== 'rain' && !stage.native.reducedMotion;
     for (const p of particles) {
       const node = p.pic.node;
       if (node.visible !== showParticles) node.visible = showParticles;

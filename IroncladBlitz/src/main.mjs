@@ -1,6 +1,6 @@
-// 游戏浏览器总入口：初始化白鹭 7.3.1 World3D（WebGL2 / WebGPU 双后端）与 createWorld3DOverlay 原生 2D 战术叠加层，
+// 游戏浏览器总入口：初始化白鹭 7.5.0 World3D（WebGL2 / WebGPU 双后端）与 createWorld3DOverlay 原生 2D 战术叠加层，
 // 连接存档、语义无障碍投影、键鼠/手柄/触屏动作映射与合成立体声混音器。
-// Browser entry: mounts Egret 7.3.1 World3D (WebGL2/WebGPU) + createWorld3DOverlay 2D UI, save store, semantics, input actions and stereo audio.
+// Browser entry: mounts Egret 7.5.0 World3D (WebGL2/WebGPU) + createWorld3DOverlay 2D UI, save store, semantics, input actions and stereo audio.
 
 import { createInputActions } from '@egret/engine/kit';
 import { createUiSemantics } from '@egret/engine/ui/semantics';
@@ -25,7 +25,13 @@ const SCREENS = { title: titleScreen, play: playScreen, end: endScreen, settings
 const problems = [];
 const save = openSave(browserSaveStorage(), navigator.language?.startsWith('zh') ? 'zh' : 'en', (problem) => problems.push(problem.kind));
 const settings = save.data.settings;
-setLanguage(params.get('lang') ?? settings.language);
+setLanguage(params.get('lang') || settings.language);
+function syncLanguage() {
+  document.documentElement.lang = getLanguage() === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('title');
+  worldCanvas.setAttribute('aria-label', t('stage'));
+  app.overlayCanvas?.setAttribute('aria-label', t('stage'));
+}
 if (params.get('chassis')) {
   save.update((d) => {
     if (['bulldog', 'mammoth', 'phantom', 'badger'].includes(params.get('chassis'))) {
@@ -83,12 +89,12 @@ const app = {
   switchLanguage(language = getLanguage() === 'zh' ? 'en' : 'zh') {
     app.setSetting('language', language);
     setLanguage(language);
-    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+    syncLanguage();
     return app.go(app.screenName);
   }
 };
 
-document.documentElement.lang = getLanguage() === 'zh' ? 'zh-CN' : 'en';
+syncLanguage();
 if (problems.some((kind) => kind !== 'write-failed')) app.notice = t('saveReset');
 
 let screen = null;

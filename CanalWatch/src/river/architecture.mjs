@@ -1,3 +1,4 @@
+import { createSdfGeometry3D, sdfSweep } from '@egret/engine/world3d';
 import { F, both, tint } from './workshop.mjs';
 
 const oak = 0x774232, red = 0xa74329, ash = 0x53413d, gold = 0xf1ba60;
@@ -119,8 +120,29 @@ export function house(m,w,d,stories,tile,trim=oak,detail=true) {
   if (stories>1) pennant(m,w*.5+2,3,d*.5+5,1.2);
 }
 
+// Four cast-bronze cloud scrolls mark the ramps. Mesh one curved profile per
+// district, then bake both pairs into the same visible, reflected and shadow batches.
+export function bridgeScroll() {
+  const curl = sdfSweep([[0,0,0], [0,4,1], [0,5,5], [0,2,6], [0,1,4]], [1.7,1.5,1.35,1,.77]);
+  return createSdfGeometry3D(curl, { resolution: 10 });
+}
+
 export function bridge(m) {
   const arch = z => 26.5*(1-(z/74)**2)+1.25;
+  const scroll = bridgeScroll();
+  try {
+    const vertices = scroll.getAttribute('position').data, indices = scroll.index.data;
+    const vertex = i => vertices.subarray(3*i, 3*i+3);
+    for (const end of both) for (const side of both) {
+      m.at(11*side, arch(74)+5, 74*end, end < 0 ? Math.PI : 0, () => {
+        for (let i=0;i<indices.length;i+=3) {
+          m.tri(gold,vertex(indices[i]),vertex(indices[i+1]),vertex(indices[i+2]));
+        }
+      });
+    }
+  } finally {
+    scroll.dispose();
+  }
   for(let i=0;i<24;i++) {
     const z=-74+148*i/24, next=z+148/24, a=arch(z), b=arch(next);
     m.face(i%2?0xc68b57:0xd79b65,[-11,a,z],[11,a,z],[11,b,next],[-11,b,next]);

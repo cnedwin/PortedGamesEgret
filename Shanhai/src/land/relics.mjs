@@ -1,5 +1,6 @@
 // All landmarks sit outside the walkable disc. Their stones, timber and metal
 // are appended to the existing court batch, with no asset requests per room.
+import {createSdfGeometry3D,sdfSweep} from '@egret/engine/world3d';
 import {Batch,TAU,random} from './batch.mjs';
 import {lamp,mask} from './pavilions.mjs';
 
@@ -130,7 +131,28 @@ function bells(b,x,z,s){
   }
 }
 
-function thunderTemple(b,x,z){
+// One curve for both sides of the court. Copy its facets into the
+// existing stone batch, reversing the winding on the mirrored side.
+const horn=[[0,-.14],[.63,.2],[1.12,.87],[1.08,1.46],[.81,1.96]];
+function castHorn(){
+  const shape=sdfSweep(horn.map(([x,y])=>[x,y,0]),[.23,.19,.15,.092,.05]);
+  const mesh=createSdfGeometry3D(shape,{resolution:24,triangles:88,occlusion:0});
+  const positions=mesh.getAttribute('position').data, indices=mesh.index.data;
+  const facets=[];
+  for(let i=0;i<indices.length;i+=3){
+    const face=[];
+    for(let j=i;j<i+3;j++){
+      const p=3*indices[j];
+      face.push([positions[p],positions[p+1],positions[p+2]]);
+    }
+    facets.push(face);
+  }
+  mesh.dispose();
+  return facets;
+}
+
+function thunderTemple(b,x,z,low){
+  const facets=low?null:castHorn();
   steps(b,x,z-14,12,7,.21,.39);
   // A suspended solar disc, receding behind the approach steps.
   const y=5.31,d=z-19.7;
@@ -160,8 +182,13 @@ function thunderTemple(b,x,z){
       if(j<2)continue;
       const u0=u-side*.49;
       // Hooked horns frame the thunder court, sweeping out to sea.
-      const horn=[[0,-.14],[.63,.2],[1.12,.87],[1.08,1.46],[.81,1.96]];
-      for(let k=1;k<horn.length;k++){
+      if(facets){
+        for(const face of facets){
+          const points=face.map(([r,y,d])=>[u0+side*r,h+y,v+.07+d]);
+          const height=(face[0][1]+face[1][1]+face[2][1])/3;
+          b.face(height>1.39?gilt:height>1.25?brass:0x876645,side===1?points:points.reverse());
+        }
+      }else for(let k=1;k<horn.length;k++){
         const p=([r,y])=>[u0+side*r,h+y,v+.07];
         b.bar(k===4?gilt:0x876645,p(horn[k-1]),p(horn[k]),.46-.089*k);
       }
@@ -170,9 +197,9 @@ function thunderTemple(b,x,z){
   }
 }
 
-export function landmarks(b,index,x,z,parent,material,wheels) {
+export function landmarks(b,index,x,z,parent,material,wheels,low) {
   const rng=random(31*index+66);
-  if(index===5)thunderTemple(b,x,z);
+  if(index===5)thunderTemple(b,x,z,low);
   if(index===8||index===9)spillway(b,x+(index===8?12.1:6.94),z-(index===8?4:6.5),index===8?1.09:.62,parent,material,wheels);
   if(index===13||index===12||index===15){
     const large=index===13;

@@ -79,13 +79,24 @@ test('only the initiating pointer can fire, using the actual release position', 
     const pointer = createPointerInput({ engine, scope, width: 960, height: 540 });
     const shots = [];
     globalThis.fetch = async (url) => ({ json: async () => JSON.parse(await readFile(url, 'utf8')) });
-    await createLevel({ stage: engine.stage, pointer, engine }, {
+    const level = await createLevel({ stage: engine.stage, pointer, engine }, {
       file: 'l01.tmj', chapter: 0, scope,
       textures: { terrain: texture, dot: texture, splinter: texture, lockLights: texture },
       on: (event) => { if (event.type === 'shot') shots.push(event); }
     });
     globalThis.fetch = fetch;
 
+    const findInlay = node => {
+      if (node.name === 'lock-inlay') return node;
+      for (let i = 0; i < node.numChildren; i++) {
+        const found = findInlay(node.getChildAt(i));
+        if (found) return found;
+      }
+    };
+    const rays = findInlay(level.root);
+    assert.deepEqual((await rays.material.ready).messages, []);
+    assert.equal(rays.sourceRect.x, 0);
+    const inlay = rays.material;
     let timestamp = 0;
     const sample = (globalX, globalY) => ({ globalX, globalY, buttons: 1, timestamp: ++timestamp });
     const begin = (pointerId, x, y) => pointer.begin({ pointerId, pointerType: 'touch', ...sample(x, y) });
@@ -99,6 +110,10 @@ test('only the initiating pointer can fire, using the actual release position', 
     assert.equal(shots.length, 1);
     assert.ok(Math.abs(shots[0].angle + 29.358) < 0.001);
     assert.ok(Math.abs(shots[0].power - 48.309) < 0.001);
+    level.sim.locks[0].open = true;
+    level.update(1 / 60);
+    assert.equal(rays.sourceRect.x, 64);
+    assert.equal(rays.material, inlay);
   } finally {
     globalThis.fetch = fetch;
     scope.dispose();

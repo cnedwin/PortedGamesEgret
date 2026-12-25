@@ -2,7 +2,7 @@
 // The collision plane comes from the simulation, including the
 // depression of the key. All animation follows that same plane.
 import {
-  Object3D, InstancedMesh3D, Mesh3D, createStandardMaterial3D,
+  Object3D, InstancedMesh3D, Mesh3D, createStandardMaterial3D, createSurfaceMaterial3D,
   createUnlitMaterial3D, createCustomShader3D, disposeSubtree3D, mat4Compose, quatFromEuler
 } from '@egret/engine/world3d';
 import { platform, typeface, sealCase, wingCase, markPlane, linear, boat, escapement } from './press/die.mjs';
@@ -172,9 +172,10 @@ export function createPress(scene,course,{reduced=false}={}) {
     root.addChild(mesh);batches.push(mesh);
     return mesh;
   }
+  const maps=plates();
   const board=createStandardMaterial3D({
     name:'Pearwood and brass',vertexColors:true,side:'double',roughness:1,metallic:1,
-    ...plates(), normalScale:.68,environmentIntensity:.67
+    ...maps, normalScale:.68,environmentIntensity:.67
   });
   const pigment=createStandardMaterial3D({
     name:'Ink relief',vertexColors:true,map:dryBrush(),alphaMode:'mask',alphaCutoff:.64,roughness:.78,metallic:.025,side:'double'
@@ -203,7 +204,13 @@ export function createPress(scene,course,{reduced=false}={}) {
   const basic=bodies.get('type-tray');
   const farTypes=basic&&batch('Chase · distant type-tray',basic.geometry,board);
   const wings=batch('Winged type',wingCase(),createUnlitMaterial3D({vertexColors:true,side:'double'}),9);
-  const cases=batch('Floating seal',sealCase(),board);
+  // Keep the chased grain on each seal as it rocks. Retain the painted brass
+  // and vermilion plates and their roughness, shared with the type trays.
+  const chased=createSurfaceMaterial3D({
+    name:'Engraved seal',surface:'metal',space:'object',scale:3.1,strength:.55,bump:.31,
+    vertexColors:true,side:'double',roughness:1,metallic:1,...maps,normalScale:.68,environmentIntensity:.67
+  });
+  const cases=batch('Floating seal',sealCase(),chased);
   const ferry=chapter===1 ? batch('Lantern boat',boat(),board) : null;
   const dial=chapter===2 ? batch('Escapement',escapement(),board) : null;
   const plane=markPlane();

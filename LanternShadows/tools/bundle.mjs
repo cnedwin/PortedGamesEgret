@@ -1,5 +1,5 @@
-// Packs the game for the page: everything src/main.mjs asks for, the engine runtime in vendor/ included, as one
-// small file, build/lantern.js; and lists in index.html the files the page should start fetching at once.
+// Pack src/main.mjs and vendor/ into a local entry and shared pieces. A WebGL2 player never has to
+// download the WebGPU host, or vice versa. Keep the page's preload list in sync with the entry.
 //
 //   node tools/bundle.mjs
 //
@@ -61,13 +61,17 @@ async function main() {
     map = importMap();
   const result = await esbuild.build({
     entryPoints: [path.join(ROOT, 'src/main.mjs')],
-    outfile: path.join(ROOT, 'build/lantern.js'),
+    absWorkingDir: ROOT,
+    outdir: 'build',
+    entryNames: 'lantern',
+    chunkNames: 'lantern-[name]-[hash]',
+    splitting: true,
+    write: false,
     bundle: true,
     format: 'esm',
     target: 'es2022',
     minify: true,
-    // Keep the release within the single-file budget. The ?dev entry
-    // retains authoring names for debugging, and the page declares UTF-8.
+    // ?dev retains authoring names for debugging. The page declares UTF-8.
     charset: 'utf8',
     legalComments: 'none',
     metafile: true,
@@ -82,14 +86,27 @@ async function main() {
       }
     ]
   });
-  const bytes = fs.statSync(path.join(ROOT, 'build/lantern.js')).size;
-  fs.writeFileSync(path.join(ROOT, 'build/lantern.json'), JSON.stringify({ inputs: inputsHash(), esbuild: esbuild.version, modules: Object.keys(result.metafile.inputs).length, bytes }, null, 2) + '\n');
+  const files = {};
+  for (const { path: output, contents } of result.outputFiles) {
+    const name = path.basename(output);
+    const { imports } = result.metafile.outputs['build/' + name];
+    if (imports.some(item => item.external || path.posix.dirname(item.path) !== 'build')) throw Error('Unpacked import in ' + name);
+    files[name] = {
+      bytes: contents.length,
+      sha256: createHash('sha256').update(contents).digest('hex'),
+      imports: [...new Set(imports.map(item => path.posix.basename(item.path)))].sort()
+    };
+  }
+  const bytes = files['lantern.js'].bytes;
+  fs.mkdirSync(path.join(ROOT, 'build'), { recursive: true });
+  for (const output of result.outputFiles) fs.writeFileSync(output.path, output.contents);
+  fs.writeFileSync(path.join(ROOT, 'build/lantern.json'), JSON.stringify({ inputs: inputsHash(), esbuild: esbuild.version, modules: Object.keys(result.metafile.inputs).length, bytes, files }, null, 2) + '\n');
   const html = fs.readFileSync(PAGE, 'utf8'),
     from = html.indexOf(MARKS[0]),
     to = html.indexOf(MARKS[1]);
   if (from < 0 || to < 0) throw Error('index.html has lost the marks around what is fetched at once.');
   fs.writeFileSync(PAGE, html.slice(0, from) + MARKS[0] + '\n' + preloadLines() + '\n' + html.slice(to));
-  console.log(`build/lantern.js: ${Object.keys(result.metafile.inputs).length} modules, ${Math.round(bytes / 1024)} KB; ${preloads().length} eager asset preloads`);
+  console.log(`build/lantern.js: ${Object.keys(result.metafile.inputs).length} modules, ${Math.round(bytes / 1024)} KB entry + ${result.outputFiles.length - 1} chunks; ${preloads().length} eager asset preloads`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

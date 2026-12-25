@@ -29,7 +29,7 @@ const problems = [];
 const defaultLang = navigator.language?.startsWith('zh') ? 'zh' : 'en';
 const save = openSave(browserSaveStorage(), defaultLang, (problem) => problems.push(problem.kind));
 const settings = save.data.settings;
-setLanguage(params.get('lang') ?? settings.language);
+setLanguage(params.get('lang') || settings.language);
 
 function syncDocumentLanguage() {
   const en = getLanguage() === 'en';

@@ -43,6 +43,10 @@ const observeSpine = new URLSearchParams(location.search).has('spine-check');
 let boardInput, titleArt, battleArt, enemyLayer, encounters, ready = false;
 let currentRewards = [];
 
+import { bosses, moves, bonds, elements } from './ui/english.mjs';
+
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+const currentBoss = enemy => english ? bosses[enemy.id].name : enemy.name;
 const audio = createAudio();
 const sequence = createSequence();
 
@@ -169,14 +173,9 @@ function buildCover(game, titleTexture, material) {
   // Same dark-jade fade as the original cover, now rendered by Egret.
   const shade = titleArt.addChild(scope.use(new Sprite()));
   const stops = [[0, 0.18], [0.27, 0], [0.42, 0], [0.56, 0.25], [0.74, 0.85], [0.92, 0.98], [1, 1]];
-  for (let i = 0; i < 72; i++) {
-    const t = (i + .5) / 72;
-    const b = stops.findIndex(row => row[0] >= t);
-    const a = stops[Math.max(0,b-1)], z = stops[b];
-    const alpha = a[1] + (z[1]-a[1]) * ((t-a[0]) / Math.max(.0001,z[0]-a[0]));
-    const y = i * STAGE.height / 72;
-    shade.graphics.beginFill(0x0d1715, alpha).drawRect(0, y, STAGE.width, STAGE.height / 72 + .1).endFill();
-  }
+  shade.graphics.beginLinearGradientFill(0, 0, 0, STAGE.height,
+    stops.map(([offset, alpha]) => ({ offset, alpha, color: 0x0d1715 })))
+    .drawRect(0, 0, STAGE.width, STAGE.height).endFill();
   light = createPhaseLight({scope, title:titleArt, board:fxLayer, material, reduced:()=>reducedMotion.matches});
 }
 
@@ -226,7 +225,7 @@ function startBattle(index) {
   if (lock !== 'title') audio.setScene(battle.enemy.id);
   hud.resetHand();
   hud.render(battle);
-  hud.banner(`${battle.enemy.name}　${battle.enemy.title}`, 1700);
+  hud.banner(english ? bosses[battle.enemy.id].entrance : `${battle.enemy.name}　${battle.enemy.title}`, 1700);
 }
 
 /** A native page or modal owns the input; the board stays untouched beneath it. */
@@ -269,7 +268,7 @@ function showReward() {
   lock = 'reward';
   boardInput?.cancel();
   currentRewards = rewardChoices(battle, 3);
-  hud.showReward({enemyName: battle.enemy.name, heroHp: run.heroHp, cards: currentRewards});
+  hud.showReward({enemyName: currentBoss(battle.enemy), heroHp: run.heroHp, cards: currentRewards});
 }
 
 function chooseReward(id) {
@@ -293,7 +292,7 @@ function showOver(result) {
   lock = 'over';
   boardInput?.cancel();
   audio.setScene(null);
-  hud.showOver({ result, index: run.index, enemyName: battle.enemy.name, heroHp: Math.round(battle.hero.hp), bestChain: run.bestChain });
+  hud.showOver({ result, index: run.index, enemyName: currentBoss(battle.enemy), heroHp: Math.round(battle.hero.hp), bestChain: run.bestChain });
 }
 
 // ── 锁 ──────────────────────────────────────────────────────────
@@ -405,7 +404,7 @@ function play(events, before) {
         break;
 
       case 'flood':
-        sequence.call(() => hud.banner(`水淹全场　落下的都是${ELEMENT_INFO[event.kind]?.name ?? '同色'}`, 1300));
+        sequence.call(() => hud.banner(english ? `${elements[event.kind]} flood` : `水淹全场　落下的都是${ELEMENT_INFO[event.kind]?.name ?? '同色'}`, 1300));
         break;
 
       case 'energy':
@@ -421,12 +420,12 @@ function play(events, before) {
         break;
 
       case 'echo':
-        sequence.call(() => hud.banner('残响　再触发一次', 900));
+        sequence.call(() => hud.banner(english ? 'Echo · cast again' : '残响　再触发一次', 900));
         break;
 
       case 'bond': {
         const bond = BONDS[event.id];
-        sequence.call(() => hud.banner(bond ? `${bond.name}　触发` : event.id, 1000));
+        sequence.call(() => hud.banner(english ? `${bonds[event.id]} active` : bond ? `${bond.name}　触发` : event.id, 1000));
         break;
       }
 
@@ -438,7 +437,7 @@ function play(events, before) {
         } else if (event.to === 'hero') {
           const boss = bossAttacks[battle.enemy.id];
           queueAttack(enemy, enemyMotion, () => {
-            hud.attackCue(boss.label + '　' + event.source, battle.enemy.id);
+            hud.attackCue(english ? `${bosses[battle.enemy.id].cue} · ${moves[event.source]}` : boss.label + '　' + event.source, battle.enemy.id);
             audio[boss.cue]();
           }, () => showImpact(event, boss));
         } else {
@@ -456,7 +455,7 @@ function play(events, before) {
           audio.guard();
           const at = event.to === 'enemy' ? enemyFloat() : heroFloat();
           vitals[event.to ?? 'hero'].shield += event.amount;
-          hud.floater(`+盾 ${event.amount}`, { ...at, kind: 'shield' });
+          hud.floater(english ? `+${event.amount} shield` : `+盾 ${event.amount}`, { ...at, kind: 'shield' });
           renderBattle();
         });
         break;
@@ -473,13 +472,13 @@ function play(events, before) {
         break;
 
       case 'regrow':
-        sequence.call(() => hud.floater(`回春 ${event.amount}`, { ...heroFloat(), kind: 'heal' }));
+        sequence.call(() => hud.floater(english ? `+${event.amount} HP` : `回春 ${event.amount}`, { ...heroFloat(), kind: 'heal' }));
         break;
 
       case 'poison':
         sequence.call(() => {
           const at = event.to === 'hero' ? heroFloat() : enemyFloat();
-          hud.floater(`毒 ${event.amount}`, { ...at, kind: 'info' });
+          hud.floater(english ? `Poison ${event.amount}` : `毒 ${event.amount}`, { ...at, kind: 'info' });
           renderBattle();
         });
         break;
@@ -499,25 +498,25 @@ function play(events, before) {
         break;
 
       case 'delay':
-        sequence.call(() => hud.banner(`敌人出手推迟 ${event.amount} 步`, 900));
+        sequence.call(() => hud.banner(english ? `Delay +${event.amount}` : `敌人出手推迟 ${event.amount} 步`, 900));
         break;
 
       case 'buff':
-        sequence.call(() => hud.banner('下一击加重', 900));
+        sequence.call(() => hud.banner(english ? 'Attack up' : '下一击加重', 900));
         break;
 
       case 'reshuffle':
         sequence.call(() => {
           view.reset();
           clearSelection();
-          hud.banner('无解，重排', 1000);
+          hud.banner(english ? 'Reshuffling…' : '无解，重排', 1000);
           audio.refuse();
         });
         break;
 
       case 'wait':
         // 敌人这回合不动手，但要给玩家一个"它确实动过"的停顿
-        sequence.call(() => hud.banner(`倒计时 ${event.countdown} 步`, 800));
+        sequence.call(() => hud.banner(english ? `Countdown ${event.countdown}` : `倒计时 ${event.countdown} 步`, 800));
         sequence.wait(240);
         break;
 
@@ -558,7 +557,7 @@ function showImpact(event, boss) {
   };
   if (absorbed > 0) {
     shown.shield = Math.max(0, shown.shield - absorbed);
-    hud.floater(`挡 ${absorbed}`, { ...at, x: at.x + 68, kind: 'shield' });
+    hud.floater(english ? `Block ${absorbed}` : `挡 ${absorbed}`, { ...at, x: at.x + 68, kind: 'shield' });
   }
   if (event.amount > 0) {
     setMotion(toHero ? heroMotion : enemyMotion, 'hit');
@@ -664,7 +663,7 @@ function tryPlay(uid) {
   if (!canPlay(battle, uid)) {
     audio.refuse();
     const missing = card.cost - battle.energy[card.element];
-    hud.floater(`还差 ${missing} 点${ELEMENT_INFO[card.element].name}能量`, {
+    hud.floater(english ? `Need ${missing} ${elements[card.element]}` : `还差 ${missing} 点${ELEMENT_INFO[card.element].name}能量`, {
       x: STAGE.width / 2,
       y: 525,
       kind: 'info',
@@ -828,11 +827,17 @@ function streamEncounters(game, texture) {
   const asset = (label, load) => ({ label, load, request:null, ready:false, error:null });
   const cancel = new AbortController();
   scope.use({ dispose: () => cancel.abort() });
-  const portrait = id => loadPortraitAtlas(game.browser, id, url =>
-    fetch(url, { signal:AbortSignal.any([cancel.signal, AbortSignal.timeout(20000)]) }));
-  const tiles = asset('棋子图集', () => texture('tiles.webp'));
-  const arena = asset('战场绘卷', () => texture('arena.webp'));
-  const player = asset('主角立绘', async () => {
+  // Prepare each successful request once. The queue still advances one opponent at a time.
+  async function prepare(request) {
+    const loaded = await request;
+    if (scope.state === 'open') await game.browser.prepareTextures([loaded.textureLease ?? loaded]);
+    return loaded;
+  }
+  const portrait = id => prepare(loadPortraitAtlas(game.browser, id, url =>
+    fetch(url, { signal:AbortSignal.any([cancel.signal, AbortSignal.timeout(20000)]) })));
+  const tiles = asset(english ? 'Tiles' : '棋子图集', () => prepare(texture('tiles.webp')));
+  const arena = asset(english ? 'Arena' : '战场绘卷', () => prepare(texture('arena.webp')));
+  const player = asset(english ? 'Hero' : '主角立绘', async () => {
     const atlas = await portrait('fire');
     if (scope.state !== 'open') return;
     const fallback = buildPortrait({ ...atlas, Bitmap, Sprite, scope });
@@ -842,8 +847,8 @@ function streamEncounters(game, texture) {
     // The layered portrait is playable while optional Spine content arrives.
     void hero.load();
   });
-  const common = [tiles, arena, player, asset('战斗界面', () => hud.prepareArt('battle'))];
-  const opponents = ENEMIES.map(({ id, name }) => asset(name + '立绘', () => portrait(id)));
+  const common = [tiles, arena, player, asset(english ? 'Battle panel' : '战斗界面', () => hud.prepareArt('battle'))];
+  const opponents = ENEMIES.map(({ id, name }) => asset(english ? bosses[id].name : name + '立绘', () => portrait(id)));
   let current, warming = false;
 
   function warm(item) {
@@ -879,7 +884,7 @@ function streamEncounters(game, texture) {
         const active = needed.filter(item => !item.ready);
         if (active.length && current === next && lock === 'loading' && scope.state === 'open') {
           hud.showLoading((needed.length - active.length) / needed.length,
-            '第 ' + (next.index + 1) + ' 阵 · ' + active[0].label);
+            (english ? `Stage ${next.index + 1} · ` : '第 ' + (next.index + 1) + ' 阵 · ') + active[0].label);
         }
       };
       progress();
@@ -892,7 +897,7 @@ function streamEncounters(game, texture) {
       } catch (cause) {
         if (current !== next || scope.state !== 'open') return;
         lock = 'retry';
-        hud.showError('第 ' + (next.index + 1) + ' 阵 · ' + describe(cause), () => {
+        hud.showError(english ? `Stage ${next.index + 1} could not load. Check your connection and retry.` : '第 ' + (next.index + 1) + ' 阵 · ' + describe(cause), () => {
           if (current !== next || lock !== 'retry') return;
           for (const item of needed) if (item.error) item.request = item.error = null;
           void enter({ ...next });
@@ -938,7 +943,7 @@ async function boot() {
       gameScope = made.scope;
       hud = createHud({
         game: made, audio, onCard: tryPlay,
-        english: new URLSearchParams(location.search).get('lang') === 'en',
+        english,
         onHint: hint, onConfirm: confirm, onDetails: () => { boardInput?.cancel(); clearSelection(); }, onEndTurn: tryEndTurn,
         onStart: start, onRestart: start, onReward: chooseReward,
         onSkip: () => { if (lock === 'reward') { audio.unlock(); audio.ui(); run.mastery=null; nextBattle(); } },
@@ -946,8 +951,8 @@ async function boot() {
         onShake: value => { shakeOn = Boolean(value); },
         getShake: () => shakeOn
       });
-      made.scope.use(createBrowserSemantics({semantics, canvas: made.canvas, width: STAGE.width, height: STAGE.height, label:'五行牌阵', onError:report}));
-      hud.showLoading(0, '正在备阵…');
+      made.scope.use(createBrowserSemantics({semantics, canvas: made.canvas, width: STAGE.width, height: STAGE.height, label:english ? 'Five Phases' : '五行牌阵', onError:report}));
+      hud.showLoading(0, english ? 'Preparing the board…' : '正在备阵…');
       document.querySelector('#boot')?.remove();
     },
     update,
@@ -969,9 +974,9 @@ async function boot() {
   });
   const texture = file => game.browser.loadTexture(artUrl(file));
   const [titleTexture, material] = await Promise.all([
-    step(texture('title.webp'), '封面绘卷'),
-    step(preparePhaseLight(game), '五行光效'),
-    step(hud.prepareArt('title'), '界面纹饰'),
+    step(texture('title.webp'), english ? 'Cover' : '封面绘卷'),
+    step(preparePhaseLight(game), english ? 'Elemental effects' : '五行光效'),
+    step(hud.prepareArt('title'), english ? 'Interface' : '界面纹饰'),
   ]);
   globalThis.egretLaunch?.stage('scene');
   buildCover(game, titleTexture, material);
@@ -1116,13 +1121,13 @@ boot().catch((cause) => {
   globalThis.egretLaunch?.fail();
   report(cause);
   if (hud) {
-    hud.showError(describe(cause), () => location.reload());
+    hud.showError(english ? 'Check your connection and retry.' : describe(cause), () => location.reload());
   } else {
     const status = document.querySelector('#boot');
     if (!status) return;
-    status.textContent = '引擎未能启动，请重试。';
+    status.textContent = english ? 'Startup failed. Check your connection and retry.' : '引擎未能启动，请重试。';
     const retry = document.createElement('button');
-    retry.textContent = '重新加载';
+    retry.textContent = english ? 'Retry' : '重新加载';
     retry.addEventListener('click', () => location.reload(), {once:true});
     status.append(retry);
   }

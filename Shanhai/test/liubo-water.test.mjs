@@ -7,6 +7,32 @@ await import('../vendor/node-register.mjs');
 const {createEnvironment}=await import('../src/environment.mjs');
 const {Scene3D,createPerspectiveCamera3D}=await import('@egret/engine/world3d');
 
+test('the thunder court keeps both banks of cast horns in the existing batch',async()=>{
+  const {landmarks}=await import('../src/land/relics.mjs');
+  const {Batch}=await import('../src/land/batch.mjs');
+  function make(low){
+    const b=new Batch();
+    landmarks(b,5,0,0,null,null,[],low);
+    assert.ok(b.positions.every(Number.isFinite)&&b.normals.every(Number.isFinite));
+    return b;
+  }
+  const low=make(true),fine=make(false);
+  const extra=(fine.count-low.count)/3;
+  assert.ok(extra>0&&extra<=10*(88-32));
+  // Only the cast replaces vertices. Exclude the unchanged five-sided
+  // spires, then compare every position and outward normal after reflection.
+  const points=b=>Array.from({length:b.vertices},(_,i)=>b.positions.subarray(3*i,3*i+3));
+  const unchanged=new Set(points(low).map(p=>p.join('/')));
+  const banks=[[],[]];
+  points(fine).forEach((p,i)=>{
+    if(unchanged.has(p.join('/')))return;
+    const [x,y,z]=p,[nx,ny,nz]=fine.normals.subarray(3*i,3*i+3);
+    banks[Number(x>0)].push([Math.abs(x),y,z,nx*Math.sign(x),ny,nz].join('/'));
+  });
+  assert.ok(banks[0].length>0);
+  assert.deepEqual(banks[0].sort(),banks[1].sort());
+});
+
 for(const low of [false,true])test('Liubo water and horizon share the coast across camera changes, low='+low,()=>{
   const scene=new Scene3D(),world=createEnvironment(scene,{low});
   const eye=framing(createPerspectiveCamera3D({near:.095,far:196,fov:44,aspect:16/9}));

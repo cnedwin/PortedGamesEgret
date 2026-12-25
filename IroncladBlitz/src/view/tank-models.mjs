@@ -15,7 +15,10 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
   float cloak = uCustom[0].z;
   vec3 rimColor = uCustom[1].rgb;
   vec3 c = color.rgb + rimColor * fresnel * (0.046 + overclock * 0.55);
-  c += rimColor * overclock * 0.18;
+  if (overclock > 0.0) {
+    float band = abs(fract(1.65 * (objectPosition.z - abs(objectPosition.x) * 0.56) - uCustom[0].w) - 0.5);
+    c += rimColor * overclock * (0.08 + 0.54 * (1.0 - smoothstep(0.03, 0.16, band)));
+  }
   c = mix(c, vec3(2.2, 2.1, 1.9), clamp(flash, 0.0, 0.88));
   float alpha = mix(color.a, 0.35 + fresnel * 0.45, cloak);
   return vec4(c, alpha);
@@ -31,7 +34,10 @@ fn customFragment(color: vec4f, worldPosition: vec3f, normal: vec3f, uv: vec2f) 
   let cloak = material.custom[0].z;
   let rimColor = material.custom[1].xyz;
   var c = color.rgb + rimColor * fresnel * (0.046 + overclock * 0.55);
-  c += rimColor * overclock * 0.18;
+  if (overclock > 0.0) {
+    let band = abs(fract(1.65 * (objectPosition.z - abs(objectPosition.x) * 0.56) - material.custom[0].w) - 0.5);
+    c += rimColor * overclock * (0.08 + 0.54 * (1.0 - smoothstep(0.03, 0.16, band)));
+  }
   c = mix(c, vec3f(2.2, 2.1, 1.9), clamp(flash, 0.0, 0.88));
   let alpha = mix(color.a, 0.35 + fresnel * 0.45, cloak);
   return vec4f(c, alpha);
@@ -77,7 +83,8 @@ function makeArmorMaterial(baseColorHex, rimColorHex) {
     roughness: 0.52
   });
   mat.shader = createCustomShader3D({
-    key: 'ironclad-armor-v2',
+    key: 'ironclad-armor-v3',
+    objectSpace: true,
     glsl: ARMOR_GLSL,
     wgsl: ARMOR_WGSL,
     uniforms: [0, 0, 0, 0, rim[0], rim[1], rim[2], 1]
@@ -209,7 +216,7 @@ export function createTankActor3D(lib, tank) {
     sponsonRNode,
     furnaceCore,
     furnaceLight,
-    sync(state, time) {
+    sync(state, time, reducedMotion = false) {
       root.visible = state.alive;
       if (!state.alive) return;
 
@@ -243,13 +250,15 @@ export function createTankActor3D(lib, tank) {
       // Custom shader uniforms: flash, overclock, cloak
       const u = armorMat.shader.uniforms;
       u[0] = state.hitFlash;
-      u[1] = state.overclockTimer > 0 ? 0.85 + 0.25 * Math.sin(time * 16) : state.empTimer > 0 ? 0.5 : 0;
+      u[1] = state.overclockTimer > 0 ? 0.85 + (reducedMotion ? 0 : 0.25 * Math.sin(time * 16)) : state.empTimer > 0 ? 0.5 : 0;
       const cloak = state.concealed ? 0.72 : 0;
       if ((u[2] > 0.01) !== (cloak > 0.01)) {
         armorMat.alphaMode = cloak > 0.01 ? 'blend' : 'opaque';
         armorMat.touch();
       }
       u[2] = cloak;
+      // Run along the armour, even when the hull and turret turn independently.
+      u[3] = !reducedMotion && state.overclockTimer > 0 ? (time * 1.2) % 1 : 0;
 
       // ERA reactive armor plates visibility & Juggernaut tier tint
       for (let i = 0; i < plateNodes.length; i++) {

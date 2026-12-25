@@ -3,7 +3,7 @@
 // The marks on the board: tiles a unit can reach (blue), tiles it can strike (red), an art's area (gold), an enemy's
 // threat (violet), the path it would take, and the cursor: four corner brackets breathing to the beat and a little
 // arrow bobbing above.
-import { InstancedMesh3D, Mesh3D, Object3D, createBoxGeometry3D, createGeometry3D, createConeGeometry3D, createPlaneGeometry3D, createUnlitMaterial3D, mat4Compose, quatFromEuler } from '@egret/engine/world3d';
+import { InstancedMesh3D, Mesh3D, Object3D, createBoxGeometry3D, createGeometry3D, createConeGeometry3D, createPlaneGeometry3D, createUnlitMaterial3D, createSdfGeometry3D, sdfSweep, disposeSubtree3D, mat4Compose, quatFromEuler } from '@egret/engine/world3d';
 import { TILE } from './stage.mjs';
 
 export const MARK = {
@@ -106,20 +106,18 @@ export function createOverlay(scene, bounds) {
   const cursor = new Object3D();
   root.addChild(cursor);
   const bracketMaterial = createUnlitMaterial3D({ color: [1, 0.86, 0.25], toneMapped: false, fog: false });
+  // A single tapered brush stroke per corner. Rotate one casting around
+  // the tile so no stroke intrudes into the adjacent tile at full breath.
+  const stroke = createSdfGeometry3D(sdfSweep(
+    [[-.45, 0, 0], [-.16, 0, 0], [-.04, 0, -.04], [0, 0, -.16], [0, 0, -.45]],
+    [.032, .061, .077, .061, .032],
+    { aspect: .64, facing: [0, 1, 0] }
+  ), { resolution: 18, triangles: 96, occlusion: 0 });
   const corners = [];
-  for (const [sx, sz] of [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1]
-  ]) {
-    const corner = new Object3D();
-    const a = new Mesh3D(createBoxGeometry3D({ width: 0.5, height: 0.08, depth: 0.12 }), bracketMaterial);
-    const b = new Mesh3D(createBoxGeometry3D({ width: 0.12, height: 0.08, depth: 0.5 }), bracketMaterial);
-    a.setPosition(-sx * 0.19, 0, 0);
-    b.setPosition(0, 0, -sz * 0.19);
-    corner.addChild(a);
-    corner.addChild(b);
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) {
+    const corner = new Mesh3D(stroke, bracketMaterial);
+    corner.name = 'cursor-brush';
+    corner.setRotation(0, corners.length * Math.PI / 2, 0);
     corner.userData.dir = [sx, sz];
     cursor.addChild(corner);
     corners.push(corner);
@@ -127,7 +125,7 @@ export function createOverlay(scene, bounds) {
   const arrow = new Mesh3D(createConeGeometry3D({ radius: 0.26, height: 0.5, radialSegments: 4 }), bracketMaterial);
   arrow.setRotation(Math.PI, 0, 0);
   cursor.addChild(arrow);
-  for (const m of [arrow, ...corners.flatMap((c) => c.children)]) {
+  for (const m of [arrow, ...corners]) {
     m.castShadow = false;
     m.renderOrder = 7;
   }
@@ -221,6 +219,7 @@ export function createOverlay(scene, bounds) {
     },
     dispose() {
       root.removeFromParent();
+      disposeSubtree3D(root);
     }
   };
   return overlay;

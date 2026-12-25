@@ -10,6 +10,9 @@ function roadKind(mesh, material) {
   if (material.shading !== 'standard' || !geometry.getAttribute('normal')) return;
   if (mesh instanceof Water3D) return 'water';
   if (material.splat) return 'terrain';
+  // Bundle colour and object-space weave need a dedicated variant in
+  // both the main camera and the ford mirror, before the first journey.
+  if (mesh.isInstanced && material.shader?.key === 'surface-cloth-object') return 'tea-bundles';
   if (material.shader) return;
   const colored = material.vertexColors && geometry.getAttribute('color');
   const double = material.side === 'double';
@@ -30,16 +33,28 @@ function roadKind(mesh, material) {
   }
 }
 
-const depthKinds = new Set(['plain', 'painted', 'painted-instances', 'tinted-instances', 'board', 'boards', 'flags']);
+const depthKinds = new Set(['plain', 'painted', 'painted-instances', 'tinted-instances', 'tea-bundles', 'board', 'boards', 'flags']);
 
 /** Give the loading page a frame between groups, including on drivers without parallel linking. */
 export function createProgramBatcher(renderer, waitForPaint) {
   const batchSize = renderer.context.getExtension('KHR_parallel_shader_compile') ? 4 : 1;
   return async (requests) => {
-    for (let i = 0; i < requests.length; i += batchSize) {
-      await waitForPaint();
-      await renderer.preparePrograms(requests.slice(i, i + batchSize));
+    const pending = [];
+    let failure;
+    try {
+      for (let i = 0; i < requests.length; i += batchSize) {
+        await waitForPaint();
+        if (failure) break;
+        const batch = renderer.preparePrograms(requests.slice(i, i + batchSize));
+        if (batchSize === 1) await batch;
+        else pending.push(Promise.resolve(batch).catch(cause => { failure ??= { cause }; }));
+      }
+    } finally {
+      // A later batch can link while earlier programs are still compiling.
+      // Drain every submitted batch before releasing any temporary meshes.
+      await Promise.all(pending);
     }
+    if (failure) throw failure.cause;
   };
 }
 

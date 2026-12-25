@@ -128,15 +128,17 @@ export function withLaunchCover(html, game) {
   const css = enhanced ? readFileSync(new URL('../' + game.folder + '/style.css', import.meta.url), 'utf8').replaceAll('\r\n', '\n') : '';
   if (/<\/style|@import|url\(/i.test(css)) throw new Error('Review inline host styles: ' + game.folder);
   const extra = enhanced ? '\n(' + installRecovery.toString() + ')(' + JSON.stringify(game.id) + ');' : '';
-  const script = start + '\n' + (css ? '<style>\n' + css + '</style>\n' : '') +
-    '<script>('+launch.toString()+')('+args+');' + extra + '</script>\n' + end;
+  // A checked-out tool and a generated entry can have different line endings on Windows.
+  const newline = html.match(/\r?\n/)?.[0] ?? '\n';
+  const script = (start + '\n' + (css ? '<style>\n' + css + '</style>\n' : '') +
+    '<script>('+launch.toString()+')('+args+');' + extra + '</script>\n' + end).replace(/\r?\n/g, newline);
   if (html.includes(start)) {
     if (!html.includes(end)) throw new Error('Incomplete launch shell for ' + game.folder);
     return html.slice(0, html.indexOf(start)) + script + html.slice(html.indexOf(end) + end.length);
   }
   const at = html.search(/^[ \t]*<(link|script)\b/im);
   if (at < 0) throw new Error('Missing launch anchor for ' + game.folder);
-  return html.slice(0, at) + script + '\n' + html.slice(at);
+  return html.slice(0, at) + script + newline + html.slice(at);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

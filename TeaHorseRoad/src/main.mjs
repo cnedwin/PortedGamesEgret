@@ -24,7 +24,8 @@ import { EVENT_LINES, ROAD_LINES, STATION_LINES, ending } from './play/story.mjs
 import { createThreats } from './play/threats.mjs';
 import { better, freshJourney, openSave } from './saves.mjs';
 import { postcard } from './ui/postcard.mjs';
-import { openCard } from './ui/card.mjs';
+import { openCard as presentCard } from './ui/card.mjs';
+import { cargoNames, tyreNames, routeNames, sealNames, englishCard, englishContract } from './ui/language.mjs';
 import { createScreenKit } from './ui/kit.mjs';
 import { HUD_SEMANTICS, createHud } from './ui/hud.mjs';
 import { createMarkers } from './ui/markers.mjs';
@@ -51,6 +52,7 @@ const params = new URLSearchParams(location.search),
 const save = openSave(browserSaveStorage());
 const settings = save.data.settings;
 const english = (params.get('lang') ?? document.documentElement.lang ?? 'zh').startsWith('en');
+const openCard = (game, options) => presentCard(game, english ? englishCard(options) : options);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touchScreen = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 const loadStage = loading.querySelector('[data-load-stage]');
@@ -100,10 +102,18 @@ const plantsReady = Promise.all(Object.entries({
     return [kind, null];
   }
 }));
-const land = await createLand(scene, physics, {
+// Link overlay programs while terrain and models stream. The new overlay
+// must not tick the game before its state and semantic projection exist.
+let updateOverlay;
+const overlayReady = createWorld3DOverlay(canvas, {
+  width: 1066, height: 600, fit: 'expand',
+  update: seconds => updateOverlay?.(Math.min(seconds, 1 / 20)),
+  onError: cause => console.error('ui', cause)
+});
+const [land, preparedOverlay] = await Promise.all([createLand(scene, physics, {
   quality: app.quality, onTile: flora.onTile, scope: app.scope,
   asset: file => new URL('../assets/terrain/' + file + (typeof TERRAIN_REV === 'string' ? '?v=' + TERRAIN_REV : ''), import.meta.url).href
-});
+}), overlayReady]);
 mark('terrain');
 app.scope.use(land);
 // Where a journey begins: the first station, a station of the save, or (for testing) a distance given in the address.
@@ -129,6 +139,9 @@ async function prepareRoad([x, , z], radius = 100) {
 land.update(p0[0], p0[2]);
 land.update(p0[0], p0[2]);
 const scenery = Object.fromEntries(await sceneryReady);
+// Single missing pieces use their built-in replacements silently. Only an entire
+// unavailable group warrants asking whether to retry or drive the offline route.
+if (!Object.values(scenery).some(Boolean)) await loading.recover(true);
 mark('scenery');
 globalThis.egretLaunch?.stage('scene');
 const landmarks = createLandmarks(scene, physics, {
@@ -141,7 +154,7 @@ createRiverbank(scene, scenery.slate, { quality: app.quality });
 const waters = createWaters(scene, { quality: app.quality });
 
 mark('objects');
-loadStage.textContent = '正在铺设山路 · Preparing the mountain road';
+loadStage.textContent = english ? 'Preparing the mountain road' : '正在铺设山路 · Preparing the mountain road';
 await prepareRoad(p0);
 mark('roads');
 const plantModels = (await plantsReady).filter(([, model]) => model);
@@ -149,7 +162,7 @@ const convoy = createConvoy(scene, physics, land.heightAt, { s: beginS, depthAt:
 mark('convoy');
 const effects = createEffects(scene, physics, convoy, { land, water: waters, quality: app.quality });
 // Let the 2D title build while the road links. Do not let the first 3D draw claim an unfinished program.
-loadStage.textContent = '正在准备场景光影 · Preparing scene lighting';
+loadStage.textContent = english ? 'Preparing scene lighting' : '正在准备场景光影 · Preparing scene lighting';
 const roadProgramsReady = app.backend === 'webgl2' && !params.has('film')
   ? waitForPaint()
     .then(async () => {
@@ -184,7 +197,7 @@ sound.attach(convoy);
 // The engine extends the stage to the 3D canvas; every screen owns its responsive layout.
 const painted = paintGaugeFont(),
   gaugeFont = parseBitmapFont(painted.font);
-const ui = { game: null, semantics: createUiSemantics(), sound, overlay: null, projection: null, pages: null };
+const ui = { english, game: null, semantics: createUiSemantics(), sound, overlay: null, projection: null, pages: null };
 let photo = null,
   hud = null,
   screen = null,
@@ -194,17 +207,17 @@ let photo = null,
 let sinceSync = 0, lastFocus = '';
 mark('overlay');
 globalThis.egretLaunch?.stage('ui');
-ui.overlay = await createWorld3DOverlay(canvas, { width: 1066, height: 600, fit: 'expand', update: (seconds) => uiFrame(Math.min(seconds, 1 / 20)), onError: (cause) => console.error('ui', cause) });
+ui.overlay = preparedOverlay;
 mark('labels');
 ui.game = ui.overlay.game;
 ui.pages = [await ui.game.textureFromCanvas(painted.canvas)];
 ui.projection = ui.game.scope.use(createBrowserSemantics({
   semantics: ui.semantics, canvas: ui.overlay.canvas, width: ui.game.screen.width, height: ui.game.screen.height,
-  label: '茶马古道 · Tea Horse Road', onError: (cause) => console.warn('semantics', cause)
+  label: english ? 'Tea Horse Road' : '茶马古道 · Tea Horse Road', onError: (cause) => console.warn('semantics', cause)
 }));
 markers = createMarkers(ui.overlay, camera, { sceneCanvas: canvas,
-  stations: landmarks.stations.map((station, index) => ({ x: station.x, y: station.y, z: station.z, s: STATIONS[index].s, zh: station.name })),
-  followers: convoy.trucks.slice(1).map((truck, i) => ({ node: truck.model.root, zh: ['卓玛', '老马锅头'][i] }))
+  stations: landmarks.stations.map((station, index) => ({ x: station.x, y: station.y, z: station.z, s: STATIONS[index].s, zh: english ? station.english : station.name })),
+  followers: convoy.trucks.slice(1).map((truck, i) => ({ node: truck.model.root, zh: english ? ['Drolma', 'Master'][i] : ['卓玛', '老马锅头'][i] }))
 });
 markers.visible = false;
 
@@ -248,12 +261,13 @@ async function restoreConvoy(s) {
     // previous camera evicts our destination and the convoy falls through it.
     state = 'transfer';
     loading.classList.remove('initial', 'gone');
-    loadStage.textContent = '正在驶回驿站 · Returning to the post';
+    loadStage.textContent = english ? 'Returning to the post' : '正在驶回驿站 · Returning to the post';
     try {
       await prepareRoad(p);
     } catch (error) {
-      loadStage.textContent = '山路载入失败，请刷新后从驿站继续。';
-      throw error;
+      console.warn('Station terrain unavailable', error);
+      loading.recover();
+      return false;
     }
     loading.classList.add('gone');
   }
@@ -325,10 +339,10 @@ async function buildHudNow() {
 async function updatePlace(overlay = hud) {
   if (!overlay) return;
   const leg = biomeAt(convoy.lead.s, [0, 0, 0]),
-    names = ['滇南茶山', '金沙峡谷', '梅里雪山'],
+    names = english ? routeNames : ['滇南茶山', '金沙峡谷', '梅里雪山'],
     i = leg[2] > 0.5 ? 2 : leg[1] > 0.5 ? 1 : 0,
     next = landmarks.stations[nextStation];
-  await overlay.setPlace(names[i], next?.name, Math.max(0, (next?.s ?? 0) - convoy.lead.s));
+  await overlay.setPlace(names[i], english ? next?.english : next?.name, Math.max(0, (next?.s ?? 0) - convoy.lead.s));
 }
 
 function updateHud(seconds, overlay = hud) {
@@ -391,11 +405,17 @@ async function showTitle() {
   sound.setMood(0);
   const j = save.data.journey;
   screen = await titleScreen(ui, {
-    journey: j ? { configured: Boolean(j.stage), station: j.station, stationName: landmarks.stations[j.station].name, cargoLeft: j.cargo.reduce((a, b) => a + b, 0) } : null,
+    journey: j ? { configured: Boolean(j.stage), station: j.station, stationName: english ? landmarks.stations[j.station].english : landmarks.stations[j.station].name, cargoLeft: j.cargo.reduce((a, b) => a + b, 0) } : null,
     best: save.data.best,
     onNew: () => startJourney(true),
     onContinue: () => startJourney(false),
     onSettings: () => startupReady && openSettings(),
+    onLanguage: () => {
+      if (!startupReady) return;
+      const url = new URL(location.href);
+      url.searchParams.set('lang', english ? 'zh' : 'en');
+      location.assign(url);
+    },
     animateIn: startupReady
   });
   if (startupReady) screen.focusFirst();
@@ -413,7 +433,7 @@ async function startJourney(fresh) {
   } else journey = { ...save.data.journey };
   setCargo(journey.cargo);
   odometer = journey.station ? STATIONS[journey.station].s : 0;
-  await restoreConvoy(startS(journey.station));
+  if (await restoreConvoy(startS(journey.station)) === false) return;
   state = 'opening';
   if (fresh && !params.has('quiet')) {
     await closeScreen();
@@ -471,17 +491,17 @@ function manifestRows(resume) {
   };
   return [
     { kind: 'title', zh: '车队货单', en: 'CARAVAN  /  MANIFEST' },
-    { kind: 'text', zh: info.label + '  ·  ' + (stage.contract === 'rush' ? timeLimit(stage) + ' 秒内送达' : info.rule) + '  +' + info.bonus + ' 茶票' },
+    { kind: 'text', zh: english ? englishContract(stage.contract, timeLimit(stage), info.bonus) : info.label + '  ·  ' + (stage.contract === 'rush' ? timeLimit(stage) + ' 秒内送达' : info.rule) + '  +' + info.bonus + ' 茶票' },
     { kind: 'note', zh: editable ? '出驿 80 米内可换单换胎。过弯控速，车轮尽量留在路面。' : '货单已封签。到下一驿站后可以换单换胎。' },
     ...(editable ? [
       { kind: 'buttons', items: Object.entries(CONTRACTS).map(([id,item]) => ({
-        selected: stage.contract === id, icon: 'crate', text: active(stage.contract === id,item.label), onActivate: action(() => { stage.contract = id; })
+        selected: stage.contract === id, icon: 'crate', text: active(stage.contract === id, english ? cargoNames[id] : item.label), onActivate: action(() => { stage.contract = id; })
       })) },
       { kind: 'buttons', items: Object.entries(TYRES).map(([id,label]) => ({
-        selected: tyres === id, icon: 'tyre', text: active(tyres === id,label + '胎'), onActivate: action(() => { stage.tyres = id; convoy.setTyres(id); })
+        selected: tyres === id, icon: 'tyre', text: active(tyres === id, english ? tyreNames[id] : label + '胎'), onActivate: action(() => { stage.tyres = id; convoy.setTyres(id); })
       })) }
-    ] : [{ kind: 'text', zh: TYRES[tyres] + '胎  ·  完好度 ' + Math.ceil(stage.condition) + '%  ·  ' + convoy.cargo + ' 捆在车上' }]),
-    { kind: 'note', zh: '茶票 ' + balance + '   ·   本程印记 ' + stage.seals.length + '/7    ' + stage.seals.join('  ') },
+    ] : [{ kind: 'text', zh: english ? `${tyreNames[tyres]} tyres  ·  ${Math.ceil(stage.condition)}% intact  ·  ${convoy.cargo} bundles` : TYRES[tyres] + '胎  ·  完好度 ' + Math.ceil(stage.condition) + '%  ·  ' + convoy.cargo + ' 捆在车上' }]),
+    { kind: 'note', zh: english ? `${balance} vouchers  ·  Seals ${stage.seals.length}/7  ${stage.seals.map(s => sealNames[s]).join(' ')}` : '茶票 ' + balance + '   ·   本程印记 ' + stage.seals.length + '/7    ' + stage.seals.join('  ') },
     { kind: 'button', text: '继续上路', sub: 'Resume', primary: true, onActivate: resume }
   ];
 }
@@ -528,20 +548,20 @@ async function postWorkshop(index) {
   card = await openCard(ui.game, {
     semantics: ui.semantics, sound, name: '驿站整备', cardWidth: 650,
     rows: [
-      { kind: 'title', zh: '驿站整备  ·  ' + balance + ' 茶票' },
+      { kind: 'title', zh: english ? `Workshop  ·  ${balance} vouchers` : '驿站整备  ·  ' + balance + ' 茶票' },
       { kind: 'note', zh: '全路胎适合干路，泥地胎利涉水，雪地胎在冰雪中抓地更稳。' },
       { kind: 'buttons', items: Object.entries(TYRES).map(([id,label]) => ({
-        selected: stage.tyres === id, icon: 'tyre', text: named(stage.tyres === id, label + '胎'), onActivate: change(() => { stage.tyres = id; })
+        selected: stage.tyres === id, icon: 'tyre', text: named(stage.tyres === id, english ? tyreNames[id] : label + '胎'), onActivate: change(() => { stage.tyres = id; })
       })) },
-      { kind: 'text', zh: '药材限时 ' + timeLimit(stage) + ' 秒  ·  瓷器完好度 ≥ 94%' },
+      { kind: 'text', zh: english ? `Medicine: ${timeLimit(stage)} s  ·  Porcelain: at least 94% intact` : '药材限时 ' + timeLimit(stage) + ' 秒  ·  瓷器完好度 ≥ 94%' },
       { kind: 'buttons', items: Object.entries(CONTRACTS).map(([id,item]) => ({
-        selected: stage.contract === id, icon: 'crate', text: named(stage.contract === id,item.label), onActivate: change(() => { stage.contract = id; })
+        selected: stage.contract === id, icon: 'crate', text: named(stage.contract === id, english ? cargoNames[id] : item.label), onActivate: change(() => { stage.contract = id; })
       })) },
       ...(service ? [{ kind: 'button', text: '加固货箱  ·  16 茶票', sub: '+12% condition', onActivate: change(() => {
         if (!canRepair(stage, save.data.fleet?.tickets ?? 0)) return;
         stage.condition = Math.min(100, stage.condition + 12);
         stage.spent += 16;
-      }) }] : [{kind:'note',zh:'货物完好度 ' + Math.ceil(stage.condition) + '%  ·  货物受损后可用 16 茶票加固'}]),
+      }) }] : [{kind:'note',zh: english ? `Condition ${Math.ceil(stage.condition)}%  ·  Repairs cost 16 vouchers` : '货物完好度 ' + Math.ceil(stage.condition) + '%  ·  货物受损后可用 16 茶票加固'}]),
       { kind: 'button', text: '返回驿站', sub: 'Back', primary: true, onActivate: next }
     ]
   });
@@ -627,7 +647,7 @@ function pause(on, manifest = false) {
 async function restartFromStation() {
   journey = { ...(save.data.journey ?? journey) };
   setCargo(journey.cargo);
-  await restoreConvoy(startS(journey.station));
+  if (await restoreConvoy(startS(journey.station)) === false) return;
   state = 'drive';
   pause(false);
 }
@@ -772,15 +792,15 @@ async function stationCard(index) {
   card = await openCard(ui.game, {
     semantics: ui.semantics,
     sound,
-    name: station.name,
+    name: english ? station.english : station.name,
     cardWidth: 560,
     veil: 0.35,
     rows: [
-      { kind: 'title', zh: station.name, en: station.english },
-      { kind: 'text', zh: line.zh },
-      { kind: 'text', zh: `送到 ${cargo} 捆  ·  进账 ${journey.bill?.reward ?? 0} 茶票  ·  本段路印 ${journey.bill?.seals ?? 0}` },
+      { kind: 'title', zh: english ? station.english : station.name, en: station.english },
+      { kind: 'text', zh: english ? line.en : line.zh },
+      { kind: 'text', zh: english ? `${cargo} bundles · +${journey.bill?.reward ?? 0} vouchers · ${journey.bill?.seals ?? 0} seals` : `送到 ${cargo} 捆  ·  进账 ${journey.bill?.reward ?? 0} 茶票  ·  本段路印 ${journey.bill?.seals ?? 0}` },
       ...(journey.bill?.trail ? [{kind:'trail',zh:trailText(journey.bill.trail,english),strip:journey.bill.trail.strip,english}] : []),
-      { kind: 'note', zh: `已存档  ·  Saved    /    ${line.en}` },
+      { kind: 'note', zh: english ? "Progress saved at this post" : `已存档  ·  Saved    /    ${line.en}` },
       { kind: 'buttons', items: [
         { text: '扎营布置', onActivate: () => makeCamp(index) },
         { text: '整备与接单', onActivate: () => postWorkshop(index) }
@@ -818,7 +838,7 @@ async function makeCamp(index) {
     left: 20,
     rows: [
       { kind: 'title', zh: '扎营', en: 'Drag the handles to move or turn a piece' },
-      { kind: 'choice', text: '物件 · Piece', options: CAMP_PIECES.map((p) => [p.key, p.zh]), selected: selectedKey, onChange: (key) => (selectedKey = key) },
+      { kind: 'choice', text: '物件 · Piece', options: CAMP_PIECES.map((p) => [p.key, english ? p.en : p.zh]), selected: selectedKey, onChange: (key) => (selectedKey = key) },
       {
         kind: 'buttons',
         items: [
@@ -902,17 +922,17 @@ async function results(record) {
   card = await openCard(ui.game, {
     semantics: ui.semantics,
     sound,
-    name: story.title.zh,
+    name: english ? story.title.en : story.title.zh,
     cardWidth: 620,
     veil: 0.45,
     rows: [
-      { kind: 'title', zh: story.title.zh, en: story.title.en },
-      { kind: 'text', zh: `本程收入 ${stage.earned} 茶票 · 完好 ${Math.ceil(stage.condition)}% · 路印 ${stage.seals.length}/7` },
-      ...story.lines.flatMap((line) => [
+      { kind: 'title', zh: english ? story.title.en : story.title.zh, en: story.title.en },
+      { kind: 'text', zh: english ? `${stage.earned} vouchers · ${Math.ceil(stage.condition)}% intact · ${stage.seals.length}/7 seals` : `本程收入 ${stage.earned} 茶票 · 完好 ${Math.ceil(stage.condition)}% · 路印 ${stage.seals.length}/7` },
+      ...story.lines.flatMap((line) => english ? [{ kind: 'text', zh: line.en }] : [
         { kind: 'text', zh: line.zh },
         { kind: 'note', zh: line.en }
       ]),
-      { kind: 'note', zh: `送到 ${record.delivered}/${convoy.capacity} 捆 · 被抢 ${record.stolen} · 夺回 ${record.recovered} · 撞倒山匪 ${record.knocked} · 用时 ${Math.floor(record.seconds / 60)} 分 ${record.seconds % 60} 秒` },
+      { kind: 'note', zh: english ? `${record.delivered}/${convoy.capacity} delivered · ${record.stolen} lost · ${record.recovered} recovered · ${record.knocked} bandits · ${Math.floor(record.seconds / 60)}m ${record.seconds % 60}s` : `送到 ${record.delivered}/${convoy.capacity} 捆 · 被抢 ${record.stolen} · 夺回 ${record.recovered} · 撞倒山匪 ${record.knocked} · 用时 ${Math.floor(record.seconds / 60)} 分 ${record.seconds % 60} 秒` },
       { kind: 'button', text: '回到标题', sub: 'To the title', primary: true, onActivate: () => showTitle() }
     ]
   });
@@ -1101,7 +1121,7 @@ if (document.documentElement.requestFullscreen && typeof orientation?.lock === '
       await orientation.lock('landscape');
     } catch {
       if (entered && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-      document.querySelector('#rotate-help').textContent = '请关闭系统方向锁定，再转动手机。';
+      document.querySelector('#rotate-help').textContent = english ? 'Unlock screen rotation, then turn your phone.' : '请关闭系统方向锁定，再转动手机。';
     }
   });
 }
@@ -1181,6 +1201,7 @@ function filmFrame(t, dt) {
   }
 }
 
+updateOverlay = uiFrame;
 const direct = params.has('film') || params.has('s');
 await Promise.all([roadProgramsReady, direct ? null : showTitle()]);
 mark('title');
@@ -1202,7 +1223,7 @@ if (params.has('film')) {
   placeConvoy(filmStart);
   const words = document.createElement('div');
   words.id = 'film-words';
-  words.innerHTML = '<p class="place">高原驿站<span>PLATEAU STATION</span></p><p class="title">茶马古道<span>TEA HORSE ROAD</span></p>';
+  words.innerHTML = english ? '<p class="place">Plateau Station</p><p class="title">Tea Horse Road</p>' : '<p class="place">高原驿站<span>PLATEAU STATION</span></p><p class="title">茶马古道<span>TEA HORSE ROAD</span></p>';
   frame.append(words);
   ui.overlay.canvas.style.display = 'none';
   window.teaHorseRoadFilm = { seconds: FILM_SECONDS, frame: filmFrame, settle: (seconds) => { for (let t = 0; t < seconds; t += 1 / 30) filmFrame(0, 1 / 30); } };
@@ -1223,7 +1244,9 @@ if (params.has('film')) {
 }
 
 if (direct) await worldReady;
-globalThis.egretLaunch?.ready();
+await globalThis.egretLaunch?.ready();
+// Match the shared launch signal only after the live scene and controls are both present.
+window.egretGame = { get ready() { return startupReady && !globalThis.egretLaunch; } };
 
 // For tests and the curious, from the console.
 window.teaHorseRoad = {

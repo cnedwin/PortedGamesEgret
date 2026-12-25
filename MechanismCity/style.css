@@ -1,4 +1,6 @@
-/* The page is the canvas and nothing else: every control is drawn by the engine. */
+/* Boot recovery must stay readable when the engine cannot draw. */
+#load-failure:not([hidden]) { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; padding: 20px; gap: 20px; background: #09191b; color: #ffe3a5; font: 18px/1.6 serif; }
+#load-failure button { padding: 0 28px; min-height: 48px; color: #fff0c8; background: #803728; border: 1px solid #cda875; border-radius: 6px; font: inherit; }
 html, body { margin: 0; height: 100%; background: #0d1418; overflow: hidden; overscroll-behavior: none; }
 body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 #frame { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; }
@@ -39,7 +41,7 @@ noscript { position: fixed; inset: 0; display: grid; place-items: center; color:
   .touch-heading strong { font-size: 18px; }
   #touch-ammo { font-size: 13px; color: #d4c49e; }
   .touch-power output { color: #ffe5a7; font-variant-numeric: tabular-nums; }
-  .touch-power input { display: block; width: 100%; height: 40px; margin: 0; accent-color: #e2af68; touch-action: none; }
+  .touch-power input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #e2af68; touch-action: none; }
   .touch-clue-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 46px; }
   #touch-clue {
     min-height: 2.7em;
@@ -61,6 +63,15 @@ noscript { position: fixed; inset: 0; display: grid; place-items: center; color:
     line-height: 1.2;
     font-family: inherit;
   }
+  :lang(en) #portrait-controls .touch-options {
+    grid-template-columns: 1fr 1fr 1.08fr 1.32fr 1.32fr;
+    gap: 4px;
+  }
+  @media (max-width: 359px) {
+    #frame[data-screen="level"] #portrait-controls { margin-inline: 9px; padding-inline: 9px; }
+  }
+  :lang(en) #portrait-controls .touch-options button { font-size: clamp(12px, 3.6vw, 16px); padding-inline: 1px; }
+  :lang(en) #touch-ammo { white-space: nowrap; }
   #portrait-controls .touch-fire {
     min-height: 50px;
     border-color: #c89e63;

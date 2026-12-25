@@ -35,7 +35,8 @@ export function createView(game, { words, roman, parent, place }) {
     return node;
   }
   function label(text, x, y, size, color = IVORY, alignment = 'center') {
-    return game.text(text, { x, y, size, color, align: alignment, baseline: 'middle', bold: true, layer: layers.words });
+    return game.text(text, { x, y, size, color, align: alignment, baseline: 'middle', bold: true,
+      stroke: size >= 29 ? 2 : 1.25, strokeColor: INK, layer: layers.words });
   }
   const { hitX, laneY, laneTop, laneBottom, gaugeY, gaugeLeft, gaugeRight, spawnX } = LAYOUT;
   sprite((g) => drawLane(g, LAYOUT), layers.lane);
@@ -66,8 +67,11 @@ export function createView(game, { words, roman, parent, place }) {
     for (let x = 12; x < gaugeWidth; x += 12) rect(g, BRONZE, x, -3, 2, 6, 0.67);
   }, layers.lane, gaugeLeft, gaugeY);
   const gaugeFill = [CORAL, JADE].map((color) => sprite((g) => {
-    rect(g, color, 0, -5, gaugeWidth, 10);
-    rect(g, IVORY, 0, -5, gaugeWidth, 2, 0.59);
+    // A hard silk highlight stays two units high as the bar fills.
+    g.beginLinearGradientFill(0, -5, 0, 5, [
+      { offset: 0, color: IVORY }, { offset: .2, color: GOLD },
+      { offset: .2, color }, { offset: .8, color }, { offset: 1, color: INK }
+    ]).drawRect(0, -5, gaugeWidth, 10).endFill();
   }, layers.lane, gaugeLeft, gaugeY));
   const threshold = sprite((g) => {
     rect(g, IVORY, -1, -11, 2, 22);
@@ -186,7 +190,8 @@ export function createView(game, { words, roman, parent, place }) {
     const seal = sprite((g) => drawSeal(g, note), layers.notes);
     if (!note.roll && !note.big && note.kind === 'gong') seal.rotation = 45;
     const entry = { seal, note, scale: 0, look: lookOf(note), label: game.text('', {
-      bold: true, size: 24, color: IVORY, align: 'center', baseline: 'middle', layer: layers.labels
+      bold: true, size: 24, color: IVORY, align: 'center', baseline: 'middle',
+      stroke: note.big ? 1.1 : .85, strokeColor: note.kind === 'gong' ? 0x482112 : 0x400e1a, layer: layers.labels
     }) };
     if (note.roll) {
       entry.strip = sprite(drawStrip, layers.rolls);

@@ -1,11 +1,38 @@
 // Hand-built, articulated pilots. Each part is modelled in its own rest frame.
 import { Object3D, disposeSubtree3D, Mesh3D, createSphereGeometry3D, createStandardMaterial3D,
-  createTorusGeometry3D, createUnlitMaterial3D } from '@egret/engine/world3d';
+  createTorusGeometry3D, createUnlitMaterial3D, createCustomShader3D } from '@egret/engine/world3d';
 import { HEROES } from '../sim/heroes.mjs';
 import { Cast, TAU, joint, enamel, gold, gild, copper, iron, ink } from './atelier3d.mjs';
 
 const leather = 0x612f26, sky = 0x125196, red = 0xba2026, ivory = 0xffe6ba;
 const sides = [-1,1];
+
+// Keep the ascending chevrons on the shell during jumps and knockback.
+function phaseShield() {
+  const mat = createUnlitMaterial3D({
+    color:[0.14,0.76,1.66], opacity:0.24, blending:'additive', depthWrite:false
+  });
+  mat.shader = createCustomShader3D({
+    key: 'skyforge-phase-shield-v1', objectSpace: true, uniforms: [0,0,0,0],
+    glsl: `
+vec4 customFragment(vec4 base, vec3 p, vec3 n, vec2 uv) {
+  float rim = 1.0 - abs(objectNormal.z);
+  float wave = objectPosition.y + 0.32 * abs(objectPosition.x);
+  float band = smoothstep(0.72, 0.99, cos(wave * 8.0 - uCustom[0].x));
+  float charge = rim * rim + (0.16 + 0.55 * rim) * band;
+  return vec4(base.rgb * 0.38 + vec3(0.5, 2.6, 3.2) * charge, base.a);
+}`,
+    wgsl: `
+fn customFragment(base: vec4f, p: vec3f, n: vec3f, uv: vec2f) -> vec4f {
+  let rim = 1.0 - abs(objectNormal.z);
+  let wave = objectPosition.y + 0.32 * abs(objectPosition.x);
+  let band = smoothstep(0.72, 0.99, cos(wave * 8.0 - material.custom[0].x));
+  let charge = rim * rim + (0.16 + 0.55 * rim) * band;
+  return vec4f(base.rgb * 0.38 + vec3f(0.5, 2.6, 3.2) * charge, base.a);
+}`
+  });
+  return mat;
+}
 
 function goggles(b, x,y,z, r) {
   const ring = (c,s,a,d) => b.rod(c,[x,y,z+a*r],[x,y,z+d*r],s*r,s*r,24);
@@ -257,7 +284,8 @@ export function createHeroActor3D(actor, showcase=false) {
   const {barrel,spinner} = launcher(id,pivot,mat,detail);
   barrel.name = 'Barrel';
   const shield = new Mesh3D(createSphereGeometry3D({radius:1.302,widthSegments:16,heightSegments:10}),
-    createUnlitMaterial3D({color:[0.14,0.76,1.66],opacity:0.24,blending:'additive'}));
+    phaseShield());
+  shield.name = 'PhaseShield';
   shield.setPosition(0,0.96,0);
   root.addChild(shield);
   const frozen = new Mesh3D(createSphereGeometry3D({radius:1,widthSegments:6,heightSegments:5}),
@@ -283,7 +311,7 @@ export function createHeroActor3D(actor, showcase=false) {
       recoil = strength;
       flare = reducedMotion ? 0 : 0.134;
     },
-    sync(a,dt,t,active) {
+    sync(a,dt,t,active,reducedMotion=false) {
       root.visible = a.alive;
       if (!a.alive) return;
       if (!showcase) root.setPosition(a.x,a.y,0);
@@ -311,6 +339,7 @@ export function createHeroActor3D(actor, showcase=false) {
       barrel.setPosition(-recoil,0,0);
       spinner.setRotation(0,0,-t*(active?14:6));
       shield.visible = !showcase && a.shieldTurns>0;
+      if (shield.visible) shield.material.shader.uniforms[0] = reducedMotion ? 0 : t * 3;
       frozen.visible = !showcase && a.frozenTurns>0;
       ring.visible = active && !showcase;
       const pulse = 1+Math.sin(t*5.2)*0.063;

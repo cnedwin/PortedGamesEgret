@@ -1,5 +1,32 @@
 # 品质验收 · Quality — Operation Cutoff · 断流行动
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+资源下载期间可以改设置和查看按键，部署仍等待三维场景和显卡准备。L1 仅代表可操作的简报。
+
+Settings and help are usable during the download. Deployment still waits for the full world. L1 measures the interactive briefing only.
+
+1280×800 英文冷启动两次，简报约 1.35–1.62 秒可用，完整场景约 6.72–7.82 秒就绪。下载中打开设置，预热结束时仍停留在设置。独立四秒采样 p95 为 8.3 毫秒，仍有一帧 929.5 毫秒。两次对照与两次分片试验按 A/B/B/A 顺序运行，着色程序准备后到预绘结束的间隔分别为 888、828、755、790 毫秒。单独拆分几何上传没有稳定缩短这段等待，未保留该试验。
+
+Two English cold starts at 1280×800 opened the briefing at 1.35–1.62 s and finished scene preparation at 6.72–7.82 s. Settings stayed open through warmup. A separate four-second sample measured p95 8.3 ms with a 929.5 ms outlier. Control and sliced geometry trials ran in A/B/B/A order. The final warm draw interval after preparation took 888, 828, 755 and 790 ms. The ranges overlap, so the experimental geometry path was removed.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 50.1 ms over 230 frames
+- 限速首屏 / L1 — 6.1 s to the first playable screen, 4.1 MB
+- 本次未达标的自动项 / Failed automated checks — F1, L1
+
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 211/211，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **GPU**，通用 verify **TIME**，自动品质 **F1,I1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 83.4 ms over 141 frames
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — html lang "zh-CN", Chinese left: 断流行动
+
 ## 启动恢复 · Startup recovery (2026-12-21)
 
 Windows Chrome 159.0.8154.108，无头模式。用本地 Pages 副本注入故障，未在反馈玩家的电脑和网络上验证。 · Headless Windows Chrome 159.0.8154.108. Faults were injected into a local Pages export. The reporting PCs and networks were not tested.

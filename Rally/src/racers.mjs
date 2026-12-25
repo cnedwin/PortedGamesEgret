@@ -9,6 +9,8 @@ import {
   Object3D,
   createLatheGeometry3D,
   createSphereGeometry3D,
+  createSdfGeometry3D,
+  sdfSweep,
   createStandardMaterial3D,
   createTorusGeometry3D,
   createUnlitMaterial3D,
@@ -542,6 +544,12 @@ const goldBell = createUnlitMaterial3D({
 const JADE_RING = createTorusGeometry3D({ radius: 1, tube: 0.06, radialSegments: 8, tubularSegments: 40 });
 // Neutral vertex color lets the charm use the opaque programs already drawn by the karts.
 JADE_RING.setAttribute('color', new Attribute3D(new Float32Array(JADE_RING.vertexCount * 3).fill(1), 3));
+// A tapered gold cloud scroll, read from the chase camera. Bake it into
+// the cloud once so every racer shares one mesh and one draw per item.
+const curl = createSdfGeometry3D(sdfSweep([
+  [-.68,-.17,.19],[-.32,-.22,.04],[.18,-.17,0],[.42,.08,0],
+  [.29,.35,0],[.02,.32,0],[-.03,.15,0],[.12,.10,0]
+], [.15,.15,.135,.11,.09,.08,.07,.055]), { resolution: 20, occlusion: 0 });
 const CLOUD = build([
   [SPHERE, [0, 0, 0], [1.5, 0.5, 1.9], WHITE],
   [SPHERE, [1.0, 0.1, 0.7], [0.8, 0.45, 0.9], WHITE],
@@ -549,9 +557,9 @@ const CLOUD = build([
   [SPHERE, [0.7, 0.12, -1.1], [0.8, 0.45, 0.8], WHITE],
   [SPHERE, [-0.6, 0.1, -1.3], [0.9, 0.5, 0.8], WHITE],
   [SPHERE, [0, 0.2, 1.7], [0.7, 0.4, 0.6], WHITE],
-  // The curl at the back of a painted cloud.
-  [TORUS, [0, 0.25, -2.0], [0.4, 0.4, 0.5], 0xf2c230, [0, HALF, 0]],
+  [curl, [0, .20, -2.06], 1, 0xf2c230],
 ]);
+curl.dispose();
 const cloudMaterial = createStandardMaterial3D({ color: 0xffffff, vertexColors: true, roughness: 0.9 });
 cloudMaterial.setEmissive([1, 1, 1]);
 cloudMaterial.emissiveIntensity = 0.35;
@@ -675,6 +683,7 @@ export function createKartModel(racerIndex, trackModels = {}) {
   });
   // The somersault cloud under the wheels.
   const cloud = new Mesh3D(CLOUD, cloudMaterial);
+  cloud.name = 'Somersault cloud';
   cloud.castShadow = false;
   cloud.visible = false;
   node.addChild(cloud);

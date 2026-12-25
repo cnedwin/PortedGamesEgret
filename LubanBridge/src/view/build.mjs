@@ -19,7 +19,7 @@ import { benchLayout, instruments, markStroke, materialButton, recorder } from '
 import { deckStatus, suggestStep } from '../sim/coach.mjs';
 import { canBegin, compareTrial, trialOf, crossingLog, snapPoint, targetsOf } from '../sim/workshop.mjs';
 import { C, hitBox } from './kit.mjs';
-import { lay, paintBoat, paintDebris, paintGrid, paintMember, paintPart, paintPier, paintPontoon, paintScenery, showStrain } from './paint.mjs';
+import { lay, paintBoat, paintDebris, paintGrid, paintMember, paintPart, paintPier, paintPontoon, paintScenery, showStrain, strainInk } from './paint.mjs';
 
 /** Break text into lines of at most `width` stage units at `size`: Chinese by the character, English by the word. */
 export function wrap(text, width, size) {
@@ -332,7 +332,7 @@ export async function buildScreen(app, layer, levelId, resume) {
   function setMode(next) {
     mode = next;
     for (const [id, b] of toolButtons) if (['draw', 'erase', 'pontoon', 'pier'].includes(id)) b.setOn(id === mode);
-    for (const b of matButtons) b.setOn(mode === 'draw' && b.material === material);
+    for (const b of matButtons) b.setOn(mode === 'draw' && b.materialId === material);
     start = null;
     clearGhost();
   }
@@ -617,6 +617,7 @@ export async function buildScreen(app, layer, levelId, resume) {
     clearGhost();
   }
   const scope = game.engine.createScope();
+  const warning = strainInk(scope);
   if (game.browser?.pointer)
     scope.use(
       createGestures({
@@ -861,7 +862,7 @@ export async function buildScreen(app, layer, levelId, resume) {
         pose[2] = b.x;
         pose[3] = b.y;
       }
-      showStrain(s, t.strain(m));
+      showStrain(s, t.strain(m), warning);
     });
     // Creaking when the frame works hard.
     readout.update(running.time, peak, report, running.carts.length, force);

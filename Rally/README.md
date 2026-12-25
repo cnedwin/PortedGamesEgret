@@ -146,6 +146,8 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/world3d` · `sdfSweep` (7.4) | 筋斗云的金色尾纹沿曲线收尖，所有车手共享合并后的网格。 · A tapered gold scroll curls behind the somersault cloud. Every racer shares the merged mesh. | `src/racers.mjs` |
+| `@egret/engine` · `Graphics.beginLinearGradientFill` (7.5) | 三段漂移槽各自标出蓄满端，松开加速时沿用同一组刻度。 · Each drift segment marks its release threshold and keeps that mark during the turbo readout. | `src/ui/race-hud.mjs` |
 | `CatmullRomCurve3D` 闭合曲线，等距取样 · closed curve, sampled at equal distances | 赛道中心线 · The circuit's centre line | `src/track.mjs` |
 | `createGeometry3D` 沿赛道生成的带状网格 · strips generated along the track | 路面、路肩、围墙、桥面 · Road, kerbs, walls, bridge deck | `src/scenery.mjs` |
 | 白鹭 glTF 加载器读取内嵌 PBR 贴图的 GLB，也支持带顶点色的程序网格 · Egret's glTF loader reads GLBs with embedded PBR textures alongside vertex-coloured procedural meshes | 车手、座驾、地标与道具 · Racers, karts, landmarks and props | `src/track-models.mjs` |
@@ -184,6 +186,8 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 
 ## 已验证 · Verified
 
+- 白鹭 7.5.0 · 在 Windows 的无头 Chromium 156（WebGL2、SwiftShader）中单独绘制并回读带筋斗云的赛车。此项未覆盖真机性能。 · On Windows, headless Chromium 156 with WebGL2 and SwiftShader rendered a kart on its somersault cloud in isolation and read back the pixels. Device performance was outside this check.
+
 - 2026-12-15 江南烟雨重制版通过 82 项 Node 测试。桌面浏览器跑完三条赛道，复跑计时挑战核对影车和最快圈。iPhone 复测方法和实测值见 [QUALITY.md](QUALITY.md)。 · 82 Node checks passed. Desktop runs covered all three circuits and repeat time trials. See QUALITY.md for the iPhone test method and results.
 
 ### 早期版本记录 · Earlier builds
@@ -199,6 +203,8 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 - 正式 `test/accept.mjs` 在硬件浏览器通过53/53，包含四状态八次旋转、赛中双语、原生键盘和模拟手柄、实际道具使用、重赛与载入故障重试；三份审核过的静态截图基线正常对照。 · The formal hardware-browser acceptance passed 53/53, including eight orientation changes in four states, live bilingual UI, keyboard/simulated pad, real item use, rematch and actual resource-failure Retry; all three reviewed screenshot references were compared.
 
 ## 已知问题 · Known issues
+
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 湖面倒影每三帧才更新一次，快速转弯时倒影会略微滞后。 · The lake's reflection updates every third frame, so it lags a little in fast turns.
 - 2026-11-27 自动品质验收更新（[QUALITY.md](QUALITY.md)）：15/16 通过，仅 F1 在 SwiftShader 软件渲染下为 p95 1509.8 ms（13帧；3D 赛道的无显卡耗时），不可作为真机帧率。PC RTX 5090 同引擎旧/新 UI 的整圈 p95 都为 4.3 ms。 · Automated quality: 15/16; F1 remains 1509.8 ms (13 frames) in SwiftShader software rendering, not physical GPU performance; on the RTX 5090 PC, the old and native UI each measured 4.3 ms p95 during a full lap.
@@ -242,9 +248,13 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 
 ## 引擎副本 · Engine copy
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+更新源码或引擎后，在仓库根目录运行 `node tools/field-bundle.mjs Rally`，再运行 `node --test tools/field-bundle.test.mjs`。启动包和源文件共用资源路径。用 `?modules=1` 单独复测源模块。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
+After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs Rally` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
+
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
 
 官方生成命令（从引擎 8ef4cf3a 的检出目录运行，入口以 SOURCE.md 为准）：
 

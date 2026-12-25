@@ -10,6 +10,8 @@ import {
   createGeometry3D,
   createGlassMaterial3D,
   createJelly3D,
+  createSdfGeometry3D,
+  sdfSweep,
   createSphereGeometry3D,
   createTorusGeometry3D,
   createStandardMaterial3D,
@@ -281,26 +283,25 @@ function collar(tint) {
   ]);
 }
 
-// The scarf tails spring as one piece behind the shoulder.
+// Mesh two folded scarf tails once for the cast. Both bend from the
+// shoulder, carrying the blossom on the rear face of the longer wave.
+const silkWave = createSdfGeometry3D(sdfSweep([
+  [0,0,0],[-.17,-.06,.01],[-.38,.05,-.045],[-.54,.12,-.14],[-.65,.035,-.15]
+], [.066,.088,.11,.101,.075], { facing: [0,0,1], aspect: .50 }), { resolution: 15, occlusion: 0 });
+const silkFold = createSdfGeometry3D(sdfSweep([
+  [0,0,0],[-.15,-.095,.046],[-.33,-.125,.01],[-.48,-.09,-.035]
+], [.055,.075,.091,.06], { facing: [0,0,1], aspect: .58 }), { resolution: 11, occlusion: 0 });
 function silk(tint) {
-  const cloth = buildShape([
-    [smallBall, [-0.31, 0.047, -0.03], [0.42, 0.119, 0.059], tint, [0, -0.16, -0.15]],
-    [smallBall, [-0.212, -0.088, 0.01], [0.31, 0.093, 0.046], tint, [0, -0.12, 0.3]],
+  return buildShape([
+    [silkWave, [0,0,0], 1, tint],
+    [silkFold, [0,0,0], 1, tint],
     ...[0, 1, 2, 3, 4].map((i) => [
       fleck,
-      [-0.536 + 0.044 * Math.cos(i * 1.257), 0.085 + 0.044 * Math.sin(i * 1.257), -0.164],
+      [-0.536 + 0.044 * Math.cos(i * 1.257), 0.116 + 0.044 * Math.sin(i * 1.257), -0.187],
       0.028,
       0xffd657,
     ]),
   ]);
-  const p = cloth.getAttribute('position').data;
-  for (let i = 0; i < p.length; i += 3) {
-    p[i + 1] += 0.067 * Math.sin(p[i] * 10);
-    p[i + 2] += 0.057 * Math.cos(p[i] * 9);
-  }
-  cloth.computeNormals();
-  cloth.invalidateBounds();
-  return cloth;
 }
 
 const trimmings = new WeakMap();
@@ -538,6 +539,7 @@ export function createPanda(skin, jelly = true) {
   const mouth = detail(grin, ink, 0, -0.173, 0.6, 0.088, 0.046, 1, head);
   const scarf = detail(decorations.collar, enamel, 0, 0.136, 0, 1, 1, 1);
   const ribbon = detail(decorations.silk, enamel, -0.325, 0.148, -0.285, 1, 1, 1);
+  ribbon.name = 'Festival scarf tails';
   const armL = new Object3D(),
     armR = new Object3D(),
     legL = new Object3D(),

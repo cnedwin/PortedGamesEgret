@@ -136,7 +136,8 @@
         "@egret/engine/web/screen": "./vendor/engine/dist/web/screen.js",
         "@egret/engine/web/view": "./vendor/engine/dist/web/view.js",
         "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
-        "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js"
+        "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
+        "@egret/engine/shader2d": "./vendor/engine/dist/web/shader2d.js"
       }
     }
   </script>
@@ -144,6 +145,6 @@
 <body>
   <p id="loading">备料中 · Gathering timber</p>
   <noscript>这个游戏需要 JavaScript · This game needs JavaScript.</noscript>
-  <script type="module" src="src/main.mjs"></script>
+  <script type="module">await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=74c5f7f7ec0472a4');</script>
 </body>
 </html>

@@ -106,6 +106,28 @@ test('native title fits the presentation pixels without an unbounded phone targe
   assert.equal(titleDensity(3840,2160,2),2);
 });
 
+test('portrait phones keep three full-width, readable visual choices and the language row in reach',async()=>{
+  const {planView}=await import('@egret/engine/web/view');
+  const {buildSettings}=await import('../web/jyx2/ui/native/screens.mjs');
+  const {visualOptions}=await import('../web/jyx2/ui/native/preferences.mjs');
+  for(const language of ['zh','en'])for(const [width,height] of [[320,568],[390,844]]){
+    const words=createShellWords({language});
+    const screen={x:0,y:0,width:width/.8,height:height/.8};
+    const safe={...screen,y:44/.8,height:(height-78)/.8};
+    const v=planView(buildSettings({words,visualOptions}),{orientation:'portrait',form:'phone',screen,safe});
+    const part=name=>v.parts[v.names.get(name)];
+    const body=part('settings-body').rect;
+    let bottom=body.y;
+    for(const name of ['visual-jyx2','visual-enhanced','visual-classic','sound','language-en']){
+      const {rect:r,part:{size}}=part(name);
+      assert.ok(r.y>=bottom&&r.height*.8>=44&&r.y+r.height<=body.y+body.height,name);
+      if(name.startsWith('visual-'))assert.ok(size*.8>=16&&r.width>body.width*.9,name);
+      bottom=r.y+r.height;
+    }
+    assert.ok(bottom<=part('apply').rect.y);
+  }
+});
+
 test('short Safari landscape keeps audio and language controls above the fixed footer',async()=>{
   const {planView}=await import('@egret/engine/web/view');
   const {buildSettings}=await import('../web/jyx2/ui/native/screens.mjs');

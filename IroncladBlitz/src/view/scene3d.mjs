@@ -391,7 +391,7 @@ export async function createBattleScene3D(canvas, {
             scene.addChild(actor.root);
             tankActors.set(t.id, actor);
           }
-          actor.sync(t, world.time);
+          actor.sync(t, world.time, reduced);
 
           if (t.alive && t.speed > 0.8) {
             const prevTrack = trackAcc.get(t.id) ?? 0;

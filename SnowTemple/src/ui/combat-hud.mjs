@@ -155,10 +155,16 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
     demoText.setText(t('格挡 → 金环亮起 → 出枪'));skipText.setText(t('收起')+(geometry.touch?'':' · H'));
     cue.setText(t(text)+(geometry.touch?'':' · '+trKey(press?'attack':'guard')));
     const g=dial.graphics;
-    g.clear().lineStyle(2,DIM,.42).drawCircle(26,31,18).lineStyle(0);
+    g.clear();
+    g.smoothing = .5;
+    g.lineStyle(2,DIM,.42).drawCircle(26,31,18).lineStyle(0);
     if(press){
       const span=reducedMotion?1:Math.max(.05,(1.5-age)/.85);
-      g.beginFill(GOLD,.24).drawCircle(26,31,15).endFill().lineStyle(4,GOLD,1)
+      // The bright core appears only during the counter window. The arc
+      // keeps its original duration and radius even under reduced motion.
+      g.beginRadialGradientFill(26,31,11,[
+        {offset:0,color:0xffefb6,alpha:.76},{offset:1,color:GOLD,alpha:.18}
+      ]).drawCircle(26,31,15).endFill().lineStyle(4,GOLD,1)
         .drawArc(26,31,18,-Math.PI/2,-Math.PI/2+span*2*Math.PI).lineStyle(0);
     }
   }
@@ -233,6 +239,7 @@ export async function createCombatHud(host,input,{onUiSound=()=>{},locale,motion
       shown(meter,seen&&progress>0);
       if(entry.arcKey!==arcKey){
         entry.arcKey=arcKey;const g=meter.graphics;g.clear();
+        g.smoothing=.5;
         if(seen&&progress>0){g.lineStyle(2.5,ready?GOLD:FROST,.95,{caps:'round'});
           if(progress>=1)g.drawCircle(size/2,size/2,size/2-2.2);
           else g.drawArc(size/2,size/2,size/2-2.2,-Math.PI/2,-Math.PI/2+progress*Math.PI*2);

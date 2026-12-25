@@ -55,10 +55,17 @@ export function createPictures(game) {
    * Load pictures together as one engine asset group, four at a time, and hold them while `scope` lives: a case's
    * pictures are fetched and decoded once when it opens, and each `image` of them after that is at hand.
    */
-  async function group(urls, scope) {
+  async function group(urls, scope, onScroll) {
     const held = game.engine.createAssetGroup(scope, urls.map((url) => createAssetRef(picture, url)), { concurrency: 4 });
     try {
-      await held.ready;
+      const leases = await held.ready;
+      // Keep card close-ups in the asset group, but only send the open scroll
+      // (or the title painting) to the device before it becomes interactive.
+      const visible = onScroll ? leases.filter((_, i) => onScroll.has(urls[i])) : leases;
+      if (held.state === 'ready' && visible.length && game.browser?.prepareTextures) {
+        // A refusal still permits ordinary on-demand uploads, also in mini games.
+        await game.browser.prepareTextures(visible).catch(() => false);
+      }
       return true;
     } catch (cause) {
       // One picture that cannot be had fails the group; each is then asked for alone, and only that one is missing.

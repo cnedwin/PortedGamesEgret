@@ -49,6 +49,7 @@ The original 48-second stereo score alternates plucked guqin and a xiao-like mel
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/shader2d` · `setShaderParameter` (7.5) | 受力超过七成时出现警示斜纹，拉压方向相反，中间留出力向箭头，卸载后消退 · Above 70% strain, opposite hatching marks tension and compression. The centre stays clear for the arrows and the marks vanish as the load falls. | `src/view/paint.mjs` |
 | `@egret/engine/play` `play` | 一次调用建好画布、舞台、按键、按需渲染、横竖屏 · one call for the canvas, stage, keys, on-demand rendering and both orientations | `src/main.mjs` |
 | `@egret/engine/physics2d` `createPhysicsWorld`, `addJoint` | 车轮、车与牲口间的杆和绳、跟着桥身走的桥面运动刚体、落水的碎木石 · wheels, the rods and ropes between carts and beasts, kinematic deck bodies following the frame, broken timber and stone | `src/sim/run.mjs` |
 | `@egret/engine/web/gestures` `createGestures` | 拖动搭杆、长按拆、双指缩放平移、双击复位 · drag to lay, long press to take down, pinch to zoom and pan, double tap to fit | `src/view/build.mjs` |
@@ -80,6 +81,8 @@ The December workshop build passed 53 Node checks, 24 browser checks, five inter
 - `node tools/quality.mjs LubanBridge`：结果见 [QUALITY.md](QUALITY.md)。 · Results in [QUALITY.md](QUALITY.md).
 
 ## 已知问题 · Known issues
+
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 初版软件渲染（SwiftShader）试通曾测得较高帧时间，静止背景每帧重画（ENGINE-NOTES 第 4 条）；本次实机采样见 QUALITY。本次没有把旧软件渲染数字当作新版实机结果。 · The earlier software-rendered crossing was slower (ENGINE-NOTES item 4); current physical-device samples are in QUALITY, separate from the old software baseline.
 - 本次真机覆盖第一关而非 25 关全程；全部关卡的参考解和失败解由 Node 规则测试验证。数字音频不是扬声器实听；人工手指、实体手柄、微信开发者工具和其他型号仍未验收。 · Device coverage is the first level, not all 25 levels; every level's reference and failure are tested in Node. Digital audio is not a speaker-listening test; manual finger play, a physical gamepad, WeChat DevTools and other models are not covered.
@@ -118,9 +121,13 @@ The December workshop build passed 53 Node checks, 24 browser checks, five inter
 
 ## 引擎副本 · Engine copy
 
-引擎提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1，见 `vendor/SOURCE.md`），在引擎仓库用 `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <入口…>` 生成。用到的入口：`@egret/engine`、`play`、`kit`、`web/kit`、`ui/semantics`、`web/semantics`、`physics2d`、`web/gestures`、`web/hover`、`web/screen`、`web/view`、`ui/testing`、`audio`、`web/audio`。
+更新源码或引擎后，在仓库根目录运行 `node tools/field-bundle.mjs LubanBridge`，再运行 `node --test tools/field-bundle.test.mjs`。启动包和源文件共用资源路径。用 `?modules=1` 单独复测源模块。
 
-Engine commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1, see `vendor/SOURCE.md`), made in the engine repository with `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <entries…>`. Entries used: `@egret/engine`, `play`, `kit`, `web/kit`, `ui/semantics`, `web/semantics`, `physics2d`, `web/gestures`, `web/hover`, `web/screen`, `web/view`, `ui/testing`, `audio`, `web/audio`.
+After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs LubanBridge` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
+
+引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0，见 `vendor/SOURCE.md`），在引擎仓库用 `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <入口…>` 生成。用到的入口：`@egret/engine`、`play`、`kit`、`web/kit`、`ui/semantics`、`web/semantics`、`physics2d`、`web/gestures`、`web/hover`、`web/screen`、`web/view`、`ui/testing`、`audio`、`web/audio`、`shader2d`。
+
+Engine commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0, see `vendor/SOURCE.md`), made in the engine repository with `node tools/vendor-game.mjs ../PortedGamesEgret/LubanBridge <entries…>`. Entries used: `@egret/engine`, `play`, `kit`, `web/kit`, `ui/semantics`, `web/semantics`, `physics2d`, `web/gestures`, `web/hover`, `web/screen`, `web/view`, `ui/testing`, `audio`, `web/audio`, `shader2d`.
 
 ## 开发 · Development
 

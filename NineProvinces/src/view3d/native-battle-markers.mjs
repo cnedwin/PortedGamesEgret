@@ -96,17 +96,19 @@ function makePlate(host,layer,id,portraits,onTap,onFocus){
 }
 function makeFloater(game,layer){
  const root=game.sprite(undefined,layer);root.visible=false;root.touchEnabled=root.touchChildren=false;
- const shadow=game.text('',{layer:root,align:'center',baseline:'middle',bold:true,fontFamily:'serif',color:0x20190c});
- const label=game.text('',{layer:root,align:'center',baseline:'middle',bold:true,fontFamily:'serif'});
+ // The underprint shares the glyph raster, so the moving word and its
+ // shadow resolve together even as a slot changes hands.
+ const label=game.text('',{layer:root,align:'center',baseline:'middle',bold:true,fontFamily:'serif',
+   stroke:1,strokeColor:0x20190c,shadow:{color:0x20190c,alpha:.88,offsetX:1,offsetY:2,blur:1}});
  let styleKey='',words='',paintKey='';
  return {root,show(event,style){
    const next=[style.size,style.colour,style.brush].join(':');
    if(next!==styleKey){
-     styleKey=next;label.size=shadow.size=style.size;
-     label.color=style.colour;shadow.x=1;shadow.y=2;
+     styleKey=next;label.size=style.size;
+     label.color=style.colour;
      root.graphics.clear();paintKey='';
    }
-   if(words!==event.text){words=event.text;label.text=shadow.text=words;}
+   if(words!==event.text){words=event.text;label.text=words;}
    root.visible=true;
   },extent(event,style){
     const width=Math.ceil(Math.max(label.getBounds().width,Array.from(event.text).reduce((n,ch)=>n+(/[\u3000-\uffff]/u.test(ch)?style.size:style.size*.85),0))+12);
@@ -118,7 +120,7 @@ function makeFloater(game,layer){
     const g=root.graphics;g.clear();
     if(style.brush)g.beginFill(0x14272a,.76).drawRoundRect(-extent.width/2,-extent.height/2,extent.width,extent.height,5).endFill();
     if(style.kind==='rout')g.lineStyle(1,0xc7bca5,.9).moveTo(-extent.width/2,-extent.height/2).lineTo(extent.width/2,-extent.height/2).lineStyle(0);
-  },hide(){root.visible=false;label.text=shadow.text='';words='';}};
+  },hide(){root.visible=false;label.text='';words='';}};
 }
 export function createNativeBattleMarkers(host,{camera,canvasRect,units,shown,colours,side,onTap,onHover,onFocus,visible=()=>true}){
  const {game}=host,plateLayer=createNativeScreenMarkers3D({game:game.browser,canvas:game.canvas,sceneCanvas:host.view.renderer.canvas,camera,parent:game.ui,semantics:host.semantics}),fxLayer=game.sprite(undefined,game.ui);

@@ -79,6 +79,7 @@ rules and runaway numbers, while feel and difficulty still need people to play.
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/shader2d` · `setShaderParameter` | 金光随上弦进度填入弩身，连锁符的第四发转成紫色。减弱动态时仍保留闪电标记 · Gold follows the reload along the stock. Every fourth shot with the chain ward turns violet and keeps a lightning mark in reduced motion | `src/view/crossbow.mjs`, `src/view/field.mjs` |
 | `createBrowserGame`（`@egret/engine/web/game`） | 画布、帧循环、指针和键盘；后端 `auto`：有 WebGPU 适配器就用 WebGPU，否则 WebGL2，`?backend=webgl2` 可指定；`?stats` 显示帧时间面板 · the canvas, loop, pointer and keys; WebGPU where the browser has an adapter, else WebGL2; `?stats` shows the frame panel | `src/main.mjs` |
 | `@egret/engine/webgpu`、`@egret/engine/webgl2` | 两个后端都在引擎副本里，由 `createBrowserGame` 按浏览器选用 · both backends are in the copy, chosen by `createBrowserGame` | `vendor/importmap.json` |
 | `createSpriteSheet`、`Bitmap`（`@egret/engine`） | 一张图集上的邪祟、影子、符箭、魂珠、裂痕，从对象池取用，合成一批绘制 · haunts, shadows, bolts, souls and cracks from one atlas, pooled and drawn as one batch | `src/view/field.mjs` |
@@ -112,6 +113,8 @@ rules and runaway numbers, while feel and difficulty still need people to play.
 - Galaxy Z Fold7 的 Chrome 原生竖屏使用 WebGPU。从标题打开第一夜，触摸拖动符弩、暂停继续、自然升级选符和满雷施放均通过。首夜开场 90 帧样本的帧间隔 p95 为 16.7 ms。 · Chrome on a physical Galaxy Z Fold7 used WebGPU in native portrait. Touch steering, pause and resume, a naturally earned ward and a full Thunder seal passed in the opening of night one. The opening 90-frame sample had a 16.7 ms p95.
 
 ## 已知问题 · Known issues
+
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 手机整夜通关、中端设备后期帧时间、切回后台后的声音和计时仍待实机复测。 · Full nights on a phone, late-game frame pacing on midrange devices, and audio and clocks after backgrounding remain to be checked.
 - 手柄只在代码里接上了：十字键、摇杆、A、B、Start 和震动没有用真手柄试过。 · The gamepad is wired in code only; the d-pad, stick, A, B, Start and the rumble have not been tried with a real pad.
@@ -157,11 +160,11 @@ rules and runaway numbers, while feel and difficulty still need people to play.
 
 ## 引擎副本 · Engine copy
 
-- 引擎提交 · Engine commit：`bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1，与 `vendor/SOURCE.md` 一致 · as in `vendor/SOURCE.md`）。
+- 引擎提交 · Engine commit：`cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0，与 `vendor/SOURCE.md` 一致 · as in `vendor/SOURCE.md`）。
 - 生成命令 · Made with（在引擎仓库里 · in the engine repository）：
 
 ```sh
-node tools/vendor-game.mjs ../PortedGamesEgret/NightWardens @egret/engine @egret/engine/ui @egret/engine/ui/semantics \
+node tools/vendor-game.mjs ../PortedGamesEgret/NightWardens @egret/engine @egret/engine/shader2d @egret/engine/ui @egret/engine/ui/semantics \
   @egret/engine/web/semantics @egret/engine/kit @egret/engine/web/kit @egret/engine/web/game @egret/engine/audio \
   @egret/engine/web/audio @egret/engine/text @egret/engine/web/text @egret/engine/particles @egret/engine/animation \
   @egret/engine/layout @egret/engine/input/gamepad @egret/engine/web/gamepad @egret/engine/webgpu @egret/engine/webgl2

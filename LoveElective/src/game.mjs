@@ -62,6 +62,13 @@ export async function createGame(parent, options) {
   game.setLang = (lang, persist = true) => {
     game.lang = /^zh(?:[-_]|$)/i.test(lang) ? 'zh' : 'en';
     document.documentElement.lang = game.lang === 'zh' ? 'zh-TW' : 'en';
+    document.title = game.L(['心動選修課', 'Love Elective']);
+    const description = game.L([
+      '心動選修課：點選或輕觸畫面操作，按空白鍵或換行鍵繼續對話。',
+      'Love Elective: click or tap to play. Press Space or Enter to continue.',
+    ]);
+    parent.setAttribute('aria-label', description);
+    stage.canvasElement.setAttribute('aria-label', description);
     if (persist) game.savePrefs();
   };
   game.setLang(game.lang, false);

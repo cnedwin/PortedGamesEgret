@@ -6,6 +6,7 @@
 // call or a win. The hand and the flying tiles are Bitmaps cut from one atlas texture by sourceRect; never more than
 // about twenty at once, cheap even with software rendering. Tiles at rest on the table are felt.mjs's, underneath.
 import { Bitmap } from '@egret/engine';
+import { createShader2D, createShaderMaterial2D, prepareShaders2D } from '@egret/engine/shader2d';
 import { handSlots, STAGE } from './layout.mjs';
 import { BACK, CELL, TILE, frameOf } from './tiles.mjs';
 
@@ -53,11 +54,48 @@ function drawCallPulse(g, kind, color, radius) {
   }
 }
 
+// The glaze follows the cropped ivory edges, leaving the suit and pips alone.
+// It stays still and uses no screen copy on the on-demand table.
+export const glazeShader = {
+  name: 'Ivory rim',
+  uniforms: { rim: { type: 'color', value: 0xffc16c } },
+  fragment: `vec4 customFragment(vec4 color, vec2 uv) {
+    float side = abs(uv.x - 0.5);
+    float cap = abs(uv.y - 0.44);
+    float border = max(smoothstep(0.37, 0.45, side), smoothstep(0.34, 0.42, cap));
+    float ivory = smoothstep(0.53, 0.78, color.g);
+    return vec4(mix(color.rgb, rim, border * ivory * 0.74), color.a);
+  }`
+};
+
+export async function prepareGlaze(game) {
+  const glaze = createShaderMaterial2D(game.scope, { shader: createShader2D(glazeShader) });
+  const [report] = await prepareShaders2D(game, [glaze]).catch(() => []);
+  if (report?.state === 'ready') return glaze;
+  glaze.dispose();
+  return null;
+}
+
+export function tintTile(bitmap, glaze, raised, index, ready) {
+  if (!glaze) return;
+  const tint = index === 1 ? 0x28bda8 : index === 0 ? 0xff7848 : raised ? COPPER : ready ? 0xffcd45 : null;
+  if (tint === null) {
+    if (bitmap.material) {
+      bitmap.setShaderParameter('rim', undefined);
+      bitmap.material = null;
+    }
+    return;
+  }
+  bitmap.material = glaze;
+  bitmap.setShaderParameter('rim', tint);
+}
+
 /** A table-owned root; play itself and its canvas never turn. */
-export function createView(game, lease) {
+export function createView(game, lease, glaze) {
   // The table is fixed to the stage, not a camera. Native UI placement also updates during pause.
   // A paused world layer retains its old design offset until the clock resumes (ENGINE-NOTES 11).
   const root = game.sprite(() => {}, game.ui);
+  game.ui.setChildIndex(root, 0);
   function arrange(board) {
     root.x = board.x;
     root.y = board.y;
@@ -108,6 +146,7 @@ export function createView(game, lease) {
     handMotions.get(bitmap)?.stop();
     handMotions.delete(bitmap);
     handTargets.delete(bitmap);
+    tintTile(bitmap, glaze, false, -1, false);
     bitmap.parent?.removeChild(bitmap);
     pool.push(bitmap);
   }
@@ -149,6 +188,7 @@ export function createView(game, lease) {
       const raised = id === selected || index >= 0,
         at = { ...slots[i], y: slots[i].y - (raised ? 18 : 0) },
         animate = !fresh && moving && !game.reducedMotion;
+      tintTile(bitmap, glaze, raised, index, ready.has(id));
       if (index >= 0) {
         const badge = badges[index];
         badge.x = at.x;
@@ -239,7 +279,7 @@ export function createView(game, lease) {
       g.lineStyle(big ? 3.2 : 2.4, highlight, .96).drawRoundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 9);
       g.lineStyle(1, highlight, .45).drawRoundRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14, 5);
     }, effect);
-    game.text(words, { x: 0, y: 1, size, color, align: 'center', baseline: 'middle', bold: true, layer: stamp });
+    game.text(words, { x: 0, y: 1, size, color, align: 'center', baseline: 'middle', bold: true, stroke: 1.4, strokeColor: 0x130f15, layer: stamp });
     const remove = () => effect.parent && game.remove(effect);
     if (game.reducedMotion) {
       game.after(big ? 1.4 : 0.8, remove);

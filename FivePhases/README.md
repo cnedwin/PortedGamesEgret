@@ -23,6 +23,7 @@ The lower half is a 7 × 7 board: tap a tile, then a neighbouring one, to swap t
 | 出牌 · Play a card | 点手牌 · tap a card in the hand |
 | 结束回合 · End the turn | 「结束回合」按钮 · the End turn button |
 | 静音 · Mute | 静音按钮（本机记住） · the mute button, remembered on this device |
+| 语言 · Language | 标题页「阵法说明」→ English，或使用 [英文入口](./?lang=en)。英文界面可在 How to play 中选择 Chinese。 · Open the guide on the title screen and choose English or Chinese. The language travels with the link. |
 
 金色箭头指示当前预览的方向，白色箭头是同一格的其他可行方向。角标圈出第一波消除位置。左上显示整手消除格数与连锁层数，右侧显示五行能量净增，青色飘带标出新增可用的手牌。详见[观阵和视觉反馈](docs/FORECAST.md)。
 
@@ -132,6 +133,7 @@ The board and cards share the same elemental emblems. Ordinary matches, row and 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `beginLinearGradientFill`, `prepareTextures` | 七个色标画出连续的封面玉色渐变。棋盘和每关对手的图集在各自的加载阶段预备。 · Seven colour stops shade the cover in one pass. Each encounter prepares its own textures as they load. | [main](src/main.mjs) |
 | `@egret/engine/play` `play` | 单画布世界与 UI 层、帧循环、原生加载 · single canvas, world/UI layers, frame loop and loading | `src/main.mjs` |
 | `@egret/engine/shader2d` | 共用预编译材质，驱动标题五行盘、棋子扫光与消融、受击亮色 · shared precompiled dial, sheen, dissolve and impact material | [光效 · Light](src/view/phase-light.mjs), [着色器 · Shader](src/view/phase-shader.mjs) |
 | `game.text` | 伤害、格挡与治疗数字的描边和阴影 · strokes and shadows on combat numbers | `src/ui/hud.mjs` |
@@ -177,6 +179,8 @@ The playable UI is drawn through a single native Egret canvas. The original cove
 - 最终浏览器 12/12 通过（含故障重试），标题/手牌详情基线差异 0.00%；最终冻结文件 Fold7 9 个 SHA 一致的短回归通过。 · Final browser acceptance 12/12, both baselines unchanged; final exact-source Fold7 smoke passed.
 
 ## 已知问题 · Known issues
+
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 原有界面及 `<html lang>` 仍为中文。`?lang=en` 支持观阵控件和本手交换的语义描述，全游戏英文版尚未完成。 · The forecast controls and their accessible description support `?lang=en`. The original game UI remains in Chinese.
 - 2026-12-25 统一检查中，静止标题 F1 通过（p95 4.2 ms）。观阵提供英文提示，原有牌面、故事和菜单仍为中文，完整双语 I1 未通过。 · The idle-title F1 check passed at 4.2 ms p95. Move previews include English hints, but cards, story and menus remain in Chinese. The full bilingual check I1 is still open.

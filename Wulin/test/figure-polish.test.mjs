@@ -8,6 +8,19 @@ const {createFigure} = await import('../src/view/figure.mjs');
 const {AnimationMixer3D} = await import('@egret/engine/world3d');
 const {clipOf} = await import('../src/view/figure-motion.mjs');
 
+test('swords share a curved casting that keeps both tips and the painted low guard', async () => {
+  const {weaponDetails} = await import('../src/view/figure-details.mjs');
+  const {checkSdfGeometry3D} = await import('@egret/engine/world3d');
+  const guard = (trim,low) => weaponDetails('sword',{trim},low)[2][0];
+  const mesh = guard(0xad7634,false);
+  assert.equal(mesh,guard(0xffce53,false));
+  assert.notEqual(mesh,guard(0xad7634,true));
+  assert.deepEqual(checkSdfGeometry3D(mesh).thin,[]);
+  assert.ok(mesh.index.data.length / 3 <= 128);
+  const [left,, ,right,top] = mesh.boundingBox;
+  assert.ok(left < -.1 && right > .1 && top > .03);
+});
+
 test('twelve schools share one costume atlas and a single skinned draw per figure',()=>{
   const counts={low:0,high:0};
   let material;

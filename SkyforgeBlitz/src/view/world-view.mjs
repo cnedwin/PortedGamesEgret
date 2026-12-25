@@ -438,7 +438,7 @@ export function createSkyforgeWorld3D({ renderer, backend, canvas }) {
 
         for (const actor of match.actors) {
           const hv = mounted.heroViews.get(actor.id);
-          hv?.sync(actor, simDt, timeSeconds, match.phase === 'aim' && actor.id === match.activeUnitId);
+          hv?.sync(actor, simDt, timeSeconds, match.phase === 'aim' && actor.id === match.activeUnitId, reducedMotion);
         }
         if (mounted.bossView && match.boss) {
           mounted.bossView.sync(match.boss, timeSeconds);

@@ -153,3 +153,25 @@ test('landscape minimap clears both corner buttons and the status panel at phone
     assert.ok(menu.map.x-radius>=pause.x+pause.w,'map covers pause at scale '+scale);
   }
 });
+
+test('the marksman eyepiece covers the viewport only above the existing aim threshold',()=>{
+  const {hud,game,eye,play,changes}=fixture();
+  const scope=play.ui.getChildAt(0).getChildByName('marksman-eyepiece');
+  game.player.weapon='marksman';
+  game.player.aim=.8;
+  hud.update(game,0,eye);
+  assert.equal(scope.visible,false);
+  game.player.aim=.81;
+  for(const [width,height] of [[1280,540],[540,960]]) {
+    play.screen=play.safe={x:0,y:0,width,height};
+    hud.update(game,0,eye);
+    assert.equal(scope.visible,true);
+    assert.deepEqual([scope.x,scope.y],[width/2,height/2]);
+    const box=scope.getBounds();
+    assert.equal(box.width,width);
+    assert.equal(box.height,height);
+    changes.clear=0;
+    hud.update(game,0,eye);
+    assert.equal(changes.clear,0);
+  }
+});

@@ -4,9 +4,9 @@
 
 ## 简介 · Introduction
 
-《果冻熊猫》是用[白鹭 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8)开发的原创 3D 动作生存游戏。竹湾灯会开场了，玩具会自动迎击糖果大军。你负责带熊猫穿过灯阵，翻滚突围，或从空中砸开一条路。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
+《果冻熊猫》是用[白鹭 Egret Rebuild](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68)开发的原创 3D 动作生存游戏。竹湾灯会开场了，玩具会自动迎击糖果大军。你负责带熊猫穿过灯阵，翻滚突围，或从空中砸开一条路。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
 
-Jelly Pandas is an original 3D action survival game built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8). The lantern festival is underway in Bamboo Bay. Your toys fire automatically while you steer a panda through the lights, roll past the candy horde or jump and slam a path through it. [Play online](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
+Jelly Pandas is an original 3D action survival game built with [Egret Rebuild](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68). The lantern festival is underway in Bamboo Bay. Your toys fire automatically while you steer a panda through the lights, roll past the candy horde or jump and slam a path through it. [Play online](https://cnedwin.github.io/PortedGamesEgret/jelly-pandas/)
 
 ## 玩法 · How to play
 
@@ -174,6 +174,8 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/world3d` · `sdfSweep` (7.4) | 围巾的两片飘带沿不同的扁平曲线成形。八套装扮共享两条曲线，跳跃和落地仍跟随原有弹性动作。 · Two flattened sweeps form the scarf tails for all eight costumes. Both follow the original spring during jumps and landings. | `src/panda.mjs` |
+| `@egret/engine` · `Graphics.beginRadialGradientFill` (7.5) | 追灯赛每收一盏灯就点亮对应光晕，集齐五盏后保留到狂欢结束。 · Each collected lantern gains a halo. Completing a set keeps all five lit through the burst. | `src/ui/play-hud.mjs` |
 | `createCharacterMotor3D` + `PhysicsWorld3D` | 熊猫行走、跳跃、推动道具 · Pandas walking, jumping and pushing props | `src/sim.mjs` |
 | 每个敌人一个刚体球，用碰撞层与熊猫分开 · one rigid sphere per enemy, kept apart from pandas by collision layers | 糖果敌群 · The candy horde | `src/sim.mjs` |
 | `createMeshShape3D` 静态三角网格 · static triangle mesh | 岛屿碰撞 · Island collision | `src/sim.mjs` |
@@ -203,7 +205,11 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 
 3D models, textures and sounds are generated in code. The title illustration, portrait atlas and gameplay icons use three WebP files. The picker and party display share the portrait atlas.
 
-## 历史验证记录 · Earlier verification results
+## 已验证 · Verified
+
+- 白鹭 7.5.0 · 在 Windows 的无头 Chromium 156（WebGL2、SwiftShader）中单独绘制并回读熊猫及围巾。此项未覆盖真机性能。 · On Windows, headless Chromium 156 with WebGL2 and SwiftShader rendered the panda and scarf in isolation and read back the pixels. Device performance was outside this check.
+
+### 历史验证记录 · Earlier verification results
 
 以下数据对应标注的历史版本。竹湾灯会版的验证请使用上方测试命令。 · The figures below apply to the dated builds. Use the commands above to check the festival edition.
 
@@ -219,6 +225,8 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 - 2026-11-20 `node tools/quality.mjs jelly-pandas` 在无头 Chromium + SwiftShader 下测了 16 个自动项，结果见 [QUALITY.md](QUALITY.md)；软件渲染下帧时间一项不代表真机。 · The 16 automatic quality items in headless Chromium; its frame time says nothing of real devices.
 
 ## 已知问题 · Known issues
+
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - iPhone 高画质追灯赛后段仍有长帧。详见 [真机分段数据](QUALITY.md)。 · Frame times still rise late in Lantern Run on iPhone at High. See the [device report](QUALITY.md).
 - 海面倒影里不画阴影和小物件（植物、敌群、弹丸、拾取物、粒子），这是为了省绘制而有意去掉的。 · The sea's mirror leaves out shadows and small things on purpose, to save drawing.
@@ -262,9 +270,13 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 
 ## 引擎副本 · Engine copy
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+更新源码或引擎后，在仓库根目录运行 `node tools/field-bundle.mjs jelly-pandas`，再运行 `node --test tools/field-bundle.test.mjs`。启动包和源文件共用资源路径。用 `?modules=1` 单独复测源模块。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1). See [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
+After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs jelly-pandas` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
+
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0). See [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
 
 由引擎工具生成，不手改副本。 · Generated without local patches:
 

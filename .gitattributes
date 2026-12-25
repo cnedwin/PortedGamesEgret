@@ -1,2 +1,23 @@
 # Shared engine snapshots are restored and checked byte for byte.
 shared/egret/** -text
+
+# These build receipts hash the input and output bytes, including line ends.
+# A Windows checkout must match the Linux Pages build without changing hashes.
+IroncladBlitz/src/**/*.mjs text eol=lf
+IroncladBlitz/bundle/*.mjs text eol=lf
+SkyforgeBlitz/src/**/*.mjs text eol=lf
+SkyforgeBlitz/bundle/*.mjs text eol=lf
+Shanhai/src/**/*.mjs text eol=lf
+Shanhai/bundle/*.mjs text eol=lf
+Wulin/src/**/*.mjs text eol=lf
+Wulin/art-handoff/assets.mjs text eol=lf
+Wulin/tools/bundle.mjs text eol=lf
+Wulin/build/*.js text eol=lf
+Rally/src/**/*.mjs text eol=lf
+Rally/bundle/*.mjs text eol=lf
+jelly-pandas/src/**/*.mjs text eol=lf
+jelly-pandas/bundle/*.mjs text eol=lf
+OneScroll/src/**/*.mjs text eol=lf
+OneScroll/bundle/*.mjs text eol=lf
+LubanBridge/src/**/*.mjs text eol=lf
+LubanBridge/bundle/*.mjs text eol=lf

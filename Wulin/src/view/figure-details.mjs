@@ -1,7 +1,7 @@
 import { coiffure } from './figure-coiffure.mjs';
 import { brocade } from './figure-silk.mjs';
 import { sculptHead } from './figure-portrait.mjs';
-import { createGeometry3D, createSphereGeometry3D } from '@egret/engine/world3d';
+import { createGeometry3D, createSphereGeometry3D, createSdfGeometry3D, sdfSweep } from '@egret/engine/world3d';
 import { BALL, BOX, ROD, beam, grad, mix, shade } from './shapes.mjs';
 
 const BEAD = createSphereGeometry3D({ radius:1,widthSegments:6,heightSegments:3 });
@@ -318,12 +318,25 @@ export function limbDetails(cloth, rig, { skin, ink, trim, cut }, weapon) {
   }
 }
 
-export function weaponDetails(slot, { trim, ink, outer, cut }) {
+// One casting for all swords. The grip bone carries the entire guard in
+// the same draw as the blade. Keep the simple bevel on distant figures.
+let guard;
+function swordGuard(copper, low) {
+  if (low) return [LOZENGE, [0, .115, 0], [.19, .059, .054], copper];
+  guard ??= createSdfGeometry3D(sdfSweep(
+    [[-.108, .036, 0], [-.073, .006, 0], [0, 0, 0], [.073, .006, 0], [.108, .036, 0]],
+    [.009, .016, .029, .016, .009],
+    { aspect: .81, facing: [0, 0, 1] }
+  ), { resolution: 20, triangles: 128, occlusion: 0 });
+  return [guard, [0, .106, 0], 1, grad(copper, .69, 1.34)];
+}
+
+export function weaponDetails(slot, { trim, ink, outer, cut }, low = false) {
   const grip = 0x3e3333;
   const copper = mix(trim, BRASS, .58);
   switch (slot) {
     case 'sword':
-      return [[LOZENGE, [0, .486, 0], [.065, .86, .037], grad(STEEL, .71, 1.25)], [LOZENGE, [0, .51, .015], [.025, .79, .016], EDGE], [LOZENGE, [0, .115, 0], [.19, .059, .054], copper], [ROD, [0, 0, 0], [.024, .175, .024], grip], [BALL, [0, -.092, 0], .036, copper]];
+      return [[LOZENGE, [0, .486, 0], [.065, .86, .037], grad(STEEL, .71, 1.25)], [LOZENGE, [0, .51, .015], [.025, .79, .016], EDGE], swordGuard(copper, low), [ROD, [0, 0, 0], [.024, .175, .024], grip], [BALL, [0, -.092, 0], .036, copper]];
     case 'saber':
       return [[LOZENGE, [0, .436, .018], [.046, .75, .136], grad(STEEL, .69, 1.19), [.08, 0, 0]], [LOZENGE, [0, .58, .05], [.026, .59, .108], EDGE, [-.14, 0, 0]], [ROD, [0, .093, 0], [.078, .031, .083], copper], [ROD, [0, 0, 0], [.026, .18, .026], grip], [BALL, [0, -.09, 0], .035, copper]];
     case 'spear':

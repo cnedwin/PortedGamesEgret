@@ -4,9 +4,9 @@
 
 Made by `node tools/engine-notes.mjs --write` from the ENGINE-NOTES of the games; do not edit by hand, and `--check` says whether it is out of date. What the engine resolved is copied from the engine's `guide/resolved.json` into [engine-resolved.json](engine-resolved.json) (25 entries). The form of a note is in part 3 of [GAME-STANDARD.md](GAME-STANDARD.md).
 
-29 个游戏、314 条笔记：未解决 75，部分解决 26，游戏侧绕过 26，已写入文档 48，已解决 139。
+29 个游戏、315 条笔记：未解决 74，部分解决 26，游戏侧绕过 27，已写入文档 47，已解决 141。
 
-314 notes from 29 games: 75 open, 26 partly resolved, 26 worked around in the game, 48 documented, 139 resolved.
+315 notes from 29 games: 74 open, 26 partly resolved, 27 worked around in the game, 47 documented, 141 resolved.
 
 ## 1. 引擎已经解决、游戏还标着未解决 · Resolved by the engine, still open in a game
 
@@ -105,7 +105,6 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `semantic-bounds-transform` | PeachCreek#1 变换和裁剪后的语义区域 · Semantic bounds after transforms and clipping | 部分解决 · partly |
 | `semantic-button-pressed-state` | Rally#5 原生语义按钮没有按住状态 · A native semantic button cannot report its held state | 未解决 · open |
 | `semantic-projection-resize` | LanternShadows#6 扩展画布的语义投影尺寸 · Semantic projection on an expanding canvas | 已在游戏侧绕过 · worked around |
-| `semantic-screen-resize` | TaiwanMahjong#10 瀏覽器語意映射的舞台尺寸固定 · Browser semantic projection has fixed stage dimensions | 未解决 · open |
 | `semantics-projection-resize` | OperaDrums#16 页面投影的逻辑尺寸是固定的 · The page projection's logical size is fixed | 未解决 · open |
 | `shape-mask-cost` | MechanismCity#3 形状遮罩的代价 · The cost of a shape mask | 部分解决 · partly |
 | `skybox-black-software` | TeaHorseRoad#4 软件渲染下天空盒是黑的 · The skybox is black under software rendering | 未解决 · open |
@@ -116,6 +115,7 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 | `texture-from-canvas-scope` | NineProvinces#3 `textureFromCanvas` 的纹理只能归游戏本身的作用域 · Textures from `textureFromCanvas` belong to the game's own scope only | 未解决 · open |
 | `two-bone-ik` | FiveRegiments#5 引擎没有现成的两骨反向动力学 · No two-bone IK in the engine | 未解决 · open |
 | `ui-root-active-contacts-admission` | SnowTemple#8 按住触点时动态创建模态根拒绝 · Creating a modal root while contacts are held is refused | 未解决 · open |
+| `verify-wasm-mime` | InquestScrolls#14 内置校验服务器的 WebAssembly 类型 · WebAssembly MIME in the verification server | 已在游戏侧绕过 · worked around |
 | `vertex-hook-error` | StarBanner#2 只有顶点钩子的着色器写进 `glsl` 时报错不直观 · A vertex-only hook given as `glsl` fails with an unhelpful error | 未解决 · open |
 | `vertical-text` | InquestScrolls#1 段落不支持竖排 · Paragraphs cannot set text vertically | 部分解决 · partly |
 | `view-accessible-label` | OperaDrums#13 按钮的读屏名字只能是它的字 · A button's accessible name is only its words | 未解决 · open |
@@ -149,32 +149,32 @@ Write the lesson as a card of the engine's guide (`guide/cards` in the engine re
 
 | 游戏 · Game | 笔记 · Notes | 未解决 · Open | 部分 · Partly | 绕过 · Worked around | 文档 · Documented | 已解决 · Resolved | 引擎已解决待去掉 · To take out | 引擎副本 · Engine pin |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
-| [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `bf18c6c` |
-| [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `bf18c6c` |
+| [CanalWatch](../CanalWatch/ENGINE-NOTES.md) | 8 | 0 | 1 | 2 | 2 | 3 | 0 | `cb6e72e` |
+| [FengshenChronicle](../FengshenChronicle/ENGINE-NOTES.md) | 5 | 1 | 0 | 1 | 0 | 3 | 0 | `cb6e72e` |
 | [FivePhases](../FivePhases/ENGINE-NOTES.md) | 7 | 1 | 1 | 0 | 0 | 5 | 0 | `cb6e72e` |
-| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 11 | 9 | 0 | 1 | 0 | 1 | 0 | `bf18c6c` |
-| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 2 | 3 | 0 | 2 | 10 | 0 | `bf18c6c` |
-| [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 13 | 0 | 1 | 3 | 1 | 8 | 0 | `bf18c6c` |
-| [IroncladBlitz](../IroncladBlitz/ENGINE-NOTES.md) | 3 | 0 | 0 | 1 | 2 | 0 | 0 | `bf18c6c` |
-| [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `bf18c6c` |
-| [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `bf18c6c` |
-| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 14 | 3 | 1 | 3 | 2 | 5 | 0 | `bf18c6c` |
-| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `bf18c6c` |
-| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 8 | 3 | 0 | 3 | 1 | 1 | 0 | `bf18c6c` |
-| [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `bf18c6c` |
+| [FiveRegiments](../FiveRegiments/ENGINE-NOTES.md) | 11 | 9 | 0 | 1 | 0 | 1 | 0 | `cb6e72e` |
+| [FPS](../FPS/ENGINE-NOTES.md) | 17 | 2 | 3 | 0 | 2 | 10 | 0 | `cb6e72e` |
+| [InquestScrolls](../InquestScrolls/ENGINE-NOTES.md) | 14 | 0 | 1 | 4 | 1 | 8 | 0 | `cb6e72e` |
+| [IroncladBlitz](../IroncladBlitz/ENGINE-NOTES.md) | 3 | 0 | 0 | 1 | 2 | 0 | 0 | `cb6e72e` |
+| [jelly-pandas](../jelly-pandas/ENGINE-NOTES.md) | 11 | 4 | 2 | 0 | 0 | 5 | 0 | `cb6e72e` |
+| [JY](../JY/ENGINE-NOTES.md) | 6 | 3 | 1 | 0 | 0 | 2 | 0 | `cb6e72e` |
+| [LanternShadows](../LanternShadows/ENGINE-NOTES.md) | 14 | 3 | 1 | 3 | 2 | 5 | 0 | `cb6e72e` |
+| [LoveElective](../LoveElective/ENGINE-NOTES.md) | 8 | 2 | 1 | 0 | 0 | 5 | 0 | `cb6e72e` |
+| [LubanBridge](../LubanBridge/ENGINE-NOTES.md) | 8 | 3 | 0 | 3 | 1 | 1 | 0 | `cb6e72e` |
+| [MechanismCity](../MechanismCity/ENGINE-NOTES.md) | 22 | 1 | 2 | 1 | 5 | 13 | 0 | `cb6e72e` |
 | [NezhaSea](../NezhaSea/ENGINE-NOTES.md) | 19 | 2 | 1 | 3 | 1 | 12 | 0 | `cb6e72e` |
-| [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `bf18c6c` |
-| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `bf18c6c` |
-| [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `bf18c6c` |
-| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 13 | 1 | 1 | 3 | 6 | 0 | `bf18c6c` |
-| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 11 | 0 | 4 | 2 | 0 | 5 | 0 | `bf18c6c` |
-| [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `bf18c6c` |
-| [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 5 | 0 | 0 | `bf18c6c` |
-| [Shanhai](../Shanhai/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 0 | 3 | 0 | `bf18c6c` |
-| [SkyboundPress](../SkyboundPress/ENGINE-NOTES.md) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | `bf18c6c` |
-| [SkyforgeBlitz](../SkyforgeBlitz/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 3 | 0 | 0 | `bf18c6c` |
-| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `bf18c6c` |
-| [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `bf18c6c` |
-| [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 4 | 0 | 1 | 3 | 5 | 0 | `bf18c6c` |
-| [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 6 | 1 | 1 | 7 | 18 | 0 | `bf18c6c` |
-| [Wulin](../Wulin/ENGINE-NOTES.md) | 14 | 3 | 3 | 1 | 0 | 7 | 0 | `bf18c6c` |
+| [NightWardens](../NightWardens/ENGINE-NOTES.md) | 5 | 0 | 0 | 1 | 3 | 1 | 0 | `cb6e72e` |
+| [NineProvinces](../NineProvinces/ENGINE-NOTES.md) | 16 | 4 | 3 | 0 | 1 | 8 | 0 | `cb6e72e` |
+| [OneScroll](../OneScroll/ENGINE-NOTES.md) | 2 | 0 | 0 | 1 | 1 | 0 | 0 | `cb6e72e` |
+| [OperaDrums](../OperaDrums/ENGINE-NOTES.md) | 24 | 13 | 1 | 1 | 3 | 6 | 0 | `cb6e72e` |
+| [PeachCreek](../PeachCreek/ENGINE-NOTES.md) | 11 | 0 | 4 | 2 | 0 | 5 | 0 | `cb6e72e` |
+| [Rally](../Rally/ENGINE-NOTES.md) | 7 | 3 | 0 | 0 | 2 | 2 | 0 | `cb6e72e` |
+| [SandScroll](../SandScroll/ENGINE-NOTES.md) | 7 | 2 | 0 | 0 | 4 | 1 | 0 | `cb6e72e` |
+| [Shanhai](../Shanhai/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 0 | 3 | 0 | `cb6e72e` |
+| [SkyboundPress](../SkyboundPress/ENGINE-NOTES.md) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | `cb6e72e` |
+| [SkyforgeBlitz](../SkyforgeBlitz/ENGINE-NOTES.md) | 3 | 0 | 0 | 0 | 3 | 0 | 0 | `cb6e72e` |
+| [SnowTemple](../SnowTemple/ENGINE-NOTES.md) | 11 | 6 | 0 | 0 | 0 | 5 | 0 | `cb6e72e` |
+| [StarBanner](../StarBanner/ENGINE-NOTES.md) | 13 | 3 | 0 | 0 | 4 | 6 | 0 | `cb6e72e` |
+| [TaiwanMahjong](../TaiwanMahjong/ENGINE-NOTES.md) | 13 | 3 | 0 | 1 | 3 | 6 | 0 | `cb6e72e` |
+| [TeaHorseRoad](../TeaHorseRoad/ENGINE-NOTES.md) | 33 | 6 | 1 | 1 | 7 | 18 | 0 | `cb6e72e` |
+| [Wulin](../Wulin/ENGINE-NOTES.md) | 14 | 3 | 3 | 1 | 0 | 7 | 0 | `cb6e72e` |

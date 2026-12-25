@@ -191,6 +191,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/world3d` · `createCustomShader3D` (7.4) | 细节档将金属拉丝和衣料的凹凸方向固定在模型上，枪锋翻转时高光随之转动。低画质沿用普通材质。 · Brush marks and woven relief turn with the spear and sleeves. Low detail keeps the plain material. | `src/view/figures.mjs` |
+| `@egret/engine` · `Graphics.beginRadialGradientFill` (7.5) | 格挡教学在反击时段点亮金环内芯，外圈仍按原有时长收拢。 · The tutorial lights the centre of the gold ring during the counter window. Its arc keeps the original timing. | `src/ui/combat-hud.mjs` |
 | `@egret/engine` `createEngine` | 引擎和时钟 · the engine and its clock | `src/main.mjs` |
 | `@egret/engine/webgl2/world3d` `createWebGL2Renderer3D`、`createWorld3DView`、`startWorld3DLoop` | WebGL2 绘制和由引擎时钟驱动的帧循环 · WebGL2 drawing and the frame loop driven by the engine clock | `src/main.mjs` |
 | `renderer.tiledLights` | 地上的火和烧着的人按屏幕分块照亮（八盏以外的点光） · fire on the ground and burning men lit by screen tile | `src/main.mjs` |
@@ -216,6 +218,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 ## 已验证 · Verified
 
+- 白鹭 7.5.0 · 在 Windows 的无头 Chromium 156（WebGL2、SwiftShader）中单独绘制并回读林冲持枪模型。此项未覆盖真机性能。 · On Windows, headless Chromium 156 with WebGL2 and SwiftShader rendered Lin Chong and his spear in isolation and read back the pixels. Device performance was outside this check.
+
 - 网页四回、收信和尾声复测见 [QUALITY](QUALITY.md)。 · See [QUALITY](QUALITY.md) for desktop and Fold7 chapter runs, letters and ending evidence.
 
 - WebKit 序幕到首个可操作雪路追加复测：实际场景恢复，移动 Apple WebKit 稳定 backing buffer，固定画质及玩法不变；113/113 Node，未测实体 iPhone 性能，见 QUALITY。 · Cutscene and first-world-scene screenshots pass after the mobile Apple WebKit fixed-back-buffer fallback; 113/113 Node checks. Physical iPhone performance untested; see QUALITY.
@@ -235,6 +239,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 - 上面「角色分阶段加载」一节记录的 Windows 前台测试（Edge 157、RTX 5090 Laptop、WebGL2），对照的是改造前后的冷启动到首次移动。那是 `58554b3` 时的历史基线，之后没有重测。 · The Windows timings in the staged-loading section are a historical baseline at `58554b3`, not measured again since.
 
 ## 已知问题 · Known issues
+
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 网络慢时，相应角色的模型到了才开始战斗。 · On a slow network the fight waits until the roles it needs have arrived.
 - 移动端设置用原生滚动条和翻页按钮；当前引擎叠加层尚不支持手指直接拖动清单内容。见 ENGINE-NOTES 第 7 条。 · Mobile settings use a native scrollbar and page controls; the overlay does not yet support direct content panning (item 7).
@@ -266,8 +272,8 @@ The browser entry uses the committed `bundle/start.mjs` module. After changing g
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0), copied by the engine's `tools/vendor-game.mjs`. [Vendor source](vendor/SOURCE.md)
 
 引擎入口的完整清单列在生成的来源文件里。 The generated source file lists the full set of engine entry points. [vendor/SOURCE.md](vendor/SOURCE.md)

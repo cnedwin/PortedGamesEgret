@@ -116,11 +116,30 @@ async function desktop(page) {
   assert.equal((await snapshot(page)).screen, 'play');
   await hiddenRect(page, 'start');
   // The beginning of the Southern Gate, stopped by the same pause control a player uses.
-  // Native control bounds are published before the corresponding WebGL frame reaches the compositor.
-  // Allow the two pending frames to drain and a paused frame to reach the display.
-  await page.evaluate(() => new Promise(resolve => {
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-  }));
+  // A published control and even several rAF ticks can precede presentation
+  // under Host backpressure. Require the actual vermilion button to appear
+  // before the single full-frame comparison, without consulting the baseline.
+  const r = await rect(page, 'paused');
+  const clip = { x: Math.round(r.x + r.width * .12), y: Math.round(r.y + r.height * .42), width: 8, height: 8 };
+  const deadline = Date.now() + 15000;
+  let presented = false;
+  do {
+    const patch = await page.screenshot({ clip });
+    presented = await page.evaluate(async encoded => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + encoded;
+      await img.decode();
+      const ctx = new OffscreenCanvas(8, 8).getContext('2d');
+      ctx.drawImage(img, 0, 0, 8, 8);
+      const pixels = ctx.getImageData(0, 0, 8, 8).data;
+      let red = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 100 && pixels[i] > pixels[i + 1] * 2 && pixels[i] > pixels[i + 2] * 2) red++;
+      }
+      return red >= 56;
+    }, patch.toString('base64'));
+  } while (!presented && Date.now() < deadline);
+  assert(presented, 'The pause control has reached the display');
   assert.equal(await page.evaluate(() => __lantern.paused), true);
   if(process.env.CAPTURE_DIR)await page.screenshot({path:process.env.CAPTURE_DIR+'/gate-paused.png'});
   const scene = await matchBaseline(page, gameDir, 'gate-paused', { limit: 0.04 });

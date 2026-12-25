@@ -189,6 +189,8 @@ Serve this folder with any static file server to run it, for example `npx serve 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `sdfSweep` · `createSdfGeometry3D` (7.4) | 从一条弧线铸出剑格，各门派共用，低画质保留简化剑格 · Swords share a curved guard across schools. Low quality uses the simpler guard. | `src/view/figure-details.mjs` |
+| `game.text` · `shadow`, `stroke` (7.5) | 场景名牌选中后去掉阴影，位图字不可用时为伤害数字描边 · Selecting a marker clears its ink shadow. Outlined damage numbers stand in for missing bitmap glyphs. | `src/view/scene-markers.mjs` |
 | `@egret/engine` `createEngine`；`createWorld3DHost` | 引擎、时钟和 3D 宿主 · the engine, its clock and the 3D host | `src/view/stage.mjs` |
 | `@egret/engine/webgl2/world3d` `createWebGL2Renderer3D`；`@egret/engine/webgpu/world3d` `createWebGPURenderer3D` | 默认 WebGL2，可选 WebGPU。低档山门用地面投影，关闭阴影贴图和后期 · WebGL2 by default, WebGPU on request. Low settings use courtyard floor projections and skip shadow maps and post-processing | `src/view/stage.mjs` |
 | `@egret/engine/play`、`play`、`createWorld3DView` | 透明原生 UI 与 3D 共用引擎时钟 · native transparent UI and 3D share a clock | `src/main.mjs` |
@@ -223,6 +225,8 @@ Serve this folder with any static file server to run it, for example `npx serve 
 - 迁移映射和复跑见 [UI-MIGRATION.md](UI-MIGRATION.md)。 · Migration inventory and repeat commands are in UI-MIGRATION.md.
 
 ## 已知问题 · Known issues
+
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
 
 - 大规模富文本保留便于阅读的分页；新缓存额度仍有限，视口外富文本目前仍会提前准备。系统动态语音由设备语音服务播放，不能作为 WebAudio 音源接入四路混音器，但仍联动压低其他声音。详见 [ENGINE-NOTES.md](ENGINE-NOTES.md)。 · Large rich-text lists retain pagination for readability; the enlarged cache is finite and offscreen rich text still prepares eagerly. Dynamic system speech remains platform audio, outside the WebAudio mixer, with coordinated ducking of the other sounds.
 - 画卷模式以原生列表选择据点；3D 模式可直接点选地标。自定义姓名保持玩家输入，不保证自动翻译。 · Painted map locations use the native list; 3D supports direct selection. Custom names retain player-authored spelling.
@@ -264,9 +268,9 @@ Serve this folder with any static file server to run it, for example `npx serve 
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1，含 #557、#563、#567），由引擎仓库的 `tools/vendor-game.mjs` 复制，无本地引擎补丁；确切入口与版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0，含 #557、#563、#567），由引擎仓库的 `tools/vendor-game.mjs` 复制，无本地引擎补丁；确切入口与版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1, including #557, #563 and #567), copied by the engine's `tools/vendor-game.mjs` without local engine patches; see [vendor/SOURCE.md](vendor/SOURCE.md) for the exact version and entries.
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0, including #557, #563 and #567), copied by the engine's `tools/vendor-game.mjs` without local engine patches; see [vendor/SOURCE.md](vendor/SOURCE.md) for the exact version and entries.
 
 在上述引擎提交的仓库根目录构建并生成副本；直接编辑和选择已由 Play 正式承接，不再单独加入浏览器 text-input 入口，音频则使用明确的可选 `web/audio` 入口。 · Build and vendor from the engine checkout at this pin. Play now supplies editing and selection, so the separate browser text-input entry is omitted; browser audio uses the explicit optional `web/audio` entry.
 

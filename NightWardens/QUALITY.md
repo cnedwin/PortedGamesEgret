@@ -1,5 +1,29 @@
 # 品质验收 · Quality — 镇邪司 · Night Wardens
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+主菜单按画布缩放为次级按钮预留触控高度。封面失败时仍可开始，也可在原页重试。
+
+The title sizes secondary targets for the viewport and keeps both play and retry available when the painting fails.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.3 ms over 961 frames
+- 限速首屏 / L1 — 3.4 s to the first playable screen, 2.4 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 29/29，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **T2,E2**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- T2 触控区 ≥ 44×44 CSS px · Touch targets ≥ 44 × 44 CSS px — 2 of 3 under 44×44: Settings 157×39; Switch to Chines 157×39
+- E2 资源失败有错误界面和重试 · A failed file shows an error and a retry — 2 files refused; no uncaught error; no error screen with a retry
+
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs NightWardens` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs NightWardens`, which writes

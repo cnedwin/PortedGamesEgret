@@ -39,6 +39,11 @@ vec4 customFragment(vec4 lit, vec3 world, vec3 normal, vec2 uv) {
     float rings = sin(32.*grain + sin(15.*grain+uv.x));
     lit.rgb *= 1. + .14*rings*(1.-smoothstep(.045,.18,pixel.y));
     lit.rgb *= .66+.34*smoothstep(0.,.04+.3*pixel.y,seam);
+    // Old water stains stay on the cedar as it pitches. Keep the live
+    // wake on the water and leave the deck and painted sail untouched.
+    float tide = objectPosition.y + .012*sin(objectPosition.z*17. + rings);
+    float stain = 1.-smoothstep(.075,.165,tide);
+    lit.rgb *= mix(vec3(1.), vec3(.56,.70,.77), stain);
   } else if (uv.x >= -.1) {
     vec2 p = vec2(gl_FrontFacing ? uv.x : 1.-uv.x, uv.y);
     p = (p - vec2(.50,.51))*vec2(1.15,1.05) + .5;
@@ -101,7 +106,7 @@ export function createNativeWorldShip({ sail } = {}) {
   const ship = new Object3D();
   ship.name = 'player-sailing-ship';
   const material = createStandardMaterial3D({ map:sail, vertexColors:true, roughness:.79, metallic:0, side:'double' });
-  const wind = createCustomShader3D({ key:'jianghu-river-boat', glsl:boatFragment, glslVertex:windVertex });
+  const wind = createCustomShader3D({ key:'jianghu-river-boat', objectSpace:true, glsl:boatFragment, glslVertex:windVertex });
   material.shader = wind;
   material.touch();
   const body = ship.addChild(new Mesh3D(hullGeometry(),material));

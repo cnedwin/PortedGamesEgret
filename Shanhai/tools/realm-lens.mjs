@@ -79,7 +79,7 @@ try{
       art.font='27px "Songti SC",serif';art.fillStyle='#e2bd82';
       art.fillText('·   '+a.boss,x+213,833);
       art.textAlign='right';art.font='21px Georgia';art.fillStyle='rgba(234,226,207,.86)';
-      art.fillText('EGRET   7.3.1     /     WORLD 3D',1534,830);
+      art.fillText('EGRET   7.5.0     /     WORLD 3D',1534,830);
       art.restore();
       return plate;
     }

@@ -125,17 +125,26 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
   const challenge=group(),challengePlate=sprite(challenge),challengeTitle=await label(challenge,t('trickTitle'),15,C.gold,800),
     challengeCount=number(challenge,'0/3',19,C.gold),challengeGoal=await phrases(challenge,t('trickGoal'),11,C.muted,600);
   const lanterns = group(challenge), tally=number(lanterns,0,17,C.gold);
+  lanterns.name='lantern-progress';
   const beads = Array.from({length:FESTIVAL.length},()=>{
+    const node=group(lanterns), glow=sprite(node);
+    // A collected lantern lights the space behind it. The halo remains
+    // on during a full chain's burst and costs no new image or filter.
+    glow.graphics.beginRadialGradientFill(0,0,12,[
+      {offset:0,color:0xffefa5,alpha:.96},{offset:.68,color:0xffb227,alpha:.62},
+      {offset:1,color:0xff7220,alpha:0}
+    ]).drawRect(-13,-13,26,26).endFill();
+    glow.visible=false;
     if(stickers){
-      const node=group(lanterns);
       addSticker(scope,node,stickers,{key:'lamp',x:-12,y:-12,size:24});
-      return node;
+      return {node,glow};
     }
-    const lamp=sprite(lanterns),g=lamp.graphics;
+    const lamp=sprite(node),g=lamp.graphics;
+    g.smoothing=.5;
     g.beginFill(0xffcd52).drawRoundRect(-5,-9,10,17,2).drawRect(-1,7,2,4).endFill();
     g.beginFill(0xff562d).drawCircle(0,0,8).endFill();
     g.beginFill(0xffea8c).drawCircle(-2,-2,3).endFill();
-    return lamp;
+    return {node,glow};
   });
   // A compact compass remains readable when the next light is behind the
   // character. Quantize its direction so a static HUD can still be retained.
@@ -240,7 +249,7 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
       place(a.bg,6+i*(cell+3),25);draw(a.bg,cell,21,{fill:0x8856bf,alpha:.75,stroke:0,radius:7});
       a.text.at(6+i*(cell+3)+cell/2,28,'center',cell-5);
     });
-    beads.forEach((lamp,i)=>place(lamp,14+i*Math.min(29,(chW-98)/4),34));
+    beads.forEach(({node},i)=>place(node,14+i*Math.min(29,(chW-98)/4),34));
     tally.at(chW-8,23,'right');
     challengeGoal.at(chW/2,49,'center',chW-14);
     // The compact landscape moves the party to the upper-right, keeping the two thumbs free.
@@ -366,7 +375,10 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
       const next=run.trail.length?run.count:burst?FESTIVAL.length:0;
       if(mask!==next){
         mask=next;
-        beads.forEach((lamp,i)=>{lamp.alpha=i<next?1:.29;});
+        beads.forEach(({node,glow},i)=>{
+          node.alpha=i<next?1:.29;
+          glow.visible=i<next;
+        });
         mark();
       }
       const target = !done ? run.goal : run.chains < 12 ? 12 : run.chains < 25 ? 25 : 0;
@@ -439,7 +451,11 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
         else say(t(ev.key),when,2.6,ev.key==='surge'?'danger':'');
         break;
       case 'hurt':if(gameState.pandas[ev.panda]?.human){hurtUntil=when+.4;mark();}break;
-      case 'down':say(name(SKINS[gameState.pandas[ev.panda].skin])+' '+t('down'),when,3,'danger');break;
+      case 'down':
+        // There is nobody to perform a rescue on the last knockout.
+        if(gameState.state==='play' && gameState.pandas.some(p=>!p.down))
+          say(name(SKINS[gameState.pandas[ev.panda].skin])+' '+t('down'),when,3,'danger');
+        break;
       case 'revived':say(name(SKINS[gameState.pandas[ev.panda].skin])+' '+t('revived'),when,2,'good');break;
       case 'chest':say(t(ev.upgrades===0?'chestXp':'chest'),when,2,'good');break;
       case 'evolve':{const toy=TOYS[ev.toy];say(name(toy.evo)+'!',when,2.6,'good');break;}
@@ -457,7 +473,7 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
     setVisible(boss,!!gameState.boss);
     if(gameState.boss){bossName.set(name(gameState.boss.def));bossHP.set(gameState.boss.hp/gameState.boss.maxHp);}
     setVisible(hint.display,!captured&&gameState.t<=6&&!touch);
-    if(now>announceUntil)setVisible(announcement,false);
+    if(gameState.state==='lost'||now>announceUntil)setVisible(announcement,false);
     const low=!human.down&&human.hp<human.maxHp*.3;
     const fade=Math.max(0,(hurtUntil-now)/.4);
     if(assign(vignette,'alpha',Math.min(1,(low?.3+.13*Math.sin(now*4):0)+fade*.65)))game.invalidate();

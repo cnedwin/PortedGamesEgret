@@ -6,6 +6,14 @@
   <title>千机巧匠 · Mechanism City</title>
   <meta name="description" content="墨家机关城被封，用机关弩把弹丸射进城里，借木块、绳索、跷跷板和滚石连锁触发，打开每一关的机关锁。基于新白鹭引擎独立开发的 2D 物理弹射解谜 Demo。">
   <meta name="theme-color" content="#0d1418">
+<script>
+  if (/^en\b/i.test(new URLSearchParams(location.search).get('lang'))) {
+    document.documentElement.lang = 'en';
+    document.title = 'Mechanism City';
+    document.querySelector('meta[name="description"]').content =
+      'Unseal Mechanism City. Launch shots, cut ropes and trigger chain reactions in twelve Mohist puzzles built with Egret 7.';
+  }
+</script>
 <!-- egret-launch -->
 <script>(function launch(zh, en, base, glow, light) {
   const english = /^en\b/i.test(new URLSearchParams(location.search).get('lang') || navigator.language);
@@ -121,6 +129,7 @@
         "@egret/engine/ui/semantics": "./vendor/engine/dist/semantics.js",
         "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
         "@egret/engine/kit": "./vendor/engine/dist/kit.js",
+        "@egret/engine/input/hover": "./vendor/engine/dist/hover.js",
         "@egret/engine/web/kit": "./vendor/engine/dist/web/kit.js",
         "@egret/engine/audio": "./vendor/engine/dist/audio.js",
         "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
@@ -133,12 +142,12 @@
         "@egret/runtime/input": "./vendor/runtime/dist/input/index.js",
         "#egret-pointer-input": "./vendor/engine/dist/input/pointerInput.js",
         "#egret-keyboard-input": "./vendor/engine/dist/input/keyboardInput.js",
-        "@egret/engine/input/hover": "./vendor/engine/dist/hover.js",
         "@egret/engine/paragraph": "./vendor/engine/dist/paragraph.js",
         "@egret/engine/web/game": "./vendor/engine/dist/web/game.js",
         "@egret/engine/web/hover": "./vendor/engine/dist/web/hover.js",
         "@egret/engine/web/text": "./vendor/engine/dist/web/text.js",
-        "@egret/engine/input": "./vendor/engine/dist/input.js"
+        "@egret/engine/input": "./vendor/engine/dist/input.js",
+        "@egret/engine/shader2d": "./vendor/engine/dist/web/shader2d.js"
       }
     }
   </script>
@@ -172,6 +181,37 @@
     </section>
   </main>
   <noscript>这个游戏需要 JavaScript。· This game needs JavaScript.</noscript>
-  <script type="module" src="src/main.mjs"></script>
+  <section id="load-failure" role="alert" hidden>
+    <strong>机关城未能展开，请检查网络后重试。</strong>
+    <button type="button">重新加载</button>
+  </section>
+  <script type="module">
+    // Keep the opening and recovery controls readable even if the first module fails.
+    if (document.documentElement.lang === 'en') {
+      document.getElementById('stage').setAttribute('aria-label', 'Mechanism City');
+      document.getElementById('portrait-controls').setAttribute('aria-label', 'Portrait controls');
+      document.getElementById('touch-level').textContent = 'Mechanism City';
+      document.querySelector('.touch-power span').firstChild.textContent = 'Power ';
+      const captions = { fire: 'Fire', overview: 'Map', restart: 'Retry', menu: 'Levels',
+        closeHint: 'Close', hint: 'Hint', settings: 'Settings' };
+      for (const button of document.querySelectorAll('[data-touch-action]')) {
+        button.textContent = captions[button.dataset.touchAction];
+      }
+      document.querySelector('[data-touch-action="closeHint"]').setAttribute('aria-label', 'Close hint');
+      document.querySelector('#load-failure strong').textContent = 'Could not load the city. Check your connection and try again.';
+      document.querySelector('#load-failure button').textContent = 'Reload';
+    }
+    // This fallback must work even when the engine or the first atlas is unavailable.
+    import('./src/main.mjs').catch(error => {
+      globalThis.egretLaunch?.fail();
+      const alert = document.getElementById('load-failure');
+      const retry = alert.querySelector('button');
+      document.getElementById('frame').inert = true;
+      alert.hidden = false;
+      retry.onclick = () => location.reload();
+      retry.focus();
+      console.warn('Mechanism City startup', error);
+    });
+  </script>
 </body>
 </html>

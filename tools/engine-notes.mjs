@@ -40,7 +40,7 @@ export function headingStatus(title) {
 
 /** The notes of one ENGINE-NOTES.md, each with its header and the problems found in it. */
 export function readNotes(text, folder, gameDir) {
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/);
   const notes = [];
   for (let i = 0; i < lines.length; i++) {
     const heading = HEADING.exec(lines[i]);

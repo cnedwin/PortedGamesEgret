@@ -168,15 +168,22 @@
   </main>
   <!-- Only the pre-engine boot fallback is HTML. All active game interfaces are Egret views. -->
   <script type="module">
-    const source = new URLSearchParams(location.search).get('source') === '1';
+    const query = new URLSearchParams(location.search);
+    const source = query.get('source') === '1', english = query.get('lang') === 'en';
+    if (english) {
+      document.documentElement.lang = 'en';
+      document.title = 'Five Phases';
+      document.querySelector('#boot').textContent = 'Preparing the board…';
+      document.querySelector('#stage').setAttribute('aria-label', 'Five Phases');
+    }
     import(source ? './src/main.mjs' : './bundle/play/main.mjs').catch(cause => {
       globalThis.egretLaunch?.fail();
       console.error(cause);
       const status = document.querySelector('#boot');
       if (!status) return;
-      status.textContent = '引擎未能启动，请重试。';
+      status.textContent = english ? 'Startup failed. Check your connection and retry.' : '引擎未能启动，请重试。';
       const retry = document.createElement('button');
-      retry.textContent = '重新加载';
+      retry.textContent = english ? 'Retry' : '重新加载';
       retry.addEventListener('click', () => location.reload(), { once: true });
       status.append(retry);
     });

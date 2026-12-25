@@ -1,7 +1,9 @@
 import { strideLayers } from './stride.mjs';
+import { t } from '../locale.mjs';
 import { decodeArt } from '../media.mjs';
 import { FX_FRAMES } from './effects.mjs';
 import { loadLandscape } from './landscape.mjs';
+import { createMapLoader } from './map-loader.mjs';
 import { gearArt, gearArtFiles } from '../rpg-ui.mjs';
 import { ITEMS } from '../sim/data.mjs';
 import { loadProfessionArt } from './professions.mjs';
@@ -124,7 +126,7 @@ function paintWorldLabel(g, name, accent) {
   g.font = '600 13px "Microsoft YaHei","Noto Sans CJK SC",sans-serif';
   g.fillStyle = '#f4ddaa';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(name,0,0,119);
+  g.fillText(t(name),0,0,119);
 }
 
 async function texture(game, scope, canvas) {
@@ -174,15 +176,14 @@ async function atlasPage(game, scope, entries, frames, page, sizes) {
 
 export async function buildArt(game, scope, maps, { onProgress = () => {} } = {}) {
   // Count real completed inputs, atlas pages and ground/structure textures, not elapsed time.
-  const total = 2 + ACTOR_FILES.length + gearArtFiles.length + 6
-    + Object.values(maps).reduce((n, map) => n + 1 + map.obstacles.length, 0);
+  const total = 2 + ACTOR_FILES.length + gearArtFiles.length + 6 + 1 + maps.city.obstacles.length;
   let completed = 0;
   const describe = (phase, mapId) => onProgress({ completed, total, phase, mapId });
   const finish = (phase, mapId) => { completed++; describe(phase, mapId); };
   const tracked = async (work) => { const value = await work; finish('decode'); return value; };
   describe('decode');
   const [landscape, actorSheets, gearSheets, professionArt] = await Promise.all([
-    tracked(loadLandscape()),
+    tracked(loadLandscape(t('武'))),
     Promise.all(ACTOR_FILES.map(name => tracked(loadImage('actors/' + name)))),
     Promise.all(gearArtFiles.map(name => tracked(loadImage('gear/' + name)))),
     tracked(loadProfessionArt(loadImage))
@@ -291,30 +292,8 @@ export async function buildArt(game, scope, maps, { onProgress = () => {} } = {}
   for (const [alias,source] of Object.entries(aliases)) frames[alias] = frames[source];
 
 
-  const grounds={}, structures={};
-  for (const [id,map] of Object.entries(maps)) {
-    await yieldArtPreparation();
-    const ground=document.createElement('canvas');
-    ground.width=map.width; ground.height=map.height;
-    landscape.paintGround(ground.getContext('2d'),id,map);
-    const lease=await texture(game,scope,ground);
-    await yieldArtPreparation();
-    grounds[id]={lease,width:ground.width,height:ground.height};
-    finish('map', id);
-    structures[id]=[];
-    for (const [i,obstacle] of map.obstacles.entries()) {
-      const {width,height,kind}=obstacle, extra=kind==='tree' ? Math.max(130,height) : 100;
-      const canvas=document.createElement('canvas');
-      canvas.width=width+100; canvas.height=height+extra+40;
-      const pivotX=canvas.width/2, pivotY=canvas.height-22, context=canvas.getContext('2d');
-      context.translate(pivotX,pivotY);
-      landscape.paintStructure(context,kind,width,height,i,id);
-      const propLease=await texture(game,scope,canvas);
-      structures[id].push({lease:propLease,x:obstacle.x+width/2,y:obstacle.y+height,pivotX,pivotY,kind});
-      finish('map', id);
-      if(i%3===2)await yieldArtPreparation();
-    }
-  }
+  const loader = createMapLoader(game, scope, maps, landscape);
+  const city = await loader.load('city', finish);
   const ambientActors = Object.fromEntries(Object.keys(maps).map(id => [id,landscape.ambientActors?.(id,maps[id]) ?? []]));
-  return { atlas: atlases[0], atlases, atlasSizes, frames, grounds, structures, ambientActors, res: RESOLUTION };
+  return { atlas: atlases[0], atlases, atlasSizes, frames, loader, city, ambientActors, res: RESOLUTION };
 }

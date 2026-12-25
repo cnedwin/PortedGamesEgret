@@ -12,6 +12,8 @@ test('every line has both languages and the same placeholders in each', () => {
   }
   setLanguage('en');
   assert.equal(t('windRight', { val: '2.5' }), 'WIND 2.5 ▶');
+  setLanguage('en-US');
+  assert.equal(t('docTitle'), 'Skyforge Blitz');
   setLanguage('zh');
   assert.equal(t('windRight', { val: '2.5' }), '顺风 2.5 ▶');
 });

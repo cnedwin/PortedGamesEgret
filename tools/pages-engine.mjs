@@ -11,6 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const reviewed = new Map([
   // Only enable a snapshot after checking its dependency graph and the source-mode games.
+  ['cb6e72e1a232a1fc286035f053b1d065e3c8ed68', 'ca1afefa8ef307c4bb4248bb3b7d1cfb75a0551b6e96d3d93003b548a1d7a455'],
   ['bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8', 'dbf297c386a2ef1acb06134b6b1e7e0302a78ff04eaaf7d8bb8fce693324f6b7'],
 ]);
 const nodeLauncherHash = '2fe5b1ecc55ce86bf582056fdaabf89c90cd89f8b9bc40feb9d7fcdf055af1fd';
@@ -19,6 +20,14 @@ const localOnly = new Map([
 ]);
 const read = path => readFileSync(path, 'utf8');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+// The reviewed 7.5 loader builds its worker from a Blob. Both transcoder URLs
+// resolve against the document, so moving this exact module cannot move them.
+function reviewedWorker(revision, name, bytes) {
+  return revision === 'cb6e72e1a232a1fc286035f053b1d065e3c8ed68' &&
+    name === 'engine/dist/web/ktx2/BrowserKtx2.js' &&
+    sha256(bytes) === '432ef3d58911c2ecc304924444329f4c6850a74a69c319766853fb1dbf5c7ce0';
+}
 
 // Include paths as well as content. A newly added helper, even under the same
 // upstream pin, requires review before any part of a game can move.
@@ -35,7 +44,8 @@ export function inspectSnapshot(root, revision) {
     const bytes = readFileSync(path);
     if (!name.startsWith('egret/') && name !== 'robust-predicates/LICENSE') {
       if (!/^(contracts|engine|runtime|robust-predicates)\/.+\.js$/.test(name) ||
-          /\bimport\s*\.\s*meta\b|\b(?:export|as)\s+default\b|\bexport\s*\{[^}]*\bdefault\b|\bnew\s+(Shared)?Worker\s*\(/.test(bytes)) {
+          /\bimport\s*\.\s*meta\b|\b(?:export|as)\s+default\b|\bexport\s*\{[^}]*\bdefault\b/.test(bytes) ||
+          (/\bnew\s+(Shared)?Worker\s*\(/.test(bytes) && !reviewedWorker(revision, name, bytes))) {
         unsupported.push(name);
       }
     }

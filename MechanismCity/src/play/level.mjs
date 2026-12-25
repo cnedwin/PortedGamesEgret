@@ -4,6 +4,7 @@
 // whole city, the particles of splinters, sparks and dust, glowing locks, and aiming the crossbow.
 import { Bitmap, DisplayObjectContainer, Sprite, animate } from '@egret/engine';
 import { createCamera2D } from '@egret/engine/camera';
+import { createShader2D, createShaderMaterial2D } from '@egret/engine/shader2d';
 import { createParticleEmitter } from '@egret/engine/particles';
 import { createTileMap, importTiledMap } from '@egret/engine/tilemap';
 import {
@@ -28,6 +29,20 @@ import { createScenery } from './scenery.mjs';
 import { projectTrajectory } from './trajectory.mjs';
 
 export const VIEW = { width: 960, height: 540 };
+
+// Two faces of the same lock. The state of the actual latch controls
+// the light, even when a different mechanism trips it indirectly.
+const lockLight = createShader2D({
+  name: 'lock-inlay',
+  uniforms: { released: { type: 'float', value: 0 } },
+  fragment: `vec4 customFragment(vec4 color, vec2 uv) {
+    vec2 p = uv - vec2(0.5);
+    float seal = mix(abs(p.x) + abs(p.y), length(p), released);
+    float ridge = 1.0 - smoothstep(0.012, 0.048, abs(seal - mix(0.33, 0.38, released)));
+    vec3 tone = mix(vec3(1.0, 0.69, 0.2), vec3(0.38, 1.0, 0.86), released);
+    return vec4(mix(color.rgb, tone, 0.26 + 0.74 * ridge), color.a);
+  }`
+});
 const AIM = { minAngle: -85, maxAngle: 15, pullForFull: 190 };
 
 /**
@@ -56,6 +71,8 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
     bow = world.addChild(scope.use(new Sprite()));
 
   // ---- each body's picture, made when the simulation makes the body ---------------------------------
+  const inlay = createShaderMaterial2D(scope, { shader: lockLight });
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   const pictures = new Map();
   const baked = new WeakMap();
   function paintBaked(sprite, kind, spec, active = false) {
@@ -115,6 +132,8 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
       case 'lock': {
         if (!isBaked) drawLock(g, spec.width, spec.height, false);
         const rays = sprite.addChildAt(scope.use(new Bitmap(textures.lockLights)), 0);
+        rays.name = 'lock-inlay';
+        rays.material = inlay;
         rays.sourceRect = { x: 0, y: 0, width: 64, height: 64 };
         rays.x = -spec.width * 0.85;
         rays.y = -spec.height * 0.95;
@@ -424,11 +443,16 @@ export async function createLevel(game, { file, chapter, textures, on = () => {}
         picture.open = true;
         const spec = picture.lock.part.spec;
         if (!paintBaked(picture.sprite, 'lock', spec, true)) drawLock(picture.sprite.graphics, spec.width, spec.height, true);
-        if(extra)animate(game.engine,scope,extra.tooth).to({rotation:116},.32,'backOut').start();
-        if (extra) extra.rays.sourceRect = { x: 64, y: 0, width: 64, height: 64 };
-        animate(game.engine, scope, picture.sprite).to({ scaleX: 1.18, scaleY: 1.18 }, 0.12, 'quadOut').to({ scaleX: 1, scaleY: 1 }, 0.35, 'backOut').start();
+        if (extra) {
+          if (still) extra.tooth.rotation = 116;
+          else animate(game.engine,scope,extra.tooth).to({rotation:116},.32,'backOut').start();
+          extra.rays.sourceRect = { x: 64, y: 0, width: 64, height: 64 };
+          extra.rays.setShaderParameter('released', 1);
+        }
+        if (!still) animate(game.engine, scope, picture.sprite).to({ scaleX: 1.18, scaleY: 1.18 }, 0.12, 'quadOut').to({ scaleX: 1, scaleY: 1 }, 0.35, 'backOut').start();
       }
-      if (extra) extra.rays.alpha = picture.open ? 0.9 + Math.sin(time * 6) * 0.1 : 0.45 + Math.sin(time * 2.4 + picture.lock.part.spec.x) * 0.2;
+      if (extra) extra.rays.alpha = still ? (picture.open ? .95 : .52)
+        : picture.open ? 0.9 + Math.sin(time * 6) * 0.1 : 0.45 + Math.sin(time * 2.4 + picture.lock.part.spec.x) * 0.2;
     }
     for (const picture of platePictures)
       if (picture.sprite && picture.plate.on !== picture.on) {

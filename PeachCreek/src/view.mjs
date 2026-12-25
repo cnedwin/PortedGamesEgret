@@ -2,6 +2,7 @@
 // as the painting. The engine still renders at three-quarters of viewport size.
 import { Bitmap, createSharedMaterial2D } from '@egret/engine';
 import { LAYOUT } from './paint.mjs';
+import { createShader2D, createShaderMaterial2D } from '@egret/engine/shader2d';
 import { CELL, NEIGHBORS, POSES, PROPS, SHEET, TRADES, figure, folkFrame, paintFolk, paintProps } from './folk-art.mjs';
 import { daylight, lifeContext, planDay } from './folk-life.mjs';
 import { atmosphere, createMapMotion, paintMotion } from './map-motion.mjs';
@@ -24,6 +25,24 @@ function folkAtlas(game) {
   return game.browser.textureFromCanvas(atlas);
 }
 
+// The lamps are in county coordinates. Using the parent layer's local
+// position keeps their light on the bridge when the player moves the map.
+const nightWash = createShader2D({
+  name: 'river-lanterns',
+  uniforms: {
+    dusk: { type: 'float', value: 0 },
+    crossing: { type: 'vec3', value: [LAYOUT.roads.street, LAYOUT.river.y - 35, LAYOUT.river.y + LAYOUT.river.h - 10] }
+  },
+  fragment: `vec4 customFragment(vec4 color, vec2 uv) {
+    float dx = abs(localPosition.x - crossing.x) - 22.0;
+    float dy = min(abs(localPosition.y - crossing.y), abs(localPosition.y - crossing.z));
+    float lamp = 1.0 - smoothstep(4.0, 51.0, length(vec2(dx, dy)));
+    vec3 shade = color.rgb * vec3(0.52, 0.67, 0.84) + vec3(0.035, 0.06, 0.10);
+    vec3 amber = color.rgb * vec3(1.0, 0.86, 0.62) + vec3(0.16, 0.08, 0.02);
+    return vec4(mix(color.rgb, mix(shade, amber, lamp), dusk), color.a);
+  }`
+});
+
 export function createView(game) {
   const root = game.sprite(() => {}, game.world);
   root.scaleX = root.scaleY = SCALE;
@@ -32,6 +51,7 @@ export function createView(game) {
     cloudLayer = game.sprite(undefined, root),
     celebrations = game.sprite(undefined, root),
     fxLayer = game.sprite(() => {}, root);
+  const lanterns = createShaderMaterial2D(game.scope, { shader: nightWash });
   const random = Math.random;
   function setCamera(x, y, zoom = 1) {
     root.scaleX = root.scaleY = SCALE * zoom;
@@ -248,6 +268,15 @@ export function createView(game) {
     if (season === nextSeason && night === nextNight) return;
     season = nextSeason;
     night = nextNight;
+    // At noon keep the stock atlas path. Sky, labels and hit areas never
+    // inherit the wash that falls on the villagers, boats and their wakes.
+    if (night > 0) {
+      walkLayer.material = lanterns;
+      walkLayer.setShaderParameter('dusk', night);
+    } else if (walkLayer.material) {
+      walkLayer.setShaderParameter('dusk', undefined);
+      walkLayer.material = null;
+    }
     motion?.setWeather(season, night, weather);
   }
 
@@ -364,7 +393,7 @@ export function createView(game) {
   // ——— Moments ———
   /** Words rising from a stage point. */
   function float(words, x, y, { color = 0xe2b45a, size = 26 } = {}) {
-    const label = game.text(words, { x, y, size, color, align: 'center', baseline: 'middle', bold: true, layer: fxLayer });
+    const label = game.text(words, { x, y, size, color, align: 'center', baseline: 'middle', bold: true, stroke: 1.8, strokeColor: 0x472d1e, layer: fxLayer });
     if (game.reducedMotion) {
       game.after(1, () => game.remove(label));
       return;

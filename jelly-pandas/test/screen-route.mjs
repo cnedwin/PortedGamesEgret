@@ -237,6 +237,15 @@ export async function runRoute(player,{rotate,includeEnd=true,includeLanguages=t
     await press(player,{role:'radio',name:'Solo'});
     await tap(player,{role:'radio',name:'Mint · Belly Drum'});
     await wait(player,()=>window.__jellyPandas.game.pandas[0].skin===7&&window.__jellyPandas.game.pandas.length===1,undefined,'selected panda preview and solo');
+    // The world and the on-demand menu commit independently. A fast world can
+    // present the new skin while an earlier party layout is still preparing.
+    await player.read(async()=>{
+      const {menus}=window.__jellyPandas.ui;
+      await menus.ready;
+    });
+    await wait(player,()=>['Solo','Mint · Belly Drum'].every(name=>
+      window.__jellyPandas.ui.semantics.snapshot.nodes.some(n=>n.name===name&&n.checked&&!n.hidden&&!n.inert)
+    ),undefined,'both title groups committed the active choices');
     // Let the newly selected 3D preview compose, not just the immediately rebuilt menu.
     await waitFrames(player,8);
     results.observations.selected=await checkpoint(player,'title-selected');
@@ -335,8 +344,22 @@ export async function runRoute(player,{rotate,includeEnd=true,includeLanguages=t
       player.expect(end.start.t===0&&end.end.state==='lost'&&end.end.hp===0&&end.splashes>0,'fresh deterministic actual loss, not direct result injection');
       await wait(player,()=>window.__jellyPandas.mode==='over',undefined,'native result screen',120000);
       await waitFrames(player,12);
+      // Restoring the CSS viewport is asynchronous. World frames can advance
+      // while the overlay is still presenting its temporary 320 × 180 layout.
+      const prior = await player.read(() => window.__jellyPandas.ui.game.loop.snapshot().frames);
       await player.page.setViewportSize(viewport);
+      await wait(player, ({ viewport, prior }) => {
+        const { game, overlay } = window.__jellyPandas.ui;
+        const bounds = overlay.canvas.getBoundingClientRect();
+        return Math.abs(bounds.width - viewport.width) < 1 && Math.abs(bounds.height - viewport.height) < 1 &&
+          Math.abs(game.screen.width * game.screen.scale - bounds.width) < 1 &&
+          Math.abs(game.screen.height * game.screen.scale - bounds.height) < 1 &&
+          (viewport.width === 320 && viewport.height === 180 || game.loop.snapshot().frames > prior);
+      }, {viewport, prior}, 'result overlay presented at the original viewport');
       await control(player,{role:'button',name:'Play again'});
+      player.expect(await player.read(()=>!window.__jellyPandas.ui.semantics.snapshot.nodes.some(n=>
+        n.id==='jelly-announcement' && /Stand next to|站到身边救起/.test(n.name))),
+        'the last knockout does not ask a defeated team to perform a rescue');
       results.observations.end=await checkpoint(player,'end');if(rotate)await rotate('end');
       const previous=await player.read(()=>{window.__jellyEndSimulation=window.__jellyPandas.game;return window.__jellyPandas.game.t;});
       await tap(player,'Play again');

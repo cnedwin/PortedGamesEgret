@@ -30,6 +30,7 @@
     "@egret/engine/web/screen": "./vendor/engine/dist/web/screen.js",
     "@egret/engine/web/view": "./vendor/engine/dist/web/view.js",
     "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
-    "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js"
+    "@egret/engine/web/audio": "./vendor/engine/dist/web/audio.js",
+    "@egret/engine/shader2d": "./vendor/engine/dist/web/shader2d.js"
   }
 }

@@ -2,11 +2,15 @@
 
 ## 简介 · Introduction
 
-《墨印徽州》是[白鹭 7.3.1](https://github.com/cnedwin/Egret_rebuild) 的竖屏 3D 彩墨冒险。胡伯洋从衢州水亭门入画，在徽州印坊亲手套印，沿新显出的廊道去南孔书屋补全游记。三幕各有一首原创配乐，六方风物印可以跨局收藏。研朱砂补印第三版、校勘残卷可解锁全彩合卷。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [实机画面](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [设计与文化来源](DESIGN.md)
+《墨印徽州》是[白鹭 7.5.0](https://github.com/cnedwin/Egret_rebuild) 的竖屏 3D 彩墨冒险。胡伯洋从衢州水亭门入画，在徽州印坊亲手套印，沿新显出的廊道去南孔书屋补全游记。三幕各有一首原创配乐，六方风物印可以跨局收藏。研朱砂补印第三版、校勘残卷可解锁全彩合卷。[在线试玩](https://cnedwin.github.io/PortedGamesEgret/OneScroll/) · [实机画面](https://cnedwin.github.io/PortedGamesEgret/#/huizhou) · [设计与文化来源](DESIGN.md)
 
-The first chapter is a portrait 3D ink-painting adventure built with Egret 7.3.1. Paint a bridge at Shuiting Gate, open a path with ink and indigo blocks in Huizhou, and restore a travel journal at Nankong Reading Hall. Collect six seals across runs, align an optional vermilion block, and restore a manuscript to unlock the full-colour ending. Each district has its own original score.
+The first chapter is a portrait 3D ink-painting adventure built with Egret 7.5.0. Paint a bridge at Shuiting Gate, open a path with ink and indigo blocks in Huizhou, and restore a travel journal at Nankong Reading Hall. Collect six seals across runs, align an optional vermilion block, and restore a manuscript to unlock the full-colour ending. Each district has its own original score.
 
 ## 玩法与操作 · How to play
+
+封面左下角切换中英文。默认中文，也可用 [English](https://cnedwin.github.io/PortedGamesEgret/OneScroll/?lang=en) 直接打开英文版。两种语言共用同一本游记和印谱。封面按 Tab 切换操作，Enter 确认，M 切换声音。
+
+Choose English on the cover, or open `?lang=en`. Both editions share the same bookmark and album. Tab moves focus, Enter selects and M toggles audio. Drag at the lower left to walk or use WASD. Tap the lower right or press E to interact. Pinch or use Q/R to zoom. Open the journal with J and switch pages with Tab.
 
 在仓库根目录运行 `python3 -m http.server 8080`，打开 `http://localhost:8080/OneScroll/`。触屏左下拖动、右下互动、场景区双指捏合。键盘用方向键或 WASD 移动、E/Enter 互动、Q/R 缩放。套印时用左右键转版，Enter 压印。游记可用 J 打开，Esc 关掉。
 
@@ -24,10 +28,13 @@ Resume a finished step from the cover with Enter or A. Start a new volume with N
 
 | 白鹭能力 | 用途 | 文件 |
 |---|---|---|
+| `createSurfaceMaterial3D` · `space: 'object'` (7.4) | 水亭门的乌篷船随水起伏，木纹贴着船板移动 · The grain follows the planks as the covered boat bobs at Shuiting Gate. | `src/world.mjs` |
+| `game.text` · `shadow` (7.5) | 朱砂印章和主按钮上的浅色字加深色底影 · A fine shadow separates pale lettering from the vermilion seals and primary buttons. | `src/scroll-ui.mjs` |
 | World3D、透视相机 | 竖屏跟随，过石坊时退镜，游记中切换人物近景 | `src/world.mjs`, `src/framing.mjs` |
 | 蒙皮与骨骼、程序生成网格 | 角色动作、交领提花、徽派街巷、曲面瓦檐与石雕 | `src/figures.mjs`, `src/portrait-surface.mjs`, `src/traveler-motion.mjs`, `src/lanes.mjs`, `src/roof-tiles.mjs` |
 | PlanarReflection3D、材质和后处理 | 水波、倒影、湿石、飘叶和纸纹 | `src/ink-light.mjs`, `src/grove.mjs` |
 | `play3dAttached` | 一次 Play 时钟驱动 3D 和 2D 界面 | `src/main.mjs` |
+| `arrange`, `createUiSemantics`, `createBrowserSemantics` | 封面按显示比例排布触控区，按同一边界发布读屏控件 · The cover scales its controls and exposes their actual hit areas to assistive technology. | [界面 / UI](src/scroll-ui.mjs), [启动 / Entry](src/main.mjs) |
 | `Sprite`、Graphics、Play Text | 标题、情境按钮、游记与风物印谱、三色饾版与四处风物互动 | `src/scroll-ui.mjs`, `src/scroll-prints.mjs` |
 | `touchStick`、`gestures` | 移动、双指缩放、画桥、滑动转版与查看人物 | `src/main.mjs` |
 | glTF/GLB 载入与作用域 | 加载详细铁鏊模型并控制资源寿命 | `src/scroll-assets.mjs` |
@@ -36,9 +43,13 @@ Resume a finished step from the cover with Enter or A. Start a new volume with N
 
 ## 已验证 · Verified
 
+在仓库根目录运行 `node OneScroll/test/accept.mjs`，加 `--english` 验收英文版。加 `--native-gpu` 可选用本机图形后端并打印实际渲染器。中文验收仍对照原有标题与人物近景，英文验收检查界面、控件名称和三幕进程。 / Run `node OneScroll/test/accept.mjs` from the repository root. Use `--english` for the translated route or `--native-gpu` to request the system GPU and report the renderer. The original title and portrait references remain on the Chinese route. The English walk checks the page language, control labels and all three districts.
+
 规则、引擎导入和行人动画见 `test/*.test.mjs`。风物印谱、三色套印及全彩合卷已经浏览器复测。此前的 iPhone 真机路线和各轮环境见 [QUALITY.md](QUALITY.md)。 / Browser checks cover the seal album, three-colour print and full-colour ending. See the quality record for the earlier iPhone route and test conditions.
 
 ## 已知问题 · Known issues
+
+- 7.5.0 本地复核仍需缩短首次加载时间。英文界面保留建筑上的历史题字。 / Startup still exceeds the [local target](QUALITY.md). Historical inscriptions remain on buildings in both editions.
 
 地标根据公开资料做风格化建模。三幕背景配乐、环境声与操作拟音均采用物理建模与模态共振合成，尚无真人实录器乐与角色配音。模型与声音来源见 [素材说明](assets/README.md) 和 [声音说明](assets/audio/SOURCES.md)。真机录制期间有长帧，低端机和 iPhone 双指手势仍需单独验证。
 
@@ -56,4 +67,8 @@ Resume a finished step from the cover with Enter or A. Start a new volume with N
 
 ## 引擎副本 · Engine copy
 
-来自 `v7.3.1` 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`，由该版 `tools/vendor-game.mjs` 从官方发行模块生成。使用入口、依赖与许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+更新源码或引擎后，在仓库根目录运行 `node tools/field-bundle.mjs OneScroll`，再运行 `node --test tools/field-bundle.test.mjs`。启动包和源文件共用资源路径。用 `?modules=1` 单独复测源模块。
+
+After editing sources or updating Egret, rebuild from the repository root with `node tools/field-bundle.mjs OneScroll` (esbuild 0.28.2), then run `node --test tools/field-bundle.test.mjs`. Use `?modules=1` for a direct source comparison.
+
+来自 `v7.5.0` 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`，由该版 `tools/vendor-game.mjs` 从官方发行模块生成。使用入口、依赖与许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。

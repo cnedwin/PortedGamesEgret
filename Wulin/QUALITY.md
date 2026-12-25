@@ -1,5 +1,28 @@
 # 品质验收 · Quality — Wulin · 武林天下
 
+## 7.5.0 · 独显复查 / Hardware follow-up
+
+标题焦点落在开创新局，回到已有页面优先保留原焦点。键盘、读屏投影和旧档回归通过。
+
+Initial focus goes to the new game action. The keyboard, semantics and legacy save route passed.
+
+Windows · Chrome 159 · RTX 5090 Laptop · D3D11 · 2026-12-25. [复跑条件 / Conditions](../docs/EGRET-7.5.md).
+
+- 首屏帧时间 / F1 — p95 4.4 ms over 961 frames
+- 限速首屏 / L1 — 4.4 s to the first playable screen, 2.2 MB
+- 本次未达标的自动项 / Failed automated checks — L1
+
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 233/233，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **INPUT**，自动品质 **L1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- L1 首屏 ≤ 3 s（10/5 Mbps、40 ms、CPU ×4） · Start-up ≤ 3 s (10/5 Mbps, 40 ms, CPU ×4) — 3.4 s to the first playable screen, 2.2 MB
+
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs Wulin` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs Wulin`, which writes
@@ -305,7 +328,6 @@ PC 实际鼠标点击建筑、空地、拖视角、滚轮缩放、右拖平移 5
 公开已部署版本实际点「开创新局」10 秒后，序章正文、人物和按钮已正确，背景却仍为空；引擎帧 5 页/10 区域/7,233,232 B，拒绝帧为 0。仅调用一次原生 `game.invalidate()`（不改变游戏状态），背景立即完整出现，帧使用量不变且零 JS/HTTP 错误。 · The public prologue backdrop stayed absent despite an accepted frame. A single native invalidation reveals the art at unchanged frame usage.
 
 修复在新背景 URL 的真实共享资源承诺完成后安排一次 250 ms 原生重绘；临时纹理租约释放，切页/换 URL 丢弃旧请求及计时，不增加常驻帧或重复读资源。Windows Playwright WebKit 26.6、iPhone 15 Pro 配置，本地实际 HTTP 路线独立延迟序章 `decree.webp` 5 s，只收到 1 个该图片请求，最终实拍完整背景、立绘、对白与按钮，零 JS/控制台/HTTP 错误。包括新资源生命周期回归的 Node 133/133 通过；保留最新段落密度实现。 · The fix is tied to a genuinely settled shared texture and not a polling loop. A five-second image-delay sample requests the image once and presents it without another user input. No physical iPhone or full campaign claim.
-
 
 ## 2026-12-21 · 浏览器回归
 

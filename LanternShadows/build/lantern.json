@@ -1,6 +1,374 @@
 {
-  "inputs": "fd763f1d8f2c488f8f0f278882a7c07f5ac5c14ad3264a57a556dd41b31f2f8e",
+  "inputs": "954defaa915122faa68dec259b7784ace9ef0afd7ba065291576f9e7f5bb137a",
   "esbuild": "0.28.2",
-  "modules": 315,
-  "bytes": 1196107
+  "modules": 360,
+  "bytes": 668617,
+  "files": {
+    "lantern-shaderDiagnosticText2D-3FVFKWGL.js": {
+      "bytes": 10494,
+      "sha256": "26920cbf4b1c4b8793cefb332fdbee052d91a8a32f3cf16cdbfb7189fed3ea8a",
+      "imports": [
+        "lantern-chunk-NW5746ES.js"
+      ]
+    },
+    "lantern-hover-CEHXXV5J.js": {
+      "bytes": 400,
+      "sha256": "0792e3409d9e3a750c2e4f834b4ac786227d426beafd8d14b4493ec10ac12023",
+      "imports": [
+        "lantern-chunk-AJWLEUTQ.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-NG3HTJBX.js",
+        "lantern-chunk-NW5746ES.js"
+      ]
+    },
+    "lantern-text-4AXY264P.js": {
+      "bytes": 8563,
+      "sha256": "f603785bbf26cb76a7f74f43fe9b11cc690980c31d2533028d75d5070dfac8ed",
+      "imports": [
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-NW5746ES.js",
+        "lantern-chunk-V76PC5VB.js"
+      ]
+    },
+    "lantern-paragraph-222REQGK.js": {
+      "bytes": 411,
+      "sha256": "062b5e00323c88043a8cce039096a7d002ce3e14462587de19224995699ca61d",
+      "imports": [
+        "lantern-chunk-2DK642LM.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-NW5746ES.js"
+      ]
+    },
+    "lantern-browserGameParagraph-6H73V47Z.js": {
+      "bytes": 1997,
+      "sha256": "b78e5803fb0bacfb7989324f23c484d0ea16185382adf100766d20910867e4eb",
+      "imports": [
+        "lantern-chunk-2DK642LM.js",
+        "lantern-chunk-3RJQOEXE.js",
+        "lantern-chunk-CREFFQ4U.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-NW5746ES.js"
+      ]
+    },
+    "lantern-browserGameGlyphFont-CAOYHCJC.js": {
+      "bytes": 7847,
+      "sha256": "088f69e3329e51f8bf219d701ea447a80fb48ed9141231336fbce5bdda75d5ff",
+      "imports": [
+        "lantern-chunk-CREFFQ4U.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-NW5746ES.js"
+      ]
+    },
+    "lantern-chunk-CREFFQ4U.js": {
+      "bytes": 605,
+      "sha256": "26536cc13169f96fdcc1c2ca4d45985e6f4e838400348104b8aa5d6f2f8a010f",
+      "imports": [
+        "lantern-chunk-IB3VM4AU.js"
+      ]
+    },
+    "lantern-playViewParagraph-3K2F6OQH.js": {
+      "bytes": 356,
+      "sha256": "eb79fc4316f52d167f6da23e67b291ce144c5e3419e9603a4160230c30c25015",
+      "imports": [
+        "lantern-chunk-2DK642LM.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-NW5746ES.js"
+      ]
+    },
+    "lantern-shaderCompiler-VDYPBEPH.js": {
+      "bytes": 41957,
+      "sha256": "85ddd1062a9af19889c6bb0f3602ec2834ee578d0947f65705104566980fc9d6",
+      "imports": [
+        "lantern-chunk-CFAOFVMG.js",
+        "lantern-chunk-NW5746ES.js",
+        "lantern-chunk-TVIAAFDN.js",
+        "lantern-chunk-XLFBBCJV.js"
+      ]
+    },
+    "lantern-shaderMsl2D-UAZ22OZX.js": {
+      "bytes": 1283,
+      "sha256": "ce127d19ae9f2b7c5cedf0060b79be366b5e99c8e8561d0a83c05f2c0566de91",
+      "imports": [
+        "lantern-chunk-CFAOFVMG.js",
+        "lantern-chunk-NW5746ES.js",
+        "lantern-chunk-TVIAAFDN.js"
+      ]
+    },
+    "lantern-chunk-TVIAAFDN.js": {
+      "bytes": 7083,
+      "sha256": "68b26e786052c31a1c6a3dfebf7ed567ec9bf228f8e11e906aa5709534496ea2",
+      "imports": [
+        "lantern-chunk-CFAOFVMG.js"
+      ]
+    },
+    "lantern.js": {
+      "bytes": 668617,
+      "sha256": "9c041dac9991fb12feaa4ec2c81fed68383e2842d8bc488d25b058f47faa05b4",
+      "imports": [
+        "lantern-BrowserHoverInput-A6E7NA5C.js",
+        "lantern-BrowserKtx2-6BLBTGG2.js",
+        "lantern-browserGameGlyphFont-CAOYHCJC.js",
+        "lantern-browserGameParagraph-6H73V47Z.js",
+        "lantern-chunk-2DK642LM.js",
+        "lantern-chunk-3DY3GTO2.js",
+        "lantern-chunk-3RJQOEXE.js",
+        "lantern-chunk-AJWLEUTQ.js",
+        "lantern-chunk-CFAOFVMG.js",
+        "lantern-chunk-ECAHWU4K.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-KQGZNMTT.js",
+        "lantern-chunk-NW5746ES.js",
+        "lantern-chunk-V76PC5VB.js",
+        "lantern-chunk-XLFBBCJV.js",
+        "lantern-hover-CEHXXV5J.js",
+        "lantern-paragraph-222REQGK.js",
+        "lantern-playViewParagraph-3K2F6OQH.js",
+        "lantern-prepareSharedDraws2D-VSSVVDZS.js",
+        "lantern-shaderCompiler-VDYPBEPH.js",
+        "lantern-shaderDiagnosticText2D-3FVFKWGL.js",
+        "lantern-shaderMsl2D-UAZ22OZX.js",
+        "lantern-text-4AXY264P.js",
+        "lantern-webgl2-NRRS3LFS.js",
+        "lantern-webgpu-VAI6JZAC.js"
+      ]
+    },
+    "lantern-chunk-V76PC5VB.js": {
+      "bytes": 1296,
+      "sha256": "00e52302c46140dd1a9c11b3e926c473cf55372cd853df3f3b865ef8e2cb2443",
+      "imports": []
+    },
+    "lantern-chunk-3RJQOEXE.js": {
+      "bytes": 16621,
+      "sha256": "049159f9c9c90e41db9a802700d941baf8d44459a4db4aef7a01c92e4caef0b7",
+      "imports": [
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js"
+      ]
+    },
+    "lantern-chunk-2DK642LM.js": {
+      "bytes": 21864,
+      "sha256": "43434898abd06ce76decd318eaadffbb6cdb0252e361aa0d3a79dda7e76a1907",
+      "imports": [
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js"
+      ]
+    },
+    "lantern-chunk-XLFBBCJV.js": {
+      "bytes": 8713,
+      "sha256": "c9aea86cf12b23e03ab95dfaf255601769566bc2dfedf91942d14cae22b3385d",
+      "imports": [
+        "lantern-chunk-CFAOFVMG.js"
+      ]
+    },
+    "lantern-chunk-CFAOFVMG.js": {
+      "bytes": 1079,
+      "sha256": "e7d55063e8f832973b2eb5ee5310e031d16cc8b509ee9fbe798f00608697e208",
+      "imports": []
+    },
+    "lantern-prepareSharedDraws2D-VSSVVDZS.js": {
+      "bytes": 773,
+      "sha256": "b957b040ea3113c7c6198eaadfecb2338d646fea8fa45459a69b003ab367e6dd",
+      "imports": [
+        "lantern-chunk-ALLD6LF5.js",
+        "lantern-chunk-CIKB35VF.js",
+        "lantern-chunk-ECAHWU4K.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-NW5746ES.js"
+      ]
+    },
+    "lantern-BrowserKtx2-6BLBTGG2.js": {
+      "bytes": 15656,
+      "sha256": "169769a49fa50d9c541e8a36fc194de39b6ada63c832b4a12142f13c6f4b4320",
+      "imports": [
+        "lantern-chunk-3DY3GTO2.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-NW5746ES.js"
+      ]
+    },
+    "lantern-chunk-3DY3GTO2.js": {
+      "bytes": 3663,
+      "sha256": "9f55c59f2faa99b5d963ed02e287bf0f438234cf0fe8684a83816c226ebc1c77",
+      "imports": []
+    },
+    "lantern-webgpuShader2D-KNS22LBK.js": {
+      "bytes": 16012,
+      "sha256": "9c6a1bb006473c954ca8284cfbb32909bbeafea87edc55a0334f50ac92c65c2a",
+      "imports": [
+        "lantern-chunk-CIKB35VF.js",
+        "lantern-chunk-NW5746ES.js",
+        "lantern-chunk-O23EJBK6.js",
+        "lantern-chunk-PZATJY6G.js"
+      ]
+    },
+    "lantern-webgpu-VAI6JZAC.js": {
+      "bytes": 97689,
+      "sha256": "46409bbbeb6df04166ed2201c859dd9a8d5268ff2c72168a4b9e426d62cb840e",
+      "imports": [
+        "lantern-chunk-2OZ3GB2C.js",
+        "lantern-chunk-ALLD6LF5.js",
+        "lantern-chunk-CIKB35VF.js",
+        "lantern-chunk-DQTXE4BH.js",
+        "lantern-chunk-ECAHWU4K.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-KQGZNMTT.js",
+        "lantern-chunk-NW5746ES.js",
+        "lantern-chunk-O23EJBK6.js",
+        "lantern-chunk-PZATJY6G.js",
+        "lantern-chunk-SKU5H7US.js",
+        "lantern-webgpuShader2D-KNS22LBK.js"
+      ]
+    },
+    "lantern-chunk-PZATJY6G.js": {
+      "bytes": 15224,
+      "sha256": "dfa60e1cee1a65b98e1c07232a2376555df3b83a2ec8d0e05af85c2c846c0ca4",
+      "imports": []
+    },
+    "lantern-webgl2Shading-MJ642U5E.js": {
+      "bytes": 26593,
+      "sha256": "61f1be228b10d997e5869004fbd0d8ac4a96ec591cc4a9082d5c57d57a37f931",
+      "imports": [
+        "lantern-chunk-ALLD6LF5.js",
+        "lantern-chunk-CIKB35VF.js",
+        "lantern-chunk-DQTXE4BH.js",
+        "lantern-chunk-ECAHWU4K.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-LR5K2ODK.js",
+        "lantern-chunk-NW5746ES.js",
+        "lantern-chunk-SKU5H7US.js"
+      ]
+    },
+    "lantern-chunk-DQTXE4BH.js": {
+      "bytes": 1888,
+      "sha256": "177448c15b14c80fabd6ffc831baa0a59605afa88ca3e1c0b76b3b55b7b7ce6e",
+      "imports": []
+    },
+    "lantern-webgl2-NRRS3LFS.js": {
+      "bytes": 87758,
+      "sha256": "d387a92c26879dcc74b5aa028bb25381a754e0901308fac8fe78f0c93cfa29f1",
+      "imports": [
+        "lantern-chunk-2OZ3GB2C.js",
+        "lantern-chunk-ALLD6LF5.js",
+        "lantern-chunk-CIKB35VF.js",
+        "lantern-chunk-ECAHWU4K.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-KQGZNMTT.js",
+        "lantern-chunk-LR5K2ODK.js",
+        "lantern-chunk-NW5746ES.js",
+        "lantern-chunk-O23EJBK6.js",
+        "lantern-chunk-SKU5H7US.js",
+        "lantern-webgl2Shading-MJ642U5E.js"
+      ]
+    },
+    "lantern-chunk-2OZ3GB2C.js": {
+      "bytes": 55817,
+      "sha256": "68620a66c6f7a1d94e2c7755b626ecca6c6c757558377e04bd82312ab5f53cc0",
+      "imports": [
+        "lantern-chunk-ALLD6LF5.js",
+        "lantern-chunk-ECAHWU4K.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-O23EJBK6.js",
+        "lantern-chunk-SKU5H7US.js"
+      ]
+    },
+    "lantern-chunk-KQGZNMTT.js": {
+      "bytes": 1846,
+      "sha256": "c593d905ad60091180ae49221c2e4be9bc3b1c62153d85cb091738c1418f781e",
+      "imports": []
+    },
+    "lantern-chunk-O23EJBK6.js": {
+      "bytes": 293,
+      "sha256": "63f537a76dfb2dc606eb6dd23aaea682741be76890d07af15066a12937d2a7f2",
+      "imports": []
+    },
+    "lantern-chunk-LR5K2ODK.js": {
+      "bytes": 27041,
+      "sha256": "03b0ed4581f82106f50523fb73b7704f06ee7805cc36ff6f5a175d441e3730db",
+      "imports": [
+        "lantern-chunk-ALLD6LF5.js",
+        "lantern-chunk-SKU5H7US.js"
+      ]
+    },
+    "lantern-chunk-SKU5H7US.js": {
+      "bytes": 10462,
+      "sha256": "c0e46570b5b782deb516b6b967d10d773e8c5f1f128c583fc54fa41c700f938f",
+      "imports": [
+        "lantern-chunk-ALLD6LF5.js",
+        "lantern-chunk-ECAHWU4K.js"
+      ]
+    },
+    "lantern-chunk-ALLD6LF5.js": {
+      "bytes": 36038,
+      "sha256": "35c3d31846aa0a83777e8a92e218d4a28a14a77225c3ec39c820e4f114a0b95f",
+      "imports": [
+        "lantern-chunk-CIKB35VF.js",
+        "lantern-chunk-ECAHWU4K.js",
+        "lantern-chunk-HPMGUQJA.js"
+      ]
+    },
+    "lantern-chunk-ECAHWU4K.js": {
+      "bytes": 4877,
+      "sha256": "d435f3a4ca85ca86abefebd0ecc23a378a1afea4f500819a3fec32e3503aec6e",
+      "imports": [
+        "lantern-chunk-HPMGUQJA.js"
+      ]
+    },
+    "lantern-chunk-CIKB35VF.js": {
+      "bytes": 6617,
+      "sha256": "48a0c774504a0a7100cdc2f9cd19382dda8ff602cc6c743851116f056c2c8c6c",
+      "imports": []
+    },
+    "lantern-BrowserHoverInput-A6E7NA5C.js": {
+      "bytes": 454,
+      "sha256": "75b7316f3c1d80b4d1a02dc427f934dc9b24b556725a4c06fb409346131d1d16",
+      "imports": [
+        "lantern-chunk-AJWLEUTQ.js",
+        "lantern-chunk-HPMGUQJA.js",
+        "lantern-chunk-IB3VM4AU.js",
+        "lantern-chunk-NG3HTJBX.js",
+        "lantern-chunk-NW5746ES.js"
+      ]
+    },
+    "lantern-chunk-NG3HTJBX.js": {
+      "bytes": 12633,
+      "sha256": "e600ac3d96fecd643233c50dce0ec0699e1feb259cadbe6948dd44df12029c89",
+      "imports": [
+        "lantern-chunk-AJWLEUTQ.js",
+        "lantern-chunk-IB3VM4AU.js"
+      ]
+    },
+    "lantern-chunk-AJWLEUTQ.js": {
+      "bytes": 7328,
+      "sha256": "39f161eaf8598f92b30b30569f01dda551ac9b5482c0a5c0c5d8a54756b263cb",
+      "imports": [
+        "lantern-chunk-IB3VM4AU.js"
+      ]
+    },
+    "lantern-chunk-IB3VM4AU.js": {
+      "bytes": 203147,
+      "sha256": "22bb6bd1b4555324843f1b8a1652dfca30a4f1f1df3b696dcac82270c4ebe804",
+      "imports": [
+        "lantern-chunk-HPMGUQJA.js"
+      ]
+    },
+    "lantern-chunk-HPMGUQJA.js": {
+      "bytes": 22526,
+      "sha256": "7a61e88800ea6dff6064f8d5aa094cb958f02cee506c7c4561f42d57009feade",
+      "imports": []
+    },
+    "lantern-chunk-NW5746ES.js": {
+      "bytes": 276,
+      "sha256": "f7418eb6d34aa61212f46c0aea21ce44debde3edddb82fd1e21d20501985034b",
+      "imports": []
+    }
+  }
 }

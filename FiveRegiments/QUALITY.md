@@ -1,5 +1,29 @@
 # 品质验收 · Quality — 帝国竞技场 · Imperial Arena
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+复测使用 Windows、Node 26.7、Chrome 159 和 RTX 5090 Laptop 上的 WebGL2。`node tools/quality.mjs FiveRegiments --native-gpu --no-write` 的 16 个自动项中，14 项通过，F1、L1 未达标。首屏 4 秒采样 p95 为 21.1 ms（477 帧），先前一次为 4.3 ms（942 帧）。同机有其他测试在运行，不能从这两次推断持续帧率。L1 在 10/5 Mbps、40 ms、CPU ×4 下测得 4.5 秒、5.8 MB，初次测得 6.6 秒。L1 从页面 load 后计时，非整个冷启动。首位角色在场景组装期间提前准备真实着色程序，标题只在场地和五个角色就绪、菜单文字已排好、首屏遮罩消失后报告可操作。
+
+The Windows rerun used Node 26.7 and Chrome 159 with WebGL2 on an RTX 5090 Laptop. Fourteen of sixteen automatic checks passed. F1 remained open at 21.1 ms p95 across 477 frames, versus 4.3 ms across 942 frames earlier. Other tests shared the machine. L1 recorded 4.5 s and 5.8 MB versus 6.6 s earlier. This timer starts after page load. The lead fighter prepares real shader variants as scenery arrives. Readiness follows the live lineup, text layout and removal of the loading curtain.
+
+**图像复核**　同机复跑 7.3.1，标题、选营、交手与原图相差 2.94%、2.52%、2.27%。选营原图和复跑图均可见招式被底栏截断。新版把招式拆为带页码和冷却时间的独立条目，新增前后翻页按钮，在核对三个版本后仅更新 `choose.png`。标题和交手保留原图与 2% 门槛。固定步重放固定光栅尺寸，实战仍按运行条件调节。浏览器回归增加正反翻页，再按方向键切人。
+
+**Image review** — on the same machine 7.3.1 differed from the stored title, choice and duel by 2.94%, 2.52% and 2.27%. The old reference and rerun both cropped skills at the footer. Only `choose.png` changed after reviewing the new paging controls, descriptions and cooldowns beside those two captures. Title and duel retain their references and the 2% limit. Fixed-tick replay holds the raster size. Gameplay retains adaptive resolution.
+
+**复测**　并发负载下音乐解码测试曾超时。保持原时限，单独执行 `node --test --test-concurrency=2 test/*.test.mjs`，525/525 通过。`node test/accept.mjs` 在 Chromium SwiftShader 下通过，标题、选营、交手的最终差异为 1.32%、0.00%、0.36%。本次未做手机实机回归。
+
+**Rerun** — the music decoding test timed out under contention. Running the suite separately with two workers passed 525/525 without changing the timeout. Chromium with SwiftShader passed browser acceptance. Final differences were 1.32%, 0.00% and 0.36% for title, selection and duel. No physical phone retest.
+
+### 初测记录 · Initial check
+
+引擎副本检查通过，Node 525/525，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **图差 / diff**，通用 verify **TIME**，自动品质 **F1**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+本轮未达标的自动项，含并行软件渲染采样 / Failed automatic checks, including concurrent software-rendered samples.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 849.9 ms over 13 frames
+
 ## PC 战役、续战与五营操作 · Desktop campaigns
 
 本轮本地包 `ccfc9ad4e4f1`，Apple M4 Pro，Edge 159，WebGL 2 / Metal，高画质 1440×810。五营分别以默认配装在演武场自动实时交手约 21 秒。短采样不能推断长时间运行或手机性能。

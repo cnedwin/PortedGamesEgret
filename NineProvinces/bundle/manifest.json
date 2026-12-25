@@ -1,27 +1,36 @@
 {
   "schema": 1,
-  "engine": "bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8",
+  "engine": "cb6e72e1a232a1fc286035f053b1d065e3c8ed68",
   "esbuild": "0.28.2",
-  "entry": "main-KKO2M7QS.mjs",
+  "entry": "main-E2UTAPED.mjs",
   "preload": [
-    "main-KKO2M7QS.mjs",
-    "chunk-5RAJLTBS.mjs",
-    "chunk-6OQ5H6MV.mjs",
-    "chunk-6PGDFL22.mjs",
-    "chunk-7RYJWBLI.mjs",
-    "chunk-ANB6EROL.mjs",
-    "chunk-BNPQM4EU.mjs",
-    "chunk-BSAJKPC5.mjs",
-    "chunk-CNDLQTZ6.mjs",
-    "chunk-EMPPCB7F.mjs",
-    "chunk-EQPTBGCB.mjs",
-    "chunk-FOGFNDLO.mjs",
-    "chunk-MMCGCUSI.mjs",
-    "chunk-NBALMQPY.mjs",
-    "chunk-ODJKKEVV.mjs",
-    "chunk-SJCMMNJZ.mjs",
-    "chunk-TEMI6THC.mjs",
-    "chunk-VAPMGWMQ.mjs"
+    "main-E2UTAPED.mjs",
+    "chunk-4VHHRWPL.mjs",
+    "chunk-5OYQ24CA.mjs",
+    "chunk-6WPNQCVE.mjs",
+    "chunk-7JKSR6AN.mjs",
+    "chunk-7PG4AW62.mjs",
+    "chunk-BK72OEBJ.mjs",
+    "chunk-CPUMPEA3.mjs",
+    "chunk-CXWPKNPL.mjs",
+    "chunk-F7NO3PSB.mjs",
+    "chunk-HLZGTEHB.mjs",
+    "chunk-IIA5T6HM.mjs",
+    "chunk-KCGMNDBF.mjs",
+    "chunk-L5GFCX3X.mjs",
+    "chunk-MTDJ7F6S.mjs",
+    "chunk-NIP7PZ4L.mjs",
+    "chunk-ORWVOZ7G.mjs",
+    "chunk-Q6ZLYUZU.mjs",
+    "chunk-S75BEOQH.mjs",
+    "chunk-SWO7CVWV.mjs",
+    "chunk-T3VUAI3P.mjs",
+    "chunk-TLHQGVPX.mjs",
+    "chunk-U6FKMDSP.mjs",
+    "chunk-VG723T7K.mjs",
+    "chunk-VNJXSNBQ.mjs",
+    "chunk-Y5I3EL2Z.mjs",
+    "chunk-YOTXYJOT.mjs"
   ],
   "sourceHash": "sha256-utf8-lf",
   "inputs": {
@@ -44,7 +53,7 @@
     "src/data/treasures.mjs": "3eed8ddaea42d810d78e31e7dc187ccdc91225d6b7723d25789924566784d1f5",
     "src/i18n.mjs": "3a841bb12ea38038c90397c01ffaf40644d5e6ef66802e8a0f5fdd7142e7a6b8",
     "src/launch-paths.mjs": "0f619d0720728a8d5bf26ceb4a4136ec0c436dfa09fdc2f1799b830f1ea2add1",
-    "src/main.mjs": "6b0be3a9a06d2c58bfa962338d1f7f7ee73d164981b07145566d6f10ae144d1e",
+    "src/main.mjs": "0225589e0896ebd2d28583c52ddb9b83d455652572c331210c5a81280b1b586a",
     "src/save-view.mjs": "67d979520123fcd969d29f2731ff0f34b2253a5ae1dcd1146856df51d7c8ae53",
     "src/saves.mjs": "69fb83940592d0cd2ef81aa81f36b29ed0480bfe0dce82e0000d1290cd4fde67",
     "src/sim/ai.mjs": "df3043a3258e23db76111b1123e8ab2fba9a77f828866149cb5241574155dbd8",
@@ -108,7 +117,7 @@
     "src/ui/native-replay-model.mjs": "59bf7a50ebd474dda693d71612c420a2db31b701a0bf5c0e07698603ef04d176",
     "src/ui/native-sandbox-battle-view.mjs": "7579916b5ffadd01f4a378e6dd93a0263bd8c09b8d8dbb4041ff06d17e89272b",
     "src/ui/native-title-model.mjs": "0ff609309fb06a51d85b882b99b7956acfc6a8e4f9d64b988f9b8617964d2a04",
-    "src/ui/native-title.mjs": "64f732a8408f4a35293e089e090c81fea5f40e8624569804e172bb257aa4ebc2",
+    "src/ui/native-title.mjs": "e3e0db3de18fbd5772a596a4d166bb2fd2c92b9eb9f009f277ee92303b5981da",
     "src/ui/native-topbar.mjs": "4d8dcf8e592c50cd02e51fae44a8c9291333dfa0773d0c577449f120eec789ce",
     "src/ui/player-flow.mjs": "55c13b9fc91d161b3de418376245e3022dc3b71eb1329e1aecc14357da1ba915",
     "src/ui/seal-copy.mjs": "e72823c5fb8e0b90d8ba6577fe513220e6a2942c287327e7c7df4fa855554bbc",
@@ -125,7 +134,7 @@
     "src/view3d/battle-viewport-reframe.mjs": "286b005bfdf91d0984ea3ae2b632192158977f88b38ddf7611c76d659f9838aa",
     "src/view3d/battle3d.mjs": "07585b6bf7910fe5ec6e44db7c603877d5c322fbf22733516eb262d136719772",
     "src/view3d/canvas-policy.mjs": "89c00d2fa106813e83c7c211df568f8f5c009d9e4a3377af7aab8767d3b0c5c0",
-    "src/view3d/cities.mjs": "a61707b0ca58d17f8b50c671171368914babb7d9f392bf360bafb1128adc6c15",
+    "src/view3d/cities.mjs": "d42484acaffbef636d9c7c0453fe9fa244472002fd174c83fc3ea3bc2eb45691",
     "src/view3d/city-architecture.mjs": "3edae9e572f6e0138abfc1656a3bd71e42eaf17ce982189807651b2e774d8834",
     "src/view3d/city-camera.mjs": "67e681814c8c3b01715454aa9b0d8c5c964c78094af8ee9937c24bc64eeec19c",
     "src/view3d/city-finishes.mjs": "0e006bcc32f3d591e8f74d9251f5ae02620570b543aa6111c28c6afdd556535a",
@@ -150,7 +159,7 @@
     "src/view3d/map-marker-math.mjs": "cdf71b248837c421e0d4e9d543e178bc73edac8798f7f448d921351568e5ec2b",
     "src/view3d/map-occlusion.mjs": "ab5f724d8609c85274c24a4056be876e4afcbfb560bd441ce73bcf38ff79dea5",
     "src/view3d/nanpi-column.mjs": "73e46aa54ff2733cb435aefeac3c63216baa4d54fb798ee15bd2696dee56fc8f",
-    "src/view3d/native-battle-markers.mjs": "8c090151a0d3a3bc5a4b3ffca4d11d24092a76ce6083b2b8efea4bca6f95b580",
+    "src/view3d/native-battle-markers.mjs": "9c9e122c342e57f9b4d52d9f06b66c2a6ff9214a6534e017c83c1438c6e8a39e",
     "src/view3d/native-host-performance.mjs": "32d51703e17002ffc136fec1e4aecc52f2c4017480a49e4d0aedf981861782c9",
     "src/view3d/native-host.mjs": "68c696bfff14392f9c34dadbd4756cfb48e72e07fc38449001350c9d3668da90",
     "src/view3d/native-map-markers.mjs": "6495485b54e1001c35bc20fe41f8c043eddc0b7cbc5c9756d0f2399c69bf363e",
@@ -181,19 +190,22 @@
     "tools/launch-bundle/build.mjs": "7b2b4d0b98179188145b30bb79dc3d966110b0e9b85bc905c52c375a645f95c7",
     "tools/launch-bundle/package-lock.json": "c43286f0271b315e8d1b21300e33686356ecb4dbaa2eb7844397af3560e45fed",
     "tools/launch-bundle/package.json": "853975120be644046689c6c5936d6c94e68b7c0fdaac595bf2ba1830d1f09c6d",
-    "vendor/SOURCE.md": "3532b7a9af3fe7758f5c2a525f14d1d30e98d2b75985f0f5cf4b9172b23739e0",
-    "vendor/contracts/dist/ImageData2D.js": "55a68c8aa6201fda1d20d5fc80542d149002552e46fe4a9dcc4db24e94f9f787",
-    "vendor/contracts/dist/SharedGeometry2D.js": "1bc39c89713b723faeb3989e12e53efecd74bef32550980a74a315b3f6efce08",
+    "vendor/SOURCE.md": "aaf1c56ef11da5b1b1df1fc9b423310f20db26ca2ab8bbdcb9340e81e835d309",
+    "vendor/contracts/dist/CompressedImageData2D.js": "9d4ac7988079190c4dc94966c1f128465541bde375afb1121767668528aed018",
+    "vendor/contracts/dist/ImageData2D.js": "f2f9d874091813f82ca5e99c202a866a2d6595e89221497297ab3dac9e0ef5b3",
+    "vendor/contracts/dist/SharedGeometry2D.js": "a5b36fe0fcd02a776aa99e837e2d626f10429fbb7987645d33fee070c438f56f",
     "vendor/contracts/dist/SharedMaterial2D.js": "d9254a6e152d3c3bf33a6f3ea90e66730045d15ae13aecec523744354743fff5",
     "vendor/contracts/dist/SharedRenderFrame2D.js": "b8058784e511c4f2f27e41f42df494d1225f6b464f7242923f5bf3ccaf6d4acc",
     "vendor/contracts/dist/TexturedGeometry2D.js": "8a61af46ecd78ca6268eb049c19b9433d3a8c65e35fd7abbbecd7095a50da1fa",
-    "vendor/contracts/dist/geometryAdmission2D.js": "68baca6788a03e9750260a76cf076e0392b064e1195098b6752b947e2b5d2c5c",
-    "vendor/contracts/dist/index.js": "ecbf0a250f9d6e3641ae3f2a62f2975b3af042fe57d75ebb4996819f5e0686bb",
+    "vendor/contracts/dist/geometryAdmission2D.js": "41d2c1ebe489d1555b7c816cbe40147dadbc0ee5b585eec71a7ea0fff15df3e0",
+    "vendor/contracts/dist/index.js": "5b0524f8709c9a03dae177cb1382d251eb2fbc2b802b73dd1ed4e6d30ae6f0bd",
     "vendor/contracts/dist/resources/fontArtifact.js": "7cd0272c370d145367b245d27b3faf7816286008571cf2a3772aaee8bd88d2c8",
     "vendor/contracts/dist/resources/index.js": "f6bc2e2de3d57ea53ad5752444f35a5884f5474562b1aeaabe16881beff07d1a",
     "vendor/contracts/dist/resources/manifestAdmission.js": "1af18c53c93334091331b121cb953be0c03fd50132cb339ce152671eb83f00c8",
     "vendor/contracts/dist/resources/sha256.js": "bdb8c397cb487d3217e1f412d9246793086f65017afdb3adee8104b128afcf4a",
+    "vendor/contracts/dist/sharedPagePixels2D.js": "7b0b7ae0384349009e5a6689679129ae406305b2fbb99b67405c4ff98e055e6d",
     "vendor/contracts/dist/srgbBytes.js": "8f6b158a70c34d86d9a9f749d5c812e92086422a61cb7b6943f1f57093e827b3",
+    "vendor/contracts/dist/writableImageData2D.js": "6cd175f0ac013cc1e625c33dc4ba88439951e39dfc88921f2e6a37a7c8e70ded",
     "vendor/engine/dist/assets/assetBundle.js": "a94ccd7d99ccb1b286cdeb26efa0d8caa84f9b7173b4d96da278b2abba0e37e8",
     "vendor/engine/dist/assets/assetGroup.js": "06ccff229b8d5c8e510aab00af36ae2ac005aa437199106b23e06c0c51e91124",
     "vendor/engine/dist/assets/bitmapBindingTicket.js": "756cf0ed6222102fcbc50f15530f1ebd2121ee5de9817d01705cdf0f95c4e23c",
@@ -204,7 +216,7 @@
     "vendor/engine/dist/audio/audioCues.js": "641b89f02f417be74896e558d6c6173ebf2765f8eed2735a7c762fd4e9492f79",
     "vendor/engine/dist/audio/audioMixer.js": "006d5e9bdf4f95afa77dc3edea392b316f557c155cfb4be39fd43cb96b69efa8",
     "vendor/engine/dist/bitmapfont.js": "7efb99b0e324251195c2a7c4ebc67021167328b88a8f523a0fb8a13dcc8fbc80",
-    "vendor/engine/dist/core/Engine.js": "d96e34e5823aa1e13212fb2a60e95c085f022c6db045e89d8cbb4a24d2837de2",
+    "vendor/engine/dist/core/Engine.js": "122801f03622ba4c87c95782a8ce241845407951435c17cbb25bdd20ceec6f30",
     "vendor/engine/dist/core/closeHost.js": "0805c972e4818ff9ecafe2971fd16f94c70d46cbc4733241b1e9fd1b007fc5a4",
     "vendor/engine/dist/core/createEngine.js": "21de7580974fdfcf8e9088eaff59dce1d32cfdb7ba5c1144594073dd97f8eccc",
     "vendor/engine/dist/core/createEngineForProfile.js": "c96514931c180c8a66fe15dc620c0a7e92897209202b2b859822bf9f1cfa9998",
@@ -213,25 +225,25 @@
     "vendor/engine/dist/core/surfaceOwnership.js": "8491afdedc0086ba369b3e2864ad96a1bf3a230455dbdf62041e8f473ce810f1",
     "vendor/engine/dist/gamepad.js": "45ace6245d8110059ebe69d29a9e61dd0297b10d1c80e5a9aa6a3bae0e2d1685",
     "vendor/engine/dist/hover.js": "4c8a411fd1468690cf4cb4c4e57ea39f022829bcb83af0db8fab61ff2c20e00a",
-    "vendor/engine/dist/index.js": "d914657533c8967be899e74ef4a97ced5b7d9537e7c8920e15f28af8c49af227",
+    "vendor/engine/dist/index.js": "c969602d49f96c766f0e5e7cdef7a382fcddc13e27ece6d6f99cbe454cf1c9a7",
     "vendor/engine/dist/input/bitmapButton.js": "a23efc837b22e75265504674538eb0a2125f4da7889c17aab624679bcbdd6013",
-    "vendor/engine/dist/input/gameDragDrop.js": "2cdb049a980a20a91da9cd9af6d727b720a80ecce3ace38800dde5983b9c5641",
+    "vendor/engine/dist/input/gameDragDrop.js": "8e1e18f3f65e8dabafa97b493a988b64403016aaca5b9e308666656b6d4637bd",
     "vendor/engine/dist/input/gamepadInput.js": "2369d062ce17396ccb6b557ee13121f906b7c9e61be9138ce82f25e645da537f",
     "vendor/engine/dist/input/gamepadKeys.js": "c693dfe6c16fda0bc0dbc95629d3be716e177c322786ebf7b84ce054d8030ff7",
-    "vendor/engine/dist/input/hoverInput.js": "bbe88b9bdf338a29bdd9c2876f72e1be3606f7ce8c966407cbb5e54d1c7b529d",
+    "vendor/engine/dist/input/hoverInput.js": "e0fecfa9b261a604c64ca778cef134ead3389ec20fb938ad0ad649da1e639e6d",
     "vendor/engine/dist/input/inputActions.js": "33197a7e0af4cbfd02bfd60311e740e7593f2c60769e8021ca4bca34a18cbfa3",
     "vendor/engine/dist/input/keyboardInput.js": "44e8567c0c98cf0e8c543e1da02ed7e5a761572d8094d385a6627a90525de6d8",
     "vendor/engine/dist/input/mouseInput.js": "28a98f102f376e385aa242ae34c73bd9b79a8b8dd01d4d3408a039bf388ddcb2",
-    "vendor/engine/dist/input/pointerInput.js": "490e848addbefab32188c6b13051d158a55539ac5117f5bdfd0b22d9801f1154",
+    "vendor/engine/dist/input/pointerInput.js": "a663063010e67b9e363d0077601a28d4a592617e17d586e97fd2ab7467537189",
     "vendor/engine/dist/internal/contentFactoryState.js": "3c76e1dac4de23c0e343c690d704427a518eda95b44e96fed92e6c3fd1ca1fcc",
     "vendor/engine/dist/internal/mouseInputFactoryState.js": "cc43880feb056852ef95e83e3ebbe33bf9ca3faad55e998b9046cabcd9005ae1",
     "vendor/engine/dist/internal/observeRejection.js": "f3c7c53638e85e178aaeafaacb0d3f7f5458c8b5057effbb30d2ed81dd631b5a",
-    "vendor/engine/dist/internal/routedInput.js": "e671ba88c0d9c04bfa72c5a285413ec741114bc77e150f103f688f0e4348f8d4",
+    "vendor/engine/dist/internal/routedInput.js": "fc0e4169a23d99f8d2d68803df20f0ea43928c85251afd351934b64ec0d57a29",
     "vendor/engine/dist/internal/scopeHold.js": "b4fb5bde0e4a55452a6cb2a7ae9688f7f835a8a40fe9aaf0be85a1e32191ffb0",
     "vendor/engine/dist/internal/sequenceControllerFactoryState.js": "70ca4f4b74b77e06c73ff352588b5aae8aac0d3a8d7d52e9928e5fad15cf1705",
     "vendor/engine/dist/internal/stageQueries.js": "28afd6d47d9cbdb0d0dc76e279a66f557298d838cb6b20aa7cee3d32a55c286c",
     "vendor/engine/dist/internal/textFieldFactoryState.js": "ea310edaa8a34588d1b8d56d14075413ebb035459e8f94438e2c42a4776fdd7d",
-    "vendor/engine/dist/internal/texturedFrameState.js": "551f6008352bcf23b28cacf8e6225a1414f3441aeeccdd7406b759a50678c974",
+    "vendor/engine/dist/internal/texturedFrameState.js": "c48850fbd16a610b52203d9e03f9926fc6993179692fa17bb34095620559c8f9",
     "vendor/engine/dist/internal/uiControlReportState.js": "47af6eca0a047f0b0179f361f149a47c218d54436f7bac73376c885fdd86a2f3",
     "vendor/engine/dist/internal/uiFactoryState.js": "fb8829db611632dd499cdc9482c95800a3f5bb7956c59a353b197d3b1c65923a",
     "vendor/engine/dist/internal/uiRootState.js": "aaffc3e1bb6c17ce292ad470a5b6cccd39d7bc1a6cd1689f557ce9e7519f19b0",
@@ -242,21 +254,26 @@
     "vendor/engine/dist/kit/saveStore.js": "11eacb6b6c65ade1296e733e949a06e4c28965f9b1cf171f13c75372ef017c85",
     "vendor/engine/dist/kit/textTable.js": "fea4296ff89fbbd0ba33b10012e29f8972541d16608f6d19cb8a7f9944e1e7fb",
     "vendor/engine/dist/paragraph.js": "11461c66ee72ceb401c7baeadbb7a97d82247c98b28a694f6234b6c1f69be4a2",
+    "vendor/engine/dist/rendering/ktx2Basis.js": "27ae947bba7115f60525a62bbdbf96ce721b7d30615fa5488fe3609b32b5d6bb",
+    "vendor/engine/dist/rendering/ktx2BasisWorker.js": "42861abb53926568e282c6ceb246166102998c55a7f6bcee4245b45cb781fe8e",
+    "vendor/engine/dist/rendering/ktx2Container.js": "fe6fd5bd85824533ae6bd69b9f960f893bc3fe9ea1929089ab1780533700c965",
+    "vendor/engine/dist/rendering/ktx2Image2D.js": "4bdf7ad61dc85c4cf1af04f6e873045e597dd49bed46197dbad0f8a516f00791",
     "vendor/engine/dist/rendering/ownedPreparationFailure2D.js": "c2be3bda2f3fdb6a58d5d5b82a4c6ddb777524eb31d278fd9072d24c84273272",
-    "vendor/engine/dist/rendering/packSharedDraws2D.js": "76ebc86afd51bd4c6fcd1061e7e4abb666ff2a5e7c997c9f3ce3f43b520c369d",
+    "vendor/engine/dist/rendering/packSharedDraws2D.js": "d4c36137f9ae7fbcc46550918f6bd8782c0e61ec84e1745e866162613d72d7e7",
     "vendor/engine/dist/rendering/packedOrientation.js": "1c5014530cdac50a53a24e2ebf7317f1377a959089d57183daa8e49c12ce34c4",
     "vendor/engine/dist/rendering/prepareRectangles2D.js": "c9da977678c453d7fc0aaf40bc52873a4c6617455b519d57c1a48d268d317919",
-    "vendor/engine/dist/rendering/prepareSharedDraws2D.js": "ef8dc4bcb171bb58fe283983097e231b8b7d96a65419d24db6fd0d3500865f63",
+    "vendor/engine/dist/rendering/prepareSharedDraws2D.js": "61d7bc028e569566b87f4491649a84fc8864cc1d065af784931139af0b843475",
     "vendor/engine/dist/rendering/preparedBatches2D.js": "ba485f529e2593a976d2935f6aad6478fd79613eb33c13939cc804cffefea12c",
-    "vendor/engine/dist/rendering/preparedSharedBatches2D.js": "6ba02486f95a205d8a0dbeb86f55a82beb94782924931c162a687e702d24e3d1",
-    "vendor/engine/dist/rendering/sharedColor2D.js": "80ef017e7a55a1f40b5b53bf306d34d64d95764d73e9757e46ad7dc70e10caf7",
+    "vendor/engine/dist/rendering/preparedSharedBatches2D.js": "6769fbee2b52e8804cf1b43c18ac564e0448f3c9734630a381e9b5aba00497c6",
+    "vendor/engine/dist/rendering/sharedColor2D.js": "46b8a8337c055e93f29fef17f0b67e731a92340ab43e6b7af4e4e75355cadd82",
     "vendor/engine/dist/rendering/sharedContainedQuad2D.js": "4f01b5d6775d7359052418bdb27835ca5f989af4aa34e92a87cac06c8497c6c5",
-    "vendor/engine/dist/rendering/sharedEffects2D.js": "60d7c03f7b5c834f75bf731b5b9043b8c5ffb096fdbd4745add3210adff5d248",
-    "vendor/engine/dist/rendering/sharedPreparationRetention2D.js": "9ca13deefa518d416d6006173e0feda290dc2935f6027664a529c72bb9851570",
-    "vendor/engine/dist/rendering/texturedPreparationBudget2D.js": "d9cbe2f68a5388ea16bcd479b71b84c890fc4a02f2e9d297847deb371c3b1baa",
+    "vendor/engine/dist/rendering/sharedEffects2D.js": "4a8bcd88f5935e7746e72e363d409c2244183e599736b775d7e3a374351be7f6",
+    "vendor/engine/dist/rendering/sharedPreparationRetention2D.js": "bfda7ba8ed65bb07bb2f8f0a48ce26feb05e1e9031fde82894c9937bf20f3d81",
+    "vendor/engine/dist/rendering/sharedShading2D.js": "62d9fd93e9aea6790f6637155aff790221e77adeedf7364cc727e27d16aafaef",
+    "vendor/engine/dist/rendering/texturedPreparationBudget2D.js": "2089f8814fb2f5074fdda1443e58569e62226355756d1f55f9da671f81fb8018",
     "vendor/engine/dist/rendering/world3d/Animation3D.js": "b1c7541f5d6705a4331ebb9529ba0d8d49b976d1c9e32373ced312c87d20edc9",
     "vendor/engine/dist/rendering/world3d/AnimationTexture3D.js": "da49f811315efb60f3239c514ccaaa90ee134f36f9187c659aa78a004d8a75bc",
-    "vendor/engine/dist/rendering/world3d/Batch3D.js": "15a0e13b0def851aaa2a12f0f8c3f42ccf5cf563b95fc82ed12ffe7f96d04628",
+    "vendor/engine/dist/rendering/world3d/Batch3D.js": "d3ef01937d0241263293e3c962e7684195ebb02a5d3ed90f69f324812dc293d6",
     "vendor/engine/dist/rendering/world3d/Camera3D.js": "abe9052f5bd251826915e057f15c3923049db6d37b3bee0ebc00f6cda116adab",
     "vendor/engine/dist/rendering/world3d/Character3D.js": "12340ff351f9a2125e753888e88bc75652efd69e73669466faaf8531812033ef",
     "vendor/engine/dist/rendering/world3d/Cloth3D.js": "2ff791ee2746acf7c28d41a2d91e487bcb2d77bfee0d56908c58e247b5029ddd",
@@ -264,40 +281,47 @@
     "vendor/engine/dist/rendering/world3d/Curves3D.js": "0b0b32607ddfc3b0530c3d58177456b1a9f09c42b0f0f9f5361161e99d8d95bc",
     "vendor/engine/dist/rendering/world3d/Decal3D.js": "fe0c7dcc214be60aca30ce13cf03643a820b5fccce6223789fd4c04cb54a9b3f",
     "vendor/engine/dist/rendering/world3d/Dispose3D.js": "30dfccac095121a0746d8bcf5821cd8a400efed511917951ca664ec1bb0c4d1e",
-    "vendor/engine/dist/rendering/world3d/Export3D.js": "09232539bdb486188d4f927e551f363dc2516ada720a2b3e2dbc031a318151a3",
+    "vendor/engine/dist/rendering/world3d/EncodedImages3D.js": "8e13f75b1a0fb4c5923e9f6b4b534d791d152aa6386a3d6d92c116f289869399",
+    "vendor/engine/dist/rendering/world3d/Export3D.js": "9c83b303be76ad7588c2cffc00125d9924c463737f750606dece70510da5f40f",
     "vendor/engine/dist/rendering/world3d/FootIK3D.js": "8c923b443443f73568d294a163a6b61e46c2ad363a7021cf4bf6596937ca8e6a",
     "vendor/engine/dist/rendering/world3d/Geometry3D.js": "508a2bd142ff6903c1aedb7e088ee0c8d1d737ff901701edf5cd04a0b627c38d",
-    "vendor/engine/dist/rendering/world3d/GeometryBuilder3D.js": "4309492751c36acf6741a6742ad6dc988a42feb986378041acdd7da8f9cdfa82",
+    "vendor/engine/dist/rendering/world3d/GeometryBuilder3D.js": "120e3de2ebacd57df182628dcf5e3ab7f43ca1dd62879872e469282c34610596",
     "vendor/engine/dist/rendering/world3d/Gizmo3D.js": "c718f70ebade49a487fe7664f9556fd35195e12cc64b5fb8f36573cfa5424988",
-    "vendor/engine/dist/rendering/world3d/Gltf3D.js": "6ec8113b557c8f0a6c42f4243b28083900804d619b6ed5f4c3add70b9686a9f6",
+    "vendor/engine/dist/rendering/world3d/GlbMaterials3D.js": "aa28e80462da17162184ba6cdbb1f8c27bed07bdc0f90cc4e4764cab43af9a89",
+    "vendor/engine/dist/rendering/world3d/GlbWriter3D.js": "0ae5f1787930a03bbe17662f4f9e0b7d4a7e9b6c6dd240c05494a0c12b4864bf",
+    "vendor/engine/dist/rendering/world3d/Gltf3D.js": "2cbc41acad8faa1c0c24671cb61a1bd64ecc4dcefc7430f055e583d07b764e05",
     "vendor/engine/dist/rendering/world3d/GpuParticles3D.js": "e6245b40e7feb1dac158c67618c87eb7b632941387412ab49bf04d5b24041d07",
     "vendor/engine/dist/rendering/world3d/Hdr3D.js": "6f5abc452ca9bffeb769cc311742eec1369428a61a61345eb140eb6742532265",
     "vendor/engine/dist/rendering/world3d/Jelly3D.js": "8b80f09282169650b01e98f1977f35a776b667afa0aba15ba2b892e0bfc3b19d",
-    "vendor/engine/dist/rendering/world3d/Ktx23D.js": "d27b163481612b45ca37c0f0a1952043fb11555e474a62f43e1dcb1a074f3742",
+    "vendor/engine/dist/rendering/world3d/Ktx23D.js": "555bf4e8431348627787016ba008a4212a47ee9fc318ec9241ab3cccfe378902",
     "vendor/engine/dist/rendering/world3d/Light3D.js": "862dfd95b5b26c3693d552bad2668ba2de694aad082d6289081b5e66a5c68392",
-    "vendor/engine/dist/rendering/world3d/Material3D.js": "315622dd3371b8fd4a68ce638249664ea5a0c83178d3f65bc740d57ad8901ac2",
-    "vendor/engine/dist/rendering/world3d/Mesh3D.js": "0c47c90cca696e160505f97f7b46e8a8aac3b4c729e1ef8f35b18ec78dfcde83",
+    "vendor/engine/dist/rendering/world3d/Material3D.js": "f3d13ff352da4db138634058b6db261455a0a2f072d459abeec717a2334278b9",
+    "vendor/engine/dist/rendering/world3d/Mesh3D.js": "ea39a4b0909600af9cdf3ff68550d337153e7068ea0a3814e31ff8dbbfe97db6",
     "vendor/engine/dist/rendering/world3d/Meshopt3D.js": "4de4601c9fb1819148942b8870016b31d0c89937f3ea94e6ec11da4e7ba8ac20",
     "vendor/engine/dist/rendering/world3d/Navigation3D.js": "c0346d5eaa0c76173f52f01046afe3f9f835392a1cade271e78cc4e7c588c060",
     "vendor/engine/dist/rendering/world3d/Object3D.js": "5b4b7d426f7a90286420dae7cc1e58f0d9410b2a3299ccbf8d839ca460d28312",
-    "vendor/engine/dist/rendering/world3d/Particles3D.js": "20725a01d4ef0d20d8df520f76edaac4359f9564da33429b43dab1f378e66d1d",
+    "vendor/engine/dist/rendering/world3d/Particles3D.js": "69289af8fc432309c610dec66da0246d947141a5eac3bec8179026e54d838cb7",
     "vendor/engine/dist/rendering/world3d/Physics3D.js": "f1c1e8f304c0654ac216a6ae622cf0abb1d4c001b0b55065f3721680f8fc536b",
     "vendor/engine/dist/rendering/world3d/PhysicsHull3D.js": "cb4211a33c5f83d9d0aaa63ad26f1ca9ba28ff1070cf6ae8d01e81b00b2bcc2d",
     "vendor/engine/dist/rendering/world3d/PhysicsMesh3D.js": "80e10c92837f8cbbe99487022977eac774e1c8703fa42f082a2337fc1b289c52",
     "vendor/engine/dist/rendering/world3d/PhysicsQueries3D.js": "bb559b928d5801f7ba67c8a5b8bc3e1aafa9463ea12d8729b0b8fada0c599f36",
     "vendor/engine/dist/rendering/world3d/PhysicsRemote3D.js": "a700091189631cd646a86e4415cb95ba2a3ba1b0514c7c6dafccab98117801ee",
+    "vendor/engine/dist/rendering/world3d/Png3D.js": "548a85988f419ee000bf12e945bbbef0e473e5b2a313e49f64079ee829ac76ed",
     "vendor/engine/dist/rendering/world3d/Ragdoll3D.js": "d14955887f233c4942ff94d3a76b6a096c8aa003a9aef640dcdb1bc83b76ccb4",
     "vendor/engine/dist/rendering/world3d/Raycast3D.js": "f53b3dc89709b11a86986f65e7edab573ae6a7c46f38aede962ac453f281b8ab",
     "vendor/engine/dist/rendering/world3d/RenderList3D.js": "9dea4187f0cbb10b13500f10f5b7f93c9eb769687a1f3901dab8249e7b472f4f",
     "vendor/engine/dist/rendering/world3d/Retarget3D.js": "bb1862181407c04776b08a18675b7d93ea86d50f2ef6934b53dcaa4e29544f8a",
     "vendor/engine/dist/rendering/world3d/Rig3D.js": "b419491ecd7e46c3cb344bc4a0b91268e31de46b568384ef06de61b52c75d0e8",
-    "vendor/engine/dist/rendering/world3d/Sdf3D.js": "bf96d50bf7c8c6712354b91d7d5c4f0f99a714d45b798fd4190a79f3b20aaac1",
+    "vendor/engine/dist/rendering/world3d/Sdf3D.js": "4c090da8dae099baafe24adc4b8ec886b4e089ab46faa232622f47231be7ec6e",
+    "vendor/engine/dist/rendering/world3d/SdfCheck3D.js": "c65af681cd9b07ba39ebac1d23f5db61e571707d2fd498db9ab5aaa854f75b0e",
+    "vendor/engine/dist/rendering/world3d/SdfField3D.js": "a4120b413c552ce63b09df0ae563663454af9d7210514e8c9d71cc3e1ec1555d",
     "vendor/engine/dist/rendering/world3d/SdfLod3D.js": "6520bd6807ae97e69d9b1e65cd09b2620bf5d19f6a05bb53fd2b9c36e31ad2fe",
-    "vendor/engine/dist/rendering/world3d/Serialize3D.js": "37232adf376e426f02f119d28a5d185290f6a48bc709c49541aebe6c43677b96",
+    "vendor/engine/dist/rendering/world3d/SdfSweep3D.js": "13dd584e3bd249d2348f6e6714817021c20aa434036dd76ff25358b409541e9e",
+    "vendor/engine/dist/rendering/world3d/Serialize3D.js": "74c1c966d6defb266ce53da944352edbda2a0c24e9f07e68a9a7fb2b816d77e9",
     "vendor/engine/dist/rendering/world3d/ShadowPlan3D.js": "efa456a5359ead2863c371873fe5504f279c804a9ac4a50183f0933211ae3fe3",
     "vendor/engine/dist/rendering/world3d/Simplify3D.js": "5d8357b18dd529c7f728e5586809e65a9513eda441092ee6c9b9ca09ecd2c270",
     "vendor/engine/dist/rendering/world3d/StateMachine3D.js": "82841281cc612ad4f38216b3b3d786d5ea006ff3621bcdef8ebb845a12dd37e0",
-    "vendor/engine/dist/rendering/world3d/SurfaceMaterial3D.js": "95a2fbaa67a2598eb6e860ed4b58086c93e140d2bf1a6c26030dd749e2c5e2fa",
+    "vendor/engine/dist/rendering/world3d/SurfaceMaterial3D.js": "9e0bf6de29b121385071eea371cf538221b50195fb61bca98326aa17d07006ad",
     "vendor/engine/dist/rendering/world3d/Terrain3D.js": "6eae17ca8c1cf00dae2b5f9794e78cea4487b112ef0cd18022e8f72675ff830b",
     "vendor/engine/dist/rendering/world3d/Text3D.js": "8e742db7741a2cbed3d45ca2b1670ed856ef13c264fa21150e31f72c8a74992b",
     "vendor/engine/dist/rendering/world3d/Texture3D.js": "b204dd3b4d7d1a0c12dd0c64318c1b1e66fa76750ad331d179e284a4bb550faf",
@@ -309,14 +333,17 @@
     "vendor/engine/dist/rendering/world3d/core3D.js": "eb2d9b3df4be642b4a11e1d681efdc7cd0dcfcaf7cdb7edc1ebc0d408a246ba8",
     "vendor/engine/dist/rendering/world3d/cubeFace3D.js": "999ac7c580fdc13d09d4025d38ed7fa5a5edce08a90c2d8809829aa0ea0191a9",
     "vendor/engine/dist/rendering/world3d/debug3D.js": "ba5c2d304215b4872856ed92bd016bff2d4505c00f3fa8ea0566ba600320801c",
-    "vendor/engine/dist/rendering/world3d/decoders3D.js": "47aa3a097786cb0a1a19ef4577313f078d5ed1a79fd48b48e0a306e98ae16642",
+    "vendor/engine/dist/rendering/world3d/decoders3D.js": "88b952f64d7e575f07aa25ce9a7929c08e62a5c1d8d4788870464dd4605d5fe4",
     "vendor/engine/dist/rendering/world3d/detail3D.js": "7ff7a0ef727c985b96e471666e74c578f9ddf091425e6f98c77e85ab234b5785",
-    "vendor/engine/dist/rendering/world3d/geometries3D.js": "107cdf83e39e0c5b98389936439906bedb8ae8bd4b0ab9c59e06bc21cba0569a",
+    "vendor/engine/dist/rendering/world3d/geometries3D.js": "3da56fe9913e62b6fb706c9ff26bf4c780df999cf213f4ce7ee979a9a97f19a0",
     "vendor/engine/dist/rendering/world3d/helpers3D.js": "4ec95f15f56c72d1097df91374601bd1c5b03c43a15bd65d9674404e22c0deab",
-    "vendor/engine/dist/rendering/world3d/index.js": "214d8e8217018fab9de73f2bbf8db37f23bfc6a7acb6e4d5840499a6a625bb57",
-    "vendor/engine/dist/rendering/world3d/math3D.js": "0df0b5ad96c59baf3084901b0a1e33523aedd4e7784e58ffc3c7c0366ef3d6d8",
+    "vendor/engine/dist/rendering/world3d/index.js": "b3582bba9ef0fc8704b655d47ea4523a83483bd329ee29893e5d1c732f8eb78c",
+    "vendor/engine/dist/rendering/world3d/math3D.js": "d838176bf7dfe3a30df49a06b880d05ee3458155549fd2d57bdf431efb76ec0a",
     "vendor/engine/dist/rendering/world3d/primitives3D.js": "353fbdd45cb9468c1ba430f56d436c5af79436217c612ae6dd5d12cb751ad032",
-    "vendor/engine/dist/rendering/world3d/shaderMath3D.js": "174296b75edafb7f1bf328acd50c76f32829122fe87540add29f1a9c29a0e0d0",
+    "vendor/engine/dist/rendering/world3d/shaderMath3D.js": "f4e4bddb7718bbc0d7e7771718dd1c757dda6796dc2cf0a747d2b01a9bafa7f5",
+    "vendor/engine/dist/rendering/world3d/tangentSide3D.js": "2c2f58353e62cb5809bb149ab6b556d0edad166f7c911bad8c82254572e5a26b",
+    "vendor/engine/dist/rendering/world3d/turn3D.js": "2047b1cfbf662d947576a70db09db5cd7b86cc3930c9ced414ffdd15a10d5955",
+    "vendor/engine/dist/rendering/world3d/winding3D.js": "cb31a8dd695a649565bdf6269758c81e05d0986a59c3b626e45e29daa8cf0785",
     "vendor/engine/dist/rendering/world3d/wireIndices3D.js": "d0696c18c8bbed1c8349327cefae05c891e04bd4203d7246250c186d94d99267",
     "vendor/engine/dist/semantics.js": "a74a83b88ea7b5c51acdbf6cc7cd790ae2de8b590c4c388e4d822e7c9f7a5127",
     "vendor/engine/dist/semantics/semanticList.js": "69ddbae0e994c343631566db7e0a326ae55ea8661e3a00b9df50274fe97b3f71",
@@ -324,7 +351,7 @@
     "vendor/engine/dist/sequence/sequencePlayback.js": "eb8d41d35244069855b7224b9e5e28ed814957bb618c29ec5d3bad853f94a6e3",
     "vendor/engine/dist/sequence/sequenceTargetClaims.js": "f71a08f4e39143c67dd5b5ee1b1b41ba90c010d5cf290e282f020aa9ea30808c",
     "vendor/engine/dist/text.js": "4dba2a8bc3f59dcdbc3279b434160bac8de94e3bbfcb8ca612e1b86063259d2b",
-    "vendor/engine/dist/text/bitmapFontParse.js": "bcd5730c5b0689cd389c800f02c2e478c76da5d1fb03dcf84585ee94c3e8f232",
+    "vendor/engine/dist/text/bitmapFontParse.js": "b0577324a6506456adf26f728703609b1e38ac91621b0cdfe744fa808fbb00af",
     "vendor/engine/dist/text/bitmapText.js": "405103029f9e7c7609fb3154b50dca6578653b2aa6f1c2d4cc0cc6e859e14b0a",
     "vendor/engine/dist/text/textField.js": "7261fba92351d3a7a8b910ff53af76e271fa7ee9f34112128d8f825679051497",
     "vendor/engine/dist/time/gameClock.js": "584d48df16a8c601bcb93118c4ae9fa6eb162d93699fea1bcb6b5caf40f08c70",
@@ -353,7 +380,7 @@
     "vendor/engine/dist/ui/scrollMomentum.js": "78906905f6c1f64d2123f9491bd8a18563f0cfa725a88921377f0f60b53f3d46",
     "vendor/engine/dist/ui/stateControls.js": "d08d9cdcbbc6813f06b59d8e6764af9b7eba9b2cf308d9a0a5df22476a02fe61",
     "vendor/engine/dist/ui/testing.js": "276b03618446565afd2ea08ed838921a03d04fe95086458b6015ca4b13693ca2",
-    "vendor/engine/dist/ui/textFieldControl.js": "f32dcfc08339bf39984362452cbfc43edf7807458ffce5978cfa30cf2c4bf29a",
+    "vendor/engine/dist/ui/textFieldControl.js": "a50b6dc37d1b7cf774208b7094c4ae2ab4ce9c9dbfffdd07b285ecf1bcccbe93",
     "vendor/engine/dist/ui/theme.js": "75f0f012e246510f452b658dbd9ff675ac0b8b2210f1987be0897d21272c8223",
     "vendor/engine/dist/ui/uiRoot.js": "bb89b6a24585d57edd304df7ee4d79f18df86d70da8e67458f31a79826f2d45d",
     "vendor/engine/dist/ui/uiRootBindings.js": "8a784abc359ca7b6c31a0b65cbccf38d8a8bbcf6cb5275c95d987a43cff31de2",
@@ -365,45 +392,49 @@
     "vendor/engine/dist/ui/viewSession.js": "da181eb8c9134d49bf112c04c82679e172a9e3b4ff77de55021337efb683188b",
     "vendor/engine/dist/ui/virtualList.js": "d2ef8ca781bb68cd5ac4e449dd4395c59368917f1d53772e6bfde452f503fb95",
     "vendor/engine/dist/web/audio.js": "1a9eae7a8e89a948281ad24db05f0a6a1a6d61dcb731b983b8c96dd960992068",
-    "vendor/engine/dist/web/game.js": "f3aeb2ff587b8a2931a08564bc58d5837c4d74c34172d64c7fe38cbeb5c4ae1c",
-    "vendor/engine/dist/web/game/BrowserGame.js": "76c85b8fd4c4b28c15813ea76827d766268b9853f6591e7782ddaed7d19528c9",
-    "vendor/engine/dist/web/game/BrowserGameTextures.js": "758efdf59c97fde3a8b73c835a9416b9ba1e273d5c9b33426d161fbe7e8ad98d",
-    "vendor/engine/dist/web/game/BrowserStatsPanel.js": "4675ee42db6b5dfb4a85968b6b8173eb460bab59cddfc65dc1efbddb5fc00c08",
+    "vendor/engine/dist/web/game.js": "b78a9cf82da081f0567b4f15b3c1b46f0380a2ede1751bb8d21ee60d51491d01",
+    "vendor/engine/dist/web/game/BrowserGame.js": "ac8f42a72088e073d08d809ddcfa5443a15fc27085aeb7f25202bfb7c388906b",
+    "vendor/engine/dist/web/game/BrowserGameTextures.js": "151f73275b9a57d546d01a1eed86ca1472c0d9e82b23662876147663043e83e6",
+    "vendor/engine/dist/web/game/BrowserStatsPanel.js": "060d1606d1d8cf5a27f31a73983d9248a11d29e636b3c0f9bf9d4390b5c0a2d6",
     "vendor/engine/dist/web/game/GameImageAdmission.js": "66f58dcac4bb51e44bf4d1862974dbfb62e8acb793b4ea952fbb866f4dfadf62",
+    "vendor/engine/dist/web/game/browserGameDensity.js": "038694b33cf92fc2c1e1e9a911038f65081c5da271be6d8f8b922f1bed76fe69",
     "vendor/engine/dist/web/game/browserGameFamilies.js": "96b467b452017300c70ff7b981d80616dc36c7785020b73cdcac13e6208925e1",
-    "vendor/engine/dist/web/game/browserGameFrameUsage.js": "cc7beb148963125617afd8064f79cac136915ddbd2e72cf427a6a7d8bbb99700",
+    "vendor/engine/dist/web/game/browserGameFrameUsage.js": "311ab906722a1cc9065bfd3478a4ec7e8b29122dcffcb01a55d0fc3181bf619b",
     "vendor/engine/dist/web/game/browserGameGlyphFont.js": "64a39860c057262d90a760254caf1b766c8ce3364bf1d9ed30ad231262ea4b97",
-    "vendor/engine/dist/web/game/browserGameLabels.js": "c5088f925ddf7c7462166375dc2d389d99791dc0f92a43cd98991736cc1d4b2e",
+    "vendor/engine/dist/web/game/browserGameLabels.js": "32bbe72c1a99fbf736c5d5249fdd952b53d29fb941c97378e1a295670b657cca",
+    "vendor/engine/dist/web/game/browserGameOrientation.js": "142e6b6f8ea7c919d831c76049bf5fae92db55dff23e455293f53952a4ed6731",
     "vendor/engine/dist/web/game/browserGameParagraph.js": "f947559818f150c1c1065bff91b7efc60419658f40de5a0e8d9be80d19d795ee",
-    "vendor/engine/dist/web/game/browserGameScreen.js": "1df71cb96aadf2b41bd4199526be10b613e90195423a8db4436912245c7b6022",
+    "vendor/engine/dist/web/game/browserGameScreen.js": "3593f076e6f619d5df05be7db7af5ee85977bf18dc216d24717393b53a0c7bb6",
     "vendor/engine/dist/web/gamepad.js": "11953bc777cb961b3c3228bc0a57fde649315f2744dbda8d9b0ea49afc932240",
-    "vendor/engine/dist/web/gestures.js": "2d453ba29c644a00c3316c01ef6ddc8a6dfdbdf549e49782052c3c812eeb2d40",
+    "vendor/engine/dist/web/gestures.js": "6416128b79d0454914d465386c82c4a275eb1e64786c55d170f93fa5133f6ab6",
     "vendor/engine/dist/web/hover.js": "58bd3fa3a410193052f595fbe9bc6a05f37eee025622ca1956d72c7f20429303",
     "vendor/engine/dist/web/image.js": "15bdd3f397f0df5e7ad408b7e479e63209522723a6c090cdf12b5025d7aaef28",
     "vendor/engine/dist/web/input/BrowserGamepadInput.js": "edee231b5209c6040f153ebb696e5ed9408471c39a156d62e21c0f0911c1a86e",
-    "vendor/engine/dist/web/input/BrowserHoverInput.js": "5b0b6370e753edaef0fed2f413c8b95ce79c2816f675f7f47b0e84151a3146ed",
-    "vendor/engine/dist/web/input/BrowserInputActions.js": "0f4cff1a1a701b6633e651c1e73b072d5be2d6371506a0f9b61972d90c7cfa03",
+    "vendor/engine/dist/web/input/BrowserHoverInput.js": "34151004420349c12569fa323f491843fe9de48fc74a11dc4a01515163420f62",
+    "vendor/engine/dist/web/input/BrowserInputActions.js": "b417d65565025befc86481061df011c89c97308a3da6323f0dfc5b81f1a648a8",
     "vendor/engine/dist/web/input/BrowserKeyboardInput.js": "a2287625e91bc5fccde1957cf5441d22c501a509cc90cc9ef259b409ec3e8ffc",
-    "vendor/engine/dist/web/input/BrowserPointerInput.js": "ae2a0e442bcfe403ca8370fca87080f995024cd82afb6ad4de1be65337a94e03",
+    "vendor/engine/dist/web/input/BrowserPointerInput.js": "1bac67bbd26ebc5faec022bf280c0e914b368e190ede579706d8fdfc4a39ffa5",
     "vendor/engine/dist/web/internal/stageQueries.js": "4975e18d13b392a7852418bd56605e6405ebe66f0b91a6a9cb5c05e788d3b640",
     "vendor/engine/dist/web/keyboard.js": "92605b500268e0fe0c14c8f57d653c09082ccce90220a0d625d99be072ae17de",
-    "vendor/engine/dist/web/kit.js": "261770b200e39742fff655a8ef88b81b8ecc0c4865f82f59e0f8a7c6f2e96c61",
+    "vendor/engine/dist/web/kit.js": "68019de6f06931709b8df8b9490f7762a561953de9a2ba99f7d725c7275e9c59",
+    "vendor/engine/dist/web/ktx2/BrowserKtx2.js": "432ef3d58911c2ecc304924444329f4c6850a74a69c319766853fb1dbf5c7ce0",
+    "vendor/engine/dist/web/ktx2/ktx2Textures.js": "a7563f2fa08c972645f273dd32e76b614765bf714ea8b9b0a7a1c08701c65f5b",
     "vendor/engine/dist/web/loop.js": "2bc6f0c97a03c7a8fb39faf1ea82d0f652d35b69dbc40df98413b30b65661e9d",
     "vendor/engine/dist/web/paragraph.js": "e74f016387651b70327cb2650f812512fe63bba32800284e05d18dc51753da00",
     "vendor/engine/dist/web/paragraph/CanvasKitFontSetProvider.js": "4530dfb80c1196cbd48434f4b9135e943628ecbdc4d83db0202c6a1701c8d3f7",
     "vendor/engine/dist/web/paragraph/CanvasKitParagraphProvider.js": "9192663ae62af965ed661a387d5be042e866858c3672c50b126293f98f8a0b05",
     "vendor/engine/dist/web/paragraph/CanvasParagraphProvider.js": "1bae88fb927b495e3eab87fb7f7ec60ba534b3424f88b9a91cab3665371b344a",
-    "vendor/engine/dist/web/paragraph/ParagraphProviderChoice.js": "25f4313bcd22344b4cd6ec0e2f02d9a12e259ddbd9845f00f16f24a821a59692",
+    "vendor/engine/dist/web/paragraph/ParagraphProviderChoice.js": "80e34f74aa7ed422f821e1b22b3c7a70e83c592bb96c1eb2a45c1fdfe3da792a",
     "vendor/engine/dist/web/paragraph/canvasKitParagraphGeometry.js": "afd48f4a5a184d7afa12c1f6a3bfa38aeef22aea617523a80bbb15a06d89ae9c",
     "vendor/engine/dist/web/platform/BrowserAudio.js": "0468ec1bee56e80013f6f027069f3da689e0213a37bafe4f4b46b40dc7d8884e",
     "vendor/engine/dist/web/platform/BrowserFileExchange.js": "a94fa51d684505bd2868a5d3c60ceb14d5d199320e22de580566291a6a7fb76b",
-    "vendor/engine/dist/web/platform/BrowserFrameLoop.js": "716cb09e435df98201acd930b2b31d7c50af98165e554229565d74a9cc7f1507",
+    "vendor/engine/dist/web/platform/BrowserFrameLoop.js": "7933eda88487d71ba66d6a2d88af6fb833c47ba997bd8baba38dd68325ce26f8",
     "vendor/engine/dist/web/platform/BrowserPreferences.js": "05e8e7860e4e53f0894563e752291fca842a639f5e17a613ca603e04378b14df",
-    "vendor/engine/dist/web/platform/BrowserSemantics.js": "5808bb834c58fd446217af2b481751c45cf04d12813b33449c3825b779a7643a",
+    "vendor/engine/dist/web/platform/BrowserSemantics.js": "859f716bf4cbfcd57563d35f94675e4c50d7e96950c8805ffd4e16f9323b9911",
     "vendor/engine/dist/web/platform/BrowserStorage.js": "ae475ee2989fbfdda5c3109443ba0600afad4310d9d6315807908ca11fc47bc3",
     "vendor/engine/dist/web/platform/BrowserWakeLock.js": "9095cb3e652d8f740ff8963893b9243454f652cb967d9052d0c8688bf284d904",
     "vendor/engine/dist/web/play.js": "7bce1d61db404611bfbaa6e4d9e475d7008ea5356a71185f057cae1e0ccacc27",
-    "vendor/engine/dist/web/play/BrowserPlay.js": "6e187cce3712c3d454d96d91f4dbbedc2c8a8142446b4ba7c83b1a879e6912d0",
+    "vendor/engine/dist/web/play/BrowserPlay.js": "86410a4894dae584d1dad397617797a78570797deb07f244548144fda7ce5b5e",
     "vendor/engine/dist/web/play/playActivation.js": "5b114a6b430ab0688d8a509d94a9a46f75bd2a8df056499d59594e9909023ed5",
     "vendor/engine/dist/web/play/playAudio.js": "72b2b0fd0456d11bf1601d0fe8aa18b0ab66d8c9fcdb6aad0cb745deb342969f",
     "vendor/engine/dist/web/play/playConfirm.js": "02a8bb93fb88cb153b5d0b2c0cbf477bb34a318c1008df5280713f5006f80a81",
@@ -411,7 +442,7 @@
     "vendor/engine/dist/web/play/playMusic.js": "ec705b1a71847c310fce3270a2a8bd23acbb964818d067aedcf64c7ffd0a4895",
     "vendor/engine/dist/web/play/playOverlap.js": "6015db12d1b4d24740dc95f8b23fe8c5ad20c7d0e36fab119c5fd04eab65ee85",
     "vendor/engine/dist/web/play/playSfx.js": "933e55868a349dc489525e13ce7b09bc5fbd40ad46dca97a045a33a639c69782",
-    "vendor/engine/dist/web/play/playText.js": "28f0e35ee08adc19b664fc07d3e8dcce32e80dd3fed240501f8f47c31301e5fa",
+    "vendor/engine/dist/web/play/playText.js": "193a537bc59d6f7eb3aef9465ff05f9d46b4e431683c10d89a64ec6809e1a9a9",
     "vendor/engine/dist/web/play/playTouch.js": "f850d8a0f87ce1d0526757c1f842f67741d31f3374b7ac08313741205d7ae9c7",
     "vendor/engine/dist/web/play/playTouchPad.js": "53f402b6a2084289c4a3a0027984ba686514aab8ef9e236670d11c12b33356bd",
     "vendor/engine/dist/web/play/playView.js": "d9cd866e078fc06e90000164558b9fdeff8ba1c689a6e7ef64b276306824910a",
@@ -420,76 +451,109 @@
     "vendor/engine/dist/web/play/viewParts.js": "3b12799911626629197e07f9da7c24323cb1a4d15e5544470cf006197730d5ab",
     "vendor/engine/dist/web/pointer.js": "5c0a856ffa4125d13302f6c3515f64eb3e94e30ac6f4ebd62878d6cc277ea15d",
     "vendor/engine/dist/web/resources/BrowserAssetBundle.js": "262b326fd1a2cc0adb63b1bdff1728542141b89fb9b4ac2a82091fc2fedf45f6",
-    "vendor/engine/dist/web/resources/BrowserImageTextures.js": "7f6541e549503de030d9f05f57dd85bdda8171dddd1974be4516e03114b98763",
+    "vendor/engine/dist/web/resources/BrowserImageTextures.js": "09b5e3b98ddb6a8be2f076fc7a7e60b5c3252bce475a2c0c17b9036bedbdef52",
     "vendor/engine/dist/web/resources/BrowserTextureProvider.js": "d395851eed3c1c2ea053a637ab4e1561ad8655747a03496ecb95fbf5c0e5e228",
     "vendor/engine/dist/web/screen.js": "0eb1816b0585225eb6de42ea898300492292aaf7ba95cc6f830064be0d807f9e",
     "vendor/engine/dist/web/screen/screenClipGeometry.js": "f3a249d879f562377be1182422e2e403ff4ebb287b47f65d90d36dbebf33eef0",
     "vendor/engine/dist/web/screen/screenControlGeometry.js": "ea94877e4c24297a6997706c9c008394c022a9ad169c6a0d3b6957916279dc88",
     "vendor/engine/dist/web/screen/screenControlReportState.js": "54bc9d94f54169d88801d67bbe845d2176d5ab33efe37f7b0e01caea500940db",
     "vendor/engine/dist/web/semantics.js": "c294cd573ca352d659ee890a06f3a669a2163b86e44b4ec8d8803fa295dcabf0",
+    "vendor/engine/dist/web/shared/awakeWait.js": "bd5ca3f2046246433e4a33a7d6355f0e7d7d6bb6a73a7d3cd744489da48a4e77",
     "vendor/engine/dist/web/shared/browserStaticLayers.js": "052575514f1bf5af3a6b3bdc9a35c01fd7975318fffd7765d93e91bade59b475",
-    "vendor/engine/dist/web/shared/prepareSharedSubmission2D.js": "1a8930d5853ed16e20df82251f90fbd3edf6a538c169c924280d92e3ed375c1f",
-    "vendor/engine/dist/web/shared/sharedEffectShaders.js": "cc8e9e3fc78006f400e7b3a4325037dd542954e4159b14f477708abe2f556b5f",
+    "vendor/engine/dist/web/shared/canvasTurn.js": "44c844e78e9adbc1160df95f0406e48d08687630aa8235f54c047998bbb1d887",
+    "vendor/engine/dist/web/shared/memoryPressure.js": "78ebec6b0da4d29504ec3e0f5e4048cf0c8aee40ce6723705eebd83210b3bbfa",
+    "vendor/engine/dist/web/shared/pagePreparation2D.js": "0802c9a3262b94e55844d08f3133cbda264bbe9e4ecd07d31dab570e9b26daf2",
+    "vendor/engine/dist/web/shared/prepareSharedSubmission2D.js": "d4a3e98048366911d41f17db03febe8af90533ababf5708eca6dab456b44c9ac",
+    "vendor/engine/dist/web/shared/sharedEffectShaders.js": "c3f4a8e7517443ad9aa7163af071b628a3607f84d91df3bb06b3718bf733834d",
     "vendor/engine/dist/web/shared/sharedHostDeferred.js": "23d6b157b68f4fdd08861c807edc1fe2d7d87c7e2f81c6212b302e58a8f02e9d",
-    "vendor/engine/dist/web/shared/sharedLayerLedger2D.js": "ec6539eec414646900ea5975ddf9d2b2ba7ae7fa87c299c68c2a7685354f93d2",
-    "vendor/engine/dist/web/shared/sharedLayers2D.js": "096400e406ba71244c2a129df1691091977b7109dfdbce4f8e3ff3cad32c55c0",
-    "vendor/engine/dist/web/shared/sharedResourceDiagnostics.js": "cae3221ef96f1825085c89e83d3f780580d109067b142358fd94a6d45556493d",
+    "vendor/engine/dist/web/shared/sharedLayerLedger2D.js": "49f62dbf3d42eb9ac981b726f7b0362a754b795ec833b33d6bd5081827320caf",
+    "vendor/engine/dist/web/shared/sharedLayers2D.js": "f1a9b36cfca2808507b88261a7c2c45bd334d64bb1fce2e2b61ed2f7dd0ee18d",
+    "vendor/engine/dist/web/shared/sharedPageResidency2D.js": "100947608de9edf9a7a946d5f7178a41dcda74bfe657c2552627fb7337658ad0",
+    "vendor/engine/dist/web/shared/sharedResourceDiagnostics.js": "985fd3faeb5f89d2f0767fe845b9556b6fa404b0c0473d360b303aca43fe2513",
     "vendor/engine/dist/web/shared/sharedRetentionLedger.js": "8509cd46619ccd8b28c9b0c1364f6a290dda9255ff7330070039286c215b9061",
-    "vendor/engine/dist/web/shared/sharedSubmissionStorage2D.js": "f8d717cac39fafc4516929edff6e436b54d09c94a2e4231246a34815e0303aae",
+    "vendor/engine/dist/web/shared/sharedScreenReads2D.js": "bba256f42b53c43fff1b112b922ef7ccec42bf7a3d5d430dda1d46b0a59a05d2",
+    "vendor/engine/dist/web/shared/sharedSubmissionStorage2D.js": "0d68d1e76c45782545ac75e2b62c8abfbe74374e7c51688a9cea0301cb35da3e",
     "vendor/engine/dist/web/shared/staticGraphicsTexture.js": "da3a5634b2e50892f5522e3eed9fe61ee21bc943b6b516b4a1f0bb024f936faa",
+    "vendor/engine/dist/web/skin.js": "9d80560506490a2b5ca257de0955f23748ad721162f99a52ce1410161f21ef79",
+    "vendor/engine/dist/web/skin/box.js": "d7305e9cae95872bc1eab965ee3ef60116a1f6da2e01b6c2c26460959668ddc1",
+    "vendor/engine/dist/web/skin/button.js": "700691ee456c59b9f435185dc7d25c7b29d1063801f64bb5a5caefe245cc5bc0",
+    "vendor/engine/dist/web/skin/digits.js": "78180b60d89ff3720f0973412a96abe81b1f824363a4ca69a0c1523157bea206",
+    "vendor/engine/dist/web/skin/input.js": "6b01f104b5266c97ae42123a0eb1b948fdb7e36718072363d056a8ef3b48011a",
+    "vendor/engine/dist/web/skin/label.js": "4662f75734222106eafd06d173484dde94b231096fb9b51d1ce158071939f392",
+    "vendor/engine/dist/web/skin/layout.js": "0115b6aa5007409797a8bbb47b4345e43d2521969974bcbad4727cdabcb4e080",
+    "vendor/engine/dist/web/skin/list.js": "7d27da7f49f9677f33c00baebee3832835d72091e8f1d979e5376ae27e17b0cc",
+    "vendor/engine/dist/web/skin/moves.js": "44ba828dbe48955e7213355ad75962b049f8dfa52746ca98c54d83285f309307",
+    "vendor/engine/dist/web/skin/pages.js": "253bc1fd845611417ea8b3909c1f9e8dd4977839016ea987fd4a1d08b514ce69",
+    "vendor/engine/dist/web/skin/part.js": "87b033af7d389bdfb19d20019c1054e52644ab3d3a121efb5ac35df19699d16c",
+    "vendor/engine/dist/web/skin/picture.js": "5c721a8cc0d59c8f553e7dd6e4defeba8ab947fd8bb89e8cc1f6fc3ab8a109e6",
+    "vendor/engine/dist/web/skin/pictures.js": "f59a3942a0005c07e9bb379a3b96dfc472f242f8fa02ee53d84157e3f7e529c6",
+    "vendor/engine/dist/web/skin/popup.js": "16a07ef3dff02262fc7e23c476d802ebb8f5244258b8b1d6605a85ab54c5f63f",
+    "vendor/engine/dist/web/skin/range.js": "1f9f5c68ff599b8ae164498c169a42c596784c8eb39e1d58c7bbc738e296233f",
+    "vendor/engine/dist/web/skin/scroll.js": "436e9c46b777dc6843766f68e1f26a13d937bf65cd3e55631dbc33337173daee",
+    "vendor/engine/dist/web/skin/shape.js": "a82cbd9ef18f6c61501d9035d3da3a624710a88d6f62655d0558cfbeb0c5a634",
+    "vendor/engine/dist/web/skin/text.js": "349983c58f61167480ad3f12482f777d88e2bacb94d2b2e0659388501f9fec08",
+    "vendor/engine/dist/web/skin/touch.js": "be9b859e105dcd7d84b6b00dc776c8491035de69982d9fb9af4684502bdc5adb",
+    "vendor/engine/dist/web/skin/ui.js": "1876a8d70f649c49f03fc33d20e586eca0097e13fbc54cffb120307ecd6e3287",
     "vendor/engine/dist/web/text.js": "2f414db9f963f9b67dae655bef321a0b70ad247b3bab1265c995953ebf78fbea",
-    "vendor/engine/dist/web/text/BrowserTextInput.js": "3c5c40bb2e301cf7e622d404784a9d3fb1b550c9c443f7a974c5dbdca8fa749d",
-    "vendor/engine/dist/web/text/CanvasTextRasterProvider.js": "23fb78c9420d2267ff8d6d4ab3bb43a5b9464ee18406b737e29acd35f16e8bbd",
+    "vendor/engine/dist/web/text/BrowserTextInput.js": "4813ffd1ae736bc87fae5b48bb5340d0cce63b14bbe16175b5e3d43f22e4d1b3",
+    "vendor/engine/dist/web/text/CanvasTextRasterProvider.js": "dc06ab09068a6ce7bf65b5d6e429a114e39f6e23001f7826781738e876cb05bd",
+    "vendor/engine/dist/web/text/WechatKeyboardTextInput.js": "a15c9e27cde8db223ad6e706bbb3f54a3eea946e0c807aac191bd1c0b66a2540",
     "vendor/engine/dist/web/text/browserTextWork.js": "4a91b701e4339ca27372ce704b6666d9a745a97c00712eecd90ca6715f8d76db",
     "vendor/engine/dist/web/text/cssFontFamilies.js": "7793c33f89a1ce6205aabb55d5e93fb19b9e3031d75d390f32c256000b990a1e",
+    "vendor/engine/dist/web/text/textInk.js": "51dc20fcec85aa775f4563b9c5aa0a91f7ec726dacc73f716f8ac70c4b51ef87",
+    "vendor/engine/dist/web/textInput.js": "86ab1f959d25f9a30ade3563525e9de90d4b4e8b71a27249bfd11362d53b2dc7",
     "vendor/engine/dist/web/webgl2.js": "71010329280cbc5b4458f7b644f20df10fc476bd650cf2264c6c4b6f7b459dc4",
-    "vendor/engine/dist/web/webgl2/WebGL2Host.js": "643341ffabf29dd298f16fa8c5f5c4fd1cb9bdf592fcddf77d09943c5b34fcd2",
+    "vendor/engine/dist/web/webgl2/WebGL2Host.js": "d6e609f33c36a39eb75d6ed7a926a8a2b709ce95aa219ac6519f7311a6457bf9",
     "vendor/engine/dist/web/webgl2/sharedWebGL2Arena.js": "88a0b84bc6206c1cf45cbd056b215d750ee4c888c872106b35dc7719ebff48c7",
-    "vendor/engine/dist/web/webgl2/sharedWebGL2Options.js": "cfee966e0cd87141092a1d42a81ec495c2239a0ca0352e51496408456f4bf81d",
-    "vendor/engine/dist/web/webgl2/sharedWebGL2Shaders.js": "6a887ef6cc501c0e71b1aa114e2948e2620263b3e70d344b54f6193509809bbb",
-    "vendor/engine/dist/web/webgl2/webgl2LayerState.js": "e3db03c210050ceb41eabf40d7075d04c087eb6d5c307f4fe8039ab641321937",
-    "vendor/engine/dist/web/webgl2/webgl2Native.js": "2eda25f60e75c188b801be8d07a5b3a6177a3931a9b4c7161cbd088c39c8eb90",
+    "vendor/engine/dist/web/webgl2/sharedWebGL2CustomShaders.js": "3de1c57eea1a5edb659f60ec260721b42df4f17add2ff53e49f89606d633f3f1",
+    "vendor/engine/dist/web/webgl2/sharedWebGL2Options.js": "97cad4141444d9b335482f7e80c0880b5dbaac0dc649317b21e00fb60a65ca62",
+    "vendor/engine/dist/web/webgl2/sharedWebGL2Shaders.js": "19d5d29d0a77fb117c358570fa074c44b475c8a1d920d11ada3df77998476f53",
+    "vendor/engine/dist/web/webgl2/webgl2LayerState.js": "4bd8d5bf30d1b4397e8fc9b2b0108d2153b08628964ec1495e7791187d18316e",
+    "vendor/engine/dist/web/webgl2/webgl2Native.js": "a39741df62fdeef7542d6f12ec6e5dfd9329d9a278c27c3b3abc31d90eaa006b",
+    "vendor/engine/dist/web/webgl2/webgl2Shading.js": "d6e91427928adde0a8e263183567c733587ffd83139153d4b01ba7930a406e65",
     "vendor/engine/dist/web/webgpu.js": "b0e5bf77bb4aaaa043cb6967f98a43e462af1d7567be4033430f8404ad57030b",
-    "vendor/engine/dist/web/webgpu/WebGPUHost.js": "8658c427082d7a740e4fab6432373360f59fd01db244db3ecc76e3f5c2a0aa9a",
-    "vendor/engine/dist/web/webgpu/sharedWebGPUOptions.js": "b5c75c9b45089b225932b7e21fb2ce2ad1f1099dba0aa7f55dff59c44a8e93dd",
+    "vendor/engine/dist/web/webgpu/WebGPUHost.js": "0921e7ba577351beb26c31b60701b02bf27d89a55fe5832a4b281ee1d8187c50",
+    "vendor/engine/dist/web/webgpu/sharedWebGPUOptions.js": "3f2ea7b41928db03b3961d2bc215f1b0e51c62bc99fd8a8c097eff6dc1917500",
     "vendor/engine/dist/web/webgpu/webgpuBindingCache.js": "6d3f7b6118e2d3a5d99be8bacc79f43362d0e3a9a7f6b4fd260e4dba2ff4c19e",
-    "vendor/engine/dist/web/webgpu/webgpuImageResidency.js": "ab566f7cc53c5ac668b0fc4ffad0df404ea2ab05dc8601d0933a7f18166c80ea",
+    "vendor/engine/dist/web/webgpu/webgpuImageResidency.js": "da926871b398b487cbdc247f3385cfb84cce352188506d34d3598adc3f96c243",
     "vendor/engine/dist/web/webgpu/webgpuLifetime.js": "cf76b2994b9183f4a1b481a76eee0fcd5794443cd4ae52bcbfec04fae02d306a",
-    "vendor/engine/dist/web/webgpu/webgpuRetentionPool.js": "6c3dc9096b1d61b1827992cf4ca5b754aa2d0b7792b204df878d718b3bf611f0",
+    "vendor/engine/dist/web/webgpu/webgpuRetentionPool.js": "04e76600b3aaf93fc58bea6977f3d62aff79de99434a3e740b4d9987f8252049",
+    "vendor/engine/dist/web/webgpu/webgpuShader2D.js": "995844fb1a8c460a2b7c4c4afcba103b787c4b8e1b6683d9b5b37dadac198faf",
     "vendor/engine/dist/web/webgpu/webgpuSharedPass.js": "36659594ec053118f54a10840e501d40a9ed52c45d10a15e5640f551fbf1e9ac",
     "vendor/engine/dist/web/webgpu/webgpuSharedResolvePass.js": "9c472a306bae225474ad1a77038e88f8b242053f34d7924107f81c98543b9b1b",
+    "vendor/engine/dist/web/wechatTextInput.js": "69c5f608270972d39ffaf25de50171c3e96cf2db51248f94c72d123222791279",
     "vendor/engine/dist/web/world3d/Audio3D.js": "88d43263be08888dff837c436b5e1208024be6025d76cec49376f27fb45e4ab4",
-    "vendor/engine/dist/web/world3d/BrowserPlay3D.js": "f235c5606696424e73fed6c8ddd99ffaf3e555bb37e2ac81e1706e5202bc7b61",
+    "vendor/engine/dist/web/world3d/BrowserPlay3D.js": "1f0044e6d3bd414dcb6d2770c719b40b51bd339f3e277b8ebde577abfc8ff5e1",
     "vendor/engine/dist/web/world3d/FlyControls3D.js": "3ff76332553183332d818c0a73d260fdb811ebe14dd2e1bec3f60953573edd9a",
     "vendor/engine/dist/web/world3d/FollowControls3D.js": "cfaf9e9856b74d3ca689b579ea1e3154563a6ad92df80f6523156c3375a8efc7",
     "vendor/engine/dist/web/world3d/OrbitControls3D.js": "fbc6a19316b74c7b69611929eb7934de830602e7502386e22d346d5952accb83",
     "vendor/engine/dist/web/world3d/TransformControls3D.js": "e763b13c2e4accde78131cc39c9d8894be00ff0d8a953eda554cccf7f4ed5571",
-    "vendor/engine/dist/web/world3d/WebGL2Renderer3D.js": "f66fd8c475dec4d06311b0ff649d84e4f8d76b720b1162f219b0ed6c6859a93b",
-    "vendor/engine/dist/web/world3d/WebGPURenderer3D.js": "65d46c124bd3f36a95ef7aad40b6ab7fffb79b0de2a0a0609c75532491ac17ed",
+    "vendor/engine/dist/web/world3d/WebGL2Renderer3D.js": "f3030c6e62de59c52fe9b9fe7f6c4905b5ecd4bb664280736ed6c23843c37162",
+    "vendor/engine/dist/web/world3d/WebGPURenderer3D.js": "ab1c98a80068b45121f21f51406f44f54d4d66c3ece99a97d4983332e6339b52",
     "vendor/engine/dist/web/world3d/World3DView.js": "ed86205a44e28ef2a2861ceca102915e3afbac303e00b72e73c0b30c80243c5f",
     "vendor/engine/dist/web/world3d/adaptiveFrame3D.js": "840c8041a45db96d2396f95946fb395a157169020f885f8169955f939b2cfe50",
     "vendor/engine/dist/web/world3d/adaptiveQuality3D.js": "4a453ab092d09478937bf88b4a407ff24a91acfef8bd41a81411a9b1af539054",
-    "vendor/engine/dist/web/world3d/app3D.js": "d1bcd800301e558cc4a7282a2200b375d399c99b021adbdf4b597afa4a6e539f",
+    "vendor/engine/dist/web/world3d/app3D.js": "330b4fea1e35d7b87076cea30699d015589bd08de3409f663713a2723d735575",
     "vendor/engine/dist/web/world3d/assets3D.js": "91661cda2583cc8d9cf7ed212eb38bcb898d50e04c7ad1b13b96418a5959e48b",
     "vendor/engine/dist/web/world3d/atmosphere3D.js": "a55383d33c4a1bb48f2cf997539e07ea5f7e1bea9a1d9775bf0652c491ee4d64",
     "vendor/engine/dist/web/world3d/canvasFont3D.js": "cbe0c8f43902d34eb9b32384d72fac6f5552974c1d1f3b8e99f8c128ae369ae6",
     "vendor/engine/dist/web/world3d/frame3D.js": "a9690b37e52eec6407f7cd8df14220fc7ad17dffcc4426d277fb38960c3ecb22",
     "vendor/engine/dist/web/world3d/frameTrace3D.js": "7bed96320865d226165c48edb2e4dbe73dc76e41fdc212ee7db60abb84e0f3a6",
-    "vendor/engine/dist/web/world3d/gpuResources3D.js": "1346a7fc27cdeb26b61c3a259c5bd2fed842752d70595b1e43fcebf963677e50",
+    "vendor/engine/dist/web/world3d/gpuResources3D.js": "94ee9110c568177fa53d1187b29bbce32690657226f2cebe373a4182ffc8a4d4",
     "vendor/engine/dist/web/world3d/host3D.js": "cc1da77f54effa5b1e0b4bf064bf53c971c0683f965239c63cae2c671c2dbd25",
     "vendor/engine/dist/web/world3d/index.js": "637eab551813e040dc864a1ad455de32cbf886df66d98e9d851e9eb25262137f",
-    "vendor/engine/dist/web/world3d/loaders3D.js": "27602501c00c4278b6e40d2853bfb7651439079b8ada0f6e966ae442f257be8a",
+    "vendor/engine/dist/web/world3d/loaders3D.js": "cc9a0d1597670c403535fb413fa0b4d75cbdfbfc1fb55ba364c23951875eae5c",
     "vendor/engine/dist/web/world3d/markers3D.js": "ececa501fd161d1d984bcd317f88dba0f12024c9b5d60c442a14c06c5e5e3e6d",
-    "vendor/engine/dist/web/world3d/materialWebGL23D.js": "ee0b5b93f918dab7f8bc0fcbf641150df10912ffddd4289f0aa0254f422cbc80",
-    "vendor/engine/dist/web/world3d/overlay3D.js": "b1feb1ba61f5e88cdd0376cd7d540960fe1b7f91845fdabc2a3ee2319396ead5",
+    "vendor/engine/dist/web/world3d/materialWebGL23D.js": "82bd77891c96e3c5b1e985a887433767cfa4e61806247764771994bf49eb1a9a",
+    "vendor/engine/dist/web/world3d/overlay3D.js": "809dfbf31cacd25315355a28c0349cfdbcc990d730b487541f88e5e92a68445c",
     "vendor/engine/dist/web/world3d/overlayScreenReport.js": "ff359ca5029a69109a5b5de80ab3058db78ff271bfcb4ffbb564fc3d1720d377",
-    "vendor/engine/dist/web/world3d/pipelinePreparation3D.js": "32eae686672c3d0b85a23f38a19c4d482a5e278e723bbe4be57351a9cc5d9c51",
+    "vendor/engine/dist/web/world3d/pipelinePreparation3D.js": "f3ee018e521916d08e6fadd27a7a0666a07f72cb48ad1cf53f49e39d3f5e3f39",
     "vendor/engine/dist/web/world3d/post3D.js": "d3120ee2fb544e5206f130086ab2bbf7bd16c2d65e280888d6b7de773a644d37",
     "vendor/engine/dist/web/world3d/postWebGL23D.js": "098f5855b978a8cbc1496ff7d30240dd0f7d61e9e4a17105181e9c5166b980da",
     "vendor/engine/dist/web/world3d/postWebGPU3D.js": "5450fecd423ece88dc3e35d56531ca6ddc845b1dfdcecbb6b4c5eb784d853cfa",
     "vendor/engine/dist/web/world3d/probe3D.js": "d7b71be338b67e533141c9f3ba8e1a276299116e71f9a02862e19e5be4a38905",
     "vendor/engine/dist/web/world3d/regionStream3D.js": "f506d45ed14cc337d3de9fc53f4b4b2cde0da9c583b46facff6f5a08c0c5afe9",
-    "vendor/engine/dist/web/world3d/shaders3D.js": "da54bed5637a9a0bd0a5f4d5d7aa2d4684270405a6168a1c04354fa5d3b9bcae",
+    "vendor/engine/dist/web/world3d/shaders3D.js": "890467034b648fa2c16308a18e4be6e283f6decd5cc746f0847c826582ee94f9",
     "vendor/engine/dist/web/world3d/shared3D.js": "a0ec9bcacf4ae974c362ed64a1405b3d81daea9e9acbe272e603ee3ac355055e",
     "vendor/engine/dist/web/world3d/stats3D.js": "11b4a1419cf5cdd54fa94dfde7afed9db7a564176071340678cec680461b677e",
     "vendor/engine/dist/web/world3d/textureResidency3D.js": "43ee5208ddf7e480310559d41b73a24b28501fc9f8af343aa8b21fee749eb696",
@@ -498,8 +562,8 @@
     "vendor/engine/dist/web/world3d/webgpu.js": "a5148f9cc9ffc01aeed846f64f6bb0075efafe25e0d35457940c4226f8294faf",
     "vendor/engine/dist/web/world3d/webgpuMemory3D.js": "cd7581be05f77f45c123dc10a04b46612abf63b51b7fac4cedfbc370fad6dbff",
     "vendor/engine/dist/web/world3d/webgpuPacking3D.js": "3fc135d9fe73da1cce115f19b9c33d1e3b054962d796a0182b4b7cb36a1eeb50",
-    "vendor/engine/dist/web/world3d/wgsl3D.js": "1192ff3afb629146a0f19a664d9f39319b23402cfc27fd7a1f72f4b17d997e61",
-    "vendor/importmap.json": "4749b16e7adabc7403edf280d74b028dab56ee7df70de105336dbeba2c9f1716",
+    "vendor/engine/dist/web/world3d/wgsl3D.js": "89bdd117315c9fe5248750e659521f0e4166bc0499da91a1a613d192e6e2196b",
+    "vendor/importmap.json": "b890a74c158d1ff69f390a4ece44b97fe51cc8a3d6e77840146151d9c5e519b7",
     "vendor/robust-predicates/esm/incircle.js": "784e4c897b00289869c9a9e51e0281ac550853e399a8df664afaf29494fe85b5",
     "vendor/robust-predicates/esm/insphere.js": "6782ad663d713b0da8d0710d88123a89ad388a6359c4bc81ed89ac5f682a12ea",
     "vendor/robust-predicates/esm/orient2d.js": "ba1af2b1ea71924fa2e0a3e50b8972d3a83ab9a9f406dd73e851c9763a8eb741",
@@ -507,48 +571,49 @@
     "vendor/robust-predicates/esm/util.js": "7b6ed8737cbee96fb413a312e6aaadd84ce9e9594847949f7b4bc8b3dac2cd14",
     "vendor/robust-predicates/index.js": "1e26fb2e616a0fa84dadb3a15633d9743671884d82f1abb124e20292fd0ab86d",
     "vendor/runtime/dist/AssetLease.js": "0aca82b750a2dc2dce6c4df3c110a3d427932fe83a90a203be147566468ab4ca",
-    "vendor/runtime/dist/AssetManager.js": "0078b958735acd8a0302a2a5a6fa0cb59996368b957be68de5a7adb0f075ef62",
+    "vendor/runtime/dist/AssetManager.js": "7e1cb10a6d6d9407a285092556cc2a1d34e12047e922f1cc564b805b6a8c2ef3",
     "vendor/runtime/dist/AssetRef.js": "aa4a4699a8977c9019ccee009bb6d2240e070859be4e9211c97bac745a972d6e",
     "vendor/runtime/dist/Bitmap.js": "36028eb6fcf31ddaab31a5cdd4e85bae89c867f146544d1dfbf39aad79a35c7c",
     "vendor/runtime/dist/ByteReader.js": "eb37f9f8cfbea97a3cfffb22c4ab838ad4ccb4d127656d7bf6b97a0ffe2ab4aa",
     "vendor/runtime/dist/ByteWriter.js": "4398c7d11136d0b3b5cea285781446773972a553d0de2155c76eb3ff7addb75a",
     "vendor/runtime/dist/CancellationController.js": "81be3a4aa2b478aa896776c4c202370a2f3b8e3eaae0b2e7e6b312b2be608984",
-    "vendor/runtime/dist/DisplayObject.js": "472321b98cd5b1fa5e4e1b2dee5053dccf53ff3137d6588b949a94a8c8055476",
+    "vendor/runtime/dist/DisplayObject.js": "7567116b17a7ff8c1f76ea6e22b382d17ee8407d1f27e31ed9c7c76cec462da7",
     "vendor/runtime/dist/DisplayObjectContainer.js": "21e8e3a29bcc8fcce97547c78a6d4a909c5d1a14839fd94451d10feedf4e416b",
     "vendor/runtime/dist/EgretError.js": "1e22b1769cd2db5723e677ce92ef0e4f89682c5823a705f3564a88958d7576ae",
     "vendor/runtime/dist/Event.js": "187ca6141d5000f187d5db840b8fa947e8f872b4f9966943d0f3514f5df16174",
     "vendor/runtime/dist/EventDispatcher.js": "d62f847e49634416ce672c118241c0b679b5bd5345ed03cb0f264bb117daf025",
-    "vendor/runtime/dist/Graphics.js": "e55c55def5d142b894f248bf8fe05b0ed998bb1effc92d665abcff74cfb8b82a",
+    "vendor/runtime/dist/Graphics.js": "4997aab6798945fa02955e05f98b2816180c282c9cfccd77af5b94340cc5a58f",
     "vendor/runtime/dist/Mesh2D.js": "1d7c311d1f52ecf41780e3bebe85e8c6077d63c3e26c30c4789fee394381fa53",
     "vendor/runtime/dist/NineSliceBitmap.js": "f51143baba657387c77a26663810b8ff2727d703c101726a3cf316980452bbe8",
     "vendor/runtime/dist/NineSliceGeometry2D.js": "bf58f9f61357504a76851aeb9696fd2661e1c126695b5e073b6aac61f07d4c75",
     "vendor/runtime/dist/Scope.js": "82d2b9a215c869773dc09889cb3998ab889dd64174462a97a82440c39f69a7be",
-    "vendor/runtime/dist/SequencePlayer.js": "a23137bc4a7aefb6814547fc6369f7c3c0150ee381bfbf9c85fa15b46431be12",
+    "vendor/runtime/dist/SequencePlayer.js": "6618bf84f757c2b0116aa7da408739b164a0e9554853a5fffaa11791f37ad73e",
     "vendor/runtime/dist/Sprite.js": "ad9742016de4766526ad277df801f7111dfebe62745e927ce88af1a2db197f36",
     "vendor/runtime/dist/Stage.js": "bd3c85f63416c7df4ac6136bda8f849f6597f2afae5f9d10b47e32f32099c720",
-    "vendor/runtime/dist/Texture.js": "060249084e11bed9eb1e225278ea89029646e0efaa6502999283224ebb5e3b96",
+    "vendor/runtime/dist/Texture.js": "8df1040e2336208c599dc41a2212a4b752ad437f81da2a72c7fe9c82c15c6ec9",
     "vendor/runtime/dist/assetManagerOwnerState.js": "7f4b6fbb3c54458f9d7ff432697559fcfa50cae41ca9e3ab89233e82629a597e",
     "vendor/runtime/dist/atlasFrameLayout.js": "1c812ba51f87fa6885a34b49b7c6731050b8bbb2dd1be820ca43684b26a00ce6",
     "vendor/runtime/dist/bitmapDisplayState.js": "6d1f58bb80a98860545a0f481a33128f3bfe3aefdea872cd3dc02744a0927fc8",
     "vendor/runtime/dist/bitmapImage.js": "b9b6682f4aa1a92bd206dfe99454648776ba82188e0ca95b20c422b7d368f9a6",
     "vendor/runtime/dist/coordinateInverse.js": "bdf8a94153299d1ffcc9fed5d8ce6e2dc1d544d9042ccd2153327799e09db667",
     "vendor/runtime/dist/diagnostics.js": "bc0f9fa0d1a63e3691861c09b250a965e8638bd3fb4e32cc12994b38dcd9ba11",
-    "vendor/runtime/dist/displayBounds.js": "4f46f12fa4d7029098c27f355cd89fdf44a5a0494b150408c01acbd4f6822478",
+    "vendor/runtime/dist/displayBounds.js": "efe44d7778741183f643b60e0cb657a15f45d36410c20b236ecb91985d74c89e",
     "vendor/runtime/dist/displayCoordinates.js": "b26e6b293e0235855e13c55036804023134133e0b6bddd2fbfe8213ae22343b5",
     "vendor/runtime/dist/displayHitState.js": "82840e1b130e18a40abfcfcd9a3a7ff9a41467f9e3881952aa86ad1f1ee90370",
     "vendor/runtime/dist/displayHitTest.js": "31e72e2b1eca2d21faaf1d2bdb15ee78d68fbf63671ec83daf5b1ed2ff307b74",
     "vendor/runtime/dist/displayInputOperations.js": "b017623a5ebd7daf0f357048be1419e011034926e60c4e69cf3bfdf4a9b89aa1",
     "vendor/runtime/dist/displayNodeState.js": "96385f91411cd2f83fb7ffa07a3ef0731cbca21a438f8150f72536c4ba71b05d",
+    "vendor/runtime/dist/displayShader.js": "b5f93d747fdc12a7d1ab4e3c71fedd12a4b79dc535386a780fc923c3a1ba0627",
     "vendor/runtime/dist/displayTransform.js": "f82b63ab3add55f780a878d55cfb2b469455dbf7e7bda522efe571ec9b2b93b1",
     "vendor/runtime/dist/displayTreeState.js": "99ef4b35a27d1cf0c7780d7352dcf9d80c18b4207727ba07001c722b8a801091",
-    "vendor/runtime/dist/displayVisualState.js": "1935dfa3b70d3b5214351b4c87ad35ab88aab2307c87d7c882c4553dc42b879b",
+    "vendor/runtime/dist/displayVisualState.js": "e909c7130960492b4dad0a9c6e113053bcd9e8d43a4a29ddf35b90b22bb98eba",
     "vendor/runtime/dist/engineAffinity.js": "0347377b6b026d614b5fd4c0f6782b07f75b3e926b9d3a3934789ec3df9b6586",
-    "vendor/runtime/dist/errorHelp.js": "e88b32953e67742ab6263e3c82cc1ef92c5eeb3f84094f5ea405d7afe1068473",
-    "vendor/runtime/dist/errorHelpZh.js": "659ea0108ac4265d56d7e56cf413703a86c567e0bacad121772f3ce1ade94042",
-    "vendor/runtime/dist/geometry.js": "aa2631b0018c36f8e4f2353b526903f7a76ec3dc97d92e40c5ba6c8317a5f608",
-    "vendor/runtime/dist/graphicsFill.js": "b5a767c80c9a2193cd8ed4ab547243b404c0e6e460dff86b9de94e6a67577521",
-    "vendor/runtime/dist/graphicsShape.js": "f38dbfeeb677aacd27fd3fa3b927342c391cc3fc622b42c0cc0315009f788c3c",
-    "vendor/runtime/dist/index.js": "22f0990681033e0af2fe8561a602c9ecbcc18c4f4af855a1e3dbba9713cbae79",
+    "vendor/runtime/dist/errorHelp.js": "d4837e63b17e500dd5e2144d10fbbae4d382545f418651032e5cfe99b46a8d15",
+    "vendor/runtime/dist/errorHelpZh.js": "f633f0efdcf200d2103bca28cf72559d117c383f69e599743de573c8ad6070af",
+    "vendor/runtime/dist/geometry.js": "05739f6e7be2e2db4a0c249014b2ebc0fc033eca7393c4c6d22060b9cded43f6",
+    "vendor/runtime/dist/graphicsFill.js": "089e695d15c09e5a6d8cc58c5895e5da6680153ba1c88fb924535a7e6a519cb4",
+    "vendor/runtime/dist/graphicsShape.js": "1d8075283e5d1446f44f9faa5e2507b056328fc3fef07a422ab371d2522ae7f0",
+    "vendor/runtime/dist/index.js": "f0cd280e7d29d9bb5bc967b9deaab7b0ceeb0278b6d5d7f2c058d4401d0f1b3e",
     "vendor/runtime/dist/input/PointerRouter.js": "53eea5e34040290d28bd70f8b718213f066d9bb22ed94df003e92cfa8e15304d",
     "vendor/runtime/dist/input/index.js": "0095ac2350651100434932adb6aa8aaebe6d87678ebc3155cb7df34ce059e9d3",
     "vendor/runtime/dist/meshCaptureSnapshot.js": "8fe833fed3d9686010fa78633577b8a3b17232580b8cb5dfc9367ef3856f74c9",
@@ -564,10 +629,11 @@
     "vendor/runtime/dist/renderEffect.js": "a929f7e2a18c4c29945e9bd8f05ae3f108e8f35ef7f2d847c8fad7779240fe04",
     "vendor/runtime/dist/scopeHoldings.js": "ba5b6531739bbf9edbc5c8dc8fa78a03daeffa0c8a986a672266a74ea369995d",
     "vendor/runtime/dist/sequenceClip.js": "c453d67bc01364f3b0e6456bd33278d8871eee0491771b8e881f39544a22f62a",
-    "vendor/runtime/dist/sharedFrameCapture.js": "a3b3df39909a27c76a54a0b52825cd9a7ba21aa6ab095fa1d617c004b2fdd89a",
-    "vendor/runtime/dist/spriteSheet.js": "af911371771983943a434351dffe44ccaaa2141b77791c6fb042f8cdfb39167f",
+    "vendor/runtime/dist/sharedFrameCapture.js": "8ce918d490f2917ceaf7711bae8d3625b3b93fd667118a7e428b9b1f27676178",
+    "vendor/runtime/dist/sharedShaderCapture.js": "2f8bec0d2b84a8b95ead09153ec4128f13fb2276ffbab83861ba64bf8cf2b806",
+    "vendor/runtime/dist/spriteSheet.js": "1d40ba2f9304e92f3bcffffc5f9fcb3274ecc05cac34922a473e267b24f0a70b",
     "vendor/runtime/dist/text/TextField.js": "7b2078f5d19050802862563e63d530c6636a84807ee2621e258e79e59f993c01",
-    "vendor/runtime/dist/text/TextRasterCache.js": "1f60a8b11d409b3549669c011f9335e6a9556ac04ba86f4e02896c3bb97f85c2",
+    "vendor/runtime/dist/text/TextRasterCache.js": "e2653afa22dff408c6653da44d6ea3d929480bfe42e20abd3834e471d252f3bb",
     "vendor/runtime/dist/text/budget.js": "bfb59175afd27fa1a99c5b6249e26dfc6bef8097eac82ca1c5b7bd65641c409b",
     "vendor/runtime/dist/text/index.js": "6806468477dde68063d4d9cf7e06e4113fbe529f2bf20a803dd507a2c2cfaf7b",
     "vendor/runtime/dist/text/plan.js": "31b67e063a128db9045798940637b90a96fc98b5e31bce6a71e2adf7487488d7",
@@ -580,618 +646,874 @@
     "vendor/runtime/dist/ui/managedState.js": "abbb3d00535a6cf491a972cabae6f241528918f05b652a1589140ea476a658c2"
   },
   "outputs": {
-    "chunk-2KTKHKQK.mjs": "6a46a316a25b189db70aab2f1f3372974149847fb9923a3b5ceb93a7f63c9c44",
-    "chunk-2R5VXNQH.mjs": "94d489f3fb6edd48aa0ab49d0065d89c8da3d4925fc9aa54218a35789ce6ffd8",
-    "chunk-5RAJLTBS.mjs": "d99cdfa42d8458b223c8668ca5411713eebbbd1d5de05cafe364e733872bb3f2",
-    "chunk-6OQ5H6MV.mjs": "95a2778cd4152dfb8ee7af289689e61ed8e2a8f1b79d54b538afe4c01b7f96a6",
-    "chunk-6PGDFL22.mjs": "e3e40e6976545b2fd0d465c65a2eec8df69bdc17765f11df80c7dcc3d219358c",
-    "chunk-7RYJWBLI.mjs": "02e1570e3818a1e762fec2dc21efc9f59d9a6662b980b4e3c6d5f804c95ce896",
-    "chunk-ANB6EROL.mjs": "41bf7ca536a68bb64805b748a39a61f731aad7dd301a56f45dd703564487a2ac",
-    "chunk-BGOZ6DV5.mjs": "c119d9546d4d644e776c57df664295ddf2bce1113dec77595e075107f2dd083a",
-    "chunk-BNPQM4EU.mjs": "45c2f6f74e73d69925050431ff70c1db8aab4d1a7c72444e14494a1880810cce",
-    "chunk-BSAJKPC5.mjs": "05b2d3f8b3a975ce2e0ff51091d79c759dd92efd380d4fd9f47543737f259625",
-    "chunk-CNDLQTZ6.mjs": "8859927897c1d64ca3cb8f41c1a565aaf011f9395c2b455c731ddaf4380f482a",
-    "chunk-ECMQJGEW.mjs": "4503dc0752d14461dab29c71714d420438dddcebbf4289c6b01402d06303856f",
-    "chunk-EMPPCB7F.mjs": "603b022d6679c889b09470f7fdace156f5256f37df621b5a786c6c6fae44a758",
-    "chunk-EQBKUZHT.mjs": "779c261ad7d83f2fa6b227865b24130e308cdcf7fad80f702375d006973a3968",
-    "chunk-EQPTBGCB.mjs": "05e07bee461cefb048d34bd20b363ccf3ff6e807810f63221308432ec66aea33",
-    "chunk-FOGFNDLO.mjs": "45baac880f2757d97145314b23aaffb2f3417071e2d11ddc35fb36c05ead52ac",
-    "chunk-J3WUZZVT.mjs": "e58e4b0c11eed0536f68652e827b71354a0c1916fde5a5a10d0cf416fc53f3e2",
-    "chunk-KJJXPRTU.mjs": "f58efe05b6e91b5ee957a19758483e175b26fcdc668437f0322357439896b3bf",
-    "chunk-MMCGCUSI.mjs": "b463263675a2a193e4ef6f5aab4110d1c32b3a7e3588fff215648850546a0237",
-    "chunk-N74PITZV.mjs": "6fe9d70c11229ab6d012261d4d04311643f5927c07f5f65e7813fb081b58f71c",
-    "chunk-NBALMQPY.mjs": "6371fc15bb1a05dec0c447b0b8ed6e2777c74ede48ace98880a20e1758cf72af",
-    "chunk-O3ZU6O3S.mjs": "82a1e93fc3a1620d1bc370e54d42e54a6f1b41fc7a616da4db8a717c91bc9260",
-    "chunk-O57MSRXG.mjs": "2314162ee7fccfac2714fb925f2ea16b95d4c703edfc9d031ef3f4fec70d664d",
-    "chunk-ODJKKEVV.mjs": "4ab56604ad766a453c948d457715782ad3d4f87af14a4c5b6f5d1655c01171f0",
-    "chunk-OMSDYFXU.mjs": "053cde0161395c1b855456af44fe9b9f4d2eb089aba6935d2f42280e8ce25409",
-    "chunk-PRECMXEP.mjs": "5e399fe6c48093bdc2f6de26a33598663c5a8938062669a296dd4e7969a393d4",
-    "chunk-S6EMHWXS.mjs": "472f9bcdeb8d4712f2360628ec1b1e2ae876b41a49c79e53c34344f9a66c5e8e",
-    "chunk-SJCMMNJZ.mjs": "123f49752a57db9a1fdf0785d3754171062cfc01ebe61775fb7e73caf192f112",
-    "chunk-TEMI6THC.mjs": "e4a85d283dc0fc061d7ff284094929a6f682ee1f7d29d94f2410bcc48590697b",
-    "chunk-VAPMGWMQ.mjs": "4474c9a20254fdb0c09e7a434045827e724271771f99b96dc12678022b08354f",
-    "main-KKO2M7QS.mjs": "601c722aed73a52d7cac0f03b481ddd8a24feb5c2984898b99aee0288a411511"
+    "chunk-4FUCD2VB.mjs": "6152a1d4724f78389b28266f0ae69aa4585ce3f4ab3a73fd044da5f536fabb26",
+    "chunk-4J52YPMB.mjs": "8d781de1d9e5da7b6460c1e188f88de5fce78adb5fece6eb588f60de1bfd5ad8",
+    "chunk-4VHHRWPL.mjs": "dd0790dcd89f7a7fef29209eec6f4d9fa665380c2cd54516a1b0186b9894d36b",
+    "chunk-5OYQ24CA.mjs": "790f77c8752779ba8857f3b2ec09912ddf6aec7c610561797d2da9e2f5674c2d",
+    "chunk-6PFUUCMO.mjs": "9a2ab8b9992aa595c631346bdf8919c3662097c74654a662d49c22f6b4c96861",
+    "chunk-6WPNQCVE.mjs": "e261faaa592d26519c64e4180be0ab8c39fd549352aeca6750299068ede9ef69",
+    "chunk-7JKSR6AN.mjs": "781b3158b7dd348358fed3e784de2bb7bd59581c07d7179a0fd4b2f65c10495f",
+    "chunk-7PG4AW62.mjs": "423a84dba5be8f8074dbdef4ea3e66c83b4d8d9fac04c3aef9a86100ab66743f",
+    "chunk-BK72OEBJ.mjs": "5817b11852fdd18445ea054f3dc0689287bb16ca8a87f5528a13c09ff0cf41a5",
+    "chunk-BN3LVUWA.mjs": "beb62ff1f0bdd6da65b41d0ae9a3a704ef134c2c78f588a69301d1bfa7440025",
+    "chunk-CKJAMMJQ.mjs": "80cca0a521fd99e08b33efb34879f64a8a4d79eb4c5e76cc752c359bb3eeebd7",
+    "chunk-CPUMPEA3.mjs": "069ed9be07569d6d0b6a717a40b1b65c364c6215c0cbbea85fa1fa64840cef20",
+    "chunk-CXWPKNPL.mjs": "17c9255f662389d780c59226a4245380acdc4c89a431be01b0def2f50cfa9a1e",
+    "chunk-D6VDDOT5.mjs": "f55aad4eed145ba486d9b507b2d7b5e57db2995581902c98016a55119d7342fb",
+    "chunk-F7NO3PSB.mjs": "4168ae89007d59cae6cb76403301eadc43dd26e48790bbb603a8000139b444bf",
+    "chunk-FUNW6HY3.mjs": "18b824041abd2d6bfe4182ce056729d46b1dbf9621ccf1865b8ff403a9082e76",
+    "chunk-HLZGTEHB.mjs": "55d8be7c58550beb6fc118968df05eed71ae7bc15e9820488f92094a4ab1fdac",
+    "chunk-IIA5T6HM.mjs": "e8cdc8acfebdb1afffcc5c2d01e8e17888e344a5f905b90e70b2c73a7cf6fcf3",
+    "chunk-KCGMNDBF.mjs": "8e9ea62348efa07a6217e10feeb32b295f202e360d6fb7c60e07216d84d38f95",
+    "chunk-KQXMCGPN.mjs": "627e99cc6dbe7a2079b66d6528cb7614562ccdb891e2812809fcafe5d6896d11",
+    "chunk-L5GFCX3X.mjs": "2491a931414641d8cd35ad14a3c993f567f33426214d89ca6dcfc7eb51a1e37f",
+    "chunk-LAOB54RH.mjs": "1cf16111c171365ee4e6902ef81c8aff88077a42269fc68fe35978e3a0b7572a",
+    "chunk-MAVZR6BE.mjs": "8deaf04957a2106bd3487bafa1d726b1d5f65dd95ce12c7f76acda8c7c541b37",
+    "chunk-MTDJ7F6S.mjs": "d402e53972dcb7b6a4a1b571681fb1989d2f428ced7618848acf21d3ac7cbbf6",
+    "chunk-MW4KW7VT.mjs": "b7a1240ef1f4b2384b66dea254ffbf7db8ceaa4f2ab68c364b6172527c45644a",
+    "chunk-NIP7PZ4L.mjs": "f4347b14b78b242de6beeba18a9193c1aee23854782385e816742b3f049af707",
+    "chunk-ORWVOZ7G.mjs": "f7d62803aee4dd768b124a8c6c00c7aa6bc8fc7d16784d6477a699e4e007c357",
+    "chunk-PT56H5FD.mjs": "c7b34ccb83df284fd8d0ae21d9304ea8e022fc8add5808a729031da18269ab60",
+    "chunk-Q3RKBJLA.mjs": "6a7117a86b961b8c59124849c22e209b5d17b3cc6d36ca60bad473cc0178621d",
+    "chunk-Q6ZLYUZU.mjs": "59df57611b0cadb4e98da09dabe00976ccff42cf9bddfa6af52082f65475e36f",
+    "chunk-S75BEOQH.mjs": "a3e8a4117173b76036c6f00511436c8d288a4f38de32451379a93e4acb348af1",
+    "chunk-SDOE5SB2.mjs": "bf8d148eeb7ae8628636e4b8fcde5f8d1e2b273b66feb6344a9cfcaba1562b18",
+    "chunk-SWO7CVWV.mjs": "4fd105cae9b5ee1078a1b7f91071a71b5170ac22be694305f90c5b859d3e6de5",
+    "chunk-T3VUAI3P.mjs": "d90fcbbbca86048341adcec6855246f771504d485abad15ff0f5314446663f1a",
+    "chunk-TLHQGVPX.mjs": "b5faabb6392d7fb5aa8cec7869e499e7798a90000b21a650c368ab082c83efe6",
+    "chunk-U6FKMDSP.mjs": "474a3040870aea682c238c59080dcaf2b3558fccb5a72f45845e4edb1db1e389",
+    "chunk-UBGFDLVS.mjs": "fa458afd016291b568f4b7d002afdecb29c8982d4cc533a9d4363a16ed51814d",
+    "chunk-VG723T7K.mjs": "f99fe20bf4ca32395e63ee89f47259d6dea4cd91efc8afd7501865d5f488f319",
+    "chunk-VNJXSNBQ.mjs": "6ae4fa3c89d0dfd8b4959a1874d82e829c1a25264a08e963770833271b041e9d",
+    "chunk-XJCN6KGM.mjs": "8a6be99571e23543e9452c7fc2e835af57381e6a40f25e692280df86812e8d6a",
+    "chunk-XTZQGPLN.mjs": "e2883aaf7ce51fa8fd536f4e9a19eb9f1bbe421e6ae51a906fbfdabde7220ffa",
+    "chunk-Y5I3EL2Z.mjs": "d28289ad783d1b775fec5aeefa0a9848275f45732090b1ad55744be89b798053",
+    "chunk-YOTXYJOT.mjs": "06f14242f4de66374ddf366dba77d8d232fcf79c06941ae62cff7a58fc6e7c2d",
+    "main-E2UTAPED.mjs": "a7fa54979be273361785c3fe334fdd4693cbfd8700f33e9d894658ccfb4e1981"
   },
   "graph": {
-    "chunk-2KTKHKQK.mjs": {
-      "entry": "vendor/engine/dist/web/input/BrowserHoverInput.js",
-      "dependencies": [
-        {
-          "file": "chunk-EQBKUZHT.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-6OQ5H6MV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-2R5VXNQH.mjs": {
-      "entry": "vendor/engine/dist/web/world3d/webgpu.js",
-      "dependencies": [
-        {
-          "file": "chunk-CNDLQTZ6.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-NBALMQPY.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-N74PITZV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-VAPMGWMQ.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-BNPQM4EU.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-ODJKKEVV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EMPPCB7F.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-6OQ5H6MV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-5RAJLTBS.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-EMPPCB7F.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-6OQ5H6MV.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-6PGDFL22.mjs": {
-      "entry": "vendor/engine/dist/web/world3d/WebGL2Renderer3D.js",
-      "dependencies": [
-        {
-          "file": "chunk-MMCGCUSI.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-VAPMGWMQ.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-7RYJWBLI.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-5RAJLTBS.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EMPPCB7F.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-ANB6EROL.mjs": {
-      "entry": "vendor/engine/dist/web/text.js",
-      "dependencies": [
-        {
-          "file": "chunk-NBALMQPY.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-BGOZ6DV5.mjs": {
-      "entry": "vendor/engine/dist/web/game/browserGameParagraph.js",
-      "dependencies": [
-        {
-          "file": "chunk-J3WUZZVT.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-BSAJKPC5.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-SJCMMNJZ.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-BNPQM4EU.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-BNPQM4EU.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-BSAJKPC5.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-CNDLQTZ6.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-NBALMQPY.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-VAPMGWMQ.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-BNPQM4EU.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-ODJKKEVV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EMPPCB7F.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-6OQ5H6MV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-S6EMHWXS.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-6PGDFL22.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-OMSDYFXU.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-ECMQJGEW.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-O3ZU6O3S.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-TEMI6THC.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-O57MSRXG.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-2KTKHKQK.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-ANB6EROL.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-BGOZ6DV5.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-KJJXPRTU.mjs",
-          "kind": "dynamic-import"
-        },
-        {
-          "file": "chunk-PRECMXEP.mjs",
-          "kind": "dynamic-import"
-        }
-      ]
-    },
-    "chunk-ECMQJGEW.mjs": {
+    "chunk-4FUCD2VB.mjs": {
       "entry": "vendor/engine/dist/rendering/prepareSharedDraws2D.js",
       "dependencies": [
         {
-          "file": "chunk-5RAJLTBS.mjs",
+          "file": "chunk-S75BEOQH.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-EMPPCB7F.mjs",
+          "file": "chunk-U6FKMDSP.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-FOGFNDLO.mjs",
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
           "kind": "import-statement"
         }
       ]
     },
-    "chunk-EMPPCB7F.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-EQBKUZHT.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-6OQ5H6MV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-EQPTBGCB.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-FOGFNDLO.mjs": {
-      "entry": null,
-      "dependencies": []
-    },
-    "chunk-J3WUZZVT.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-KJJXPRTU.mjs": {
-      "entry": "vendor/engine/dist/web/game/browserGameGlyphFont.js",
-      "dependencies": [
-        {
-          "file": "chunk-J3WUZZVT.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-MMCGCUSI.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-VAPMGWMQ.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-N74PITZV.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-VAPMGWMQ.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-NBALMQPY.mjs": {
-      "entry": null,
-      "dependencies": []
-    },
-    "chunk-O3ZU6O3S.mjs": {
-      "entry": "vendor/engine/dist/web/webgpu.js",
-      "dependencies": [
-        {
-          "file": "chunk-7RYJWBLI.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-ODJKKEVV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-5RAJLTBS.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EMPPCB7F.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-O57MSRXG.mjs": {
-      "entry": "vendor/engine/dist/web/hover.js",
-      "dependencies": [
-        {
-          "file": "chunk-EQBKUZHT.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-6OQ5H6MV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-ODJKKEVV.mjs": {
-      "entry": null,
-      "dependencies": []
-    },
-    "chunk-OMSDYFXU.mjs": {
-      "entry": "vendor/engine/dist/paragraph.js",
-      "dependencies": [
-        {
-          "file": "chunk-SJCMMNJZ.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-BNPQM4EU.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-PRECMXEP.mjs": {
-      "entry": "vendor/engine/dist/web/play/playViewParagraph.js",
-      "dependencies": [
-        {
-          "file": "chunk-SJCMMNJZ.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-BNPQM4EU.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-S6EMHWXS.mjs": {
+    "chunk-4J52YPMB.mjs": {
       "entry": "vendor/engine/dist/web/world3d/WebGPURenderer3D.js",
       "dependencies": [
         {
-          "file": "chunk-N74PITZV.mjs",
+          "file": "chunk-XTZQGPLN.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-VAPMGWMQ.mjs",
+          "file": "chunk-TLHQGVPX.mjs",
           "kind": "import-statement"
         }
       ]
     },
-    "chunk-SJCMMNJZ.mjs": {
-      "entry": null,
-      "dependencies": [
-        {
-          "file": "chunk-BNPQM4EU.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-TEMI6THC.mjs": {
-      "entry": "vendor/engine/dist/web/webgl2.js",
-      "dependencies": [
-        {
-          "file": "chunk-7RYJWBLI.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-ODJKKEVV.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-5RAJLTBS.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EMPPCB7F.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-EQPTBGCB.mjs",
-          "kind": "import-statement"
-        },
-        {
-          "file": "chunk-FOGFNDLO.mjs",
-          "kind": "import-statement"
-        }
-      ]
-    },
-    "chunk-VAPMGWMQ.mjs": {
+    "chunk-4VHHRWPL.mjs": {
       "entry": null,
       "dependencies": []
     },
-    "main-KKO2M7QS.mjs": {
+    "chunk-5OYQ24CA.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-S75BEOQH.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-6PFUUCMO.mjs": {
+      "entry": "vendor/engine/dist/web/input/BrowserHoverInput.js",
+      "dependencies": [
+        {
+          "file": "chunk-VNJXSNBQ.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-KCGMNDBF.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-6WPNQCVE.mjs": {
+      "entry": "vendor/engine/dist/web/webgl2.js",
+      "dependencies": [
+        {
+          "file": "chunk-Q6ZLYUZU.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-T3VUAI3P.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-VG723T7K.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-5OYQ24CA.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-YOTXYJOT.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-S75BEOQH.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-U6FKMDSP.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-PT56H5FD.mjs",
+          "kind": "dynamic-import"
+        }
+      ]
+    },
+    "chunk-7JKSR6AN.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-YOTXYJOT.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-L5GFCX3X.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-NIP7PZ4L.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-CPUMPEA3.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-KCGMNDBF.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-TLHQGVPX.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4J52YPMB.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-MTDJ7F6S.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-XJCN6KGM.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-4FUCD2VB.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-MW4KW7VT.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-LAOB54RH.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-6WPNQCVE.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-KQXMCGPN.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-6PFUUCMO.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-CXWPKNPL.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-BN3LVUWA.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-FUNW6HY3.mjs",
+          "kind": "dynamic-import"
+        },
+        {
+          "file": "chunk-D6VDDOT5.mjs",
+          "kind": "dynamic-import"
+        }
+      ]
+    },
+    "chunk-7PG4AW62.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-BK72OEBJ.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-BN3LVUWA.mjs": {
+      "entry": "vendor/engine/dist/web/game/browserGameParagraph.js",
+      "dependencies": [
+        {
+          "file": "chunk-Q3RKBJLA.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-BK72OEBJ.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-ORWVOZ7G.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-CPUMPEA3.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-CKJAMMJQ.mjs": {
+      "entry": "vendor/engine/dist/web/world3d/webgpu.js",
+      "dependencies": [
+        {
+          "file": "chunk-7JKSR6AN.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-YOTXYJOT.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-L5GFCX3X.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-NIP7PZ4L.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-CPUMPEA3.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-KCGMNDBF.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-XTZQGPLN.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-TLHQGVPX.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-CPUMPEA3.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-CXWPKNPL.mjs": {
+      "entry": "vendor/engine/dist/web/text.js",
+      "dependencies": [
+        {
+          "file": "chunk-L5GFCX3X.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-D6VDDOT5.mjs": {
+      "entry": "vendor/engine/dist/web/play/playViewParagraph.js",
+      "dependencies": [
+        {
+          "file": "chunk-ORWVOZ7G.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-CPUMPEA3.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-F7NO3PSB.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-FUNW6HY3.mjs": {
+      "entry": "vendor/engine/dist/web/game/browserGameGlyphFont.js",
+      "dependencies": [
+        {
+          "file": "chunk-Q3RKBJLA.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-F7NO3PSB.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-HLZGTEHB.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-TLHQGVPX.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-IIA5T6HM.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-KCGMNDBF.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-KQXMCGPN.mjs": {
+      "entry": "vendor/engine/dist/web/hover.js",
+      "dependencies": [
+        {
+          "file": "chunk-SWO7CVWV.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-VNJXSNBQ.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-KCGMNDBF.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-L5GFCX3X.mjs": {
+      "entry": null,
+      "dependencies": []
+    },
+    "chunk-LAOB54RH.mjs": {
+      "entry": "vendor/engine/dist/web/webgpu.js",
+      "dependencies": [
+        {
+          "file": "chunk-MAVZR6BE.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-SDOE5SB2.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-Q6ZLYUZU.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-T3VUAI3P.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-5OYQ24CA.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-YOTXYJOT.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-S75BEOQH.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-U6FKMDSP.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-UBGFDLVS.mjs",
+          "kind": "dynamic-import"
+        }
+      ]
+    },
+    "chunk-MAVZR6BE.mjs": {
+      "entry": null,
+      "dependencies": []
+    },
+    "chunk-MTDJ7F6S.mjs": {
+      "entry": "vendor/engine/dist/web/world3d/WebGL2Renderer3D.js",
+      "dependencies": [
+        {
+          "file": "chunk-HLZGTEHB.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-TLHQGVPX.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-MW4KW7VT.mjs": {
+      "entry": "vendor/engine/dist/web/ktx2/BrowserKtx2.js",
+      "dependencies": [
+        {
+          "file": "chunk-Y5I3EL2Z.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-NIP7PZ4L.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-NIP7PZ4L.mjs": {
+      "entry": null,
+      "dependencies": []
+    },
+    "chunk-ORWVOZ7G.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-CPUMPEA3.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-PT56H5FD.mjs": {
+      "entry": "vendor/engine/dist/web/webgl2/webgl2Shading.js",
+      "dependencies": [
+        {
+          "file": "chunk-SDOE5SB2.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-VG723T7K.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-5OYQ24CA.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-S75BEOQH.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-U6FKMDSP.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-Q3RKBJLA.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-Q6ZLYUZU.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-T3VUAI3P.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-5OYQ24CA.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-S75BEOQH.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-S75BEOQH.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-U6FKMDSP.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-SDOE5SB2.mjs": {
+      "entry": null,
+      "dependencies": []
+    },
+    "chunk-SWO7CVWV.mjs": {
+      "entry": null,
+      "dependencies": []
+    },
+    "chunk-T3VUAI3P.mjs": {
+      "entry": null,
+      "dependencies": []
+    },
+    "chunk-TLHQGVPX.mjs": {
+      "entry": null,
+      "dependencies": []
+    },
+    "chunk-U6FKMDSP.mjs": {
+      "entry": null,
+      "dependencies": []
+    },
+    "chunk-UBGFDLVS.mjs": {
+      "entry": "vendor/engine/dist/web/webgpu/webgpuShader2D.js",
+      "dependencies": [
+        {
+          "file": "chunk-MAVZR6BE.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-T3VUAI3P.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-U6FKMDSP.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-VG723T7K.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-5OYQ24CA.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-S75BEOQH.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-VNJXSNBQ.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-KCGMNDBF.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-XJCN6KGM.mjs": {
+      "entry": "vendor/engine/dist/paragraph.js",
+      "dependencies": [
+        {
+          "file": "chunk-ORWVOZ7G.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-CPUMPEA3.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-XTZQGPLN.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-TLHQGVPX.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-Y5I3EL2Z.mjs": {
+      "entry": null,
+      "dependencies": [
+        {
+          "file": "chunk-NIP7PZ4L.mjs",
+          "kind": "import-statement"
+        }
+      ]
+    },
+    "chunk-YOTXYJOT.mjs": {
+      "entry": null,
+      "dependencies": []
+    },
+    "main-E2UTAPED.mjs": {
       "entry": "src/main.mjs",
       "dependencies": [
         {
-          "file": "chunk-BSAJKPC5.mjs",
+          "file": "chunk-7JKSR6AN.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-CNDLQTZ6.mjs",
+          "file": "chunk-YOTXYJOT.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-NBALMQPY.mjs",
+          "file": "chunk-L5GFCX3X.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-MMCGCUSI.mjs",
+          "file": "chunk-BK72OEBJ.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-VAPMGWMQ.mjs",
+          "file": "chunk-F7NO3PSB.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-SJCMMNJZ.mjs",
+          "file": "chunk-Y5I3EL2Z.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-BNPQM4EU.mjs",
+          "file": "chunk-NIP7PZ4L.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-ODJKKEVV.mjs",
+          "file": "chunk-ORWVOZ7G.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-EMPPCB7F.mjs",
+          "file": "chunk-CPUMPEA3.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-6OQ5H6MV.mjs",
+          "file": "chunk-SWO7CVWV.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-EQPTBGCB.mjs",
+          "file": "chunk-VNJXSNBQ.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-FOGFNDLO.mjs",
+          "file": "chunk-KCGMNDBF.mjs",
           "kind": "import-statement"
         },
         {
-          "file": "chunk-2R5VXNQH.mjs",
+          "file": "chunk-IIA5T6HM.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-HLZGTEHB.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-TLHQGVPX.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-7PG4AW62.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-4VHHRWPL.mjs",
+          "kind": "import-statement"
+        },
+        {
+          "file": "chunk-CKJAMMJQ.mjs",
           "kind": "dynamic-import"
         }
       ]

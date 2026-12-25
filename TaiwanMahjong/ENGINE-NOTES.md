@@ -87,14 +87,14 @@ This integration vendors official main `13d70b73904266c11b23de4c09c239240a7162db
 - 建议：提供 per-view scale policy（如 `uiScale: 'game'`），另讓具名 node taps 支援 disabled、焦點與語意啟用。 · Allow an individual view to keep game scale; optionally supply disabled, focus and semantic activation for named nodes.
 - 状态：未解决，截至 13d70b73；保留鍵盤、語意與點牌一致性優先。 · Open at 13d70b73; alignment and accessible operation take precedence.
 
-### 10. 瀏覽器語意映射的舞台尺寸固定 · Browser semantic projection has fixed stage dimensions — 未解决 / open
-<!-- engine-note: {"id": "TaiwanMahjong#10", "status": "open", "topic": "semantic-screen-resize", "workaround": ["src/main.mjs"]} -->
+### 10. 瀏覽器語意映射的舞台尺寸固定 · Browser semantic projection has fixed stage dimensions — 已解决 / resolved
+<!-- engine-note: {"id": "TaiwanMahjong#10", "status": "resolved", "topic": "semantic-screen-resize"} -->
 
 - 现象：createBrowserSemantics 接收 width/height 固定數值；expand/portrait 變更 stage frame 後僅 sync 仍使用舊尺寸。 · The projection captures width and height once; sync alone keeps the old frame extent after an expanded stage changes orientation or size.
 - 最小復現：play 1280×720，portrait 720×1280、expand；建立右下具名按鈕和 browser projection。轉向後比較原生 bounds、實際畫布與投影 DOM 的 CSS 界限。 · Resize an expanded game with a named lower-right button and fixed browser projection; compare native bounds, canvas and projected CSS bounds before and after.
-- 绕过办法：frame extent 改變時只重接 browser projection，保留同一 play、UiSemantics 與具名原生焦點。 · Reattach only the browser projection when frame extent changes, retaining the play instance, UiSemantics and named native focus.
+- 游戏里：`src/main.mjs` 在轉向後呼叫 `projection.sync({width, height})`，沿用同一映射。 · The game updates the existing projection with the new frame dimensions.
 - 建议：sync 接收新的 stage extent 或由 adapter 訂閱引擎 screen plan，避免外部重接。 · Accept new stage dimensions in sync, or subscribe to the native screen plan.
-- 状态：未解决，13d70b73；轉向測試驗證原生語意 ID 與焦點保持。 · Open at 13d70b73; rotation regression checks identity and focus.
+- 状态：已在 7.5.0 副本確認。轉向驗收逐一檢查語意映射、手牌與焦點。 · Resolved in the 7.5.0 copy. The browser rotation test checks projection, hand and focus identity.
 
 ### 11. 暫停時 world 的 expand 偏移未跟隨轉向 · Paused world offset does not follow an expanded screen — 未解决 / open
 <!-- engine-note: {"id": "TaiwanMahjong#11", "status": "open", "topic": "paused-world-screen-offset", "workaround": ["src/view.mjs"]} -->

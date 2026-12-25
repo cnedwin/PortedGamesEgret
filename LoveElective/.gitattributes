@@ -1,0 +1,2 @@
+# The runtime receipt hashes the original module bytes.
+lib/egret-bones/**/*.mjs text eol=lf

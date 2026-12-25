@@ -255,6 +255,8 @@ The game uses Egret's shared-frame 2D profile and draws with WebGL2 by default. 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/play` · `game.browser.prepareTextures` | 換場時先準備目前可見的校園圖層，再淡入。中途切走時捨棄舊場景的淡入 · Prepare the visible campus layers before fading in. A superseded scene cannot restart its fade | `src/engine/world.mjs` |
+| `@egret/engine/webgl2`, `@egret/engine/webgpu` · `getTextureStatus` | 大畫面只提升足夠清晰的中景原畫。顯示裝置回報缺圖或減半時，下一景降低解析度並縮小快取 · Large displays sharpen detailed midground paintings. A missing or halved texture reduces the next scene’s density and cache | `src/engine/scene-quality.mjs` |
 | `play({ fit: 'expand', portrait })`、`onScreenChange`、`screen.safe` | 同一舞台依方向重排地圖、手帳和對白 · Reflow the map, journal and story on the same stage | [stage](src/engine/stage.mjs) · [campus](src/screens/portrait-campus.mjs) · [journal](src/screens/portrait-journal.mjs) · [story](src/screens/story.mjs) |
 | `createEngineForProfile(…, 'egret.shared-frame2d/1')`，`createSharedWebGL2Host` 或 `createSharedWebGPUHost`，`renderSharedFrame`；上一帧完成后才提交下一帧 · the next frame is submitted only when the host has finished the last | 启动与每帧提交 · Start-up and frame submission | `src/engine/stage.mjs` |
 | 画布绘制的像素经 `createImageData2D`、`createTexture` 成为贴图，由 `engine.assets` 以租约管理，换图时释放旧租约 · canvas pixels become textures, held as leases through `engine.assets` and released when a picture is replaced | 立绘、换装图标、背景与纯装饰纹理 · Textures for characters, generated clothing icons, scenes and decorative artwork | `src/engine/stage.mjs` |
@@ -291,9 +293,12 @@ The game synthesises music and effects from its notes and plays them through the
 - 自动浏览器与实际设备结果分列于 [QUALITY.md](QUALITY.md)。· Browser automation and physical-device results are recorded separately in QUALITY.md.
 ## 已知问题 · Known issues
 
+- 7.5.0 [復驗](QUALITY.md) · 標題按需繪製，封面兩個來源都失敗時可以觸控重試。校園、手機、試衣間和商店沿用真實操作驗收。Windows 工作區按原始 LF 保留龍骨模組，便於核對雜湊。
+- [7.5.0 retest](QUALITY.md) · The title renders on demand. If both cover files fail, tap to retry. Campus, phone, wardrobe and shop checks use real input. Windows checkouts retain the original LF bytes of the animation modules for hash verification.
+
 - 極矮的橫向視窗（873×325）仍有部分按鈕小於 44 CSS px。· Some controls in very short landscape windows (873×325) are smaller than 44 CSS px.
 - 原生语义树与键盘焦点已实测，未使用系统读屏器完成一个学期。· Native semantic names and key focus were verified; a full system screen-reader session was not performed.
-- 无头软件渲染低密度文字及 F1、I1、A3、E2 自动项的限制详见 [QUALITY.md](QUALITY.md)，实际 GPU 结果不混用。· See QUALITY.md for software-rendered text, performance and remaining quality-check limits.
+- 無頭軟體渲染的低密度文字仍需與實機對照。7.5.0 的 90 項瀏覽器驗收與 16 項自動品質檢查均通過，未跑項目見 [QUALITY.md](QUALITY.md)。 · Low-density text still needs device comparison. All 90 browser checks and 16 automated quality checks passed on 7.5.0. See QUALITY.md for untested items.
 ## 已解决 · Solved
 
 - 衣橱里饰边的染色控件和渲染出错（`25aa14e`）；每位角色的服装染色没有记住（`282f651`，存档按角色保存染色）。 · The wardrobe's trim dye controls and drawing; dyes are now remembered per character.
@@ -325,9 +330,9 @@ The game synthesises music and effects from its notes and plays them through the
 
 ## 引擎与许可 · Engine and license
 
-`vendor/` 中是新白鹭引擎 7.3.1 的运行时副本，采用 Apache-2.0 许可，引擎提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。`vendor/egret-copy.json` 是复制工具写入的文件清单，随副本一起提交。
+`vendor/` 中是新白鹭引擎 7.5.0 的运行时副本，采用 Apache-2.0 许可，引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`，来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。`vendor/egret-copy.json` 是复制工具写入的文件清单，随副本一起提交。
 
-`vendor/` holds a copy of the Egret Rebuild 7.3.1 runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`. `vendor/egret-copy.json` records the files the copy tool wrote and is committed with the copy.
+`vendor/` holds a copy of the Egret Rebuild 7.5.0 runtime under Apache-2.0. See [vendor/SOURCE.md](vendor/SOURCE.md) for the source and engine commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`. `vendor/egret-copy.json` records the files the copy tool wrote and is committed with the copy.
 
 [龍骨執行檔來源與雜湊 · Bones sources and hashes](lib/egret-bones/source.json) · [授權 · License](vendor/LICENSE)
 

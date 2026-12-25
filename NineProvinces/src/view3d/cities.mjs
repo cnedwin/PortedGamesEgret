@@ -13,6 +13,7 @@ import {
   createGeometry3D,
   createGeometryBuilder3D,
   createStandardMaterial3D,
+  createSurfaceMaterial3D,
   linearColor3D,
   mat4Compose,
   quatFromEuler
@@ -286,7 +287,12 @@ export function createPlaces(scene, { quality = 'medium', colourOf, renderer, pr
   const enterDetail = quality === 'low' ? 90 : 125;
   const flagSpots = [];
   const flagCapacity = 1600;
-  const flags = new InstancedMesh3D(flagShape(), createStandardMaterial3D({ vertexColors: true, roughness: 0.8, metallic: 0 }), flagCapacity);
+  // Weave follows each standard's own bearing. The instance tint still
+  // belongs to its owner and the low preset keeps the painted folds alone.
+  const fabric = { vertexColors: true, roughness: 0.8, metallic: 0 };
+  const flagMaterial = quality === 'low' ? createStandardMaterial3D(fabric) :
+    createSurfaceMaterial3D({ ...fabric, surface: 'cloth', space: 'object', scale: 5.3, strength: .58, bump: .27 });
+  const flags = new InstancedMesh3D(flagShape(), flagMaterial, flagCapacity);
   flags.count = 0;
   flags.castShadow = quality !== 'low';
   flags.pickable = false;

@@ -1,5 +1,21 @@
 # 品质验收 · Quality — 台灣十六張麻將 · Taiwan Sixteen-Tile Mahjong
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎 `cb6e72e1`。副本校验、通用 verify、38/38 项 Node 测试和浏览器验收通过。早先 Windows Chrome 159 独显只验证本地首屏，本轮无头 Chromium 触控模拟不代表真机、Safari 或读屏软件。[检查说明 / Test key](../docs/EGRET-7.5.md)
+
+Engine `cb6e72e1`. Copy checks, verify, 38/38 Node tests and browser acceptance passed. The earlier Windows Chrome 159 hardware run covered startup only. Headless Chromium with touch emulation does not cover physical phones, Safari or screen readers.
+
+- 7.3.1 与 7.5.0 同机对照发现，Windows 上的规则页与原基准相差 4.43%。两版均受本机字体回退影响。加入带许可的繁体中文字型子集，并避免数量与单位断行。原基准、2% 阈值都未改。最终标题 0.61%，规则页 1.51%。
+- The rules page differed by 4.43% on Windows. A comparison of 7.3.1 and 7.5.0 showed the same system font fallback. A licensed Traditional Chinese subset and keeping quantities with units brought the title to 0.61% and rules to 1.51%. The original references and 2% threshold are unchanged.
+- E2 首轮未辨认繁体错误提示。阻断 7 个资源后工具识别重试。独立触控验收恢复资源，点重试到标题、开局、暂停、旋转、继续并实测碰、槓、胡与自摸。旋转后沿用同一读屏投影与焦点。
+- E2 initially missed the Traditional Chinese error message. The new run detected retry with seven files blocked. A separate touch test restored assets and retried through the title. Play, pause, rotate, resume, Pong, Kong, discard wins and self-draw passed. Rotation kept the accessibility projection and focus.
+- 标题可操作后分批制作牌面，立即开局复用同一次准备。L1 限速 2.6 s，2.9 MB。F1 桌面 241 帧 p95 16.7 ms。
+- Tile preparation runs in batches after the title opens. Starting immediately joins the same work. Throttled L1 was 2.6 s and 2.9 MB. Desktop F1 measured 16.7 ms p95 over 241 frames.
+
+自动检查未覆盖 / Not run: T1, F2, I2, A1m, S4, E4.
+
+
 2026-11-26。引擎副本为 `2e53f45f`。按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。横竖屏与牌局测试分别记录无头浏览器和真机结果。 · Tested with engine copy `2e53f45f`, using separate browser and physical-device checks.
 
 ## 自动验收 · Automated checks
@@ -42,7 +58,6 @@ Android 17、Chrome 157、硬件 WebGPU。使用 CDP 向真机浏览器注入触
 通用品质检查通过 14 项，限速首屏 1.6 秒（3.1 MB）。I3 仍会将旋转后的透明语义节点判为裁切；有意增大的字号曾导致英文难度说明越界，局部收紧英文窄卡片后，1280×720 与 390×844 复查均无实际溢出。E2 的繁体「重試」误报也已复核：首次阻断两张插画，实际点选「重試載入插畫」后均返回 HTTP 200，游戏可正常开局，无未捕获异常。 · Fourteen generic checks passed, with a throttled start-up of 1.6 s (3.1 MB). I3 still flags the projected semantic nodes that rotate; a real English difficulty-caption overflow was fixed by sizing compact English cards separately and rechecked visually at 1280×720 and 390×844. E2 misses Traditional Chinese retry wording; blocking each title image once and clicking the native retry recovered both with HTTP 200 and no uncaught exception.
 
 本轮实机为专项回归，未重新打完一将，也未验证真人手指输入、扬声器主观听感或真人读屏。 · The hardware runs were focused regressions. A fresh full four-wind match, unaided finger input, subjective speaker listening and live screen-reader speech are not covered by this round.
-
 
 ## 2026-11-27 官方主干同步 · Official main integration
 

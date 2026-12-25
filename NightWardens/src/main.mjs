@@ -14,6 +14,7 @@ import { createBrowserGamepadInput } from '@egret/engine/web/gamepad';
 import { bindBrowserInputActions, browserSaveStorage } from '@egret/engine/web/kit';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { loadCommonAtlas, loadParticleTexture } from './art/atlas.mjs';
+import { prepareCrossbow } from './view/crossbow.mjs';
 import { createSound } from './audio/sound.mjs';
 import { getLanguage, setLanguage, t } from './i18n.mjs';
 import { openSave } from './saves.mjs';
@@ -176,7 +177,7 @@ async function boot() {
   app.pads = typeof globalThis.navigator?.getGamepads === 'function'
     ? app.game.scope.use(createBrowserGamepadInput({ onError: (cause) => console.warn('gamepad', cause) }))
     : null;
-  app.art = await loadArt(app.game);
+  [app.art, app.bowMaterial] = await Promise.all([loadArt(app.game), prepareCrossbow(app.game)]);
   projection = app.game.scope.use(createBrowserSemantics({ semantics: app.semantics, canvas, width: app.stage.width, height: app.stage.height, label: t('stage'), onError: (cause) => console.warn('semantics', cause) }));
   browserActions = app.game.scope.use(bindBrowserInputActions(actions, { keyTarget: canvas, skipPrevented: true, passKeys: ['Tab', 'F5', 'F11', 'F12'] }));
   canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));

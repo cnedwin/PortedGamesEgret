@@ -130,6 +130,8 @@ The game uses Egret World3D and draws with WebGL2 by default; add `?backend=webg
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/world3d` · `createSurfaceMaterial3D` (7.4) | 步枪瞄准镜的拉丝金属随枪体后坐，玻璃和红点继续独立绘制。 · Brushed metal follows rifle recoil. The glass and red dot keep separate materials. | `src/gun.mjs` |
+| `@egret/engine` · `Graphics.beginRadialGradientFill` (7.5) | 狙击镜在镜圈处用同位置的两个色标切换到深色遮罩，转屏后仍覆盖四角。 · Coincident gradient stops form the scope edge. Its dark surround reaches the viewport corners after rotation. | `src/ui/hud.mjs` |
 | `createCharacterMotor3D` + `PhysicsWorld3D` | 干员行走、跳跃、上台阶 · The operator walking, jumping and stepping up | `src/sim.mjs` |
 | 每个方块一个静态盒体 · one static box body per block | 地图碰撞 · Map collision | `src/sim.mjs` |
 | `PhysicsWorld3D.raycast` | 子弹、视线、爆炸遮挡 · Bullets, sight lines, blast cover | `src/sim.mjs` |
@@ -173,6 +175,8 @@ Characters, weapon visuals and station props use Tripo GLB assets simplified, te
 
 ## 已验证 · Verified
 
+- 白鹭 7.5.0 · 在 Windows 的无头 Chromium 156（WebGL2、SwiftShader）中单独绘制并回读步枪瞄具外框。狙击镜另测 960×540、540×960 和 1280×460 的中心与边缘像素。此项未覆盖真机性能。 · On Windows, headless Chromium 156 with WebGL2 and SwiftShader rendered the rifle sight housing in isolation and read back the pixels. Separate scope checks sampled the centre and edges at 960×540, 540×960 and 1280×460. Device performance was outside this check.
+
 - 2026-12-13 · 原生小地图将地物和动态标记合并进一个带圆边覆盖纹理的网格，保留矢量回退。固定按钮文字和触控范围随布局调整。阴影按区域剔除，湿地倒影沿用实墙遮挡，主画面、阴影和倒影的画质设置不变。真机仍未稳定在 30 FPS，详见[逐帧记录](QUALITY.md)。 · A native minimap mesh combines footprints and moving markers with a vector fallback. Touch captions and hit bounds follow layout changes. Shadow cells and reflected-view occlusion reduce submitted geometry at the same quality settings. The iPhone run still falls short of a steady 30 FPS.
 
 - 2026-12-13 · 白鹭 7.2.4。在 Edge Metal 验证桌面键鼠、手机尺寸触摸、旋转、暂停恢复和美术资源加载失败后的重试。在 iPhone Safari 真机核验部署、背包和游戏画面。详见[品质记录](QUALITY.md)。 · Egret 7.2.4 regression checks include Edge Metal keyboard, mouse, touch profiles, rotation, pause and retry, plus physical iPhone Safari deployment and inventory.
@@ -193,6 +197,8 @@ Characters, weapon visuals and station props use Tripo GLB assets simplified, te
 - 据 [STATUS.md](STATUS.md) 记录的真机检查：PC（RTX 5090 Laptop、Edge 157）与三星 SM-F966U1（Android 17、Chrome）上检查了三类角色的持枪、步行和蹲姿，第一人称枪械的瞄准、后坐、换弹和近裁切；公开版本的整局与性能复跑见 [PR #82 的验收记录](https://github.com/cnedwin/PortedGamesEgret/pull/82)。STATUS.md 里的两段整局帧率是美术修复前的历史基线。 · Device checks recorded in STATUS.md, on a PC and a Samsung phone; the public-run results are in PR #82. The whole-run frame rates there predate the art repair.
 
 ## 已知问题 · Known issues
+
+- 7.5.0 独显复查 / Hardware follow-up — [**F1, L1**](QUALITY.md)。
 - 高负载移动端仍有偶发长帧，公网模块发现、模型传输及正式宿主着色程序准备仍波动；详见 [QUALITY.md](QUALITY.md)。 · Mobile heavy-load hitches and public startup variability remain; see QUALITY.md. The Fold7 lacks a supported GPU timer query; CPU and callback metrics are not GPU or presentation times.
 
 - 软件渲染下复杂 3D 场景可能低于验收器的动画回调门槛；真实标题已显示时仍可能报告等待帧循环超时，这不是首屏黑图误判或真实硬件性能结论。 · Complex 3D under software rendering can fall below the verifier's animation-callback threshold even after the real title is visible; this is neither a premature black screenshot nor a hardware performance measurement.
@@ -253,9 +259,9 @@ The launch screen can retry the program and renderer or switch to `?source=1`. A
 
 ## 引擎副本 · Engine copy
 
-引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（正式版 v7.3.1），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+引擎副本取自 [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（正式版 v7.5.0），由引擎仓库的 `tools/vendor-game.mjs` 复制，见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (release v7.3.1), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
+The engine copy is from [Egret_rebuild](https://github.com/cnedwin/Egret_rebuild) commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (release v7.5.0), copied by the engine's `tools/vendor-game.mjs`; see [vendor/SOURCE.md](vendor/SOURCE.md).
 
 入口 · Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/webgpu/world3d`, `@egret/engine/web/kit`, `@egret/engine/play`, `@egret/engine/kit`, `@egret/engine/ui`, `@egret/engine/ui/semantics`, `@egret/engine/ui/testing`, `@egret/engine/web/semantics`, `@egret/engine/web/audio`, `@egret/engine/input`, `@egret/engine/web/hover`, `@egret/engine/web/view`.
 

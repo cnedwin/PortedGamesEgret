@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 品质验收：按 docs/QUALITY-CHECKLIST.md 在无头 Chromium 里实测一个游戏的自动项，写进它的 QUALITY.md。
-//   node tools/quality.mjs <游戏目录> [--no-write] [--json]
+//   node tools/quality.mjs <游戏目录> [--no-write] [--json] [--native-gpu]
 // 真机项（真手机帧时间、真机触屏走完全程等）不在这里跑，QUALITY.md 里写「未运行」。
 // 退出码：自动项有不达标时为 1。
 //
@@ -9,7 +9,7 @@
 // The exit code is 1 when an automatic item fails.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { ROOT, launch, openPage, serve } from './lib/browser.mjs';
+import { ROOT, identifyGpu, launch, openPage, serve } from './lib/browser.mjs';
 import { focusedNamedControl } from './lib/quality-focus.mjs';
 import { noteQualityInReadme } from './lib/quality-readme.mjs';
 
@@ -55,6 +55,8 @@ async function settle(page, seconds = 60) {
     const state = await page
       .evaluate(() => {
         const game = window.egretGame;
+        // A canvas can already exist while the loading shell still owns input.
+        if (document.getElementById('egret-launch')?.getBoundingClientRect().width > 0) return 'waiting';
         if (game && 'ready' in game) return game.ready ? 'ready' : 'waiting';
         const canvas = [...document.querySelectorAll('canvas')].find((c) => c.width > 0 && c.getBoundingClientRect().width > 0);
         if (canvas) return 'canvas';
@@ -118,10 +120,16 @@ const sourceText = (() => {
   return all;
 })();
 
+const nativeGpu = args.includes('--native-gpu');
 const server = await serve(),
-  browser = await launch();
+  browser = await launch({ nativeGpu });
+let renderer = 'SwiftShader';
 const version = browser.version();
 try {
+  if (nativeGpu) {
+    renderer = await identifyGpu(browser);
+    console.error('Headless Chromium ' + version + ' · ' + renderer);
+  }
   // E1 · a clean console on opening and a few seconds of standing.
   {
     const page = await openPage(browser, url(), { width: 1280, height: 800, reducedMotion: false });
@@ -129,7 +137,7 @@ try {
     await page.waitForTimeout(3000);
     record('E1', took !== null && page.problems.length === 0 ? PASS : FAIL, took === null ? 'not ready in 60 s' : page.problems.slice(0, 3).join(' | ') || '0 errors');
 
-    // F1 · frame time on this desktop, headless and software-drawn.
+    // F1 · the same desktop frame-time target for both render paths.
     const deltas = await page.evaluate(
       (seconds) =>
         new Promise((done) => {
@@ -346,7 +354,9 @@ try {
           const request = route.request(),
             kind = request.resourceType(),
             address = request.url();
-          const asset = ['image', 'media', 'font'].includes(kind) || ((kind === 'fetch' || kind === 'xhr') && !/\.m?js(\?|$)/.test(address));
+          // Chromium classifies some <link rel=preload as=fetch> images as "other".
+          const asset = ['image', 'media', 'font'].includes(kind) || ((kind === 'fetch' || kind === 'xhr') && !/\.m?js(\?|$)/.test(address))
+            || (kind === 'other' && /\.(webp|avif|png|jpe?g|mp3|ogg|woff2?|glb|bin|json)$/i.test(new URL(address).pathname));
           if (asset && address.includes(`/${path}/`) && !/favicon/.test(address)) {
             refused++;
             return route.abort('failed');
@@ -357,7 +367,7 @@ try {
     await settle(page, 30);
     await page.waitForTimeout(2500);
     const errors = page.problems.filter((p) => p.startsWith('pageerror'));
-    const retry = await page.evaluate(() => /重试|再试|重新加载|Retry|Try again|Reload/i.test(document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((el) => el.getAttribute('aria-label')).join(' ')));
+    const retry = await page.evaluate(() => /[重再][试試]|重新(?:加载|[载載]入)|Retry|Try again|Reload/i.test(document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((el) => el.getAttribute('aria-label')).join(' ')));
     record('E2', refused === 0 ? NA : errors.length === 0 && retry ? PASS : FAIL, refused === 0 ? 'the game loads no image, sound, font or data file' : `${refused} files refused; ${errors.length ? 'uncaught: ' + errors[0].slice(0, 100) : 'no uncaught error'}; ${retry ? 'offers to try again' : 'no error screen with a retry'}`);
     await page.context().close();
   }
@@ -415,10 +425,10 @@ const report = [
   '## 测量环境 · Where it was measured',
   '',
   `- 日期 · Date: ${today}`,
-  `- 浏览器 · Browser: 无头 Chromium ${version}，SwiftShader 软件渲染（没有显卡） · headless, software rendering, no GPU`,
-  `- 机器 · Machine: Linux 容器 · a Linux container, ${process.platform} ${process.arch}, Node ${process.version}`,
+  `- 浏览器 · Browser: 无头 Chromium ${version} · headless, ${renderer}`,
+  `- 机器 · Machine: ${process.platform} ${process.arch}, Node ${process.version}`,
   `- 首屏一项的限速 · Start-up throttling: 下行 10 Mbps、上行 5 Mbps、往返 ${START.latency} ms，CPU 降速 ×${START.cpu} · down 10 Mbps, up 5 Mbps, ${START.latency} ms round trip, CPU slowed ×${START.cpu}`,
-  '- 帧时间是软件渲染下的数字，只说明无头环境里的情况，不代表真机 · Frame times are from software rendering and say nothing of real devices.',
+  '- 帧时间只代表本次无头环境，不能替代手机测试 · Headless frame times do not establish phone performance.',
   '',
   '## 结果 · Results',
   '',

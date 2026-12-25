@@ -5,6 +5,7 @@ import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createCanvasParagraphProvider } from '@egret/engine/web/paragraph';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { rpgDensity } from './render-density.mjs';
+import { english, locale, t } from './locale.mjs';
 
 const skin = {
   panel: 0x102326, panelAlpha: 0.99, text: 0xfff1d4,
@@ -33,7 +34,7 @@ function mountTrim(view) {
 }
 function createParts(onAction, density) {
   const paragraph = (size, lines) => ({
-    fontFamilies: ['sans-serif'], lineHeight: Math.ceil(size * 1.35), maxLines: lines, locale: 'zh-CN', density
+    fontFamilies: ['sans-serif'], lineHeight: Math.ceil(size * 1.35), maxLines: lines, locale, density
   });
   const bind = {};
   const scrolls = new Set();
@@ -41,6 +42,7 @@ function createParts(onAction, density) {
   const selected = new Set();
   const action = fn => () => { onAction(); fn(); };
   const text = (name, value, { size = 15, height = 24, lines, ...options } = {}) => {
+    value = t(value);
     if (name) bind[name] = { text: () => value };
     return { type: 'text', ...(name ? { name } : {}), text: name ? '' : value, size, height, ...options,
       ...(lines ? { paragraph: paragraph(size, lines) } : {}) };
@@ -48,13 +50,14 @@ function createParts(onAction, density) {
   const button = (name, value, tap, { size = 15, height = 44, width = 'fill', disabled = false, active = false,
     badge, description, color, ...options } = {}) => {
     if (active) selected.add(name);
+    value = t(value);
     const fill = color ?? (active ? 0x923e2b : description ? 0x203d3c : skin.button);
     const b = { tap: action(tap), disabled: () => disabled, color: () => disabled ? skin.disabled : fill,
       ...(badge === undefined ? {} : { badge: () => badge }) };
     // Slot controls retain the original title/description arrangement, with
     // bound native text children instead of static description-driven rebuilds.
     if (description) {
-      bind[name] = { ...b, label: () => value + '. ' + description };
+      bind[name] = { ...b, label: () => value + '. ' + t(description) };
       return { type: 'panel', role: 'button', name, height, width, ...options,
         layout: 'free', card: true, border: active ? bronze : jade, color: skin.button,
         children: [
@@ -62,14 +65,15 @@ function createParts(onAction, density) {
           text(name + '-description', description, { x:9, y:22, size, height:height-24, width:'90%', color:description === '空位' ? 0x98b7ad : skin.text })
         ] };
     }
-    bind[name] = { ...b, text: () => value };
+    const caption = english && value === 'Gear' && name.startsWith('bag-gear-') ? 'Equip' : value;
+    bind[name] = { ...b, text: () => caption };
     return {
       type: 'button', name, text: '', height, width, size, ...options,
       border: disabled ? jade : bronze, color: skin.button
     };
   };
   const toggle = (name, value, checked, tap, { disabled = false, height = 44, width = 'fill', size = 14 } = {}) => {
-    bind[name] = { tap: action(tap), disabled: () => disabled, text: () => value, checked: () => checked };
+    bind[name] = { tap: action(tap), disabled: () => disabled, text: () => t(value), checked: () => checked };
     return { type: 'toggle', name, text: '', checked: false, height, width, size };
   };
   const panel = (layout, children, options) => ({ type: 'panel', layout, children, ...options });
@@ -78,7 +82,7 @@ function createParts(onAction, density) {
   const image = (name, src, { width = 48, height = 48, label } = {}) => {
     if (name) bind[name] = { src: () => String(src) };
     // A bound address always takes precedence over this authored fallback.
-    return { type: 'image', ...(name ? { name } : {}), src: name ? 'assets/gear/bronze-shield.webp' : String(src), width, height, ...(label ? { label } : {}) };
+    return { type: 'image', ...(name ? { name } : {}), src: name ? 'assets/gear/bronze-shield.webp' : String(src), width, height, ...(label ? { label: t(label) } : {}) };
   };
   const collection = (name, children, options = {}) => {
     const result = column(children, { name, ...options });
@@ -94,7 +98,8 @@ function createParts(onAction, density) {
   ], {width:size, height:size, card:true, color:0x0c1a1e,
     border:tier && tier !== 'common' ? {color:tierColors[tier] ?? gold, width:1} : bronze});
   const item = (name, data, { height = 84, width = 'fill' } = {}) => {
-    const { name: title, description, art, tier, action: control } = data;
+    const { art, tier, action: control } = data;
+    const title = t(data.name), description = t(data.description);
     // Reserve each authored line, including equipment deltas, then center the
     // resulting label stack alongside its icon and action.
     const available = Math.max(90, Number(width) - (control ? control.width + 9 : 0) - 73);
@@ -118,7 +123,7 @@ function createParts(onAction, density) {
     ], { name, height, width, padding: 6, gap: 9, align: 'center', card: true, color: 0x193434, border: jade });
   };
   const bar = (name, value, { height = 6, width = 'fill', color = skin.accent, label } = {}) => {
-    bind[name] = { value: () => Math.max(0, Math.min(1, value || 0)), ...(label ? { label: () => label } : {}) };
+    bind[name] = { value: () => Math.max(0, Math.min(1, value || 0)), ...(label ? { label: () => t(label) } : {}) };
     return { type: 'bar', name, value: 0, height, width, color };
   };
   return { bind, scrolls, collections, selected, button, text, toggle, row, column, image, icon, scroll, collection, item, bar };
@@ -215,7 +220,7 @@ export function createNativeRpgUi({ host, build, backend, onAction, onFailure })
       onError: onFailure
     });
     game.canvas.tabIndex = 0;
-    game.canvas.setAttribute('aria-label', '行囊与交易');
+    game.canvas.setAttribute('aria-label', t('行囊与交易'));
     const provider = createCanvasParagraphProvider({ families: ['sans-serif'] });
     paragraphCache = createParagraphCache(game.engine.assets, { provider });
     game.scope.use(provider);
@@ -314,7 +319,7 @@ export function createNativeRpgUi({ host, build, backend, onAction, onFailure })
       name:'rpg-frame', anchor: 'center', width, height, padding, gap: compact ? 8 : 10, card: true,
       border: { color: 0xd9b879, width: 2 }
     });
-    const description = { label: panel.title, modal: true, skin, root };
+    const description = { label: t(panel.title), modal: true, skin, root };
     const retained = previous && updateCollections(parts, description);
     if (!retained) {
       closeView();

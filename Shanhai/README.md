@@ -2,9 +2,9 @@
 
 ## 简介 · Introduction
 
-《山海·夺天》是基于[新白鹭引擎 7.3.1](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
+《山海·夺天》是基于[新白鹭引擎 7.5.0](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68)的单人 3D 动作角色扮演游戏。选一位执印者，从流波雷渊走到钟山永夜。十章各有 21 个区域、三名守卫和一位首领。你可以引雷反击夔，把穷奇引向骨桩，也可以从九宫落星中找出生门。
 
-*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.3.1](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
+*Shanhai — The Stolen Heavens* is a single-player 3D action RPG built with [Egret Rebuild 7.5.0](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68). Choose one of four heroes and travel from Tidal Thunder to Endless Night. Each of the ten chapters has 21 areas, three guardians and a boss. Turn Kui’s lightning against it, lure Qiongqi into a bone pillar and find a safe square as stars fall on the Nine Gates.
 
 [GitHub Pages 试玩入口 · Play on GitHub Pages](https://cnedwin.github.io/PortedGamesEgret/Shanhai/)
 
@@ -384,6 +384,8 @@ Check the character ID, existing models and task receipts before requesting new 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `sdfSweep` · `createSdfGeometry3D` (7.4) | 雷庭双列兽角沿弧线收尖，镜像面反转绕序后并入原有石雕，低画质沿用折线 · Tapered horns line the thunder court. Reversing the mirrored faces keeps the normals outward in the existing stone batch. Low quality keeps the angular silhouette. | `src/land/relics.mjs` |
+| `game.text` · `shadow` (7.5) | 带投影的界面文字只排一次，计数器继续使用位图字 · Shadowed labels use one text object. Counters keep the bitmap font. | `src/ui/hud.mjs` |
 | `play3dAttached` | 让 3D 世界与白鹭 2D 界面共用更新循环 · Run the world and 2D HUD together | `src/main.mjs` |
 | `createWebGL2Renderer3D` | 高画质开启阴影、泛光和抗锯齿 · Render shadows, bloom and antialiasing at high quality | `src/main.mjs` |
 | `createPerspectiveCamera3D` | 从海岸近景转入俯视追随镜头 · Move from the shore close-up to an elevated chase view | `src/main.mjs`, `src/camera.mjs` |
@@ -440,6 +442,8 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 
 ## 已知问题 · Known issues
 
+- 7.5.0 独显复查 / Hardware follow-up — [**L1**](QUALITY.md)。
+
 - 实机仍有可感知的卡顿。十章首领战短采样见 [QUALITY.md](QUALITY.md)，尚未确认长时间运行的稳定性。
 
   Mobile stutter remains under investigation. See [QUALITY.md](QUALITY.md) for short samples across all ten boss fights. Sustained performance is unverified.
@@ -495,9 +499,9 @@ The previous build passed all 330 Node tests. On an iPhone 15 Pro Max in Edge, b
 
 ## 引擎副本 · Engine copy
 
-本版采用白鹭引擎 7.3.1 正式版。This build uses the Egret 7.3.1 release.
+本版采用白鹭引擎 7.5.0 正式版。This build uses the Egret 7.5.0 release.
 
-副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8) `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
+副本来自 [Egret_rebuild 提交 · Egret_rebuild commit](https://github.com/cnedwin/Egret_rebuild/commit/cb6e72e1a232a1fc286035f053b1d065e3c8ed68) `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`。引擎和第三方许可见 [vendor/SOURCE.md](vendor/SOURCE.md)。从引擎仓库执行下列命令，将目标路径换成本游戏目录。
 
 See [vendor/SOURCE.md](vendor/SOURCE.md) for provenance and licences. Run the following in the engine checkout with the game directory as the destination.
 

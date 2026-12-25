@@ -1,8 +1,35 @@
 # 墨印徽州 · 样片验收
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+白鹭 7.5.0 本地发布包，Node 89/89。Windows Chrome 159 无头模式，WebGL2、RTX 5090 Laptop，400×860 触控模拟。中文路线 18/18，原封面和人物近景差异 1.90% 与 1.61%，未替换基线。英文路线 16/16。两版走完三幕、传拓、煎豆腐、错印重试、朱砂版、石坊、校勘和合卷，跨页续读和另起一卷保留旧印谱。收卷时评定文字、落款图和按钮各有独立区域。
+
+Local 7.5.0 bundle, 89/89 Node tests. Headless Chrome 159 on Windows, WebGL2 on an RTX 5090 Laptop GPU, simulated touch at 400×860. Chinese 18/18, unchanged cover and portrait references differed by 1.90% and 1.61%. English 16/16. Both routes covered the three districts, rubbing, frying, print realignment, vermilion, the arch, collation, the combined ending and bookmarks across pages. Starting over retained the album.
+
+封面切换中英文后实点静音、恢复，切回中文用键盘开局。390×844 的静音控件从 81×35 修正到 81×47 CSS 像素，在 320×640 为 62×46。英文版翻译操作、印谱、提示与落款，场景建筑上的历史题字仍属原美术。未验收实体读屏、手柄、手机或 Safari。
+
+Switched languages on the cover, muted and restored audio by touch, then started from the keyboard. Mute grew from 81×35 to 81×47 CSS pixels at 390×844 and measured 62×46 at 320×640. English covers controls, seals, prompts and endings. Historical inscriptions on buildings remain part of the artwork. Screen reader software, physical controllers, phones and Safari were not tested in this pass.
+
+并行本地测试中，中文和英文首屏分别耗时 4.95 和 9.08 秒。三幕帧间隔 p95 中文为 8.3、4.4、8.4 ms，英文为 16.7、25.0、20.9 ms。采样含截图和跨窗口操作，受同期负载影响，不能据此推断语言开销或手机帧率。 / In concurrent runs the cover was ready in 4.95 s (Chinese) and 9.08 s (English). Frame interval p95 across the three districts was 8.3/4.4/8.4 ms and 16.7/25.0/20.9 ms respectively. These walks include captures and secondary pages under variable load. They do not isolate translation cost or predict phone performance.
+
+[结果说明 / Test key](../docs/EGRET-7.5.md)
+
+`node tools/quality.mjs OneScroll --native-gpu --no-write` 的 16 项自动检查通过 15 项，封面 T2 三个控件、I1、I3、A1、A2、E3 通过。F1 为 819 帧 p95 8.3 ms。唯一未达标项目 L1 为 6.7 秒 / 5.9 MB。 / 15 of 16 automated checks passed, including all three cover targets, English page text, keyboard focus, named controls and tab visibility. F1 measured 8.3 ms p95 over 819 frames. L1 was the sole failure at 6.7 seconds / 5.9 MB.
+
+在 2D 宿主启动期间拒绝 3D 纹理，重试按钮不再被准备完的标题盖住。 / An early texture failure during 2D startup keeps Retry visible after title preparation.
+
+首轮记录，含并行软件渲染。通用 verify 当时中止。 / Initial findings before fixes, including concurrent software rendering. The general verify run was aborted.
+
+- F1 桌面帧时间 p95 ≤ 16.7 ms · Desktop frame time p95 ≤ 16.7 ms — p95 99.9 ms over 127 frames
+- I1 中英文全可切换，英文下无中文 · Both languages; no Chinese left in English — no way to choose English found
+- A1 键盘可到达控件，焦点可见 · The keyboard reaches controls; focus shows — Tab reached no named control
+- A2 读屏读出主要按钮 · A screen reader names the main buttons — no named control in the accessibility tree
+- E3 切到后台再回来不出错 · Hidden and shown again without errors — nothing in the game watches visibility
+
 ## 样片验收入口
 
 - `node --test test/*.test.mjs` 覆盖移动、边界、路线显现、错印重试、收卷和引擎版本。
+- `node test/accept.mjs --native-gpu`、`node test/accept.mjs --native-gpu --english` 复跑两种语言，输出实际渲染器与各幕数据。 / Repeat the two language routes, print the renderer and collect per-district timings.
 - `node test/accept.mjs` 从实际 HTTP 入口跑竖屏完整路线，在减少动态效果下对照[封面](test/baseline/01-title.png)与[人物近景](test/baseline/01ca-face.png)。画面确认变更后可用 `node test/accept.mjs --update` 更新基线。浏览器采样和真机测量分开记录。
 
 ## 白鹭 7.2.6 · Egret 7.2.6

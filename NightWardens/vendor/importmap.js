@@ -10,6 +10,8 @@ const imports = {
   "@egret/engine/ui/semantics": "./engine/dist/semantics.js",
   "@egret/engine/web/semantics": "./engine/dist/web/semantics.js",
   "@egret/engine/kit": "./engine/dist/kit.js",
+  "@egret/engine/bitmapfont": "./engine/dist/bitmapfont.js",
+  "@egret/engine/input/hover": "./engine/dist/hover.js",
   "@egret/engine/web/kit": "./engine/dist/web/kit.js",
   "robust-predicates": "./robust-predicates/index.js",
   "#egret-textured-frame-state": "./engine/dist/internal/texturedFrameState.js",
@@ -18,9 +20,7 @@ const imports = {
   "@egret/runtime/input": "./runtime/dist/input/index.js",
   "#egret-pointer-input": "./engine/dist/input/pointerInput.js",
   "#egret-keyboard-input": "./engine/dist/input/keyboardInput.js",
-  "@egret/engine/input/hover": "./engine/dist/hover.js",
   "@egret/engine/paragraph": "./engine/dist/paragraph.js",
-  "@egret/engine/bitmapfont": "./engine/dist/bitmapfont.js",
   "@egret/engine/web/game": "./engine/dist/web/game.js",
   "@egret/engine/audio": "./engine/dist/audio.js",
   "@egret/engine/web/audio": "./engine/dist/web/audio.js",
@@ -31,7 +31,8 @@ const imports = {
   "@egret/engine/input/gamepad": "./engine/dist/gamepad.js",
   "@egret/engine/web/gamepad": "./engine/dist/web/gamepad.js",
   "@egret/engine/webgpu": "./engine/dist/web/webgpu.js",
-  "@egret/engine/webgl2": "./engine/dist/web/webgl2.js"
+  "@egret/engine/webgl2": "./engine/dist/web/webgl2.js",
+  "@egret/engine/shader2d": "./engine/dist/web/shader2d.js"
 };
 const base = document.currentScript.src;
 for (const name of Object.keys(imports)) imports[name] = new URL(imports[name], base).href;

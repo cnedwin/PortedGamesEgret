@@ -77,6 +77,13 @@ export async function loadSign(game,file,{
   return null;
 }
 
+// Upload only decoded signs. A full cache falls back to normal bitmap
+// submission, while a missing sign keeps its vector replacement.
+export async function prepareSigns(game,title,seal) {
+  const leases=[title,seal].filter(Boolean);
+  if(leases.length)await game.prepareTextures(leases);
+}
+
 export function drawSign(stage,parent,image,x,y,w) {
   if(image==='title'){
     return stage.label(parent,stage.t('title'),x+w/2,y+w/9,w*.155,undefined,w,'center',true).slot;

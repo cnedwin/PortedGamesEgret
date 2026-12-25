@@ -325,10 +325,8 @@ async function visualDesktop() {
   await activate(page, /New Term/); await find(page, /^Skip$/);
   await page.waitForTimeout(2800); await shot(page, 'visual', 'prologue');
   await activate(page, /^Skip$/); await find(page, /^Phone/); await find(page, /Dormitory/);
-  // Keep campus.png as a visually reviewed reference. Its continuously eased scene/map parallax can differ
-  // by a fraction of a pixel with the SwiftShader clock even when every control and scene are correct.
-  // The physical inputs and semantic geometry above validate it; the four stable screens remain pixel gates.
-  await settleMap(page, false); await shot(page, 'visual', 'campus');
+  // Reduced motion keeps the map steady. Verify its pixels as well as the pin targets.
+  await settleMap(page, false); await shot(page, 'visual', 'campus', true);
   await activate(page, /^Phone/); await find(page, /^Close$/); await settleMap(page, false);
   await shot(page, 'visual', 'phone', true); await activate(page, /^Settings$/);
   await page.waitForTimeout(1100); await shot(page, 'visual', 'settings');
@@ -353,9 +351,40 @@ async function mobile(prefix, options) {
   check(await state(page, color => window.loveElective.state.hero.wear.top?.id === 'shirt' && window.loveElective.state.hero.wear.top?.c?.[1] === color, dye), `${prefix} reload preserves dyed shirt`);
 }
 
+// Fail both cover sources, but keep the real portrait and save flows intact.
+async function retryCover() {
+  const page = await browser.newPage({ viewport: {width:390,height:844}, hasTouch:true, isMobile:true, reducedMotion:'reduce' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let offline = true, loaded = 0;
+  await page.route('**/cover.webp', route => {
+    if (offline) return route.abort('failed');
+    loaded++;
+    return route.continue();
+  });
+  try {
+    await page.goto(server.url + path + '/?lang=zh');
+    await find(page, /重試載入封面/);
+    await wait(page, () => !document.getElementById('egret-launch'));
+    await activate(page, /^English$/, true);
+    const names = await page.evaluate(() => ['game','stage'].map(id => document.getElementById(id).getAttribute('aria-label')));
+    check(names.every(label => label?.startsWith('Love Elective') && !/\p{Script=Han}/u.test(label)),
+      'changing language updates the stage and landmark instructions');
+    await phoneTargets(page, 'art recovery');
+    offline = false;
+    await activate(page, /^Retry cover art$/, true);
+    await wait(page, async () => Boolean((await import('./src/art/character-art.mjs')).getCover()));
+    await frame(page);
+    check(loaded === 1 && /New Term/.test(await allWords(page)) && !/Retry cover/.test(await allWords(page)) &&
+      !errors.length, 'a touch reloads only the missing cover without leaving the title');
+  } finally {
+    await page.context().close();
+  }
+}
+
 try {
   const routes = [['Desktop keyboard/mouse',desktop], ['Portrait emulated touch',() => mobile('portrait',{width:390,height:844})],
-    ['Landscape emulated touch',() => mobile('wide',{width:844,height:390})], ['Desktop ratio2 visual baseline',visualDesktop]];
+    ['Landscape emulated touch',() => mobile('wide',{width:844,height:390})], ['Cover retry',retryCover], ['Desktop ratio2 visual baseline',visualDesktop]];
   const selected = process.argv.includes('--portrait-only') ? routes.slice(1, 2)
     : process.argv.includes('--visual-only') ? routes.slice(-1) : process.argv.includes('--desktop-only') ? routes.slice(0, 1) : routes;
   for (const [name, run] of selected) {

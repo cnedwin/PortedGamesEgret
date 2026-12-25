@@ -62,6 +62,7 @@ Nezha Stirs the Sea is a survival action game built with [Egret Rebuild](https:/
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `prepareTextures`, `strokeColor` | 开战前预备角色图集。集市的槽位等级和拖动标记描深边，经过金色底图仍清楚。 · Prepare the cast atlas before battle. Outline slot ranks and dragged marks over bright gold tiles. | [图集 / Atlas](src/actor-art.mjs) · [槽位 / Slots](src/lotus-market.mjs) · [拖放 / Drag](src/ui-market.mjs) |
 | `play`（`@egret/engine/play`） | 一次调用建好 540×960 竖屏设计及全窗透明画布、帧循环 · one call creates the 540 × 960 design, expanded transparent canvas and loop | `src/main.mjs` |
 | `play({ uiScale: { min: 1, max: 1.15 } })` | 手机视图保持 1 CSS px/单位，较大屏幕最多 1.15；尺寸由引擎统一变换，不逐控件换算 · native UI scale preserves phone sizes and caps larger screens at 1.15 CSS px per unit | [src/main.mjs](src/main.mjs), [src/ui-layout.mjs](src/ui-layout.mjs) |
 | `portrait`、`tablet`、`tabletPortrait`、`area: 'safe'` | 引擎判断方向及短边 600 CSS px 平板阈值；手机竖横版、平板双栏集市和结算统计网格 · engine selects orientation/tablet variants; dedicated tablet market and result layouts, safe-area anchors | [src/ui-screens.mjs](src/ui-screens.mjs), [src/ui-market.mjs](src/ui-market.mjs), [src/ui-hud.mjs](src/ui-hud.mjs) |

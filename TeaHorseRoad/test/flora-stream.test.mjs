@@ -35,7 +35,13 @@ test('transferred tile dressing preserves the tea hillside, obstacle layout and 
     if (mesh.instanceColors) signature.update(Buffer.from(mesh.instanceColors.buffer));
   }
   // Grade-aligned curving rows, widened paths between each group of five.
-  assert.equal(signature.digest('hex'), '4675cd886ce1d4578a584d244b63946e292c264afdddddc4e74439f3eb0c01f1');
+  // Keep each baseline exact. The original fixture serializes full-precision
+  // obstacles alongside raw Float32 transforms. On Windows x64 both the
+  // previous engine (bf18c6c9) and 7.5.0 give the same distinct byte stream.
+  const expected = process.platform === 'win32' && process.arch === 'x64'
+    ? '02f17b850c5c95bb7f5534e870aa50a96eab3f5e9de4dc49de18df09b25192f2'
+    : '4675cd886ce1d4578a584d244b63946e292c264afdddddc4e74439f3eb0c01f1';
+  assert.equal(signature.digest('hex'), expected);
   flora.onTile(tile, 'unload');
   assert.deepEqual(removed, bodies);
   assert.equal(tile.terrain.children.length, 0);

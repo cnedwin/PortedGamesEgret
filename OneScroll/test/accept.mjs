@@ -1,14 +1,19 @@
 // Run from any directory: node OneScroll/test/accept.mjs
 // This walk uses the same touch and keyboard handlers as the playable page.
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launch, matchBaseline, openPage, report, serve } from '../../tools/lib/browser.mjs';
+import { identifyGpu, launch, matchBaseline, openPage, report, serve } from '../../tools/lib/browser.mjs';
 
 const gameDir = fileURLToPath(new URL('../', import.meta.url));
 const baselines = new Set(['01-title.png', '01ca-face.png']);
+const nativeGpu = process.argv.includes('--native-gpu');
+const english = process.argv.includes('--english');
+const output = process.env.OUT;
+const edition = english ? 'Huizhou in Ink' : '墨印徽州';
+if (output) await mkdir(output, { recursive: true });
 const checks = [];
 const screenshots = new Map();
 const server = await serve();
@@ -50,8 +55,17 @@ const tapColour = () => page.touchscreen.tap(243, 572);
 async function capture(name) {
   // Give both renderers time to publish the same state before taking evidence.
   await page.waitForFunction(frame => window.__scrollReadout().frame >= frame + 6, (await readout()).frame);
-  screenshots.set(name, await page.screenshot({ animations: 'disabled' }));
-  if (baselines.has(name)) {
+  const frame = await page.screenshot({ animations: 'disabled' });
+  screenshots.set(name, frame);
+  if (output) await writeFile(join(output, name), frame);
+  if (english) {
+    // English title lettering and portrait captions differ from the Chinese references.
+    const labels = await page.evaluate(() => [document.body.innerText, ...Array.from(
+      document.querySelectorAll('[aria-label]'), el => el.getAttribute('aria-label')
+    )].join(' '));
+    assert.doesNotMatch(labels, /\p{Script=Han}/u, name);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  } else if (baselines.has(name)) {
     const result = await matchBaseline(page, gameDir, name.slice(0, -4));
     checks.push([result.written || result.passed, `${name} baseline ${result.written ? 'recorded' : (result.share * 100).toFixed(2) + '% different'}`]);
   }
@@ -152,21 +166,35 @@ async function checkStick() {
 }
 
 try {
-  browser = await launch();
-  page = await openPage(browser, `${server.url}OneScroll/?verify=1&seed=721`, { width: 400, height: 860, touch: true });
+  browser = await launch({ nativeGpu });
+  if (nativeGpu) console.log(await identifyGpu(browser));
+  page = await openPage(browser, `${server.url}OneScroll/?verify=1&seed=721${english ? '&lang=en' : ''}`, { width: 400, height: 860, touch: true });
   const title = await waitFor('Title renders with the cover art', () => {
     const state = window.__scrollReadout?.();
     return state?.mode === 'title' && state.coverReady && state.letteringReady && state.frame >= 5;
   });
   assert.equal(title.district, 'river');
-  assert.equal(await page.title(),'墨印徽州');
-  assert.equal(await page.locator('#game').getAttribute('aria-label'),'墨印徽州');
+  assert.equal(await page.title(), edition);
+  assert.equal(await page.locator('#game').getAttribute('aria-label'), edition);
   await capture('01-title.png');
+  await page.getByRole('button', { name: english ? 'Begin' : '展 开 游 记', exact: true }).waitFor();
+  await page.getByRole('button', { name: english ? 'Chinese' : 'English', exact: true }).waitFor();
   const covered = await readout();
   await page.waitForFunction(n=>window.__scrollReadout().frame>=n+4,covered.frame);
   assert.equal((await readout()).worldFrame,covered.worldFrame,
     'A full cover should suspend hidden 3D rendering');
   checks.push([true, 'Title loads its cover and renders in a 400 × 860 touch viewport']);
+
+  for (const name of (english ? ['Begin', 'Mute', 'Chinese'] : ['展 开 游 记', '静音', 'English'])) {
+    await page.keyboard.press('Tab');
+    await page.waitForFunction(label => {
+      const id = document.activeElement.getAttribute('aria-activedescendant');
+      return id && document.getElementById(id)?.getAttribute('aria-label') === label;
+    }, name, { timeout: 5000 });
+  }
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLCanvasElement), false);
+  checks.push([true, 'Tab visits each available cover action once and leaves the canvas']);
 
   await page.touchscreen.tap(200, 709);
   await waitFor('Tap on 展开游记', () => window.__scrollReadout().mode === 'game');
@@ -177,10 +205,22 @@ try {
   await waitFor('Arrival glide completes', () => window.__scrollReadout().zoom > .999);
   await capture('01b-first-view.png');
   const quay = await readout();
+  await page.keyboard.press('j');
+  await waitFor('J opens the journal', () => window.__scrollReadout().journal);
+  await page.keyboard.press('Tab');
+  await waitFor('Tab opens the seal album', () => window.__scrollReadout().journalTab === 'seals');
+  await page.keyboard.press('Tab');
+  await waitFor('Tab returns to the journal', () => window.__scrollReadout().journalTab === 'notes');
+  await page.keyboard.press('Escape');
+  await waitFor('Escape returns to the quay', () => !window.__scrollReadout().journal);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLCanvasElement), false);
+  checks.push([true, 'Tab switches journal pages and returns to browser navigation after Escape']);
   await page.touchscreen.tap(348,66);
   await waitFor('Open the journal',()=>window.__scrollReadout().journal);
   await page.touchscreen.tap(254, 572);
   await waitFor('Switch to the seal album tab', () => window.__scrollReadout().journalTab === 'seals');
+  if (english) await capture('en-to-the-seal.png');
   await page.touchscreen.tap(254, 572);
   await waitFor('Return to the travel notes tab', () => window.__scrollReadout().journalTab === 'notes');
   await capture('01bb-journal.png');
@@ -217,6 +257,7 @@ try {
   await waitFor('Open the ferry stele rubbing panel', () => window.__scrollReadout().panel === 'stele');
   await page.touchscreen.tap(184, 572);
   await waitFor('Wet the paper on the stele', () => window.__scrollReadout().steleWet);
+  if (english) await capture('en-the-paper-on.png');
   await page.touchscreen.tap(80, 572);
   await page.touchscreen.tap(156, 572);
   await page.touchscreen.tap(232, 572);
@@ -301,6 +342,7 @@ try {
   await hold(east, 'Walk to the east lane pigment counter', () => window.__scrollReadout().context === '访丹青铺');
   await tapAction();
   await waitFor('Open the pigment counter', () => window.__scrollReadout().panel === 'pigment');
+  if (english) await capture('en-the-pigment-counter.png');
   await page.touchscreen.tap(156, 572);
   await waitFor('Choose Huizhou cinnabar', () => window.__scrollReadout().pigmentChoice === 'cinnabar');
   await page.touchscreen.tap(184, 572);
@@ -316,6 +358,7 @@ try {
   await hold(north, 'Return to the print studio for the vermilion pass', () => window.__scrollReadout().context === '补印朱砂');
   await tapAction();
   await waitFor('Open the third vermilion woodblock', () => window.__scrollReadout().panel === 'print' && window.__scrollReadout().printPass === 'vermilion');
+  if (english) await capture('en-the-third-vermilion.png');
   await page.touchscreen.tap(68, 572);
   await page.touchscreen.tap(68, 572);
   await page.touchscreen.tap(188, 572);
@@ -329,6 +372,7 @@ try {
   await hold(north, 'Reach the stone arch study spot', () => window.__scrollReadout().context === '辨石坊纹');
   await tapAction();
   await waitFor('Open the stone arch study', () => window.__scrollReadout().panel === 'arch');
+  if (english) await capture('en-the-stone-arch.png');
   await page.touchscreen.tap(106, 572);
   await waitFor('Identify the eight-pillar form', () => window.__scrollReadout().archStep === 1);
   await page.touchscreen.tap(234, 572);
@@ -348,6 +392,7 @@ try {
   await hold(north, 'Approach the western writing desk', () => window.__scrollReadout().context === '校勘残卷');
   await tapAction();
   await waitFor('Open the manuscript collation desk', () => window.__scrollReadout().panel === 'collate');
+  if (english) await capture('en-the-manuscript-collation.png');
   await page.touchscreen.tap(156, 572);
   await waitFor('Place the first slip (落墨)', () => window.__scrollReadout().collateStep === 1);
   await page.touchscreen.tap(80, 572);
@@ -362,6 +407,7 @@ try {
   await hold(north, 'Reach the book house', () => window.__scrollReadout().context === '收卷');
   await tapAction();
   await waitFor('Open the ending choice with masterpiece unlocked', () => window.__scrollReadout().panel === 'ending' && window.__scrollReadout().canMasterpiece);
+  if (english) await capture('en-the-ending-choice.png');
   await page.touchscreen.tap(200, 518);
   const finished = await waitFor('Choose the combined Huizhou-Quzhou masterpiece ending', () => window.__scrollReadout().ending === 'scroll');
   assert.ok(finished.album.seals.length >= 4);
@@ -403,7 +449,7 @@ try {
   await checkResume(null, 'inked', true);
   checks.push([true, 'Independent pages restore bridge, vermilion, arch and collation, or keep only the album']);
   const profile = await page.evaluate(() => window.__scrollProfile?.());
-  assert.equal(profile?.engine, '7.3.1');
+  assert.equal(profile?.engine, '7.5.0');
   assert.equal(profile.backend, 'WebGL2');
   assert.equal(profile.viewportCSS.width, 400);
   assert.equal(profile.viewportCSS.height, 860);
@@ -417,7 +463,7 @@ try {
   checks.push([true, 'The measured session records startup timing and independent frame/World3D data for title and every district']);
 
   if (page.problems.length === 0) {
-    const evidence = await mkdtemp(join(tmpdir(), 'one-scroll-accept-'));
+    const evidence = output || await mkdtemp(join(tmpdir(), 'one-scroll-accept-'));
     for (const [name, png] of screenshots) await writeFile(join(evidence, name), png);
     await writeFile(join(evidence, 'profile.json'), `${JSON.stringify(profile, null, 2)}\n`);
     console.log(`Screenshots (${screenshots.size}): ${evidence}`);
@@ -435,5 +481,5 @@ try {
   } finally {
     await server.close();
   }
-  report('墨印徽州 (headless Chromium, SwiftShader)', checks, page?.problems ?? []);
+  report(`${edition} (headless Chromium, ${nativeGpu ? 'native GPU' : 'SwiftShader'})`, checks, page?.problems ?? []);
 }

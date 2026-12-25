@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <title>钢铁狂潮：重装战区 · Ironclad Blitz</title>
-  <meta name="description" content="基于白鹭引擎 7.3.1 的欧美潮玩重装风 3D 坦克大战：360° 独立炮塔与墙壁几何跳弹、2×2×2 微体素物理崩解掩体、分块多光源与空气折射冲击波特效。">
+  <meta name="description" content="基于白鹭引擎 7.5.0 的欧美潮玩重装风 3D 坦克大战：360° 独立炮塔与墙壁几何跳弹、2×2×2 微体素物理崩解掩体、分块多光源与空气折射冲击波特效。">
   <meta name="theme-color" content="#09101d">
 <!-- egret-launch -->
 <style>
@@ -401,16 +401,23 @@ body {
     <canvas id="world" tabindex="0"></canvas>
     <div id="loading" role="status">
       <b>IRONCLAD <em>BLITZ</em></b>
-      <progress max="4" value="1" aria-label="加载 · Loading"></progress>
-      <span>整备装甲 · Preparing armor</span>
+      <progress max="4" value="1" aria-label="加载"></progress>
+      <span>整备装甲</span>
     </div>
   </main>
   <noscript>这个游戏需要 JavaScript · This game needs JavaScript.</noscript>
   <script type="module">
     const query = new URLSearchParams(location.search);
+    // The fallback status is also exposed to assistive technology during the import.
+    if (/^en\b/i.test(query.get('lang') || navigator.language)) {
+      document.documentElement.lang = 'en';
+      document.title = 'Ironclad Blitz';
+      document.querySelector('#loading progress').setAttribute('aria-label', 'Loading');
+      document.querySelector('#loading span').textContent = 'Preparing armor';
+    }
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const source = query.has('source') || (local && !query.has('bundle'));
-    const entry = source ? './src/main.mjs' : './bundle/game.mjs?v=668413384f5d28e2';
+    const entry = source ? './src/main.mjs' : './bundle/game.mjs?v=e8a7b5cbabf1cfdb';
     void globalThis.egretLaunch.start(entry);
   </script>
 </body>

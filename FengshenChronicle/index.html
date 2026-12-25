@@ -131,17 +131,25 @@
     "@egret/engine/ui/semantics": "./vendor/engine/dist/semantics.js",
     "@egret/engine/web/semantics": "./vendor/engine/dist/web/semantics.js",
     "@egret/engine/ui/testing": "./vendor/engine/dist/ui/testing.js",
-    "@egret/engine/web/paragraph": "./vendor/engine/dist/web/paragraph.js"
+    "@egret/engine/web/paragraph": "./vendor/engine/dist/web/paragraph.js",
+    "@egret/engine/shader2d": "./vendor/engine/dist/web/shader2d.js"
   }
 }
 </script>
   <script type="module">
     const retry = document.getElementById('boot-retry');
+    const english = new URLSearchParams(location.search).get('lang') === 'en';
+    if (english) {
+      document.documentElement.lang = 'en';
+      document.title = 'Fengshen Chronicle';
+      document.getElementById('boot-stage').textContent = 'Loading…';
+      retry.textContent = 'Retry';
+    }
     retry.addEventListener('click', () => location.reload());
     import('./src/main.mjs').catch(error => {
       globalThis.egretLaunch?.fail();
       console.error('Game startup', error);
-      document.getElementById('boot-stage').textContent = '游戏加载失败，请重试。';
+      document.getElementById('boot-stage').textContent = english ? 'Load failed. Try again.' : '游戏加载失败，请重试。';
       retry.hidden = false;
     });
   </script>

@@ -8,7 +8,7 @@ import {
   createAmbientLight3D, createBoxGeometry3D, createCylinderGeometry3D,
   createDirectionalLight3D, createGeometry3D, createGeometryBuilder3D,
   createHemisphereLight3D, createLambertMaterial3D, createPerspectiveCamera3D, createPointLight3D,
-  createSphereGeometry3D, createUnlitMaterial3D,
+  createSphereGeometry3D, createSurfaceMaterial3D, createUnlitMaterial3D,
 } from '@egret/engine/world3d';
 import { seeded } from './world-look.mjs';
 import { createLandscape, stoneGrain, cedarGrain, windowLight } from './ink-light.mjs';
@@ -658,7 +658,12 @@ function riverDistrict(parent, terrain, textures) {
   add(hull,box,0x9c7044,1.92,.181,.83,.48,.044,.121,[0,-.32,-.19]);
   pillar(hull,0x5b4138,1.15,.65,0,.054,1.1);
   lantern(hull,1.14,.92,.153,0xec6432,.22);
-  const boat=mesh(district,hull.build(),lit,'Awning boat');
+  // The boards and split bamboo rise with the river. Keep the grain in hull coordinates.
+  const boards=createSurfaceMaterial3D({
+    surface:'wood', space:'object', vertexColors:true, roughness:.91, metallic:0,
+    scale:2.6, strength:.48, bump:.2
+  });
+  const boat=mesh(district,hull.build(),boards,'Awning boat');
   boat.setRotation(.02,-1.26,.014);
   // Ancient ferry poem stele on the eastern embankment.
   slab(city,0x6d736b,4.45,.11,2.05,.76,.22,.54);
@@ -1389,7 +1394,7 @@ export function createScrollWorld(textures = {}, { deferInactive = false } = {})
   }
 
   return {
-    scene, camera, showDistrict, warmNextDistrict, update, dispose: terrain.dispose,
+    scene, camera, showDistrict, warmNextDistrict, update, dispose() { river.boat.material.dispose(); terrain.dispose(); },
     reflect: (renderer, state, stroke) => terrain.reflect(renderer, camera, state, clock, stroke),
     bridge: progress => river.bridge(progress),
     printRoute: progress => {

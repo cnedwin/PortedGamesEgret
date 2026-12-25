@@ -2,7 +2,7 @@
 // performed only while the Egret map textures are prepared, never per frame.
 import {AMBIENT_FRAMES,ambientActors,paintAmbientFrame} from './ambient.mjs';
 import {yieldArtPreparation} from './prepare.mjs';
-import {decodeArt as image} from '../media.mjs';
+import {decodeArt as image, readMedia} from '../media.mjs';
 const TAU=Math.PI*2;
 const BOX={
   hall:[0,0,605,500],workshop:[606,0,520,500],well:[1160,0,376,500],
@@ -21,8 +21,15 @@ function random(seed){let s=seed;return()=>((s=(s*1664525+1013904223)>>>0)/42949
 function path(g,points){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));}
 function ellipse(g,x,y,rx,ry,fill){g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fillStyle=fill;g.fill();}
 function glow(g,x,y,r,inner){const k=g.createRadialGradient(x,y,0,x,y,r);k.addColorStop(0,inner);k.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=k;g.fillRect(x-r,y-r,r*2,r*2);}
-function cleanSheet(source){
-  const c=document.createElement('canvas');c.width=source.naturalWidth;c.height=source.naturalHeight;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0);
+const surface = () => typeof document === 'undefined' ? new OffscreenCanvas(1,1) : document.createElement('canvas');
+async function sheet(name) {
+  const url = new URL('../../assets/world/' + name + '.webp', import.meta.url);
+  const source = typeof document === 'undefined'
+    ? await readMedia(async () => createImageBitmap(await (await fetch(url)).blob()))
+    : await image(url);
+  if (name.includes('terrain')) return source;
+  const c=surface();c.width=source.naturalWidth ?? source.width;c.height=source.naturalHeight ?? source.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0);
+  source.close?.();
   const data=g.getImageData(0,0,c.width,c.height);for(let i=3;i<data.data.length;i+=4)data.data[i]=Math.max(0,Math.round((data.data[i]-8)*255/247));g.putImageData(data,0,0);return c;
 }
 
@@ -111,14 +118,12 @@ function fallenGold(g,map) {
   g.restore();
 }
 
-export async function loadLandscape(){
-  const [materials,city,trail,buildings,animals,forgeSheet,campaignMaterials,ford,siege]=await Promise.all(['terrain-materials.webp','city-props.webp','trail-props.webp','rpg-buildings.webp','village-animals.webp','rpg-forge.webp','campaign-terrain.webp','ford-props.webp','siege-props.webp'].map(name=>image(new URL('../../assets/world/'+name,import.meta.url)).then(source=>name.includes('terrain')?source:cleanSheet(source))));
-  const tiles={};
+async function terrain(tiles, source, parts) {
   // Overlap and blend opposite source halves into a periodic texture. This
   // matches its edges without mirrored rocks or kaleidoscopic earth patterns.
-  for(const [id,qx,qy,size,source=materials]of [['earth',0,0,190],['sandstone',1,0,112],['mountain',0,1,256],['slate',1,1,150],['river',0,0,240,campaignMaterials],['danxia',1,0,195,campaignMaterials],['imperial',0,1,170,campaignMaterials],['basalt',1,1,210,campaignMaterials]]){
-    const c=document.createElement('canvas');c.width=c.height=size;const p=c.getContext('2d'),sw=source.naturalWidth/2,sh=source.naturalHeight/2;
-    const sample=document.createElement('canvas');sample.width=sample.height=size*2;const sg=sample.getContext('2d',{willReadFrequently:true});
+  for(const [id,qx,qy,size] of parts) {
+    const c=surface();c.width=c.height=size;const p=c.getContext('2d'),sw=(source.naturalWidth ?? source.width)/2,sh=(source.naturalHeight ?? source.height)/2;
+    const sample=surface();sample.width=sample.height=size*2;const sg=sample.getContext('2d',{willReadFrequently:true});
     sg.drawImage(source,qx*sw+4,qy*sh+4,sw-8,sh-8,0,0,size*2,size*2);const src=sg.getImageData(0,0,size*2,size*2).data,dst=p.createImageData(size,size),weight=Float32Array.from({length:size},(_,i)=>Math.sin(i/size*Math.PI/2)**2);
     for(let y=0;y<size;y++)for(let x=0;x<size;x++){
       const wx=weight[x],wy=weight[y],a=(y*size*2+x)*4,b=a+size*4,d=a+size*size*8,e=d+size*4,k=(y*size+x)*4;
@@ -126,6 +131,30 @@ export async function loadLandscape(){
     }
     p.putImageData(dst,0,0);tiles[id]=c;await yieldArtPreparation();
   }
+  source.close?.();
+}
+
+export async function loadRegion(sources, id) {
+  if ((id !== 'ford' && id !== 'siege') || sources[id]) return;
+  const tiles = sources.tiles;
+  const prop = await sheet(id + '-props');
+  if (!tiles.river) await terrain(tiles, await sheet('campaign-terrain'),
+    [['river',0,0,240],['danxia',1,0,195],['imperial',0,1,170],['basalt',1,1,210]]);
+  sources[id] = prop;
+}
+
+export async function loadLandscape(banner = '武'){
+  const [materials,city,trail,buildings,animals,forgeSheet] = await Promise.all(
+    ['terrain-materials','city-props','trail-props','rpg-buildings','village-animals','rpg-forge'].map(sheet));
+  const tiles = {};
+  await terrain(tiles, materials, [['earth',0,0,190],['sandstone',1,0,112],['mountain',0,1,256],['slate',1,1,150]]);
+  const sources = {tiles,city,trail,buildings,forgeSheet};
+  return { ...landscapePainters(sources, banner), sources, ambientFrames:AMBIENT_FRAMES,
+    paintAmbient:(g,kind,frame)=>paintAmbientFrame(g,animals,kind,frame),ambientActors };
+}
+
+// The fixed map and the background painter share the exact same illustration commands.
+export function landscapePainters({tiles,city,trail,buildings,forgeSheet,ford,siege}, banner){
   const sprite=(g,key,x,y,w,h,{alpha=1,mirror=false,contain=true}={})=>{
     const b=key==='forge'?[0,0,forgeSheet.width,forgeSheet.height]:BOX[key],source=key.startsWith('ford-')?ford:key.startsWith('siege-')?siege:key==='forge'?forgeSheet:['shop','inn','shrine','watchpost','barracks','grove'].includes(key)?buildings:['hall','workshop','well','elm','brazier','wall'].includes(key)?city:trail;
     if(contain){const s=Math.min(w/b[2],h/b[3]);w=b[2]*s;h=b[3]*s;}
@@ -207,7 +236,7 @@ export async function loadLandscape(){
       g.beginPath();g.moveTo(1254,422);g.quadraticCurveTo(1306,435,1328,417);g.lineTo(1314,446);
       g.lineTo(1330,467);g.quadraticCurveTo(1299,485,1254,470);g.closePath();
       g.fillStyle='#932d24';g.fill();g.strokeStyle='#f6c36a';g.lineWidth=2;g.stroke();
-      g.font='bold 26px serif';g.fillStyle='#ffe2a2';g.fillText('武',1272,459);
+      g.font='bold 26px serif';g.fillStyle='#ffe2a2';g.fillText(banner,1272,459);
       g.restore();
       // Small edge vegetation and lamps never block the playable streets.
       for(const [i,[x,y,s]]of [[38,450,1],[1550,270,.85],[42,1038,.9],[1567,1080,1]].entries())sprite(g,i%2?'grove':'elm',x,y,170*s,195*s,{alpha:.96});
@@ -301,5 +330,5 @@ export async function loadLandscape(){
     }
     g.restore();
   }
-  return {paintGround,paintStructure,paintGatherable:(g)=>sprite(g,'brazier',0,8,60,70),ambientFrames:AMBIENT_FRAMES,paintAmbient:(g,kind,frame)=>paintAmbientFrame(g,animals,kind,frame),ambientActors};
+  return {paintGround,paintStructure,paintGatherable:(g)=>sprite(g,'brazier',0,8,60,70)};
 }

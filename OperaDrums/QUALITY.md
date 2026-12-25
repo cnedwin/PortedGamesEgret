@@ -1,5 +1,11 @@
 # 品质验收 · Quality — 锣鼓经 · Opera Drums
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 59/59，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **OK**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs OperaDrums` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs OperaDrums`, which writes
@@ -97,7 +103,6 @@ this file; items by hand or on a device are marked not run until someone runs th
 - I2：画布上的字是音符上的谱字（中文下是汉字，英文下是拼音）、判定字（好 / 可 / 失 或 Bravo / Good / Miss）、连击和「彩」槽的名字，都取自文字表或谱字表；语言只在标题和暂停菜单里切换，下一首曲子开演时画布上的字按新语言重画。戏台门上的「出将」「入相」是画，不随语言变。没有另做人工检查。 · The canvas words — the syllables (pinyin in English), the judgement, the combo and the gauge — come from the word tables; the language is switched on the title and in the pause menu, and a song started after it draws its words in the new language. The plaques over the doors are part of the picture. Not checked by hand.
 - 另量 · Also measured：最密的谱（《急急风》难）演奏中，帧时间 p95 16.7 ms（无头 SwiftShader，1280×800）。 · On the densest chart, 16.7 ms p95 while playing.
 - T1、F2、E4：未运行 · not run.
-
 
 ## 2026-11-27 官方主干同步 · Official main integration
 

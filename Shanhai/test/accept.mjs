@@ -26,6 +26,8 @@ try{
   await page.screenshot({path:join(dir,name+'.png')});
  };
  const tap=async key=>{
+   // Menu transitions publish their next hit targets on a submitted frame.
+   await page.waitForFunction(k=>Boolean(window.liubo?.read().buttons[k]),key,{timeout:16000});
    const b=(await read()).buttons[key];assert(b,'button '+key);
    const {width,height}=page.viewportSize();
    await page.touchscreen.tap(b.x*width,b.y*height);await page.waitForTimeout(160);
@@ -52,7 +54,14 @@ try{
  await snap('02-play');
  await page.keyboard.down('j');await page.waitForTimeout(1630);await page.keyboard.up('j');
  await snap('03-fight');
- const timing=await page.evaluate(()=>liubo.lastFrame());
+ // A retained HUD has no preparation sample. Capture one submitted frame
+ // atomically so its counters and its 3D timings belong to the same callback.
+ const submitted=await wait(()=>{
+   const current=liubo.lastFrame();
+   return current?.preparation===undefined?false:current;
+ });
+ const timing=await submitted.jsonValue();
+ await submitted.dispose();
  receipts.at(-1).frameTiming=timing;
  assert.ok(Number.isFinite(timing.sceneSubmit)&&Number.isFinite(timing.overlaySubmit),'3D and HUD timings');
  assert.ok(timing.callbackStart<=timing.sceneStart&&timing.sceneStart<=timing.time&&timing.end<=timing.callbackEnd,

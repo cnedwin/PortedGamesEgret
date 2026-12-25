@@ -1,5 +1,14 @@
 # 品质验收 · Quality — Lantern Shadows · 灯影·闹天宫
 
+## 7.5.0 · 2026-12-25 本地回归 / Local regression
+
+引擎副本检查通过，Node 120/120，Windows Chrome 159 独显打开本地发布包首屏。场景验收 **PASS**，通用 verify **PASS**，自动品质 **OK**。本轮真机未运行。下方保留历史记录。
+
+Engine copy checked. Local Pages startup passed on Chrome with an RTX 5090 Laptop GPU. No phone run in this pass. Earlier results follow. [结果说明 / Test key](../docs/EGRET-7.5.md).
+
+暂停控件实际呈现后再截图，南天门差异 6.04% → 2.08%，原阈值 4%。 / Waiting for the visible Resume control reduced the Southern Gate difference from 6.04% to 2.08% at the existing 4% limit.
+
+
 按 [QUALITY-CHECKLIST.md](../docs/QUALITY-CHECKLIST.md) 验收。自动项由 `node tools/quality.mjs LanternShadows` 测量并写入本文件；人工和真机项没有跑过的写「未运行」。
 
 Checked against QUALITY-CHECKLIST.md. The automatic items were measured by `node tools/quality.mjs LanternShadows`, which writes

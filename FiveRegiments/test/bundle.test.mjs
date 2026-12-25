@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { canonicalText } from '../tools/bundle.mjs';
+import { canonicalText, relocateMeta } from '../tools/bundle.mjs';
 
 const root = new URL('../', import.meta.url);
 const cwd = fileURLToPath(root);
@@ -15,6 +15,15 @@ test('the hash input is identical for LF and CRLF checkouts', () => {
   const source = 'const bilingual = "帝国竞技场";\n// a source comment\n';
   assert.deepEqual(canonicalText(Buffer.from(source)), canonicalText(Buffer.from(source.replaceAll('\n', '\r\n'))));
   assert.deepEqual(canonicalText(Buffer.from(bundle)), canonicalText(Buffer.from(bundle.replaceAll('\n', '\r\n'))));
+});
+
+test('the reviewed pointer adapter ships intact and an unknown clock still stops the build', () => {
+  const file = 'vendor/engine/dist/web/input/BrowserPointerInput.js';
+  const source = read(file);
+  assert.equal(relocateMeta(file, source), source);
+  assert.throws(() => relocateMeta(file, source + '\n// changed adapter'), /Recheck FiveRegiments touch-time/);
+  assert.ok(manifest.inputs.includes(file));
+  assert.ok(!manifest.inputs.includes('src/pointer-timeline.mjs'));
 });
 
 test('the release has one current ESM bundle from the exact source graph and pinned build tool', () => {

@@ -401,8 +401,6 @@ await play({
       await Promise.all([screen.art.loaded, Promise.allSettled(labels)]);
       game.invalidate();
     }
-    egret.ready = true;
-    if (params.get('check') === '1') import('./check.mjs').then((m) => m.selfCheck(app, egret, semantics)).catch((cause) => console.warn('check', cause));
   },
   update(dt, game) {
     if (!focus) return;
@@ -415,7 +413,7 @@ await play({
     if (shape === lastShape) return;
     lastShape = shape;
     project(game);
-    if (egret.ready && screen && !busy) {
+    if (screen && !busy) {
       // Rebuild only the display. A confirmation is safely cancelled on resize.
       const resume = screen.takeLayout?.();
       if (resume) {
@@ -427,4 +425,9 @@ await play({
   }
 });
 if (egret.failed) globalThis.egretLaunch?.fail();
-else await globalThis.egretLaunch?.ready();
+else {
+  // The fallback's Retry control is live only after the launch curtain leaves.
+  await globalThis.egretLaunch?.ready();
+  egret.ready = true;
+  if (params.get('check') === '1') import('./check.mjs').then((m) => m.selfCheck(app, egret, semantics)).catch((cause) => console.warn('check', cause));
+}
