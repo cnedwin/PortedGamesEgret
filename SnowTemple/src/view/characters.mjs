@@ -36,7 +36,7 @@ function bodyParts(root, palette) {
   return parts;
 }
 
-async function loadCharacter(assets, kind, level, { signal, progress }) {
+async function loadCharacter(assets, kind, level, { signal, progress, received }) {
   const images = [];
   let asset, abandoned = false;
   const dispose = () => {
@@ -51,6 +51,7 @@ async function loadCharacter(assets, kind, level, { signal, progress }) {
   try {
     signal.throwIfAborted();
     const { status, bytes } = await assets.readBytes(PATH + kind + '-' + level + '.glb', { signal, onProgress: progress });
+    received();
     if (status < 200 || status >= 300) throw Error('Character HTTP ' + status);
     signal.throwIfAborted();
     asset = await loadGltf3D(new Uint8Array(bytes), {
@@ -81,7 +82,7 @@ async function loadScopedCharacter(assets, ref, context) {
   const [, kind, level] = ref.id.split('/');
   const limit = requestLimits.get(ref);
   const deadline = assetDeadline(context.signal, limit ?? (kind === 'hero' ? 6500 : 15000),
-    'Character request timed out', limit ?? 20000);
+    'Character request timed out', limit ?? 20000, limit === undefined ? assets.recoveryIdleMs : undefined);
   const { signal } = deadline;
   let interrupt;
   let body;
@@ -106,7 +107,7 @@ async function loadScopedCharacter(assets, ref, context) {
   }
 }
 
-async function loadCharacterIndex(assets, pageSignal, timeoutMs = 20000) {
+async function loadCharacterIndex(assets, pageSignal, timeoutMs = assets.recoveryIdleMs ?? 20000) {
   const deadline = assetDeadline(pageSignal, timeoutMs, 'Character request timed out');
   const { signal } = deadline;
   try {

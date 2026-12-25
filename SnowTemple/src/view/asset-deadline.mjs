@@ -2,7 +2,7 @@
 // AbortSignal.timeout/any or DOMException conveniences.
 // First bytes can queue behind the scene pack. Once flowing, only a gap in
 // delivery should cost a character its model. Keep one timer per request.
-export function assetDeadline(parent, milliseconds, message, firstByteMs = milliseconds) {
+export function assetDeadline(parent, milliseconds, message, firstByteMs = milliseconds, recoveryIdleMs) {
   const controller = new AbortController();
   let disposed = false;
   const expire = () => {
@@ -10,7 +10,7 @@ export function assetDeadline(parent, milliseconds, message, firstByteMs = milli
     error.name = 'TimeoutError';
     controller.abort(error);
   };
-  let timer = setTimeout(expire, firstByteMs);
+  let timer = setTimeout(expire, recoveryIdleMs ?? firstByteMs);
   const abort = () => {
     clearTimeout(timer);
     controller.abort(parent.reason);
@@ -21,6 +21,12 @@ export function assetDeadline(parent, milliseconds, message, firstByteMs = milli
     signal: controller.signal,
     progress() {
       if (disposed || controller.signal.aborted) return;
+      clearTimeout(timer);
+      timer = setTimeout(expire, recoveryIdleMs ?? milliseconds);
+    },
+    // Network recovery never extends the decoder's own timeout.
+    received() {
+      if (!recoveryIdleMs || disposed || controller.signal.aborted) return;
       clearTimeout(timer);
       timer = setTimeout(expire, milliseconds);
     },

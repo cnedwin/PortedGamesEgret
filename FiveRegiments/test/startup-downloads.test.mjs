@@ -1,6 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAssetDownloads, titleAssetUrls } from '../src/view/asset-downloads.mjs';
+test('the title asset queue holds a slot until the body finishes, including an interrupted read', async () => {
+  const waiting = [], attempts = new Map();
+  let active = 0, peak = 0;
+  const downloads = createAssetDownloads(async url => {
+    peak = Math.max(peak, ++active);
+    attempts.set(url, (attempts.get(url) ?? 0) + 1);
+    return new Response(new ReadableStream({ start(controller) {
+      waiting.push(() => {
+        --active;
+        if (url.endsWith('/3') && attempts.get(url) === 1) controller.error(new TypeError('connection reset'));
+        else { controller.enqueue(Uint8Array.of(76)); controller.close(); }
+      });
+    }}));
+  });
+  const urls = Array.from({ length: 34 }, (_, i) => 'https://example.test/' + i);
+  downloads.warm(urls);
+  const ready = Promise.all(urls.map(url => downloads.read(url)));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(peak > 1 && peak <= 6);
+  for (let i = 0; i < 35; ++i) {
+    const send = waiting.shift();
+    assert.ok(send, 'a queued transfer should start when a slot opens');
+    send();
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.ok((await ready).every(asset => asset.bytes.byteLength === 1));
+  assert.equal(peak, 6);
+  assert.equal(active, 0);
+  assert.equal(attempts.get(urls[3]), 2);
+  assert.equal(attempts.size, 34);
+});
+
+test('no retry on cancellation or missing files and no loop during a persistent failure', async () => {
+  let calls = 0;
+  const downloads = createAssetDownloads(async url => {
+    ++calls;
+    if (url === 'cancel') throw new DOMException('cancelled', 'AbortError');
+    if (url === 'missing') return new Response(null, { status: 404 });
+    throw new TypeError('transport unavailable');
+  });
+  await assert.rejects(downloads.read('cancel'), { name: 'AbortError' });
+  assert.equal((await downloads.read('missing')).status, 404);
+  await assert.rejects(downloads.read('interrupted'), /transport unavailable/);
+  assert.equal(calls, 4);
+});
 import '../vendor/node-register.mjs';
 const {describePlace}=await import('../src/view/stage.mjs');
 const {REGIMENTS,ORDER}=await import('../src/sim/regiments.mjs');

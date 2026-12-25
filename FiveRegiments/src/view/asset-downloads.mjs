@@ -11,11 +11,31 @@ export async function startupSpan(phase, name, operation) {
 }
 export function createAssetDownloads(fetcher = globalThis.fetch.bind(globalThis)) {
   const warming = new Map();
-  const download = url => startupSpan('download', url, async () => {
+  // All 34 title dependencies can be requested before the first model is
+  // decoded. Hold each slot through EOF, not just until headers arrive.
+  const waiting = [];
+  let active = 0;
+  const transfer = url => startupSpan('download', url, async () => {
     const response = await fetcher(url);
     return { ok: response.ok, status: response.status, type: response.headers.get('Content-Type') ?? '',
       bytes: response.ok ? await response.arrayBuffer() : null };
   });
+  async function download(url, retry = true) {
+    if (active < 6) ++active;
+    else await new Promise(resolve => waiting.push(resolve));
+    try {
+      const asset = await transfer(url);
+      if (!retry || (asset.status !== 408 && asset.status < 500)) return asset;
+    } catch (error) {
+      if (!retry || !(error instanceof TypeError)) throw error;
+    } finally {
+      if (waiting.length) waiting.shift()();
+      else --active;
+    }
+    // If a whole HTTP/2 connection was reset, let the other queued files
+    // proceed first. Reuse the exact asset URL and the normal packed loader.
+    return download(url, false);
+  }
   return {
     warm(urls) {
       for (const url of urls) {

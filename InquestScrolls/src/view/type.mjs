@@ -10,6 +10,8 @@ import { admitResourceManifest } from '@egret/contracts/resources';
 import { createParagraph, createParagraphCache } from '@egret/engine/paragraph';
 import { createCanvasKitFontSetProvider } from '@egret/engine/web/paragraph';
 import { createManifestFontContentLoader } from '@egret/engine/web/resources';
+import { createFontContentLoader } from '@egret/engine/resources';
+import { readHostedFont } from './hosted-font.mjs';
 import { createBrowserEditorFontProvider } from '@egret/engine/web/editing';
 import { Sprite } from '@egret/engine';
 import { createPlainParagraphs } from './plainText.mjs';
@@ -85,7 +87,24 @@ export async function openType(game, { plain = false } = {}) {
     if (!admitted.ok) throw Error('INQUEST_FONT_MANIFEST_REFUSED');
     // Hold a single verified font group. Both the opening labels and the later
     // paragraph renderer take the same bytes from Egret's resource manager.
-    transport = createManifestFontContentLoader(engine, admitted.value, { baseUrl: base.href, deadlineMs: 30000 });
+    // The site worker verifies and recovers complete files before responding.
+    // Its recovery can outlast the 30 s cap of the browser byte source.
+    let worker;
+    try { worker = globalThis.navigator?.serviceWorker?.controller; }
+    catch { /* Restricted browsing contexts use the default manifest source. */ }
+    if (worker && new URL(worker.scriptURL).href.split('?')[0] === new URL('demo-static.js', gameRoot).href) {
+      const entries = new Map(admitted.value.entries.map(entry => [entry.id, entry.artifact]));
+      const loader = createFontContentLoader(engine, admitted.value, rows => {
+        const artifacts = new Map(rows.map(row => [row.binding.ref, entries.get(row.id)]));
+        return {
+          load: (ref, { signal }) => readHostedFont(base, artifacts.get(ref), signal),
+          dispose() {} // The engine owns its copy, no retained source buffer.
+        };
+      });
+      transport = { loader, close: () => loader.dispose() };
+    } else {
+      transport = createManifestFontContentLoader(engine, admitted.value, { baseUrl: base.href, deadlineMs: 30000 });
+    }
     const group = transport.loader.load(game.scope, config.roots);
     const [, repertoire] = await Promise.all([group.ready, fetch(new URL('song-chars.txt', base)).then(r => r.text())]);
     chars = new Set(repertoire);

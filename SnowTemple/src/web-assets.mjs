@@ -27,6 +27,11 @@ export function createSnowWebAssets(browser = globalThis, base = new URL('../ass
   }
 
   return {
+    // The published Demo loader can withhold the entire verified retry until
+    // its digest matches. Allow the 30 s image gate, 120 s retry and 5 s to
+    // hand off the bytes. Source, offline and Save-Data runs keep short waits.
+    recoveryIdleMs: browser.demoStaticReady && base.pathname.startsWith('/Demo/SnowTemple/') &&
+      !browser.navigator?.connection?.saveData ? 155000 : undefined,
     get lastTransfer() { return lastTransfer; },
     async readBytes(name, { signal, range, version, onProgress } = {}) {
       const headers = range ? { Range: 'bytes=' + range.start + '-' + range.end } : undefined;

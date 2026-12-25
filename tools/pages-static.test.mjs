@@ -139,6 +139,27 @@ test('other origins, range, data-saving, writes and already protected reads stay
   assert.equal(fixture(()=>assert.fail(),true)(new Request(url)),undefined);
 });
 
+test('module bursts wait through EOF and a queued cancellation never starts a transfer',async () => {
+  const slots=[];
+  const route=fixture(async()=>new Response(new ReadableStream({start(c){slots.push(c);}})));
+  const cancelled=new AbortController();
+  const jobs=Array.from({length:24},(_,i)=>route(new Request(url+'?module='+i,i===6?{signal:cancelled.signal}:{})));
+  const result=Promise.allSettled(jobs);
+  cancelled.abort();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(slots.length,6);
+  for(let i=0;i<23;i++){
+    assert.ok(slots[i]);
+    slots[i].enqueue(new TextEncoder().encode(data));
+    slots[i].close();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(slots.length,Math.min(23,7+i));
+  }
+  const rows=await result;
+  assert.equal(rows.filter(r=>r.status==='fulfilled').length,23);
+  assert.equal(rows[6].reason.name,'AbortError');
+});
+
 test('healthy module response is read once and decoded metadata stays consistent',async () => {
   let hits=0;
   const result=await fixture(async () => {

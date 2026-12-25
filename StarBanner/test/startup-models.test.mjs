@@ -120,8 +120,11 @@ test('startup failure cancels early byte requests, and a late world cannot creat
   const task=prepareStartupHosts({params:new URLSearchParams({map:'wheat'}),startup,createWorld:()=>world.promise,
     createOverlay:()=>overlay.promise,fetcher});
   const rejected=assert.rejects(task,err=>err===failure);
-  world.resolve({quality:'low'});await flush();assert.equal(requests.length,13);
+  world.resolve({quality:'low'});await flush();
+  assert.equal(startup.modelPrefetch.requested,13);
+  assert.equal(requests.length,4,'remaining transfers wait for a full response');
   overlay.reject(failure);await rejected;await flush();
+  assert.equal(requests.length,4,'cancelled tickets never start the other nine requests');
   assert.ok(requests.every(r=>r.signal.aborted));
   assert.equal(startup.modelPrefetch.failed,13);
   const late=defer(),alreadyFailed=defer(),second={};
@@ -135,8 +138,11 @@ test('startup failure cancels early byte requests, and a late world cannot creat
 test('startup prefetch has a fixed bound even if a future model list grows',async()=>{
   const requests=[],names=Array.from({length:MAX_INITIAL_MODEL_PREFETCH+4},(_,i)=>'model'+i);
   const prefetched=prefetchInitialModels([...names,names[0]],'high',{fetcher:async url=>{requests.push(url.href);return sample();}});
-  assert.equal(requests.length,MAX_INITIAL_MODEL_PREFETCH);
+  assert.equal(requests.length,4);
   assert.equal(prefetched.names.length,MAX_INITIAL_MODEL_PREFETCH);
-  await prefetched.done;prefetched.cancel();
+  await prefetched.done;
+  assert.equal(requests.length,MAX_INITIAL_MODEL_PREFETCH);
+  assert.equal(new Set(requests).size,MAX_INITIAL_MODEL_PREFETCH);
+  prefetched.cancel();
   assert.equal(prefetched.remaining,0);
 });

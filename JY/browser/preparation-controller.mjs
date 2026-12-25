@@ -26,6 +26,48 @@ export async function withPackAccess(reason, operation) {
   }
 }
 
+// Chrome reports an interrupted static module import during registration as
+// "ServiceWorker cannot be started", even when the entry script returned 200.
+function transientWorkerFailure(error) {
+  if (error?.name === 'NetworkError' || error?.name === 'TimeoutError') return true;
+  if (!(error instanceof TypeError)) return false;
+  const message = error.message;
+  if (/\b4\d\d\b|MIME|Content Security Policy|script evaluation failed/i.test(message)) return false;
+  return /service\s*worker cannot be started|failed to fetch|load failed|network\s*error|error occurred (when|while) fetching|timed out/i.test(message);
+}
+
+function waitForWorkerRetry(signal, delay) {
+  return new Promise((resolve, reject) => {
+    const cancel = () => { clearTimeout(timer); reject(signal.reason); };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, delay);
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+/** Register the same worker while a single import continues across connection failures. */
+export async function registerPackWorker(register, signal, pendingPack) {
+  const delays = [600, 1800];
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted();
+    try {
+      return await withPackAccess('service', register);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!transientWorkerFailure(error)) throw error;
+      if (attempt === delays.length) {
+        // Keep the validated generation available for a manual retry, even
+        // when every registration attempt failed before the archive arrived.
+        await pendingPack;
+        throw error;
+      }
+      await waitForWorkerRetry(signal, delays[attempt]);
+    }
+  }
+}
+
 /** One browser data-preparation job. The UI can stay interactive while it runs. */
 export function createPreparationController({ prepare, changed = () => {} }) {
   if (typeof prepare !== 'function') throw new TypeError('A preparation function is required.');
@@ -57,7 +99,7 @@ export function createPreparationController({ prepare, changed = () => {} }) {
         if (signal.aborted) update({ phase: 'cancelled' });
         else if (error instanceof PreparationBlocked) update({ phase: 'error', blocked: error.reason });
         else update({ phase: 'error', error: error instanceof Error ? error.message : String(error) });
-        // Stop any parallel pack download when worker registration fails.
+        // Stop outstanding work on cancellation or a terminal failure.
         job.abort();
         return false;
       } finally {

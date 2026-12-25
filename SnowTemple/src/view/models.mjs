@@ -70,7 +70,7 @@ export async function loadModels(assets, level = 'high', replacementBodies, sign
 /** Shared stock bodies, needed only when an external character is unavailable. */
 export async function loadStockCharacters(assets, pageSignal) {
   // With no external body, these bytes are the only playable fallback.
-  const deadline = assetDeadline(pageSignal, 20000, 'Stock character request timed out', 30000);
+  const deadline = assetDeadline(pageSignal, 20000, 'Stock character request timed out', 30000, assets.recoveryIdleMs);
   try {
     return await loadModels(assets, 'stock-characters', undefined, deadline.signal, { onProgress: deadline.progress });
   } finally {

@@ -46,6 +46,21 @@ export function protectStatic(scope, files) {
   scope.addEventListener('install', event => event.waitUntil(scope.skipWaiting()));
   scope.addEventListener('activate', event => event.waitUntil(scope.clients.claim()));
 
+  // A wide modulepreload graph can otherwise start dozens of recovery timers
+  // while the files are still waiting for their turn on one HTTP/2 connection.
+  let modules = 0;
+  const queue = [];
+  async function readModule(request, path, record) {
+    if (modules < 6) ++modules;
+    else await new Promise(resolve => queue.push(resolve));
+    try {
+      return await read(request, path, record);
+    } finally {
+      if (queue.length) queue.shift()();
+      else --modules;
+    }
+  }
+
   async function read(request, path, [bytes, integrity, mime]) {
     const local = new AbortController(), remote = new AbortController();
     const cancel = () => { local.abort(); remote.abort(); };
@@ -114,7 +129,9 @@ export function protectStatic(scope, files) {
     const url = new URL(request.url);
     if (url.origin !== origin || !url.pathname.startsWith('/Demo/')) return;
     const path = url.pathname.slice(6);
-    if (Object.hasOwn(files, path)) event.respondWith(read(request, path, files[path]));
+    if (!Object.hasOwn(files, path)) return;
+    const record = files[path];
+    event.respondWith(record[2] === 'text/javascript' ? readModule(request, path, record) : read(request, path, record));
   });
 }
 
