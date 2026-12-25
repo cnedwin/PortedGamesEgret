@@ -9,11 +9,11 @@ export function assetTransport(base, files, request, fallback) {
     if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return;
     const key = url.pathname.slice(root.pathname.length);
     if (!Object.hasOwn(files, key)) return;
-    const [length, version] = files[key];
+    const [length, version, compressed, integrity] = files[key];
     const type = key.endsWith('.glb') ? 'model/gltf-binary' : 'application/octet-stream';
     url.pathname += '.pack';
     url.searchParams.set('pg', version);
-    return { url, length, type };
+    return { url, length, type, compressed, integrity };
   }
 
   async function unpack(response, file, signal) {
@@ -48,10 +48,125 @@ export function assetTransport(base, files, request, fallback) {
     headers.delete('Range');
     headers.delete('If-Range');
     const packed = new Request(file.url, source);
-    const response = await request(packed, { headers });
+    const response = await request(packed, { headers }, file);
     if (response.status !== 200) return response;
     return unpack(response, file, source.signal);
   }
 
   return { fetchAsset, locate, unpack };
+}
+
+// Only the staged loaders supply the third argument, from their embedded file tables.
+// Never relay a caller's URL, headers, or credentials to the secondary host.
+export function recoverPacks(request, folder, env = globalThis) {
+  const origin = 'https://egret.com', root = '/Demo/' + folder;
+  if (env.location?.origin !== origin || !env.location.pathname.startsWith(root) ||
+      env.navigator?.connection?.saveData || !env.AbortSignal?.any ||
+      !('integrity' in env.Request.prototype) || !env.ReadableStream) return request;
+  return async (input, init, file) => {
+    if (!file?.integrity || input.method !== 'GET' || file.url.origin !== origin ||
+        !file.url.pathname.startsWith(root)) return request(input, init);
+    const { signal } = input;
+    signal.throwIfAborted();
+    const primary = new AbortController(), secondary = new AbortController();
+    let pending, deadline, timer;
+    function stop() {
+      clearTimeout(timer);
+      clearTimeout(deadline);
+      secondary.abort();
+    }
+    function alternate() {
+      if (pending || signal.aborted || secondary.signal.aborted) return pending;
+      const url = new URL('/PortedGamesEgret/' + file.url.pathname.slice('/Demo/'.length), 'https://cnedwin.github.io');
+      url.searchParams.set('v', file.integrity.slice(7, 23));
+      deadline = setTimeout(() => secondary.abort(), 15000);
+      // Fetch integrity checks the full alternate copy before exposing its body.
+      // Leave the original request running if Pages is stale or unavailable.
+      pending = request(url, {
+        integrity: file.integrity, signal: env.AbortSignal.any([signal, secondary.signal]),
+        credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', mode: 'cors',
+      }).then(response => {
+        if (response.status !== 200 || !response.body) return;
+        primary.abort();
+        return response;
+      }, () => undefined).finally(() => clearTimeout(deadline));
+      return pending;
+    }
+    // Budget for connection setup plus the expected compressed bytes at 512 KiB/s.
+    timer = setTimeout(alternate, Math.min(6000, 1600 + file.compressed / 524));
+    let local, failure;
+    try {
+      local = await request(input, { ...init, signal: env.AbortSignal.any([signal, primary.signal]) });
+    } catch (error) { failure = error; }
+    if (local?.status !== 200 || !local.body) {
+      clearTimeout(timer);
+      const other = await alternate();
+      signal.throwIfAborted();
+      if (!other && !local) throw failure;
+      return other ?? local;
+    }
+    // Keep streaming directly into the decoder. No clone, tee or whole-file
+    // buffer on the normal path. A 200 may still break after the headers.
+    let reader = local.body.getReader(), consumed = 0, resumed = false;
+    const stream = new ReadableStream({
+      async pull(out) {
+        try {
+          let skip = 0;
+          for (;;) {
+            let chunk;
+            try {
+              chunk = await reader.read();
+              if (chunk.done && consumed !== file.compressed) throw new TypeError('Incomplete asset pack');
+            } catch (error) {
+              if (resumed || signal.aborted || secondary.signal.aborted) throw error;
+              const other = await alternate();
+              signal.throwIfAborted();
+              if (!other) throw error;
+              reader = other.body.getReader();
+              resumed = true;
+              skip = consumed;
+              continue;
+            }
+            if (chunk.done) { stop(); out.close(); return; }
+            // The decoder already saw this exact prefix. Resume
+            // at the byte offset, independent of either host's chunk sizes.
+            if (skip >= chunk.value.length) { skip -= chunk.value.length; continue; }
+            const bytes = skip ? chunk.value.subarray(skip) : chunk.value;
+            consumed += bytes.length;
+            out.enqueue(bytes);
+            return;
+          }
+        } catch (error) { stop(); throw error; }
+      },
+      cancel(reason) {
+        stop();
+        primary.abort();
+        return reader.cancel(reason).catch(() => {});
+      },
+    });
+    return new Response(stream, { headers: local.headers });
+  };
+}
+
+// Small static assets are decoded as a whole by these games. Use integrity on
+// both legs so a stale local JSON or image can never be spliced into a new one.
+export function routePictures(request, game, table, env = globalThis) {
+  const root = '/Demo/' + game + '/';
+  if (env.location?.origin !== 'https://egret.com' || !env.location.pathname.startsWith(root) ||
+      env.navigator?.connection?.saveData || !env.AbortSignal?.any || !('integrity' in env.Request.prototype)) return request;
+  return (input, init, pack) => {
+    if (pack) return request(input, init, pack);
+    const original = input instanceof Request;
+    const url = new URL(original ? input.url : input, env.location.href);
+    const name = url.pathname.slice(root.length);
+    if (url.origin !== env.location.origin || !url.pathname.startsWith(root) ||
+        !Object.hasOwn(table, name) || url.username || url.password ||
+        (original && input.method !== 'GET') || (init?.method ?? 'GET') !== 'GET' ||
+        init?.body != null || init?.headers || (original && !input.headers.keys().next().done) ||
+        init?.integrity || (original && input.integrity) || (init?.mode ?? input.mode) === 'no-cors') {
+      return request(input, init);
+    }
+    const [compressed, integrity] = table[name];
+    return request(new Request(original ? input : url, { ...init, integrity }), undefined, { url, compressed, integrity });
+  };
 }

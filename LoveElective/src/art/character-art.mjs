@@ -151,7 +151,20 @@ function loadImage(url) {
 
 async function loadPortrait(name) {
   if (remake.has(name)) {
-    const fresh = await loadImage(portraitUrl('remake/' + name));
+    const url = portraitUrl('remake/' + name);
+    let fresh = await loadImage(url);
+    // A preloaded image can fail partway through a transfer. The release
+    // transport can recover the same artwork without changing save origins.
+    if (!fresh && name === 'cover' && typeof AbortSignal.timeout === 'function') {
+      try {
+        const response = await fetch(url, { cache: 'reload', signal: AbortSignal.timeout(12000) });
+        if (response.ok) {
+          const object = URL.createObjectURL(await response.blob());
+          try { fresh = await loadImage(new URL(object)); }
+          finally { URL.revokeObjectURL(object); }
+        }
+      } catch { /* Keep the existing local cover as the last fallback. */ }
+    }
     if (fresh) { freshPortraits.add(name); return fresh; }
   }
   return loadImage(portraitUrl(name));

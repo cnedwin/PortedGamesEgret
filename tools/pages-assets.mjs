@@ -7,7 +7,7 @@ import {
 import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { assetTransport } from './pages-transport.mjs';
+import { assetTransport, recoverPacks, routePictures } from './pages-transport.mjs';
 import { snowAssetRoute } from './pages-snow-route.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
@@ -45,17 +45,19 @@ export function adaptWorker(source, files) {
   const call = 'fetch(new URL(shippedGameFile(path), root),';
   const transport = "import { gunzipSync as unpackPages } from './third-party/fflate/index.js';\n" +
     'const pagesAssets = (' + assetTransport + ')(new URL("./web/", import.meta.url), ' +
-    JSON.stringify(files) + ', self.fetch.bind(self), () => unpackPages);\n';
+    JSON.stringify(files) + ', (' + recoverPacks + ')(self.fetch.bind(self), "JY/"), () => unpackPages);\n';
   return transport + replaceOnce(source, call, 'pagesAssets.fetchAsset(new URL(shippedGameFile(path), root),');
 }
 
-export function adaptPage(source, name, files, hero, mirrors) {
+export function adaptPage(source, name, files, hero, mirrors, game, pictures) {
   const depth = posix.dirname(name).split('/').filter(x => x !== '.').length;
   const prefix = '../'.repeat(depth);
   const fallback = "async () => (await import('" + prefix + "../shared/asset-codec/index.js')).gunzipSync";
   const fetch = 'globalThis.fetch.bind(globalThis)';
-  const request = mirrors && Object.keys(mirrors).length
+  const local = mirrors && Object.keys(mirrors).length
     ? '(' + snowAssetRoute + ')(' + fetch + ', ' + JSON.stringify(mirrors) + ')' : fetch;
+  const recover = game ? '(' + recoverPacks + ')(' + local + ', ' + JSON.stringify(game + '/') + ')' : local;
+  const request = pictures ? '(' + routePictures + ')(' + recover + ', ' + JSON.stringify(game) + ', ' + JSON.stringify(pictures) + ')' : recover;
   const body = 'const pagesAssets = (' + assetTransport + ')(new URL("' + (prefix || './') +
     '", location.href), ' + JSON.stringify(files) + ', ' + request + ', ' + fallback + ');\n' +
     'globalThis.fetch = pagesAssets.fetchAsset;';
@@ -69,7 +71,8 @@ export function adaptPage(source, name, files, hero, mirrors) {
 export function packAsset(bytes) {
   const packed = gzipSync(bytes, { level: 9 });
   if (!gunzipSync(packed).equals(bytes)) throw new Error('Lossless round trip failed');
-  return { packed, entry: [bytes.length, digest(bytes).slice(0, 16)] };
+  const integrity = 'sha256-' + createHash('sha256').update(packed).digest('base64');
+  return { packed, entry: [bytes.length, digest(bytes).slice(0, 16), packed.length, integrity] };
 }
 
 export function packSite(directory) {
@@ -79,14 +82,26 @@ export function packSite(directory) {
     throw new Error('Expected an unstamped, disposable Pages export, never a checkout');
   }
   const groups = new Map();
+  const art = new Map();
+  const withArt = new Set(['FiveRegiments', 'SkyboundPress', 'StarBanner', 'LanternShadows', 'OneScroll',
+    'Rally', 'FengshenChronicle', 'NezhaSea', 'LoveElective', 'InquestScrolls', 'PeachCreek']);
   const unreviewed = new Set();
   for (const item of readdirSync(site, { recursive: true, withFileTypes: true })) {
     if (item.isSymbolicLink()) throw new Error('Unexpected symlink in export');
     if (!item.isFile()) continue;
     const [game, ...segments] = relative(site, join(item.parentPath, item.name)).split(sep);
     const name = segments.join('/');
+    const font = game === 'InquestScrolls' && /^assets\/fonts\/build\/blobs\/sha256\/[a-f0-9]{64}$/.test(name);
+    if (font || (withArt.has(game) && /^assets\/[a-zA-Z0-9_./-]+\.(png|webp|jpg|json|tmj)$/.test(name))) {
+      if (game === 'LoveElective' && name !== 'assets/characters/remake/cover.webp') continue;
+      const data = readFileSync(join(site, game, name));
+      if (data.length > 0 && data.length <= 4 * 1024 * 1024) {
+        if (!art.has(game)) art.set(game, Object.create(null));
+        art.get(game)[name] = [data.length, 'sha256-' + createHash('sha256').update(data).digest('base64')];
+      }
+    }
     if (!/\.(?:glb|bin|html)$/i.test(name)) continue;
-    if (!reviewed.has(game)) {
+    if (!reviewed.has(game) && !(withArt.has(game) && name === 'index.html')) {
       if (/\.(glb|bin)$/i.test(name)) unreviewed.add(game);
       continue;
     }
@@ -107,12 +122,12 @@ export function packSite(directory) {
       const path = join(root, name);
       const bytes = readFileSync(path);
       const { packed, entry } = packAsset(bytes);
-      if (game === 'SnowTemple' && packed.length >= 256 * 1024) {
-        mirrors[name + '.pack'] = 'sha256-' + createHash('sha256').update(packed).digest('base64');
-      }
+      // These already have a dedicated, early race on slow connections.
+      const earlyRace = game === 'SnowTemple' && packed.length >= 256 * 1024;
+      if (earlyRace) mirrors[name + '.pack'] = entry[3];
       writeFileSync(path + '.pack', packed, { flag: 'wx' });
       unlinkSync(path);
-      files[game === 'JY' ? name.slice(4) : name] = entry;
+      files[game === 'JY' ? name.slice(4) : name] = earlyRace ? entry.slice(0, 2) : entry;
       summary.raw += bytes.length;
       summary.packed += packed.length;
       summary.count++;
@@ -121,16 +136,17 @@ export function packSite(directory) {
       }
     }
     const count = Object.keys(files).length;
-    if (!count) continue;
-    summary.games[game] = count;
+    if (!count && !art.has(game)) continue;
+    if (count) summary.games[game] = count;
     const pages = game === 'JY' ? ['browser-sw.mjs'] :
       names.filter(n => n === 'index.html' || /^tools\/.*\.html$/.test(n));
     if (game !== 'JY' && !pages.includes('index.html')) throw new Error('Missing entry: ' + game);
     for (const name of pages) {
       const path = join(root, name);
       const source = read(path);
-      const result = game === 'JY' ? adaptWorker(source, files) :
-        adaptPage(source, name, files, game === 'Shanhai' && name === 'index.html', name === 'index.html' ? mirrors : undefined);
+      const result = game === 'JY' ? adaptWorker(source, files) : name === 'index.html' ?
+        adaptPage(source, name, files, game === 'Shanhai', mirrors, game, art.get(game)) :
+        adaptPage(source, name, Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v.slice(0, 2)])));
       summary.overhead += Buffer.byteLength(result) - Buffer.byteLength(source);
       writeFileSync(path, result);
     }
