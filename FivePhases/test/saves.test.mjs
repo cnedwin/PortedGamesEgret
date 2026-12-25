@@ -1,4 +1,4 @@
-// FivePhases has no campaign save: the existing local sound preference is its only persisted state.
+// FivePhases has no campaign save: audio and auto-pass preferences are stored independently.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createAudio} from '../src/view/audio.mjs';

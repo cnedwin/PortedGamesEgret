@@ -251,6 +251,27 @@ try {
     assert.equal(fresh.enemy,'shanjiao');assert.equal(fresh.hp,1000);
     assert.equal(fresh.steps,3);assert.equal(fresh.turn,1);assert.equal(fresh.faults,0);
     assert.deepEqual(fresh.cards,initial.cards);
+
+    // Exercise the same native control players use. Hold an exhausted turn
+    // across the manual switch, an affordable card, and a modal in turn.
+    await tap(desktop,'auto-pass');
+    assert.equal(await desktop.evaluate(()=>localStorage.getItem('fivephases.autoPass')),'0');
+    await desktop.evaluate(()=>{ fivephases.battle.steps=0; });
+    await desktop.waitForTimeout(900);
+    assert.equal((await status(desktop)).turn,1);
+    await desktop.evaluate(()=>{ const b=fivephases.battle,c=b.hand[0];b.energy[c.element]=c.cost; });
+    await tap(desktop,'auto-pass');
+    await desktop.waitForTimeout(900);
+    assert.equal((await status(desktop)).turn,1);
+    await tap(desktop,'hand-details');
+    await until(desktop,()=>fivephases.ui.modalOpen,5);
+    await desktop.evaluate(()=>{ const b=fivephases.battle;b.energy[b.hand[0].element]=0; });
+    await desktop.waitForTimeout(900);
+    assert.equal((await status(desktop)).turn,1);
+    await tap(desktop,'close');
+    await until(desktop,()=>fivephases.battle.turn===2&&!fivephases.busy,15);
+    assert.equal((await status(desktop)).steps,3);
+    ok('auto-pass respects the switch, affordable cards and modals, then advances exactly once');
     ok('prepared settlement sums the best chain and semantic restart resets the run');
   } finally {
     problems.push(...desktop.problems);await desktop.context().close();
@@ -260,6 +281,11 @@ try {
   try {
     await title(mobile);await tap(mobile,'start',true);await idle(mobile);
     assert(await mobile.evaluate(()=>matchMedia('(pointer:coarse)').matches));
+    const pass=await control(mobile,'auto-pass');assert(pass.bounds.height>=44);
+    await tap(mobile,'auto-pass',true);
+    assert.equal(await mobile.evaluate(()=>localStorage.getItem('fivephases.autoPass')),'0');
+    await tap(mobile,'auto-pass',true);
+    if(process.env.PHASE_SHOTS)await mobile.screenshot({path:resolve(process.env.PHASE_SHOTS,'phases-auto.png')});
     const native=await control(mobile,'hand-details');assert(native.bounds.height>=44);
     await twoTaps(mobile,true);await drag(mobile,true);
     await tap(mobile,'hand-details',true);

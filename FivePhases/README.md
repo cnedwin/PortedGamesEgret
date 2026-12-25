@@ -12,6 +12,10 @@ Play through three encounters with 30 cards, elemental bonds, pick-one-of-three 
 
 ## 玩法与操作 · How to play
 
+左下角可切换自动过回合，偏好保存在本机。默认等连锁、抽牌和演出结束，步数用完且无牌可出才自动过回合。想保留可用牌时，仍可直接点「结束回合」。
+
+Toggle Auto-pass at the bottom left. It waits for cascades and draws to finish, and only passes with no moves or playable cards left. End turn manually to save a playable card. The setting is remembered locally.
+
 下半屏的 7×7 消除盘：点一格再点相邻的一格交换，连成三个或以上同色即消除，连锁越长攒的能量越多，也会掉落新卡。上半屏是回合制卡牌对战：用能量从手牌里出牌攻击或防守，按「结束回合」让敌人行动。卡牌按五行结成羁绊，改变你该优先消哪种颜色。三关依次迎战山魈、赤蛟和混沌，每关胜利后从三张奖励卡里选一张。
 
 The lower half is a 7 × 7 board: tap a tile, then a neighbouring one, to swap them; three or more of a colour in a line clear, longer chains charge more energy and drop new cards. The upper half is turn-based card combat: spend energy to play cards from the hand, then press End turn for the enemy to act. Cards form bonds by the five phases, which change which colour you want to match. Three encounters in turn, with a pick of one reward card from three after each win.

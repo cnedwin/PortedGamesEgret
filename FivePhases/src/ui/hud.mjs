@@ -1,3 +1,4 @@
+import { outOfActions } from '../core/auto-pass.mjs';
 // 五行牌阵的原生界面。战斗规则只读；HUD 的状态和操作由入口提供。
 // All visible controls and overlays share the Play game's own display list and semantic tree.
 import { createParagraphCache } from '@egret/engine/paragraph';
@@ -158,12 +159,12 @@ function rewardCard(card,name,x,y,english) {
 const guideLines = [
   ['消除','拖动或点选相邻两格。三个同色即可消除，四连出消行块，五连出彩虹块，L 形出炸弹。'],
   ['出牌','消除积攒对应元素的能量。能量足够时，点牌施放。'],
-  ['步数','每次有效交换消耗一步。敌人倒计时归零时出手。'],
+  ['步数','交换耗一步，敌方倒计时归零时出手。步数用完且无牌可出时自动过回合。点左下角切换。'],
   ['相生','连续打出相生元素的牌，后一张牌的伤害增加 50%。'],
 ];
 
 export function createHud({
-  game, audio, onHint, onConfirm, onDetails, english = false, onCard, onEndTurn, onStart, onReward, onSkip, onRestart, onToggleMute, onGuide,
+  game, audio, autoPass, onHint, onConfirm, onDetails, english = false, onCard, onEndTurn, onStart, onReward, onSkip, onRestart, onToggleMute, onGuide,
 }) {
   const words = forecastWords(english);
   const t = (zh, en) => english ? en : zh;
@@ -291,6 +292,7 @@ export function createHud({
   }
   function bonds(s, start, end) {return (s.battle?.bonds ?? []).slice(start,end).map(x => ((english?bondNames:BOND_LABELS)[x] ?? x)+(s.battle.mastery===x?'↑':'')).join(' · ');}
 
+  const passLabel = () => autoPass.enabled ? t('自动过回合 · 开', 'Auto-pass · On') : t('自动过回合 · 关', 'Auto-pass · Off');
   const combatParts = [
     // Enemy, next action and round share a single tablet clear of the boss's face.
     art('tablet',18,16,346,204),
@@ -313,7 +315,10 @@ export function createHud({
     word('bond-b',346,602,380,32,'',21,{color:C.gold,align:'right'}),
     // Keep the hand inspection action reachable without covering the hero.
     box(18,1529,714,94,[],{color:C.ink}),
-    word('steps',27,1530,233,90,'',26,{...CENTER,bold:true,color:C.gold}),
+    box(21,1530,232,90,[
+      word('steps',0,3,232,41,'',24,{...CENTER,bold:true,color:C.gold}),
+      word('pass-label',0,42,232,42,'',23,{...CENTER}),
+    ],{name:'auto-pass',role:'button',layout:'free',color:C.jade,border:{color:C.edge,width:2}}),
     ...button('hand-details',262,1530,228,90,t('查看手牌','Inspect'),27),
     ...button('end-turn',501,1530,228,90,t('结束回合','End turn'),28,true),
     // Forecast, chain, encounter and attack occupy the same free strip in
@@ -344,6 +349,12 @@ export function createHud({
     'bond-b':{text:s=>bonds(s,3,6),visible:s=>Boolean(bonds(s,3,6))},
     'hand-details':{disabled:s=>!s.hand.length,tap:()=>openDetails()},
     steps:{text:s=>t('剩余步数 ','Moves ')+`${'◆'.repeat(Math.max(0,Math.min(STEPS_PER_TURN,stepCount(s))))}${'◇'.repeat(Math.max(0,STEPS_PER_TURN-stepCount(s)))}`},
+    'pass-label':{text:passLabel,color:()=>autoPass.enabled?C.green:C.dim},
+    'auto-pass':{label:passLabel,tap:()=>{
+      const active=autoPass.toggle();
+      state.bannerText=active?t('无步无牌时自动过','Auto if stuck'):t('手动结束回合','End manually');
+      state.bannerLeft=1.6;
+    }},
     'end-turn':{disabled:actionLocked,tap:()=>onEndTurn?.()},
     hint:{text:s=>s.move?words.next:words.hint,disabled:s=>actionLocked(s)||stepCount(s)<=0,tap:()=>onHint?.()},
     confirm:{visible:s=>Boolean(s.move),disabled:actionLocked,label:s=>s.moveText?.label??words.confirm,tap:()=>onConfirm?.()},
@@ -351,7 +362,7 @@ export function createHud({
     'forecast-origin':{visible:s=>s.inspecting,text:s=>s.moveText?.origin??words.unavailable},
     'forecast-result':{visible:s=>s.inspecting,text:s=>s.moveText?.result??words.again},
     'energy-label':{text:s=>s.move?words.energy:english?'Energy':'五行能量'},
-    banner:{text:s=>s.bannerLeft>0?s.bannerText:stepCount(s)<=0?words.play:words.note,
+    banner:{text:s=>!s.resolving&&outOfActions(s.battle)?(autoPass.enabled?t('无牌可出 · 自动过','Auto-passing'):t('请结束回合','End turn')):s.bannerLeft>0?s.bannerText:stepCount(s)<=0?words.play:words.note,
       visible:s=>!s.inspecting&&!s.cue&&s.chainLeft<=0},
     'attack-cue-panel':{visible:s=>Boolean(s.cue),color:s=>({shanjiao:0x593b26,chijiao:0x21456b,hundun:0x5c3e23})[s.cueBoss]??0x59261e},
     'attack-cue':{text:s=>s.cue,visible:s=>Boolean(s.cue)},

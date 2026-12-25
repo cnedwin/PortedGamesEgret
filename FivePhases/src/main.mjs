@@ -20,6 +20,7 @@ import { createUiTester } from '@egret/engine/ui/testing';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 
 import { BONDS, ENEMIES, addCard, canPlay, createBattle, endTurn, playCard, previewSwap, forecastSwap, movesFrom, nextForecast, rewardChoices, swapAndSettle } from './core/battle.mjs';
+import { createAutoPass } from './core/auto-pass.mjs';
 import { ELEMENT_INFO, ELEMENT_ORDER, STARTER_DECK } from './core/cards.mjs';
 import { loadPortraitAtlas } from './portrait/atlas.mjs';
 import { artUrl } from './view/art-url.mjs';
@@ -49,6 +50,7 @@ const english = new URLSearchParams(location.search).get('lang') === 'en';
 const currentBoss = enemy => english ? bosses[enemy.id].name : enemy.name;
 const audio = createAudio();
 const sequence = createSequence();
+const autoPass = createAutoPass();
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let shakeOn = !reducedMotion.matches;
@@ -942,7 +944,7 @@ async function boot() {
       runtime = made.browser;
       gameScope = made.scope;
       hud = createHud({
-        game: made, audio, onCard: tryPlay,
+        game: made, audio, autoPass, onCard: tryPlay,
         english,
         onHint: hint, onConfirm: confirm, onDetails: () => { boardInput?.cancel(); clearSelection(); }, onEndTurn: tryEndTurn,
         onStart: start, onRestart: start, onReward: chooseReward,
@@ -1107,6 +1109,7 @@ function update(seconds, game) {
     light.tick(dt);
     updatePreview(game);
     sequence.update(dt);
+    if (autoPass.advance(battle, locked(), dt)) tryEndTurn();
     fx.update(dt);
     posePortrait(hero, heroMotion, dt);
     posePortrait(enemy, enemyMotion, dt);
