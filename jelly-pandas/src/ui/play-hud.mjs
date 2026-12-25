@@ -451,7 +451,11 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
         else say(t(ev.key),when,2.6,ev.key==='surge'?'danger':'');
         break;
       case 'hurt':if(gameState.pandas[ev.panda]?.human){hurtUntil=when+.4;mark();}break;
-      case 'down':say(name(SKINS[gameState.pandas[ev.panda].skin])+' '+t('down'),when,3,'danger');break;
+      case 'down':
+        // There is nobody to perform a rescue on the last knockout.
+        if(gameState.state==='play' && gameState.pandas.some(p=>!p.down))
+          say(name(SKINS[gameState.pandas[ev.panda].skin])+' '+t('down'),when,3,'danger');
+        break;
       case 'revived':say(name(SKINS[gameState.pandas[ev.panda].skin])+' '+t('revived'),when,2,'good');break;
       case 'chest':say(t(ev.upgrades===0?'chestXp':'chest'),when,2,'good');break;
       case 'evolve':{const toy=TOYS[ev.toy];say(name(toy.evo)+'!',when,2.6,'good');break;}
@@ -469,7 +473,7 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
     setVisible(boss,!!gameState.boss);
     if(gameState.boss){bossName.set(name(gameState.boss.def));bossHP.set(gameState.boss.hp/gameState.boss.maxHp);}
     setVisible(hint.display,!captured&&gameState.t<=6&&!touch);
-    if(now>announceUntil)setVisible(announcement,false);
+    if(gameState.state==='lost'||now>announceUntil)setVisible(announcement,false);
     const low=!human.down&&human.hp<human.maxHp*.3;
     const fade=Math.max(0,(hurtUntil-now)/.4);
     if(assign(vignette,'alpha',Math.min(1,(low?.3+.13*Math.sin(now*4):0)+fade*.65)))game.invalidate();
