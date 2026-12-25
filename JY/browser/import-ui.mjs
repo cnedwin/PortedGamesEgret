@@ -3,7 +3,7 @@ import { createUiSemantics } from '@egret/engine/ui/semantics';
 import { createBrowserSemantics } from '@egret/engine/web/semantics';
 import { createRpgFrontEnd } from '../web/jyx2/ui/native/front-end.mjs';
 import { createShellWords } from '../web/jyx2/ui/native/words.mjs';
-import { palette, skin, recommendedPlay, refitDecorations, finishView, displayFont } from '../web/jyx2/ui/native/theme.mjs';
+import { palette, skin, startTitle, refitDecorations, finishView, displayFont } from '../web/jyx2/ui/native/theme.mjs';
 import { titleBranding as branding, titleHelpSections, titleArt } from "../web/jyx2/ui/native/branding.mjs";
 import { readPreferences, writePreferences, visualOptions } from '../web/jyx2/ui/native/preferences.mjs';
 import { downloadHostedPack, findHostedPack } from './hosted-pack.mjs';
@@ -179,8 +179,7 @@ function dataScreen() {
 
 async function boot() {
   globalThis.egretLaunch?.stage('assets');
-  const openUi = globalThis.egretLaunch?.withUiFallback?.(play) ?? play;
-  game = await openUi({ ...recommendedPlay, arrange:refitDecorations, parent: holder, background: palette.night, audio: false, semantics,
+  game = await startTitle(play, { arrange:refitDecorations, parent: holder, background: palette.night, audio: false, semantics,
     onFrameTiming(sample) {
       if (!titleTextReady || titleReady || checkingFrame || sample.outcome !== 'submitted') return;
       checkingFrame = true;

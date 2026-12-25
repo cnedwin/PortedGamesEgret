@@ -150,7 +150,7 @@ export function withUiFallback(play) {
   };
 }
 
-const playGames = new Set(['FiveRegiments', 'CanalWatch', 'InquestScrolls', 'LubanBridge', 'NezhaSea', 'OperaDrums', 'TaiwanMahjong', 'JY']);
+const playGames = new Set(['FiveRegiments', 'CanalWatch', 'InquestScrolls', 'LubanBridge', 'NezhaSea', 'OperaDrums', 'TaiwanMahjong']);
 const start = '<!-- egret-launch -->';
 const end = '<!-- /egret-launch -->';
 export function withLaunchCover(html, game) {

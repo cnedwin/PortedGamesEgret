@@ -7,7 +7,7 @@ import { describeSaveSlot } from '../../save-info.mjs';
 import { createRpgFrontEnd } from './native/front-end.mjs';
 import { createShellWords } from './native/words.mjs';
 import { createRuntimeWords } from './native/runtime-words.mjs';
-import { palette, recommendedPlay, refitDecorations } from './native/theme.mjs';
+import { palette, startTitle, refitDecorations } from './native/theme.mjs';
 import { readPreferences, writePreferences, visualStyles, visualOptions } from './native/preferences.mjs';
 import { titleBranding, titleHelpSections, titleArt } from './native/branding.mjs';
 
@@ -65,7 +65,7 @@ export async function showTitle({initial,baseline,autoSave,save,saveError,prefer
   document.documentElement.lang=words.language==='en'?'en':'zh-Hant';
   const semantics=createUiSemantics();
   let projection;
-  const game=await play({...recommendedPlay,parent:holder,background:palette.night,audio:false,semantics,
+  const game=await startTitle(play,{parent:holder,background:palette.night,audio:false,semantics,
     onFrameTiming(sample){
       if(!prepared||finished||sample.outcome!=='submitted')return;
       prepared=false;
