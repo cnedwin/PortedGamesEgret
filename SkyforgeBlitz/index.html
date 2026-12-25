@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <title>天穹轰炸：奥术铁砧 · Skyforge Blitz</title>
-  <meta name="description" content="基于白鹭引擎 7.3.1 的欧美潮玩风格 2.5D 立体破坏弹道射击游戏：角度力度风偏博弈、CT 行动队列、三叉戟挖坑秒杀与巨型机械熔岩龙首领战。">
+  <meta name="description" content="基于白鹭引擎 7.5.0 的欧美潮玩风格 2.5D 立体破坏弹道射击游戏：角度力度风偏博弈、CT 行动队列、三叉戟挖坑秒杀与巨型机械熔岩龙首领战。">
   <meta name="theme-color" content="#0b1222">
 <!-- egret-launch -->
 <script>(function launch(zh, en, base, glow, light) {
@@ -161,7 +161,7 @@
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const source = query.has('source') || (local && !query.has('bundle'));
     try {
-      await import(source ? './src/main.mjs' : './bundle/game.mjs?v=fbbc003566d99045');
+      await import(source ? './src/main.mjs' : './bundle/game.mjs?v=4cb46c6d71e15563');
     } catch (error) {
       globalThis.egretLaunch?.fail();
       console.warn('Launch failed', error);

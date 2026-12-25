@@ -6,7 +6,7 @@ export const WORDS = {
   logo: { zh: '天穹轰炸', en: 'SKYFORGE BLITZ' },
   edition: { zh: '奥 术 铁 砧', en: 'ARCANE ANVIL' },
   docTitle: { zh: '天穹轰炸：奥术铁砧 · Skyforge Blitz', en: 'Skyforge Blitz' },
-  subtitle: { zh: '欧美潮玩 2.5D 立体破坏弹道对战 · 白鹭 7.3.1', en: '2.5D Stylized Destructible Artillery · Egret 7.3.1' },
+  subtitle: { zh: '欧美潮玩 2.5D 立体破坏弹道对战 · 白鹭 7.5.0', en: '2.5D Stylized Destructible Artillery · Egret 7.5.0' },
   stage: { zh: '天穹轰炸：奥术铁砧', en: 'Skyforge Blitz' },
 
   // 主菜单与导航

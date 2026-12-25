@@ -145,3 +145,17 @@ export function seal(g, kind, x, y, s, color, inset) {
     for (const r of [18,14,10,6,3]) dot(r === 6 || r === 14 ? inset : color,0,0,r);
   }
 }
+
+const shieldRim = [
+  {offset:0, color:0x164861}, {offset:.78, color:0x081730},
+  {offset:.78, color:0x98faff}, {offset:1, color:0x259ab9}
+];
+
+// A hard inner rim separates the split shield from bright terrain at small sizes.
+export function shieldBadge(g, x, y, radius, color, ink) {
+  const smoothing = g.smoothing;
+  g.smoothing = .5;
+  g.beginRadialGradientFill(x, y, radius, shieldRim).drawCircle(x, y, radius).endFill();
+  seal(g, 'shield', x, y, radius * .034, color, ink);
+  g.smoothing = smoothing;
+}
