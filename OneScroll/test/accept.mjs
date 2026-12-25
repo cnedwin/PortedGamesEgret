@@ -185,6 +185,17 @@ try {
     'A full cover should suspend hidden 3D rendering');
   checks.push([true, 'Title loads its cover and renders in a 400 × 860 touch viewport']);
 
+  for (const name of (english ? ['Begin', 'Mute', 'Chinese'] : ['展 开 游 记', '静音', 'English'])) {
+    await page.keyboard.press('Tab');
+    await page.waitForFunction(label => {
+      const id = document.activeElement.getAttribute('aria-activedescendant');
+      return id && document.getElementById(id)?.getAttribute('aria-label') === label;
+    }, name, { timeout: 5000 });
+  }
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLCanvasElement), false);
+  checks.push([true, 'Tab visits each available cover action once and leaves the canvas']);
+
   await page.touchscreen.tap(200, 709);
   await waitFor('Tap on 展开游记', () => window.__scrollReadout().mode === 'game');
   await waitFor('The river ambience and guqin-xiao score are playing', () => {
@@ -194,6 +205,17 @@ try {
   await waitFor('Arrival glide completes', () => window.__scrollReadout().zoom > .999);
   await capture('01b-first-view.png');
   const quay = await readout();
+  await page.keyboard.press('j');
+  await waitFor('J opens the journal', () => window.__scrollReadout().journal);
+  await page.keyboard.press('Tab');
+  await waitFor('Tab opens the seal album', () => window.__scrollReadout().journalTab === 'seals');
+  await page.keyboard.press('Tab');
+  await waitFor('Tab returns to the journal', () => window.__scrollReadout().journalTab === 'notes');
+  await page.keyboard.press('Escape');
+  await waitFor('Escape returns to the quay', () => !window.__scrollReadout().journal);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLCanvasElement), false);
+  checks.push([true, 'Tab switches journal pages and returns to browser navigation after Escape']);
   await page.touchscreen.tap(348,66);
   await waitFor('Open the journal',()=>window.__scrollReadout().journal);
   await page.touchscreen.tap(254, 572);

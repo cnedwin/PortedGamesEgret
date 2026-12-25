@@ -482,6 +482,15 @@ export function createScrollUI(game, actions, savedLeaf) {
   const journalPortalBtn = button(journalRows, english ? 'Portrait' : `${TRAVELER_NAME}小像`, 145, 572, 136, actions.portrait, true);
   const journalTabBtn = button(sheet, '风物印谱', 254, 572, 78, actions.journalTab);
 
+  // Keep plain Tab for the next cover choice or an open journal. The last
+  // choice, modified Tab and ordinary exploration leave focus to the browser.
+  game.scope.use({ dispose: game.keys.claim('tab', () => {
+    if (game.keys.down('ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight',
+      'ControlLeft', 'ControlRight', 'MetaLeft', 'MetaRight')) return false;
+    if (title.parent) return selected < commands.length - 1;
+    return Boolean(overlay.parent && journalTabBtn.face.parent);
+  }) });
+
   const sealAlbum = node(sheet);
   const sealCards = SEALS.map((entry, idx) => {
     const col = idx % 2, row = Math.floor(idx / 2);
