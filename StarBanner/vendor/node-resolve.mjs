@@ -31,7 +31,8 @@ export const MAP = {
   "@egret/engine/ui/semantics": "./engine/dist/semantics.js",
   "@egret/engine/web/semantics": "./engine/dist/web/semantics.js",
   "@egret/engine/animation": "./engine/dist/animation/index.js",
-  "@egret/engine/ui/testing": "./engine/dist/ui/testing.js"
+  "@egret/engine/ui/testing": "./engine/dist/ui/testing.js",
+  "@egret/engine/shader2d": "./engine/dist/web/shader2d.js"
 };
 export function resolve(specifier, context, next) {
   const file = MAP[specifier];

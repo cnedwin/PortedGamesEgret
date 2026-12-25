@@ -2,6 +2,7 @@ import { createScratchCanvas } from './ui/scratch-canvas.mjs';
 // The battle HUD: native Egret controls, atlas labels, portraits and pooled world markers.
 // The rules and action order live in play.mjs; this layer only draws them and forwards orders.
 import { Sprite } from '@egret/engine';
+import { createShader2D, createShaderMaterial2D } from '@egret/engine/shader2d';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { t, say } from './i18n.mjs';
 import { UNITS, BUILDINGS } from './sim/units.mjs';
@@ -49,7 +50,26 @@ function hintGeometry(text, available, unit) {
   return { width, height: Math.max(24 * unit, lines * size * 1.25 + 8 * unit) };
 }
 
+// Keep the team border and HP text independent. A wounded portrait fades
+// towards an ink print with a vermilion edge, without a flashing overlay.
+const wounded = createShader2D({
+  name: 'wounded-portrait',
+  uniforms: { injury: { type: 'float', value: 0 } },
+  fragment: `vec4 customFragment(vec4 color, vec2 uv) {
+    float grey = dot(color.rgb, vec3(0.30, 0.59, 0.11));
+    vec2 edge = abs(uv - vec2(0.5));
+    float rim = smoothstep(0.28, 0.5, max(edge.x, edge.y));
+    vec3 ink = mix(color.rgb, vec3(grey), injury * 0.75);
+    return vec4(mix(ink, vec3(0.87, 0.12, 0.09), rim * injury * 0.86), color.a);
+  }`
+});
+
+export function portraitInjury(hp, hidden = false) {
+  return hidden || !Number.isFinite(hp) ? 0 : clamp(1 - hp / 50, 0, 1);
+}
+
 export function createHud(host, { onButton, touch = false }) {
+  const ink = createShaderMaterial2D(host.game.scope, { shader: wounded });
   const root = host.game.scope.use(new Sprite());
   host.game.stage.addChildAt(root, 0);
   const groups = new Map();
@@ -114,11 +134,15 @@ export function createHud(host, { onButton, touch = false }) {
     }
     return handle;
   }
-  function face(kit, model, box, team) {
+  function face(kit, model, box, team, injury) {
     kit.panel({ ...box, fill: C.pale, border: { color: team, width: 2 * layout.unit }, radius: 9 * layout.unit });
     if (model) {
       const edge = 3 * layout.unit;
-      kit.image({ source: PORTRAIT(model), ...rect(box.x + edge, box.y + edge, box.width - 2 * edge, box.height - 2 * edge) });
+      const portrait = kit.image({ source: PORTRAIT(model), ...rect(box.x + edge, box.y + edge, box.width - 2 * edge, box.height - 2 * edge) });
+      if (injury > 0) {
+        portrait.root.material = ink;
+        portrait.root.setShaderParameter('injury', injury);
+      }
     } else label(kit, '♜', box, 25, C.ink, { align: 'center' });
   }
   function meter(kit, box, fraction, fill, fromRight = false) {
@@ -217,7 +241,7 @@ export function createHud(host, { onButton, touch = false }) {
       const box = rect(x, cardY, cardW, cardH);
       card(kit, box, current === side ? team : undefined, { block: true });
       const edge = 6 * u, portraitW = (narrow ? 29 : 43) * u;
-      face(kit, p.commander, rect(side ? x + cardW - edge - portraitW : x + edge, cardY + edge, portraitW, portraitW), team);
+      face(kit, p.commander, rect(side ? x + cardW - edge - portraitW : x + edge, cardY + edge, portraitW, portraitW), team, portraitInjury(p.hp, p.unknown));
       const infoX = side ? x + edge : x + 2 * edge + portraitW;
       const infoW = cardW - 3 * edge - portraitW;
       const align = side ? 'right' : 'left';
@@ -279,7 +303,7 @@ export function createHud(host, { onButton, touch = false }) {
     layout.unitTop = y;
     card(kit, rect(x, y, w, h), team);
     const p = (narrow ? 43 : 51) * u, contentX = x + p + 13 * u, contentW = w - p - 20 * u;
-    face(kit, unit.type === 'commander' ? unit.commander : unit.type, rect(x + 6 * u, y + 6 * u, p, p), team);
+    face(kit, unit.type === 'commander' ? unit.commander : unit.type, rect(x + 6 * u, y + 6 * u, p, p), team, portraitInjury(unit.hp));
     label(kit, title, rect(contentX, y + 4 * u, contentW, 17 * u), 14, team, { semanticId: 'unit' });
     meter(kit, rect(contentX, y + 22 * u, contentW, 7 * u), unit.hp / 100, C.green);
     label(kit, stats, rect(contentX, y + 30 * u, contentW, 25 * u), 11, C.ink, { wrap: true, semanticId: 'unit-stats' });
@@ -305,7 +329,7 @@ export function createHud(host, { onButton, touch = false }) {
     const vsW = 32 * u, sideW = (w - vsW - 18 * u) / 2;
     function side(who, dmg, crit, teamValue, damageLabel, sx, role) {
       const team = TEAM(teamValue), p = (narrow ? 31 : 35) * u;
-      face(kit, who.model, rect(sx, y + 6 * u, p, p), team);
+      face(kit, who.model, rect(sx, y + 6 * u, p, p), team, portraitInjury(who.hp));
       label(kit, who.name, rect(sx + p + 5 * u, y + 5 * u, sideW - p - 7 * u, 19 * u), 12, team, { semanticId: 'forecast-' + role });
       label(kit, `♥ ${who.hp}`, rect(sx + p + 5 * u, y + 22 * u, sideW - p - 7 * u, 15 * u), 12, C.ink, { semanticId: 'forecast-hp-' + role });
       label(kit, damageLabel, rect(sx, y + 39 * u, sideW, 16 * u), 11, C.soft, { semanticId: 'forecast-label-' + role });
@@ -739,6 +763,7 @@ export function createHud(host, { onButton, touch = false }) {
       for (const entry of [...badgeActive.values(), ...badgeFree, ...floatPool]) entry.kit.dispose();
       badgeActive.clear(); badgeFree.length = floatPool.length = toastQueue.length = 0;
       root.dispose();
+      ink.dispose();
       host.requestPublish?.();
     }
   };

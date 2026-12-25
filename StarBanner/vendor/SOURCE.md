@@ -1,7 +1,7 @@
 # Vendored engine
 
-- Egret Engine community rebuild, commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`, copied by `tools/vendor-game.mjs`.
-- Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgpu/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/audio`, `@egret/engine/web/audio`, `@egret/engine/input/gamepad`, `@egret/engine/web/gamepad`, `@egret/engine/input/hover`, `@egret/engine/web/hover`, `@egret/engine/ui/semantics`, `@egret/engine/web/semantics`, `@egret/engine/animation`, `@egret/engine/ui`, `@egret/engine/ui/testing`. Only the JavaScript files they import are kept; source maps and declarations are left out.
+- Egret Engine community rebuild, commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`, copied by `tools/vendor-game.mjs`.
+- Entries: `@egret/engine`, `@egret/engine/world3d`, `@egret/engine/webgpu/world3d`, `@egret/engine/webgl2/world3d`, `@egret/engine/kit`, `@egret/engine/web/kit`, `@egret/engine/audio`, `@egret/engine/web/audio`, `@egret/engine/input/gamepad`, `@egret/engine/web/gamepad`, `@egret/engine/input/hover`, `@egret/engine/web/hover`, `@egret/engine/ui/semantics`, `@egret/engine/web/semantics`, `@egret/engine/animation`, `@egret/engine/ui`, `@egret/engine/ui/testing`, `@egret/engine/shader2d`. Only the JavaScript files they import are kept; source maps and declarations are left out.
 - Third-party packages, copied with their own licences: `robust-predicates` (Unlicense).
 - First-party engine code: Apache-2.0, see `LICENSE` and `NOTICE`.
 - In a page: add `vendor/importmap.json` to the import map, or load `vendor/importmap.js` first. In Node: `node --import ./vendor/node-register.mjs`.
