@@ -13,6 +13,7 @@ import { createActionControl, createControlKeys, createRangeControl } from '@egr
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
 import { FLAG_RED, FONT, INK, PAPER, SAFFRON, SANS, CONTROL, TURQUOISE, controlScale } from './kit.mjs';
 import { glyph, diamond } from './engraving.mjs';
+import { CALLS, relayPrompt, zoneStart } from '../play/relay.mjs';
 import { trail } from '../play/dispatch.mjs';
 import { SPEAKERS } from '../play/story.mjs';
 
@@ -104,6 +105,40 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
   location.graphics.lineStyle(2, PAPER).beginFill(FLAG_RED).drawCircle(0, 0, 5).endFill().lineStyle(0);
   const place = await kit.label(routeHolder, '', { x: 58, y: 5, size: 23, maxWidth: 205, color: PAPER, weight: 700 });
   const next = await kit.label(routeHolder, '', { x: 58, y: 36, size: 17, color: SAFFRON, family: SANS, maxWidth: 175 });
+  const relayPanel = routeHolder.addChild(scope.use(new Sprite()));
+  relayPanel.visible = false;
+  relayPanel.graphics.beginFill(INK, .92).drawRoundRect(0, 0, 260, 36, 7).endFill()
+    .beginFill(PAPER, .32).drawRect(10, 30, 240, 3).endFill()
+    .beginFill(TURQUOISE).drawRect(10 + 240 * zoneStart, 30, 240 * (1 - zoneStart), 3).endFill();
+  const cursor = relayPanel.addChild(scope.use(new Sprite()));
+  diamond(cursor.graphics, 0, 31, 5, SAFFRON);
+  const calls = CALLS.map((_, i) => {
+    const dot = relayPanel.addChild(scope.use(new Sprite()));
+    dot.x = 15 + i * 16; dot.y = 15;
+    return dot;
+  });
+  const relayLine = await kit.label(relayPanel, '', { x: 57, y: 3, size: 18, weight: 600,
+    maxWidth: 196, color: PAPER, family: SANS });
+  let lastCue = '', previousCall;
+  function showRelay(cue) {
+    relayPanel.visible = Boolean(cue);
+    next.display.visible = !cue || relayPanel.y > 80;
+    if (!cue) return;
+    cursor.x = 10 + cue.progress * 240;
+    if (previousCall?.index === cue.index && previousCall.state === cue.state && previousCall.hits === cue.hits) return;
+    previousCall = cue;
+    lastCue = relayPrompt(cue, english, touch);
+    void relayLine.set(lastCue);
+    calls.forEach((dot, i) => {
+      dot.graphics.clear();
+      const color = cue.hits & (1 << i) ? TURQUOISE : i === cue.index ? SAFFRON : PAPER;
+      dot.alpha = i < cue.index && !(cue.hits & (1 << i)) ? .25 : 1;
+      diamond(dot.graphics, 0, 0, i === cue.index ? 7 : 4, color);
+    });
+  }
+  kit.own(semantics.add({ id: 'hud-relay', parent: HUD_SEMANTICS, role: 'status',
+    describe: () => ({ name: lastCue, hidden: !root.visible || !relayPanel.visible, bounds: semanticBoundsOf(relayPanel) })
+  }));
   function paintRoute(s) {
     distanceBar.scaleX = Math.max(0, Math.min(1, s / length));
     location.x = 16 + routeWidth * distanceBar.scaleX;
@@ -429,6 +464,7 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
     size(routeHolder, left, top);
     size(pause.root, right - CONTROL * f, top);
     const free = (right - left) / f, narrowTop = free < 598;
+    relayPanel.y = narrowTop ? 34 : 91;
     size(teaHolder, narrowTop ? right - teaWidth * f : right - (CONTROL + teaWidth + 11) * f,
       narrowTop ? top + 98 * f : top);
     if (touch) {
@@ -479,7 +515,8 @@ export async function createHud(game, scope, kit, { english=false, font, fontPag
         layout(game.screen);
       }
     },
-    update(seconds, { s, kmh, cargo, capacity, odometerKm, drive, order, pace }) {
+    update(seconds, { s, kmh, cargo, capacity, odometerKm, drive, order, pace, relay }) {
+      showRelay(relay);
       const indicator = drive?.gear ?? 'N';
       if (indicator !== lastGear) gear.text = lastGear = indicator;
       const road = pace ? (english ? 'Cruise ' : '定速 ') + pace : surfaceNotice(drive, english);

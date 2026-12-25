@@ -18,6 +18,7 @@ import { createConvoy } from './play/convoy.mjs';
 import { createEffects } from './play/effects.mjs';
 import { CONTRACTS, TYRES, canChange, canRepair, driveLeg, trailText, loadStageData, newStage, settle, statusFor, timeLimit } from './play/dispatch.mjs';
 import { createLens, VIEWS } from './play/lens.mjs';
+import { answerCall, relayCue, CALLS } from './play/relay.mjs';
 import { pacePedal } from './play/pace.mjs';
 import { createDriveInput } from './play/input.mjs';
 import { EVENT_LINES, ROAD_LINES, STATION_LINES, ending } from './play/story.mjs';
@@ -216,6 +217,10 @@ ui.projection = ui.game.scope.use(createBrowserSemantics({
   label: english ? 'Tea Horse Road' : '茶马古道 · Tea Horse Road', onError: (cause) => console.warn('semantics', cause)
 }));
 markers = createMarkers(ui.overlay, camera, { sceneCanvas: canvas,
+  calls: CALLS.map(({ s, min, max }) => {
+    const [x, y, z] = pointAt(s), [dx, dz] = directionAt(s);
+    return { x: x - dz * 4.5, y: y + 3.3, z: z + dx * 4.5, zh: min + '–' + max };
+  }),
   stations: landmarks.stations.map((station, index) => ({ x: station.x, y: station.y, z: station.z, s: STATIONS[index].s, zh: english ? station.english : station.name })),
   followers: convoy.trucks.slice(1).map((truck, i) => ({ node: truck.model.root, zh: english ? ['Drolma', 'Master'][i] : ['卓玛', '老马锅头'][i] }))
 });
@@ -345,9 +350,9 @@ async function updatePlace(overlay = hud) {
   await overlay.setPlace(names[i], english ? next?.english : next?.name, Math.max(0, (next?.s ?? 0) - convoy.lead.s));
 }
 
-function updateHud(seconds, overlay = hud) {
+function updateHud(seconds, overlay = hud, relay = currentCall()) {
   const lead = convoy.lead;
-  overlay?.update(seconds, { s: lead.s, kmh: Math.abs(lead.vehicle.speed) * 3.6, cargo: convoy.cargo, capacity: convoy.capacity, odometerKm: odometer / 1000, drive: lead.driveState, order: statusFor(stage), pace: pace.target });
+  overlay?.update(seconds, { relay, s: lead.s, kmh: Math.abs(lead.vehicle.speed) * 3.6, cargo: convoy.cargo, capacity: convoy.capacity, odometerKm: odometer / 1000, drive: lead.driveState, order: statusFor(stage), pace: pace.target });
 }
 
 /** Say a line in the subtitles. */
@@ -361,11 +366,26 @@ function sayEvent(kind) {
   say(list[turn], 4);
 }
 
+function currentCall() {
+  const lead = convoy.lead;
+  return relayCue(stage, lead.s, lead.vehicle.speed * 3.6, roadSample.d);
+}
+
 function honk() {
   if (state !== 'drive' || paused) return;
   sound.play('horn', convoy.lead.chassis.position, { volume: 0.9 });
   input.rumble(0.3, 150);
   threats.horn();
+  const lead = convoy.lead;
+  const award = answerCall(stage, lead.s, lead.vehicle.speed * 3.6, roadSample.d);
+  if (award) {
+    const perfect = award > 2;
+    say({ who: 'drolma',
+      zh: perfect ? '三处都听见了！到驿一共加赏 10 茶票。' : '后车收到！到驿加赏 2 茶票。',
+      en: perfect ? 'All three calls! Ten extra vouchers at the post.' : 'Heard you! Two extra vouchers at the post.'
+    }, 2.5);
+    sound.play('arrive', null, { volume: 0.35 });
+  }
 }
 function nextView() {
   lens.next();
@@ -799,6 +819,8 @@ async function stationCard(index) {
       { kind: 'title', zh: english ? station.english : station.name, en: station.english },
       { kind: 'text', zh: english ? line.en : line.zh },
       { kind: 'text', zh: english ? `${cargo} bundles · +${journey.bill?.reward ?? 0} vouchers · ${journey.bill?.seals ?? 0} seals` : `送到 ${cargo} 捆  ·  进账 ${journey.bill?.reward ?? 0} 茶票  ·  本段路印 ${journey.bill?.seals ?? 0}` },
+      ...(journey.bill?.relay ? [{ kind: 'note', zh: english ? 'Includes +' + journey.bill.relay + ' for horn calls' :
+        '含鸣笛接力加赏 ' + journey.bill.relay + ' 茶票' }] : []),
       ...(journey.bill?.trail ? [{kind:'trail',zh:trailText(journey.bill.trail,english),strip:journey.bill.trail.strip,english}] : []),
       { kind: 'note', zh: english ? "Progress saved at this post" : `已存档  ·  Saved    /    ${line.en}` },
       { kind: 'buttons', items: [
@@ -1068,13 +1090,14 @@ function tick(dt) {
   effects.update(elapsed, camera, biome);
   waters.update(elapsed, pos);
   sound.update(step, { snow: biome[2] });
-  if (state === 'drive' || state === 'station') markers.update(nextStation, lead.s);
+  const relay = state === 'drive' ? currentCall() : null;
+  if (state === 'drive' || state === 'station') markers.update(nextStation, lead.s, relay?.index);
   placeTimer -= step;
   if (placeTimer <= 0) {
     placeTimer = 1;
     if (state === 'drive' && !paused) void updatePlace();
   }
-  if (!paused && state !== 'opening' && state !== 'title') updateHud(step);
+  if (!paused && state !== 'opening' && state !== 'title') updateHud(step, hud, relay);
   input.endFrame();
 }
 

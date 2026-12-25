@@ -1,5 +1,11 @@
 # 品质验收 · Quality — Tea Horse Road · 茶马古道
 
+## 7.5.0 · 鸣笛接力 / Caravan calls
+
+macOS，87 项 Node 测试和引擎检查通过。Edge 生产包使用触屏模拟与 H 键完成三次应答，弯道间用游戏自带的辅助转向和加速仿真。车队抵达溪畔驿，72 捆茶、两枚路印，存档收入 102 茶票，已含三次应答的 10 票。未测手机真机。
+
+All 87 Node tests and the engine check passed on macOS. In the production bundle, Edge emulated touch and the H key answered all three calls. The game’s assisted steering and accelerated simulation drove between calls. Creek Post saved 72 bundles, two seals and 102 vouchers, including ten for all three calls. No physical phone run.
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 Windows、Node 26.7，新增英文选项保留存档键、开场英文断行和并发程序失败收尾测试，共 83/83。`node tools/quality.mjs TeaHorseRoad --native-gpu --no-write` 使用 Chrome 159、WebGL2 和 RTX 5090 Laptop，16 个自动项中 14 项通过，包括 I1 和 E2。英文入口、标题、货单、摄影、暂停与英文操作名做了浏览器检查。拦截 20 份资源时出现重试入口，未捕获错误为零。另测整组场景缺失时用简化模型继续、恢复网络后重试。未复核真机与实际网络。
