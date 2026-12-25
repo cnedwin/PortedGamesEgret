@@ -1,3 +1,4 @@
+import {cityLesson} from './city-lesson.mjs';
 import {fairMapInfo} from './native-fair.mjs';
 import {inlay} from './lacquer.mjs';
 // Native, retained city/army side sheet, journal and transient game feedback.
@@ -146,6 +147,31 @@ export function buildRealmSheet(app,section,layout,onTab) {
     spec.body.unshift(actions);
     if(info)spec.body.push(title(info.title),note(info.detail,3));
   }
+  const lesson=city && spec.mine && cityLesson(app,sel.node,section);
+  if(lesson){
+    const advance=()=>{
+      if(lesson.action==='clock')app.setPaused(!app.paused);
+      else onTab(lesson.action);
+    };
+    const skip=()=>{
+      app.firstMonth.dismissed=true;
+      app.hud.refresh(true);
+    };
+    // Keep the first usable quote above the fold. The city sheet replaces
+    // the floating map coach while selected, so it needs its own skip action.
+    const choosing=section==='works'&&lesson.action==='works';
+    if(choosing){
+      spec.body.shift();
+      const candidate=spec.body.find(part=>part?.name==='work-'+lesson.kind);
+      if(candidate)candidate.color=C.red;
+    }
+    spec.body.unshift(
+      row([choosing?txt(word('1/3 · 核对花费与工期','1/3 · Review the cost'),{height:48,color:C.gold,bold:true,size:14})
+        :c.action('lesson-next',lesson.label,advance,{main:true}),
+        c.action('lesson-skip',word('跳过引导','Skip guide'),skip,{width:88,size:13})]),
+      choosing?null:note(lesson.detail,3,C.gold)
+    );
+  }
   const body=spec.body.flat().filter(Boolean).map((p,i)=>p.name?p:{...p,name:'side-row-'+i});
   const root=column([head,tabRow,column(body,{name:'realm-body',scroll:'vertical',height:'fill',padding:2,gap:5})],{name:'realm-shell',anchor:layout.portrait?'bottom':'top-left',x:layout.portrait?0:6,y:layout.portrait?4:layout.top+6,width:layout.width,height:layout.height,padding:6,gap:4,card:true,color:C.ink,border:{color:C.frame,width:2}});
   return {description:{label:spec.heading,skin,root},bind:c.bind};
@@ -164,11 +190,11 @@ export function createNativeRealmHud(app,host) {
     const key=app.sel.node??app.sel.army, identity=app.sel.node?'city:'+key:'army:'+key;
     const sameSelection=identity===lastSel;
     if(!sameSelection){section='overview';lastSel=identity;}
-    const sel=app.sel,st=app.state,stamp=JSON.stringify([identity,section,getLanguage(),st.day,sel.node?st.nodes[key]:st.armies[key],app.mode?.kind,st.factions[st.player].coin,app.dialogOpen,gutter]);
+    const sel=app.sel,st=app.state,stamp=JSON.stringify([identity,section,getLanguage(),st.day,sel.node?st.nodes[key]:st.armies[key],app.mode?.kind,st.factions[st.player].coin,app.dialogOpen,app.firstMonth,app.paused,gutter]);
     if(!force&&sideKey===stamp)return;
     // A newly mustered army has different actions and its own scroll position.
     const focus=sameSelection?(requestedFocus??side?.focused):null;
-    const offset=sameSelection?(side?.scroll('realm-body')?.offset??0):0;
+    const offset=sameSelection&&!requestedFocus?(side?.scroll('realm-body')?.offset??0):0;
     const built=buildRealmSheet(app,section,gutter,selectTab);
     side?.close();side=game.show(built.description,{bind:built.bind,paragraphCache:host.paragraphCache,gamepad:true});
     inlay(game,side,{'realm-shell':'board','realm-tour':'minor','realm-fair':'red'});
@@ -216,7 +242,11 @@ export function createNativeRealmHud(app,host) {
     const rect=view?.visibleRect(name);if(!rect)return [];
     const p=game.fromStage(rect.x,rect.y);return [{x:p.x,y:p.y,width:rect.width,height:rect.height}];
   });
-  return {refresh,showTip,toast,clearTransient,armyStatus,occlusionRects,stepTab,get view(){return side;},get journal(){return journal;},close(){off();closeSide();journal?.close();tip?.close();}};
+  function reviewCity(){
+    closeSide();
+    refresh(true);
+  }
+  return {reviewCity,refresh,showTip,toast,clearTransient,armyStatus,occlusionRects,stepTab,get view(){return side;},get journal(){return journal;},close(){off();closeSide();journal?.close();tip?.close();}};
 }
 export function nativeTipFor(app,info){
   const s=app.state;if(!s||!info)return null;

@@ -158,6 +158,8 @@ export const WORDS = {
   shotsLeft: { zh: '剩余弹药 {left}/{max}', en: 'SHOTS {left}/{max}' },
   touchFire: { zh: '按住蓄力', en: 'HOLD TO FIRE' },
   holdFire: { zh: '按住蓄力开火 (Space)', en: 'HOLD TO FIRE (Space)' },
+  powerRise: { zh: '蓄满后保持', en: 'Stops at full power' },
+  powerFull: { zh: '满力已稳住', en: 'Full power held' },
   releaseFire: { zh: '松手发射！', en: 'RELEASE TO FIRE!' },
   trackFire: { zh: '发射', en: 'Fire' },
   trackPass: { zh: '跳过', en: 'Pass' },

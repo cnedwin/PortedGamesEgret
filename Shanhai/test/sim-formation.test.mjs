@@ -68,3 +68,33 @@ test('a pressured caller backs out between casts while a guard holds its ground'
   assert.ok(caller.x<-2.6&&Math.abs(guard.x-1.61)<.001);
   assert.ok(Math.abs(caller.angle-Math.PI/2)<.001,'still faces the player');
 });
+
+test('follow-up arrows shorten their tell without drifting from animation or retargeting the dodge',()=>{
+  for(const [room,moveNo,duration] of [[0,0,.86],[1,0,.79],[1,1,.74]]){
+    const s=encounter(),e=s.enemies[1];
+    s.enemies=[e];
+    // Place the same archer and player seven units apart in each room.
+    const z=room?38:52;
+    Object.assign(s.player,{z});
+    Object.assign(e,{room,z:z-7,cooldown:0,moveNo});
+    s.room=room;
+    advanceEnemies(s);
+    const h=s.hazards[0];
+    assert.equal(h?.kind,'line');
+    assert.ok(Math.abs(h.duration-duration)<1e-8);
+    assert.equal(e.windupMax,h.duration);
+    assert.equal(h.t,h.duration);
+    const angle=h.angle;
+    s.player.x=2;
+    resolveHazards(s);
+    for(let i=0;i<60&&s.hazards.length;i++){
+      advanceEnemies(s);
+      resolveHazards(s);
+      assert.equal(h.angle,angle);
+      assert.equal(e.windup===0,!s.hazards.length);
+    }
+    assert.equal(s.hazards.length,0);
+    assert.equal(s.player.hp,s.player.maxHp);
+    assert.ok(e.attack>0);
+  }
+});

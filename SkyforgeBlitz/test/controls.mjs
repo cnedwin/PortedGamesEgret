@@ -68,10 +68,27 @@ try {
   await page.reload();
   await deploy();
   await charge();
+  const waitFull = () => until(page, () => window.egretGame.app.aimPreviewState?.power === 100, 10);
+  await waitFull();
+  await page.waitForTimeout(450);
+  const full = await state();
+  check(full.shots === 0 && full.preview.power === 100, 'touch holds full power without rebounding or auto-fire');
   await send('touchEnd');
   await until(page, () => window.egretGame.app.match.stats.shotsFired > 0, 5);
   const held = await state();
-  check(held.shots === 1 && held.power >= 25, 'release after charging fires exactly once');
+  check(held.shots === 1 && held.power === 100, 'release after charging fires exactly once at full power');
+
+  await page.reload();
+  await deploy();
+  await page.keyboard.down('Space');
+  await waitFull();
+  await page.waitForTimeout(450);
+  const keyed = await state();
+  check(keyed.shots === 0 && keyed.preview.power === 100, 'Space holds at full power too');
+  await page.keyboard.up('Space');
+  await until(page, () => window.egretGame.app.match.stats.shotsFired > 0, 5);
+  const shot = await state();
+  check(shot.shots === 1 && shot.power === 100, 'Space release fires once at full power');
 } catch (error) {
   check(false, error.message.split('\n')[0]);
 } finally {

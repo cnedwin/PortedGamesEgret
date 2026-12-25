@@ -291,6 +291,10 @@ export function createScrollUI(game, actions, savedLeaf) {
     fill(wash, RED, 1, x - 3.8, 0, x, -3.8, x + 3.8, 0, x, 3.8);
     line(wash, GOLD, 0.75, 0.9, x + side * 7, 0, x + side * 22, 0);
   }
+  const target = node(hud);
+  target.touchEnabled = false;
+  target.graphics.lineStyle(3, PAPER, .96).drawEllipse(-15,-8,30,16).lineStyle(1.5, RED).drawEllipse(-15,-8,30,16).lineStyle(0);
+  fill(target.graphics, RED, 1, -5,0,0,-4,5,0,0,4);
   const stick = node(hud, 82, 747);
   const rim = stick.graphics;
   oval(rim, 0, 0, 42, 42, 0x133831, 0.16);
@@ -303,8 +307,9 @@ export function createScrollUI(game, actions, savedLeaf) {
     line(arrow.graphics, PAPER, 1.6, 0.94, -4, -25, 0, -29, 4, -25);
   }
   const moveHelp = node(stick, 0, 62);
-  moveHelp.graphics.beginFill(PAPER, 0.83).drawRoundRect(-39, -13, 78, 26, 26).endFill();
-  label(moveHelp, '拖动行走', 0, -1, 13, INK, false);
+  moveHelp.graphics.beginFill(PAPER, 0.83).drawRoundRect(-68, -13, 136, 26, 26).endFill();
+  const walkHelp = label(moveHelp, '点地面或拖动行走', 0, -1, 13, INK, false);
+  fitLine(walkHelp,122);
   const context = tap(hud, 324, 728, 106, 78, actions.act);
   medallion(context.graphics, 40, true);
   const contextText = label(context, '落笔', 0, -1, 20, PAPER);
@@ -955,6 +960,8 @@ export function createScrollUI(game, actions, savedLeaf) {
         mark.scaleX = mark.scaleY = 1 + press * press * .4;
       }
       prompt.visible = !view.stampTime && view.context !== '去南孔';
+      target.visible = Boolean(view.destination);
+      if (target.visible) { target.x = view.destination.x; target.y = view.destination.y; }
       stick.visible = !view.moving && !view.stampTime && view.context !== '去南孔';
       zoom.visible = !view.resuming;
       context.visible = Boolean(view.context);

@@ -2,13 +2,14 @@
 // and turns the station pointer toward an off-screen target without moving any DOM elements.
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createOverlayScreenMarkers3D } from '@egret/engine/webgl2/world3d';
+import { glyph } from './engraving.mjs';
 import { createScreenKit, controlScale, INK, SAFFRON, TURQUOISE, PAPER, SANS } from './kit.mjs';
 
 export function nearStation(distance) {
   return distance >= -10 && distance <= 130;
 }
 
-export function createMarkers(overlay, camera, { sceneCanvas, stations, followers }) {
+export function createMarkers(overlay, camera, { sceneCanvas, stations, followers, calls=[] }) {
   const { game } = overlay, scope = game.engine.createScope();
   const kit = createScreenKit(game, scope);
   const layer = createOverlayScreenMarkers3D({ overlay, sceneCanvas, camera });
@@ -46,15 +47,30 @@ export function createMarkers(overlay, camera, { sceneCanvas, stations, follower
     const entry = layer.add(mark.display, { target: node, offset: [0, 3.6, 0], maxDistance: 115, margin });
     return { ...mark, entry };
   });
-  const all = [...stops, ...crew];
+  // Keep speed signs beside the road. Only the next unclaimed sign is
+  // projected and its label is prepared lazily on the first driving frame.
+  const signals = calls.map(call => {
+    const mark = badge(call.zh, false);
+    mark.pin.graphics.clear();
+    glyph(mark.pin.graphics, 'horn', 0, 0, SAFFRON, .64);
+    const entry = layer.add(mark.display, { target: [call.x, call.y, call.z], margin });
+    entry.setVisible(false);
+    return { ...mark, entry };
+  });
+  const all = [...stops, ...crew, ...signals];
   kit.onScreenChange((screen) => {
     const f = controlScale(screen);
     for (const { display } of all) display.scaleX = display.scaleY = f;
   });
-  let shown = true, active;
+  let shown = true, active, signal;
   return {
-    update(nextIndex, s) {
+    update(nextIndex, s, callIndex) {
       if (!shown) return;
+      if (signals[callIndex] !== signal) {
+        signal?.entry.setVisible(false);
+        signal = signals[callIndex];
+        signal?.entry.setVisible(true);
+      }
       const stop = stops[nextIndex], next = stop && nearStation(stop.s - s) ? stop : undefined;
       if (active !== next) {
         active?.entry.setVisible(false);
@@ -75,6 +91,8 @@ export function createMarkers(overlay, camera, { sceneCanvas, stations, follower
       shown = on;
       for (const { entry } of crew) entry.setVisible(on);
       if (!on) {
+        signal?.entry.setVisible(false);
+        signal = undefined;
         active?.entry.setVisible(false);
         active = undefined;
       }

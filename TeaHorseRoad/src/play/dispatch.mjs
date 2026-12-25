@@ -1,5 +1,6 @@
 // Transport contracts are settled once, on entering a post. Only the checkpoint
 // is persisted; retrying a stage can neither clone vouchers nor stack seals.
+import { relayReward } from './relay.mjs';
 import { clamp } from '../world/noise.mjs';
 import { spurOffset } from '../world/geography.mjs';
 
@@ -126,6 +127,7 @@ export function settle(stage, cargo, priorSeals = 0) {
     stage.contract === 'rush' ? stage.seconds <= timeLimit(stage) : Math.ceil(stage.condition) >= 94);
   const bonus = eligible ? CONTRACTS[stage.contract].bonus : 0;
   const seals = Math.max(0,stage.seals.length-priorSeals);
-  const reward = Math.floor(50 * delivered * (0.55 + 0.45 * stage.condition/100)) + bonus + seals*12;
-  return { ...(stage.receipt?{trail:stage.receipt}:{}), reward, bonus, seals, earned: stage.earned + reward };
+  const relay = relayReward(stage);
+  const reward = Math.floor(50 * delivered * (0.55 + 0.45 * stage.condition/100)) + bonus + seals*12 + relay;
+  return { ...(relay ? { relay } : {}), ...(stage.receipt?{trail:stage.receipt}:{}), reward, bonus, seals, earned: stage.earned + reward };
 }

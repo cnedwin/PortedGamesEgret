@@ -1,8 +1,8 @@
 {
   "version": "0.28.2",
-  "inputs": "b5f1750a349cf1a901396baa1aa11b394a46efc5eb2208b72a950ad2aceb5210",
+  "inputs": "2d3f0fd6bbf8a1fc907672384d477db1faefb41c5825229539b5bf2be185e297",
   "initial": [
-    "./build/main.js?v=f7f4b6ff1982",
+    "./build/main.js?v=477510db0c77",
     "./build/part-chunk-NJX4R3VE.js",
     "./build/part-chunk-SB2NTI5C.js",
     "./build/part-chunk-QGRLYUY6.js",
@@ -139,8 +139,8 @@
       "sha256": "4207fe4b629eceb8ad0f03bfbbcf2391f2a9ee5b0cab00e47f1c315db83f167e"
     },
     "main.js": {
-      "bytes": 386071,
-      "sha256": "f7f4b6ff198226b8429daf751d1339b45b052d163f0be2ed80358b742d1035c5"
+      "bytes": 389296,
+      "sha256": "477510db0c770d95bd6116fa146d551068ff986903ea41466a3ae6c3bf23ea24"
     },
     "part-chunk-NJX4R3VE.js": {
       "bytes": 378830,

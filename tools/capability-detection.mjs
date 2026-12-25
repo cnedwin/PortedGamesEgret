@@ -71,6 +71,7 @@ export function detectCapabilities(text) {
   for (const key of KEY_APIS) if (key.test?.test(text)) found.add(key.id);
   if ([...found].some((id) => id === '@egret/spine' || id.startsWith('@egret/spine/'))) found.add('Spine');
   if (bonesPlayerImport.test(text) && /\bcreateBonesPlayer\s*\(/.test(text)) found.add('EgretBones');
-  if (gestures.test(text) && pinch.test(text)) found.add('pinch-gesture');
+  const directPinch = found.has('@egret/engine/web/gestures') && /\bcreateGestures\s*\(/.test(text) && /\bonPinch\s*(?::|\()/.test(text);
+  if (directPinch || (gestures.test(text) && pinch.test(text))) found.add('pinch-gesture');
   return found;
 }

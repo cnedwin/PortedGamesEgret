@@ -1,5 +1,11 @@
 # 品质验收 · Quality — 钢铁狂潮：重装战区 · Ironclad Blitz
 
+## 玩家反馈 · 装甲、弹道与火力星 / Armor, sights and stars
+
+Mac 上 34 项 Node 测试和引擎检查通过，通用核验零引擎警告。Edge Metal 下核对了低装甲、双发轨迹、伤害、装填和破钢说明。战场新增车顶装甲条，审阅新旧截图后更新战场参考图，复测差异 0.44%。SwiftShader 验收 15/16，机库旧图未显示勋章目标，差异 4.08%。修改前后同机拍摄的机库图逐字节相同，保留原参考图和 2% 阈值。本轮没有手机实测。
+
+All 34 Node tests, the engine check and generic verification passed on Mac. Edge Metal covered low armor, twin sights and the actual star bonuses. We reviewed and refreshed the combat reference for the new armor bar. The rerun differed by 0.44%. SwiftShader acceptance passed 15 of 16 checks. The hangar differed by 4.08% from the older reference without the medal objectives. Before and after captures matched byte for byte on this Mac. We kept the hangar reference and 2% threshold. No phone run in this pass.
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过。Node 31/31，`test/accept.mjs` 16/16，`vendor/egret.mjs verify` 通过。中文浏览器用 `?lang=en-GB` 检查英文启动、首包失败后点击重试、画布名称。I1 通过。Windows Chrome 159，RTX 5090 Laptop，F1 p95 4.3 ms / 961 帧，L1 1.5 s · 1.4 MB。本次未测手机真机。

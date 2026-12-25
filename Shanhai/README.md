@@ -139,6 +139,10 @@ A clear earns bronze, two counters earn silver, and four counters including one 
 
 **Timing and sight lines**　Hold Strike to continue a combo and release to finish the current blow. Adjust aim once early in the wind-up. An outline and a foot marker reveal your position and facing behind a guardian. The camera eases back for wide attacks unless you have adjusted zoom or enabled reduced motion.
 
+**看清下一击。** 主线离开每章入口后，普通敌人会快慢交替出招，精英使用快招。观察地面警示收拢的速度。首领、试炼和逐猎保留各自的节奏。
+
+**Read the next attack.** Beyond each chapter’s entrance, regular enemies alternate measured and quick attacks. Elites favor the quick timing. Watch how fast the warning closes. Bosses, trials and hunts keep their own rhythms.
+
 **连雷。** 在敌人出手前闪避，紧接连击打出精准反击。5 秒内再次反击获得 3 点额外神力，从第三次起每次额外获得 6 点。神力溢出的部分每点抵扣 0.02 秒职业技能冷却。第三击和反击能打断潮卒和唤雷者的蓄力，石卫和首领仍须躲招。
 
 **Chain counters.** Dodge just before a blow and strike back. Counter again within five seconds for 3 extra energy. The third and subsequent counters grant 6. Each excess point cuts 0.02 s off the remaining skill cooldown. A combo finisher or counter can interrupt a charging grunt or archer. Keep dodging heavy guards and bosses.
@@ -149,9 +153,9 @@ A clear earns bronze, two counters earn silver, and four counters including one 
 
 Kills three and six each grant white bracers. Only empty slots auto-equip. Open the Forge in the satchel, select a base piece and choose an unequipped spare of the same grade. Confirm to consume the spare and advance through white, green, blue, violet, gold and red. The base keeps its temper and primary trait. Blue and higher grades roll a secondary trait at every fusion. Tempering costs 60, 120 and 180 gold. The final chest guarantees at least violet gear in chapter II and gold from chapter III onward. The rack holds 96 pieces. Further drops convert to gold. Once the rack spans two pages, bulk salvage lets you review and sell unequipped, untempered white and green gear. Wear a blue or better piece and preview Reroll to spend one glass on a different secondary trait, keeping its primary trait and temper.
 
-每个守卫宝箱都给一次三选一。离开机关后点「择铭」，可选反击引雷、第三击回血等效果。同名武备词条会增强铭纹，换装立即生效。阵亡和读档保留选择，重新出发会清除铭纹并保留武备。演武与还雷试炼始终使用固定配置。
+每个守卫宝箱都给一次三选一。离开机关后点「择铭」，可选反击引雷、第三击回血等效果。卡片列出适用打法、触发条件和本局效果。穿上同名词条武备，卡片会标出共鸣前后的数值，换装立即生效。阵亡和读档保留选择，重新出发会清除铭纹并保留武备。演武与还雷试炼始终使用固定配置。
 
-After each guardian chest, step clear of nearby objects and use Inscribe to pick one of three effects. A matching gear trait boosts that inscription while equipped. Retries and reloads keep your choices. A new run resets inscriptions and keeps your equipment. Practice and the Storm Trial use fixed kits.
+After each guardian chest, step clear of nearby objects and use Inscribe to pick one of three effects. Cards show a suggested play style, trigger and effect. Equip a matching trait to see the base and boosted values side by side. Retries and reloads keep your choices. A new run resets inscriptions and keeps your equipment. Practice and the Storm Trial use fixed kits.
 
 **祭坛选的是首领战的打法。** 求稳、反制两条路线奖励相同。点挑战先看难度，可以返回。确认打法或难度后，未探索的支路关闭。击败首领再开箱，获得金币和一件随机装备。比如「2 倍金币 · 蓝色或更高品质装备」表示金币翻倍，装备可能是蓝、紫、金或赤色。第三章起各种难度的最低品质都是金色，提升难度能多拿金币。
 

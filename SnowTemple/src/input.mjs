@@ -21,6 +21,12 @@ export function keyName(code) {
   return code;
 }
 
+// Keep saved mouse bindings usable, but avoid asking players to chord two
+// mouse buttons (a browser gesture). Explicit player bindings take priority.
+export function playKey(keys, name) {
+  return name === 'guard' && keys.guard === 'Mouse2' && !Object.values(keys).includes('KeyR') ? 'KeyR' : keys[name];
+}
+
 export function createInput(keys, { focusWorld = () => {}, hoverPoint = () => null } = {}) {
   const occupied = new Set(Object.values(keys));
   for (const name of Object.keys(DEFAULT_KEYS)) {
@@ -50,6 +56,8 @@ export function createInput(keys, { focusWorld = () => {}, hoverPoint = () => nu
         physical.push(bindingOf(code));
         assigned.add(code);
       }
+      const alias = playKey(keys, name);
+      if (alias && alias !== code) physical.push(bindingOf(alias));
       if (arrows[name] && !Object.values(keys).includes(arrows[name])) physical.push(bindingOf(arrows[name]));
       return [name, { bindings: [...physical, 'Touch:' + name] }];
     });

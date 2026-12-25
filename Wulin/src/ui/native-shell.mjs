@@ -79,7 +79,7 @@ function makeHud(ctx,mode){
   ],{height:54,anchor:'bottom',color:COLORS.deep,padding:3,border:{color:COLORS.bronzeLine,width:1}});
   const goal=goalView(world);
   const mission=goal&&!world.outcome&&!ui.fight&&helpers.isStaged()?button(
-    goal.done?'要务 · 可领赏':goal.last?goal.title:goal.title+'  '+goal.now+' / '+goal.wanted,'goal-open',{}, {
+    goal.done?'要务 · 可领赏':goal.id==='time'&&!ui.speed?(english?'Run to day 10 ›':'过首旬 · 点此推进 ›'):goal.last?goal.title:goal.title+'  '+goal.now+' / '+goal.wanted,'goal-open',{}, {
       name:'goal',label:goal.done?'要务 · 可领赏':'要务',size:upright?14:16,width:upright?Math.max(100,ctx.viewport.width-189):desktop?248:194,
       height:46,anchor:'top-left',x:upright?181:8,y:upright?160:59,kind:goal.done?'primary':'scene',badge:'goal',
       border:{color:COLORS.goldLight,width:1}}):null;

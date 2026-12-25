@@ -56,7 +56,7 @@ export async function createRealmHost({canvas,owner,scene,camera,frame,onError,p
         g.scope.use(projection);
         const stop=g.browser.onScreenChange(()=>projection.sync(g.browser.frame));g.scope.use({dispose:stop});
       },
-      world(){return {renderer:owner.renderer,scene,camera,autoResize:false,onError,...performanceMode.worldOptions,onUpdate(dt){owner.resize(camera,dt);gate.frame(dt);}};},
+      world(){return {renderer:owner.renderer,scene,camera,autoResize:false,onError,...performanceMode.worldOptions,onUpdate(dt){owner.resize(camera,dt,performanceOptions?.readingView?.());gate.frame(dt);}};},
       arrange(g){
         background.hitArea={...g.screen};
         const current=metrics();for(const fn of layouts)fn(current);

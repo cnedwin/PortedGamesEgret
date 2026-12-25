@@ -7,6 +7,23 @@ import { RUN } from '../data.mjs';
 
 const ACTIONS = ['jump', 'slam', 'roll', 'pause'];
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+// Native touch sizes are CSS pixels, while HUD positions are stage units.
+// Share the same strip after every safe-area change, including split views.
+export function controlStrip(screen) {
+  const safe=screen.safe, scale=screen.scale, width=safe.width*scale, height=safe.height*scale;
+  const short=width>height && height<=430, narrow=Math.min(width,height);
+  const pocket=width>height&&(height<287||width<560);
+  const size=pocket?46:clamp(narrow*.13,48,64), pad=pocket?58:short?clamp(narrow*.20,70,86):clamp(narrow*.24,86,110);
+  const gap=clamp(narrow*.02,6,12);
+  // Leave space for a full build (six toys and six charms), even if a tiny
+  // logical width forces the HUD chips onto two lines.
+  const chipSize=safe.width<560?25:28, columns=Math.max(1,Math.floor((safe.width-16)/chipSize));
+  const gearRows=Math.ceil((RUN.toySlots+RUN.charmSlots)/columns);
+  const bottom=pocket?Math.max(23,(4+gearRows*chipSize*.62)*scale+3):Math.max(short?42:52,(8+gearRows*chipSize)*scale+4);
+  return {safe,scale,width,height,pocket,size,pad,gap,bottom,
+    left:(pocket?6:12)+pad, right:width-12-3*size-2*gap};
+}
+
 /** Fixed-circle geometry is local to its display; its visual radius is also the input radius. */
 function stickGeometry(box) {
   const radius = box ? Math.min(box.width, box.height) * 0.31 : 32;
@@ -237,17 +254,8 @@ export async function createTouchUi({ game, root, semantics, t, onChanged = () =
   }
   function layout(screen = game.screen) {
     controlBounds.clear();
-    const safe=screen.safe, scale=screen.scale, width=safe.width*scale, height=safe.height*scale;
-    const short=width>height && height<=430, narrow=Math.min(width,height);
+    const {safe,scale,width,height,pocket,size,pad,gap,bottom}=controlStrip(screen);
     root.x=safe.x; root.y=safe.y; root.scaleX=root.scaleY=1/scale;
-    const pocket=width>height&&(height<287||width<560);
-    const size=pocket?46:clamp(narrow*.13,48,64), pad=pocket?58:short?clamp(narrow*.20,70,86):clamp(narrow*.24,86,110);
-    const gap=clamp(narrow*.02,6,12);
-    // Leave space for a full build (six toys and six charms), even if a tiny
-    // logical width forces the HUD chips onto two lines.
-    const chipSize=safe.width<560?25:28, columns=Math.max(1,Math.floor((safe.width-16)/chipSize));
-    const gearRows=Math.ceil((RUN.toySlots+RUN.charmSlots)/columns);
-    const bottom=pocket?Math.max(23,(4+gearRows*chipSize*.62)*scale+3):Math.max(short?42:52,(8+gearRows*chipSize)*scale+4);
     stickHolder.x=pocket?6:12; stickHolder.y=height-bottom-pad;
     stick.hitArea={x:0,y:0,width:pad,height:pad};
     for (const [i,key] of ACTIONS.slice(0,3).entries()) {

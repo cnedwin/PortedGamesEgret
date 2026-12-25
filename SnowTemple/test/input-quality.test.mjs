@@ -130,3 +130,17 @@ test('native contacts keep mouse and pen holds separate from touch and unrelated
   emit('cancel', pen, 0);
   assert.deepEqual([sample().charge, sample().guard, sample().mz], [false, true, -1]);
 });
+
+test('R guards without a mouse chord and yields to custom bindings', () => {
+  const keys = { ...DEFAULT_KEYS }, input = createInput(keys);
+  input.keyboard.press('Key:KeyR');
+  assert.ok(input.sample(hero, null).guard);
+  input.keyboard.release('Key:KeyR');
+  assert.equal(input.sample(hero, null).guard, false);
+  keys.stars = 'KeyR';
+  input.syncBindings();
+  input.keyboard.press('Key:KeyR');
+  const sample = input.sample(hero, null);
+  assert.equal(sample.stars, true);
+  assert.equal(sample.guard, false);
+});

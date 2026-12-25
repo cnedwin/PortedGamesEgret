@@ -495,7 +495,7 @@ export const MATRIX = {
     },
     {
      "game": "OneScroll",
-     "file": "OneScroll/src/scroll-ui.mjs"
+     "file": "OneScroll/src/main.mjs"
     },
     {
      "game": "SkyforgeBlitz",
@@ -3061,10 +3061,6 @@ export const MATRIX = {
      "file": "NineProvinces/src/ui/native-lab-board.mjs"
     },
     {
-     "game": "OneScroll",
-     "file": "OneScroll/src/main.mjs"
-    },
-    {
      "game": "Wulin",
      "file": "Wulin/src/main.mjs"
     }
@@ -3080,12 +3076,20 @@ export const MATRIX = {
      "file": "InquestScrolls/src/view/casebook.mjs"
     },
     {
+     "game": "LubanBridge",
+     "file": "LubanBridge/src/view/build.mjs"
+    },
+    {
      "game": "NineProvinces",
      "file": "NineProvinces/src/ui/native-lab-board.mjs"
     },
     {
      "game": "OneScroll",
      "file": "OneScroll/src/main.mjs"
+    },
+    {
+     "game": "SkyforgeBlitz",
+     "file": "SkyforgeBlitz/src/screens.mjs"
     },
     {
      "game": "Wulin",

@@ -189,3 +189,17 @@ test('native gamepad button edges include vertical menu moves without repeating 
   input.poll(.2);
   assert.deepEqual(commands, [['up', 'gamepad'], ['down', 'gamepad']]);
 });
+
+test('quick keyboard item taps survive a long frame, without triggering a drift', async t => {
+  const { key, input, browser } = await setup(t);
+  for (const code of ['KeyE', 'ShiftLeft', 'KeyX']) {
+    key('keydown', code);
+    key('keyup', code);
+    const { item, drift, itemPress } = input.poll(.1);
+    assert.ok(item && !drift && itemPress > 0);
+    assert.equal(input.poll(.1).item, false);
+  }
+  key('keydown','Space');
+  browser.dispatchEvent(new Event('blur'));
+  assert.equal(input.poll(.1).drift, false);
+});

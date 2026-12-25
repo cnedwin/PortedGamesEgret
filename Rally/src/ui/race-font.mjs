@@ -13,9 +13,9 @@ export function raceGlyphs() {
   for(const labels of Object.values(TRIAL_TEXT))values.push(...Object.values(labels));
   for(const t of Object.values(TEXT)) {
     values.push(t.lap,...t.place,t.go,t.finalLap,t.wrongWay,t.finish,t.kmh,t.coins,
-      t.driftBuild,...t.driftTiers,t.driftRelease,...Object.values(t.popups).flat());
+      ...Object.values(t.driveHints),t.driftBuild,...t.driftTiers,t.driftRelease,...Object.values(t.popups).flat());
   }
-  for(const item of Object.values(ITEMS))values.push(item.icon,item.name.zh,item.name.en);
+  for(const item of Object.values(ITEMS))values.push(item.icon,item.name.zh,item.name.en,item.effect.zh,item.effect.en);
   return [...new Set([...glyphText(values.join(''))])].sort((a,b)=>a.codePointAt(0)-b.codePointAt(0));
 }
 

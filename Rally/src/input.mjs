@@ -18,6 +18,8 @@ const DRIVE_TOUCH = new Set(['left', 'right', 'drift', 'item', 'brake']);
 export function createInput({ browser = globalThis, page = globalThis.document, devices = globalThis.navigator } = {}) {
   const down = new Set(), touches = new Set(), pending = new Set();
   const input = { onCommand: undefined, onClearTouch: undefined, touch: false };
+  let lastDevice = 'keyboard';
+  input.device = () => input.touch ? 'touch' : lastDevice;
   let rumblePad, touchEnabled = false, stamp = 0, pressId = 0, padBlocked = false;
   const controls = {
     throttle: 0, brake: 0, steer: 0, drift: false, item: false, lookBack: false,
@@ -68,8 +70,15 @@ export function createInput({ browser = globalThis, page = globalThis.document, 
   const keyDown = event => {
     if (event.target?.tagName === 'INPUT') return;
     if (event.repeat) return;
+    // Keyboard taps can fall entirely between two display frames too.
+    if (touchEnabled) {
+      for (const name of ['item', 'drift']) {
+        if (KEYS[name].includes(event.code) && !held(name)) pending.add(name);
+      }
+      if (Object.values(KEYS).some(keys => keys.includes(event.code))) lastDevice = 'keyboard';
+    }
     down.add(event.code);
-    if (touchEnabled && !touches.size && (held('throttle') || held('brake') || held('left') || held('right')))
+    if (touchEnabled && !touches.size && (held('throttle') || held('brake') || held('left') || held('right') || held('item') || held('drift')))
       input.touch = false;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
       // The native keyboard may already have consumed the command.
@@ -131,7 +140,10 @@ export function createInput({ browser = globalThis, page = globalThis.document, 
       controls.drift ||= button(5) > 0.5 || button(2) > 0.5;
       controls.item ||= button(4) > 0.5 || button(3) > 0.5;
       controls.lookBack ||= button(10) > 0.5 || button(11) > 0.5;
-      if (touchEnabled && !touches.size && (stick || button(0) || button(1) || button(6) || button(7))) input.touch = false;
+      if (touchEnabled && !touches.size && (stick || button(0) || button(1) || button(2) || button(3) || button(4) || button(5) || button(6) || button(7))) {
+        input.touch = false;
+        lastDevice = 'gamepad';
+      }
     }
     if (touchEnabled && input.touch && !controls.brake) controls.throttle = 1;
     // On a long display frame a release and the next press may both

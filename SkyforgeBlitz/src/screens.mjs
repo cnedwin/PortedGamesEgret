@@ -21,6 +21,7 @@ import {
   getActorAngleBounds,
   stepMatch
 } from './sim/match.mjs';
+import { heldShotPower } from './sim/charge.mjs';
 import { COMMAND_TYPES } from './sim/protocol.mjs';
 import { getLanguage, t } from './i18n.mjs';
 import { campaignResult, captainBadge, earnedTactic, recordMatchResult, totalCampaignStars } from './saves.mjs';
@@ -709,7 +710,6 @@ export async function playScreen(app, matchOptions = {}, resume) {
   let chargingKey = false;
   let chargingButton = false;
   let chargePower = 0;
-  let chargeDir = 1;
   let dragAim = null; // { facing, angle, power, active }
   let aiThinkTimer = resume?.aiThinkTimer ?? 0;
   let angleSoundCooldown = 0;
@@ -760,8 +760,7 @@ export async function playScreen(app, matchOptions = {}, resume) {
           if (canHumanAct() && !chargingKey && !dragAim && !powerSlider.dragging) {
             chargingButton = true;
             heldFor = 0;
-            chargePower = lockedPower ?? 6;
-            chargeDir = 1;
+            chargePower = heldShotPower(0, lockedPower);
           }
         } else if (chargingButton) {
           chargingButton = false;
@@ -968,8 +967,7 @@ export async function playScreen(app, matchOptions = {}, resume) {
       event.preventDefault();
       chargingKey = true;
       heldFor = 0;
-      chargePower = lockedPower ?? 6;
-      chargeDir = 1;
+      chargePower = heldShotPower(0, lockedPower);
       paintFireButton();
     }
   };
@@ -1178,19 +1176,11 @@ export async function playScreen(app, matchOptions = {}, resume) {
         }
       } else lastAimDir = 0;
 
-      // A locked value is stable on a tap. Keep holding to resume the
-      // same charge oscillator, including the original release/cancel path.
+      // Stop at full power until the player releases or cancels.
       if (chargingKey || chargingButton) {
         heldFor += rawDt;
         const before = chargePower;
-        if (lockedPower === null || heldFor > 0.32) chargePower += chargeDir * 72 * rawDt;
-        if (chargePower >= 100) {
-          chargePower = 100;
-          chargeDir = -1;
-        } else if (chargePower <= 6) {
-          chargePower = 6;
-          chargeDir = 1;
-        }
+        chargePower = heldShotPower(heldFor, lockedPower);
         const tier = Math.floor(chargePower / 25);
         if (tier > Math.floor(before / 25)) {
           app.sound.play('charge', { rate: [1, 1.125, 1.335, 1.5][tier - 1] });
@@ -1226,7 +1216,7 @@ export async function playScreen(app, matchOptions = {}, resume) {
       const caption = !ready ? 'aimWait' : charging ? 'releaseFire' : lockedPower !== null ? 'aimLocked' : holdKey;
       void fireCaption.set(t(caption));
       const hint = lockedPower !== null ? 'aimHold' : app.touch ? 'aimSlide' : 'aimKeys';
-      void fireHint.set(!ready || charging ? '' : t(hint));
+      void fireHint.set(!ready ? '' : charging ? t(chargePower >= 100 ? 'powerFull' : 'powerRise') : t(hint));
       fireFace.alpha = ready ? 1 : 0.62;
       aimMirror.display.visible = Boolean(ready && (charging || dragAim || powerSlider.dragging || heldKey) && bannerAlertTimer <= 0);
       if (ready) {

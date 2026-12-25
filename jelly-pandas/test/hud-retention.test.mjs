@@ -170,3 +170,28 @@ test('HUD reuses native text for repeating callouts and tips, with bounded slots
   assert.equal(lit(),0);
   assert.equal(labels.length,count);
 });
+
+test('first-run coach clears all native action areas, including narrow and scaled landscape',async t=>{
+  const {game,root,semantics,get,engine}=await fixture(t);
+  const hud=await createPlayHud(game,{root,semantics,locale,onError:assert.fail});
+  const pointer=game.pointer=createPointerInput({engine,scope:game.scope,width:960,height:540});
+  const ui=await createTouchUi({game,root:root.addChild(game.scope.use(new DisplayObjectContainer())),semantics,t:locale.t,onChanged(){}},
+    {bindTouchReset:()=>()=>{},touchMovement(){},touchAction(){},cancelTouchAction(){}});
+  const human={human:true,grounded:true,skin:0,hp:100,maxHp:100,stamina:2.5,tricks:{},toys:[],charms:new Map()};
+  const sim={state:'play',pandas:[human],t:1,bossTimes:[300],bossIndex:0,xp:0,xpNeed:20,level:1,kills:0};
+  try {
+    ui.setActive(true);hud.start();hud.setTouch(true);hud.update(sim,1,true);
+    for(const [w,h,scale] of [[480,320,1],[320,180,1],[390,760,1],[960,540,1/3],[960,540,.5],[960,540,.75],[960,540,1]]){
+      const display={...size(w,h),scale};hud.layout(display);ui.layout(display);hud.update(sim,1,true);
+      const guide=get('jelly-lesson');
+      assert.ok(!guide.hidden && /bump/i.test(guide.name));
+      const a=guide.bounds;
+      if(w>h && h*scale<287) assert.ok(a.y>h*.55,'tiny landscape keeps the centre clear');
+      assert.ok(a.x>=0 && a.y>=0 && a.x+a.width<=w && a.y+a.height<=h,JSON.stringify({a,w,h,scale}));
+      for(const key of ['move','jump','slam','roll','pause']){
+        const b=get('touch-'+key).bounds;
+        assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y,JSON.stringify({w,h,scale,key,a,b}));
+      }
+    }
+  } finally {ui.dispose();pointer.dispose();}
+});

@@ -255,6 +255,11 @@ export const POWERUPS = Object.freeze({
   repair: { id: 'repair', color: 0xf48fb1, duration: 0 }
 });
 
+// Shared by real shots, the sight and the star pickup readout.
+export const TWIN_OFFSET = .22;
+export const SHELL_RADIUS = .14;
+export const shellDamage = stats => stats.twinShot ? Math.round(stats.damage * .68) : stats.damage;
+
 /** Compute effective weapon parameters after 1★ → 3★ upgrades and Overclock buff. */
 export function effectiveWeaponStats(tank) {
   const base = tank.team === 'ally' ? HERO_TANKS[tank.chassis] ?? HERO_TANKS.bulldog : ENEMY_ARCHETYPES[tank.archetype] ?? ENEMY_ARCHETYPES.scout;

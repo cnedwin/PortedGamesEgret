@@ -126,3 +126,47 @@ export function createTargeting(app, world, root, scope, w, h, previous) {
     }
   };
 }
+
+// Retained overhead armor, including the last hit and a clear shield cue.
+// A rotated viewport mounts a new HUD, so the same projection works on glass.
+export function mountArmorReadout(root, scope, tank, width, height, scale) {
+  const point = {}, position = [0, 1.4, 0];
+  const bar = root.addChild(scope.use(new Sprite()));
+  bar.touchEnabled = bar.touchChildren = false;
+  bar.visible = false;
+  bar.scaleX = bar.scaleY = clamp(.9 / scale, 1, 1.65);
+  const strip = (x, y, w, h, color) => {
+    const node = bar.addChild(scope.use(new Sprite()));
+    node.x = x;
+    node.y = y;
+    node.graphics.beginFill(color).drawRect(0, 0, w, h).endFill();
+    return node;
+  };
+  strip(-25, -4, 50, 9, 0x071421);
+  const loss = strip(-23, -2, 46, 5, 0xffefd4);
+  const armor = strip(-23, -2, 46, 5, tank.id === 'p1' ? 0x43efc7 : 0xffce54);
+  const danger = strip(-23, -2, 46, 5, 0xff453d);
+  const shield = strip(-23, -6, 46, 2, 0x78dfff);
+  const fraction = () => clamp(tank.hp / Math.max(1,tank.maxHp), 0, 1);
+  let previous = fraction(), hitAt = -1, from = previous;
+  return (camera, time) => {
+    position[0] = tank.x;
+    position[2] = tank.z;
+    projectToViewport3D(camera, position, width, height, point);
+    bar.visible = tank.alive && point.onScreen;
+    if (!bar.visible) return;
+    bar.x = Math.round(point.x);
+    bar.y = Math.round(point.y - 16 * bar.scaleY);
+    const value = fraction();
+    if (value < previous) {
+      from = Math.max(previous, loss.scaleX);
+      hitAt = time;
+    } else if (value > previous) hitAt = -1;
+    previous = value;
+    loss.scaleX = value + (from - value) * clamp((hitAt + .65 - time) / .42, 0, 1);
+    armor.visible = value > .35;
+    danger.visible = !armor.visible;
+    armor.scaleX = danger.scaleX = value;
+    shield.visible = tank.shieldTimer > 0;
+  };
+}

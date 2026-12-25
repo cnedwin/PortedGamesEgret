@@ -1,5 +1,11 @@
 # 品质验收 · Quality — 天穹轰炸：奥术铁砧 · Skyforge Blitz
 
+## 7.5.0 · 单向蓄力 / Single-pass charge
+
+macOS，33 项 Node 测试、引擎检查、浏览器验证、触控取消和精准接力通关均通过。键盘与触屏蓄满后再等 450 毫秒，松手只开火一次，力度 100。未测手机真机。Chromium 软件渲染的验收流程有两项截图超出 2% 阈值，标题 3.58%，战斗 2.32%。同机单独对照 d2070c09 与本次打包入口，标题图片哈希相同，战斗与基线偏差分别为 2.42% 和 2.30%。保留原基线和阈值。
+
+All 33 Node tests, engine check, verify, touch controls and precision relay passed on macOS. Touch and keyboard both held at full for another 450 ms, firing once at 100 on release. No physical phone run. Chromium software rendering exceeded the 2% screenshot threshold on title (3.58%) and battle (2.32%). Comparing d2070c09 and the rebuilt entry on the same machine produced identical title hashes and battle differences of 2.42% and 2.30% against the reference. References and thresholds remain unchanged.
+
 ## 7.5.0 · 2026-12-25 本地回归 / Local regression
 
 引擎副本检查通过。Node 31/31，`test/accept.mjs` 18/18，`vendor/egret.mjs verify` 通过。中文浏览器用 `?lang=en-GB` 检查英文启动、首包失败后点击重试、画布名称。I1 通过。Windows Chrome 159，RTX 5090 Laptop，F1 p95 4.3 ms / 961 帧，L1 8.3 s · 3.1 MB（并行采样，未达标 / concurrent sample, failed）。本次未测手机真机。

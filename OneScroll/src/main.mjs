@@ -1,4 +1,5 @@
 import { english, words } from './language.mjs';
+import { createGestures } from '@egret/engine/web/gestures';
 import { Sprite } from '@egret/engine';
 import { createWebGL2Renderer3D, play3dAttached, createCustomPost3D, loadTexture3D } from '@egret/engine/webgl2/world3d';
 import {
@@ -13,7 +14,7 @@ import { createScrollProfile } from './scroll-profile.mjs';
 import { createSoundscape } from './soundscape.mjs';
 import { retryTransfer } from './transfer.mjs';
 
-import { positionCamera, positionPortrait, walkAxes, inkStroke, createDragTrace } from './framing.mjs';
+import { positionCamera, positionPortrait, sceneRatio, groundPoint, createWalkInput, inkStroke, createDragTrace } from './framing.mjs';
 import { inkFinish } from './ink-light.mjs';
 
 const parent = document.querySelector('#game');
@@ -95,6 +96,7 @@ async function start() {
   let cover;
   let griddle = 'waiting';
   let stick;
+  const walk = createWalkInput();
   let movementNeedsRelease = false;
 
   const profile = testMode ? createScrollProfile(renderer, () => (mode === 'title' ? 'title' : portrait ? 'portrait' : district)) : null;
@@ -126,6 +128,7 @@ async function start() {
   function showDistrict() {
     // An early resume must still switch the scene after its textures arrive.
     if (!world || district === state.district) return;
+    walk.clear();
     district = state.district;
     world.showDistrict(district);
     soundscape.setDistrict(district);
@@ -179,6 +182,7 @@ async function start() {
   function act() {
     const context = expedition.context();
     if (mode !== 'game' || journal || !context) return;
+    walk.clear();
     if (expedition.action()) {
       const cue = context === '落笔' ? 'ink' : state.district !== district ? 'gate' : 'paper';
       playSound(cue);
@@ -410,34 +414,44 @@ async function start() {
   }
 
   let attached, frame = 0, titleReady = false;
+  const readRatio = () => sceneRatio(parent.clientWidth, parent.clientHeight, matchMedia('(pointer: fine)').matches);
+  let ratio = readRatio();
   attached = await play3dAttached({
     parent, width: WIDTH, height: HEIGHT, fit: 'expand', backend: 'webgl2',
     webgl2PageBatching: 'single-page', audio: false,
     ...(profile ? { onFrameTiming: profile.onPlay } : {}),
-    arrange() { ui?.arrangeTitle(); },
+    arrange() { ratio = readRatio(); ui?.arrangeTitle(); },
     setup(play) {
       game = play;
       dragWorld = game.world.addChild(game.scope.use(new Sprite()));
       dragWorld.hitArea = { x: -WIDTH, y: -HEIGHT / 2, width: WIDTH * 3, height: HEIGHT * 2 };
       dragWorld.touchEnabled = true;
       const traceStroke = createDragTrace();
-      game.gestures(dragWorld, {
-        drag(raw) {
-          const event = traceStroke(raw);
+      if (game.browser.pointer) createGestures({
+        engine: game.engine, scope: game.scope, input: game.browser.pointer, target: dragWorld,
+        onTap({x,y}) {
+          if (mode !== 'game' || panel() || !world || stick.visible) return;
+          walk.go(groundPoint(world.camera,game.screen,x,y));
+        },
+        onDrag(raw) {
+          const event = traceStroke({...raw, x:raw.localX, y:raw.localY});
           stroke = 0;
           if (portrait) {
             if (event.phase === 'start') initialAngle = sitter.angle;
             sitter.angle = initialAngle + (event.phase === 'cancel' ? 0 : event.totalX * Math.PI / 180);
             return;
           }
-          if (mode !== 'game' || panel() || expedition.context() !== '落笔' || event.phase === 'cancel') return;
+          if (mode !== 'game' || panel()) return;
+          const canPaint = expedition.context() === '落笔';
+          if (!walk.drag(event, canPaint) || !canPaint || event.phase === 'cancel') return;
           const amount = inkStroke(event);
           // Commit only on lift. A second finger cancels the pending stroke.
           if (event.phase === 'end') {
             if (amount === 1) act();
           } else stroke = amount;
         },
-        pinch(event) {
+        onPinch(event) {
+          walk.clear();
           stroke = 0;
           if (mode !== 'game' || panel()) return;
           if (event.phase === 'start') pinchStart = targetZoom;
@@ -451,11 +465,14 @@ async function start() {
       Promise.all([cover.settled, ui.titleReady]).then(() => { titleReady = true; }).catch(fail);
       game.scope.use(soundscape);
       const visibility = () => {
+        walk.clear();
         stroke = 0;
         movementNeedsRelease = true;
         soundscape.setMuted(document.hidden || muted);
       };
       document.addEventListener('visibilitychange', visibility);
+      window.addEventListener('blur', walk.clear);
+      game.scope.use({ dispose: () => window.removeEventListener('blur', walk.clear) });
       game.scope.use({ dispose: () => document.removeEventListener('visibilitychange', visibility) });
       if (document.hidden) visibility();
       stick = game.touchStick({ radius: 49, floating: { area: { x: 0, y: 610, width: 225, height: 232 }, deadZonePx: 8, exclude: () => mode !== 'game' || Boolean(panel()) } });
@@ -503,7 +520,10 @@ async function start() {
       if (!walking) movementNeedsRelease = Math.hypot(axis.x, axis.y) >= .01;
       else if (Math.hypot(axis.x, axis.y) < 0.01) movementNeedsRelease = false;
       const { x, y } = walking && !movementNeedsRelease ? axis : { x: 0, y: 0 };
-      expedition.step(mode === 'game' && world && dt < .35 ? Math.min(dt, .09) : 0, ...walkAxes(x, y));
+      if (!walking || movementNeedsRelease || stick.visible) walk.clear();
+      const elapsed = mode === 'game' && world && dt < .35 ? Math.min(dt, .09) : 0;
+      expedition.step(elapsed, ...walk.axes(state,x,y));
+      if (elapsed) walk.settle(state);
       showDistrict();
       if (walking && state.district === 'huizhou' && volumes.current?.leaf !== 'passage' && expedition.context() === '去南孔') {
         volumes.save(recordVolume(state, volumes.current, lastSeal, true));
@@ -546,7 +566,14 @@ async function start() {
       const evaluation = evaluateScroll(state);
       const [heading, lines] = panelWords(screen, evaluation);
       cover.show(mode === 'title');
+      let destination;
+      if (walk.target && world) {
+        const screen = game.screen;
+        const [x,y] = world.camera.worldToScreenPoint([], [walk.target.x,0,walk.target.z]);
+        destination = { x:screen.x+(1+x)*screen.width/2, y:screen.y+(1-y)*screen.height/2 };
+      }
       ui.draw({
+        destination,
         leaf: leafTitle(volumes.current), storageReady: volumes.available, pendingBegin, resuming, stampTime, calm,
         sealName: sealTitles[lastSeal], mode, muted, closePortrait, coverReady: cover.ready, panel: screen, journalTab,
         district: districtNames[district], hint: hint(), context: walking ? expedition.context() : '',
@@ -575,7 +602,8 @@ async function start() {
   world = createScrollWorld({ dawn, road, maple, cloth }, { deferInactive: true });
   for (const asset of [dawn, road, maple, cloth, world]) game.scope.use(asset);
   attached.setWorld({
-    renderer, scene: world.scene, camera: world.camera, maxPixelRatio: 1.45,
+    renderer, scene: world.scene, camera: world.camera,
+    get maxPixelRatio() { return ratio; },
     ...(profile ? { onFrameTiming: profile.onWorld } : {})
   });
   if (pendingBegin) {

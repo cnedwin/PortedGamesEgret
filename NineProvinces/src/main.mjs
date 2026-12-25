@@ -372,6 +372,8 @@ async function boot() {
     // Native same-clock 3D submission and contextual map-label pacing. Keep
     // independent diagnostic opt-outs for matched comparisons.
     performanceOptions:{
+      readingView:()=>app.screen==='play' && app.paused && !app.lab && !app.tour && !app.dialogOpen &&
+        app.settings.mapClarity!==false ? app.map?.rig.view : null,
       defer3d:params.get('perfDefer')!=='0',textBudget:params.get('perfText')!=='0',measure:params.get('perfMeasure')==='1',
       textBudgetWhen:()=>campaignMarkerTextContext(app),worldRenderWhen:()=>params.get('perfLab3D')==='0'||!app.lab,
       terrainWorker:params.get('perfTerrainWorker')!=='0',prepareGeometry:params.get('perfPrepareGeometry')!=='0',

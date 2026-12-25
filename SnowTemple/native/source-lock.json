@@ -5,7 +5,7 @@
     "assets/characters/hero-low.glb": "ebd8ed0aab40787acb0bcf6273a7e0f77bb6b2f1893b372d9adabf96437a1c1c",
     "assets/models-low.bin": "3a4821278ed9f0e8f0b19703298a4ef55e0407c5bc920f2ee01382d65eb5028e",
     "assets/models-low.json": "c1f60e3856efd54dbc30bb344db5ad0fdd78e34cb68f274d66c9d585b1a22524",
-    "README.md": "0a367ef330e2ca9faa388210faed610bebe650c26a1e5d144dd31357605d0137",
+    "README.md": "b510aa04e824fa7fa077bf19d5e6dbbb57a3ebc503b1c6371a1633ba33ff398c",
     "assets/characters/README.md": "e01d14d558667e990a25e98e6a6783b97c2d2eefeaf71453d598fc07f675f7bd",
     "docs/combat-motion-source.md": "aebc982e5569866f94238ccbf241148747f8210c700dc8efa99e4612543dfbe5",
     "docs/locomotion-source.md": "ecc6698e060a08449e373173579f3f85b49d11eb1d9e08097c430ca1cce3ebf3",
@@ -13,13 +13,13 @@
     "vendor/NOTICE": "45ca1fe45273afe691d3bf0d34d22c7541dac7da389a85665a8df9d8b992f070",
     "vendor/SOURCE.md": "baf85f7f203a4d8e01efcfa849d205bd3d4b2a4db200d9689d8bbda030421409",
     "vendor/importmap.json": "0f441e86cf30d3ad397b766f26af558969ad84197daf28af39f8a5403742dc3e",
-    "src/rules/game.mjs": "34b051b3ad2147e061519717b227cd1f84267b9aaa8242f3c8b73055e5242483",
+    "src/rules/game.mjs": "a34463ad1049fad02e21a2320ce62f408dfba0017a0658aee9e2559959e48dd9",
     "src/rules/arena.mjs": "b2a947a861ce43d45f698d131211460160f42883f7512c38431f24c16457e2d4",
     "src/rules/boons.mjs": "c25f74120b0e51c6989a39264e86976f760e4345095dc23e68b693a29c6cb263",
     "src/rules/tiers.mjs": "2fb1dd089d26565b3ba2469e254d47a71187e012fade0ec70e2029024234badd",
     "src/rules/tune.mjs": "3e627ec0f43f4ed6f12cc0673abcf6101f04dd2372d931cc9f770fb1a66b3681",
     "src/rules/yard.mjs": "efcf6976b17cf86ade1cc81abb7d64da93087c85328b04ffc70eaa5e3817a49f",
-    "src/view/figures.mjs": "3b7d5dc68d4ffa993916366f70f9482e4269b8ecfdbe4d4869ddc917fe9287e0",
+    "src/view/figures.mjs": "b24d279528ff7942786027fbdfa24d934c70ff9c4a422842d93f9ca9cb80ebfa",
     "src/view/rig.mjs": "d9aa5645ce4ba3dceb0ba05ca2401295440bcbb40f37f469032954ac1bcda2dc",
     "src/view/characters.mjs": "85ee03af17484137b58396ac9990e8fc64516c3a3ab8bd0de6007eadb9dc98aa",
     "src/view/models.mjs": "7724e5ded36c0af421a55cddddab541abdf22d23581b66ff9f89c6abe578416b",
@@ -35,7 +35,7 @@
     "src/dialogue.mjs": "1990e021ac0f0f35d4f9bd8eac16693f44f859b898015512f13826dcf5a3cf4c"
   },
   "fullCampaign": {
-    "src/main.mjs": "743f2f85ad8d1569c7becb8089537e9308f4d874c4d693ae837fd563854d8db3",
+    "src/main.mjs": "9774d9e680981b26b89871b73de17b4ed1c0aa6e912ce547b2368266c19bc360",
     "src/chapter.mjs": "025f50251945ad1ed59319d682da456ad9732e6e6b75f38bffca41de951d4a79",
     "src/progress.mjs": "39143ce8a9a80fe67e67d93011b2017a0d8394b02e4795c11b0d949a1a30dd94",
     "src/saves.mjs": "cf4209bdb647115eaf3a67e6d49596887021818f877a928be5f6d3fa570e22e1",
@@ -43,7 +43,7 @@
     "src/view/scenery.mjs": "695fda5437052af13427598ee9c11e0893caf738021d78a6a0bc7ebeec44fc88",
     "src/view/build.mjs": "189aea46937b8931b161487fcba4fe3f8f6202af1166559465837c2fd49b94d0",
     "src/view/effects.mjs": "135964cbeb9b78dbe3df1037fc7260ce5b891c36d7b899e9a03fafb79276d490",
-    "src/view/view.mjs": "5970c3729b95638fcfb1818cf6fe13c20880fd2b96fc88d1c7ede6dc8ede62af"
+    "src/view/view.mjs": "b87df1a4242634f9986d350feca3cec918a188aa832849cf8b1113fed2b619bd"
   },
   "playtest": {
     "test/bot.mjs": "a67ac1de1f3dc70fb751010ff61dab51997ba338bd5f574fc4416b6b3cafc9d1"

@@ -67,7 +67,7 @@ export async function createHud(overlay,{canvas,input,camera,follow,lang,onError
     try {
       markers=await createJellyMarkers(overlay,camera,canvas);
       scope.use({dispose:()=>markers?.dispose()});
-      play=await createPlayHud(game,{root:playRoot,atlas,stickers:await stickers,follow,locale,semantics,onChanged,onError});
+      play=await createPlayHud(game,{root:playRoot,input,atlas,stickers:await stickers,follow,locale,semantics,onChanged,onError});
       touch=await createTouchUi({game,root:touchRoot,semantics,t:locale.t,onChanged},input);
       touch.setActive(false);
     } catch(error){startupError=error;}
@@ -109,7 +109,7 @@ export async function createHud(overlay,{canvas,input,camera,follow,lang,onError
       if(touchMode)touch?.update?.(sim.pandas.find(p=>p.human));
       const snapshot=semantics.snapshot;
       if(snapshot!==previousRectSnapshot){previousRectSnapshot=snapshot;protectedRects=snapshot.nodes.filter(n=>!n.inert&&(n.id!=='jelly-announcement'||!!n.name)&&(
-        ['play-hud','jelly-boss','jelly-announcement','jelly-tricks','jelly-build','touch-move','touch-jump','touch-slam','touch-roll','touch-pause'].includes(n.id)||n.id.startsWith('jelly-party-')
+        ['play-hud','jelly-boss','jelly-announcement','jelly-tricks','jelly-lesson','jelly-build','touch-move','touch-jump','touch-slam','touch-roll','touch-pause'].includes(n.id)||n.id.startsWith('jelly-party-')
       )).filter(n=>n.bounds.width>0&&n.bounds.height>0).map(n=>n.bounds);}
       markers.update(sim,now,protectedRects);
     },

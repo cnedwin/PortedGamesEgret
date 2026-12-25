@@ -734,7 +734,7 @@ function enter(next, text = '', { guide = false } = {}) {
   // A new sect is handed its affairs a few at a time; a world from before that keeps everything open.
   if (guide && !world.unlocks) (startUnlocks(world), checkUnlocks(world));
   Object.assign(ui, {
-    page: 'seat', sheet: guide ? { kind: 'guide' } : null, place: null, building: 0, buildPlot: null,
+    page: 'seat', guideUntil: null, guided: false, sheet: guide ? { kind: 'guide' } : null, place: null, building: 0, buildPlot: null,
     seatTab: 'build', commandCollapsed: false, watchPair:null, person: books().leaderId, mapPlace: null, journeyOpen: false,
     fight: null, lastFight: null, speed: 0, resume: 0, notice: '', only: '', book: 'annals',
   });
@@ -849,6 +849,7 @@ const actions = {
     ui.sheet = { ...data, index: data.index === undefined ? undefined : Number(data.index) };
   },
   close() {
+    if (ui.sheet?.kind === 'guide') ui.guided = false;
     if (ui.sheet?.kind === 'editor') editor.close();
     // What was opened from a person's panel goes back to it; a report that stopped the clock starts it again.
     if (PERSON_SHEETS.has(ui.sheet?.kind)) return void (ui.sheet = { kind: 'person' });
@@ -895,7 +896,11 @@ const actions = {
     world = null;
     Object.assign(ui, { page: 'title', speed: 0, fight: null, sheet: null,weather:0 });
   },
-  speed: (data) => ((ui.speed = Number(data.speed)), (ui.resume = 0)),
+  speed(data) {
+    ui.guideUntil = null;
+    ui.speed = Number(data.speed);
+    ui.resume = 0;
+  },
   // Five quick taps on the date open the editor where there is no keyboard.
   date() {
     const now=performance.now();
@@ -1102,6 +1107,12 @@ const actions = {
   },
   'goal-open': () => (ui.sheet = { kind: 'goal' }),
   'guide-open': () => (ui.sheet = { kind: 'guide' }),
+  'guide-run'() {
+    const goal = goalView(world);
+    if (goal?.id !== 'time' || goal.done || world.outcome) return;
+    actions.page({ page: 'seat' });
+    Object.assign(ui, { guided: true, guideUntil: goal.wanted, speed: 4, resume: 0, commandCollapsed: false });
+  },
   'guide-go'(data) {
     if (data.tab === 'train') {
       actions.page({ page: 'disciples' });
@@ -1130,6 +1141,7 @@ const actions = {
     const go = goalView(world)?.go;
     if (!go) return;
     actions.page({ page: go.page });
+    ui.commandCollapsed = false;
     if (go.tab) ui.seatTab = go.tab;
     if (go.sheet) actions.sheet({ kind: go.sheet });
   },
@@ -1137,7 +1149,10 @@ const actions = {
     const result = claimGoal(world);
     if (!result.ok) return toast(result.why, 'warning');
     const next = goalView(world);
-    if (ui.sheet?.kind === 'goal') ui.sheet = null;
+    if (ui.sheet?.kind === 'goal') {
+      ui.sheet = ui.guided && !next?.last && next?.step <= 5 ? { kind:'guide' } : null;
+      if (!ui.sheet) ui.guided = false;
+    }
     toast(`「${result.title}」已成。`, 'success');
     voice.say(`${result.title}，已成。${next?.last ? '' : '下一件：' + next.title + '。'}`, { clip: 'goal', preferSystem: true });
   },
@@ -1344,6 +1359,7 @@ async function dispatch(act,data={},activation){
   }
   try{
     const normalized=Object.fromEntries(Object.entries(data??{}).map(([k,v])=>[k,typeof v==='boolean'?String(v):v]));
+    if (normalized.guided === '1') ui.guided = true;
     actions[act]?.(normalized,activation);
     announceUnlocks();
     feedbackAudio.play(['save','new','upgrade','recruit','build'].includes(act)?'confirm':'pick');
@@ -1432,6 +1448,13 @@ setInterval(() => {
   const seasonReport = storage.getItem('wulin-season') !== 'off';
   for (let i = 0; i < ui.speed && !world.pending && !world.outcome && !world.tourney; i++) {
     advanceDay(world);
+    // Stop at the exact boundary even at 4 days/tick, leaving pending events
+    // and unlock announcements to their ordinary handlers.
+    if (ui.guideUntil !== null && world.day >= ui.guideUntil) {
+      ui.guideUntil = null;
+      ui.speed = ui.resume = 0;
+      break;
+    }
     if (world.day === warningDay || seasonReport && world.day % 90 === 0) break;
   }
   const fresh = world.log.filter((entry) => entry.day > before);

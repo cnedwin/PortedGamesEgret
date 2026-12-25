@@ -33,6 +33,10 @@ Pick a panda and go solo or bring up to three AI companions. Changing the panda 
 
    **Light five per trail.** Aim for less than two seconds between pickups for a perfect-chain bonus. If the streak breaks, you keep your progress toward five. Missed lanterns regroup ahead of you after a short delay. Near the shore the trail turns inland.
 
+   **花式点灯。** 同一串中，用翻滚、地面肚皮撞、空中下砸分别点亮灯笼。用出第二种动作加 90 分，第三种再加 180 分。一次下砸即使点亮多盏，也只算一种动作。普通走过仍可完成灯串。
+
+   **Style bonus.** Light lamps with a roll, a ground bump or a slam. A second distinct move in the same set gives 90 points. The third gives another 180. A single slam counts as one move even when it lights several lamps. Walking still completes sets.
+
 3. **趁狂欢清场。** 第五盏灯会回复生命、补满翻滚体力，并开启 **8 秒灯火狂欢**。熊猫向四周发出冲击波，全队吸取经验糖粒的范围扩大，玩具冷却加快。
 
    **Use the burst.** The fifth lantern restores some health, refills your roll stamina and triggers an **eight-second burst**. Shockwaves spread from your panda. The whole party attracts XP from farther away and toys recharge faster.

@@ -725,6 +725,18 @@ function launch(s,e,d){
   // the FIRST damaging frame. resolveHazards spends one tick this frame.
   let first=s.hazards[start];
   for(let i=start+1;i<s.hazards.length;i++)if(s.hazards[i].duration<first.duration)first=s.hazards[i];
+  // Past the opening room, alternate a measured cast with a quicker reply.
+  // Shift the whole sequence together so echo spacing, Foresight and recovery
+  // stay intact. Never shorten a tell that was already under 480 ms.
+  if(!e.major&&e.room>0&&!s.trial&&!s.hunt){
+    const advance=Math.min(e.elite||e.moveNo%2===0?.12:.07,Math.max(0,first.duration-.48));
+    for(let i=start;i<s.hazards.length;i++){
+      const cast=s.hazards[i];
+      cast.duration-=advance;
+      cast.t=cast.duration;
+    }
+    e.cooldown-=advance;
+  }
   e.windupMax=first.duration;
   e.windup=safeTick(first.duration);
   const move=first.lightning?'bolt':first.kind==='circle'?'slam':first.kind;

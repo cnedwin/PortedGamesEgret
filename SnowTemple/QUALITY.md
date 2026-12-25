@@ -1,5 +1,11 @@
 # 品质验收 · Quality — Snow at the Mountain Temple · 风雪山神庙
 
+## 玩家反馈 · 移动出枪与格挡 / Strike movement and guard
+
+Mac 上 186 项 Node 测试通过，引擎静态检查零错误、零警告。Edge Metal 下，按 R 架枪，按住鼠标左键和 D 可在普攻中侧移，头顶血条跟随人物。近景复核了脸、手和衣料。标题改为提示 R，审阅新旧截图后只更新标题参考图。SwiftShader 的通用核验报告四个高模请求中止，Edge Metal 执行同一核验通过，零请求失败、零引擎警告。本轮没有手机实测。
+
+All 186 Node tests and the engine check passed on Mac. Edge Metal covered R to guard and a held left click with D to strafe during a strike. The overhead bar tracked the hero. We inspected the close-up and updated the reviewed title reference for the R prompt. Generic verification reported four aborted high-detail requests on SwiftShader and passed on Edge Metal without request failures or engine warnings. No phone run in this pass.
+
 ## 7.5.0 · 独显复查 / Hardware follow-up
 
 并行测量首轮帧时间异常，复测见下。只代表首屏。

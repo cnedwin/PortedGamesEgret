@@ -9,6 +9,7 @@ import { OFFICES, RANKS, SECTS, SECT_BY_ID } from '../data/sects.mjs';
 import { describeItem } from '../core/editor.mjs';
 import { CUSTOM_ART_LIMIT, SPY_COST, gearOffer, innerLevels, meridianNeed } from '../core/extras.mjs';
 import { riteSheet, bondRows } from './rite-ui.mjs';
+import { handbookOrder } from './handbook.mjs';
 import { goalView } from '../core/goals.mjs';
 import { formationsFor, pendingView } from '../core/jianghu.mjs';
 import { APT_NAMES, STAT_NAMES, STAT_KEYS, TRAITS, hpMax, prowess } from '../core/persons.mjs';
@@ -108,6 +109,7 @@ export function createSheet(ctx) {
       const leader = leaderOf(me());
       const free = Math.max(0, Math.min(beds(world, ui.place), ECONOMY.headcountCap) - residents(world, ui.place).length);
       const protection = openingProtection(world);
+      const order = handbookOrder(world, ui.place, ui.language === 'en');
       const steps = [
         ['先点一座建筑', `这里还有 ${free} 张空铺。厢房满了就扩建，空地可用来兴建。`, 'build', '查看山门'],
         ['再见一位求师者', `招贤榜前有 ${home.applicants.length} 人。掌门在此、有空铺，就能当场收录。`, 'recruit', '走访招贤榜'],
@@ -119,21 +121,25 @@ export function createSheet(ctx) {
       // The handbook opens on a 325px-high phone without asking the player
       // to scroll before they can perform the tutorial's first action.
       const stepButton = ([title, copy, tab, label], i) => button(label, 'guide-go', { tab }, {
-        name: i === 0 ? 'guide-first-step' : `guide-step-${tab}`,
-        kind: i === 0 ? 'primary' : 'outline',
-        detail: ui.language==='en'?`Step ${i+1} · ${title}。 ${copy}`:`第 ${i + 1} 步 · ${title}。 ${copy}`,
+        name: !order && i === 0 ? 'guide-first-step' : `guide-step-${tab}`,
+        kind: !order && i === 0 ? 'primary' : 'outline',
+        detail: title + '。 ' + copy,
         height: ui.language==='en'?118:98, lines: ui.language==='en'?4:3, size:18,
       });
       return sheet('掌门手札', [
-        stepButton(steps[0], 0),
+        order ? primary(order.label, order.action, {...order.data, guided:'1'}, {
+          name:'guide-first-step', label:order.label+' · '+order.detail, detail:order.detail, height:ui.language==='en'?118:98,
+          lines:ui.language==='en'?4:3, size:18,
+        }) : stepButton(steps[0], 0),
         row([face(leader,'bust',78,86),lead((leader ? `你已接掌本派，现任掌门是${leader.name}。` : '本派暂缺掌门。') + '先把山门安顿好，再决定何时出山。', { lines: ui.language==='en'?5:3,size:16 })],
           {height:ui.language==='en'?134:98,padding:6,gap:10,align:'center',color:COLORS.foam}),
         protection?.active && warn(`立足期余 ${num(protection.daysLeft)} 日。若你先对某派出兵，会提前结束和对方的开局休战。`, { lines: 3 }),
-        steps.slice(1).map((step, i) => stepButton(step, i + 1)),
+        // Keep the other commands available, but never present two routes to the same tab.
+        steps.map((step, i) => (order ? order.data.tab !== step[2] : i > 0) && stepButton(step, i)),
         later.length && [heading('日后开放'), note('山门立稳之后，这些事会一样一样交到你手上。'), pageRows(ui,'future',later,f=>pair(f.name,f.hint),5)],
       ], [row([
         secondary('守山门准备', 'prepare-defense', {}, { name: 'guide-defence', width: 'fill', size: 14 }),
-        secondary('合上手札', 'close', {}, { name: 'guide-close', width: 'fill', size: 14 }),
+        secondary(order ? (ui.language==='en'?'Skip guide':'跳过引导') : '合上手札', 'close', {}, { name: 'guide-close', width: 'fill', size: 14 }),
       ], { height: 48, gap: 6 })]);
     }
     case 'guard': {
@@ -156,7 +162,7 @@ export function createSheet(ctx) {
       if (!goal) return sheet('要务', note('眼下暂无待办要务。'), close('返回'));
       const reward = !goal.last && Object.entries(goal.gives).map(([key, amount]) => `${{ silver:'银两', grain:'粮草', renown:'威望' }[key]} +${num(amount)}`).join('　');
       return sheet(goal.title, [para(goal.text, { lines: 4 }), !goal.last && [para(goal.how), fact('进度', `${num(goal.now)} / ${num(goal.wanted)}`), bar(goal.now / goal.wanted, { height: 13 }), note(reward)]], [
-        secondary('掌门手札', 'guide-open'), close('返回'), goal.done ? primary('领取赏赐', 'goal-claim') : goal.go && primary('前往', 'goal-go'),
+        secondary('掌门手札', 'guide-open'), close('返回'), goal.done ? primary('领取赏赐', 'goal-claim') : goal.id==='time' ? primary(ui.language==='en'?'Run to day 10':'过完首旬', 'guide-run') : goal.go && primary('前往', 'goal-go'),
       ]);
     }
     case 'load': {

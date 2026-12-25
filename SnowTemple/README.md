@@ -18,8 +18,8 @@ Miss two Returning Spear windows and a short demonstration plays when safe. Tap 
 | | 键鼠 · Keyboard and mouse | 触屏 · Touch |
 |---|---|---|
 | 走 · Move | W A S D，或方向键 · W A S D or the arrow keys | 左侧拖动 · drag on the left |
-| 出枪 · Strike | 左键 · left button | 大按钮 · the large button |
-| 格挡 · Guard | 按住右键 · hold the right button | 按住 · hold |
+| 出枪 · Strike | 左键，可边打边移动 · left button, move while striking | 大按钮 · the large button |
+| 格挡 · Guard | 按住 R 或右键 · hold R or RMB | 按住 · hold |
 | 闪避 · Dodge | 空格 · Space | 按钮 · button |
 | 寒星 · Three Stars | F | 按钮 · button |
 | 梨花枪雨 · Pear-Blossom Rain | Q | 按钮 · button |

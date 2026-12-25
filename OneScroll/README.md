@@ -10,9 +10,9 @@ The first chapter is a portrait 3D ink-painting adventure built with Egret 7.5.0
 
 封面左下角切换中英文。默认中文，也可用 [English](https://cnedwin.github.io/PortedGamesEgret/OneScroll/?lang=en) 直接打开英文版。两种语言共用同一本游记和印谱。封面按 Tab 切换操作，Enter 确认，M 切换声音。
 
-Choose English on the cover, or open `?lang=en`. Both editions share the same bookmark and album. Tab moves focus, Enter selects and M toggles audio. Drag at the lower left to walk or use WASD. Tap the lower right or press E to interact. Pinch or use Q/R to zoom. Open the journal with J and switch pages with Tab.
+Choose English on the cover, or open `?lang=en`. Both editions share the same bookmark and album. Tab moves focus, Enter selects and M toggles audio. Click or tap the ground, drag to steer, or use WASD. Movement stops at obstacles. At the pier, swipe up over the water to paint. Tap the lower right or press E to interact. Pinch or use Q/R to zoom. Open the journal with J and switch pages with Tab.
 
-在仓库根目录运行 `python3 -m http.server 8080`，打开 `http://localhost:8080/OneScroll/`。触屏左下拖动、右下互动、场景区双指捏合。键盘用方向键或 WASD 移动、E/Enter 互动、Q/R 缩放。套印时用左右键转版，Enter 压印。游记可用 J 打开，Esc 关掉。
+在仓库根目录运行 `python3 -m http.server 8080`，打开 `http://localhost:8080/OneScroll/`。点击地面走到落点，遇障碍停下。鼠标、触屏都能拖动行走，松开即停。靠岸后留出水面划笔区，仍可拖动左下摇杆。右下互动、场景区双指捏合。键盘用方向键或 WASD 移动、E/Enter 互动、Q/R 缩放。套印时用左右键转版，Enter 压印。游记可用 J 打开，Esc 关掉。
 
 抬头看水亭门，向前走到系船石附近，沿水面向上划一笔或点「落笔」，桥板会从近岸逐段铺到对面。过桥前也可先去左岸观倒影（得【水影】印并改变花青底稿小舟），或赴右岸覆纸传拓古渡诗碑（得【古渡】印）。
 

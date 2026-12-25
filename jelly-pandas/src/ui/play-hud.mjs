@@ -2,6 +2,8 @@
 import { Bitmap, DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createBitmapText } from '@egret/engine/bitmapfont';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
+import { controlStrip } from './touch.mjs';
+import { lesson } from './first-run.mjs';
 import { FESTIVAL } from '../lantern-run.mjs';
 import { CHARMS, RUN, SKINS, TOYS } from '../data.mjs';
 
@@ -16,7 +18,7 @@ const assign=(obj,key,value)=>{if(obj[key]===value)return false;obj[key]=value;r
 const faceRect=i=>({x:i%4*256+2,y:Math.floor(i/4)*256+2,width:252,height:252});
 
 /** All UI art is drawn by the native stage. Positions and widths are stage units, kept inside the current safe part. */
-export async function createPlayHud(game,{root,atlas,stickers,follow,locale,semantics,onChanged,onError}) {
+export async function createPlayHud(game,{root,atlas,stickers,follow,locale,semantics,onChanged,onError,input}) {
   const scope=game.scope,hold=node=>scope.use(node),{t,name}=locale;
   const keepSemantic=handle=>scope.use({dispose:()=>handle.remove()});
   const numbers=await game.createGlyphFont({scope,characters:'0123456789:/+-…?★',fontFamilies:['Arial','sans-serif'],
@@ -194,8 +196,13 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
     background.visible=level.display.visible=false;
     if(icon)icon.visible=false;
   }
-  const hint=await label(root,t('clickToPlay'),15,C.cream);
+  const coach=group(), ribbon=sprite(coach);
+  let cue='',compactCue=false;
+  const hint=await label(coach,'',15,C.cream);
   keepSemantic(semantics.add({id:'play-hud',role:'group',describe:()=>({name:locale.zh()?'比赛状态':'Match status',bounds:semanticBoundsOf(top),hidden:!visible})}));
+  keepSemantic(semantics.add({id:'jelly-lesson',parent:'play-hud',role:'status',describe:()=>({
+    name:cue,bounds:semanticBoundsOf(coach),hidden:!visible||!coach.visible
+  })}));
   keepSemantic(semantics.add({id:'jelly-xp',parent:'play-hud',role:'progressbar',describe:()=>({name:t('level')+' '+(current?.level??1),bounds:semanticBoundsOf(xp.track),range:{min:0,max:Math.max(1,current?.xpNeed??1),now:Math.max(0,Math.min(current?.xp??0,Math.max(1,current?.xpNeed??1)))}})}));
   keepSemantic(semantics.add({id:'jelly-time',parent:'play-hud',role:'group',describe:()=>({name:(locale.zh()?'计时 ':'Time ')+clock(current?.lantern?Math.ceil(FESTIVAL.seconds-current.t):current?.t??0),bounds:semanticBoundsOf(timer.display)})}));
   keepSemantic(semantics.add({id:'jelly-kills',parent:'play-hud',role:'group',describe:()=>({name:t('kills')+' '+(current?.kills??0),bounds:semanticBoundsOf(killNumber.display)})}));
@@ -288,7 +295,23 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
     if(short)announcementText.at((x+76+mid-64)/2,y+32,'center',mid-x-140);
     else announcementText.at(textRoom?x+w*.24:mid,y+(narrow?Math.max(182,h*.23):Math.max(105,h*.16)),
       'center',narrow?w*.78:textRoom?w*.35:w*.42);
-    hint.at(mid,y+h*.7,'center',w-20);
+    let band=Math.min(330,w*.8), centre=mid, lift=pocket?54:short?74:100;
+    compactCue=false;
+    if(touch){
+      const {left,right,bottom,pad,size,scale}=controlStrip(screen);
+      const gap=right-left-16;
+      if(gap>=66 && w>h){
+        compactCue=gap<196;
+        // The stick and three buttons have different widths. Centre the cue
+        // in the gap, not the viewport, and leave both thumbs clear.
+        band=Math.min(band,gap/scale);
+        centre=x+(left+right)/(2*scale);
+        lift=(bottom+size/2)/scale+15;
+      } else lift=(bottom+pad+6)/scale+30;
+    }
+    place(coach,centre-band/2,b-lift);
+    draw(ribbon,band,30,{border:C.gold,radius:15,alpha:.94});
+    hint.at(band/2,5,'center',band-14);
     if(pocket){
       const statusWidth=Math.min(258,(w-184)/.62);
       place(top,x+56,y+4);
@@ -302,13 +325,13 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
       place(boss,mid-bossW*.345,y+76);
       place(announcement,mid,y+Math.min(h*.46,104));
       announcementText.at(0,0,'center',w*.65);
-      hint.at(mid,b-45,'center',w*.65);
+
     }
     layoutChanged=false;mark();flush();
   }
   function localize(){
     levelWord.set(t('level'));challengeTitle.set(t('trickTitle'));challengeGoal.set(t('trickGoal'));
-    hint.set(t('clickToPlay'));challengeSteps.forEach(a=>a.text.set(t(a.word)));partyDirty=buildDirty=true;mask=-1;mark();
+    cue='';challengeSteps.forEach(a=>a.text.set(t(a.word)));partyDirty=buildDirty=true;mask=-1;mark();
   }
   function setPlayers(gameState){
     if(partyDirty||partyCount!==gameState.pandas.length||gameState.pandas.some((p,i)=>rows[i].skin!==p.skin||rows[i].human!==p.human)){
@@ -394,6 +417,9 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
         human.rainbow>0?(zh?'彩虹连弹 · 拾取加分':'Rainbow · more points'):
         human.combo>0?(zh?'落地松开跳跃 · 再弹！':'Release Jump on landing'):
         run.drum?(zh?'踩金鼓起跳 · 落地松手':'Hit the drum to bounce'):
+        run.styleBonus===270?(zh?'三招齐亮 · 额外 +270':'All 3 moves · +270'):
+        run.styleBonus===90?(zh?'再换一招点灯 +180':'Third move earns +180'):
+        run.styles?(zh?'换招点下一盏 +90':'Switch moves for +90'):
         burst?(zh?'狂欢 · 自动吸取玩具加速':'Burst · magnet + rapid fire'):
         done?(zh?'继续集灯刷新纪录':'Light more for a high score'):(zh?'每五盏一串 · 坚持到底':'5 lights per set · survive');
       challengeGoal.set(tip);
@@ -432,7 +458,14 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
         say(locale.zh()?(ev.combo>=3?'彩虹连弹 ×'+ev.combo:ev.drum?'金鼓起跳！':'完美连弹 ×'+ev.combo):
           (ev.combo>=3?'Rainbow ×'+ev.combo:ev.drum?'Drum jump!':'Rebound ×'+ev.combo),when,.86,'good');
         break;
+      case 'lightStyle':
+        say(locale.zh()?'花式点灯 +'+ev.points:'Style +'+ev.points,when,1.25,'good');
+        break;
       case 'festival':
+        if(ev.styleBonus && !ev.goal && !ev.tier) {
+          say((locale.zh()?'花式连灯 +':'Style chain +')+((ev.perfect?300:125)+ev.styleBonus),when,1.6,'good');
+          break;
+        }
         if(ev.tier){
           say(locale.zh()?(ev.tier===2?'金星达成！守到最后':'银星达成！再追金星'):
             (ev.tier===2?'Gold! Survive to the bell':'Silver! Go for gold'),when,1.5,'good');
@@ -472,7 +505,11 @@ export async function createPlayHud(game,{root,atlas,stickers,follow,locale,sema
     trackLight(human,gameState);setPlayers(gameState);setBuild(human);setChallenge(human,gameState);
     setVisible(boss,!!gameState.boss);
     if(gameState.boss){bossName.set(name(gameState.boss.def));bossHP.set(gameState.boss.hp/gameState.boss.maxHp);}
-    setVisible(hint.display,!captured&&gameState.t<=6&&!touch);
+    const pad=!!input?.gamepadMode;
+    const next = lesson(gameState,human,touch,pad,locale.zh(),compactCue) ||
+      (!captured && !pad && !touch && gameState.t<=6 ? t('clickToPlay') : '');
+    if(next!==cue){cue=next;if(cue)hint.set(cue);mark();}
+    setVisible(coach,!!cue);
     if(gameState.state==='lost'||now>announceUntil)setVisible(announcement,false);
     const low=!human.down&&human.hp<human.maxHp*.3;
     const fade=Math.max(0,(hurtUntil-now)/.4);

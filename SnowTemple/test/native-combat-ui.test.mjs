@@ -364,3 +364,19 @@ test('a fresh native modal must retire physical combat contacts before creating 
     f.end(fresh,x,y);assert.equal(picked,1,'a genuinely new contact activates the visible option');
   }finally{root.dispose();}
 });
+
+test('hero health follows his head independently of the enemy pip pool',async t=>{
+  const {hud,game,view}=await fixture(t);
+  hud.setVisible(true);hud.setInteractive(true);
+  game.hero.hp=30;
+  hud.update(game,view);
+  const bar=hud.snapshot().overhead;
+  assert.ok(bar.visible);
+  assert.equal(bar.fraction,.25);
+  view.screen=()=>[.62,.46,.9];
+  hud.update(game,view);
+  assert.ok(hud.snapshot().overhead.x>bar.x);
+  view.screen=()=>[.5,.5,1.1];
+  hud.update(game,view);
+  assert.equal(hud.snapshot().overhead.visible,false);
+});

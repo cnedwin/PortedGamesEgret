@@ -123,3 +123,23 @@ test('separate taps in adjacent long frames each fire once, and a sub-tick tap s
   drive(0.1);
   assert.equal(race.events.filter(e => e.type === 'use').length, 3);
 });
+
+test('holding drift before a turn works after landing and never repeats a hop', t => {
+  const { race, k, touch, drive } = phone(t, jitter);
+  drive(1.5);
+  touch('drift', true);
+  drive(.65);
+  assert.equal(k.hop, 0);
+  assert.equal(k.driftReady, true);
+  touch('right', true);
+  drive(.1);
+  assert.ok(k.drifting && !k.driftReady);
+  touch('right', false);
+  touch('left', true);
+  drive(1.05);
+  touch('drift', false);
+  drive(.1);
+  assert.ok(!k.drifting && k.boost > 0 && k.boost < k.boostDuration);
+  for (const type of ['hop', 'drift', 'turbo'])
+    assert.equal(race.events.filter(e => e.type === type).length, 1);
+});

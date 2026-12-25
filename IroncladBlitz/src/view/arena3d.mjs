@@ -29,7 +29,7 @@ import {
 } from '../sim/destructible.mjs';
 import { barricade, factionBrackets, commandPost, foliage, fuelDrum, outpost, pavement, sightRing } from './foundry.mjs';
 import { groundStamp, rolledSteel } from './finishes.mjs';
-import { POWERUPS } from '../sim/catalog.mjs';
+import { POWERUPS, TWIN_OFFSET, effectiveWeaponStats } from '../sim/catalog.mjs';
 import { predictAimPath } from '../sim/world.mjs';
 
 const MAX_SUB_BLOCKS = COLS * ROWS * 8;
@@ -222,7 +222,7 @@ export function createArena3D(scene) {
   // 3D Tactical Laser Sight + 1st-Bounce Geometric Ricochet Preview Beams
   const laserMat1 = createUnlitMaterial3D({
     color: 0x40e0ff,
-    opacity: 0.55,
+    opacity: 0.79,
     alphaMode: 'blend',
     blending: 'additive',
     depthWrite: false,
@@ -230,14 +230,20 @@ export function createArena3D(scene) {
   });
   const laserMat2 = createUnlitMaterial3D({
     color: 0xffb74d,
-    opacity: 0.72,
+    opacity: 0.89,
     alphaMode: 'blend',
     blending: 'additive',
     depthWrite: false,
     toneMapped: false
   });
-  const laserSeg1 = root.addChild(new Mesh3D(beamGeo, laserMat1));
-  const laserSeg2 = root.addChild(new Mesh3D(beamGeo, laserMat2));
+  // Pool both sights even before the second barrel is unlocked.
+  const sights = [0, 1].map(() => {
+    const direct = root.addChild(new Mesh3D(beamGeo, laserMat1));
+    const rebound = root.addChild(new Mesh3D(beamGeo, laserMat2));
+    const reticle = root.addChild(new Mesh3D(haloGeo, laserMat2));
+    direct.visible = rebound.visible = reticle.visible = false;
+    return { direct, rebound, reticle };
+  });
   const bankMark = root.addChild(new Object3D());
   const bankRing = bankMark.addChild(new Mesh3D(haloGeo, laserMat2));
   const elbows = [laserMat1,laserMat2].map(mat => bankMark.addChild(new Mesh3D(beamGeo,mat)));
@@ -260,11 +266,6 @@ export function createArena3D(scene) {
       arm.setScale(length,2,2.2);
     }
   }
-  const laserReticle = root.addChild(new Mesh3D(haloGeo, laserMat2));
-  laserSeg1.visible = false;
-  laserSeg2.visible = false;
-  laserReticle.visible = false;
-
   let syncedGridVersion = -1;
   let builtBiome = '';
   let bushCoords = [];
@@ -389,7 +390,7 @@ export function createArena3D(scene) {
     mesh.visible = true;
     mesh.setPosition((seg.x0 + seg.x1) * 0.5, y, (seg.z0 + seg.z1) * 0.5);
     mesh.setRotation(0, -Math.atan2(dz, dx), 0);
-    mesh.setScale(len, 1, 1);
+    mesh.setScale(len, 1.2, 1.42);
   }
 
   return {
@@ -574,32 +575,27 @@ export function createArena3D(scene) {
       // Sync 3D Tactical Laser Sight + 1-Bounce Ricochet Trajectory for Player 1
       const hero = world.hero;
       bankMark.visible = false;
-      if (showLaser && hero && hero.alive && world.outcome === 'playing') {
-        const segs = predictAimPath(world, hero, hero.turretAngle);
-        markBounce(segs, time, world.bankHintUntil);
-        placeLaserBeam(laserSeg1, segs[0], 0.56);
-        if (segs.length >= 2) {
-          placeLaserBeam(laserSeg2, segs[1], 0.56);
-          const end = segs[1];
-          laserReticle.visible = end.hitKind === 'enemy' || end.hitKind === 'barrel';
-          if (laserReticle.visible) {
-            laserReticle.setPosition(end.x1, 0.08, end.z1);
-            const pulse = 0.85 + 0.16 * Math.sin(time * 14);
-            laserReticle.setScale(pulse, 1, pulse);
-          }
-        } else {
-          laserSeg2.visible = false;
-          const end = segs[0];
-          laserReticle.visible = end.hitKind === 'enemy' || end.hitKind === 'barrel';
-          if (laserReticle.visible) {
-            laserReticle.setPosition(end.x1, 0.08, end.z1);
-            laserReticle.setScale(0.85, 1, 0.85);
-          }
+      const active = showLaser && hero?.alive && world.outcome === 'playing';
+      const twin = active && effectiveWeaponStats(hero).twinShot;
+      for (let i = 0; i < sights.length; i++) {
+        const {direct, rebound, reticle} = sights[i];
+        if (!active || (i && !twin)) {
+          direct.visible = rebound.visible = reticle.visible = false;
+          continue;
         }
-      } else {
-        laserSeg1.visible = false;
-        laserSeg2.visible = false;
-        laserReticle.visible = false;
+        const offset = twin ? (i ? TWIN_OFFSET : -TWIN_OFFSET) : 0;
+        const segs = predictAimPath(world, hero, hero.turretAngle, 40, offset);
+        if (!bankMark.visible) markBounce(segs, time, world.bankHintUntil);
+        placeLaserBeam(direct, segs[0], .64);
+        if (segs[1]) placeLaserBeam(rebound, segs[1], .64);
+        else rebound.visible = false;
+        const end = segs.at(-1);
+        reticle.visible = end.hitKind === 'enemy' || end.hitKind === 'barrel';
+        if (reticle.visible) {
+          reticle.setPosition(end.x1, .1, end.z1);
+          const radius = twin ? .58 : .85;
+          reticle.setScale(radius, 1, radius);
+        }
       }
     },
     dispose() {

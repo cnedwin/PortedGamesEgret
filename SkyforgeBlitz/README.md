@@ -26,7 +26,7 @@ The filled badge is the current gunner. The open frame marks their next slot. Ho
 |---|---|
 | 拉弓 · Pull back | 在战场空白处反向拖动，向左下拉会向右上射。读出角度、力度和风偏弧线，松手发射。 · Pull down and left on open ground to shoot up and right. Read the angle, power and initial arc, then release to fire. |
 | 定力 · Set power | 点按或滑动力度条，松手只保留预览。本回合轻触开火键按锁定力度发射。按住超过 0.32 秒则从该值继续蓄力，松手发射。 · Tap or drag the gauge to set power for this turn. Releasing the gauge only previews. Tap Fire to shoot at that power, or hold for more than 0.32 seconds to resume charging and release to shoot. |
-| 蓄力 · Charge | 未锁定力度时，按住开火键或 `Space` 立即蓄力，松手发射。取消触控不会发射。金色三角标出该炮手的上次力度。 · Without a preset, hold Fire or `Space` to start charging immediately. Release to shoot. A cancelled contact never fires. The gold marker recalls that gunner’s last power. |
+| 蓄力 · Charge | 未锁定力度时，按住开火键或 `Space` 从 6% 开始蓄力，2.35 秒达到 100% 后保持，松手发射。取消触控不会发射。金色三角标出该炮手的上次力度。 · Without a preset, hold Fire or `Space` to charge from 6% to 100% in 2.35 seconds. Full power holds until release. A cancelled contact never fires. The gold marker recalls that gunner’s last power. |
 | 走位与调角 · Move and elevate | 左下按钮点按微调、按住连续移动或调角。每次轻点改变 1°，仰角受坡度限制。滚轮或双指捏合缩放。 · Tap the arrows to move or change elevation by one degree within the slope limits. Hold to repeat. Pinch or use the wheel to zoom. |
 | 键盘 · Keyboard | `A/D` 或 `←/→` 移动，`W/S` 或 `↑/↓` 调角，`[` 和 `]` 微调力度，`Enter` 按预览发射，`Esc` 返回。 · Move with `A/D` or `←/→`, aim with `W/S` or `↑/↓`, trim power with `[` and `]`, fire the preview with `Enter` and return with `Esc`. |
 | 手柄 · Gamepad | 方向键走位、调角，`A` 确认或按预览发射，`B` 返回。 · Use directional controls to walk and aim, `A` to confirm or fire the preview and `B` to go back. |

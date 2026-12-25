@@ -17,7 +17,7 @@ export const bonds = {
 export const guide = [
   ['Match tiles', 'Drag or tap two neighbours. Match 3 to clear, 4 for a line, 5 for a rainbow or an L for a bomb.'],
   ['Cast a card', ''],
-  ['Plan ahead', 'A valid swap costs one move. When the countdown hits zero, the enemy attacks.'],
+  ['Plan ahead', 'A swap costs one move. No moves or playable cards left? Auto-pass ends your turn. Tap it to toggle.'],
   ['Link elements', 'Cast in order for +50% damage on the next card. Wood → Fire → Earth → Metal → Water → Wood.'],
 ];
 const spell = (name, text, ...lines) => ({ name, text, lines });

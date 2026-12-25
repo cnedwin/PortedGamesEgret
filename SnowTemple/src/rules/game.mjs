@@ -284,7 +284,7 @@ function startRiposte(game, hero) {
     emit(game, 'riposte', { x: hero.x, z: hero.z, fromX: from.x, fromZ: from.z, face: hero.face });
   } else emit(game, 'riposte', { x: hero.x, z: hero.z, fromX: hero.x, fromZ: hero.z, face: hero.face });
   hero.target = foe;
-  game.slow = Math.max(game.slow, 0.28);
+  // A riposte keeps its contact hit-stop but never slows the whole encounter.
 }
 
 function startRain(game, hero) {
@@ -458,6 +458,12 @@ function stepHero(game, input, dt) {
       if (input.attack && hero.t > 0.05) hero.queued = 'cut';
       hero.heldFor = input.charge ? hero.heldFor + dt : 0;
       if (!input.guard) hero.guardRaised = true;
+      // A plain cut keeps its spear bearing. While thrusting, the lunge already
+      // supplies forward travel. Allow a sidestep or a retreat instead of locking
+      // the player to the target, then give back the full stick on recovery.
+      const stepCut = !hero.form && !still && wish > 1e-3;
+      const forward = mx * Math.sin(hero.face) + mz * Math.cos(hero.face);
+      const thrusting = hero.t < cut.windup + cut.active;
       // Slide in, but never past the man the cut is meant for.
       if (hero.t < cut.windup + cut.active && hero.lungeLeft > 0) {
         let go = Math.min(hero.lungeLeft, (cut.lunge / (cut.windup + cut.active)) * dt);
@@ -467,9 +473,19 @@ function stepHero(game, input, dt) {
           go = Math.min(go, Math.max(0, d - (target.sheet.radius + cut.range * 0.62)));
           hero.face = heading(target.x - hero.x, target.z - hero.z);
         }
+        if (stepCut && forward < 0) go *= Math.max(0, 1 + forward * Math.min(wish, 1));
         hero.x += Math.sin(hero.face) * go;
         hero.z += Math.cos(hero.face) * go;
         hero.lungeLeft -= go;
+      }
+      if (stepCut) {
+        const speed = HERO.speed * Math.min(wish, 1) * (thrusting ? .32 : .72);
+        const supplied = thrusting ? Math.max(0, forward) : 0;
+        hero.x += (mx - Math.sin(hero.face) * supplied) * speed * dt;
+        hero.z += (mz - Math.cos(hero.face) * supplied) * speed * dt;
+        hero.moving = true;
+        hero.cutBack = forward < -.5;
+        hero.cutSide = mx * Math.cos(hero.face) - mz * Math.sin(hero.face);
       }
       if (!hero.struck && hero.t >= cut.windup) {
         hero.struck = true;

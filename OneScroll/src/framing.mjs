@@ -33,9 +33,10 @@ export function walkAxes(x, y) {
 
 // Egret reports drag totals in the 400 × 860 design space. A short, reversed,
 // horizontal or low joystick stroke must never turn into a crossing.
+const inInkArea = (x,y) => y >= 350 && y <= 610 && x >= 68 && x <= 374;
 export function inkStroke({ x, y, totalX, totalY }) {
   const startX=x-totalX, startY=y-totalY;
-  if(startY<350 || startY>610 || startX<68 || startX>374 || Math.abs(totalX)>-totalY*.83) return 0;
+  if(!inInkArea(startX,startY) || Math.abs(totalX)>-totalY*.83) return 0;
   return clamp(-totalY / 104);
 }
 
@@ -65,4 +66,67 @@ export function positionPortrait(camera, {x,z}, detail=0) {
   const radius=3.878-2.338*focus;
   camera.setPosition(x+.1573*radius,1.64+.07*focus,z+.98755*radius);
   camera.lookAt(x,1.065+.559*focus,z);
+}
+
+// Gesture positions are stage units (including the expanded screen margins).
+// Only project once per tap, then follow a fixed point as the camera eases.
+export function groundPoint(camera, screen, x, y) {
+  const origin = [], ray = [];
+  camera.updateViewMatrices();
+  camera.screenPointToRay(2*x/screen.width-1, 1-2*y/screen.height, origin, ray);
+  if (ray[1] >= -.05) return null;
+  const distance = -origin[1]/ray[1];
+  if (!(distance > 0 && distance < 48)) return null;
+  return { x: origin[0]+distance*ray[0], z: origin[2]+distance*ray[2] };
+}
+
+// Use the expedition's normal, collision-limited steps. A stroke is owned by
+// either the brush or movement from its start until release, never both.
+export function createWalkInput() {
+  let target = null, dragX = 0, dragY = 0, owner = '';
+  function clear() {
+    target = null;
+    dragX = dragY = 0;
+    owner = '';
+  }
+  return {
+    clear,
+    get target() { return target; },
+    go(point) { clear(); target = point; },
+    drag({phase,x,y,totalX,totalY}, canPaint) {
+      if (phase === 'start') {
+        clear();
+        owner = canPaint && inInkArea(x-totalX,y-totalY) ? 'ink' : 'walk';
+      }
+      const brush = owner === 'ink';
+      if (phase === 'end' || phase === 'cancel') clear();
+      else if (owner === 'walk') {
+        const distance = Math.hypot(totalX,totalY);
+        const scale = distance <= 8 ? 0 : Math.min(1,(distance-8)/41)/distance;
+        dragX = totalX*scale;
+        dragY = totalY*scale;
+      }
+      return brush;
+    },
+    axes(state,x,y) {
+      if (x || y) { clear(); return walkAxes(x,y); }
+      if (!target) return walkAxes(dragX,dragY);
+      const dx = target.x-state.x, dz = target.z-state.z;
+      const distance = Math.hypot(dx,dz);
+      if (distance < .07) { clear(); return [0,0]; }
+      // The longest simulated frame covers .405 m. Ease through the last step.
+      const reach = Math.max(distance,.43);
+      return [dx/reach,dz/reach];
+    },
+    settle(state) {
+      if (target && (!state.moving || state.pace < .01)) clear();
+    },
+  };
+}
+
+// Keep touch devices on the original budget. Extra desktop resolution is
+// limited to a 1.35 MP viewport, never dropping below the previous limit.
+export function sceneRatio(width, height, finePointer) {
+  return finePointer && width && height
+    ? Math.max(1.45,Math.min(2,Math.sqrt(1350000/(width*height)))) : 1.45;
 }

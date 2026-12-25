@@ -43,9 +43,11 @@ Open the Manifest at the top right or from Pause. Change your contract or tyres 
 | 加急药材 · Express medicine | 三段分别限时 144、153、162 秒 · 144, 153 or 162 seconds by leg | 38 |
 | 驿站瓷器 · Porcelain | 完好度至少 94% · At least 94% condition | 44 |
 
+- **鸣笛接力**　出驿后前三处鸣笛牌各有目标速度。控制车速，左上游标进入青色区且提示鸣笛后，按 H、手柄 Y 或点「喇叭」。每处到站加赏 2 茶票，三处全中共赏 10。错过仍能正常运货，倒车不能重领。
 - **七枚路印**　初行、寻茶、听溪、穿峡、飞索、踏雪、云巅。按提示的速度区间沿指定路线前进，达标里程占该段至少 72% 就能取得路印，每枚到站加赏 12 茶票。「寻茶」走右侧双红旗指引的小径。倒车重跑不会重复计分，错过路印也能继续送货。
 - **护货**　高速冲出路面、涉水过快、打滑和猛烈冲击都会损伤货物。到中途驿站，受损货箱可花 16 茶票加固，恢复最多 12 个百分点。遇到山匪注意路障，追上带走茶包的山匪可以夺回货物。遇到狼群按喇叭驱散。
 - **存档与扎营**　溪畔驿和峡口驿可扎营。放置帐篷、篝火、驮马、茶箱、经幡杆或马灯，拖动手柄移动或旋转，拖空地环绕观察，再选「保存营地」。到站自动存档，继续旅程从最近驿站出发。终点按送达茶量结算。进度、茶票、路印、营地和设置保存在当前浏览器中。
+- **Caravan calls.** Match the speed at each of the first three horn signs. When the marker enters the green zone and the prompt appears, press H, gamepad Y or tap Horn. Each answer earns two vouchers at the next post, ten total for all three. Missing a call never blocks delivery.
 - **Seven road seals** reward the opening run through tea country, the tea trail, ford, gorge bends, suspension bridge, snow climb and pass. Cover at least 72% of a marked section on its designated path within the indicated speed range. Each seal adds 12 vouchers at the next post. Follow the paired red flags to the right for the tea trail. Backtracking earns no extra distance. Missing a seal leaves the delivery open.
 - **Protect the load.** Fast off-road driving, rushing through water, skidding and hard impacts damage the cargo. At an intermediate post spend 16 vouchers to restore up to 12 percentage points of condition. Watch for roadblocks, catch fleeing bandits to recover stolen tea and sound the horn to scatter wolves.
 - **Checkpoints and camps.** At Creek Post and Gorge Post, place tents, fires, pack horses, chests, prayer flags and lanterns. Drag the handles to move or rotate pieces, drag empty ground to orbit, then save your camp. Arrivals save progress. Continue from the last post and see how much tea reaches the plateau. Progress, vouchers, seals, camps and settings stay in this browser.

@@ -8,7 +8,7 @@ import { projectToViewport3D } from '@egret/engine/world3d';
 import { getLanguage, t } from './i18n.mjs';
 import { medalTotal, recordBattleResult } from './saves.mjs';
 import { countMedals, earnedMedals, sectorOrder } from './sim/campaign.mjs';
-import { createTargeting } from './ui/targeting.mjs';
+import { createTargeting, mountArmorReadout } from './ui/targeting.mjs';
 import { brief, hangarMedals, missionHud, missionReport } from './ui/mission.mjs';
 import { HERO_ORDER, HERO_TANKS, effectiveWeaponStats } from './sim/catalog.mjs';
 import { clamp } from './sim/rng.mjs';
@@ -311,6 +311,8 @@ export async function playScreen(app, options = {}, resume) {
   const bossW = Math.min(446,w-2*edge);
   const bossX = (w-bossW)/2;
   const metersX = compact ? w/2 - 170 : edge;
+  const hullBars = [world.hero,world.player2].filter(Boolean).map(tank =>
+    mountArmorReadout(root, scope, tank, w, h, app.overlay.box.scale));
   const hudChrome = root.addChild(scope.use(new Sprite()));
   const drawHudBars = (force = false) => {
     const hero = world.hero;
@@ -865,7 +867,9 @@ export async function playScreen(app, options = {}, resume) {
       const priorProgress = world.mission?.progress;
       const charged = world.hero.overdrive >= 100;
       const reloading = world.hero.reloadLeft > 0;
+      const wasSafe = world.hero.hp > world.hero.maxHp * .35;
       const events = stepWorld(world, dt, cmds);
+      if (app.scene3d) for (const update of hullBars) update(app.scene3d.camera, world.time);
       // A quiet breech click between aimed shots. Sustained fire has its own
       // cadence, and running out of shells must never sound like a reload.
       if (reloading && world.hero.reloadLeft === 0 && !cmds[0].fireMain &&
@@ -897,7 +901,14 @@ export async function playScreen(app, options = {}, resume) {
           app.sound.play('explode', { pan, volume: ev.isBoss ? 1.0 : 0.82 });
         } else if (ev.kind === 'powerupPickup') {
           app.sound.play('powerup', { pan, volume: 0.9 });
-          showCallout(t(`pow_${ev.powerKind}`), 2.4);
+          if (ev.powerKind === 'star') {
+            const message = ev.capped
+              ? t(ev.charge ? 'pow_cap' : 'pow_full', { charge: Math.round(ev.charge) })
+              : t(ev.twinShot ? 'pow_twins' : 'pow_star', {
+                stars: ev.stars, damage: ev.perShell, reload: ev.reload, steel: ev.steel ? t('pow_steel') : ''
+              });
+            showCallout(message, 3);
+          } else showCallout(t(`pow_${ev.powerKind}`), 2.4);
         } else if (ev.kind === 'ultCast') {
           app.sound.play('ult', { pan, volume: 0.95 });
         } else if (ev.kind === 'bossPartBreak') {
@@ -912,6 +923,10 @@ export async function playScreen(app, options = {}, resume) {
           spawnFloater(ev.x, ev.z, ev.crit ? `${ev.damage}!` : `${ev.damage}`);
           if (ev.bankShot) showCallout(t('calloutBank'), 1.6);
         }
+      }
+
+      if (wasSafe && world.hero.alive && world.hero.hp <= world.hero.maxHp * .35) {
+        showCallout(t('armorWarning'), 1.8);
       }
 
       if (calloutTimer > 0) {

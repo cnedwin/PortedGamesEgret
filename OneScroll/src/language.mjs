@@ -28,7 +28,7 @@ export const phrases = {
   '叁': '3',
   '游记': 'Notes',
   '本地存储不可用 · 进度仅在本页保留': 'Save unavailable · Session only',
-  '拖动行走': 'Drag to walk',
+  '点地面或拖动行走': 'Tap ground or drag',
   '落笔': 'Paint',
   '水影': 'RF',
   '初拓': '1',

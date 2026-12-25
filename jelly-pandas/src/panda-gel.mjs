@@ -16,12 +16,17 @@ vec4 customFragment(vec4 color, vec3 worldPosition, vec3 normal, vec2 uv) {
     float reflection = 1.0 - smoothstep(0.008, 0.047, dot(windowRay, windowRay));
     float glint = (softBox + bead) * 1.43;
     vec2 face = (uv - vec2(0.25, 0.456)) * vec2(6.6, 4.4);
-    float milk = 1.0 - smoothstep(0.1, 0.89, dot(face, face));
+    float milk = 1.0 - smoothstep(0.18, 1.06, dot(face, face));
+    // The softbox follows the crown. A warmer core separates the milk
+    // centre from the coloured, translucent rim at chase-camera distance.
+    vec2 crown = n.xy - vec2(-0.12, 0.86);
+    float arc = 1.0 - smoothstep(0.001, 0.015, dot(crown*vec2(0.35,1.8),crown*vec2(0.35,1.8)));
     float rim = edge * edge;
     float band = smoothstep(0.21, 0.72, edge);
     vec3 bounce = vec3(0.74, 0.59, 0.19) * max(0.0, -n.y) * (rim + 0.018);
-    vec3 gel = color.rgb * (1.0 - 0.69 * band + milk * 0.27);
-    gel += vec3(0.32,0.23,0.14) * milk * smoothstep(0.16,0.44,dot(color.rgb, vec3(0.5)));
+    vec3 gel = color.rgb * (1.0 - 0.74 * band + milk * 0.22);
+    gel += vec3(0.45,0.30,0.18) * milk * smoothstep(0.18,0.52,dot(color.rgb, vec3(0.5)));
+    gel += vec3(0.82,1.0,0.94) * arc + vec3(0.13,0.09,0.04) * milk * (1.0 - band);
     gel += glint + bounce + rim * rim * vec3(0.54, 0.84, 1.0);
     gel += vec3(0.31,0.59,0.75) * reflection + vec3(0.26,0.07,0.02) * band * (1.0 - edge);
     return vec4(gel, color.a * (0.12 + 0.8 * band));
@@ -40,12 +45,17 @@ fn customFragment(color: vec4f, worldPosition: vec3f, normal: vec3f, uv: vec2f) 
     let reflection = 1.0 - smoothstep(0.008, 0.047, dot(windowRay, windowRay));
     let glint = (softBox + bead) * 1.43;
     let face = (uv - vec2f(0.25, 0.456)) * vec2f(6.6, 4.4);
-    let milk = 1.0 - smoothstep(0.1, 0.89, dot(face, face));
+    let milk = 1.0 - smoothstep(0.18, 1.06, dot(face, face));
+    // The softbox follows the crown. A warmer core separates the milk
+    // centre from the coloured, translucent rim at chase-camera distance.
+    let crown = n.xy - vec2f(-0.12, 0.86);
+    let arc = 1.0 - smoothstep(0.001, 0.015, dot(crown*vec2f(0.35,1.8),crown*vec2f(0.35,1.8)));
     let rim = edge * edge;
     let band = smoothstep(0.21, 0.72, edge);
     let bounce = vec3f(0.74, 0.59, 0.19) * max(0.0, -n.y) * (rim + 0.018);
-    var gel = color.rgb * (1.0 - 0.69 * band + milk * 0.27);
-    gel += vec3f(0.32,0.23,0.14) * milk * smoothstep(0.16,0.44,dot(color.rgb, vec3f(0.5)));
+    var gel = color.rgb * (1.0 - 0.74 * band + milk * 0.22);
+    gel += vec3f(0.45,0.30,0.18) * milk * smoothstep(0.18,0.52,dot(color.rgb, vec3f(0.5)));
+    gel += vec3f(0.82,1.0,0.94) * arc + vec3f(0.13,0.09,0.04) * milk * (1.0 - band);
     gel += vec3f(glint) + bounce + rim * rim * vec3f(0.54, 0.84, 1.0);
     gel += vec3f(0.31,0.59,0.75) * reflection + vec3f(0.26,0.07,0.02) * band * (1.0 - edge);
     return vec4f(gel, color.a * (0.12 + 0.8 * band));

@@ -18,7 +18,7 @@ test('race glyph page covers countdowns, both languages, every item and all drif
     values.push(t.lap,...t.place,t.go,t.finalLap,t.wrongWay,t.finish,t.kmh,t.coins,t.driftBuild,...t.driftTiers,t.driftRelease,
       ...Object.values(t.popups).flat());
   }
-  for(const item of Object.values(ITEMS))values.push(item.icon,item.name.zh,item.name.en);
+  for(const item of Object.values(ITEMS))values.push(item.icon,item.name.zh,item.name.en,item.effect.zh,item.effect.en);
   for(const text of values)for(const ch of glyphText(text))assert.ok(available.has(ch),'Missing glyph '+ch+' in '+text);
   assert.equal(available.has('\uFE0F'),false,'emoji variation selectors are not standalone atlas tiles');
   assert.equal(raceClock(59.999),'1:00.00');

@@ -332,10 +332,10 @@ async function main() {
     // Start on Lin Chong's face, orbit outside the spear, then rise into the road camera.
     open: () => (k, { hero }) => {
       const side = 0.50;
-      const close = [hero.x - 1.45, 1.78, hero.z - 2.95],
+      const close = [hero.x - 1.06, 1.62, hero.z - 2.42],
         shoulder = [hero.x - 4.25, 2.21, hero.z + 1.85],
         road = [hero.x - 3.55, 4.85, hero.z + 7.8],
-        focus = [hero.x, 1.48, hero.z],
+        focus = [hero.x, 1.49, hero.z],
         trail = [hero.x - 0.1, 0.93, hero.z - 2.05];
       return {
         eye: k < side ? lerp3(close, shoulder, smooth(Math.max(0, (k - 0.12) / (side - 0.12)))) : lerp3(shoulder, road, smooth((k - side) / (1 - side))),

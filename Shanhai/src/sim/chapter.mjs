@@ -11,7 +11,7 @@ export {AMULETS,equip};
 
 export const BLESSINGS=[
   {name:'回春',en:'Vitality',desc:'消灭敌人回复 6 气血',detail:'Heal 6 on each kill'},
-  {name:'奔雷',en:'Surge',desc:'每次命中额外积攒 6 神力',detail:'Gain 6 more energy per hit'},
+  {name:'奔雷',en:'Surge',desc:'连击或反击命中多得 6 神力',detail:'Strike or counter for +6 energy'},
   {name:'破军',en:'Ravage',desc:'第三击威力提高六成',detail:'Third strike deals 60% more'},
 ];
 export const POWERS=[

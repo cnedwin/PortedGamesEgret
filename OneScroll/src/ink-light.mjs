@@ -36,7 +36,10 @@ vec3 customPost(vec3 c, vec2 uv) {
   // on the darker side, with a broken edge where the paper is coarse.
   float contour=smoothstep(.012,.12,density(average)-mid);
   float edge=smoothstep(.04,.54,abs(density(east-west))+abs(density(north-south)));
-  c=mix(c,average,.074*(1.-edge));
+  // Reuse the wash samples for local contrast on stone, fabric and roof tiles.
+  // Limit the correction on silhouettes and preserve the portrait defocus.
+  if(uPostCustom[0].w<.5) c+=clamp(c-average,vec3(-.06),vec3(.06))*.36*(1.-edge);
+  else c=mix(c,average,.074*(1.-edge));
   c*=1.-(.29+.24*sizing)*contour-.092*edge;
   vec3 eye=unprojectDepth(uv,rawDepth(uv));
   vec4 view=vec4(eye,1.);

@@ -128,6 +128,7 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1, tria
       driftLevel: 0,
       hop: 0, // seconds left of the little hop that starts a drift
       boost: 0,
+      boostDuration: 0,
       boostStrength: 1,
       bell: 0,
       shrink: 0,
@@ -161,6 +162,7 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1, tria
       thudWait: 0,
       stuck: 0,
       driftHeld: false,
+      driftReady: false,
       itemHeld: false,
       driftPress: 0,
       itemPress: 0,
@@ -194,6 +196,7 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1, tria
   function boost(kart, seconds, strength, source) {
     kart.boostStrength = kart.boost > 0 ? Math.max(kart.boostStrength, strength) : strength;
     kart.boost = Math.max(kart.boost, seconds);
+    kart.boostDuration = kart.boost;
     kart.speed += 5 * strength;
     emit('boost', { kart: kart.index, source });
   }
@@ -751,6 +754,10 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1, tria
       speed -= kart.slope * DRIVE.gravity * 0.35 * dt;
     }
 
+    // Human players can hold before turning, even after the little hop
+    // has landed. One press arms one slide and never repeats the hop.
+    if (!controls.drift || !free || kart.airborne) kart.driftReady = false;
+    else if (driftPressed && kart.human) kart.driftReady = true;
     // ---- hop and drift ----
     if (driftPressed) {
       if (kart.airborne) {
@@ -766,10 +773,11 @@ export function createRace({ track, entries, klass = 1, laps = 3, seed = 1, tria
       controls.drift &&
       free &&
       !kart.airborne &&
-      kart.hop > 0 &&
+      (kart.human ? kart.driftReady : kart.hop > 0) &&
       Math.abs(steer) > 0.3 &&
       speed > DRIVE.driftMinSpeed
     ) {
+      kart.driftReady = false;
       kart.drifting = true;
       kart.driftDir = sign(steer);
       kart.driftCharge = 0;

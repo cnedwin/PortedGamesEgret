@@ -178,3 +178,26 @@ test('trial readouts fit the shared atlas and all course projections follow the 
     children.forEach((child,i)=>assert.equal(root.getChildAt(i),child));
   }
 });
+
+test('live hints distinguish item use, steering, drift charge and boost with no new atlas',async t=>{
+  const {hud,race,step,describe,uploads}=await fixture(t);
+  race.state='race';
+  race.give(race.human,'chili3');step(.03);
+  hud.consume([{type:'item',item:'chili3',kart:race.human.index}],race);
+  assert.equal(hud.snapshot().banner,'分三次加速');
+  assert.equal(hud.snapshot().itemHint,'点右下道具');
+  assert.match(describe('item-status').name,/三连辣椒.*点右下道具/);
+  assert.equal(hud.snapshot().drift.hint,'转向 + 按住漂移');
+  race.human.driftReady=true;step(.03);
+  assert.match(hud.snapshot().drift.hint,/44/);
+  race.human.speed=22;step(.03);
+  assert.equal(hud.snapshot().drift.hint,'现在转向');
+  race.human.boost=1;race.human.boostDuration=1.6;step(.03);
+  assert.equal(hud.snapshot().drift.title,'加速中');
+  hud.setLanguage('en');
+  assert.equal(hud.snapshot().itemHint,'Tap item below');
+  assert.equal(hud.snapshot().drift.hint,'Time left');
+  race.human.item=undefined;step(.03);
+  assert.equal(hud.snapshot().itemHint,'');
+  assert.equal(uploads(),1);
+});

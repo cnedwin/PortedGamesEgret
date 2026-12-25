@@ -76,6 +76,10 @@ An art can be learned only where it can be had: a sect's own arts, those one of 
 
 ## 序章与美术 · Prologue and art
 
+新局的「掌门手札」会按前五项要务推荐操作。「过完首旬」走正常日程，满十日自动暂停。读完新消息后点「要务」领取赏赐，按门人、空铺与求见人数继续安排招贤、营建、拜师和开店。可随时跳过，在山门点「掌门手札」复习。主动调速即取消本次自动暂停，读档不会自动推演。
+
+The handbook follows the first five objectives. Its first action runs the normal calendar to day ten and pauses. Claim your reward, then recruit, build, arrange a teacher and open a shop. Skip or reopen the guide at your seat. Manual speed changes cancel the scheduled pause. Saves resume paused.
+
 新局从禁武令传抵山门开始。读过三幕序章后，可接掌现有门派或自立门户，再选择传承规则。序章可跳过，存档可从标题画面直接载入。松墨、暖宣纸、淡铜、矿蓝和朱砂贯穿人物立绘、场景画、江湖沙盘和战场。原生指令框使用统一的纸面、深墨标题、铜色边线与本作自制章纹；正文使用清晰的无衬线字，标题保持宋体书卷气。主要操作用金色标明，待办用朱色标明，一般选择用浅纸色区分。战场用同一套门派名牌标识队伍，按武学区分招式形状和颜色。
 
 A new game opens as the edict reaches the mountain gates. The three skippable scenes lead into founding or taking over a sect and choosing a succession rule. Saves load directly from the title screen. Ink, warm paper, brass, mineral blue and cinnabar carry through the character art, painted scenes, world map and arena. Native command frames share paper surfaces, ink headers, brass borders and an original decorative seal; body text is clean sans-serif and headings retain a Song-style serif. Gold marks primary decisions, cinnabar marks pending matters, and paper-colored alternatives are distinct. Team markers identify fighters, while attack shapes and colors distinguish martial techniques.

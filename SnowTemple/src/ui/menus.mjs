@@ -2,7 +2,7 @@
 import { DisplayObjectContainer, Sprite } from '@egret/engine';
 import { createActionControl, createControlKeys, createScrollControl, createUiLayerManager, createUiRoot, createUiScreenStack } from '@egret/engine/ui';
 import { semanticBoundsOf } from '@egret/engine/ui/semantics';
-import { DEFAULT_KEYS,keyName } from '../input.mjs';
+import { DEFAULT_KEYS,keyName,playKey } from '../input.mjs';
 import { BOONS } from '../rules/boons.mjs';
 import { TIERS,tierName } from '../rules/tiers.mjs';
 import { createSnowKit,INK,rect,clamp,fontScript,combatHeaderLayout } from './kit.mjs';
@@ -114,7 +114,7 @@ function title(ctx,k,entry,size,scope,container){
     box:yard,disabled:!ctx.startReady,onActivate:()=>ctx.start('yard'),size:19});
   drawJourneyEntry(ctx,k,rect(w-toolW-8,toolY+55,toolW,52));
   y+=waysH+8;
-  const key=a=>ctx.t(keyName(ctx.input.keys[a]));
+  const key=a=>ctx.t(keyName(playKey(ctx.input.keys,a)));
   const hint=ctx.host.metrics().touch?ctx.t('左手移动　右手出枪、格挡和闪避'):
     ctx.locale?.lang==='en'?key('up')+' '+key('left')+' '+key('down')+' '+key('right')+' Move · '+key('attack')+' Strike · Hold '+key('guard')+' Guard · '+key('dodge')+' Dodge':
       key('up')+' '+key('left')+' '+key('down')+' '+key('right')+' 移动　'+key('attack')+'出枪　按住'+key('guard')+'格挡　'+key('dodge')+'闪避';
@@ -162,7 +162,9 @@ function drawSettings(ctx,k,entry,size,scope,container){
     const bindW=Math.max(92,Math.min(165,vw*.44)),name=ctx.t(DEED_NAMES[key]);
     body.panel(rect(0,y,vw,52),{fill:INK.ink,alpha:.28,border:null,radius:1});
     body.label(name,rect(pad,y,vw-bindW-16,52),{size:16,min:13});
-    body.button({id:'key-'+key,name,text:ctx.asking===key?ctx.t('请按键…'):ctx.t(keyName(ctx.input.keys[key])),
+    const mapped=ctx.input.keys[key],preferred=playKey(ctx.input.keys,key);
+    const binding=(preferred===mapped?'':ctx.t(keyName(preferred))+' / ')+ctx.t(keyName(mapped));
+    body.button({id:'key-'+key,name,text:ctx.asking===key?ctx.t('请按键…'):binding,
       box:rect(vw-bindW-pad,y+2,bindW,48),onActivate:()=>ctx.bindKey(key),size:15,primary:ctx.asking===key});y+=55;
   }
   const trackX=box.x+box.width-59,trackY=vy,trackW=48;

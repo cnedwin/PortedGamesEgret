@@ -22,7 +22,7 @@ export const OPENING = [
 
 /** Lines along the road: said once, when the lead truck passes `s` metres. */
 export const ROAD_LINES = [
-  { s: 60, who: 'master', zh: '阿岩，头车交给你了。路窄，别跑太快，茶比人金贵。', en: 'The lead truck is yours, Ayan. The road is narrow; tea is worth more than speed.' },
+  { s: 60, who: 'master', zh: '前面三处弯道，看左上方提示鸣笛。三处都应答，赏十张茶票！', en: 'Honk on cue at all three bends for ten vouchers!' },
   { s: 360, who: 'drolma', zh: '前面红旗往右是采茶小径。稳稳开过，能收一枚路印。', en: 'Take the right fork at the red flags for a hidden seal.' },
   { s: 754, who: 'drolma', zh: '前面过河，水不深，减到三十以下再下水。', en: 'Shallow ford ahead. Slow to under 30 km/h.' },
   { s: 1080, who: 'master', zh: '这片林子不太平，山匪会拿木头拦路。顶开木头别停车，扒车的就撞开。', en: 'These woods are not safe; bandits block the road with logs. Shove through without stopping, and knock off anyone who grabs on.' },
