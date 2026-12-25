@@ -57,6 +57,7 @@ jobs:
           node tools/pages-engine.mjs "$SITE_DIR"
           node tools/pages-modules.mjs "$SITE_DIR"
           node tools/pages-assets.mjs "$SITE_DIR"
+          node tools/pages-static.mjs "$SITE_DIR"
           node tools/pages-release.mjs stamp "$SITE_DIR" "$commit"
           node tools/pages-release.mjs check-size "$SITE_DIR"
           printf 'version=%s\n' "$(cat "$SITE_DIR/pages-version.json")" >> "$GITHUB_OUTPUT"

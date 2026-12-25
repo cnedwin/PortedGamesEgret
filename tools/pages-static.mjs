@@ -1,0 +1,166 @@
+// Protect native module and image requests that never pass through window.fetch.
+// No navigation handling, persistent asset cache, game data or save routes.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GAMES } from '../showcase/games.js';
+
+const digest = data => createHash('sha256').update(data).digest('base64');
+const here = fileURLToPath(new URL('../', import.meta.url));
+
+export async function enableRecovery(folder, version) {
+  const scope = 'https://egret.com/Demo/' + folder + '/';
+  if (!location.href.startsWith(scope) || navigator.connection?.saveData) return;
+  try {
+    const sw = navigator.serviceWorker;
+    if (!sw || !('integrity' in Request.prototype)) return;
+    const path = scope + 'demo-static.js';
+    const url = path + '?v=' + version;
+    if (sw.controller?.scriptURL === url) return;
+    const previous = await sw.getRegistration(scope);
+    if (previous?.scope === scope && [previous.active, previous.installing, previous.waiting]
+      .some(worker => worker && !worker.scriptURL.startsWith(path + '?v='))) return;
+    const next = await sw.register(url, { scope, updateViaCache: 'none' });
+    if (sw.controller?.scriptURL === url) return;
+    const worker = next.installing ?? next.waiting ?? next.active;
+    if (worker && worker.state !== 'activated') await new Promise(resolve => {
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'activated' || worker.state === 'redundant') resolve();
+      });
+    });
+  } catch { /* Private browsing or unsupported workers use the existing loader. */ }
+}
+
+export function protectStatic(scope, files) {
+  const origin = 'https://egret.com';
+  if (scope.location.origin !== origin) return;
+  scope.addEventListener('install', event => event.waitUntil(scope.skipWaiting()));
+  scope.addEventListener('activate', event => event.waitUntil(scope.clients.claim()));
+
+  async function read(request, path, [bytes, integrity, mime]) {
+    const local = new AbortController(), remote = new AbortController();
+    const cancel = () => { local.abort(); remote.abort(); };
+    const signal = request.signal;
+    signal.throwIfAborted();
+    signal.addEventListener('abort', cancel, { once: true });
+    let timer, deadline, begin;
+    const gate = new Promise(resolve => { begin = resolve; });
+    timer = setTimeout(begin, Math.min(5500, 1700 + bytes / 850));
+    // Once headers are returned to the browser a broken module body cannot
+    // be retried. Finish this bounded read before committing either source.
+    const first = (async () => {
+      const response = await scope.fetch(request, { signal: local.signal });
+      if (response.status !== 200 || !response.body || response.redirected) return response;
+      const body = await response.arrayBuffer();
+      const headers = new Headers(response.headers);
+      headers.delete('Content-Encoding');
+      headers.set('Content-Length', String(body.byteLength));
+      return new Response(body, { headers });
+    })().catch(error => { begin(); throw error; });
+
+    const second = gate.then(async () => {
+      remote.signal.throwIfAborted();
+      deadline = setTimeout(() => remote.abort(), 25000);
+      const url = new URL('/PortedGamesEgret/' + path, 'https://cnedwin.github.io');
+      url.searchParams.set('v', integrity.slice(7, 23));
+      const response = await scope.fetch(url, {
+        credentials: 'omit', mode: 'cors', referrerPolicy: 'no-referrer', redirect: 'error',
+        integrity, signal: remote.signal,
+      });
+      if (response.status !== 200) throw Error('No verified copy');
+      const data = await response.arrayBuffer();
+      if (data.byteLength !== bytes) throw Error('Incomplete copy');
+      // A synthetic response keeps import.meta.url and all relative module
+      // resolutions at the requested game origin, including module Workers.
+      return new Response(data, { headers: { 'Content-Type': mime, 'Cache-Control': 'no-store' } });
+    });
+    try {
+      return await Promise.any([first, second]);
+    } catch (error) {
+      signal.throwIfAborted();
+      throw error.errors?.[0] ?? error;
+    } finally {
+      clearTimeout(timer);
+      clearTimeout(deadline);
+      signal.removeEventListener('abort', cancel);
+      cancel();
+      begin();
+    }
+  }
+
+  scope.addEventListener('fetch', event => {
+    const request = event.request;
+    if (request.method !== 'GET' || request.mode === 'navigate' || request.integrity ||
+        request.headers.has('range') || request.headers.has('authorization') ||
+        scope.navigator.connection?.saveData || !('integrity' in Request.prototype)) return;
+    const url = new URL(request.url);
+    if (url.origin !== origin || !url.pathname.startsWith('/Demo/')) return;
+    const path = url.pathname.slice(6);
+    if (Object.hasOwn(files, path)) event.respondWith(read(request, path, files[path]));
+  });
+}
+
+const mime = {
+  mjs: 'text/javascript', js: 'text/javascript', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg',
+  wasm: 'application/wasm', gz: 'application/gzip', woff2: 'font/woff2',
+};
+
+export function stageRecovery(directory) {
+  const root = realpathSync(directory);
+  if (root === realpathSync(here) || existsSync(join(root, '.git')) || existsSync(join(root, 'pages-version.json')) ||
+      !existsSync(join(root, 'showcase/games.js'))) throw Error('Expected an unstamped Pages stage');
+  const folders = new Set(GAMES.map(g => g.folder).filter(name => name !== 'JY'));
+  const assets = new Map();
+  for (const item of readdirSync(root, { recursive:true, withFileTypes:true })) {
+    if (item.isSymbolicLink()) throw Error('Unexpected link in stage');
+    if (!item.isFile()) continue;
+    const file = join(item.parentPath, item.name);
+    const name = relative(root, file).split(sep).join('/');
+    const [folder] = name.split('/');
+    if (!folders.has(folder) && !name.startsWith('shared/modules/')) continue;
+    if (!/^[A-Za-z0-9._/-]+$/.test(name) || /\/(test|tools|vendor|doc|docs)\//.test(name)) continue;
+    const type = mime[name.split('.').at(-1)];
+    if (typeof type !== 'string') continue;
+    const data = readFileSync(file);
+    // A failed 200-byte re-export stops the entire module graph too.
+    if ((!data.length || data.length < 8192 && type !== 'text/javascript') ||
+        data.length > 5 * 1024 * 1024) continue;
+    if (!assets.has(folder)) assets.set(folder, {});
+    assets.get(folder)[name] = [data.length, 'sha256-' + digest(data), type];
+  }
+  const written = [];
+  for (const folder of folders) {
+    const page = join(root, folder, 'index.html');
+    if (!existsSync(page) || !assets.has(folder)) continue;
+    const html = readFileSync(page, 'utf8');
+    const indexes = [...html.matchAll(/<script type="module"([^>]*)>/g)];
+    if (indexes.length !== 1 || html.includes('demoStaticReady')) continue;
+    const [tag, attrs] = indexes[0];
+    const src = attrs.match(/^ src="([a-zA-Z0-9._/?=-]+)"( onerror="window.showCampusRetry\(\)")?$/);
+    if (attrs && !src) continue;
+    const table = { ...assets.get(folder), ...(html.includes('../shared/modules/') ? assets.get('shared') : {}) };
+    const worker = '(' + protectStatic + ')(self,' + JSON.stringify(table) + ');\n';
+    const version = digest(worker).replace(/[^a-zA-Z0-9]/g, '').slice(0, 20);
+    // Speculative preloads can retain a failed response even after a worker
+    // has taken control. Restore the hints before the first module executes.
+    const wait = '<script>globalThis.demoStaticReady=(async()=>{if(location.origin==="https://egret.com")' +
+      'await Promise.race([(' + enableRecovery + ')("' + folder + '","' + version + '"),new Promise(r=>setTimeout(r,8000))]);' +
+      'for(const link of document.querySelectorAll("link[data-demo-hint]")){' +
+      'link.rel=link.dataset.demoHint;link.removeAttribute("data-demo-hint");}})()</script>';
+    const barrier = 'await globalThis.demoStaticReady;\n';
+    const open = src ? 'await import(' + JSON.stringify('./' + src[1].replace(/^\.\//, '')) + ').catch(e=>{' +
+      (src[2] ? 'window.showCampusRetry();' : 'globalThis.egretLaunch?.fail();') + 'throw e;});' : '';
+    const next = html.replace(/(<link\b[^>]*?\s)rel="((?:module)?preload)"/gi, '$1data-demo-hint="$2"')
+      .replace('</head>', () => wait + '\n</head>').replace(tag, () => '<script type="module">' + barrier + open);
+    if (!next.includes('globalThis.demoStaticReady=')) throw Error('No head in ' + folder);
+    writeFileSync(join(root, folder, 'demo-static.js'), worker, { flag:'wx' });
+    writeFileSync(page, next);
+    written.push(folder);
+  }
+  return written;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  console.log('Static recovery:', stageRecovery(process.argv[2]));
+}

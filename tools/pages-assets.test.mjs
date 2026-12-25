@@ -145,6 +145,46 @@ test('the staged Shanhai preload keeps one hero request, progress and the origin
   assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()), model);
 });
 
+test('official Shanhai starts the selected hero through one recoverable pack, with decoded progress', async t => {
+  const { root, put, read } = site(t);
+  put('Shanhai/index.html', source('Shanhai/index.html'));
+  put('Shanhai/assets/heroes/youxia.glb', model);
+  packSite(root);
+  const [loader, hero] = [...read('Shanhai/index.html').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+  const location = new URL('https://egret.com/Demo/Shanhai/?source');
+  const calls = [], window = {};
+  const context = createContext({
+    ...api, location, window, URLSearchParams, TransformStream, DecompressionStream, ReadableStream,
+    AbortController, AbortSignal, setTimeout, clearTimeout, localStorage: { getItem: () => '1' },
+    Request: class extends Request {
+      constructor(input, init) { super(typeof input === 'string' ? new URL(input,location) : input, init); }
+    },
+    XMLHttpRequest: class { open() { calls.push('unexpected XHR'); } },
+    async fetch(input, options) {
+      const url = new URL(input.url ?? input);
+      calls.push(url.pathname);
+      if (url.origin === location.origin) {
+        // A slow connection emits a valid prefix but never finishes.
+        return new Response(new ReadableStream({ start(stream) {
+          stream.enqueue(packed.subarray(0, 32));
+          options.signal.addEventListener('abort', () => stream.error(options.signal.reason), {once:true});
+        } }));
+      }
+      assert.equal(options.integrity, entry[3]);
+      return new Response(packed);
+    },
+  });
+  runInContext(loader[1], context);
+  runInContext(hero[1], context);
+  const game = window.egretGame;
+  const result = await game.warrior;
+  assert.ifError(result.error);
+  assert.deepEqual(calls, ['/Demo/Shanhai/assets/heroes/youxia.glb.pack', '/PortedGamesEgret/Shanhai/assets/heroes/youxia.glb.pack']);
+  assert.equal(game.transfer.loaded, model.length);
+  assert.equal(game.transfer.done, true);
+  assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()), model);
+});
+
 test('missing or ambiguous source anchors and non-disposable roots are rejected', t => {
   const hero = source('Shanhai/index.html');
   const worker = source('JY/browser-sw.mjs');
