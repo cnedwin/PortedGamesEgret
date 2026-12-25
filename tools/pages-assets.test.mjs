@@ -100,6 +100,41 @@ test('the export replaces only reviewed assets, counts actual savings and preser
   assert.ok(worker.includes("from './third-party/fflate/index.js'"));
 });
 
+test('JY verifies startup files in each loading context without relaying private data', async t => {
+  const {root, put, read} = site(t);
+  const title = 'web/title-art/jianghu-script.png', sql = 'third-party/sql.js/sql-wasm-browser.wasm';
+  const wasm = 'browser/vendor/sevenzip-wasm/sevenzip-wasm.wasm';
+  for (const file of ['index.html', 'browser-sw.mjs', 'browser/sevenzip-worker.js']) put('JY/'+file,source('JY/'+file));
+  for (const file of [title,sql,wasm,'data/jy-original.7z','web/title-art/private.png']) put('JY/'+file,model);
+  packSite(root);
+  for (const [file, end, assets] of [['index.html','</script>',[title,sql]],['browser-sw.mjs','const pagesAssets =',[sql,title]],
+      ['browser/sevenzip-worker.js','/* global SevenZipWasm */',[wasm]]]) {
+    const text = read('JY/'+file), start = text.indexOf('self.fetch = ');
+    assert.ok(start >= 0);
+    const env = {...api,location:new URL('https://egret.com/Demo/JY/'+file),AbortSignal,AbortController,
+      ReadableStream,setTimeout,clearTimeout};
+    const calls = [];
+    env.self=env;
+    env.fetch=async (input,options)=>{
+      const url = new URL(input.url ?? input,env.location);
+      calls.push(url.href);
+      if (url.origin === env.location.origin) throw Error('primary lost');
+      assert.equal(options.integrity,'sha256-'+createHash('sha256').update(model).digest('base64'));
+      return new Response(model);
+    };
+    runInNewContext(text.slice(start,text.indexOf(end,start)), env);
+    for (const name of assets) {
+      const data=await env.fetch(new URL('/Demo/JY/'+name,env.location));
+      assert.deepEqual(Buffer.from(await data.arrayBuffer()),model);
+    }
+    for (const name of ['data/jy-original.7z','web/title-art/private.png','play/api/save']) {
+      await assert.rejects(env.fetch(new URL('/Demo/JY/'+name,env.location)),/primary lost/);
+    }
+    assert.deepEqual(calls.filter(url=>url.startsWith('https://cnedwin.github.io/')).map(url=>new URL(url).pathname),
+      assets.map(name=>'/PortedGamesEgret/JY/'+name));
+  }
+});
+
 test('the CLI records the net saving in the Actions summary', t => {
   const { root, put } = site(t);
   put('FPS/index.html', html);
