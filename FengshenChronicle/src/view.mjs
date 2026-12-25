@@ -7,6 +7,7 @@ import { PROFESSIONS } from './sim/arsenal.mjs';
 import { advanceStride, actionSample, skeleton, point, weaponPose, footTrack } from './art/motion.mjs';
 import { bindSkin } from './art/skin.mjs';
 import { fallPose } from './art/effects.mjs';
+import { imminentStrike, prepareSeal } from './art/danger-seal.mjs';
 import { traceCapsuleCross } from './art/forecast-geometry.mjs';
 
 const TAU = Math.PI * 2;
@@ -94,13 +95,24 @@ const FX_FALLBACKS = {
 };
 
 export async function createView(game, scope, { width = 1280, height = 720, reducedMotion = false, onProgress, onFootstep } = {}) {
-  const art = await buildArt(game, scope, MAPS, { onProgress });
+  const [art, sealInk] = await Promise.all([
+    buildArt(game, scope, MAPS, { onProgress }), prepareSeal(game, scope)
+  ]);
   const use = object => scope.use(object);
   const container = parent => parent.addChild(use(new DisplayObjectContainer()));
   const root = use(new DisplayObjectContainer()), world = container(root);
   const groundLane = container(world), underLane = container(world), depthLane = container(world), fxLane = container(world);
   const warning = underLane.addChild(use(new Sprite())), pathLine = underLane.addChild(use(new Sprite()));
   const warningOutline = fxLane.addChild(use(new Sprite()));
+  // Brackets sit above roofs, outside the hero. Even an unshaded, still pair marks danger.
+  const seal = fxLane.addChild(use(new Sprite()));
+  seal.material = sealInk;
+  seal.visible = false;
+  for (const side of [-1, 1]) {
+    seal.graphics.lineStyle(2, 0xffd89a).beginFill(0xc63722, .96)
+      .moveTo(38*side, -8).lineTo(26*side, 0).lineTo(38*side, 8)
+      .lineTo(35*side, 0).lineTo(38*side, -8).endFill();
+  }
   const tideRoute = fxLane.addChild(use(new Sprite()));
   const beacon = fxLane.addChild(use(new Sprite()));
   for (const [weight,color] of [[6,0x112b2c],[3,0x9ef8e0]]) {
@@ -797,6 +809,13 @@ export async function createView(game, scope, { width = 1280, height = 720, redu
       entry.body.rotation = 0;
     }
     frameStats.portals = portalsVisible;
+    const progress = imminentStrike(state);
+    seal.visible = progress !== null;
+    if (seal.visible) {
+      seal.x = state.hero.x;
+      seal.y = state.hero.y;
+      if (sealInk) seal.setShaderParameter('elapsed', reducedMotion ? 1 : progress);
+    }
     heroSelection.x = state.hero.x;
     heroSelection.y = state.hero.y;
     if (state.targetId) {

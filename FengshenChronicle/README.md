@@ -53,6 +53,7 @@ The pause menu has separate music and effects controls and a global mute. Three 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/shader2d` · `createShaderMaterial2D` | 脚边出现朱砂双角，提示最先会打中当前位置的一击。避进安全区后双角消失，减弱动态时保留静态提示 · Paired red marks show the earliest strike that covers the hero. They clear in a safe zone and stay still with reduced motion | `src/art/danger-seal.mjs`, `src/view.mjs` |
 | `play`、`renderMode: 'on-demand'` | 标题和游戏世界共用一张 2D 画布，静止画面按需提交，转屏时原地调整相机 · a shared canvas for title and gameplay, on-demand drawing while settled, camera reflow on rotation | `src/main.mjs` |
 | `game.show`、`createMovementControl`、`createActionControl` | 原生标题、存档位、职业卡和战斗 HUD，附带键盘焦点、语义投影和触点取消 · native title, save slots, professions and combat interface with keyboard focus, accessible semantics and contact cancellation | `src/native-front-ui.mjs`, `src/native-combat-hud.mjs` |
 | `play`、`game.show`、`view.replaceChildren`、`createBrowserSemantics` | 行囊、商店和铁匠铺由原生按需绘制层承载，含键控集合、图片地址绑定、段落密度、滚动与命名焦点 · native on-demand inventory, shop and forge with keyed rows, bound images, paragraph density, scrolling and named focus | `src/native-rpg-ui.mjs`, `src/inventory-ui.mjs`, `src/commerce-ui.mjs` |
@@ -103,9 +104,9 @@ Simulation and data are separate from the 2D view, art preparation, interface an
 
 ## 引擎副本 · Engine copy
 
-本作使用 Egret 提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1）。来源、入口和许可证见 `vendor/SOURCE.md`、`vendor/LICENSE` 和 `vendor/NOTICE`。副本由引擎的 `tools/vendor-game.mjs` 生成。
+本作使用 Egret 提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0）。来源、入口和许可证见 `vendor/SOURCE.md`、`vendor/LICENSE` 和 `vendor/NOTICE`。副本由引擎的 `tools/vendor-game.mjs` 生成。
 
-The game vendors Egret main at the commit above. `tools/vendor-game.mjs` retains the imported 2D engine, Play UI and redistribution notices. Gameplay and its three modal panels both use native Egret rendering. Keyed rows retain the list and surviving controls on compatible membership changes. Image sources and paragraph raster density use native bindings and styles. · 装备图片冷加载由原生声明式视图排队；同结构的物品列表通过键控集合更新，保留滚动、焦点和仍存在的行。原生段落密度替代整个 UI 坐标树的缩放；物理背板预算不变。首屏按实际资源准备项显示进度并可重试，保留逻辑坐标、规则和存档。
+The game vendors the Egret 7.5.0 release at the commit above. `tools/vendor-game.mjs` retains the imported 2D engine, Play UI and redistribution notices. Gameplay and its three modal panels both use native Egret rendering. Keyed rows retain the list and surviving controls on compatible membership changes. Image sources and paragraph raster density use native bindings and styles. · 装备图片冷加载由原生声明式视图排队；同结构的物品列表通过键控集合更新，保留滚动、焦点和仍存在的行。原生段落密度替代整个 UI 坐标树的缩放；物理背板预算不变。首屏按实际资源准备项显示进度并可重试，保留逻辑坐标、规则和存档。
 
 在仓库根目录通过静态 HTTP 预览打开 `/FengshenChronicle/`。游戏无需业务后端。ES modules 与 import maps 需要 HTTP 或 HTTPS 页面。
 

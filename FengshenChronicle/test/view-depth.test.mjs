@@ -60,6 +60,25 @@ test('portrait camera keeps feet and head outside the edge controls, landscape k
   }
 });
 
+test('cinnabar brackets follow the earliest live strike and respect the safe ring', async () => {
+  const { imminentStrike, sealShader } = await import('../src/art/danger-seal.mjs');
+  const { createShader2D } = await import('@egret/engine/shader2d');
+  assert.equal((await createShader2D(sealShader).ready).state, 'ready');
+  const ring = { x: 0, y: 0, shape: 'ring', innerRadius: 50, radius: 90, remaining: .5, total: 1 };
+  const state = { hero: { x: 0, y: 0 }, enemies: [{ telegraph: ring }], hazards: [] };
+  assert.equal(imminentStrike(state), null);
+  state.hero.x = 70;
+  assert.equal(imminentStrike(state), .5);
+  state.hazards.push({ x: 70, y: 0, radius: 20, remaining: .25, total: 1 });
+  assert.equal(imminentStrike(state), .75);
+  state.hazards = [];
+  state.hero.x = 0;
+  ring.extra = [{ x: 0, y: 0, radius: 30 }];
+  assert.equal(imminentStrike(state), .5);
+  state.enemies[0].dead = true;
+  assert.equal(imminentStrike(state), null);
+});
+
 const { DisplayObjectContainer, Sprite } = await import('@egret/engine');
 
 test('depth ordering only moves actors when their stage order changes', async () => {
