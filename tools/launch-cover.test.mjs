@@ -23,6 +23,7 @@ test('regeneration preserves page code and treats game titles as text even insid
   const original = '<head>\n<link rel="stylesheet" href="game.css">\n</head>\n<body>\n<script type="module" src="game.mjs"></script>';
   const game = { ...GAMES[0], en: '</script><script>alert(0)</script>' };
   const html = withLaunchCover(original, game);
+  assert.equal(withLaunchCover(original.replaceAll('\n', '\r\n'), game), html.replaceAll('\n', '\r\n'));
   assert.equal(withLaunchCover(html, game), html);
   assert.equal(html.match(/<script\b/g).length, 2);
   assert.equal(html.replace(/<!-- egret-launch -->[\s\S]*?<!-- \/egret-launch -->\n/, ''), original);
