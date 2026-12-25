@@ -65,13 +65,16 @@ const SURFACE_NORMAL_GLSL = `
 vec3 customNormal(vec3 normal, vec3 worldPosition, vec2 uv) {
     float id = floor(uv.x / 16.0);
     vec3 relief = sRelief(id, vec2(uv.x - id * 16.0, uv.y));
-    // Lean the normal by the slope of the relief, along two directions that lie in the surface.
-    vec3 side = normalize(cross(normal, vec3(0.0, 1.0, 0.001))), up = cross(side, normal);
-    return normal - (side * relief.y + up * relief.z) * (id < 0.5 ? 0.55 : 0.4);
+    // Choose the grain in the bind pose. A thrust or wrist roll must rotate
+    // the brushed edge and the woven sleeves with the hand.
+    vec3 axis = abs(objectNormal.y) < 0.999 ? vec3(0., 1., 0.) : vec3(0., 0., 1.);
+    vec3 side = normalize(cross(objectNormal, axis)), up = cross(side, objectNormal);
+    vec3 slope = objectSlopeToWorld(side * relief.y + up * relief.z, normal);
+    return normal - slope * (id < 0.5 ? 0.55 : 0.4);
 }`;
 /** Give a figure's material its fine surface. */
 function surfaced(material) {
-  material.shader = createCustomShader3D({ key: 'snow-surface', glsl: SURFACE_GLSL, glslNormal: SURFACE_NORMAL_GLSL });
+  material.shader = createCustomShader3D({ key: 'snow-surface', objectSpace: true, glsl: SURFACE_GLSL, glslNormal: SURFACE_NORMAL_GLSL });
   return material;
 }
 

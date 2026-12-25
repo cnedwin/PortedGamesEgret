@@ -109,3 +109,20 @@ test('Lu Qian extends before the midpoint of the lunge strike while retaining th
   assert(distance(frames[0].target.spine, frames.at(-1).target.spine) > .2);
   assert(frames.at(-1).blade[2] - frames.at(-1).handle[2] > .55);
 });
+
+test('the thrust rotates relief with the blade and keeps the low-detail material plain', () => {
+  const hero = createFigure('hero', models, 'high');
+  const low = createFigure('hero', models, 'low');
+  try {
+    const shader = hero.metal.shader;
+    assert.equal(shader.objectSpace, true);
+    assert.match(shader.glslNormal, /objectSlopeToWorld\(/);
+    assert.ok(!low.metal.shader);
+    const [target, rate] = heroPose({ state: 'cut', cut: 0, t: .11, moving: false }, HERO, .11, 0, 0, hero.gait, dt);
+    sample(hero, target, rate);
+    assert.equal(hero.metal.shader, shader);
+  } finally {
+    hero.dispose();
+    low.dispose();
+  }
+});
