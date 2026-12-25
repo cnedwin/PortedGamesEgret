@@ -17,6 +17,17 @@ test('counts actual import statements with either quote, dynamic and side-effect
   for (const id of ['@egret/engine/play','@egret/engine/web/kit','@egret/engine/ui','@egret/spine','Spine']) assert(found.has(id), id);
 });
 
+test('recognizes native onPinch on the lower-level engine recognizer used for combined tap/drag/pinch', () => {
+  const source = "import { createGestures } from '@egret/engine/web/gestures';";
+  for(const body of ['onPinch(event) {}', 'onPinch: e => zoom(e.scale)']){
+    const found = detectCapabilities(source + 'createGestures({ input, target, ' + body + ' });');
+    assert(found.has('pinch-gesture'));
+    assert(!found.has('game.gestures'));
+  }
+  assert(!detectCapabilities(source + 'createGestures({ onDrag(e) {} });').has('pinch-gesture'));
+  assert(!detectCapabilities('createGestures({ onPinch(e) {} });').has('pinch-gesture'));
+});
+
 test('labels direct new engine calls separately, without generic show or cloth pin matches', () => {
   const found = detectCapabilities(`
     game.show(desc);

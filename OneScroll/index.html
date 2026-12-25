@@ -194,7 +194,7 @@
   </script>
   <script type="module">
     try {
-      await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=8e26e6a91d8f3aa1');
+      await import(new URLSearchParams(location.search).get('modules') === '1' ? './src/main.mjs' : './bundle/start.mjs?v=8aae90afb70493cd');
     } catch (error) {
       // The game's own recovery UI is unavailable if the module never loaded.
       const en = document.documentElement.lang === 'en';
