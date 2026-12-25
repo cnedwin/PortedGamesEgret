@@ -93,7 +93,7 @@ export function recoverPacks(request, folder, env = globalThis) {
       return pending;
     }
     // Budget for connection setup plus the expected compressed bytes at 512 KiB/s.
-    timer = setTimeout(alternate, Math.min(6000, 1600 + file.compressed / 524));
+    timer = setTimeout(alternate, file.early ? 300 : Math.min(6000, 1600 + file.compressed / 524));
     let local, failure;
     try {
       local = await request(input, { ...init, signal: env.AbortSignal.any([signal, primary.signal]) });

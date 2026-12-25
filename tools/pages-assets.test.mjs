@@ -56,10 +56,16 @@ test('entry points pin the packed bytes, keeping the specialized Snow route and 
     put(game + '/assets/models.bin', Buffer.concat([data, data]));
   }
   put('SnowTemple/tools/look.html', html);
+  put('SnowTemple/assets/characters/index.json', '{}');
+  put('SnowTemple/assets/models-stock-characters.json', '{}');
   packSite(root);
   const pack = readFileSync(join(root, 'SnowTemple/assets/models.bin.pack'));
   const token = 'sha256-' + createHash('sha256').update(pack).digest('base64');
-  assert.ok(read('SnowTemple/index.html').includes(JSON.stringify({ 'assets/models.bin.pack': token })));
+  const entry = read('SnowTemple/index.html');
+  assert.ok(entry.includes('snowAssetRoute'));
+  assert.ok(entry.includes('assets/characters/index.json'));
+  assert.ok(entry.includes('assets/models-stock-characters.json'));
+  assert.ok(entry.includes(pack.length + ',"' + token + '"'));
   assert.ok(!read('SnowTemple/tools/look.html').includes(token));
   assert.ok(read('FPS/index.html').includes(token));
   assert.equal(read('SnowTemple/index.html').split(token).length, 2);

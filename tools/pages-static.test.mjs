@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { protectStatic, stageRecovery } from './pages-static.mjs';
+import { runInNewContext } from 'node:vm';
+import { enableRecovery, protectStatic, stageRecovery } from './pages-static.mjs';
 
 const origin = 'https://egret.com';
 const name = 'FiveRegiments/assets/five-regiments.mjs';
@@ -24,6 +25,66 @@ function fixture(fetch, saveData = false) {
     return job;
   };
 }
+
+test('a broken worker download gets one retry while a denied registration does not', async () => {
+  for (const [reason, tries] of [['TypeError', 2], ['SecurityError', 1]]) {
+    const calls = [];
+    const serviceWorker = {
+      async getRegistration() {},
+      async register(path) {
+        calls.push(path);
+        if (calls.length === 1) throw Object.assign(new Error(), { name: reason });
+        return { active: { state: 'activated' } };
+      },
+    };
+    await runInNewContext('(' + enableRecovery + ')("SnowTemple", "abcd")', {
+      location: new URL(origin + '/Demo/SnowTemple/'), navigator: { serviceWorker }, Request,
+    });
+    assert.deepEqual(calls, Array(tries).fill(origin + '/Demo/SnowTemple/demo-static.js?v=abcd'));
+  }
+});
+
+test('conditional module lists wait for the same startup barrier as static preloads', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pages-hints-'));
+  t.after(() => rmSync(root, { recursive:true, force:true }));
+  mkdirSync(join(root, 'showcase'));
+  writeFileSync(join(root, 'showcase/games.js'), '');
+  for (const game of ['NineProvinces', 'StarBanner']) {
+    mkdirSync(join(root, game));
+    writeFileSync(join(root, game, 'index.html'), readFileSync(new URL('../' + game + '/index.html', import.meta.url)));
+    writeFileSync(join(root, game, 'part.mjs'), 'export default 2');
+  }
+  assert.deepEqual(stageRecovery(root).sort(), ['NineProvinces', 'StarBanner']);
+  for (const game of ['NineProvinces', 'StarBanner']) {
+    const html = readFileSync(join(root, game, 'index.html'), 'utf8');
+    assert.doesNotMatch(html, /link\.rel\s*=\s*'modulepreload'/);
+    assert.match(html, /link\.dataset\.demoHint = 'modulepreload'/);
+    assert.ok(html.indexOf('link.dataset.demoHint =') < html.indexOf('globalThis.demoStaticReady='));
+  }
+});
+
+test('manifest font bodies keep the request URL through the worker, including extensionless blobs', t => {
+  const root = mkdtempSync(join(tmpdir(), 'pages-font-'));
+  t.after(() => rmSync(root, { recursive:true, force:true }));
+  const folder = 'InquestScrolls';
+  const blobs = join(root, folder, 'assets/fonts/build/blobs/sha256');
+  mkdirSync(blobs, { recursive:true });
+  mkdirSync(join(root, 'showcase'));
+  writeFileSync(join(root, 'showcase/games.js'), '');
+  writeFileSync(join(root, folder, 'index.html'), '<head></head><script type="module"></script>');
+  const bytes = Buffer.alloc(9000);
+  const key = createHash('sha256').update(bytes).digest('hex');
+  writeFileSync(join(blobs, key), bytes);
+  writeFileSync(join(blobs, 'other'), bytes);
+  writeFileSync(join(root, folder, 'assets/fonts/song-chars.txt'), bytes);
+  assert.deepEqual(stageRecovery(root), [folder]);
+  const worker = readFileSync(join(root, folder, 'demo-static.js'), 'utf8');
+  assert.ok(worker.includes('/sha256/' + key));
+  assert.ok(worker.includes('application/octet-stream'));
+  assert.ok(worker.includes('song-chars.txt'));
+  assert.ok(worker.includes('text/plain;charset=utf-8'));
+  assert.ok(!worker.includes('/sha256/other'));
+});
 
 test('staging uses per-game workers and never changes the saved-data worker', t => {
   const root = mkdtempSync(join(tmpdir(), 'pages-static-'));
