@@ -68,3 +68,18 @@ test('a disposed costume or belly map never gets handed to the next preview', ()
   const preview = createPanda(skin, true);
   assert.ok(preview.jelly.meshes.every(mesh => !mesh.geometry.isDisposed && !mesh.material.map?.isDisposed));
 });
+
+test('the two tails stay in the shoulder mesh while the panda jumps and lands', () => {
+  const panda = createPanda(SKINS[0]);
+  const scarf = panda.node.getObjectByName('Festival scarf tails');
+  const geometry = scarf.geometry;
+  const [xMin,yMin,zMin,,yMax] = geometry.boundingBox;
+  assert.ok(xMin < -.67 && yMin < -.17 && yMax > .17 && zMin < -.16);
+  panda.update(0, idle, 0);
+  const neutral = [...scarf.quaternion];
+  panda.update(.04, { ...idle, grounded:false, speedNow:5, vy:3 }, .04);
+  assert.notDeepEqual([...scarf.quaternion], neutral);
+  panda.update(.04, idle, .08);
+  assert.equal(scarf.geometry, geometry);
+  assert.equal(scarf.material.shader.uniforms, panda.jelly.shader.uniforms);
+});

@@ -153,5 +153,20 @@ test('HUD reuses native text for repeating callouts and tips, with bounded slots
   }
   assert.equal(writes.filter(x=>x.text==='Hit the drum to bounce').length,1);
   assert.equal(writes.filter(x=>x.text==='5 lights per set · survive').length,1);
+  const lanterns=Array.from({length:root.numChildren},(_,i)=>root.getChildAt(i))
+    .map(node=>node.getChildByName?.('lantern-progress')).find(Boolean);
+  const halos=Array.from({length:5},(_,i)=>lanterns.getChildAt(i+1).getChildAt(0));
+  const lit=()=>halos.filter(lamp=>lamp.visible).length;
+  assert.equal(lit(),0);
+  Object.assign(human,{x:0,z:0,tricks:{}});
+  Object.assign(run,{trail:[{x:1,z:2}],count:2});
+  hud.update(sim,7,true);
+  assert.equal(lit(),2);
+  Object.assign(run,{trail:[],count:0,until:8});
+  hud.update(sim,7,true);
+  assert.equal(lit(),5);
+  sim.t=8;
+  hud.update(sim,8,true);
+  assert.equal(lit(),0);
   assert.equal(labels.length,count);
 });
