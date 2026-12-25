@@ -1,5 +1,11 @@
 # 美术与音频来源 · Art and audio provenance
 
+## 图集传输 · Atlas delivery
+
+四份 `assets/portraits/*/atlas.webp` 和 `assets/art/tiles.webp` 来自同目录下的项目原画 PNG。用 sharp 0.35.5 / libwebp 1.6.0，按原始 RGBA、lossless、exact、quality 100、effort 6 编码。五张图的宽高及解码后共 20,643,840 字节 RGBA 全部一致。源 PNG 继续用于美术导出和骨骼校验，Spine 资源及许可未变。
+
+The four portrait atlases and the tile sheet are lossless WebP transport copies of the original PNGs beside them. Encoded from raw RGBA with sharp 0.35.5 / libwebp 1.6.0 using lossless, exact, quality 100 and effort 6. Dimensions and all 20,643,840 decoded RGBA bytes matched, including hidden color in transparent pixels. PNG sources remain available for export and rig verification. Spine assets and licensing are unchanged.
+
 立绘、封面、战斗背景与五行纹章是本项目的原创素材。立绘在完成整图后切分部件，补绘关节重叠，再打包图集。界面、棋子和立绘由白鹭 WebGL2 绘制。
 
 The portraits, cover, arena and elemental emblems are original project assets. The portraits were painted in full, cut into parts, extended across joints and packed into atlases. Egret WebGL2 draws the interface, tiles and portraits.

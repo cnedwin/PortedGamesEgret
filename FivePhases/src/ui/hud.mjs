@@ -32,7 +32,10 @@ const box = (x,y,width,height,children=[],style={}) => ({type:'panel',x,y,width,
 const word = (name,x,y,width,height,text,size=25,style={}) =>
   ({type:'text',...(name ? {name} : {}),x,y,width,height,text,size,...style});
 const imageUrl = file => new URL('../../assets/art/ui/'+file,import.meta.url).href;
-const fittings = ['action','choice','edict','filigree','lettering','lintel','meridian','seal','sill','slip','tablet','vital'];
+// The guide, sound toggle and all five emblems are usable on the cover.
+const coverArt = ['action','filigree','lettering','lintel','seal','sill'];
+const combatArt = ['choice','edict','meridian','slip','tablet','vital'];
+const coverFiles = [...coverArt.map(name=>name+'.webp'), ...ELEMENT_ORDER.map(name=>name+'.png')];
 const art = (file,x,y,width,height) => ({type:'image',x,y,width,height,src:imageUrl(file+'.webp'),
   ...(file==='lettering'?{name:'title-mark',label:'五行牌阵'}:{semantic:false})});
 // The transparent fittings sit over standard controls. Their uncovered centres
@@ -174,15 +177,19 @@ export function createHud({
   const floats = [], specs = new Map();
   let combat = null;
   const missing = new Set();
+  let restoreTitle = false;
 
   // Share exact URLs with game.image. BrowserGame retains these leases in the
   // game scope and limits concurrent decodes across scene art and HUD images.
-  async function prepareArt() {
-    const files=[...fittings.map(name=>name+'.webp'),...ELEMENT_ORDER.map(name=>name+'.png')];
+  async function prepareArt(screen, onlyMissing = false) {
+    const cover=screen==='title';
+    const files=cover?coverFiles:combatArt.map(name=>name+'.webp');
     await Promise.all(files.map(async file=>{
       const url=imageUrl(file);
+      if(onlyMissing&&!missing.has(url))return;
       try {
         await game.browser.loadTexture(url);
+        missing.delete(url);
       } catch {
         missing.add(url);
         console.warn('界面图片无法加载，使用简版界面',file);
@@ -233,6 +240,10 @@ export function createHud({
     sub = null;
     subKind = null;
     close(previous);
+    if(restoreTitle && previous && active==='title'){
+      restoreTitle=false;
+      void showTitle();
+    }
   }
   function clearFeedback() {
     state.bannerLeft = state.chainLeft = 0;
@@ -247,6 +258,7 @@ export function createHud({
     clearFeedback();
   }
   function opening(kind) {
+    restoreTitle=false;
     closeDetails();
     close(overlay);
     overlay = null;
@@ -460,13 +472,15 @@ export function createHud({
 
   function hideOverlays() {
     closeDetails();close(overlay);overlay=null;active='battle';
-    combat.show();handView?.show();syncHandAction();clearFeedback();
+    combat?.show();handView?.show();syncHandAction();clearFeedback();
   }
   function showLoading(progress=0,label='正在备阵…') {
     state.ready=false;state.progress=clamp(progress>1?progress/100:progress);state.loadingLabel=String(label);
-    if(active==='loading'&&overlay)return;
+    if(active==='loading'&&overlay){overlay.refresh();return;}
     opening('loading');
     overlay=show('正在加载',[
+      box(47,563,656,503,[],{color:C.jade,border:{color:C.gold,width:2}}),
+      box(59,575,632,479,[],{border:{color:C.edge,width:1.5}}),
       line(209,635,332),
       word(null,68,652,614,125,'五行牌阵',80,{...DISPLAY,...CENTER}),
       word('loading-label',85,794,580,66,'',30,{...CENTER,color:C.gold}),
@@ -475,8 +489,22 @@ export function createHud({
     ],{'loading-label':{text:s=>s.loadingLabel},'loading-progress':{value:s=>s.progress},
       'loading-percent':{text:s=>Math.floor(s.progress*100)+'%'}},{modal:true,dim:0});
   }
+  // Losing the trim must not block play. Reload just those files without
+  // dismissing a guide or replacing a battle that opened in the meantime.
+  async function retryArt() {
+    if(state.restoring || active!=='title')return;
+    const view=overlay;
+    state.restoring=true;
+    view.refresh();
+    await prepareArt('title',true);
+    state.restoring=false;
+    if(active!=='title'||overlay!==view)return;
+    if(sub)restoreTitle=true;
+    else await showTitle();
+  }
   function showTitle() {
     opening('title');
+    const repair=coverFiles.some(file=>missing.has(imageUrl(file)));
     overlay=show('五行牌阵',[
       // Let the existing cover fade through the lettering instead of cutting
       // across the mountains with an opaque lower sheet.
@@ -488,7 +516,11 @@ export function createHud({
       ...button('guide',199,1438,352,96,'阵法说明',31),
       art('filigree',141,1552,468,37),
       ...muteControl(),
+      ...(repair?[{type:'button',name:'retry-art',x:24,y:19,width:338,height:90,
+        text:english?'Retry artwork':'画饰缺失 · 重试',size:28,color:C.jade,border:{color:C.gold,width:2}}]:[]),
     ],{start:{disabled:s=>!s.ready,text:s=>s.ready?'开阵':'正在备阵…',tap:()=>onStart?.()},
+      ...(repair?{'retry-art':{tap:retryArt,disabled:s=>!!s.restoring,
+        text:s=>english?(s.restoring?'Restoring…':'Retry artwork'):(s.restoring?'正在重试…':'画饰缺失 · 重试')}}:{}),
       guide:{tap:openGuide},mute:muteBind},{modal:true,dim:0,...(state.ready?{initialFocus:'start'}:{})});
     const names = ['title-mark', 'title-english', 'title-caption', 'start', 'guide', 'mute'];
     return Promise.allSettled(names.map(name => overlay.textReady(name)));

@@ -68,7 +68,7 @@ export async function loadPortraitAtlas(game, id, fetchManifest = globalThis.fet
   const response = await fetchManifest(new URL('rig.json', art));
   if (!response.ok) throw new Error(`读取立绘清单失败：${id} HTTP ${response.status}`);
   const manifest = await response.json();
-  const textureLease = await game.loadTexture(new URL('atlas.png', art).href);
+  const textureLease = await game.loadTexture(new URL('atlas.webp', art).href);
   const { width, height } = textureLease.value;
   const portrait = portraitFromAtlas(id, manifest, width, height);
   return { portrait, textureLease };
