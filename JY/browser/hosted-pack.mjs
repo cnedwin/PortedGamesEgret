@@ -33,6 +33,7 @@ export async function findHostedPack(signal) {
       || url.username || url.password || url.hash || !/\.7z$/i.test(url.pathname)) {
       throw Error('在线游戏数据的地址无效。');
     }
+    validateOfficialArchive(url, bytes);
     return { url, bytes };
   } finally {
     clearTimeout(timer);
@@ -40,19 +41,22 @@ export async function findHostedPack(signal) {
   }
 }
 
-// The two sites publish the same immutable archive. Never build a secondary
-// request from a custom manifest URL or forward the player's query string.
-const publicArchive = 'https://egret.com/Demo/JY/data/jy-original.7z';
-const alternateArchive = 'https://cnedwin.github.io/PortedGamesEgret/JY/data/jy-original.7z';
-const archiveIntegrity = 'sha256-mgkZlFMCjNX8F5dxLvulsNPUB+EZD9ISuh+XByKiEHw=';
+// Only the bundled public pack is pinned. Other hosts can provide their own manifests.
+const archiveBytes = 37440245;
+const archiveDigest = '9a09199453028cd5fc1797712efba5b0d3d407e1190fd212ba1f970722a2107c';
 
-async function readArchive(url, bytes, signal, report, extra) {
-  const response = await fetch(url, { ...requestOptions, cache: 'no-store', signal, ...extra });
-  if (!response.ok || !response.body) throw Error('暂时无法下载在线游戏数据。');
+function validateOfficialArchive(url, bytes) {
+  const site = globalThis.location;
+  if ((site?.origin === 'https://egret.com' || site?.origin === 'https://www.egret.com') &&
+      (site.pathname === '/Demo/JY' || site.pathname.startsWith('/Demo/JY/'))) {
+    const official = site.origin + '/Demo/JY/data/jy-original.7z';
+    if (url?.href !== official || bytes !== archiveBytes) throw Error('在线游戏数据的配置有误。');
+    return official;
+  }
+}
 
+async function readBody(response, signal, append) {
   const reader = response.body.getReader();
-  const chunks = [];
-  let received = 0;
   const cancelRead = () => { void reader.cancel().catch(() => {}); };
   signal?.addEventListener('abort', cancelRead, { once: true });
   try {
@@ -61,11 +65,7 @@ async function readArchive(url, bytes, signal, report, extra) {
       const { value, done } = await reader.read();
       signal?.throwIfAborted();
       if (done) break;
-      if (!value.byteLength) continue;
-      received += value.byteLength;
-      if (received > bytes) throw Error('下载的文件大小与游戏数据配置不符。');
-      chunks.push(value);
-      report(received);
+      if (value.byteLength) append(value);
     }
   } catch (error) {
     await reader.cancel().catch(() => {});
@@ -74,15 +74,73 @@ async function readArchive(url, bytes, signal, report, extra) {
     signal?.removeEventListener('abort', cancelRead);
     reader.releaseLock();
   }
-  if (received !== bytes) throw Error('在线游戏数据下载不完整。');
-  return new Blob(chunks, { type: 'application/x-7z-compressed' });
+}
+
+// Range requests cannot use Fetch integrity for the whole archive. Check the
+// assembled bytes before reporting completion or handing anything to 7-Zip.
+async function readOfficialArchive(url, signal, report) {
+  const data = new Uint8Array(archiveBytes);
+  let received = 0;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    signal?.throwIfAborted();
+    const request = new AbortController();
+    const cancel = () => request.abort(signal.reason);
+    signal?.addEventListener('abort', cancel, { once: true });
+    let idle, retryable = true;
+    const watch = () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => request.abort(new DOMException('Game data stalled.', 'TimeoutError')), 15000);
+    };
+    try {
+      watch();
+      const response = await fetch(url, {
+        ...requestOptions, mode: 'same-origin', cache: 'no-store', signal: request.signal,
+        headers: received ? { Range: 'bytes=' + received + '-' } : undefined,
+      });
+      if (response.status === 200) {
+        // Servers that ignore Range return the entire file. Never append it to a prefix.
+        received = 0;
+      } else if (response.status !== 206 || !received ||
+          response.headers.get('Content-Range') !== 'bytes ' + received + '-' + (archiveBytes - 1) + '/' + archiveBytes) {
+        retryable = response.status >= 500;
+        throw Error('在线游戏数据续传响应无效。');
+      }
+      if (!response.body) throw Error('暂时无法下载在线游戏数据。');
+      await readBody(response, request.signal, chunk => {
+        if (chunk.byteLength > data.length - received) {
+          retryable = false;
+          throw Error('下载的文件大小与游戏数据配置不符。');
+        }
+        data.set(chunk, received);
+        received += chunk.byteLength;
+        watch();
+        if (received < data.length) report(received);
+      });
+      if (received !== data.length) throw Error('在线游戏数据下载不完整。');
+      break;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (!retryable || attempt === 2 || received === data.length) throw request.signal.reason ?? error;
+    } finally {
+      clearTimeout(idle);
+      signal?.removeEventListener('abort', cancel);
+      request.abort();
+    }
+  }
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+  signal?.throwIfAborted();
+  if (Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('') !== archiveDigest) {
+    throw Error('在线游戏数据校验失败，请重新下载。');
+  }
+  report(data.length);
+  signal?.throwIfAborted();
+  return new Blob([data], { type: 'application/x-7z-compressed' });
 }
 
 export async function downloadHostedPack({ url, bytes }, { signal, onProgress }) {
   signal?.throwIfAborted();
   onProgress({ phase: 'downloading', done: 0, total: bytes });
-  // Keep the percentage monotonic across transfers and avoid rebuilding
-  // the native screen for each stream chunk.
+  // Keep progress monotonic even when a server restarts the transfer.
   let percent = 0;
   const report = done => {
     const next = Math.floor(done / bytes * 100);
@@ -91,57 +149,19 @@ export async function downloadHostedPack({ url, bytes }, { signal, onProgress })
       onProgress({ phase: 'downloading', done, total: bytes });
     }
   };
-  if (url?.href !== publicArchive || bytes !== 37440245 ||
-      globalThis.location?.origin !== 'https://egret.com' || !location.pathname.startsWith('/Demo/JY/') ||
-      globalThis.navigator?.connection?.saveData || !('integrity' in Request.prototype)) {
-    return readArchive(url, bytes, signal, report);
-  }
+  const official = validateOfficialArchive(url, bytes);
+  if (official) return readOfficialArchive(official, signal, report);
 
-  // Start just one verified backup on a broken connection or a sustained
-  // slow transfer. A failed or stale backup cannot terminate a healthy read.
-  const local = new AbortController(), backup = new AbortController();
-  let begin, watch, idle, deadline, received = 0, last = 0;
-  const requested = new Promise(resolve => { begin = resolve; });
-  const cancel = () => { local.abort(signal?.reason); backup.abort(signal?.reason); begin(); };
-  signal?.addEventListener('abort', cancel, { once: true });
-  function checkSpeed() {
-    if (received - last < 1024 * 1024) { begin(); return; }
-    last = received;
-    watch = setTimeout(checkSpeed, 6000);
-  }
-  function resetIdle() {
-    clearTimeout(idle);
-    idle = setTimeout(() => local.abort(new DOMException('Game data stalled.', 'TimeoutError')), 35000);
-  }
-  try {
-    signal?.throwIfAborted();
-    resetIdle();
-    watch = setTimeout(checkSpeed, 6000);
-    const primary = readArchive(url, bytes, local.signal, done => {
-      received = done;
-      resetIdle();
-      report(done);
-    }).catch(error => { begin(); throw error; });
-    const alternate = requested.then(() => {
-      clearTimeout(watch);
-      backup.signal.throwIfAborted();
-      if (navigator.connection?.saveData) throw Error('Save-Data');
-      deadline = setTimeout(() => backup.abort(), 90000);
-      // Fetch verifies the full response against this digest before exposing
-      // bytes. Keep both reads independent, without mixing partial archives.
-      return readArchive(alternateArchive, bytes, backup.signal, report, {
-        integrity: archiveIntegrity, mode: 'cors', referrerPolicy: 'no-referrer',
-      });
-    });
-    return await Promise.any([primary, alternate]);
-  } catch (error) {
-    signal?.throwIfAborted();
-    throw error.errors?.[0] ?? error;
-  } finally {
-    clearTimeout(watch);
-    clearTimeout(idle);
-    clearTimeout(deadline);
-    signal?.removeEventListener('abort', cancel);
-    cancel();
-  }
+  const response = await fetch(url, { ...requestOptions, cache: 'no-store', signal });
+  if (!response.ok || !response.body) throw Error('暂时无法下载在线游戏数据。');
+  const chunks = [];
+  let received = 0;
+  await readBody(response, signal, chunk => {
+    received += chunk.byteLength;
+    if (received > bytes) throw Error('下载的文件大小与游戏数据配置不符。');
+    chunks.push(chunk);
+    report(received);
+  });
+  if (received !== bytes) throw Error('在线游戏数据下载不完整。');
+  return new Blob(chunks, { type: 'application/x-7z-compressed' });
 }

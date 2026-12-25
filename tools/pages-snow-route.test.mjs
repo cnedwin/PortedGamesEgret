@@ -20,7 +20,7 @@ function loader(request, env = environment()) {
   return (req, init) => send(init ? new Request(req, init) : req, undefined, pack);
 }
 
-test('only a measured slow official load selects the early backup', async () => {
+test('only a measured slow official load selects the shorter stall timeout', async () => {
   const request = async r => r;
   assert.equal(snowAssetRoute(request, { location: { origin: 'https://cnedwin.github.io' } }), request);
   assert.equal(snowAssetRoute(request, { ...environment(), navigator: {connection:{saveData:true}} }), request);
@@ -46,8 +46,10 @@ test('only a static, anonymous, integrity-pinned copy can win and cancel the loc
   };
   const result = await loader(request)(input);
   assert.equal(await result.text(), 'packed');
-  assert.equal(target.origin, 'https://cnedwin.github.io');
-  assert.equal(target.pathname, '/PortedGamesEgret/SnowTemple/' + file);
+  assert.equal(target.origin, origin);
+  assert.equal(target.pathname, '/Demo/SnowTemple/' + file);
+  assert.equal(opts.mode, 'same-origin');
+  assert.equal(opts.cache, 'reload');
   assert.equal(target.searchParams.has('test'), false);
   assert.equal(opts.credentials, 'omit');
   assert.equal(opts.referrerPolicy, 'no-referrer');

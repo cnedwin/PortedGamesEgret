@@ -124,7 +124,10 @@ test('JY verifies startup files in each loading context without relaying private
     env.fetch=async (input,options)=>{
       const url = new URL(input.url ?? input,env.location);
       calls.push(url.href);
-      if (url.origin === env.location.origin) throw Error('primary lost');
+      assert.equal(url.origin, env.location.origin);
+      if (!url.searchParams.has('v')) throw Error('primary lost');
+      assert.equal(options.mode, 'same-origin');
+      assert.equal(options.redirect, 'error');
       assert.equal(options.integrity,'sha256-'+createHash('sha256').update(model).digest('base64'));
       return new Response(model);
     };
@@ -136,8 +139,9 @@ test('JY verifies startup files in each loading context without relaying private
     for (const name of ['data/jy-original.7z','web/title-art/private.png','play/api/save']) {
       await assert.rejects(env.fetch(new URL('/Demo/JY/'+name,env.location)),/primary lost/);
     }
-    assert.deepEqual(calls.filter(url=>url.startsWith('https://cnedwin.github.io/')).map(url=>new URL(url).pathname),
-      assets.map(name=>'/PortedGamesEgret/JY/'+name));
+    assert.ok(calls.every(url=>new URL(url).origin===env.location.origin));
+    assert.deepEqual(calls.filter(url=>new URL(url).searchParams.has('v')).map(url=>new URL(url).pathname),
+      assets.map(name=>'/Demo/JY/'+name));
   }
 });
 
@@ -203,8 +207,9 @@ test('official Shanhai starts the selected hero through one recoverable pack, wi
     XMLHttpRequest: class { open() { calls.push('unexpected XHR'); } },
     async fetch(input, options) {
       const url = new URL(input.url ?? input);
-      calls.push(url.pathname);
-      if (url.origin === location.origin) {
+      calls.push(url.href);
+      assert.equal(url.origin, location.origin);
+      if (!url.searchParams.has('v')) {
         // A slow connection emits a valid prefix but never finishes.
         return new Response(new ReadableStream({ start(stream) {
           stream.enqueue(packed.subarray(0, 32));
@@ -220,7 +225,8 @@ test('official Shanhai starts the selected hero through one recoverable pack, wi
   const game = window.egretGame;
   const result = await game.warrior;
   assert.ifError(result.error);
-  assert.deepEqual(calls, ['/Demo/Shanhai/assets/heroes/youxia.glb.pack', '/PortedGamesEgret/Shanhai/assets/heroes/youxia.glb.pack']);
+  assert.deepEqual(calls.map(u=>new URL(u).pathname), Array(2).fill('/Demo/Shanhai/assets/heroes/youxia.glb.pack'));
+  assert.ok(new URL(calls[1]).searchParams.has('v'));
   assert.equal(game.transfer.loaded, model.length);
   assert.equal(game.transfer.done, true);
   assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()), model);

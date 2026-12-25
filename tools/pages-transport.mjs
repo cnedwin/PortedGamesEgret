@@ -57,7 +57,7 @@ export function assetTransport(base, files, request, fallback) {
 }
 
 // Only the staged loaders supply the third argument, from their embedded file tables.
-// Never relay a caller's URL, headers, or credentials to the secondary host.
+// A retry stays on the same origin and uses only the public asset identity.
 export function recoverPacks(request, folder, env = globalThis) {
   const origin = 'https://egret.com', root = '/Demo/' + folder;
   if (env.location?.origin !== origin || !env.location.pathname.startsWith(root) ||
@@ -77,14 +77,14 @@ export function recoverPacks(request, folder, env = globalThis) {
     }
     function alternate() {
       if (pending || signal.aborted || secondary.signal.aborted) return pending;
-      const url = new URL('/PortedGamesEgret/' + file.url.pathname.slice('/Demo/'.length), 'https://cnedwin.github.io');
+      const url = new URL(file.url.pathname, origin);
+      if (url.origin !== origin || !url.pathname.startsWith(root)) return;
       url.searchParams.set('v', file.integrity.slice(7, 23));
-      deadline = setTimeout(() => secondary.abort(), 15000);
-      // Fetch integrity checks the full alternate copy before exposing its body.
-      // Leave the original request running if Pages is stale or unavailable.
+      deadline = setTimeout(() => secondary.abort(), 120000);
+      // Reload through the same site. Verify the entire retry before resuming.
       pending = request(url, {
         integrity: file.integrity, signal: env.AbortSignal.any([signal, secondary.signal]),
-        credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', mode: 'cors',
+        credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', mode: 'same-origin', cache: 'reload',
       }).then(response => {
         if (response.status !== 200 || !response.body) return;
         primary.abort();
@@ -92,11 +92,17 @@ export function recoverPacks(request, folder, env = globalThis) {
       }, () => undefined).finally(() => clearTimeout(deadline));
       return pending;
     }
-    // Budget for connection setup plus the expected compressed bytes at 512 KiB/s.
-    timer = setTimeout(alternate, file.early ? 300 : Math.min(6000, 1600 + file.compressed / 524));
+    // A slow, progressing download is not a failure. Integrity-checked images
+    // are delivered as one body, so allow more time before a second attempt.
+    function progress() {
+      if (pending) return;
+      clearTimeout(timer);
+      timer = setTimeout(alternate, input.integrity ? 30000 : file.early ? 6000 : 12000);
+    }
+    progress();
     let local, failure;
     try {
-      local = await request(input, { ...init, signal: env.AbortSignal.any([signal, primary.signal]) });
+      local = await request(input, { ...init, redirect: 'error', signal: env.AbortSignal.any([signal, primary.signal]) });
     } catch (error) { failure = error; }
     if (local?.status !== 200 || !local.body) {
       clearTimeout(timer);
@@ -128,8 +134,9 @@ export function recoverPacks(request, folder, env = globalThis) {
               continue;
             }
             if (chunk.done) { stop(); out.close(); return; }
+            if (!resumed) progress();
             // The decoder already saw this exact prefix. Resume
-            // at the byte offset, independent of either host's chunk sizes.
+            // at the byte offset, independent of the two requests' chunk sizes.
             if (skip >= chunk.value.length) { skip -= chunk.value.length; continue; }
             const bytes = skip ? chunk.value.subarray(skip) : chunk.value;
             consumed += bytes.length;

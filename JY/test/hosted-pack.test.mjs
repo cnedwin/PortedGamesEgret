@@ -87,116 +87,172 @@ test('archive progress tracks visible percentage and still verifies every byte',
 });
 
 const archive = { url:new URL('https://egret.com/Demo/JY/data/jy-original.7z'), bytes:37440245 };
-const mirror = 'https://cnedwin.github.io/PortedGamesEgret/JY/data/jy-original.7z';
+const source = readFileSync(new URL('../data/jy-original.7z', import.meta.url));
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function officialSite(t, serve) {
-  for (const [key, value] of Object.entries({
-    location:new URL('https://egret.com/Demo/JY/?lang=zh'),
-    navigator:{connection:{saveData:false}},
-  })) {
-    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
-    Object.defineProperty(globalThis, key, {configurable:true,value});
-    t.after(() => previous ? Object.defineProperty(globalThis,key,previous) : delete globalThis[key]);
-  }
-  const calls = [], original = fetch;
-  t.mock.method(globalThis,'fetch',async (url, options) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://egret.com/Demo/JY/?lang=zh') });
+  t.after(() => previous ? Object.defineProperty(globalThis, 'location', previous) : delete globalThis.location);
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push([String(url), options]);
-    return serve(String(url), options, original);
+    return serve(options, calls.length);
   });
   return calls;
 }
 
-test('a healthy official transfer uses a single connection even after the initial window',async t=>{
-  t.mock.timers.enable({apis:['setTimeout']});
-  let writer;
-  const calls = officialSite(t,()=>new Response(new ReadableStream({start(c){writer=c;}})));
-  const pending = downloadHostedPack(archive,{onProgress(){}});
-  const chunk = 2 * 1024 * 1024;
-  writer.enqueue(new Uint8Array(chunk));
-  await flush();
-  t.mock.timers.tick(6500);
-  await flush();
-  writer.enqueue(new Uint8Array(archive.bytes-chunk));
-  writer.close();
-  assert.equal((await pending).size,archive.bytes);
-  t.mock.timers.tick(100000);
-  assert.equal(calls.length,1);
+function suffix(offset, data = source.subarray(offset)) {
+  return new Response(data, {
+    status: 206,
+    headers: { 'Content-Range': 'bytes ' + offset + '-' + (archive.bytes - 1) + '/' + archive.bytes },
+  });
+}
+
+function checkOfficial(calls, ranges) {
+  assert.deepEqual(calls.map(([, options]) => options.headers?.Range), ranges);
+  for (const [url, options] of calls) {
+    assert.equal(url, archive.url.href);
+    assert.equal(options.mode, 'same-origin');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.cache, 'no-store');
+  }
+}
+
+test('the official site rejects foreign or out-of-game manifest targets and follows no redirects', async t => {
+  let target;
+  const calls = officialSite(t, () => Response.json({ version:1, bytes:archive.bytes, archive:target }));
+  for (target of ['https://other.example/data/file.7z', 'https://egret.com/Demo/other/file.7z',
+    'https://egret.com/Demo/JY/data/../other.7z', 'https://egret.com/Demo/JY/data/jy-original.7z?u=1']) {
+    await assert.rejects(findHostedPack(), /配置/);
+  }
+  target = archive.url.href;
+  assert.equal((await findHostedPack()).url.href, target);
+  assert.equal(calls.length, 5);
+  assert.ok(calls.every(([, options]) => options.redirect === 'error' && options.credentials === 'omit'));
 });
 
-test('a broken official stream fails over once and native fetch verifies the published archive', async t => {
-  const source = new Blob([readFileSync(new URL('../data/jy-original.7z',import.meta.url))]);
-  const local = URL.createObjectURL(source);
-  t.after(() => URL.revokeObjectURL(local));
-  const calls = officialSite(t,(url,options,original) => {
-    if (url === archive.url.href) return new Response(new Uint8Array(1024*1024));
-    // Use the native Fetch integrity check, without contacting either site.
-    return original(local,options);
+test('a slow official stream stays on one connection and validates the complete published pack', async t => {
+  t.mock.timers.enable({ apis:['setTimeout'] });
+  let writer;
+  const calls = officialSite(t, () => new Response(new ReadableStream({start(c){writer=c;}})));
+  const request = new AbortController();
+  const pending = downloadHostedPack(archive, {signal:request.signal, onProgress(){}});
+  writer.enqueue(source.subarray(0, 50000));
+  await flush();
+  t.mock.timers.tick(10000);
+  writer.enqueue(source.subarray(50000, 100000));
+  await flush();
+  t.mock.timers.tick(10000);
+  writer.enqueue(source.subarray(100000));
+  writer.close();
+  assert.equal((await pending).size, archive.bytes);
+  t.mock.timers.tick(100000);
+  checkOfficial(calls, [undefined]);
+  assert.equal(getEventListeners(request.signal, 'abort').length, 0);
+});
+
+test('an interrupted transfer resumes from the last good byte, including a second partial response', async t => {
+  const pos = 1024 * 1024;
+  const calls = officialSite(t, (_, attempt) => {
+    if (attempt === 1) return new Response(source.subarray(0, pos));
+    if (attempt === 2) return suffix(pos, source.subarray(pos, pos * 2));
+    return suffix(pos * 2);
   });
   const progress = [];
-  const result = await downloadHostedPack(archive,{onProgress:({done})=>progress.push(done)});
-  assert.equal(result.size,source.size);
-  assert.deepEqual(progress,[0,1024*1024,source.size]);
-  assert.deepEqual(calls.map(([url])=>url),[archive.url.href,mirror]);
-  const [, options] = calls[1];
-  assert.match(options.integrity,/^sha256-/);
-  assert.equal(options.referrerPolicy,'no-referrer');
-  assert.equal(options.credentials,'omit');
-  assert.equal(options.redirect,'error');
-  assert.equal(options.headers,undefined);
+  const result = await downloadHostedPack(archive, {onProgress:({done}) => progress.push(done)});
+  assert.equal(result.size, source.length);
+  assert.deepEqual(Buffer.from(await result.arrayBuffer()), source);
+  assert.deepEqual(progress, [0, pos, 2 * pos, archive.bytes]);
+  checkOfficial(calls, [undefined, 'bytes=' + pos + '-', 'bytes=' + pos * 2 + '-']);
 });
 
-test('a slow primary remains active when the backup has a bad digest', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
-  let writer, rejected = false;
-  const calls = officialSite(t,async (url,options,original)=>{
-    if (url === archive.url.href) return new Response(new ReadableStream({start(c){writer=c;}}));
-    try { return await original('data:application/octet-stream,wrong',options); }
-    catch (error) { rejected=true; throw error; }
-  });
-  const result = downloadHostedPack(archive,{onProgress(){}});
-  t.mock.timers.tick(6001);
+test('a same-origin 200 after a network interruption starts over without regressing progress', async t => {
+  let writer;
+  const calls = officialSite(t, (_, attempt) => new Response(new ReadableStream({
+    start(c) {
+      if (attempt === 1) { writer = c; c.enqueue(source.subarray(0,2000000)); }
+      else { c.enqueue(source.subarray(0,1000000)); c.enqueue(source.subarray(1000000)); c.close(); }
+    }
+  })));
+  const progress = [];
+  const pending = downloadHostedPack(archive, {onProgress:({done})=>progress.push(done)});
   await flush();
-  assert.equal(rejected,true);
-  assert.equal(calls[0][1].signal.aborted,false);
-  writer.enqueue(new Uint8Array(archive.bytes));
-  writer.close();
-  assert.equal((await result).size,archive.bytes);
-  assert.equal(calls.length,2);
+  writer.error(new TypeError('transfer dropped'));
+  assert.equal((await pending).size, archive.bytes);
+  assert.deepEqual(progress, [0,2000000,archive.bytes]);
+  checkOfficial(calls, [undefined, 'bytes=2000000-']);
 });
 
-test('user cancellation releases both connections, while a stall has a bounded deadline', async t => {
+test('a stalled reader is cancelled before the same-origin range retry', async t => {
   t.mock.timers.enable({apis:['setTimeout']});
-  const calls = officialSite(t,(_url,{signal})=>new Promise((_,reject)=>{
+  let cancelled = false;
+  const calls = officialSite(t, (_, attempt) => attempt === 1 ?
+    new Response(new ReadableStream({
+      start(c){ c.enqueue(source.subarray(0,12345)); },
+      cancel(){cancelled = true;}
+    })) : suffix(12345));
+  const pending = downloadHostedPack(archive,{onProgress(){}});
+  await flush();
+  t.mock.timers.tick(15001);
+  assert.equal((await pending).size, archive.bytes);
+  assert.equal(cancelled,true);
+  checkOfficial(calls, [undefined, 'bytes=12345-']);
+});
+
+test('a shifted range is rejected before appending bytes', async t => {
+  const calls = officialSite(t, (_, n) => n===1 ? new Response(source.subarray(0, 1024)) : suffix(1023, Uint8Array.of(0)));
+  await assert.rejects(downloadHostedPack(archive,{onProgress(){}}), /续传/);
+  checkOfficial(calls, [undefined, 'bytes=1024-']);
+});
+
+test('mixed same-length data fails the pinned hash before 100 percent or import', async t => {
+  const part = source.subarray(0, archive.bytes - 1);
+  const calls = officialSite(t, (_, n) => n===1 ? new Response(part) : suffix(part.length, Uint8Array.of(source.at(-1)^1)));
+  const progress = [];
+  await assert.rejects(downloadHostedPack(archive,{onProgress:({done}) => progress.push(done)}), /校验失败/);
+  assert.deepEqual(progress,[0,part.length]);
+  checkOfficial(calls, [undefined, 'bytes=' + part.length + '-']);
+});
+
+test('cancelling a range read preserves the caller reason and does not start another attempt', async t => {
+  let cancelled = false;
+  const calls = officialSite(t, (_, n) => n===1 ? new Response(source.subarray(0, 1024)) :
+    new Response(new ReadableStream({cancel(){cancelled=true;}}), suffix(1024, Uint8Array.of(1))));
+  const request = new AbortController();
+  const pending = downloadHostedPack(archive,{signal:request.signal,onProgress(){}});
+  await flush();
+  request.abort(Error('cancel transfer'));
+  await assert.rejects(pending,error=>error===request.signal.reason);
+  assert.equal(cancelled,true);
+  assert.equal(getEventListeners(request.signal,'abort').length,0);
+  checkOfficial(calls, [undefined, 'bytes=1024-']);
+});
+
+test('connection stalls have bounded deadlines and release parent subscriptions', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const calls = officialSite(t, ({signal}) => new Promise((_,reject) => {
     signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
   }));
   const request = new AbortController();
-  const result = downloadHostedPack(archive,{signal:request.signal,onProgress(){}});
-  t.mock.timers.tick(6000);
-  await flush();
-  assert.equal(calls.length,2);
-  request.abort();
-  await assert.rejects(result,error=>error===request.signal.reason);
-  assert.ok(calls.every(([,options])=>options.signal.aborted));
-  assert.equal(getEventListeners(request.signal,'abort').length,0);
-  const stalled = downloadHostedPack(archive,{onProgress(){}});
-  const check = assert.rejects(stalled,error=>error.name==='TimeoutError');
-  t.mock.timers.tick(6000);
-  await flush();
-  t.mock.timers.tick(90001);
+  const pending = downloadHostedPack(archive,{signal:request.signal,onProgress(){}});
+  const check = assert.rejects(pending,error=>error.name==='TimeoutError');
+  for(let attempt=0;attempt<3;attempt++){t.mock.timers.tick(15001);await flush();}
   await check;
-  assert.equal(calls.length,4);
+  assert.equal(getEventListeners(request.signal,'abort').length,0);
+  checkOfficial(calls, [undefined, undefined, undefined]);
 });
 
-test('Save-Data, custom packs and Pages cannot trigger a cross-site retry',async t=>{
-  const calls = officialSite(t,()=>{throw Error('offline');});
-  const load = opts=>assert.rejects(downloadHostedPack(opts,{onProgress(){}}),/offline/);
-  navigator.connection.saveData=true;
-  await load(archive);
-  navigator.connection.saveData=false;
-  await load({...archive,bytes:archive.bytes-1});
-  await load({...archive,url:new URL('?v=other',archive.url)});
+test('the official manifest cannot redirect downloads, while other hosts retain their normal route', async t => {
+  const calls = officialSite(t, () => {throw Error('offline');});
+  const pages = new URL('https://cnedwin.github.io/PortedGamesEgret/JY/data/jy-original.7z');
+  for (const input of [{...archive,url:pages},{...archive,bytes:archive.bytes-1},{...archive,url:new URL('?other',archive.url)}]) {
+    await assert.rejects(downloadHostedPack(input,{onProgress(){}}),/配置/);
+  }
+  assert.equal(calls.length,0);
   location.href='https://cnedwin.github.io/PortedGamesEgret/JY/';
-  await load({...archive,url:new URL(mirror)});
-  assert.equal(calls.length,4);
+  await assert.rejects(downloadHostedPack({...archive,url:pages},{onProgress(){}}),/offline/);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][0],pages.href);
 });
