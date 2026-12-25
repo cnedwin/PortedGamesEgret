@@ -113,7 +113,19 @@ export async function createRaceHud(host,track,{language='zh',onTouch=()=>{},onP
   let speedBarW=105;
   const minimap=createRaceMinimap(root,scope,track);
   const driftGroup=group(root),driftPanel=panel(driftGroup),driftTitle=font.label(driftGroup,'',TIER[0]),driftHint=font.label(driftGroup,'',PAPER);
-  const driftBars=TIER.map(color=>({back:slab(driftGroup,0x777b80,.45),fill:slab(driftGroup,color)}));
+  const driftBars=TIER.map(color=>{
+    const back=slab(driftGroup,0x777b80,.45), fill=slab(driftGroup,color);
+    // Each full segment has a bright cap. Keep the cap at the release
+    // threshold as the fraction grows, including the short turbo replay.
+    back.node.graphics.beginLinearGradientFill(0,0,1,0,[
+      {offset:0,color,alpha:0},{offset:.94,color,alpha:0},
+      {offset:.94,color,alpha:.75},{offset:1,color,alpha:.75}
+    ]).drawRect(0,0,1,1).endFill();
+    fill.node.graphics.beginLinearGradientFill(0,0,0,1,[
+      {offset:0,color:PAPER,alpha:.6},{offset:.25,color:PAPER,alpha:0}
+    ]).drawRect(0,0,1,1).endFill();
+    return {back,fill};
+  });
   let driftBarW=64;
   const apexGroup=group(root),apexPlate=panel(apexGroup,'seal'),apex=font.label(apexGroup,'',PAPER);
   const popups=Array.from({length:4},()=>({label:font.label(root),start:-99,data:undefined}));

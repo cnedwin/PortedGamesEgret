@@ -146,6 +146,8 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 
 | 引擎入口 / API · Entry / API | 在本游戏中的用途 · Use in this game | 文件 · File |
 |---|---|---|
+| `@egret/engine/world3d` · `sdfSweep` (7.4) | 筋斗云的金色尾纹沿曲线收尖，所有车手共享合并后的网格。 · A tapered gold scroll curls behind the somersault cloud. Every racer shares the merged mesh. | `src/racers.mjs` |
+| `@egret/engine` · `Graphics.beginLinearGradientFill` (7.5) | 三段漂移槽各自标出蓄满端，松开加速时沿用同一组刻度。 · Each drift segment marks its release threshold and keeps that mark during the turbo readout. | `src/ui/race-hud.mjs` |
 | `CatmullRomCurve3D` 闭合曲线，等距取样 · closed curve, sampled at equal distances | 赛道中心线 · The circuit's centre line | `src/track.mjs` |
 | `createGeometry3D` 沿赛道生成的带状网格 · strips generated along the track | 路面、路肩、围墙、桥面 · Road, kerbs, walls, bridge deck | `src/scenery.mjs` |
 | 白鹭 glTF 加载器读取内嵌 PBR 贴图的 GLB，也支持带顶点色的程序网格 · Egret's glTF loader reads GLBs with embedded PBR textures alongside vertex-coloured procedural meshes | 车手、座驾、地标与道具 · Racers, karts, landmarks and props | `src/track-models.mjs` |
@@ -183,6 +185,8 @@ The game uses Egret World3D and draws with WebGL2 by default. Each part maps to 
 The race rules (handling, rival driving, items, laps and places) can run a whole race in Node. The visuals use procedural meshes and [Tripo models](assets/track-models/README.md). Music and sound effects are generated in code.
 
 ## 已验证 · Verified
+
+- 白鹭 7.5.0 · 在 Windows 的无头 Chromium 156（WebGL2、SwiftShader）中单独绘制并回读带筋斗云的赛车。此项未覆盖真机性能。 · On Windows, headless Chromium 156 with WebGL2 and SwiftShader rendered a kart on its somersault cloud in isolation and read back the pixels. Device performance was outside this check.
 
 - 2026-12-15 江南烟雨重制版通过 82 项 Node 测试。桌面浏览器跑完三条赛道，复跑计时挑战核对影车和最快圈。iPhone 复测方法和实测值见 [QUALITY.md](QUALITY.md)。 · 82 Node checks passed. Desktop runs covered all three circuits and repeat time trials. See QUALITY.md for the iPhone test method and results.
 
@@ -242,9 +246,9 @@ The race rules (handling, rival driving, items, laps and places) can run a whole
 
 ## 引擎副本 · Engine copy
 
-`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8`（v7.3.1），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
+`vendor/` 中是新白鹭引擎的运行时副本，采用 Apache-2.0 许可，引擎提交 `cb6e72e1a232a1fc286035f053b1d065e3c8ed68`（v7.5.0），来源和版本见 [vendor/SOURCE.md](vendor/SOURCE.md)。
 
-`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `bf18c6c9b9b22cc5eebf40cf86c96a97e4b4b9d8` (v7.3.1); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
+`vendor/` holds a copy of the Egret Rebuild runtime under Apache-2.0; engine commit `cb6e72e1a232a1fc286035f053b1d065e3c8ed68` (v7.5.0); see [vendor/SOURCE.md](vendor/SOURCE.md) for its source and version.
 
 官方生成命令（从引擎 8ef4cf3a 的检出目录运行，入口以 SOURCE.md 为准）：
 
