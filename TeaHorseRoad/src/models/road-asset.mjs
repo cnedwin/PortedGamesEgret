@@ -1,3 +1,4 @@
+import { loadRoadResource } from '../road-resource.mjs';
 import { Mesh3D } from '@egret/engine/world3d';
 import { loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
 
@@ -5,7 +6,7 @@ import { loadGltfFromUrl3D } from '@egret/engine/webgl2/world3d';
 export async function loadRoadAsset(scope, url) {
   let asset;
   try {
-    asset = await loadGltfFromUrl3D(url, { signal: AbortSignal.timeout(3000), maxBytes: 512 * 1024 });
+    asset = await loadRoadResource(signal => loadGltfFromUrl3D(url, { signal, maxBytes: 512 * 1024 }));
   } catch (cause) {
     console.warn('Optional road model unavailable', url.href, cause);
     return null;
